@@ -78,9 +78,9 @@ window.ARCADE_GAMES = [
     added: '2026-11-25'
   },
   {
-    id: 'end-of-track', soon: true, prefix: 'et', name: 'End of Track', players: '2 to 5 players', time: 'about 60 minutes', band: '#8b5a2b',
-    blurb: 'Race two railroads across the 1860s West. Buy shares, survey the passes, build the rolling town at the end of the line, and deal with the nations whose land the track crosses.',
-    added: '2026-11-30'
+    id: 'end-of-track', prefix: 'et', name: 'End of Track', players: '2 or 4 players', time: 'about 60 to 90 minutes', band: '#7a2a14',
+    blurb: 'Race to build the first railroad across the 1860s West, hex by hex over rivers, the Rockies and the Sierra, always one payday from bankruptcy.',
+    added: '2026-12-01'
   },
   {
     id: 'last-fleet', soon: true, prefix: 'lf', name: 'Last Fleet', players: '2 to 5 players', time: 'about 60 minutes', band: '#3a4f8a',

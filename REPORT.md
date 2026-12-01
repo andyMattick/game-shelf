@@ -52,6 +52,7 @@ Google Play store, to see which ones we bring to market."
 
 | Folder | Shelf id | Notes |
 |---|---|---|
+| end-of-track | end-of-track | 2 or 4 players; short/standard/long |
 | breach-line | breach-line | co-op vs Hive; Easy, Normal, Hard |
 | silent-deep | silent-deep | Nautilus vs alien fleet |
 | outlaw-trail | outlaw-trail | solo run, solo Marshal, 1-v-1; deck and poker hands |
@@ -68,4 +69,4 @@ Google Play store, to see which ones we bring to market."
 | spirit-76 | spirit-76 | |
 | ai-game | signal-noise | coming soon |
 
-The plans for games not yet built (`plans/`) get a marketability verdict only.
+The plan for the game not yet built (`plans/last-fleet.md`) gets a marketability verdict only.

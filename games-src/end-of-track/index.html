@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#24170e">
+<title>End of Track</title>
+<meta name="description" content="Race to build a railroad across the 1860s West, always short of money: crews, supplies, towns, land deals, the nations, blizzards and the golden spike.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%82%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Alegreya+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a railroad superintendent's telegram and a frontier newspaper: short, plain, a little proud, never cruel.
+   "Track over Sherman Summit. Payday Saturday. Wire money."
+   IDEA: a relief model of the West on a walnut table, lit by a late afternoon sun; ledgers and telegraph forms on
+   parchment; each railroad has its colour (red, blue, gold, green) everywhere: track, stakes, badges, chips.
+   COLOUR: walnut #24170e, parchment #f3e6c8, ink #2b1d12, brass #c9a24a, telegraph red #a8382c, sage #6f8f45.
+   TYPE: Rye (wood type) for titles and big numbers, Alegreya Sans for everything you read. Offline (no web fonts) the
+   stacks fall back to a slab serif (Rockwell on Mac/iOS and Windows with Office, Roboto Slab or Noto Serif on Android)
+   and a humanist sans (Gill Sans, Trebuchet, Segoe UI, Roboto).
+   LAYOUT: the map gets the screen. A slim ledger strip on top (season, cash, payday, morale, share price). Wide
+   screens and phones on their side put the dock (tabs: Build, Supplies, Crews, Money, Towns, Nations, Shares) in a
+   column at the right; tall screens put it at the bottom. The camera rail is a row along the bottom of the map (the free band under the whole-map view). */
+:root{
+  --walnut:#24170e; --walnut2:#3a2718; --walnut3:#523722; --parch:#f3e6c8; --parch2:#e8d6ae; --ink:#2b1d12; --mut:#7a644a; --mut2:#c8b48e;
+  --brass:#c9a24a; --brass2:#e8c870; --red:#a8382c; --sage:#6f8f45; --blue:#2f6fb7; --line:rgba(43,29,18,.22);
+  --display:'Rye','Rockwell Extra Bold',Rockwell,'Rockwell Nova','Clarendon BT',Clarendon,'Bookman Old Style','Roboto Slab','Noto Serif',Georgia,serif; --body:'Alegreya Sans','Gill Sans','Gill Sans MT','Trebuchet MS','Segoe UI',Roboto,'Noto Sans',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--walnut);color:var(--parch);font:500 16px/1.35 var(--body);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--brass2);outline-offset:2px}
+.hidden{display:none!important}
+.btn{border:0;border-radius:9px;padding:9px 14px;font:800 15px var(--body);background:linear-gradient(180deg,#f7ecd2,#e3cfa4);color:var(--ink);min-height:44px;box-shadow:inset 0 0 0 1px rgba(43,29,18,.35),0 2px 0 rgba(0,0,0,.35)}
+.btn:hover{filter:brightness(1.06)} .btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.42;cursor:default;filter:none;transform:none}
+.btn.go{background:linear-gradient(180deg,#d44a3a,#9a2c22);color:#fff6e6;box-shadow:0 3px 0 #5a1810,inset 0 1px 0 rgba(255,255,255,.3)}
+.btn.brass{background:linear-gradient(180deg,#f0d27a,#c49a3a);color:#2b1d12;box-shadow:0 3px 0 #6a4a14}
+.btn.small{min-height:38px;padding:6px 11px;font-size:14px}
+.btn.tiny{min-height:32px;padding:3px 9px;font-size:13px;border-radius:7px}
+.btn[aria-pressed=true]{background:linear-gradient(180deg,#f0d27a,#c49a3a)}
+.field{width:100%;font:700 17px var(--body);padding:10px 12px;border-radius:9px;border:1px solid rgba(43,29,18,.4);background:#fffaf0;color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;overflow:auto;display:grid;place-items:start center;padding:max(3vh,12px) 14px 30px;background:#2a1a10}
+#titleCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#title>*:not(canvas){position:relative;z-index:1}
+.mast{text-align:center;margin:2vh 0 14px}
+.mast h1{font:400 clamp(44px,11vw,92px)/.92 var(--display);margin:0;color:#f7e7c0;text-shadow:0 3px 0 #5a2a14,0 0 30px rgba(0,0,0,.6);letter-spacing:.02em}
+.mast p{margin:10px 0 0;font:800 clamp(13px,2.8vw,17px) var(--body);color:var(--brass2);letter-spacing:.22em;text-transform:uppercase;text-shadow:0 2px 4px #000}
+.panel{width:min(600px,100%);background:linear-gradient(180deg,#f6ead0,#ead8b0);color:var(--ink);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 2px rgba(43,29,18,.25),inset 0 0 0 6px rgba(243,230,200,.6),inset 0 0 0 7px rgba(43,29,18,.18)}
+.lbl{display:block;font:800 12px var(--body);letter-spacing:.14em;color:var(--mut);margin:12px 0 6px;text-transform:uppercase}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;background:rgba(43,29,18,.12);border-radius:10px;padding:4px;margin:12px 0}
+.tabs button{border:0;background:transparent;border-radius:8px;padding:10px 4px;font:800 15px var(--body);color:var(--mut);min-height:44px}
+.tabs button[aria-selected=true]{background:linear-gradient(180deg,#d44a3a,#9a2c22);color:#fff6e6}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+.lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.lineBtn{border:0;border-radius:9px;padding:8px 10px;text-align:left;background:#fffaf0;box-shadow:inset 0 0 0 1px rgba(43,29,18,.25),inset 5px 0 0 var(--c);min-height:52px;color:var(--ink)}
+.lineBtn b{display:block;font:800 14px var(--body)} .lineBtn small{color:var(--mut);font-size:12px}
+.lineBtn[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--c),inset 5px 0 0 var(--c);background:#fff4d6}
+.seats{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.seat{display:flex;align-items:center;gap:8px;background:#fffaf0;border-radius:9px;padding:7px 9px;box-shadow:inset 5px 0 0 var(--c,#c9a24a),inset 0 0 0 1px rgba(43,29,18,.18);color:var(--ink)}
+.seat .ic{font-size:20px;width:28px;text-align:center}
+.seat .nm{flex:1;font-weight:800}
+.seat .nm small{display:block;font:600 12px var(--body);color:var(--mut)}
+.code{font:400 44px var(--display);letter-spacing:.2em;text-align:center;color:var(--red)}
+.note{font-size:14px;color:var(--mut);margin-top:10px;line-height:1.35}
+.titleLinks{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:var(--walnut);height:100vh;height:var(--appH,100dvh)}
+#game.side{--dockW:clamp(320px,27vw,420px);grid-template-columns:minmax(0,1fr) var(--dockW);grid-template-rows:auto minmax(0,1fr)}
+#game.side>.top{grid-column:1/-1}#game.side #stage{grid-column:1;grid-row:2}
+#game.side>.dock{grid-column:2;grid-row:2;max-height:none;border-top:0;border-left:3px solid var(--walnut3)}
+.top{display:flex;align-items:center;gap:9px;padding:calc(3px + env(safe-area-inset-top,0px)) 8px 3px;background:linear-gradient(180deg,#3d2a1a,#2a1b10);border-bottom:3px solid #5a3c22;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.stat{display:flex;flex-direction:column;line-height:1.05;flex:none}
+.stat small{font:800 9.5px var(--body);letter-spacing:.12em;color:var(--mut2);text-transform:uppercase;white-space:nowrap}
+.stat b{font:800 17px var(--body);white-space:nowrap;color:#fbeed2}
+.stat b.warn{color:#ff9a7a}.stat b.ok{color:#bfe39a}
+#ticker{flex:1 1 0;min-width:0;border:0;background:rgba(243,230,200,.08);border-radius:7px;padding:5px 10px;text-align:left;font:600 13.5px/1.25 var(--body);color:var(--mut2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:30px;box-shadow:inset 3px 0 0 var(--brass)}
+@media (max-width:1050px){#ticker{display:none}}
+#whoBar{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+#whoBar::-webkit-scrollbar{display:none}
+.chip{border:0;color:#fbeed2;display:flex;align-items:center;gap:5px;font:800 12.5px var(--body);padding:4px 9px;border-radius:99px;background:rgba(243,230,200,.08);white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(243,230,200,.16),inset 4px 0 0 var(--c);min-height:30px}
+.chip.turn{background:rgba(201,162,74,.28);box-shadow:inset 0 0 0 2px var(--brass2),inset 4px 0 0 var(--c)}
+.chip.out{opacity:.45;text-decoration:line-through}
+.top .ic{display:flex;gap:4px;flex:none}
+.top .ic button{border:0;background:rgba(243,230,200,.1);border-radius:9px;width:44px;height:44px;font-size:18px;color:#fbeed2}
+#stage{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 40%,#4a3322 0%,#2a1b10 70%,#1a100a 100%);overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#viewCtl{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:row;gap:5px;z-index:3}
+#viewCtl button{width:44px;height:44px;border:0;border-radius:10px;background:rgba(43,29,18,.86);color:#fbeed2;font:800 19px/1 var(--body);box-shadow:inset 0 0 0 1px rgba(243,230,200,.22),0 3px 10px rgba(0,0,0,.45)}
+#viewCtl button[aria-pressed=true]{background:rgba(160,120,40,.95)}
+#game:not(.side) #viewCtl{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;bottom:6px;right:6px;left:64px;gap:4px;pointer-events:none}
+#game:not(.side) #viewCtl button{pointer-events:auto}
+#banner{position:absolute;left:50%;top:14%;transform:translateX(-50%);pointer-events:none;font:400 clamp(22px,4.6vw,34px)/1.05 var(--display);color:#fff4dc;background:linear-gradient(180deg,rgba(43,29,18,.94),rgba(30,20,12,.94));padding:10px 22px;border-radius:6px;border-top:3px solid var(--brass);border-bottom:3px solid var(--brass);opacity:0;text-align:center;max-width:94%;z-index:4}
+#banner small{display:block;font:700 14px var(--body);color:var(--mut2);margin-top:4px}
+#banner.show{animation:ban 2.8s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-8px)}9%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#capBar{position:absolute;left:8px;right:8px;top:8px;z-index:3;display:flex;gap:6px;align-items:center;pointer-events:none}
+#capText{flex:1;min-width:0;background:rgba(243,230,200,.94);color:var(--ink);font:700 14.5px/1.25 var(--body);padding:7px 12px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.4),inset 4px 0 0 var(--c,#c9a24a);opacity:0;transition:opacity .2s}
+#capText.on{opacity:1}
+#seqSkip{pointer-events:auto;flex:none}
+#toasts{position:absolute;left:8px;bottom:64px;z-index:4;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:72%}
+.toast{background:var(--parch);color:var(--ink);padding:8px 12px;border-radius:8px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.45);border-left:5px solid var(--red)}
+#card{position:absolute;z-index:5;width:min(320px,88vw);background:linear-gradient(180deg,#f8eed6,#ecdcb6);color:var(--ink);border-radius:10px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(43,29,18,.35);font-size:14px;line-height:1.3;max-height:70%;overflow:auto}
+#card h4{margin:0 0 2px;font:400 18px var(--display);color:#4a2a14}
+#card .kind{font:800 11px var(--body);letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:0 0 5px}
+#card .mut{color:var(--mut)}
+#card .req{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+#card .req span{background:rgba(43,29,18,.08);border-radius:6px;padding:2px 7px;font-weight:800;font-size:13px}
+#card .req span.miss{background:rgba(168,56,44,.16);color:#8a2418}
+#card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#card .why{margin-top:6px;padding:5px 8px;border-radius:7px;background:rgba(168,56,44,.1);box-shadow:inset 3px 0 0 var(--red)}
+#card .good{margin-top:6px;padding:5px 8px;border-radius:7px;background:rgba(111,143,69,.14);box-shadow:inset 3px 0 0 var(--sage)}
+#card .x{position:absolute;right:6px;top:6px;border:0;background:transparent;width:36px;height:36px;font-size:18px;color:var(--mut)}
+.dock{padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#f3e6c8,#e6d2a8);color:var(--ink);border-top:3px solid var(--walnut3);display:flex;flex-direction:column;gap:6px;z-index:3;max-height:46vh;min-height:0}
+#dtabs{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;flex:none}
+#dtabs button{border:0;border-radius:8px;background:rgba(43,29,18,.08);min-height:42px;padding:2px 0;font:800 11px/1.05 var(--body);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative}
+#dtabs button span{font-size:17px;line-height:1}
+#dtabs button[aria-selected=true]{background:linear-gradient(180deg,#d44a3a,#9a2c22);color:#fff6e6}
+#dtabs button .dot{position:absolute;top:3px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--parch)}
+#dtabs button[aria-selected=true] .dot{background:#fff}
+#hint{font-size:14.5px;line-height:1.3;min-height:20px;flex:none}
+#hint b{color:#7a2a14}
+#panel{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1 1 auto;padding-bottom:4px}
+.endbar{position:sticky;bottom:-4px;z-index:2;margin-top:auto;padding:12px 0 4px;background:linear-gradient(180deg,rgba(236,218,178,0),#ead8b0 45%)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acts .grow{flex:1}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl td,.tbl th{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.tbl th{font:800 11px var(--body);letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr.me td{background:rgba(201,162,74,.16)}
+.step{display:inline-flex;align-items:center;gap:2px}
+.step button{border:0;width:34px;height:34px;border-radius:7px;background:rgba(43,29,18,.12);font:800 17px var(--body);color:var(--ink)}
+.step b{min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.box{background:rgba(255,250,240,.7);border-radius:9px;padding:8px 10px;box-shadow:inset 0 0 0 1px var(--line)}
+.box h5{margin:0 0 4px;font:800 12px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.bars div{background:rgba(43,29,18,.08);border-radius:7px;padding:4px 6px;font-size:12.5px;line-height:1.15}
+.bars b{display:block;font:800 18px var(--body)}
+.warnbox{background:rgba(168,56,44,.12);box-shadow:inset 4px 0 0 var(--red);border-radius:8px;padding:6px 9px;font-weight:700}
+.okbox{background:rgba(111,143,69,.14);box-shadow:inset 4px 0 0 var(--sage);border-radius:8px;padding:6px 9px;font-weight:700}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font:800 12px var(--body);background:rgba(43,29,18,.1)}
+.mood{font-weight:800}.mood.neg{color:#a8382c}.mood.pos{color:#4a7a2a}
+#overlayRoot .overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:12px;background:rgba(20,12,6,.62);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(620px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#f8eed6,#ead8b0);color:var(--ink);border-radius:12px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 2px rgba(43,29,18,.3)}
+.sheet h2{margin:0 0 8px;font:400 28px/1.05 var(--display);color:#4a2a14}
+.sheet p{margin:0 0 12px;color:#4a3a28}
+.sheet h3{font:800 13px var(--body);letter-spacing:.12em;margin:14px 0 5px;color:#8a2a14;text-transform:uppercase}
+.sheet ul,.sheet ol{margin:0;padding-left:20px}.sheet li{margin:3px 0}
+.sheet .ends{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.sheet .wide{display:flex;flex-direction:column;gap:8px}
+.sheet .wide button{text-align:left;border:0;border-radius:9px;padding:11px 12px;background:#fffaf0;box-shadow:inset 0 0 0 1px rgba(43,29,18,.25);font-weight:800;min-height:48px;color:var(--ink)}
+.sheet .wide button small{display:block;color:var(--mut);font-weight:600}
+.sheet .wide button:disabled{opacity:.45}
+.tcard{border-radius:12px;padding:14px;background:#fffaf0;box-shadow:inset 0 0 0 2px #8a6a3a,inset 0 0 0 6px #fffaf0,inset 0 0 0 7px rgba(138,106,58,.5);text-align:center;margin-bottom:10px}
+.tcard .ico{font-size:40px;line-height:1}
+.tcard h2{margin:4px 0}
+.big2{font:400 38px/1 var(--display);margin:4px 0 10px}
+#side{position:absolute;right:8px;top:8px;width:min(360px,calc(100% - 16px));max-height:min(64%,540px);z-index:6;background:linear-gradient(180deg,#f8eed6,#ecdcb6);color:var(--ink);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.6);display:none;flex-direction:column;min-height:0}
+#side.open{display:flex}
+#side h2{margin:0;padding:6px 6px 4px 14px;font:400 18px var(--display);display:flex;align-items:center;justify-content:space-between}
+#side h2 button{border:0;background:rgba(43,29,18,.1);border-radius:9px;width:44px;height:44px;font-size:16px}
+#log{flex:1;overflow:auto;padding:0 14px 14px;font:14px/1.38 var(--body);color:#4a3a28}
+#log div{padding:3px 0 3px 9px;border-left:3px solid rgba(43,29,18,.16);margin-bottom:3px}
+#log div.big{color:var(--ink);font-weight:800;border-left-color:var(--red)}
+#log div.priv{border-left-color:var(--brass);font-style:italic}
+@media (max-width:640px){
+  .top{gap:6px;padding-left:5px;padding-right:5px}.stat b{font-size:14.5px}.stat small{font-size:8.5px;letter-spacing:.06em}
+  #statShare,#statRound small{display:none}.chip{padding:4px 6px;font-size:11.5px}.chip .cn{display:none}.top .ic button{width:40px;height:40px}
+  #dtabs button{font-size:9.5px;min-height:40px}#dtabs button span{font-size:16px}#hint{font-size:13.5px}
+  .tbl{font-size:13px}.tbl td,.tbl th{padding:3px 3px}
+  #capText{font-size:13px;padding:6px 9px}
+}
+@media (max-width:420px){#whoBar{display:none}#statMorale small{display:none}}
+@media (max-width:640px){#rotL,#rotR,#tiltBtn{display:none}#viewCtl button{width:40px;height:40px;font-size:17px}.dock{max-height:42vh}}
+@media (max-height:520px) and (orientation:landscape){
+  #game.side{--dockW:min(340px,44vw)}.top{padding-top:1px;padding-bottom:1px}.stat b{font-size:14px}#ticker{display:none}
+  #viewCtl{gap:3px;right:5px;bottom:5px}#viewCtl button{width:40px;height:40px;font-size:17px}
+  #dtabs button{min-height:36px;font-size:9px}#dtabs button span{font-size:15px}.dock{gap:4px}
+}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+@media (max-width:480px){.endtbl{font-size:11.5px}.endtbl td,.endtbl th{padding:3px 2px;letter-spacing:0}.endtbl td:first-child{max-width:96px}.endtbl small{font-size:10px;line-height:1.15;display:inline-block}}
+</style>
+<script>/* iPhone Safari: size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+</head>
+<body>
+<section id="title">
+  <canvas id="titleCanvas" aria-hidden="true"></canvas>
+  <div class="mast"><h1>End of Track</h1><p>Lay the rails. Meet the payroll. Win the West.</p></div>
+  <div class="panel">
+    <label class="lbl" for="myName">Your name</label>
+    <input class="field" id="myName" maxlength="16" placeholder="Your name" autocomplete="off">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="bots">Play vs bots</button>
+      <button role="tab" aria-selected="false" data-mode="online">Online</button>
+    </div>
+    <div id="sub-bots">
+      <span class="lbl">How many railroads</span>
+      <div class="seg" id="countPick"></div>
+      <span class="lbl">Your railroad</span>
+      <div class="lines" id="linePick"></div>
+      <span class="lbl">Game length</span>
+      <div class="seg" id="lenPick"></div>
+      <p class="note" id="setupNote"></p>
+      <div style="margin-top:12px"><button class="btn go" id="startBots" style="width:100%">Break ground</button></div>
+    </div>
+    <div id="sub-online" class="hidden">
+      <div id="onlineStart">
+        <button class="btn go" id="createRoom" style="width:100%">Create a room</button>
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.2em;font-family:var(--display)" autocomplete="off"><button class="btn" id="joinRoom">Join</button></div>
+      </div>
+      <div id="lobby" class="hidden">
+        <span class="lbl" style="text-align:center">Room code</span>
+        <div class="code" id="lobbyCode">-----</div>
+        <div class="row" style="justify-content:center"><button class="btn small" id="copyLink">Copy invite link</button></div>
+        <span class="lbl">Railroads (the host picks 2 or 4)</span>
+        <div class="seg" id="countOnline"></div>
+        <div class="seats" id="lobbySeats"></div>
+        <span class="lbl">Game length</span>
+        <div class="seg" id="lenOnline"></div>
+        <div class="row" style="margin-top:10px"><button class="btn small" id="leaveRoom">Leave</button><span style="flex:1"></span><button class="btn go" id="startOnline">Start</button></div>
+        <div class="note" id="lobbyNote"></div>
+      </div>
+    </div>
+    <div class="note" id="netLabel"></div>
+  </div>
+  <div class="titleLinks"><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">Game Shelf</a></div>
+</section>
+
+<section id="game" class="hidden">
+  <div class="top">
+    <div class="stat" id="statRound"><small id="seasonLbl">Spring 1864</small><b id="roundTxt">1/20</b></div>
+    <div class="stat"><small>Cash</small><b id="cashTxt">$0k</b></div>
+    <div class="stat" id="statPay"><small>Payday</small><b id="payTxt">$0k</b></div>
+    <div class="stat" id="statMorale"><small>Morale</small><b id="moraleTxt">60</b></div>
+    <div class="stat" id="statShare"><small>Share</small><b id="shareTxt">$5k</b></div>
+    <button id="ticker" aria-label="Open the telegraph log"></button>
+    <div id="whoBar"></div>
+    <div class="ic"><button id="logBtn" aria-label="Telegraph log" title="Telegraph log">📜</button><button id="pauseBtn" aria-label="Pause" title="Pause">⏸️</button><button id="menuBtn" aria-label="Menu" title="Menu">☰</button></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" aria-label="A relief map of the West from the Pacific to the Missouri, with every railroad's track"></canvas>
+    <div id="capBar"><div id="capText"></div><button class="btn small brass hidden" id="seqSkip">Skip ▸▸</button></div>
+    <div id="banner"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="card" class="hidden" role="dialog"></div>
+    <div id="viewCtl" aria-label="Camera"><button id="rotL" aria-label="Turn the map left" title="Turn left">⟲</button><button id="rotR" aria-label="Turn the map right" title="Turn right">⟳</button><button id="tiltBtn" aria-label="Tilt the view" title="Tilt">◪</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="headBtn" aria-label="Go to my railhead" title="My railhead">🚂</button><button id="homeBtn" aria-label="Show the whole map" title="Whole map">🗺️</button><button id="natBtn" aria-label="Show the nations' lands" title="Nations' lands" aria-pressed="true">🏕️</button></div>
+    <aside id="side" aria-label="Telegraph log"><h2>The telegraph<button id="logX" aria-label="Close the log">✕</button></h2><div id="log"></div></aside>
+  </div>
+  <div class="dock" id="dock">
+    <div id="dtabs" role="tablist"></div>
+    <div id="hint" aria-live="polite"></div>
+    <div id="panel"></div>
+  </div>
+</section>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="map.js"></script>
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="render3d.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>
