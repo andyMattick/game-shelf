@@ -129,6 +129,23 @@ This is the heart of the game. Where it differs from the earlier "fleet" wording
 - **Growing bugs:** the bug problem grows stronger as the game goes on, balancing the fact that your ships and people
   also get stronger (upgrades and experience) the longer the game runs.
 
+## Bugs on planets, bases and the carrier rotation (Andy, Dec 1, 2026)
+
+- **Varied infestations:** each planet's bugs differ: some stronger, some weaker, and some planets have hive mothers.
+- **Infestation cards every turn:** each turn, infestation cards are drawn. They rekindle the bugs on planets that were
+  cleared, or add to planets that haven't been cleared yet.
+  - Miners left behind with no soldiers get wiped out.
+  - Soldiers have to stay to protect the miners.
+- **Building a base:** once you have enough miners and have gathered enough resources on a planet, you can establish
+  a base there.
+  - A base gives resources to any ship that comes through and lands, like Solar Quest's fuel stations.
+  - Whoever builds it gets the benefit: other players' ships landing there pay its owner.
+- **Carrier groups don't sit in orbit Solar Quest-style.** They keep circulating:
+  - One carrier group drops ships off.
+  - The next one coming through picks up the resources, drops off more ships and adds support where it's needed.
+  - The four groups go around the board in a never-ending relay until one gets jumped (ambushed by bugs or a rival).
+
 ## Still to decide
 
 - Final numbers for the short, standard and long maps (from the sims).
+- Are the four carrier groups all one player's relay (so each player runs four), or four players with one group each who share the circuit? The current reading is that each player runs his own relay of groups; confirm before building.
