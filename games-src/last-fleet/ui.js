@@ -321,7 +321,17 @@
     if (st.phase === 'over') { hint.innerHTML = '<b>The game is over.</b> See the results.'; panel.appendChild(btn('Results', 'go', () => gameOver())); return; }
     if (p.out) { hint.innerHTML = 'Your fleet is gone. You can watch the rest of the game.'; return; }
     const a = LF.actor(st), A = st.players[a];
-    if (!myTurn()) { const s = st.turn.sid != null ? st.stations[st.turn.sid] : null; hint.innerHTML = `<b style="color:${A.color}">${esc(A.short)}</b> (${esc(A.name)}) ${s ? `moves <b>${esc(s.name)}</b>` : 'is thinking'}…`; const row = el('div', 'acts'); row.appendChild(btn('My stations', 'small', () => { const n = activeOrNext(); if (n) { R.flyStation(n.id); showCard(stationCard(n.id), null, null, true); } })); row.appendChild(btn('The Reach', 'small', () => R.home())); panel.appendChild(row); return; }
+    if (!myTurn()) {
+      const s = st.turn.sid != null ? st.stations[st.turn.sid] : null; hint.innerHTML = '';
+      // whose turn, what they've done, and the Swarm: the panel stays useful while the others move
+      const tc = el('div', 'turnCard', `<i></i><div><b>${esc(A.short)}</b> <small>${esc(A.name)}${A.bot ? ' · bot' : ''}</small><span>${s ? `${esc(s.name)} in ${esc(st.map.systems[s.sys].name)} · ${LF.sumShips(s.ships)} ships` : 'no station this turn'}</span></div><em>Round ${Math.min(st.round, st.rounds)}/${st.rounds}</em>`); tc.style.setProperty('--c', A.color); panel.appendChild(tc);
+      const lg = st.log.filter(l => (l.priv == null || l.priv === S.viewer) && l.r === st.round).slice(-5);
+      if (lg.length) { const box = el('div', 'botlog', `<h5>This round</h5>${lg.map(l => `<p class="${l.big ? 'big' : ''}">${esc(l.text)}</p>`).join('')}`); box.onclick = () => logOpen(true); panel.appendChild(box); }
+      const v = vw(), mx = LF.obMax(st), recent = v.discard.slice(-4).reverse();
+      const sw = el('button', 'swarmBox', `<h5>☣ The Swarm <small>tap for the deck</small></h5><div class="meter">${Array.from({ length: mx }, (_, i) => `<i class="${i < st.outbreaks ? (i >= mx - 2 ? 'hot' : 'on') : ''}"></i>`).join('')}</div><p>Outbreaks <b>${st.outbreaks}/${mx}</b> · deck <b>${st.deck.length}</b> · discard <b>${v.discard.length}</b> · escalation <b>${st.E}</b></p>${recent.length ? `<p class="disc">Last cards: ${recent.map(id => `<span>${esc(v.map.planets[id].name)}${v.pl[id].hive > 0 ? ' 👑' : ''}</span>`).join('')}</p>` : ''}`);
+      sw.onclick = () => swarmSheet(); panel.appendChild(sw);
+      const row = el('div', 'acts'); row.appendChild(btn('My stations', 'small', () => { const n = activeOrNext(); if (n) { R.flyStation(n.id); showCard(stationCard(n.id), null, null, true); } })); row.appendChild(btn('The Reach', 'small', () => R.home())); panel.appendChild(row); return;
+    }
     const s = activeSt(), busy = !canAct();
     if (!s) {
       hint.innerHTML = `<b>No station flies this turn.</b> All your stations are gone. ${p.credits >= LF.REBUILD ? `Commission one at a base (${LF.REBUILD} ₵).` : `A new one costs ${LF.REBUILD} ₵ at one of your bases.`}`;

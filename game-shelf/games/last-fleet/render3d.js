@@ -101,7 +101,8 @@
     b.box(0, 0.221, 0.55, 0.36, 0.006, 0.02, C.engine); b.box(0, 0.221, -0.6, 0.36, 0.006, 0.02, C.engine);
     b.mat = 0; b.box(0, 0.222, 0.7, 0.5, 0.008, 0.06, tr); b.box(0, 0.222, -0.68, 0.5, 0.008, 0.04, tr);
     // house colour bands down the flanks and on the bow
-    b.box(-0.336, 0.05, 0.0, 0.02, 0.07, 1.1, tr); b.box(0.336, 0.05, 0.0, 0.02, 0.07, 1.1, tr);
+    b.box(-0.336, 0.06, 0.0, 0.02, 0.13, 1.1, tr); b.box(0.336, 0.06, 0.0, 0.02, 0.13, 1.1, tr); b.box(0, 0.2215, 0.05, 0.08, 0.006, 1.0, tr);
+    b.mat = 2; b.box(-0.348, -0.005, 0.0, 0.008, 0.018, 1.05, shade(tr, 1.25)); b.box(0.348, -0.005, 0.0, 0.008, 0.018, 1.05, shade(tr, 1.25)); b.box(0.27, 0.552, -0.42, 0.135, 0.02, 0.225, tr); b.mat = 0;
     b.loft([{ z: 0.8, w: 0.5, h: 0.06, y: 0.1 }, { z: 1.0, w: 0.26, h: 0.05, y: 0.06 }], tr, shade(tr, 1.2));
     // hangar mouths with light inside
     for (const sd of [-1, 1]) { b.mat = 0; b.box(sd * 0.335, -0.02, 0.25, 0.02, 0.14, 0.42, rgb(18, 22, 30)); b.mat = 2; b.box(sd * 0.33, -0.07, 0.25, 0.012, 0.02, 0.36, C.warm); }
@@ -187,17 +188,18 @@
       vec4 w = uM * vec4(p, 1.0); vW = w.xyz; vN = (uM * vec4(aN, 0.0)).xyz; vC = aC; vT = mt; gl_Position = uVP * w; }`;
   // objects are lit by their system's star (a point light), a cool fill from the camera side and a dim ambient
   const FS_O = PREC + `varying vec3 vC; varying vec3 vN; varying vec3 vW; varying float vT;
-    uniform vec3 uLP; uniform vec3 uLC; uniform vec3 uEye; uniform vec4 uTint; uniform float uUnlit; uniform float uGlow; uniform vec3 uHit; uniform vec3 uRim; uniform vec3 uAmb; uniform float uDirL;
-    void main(){ if (uUnlit > 0.0) { gl_FragColor = vec4(vC * uTint.rgb, uTint.a); return; }
+    uniform vec3 uLP; uniform vec3 uLC; uniform vec3 uEye; uniform vec4 uTint; uniform float uUnlit; uniform float uGlow; uniform vec3 uHit; uniform vec3 uRim; uniform vec3 uAmb; uniform float uDirL; uniform vec4 uFog;
+    vec3 fogged(vec3 c){ if (uFog.a <= 0.0) return c; float d = length(uEye - vW); return mix(c, uFog.rgb, 1.0 - exp(-d * uFog.a)); }
+    void main(){ if (uUnlit > 0.0) { gl_FragColor = vec4(fogged(vC * uTint.rgb), uTint.a); return; }
       vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 v = normalize(uEye - vW);
       vec3 L = uDirL > 0.5 ? normalize(uLP) : normalize(uLP - vW);
-      if (vT > 1.5) { float f = max(dot(n, v), 0.0); vec3 gc = vC * (0.75 + 0.5 * f) * (1.0 + uGlow) + vC * pow(f, 4.0) * 0.4; gl_FragColor = vec4(gc * mix(vec3(1.0), uTint.rgb, 0.5), uTint.a); return; }
+      if (vT > 1.5) { float f = max(dot(n, v), 0.0); vec3 gc = vC * (0.75 + 0.5 * f) * (1.0 + uGlow) + vC * pow(f, 4.0) * 0.4; gl_FragColor = vec4(fogged(gc * mix(vec3(1.0), uTint.rgb, 0.5)), uTint.a); return; }
       float d = max(dot(n, L), 0.0); float fill = max(dot(n, v), 0.0) * 0.22 + 0.08 * (0.5 + 0.5 * n.y);
       vec3 col = vC * (uAmb + uLC * d + vec3(0.42, 0.5, 0.7) * fill);
       float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6); col += uRim * rim;
       vec3 h = normalize(L + v); float sp = pow(max(dot(n, h), 0.0), vT > 0.5 ? 36.0 : 14.0) * (vT > 0.5 ? 0.85 : 0.18); col += uLC * sp * d;
       col *= uTint.rgb; col += uHit;
-      gl_FragColor = vec4(col, uTint.a); }`;
+      gl_FragColor = vec4(fogged(col), uTint.a); }`;
   // the planets: a procedural world per kind, the Swarm's creep and a hive's pustules, an atmosphere at the rim
   const VS_PL = `attribute vec3 aP; attribute vec3 aN; uniform mat4 uVP; uniform mat4 uM; varying vec3 vL; varying vec3 vW; varying vec3 vN;
     void main(){ vL = aP; vec4 w = uM * vec4(aP, 1.0); vW = w.xyz; vN = normalize((uM * vec4(aN, 0.0)).xyz); gl_Position = uVP * w; }`;
@@ -221,14 +223,15 @@
       if (cloud > 0.0) { float cl = smoothstep(0.55, 0.75, fbm(p * 1.3 + vec3(uTime * 0.015, 0.0, 0.0))); col = mix(col, vec3(0.96, 0.97, 1.0), cl * cloud); spec *= 1.0 - cl; }
       // the Swarm's creep: dark purple growth spreading as the infestation rises, with glowing veins
       if (uInf > 0.0) { float cr = fbm(p * 1.6 + 7.3); float th = 0.92 - uInf * 0.62; float m = smoothstep(th, th + 0.05, cr); col = mix(col, vec3(0.2, 0.04, 0.18), m * 0.92); spec *= 1.0 - m;
-        float vein = smoothstep(0.03, 0.0, abs(n3(p * 6.0) - 0.5)) * m; emit += vec3(0.95, 0.15, 0.7) * vein * (0.55 + 0.45 * sin(uTime * 3.0 + cr * 22.0)); }
+        float vein = smoothstep(0.03, 0.0, abs(n3(p * 6.0) - 0.5)) * m; emit += vec3(0.95, 0.15, 0.7) * vein * (0.55 + 0.45 * sin(uTime * 3.0 + cr * 22.0));
+        float nest = smoothstep(0.8, 0.86, n3(p * 4.2 + 2.0)) * m; emit += vec3(1.0, 0.4, 0.9) * nest * (0.9 + 0.6 * sin(uTime * 5.0 + p.y * 9.0)) * (0.8 + uInf); col = mix(col, vec3(0.5, 0.08, 0.4), nest); }
       if (uHive > 0.0) { float s = smoothstep(0.74, 0.8, n3(p * 3.4 + 11.0)); emit += vec3(1.0, 0.3, 0.85) * s * (0.6 + 0.4 * sin(uTime * 4.0 + p.x * 3.0)) * 1.4; col = mix(col, vec3(0.35, 0.05, 0.3), s); }
       vec3 n = normalize(vN), v = normalize(uEye - vW), L = normalize(uLP - vW);
       float d = max(dot(n, L), 0.0), term = smoothstep(-0.12, 0.25, dot(n, L));
-      vec3 c2 = col * (vec3(0.07, 0.08, 0.12) + uLC * d * 1.12) + uLC * spec * pow(max(dot(n, normalize(L + v)), 0.0), 40.0) * 0.6 * d;
+      vec3 c2 = col * (vec3(0.11, 0.12, 0.17) + uLC * d * 1.12) + uLC * spec * pow(max(dot(n, normalize(L + v)), 0.0), 40.0) * 0.6 * d;
       // night side: city lights would go here; the Swarm's glow stays lit
       c2 += emit * (0.55 + 0.45 * (1.0 - term));
-      float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); c2 += uAtm * rim * (0.15 + 0.85 * term);
+      float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); c2 += mix(uAtm, vec3(1.0, 0.25, 0.85), uInf * 0.7) * rim * (0.25 + 0.95 * term);
       if (uKnown < 0.5) { float g = dot(c2, vec3(0.3, 0.55, 0.15)); c2 = mix(c2, vec3(g) * vec3(0.55, 0.62, 0.8), 0.7); float grid = smoothstep(0.92, 1.0, abs(sin(r.y * 18.0))) + smoothstep(0.94, 1.0, abs(sin(atan(r.z, r.x) * 9.0))); c2 += vec3(0.15, 0.3, 0.45) * grid * 0.35 * term; }
       c2 += vec3(1.0, 0.85, 0.6) * uHit;
       gl_FragColor = vec4(c2, 1.0); }`;
@@ -236,9 +239,10 @@
   const FS_STAR = PREC + `varying vec3 vL; varying vec3 vW; varying vec3 vN; uniform vec3 uEye; uniform float uTime; uniform vec3 uLC; uniform float uSeed;
     float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1.0,0.0,0.0)), f.x), mix(h3(i + vec3(0.0,1.0,0.0)), h3(i + vec3(1.0,1.0,0.0)), f.x), f.y), mix(mix(h3(i + vec3(0.0,0.0,1.0)), h3(i + vec3(1.0,0.0,1.0)), f.x), mix(h3(i + vec3(0.0,1.0,1.0)), h3(i + vec3(1.0,1.0,1.0)), f.x), f.y), f.z); }
-    void main(){ vec3 p = normalize(vL) * 4.0 + uSeed; float g = n3(p + vec3(uTime * 0.2)) * 0.6 + n3(p * 2.7 - vec3(uTime * 0.3)) * 0.4;
+    void main(){ vec3 q = normalize(vL), p = q * 3.0 + uSeed; float g = n3(p * 2.0 + vec3(uTime * 0.15)) * 0.45 + n3(p * 5.1 - vec3(uTime * 0.25)) * 0.3 + n3(p * 11.0 + vec3(uTime * 0.4)) * 0.25;
+      float spot = smoothstep(0.72, 0.8, n3(p * 1.3 + vec3(uTime * 0.02)));
       vec3 n = normalize(vN), v = normalize(uEye - vW); float f = max(dot(n, v), 0.0);
-      vec3 c = mix(uLC * 0.9, vec3(1.0, 0.98, 0.92), smoothstep(0.35, 0.75, g)) * (0.75 + 0.45 * f) + uLC * pow(1.0 - f, 2.0) * 0.8;
+      vec3 c = mix(uLC * 0.85, vec3(1.0, 0.97, 0.9), smoothstep(0.3, 0.7, g)) * (0.55 + 0.55 * pow(f, 0.5)) * (1.0 - spot * 0.45) + uLC * pow(1.0 - f, 2.5) * 0.9;
       gl_FragColor = vec4(c, 1.0); }`;
   // additive sprites (glows, sparks, bolts): centre + corner, a soft round falloff
   const VS_SP = `attribute vec3 aP; attribute vec2 aO; attribute vec4 aC; attribute float aS; uniform mat4 uVP; uniform vec3 uR; uniform vec3 uU; varying vec2 vO; varying vec4 vC;
@@ -268,7 +272,7 @@
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { if (hooks.lost) hooks.lost(); else root.location.reload(); });
     const SPEED = () => root.LF_TEST_SPEED || 1;
-    const UN = ['uVP', 'uM', 'uTime', 'uLP', 'uLC', 'uEye', 'uTint', 'uUnlit', 'uGlow', 'uHit', 'uRim', 'uAmb', 'uDirL', 'uAnim', 'uAnim2', 'uKind', 'uSeed', 'uInf', 'uHive', 'uKnown', 'uAtm', 'uSpin', 'uR', 'uU', 'uPx', 'uCol', 'uLen', 'uFlow'];
+    const UN = ['uVP', 'uM', 'uTime', 'uLP', 'uLC', 'uEye', 'uTint', 'uUnlit', 'uGlow', 'uHit', 'uRim', 'uAmb', 'uDirL', 'uAnim', 'uAnim2', 'uKind', 'uSeed', 'uInf', 'uHive', 'uKnown', 'uAtm', 'uSpin', 'uR', 'uU', 'uPx', 'uCol', 'uLen', 'uFlow', 'uFog'];
     function program(vs, fs, names) {
       const p = gl.createProgram();
       for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); }
@@ -284,12 +288,12 @@
     const buf = (data, kind, dyn) => { lastBuf = null; const b = gl.createBuffer(); gl.bindBuffer(kind || gl.ARRAY_BUFFER, b); gl.bufferData(kind || gl.ARRAY_BUFFER, data, dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); return b; };
     const mesh = data => ({ buf: buf(new Float32Array(data)), n: data.length / 10 });
     const ID = M.id(), WHITE = [1, 1, 1, 1], NOHIT = [0, 0, 0], NOANIM = [0, 0, 0, 1], NOANIM2 = [0, 0, 0, 0];
-    let LP = [0, 0, 0], LC = [1, 0.95, 0.85], DIRL = 0;
+    let LP = [0, 0, 0], LC = [1, 0.95, 0.85], DIRL = 0, FOG = [0, 0, 0, 0];
     function draw(m, model, tint, opt) {
       if (!m || !m.n) return; opt = opt || {}; use(PO); const U = PO.U, A = PO.A;
       if (lastBuf !== m.buf) { gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); gl.vertexAttribPointer(A.aP, 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(A.aN, 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(A.aC, 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(A.aT, 1, gl.FLOAT, false, 40, 36); lastBuf = m.buf; }
       gl.uniformMatrix4fv(U.uM, false, model || ID); gl.uniform4fv(U.uTint, tint || WHITE); gl.uniform1f(U.uUnlit, opt.unlit ? 1 : 0); gl.uniform1f(U.uGlow, opt.glow || 0); gl.uniform3fv(U.uHit, opt.hit || NOHIT);
-      gl.uniform4fv(U.uAnim, opt.anim || NOANIM); gl.uniform4fv(U.uAnim2, opt.anim2 || NOANIM2); gl.uniform3fv(U.uLP, opt.lp || LP); gl.uniform3fv(U.uLC, opt.lc || LC); gl.uniform1f(U.uDirL, opt.dirl != null ? opt.dirl : DIRL);
+      gl.uniform4fv(U.uAnim, opt.anim || NOANIM); gl.uniform4fv(U.uAnim2, opt.anim2 || NOANIM2); gl.uniform3fv(U.uLP, opt.lp || LP); gl.uniform3fv(U.uLC, opt.lc || LC); gl.uniform1f(U.uDirL, opt.dirl != null ? opt.dirl : DIRL); gl.uniform4fv(U.uFog, opt.fog || FOG);
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
     }
     const models = {}; const model = (k, fn) => models[k] || (models[k] = mesh(fn()));
@@ -343,12 +347,22 @@
     // ---------- the map's geometry ----------
     let map = null, geo = null;
     const SYS_STAR = [[1.0, 0.86, 0.62], [1.0, 0.72, 0.45], [0.75, 0.85, 1.0], [1.0, 0.95, 0.82], [1.0, 0.6, 0.4], [0.85, 0.9, 1.0]];
-    function sysR(S) { let r = 0.8; for (const id of S.planets) { const p = map.planets[id]; r = Math.max(r, p.orbitV + p.size * 0.9); } return r; }
+    function sysR(S) { let r = 0.8; for (const id of S.planets) { const p = map.planets[id]; r = Math.max(r, p.orbitV + p.size * (p.rings ? 1.75 : 0.9)); } return r; }
     function buildMap(m) {
       map = JSON.parse(JSON.stringify(m)); geo = {};
       // tighter orbits than the engine's numbers so neighbouring systems never overlap
-      for (const S of map.systems) S.planets.forEach((id, k) => { const p = map.planets[id]; p.orbitV = S.core ? 2.05 : 0.95 + k * 0.5; p.sizeV = p.kind === 'core' ? 0.5 : p.kind === 'port' ? 0.24 : Math.min(0.36, p.size); p.size = p.sizeV; });
-      for (const S of map.systems) { S.r = sysR(S); S.col = S.core ? [0.65, 0.85, 1.0] : SYS_STAR[S.id % SYS_STAR.length]; S.starR = S.core ? 0.42 : 0.36 + (S.id % 3) * 0.05; }
+      // worlds are drawn big (a gas giant twice a rock) and each orbit clears its neighbours; a crowded system shrinks
+      // to fit the room it has before the next system on the track
+      for (const S of map.systems) {
+        S.starR = S.core ? 0.42 : 0.3 + (S.id % 3) * 0.04;
+        let nn = 1e9; for (const T of map.systems) if (T !== S) nn = Math.min(nn, Math.hypot(T.x - S.x, T.z - S.z));
+        const room = Math.max(2.2, nn / 2 - 1.05);
+        const sz = id => { const p = map.planets[id]; return p.kind === 'core' ? 0.5 : p.kind === 'port' ? 0.24 : p.kind === 'gas' ? Math.min(0.62, p.size * 1.45) : Math.min(0.46, p.size * 1.4); };
+        let f = 1; for (let it = 0; it < 12; it++) { let o = S.starR + 0.4, prev = 0; for (const id of S.planets) { const r = sz(id) * f, ring = map.planets[id].kind === 'gas' ? r * 0.75 : 0; o += prev + r + ring + 0.16; prev = r + ring; } if (o + prev <= room) break; f *= 0.93; }
+        let o = S.starR + 0.4, prev = 0;
+        for (const id of S.planets) { const p = map.planets[id], r = sz(id) * f, ring = p.kind === 'gas' ? r * 0.75 : 0; o += prev + r + ring + 0.16; prev = r + ring; p.sizeV = r; p.orbitV = S.core ? 2.05 : o; p.size = r; p.rings = p.kind === 'gas' && (p.id % 3 !== 1); }
+      }
+      for (const S of map.systems) { S.r = sysR(S); S.col = S.core ? [0.65, 0.85, 1.0] : SYS_STAR[S.id % SYS_STAR.length]; }
       // lanes: ribbons from rim to rim
       geo.lanes = map.lanes.map(([a, b]) => {
         const A = map.systems[a], B = map.systems[b], d = [B.x - A.x, 0, B.z - A.z], L = Math.hypot(d[0], d[2]), u = [d[0] / L, 0, d[2] / L], n = [-u[2], 0, u[0]], w = 0.16;
@@ -371,6 +385,12 @@
       geo.disc = vmesh(V, I);
       // a unit circle for orbits and rings (line strip)
       const ring = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * TAU; ring.push(Math.cos(a), 0, Math.sin(a), 1, 1, 1, 1); } geo.circle = vmesh(ring, null, gl.LINE_STRIP);
+      { const V = [], I = [], N = 72, B = 7; for (let k = 0; k <= N; k++) { const a = k / N * TAU; for (let j = 0; j <= B; j++) { const u = j / B, r = 1.3 + u * 0.45, band = 0.55 + 0.45 * Math.sin(u * 23 + 1.3) * Math.sin(u * 7.1), al = Math.sin(u * Math.PI) * (0.35 + 0.5 * band); V.push(Math.cos(a) * r, 0, Math.sin(a) * r, 0.86 * band + 0.1, 0.76 * band + 0.1, 0.62 * band + 0.1, al); } }
+        for (let k = 0; k < N; k++) for (let j = 0; j < B; j++) { const a0 = k * (B + 1) + j, b0 = a0 + B + 1; I.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); } geo.gasRing = vmesh(V, I); }
+      // nebula clouds under the board and a field of near stars that drift past as you turn (depth)
+      { const R2 = (map.rad || 10); let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; geo.neb = []; const NC = [[0.45, 0.12, 0.55], [0.1, 0.35, 0.6], [0.6, 0.2, 0.35], [0.15, 0.45, 0.5], [0.35, 0.18, 0.6]];
+        for (let i = 0; i < 16; i++) { const a = rnd() * TAU, r = R2 * (0.3 + rnd() * 1.3); geo.neb.push({ P: [Math.cos(a) * r * 1.25, -4 - rnd() * 5, Math.sin(a) * r * 0.95], s: R2 * (0.5 + rnd() * 0.7), c: NC[i % NC.length], a: 0.1 + rnd() * 0.1 }); }
+        const S2 = []; for (let i = 0; i < 900; i++) { const x = (rnd() - 0.5) * R2 * 5, z = (rnd() - 0.5) * R2 * 4, y = -6 - rnd() * 30 + (rnd() < 0.25 ? 26 + rnd() * 10 : 0), t2 = rnd(), c = t2 < 0.2 ? [1, 0.8, 0.6] : t2 < 0.45 ? [0.7, 0.82, 1] : [0.9, 0.92, 1], br = 0.35 + rnd() * 0.5; S2.push(x, y, z, c[0] * br, c[1] * br, c[2] * br, 1 + Math.pow(rnd(), 5) * 2.4); } geo.near = { vb: buf(new Float32Array(S2)), n: S2.length / 7 }; }
       geo.ringFlat = mesh(ringModel(0.9, 1.0, 48)); geo.ringThin = mesh(ringModel(0.975, 1.0, 72));
       fit(true);
     }
@@ -416,11 +436,11 @@
     function focus(Pt, dist, force) { if (cam.user > 0 && !force) return; cam.home = false; cam.ty.tx = Pt[0]; cam.ty.tz = Pt[2]; if (dist) cam.ty.dist = clamp(dist, cam.minD, cam.maxD); clampPan(); }
     function home() { cam.home = true; cam.user = 0; if (cam.fit) Object.assign(cam.ty, cam.fit); }
     const SYSD = () => clamp(portrait() ? 15 : 11.5, 6, cam.fitDist * 0.8);
-    const focusSys = (id, force) => { if (!map || id == null) return; const S = map.systems[id]; focus([S.x, 0, S.z], Math.max(SYSD() * (S.core ? 1.0 : 0.85), (S.r + 1.2) * (portrait() ? 4.2 : 3.0)), force); };
+    const focusSys = (id, force) => { if (!map || id == null) return; const S = map.systems[id]; focus([S.x, 0, S.z], Math.max(SYSD() * (S.core ? 0.9 : 0.66), (S.r + 1.5) * (portrait() ? 3.5 : 2.6)), force); };
     const fastBotsOn = () => !!(hooks.fastBots && hooks.fastBots());
 
     // ---------- state and the replay ----------
-    let st = null, vis = null, viewer = null, ui = {}, lastSeq = 0, t = 0;
+    let st = null, vis = null, viewer = null, ui = {}, lastSeq = 0, t = 0, alarm = -9;
     const queue = []; let cur = null, curT = 0, skipAll = false, beat = null;
     const parts = [], labels = [], flights = [], bolts = [], rings = [], links = [];
     const anim = {};   // per-station animation: { P: [x,y,z] while jumping, face }
@@ -455,8 +475,8 @@
     function stationSlot(s) {
       const S = map.systems[s.sys], here = vis.stations.filter(x => x.alive && x.sys === s.sys && !(anim[x.id] && anim[x.id].P));
       const i = Math.max(0, here.findIndex(x => x.id === s.id)), n = Math.max(5, here.length), a = Math.PI / 2 + 0.55 + i * TAU / n;
-      const r = S.r + 0.55;
-      return { P: [S.x + Math.cos(a) * r, 0.32 + (i % 2) * 0.16, S.z + Math.sin(a) * r], face: -a };
+      const r = S.r + 0.85;
+      return { P: [S.x + Math.cos(a) * r, 0.36 + (i % 2) * 0.18, S.z + Math.sin(a) * r], face: -a };
     }
     function stationPos(s) { const a = anim[s.id]; if (a && a.P) return { P: a.P, face: a.face }; return stationSlot(s); }
     const up = (P, h) => [P[0], P[1] + h, P[2]];
@@ -473,11 +493,12 @@
           const c = f.card, P0 = c.pl != null ? planetPos(c.pl) : null, sys = c.pl != null ? map.planets[c.pl].sys : 0;
           step(fast ? 0.9 : 1.9, () => { focusSys(sys); hooks.card && hooks.card(f); snd(c.k === 'outbreak' ? 'alarm' : c.k === 'surge' ? 'bigboom' : 'card'); seqInfo('card', f);
             if (P0) { rings.push({ P: P0, t0: t, dur: 1.3, r0: 0.2, r1: 1.6, col: c.k === 'surge' ? [1, 0.5, 0.1] : [1, 0.25, 0.8] }); burst(P0, c.k === 'infest' ? 18 : 40, [0.9, 0.2, 0.8], 1.2); }
-            const h0 = c.hits.find(h => h.pl === c.pl); if (P0) label(c.k === 'outbreak' ? '☣ OUTBREAK' : h0 && h0.hive ? '👑 a hive mother rises' : h0 && h0.add != null ? `+${h0.add} bugs` : '+? bugs', up(P0, 0.55), '#ff9ae6', 2.4, c.k !== 'infest'); },
+            const h0 = c.hits.find(h => h.pl === c.pl); if (P0 && !(c.k === 'outbreak' && (c.jumps || []).length)) label(c.k === 'outbreak' ? '☣ OUTBREAK' : h0 && h0.hive ? '👑 a hive mother rises' : h0 && h0.add != null ? `+${h0.add} bugs` : '+? bugs', up(P0, 0.55), '#ff9ae6', 2.4, c.k !== 'infest'); },
             null, () => { for (const h of c.hits) { if (h.from != null) continue; const q = vis.pl[h.pl]; if (!q) continue; if (h.add != null && q.bugs != null) q.bugs += h.add; if (h.hive && q.hive != null) q.hive = 10; } });
           // the outbreak chain: the bugs jump from world to world, one arc after another
           const jumps = c.jumps || [];
-          if (jumps.length) step(fast ? 0.8 : Math.min(3.6, 0.9 + jumps.length * 0.35), () => { jumps.forEach(([a, b], i) => { const A = up(planetPos(a), 0.15), B = up(planetPos(b), 0.15); flights.push({ A, B, t0: t + i * 0.3 * speedK(), dur: 0.7, col: [1, 0.2, 0.75], size: 0.16, stream: true, arc: 1.2, hitAt: b }); links.push({ a, b, t0: t + i * 0.3 * speedK(), grow: 0.7 * speedK(), dur: 3.2 * speedK(), col: [1, 0.22, 0.78], arc: 1.2 }); }); caption(`☣ Outbreak: the bugs jump to ${[...new Set(jumps.map(j => pname(j[1])))].join(', ')}`); cam.shake = 3; seqInfo('outbreak', f); },
+          if (jumps.length) step(fast ? 0.8 : Math.min(3.6, 0.9 + jumps.length * 0.35), () => { alarm = t; const src = jumps[0][0]; rings.push({ P: planetPos(src), t0: t, dur: 1.2, r0: 0.3, r1: 3.2, col: [1, 0.15, 0.3] }); burst(planetPos(src), 50, [1, 0.2, 0.6], 2.2); label(`☣ OUTBREAK · CHAIN ×${new Set(jumps.map(j => j[1])).size}`, up(planetPos(src), 1.1), '#ff6ad0', 3.2, true);
+              jumps.forEach(([a, b], i) => { const A = up(planetPos(a), 0.15), B = up(planetPos(b), 0.15), ar = 1.3 + 0.5 * Math.min(1, Math.hypot(B[0] - A[0], B[2] - A[2]) / 4); flights.push({ A, B, t0: t + i * 0.3 * speedK(), dur: 0.7, col: [1, 0.2, 0.75], size: 0.26, stream: true, arc: ar, hitAt: b, shock: true }); links.push({ a, b, t0: t + i * 0.3 * speedK(), grow: 0.7 * speedK(), dur: 3.6 * speedK(), col: [1, 0.22, 0.78], arc: ar, wide: true }); }); caption(`☣ Outbreak: the bugs jump to ${[...new Set(jumps.map(j => pname(j[1])))].join(', ')}`); cam.shake = 6; seqInfo('outbreak', f); },
             null, () => { for (const h of c.hits) { if (h.from == null) continue; const q = vis.pl[h.pl]; if (q && h.add != null && q.bugs != null) q.bugs += h.add; } });
           return;
         }
@@ -576,9 +597,11 @@
     const visible = P => { const p = project(P); return p && p[0] > -80 && p[0] < vw + 80 && p[1] > -80 && p[1] < vh + 80 ? p : null; };
     function render3D() {
       gl.clearColor(0.01, 0.012, 0.025, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-      curP = null; drawSky(VPsky); gl.disable(gl.CULL_FACE);
+      FOG = [0, 0, 0, 0]; curP = null; drawSky(VPsky); gl.disable(gl.CULL_FACE);
       hits = [];
       if (!vis || !map) return;
+      for (const nb of geo.neb) sprite(nb.P, nb.s, nb.c, nb.a); flushSprites();
+      { use(PPT); const A = PPT.A; gl.bindBuffer(gl.ARRAY_BUFFER, geo.near.vb); lastBuf = null; gl.vertexAttribPointer(A.aP, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(A.aC, 4, gl.FLOAT, false, 28, 12); gl.uniformMatrix4fv(PPT.U.uVP, false, VP); gl.uniform1f(PPT.U.uPx, dpr * 1.25); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.drawArrays(gl.POINTS, 0, geo.near.n); gl.depthMask(true); gl.disable(gl.BLEND); }
       drawV(geo.disc, ID, WHITE, 'add');
       drawLanes();
       const far = cam.dist > cam.fitDist * 0.62;
@@ -586,7 +609,7 @@
       for (const S of map.systems) {
         const P = [S.x, 0, S.z]; if (!visible(P)) continue;
         if (!S.core) drawSphere(PS, SPH_LO, M.mul(M.T(S.x, 0, S.z), M.S(S.starR)), U => { gl.uniform3fv(U.uLC, S.col); gl.uniform1f(U.uSeed, S.id * 3.7); });
-        sprite(P, S.core ? 2.2 : S.starR * 7, S.col, S.core ? 0.35 : 0.85); sprite(P, S.starR * 2.4, [1, 1, 1], 0.7);
+        sprite(P, S.core ? 2.2 : S.starR * (far ? 7 : 4.6), S.col, S.core ? 0.35 : far ? 0.85 : 0.6); sprite(P, S.starR * 2.2, [1, 1, 1], far ? 0.7 : 0.45);
         if (!far || S.core) { use(PV); drawV(geo.circle, M.mul(M.T(S.x, -0.01, S.z), M.S(S.r + 0.25)), [S.col[0] * 0.25, S.col[1] * 0.25, S.col[2] * 0.3, 1], 'add'); }
         hits.push(hitFor({ kind: 'system', id: S.id }, P, S.core ? 1.2 : S.starR * 1.6, 18));
       }
@@ -604,10 +627,16 @@
           const mdl = M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Rz(p.tilt || 0), M.S(p.sizeV)));
           drawSphere(PP, cam.dist < 18 ? SPH : SPH_LO, mdl, U => { gl.uniform3fv(U.uLP, LP); gl.uniform3fv(U.uLC, LC); gl.uniform1f(U.uKind, ['rock', 'ice', 'jungle', 'desert', 'ocean', 'lava', 'gas'].indexOf(p.kind)); gl.uniform1f(U.uSeed, (id * 7.31) % 13); gl.uniform1f(U.uInf, inf); gl.uniform1f(U.uHive, known && q.hive > 0 ? 1 : 0); gl.uniform1f(U.uKnown, known ? 1 : 0); gl.uniform3fv(U.uAtm, ATM[p.kind] || [0.4, 0.6, 1]); gl.uniform1f(U.uHit, flash + (sel ? 0.06 : 0)); gl.uniform1f(U.uSpin, t * 0.12 + id); });
           const sz = p.sizeV, upP = [P[0], P[1] + sz * 0.985, P[2]];
-          if (q.base) { const down = known && (q.bugs > 0 || q.hive > 0); draw(model('base' + (q.base.owner == null ? 'n' : q.base.owner), () => baseModel(q.base.owner == null ? '#9aa4b4' : pcol(q.base.owner))), M.mul(M.T(upP[0], upP[1] - sz * 0.05, upP[2]), M.S(sz * 0.55)), down ? [0.55, 0.42, 0.42, 1] : null, { hit: down ? [0.25 + 0.2 * Math.sin(t * 6), 0.02, 0] : null }); if (down) sprite([upP[0], upP[1] + sz * 0.35, upP[2]], 0.12, [1, 0.3, 0.1], 0.6 + 0.4 * Math.sin(t * 6)); drawDefences(id, P, sz, q.base); }
+          { const ac = ATM[p.kind] || [0.4, 0.6, 1], hc = inf > 0 ? mix(ac, [1, 0.25, 0.85], inf * 0.8) : ac; sprite(P, sz * 2.7, hc, 0.16 + inf * 0.12); }
+          if (p.rings) { flushSprites(); const rm = M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Rz((p.tilt || 0) + 0.32), M.mul(M.Rx(0.18), M.S(sz)))); drawV(geo.gasRing, rm, [LC[0] * 0.9 + 0.1, LC[1] * 0.9 + 0.1, LC[2] * 0.9 + 0.1, 1], 'alpha'); }
+          if (q.base) { const down = (known && (q.bugs > 0 || q.hive > 0)) || q.base.down, bs = Math.max(0.2, sz * 0.85), bc = q.base.owner == null ? [0.7, 0.75, 0.85] : hex(pcol(q.base.owner));
+            draw(model('base' + (q.base.owner == null ? 'n' : q.base.owner), () => baseModel(q.base.owner == null ? '#9aa4b4' : pcol(q.base.owner))), M.mul(M.T(upP[0], upP[1] - sz * 0.06, upP[2]), M.S(bs)), down ? [0.32, 0.26, 0.3, 1] : null, { hit: down ? [0.22 + 0.2 * Math.max(0, Math.sin(t * 6)), 0.01, 0] : null });
+            if (down) { sprite([upP[0], upP[1] + bs * 0.75, upP[2]], 0.16, [1, 0.25, 0.08], 0.5 + 0.5 * Math.max(0, Math.sin(t * 6))); for (let i = 0; i < 7; i++) { const a = t * 0.7 + i * 0.9, r = bs * (0.35 + 0.15 * Math.sin(t * 2 + i)); sprite([upP[0] + Math.cos(a) * r, upP[1] + 0.03, upP[2] + Math.sin(a) * r], 0.05, [0.95, 0.2, 0.75], 0.9); } }
+            else { sprite([upP[0], upP[1] + 0.02, upP[2]], bs * 1.6, bc, 0.22); sprite([upP[0] - bs * 0.12, upP[1] + bs * 0.66, upP[2] - bs * 0.28], 0.07, [1, 0.3, 0.2], 0.5 + 0.5 * Math.sin(t * 3 + id)); }
+            drawDefences(id, P, sz, q.base); }
           if (q.min > 0) for (let i = 0; i < Math.min(3, q.min); i++) { const a = 0.9 + i * 0.7, e = 0.55; const nrm = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)]; draw(model('rig', rigModel), M.mul(M.T(P[0] + nrm[0] * sz, P[1] + nrm[1] * sz, P[2] + nrm[2] * sz), M.mul(M.Ry(-a), M.mul(M.Rz(-e), M.S(sz * 0.6))))); }
           if (q.trp > 0 && owner != null) { const a = -0.8, e = 0.6, nrm = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)]; draw(model('camp' + owner, () => campModel(pcol(owner))), M.mul(M.T(P[0] + nrm[0] * sz, P[1] + nrm[1] * sz, P[2] + nrm[2] * sz), M.mul(M.Ry(-a), M.mul(M.Rz(-e), M.S(sz * 0.7))))); }
-          if (known && q.hive > 0) { const a = 2.6, e = 0.7, nrm = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)]; draw(model('hive', hiveModel), M.mul(M.T(P[0] + nrm[0] * sz, P[1] + nrm[1] * sz, P[2] + nrm[2] * sz), M.mul(M.Ry(-a), M.mul(M.Rz(-e), M.S(sz * 0.75)))), null, { anim: [t, 0, 0, 1], anim2: [0, 0, 0, 0.012] }); if (root.LFArena && root.LFArena.motherModel) draw(model('mother', root.LFArena.motherModel), M.mul(M.T(P[0], P[1] + sz * 0.9, P[2]), M.mul(M.Ry(t * 0.25 + id), M.S(sz * 0.42))), null, { anim: [t, 0.03, 0.05, 1.3], anim2: [0, 0.8, 0.15, 0.05] }); sprite(P, sz * 3.2, [1, 0.2, 0.75], 0.22 + 0.1 * Math.sin(t * 4)); }
+          if (known && q.hive > 0) { const a = 2.6, e = 0.7, nrm = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)]; draw(model('hive', hiveModel), M.mul(M.T(P[0] + nrm[0] * sz, P[1] + nrm[1] * sz, P[2] + nrm[2] * sz), M.mul(M.Ry(-a), M.mul(M.Rz(-e), M.S(sz * 1.25)))), null, { anim: [t, 0, 0, 1], anim2: [0, 0, 0, 0.02] }); sprite([P[0] + nrm[0] * sz * 1.25, P[1] + nrm[1] * sz * 1.25, P[2] + nrm[2] * sz * 1.25], sz * 1.1, [1, 0.3, 0.85], 0.35 + 0.2 * Math.sin(t * 5)); if (root.LFArena && root.LFArena.motherModel) draw(model('mother', root.LFArena.motherModel), M.mul(M.T(P[0], P[1] + sz * 0.9, P[2]), M.mul(M.Ry(t * 0.25 + id), M.S(sz * 0.5))), null, { anim: [t, 0.03, 0.05, 1.3], anim2: [0, 0.8, 0.15, 0.05] }); sprite(P, sz * 3.6, [1, 0.2, 0.75], 0.26 + 0.12 * Math.sin(t * 4)); }
           // the swarm over an infested world: specks circling
           if (known && q.bugs > 0) { const n = Math.min(14, 2 + q.bugs); for (let i = 0; i < n; i++) { const a = t * (0.8 + (i % 3) * 0.3) + i * 2.4, r = sz * (1.35 + 0.25 * Math.sin(i * 1.7 + t)), y = Math.sin(t * 1.3 + i) * sz * 0.5; sprite([P[0] + Math.cos(a) * r, P[1] + y, P[2] + Math.sin(a) * r], 0.035 + 0.02 * (i % 2), [0.9, 0.25, 0.6], 0.9); } }
           // pickets circling in orbit
@@ -623,16 +652,27 @@
         if (!s.alive) continue; const sp = stationPos(s), P = sp.P, S = map.systems[s.sys]; if (!visible(P)) continue;
         LP = [S.x, 0, S.z]; LC = S.core ? [0.85, 0.92, 1] : S.col;
         const mine2 = s.pid === viewer, next = ui.next === s.id, act = ui.active === s.id, bob = Math.sin(t * 1.2 + s.id) * 0.03;
-        const SC = 0.34, mdl = M.mul(M.T(P[0], P[1] + bob, P[2]), M.mul(M.Ry(sp.face), M.S(SC)));
+        const SC = 0.48, mdl = M.mul(M.T(P[0], P[1] + bob, P[2]), M.mul(M.Ry(sp.face), M.S(SC)));
         draw(model('st' + s.pid, () => stationModel(pcol(s.pid))), mdl, null, { hit: beat && beat.kind === 'station' && beat.id === s.id ? [0.12 + 0.1 * Math.sin(t * 8), 0.1, 0.05] : act ? [0.05, 0.05, 0.02] : null });
         // engine glow
-        const back = M.ap(mdl, [0, 0.02, -1.15]); sprite(back, 0.18, [0.45, 0.85, 1], 0.9);
+        const back = M.ap(mdl, [0, 0.02, -1.15]); sprite(back, 0.26, [0.45, 0.85, 1], 0.9); sprite(M.ap(mdl, [0, 0.02, -1.35]), 0.16, [0.3, 0.7, 1], 0.5);
+        // running lights: red to port, green to starboard, a white strobe on the mast, the house colour glowing on the flanks
+        const blink = (Math.sin(t * 3 + s.id) > 0.2 ? 1 : 0.25), hc = hex(pcol(s.pid));
+        sprite(M.ap(mdl, [-0.42, 0.0, -0.1]), 0.09, [1, 0.2, 0.15], blink); sprite(M.ap(mdl, [0.42, 0.0, -0.1]), 0.09, [0.2, 1, 0.4], blink); if (Math.sin(t * 5.3 + s.id * 2) > 0.85) sprite(M.ap(mdl, [0.27, 0.8, -0.47]), 0.2, [1, 1, 1], 1);
+        sprite(M.ap(mdl, [0, 0.1, 0.95]), 0.18, hc, 0.5);
+        // fighters launching from the hangar mouths, looping round and docking again
+        if (!far && (s.ships.car > 0 || s.ships.gun > 0)) for (let i = 0; i < Math.min(4, 1 + s.ships.car * 2 + (s.ships.gun > 0 ? 1 : 0)); i++) {
+          const ph = ((t * 0.16 + i * 0.27 + s.id * 0.13) % 1), sd = i % 2 ? 1 : -1, ang = ph * TAU;
+          const lp2 = [sd * (0.36 + Math.sin(ang * 0.5) * 1.1), 0.05 + Math.sin(ang) * 0.35, 0.25 + Math.sin(ang) * 0.9 - (1 - Math.cos(ang)) * 0.4];
+          const W2 = M.ap(mdl, lp2), W3 = M.ap(mdl, [sd * (0.36 + Math.sin((ang + 0.08) * 0.5) * 1.1), 0.05 + Math.sin(ang + 0.08) * 0.35, 0.25 + Math.sin(ang + 0.08) * 0.9 - (1 - Math.cos(ang + 0.08)) * 0.4]), dv = sub(W3, W2);
+          draw(model('e:gun' + s.pid, () => escortModel('gun', pcol(s.pid))), M.mul(M.T(W2[0], W2[1], W2[2]), M.mul(M.Ry(Math.atan2(dv[0], dv[2])), M.S(0.1)))); sprite(W2, 0.05, [0.5, 0.85, 1], 0.8);
+        }
         // escorts in a loose formation (up to 8 shown)
         const shown = []; for (const k of ['des', 'car', 'gun', 'pik', 'trp', 'frt', 'min', 'sct']) for (let i = 0; i < s.ships[k] && shown.length < 8; i++) shown.push(k);
-        shown.forEach((k, i) => { const side = i % 2 ? 1 : -1, row = Math.floor(i / 2); const lp = [side * (0.75 + row * 0.12), -0.12 + (row % 2) * 0.2, 0.35 - row * 0.5]; const W = M.ap(M.mul(M.T(P[0], P[1] + bob * 1.5, P[2]), M.mul(M.Ry(sp.face), M.S(SC))), lp); draw(model('e:' + k + s.pid, () => escortModel(k, pcol(s.pid))), M.mul(M.T(W[0], W[1] + Math.sin(t * 1.7 + i) * 0.015, W[2]), M.mul(M.Ry(sp.face), M.S(0.24)))); });
-        if (act || next) { draw(geo.ringFlat, M.mul(M.T(P[0], P[1] - 0.18, P[2]), M.S(0.55 + 0.05 * Math.sin(t * 4))), act ? [1, 0.85, 0.35, 1] : [0.45, 0.85, 1, 1], { unlit: true }); }
-        if (mine2) sprite(P, 0.9, hex(pcol(s.pid)), 0.12);
-        hits.push(hitFor({ kind: 'station', id: s.id }, P, 0.4, 18));
+        shown.forEach((k, i) => { const side = i % 2 ? 1 : -1, row = Math.floor(i / 2); const lp = [side * (0.75 + row * 0.12), -0.12 + (row % 2) * 0.2, 0.35 - row * 0.5]; const W = M.ap(M.mul(M.T(P[0], P[1] + bob * 1.5, P[2]), M.mul(M.Ry(sp.face), M.S(SC))), lp); draw(model('e:' + k + s.pid, () => escortModel(k, pcol(s.pid))), M.mul(M.T(W[0], W[1] + Math.sin(t * 1.7 + i) * 0.015, W[2]), M.mul(M.Ry(sp.face), M.S(0.3)))); sprite(M.ap(M.mul(M.T(W[0], W[1], W[2]), M.mul(M.Ry(sp.face), M.S(0.3))), [0, 0, -0.36]), 0.07, [0.45, 0.85, 1], 0.8); });
+        if (act || next) { draw(geo.ringFlat, M.mul(M.T(P[0], P[1] - 0.22, P[2]), M.S(0.78 + 0.05 * Math.sin(t * 4))), act ? [1, 0.85, 0.35, 1] : [0.45, 0.85, 1, 1], { unlit: true }); }
+        if (mine2) sprite(P, 1.3, hex(pcol(s.pid)), 0.12);
+        hits.push(hitFor({ kind: 'station', id: s.id }, P, 0.55, 18));
       }
       // jump targets for the active station: a gold beacon at each reachable system
       if (ui.targets) for (const o of ui.targets) { const S = map.systems[o.to], pulse = 0.6 + 0.4 * Math.sin(t * 4); draw(geo.ringThin, M.mul(M.T(S.x, 0.02, S.z), M.S(S.r + 0.45 + 0.06 * pulse)), o.ok ? [1, 0.82, 0.3, 1] : [0.6, 0.4, 0.3, 1], { unlit: true }); sprite([S.x, 0.3, S.z], S.r * 1.4, [1, 0.7, 0.25], 0.08 + 0.05 * pulse); }
@@ -641,11 +681,11 @@
         const L = links[i], k = (t - L.t0) / L.dur; if (k < 0) continue; if (k > 1) { links.splice(i, 1); continue; }
         let A, B; if (L.sid != null) { const s0 = vis.stations[L.sid]; if (!s0) { links.splice(i, 1); continue; } A = stationPos(s0).P; B = up(planetPos(L.pl), map.planets[L.pl].sizeV * 0.8); if (L.rev) [A, B] = [B, A]; } else { A = up(planetPos(L.a), 0.15); B = up(planetPos(L.b), 0.15); }
         const g = clamp((t - L.t0) / Math.max(0.01, L.grow), 0, 1), fade = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1, N = 26;
-        for (let j = 0; j <= N; j++) { const u = j / N; if (u > g) break; const Q = lerp3(A, B, u); Q[1] += Math.sin(u * Math.PI) * L.arc; sprite(Q, 0.07 + 0.04 * (u > g - 0.08 ? 1 : 0), L.col, 0.55 * fade); }
+        for (let j = 0; j <= N; j++) { const u = j / N; if (u > g) break; const Q = lerp3(A, B, u); Q[1] += Math.sin(u * Math.PI) * L.arc; sprite(Q, (L.wide ? 0.13 : 0.07) + 0.04 * (u > g - 0.08 ? 1 : 0), L.col, (L.wide ? 0.75 : 0.55) * fade); if (L.wide && j % 2 === 0) sprite(Q, 0.36, [0.7, 0.1, 0.5], 0.25 * fade); }
         const H2 = lerp3(A, B, g); H2[1] += Math.sin(g * Math.PI) * L.arc; if (g < 1) sprite(H2, 0.28, [1, 0.9, 1], 0.9 * fade);
       }
       // flights (dropships, cargo pods, scouts), bolts, rings, particles
-      for (let i = flights.length - 1; i >= 0; i--) { const fl = flights[i], k = (t - fl.t0) / fl.dur; if (k < 0) continue; if (k > (fl.back ? 2 : 1)) { flights.splice(i, 1); continue; } const kk = fl.back && k > 1 ? 2 - k : k, e = ease(Math.min(1, kk)); const P = lerp3(fl.A, fl.B, e); P[1] += Math.sin(e * Math.PI) * (fl.arc || 0.35); if (fl.hitAt != null && k >= 0.98 && !fl.hitDone) { fl.hitDone = true; burst(planetPos(fl.hitAt), 16, [1, 0.25, 0.8], 0.9); rings.push({ P: planetPos(fl.hitAt), t0: t, dur: 0.7, r0: 0.1, r1: 0.9, col: [1, 0.25, 0.8] }); } if (fl.ship) { const d = sub(fl.B, fl.A); draw(model('e:trp' + 0, () => escortModel('trp', '#cfd8e6')), M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Ry(Math.atan2(d[0], d[2])), M.S(0.38))), [fl.col[0] * 0.5 + 0.5, fl.col[1] * 0.5 + 0.5, fl.col[2] * 0.5 + 0.5, 1]); sprite(P, 0.16, [1, 0.85, 0.55], 0.9); for (let j = 1; j < 6; j++) { const e2 = Math.max(0, e - j * 0.035), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, 0.09 * (1 - j * 0.12), fl.col, 0.6); } } else { sprite(P, fl.size * 1.6, fl.col, 0.9); if (fl.stream) for (let j = 1; j < 7; j++) { const e2 = Math.max(0, e - j * 0.05), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, fl.size * (1 - j * 0.1), fl.col, 0.55); } } }
+      for (let i = flights.length - 1; i >= 0; i--) { const fl = flights[i], k = (t - fl.t0) / fl.dur; if (k < 0) continue; if (k > (fl.back ? 2 : 1)) { flights.splice(i, 1); continue; } const kk = fl.back && k > 1 ? 2 - k : k, e = ease(Math.min(1, kk)); const P = lerp3(fl.A, fl.B, e); P[1] += Math.sin(e * Math.PI) * (fl.arc || 0.35); if (fl.hitAt != null && k >= 0.98 && !fl.hitDone) { fl.hitDone = true; burst(planetPos(fl.hitAt), fl.shock ? 34 : 16, [1, 0.25, 0.8], fl.shock ? 1.5 : 0.9); rings.push({ P: planetPos(fl.hitAt), t0: t, dur: 0.8, r0: 0.1, r1: fl.shock ? 1.8 : 0.9, col: [1, 0.25, 0.8] }); if (fl.shock) { rings.push({ P: planetPos(fl.hitAt), t0: t + 0.12, dur: 0.9, r0: 0.1, r1: 1.2, col: [1, 0.6, 0.9] }); cam.shake = Math.max(cam.shake, 3); label('+bugs', up(planetPos(fl.hitAt), 0.55), '#ff9ae6', 1.6); } } if (fl.ship) { const d = sub(fl.B, fl.A); draw(model('e:trp' + 0, () => escortModel('trp', '#cfd8e6')), M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Ry(Math.atan2(d[0], d[2])), M.S(0.38))), [fl.col[0] * 0.5 + 0.5, fl.col[1] * 0.5 + 0.5, fl.col[2] * 0.5 + 0.5, 1]); sprite(P, 0.16, [1, 0.85, 0.55], 0.9); for (let j = 1; j < 6; j++) { const e2 = Math.max(0, e - j * 0.035), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, 0.09 * (1 - j * 0.12), fl.col, 0.6); } } else { sprite(P, fl.size * 1.6, fl.col, 0.9); if (fl.stream) for (let j = 1; j < 7; j++) { const e2 = Math.max(0, e - j * 0.05), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, fl.size * (1 - j * 0.1), fl.col, 0.55); } } }
       for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], k = (t - r.t0) / r.dur; if (k < 0) continue; if (k > 1) { rings.splice(i, 1); continue; } const rr = lerp(r.r0, r.r1, easeOut(k)); drawV(geo.circle, M.mul(M.T(r.P[0], r.P[1] + 0.02, r.P[2]), M.S(rr)), [r.col[0] * (1 - k), r.col[1] * (1 - k), r.col[2] * (1 - k), 1], 'add'); drawV(geo.circle, M.mul(M.T(r.P[0], r.P[1] + 0.02, r.P[2]), M.S(rr * 0.97)), [r.col[0] * (1 - k) * 0.6, r.col[1] * (1 - k) * 0.6, r.col[2] * (1 - k) * 0.6, 1], 'add'); }
       for (const q of parts) { const k = q.life / q.max; sprite(q.P, q.size * (1 - k * 0.5), q.col, 1 - k); }
       flushSprites();
@@ -657,7 +697,7 @@
       for (let i = 0; i < d.gun; i++) { const a = -t * 0.5 + i * TAU / Math.max(1, d.gun) + 1; draw(model('gunpod', gunPodModel), M.mul(M.T(P[0] + Math.cos(a) * sz * 1.45, P[1] + 0.05, P[2] + Math.sin(a) * sz * 1.45), M.mul(M.Ry(-a), M.S(0.9)))); }
       for (let i = 0; i < d.sil; i++) { const a = 2.2 + i * 0.6, e = 0.9, nrm = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)]; draw(model('silo', siloModel), M.mul(M.T(P[0] + nrm[0] * sz, P[1] + nrm[1] * sz, P[2] + nrm[2] * sz), M.mul(M.Ry(-a), M.mul(M.Rz(-e), M.S(sz * 0.9))))); }
       for (let i = 0; i < d.mine * 6; i++) { const a = t * 0.15 + i * TAU / (d.mine * 6), r = sz * 2.2; sprite([P[0] + Math.cos(a) * r, P[1] + 0.02 * Math.sin(i), P[2] + Math.sin(a) * r], 0.04, [1, 0.25, 0.2], 0.5 + 0.5 * Math.sin(t * 5 + i)); }
-      if (d.shd > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); draw(SPH_LO, M.mul(M.T(P[0], P[1], P[2]), M.S(sz * 1.3)), [0.12, 0.3, 0.45, 1], { unlit: false, glow: 0, hit: [0.03, 0.08, 0.12] }); gl.depthMask(true); gl.disable(gl.BLEND); }
+      if (d.shd > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); draw(SPH_LO, M.mul(M.T(P[0], P[1], P[2]), M.S(sz * 1.3)), [0.05, 0.13, 0.22, 1], { unlit: false, glow: 0, hit: [0.01, 0.03 + 0.02 * Math.sin(t * 2 + id), 0.06] }); gl.depthMask(true); gl.disable(gl.BLEND); }
       void k;
     }
     function drawLanes() {
@@ -696,6 +736,8 @@
         }
         return false;
       };
+      // an outbreak washes the screen's edges red for a moment
+      if (t - alarm < 2.2) { const a = (1 - (t - alarm) / 2.2) * (0.55 + 0.45 * Math.sin((t - alarm) * 12)); const g = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.72); g.addColorStop(0, 'rgba(255,0,80,0)'); g.addColorStop(1, `rgba(255,20,110,${0.42 * a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh); }
       // the beat ring first (it matters most)
       drawBeat();
       // the viewer's relay: numbered badges and a dotted line in relay order
@@ -720,6 +762,20 @@
         if (!free(p[0] - w / 2, yy, p[0] + w / 2, yy + 18) && !S.core) continue; placed.push({ x0: p[0] - w / 2, x1: p[0] + w / 2, y0: yy, y1: yy + 18 });
         ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(S.name.toUpperCase(), p[0] + 1, yy + 1); ctx.fillStyle = S.core ? '#bfe6ff' : '#e9f2ff'; ctx.fillText(S.name.toUpperCase(), p[0], yy);
         if (S.core || S.port) { ctx.font = `600 ${phone ? 10 : 11}px ${FONT}`; ctx.fillStyle = '#8fb6d8'; ctx.fillText(S.core ? 'shipyard · fuel · market' : 'trade port', p[0], yy + 16); }
+        // the board readout: one pip a world. Filled in its holder's colour (a square for a base), ringed in magenta by
+        // its bug level (thicker = worse; dashed = unscouted), a magenta crown dot for a hive mother
+        if (!S.core && !near) {
+          const ws = S.planets.filter(id => map.planets[id].kind !== 'port' && map.planets[id].kind !== 'core'), r0 = phone ? 4.5 : 5.5, gap = r0 * 2 + 5, y0 = yy + (S.port ? 36 : 24) + r0, x0 = p[0] - (ws.length - 1) * gap / 2;
+          if (free(x0 - r0 - 3, y0 - r0 - 4, x0 + (ws.length - 1) * gap + r0 + 3, y0 + r0 + 3)) {
+            placed.push({ x0: x0 - r0 - 3, x1: x0 + (ws.length - 1) * gap + r0 + 3, y0: y0 - r0 - 4, y1: y0 + r0 + 3 });
+            ws.forEach((id, i) => { const q = vis.pl[id], x = x0 + i * gap, own = q.base ? q.base.owner : q.holder, lv = q.bugs == null ? -1 : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3;
+              ctx.beginPath(); if (q.base) ctx.rect(x - r0, y0 - r0, r0 * 2, r0 * 2); else ctx.arc(x, y0, r0, 0, TAU);
+              ctx.fillStyle = own != null ? pcol(own) : 'rgba(20,28,48,.9)'; ctx.fill();
+              ctx.save(); if (lv < 0) { ctx.setLineDash([2, 2]); ctx.strokeStyle = 'rgba(170,190,220,.7)'; ctx.lineWidth = 1.2; } else if (lv === 0) { ctx.strokeStyle = 'rgba(150,200,255,.55)'; ctx.lineWidth = 1.2; } else { ctx.strokeStyle = '#ff5adf'; ctx.lineWidth = 1 + lv; } ctx.stroke(); ctx.restore();
+              if (q.hive > 0) { ctx.fillStyle = '#ff7ae6'; ctx.beginPath(); ctx.arc(x, y0 - r0 - 3, 2.6, 0, TAU); ctx.fill(); }
+              if (q.base && (q.base.down || q.bugs > 0)) { ctx.strokeStyle = '#ff6a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - r0, y0 - r0); ctx.lineTo(x + r0, y0 + r0); ctx.stroke(); } });
+          }
+        }
       }
       // planets close up: name, bugs, holder, troops, miners, base
       if (near) for (const S of map.systems) for (const id of S.planets) {
@@ -733,7 +789,8 @@
       for (let i = labels.length - 1; i >= 0; i--) {
         const l = labels[i], k = (t - l.t0) / l.dur; if (k > 1) { labels.splice(i, 1); continue; } const p = project(l.P); if (!p) continue;
         const a = k < 0.12 ? k / 0.12 : k > 0.75 ? (1 - k) / 0.25 : 1; ctx.globalAlpha = a; ctx.font = `800 ${l.big ? 16 : 13}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const y = p[1] - 18 - k * 18, w = ctx.measureText(l.text).width + 16; rr(p[0] - w / 2, y - 12, w, 24, 12); ctx.fillStyle = 'rgba(6,10,22,.82)'; ctx.fill(); ctx.strokeStyle = l.color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = l.color; ctx.fillText(l.text, p[0], y + 1); ctx.globalAlpha = 1;
+        // floating words never sit on each other (or on the plates): step up until there is room
+        let y = p[1] - 18 - k * 18; const w = ctx.measureText(l.text).width + 16; for (let tries = 0; tries < 6 && placed.some(b => p[0] - w / 2 < b.x1 && p[0] + w / 2 > b.x0 && y - 12 < b.y1 && y + 12 > b.y0); tries++) y -= 27; placed.push({ x0: p[0] - w / 2, x1: p[0] + w / 2, y0: y - 12, y1: y + 12 }); rr(p[0] - w / 2, y - 12, w, 24, 12); ctx.fillStyle = 'rgba(6,10,22,.82)'; ctx.fill(); ctx.strokeStyle = l.color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = l.color; ctx.fillText(l.text, p[0], y + 1); ctx.globalAlpha = 1;
       }
     }
     const far2 = () => cam.dist > cam.fitDist * 0.62;
@@ -793,7 +850,7 @@
     // ---------- the engine room for the arena ----------
     const E = { gl, ctx, M, model, mesh, draw, sprite, flushSprites, drawSphere, PP, SPH, SPH_LO, use, PO, drawSky: () => drawSky(VPsky), project: p => project(p), get vw() { return vw; }, get vh() { return vh; }, get dpr() { return dpr; }, get t() { return t; }, get blocked() { return blockedR; },
       setCam: (e, c, fov) => { const V = M.mul(M.persp(fov || 0.8, vw / vh, 0.05, 400), M.look(e, c, [0, 1, 0])); VP = V; IVP = M.inv(V); eye = e; const fwd = norm(sub(c, e)); camR = norm(cross(fwd, [0, 1, 0])); camU = cross(camR, fwd); VPsky = M.mul(M.persp(fov || 0.8, vw / vh, 1, 2000), M.look([0, 0, 0], fwd, [0, 1, 0])); curP = null; },
-      light: (lp, lc, dirl) => { LP = lp; LC = lc; DIRL = dirl ? 1 : 0; }, sys: id => map && map.systems[id], snd, headline, caption, hooks, pcol, escortModel, stationModel, hex, rgb, FONT, rr: (...a) => rr(...a), speedK, get skipAll() { return skipAll; } };
+      light: (lp, lc, dirl) => { LP = lp; LC = lc; DIRL = dirl ? 1 : 0; }, fog: f => { FOG = f || [0, 0, 0, 0]; }, drawV: (...a) => drawV(...a), vmesh: (...a) => vmesh(...a), PV, sys: id => map && map.systems[id], snd, headline, caption, hooks, pcol, escortModel, stationModel, hex, rgb, FONT, rr: (...a) => rr(...a), speedK, get skipAll() { return skipAll; } };
     if (root.LFArena) arena = root.LFArena.create(E);
     resize(); root.requestAnimationFrame(frame);
     return {

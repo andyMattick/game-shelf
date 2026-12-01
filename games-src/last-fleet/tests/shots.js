@@ -41,7 +41,7 @@ async function run(dev) {
     if (want('system')) { await p.evaluate(sys => window.__lf.R.flySys(sys), info.sys); await H.sleep(4500); await shot(p, dev, 2, 'system-orbiting-planets'); }
     if (want('base')) { await p.evaluate(id => { const R = window.__lf.R; R.flyPlanet(id); R.zoom(1.7); }, info.base); await H.sleep(4500); await shot(p, dev, 6, 'base-with-defences'); }
     if (want('hive') && info.hive != null) { await p.evaluate(id => { const R = window.__lf.R; R.flyPlanet(id); R.zoom(1.3); }, info.hive); await H.sleep(4500); await shot(p, dev, 10, 'hive-mother-world'); }
-    if (want('suppressed') && info.sup != null) { await p.evaluate(id => { window.__lf.R.flyPlanet(id); }, info.sup); await H.sleep(4500); await p.evaluate(([id, phone]) => { const L = window.__lf, q = L.R._debug.planetXY(id); L.showCard(L.planetCard(id), phone ? null : q[0] + 140, phone ? null : q[1], true); }, [info.sup, phone]); await H.sleep(500); await shot(p, dev, 12, 'suppressed-base'); await p.evaluate(() => window.__lf.hideCard()); }
+    if (want('suppressed') && info.sup != null) { await p.evaluate(id => { window.__lf.R.flyPlanet(id); }, info.sup); await H.sleep(4500); await p.evaluate(([id, phone]) => { const L = window.__lf, q = L.R._debug.planetXY(id); L.showCard(L.planetCard(id), phone ? null : q[0] + 140, phone ? null : q[1], true); if (!phone) Object.assign(document.getElementById('card').style, { left: '12px', top: '12px' }); }, [info.sup, phone]); await H.sleep(500); await shot(p, dev, 12, 'suppressed-base'); await p.evaluate(() => window.__lf.hideCard()); }
     // a landing: the dropships in flight
     if (want('drop')) {
       const target = await p.evaluate(sys => { const L = window.__lf, st = L.S.game; return L.LF.planetsIn(st, sys).filter(L.LF.isGround).find(q => st.pl[q.id].bugs === 0 && st.pl[q.id].holder == null && !st.pl[q.id].base) || L.LF.planetsIn(st, sys).filter(L.LF.isGround).find(q => st.pl[q.id].holder === 0); }, info.sys);
@@ -75,7 +75,7 @@ async function run(dev) {
       await p.evaluate(sys => { window.__lf.R.flySys(sys); localStorage.setItem('lf:scenes', 'false'); localStorage.setItem('lf:fastBots', 'false'); document.getElementById('icard').classList.remove('show'); window.__lfSeqLog = []; }, info.sys); await H.sleep(2000);
       await p.evaluate(() => window.__lf.commit(0, { t: 'end' }));
       await H.waitFor(p, () => document.getElementById('icard').classList.contains('show'), null, 30000); await H.sleep(900); if (want('card')) await shot(p, dev, 7, 'infestation-card');
-      await H.waitFor(p, () => (window.__lfSeqLog || []).some(x => x.stage === 'outbreak'), null, 60000); await H.sleep(phone ? 1800 : 1500); if (want('outbreak')) await shot(p, dev, 11, 'outbreak-chain');
+      await H.waitFor(p, () => (window.__lfSeqLog || []).some(x => x.stage === 'outbreak'), null, 60000); await H.sleep(phone ? 900 : 700); if (want('outbreak')) await shot(p, dev, 11, 'outbreak-chain');
       await p.evaluate(() => { localStorage.setItem('lf:scenes', 'true'); localStorage.setItem('lf:fastBots', 'true'); });
       await H.myTurn(p, 300000);
     }

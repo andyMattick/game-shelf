@@ -11,7 +11,7 @@ const cardText = p => p.evaluate(() => { const c = document.getElementById('card
     await p.addInitScript(() => { window.LF_TEST_SPEED = 0.15; });
     await H.start(p, 3, 'standard', { 'lf:fastBots': true }); await H.myTurn(p, 120000);
     const st = await p.evaluate(() => { const L = window.__lf, g = L.S.game, s = g.stations[g.turn.sid]; const pl = g.map.systems[s.sys === 0 ? 1 : s.sys].planets.find(id => L.LF.isGround(g.map.planets[id])); return { sid: s.id, sys: s.sys === 0 ? 1 : s.sys, pl }; });
-    const angles = [[0, 1.0, 9], [1.3, 0.6, 8], [-2.2, 1.35, 10]];
+    const angles = [[0, 1.0, 12], [1.3, 0.6, 11], [-2.2, 1.35, 13]];   // systems are drawn bigger since the graphics review
     for (const [i, [yaw, pitch, dist]] of angles.entries()) {
       await p.evaluate(([yaw, pitch, dist, sys]) => { const L = window.__lf, S = L.R._debug.map().systems[sys]; L.R._debug.view(yaw, pitch, dist, S.x, S.z); }, [yaw, pitch, dist, st.sys]); await H.sleep(2500);
       for (const [kind, id, re] of [['planet', st.pl, /BUGS|ORE/], ['station', st.sid, /FUEL|HULL/], ['sys', st.sys, /LANES/]]) {
@@ -39,7 +39,7 @@ const cardText = p => p.evaluate(() => { const c = document.getElementById('card
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: xy[0], y: xy[1] }] }); await H.sleep(800); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await H.sleep(500);
     ok(/FUEL|HULL/.test(await cardText(q)), 'phone: a long press on a station shows its card');
     await q.evaluate(() => window.__lf.hideCard());
-    const empty = await q.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return [r.left + 20, r.top + 140]; });
+    const empty = await q.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(), R = window.__lf.R; for (let y = 60; y < r.height - 120; y += 23) for (let x = 20; x < r.width - 20; x += 31) if (!R.hitAt(x, y)) return [r.left + x, r.top + y]; return [r.left + 20, r.top + 140]; });
     await q.touchscreen.tap(xy[0], xy[1]); await H.sleep(400); await q.touchscreen.tap(empty[0], empty[1]); await H.sleep(400);
     ok(!(await cardText(q)), 'phone: tapping empty space closes the card');
   } finally { await b.close(); }

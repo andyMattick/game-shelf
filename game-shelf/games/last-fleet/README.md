@@ -141,7 +141,21 @@ rivals' worlds.
   bases), the relay (numbered tags and a dotted line through your stations) and the beats' rings. Every event plays
   from the fx queue: the pick, the path, the jump through hyperspace; dropships with trails; outbreak arcs jumping from
   world to world; hive mothers' spread; the card; scans, probes, refuelling streams, cargo pods.
-- `arena3d.js`: the battle arena (watch or skip). Space: both groups in rows before the system's star and the world
+- **Graphics review (Dec 1, 2026):** worlds are drawn big and each orbit clears its neighbours (gas giants with rings,
+  an atmosphere halo, the creep with glowing nests and a sick magenta haze, a hive spire with the mother on it); the
+  stations are 40% bigger with running lights, glowing house-colour flanks and fighters launching and docking; bases
+  glow, and a suppressed base goes dark with the brood crawling over it; the galaxy map has nebula clouds, a near
+  starfield that drifts as you turn, and a pip row under each system (one a world: its holder's colour, a square for a
+  base, ringed magenta by bug level, dashed if unscouted, a dot for a hive mother); outbreak chains flash the screen's
+  edges red with shockwaves on every world hit. The dock shows whose turn it is, this round's log and the Swarm (meter,
+  deck, discard, the last cards) while the others move.
+- `arena3d.js`: the battle arena (watch or skip). Since the review: surface battles have a sky dome, hazy mountains and
+  fog per world, cratered ground with the creep's glowing pustules, hive spires, tunnel mouths, drop pods that fall and
+  open, armoured troopers (twice the size, muzzle flashes), crawlers, warriors, acid spitters and winged darts, a hive
+  mother three times her old size, gunship strafing runs every round and a results banner; space battles have capital
+  ships at nearly twice the size, fighters dogfighting between the lines, missiles with smoke trails, flak, shields that
+  flare where hits land, burning hull breaches, wreckage that drifts, the stances under each side's box and target
+  brackets in the shooter's colour. The sides' boxes lift above the camera button. Space: both groups in rows before the system's star and the world
   they fight over; every volley replays the engine's own targets; fighters, missiles, minefields, shields, explosions
   and debris; bug swarms on beating wings. Surface: smooth-shaded ground in the world's colours, hive towers, trooper
   companies in their house colour, crawlers and warriors with animated legs and jaws, the hive mother, gunships making
@@ -186,7 +200,13 @@ scenes, How to play; 📜 is the fleet log; the outbreak meter opens the Swarm s
   angles, tap, long press, tap off), `sizes.js` (seven screen sizes), `shots.js` (the screenshots below),
   `make-cover.js` (`cover.jpg`).
 
-Results on Dec 1, 2026 (software WebGL, Chrome): rules 179/179; sim 600 games, 0 rule errors; no-peek 13,452/13,452
+After the graphics review (Dec 1, 2026): rules 179/179; sim 36 games, 0 rule errors; no-peek 13,452/13,452; smoke desktop
+and phone, pacing desktop and phone, save, online, hover (its camera distances widened for the bigger systems, and the
+"tap empty space" check now finds a spot with nothing on it) and sizes all passed, no page errors. Before and after
+pictures at six sizes: `tests/shots/review-before-*` and `review-after-*` (`LF_SHOT=review-after node tests/shots.js
+desk1280,desk1920,lap1366,tab1024,phone390,phone844`).
+
+Results on Dec 1, 2026, before the review (software WebGL, Chrome): rules 179/179; sim 600 games, 0 rule errors; no-peek 13,452/13,452
 over 24 games; smoke desktop and phone, pacing desktop and phone (pick beats 0.95 s of game time, 4.5 to 4.9 s of wall
 time on software WebGL; Skip ran a bot's turn out in 1.1 to 2.2 s), save, online (two tabs), hover and sizes all passed,
 no page errors. The flat fallback (`?flat=1`) plays with no page errors (`tests/shots/flat-fallback.jpg`).
@@ -201,9 +221,9 @@ no page errors. The flat fallback (`?flat=1`) plays with no page errors (`tests/
 | desktop 1920 x 1080 | 75 | 9 of 9 | yes | yes |
 | laptop 1366 x 768 | 69 | 9 of 9 | yes | yes |
 | tablet 1024 x 768 | 65 | 9 of 9 | yes | yes |
-| tablet 768 x 1024 | 69 | 9 of 9 | yes | yes |
+| tablet 768 x 1024 | 49 (the dock no longer squeezes its rows on top of each other; it fills its 46% cap) | 9 of 9 | yes | yes |
 | phone 390 x 844 | 48 | 9 of 9 | yes | yes |
-| phone 844 x 390 | 54 | 9 of 9 | yes | yes |
+| phone 844 x 390 | 53 | 9 of 9 | yes | yes |
 
 ## Screenshots
 
@@ -225,5 +245,4 @@ no page errors. The flat fallback (`?flat=1`) plays with no page errors (`tests/
 | a suppressed base | `shot-desktop-12-suppressed-base.jpg` | `shot-phone-12-suppressed-base.jpg` |
 | info cards | `hover-desk-planet.jpg` | `hover-phone-tap.jpg` |
 
-`cover.jpg` (480 x 640) is a real render made by `tests/make-cover.js`: a battle station and its escorts before
-Meridian Yards.
+`cover.jpg` (480 x 640) is a real render made by `tests/make-cover.js`: troopers landing on a hive mother's world.
