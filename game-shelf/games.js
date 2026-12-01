@@ -83,8 +83,8 @@ window.ARCADE_GAMES = [
     added: '2026-12-01'
   },
   {
-    id: 'last-fleet', soon: true, prefix: 'lf', name: 'Last Fleet', players: '2 to 5 players', time: 'about 60 minutes', band: '#3a4f8a',
-    blurb: 'Trade across a moving solar system, drop armoured troopers on bug worlds, and flee with the fleet when a sector falls. Someone aboard may be working for the bugs.',
-    added: '2026-11-30'
+    id: 'last-fleet', prefix: 'lf', name: 'Last Fleet', players: '2 to 5 players', time: 'about 40 to 90 minutes', band: '#3a4f8a',
+    blurb: 'Run a relay of carrier stations around a ring of star systems: drop troopers on bug worlds, mine them, build bases that charge your rivals, and keep the hive mothers from breaking out.',
+    added: '2026-12-01'
   }
 ];

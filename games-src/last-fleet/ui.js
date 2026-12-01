@@ -1,0 +1,645 @@
+/* Last Fleet: setup, online rooms, pause/save/continue, the HUD and the dock (your relay of stations, where to jump,
+ * the worlds and the station panels, End turn), hover/tap info cards for every planet, station and system, the action
+ * sheets (land, pick up, attack, defences), the infestation card, the battle scenes' watch/skip, bots and their pacing,
+ * the end sheet with the wealth table, the traitor and "Who you fought", and the arcade:result report.
+ * Every rule is in engine.js: this file asks LF.check() what can be done and sends the choice to LF.apply(). */
+(function () {
+  'use strict';
+  const LF = window.LF, Bots = window.LFBots, Snd = window.LFSound, Net = window.GameNet, Saves = window.GameSave;
+  const GAME_ID = 'last-fleet';
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+  const cr = v => `${v} ₵`;
+  const KIND = LF.KIND_NAME;
+
+  const adapter = Net.detect();
+  const ME = Net.clientId(adapter.kind === 'local');
+  const S = { mode: null, game: null, room: null, doc: null, tab: 'worlds', acting: false, botT: null, overShown: false, reported: false, paused: false, pauseShown: false, setup: null, viewer: null, skipping: false, traitorShown: null, sel: null };
+  const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
+  const myName = () => (prof.name || 'Commander').slice(0, 16);
+  if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
+
+  // ================= TITLE =================
+  $('#myName').value = prof.name || '';
+  $('#myName').addEventListener('input', e => { prof.name = e.target.value.trim(); store.set('arcade:profile', Object.assign(store.get('arcade:profile', {}), { name: prof.name })); });
+  $('#myName').addEventListener('change', () => { if (S.room && S.doc && S.doc.status === 'lobby') S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); }); });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
+  const segPick = (box, opts, key, def, after) => { const render = () => { box.innerHTML = ''; for (const [k, n] of opts) { const b = el('button', 'btn small', n); b.setAttribute('aria-pressed', String(store.get(key, def)) === String(k)); b.onclick = () => { store.set(key, k); render(); after && after(k); }; box.appendChild(b); } }; render(); return render; };
+  const setupNote = () => { const P = LF.PRESETS[store.get('lf:len', 'standard')], n = store.get('lf:count', 4); $('#setupNote').innerHTML = `<b>${P.name}:</b> ${P.ring + 1} star systems (${P.ring} on the track and the Core), ${P.rounds} rounds, ${P.minutes}, ${LF.SURGES[store.get('lf:len', 'standard')]} surges, and the Reach falls at ${LF.OUTBREAK_MAX[store.get('lf:len', 'standard')]} outbreaks. Each fleet runs 4 battle stations; the richest fleet after the last round wins. ${n} fleets.`; };
+  segPick($('#countPick'), [[2, '2'], [3, '3'], [4, '4'], [5, '5']], 'lf:count', 4, setupNote);
+  segPick($('#lenPick'), [['short', 'Short'], ['standard', 'Standard'], ['long', 'Long']], 'lf:len', 'standard', setupNote);
+  const renderHouses = () => { const box = $('#housePick'); box.innerHTML = ''; const cur = store.get('lf:house', 'azure'); for (const H of LF.HOUSES) { const b = el('button', 'house', `<i></i>${H.short}`); b.style.setProperty('--c', H.color); b.setAttribute('aria-pressed', H.key === cur); b.title = H.name; b.onclick = () => { store.set('lf:house', H.key); renderHouses(); }; box.appendChild(b); } };
+  renderHouses(); setupNote();
+  $('#traitorOpt').checked = !!store.get('lf:traitor', false); $('#traitorOpt').onchange = e => store.set('lf:traitor', e.target.checked);
+  const BOT_NAMES = ['Admiral Vance', 'Captain Oyelaran', 'Commodore Rask', 'Captain Ilse', 'Admiral Tey', 'Captain Moreau', 'Commodore Haldane', 'Captain Suvi', 'Admiral Kade', 'Captain Ferro', 'Commodore Nakashima', 'Captain Brann'];
+  const botName = taken => { const pool = BOT_NAMES.filter(n => !taken.includes(n)); return pool[Math.floor(Math.random() * pool.length)] || 'A commodore'; };
+  $('#startBots').onclick = () => {
+    const n = store.get('lf:count', 4), mine = store.get('lf:house', 'azure'), taken = [];
+    const others = LF.HOUSES.map(h => h.key).filter(k => k !== mine).slice(0, n - 1), houses = [mine].concat(others);
+    const players = houses.map((h, i) => { if (i === 0) return { name: myName(), bot: false }; const nm = botName(taken); taken.push(nm); return { name: nm, bot: true }; });
+    startLocal({ players, houses, len: store.get('lf:len', 'standard'), traitor: !!store.get('lf:traitor', false) });
+  };
+  $('#netLabel').innerHTML = adapter.petWorld ? 'Playing inside <b>Pet World</b>.' : adapter.kind === 'local' ? 'Online rooms need setup on this site. Until then, rooms only work between tabs in this browser.' : '';
+  const sndLabel = () => ($('#soundToggle').textContent = Snd.on ? 'Sound on' : 'Sound off');
+  sndLabel(); $('#soundToggle').onclick = () => { Snd.toggle(); sndLabel(); };
+  $('#rulesBtn').onclick = () => rules();
+
+  // ---- saved games and rooms (save.js) ----
+  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase !== 'play') return []; const a = LF.actor(st); const p = st.players[a]; return p && !p.bot && p.cid ? [p.cid] : []; };
+  const cont = Saves.mountContinue(document.querySelector('#title .panel'), { local: s => resumeLocal(s.payload), room: code => { document.querySelector('.tabs [data-mode=online]').click(); joinRoom(code); } });
+  if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
+  const qs = new URLSearchParams(location.search).get('room');
+  if (qs) { document.querySelector('.tabs [data-mode=online]').click(); $('#joinCode').value = qs.toUpperCase(); }
+  if (adapter.petWorld) { document.querySelector('.tabs [data-mode=online]').click(); $('#createRoom').textContent = 'Start a game at home'; $('#joinCode').value = 'HOME'; }
+
+  // ---- online rooms ----
+  $('#createRoom').onclick = async () => {
+    Snd.unlock();
+    for (let i = 0; i < 5; i++) {
+      const code = adapter.petWorld ? 'HOME' : Net.newCode();
+      const room = Net.Room(adapter, code, onDoc);
+      const ok = await room.edit(d => { if (d.rev > 0 && !(adapter.petWorld && d.status !== 'play')) return false; Object.assign(d, { code, host: ME, status: 'lobby', game: null, options: { n: store.get('lf:count', 4), len: store.get('lf:len', 'standard'), traitor: !!store.get('lf:traitor', false) }, seats: [{ cid: ME, name: myName(), bot: false, house: store.get('lf:house', 'azure') }] }); });
+      if (ok) return enterRoom(room);
+      room.stop(); if (adapter.petWorld) return joinRoom('HOME');
+    }
+    toast('Could not reach the server. Try again in a moment.');
+  };
+  $('#joinRoom').onclick = () => joinRoom($('#joinCode').value.trim().toUpperCase());
+  $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinRoom').click(); });
+  async function joinRoom(code) {
+    Snd.unlock();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return toast('Type the 5-letter room code.');
+    const room = Net.Room(adapter, code, onDoc);
+    const doc = await room.refresh();
+    if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already begun.'); }
+    if (!doc.seats.some(s => s.cid === ME)) {
+      const ok = await room.edit(d => { const n = (d.options && d.options.n) || 4; if (d.status !== 'lobby' || d.seats.length >= n) return false; if (d.seats.some(s => s.cid === ME)) return; const free = LF.HOUSES.map(h => h.key).find(k => !d.seats.some(s => s.house === k)); d.seats.push({ cid: ME, name: myName(), bot: false, house: free }); });
+      if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
+    }
+    enterRoom(room);
+  }
+  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(1000); onDoc(room.doc); }
+  $('#leaveRoom').onclick = () => leaveRoom();
+  async function leaveRoom() {
+    const room = S.room; if (!room) return;
+    await room.edit(d => { if (d.status !== 'lobby') return false; d.seats = d.seats.filter(s => s.cid !== ME); if (d.host === ME) { const h = d.seats.find(s => !s.bot); if (h) d.host = h.cid; else d.status = 'closed'; } });
+    room.stop(); S.room = null; S.doc = null; S.mode = null;
+    $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden');
+  }
+  $('#copyLink').onclick = async () => { const url = location.origin + location.pathname + '?room=' + S.room.code; try { await navigator.clipboard.writeText(url); toast('Invite link copied.'); } catch (e) { toast(url); } };
+  $('#startOnline').onclick = () => S.room.edit(d => {
+    if (d.status !== 'lobby' || d.host !== ME) return false;
+    const n = (d.options && d.options.n) || 4, taken = d.seats.map(s => s.name), used = d.seats.map(s => s.house);
+    const players = [], houses = [];
+    for (const s of d.seats.slice(0, n)) { players.push({ name: s.name, bot: false, cid: s.cid }); houses.push(s.house); }
+    for (const H of LF.HOUSES) { if (players.length >= n) break; if (used.includes(H.key)) continue; const nm = botName(taken); taken.push(nm); players.push({ name: nm, bot: true }); houses.push(H.key); }
+    d.status = 'play'; d.paused = null; d.game = LF.newGame({ players, houses, len: (d.options && d.options.len) || 'standard', traitor: !!(d.options && d.options.traitor) });
+  });
+  function renderLobby(doc) {
+    $('#onlineStart').classList.add('hidden'); $('#lobby').classList.remove('hidden'); $('#lobbyCode').textContent = doc.code;
+    const host = doc.host === ME, o = doc.options || {}, n = o.n || 4;
+    const opt = (k, v) => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME) return false; d.options = Object.assign({}, d.options, { [k]: v }); if (k === 'n') d.seats = d.seats.slice(0, v); });
+    const seg = (box, opts, cur, key) => { box.innerHTML = ''; for (const [k, nm] of opts) { const b = el('button', 'btn small', nm); b.setAttribute('aria-pressed', String(cur) === String(k)); b.disabled = !host; b.onclick = () => opt(key, k); box.appendChild(b); } };
+    seg($('#countOnline'), [[2, '2'], [3, '3'], [4, '4'], [5, '5']], n, 'n'); seg($('#lenOnline'), [['short', 'Short'], ['standard', 'Standard'], ['long', 'Long']], o.len || 'standard', 'len');
+    $('#traitorOnline').checked = !!o.traitor; $('#traitorOnline').disabled = !host; $('#traitorOnline').onchange = e => opt('traitor', e.target.checked);
+    const box = $('#lobbySeats'); box.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const s = doc.seats[i], H = s ? LF.HOUSES.find(h => h.key === s.house) : null;
+      const r = el('div', 'seat', `<span class="ic">${s ? '🧑‍🚀' : '🤖'}</span><div class="nm">${s ? esc(s.name) : 'A bot commander'}<small>${H ? H.name : 'a free house'}${s && s.cid === doc.host ? ' · host' : ''}${s && s.cid === ME ? ' · you' : ''}${s ? '' : ' · secret personality'}</small></div>`);
+      r.style.setProperty('--c', H ? H.color : '#5a6a88');
+      if (s && s.cid === ME) { const pick = el('div', 'row'); for (const HH of LF.HOUSES) { if (doc.seats.some(q => q.house === HH.key && q.cid !== ME)) continue; const b = el('button', 'btn small', HH.short); b.style.boxShadow = `inset 0 0 0 2px ${HH.color}`; b.setAttribute('aria-pressed', HH.key === s.house); b.onclick = () => S.room.edit(d => { const me = d.seats.find(q => q.cid === ME); if (!me || d.status !== 'lobby' || d.seats.some(q => q.house === HH.key && q.cid !== ME)) return false; me.house = HH.key; }); pick.appendChild(b); } r.appendChild(pick); r.style.flexWrap = 'wrap'; }
+      box.appendChild(r);
+    }
+    $('#startOnline').classList.toggle('hidden', !host);
+    $('#lobbyNote').textContent = host ? 'Empty seats are bots with secret personalities. Wait for friends, then start.' : 'Waiting for the host to start.';
+  }
+  function onDoc(doc) {
+    if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
+    if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
+    if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
+    if (doc.status === 'play' && doc.game) {
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already begun.'); S.room.stop(); S.room = null; return; }
+      if ($('#game').classList.contains('hidden')) showGame();
+      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; onState(); }
+      const mep = doc.game.players.find(p => p.cid === ME);
+      if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: `Online: ${mep.short} fleet`, detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
+      onlinePause(doc);
+    }
+  }
+  const pausedNow = () => S.paused || (S.mode === 'online' && S.doc && !!S.doc.paused);
+  function onlinePause(doc) {
+    if (!doc.paused || doc.game.phase === 'over') { if (S.pauseShown) { S.pauseShown = false; Saves.closePause(); if (doc.game.phase !== 'over') toast('Back to the Reach.'); scheduleBot(); refresh(); } return; }
+    if (S.pauseShown && Saves.isPausedOpen()) return;
+    S.pauseShown = true; clearTimeout(S.botT);
+    Saves.pauseSheet({ title: doc.paused.cid === ME ? 'You paused the game' : 'Paused by ' + doc.paused.by, text: 'Nobody can move until someone presses Resume. You can leave and come back later: the game waits in the room, under Continue on the start screen.', resume: () => { S.room && S.room.edit(d => { if (!d.paused) return false; d.paused = null; }); }, quit: () => { S.pauseShown = false; leaveGame(); }, quitLabel: 'Leave for now' });
+  }
+  const saveDetail = st => `round ${Math.min(st.round, st.rounds)} of ${st.rounds} · ${LF.PRESETS[st.opts.len].name.toLowerCase()} map`;
+  function pause() {
+    const st = S.game; if (!st || st.phase === 'over') return;
+    if (S.mode === 'online') { S.room && S.room.edit(d => { if (d.status !== 'play' || d.paused || !d.game || d.game.phase === 'over') return false; d.paused = { by: myName(), cid: ME, at: Date.now() }; }); return; }
+    S.paused = true; clearTimeout(S.botT); saveLocal(); Saves.flush();
+    Saves.pauseSheet({ title: 'Paused', text: 'Your game is saved on this device. Leave now and pick it up later from Continue on the start screen.', resume: () => { S.paused = false; refresh(); scheduleBot(); }, quit: () => { S.paused = false; leaveGame(); }, quitLabel: 'Save and quit' });
+  }
+  $('#pauseBtn').onclick = () => pause();
+  function saveLocal() {
+    const st = S.game; if (S.mode !== 'local' || !st) return;
+    if (st.phase === 'over') return Saves.clearLocal();
+    const me = st.players[S.viewer]; Saves.saveLocal({ v: 1, game: st, setup: S.setup }, { label: `${me ? me.short : 'Your'} fleet vs ${st.players.length - 1} bot${st.players.length > 2 ? 's' : ''}`, detail: saveDetail(st) });
+  }
+  function resumeLocal(p) {
+    if (!p || !p.game) return;
+    Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } S.doc = null; Saves.closePause();
+    S.mode = 'local'; S.overShown = false; S.reported = false; S.paused = false; S.pauseShown = false; S.setup = p.setup || null; S.skipping = false; S.traitorShown = p.game.gid;
+    if (R) R.setState(null);
+    S.game = p.game; showGame(); onState(); toast('Welcome back, Commander. The relay is as you left it.');
+  }
+  function leaveGame() {
+    clearTimeout(S.botT); Saves.closePause(); closeOverlay();
+    if (S.mode === 'local' && S.game) { saveLocal(); Saves.flush(); }
+    if (S.room) { S.room.stop(); S.room = null; } S.doc = null; S.paused = false;
+    S.game = null; if (R) R.setState(null); showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); cont.render();
+  }
+
+  // ---- the title: stars drifting past, a carrier group crossing a nebula ----
+  let titleRAF = null;
+  function startTitle() {
+    const cv = $('#titleCanvas'), c = cv.getContext('2d'), t0 = performance.now(); const stars = []; for (let i = 0; i < 260; i++) stars.push([Math.random(), Math.random(), Math.random()]);
+    function ship(x, y, s, col) { c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#1a2234'; c.beginPath(); c.moveTo(-60, -8); c.lineTo(40, -10); c.lineTo(70, -2); c.lineTo(70, 4); c.lineTo(40, 10); c.lineTo(-60, 9); c.closePath(); c.fill(); c.fillStyle = '#2c3850'; c.fillRect(-20, -18, 16, 9); c.fillStyle = col; c.fillRect(30, -9, 26, 3); c.fillRect(-50, -3, 70, 2); c.fillStyle = '#8fe6ff'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(-62, -4 + k * 5, 2.6, 0, 7); c.fill(); } c.fillStyle = 'rgba(143,230,255,.25)'; c.beginPath(); c.ellipse(-80, 1, 26, 9, 0, 0, 7); c.fill(); c.fillStyle = '#ffd27a'; for (let k = 0; k < 8; k++) c.fillRect(-40 + k * 9, 6, 2, 1.5); c.restore(); }
+    function fr(now) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); const t = (now - t0) / 1000;
+      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#04060f'); g.addColorStop(0.5, '#0a0f24'); g.addColorStop(1, '#130620'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (const [cx, cy, col, r] of [[0.75, 0.3, 'rgba(160,50,180,.22)', 0.5], [0.2, 0.7, 'rgba(40,140,200,.18)', 0.55], [0.55, 0.85, 'rgba(255,140,80,.1)', 0.4]]) { const rg = c.createRadialGradient(cx * w, cy * h, 0, cx * w, cy * h, r * Math.max(w, h)); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = rg; c.fillRect(0, 0, w, h); }
+      for (const s of stars) { const x = ((s[0] - t * 0.004 * (0.3 + s[2])) % 1 + 1) % 1 * w, y = s[1] * h; c.fillStyle = `rgba(255,255,255,${0.25 + s[2] * 0.7})`; c.fillRect(x, y, 1 + s[2] * 1.4, 1 + s[2] * 1.4); }
+      // a star with a planet, the lanes of the track
+      const sx = w * 0.82, sy = h * 0.22; const sg = c.createRadialGradient(sx, sy, 0, sx, sy, 80); sg.addColorStop(0, 'rgba(255,240,200,.95)'); sg.addColorStop(0.15, 'rgba(255,200,120,.6)'); sg.addColorStop(1, 'rgba(255,160,60,0)'); c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, 80, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(95,212,255,.25)'; c.setLineDash([6, 8]); c.lineDashOffset = -t * 12; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-20, h * 0.62); c.quadraticCurveTo(w * 0.5, h * 0.42, w + 20, h * 0.58); c.stroke(); c.setLineDash([]);
+      const px = w * 0.18, py = h * 0.32, pr = Math.min(w, h) * 0.09; const pg = c.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr); pg.addColorStop(0, '#6aa0c8'); pg.addColorStop(0.6, '#2a4a6a'); pg.addColorStop(1, '#0a1020'); c.fillStyle = pg; c.beginPath(); c.arc(px, py, pr, 0, 7); c.fill(); c.fillStyle = 'rgba(200,40,170,.35)'; c.beginPath(); c.arc(px + pr * 0.3, py + pr * 0.2, pr * 0.35, 0, 7); c.fill();
+      const k = (t * 0.035) % 1.4 - 0.2; ship(k * w, h * 0.52 + Math.sin(t) * 4, Math.min(w, h) / 520, '#4fc8ff'); ship((k - 0.12) * w, h * 0.6, Math.min(w, h) / 900, '#ffb23e'); ship((k + 0.1) * w, h * 0.47, Math.min(w, h) / 1100, '#6fe07b');
+      titleRAF = requestAnimationFrame(fr);
+    }
+    cancelAnimationFrame(titleRAF); titleRAF = requestAnimationFrame(fr);
+  }
+  const stopTitle = () => cancelAnimationFrame(titleRAF);
+  startTitle();
+
+  // ================= GAME =================
+  let R = null;
+  function startLocal(setup, sure) {
+    if (!sure && Saves.loadLocal()) return confirmSheet('Start a new game?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(setup, true));
+    Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } S.doc = null; S.mode = 'local'; S.overShown = false; S.reported = false; S.paused = false; S.pauseShown = false; S.setup = setup; S.skipping = false; S.traitorShown = null;
+    if (R) R.setState(null);
+    S.game = LF.newGame({ players: setup.players, houses: setup.houses, len: setup.len, traitor: setup.traitor, seed: setup.seed }); showGame(); onState(); saveLocal();
+  }
+  const fastBots = () => !!store.get('lf:fastBots', false);
+  const scenesOn = () => store.get('lf:scenes', true) !== false;
+  function showGame() {
+    $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle(); layout();
+    if (!R) {
+      const hooks = {
+        safe: () => { const st = $('#stage').getBoundingClientRect(), o = { l: 0, t: 0, r: 0, b: 0 }; const vc = $('#viewCtl'); if (vc && vc.offsetWidth) { const r = vc.getBoundingClientRect(); if (r.width > r.height * 1.4) o.b = st.bottom - r.top + 4; else o.r = st.right - r.left + 4; } return o; },
+        blocked: () => { const st = $('#stage').getBoundingClientRect(), out = []; for (const e of document.querySelectorAll('#viewCtl button, #capText.on, #seqSkip:not(.hidden), #side.open, #card:not(.hidden), #toasts .toast')) { if (!e.offsetWidth) continue; const r = e.getBoundingClientRect(); out.push({ x0: r.left - st.left, x1: r.right - st.left, y0: r.top - st.top, y1: r.bottom - st.top }); } return out; },
+        headline: (text, color, sub) => banner(text, sub, color), caption: t => setCaption(t),
+        onTap, hover: onHover, inspect: (h, sx, sy) => onTap(h, sx, sy, true, true), tapWhileBusy: () => !myTurn(),
+        idle: () => { if (S.skipping && (myTurn() || !S.game || S.game.phase !== 'play')) S.skipping = false; refresh(); scheduleBot(); maybeOver(); },
+        sound: k => Snd[k] && Snd[k](), paused: () => pausedNow(), fastBots, isMine: pid => !!S.game && pid != null && pid >= 0 && mine(pid),
+        seq: info => { if (window.__lfSeqLog) window.__lfSeqLog.push(Object.assign({ at: performance.now() }, info)); if (S.skipping && info && info.busy) setTimeout(() => R && R.skip(true), 0); $('#seqSkip').classList.toggle('hidden', !(info && info.busy) || myTurn() || (R && R.arenaOn())); },
+        turn: e => { if (mine(e.pid)) { const s = e.sid != null ? S.game.stations[e.sid] : null; banner('Your turn', s ? `${s.name} is next in your relay: it must jump` : 'You have no station this turn', S.game.players[e.pid].color); Snd.turn(); } },
+        card: f => showInfestation(f), watch: f => watchBattle(f), arena: on => { $('#game').classList.toggle('arena', on); $('#arenaSkip').classList.toggle('hidden', !on); $('#seqSkip').classList.add('hidden'); hideCard(); renderDock(); },
+        battle: f => battleToast(f), shake: () => {},
+        lost: () => { if (S.mode === 'local' && S.game) { saveLocal(); Saves.flush(); location.href = location.pathname + '?resume=1'; } else if (S.room) location.href = location.pathname + '?room=' + S.room.code + '&join=1'; else location.reload(); }
+      };
+      const flat = /[?&]flat=1/.test(location.search);
+      R = (!flat && window.LFRender && window.LFRender.create($('#cv'), hooks)) || window.LFRender2D.create($('#cv'), hooks);
+    } else R.resize();
+    $('#viewCtl').classList.toggle('hidden', !R.is3D);
+  }
+  function layout() {
+    const w = innerWidth, h = innerHeight, side = (w / h >= 1.15 && w >= 900) || (h <= 520 && w > h);
+    const g = $('#game'), was = g.classList.contains('side'); g.classList.toggle('side', side);
+    if (R && was !== side) R.resize();
+  }
+  addEventListener('resize', () => { if (!$('#game').classList.contains('hidden')) layout(); });
+  const logOpen = open => { const sd = $('#side'), on = open == null ? !sd.classList.contains('open') : open; sd.classList.toggle('open', on); if (on) { renderLog(); const lg = $('#log'); lg.scrollTop = lg.scrollHeight; } };
+  $('#logBtn').onclick = () => logOpen(); $('#logX').onclick = () => logOpen(false); $('#ticker').onclick = () => logOpen(true);
+  function showTitle() { clearTimeout(S.botT); closeOverlay(); hideCard(); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); }
+  $('#zoomIn').onclick = () => R.zoom(1.35); $('#zoomOut').onclick = () => R.zoom(1 / 1.35);
+  $('#rotL').onclick = () => R.rotate(-Math.PI / 4); $('#rotR').onclick = () => R.rotate(Math.PI / 4);
+  $('#tiltBtn').onclick = () => R.tilt(); $('#homeBtn').onclick = () => R.home();
+  $('#stBtn').onclick = () => { const s = activeOrNext(); if (s) R.flyStation(s.id); };
+  $('#menuBtn').onclick = () => menu();
+  $('#seqSkip').onclick = () => { S.skipping = true; R && R.skip(true); };
+  $('#arenaSkip').onclick = () => { R && R.arenaSkip(); };
+  $('#statCred').onclick = () => wealthSheet(); $('#statSwarm').onclick = () => swarmSheet(); $('#statCargo').onclick = () => wealthSheet();
+
+  const mine = pid => { const p = S.game && S.game.players[pid]; if (!p) return false; return S.mode === 'local' ? !p.bot : p.cid === ME; };
+  const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
+  function viewerPid() { const st = S.game; if (!st) return null; if (S.mode === 'online') { const i = st.players.findIndex(p => p.cid === ME); return i < 0 ? null : i; } const h = st.players.find(p => !p.bot); return h ? h.id : 0; }
+  const actorPid = () => (S.game ? LF.actor(S.game) : -1);
+  const myTurn = () => { const a = actorPid(); return a >= 0 && !!S.game && mine(a); };
+  const canAct = () => !!S.game && S.game.phase === 'play' && myTurn() && !S.acting && R && !R.busy() && !pausedNow();
+  const me = () => (S.game && S.viewer != null ? S.game.players[S.viewer] : null);
+  const vw = () => LF.view(S.game, S.viewer);
+  const activeSt = () => { const st = S.game; return st && st.turn && st.turn.sid != null && mine(st.turn.pid) ? st.stations[st.turn.sid] : null; };
+  function activeOrNext() { const st = S.game, p = me(); if (!st || !p) return null; const a = activeSt(); if (a) return a; for (let i = 0; i < p.relay.length; i++) { const s = st.stations[p.relay[(p.next + i) % p.relay.length]]; if (s && s.alive) return s; } return null; }
+
+  function scheduleBot() {
+    clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play') return;
+    const a = LF.actor(st); if (a < 0 || !st.players[a].bot) return;
+    let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
+    if (!driver || pausedNow()) return;
+    S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if (R.botWait()) return scheduleBot(); const act = Bots.botAction(st, a); if (act) commit(a, act, true); }, (S.skipping ? 30 : S.mode === 'local' ? 260 : 450) * (window.LF_TEST_SPEED || 1));
+  }
+  async function commit(pid, act, isBot) {
+    if (S.acting && !isBot) return false; const st = S.game; if (!st) return false;
+    if (pausedNow()) { if (!isBot) toast('The game is paused.'); return false; }
+    const err = LF.check(st, pid, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return false; }
+    if (!isBot) Snd.click();
+    if (S.mode === 'local') { S.game = LF.apply(st, pid, act); saveLocal(); onState(); return true; }
+    S.acting = !isBot; const v = st.v, gid = st.gid; let ok = false;
+    try {
+      ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || d.game.v !== v || LF.check(d.game, pid, act)) return false; d.game = LF.apply(d.game, pid, act); });
+      if (!ok && !isBot) toast("That didn't go through. Try again.");
+    } finally { S.acting = false; refresh(); }
+    return ok;
+  }
+  function onState() {
+    const st = S.game; S.viewer = viewerPid();
+    R.setState(LF.view(st, S.viewer), S.viewer, uiFor());
+    refresh(); scheduleBot(); maybeOver();
+    if (st.phase === 'over' && S.mode === 'local') Saves.clearLocal();
+    const p = me(); if (p && p.traitor && S.traitorShown !== st.gid && st.phase === 'play') { S.traitorShown = st.gid; setTimeout(traitorSheet, 400); }
+  }
+  function uiFor() {
+    const st = S.game, u = { sel: S.sel }; if (!st) return u;
+    const s = activeSt(); if (s) { u.active = s.id; if (st.turn.step === 'jump' && canPlan()) { u.from = s.sys; u.targets = LF.reach(st, s.sys).map(o => ({ to: o.to, via: o.via, ok: s.fuel >= (o.d === 1 ? 1 : 3) || o.d === 1 })); } }
+    else { const n = activeOrNext(); if (n) u.next = n.id; }
+    if (st.turn && st.turn.sid != null && !mine(st.turn.pid)) u.active = st.turn.sid;
+    return u;
+  }
+  const canPlan = () => myTurn() && !pausedNow();
+  function pushUI() { if (R) R.setUI(uiFor()); }
+
+  // ---------- the HUD ----------
+  function refresh() {
+    const st = S.game; if (!st) return; const p = me();
+    $('#roundTxt').textContent = `${Math.min(st.round, st.rounds)}/${st.rounds}`;
+    if (p) { $('#credTxt').textContent = cr(p.credits); let cg = 0; for (const s of st.stations) if (s.alive && s.pid === p.id) cg += s.cargo; $('#cargoTxt').textContent = `◆ ${cg}`; }
+    $('#swarmTxt').textContent = `☣ ${st.outbreaks}/${LF.obMax(st)}`; $('#swarmTxt').className = st.outbreaks >= LF.obMax(st) - 2 ? 'warn' : 'hv'; $('#swarmTxt').title = `Outbreaks ${st.outbreaks} of ${LF.obMax(st)}: at ${LF.obMax(st)} the Reach falls. Escalation ${st.E}.`;
+    const wb = $('#whoBar'); wb.innerHTML = ''; const act = LF.actor(st);
+    for (const q of st.players) { const c = el('button', 'chip' + (q.id === act && st.phase === 'play' ? ' turn' : '') + (q.out ? ' out' : ''), `<i></i><b>${esc(q.short)}</b><span> ${esc(q.name)}</span>`); c.style.setProperty('--c', q.color); c.title = `${q.hname}: ${q.name}${q.bot ? ' (bot)' : ''}`; c.onclick = () => showCard(playerCard(q.id), null, null, true); wb.appendChild(c); }
+    const lg = st.log.filter(l => l.priv == null || l.priv === S.viewer); const last = lg[lg.length - 1]; $('#ticker').textContent = last ? last.text : '';
+    if ($('#side').classList.contains('open')) renderLog();
+    renderDock(); pushUI();
+  }
+  // the Swarm index as this seat can tell it (unscouted worlds count as unknown)
+  function knownSwarm() { const v = vw(); let n = 0, unk = 0; for (const p of v.map.planets) { if (!LF.isGround(p)) continue; const q = v.pl[p.id]; if (q.bugs == null) { unk++; continue; } n += q.bugs + (q.hive > 0 ? 6 : 0); } return unk ? `${n}+?` : String(n); }
+  function renderLog() { const st = S.game; if (!st) return; const lg = $('#log'); lg.innerHTML = ''; let r = -1; for (const l of st.log) { if (l.priv != null && l.priv !== S.viewer) continue; if (l.r !== r) { r = l.r; lg.appendChild(el('div', 'rd', `ROUND ${r}`)); } lg.appendChild(el('div', l.big ? 'big' : '', esc(l.text))); } }
+  function setCaption(t) { const c = $('#capText'); if (t) { c.textContent = t; c.classList.add('on'); } else c.classList.remove('on'); }
+
+  // ---------- the dock ----------
+  function btn(t, cls, fn, title, dis) { const b = el('button', 'btn ' + (cls || ''), t); b.onclick = fn; if (title) b.title = title; if (dis) b.disabled = true; return b; }
+  function renderRelay() {
+    const st = S.game, p = me(), box = $('#relay'); box.innerHTML = ''; if (!p) return;
+    const act = activeSt(), nxt = act ? null : activeOrNext();
+    for (const id of st.stations.filter(s => s.pid === p.id).map(s => s.id).slice(-6).sort((a, b) => (p.relay.indexOf(a) < 0 ? 99 : p.relay.indexOf(a)) - (p.relay.indexOf(b) < 0 ? 99 : p.relay.indexOf(b))).slice(0, 4)) {
+      const s = st.stations[id], n = p.relay.indexOf(id);
+      const b = el('button', 'rs' + (act && act.id === id ? ' act' : '') + (nxt && nxt.id === id ? ' next' : '') + (s.alive ? '' : ' dead'), `<b><em>${n >= 0 ? '①②③④⑤⑥⑦⑧'[n] : '✕'}</em> ${esc(s.name)}</b>${s.alive ? `${esc(st.map.systems[s.sys].name)} · ${LF.sumShips(s.ships)} ships<div class="bars"><i title="fuel"><span style="width:${100 * s.fuel / LF.STATION.fuel}%;--g:#ffd36b;background:#ffd36b"></span></i><i title="hull"><span style="width:${100 * s.hull / LF.STATION.hull}%"></span></i></div>` : 'destroyed'}`);
+      b.style.setProperty('--c', p.color); b.title = s.alive ? `${s.name}: ${LF.sumShips(s.ships)} ships, fuel ${s.fuel}/${LF.STATION.fuel}, hull ${s.hull}/${LF.STATION.hull}` : `${s.name} was destroyed`;
+      b.onclick = () => { if (!s.alive) return; R.flyStation(id); showCard(stationCard(id), null, null, true); }; box.appendChild(b);
+    }
+  }
+  function renderDock() {
+    renderRelay();
+    const st = S.game, p = me(), hint = $('#hint'), panel = $('#panel'), tabs = $('#dtabs'); panel.innerHTML = ''; tabs.classList.add('hidden');
+    if (!st || !p) return;
+    if (R && R.arenaOn()) { hint.innerHTML = '<b>Battle!</b> The fight plays out below; the results come back to the station when it ends.'; panel.appendChild(btn('Skip battle ▸', 'gold', () => R.arenaSkip())); return; }
+    if (st.phase === 'over') { hint.innerHTML = '<b>The game is over.</b> See the results.'; panel.appendChild(btn('Results', 'go', () => gameOver())); return; }
+    if (p.out) { hint.innerHTML = 'Your fleet is gone. You can watch the rest of the game.'; return; }
+    const a = LF.actor(st), A = st.players[a];
+    if (!myTurn()) { const s = st.turn.sid != null ? st.stations[st.turn.sid] : null; hint.innerHTML = `<b style="color:${A.color}">${esc(A.short)}</b> (${esc(A.name)}) ${s ? `moves <b>${esc(s.name)}</b>` : 'is thinking'}…`; const row = el('div', 'acts'); row.appendChild(btn('My stations', 'small', () => { const n = activeOrNext(); if (n) { R.flyStation(n.id); showCard(stationCard(n.id), null, null, true); } })); row.appendChild(btn('The Reach', 'small', () => R.home())); panel.appendChild(row); return; }
+    const s = activeSt(), busy = !canAct();
+    if (!s) {
+      hint.innerHTML = `<b>No station flies this turn.</b> All your stations are gone. ${p.credits >= LF.REBUILD ? `Commission one at a base (${LF.REBUILD} ₵).` : `A new one costs ${LF.REBUILD} ₵ at one of your bases.`}`;
+      const row = el('div', 'acts'); for (const q of st.pl) if (q.base && q.base.owner === p.id) row.appendChild(btn(`Commission at ${st.map.planets[q.id].name}`, 'gold', () => commit(p.id, { t: 'rebuild', planet: q.id }), null, !!LF.check(st, p.id, { t: 'rebuild', planet: q.id }) || busy));
+      row.appendChild(btn('End turn', 'go grow', () => commit(p.id, { t: 'end' }), null, busy)); panel.appendChild(row); return;
+    }
+    const sysN = st.map.systems[s.sys].name;
+    if (st.turn.step === 'jump') {
+      hint.innerHTML = `<b>${esc(s.name)}</b> must jump on from <b>${esc(sysN)}</b>. Pick a system (gold rings on the map). Fuel <b>${s.fuel}/${LF.STATION.fuel}</b>: one lane costs 1, two lanes 3.`;
+      const box = el('div', 'jumps');
+      for (const o of LF.reach(st, s.sys)) {
+        const cost = o.d === 1 ? LF.FUEL.one : LF.FUEL.two, can = s.fuel >= cost, coast = !can && o.d === 1;
+        const b = el('button', '', `${esc(st.map.systems[o.to].name)}${o.via != null ? ` <small>via ${esc(st.map.systems[o.via].name)}, 2 lanes · ⛽${cost}</small>` : ` <small>1 lane · ⛽${cost}</small>`}<small>${esc(sysNote(o.to))}</small>`);
+        b.disabled = busy || (!can && !coast); if (coast) b.innerHTML += '<small style="color:#ff9a8a">coast on empty tanks: −3 hull</small>';
+        b.onclick = () => commit(p.id, can ? { t: 'jump', to: o.to } : { t: 'coast', to: o.to });
+        b.onmouseenter = () => R.flySys && null; box.appendChild(b);
+      }
+      panel.appendChild(box); return;
+    }
+    // acting in the system
+    const T = [['worlds', '🪐 Worlds'], ['station', '🛰 Station']]; const rivals = st.stations.filter(x => x.alive && x.sys === s.sys && x.pid !== p.id); if (rivals.length || st.pl.some(q => st.map.planets[q.id].sys === s.sys && LF.unitsOfWorld(st, q.id).length && ownerOf(q) !== p.id)) T.push(['rivals', `⚔ Rivals${rivals.length ? ' ' + rivals.length : ''}`]);
+    if (!T.some(x => x[0] === S.tab)) S.tab = 'worlds';
+    tabs.classList.remove('hidden'); tabs.innerHTML = ''; for (const [k, n] of T) { const b = el('button', '', n); b.setAttribute('aria-selected', S.tab === k); b.dataset.tab = k; b.onclick = () => { S.tab = k; renderDock(); }; tabs.appendChild(b); }
+    hint.innerHTML = `<b>${esc(s.name)}</b> is in <b>${esc(sysN)}</b>${st.map.systems[s.sys].core ? ' (Meridian Yards: ships, fuel, repairs, cargo sold)' : st.map.systems[s.sys].port ? ' (a trade port: fuel, cargo sold)' : ''}. ${S.tab === 'worlds' ? 'Land troopers to clear the bugs, miners to dig; pick them up when you move on.' : S.tab === 'station' ? 'Buy, refuel, repair, upgrade, probe.' : 'Attack a rival here.'}`;
+    if (p.traitor) hint.innerHTML += ` <span class="hv">🕷 You are the traitor${st.turn.stirred ? '' : ': you may stir a nest'}.</span>`;
+    if (S.tab === 'worlds') worldsTab(panel, st, p, s, busy); else if (S.tab === 'station') stationTab(panel, st, p, s, busy); else rivalsTab(panel, st, p, s, busy);
+    const end = el('div', 'acts endrow'); end.appendChild(el('span', 'grow')); const eb = btn('End turn ▸', 'go', () => commit(p.id, { t: 'end' }), null, busy); eb.id = 'endTurn'; end.appendChild(eb); panel.appendChild(end);
+  }
+  const ownerOf = q => (q.holder != null ? q.holder : q.base ? q.base.owner : null);
+  function sysNote(sys) {
+    const v = vw(), S2 = v.map.systems[sys], ps = LF.planetsIn(v, sys).filter(LF.isGround); const bits = [];
+    if (S2.core) bits.push('shipyard'); else if (S2.port) bits.push('trade port');
+    const mineN = ps.filter(p => ownerOf(v.pl[p.id]) === S.viewer).length; if (mineN) bits.push(`${mineN} of yours`);
+    const ore = ps.reduce((n, p) => n + (v.pl[p.id].holder === S.viewer ? v.pl[p.id].ore || 0 : 0), 0); if (ore) bits.push(`◆${ore} waiting`);
+    const unk = ps.filter(p => v.pl[p.id].bugs == null).length; if (unk) bits.push(`${unk} unscouted`);
+    const riv = v.stations.filter(x => x.alive && x.sys === sys && x.pid !== S.viewer).length; if (riv) bits.push(`⚔ ${riv} rival`);
+    return bits.join(' · ') || `${ps.length} worlds`;
+  }
+  function planetLine(v, id) {
+    const pl = v.map.planets[id], q = v.pl[id], own = ownerOf(q), P = v.players;
+    const b = [], lv = LF.level(q); b.push(q.bugs == null ? '<span class="bug">🪲 unscouted</span>' : q.bugs > 0 ? `<span class="bug">🪲 ${q.bugs} bugs ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}</span>` : '✓ no bugs'); if (q.hive > 0) b.push('<span class="bug">👑 hive mother</span>');
+    if (pl.rich != null) b.push(`◆ richness ${pl.rich}`); b.push(pl.site ? 'base site' : 'no site');
+    if (own != null) b.push(`<span style="color:${P[own].color}">${esc(P[own].short)}</span>${q.trp ? ` 🪖${q.trp}` : ''}${q.min ? ` ⛏${q.min}` : ''}${q.pik ? ` 🛡${q.pik}` : ''}${q.sct ? ` 🛰${q.sct}` : ''}`);
+    if (q.base) b.push(`🏠 base${q.base.owner != null ? '' : ' (abandoned)'}${q.bugs > 0 || q.hive > 0 ? ' <span class="bug">suppressed</span>' : ''}${LF.defCount(q.base) ? ' + ' + LF.defCount(q.base) + ' def.' : ''}`);
+    if (q.ore && own === S.viewer) b.push(`◆${q.ore} waiting`);
+    return b.join(' · ');
+  }
+  function worldsTab(panel, st, p, s, busy) {
+    const v = vw(), list = el('div', 'list');
+    for (const pl of LF.planetsIn(v, s.sys)) {
+      if (!LF.isGround(pl)) { list.appendChild(el('div', 'prow', `<div class="h">${pl.kind === 'core' ? '🛠' : '🛰'} ${esc(pl.name)}<small>${KIND[pl.kind]}</small></div><div class="s">${pl.kind === 'core' ? 'Buy ships, refuel, repair and sell cargo here (Station tab).' : 'Refuel and sell cargo here.'}</div>`)); continue; }
+      const q = v.pl[pl.id], own = ownerOf(q), r = el('div', 'prow', `<div class="h">${esc(pl.name)}<small>${KIND[pl.kind]}</small></div><div class="s">${planetLine(v, pl.id)}</div>`);
+      if (own != null) r.style.setProperty('--c', v.players[own].color);
+      const bb = el('div', 'b');
+      const rivalHeld = own != null && own !== p.id;
+      if (s.ships.trp + s.ships.min + s.ships.pik + s.ships.sct > 0) bb.appendChild(btn(rivalHeld ? '🪖 Invade' : '⬇ Land', rivalHeld ? 'small red' : 'small go', () => dropSheet(pl.id), rivalHeld ? 'Land troopers on a rival\'s world' : 'Drop ships on this world', busy || (rivalHeld && (!s.ships.trp || !!LF.check(st, p.id, { t: 'drop', planet: pl.id, ships: { trp: 1 } })))));
+      if (q.holder === p.id && q.trp + q.min + q.pik + q.sct > 0) bb.appendChild(btn('⬆ Pick up', 'small', () => liftSheet(pl.id), 'Pick your ships back up', busy));
+      if (pl.site && !q.base && q.holder === p.id) { const e = LF.check(st, p.id, { t: 'base', planet: pl.id }); bb.appendChild(btn(`🏗 Base ${LF.BASE.cost} ₵`, 'small gold', () => commit(p.id, { t: 'base', planet: pl.id }), e || `Found a base: ${LF.BASE.miners} miners there, ${LF.BASE.ore} ore, ${LF.BASE.cost} ₵`, busy || !!e)); }
+      if (q.base && q.base.owner === p.id) bb.appendChild(btn('🛡 Defences', 'small', () => defSheet(pl.id), 'Build planetary defences', busy));
+      if (rivalHeld && LF.unitsOfWorld(st, pl.id).length) bb.appendChild(btn('⚔ Attack orbit', 'small red', () => attackSheet({ planet: pl.id }), 'Fight its pickets and orbital guns', busy || st.turn.attacked));
+      if (p.traitor && !st.turn.stirred) bb.appendChild(btn('🕷 Stir', 'small hive', () => confirmSheet('Stir the nest?', `${3 + st.E} more bugs on ${pl.name}. Nobody will know it was you.`, 'Stir it', () => commit(p.id, { t: 'stir', planet: pl.id })), 'Traitor: add bugs here', busy));
+      bb.appendChild(btn('ⓘ', 'small', () => { R.flyPlanet(pl.id); showCard(planetCard(pl.id), null, null, true); }, 'Show this world'));
+      r.appendChild(bb); list.appendChild(r);
+    }
+    panel.appendChild(list);
+  }
+  function stationTab(panel, st, p, s, busy) {
+    const ships = Object.keys(LF.SHIPS).filter(k => s.ships[k]).map(k => `${LF.SHIPS[k].ico}${s.ships[k]}`).join(' ');
+    panel.appendChild(el('div', 'prow', `<div class="h">${esc(s.name)}<small>⛽ ${s.fuel}/${LF.STATION.fuel} · hull ${s.hull}/${LF.STATION.hull} · ◆ ${s.cargo} cargo${s.stars ? ` · ${'★'.repeat(Math.min(6, s.stars))}` : ''}</small></div><div class="s">${ships || 'no ships aboard'} · lifts ${LF.liftCap(s)} ore a visit</div>`));
+    const row = el('div', 'acts');
+    const fq = LF.refuelQuote(st, s), rq = LF.repairQuote(st, s);
+    row.appendChild(btn(fq ? `⛽ Refuel ${fq.cost ? fq.cost + ' ₵' : 'free'}` : '⛽ Refuel', 'small', () => commit(p.id, { t: 'refuel' }), fq ? `at ${fq.where}${fq.to != null ? ` (paid to ${st.players[fq.to].short})` : ''}` : LF.check(st, p.id, { t: 'refuel' }), busy || !!LF.check(st, p.id, { t: 'refuel' })));
+    row.appendChild(btn(rq ? `🔧 Repair ${rq.cost ? 'up to ' + rq.cost + ' ₵' : 'free'}` : '🔧 Repair', 'small', () => commit(p.id, { t: 'repair' }), rq ? '' : LF.check(st, p.id, { t: 'repair' }), busy || !!LF.check(st, p.id, { t: 'repair' })));
+    for (const to of st.map.systems[s.sys].lanes) { const e = LF.check(st, p.id, { t: 'probe', to }); if (s.ships.sct) row.appendChild(btn(`🛰 Probe ${st.map.systems[to].name}`, 'small', () => commit(p.id, { t: 'probe', to }), e || 'Send the scout next door (1 fuel)', busy || !!e)); }
+    panel.appendChild(row);
+    // standing stance
+    const so = el('div', 'opts'); for (const k of Object.keys(LF.STANCES)) { const b = el('button', '', `${LF.STANCES[k]}<small>${k === 'aggressive' ? 'hits 55%' : k === 'balanced' ? 'hits 45%' : 'hits 35%, blocks 1, shields soft ships'}</small>`); b.setAttribute('aria-pressed', s.stance === k); b.disabled = busy; b.onclick = () => commit(p.id, { t: 'stance', stance: k }); so.appendChild(b); }
+    panel.appendChild(el('div', 'lbl', 'Stance when attacked')); panel.appendChild(so);
+    if (LF.myBaseIn(st, p.id, s.sys)) { const ur = el('div', 'acts'); for (const k of ['weapons', 'armour']) { const lv = p[k], c = LF.UPG[k][lv]; ur.appendChild(btn(lv >= 2 ? `${k === 'weapons' ? '🎯 Weapons' : '🦾 Armour'} max` : `${k === 'weapons' ? '🎯 Weapons' : '🦾 Armour'} ${lv + 1}: ${c} ₵`, 'small', () => commit(p.id, { t: 'upgrade', kind: k }), k === 'weapons' ? '+5% to hit for every ship' : '+1 power for every trooper company', busy || !!LF.check(st, p.id, { t: 'upgrade', kind: k }))); } panel.appendChild(ur); }
+    if (LF.hasYard(st, p.id, s.sys)) {
+      panel.appendChild(el('div', 'lbl', `Shipyard: buy for ${s.name} (${p.credits} ₵)`));
+      const shop = el('div', 'shop');
+      for (const k of LF.SHIP_KEYS) { const S2 = LF.SHIPS[k], e = LF.check(st, p.id, { t: 'buy', ship: k, n: 1 }); const b = el('button', '', `${S2.ico} ${S2.name}<small>${S2.cost} ₵${LF.CAPS[k] ? ` · ${LF.crew(st, p.id, k)}/${LF.CAPS[k]}` : ''}</small>`); b.title = e || S2.blurb; b.disabled = busy || !!e; b.onclick = () => commit(p.id, { t: 'buy', ship: k, n: 1 }); shop.appendChild(b); }
+      panel.appendChild(shop);
+    } else panel.appendChild(el('div', 's', '<span style="color:var(--mut);font-size:12.5px">Ships are sold at your bases and at Meridian Yards.</span>'));
+  }
+  function rivalsTab(panel, st, p, s, busy) {
+    const v = vw(), list = el('div', 'list');
+    for (const T of v.stations.filter(x => x.alive && x.sys === s.sys && x.pid !== p.id)) {
+      const P2 = v.players[T.pid]; const r = el('div', 'prow', `<div class="h" style="color:${P2.color}">${esc(T.name)}<small>${esc(P2.short)} · ${LF.STANCES[T.stance]}</small></div><div class="s">${shipsLine(T.ships)} · hull ${T.hull}/${LF.STATION.hull}${T.stars ? ' · ' + '★'.repeat(Math.min(6, T.stars)) : ''}</div>`);
+      r.style.setProperty('--c', P2.color); const bb = el('div', 'b'); bb.appendChild(btn('⚔ Attack', 'small red', () => attackSheet({ station: T.id }), null, busy || st.turn.attacked)); bb.appendChild(btn('ⓘ', 'small', () => showCard(stationCard(T.id), null, null, true))); r.appendChild(bb); list.appendChild(r);
+    }
+    for (const pl of LF.planetsIn(v, s.sys)) { const q = v.pl[pl.id], own = ownerOf(q); if (own == null || own === p.id || !LF.unitsOfWorld(v, pl.id).length) continue; const r = el('div', 'prow', `<div class="h" style="color:${v.players[own].color}">${esc(pl.name)}<small>guarded world</small></div><div class="s">${planetLine(v, pl.id)}</div>`); const bb = el('div', 'b'); bb.appendChild(btn('⚔ Attack orbit', 'small red', () => attackSheet({ planet: pl.id }), null, busy || st.turn.attacked)); r.appendChild(bb); list.appendChild(r); }
+    if (st.turn.attacked) list.appendChild(el('div', 's', '<span style="color:var(--mut)">One attack a turn: done.</span>'));
+    panel.appendChild(list);
+  }
+  const shipsLine = sh => LF.SHIP_KEYS.filter(k => sh[k]).map(k => `${LF.SHIPS[k].ico}${sh[k]}`).join(' ') || 'no ships';
+
+  // ---------- action sheets ----------
+  function counterRows(box, keys, max, vals, onChange) {
+    for (const k of keys) {
+      if (!max[k]) continue; const r = el('div', 'ctr', `<div class="nm">${LF.SHIPS[k].ico} ${LF.SHIPS[k].plural}<small>${esc(LF.SHIPS[k].blurb)} (${max[k]} here)</small></div>`);
+      const o = el('output', '', String(vals[k] || 0)); const minus = el('button', '', '−'), plus = el('button', '', '+');
+      minus.onclick = () => { vals[k] = Math.max(0, (vals[k] || 0) - 1); o.textContent = vals[k]; onChange(); }; plus.onclick = () => { vals[k] = Math.min(max[k], (vals[k] || 0) + 1); o.textContent = vals[k]; onChange(); };
+      r.append(minus, o, plus); box.appendChild(r);
+    }
+  }
+  function dropSheet(plid) {
+    const st = S.game, p = me(), s = activeSt(); if (!s) return; const v = vw(), pl = v.map.planets[plid], q = v.pl[plid], own = ownerOf(q), rival = own != null && own !== p.id;
+    const max = rival ? { trp: s.ships.trp } : { trp: s.ships.trp, min: s.ships.min, pik: s.ships.pik, sct: s.ships.sct };
+    const vals = { trp: Math.min(max.trp || 0, q.bugs == null ? 2 : q.bugs > 0 ? Math.max(1, Math.ceil(q.bugs / 4)) : 0), min: 0, pik: 0, sct: 0 }; if (!rival && q.bugs === 0 && s.ships.min && !vals.trp) { vals.min = Math.min(2, s.ships.min); vals.trp = Math.min(1, s.ships.trp); }
+    let order = q.hive > 0 ? 'raid' : 'clear';
+    const o = overlay(`<div class="sheet"><h2>${rival ? '🪖 Invade' : '⬇ Land on'} ${esc(pl.name)}</h2><p>${planetLine(v, plid)}</p><div id="ctrs"></div><div class="lbl">Orders for the troopers</div><div class="opts" id="ord"></div><p class="note" id="dn"></p><div class="ends"><button class="btn" data-close>Cancel</button><button class="btn go" id="dgo">${rival ? 'Invade' : 'Land'}</button></div></div>`);
+    const note = () => { const pow = LF.trooperPower(st, p.id), air = LF.airSupport(st, p.id, s.sys); let t = `Each company has power ${pow}${air ? `; air support +${air} from your gunships and carriers here` : ''}.`; if (!rival && vals.min && (q.bugs == null || q.bugs > 0) && !vals.trp && !q.trp) t += ' <b style="color:#ff9a8a">Miners without troopers on a world with bugs are wiped out.</b>'; if (q.bugs == null) t += ' This world is unscouted: nobody knows how many bugs wait there.'; if (rival) t += ` ${esc(v.players[own].short)} holds it with ${q.trp} compan${q.trp === 1 ? 'y' : 'ies'}${q.base ? ' and a base' : ''}.`; o.querySelector('#dn').innerHTML = t; o.querySelector('#dgo').disabled = !Object.values(vals).some(x => x > 0); };
+    counterRows(o.querySelector('#ctrs'), ['trp', 'min', 'pik', 'sct'], max, vals, note);
+    const ob = o.querySelector('#ord'); const drawO = () => { ob.innerHTML = ''; for (const k of Object.keys(LF.ORDERS)) { const b = el('button', '', `${LF.ORDERS[k]}<small>${k === 'clear' ? 'a straight fight' : k === 'hold' ? 'dig in: lose less, kill less' : 'go for the hive mother'}</small>`); b.setAttribute('aria-pressed', order === k); b.onclick = () => { order = k; drawO(); }; ob.appendChild(b); } }; drawO(); note();
+    o.querySelector('#dgo').onclick = () => { const sh = {}; for (const k in vals) if (vals[k]) sh[k] = vals[k]; const a = { t: 'drop', planet: plid, ships: sh, order }; const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); hideCard(); commit(p.id, a); };
+  }
+  function liftSheet(plid) {
+    const st = S.game, p = me(), s = activeSt(); if (!s) return; const q = st.pl[plid]; const max = { trp: q.trp, min: q.min, pik: q.pik, sct: q.sct }, vals = { trp: q.trp, min: q.min, pik: q.pik, sct: q.sct };
+    const o = overlay(`<div class="sheet"><h2>⬆ Pick up from ${esc(st.map.planets[plid].name)}</h2><p>Ships you take aboard are safe with the station; the world is left as it is. ${q.base ? 'Your base stays and keeps paying.' : 'Leave nobody and you give up the world.'}</p><div id="ctrs"></div><p class="note" id="ln"></p><div class="ends"><button class="btn" data-close>Cancel</button><button class="btn go" id="lgo">Pick up</button></div></div>`);
+    const note = () => { const n = Object.values(vals).reduce((a, b) => a + b, 0); o.querySelector('#ln').innerHTML = (q.min - vals.min > 0 && q.trp - vals.trp <= 0 ? '<b style="color:#ff9a8a">Miners left with no troopers are wiped out by the next bugs.</b> ' : '') + `Room aboard: ${LF.STATION.cap - LF.sumShips(s.ships)} ships.`; o.querySelector('#lgo').disabled = !n; };
+    counterRows(o.querySelector('#ctrs'), ['trp', 'min', 'pik', 'sct'], max, vals, note); note();
+    o.querySelector('#lgo').onclick = () => { const sh = {}; for (const k in vals) if (vals[k]) sh[k] = vals[k]; const a = { t: 'lift', planet: plid, ships: sh }; const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); commit(p.id, a); };
+  }
+  function defSheet(plid) {
+    const st = S.game, p = me(), b = st.pl[plid].base;
+    const o = overlay(`<div class="sheet"><h2>🛡 Defences over ${esc(st.map.planets[plid].name)}</h2><p>${LF.defCount(b)} of ${LF.MAX_DEFS} built. They shoot rivals who attack here or invade, and help against the bugs. Upkeep: 1 ₵ a round for every 2. You have ${p.credits} ₵.</p><div class="wide" id="dl"></div><div class="ends"><button class="btn" data-close>Done</button></div></div>`);
+    const box = o.querySelector('#dl');
+    for (const k of LF.DEF_KEYS) { const D = LF.DEFS[k], e = LF.check(st, p.id, { t: 'def', planet: plid, kind: k }); const bt = el('button', '', `${D.ico} ${D.name}: ${D.cost} ₵ ${b.def[k] ? `(have ${b.def[k]})` : ''}<small>${esc(D.blurb)}${e ? ` · ${esc(e)}` : ''}</small>`); bt.disabled = !!e || !canAct(); bt.onclick = () => { closeOverlay(o); commit(p.id, { t: 'def', planet: plid, kind: k }); }; box.appendChild(bt); }
+  }
+  function attackSheet(target) {
+    const st = S.game, p = me(), s = activeSt(); if (!s) return; const v = vw();
+    let stance = 'aggressive', aim = 'war';
+    const tName = target.station != null ? `${v.players[v.stations[target.station].pid].short}'s ${v.stations[target.station].name}` : `the orbit of ${v.map.planets[target.planet].name}`;
+    const o = overlay(`<div class="sheet"><h2>⚔ Attack ${esc(tName)}</h2><p id="an"></p><div class="lbl">Stance</div><div class="opts" id="sta"></div><div class="lbl">Targets</div><div class="opts" id="aim"></div><div class="ends"><button class="btn" data-close>Cancel</button><button class="btn red" id="ago">Attack</button></div></div>`);
+    const draw = () => {
+      const sa = o.querySelector('#sta'); sa.innerHTML = ''; for (const k of Object.keys(LF.STANCES)) { const b = el('button', '', `${LF.STANCES[k]}<small>${k === 'aggressive' ? 'hit 55%' : k === 'balanced' ? 'hit 45%' : 'hit 35%, block 1'}</small>`); b.setAttribute('aria-pressed', stance === k); b.onclick = () => { stance = k; draw(); }; sa.appendChild(b); }
+      const am = o.querySelector('#aim'); am.innerHTML = ''; for (const k of Object.keys(LF.AIMS)) { const b = el('button', '', `${LF.AIMS[k]}<small>${k === 'war' ? 'break their guns' : k === 'soft' ? 'miners, freighters, troops' : 'go for the kill'}</small>`); b.setAttribute('aria-pressed', aim === k); b.onclick = () => { aim = k; draw(); }; am.appendChild(b); }
+    };
+    let mineA = LF.STATION.atk, theirs = 0; for (const k of LF.SHIP_KEYS) mineA += LF.SHIPS[k].atk * s.ships[k];
+    if (target.station != null) { const T = v.stations[target.station]; for (const x of v.stations) if (x.alive && x.sys === s.sys && x.pid === T.pid) { theirs += LF.STATION.atk; for (const k of LF.SHIP_KEYS) theirs += LF.SHIPS[k].atk * x.ships[k]; } }
+    for (const pl of LF.planetsIn(v, s.sys)) { const q = v.pl[pl.id]; const own = ownerOf(q), tp = target.station != null ? v.stations[target.station].pid : ownerOf(v.pl[target.planet]); if (own !== tp) continue; if (target.planet != null && pl.id !== target.planet) continue; theirs += q.pik * 2 + (q.base ? q.base.def.gun * 2 + q.base.def.plat * 3 + q.base.def.sil * 4 : 0); }
+    o.querySelector('#an').innerHTML = `Your guns: <b>${mineA}</b> attack. Theirs here (stations, pickets, defences): about <b>${theirs}</b>. Up to 3 rounds; a station whose hull reaches 0 is lost with everything aboard, and the winner loots half its cargo.`;
+    draw();
+    o.querySelector('#ago').onclick = () => { const a = Object.assign({ t: 'attack', stance, aim }, target); const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); hideCard(); commit(p.id, a); };
+  }
+  function traitorSheet() {
+    const st = S.game; if (!st) return;
+    overlay(`<div class="sheet" style="border-color:var(--hive)"><h2 style="color:#ffb3ea">🕷 You are the traitor</h2><p>You work for the Swarm. Play your fleet like everyone else, but once a turn you may <b>stir a nest</b>: ${3 + st.E} more bugs on a world where your station is (the log only says "something stirred the nest").</p><p>You win alone if the <b>Swarm index</b> (every bug in the Reach, plus 6 for each hive mother) reaches <b>${LF.traitorBar(st)}</b> when the deck runs out. Otherwise you are ranked by wealth like everyone else. Nobody else knows.</p><div class="ends"><button class="btn hive" data-close>Understood</button></div></div>`);
+  }
+
+  // ---------- info cards ----------
+  let cardPinned = false;
+  function cardBox(title, kind, body, color) { const n = el('div', '', `<h4>${title}<button data-x aria-label="Close">✕</button></h4><div class="kind">${kind}</div>${body}`); if (color) n.style.setProperty('--c', color); return n; }
+  function planetCard(id) {
+    const v = vw(), pl = v.map.planets[id], q = v.pl[id], own = ownerOf(q), P = v.players, sys = v.map.systems[pl.sys];
+    if (!LF.isGround(pl)) return cardBox(esc(pl.name), `${KIND[pl.kind]} · ${esc(sys.name)}`, pl.kind === 'core' ? '<p>Meridian Yards, the neutral shipyard at the heart of the Reach. Every ship is for sale here; fuel and repairs cost 1 ₵ a point; cargo sells at 1 ₵ an ore. No bugs ever come here.</p>' : '<p>A neutral trade port. Fuel at 1 ₵ a point; cargo sells at 1 ₵ an ore.</p>');
+    let body = '<div class="g">';
+    body += `<b>BUGS</b><span class="bug">${q.bugs == null ? 'unknown (not scouted)' : q.bugs > 0 ? `${q.bugs} bugs, level ${LF.level(q)} of 3` : 'none: cleared'}${q.hive > 0 ? ' · 👑 a hive mother: a card here is an outbreak' : LF.level(q) === 3 ? ' · the next card here raises a hive mother' : ''}</span>`;
+    body += `<b>ORE</b><span>${pl.rich == null ? 'unknown' : `richness ${pl.rich}: each miner digs ${pl.rich} a round`}</span>`;
+    body += `<b>SITE</b><span>${pl.site ? 'a base can be built here' : 'no base site'}</span>`;
+    body += `<b>HELD BY</b><span>${own == null ? 'nobody' : `<b style="color:${P[own].color}">${esc(P[own].short)}</b> ${q.trp ? ` · 🪖 ${q.trp} trooper compan${q.trp === 1 ? 'y' : 'ies'}` : ''}${q.min ? ` · ⛏ ${q.min} miner${q.min === 1 ? '' : 's'}` : ''}${q.pik ? ` · 🛡 ${q.pik} picket${q.pik === 1 ? '' : 's'}` : ''}${q.sct ? ' · 🛰 scout' : ''}`}</span>`;
+    if (v.discard.includes(id)) body += `<b>DECK</b><span>in the discard pile: it comes back after a surge</span>`;
+    if (q.ore != null && own != null) body += `<b>WAITING</b><span>◆ ${q.ore} ore (the next station of ${esc(P[own].short)} lifts it)</span>`;
+    if (q.base) body += `<b>BASE</b><span>${q.bugs > 0 || q.hive > 0 ? '<b class="bug">suppressed: no pay, fuel or shipyard until troopers clear the bugs' + (q.trp ? '' : '; alone with a hive mother it is destroyed') + '</b><br>' : ''}${q.base.owner == null ? 'abandoned' : `<b style="color:${P[q.base.owner].color}">${esc(P[q.base.owner].short)}</b>`}: pays its owner ${LF.BASE.tax} ₵ a round; rivals refuelling pay its owner ${LF.FUEL.fee} ₵ + 1 a fuel${LF.defCount(q.base) ? '<br>' + LF.DEF_KEYS.filter(k => q.base.def[k]).map(k => `${LF.DEFS[k].ico} ${q.base.def[k]} ${LF.DEFS[k].name.toLowerCase()}`).join(', ') : ''}</span>`;
+    body += '</div>';
+    const s = activeSt(), st = S.game; let acts = '';
+    if (s && st.turn.step === 'act' && s.sys === pl.sys && canAct()) acts = '<div class="acts" id="cacts"></div>';
+    const n = cardBox(esc(pl.name), `${KIND[pl.kind]} · ${esc(sys.name)} system`, body + acts, own != null ? P[own].color : null);
+    const box = n.querySelector('#cacts');
+    if (box) { const p = me(), rivalHeld = own != null && own !== p.id; if (s.ships.trp + s.ships.min + s.ships.pik + s.ships.sct) box.appendChild(btn(rivalHeld ? '🪖 Invade' : '⬇ Land', 'small ' + (rivalHeld ? 'red' : 'go'), () => dropSheet(id))); if (q.holder === p.id && q.trp + q.min + q.pik + q.sct) box.appendChild(btn('⬆ Pick up', 'small', () => liftSheet(id))); if (pl.site && !q.base && q.holder === p.id) { const e = LF.check(st, p.id, { t: 'base', planet: id }); box.appendChild(btn('🏗 Base', 'small gold', () => { hideCard(); commit(p.id, { t: 'base', planet: id }); }, e, !!e)); } if (q.base && q.base.owner === p.id) box.appendChild(btn('🛡 Defences', 'small', () => defSheet(id))); }
+    return n;
+  }
+  function stationCard(id) {
+    const v = vw(), s = v.stations[id], P = v.players[s.pid], mineS = s.pid === S.viewer;
+    let body = `<div class="ships">${LF.SHIP_KEYS.filter(k => s.ships[k]).map(k => `<span title="${LF.SHIPS[k].name}">${LF.SHIPS[k].ico} ${s.ships[k]} ${s.ships[k] === 1 ? LF.SHIPS[k].name.toLowerCase() : LF.SHIPS[k].plural}</span>`).join('') || '<span>no ships aboard</span>'}</div><div class="g">`;
+    body += `<b>WHERE</b><span>${esc(v.map.systems[s.sys].name)}</span><b>FUEL</b><span>${s.fuel} of ${LF.STATION.fuel}</span><b>HULL</b><span>${s.hull} of ${LF.STATION.hull}</span><b>STANCE</b><span>${LF.STANCES[s.stance]}</span>`;
+    body += `<b>CARGO</b><span>${s.cargo == null ? 'hidden' : '◆ ' + s.cargo + ' ore'}</span>`;
+    if (s.stars) body += `<b>BATTLES</b><span>${'★'.repeat(Math.min(6, s.stars))} ${s.stars >= 6 ? 'elite (+10% to hit)' : s.stars >= 3 ? 'veteran (+5% to hit)' : ''}</span>`;
+    const n0 = P.relay.indexOf(id); body += `<b>RELAY</b><span>${n0 >= 0 ? `station ${n0 + 1} of ${P.relay.length}` : 'out of the relay'}${mineS && v.turn && v.turn.sid === id ? ' · <b>acting now</b>' : ''}</span></div>`;
+    const n = cardBox(esc(s.name), `${esc(P.hname)} · battle station${mineS ? ' · yours' : ''}`, body, P.color);
+    const a = activeSt(); if (a && !mineS && a.sys === s.sys && S.game.turn.step === 'act' && canAct() && !S.game.turn.attacked) { const box = el('div', 'acts'); box.appendChild(btn('⚔ Attack', 'small red', () => attackSheet({ station: id }))); n.appendChild(box); }
+    return n;
+  }
+  function systemCard(id) {
+    const v = vw(), S2 = v.map.systems[id]; let body = `<div class="g"><b>LANES</b><span>${S2.lanes.map(x => esc(v.map.systems[x].name)).join(', ')}</span></div>`;
+    for (const pid of S2.planets) { const pl = v.map.planets[pid]; body += `<div style="margin-top:4px"><b>${esc(pl.name)}</b> <span class="mut">${KIND[pl.kind]}</span><br><small>${LF.isGround(pl) ? planetLine(v, pid) : ''}</small></div>`; }
+    const sts = v.stations.filter(x => x.alive && x.sys === id); if (sts.length) body += `<div style="margin-top:6px">${sts.map(x => `<span style="color:${v.players[x.pid].color}">■ ${esc(x.name)}</span>`).join(' ')}</div>`;
+    const n = cardBox(esc(S2.name), S2.core ? 'the Core · Meridian Yards' : `star system${S2.port ? ' · trade port' : ''}`, body);
+    const s = activeSt(), st = S.game; if (s && st.turn.step === 'jump' && canAct()) { const o = LF.reach(st, s.sys).find(x => x.to === id); if (o) { const cost = o.d === 1 ? 1 : 3, can = s.fuel >= cost; const box = el('div', 'acts'); box.appendChild(btn(can ? `🚀 Jump here (⛽${cost})` : o.d === 1 ? 'Coast here (−3 hull)' : 'Too little fuel', 'small gold', () => { hideCard(); commit(me().id, can ? { t: 'jump', to: id } : { t: 'coast', to: id }); }, null, !can && o.d !== 1)); n.appendChild(box); } }
+    return n;
+  }
+  function playerCard(pid) {
+    const v = vw(), P = v.players[pid]; const sts = v.stations.filter(s => s.pid === pid && s.alive), bases = v.pl.filter(q => q.base && q.base.owner === pid).length, held = v.pl.filter(q => ownerOf(q) === pid).length;
+    let ships = 0; for (const s of sts) ships += 1 + LF.sumShips(s.ships); for (const q of v.pl) if (q.holder === pid) ships += q.trp + q.min + q.pik + q.sct;
+    return cardBox(`<span style="color:${P.color}">${esc(P.hname)}</span>`, `${esc(P.name)}${P.bot ? ' · bot (personality hidden)' : ''}${pid === S.viewer ? ' · you' : ''}`, `<div class="g"><b>CREDITS</b><span>${P.credits} ₵</span><b>STATIONS</b><span>${sts.length} (${sts.map(s => esc(s.name)).join(', ') || 'none'})</span><b>SHIPS</b><span>${ships}</span><b>WORLDS</b><span>${held} held, ${bases} base${bases === 1 ? '' : 's'}</span><b>UPGRADES</b><span>weapons ${P.weapons}, armour ${P.armour}, trooper rank ${P.vet}</span>${P.out ? '<b>OUT</b><span>no ships left</span>' : ''}</div>`, P.color);
+  }
+  function showCard(node, sx, sy, pin) {
+    const c = $('#card'); c.innerHTML = ''; c.appendChild(node); c.classList.remove('hidden'); cardPinned = !!pin; c.style.pointerEvents = pin ? 'auto' : 'none'; c.style.borderColor = node.style.getPropertyValue('--c') || 'var(--cyan)';
+    const x = c.querySelector('[data-x]'); if (x) x.onclick = () => hideCard();
+    const st = $('#stage').getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
+    let left, top; if (sx == null || innerWidth < 600) { left = (st.width - w) / 2; top = Math.max(50, st.height - h - 64); } else { left = sx + 18; top = sy - h / 2; if (left + w > st.width - 60) left = sx - w - 18; }
+    c.style.left = Math.max(6, Math.min(st.width - w - 6, left)) + 'px'; c.style.top = Math.max(6, Math.min(st.height - h - 6, top)) + 'px';
+  }
+  function hideCard() { $('#card').classList.add('hidden'); cardPinned = false; if (S.sel) { S.sel = null; pushUI(); } }
+  function cardFor(h) { if (!h || !S.game) return null; if (h.kind === 'planet') return planetCard(h.id); if (h.kind === 'station') return stationCard(h.id); if (h.kind === 'system') return systemCard(h.id); return null; }
+  function onHover(h, sx, sy) { if (cardPinned) return; if (!h) { if (!$('#card').classList.contains('hidden')) $('#card').classList.add('hidden'); return; } const n = cardFor(h); if (n) showCard(n, sx, sy, false); }
+  function onTap(h, sx, sy) {
+    if (!S.game) return; if (!h) { hideCard(); return; }
+    S.sel = h.kind === 'planet' ? { kind: 'planet', id: h.id } : null; pushUI();
+    const n = cardFor(h); if (n) showCard(n, sx, sy, true);
+  }
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#stage') && !e.target.closest('#overlayRoot')) { if (!$('#card').classList.contains('hidden')) hideCard(); } }, true);
+
+  // ---------- the infestation card, battles ----------
+  function showInfestation(f) {
+    const c = f.card, C = LF.CARDS[c.k] || LF.CARDS.infest, st = S.game, pl = c.pl != null ? st.map.planets[c.pl] : null;
+    const box = $('#icard'), h0 = c.hits.find(h => h.pl === c.pl), more = c.jumps && c.jumps.length ? `<p style="margin-top:6px"><b>Chain:</b> ${esc([...new Set(c.jumps.map(j => st.map.planets[j[1]].name))].join(', '))}</p>` : '';
+    box.innerHTML = `<div class="k">Infestation card · ${f.deck} in the deck · ${f.discard} discarded</div><div class="ico">${C.ico}</div><h3>${esc(C.name)}</h3><div class="where">${pl ? esc(pl.name) + ' · ' + esc(st.map.systems[pl.sys].name) : ''}${h0 && h0.add != null ? ` · +${h0.add} bugs` : ''}</div><p>${esc(C.text.replace('3 + E', String(LF.HIT_BUGS + c.E)).replace('1 + E', String(1 + c.E)))}</p>${more}<div class="e">☣ Outbreaks ${f.outbreaks} of ${LF.obMax(st)} · escalation ${f.E}</div>`;
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+    box.style.borderColor = c.k === 'outbreak' ? '#ff4a4a' : c.k === 'surge' ? '#ffa030' : 'var(--hive)';
+    box.style.animationDuration = `${(c.k === 'outbreak' || c.k === 'surge' ? 3.4 : 2.6) * (window.LF_TEST_SPEED || 1) * (fastBots() && !myTurn() ? 0.5 : 1)}s`;
+  }
+  function watchBattle(f) {
+    if (!scenesOn() || S.skipping) return false;
+    const involved = mine(f.pid) || (f.def != null && f.def >= 0 && mine(f.def));
+    if (f.why === 'round' && !involved) return false;
+    if (fastBots() && !involved) return false;
+    return true;
+  }
+  function battleToast(f) {
+    const st = S.game, P = st.players;
+    if (f.kind === 'ground' && (mine(f.pid))) toast(f.res.cleared ? `${st.map.planets[f.pl].name} cleared: ${f.res.killed} bugs killed${f.res.lostT ? `, ${f.res.lostT} compan${f.res.lostT === 1 ? 'y' : 'ies'} lost` : ''}${f.res.hiveKilled ? `. Hive mother dead: +${f.res.bounty} ₵` : ''}.` : f.after.trp > 0 ? `${st.map.planets[f.pl].name}: holding, ${f.res.killed} bugs killed.` : `${st.map.planets[f.pl].name}: overrun.`);
+    else if (f.kind === 'invade' && (mine(f.pid) || mine(f.def))) toast(f.res.won ? `${P[f.pid].short} takes ${st.map.planets[f.pl].name}.` : `${P[f.def].short} holds ${st.map.planets[f.pl].name}.`);
+    else if (f.kind === 'space' && (mine(f.pid) || mine(f.def))) toast(f.res.aDead ? `${P[f.pid].short}'s attacker is destroyed.` : f.res.dDead.length ? `${P[f.def].short} loses a station.` : 'Both sides pull back.');
+    else if (f.kind === 'swarm' && mine(f.pid)) toast(`The swarm cost you ${f.res.lost} ship${f.res.lost === 1 ? '' : 's'}${f.res.dead.length ? ' and a station' : ''}.`);
+  }
+
+  // ---------- banners, sheets, toasts ----------
+  function banner(text, sub, color) { const b = $('#banner'); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.borderColor = color || 'var(--cyan)'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+  function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
+  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
+  function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn" data-close>Not now</button><button class="btn go" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
+  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3800); }
+  function wealthSheet() {
+    const st = S.game; if (!st) return; const v = vw();
+    const rows = v.players.map(q => { const w = q.id === S.viewer ? LF.wealth(st, q.id) : null; let ships = 0, sts = 0; for (const s of v.stations) if (s.alive && s.pid === q.id) { sts++; ships += LF.sumShips(s.ships); } const bases = v.pl.filter(x => x.base && x.base.owner === q.id).length; return `<tr class="${q.id === S.viewer ? 'me' : ''}"><td><span style="color:${q.color}">■</span> ${esc(q.short)}</td><td class="n">${q.credits}</td><td class="n">${sts}</td><td class="n">${ships}</td><td class="n">${bases}</td><td class="n">${w ? w.total : '?'}</td></tr>`; }).join('');
+    overlay(`<div class="sheet"><h2>The fleets</h2><p>Wealth at the end: credits + ore (cargo and stockpiles) + ships at half cost (a station 12) + bases 20 + defences at half cost. Rivals' cargo is hidden.</p><table><tr><th>Fleet</th><th class="n">₵</th><th class="n">Stations</th><th class="n">Ships aboard</th><th class="n">Bases</th><th class="n">Your wealth</th></tr>${rows}</table><div class="ends"><button class="btn go" data-close>Close</button></div></div>`);
+  }
+  function swarmSheet() {
+    const st = S.game; if (!st) return; const v = vw(), mx = LF.obMax(st);
+    const meter = Array.from({ length: mx }, (_, i) => `<i style="display:inline-block;width:${Math.max(14, Math.floor(300 / mx))}px;height:16px;margin:1px;border-radius:4px;background:${i < st.outbreaks ? (i >= mx - 2 ? '#ff4a4a' : '#ff5adf') : 'rgba(255,255,255,.1)'}"></i>`).join('');
+    const disc = v.discard.slice().reverse().map(id => { const q = v.pl[id], lv = LF.level(q); return `<span style="display:inline-block;margin:2px;padding:2px 7px;border-radius:6px;background:rgba(255,90,223,.12)">${esc(v.map.planets[id].name)}${q.hive > 0 ? ' 👑' : lv ? ' ' + '●'.repeat(lv) : ''}</span>`; }).join('') || '<span style="color:var(--mut)">empty</span>';
+    const hives = v.map.planets.filter(p => LF.isGround(p) && v.pl[p.id].hive > 0).map(p => esc(p.name));
+    overlay(`<div class="sheet" style="border-color:var(--hive)"><h2 style="color:#ffb3ea">☣ The Swarm</h2>
+      <h3>Outbreaks: ${st.outbreaks} of ${mx}</h3><div>${meter}</div><p style="margin-top:6px">At ${mx} outbreaks the Reach falls and the game ends at once${st.opts.traitor ? ' (and the traitor wins)' : ''}.</p>
+      <h3>How it spreads (like Pandemic)</h3><p>Each card names a world. A hit adds ${LF.HIT_BUGS} + escalation bugs (levels: ● 1-4 bugs, ●● 5-8, ●●● 9+). A hit on a level-3 world raises a <b>hive mother</b>; a hit on a hive mother's world is an <b>outbreak</b>: bugs jump to the other worlds in the system and the cleanest world next door, other hive mothers they reach break out too, and the hive launches a swarm at the stations there. Hive mothers also spread every round with no card. <b>Surge</b> cards raise the escalation and shuffle the discard pile back on top.</p>
+      <h3>The deck</h3><p>${st.deck.length} cards in the deck · ${v.surgesLeft != null ? v.surgesLeft : '?'} surges to come · about ${(LF.rate(st)).toFixed(1)} cards a round · escalation ${st.E}</p>
+      <h3>Discard pile (most recent first: these come back after a surge)</h3><div>${disc}</div>
+      ${hives.length ? `<h3>Hive mothers you know of</h3><p>${hives.join(', ')}</p>` : ''}
+      <p>Swarm index (scouted worlds): <b>${knownSwarm()}</b>.${st.opts.traitor ? ` A hidden traitor wins alone if the whole Reach's index reaches ${LF.traitorBar(st)} at the end.` : ''}</p>
+      <div class="ends"><button class="btn go" data-close>Close</button></div></div>`);
+  }
+  function menu() {
+    const on = S.mode === 'online', live = S.game && S.game.phase !== 'over';
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'the others move quickly, their battles flash on the map' : 'see each pick, target and move'}</small></button><button id="mScenes">Battle scenes: <b>${scenesOn() ? 'on' : 'off'}</b> <small>${scenesOn() ? 'space and surface battles play in the arena (watch or skip)' : 'battles flash on the map'}</small></button>${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
+    o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
+    o.querySelector('#mFast').onclick = () => { store.set('lf:fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on.' : "Fast bots off: you'll see each pick, target and move."); };
+    o.querySelector('#mScenes').onclick = () => { store.set('lf:scenes', !scenesOn()); closeOverlay(o); toast(scenesOn() ? 'Battle scenes on.' : 'Battle scenes off: battles flash on the map.'); };
+    if (live) { o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); }; o.querySelector('#mLeave').onclick = () => { closeOverlay(o); toast(on ? 'Rejoin from Continue on the start screen.' : 'Saved. Pick it up from Continue.'); leaveGame(); }; }
+    o.querySelector('#mEnd').onclick = () => { closeOverlay(o); confirmSheet(on ? 'Leave this game for good?' : 'End this game?', on ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved game is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) Saves.forgetRoom(S.room.code); else Saves.clearLocal(); S.game = null; leaveGame(); }); };
+  }
+  function maybeOver() { const st = S.game; if (!st || st.phase !== 'over' || S.overShown) return; if (R && R.busy()) return; S.overShown = true; setTimeout(gameOver, 600 * (window.LF_TEST_SPEED || 1)); }
+  function gameOver() {
+    const st = S.game; if (!st) return; clearTimeout(S.botT);
+    if (S.mode === 'local') Saves.clearLocal(); else if (S.room) Saves.forgetRoom(S.room.code);
+    const v = S.viewer, W = st.players[st.winner], iWin = v === st.winner, T = st.players.find(q => q.traitor);
+    const head = st.why === 'fallen' ? 'The Reach falls' : st.traitorWon ? 'The Swarm wins' : st.why === 'last' ? 'The last fleet' : 'The last round';
+    const rows = st.final.map((f, i) => { const q = st.players[f.pid]; return `<tr class="${f.pid === v ? 'me' : ''}"><td>${i + 1}. <span style="color:${q.color}">■</span> ${esc(q.name)}<br><small style="color:var(--mut)">${esc(q.hname)}${q.out ? ' · out' : ''}${q.traitor ? ' · 🕷 traitor' : ''}</small></td><td class="n">${f.credits}</td><td class="n">${f.ore}</td><td class="n">${f.ships}</td><td class="n">${f.bases + f.defs}</td><td class="n"><b>${f.total}</b></td></tr>`; }).join('');
+    const who = st.players.filter(q => q.bot && q.persona).map(q => `<li><b style="color:${q.color}">${esc(q.name)}</b> (${esc(q.short)}) was <b>${LF.PERSONAS[q.persona].name}</b>: ${esc(LF.PERSONAS[q.persona].blurb)}</li>`).join('');
+    const stats = st.players.map(q => `<li><b style="color:${q.color}">${esc(q.short)}</b>: ${q.st.bases} base${q.st.bases === 1 ? '' : 's'} founded, ${q.st.cleared} worlds cleared, ${q.st.kills} bugs killed, ${q.st.hives} hive mother${q.st.hives === 1 ? '' : 's'}, ${q.st.mined} ore dug, ${q.st.tolls} ₵ in fuel tolls, ${q.st.sunk} station${q.st.sunk === 1 ? '' : 's'} sunk</li>`).join('');
+    const o = overlay(`<div class="sheet" style="width:min(740px,100%)"><div class="big2" style="color:${st.traitorWon ? '#ff9ae9' : W.color}">${esc(head)}</div><p style="text-align:center">${st.why === 'fallen' ? `${LF.obMax(st)} outbreaks: the Swarm overruns the Reach and the fleets scatter. ` : ''}${st.traitorWon ? `The Swarm index reached ${st.swarmEnd} (the traitor needed ${st.traitorBar}). <b>${esc(W.name)}</b> (${esc(W.short)}) was the traitor, and wins alone.` : iWin ? '<b>You are the richest fleet: you win.</b>' : `<b>${esc(W.name)}</b> (${esc(W.short)}) ends the richest.`}${T && !st.traitorWon ? ` The traitor was <b style="color:${T.color}">${esc(T.name)}</b> (${esc(T.short)}); the Swarm index ended at ${st.swarmEnd} of the ${st.traitorBar} needed.` : ''}</p>
+      <div style="overflow:auto"><table><tr><th>Wealth</th><th class="n">₵</th><th class="n">Ore</th><th class="n">Ships</th><th class="n">Bases</th><th class="n">Total</th></tr>${rows}</table></div>
+      ${who ? `<h3>Who you fought</h3><ul>${who}</ul>` : ''}<h3>The record</h3><ul>${stats}</ul>
+      <div class="ends" style="justify-content:center" id="overBtns"></div></div>`, true);
+    const box = o.querySelector('#overBtns');
+    const add = (t, fn, go) => { const b = el('button', 'btn' + (go ? ' go' : ''), t); b.onclick = fn; box.appendChild(b); };
+    add('See the Reach', () => closeOverlay(o));
+    if (S.mode === 'local') { add('Play again', () => { closeOverlay(); const s = S.setup || { players: st.players.map(p => ({ name: p.name, bot: p.bot })), houses: st.players.map(p => p.house), len: st.opts.len, traitor: st.opts.traitor }; startLocal(Object.assign({}, s, { seed: null, players: s.players.map(p => Object.assign({}, p, { persona: null })) }), true); }, true); add('Back to the start', () => { closeOverlay(); S.game = null; leaveGame(); }); }
+    else { if (isHost()) add('New game with this room', () => { closeOverlay(); S.room.edit(d => { d.status = 'lobby'; d.game = null; d.paused = null; }); }, true); add('Leave room', () => { closeOverlay(); if (S.room) Saves.forgetRoom(S.room.code); S.game = null; leaveGame(); }); }
+    if (iWin) Snd.win(); else Snd.lose();
+    report(st);
+  }
+  function report(st) {
+    if (S.reported) return; S.reported = true;
+    const firstHuman = st.players.find(p => !p.bot), place = {}; st.final.forEach((f, i) => { place[f.pid] = i + 1; });
+    const players = st.players.map(p => ({ name: p.name, cid: S.mode === 'online' ? (p.bot ? null : p.cid) : (!p.bot && firstHuman && p.id === firstHuman.id ? ME : null), bot: p.bot, local: mine(p.id), place: place[p.id], won: p.id === st.winner, score: st.final.find(f => f.pid === p.id).total }));
+    const detail = { type: 'arcade:result', v: 1, game: GAME_ID, matchId: (S.room ? S.room.code : 'local') + '-' + st.gid, mode: S.mode === 'online' ? 'online' : 'bots', rounds: Math.min(st.round, st.rounds), players };
+    try { if (window.parent !== window) window.parent.postMessage(detail, '*'); } catch (e) { /* not framed */ }
+    window.dispatchEvent(new CustomEvent('arcade:result', { detail }));
+  }
+  function rules() {
+    overlay(`<div class="sheet"><h2>How to play</h2>
+      <p>The Reach is a ring of star systems with the Core, Meridian Yards, in the middle. You command four <b>battle stations</b> (carrier groups), each carrying 10 to 20 ships. Clear the Swarm off the worlds, dig their ore, build bases, and beat the other fleets to it. <b>The richest fleet after the last round wins.</b> A fleet whose ships are all gone is out, and if the outbreak meter fills, the Reach falls and the game ends for everyone.</p>
+      <h3>Your turn</h3><ol><li><b>Infestation cards</b> come at the Swarm's rate (not every turn at first): each names a world and the bugs there grow.</li><li>The next station in your <b>relay</b> (①②③④, then round again) <b>must jump</b>: one lane (1 fuel) or two (3 fuel). Tap a gold ring or a button.</li><li>In the new system: <b>land</b> troopers and miners (⬇), <b>pick up</b> your ships (⬆), build a <b>base</b>, <b>defences</b>, <b>buy</b> ships, <b>refuel</b>, <b>repair</b>, <b>probe</b> next door, or <b>attack</b> a rival. Then <b>End turn</b>.</li></ol>
+      <h3>The relay</h3><p>Your stations never sit in orbit: each one drops ships and moves on, and the next one through lifts the ore the miners dug, drops more ships and backs up where it's needed. Arriving, a station lifts the ore waiting on your worlds there and sells its cargo at your bases, a trade port or the Core.</p>
+      <h3>On the worlds</h3><p>Troopers that land on a world with bugs fight at once (a <b>surface battle</b> you can watch or skip; air support comes from your gunships and carriers in the system). Orders: <b>Clear</b>, <b>Hold</b> (lose less, kill less), <b>Raid the hive</b> (go for the hive mother: ${LF.BOUNTY} ₵ bounty). <b>Miners</b> dig only where there are no bugs, and miners left with bugs and no troopers are wiped out. People are limited: at most ${LF.CAPS.trp} trooper companies and ${LF.CAPS.min} miners. <b>Scouts</b> show what a world holds before you commit.</p>
+      <h3>Bases</h3><p>With ${LF.BASE.miners} miners on a cleared base site and ${LF.BASE.ore} ore (waiting there or in your cargo), found a base for ${LF.BASE.cost} ₵. It pays you ${LF.BASE.tax} ₵ a round, sells you ships, refuels and repairs you free, and buys your cargo. <b>Rivals who refuel there pay you</b> ${LF.FUEL.fee} ₵ plus 1 a fuel. Defences (guns, shields, missile silos, minefields, orbital platforms) shoot rivals who attack or invade, and help against the bugs.</p>
+      <h3>Fighting</h3><p>Once a turn you may attack a rival's station in your system, or the guards over his world. Choose a <b>stance</b> (aggressive, balanced, guarded) and <b>targets</b> (warships, soft targets, or the station). Every ship and defence he has in the system fights back. Up to 3 rounds: a station that loses its hull is destroyed with everything aboard, and the winner loots half its cargo. Troopers can invade a rival's world once its orbit is clear.</p>
+      <h3>The Swarm spreads (like Pandemic)</h3><p>Every world has a card. A hit adds bugs and raises the world's level (● 1-4 bugs, ●● 5-8, ●●● 9+). A hit on a level-3 world raises a <b>hive mother</b>; a hit on a hive mother's world is an <b>outbreak</b>: the bugs jump to the other worlds in the system and next door, other hive mothers break out too (a chain), and a swarm hits the stations there. Hive mothers also spread every round with no card. <b>Surge</b> cards raise the escalation and put the recent cards back on top. Fill the outbreak meter and the Reach falls. Bugs on a base <b>suppress</b> it until troopers clear them; a base alone with a hive mother is destroyed. Tap the outbreak meter for the deck and the discard pile. Your ships earn battle stars and your troopers ranks; upgrade weapons and armour at your bases.</p>
+      <h3>The hidden traitor (option)</h3><p>One player, chosen in secret, works for the Swarm: once a turn he can stir a nest. He wins alone if the Swarm index reaches its mark at the end.</p>
+      <h3>Watching</h3><p>Every bot or other player's move plays step by step: the pick, the target, then the move. Tap the map to skip a step, <b>Skip ▸▸</b> for the rest of their turns, <b>Skip battle ▸</b> to end a battle scene, or turn on <b>Fast bots</b> in the menu.</p>
+      <h3>Camera</h3><p>Drag to turn, pinch or scroll to zoom, two fingers or right-drag to pan. ⭐ goes to your station, 🎯 shows the whole galaxy. Hover or tap anything for its card.</p>
+      <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = [...document.querySelectorAll('#overlayRoot .overlay')].pop(); if (o && !o.querySelector('#overBtns')) closeOverlay(o); else hideCard(); } });
+  document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
+  window.__lf = { S, LF, Bots, commit, refresh, onState, pause, ME, get R() { return R; }, showCard, hideCard, planetCard, stationCard, systemCard, dropSheet, attackSheet, gameOver };
+})();

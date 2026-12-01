@@ -1,0 +1,229 @@
+# Last Fleet
+
+A competitive space game for 2 to 5 fleets (people or bots), on one device or online by room code. The Reach is a ring
+of star systems laid out like a Solar Quest board, with the neutral shipyard Meridian Yards at its heart. Each player
+runs a relay of four battle stations (carrier groups of 10 to 20 ships) round the ring: drop troopers to clear the
+Swarm off a world, land miners to dig its ore, and let the next station through lift the ore, back them up and move
+on. Build bases your rivals have to pay to refuel at, fortify them, and fight the other fleets ship to ship, while the
+bugs spread like a Pandemic infection: infestation levels, hive mothers, outbreaks that chain from world to world, and
+surges. The richest fleet after the last round wins; a fleet whose ships are all gone is out; an optional hidden traitor
+works for the bugs. It is our own design: no names or characters from any film, show or board game. The full design,
+with every number, is in **DESIGN.md** (its *Build spec* section and Andy's Pandemic rules are the reference).
+
+## Design plan and voice
+
+- **Your fleet is your life.** Ships are your workers, your army and your hit points. People are limited (10 trooper
+  companies, 10 miners), so choosing which worlds to take is the core decision.
+- **The relay.** Stations never sit in orbit Solar Quest-style: on your turn the next station in your relay must jump
+  on, and does its work in the system it reaches. One drops ships; the next one through picks up the ore, drops more
+  ships and backs them up. The relay runs until a station gets jumped, by a rival or by a swarm.
+- **The Swarm feels like Pandemic.** A card every so often names a world; hits stack up into hive mothers, hive
+  mothers break out and chain, and surges bring the worst worlds round again. The outbreak meter is a threat to
+  everyone: let it fill and the Reach falls.
+- **Watch or skip.** Surface battles and space battles are automated and animated in an arena; only the results come
+  back to the station. Bots' moves play step by step (the pick, the target, then the move).
+- **Voice:** a fleet's comms channel: short, calm, exact. "Kestrel jumps to Varn. Two troop carriers down on Varn II."
+- **Look:** deep space at night: a nebula sky, a spiral of dust under the track, warm stars, cyan lanes, the house
+  colours (Azure, Amber, Crimson, Verdant, Violet) on everything you own, the Swarm in sick magenta.
+
+## Rules (as built)
+
+- **The board.** Short: 6 systems (5 on the ring and the Core), standard: 9, long: 14. Lanes join each ring system to
+  the next, and the Core to 2, 3 or 4 of them (long maps add a cross-lane). Each ring system has 2 to 4 worlds (rock,
+  ice, jungle, desert, ocean, lava or a gas moon) with a richness of 1 to 3 and, mostly, a base site; one ring system in
+  four has a neutral trade port. Unscouted worlds hide their bugs and their richness.
+- **Stations.** Four a player, each 16 hull, 3 guns, 6 fuel, carrying gunships, destroyers, carriers (with fighters),
+  troop carriers, miners, freighters, scouts and pickets. A jump costs 1 fuel (two lanes: 3); with too little fuel a
+  station coasts one lane and loses 3 hull.
+- **A turn.** Infestation cards (if due), then the next station in your relay jumps (scouts reveal the system; ore
+  waiting on your worlds comes up; cargo sells at your base, a port or the Core), then in any order: land ships
+  (troopers with orders *Clear*, *Hold* or *Raid the hive*), pick them up, build a base, build defences, buy ships,
+  refuel, repair, upgrade weapons or armour, probe next door, attack a rival station or a guarded world (choosing a
+  stance and targets), set the station's standing stance. Then End turn. After the last player the round ends: miners
+  dig, bases pay 2 ₵, defences cost upkeep, hive mothers spread.
+- **Surface battles.** Troopers (power 3, plus armour and ranks) with air support from the gunships, carriers and
+  destroyers in the system, against the bugs (and a hive mother, 10 + 2E hull, who hits for 3 a round and dies only
+  after the last bug, unless you raid her: then the ships overhead bombard her). Killing one pays 15 ₵. Miners left with
+  bugs and no troopers are wiped out.
+- **Bases.** 2 miners and 8 ore on a cleared site you hold, and 6 ₵. A base pays 2 ₵ a round, sells you ships, refuels
+  and repairs you free, buys your cargo, and charges rivals who refuel there 2 ₵ plus 1 a fuel (all paid to you).
+  Defences: gun batteries, shields, missile silos, minefields, orbital platforms (up to 6). **Bugs on a base suppress
+  it** (no pay, fuel or yard) until troopers subdue them; **a base left alone with a hive mother is destroyed**.
+- **Space battles.** Up to 3 rounds; every ship and defence the defender has in the system fights; stances set the
+  hit chance (55%, 45%, 35% with a block), targets set who takes the hits (warships, soft targets, the station). A
+  station whose hull reaches 0 is lost with everything aboard and the winner loots half its cargo. Survivors earn
+  battle stars.
+- **The infestation (Pandemic).** One card per world, a public discard pile. A hit adds 3 + E bugs; levels 1 (1-4), 2
+  (5-8), 3 (9+); a hit on a level-3 world raises a hive mother; a hit on a hive mother's world is an **outbreak**: bugs
+  jump to every other world in the system and the cleanest world next door, hive mothers they reach break out too, and
+  the hive launches a swarm at the stations there. **Surges** raise the escalation and shuffle the discard back on
+  top. The outbreak meter (7, 10 or 15) fills and the Reach falls. Cards come at Pandemic's infection rate: 0.3 a player
+  each round plus 0.35 per surge, spread over the turns.
+- **Winning.** Wealth: credits + ore (cargo and stockpiles) + ships at half cost (a station 12) + bases 20 + defences
+  at cost. The richest fleet wins after the last round (16, 24 or 34 rounds). **The hidden traitor** (option) may stir a
+  nest once a turn (3 + E bugs, unattributed) and wins alone if the Swarm index reaches his mark (4, 7.5 or 9 a world)
+  or the Reach falls.
+
+**Length presets** (set by the sims): short 16 rounds on 6 systems (about 30 minutes), standard 24 rounds on 9 systems
+(about 60), long 34 rounds on 14 systems (90 or more). Games take longer with more fleets.
+
+## Balance
+
+`node tests/sim.js 50`: **600 all-bot games (50 for every preset and 2 to 5 fleets), 0 rule errors**; every action
+passes `LF.check`, invariants are checked as it plays (credits, fuel, hull, ships, crews, holders, the outbreak meter),
+every game ends. A third of the games have the traitor on.
+
+| setup | rounds | how it ended | eliminations a game (games with one) | lead changes | top two within 10% (avg gap) | bases built | bases lost / suppressed | jumps / ambushes / bug swarms | outbreaks | hive mothers born / killed | wins by seat | traitor won |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| short 2p | 16.0 | last round 100% | 0.0 (0%) | 1.3 | 30% (17%) | 3.8 | 0.2 / 0.2 | 32 / 0.1 / 1.0 | 1.2 | 2.0 / 0.8 | 26 24 | 81% |
+| short 3p | 16.0 | last round 100% | 0.0 (0%) | 2.2 | 32% (18%) | 4.5 | 0.4 / 0.3 | 48 / 1.0 / 2.2 | 1.6 | 2.4 / 1.1 | 14 13 23 | 56% |
+| short 4p | 15.9 | last round 96%, Reach fell 4% | 0.0 (0%) | 3.2 | 42% (15%) | 5.0 | 0.5 / 0.5 | 64 / 2.1 / 4.1 | 2.1 | 2.4 / 1.5 | 17 13 9 11 | 31% |
+| short 5p | 15.8 | last round 92%, Reach fell 8% | 0.0 (0%) | 3.6 | 42% (15%) | 5.3 | 0.5 / 0.7 | 79 / 1.5 / 5.6 | 2.3 | 2.5 / 1.8 | 11 11 10 9 9 | 31% |
+| standard 2p | 24.0 | last round 98%, Reach fell 2% | 0.0 (0%) | 2.9 | 36% (18%) | 5.0 | 0.2 / 0.4 | 48 / 0.1 / 2.3 | 3.7 | 3.6 / 0.6 | 29 21 | 56% |
+| standard 3p | 23.7 | last round 88%, Reach fell 12% | 0.0 (0%) | 2.6 | 36% (19%) | 6.9 | 0.4 / 0.6 | 71 / 0.8 / 3.5 | 4.3 | 4.6 / 1.7 | 21 15 14 | 44% |
+| standard 4p | 23.6 | last round 86%, Reach fell 14% | 0.0 (0%) | 3.9 | 42% (17%) | 8.2 | 0.5 / 0.7 | 94 / 1.8 / 5.3 | 4.6 | 4.3 / 2.0 | 5 18 14 13 | 25% |
+| standard 5p | 23.7 | last round 88%, Reach fell 12% | 0.0 (4%) | 3.5 | 22% (20%) | 7.8 | 0.6 / 1.2 | 118 / 3.8 / 7.2 | 4.7 | 4.7 / 2.4 | 11 11 13 7 8 | 25% |
+| long 2p | 34.0 | last round 100% | 0.0 (0%) | 2.3 | 24% (28%) | 5.5 | 0.1 / 0.4 | 68 / 0.5 / 1.5 | 5.1 | 5.2 / 0.4 | 28 22 | 31% |
+| long 3p | 33.8 | last round 90%, Reach fell 10% | 0.0 (0%) | 2.9 | 20% (25%) | 8.4 | 0.4 / 1.0 | 101 / 1.4 / 3.2 | 7.0 | 7.1 / 1.0 | 17 11 22 | 44% |
+| long 4p | 33.4 | last round 86%, Reach fell 14% | 0.0 (4%) | 4.1 | 28% (19%) | 10.0 | 0.4 / 1.3 | 132 / 2.4 / 4.9 | 7.6 | 6.9 / 1.6 | 13 8 11 18 | 38% |
+| long 5p | 33.3 | last round 84%, Reach fell 16% | 0.0 (4%) | 4.5 | 36% (17%) | 11.9 | 0.7 / 1.7 | 165 / 3.9 / 6.7 | 8.0 | 6.8 / 2.5 | 10 7 7 15 11 | 13% |
+
+- **Personalities** (how often each was the richest, as a multiple of an even share): the Raider 1.52, the
+  Prospector 1.03, the Warlord 1.00, the Warden 0.87, the Exterminator 0.85, the Tollkeeper 0.74. (End of Track's
+  spread was similar: 0.5 to 1.5.)
+- **Seats** are even within the noise of 50 games (the starting slots round the ring are shuffled each game); the one
+  lopsided row (standard 4p, seat 1 won 5) was 16 17 12 15 in the run before.
+- **The Reach falls** in 0 to 16% of games: rare with 2 fleets (fewer cards), commonest with 4 and 5 on the long map.
+- **Eliminations are rare**: a fleet with four stations, ground troops and pickets is hard to wipe out; 0 to 4% of
+  games see a fleet go out (bots don't hunt each other to the end).
+- **What set these numbers:** the infestation rate (0.38 a player let the Reach fall in 40% of 4-fleet games; 0.30 with
+  0.35 a surge brought it to about 12%), hive mothers (8 hull with 5 attack were never killed; 10 hull, attack 3 and
+  bombardment by the ships overhead made the raid a real but winnable assault), the outbreak meter by map size (8 on a
+  long map fell 88% of the time), defences counting at full cost with upkeep 1 for every 3 (the defensive bots were at
+  0.6x), the traitor's mark per preset from the end-of-game Swarm index (5 a world let him win every time).
+- A standard 4-fleet game simulates in about 0.2 s (about 470 actions).
+
+## Hidden information
+
+- `engine.js` holds the whole state; `LF.view(state, seat)` hides what that seat may not see: the deck order and the
+  surge schedule (the discard pile is public), the dice (`rng`, `seed`), rivals' cargo, bots' personalities, who the
+  traitor is, other players' scouting, and the bugs, hive mothers and richness of every world the seat hasn't scouted
+  (in the fx too: a rival's battle on a world you haven't scouted shows no bug counts).
+- **Bots only ever get `LF.view`.** Their dice are a hash of what they can see. `tests/nopeek.js` checks it: at
+  13,452 checks over 24 games it scrambles everything the bot may not see and the move must not change.
+- Online, the room document holds the whole state, as in the other shelf games; every screen draws only its own view.
+
+## Bots
+
+Six hidden personalities, revealed on the end sheet ("Who you fought"): **the Prospector** (miners and bases), **the
+Warlord** (destroyers; jumps weaker stations), **the Exterminator** (hive raids and bounties), **the Tollkeeper**
+(fuel bases, mining), **the Raider** (soft targets, laden stations, rival worlds) and **the Warden** (guarded stance,
+defences, upgrades). They score the systems they can reach (ore waiting, base chances, worlds to clear, the outbreak
+risk of hive mothers and level-3 worlds, fuel, rivals), size each landing with an expected-value run of the surface
+battle, lift idle troopers to move them on, buy at the yards, refuel before they run dry, and the traitor stirs nests on
+rivals' worlds.
+
+## Files
+
+- `engine.js`: every rule, pure and deterministic (seeded mulberry32 in the state). `LF.newGame`, `legal`, `check`,
+  `apply`, `actor`, `view`, `wealth`, the tables.
+- `bots.js`: the six personalities; they use only `LF.view`.
+- `render3d.js`: the Reach in real 3D (hand-written WebGL 1). A nebula sky sphere and 2,000 stars, the galactic
+  dust spiral under the track, lanes as ribbons with light flowing along them, stars with boiling surfaces and glow,
+  planets painted by a shader per kind (continents and oceans with clouds, ice cracks, dune bands, lava cracks, gas
+  bands) lit by their own star with an atmosphere at the rim, the Swarm's creep spreading by infestation level with
+  glowing veins, hive mothers (pulsing pustules, a spire and the mother herself on her world), swarms circling infested
+  worlds, bases (dome, towers, beacon, pad) that dim and flash red when suppressed, orbital platforms, gun pods,
+  silos, minefields and shield bubbles, pickets and scouts circling, mining rigs and trooper camps, Meridian Yards (a
+  spire with dock rings and a hull in the slip), trade ports, and the battle stations (flight deck with runway lights,
+  hangar mouths, island bridge, turrets, engines, house colour) with up to 8 escorts each. A 2D layer carries the
+  labels (they avoid each other and the buttons), the planet badges (bugs and level pips, holders, troops, miners,
+  bases), the relay (numbered tags and a dotted line through your stations) and the beats' rings. Every event plays
+  from the fx queue: the pick, the path, the jump through hyperspace; dropships with trails; outbreak arcs jumping from
+  world to world; hive mothers' spread; the card; scans, probes, refuelling streams, cargo pods.
+- `arena3d.js`: the battle arena (watch or skip). Space: both groups in rows before the system's star and the world
+  they fight over; every volley replays the engine's own targets; fighters, missiles, minefields, shields, explosions
+  and debris; bug swarms on beating wings. Surface: smooth-shaded ground in the world's colours, hive towers, trooper
+  companies in their house colour, crawlers and warriors with animated legs and jaws, the hive mother, gunships making
+  strafing runs, the base's dome and turrets; each round's kills and losses.
+- `render2d.js`: the flat fallback (no WebGL, or `?flat=1`).
+- `ui.js`, `index.html`: the title (a carrier group crossing a nebula), setup (fleets, house, length, traitor), online
+  rooms with house picks, the HUD (credits, cargo, round, the outbreak meter), the dock (your relay, the jump choices,
+  the Worlds / Station / Rivals tabs, End turn), info cards on hover and tap for every planet, station, system and
+  fleet, the landing, pick-up, attack and defence sheets, the infestation card, the Swarm sheet (meter, deck, discard
+  pile, hive mothers), pause/save/continue, the end sheet (wealth, the traitor, "Who you fought", the record),
+  `arcade:result`, How to play.
+- `sound.js`: synthesised sound (jump drives, scanner pings, dropships, cargo, lasers, rifles, explosions, the card's
+  sting, alarms, fanfares). `save.js`, `net.js`, `lobby.js`: the shelf kit. `config.js`: prefix `lf`.
+- For browser tests: `window.LF_TEST_SPEED` scales every beat; `window.__lf` exposes the UI state.
+
+## Controls
+
+Drag to turn the view, pinch or scroll to zoom, two fingers or right-drag to pan. The camera rail sits along the
+bottom of the map on phones and down its right edge on wide screens: ⟲ ⟳ turn, ◢ tilt, + − zoom, ⭐ your station,
+🎯 reset to the whole galaxy (in a battle: reset the battle view). Hover (mouse) or tap (touch) anything for its card;
+a long press shows it without acting; tap elsewhere to close. Tap a gold-ringed system to jump there. **Skip ▸▸** runs
+out the other players' beats, **Skip battle ▸** ends a battle scene, ⏸ pauses (and saves), ☰ has Fast bots, Battle
+scenes, How to play; 📜 is the fleet log; the outbreak meter opens the Swarm sheet.
+
+## Tests
+
+- `node tests/rules.js`: 179 rules checks (setup for every preset and fleet count, the relay, fuel and coasting,
+  landing, wiping, lifting, the relay's pickup, bases, tolls, defences, suppression, infestation levels, hive mothers,
+  outbreaks and chains, the outbreak meter, surges and intensify, the hive mothers' spread, hive raids and the bounty,
+  space battles and loot, guarded worlds, invasions, elimination, the end, the traitor, the view, `legal()` against
+  `check()`).
+- `node tests/sim.js [games] [lens] [counts]`: the all-bot games and the balance report above.
+- `node tests/nopeek.js`: bots never use hidden information.
+- Browser tests (`NODE_PATH=$(npm root -g) node tests/<name>.js`, the page at `http://localhost:8800/last-fleet/`):
+  `smoke.js desktop|phone` (jump from a tapped system's card, land from the landing sheet, the tabs, a world's card,
+  the bots' turns, the log, the Swarm sheet, How to play, autopilot rounds, the end sheet with "Who you fought", one
+  result, the save cleared), `pacing-test.js` (pick beats of at least 0.8 s before bots' jumps and landings, your own
+  moves without them, pause holds, Skip, Fast bots remembered and quick), `save.js` (pause, Save and quit, Continue,
+  the exact state, play goes on, `?resume=1`, the save cleared at the end), `online.js` (two tabs: room, join and house
+  pick, a bot seat, waitOn, the view hides rivals' cargo and scouting, pause and resume, leave and rejoin, the same
+  state on both screens, the end, one result each, the room forgotten), `hover.js` (cards on hover from three camera
+  angles, tap, long press, tap off), `sizes.js` (seven screen sizes), `shots.js` (the screenshots below),
+  `make-cover.js` (`cover.jpg`).
+
+Results on Dec 1, 2026 (software WebGL, Chrome): rules 179/179; sim 600 games, 0 rule errors; no-peek 13,452/13,452
+over 24 games; smoke desktop and phone, pacing desktop and phone (pick beats 0.95 s of game time, 4.5 to 4.9 s of wall
+time on software WebGL; Skip ran a bot's turn out in 1.1 to 2.2 s), save, online (two tabs), hover and sizes all passed,
+no page errors. The flat fallback (`?flat=1`) plays with no page errors (`tests/shots/flat-fallback.jpg`).
+
+## Screen sizes
+
+`tests/sizes.js` (pictures in `tests/shots/size-now-*.jpg`): the same mid-game moment, home view.
+
+| size | stage % of window | systems on screen | End turn on screen | camera rail inside the stage and off the galaxy |
+|---|---|---|---|---|
+| desktop 1280 x 800 | 69 | 9 of 9 | yes | yes |
+| desktop 1920 x 1080 | 75 | 9 of 9 | yes | yes |
+| laptop 1366 x 768 | 69 | 9 of 9 | yes | yes |
+| tablet 1024 x 768 | 65 | 9 of 9 | yes | yes |
+| tablet 768 x 1024 | 69 | 9 of 9 | yes | yes |
+| phone 390 x 844 | 48 | 9 of 9 | yes | yes |
+| phone 844 x 390 | 54 | 9 of 9 | yes | yes |
+
+## Screenshots
+
+`tests/shots/` (desktop 1280 x 800 and phone 390 x 844), each staged from a real game:
+
+| moment | desktop | phone |
+|---|---|---|
+| the galaxy map | `shot-desktop-01-galaxy-map.jpg` | `shot-phone-01-galaxy-map.jpg` |
+| a system with orbiting planets | `shot-desktop-02-system-orbiting-planets.jpg` | `shot-phone-02-system-orbiting-planets.jpg` |
+| a station dropping ships | `shot-desktop-03-station-dropping-ships.jpg` | `shot-phone-03-station-dropping-ships.jpg` |
+| a surface battle | `shot-desktop-04-surface-battle.jpg` | `shot-phone-04-surface-battle.jpg` |
+| a space battle | `shot-desktop-05-space-battle.jpg` | `shot-phone-05-space-battle.jpg` |
+| a base with defences | `shot-desktop-06-base-with-defences.jpg` | `shot-phone-06-base-with-defences.jpg` |
+| an infestation card | `shot-desktop-07-infestation-card.jpg` | `shot-phone-07-infestation-card.jpg` |
+| the relay of 4 groups | `shot-desktop-08-relay-of-4.jpg` | `shot-phone-08-relay-of-4.jpg` |
+| game over with "Who you fought" | `shot-desktop-09-game-over-who-you-fought.jpg` | `shot-phone-09-game-over-who-you-fought.jpg` |
+| a hive mother's world | `shot-desktop-10-hive-mother-world.jpg` | `shot-phone-10-hive-mother-world.jpg` |
+| an outbreak chain | `shot-desktop-11-outbreak-chain.jpg` | `shot-phone-11-outbreak-chain.jpg` |
+| a suppressed base | `shot-desktop-12-suppressed-base.jpg` | `shot-phone-12-suppressed-base.jpg` |
+| info cards | `hover-desk-planet.jpg` | `hover-phone-tap.jpg` |
+
+`cover.jpg` (480 x 640) is a real render made by `tests/make-cover.js`: a battle station and its escorts before
+Meridian Yards.
