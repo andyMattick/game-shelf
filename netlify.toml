@@ -1,0 +1,5 @@
+# Netlify reads this. The site is the game-shelf folder; there is no build step.
+[build]
+  base = "game-shelf"
+  publish = "."
+  command = ""

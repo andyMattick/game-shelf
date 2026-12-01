@@ -1,0 +1,4 @@
+# Netlify reads this when the base directory is game-shelf. No build step; publish this folder.
+[build]
+  publish = "."
+  command = ""
