@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:480px;height:640px;background:#070b22;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:480px;height:640px}
+#cv{position:absolute;left:0;top:0;width:480px;height:640px}
+.t{position:absolute;left:0;right:0;top:20px;text-align:center;z-index:3;pointer-events:none}
+h1{margin:0;font:900 72px/0.9 'Saira Stencil One','Arial Black',Montserrat,Impact,sans-serif;letter-spacing:.02em;color:#EEF6F2;text-shadow:0 4px 0 #0D2F4F,0 0 40px rgba(127,183,227,.55)}
+p{position:absolute;bottom:18px;left:0;right:0;text-align:center;margin:0;color:#e7edf5;font:700 15px 'Atkinson Hyperlegible',Arial,sans-serif;letter-spacing:.22em;text-transform:uppercase;z-index:3;text-shadow:0 2px 6px #000}
+.fade1{position:absolute;left:0;right:0;top:0;height:190px;background:linear-gradient(180deg,rgba(7,11,34,.92),rgba(7,11,34,0));z-index:2;pointer-events:none}
+.fade2{position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(0deg,rgba(7,11,34,.9),rgba(7,11,34,0));z-index:2;pointer-events:none}
+</style></head><body><div id="stage"><canvas id="cv"></canvas></div><div class="fade1"></div><div class="fade2"></div><div class="t"><h1>STRATA<br>STRIKE</h1></div><p>Sea floor to orbit · 2–4 fleets</p>
+<script src="../engine.js"></script><script src="../render.js"></script><script src="../render3d.js"></script><script>
+// the cover: a satellite lasers a chopper over a busy four-fleet sea (a test opens this page and takes the picture)
+const SS = window.SS;
+let st = SS.newGame({ seed: 77, players: [0, 1, 2, 3].map(t => ({ team: t, bot: true })) }), act = null;
+for (let i = 0; i < 4000 && st.phase === 'play'; i++) {
+  if (st.round >= 3) { act = SS.legal(st, st.turn).find(a => a.t === 'move' && st.units[a.u].type === 'sat' && SS.targetsAt(st, st.turn, 'sat', a.x, a.y, true).some(h => h.kind === 'strike')); if (act) break; }
+  st = SS.apply(st, st.turn, SS.botAction(st, st.turn));
+}
+const R = SSRender3D.Renderer(document.getElementById('cv'), {});
+R.setState(st, -1, null, -1);
+const u = st.units[act.u], cam = R._debug.cam; cam.touched = true;
+Object.assign(cam.ty, { yaw: 0.42, pitch: 0.66, dist: cam.ty.dist * 0.82, tx: (act.x - (st.w - 1) / 2) * 0.35, tz: (act.y - 5) * 0.35 + 0.6 });
+window.coverReady = false;
+setTimeout(() => {
+  const next = SS.apply(st, st.turn, act); R.setState(next, -1, null, -1);
+  const t0 = R._debug.t; R.play(next.fx, 0);
+  const steps = (next.fx.path || [0, 0]).length - 1; R._debug.freezeAt(t0 + (0.15 + 0.16 * steps) + 0.22);
+  setTimeout(() => { window.coverReady = true; }, 2500);
+}, 2500);
+</script></body></html>

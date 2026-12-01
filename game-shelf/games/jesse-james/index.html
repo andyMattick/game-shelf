@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chasing Jesse James</title>
+<meta name="theme-color" content="#2a1f2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--sky1:#f2a25e;--sky2:#8a4a5c;--sky3:#2a1f2e;--paper:#f3e6c8;--paper2:#e8d5ac;--ink:#2b1d12;--ink2:#5a4632;--red:#a8382c;--brass:#c9a24a;--green:#3f9a58;--rail:#d43c30;--horse:#d9b35c;--disp:'Rye',Georgia,serif;--body:'Alegreya Sans','Trebuchet MS',sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--body);color:var(--ink);background:linear-gradient(180deg,var(--sky1) 0%,#c46a52 30%,var(--sky2) 60%,var(--sky3) 100%) fixed;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+.hidden{display:none!important}
+.btn{appearance:none;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 16px;font-weight:800;font-size:16px;cursor:pointer;min-height:44px;box-shadow:0 3px 0 var(--ink)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.go{background:var(--red);color:#fff8ec}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn.small{padding:6px 12px;font-size:14px;min-height:40px}
+.btn.big{width:100%;font-size:19px;padding:12px;margin-top:12px;font-family:var(--disp);letter-spacing:.03em}
+.btn:disabled{opacity:.45}
+.field{font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;border:2px solid var(--ink2);background:#fffaf0;color:var(--ink);min-height:44px;width:100%}
+.lbl{display:block;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin:14px 0 6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.note{font-size:14px;color:var(--ink2);line-height:1.4;margin:8px 0 0}
+/* ---------- title ---------- */
+#title{min-height:100%;display:flex;justify-content:center;padding:18px 14px 40px}
+#title>div{width:100%;max-width:520px}
+.mast{text-align:center;color:#fff3dc;padding:18px 0 14px;text-shadow:0 3px 0 rgba(40,20,10,.5)}
+.mast h1{font-family:var(--disp);font-weight:400;font-size:clamp(36px,9vw,54px);margin:0;line-height:1}
+.mast p{margin:8px 0 0;font-size:18px;font-weight:500}
+.mast .rider{width:150px;height:80px;margin:0 auto 4px;display:block}
+.case{background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(30,10,10,.45);position:relative}
+.case:before{content:'';position:absolute;inset:6px;border:1.5px dashed rgba(90,70,50,.35);border-radius:11px;pointer-events:none}
+.tabs{display:flex;gap:6px;margin-top:14px}
+.tabs button{flex:1;border:2px solid var(--ink);background:transparent;border-radius:10px;padding:9px 4px;font-weight:800;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+.seg{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden;flex:1}
+.seg button{flex:1;border:0;background:transparent;padding:8px 6px;font-weight:700;min-height:42px;cursor:pointer;border-right:1.5px solid var(--ink)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.seat{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.5);border:1.5px solid rgba(43,29,18,.25)}
+.seat .dot{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid var(--ink)}
+.seat .nm{flex:1;min-width:0;font-weight:700}
+.seat .nm small{display:block;font-weight:500;color:var(--ink2)}
+.seat input.field{min-height:40px;padding:6px 10px;font-size:15px}
+.seat .seg{flex:none}
+.seat .seg button{padding:6px 10px;min-height:40px;font-size:14px}
+.titleLinks{display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+#arcadeLink{display:block;text-align:center;margin-top:16px;color:#fff3dc;font-weight:700}
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 46px 340px;grid-template-rows:auto 1fr auto;grid-template-areas:"hud hud hud" "stage rail side" "cap cap side"}
+#hud{grid-area:hud;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(43,29,18,.88);color:#fff3dc;min-height:52px}
+#hud .round{font-family:var(--disp);font-size:18px;white-space:nowrap}
+#hud .round small{display:block;font-family:var(--body);font-size:12px;opacity:.8}
+#tlog{flex:1;display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;padding:2px 0;min-width:0}
+#tlog::-webkit-scrollbar{display:none}
+.lc{flex:none;width:30px;height:38px;border-radius:5px;background:rgba(243,230,200,.14);border:1.5px solid rgba(243,230,200,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1;position:relative}
+.lc b{font-size:11px;opacity:.75}
+.lc i{font-style:normal;width:18px;height:18px;border-radius:4px;display:block;margin-top:2px}
+.lc.rev{border-color:#ffd76a;box-shadow:inset 0 0 0 1px #ffd76a}
+.lc.now{background:rgba(255,215,106,.35)}
+.lc.flash{animation:flash 1.2s ease 2}
+@keyframes flash{50%{background:#ffd76a;transform:scale(1.15)}}
+.lc .dir{position:absolute;bottom:-1px;font-size:9px;font-weight:800}
+.lc .seen{position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:var(--red);border:1.5px solid #fff3dc}
+.iconBtn{appearance:none;border:2px solid rgba(243,230,200,.6);background:transparent;color:#fff3dc;border-radius:10px;min-width:44px;min-height:44px;font-size:20px;cursor:pointer;flex:none}
+#stage{grid-area:stage;position:relative;overflow:hidden;min-height:0;background:radial-gradient(120% 80% at 50% 0%,#f6c27a 0%,#d9825a 28%,#7a4258 62%,#2a1f2e 100%)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#camBar{grid-area:rail;display:flex;flex-direction:column;gap:6px;padding:8px 2px;background:rgba(43,29,18,.55);align-items:center}
+.camBtn{appearance:none;width:42px;height:42px;border-radius:10px;border:2px solid rgba(243,230,200,.55);background:rgba(43,29,18,.6);color:#fff3dc;font-size:18px;cursor:pointer;display:grid;place-items:center;padding:0}
+#camBar .sep{height:2px;width:26px;background:rgba(243,230,200,.3)}
+#capBar{grid-area:cap;display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 10px;background:rgba(43,29,18,.85);color:#fff3dc}
+#capText{flex:1;font-size:15px;font-weight:600;line-height:1.25}
+#side{grid-area:side;background:var(--paper);border-left:3px solid var(--ink);display:flex;flex-direction:column;min-height:0;overflow:auto}
+#riders{display:flex;gap:6px;padding:8px;overflow-x:auto;flex-wrap:wrap}
+.rc{appearance:none;flex:1 1 140px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border:2px solid var(--ink);background:#fffaf0;cursor:pointer;text-align:left;min-height:48px;min-width:0}
+.rc .sw{width:26px;height:26px;border-radius:50%;flex:none;border:2px solid var(--ink);display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
+.rc .nm{font-weight:800;font-size:14px;line-height:1.1;min-width:0;overflow:hidden}
+.rc .nm small{overflow:hidden;text-overflow:ellipsis}
+.rc .nm small{display:block;font-weight:600;font-size:12px;color:var(--ink2);white-space:nowrap}
+.rc.turn{background:#ffe9a8;box-shadow:0 0 0 3px #ffd76a}
+.rc.done{opacity:.7}
+.tk{display:inline-flex;align-items:center;gap:2px;margin-right:4px}
+.tk i{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid rgba(0,0,0,.4)}
+#dock{padding:8px 10px 12px;border-top:2px dashed rgba(43,29,18,.3)}
+#hint{font-weight:700;font-size:15px;line-height:1.35;margin-bottom:8px}
+#hint small{display:block;font-weight:500;color:var(--ink2);font-size:13px;margin-top:3px}
+#panel{display:flex;flex-direction:column;gap:8px}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opt{appearance:none;flex:1 1 auto;border:2px solid var(--ink);border-radius:10px;background:#fffaf0;padding:6px 10px;font-weight:800;min-height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.opt[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.opt .sw{width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(0,0,0,.4)}
+.status{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;background:rgba(43,29,18,.08);border:1.5px solid rgba(43,29,18,.25)}
+.chip.bad{background:#f6d4cc;border-color:var(--red);color:#7a1e14}
+.chip.good{background:#dcefd8;border-color:var(--green);color:#1e5a2a}
+.chip .x{text-decoration:line-through;text-decoration-thickness:2px}
+#sideLog{padding:8px 10px;font-size:13px;line-height:1.35;color:var(--ink2);border-top:2px dashed rgba(43,29,18,.3)}
+#sideLog h3{font-family:var(--disp);font-weight:400;font-size:16px;margin:0 0 4px;color:var(--ink)}
+#toasts{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5}
+.toast{background:rgba(43,29,18,.92);color:#fff3dc;padding:8px 14px;border-radius:10px;font-weight:700;max-width:420px;text-align:center}
+.overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(20,10,10,.6)}
+.sheet{background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:18px;max-width:460px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.sheet h2{font-family:var(--disp);font-weight:400;margin:0 0 8px;font-size:26px}
+.sheet h3{margin:14px 0 4px}
+.sheet p,.sheet li{line-height:1.45}
+.sheet .wide{display:flex;flex-direction:column;gap:8px}
+.sheet .wide button{min-height:46px;border:2px solid var(--ink);border-radius:10px;background:#fffaf0;font-weight:800;cursor:pointer}
+.ends{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.curtain{background:linear-gradient(180deg,#5a2a24,#2a1414)}
+.curtain .sheet{text-align:center}
+.poster{position:fixed;left:50%;top:50%;z-index:60;width:min(250px,64vw);transform:translate(-50%,-50%) rotate(-3deg) scale(.4);opacity:0;background:#ecdcae;border:2px solid #6a5038;padding:14px 14px 16px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.55);font-family:var(--disp);color:#3a2a1a;pointer-events:none;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s}
+.poster.on{transform:translate(-50%,-50%) rotate(-3deg) scale(1);opacity:1}
+.poster h4{margin:0;font-size:38px;font-weight:400;letter-spacing:.06em}
+.poster .face{width:90px;height:96px;margin:8px auto;background:#6a5038;border-radius:6px;position:relative;overflow:hidden}
+.poster p{margin:4px 0 0;font-size:16px}
+.poster small{display:block;font-family:var(--body);font-weight:700;font-size:14px;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid rgba(0,0,0,.35)}
+@media (max-width:900px){
+  #game{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"hud" "rail" "stage" "cap" "side"}
+  #camBar{flex-direction:row;justify-content:center;padding:4px;gap:6px}
+  #camBar .sep{width:2px;height:22px}
+  .camBtn{width:40px;height:40px}
+  #side{border-left:0;border-top:3px solid var(--ink);max-height:40vh;min-width:0}
+  #hud,#capBar,#camBar{min-width:0}
+  .opt{font-size:14px;padding:6px 8px}
+  #hint{font-size:14px}
+  #sideLog{display:none}
+  #riders{flex-wrap:nowrap;padding:6px}
+  .rc{flex:0 0 auto;min-width:118px}
+  #hud{padding:4px 6px;gap:6px}
+  #hud .round{font-size:15px}
+  .lc{width:26px;height:36px}
+  #capText{font-size:14px}
+}
+</style>
+</head>
+<body>
+<div id="title">
+  <div>
+    <div class="mast">
+      <svg class="rider" viewBox="0 0 150 80" aria-hidden="true"><circle cx="118" cy="22" r="16" fill="#ffd38a" opacity=".85"/><path d="M8 70 Q40 60 75 66 T142 64 L142 80 L8 80Z" fill="#3a2418"/><g fill="#1d1418"><path d="M48 58 l-6 14 4 0 6-12z M60 58 l2 15 4 0-1-15z M86 56 l8 15 4-1-7-15z M96 54 l-2 17 4 0 3-16z"/><path d="M40 40 q8-8 30-6 q24 1 34 -2 q8-10 14-12 l4 3 q-2 6 -8 9 q-2 8 -8 14 q-18 6 -44 6 q-14 0 -22 -12z"/><path d="M62 18 q6-4 10 0 l2 12 -14 2z"/><path d="M52 14 h30 v3 h-30z M60 6 h14 v9 h-14z"/><path d="M118 20 l10 2 -2 4 -9-2z"/></g></svg>
+      <h1>Chasing Jesse James</h1>
+      <p>One outlaw. One posse. Two hundred stops of the border country.</p>
+    </div>
+    <div class="case">
+      <label class="lbl" for="myName" style="margin-top:0">Your name</label>
+      <input id="myName" class="field" maxlength="16" placeholder="Stranger" autocomplete="nickname">
+      <div class="tabs" role="tablist">
+        <button data-mode="bots" aria-selected="true">Vs bots</button>
+        <button data-mode="pass" aria-selected="false">One device</button>
+        <button data-mode="online" aria-selected="false">Online</button>
+      </div>
+      <div id="optsBox">
+        <span class="lbl">Lawmen in the posse</span>
+        <div class="row"><div class="seg" id="lawPick"><button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="false">3</button><button data-n="4" aria-pressed="true">4</button><button data-n="5" aria-pressed="false">5</button></div></div>
+        <span class="lbl">Length</span>
+        <div class="row"><div class="seg" id="lenPick"><button data-l="full" aria-pressed="true">Full chase</button><button data-l="short" aria-pressed="false">Short chase</button></div></div>
+        <p class="note" id="lenNote"></p>
+      </div>
+      <div id="sub-bots">
+        <span class="lbl">You ride as</span>
+        <div class="row"><div class="seg" id="sidePick"><button data-s="j" aria-pressed="true">Jesse James</button><button data-s="l" aria-pressed="false">The posse</button></div></div>
+        <div class="row hidden" id="posseHowRow" style="margin-top:8px"><div class="seg" id="posseHow"><button data-p="one" aria-pressed="true">One lawman</button><button data-p="all" aria-pressed="false">The whole posse</button></div></div>
+        <button class="btn go big" id="startBots">Ride out</button>
+      </div>
+      <div id="sub-pass" class="hidden">
+        <span class="lbl">Riders (pass the device)</span>
+        <div id="passSeats"></div>
+        <button class="btn go big" id="startPass">Ride out</button>
+        <p class="note">When Jesse and the posse share one device, a curtain goes up between turns so the posse never sees where he is.</p>
+      </div>
+      <div id="sub-online" class="hidden">
+        <div id="onlineStart">
+          <button class="btn go big" id="createRoom">Create a room</button>
+          <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="joinCode" class="field" style="flex:1;text-transform:uppercase;letter-spacing:.15em" maxlength="8" placeholder="Room code" autocomplete="off"><button class="btn" id="joinRoom">Join</button></div>
+          <p class="note" id="netLabel"></p>
+        </div>
+        <div id="lobby" class="hidden">
+          <span class="lbl">Room <b id="lobbyCode"></b></span>
+          <div id="lobbySeats"></div>
+          <div class="row" style="margin-top:8px"><button class="btn ghost small" id="copyLink">Copy invite link</button><button class="btn ghost small" id="jesseBot">Jesse: a bot</button><button class="btn ghost small" id="leaveRoom">Leave</button></div>
+          <button class="btn go big" id="startOnline">Start the chase</button>
+          <p class="note" id="lobbyWait"></p>
+        </div>
+      </div>
+      <div class="titleLinks"><button class="btn ghost small" id="rulesBtn">How to play</button><button class="btn ghost small" id="soundToggle">Sound on</button></div>
+    </div>
+    <a id="arcadeLink" class="hidden" href="../../index.html">← Back to the Game Shelf</a>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="hud"><div class="round" id="roundBox"></div><div id="tlog" aria-label="Jesse's travel log"></div><button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu">☰</button></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div></div>
+  <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button></div>
+  <div id="capBar"><div id="capText" aria-live="polite"></div><button class="btn small hidden" id="skipBtn">Skip ▸▸</button></div>
+  <aside id="side"><div id="riders" aria-label="Riders"></div><div id="dock"><div id="hint"></div><div id="panel"></div></div><div id="sideLog"><h3>The telegraph</h3><div id="news"></div></div></aside>
+</div>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="map.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="render3d.js"></script>
+<script src="ui.js"></script>
+<script src="../../arcade-report.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

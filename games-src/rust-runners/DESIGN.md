@@ -1,0 +1,66 @@
+# Rust Runners: design plan
+
+**Subject:** a family car-combat race down a sun-baked desert highway, chased by a thunderstorm.
+**Audience:** a kid and her grown-ups, mostly on a phone, sometimes a laptop.
+**Primary job:** make the next move obvious at a glance (which die, which rig, where it can go) and make every move
+feel like a stunt.
+
+## Color (taken from the subject: desert dusk, old road signs, the storm)
+| Name | Hex | Role |
+|---|---|---|
+| Mesa sunset | `#E8742A` | Primary action: Ready, the selected die, your pick (GO marker) |
+| Dune | `#D9A465` | The ground; warm light |
+| Blacktop | `#2E2A2B` | The road; dark UI plates |
+| Storm indigo | `#3B3A6B` | Danger: the storm and wreck risk |
+| Turquoise inlay | `#2FB8AC` | Good: road bonus, Haven, the drone ready |
+| Bleached bone | `#F2E6CF` | Text on dark plates |
+
+## Type
+- **Bungee** (Google Fonts) for the name, the dice, and big moments. It's built from road-sign lettering, so the type
+  itself is part of the scene.
+- **Barlow Semi Condensed** for everything else. It's a highway-sign face that stays readable small.
+- Sentence case everywhere. No tracked capitals, no eyebrow labels.
+
+## Layout
+```
+phone                          desktop
++------------------------+     +---------------------------+-----------+
+| drivers (rig icons)    |     | drivers                               |
++------------------------+     +---------------------------+-----------+
+|        HAVEN           |     |                           | road map  |
+|   desert | road |      |     |     the highway           | (strip)   |
+|          |rigs  | map▕ |     |     (full height)         |           |
+|   ~~~ storm wall ~~~   |     |  ~~~ storm wall ~~~       | log       |
++------------------------+     +---------------------------+-----------+
+| [dice tray]  [Ready]   |     | [dice tray]   hint           [Ready]  |
++------------------------+     +---------------------------------------+
+```
+The road runs straight up the middle, and everything you act on sits on it. Controls are left-aligned in the dash,
+and the main action button is always bottom right, under the thumb.
+
+## Turns: everyone drives at once (Nov 26, 2026)
+- Each turn every driver gets 3 dice, then secretly picks one die, one rig that hasn't driven this round, and a
+  destination (or fixes a wreck with a pair, or sits out). A drone strike can ride along with any pick; a hit stuns the rig (no wreck) so it loses its drive this round, or next round if it already drove.
+- Picks stay hidden until all drivers tap **Ready**. Then a reveal plate shows everyone's die and rig, and the turn plays
+  out in a fixed order: drones, fixes, every rig driving at the same time, rams, shots, the storm.
+- A round is 3 turns, so each rig drives once a round. A ✓ badge marks rigs that already drove; the driver chips show
+  ✓ (ready) or … (still picking).
+- Rams: rivals ending on the same space each roll a die + size; the highest stays, the rest are wrecked. Ties go to a
+  rig that was already there; rigs that rolled in together re-roll. Shots fire by themselves at the rig right ahead.
+- One device with several people: a curtain hands the device over so nobody sees another driver's pick. Online, picks
+  are added to the latest shared game, so two people can lock in at the same moment.
+
+## Principles
+1. **The storm is the one bold thing.** A living wall of indigo cloud, rain and lightning chews up the bottom of the
+   screen and creeps forward. Everything else stays quiet.
+2. **Nothing teleports.** Rigs drive their path square by square, turning to face where they're going, kicking up
+   dust. Crashes spin out, rams shove, shots travel, the drone flies in. Moves from other screens replay the same way.
+3. **Stamped metal, not cards.** Panels are riveted sign plates with different shapes for different jobs: a dash for
+   the dice, a road sign for the turn banner.
+4. Plain words that say what happens: "Ready", "Add the drone", "Sit this turn out?".
+
+## Review against the brief
+- First draft used a near-black UI with a neon orange accent, which is one of the listed tells. I changed it to warm
+  blacktop plates with sunset orange *and* turquoise, the two colors of desert jewelry and road signs.
+- First draft had a tracked all-caps tagline under the logo. I replaced it with one plain sentence.
+- First draft stacked identical rounded cards in the lobby. Now the lobby is one sign plate with mode tabs.

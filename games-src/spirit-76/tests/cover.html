@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:480px;height:640px;overflow:hidden;background:#3a2c1c}
+#cv{position:absolute;left:0;top:150px;width:480px;height:490px}
+h1{position:absolute;top:18px;left:0;right:0;text-align:center;margin:0;font:400 76px/1 'IM Fell English SC',Georgia,serif;color:#f6ead0;text-shadow:0 4px 10px rgba(0,0,0,.6)}
+h1 span{color:#ffd77a}p{position:absolute;top:104px;left:0;right:0;text-align:center;margin:0;color:#f1e2c0;font:italic 20px Georgia;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+body::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#5b4a6a,#d89a62 40%,#e8c58a 60%,#3a2c1c)}
+</style></head><body><canvas id="cv"></canvas><h1>Spirit of <span>'76</span></h1><p>Lexington to Yorktown</p>
+<script src="../scenarios.js"></script><script src="../engine.js"></script><script src="../render.js"></script><script src="../render3d.js"></script><script>
+let st = SV.newGame({ seed: 11, battle: 'bunker', players: [{ name: 'A', bot: true }, { name: 'B', bot: true }] });
+for (let i = 0; i < 26 && st.phase === 'play'; i++) st = SV.apply(st, st.turn, SV.botAction(st, st.turn));
+const R = SVRender.Renderer(document.getElementById('cv'), {}); R.setAngle(0);
+R.setState(st, 0, {}); setTimeout(() => R.zoom(1.5), 100);
+</script></body></html>

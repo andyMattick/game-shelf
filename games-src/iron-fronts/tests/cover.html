@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:480px;height:640px;background:#0b110e;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:480px;height:640px;background:radial-gradient(ellipse 85% 75% at 50% 46%,#22312b 0%,#121b17 55%,#070b09 100%)}
+#cv{position:absolute;left:0;top:0;width:480px;height:640px}
+.t{position:absolute;left:0;right:0;top:20px;text-align:center;z-index:3}
+h1{margin:0;font:700 86px/0.86 Oswald,'Arial Narrow',Impact,sans-serif;letter-spacing:.03em;color:#e8c878;text-shadow:0 4px 0 #5b3f0c,0 10px 30px rgba(0,0,0,.9);text-transform:uppercase}
+h1 span{display:block;font-size:24px;font-weight:700;color:#f1ecdf;letter-spacing:.34em;margin-top:10px}
+p{position:absolute;bottom:22px;left:0;right:0;text-align:center;margin:0;color:#ece3cc;font:700 15px 'Arial Narrow',Arial,sans-serif;letter-spacing:.22em;text-transform:uppercase;z-index:3;text-shadow:0 2px 6px #000}
+.fade1{position:absolute;left:0;right:0;top:0;height:210px;background:linear-gradient(180deg,rgba(11,17,14,.95),rgba(11,17,14,0));z-index:2;pointer-events:none}
+.fade2{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(0deg,rgba(11,17,14,.92),rgba(11,17,14,0));z-index:2;pointer-events:none}
+</style></head><body><div id="stage"><canvas id="cv"></canvas></div><div class="fade1"></div><div class="fade2"></div><div class="t"><h1>Iron Fronts<span>1941</span></h1></div><p>Eastern Front · Pacific</p>
+<script src="../config.js"></script><script src="../map.js"></script><script src="../theaters/eastern.js"></script><script src="../theaters/pacific.js"></script><script src="../engine.js"></script><script src="../bots.js"></script><script src="../render3d.js"></script><script>
+// the cover: Germany's armies roll east in summer 1941, a big land battle mid-volley
+// (open with ?shot to let a test take the picture; ?th=pacific for the other theater)
+const E = IFE, Bots = IFBots, th = new URLSearchParams(location.search).get('th') || 'eastern';
+let st = E.newGame({ theater: th, seed: 1941, players: [{ name: 'A', bot: true, persona: th === 'pacific' ? 'island' : 'blitz' }, { name: 'B', bot: true, persona: th === 'pacific' ? 'arsenal' : 'hammer' }], options: { length: 'short' } });
+// play the first German combat moves, stopping just before the battles are fought
+// (the first big land battle: sea battles and small fights are played out first)
+const kind = th === 'pacific' ? 'sea' : 'land', need = th === 'pacific' ? 6 : 12;
+const big = s => s.step === 'battle' && s.battle && s.battle.stage === 'start' && s.battle.kind === kind && E.sideUnits(s, s.battle, 'A').length + E.sideUnits(s, s.battle, 'D').length >= need;
+for (let i = 0; i < 3000 && st.phase === 'play'; i++) { if (big(st)) break; const pw = E.actor(st); st = E.apply(st, pw, Bots.botAction(st, pw)); }
+window.IF_TEST_SPEED = 1;
+const R = IFRender.Renderer(document.getElementById('cv'), th, { fastBots: () => false });
+R.setState(st, [0], {});
+const b = st.battle, at = b ? b.at : 0;
+const W = R._debug.world, s = R._debug.stand(at);
+R.focusNode(at, 13); R.cam.ty.yaw = th === 'pacific' ? 0.5 : -0.5; R.cam.ty.pitch = 0.5; R.cam.ty.tz += 0.05; R.cam.user = 600; R._debug.snapCam();
+window.coverReady = false;
+setTimeout(() => { R.setState(E.apply(st, E.actor(st), { t: 'fight' }), [0], {}); const w = () => { const s2 = R._debug.step(); if (s2.kind === 'roll' && s2.k > 0.55) { R.freeze(true); setTimeout(() => { window.coverReady = true; }, 1200); } else requestAnimationFrame(w); }; w(); }, 4000);
+</script></body></html>

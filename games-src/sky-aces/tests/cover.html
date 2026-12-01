@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:480px;height:640px;overflow:hidden;background:#24180e}
+body::before{content:'';position:absolute;left:0;right:0;top:0;height:160px;background:linear-gradient(180deg,#7fb2cc 0%,#b6c3b4 70%,#d9c9a0 100%)}
+#stage{position:absolute;left:0;top:150px;width:480px;height:490px;background:radial-gradient(ellipse 110% 85% at 50% 45%,#3b2b1a 0%,#24180e 55%,#120c06 100%);box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+h1{position:absolute;z-index:5;top:16px;left:0;right:0;text-align:center;margin:0;white-space:nowrap;font:900 84px/0.85 'Big Shoulders Stencil Display',Impact,'Arial Black',sans-serif;letter-spacing:.02em;color:#efe3c4;text-shadow:0 4px 0 rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.45)}
+h1 span{color:#e8c66a}
+p{position:absolute;z-index:5;top:112px;left:0;right:0;text-align:center;margin:0;color:#2a2116;font:800 17px 'Barlow Semi Condensed','Arial Narrow',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+</style></head><body><div id="stage"><canvas id="cv"></canvas></div><h1>SKY <span>ACES</span></h1><p>Dogfights over the trenches, 1918</p>
+<script src="../config.js"></script><script src="../engine.js"></script><script src="../render.js"></script><script src="../render3d.js"></script><script>
+// a bot game run on to the first dogfight, framed close and low
+let st = SA.newGame({ seed: 4242, players: [{ name: 'A', bot: true }, { name: 'B', bot: true }] });
+for (let i = 0; i < 4000 && st.phase === 'play'; i++) { if (st.step === 'fight' && st.round >= 3) break; const pid = st.step === 'fight' ? st.fight.waiting : st.turn; st = SA.apply(st, pid, SA.botAction(st, pid)); }
+const R = SARender.Renderer(document.getElementById('cv'), {});
+R.setState(st, 0, {});
+const f = st.fight, a = st.planes[f.a], d = f.d != null ? st.planes[f.d] : a, C = SARender.CELL;
+const c = R._debug && R._debug.cam;
+if (c) { c.touched = true; c.ty.pitch = 0.88; c.ty.yaw = -0.45; }
+R.frameBox({ x0: Math.min(a.x, d.x) * C - C * 1.5, x1: (Math.max(a.x, d.x) + 1) * C + C * 1.5, y0: Math.min(a.y, d.y) * C - C, y1: (Math.max(a.y, d.y) + 1) * C + C });
+setTimeout(() => { R.zoom(2.5); R.focus((a.x + d.x + 1) / 2 * C, (a.y + d.y + 1) / 2 * C - C * 0.6); }, 50);
+window.coverReady = true;
+</script></body></html>

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1a12">
+<title>Legions of Rome</title>
+<meta name="description" content="Six Caesars fight for the Roman Empire. March legions, build cities and roads, launch galleys, and capture rival Caesars. Online, one device, or against bots.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Cinzel+Decorative:wght@700;900&family=Alegreya+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a Roman herald: short, grand, plain. "Caesar Marcus takes Gallia. The legions march."
+   IDEA: a general's campaign table at dusk: a painted map tilted toward you under warm lamplight, marble and
+   bronze around the edges, purple and gold for power, each Caesar's colour on banners and shields.
+   COLOUR and TYPE: porphyry red-brown, marble cream, bronze gold, imperial purple; Cinzel (carved inscriptions),
+   Alegreya Sans (orders and numbers). LAYOUT: the map fills the screen; a marble status strip on top with the
+   treasury and the season; the orders tablet below; the chronicle at the side on wide screens. */
+:root{
+  --porph:#2a1a12; --porph2:#3a251a; --porph3:#4a3022; --marble:#f3ead8; --marble2:#d9ccb0; --gold:#d8b04a; --gold2:#f2d16b; --purple:#6b2a8a; --red:#b8262e;
+  --fg:#f6ecd6; --mut:#c9b48e; --line:rgba(216,176,74,.28);
+  --display:'Cinzel',Georgia,'Times New Roman',serif; --deco:'Cinzel Decorative','Cinzel',Georgia,serif; --body:'Alegreya Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#120b07;color:var(--fg);font:500 16px/1.4 var(--body);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.hidden{display:none!important}
+.btn{border:0;border-radius:8px;padding:10px 16px;font:700 15px var(--display);letter-spacing:.04em;background:linear-gradient(180deg,#4f3626,#3a2518);min-height:44px;box-shadow:inset 0 0 0 1px var(--line),0 2px 0 rgba(0,0,0,.4)}
+.btn:hover{filter:brightness(1.15)} .btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:default;filter:none}
+.btn.go{background:linear-gradient(180deg,#f2d16b,#c99a32);color:#2a1a0a;box-shadow:0 3px 0 #7a5a1a,inset 0 1px 0 rgba(255,255,255,.5)}
+.btn.war{background:linear-gradient(180deg,#d2423a,#a2221e);color:#fff3e6;box-shadow:0 3px 0 #5a1010}
+.btn.small{min-height:36px;padding:6px 11px;font-size:13px}
+.btn[aria-pressed=true]{background:linear-gradient(180deg,#f2d16b,#c99a32);color:#2a1a0a}
+.field{width:100%;font:700 17px var(--body);padding:11px 13px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--fg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;overflow:auto;display:grid;place-items:start center;padding:max(3vh,12px) 14px 30px;background:#1a0f0a}
+#titleCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#title>*:not(canvas){position:relative;z-index:1}
+.mast{text-align:center;margin:2vh 0 16px}
+.mast h1{font:900 clamp(40px,10vw,86px)/.95 var(--deco);margin:0;color:var(--gold2);letter-spacing:.02em;text-shadow:0 2px 0 #6b4a10,0 8px 30px rgba(0,0,0,.6)}
+.mast p{margin:10px 0 0;font:600 clamp(13px,2.6vw,17px) var(--display);color:var(--marble);letter-spacing:.12em}
+.panel{width:min(560px,100%);background:linear-gradient(180deg,rgba(58,37,26,.94),rgba(36,22,15,.94));border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(242,209,107,.15);backdrop-filter:blur(4px)}
+.lbl{display:block;font:700 12px var(--display);letter-spacing:.12em;color:var(--mut);margin:10px 0 5px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(0,0,0,.35);border-radius:8px;padding:4px;margin:12px 0}
+.tabs button{border:0;background:transparent;border-radius:6px;padding:9px 4px;font:700 14px var(--display);color:var(--mut)}
+.tabs button[aria-selected=true]{background:linear-gradient(180deg,#f2d16b,#c99a32);color:#2a1a0a}
+.count{display:flex;gap:6px;flex-wrap:wrap}
+.count button{flex:1;min-width:46px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;text-align:left;border:0;border-radius:8px;padding:8px 10px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line);font:700 14px var(--body)}
+.opt i{flex:none;width:20px;height:20px;border-radius:5px;margin-top:1px;box-shadow:inset 0 0 0 2px var(--gold);display:grid;place-items:center;font-style:normal;font-size:13px;color:#2a1a0a}
+.opt[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold)}
+.opt[aria-pressed=true] i{background:var(--gold2)}
+.opt[aria-pressed=true] i::after{content:'✓'}
+.opt small{display:block;color:var(--mut);font-weight:500;line-height:1.25}
+.seats{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.seat{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border-radius:8px;padding:6px 8px;box-shadow:inset 4px 0 0 var(--c,#999)}
+.seat img{width:36px;height:36px}
+.seat .nm{flex:1;font-weight:800}
+.seat .nm small{display:block;font:600 12px var(--display);color:var(--mut);letter-spacing:.06em}
+.seat input{width:100%;border:0;background:transparent;font:800 16px var(--body);color:var(--fg)}
+.seat.rival{border:0;text-align:left;font:inherit;color:inherit}
+.seat .tag{font:600 11px var(--display);color:var(--mut);letter-spacing:.06em}
+.code{font:700 42px var(--display);letter-spacing:.24em;text-align:center;color:var(--gold2)}
+.note{font-size:14px;color:var(--mut);margin-top:10px;line-height:1.35}
+.foot{margin-top:12px}
+.titleLinks{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:#0b1f33}
+#game{bottom:auto;height:100vh;height:var(--appH,100dvh)}
+@media (min-width:1100px){#game{grid-template-columns:minmax(0,1fr) 310px}#game>.top{grid-column:1/-1}#side{grid-row:2/4;grid-column:2}}
+.top{display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px;background:linear-gradient(180deg,#f3ead8,#ddcfb2);color:#2a1a12;border-bottom:3px solid var(--gold);z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.stat{display:flex;flex-direction:column;line-height:1.05}
+.stat small{font:700 10px var(--display);letter-spacing:.1em;color:#7a6040}
+.stat b{font:800 19px var(--display)}
+.stat b .coin{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe590,#c08a20);color:#5a3a08;font:800 10px var(--display);margin-right:4px;vertical-align:2px}
+#season{font-size:19px}
+#who{display:flex;gap:5px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+#who::-webkit-scrollbar{display:none}
+.chip{border:0;color:inherit;display:flex;align-items:center;gap:5px;font:700 13px var(--body);padding:3px 9px 3px 4px;border-radius:99px;background:rgba(42,26,18,.08);white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(42,26,18,.2)}
+.chip img{width:24px;height:24px}
+.chip.turn{background:#2a1a12;color:var(--gold2);box-shadow:0 0 0 2px var(--c)}
+.chip.out{opacity:.4;text-decoration:line-through}
+.chip small{font:700 11px var(--display);opacity:.75}
+.top .ic{display:flex;gap:4px}
+.top .ic button{border:0;background:rgba(42,26,18,.12);border-radius:8px;width:40px;height:40px;font-weight:800;font-size:18px;color:#2a1a12}
+#stage{background:radial-gradient(ellipse at 50% 42%,#3a261a 0%,#1d120b 58%,#0d0805 100%)}
+#viewCtl{position:absolute;right:10px;bottom:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#viewCtl button{width:42px;height:42px;border:0;border-radius:10px;background:linear-gradient(180deg,rgba(74,48,34,.92),rgba(42,26,18,.92));color:var(--gold2);font:800 20px/1 var(--body);box-shadow:inset 0 0 0 1px var(--line),0 3px 10px rgba(0,0,0,.45)}
+#viewCtl button:active{transform:translateY(1px)}
+#viewCtl.flat #rotL,#viewCtl.flat #rotR,#viewCtl.flat #tiltBtn{display:none}
+@media (max-height:560px){#viewCtl{flex-direction:row;bottom:8px}}
+@media (max-width:520px){#viewCtl{right:6px;gap:5px}#viewCtl button{width:40px;height:40px;font-size:19px}}
+#stage{position:relative;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#banner{position:absolute;left:50%;top:14px;transform:translateX(-50%);pointer-events:none;font:800 clamp(18px,4.2vw,28px)/1.1 var(--display);letter-spacing:.06em;color:var(--marble);background:linear-gradient(180deg,rgba(42,26,18,.92),rgba(30,18,12,.92));padding:9px 20px;border-radius:6px;border-top:2px solid var(--gold);border-bottom:2px solid var(--gold);opacity:0;white-space:nowrap;text-align:center;max-width:94%}
+#banner small{display:block;font:600 13px var(--body);letter-spacing:.02em;color:var(--mut);white-space:normal}
+#banner.show{animation:ban 2.6s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-8px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#toasts{position:absolute;left:10px;bottom:10px;z-index:4;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:78%}
+.toast{background:var(--marble);color:#2a1a12;padding:8px 12px;border-radius:6px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.4);border-left:4px solid var(--gold)}
+#card{position:absolute;z-index:5;width:min(300px,86vw);background:linear-gradient(180deg,#3a251a,#2a1a12);border:2px solid var(--gold);border-radius:10px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:none;font-size:14px;line-height:1.3}
+#card h4{margin:0 0 3px;font:800 17px var(--display);color:var(--gold2);display:flex;align-items:center;gap:6px}
+#card h4 .v{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#2a1a12;border:1.5px solid var(--gold);font:800 11px var(--display);color:var(--gold2)}
+#card .mut{color:var(--mut);margin:2px 0}
+#card .wx{margin:4px 0;font-weight:700;color:#cfe3ff}
+#card .army{margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.05);box-shadow:inset 4px 0 0 var(--c)}
+#card .who{font:800 14px var(--display);color:var(--c)}
+#card .units{display:flex;flex-wrap:wrap;gap:2px 10px;font-weight:800}
+#card .units span{display:flex;align-items:center;gap:2px}
+#card .units img{width:28px;height:28px}
+#card .warn{color:#ffb4a0;font-weight:700;font-size:13px}
+#card .bonus{color:#9fe09a;font-weight:700;font-size:13px}
+#card .tapx{font-size:12px;margin-top:6px}
+.legionNote{align-self:center;font:700 13px var(--body);color:var(--mut)}
+.legionNote b{color:#9fe09a}
+#wxBox{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none}
+#wxBox span{background:rgba(20,14,10,.72);color:var(--marble);font:700 12px var(--body);padding:3px 8px;border-radius:99px}
+.dock{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#3a251a,#2a1a12);border-top:3px solid var(--gold);display:flex;flex-direction:column;gap:7px;z-index:2;max-height:50vh;overflow:auto}
+#hint{font-size:15.5px;line-height:1.3}
+#seqSkip{min-height:40px;min-width:64px}
+#hint b{color:var(--gold2)}
+#panel{display:flex;flex-direction:column;gap:7px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acts .grow{flex:1}
+.leaders{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.leaders::-webkit-scrollbar{display:none}
+.leaders button{flex:none;display:flex;align-items:center;gap:4px;border:0;border-radius:8px;padding:3px 10px 3px 3px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);font:700 14px var(--body)}
+.leaders button img{width:34px;height:34px}
+.leaders button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold2);background:rgba(242,209,107,.12)}
+.leaders button:disabled{opacity:.4}
+.steppers{display:flex;gap:6px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.25);border-radius:9px;padding:3px}
+.step img{width:34px;height:34px}
+.step button{border:0;width:32px;height:32px;border-radius:7px;background:rgba(255,255,255,.08);font:800 18px var(--body)}
+.step b{min-width:44px;text-align:center;font:800 16px var(--display)}
+.step b small{font:600 11px var(--body);color:var(--mut)}
+.shop{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media (max-width:520px){.shop{grid-template-columns:repeat(3,1fr)}}
+.shop button{display:flex;flex-direction:column;align-items:center;gap:0;border:0;border-radius:9px;padding:5px 3px 6px;background:linear-gradient(180deg,#4f3626,#3a2518);box-shadow:inset 0 0 0 1px var(--line);font:700 13px var(--display)}
+.shop button img{width:42px;height:42px}
+.shop button .t{font:600 10.5px var(--body);color:#e8d6b8;opacity:.85;line-height:1.15;text-align:center}
+.keyRow{display:flex;gap:10px;align-items:flex-start;margin:6px 0}.kic{font-size:30px;width:44px;text-align:center;flex:none}.keyRow img{width:44px;height:44px;flex:none}.kp{color:var(--gold2);font-weight:800}.keyNote{margin:8px 0;padding:8px 10px;border-radius:8px;background:rgba(211,155,30,.13)}
+.shop button .p{font:800 13px var(--body);color:var(--gold2)}
+.shop button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold2)}
+.shop button:disabled{opacity:.38}
+.battle{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;background:rgba(0,0,0,.25);border-radius:10px;padding:8px}
+.battle .side{display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center}
+.battle .side h4{margin:0;font:800 14px var(--display);color:var(--c)}
+.battle .side .u{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font:800 15px var(--display)}
+.battle .side .u span{display:flex;align-items:center;gap:1px}
+.battle .side .u img{width:30px;height:30px}
+.battle .side small{color:var(--mut);font-weight:700}
+.battle .mid{font:900 22px var(--deco);color:var(--gold2)}
+.dice{display:flex;gap:4px;justify-content:center;min-height:30px}
+.die{width:30px;height:30px;border-radius:6px;background:var(--marble);color:#2a1a12;display:grid;place-items:center;font:800 17px var(--display);box-shadow:inset 0 -3px 0 #c9b996}
+.die.hit{background:#e0473a;color:#fff;box-shadow:inset 0 -3px 0 #8a1a14}
+.die.auto{background:var(--gold2)}
+.die.roll{animation:tum .5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes tum{0%{transform:rotate(-200deg) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+#side{background:linear-gradient(180deg,#2a1a12,#1c110b);border-left:3px solid var(--gold);display:none;flex-direction:column;min-height:0}
+@media (min-width:1100px){#side{display:flex}}
+#side h2{margin:0;padding:12px 14px 6px;font:800 18px var(--display);letter-spacing:.12em;color:var(--gold2)}
+#log{flex:1;overflow:auto;padding:0 14px 14px;font:14px/1.4 var(--body);color:var(--mut)}
+#log div{padding:3px 0 3px 9px;border-left:3px solid var(--c,rgba(255,255,255,.15));margin-bottom:3px}
+#log div.big{color:var(--fg);font-weight:800}
+/* curtain */
+#curtain{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#4a3022,#120b07 70%);padding:20px;text-align:center}
+#curtain h2{font:900 clamp(32px,8vw,54px)/1 var(--deco);margin:0 0 8px;color:var(--c,var(--gold2))}
+#curtain p{color:var(--mut);max-width:420px;margin:0 auto 18px}
+/* sheets */
+#overlayRoot .overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:rgba(10,6,3,.6);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(580px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#3a251a,#2a1a12);color:var(--fg);border:2px solid var(--gold);border-radius:12px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.sheet h2{margin:0 0 8px;font:900 28px/1.05 var(--deco);color:var(--gold2)}
+.sheet p{margin:0 0 12px;color:var(--mut)}
+.sheet h3{font:800 15px var(--display);letter-spacing:.1em;margin:14px 0 4px;color:var(--gold2)}
+.sheet ul{margin:0;padding-left:20px}.sheet li{margin:3px 0}
+.sheet table{border-collapse:collapse;width:100%;font-size:14px}.sheet td,.sheet th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+.sheet .ends{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.sheet .wide{display:flex;flex-direction:column;gap:8px}
+.muster .mpool,.muster .mleader{margin:8px 0;padding:10px;border-radius:10px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line)}
+.muster .mpool{position:sticky;top:-18px;z-index:2;background:#4a3324;background-image:linear-gradient(180deg,rgba(217,178,119,.18),rgba(217,178,119,.06));box-shadow:inset 0 0 0 1px rgba(217,178,119,.5)}
+.muster .mleader.done{opacity:.6}
+.muster .mhead{display:flex;align-items:center;gap:8px;font:800 16px var(--display);color:var(--gold2)}
+.muster .mhead img{width:34px;height:34px}.muster .mhead small{color:#9fe09a;font:700 12px var(--body)}
+.muster .mhead .grow{flex:1}.muster .mhead b.full{color:#ffb36b}
+.muster .bonusTag{font:800 12px var(--body);color:#9fe09a}
+.muster .mu{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0;font:800 18px var(--body)}
+.muster .mu span{display:flex;align-items:center;gap:4px}.muster .mu img{width:34px;height:34px}
+.muster .msteps{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.muster .ms{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:9px;background:rgba(0,0,0,.25)}
+.muster .ms img{width:32px;height:32px}
+.muster .ms button{width:38px;height:38px;border-radius:9px;border:0;font:900 20px var(--body);background:var(--gold);color:#2a1a0a;cursor:pointer}
+.muster .ms button:disabled{opacity:.3;cursor:default}
+.muster .ms b{min-width:22px;text-align:center;font:900 18px var(--body)}
+.muster .mact{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+#card .legions{margin-top:4px;font:600 12px var(--body)}#card .legions div{display:flex;align-items:center;gap:4px}#card .legions img{width:20px;height:20px}
+.sheet .wide button{text-align:left;border:0;border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);font-weight:800}
+.warLen{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line)}
+.warLen .wl{font:700 14px var(--body)}.warLen .wlb{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.warLen .wlb .btn{padding:6px 4px;font-size:13px}
+.warLen small{color:var(--mut);font-weight:500;line-height:1.3}.warLen small b{color:var(--gold2)}
+.vpChip{border:0;background:rgba(42,26,18,.1);border-radius:8px;padding:2px 8px;text-align:left;color:inherit;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(42,26,18,.25)}
+.vpChip b i{font:700 11px var(--display);font-style:normal;margin-left:4px;color:#7a4a10}
+#standings{padding:10px 14px 4px;border-bottom:1px solid var(--line)}#standings h3{margin:0 0 6px;font:800 15px var(--display);letter-spacing:.1em;color:var(--gold2)}#standings h3 small{font:600 12px var(--body);color:var(--mut);letter-spacing:0;margin-left:6px}
+#standings .srow{display:flex;align-items:center;gap:6px;padding:2px 0 2px 6px;border-left:3px solid var(--c);margin-bottom:2px;font:700 14px var(--body)}#standings .srow img{width:22px;height:22px}#standings .srow span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#standings .srow em{font:800 15px var(--display);font-style:normal;color:var(--gold2)}#standings .srow.out{opacity:.45}
+.vpHelp{display:grid;grid-template-columns:1fr;gap:3px;font-size:14px;text-align:left}.vpHelp span{display:inline-block;width:24px}.vpHelp .vk{color:var(--fg)}
+.ptWrap{overflow-x:auto;margin:8px 0}.ptab{border-collapse:collapse;width:100%;font-size:14px}.ptab th,.ptab td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:center}.ptab td:first-child{text-align:left;white-space:nowrap}
+.ptab th{font:700 12px var(--display);color:var(--c);vertical-align:bottom}.ptab th img{display:block;width:26px;height:26px;margin:0 auto}.ptab th span{display:block;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 auto}
+.ptab .win{background:rgba(242,209,107,.12)}.ptab tr.tot td{font:800 17px var(--display);color:var(--gold2);border-bottom:0}.sheet p.why{color:var(--fg)}
+@media (max-width:640px){.vpChip small{font-size:8.5px}.vpChip .vpl{display:none}.vpChip{padding:2px 5px}.vpChip b i{display:block;margin:0;font-size:9px;line-height:1}.stat small{white-space:nowrap}.top>.stat,.top>.vpChip{flex:none}.ptab:not(.few) .cn{display:none}.ptab{font-size:13px}}
+/* the battle arena: the dock keeps only the orders, in big buttons */
+#game.arena .battle,#game.arena #wxBox{display:none}
+#game.arena #panel .acts .btn{min-height:54px;font-size:17px;padding:10px 18px}
+#game.arena #panel .acts .btn.small{min-height:50px;font-size:15px}
+@media (max-width:640px){#game.arena #panel .acts .btn{flex:1 1 40%}#game.arena #panel .acts .grow{display:none}}
+#game.arena #stage{transition:background .6s}
+@media (max-width:640px){.stat b{font-size:15px}.stat small{font-size:8.5px;letter-spacing:.04em}#inflBox.calm{display:none}#seasonLbl{max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who .chip span,#who .chip small{display:none}.chip{padding:4px}.chip img{width:32px;height:32px}.opts{grid-template-columns:1fr}.top{gap:7px}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+</style>
+<script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+</head>
+<body>
+<section id="title">
+  <canvas id="titleCanvas" aria-hidden="true"></canvas>
+  <div class="mast"><h1>Legions of Rome</h1><p>Six Caesars. One empire.</p></div>
+  <div class="panel">
+    <label class="lbl" for="myName">Your name, Caesar</label>
+    <input class="field" id="myName" maxlength="14" placeholder="Your name" autocomplete="off">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="bots">Vs bots</button>
+      <button role="tab" aria-selected="false" data-mode="pass">One device</button>
+      <button role="tab" aria-selected="false" data-mode="online">Online</button>
+    </div>
+    <div id="sub-bots">
+      <span class="lbl">Rival Caesars</span>
+      <div class="count" id="botCount"></div>
+      <div class="seats" id="rivalList"></div>
+      <div class="foot"><button class="btn go" id="startBots" style="width:100%">March on Rome</button></div>
+    </div>
+    <div id="sub-pass" class="hidden">
+      <div class="seats" id="passSeats"></div>
+      <div class="row" style="justify-content:space-between"><button class="btn small" id="passAdd">+ Add a Caesar</button><span class="note" style="margin:0">2 to 6 players. Tap Person or Bot.</span></div>
+      <div class="foot"><button class="btn go" id="startPass" style="width:100%">March on Rome</button></div>
+    </div>
+    <div id="sub-online" class="hidden">
+      <div id="onlineStart">
+        <button class="btn go" id="createRoom" style="width:100%">Create a room</button>
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.2em;font-family:var(--display)" autocomplete="off"><button class="btn" id="joinRoom">Join</button></div>
+        <button class="btn hidden" id="rejoinBtn" style="width:100%;margin-top:10px"></button>
+      </div>
+      <div id="lobby" class="hidden">
+        <span class="lbl" style="text-align:center">Room code</span>
+        <div class="code" id="lobbyCode">-----</div>
+        <div class="row" style="justify-content:center"><button class="btn small" id="copyLink">Copy invite link</button></div>
+        <div class="seats" id="lobbySeats"></div>
+        <div class="row"><button class="btn small" id="addBot">+ Bot</button><button class="btn small" id="leaveRoom">Leave</button><span style="flex:1"></span><button class="btn go" id="startOnline">Start</button></div>
+        <div class="note" id="lobbyNote"></div>
+      </div>
+    </div>
+    <span class="lbl">Rules <small style="letter-spacing:0;text-transform:none;font-family:var(--body)">(the 1984 classic, with optional updates)</small></span>
+    <div class="opts" id="optPick"></div>
+    <div class="note" id="netLabel"></div>
+  </div>
+  <div class="titleLinks"><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">Game Shelf</a></div>
+</section>
+
+<section id="game" class="hidden">
+  <div class="top">
+    <div class="stat"><small id="seasonLbl">Spring · Year 1</small><b id="season">🌱</b></div>
+    <div class="stat"><small>Treasury</small><b id="gold"><span class="coin">T</span>0</b></div>
+    <div class="stat"><small>Tribute</small><b id="income">+0</b></div>
+    <div class="stat" id="inflBox"><small>Prices</small><b id="infl">×1</b></div>
+    <button class="stat vpChip hidden" id="vpBox" aria-label="Victory points: the scoreboard"><small>🏆<span class="vpl"> Points</span></small><b id="vp">0</b></button>
+    <div id="who"></div>
+    <div class="ic"><button id="pauseBtn" aria-label="Pause">⏸️</button><button id="menuBtn" aria-label="Menu">☰</button></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" aria-label="The map of the Roman Empire"></canvas>
+    <div id="banner"></div>
+    <div id="wxBox"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="card" class="hidden" role="status"></div>
+    <div id="viewCtl" aria-label="Camera"><button id="rotL" aria-label="Turn the board left" title="Turn left">⟲</button><button id="rotR" aria-label="Turn the board right" title="Turn right">⟳</button><button id="tiltBtn" aria-label="Tilt the view" title="Tilt">◪</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="homeBtn" aria-label="See the whole empire" title="Whole empire">⌂</button></div>
+  </div>
+  <div class="dock">
+    <div id="hint" aria-live="polite"></div>
+    <div id="panel"></div>
+  </div>
+  <aside id="side"><div id="standings" class="hidden"></div><h2>Chronicle</h2><div id="log"></div></aside>
+</section>
+<div id="curtain" class="hidden"><div><h2 id="curtainName">Pass the device</h2><p id="curtainText"></p><button class="btn go" id="curtainBtn">I'm ready</button></div></div>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="map.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="render.js"></script>
+<script src="render3d.js"></script>
+<script src="arena3d.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="../../arcade-report.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

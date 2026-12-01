@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060b16">
+<title>Breach Line</title>
+<meta name="description" content="Giant bugs crawl out of an ocean rift toward the sea walls. Hold the line with cards and three giant mechs, beat the bosses, and dive into the rift to kill the Hive Mother. Co-op, or play the Hive.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8C%80%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a harbour defence radio: short, urgent, plain. "Wall down at Saltmere. Anvil, move."
+   IDEA: a night ocean lit from below by a violet rift; mechs in hazard colours; the Hive in sick magenta.
+   COLOUR and TYPE: ink navy, sonar cyan, hazard orange, hive magenta; sector red/green/blue as in the classic.
+   Oxanium (stencilled machine type) for labels and numbers, Barlow for text.
+   LAYOUT: the board gets the screen. A slim status strip on top. Wide screens (and phones on their side) put the dock
+   (the mech strip, the hint, the hand, the orders) in a column at the right, where it costs the round board nothing;
+   tall screens put a compact dock at the bottom and the mech strip along the top of the board. The radio log is a
+   drawer (📻) plus a one-line ticker in the top strip. ui.js sets #game.side for the column layout. */
+:root{
+  --ink:#060b16; --ink2:#0c1526; --ink3:#14213a; --line:rgba(120,200,255,.22); --fg:#e8f1ff; --mut:#93a7c4;
+  --cyan:#59e0ff; --cyan2:#9ff0ff; --haz:#ff8a2a; --hive:#ff4fc8; --red:#e8483a; --green:#46c46a; --blue:#3f8cff; --gold:#ffd36b;
+  --display:'Oxanium','Rajdhani',system-ui,sans-serif; --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--fg);font:500 16px/1.35 var(--body);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.hidden{display:none!important}
+.btn{border:0;border-radius:10px;padding:10px 16px;font:700 15px var(--display);letter-spacing:.05em;background:linear-gradient(180deg,#1c2c48,#12203a);min-height:44px;box-shadow:inset 0 0 0 1px var(--line),0 2px 0 rgba(0,0,0,.5);text-transform:uppercase}
+.btn:hover{filter:brightness(1.18)} .btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.38;cursor:default;filter:none}
+.btn.go{background:linear-gradient(180deg,#7cf0ff,#22b6e0);color:#04101c;box-shadow:0 3px 0 #0b5a78,inset 0 1px 0 rgba(255,255,255,.5)}
+.btn.haz{background:linear-gradient(180deg,#ffb060,#ff7a1a);color:#1a0c00;box-shadow:0 3px 0 #8a3c00}
+.btn.hive{background:linear-gradient(180deg,#ff7ad8,#d02a9e);color:#1c0016;box-shadow:0 3px 0 #6a0a4c}
+.btn.small{min-height:38px;padding:6px 12px;font-size:13px}
+.btn[aria-pressed=true]{background:linear-gradient(180deg,#7cf0ff,#22b6e0);color:#04101c}
+.field{width:100%;font:700 17px var(--body);padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--fg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;overflow:auto;display:grid;place-items:start center;padding:max(3vh,12px) 14px 30px}
+#titleCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#title>*:not(canvas){position:relative;z-index:1}
+.mast{text-align:center;margin:3vh 0 16px}
+.mast h1{font:800 clamp(46px,12vw,96px)/.9 var(--display);margin:0;letter-spacing:.04em;color:#fff;text-shadow:0 0 30px rgba(89,224,255,.55),0 4px 0 #0b3a58}
+.mast h1 span{color:var(--haz);text-shadow:0 0 30px rgba(255,138,42,.6),0 4px 0 #5a2600}
+.mast p{margin:10px 0 0;font:600 clamp(13px,2.8vw,17px) var(--display);color:var(--cyan2);letter-spacing:.18em;text-transform:uppercase}
+.panel{width:min(580px,100%);background:linear-gradient(180deg,rgba(14,24,44,.94),rgba(8,14,28,.95));border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(159,240,255,.12);backdrop-filter:blur(4px)}
+.lbl{display:block;font:700 12px var(--display);letter-spacing:.14em;color:var(--mut);margin:12px 0 6px;text-transform:uppercase}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(0,0,0,.4);border-radius:10px;padding:4px;margin:12px 0}
+.tabs button{border:0;background:transparent;border-radius:8px;padding:10px 4px;font:700 14px var(--display);color:var(--mut);letter-spacing:.04em;min-height:44px}
+.tabs button[aria-selected=true]{background:linear-gradient(180deg,#7cf0ff,#22b6e0);color:#04101c}
+.tabs button[data-mode=hive][aria-selected=true]{background:linear-gradient(180deg,#ff7ad8,#d02a9e);color:#1c0016}
+.diff{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seats{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.seat{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border-radius:10px;padding:7px 9px;box-shadow:inset 4px 0 0 var(--c,#59e0ff)}
+.seat .ic{font-size:22px;width:30px;text-align:center}
+.seat .nm{flex:1;font-weight:700}
+.seat .nm small{display:block;font:600 12px var(--display);color:var(--mut);letter-spacing:.05em}
+.seat input{width:100%;border:0;background:transparent;font:700 16px var(--body);color:var(--fg)}
+.code{font:800 42px var(--display);letter-spacing:.24em;text-align:center;color:var(--cyan)}
+.note{font-size:14px;color:var(--mut);margin-top:10px;line-height:1.35}
+.foot{margin-top:12px}
+.titleLinks{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:var(--ink);height:100vh;height:var(--appH,100dvh);bottom:auto}
+/* the column layout: the dock at the right, full height */
+#game.side{--dockW:clamp(300px,24vw,392px);grid-template-columns:minmax(0,1fr) var(--dockW);grid-template-rows:auto minmax(0,1fr)}
+#game.side>.top{grid-column:1/-1}#game.side #stage{grid-column:1;grid-row:2}
+#game.side>.dock{grid-column:2;grid-row:2;max-height:none;border-top:0;border-left:2px solid rgba(89,224,255,.35);padding-top:8px}
+#game.side>.dock>*,#game.side #panel>*{flex-shrink:0}
+.top{display:flex;align-items:center;gap:10px;padding:calc(3px + env(safe-area-inset-top,0px)) 8px 3px;background:linear-gradient(180deg,#0e1a30,#091225);border-bottom:2px solid rgba(89,224,255,.35);z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.stat{display:flex;flex-direction:column;line-height:1.05;flex:none}
+.stat small{font:700 9.5px var(--display);letter-spacing:.12em;color:var(--mut);text-transform:uppercase;white-space:nowrap}
+.stat b{font:800 16px var(--display);white-space:nowrap}
+#ticker{flex:1 1 0;min-width:0;border:0;background:rgba(255,255,255,.04);border-radius:8px;padding:5px 10px;text-align:left;font:600 13.5px/1.25 var(--body);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:30px;box-shadow:inset 3px 0 0 rgba(89,224,255,.4)}
+#ticker.big{color:var(--fg);box-shadow:inset 3px 0 0 var(--haz)}
+@media (max-width:999px){#ticker{display:none}}
+#cityRow{display:flex;gap:3px;margin-top:2px}
+#cityRow i{width:11px;height:13px;border-radius:2px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+#cityRow i.h1{background:linear-gradient(180deg,var(--c) 50%,#222 50%)}
+#cityRow i.h0{background:#2a2a30;box-shadow:inset 0 0 0 1px rgba(255,90,90,.6)}
+.mbar{width:86px;height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:4px}
+.mbar i{display:block;height:100%;background:linear-gradient(90deg,#ff4fc8,#ff9ad6)}
+#whoBar{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#whoBar::-webkit-scrollbar{display:none}
+.chip{border:0;color:inherit;display:flex;align-items:center;gap:5px;font:700 12.5px var(--body);padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.06);white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.chip.turn{background:rgba(89,224,255,.18);box-shadow:inset 0 0 0 2px var(--cyan);color:#fff}
+.chip.hiveC.turn{background:rgba(255,79,200,.2);box-shadow:inset 0 0 0 2px var(--hive)}
+.top .ic{display:flex;gap:4px;flex:none}
+.top .ic button{border:0;background:rgba(255,255,255,.08);border-radius:10px;width:44px;height:44px;font-weight:800;font-size:18px;color:var(--fg)}
+.top .ic button[aria-pressed=true]{background:rgba(89,224,255,.25);box-shadow:inset 0 0 0 2px var(--cyan)}
+#game:not(.side) #whoBar{margin-left:auto}
+#stage{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 46%,#1a1240 0%,#0a1428 45%,#050912 100%);overflow:hidden}
+#stage.cavern{background:radial-gradient(ellipse at 50% 40%,#3a0c3a 0%,#1a0622 55%,#080208 100%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#mechBox{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-direction:row;gap:5px;z-index:3;pointer-events:none;justify-content:flex-start}
+#mechBox .mchip{flex:0 1 190px}
+.dock #mechBox{position:static;pointer-events:auto;justify-content:stretch}.dock #mechBox .mchip{flex:1 1 0}.dock .mchip b{letter-spacing:.02em}
+.mchip{pointer-events:auto;border:0;text-align:left;display:grid;grid-template-columns:1fr;gap:1px 8px;align-items:center;min-width:0;min-height:44px;padding:4px 8px 5px;border-radius:10px;background:rgba(6,12,24,.82);box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px rgba(255,255,255,.1);font:600 12px var(--body);color:var(--fg)}
+.mchip b{font:800 13px var(--display);letter-spacing:.06em;color:var(--c)}
+.mchip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mchip .st{font:700 10px var(--display);color:var(--mut);letter-spacing:.06em;margin-right:3px}.mchip .xp{font:600 10.5px var(--display);letter-spacing:.04em}
+.mchip .st.rdy{color:#7aff9a}
+.mchip .ab{grid-column:1/-1;display:flex;align-items:center;gap:6px}
+.mchip .ab .bar{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.mchip .ab .bar i{display:block;height:100%;background:var(--cyan)}
+.mchip .ab .bar.low i{background:#ff6a4a}
+.mchip .gear{grid-column:1/-1;font-size:11.5px;letter-spacing:1px;min-height:13px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.mchip.sel{box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 2px var(--gold)}
+.mchip.down{opacity:.6}
+@media (max-width:640px){#mechBox{gap:4px;left:5px;right:5px;top:5px}#mechBox .mchip{flex:1 1 0}.mchip{padding:3px 6px;font-size:10.5px}.mchip b{font-size:11px}.mchip .st{font-size:9px}.mchip .ab small{display:none}.mchip .gear{font-size:10px;min-height:12px}#stage #warn{top:58px;max-width:64%;gap:4px}#stage #warn span{font-size:10.5px;padding:3px 8px}#stage #warn span.evo{display:none}}
+#game:not(.side) #warn{top:62px}
+#warn{position:absolute;right:8px;top:8px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none;max-width:58%}
+#warn span{background:rgba(40,6,36,.88);color:#ffd6f2;font:700 12.5px var(--display);letter-spacing:.04em;padding:5px 10px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,79,200,.6)}
+#warn span.ok{background:rgba(4,40,44,.88);color:#b6fff2;box-shadow:inset 0 0 0 1px rgba(89,224,255,.7)}
+#viewCtl{position:absolute;right:8px;bottom:10px;display:flex;flex-direction:column;gap:5px;z-index:3}
+#viewCtl button{width:44px;height:44px;border:0;border-radius:11px;background:rgba(8,16,30,.85);color:var(--cyan2);font:800 19px/1 var(--body);box-shadow:inset 0 0 0 1px var(--line),0 3px 10px rgba(0,0,0,.45)}
+/* the camera rail never sits on the board: a column at the right on wide screens, a row along the bottom on phones in
+   portrait, a slim column in phone landscape; the renderer fits the board into the space the rail and chips leave */
+#viewCtl button[aria-pressed=true]{background:rgba(30,90,110,.92);box-shadow:inset 0 0 0 2px var(--cyan),0 3px 10px rgba(0,0,0,.45)}
+#viewCtl button#intentBtn[aria-pressed=false]{opacity:.6}
+#game:not(.side) #viewCtl{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;bottom:6px;right:6px;left:6px;gap:4px;pointer-events:none}
+@media (max-width:420px){#game:not(.side) #viewCtl{gap:3px;right:4px;left:4px}}#game:not(.side) #viewCtl button{pointer-events:auto}
+@media (max-height:500px) and (orientation:landscape){
+  #game.side{--dockW:min(300px,38vw)}
+  .top{padding-top:2px;padding-bottom:2px;gap:6px}.stat b{font-size:14px}.stat small{font-size:8.5px}#tideBox small,#hiveBox{display:none}.mbar{width:60px}#whoBar .chip span{display:none}.chip{padding:4px 7px}
+  #viewCtl{display:grid!important;grid-template-columns:44px 44px;grid-auto-flow:row;gap:4px;right:6px;bottom:6px}
+  .dock{gap:5px}.mchip{padding:3px 6px 4px;font-size:10.5px}.mchip b{font-size:11px}.mchip .st{font-size:9px}.mchip .ab small{display:none}.mchip .gear{font-size:9.5px;min-height:11px}
+  #warn{top:6px;right:104px;max-width:52%}#warn span{font-size:10.5px;padding:3px 8px}#warn span.evo{display:none}
+  .card{width:80px;min-height:92px}.card .band{height:18px}.card .ico{font-size:17px;margin:2px 0 0}.card .nm{font-size:11px}.card .tx{font-size:9.2px;padding:2px 5px 0;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#hint{font-size:13px;line-height:1.25}
+  .acts .btn{padding:6px 10px;font-size:12.5px;min-height:44px}.acts{flex-wrap:nowrap}
+}
+#banner{position:absolute;left:50%;top:18%;transform:translateX(-50%);pointer-events:none;font:800 clamp(20px,4.6vw,32px)/1.05 var(--display);letter-spacing:.06em;color:#fff;background:linear-gradient(180deg,rgba(10,20,40,.92),rgba(6,12,26,.92));padding:10px 22px;border-radius:8px;border-top:2px solid var(--cyan);border-bottom:2px solid var(--cyan);opacity:0;text-align:center;max-width:94%;z-index:4;text-transform:uppercase}
+#banner small{display:block;font:600 13.5px var(--body);letter-spacing:.01em;color:var(--mut);text-transform:none;margin-top:3px}
+#banner.show{animation:ban 2.8s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-8px)}9%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#toasts{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:70%}
+.toast{background:#e8f1ff;color:#06101e;padding:8px 12px;border-radius:8px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.45);border-left:4px solid var(--cyan)}
+#card{position:absolute;z-index:5;width:min(300px,86vw);background:linear-gradient(180deg,#14213a,#0b1426);border:2px solid var(--cyan);border-radius:12px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.6);pointer-events:none;font-size:14px;line-height:1.3}
+#card h4{margin:0 0 3px;font:800 16px var(--display);color:var(--cyan2);letter-spacing:.04em}
+#card .mut{color:var(--mut)}
+#card .kind{font:700 11px var(--display);letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:-2px 0 4px}
+#card .intent{margin-top:6px;padding:5px 8px;border-radius:8px;background:rgba(255,79,200,.12);box-shadow:inset 3px 0 0 var(--hive);color:#ffe0f4}
+#card .intent.calm{background:rgba(89,224,255,.1);box-shadow:inset 3px 0 0 var(--cyan);color:var(--fg)}
+#card .intent b{color:#fff}
+#card .row2{display:flex;gap:10px;flex-wrap:wrap}
+#card ul{margin:4px 0 0;padding-left:18px}#card li{margin:1px 0}
+.dock{padding:7px 9px calc(7px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#0e1a30,#070e1c);border-top:2px solid rgba(89,224,255,.35);display:flex;flex-direction:column;gap:6px;z-index:3;max-height:48vh;overflow:auto}
+.dock.hiveDock{border-top-color:rgba(255,79,200,.55)}
+#hint{font-size:15px;line-height:1.3;min-height:20px}
+#hint b{color:var(--cyan2)}
+#hint .hv{color:#ffb6ea}
+#panel{display:flex;flex-direction:column;gap:7px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acts .grow{flex:1}
+.hand{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
+.card{flex:none;width:96px;min-height:112px;border:0;border-radius:10px;padding:0;background:linear-gradient(180deg,#18263f,#0f1a2e);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 3px 8px rgba(0,0,0,.4);display:flex;flex-direction:column;text-align:left;overflow:hidden;position:relative}
+.card .band{height:22px;display:flex;align-items:center;justify-content:space-between;gap:3px;padding:0 6px;background:var(--cc,#3a5270);font:800 10px var(--display);letter-spacing:.08em;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.card .band span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ico{font-size:21px;text-align:center;margin:3px 0 0}
+.card .nm{font:800 12.5px/1.05 var(--display);padding:0 6px;letter-spacing:.02em}
+.card .tx{font:500 10.5px/1.15 var(--body);color:var(--mut);padding:3px 6px 6px}
+.card[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold),0 0 18px rgba(255,211,107,.5);transform:translateY(-4px)}
+.card.dead{opacity:.55}
+.card.hc{background:linear-gradient(180deg,#2a1230,#170a1c)}
+.card .pips{position:absolute;right:6px;top:28px;font:800 11px var(--display);color:#ffb6ea}
+#game.side .hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));overflow:visible}#game.side .hand .card{width:auto}
+@media (max-height:500px) and (orientation:landscape){#game.side .hand{display:flex;overflow-x:auto}#game.side .hand .card{width:80px}}
+#stage.cavern #followBtn,#stage.cavern #intentBtn{display:none}
+@media (max-width:520px){.choice{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.choice button{min-height:44px;padding:6px 8px;font-size:13px}.choice button small{font-size:11px}
+.card{width:82px;min-height:100px}.card .band{height:19px}.card .ico{font-size:18px;margin:2px 0 0}.card .nm{font-size:11.5px}.card .tx{font-size:9.8px;padding:2px 5px 0;margin-bottom:5px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}#hint{font-size:14px}.dock{gap:5px;padding-top:5px}.acts{flex-wrap:nowrap}.acts .btn{padding:6px 10px;font-size:13px;min-height:44px}}
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.choice button{border:0;border-radius:10px;padding:9px 10px;text-align:left;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);font:700 14px var(--display);min-height:52px}
+.choice button small{display:block;font:500 12px var(--body);color:var(--mut);margin-top:2px}
+.choice button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold);background:rgba(255,211,107,.1)}
+.choice.hive button{box-shadow:inset 0 0 0 1px rgba(255,79,200,.45)}
+#side{position:absolute;right:8px;top:8px;width:min(340px,calc(100% - 16px));max-height:min(62%,520px);z-index:6;background:linear-gradient(180deg,rgba(11,21,40,.96),rgba(7,13,26,.96));border:1px solid rgba(89,224,255,.35);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.6);display:none;flex-direction:column;min-height:0}
+#side.open{display:flex}
+#side h2{margin:0;padding:6px 6px 4px 14px;font:800 15px var(--display);letter-spacing:.16em;color:var(--cyan2);text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+#side h2 button{border:0;background:rgba(255,255,255,.08);border-radius:10px;width:44px;height:44px;color:var(--fg);font-size:16px}
+#log{flex:1;overflow:auto;padding:0 14px 14px;font:14px/1.38 var(--body);color:var(--mut)}
+#log div{padding:3px 0 3px 9px;border-left:3px solid rgba(255,255,255,.14);margin-bottom:3px}
+#log div.big{color:var(--fg);font-weight:700;border-left-color:var(--haz)}
+#overlayRoot .overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:rgba(2,6,14,.62);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(600px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#14213a,#0b1426);color:var(--fg);border:2px solid var(--cyan);border-radius:14px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.sheet.hiveS{border-color:var(--hive);background:linear-gradient(180deg,#2a0f2e,#14081a)}
+.sheet h2{margin:0 0 8px;font:800 26px/1.05 var(--display);color:var(--cyan2);letter-spacing:.03em}
+.sheet.hiveS h2{color:#ffb6ea}
+.sheet p{margin:0 0 12px;color:var(--mut)}
+.sheet h3{font:800 14px var(--display);letter-spacing:.12em;margin:14px 0 4px;color:var(--gold);text-transform:uppercase}
+.sheet ul{margin:0;padding-left:20px}.sheet li{margin:3px 0}
+.sheet table{border-collapse:collapse;width:100%;font-size:14px}.sheet td,.sheet th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+.sheet .ends{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.sheet .wide{display:flex;flex-direction:column;gap:8px}
+.sheet .wide button{text-align:left;border:0;border-radius:10px;padding:11px 12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);font-weight:700;min-height:46px}
+.sheet .wide button small{color:var(--mut);font-weight:500}
+.big2{font:800 40px/1 var(--display);margin:4px 0 10px;letter-spacing:.03em}
+.statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:10px 0}
+.statGrid div{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px}
+.statGrid b{display:block;font:800 22px var(--display);color:var(--cyan2)}
+.statGrid small{color:var(--mut);font-size:12px}
+@media (max-width:640px){.top{gap:5px;padding-left:6px;padding-right:6px}.stat b{font-size:14px}.stat small{font-size:8.5px}#tideBox small,#hiveBox{display:none}.mbar{width:56px}#whoBar .chip span{display:none}.chip{padding:4px 6px}.top .ic{gap:3px}#motherHp{font-size:12px!important}}
+@media (max-width:400px){#whoBar{display:none}}
+@media (max-width:999px){#whoBar .chip span{display:none}.chip{padding:4px 7px}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+</style>
+<script>/* iPhone Safari: size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+</head>
+<body>
+<section id="title">
+  <canvas id="titleCanvas" aria-hidden="true"></canvas>
+  <div class="mast"><h1>BREACH<span> LINE</span></h1><p>Hold the wall. Dive the rift.</p></div>
+  <div class="panel">
+    <label class="lbl" for="myName">Your call sign</label>
+    <input class="field" id="myName" maxlength="14" placeholder="Your name" autocomplete="off">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="def">Defend</button>
+      <button role="tab" aria-selected="false" data-mode="hive">Be the Hive</button>
+      <button role="tab" aria-selected="false" data-mode="online">Online</button>
+    </div>
+    <div id="sub-def">
+      <span class="lbl">Defenders (1 to 4, open hands: everyone sees every card)</span>
+      <div class="seats" id="defSeats"></div>
+      <div class="row" style="justify-content:space-between"><button class="btn small" id="defAdd">+ Add a defender</button><span class="note" style="margin:0">Tap Person or Bot.</span></div>
+      <span class="lbl">The Hive (a bot with a secret personality)</span>
+      <div class="diff" id="diffDef"></div>
+      <div class="foot"><button class="btn go" id="startDef" style="width:100%">Man the wall</button></div>
+    </div>
+    <div id="sub-hive" class="hidden">
+      <span class="lbl">Defender bots you face</span>
+      <div class="diff" id="hiveCount" style="grid-template-columns:repeat(4,1fr)"></div>
+      <span class="lbl">How tough are they</span>
+      <div class="diff" id="diffHive"></div>
+      <p class="note">You choose what crawls out and where: hatchlings, events, bosses. When a mech dives into your cavern you pick how the Hive Mother defends herself. Their personalities stay secret until the end.</p>
+      <div class="foot"><button class="btn hive" id="startHive" style="width:100%">Open the rift</button></div>
+    </div>
+    <div id="sub-online" class="hidden">
+      <div id="onlineStart">
+        <button class="btn go" id="createRoom" style="width:100%">Create a room</button>
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.2em;font-family:var(--display)" autocomplete="off"><button class="btn" id="joinRoom">Join</button></div>
+      </div>
+      <div id="lobby" class="hidden">
+        <span class="lbl" style="text-align:center">Room code</span>
+        <div class="code" id="lobbyCode">-----</div>
+        <div class="row" style="justify-content:center"><button class="btn small" id="copyLink">Copy invite link</button></div>
+        <div class="seats" id="lobbySeats"></div>
+        <div class="row"><button class="btn small" id="addBot">+ Bot defender</button><button class="btn small" id="leaveRoom">Leave</button><span style="flex:1"></span><button class="btn go" id="startOnline">Start</button></div>
+        <span class="lbl">Difficulty (the host picks)</span>
+        <div class="diff" id="diffOnline"></div>
+        <div class="note" id="lobbyNote"></div>
+      </div>
+    </div>
+    <div class="note" id="netLabel"></div>
+  </div>
+  <div class="titleLinks"><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">Game Shelf</a></div>
+</section>
+
+<section id="game" class="hidden">
+  <div class="top">
+    <div class="stat" id="tideBox"><small id="tideLbl">Tide 1</small><b id="tide">CAT 1</b></div>
+    <div class="stat"><small>Cities</small><div id="cityRow"></div></div>
+    <div class="stat"><small id="motherLbl">Hive Mother</small><b id="motherHp" style="font-size:13px">Claws</b><div class="mbar"><i id="motherBar"></i></div></div>
+    <div class="stat" id="hiveBox"><small>Hive</small><b id="hiveInfo">5 / 40</b></div>
+    <button id="ticker" aria-label="Open the harbour radio"></button>
+    <div id="whoBar"></div>
+    <div class="ic"><button id="radioBtn" aria-label="Harbour radio" title="Harbour radio (the log)" aria-pressed="false">📻</button><button id="pauseBtn" aria-label="Pause">⏸️</button><button id="menuBtn" aria-label="Menu">☰</button></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" aria-label="The ocean rift, its rings, the sea wall and the cities"></canvas>
+    <div id="mechBox"></div>
+    <div id="warn"></div>
+    <div id="banner"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="card" class="hidden" role="status"></div>
+    <div id="viewCtl" aria-label="Camera"><button id="rotL" aria-label="Turn the board left" title="Turn left">⟲</button><button id="rotR" aria-label="Turn the board right" title="Turn right">⟳</button><button id="tiltBtn" aria-label="Tilt the view" title="Tilt">◪</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="homeBtn" aria-label="Reset the view" title="Reset the view">🎯</button><button id="followBtn" aria-label="Follow the action" title="Follow the action: zoom in on what's happening" aria-pressed="false">🎥</button><button id="intentBtn" aria-label="Show what the bugs will do next" title="Show what the bugs will do next turn" aria-pressed="true">👁</button></div>
+    <aside id="side" aria-label="Harbour radio"><h2>Harbour radio<button id="radioX" aria-label="Close the radio">✕</button></h2><div id="log"></div></aside>
+  </div>
+  <div class="dock" id="dock">
+    <div id="hint" aria-live="polite"></div>
+    <div id="panel"></div>
+  </div>
+</section>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="render3d.js"></script>
+<script src="render2d.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

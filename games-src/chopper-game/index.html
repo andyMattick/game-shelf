@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#050818">
+<title>Strata Strike</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%81%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Sea to space strategy for 2–4 fleets: submarines, hovercraft, choppers and satellites battle across four layers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bright, plain-spoken battle game for a family; kids read every word
+   IDEA: a cross-section of sea and sky, from orbit down to the abyss
+   PICTURE: the live map, with the depth gauge (four colour bands) as the one bold element
+   COLOUR and TYPE: orbit violet, sky haze, lagoon, abyss, signal yellow for actions only; Saira Stencil One + Atkinson Hyperlegible
+   LAYOUT: map fills the screen, gauge on its left edge, fleets on top, orders and the unit card below */
+:root{--orbit:#2E2466;--sky:#7FB7E3;--lagoon:#1C8C93;--abyss:#0D2F4F;--signal:#FFCE3A;--foam:#EEF6F2;
+  --ink:var(--foam);--muted:#A9C9E2;--panel:rgba(13,47,79,.92);--panel2:#123a5e;--edge:rgba(127,183,227,.35);
+  --display:'Saira Stencil One','Arial Black',system-ui,sans-serif;--body:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;color:var(--ink);font:15px/1.4 var(--body);overflow:hidden;overscroll-behavior:none;
+  background:linear-gradient(180deg,var(--orbit) 0%,#1d3f7a 38%,var(--lagoon) 62%,var(--abyss) 78%)}
+button{font-family:var(--body);cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+.hidden{display:none!important}
+.btn{border:0;border-radius:12px;min-height:44px;padding:10px 18px;font-weight:700;font-size:15px;background:#1b4a72;box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 0 0 1px var(--edge);transition:transform .12s,filter .12s}
+.btn:hover{filter:brightness(1.12)}.btn:active{transform:translateY(1px)}
+.btn.go{background:var(--signal);color:#1a1400;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.btn.fire{background:#ff5a5f;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.btn.ghost{background:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+.btn.small{min-height:40px;padding:8px 12px;font-size:14px}
+.btn:disabled{opacity:.4;pointer-events:none}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.07);box-shadow:0 0 0 1px rgba(255,255,255,.14);font-size:18px;display:grid;place-items:center;flex:none}
+/* title */
+#title{position:fixed;inset:0;overflow-y:auto}
+#titleCanvas{position:fixed;inset:0;width:100%;height:100%}
+.titleWrap{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;padding:calc(28px + var(--sat)) 16px 30px}
+.logo{font-family:var(--display);font-size:clamp(48px,13vw,92px);line-height:.9;text-align:center;color:var(--foam);text-shadow:0 3px 0 var(--abyss),0 0 40px rgba(127,183,227,.45)}
+.tagline{font-size:15px;color:var(--sky);text-align:center;margin:10px 0 18px;max-width:32ch}
+.panel{width:min(520px,100%);background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:18px;padding:18px;box-shadow:0 0 0 1px var(--edge),0 30px 70px rgba(0,0,0,.45)}
+.panel h3{font:700 18px var(--body);margin:0 0 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.field{flex:1;min-width:140px;min-height:44px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.2);color:var(--ink);border-radius:12px;padding:10px 14px;font:700 16px var(--body);outline:none}
+.field:focus{border-color:var(--signal)}
+.teams{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 4px}
+.team{border:0;border-radius:12px;padding:10px 4px;background:rgba(255,255,255,.05);box-shadow:0 0 0 1px rgba(255,255,255,.12);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.team i{width:26px;height:26px;border-radius:50%;display:block;box-shadow:inset 0 -4px 8px rgba(0,0,0,.35)}
+.team.on{box-shadow:0 0 0 3px var(--signal);background:rgba(255,206,58,.1)}
+.team.taken{opacity:.3;pointer-events:none}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.mode{border:0;border-radius:12px;padding:12px 6px;background:rgba(255,255,255,.05);box-shadow:0 0 0 1px rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700}
+.mode .em{font-size:24px}.mode small{font-weight:400;color:var(--muted);font-size:13px}
+.mode.on{box-shadow:0 0 0 3px var(--signal);background:rgba(255,206,58,.1)}
+.sub{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
+.seg{display:inline-flex;background:rgba(0,0,0,.25);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;min-width:44px;min-height:36px;border-radius:9px;font-weight:700}
+.seg button.on{background:var(--signal);color:#1a1400}
+.seats{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.seat{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border-radius:12px;padding:8px 10px}
+.seat .dot{width:26px;height:26px;border-radius:50%;flex:none;box-shadow:inset 0 -4px 8px rgba(0,0,0,.35);border:0;padding:0}
+.seat .nm{flex:1;font-weight:700}.seat input{background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.3);color:var(--ink);font:700 16px var(--body);width:100%;outline:none}
+.seat .tag{font-size:13px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.1)}
+.code{font-family:var(--display);font-size:44px;letter-spacing:.2em;text-align:center;color:var(--signal)}
+.net{font-size:13px;color:var(--muted);text-align:center;margin-top:12px}.net b{color:var(--foam)}
+.foot{margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.chain{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;margin:14px 0 2px;font-size:13px;color:var(--muted)}
+.chain span{display:flex;flex-direction:column;align-items:center;font-weight:700;color:var(--ink)}.chain img{width:36px;height:36px}
+.chain em{font-style:normal;font-size:12px;padding:0 2px;align-self:center;margin-top:-14px}
+/* game */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#topbar{display:flex;align-items:center;gap:8px;padding:calc(6px + var(--sat)) 8px 6px;background:rgba(46,36,102,.94);z-index:3}
+#fleets{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}#fleets::-webkit-scrollbar{display:none}
+.fchip{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:99px;background:rgba(255,255,255,.07);white-space:nowrap;font-size:14px;font-weight:700;flex:none;border:2px solid transparent}
+.fchip i{width:20px;height:20px;border-radius:50%;display:block;flex:none}
+.fchip .stat{color:var(--muted);font-weight:400;font-size:13px}
+.fchip.turn{border-color:currentColor;background:rgba(255,255,255,.14)}
+.fchip.out{opacity:.45}.fchip.out span:first-of-type{text-decoration:line-through}
+#stage{position:relative;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+/* the depth gauge */
+#gauge{position:absolute;left:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;z-index:2;box-shadow:4px 0 18px rgba(0,0,0,.35)}
+.band{position:relative;width:58px;height:clamp(54px,11vh,86px);border:0;border-radius:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--foam)}
+.band img{width:34px;height:34px}
+.band b{font-family:var(--display);font-weight:400;font-size:13px;line-height:1}
+.band[data-l="3"]{background:var(--orbit)}.band[data-l="2"]{background:var(--sky);color:#0d2f4f}.band[data-l="1"]{background:var(--lagoon)}.band[data-l="0"]{background:var(--abyss)}
+.band.dim{filter:saturate(.35) brightness(.7)}
+.band.mark::after{content:'';position:absolute;right:-9px;top:50%;margin-top:-9px;border:9px solid transparent;border-left-color:var(--signal)}
+.band.mark{box-shadow:inset 0 0 0 3px var(--signal)}
+#gaugeAll{width:58px;min-height:34px;border:0;border-radius:0 0 10px 0;background:rgba(13,47,79,.95);color:var(--foam);font:700 12px var(--body)}
+#gaugeAll.on{background:var(--signal);color:#1a1400}
+#viewBtn[aria-pressed=true]{background:#ffce3a;color:#0b1a2e}
+#camBtns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
+@media (max-width:600px){#camBtns{flex-direction:row;left:64px;right:6px;top:6px;justify-content:flex-end;gap:4px}#camBtns .iconbtn{width:40px;height:40px;font-size:16px}
+  .fchip{padding:4px 9px 4px 4px;gap:5px}.fchip:not(.turn)>span:first-of-type{display:none}.fchip .stat+.stat{display:none}.fchip.turn>span:first-of-type{max-width:9.5em;overflow:hidden;text-overflow:ellipsis}
+  #hint{min-height:3.9em}}
+#ticker{position:absolute;left:70px;right:10px;bottom:10px;margin:0 auto;width:fit-content;max-width:calc(100% - 80px);background:rgba(13,47,79,.9);border-radius:12px;padding:8px 14px;font-size:14px;z-index:2}
+#toasts{position:absolute;left:62px;right:0;bottom:58px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:4}
+.toast{background:var(--panel2);border-radius:12px;padding:10px 16px;font-weight:700;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:92%;text-align:center;animation:tin .3s ease-out}
+@keyframes tin{from{transform:translateY(10px);opacity:0}}
+#dock{z-index:3;background:var(--abyss);box-shadow:0 -2px 0 var(--lagoon);padding:8px 10px calc(10px + var(--sab))}
+.dockTop{display:flex;align-items:center;gap:8px}
+#pips{display:flex;gap:5px;flex:none}
+.pip{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.12);transition:background .3s}
+.pip.on{background:var(--signal);box-shadow:0 0 10px rgba(255,206,58,.6)}
+#hint{flex:1;font-size:14px;color:var(--muted);line-height:1.3}#hint b{color:var(--ink)}
+#unitCard{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);min-height:58px}
+#unitCard img{width:46px;height:46px;flex:none}
+#unitCard .txt{flex:1;font-size:13.5px;line-height:1.35;color:var(--muted)}#unitCard .txt b{color:var(--ink);font-size:15px}
+#side{display:none}
+@media (min-width:980px){
+  #game{grid-template-columns:minmax(0,1fr) 320px}
+  #topbar{grid-column:1/3}#stage{grid-column:1;grid-row:2}#dock{grid-column:1;grid-row:3}
+  #side{display:flex;flex-direction:column;grid-column:2;grid-row:2/4;background:var(--abyss);box-shadow:-2px 0 0 var(--lagoon);overflow:hidden}
+  #side h4{font:700 16px var(--body);margin:14px 14px 6px}
+  #logList{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
+  .logLine{font-size:14px;line-height:1.35;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+  #ticker{display:none}#toasts{bottom:14px}
+  #sideChain{padding:0 12px}
+  .band{width:76px;height:clamp(70px,13vh,104px)}.band img{width:42px;height:42px}.band b{font-size:15px}#gaugeAll{width:76px}
+}
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(13,20,50,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fi .2s}
+@keyframes fi{from{opacity:0}}
+.sheet{width:min(440px,calc(100% - 24px));background:var(--panel2);border-radius:18px;padding:18px;box-shadow:0 30px 80px rgba(0,0,0,.5);max-height:86vh;overflow-y:auto}
+.sheet h2{font:700 22px var(--body);margin:0 0 8px}
+.sheet p{margin:0 0 12px;color:var(--muted);line-height:1.5;max-width:60ch}
+.choices{display:flex;flex-direction:column;gap:8px}
+.rules h3{font:700 17px var(--body);color:var(--signal);margin:16px 0 6px}
+.rules ul{margin:0;padding-left:18px;line-height:1.5}.rules li{margin-bottom:4px}
+.win{font-family:var(--display);font-size:clamp(34px,9vw,52px);text-align:center;margin:6px 0}
+#passCover{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:linear-gradient(180deg,var(--orbit),var(--abyss));text-align:center}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* iPhone Safari: size to the area it really draws (set by the script below the styles) */
+#game{bottom:auto;height:100vh;height:var(--appH,100dvh)}
+</style>
+<script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+
+</head>
+<body>
+<section id="title">
+  <canvas id="titleCanvas"></canvas>
+  <div class="titleWrap">
+    <div class="logo">Strata<br>Strike</div>
+    <div class="tagline">Subs, hovercraft, choppers and satellites fight for the same squares. Knock out every enemy HQ to win.</div>
+    <div class="panel">
+      <h3>Your fleet</h3>
+      <div class="row"><input class="field" id="myName" maxlength="14" placeholder="Commander name"></div>
+      <div class="teams" id="teamPick"></div>
+      <div class="modes">
+        <button class="mode on" data-mode="bots"><span class="em">🤖</span>Play bots<small>Start now</small></button>
+        <button class="mode" data-mode="pass"><span class="em">📱</span>Pass and play<small>One device</small></button>
+        <button class="mode" data-mode="online"><span class="em">🌐</span>Online<small>Share a code</small></button>
+      </div>
+      <div class="sub" id="sub-bots">
+        <div class="row" style="justify-content:space-between"><span style="font-weight:700">Bot fleets</span><div class="seg" id="botCount"><button data-n="1" class="on">1</button><button data-n="2">2</button><button data-n="3">3</button></div></div>
+        <div class="foot"><button class="btn go" id="startBots" style="width:100%">Start battle</button></div>
+      </div>
+      <div class="sub hidden" id="sub-pass">
+        <div class="seats" id="passSeats"></div>
+        <div class="row" style="justify-content:space-between"><button class="btn small ghost" id="passAdd">+ Add fleet</button><span style="color:var(--muted);font-size:12px">Tap 👤/🤖 to switch</span></div>
+        <div class="foot"><button class="btn go" id="startPass" style="width:100%">Start battle</button></div>
+      </div>
+      <div class="sub hidden" id="sub-online">
+        <div id="onlineStart">
+          <button class="btn go" id="createRoom" style="width:100%">Create a room</button>
+          <div class="row" style="margin-top:10px"><input class="field" id="joinCode" maxlength="5" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="btn" id="joinRoom">Join</button></div>
+        </div>
+        <div id="lobby" class="hidden">
+          <div style="text-align:center;color:var(--muted);font-weight:700;font-size:13px">Room code</div>
+          <div class="code" id="lobbyCode">-----</div>
+          <div class="row" style="justify-content:center"><button class="btn small ghost" id="copyLink">Copy invite link</button></div>
+          <div class="seats" id="lobbySeats"></div>
+          <div class="row" style="gap:8px"><button class="btn small ghost" id="addBot">+ Add bot</button><button class="btn small ghost" id="leaveRoom">Leave</button><span style="flex:1"></span><button class="btn go" id="startOnline">Start battle</button></div>
+          <div id="lobbyWait" class="net hidden">Waiting for the host to start…</div>
+        </div>
+      </div>
+      <div class="chain" id="chainTitle"></div>
+      <div class="net" id="netLabel"></div>
+      <div class="foot"><button class="btn small ghost" data-open="rules">How to play</button><button class="btn small ghost" id="soundToggle">Sound on</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="hidden">
+  <div id="topbar"><div id="fleets"></div><button class="iconbtn" data-open="rules" aria-label="How to play">?</button><button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸️</button><button class="iconbtn" id="menuBtn" aria-label="Menu">☰</button></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="gauge"></div>
+    <div id="camBtns"><button class="iconbtn" id="zIn" aria-label="Zoom in">＋</button><button class="iconbtn" id="zOut" aria-label="Zoom out">－</button><button class="iconbtn cam3d" id="rotL" aria-label="Turn the board left">⟲</button><button class="iconbtn cam3d" id="rotR" aria-label="Turn the board right">⟳</button><button class="iconbtn cam3d" id="tiltBtn" aria-label="Tilt the board"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 17l5-8h13l-5 8z"/><path d="M12 3v4M10 5l2 2 2-2"/></g></svg></button><button class="iconbtn" id="fitBtn" aria-label="Fit the map">⤢</button><button class="iconbtn" id="viewBtn" aria-label="Show the four layers as stacked tables" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h14l-3 3H2z"/><path d="M5 9h14l-3 3H2z"/><path d="M5 14h14l-3 3H2z"/><path d="M5 19h14l-3 3H2z" opacity=".6"/></g></svg></button></div>
+    <div id="ticker"></div>
+    <div id="toasts"></div>
+  </div>
+  <aside id="side"><h4>Who hunts whom</h4><div id="sideChain" class="chain"></div><h4>Battle log</h4><div id="logList"></div></aside>
+  <div id="dock">
+    <div class="dockTop"><div id="pips"></div><div id="hint"></div><button class="btn small fire hidden" id="fireBtn">Fire</button><button class="btn small ghost hidden" id="skipBtn" title="Skip the rest of the rivals' orders (or tap the board to skip one)">Skip ▸▸</button><button class="btn small" id="endTurn">End turn</button></div>
+    <div id="unitCard"></div>
+  </div>
+</section>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="render.js"></script>
+<script src="render3d.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

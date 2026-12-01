@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f3320">
+<title>Sky Aces</title>
+<meta name="description" content="Biplane dogfights over the trenches. Roll, fly, get on their tail. Play online, on one device, or against bots.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a squadron's flight log, 1918: terse, brave, a little wry.
+   IDEA: a pilot's map case on the mess table: field map, flight log, playing-card-sized combat cards.
+   PICTURE: the board itself is the hero, painted like an aerial survey map.
+   COLOUR and TYPE: parchment, olive drab, brass, signal red, sky; Big Shoulders Stencil (stencilled crates and fuselages),
+   Barlow Semi Condensed (field manual), Special Elite (typewriter log).
+   LAYOUT: map fills the screen; score strip on top, orders dock below, log at the side on wide screens. */
+:root{
+  --drab:#2f3320; --drab2:#3d4229; --drab3:#4b5232; --paper:#efe3c4; --paper2:#e3d3ad; --ink:#2a2116; --brass:#c9a23f; --brass2:#e8c66a; --red:#c8392f; --sky:#9fc4d6; --muted:#b8b394; --cream:#fbf3dc;
+  --dawn:#2f7fd0; --hawk:#c8392f;
+  --stencil:'Big Shoulders Stencil Display',Impact,system-ui,sans-serif; --body:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif; --type:'Special Elite','Courier New',monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--drab);color:var(--cream);font:600 16px/1.4 var(--body);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--brass2);outline-offset:2px}
+.hidden{display:none!important}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:800;font-size:16px;letter-spacing:.02em;background:rgba(255,255,255,.1);min-height:44px;text-transform:uppercase}
+.btn:hover{filter:brightness(1.12)} .btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.go{background:linear-gradient(180deg,var(--brass2),var(--brass));color:#2a1d05;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 3px 0 #7d6015}
+.btn.red{background:var(--red);color:#fff;box-shadow:0 3px 0 #7c1f19}
+.btn.ghost{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.22)}
+.btn.small{min-height:36px;padding:7px 12px;font-size:14px}
+.btn.skip{min-height:40px;min-width:64px}
+.btn.face{min-width:64px;min-height:56px;padding:4px 10px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
+.btn.face .ar{font-size:26px;font-weight:900}
+.btn.face small{font-size:11px;font-weight:700;opacity:.85;margin-top:2px;white-space:nowrap}
+.btn.face.red{background:#c8392f;color:#fff}
+.field{width:100%;font:700 18px var(--body);padding:11px 13px;border-radius:10px;border:2px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);color:var(--cream)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;overflow:auto;display:grid;place-items:start center;padding:max(3vh,12px) 14px 30px}
+#titleCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+.mast{text-align:center;margin:2vh 0 14px;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.mast h1{font-family:var(--stencil);font-weight:900;font-size:clamp(64px,15vw,132px);line-height:.85;margin:0;color:var(--paper);letter-spacing:.02em}
+.mast h1 span{color:var(--brass2)}
+.mast p{margin:8px 0 0;font-size:clamp(16px,2.6vw,20px);color:var(--ink);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.case{width:min(520px,100%);background:var(--paper);color:var(--ink);border-radius:6px;padding:18px 18px 16px;box-shadow:0 24px 50px rgba(20,20,10,.45),inset 0 0 0 1px rgba(80,60,20,.25);position:relative;
+  background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(90,120,150,.16) 27px 28px)}
+.case::before{content:'FLIGHT ORDERS';position:absolute;top:-13px;left:16px;background:var(--red);color:#fff;font:900 14px var(--stencil);letter-spacing:.14em;padding:3px 10px 2px;border-radius:3px;transform:rotate(-1.5deg)}
+.case label.lbl{display:block;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6a5a36;margin:6px 0 4px}
+.case .field{background:#fff9e8;color:var(--ink);border-color:#cdbb8e}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#d6c597;border-radius:10px;padding:4px;margin:14px 0 12px}
+.tabs button{border:0;background:transparent;border-radius:8px;padding:9px 4px;font-weight:800;color:#5a4a26;text-transform:uppercase;letter-spacing:.04em;font-size:14px}
+.tabs button[aria-selected=true]{background:var(--drab);color:var(--paper)}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+.side{border:0;border-radius:10px;padding:10px 8px;background:#fff9e8;box-shadow:inset 0 0 0 2px #d8c79c;text-align:center;color:var(--ink)}
+.side img{width:56px;height:56px;display:block;margin:0 auto 2px}
+.side b{display:block;font-family:var(--stencil);font-size:22px;letter-spacing:.03em;line-height:1}
+.side small{color:#6a5a36;font-size:13px}
+.side[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--c),0 4px 0 var(--c)}
+.choice2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice2 button{border:0;border-radius:10px;padding:10px;background:#fff9e8;box-shadow:inset 0 0 0 2px #d8c79c;text-align:left;color:var(--ink);font-weight:800}
+.choice2 button small{display:block;font-weight:600;color:#6a5a36;font-size:13px;line-height:1.25}
+.choice2 button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--drab)}
+.seats{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.seat{display:flex;align-items:center;gap:8px;background:#fff9e8;border-radius:10px;padding:6px 8px;box-shadow:inset 4px 0 0 var(--c,#999)}
+.seat img{width:38px;height:38px}
+.seat .nm{flex:1;font-weight:800}
+.seat input{width:100%;border:0;background:transparent;font:800 16px var(--body);color:var(--ink)}
+.seat .tag{font-size:12px;font-weight:800;color:#6a5a36;text-transform:uppercase;letter-spacing:.05em}
+.code{font:900 44px var(--stencil);letter-spacing:.2em;text-align:center;color:var(--ink)}
+.note{font-size:14px;color:#6a5a36;margin-top:10px}
+.foot{margin-top:12px}
+.case .ol{border-top-color:rgba(60,40,10,.18)}
+.case .btn.ghost{box-shadow:inset 0 0 0 2px rgba(60,40,10,.3)}
+.case .btn{background-color:rgba(60,40,10,.08)}
+.case .btn.go{background:linear-gradient(180deg,var(--brass2),var(--brass))}
+.titleLinks{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.titleLinks .btn{background:rgba(30,30,20,.55)}
+
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1100px){#game{grid-template-columns:minmax(0,1fr) 300px}#game>.top{grid-column:1/-1}#side{grid-row:2/4;grid-column:2}}
+.top{display:flex;align-items:stretch;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px;background:var(--drab2);box-shadow:0 2px 0 rgba(0,0,0,.25);z-index:2}
+.team{flex:1;display:flex;flex-direction:column;gap:3px;padding:5px 8px;border-radius:8px;background:rgba(0,0,0,.18);box-shadow:inset 0 -3px 0 var(--c)}
+.team.r{text-align:right;align-items:flex-end}
+.team h3{margin:0;font:900 18px/1 var(--stencil);letter-spacing:.06em;text-transform:uppercase;color:var(--c2)}
+.team h3 small{font:700 13px var(--body);color:var(--muted);letter-spacing:0;text-transform:none}
+.sqs{display:flex;gap:10px;flex-wrap:wrap}
+.tgts{display:flex;gap:4px;margin:2px 0 4px}
+.team.r .tgts{justify-content:flex-end}
+.tg{display:inline-grid;place-items:center;min-width:24px;height:22px;border-radius:6px;background:rgba(0,0,0,.18);font-size:14px;font-weight:800}
+.tg.unk{color:rgba(255,255,255,.6)}
+.tg.dead{opacity:.4;text-decoration:line-through;filter:grayscale(1)}
+.team.r .sqs{justify-content:flex-end}
+.sq{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:700;color:var(--muted)}
+.sq i{width:22px;height:22px;background-size:contain;background-repeat:no-repeat;display:inline-block}
+.sq i.ground{opacity:.55;filter:saturate(.6)}
+.sq i.down{opacity:.2;filter:grayscale(1)}
+.sq .who{margin-right:3px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sq.turn .who{color:var(--brass2)}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px;text-align:center}
+.mid b{font:900 22px/1 var(--stencil);color:var(--paper)}
+.mid small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.mid .ic{display:flex;gap:4px;margin-top:3px}
+.mid .ic button{border:0;background:rgba(255,255,255,.1);border-radius:9px;width:40px;height:40px;font-weight:800;font-size:19px;display:inline-grid;place-items:center;padding:0}
+.mid .ic button svg{width:18px;height:18px;fill:currentColor}
+#camBtns{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:3}
+#camBtns button{width:42px;height:42px;border:0;border-radius:11px;background:rgba(30,26,16,.72);color:var(--paper);font:800 22px/1 var(--body);display:grid;place-items:center;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.12);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#camBtns button:hover{background:rgba(50,44,28,.85)}
+#camBtns svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#camBtns:not(.on3d) .c3{display:none}
+#stage.three{background:radial-gradient(ellipse 110% 85% at 50% 45%,#3b2b1a 0%,#24180e 55%,#120c06 100%)}
+.btn.face .ar{display:inline-block;transition:transform .25s}
+#stage{position:relative;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.dock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--drab2);box-shadow:0 -2px 0 rgba(0,0,0,.25);z-index:2}
+#hint{font-size:16px;line-height:1.25}
+#hint b{color:var(--brass2)}
+.acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#dice{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#dice.many{gap:4px}
+#dice.many .die{width:32px;height:32px;padding:4px}
+.die{width:38px;height:38px;border-radius:8px;background:var(--cream);box-shadow:inset 0 -3px 0 #cdbb8e,0 2px 0 rgba(0,0,0,.35);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:5px;border:0}
+.die i{border-radius:50%;margin:1.5px}
+.die i.on{background:var(--ink)}
+button.die{cursor:pointer}
+.die.sel{box-shadow:inset 0 -3px 0 #cdbb8e,0 0 0 3px var(--brass2)}
+.die.used{opacity:.35}
+.tray .who{font-size:13px;font-weight:800;color:var(--muted);margin-right:2px}
+#hand{grid-column:1/-1;display:flex;gap:6px;align-items:flex-end;overflow-x:auto;padding:2px 0}
+#hand:empty{display:none}
+#hand .lbl{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-right:4px;align-self:center;white-space:nowrap}
+.card{flex:none;width:52px;height:72px;border-radius:7px;background:var(--cream);color:var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 0 0 2px #d8c79c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;overflow:hidden}
+.card b{font:900 28px/1 var(--stencil)}
+.card small{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;text-align:center;line-height:1.05}
+.card.B{background:linear-gradient(180deg,#fff7df,#f1e2b6)}
+.card.B::before{content:'';position:absolute;left:6px;right:6px;top:8px;height:3px;background:repeating-linear-gradient(90deg,var(--red) 0 6px,transparent 6px 9px)}
+.card.R{background:linear-gradient(180deg,#e6f2f6,#bcd8e2)}
+.card.L{background:linear-gradient(180deg,#f1e6f6,#d7c2e2)}
+.card svg{width:26px;height:26px}
+#side{background:var(--drab);border-left:2px solid rgba(0,0,0,.25);display:none;flex-direction:column;min-height:0}
+@media (min-width:1100px){#side{display:flex}}
+#side h2{margin:0;padding:12px 14px 8px;font:900 22px var(--stencil);letter-spacing:.06em;color:var(--paper)}
+#log{flex:1;overflow:auto;padding:0 14px 14px;font:14px/1.45 var(--type);color:#d9d2b4}
+#log div{padding:4px 0 4px 10px;border-left:3px solid var(--c,rgba(255,255,255,.15));margin-bottom:4px}
+#log div.big{color:#fff3c4}
+#banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);pointer-events:none;font:900 clamp(26px,5vw,40px)/1 var(--stencil);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);background:rgba(30,30,20,.78);padding:8px 18px 6px;border-radius:6px;border-bottom:4px solid var(--c);opacity:0;white-space:nowrap}
+#banner.show{animation:ban 1.8s ease forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-10px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#rollTray{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(30,30,20,.82);padding:8px 12px;border-radius:10px;opacity:0;pointer-events:none;border-bottom:3px solid var(--c)}
+#rollTray.show{animation:tray 1.6s ease forwards}
+@keyframes tray{0%{opacity:0;transform:translate(-50%,10px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#rollTray .die{animation:tumble .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes tumble{from{transform:rotate(-200deg) scale(.4)}}
+#rollTray span{font-weight:800;font-size:14px;color:var(--muted)}
+#played{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+.playcard{display:flex;align-items:center;gap:10px;background:rgba(30,30,20,.85);padding:6px 10px 6px 6px;border-radius:10px;border-left:4px solid var(--c);animation:flip .5s cubic-bezier(.2,1.3,.4,1) both}
+.playcard .card{width:44px;height:60px}
+.playcard .card b{font-size:24px}
+.playcard span{font-weight:800;font-size:15px}
+@keyframes flip{from{transform:perspective(400px) rotateY(80deg) translateX(30px);opacity:0}}
+#toasts{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:70%}
+.toast{background:var(--paper);color:var(--ink);padding:8px 12px;border-radius:8px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+
+/* ---------- sheets ---------- */
+#overlayRoot .overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:14px;background:rgba(20,20,10,.45);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(480px,100%);max-height:92vh;overflow:auto;background:var(--paper);color:var(--ink);border-radius:8px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rise .3s cubic-bezier(.2,1.2,.4,1)}
+@keyframes rise{from{transform:translateY(20px);opacity:0}}
+.sheet h2{margin:0 0 4px;font:900 32px/1 var(--stencil);letter-spacing:.03em}
+.sheet p{margin:0 0 12px;color:#5a4a26}
+.sheet .opts{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 6px}
+.sheet .opt{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:13px;color:#5a4a26}
+.sheet .opt .card{width:66px;height:92px}
+.sheet .opt .card b{font-size:38px}
+.sheet .opt:hover .card{transform:translateY(-4px)}
+.sheet .opt .card{transition:transform .15s}
+.sheet .wide{display:flex;flex-direction:column;gap:8px}
+.sheet .wide button{text-align:left;border:0;border-radius:10px;padding:10px 12px;background:#fff9e8;box-shadow:inset 4px 0 0 var(--c,#999),inset 0 0 0 1px #d8c79c;font-weight:800;color:var(--ink)}
+.sheet .wide button small{display:block;font-weight:600;color:#6a5a36}
+.sheet .ends{display:flex;gap:10px;justify-content:flex-end;margin-top:10px}
+.sheet .btn.ghost{box-shadow:inset 0 0 0 2px rgba(60,40,10,.3)}
+.rules{width:min(620px,100%)}
+/* dogfight choices sit low so the fight stays in view */
+#overlayRoot .overlay.fight{pointer-events:none;place-items:end center;background:linear-gradient(180deg,transparent 40%,rgba(20,20,10,.5));padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.fightSheet{pointer-events:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:min(640px,100%)}
+.fightSheet h2,.fightSheet p{grid-column:1/-1}
+.fightSheet p{margin-bottom:4px}
+.fightSheet .opts{margin:0}
+.fightSheet .wide{grid-column:1/-1}
+.fightSheet .ends{margin:0;align-self:end}
+.rules h3{font:900 20px var(--stencil);letter-spacing:.05em;margin:14px 0 4px;text-transform:uppercase}
+.rules ul{margin:0;padding-left:20px}
+.rules li{margin:3px 0}
+.angles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.angles div{background:#fff9e8;border-radius:8px;padding:8px;font-size:14px;box-shadow:inset 0 0 0 1px #d8c79c}
+.angles b{display:block;font:900 18px var(--stencil)}
+@media (max-width:640px){.btn.small{min-height:40px}.die,#dice.many .die{width:40px;height:40px;padding:5px}.mid small{display:none}.team h3{font-size:15px}.sq .who{display:none}.dock{grid-template-columns:minmax(0,1fr)}.acts{justify-content:space-between}#hint{font-size:15px}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+
+/* iPhone Safari: size to the area it really draws (set by the script below the styles) */
+#game{bottom:auto;height:100vh;height:var(--appH,100dvh)}
+</style>
+<script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+
+</head>
+<body>
+<section id="title">
+  <canvas id="titleCanvas" aria-hidden="true"></canvas>
+  <div class="mast"><h1>SKY <span>ACES</span></h1><p>Dogfights over the trenches, 1918</p></div>
+  <div class="case">
+    <label class="lbl" for="myName">Pilot</label>
+    <input class="field" id="myName" maxlength="14" placeholder="Your name" autocomplete="off">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="bots">Vs bots</button>
+      <button role="tab" aria-selected="false" data-mode="pass">One device</button>
+      <button role="tab" aria-selected="false" data-mode="online">Online</button>
+    </div>
+    <div id="sub-bots">
+      <label class="lbl">Fly for</label>
+      <div class="sides" id="sidePick"></div>
+      <label class="lbl">Battle</label>
+      <div class="choice2" id="sizePick">
+        <button data-n="2" aria-pressed="true">1 on 1<small>You fly both your squadrons against a bot.</small></button>
+        <button data-n="4" aria-pressed="false">2 on 2<small>You and a bot wingman against two bots.</small></button>
+      </div>
+      <div class="foot"><button class="btn go" id="startBots" style="width:100%">Scramble!</button></div>
+    </div>
+    <div id="sub-pass" class="hidden">
+      <div class="seats" id="passSeats"></div>
+      <div class="row" style="justify-content:space-between"><button class="btn small ghost" id="passAdd">+ Add pilot</button><span class="note" style="margin:0">Tap Person or Bot to switch</span></div>
+      <div class="foot"><button class="btn go" id="startPass" style="width:100%">Scramble!</button></div>
+    </div>
+    <div id="sub-online" class="hidden">
+      <div id="onlineStart">
+        <button class="btn go" id="createRoom" style="width:100%">Create a room</button>
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="btn" id="joinRoom">Join</button></div>
+      </div>
+      <div id="lobby" class="hidden">
+        <div class="note" style="text-align:center;margin:0">Room code</div>
+        <div class="code" id="lobbyCode">-----</div>
+        <div class="row" style="justify-content:center"><button class="btn small ghost" id="copyLink">Copy invite link</button></div>
+        <div class="seats" id="lobbySeats"></div>
+        <div class="row"><button class="btn small ghost" id="addBot">+ Bot</button><button class="btn small ghost" id="swapSides">Swap sides</button><button class="btn small ghost" id="leaveRoom">Leave</button><span style="flex:1"></span><button class="btn go" id="startOnline">Scramble!</button></div>
+        <div id="lobbyWait" class="note hidden">Waiting for the host to start…</div>
+      </div>
+    </div>
+    <div class="note" id="netLabel"></div>
+  </div>
+  <div class="titleLinks"><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">Game Shelf</a></div>
+</section>
+
+<section id="game" class="hidden">
+  <div class="top">
+    <div class="team" id="team0"></div>
+    <div class="mid"><small>Round</small><b id="roundNo">1</b><div class="ic"><button id="pauseBtn" aria-label="Pause" title="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="3.5" width="4" height="13" rx="1.2"/><rect x="11.5" y="3.5" width="4" height="13" rx="1.2"/></svg></button><button id="menuBtn" aria-label="Menu" title="Menu">☰</button></div></div>
+    <div class="team r" id="team1"></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" aria-label="The battlefield map"></canvas>
+    <div id="banner"></div>
+    <div id="rollTray" class="tray"></div>
+    <div id="played" aria-live="polite"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="camBtns" aria-label="Camera">
+      <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+      <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+      <button id="camLeft" class="c3" aria-label="Turn the board left" title="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7H4V3M4.6 7.2A8.5 8.5 0 1 1 3.5 13"/></svg></button>
+      <button id="camRight" class="c3" aria-label="Turn the board right" title="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7h4V3M19.4 7.2A8.5 8.5 0 1 0 20.5 13"/></svg></button>
+      <button id="camTilt" class="c3" aria-label="Tilt the view" title="Tilt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l9 4 9-4-9-4z"/><path d="M12 3v7M9 6l3-3 3 3"/></svg></button>
+      <button id="camFit" class="c3" aria-label="Show the whole board" title="Whole board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+  <div class="dock">
+    <div id="hint" aria-live="polite"></div>
+    <div class="acts"><div id="dice"></div><span id="tools" class="row"></span><button class="btn go" id="mainBtn">Roll</button></div>
+    <div id="hand"></div>
+  </div>
+  <aside id="side"><h2>Flight log</h2><div id="log"></div></aside>
+</section>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="render.js"></script>
+<script src="render3d.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

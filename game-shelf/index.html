@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#23453f">
+<title>Game Shelf</title>
+<meta name="description" content="Family board games you can play online, on one device, or against bots, with a shared score pad.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%B2%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@500;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, homey, a little playful; it's the family game closet.
+   IDEA: a walnut shelf of real game boxes under a lamp, with a pencil score pad.
+   PICTURE: the boxes themselves (screenshots of each game in play) standing on planks.
+   COLOUR and TYPE: painted wall green, walnut, lamp light, score pad paper, pencil, tomato; Lilita One, Figtree, Patrick Hand.
+   LAYOUT: shelf first; score pad beside it on wide screens, under it on phones. */
+:root{
+  --wall:#23453f; --wall2:#1b3631; --walnut:#6b4423; --walnut2:#4a2d16; --lamp:#ffd38a; --paper:#fbf6ea; --pencil:#3b3a36; --tomato:#d9453a; --ink:#f3efe4; --muted:#b9cdc6;
+  --display:'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif; --body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif; --hand:'Patrick Hand','Comic Sans MS',cursive;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--wall);color:var(--ink);font:500 16px/1.5 var(--body)}
+body{min-height:100vh;background:radial-gradient(ellipse 60% 40% at 38% 0%,rgba(255,211,138,.22),transparent 70%),repeating-linear-gradient(90deg,rgba(0,0,0,.035) 0 2px,transparent 2px 9px),var(--wall)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media (min-width:980px){.wrap{grid-template-columns:minmax(0,1fr) 340px;align-items:start}}
+header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding-top:env(safe-area-inset-top,0px)}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;color:var(--lamp);text-shadow:0 3px 0 rgba(0,0,0,.25)}
+header p{margin:2px 0 0;color:var(--muted);font-size:16px}
+.me{margin-left:auto;flex:none;max-width:46%;white-space:nowrap;display:flex;align-items:center;gap:8px;border:0;background:rgba(0,0,0,.22);border-radius:99px;padding:4px 14px 4px 4px;font-weight:700}
+.me img{width:40px;height:40px;flex:none}
+.me .in{width:9px;height:9px;border-radius:50%;background:#7bd389;box-shadow:0 0 0 2px rgba(0,0,0,.3);flex:none}
+.acct{margin:16px 0 4px;padding:14px;border-radius:12px;background:rgba(0,0,0,.18)}
+.acct [hidden]{display:none!important}
+.acct h3{margin:0 0 6px;font-size:16px;color:var(--lamp)}
+.acct p{margin:0 0 10px;font-size:14px}
+.acct .row .field{flex:1;min-width:160px}
+.acct .btn{padding:10px 16px;font-size:15px;min-height:42px}
+.acct ol{margin:0 0 10px;padding-left:20px;font-size:14px;color:var(--muted)}
+.note .yt{grid-column:1;justify-self:start;background:var(--tomato);color:#fff;font-weight:800;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;animation:pulse 1.6s ease-in-out infinite}
+.note .wait{grid-column:1;justify-self:start;font-size:12px;font-weight:700;color:#6d6a60}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.me span{overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- the shelf ---------- */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:34px 22px;padding:10px 6px 0}
+@media (min-width:700px){.shelf{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.slot{position:relative;padding-bottom:22px}
+.slot::after{content:'';position:absolute;left:-18px;right:-18px;bottom:0;height:22px;background:linear-gradient(180deg,#8a5a30,var(--walnut) 40%,var(--walnut2));border-radius:3px;box-shadow:0 10px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,220,170,.35)}
+.box{position:relative;display:block;width:100%;border:0;padding:0;background:none;text-align:left;transform-origin:50% 100%;transition:transform .25s cubic-bezier(.2,1.2,.4,1)}
+.box:hover,.box:focus-visible{transform:translateY(-8px) rotate(-1.5deg)}
+.cover{position:relative;aspect-ratio:3/4;border-radius:6px 8px 8px 6px;overflow:hidden;background:#111;box-shadow:6px 0 0 -1px rgba(0,0,0,.35),9px 2px 0 -1px var(--band),0 14px 22px rgba(0,0,0,.45)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.18),transparent 35%),linear-gradient(0deg,rgba(0,0,0,.55),transparent 45%)}
+.label{position:absolute;left:0;right:0;bottom:0;padding:10px 10px 9px;background:var(--band);color:#fff;z-index:1}
+.label b{display:block;font-family:var(--display);font-weight:400;font-size:21px;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.label span{font-size:13px;opacity:.92}
+.box.later .cover img{filter:grayscale(.75) brightness(.7)}
+.later-tag{position:absolute;top:8px;left:-6px;z-index:2;background:#3b3a36;color:#fff;font-weight:800;font-size:13px;padding:2px 10px 2px 8px;border-radius:0 99px 99px 0;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.new{position:absolute;top:8px;left:-6px;z-index:2;background:var(--tomato);color:#fff;font-weight:800;font-size:13px;padding:2px 10px 2px 8px;border-radius:0 99px 99px 0;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.soon{aspect-ratio:3/4;border:3px dashed rgba(243,239,228,.25);border-radius:8px;display:grid;place-items:center;text-align:center;color:var(--muted);padding:14px;font-weight:600}
+
+/* ---------- score pad ---------- */
+.pad{background:var(--paper);color:var(--pencil);border-radius:4px;padding:22px 20px 18px;position:relative;box-shadow:0 18px 30px rgba(0,0,0,.35);transform:rotate(.6deg);
+  background-image:linear-gradient(90deg,transparent 38px,rgba(217,69,58,.35) 38px 40px,transparent 40px),repeating-linear-gradient(180deg,transparent 0 31px,rgba(60,110,170,.22) 31px 32px);background-color:var(--paper)}
+.pad::before{content:'';position:absolute;top:-10px;left:50%;width:90px;height:22px;transform:translateX(-50%) rotate(-2deg);background:rgba(255,236,170,.75);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.pad h2{font-family:var(--hand);font-weight:400;font-size:30px;margin:0 0 6px 30px;line-height:1.05}
+.padControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px 30px}
+.padControls select{font:600 15px var(--body);color:var(--pencil);background:#fff;border:1px solid #cfc6b0;border-radius:8px;padding:6px 8px}
+.padControls label{font-size:14px;display:flex;gap:6px;align-items:center}
+.scores{width:100%;border-collapse:collapse;font-family:var(--hand);font-size:22px}
+.scores td{padding:0 4px;height:32px;vertical-align:bottom}
+.scores td:first-child{width:34px;text-align:right;color:var(--tomato)}
+.scores .n{text-align:right;white-space:nowrap;font-size:18px;color:#6d6a60}
+.tally{display:inline-flex;gap:6px;align-items:flex-end;height:22px}
+.tally svg{height:22px;width:auto;overflow:visible}
+.empty{font-family:var(--hand);font-size:21px;margin:8px 0 0 30px}
+.padNote{font-size:13px;color:#6d6a60;margin:10px 0 0 30px}
+
+/* ---------- open games: notes pinned to a cork board ---------- */
+.side{display:grid;gap:30px;align-content:start}
+.cork{border-radius:6px;padding:16px 16px 18px;background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.08) 0 2px,transparent 3px) 0 0/14px 14px,radial-gradient(circle at 70% 60%,rgba(0,0,0,.12) 0 2px,transparent 3px) 0 0/11px 11px,#b07a48;
+  box-shadow:inset 0 0 0 8px #6b4423,inset 0 0 0 10px #4a2d16,0 16px 26px rgba(0,0,0,.35);color:var(--pencil)}
+.cork h2{font-family:var(--display);font-weight:400;font-size:24px;margin:2px 6px 10px;color:#fff5e0;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.notes{display:grid;gap:12px}
+.note{position:relative;background:#fff8d8;border-radius:2px;padding:12px 12px 10px;box-shadow:0 6px 10px rgba(0,0,0,.25);transform:rotate(var(--r,-.8deg));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;animation:pin .35s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pin{from{transform:translateY(-10px) rotate(var(--r,-.8deg));opacity:0}}
+.note::before{content:'';position:absolute;top:-6px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a7a,var(--tomato) 60%,#8f2a22);box-shadow:0 2px 2px rgba(0,0,0,.35)}
+.note b{font-family:var(--hand);font-weight:400;font-size:22px;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note small{grid-column:1;font-size:13px;color:#6d6a60}
+.note .game{grid-column:1;font-weight:800;font-size:13px;color:var(--band,#333);text-transform:uppercase;letter-spacing:.04em}
+.note .btn{grid-column:2;grid-row:1/span 3;padding:9px 16px;font-size:16px}
+.cork.resume{margin-bottom:16px;background-color:#6f8a5a}
+.note .x{grid-column:2;grid-row:auto;padding:2px 8px;font-size:13px;min-height:0;background:transparent;color:#6d6a60;box-shadow:none}
+.cork .none{font-family:var(--hand);font-size:20px;color:#fff5e0;margin:4px 6px;line-height:1.25}
+
+/* ---------- sheets + play frame ---------- */
+.overlay{position:fixed;inset:0;z-index:30;background:rgba(10,20,18,.6);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(560px,100%);max-height:92vh;overflow:auto;background:var(--wall2);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:grid;grid-template-columns:minmax(0,1fr);animation:rise .3s cubic-bezier(.2,1.2,.4,1)}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+@media (min-width:600px){.sheet.game{grid-template-columns:220px minmax(0,1fr)}}
+.sheet .cv{aspect-ratio:3/4;max-height:340px;width:100%;object-fit:cover}
+.sheet .body{padding:20px}
+.sheet h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.05;margin:0 0 4px;color:var(--lamp)}
+.sheet p{margin:0 0 12px;color:var(--muted)}
+.btn{border:0;border-radius:12px;padding:13px 20px;font-weight:800;font-size:17px;background:rgba(255,255,255,.1);min-height:44px}
+.btn.play{background:var(--tomato);color:#fff;box-shadow:0 4px 0 #8f2a22}
+.btn.play:active{transform:translateY(2px);box-shadow:0 2px 0 #8f2a22}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mini{font-family:var(--hand);font-size:20px;color:var(--ink);margin-top:14px}
+.mini ol{margin:4px 0 0;padding-left:22px}
+.field{width:100%;font:700 17px var(--body);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:var(--ink)}
+.pets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.pets button{border:0;background:rgba(0,0,0,.2);border-radius:12px;padding:6px;font-size:14px;font-weight:700}
+.pets button[aria-pressed=true]{box-shadow:0 0 0 3px var(--lamp)}
+.pets img{width:56px;height:56px;display:block;margin:0 auto}
+#frame{position:fixed;inset:0;z-index:40;background:var(--wall2);display:grid;grid-template-rows:auto minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
+#frame{bottom:auto;height:100vh;height:var(--appH,100dvh)}
+#frame .view{position:relative;min-height:0;background:#000}
+#frame .bar{display:flex;align-items:center;gap:10px;padding:calc(4px + env(safe-area-inset-top,0px)) 10px 4px;background:var(--wall2)}
+#frame .bar b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--lamp)}
+#frame .bar button{border:0;background:rgba(255,255,255,.1);border-radius:9px;padding:6px 12px;font-weight:700;min-height:36px}
+#frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--paper);color:var(--pencil);font-family:var(--hand);font-size:22px;padding:8px 18px;border-radius:6px;box-shadow:0 10px 26px rgba(0,0,0,.4);animation:rise .3s}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+</style>
+<script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Game Shelf</h1><p>Pick a game. Play it online, on one device, or against bots.</p></div>
+    <button class="me" id="me" aria-label="Change your name and picture"><img alt="" id="meImg"><span id="meName"></span></button>
+  </header>
+  <main><div class="shelf" id="shelf"></div></main>
+  <div class="side">
+  <section class="cork resume" id="resume" aria-labelledby="resumeTitle" hidden>
+    <h2 id="resumeTitle">Continue playing</h2>
+    <div class="notes" id="resumeNotes"></div>
+  </section>
+  <section class="cork" id="cork" aria-labelledby="corkTitle" hidden>
+    <h2 id="corkTitle">Open games</h2>
+    <div class="notes" id="notes" aria-live="polite"></div>
+  </section>
+  <aside class="pad" aria-labelledby="padTitle">
+    <h2 id="padTitle">Score pad</h2>
+    <div class="padControls">
+      <select id="padGame" aria-label="Which game"></select>
+      <label><input type="checkbox" id="padBots"> Count games against bots</label>
+    </div>
+    <table class="scores"><tbody id="padRows"></tbody></table>
+    <p class="padNote" id="padNote"></p>
+  </aside>
+  </div>
+</div>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="games.js"></script>
+<script src="leaderboard.js"></script>
+<script src="net.js"></script>
+<script src="account.js"></script>
+<script src="games/midnight-manor/art.js"></script>
+<script>
+{
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const GAMES = window.ARCADE_GAMES || [];
+  const Board = window.ArcadeBoard;
+  const PETS = { dog: 'Biscuit', cat: 'Mittens', bunny: 'Clover', fox: 'Ember' };
+  const petImg = pet => (window.MMArt && window.MMArt.cardArt ? window.MMArt.cardArt('pet', pet, 120) : '');
+  const prof = () => { try { return Object.assign({ name: '', pet: 'dog' }, JSON.parse(localStorage.getItem('arcade:profile') || '{}')); } catch (e) { return { name: '', pet: 'dog' }; } };
+  const saveProf = p => { try { localStorage.setItem('arcade:profile', JSON.stringify(p)); localStorage.setItem('arcade:profileAt', JSON.stringify(Date.now())); } catch (e) { /* storage blocked */ } Acct.soon(); };
+  const Acct = window.GameAccount;
+
+  function renderMe() { const p = prof(); $('#meImg').src = petImg(PETS[p.pet] ? p.pet : 'dog'); $('#meName').textContent = p.name || 'Add your name'; const dot = $('#me .in'); if (Acct.session() && !dot) $('#me').insertAdjacentHTML('beforeend', '<i class="in" title="Signed in"></i>'); else if (!Acct.session() && dot) dot.remove(); }
+  $('#me').onclick = () => {
+    const p = prof();
+    const o = overlay(`<div class="sheet"><div class="body"><h2>You</h2><p>Your name and picture carry into every game on the shelf.</p>
+      <input class="field" id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" value="${esc(p.name || '')}">
+      <div class="pets">${Object.keys(PETS).map(k => `<button data-pet="${k}" aria-pressed="${p.pet === k}"><img alt="" src="${petImg(k)}">${PETS[k]}</button>`).join('')}</div>
+      <div class="row"><button class="btn play" id="saveMe">Save</button><button class="btn" data-close>Cancel</button></div>
+      <div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div></div></div>`);
+    renderAcct(o); renderAlerts(o);
+    let pet = p.pet;
+    o.querySelectorAll('[data-pet]').forEach(b => b.onclick = () => { pet = b.dataset.pet; o.querySelectorAll('[data-pet]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    o.querySelector('#saveMe').onclick = () => { saveProf(Object.assign(prof(), { name: o.querySelector('#nm').value.trim(), pet })); close(o); renderMe(); toast('Saved.'); };
+  };
+
+  // ---------- account: sign in, and turn alerts (account.js) ----------
+  function renderAcct(o) {
+    const box = o.querySelector('#acctBox'); if (!box) return;
+    if (!Acct.ready) { box.innerHTML = '<h3>Your account</h3><p>Signing in needs online play set up on this site (SETUP-ONLINE.md).</p>'; return; }
+    const s = Acct.session();
+    if (s) {
+      const last = JSON.parse(localStorage.getItem('arcade:lastSync') || '0');
+      box.innerHTML = `<h3>Signed in</h3><p>${esc(s.email || 'Your account')}. Your saved games, online games, name and picture follow you to every device you sign in on.${last ? ' Last kept in step ' + new Date(last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : ''}</p>
+        <div class="row"><button class="btn" id="syncNow">Sync now</button><button class="btn" id="setPw">Set a password</button><button class="btn" id="signOut">Sign out</button></div>
+        <div class="row" id="newPwRow" hidden style="margin-top:10px"><input class="field" id="newPw" type="password" autocomplete="new-password" placeholder="New password (6+ characters)" aria-label="New password"><button class="btn play" id="savePw">Save</button></div><p id="pwMsg" style="margin:8px 0 0"></p>`;
+      box.querySelector('#setPw').onclick = () => { box.querySelector('#newPwRow').hidden = false; box.querySelector('#newPw').focus(); };
+      box.querySelector('#savePw').onclick = async () => { const m = box.querySelector('#pwMsg'); try { await Acct.setPassword(box.querySelector('#newPw').value); m.textContent = ''; box.querySelector('#newPwRow').hidden = true; toast('Password saved.'); } catch (e) { m.textContent = e.message; } };
+      box.querySelector('#syncNow').onclick = async () => { const ok = await Acct.sync(true); toast(ok ? 'In step.' : 'Couldn\'t reach the server.'); renderAcct(o); renderResume(); };
+      box.querySelector('#signOut').onclick = async () => { await Acct.signOut(); renderMe(); renderAcct(o); toast('Signed out. Your games stay on this device.'); };
+      return;
+    }
+    const email = (() => { try { return JSON.parse(localStorage.getItem('arcade:authEmail') || '""'); } catch (e) { return ''; } })();
+    box.innerHTML = `<h3>Sign in</h3><p>Keep your saved games and online games on every device, so you can start on the computer and finish on your phone.</p>
+      <input class="field" id="em" type="email" autocomplete="username" placeholder="Your email" aria-label="Your email" value="${esc(email)}">
+      <div id="pwRow" style="margin-top:8px"><input class="field" id="pw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"></div>
+      <div class="row" style="margin-top:10px" id="pwBtns"><button class="btn play" id="doPw">Sign in</button><button class="btn" id="doNew">Create account</button></div>
+      <div class="row" id="codeRow" hidden style="margin-top:10px"><input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" aria-label="Code from the email"><button class="btn play" id="doVerify">Sign in</button></div>
+      <p style="margin:10px 0 0;font-size:14px"><a href="#" id="useCode" style="color:var(--lamp)">Forgot your password? Email me a code instead</a></p>
+      <p id="acctMsg" style="margin:8px 0 0"></p>`;
+    const msg = t => (box.querySelector('#acctMsg').textContent = t);
+    const em = () => box.querySelector('#em').value.trim(), pw = () => box.querySelector('#pw').value;
+    const okEmail = () => /^\S+@\S+\.\S+$/.test(em()) || (msg('Type your email address.'), false);
+    const done = (t) => { renderMe(); renderAcct(o); renderAlerts(o); renderResume(); toast(t || 'Signed in.'); };
+    box.querySelector('#doPw').onclick = async () => {
+      if (!okEmail()) return; if (!pw()) return msg('Type your password.');
+      msg('Signing in…'); try { await Acct.signInPassword(em(), pw()); done(); } catch (e) { msg(e.message); }
+    };
+    box.querySelector('#pw').addEventListener('keydown', e => { if (e.key === 'Enter') box.querySelector('#doPw').click(); });
+    box.querySelector('#doNew').onclick = async () => {
+      if (!okEmail()) return; if (!pw()) return msg('Pick a password (at least 6 characters), then tap Create account.');
+      msg('Making your account…');
+      try { const r = await Acct.signUp(em(), pw()); if (r === 'in') done('Account made. You\'re signed in.'); else msg('Check your email to confirm the account, then come back and sign in.'); }
+      catch (e) { msg(e.message); }
+    };
+    box.querySelector('#useCode').onclick = async e => {
+      e.preventDefault(); if (!okEmail()) return;
+      msg('Sending…');
+      try { await Acct.sendCode(em()); box.querySelector('#codeRow').hidden = false; box.querySelector('#pwRow').hidden = true; box.querySelector('#pwBtns').hidden = true; box.querySelector('#code').focus(); msg('Check your email. Type the code here (or tap the link in the email on this device). Once you\'re in, you can set a new password.'); }
+      catch (err) { msg(/rate|seconds/i.test(err.message) ? 'Wait a minute, then try again.' : 'Couldn\'t send it: ' + err.message); }
+    };
+    box.querySelector('#doVerify').onclick = async () => {
+      const code = box.querySelector('#code').value.trim(); if (!code) return msg('Type the code from the email.');
+      msg('Signing in…');
+      try { await Acct.verify(em(), code); done(); }
+      catch (e) { msg('That code didn\'t work. Check it, or send a new one.'); }
+    };
+    box.querySelector('#code').addEventListener('keydown', e => { if (e.key === 'Enter') box.querySelector('#doVerify').click(); });
+  }
+  async function renderAlerts(o) {
+    const box = o.querySelector('#alertBox'); if (!box) return;
+    const st = await Acct.alertsState();
+    const head = '<h3>Your turn alerts</h3>';
+    if (st === 'no-server') { box.innerHTML = head + '<p>Alerts need online play set up on this site.</p>'; return; }
+    if (st === 'ios-home-screen') { box.innerHTML = head + '<p>On iPhone, alerts work once the shelf is on your Home Screen:</p><ol><li>Tap the Share button in Safari.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Game Shelf from your Home Screen, sign in, and turn alerts on here.</li></ol>'; return; }
+    if (st === 'unsupported') { box.innerHTML = head + '<p>This browser can\'t show notifications. The shelf still marks games waiting on you under Continue playing.</p>'; return; }
+    if (st === 'blocked') { box.innerHTML = head + '<p>Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here.</p>'; return; }
+    box.innerHTML = head + (st === 'on'
+      ? '<p>On for this device. You get a notification when an online game has waited on you for 20 seconds.</p><div class="row"><button class="btn" id="alOff">Turn off</button><button class="btn" id="alTest">Test it</button></div>'
+      : `<p>Get a notification on this device when it's your turn in an online game.${Acct.session() ? '' : ' Sign in first so alerts follow your seats on every device.'}</p><div class="row"><button class="btn play" id="alOn">Turn on alerts</button></div>`) + '<p id="alMsg" style="margin:8px 0 0"></p>';
+    const msg = t => (box.querySelector('#alMsg').textContent = t);
+    const on = box.querySelector('#alOn'), off = box.querySelector('#alOff'), test = box.querySelector('#alTest');
+    if (on) on.onclick = async () => { msg('Turning on…'); try { await Acct.alertsOn(); renderAlerts(o); toast('Turn alerts are on.'); } catch (e) { msg(e.message); } };
+    if (off) off.onclick = async () => { await Acct.alertsOff(); renderAlerts(o); };
+    if (test) test.onclick = async () => { const r = await Acct.registration(); if (r) r.showNotification('Your turn alerts work', { body: 'This is what an alert looks like.', icon: 'icon-192.png', tag: 'test' }); };
+  }
+
+  // ---------- shelf ----------
+  function renderShelf() {
+    const box = $('#shelf'); box.innerHTML = '';
+    const fresh = g => g.added && (Date.now() - new Date(g.added).getTime()) < 14 * 864e5;
+    GAMES.slice().sort((a, b) => (!!a.soon - !!b.soon) || (b.added || '').localeCompare(a.added || '')).forEach(g => {
+      const slot = document.createElement('div'); slot.className = 'slot';
+      slot.innerHTML = `<button class="box${g.soon ? ' later' : ''}" style="--band:${g.band}" aria-label="${esc(g.name)}: ${g.soon ? 'coming soon' : esc(g.players) + ', ' + esc(g.time)}">${g.soon ? '<span class="later-tag">Coming soon</span>' : fresh(g) ? '<span class="new">New</span>' : ''}
+        <div class="cover"><img alt="" src="covers/${g.id}.jpg" loading="lazy"><div class="label"><b>${esc(g.name)}</b><span>${esc(g.players)}, ${esc(g.time)}</span></div></div></button>`;
+      slot.querySelector('.box').onclick = () => openGame(g);
+      box.appendChild(slot);
+    });
+    const soon = document.createElement('div'); soon.className = 'slot';
+    soon.innerHTML = '<div class="soon">More games are on the way.</div>';
+    box.appendChild(soon);
+  }
+
+  async function openGame(g) {
+    const o = overlay(`<div class="sheet game"><img class="cv" alt="" src="covers/${g.id}.jpg"><div class="body">
+      <h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. Play against bots, pass one device around, or share a room code.</p>
+      <div class="row"><button class="btn play" id="go">Play</button><button class="btn" data-close>Back to the shelf</button></div>
+      <div class="mini" id="mini">Checking the score pad</div></div></div>`);
+    if (g.soon) { o.querySelector('#go').remove(); o.querySelector('#mini').textContent = 'Coming soon. This one is still being finished.'; return; }
+    o.querySelector('#go').onclick = () => { close(o); play(g); };
+    const top = await Board.top(g.id, true, 5);
+    const m = o.querySelector('#mini'); if (!m) return;
+    m.innerHTML = top.length ? `Most wins<ol>${top.map(r => `<li>${esc(r.name)}: ${r.wins} of ${r.played}</li>`).join('')}</ol>` : 'Nobody has won this one yet.';
+  }
+
+  // ---------- playing a game inside the shelf ----------
+  let frame = null, current = null;
+  function play(g, query) {
+    current = g;
+    frame = document.createElement('div'); frame.id = 'frame';
+    frame.innerHTML = `<div class="bar"><button id="back">Shelf</button><b>${esc(g.name)}</b></div><div class="view"><iframe title="${esc(g.name)}" src="games/${g.id}/index.html${query || ''}" allow="clipboard-write; autoplay"></iframe></div>`;
+    document.body.appendChild(frame); document.body.style.overflow = 'hidden';
+    frame.querySelector('#back').onclick = closeFrame;
+    const ifr = frame.querySelector('iframe');
+    ifr.addEventListener('load', () => { try { const p = ifr.contentWindow.location.pathname; if (!p.includes('/games/')) closeFrame(); } catch (e) { /* other origin */ } });
+    history.replaceState(null, '', '#' + g.id);
+  }
+  function closeFrame() { if (frame) frame.remove(); frame = null; current = null; document.body.style.overflow = ''; history.replaceState(null, '', location.pathname); renderPad(); corkKey = ''; renderCork(); renderResume(); if (Acct.session()) Acct.sync(); checkTurns(); }
+
+  window.addEventListener('message', async e => {
+    if (e.origin !== location.origin) return;
+    const d = e.data; if (!d || d.type !== 'arcade:result' || !GAMES.some(g => g.id === d.game)) return;
+    const n = await Board.record(d);
+    if (n) toast(d.players.some(p => p.local && p.won) ? 'A win goes on the score pad.' : 'Game added to the score pad.');
+    renderPad();
+  });
+
+  // ---------- score pad ----------
+  const sel = $('#padGame');
+  sel.innerHTML = '<option value="">Every game</option>' + GAMES.filter(g => !g.soon).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  try { $('#padBots').checked = localStorage.getItem('arcade:padBots') !== 'off'; } catch (e) { $('#padBots').checked = true; }
+  sel.onchange = renderPad; $('#padBots').onchange = () => { try { localStorage.setItem('arcade:padBots', $('#padBots').checked ? 'on' : 'off'); } catch (e) { /* ignore */ } renderPad(); };
+  function tally(n) { // pencil tally marks, a slash through every five
+    const groups = []; for (let i = 0; i < n; i += 5) groups.push(Math.min(5, n - i));
+    if (n > 20) return `<span>${n}</span>`;
+    return groups.map(k => { const w = 4 * 7 + 6; let s = `<svg viewBox="0 0 ${w} 24" aria-hidden="true">`; for (let i = 0; i < Math.min(4, k); i++) s += `<path d="M${4 + i * 7} 3 l-1 18" stroke="#3b3a36" stroke-width="2.2" stroke-linecap="round"/>`; if (k === 5) s += '<path d="M0 17 L32 6" stroke="#d9453a" stroke-width="2.2" stroke-linecap="round"/>'; return s + '</svg>'; }).join('');
+  }
+  async function renderPad() {
+    const rows = await Board.top(sel.value || null, $('#padBots').checked, 10);
+    const tb = $('#padRows'); tb.innerHTML = '';
+    rows.forEach((r, i) => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${i + 1}.</td><td>${esc(r.name)}</td><td><span class="tally" aria-label="${r.wins} wins">${tally(+r.wins)}</span></td><td class="n">${r.wins} of ${r.played}</td>`; tb.appendChild(tr); });
+    const empty = $('#padEmpty'); if (empty) empty.remove();
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'empty'; p.id = 'padEmpty'; p.textContent = 'No scores yet. Play a game and the winner goes here.'; tb.closest('table').after(p); }
+    $('#padNote').textContent = Board.shared ? 'Scores from everyone who plays on this site.' : 'Scores from games played on this device.';
+  }
+
+  // ---------- open games (rooms waiting for players, from every game) ----------
+  const net = window.GameNet ? window.GameNet.detect() : null;
+  let corkKey = '';
+  async function renderCork() {
+    if (!net || frame || document.hidden) return;
+    const rooms = await window.GameNet.listRooms(net, null);
+    const cork = $('#cork');
+    if (rooms === null) { cork.hidden = true; return; }
+    cork.hidden = false;
+    const shown = rooms.map(r => Object.assign(r, { g: GAMES.find(g => g.prefix === r.prefix && !g.soon) })).filter(r => r.g).slice(0, 8);
+    const key = JSON.stringify(shown.map(r => [r.code, r.seats.length]));
+    if (key === corkKey) return; corkKey = key;
+    const box = $('#notes'); box.innerHTML = '';
+    if (!shown.length) { box.innerHTML = '<p class="none">Nobody is waiting right now. Make a room in any game\'s Online tab and it gets pinned here.</p>'; return; }
+    shown.forEach((r, i) => {
+      const n = document.createElement('div'); n.className = 'note'; n.style.setProperty('--r', (i % 2 ? 0.9 : -0.8) + 'deg'); n.style.setProperty('--band', r.g.band);
+      const people = r.seats.filter(s => !s.bot).length, bots = r.seats.length - people;
+      n.innerHTML = `<span class="game">${esc(r.g.name)}</span><b>${esc(r.hostName)}'s game</b><small>${people} ${people === 1 ? 'person' : 'people'}${bots ? ` and ${bots} bot${bots > 1 ? 's' : ''}` : ''} waiting</small><button class="btn play">Join</button>`;
+      n.querySelector('button').onclick = () => play(r.g, '?room=' + encodeURIComponent(r.code) + '&join=1');
+      box.appendChild(n);
+    });
+  }
+  setInterval(renderCork, 6000);
+
+  // ---------- continue playing (saved games and rooms you're in, from save.js in each game) ----------
+  const ls = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
+  const agoT = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60e3)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  function renderResume() {
+    const items = [];
+    for (const g of GAMES) {
+      if (g.soon) continue;
+      const sv = ls('arcade:save:' + g.prefix, null);
+      if (sv && sv.payload) items.push({ g, at: sv.at, yours: false, title: sv.info && sv.info.label || 'Saved game', sub: (sv.info && sv.info.detail ? sv.info.detail + ' · ' : '') + 'saved ' + agoT(sv.at), go: () => play(g, '?resume=1'), drop: () => { lsSet('arcade:save:' + g.prefix, { payload: null, at: Date.now() }); Acct.soon(); } });
+      for (const r of ls('arcade:rooms:' + g.prefix, []) || []) {
+        if (!r || !r.code || r.gone || Date.now() - r.at > 7 * 864e5) continue;
+        const t = Acct.turns.get(g.prefix + ':' + r.code) || {};
+        if (t.missing || t.over) continue;
+        items.push({ g, at: r.at, yours: !!t.yours, paused: !!t.paused, title: (r.info && r.info.label || 'Online game') + ' · ' + r.code, sub: (r.info && r.info.detail ? r.info.detail + ' · ' : '') + 'last played ' + agoT(r.at), go: () => play(g, '?room=' + encodeURIComponent(r.code) + '&join=1'), drop: () => { lsSet('arcade:rooms:' + g.prefix, (ls('arcade:rooms:' + g.prefix, []) || []).map(x => (x.code === r.code ? { code: x.code, gone: true, at: Date.now() } : x))); Acct.soon(); } });
+      }
+    }
+    items.sort((a, b) => (b.yours - a.yours) || b.at - a.at);
+    const mine = items.filter(i => i.yours).length;
+    document.title = mine ? `(${mine}) Your turn · Game Shelf` : 'Game Shelf';
+    try { if (navigator.setAppBadge) (mine ? navigator.setAppBadge(mine) : navigator.clearAppBadge()); } catch (e) { /* not supported */ }
+    if (mine > lastMine && lastMine >= 0) ding();
+    lastMine = mine;
+    const sec = $('#resume'), box = $('#resumeNotes'); sec.hidden = !items.length; box.innerHTML = '';
+    items.slice(0, 8).forEach((it, i) => {
+      const n = document.createElement('div'); n.className = 'note'; n.style.setProperty('--r', (i % 2 ? 0.7 : -0.6) + 'deg'); n.style.setProperty('--band', it.g.band);
+      n.innerHTML = `<span class="game">${esc(it.g.name)}</span>${it.yours ? '<span class="yt">Your turn</span>' : it.paused ? '<span class="wait">Paused</span>' : ''}<b>${esc(it.title)}</b><small>${esc(it.sub)}</small><button class="btn play">Continue</button><button class="btn x" aria-label="Remove from this list">remove</button>`;
+      n.querySelector('.play').onclick = it.go;
+      n.querySelector('.x').onclick = () => { it.drop(); renderResume(); };
+      box.appendChild(n);
+    });
+  }
+  let lastMine = -1;
+  function ding() { try { const A = window.AudioContext || window.webkitAudioContext; const c = ding.c || (ding.c = new A()); [660, 880].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, c.currentTime + i * 0.14); g.gain.exponentialRampToValueAtTime(0.18, c.currentTime + i * 0.14 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + i * 0.14 + 0.35); o.connect(g).connect(c.destination); o.start(c.currentTime + i * 0.14); o.stop(c.currentTime + i * 0.14 + 0.4); }); } catch (e) { /* no sound */ } }
+  async function checkTurns() { if (document.hidden && !navigator.setAppBadge) return; await Acct.checkTurns(); if (!frame) renderResume(); }
+  setInterval(checkTurns, 15000);
+  Acct.on(() => { renderMe(); if (!frame) renderResume(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (Acct.session()) Acct.sync(); checkTurns(); } });
+  document.addEventListener('visibilitychange', renderCork);
+
+  // ---------- helpers ----------
+  function overlay(html) { const o = document.createElement('div'); o.className = 'overlay'; o.innerHTML = html; o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) close(o); }); $('#overlayRoot').appendChild(o); const f = o.querySelector('button,input'); if (f) f.focus(); return o; }
+  function close(o) { o.remove(); }
+  function toast(t) { const n = document.createElement('div'); n.className = 'toast'; n.textContent = t; document.body.appendChild(n); setTimeout(() => n.remove(), 2600); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = document.querySelector('.overlay'); if (o) close(o); } });
+
+  const cameFromLink = Acct.fromLink();
+  renderMe(); renderShelf(); renderPad(); renderCork(); renderResume();
+  if (Acct.ready) { Acct.registration(); if (Acct.session()) Acct.sync().then(() => { if (cameFromLink) toast('Signed in.'); Acct.alertsRefresh(); }); checkTurns(); }
+  // deep links: index.html#rust-runners opens a game; ?play=<id>&room=CODE joins a room
+  const q = new URLSearchParams(location.search), want = q.get('play') || location.hash.slice(1);
+  const g = GAMES.find(x => x.id === want && !x.soon); if (g) play(g, q.get('room') ? '?room=' + encodeURIComponent(q.get('room')) + (q.get('join') ? '&join=1' : '') : '');
+  window.__shelf = { Board, renderPad };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,903 @@
+/* Legions of Rome: setup, online rooms, the move / battle / buy tablet, bots and the score pad report. */
+(function () {
+  'use strict';
+  const LR = window.LR, Snd = window.LRSound, Net = window.GameNet, RND = window.LRRender, ART = window.LRArt;
+  const P = LR.P, SEA = LR.SEA;
+  const GAME_ID = 'legions-of-rome';
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+  const COLOR = i => LR.COLORS[i].hex;
+  const icons = {}; const icon = (kind, color, size) => { const k = kind + color + (size || 60); return icons[k] || (icons[k] = RND.icon(kind, color, size || 60)); };
+  const SEASON_ICON = ['🌱', '☀️', '🍂', '❄️'];
+
+  const adapter = Net.detect();
+  const ME = Net.clientId(adapter.kind === 'local');
+  const S = { seq: null, mode: null, game: null, room: null, doc: null, viewer: null, sel: null, leader: null, take: null, galley: null, buy: null, roadFrom: null, retreating: false, acting: false, botT: null, overShown: false, reported: false, lastTurnKey: null, bv: null };
+  const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
+  const myName = () => (prof.name || 'Marcus').slice(0, 14);
+  if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
+
+  // ================= TITLE =================
+  $('#myName').value = prof.name || '';
+  $('#myName').addEventListener('input', e => { prof.name = e.target.value.trim(); store.set('arcade:profile', Object.assign(store.get('arcade:profile', {}), { name: prof.name })); });
+  $('#myName').addEventListener('change', () => { if (S.room && S.doc && S.doc.status === 'lobby') S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); }); });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'pass', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
+  // the rules options ("updates" to the 1984 classic)
+  const OPTS = [
+    ['weather', 'Weather', 'Seasons, storms at sea, snow and mud.'],
+    ['bigBattles', 'Big battles', 'Every unit rolls each round. Faster fights.'],
+    ['richStart', 'Rich start', '100 talents and a bigger army to begin.'],
+    ['noInflation', 'No inflation', 'Prices never double or triple.'],
+    ['arena', 'Arena battles', 'Land battles move to a battlefield: every charge, volley and rout.']
+  ];
+  // how the war ends (Andy, Nov 29): the last Caesar standing, or a war of N years scored in victory points.
+  // It replaces the old "short war" (20 rounds) switch; a saved choice of that switch becomes a 5-year war.
+  const WAR_YEARS = [0, 3, 5, 8];
+  const opts = (() => { const o3 = store.get('lr:opts3', null); if (o3) return Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, years: 5, arena: true }, o3); const o2 = store.get('lr:opts2', {}); const o = Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, arena: true }, o2); o.years = o2.roundLimit === 0 ? 0 : 5; delete o.roundLimit; return o; })();
+  const saveOpts = () => store.set('lr:opts3', opts);
+  function renderOpts() {
+    const box = $('#optPick'); box.innerHTML = '';
+    const war = el('div', 'warLen', `<span class="wl">How the war ends</span><div class="wlb">${WAR_YEARS.map(y => `<button class="btn small" data-y="${y}" aria-pressed="${opts.years === y}">${y ? y + ' years' : 'Last Caesar'}</button>`).join('')}</div><small>${opts.years ? `A war of ${opts.years} years (${opts.years * 4} rounds). Then the most <b>victory points</b> wins: land, cities, walls, roads, generals, home, triumphs. Capturing every rival Caesar still wins at once.` : 'Fight until only one Caesar is left (the classic 1984 rules).'}</small>`);
+    war.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { opts.years = +b.dataset.y; saveOpts(); renderOpts(); });
+    box.appendChild(war);
+    for (const [k, name, sub] of OPTS) {
+      const b = el('button', 'opt', `<i></i><span>${name}<small>${sub}</small></span>`); b.setAttribute('aria-pressed', !!opts[k]);
+      b.onclick = () => { opts[k] = !opts[k]; saveOpts(); renderOpts(); };
+      box.appendChild(b);
+    }
+  }
+  renderOpts();
+  let nBots = store.get('lr:bots', 3);
+  // Fast bots (menu): skip the step-by-step showing of other Caesars' marches. Off by default, remembered on this device.
+  const fastBots = () => !!store.get('lr:fastBots', false);
+  // Battle view (menu): the arena or the map. The game's "Arena battles" option sets it; each player can switch it on
+  // their own device. With Fast bots on, battles between two other Caesars stay on the map (quick).
+  const battleViewPref = () => store.get('lr:battleView', null);
+  const arenaOn = () => { const st = S.game; if (!st || !window.LRArena) return false; const pref = battleViewPref(); return pref ? pref === 'arena' : st.opts.arena === true; };
+  const arenaWanted = f => !!S.game && arenaOn() && !(fastBots() && !mine(f.att) && !mine(f.def));
+  const PK = LR.PERSONA_KEYS;
+  const shuffled = () => { const a = PK.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  let rivals = shuffled();
+  // bots get a neutral Roman name; their personality stays secret until the war ends
+  const ROMAN = ['Marcellus', 'Valerius', 'Crassus', 'Pompeius', 'Antonius', 'Lepidus', 'Tiberius', 'Galba', 'Otho', 'Vitellius', 'Aurelius', 'Varus', 'Quintus', 'Decimus', 'Livia', 'Octavia', 'Flavia', 'Cornelia'];
+  const romanNames = (k, taken) => { const pool = ROMAN.filter(n => !taken.some(t => String(t).includes(n))); const out = []; while (out.length < k && pool.length) out.push('Caesar ' + pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); return out; };
+  const botLabel = () => romanNames(1, [])[0];
+  function renderCount() {
+    const box = $('#botCount'); box.innerHTML = '';
+    for (let n = 1; n <= 5; n++) { const b = el('button', 'btn small', String(n)); b.setAttribute('aria-pressed', n === nBots); b.onclick = () => { nBots = n; store.set('lr:bots', n); renderCount(); }; box.appendChild(b); }
+    const list = $('#rivalList'); list.innerHTML = '';
+    for (let i = 0; i < nBots; i++) list.appendChild(el('div', 'seat rival', `<div class="nm">Rival Caesar ${i + 1}<small>A secret personality, picked at random. You'll find out who it was when the war ends.</small></div>`));
+  }
+  renderCount();
+  const BOT_NAMES = ['Severus', 'Aurelia', 'Decimus', 'Livia', 'Brutus', 'Octavia', 'Gaius', 'Flavia'];
+  const homesFor = n => LR.M.HOMES_BY_N[n].slice().sort((a, b) => LR.M.HOME_ORDER.indexOf(a) - LR.M.HOME_ORDER.indexOf(b));
+  const seatColor = (n, i) => LR.M.HOME_ORDER.indexOf(homesFor(Math.max(2, n))[Math.min(i, n - 1)]);
+  $('#startBots').onclick = () => { const players = [{ name: myName() }]; romanNames(nBots, [myName()]).forEach(name => players.push({ name, bot: true })); startLocal(shuffleSeats(players)); };
+  // you don't always get the same home
+  function shuffleSeats(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  // one device
+  let seats = [{ name: myName(), bot: false }, { name: 'Player 2', bot: false }];
+  function renderSeats() {
+    const box = $('#passSeats'); box.innerHTML = '';
+    seats.forEach((s, i) => {
+      const col = seatColor(seats.length, i), home = homesFor(Math.max(2, seats.length))[i];
+      const r = el('div', 'seat', `<img alt="" src="${icon('standard', col, 72)}"><div class="nm"><input value="${esc(s.name)}" maxlength="14" aria-label="Player name"><small>${esc(home || '')}</small></div><button class="btn small" data-t>${s.bot ? 'Bot' : 'Person'}</button>${seats.length > 2 ? '<button class="btn small" data-x aria-label="Remove">✕</button>' : ''}`);
+      r.style.setProperty('--c', COLOR(col));
+      r.querySelector('input').oninput = e => (s.name = e.target.value);
+      r.querySelector('[data-t]').onclick = () => { s.bot = !s.bot; if (s.bot) { s.persona = null; s.name = romanNames(1, seats.map(q => q.name))[0]; } else { s.persona = null; s.name = 'Player ' + (i + 1); } renderSeats(); };
+      const x = r.querySelector('[data-x]'); if (x) x.onclick = () => { seats.splice(i, 1); renderSeats(); };
+      box.appendChild(r);
+    });
+    $('#passAdd').disabled = seats.length >= 6;
+  }
+  $('#passAdd').onclick = () => { seats.push({ name: 'Player ' + (seats.length + 1), bot: false }); renderSeats(); };
+  $('#startPass').onclick = () => {
+    if (seats.every(s => s.bot)) return toast('At least one Caesar needs to be a person.');
+    startLocal(seats.map((s, i) => ({ name: s.name.trim() || 'Player ' + (i + 1), bot: s.bot, persona: s.persona })));
+  };
+  renderSeats();
+
+  $('#netLabel').innerHTML = adapter.petWorld ? 'Playing inside <b>Pet World</b>.' : adapter.kind === 'local' ? 'Online rooms need setup on this site. Until then, rooms only work between tabs in this browser.' : '';
+  const sndLabel = () => ($('#soundToggle').textContent = Snd.on ? 'Sound on' : 'Sound off');
+  sndLabel(); $('#soundToggle').onclick = () => { Snd.toggle(); sndLabel(); };
+  $('#rulesBtn').onclick = () => rules();
+
+  // ---- online rooms ----
+  // ---- saved games and rooms to come back to (save.js): the Continue card replaces the old "Rejoin room" button ----
+  const Saves = window.GameSave;
+  // who an online game is waiting on, for "your turn" alerts (save.js writes it into the room as doc.waitOn)
+  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase === 'over') return []; if (st.phase !== 'play') return []; const who = [st.turn].concat((st.offers || []).map(o => o.to)); return who.map(i => st.players[i]).filter(p => p && !p.bot && !p.out).map(p => p.cid); };
+  const cont = Saves.mountContinue(document.querySelector('#title .panel'), { local: s => resumeLocal(s.payload), room: code => { document.querySelector('.tabs [data-mode=online]').click(); joinRoom(code); } });
+  if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
+  const qs = new URLSearchParams(location.search).get('room');
+  if (qs) { document.querySelector('.tabs [data-mode=online]').click(); $('#joinCode').value = qs.toUpperCase(); }
+  if (adapter.petWorld) { document.querySelector('.tabs [data-mode=online]').click(); $('#createRoom').textContent = 'Start a game at home'; $('#joinCode').value = 'HOME'; }
+  $('#createRoom').onclick = async () => {
+    Snd.unlock();
+    for (let i = 0; i < 5; i++) {
+      const code = adapter.petWorld ? 'HOME' : Net.newCode();
+      const room = Net.Room(adapter, code, onDoc);
+      const ok = await room.edit(d => { if (d.rev > 0 && !(adapter.petWorld && d.status !== 'play')) return false; Object.assign(d, { code, host: ME, status: 'lobby', game: null, options: Object.assign({}, opts), seats: [{ cid: ME, name: myName(), bot: false }] }); });
+      if (ok) return enterRoom(room);
+      room.stop(); if (adapter.petWorld) return joinRoom('HOME');
+    }
+    toast('Could not reach the server. Try again in a moment.');
+  };
+  $('#joinRoom').onclick = () => joinRoom($('#joinCode').value.trim().toUpperCase());
+  $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinRoom').click(); });
+  async function joinRoom(code) {
+    Snd.unlock();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return toast('Type the 5-letter room code.');
+    const room = Net.Room(adapter, code, onDoc);
+    const doc = await room.refresh();
+    if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun.'); }
+    if (!doc.seats.some(s => s.cid === ME)) {
+      const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 6) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false }); });
+      if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
+    }
+    enterRoom(room);
+  }
+  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; store.set('lr:lastRoom', { code: room.code, at: Date.now() }); room.start(1000); onDoc(room.doc); }
+  $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 6 || d.status !== 'lobby') return false; d.seats.push({ cid: 'bot-' + d.seats.length + '-' + Math.random().toString(36).slice(2, 5), name: romanNames(1, d.seats.map(q => q.name))[0], bot: true }); });
+  $('#leaveRoom').onclick = () => leaveRoom();
+  async function leaveRoom() {
+    const room = S.room; if (!room) return;
+    await room.edit(d => { if (d.status !== 'lobby') return false; d.seats = d.seats.filter(s => s.cid !== ME); if (d.host === ME) { const h = d.seats.find(s => !s.bot); if (h) d.host = h.cid; else d.status = 'closed'; } });
+    room.stop(); S.room = null; S.doc = null; S.mode = null; store.set('lr:lastRoom', null);
+    $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden');
+  }
+  $('#copyLink').onclick = async () => { const url = location.origin + location.pathname + '?room=' + S.room.code; try { await navigator.clipboard.writeText(url); toast('Invite link copied.'); } catch (e) { toast(url); } };
+  $('#startOnline').onclick = () => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.status = 'play'; d.options = Object.assign({}, opts); d.game = LR.newGame({ players: d.seats.map(s => ({ name: s.name, bot: s.bot, cid: s.cid, persona: s.persona })), options: d.options }); });
+  function renderLobby(doc) {
+    $('#onlineStart').classList.add('hidden'); $('#lobby').classList.remove('hidden'); $('#lobbyCode').textContent = doc.code;
+    const box = $('#lobbySeats'); box.innerHTML = ''; const host = doc.host === ME, n = doc.seats.length;
+    doc.seats.forEach((s, i) => {
+      const col = seatColor(Math.max(2, n), i), home = homesFor(Math.max(2, n))[i];
+      const r = el('div', 'seat', `<img alt="" src="${icon('standard', col, 72)}"><div class="nm">${esc(s.name)}<small>${esc(home)}${s.bot ? ' · secret personality' : ''}${s.cid === doc.host ? ' · host' : ''}${s.cid === ME ? ' · you' : ''}</small></div>${s.bot && host ? '<button class="btn small" data-x aria-label="Remove bot">✕</button>' : ''}`);
+      r.style.setProperty('--c', COLOR(col));
+      const x = r.querySelector('[data-x]'); if (x) x.onclick = () => S.room.edit(d => { d.seats = d.seats.filter(q => q.cid !== s.cid); });
+      box.appendChild(r);
+    });
+    for (let i = n; i < 6; i++) box.appendChild(el('div', 'seat', '<div class="nm" style="color:var(--mut);padding:8px 0">Open seat</div>'));
+    ['startOnline', 'addBot'].forEach(id => $('#' + id).classList.toggle('hidden', !host));
+    $('#startOnline').disabled = n < 2;
+    $('#lobbyNote').textContent = host ? 'Add bots or wait for friends, then start. The rules below are yours to set.' : 'Waiting for the host to start the war.';
+  }
+  function onDoc(doc) {
+    if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
+    if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
+    if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
+    if (doc.status === 'play' && doc.game) {
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
+      if ($('#game').classList.contains('hidden')) showGame();
+      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = migrate(doc.game); onState(); }
+      if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
+      onlinePause(doc);
+    }
+  }
+  // An online pause is part of the room: every screen shows it and nobody moves until someone resumes.
+  const pausedNow = () => S.paused || (S.mode === 'online' && S.doc && !!S.doc.paused);
+  function onlinePause(doc) {
+    if (!doc.paused || doc.game.phase === 'over') { if (S.pauseShown) { S.pauseShown = false; Saves.closePause(); if (doc.game.phase !== 'over') toast('Back to the war.'); scheduleBot(); refresh(); } return; }
+    if (S.pauseShown && Saves.isPausedOpen()) return;
+    S.pauseShown = true; clearTimeout(S.botT);
+    Saves.pauseSheet({ title: doc.paused.cid === ME ? 'You paused the war' : 'Paused by ' + doc.paused.by,
+      text: 'Nobody can move until someone presses Resume. You can leave and come back later: the war waits in the room, and it shows under Continue on the start screen.',
+      resume: () => { S.room && S.room.edit(d => { if (!d.paused) return false; d.paused = null; }); },
+      quit: () => { S.pauseShown = false; leaveGame(); }, quitLabel: 'Leave for now' });
+  }
+  const saveDetail = st => `${LR.SEASONS[st.weather ? st.weather.season : 0]}, year ${Math.floor((st.round - 1) / 4) + 1}${st.opts.years ? ' of ' + st.opts.years : ''} · round ${st.round}`;
+  function pause() {
+    const st = S.game; if (!st || st.phase === 'over') return;
+    if (S.mode === 'online') { S.room && S.room.edit(d => { if (d.status !== 'play' || d.paused || !d.game || d.game.phase === 'over') return false; d.paused = { by: myName(), cid: ME, at: Date.now() }; }); return; }
+    S.paused = true; clearTimeout(S.botT); saveLocal(); Saves.flush();
+    Saves.pauseSheet({ title: 'Paused', text: 'Your war is saved on this device. Leave now and pick it up later from Continue on the start screen.',
+      resume: () => { S.paused = false; refresh(); scheduleBot(); },
+      quit: () => { S.paused = false; leaveGame(); }, quitLabel: 'Save and quit' });
+  }
+  $('#pauseBtn').onclick = () => pause();
+  function saveLocal() {
+    const st = S.game; if (S.mode !== 'local' || !st) return;
+    if (st.phase === 'over') return Saves.clearLocal();
+    const nb = st.players.filter(p => p.bot).length;
+    Saves.saveLocal({ v: 1, game: st }, { label: humans(st).length > 1 ? 'One-device war' : 'War vs ' + (nb === 1 ? 'a bot' : nb + ' bots'), detail: saveDetail(st) });
+  }
+  const migrate = st => { if (st && st.opts && st.opts.years == null) st.opts.years = st.opts.roundLimit ? Math.ceil(st.opts.roundLimit / 4) : 0; return st; };
+  function resumeLocal(p) {
+    if (!p || !p.game) return; migrate(p.game);
+    Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } S.doc = null; Saves.closePause();
+    S.mode = 'local'; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.paused = false; S.pauseShown = false; S.offerOpen = false; S.bv = null; S.retreating = false; S.viewer = null; clearSel();
+    if (R) R.setState(null); // a clean board: nothing from before replays
+    S.game = p.game; showGame(); onState(); toast('Welcome back, Caesar. Your war is just as you left it.');
+  }
+  // off the board and back to the start screen; the war stays saved (local) or on the Continue list (online)
+  function leaveGame() {
+    clearTimeout(S.botT); Saves.closePause();
+    if (S.mode === 'local' && S.game) { saveLocal(); Saves.flush(); }
+    if (S.room) { S.room.stop(); S.room = null; } S.doc = null; S.paused = false; S.offerOpen = false;
+    S.game = null; if (R) R.setState(null); showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); cont.render();
+  }
+
+  // ---- title: a legion marching home at sunset ----
+  let titleRAF = null;
+  function startTitle() {
+    const cv = $('#titleCanvas'), c = cv.getContext('2d'), t0 = performance.now();
+    const cols = LR.COLORS.map(x => x.hex);
+    function fr(now) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const t = (now - t0) / 1000;
+      const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#2a1638'); sky.addColorStop(0.45, '#b4502a'); sky.addColorStop(0.7, '#f0a650'); sky.addColorStop(0.71, '#5a3a22'); sky.addColorStop(1, '#1a0f0a');
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,220,150,.9)'; c.beginPath(); c.arc(w * 0.72, h * 0.66, Math.min(w, h) * 0.09, 0, Math.PI * 2); c.fill();
+      // hills and a temple on the skyline
+      c.fillStyle = '#3d2618'; c.beginPath(); c.moveTo(0, h * 0.71); for (let x = 0; x <= w; x += 20) c.lineTo(x, h * 0.69 - Math.sin(x / 140) * 18 - Math.sin(x / 57) * 6); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+      const tx = w * 0.22, ty = h * 0.66; c.fillStyle = '#2a170e';
+      c.fillRect(tx - 60, ty - 6, 120, 8); for (let i = 0; i < 7; i++) c.fillRect(tx - 54 + i * 18, ty - 52, 7, 46); c.fillRect(tx - 64, ty - 58, 128, 7); c.beginPath(); c.moveTo(tx - 66, ty - 58); c.lineTo(tx, ty - 84); c.lineTo(tx + 66, ty - 58); c.fill();
+      // the legion on the march
+      const gy = h * 0.86;
+      for (let i = 0; i < 14; i++) {
+        const kind = i % 7 === 0 ? 'standard' : i % 5 === 3 ? 'c' : i === 6 ? 'caesar' : 'i';
+        const x = ((t * 34 + i * 92) % (w + 300)) - 150, col = cols[(i >> 2) % cols.length];
+        const s = ART.sprite(kind, col, kind === 'standard' ? 'c' : ''), k = Math.min(1.6, h / 420) * (kind === 'caesar' ? 1.15 : 1);
+        c.save(); c.translate(x, gy + Math.abs(Math.sin(t * 6 + i)) * -2); c.drawImage(s.cv, -s.ax * k, -s.ay * k, s.w * k, s.h * k); c.restore();
+      }
+      titleRAF = requestAnimationFrame(fr);
+    }
+    cancelAnimationFrame(titleRAF); titleRAF = requestAnimationFrame(fr);
+  }
+  const stopTitle = () => cancelAnimationFrame(titleRAF);
+  startTitle();
+
+  // ================= GAME =================
+  let R = null;
+  function startLocal(players, sure) {
+    if (!sure && Saves.loadLocal()) return confirmSheet('Start a new war?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(players, true));
+    Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } S.doc = null; S.mode = 'local'; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.paused = false; S.pauseShown = false; S.offerOpen = false; S.bv = null;
+    S.game = LR.newGame({ players, options: Object.assign({}, opts) }); showGame(); onState(); saveLocal();
+  }
+  // the 3D board (render3d.js); the 2D board (render.js) if this device has no WebGL
+  const makeBoard = h => (window.LRRender3D && window.LRRender3D.Renderer($('#cv'), h)) || RND.Renderer($('#cv'), h);
+  function showGame() {
+    $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle();
+    if (!R) R = makeBoard({ onTap, hover: onHover, dragStart, dragOver, drop, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), battle: f => { S.bv = { at: f.at, sea: f.sea, att: f.att, def: f.def, shots: null, left: null }; refresh(); }, round: f => { S.bv = Object.assign(S.bv || {}, { at: f.at, sea: f.sea, att: f.att, def: f.def, shots: f.shots, left: f.left, rn: (S.bv && S.bv.rn || 0) + 1 }); Snd.dice(); renderHUD(); }, won: f => { S.bv = Object.assign(S.bv || {}, { winner: f.winner }); renderHUD(); }, weather: f => weatherBanner(f), treachery: f => { const st = S.game; banner('Treachery!', `${st.players[f.pid].name} breaks the peace with ${st.players[f.victim].name} and loses ${f.gold} talents.`, '#b8262e'); Snd.bad(); }, treaty: f => { const st = S.game; if (f.yes) banner('🕊️ Peace', `${st.players[f.from].name} and ${st.players[f.to].name} sign a treaty.`); }, inflation: f => banner(`Inflation!`, `Every price is now ${f.level === 2 ? 'doubled' : 'tripled'}.`), turn: f => turnBanner(f), eliminated: () => {},
+      fastBots, isMine: pid => !!S.game && mine(pid), arena: f => arenaWanted(f), arenaView: on => { $('#game').classList.toggle('arena', on); $('#homeBtn').textContent = on ? '🎯' : '⌂'; $('#homeBtn').title = on ? 'Reset the battle view' : 'Whole empire'; renderHUD(); }, paused: () => pausedNow(), seq: showSeq, bought: boughtBanner, over: () => {}, lost: () => { if (S.mode === 'local' && S.game) { saveLocal(); Saves.flush(); location.href = location.pathname + '?resume=1'; } else if (S.room) location.href = location.pathname + '?room=' + S.room.code + '&join=1'; else location.reload(); } });
+    else R.resize();
+    if (!R.rotate) $('#viewCtl').classList.add('flat'); // the 2D board (no WebGL) can't turn
+    const me = viewerPid(); if (me != null && S.game) R.focusProv(S.game.players[me].home);
+  }
+  function showTitle() { clearTimeout(S.botT); closeOverlay(); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); }
+  $('#zoomIn').onclick = () => R.zoom(1.3); $('#zoomOut').onclick = () => R.zoom(1 / 1.3);
+  $('#rotL').onclick = () => R.rotate && R.rotate(-Math.PI / 4); $('#rotR').onclick = () => R.rotate && R.rotate(Math.PI / 4);
+  $('#tiltBtn').onclick = () => { if (!R.tilt) return; const p = R.tilt(); toast(p < 0.8 ? 'Low view: along the ground.' : p > 1.2 ? 'Map view: straight down.' : 'Raised view.'); };
+  $('#homeBtn').onclick = () => { if (R.overview) R.overview(); else R.zoom(0.5); };
+  $('#menuBtn').onclick = () => menu();
+
+  const humans = st => st.players.filter(p => !p.bot);
+  const mine = pid => pid != null && S.game.players[pid] && (S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME);
+  const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
+  // whose eyes the screen uses: yours online; on one device, whoever's turn it is (or the last person who played)
+  function viewerPid() {
+    const st = S.game; if (!st) return null;
+    if (S.mode === 'online') { const i = st.players.findIndex(p => p.cid === ME); return i < 0 ? null : i; }
+    if (!st.players[st.turn].bot) return st.turn;
+    return S.viewer != null ? S.viewer : humans(st)[0].id;
+  }
+  const canAct = () => { const st = S.game; return st && st.phase === 'play' && mine(st.turn) && !S.acting && R && !R.busy(); };
+
+  function scheduleBot() {
+    clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play') return;
+    if (!st.players[st.turn].bot) return;
+    let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid && !q.out) || st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
+    if (!driver || pausedNow()) return;
+    S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if (R.busy()) return scheduleBot(); const a = LR.botAction(st, st.turn); if (a) commit(st.turn, a, true); }, S.mode === 'local' ? 220 : 450);
+  }
+
+  function onState() {
+    const st = S.game;
+    S.viewer = viewerPid();
+    const tk = st.gid + ':' + st.round + ':' + st.turn + ':' + st.step;
+    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle') S.retreating = false; }
+    if (st.step === 'battle' && st.battle) S.bvLive = true;
+    R.setState(st, S.viewer, uiFor(st));
+    refresh();
+    scheduleBot();
+  }
+  function clearSel() { S.sel = null; S.leader = null; S.take = null; S.galley = null; S.buy = null; S.roadFrom = null; }
+
+  // what the board should highlight right now
+  function uiFor(st) {
+    const ui = { hover: S.hover };
+    if (st.battle) ui.battleAt = st.battle.sea ? null : st.battle.at;
+    if (!canAct()) return ui;
+    if (st.step === 'move') {
+      if (S.sel != null && S.leader != null) {
+        ui.sel = S.sel;
+        ui.dests = [...LR.reach(st, S.leader, S.take).entries()].map(([to, r]) => ({ to, mode: r.mode, attack: LR.enemyHere(st, to, st.turn) || (st.own[to] !== st.turn && st.own[to] !== -1), breach: LR.breachOf(st, st.turn, { t: 'move', to }) != null }));
+      } else if (S.galley != null) ui.seaMarks = [...LR.sailReach(st, S.galley).keys()];
+    } else if (st.step === 'battle' && S.retreating) ui.marks = LR.retreatTo(st);
+    else if (st.step === 'buy') {
+      const pid = st.turn;
+      if (S.buy === 'city') ui.marks = P.filter(p => LR.isLegal(st, pid, { t: 'buy', item: 'city', at: p.id })).map(p => p.id);
+      if (S.buy === 'fort') ui.marks = P.filter(p => LR.isLegal(st, pid, { t: 'buy', item: 'fort', at: p.id })).map(p => p.id);
+      if (S.buy === 'road') ui.marks = S.roadFrom == null ? P.filter(p => st.own[p.id] === pid && st.city[p.id] && p.adj.some(q => LR.isLegal(st, pid, { t: 'road', a: p.id, b: q }))).map(p => p.id) : P[S.roadFrom].adj.filter(q => LR.isLegal(st, pid, { t: 'road', a: S.roadFrom, b: q }));
+      if (S.buy === 'road' && S.roadFrom != null) ui.sel = S.roadFrom;
+      if (S.buy === 'galley') ui.seaMarks = P[st.players[pid].home].seas.filter(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z }));
+    }
+    return ui;
+  }
+  function refresh() {
+    const st = S.game; if (!st || !R) return;
+    S.viewer = viewerPid();
+    R.setState(st, S.viewer, uiFor(st));
+    renderHUD();
+    if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
+    if (!R.busy()) checkOffers();
+  }
+
+  // ---------- victory points (a war of N years): the live scoreboard, its sheet and the final table ----------
+  const V = LR.VP, VP_ICON = { prov: '🗺️', city: '🏛️', fort: '🧱', road: '🛣️', gen: '🎖️', home: '🏠', caesar: '🦅', win: '🏆', galley: '⛵', gold: '🪙', oath: '🗡️' };
+  const VP_TEXT = { prov: `<b>${V.prov}</b> for every 5 talents of tribute a province pays (so ${V.prov * 2} for a rich 10)`, city: `<b>${V.city}</b> a city`, fort: `<b>${V.fort}</b> a walled city`, road: `<b>${V.road}</b> a road (both ends still yours)`, gen: `<b>${V.gen}</b> a general still alive`, home: `<b>${V.home}</b> if you hold your own capital`, caesar: `<b>${V.caesar}</b> for each rival Caesar you captured`, win: `<b>${V.win}</b> for every battle won (a triumph), attacking or defending`, galley: `<b>${V.galley}</b> a galley`, gold: `<b>1</b> for every ${V.gold} talents left in the treasury`, oath: `<b>${V.oath}</b> if you end the war an oathbreaker` };
+  const VP_KEYS = Object.keys(VP_TEXT);
+  function vpHelpHTML() { return `<div class="vpHelp">${VP_KEYS.map(k => `<div><span>${VP_ICON[k]}</span><b class="vk">${LR.VP_NAME[k]}</b> ${VP_TEXT[k]}</div>`).join('')}</div><p class="mut" style="margin:6px 0 0">Ties go to the bigger empire (land by tribute), then the treasury, then generals, then the Caesar later in the turn order. Capturing every rival Caesar still wins the war at once.</p>`; }
+  const shortName = p => esc(String(p.name).replace(/^Caesar\s+/, ''));
+  // categories down the side, Caesars across: fits a phone with six players
+  function pointsTable(st, rows, winner) {
+    const cols = rows.map(r => st.players[r.pid]);
+    let h = `<div class="ptWrap"><table class="ptab${cols.length <= 4 ? ' few' : ''}"><tr><th></th>${cols.map(p => `<th style="--c:${COLOR(p.color)}"${p.id === winner ? ' class="win"' : ''}><img alt="" src="${icon('standard', p.color, 40)}"><span>${shortName(p)}</span></th>`).join('')}</tr>`;
+    for (const k of VP_KEYS) { if (!rows.some(r => r.pts[k])) continue; h += `<tr><td title="${esc(LR.VP_NAME[k])}">${VP_ICON[k]} <span class="cn">${LR.VP_NAME[k]}</span></td>${rows.map(r => `<td${r.pid === winner ? ' class="win"' : ''}>${r.out ? '' : r.pts[k] || '·'}</td>`).join('')}</tr>`; }
+    h += `<tr class="tot"><td>Total</td>${rows.map(r => `<td${r.pid === winner ? ' class="win"' : ''}>${r.out ? 'out' : r.pts.total}</td>`).join('')}</tr></table></div>`;
+    return h;
+  }
+  const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+  function renderPoints(st, v) {
+    const box = $('#vpBox'), side = $('#standings'), on = !!st.opts.years;
+    box.classList.toggle('hidden', !on); side.classList.toggle('hidden', !on); if (!on) return;
+    const rows = LR.standings(st), mine = v ? rows.findIndex(r => r.pid === v.id) : -1;
+    $('#vp').innerHTML = mine >= 0 ? `${rows[mine].pts.total}<i>${ordinal(mine + 1)}</i>` : rows[0].pts.total;
+    box.title = 'Victory points: tap for the scoreboard';
+    side.innerHTML = `<h3>Standings <small>${LR.roundsLeft(st)} round${LR.roundsLeft(st) === 1 ? '' : 's'} left</small></h3>` + rows.map((r, i) => { const p = st.players[r.pid]; return `<div class="srow${r.out ? ' out' : ''}" style="--c:${COLOR(p.color)}"><b>${i + 1}</b><img alt="" src="${icon('standard', p.color, 32)}"><span>${esc(p.name)}</span><em>${r.out ? 'out' : r.pts.total}</em></div>`; }).join('');
+  }
+  function scoreSheet() {
+    const st = S.game; if (!st || !st.opts.years) return;
+    const rows = LR.standings(st), left = LR.roundsLeft(st);
+    overlay(`<div class="sheet"><h2>🏆 Victory points</h2><p>${st.phase === 'over' ? 'The war is over.' : `The war ends after round ${st.opts.roundLimit} (year ${st.opts.years}): <b>${left} round${left === 1 ? '' : 's'} left</b>, counting this one.`} The most points wins. They're counted live, so play toward them.</p>${pointsTable(st, rows, rows[0].pid)}<h3>How points are scored</h3>${vpHelpHTML()}<div class="ends"><button class="btn go" data-close>Back to the war</button></div></div>`);
+  }
+  $('#vpBox').onclick = () => scoreSheet();
+
+  // ---------- the tablet (dock) ----------
+  function renderHUD() {
+    const st = S.game; if (!st) return;
+    const v = S.viewer != null ? st.players[S.viewer] : null;
+    const season = st.weather ? st.weather.season : 0;
+    $('#season').textContent = SEASON_ICON[season];
+    const yr = Math.floor((st.round - 1) / 4) + 1, Y = st.opts.years;
+    $('#seasonLbl').textContent = innerWidth < 640 ? `Yr ${yr}${Y ? '/' + Y : ''}` : `${LR.SEASONS[season]} · Year ${yr}${Y ? ' of ' + Y : ''}${Y ? ` · ${LR.roundsLeft(st)} round${LR.roundsLeft(st) === 1 ? '' : 's'} left` : ''}`;
+    renderPoints(st, v);
+    $('#gold').innerHTML = `<span class="coin">T</span>${v ? v.gold : 0}`;
+    $('#income').textContent = `+${v ? v.income : 0}`;
+    $('#infl').textContent = st.opts.noInflation ? 'fixed' : `×${st.inflation}`;
+    $('#inflBox').classList.toggle('calm', st.opts.noInflation || st.inflation === 1);
+    const who = $('#who'); who.innerHTML = '';
+    st.players.forEach(p => {
+      const peace = v && p.id !== v.id && LR.atPeace(st, v.id, p.id), oath = LR.oathbreaker(st, p.id);
+      const c = el('button', 'chip' + (p.id === st.turn && st.phase === 'play' ? ' turn' : '') + (p.out ? ' out' : ''), `<img alt="" src="${icon('standard', p.color, 48)}"><span>${esc(p.name)}</span><small>+${p.income}${peace ? ' 🕊️' : ''}${oath ? ' 🗡️' : ''}</small>`);
+      c.style.setProperty('--c', COLOR(p.color));
+      c.title = `${p.name}: ${P[p.home].name}, ${p.income} talents a turn, ${p.gold} in the treasury${peace ? '. At peace with you.' : ''}${oath ? '. Oathbreaker!' : ''}`;
+      c.onclick = () => diplomacy(p.id);
+      who.appendChild(c);
+    });
+    // weather pills
+    const wx = $('#wxBox'); wx.innerHTML = '';
+    if (st.weather && st.opts.weather) {
+      const W = st.weather, n = k => Object.values(W.land).filter(x => x === k).length, storms = Object.keys(W.sea).length;
+      if (storms) wx.appendChild(el('span', '', `⛈️ ${storms} stormy sea${storms > 1 ? 's' : ''}: no sailing`));
+      if (n('snow')) wx.appendChild(el('span', '', `❄️ Snow in ${n('snow')} provinces`));
+      if (n('mud')) wx.appendChild(el('span', '', `🌧️ Mud in ${n('mud')} provinces`));
+      if (n('sand')) wx.appendChild(el('span', '', `🌪️ Sandstorm in ${n('sand')} provinces`));
+    }
+    if (st.opts.weather) { const k = el('span', 'wxKeyBtn', `${SEASON_ICON[st.weather ? st.weather.season : 0]} Weather key ❓`); wx.appendChild(k); }
+    for (const sp of wx.children) { sp.style.pointerEvents = 'auto'; sp.style.cursor = 'pointer'; sp.onclick = e => { e.stopPropagation(); unitKey(true); }; }
+    const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
+    const cur = st.players[st.turn], can = canAct();
+    if (st.phase === 'over') { hint.innerHTML = st.winner != null ? `<b>${esc(st.players[st.winner].name)}</b> rules Rome.` : 'The war is over.'; const b = el('button', 'btn go', 'Menu'); b.onclick = () => gameOver(); panel.appendChild(row([b])); }
+    else if (st.step === 'battle' || (S.bv && R.busy())) battlePanel(st, can);
+    else if (!can && S.seq && R.busy()) seqPanel(st, hint, panel);
+    else if (!can) hint.innerHTML = R.busy() ? '' : `${cur.bot ? '' : 'Waiting for '}<b>${esc(cur.name)}</b>${cur.bot ? ' is ' + (st.step === 'buy' ? 'spending the treasury.' : 'marching.') : '.'}`;
+    else if (st.step === 'move') movePanel(st);
+    else if (st.step === 'buy') buyPanel(st);
+    if (R.busy() && st.phase === 'play' && !mine(st.turn) && !fastBots() && !panel.querySelector('#seqSkip')) panel.appendChild(row([skipBtn()]));
+    // the chronicle (wide screens)
+    const lg = $('#log'); lg.innerHTML = '';
+    st.log.slice().reverse().slice(0, 60).forEach(l => { const d = el('div', l.big ? 'big' : '', esc(l.t)); if (l.who != null && st.players[l.who]) d.style.setProperty('--c', COLOR(st.players[l.who].color)); lg.appendChild(d); });
+  }
+  const row = (items, cls) => { const r = el('div', cls || 'acts'); items.forEach(x => r.appendChild(x)); return r; };
+  const btn = (text, cls, fn, disabled) => { const b = el('button', 'btn ' + (cls || ''), text); b.onclick = fn; if (disabled) b.disabled = true; return b; };
+
+  function movePanel(st) {
+    const pid = st.turn, hint = $('#hint'), panel = $('#panel');
+    if (S.sel != null && S.leader != null) {
+      const p = S.sel, L = st.leaders[S.leader], f = LR.fresh(st, p, pid);
+      const dests = LR.reach(st, S.leader, S.take);
+      const war = [...dests.keys()].filter(q => LR.enemyHere(st, q, pid) || (st.own[q] !== pid && st.own[q] !== -1)).length;
+      hint.innerHTML = `${L.kind === 'caesar' ? '<b>You, Caesar,</b>' : 'A <b>general</b>'} in ${P[p].name}${LR.count(S.take) ? ` leads <b>${LR.desc(S.take)}</b>` : ' rides alone'}. Tap or drag to where he marches${war ? ' (red means war)' : ''}.${L.kind === 'caesar' ? ' Careful: if your Caesar is captured, you lose.' : ''}`;
+      // leaders here
+      const ls = LR.leadersAt(st, p, pid); const lr = el('div', 'leaders');
+      ls.forEach((l, i) => { const b = el('button', '', `<img alt="" src="${icon(l.kind, st.players[pid].color, 60)}">${l.kind === 'caesar' ? 'Caesar' : 'General ' + (ls.filter(x => x.kind === 'general').indexOf(l) + 1)}${l.moved ? ' ✓' : ''}`); b.setAttribute('aria-pressed', l.id === S.leader); b.disabled = l.moved; b.onclick = () => { S.leader = l.id; S.take = legionTake(st, l); refresh(); }; lr.appendChild(b); });
+      panel.appendChild(lr);
+      // his legion, and a way to change it
+      const ar = el('div', 'steppers');
+      ar.appendChild(el('div', 'legionNote', `${['i', 'c', 'k'].filter(k => S.take[k]).map(k => `<img alt="" src="${icon(k, st.players[pid].color, 44)}">${S.take[k]}`).join(' ') || 'No troops'} · ${LR.count(S.take)}/${LR.LEGION} in this legion${LR.regiment(S.take) ? ' · <b>regiment bonus +1</b>' : ''}`));
+      ar.appendChild(btn('⚙️ Muster troops', 'small', () => musterSheet(p)));
+      panel.appendChild(ar);
+      const left = LR.canLeave(st, p, pid, S.leader, S.take), stay = LR.count(LR.units(st, p, pid)) - LR.count(S.take);
+      if (!left) hint.innerHTML += ` <b>${stay} troop${stay > 1 ? 's' : ''} stay behind with no leader: they can't march and fight at −1 until a leader comes.</b>`;
+      panel.appendChild(row([btn('Back', 'small', () => { clearSel(); refresh(); }), el('span', 'grow'), btn('Done marching', 'war', endMove)]));
+      return;
+    }
+    if (S.galley != null) {
+      hint.innerHTML = 'Your <b>galley</b> can sail up to two seas. Tap a ringed sea. (Storms close a sea.)';
+      panel.appendChild(row([btn('Back', 'small', () => { clearSel(); refresh(); }), el('span', 'grow'), btn('Done marching', 'war', endMove)]));
+      return;
+    }
+    const ready = st.leaders.filter(l => l.alive && l.pid === pid && !l.moved && (LR.count(LR.fresh(st, l.loc, pid)) || l.kind === 'general'));
+    const gal = st.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
+    hint.innerHTML = `<b>March.</b> Tap a province with your legions${gal ? ', or a sea with your galley' : ''}. Tap a camp to muster its troops, or drag a camp to march. Infantry and catapults march 1 province, cavalry 2; along your roads, any distance.`;
+    const jump = btn(`Next legion (${ready.length})`, 'small', () => { const l = ready[0]; if (!l) return; selectProvince(st, l.loc); R.focusProv(l.loc); }, !ready.length);
+    panel.appendChild(row([jump, btn('🕊️ Diplomacy', 'small', () => diplomacy()), el('span', 'grow'), btn('Done marching', 'war', endMove)]));
+  }
+  function endMove() {
+    const st = S.game;
+    const idle = st.leaders.some(l => l.alive && l.pid === st.turn && !l.moved && LR.count(LR.fresh(st, l.loc, st.turn)) && l.kind === 'general' && P[l.loc].adj.some(q => st.own[q] !== st.turn));
+    const go = () => { clearSel(); commit(st.turn, { t: 'endMove' }); };
+    if (idle && !S.warnedIdle) { S.warnedIdle = true; confirmSheet('Finish marching?', 'Some legions on your borders haven\'t moved yet. Battles start next, then tribute and buying.', 'Finish', go); } else go();
+  }
+  // the legion a leader marches with: his own army, or (if nobody here has one yet) the free troops, as before
+  function legionTake(st, L) {
+    if (L.u && LR.count(L.u)) return { i: L.u.i, c: L.u.c, k: L.u.k };
+    const here = LR.leadersAt(st, L.loc, L.pid);
+    if (here.some(l => !l.moved && l.u && LR.count(l.u))) return { i: 0, c: 0, k: 0 };
+    if (L.kind === 'caesar' && here.some(l => l.kind === 'general' && !l.moved)) return { i: 0, c: 0, k: 0 };
+    const f = LR.fresh(st, L.loc, L.pid), pl = LR.pool(st, L.loc, L.pid);
+    return LR.capLegion({ i: Math.min(f.i, pl.i), c: Math.min(f.c, pl.c), k: Math.min(f.k, pl.k) });
+  }
+  function pickLeader(st, p, pid) {
+    const ls = LR.leadersAt(st, p, pid).filter(l => !l.moved); if (!ls.length) return null;
+    const cur = ls.find(l => l.id === S.leader); if (cur) return cur;
+    return ls.find(l => l.kind === 'general' && LR.count(l.u || {})) || ls.find(l => LR.count(l.u || {})) || ls.find(l => l.kind === 'general') || ls[0];
+  }
+  function selectProvince(st, p) {
+    const pid = st.turn, ls = LR.leadersAt(st, p, pid).filter(l => !l.moved);
+    if (!ls.length) return false;
+    const L = pickLeader(st, p, pid);
+    S.sel = p; S.leader = L.id; S.take = legionTake(st, L); S.galley = null;
+    Snd.click(); refresh(); return true;
+  }
+
+  function battlePanel(st, can) {
+    const hint = $('#hint'), panel = $('#panel'), b = st.battle, bv = S.bv || (b ? { at: b.at, sea: b.sea, att: b.att, def: b.def } : null);
+    if (!bv) { hint.innerHTML = ''; return; }
+    const where = bv.sea ? SEA[bv.at].name : P[bv.at].name;
+    const A = st.players[bv.att], D = st.players[bv.def];
+    hint.innerHTML = `⚔️ <b>Battle ${bv.sea ? 'at sea in ' : 'for '}${where}</b>${bv.winner != null ? `: ${esc(st.players[bv.winner].name)} wins!` : ''}`;
+    const side = (who, pl) => {
+      const left = bv.left ? bv.left[who] : (bv.sea ? { g: LR.galleysAt(st, bv.at, pl.id).length } : LR.units(st, bv.at, pl.id));
+      const div = el('div', 'side'); div.style.setProperty('--c', COLOR(pl.color));
+      div.appendChild(el('h4', '', esc(pl.name.replace(' (bot)', '')) + (who === 'att' ? ' attacks' : ' defends')));
+      const u = el('div', 'u');
+      if (bv.sea) u.innerHTML = `<span>⛵ ${left.g || 0}</span>`;
+      else for (const k of ['i', 'c', 'k']) if (left[k]) u.appendChild(el('span', '', `<img alt="" src="${icon(k, pl.color, 50)}">${left[k]}`));
+      if (!u.children.length && !bv.sea) u.innerHTML = '<span>none left</span>';
+      div.appendChild(u);
+      const dice = el('div', 'dice');
+      if (bv.shots) for (const s of bv.shots.filter(x => x.who === who)) { const d = el('div', 'die roll' + (s.hit ? ' hit' : '') + (s.roll === 0 ? ' auto' : ''), s.roll === 0 ? '✓' : String(s.roll)); d.title = `Needs ${s.need}+ to hit ${({ i: 'infantry', c: 'cavalry', k: 'a catapult', g: 'a galley' })[s.kind]}`; dice.appendChild(d); }
+      div.appendChild(dice);
+      if (!bv.sea && st.battle) { const adv = LR.advantage(st, st.battle)[who], uu = LR.units(st, bv.at, pl.id); if (adv) div.appendChild(el('small', '', `+${adv} advantage (${[uu.k && 'catapults', LR.regiment(uu) && 'regiment bonus', who === 'def' && st.fort[bv.at] && 'walls', LR.unled(st, bv.at, (who === 'att' ? st.players[bv.def] : st.players[bv.att]).id) && 'enemy has no leader'].filter(Boolean).join(', ') || 'oathbreaker'})`)); else if (LR.regiment(uu)) div.appendChild(el('small', '', 'Regiment bonus +1 (cancelled out)')); }
+      if (!bv.sea && st.weather && st.weather.land[bv.at] === 'snow' && who === 'att') div.appendChild(el('small', '', '❄️ attacking in snow: −1'));
+      return div;
+    };
+    const box = el('div', 'battle'); box.appendChild(side('att', A)); box.appendChild(el('div', 'mid', 'vs')); box.appendChild(side('def', D));
+    panel.appendChild(box);
+    if (can && st.battle && st.battle.att === st.turn) {
+      if (S.retreating && R.arena && R.arena()) { hint.innerHTML += ' Fall back to:'; panel.appendChild(row(LR.retreatTo(st).map(q => btn('↩ ' + P[q].name, '', () => { S.retreating = false; commit(st.turn, { t: 'retreat', to: q }); })).concat([btn('Cancel', 'small', () => { S.retreating = false; refresh(); })]))); return; }
+      if (S.retreating) { hint.innerHTML += ' Tap a highlighted province to fall back.'; panel.appendChild(row([btn('Cancel', 'small', () => { S.retreating = false; refresh(); })])); return; }
+      const to = LR.retreatTo(st);
+      panel.appendChild(row([btn('Fight a round', '', () => commit(st.turn, { t: 'fight', all: false })), btn('Fight to the end', 'war', () => commit(st.turn, { t: 'fight', all: true })), el('span', 'grow'), btn('Retreat', 'small', () => { if (to.length === 1) commit(st.turn, { t: 'retreat', to: to[0] }); else { S.retreating = true; refresh(); } }, !(st.battle.fired && to.length) || st.battle.sea)]));
+    } else if (!R.busy() && st.step !== 'battle') S.bv = null;
+  }
+
+  // Andy (Nov 29): "a key on the units": what each thing in the shop does, as a one-line tag on its button and a full key
+  const UNIT_TAG = { i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', road: 'fast travel' };
+  function unitKey(weatherFirst) {
+    const st = S.game, me = st && st.players[st.turn], col = me ? me.color : LR.COLORS[1].hex;
+    const pr = k => { try { return st ? LR.price(st, k) + ' T' : ''; } catch (e) { return ''; } };
+    const row2 = (key, kind, name, what) => `<div class="keyRow"><img alt="" src="${icon(kind, col, 60)}"><div><b>${name}</b> <span class="kp">${key === 'road' ? 'free' : pr(key)}</span><br>${what}</div></div>`;
+    overlay(`<div class="sheet"><h2>Key: units and weather</h2>
+      <h3>Troops (they march only with a Caesar or general, up to 7 in a legion)</h3>
+      ${row2('i', 'i', 'Infantry', 'The cheap backbone of a legion. Moves 1 province. Enemies hit it on a <b>4+</b>, so it dies first. Buy lots to soak up hits.')}
+      ${row2('c', 'c', 'Cavalry', 'Harder to hit: enemies need a <b>5+</b>. A legion of only cavalry moves <b>2</b> provinces, great for grabbing empty land and raids.')}
+      ${row2('k', 'k', 'Catapult', 'Every catapult gives <b>+1 to all your rolls</b> in a battle. Hardest to hit (<b>6+</b>), but slow (moves 1) and pricey. One or two makes a big difference.')}
+      <div class="keyNote"><b>Combined arms:</b> a legion with infantry, cavalry <i>and</i> a catapult gets the <b>regiment bonus</b>, another +1 to every roll. Bonuses on both sides cancel out; only the difference counts.</div>
+      <h3>Ships and buildings</h3>
+      ${row2('galley', 'galleyIcon', 'Galley', 'Launched next to your home. Ferries a whole legion across up to 2 seas to any coast. Galleys fight other galleys (hit on a <b>3+</b>), and storms close a sea.')}
+      ${row2('city', 'city', 'City', 'Founded in a province you hold. Pays <b>+5 tribute</b> every turn, so it pays for itself in 6 turns. Cities can be joined by roads.')}
+      ${row2('fort', 'fort', 'Walls', 'Walls a city of yours. Its defenders get <b>+1</b> in battle, and troops inside your own walls don\'t need a leader to fight at full strength.')}
+      ${row2('road', 'roadIcon', 'Road', 'Free. Joins two neighbouring cities of yours. A legion in a city can march any distance along your roads in one move.')}
+      ${weatherKeyHTML()}
+      <h3 id="vpKey">Victory points${st && !st.opts.years ? ' (this war is to the last Caesar)' : ''}</h3><p>In a war of N years the most points at the end wins:</p>${vpHelpHTML()}
+      <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    if (weatherFirst) { const h = document.querySelector('#overlayRoot .overlay:last-child #wxKey'); if (h) h.scrollIntoView({ block: 'start' }); }
+  }
+  // Andy (Nov 29): "and a key for weather effects"
+  function weatherKeyHTML() {
+    const st = S.game, on = !st || st.opts.weather;
+    const w = (ic, name, when, what) => `<div class="keyRow"><span class="kic">${ic}</span><div><b>${name}</b> <span class="kp">${when}</span><br>${what}</div></div>`;
+    return `<h3 id="wxKey">Weather${on ? '' : ' (switched off in this game)'}</h3><p>Every round is a season: 🌱 spring, ☀️ summer, 🍂 autumn, ❄️ winter. The weather changes each round, and the pills at the top right of the map show what's out there now. Tap a province or sea to see its weather.</p>
+      ${w('⛈️', 'Storm', 'at sea, any season (most in winter)', '<b>No sailing</b> into, out of or through that sea this season. Galleys there stay put, so a legion can be stuck on the wrong shore.')}
+      ${w('❄️', 'Snow', 'winter, mountains and the north', 'A march <b>stops</b> when it enters, and a march that starts there goes only <b>1</b> province. Attackers fighting in snow roll at <b>−1</b>.')}
+      ${w('🌧️', 'Mud', 'spring and autumn, anywhere but the desert', 'A march <b>stops</b> when it enters, and a march that starts there goes only <b>1</b> province. Roads are no help.')}
+      ${w('🌪️', 'Sandstorm', 'summer, in the desert (Egypt to Mesopotamia)', 'A march <b>stops</b> when it enters, and a march that starts there goes only <b>1</b> province.')}
+      <div class="keyNote"><b>Tip:</b> winter is a bad time to attack over the Alps; summer is a bad time to cross the desert.</div>`;
+  }
+  function buyPanel(st) {
+    const pid = st.turn, me = st.players[pid], hint = $('#hint'), panel = $('#panel');
+    if (!S.buy) hint.innerHTML = `<b>Spend your treasury</b>: ${me.gold} talents. New legions muster in ${P[me.home].name}.${st.inflation > 1 && !st.opts.noInflation ? ` Prices are ×${st.inflation} (inflation).` : ''}`;
+    else hint.innerHTML = { city: 'Tap one of your provinces to found a city (+5 tribute).', fort: 'Tap one of your cities to wall it (+1 in its defence).', road: S.roadFrom == null ? 'Roads are free. Tap one of your cities to start a road.' : 'Tap a neighbouring city of yours to join them.', galley: 'Tap a ringed sea to launch the galley.' }[S.buy];
+    const shop = el('div', 'shop');
+    const item = (key, name, kind) => {
+      const cost = key === 'road' ? 0 : LR.price(st, key);
+      const ok = key === 'road' ? P.some(p => p.adj.some(q => LR.isLegal(st, pid, { t: 'road', a: p.id, b: q }))) : me.gold >= cost && (key === 'i' || key === 'c' || key === 'k' ? LR.isLegal(st, pid, { t: 'buy', item: key }) : key === 'galley' ? P[me.home].seas.some(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z })) : P.some(p => LR.isLegal(st, pid, { t: 'buy', item: key, at: p.id })));
+      const b = el('button', '', `<img alt="" src="${icon(kind, me.color, 60)}">${name}<span class="t">${UNIT_TAG[key]}</span><span class="p">${cost ? cost + ' T' : 'free'}</span>`);
+      b.disabled = !ok; b.setAttribute('aria-pressed', S.buy === key);
+      b.onclick = () => {
+        Snd.click();
+        if (key === 'i' || key === 'c' || key === 'k') return commit(pid, { t: 'buy', item: key });
+        if (key === 'galley') { const zs = P[me.home].seas.filter(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z })); if (zs.length === 1) return commit(pid, { t: 'buy', item: 'galley', at: zs[0] }); }
+        S.buy = S.buy === key ? null : key; S.roadFrom = null; refresh();
+      };
+      shop.appendChild(b);
+    };
+    item('i', 'Infantry', 'i'); item('c', 'Cavalry', 'c'); item('k', 'Catapult', 'k'); item('galley', 'Galley', 'galleyIcon');
+    item('city', 'City', 'city'); item('fort', 'Walls', 'fort'); item('road', 'Road', 'roadIcon');
+    panel.appendChild(shop);
+    panel.appendChild(row([S.buy ? btn('Cancel', 'small', () => { S.buy = null; S.roadFrom = null; refresh(); }) : btn('🕊️ Diplomacy', 'small', () => diplomacy()), btn('❓ Key', 'small', () => unitKey()), el('span', 'grow'), btn('End turn', 'go', () => { clearSel(); commit(pid, { t: 'endTurn' }); })]));
+  }
+
+  function onTap(h) {
+    Snd.unlock();
+    if (S.seq && R && R.busy() && R.skip) { R.skip(false); return; } // a tap on the map skips one step of someone else's move
+    if (cardSticky) { hideCard(); if (!canAct()) return; }
+    const st = S.game; if (!st || !h) return;
+    if (h.kind === 'sign' && h.pid != null && h.pid === S.viewer && mine(h.pid)) return musterSheet(h.id);
+    if (h.kind === 'sign') h = Object.assign({}, h, { kind: 'prov' });
+    if (!canAct()) return describe(h);
+    const pid = st.turn;
+    if (st.step === 'move') {
+      if (h.kind === 'prov') {
+        if (S.sel != null && S.leader != null && h.id !== S.sel && tryMarch(st, h.id)) return;
+        if (h.pid === pid) return musterSheet(h.id);
+        if (h.id === S.sel) { clearSel(); return refresh(); }
+        if (selectProvince(st, h.id)) return;
+        clearSel(); refresh(); return describe(h);
+      }
+      if (h.kind === 'sea') {
+        if (S.galley != null && LR.sailReach(st, S.galley).has(h.id)) { const a = { t: 'sail', galley: S.galley, to: h.id }; const v2 = LR.breachOf(st, pid, a); const go = () => { clearSel(); commit(pid, a); }; return v2 == null ? go() : treacherySheet(v2, go); }
+        const g = st.galleys.find(x => x.alive && x.pid === pid && !x.moved && x.sea === h.id);
+        if (g) { clearSel(); S.galley = g.id; Snd.click(); return refresh(); }
+        return describe(h);
+      }
+    }
+    if (st.step === 'battle' && S.retreating && h.kind === 'prov' && LR.retreatTo(st).includes(h.id)) { S.retreating = false; return commit(pid, { t: 'retreat', to: h.id }); }
+    if (st.step === 'buy' && S.buy) {
+      if ((S.buy === 'city' || S.buy === 'fort') && h.kind === 'prov') { const a = { t: 'buy', item: S.buy, at: h.id }; if (LR.isLegal(st, pid, a)) { S.buy = null; return commit(pid, a); } return toast(LR.check(st, pid, a)); }
+      if (S.buy === 'galley' && h.kind === 'sea') { const a = { t: 'buy', item: 'galley', at: h.id }; if (LR.isLegal(st, pid, a)) { S.buy = null; return commit(pid, a); } return toast(LR.check(st, pid, a)); }
+      if (S.buy === 'road' && h.kind === 'prov') {
+        if (S.roadFrom == null) { if (st.own[h.id] === pid && st.city[h.id]) { S.roadFrom = h.id; return refresh(); } return toast('Start the road at one of your cities.'); }
+        const a = { t: 'road', a: S.roadFrom, b: h.id }; if (LR.isLegal(st, pid, a)) { S.buy = null; S.roadFrom = null; return commit(pid, a); }
+        return toast(LR.check(st, pid, a));
+      }
+    }
+    describe(h);
+  }
+  // march the selected leader (and his legion) to province q; false if he can't get there
+  function tryMarch(st, q) {
+    const pid = st.turn, r = LR.reach(st, S.leader, S.take).get(q);
+    if (!r) return false;
+    const act = { t: 'move', leader: S.leader, i: S.take.i, c: S.take.c, k: S.take.k, to: q };
+    const err = LR.check(st, pid, act); if (err) { toast(err); return true; }
+    const foe = LR.presentPids(st, q).find(x => x !== pid);
+    const go0 = () => { clearSel(); commit(pid, act); };
+    const victim = LR.breachOf(st, pid, act);
+    const go = victim == null ? go0 : () => treacherySheet(victim, go0);
+    if (st.leaders[S.leader].kind === 'caesar' && foe != null) confirmSheet('Send Caesar into battle?', 'If this battle is lost, your Caesar is captured and you are out of the war.', 'Into battle', go);
+    else go();
+    return true;
+  }
+  // ---------- drag a camp to march ----------
+  function dragStart(h) {
+    const st = S.game; if (!st || !canAct() || st.step !== 'move' || h.pid !== st.turn || S.acting) return null;
+    const L = pickLeader(st, h.id, st.turn); if (!L) { toast('Every leader here has already marched.'); return null; }
+    S.sel = h.id; S.leader = L.id; S.take = legionTake(st, L); S.galley = null; hideCard(); Snd.click(); refresh();
+    return { kind: L.kind, color: st.players[st.turn].color, n: LR.count(S.take) };
+  }
+  function dragOver(h) { const st = S.game; if (!st) return; S.hover = h && h.kind === 'prov' ? h.id : null; R.setState(st, S.viewer, uiFor(st)); }
+  function drop(h) {
+    const st = S.game; S.hover = null;
+    if (!st || !h || h.kind !== 'prov' || h.id === S.sel || S.leader == null) return refresh();
+    if (!tryMarch(st, h.id)) { toast(`That legion can't reach ${P[h.id].name} this turn.`); Snd.bad(); refresh(); }
+  }
+
+  // ---------- the muster: who marches with whom ----------
+  function musterSheet(p) {
+    const st = S.game, pid = S.viewer; if (!st || pid == null || !mine(pid)) return;
+    const edit = canAct() && st.turn === pid && st.step === 'move';
+    const ls = LR.leadersAt(st, p, pid).sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || a.id - b.id);
+    const tot = LR.units(st, p, pid), fr = LR.fresh(st, p, pid), col = st.players[pid].color;
+    const d = {}; ls.forEach(l => (d[l.id] = { i: (l.u || {}).i | 0, c: (l.u || {}).c | 0, k: (l.u || {}).k | 0 }));
+    const TYP = [['i', 'Infantry'], ['c', 'Cavalry'], ['k', 'Catapults']].filter(([k]) => tot[k] || ls.some(l => d[l.id][k]));
+    const gname = l => l.kind === 'caesar' ? 'Caesar' : 'General ' + (ls.filter(x => x.kind === 'general').indexOf(l) + 1);
+    const freeOf = () => { const f = { i: tot.i, c: tot.c, k: tot.k }; ls.forEach(l => ['i', 'c', 'k'].forEach(k => (f[k] -= d[l.id][k]))); return f; };
+    const readyOf = k => ls.filter(l => !l.moved).reduce((s, l) => s + d[l.id][k], 0);
+    const o = overlay(`<div class="sheet muster"><h2>🪧 Camp at ${esc(P[p].name)}</h2><div id="mbody"></div><div class="ends" id="mends"></div></div>`);
+    const body = o.querySelector('#mbody');
+    function draw() {
+      const f = freeOf(), nf = LR.count(f);
+      let h = `<div class="mpool"><div class="mhead">Unattached troops <b>${nf}</b></div><div class="mu">${TYP.map(([k, nm]) => `<span><img alt="${nm}" title="${nm}" src="${icon(k, col, 44)}">${f[k]}</span>`).join('') || '<span class="mut">none</span>'}</div>`;
+      h += `<div class="mut">${nf ? `They hold ${esc(P[p].name)} but can't march until a leader takes them${ls.length ? '' : ', and with no leader here they fight at −1'}.` : 'Every soldier here marches with a leader.'}</div></div>`;
+      if (!ls.length) h += '<div class="mut">No leader in this camp. March a general here to lead them.</div>';
+      for (const l of ls) {
+        const u = d[l.id], n = LR.count(u), lock = !edit || l.moved;
+        h += `<div class="mleader${l.moved ? ' done' : ''}"><div class="mhead"><img alt="" src="${icon(l.kind, col, 44)}">${gname(l)}${l.moved ? ' <small>✓ marched</small>' : ''}<span class="grow"></span><b class="${n >= LR.LEGION ? 'full' : ''}">${n}/${LR.LEGION}</b>${LR.regiment(u) ? ' <span class="bonusTag">⚔️ +1</span>' : ''}</div><div class="msteps">`;
+        for (const [k, nm] of TYP) h += `<div class="ms"><img alt="${nm}" title="${nm}" src="${icon(k, col, 44)}"><button data-l="${l.id}" data-k="${k}" data-d="-1" aria-label="Fewer ${nm}" ${lock || !u[k] ? 'disabled' : ''}>−</button><b>${u[k]}</b><button data-l="${l.id}" data-k="${k}" data-d="1" aria-label="More ${nm}" ${lock || !f[k] || n >= LR.LEGION ? 'disabled' : ''}>+</button></div>`;
+        h += `</div>${edit && !l.moved ? `<div class="mact"><button class="btn small" data-fill="${l.id}">Fill up</button><button class="btn small go" data-march="${l.id}">March ▸</button></div>` : ''}</div>`;
+      }
+      body.innerHTML = h;
+    }
+    body.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.k) {
+        const u = d[b.dataset.l], k = b.dataset.k, dd = +b.dataset.d;
+        if (dd > 0) {
+          if (readyOf(k) >= fr[k]) return toast('Those troops marched this turn; they can join a leader next turn.');
+          if (LR.count(u) >= LR.LEGION) return toast(`A legion is at most ${LR.LEGION} units. Give the rest to another general.`);
+        }
+        u[k] = Math.max(0, u[k] + dd); Snd.click(); return draw();
+      }
+      if (b.dataset.fill) { const u = d[b.dataset.fill], f = freeOf(); for (const k of ['k', 'c', 'i']) while (f[k] > 0 && LR.count(u) < LR.LEGION && readyOf(k) < fr[k]) { u[k]++; f[k]--; } Snd.click(); return draw(); }
+      if (b.dataset.march) { const id = +b.dataset.march; if (!(await save())) return; const s2 = S.game, L = s2.leaders[id]; closeOverlay(o); S.sel = p; S.leader = id; S.take = legionTake(s2, L); S.galley = null; refresh(); R.focusProv(p); toast('Tap or drag to where he marches.'); }
+    });
+    async function save() {
+      const armies = {}; let changed = false;
+      for (const l of ls) if (!l.moved) { const u0 = l.u || {}, u = d[l.id]; armies[l.id] = u; if ((u0.i | 0) !== u.i || (u0.c | 0) !== u.c || (u0.k | 0) !== u.k) changed = true; }
+      if (!changed) return true;
+      const act = { t: 'muster', at: p, armies }, err = LR.check(S.game, pid, act);
+      if (err) { toast(err); return false; }
+      await commit(pid, act); return true;
+    }
+    const ends = o.querySelector('#mends');
+    if (edit && ls.some(l => !l.moved)) { ends.appendChild(btn('Cancel', '', () => closeOverlay(o))); ends.appendChild(btn('Save armies', 'go', async () => { if (await save()) { closeOverlay(o); refresh(); } })); }
+    else ends.appendChild(btn('Close', '', () => closeOverlay(o)));
+    draw();
+  }
+  function describe(h) {
+    const st = S.game;
+    if (h && h.sx != null) return showCard(h, h.sx, h.sy, true);
+    if (h.kind === 'sea') { const z = SEA[h.id]; const g = {}; LR.galleysAt(st, h.id).forEach(x => (g[x.pid] = (g[x.pid] || 0) + 1)); const w = st.weather && st.weather.sea[h.id]; return toast(`${z.name}${w ? ' ⛈️ storm: no sailing this season' : ''}${Object.keys(g).length ? ': ' + Object.entries(g).map(([p, n]) => `${st.players[p].name} ${n} galle${n > 1 ? 'ys' : 'y'}`).join(', ') : ''}.`); }
+    const p = P[h.id], o = st.own[h.id];
+    const parts = [`${p.name} (${p.value} talents${st.city[h.id] ? ', a ' + (st.fort[h.id] ? 'walled ' : '') + 'city' : ''})`, o >= 0 ? `held by ${st.players[o].name}` : 'unclaimed'];
+    for (const q of LR.presentPids(st, h.id)) { const u = LR.units(st, h.id, q), ls = LR.leadersAt(st, h.id, q); parts.push(`${st.players[q].name}: ${LR.desc(u)}${ls.length ? `, ${ls.some(l => l.kind === 'caesar') ? 'Caesar' : ''}${ls.filter(l => l.kind === 'general').length ? (ls.some(l => l.kind === 'caesar') ? ' and ' : '') + ls.filter(l => l.kind === 'general').length + ' general' + (ls.filter(l => l.kind === 'general').length > 1 ? 's' : '') : ''}` : ''}`); }
+    const w = st.weather && st.weather.land[h.id]; if (w) parts.push(`${LR.WEATHER[w]}: marches into it stop there`);
+    toast(parts.join('. ') + '.');
+  }
+
+  async function commit(pid, act, isBot) {
+    if (S.acting && !isBot) return; const st = S.game; if (!st) return;
+    if (pausedNow()) { if (!isBot) toast('The war is paused.'); return; }
+    const err = LR.check(st, pid, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
+    if (S.mode === 'local') { S.game = LR.apply(st, pid, act); saveLocal(); return onState(); }
+    S.acting = !isBot; const v = st.v, gid = st.gid;
+    try {
+      const ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || d.game.v !== v || LR.check(d.game, pid, act)) return false; d.game = LR.apply(d.game, pid, act); });
+      if (!ok && !isBot) toast('That didn\'t go through. Try again.');
+    } finally { S.acting = false; refresh(); }
+  }
+
+  // ---------- the card: what is in a province or sea ----------
+  function cardFor(h) {
+    const st = S.game; if (!st || !h) return '';
+    if (h.kind === 'sign') h = Object.assign({}, h, { kind: 'prov' });
+    const me = S.viewer, nm = pid => pid === me && mine(pid) ? 'You' : esc(st.players[pid].name);
+    if (h.kind === 'sea') {
+      const z = SEA[h.id], g = {}; LR.galleysAt(st, h.id).forEach(x => (g[x.pid] = (g[x.pid] || 0) + 1));
+      const storm = st.weather && st.weather.sea[h.id];
+      return `<h4>${esc(z.name)}</h4>${storm ? '<div class="wx">⛈️ Storm: no sailing in or through it this season</div>' : ''}${Object.keys(g).length ? Object.entries(g).map(([p, n]) => `<div class="who" style="--c:${COLOR(st.players[p].color)}">${nm(+p)}: ${n} galle${n > 1 ? 'ys' : 'y'}</div>`).join('') : '<div class="mut">Open water.</div>'}`;
+    }
+    const p = P[h.id], o = st.own[h.id], w = st.weather && st.weather.land[h.id];
+    let html = `<h4>${esc(p.name)} <span class="v">${p.value}</span></h4>`;
+    html += `<div class="mut">${o >= 0 ? `Held by <b style="color:${COLOR(st.players[o].color)}">${nm(o)}</b>` : 'Unclaimed'}${st.city[h.id] ? ` · ${st.fort[h.id] ? 'walled city (+1 defending)' : 'city (+5 tribute)'}` : ''}${p.home ? ' · a capital' : ''}</div>`;
+    if (w) html += `<div class="wx">${{ snow: '❄️ Snow: marches stop here; attackers −1', mud: '🌧️ Mud: marches stop here', sand: '🌪️ Sandstorm: marches stop here' }[w]}</div>`;
+    const pids = LR.presentPids(st, h.id);
+    if (!pids.length) html += '<div class="mut">No armies here.</div>';
+    for (const q of pids) {
+      const u = LR.units(st, h.id, q), ls = LR.leadersAt(st, h.id, q), n = LR.count(u);
+      const caesar = ls.some(l => l.kind === 'caesar'), gens = ls.filter(l => l.kind === 'general');
+      const lead = [caesar && 'Caesar', gens.length && `${gens.length} general${gens.length > 1 ? 's' : ''}`].filter(Boolean).join(' and ') || 'no leader';
+      const legions = ls.length ? Math.min(ls.length, Math.ceil(n / LR.LEGION)) : 0;
+      const spare = Math.max(0, n - ls.length * LR.LEGION);
+      const moved = q === st.turn && st.step === 'move' ? ls.filter(l => l.moved).length : 0;
+      html += `<div class="army" style="--c:${COLOR(st.players[q].color)}"><div class="who">${nm(q)}${q === me && mine(q) ? ' ★' : ''}</div>`;
+      html += `<div class="units">${['i', 'c', 'k'].filter(k => u[k]).map(k => `<span><img alt="" src="${icon(k, st.players[q].color, 44)}">${u[k]} ${({ i: 'infantry', c: 'cavalry', k: u[k] > 1 ? 'catapults' : 'catapult' })[k]}</span>`).join('') || '<span>no troops</span>'}</div>`;
+      html += `<div class="mut">Led by ${lead}${moved ? ` (${moved} already moved)` : ''}.${n ? ` ${legions ? `${legions} legion${legions > 1 ? 's' : ''} of up to ${LR.LEGION}` : 'No leader: these troops can\'t march'}${spare ? `; ${spare} more need another leader to march` : ''}.` : ''}</div>`;
+      if (q === me && mine(q) && ls.length) { const pl = LR.pool(st, h.id, q); html += `<div class="legions">${ls.map(l => `<div><img alt="" src="${icon(l.kind, st.players[q].color, 36)}">${l.kind === 'caesar' ? 'Caesar' : 'General'}: ${LR.count(l.u || {}) ? LR.desc(l.u) : 'no troops'}${l.moved && q === st.turn ? ' ✓' : ''}</div>`).join('')}${LR.count(pl) ? `<div>🪧 Unattached: ${LR.desc(pl)}</div>` : ''}</div>`; }
+      if (n && LR.unled(st, h.id, q)) html += '<div class="warn">⚠️ No leader here: they fight at −1</div>';
+      if (LR.regiment(u)) html += '<div class="bonus">⚔️ Regiment bonus +1: infantry, cavalry and catapults together</div>';
+      if (u.k) html += `<div class="bonus">🪨 Catapults +${u.k}</div>`;
+      html += '</div>';
+    }
+    return html;
+  }
+  let cardSticky = false;
+  function showCard(h, sx, sy, sticky) {
+    const c = $('#card'), html = cardFor(h);
+    if (!html) { c.classList.add('hidden'); return; }
+    c.innerHTML = html + (sticky ? '<div class="mut tapx">Tap anywhere to close.</div>' : ''); c.classList.remove('hidden'); cardSticky = !!sticky;
+    const stage = $('#stage').getBoundingClientRect(), w = c.offsetWidth, hh = c.offsetHeight;
+    let x = sx + 18, y = sy + 14;
+    if (x + w > stage.width - 8) x = sx - w - 18; if (x < 8) x = 8;
+    if (y + hh > stage.height - 8) y = Math.max(8, stage.height - hh - 8);
+    c.style.left = x + 'px'; c.style.top = y + 'px';
+  }
+  function hideCard() { $('#card').classList.add('hidden'); cardSticky = false; }
+  function onHover(h, sx, sy) {
+    if (!S.game) return;
+    S.hover = h && (h.kind === 'prov' || h.kind === 'sign') ? h.id : null;
+    if (R) R.setState(S.game, S.viewer, uiFor(S.game));
+    if (!h) { if (!cardSticky) hideCard(); return; }
+    showCard(h, sx, sy, false);
+  }
+
+  // ---------- diplomacy ----------
+  function diplomacy(focus) {
+    const st = S.game, me = S.viewer; if (st == null || me == null || st.phase !== 'play') return;
+    const myTurn = canAct() && st.turn === me && (st.step === 'move' || st.step === 'buy');
+    const rows = st.players.filter(p => p.id !== me && !p.out).map(p => {
+      const t = st.treaties.find(x => (x.a === me && x.b === p.id) || (x.b === me && x.a === p.id));
+      const pend = st.offers.find(o => (o.from === me && o.to === p.id) || (o.to === me && o.from === p.id));
+      const status = t ? `🕊️ At peace until round ${t.until}` : pend ? (pend.from === me ? 'Envoys waiting for an answer' : 'They offer you peace!') : LR.oathbreaker(st, p.id) ? '🗡️ Oathbreaker: tribute halved, everyone fights them at +1' : 'At war';
+      const canOffer = myTurn && !t && !pend && LR.isLegal(st, me, { t: 'propose', to: p.id, years: 1 });
+      return `<tr style="${focus === p.id ? 'background:rgba(242,209,107,.1)' : ''}"><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${p.persona && st.phase === 'over' ? `<br><small style="color:var(--mut);font-weight:500">${esc(LR.PERSONAS[p.persona].blurb)}</small>` : ''}</td><td>${status}</td><td style="white-space:nowrap">${canOffer ? `<button class="btn small" data-p="${p.id}" data-y="1">1 year</button> <button class="btn small" data-p="${p.id}" data-y="2">2 years</button>` : pend && pend.to === me ? `<button class="btn small go" data-a="${p.id}" data-yes="1">Accept</button> <button class="btn small" data-a="${p.id}" data-yes="0">Refuse</button>` : ''}</td></tr>`;
+    }).join('');
+    const o = overlay(`<div class="sheet"><h2>Diplomacy</h2><p>A peace treaty means neither of you may march into the other's land or armies, or sail into their galleys. <b>Breaking one is costly:</b> your whole treasury goes to the betrayed Caesar, and you are branded an oathbreaker for two years (tribute halved, every enemy fights you at +1, and nobody will sign with you).${myTurn ? '' : ' You can send envoys on your own turn.'}</p><table>${rows}</table><div class="ends"><button class="btn" data-close>Close</button></div></div>`);
+    o.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { closeOverlay(o); commit(me, { t: 'propose', to: +b.dataset.p, years: +b.dataset.y }); });
+    o.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { closeOverlay(o); answerOffer(+b.dataset.a, b.dataset.yes === '1'); });
+  }
+  // offers to you: online, any time; on one device, when it's your turn
+  function checkOffers() {
+    const st = S.game, me = S.viewer; if (!st || me == null || st.phase !== 'play' || S.offerOpen || R.busy()) return;
+    if (S.mode === 'local' && st.turn !== me) return;
+    const o = st.offers.find(x => x.to === me && mine(me)); if (!o) return;
+    const F = st.players[o.from];
+    S.offerOpen = true;
+    const ov = overlay(`<div class="sheet" style="text-align:center"><img src="${icon('standard', F.color, 120)}" alt="" style="width:84px;height:84px"><h2>Envoys from ${esc(F.name)}</h2><p>${esc(F.name)} offers peace for ${o.years} year${o.years > 1 ? 's' : ''} (${o.years * 4} rounds). Neither of you may attack the other. Whoever breaks it loses their whole treasury to the other and is branded an oathbreaker for two years.</p><div class="ends" style="justify-content:center"><button class="btn" id="no">Refuse</button><button class="btn go" id="yes">Sign the treaty</button></div></div>`, true);
+    ov.querySelector('#yes').onclick = () => { closeOverlay(ov); S.offerOpen = false; answerOffer(o.from, true); };
+    ov.querySelector('#no').onclick = () => { closeOverlay(ov); S.offerOpen = false; answerOffer(o.from, false); };
+  }
+  async function answerOffer(from, yes) {
+    const st = S.game, me = S.viewer, act = { t: 'answer', from, yes };
+    if (LR.check(st, me, act)) return;
+    if (pausedNow()) return toast('The war is paused.');
+    if (S.mode === 'local') { S.game = LR.apply(st, me, act); saveLocal(); return onState(); }
+    await S.room.edit(d => { if (d.paused || !d.game || LR.check(d.game, me, act)) return false; d.game = LR.apply(d.game, me, act); });
+  }
+  function treacherySheet(victim, go) {
+    const st = S.game, V = st.players[victim], me = st.players[st.turn];
+    const o = overlay(`<div class="sheet"><h2>Break the treaty?</h2><p>You are at peace with <b style="color:${COLOR(V.color)}">${esc(V.name)}</b>. If you strike now, all <b>${me.gold} talents</b> in your treasury go to ${esc(V.name)}, and you are an oathbreaker for two years: your tribute is halved, every enemy fights you at +1, and nobody will sign a treaty with you.</p><div class="ends"><button class="btn" data-close>Keep the peace</button><button class="btn war" id="yes">Betray them</button></div></div>`);
+    o.querySelector('#yes').onclick = () => { closeOverlay(o); go(); };
+  }
+
+  // ---------- banners and sheets ----------
+  // ---------- watching someone else's turn: what it picked, where it's going, then the march ----------
+  const ITEM = { i: ['infantry', 'infantry'], c: ['cavalry', 'cavalry'], k: ['catapult', 'catapults'], galley: ['galley', 'galleys'], city: ['city', 'cities'], fort: ['set of walls', 'sets of walls'], road: ['road', 'roads'] };
+  function boughtText(items) { const n = {}; items.forEach(x => (n[x.item] = (n[x.item] || 0) + 1)); return Object.keys(ITEM).filter(k => n[k]).map(k => `${n[k]} ${ITEM[k][n[k] > 1 ? 1 : 0]}`).join(', '); }
+  const placeName = (kind, id) => kind === 'sail' ? SEA[id].name : P[id].name;
+  function legionText(info) { const st = S.game, L = info.leader != null && st.leaders[info.leader]; const u = info.u ? LR.desc(info.u) : ''; return (L ? (L.kind === 'caesar' ? 'Caesar' : 'a general') : 'a legion') + (u && u !== 'alone' ? ` with ${u}` : ''); }
+  function showSeq(info) {
+    S.seq = info; (window.__lrSeqLog = window.__lrSeqLog || []).push(info ? { stage: info.stage, pid: info.pid, kind: info.kind, from: info.from, to: info.to, at: Math.round(performance.now()) } : null);
+    if (info && info.stage === 'buy') (S.seqBuys = S.seqBuys && S.seqBuys.pid === info.pid ? S.seqBuys : { pid: info.pid, items: [] }).items.push({ item: info.item });
+    if (info && info.stage === 'summary') S.seqBuys = null;
+    if (S.game && R) renderHUD();
+  }
+  function seqPanel(st, hint, panel) {
+    const i = S.seq, p = st.players[i.pid], nm = `<b style="color:${COLOR(p.color)}">${esc(p.name)}</b>`;
+    const what = i.kind === 'sail' ? 'a galley' : legionText(i);
+    hint.innerHTML = i.stage === 'pick' ? `${nm} picks ${esc(what)} in <b>${esc(placeName(i.kind, i.from))}</b>.`
+      : i.stage === 'aim' ? `${nm} ${i.kind === 'retreat' ? 'falls back' : i.kind === 'sail' ? 'sails' : 'marches'} ${esc(what)} from ${esc(placeName(i.kind, i.from))} to <b>${esc(placeName(i.kind, i.to))}</b>.`
+      : i.stage === 'go' ? `${nm} ${i.kind === 'retreat' ? 'falls back' : i.kind === 'sail' ? 'sails' : 'marches'} to <b>${esc(placeName(i.kind, i.to))}</b>…`
+      : i.stage === 'buy' ? `${nm} is spending the treasury: <b>${esc(boughtText((S.seqBuys && S.seqBuys.items) || []))}</b>.`
+      : i.stage === 'summary' ? `${nm} bought <b>${esc(boughtText(i.items))}</b>.` : `${nm} is moving.`;
+    panel.appendChild(row([skipBtn()]));
+  }
+  function skipBtn() { const b = btn('Skip ▸▸', 'small', () => { if (R && R.skip) R.skip(true); }); b.id = 'seqSkip'; b.title = 'Skip the rest of this turn\'s moves (or tap the map to skip one step)'; return b; }
+  function boughtBanner(pid, items) { const st = S.game; if (!st || !st.players[pid]) return; banner(`${st.players[pid].name} bought`, boughtText(items), COLOR(st.players[pid].color)); }
+  function banner(text, sub, color) { const b = $('#banner'); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.borderColor = color || 'var(--gold)'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+  function turnBanner(f) { const st = S.game, p = st.players[f.pid]; if (mine(f.pid) && (S.mode === 'online' || humans(st).length === 1)) { banner('Your turn, Caesar', 'March, fight, collect tribute, then spend it.', COLOR(p.color)); Snd.turn(); R.focusProv(p.home); } else if (!p.bot) { banner(`${p.name}'s turn`, 'Pass the device.', COLOR(p.color)); Snd.turn(); R.focusProv(p.home); } }
+  function weatherBanner(f) { const st = S.game; if (!st.opts.weather) return; const yr = Math.floor((f.round - 1) / 4) + 1; const W = st.weather, storms = Object.keys(W.sea).length, snow = Object.values(W.land).filter(x => x === 'snow').length, mud = Object.values(W.land).filter(x => x === 'mud').length, sand = Object.values(W.land).filter(x => x === 'sand').length; const bits = [storms && `${storms} storm${storms > 1 ? 's' : ''} at sea`, snow && `snow in ${snow} provinces`, mud && `mud in ${mud}`, sand && 'sandstorms in the desert'].filter(Boolean); banner(`${SEASON_ICON[f.season]} ${LR.SEASONS[f.season]}, year ${yr}`, bits.length ? bits.join(', ') : 'Fair weather everywhere.'); if (storms) Snd.thunder(); }
+  function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
+  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
+  function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn" data-close>Not now</button><button class="btn go" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
+  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3600); }
+  function menu() {
+    const on = S.mode === 'online', live = S.game && S.game.phase !== 'over';
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">❓ Key: units and weather</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'other Caesars move quickly' : 'see each pick, path and march'}</small></button>${window.LRArena && R && R.is3D ? `<button id="mView">Battle view: <b>${arenaOn() ? 'arena' : 'map'}</b> <small>${arenaOn() ? 'land battles on a battlefield' : 'battles roll on the map'}</small></button>` : ''}${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
+    o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
+    o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
+    const mv = o.querySelector('#mView'); if (mv) mv.onclick = () => { const to = arenaOn() ? 'map' : 'arena'; store.set('lr:battleView', to); closeOverlay(o); if (to === 'map' && R.arenaOff) R.arenaOff(); toast(to === 'arena' ? 'Battle view: the arena. Land battles move to a battlefield.' : 'Battle view: the map. ' + (R.arena && R.arena() ? 'This battle stays in the arena; the next one rolls on the map.' : 'Battles roll on the map.')); };
+    o.querySelector('#mFast').onclick = () => { store.set('lr:fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on: other Caesars move quickly.' : 'Fast bots off: you\'ll see each pick, its path, then the march.'); };
+    if (live) {
+      o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); };
+      o.querySelector('#mLeave').onclick = () => { closeOverlay(o); toast(on ? 'Rejoin from Continue on the start screen.' : 'Saved. Pick it up from Continue.'); leaveGame(); };
+    }
+    o.querySelector('#mEnd').onclick = () => { closeOverlay(o); confirmSheet(on ? 'Leave this war for good?' : 'End this war?', on ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved war is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) Saves.forgetRoom(S.room.code); else Saves.clearLocal(); S.game = null; leaveGame(); }); };
+  }
+  function gameOver() {
+    const st = S.game; clearTimeout(S.botT);
+    if (S.mode === 'local') Saves.clearLocal(); else if (S.room) Saves.forgetRoom(S.room.code);
+    const w = st.winner != null ? st.players[st.winner] : null;
+    const iWon = w && mine(w.id) && (S.mode === 'online' || humans(st).length === 1);
+    const ranked = st.opts.years ? LR.standings(st).map(r => st.players[r.pid]).sort((a, b) => (b.id === st.winner) - (a.id === st.winner)) : st.players.slice().sort((a, b) => (b.id === st.winner) - (a.id === st.winner) || (a.out - b.out) || b.income - a.income);
+    const rows = ranked.map((p, i) => `<tr><td>${i + 1}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}</td><td>${P[p.home].name}</td><td>${p.out ? 'captured' : p.income + ' a turn'}</td></tr>`).join('');
+    const why = st.final ? finalWhy(st) : '';
+    const table = st.final ? pointsTable(st, st.final.rows, st.winner) : st.opts.years && w ? `<p>${esc(w.name)} captured every rival Caesar before the ${st.opts.years} years ran out: an outright win.</p>${pointsTable(st, LR.standings(st), st.winner)}` : `<table>${rows}</table>`;
+    const o = overlay(`<div class="sheet" style="text-align:center">${w ? `<img src="${icon('caesar', w.color, 160)}" alt="" style="width:120px;height:120px"><h2 style="font-size:34px">${iWon ? 'Hail, Caesar!' : esc(w.name) + ' rules Rome'}</h2><p>${esc(st.log[st.log.length - 1].t)}</p>${why}` : '<h2>The war is over</h2>'}${table}${st.players.some(p => p.bot && LR.PERSONAS[p.persona]) ? `<h3>Who you fought</h3><ul style="text-align:left">${st.players.filter(p => p.bot && LR.PERSONAS[p.persona]).map(p => `<li><b style="color:${COLOR(p.color)}">${esc(p.name)}</b> was <b>${LR.PERSONAS[p.persona].name} ${LR.PERSONAS[p.persona].title}</b>: ${esc(LR.PERSONAS[p.persona].blurb)}</li>`).join('')}</ul>` : ''}<div class="ends" style="justify-content:center" id="overBtns"></div></div>`, true);
+    const box = o.querySelector('#overBtns');
+    const add = (t, fn, go) => { const b = el('button', 'btn' + (go ? ' go' : ''), t); b.onclick = fn; box.appendChild(b); };
+    if (S.mode === 'local') { add('Another war', () => { closeOverlay(); startLocal(st.players.map(p => ({ name: p.name, bot: p.bot }))); }, true); add('Back to the start', () => { closeOverlay(); S.game = null; leaveGame(); }); }
+    else { if (isHost()) add('New war with this room', () => { closeOverlay(); S.room.edit(d => { d.status = 'lobby'; d.game = null; d.seats = st.players.map(p => ({ cid: p.cid || 'bot-' + p.id, name: p.name, bot: p.bot })); }); }, true); else add('Waiting for the host', () => {}); add('Leave room', () => { closeOverlay(); if (S.room) Saves.forgetRoom(S.room.code); store.set('lr:lastRoom', null); S.game = null; leaveGame(); }); }
+    if (iWon) Snd.win();
+    report(st, ranked);
+  }
+  // who won the points war, and why: the categories where the winner beat the runner-up most
+  function finalWhy(st) {
+    const r = st.final.rows, a = r[0], b = r.find((x, i) => i > 0 && !x.out); if (!b) return '';
+    const W = st.players[a.pid], B = st.players[b.pid];
+    const lead = VP_KEYS.map(k => [k, a.pts[k] - b.pts[k]]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    const tie = st.final.tie ? ` Level on ${a.pts.total} points: the tie went to ${({ land: 'the bigger empire', gold: 'the bigger treasury', generals: 'more generals', order: 'the Caesar later in the turn order' })[st.final.tie]}.` : '';
+    return `<p class="why"><b style="color:${COLOR(W.color)}">${esc(W.name)}</b> ${a.pts.total} points, <b style="color:${COLOR(B.color)}">${esc(B.name)}</b> ${b.pts.total}.${lead.length ? ` Won on ${lead.map(([k, d]) => `${VP_ICON[k]} ${LR.VP_NAME[k].toLowerCase()} (+${d})`).join(', ')}.` : ''}${tie}</p>`;
+  }
+  function report(st, ranked) {
+    if (S.reported) return; S.reported = true;
+    const first = humans(st)[0];
+    const detail = { type: 'arcade:result', v: 1, game: GAME_ID, matchId: (S.room ? S.room.code : 'local') + '-' + st.gid, mode: S.mode === 'online' ? 'online' : humans(st).length > 1 ? 'pass' : 'bots', rounds: st.round,
+      players: ranked.map((p, i) => ({ name: p.name, cid: S.mode === 'online' ? (p.bot ? null : p.cid) : (p.bot ? null : (first && p.id === first.id ? ME : null)), bot: p.bot, local: mine(p.id), place: i + 1, won: p.id === st.winner, score: st.opts.years ? LR.points(st, p.id).total : p.income })) };
+    try { if (window.parent !== window) window.parent.postMessage(detail, '*'); } catch (e) { /* not framed */ }
+    window.dispatchEvent(new CustomEvent('arcade:result', { detail }));
+  }
+  function rules() {
+    overlay(`<div class="sheet"><h2>How to play</h2>
+      <p>You are a Caesar fighting for the empire, with six generals and a fortified home. <b>Capture every other Caesar</b> to win: take a rival's Caesar and everything they own becomes yours. Or play a <b>war of 3, 5 or 8 years</b> (picked on the start screen), won on victory points.</p>
+      <h3>Your turn</h3><ol>
+        <li><b>March.</b> Leaders lead legions: each Caesar or general leads one legion of up to 7 units. Troops can be left behind without a leader, but they can't march and they fight at −1 (unless they're in your own walled city). Infantry, cavalry and catapults only move with a Caesar or general. Each leader keeps his own army from turn to turn: tap a camp (or its 🪧 signpost of unattached troops) to muster, using + and − to move troops between the camp and each leader. Drag a camp onto a province to march its leader there. Infantry and catapults march 1 province, a cavalry-only legion or a lone leader 2. Along your own roads a legion goes any distance. With a galley in a sea next to it, a legion can sail up to two seas and land. Galleys also sail alone.</li>
+        <li><b>Battle.</b> March into an enemy's army and you fight. Each round each side rolls a die at one enemy unit. You need 4+ to hit infantry, 5+ for cavalry, 6+ for a catapult (3+ for a galley). Every catapult is +1 to your rolls, so are the walls of a defending fortified city, and so is the <b>regiment bonus</b>: infantry, cavalry and catapults fighting together (the two sides' bonuses cancel out). The attacker may retreat after a round. When an army is wiped out, its leaders are captured.</li>
+        <li><b>Conquer.</b> A legion left alone in a province takes it. Leaders alone can't take land.</li>
+        <li><b>Tribute.</b> Collect the value of every province you hold, plus 5 per city. Lose your home province and you collect and buy nothing until you win it back.</li>
+        <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New units muster at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li></ol>
+      <h3>Inflation</h3><p>Once anyone's tribute passes 100 talents, every price doubles from the next turn on; past 200, it triples.</p>
+      <h3>Weather</h3><p>Each round is a season. Storms close a sea to sailing. Snow, mud and sandstorms end a march on entering, and a march that starts in them goes only one province. Attackers fighting in snow roll at −1.</p>
+      <h3>Treaties</h3><p>Send envoys (🕊️ Diplomacy, or tap a rival's name at the top) to offer peace for one or two years. While it lasts, neither of you may march into the other's land or armies or sail into their galleys. You <i>can</i> break it, but it costs your whole treasury, paid to the Caesar you betrayed, and two years as an oathbreaker: tribute halved, every enemy fights you at +1, and no more treaties.</p>
+      <h3>Watching the others</h3><p>When a bot or another player moves, you see each step: the legion it picks lights up, its road to the target is marked, then it marches; battles roll round by round, and at the end of a buy phase a banner says what was bought. Tap the map to skip a step, or <b>Skip ▸▸</b> for the rest of the turn. Want it quicker? Turn on <b>Fast bots</b> in the menu (☰).</p>
+      <h3>Rival Caesars</h3><p>Every bot secretly has one of eight personalities, picked at random, and you find out who was who when the war ends. Watch how they play to guess: Severus the Conqueror, Hadrian the Builder, Agrippa the Navigator, Cato the Just (keeps every oath, hunts oathbreakers), Brutus the Serpent (signs treaties to break them), Fabius the Wall, Sulla the Vulture (preys on the weakest) and Vercingetorix the Horselord (cavalry raids). Tap a name at the top to see who you're dealing with.</p>
+      <h3>A war of N years: victory points</h3><p>Each year is four rounds (spring to winter). When the last round of the last year ends, the Caesar with the most victory points wins. Capturing every rival Caesar still wins at once. Points are counted live: the 🏆 at the top shows yours and your place (tap it for the scoreboard).</p>${vpHelpHTML()}
+      <h3>Battles in the arena</h3><p>With <b>arena battles</b> on, a land battle moves to a battlefield that looks like the province: two armies in ranks, each block one unit, their generals and standards behind. Each round the big die rolls, then you see the strike (a cavalry charge, a volley of pila, a catapult stone) and the unit it hits breaks and runs. The plaques show each side's bonuses. Drag to turn the view, 🎯 to reset it, and your Fight and Retreat buttons are at the bottom. Prefer the map? Switch <b>Battle view</b> in the menu (☰).</p>
+      <h3>The updates</h3><p>Pick these before you start: how the war ends (the last Caesar standing, or 3, 5 or 8 years on points), <b>weather</b>, <b>big battles</b> (every unit rolls), <b>rich start</b>, <b>no inflation</b> and <b>arena battles</b>.</p>
+      <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = [...document.querySelectorAll('#overlayRoot .overlay')].pop(); if (o) closeOverlay(o); else if (S.sel != null || S.galley != null || S.buy) { clearSel(); refresh(); } } });
+  document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
+  window.__lr = { S, LR, commit, refresh, onTap, onState, pause, get R() { return R; } };
+})();

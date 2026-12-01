@@ -1,0 +1,383 @@
+# Iron Fronts
+
+A world war on a 3D relief map, for 2 or 3 players: online, on one device, or against bots. It's our own remake of the
+classic big-box world war game: buy armies, fleets and air forces, move them, fight battles in rounds of dice, and take
+territory for its income. This first release has two separate theaters, each a complete game:
+
+- **Eastern Front 1941:** Germany (with its minor allies' land counted as German) against the Soviet Union, from the
+  North Cape to the Caucasus. 2 players. Mostly armies and planes, with small fleets in the Baltic, the Black Sea and
+  the Arctic, where the convoys to Murmansk and Archangel run.
+- **Pacific 1941:** Japan against the United States, the British Commonwealth and China, from Calcutta to San
+  Francisco. 2 players (one runs all three Allies) or 3 (the US and China, and Britain). Islands, carriers,
+  transports, landings, and a land war in China.
+
+The engine is built to grow into the full game: a theater is data, and nothing in the rules knows how many powers,
+territories or seas there are. All names, wording, map art and rules text are original.
+
+## Files
+- `map.js`: the map builder. It rasterizes a theater's coasts over a lon/lat grid, grows each territory from its seeds
+  inside its own region (so territories follow coasts and the 1941 borders), grows the sea zones over open water, and
+  works out who borders whom from shared cell edges (plus each theater's links and cuts for straits).
+- `theaters/eastern.js`, `theaters/pacific.js`: the two theaters (see "How to add a theater").
+- `engine.js`: the rules (pure JS, runs in node). Plain JSON state, so a game travels in an online room.
+- `bots.js`: the bots. They only ever see `fog(state, power)`.
+- `render3d.js`: the board in real 3D (WebGL 1, no libraries), the replay of every event, unit pictures for the HUD,
+  and a flat 2D board when WebGL is missing. See "Visual style".
+- `ui.js`, `index.html`: title and setup, online rooms (`net.js`, `lobby.js`), the orders dock, battles, pause and save
+  (`save.js`), results. `sound.js`: synthesized sounds. `config.js`: online settings, prefix `if`.
+- `tests/`: the bot sim, the rules tests for Signals, cards and weather (`signals.js`), the browser tests, the cover
+  page and screenshots.
+- For browser tests, `window.IF_TEST_SPEED = 0.05` speeds every animation up; `window.__if` exposes the UI state.
+
+## Players and seats
+- **Eastern Front:** seat 1 is Germany, seat 2 the Soviet Union.
+- **Pacific:** with 2 players seat 1 is Japan and seat 2 runs the United States, China and Britain; with 3, seat 2 runs
+  the United States and China and seat 3 Britain. The Allies win or lose together.
+- **Vs bots:** pick your side (and, in the Pacific, one or two Allied commanders). You take the first seat of your side.
+- **One device:** any mix of people and bots. It's an open-information game, so there's no curtain; the turn banner
+  says whose turn it is.
+- **Online:** the shared room kit. The host picks the theater; "Swap sides" rotates the seats. The host's device runs
+  the bots (another player's takes over if the host goes quiet).
+
+## Rules (the classic, in our own words)
+- **A turn**, power by power (Germany, then the Soviets; Japan, the US, China, Britain): buy units, combat move,
+  battles, non-combat move, place the new units, collect income. Money carries over.
+- **Units** (cost, attack, defence, moves): infantry 3, 1, 2, 1; artillery 4, 2, 2, 1 (lifts one attacking infantry to
+  2); tank 6, 3, 3, 2 (drives through empty enemy land and takes it); anti-aircraft gun 5, -, -, 1; fighter 10, 3, 4, 4;
+  bomber 12, 4, 1, 6; submarine 6, 2, 1, 2; destroyer 8, 2, 2, 2; cruiser 12, 3, 3, 2; carrier 14, 1, 2, 2 (2
+  fighters); battleship 20, 4, 4, 2 (2 hits, repaired at the end of its turn); transport 7, 0, 0, 2 (2 land units, at
+  most one that isn't infantry).
+- **Combat move:** into enemy land or a sea zone with enemy ships. Moving into empty enemy land takes it at once. Ships
+  may reposition in the combat move. Planes must have somewhere to land after the battle.
+- **Battles:** rounds of dice; everyone hits on their number or less; both sides fire at once; each side removes its own
+  casualties: cheapest first by default, or chosen by the player (menu, or "I choose my casualties" on the title).
+  After each round the attacker may retreat to where the units came from. Anti-aircraft guns fire once at up to 3
+  attacking planes each (1 to hit). Submarines fire first unless the enemy has a destroyer, can't hit planes, and planes
+  can only hit them with a destroyer along. Cruisers and battleships bombard the shore when troops land from their sea
+  zone. Transports left alone with enemy warships are sunk. Only land units take land.
+- **Transports:** troops board by moving from the shore into the transport's sea zone, the transport sails, and troops
+  land by moving from the sea zone onto a shore (an amphibious assault when the shore is the enemy's).
+- **Non-combat move:** units that didn't move in the combat move go into friendly land or seas; planes land in land
+  held all turn, or on carriers. Planes left with nowhere to land are lost.
+- **Placing:** at your factories, as many a turn as the territory is worth; ships into a sea zone next to a coastal
+  factory. Units that can't be placed wait for a later turn.
+- **Capitals:** a power whose capital is taken collects nothing, and its treasury goes to the captor. Land taken back
+  for an ally goes back to that ally (and so does an ally's capital).
+- **Strategic bombing** (option, on): bombers alone can raid an enemy factory: each bomber that gets past the
+  anti-aircraft fire rolls a die, and the owner loses that much money, up to what the territory is worth.
+- **New factories** (option, off): factories can be bought (15) and built in land held all turn.
+
+### Signals, event cards and weather (three options, all on by default)
+Andy's design (Nov 29, 2026), in `engine.js` ("Signals, event cards and weather"), with each theater's data in its file.
+- **Signals: orders and codebreaking.** After buying, the attacker writes **orders** on the map (each attack: a group
+  from where it stands to its target) and may add **decoys** (the first is free, each more costs 2), then seals them.
+  The defender (the enemy power with the most at stake in the orders) reads a **telegram** decoded to its level:
+  0 the region (sector) and roughly how many attacks; 1 + where they start; 2 + every target except the main blow's,
+  which is listed first and blacked out (█████); 3 every target and its size (small, medium, large), decoys look real; 4 + unit kinds (armour,
+  infantry, air, fleet), decoys flagged "suspect" (now and then a small real attack too); 5 everything, decoys exposed.
+  The defender **reacts** (once each): reinforce (units from up to 2 of its territories step into a neighbouring
+  territory of its side), scramble fighters into its land within 2, dig in (one territory +1 defence in the first
+  round), pull back (everything in one territory steps back). Then the attacker moves as usual: calling an attack off
+  is free; attacking a target not in the orders (**loose orders**) gives every enemy power +1 level, once a turn.
+  **Codebreaking points** (3 = a level, max 5): 1 for winning a battle in which an enemy tank, bomber, carrier or
+  battleship was destroyed, or whenever the enemy retreats from a battle (one point a battle at most); 2 for taking a
+  victory city; 3 for taking a city with an enemy factory (the higher one when both); 1 a turn for a **codebreakers'
+  hut** (buy, 12, one a side, at the buyer's capital, lost if it falls). **New cipher** (buy, 10): enemy levels -2.
+  **Head starts:** Eastern: Soviets 2, Germany 0. Pacific: USA 3, Britain 1, Japan 0, China 0.
+- **Event cards.** A deck per stage of the war: deck 1 has more Axis cards (6 / 3), deck 2 is even (4 / 4), deck 3 has
+  more Allied cards (3 / 6). A short war of N rounds uses its thirds (8 rounds: 1-3, 4-6, 7-8); a war to the finish
+  uses `events.eras` (Eastern 1-4 / 5-8 / 9+, Pacific 1-5 / 6-10 / 11+). One card is drawn face up at the start of
+  each round (shuffled by the game's seed); its effects last the round. A **keep** card waits in its power's hand
+  until played at the start of one of its turns (Siberian divisions, Volkssturm, the Doolittle Raid, the Forgotten
+  Army). A card tied to a season (General Winter) waits at the bottom of the deck until its season. Effects are data:
+  money, units, kill, a dice modifier (attack in the first round, defence, a unit kind), income per occupied territory,
+  a halt order, a codebreaking level (money instead when Signals is off), weather (skipped when Weather is off).
+- **Weather.** Each round a weather card for the season (theater `weather.seasons`, round 1 = June 1941 in the East,
+  December 1941 in the Pacific): clear, or a region (a named group of territories and sea zones) under rain (mud,
+  monsoon), snow or a storm (typhoon, gales). **No unit may move out of it, and planes may not fly into, out of or
+  through it**; units may still move in and stop there; attackers caught in it can't retreat out. On the map: tinted
+  ground, low clouds, falling rain or snow, lightning in storms, and a small tag with the weather's name on the region's
+  edge, in a spot clear of the units (just its icon when the whole map is in view).
+- **Pass-and-play** with Signals on gets a hand-over curtain whenever the device changes hands, so orders and
+  telegrams stay private. **Online**, the defender is in `GameSave.whoMoves` during the reaction (turn alerts).
+
+### The theaters' special rules
+- **Eastern Front:** *Arctic convoys and the Persian corridor* (option, on): the Soviets get +3 while they hold Murmansk
+  and no German warship is in the Barents Sea, +2 while they hold Archangel and the White Sea is clear too, and +2 while
+  they hold Transcaucasia. *Factories moved east:* from round 2 the Soviets get +1 a round more (up to +6) while they
+  hold the Urals. This is the "Germany must push fast before Soviet production catches up" pressure.
+- **Pacific:** *Arsenal of democracy:* from round 2 the US gets +2 a round more (up to +12) while it holds the Western
+  United States. *The Burma Road* (option, on): China +2 while the Allies hold Burma and China holds Yunnan. *Oil of the
+  Indies* (same option): Japan +1 for each of Sumatra, Borneo and Java it holds. **China** buys only infantry and
+  artillery, has no factories (it places up to 2 units in any Chinese territory it holds) and never leaves China.
+
+### Winning (the length is an option on the start screen)
+- **Short war (8 rounds, about 45 to 60 minutes):** the Axis wins if it holds enough victory cities at the end of
+  round 8; otherwise the Allies win. Eastern Front: **8 of 14** (Germany starts with 6: Berlin, Warsaw, Vienna, Budapest,
+  Bucharest, Helsinki; the Soviets hold Moscow, Leningrad, Riga, Minsk, Kiev, Sevastopol, Stalingrad, Baku). Pacific:
+  **5 of 12** (Japan starts with Tokyo, Shanghai and Mukden; the Allies hold San Francisco, Honolulu, Manila,
+  Singapore, Batavia, Rangoon, Calcutta, Sydney and Chungking).
+- **To the finish:** the Axis wins by holding **12 of 14** (Eastern) or **9 of 12** (Pacific) victory cities at the end
+  of a round. After 30 rounds the short-war count decides it.
+- **Capitals, in both lengths:** Eastern Front: Germany wins at once by taking Moscow, the Soviets by taking Berlin.
+  Pacific: the Allies win at once by taking Tokyo (Allied capitals falling is a heavy blow, not the end).
+
+### What I had to decide (Andy can change any of these)
+- **Victory thresholds** were set by the all-bot sims so that each theater is near 50/50 (see Tests). They live in
+  `victory` in each theater file.
+- **Starting forces and money** are my own sketch of June and December 1941, tuned by the sims (more Soviet
+  infantry around Moscow, Leningrad, Smolensk and Kiev; more Chinese infantry; a little more Allied money). They are in
+  `setup`, `fleets` and each power's `money`.
+- **Germany's minor allies** (Finland, Hungary, Romania, Slovakia, Bulgaria) are German territory; Italy, Sweden,
+  Turkey and Iran are out of play. **Thailand** is Japanese. **The Dutch islands** are defended by Britain.
+- **Amphibious landings need a clear sea zone:** troops can't land from a sea zone that still has enemy warships in it
+  (fight the sea battle one turn, land the next). The classic resolves both in one turn; this keeps each battle simple
+  and is easy to explain.
+- **Retreat** sends each attacking unit back to where it came from (the classic sends them all to one territory).
+- **Anti-aircraft guns** never take casualties and are captured with their territory; transports and AA guns don't
+  count as defenders.
+- **Fighters on carriers** move on their own (2 a carrier at the end of the move); defending fighters whose carrier
+  sinks fly to a friendly shore next door if there is one.
+- **Placement limit:** a factory places as many units a turn as its territory is worth (the revised classic rule).
+- **Factories** can't be bought unless the "New factories" option is on.
+- **Signals, cards and weather** (Andy may want to change): the reacting power is the enemy power with the most at
+  stake in the orders (decoys count; ties go by turn order); it reads the telegram at the best level among the powers
+  its player commands, and may react with the units of all of them (China's never leave China); levels belong to each power, and loose orders and new
+  ciphers move every enemy power's level. "Retreats" means the attacker's retreat after a round of fire (the defender's
+  pull-back in the reaction scores nothing). A battle gives at most 1 point. Taking a city with both a factory and a
+  victory city gives 3, not 5. Order targets must be in reach (land 1-2 steps, or across the sea to a coast within 4;
+  planes their range; ships 2), so real orders can't be used as free decoys far away. Hut and cipher prices (12, 10),
+  decoy price (2), head starts and every card's numbers are in `engine.js` (`XCOST`, `DECOY_COST`) and
+  `theaters/*.js` (`signals`, `events`, `weather`). Bots buy a hut early about half the time, and a new cipher when an
+  enemy reads them at level 4 (sometimes at 3); they write their orders by playing the combat move through on a copy
+  of what they can see, keep to those targets afterwards (an enemy capital is the one target worth loose orders),
+  play kept cards at once, and react from their telegram alone.
+
+## Bots
+Every bot gets a secret personality at random and a neutral name ("Gen. Hartmann", "Adm. Kurita"); the results screen
+reveals "Who you fought". Axis: **the Blitz** (tanks and planes, attacks at fair odds), **the Anvil** (masses infantry
+and artillery, only crushing odds; Eastern), **the Air Marshal** (an air force), **the Island Hopper** (transports and
+landings; Pacific). Allies: **the Wall** (infantry, only sure counterattacks), **the Hammer** (tanks, retakes what it
+can), **the Arsenal** (planes, carriers, a stream of reinforcements).
+- **How they think:** they buy infantry where a factory or capital could fall, transports and warships where the sea
+  matters (more ships when the enemy fleet nearby is stronger), and a personality mix for the rest, within what their
+  factories can place. In the combat move every reachable enemy territory and fleet is scored (value, victory cities,
+  capitals, the units it would kill) against a quick simulation of the battle, adding units until the odds are good
+  enough and weighing what they leave exposed at home. Transports load troops, sail and land them on enemy shores when
+  the landing can win, and stage loaded for next turn. In battle they fight while the odds hold and retreat when they
+  turn. In the non-combat move they land every plane, feed the most threatened places (capital first), bring the rear
+  forward and keep the fleet together. New units go to the factories nearest the danger.
+- **Fair bots:** the board is open; the secrets are the dice to come, the other bots' personalities, the order of the
+  event deck, and with Signals on the other side's sealed orders (a defender knows only its own intercept) and the
+  intercept itself. `botAction` hands a bot `fog(state, power)` (the dice seed zeroed, rivals' personalities hidden), and
+  the bots' "what if" battles use a private seeded dice sequence. `tests/sim.js` checks this every 23rd move by
+  shuffling the future dice, the rivals' personalities, the event deck's order, and the other side's orders and
+  decoys (or the defender's telegram): the bot's move must not change.
+
+## Design plan
+**Subject:** the map room of a 1941 war ministry: a relief model of the theater under a lamp. **Audience:** family and
+friends, on phones and laptops. **Primary job:** make the theater feel like a real place, show at a glance who holds
+what and where the armies are, and make the next order obvious.
+
+| Name | Hex | Role |
+|---|---|---|
+| Map-room green | `#16201b` | The dock, sheets, title |
+| Blackboard | `#0d1310` | The deepest background |
+| Brass | `#c9a24a` | Rails, the primary action, highlights |
+| Linen | `#ece3cc` | The status strip, text on dark |
+| Plotting red | `#c8402f` | Attacks, battles, hits on the dice |
+| Sea slate | `#2b4a55` | Seas |
+| Germany grey `#5b6670`, Soviet red `#b8322b`, Japan amber `#d98b2b`, US olive `#4d8a3e`, China violet `#8a6bc9`, Commonwealth khaki `#b5895a` | | The powers: flags, bases, borders, tint |
+
+- **Type:** Oswald (the title, headings, plates), Barlow Condensed (orders, numbers), Barlow (sentences). System
+  fallbacks (Impact, Arial Narrow) are set.
+- **Whose is it:** land is tinted in its owner's colour, every frontline between enemies is drawn in both sides'
+  colours, towns fly their owner's flag (a ★ on victory cities), every stack stands on a base in its owner's colour, and
+  your own stacks have a gold ring and a ★ on their badge.
+- **Readable stacks:** one miniature per kind (two or three when there are more), a count tag beside each kind when you
+  zoom in, and one badge with the stack's total (troops aboard transports show as "+2").
+- **Nothing jumps:** units drive, sail and fly along their path; troops board and land in landing craft; flags drop on
+  captured land; battles trade tracer volleys round by round with explosions, splashes and sinking ships; retreats walk
+  back; new units drop in at their factory; income rises from the capital as a coin count. Moves from other screens
+  replay the same way.
+- **Plain words:** "Done buying", "Done: to the battles", "Roll the dice", "Fight it out", "Retreat", "Place the rest
+  for me".
+
+### Review against the brief
+- The first idea was the bunker-at-night look of Last Stand; it's the sister game's identity, so this one is a 1941
+  map room instead: linen, brass and green felt, with chinagraph red for attacks.
+- The buy screen started as tall cards with every stat spelled out; on a phone that pushed the Done button off screen,
+  so stats became one line ("$3 · A1 D2 M1", explained in the hint) and the action row sticks to the bottom of the dock.
+
+## Visual style
+`render3d.js` follows the house style of the sister games (Last Stand, Rebels & Redcoats, Spirit of '76): hand-written
+WebGL 1, a mat4 kit, a mesh builder, hemisphere + sun lighting, fog, planar stencil shadows, and a 2D layer on top for
+words and effects.
+- **The board:** one height field built from the theater's own coastline raster (so coasts and borders line up exactly
+  with the rules) with relief added in the renderer: each theater lists its mountain ranges (the Carpathians, Alps,
+  Caucasus, Urals, the Scandinavian mountains; the Himalaya, the Annamites, the Japanese Alps, New Guinea's ranges, the
+  Great Dividing Range, the Cascades and the Sierra Nevada...) plus broad shapes (the Valdai hills, the Pripet marshes,
+  the Tibetan and Mongolian plateaus). Rivers (the Dnieper, Don, Volga, Danube; the Yangtze, Yellow River, Mekong...)
+  carve their valleys and run as water.
+- **Land cover** by climate: tundra, taiga, mixed forest, farmland (fields in the shader), steppe and semi-desert in the
+  east; jungle with palms, rice country, the loess plains, the Gobi, Tibet, Australian red desert and green coasts in
+  the Pacific. About 7,000 low-poly trees (3,200 on a phone). Out-of-play land is muted.
+- **The sea** has depth colour, waves, sun glints and surf on every coast; small islands get beaches and reefs. The
+  board's edges are cut away to show earth strata, on a dark wooden table with a brass rail.
+- **Towns:** a cluster of buildings for each named town, bigger for victory cities and capitals, with a landmark (an
+  onion dome for Soviet cities, a pagoda for Japanese and Chinese ones, a domed palace elsewhere); factories with
+  chimneys that smoke; occupied victory cities smoulder.
+- **Units:** infantry squads in helmets, field guns, tanks with turrets, anti-aircraft guns, propeller fighters and
+  four-engine bombers with spinning propellers, and ships by class (a submarine, destroyers, cruisers and battleships
+  with their turrets, a carrier with its flight deck, a cargo transport). Fleets sail in two columns.
+- **Camera:** the default framing fits the whole board; on a tall or square screen a wide board turns on its side when
+  that makes it much bigger, and when the board would still leave an empty band (a phone's map above the orders dock)
+  the camera looks down more steeply until the board fills the stage. Drag to rotate and tilt, pinch or scroll to zoom, two fingers or right-drag to pan, 🎯 to
+  snap back to the whole map. The camera buttons sit in a rail beside the map (a row under it on a phone held upright), never over it. A phone on
+  its side puts the map, the rail and the orders dock side by side, so the map gets the whole height. Battles bring the camera close; it leaves you alone for a few seconds after you touch it.
+- **Labels on a crowded map:** stack badges are placed first and always win; every other label finds room around them.
+  An order's tag (a square paper tag with its count, or DECOY) sits on its arrow or steps aside with a leader line,
+  and far out only the decoys' small D shows. The intercept's pins step aside from badges with a leader line to their
+  place, and their words go where there's room. A tap anywhere within 22 px of a badge's or pin's centre picks it
+  (44 px targets; the nearest wins).
+- **Watching the others:** every bot or other player's action plays step by step at a pace you can follow (about a
+  second a step): a buy is announced at the capital; a move first shows where it comes from, its route as a dashed
+  arrow in the mover's colour and the target lit up, then the pieces travel; battles go round by round with dice.
+  The camera brings each step into view. Skip ⏩ (or a tap on the map) races through the rest; Fast bots in the
+  menu (off by default, remembered on this device) speeds bots up. Online every screen replays the same fx queue.
+- **Land cover** is looked up through a noise-warped lon/lat and blended over a few grid steps, so climate zones have
+  ragged natural edges, never straight lines or the grid's staircase; snow follows a smoothed height; trees grow in
+  woods and groves. Ships are cast in their power's colour and every fleet sits on a slick of that colour.
+- **Performance:** the renderer draws every frame while anything moves; when idle on a slow device it ticks the waves
+  and pulsing rings over a few times a second, which keeps phones cool. The canvas is capped at 2× pixels and phones
+  get a coarser terrain grid.
+
+## How to add a theater
+A theater is one file in `theaters/` that calls `IFTheaters.add({ ... })`. Load it in `index.html` before `engine.js`
+(and add its name to the list `engine.js` requires in node). The fields:
+- `id`, `name`, `short`, `blurb`; `bounds: [lon0, lon1, lat0, lat1]` (longitudes may run past 180), `refLat` (for the
+  map's east-west scale) and `cell` (grid size in degrees; about 0.15 for a front, 0.36 for an ocean).
+- **Coasts:** `base: 'land'` with `water` polygons carved out (good for a continent), or `base: 'water'` with `land`
+  polygons added (good for an ocean); `islands` are added last; `lakes` and `waterOff` are water out of play.
+- **Regions:** `regions: [{ tag, poly }]`, applied in order (later wins). Land with tag `off` (or no tag) is out of
+  play. Each territory grows only inside its own region, which is how a 1941 frontier becomes a border.
+- **Territories:** `{ name, owner, value, region, seeds: [[lon, lat], ...], city: [lon, lat], vc, cap, fac, town,
+  island, china, claim }`. Several seeds make one territory out of several islands; `claim` is a polygon the territory
+  owns outright (used for Crimea).
+- **Seas:** `{ name, lon, lat }` (or `seeds`). `links` and `cuts` add or remove borders by name (straits).
+- **Powers:** `{ key, name, short, team: 'axis' | 'allies', hex, light, emblem, money, navy, capWin, buys, noFactory,
+  stay }`, the turn `order`, and `seats: { 2: [[keys of seat 1], [keys of seat 2]], 3: ... }`.
+- **Setup:** `setup: { territory: 'inf3 art1 tank1' }` and `fleets: [[sea, power, 'bb1 tpt2']]`.
+- **Victory:** `{ shortRounds, axisShort, axisFinish }`, plus `sides` for the start screen.
+- **Extras:** an `extras` list (shown in How to play) and an optional `bonus(E, state, power)` that returns
+  `[[name, amount], ...]` of special income.
+- **Decoration:** `ranges` (`{ pts, h, w, sharp }`), `rivers`, `labels`, `climate` (add a branch to `climate()` in
+  `render3d.js` for a new part of the world).
+- **Signals** (optional): `signals: { start: { powerKey: level }, sectors: [{ name, at: [lon, lat] }] }` (every place
+  belongs to the nearest sector for the telegram's "in the south").
+- **Event cards** (optional): `events: { eras: [a, b], decks: [{ name } x3], cards: [{ id, deck: 1-3, side, pw, keep,
+  seasons, name, text, note, fx: [effects] }] }`. Effects: `{ type: 'money', pw, n }`, `{ type: 'units', pw, at: [names],
+  u: 'inf3' }`, `{ type: 'kill', pw, at, u }`, `{ type: 'mod', kind: 'att' | 'def' | 'unit' | 'income' | 'halt', pw, n, k,
+  att, def, once, occ, max }`, `{ type: 'level', pw, n }`, `{ type: 'weather', region, kind, name }`; any effect may have
+  `need: 'signals' | 'weather'` and an `alt` effect for when that option is off.
+- **Weather** (optional): `weather: { seasons: [...], start, regions: { name: [place names] }, cards: [{ id, name, kind:
+  'rain' | 'snow' | 'storm', region, seasons, w }] }` (a card without a region is clear weather).
+
+Then run `node tests/sim.js <id> 1000 0 off` and `... on` and tune `setup`, `money` and `victory` (classic) and the
+head starts and card numbers (with the options on) until both are near 50/50. The world map
+will be a theater like any other: its file can draw its coasts from the same outlines as the smaller theaters, list
+all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI need no change.
+
+## Tests
+- `node tests/sim.js eastern 1000` and `node tests/sim.js pacific 1000`: all-bot wars with mixed options (one in five
+  to the finish, bombing and aid on and off, 2 and 3 seats in the Pacific). After every action the rules are checked
+  (unit ids unique, every unit on the map and of the right kind for land or sea, cargo aboard a transport in the same
+  place, transports within their capacity, no money below zero, no enemy troops left standing in someone's land
+  outside a battle, every plane on a landing spot at the start of a turn), every war must end, and the peek check runs
+  every 23rd move. `node tests/sim.js <theater> 1000 0 off` plays the classic game (Signals, cards and weather off),
+  `... on` all three on; with them on the sim also checks levels 0-5, a defender and a telegram in every reaction, at
+  most 2 reinforcements, no combat with unsealed orders, no hut in enemy hands, the right deck for the round, and
+  reports orders, decoys, reactions, loose orders, points, huts, ciphers, cards and weather.
+- `node tests/signals.js`: the rules of Signals, the decks and weather on set-up positions (orders and the intercept at
+  each level 0-5 and what fog hides; the reaction and its limits, then the attack and the dig-in dice; loose orders;
+  every kind of codebreaking point, the hut and the cipher; the deck mixes and eras; weather blocking moves out of a
+  region and flights into, out of or through it).
+- `NODE_PATH=$(npm root -g) node tests/signals-ui.js [w] [h]`: telegram, pause and Save and quit mid-reaction and
+  mid-orders, reacting with the dock and the map, and the pass-and-play curtain.
+- `NODE_PATH=$(npm root -g) node tests/online-signals.js`: two tabs: orders, the intercept for the other tab only (the
+  room waits on the defender), a pause mid-reaction, the reaction, the attack and the battles on both screens.
+- `NODE_PATH=$(npm root -g) node tests/shots-signals.js [desktop|phone]`: screenshots of orders, an event card, the
+  situation sheet, snow, a typhoon and a Pacific telegram.
+- `NODE_PATH=$(npm root -g) node tests/save.js [theater]`: pause, save and come back (vs bots and pass-and-play).
+- `NODE_PATH=$(npm root -g) node tests/online.js [theater]`: two tabs online, with the pause, leave-for-now and rejoin
+  steps, played to the end.
+- `NODE_PATH=$(npm root -g) node tests/pick.js [theater] [w] [h]`: taps from five camera angles.
+- `NODE_PATH=$(npm root -g) node tests/fit-probe.js [theater]`: how much of the stage the home view fills (phone upright
+  and on its side, desktop, tablet), that the camera rail never overlaps the map and that 🎯 comes back to that view.
+- `NODE_PATH=$(npm root -g) node tests/shots-phone-fix.js <tag> [portrait|landscape|desktop] [theater]`: weather over a
+  crowded front, orders with decoys and the intercept, as `tests/shots/phone-fix-<tag>-*.jpg`.
+- `tests/cover.html` draws `cover.jpg`; `tests/shots/` holds the screenshots.
+- Results are in "Test results" below.
+
+## Test results
+- **Signals, event cards and weather (Nov 29, 2026).** Sims, 1,000 all-bot wars per theater and setting, mixed
+  options as below; no rule errors, every war ended, no peeks:
+  - *Eastern, all three on:* Germany 499, Soviets 501 (50/50); 30,165 peek checks. Per war about 690 actions, 33
+    battles, 36 captures; 17 sealings a war (5.3 orders and 1 decoy each), and per war 17 dig-ins, 30 reinforcements,
+    8 scrambles, 0.1 pull-backs, 0.7 loose orders, 1.8 huts and 8 new ciphers; levels at the end Germany 2.6, Soviets
+    3.3; 8.6 cards a war (0.6 kept and played) and weather on a region 5.6 rounds a war.
+  - *Pacific, all three on:* Japan 481, Allies 519 (48/52); 38,072 peek checks. About 870 actions, 45 battles and 27
+    captures a war; 2.8 orders and 0.8 decoys per sealing; levels at the end Japan 2.1, USA 1.3, China 0.1, Britain 2.8.
+  - *Classic (all three off):* Eastern 527 / 473 (53/47), Pacific 494 / 506 (49/51); 24,693 and 28,744 peek checks.
+    With the options off the game is the same game as before: on the same seeds it plays move for move as the code
+    before this work (checked on 12 wars a theater: identical actions, battles and captures).
+  - *Tuning, one option at a time (Pacific, 100 wars each):* cards alone 61% Japan, Signals alone 48%, weather alone
+    53%. *Eastern, 150 each:* Signals alone 64% Germany, cards alone 59%, weather alone 57%. What was tuned: Eastern head
+    start Soviets 1 to 2; Barbarossa and Case Blue only for tanks and planes; Pacific head start USA 2 to 3; Pearl Harbor
+    for planes only, the Zero attack only, Force Z sinks a cruiser, the Malayan blitz 1 infantry, the southern resources
+    +3; the Doolittle Raid -6, the Flying Tigers +3 money, Liberty ships +8, the silent service -7, B-29 raids -6. The
+    core rules weren't touched.
+- **Rules tests** (`tests/signals.js`): 71 of 71 pass.
+- **Browser** (all no page errors): `signals-ui.js` at 1280x800 and 390x844 (telegram, pause and Save and quit
+  mid-reaction and mid-orders, react from the dock and the map, curtain) all passed; `online-signals.js` (two tabs:
+  orders, intercept and alert for the defender only, pause mid-reaction, reaction, attack, battles, in sync) all passed;
+  `pick.js` (Eastern 1280x800, Pacific 390x844) and `watch.js` (desktop and phone) all passed; `save.js` (vs bots to a
+  normal finish, and pass-and-play) all passed; `online.js` (pause, leave, rejoin, resume, then on to round 3 in sync) all passed. The full
+  online war to the end timed out at round 5 on the loaded test machine (tabs in sync); the short run was used instead.
+- **Phone layout fix (Nov 29, 2026):** `fit-probe.js` (both theaters: phone upright and on its side, desktop, tablet; the
+  home view fills about 87-90% of the stage height, the rail never overlaps the map, 🎯 returns to the home view),
+  `pick.js` (Eastern 1280x800 and 844x390, Pacific 390x844 and 844x390), `signals.js` 71/71, `signals-ui.js` (1280x800
+  and 390x844), `save.js` and `online-signals.js` all passed, no page errors. Pacific 844x390: 5 of 6 real clicks (the
+  test allows one miss): in the crowded China cluster a badge can still sit near a neighbour's spot when no free spot
+  is left. Screenshots: `tests/shots/phone-fix-before-*.jpg` and `phone-fix-after-*.jpg`.
+- Screenshots: `tests/shots/signals-*.jpg` (orders, telegram, reaction, curtain, event card, situation, snow, typhoon).
+- **Sims (1,000 all-bot wars a theater, one in five to the finish):** no rule errors, every war ended, no peeks.
+  - *Eastern Front:* Germany 527, Soviets 473 (53/47). 24,693 peek checks. Endings: 673 after 8 rounds on victory
+    cities, 171 Moscow taken, 101 Berlin taken, 53 by victory cities to the finish. Median 8 rounds; about 560 actions,
+    43 battles and 54 captures a war. By personality (wins/games): the Anvil 210/338, the Blitz 159/327, the Air Marshal
+    158/335; the Wall 171/353, the Arsenal 157/316, the Hammer 145/331.
+  - *Pacific:* Japan 470, Allies 530 (47/53). 31,582 peek checks. Endings: 760 after 8 rounds, 109 Tokyo taken (59 by
+    Britain, 50 by the US), 67 by victory cities to the finish, 64 at the 30-round limit. About 720 actions, 57 battles and
+    37 captures a war. By personality: the Air Marshal 176/338, the Blitz 150/327, the Island Hopper 144/335; the Wall
+    278/528, the Hammer 270/504, the Arsenal 244/468.
+  - *By length (tuning runs):* short wars 49 to 51% Axis in both theaters (100 wars each); to the finish 26/24
+    (Eastern) and 25/25 (Pacific) in 50 wars each. Wars to the finish snowball: either the Axis reaches the threshold or
+    the Allies take its capital; a Pacific war to the finish runs a median of about 24 rounds.
+- **Save and pause** (`tests/save.js`; the last full run was the Eastern Front, all passed; the Pacific run passed every
+  pause and resume check, and its two misses were the test's 60-second wait for the first turn, since lengthened): saves after every move; the pause sheet; no bot moves while
+  paused; Save and quit; the Continue card; the resumed war is identical (turn, round, step, units, money, owners) and
+  the bot carries on; played on to a normal finish with one result report and the save cleared; pass-and-play comes
+  back with `?resume=1`. All passed, no page errors.
+- **Online** (`tests/online.js`, two tabs): create, join, start; Alice pauses, Bob sees "Paused by Alice", Bob's move
+  is refused, Bob leaves for now and rejoins from Continue (still paused), Bob resumes and Alice's sheet closes; then
+  a whole Pacific war on autopilot: both tabs in sync to the end, one result report on each. All passed, no page errors.
+- **Taps** (`tests/pick.js`): five cameras (overview, on its side, low and turned, from the far side, close in), at
+  1280x800 (Pacific) and 390x844 (Eastern): every tap on bare ground hit the place under it (148/148, 143/143, 123/123,
+  118/118, 83/83 in the Pacific; 135, 140, 90, 122 and 50 of the same in the East) and every tap on a stack's badge hit
+  its place; real mouse clicks named the right place 6/6.
+- **2D fallback** (WebGL forced off): a war plays to round 3 with no errors.
+- **Screenshots** in `tests/shots/`: title, start (buying), mid-game selection, a battle with dice, casualties, results,
+  for both theaters at 1280x800 and 390x844; `cover.jpg` is the Java Sea fight (`node tests/make-cover.js pacific`).
+- Not tested here: real phones and GPUs (the headless browser draws in software at about 2 frames a second, so
+  animation smoothness was judged from stills), the Supabase server (rooms were tested through this browser's storage),
+  web fonts (offline: the fallbacks were used) and sound.

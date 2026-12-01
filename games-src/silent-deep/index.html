@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Silent Deep</title>
+<meta name="theme-color" content="#06141c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Oxanium:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#04101a;--deep2:#0a2230;--brass:#c9a24a;--brass2:#f2c66a;--brassD:#6a4a1a;--paper:#f3e6c8;--ink:#2a1c0c;--cyan:#46e8ff;--cyanD:#0a3a48;--mag:#ff4fb0;--red:#d04a32;--disp:'Cinzel','Copperplate','Copperplate Gothic Light','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;--holo:'Oxanium','Bahnschrift','DIN Alternate','Avenir Next Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;--body:'Alegreya Sans','Gill Sans','Gill Sans MT','Seravek','Trebuchet MS',system-ui,sans-serif}
+/* without the web fonts the display face falls back to engraved small capitals, the console face to a squared condensed sans */
+.mast h1,#hud .turn,.btn.big,.card b,.log h3,.sheet h2,.sheet h3,.cards button b,#banner b{font-variant-caps:small-caps;letter-spacing:.04em}
+body.alien #hud .turn,body.alien .log h3,body.alien #banner b{font-variant-caps:normal;letter-spacing:.06em;text-transform:uppercase}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--body);color:#f1e6cc;background:radial-gradient(120% 90% at 50% 0%,#12384a 0%,#071a26 45%,#020910 100%) fixed;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+.hidden{display:none!important}
+.btn{appearance:none;border:2px solid var(--brass);background:linear-gradient(180deg,#3a2a12,#22180a);color:#ffe9b8;border-radius:10px;padding:9px 16px;font-weight:800;font-size:16px;cursor:pointer;min-height:44px;box-shadow:0 3px 0 #000,inset 0 1px 0 rgba(255,230,170,.3)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
+.btn.go{background:linear-gradient(180deg,#e2b456,#a87a2c);color:#1e1406;border-color:#ffe2a0}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn.small{padding:6px 12px;font-size:14px;min-height:40px}
+.btn.big{width:100%;font-size:19px;padding:12px;margin-top:12px;font-family:var(--disp);letter-spacing:.05em}
+.btn:disabled{opacity:.45}
+.field{font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;border:2px solid var(--brassD);background:#160f06;color:#ffe9b8;min-height:44px;width:100%}
+.lbl{display:block;font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:14px 0 6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.note{font-size:14px;color:#cdbb92;line-height:1.4;margin:8px 0 0}
+/* ---------- title ---------- */
+#title{min-height:100%;display:flex;justify-content:center;padding:14px 14px 40px}
+#title>div{width:100%;max-width:540px}
+.mast{text-align:center;padding:10px 0 12px;position:relative}
+.mast svg{width:min(360px,92%);height:auto;display:block;margin:0 auto}
+.mast h1{font-family:var(--disp);font-weight:900;font-size:clamp(38px,10vw,58px);margin:4px 0 0;line-height:1;letter-spacing:.08em;color:#f6dca0;text-shadow:0 2px 0 #4a3210,0 0 24px rgba(242,198,106,.35)}
+.mast p{margin:8px 0 0;font-size:17px;color:#bfe9f0}
+.mast p b{color:var(--cyan);font-family:var(--holo);font-weight:700}
+.case{background:linear-gradient(180deg,rgba(40,28,12,.94),rgba(20,14,6,.96));border:3px solid var(--brass);border-radius:16px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 0 0 2px #3a2810;position:relative}
+.case:before{content:'';position:absolute;inset:7px;border:1px solid rgba(242,198,106,.25);border-radius:11px;pointer-events:none}
+.tabs{display:flex;gap:6px;margin-top:14px}
+.tabs button{flex:1;border:2px solid var(--brass);background:transparent;border-radius:10px;padding:9px 4px;font-weight:800;min-height:44px;cursor:pointer;color:#ffe2a0}
+.tabs button[aria-selected=true]{background:var(--brass);color:#1e1406}
+.seg{display:flex;border:2px solid var(--brassD);border-radius:10px;overflow:hidden;flex:1}
+.seg button{flex:1;border:0;background:transparent;padding:8px 6px;font-weight:700;min-height:44px;cursor:pointer;border-right:1.5px solid var(--brassD);color:#e9d6a8;font-size:15px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:#e2b456;color:#1e1406}
+.seat{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;border-radius:10px;background:rgba(255,230,170,.06);border:1.5px solid rgba(201,162,74,.35)}
+.seat .dot{width:24px;height:24px;border-radius:50%;flex:none;border:2px solid #000;display:grid;place-items:center;font-size:13px}
+.seat .nm{flex:1;min-width:0;font-weight:700}
+.seat .nm small{display:block;font-weight:500;color:#cdbb92}
+.seat input.field{min-height:40px;padding:6px 10px;font-size:15px}
+.seat .seg{flex:none}
+.seat .seg button{padding:6px 10px;min-height:40px;font-size:14px}
+.titleLinks{display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+#arcadeLink{display:block;text-align:center;margin-top:16px;color:#f6dca0;font-weight:700}
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 50px 350px;grid-template-rows:auto 1fr auto;grid-template-areas:"hud hud hud" "stage rail side" "cap cap side"}
+#hud{grid-area:hud;display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:54px;background:linear-gradient(180deg,#2a1d0c,#140d05);border-bottom:2px solid var(--brass);color:#ffe9b8}
+#hud .turn{font-family:var(--disp);font-weight:700;font-size:18px;white-space:nowrap}
+#hud .turn small{display:block;font-family:var(--body);font-size:12px;opacity:.8;font-weight:600}
+#hudMid{flex:1;display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;min-width:0}
+#hudMid::-webkit-scrollbar{display:none}
+.hchip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:20px;border:1.5px solid rgba(242,198,106,.5);font-size:13px;font-weight:700;white-space:nowrap;background:rgba(0,0,0,.25)}
+.hchip.on{border-color:#ffe08a;background:rgba(255,220,120,.2)}
+.hchip.wait{opacity:.6}
+.iconBtn{appearance:none;border:2px solid rgba(242,198,106,.6);background:transparent;color:#ffe9b8;border-radius:10px;min-width:44px;min-height:44px;font-size:20px;cursor:pointer;flex:none}
+#stage{grid-area:stage;position:relative;overflow:hidden;min-height:0;background:radial-gradient(120% 90% at 50% 10%,#1a3c4c 0%,#0a1c26 55%,#03080e 100%)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#camBar{grid-area:rail;display:flex;flex-direction:column;gap:6px;padding:8px 3px;align-items:center;background:rgba(20,14,6,.85);border-left:1px solid rgba(201,162,74,.3)}
+.camBtn{appearance:none;width:44px;height:44px;border-radius:10px;border:2px solid rgba(242,198,106,.55);background:rgba(40,28,10,.7);color:#ffe9b8;font-size:18px;cursor:pointer;display:grid;place-items:center;padding:0}
+.camBtn[aria-pressed=true]{background:#e2b456;color:#1e1406}
+#camBar .sep{height:2px;width:26px;background:rgba(242,198,106,.3)}
+#capBar{grid-area:cap;display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 10px;background:linear-gradient(180deg,#140d05,#22180a);border-top:2px solid var(--brassD);color:#ffe9b8}
+#capText{flex:1;font-size:15px;font-weight:600;line-height:1.25}
+#side{grid-area:side;background:linear-gradient(180deg,#2a1d0c,#140d05);border-left:3px solid var(--brass);display:flex;flex-direction:column;min-height:0;overflow:auto;color:#ffe9b8}
+#banner{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:4;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s}
+#banner.on{opacity:1}
+#banner b{display:block;font-family:var(--disp);font-size:24px;letter-spacing:.06em;text-shadow:0 2px 6px #000}
+#banner small{display:block;font-size:14px;opacity:.9;text-shadow:0 1px 4px #000}
+#toasts{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5}
+.toast{background:rgba(20,14,6,.94);color:#ffe9b8;padding:8px 14px;border-radius:10px;font-weight:700;max-width:420px;text-align:center;border:1.5px solid var(--brass)}
+/* the sub's brass instruments */
+.panel{padding:10px}
+.gauges{display:flex;gap:8px;align-items:stretch}
+#scope{width:150px;height:150px;flex:none;border-radius:50%;box-shadow:0 0 0 4px #8a6224,0 0 0 7px #3a280e,inset 0 0 20px #000;background:#021a12}
+.gcol{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.gauge{border:1.5px solid rgba(242,198,106,.4);border-radius:8px;padding:4px 8px;background:rgba(0,0,0,.25)}
+.gauge b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--brass)}
+.gauge span{font-size:17px;font-weight:800;letter-spacing:.06em}
+.card{margin-top:8px;border:2px solid var(--brass);border-radius:10px;padding:8px 10px;background:linear-gradient(180deg,#f3e6c8,#e2d0a4);color:var(--ink)}
+.card b{display:block;font-family:var(--disp);font-size:15px}
+.card small{display:block;font-size:13px;color:#5a4426}
+.ctl{margin-top:8px}
+.ctl .lbl{margin:8px 0 4px}
+.opts{display:flex;gap:5px;flex-wrap:wrap}
+.opt{appearance:none;flex:1 1 auto;border:2px solid var(--brassD);border-radius:10px;background:rgba(0,0,0,.25);padding:6px 9px;font-weight:800;min-height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;color:#f1e0b4;font-size:14px}
+.opt[aria-pressed=true]{background:#e2b456;color:#1e1406;border-color:#ffe2a0}
+.opt:disabled{opacity:.35}
+.opt small{font-weight:600;opacity:.8}
+#hint{font-weight:700;font-size:15px;line-height:1.35;margin:8px 0}
+#hint small{display:block;font-weight:500;opacity:.8;font-size:13px;margin-top:3px}
+#readyBtn{width:100%;margin-top:8px;position:sticky;bottom:8px;z-index:2;box-shadow:0 3px 0 #000,0 -6px 14px rgba(10,6,2,.7)}
+/* the sticky button stays solid while it waits (a see-through one shows the buttons scrolling under it) */
+#readyBtn:disabled{opacity:1;filter:saturate(.35) brightness(.55)}
+.log{padding:8px 10px;font-size:13px;line-height:1.4;border-top:1px dashed rgba(242,198,106,.35)}
+.log h3{font-family:var(--disp);font-size:15px;margin:0 0 4px;color:var(--brass2)}
+.log p{margin:3px 0}
+.log .hot{color:#ff9a7a;font-weight:700}
+/* the fleet's holographic console */
+body.alien #hud{background:linear-gradient(180deg,#04222c,#020f16);border-bottom-color:var(--cyan);color:#bff8ff}
+body.alien #hud .turn{font-family:var(--holo)}
+body.alien .hchip{border-color:rgba(70,232,255,.5)}
+body.alien .iconBtn,body.alien .camBtn{border-color:rgba(70,232,255,.55);color:#bff8ff;background:rgba(0,30,40,.7)}
+body.alien .camBtn[aria-pressed=true]{background:var(--cyan);color:#02141a}
+body.alien #camBar{background:rgba(0,16,22,.9);border-left-color:rgba(70,232,255,.3)}
+body.alien #capBar{background:linear-gradient(180deg,#020f16,#04222c);border-top-color:var(--cyanD);color:#bff8ff;font-family:var(--holo)}
+body.alien #side{background:linear-gradient(180deg,#03161e,#010a10);border-left-color:var(--cyan);color:#cffaff;font-family:var(--holo)}
+body.alien .opt{border-color:rgba(70,232,255,.45);color:#cffaff;background:rgba(0,40,52,.4)}
+body.alien .opt[aria-pressed=true]{background:var(--cyan);color:#02141a;border-color:#bff8ff}
+body.alien .lbl{color:var(--cyan)}
+body.alien .btn{border-color:var(--cyan);background:linear-gradient(180deg,#06303c,#021820);color:#cffaff}
+body.alien .btn.go{background:linear-gradient(180deg,#46e8ff,#1aa0c0);color:#021218;border-color:#cffaff}
+body.alien .log{border-top-color:rgba(70,232,255,.3)}
+body.alien .log h3{font-family:var(--holo);color:var(--cyan)}
+body.alien #stage{background:radial-gradient(120% 90% at 50% 20%,#06303e 0%,#021219 60%,#000306 100%)}
+body.alien .toast{background:rgba(0,20,28,.94);color:#cffaff;border-color:var(--cyan)}
+.ships{display:flex;gap:6px;flex-wrap:wrap}
+.shipc{appearance:none;flex:1 1 140px;min-width:0;text-align:left;border:2px solid rgba(70,232,255,.45);border-radius:10px;background:rgba(0,40,52,.35);color:#cffaff;padding:6px 8px;cursor:pointer;min-height:52px}
+.shipc b{display:block;font-size:14px}
+.shipc small{display:block;font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shipc[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--cyan);background:rgba(70,232,255,.18)}
+.shipc.theirs{opacity:.6;cursor:default}
+.reading{display:flex;gap:6px;align-items:flex-start;margin:3px 0}
+.reading i{flex:none;width:12px;height:12px;border-radius:50%;margin-top:3px}
+/* sheets */
+.overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:14px;background:rgba(2,8,12,.7)}
+.sheet{background:linear-gradient(180deg,#f3e6c8,#e4d3a8);color:var(--ink);border:3px solid var(--brass);border-radius:16px;padding:18px;max-width:480px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.sheet h2{font-family:var(--disp);margin:0 0 8px;font-size:24px}
+.sheet h3{margin:14px 0 4px;font-family:var(--disp)}
+.sheet p,.sheet li{line-height:1.45}
+.sheet .btn{color:#ffe9b8}
+.sheet .btn.ghost{color:var(--ink);border-color:var(--ink)}
+.sheet .wide{display:flex;flex-direction:column;gap:8px}
+.sheet .wide button{min-height:46px;border:2px solid var(--ink);border-radius:10px;background:#fffaf0;font-weight:800;cursor:pointer;color:var(--ink)}
+.ends{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.cards{display:flex;flex-direction:column;gap:8px}
+.cards button{appearance:none;text-align:left;border:2px solid var(--ink);border-radius:12px;background:#fffaf0;padding:10px 12px;cursor:pointer;color:var(--ink);min-height:56px}
+.cards button b{display:block;font-family:var(--disp);font-size:16px}
+.cards button small{display:block;color:#5a4426}
+.curtain{background:radial-gradient(circle at 50% 40%,#0e2a36,#02080c)}
+.curtain .sheet{text-align:center}
+.who{list-style:none;padding:0;margin:0}
+.who li{margin:6px 0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.06)}
+.track{width:100%;height:auto;border-radius:10px;background:#0a2230;display:block;margin:8px 0}
+@media (max-width:900px){
+  #game{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"hud" "rail" "stage" "cap" "side"}
+  #camBar{flex-direction:row;justify-content:center;padding:4px;gap:6px;border-left:0;border-bottom:1px solid rgba(201,162,74,.3)}
+  #camBar .sep{width:2px;height:22px}
+  .camBtn{width:42px;height:42px}
+  #side{border-left:0;border-top:3px solid var(--brass);max-height:38vh;min-width:0}
+  body.alien #side{border-top-color:var(--cyan)}
+  #hud{padding:4px 6px;gap:6px;min-height:50px}
+  #hud .turn{font-size:15px}
+  #capText{font-size:14px}
+  #scope{width:118px;height:118px}
+  .hchip{font-size:12px;padding:3px 7px}
+  .log{display:none}
+  #banner b{font-size:19px}
+}
+@media (max-width:900px) and (orientation:portrait){
+  /* the instruments stay compact so the sea gets the room */
+  #side{max-height:34vh}
+  #scope{width:96px;height:96px}
+  .gcol{gap:4px}
+  .gauge{padding:2px 8px}
+  .gauge b{font-size:10px}
+  .gauge span{font-size:15px}
+  .card{margin-top:6px;padding:6px 10px}
+  #hint{margin:6px 0;font-size:14px}
+}
+@media (max-width:900px) and (orientation:landscape){
+  #game{grid-template-columns:minmax(0,1fr) 96px 280px;grid-template-rows:auto 1fr auto;grid-template-areas:"hud hud hud" "stage rail side" "cap cap side"}
+  #camBar{display:grid;grid-template-columns:42px 42px;grid-auto-rows:42px;gap:4px;align-content:start;justify-content:center;padding:6px 3px;border-bottom:0;border-left:1px solid rgba(201,162,74,.3);overflow:auto}
+  #camBar .sep{display:none}
+  .camBtn{width:42px;height:42px}
+  #side{max-height:none;border-top:0;border-left:3px solid var(--brass)}
+  #scope{width:100px;height:100px}
+}
+</style>
+</head>
+<body>
+<div id="title">
+  <div>
+    <div class="mast">
+      <svg viewBox="0 0 360 120" aria-hidden="true">
+        <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e3a4a"/><stop offset="1" stop-color="#020a10"/></linearGradient><linearGradient id="br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d58a"/><stop offset="1" stop-color="#7a5418"/></linearGradient></defs>
+        <rect x="0" y="0" width="360" height="120" rx="14" fill="url(#bg)"/>
+        <path d="M0 34 Q30 28 60 34 T120 34 T180 34 T240 34 T300 34 T360 34" stroke="#46e8ff" stroke-opacity=".5" fill="none"/>
+        <g stroke="#46e8ff" stroke-opacity=".25"><path d="M40 0v34M110 0v34M180 0v34M250 0v34M320 0v34"/></g>
+        <path d="M150 34 l22 -10 40 0 14 10z" fill="#1e2632" stroke="#46e8ff"/><path d="M188 24 l6 -14 4 14z" fill="#1e2632" stroke="#ff4fb0"/>
+        <g fill="#46e8ff"><circle cx="40" cy="31" r="3"/><circle cx="110" cy="31" r="3"/><circle cx="250" cy="31" r="3"/><circle cx="320" cy="31" r="3"/></g>
+        <ellipse cx="250" cy="34" rx="18" ry="3" fill="none" stroke="#ff4fb0" stroke-opacity=".7"/>
+        <g transform="translate(70 78)"><path d="M96 -2 l90 -30 0 60z" fill="#ffd690" opacity=".13"/><path d="M-52 -10 l5 -7 5 7 5 -7 5 7 5 -7 5 7 5 -7 5 7 5 -7 5 7 5 -7 5 7" fill="#a87a32" stroke="#f2c66a" stroke-width=".8"/><ellipse cx="0" cy="0" rx="62" ry="11" fill="#4a5258" stroke="url(#br)" stroke-width="2"/><g stroke="url(#br)" stroke-width="3.2"><path d="M-36 -9.5v19M-6 -11v22M26 -10.2v20.4"/></g><path d="M8 -11 q8 -9 16 0z" fill="#c9a24a" stroke="#f2c66a" stroke-width=".8"/><g fill="#ffd690"><circle cx="12" cy="-13.5" r="1.4"/><circle cx="17" cy="-15" r="1.4"/><circle cx="22" cy="-13.5" r="1.4"/></g><circle cx="10" cy="1" r="5.2" fill="#ffc36e" stroke="#f2c66a" stroke-width="2"/><g fill="#ffd690"><circle cx="-48" cy="1" r="1.8"/><circle cx="-24" cy="1" r="1.8"/></g><path d="M60 -2 l34 1.6 -34 4.4z" fill="url(#br)"/><path d="M-62 0 l-10 -12 4 12 -4 12z" fill="url(#br)"/><path d="M-74 -8 l-4 16" stroke="#f2c66a" stroke-width="2.4"/></g>
+        <g stroke="#b04838" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"><path d="M300 112 q-10 -20 6 -30 q14 -8 4 -22"/><path d="M314 114 q4 -18 -8 -26"/><path d="M290 114 q-16 -10 -30 -2"/></g>
+        <ellipse cx="312" cy="108" rx="16" ry="9" fill="#a8443a"/><circle cx="306" cy="104" r="3" fill="#f0f0c0"/>
+      </svg>
+      <h1>SILENT DEEP</h1>
+      <p>A brass submarine in 1870. <b>An alien fleet</b> above, listening.</p>
+    </div>
+    <div class="case" id="titleCase">
+      <label class="lbl" for="myName" style="margin-top:0">Your name</label>
+      <input id="myName" class="field" maxlength="16" placeholder="Captain" autocomplete="nickname">
+      <div class="tabs" role="tablist">
+        <button data-tab="bots" aria-selected="true">Vs bots</button>
+        <button data-tab="pass" aria-selected="false">One device</button>
+        <button data-tab="online" aria-selected="false">Online</button>
+      </div>
+      <div id="optsBox">
+        <span class="lbl">Game</span>
+        <div class="row"><div class="seg" id="modePick"><button data-m="hunt" aria-pressed="true">The Hunt</button><button data-m="coop" aria-pressed="false">Two Subs: co-op</button><button data-m="duel" aria-pressed="false">Two Subs: duel</button></div></div>
+        <span class="lbl">The sub's objective</span>
+        <div class="row"><div class="seg" id="objPick"><button data-o="card" aria-pressed="true">Secret card</button><button data-o="harbour" aria-pressed="false">Secret harbour</button><button data-o="raid" aria-pressed="false">Raid</button></div></div>
+        <p class="note" id="modeNote"></p>
+      </div>
+      <div id="tab-bots">
+        <span class="lbl">You play</span>
+        <div class="row"><div class="seg" id="sidePick"><button data-s="sub" aria-pressed="true">The Nautilus</button><button data-s="alien" aria-pressed="false">The alien fleet</button></div></div>
+        <span class="lbl" id="cmdLbl">Alien commanders (bots)</span>
+        <div class="row"><div class="seg" id="cmdPick"><button data-n="1" aria-pressed="true">1</button><button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="false">3</button></div></div>
+        <button class="btn go big" id="startBots">Dive!</button>
+      </div>
+      <div id="tab-pass" class="hidden">
+        <span class="lbl">Seats (pass the device; a curtain goes up between sides)</span>
+        <div id="passSeats"></div>
+        <div class="row" style="margin-top:6px"><button class="btn ghost small" id="addSeat">Add a seat</button></div>
+        <button class="btn go big" id="startPass">Dive!</button>
+        <p class="note">Everyone on the fleet shares one console. The Nautilus's captain plays behind a curtain.</p>
+      </div>
+      <div id="tab-online" class="hidden">
+        <div id="onlineStart">
+          <span class="lbl">Join as</span>
+          <div class="row"><div class="seg" id="joinSide"><button data-s="sub" aria-pressed="true">The Nautilus</button><button data-s="alien" aria-pressed="false">The fleet</button></div></div>
+          <button class="btn go big" id="createRoom">Create a room</button>
+          <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="joinCode" class="field" style="flex:1;text-transform:uppercase;letter-spacing:.15em" maxlength="8" placeholder="Room code" autocomplete="off"><button class="btn" id="joinRoom">Join</button></div>
+          <p class="note" id="netLabel"></p>
+        </div>
+        <div id="lobby" class="hidden">
+          <span class="lbl">Room <b id="lobbyCode"></b></span>
+          <div id="lobbySeats"></div>
+          <div class="row" style="margin-top:8px"><button class="btn ghost small" id="copyLink">Copy invite link</button><button class="btn ghost small" id="switchSide">Switch my side</button><button class="btn ghost small" id="addBotSub">+ Bot sub</button><button class="btn ghost small" id="addBotAlien">+ Bot commander</button><button class="btn ghost small" id="leaveRoom">Leave</button></div>
+          <button class="btn go big" id="startOnline">Start</button>
+          <p class="note" id="lobbyWait"></p>
+        </div>
+      </div>
+      <div class="titleLinks"><button class="btn ghost small" id="rulesBtn">How to play</button><button class="btn ghost small" id="soundToggle">Sound on</button></div>
+    </div>
+    <a id="arcadeLink" class="hidden" href="../../index.html">← Back to the Game Shelf</a>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="hud"><div class="turn" id="turnBox"></div><div id="hudMid"></div><button class="iconBtn" id="pauseBtn" aria-label="Pause" title="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu" title="Menu">☰</button></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="banner"><b></b><small></small></div><div id="toasts"></div></div>
+  <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camPort" aria-label="Viewport" title="The viewport" aria-pressed="false">🔭</button></div>
+  <div id="capBar"><div id="capText" aria-live="polite"></div><button class="btn small hidden" id="skipBtn">Skip ▸▸</button></div>
+  <aside id="side"><div class="panel" id="dock"></div><div class="log" id="sideLog"></div></aside>
+</div>
+<div id="overlayRoot"></div>
+
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="render3d.js"></script>
+<script src="ui.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

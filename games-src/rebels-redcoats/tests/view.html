@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}#stage{position:fixed;inset:0}#cv{position:absolute;inset:0;width:100%;height:100%}</style></head><body><div id="stage"><canvas id="cv"></canvas></div>
+<script src="../map.js"></script><script src="../engine.js"></script><script src="../render3d.js"></script><script>
+let st = RC.newGame({ seed: 5, players: [{ name: 'P', bot: true }, { name: 'B', bot: true }] });
+for (let i = 0; i < +(location.hash.slice(1) || 0) && st.phase === 'play'; i++) st = RC.apply(st, st.turn, RC.botAction(st, st.turn));
+window.R = RCRender.Renderer(document.getElementById('cv'), {}); R.setState(st, 0, {});
+</script></body></html>

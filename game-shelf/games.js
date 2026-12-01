@@ -1,0 +1,90 @@
+/* The shelf. To add a game: put its folder in games/<id>/, add a cover in covers/<id>.jpg, and add one entry here.
+ * prefix: the room prefix passed to tools/add-game.sh (it ties open rooms to their game).
+ * See README.md, "Add a game". */
+window.ARCADE_GAMES = [
+  {
+    id: 'breach-line', prefix: 'bl', name: 'Breach Line', players: '1 to 4 players, co-op or as the Hive', time: 'about 40 to 60 minutes', band: '#ff8a2a',
+    blurb: 'Giant bugs crawl out of an ocean rift toward the sea wall. Hold the line with cards and three giant mechs, beat the bosses, then dive into the rift to kill the Hive Mother. Or play the Hive.',
+    added: '2026-11-30'
+  },
+  {
+    id: 'outlaw-trail', prefix: 'ot', name: 'Outlaw Trail (prototype)', players: '1 player, or 1-v-1 online', time: 'about 30 to 40 minutes', band: '#8a4b22',
+    blurb: 'Ride a gang from Missouri to Mexico, job to job: scout the targets, pull the heist in real time, outrun the posse. Or play the Marshal against a friend.',
+    added: '2026-11-29'
+  },
+  {
+    id: 'jesse-james', prefix: 'jj', name: 'Chasing Jesse James', players: '2 to 6 players', time: 'about 30 to 45 minutes', band: '#a8382c',
+    blurb: 'An outlaw hides on 200 stops of the 1870s border country. The posse rides by horse, stagecoach and train; he robs banks, changes clothes and steals horses to stay ahead.',
+    added: '2026-11-29'
+  },
+  {
+    id: 'iron-fronts', prefix: 'if', name: 'Iron Fronts', players: '2 or 3 players', time: 'about 45 to 60 minutes', band: '#c9a24a',
+    blurb: 'World war on a 3D relief map: the Eastern Front 1941 or the Pacific 1941. Buy armies, fleets and air forces, land troops from the sea, fight battles in rounds of dice.',
+    added: '2026-11-29'
+  },
+  {
+    id: 'last-stand', prefix: 'ls', name: 'Last Stand: 1999', players: '2 to 4 players', time: 'about 45 minutes', band: '#2f6fd6',
+    blurb: 'America invaded on three fronts. Hold 30 cities with laser towers and partisans, or lead the invasion and take 18.',
+    added: '2026-11-28'
+  },
+  {
+    id: 'rebels-redcoats', prefix: 'rc', name: 'Rebels & Redcoats', players: '2 players or vs a bot', time: 'about 45 minutes', band: '#8a2a1c',
+    blurb: 'The whole Revolution on one 3D map. March stacked armies, sail the Royal Navy, draw skirmish cards, and capture Washington or every British general.',
+    added: '2026-11-28'
+  },
+  {
+    id: 'spirit-76', prefix: 'sv', name: "Spirit of '76", players: '2 players or vs a bot', time: '20 minutes a battle', band: '#2c56a8',
+    blurb: 'Fight the Revolution from Lexington to Yorktown: a 10-battle campaign where every victory carries into the next.',
+    added: '2026-11-28'
+  },
+  {
+    id: 'iron-veil', prefix: 'iv', name: 'Iron Veil', players: '2 or 4 players', time: 'about 25 minutes', band: '#8a1c24',
+    blurb: 'Hide your army, bluff with your Marshal, and capture the enemy flag. Crawling bombs, powers and 2 vs 2 if you dare.',
+    added: '2026-11-28'
+  },
+  {
+    id: 'legions-of-rome', prefix: 'lr', name: 'Legions of Rome', players: '2 to 6 players', time: 'about 45 minutes', band: '#6b2a8a',
+    blurb: 'Six Caesars fight for the empire. March legions, build cities, sign treaties, and capture every rival Caesar.',
+    added: '2026-11-27'
+  },
+  {
+    id: 'silent-deep', prefix: 'sd', name: 'Silent Deep', players: '1 to 4 players: the submarine or the alien fleet', time: 'about 20 to 30 minutes', band: '#0d4a3f',
+    blurb: 'Captain Nemo\'s brass submarine against an alien fleet that hears the sea only through its buoys. Slip past on a secret errand, or call the salvos: was that ripple the Nautilus, or the giant squid?',
+    added: '2026-11-30'
+  },
+  {
+    id: 'sky-aces', prefix: 'sa', name: 'Sky Aces', players: '2 to 4 players', time: 'about 20 minutes', band: '#5a6b2e',
+    blurb: 'Biplane raids over the trenches. Hunt down hidden factories and bridges, and bomb them before they bomb yours.',
+    added: '2026-11-25'
+  },
+  {
+    id: 'midnight-manor', prefix: 'mm', name: 'Midnight Manor', players: '2 to 4 players', time: 'about 20 minutes', band: '#2b1f52',
+    blurb: 'Build a haunted mansion one door at a time, find the right chest, and carry the gold out the front door.',
+    added: '2026-11-25'
+  },
+  {
+    id: 'rust-runners', prefix: 'rr', name: 'Rust Runners', players: '2 to 4 players', time: 'about 20 minutes', band: '#e8742a',
+    blurb: 'Race three rigs down a desert highway. Everyone picks in secret, then all rigs drive at once.',
+    added: '2026-11-25'
+  },
+  {
+    id: 'strata-strike', prefix: 'ss', name: 'Strata Strike', players: '2 to 4 players', time: 'about 20 minutes', band: '#1d4e89',
+    blurb: 'Subs, hovercraft, choppers and satellites fight for the same squares. Knock out every enemy HQ.',
+    added: '2026-11-25'
+  },
+  {
+    id: 'signal-noise', soon: true, prefix: 'sn', name: 'Signal and Noise', players: '2 to 6 players', time: 'about 20 minutes', band: '#c98a2b',
+    blurb: 'Two machines fight over a city with people. Every night you get two case files. Choose who you serve.',
+    added: '2026-11-25'
+  },
+  {
+    id: 'end-of-track', soon: true, prefix: 'et', name: 'End of Track', players: '2 to 5 players', time: 'about 60 minutes', band: '#8b5a2b',
+    blurb: 'Race two railroads across the 1860s West. Buy shares, survey the passes, build the rolling town at the end of the line, and deal with the nations whose land the track crosses.',
+    added: '2026-11-30'
+  },
+  {
+    id: 'last-fleet', soon: true, prefix: 'lf', name: 'Last Fleet', players: '2 to 5 players', time: 'about 60 minutes', band: '#3a4f8a',
+    blurb: 'Trade across a moving solar system, drop armoured troopers on bug worlds, and flee with the fleet when a sector falls. Someone aboard may be working for the bugs.',
+    added: '2026-11-30'
+  }
+];

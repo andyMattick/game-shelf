@@ -1,0 +1,578 @@
+/* Iron Fronts — the bots. botAction(state, power) hands the bot fog(state, power) (the dice seed zeroed, the other
+ * bots' personalities hidden) and returns one action. Bots never touch the game's dice: every "what if" battle uses a
+ * private seeded sequence. Each bot has a secret personality (how bold it is, what it likes to buy), revealed at the
+ * end of the game. How they think:
+ *  - Buy: infantry where a front is under threat, a mix of artillery, tanks and planes by personality; navies and
+ *    transports where the sea matters (more ships when the enemy fleet nearby is stronger).
+ *  - Combat move: every reachable enemy territory and fleet is scored (its value, victory cities, capitals, the units
+ *    it would kill) against a quick simulation of the battle; units are added until the odds are good enough.
+ *    Transports load troops, sail and land them on enemy shores (islands, coasts) when the landing can win.
+ *  - Battles: fight on while the odds hold, pull back when they turn.
+ *  - Non-combat: land every plane, feed the threatened fronts and the capital, bring the rear forward, keep the fleet
+ *    together, and stage loaded transports for next turn.
+ *  - Placement: new units go to the factories nearest the danger. */
+(function (root) {
+  'use strict';
+  const E = root.IFE || (typeof require !== 'undefined' ? require('./engine.js') : null);
+  const { K, KINDS } = E;
+  const isLand = E.isLand, isAir = E.isAir, isSea = E.isSea, fights = E.fights;
+
+  const PERSONAS = {
+    // the Axis
+    blitz: { team: 'axis', th: ['eastern', 'pacific'], name: 'the Blitz', blurb: 'Buys tanks and planes and attacks everywhere at fair odds.', need: 0.6, w: { inf: 1, art: 0.8, tank: 1.6, ftr: 0.9, bmb: 0.4 }, navy: 0.8, deep: 1.3 },
+    anvil: { team: 'axis', th: ['eastern'], name: 'the Anvil', blurb: 'Masses infantry and artillery and only strikes with crushing odds.', need: 0.8, w: { inf: 2, art: 1.4, tank: 0.7, ftr: 0.5, bmb: 0.2 }, navy: 0.5, deep: 0.9 },
+    hawk: { team: 'axis', th: ['eastern', 'pacific'], name: 'the Air Marshal', blurb: 'Builds an air force and hits from far away.', need: 0.68, w: { inf: 1.2, art: 0.7, tank: 0.8, ftr: 1.6, bmb: 0.9 }, navy: 0.9, deep: 1.1 },
+    island: { team: 'axis', th: ['pacific'], name: 'the Island Hopper', blurb: 'Fills the sea with transports and takes island after island.', need: 0.66, w: { inf: 1.6, art: 0.8, tank: 0.6, ftr: 0.9, bmb: 0.3 }, navy: 1.2, tpt: 1.6, deep: 1.2 },
+    // the Allies
+    wall: { team: 'allies', th: ['eastern', 'pacific'], name: 'the Wall', blurb: 'Buys infantry by the thousand and only counterattacks sure things.', need: 0.8, w: { inf: 2.2, art: 1, tank: 0.6, ftr: 0.6, bmb: 0.2 }, navy: 0.9, deep: 0.8 },
+    hammer: { team: 'allies', th: ['eastern', 'pacific'], name: 'the Hammer', blurb: 'Counterattacks hard with tanks and retakes every city it can.', need: 0.62, w: { inf: 1.3, art: 1, tank: 1.5, ftr: 0.8, bmb: 0.3 }, navy: 1, deep: 1.2 },
+    arsenal: { team: 'allies', th: ['eastern', 'pacific'], name: 'the Arsenal', blurb: 'Out-builds the enemy: planes, carriers and a steady stream of reinforcements.', need: 0.7, w: { inf: 1.5, art: 0.9, tank: 0.9, ftr: 1.4, bmb: 0.5 }, navy: 1.3, tpt: 1.2, deep: 1 }
+  };
+  const persona = (st, pw) => PERSONAS[E.controller(st, pw).persona] || (E.team(st, pw) === 'axis' ? PERSONAS.blitz : PERSONAS.wall);
+
+  // ---------- a private dice sequence for "what if" battles ----------
+  function lcg(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; }
+  const hash = (...xs) => { let h = 2166136261; for (const x of xs) { h = Math.imul(h ^ (x | 0), 16777619); h ^= h >>> 13; } return (h >>> 0); };
+  // a quick battle: att and def are arrays of kinds (bb twice for its two hits); land: does the attacker need a land unit left
+  const ORDER_A = ['tpt', 'inf', 'art', 'tank', 'sub', 'dd', 'ftr', 'cru', 'bmb', 'cv', 'bb'];
+  const costOf = k => K[k].cost;
+  function simBattle(att, def, o, seed, trials) {
+    o = o || {}; const rnd = lcg(seed || 7), T = trials || 40, res = { win: 0, aLoss: 0, dLoss: 0, rounds: 0 };
+    const sortA = a => a.sort((x, y) => (x === 'tpt') - (y === 'tpt') || costOf(x) - costOf(y));
+    for (let n = 0; n < T; n++) {
+      let A = sortA(att.slice()), D = sortA(def.filter(k => k !== 'aa'));
+      let aBB = A.filter(k => k === 'bb').length, dBB = D.filter(k => k === 'bb').length;
+      const aa = o.aa || 0; let r = 0, aL = 0, dL = 0;
+      if (aa && !o.sea) { const planes = A.filter(k => isAir(k)).length; let h = 0; for (let i = 0; i < Math.min(planes, aa * 3); i++) if (rnd() < 1 / 6) h++; for (let i = 0; i < h; i++) { const j = A.findIndex(k => isAir(k)); if (j < 0) break; aL += costOf(A[j]); A.splice(j, 1); } }
+      let bomb = o.bombard || 0;
+      while (A.some(k => fights(k)) && D.some(k => fights(k)) && r < 8) {
+        r++;
+        let art = A.filter(k => k === 'art').length, ha = bomb; bomb = 0;
+        for (const k of A) { let v = K[k].att; if (k === 'inf' && art > 0) { v = 2; art--; } if (rnd() * 6 < v) ha++; }
+        let hd = 0; for (const k of D) if (rnd() * 6 < K[k].def) hd++;
+        const take = (L, h, bbs, keepLand) => {
+          let lost = 0; while (h > 0 && bbs > 0) { h--; bbs--; }
+          while (h > 0 && L.length) {
+            let j = 0; if (keepLand && L.length > 1) { const land = L.filter(k => isLand(k)).length; if (land === 1 && isLand(L[0])) j = 1; }
+            lost += costOf(L[j]); L.splice(j, 1); h--;
+          }
+          return [lost, bbs];
+        };
+        let x; x = take(D, ha, dBB, false); dL += x[0]; dBB = x[1]; x = take(A, hd, aBB, !o.sea); aL += x[0]; aBB = x[1];
+        if (o.retreatAfter && r >= o.retreatAfter) break;
+      }
+      const won = !D.some(k => fights(k)) && A.some(k => fights(k)) && (o.sea || A.some(k => isLand(k)));
+      if (won) res.win++; res.aLoss += aL; res.dLoss += dL; res.rounds += r;
+    }
+    res.win /= T; res.aLoss /= T; res.dLoss /= T; res.rounds /= T;
+    return res;
+  }
+  const kindsOf = list => { const out = []; for (const u of list) { out.push(u.k); } return out; };
+
+  // ---------- reading the board ----------
+  function ctx(st, pw) {
+    if (st._bctx && st._bctx.v === st.v && st._bctx.pw === pw) return st._bctx;
+    const b = E.B(st), N = b.N, NL = b.NL, T = b.T;
+    const c = { v: st.v, pw, b, N, NL, T, per: persona(st, pw), wx: E.wxSet(st) };
+    c.at = N.map((_, x) => E.unitsAt(st, x));
+    c.enemyLand = N.map((n, x) => !n.sea && E.isEnemy(st, st.own[x], pw));
+    // distance from every node to the nearest enemy land (over land and sea alike)
+    c.front = N.map((_, x) => { let d = 99; for (let y = 0; y < NL; y++) if (c.enemyLand[y]) d = Math.min(d, b.DA[x][y]); return d; });
+    c.frontL = N.map((n, x) => { if (n.sea) return 99; let d = 99; for (let y = 0; y < NL; y++) if (c.enemyLand[y] && b.DL[x][y] < d) d = b.DL[x][y]; return d; });
+    // what the enemy could throw at each place next turn (in "attack points": the sum of attack values)
+    c.threat = new Array(N.length).fill(0); c.threatU = N.map(() => []);
+    for (const u of st.u) {
+      if (!E.isEnemy(st, u.pw, pw) || u.on != null) continue;
+      const k = u.k, m = K[k].mv;
+      if (isLand(k)) { if (k === 'aa') continue; for (let y = 0; y < NL; y++) if (b.DL[u.at] && b.DL[u.at][y] <= m) { c.threat[y] += K[k].att; c.threatU[y].push(k); } }
+      else if (isAir(k)) { const r = k === 'ftr' ? 2 : 3; for (let y = 0; y < N.length; y++) if (b.DA[u.at][y] <= r) { c.threat[y] += K[k].att; c.threatU[y].push(k); } }
+      else if (isSea(k)) {
+        for (let y = 0; y < N.length; y++) if (N[y].sea && b.DS[u.at] && b.DS[u.at][y] <= 2) { c.threat[y] += K[k].att; c.threatU[y].push(k); }
+        if (k === 'tpt') { const cargo = st.u.filter(q => q.on === u.id); for (let y = 0; y < NL; y++) if (N[y].adj.some(z => N[z].sea && b.DS[u.at] && b.DS[u.at][z] <= 2)) for (const q of cargo) { c.threat[y] += K[q.k].att; c.threatU[y].push(q.k); } }
+      }
+    }
+    c.defOf = x => c.at[x].filter(u => E.friendly(st, u.pw, pw) && u.on == null && (N[x].sea ? !isLand(u.k) : !isSea(u.k)));
+    c.capital = E.capitalOf(st, pw);
+    c.importance = N.map((n, x) => n.sea ? 0 : (x === c.capital ? 40 : 0) + (st.fac[x] ? 8 : 0) + (n.vc ? 10 : 0) + n.value * 2 + 1);
+    Object.defineProperty(st, '_bctx', { value: c, enumerable: false, configurable: true, writable: true });
+    return c;
+  }
+  // how badly a place needs more defenders: the chance it falls to what the enemy can bring
+  function danger(st, c, x, extra) {
+    const def = kindsOf(c.defOf(x)).concat(extra || []), att = c.threatU[x];
+    if (!att.length) return 0;
+    const aa = c.at[x].filter(u => u.k === 'aa' && u.pw === c.pw).length;
+    return simBattle(att, def, { aa, sea: c.N[x].sea }, hash(st.gid, st.round, x, def.length), 16).win;
+  }
+
+  // ======================= the decision =======================
+  function botAction(real, pw) { return think(E.fog(real, pw), pw); }
+  function think(st, pw) {
+    const b = st.battle;
+    if (b && b.stage === 'need' && E.actor(st) === pw) return { t: 'cas', pick: E.autoPick(st, b, b.need[0]) };
+    if (st.step === 'react' && st.sig && st.sig.reactor === pw && E.actor(st) === pw) return planReact(st, ctx(st, pw));
+    if (st.turn !== pw) return null;
+    const c = ctx(st, pw);
+    if (st.step === 'buy') { const card = st.ev && st.ev.hand.find(h => E.isLegal(st, pw, { t: 'play', id: h.id })); if (card) return { t: 'play', id: card.id }; return { t: 'buyAll', cart: planBuy(st, c) }; }
+    if (st.step === 'orders') return planOrders(st, c);
+    if (st.step === 'combat') return planCombat(st, c) || { t: 'next' };
+    if (st.step === 'battle') return planBattle(st, c);
+    if (st.step === 'noncombat') return planNonCombat(st, c) || { t: 'next' };
+    if (st.step === 'place') return planPlace(st, c) || { t: 'next' };
+    return { t: 'next' };
+  }
+
+  // ---------- buying ----------
+  function planBuy(st, c) {
+    const pw = c.pw, P = E.POW(st)[pw], per = c.per, N = c.N;
+    let money = st.money[pw]; const cart = {};
+    const buy = (k, n) => { n = Math.min(n, Math.floor(money / K[k].cost)); if (n <= 0) return 0; cart[k] = (cart[k] || 0) + n; money -= n * K[k].cost; return n; };
+    const allowed = k => !P.buys || P.buys.includes(k);
+    // where units can be placed
+    let landCap = 0, seaCap = 0; const facs = [];
+    for (let x = 0; x < c.NL; x++) if (st.own[x] === pw && st.fac[x]) { facs.push(x); landCap += E.placeLimit(st, x); if (c.b.coastal[x]) seaCap += E.placeLimit(st, x); }
+    if (P.noFactory) { landCap = 0; for (let x = 0; x < c.NL; x++) if (st.own[x] === pw) landCap += 2; }
+    const held = E.tot(st.held[pw]); landCap = Math.max(0, landCap - held);
+    // Signals: a codebreakers' hut early on, and a new cipher when the enemy reads us too well
+    if (st.sig) {
+      const coin = lcg(hash(st.gid, st.round, pw, 17))();
+      if (st.round <= 4 && money >= 30 && coin < (per.hut != null ? per.hut : 0.45) && !E.specialError(st, pw, 'hut', 1)) { cart.hut = 1; money -= E.XCOST.hut; }
+      const theirs = Math.max(0, ...E.POW(st).filter(p => E.isEnemy(st, p.id, pw)).map(p => st.sig.lvl[p.id]));
+      if ((theirs >= 4 || (theirs === 3 && coin < 0.3)) && money >= 24 && !E.specialError(st, pw, 'cipher', 1)) { cart.cipher = 1; money -= E.XCOST.cipher; }
+    }
+    if (!landCap) return cart;
+    // 1. danger at home: infantry first where a factory or the capital could fall
+    let worst = 0; for (const f of (P.noFactory ? [] : facs)) worst = Math.max(worst, danger(st, c, f) * (f === c.capital ? 1.5 : 1));
+    if (c.capital >= 0 && st.own[c.capital] === pw) worst = Math.max(worst, danger(st, c, c.capital) * 1.5);
+    let slots = landCap;
+    if (worst > 0.35 && allowed('inf')) { const n = Math.min(slots, Math.ceil(money / 3 * Math.min(1, worst))); slots -= buy('inf', n); }
+    // 2. the sea: transports and warships where we have coastal factories and the sea matters
+    const naval = c.T.id === 'pacific' || P.navy;
+    if (naval && seaCap > 0 && slots > 0) {
+      const myFleet = st.u.filter(u => u.pw === pw && isSea(u.k) && u.k !== 'tpt').reduce((s, u) => s + K[u.k].def, 0);
+      const theirFleet = st.u.filter(u => E.isEnemy(st, u.pw, pw) && isSea(u.k) && u.k !== 'tpt').reduce((s, u) => s + K[u.k].att, 0);
+      const tpts = st.u.filter(u => u.pw === pw && u.k === 'tpt').length;
+      const wantT = Math.round((P.tptWant || 2) * (per.tpt || 1));
+      let shipSlots = Math.min(slots, seaCap);
+      const rnd = lcg(hash(st.gid, st.round, pw, 3));
+      if (myFleet < theirFleet * 0.9 * (per.navy || 1) && shipSlots > 0) {
+        const pick = rnd() < 0.4 && allowed('cv') && money >= 24 ? 'cv' : rnd() < 0.5 && allowed('dd') ? 'dd' : allowed('sub') ? 'sub' : null;
+        if (pick) { const n = buy(pick, 1); shipSlots -= n; slots -= n; if (pick === 'cv' && n && allowed('ftr')) { const m = buy('ftr', Math.min(slots, 1)); slots -= m; } }
+      }
+      if (tpts < wantT && shipSlots > 0 && allowed('tpt')) { const n = buy('tpt', Math.min(shipSlots, wantT - tpts, 2)); shipSlots -= n; slots -= n; if (n) { const m = buy('inf', Math.min(slots, n * 2)); slots -= m; } }
+      if (money > 40 && shipSlots > 0 && rnd() < 0.35 * (per.navy || 1)) { const pick = allowed('cv') && rnd() < 0.5 ? 'cv' : allowed('cru') ? 'cru' : 'dd'; const n = buy(pick, 1); slots -= n; }
+    }
+    // 3. the rest by personality: a balanced army, cheap units when slots are short
+    const w = Object.assign({}, per.w);
+    for (const k of Object.keys(w)) if (!allowed(k)) delete w[k];
+    if (!Object.keys(w).length) w.inf = 1;
+    const rnd = lcg(hash(st.gid, st.round, pw, 9));
+    let guard = 60;
+    while (slots > 0 && money >= 3 && guard-- > 0) {
+      // keep at most one plane per 4 slots, artillery not above infantry
+      const list = Object.keys(w).filter(k => K[k].cost <= money);
+      if (!list.length) break;
+      const cheap = money / slots < 4.5;
+      let tw = 0; const ws = list.map(k => { let v = w[k]; if (cheap && K[k].cost > 4) v *= 0.25; if (k === 'art' && (cart.art || 0) >= (cart.inf || 0)) v *= 0.2; if (isAir(k) && (cart.ftr || 0) + (cart.bmb || 0) >= Math.max(1, landCap / 4)) v *= 0.1; tw += v; return v; });
+      let r = rnd() * tw, k = list[0]; for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) { k = list[i]; break; } }
+      if (buy(k, 1)) slots--; else break;
+    }
+    return cart;
+  }
+
+  // ---------- combat moves ----------
+  // which of my units could reach x this turn for a battle (with the move that would bring each one)
+  function attackersFor(st, c, x) {
+    const pw = c.pw, N = c.N, out = [];
+    for (const u of st.u) {
+      if (u.pw !== pw || u.on != null || u.at === x || E.mvLeft(u) < 1 || u.k === 'aa' || u.k === 'tpt' || u.raid) continue;
+      if (st.step === 'combat' && c.at[u.at].some(q => E.isEnemy(st, q.pw, pw))) continue;
+      if (isLand(u.k) && N[x].sea) continue;
+      if (isSea(u.k) && !N[x].sea) continue;
+      const d = c.b.DA[u.at][x]; if (d > E.mvLeft(u)) continue;
+      if (c.wx.size && (isAir(u.k) ? c.wx.has(u.at) || c.wx.has(x) : c.wx.has(u.at) && !c.wx.has(x))) continue;
+      if (isLand(u.k) && (N[u.at].sea || c.b.DL[u.at][x] > E.mvLeft(u))) continue;
+      out.push(u);
+    }
+    return out;
+  }
+  function scoreTarget(st, c, x) {
+    const N = c.N, n = N[x], pw = c.pw;
+    if (n.sea) return c.at[x].filter(u => E.isEnemy(st, u.pw, pw)).reduce((s, u) => s + K[u.k].cost, 0) * 0.6 + 2;
+    let v = n.value * 3 + (n.vc ? 10 : 0) + (st.fac[x] ? 6 : 0);
+    const P = E.POW(st);
+    for (const p of P) if (E.capitalOf(st, p.id) === x && E.isEnemy(st, p.id, pw)) v += 60;
+    v += c.at[x].filter(u => E.isEnemy(st, u.pw, pw) && u.on == null).reduce((s, u) => s + K[u.k].cost, 0) * 0.35;
+    // taking land next to more enemy land: worth a bit more (opens the way), unless we can't hold it
+    return v;
+  }
+  // with sealed orders, a bot keeps to the targets it named (calling an attack off is free); only an enemy capital is
+  // worth the level that loose orders cost
+  function allowedTargets(st, pw) {
+    const s = st.sig; if (!s || !s.sealed || s.dev || st.step !== 'combat' || !s.orders) return null;
+    const ok = new Set(s.orders.map(o => o.to));
+    for (const p of E.POW(st)) if (E.isEnemy(st, p.id, pw)) { const cap = E.capitalOf(st, p.id); if (cap >= 0) ok.add(cap); }
+    return ok;
+  }
+  function planCombat(st, c) {
+    const pw = c.pw, N = c.N, per = c.per, allow = allowedTargets(st, pw);
+    const amph = planLanding(st, c, allow); if (amph) return amph;
+    let best = null;
+    for (let x = 0; x < N.length; x++) {
+      if (allow && !allow.has(x)) continue;
+      const foes = c.at[x].filter(u => E.isEnemy(st, u.pw, pw) && u.on == null);
+      const enemyLand = !N[x].sea && c.enemyLand[x];
+      if (!foes.length && !enemyLand) continue;
+      if (N[x].sea && !foes.length) continue;
+      if (!N[x].sea && E.restricted(st, pw, x)) continue;
+      // empty enemy land: walk (or drive) in with the least we can spare
+      const here = c.at[x].filter(u => u.pw === pw && u.on == null);
+      if (here.some(u => u.raid)) continue;
+      if (!N[x].sea && !foes.some(u => fights(u.k))) {
+        if (here.some(u => isLand(u.k))) continue;
+        const cand = attackersFor(st, c, x).filter(u => isLand(u.k)).sort((a, b) => spare(st, c, a) - spare(st, c, b) || a.id - b.id);
+        for (const u of cand) {
+          const sc = scoreTarget(st, c, x) - danger(st, c, x, [u.k]) * scoreTarget(st, c, x) * 0.5 - (u.at === c.capital ? 8 : 0);
+          if (sc > 1 && (!best || sc > best.sc)) { const a = { t: 'move', from: u.at, to: x, ids: [u.id] }; if (E.isLegal(st, pw, a)) { best = { sc, a }; break; } }
+        }
+        continue;
+      }
+      const cand = attackersFor(st, c, x);
+      if (!cand.length && !here.length) continue;
+      const def = kindsOf(foes.filter(u => !(N[x].sea && isLand(u.k))));
+      const aa = N[x].sea ? 0 : foes.filter(u => u.k === 'aa').length;
+      // add attackers cheapest-to-risk first until the odds are good
+      cand.sort((a, b) => order(a, c, st) - order(b, c, st));
+      const chosen = here.slice(); let sim = null;
+      const val = scoreTarget(st, c, x);
+      const trySim = () => simBattle(kindsOf(chosen.filter(u => !(N[x].sea ? isLand(u.k) : isSea(u.k)))), def, { aa, sea: N[x].sea }, hash(st.gid, st.round, x, chosen.length), 36);
+      sim = chosen.length ? trySim() : { win: 0, aLoss: 0, dLoss: 0 };
+      for (const u of cand) {
+        if (sim.win >= Math.min(0.97, per.need + 0.18)) break;
+        if (st.step === 'combat' && isAir(u.k) && !E.canLandWithin(st, pw, x, u.k, E.mvLeft(u) - c.b.DA[u.at][x])) continue;
+        if (spare(st, c, u) > 0.85 && u.at === c.capital) continue;
+        chosen.push(u); sim = trySim();
+      }
+      if (!N[x].sea && !chosen.some(u => isLand(u.k))) { if (!(sim.dLoss > 6 && sim.aLoss < sim.dLoss * 0.6)) continue; }
+      if (sim.win < per.need && !(here.length && sim.win > 0.3)) continue;
+      // what we risk at home by sending them
+      let risk = 0; const from = new Set(chosen.filter(u => !here.includes(u)).map(u => u.at));
+      for (const y of from) { if (N[y].sea) continue; const leaving = chosen.filter(u => u.at === y).map(u => u.k); const stay = kindsOf(c.defOf(y)).filter((k, i, arr) => true); const left = stay.slice(); for (const k of leaving) { const j = left.indexOf(k); if (j >= 0) left.splice(j, 1); } const d1 = c.threatU[y].length ? simBattle(c.threatU[y], left, { sea: false }, hash(st.gid, y, left.length), 12).win : 0; risk += d1 * c.importance[y] * 0.8; }
+      const sc = sim.win * val + sim.dLoss * 0.9 - sim.aLoss * (per.need > 0.75 ? 1.1 : 0.8) - risk;
+      if (sc > 0 && (!best || sc > best.sc)) {
+        // the first move: the biggest group from one place
+        const groups = {}; for (const u of chosen) if (!here.includes(u)) (groups[u.at] || (groups[u.at] = [])).push(u);
+        const keys = Object.keys(groups).sort((a, b2) => groups[b2].length - groups[a].length);
+        for (const y of keys) {
+          // land units and planes go separately (their paths differ)
+          const g = groups[y], land = g.filter(u => !isAir(u.k)), air = g.filter(u => isAir(u.k));
+          for (const part of [land, air]) {
+            if (!part.length) continue;
+            // infantry and artillery can't move as far as tanks: split by range
+            const r1 = part.filter(u => isAir(u.k) || E.mvLeft(u) >= c.b.DA[u.at][x]);
+            const a = { t: 'move', from: +y, to: x, ids: r1.map(u => u.id) };
+            let ok = E.isLegal(st, pw, a);
+            if (!ok) { for (const u of r1) { const a1 = { t: 'move', from: +y, to: x, ids: [u.id] }; if (E.isLegal(st, pw, a1)) { best = { sc, a: a1 }; break; } } if (best && best.sc === sc) break; continue; }
+            best = { sc, a }; break;
+          }
+          if (best && best.sc === sc) break;
+        }
+      }
+    }
+    if (best) return best.a;
+    // strategic bombing of a factory in reach, if nothing better
+    if (st.opts.bombing) for (const u of st.u) {
+      if (u.pw !== pw || u.k !== 'bmb' || u.mv || c.at[u.at].some(q => E.isEnemy(st, q.pw, pw))) continue;
+      for (let x = 0; x < c.NL; x++) if (c.enemyLand[x] && st.fac[x] && c.b.DA[u.at][x] <= 3 && !c.at[x].some(q => q.pw === pw) && (!allow || allow.has(x))) { const guns = c.at[x].filter(q => q.k === 'aa').length; if (guns > 1) continue; const a = { t: 'move', from: u.at, to: x, ids: [u.id], raid: true }; if (E.isLegal(st, pw, a) && st.money[st.own[x]] > 4) return a; }
+    }
+    return null;
+  }
+  // how much a unit is needed where it stands (0: free to go, 1: holding something that could fall)
+  function spare(st, c, u) { if (c.N[u.at].sea) return 0; const d = c.threatU[u.at].length ? 1 : 0; return d * Math.min(1, c.importance[u.at] / 20); }
+  function order(u, c, st) { const base = { inf: 0, art: 1, tank: 3, ftr: 4, bmb: 5, sub: 1, dd: 2, cru: 4, cv: 6, bb: 5 }[u.k] || 3; return base + spare(st, c, u) * 4 + (u.at === c.capital ? 3 : 0); }
+
+  // ---------- amphibious landings ----------
+  function planLanding(st, c, allow) {
+    const pw = c.pw, N = c.N, b = c.b, per = c.per;
+    const my = st.u.filter(u => u.pw === pw && u.k === 'tpt' && !u.ul);
+    if (!my.length) return null;
+    let best = null;
+    for (const t of my) {
+      const cargo = st.u.filter(q => q.on === t.id);
+      if (c.at[t.at].some(q => E.isEnemy(st, q.pw, pw) && isSea(q.k) && q.k !== 'tpt' && q.k !== 'sub')) continue;
+      // troops it could pick up where it is now
+      const pick = [];
+      if (cargo.length < 2) for (const y of N[t.at].adj) if (!N[y].sea && st.own[y] === pw) for (const q of c.at[y]) if (q.pw === pw && isLand(q.k) && q.k !== 'aa' && E.mvLeft(q) > 0 && !q.cm && spare(st, c, q) < 0.8) pick.push(q);
+      pick.sort((a, b2) => (a.k === 'inf' ? 0 : 1) - (b2.k === 'inf' ? 0 : 1) || order(a, c, st) - order(b2, c, st));
+      // zones it can reach
+      for (let z = c.NL; z < N.length; z++) {
+        if (b.DS[t.at][z] > E.mvLeft(t)) continue;
+        if (z !== t.at && !E.findPath(st, pw, t.at, z, 'sea', E.mvLeft(t), {})) continue;
+        if (c.at[z].some(q => E.isEnemy(st, q.pw, pw) && isSea(q.k) && q.k !== 'tpt' && q.k !== 'sub')) continue;
+        for (const x of N[z].adj) {
+          if (N[x].sea || !c.enemyLand[x] || E.restricted(st, pw, x) || (allow && !allow.has(x))) continue;
+          const load = cargo.slice(); const extra = [];
+          for (const q of pick) { if (load.length + extra.length >= 2) break; if (q.k !== 'inf' && load.concat(extra).some(r => r.k !== 'inf')) continue; extra.push(q); }
+          const troops = load.concat(extra); if (!troops.length) continue;
+          const foes = c.at[x].filter(q => E.isEnemy(st, q.pw, pw) && q.on == null && fights(q.k));
+          // planes and other attackers that could join
+          const helpers = attackersFor(st, c, x).filter(u => isAir(u.k) && E.canLandWithin(st, pw, x, u.k, E.mvLeft(u) - b.DA[u.at][x])).slice(0, 4);
+          const bomb = c.at[z].filter(q => q.pw === pw && (q.k === 'cru' || q.k === 'bb')).length;
+          const att = kindsOf(troops).concat(kindsOf(helpers));
+          const sim = foes.length ? simBattle(att, kindsOf(foes), { bombard: bomb ? 1 : 0, aa: c.at[x].filter(q => q.k === 'aa' && E.isEnemy(st, q.pw, pw)).length }, hash(st.gid, x, z, t.id), 30) : { win: 1, aLoss: 0, dLoss: 0 };
+          if (sim.win < per.need) continue;
+          const sc = sim.win * scoreTarget(st, c, x) * (per.deep || 1) - sim.aLoss * 0.6 - danger(st, c, x, kindsOf(troops)) * 4;
+          if (sc > 2 && (!best || sc > best.sc)) best = { sc, t, z, x, extra, troops };
+        }
+      }
+    }
+    if (!best) return null;
+    const { t, z, x, extra } = best;
+    if (extra.length) { const g = extra.filter(q => q.at === extra[0].at); const a = { t: 'move', from: g[0].at, to: t.at, ids: g.map(q => q.id) }; if (E.isLegal(st, pw, a)) return a; return null; }
+    if (t.at !== z) { const a = { t: 'move', from: t.at, to: z, ids: [t.id] }; if (E.isLegal(st, pw, a)) return a; return null; }
+    const ids = st.u.filter(q => q.on === t.id).map(q => q.id);
+    const a = { t: 'move', from: z, to: x, ids }; if (E.isLegal(st, pw, a)) return a;
+    return null;
+  }
+
+  // ---------- battles ----------
+  function planBattle(st, c) {
+    const b = st.battle; if (!b) return { t: 'next' };
+    if (b.stage === 'start') return { t: 'fight' };
+    if (b.stage !== 'decide') return { t: 'fight' };
+    const N = c.N, A = E.sideUnits(st, b, 'A'), D = E.sideUnits(st, b, 'D');
+    const sim = simBattle(kindsOf(A.filter(u => u.k !== 'aa')), kindsOf(D), { sea: N[b.at].sea }, hash(st.gid, b.at, b.round, A.length), 30);
+    if (E.isLegal(st, c.pw, { t: 'retreat' }) && sim.win < 0.32 && sim.aLoss > sim.dLoss * 0.8) return { t: 'retreat' };
+    return { t: 'fight' };
+  }
+
+  // ---------- non-combat moves ----------
+  function planNonCombat(st, c) {
+    const pw = c.pw, N = c.N, b = c.b;
+    // 1. planes must land: the safest friendly spot near the front (or a carrier)
+    for (const u of st.u) {
+      if (u.pw !== pw || !isAir(u.k)) continue;
+      const okHere = E.landingOK(st, pw, u.at, u.k, 0) && !(N[u.at].sea && !unitsFit(st, pw, u.at));
+      if (okHere && u.mv === 0 && E.mvLeft(u) > 0) continue;   // fresh planes: moved below, with the rest
+      if (okHere) continue;
+      let bestY = null, bs = -1e9;
+      for (let y = 0; y < N.length; y++) {
+        if (b.DA[u.at][y] > E.mvLeft(u) || y === u.at) continue;
+        const a = { t: 'move', from: u.at, to: y, ids: [u.id] }; if (!E.isLegal(st, pw, a)) continue;
+        const s = -danger(st, c, y) * 10 - c.front[y] * 0.5 + (y === c.capital ? 2 : 0) + (N[y].sea ? 1 : 0);
+        if (s > bs) { bs = s; bestY = a; }
+      }
+      if (bestY) return bestY;
+    }
+    // 2. transports: load troops for next turn, or take loaded ones toward a target
+    const tm = planTransports(st, c); if (tm) return tm;
+    // 3. land units: to where they are needed most
+    const lm = planLandMoves(st, c); if (lm) return lm;
+    // 4. warships: stay together, near our transports and coasts, or chase a weaker enemy fleet
+    const sm = planFleet(st, c); if (sm) return sm;
+    // 5. fresh planes: toward the front, where they can strike next turn
+    for (const u of st.u) {
+      if (u.pw !== pw || !isAir(u.k) || u.mv !== 0 || N[u.at].sea) continue;
+      if (c.front[u.at] <= 2) continue;
+      let bestY = null, bs = 0;
+      for (let y = 0; y < c.NL; y++) { if (st.own[y] !== pw || b.DA[u.at][y] > E.mvLeft(u)) continue; const s = (c.front[u.at] - c.front[y]) - danger(st, c, y) * 6; if (s > bs) { const a = { t: 'move', from: u.at, to: y, ids: [u.id] }; if (E.isLegal(st, pw, a)) { bs = s; bestY = a; } } }
+      if (bestY) return bestY;
+    }
+    return null;
+  }
+  const unitsFit = (st, pw, x) => { const here = E.unitsAt(st, x), deck = here.filter(u => u.k === 'cv' && E.friendly(st, u.pw, pw)).length * 2; return here.filter(u => u.k === 'ftr' && E.friendly(st, u.pw, pw)).length <= deck; };
+  function planLandMoves(st, c) {
+    const pw = c.pw, N = c.N, b = c.b;
+    // need: how much each of our territories wants more defenders
+    const need = N.map((n, x) => { if (n.sea || st.own[x] !== pw || E.restricted(st, pw, x)) return 0; const d = danger(st, c, x); return d * c.importance[x]; });
+    let best = null;
+    for (let x = 0; x < c.NL; x++) {
+      if (st.own[x] !== pw) continue;
+      const mov = c.at[x].filter(u => u.pw === pw && isLand(u.k) && E.mvLeft(u) > 0 && !u.cm && u.on == null);
+      if (!mov.length) continue;
+      const myNeed = need[x];
+      for (const y of N[x].adj.concat(tankReach(st, c, x))) {
+        if (N[y].sea || !E.friendly(st, st.own[y], pw) || y === x || E.restricted(st, pw, y)) continue;
+        if (st.own[y] !== pw && !c.N[y].china && E.POW(st)[pw].stay) continue;
+        // move toward the front, or to a place in more danger
+        const gain = (need[y] - myNeed) + (c.frontL[x] - c.frontL[y]) * 3 + (c.front[x] - c.front[y]) * 1.5;
+        if (gain <= 0.5) continue;
+        // keep enough here if this place is in danger itself
+        const keepN = myNeed > 5 ? Math.ceil(mov.length * 0.5) : (c.frontL[x] <= 1 ? Math.ceil(mov.length * 0.3) : 0);
+        const reach = mov.filter(u => b.DL[x][y] <= E.mvLeft(u));
+        const send = reach.slice(keepN); if (!send.length) continue;
+        const sc = gain * send.length;
+        if (!best || sc > best.sc) { const a = { t: 'move', from: x, to: y, ids: send.map(u => u.id) }; if (E.isLegal(st, pw, a)) best = { sc, a }; else { const a2 = { t: 'move', from: x, to: y, ids: send.filter(u => b.DL[x][y] <= 1).map(u => u.id) }; if (a2.ids.length && E.isLegal(st, pw, a2)) best = { sc, a: a2 }; } }
+      }
+    }
+    return best && best.a;
+  }
+  const tankReach = (st, c, x) => { const out = []; for (let y = 0; y < c.NL; y++) if (c.b.DL[x][y] === 2) out.push(y); return out; };
+  function planTransports(st, c) {
+    const pw = c.pw, N = c.N, b = c.b;
+    for (const t of st.u) {
+      if (t.pw !== pw || t.k !== 'tpt' || t.ul || t.cm) continue;
+      const cargo = st.u.filter(q => q.on === t.id);
+      // pick up troops the coast can spare
+      if (cargo.length < 2) {
+        for (const y of N[t.at].adj) {
+          if (N[y].sea || st.own[y] !== pw) continue;
+          const can = c.at[y].filter(q => q.pw === pw && isLand(q.k) && q.k !== 'aa' && E.mvLeft(q) > 0 && !q.cm);
+          if (!can.length) continue;
+          const keep = danger(st, c, y) > 0.3 ? Math.ceil(can.length * 0.6) + 1 : (y === c.capital ? 3 : 0);
+          const free = can.slice(keep).sort((a, b2) => (a.k === 'inf' ? 0 : 1) - (b2.k === 'inf' ? 0 : 1));
+          const take = []; for (const q of free) { if (take.length + cargo.length >= 2) break; if (q.k !== 'inf' && cargo.concat(take).some(r => r.k !== 'inf')) continue; take.push(q); }
+          if (take.length) { const a = { t: 'move', from: y, to: t.at, ids: take.map(q => q.id) }; if (E.isLegal(st, pw, a)) return a; }
+        }
+      }
+      if (E.mvLeft(t) < 1) continue;
+      // loaded: sail to a safe zone next to enemy shore; empty: sail to troops waiting on our coast
+      let bestZ = null, bs = -1e9;
+      for (let z = c.NL; z < N.length; z++) {
+        if (b.DS[t.at][z] > E.mvLeft(t)) continue;
+        const threat = c.threat[z], escort = c.at[z].filter(q => E.friendly(st, q.pw, pw) && isSea(q.k) && q.k !== 'tpt').reduce((s, q) => s + K[q.k].def, 0);
+        let s = -Math.max(0, threat - escort) * 1.5;
+        if (cargo.length) { let tg = 0; for (const x of N[z].adj) if (!N[x].sea && c.enemyLand[x] && !E.restricted(st, pw, x)) tg = Math.max(tg, scoreTarget(st, c, x) / (1 + c.at[x].filter(q => E.isEnemy(st, q.pw, pw) && fights(q.k)).length)); s += tg; s -= c.front[z] * 2; }
+        else { let tr = 0; for (const x of N[z].adj) if (!N[x].sea && st.own[x] === pw) tr = Math.max(tr, c.at[x].filter(q => q.pw === pw && isLand(q.k) && q.k !== 'aa').length - (x === c.capital ? 4 : 1)); s += tr * 2 - c.front[z] * 0.5; }
+        if (z === t.at) s += 0.5;
+        if (s > bs) { bs = s; bestZ = z; }
+      }
+      if (bestZ != null && bestZ !== t.at) { const a = { t: 'move', from: t.at, to: bestZ, ids: [t.id] }; if (E.isLegal(st, pw, a)) return a; }
+    }
+    return null;
+  }
+  function planFleet(st, c) {
+    const pw = c.pw, N = c.N, b = c.b;
+    const ships = st.u.filter(u => u.pw === pw && isSea(u.k) && u.k !== 'tpt' && !u.cm && E.mvLeft(u) > 0);
+    if (!ships.length) return null;
+    // the rally point: our biggest group of transports, else the biggest fleet, else near our capital
+    const score = N.map((n, z) => { if (!n.sea) return -1e9; const mine = c.at[z].filter(q => q.pw === pw); return mine.filter(q => q.k === 'tpt').length * 6 + mine.filter(q => isSea(q.k) && q.k !== 'tpt').reduce((s, q) => s + K[q.k].def, 0) - Math.max(0, c.threat[z] - 6) * 0.5; });
+    for (const u of ships) {
+      let bestZ = null, bs = score[u.at] + 0.5;
+      for (let z = c.NL; z < N.length; z++) { if (z === u.at || b.DS[u.at][z] > E.mvLeft(u)) continue; if (score[z] > bs) { bs = score[z]; bestZ = z; } }
+      if (bestZ != null) { const grp = c.at[u.at].filter(q => q.pw === pw && isSea(q.k) && q.k !== 'tpt' && !q.cm && E.mvLeft(q) >= b.DS[u.at][bestZ]); const a = { t: 'move', from: u.at, to: bestZ, ids: grp.map(q => q.id) }; if (E.isLegal(st, pw, a)) return a; }
+    }
+    return null;
+  }
+
+  // ---------- Signals: writing orders ----------
+  // The bot plays its whole combat move through on a copy of what it can see, then writes the attacks it made as
+  // orders (each group from where its units stand now), plus decoys. After the enemy's reaction it plans again,
+  // keeping to the targets it named.
+  const planCache = new Map();
+  function makePlan(st, pw) {
+    let s2 = JSON.parse(JSON.stringify(st)); s2.sig = null; s2.step = 'combat'; s2.log = []; s2.fxq = [];
+    const origin = new Map(st.u.map(u => [u.id, u.at])), groups = new Map();
+    for (let i = 0; i < 40; i++) {
+      const a = planCombat(s2, ctx(s2, pw)); if (!a || a.t !== 'move') break;
+      const info = E.moveInfo(s2, pw, a); if (typeof info === 'string') break;
+      const tgt = E.attackTarget(s2, pw, a, info);
+      if (tgt >= 0) for (const u of info.units) { const from = origin.get(u.id); if (from == null || u.k === 'aa' || u.k === 'tpt') continue; const key = from + '>' + tgt; const g = groups.get(key) || (groups.set(key, { from, to: tgt, u: {} }), groups.get(key)); g.u[u.k] = (g.u[u.k] || 0) + 1; }
+      s2 = E.apply(s2, pw, a);
+    }
+    const orders = [...groups.values()];
+    // decoys: the first is free; more when there is money to spare (a seeded coin, by personality)
+    const N = E.nodes(st), per = persona(st, pw), real = new Set(orders.map(o => o.to)), cand = [];
+    for (let y = 0; y < N.length; y++) {
+      if (real.has(y)) continue;
+      const tgtOK = N[y].sea ? E.unitsAt(st, y).some(u => E.isEnemy(st, u.pw, pw)) : E.isEnemy(st, st.own[y], pw) && !E.restricted(st, pw, y);
+      if (!tgtOK) continue;
+      let from = -1, fn = 0; for (const x of N[y].adj) { const n = E.unitsAt(st, x).filter(u => u.pw === pw && u.k !== 'aa').length; if (n > fn && E.decoyFromOK(st, pw, x)) { fn = n; from = x; } }
+      if (from < 0) continue;
+      const sc = (N[y].vc ? 6 : 0) + (st.fac[y] ? 4 : 0) + (N[y].value || 0) + (hash(st.gid, st.round, y) % 100) / 25;
+      const here = E.unitsAt(st, from).filter(u => u.pw === pw && u.k !== 'aa'), cats = {}; for (const u of here) cats[E.CAT(u.k)] = (cats[E.CAT(u.k)] || 0) + 1;
+      const kind = Object.keys(cats).sort((a, b) => cats[b] - cats[a])[0] || 'inf';
+      cand.push({ sc, from, to: y, size: E.sizeOf(Math.max(2, Math.min(7, fn))), kind });
+    }
+    cand.sort((a, b) => b.sc - a.sc);
+    const rnd = lcg(hash(st.gid, st.round, pw, 23)), want = 1 + (st.money[pw] >= 30 && rnd() < (per.decoy != null ? per.decoy : 0.35) ? 1 : 0) + (st.money[pw] >= 45 && rnd() < 0.25 ? 1 : 0);
+    return { orders, decoys: cand.slice(0, want).map(d => ({ from: d.from, to: d.to, size: d.size, kind: d.kind })) };
+  }
+  function planOrders(st, c) {
+    const pw = c.pw, s = st.sig, key = [st.gid, st.round, pw, st.nid, st.money[pw]].join(':');
+    let plan = planCache.get(key);
+    if (!plan) { plan = makePlan(st, pw); planCache.set(key, plan); if (planCache.size > 40) planCache.delete(planCache.keys().next().value); }
+    for (const o of plan.orders) if (!s.orders.some(q => q.from === o.from && q.to === o.to)) { const a = { t: 'order', from: o.from, to: o.to, u: o.u }; if (E.isLegal(st, pw, a)) return a; }
+    if (s.decoys.length < plan.decoys.length) { const d = plan.decoys[s.decoys.length], a = { t: 'decoy', from: d.from, to: d.to, size: d.size, kind: d.kind }; if (E.isLegal(st, pw, a)) return a; }
+    return { t: 'seal' };
+  }
+
+  // ---------- Signals: reacting to an intercept (the bot knows only its telegram) ----------
+  function planReact(st, c) {
+    const pw = c.pw, s = st.sig, tel = s.tel, N = c.N, left = E.reactLeft(st);
+    const w = new Array(N.length).fill(0);
+    let known = false;
+    if (tel) for (const a of tel.attacks) {
+      if (a.flag === 'decoy') continue;
+      const k = a.flag === 'suspect' ? 0.4 : 1, sz = a.u ? E.tot(a.u) : a.size ? E.SIZE_N[a.size] : 3;
+      if (a.to != null) { w[a.to] += sz * k * 2; known = true; }
+      else if (a.big && a.gar) {
+        // level 2: the main blow's target is blacked out, but it's next to where it comes from, and (most likely) not one of
+        // the places the telegram names: spread the main blow's full weight over those few candidates
+        const named = new Set(tel.attacks.filter(b => b.to != null).map(b => b.to)), cand = new Set();
+        for (const f of a.from || []) for (const y of N[f].adj) if (!N[y].sea && E.friendly(st, st.own[y], pw)) cand.add(y);
+        const best = [...cand].filter(y => !named.has(y)), list = best.length ? best : [...cand];
+        for (const y of list) w[y] += sz * k * 2 / Math.sqrt(list.length);
+      }
+      else if (a.from) for (const f of a.from) for (const y of N[f].adj) if (!N[y].sea && E.friendly(st, st.own[y], pw)) w[y] += sz * k / 2;
+    }
+    // what the telegram can't say: what the enemy could reach anyway
+    for (let x = 0; x < c.NL; x++) if (E.friendly(st, st.own[x], pw) && c.threat[x] > 0) w[x] += (known ? 0.1 : 0.4) * Math.min(4, c.threat[x] / 4);
+    const def = x => c.defOf(x).filter(u => u.k !== 'aa' && u.k !== 'tpt').length;
+    const need = x => w[x] * (c.importance[x] / 10 + 0.5) / (1 + def(x) * 0.25);
+    const mine = []; for (let x = 0; x < c.NL; x++) if (w[x] > 0.3 && E.friendly(st, st.own[x], pw)) mine.push(x);
+    mine.sort((a, b) => need(b) - need(a) || a - b);
+    const ok = a => E.isLegal(st, pw, a) ? a : null;
+    // 1. dig in where it matters most
+    if (left.dig) { const src = new Set(E.reactSources(st, pw, 'dig')); const x = mine.find(y => src.has(y)); if (x != null) { const a = ok({ t: 'react', kind: 'dig', from: x }); if (a) return a; } }
+    // 2. reinforce the most threatened places from quieter neighbours
+    if (left.reinforce > 0) {
+      const src = new Set(E.reactSources(st, pw, 'reinforce'));
+      for (const x of mine.slice(0, 4)) for (const y of N[x].adj) {
+        if (!src.has(y) || w[y] * 1.5 >= w[x] || !E.reactDests(st, pw, 'reinforce', y).includes(x)) continue;
+        const can = E.reactUnits(st, pw, 'reinforce', y).filter(u => u.k !== 'aa'); if (can.length < 2 && y === c.capital) continue;
+        const keep = w[y] > 0.3 || y === c.capital ? Math.ceil(can.length / 2) : can.length > 1 ? 1 : 0;
+        const send = can.slice(keep); if (!send.length) continue;
+        const u = {}; for (const q of send) u[q.k] = (u[q.k] || 0) + 1;
+        const a = ok({ t: 'react', kind: 'reinforce', from: y, to: x, u }); if (a) return a;
+      }
+    }
+    // 3. scramble fighters into a defended place that is a known target
+    // (not when the main blow is blacked out: fighters sent to a side show leave the real target bare)
+    if (left.scramble && known && !(tel && tel.attacks.some(b => b.gar))) {
+      const src = E.reactSources(st, pw, 'scramble');
+      for (const x of mine.slice(0, 3)) { if (!def(x)) continue; for (const y of src) { if (w[y] * 2 >= w[x] || !E.reactDests(st, pw, 'scramble', y).includes(x)) continue; const n = E.reactUnits(st, pw, 'scramble', y).length; const a = ok({ t: 'react', kind: 'scramble', from: y, to: x, n }); if (a) return a; } }
+    }
+    // 4. pull back from a place a big attack is sure to take, if it isn't worth dying for
+    if (left.pull && tel) for (const at of tel.attacks) {
+      if (at.to == null || at.flag === 'decoy' || at.flag === 'suspect' || (at.size !== 'L' && !(at.u && E.tot(at.u) >= 6))) continue;
+      const x = at.to; if (N[x].sea || N[x].vc || st.fac[x] || x === c.capital || def(x) > 2 || !def(x)) continue;
+      const to = E.reactDests(st, pw, 'pull', x).sort((a, b) => w[a] - w[b] || a - b)[0];
+      if (to != null) { const a = ok({ t: 'react', kind: 'pull', from: x, to }); if (a) return a; }
+    }
+    return { t: 'next' };
+  }
+
+  // ---------- placing ----------
+  function planPlace(st, c) {
+    const pw = c.pw, h = st.held[pw], N = c.N;
+    for (const k of ['fac', 'bb', 'cv', 'cru', 'dd', 'sub', 'tpt', 'tank', 'art', 'ftr', 'bmb', 'aa', 'inf']) {
+      if (!(h[k] > 0)) continue;
+      const spots = E.placeSpots(st, pw, k); if (!spots.length) continue;
+      let best = null, bs = -1e9;
+      for (const x of spots) {
+        let s;
+        if (isSea(k)) { s = c.at[x].filter(q => q.pw === pw && isSea(q.k)).length * 2 - c.threat[x] * 0.3 - c.front[x] * 0.5; }
+        else { s = danger(st, c, x) * c.importance[x] * 0.4 - c.front[x] * 2 + (x === c.capital ? 1 : 0); }
+        if (s > bs) { bs = s; best = x; }
+      }
+      const room = isSea(k) || E.POW(st)[pw].noFactory ? 1 : E.placeLimit(st, best) - (st.placed[best] || 0);
+      return { t: 'place', at: best, k, n: Math.max(1, Math.min(h[k], room)) };
+    }
+    return { t: 'next' };
+  }
+
+  const IFBots = { PERSONAS, botAction, think, simBattle, ctx, danger, makePlan, planReact };
+  if (typeof module !== 'undefined' && module.exports) module.exports = IFBots;
+  root.IFBots = IFBots;
+})(typeof window !== 'undefined' ? window : globalThis);

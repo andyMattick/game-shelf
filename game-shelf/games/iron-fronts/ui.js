@@ -1,0 +1,1000 @@
+/* Iron Fronts — the title screen and setup, online rooms, the orders dock for every step of a turn (buy, combat move,
+ * battles with dice and casualty choice, non-combat move, placement), bots, pause and save, the results screen and
+ * the Game Shelf result report. */
+(function () {
+  'use strict';
+  const E = window.IFE, Bots = window.IFBots, Snd = window.IFSound, Net = window.GameNet, RND = window.IFRender, Saves = window.GameSave;
+  const K = E.K, KINDS = E.KINDS, tot = E.tot;
+  const GAME_ID = 'iron-fronts';
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+  const STEP_NAME = { buy: 'Buy', orders: 'Orders', react: 'Intercept', combat: 'Combat move', battle: 'Battles', noncombat: 'Non-combat', place: 'Place' };
+
+  const adapter = Net.detect();
+  const ME = Net.clientId(adapter.kind === 'local');
+  const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, selU: null, placeK: null, bv: null, acting: false, botT: null, overShown: false, reported: false,
+    lastTurnKey: null, hover: -1, paused: false, pauseShown: false, lastPlayers: null, fastBots: store.get('if:fast', false), casU: null, autoBattle: false,
+    ord: null, rx: null, telSeen: null, cardSeen: null, curtain: null, handSeat: null };
+  const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
+  const myName = () => (prof.name || 'Commander').slice(0, 14);
+  if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
+  const TH = () => E.TH.byId[S.th];
+  const icons = {}; const icon = (k, pw, size, th) => { const P = E.TH.byId[th || (S.game ? S.game.th : S.th)].powers[pw]; const key = k + (P ? P.hex : pw) + (size || 60); return icons[key] || (icons[key] = RND.icon(k, P ? P.hex : '#888888', size || 60)); };
+
+  // ================= TITLE =================
+  S.th = store.get('if:th', 'eastern'); if (!E.TH.byId[S.th]) S.th = 'eastern';
+  $('#myName').value = prof.name || '';
+  $('#myName').addEventListener('input', e => { prof.name = e.target.value.trim(); store.set('arcade:profile', Object.assign(store.get('arcade:profile', {}), { name: prof.name })); renderBots(); });
+  $('#myName').addEventListener('change', () => { if (S.room && S.doc && S.doc.status === 'lobby') S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); }); });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'pass', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
+  const opts = Object.assign({ length: 'short', bombing: true, aid: true, factories: false, rounds: 8, target: 'standard', signals: true, events: true, weather: true }, store.get('if:opts', {}));
+  let choose = store.get('if:choose', false);
+  const dotsOf = (th, pws) => `<span class="dots">${pws.map(pw => `<i style="--c:${E.TH.byId[th].powers[pw].hex}"></i>`).join('')}</span>`;
+  const pwIdx = (th, key) => E.TH.byId[th].powers.findIndex(p => p.key === key);
+  const seatPowers = (th, n, i) => (E.TH.byId[th].seats[n] || [])[i].map(k => pwIdx(th, k));
+  const roleName = (th, pws) => pws.map(pw => E.TH.byId[th].powers[pw].name).join(' + ');
+  function renderTheaters() {
+    const box = $('#thPick'); box.innerHTML = '';
+    for (const T of E.TH.list) {
+      const b = el('button', 'thc', `<b>${esc(T.name)}</b><small>${esc(T.blurb)}</small><span class="pw">${T.powers.map(p => `<i style="--c:${p.hex}" title="${esc(p.name)}"></i>`).join('')}</span><small>${Object.keys(T.seats).join(' or ')} players</small>`);
+      b.setAttribute('aria-pressed', T.id === S.th);
+      b.onclick = () => { if (S.room && S.doc && S.doc.status === 'lobby' && S.doc.host !== ME) return toast('The host picks the theater.'); S.th = T.id; store.set('if:th', T.id); if (S.room && S.doc && S.doc.status === 'lobby') S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME) return false; d.theater = T.id; d.seats = d.seats.slice(0, maxSeats(T.id)); }); renderAll(); };
+      box.appendChild(b);
+    }
+  }
+  const maxSeats = th => Math.max(...Object.keys(E.TH.byId[th].seats).map(Number));
+  const minSeats = th => Math.min(...Object.keys(E.TH.byId[th].seats).map(Number));
+  function renderLen() {
+    const T = TH(), V = E.vic(T.id, opts), box = $('#lenPick'); box.innerHTML = '';
+    for (const [k, t, sub] of [['short', `Short: ${V.shortRounds} rounds`, `About ${Math.round(V.shortRounds * 6.5 / 5) * 5} minutes. Victory cities decide it.`], ['finish', 'To the finish', 'A capital, or enough victory cities.']]) {
+      const b = el('button', 'side', `<b>${t}</b><small>${sub}</small>`); b.setAttribute('aria-pressed', opts.length === k); b.onclick = () => { opts.length = k; store.set('if:opts', opts); renderAll(); }; box.appendChild(b);
+    }
+    // the details: how long a short war lasts, and how many victory cities the Axis needs
+    const tune = el('div', 'tune', '');
+    const row = (label, list, key) => {
+      const r = el('div', 'tuneRow', `<span>${label}</span>`);
+      for (const [v, t] of list) { const b = el('button', 'chip', t); b.type = 'button'; b.setAttribute('aria-pressed', String(opts[key]) === String(v)); b.onclick = () => { opts[key] = v; store.set('if:opts', opts); renderAll(); }; r.appendChild(b); }
+      return r;
+    };
+    if (opts.length === 'short') tune.appendChild(row('Rounds', [[6, '6'], [8, '8'], [10, '10'], [12, '12']], 'rounds'));
+    const std = E.vic(T.id, Object.assign({}, opts, { target: 'standard' })), need = opts.length === 'short' ? 'axisShort' : 'axisFinish';
+    tune.appendChild(row('Axis cities', [['easier', String(E.vic(T.id, Object.assign({}, opts, { target: 'easier' }))[need])], ['standard', `${std[need]} · standard`], ['harder', String(E.vic(T.id, Object.assign({}, opts, { target: 'harder' }))[need])]], 'target'));
+    box.appendChild(tune);
+    $('#vicText').innerHTML = victoryText(T, opts.length, opts);
+  }
+  function victoryText(T, len, o) {
+    const b = E.board(T.id), V = E.vic(T.id, o), all = b.vcs.length, nAx = T.powers.filter(p => p.team === 'axis').length, nAl = T.powers.filter(p => p.team === 'allies').length, wx = nAx > 1 ? 'win' : 'wins', wl = nAl > 1 ? 'win' : 'wins', ax = T.powers.filter(p => p.team === 'axis').map(p => p.name).join(' and '), al = T.powers.filter(p => p.team === 'allies').map(p => p.name).join(', ');
+    const axStart = b.vcs.filter(x => T.powers[b.pk[b.N[x].owner]].team === 'axis').length;
+    const caps = T.powers.filter(p => p.capWin !== false).map(p => `${p.team === 'axis' ? 'the Allies' : 'the Axis'} win at once by taking ${b.N[E.board(T.id).M.idOf(T.territories.find(t => t.cap && t.owner === p.key).name)].vc}`);
+    const capText = caps.length ? ' ' + caps.map(c => c[0].toUpperCase() + c.slice(1)).join('; ') + '.' : '';
+    if (len === 'short') return `<b>Short war:</b> after ${V.shortRounds} rounds, ${esc(ax)} ${wx} by holding <b>${V.axisShort} of the ${all}</b> victory cities (${nAx > 1 ? 'they start' : 'it starts'} with ${axStart}); otherwise ${esc(al)} ${wl}.${capText}`;
+    return `<b>To the finish:</b> ${esc(ax)} ${wx} by holding <b>${V.axisFinish} of the ${all}</b> victory cities at the end of a round.${capText} If nobody has won after ${V.finishCap} rounds, ${esc(ax)} ${wx} if ${nAx > 1 ? 'they' : 'it'} still ${nAx > 1 ? 'hold' : 'holds'} ${V.capAxis} victory cities; otherwise ${esc(al)} ${wl}.`;
+  }
+  const OPTS = [['signals', 'Signals: codebreaking', 'Seal your attack orders first; the enemy intercepts them, decoded to its codebreaking level, and may react.'],
+    ['events', 'Event cards', 'A card from real history each round: the early deck favours the Axis, the middle is even, the late deck favours the Allies.'],
+    ['weather', 'Weather', 'Mud, snow, typhoons and monsoon: a region under weather is cut off for the round.'],
+    ['bombing', 'Strategic bombing', 'Bombers can raid enemy factories to cut their production.'], ['aid', null, null], ['factories', 'New factories', 'Factories can be bought (15) and built in land you held all turn.']];
+  function renderOpts() {
+    const box = $('#optPick'); box.innerHTML = '';
+    const T = TH(), ex = T.extras.filter(x => x.opt === 'aid');
+    for (const [k, name0, sub0] of OPTS) {
+      let name = name0, sub = sub0;
+      if (k === 'aid') { if (!ex.length) continue; name = ex.map(x => x.name).join(' and '); sub = ex.map(x => x.text).join(' '); }
+      const b = el('button', 'opt', `<i></i><span>${esc(name)}<small>${esc(sub)}</small></span>`); b.setAttribute('aria-pressed', !!opts[k]);
+      b.onclick = () => { opts[k] = !opts[k]; store.set('if:opts', opts); renderOpts(); };
+      box.appendChild(b);
+    }
+    const c = el('button', 'opt', `<i></i><span>I choose my casualties<small>Off: the game takes your cheapest units first (you can change this in the menu).</small></span>`); c.setAttribute('aria-pressed', choose);
+    c.onclick = () => { choose = !choose; store.set('if:choose', choose); renderOpts(); };
+    box.appendChild(c);
+  }
+  // bots get a neutral commander's name; their personality stays secret until the war ends
+  const GENERALS = ['Gen. Hartmann', 'Gen. Volkov', 'Adm. Kurita', 'Gen. Brennan', 'Adm. Halloran', 'Gen. Ostrow', 'Gen. Mercer', 'Adm. Ishida', 'Col. Lindgren', 'Gen. Thorne', 'Gen. Kasprzak', 'Adm. Wexley', 'Gen. Achterberg', 'Gen. Petrova'];
+  const genNames = (k, taken) => { const pool = GENERALS.filter(n => !taken.includes(n)); const out = []; while (out.length < k && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); return out; };
+  let side = store.get('if:side', 'axis'), split = store.get('if:split', 2);
+  function renderBots() {
+    const T = TH(), sp = $('#sidePick'); sp.innerHTML = '';
+    for (const s of T.sides) { const b = el('button', 'side', `<b>${esc(s.name)}</b><small>${esc(s.blurb)}</small>`); b.setAttribute('aria-pressed', side === s.team); b.onclick = () => { side = s.team; store.set('if:side', side); renderBots(); }; sp.appendChild(b); }
+    const ns = Object.keys(T.seats).map(Number);
+    $('#splitBox').classList.toggle('hidden', ns.length < 2);
+    if (!ns.includes(split)) split = ns[0];
+    const box = $('#splitPick'); box.innerHTML = '';
+    for (const n of ns) { const b = el('button', 'btn small', n === 2 ? 'One' : 'Two'); b.setAttribute('aria-pressed', n === split); b.onclick = () => { split = n; store.set('if:split', n); renderBots(); }; box.appendChild(b); }
+    const list = $('#rivalList'); list.innerHTML = '';
+    botSeats().forEach((p, i) => {
+      const pws = seatPowers(S.th, split, i);
+      const r = el('div', 'seat', `${dotsOf(S.th, pws)}<div class="nm">${p.bot ? 'A bot commander' : esc(myName()) + ' (you)'}<small>${esc(roleName(S.th, pws))}${p.bot ? ' · a secret personality, revealed when the war ends' : ''}</small></div>`);
+      r.style.setProperty('--c', T.powers[pws[0]].hex); list.appendChild(r);
+    });
+  }
+  // the seats for a game against bots: you take the first seat of your side
+  function botSeats() { const T = TH(); const out = []; for (let i = 0; i < split; i++) { const team = T.powers[seatPowers(S.th, split, i)[0]].team; out.push({ bot: !(team === side && !out.some(q => !q.bot)) }); } return out; }
+  $('#startBots').onclick = () => {
+    const go = () => { const seats = botSeats(), names = genNames(seats.length, []); startLocal(seats.map((s, i) => s.bot ? { name: names[i], bot: true } : { name: myName(), choose })); };
+    if (Saves.loadLocal()) return confirmSheet('Start a new war?', 'You have a saved game on this device. A new one replaces it.', 'Start new', go);
+    go();
+  };
+  // one device
+  let seats = store.get('if:seats', null) || [{ name: myName(), bot: false }, { name: 'Player 2', bot: false }, { name: 'Player 3', bot: true }];
+  let passN = store.get('if:passN', 2);
+  function renderSeats() {
+    const T = TH(), box = $('#passSeats'); box.innerHTML = '';
+    const ns = Object.keys(T.seats).map(Number); if (!ns.includes(passN)) passN = ns[0];
+    while (seats.length < passN) seats.push({ name: 'Player ' + (seats.length + 1), bot: false });
+    seats.slice(0, passN).forEach((s, i) => {
+      const pws = seatPowers(S.th, passN, i);
+      const r = el('div', 'seat', `${dotsOf(S.th, pws)}<div class="nm"><input value="${esc(s.name)}" maxlength="14" aria-label="Player name"><small>${esc(roleName(S.th, pws))}</small></div><button class="btn small" data-t>${s.bot ? 'Bot' : 'Person'}</button>`);
+      r.style.setProperty('--c', T.powers[pws[0]].hex);
+      r.querySelector('input').oninput = e => { s.name = e.target.value; store.set('if:seats', seats); };
+      r.querySelector('[data-t]').onclick = () => { s.bot = !s.bot; s.name = s.bot ? genNames(1, seats.map(q => q.name))[0] : 'Player ' + (i + 1); store.set('if:seats', seats); renderSeats(); };
+      box.appendChild(r);
+    });
+    const nb = $('#passSeatsN'); nb.textContent = passN + ' players'; nb.disabled = ns.length < 2;
+  }
+  $('#passSeatsN').onclick = () => { const ns = Object.keys(TH().seats).map(Number); passN = ns[(ns.indexOf(passN) + 1) % ns.length]; store.set('if:passN', passN); renderSeats(); };
+  $('#startPass').onclick = () => {
+    const list = seats.slice(0, passN).map((s, i) => ({ name: s.name.trim() || 'Player ' + (i + 1), bot: s.bot, choose: !s.bot && choose }));
+    if (list.every(s => s.bot)) return toast('At least one commander needs to be a person.');
+    if (Saves.loadLocal()) return confirmSheet('Start a new war?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(list));
+    startLocal(list);
+  };
+  function renderAll() { renderTheaters(); renderLen(); renderOpts(); renderBots(); renderSeats(); if (S.doc && S.doc.status === 'lobby') renderLobby(S.doc); }
+  renderAll();
+
+  $('#netLabel').innerHTML = adapter.petWorld ? 'Playing inside <b>Pet World</b>.' : adapter.kind === 'local' ? 'Online rooms need setup on this site. Until then, rooms only work between tabs in this browser.' : '';
+  const sndLabel = () => ($('#soundToggle').textContent = Snd.on ? 'Sound on' : 'Sound off');
+  sndLabel(); $('#soundToggle').onclick = () => { Snd.toggle(); sndLabel(); };
+  $('#rulesBtn').onclick = () => rules();
+  $('#keyBtn').onclick = () => unitKey();
+
+  // ---- saved games and rooms to come back to (save.js) ----
+  // who an online game is waiting on: the people who must act now (the turn's commander, or a side choosing casualties)
+  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase !== 'play') return []; const pw = E.actor(st); if (pw < 0) return []; const p = st.players[st.ctrl[pw]]; return p && !p.bot ? [p.cid] : []; };
+  const cont = Saves.mountContinue(document.querySelector('#title .panel'), { local: s => resumeLocal(s.payload), room: code => { document.querySelector('.tabs [data-mode=online]').click(); joinRoom(code); } });
+  if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
+  const qs = new URLSearchParams(location.search).get('room');
+  if (qs) { document.querySelector('.tabs [data-mode=online]').click(); $('#joinCode').value = qs.toUpperCase(); }
+  if (adapter.petWorld) { document.querySelector('.tabs [data-mode=online]').click(); $('#createRoom').textContent = 'Start a game at home'; $('#joinCode').value = 'HOME'; }
+
+  // ---- online rooms ----
+  $('#createRoom').onclick = async () => {
+    Snd.unlock();
+    for (let i = 0; i < 5; i++) {
+      const code = adapter.petWorld ? 'HOME' : Net.newCode();
+      const room = Net.Room(adapter, code, onDoc);
+      const ok = await room.edit(d => { if (d.rev > 0 && !(adapter.petWorld && d.status !== 'play')) return false; Object.assign(d, { code, host: ME, status: 'lobby', open: Net.wantPublic ? Net.wantPublic() : true, theater: S.th, game: null, options: Object.assign({}, opts), seats: [{ cid: ME, name: myName(), bot: false, choose }] }); });
+      if (ok) return enterRoom(room);
+      room.stop(); if (adapter.petWorld) return joinRoom('HOME');
+    }
+    toast('Could not reach the server. Try again in a moment.');
+  };
+  $('#joinRoom').onclick = () => joinRoom($('#joinCode').value.trim().toUpperCase());
+  $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinRoom').click(); });
+  async function joinRoom(code) {
+    Snd.unlock();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return toast('Type the 5-letter room code.');
+    const room = Net.Room(adapter, code, onDoc);
+    const doc = await room.refresh();
+    if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun.'); }
+    if (!doc.seats.some(s => s.cid === ME)) {
+      const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= maxSeats(d.theater || 'eastern')) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false, choose }); });
+      if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
+    }
+    enterRoom(room);
+  }
+  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(1000); onDoc(room.doc); }
+  $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= maxSeats(d.theater) || d.status !== 'lobby') return false; d.seats.push({ cid: 'bot-' + d.seats.length + '-' + Math.random().toString(36).slice(2, 5), name: genNames(1, d.seats.map(q => q.name))[0], bot: true }); });
+  $('#rotateRoles').onclick = () => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.seats.push(d.seats.shift()); });
+  $('#leaveRoom').onclick = () => leaveRoom();
+  async function leaveRoom() {
+    const room = S.room; if (!room) return;
+    await room.edit(d => { if (d.status !== 'lobby') return false; d.seats = d.seats.filter(s => s.cid !== ME); if (d.host === ME) { const h = d.seats.find(s => !s.bot); if (h) d.host = h.cid; else d.status = 'closed'; } });
+    room.stop(); S.room = null; S.doc = null; S.mode = null;
+    $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden');
+  }
+  $('#copyLink').onclick = async () => { const url = location.origin + location.pathname + '?room=' + S.room.code; try { await navigator.clipboard.writeText(url); toast('Invite link copied.'); } catch (e) { toast(url); } };
+  $('#startOnline').onclick = () => S.room.edit(d => {
+    if (d.status !== 'lobby' || d.host !== ME || !E.TH.byId[d.theater].seats[d.seats.length]) return false;
+    d.status = 'play'; d.open = false; d.options = Object.assign({}, opts);
+    d.game = E.newGame({ theater: d.theater, players: d.seats.map(s => ({ name: s.name, bot: s.bot, cid: s.cid, choose: !!s.choose })), options: d.options });
+  });
+  function renderLobby(doc) {
+    $('#onlineStart').classList.add('hidden'); $('#lobby').classList.remove('hidden'); $('#lobbyCode').textContent = doc.code;
+    const th = doc.theater || 'eastern', T = E.TH.byId[th];
+    if (S.th !== th) { S.th = th; renderTheaters(); renderLen(); renderOpts(); }
+    const box = $('#lobbySeats'); box.innerHTML = ''; const host = doc.host === ME, n = doc.seats.length, plan = T.seats[Math.max(minSeats(th), n)] ? Math.max(minSeats(th), n) : maxSeats(th);
+    doc.seats.forEach((s, i) => {
+      const pws = i < plan ? seatPowers(th, plan, i) : [];
+      const r = el('div', 'seat', `${dotsOf(th, pws)}<div class="nm">${esc(s.name)}<small>${n < 2 ? 'Waiting for a rival' : esc(roleName(th, pws))}${s.bot ? ' · secret personality' : ''}${s.cid === doc.host ? ' · host' : ''}${s.cid === ME ? ' · you' : ''}</small></div>${s.bot && host ? '<button class="btn small" data-x aria-label="Remove bot">✕</button>' : ''}`);
+      if (pws.length) r.style.setProperty('--c', T.powers[pws[0]].hex);
+      const x = r.querySelector('[data-x]'); if (x) x.onclick = () => S.room.edit(d => { d.seats = d.seats.filter(q => q.cid !== s.cid); });
+      box.appendChild(r);
+    });
+    for (let i = n; i < maxSeats(th); i++) box.appendChild(el('div', 'seat', `<div class="nm" style="color:var(--mut);padding:8px 0">Open seat${i >= minSeats(th) ? ' (optional)' : ''}</div>`));
+    ['startOnline', 'addBot', 'rotateRoles'].forEach(id => $('#' + id).classList.toggle('hidden', !host));
+    $('#addBot').disabled = n >= maxSeats(th);
+    $('#startOnline').disabled = !T.seats[n];
+    $('#lobbyNote').textContent = host ? `${T.name}: ${Object.keys(T.seats).join(' or ')} players. Swap sides to rotate the seats; add bots or wait for friends, then start.` : 'Waiting for the host to start the war.';
+  }
+  function onDoc(doc) {
+    if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
+    if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
+    if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
+    if (doc.status === 'play' && doc.game) {
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
+      if ($('#game').classList.contains('hidden')) showGame(doc.game.th);
+      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; onState(); }
+      if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war: ' + E.TH.byId[doc.game.th].short, detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
+      onlinePause(doc);
+    }
+  }
+  // an online pause is part of the room: every screen shows it and nobody moves until someone resumes
+  function onlinePause(doc) {
+    if (!doc.paused || doc.game.phase === 'over') { if (S.pauseShown) { S.pauseShown = false; Saves.closePause(); if (R) R.freeze(false); if (doc.game.phase !== 'over') toast('Back to the war.'); refresh(); scheduleBot(); } return; }
+    if (S.pauseShown && Saves.isPausedOpen()) return;
+    S.pauseShown = true; clearTimeout(S.botT); if (R) R.freeze(true);
+    Saves.pauseSheet({ title: doc.paused.cid === ME ? 'You paused the war' : 'Paused by ' + doc.paused.by,
+      text: 'Nobody can move until someone presses Resume. You can leave and come back later: the war waits in the room, and it shows under Continue on the start screen.',
+      resume: () => { S.room && S.room.edit(d => { if (!d.paused) return false; d.paused = null; }); },
+      quit: () => { S.pauseShown = false; if (R) R.freeze(false); const room = S.room; if (room) room.stop(); S.room = null; S.game = null; S.doc = null; showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); }, quitLabel: 'Leave for now' });
+  }
+  const pausedNow = () => S.paused || (S.mode === 'online' && S.doc && S.doc.paused);
+  const saveDetail = st => `round ${st.round}${st.opts.length === 'short' ? ' of ' + E.vic(st.th, st.opts).shortRounds : ''} · ${E.POW(st)[st.turn].name}`;
+  function pause() {
+    const st = S.game; if (!st || st.phase === 'over') return;
+    if (S.mode === 'online') { S.room.edit(d => { if (d.status !== 'play' || d.paused || !d.game || d.game.phase === 'over') return false; d.paused = { by: myName(), cid: ME, at: Date.now() }; }); return; }
+    S.paused = true; clearTimeout(S.botT); if (R) R.freeze(true); saveLocal(); Saves.flush();
+    Saves.pauseSheet({ title: 'Paused', text: 'Your war is saved on this device. Leave now and pick it up later from Continue on the start screen.',
+      resume: () => { S.paused = false; if (R) R.freeze(false); refresh(); scheduleBot(); },
+      quit: () => { S.paused = false; if (R) R.freeze(false); S.game = null; showTitle(); }, quitLabel: 'Save and quit' });
+  }
+  $('#pauseBtn').onclick = () => pause();
+  function saveLocal() {
+    const st = S.game; if (S.mode !== 'local' || !st) return;
+    if (st.phase === 'over') return Saves.clearLocal();
+    const bots = st.players.filter(p => p.bot).length, T = E.TH.byId[st.th];
+    Saves.saveLocal({ v: 1, game: st, lastPlayers: S.lastPlayers }, { label: (humansHere(st).length > 1 ? 'One-device war' : 'War vs ' + (bots === 1 ? 'a bot' : bots + ' bots')) + ': ' + T.short, detail: saveDetail(st) });
+  }
+  function resumeLocal(p) {
+    if (!p || !p.game || !E.TH.byId[p.game.th]) return;
+    Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } Saves.closePause(); closeOverlay();
+    S.mode = 'local'; S.doc = null; S.paused = false; S.pauseShown = false; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.viewer = null; S.bv = null; clearSel();
+    S.lastPlayers = p.lastPlayers; S.game = p.game; S.handSeat = -1; S.curtain = null; S.telSeen = null; S.cardSeen = p.game.gid + ':' + p.game.round;
+    showGame(p.game.th);
+    if (R) { R.freeze(false); R.setState(Object.assign({}, p.game, { gid: -1 }), [], {}); } // a fresh start for the renderer: nothing old replays
+    onState(); toast('Welcome back. Your war is just as you left it.');
+  }
+
+  // ---- title: searchlights over a relief map at night ----
+  let titleRAF = null;
+  function startTitle() {
+    const cv = $('#titleCanvas'), c = cv.getContext('2d'), t0 = performance.now();
+    const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+    function fr(now) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const t = (now - t0) / 1000;
+      const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#060a08'); sky.addColorStop(0.55, '#14201a'); sky.addColorStop(0.85, '#2a2a1c'); sky.addColorStop(1, '#0b0f0c');
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,250,230,${0.25 + 0.5 * hash(i, 9)})`; c.fillRect(hash(i, 5) * w, hash(i, 6) * h * 0.55, 1.3, 1.3); }
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 4; i++) { const bx = w * (0.12 + i * 0.26), a = -Math.PI / 2 + Math.sin(t * 0.35 + i * 1.7) * 0.6; const g = c.createLinearGradient(bx, h * 0.9, bx + Math.cos(a) * h, h * 0.9 + Math.sin(a) * h); g.addColorStop(0, 'rgba(255,240,200,.18)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(bx, h * 0.9); c.lineTo(bx + Math.cos(a - 0.045) * h * 1.2, h * 0.9 + Math.sin(a - 0.045) * h * 1.2); c.lineTo(bx + Math.cos(a + 0.045) * h * 1.2, h * 0.9 + Math.sin(a + 0.045) * h * 1.2); c.fill(); }
+      c.restore();
+      // planes crossing the searchlights
+      for (let i = 0; i < 5; i++) { const tt = ((t * 0.05 + i * 0.21) % 1), x = -0.1 * w + tt * 1.2 * w, y = h * (0.16 + 0.06 * i) + Math.sin(t + i) * 4; c.fillStyle = 'rgba(12,16,14,.9)'; c.beginPath(); c.moveTo(x + 12, y); c.lineTo(x - 10, y - 2); c.lineTo(x - 12, y + 2); c.closePath(); c.fill(); c.fillRect(x - 3, y - 9, 4, 18); c.fillRect(x - 11, y - 4, 2, 8); }
+      // hills
+      c.fillStyle = '#0a0e0b'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, h * 0.88 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.031 + 2) * 7); c.lineTo(w, h); c.fill();
+      titleRAF = requestAnimationFrame(fr);
+    }
+    cancelAnimationFrame(titleRAF); titleRAF = requestAnimationFrame(fr);
+  }
+  const stopTitle = () => cancelAnimationFrame(titleRAF);
+  startTitle();
+
+  // ================= GAME =================
+  let R = null, Rth = null;
+  function startLocal(players) {
+    Snd.unlock(); S.mode = 'local'; S.room = null; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.viewer = null; S.lastPlayers = players; S.bv = null;
+    S.paused = false; S.handSeat = null; S.curtain = null; S.telSeen = null; S.cardSeen = null; S.game = E.newGame({ theater: S.th, players, options: Object.assign({}, opts) }); saveLocal(); showGame(S.game.th); onState();
+  }
+  function showGame(th) {
+    $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle(); closeOverlay();
+    if (R && Rth !== th) { R.dispose(); R = null; }
+    if (!R) {
+      Rth = th;
+      R = RND.Renderer($('#cv'), th, {
+        onTap, hover: onHover, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), fastBots: () => S.fastBots,
+        fx: onFx
+      });
+    } else R.resize();
+    $('#camBar').classList.toggle('flat', R.mode !== '3d');
+    setTimeout(() => R && !(S.game && S.game.battle) && R.overview(), 30);
+  }
+  function showTitle() { clearTimeout(S.botT); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
+  // the camera rail: 🎯 snaps back to the whole board; turn, tilt and zoom
+  $('#zoomIn').onclick = () => R && R.zoom(1.3); $('#zoomOut').onclick = () => R && R.zoom(1 / 1.3); $('#fitBtn').onclick = () => R && R.overview();
+  $('#rotL').onclick = () => R && R.rotate(Math.PI / 4); $('#rotR').onclick = () => R && R.rotate(-Math.PI / 4);
+  $('#tiltBtn').onclick = () => { if (!R || !R.tilt) return; const k = R.tilt(); toast(['Raised view.', 'Low view: close to the ground.', 'Straight down: the whole map like a chart.'][k]); };
+  $('#menuBtn').onclick = () => menu();
+  $('#sitBtn').onclick = () => situation();
+
+  const P = () => E.POW(S.game);
+  const mineSeat = i => i != null && S.game.players[i] && (S.mode === 'local' ? !S.game.players[i].bot : S.game.players[i].cid === ME);
+  const humansHere = st => st.players.filter(p => (S.mode === 'local' ? !p.bot : p.cid === ME));
+  const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
+  const actorPw = () => E.actor(S.game);
+  const actorSeat = () => { const pw = actorPw(); return pw < 0 ? null : S.game.ctrl[pw]; };
+  function viewerSeat() {
+    const st = S.game; if (!st) return null;
+    if (S.mode === 'online') { const i = st.players.findIndex(p => p.cid === ME); return i < 0 ? null : i; }
+    const a = actorSeat(); if (a != null && !st.players[a].bot) return a;
+    if (S.viewer != null && st.players[S.viewer] && !st.players[S.viewer].bot) return S.viewer;
+    const h = humansHere(st)[0]; return h ? h.id : null;
+  }
+  const viewPowers = () => { const v = S.viewer; return v == null ? [] : S.game.players[v].powers; };
+  const canAct = () => { const st = S.game; return st && st.phase === 'play' && !pausedNow() && actorSeat() === S.viewer && mineSeat(S.viewer) && !S.acting && R && !R.busy() && S.curtain == null; };
+
+  function scheduleBot() {
+    clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play') return;
+    const pw = E.actor(st); if (pw < 0) return;
+    const p = st.players[st.ctrl[pw]];
+    let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
+    if (!driver || pausedNow()) return;
+    // a person who chose "fight it out" keeps rolling until a choice is needed
+    if (!p.bot) { if (S.autoBattle && st.battle && st.battle.A === pw && (st.battle.stage === 'decide' || st.battle.stage === 'start') && mineSeat(st.ctrl[pw])) S.botT = setTimeout(() => { if (S.game === st && !R.busy() && !pausedNow()) commit(pw, { t: 'fight' }, true); else scheduleBot(); }, 250); return; }
+    S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if (R.busy()) return scheduleBot(); const a = Bots.botAction(st, pw); if (a) commit(pw, a, true); }, S.mode === 'local' ? (S.fastBots ? 40 : 140) : 420);
+  }
+  async function commit(pw, act, isBot) {
+    if (S.acting && !isBot) return; const st = S.game;
+    if (pausedNow()) { if (!isBot) toast('The war is paused.'); return; }
+    const err = E.check(st, pw, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
+    if (!isBot) Snd.pick();
+    if (S.mode === 'local') { S.game = E.apply(st, pw, act); saveLocal(); return onState(); }
+    S.acting = !isBot; const gid = st.gid;
+    try {
+      const ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || E.check(d.game, pw, act)) return false; d.game = E.apply(d.game, pw, act); });
+      if (!ok && !isBot) toast('That didn\'t go through. Try again.');
+    } finally { S.acting = false; refresh(); }
+  }
+  function onState() {
+    const st = S.game, prev = S.viewer;
+    S.viewer = viewerSeat();
+    if (prev !== S.viewer) clearSel();
+    const tk = st.gid + ':' + st.round + ':' + st.turn + ':' + st.step;
+    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle') S.autoBattle = false; if (st.step !== 'react') closeTelegram(); }
+    curtainCheck();
+    if (S.sel != null && !selectable(st, S.sel)) { S.sel = null; S.selU = null; }
+    if (!st.battle || st.battle.stage !== 'need') S.casU = null;
+    refresh(); scheduleBot();
+  }
+  function clearSel() { S.sel = null; S.selU = null; S.placeK = null; if (S.ord) { S.ord.from = null; S.ord.u = null; } S.rx = null; }
+
+  // ---------- selection and highlights ----------
+  const myUnits = (st, x) => E.unitsAt(st, x).filter(u => u.pw === st.turn);
+  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.step === 'combat' && u.k === 'aa') && !(st.step === 'noncombat' && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
+  const cargoHere = (st, x) => myUnits(st, x).filter(u => u.on != null && (() => { const t = st.u.find(q => q.id === u.on); return t && !t.ul; })());
+  const selectable = (st, x) => (st.step === 'combat' || st.step === 'noncombat') && (movable(st, x).length > 0 || cargoHere(st, x).length > 0);
+  function defaultSel(st, x) {
+    const u = {}; for (const q of movable(st, x)) u[q.k] = (u[q.k] || 0) + 1;
+    const c = {}; return { u, c };
+  }
+  // where the selection can go: [{ to, type }]
+  function dests(st) {
+    const out = [], x = S.sel, N = E.nodes(st); if (x == null || !S.selU) return out;
+    const u = S.selU.u, c = S.selU.c, pw = st.turn;
+    const cargoAll = {}; for (const q of cargoHere(st, x)) cargoAll[q.k] = (cargoAll[q.k] || 0) + 1;
+    const cargo = tot(c) ? c : cargoAll;
+    for (let y = 0; y < N.length; y++) {
+      if (y === x) continue;
+      let info = tot(u) ? E.moveInfo(st, pw, { t: 'move', from: x, to: y, u }) : 'none';
+      let a = { t: 'move', from: x, to: y, u: Object.assign({}, u) };
+      if (typeof info === 'string' && N[x].sea && !N[y].sea && tot(cargo)) { info = E.moveInfo(st, pw, { t: 'move', from: x, to: y, u: cargo }); a = { t: 'move', from: x, to: y, u: Object.assign({}, cargo) }; }
+      // bombers alone next to an enemy factory may also raid it
+      let raid = null;
+      if (st.step === 'combat' && st.opts.bombing && tot(u) && Object.keys(u).every(k => k === 'bmb' || !u[k]) && !N[y].sea && st.fac[y] && E.isEnemy(st, st.own[y], pw)) { const ri = E.moveInfo(st, pw, { t: 'move', from: x, to: y, u, raid: true }); if (typeof ri !== 'string') raid = { t: 'move', from: x, to: y, u: Object.assign({}, u), raid: true }; }
+      if (typeof info === 'string') { if (raid) out.push({ to: y, type: 'raid', a: raid }); continue; }
+      const foe = E.unitsAt(st, y).some(q => E.isEnemy(st, q.pw, pw));
+      let type = info.kind === 'load' ? 'load' : info.kind === 'unload' ? (foe ? 'attack' : st.step === 'combat' ? 'take' : 'unload') : info.kind === 'raid' ? 'raid' : foe ? 'attack' : (!N[y].sea && E.isEnemy(st, st.own[y], pw)) ? 'take' : 'move';
+      if (st.sig && st.step === 'combat' && E.offOrders(st, pw, a, info)) type = 'loose';   // not in the sealed orders: costs a level
+      out.push({ to: y, type, a, raid });
+    }
+    return out;
+  }
+  function sources(st) { const out = []; for (let x = 0; x < E.nodes(st).length; x++) if (selectable(st, x)) out.push(x); return out; }
+  function uiFor(st) {
+    const ui = { hover: S.hover >= 0 ? S.hover : null };
+    if (st.battle) ui.battleAt = st.battle.at;
+    // Signals: your own side's orders as arrows; the intercept's marks for the side that read it
+    const vt = S.viewer != null && st.players[S.viewer] ? st.players[S.viewer].team : null, sg = st.sig;
+    if (sg && vt && S.curtain == null && st.phase === 'play') {
+      if (sg.orders && vt === E.team(st, st.turn) && ['orders', 'react', 'combat'].includes(st.step)) ui.orders = sg.orders.map(o => ({ from: o.from, to: o.to, n: tot(o.u) })).concat((sg.decoys || []).map(d => ({ from: d.from, to: d.to, decoy: true })));
+      if (sg.tel && vt !== E.team(st, st.turn) && ['react', 'combat'].includes(st.step)) { ui.intel = intelOf(st, sg.tel); ui.intelX = ui.intel.filter(i => i.kind === 'target').map(i => i.x); }
+    }
+    if (!canAct()) return ui;
+    const sp = st.step, pw = st.turn;
+    if (sp === 'orders') {
+      const o = S.ord || { mode: 'order' };
+      if (o.from == null) ui.sources = o.mode === 'decoy' ? decoySources(st, pw) : orderSources(st, pw);
+      else { ui.sel = o.from; ui.dests = (o.mode === 'decoy' ? E.decoyTargets(st, pw, o.from) : E.orderTargets(st, pw, o.from, o.u || E.orderPool(st, pw, o.from))).map(to => ({ to, type: o.mode === 'decoy' ? 'decoy' : 'order' })); }
+      return ui;
+    }
+    if (sp === 'react') {
+      const rx = S.rx, R2 = actorPw(); if (!rx) return ui;
+      if (rx.from == null) { ui.marks = E.reactSources(st, R2, rx.kind); ui.markGlyph = REACT_NAME[rx.kind][0]; ui.markCol = '#3e8f5a'; }
+      else { ui.sel = rx.from; ui.dests = E.reactDests(st, R2, rx.kind, rx.from).map(to => ({ to, type: 'react' })); }
+      return ui;
+    }
+    if (sp === 'combat' || sp === 'noncombat') {
+      if (S.sel != null) { ui.sel = S.sel; ui.dests = dests(st).map(d => ({ to: d.to, type: d.type })); }
+      else ui.sources = sources(st);
+      if (sp === 'combat') ui.targets = st.battles ? [] : [];
+    } else if (sp === 'place') {
+      const h = st.held[pw]; if (!S.placeK || !(h[S.placeK] > 0)) S.placeK = KINDS.concat(['fac']).find(k => h[k] > 0 && E.placeSpots(st, pw, k).length) || null;
+      if (S.placeK) { ui.marks = E.placeSpots(st, pw, S.placeK); ui.markRGB = '255,214,120'; }
+    } else if (sp === 'battle' && st.battle) ui.battleAt = st.battle.at;
+    return ui;
+  }
+  function refresh() {
+    const st = S.game; if (!st || !R) return;
+    S.viewer = viewerSeat();
+    R.setState(st, viewPowers(), uiFor(st));
+    renderHUD(); renderDock(); renderLog();
+    if (st.ev && st.ev.card && st.ev.cardRound === st.round && st.phase === 'play' && S.cardSeen !== st.gid + ':' + st.round && !R.busy() && S.curtain == null) { S.cardSeen = st.gid + ':' + st.round; showEventCard(st.ev.card, 'drawn'); }
+    if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
+  }
+
+  // ---------- the status strip ----------
+  function renderHUD() {
+    const st = S.game, T = E.TH.byId[st.th], V = E.vic(st.th, st.opts), all = E.board(st.th).vcs.length, ax = E.vcCount(st, 'axis');
+    $('#round').textContent = st.opts.length === 'short' ? `${st.round}/${V.shortRounds}` : String(st.round);
+    const goal = st.opts.length === 'short' ? V.axisShort : V.axisFinish;
+    $('#vcs').textContent = `${ax}/${goal}`;
+    const axHex = T.powers.find(p => p.team === 'axis').hex;
+    $('#meterBox').style.setProperty('--ax', axHex); $('#meter').style.width = Math.min(100, ax / all * 100) + '%'; $('#meterGoal').style.left = (goal / all * 100) + '%';
+    $('#meterBox').title = `The Axis holds ${ax} of the ${all} victory cities; it needs ${goal}.`;
+    const pw = viewPowers().includes(st.turn) ? st.turn : (viewPowers()[0] != null ? viewPowers()[0] : st.turn);
+    $('#bankLbl').textContent = P()[pw].short; $('#bank').textContent = '$' + st.money[pw];
+    const who = $('#who'); who.innerHTML = '';
+    for (const pw2 of E.board(st.th).order) {
+      const p = st.players[st.ctrl[pw2]], Pw = P()[pw2];
+      // with Signals on, each power's dot is a cipher wheel: its codebreaking level against the enemy
+      const dot = st.sig ? `<i class="dialI">${dialSVG(st.sig.lvl[pw2], Pw.hex, 24, st.sig.pts[pw2])}</i>` : '<i></i>';
+      const ch = el('button', 'chip' + (pw2 === st.turn && st.phase === 'play' ? ' turn' : '') + (!E.alive(st, pw2) ? ' out' : '') + (st.sig ? ' sig' : ''), `${dot}<span>${esc(Pw.short)}</span><small>$${st.money[pw2]}</small>`);
+      ch.style.setProperty('--c', Pw.hex);
+      const inc = E.incomeOf(st, pw2);
+      ch.title = `${Pw.name}, commanded by ${p.name}${mineSeat(p.id) && S.mode === 'online' ? ' (you)' : ''}: $${st.money[pw2]} in the treasury, income ${inc.total} a turn${inc.capLost ? ' (capital lost: no income)' : ''}.${st.sig ? ` Codebreakers at level ${st.sig.lvl[pw2]} of 5 (${st.sig.pts[pw2]} of 3 points toward the next).` : ''}`;
+      ch.onclick = () => st.sig || st.ev ? situation() : toast(ch.title);
+      who.appendChild(ch);
+    }
+    // the situation button: the event deck in play and this round's weather
+    const sb = $('#sitBtn'); sb.classList.toggle('hidden', !(st.sig || st.ev || st.opts.weather));
+    if (st.ev || st.opts.weather) { $('#sitDeck').textContent = st.ev ? ROMAN[st.ev.era] || 'I' : ''; $('#sitWx').textContent = wxGlyph(st); } else { $('#sitDeck').textContent = ''; $('#sitWx').textContent = '📡'; }
+    sb.title = `${st.ev ? `Event deck ${ROMAN[st.ev.era]} in play. ` : ''}${st.opts.weather ? (st.wx.length ? st.wx.map(w => `${w.name} over ${w.region}`).join('; ') : 'No weather this round') + (st.season ? ` (${st.season})` : '') + '.' : ''} Tap for the situation.`;
+  }
+  function renderLog() {
+    const st = S.game, lg = $('#log'); if (!lg || getComputedStyle($('#side')).display === 'none') return;
+    lg.innerHTML = '';
+    st.log.slice().reverse().slice(0, 80).forEach(l => { const d = el('div', l.big ? 'big' : '', esc(l.t)); if (l.who != null) d.style.setProperty('--c', P()[l.who].hex); lg.appendChild(d); });
+  }
+
+  // ---------- the orders dock ----------
+  const btn = (text, cls, fn, disabled) => { const b = el('button', 'btn ' + (cls || ''), text); b.onclick = fn; if (disabled) b.disabled = true; return b; };
+  const row = items => { const r = el('div', 'acts'); items.forEach(x => r.appendChild(x)); return r; };
+  const unitsHTML = (u, pw, size) => KINDS.filter(k => u[k] > 0).map(k => `<span title="${esc(K[k].name)}"><img alt="${esc(K[k].one)}" src="${icon(k, pw, size || 44)}">${u[k]}</span>`).join('') || '<small>none</small>';
+  const stepTag = (st, pw) => `<span class="step" style="--c:${P()[pw].hex}">${STEP_NAME[st.step] || ''}</span>`;
+  function renderDock() {
+    const st = S.game; if (!st) return;
+    const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
+    if (st.phase === 'over') { hint.innerHTML = `<b>${st.winner === 'axis' ? 'The Axis wins.' : 'The Allies win.'}</b> ${esc(st.reason)}`; panel.appendChild(row([el('span', 'grow'), btn('Results', 'go small', gameOver)])); return; }
+    if ((st.step === 'battle' && (st.battle || S.bv)) || (S.bv && R && R.busy())) return battlePanel(st, hint, panel);
+    const pw = st.turn, p = st.players[st.ctrl[pw]];
+    if (!canAct()) {
+      if (S.curtain != null) { hint.innerHTML = `${stepTag(st, actorPw())}Hand the device to <b>${esc(st.players[S.curtain].name)}</b>.`; return; }
+      const apw = actorPw(), ap = apw >= 0 ? st.players[st.ctrl[apw]] : p;
+      if (st.step === 'orders' && !(R && R.busy())) { hint.innerHTML = `${stepTag(st, pw)}<b>${esc(P()[pw].name)}</b> is writing its orders${p.bot ? '' : ' (' + esc(p.name) + ')'}.${st.sig ? ` Your codebreakers will read them at level ${Math.max(...viewPowers().map(q => st.sig.lvl[q]).concat([0]))}.` : ''}`; return; }
+      if (st.step === 'react' && !(R && R.busy())) { hint.innerHTML = `${stepTag(st, apw)}<b>${esc(P()[apw].name)}</b> reads an intercepted signal and reacts${ap.bot ? '' : ' (' + esc(ap.name) + ')'}.${viewPowers().includes(pw) ? ` Their codebreakers are at level ${st.sig.lvl[apw]}.` : ''}`; return; }
+      if (R && R.busy()) hint.innerHTML = `${stepTag(st, pw)}<b>${esc(P()[pw].name)}</b>${p.bot ? '' : ' · ' + esc(p.name)}`;
+      else hint.innerHTML = `${stepTag(st, pw)}${p.bot ? `<b>${esc(p.name)}</b> commands ${esc(P()[pw].name)}.` : `Waiting for <b>${esc(p.name)}</b> (${esc(P()[pw].name)}).`}`;
+      return;
+    }
+    if (st.step === 'orders') return ordersDock(st, pw, hint, panel);
+    if (st.step === 'react') return reactDock(st, actorPw(), hint, panel);
+    if (st.step === 'battle') { hint.innerHTML = `${stepTag(st, pw)}<b>No battles left.</b>`; panel.appendChild(row([el('span', 'grow'), btn('On to non-combat moves', 'go', () => commit(pw, { t: 'next' }))])); return; }
+    if (st.step === 'buy') return buyDock(st, pw, hint, panel);
+    if (st.step === 'combat' || st.step === 'noncombat') return moveDock(st, pw, hint, panel);
+    if (st.step === 'place') return placeDock(st, pw, hint, panel);
+  }
+  // capacity for new units this turn
+  function capacity(st, pw) {
+    const N = E.nodes(st); let land = 0, sea = 0;
+    if (P()[pw].noFactory) { for (let x = 0; x < E.board(st.th).NL; x++) if (st.own[x] === pw) land += 2; return { land, sea: 0 }; }
+    for (let x = 0; x < E.board(st.th).NL; x++) if (st.own[x] === pw && st.fac[x]) { land += E.placeLimit(st, x); if (E.board(st.th).coastal[x]) sea += E.placeLimit(st, x); }
+    return { land, sea };
+  }
+  function buyDock(st, pw, hint, panel) {
+    const Pw = P()[pw], cap = capacity(st, pw), cart = st.cart, n = tot(cart) + tot(st.held[pw]);
+    const inc = E.incomeOf(st, pw);
+    hint.innerHTML = `${stepTag(st, pw)}<b>${esc(Pw.name)}:</b> $${st.money[pw]} to spend (income ${inc.total} a turn; A attack, D defence, M moves). ${Pw.noFactory ? 'New infantry joins your armies in Chinese land (2 a territory).' : `Your factories can take <b>${cap.land}</b> new units this turn${cap.sea ? ', ships in the sea next to a coastal factory' : ''}.`}${n > cap.land ? ' <b>More than that waits for later turns.</b>' : ''}`;
+    const shop = el('div', 'shop');
+    const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(st.sig ? ['hut', 'cipher'] : []);
+    // event cards this power holds: play one now (at the start of the turn)
+    const hand = st.ev ? st.ev.hand.filter(h => !E.check(st, pw, { t: 'play', id: h.id })) : [];
+    if (hand.length) { const r = el('div', 'olist'); for (const h of hand) { const c = E.board(st.th).cards[h.id], b = el('span', 'och card', `<b>🃏 ${esc(c.name)}</b><small>${esc(c.text.replace(/^Keep this card\. [^:]*: /, ''))}</small><button class="play">Play</button>`); b.querySelector('b').onclick = () => showEventCard(h.id, 'view'); b.querySelector('.play').onclick = () => commit(pw, { t: 'play', id: h.id }); r.appendChild(b); } panel.appendChild(r); }
+    const XN = { fac: ['Factory', 'build in land held all turn'], hut: ["Codebreakers' hut", '+1 codebreaking point a turn'], cipher: ['New cipher', "enemy's level -2"] };
+    for (const k of kinds) {
+      const sp = !K[k], c = sp ? E.XCOST[k] : K[k].cost, have = cart[k] || 0;
+      const sub = sp ? `$${c} · ${XN[k][1]}` : `$${c} · A${K[k].att} D${K[k].def} M${K[k].mv}`;
+      const b = el('div', 'buy' + (have ? ' has' : '') + (sp ? ' sp' : ''), `<img alt="" src="${k === 'hut' ? hutIcon : k === 'cipher' ? cipherIcon : icon(k, pw, 88)}"><b>${sp ? XN[k][0] : esc(K[k].name)}</b><small>${sub}</small><span class="q"><button aria-label="One fewer">−</button><span>${have}</span><button aria-label="One more">+</button></span>`);
+      const [minus, plus] = b.querySelectorAll('button');
+      minus.disabled = !have; plus.disabled = st.money[pw] < c || (sp && k !== 'fac' && !!E.specialError(st, pw, k, have + 1));
+      minus.onclick = () => commit(pw, { t: 'buy', k, n: -1 }); plus.onclick = () => commit(pw, { t: 'buy', k, n: 1 });
+      b.title = k === 'fac' ? 'A new factory' : k === 'hut' ? "A codebreakers' hut at your capital: 1 codebreaking point a turn while it stands (one a side)." : k === 'cipher' ? "A new cipher: the enemy's codebreaking level against you drops by 2." : `${K[k].name}: ${K[k].note || ''}`;
+      shop.appendChild(b);
+    }
+    panel.appendChild(shop);
+    panel.appendChild(row([el('span', 'odds', tot(cart) ? `Buying ${[E.desc(cart) === 'nothing' ? '' : E.desc(cart), cart.fac ? 'a factory' : '', cart.hut ? 'a hut' : '', cart.cipher ? 'a cipher' : ''].filter(Boolean).join(', ')}: $${E.worthCart(cart)}` : 'Nothing bought yet.'), el('span', 'grow'), btn(tot(cart) ? 'Done buying' : 'Buy nothing', 'go', () => commit(pw, { t: 'next' }))]));
+  }
+  function steppers(st, pw, max, cur, onChange, cls) {
+    const box = el('div', 'steppers');
+    KINDS.filter(k => max[k] > 0).forEach(k => {
+      const s = el('div', 'stp ' + (cls || ''), `<img alt="${esc(K[k].one)}" src="${icon(k, pw, 44)}"><button aria-label="Fewer ${esc(K[k].many)}">−</button><b>${cur[k] || 0}<small>of ${max[k]}${cls === 'cargo' ? ' aboard' : ''}</small></b><button aria-label="More ${esc(K[k].many)}">+</button>`);
+      const [minus, plus] = s.querySelectorAll('button');
+      minus.disabled = !(cur[k] > 0); plus.disabled = (cur[k] || 0) >= max[k];
+      minus.onclick = () => { cur[k] = (cur[k] || 0) - 1; if (!cur[k]) delete cur[k]; onChange(); }; plus.onclick = () => { cur[k] = (cur[k] || 0) + 1; onChange(); };
+      s.title = K[k].name;
+      box.appendChild(s);
+    });
+    return box;
+  }
+  function moveDock(st, pw, hint, panel) {
+    const combat = st.step === 'combat', N = E.nodes(st);
+    const next = combat ? btn('Done: to the battles', 'go', () => commit(pw, { t: 'next' })) : btn('Done moving', 'go', () => doneMoving(st, pw));
+    if (S.sel != null) {
+      const x = S.sel; if (!S.selU) S.selU = defaultSel(st, x);
+      const mv = {}; for (const q of movable(st, x)) mv[q.k] = (mv[q.k] || 0) + 1;
+      const cg = {}; for (const q of cargoHere(st, x)) cg[q.k] = (cg[q.k] || 0) + 1;
+      const ds = dests(st), att = ds.filter(d => d.type === 'attack').length, take = ds.filter(d => d.type === 'take').length, loose = ds.filter(d => d.type === 'loose').length;
+      hint.innerHTML = `${stepTag(st, pw)}From <b>${esc(N[x].name)}</b>: ${tot(S.selU.u) || tot(S.selU.c) ? esc(E.desc(Object.assign({}, S.selU.u, S.selU.c))) + '.' : 'pick units.'} ${ds.length ? `Tap a highlighted place${att ? ' (red: attack)' : ''}${take ? ' (orange: take empty land)' : ''}${loose ? ' (purple: not in your orders, costs a level)' : ''}.` : 'Nowhere to go with these.'}${tot(cg) && !tot(S.selU.c) ? ' Tap a shore to land the troops aboard.' : ''}`;
+      const ch = () => { renderDock(); R.setState(st, viewPowers(), uiFor(st)); };
+      if (tot(mv)) panel.appendChild(steppers(st, pw, mv, S.selU.u, ch));
+      if (tot(cg)) panel.appendChild(steppers(st, pw, cg, S.selU.c, ch, 'cargo'));
+      panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; refresh(); }), el('span', 'grow'), next]));
+      return;
+    }
+    const src = sources(st);
+    const lost = !combat ? planesAdrift(st, pw) : [];
+    const sealed = combat && st.sig && st.sig.sealed ? ` <b>Sealed orders: ${new Set(st.sig.orders.map(o => o.to)).size} target${new Set(st.sig.orders.map(o => o.to)).size === 1 ? '' : 's'}.</b> ${st.sig.dev ? 'Loose orders already cost you a level this turn.' : 'Any other target (purple) costs a level of code security.'}` : '';
+    hint.innerHTML = `${stepTag(st, pw)}${combat ? '<b>Combat move:</b> tap one of your stacks, then an enemy territory or fleet to attack it. Troops board a transport by moving into its sea zone, and land by moving from it onto a shore.' + sealed : '<b>Non-combat move:</b> bring up reinforcements and land every plane (in land you held all turn, or 2 fighters a carrier).'} ${src.length ? 'Your stacks that can move have a gold ring.' : 'Nothing can move.'}${lost.length ? ` <b>${lost.length} plane${lost.length > 1 ? 's have' : ' has'} nowhere to land yet</b> and will be lost.` : ''}`;
+    panel.appendChild(row([el('span', 'grow'), next]));
+  }
+  const planesAdrift = (st, pw) => st.u.filter(u => u.pw === pw && E.isAir(u.k) && !(E.landingOK(st, pw, u.at, u.k, 0) && (!E.nodes(st)[u.at].sea || seaFits(st, pw, u.at))));
+  const seaFits = (st, pw, x) => { const here = E.unitsAt(st, x); return here.filter(u => u.k === 'ftr' && E.friendly(st, u.pw, pw)).length <= here.filter(u => u.k === 'cv' && E.friendly(st, u.pw, pw)).length * 2; };
+  function doneMoving(st, pw) {
+    const lost = planesAdrift(st, pw);
+    if (lost.length) return confirmSheet('Planes with nowhere to land', `${E.desc(E.count(lost))} can't land where ${lost.length > 1 ? 'they are' : 'it is'} and will be lost at the end of the move. Move them first to land you held all turn, or onto a carrier.`, 'Lose them', () => commit(pw, { t: 'next' }));
+    commit(pw, { t: 'next' });
+  }
+  function placeDock(st, pw, hint, panel) {
+    const h = st.held[pw], kinds = KINDS.concat(['fac']).filter(k => h[k] > 0);
+    const ok = kinds.filter(k => E.placeSpots(st, pw, k).length);
+    hint.innerHTML = `${stepTag(st, pw)}<b>Place new units:</b> ${S.placeK ? `tap a gold place for your ${S.placeK === 'fac' ? 'factory' : esc(K[S.placeK].one)}.` : 'nowhere left to place them; they wait for next turn.'} ${P()[pw].noFactory ? 'Infantry joins any Chinese land you hold (2 a territory).' : 'Each factory takes as many units a turn as its territory is worth; ships go into a sea zone next to a coastal factory.'}`;
+    const wv = el('div', 'held');
+    kinds.forEach(k => { const b = el('button', '', `<img alt="" src="${icon(k, pw, 44)}">${h[k]}`); b.title = k === 'fac' ? 'Factory' : K[k].name; b.setAttribute('aria-pressed', k === S.placeK); b.disabled = !ok.includes(k); b.onclick = () => { S.placeK = k; refresh(); }; wv.appendChild(b); });
+    panel.appendChild(wv);
+    panel.appendChild(row([btn('Place the rest for me', '', () => commit(pw, { t: 'placeAll' }), !ok.length), el('span', 'grow'), btn('End turn', 'go', () => { if (tot(h) && ok.length) return confirmSheet('End the turn?', `${E.desc(h)} still wait${tot(h) > 1 ? '' : 's'} to be placed. Unplaced units wait for a later turn.`, 'End turn', () => commit(pw, { t: 'next' })); commit(pw, { t: 'next' }); })]));
+  }
+
+  // ---------- battles: the dice panel ----------
+  // S.bv follows the renderer: the battle being shown and the dice rolled so far (in replay order)
+  function onFx(f) {
+    const st = S.game; if (!st) return;
+    const N = E.nodes(st), Pw = P();
+    if (f.kind === 'battle') { S.bv = { at: f.at, A: f.A, D: f.D, a: f.a, d: f.d, rolls: [], aLost: {}, dLost: {}, end: null, type: f.type }; Snd.alarm(); }
+    else if (f.kind === 'roll') { if (!S.bv || S.bv.at !== f.at) S.bv = bvFrom(st); if (S.bv) { S.bv.rolls.push(f); Snd.dice(); } }
+    else if (f.kind === 'cas' && S.bv && S.bv.at === f.at) { const t = f.side === 'A' ? S.bv.aLost : S.bv.dLost; for (const k in f.lost) t[k] = (t[k] || 0) + f.lost[k]; }
+    else if (f.kind === 'battleEnd' && S.bv && S.bv.at === f.at) { S.bv.end = f; setTimeout(() => { if (S.bv && S.bv.end === f && !(S.game.battle)) { S.bv = null; renderDock(); } }, 1600); }
+    else if (f.kind === 'raid' && S.bv && S.bv.at === f.at) { S.bv.end = Object.assign({ raid: f.dmg }, f); }
+    else if (f.kind === 'turn') turnBanner(f);
+    else if (f.kind === 'round') banner(`Round ${f.round}`, st.opts.length === 'short' ? `${E.vic(st.th, st.opts).shortRounds - f.round + 1} round${E.vic(st.th, st.opts).shortRounds - f.round ? 's' : ''} left.` : 'The war goes on.');
+    else if (f.kind === 'capture' && N[f.at].vc) banner(`${N[f.at].vc} ${f.pw !== f.by ? 'is liberated' : 'falls'}`, `${Pw[f.by].name} ${f.pw !== f.by ? 'frees' : 'takes'} ${N[f.at].name}${f.plunder ? ` and seizes $${f.plunder}` : ''}.`, Pw[f.by].hex);
+    else if (f.kind === 'buy' && !mineSeat(st.ctrl[f.pw])) toast(`${Pw[f.pw].name} buys ${E.desc(f.cart)}${f.cart.fac ? ' and a factory' : ''}.`);
+    else if (f.kind === 'lost') toast(`${Pw[f.pw].short} loses ${E.desc(f.u)}: no place to land.`);
+    else if (f.kind === 'card') { S.cardSeen = st.gid + ':' + f.round; if (S.curtain == null) showEventCard(f.id, f.played != null ? 'played' : 'drawn'); }
+    else if (f.kind === 'intercept') { if (mineSeat(st.ctrl[f.pw])) { banner('Signal intercepted', `Decoded at level ${f.lvl}: react before ${Pw[f.by].name} attacks.`, Pw[f.pw].hex); Snd.turn(); } }
+    else if (f.kind === 'orders' && mineSeat(st.ctrl[f.pw]) === false) toast(`${Pw[f.pw].name} seals its orders.`);
+    else if (f.kind === 'leak') toast(`Loose orders: ${Pw[f.pw].name} attacked ${f.where} without orders. Its enemy's codebreakers gain a level.`);
+    else if (f.kind === 'signal' && (f.up || f.n === 0)) toast(`${Pw[f.pw].short} codebreakers reach level ${f.lvl}${f.why ? ` (${f.why})` : ''}.`);
+    else if (f.kind === 'cipher') toast(`${Pw[f.pw].name} brings in a new cipher: the enemy's codebreakers drop 2 levels.`);
+    else if (f.kind === 'weather' && f.region) toast(`${f.name} over ${f.region}: nothing moves out of it, and no plane flies into, out of or through it this round.`);
+    if (f.kind === 'battle' || f.kind === 'roll' || f.kind === 'battleEnd' || f.kind === 'cas') renderDock();
+  }
+  // a battle view made from the engine's own record (after a resume, or joining a room mid-battle)
+  function bvFrom(st) { const b = st.battle; if (!b) return null; const E2 = E; return { at: b.at, A: b.A, D: b.D, a: E2.count(E2.sideUnits(st, b, 'A')), d: E2.count(E2.sideUnits(st, b, 'D').filter(u => u.k !== 'aa')), rolls: [], aLost: {}, dLost: {}, end: null, type: b.kind, fromState: true }; }
+  function battlePanel(st, hint, panel) {
+    const b = st.battle, N = E.nodes(st);
+    if (b && (!S.bv || S.bv.at !== b.at) && !(R && R.busy())) { S.bv = bvFrom(st); if (b.rolls.length) S.bv.rolls = b.rolls.slice(-1); }
+    const bv = S.bv;
+    const at = b ? b.at : bv.at, A = b ? b.A : bv.A, D = b ? b.D : bv.D;
+    const showing = bv && bv.at === at ? bv : null;
+    const kind = b ? b.kind : bv.type;
+    hint.innerHTML = `<span class="step" style="--c:${P()[A].hex}">Battle</span><b>${esc(P()[A].short)}</b> ${kind === 'raid' ? 'bombers raid' : 'attacks'} <b>${esc(N[at].name)}</b>${st.battles.length && st.battle ? ` · ${st.battles.length} more battle${st.battles.length > 1 ? 's' : ''} after this` : ''}`;
+    // the two sides: what is there now (or what was there when the battle was shown)
+    const sideU = side => { if (b && (!R.busy() || !showing)) return E.count(E.sideUnits(st, b, side).filter(u => side === 'A' || u.k !== 'aa' || true)); const base = side === 'A' ? showing.a : showing.d, lost = side === 'A' ? showing.aLost : showing.dLost, o = {}; for (const k in base) { const n = base[k] - (lost[k] || 0); if (n > 0) o[k] = n; } return o; };
+    const last = showing && showing.rolls.length ? showing.rolls[showing.rolls.length - 1] : null;
+    const fresh = last && last.seq !== S.diceSeen; if (last) S.diceSeen = last.seq;
+    const diceHTML = (list, side) => `<div class="dice">${(list || []).map((s, i) => `<span class="die ${s.h ? 'hit' : ''} ${s.k === 'aa' ? 'aa' : ''} ${fresh ? 'roll' : ''}" style="animation-delay:${i * 50}ms" title="${esc(K[s.k] ? K[s.k].one : s.k)}: rolled ${s.r}${s.v ? ', needed ' + s.v + ' or less' : ''}${s.h ? ': a hit' : ''}">${s.r}<sup>${s.v || ''}</sup></span>`).join('')}</div>`;
+    const phaseName = r => r ? (r.phase === 'aa' ? 'Anti-aircraft fire' : r.phase === 'sub' ? 'Submarines strike first' : r.phase === 'raid' ? 'Bombing raid' : `Round ${r.round}`) : '';
+    const hits = l => (l || []).filter(s => s.h).length;
+    const aDice = last ? last.a.concat(last.bomb || []) : [], dDice = last ? last.d : [];
+    const B = el('div', 'battle', `
+      <div class="bs" style="--c:${P()[A].hex}"><h4>${esc(P()[A].short)} · attacking</h4><div class="u">${unitsHTML(sideU('A'), A, 30)}</div>${diceHTML(aDice, 'A')}<small>${last ? (aDice.length ? `${hits(aDice)} hit${hits(aDice) === 1 ? '' : 's'}${last.bomb && last.bomb.length ? ' (with shore bombardment)' : ''}` : '') : ''}</small></div>
+      <div class="mid">VS<small>${esc(phaseName(last))}</small></div>
+      <div class="bs" style="--c:${P()[D].hex}"><h4>${esc(P()[D].short)} · defending</h4><div class="u">${unitsHTML(sideU('D'), D, 30)}</div>${diceHTML(dDice, 'D')}<small>${last && dDice.length ? `${hits(dDice)} hit${hits(dDice) === 1 ? '' : 's'}` : ''}</small></div>`);
+    panel.appendChild(B);
+    if (showing && showing.end) {
+      const f = showing.end;
+      panel.appendChild(el('div', 'odds', f.raid != null ? `The raid costs ${esc(P()[f.def].short)} <b>$${f.dmg}</b>.` : `${f.win === 'A' ? `<b>${esc(P()[A].short)} wins</b>${f.cap ? ` and takes ${esc(N[at].name)}` : ''}` : f.win === 'D' ? `<b>${esc(P()[D].short)} holds</b>` : '<b>Neither side can finish it.</b>'} · ${esc(P()[A].short)} lost ${esc(E.desc(f.aLost))}; ${esc(P()[D].short)} lost ${esc(E.desc(f.dLost))}.`));
+    }
+    if (!b) { if (canAct() && st.step === 'battle') panel.appendChild(row([el('span', 'grow'), btn('On to non-combat moves', 'go', () => { S.bv = null; commit(st.turn, { t: 'next' }); })])); return; }
+    if (R.busy() || pausedNow()) return;
+    // casualties to choose
+    if (b.stage === 'need') {
+      const need = b.need[0], side = need.side, pw = side === 'A' ? b.A : b.D, seat = st.ctrl[pw];
+      if (!(mineSeat(seat) && S.viewer === seat) && !(S.mode === 'local' && !st.players[seat].bot)) { panel.appendChild(el('div', 'odds', `Waiting for <b>${esc(st.players[seat].name)}</b> to choose ${esc(P()[pw].short)} casualties.`)); return; }
+      const list = E.eligible(st, b, side, need.f), want = Math.min(need.n, E.capacity(list));
+      if (!S.casU) S.casU = E.autoPick(st, b, need);
+      const max = {}; for (const u of list) max[u.k] = (max[u.k] || 0) + (u.k === 'bb' && !u.hit ? 2 : 1);
+      const cur = S.casU, n = tot(cur);
+      hint.innerHTML = `<span class="step" style="--c:${P()[pw].hex}">Casualties</span><b>${esc(P()[pw].name)}:</b> choose <b>${want}</b> casualt${want === 1 ? 'y' : 'ies'}${need.f === 'air' ? ' among your planes' : need.f === 'notAir' ? ' (submarines can\'t hit planes)' : need.f === 'notSub' ? ' (planes can\'t hit submarines without a destroyer)' : ''}. A battleship's first hit only damages it.`;
+      panel.appendChild(steppers(st, pw, max, cur, () => renderDock()));
+      panel.appendChild(row([btn('Cheapest first', 'ghost small', () => { S.casU = E.autoPick(st, b, need); renderDock(); }), el('span', 'grow'), btn(`Remove ${n === want ? 'them' : n + ' of ' + want}`, 'war', () => { const pick = Object.assign({}, S.casU); S.casU = null; commit(pw, { t: 'cas', pick }); }, n !== want)]));
+      return;
+    }
+    if (!canAct()) { const p = st.players[st.ctrl[b.A]]; panel.appendChild(el('div', 'odds', p.bot ? `${esc(p.name)} is fighting.` : `Waiting for <b>${esc(p.name)}</b>.`)); return; }
+    const odds = Bots.simBattle(E.sideUnits(st, b, 'A').filter(u => u.k !== 'aa').map(u => u.k), E.sideUnits(st, b, 'D').map(u => u.k), { sea: N[at].sea, aa: b.round === 0 ? E.sideUnits(st, b, 'D').filter(u => u.k === 'aa').length : 0 }, (st.v * 977 + at) | 0, 120);
+    panel.appendChild(el('div', 'odds', kind === 'raid' ? 'Anti-aircraft guns fire first; each bomber that gets through rolls a die of damage.' : `Chance to win from here: <b>${Math.round(odds.win * 100)}%</b> · expected losses $${Math.round(odds.aLoss)} against $${Math.round(odds.dLoss)}`));
+    const items = [];
+    if (b.stage === 'decide' && E.isLegal(st, b.A, { t: 'retreat' })) items.push(btn('Retreat', 'ghost', () => commit(b.A, { t: 'retreat' })));
+    items.push(el('span', 'grow'));
+    if (kind !== 'raid') items.push(btn('Fight it out', '', () => { S.autoBattle = true; commit(b.A, { t: 'fight' }); }));
+    items.push(btn(b.stage === 'start' ? (kind === 'raid' ? 'Drop the bombs' : 'Roll the dice') : 'Next round', 'war', () => { S.autoBattle = false; commit(b.A, { t: 'fight' }); }));
+    panel.appendChild(row(items));
+  }
+
+  // ================= Signals, event cards and weather =================
+  const ROMAN = ['', 'I', 'II', 'III'];
+  const WXG = { snow: '❄️', rain: '🌧️', storm: '⛈️' };
+  const wxGlyph = st => st.wx && st.wx.length ? WXG[st.wx[0].kind] || '🌧️' : st.season === 'winter' ? '🌨️' : '☀️';
+  const LVL_TEXT = ['the region and roughly how many attacks', 'where the attacks start', 'every target but the main blow\'s', 'every target and its size', 'the kind of troops; decoys look suspect', 'everything: decoys exposed'];
+  const SIZE_W = { S: 'small', M: 'medium', L: 'large' };
+  // a cipher wheel: five arcs light up with the level; the dots under it are points toward the next level
+  function dialSVG(lvl, col, size, pts) {
+    let s = `<svg class="dial" viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1c1a12"/>`;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; s += `<line x1="${(20 + 17 * Math.cos(a)).toFixed(1)}" y1="${(20 + 17 * Math.sin(a)).toFixed(1)}" x2="${(20 + 19 * Math.cos(a)).toFixed(1)}" y2="${(20 + 19 * Math.sin(a)).toFixed(1)}" stroke="#c9a24a" stroke-width="1.1"/>`; }
+    for (let i = 0; i < 5; i++) { const a0 = (-90 + i * 72 + 7) * Math.PI / 180, a1 = (-90 + (i + 1) * 72 - 7) * Math.PI / 180; s += `<path d="M${(20 + 13 * Math.cos(a0)).toFixed(2)} ${(20 + 13 * Math.sin(a0)).toFixed(2)} A13 13 0 0 1 ${(20 + 13 * Math.cos(a1)).toFixed(2)} ${(20 + 13 * Math.sin(a1)).toFixed(2)}" stroke="${i < lvl ? col : 'rgba(236,227,204,.2)'}" stroke-width="4" fill="none" stroke-linecap="round"/>`; }
+    s += `<circle cx="20" cy="20" r="8.2" fill="${col}" stroke="#f1ecdf" stroke-width="1.2"/><text x="20" y="24.3" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="12" fill="#fff">${lvl}</text>`;
+    for (let i = 0; i < (pts || 0) && i < 2; i++) s += `<circle cx="${18 + i * 4}" cy="34.2" r="1.3" fill="#e8c878"/>`;
+    return s + '</svg>';
+  }
+  const hutIcon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M5 31 Q5 12 20 12 Q35 12 35 31Z" fill="#7b8a6a" stroke="#2c3326" stroke-width="1.5"/><path d="M9 31 Q9 16 20 16 Q31 16 31 31" fill="none" stroke="#5c6a4e" stroke-width="1"/><rect x="16" y="22" width="8" height="9" fill="#2c3326"/><rect x="17.5" y="23.5" width="5" height="3" fill="#ffd36b"/><line x1="29" y1="13" x2="29" y2="3" stroke="#c9a24a" stroke-width="1.5"/><path d="M25 5 L33 5 M26 8 L32 8" stroke="#c9a24a" stroke-width="1.3"/><rect x="3" y="31" width="34" height="3" rx="1" fill="#4a3d2a"/></svg>');
+  const cipherIcon = 'data:image/svg+xml,' + encodeURIComponent(dialSVG(0, '#c8402f', 40).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/>0</, '>⟳<'));
+
+  // ---- the event cards ----
+  const sideHex = (th, side) => (E.TH.byId[th].powers.find(p => p.team === side) || {}).hex || '#888';
+  function cardHTML(st, id, how) {
+    const c = E.board(st.th).cards[id], pk = E.board(st.th).pk, by = P()[pk[c.pw]], who = how === 'played' ? `${esc(by.name)} plays it.` : c.keep ? `Kept by ${esc(by.name)}: played at the start of one of its turns.` : '';
+    return `<div class="evcard ${c.side}" style="--c:${sideHex(st.th, c.side)}"><div class="evTop"><span class="evDeck">Deck ${ROMAN[c.deck]}</span><span class="evSide">${c.side === 'axis' ? 'Favours the Axis' : 'Favours the Allies'}</span></div>
+      <div class="evStamp">${esc((E.TH.byId[st.th].events.decks[c.deck - 1] || {}).name || '')}</div><h2>${esc(c.name)}</h2><p class="evText">${esc(c.text)}</p>${who ? `<p class="evKeep">${who}</p>` : ''}<div class="evNote"><b>History</b>${esc(c.note)}</div></div>`;
+  }
+  let evT = null;
+  function showEventCard(id, how) {
+    const st = S.game; if (!st || !st.ev) return; hideEventCard();
+    const box = el('div', 'evpop', cardHTML(st, id, how) + `<div class="evEnds"><button class="btn go small" type="button">Carry on</button></div>`); box.id = 'evpop';
+    box.querySelector('button').onclick = hideEventCard; box.addEventListener('click', e => { if (e.target === box) hideEventCard(); });
+    $('#stage').appendChild(box);
+    if (how !== 'view') { const spd = window.IF_TEST_SPEED || 1; evT = setTimeout(hideEventCard, (how === 'played' ? 4200 : 5200) * spd); box.addEventListener('pointerdown', () => clearTimeout(evT)); }
+  }
+  function hideEventCard() { clearTimeout(evT); const b = $('#evpop'); if (b) b.remove(); }
+
+  // ---- the situation: this round's card, cards held, weather, the codebreakers ----
+  function situation() {
+    const st = S.game; if (!st) return; const T = E.TH.byId[st.th], b = E.board(st.th), Pw = P();
+    let h = `<div class="sheet sit"><h2>The situation</h2><p>Round ${st.round}${st.season ? `, ${esc(st.season)}` : ''}.</p>`;
+    if (st.opts.weather) h += `<h3>Weather</h3><p>${st.wx.length ? st.wx.map(w => `${WXG[w.kind] || ''} <b>${esc(w.name)}</b> over ${esc(w.region)} (${w.nodes.map(x => esc(b.N[x].name)).join(', ')}): nothing moves out of it and no plane flies into, out of or through it this round.`).join('<br>') : 'No weather to speak of this round.'}</p>`;
+    if (st.ev) {
+      const [a, z] = [1, 2].map(k => { let r = 1; while (E.eraOf(st, r) <= k && r < 40) r++; return r - 1; });
+      h += `<h3>Event cards: deck ${ROMAN[st.ev.era]} in play</h3><div class="decks">${[1, 2, 3].map(k => { const cs = T.events.cards.filter(c => c.deck === k); return `<div class="dk${k === st.ev.era ? ' on' : ''}"><b>Deck ${ROMAN[k]}</b><small>${esc(T.events.decks[k - 1].name)}</small><small>${k === 1 ? `rounds 1-${a}` : k === 2 ? `rounds ${a + 1}-${z}` : `round ${z + 1} on`} · ${cs.filter(c => c.side === 'axis').length} Axis / ${cs.filter(c => c.side === 'allies').length} Allied</small></div>`; }).join('')}</div>`;
+      if (st.ev.card) h += `<p>This round: <button class="lnk" data-card="${esc(st.ev.card)}">${esc(b.cards[st.ev.card].name)}</button></p>`;
+      if (st.ev.hand.length) h += `<p>Cards held: ${st.ev.hand.map(x => `<button class="lnk" data-card="${esc(x.id)}">${esc(b.cards[x.id].name)}</button> (${esc(Pw[b.pk[b.cards[x.id].pw]].short)})`).join(', ')}</p>`;
+      const used = st.ev.used.filter(x => x !== st.ev.card); if (used.length) h += `<p class="mutp">Played so far: ${used.map(x => `<button class="lnk" data-card="${esc(x)}">${esc(b.cards[x].name)}</button>`).join(', ')}</p>`;
+    }
+    if (st.sig) {
+      h += `<h3>Codebreakers</h3><div class="cbs">${Pw.map((p, i) => `<div class="cb">${dialSVG(st.sig.lvl[i], p.hex, 44, st.sig.pts[i])}<div><b>${esc(p.name)}</b><small>Level ${st.sig.lvl[i]}: reads ${LVL_TEXT[st.sig.lvl[i]]}. ${st.sig.pts[i]} of 3 points to the next level.${st.sig.hutPw[p.team] === i && st.sig.hut[p.team] != null ? ` Codebreakers' hut in ${esc(b.N[st.sig.hut[p.team]].name)}.` : ''}</small></div></div>`).join('')}</div>`;
+    }
+    h += `<div class="ends"><button class="btn ghost" id="sitRules">How it works</button><button class="btn go" data-close>Back to the map</button></div></div>`;
+    const o = overlay(h);
+    o.querySelectorAll('[data-card]').forEach(x => x.onclick = () => { closeOverlay(o); showEventCard(x.dataset.card, 'view'); });
+    o.querySelector('#sitRules').onclick = () => { closeOverlay(o); rules('signals'); };
+  }
+
+  // ---- the telegram ----
+  const telKey = st => st.gid + ':' + st.round + ':' + st.turn + ':' + (st.sig && st.sig.tel ? st.sig.tel.lvl : '');
+  function telLines(st, tel) {
+    const N = E.nodes(st), Pw = P(), nm = x => (N[x].vc || N[x].name).toUpperCase(), L = [];
+    L.push(`FROM ${Pw[tel.by].name.toUpperCase()} HIGH COMMAND STOP`);
+    if (tel.bucket === 'none') { L.push('NO ATTACK ORDERS ON THE AIR STOP'); return L; }
+    L.push(`${{ '1-2': 'ONE OR TWO', '3-5': 'THREE TO FIVE', '6+': 'SIX OR MORE' }[tel.bucket]} ATTACKS ORDERED STOP`);
+    if (tel.sectors.length) L.push(`IN ${tel.sectors.map(x => x.toUpperCase()).join(' AND ')} STOP`);
+    if (tel.lvl < 1) { L.push('REST UNREADABLE STOP'); return L; }
+    tel.attacks.forEach((a, i) => {
+      let l = `ATTACK ${i + 1}:`;
+      if (a.size) l += ` ${SIZE_W[a.size].toUpperCase()} FORCE`;
+      if (a.u) l += ` (${E.desc(a.u).toUpperCase()})`; else if (a.cats) l += ` (${a.cats.map(c => E.CAT_NAME[c].toUpperCase()).join(' AND ')})`;
+      l += ` FROM ${a.from.map(nm).join(' AND ')} TO ${a.to != null ? nm(a.to) : a.gar || '█████'}${a.big ? ' MAIN BLOW' : ''} STOP`;
+      if (a.flag === 'suspect') l += ' SUSPECT STOP'; else if (a.flag === 'decoy') l += ' DECOY STOP';
+      L.push(l);
+    });
+    return L;
+  }
+  // what the telegram marks on the map
+  function intelOf(st, tel) {
+    const out = [], seen = new Set();
+    for (const a of tel.attacks) if (a.to != null && !seen.has(a.to)) { seen.add(a.to); out.push({ x: a.to, kind: a.flag === 'decoy' ? 'decoy' : a.flag === 'suspect' ? 'suspect' : 'target', text: [a.size ? SIZE_W[a.size] : '', a.u ? E.tot(a.u) + ' units' : a.cats ? a.cats.map(c => E.CAT_NAME[c]).join('+') : '', a.big ? 'main' : ''].filter(Boolean).join(' · ') }); }
+    for (const a of tel.attacks) if (a.flag !== 'decoy') for (const f of a.from || []) if (!seen.has(f)) { seen.add(f); out.push({ x: f, kind: 'from' }); }
+    return out;
+  }
+  let teleT = null;
+  function openTelegram() {
+    const st = S.game, tel = st && st.sig && st.sig.tel; if (!tel) return; closeTelegram();
+    S.telSeen = telKey(st);
+    const Pw = P(), text = telLines(st, tel).join('\n');
+    const box = el('div', 'tele', `<div class="teleHead"><div><small>Intercept · round ${tel.round}</small><b>${esc(Pw[tel.to].name)} codebreakers</b><span>Decoded at level ${tel.lvl} of 5: ${esc(LVL_TEXT[tel.lvl])}${tel.lvl ? '' : ' only'}.</span></div>${dialSVG(tel.lvl, Pw[tel.to].hex, 56)}</div>
+      <pre class="teleBody" aria-label="${esc(text)}"></pre><div class="teleKey"><span class="k t">⚔ target</span><span class="k f">◎ attack starts</span><span class="k s">? suspect</span><span class="teleStamp">MOST SECRET</span></div><div class="teleEnds"><button class="btn go small" type="button">To the reaction</button></div>`); box.id = 'tele';
+    box.querySelector('.teleEnds button').onclick = closeTelegram;
+    $('#stage').appendChild(box);
+    // decode it letter by letter: scrambled cipher groups resolve from the left
+    const pre = box.querySelector('.teleBody'), chars = [...text], G = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let k = 0, last = performance.now(); const rate = 95 / (window.IF_TEST_SPEED || 1);
+    const tick = () => {
+      if (!pre.isConnected) return; const now = performance.now(); k = Math.min(chars.length, k + (now - last) / 1000 * rate); last = now;
+      const n = Math.floor(k); let out = chars.slice(0, n).join('');
+      for (let i = n; i < Math.min(chars.length, n + 14); i++) out += chars[i] === '\n' || chars[i] === ' ' || chars[i] === '█' ? chars[i] : G[(Math.random() * G.length) | 0];
+      pre.textContent = out; if (n < chars.length) teleT = requestAnimationFrame(tick); else box.classList.add('done');
+    };
+    pre.onclick = () => { k = chars.length; }; teleT = requestAnimationFrame(tick); Snd.pick && Snd.pick();
+  }
+  function closeTelegram() { cancelAnimationFrame(teleT); const b = $('#tele'); if (b) b.remove(); }
+
+  // ---- the pass-and-play curtain: orders and intercepts are secret ----
+  function curtainCheck() {
+    const st = S.game; if (S.mode !== 'local' || !st || st.phase !== 'play' || !st.sig || S.curtain != null) return S.curtain != null;
+    if (humansHere(st).length < 2) return false;
+    const a = actorSeat(); if (a == null || st.players[a].bot) return false;
+    if (S.handSeat === a) return false;
+    if (S.handSeat == null) { S.handSeat = a; return false; }
+    S.curtain = a; closeTelegram(); hideEventCard();
+    const p = st.players[a], o = overlay(`<div class="sheet curtain"><div class="curtainMark">${dialSVG(st.sig.lvl[p.powers[0]], P()[p.powers[0]].hex, 64)}</div><h2>Pass the device</h2><p>To <b>${esc(p.name)}</b> (${esc(roleName(st.th, p.powers))}).${st.step === 'react' ? ' An intercepted signal is waiting: it is for their eyes only.' : st.step === 'orders' || st.step === 'buy' ? ' Orders are secret: everyone else, look away.' : ''}</p><div class="ends"><button class="btn go" id="cOk">I'm ${esc(p.name)}: show me</button></div></div>`, true);
+    o.classList.add('curtainO');
+    // the top bar (public: round, cities, money, codebreaking levels) stays usable: pause, menu, save and quit
+    const top = document.querySelector('#game .top'); if (top && !$('#game').classList.contains('hidden')) o.style.top = Math.round(top.getBoundingClientRect().bottom) + 'px';
+    o.querySelector('#cOk').onclick = () => { S.handSeat = a; S.curtain = null; closeOverlay(o); refresh(); };
+    return true;
+  }
+
+  // ---- writing orders ----
+  function orderSources(st, pw) { const out = []; for (let x = 0; x < E.nodes(st).length; x++) { const pool = E.orderPool(st, pw, x); if (tot(pool) && E.orderTargets(st, pw, x, pool).length) out.push(x); } return out; }
+  function decoySources(st, pw) { const N = E.nodes(st), out = []; for (let x = 0; x < N.length; x++) if (E.decoyFromOK(st, pw, x) && N[x].adj.some(y => E.decoyTargets(st, pw, x).includes(y))) out.push(x); return out; }
+  function ordersDock(st, pw, hint, panel) {
+    const s = st.sig, N = E.nodes(st), o = S.ord || (S.ord = { mode: 'order', size: 'M', kind: 'inf' }), cost = E.decoyCost(st), next = E.decoyCost(st, s.decoys.length + 1);
+    const nm = x => esc(N[x].vc || N[x].name);
+    hint.innerHTML = `${stepTag(st, pw)}<b>Orders.</b> ${o.mode === 'decoy' ? `A decoy: tap where it "starts", then its target. ${s.decoys.length ? `This one costs $${next - cost}.` : 'The first is free; each more costs $' + E.DECOY_COST + '.'}` : o.from != null ? `From <b>${nm(o.from)}</b>: choose the units, then tap the target.` : 'Tap a stack, then the target of its attack. Write every attack you plan, then seal them.'} The enemy intercepts them, decoded to its level (${P().filter(p => E.isEnemy(st, p.id, pw)).map(p => `${esc(p.short)} ${s.lvl[p.id]}`).join(', ')}).`;
+    const seg = el('div', 'seg2'); for (const [m, t] of [['order', '✎ Attack'], ['decoy', '🎭 Decoy']]) { const b = el('button', 'chip2', t); b.setAttribute('aria-pressed', o.mode === m); b.onclick = () => { S.ord = Object.assign({}, o, { mode: m, from: null, u: null }); refresh(); }; seg.appendChild(b); } panel.appendChild(seg);
+    if (o.mode === 'decoy') {
+      const r1 = el('div', 'seg2'); for (const [k, t] of [['S', 'Small'], ['M', 'Medium'], ['L', 'Large']]) { const b = el('button', 'chip2', t); b.setAttribute('aria-pressed', o.size === k); b.onclick = () => { o.size = k; renderDock(); }; r1.appendChild(b); } panel.appendChild(r1);
+      const r2 = el('div', 'seg2'); for (const k of ['inf', 'arm', 'air', 'sea']) { const b = el('button', 'chip2', E.CAT_NAME[k][0].toUpperCase() + E.CAT_NAME[k].slice(1)); b.setAttribute('aria-pressed', o.kind === k); b.onclick = () => { o.kind = k; renderDock(); }; r2.appendChild(b); } panel.appendChild(r2);
+    } else if (o.from != null) { const pool = E.orderPool(st, pw, o.from); if (!o.u) o.u = Object.assign({}, pool); panel.appendChild(steppers(st, pw, pool, o.u, () => { renderDock(); R.setState(st, viewPowers(), uiFor(st)); })); }
+    if (s.orders.length || s.decoys.length) {
+      const list = el('div', 'olist');
+      s.orders.forEach((q, i) => { const b = el('span', 'och', `<b>${nm(q.from)} → ${nm(q.to)}</b><small>${esc(E.desc(q.u))}</small><button aria-label="Cancel this order">✕</button>`); b.querySelector('button').onclick = () => commit(pw, { t: 'unorder', i }); list.appendChild(b); });
+      s.decoys.forEach((q, i) => { const b = el('span', 'och decoy', `<b>${nm(q.from)} → ${nm(q.to)}</b><small>decoy · ${SIZE_W[q.size]} ${E.CAT_NAME[q.kind]}</small><button aria-label="Cancel this decoy">✕</button>`); b.querySelector('button').onclick = () => commit(pw, { t: 'undecoy', i }); list.appendChild(b); });
+      panel.appendChild(list);
+    }
+    const items = [];
+    if (o.from != null) items.push(btn('Back', 'ghost small', () => { o.from = null; o.u = null; refresh(); }));
+    items.push(el('span', 'grow'));
+    items.push(btn(s.orders.length ? `Seal ${s.orders.length} order${s.orders.length > 1 ? 's' : ''}${cost ? ` ($${cost})` : ''}` : 'Seal: no attacks', 'go', () => { if (!s.orders.length && !s.decoys.length) return confirmSheet('No attacks this turn?', 'With no orders, any attack you make costs a level of code security. Seal anyway?', 'Seal', () => commit(pw, { t: 'seal' })); commit(pw, { t: 'seal' }); }));
+    panel.appendChild(row(items));
+  }
+
+  // ---- reacting to an intercept ----
+  const REACT_NAME = { reinforce: ['⇢', 'Reinforce', 'units from up to 2 places step into a neighbouring territory of yours'], scramble: ['✈', 'Scramble', 'fighters fly into your land within 2'], dig: ['⛏', 'Dig in', 'one territory +1 defence in the first round'], pull: ['↩', 'Pull back', 'everything in one territory steps back'] };
+  function telSummary(st, tel) {
+    if (tel.bucket === 'none') return 'no attack orders on the air';
+    const known = tel.attacks.filter(a => a.to != null && a.flag !== 'decoy').map(a => esc(E.nodes(st)[a.to].vc || E.nodes(st)[a.to].name));
+    return `${{ '1-2': '1 or 2', '3-5': '3 to 5', '6+': '6 or more' }[tel.bucket]} attacks${tel.sectors.length ? ' in ' + esc(tel.sectors.join(' and ')) : ''}${known.length ? `; targets: <b>${known.join(', ')}</b>` : ''}`;
+  }
+  function reactDock(st, pw, hint, panel) {
+    const s = st.sig, N = E.nodes(st), left = E.reactLeft(st), rx = S.rx;
+    if (S.telSeen !== telKey(st)) openTelegram();
+    const nm = x => esc(N[x].name);
+    hint.innerHTML = `${stepTag(st, pw)}<b>Intercepted:</b> ${telSummary(st, s.tel)}. ${rx ? (rx.from == null ? `${REACT_NAME[rx.kind][1]}: tap a gold-marked place.` : rx.kind === 'reinforce' ? `From <b>${nm(rx.from)}</b>: choose the units, then tap where they go.` : `From <b>${nm(rx.from)}</b>: tap where they go.`) : 'React before they attack, or let them come.'}`;
+    const grid = el('div', 'rgrid');
+    for (const k of E.REACT) {
+      const [ic, name, sub] = REACT_NAME[k], n = left[k], can = n > 0 && E.reactSources(st, pw, k).length > 0;
+      const b = el('button', 'rbtn', `<i>${ic}</i><b>${name}${k === 'reinforce' ? ` <em>${n} left</em>` : n ? '' : ' <em>done</em>'}</b><small>${sub}</small>`); b.setAttribute('aria-pressed', !!(rx && rx.kind === k)); b.disabled = !can;
+      b.onclick = () => { S.rx = rx && rx.kind === k ? null : { kind: k, from: null }; refresh(); }; grid.appendChild(b);
+    }
+    panel.appendChild(grid);
+    if (rx && rx.kind === 'reinforce' && rx.from != null) { const can = {}; for (const u of E.reactUnits(st, pw, 'reinforce', rx.from)) can[u.k] = (can[u.k] || 0) + 1; if (!rx.u) rx.u = Object.assign({}, can); panel.appendChild(steppers(st, pw, can, rx.u, () => renderDock())); }
+    panel.appendChild(row([btn('📨 Telegram', 'ghost small', openTelegram), rx ? btn('Back', 'ghost small', () => { S.rx = null; refresh(); }) : el('span', ''), el('span', 'grow'), btn('Done: let them come', 'go', () => { S.rx = null; closeTelegram(); commit(pw, { t: 'next' }); })]));
+  }
+
+  // ---------- taps ----------
+  function onTap(id, sx, sy) {
+    const st = S.game; if (!st) return;
+    if (id == null || id < 0) { hideCard(); if (canAct() && S.sel != null) { S.sel = null; S.selU = null; refresh(); } return; }
+    if (canAct() && actTap(st, id)) { hideCard(); return; }
+    showCard(id, sx, sy, true);
+  }
+  function actTap(st, id) {
+    const pw = st.turn, sp = st.step;
+    if (sp === 'orders') {
+      const o = S.ord || (S.ord = { mode: 'order', size: 'M', kind: 'inf' });
+      if (o.from != null) {
+        const ok = o.mode === 'decoy' ? E.decoyTargets(st, pw, o.from).includes(id) : E.orderTargets(st, pw, o.from, o.u || E.orderPool(st, pw, o.from)).includes(id);
+        if (ok) { const a = o.mode === 'decoy' ? { t: 'decoy', from: o.from, to: id, size: o.size, kind: o.kind } : { t: 'order', from: o.from, to: id, u: Object.assign({}, o.u || E.orderPool(st, pw, o.from)) }; o.from = null; o.u = null; commit(pw, a); return true; }
+      }
+      const src = o.mode === 'decoy' ? decoySources(st, pw) : orderSources(st, pw);
+      if (src.includes(id)) { o.from = o.from === id ? null : id; o.u = null; if (o.mode === 'decoy' && o.from != null) { const here = E.unitsAt(st, id).filter(u => u.pw === pw && u.k !== 'aa'), c = {}; for (const u of here) c[E.CAT(u.k)] = (c[E.CAT(u.k)] || 0) + 1; o.kind = Object.keys(c).sort((a, b) => c[b] - c[a])[0] || o.kind; o.size = E.sizeOf(Math.max(2, here.length)); } refresh(); return true; }
+      if (o.from != null) { o.from = null; o.u = null; refresh(); return true; }
+      return false;
+    }
+    if (sp === 'react') {
+      const rx = S.rx, R2 = actorPw(); if (!rx) return false;
+      if (rx.from != null && E.reactDests(st, R2, rx.kind, rx.from).includes(id)) { const a = { t: 'react', kind: rx.kind, from: rx.from, to: id }; if (rx.kind === 'reinforce') a.u = Object.assign({}, rx.u); if (rx.kind === 'scramble') a.n = E.reactUnits(st, R2, 'scramble', rx.from).length; S.rx = null; commit(R2, a); return true; }
+      if (E.reactSources(st, R2, rx.kind).includes(id)) { if (rx.kind === 'dig') { S.rx = null; commit(R2, { t: 'react', kind: 'dig', from: id }); return true; } rx.from = id; rx.u = null; refresh(); return true; }
+      if (rx.from != null) { rx.from = null; refresh(); return true; }
+      return false;
+    }
+    if (sp === 'combat' || sp === 'noncombat') {
+      if (S.sel != null) { const d = dests(st).find(q => q.to === id); if (d) {
+        S.sel = null; S.selU = null;
+        if (d.raid && d.a !== d.raid) { const o = overlay(`<div class="sheet"><h2>Attack or bomb?</h2><p>Your bombers can join the battle for ${esc(E.nodes(st)[id].name)}, or bomb its factory: each bomber that gets past the anti-aircraft guns rolls a die, and ${esc(P()[st.own[id]].name)} loses that much money (up to what the territory is worth).</p><div class="ends"><button class="btn" id="bAtt">Attack</button><button class="btn war" id="bRaid">Bomb the factory</button></div></div>`); o.querySelector('#bAtt').onclick = () => { closeOverlay(o); commit(pw, d.a); }; o.querySelector('#bRaid').onclick = () => { closeOverlay(o); commit(pw, d.raid); }; refresh(); return true; }
+        if (d.type === 'loose') { const nm = E.nodes(st)[id].vc || E.nodes(st)[id].name; confirmSheet('Loose orders', `${nm} wasn't in your sealed orders. Attacking it gives the enemy's codebreakers a level (once this turn). Calling off an attack is always free.`, 'Attack anyway', () => commit(pw, d.a)); refresh(); return true; }
+        commit(pw, d.a); return true; } }
+      if (selectable(st, id)) { if (S.sel === id) { S.sel = null; S.selU = null; } else { S.sel = id; S.selU = defaultSel(st, id); } refresh(); return true; }
+      return false;
+    }
+    if (sp === 'place') { if (S.placeK && E.placeSpots(st, pw, S.placeK).includes(id)) { commit(pw, { t: 'place', at: id, k: S.placeK, n: 1 }); return true; } return false; }
+    return false;
+  }
+  function onHover(id, sx, sy) { if (id === S.hover) { if (id >= 0) moveCard(sx, sy); return; } S.hover = id; if (id >= 0) showCard(id, sx, sy, false); else hideCard(); if (R) R.setState(S.game, viewPowers(), uiFor(S.game)); }
+  let cardT = null;
+  function showCard(id, sx, sy, tapped) {
+    const st = S.game, n = E.nodes(st)[id], c = $('#card'), o = st.own[id];
+    const by = {}; for (const u of E.unitsAt(st, id)) { const g = by[u.pw] || (by[u.pw] = { u: {}, c: {}, d: 0 }); if (u.on != null) g.c[u.k] = (g.c[u.k] || 0) + 1; else { g.u[u.k] = (g.u[u.k] || 0) + 1; if (u.hit) g.d++; } }
+    const groups = Object.keys(by).map(Number).map(pw => `<div class="grp"><span class="own" style="--c:${P()[pw].hex};color:${P()[pw].light}">${esc(P()[pw].short)}</span><div class="units">${unitsHTML(by[pw].u, pw, 30)}</div>${tot(by[pw].c) ? `<div class="mut">Aboard: ${esc(E.desc(by[pw].c))}</div>` : ''}${by[pw].d ? `<div class="warn">${by[pw].d} damaged battleship${by[pw].d > 1 ? 's' : ''}</div>` : ''}</div>`).join('');
+    let kind = n.sea ? 'Sea zone' : `${n.island ? 'Islands' : 'Territory'} · worth ${n.value}`;
+    const extra = [];
+    if (n.vc) extra.push(`<div class="good" style="color:var(--brass2);font-weight:700">★ Victory city: ${esc(n.vc)}</div>`);
+    if (!n.sea && st.fac[id]) extra.push(`<div class="mut">🏭 Factory: up to ${E.placeLimit(st, id)} new units a turn</div>`);
+    if (!n.sea && E.capitalOf(st, st.orig[id]) === id) extra.push(`<div class="mut">Capital of ${esc(P()[st.orig[id]].name)}</div>`);
+    if (n.china) extra.push('<div class="mut">Chinese land: Chinese units stay inside China.</div>');
+    c.innerHTML = `<h4>${esc(n.name)}</h4><div class="mut">${kind}</div>${n.sea ? '' : `<div class="own" style="--c:${P()[o].hex}">${o === st.orig[id] ? 'Held by ' : 'Occupied by '}${esc(P()[o].name)}</div>`}${extra.join('')}${groups || '<div class="mut">No units</div>'}`;
+    c.style.setProperty('--c', n.sea ? '#4f7f8f' : P()[o].hex);
+    c.classList.remove('hidden'); moveCard(sx, sy);
+    clearTimeout(cardT); if (tapped) cardT = setTimeout(hideCard, 4200);
+  }
+  function moveCard(sx, sy) { const c = $('#card'), st = $('#stage').getBoundingClientRect(); const w = c.offsetWidth, h = c.offsetHeight; let x = sx + 16, y = sy + 16; if (x + w > st.width - 6) x = sx - w - 16; if (x < 6) x = 6; if (y + h > st.height - 6) y = sy - h - 16; if (y < 6) y = 6; c.style.left = x + 'px'; c.style.top = y + 'px'; }
+  function hideCard() { $('#card').classList.add('hidden'); }
+
+  // ---------- banners, toasts, sheets ----------
+  function banner(title, sub, col) { const b = $('#banner'); b.innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.setProperty('--c', col || 'var(--brass)'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+  function turnBanner(f) {
+    const st = S.game, p = st.players[st.ctrl[f.pw]], mineNow = mineSeat(p.id);
+    banner(mineNow && (S.mode === 'online' || humansHere(st).length > 1 || true) ? (mineNow ? `Your turn: ${P()[f.pw].name}` : P()[f.pw].name) : P()[f.pw].name, `Round ${f.round} · ${p.name}${mineNow && S.mode === 'local' && humansHere(st).length > 1 ? ' · pass the device' : ''}`, P()[f.pw].hex);
+    if (mineNow) Snd.turn();
+  }
+  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
+  function overlay(html, sticky) {
+    const o = el('div', 'overlay', html); $('#overlayRoot').appendChild(o);
+    o.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeOverlay(o));
+    if (!sticky) o.addEventListener('click', e => { if (e.target === o) closeOverlay(o); });
+    return o;
+  }
+  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
+  function menu() {
+    const st = S.game, mySeats = st ? st.players.filter(p => mineSeat(p.id)) : [], ch = mySeats.length && mySeats[0].choose;
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">Unit chart</button><button id="mCas">${ch ? 'Casualties: I choose' : 'Casualties: cheapest first'}</button><button id="mFast">${S.fastBots ? 'Bots: fast' : 'Bots: normal speed'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
+    o.querySelector('#mCas').onclick = () => { closeOverlay(o); choose = !ch; store.set('if:choose', choose); for (const p of mySeats) commit(p.powers[0], { t: 'pref', seat: p.id, choose }); toast(choose ? 'You choose your own casualties.' : 'Your cheapest units are taken first.'); };
+    o.querySelector('#mFast').onclick = () => { S.fastBots = !S.fastBots; store.set('if:fast', S.fastBots); closeOverlay(o); };
+    o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
+    o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); };
+    o.querySelector('#mLeave').onclick = () => { closeOverlay(o); clearTimeout(S.botT); const on = S.mode === 'online'; if (on) toast('Rejoin from Continue on the start screen.'); else { saveLocal(); Saves.flush(); toast('Saved. Pick it up from Continue.'); } if (S.room) { S.room.stop(); S.room = null; } S.game = null; showTitle(); if (on) { $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); } };
+    o.querySelector('#mEnd').onclick = () => { closeOverlay(o); const on = S.mode === 'online'; confirmSheet(on ? 'Leave this war for good?' : 'End this war?', on ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved war is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) { Saves.forgetRoom(S.room.code); S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); } else Saves.clearLocal(); S.game = null; showTitle(); }); };
+  }
+  function confirmSheet(title, text, yes, fn) { const c = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn ghost" data-close>Not now</button><button class="btn war" id="yes">${esc(yes)}</button></div></div>`); c.querySelector('#yes').onclick = () => { closeOverlay(c); fn(); }; }
+  function gameOver() {
+    const st = S.game; if (!st) return; report(st);
+    const mine = humansHere(st).map(p => p.team), solo = new Set(mine).size === 1;
+    const won = solo && mine[0] === st.winner;
+    const title = solo ? (won ? 'Victory!' : 'Defeat') : st.winner === 'axis' ? 'The Axis wins' : 'The Allies win';
+    if (won || !solo) Snd.win(); else Snd.lose();
+    const T = E.TH.byId[st.th];
+    const rows = st.players.map(p => { const per = Bots.PERSONAS[p.persona]; const pws = p.powers; return `<div class="who" style="--c:${P()[pws[0]].hex}">${dotsOf(st.th, pws)}<div><b>${esc(p.name)}</b> · ${esc(roleName(st.th, pws))}${p.team === st.winner ? ' · <b>won</b>' : ''}<br><small>${pws.reduce((s, pw) => s + E.board(st.th).vcs.filter(x => st.own[x] === pw).length, 0)} victory cities · income ${pws.reduce((s, pw) => s + E.incomeOf(st, pw).total, 0)} · ${pws.reduce((s, pw) => s + st.kills[pw], 0)} enemy units destroyed · ${pws.reduce((s, pw) => s + st.lost[pw], 0)} lost${p.bot && per ? `<br>A bot: <b>${esc(p.name)}, ${esc(per.name)}</b>. ${esc(per.blurb)}` : ''}</small></div></div>`; }).join('');
+    const wc = (T.powers.find(q => q.team === st.winner) || T.powers[0]).hex;
+    const o = overlay(`<div class="sheet over${solo ? (won ? ' won' : ' lost') : ''}" style="--c:${wc}"><h2>${esc(title)}</h2><p>${esc(st.reason)} ${esc(T.name)}, round ${st.round}. The Axis held ${E.vcCount(st, 'axis')} of the ${E.board(st.th).vcs.length} victory cities.</p>${st.players.some(p => p.bot) ? '<h3>Who you fought</h3>' : '<h3>The commanders</h3>'}${rows}<div class="ends" id="goEnds"></div></div>`);
+    const ends = o.querySelector('#goEnds'), add = (t, fn, go) => ends.appendChild(btn(t, go ? 'go' : 'ghost', fn));
+    add('Look at the map', () => closeOverlay(o));
+    if (S.mode === 'local') { Saves.clearLocal(); add('Back to the start', () => { closeOverlay(); S.game = null; showTitle(); }); add('Rematch', () => { closeOverlay(); S.th = st.th; startLocal((S.lastPlayers || st.players).map(p => ({ name: p.name, bot: p.bot, choose: p.choose }))); }, true); }
+    else {
+      if (isHost()) add('New war in this room', () => { closeOverlay(); S.room.edit(d => { d.status = 'lobby'; d.game = null; d.seats = st.players.map((p, i) => ({ cid: p.cid || 'bot-' + i, name: p.name, bot: p.bot, choose: p.choose })); }); }, true);
+      add('Leave room', () => { closeOverlay(); Saves.forgetRoom(S.room.code); S.room.stop(); S.room = null; S.game = null; showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); });
+    }
+  }
+  function report(st) {
+    if (S.reported) return; S.reported = true;
+    const score = p => p.powers.reduce((s, pw) => s + E.board(st.th).vcs.filter(x => st.own[x] === pw).length, 0);
+    const order = st.players.slice().sort((a, b) => (b.team === st.winner) - (a.team === st.winner) || score(b) - score(a));
+    const firstHuman = st.players.find(q => !q.bot);
+    const detail = { type: 'arcade:result', v: 1, game: GAME_ID, matchId: (S.room ? S.room.code : 'local') + '-' + st.gid, mode: S.mode === 'online' ? 'online' : humansHere(st).length > 1 ? 'pass' : 'bots', rounds: st.round,
+      players: order.map(p => ({ name: p.name, cid: S.mode === 'online' ? (p.bot ? null : p.cid) : (p.bot ? null : (firstHuman && p.id === firstHuman.id ? ME : null)), bot: p.bot, local: S.mode === 'local' ? !p.bot : p.cid === ME, place: p.team === st.winner ? 1 : 2, won: p.team === st.winner, score: score(p) })) };
+    try { if (window.parent !== window) window.parent.postMessage(detail, '*'); } catch (e) { /* not framed */ }
+    window.dispatchEvent(new CustomEvent('arcade:result', { detail }));
+  }
+  function unitKey() {
+    const th = S.game ? S.game.th : S.th;
+    const r = k => `<tr><td><img alt="" src="${icon(k, 0, 60, th)}"></td><td><b>${esc(K[k].name)}</b><br><small>${esc(K[k].note || '')}</small></td><td>$${K[k].cost}</td><td>${K[k].att}</td><td>${K[k].def}</td><td>${K[k].mv}</td></tr>`;
+    overlay(`<div class="sheet"><h2>Unit chart</h2><p>Every unit rolls one die a round: it hits on its attack number or less when attacking, its defence number or less when defending.</p><table><tr><th></th><th>Unit</th><th>Cost</th><th>Att</th><th>Def</th><th>Move</th></tr>${KINDS.map(r).join('')}</table>
+      <h3>On the map</h3><ul><li>A gold ring under a stack: yours. A dashed gold ring: it can still move.</li><li>Gold places: where the selected units can go. Red: an attack. Orange: empty enemy land to take.</li><li>★ on a flag: a victory city. Smoke over a city: it is occupied.</li></ul><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+  }
+  // How to play: the three newer options, explained from the theater's own data
+  function newRules(T, vo, th) {
+    const Pw = T.powers, b = E.board(th); let h = '';
+    if (T.signals) {
+      const st0 = T.signals.start || {};
+      h += `<h3 id="r-signals">Signals: orders and codebreaking ${vo.signals ? '(on)' : '(option, off in this game)'}</h3><ul>
+        <li><b>Orders:</b> at the start of your combat move you write your orders on the map: for each attack, a group from where it stands to its target. Add <b>decoys</b> to mislead (the first is free, each more costs ${E.DECOY_COST}). Then seal them.</li>
+        <li><b>The intercept:</b> the defender (the enemy power with most at stake) reads a telegram decoded to its codebreaking level. <b>0:</b> the region and roughly how many attacks. <b>1:</b> + where the attacks start. <b>2:</b> + every target except the main blow's, which is listed first and blacked out (█████). <b>3:</b> every target and its size (small, medium, large); decoys look real. <b>4:</b> + the kind of troops (armour, infantry, air, fleet); decoys are flagged "suspect" (and now and then a small real attack too). <b>5:</b> everything, decoys exposed.</li>
+        <li><b>The reaction</b> (small): before the battles the defender may <b>reinforce</b> (units from up to 2 of its territories step into a neighbouring territory of its side), <b>scramble</b> fighters into its own land within 2, <b>dig in</b> (one territory: +1 defence in the first round of a battle there) and <b>pull back</b> (everything in one territory steps back into a neighbour).</li>
+        <li><b>Then the attack:</b> you make your combat moves as usual. Calling an attack off is free. Attacking a target that wasn't in your orders costs a level of code security: the enemy's codebreakers gain a level (once a turn).</li>
+        <li><b>Codebreaking points</b> (3 points make a level, up to 5): <b>1</b> for winning a battle in which the enemy lost a tank, bomber, carrier or battleship, or whenever the enemy retreats from a battle; <b>2</b> for taking a victory city; <b>3</b> for taking a city with an enemy factory (its codebooks); <b>1</b> a turn while you have a <b>codebreakers' hut</b> (buy, $${E.XCOST.hut}, one a side, at your capital; lost if the capital falls).</li>
+        <li><b>A new cipher</b> (buy, $${E.XCOST.cipher}): the enemy's level against you drops by 2.</li>
+        <li><b>Head starts:</b> ${Pw.map(p => `${esc(p.name)} ${st0[p.key] || 0}`).join(', ')}. The cipher wheels by each power in the top bar show the levels now.</li></ul>`;
+    }
+    if (T.events) {
+      const len = vo.length === 'short' ? E.vic(th, vo).shortRounds : null, a = len ? Math.ceil(len / 3) : T.events.eras[0], z = len ? Math.ceil(2 * len / 3) : T.events.eras[1];
+      h += `<h3 id="r-events">Event cards ${vo.events ? '(on)' : '(option, off in this game)'}</h3><ul><li>At the start of each round one card from real history is drawn face up and takes effect at once; a card marked <b>keep</b> waits until its power plays it at the start of one of its turns (in the buy step). Effects last for the round.</li>
+        <li><b>Three decks, in order:</b> ${[1, 2, 3].map(k => { const cs = T.events.cards.filter(c => c.deck === k); return `<b>deck ${ROMAN[k]}</b> (${esc(T.events.decks[k - 1].name)}; ${k === 1 ? `rounds 1-${a}` : k === 2 ? `rounds ${a + 1}-${z}` : `round ${z + 1} on`}): ${cs.filter(c => c.side === 'axis').length} Axis cards, ${cs.filter(c => c.side === 'allies').length} Allied`; }).join('; ')}. ${len ? `A short war of ${len} rounds uses its thirds.` : 'A war to the finish uses these eras.'} The top bar shows the deck in play; tap it to see this round's card.</li></ul>`;
+    }
+    if (T.weather) {
+      const W = T.weather;
+      h += `<h3 id="r-weather">Weather ${vo.weather ? '(on)' : '(option, off in this game)'}</h3><ul><li>Each round a weather card is drawn for the season (round 1 is ${esc(W.seasons[W.start || 0])}; the seasons turn each round). Some rounds are clear.</li>
+        <li>Weather hits a <b>region</b> for the round: <b>no unit may move out of it, and planes may not fly into, out of or through it.</b> Units may still move into it (and stop there), and units in it fight normally if attacked. Attackers caught in it can't retreat out.</li>
+        <li>On the map: snow, rain or a storm falls over the region. Regions here: ${Object.keys(W.regions).map(esc).join(', ')}.</li></ul>`;
+    }
+    return h;
+  }
+  function rules(focus) {
+    const th = S.game ? S.game.th : S.th, T = E.TH.byId[th], len = S.game ? S.game.opts.length : opts.length, vo = S.game ? S.game.opts : opts;
+    const o = overlay(`<div class="sheet"><h2>How to play</h2>
+      <p><b>${esc(T.name)}.</b> ${esc(T.blurb)}</p>
+      <h3>Winning</h3><p>${victoryText(T, len, vo)}</p>
+      <h3>A turn</h3><ul><li><b>Buy</b> units with your treasury. They arrive at the end of the turn.</li><li><b>Combat move:</b> move into enemy territory or sea zones with enemy ships. Moving into <b>empty</b> enemy land takes it at once; tanks can drive through empty enemy land and keep going.</li><li><b>Battles</b> are fought in rounds of dice (see below).</li><li><b>Non-combat move:</b> move units that didn't fight into friendly land, and <b>land your planes</b> in land you held all turn (or 2 fighters on a carrier). Planes left with nowhere to land are lost.</li><li><b>Place</b> new units at your factories (as many a turn as the territory is worth); ships go in a sea zone next to a coastal factory.</li><li><b>Collect income:</b> the value of every territory you hold${T.extras.length ? ', plus ' + T.extras.map(x => x.name).join(', ').toLowerCase() : ''}. A power whose capital is taken collects nothing and its treasury goes to the captor.</li></ul>
+      <h3>Battles</h3><ul><li>Each round, every attacking unit rolls one die and hits on its attack number or less; every defender hits on its defence number or less. Both sides fire at once.</li><li>Each hit removes one unit, chosen by the side that loses it: <b>cheapest first</b> by default, or choose yourself (menu). A battleship takes 2 hits; it is repaired at the end of its turn.</li><li>After each round the attacker may <b>retreat</b> to where the units came from (troops that landed from the sea can't).</li><li>Anti-aircraft guns fire once at up to 3 attacking planes each, hitting on a 1. Submarines fire first unless the enemy has a destroyer, can't hit planes, and can only be hit by planes when a destroyer is with them.</li><li>Cruisers and battleships bombard the shore once when troops land from their sea zone.</li><li>Land is only taken by land units. Planes alone can't take it.</li></ul>
+      <h3>Transports</h3><ul><li>A transport carries 2 land units (at most one that isn't infantry). Troops board by moving from the shore into its sea zone; the transport sails; troops land by moving from the sea zone onto a shore.</li><li>Clear enemy warships out of a sea zone before landing troops from it. Transports can't fight: left alone with enemy warships, they are sunk.</li></ul>
+      ${T.extras.length ? `<h3>Special rules</h3><ul>${T.extras.map(x => `<li><b>${esc(x.name)}${x.opt ? ' (optional)' : ''}:</b> ${esc(x.text)}</li>`).join('')}${T.powers.filter(p => p.stay).map(p => `<li><b>${esc(p.name)}</b> buys only ${p.buys.map(k => K[k].many).join(' and ')}, places them in any Chinese land it holds (2 a territory) and never leaves China.</li>`).join('')}</ul>` : ''}
+      ${newRules(T, vo, th)}
+      <h3>Fair bots</h3><p>Everyone sees the whole board. Bots never see the dice to come or the order of the event deck; their "what if" battles use their own private dice. With Signals on, a bot never sees the other side's sealed orders: it knows only its own intercept, decoded to its level. The tests check that shuffling everything a bot shouldn't know doesn't change its move. Each bot has a secret personality, revealed when the war ends.</p>
+      <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    if (focus) { const h = o.querySelector('#r-' + focus); if (h) setTimeout(() => h.scrollIntoView({ block: 'start' }), 30); }
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.querySelector('.overlay')) { const os = document.querySelectorAll('.overlay'); closeOverlay(os[os.length - 1]); } else if (S.sel != null) { clearSel(); refresh(); } } });
+  window.__if = { S, E, ME, commit, refresh, onTap, get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw };
+})();

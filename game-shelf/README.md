@@ -1,0 +1,67 @@
+# Game Shelf
+
+One site for all the family board games, with a shared score pad (leaderboards). Every game plays against bots, on
+one device passed around, or online with a room code.
+
+| Game | Folder | What it is |
+|---|---|---|
+| Midnight Manor | `games/midnight-manor` | Build a haunted mansion door by door, find the right chest, get the gold out |
+| Rust Runners | `games/rust-runners` | Three rigs, a desert highway, a storm behind you: ram, shoot, reach Haven |
+| Strata Strike | `games/strata-strike` | Subs, hovercraft, choppers and satellites on four layers; knock out every HQ |
+| Signal and Noise | `games/signal-noise` | Two machines fight over a city; each night you secretly choose who to serve |
+| Silent Deep | `games/silent-deep` | Verne's brass Nautilus vs an alien fleet that hears the sea only through a buoy grid; simultaneous secret orders, salvo calls ("B7!"), one-ping rule, surprise turns, a secret objective card, and monsters whose ripples look just like the sub's; online with a referee device and sealed orders |
+| Breach Line | `games/breach-line` | Our reverse Castle Panic with giant mechs: bugs crawl out of an ocean rift ring by ring; colour-and-ring hit cards, three mechs that move, brawl, block, level up and gear up; bosses that grow with the swarm; raids into the hive cavern against a three-phase Hive Mother; co-op 1-4 vs the Hive bot (Easy/Normal/Hard), or play the Hive vs defender bots, or online with a human Hive |
+| Outlaw Trail (prototype) | `games/outlaw-trail` | Web prototype of the FTL-style outlaw game headed for Unity/Steam: gang of 3+, scouting, real-time-with-pause heists and getaways, gear, skills, job sizes; 1-v-1 online with a human Marshal |
+| Chasing Jesse James | `games/jesse-james` | Our hidden-movement chase (the Scotland Yard idea, Old West): Jesse vs a posse of 2 to 5 lawmen on 200 stops of the Missouri-Kansas border, on foot, horse, stagecoach, train and riverboat, bank robberies with a posse reward, "recognized" errands, sealed travel log checked at the end, fog-honest bots with secret personalities |
+| Iron Fronts | `games/iron-fronts` | Our Axis & Allies-style world war, first two theaters (Eastern Front 1941, Pacific 1941): buy, move, battle dice with casualty choice, transports and landings, carriers, strategic bombing, short or to-the-finish wars, fog-honest bots with secret personalities |
+| Last Stand: 1999 | `games/last-stand` | America invaded from the Pacific, Mexico and the Atlantic (the 1986 Fortress America remake): laser towers, secret partisan cards, supply lines, ten rounds, fog-honest bots with secret personalities |
+| Rebels & Redcoats | `games/rebels-redcoats` | The whole War of Independence on a 3D relief map: stacked armies, the Royal Navy, skirmish cards and dice battles (a Skirmish-style strategy game) |
+| Spirit of '76 | `games/spirit-76` | Hex battles of the American Revolution: a 10-battle campaign (Lexington to Yorktown) where wins carry rewards forward, vs a bot, on one device or online |
+| Iron Veil | `games/iron-veil` | Hidden-rank flag capture for 2 or 4 (2 vs 2 teams), with crawling bombs, powers, short memory, fog-honest bots, and fill-the-rest setup |
+| Legions of Rome | `games/legions-of-rome` | The 1984 Roman civil war for 2 to 6: legions, galleys, cities, treaties with a harsh price for treachery, weather, and eight bot personalities |
+| Sky Aces | `games/sky-aces` | Biplane dogfights over the trenches: fly, face, and get on their tail (the Dog Fight remake) |
+
+## Put it online (about 10 minutes)
+Step by step, with what to click: **`SETUP-ONLINE.md`**. In short:
+1. **Supabase.** Create a free project. In **SQL Editor**, run `supabase/schema.sql`. It makes the online rooms
+   (`arcade_rooms`, with functions to read, write and list open rooms) and the score pad (`arcade_results`). The names
+   don't clash with Pet World's, so you can reuse that project. Running it again is safe, and is how you add the
+   open games list to a project set up earlier. Copy the Project URL and the anon public key into **`config.js`**
+   (the one at the top of this folder: every game reads it).
+2. **Hosting.** Put this folder in a GitHub repo and import it on Vercel as a static site (framework "Other", no build
+   step, output directory `.`).
+3. Open the site, pick a game, and choose **Online** to get a room code.
+
+Without step 1 everything still works, except that online rooms only connect tabs in one browser and the score pad
+only keeps this device's games.
+
+## Open games (lobbies)
+- A new room is listed for everyone while it waits for players. The shelf pins them on its **Open games** board, and
+  each game shows its own under **Online**, with a Join button. Codes and invite links still work too.
+- Untick "List rooms I create here so anyone can join" (in any game's Online tab) to keep your rooms private. That
+  setting is shared by every game on this device.
+- A room leaves the list when its game starts, or after 15 quiet minutes (the host's screen keeps it fresh while it
+  waits). Only names and seat counts are listed.
+- The parts: `net.js` (`GameNet.listRooms`), `lobby.js` in each game, and the `arcade_room_list` function in the schema.
+
+## The score pad
+- When a game ends inside the shelf, it posts an `arcade:result` message and the shelf writes it down. A game opened
+  on its own (an invite link) saves through `arcade-report.js` instead.
+- Each device writes only the people who played on it, and a repeat of the same match is ignored, so an online game
+  played on three phones counts each person once.
+- Wins show as pencil tallies. Filter by game, and choose whether games against bots count.
+- Your name and picture (`arcade:profile`) and your device id (`arcade:cid`) carry across every game.
+
+## Add a game
+1. Build it as a standalone folder that follows the contract in `GAME-CONTRACT.md`.
+2. Run `sh tools/add-game.sh <path-to-game> <game-id> <room-prefix>`. It copies the game into `games/<id>/`, points
+   its `config.js` at the shelf's settings, and adds the score pad script.
+3. Add a cover at `covers/<id>.jpg` (3:4, about 480×640; a screenshot of play works well).
+4. Add one entry to `games.js`, with the same `prefix` you gave `add-game.sh` (it ties open rooms to their game). New games show a "New" ribbon for two weeks and sit at the front of the shelf.
+
+## Pet World
+Each game folder has a `PET-WORLD.md` explaining how to put it in Pet World's 🎲 Game Room. The shelf itself could
+become Pet World's Arcade later. Its score pad would then read from Pet World's own results instead.
+
+## Design
+See `DESIGN.md`. Each game also has its own design plan in its folder.

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2e2a2b">
+<title>Rust Runners</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9B%BB%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Race your three rigs down a desert highway, ram and blast your rivals, and outrun the storm to Haven. 2 to 4 players.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a dusty, sunburnt highway at the end of the day; loud where it matters, plain everywhere else.
+   IDEA: the dashboard and road signs of a beat-up rig.
+   PICTURE: the highway itself, with the storm wall chewing the bottom of the screen.
+   COLOUR and TYPE: mesa sunset, dune, blacktop, storm indigo, turquoise inlay, bleached bone; Bungee + Barlow Semi Condensed.
+   LAYOUT: road up the middle, dash along the bottom, main button under the right thumb. */
+:root{
+  --sunset:#e8742a; --sunset2:#ffb06a; --dune:#d9a465; --top:#2e2a2b; --top2:#3a3436; --storm:#3b3a6b; --tq:#2fb8ac; --bone:#f2e6cf; --muted:#c9b79a; --red:#ff4d3d;
+  --sign:'Bungee',Impact,'Arial Black',sans-serif; --body:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif;
+  --sab:env(safe-area-inset-bottom,0px); --sat:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--top);color:var(--bone);font:600 16px/1.35 var(--body);overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--tq);outline-offset:2px}
+.hidden{display:none!important}
+
+/* riveted metal plate */
+.plate{position:relative;background:linear-gradient(170deg,#4a4144,#2f2a2c 60%,#2a2526);border-radius:6px 18px 6px 18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.35),0 14px 40px rgba(0,0,0,.45)}
+.plate::before,.plate::after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8cbb4,#6b5e50);top:9px;left:9px;box-shadow:calc(100cqw - 25px) 0 0 #8a7c6a}
+.plate::after{top:auto;bottom:9px}
+.plate{container-type:inline-size}
+
+.btn{border:0;border-radius:10px;padding:12px 18px;font:700 17px var(--body);background:var(--top2);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(242,230,207,.18);transition:transform .1s,filter .1s}
+.btn:hover{filter:brightness(1.12)} .btn:active{transform:translateY(1px)}
+.btn.go{background:linear-gradient(180deg,#ff9a4a,var(--sunset) 55%,#b9531a);color:#2a1408;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px #7a3410,0 8px 20px rgba(232,116,42,.35)}
+.btn.tq{background:linear-gradient(180deg,#5ad6cb,var(--tq) 60%,#1d8178);color:#0e2b28;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px #135a54}
+.btn.ghost{background:transparent}
+.btn.small{padding:8px 12px;font-size:15px}
+.btn:disabled{opacity:.35;pointer-events:none}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;overflow-y:auto}
+#titleCanvas{position:fixed;inset:0;width:100%;height:100%}
+.titleWrap{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;padding:calc(22px + var(--sat)) 16px 28px}
+.logo{font-family:var(--sign);font-size:clamp(46px,12vw,96px);line-height:.86;text-align:center;color:var(--bone);margin:6px 0 10px;transform:rotate(-3deg);
+  text-shadow:0 2px 0 #b9531a,0 4px 0 #8a3a12,0 6px 0 #5a240a,0 10px 24px rgba(0,0,0,.6)}
+.logo span{display:block;color:var(--sunset2)}
+.lede{font-size:18px;color:var(--bone);text-align:center;margin:0 0 18px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#setup{width:min(500px,100%);padding:22px 20px 18px}
+#setup h2{font-family:var(--sign);font-weight:400;font-size:20px;margin:0 0 10px;color:var(--sunset2)}
+.field{width:100%;background:#1e1a1b;border:1px solid rgba(242,230,207,.2);color:var(--bone);border-radius:10px;padding:12px 14px;font:700 17px var(--body)}
+.pets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 16px}
+.pet{border:0;border-radius:12px;background:#1e1a1b;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;box-shadow:0 0 0 1px rgba(242,230,207,.12)}
+.pet img{width:54px;height:54px}
+.pet.on{box-shadow:0 0 0 3px var(--c),0 0 18px color-mix(in srgb,var(--c) 45%,transparent)}
+.pet.taken{opacity:.25;pointer-events:none}
+.tabs{display:flex;background:#1e1a1b;border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:10px 4px;font-size:16px}
+.tabs button[aria-selected=true]{background:var(--bone);color:var(--top)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seats{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.seat{display:flex;align-items:center;gap:10px;background:#1e1a1b;border-radius:12px;padding:6px 10px;border-left:6px solid var(--c,#555)}
+.seat img{width:40px;height:40px}
+.seat .nm{flex:1;min-width:0}
+.seat input{width:100%;background:transparent;border:0;border-bottom:1px dashed rgba(242,230,207,.3);color:var(--bone);font:700 17px var(--body)}
+.seat .tag{font-size:13px;color:var(--muted)}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper b{font-family:var(--sign);font-weight:400;font-size:28px;min-width:28px;text-align:center}
+.code{font-family:var(--sign);font-size:44px;letter-spacing:.12em;text-align:center;color:var(--sunset2);margin:2px 0 6px}
+.note{font-size:14px;color:var(--muted);text-align:center;margin-top:12px}
+.note b{color:var(--tq)}
+
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#game > *{min-width:0}
+#topbar{display:flex;gap:8px;align-items:center;padding:calc(6px + var(--sat)) 8px 6px;background:var(--top);box-shadow:0 2px 0 #1e1a1b;z-index:2}
+#drivers{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
+#drivers::-webkit-scrollbar{display:none}
+.drv{flex:none;display:flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:99px;background:#1e1a1b;border:2px solid transparent;font-size:15px}
+.drv img{width:30px;height:30px}
+.drv.turn{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,#1e1a1b)}
+.drv.out{opacity:.4}
+.rigs{display:flex;gap:2px;font-size:11px}
+.rigs i{width:9px;height:14px;border-radius:2px;background:var(--c);display:block}
+.rigs i.w{background:#6b5e50}.rigs i.g{background:transparent;border:1px dashed #6b5e50}
+.drv .dr{font-size:12px;color:var(--tq)}
+.icon{width:40px;height:40px;border:0;border-radius:10px;background:#1e1a1b;display:grid;place-items:center;font-size:18px}
+#stage{position:relative;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#banner{position:absolute;left:50%;top:14px;transform:translateX(-50%) rotate(-2deg);font-family:var(--sign);font-size:22px;padding:8px 18px 6px;background:var(--c,#e8742a);color:#1e1a1b;border-radius:6px;box-shadow:0 6px 0 rgba(0,0,0,.35);opacity:0;pointer-events:none;white-space:nowrap}
+#banner.show{animation:sign 1.8s ease both}
+@keyframes sign{0%{opacity:0;transform:translateX(-50%) translateY(-40px) rotate(-8deg)}15%{opacity:1;transform:translateX(-50%) rotate(-2deg)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-10px) rotate(-2deg)}}
+#toasts{position:absolute;left:10px;right:44px;bottom:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+.toast{background:rgba(30,26,27,.92);border-left:5px solid var(--sunset);padding:8px 12px;border-radius:4px 10px 10px 4px;font-size:16px;animation:tin .3s ease both;max-width:100%}
+@keyframes tin{from{opacity:0;transform:translateX(-14px)}}
+#side{display:none}
+#dock{background:linear-gradient(180deg,#3a3436,#2a2526);box-shadow:0 -2px 0 #1e1a1b;padding:10px 10px calc(10px + var(--sab));z-index:2}
+#dockRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dockRow #hint{order:-1;flex:1 1 100%;min-height:22px}
+#dockRow #dice{flex:1;min-width:0}
+#dice{display:flex;gap:8px;align-items:center}
+.die{width:50px;height:50px;border:0;border-radius:11px;background:linear-gradient(160deg,#ffe2b8,#f0b878);color:#3a1a08;font-family:var(--sign);font-size:26px;display:grid;place-items:center;position:relative;
+  box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 4px 0 #8a4a18,0 6px 10px rgba(0,0,0,.4);transition:transform .15s}
+.die.road{background:linear-gradient(160deg,#4a4346,#1e1a1b);color:var(--tq);box-shadow:inset 0 -4px 0 rgba(0,0,0,.3),0 4px 0 #111,0 6px 10px rgba(0,0,0,.4)}
+.die.sel{transform:translateY(-6px);box-shadow:0 0 0 3px var(--sunset),0 8px 0 #8a4a18,0 12px 18px rgba(232,116,42,.45)}
+.die.used{opacity:.3;transform:scale(.88)}
+.die.tumble{animation:tumble .85s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes tumble{0%{transform:translateY(-60px) rotate(-200deg) scale(.6);opacity:0}60%{transform:translateY(4px) rotate(20deg) scale(1.05);opacity:1}100%{transform:none}}
+.die small{position:absolute;bottom:-16px;font:700 11px var(--body);color:var(--muted);white-space:nowrap}
+/* pip dice */
+.die{grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;gap:1px}
+.die i{width:9px;height:9px;border-radius:50%;background:#3a1a08;align-self:center;justify-self:center;opacity:0;box-shadow:inset 0 1px 1px rgba(0,0,0,.4)}
+.die i.on{opacity:1}
+.die.road i{background:var(--tq);box-shadow:0 0 6px rgba(47,184,172,.6)}
+.who{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);margin-right:2px}
+.who img{width:28px;height:28px}
+#rollTray{container-type:normal;position:absolute;left:50%;top:38%;width:max-content;max-width:calc(100% - 20px);white-space:nowrap;transform:translate(-50%,-50%);z-index:3;padding:14px 22px 18px;text-align:center;pointer-events:none;opacity:0}
+#rollTray.show{animation:trayIn 1.5s ease both}
+@keyframes trayIn{0%{opacity:0;transform:translate(-50%,-30%) scale(.9)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,40%) scale(.6)}}
+#rollTray .t{font-family:var(--sign);font-size:18px;margin-bottom:10px;color:var(--c,#f2e6cf)}
+#rollTray .row{gap:12px;justify-content:center;flex-wrap:nowrap}
+#rollTray .die{width:64px;height:64px;padding:10px}
+#rollTray .die i{width:12px;height:12px}
+#rollTray .plus{font-family:var(--sign);font-size:22px;color:var(--muted)}
+@media (max-width:520px){#dice{gap:6px}#dice .die{width:44px;height:44px;padding:7px}#dice .die i{width:8px;height:8px}.who span{display:none}#mainBtn{min-width:0;font-size:18px;padding:12px}}
+#zoomBtns{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+#zoomBtns button{width:40px;height:40px;border:0;border-radius:10px;background:rgba(30,26,27,.85);font:700 22px var(--body);box-shadow:0 0 0 1px rgba(242,230,207,.15)}
+#hint{flex:1;min-width:0;font-size:16px;color:var(--muted)}
+#hint b{color:var(--bone)}
+.stormWarn{display:inline-block;color:#ffb3a6;font-weight:800;margin-bottom:3px}
+.stormWarn b{color:#fff}
+#tools{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#mainBtn{min-width:112px;font-family:var(--sign);font-weight:400;font-size:20px;padding:12px 16px}
+@media (min-width: 980px){
+  #game{grid-template-columns:minmax(0,1fr) 300px}
+  #topbar{grid-column:1/3}
+  #side{display:flex;flex-direction:column;grid-column:2;grid-row:2/4;background:#262122;box-shadow:-2px 0 0 #1e1a1b;overflow:hidden}
+  #side h3{font-family:var(--sign);font-weight:400;font-size:16px;color:var(--sunset2);margin:14px 14px 8px}
+  #log{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:4px}
+  #log div{font-size:15px;padding:6px 8px;border-radius:6px;border-left:4px solid var(--c,transparent);background:rgba(255,255,255,.03)}
+}
+
+/* sheets */
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(20,14,12,.55);backdrop-filter:blur(3px);animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(420px,calc(100% - 24px));padding:22px 20px 18px;max-height:86vh;overflow-y:auto;animation:pop .28s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop{from{transform:translateY(24px) scale(.94);opacity:0}}
+.sheet h2{font-family:var(--sign);font-weight:400;font-size:24px;margin:0 0 6px;color:var(--sunset2)}
+.sheet p{margin:0 0 14px;color:var(--muted);font-size:17px}
+.choices{display:flex;flex-direction:column;gap:8px}
+.choice{display:flex;align-items:center;gap:10px;text-align:left;border:0;border-radius:10px;padding:12px;background:#1e1a1b;font-size:17px;border-left:6px solid var(--c,#555)}
+.choice small{display:block;color:var(--muted);font-size:14px}
+.ramDice{display:flex;justify-content:center;gap:24px;margin:8px 0 6px}
+.ramDice div{text-align:center}
+.ramDice .die{margin:0 auto 6px}
+.big{font-family:var(--sign);font-size:30px;text-align:center;color:var(--bone)}
+.rules h3{font-family:var(--sign);font-weight:400;color:var(--sunset2);font-size:17px;margin:16px 0 6px}
+.rules ul{margin:0;padding-left:20px;line-height:1.45}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+
+/* iPhone Safari: size to the area it really draws (set by the script below the styles) */
+#game{bottom:auto;height:100vh;height:var(--appH,100dvh)}
+
+/* simultaneous turns: ready marks, the reveal, the hand-over curtain */
+.rigs i.m{opacity:.45}
+.drv .rd{font:800 13px/1 var(--ui,sans-serif);color:var(--muted);min-width:14px;text-align:center}
+.drv .rd.on{color:#7be0a0}
+#hint .when{display:block;font-size:13px;color:var(--muted);opacity:.85}
+#mainBtn.done{background:#3a5a44;color:#cfe9d4;box-shadow:none}
+.btn.small.on{outline:3px solid var(--sunset,#e8742a)}
+#rollTray .picks{display:grid;gap:8px;justify-items:start}
+#rollTray .pk{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:99px;background:color-mix(in srgb,var(--c) 22%,#1e1a1b)}
+#rollTray .pk img{width:34px;height:34px}
+#rollTray .pk .nm{min-width:64px;text-align:left;font-weight:800;color:var(--c)}
+#rollTray .pk .die{width:40px;height:40px;padding:6px}
+#rollTray .pk .die i{width:7px;height:7px}
+#rollTray .pk .what{font-family:var(--sign);font-size:15px}
+#rollTray.show{animation-duration:1.7s}
+.ramDice{flex-wrap:wrap}
+.ramDice small{display:block;color:var(--muted);font-size:12px}
+.ramDice .die{display:grid;place-items:center;font:400 24px Bungee,Impact,sans-serif;border:3px solid var(--c)}
+.ramDice .die.lost{opacity:.45}
+/* the step-by-step reveal (in the dash) and the "my rigs" strip (Nov 28, 2026) */
+#dock{position:relative}
+#seqBar{position:absolute;inset:0;z-index:3;display:flex;align-items:center;gap:14px;padding:8px 12px calc(8px + var(--sab));background:linear-gradient(180deg,#3a3436,#2a2526);border-top:4px solid var(--c,#e8742a);animation:fade .15s}
+#seqBar .who{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+#seqBar .who img{width:44px;height:44px;flex:none}
+#seqBar .nm{font-family:var(--sign);font-size:18px;color:var(--c);white-space:nowrap}
+#seqBar .nm small{font:700 12px var(--body);color:var(--muted)}
+#seqBar .what{font-size:16px;color:var(--bone);line-height:1.2}
+#seqBar .what .dr{color:#ffb3a6}
+#seqBar .dice{display:flex;gap:8px;align-items:center;flex:none}
+#seqBar .dice .die{width:46px;height:46px;padding:7px}
+#seqBar .dice .die i{width:8px;height:8px}
+#seqBar .plus{font-family:var(--sign);color:var(--muted)}
+#seqBar .ctl{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+#seqBar .ctl small{font-size:12px;color:var(--muted);white-space:nowrap}
+#seqBar .ctl .btn{min-height:40px;min-width:76px}
+#myRigs{position:absolute;left:58px;top:10px;z-index:2;display:flex;flex-direction:column;gap:6px}
+#myRigs .rig{display:flex;align-items:center;gap:6px;width:150px;min-height:44px;padding:3px 8px 3px 3px;border:0;border-left:5px solid var(--c);border-radius:8px 12px 12px 8px;background:rgba(30,26,27,.86);color:var(--bone);text-align:left;position:relative;box-shadow:0 0 0 1px rgba(242,230,207,.12)}
+#myRigs .rig img{width:34px;height:34px;flex:none}
+#myRigs .rig .sz{position:absolute;left:26px;top:24px;font:400 12px Bungee,Impact,sans-serif;background:var(--c);color:#1e1a1b;border-radius:6px;padding:0 4px;line-height:16px}
+#myRigs .rig .tx{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+#myRigs .rig .tx b{font-size:15px}
+#myRigs .rig .tx small{font-size:12px;color:var(--muted);white-space:nowrap}
+#myRigs .rig.r .tx small{color:#f2e6cf}
+#myRigs .rig.m{opacity:.8}
+#myRigs .rig.m .tx small{color:#7be0a0}
+#myRigs .rig.w{filter:saturate(.35)}
+#myRigs .rig.w .tx small{color:#ffb3a6}
+#myRigs .rig.g{opacity:.4}
+#myRigs .rig.on{box-shadow:0 0 0 3px var(--sunset,#e8742a)}
+#myRigs .rig .ph{display:none}
+@media (max-width:619px){
+  #myRigs{left:56px;top:10px;gap:6px}
+  #myRigs .rig{width:44px;min-height:52px;flex-direction:column;justify-content:center;gap:1px;padding:3px 2px;border-left:0;border-top:4px solid var(--c);border-radius:10px}
+  #myRigs .rig img{width:26px;height:26px}
+  #myRigs .rig .sz{left:auto;right:1px;top:3px;font-size:10px;line-height:13px;padding:0 3px}
+  #myRigs .rig .tx{display:none}
+  #myRigs .rig .ph{display:flex;align-items:center;gap:2px;font:800 12px/1 var(--body);color:var(--bone)}
+  #myRigs .rig .ph i{font-style:normal;font-size:11px}
+  #myRigs .rig.m .ph i{color:#7be0a0}
+  #seqBar{flex-wrap:wrap;gap:6px 10px;align-content:center;padding:6px 10px calc(6px + var(--sab))}
+  #seqBar .who{flex:1 1 100%}
+  #seqBar .who img{width:34px;height:34px}
+  #seqBar .who > div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  #seqBar .nm{font-size:16px}
+  #seqBar .what{font-size:15px}
+  #seqBar .dice{flex:1}
+  #seqBar .dice .die{width:40px;height:40px;padding:6px}
+  #seqBar .dice .die i{width:7px;height:7px}
+  #seqBar .ctl{flex-direction:row;align-items:center;gap:8px}
+}
+#curtain{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#5a3326,#1a1012 70%);padding:20px;text-align:center}
+#curtain h2{font:400 clamp(30px,8vw,52px)/1 var(--sign,Impact);margin:0 0 10px}
+#curtain p{color:var(--muted);max-width:420px;margin:0 auto 18px;font-size:17px}
+</style>
+<script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+
+</head>
+<body>
+
+<section id="title">
+  <canvas id="titleCanvas" aria-hidden="true"></canvas>
+  <div class="titleWrap">
+    <h1 class="logo">Rust<span>Runners</span></h1>
+    <p class="lede">Three rigs. One highway. A storm right behind you.</p>
+    <div class="plate" id="setup">
+      <h2>Your driver</h2>
+      <input class="field" id="myName" maxlength="14" placeholder="Your name" aria-label="Your name">
+      <div class="pets" id="petPick"></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-mode="bots">Vs bots</button>
+        <button role="tab" aria-selected="false" data-mode="pass">One device</button>
+        <button role="tab" aria-selected="false" data-mode="online">Online</button>
+      </div>
+      <div id="sub-bots">
+        <div class="row" style="justify-content:space-between;margin-bottom:14px"><span>Bot drivers</span>
+          <div class="stepper"><button class="btn small" id="botMinus" aria-label="Fewer bots">−</button><b id="botN">2</b><button class="btn small" id="botPlus" aria-label="More bots">+</button></div></div>
+        <button class="btn go" id="startBots" style="width:100%">Start your engines</button>
+      </div>
+      <div id="sub-pass" class="hidden">
+        <div class="seats" id="passSeats"></div>
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="btn small" id="passAdd">Add a driver</button><span class="tag" style="color:var(--muted);font-size:14px">Tap a face to change it</span></div>
+        <button class="btn go" id="startPass" style="width:100%">Start your engines</button>
+      </div>
+      <div id="sub-online" class="hidden">
+        <div id="onlineStart">
+          <button class="btn go" id="createRoom" style="width:100%">Create a room</button>
+          <div class="row" style="margin-top:10px"><input class="field" id="joinCode" maxlength="5" placeholder="Room code" aria-label="Room code" style="flex:1;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button class="btn" id="joinRoom">Join</button></div>
+        </div>
+        <div id="lobby" class="hidden">
+          <div style="text-align:center;color:var(--muted)">Room code</div>
+          <div class="code" id="lobbyCode"></div>
+          <div class="row" style="justify-content:center;margin-bottom:10px"><button class="btn small" id="copyLink">Copy invite link</button></div>
+          <div class="seats" id="lobbySeats"></div>
+          <div class="row"><button class="btn small" id="addBot">Add a bot</button><button class="btn small ghost" id="leaveRoom">Leave</button><span style="flex:1"></span><button class="btn go" id="startOnline">Start race</button></div>
+          <div class="note hidden" id="lobbyWait">Waiting for the host to start the race.</div>
+        </div>
+      </div>
+      <div class="note" id="netLabel"></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn small ghost" data-open="rules">How to play</button><button class="btn small ghost" id="soundToggle">Sound on</button><a class="btn small ghost hidden" id="arcadeLink" href="../../index.html" style="text-decoration:none">Arcade</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="hidden">
+  <div id="topbar"><div id="drivers"></div><button class="icon" data-open="rules" aria-label="How to play">?</button><button class="icon" id="pauseBtn" aria-label="Pause"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="10" y="1" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button><button class="icon" id="menuBtn" aria-label="Menu">☰</button></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="zoomBtns"><button id="snapBtn" aria-label="Back to my rigs" title="Back to my rigs">🎯</button><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="rotL" class="cam3d hidden" aria-label="Turn the view left">⟲</button><button id="rotR" class="cam3d hidden" aria-label="Turn the view right">⟳</button><button id="viewBtn" class="cam3d hidden" aria-label="Change the camera tilt">◩</button></div><div id="myRigs" class="hidden" aria-label="My rigs"></div><div id="rollTray" class="plate" aria-live="polite"></div><div id="banner"></div><div id="toasts" aria-live="polite"></div></div>
+  <aside id="side"><h3>Road log</h3><div id="log"></div></aside>
+  <div id="dock">
+    <div id="seqBar" class="hidden" aria-live="polite"></div>
+    <div id="dockRow"><div id="dice"></div><div id="hint"></div><button class="btn go" id="mainBtn">Ready</button></div>
+    <div id="tools"></div>
+  </div>
+</section>
+<div id="overlayRoot"></div>
+<div id="curtain" class="hidden"><div><h2 id="curtainName">Pass the device</h2><p id="curtainText"></p><button class="btn go" id="curtainBtn">I'm ready</button></div></div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="render.js"></script>
+<script src="render3d.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="../../arcade-report.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

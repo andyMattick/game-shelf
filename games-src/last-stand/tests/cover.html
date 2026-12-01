@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:480px;height:640px;background:#060a12;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:480px;height:640px;background:radial-gradient(ellipse 85% 75% at 50% 46%,#1a2738 0%,#0e1622 55%,#060a11 100%)}
+#cv{position:absolute;left:0;top:0;width:480px;height:640px}
+.t{position:absolute;left:0;right:0;top:18px;text-align:center;z-index:3}
+h1{margin:0;font:900 76px/0.88 'Saira Stencil One',Roboto,Impact,sans-serif;font-stretch:75%;letter-spacing:.01em;color:#ffd27a;text-shadow:0 4px 0 #6a3e06,0 10px 30px rgba(0,0,0,.9)}
+h1 span{display:block;font-size:40px;font-weight:800;color:#fff;letter-spacing:.34em;margin-top:6px}
+p{position:absolute;bottom:20px;left:0;right:0;text-align:center;margin:0;color:#e7edf5;font:700 15px Roboto,Arial,sans-serif;letter-spacing:.22em;text-transform:uppercase;z-index:3;text-shadow:0 2px 6px #000}
+.fade1{position:absolute;left:0;right:0;top:0;height:200px;background:linear-gradient(180deg,rgba(6,10,18,.94),rgba(6,10,18,0));z-index:2;pointer-events:none}
+.fade2{position:absolute;left:0;right:0;bottom:0;height:100px;background:linear-gradient(0deg,rgba(6,10,18,.9),rgba(6,10,18,0));z-index:2;pointer-events:none}
+</style></head><body><div id="stage"><canvas id="cv"></canvas></div><div class="fade1"></div><div class="fade2"></div><div class="t"><h1>LAST STAND<span>1999</span></h1></div><p>Three invasions · Thirty cities</p>
+<script src="../map.js"></script><script src="../engine.js"></script><script src="../art.js"></script><script src="../render3d.js"></script><script>
+// the cover: an American laser tower fires on an invading stack (open with ?shot to let a test take the picture)
+let st = LS.newGame({ seed: 4242, players: [{ name: 'A', bot: true, persona: 'hammer' }, { name: 'B', bot: true, persona: 'blitz' }, { name: 'C', bot: true, persona: 'anvil' }, { name: 'D', bot: true, persona: 'hunter' }] });
+for (let i = 0; i < 6000 && st.phase === 'play'; i++) { if (st.round >= 3 && st.turn === 0 && st.step === 'laser' && st.laser.filter(Boolean).length >= 2) break; st = LS.apply(st, st.turn, LS.botAction(st, st.turn)); }
+const R = LSRender.Renderer(document.getElementById('cv'), { fastBots: () => false });
+R.setState(st, [0], {});
+let a = null, best = -1;
+for (const t of LS.N.filter(n => st.laser[n.id] && st.own[n.id] === 0)) for (const x of LS.laserTargets(st, t.id)) { const d = Math.hypot(LS.N[x].x - t.cx, LS.N[x].y - t.cy); const sc = d > 150 && d < 320 ? d * 0.3 + LS.tot(st.n[x]) * 25 : -1; if (sc > best) { best = sc; a = { t: 'fire', from: t.id, at: x }; } }
+const from = LS.N[a.from], to = LS.N[a.at];
+R.focus((from.cx + to.x) / 2, (from.cy + to.y) / 2 + 40, 4.6); R.cam.ty.yaw = 0.3; R.cam.ty.pitch = 0.58; R.cam.user = 60;
+window.coverReady = false;
+setTimeout(() => { R.setState(LS.apply(st, 0, a), [0], {}); const w = () => { const s = R._debug.step(); if (s.kind === 'laser' && s.k > 0.38) { R._debug.freeze(true); setTimeout(() => { window.coverReady = true; }, 1500); } else requestAnimationFrame(w); }; w(); }, 3500);
+</script></body></html>

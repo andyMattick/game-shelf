@@ -1,0 +1,4 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script src="../map.js"></script><script src="../engine.js"></script><script src="../art.js"></script><script>
+const M = LS.M, T = LSArt.buildTerrain(M, 0.5), c = document.getElementById('c'); c.width = T.tex.width; c.height = T.tex.height; c.getContext('2d').drawImage(T.tex, 0, 0); window.done = true;
+</script></body></html>
