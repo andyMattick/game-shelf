@@ -62,7 +62,7 @@ an email and password; an emailed code is the backup for a forgotten password.
    enabled, and turn **off** "Confirm email". Then "Create account" signs people straight in and no email is ever
    sent. (Leave it on if you'd rather each new account confirm its email first; that needs step 5.)
 3. **Where the email link goes:** Supabase → **Authentication → URL Configuration**. Set **Site URL** to your shelf's
-   link (for example `https://your-shelf.netlify.app/`) and add the same link under **Redirect URLs**.
+   link (for example `https://game-shelf.mattick-family3.workers.dev/`) and add the same link under **Redirect URLs**.
 4. **Put the code in the email** (for "Forgot your password?"): Supabase → **Authentication → Emails → Templates**.
    In **Magic link** and **Confirm signup**, add this line: `Your Game Shelf code: {{ .Token }}`
    (An iPhone home-screen app can't receive the link, so the code is how you get in there.)
