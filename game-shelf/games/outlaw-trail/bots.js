@@ -7,8 +7,10 @@
   const C = root.OTContent || require('./content.js');
   const E = () => root.OT || require('./engine.js');
   const S = () => root.OTScene || require('./scene.js');
+  const D = () => root.OTDeck || require('./deck.js');
   const TPS = 20;
   const T = Math.floor;
+  const NOCARDS = typeof process !== 'undefined' && process.env && process.env.OT_NOCARDS === '1'; // sims: the economy without card play
 
   // ================= the Marshal =================
   function marshalSpread(st, targets) {
@@ -96,7 +98,7 @@
   function fightThink(st, sc, u) {
     const Sc = S(), tgt = nearestGang(sc, u, false) || nearestGang(sc, u, true); if (!tgt) { u.path = null; return; }
     // 1-v-1: the Marshal's orders: hold where you are, or make for the horses / the money and fight from there
-    if (u.mHold) { u.path = null; return; }
+    if (u.mHold || u.pinUntil > sc.t) { u.path = null; return; } // held by the Marshal, or pinned down by covering fire
     if (u.mGoal && !u.mGoalDone) {
       const goal = u.mGoal === 'horses' ? nearestTile(sc, u, c => c === 'E') : nearestLoot(sc, u);
       if (goal && Math.hypot(goal[0] + 0.5 - u.x, goal[1] + 0.5 - u.y) > 2.2) { if (!u.path || (u.ai = (u.ai || 0) + 1) % 4 === 0) { const b = Sc.besideTile(sc, u, goal[0], goal[1], 2); if (b) Sc.goTo(sc, u, b[0], b[1]); else u.mGoalDone = true; } return; }
@@ -182,6 +184,8 @@
     if (!opt.ambush && !st.vs) { n = Math.max(1, Math.round(n * C.SIZES[sc.size || 'medium'].posse)); const t = st.job.target; if (t && t.trail) first += 3; }
     if (sc.units.some(u => u.side === 'gang' && S().up(u, 'sc_trail'))) first += 4;
     if (st.quirk === 'poet' && !opt.ambush) first += 2; // the posse stops to read Black Bart's poem
+    if (!opt.ambush && st.job && st.job.cut) first += st.job.cut; // Cut the Telegraph (a card)
+    if ((st.charms || []).includes('tinstar')) first += 2;
     for (let i = 0; i < n; i++) kinds.push(men[i % men.length] || 'deputy');
     kinds = kinds.slice(0, opt.ambush ? 8 : st.vs ? 9 : 7);
     const q = [];
@@ -214,6 +218,7 @@
     const PS = st.persona && C.PERSONAS[st.persona];
     style = style || st.style || (PS && PS.style) || 'smart';
     if (st.event) return botEvent(st);
+    if (st.spoils) return botSpoils(st, style);
     if (st.phase !== 'heist' && st.phase !== 'chase') {
       const o = E().alive(st).find(x => x.offer && x.offer.length);
       if (o) return { t: 'upgrade', who: o.id, id: bestUpgrade(o, style) };
@@ -223,7 +228,7 @@
       case 'plan': return botPlan(st, (PS && PS.plan) || style);
       case 'heist': botHeist(st, style); return { t: 'step', n: 10 };
       case 'chase': botChase(st, style); return { t: 'step', n: 10 };
-      case 'hideout': { const r = E().alive(st).find(o => (o.unpaid || 0) >= E().patience(o) - 1 && o.unpaid > 0 && !(st.hideout.retained || []).includes(o.id)); if (r && st.cash >= 400) return { t: 'retain', who: r.id }; }
+      case 'hideout': { const c = botHideoutCards(st, style); if (c) return c; const r = E().alive(st).find(o => (o.unpaid || 0) >= E().patience(o) - 1 && o.unpaid > 0 && !(st.hideout.retained || []).includes(o.id)); if (r && st.cash >= 400) return { t: 'retain', who: r.id }; }
         return (st.heat > (PS ? PS.lowHeat : 45) && st.hideout.days < 3 && st.front < E().here(st).col - (style === 'loud' ? 1.3 : 1.6)) ? { t: 'laylow' } : { t: 'leave' };
       case 'town': return botTown(st, style);
     }
@@ -335,14 +340,13 @@
   }
   function botTown(st, style) {
     const T_ = st.town, a = E().alive(st), c = st.cash;
+    const tr = botTrade(st, style); if (tr) return tr;
     const need = st.goal - c;
     const spare = c - Math.max(0, Math.min(1500, need));
     const bought = k => T_.bought.filter(x => x === k).length;
     const free = o => o.gear.length < E().slots(o);
     // gear from the stash first
     for (let i = 0; i < st.stash.length; i++) { const o = a.find(free); if (o) return { t: 'equip', who: o.id, i }; }
-    const hurt = a.find(o => o.hp < o.maxHp);
-    if (hurt && c > 900 && hurt.hp <= hurt.maxHp - 2 && bought('doctor') < 2) return { t: 'buy', item: 'doctor', who: hurt.id };
     if (T_.recruits.length) {
       const r = T_.recruits.slice().map((o, i) => [o, i]).sort((x, y) => x[0].cost - y[0].cost)[0];
       if (a.length < 3 && c >= r[0].cost + 150) return { t: 'recruit', i: r[1] };
@@ -350,24 +354,13 @@
       if (a.length < 5 && spare >= r[0].cost + 1400 && style !== 'clean') return { t: 'recruit', i: r[1] };
       if (a.length < 5 && spare >= r[0].cost + 500 && st.persona === 'greedy') return { t: 'recruit', i: r[1] };
     }
-    const G = k => E().gearAll(st, k), role = r => a.find(o => o.role === r);
-    const buyFor = (k, o) => o && free(o) && spare > C.GEAR[k].cost + 250 ? { t: 'buy', item: k, who: o.id } : null;
-    const demo = role('demo');
-    let b;
-    if (demo && E().gearN(demo, 'dynamite') < 2 && bought('dynamite') < 1 && (b = buyFor('dynamite', demo))) return b;
-    if (!demo && G('dynamite') < 2 && bought('dynamite') < 1 && spare > 500 && (b = buyFor('dynamite', a.filter(free).sort((x, y) => y.level - x.level)[0]))) return b;
-    if (!role('doc') && !G('medkit') && (b = buyFor('medkit', a.filter(free)[0]))) return b;
-    if (!role('sniper') && !G('rifle') && spare > 600 && (b = buyFor('rifle', a.filter(free).sort((x, y) => E().stat(y, 'aim') - E().stat(x, 'aim'))[0]))) return b;
-    if (style !== 'loud' && !role('hands') && !a.some(o => E().hasUp(o, 'safecrack')) && !G('picks') && (b = buyFor('picks', a.filter(free)[0]))) return b;
-    if (!G('bandages') && spare > 300 && (b = buyFor('bandages', a.filter(free)[0]))) return b;
-    if (spare > (style === 'loud' ? 2500 : 1400) && bought('horse') < 1 && (b = buyFor('horse', a.filter(o => free(o) && !E().gearN(o, 'horse'))[0]))) return b;
-    if (st.heat > 60 && spare > (style === 'loud' ? 3000 : 1500) && !T_.bought.includes('bribe')) return { t: 'buy', item: 'bribe' };
     return { t: 'leave' };
   }
 
   // --- in the heist ---
   function botHeist(st, style) {
     const Sc = S(), sc = st.scene;
+    botCards(st, style);
     const gang = sc.units.filter(u => u.side === 'gang' && !u.out && !u.dead && !u.down);
     const downed = sc.units.filter(u => u.side === 'gang' && u.down && !u.dead);
     const exits = []; for (let y = 0; y < sc.h; y++) for (let x = 0; x < sc.w; x++) if (Sc.tile(sc, x, y) === 'E') exits.push([x, y]);
@@ -478,6 +471,7 @@
   // --- in the getaway ---
   function botChase(st, style) {
     const Sc = S(), sc = st.scene;
+    botCards(st, style);
     const gang = sc.units.filter(u => u.side === 'gang' && !u.out && !u.dead && !u.down);
     const posse = sc.units.filter(n => Sc.hostile(n));
     const downed = sc.units.filter(u => u.side === 'gang' && u.down && !u.dead);
@@ -492,6 +486,128 @@
     }
   }
 
+
+  // ================= the cards: playing, holding, the spoils, the trading counter =================
+  // how much the bot likes a trick in its deck (loud play likes the shooting ones)
+  const CARD_VAL = { smoke: 6, coin: 4, bandage: 4, quickdraw: 5, cover: 5, door: 6, grease: 4, rally: 4, lasso: 5, fastcount: 7, secondwind: 7, bribe: 6, badge: 6, diversion: 5, telegraph: 7,
+    stampede: 7, handsup: 6, siesta: 7, horses: 6, ace: 6, bundle: 6, insidejob: 9, backtrail: 8 };
+  const LOUD_VAL = { quickdraw: 7, cover: 7, bundle: 8, handsup: 7, rally: 6, coin: 2, badge: 3, siesta: 3, bribe: 3, diversion: 2 };
+  const cardVal = (k, style) => (style === 'loud' && LOUD_VAL[k] != null ? LOUD_VAL[k] : CARD_VAL[k] != null ? CARD_VAL[k] : 7);
+  // what a held poker hand is worth to the bot: the hand it makes, and a little for a flush or straight draw
+  const TV = [0.3, 1, 2, 3, 4.5, 5, 6.5, 8, 10, 12];
+  function pot(P, charms) {
+    if (!P.length) return 0;
+    const ev = D().evaluate(P, charms); let v = TV[Math.max(0, ev.rank)] + 0.12 * P.length;
+    if (P.length < 5) { const cnt = {}; for (const c of P) if (c.s) cnt[c.s] = (cnt[c.s] || 0) + 1; const m = Math.max(0, ...Object.values(cnt)) + P.filter(c => c.k === 'joker').length; if (m >= 3) v += 0.5 * (m - 2); }
+    return v;
+  }
+  const holdGain = (st, P, c) => pot(P.concat([c]), st.charms) - pot(P, st.charms);
+  // gear the gang is short of (for the spoils and the counter)
+  function gearNeed(st, k, style) {
+    const a = E().alive(st), G = x => E().gearAll(st, x), role = r => a.some(o => o.role === r);
+    switch (k) {
+      case 'dynamite': return G('dynamite') + G('nitro') < 2 ? 7 : G('dynamite') < 4 ? 3 : 1;
+      case 'nitro': return 8;
+      case 'medkit': return role('doc') ? 1.5 : G('medkit') ? 2.5 : 6;
+      case 'rifle': return role('sniper') || G('rifle') ? 2 : 6.5;
+      case 'picks': return role('hands') || a.some(o => E().hasUp(o, 'safecrack')) || G('picks') ? 1.5 : style === 'loud' ? 3 : 6;
+      case 'horse': return 5 - Math.min(3, G('horse'));
+      case 'bandages': return G('bandages') < 2 ? 3.5 : 1;
+      case 'colt': return 9; case 'vest': return 9; case 'thorough': return 8;
+      case 'disguise': return style === 'loud' ? 0.5 : 2; case 'rope': return G('rope') ? 0.5 : style === 'loud' ? 0.5 : 2; case 'lantern': return G('lantern') ? 0.5 : 1.5;
+    }
+    return 1;
+  }
+  const freeRider = (st, k) => { const a = E().alive(st).filter(o => o.gear.length < E().slots(o)); if (!a.length) return null; if (k === 'rifle' || k === 'colt') return a.sort((x, y) => E().stat(y, 'aim') - E().stat(x, 'aim'))[0].id; if (k === 'dynamite' || k === 'nitro') return (a.find(o => o.role === 'demo') || a[0]).id; if (k === 'picks') return (a.find(o => o.role !== 'hands') || a[0]).id; return a.sort((x, y) => x.gear.length - y.gear.length)[0].id; };
+  function botSpoils(st, style) {
+    const P = st.spoils;
+    if (P.charm) return { t: 'charm', take: true };
+    if (!P.cards.length) return { t: 'spoil', skip: true };
+    let best = null, bv = 1.2; // under this, skip: a thin deck is a strong deck
+    const big = st.deck.length > 12 ? (st.deck.length - 12) * 0.6 : 0;
+    P.cards.forEach((c, i) => {
+      const kind = D().kindOf(c), room = st.pocket.length < 5;
+      if (room) { const g = holdGain(st, st.pocket, c) * 1.3 + (kind === 'joker' ? 3 : 0); if (g > bv) { bv = g; best = { t: 'spoil', i, how: 'hold' }; } }
+      if (kind === 'trick') { const v = cardVal(c.k, style) / 2 - big - 0.5; if (v > bv) { bv = v; best = { t: 'spoil', i, how: 'deck' }; } }
+      if (kind === 'gear') { const v = gearNeed(st, c.k, style); if (v > bv) { bv = v; best = { t: 'spoil', i, how: 'equip', who: freeRider(st, c.k) }; } }
+    });
+    return best || { t: 'spoil', skip: true };
+  }
+  function botHideoutCards(st, style) {
+    const H = st.hideout; if (!st.deck.length) return null;
+    const worst = st.deck.slice().sort((a, b) => cardVal(a.k, style) - cardVal(b.k, style) + (a.up ? 2 : 0) - (b.up ? 2 : 0))[0];
+    if (!H.burnt && st.deck.length > 9 && cardVal(worst.k, style) <= 4) return { t: 'burn', cid: worst.id };
+    if (H.practice > 0) { const b = st.deck.filter(c => !c.up).sort((a, b) => cardVal(b.k, style) - cardVal(a.k, style))[0]; if (b) return { t: 'practise', cid: b.id }; }
+    return null;
+  }
+  // the trading counter: cash the poker hand in when it's worth it, then spend the credits on what the gang needs most
+  function botTrade(st, style) {
+    const T_ = st.town, P = st.pocket;
+    if (P.length) {
+      const ev = D().evaluate(P, st.charms);
+      // patient: hold a pair or two pair toward something bigger, unless the hand is full or the heat needs a bribe now
+      if (ev.rank >= 4 || (ev.rank >= 3 && !drawy(P)) || (ev.rank >= 1 && P.length >= 5) || (ev.rank >= 1 && st.heat >= 80 && !st.credits.length)) return { t: 'cashin' };
+      if (ev.rank === 0 && P.length >= 5) { const low = P.slice().sort((a, b) => a.r - b.r)[0]; return { t: 'cashin', ids: [low.id] }; }
+    }
+    if (!st.credits.length) return null;
+    const opts = [], a = E().alive(st);
+    T_.stock.forEach((it, i) => { if (it.sold) return; if (it.charm) opts.push({ v: 9, tier: 'charm', a: { t: 'trade', i } }); else { const who = freeRider(st, it.k); opts.push({ v: gearNeed(st, it.k, style) + (C.TIERS.indexOf(it.tier) * 0.3), tier: it.tier, a: { t: 'trade', i, who } }); } });
+    const hurt = a.filter(o => o.hp < o.maxHp).sort((x, y) => (x.hp - x.maxHp) - (y.hp - y.maxHp))[0];
+    if (hurt) opts.push({ v: 2 + (hurt.maxHp - hurt.hp) * 1.5, tier: 'basic', a: { t: 'trade', svc: 'doctor', who: hurt.id } });
+    if (st.heat > 40) opts.push({ v: (st.heat - 25) / 8, tier: 'common', a: { t: 'trade', svc: 'bribe' } });
+    const up = st.deck.filter(c => !c.up).sort((x, y) => cardVal(y.k, style) - cardVal(x.k, style))[0]; if (up) opts.push({ v: 3 + cardVal(up.k, style) / 4, tier: 'uncommon', a: { t: 'trade', svc: 'upgrade', cid: up.id } });
+    const worst = st.deck.slice().sort((x, y) => cardVal(x.k, style) - cardVal(y.k, style))[0]; if (worst && st.deck.length > 8) opts.push({ v: 2 + (st.deck.length - 8) * 0.4, tier: 'common', a: { t: 'trade', svc: 'remove', cid: worst.id } });
+    // spend the best credit on the best thing it can buy (the engine keeps change: spend a rare on an uncommon, keep an uncommon)
+    const can = opts.filter(o => D().creditFor(st, o.tier) >= 0 && o.v >= 1.5 && !(o.a.who === null && C.GEAR[(T_.stock[o.a.i] || {}).k] && false)).sort((x, y) => y.v - x.v || C.TIERS.indexOf(y.tier) - C.TIERS.indexOf(x.tier));
+    return can.length ? can[0].a : null;
+  }
+  const drawy = P => { if (P.length >= 5) return false; const cnt = {}; for (const c of P) if (c.s) cnt[c.s] = (cnt[c.s] || 0) + 1; return Math.max(0, ...Object.values(cnt)) >= 3; };
+  // in a heist or getaway: play what helps now, hold what builds the poker hand, cash in when it saves the job
+  function botCards(st, style) {
+    const Sc = S(), sc = st.scene, K = sc && sc.cards; if (!K || NOCARDS) return;
+    const gang = Sc.activeGang(sc), law = sc.units.filter(n => Sc.hostile(n)), alert = law.filter(n => n.st === 'alert');
+    const downed = sc.units.filter(u => u.side === 'gang' && u.down && !u.dead && !u.out);
+    const play = (c, o) => Sc.order(st, Object.assign({ t: 'card', cid: c.id }, o || {}));
+    // cash in the poker hand when it saves the day
+    if (K.pocket.length >= 2) {
+      const ev = D().evaluate(K.pocket, sc.charms), r = ev ? ev.rank : -1;
+      const near3 = gang.some(g => alert.filter(n => Math.hypot(n.x - g.x, n.y - g.y) < 7).length >= 3);
+      if ((downed.length && (r === 6 || (r === 5 && ev.suit === 'H') || r >= 7)) || (sc.mode === 'heist' && sc.alarm && r >= 7 && sc.loot.some(l => l.bags > 0)) || (near3 && r >= 5 && (ev.suit === 'C' || ev.suit === 'S' || r >= 6))) { Sc.order(st, { t: 'cash' }); return; }
+    }
+    const tick = sc.t, near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    for (const c of K.hand.slice()) {
+      if (D().whyNot(st, sc, c)) continue;
+      const k = c.k, v = D().vals(c);
+      let o = null;
+      if (k === 'bandage') { const u = gang.filter(g => g.hp < g.max && (g.hp <= 1 || sc.alarm)).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (u) o = { tid: u.id }; }
+      else if (k === 'secondwind') { if (downed.length) o = {}; }
+      else if (k === 'smoke') {
+        if (sc.mode === 'heist' && !sc.alarm) { if (sc.susp > 55) { const w = sc.units.find(n => n.seeing && n.watchU); const u = w && Sc.byId(sc, w.watchU); if (u) o = { x: T(u.x), y: T(u.y) }; } }
+        else { const u = gang.find(g => alert.filter(n => near(n, g) < 6 && Sc.seeLine(sc, n, g)).length >= 2); if (u && !(sc.smokes || []).some(s => s.until > tick && near(s, u) < s.r)) o = { x: T(u.x), y: T(u.y) }; }
+      }
+      else if (k === 'coin') { const n = law.find(n => n.st === 'calm' && n.seeing); if (n) { const g = gang[0]; if (g) { const dx = n.x - g.x, dy = n.y - g.y, d = Math.hypot(dx, dy) || 1; for (let s = 4; s >= 2; s--) { const x = T(n.x + dx / d * s), y = T(n.y + dy / d * s); if (Sc.walk(sc, x, y)) { o = { x, y }; break; } } } } }
+      else if (k === 'quickdraw') { if (sc.alarm || sc.mode === 'chase') { const u = gang.filter(g => !(g.qdUntil > tick) && alert.some(n => near(n, g) <= g.range && Sc.seeLine(sc, g, n))).sort((a, b) => b.aim - a.aim)[0]; if (u) o = { tid: u.id }; } }
+      else if (k === 'cover' || k === 'rally') { const grp = alert.filter(n => !(n.pinUntil > tick) && gang.some(g => near(n, g) < 8)); if (grp.length >= 2 && (k === 'cover' || !(sc.rallyUntil > tick))) { const cx = grp.reduce((a, n) => a + n.x, 0) / grp.length, cy = grp.reduce((a, n) => a + n.y, 0) / grp.length; o = { x: T(cx), y: T(cy) }; } }
+      else if (k === 'door' || k === 'telegraph' || k === 'sig_blackbart') { if (sc.mode === 'heist' ? (sc.alarm && (tick - sc.alarmT < 3 * TPS || sc.nextWave - tick < 3 * TPS) && sc.loot.some(l => l.bags > 0)) || (!sc.alarm && sc.susp > 80) : sc.queue.some(q => !q.done && q.at - tick < 4 * TPS)) o = {}; if (k === 'sig_blackbart' && sc.mode === 'heist' && !sc.alarm && sc.susp > 45) o = {}; }
+      else if (k === 'grease') { const L = sc.loot.find(l => !l.open && !gang.some(g => reachable(sc, g, l.x, l.y))); if (L && gang[0]) { const dr = doorFor(sc, gang[0]); if (dr && Sc.tile(sc, dr[0], dr[1]) === 'L' && !Sc.isIron(sc, dr[0], dr[1])) o = { x: dr[0], y: dr[1] }; } }
+      else if (k === 'lasso') { const n = law.filter(n => n.mounted && gang.some(g => near(n, g) <= v.r)).sort((a, b) => Math.min(...gang.map(g => near(a, g))) - Math.min(...gang.map(g => near(b, g))))[0]; if (n) o = { tid: n.id }; }
+      else if (k === 'fastcount' || k === 'sig_james') { if (!(sc.fastUntil > tick) && gang.some(g => g.busy && g.busy.kind === 'crack' && (() => { const L = sc.loot.find(l => l.x === g.busy.x && l.y === g.busy.y); return L && L.need - L.work > 2.5; })())) o = {}; if (k === 'sig_james' && sc.alarm && tick - sc.alarmT < 2 * TPS) o = {}; }
+      else if (k === 'bribe') { const n = law.find(n => (n.st === 'calm' || n.st === 'look') && n.seeing); if (n) o = { tid: n.id }; }
+      else if (k === 'badge') { if (sc.susp > 25) { const u = gang.find(g => !(g.badgeUntil > tick) && (g.busy || g.bags) && sc.units.some(n => n.seeing && n.watchU === g.id)); if (u) o = { tid: u.id }; } }
+      else if (k === 'diversion' || k === 'sig_belle') { const ws = sc.units.filter(n => n.side !== 'gang' && n.seeing && (n.st === 'calm' || n.st === 'look')); if (sc.susp > (k === 'sig_belle' ? 25 : 45) && ws.length >= (k === 'sig_belle' ? 1 : 2)) o = { x: T(ws[0].x), y: T(ws[0].y) }; }
+      else if (k === 'stampede' || k === 'backtrail' || k === 'sig_wildbunch') { const rear = gang.length ? Math.min(...gang.map(g => g.x)) : 0; if (law.filter(n => n.mounted && n.x > rear - 12 && n.x < rear + 3).length >= 2) o = {}; }
+      else if (k === 'handsup') { const n = alert.find(n => gang.some(g => near(n, g) <= 5 && Sc.seeLine(sc, g, n))); if (n) o = { tid: n.id }; }
+      else if (k === 'siesta' || k === 'sig_dalton' || k === 'sig_murrieta') { if (sc.susp > 50 && !(sc.siestaUntil > tick) && !(sc.badgeAllUntil > tick)) o = {}; }
+      else if (k === 'horses' || k === 'sig_sambass') { if (!(sc.spurUntil > tick) && (law.some(n => n.mounted && gang.some(g => near(n, g) < 8)) || gang.some(g => g.mounted && g.horse0 && g.horse < g.horse0))) o = {}; }
+      else if (k === 'ace') { if (K.hand.length <= 4) o = {}; }
+      else if (k === 'bundle') { if (sc.alarm || sc.mode === 'chase' || style === 'loud') for (const n of alert) { if (alert.filter(m => near(m, n) < 1.8).length >= 2 && gang.every(g => near(g, n) > 3) && gang.some(g => near(g, n) <= v.r)) { o = { x: T(n.x), y: T(n.y) }; break; } } }
+      else if (k === 'insidejob' || k === 'sig_reno') { const L = sc.loot.filter(l => !l.open && (l.lock || (l.need >= 6 && l.work < l.need * 0.5))).sort((a, b) => (b.lock ? 1 : 0) - (a.lock ? 1 : 0) || b.need - a.need)[0]; if (L) o = { x: L.x, y: L.y }; }
+      if (o && play(c, o)) return; // one card a think: let it land before the next
+    }
+    // hold what builds the poker hand (a card it won't play here anyway costs nothing to keep)
+    if (K.pocket.length < 5 && st.deck.length - K.gone.length > 6) for (const c of K.hand) { const g = holdGain(st, K.pocket, c), cv = cardVal(c.k, style); if (g >= 0.75 || (g >= 0.3 && cv <= 4.5) || (K.pocket.length <= 1 && c.r >= 11 && cv <= 5)) { Sc.order(st, { t: 'keep', cid: c.id }); return; } }
+  }
+
   // run a whole run with the autoplayer; returns the final state (sims)
   function playRun(st, style, maxSteps) {
     let n = 0; maxSteps = maxSteps || 200000;
@@ -499,6 +615,6 @@
     return st;
   }
 
-  const Bots = { marshalSpread, marshalReact, npcThink, wave, posseFor, posseTick, botAct, botHeist, botChase, playRun, splitMen };
+  const Bots = { botCards, botSpoils, botTrade, holdGain, cardVal, marshalSpread, marshalReact, npcThink, wave, posseFor, posseTick, botAct, botHeist, botChase, playRun, splitMen };
   if (typeof module !== 'undefined' && module.exports) module.exports = Bots; else root.OTBots = Bots;
 })(typeof window !== 'undefined' ? window : globalThis);

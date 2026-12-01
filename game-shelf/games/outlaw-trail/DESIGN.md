@@ -106,9 +106,12 @@ and it decides how many men the Marshal can hire and what kind.
 5. **Hideout.** Fence-free time: heal (1 wound each, Doc heals all; riders who sat the job out rest up fully),
    **level-up choices** (below), **lay low** for days (each day heat −12 but the Marshal's front gains ground), and a
    hideout event (a fight over shares, a wounded stranger, a newspaper with your faces on it, or a rider who wants out).
-6. **Town** (the job node's town or trading post). **Fence the loot** (the fence keeps 30%, 25% with a Smooth Talker,
-   15% with Fence's friend), **recruit** from two or three drifters (the gang can grow to 7), buy **gear** for a rider
-   (below), a bribe for the sheriff (heat −20) or the town doctor. Then back to the map.
+5b. **The spoils** (after every job that took money): pick 1 of 3 cards for the deck, a rider or your poker hand (see
+   "The cards" below).
+6. **Town** (the job node's town or trading post). **Fence the loot** (the fence keeps 30%, 27% with a Smooth Talker,
+   18% with Fence's friend; Nov 30, was 25% and 15%) and **pay the gang's wages**, **recruit** from two or three drifters (the gang can grow to 7),
+   and visit the **trading counter**: cash in your poker hand for credits and trade them for gear, charms, card upgrades
+   and removals, the doctor or a bribe for the sheriff (Andy, Nov 30: money no longer buys gear). Then back to the map.
 
 ## The crew
 Every outlaw has a name, a drawn portrait, a role, one **trait** (good or bad, FTL-style), 3 wounds (Bulk 5), a level
@@ -123,7 +126,8 @@ when their payout gets big enough.
 **Shares and quitting.** Each rider earns a personal share, 10% of the take of every job they ride on, shown on their
 gang card against their **quit number** (a random $900 to $1,800; Greedy riders ×0.7; Loyal riders never quit). When a
 share passes the quit number, at the hideout that rider says they want out (an FTL-style card): **let them go** with
-their whole share (it comes out of the loot and the stash; their gear stays), **pay a bonus** to stay (35% of the share;
+their stake (since Nov 30, 35% of every share is paid as wages at the fence and the other 65% is the stake they leave
+with; it comes out of the loot and the stash; their gear stays), **pay a bonus** to stay (35% of the share;
 their quit number goes up by $1,400), or **talk them round** with a Smooth Talker (70%; fail and they go).
 
 **Skill upgrades (Andy: "levelling out could be in skill upgrades each rider can get").** Each level a rider gains
@@ -138,12 +142,15 @@ one **general skill** anyone else can learn. Picked in the hideout or in town; s
 | Scout | **Hawk eye** (+1 look) · **Ghost** (witnesses notice them half as much) | **Cold trail** (the posse rides in 4 s later) |
 | Brains | **Plan B** ("Stick to the plan" twice) · **Cut the wire** (law 5 s later still) | **Inside man** (learns the catch at one target of every job, free) |
 | Bulk | **Strong back** (+2 bags) · **Shoulder** (forcing doors half as loud) | **Grit** (the first time he goes down in a scene, he stays up) |
-| Smooth Talker | **Charm** (talked-round witnesses look away 18 s) · **Fence's friend** (fence keeps 15%) | **Crowd pleaser** (talking to one calms everyone within 3 squares) |
+| Smooth Talker | **Charm** (talked-round witnesses look away 18 s) · **Fence's friend** (fence keeps 18%) | **Crowd pleaser** (talking to one calms everyone within 3 squares) |
 | Fast Hands | **Soft touch** (silent cracking) · **Light fingers** (grabs in half the time) | **Master cracker** (cracks 40% faster still) |
 | Wrangler | **Fast mounts** (every horse faster again) · **Sure-footed** (gullies and fords don't slow the gang) | **Lose them** (once a getaway the gang slips the posse: close riders slow right down for 5 s) |
 | General (anyone but the named role) | **Safecracker** (cracks at 1.15/s: faster than base 0.9, slower than Fast Hands 1.25; picks locks slowly and silently; not Fast Hands) · **Marksman** (+10 aim; not Sniper) · **Field medic** (helps a downed friend up with 2; not Doc) · **Pack mule** (+1 bag, +1 gear slot) · **Silver tongue** (talk works 85%, and opens a keyed strongbox; not Talker) · **Horseman** (faster in getaways; not Wrangler) · **Thick skin** (+1 wound) | |
 
-**Gear (Andy: "or gear they can bring?").** Bought in town for one rider, carried into jobs, used up (dynamite, kits)
+**Gear (Andy: "or gear they can bring?").** Since Nov 30 gear is not bought with money: it comes as cards in the spoils
+and from the trading counter (the Cost column is now only a sense of worth; the tier decides what credit trades for it:
+bandages basic; rope, lantern, disguise common; dynamite, medical kit, fast horse uncommon; long rifle, lockpicks rare;
+the four legendary pieces in "The cards"). Carried by one rider into jobs, used up (dynamite, kits)
 or lost if the rider is killed or jailed. Gear lets anyone do a role's job, worse than the specialist, so no role is
 mandatory:
 
@@ -169,7 +176,7 @@ between riders and the stash in town and at the hideout.
 | **Brains** | +1 look | suspicion builds at half speed; law waves a turn later | | "plan it out" options |
 | **Bulk** | | carries 4 bags; kicks doors (loud); knocks guards out cold | 4 bags at full speed; 5 wounds | "intimidate" options |
 | **Sniper** | spotted 10%; beats a rifleman on the road | aim 72, range 9; one quiet shot a job before the alarm (wings a man out of the fight without killing him; heard as noise, not the alarm); a free shot at every lawman who rides in | picks riders off from far back; takes a rifleman off the ridge | "cover us" options |
-| **Smooth Talker** | spotted less; beats a keyed strongbox | talks a teller or guard into looking away for 10 s; suspicion −10; sweet-talks a clerk into opening a keyed strongbox | | fence cut 25%; recruits 20% cheaper; talks a quitting rider round; "talk" options |
+| **Smooth Talker** | spotted less; beats a keyed strongbox | talks a teller or guard into looking away for 10 s; suspicion −10; sweet-talks a clerk into opening a keyed strongbox | | fence cut 27%; recruits 20% cheaper; talks a quitting rider round; "talk" options |
 | **Fast Hands** | | cracks safes fastest (1.25 a second against 0.9; a safe needs 6, a strongbox 2); picks locks fast and silently | | "lift it" options |
 | **Wrangler** | | after the alarm everyone moves 1 farther | every rider +1 speed; horses don't die | ranch options |
 | **Doc** | beats a long ride | patch up: +1 wound, or a downed friend back up with 2; once a scene a friend who goes down within 3 squares is back up at once | | heals the gang at the hideout |
@@ -392,6 +399,135 @@ At the hideout a **$60 retainer** takes one off a rider's count (once a stay). G
 retainers and stipends when it can. The Marshal's side doesn't have it yet (his men are paid once when hired); unpaid
 deputies drifting off his pool would fit there next.
 
+## The cards: tricks, gear and a poker hand (Andy, Nov 30)
+Andy: "a Slay the Spire feel where you gain cards/gear with every success along with the experience", then "make it like a
+poker hand: collect more powerful hands and turn them in for better gear, or use them immediately", and "in the general
+store you're not buying gear anymore, you're trading in the cards... money is for paying your people or buying new outlaws".
+
+**What Slay the Spire is (for the parts we borrow).** It's a game where your character's abilities are a deck of cards.
+You start with a small, plain deck. Each fight you draw a few cards and spend a little energy each turn to play them.
+After every win you're offered three new cards and pick one (or none), so the deck grows into your own strategy. Shops
+let you remove weak cards (a smaller deck draws its best cards more often) and upgrade cards (+). Rare passive trinkets
+("relics") bend the rules for the whole run. Outlaw Trail keeps all of that, in real time, and adds poker on top.
+
+**Every card is two things.** A trick or a piece of gear, *and* a playing card: a rank (2 to ace) and a suit by what it
+does (♠ spades guns, ♣ clubs muscle, ♥ hearts grit and healing, ♦ diamonds money and talk). Jokers are wild.
+
+- **The deck** holds your tricks. A run starts with 8 (the classic starts by style; a named gang swaps one for its
+  **signature card**). In a heist you hold 4 cards (a getaway 3), drawn only from cards that work in that kind of scene.
+  You draw 1 more every 15 s, 2 when the alarm rings (quiet-only cards in hand are thrown out then), 1 when an outlaw goes
+  down; at most 5. Playing a card costs **nerve** (0 to 3): you start a scene with 2, hold at most 3, get 1 back every
+  12 s and 1 when the alarm rings. Played cards go to the discard pile, which is shuffled back in when the draw pile runs
+  out. Nothing carries over between scenes but the deck itself.
+- **Play it or hold it.** Any card in your hand can be **held** instead (free): it moves to your **poker hand**, up to 5
+  cards kept from job to job, and leaves the deck. That's the decision on every card: the Smoke Bomb you need now, or the
+  9♣ that makes three nines.
+- **Cash the poker hand in** (only the cards that make the hand are spent; the others stay):
+
+| Hand | At the trading counter (credits) | Cashed in during a heist or getaway |
+|---|---|---|
+| High card (one card) | basic | (not allowed) |
+| Pair | common | +2 nerve and a card |
+| Two pair | uncommon | every outlaw on their feet heals 1 |
+| Three of a kind | uncommon + common | the law still coming arrives 12 s later |
+| Straight | rare | everyone moves 50% faster for 15 s |
+| Flush | rare + common | by suit: ♠ guns blazing (3× fire rate, +20 aim, 20 s); ♣ a brawl (every lawman within 4 squares of an outlaw knocked out, or pulled off his horse); ♥ true grit (everyone heals fully, the downed get up); ♦ bought off (suspicion to 0, or the next two waves / three posse riders turn back) |
+| Full house | rare + rare | the whole crew heals fully, the downed get up, +2 nerve |
+| Four of a kind | legendary | the alarm resets (the law calms down; no more waves until it rings again). Before the alarm: suspicion 0 and 20 s of siesta. In a getaway: the posse loses you 8 s and the rest come 15 s later. The papers still count the alarm. |
+| Straight flush | legendary + charm | four of a kind + the flush + the straight |
+| Royal flush / five of a kind | legendary + charm + rare | the same |
+
+- **The spoils.** After every job that took money (and a shaken-off ambush, and two events) you pick 1 of 3 cards (4 with
+  the Rabbit's Foot): a trick goes in the deck, gear onto a rider (or the stash), and anything (a joker too) can go in the
+  poker hand instead. About a third are gear cards. Rarity: common, uncommon (blue), rare (gold, shimmering); rare odds
+  4% + 6% on a big job (3% medium) + 6% for a clean one (2% gentle) + 0.4% a job done; uncommon 28% + 8% big + 6% clean.
+  Jokers 1.2% a card (+1.2% big, +1.2% clean). A charm turns up 4% + 6% big + 5% clean. Skipping is allowed (a thin deck
+  is strong).
+- **The trading counter** (town) replaces buying. A credit buys one thing of its tier or lower; spend it a tier or more
+  lower and you keep a credit of what you bought's tier (two pair = one uncommon or two commons). Credits keep from town
+  to town. The stock is rolled per town, one of each, sold out when traded for: 1 basic (bandages), 3 common (rope,
+  lantern, disguise), 3 uncommon (dynamite, medical kit, fast horse), 2 rare (long rifle, lockpicks), 2 legendary, 2
+  charms; and always the services: the doctor (basic: heal one rider fully), burn a card (common), mark a card (uncommon:
+  upgrade it), bribe the sheriff (common: heat −15). Held gear cards can be worn from the poker hand; held tricks can go
+  back in the deck.
+- **Legendary gear** (four of a kind or better): the Engraved Peacemaker (+15 aim, reloads 30% faster), a Steel
+  breastplate (+2 wounds), a Thoroughbred (gallops much faster, two more horse wounds), Nitroglycerin (2 charges that blast
+  like a Demolitions man's for anyone: muffled, no money burnt; it beats a time lock).
+- **The hideout:** burn one card a stay; each day lying low earns one **practice** (upgrade a card +). Upgrades raise the
+  numbers and sometimes lower the cost.
+- **Money is for people now.** Gear, charms, upgrades, removals and the bribe come from cards. Money pays: **wages** (35%
+  of each rider's 10% share is paid in cash when you fence the loot; the other 65% is their **stake**, which is what a
+  quitting rider takes), stipends and retainers for unpaid riders, keeping a rider who wants out, and hiring (now $380, +$250 a
+  level, ±$100/−$60 for the trait). And the $12,000 at the border.
+
+**The cards** (cost in nerve; upgraded numbers after the slash; H heist, G getaway):
+
+| Card | Suit | Rarity | Cost | Where | Effect |
+|---|---|---|---|---|---|
+| Smoke Bomb | ♣ | common | 1 | H/G, a spot | a cloud 5 (6) squares across for 8 (12) s: nobody sees into or through it; shots into or out of it −30 |
+| Distraction | ♦ | common | 0 | H before the alarm, a spot | calm guards within 6 (8) walk over to look for 6 (9) s; townsfolk turn to look |
+| Bandage | ♥ | common | 1 | H/G, an outlaw | +1 (2) wounds |
+| Quick Draw | ♠ | common | 1 | H/G, an outlaw | 3× fire rate and +20 (30) aim for 6 (9) s |
+| Covering Fire | ♠ | common | 1 | H/G, a spot | lawmen within 6 (7) are pinned 5 (8) s: they stay put and shoot −25 |
+| Hold the Door | ♣ | common | 1 | H | the next wave 8 (12) s later (before the alarm: the first) |
+| Grease the Hinges | ♣ | common | 1 (0) | H, a locked door | it opens silently (not iron) |
+| Steady, Boys | ♠ | common | 1 | H/G | everyone +15 (20) aim for 8 (12) s |
+| Lasso | ♣ | common | 1 (0) | G, a posse rider within 7 (9) | pulled off his horse |
+| Fast Count | ♦ | uncommon | 1 | H | cracking +60% (80%) for 10 (15) s |
+| Second Wind | ♥ | uncommon | 2 (1) | H/G | every downed outlaw gets up with 1 (2) |
+| Bribe the Guard | ♦ | uncommon | 2 (1) | H before the alarm, a lawman | looks away 20 (30) s (Pinkertons and hunters half); suspicion −10 |
+| Fake Badge | ♦ | uncommon | 1 | H, an outlaw | nothing they do looks wrong for 15 (25) s |
+| Diversion Fire | ♦ | uncommon | 2 | H before the alarm, a spot | townsfolk within 9 (11) run out; calm guards look 10 (14) s; suspicion +10 (0) |
+| Cut the Telegraph | ♦ | uncommon | 1 | H | waves 6 (9) s later, the getaway's posse 3 (5) s later |
+| Stampede | ♣ | uncommon | 2 | G | close riders slowed to a crawl 4 (6) s; the rest 3 (5) s later |
+| Hands Up! | ♣ | uncommon | 2 | H, a lawman within 5 of an outlaw who sees him | gives up 70% (90%); quiet before the alarm (+15 suspicion) |
+| Siesta | ♥ | uncommon | 2 | H before the alarm | no suspicion builds for 10 (15) s |
+| Fresh Horses | ♥ | uncommon | 1 | G | +1.2 (1.5) speed for 8 (12) s; wounded horses as good as new |
+| Ace in the Hole | ♦ (always an ace) | rare | 0 | H/G | draw 2 (3), +1 nerve |
+| Dynamite Bundle | ♠ | rare | 2 (1) | H/G, within 7 (9) of an outlaw | a 5×5 blast, 2 wounds; loud |
+| Inside Job | ♦ | rare | 3 (2) | H, a safe or strongbox | opens at once, quietly, even a time lock or keyed box |
+| The Back Trail | ♥ | rare | 2 | G | riders still coming 8 (10) s later; close ones lose 3 (5) s |
+| Jesse's Plan (James-Younger) | ♦ | signature | 1 | H | everyone moves and cracks 50% faster for 8 (12) s |
+| The Bandit Queen's Smile (Belle Starr) | ♦ | signature | 1 | H before the alarm, a spot | everyone calm within 5 (6) looks at Belle 15 (20) s; suspicion −10 |
+| Hole-in-the-Wall (Wild Bunch) | ♥ | signature | 2 | G | riders within 16 crawl 5 (7) s; the rest 6 (8) s later |
+| Still Wearing the Badge (Daltons) | ♦ | signature | 2 | H | nothing any outlaw does looks wrong for 10 (15) s |
+| Horse Race (Sam Bass) | ♥ | signature | 1 | G | +2 speed for 5 (8) s |
+| The Po8's Verse (Black Bart) | ♦ | signature | 1 | H/G | before the alarm suspicion −25 (35); after, the law still coming 6 (9) s later |
+| Seymour Special (Renos) | ♣ | signature | 1 (0) | H, a safe, strongbox, door or wall | a muffled charge without a stick: opens it, no money burnt, +20 suspicion |
+| El Corrido (Murrieta) | ♦ | signature | 1 | H | every townsperson looks away 15 (25) s and won't run for help; suspicion −10 |
+
+**Charms** (passive, whole run): Lucky Horseshoe (once a scene the first hit on an outlaw misses), Whiskey Flask (riders
+heal 1 more after a job), Rabbit's Foot (4 cards in the spoils), Gold Tooth (the fence keeps 5% less), all common;
+Pocket Watch (nerve every 8 s), Preacher's Bible (+1 nerve to start and hold), Silver Spurs (+0.4 gallop),
+Rattlesnake Rattle (suspicion builds 15% slower), uncommon; Dead Man's Hand (aces-and-eights two pair counts as a full
+house, a pair of aces or eights as two pair; draw 1 more each scene), Marked Deck (flushes and straights need only 4
+cards), Stolen Tin Star (waves 3 s later, posses 2 s later), rare.
+
+**Controls.** The hand sits at the bottom right of the heist and getaway screens (above the crew cards on a phone), with
+the nerve dots, the poker strip (the held cards and the hand they make) and, when you have a pair or better, the 💰
+cash-in button. **F1–F5** play the card in that place (the tab on its corner); a card that needs a target waits for a
+click (Esc cancels); **Shift+F1–F5** (or the 🃏 tab) holds it; **Shift+C** cashes the poker hand in; **Shift+D** the deck
+viewer (deck, poker hand, charms, the payout table). F-keys were the clean free row: 1–5 are the riders, 6–9 the groups,
+and most letters are orders. Touch: tap a card, then tap the target; or drag a card onto the map (or onto the poker strip
+to hold it). Cards can be played while paused, like any order. The deck viewer is also on the run's top bar (🂠).
+
+**1-v-1 and solo Marshal.** The gang's deck works the same on the gang's device; card plays are orders in the scene's
+log, so the Marshal's device re-runs them exactly. The Marshal never sees the hand, nerve, deck or poker hand: his live
+view shows a played card's effect (a smoke cloud, his men pinned or looking away) and the ticker names cards that show
+("The gang plays a trick: Smoke Bomb"); quiet ones (a bribe, a badge, a coin) only by what his men do. After a scene the
+capsule he re-runs it from is opened like the rest of the scene (so he learns that scene's draw pile then, as he learns
+their gear). The bot gang in solo Marshal plays cards and poker like the sim bot. **Next:** a small reward deck for the
+Marshal (a card after every outlaw he jails or kills: a wanted poster that marks one rider, a posse horse relay, a
+judge's warrant), not built yet; his device already deals him a hand of 3 sealed and public cards a round.
+
+**Files.** `deck.js` (cards, the poker evaluator, draws and nerve, every effect, scene cash-ins, the spoils, the counter,
+the hideout's burn and practise); data in `content.js` (`CARDS`, `CHARMS`, `DECKS`, `SUITS`, `CARD_SUIT`, `PAY_TOWN`,
+`PAY_SCENE`, `SERVICES`, `GEAR_TIER`, `NERVE`); hooks in `scene.js` (smoke, timers, alarm, down, the card orders),
+`engine.js` (spoils, wages, the counter, migration v2→v3); the bot in `bots.js` (`botCards`, `botSpoils`, `botTrade`);
+card art in `render.js` (`OTArt.card`: an original SVG playing card with the trick drawn in the middle); the screens in
+`ui.js`. Tests: `node tests/deck-rules.js`, `NODE_PATH=$(npm root -g) node tests/deck-smoke.js` (shots `deck-*`),
+`node tests/sim.js 40 cards` (each card's effect on winning).
+
 ## FTL randomness
 Event cards at map nodes and hideouts, each with 2 to 4 choices. Some choices need a role or an item (a Smooth Talker
 option, a Sniper option, "use a stick of dynamite"); role options have better odds. Outcomes are rolled from the run's
@@ -423,6 +559,8 @@ Open `index.html` from the static server (http://localhost:8800/outlaw-trail/). 
   autoplayer in three styles (smart, clean, loud) for the sims.
 - `render.js`: everything drawn (portraits in SVG, the canvas scene, the territory map). Replaceable by a 3D view or
   Unity. `ui.js`: screens, input, camera, pause. `sound.js`: synthesised sound. `save.js`: the kit's save/continue.
+- `deck.js`: the cards (the deck, nerve and draws, every card's effect, the poker hand and its payouts, the spoils, the
+  trading counter). Pure and deterministic like the engine.
 - Tests: `node tests/sim.js 200 all` (balance by play style, with roles and gear in winning crews, job sizes, catches,
   quits and where the money goes), `node tests/sim.js 60 roles` (role effect, paired seeds), `node tests/replay.js`
   (determinism), `node tests/rules.js` (gangs of 3, the scouting cap, catches, job sizes, gear use and loss, upgrade
@@ -437,12 +575,15 @@ Open `index.html` from the static server (http://localhost:8800/outlaw-trail/). 
 
 ## Prototype numbers *(tuned)*
 Goal $12,000; 13 map columns (about 11 jumps); the front starts 1.6 columns back and moves 0.55 + heat/250 a jump,
-0.6 a job and 0.35 a day lying low. Fence 30% (Smooth Talker 25%, Fence's friend 15%). Waves: first 12 s after the
+0.6 a job and 0.35 a day lying low. Fence 30% (Smooth Talker 27%, Fence's friend 18%; 25% and 15% before the cards). Waves: first 12 s after the
 alarm, then every 10 s. Cracking (work a second; a safe needs 6, a strongbox 2): base 0.9, Demolitions 1.0,
 Safecracker 1.15, Fast Hands 1.25 (+0.3 a level), ×1.5 with a drill, ×1.4 Master cracker. Loot: store $700-1,100, card
 game $1,000-1,500, stagecoach $1,400-2,100, payroll $2,400-3,600, small-town bank $3,000-4,600, riverboat $4,400-6,600,
 express $4,800-7,200, city bank $6,000-9,000 (+6% a job done). Shares 10% of each take; quit numbers $900-1,800.
 Getaways: 60 / 80 / 88 squares long by size; posse ×0.5 / ×0.85 / ×1.0.
+Since the cards (Nov 30): wages 35% of each rider's 10% share at the fence; hires $380 + $250 a level (good trait +$100,
+bad −$60, a Smooth Talker −20%); nerve start 2, hold 3, +1 every 12 s; hand 4 in a heist, 3 in a getaway, 5 at most;
+a draw every 15 s.
 
 Sim results after the gang-of-3, job sizes, gear, upgrades, catches and shares (Nov 29; 200 runs per style, 0
 errors; the bot is a decent but not clever player). The bot buys gear, takes upgrades, scouts at most two targets,
@@ -522,3 +663,44 @@ Solo Marshal (`node tests/sim-vs.js 40 all`: the Marshal bot stands in for the h
 at 40 matches): by the gang's hidden personality careful 48%, greedy 23%, wild 55%, ghostly 73% (overall about 50%); by
 lawman: county 60%, Pinkerton 63%, Reeves 70%, Earp 63% (88% when his men had +8 aim; now +5), Tilghman 48%, Heck Thomas 45%,
 Parker 50%, McNelly 48%. A careful human Marshal who reads the notebook should do better than the bot.
+
+**After the cards, the poker hand and the trading counter** (Nov 30; smart 200 runs, clean and loud 200 each, 0 errors).
+Taking money out of gear first sent smart to 75% with no cards played at all (88% with them): the bot used to spend about
+$2,900 a run on gear and services. Wages (35% of each share, paid at the fence; $3,900 a run), dearer hires ($1,040) and
+the smaller fence discount for a Smooth Talker brought it back:
+
+| Bot style | Before the cards | Now | Cards played a run | Held for poker a run |
+|---|---|---|---|---|
+| Smart | 54% | 57% | about 40 | 5.0 |
+| Clean | 27% | 23% | about 30 | 4.5 |
+| Loud | 15% | 30% | about 35 | 4.6 |
+
+Loud is now properly viable (Quick Draw, Covering Fire, Bandages and Second breath keep a shootout going). Heat ends runs
+higher than before (about 94, was 71) because the cash bribe is gone; the bot trades for it when it can, and ambushes
+rose from 0.49 to 0.8 a run. Starting gangs (smart): Quiet Ones 56%, Hard Cases 30%, Charmers 84%, random 58%.
+
+Poker hands cashed per 100 smart runs: at the counter pair 93, three of a kind 47, full house 7, four of a kind 5, two pair
+2, flush 1; in a scene (four of a kind, to reset an alarm) 1. The bot holds pairs toward bigger hands and cashes in when
+the hand is full or it's three of a kind or better; it cashes in mid-scene only to save a job (a downed rider and a full
+house or a heart flush, an alarm and four of a kind). A human can do much more with the mid-scene payouts.
+
+Cards played per smart run: Quick Draw 5.8, Bandage 5.1, Smoke Bomb 4.7, Hold the Door 4.5, Covering Fire 3.0,
+Distraction 2.3, Fake Badge 1.7, Ace in the Hole 1.5, Bribe 1.1, Cut the Telegraph 1.1, then the rarer ones. Most picked
+from the spoils: Inside Job 85%, The Back Trail 82%, jokers 78%, dynamite 75%, Second Wind 71%, Stampede 68%; least:
+Steady, Boys, Lantern, Distraction, Bandage, Grease (the starting deck already has the commons).
+
+Card effect (`node tests/sim.js 30 cards`: one more copy of a card in the starting deck vs none, same seeds; ±12 points of
+noise at 30 pairs, so only the ends mean much): strongest Bribe the Guard, Cut the Telegraph, Siesta, Ace in the Hole (+23
+each), Fast Count and The Back Trail (+20); weakest Quick Draw, Grease the Hinges, Fresh Horses (+7). Every card helped;
+none is a must-have.
+
+Named gangs (40 runs each): the Nobodies 53%, James-Younger 43%, **Belle Starr 88%**, Wild Bunch 33%, Daltons 58%, Sam
+Bass 48%, **Black Bart 83%**, Renos 43%, Murrieta 53%. Open balance question: Belle's quirk (a stolen fast horse in the
+stash at every town) is worth much more now that gear can't be bought, and both she and Bart lead with a Smooth Talker,
+whose money edges (fence, cheaper hires, talking quitters round) matter more now that money pays the gang. Next to try:
+Belle's stolen horse every other town, or heat +12.
+
+Solo Marshal (`node tests/sim-vs.js 24 all`, the Marshal bot's win rate): by the gang's personality careful 67%, greedy
+42%, **wild 13%** (was 55%: a loud bot gang with cards is now hard for the Marshal bot), ghostly 79%; by lawman 42% to 63%.
+1-v-1 (`node tests/vs-rules.js`): card plays re-run identically on the Marshal's device, and no check found a hand,
+nerve, draw pile or poker hand in the live view or the room.

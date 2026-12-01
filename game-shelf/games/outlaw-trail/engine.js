@@ -8,11 +8,13 @@
   const C = root.OTContent || require('./content.js');
   const Bots = () => root.OTBots || require('./bots.js');
   const Scene = () => root.OTScene || require('./scene.js');
+  const D = () => root.OTDeck || require('./deck.js');
 
   const pr = (who, he, she) => (who && who.she ? she : he);
   const aan = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
-  const COLS = 13, GOAL = 12000, START_CASH = 300, CREW_MAX = 5, START_CREW = 3, ROSTER_MAX = 7;
+  const COLS = 13, GOAL = +(typeof process !== 'undefined' && process.env && process.env.OT_GOAL) || 12000, START_CASH = 300, CREW_MAX = 5, START_CREW = 3, ROSTER_MAX = 7;
   const SHARE = 0.10;            // each rider's personal share of every job they ride on (of the take)
+  const WAGE = 0.35;              // (Andy, Nov 30: money is for paying your people) 35% of it is paid as wages at the fence; the rest is their stake, paid if they quit
   const RETIRE = [900, 1800];   // the share at which a rider starts to think about quitting
   const CATCH = [0.4, 0.04, 0.65]; // chance a target has a catch: base, + per job done, cap
 
@@ -99,7 +101,7 @@
   function newRun(opt) {
     opt = opt || {};
     const seed = opt.seed != null ? opt.seed | 0 : (Date.now() & 0x7fffffff);
-    const st = { v: 2, seed, rng: seed, stash: [], phase: 'travel', cash: START_CASH, goal: GOAL, heat: 5, notor: 0, goodwill: 0, crew: [], nid: 1,
+    const st = { v: 3, seed, rng: seed, stash: [], phase: 'travel', cash: START_CASH, goal: GOAL, heat: 5, notor: 0, goodwill: 0, crew: [], nid: 1,
       jumps: 0, days: 0, jobsDone: 0, front: -1.6, at: null, map: null,
       marshal: null, plan: null, scene: null, job: null, hideout: null, town: null, event: null, news: null, jobs: [], log: [],
       stats: { kills: { guard: 0, law: 0, civ: 0 }, dead: [], jailed: [], taken: 0, fenced: 0, ambushes: 0 }, result: null, evSeen: [], gang: opt.roles ? 'custom' : (opt.gang || 'quiet'), style: opt.style || null, fx: [] };
@@ -126,6 +128,8 @@
     if (opt.persona) st.persona = opt.persona;
     // 1-v-1: a human plays the Marshal (vs-core.js); his men, money and cards come in from his device as actions
     if (opt.vs) { st.vs = { on: true, round: 0, push: null, informer: false, posters: 0, telegraph: false, reserve: [], sights: [], hireNews: [], cards: [], done: [], cap: null }; st.marshal.force = Object.assign({}, LM && LM.force || C.VS.startForce); st.vs.mchar = LM ? opt.mchar : null; st.vs.mods = Object.assign({}, LM && LM.mods); if (st.vs.mods.frontStart) st.front += st.vs.mods.frontStart; }
+    // the cards: the trick deck, the poker hand (held cards), charms and trade credits (deck.js)
+    st.deck = D().startDeck(st); st.pocket = []; st.charms = []; st.credits = []; st.spoils = null;
     st.map = genMap(st); st.at = st.map.nodes[0].id; st.map.nodes[0].visited = true;
     reveal(st);
     st.marshal.says = `${st.marshal.name} has your names. ${pr(st.marshal, 'He', 'She')}'s starting from Kansas City.`;
@@ -258,8 +262,8 @@
     const with_ = f => cr.find(f);
     let o = null;
     switch (req) {
-      case 'timelock': case 'ironcar': o = with_(x => x.role === 'demo' && (gearN(x, 'dynamite') || hasUp(x, 'd_powder'))) || with_(x => gearN(x, 'dynamite')); break;
-      case 'clerkkey': o = with_(x => x.role === 'talker' || hasUp(x, 'silver')) || with_(x => gearN(x, 'dynamite')); break;
+      case 'timelock': case 'ironcar': o = with_(x => x.role === 'demo' && (gearN(x, 'dynamite') || hasUp(x, 'd_powder'))) || with_(x => gearN(x, 'nitro')) || with_(x => gearN(x, 'dynamite')); break;
+      case 'clerkkey': o = with_(x => x.role === 'talker' || hasUp(x, 'silver')) || with_(x => gearN(x, 'dynamite') || gearN(x, 'nitro')); break;
       case 'rifleman': o = with_(x => x.role === 'sniper') || with_(x => gearN(x, 'rifle')); break;
       case 'longride': o = with_(x => x.role === 'doc') || with_(x => gearN(x, 'medkit')); break;
     }
@@ -312,7 +316,7 @@
   function startEvent(st, ev, after) { st.event = { id: ev.id, hide: !!ev.hideout, after, result: null }; if (!st.evSeen.includes(ev.id)) st.evSeen.push(ev.id); }
   function eventDef(st) { if (!st.event) return null; if (st.event.id === 'quit') return quitEvent(st); if (st.event.id === 'unpaid') return unpaidEvent(st); return C.EVENTS.find(e => e.id === st.event.id) || C.HIDEOUT_EVENTS.find(e => e.id === st.event.id); }
   // the cut a quitting rider rides off with, and what it costs to keep them
-  const quitCut = o => Math.floor((o.earned || 0) / 50) * 50;
+  const quitCut = o => Math.floor((o.stake != null ? o.stake : o.earned || 0) / 50) * 50;
   const keepCost = o => Math.round(0.35 * (o.earned || 0) / 50) * 50;
   function quitEvent(st) {
     const o = st.crew.find(x => x.id === st.event.who) || st.crew[0], cut = quitCut(o), keep = keepCost(o), first = o.name.split(' ')[0];
@@ -377,6 +381,7 @@
       if (fx.leave) { o.status = 'left'; st.stats.unpaidLeft = (st.stats.unpaidLeft || []).concat(o.name); st.stash.push(...o.gear); o.gear = []; said.push(`${o.name} leaves the gang. ${pr(o, 'His', 'Her')} gear stays in the stash.`); log(st, `${o.name} left: never paid.`); }
       if (fx.stipend) { st.cash = Math.max(0, st.cash - fx.stipend); spend(st, 'stipends', fx.stipend); o.unpaid = 0; said.push(`${o.name} stays.`); }
       if (fx.calm) { o.unpaid = Math.max(0, patience(o) - 2); said.push(`${o.name} stays (for now).`); } } }
+    if (fx.spoils) D().rollSpoils(st, { size: 'medium', charms: false, why: 'event' });
     if (fx.xp) rollOffers(st);
     if (fx.heal) for (const o of a) o.hp = Math.min(o.maxHp, o.hp + fx.heal);
     if (fx.xp) for (const o of a) gainXp(o, fx.xp);
@@ -421,7 +426,8 @@
   // after the heist scene: build the getaway from whoever rode out
   function heistDone(st) {
     const sc = st.scene, rec = st.job.rec;
-    Object.assign(rec, { alarm: sc.alarm, dyn: sc.rec.dyn, doors: sc.rec.doors, shots: sc.rec.shots, hurtCiv: sc.rec.hurtCiv, keyed: !!sc.rec.keyed, demoLock: !!sc.rec.demoLock, lawDead: (rec.lawDead || []).concat(sc.rec.lawDead || []) });
+    D().end(st, sc);
+    Object.assign(rec, { cut: sc.rec.cut || 0, alarm: sc.alarm || !!sc.everAlarm, dyn: sc.rec.dyn, doors: sc.rec.doors, shots: sc.rec.shots, hurtCiv: sc.rec.hurtCiv, keyed: !!sc.rec.keyed, demoLock: !!sc.rec.demoLock, lawDead: (rec.lawDead || []).concat(sc.rec.lawDead || []) });
     for (const k in sc.rec.kills) rec.kills[k] += sc.rec.kills[k];
     const riders = [];
     for (const u of sc.units) if (u.side === 'gang') {
@@ -431,7 +437,7 @@
       else if (u.down || !u.out) { o.status = 'jailed'; o.hp = Math.max(1, o.hp); rec.jailed.push(o.id); st.stats.jailed.push(o.name); loseGear(st, o, 'to the sheriff'); }
       else riders.push({ id: o.id, bags: u.bags, val: u.bagVal || 0, loot: u.loot || 0 });
     }
-    st.job.riders = riders; st.job.wasAlarm = sc.alarm; st.job.waveLeft = sc.waves.slice(sc.waveI);
+    st.job.riders = riders; st.job.wasAlarm = sc.alarm; st.job.waveLeft = sc.waves.slice(sc.waveI); st.job.cut = sc.rec.cut || 0;
     // a quick smash-and-grab: out within 14 s of the alarm, and the posse is still saddling up
     st.job.lead = sc.alarm ? Math.max(0, 14 - (sc.t - sc.alarmT) / Scene().TPS) : 0;
     st.scene = null;
@@ -443,6 +449,7 @@
   function capsule(st) { if (!st.vs) return; st.vs.sceneN = (st.vs.sceneN || 0) + 1; st.scene.sid = st.vs.sceneN; st.vs.cap = JSON.parse(JSON.stringify({ rng: st.rng, crew: st.crew, scene: st.scene, marshal: { name: st.marshal.name, she: st.marshal.she }, phase: st.scene.mode })); }
   function chaseDone(st) {
     const sc = st.scene, rec = st.job.rec;
+    D().end(st, sc);
     rec.shots += sc.rec.shots; rec.dyn += sc.rec.dyn; rec.lawDead = (rec.lawDead || []).concat(sc.rec.lawDead || []);
     for (const k in sc.rec.kills) rec.kills[k] += sc.rec.kills[k];
     if (sc.rec.hunterDown && st.marshal.hunter) st.marshal.hunter.alive = false;
@@ -479,6 +486,7 @@
       if (wiped(st)) return;
       if (!rec.dead.length && !rec.jailed.length) st.stats.cleanAmbush = (st.stats.cleanAmbush || 0) + 1;
       log(st, 'You shake the posse off.');
+      D().rollSpoils(st, { size: 'medium', charms: false, why: 'ambush' });
       return afterArrive(st);
     }
     jobDone(st);
@@ -487,7 +495,7 @@
     const rec = st.job.rec;
     st.jobsDone++; here(st).done = true;
     st.stats.taken += rec.take;
-    for (const id of rec.crew) { const o = st.crew.find(x => x.id === id); if (o && o.status === 'ok') { o.jobs++; gainXp(o, 1 + Math.min(2, o.kills ? 1 : 0)); o.earned = Math.round((o.earned || 0) + (st.quirk === 'gold' ? 0.15 : SHARE) * rec.take); } }
+    for (const id of rec.crew) { const o = st.crew.find(x => x.id === id); if (o && o.status === 'ok') { o.jobs++; gainXp(o, 1 + Math.min(2, o.kills ? 1 : 0)); const sh = (st.quirk === 'gold' ? 0.15 : SHARE) * rec.take; o.earned = Math.round((o.earned || 0) + sh); o.stake = Math.round((o.stake || 0) + sh * (1 - WAGE)); st.wages = Math.round((st.wages || 0) + sh * WAGE); } }
     if (st.vs && st.vs.mods && st.vs.mods.informAfterJob) st.vs.informer = true; // Bass Reeves tracks them from the job
     score(st, rec);
     st.jobs.push(rec);
@@ -503,6 +511,9 @@
     for (const o of alive(st)) { const before = o.hp, bench = !rec.crew.includes(o.id); o.hp = doc || bench ? o.maxHp : Math.min(o.maxHp, o.hp + 1); if (o.hp > before) st.hideout.healed.push(o.id); if (o.hp < 1) o.hp = 1; }
     rollOffers(st);
     payday(st, rec);
+    // the spoils (a pick of cards, maybe a charm): after every job that took some money
+    if (rec.take > 0) D().rollSpoils(st, { size: rec.size, clean: rec.clean, gentle: rec.gentle, why: 'job' });
+    if ((st.charms || []).includes('flask')) for (const o of alive(st)) if (rec.crew.includes(o.id)) o.hp = Math.min(o.maxHp, o.hp + 1);
     // a rider whose share has grown big enough wants out (FTL-style: let them go, pay them to stay, or talk them round)
     const q = alive(st).filter(o => o.trait !== 'loyal' && o.earned >= o.retire && alive(st).length > 1).sort((a, b) => (b.earned - b.retire) - (a.earned - a.retire))[0];
     if (q) { st.event = { id: 'quit', who: q.id, hide: true, after: 'hideout', result: null }; return; }
@@ -511,7 +522,7 @@
   }
   function enterTown(st, fence) {
     st.phase = 'town';
-    const cut = alive(st).some(o => hasUp(o, 'tk_fence')) ? 0.15 : has(st, 'talker') ? 0.25 : 0.30;
+    const cut = (alive(st).some(o => hasUp(o, 'tk_fence')) ? 0.18 : has(st, 'talker') ? 0.27 : 0.30) - ((st.charms || []).includes('goldtooth') ? 0.05 : 0);
     let got = 0, greedy = 0;
     if (fence && st.pendingLoot) {
       got = Math.round(st.pendingLoot * (1 - cut));
@@ -519,16 +530,20 @@
       got = Math.max(0, got - greedy);
       st.cash += got; st.stats.fenced += got;
     }
+    // wages: half of every rider's share, paid at the fence
+    let wages = 0;
+    if (fence && st.wages) { wages = st.wages; st.cash = Math.max(0, st.cash - wages); spend(st, 'wages', wages); st.wages = 0;
+    }
     const recruits = [];
     const n = ri(st, 2, 3);
     for (let i = 0; i < n; i++) {
       const o = mkOutlaw(st, pick(st, C.ROLE_IDS)); o.level = rand(st) < 0.3 ? 2 : 1; o.xp = o.level === 2 ? 2 : 0; o.picks = o.level - 1;
-      let cost = 300 + (o.level - 1) * 200 + (C.TRAITS[o.trait].good ? 80 : -60); if (o.trait === 'drunk') cost = Math.round(cost * 0.6);
+      let cost = 380 + (o.level - 1) * 250 + (C.TRAITS[o.trait].good ? 100 : -60); // money is for people now: hired guns cost more if (o.trait === 'drunk') cost = Math.round(cost * 0.6);
       if (has(st, 'talker')) cost = Math.round(cost * 0.8);
       o.cost = Math.round(cost / 10) * 10; o.maxHp = o.hp = stat(o, 'hp');
       recruits.push(o);
     }
-    st.town = { name: here(st).name, fenced: got, cut, gross: fence ? st.pendingLoot || 0 : 0, greedy, recruits, bought: [] };
+    st.town = { name: here(st).name, fenced: got, wages, cut, gross: fence ? st.pendingLoot || 0 : 0, greedy, recruits, bought: [], traded: [], stock: D().rollStock(st) };
     if (st.quirk === 'horses' && !st.stash.some(g => g.k === 'horse')) { st.stash.push(mkGear('horse')); st.heat = clamp(st.heat + 8, 0, 100); st.town.stolen = true; log(st, 'A fast horse goes missing from the livery. It\'s in your stash now.'); }
     rollOffers(st);
     if (fence) st.pendingLoot = 0;
@@ -582,6 +597,9 @@
       st.event.result = { ok, text: out.text, said, label: ch.label };
       return st;
     }
+    // the spoils wait for a pick (or a skip) before anything else between the scenes
+    if (st.spoils && !['spoil', 'charm', 'upgrade', 'equip', 'unequip', 'pass', 'pocketgear', 'unhold', 'retain', 'burn', 'practise'].includes(a.t)) throw new Error('Pick your spoils first (or skip them).');
+    if (D().apply(st, a)) return st;
     // anywhere between the action scenes: pick a skill upgrade, move gear between riders and the stash
     if (a.t === 'upgrade') {
       const o = st.crew.find(x => x.id === a.who && x.status === 'ok'); if (!o || !o.offer || !o.offer.includes(a.id)) throw new Error('no such upgrade on offer');
@@ -661,6 +679,7 @@
           st.hideout.days++; st.days++;
           const hole = st.quirk === 'hole', kin = st.quirk === 'kin' && here(st).col <= 5;
           st.heat = clamp(st.heat - (hole ? 25 : 12), 0, 100); st.front += kin ? 0 : hole ? 0.1 : 0.35;
+          st.hideout.practice = (st.hideout.practice || 0) + 1; // a quiet day to practise a card (upgrade one)
           for (const o of alive(st)) o.hp = Math.min(o.maxHp, o.hp + 1);
           log(st, `A day lying low. Heat ${st.heat}.`); return st;
         }
@@ -670,16 +689,9 @@
       }
       case 'town': {
         const T = st.town;
-        if (a.t === 'buy') {
-          const G = C.GEAR[a.item], it = G || C.ITEMS[a.item]; if (!it || st.cash < it.cost) throw new Error('cannot buy');
-          const o = a.who ? st.crew.find(x => x.id === a.who && x.status === 'ok') : null;
-          if (G) { // gear goes to a rider (or the stash)
-            if (a.who && !o) throw new Error('who?');
-            if (o) { if (!giveGear(o, a.item)) throw new Error(`${o.name.split(' ')[0]} can't carry more.`); } else st.stash.push(mkGear(a.item));
-          } else if (a.item === 'doctor') { if (!o) throw new Error('who?'); if (o.hp >= o.maxHp) throw new Error('not hurt'); o.hp++; }
-          else if (a.item === 'bribe') st.heat = clamp(st.heat - 20, 0, 100);
-          st.cash -= it.cost; T.bought.push(a.item); spend(st, G ? 'gear' : 'services', it.cost); return st;
-        }
+        // (Andy, Nov 30: "you're trading in the cards that you get for the gear in the store... money is for paying
+        // your people or buying new outlaws"): gear, charms and services come from the trading counter (deck.js 'trade')
+        if (a.t === 'buy') throw new Error('The store doesn\'t take money any more: trade cards at the counter.');
         if (a.t === 'recruit') {
           const o = T.recruits[a.i]; if (!o || st.cash < o.cost || alive(st).length >= ROSTER_MAX) throw new Error('cannot hire');
           st.cash -= o.cost; spend(st, 'hires', o.cost); T.recruits.splice(a.i, 1); delete o.cost; st.crew.push(o); rollOffer(st, o);
@@ -694,6 +706,7 @@
 
   // an older save (v1: gang-wide supplies in st.items, no gear, upgrades or shares) -> v2
   function migrate(st) {
+    if (st && st.v === 2) { for (const o of st.crew) if (o.stake == null) o.stake = o.earned || 0; st.deck = D().startDeck(st); st.pocket = []; st.charms = []; st.credits = []; st.spoils = null; if (st.town && !st.town.stock) { st.town.stock = D().rollStock(st); st.town.traded = []; } st.v = 3; return st; }
     if (!st || st.v >= 2) return st;
     const map = { horses: 'horse', dynamite: 'dynamite', disguise: 'disguise', bandages: 'bandages' };
     st.stash = st.stash || [];
@@ -703,10 +716,10 @@
     delete st.items;
     if (st.plan) { st.plan.looked = st.plan.targets.filter(t => t.looks).map(t => t.i); for (const t of st.plan.targets) { t.req = t.req || null; t.reqKnown = !!t.reqKnown; t.size = t.size || C.JOBS[t.type].size; t.crewMin = t.crewMin || 1; t.crewMax = t.crewMax || 4; } }
     st.v = 2; rollOffers(st);
-    return st;
+    return migrate(st);
   }
 
-  const OT = { patience, stipend, RETAINER, PAID_MIN, rideStep, bandOf, frontAt, day, sight, C, COLS, GOAL, GANGS, CREW_MAX, START_CREW, ROSTER_MAX, SCOUT_CAP, SHARE, migrate, hasUp, slots, gearN, gearAll, giveGear, useGear, mkGear, upOptions, rollOffers, beats, quitCut, keepCost, levelFor, LEVEL_XP, rand, ri, pick, clamp, shuffle, newRun, apply, stat, alive, has, node, here, nextNodes, frontStep, poolSize, reward, menList,
+  const OT = { WAGE, log, patience, stipend, RETAINER, PAID_MIN, rideStep, bandOf, frontAt, day, sight, C, COLS, GOAL, GANGS, CREW_MAX, START_CREW, ROSTER_MAX, SCOUT_CAP, SHARE, migrate, hasUp, slots, gearN, gearAll, giveGear, useGear, mkGear, upOptions, rollOffers, beats, quitCut, keepCost, levelFor, LEVEL_XP, rand, ri, pick, clamp, shuffle, newRun, apply, stat, alive, has, node, here, nextNodes, frontStep, poolSize, reward, menList,
     pr, eventDef, canChoose, choiceChance, spotChance, heistDone, chaseDone, gainXp, mkOutlaw, rehire };
   if (typeof module !== 'undefined' && module.exports) module.exports = OT; else root.OT = OT;
 })(typeof window !== 'undefined' ? window : globalThis);

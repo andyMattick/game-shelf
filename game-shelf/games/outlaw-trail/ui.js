@@ -145,7 +145,7 @@
     else if (st.phase === 'hideout') { Snd.ambient('crickets'); v.innerHTML = hideoutHTML(); bindHideout(); }
     else if (st.phase === 'town') { Snd.ambient('piano'); v.innerHTML = townHTML(); bindTown(); }
     if (VSU()) VSU().decorate(v);
-    eventCard();
+    eventCard(); spoilsCard();
   }
   function hud() {
     const st = S.st, m = st.marshal, h = OT.here(st);
@@ -158,9 +158,10 @@
       <div class="stat"><small>Jobs · day</small><b>${st.jobsDone} · ${st.jumps + st.days + st.jobsDone}</b></div>
       <div class="stat"><small>The Marshal's front</small><b style="color:${gap < 1.2 ? '#ff8a6a' : gap < 2.5 ? '#ffd08a' : '#bfe0a0'}">${gap <= 0 ? 'on you' : gap.toFixed(1) + ' days behind'}</b></div>
       <span class="grow"></span>
+      <button class="btn small dark cardsBtn" id="cardsBtn" title="Your cards: the deck, the poker hand, charms, what hands pay">🂠 ${st.deck.length} · 🃏 ${(st.pocket || []).length}/5${(st.credits || []).length ? ` · ${st.credits.length} credit${st.credits.length > 1 ? 's' : ''}` : ''}</button>
       <button class="marsh" id="marshBtn" aria-label="The Marshal's notebook"><div class="pf">${Art.portrait(m.look, { star: true, label: m.name, bg: '#d9c3a0', bg2: '#8a6a4a' })}</div><span>${esc(m.name)}<br><small style="color:#d9b98a">${OT.pr(m, 'his', 'her')} notebook</small></span></button>
       <button class="btn small dark" id="menuBtn" aria-label="Menu">☰</button>`;
-    $('#marshBtn').onclick = notebook; $('#menuBtn').onclick = menu;
+    $('#marshBtn').onclick = notebook; $('#menuBtn').onclick = menu; $('#cardsBtn').onclick = () => deckViewer('deck');
   }
   // a rider's gear slots: icons with uses; in town each one can go back to the stash
   function gearHTML(o, edit) {
@@ -171,7 +172,7 @@
   const upsHTML = o => o.ups.length || (o.offer && o.offer.length) ? `<div class="ups">${o.ups.map(id => `<span class="up ${C.UPGRADES[id].gen ? 'gen' : ''}" title="${esc(C.UPGRADES[id].text)}">${esc(C.UPGRADES[id].name)}</span>`).join('')}${o.offer && o.offer.length ? '<span class="up new">⬆ pick a skill</span>' : ''}</div>` : '';
   // earned share against the number they'd quit at
   const unpaidHTML = o => { const n = o.unpaid || 0, p = OT.patience(o); return `<small class="unpaid ${n >= p - 1 ? 'hot' : ''}" title="Jobs and towns in a row without pay (a share under $${OT.PAID_MIN}, the bench, riding past a town's jobs). At ${p} ${o.name.split(' ')[0]} wants out.">unpaid: ${n} of ${p}</small>`; };
-  const shareHTML = o => unpaidHTML(o) + (o.trait === 'loyal' ? `<div class="share"><small>Share ${money(o.earned || 0)} · loyal: never quits</small></div>` : `<div class="share" title="${esc(o.name.split(' ')[0])} thinks about quitting with ${OT.pr(o, 'his', 'her')} share at ${money(o.retire)}"><small>Share ${money(o.earned || 0)} of ${money(o.retire)}</small><div class="bar"><i style="width:${Math.min(100, 100 * (o.earned || 0) / Math.max(1, o.retire))}%"></i></div></div>`);
+  const shareHTML = o => unpaidHTML(o) + (o.trait === 'loyal' ? `<div class="share"><small>Share ${money(o.earned || 0)} · loyal: never quits</small></div>` : `<div class="share" title="${esc(o.name.split(' ')[0])} earns 10% of every job ${OT.pr(o, 'he', 'she')} rides on: ${Math.round(OT.WAGE * 100)}% of it is paid as wages at the fence, the rest (${money(o.stake != null ? o.stake : o.earned || 0)} so far) ${OT.pr(o, 'he', 'she')} takes if ${OT.pr(o, 'he', 'she')} quits. ${OT.pr(o, 'He', 'She')} thinks about quitting at ${money(o.retire)} earned."><small>Share ${money(o.earned || 0)} of ${money(o.retire)}</small><div class="bar"><i style="width:${Math.min(100, 100 * (o.earned || 0) / Math.max(1, o.retire))}%"></i></div></div>`);
   function crewHTML(sel, onlyOk, edit) {
     return `<div class="crew">${S.st.crew.filter(o => !onlyOk || o.status === 'ok').map(o => {
       const R0 = C.ROLES[o.role], T0 = C.TRAITS[o.trait];
@@ -300,8 +301,8 @@
     return `<div class="panel">${upgradeHTML()}${st.news ? newsHTML(st.news) : ''}
       <div class="cols"><div class="paper sheet"><h2>The hideout</h2><p>An old line shack in the hills above ${esc(h.name)}. ${has('doc') ? 'Doc stitches everyone up.' : 'Everyone mends a little.'} ${H.days ? `You've lain low ${H.days} day${H.days > 1 ? 's' : ''}.` : ''}</p>
         ${crewHTML(null, true, true)}${retainHTML()}<h3 style="font-family:var(--body);font-weight:700;margin:10px 0 4px">The stash</h3>${itemsHTML(true)}
-        <div class="row" style="margin-top:12px"><button class="btn sage" id="lowBtn">Lie low a day <small style="color:#e8f4d8">(heat −12, +1 wound each; the front gains ground)</small></button><span class="grow"></span><button class="btn go" id="leaveBtn">Ride into town to fence it</button></div></div>
-        <div class="paper sheet"><h2>The take</h2><p style="font-size:22px;margin:0">${money(st.pendingLoot || 0)}</p><small>The fence keeps ${alive().some(o => OT.hasUp(o, 'tk_fence')) ? '15' : has('talker') ? '25' : '30'}%${alive().some(o => o.trait === 'greedy') ? ', and greedy hands take $100 each' : ''}.</small><div style="margin-top:10px">${saysHTML(frontLine())}</div></div></div></div>`;
+        <div class="row" style="margin-top:12px"><button class="btn sage" id="lowBtn">Lie low a day <small style="color:#e8f4d8">(heat −12, +1 wound each, practise a card; the front gains ground)</small></button><span class="grow"></span><button class="btn go" id="leaveBtn">Ride into town to fence it</button></div></div>
+        <div class="paper sheet"><h2>The take</h2><p style="font-size:22px;margin:0">${money(st.pendingLoot || 0)}</p><small>The fence keeps ${alive().some(o => OT.hasUp(o, 'tk_fence')) ? '18' : has('talker') ? '27' : '30'}%${alive().some(o => o.trait === 'greedy') ? ', and greedy hands take $100 each' : ''}.</small><div style="margin-top:10px">${saysHTML(frontLine())}</div></div></div>${campfireHTML()}</div>`;
   }
   // riders who haven't been paid lately: a retainer keeps them sweet (one each per stay at the hideout)
   function retainHTML() {
@@ -311,33 +312,22 @@
   }
   const has = r => alive().some(o => o.role === r);
   function frontLine() { const st = S.st, gap = OT.here(st).col - st.front; return gap < 1 ? `${st.marshal.name} is less than a day behind you. Don't stay long.` : gap < 2.5 ? `${st.marshal.name}'s posse is a couple of days back.` : `${st.marshal.name} is still a long way off.`; }
-  function bindHideout() { bindUpgrade(); bindGear(); $('#lowBtn').onclick = () => { Snd.click(); act({ t: 'laylow' }); }; $('#leaveBtn').onclick = () => { Snd.cash(); act({ t: 'leave' }); }; document.querySelectorAll('[data-retain]').forEach(b => b.onclick = () => { Snd.cash(); act({ t: 'retain', who: b.dataset.retain }); }); }
+  function bindHideout() { bindUpgrade(); bindGear(); bindCampfire(); $('#lowBtn').onclick = () => { Snd.click(); act({ t: 'laylow' }); }; $('#leaveBtn').onclick = () => { Snd.cash(); act({ t: 'leave' }); }; document.querySelectorAll('[data-retain]').forEach(b => b.onclick = () => { Snd.cash(); act({ t: 'retain', who: b.dataset.retain }); }); }
 
   // town
   function townHTML() {
     const st = S.st, T = st.town;
     const crew = alive();
-    const shop = Object.entries(C.ITEMS).map(([k, it]) => {
-      const who = k === 'doctor';
-      const targets = k === 'doctor' ? crew.filter(o => o.hp < o.maxHp) : crew;
-      return `<div class="item"><b>${esc(it.name)} · ${money(it.cost)}</b><small>${esc(it.text)}</small>${who ? `<div class="row">${targets.length ? targets.map(o => `<button class="btn small" data-buy="${k}" data-who="${o.id}" ${st.cash < it.cost ? 'disabled' : ''}>${esc(short(o))}</button>`).join('') : '<small>Nobody needs it.</small>'}</div>` : `<button class="btn small" data-buy="${k}" ${st.cash < it.cost ? 'disabled' : ''}>Buy</button>`}</div>`;
-    }).join('');
-    // gear: bought for one rider, who carries it into jobs (lost if they're killed or jailed)
-    const gear = C.GEAR_IDS.map(k => { const G = C.GEAR[k], has = OT.gearAll(st, k);
-      return `<div class="item gearItem"><b><span class="gi">${G.icon}</span> ${esc(G.name)} · ${money(G.cost)}</b><small>${esc(G.text)}</small>${has ? `<small class="muted">The gang has ${has}${G.uses ? ' use' + (has > 1 ? 's' : '') : ''}.</small>` : ''}
-        <div class="row"><small>For:</small>${crew.map(o => { const full = o.gear.length >= OT.slots(o); return `<button class="btn small" data-buy="${k}" data-who="${o.id}" ${st.cash < G.cost || full ? 'disabled' : ''} title="${full ? 'No free slot' : ''}">${esc(short(o))}${full ? ' (full)' : ''}</button>`; }).join('')}</div></div>`; }).join('');
     const recs = T.recruits.map((o, i) => { const T0 = C.TRAITS[o.trait]; return `<div class="item"><div class="oc ${T0.good ? '' : 'bad'}">${pf(o)}<div><div class="nm">${esc(fullName(o))}</div><div class="tr">${C.ROLES[o.role].icon} ${C.ROLES[o.role].name} · level ${o.level} · <b>${T0.name}</b>: ${esc(T0.text)}</div></div></div><small>${esc(C.ROLES[o.role].power)}</small><button class="btn small" data-hire="${i}" ${st.cash < o.cost || crew.length >= OT.ROSTER_MAX ? 'disabled' : ''}>Hire for ${money(o.cost)}</button></div>`; }).join('');
     return `<div class="panel"><div class="paper sheet"><div class="row"><h2>${esc(T.name)}</h2><span class="grow"></span><b style="font-size:22px">${money(st.cash)}</b></div>
-      ${T.gross ? `<p>The fence counts ${money(T.gross)} and hands over <b>${money(T.fenced)}</b> (he keeps ${Math.round(T.cut * 100)}%${T.greedy ? `; greedy hands take ${money(T.greedy)}` : ''}).</p>` : '<p>Nothing to fence. A drink, some supplies, and back on the trail.</p>'}</div>
+      ${T.gross ? `<p>The fence counts ${money(T.gross)} and hands over <b>${money(T.fenced)}</b> (he keeps ${Math.round(T.cut * 100)}%${T.greedy ? `; greedy hands take ${money(T.greedy)}` : ''}).${T.wages ? ` You pay the gang their wages: <b>${money(T.wages)}</b>.` : ''}</p>` : '<p>Nothing to fence. A drink, some trading, and back on the trail.</p>'}<p class="muted" style="margin:0">Money is for the gang now: wages, keeping riders who want out, and hiring. Gear comes from the trading counter, for cards.</p></div>
       ${upgradeHTML()}
       <div class="paper sheet"><h2>Drifters looking for work</h2><p class="muted" style="margin:0 0 8px">Your gang can grow to ${OT.ROSTER_MAX}; each job takes as many as its size allows, and the rest wait at the hideout. You have ${crew.length}.</p><div class="shop">${recs || '<small>Nobody wants to ride with you right now.</small>'}</div></div>
-      <div class="paper sheet"><h2>Gunsmith and general store</h2><p class="muted" style="margin:0 0 8px">Gear is carried by one rider (${'2'} slots each; a Bulk or a Pack mule 3). It lets anyone do a specialist's job, worse. Whatever a rider carries is lost if they're killed or jailed.</p><div class="shop">${gear}</div></div>
-      <div class="paper sheet"><h2>Services</h2><div class="shop">${shop}</div></div>
+      ${counterHTML()}
       <div class="cols"><div class="paper sheet"><h2>The gang</h2>${crewHTML(null, true, true)}</div><div class="paper sheet"><h2>The stash</h2>${itemsHTML(true)}<div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn go" id="trailBtn">Back on the trail</button></div></div></div></div>`;
   }
   function bindTown() {
-    bindUpgrade(); bindGear();
-    document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (act({ t: 'buy', item: b.dataset.buy, who: b.dataset.who })) Snd.cash(); });
+    bindUpgrade(); bindGear(); bindCounter();
     document.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { if (act({ t: 'recruit', i: +b.dataset.hire })) Snd.whistle(); });
     $('#trailBtn').onclick = () => { Snd.click(); act({ t: 'leave' }); };
   }
@@ -394,7 +384,15 @@
     overlay(`<div class="help"><h2>How to play</h2>
       <p>Ride from Missouri to the Mexico border with ${money(OT.GOAL)} in your stash. Rob as you go. Every job makes the papers, and the papers bring the Marshal more men.</p>
       <h3>The loop</h3><p><b>Map</b> → <b>scout three jobs</b> → <b>the heist</b> → <b>the getaway</b> → <b>hideout</b> → <b>town</b> → map. The Marshal's front (the red wash) moves in every day. If it reaches you, the Marshal's posse attacks.</p>
-      <h3>Your gang</h3><p>You start with three riders and can hire up to ${OT.ROSTER_MAX}. Small jobs take 2–3 riders, medium 3–4, big 4–5; the rest rest up at the hideout. Riders level up from jobs and pick a <b>skill</b> each level. Buy <b>gear</b> in town for one rider at a time (dynamite, lockpicks, a long rifle, a medical kit...): it lets anyone do a specialist's job, worse, and it's lost if they're killed or jailed. Each rider earns a <b>share</b> of every job; when it gets big enough they may want out with it.</p>
+      <h3>Your gang</h3><p>You start with three riders and can hire up to ${OT.ROSTER_MAX}. Small jobs take 2–3 riders, medium 3–4, big 4–5; the rest rest up at the hideout. Riders level up from jobs and pick a <b>skill</b> each level. <b>Gear</b> (dynamite, lockpicks, a long rifle, a medical kit...) comes from the spoils and the trading counter and is carried by one rider: it lets anyone do a specialist's job, worse, and it's lost if they're killed or jailed. Each rider earns a <b>share</b> of every job; when it gets big enough they may want out with it.</p>
+      <h3>Your cards: tricks, gear and a poker hand</h3><p>Your gang carries a <b>deck of trick cards</b> (you start with 8). Every card does something (a Smoke Bomb, a Distraction, a Bandage, Quick Draw...) and every card is also a <b>playing card</b>, with a rank (2 to ace) and a suit: ♠ spades are guns, ♣ clubs muscle, ♥ hearts grit and healing, ♦ diamonds money and talk.</p>
+      <p><b>In a heist or getaway</b> you hold a few cards (bottom right). Playing one costs <b>nerve</b> (the orange dots; +1 every 12 s, +1 when the alarm rings). Tap a card (or press <kbd>F1</kbd>–<kbd>F5</kbd>), then click where it goes if it needs a spot or a person; or drag it onto the map. New cards come every 15 s, when the alarm rings and when someone goes down.</p>
+      <p><b>Play it or hold it.</b> Instead of playing a card you can <b>hold</b> it (the 🃏 tab, or <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd>) in your <b>poker hand</b>: up to 5 cards you keep from job to job (a held card leaves your deck). Build pairs, three of a kind, straights, flushes. Cash the hand in:</p>
+      <ul><li><b>in the middle of a job</b> (a pair or better, the 💰 button or <kbd>Shift</kbd>+<kbd>C</kbd>) for a big effect at once: a full house heals the whole crew, a flush of spades makes everyone's guns blaze, four of a kind resets the alarm;</li>
+      <li>or <b>at the trading counter in town</b> for trade credits: one card gets a basic credit (bandages), a pair a common one, and so on up to four of a kind (legendary gear) and a straight flush (a charm too). The 🂠 button shows exactly what each hand pays.</li></ul>
+      <p><b>The spoils.</b> After every job that took money you pick 1 of 3 cards: a trick for your deck, a piece of gear for a rider, or any of them for your poker hand. Rare cards (gold) turn up more after big and clean jobs. Jokers are wild. Now and then a <b>charm</b> turns up: a lucky piece that helps all run (a Lucky Horseshoe, a Dead Man's Hand...).</p>
+      <p><b>Keeping the deck good.</b> A smaller deck draws its best cards more often. At the hideout you can burn one card a stay, and practise (upgrade +) one card for every day you lie low; the trading counter also burns and marks cards.</p>
+      <h3>Money is for people</h3><p>The store doesn't sell gear for money any more: gear, charms and services come from the trading counter, for cards. Money pays the gang: ${Math.round(OT.WAGE * 100)}% of each rider's share is paid as <b>wages</b> when you fence the loot, the rest they take if they quit; plus stipends and retainers for riders who go unpaid, and hiring new outlaws. And you need ${money(OT.GOAL)} of it at the border.</p>
       <h3>Scouting</h3><p>You can only scout two of the three jobs. Looking finds the money, the law, and the <b>catch</b>: a time-lock safe (needs dynamite), an iron express car, a strongbox only the clerk can open, a rifleman on the road, a long bleeding ride. Go in without what it needs and you get much less.</p>
       <h3>Heists and getaways run in real time</h3><p><kbd>Space</kbd> pauses (so does ⏸). While paused you can still give orders. <b>Click</b> an outlaw (or <kbd>1</kbd>–<kbd>5</kbd>) to select, drag a box for several. <b>Right-click</b> (or click, with someone selected) the floor to move, or a thing to use it: a safe to crack, loot to grab, a locked door to pick or force, a clerk to talk to or knock out, a lawman to shoot, the horses to ride out. The buttons along the bottom do the rest. Mouse wheel zooms; drag with the right mouse button or use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to look around; <kbd>F</kbd> snaps back.</p>
       <h3>Staying unseen</h3><p>The coloured cones show what guards and townsfolk can see. Being seen in public is fine. Being seen behind the counter or in a back room (the red floor), carrying loot, or doing something wrong fills the <b>suspicion</b> meter. At 100 the alarm goes off. Forcing doors is loud; picking locks (Fast Hands) is silent. Guns and dynamite set off the alarm at once.</p>
@@ -433,6 +431,213 @@
     $('#newBtn').onclick = () => { S.st = null; title(); };
   }
 
+  // =================== the cards (deck.js): faces, the poker hand, the deck viewer, the spoils ===================
+  const Dk = window.OTDeck;
+  const modeText = K => (K.mode === 'heist' ? 'Heist' : K.mode === 'chase' ? 'Getaway' : 'Heist or getaway') + (K.when === 'quiet' ? ', before the alarm' : '');
+  function cardHTML(c, opt) {
+    opt = opt || {};
+    const trick = Dk.isTrick(c), K = trick && C.CARDS[c.k], rar = Dk.rarity(c), sz = opt.size || 'md';
+    const tierName = trick ? C.RARITY[rar].name : c.k === 'joker' ? 'Wild' : C.TIER[C.GEAR_TIER[c.k]].name + ' gear';
+    if (sz === 'mini') return `<div class="tcard mini pcm s-${c.s || 'j'} r-${rar} ${opt.cls || ''}" data-cid="${c.id}" ${opt.attrs || ''} title="${esc(Dk.corner(c) + ' ' + Dk.name(c) + ': ' + Dk.text(c))}"><b>${c.k === 'joker' ? '★' : Dk.RSHORT(c.r)}</b><span>${c.s ? C.SUITS[c.s].sym : 'J'}</span></div>`;
+    const face = `<div class="tcard ${sz} r-${rar} ${c.up ? 'up' : ''} ${sz === 'lg' ? opt.cls || '' : opt.cls || ''}" data-cid="${c.id}" ${sz === 'lg' ? '' : opt.attrs || ''} title="${esc(Dk.corner(c) + ' ' + Dk.name(c) + ': ' + Dk.text(c))}">${Art.card(c)}
+      ${trick ? `<span class="cost" aria-label="${Dk.cost(c)} nerve">${Dk.cost(c)}</span>` : `<span class="kindtag">${c.k === 'joker' ? 'WILD' : 'GEAR'}</span>`}
+      <span class="nm">${esc(Dk.name(c))}</span>${opt.extra || ''}</div>`;
+    // a large card: the face, and what it does written underneath
+    return sz === 'lg' ? `<div class="cardBox" ${opt.attrs || ''}>${face}<div class="tx"><b>${esc(Dk.corner(c))} ${esc(Dk.name(c))}</b> ${esc(Dk.text(c))}</div><div class="meta">${esc(tierName)}${trick ? ' · ' + esc(modeText(K)) : ''}${trick ? ` · ${Dk.cost(c)} nerve` : ''}</div></div>` : face;
+  }
+  const credHTML = t => `<span class="credit t-${t}">${t === 'charm' ? '🧿 Charm' : esc(C.TIER[t].name)}</span>`;
+  const payTown = ev => Dk.townPay(ev).map(credHTML).join(' ');
+  // the poker hand: up to 5 held cards, the best hand named, and what it would pay here
+  function pokerHTML(pocket, where, opt) {
+    opt = opt || {};
+    const ev = Dk.evaluate(pocket, S.st.charms), sel = opt.sel;
+    const cards = pocket.map(c => cardHTML(c, { size: where === 'scene' || where === 'mini' ? 'mini' : 'md', cls: (sel && sel.has(c.id) ? 'picked' : '') + (ev && ev.used && ev.used.includes(c.id) ? ' inhand' : ''), attrs: opt.pick ? 'data-pk="' + c.id + '" role="button" tabindex="0"' : '' })).join('');
+    const empty = Array.from({ length: Math.max(0, C.SHOP.pocket - pocket.length) }, () => `<div class="tcard ${where === 'scene' || where === 'mini' ? 'mini' : 'md'} slot" aria-hidden="true"></div>`).join('');
+    const pay = !pocket.length ? '<small>Hold cards to build a poker hand.</small>' : where === 'scene' ? (ev.rank >= 1 ? `<small>Cash in now: <b>${esc(C.PAY_SCENE[ev.rank].name)}</b></small>` : '<small>A pair or better cashes in here.</small>') : `<small>At the counter: ${payTown(ev)}</small>`;
+    return `<div class="poker ${where}"><div class="pkCards">${cards}${empty}</div><div class="pkInfo"><b>${pocket.length ? esc(ev.desc) : 'No cards held'}</b>${pay}</div></div>`;
+  }
+  function payTableHTML() {
+    const ex = ['A single card', '8♠ 8♥', 'A♠ A♦ 8♣ 8♥', '7♣ 7♥ 7♦', '5 6 7 8 9 (any suits)', 'five cards of one suit', '3 of one rank + 2 of another', '4 of one rank', 'a straight in one suit', '10 J Q K A in one suit'];
+    return `<table class="paytable"><tr><th>Hand</th><th>Looks like</th><th>At the counter</th><th>Cashed in a scene</th></tr>${C.HANDS.map((h, r) => `<tr><td><b>${h}</b></td><td>${ex[r]}</td><td>${C.PAY_TOWN[r].map(credHTML).join(' ')}</td><td>${r ? `<b>${esc(C.PAY_SCENE[r].name)}</b>: ${esc(C.PAY_SCENE[r].text)}` : '—'}</td></tr>`).join('')}</table>
+      <p class="muted" style="font-size:14px">Jokers are wild. A credit buys one thing of its tier or lower at a trading counter; spend it a tier or more lower and you keep a credit of what you bought's tier (two pair: one uncommon, or two commons). Suits: ♠ guns, ♣ muscle, ♥ grit and healing, ♦ money and talk.${(S.st.charms || []).includes('deadhand') ? ' Your Dead Man\'s Hand: aces and eights two pair counts as a full house.' : ''}${(S.st.charms || []).includes('marked') ? ' Your Marked Deck: flushes and straights need only 4 cards.' : ''}</p>`;
+  }
+  const charmHTML = k => `<div class="charm r-${C.CHARMS[k].rarity}" title="${esc(C.CHARMS[k].text)}"><span class="ci">${Art.charmIcon(k)}</span><div><b>${esc(C.CHARMS[k].name)}</b><small>${esc(C.CHARMS[k].text)}</small></div></div>`;
+  function deckViewer(tab) {
+    const st = S.st; tab = tab || 'deck';
+    const sc = st.scene, K = sc && sc.cards;
+    const order = { signature: 0, rare: 1, uncommon: 2, common: 3 };
+    const deck = st.deck.slice().sort((a, b) => order[Dk.rarity(a)] - order[Dk.rarity(b)] || Dk.name(a).localeCompare(Dk.name(b)));
+    const pocket = K ? K.pocket : st.pocket;
+    const body = tab === 'deck' ? `<p class="muted" style="margin:2px 0 8px">${st.deck.length} trick cards. In a heist or getaway you draw from the ones that work there and play them for <b>nerve</b>, or <b>hold</b> them for your poker hand (a held card leaves the deck).${K ? ` This scene: ${K.draw.length} to draw, ${K.disc.length} played or discarded.` : ''}</p><div class="cardGrid">${deck.map(c => cardHTML(c, { size: 'lg' })).join('')}</div>`
+      : tab === 'hand' ? `${pokerHTML(pocket, sc ? 'scene' : 'run')}<div class="cardGrid" style="margin-top:10px">${pocket.map(c => cardHTML(c, { size: 'lg' })).join('')}</div>${(st.credits || []).length ? `<p><b>Trade credits:</b> ${st.credits.map(credHTML).join(' ')}</p>` : ''}`
+      : tab === 'charms' ? ((st.charms || []).length ? `<div class="charms">${st.charms.map(charmHTML).join('')}</div>` : '<p class="muted">No charms yet. They turn up in the spoils of a good job now and then, and a straight flush or better at the trading counter buys one.</p>')
+      : payTableHTML();
+    const o = overlay(`<div class="row"><h2 style="margin:0">Your cards</h2><span class="grow"></span><button class="btn small" data-close>Close</button></div>
+      <div class="colTabs">${[['deck', `🂠 Deck (${st.deck.length})`], ['hand', `🃏 Poker hand (${pocket.length}/5)`], ['charms', `🧿 Charms (${(st.charms || []).length})`], ['pay', '💰 What hands pay']].map(([k, l]) => `<button class="chip" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>${body}`, 'wide');
+    o.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { o.remove(); deckViewer(b.dataset.tab); });
+    return o;
+  }
+  // pick a card from the deck (to burn or upgrade)
+  function pickCard(title, filter, then) {
+    const cards = S.st.deck.concat(filter.pocket ? S.st.pocket.filter(Dk.isTrick) : []).filter(filter.f || (() => true));
+    const o = overlay(`<div class="row"><h2 style="margin:0">${esc(title)}</h2><span class="grow"></span><button class="btn small" data-close>Cancel</button></div><div class="cardGrid">${cards.map(c => cardHTML(c, { size: 'lg', attrs: `data-pick="${c.id}" role="button" tabindex="0"` })).join('') || '<p>No cards to pick.</p>'}</div>`, 'wide');
+    o.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { o.remove(); then(b.dataset.pick); });
+  }
+  // the spoils after a job: pick 1 of 3 cards (trick into the deck, gear onto a rider, or anything into the poker hand)
+  function spoilsCard() {
+    const st = S.st, box = $('#spoils');
+    if (!st.spoils || st.event || st.phase === 'heist' || st.phase === 'chase') { box.classList.add('hidden'); return; }
+    const P = st.spoils, full = st.pocket.length >= C.SHOP.pocket, a = alive();
+    const sub = P.why === 'ambush' ? 'You shook the posse off. Something to show for it:' : P.why === 'event' ? 'Pick one:' : `Every job pays twice: the money, and one of these. Take one, or skip it (a thinner deck draws its best cards more often).`;
+    const cards = P.cards.map((c, i) => {
+      const kind = Dk.kindOf(c), would = Dk.evaluate(st.pocket.concat([c]), st.charms);
+      const hold = `<button class="btn small" data-sp="${i}" data-how="hold" ${full ? 'disabled title="Your poker hand is full"' : ''}>🃏 Hold for poker</button><small class="would">${full ? 'Poker hand full' : 'Would make: ' + esc(would.desc)}</small>`;
+      const main = kind === 'trick' ? `<button class="btn small go" data-sp="${i}" data-how="deck">＋ Add to the deck</button>`
+        : kind === 'gear' ? `<select data-spgear="${i}" aria-label="Who gets the ${esc(Dk.name(c))}"><option value="">Give the ${esc(Dk.name(c).toLowerCase())} to…</option>${a.map(o => `<option value="${o.id}" ${o.gear.length >= OT.slots(o) ? 'disabled' : ''}>${esc(short(o))}${o.gear.length >= OT.slots(o) ? ' (full)' : ''}</option>`).join('')}<option value="stash">the stash</option></select>` : '';
+      return `<div class="spoil" style="--i:${i}">${cardHTML(c, { size: 'lg', cls: 'deal' })}<div class="spBtns">${main}${hold}</div></div>`;
+    }).join('');
+    box.innerHTML = `<div class="card paper spoilsCard" role="dialog" aria-modal="true" aria-label="The spoils"><div class="row"><h2 style="margin:0">${P.why === 'job' ? 'The spoils' : 'Spoils'}</h2><span class="grow"></span><button class="btn small" id="spDeck">🂠 Your cards</button></div><p style="margin:4px 0 10px">${sub}</p>
+      ${P.cards.length ? `<div class="spoils">${cards}</div>` : ''}
+      ${P.charm ? `<div class="charmOffer">${charmHTML(P.charm)}<button class="btn go" id="charmTake">Take the charm</button><button class="btn small" id="charmLeave">Leave it</button></div>` : ''}
+      <div class="row" style="margin-top:10px;align-items:flex-end">${pokerHTML(st.pocket, 'mini')}<span class="grow"></span>${P.cards.length ? '<button class="btn" id="spSkip">Skip the cards</button>' : ''}</div></div>`;
+    box.classList.remove('hidden');
+    box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { Snd.cash(); act({ t: 'spoil', i: +b.dataset.sp, how: b.dataset.how }); });
+    box.querySelectorAll('[data-spgear]').forEach(s => s.onchange = () => { if (!s.value) return; Snd.cash(); act({ t: 'spoil', i: +s.dataset.spgear, how: 'equip', who: s.value === 'stash' ? undefined : s.value }); });
+    const sk = $('#spSkip'); if (sk) sk.onclick = () => { Snd.click(); act({ t: 'spoil', skip: true }); };
+    const ct = $('#charmTake'); if (ct) ct.onclick = () => { Snd.whistle(); act({ t: 'charm', take: true }); };
+    const cl = $('#charmLeave'); if (cl) cl.onclick = () => act({ t: 'charm', take: false });
+    $('#spDeck').onclick = () => deckViewer('deck');
+  }
+  // the hideout's cards: burn one a stay, practise (upgrade) one for every day lain low, the poker hand
+  function campfireHTML() {
+    const st = S.st, H = st.hideout;
+    return `<div class="paper sheet campfire"><div class="row"><h2 style="margin:0">Around the campfire: your cards</h2><span class="grow"></span><button class="btn small" id="cfDeck">🂠 See the deck (${st.deck.length})</button></div>
+      <p class="muted" style="margin:4px 0 8px">Burn a card you don't want (once a stay): a thinner deck draws its best cards more often. Every day you lie low you can practise one card (upgrade it +). Cash your poker hand in at the trading counter in town.</p>
+      <div class="row"><button class="btn small" id="cfBurn" ${H.burnt || st.deck.length <= C.SHOP.minDeck ? 'disabled' : ''}>🔥 Burn a card${H.burnt ? ' (done this stay)' : ''}</button><button class="btn small ${H.practice ? 'go' : ''}" id="cfPrac" ${H.practice ? '' : 'disabled'}>✒️ Practise a card${H.practice ? ` (${H.practice})` : ' (lie low first)'}</button></div>
+      <div style="margin-top:8px">${pokerHTML(st.pocket, 'run')}</div>${pocketTools()}${(st.charms || []).length ? `<div class="charms">${st.charms.map(charmHTML).join('')}</div>` : ''}</div>`;
+  }
+  // held gear cards can be worn, held tricks can go back in the deck
+  function pocketTools() {
+    const st = S.st, a = alive(), g = st.pocket.filter(c => Dk.kindOf(c) === 'gear'), t = st.pocket.filter(Dk.isTrick);
+    if (!g.length && !t.length) return '';
+    return `<div class="row pkTools">${g.map(c => `<select data-pkgear="${c.id}" aria-label="Wear the ${esc(Dk.name(c))}"><option value="">Wear ${esc(Dk.corner(c))} ${esc(Dk.name(c))}…</option>${a.map(o => `<option value="${o.id}" ${o.gear.length >= OT.slots(o) ? 'disabled' : ''}>${esc(short(o))}</option>`).join('')}<option value="stash">the stash</option></select>`).join('')}${t.map(c => `<button class="btn small" data-unhold="${c.id}">↩ ${esc(Dk.corner(c))} ${esc(Dk.name(c))} back in the deck</button>`).join('')}</div>`;
+  }
+  function bindPocketTools() {
+    document.querySelectorAll('[data-pkgear]').forEach(s => s.onchange = () => { if (!s.value) return; Snd.click(); act({ t: 'pocketgear', cid: s.dataset.pkgear, who: s.value === 'stash' ? undefined : s.value }); });
+    document.querySelectorAll('[data-unhold]').forEach(b => b.onclick = () => { Snd.click(); act({ t: 'unhold', cid: b.dataset.unhold }); });
+  }
+  function bindCampfire() {
+    $('#cfDeck').onclick = () => deckViewer('deck');
+    $('#cfBurn').onclick = () => pickCard('Burn which card?', {}, cid => { Snd.fuse && Snd.fuse(); act({ t: 'burn', cid }); });
+    $('#cfPrac').onclick = () => pickCard('Practise which card? (upgrade +)', { f: c => !c.up }, cid => { Snd.whistle(); act({ t: 'practise', cid }); });
+    bindPocketTools();
+  }
+  // the trading counter (town): cash the poker hand in for credits, trade credits for gear, charms and services
+  let counterSel = null;
+  function counterHTML() {
+    const st = S.st, T = st.town, a = alive(), P = st.pocket;
+    if (!counterSel || [...counterSel].some(id => !P.some(c => c.id === id))) { const ev = Dk.evaluate(P, st.charms); counterSel = new Set(ev && ev.used ? ev.used : []); }
+    const selCards = P.filter(c => counterSel.has(c.id)), sev = selCards.length ? Dk.evaluate(selCards, st.charms) : null;
+    const can = t => Dk.creditFor(st, t) >= 0;
+    const who = (k, i) => `<select data-trwho="${i}" aria-label="Who gets it"><option value="">to the stash</option>${a.map(o => `<option value="${o.id}" ${o.gear.length >= OT.slots(o) ? 'disabled' : ''}>${esc(short(o))}${o.gear.length >= OT.slots(o) ? ' (full)' : ''}</option>`).join('')}</select>`;
+    const stock = C.TIERS.concat(['charm']).map(tier => {
+      const items = T.stock.map((it, i) => [it, i]).filter(([it]) => it.tier === tier); if (!items.length) return '';
+      return `<div class="tierRow"><h4 style="color:${C.TIER[tier].color}">${esc(C.TIER[tier].name)}</h4><div class="stock">${items.map(([it, i]) => it.charm
+        ? `<div class="item stockItem t-charm ${it.sold ? 'sold' : ''}">${charmHTML(it.charm)}<button class="btn small" data-tr="${i}" ${it.sold || !can('charm') ? 'disabled' : ''}>${it.sold ? 'Traded' : 'Trade a charm credit'}</button></div>`
+        : `<div class="item stockItem t-${tier} ${it.sold ? 'sold' : ''}"><b><span class="gi">${C.GEAR[it.k].icon}</span> ${esc(C.GEAR[it.k].name)}</b><small>${esc(C.GEAR[it.k].text)}</small><div class="row">${it.sold ? '<span class="tag">Traded</span>' : who(it.k, i) + `<button class="btn small" data-tr="${i}" ${can(tier) ? '' : 'disabled'}>Trade</button>`}</div></div>`).join('')}</div></div>`;
+    }).join('');
+    const hurt = a.filter(o => o.hp < o.maxHp);
+    const svc = Object.entries(C.SERVICES).map(([k, V]) => `<div class="item stockItem t-${V.tier}"><b>${V.icon} ${esc(V.name)}</b> <small style="color:${C.TIER[V.tier].color}">${esc(C.TIER[V.tier].name)}</small><small>${esc(V.text)}</small><div class="row">${k === 'doctor' ? (hurt.length ? hurt.map(o => `<button class="btn small" data-svc="doctor" data-who="${o.id}" ${can(V.tier) ? '' : 'disabled'}>${esc(short(o))}</button>`).join('') : '<small>Nobody is hurt.</small>') : `<button class="btn small" data-svc="${k}" ${can(V.tier) ? '' : 'disabled'}>Trade</button>`}</div></div>`).join('');
+    return `<div class="paper sheet counter"><div class="row"><h2 style="margin:0">The trading counter</h2><span class="grow"></span><button class="btn small" id="payBtn">💰 What hands pay</button><button class="btn small" id="ctDeck">🂠 Your cards</button></div>
+      <p class="muted" style="margin:4px 0 8px">The store doesn't take money any more. Cash in a poker hand for <b>trade credits</b>, then trade the credits for gear, charms and services. Better hands, better credits. Even one card gets you a basic credit (bandages, or the doctor).</p>
+      <div class="cols"><div><h3>Your poker hand <small class="muted">(tap cards to choose what to cash in)</small></h3>${pokerHTML(P, 'town', { sel: counterSel, pick: true })}
+        <div class="row" style="margin-top:6px"><button class="btn go" id="cashBtn" ${selCards.length ? '' : 'disabled'}>${sev ? `Cash in ${esc(sev.desc.toLowerCase())}` : 'Pick cards to cash in'}</button>${sev ? `<span>for ${payTown(sev)}</span>` : ''}</div>${pocketTools()}</div>
+        <div><h3>Your credits</h3><div class="credits">${(st.credits || []).length ? st.credits.map(credHTML).join(' ') : '<span class="muted">None yet.</span>'}</div><small class="muted">A credit buys one thing of its tier or lower; spend it lower and you keep a credit of the lower tier. Credits keep from town to town.</small></div></div>
+      <h3 style="margin-top:10px">In stock at ${esc(T.name)}</h3>${stock}<h3>Services</h3><div class="stock">${svc}</div></div>`;
+  }
+  function bindCounter() {
+    document.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const id = b.dataset.pk; if (counterSel.has(id)) counterSel.delete(id); else counterSel.add(id); Snd.click(); show(); });
+    const cb = $('#cashBtn'); if (cb) cb.onclick = () => { const ids = [...counterSel]; counterSel = null; if (act({ t: 'cashin', ids })) { Snd.cash(); const f = S.st.fx.find(x => x.k === 'cashin'); if (f) toast(`${f.ev.desc}: ${f.pay.length} credit${f.pay.length > 1 ? 's' : ''}.`); } };
+    document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const i = +b.dataset.tr, w = document.querySelector(`[data-trwho="${i}"]`); if (act({ t: 'trade', i, who: w && w.value ? w.value : undefined })) Snd.cash(); });
+    document.querySelectorAll('[data-svc]').forEach(b => b.onclick = () => { const k = b.dataset.svc;
+      if (k === 'remove') return pickCard('Burn which card?', {}, cid => act({ t: 'trade', svc: 'remove', cid }) && Snd.cash());
+      if (k === 'upgrade') return pickCard('Mark which card? (upgrade +)', { f: c => !c.up, pocket: true }, cid => act({ t: 'trade', svc: 'upgrade', cid }) && Snd.cash());
+      if (act({ t: 'trade', svc: k, who: b.dataset.who })) Snd.cash(); });
+    $('#payBtn').onclick = () => deckViewer('pay'); $('#ctDeck').onclick = () => deckViewer('deck');
+    bindPocketTools();
+  }
+
+  // ---------- the hand in a heist or getaway ----------
+  let cardKey = '';
+  function cardbar() {
+    const st = S.st, sc = st.scene, K = sc && sc.cards, el = $('#cardbar'); if (!K) { el.innerHTML = ''; return; }
+    const key = [K.nerve, K.max, K.hand.map(c => c.id).join(), K.pocket.map(c => c.id).join(), sc.alarm, S.armed, K.draw.length].join('|');
+    if (key === cardKey) return; cardKey = key;
+    const ev = Dk.evaluate(K.pocket, sc.charms), cashOk = ev && ev.rank >= 1;
+    const nerve = Array.from({ length: Math.max(K.max, K.nerve) }, (_, i) => `<i class="${i < K.nerve ? 'on' : ''}"></i>`).join('');
+    const hand = K.hand.map((c, i) => { const why = Dk.whyNot(st, sc, c); return cardHTML(c, { size: 'sm', cls: (why ? 'dim' : '') + (S.armed === 'card:' + c.id ? ' armed' : ''), attrs: `data-hc="${c.id}" role="button" tabindex="0" aria-label="F${i + 1}: ${esc(Dk.name(c))}${why ? ' (' + esc(why) + ')' : ''}"`,
+      extra: `<span class="fk">F${i + 1}</span><span class="hold" data-hold="${c.id}" role="button" tabindex="0" title="Hold it for your poker hand (Shift+F${i + 1})">🃏</span>` }); }).join('');
+    el.innerHTML = `<div class="cbTop"><span class="nerve" title="Nerve: cards cost nerve. +1 every ${(sc.charms || []).includes('watch') ? C.NERVE.watch : C.NERVE.every} s, +1 when the alarm rings">Nerve ${nerve}</span>
+      <div class="pkZone" title="Your poker hand: drag a card here to hold it">${K.pocket.map(c => `<span class="pc s-${c.s || 'j'}">${esc(Dk.corner(c))}</span>`).join('')}${'<span class="pc empty"></span>'.repeat(Math.max(0, 5 - K.pocket.length))}<small>${K.pocket.length ? esc(ev.desc) : 'poker hand'}</small></div>
+      ${cashOk ? `<button class="btn small go" id="cashScene" title="Cash in the poker hand now (Shift+C): ${esc(C.PAY_SCENE[ev.rank].text)}">💰 ${esc(C.PAY_SCENE[ev.rank].name)}</button>` : ''}<button class="sbtn small" id="deckBtn" title="Your cards (Shift+D)" aria-label="Your cards">🂠<small>${K.draw.length}</small></button></div>
+      <div class="hand">${hand || '<small class="muted">No cards in hand. More come every few seconds.</small>'}</div>`;
+    el.querySelectorAll('[data-hc]').forEach(b => bindHandCard(b));
+    el.querySelectorAll('[data-hold]').forEach(b => b.onclick = e => { e.stopPropagation(); keepCard(b.dataset.hold); });
+    const cs = $('#cashScene'); if (cs) cs.onclick = () => cashScene();
+    $('#deckBtn').onclick = () => { setPaused(true); deckViewer('deck'); };
+  }
+  function bindHandCard(b) {
+    let d = null;
+    b.addEventListener('pointerdown', e => { if (e.target.closest('[data-hold]')) return; d = { x: e.clientX, y: e.clientY, id: b.dataset.hc, drag: false }; b.setPointerCapture(e.pointerId); });
+    b.addEventListener('pointermove', e => {
+      if (!d) return; if (!d.drag && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) { d.drag = true; d.ghost = b.cloneNode(true); d.ghost.classList.add('ghost'); document.body.appendChild(d.ghost); }
+      if (d.drag) { d.ghost.style.left = (e.clientX - 37) + 'px'; d.ghost.style.top = (e.clientY - 52) + 'px'; }
+    });
+    const end = e => { if (!d) return; const D_ = d; d = null; if (D_.ghost) D_.ghost.remove();
+      if (!D_.drag) return tapCard(D_.id);
+      const at = document.elementFromPoint(e.clientX, e.clientY);
+      if (at && at.closest('.pkZone')) return keepCard(D_.id);
+      if (at && at.id === 'cv') { const r = $('#cv').getBoundingClientRect(), [wx, wy] = R.toWorld(e.clientX - r.left, e.clientY - r.top); return playCardAt(D_.id, wx, wy, true); } };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', () => { if (d && d.ghost) d.ghost.remove(); d = null; });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapCard(b.dataset.hc); } });
+  }
+  const handCard = cid => { const K = S.st.scene && S.st.scene.cards; return K && K.hand.find(c => c.id === cid); };
+  function tapCard(cid) {
+    const st = S.st, sc = st.scene, c = handCard(cid); if (!c) return;
+    const why = Dk.whyNot(st, sc, c); if (why) { toast(`${Dk.name(c)}: ${why}`); return; }
+    const tg = C.CARDS[c.k].target, us = selUnits();
+    if (tg === 'none') return playCard(c, {});
+    if (tg === 'gang' && us.length === 1) return playCard(c, { tid: us[0].id });
+    if (S.armed === 'card:' + cid) { disarm(); cardKey = ''; return cardbar(); }
+    S.armed = 'card:' + cid; R.setArmed('card'); cardKey = ''; cardbar(); acts();
+    hint(`<b>${esc(Dk.name(c))}</b>: ${{ tile: 'click (or tap) the spot', law: 'click a lawman', gang: 'click one of your outlaws', door: 'click a locked door', loot: 'click a safe or strongbox', blast: 'click a safe, strongbox, locked door or wall' }[tg]}. Esc to cancel.`);
+  }
+  function playCard(c, o) {
+    const st = S.st, sc = st.scene; sc.cardWhy = null;
+    const ok = Sc.order(st, Object.assign({ t: 'card', cid: c.id }, o));
+    if (!ok) { toast(`${Dk.name(c)}: ${sc.cardWhy || Dk.whyNot(st, sc, c) || 'can\'t be played there.'}`); return false; }
+    Snd.cash ? Snd.cash() : Snd.click(); disarm(); cardKey = ''; cardbar(); acts(); return true;
+  }
+  function playCardAt(cid, wx, wy, drop) {
+    const st = S.st, c = handCard(cid); if (!c) return;
+    const why = Dk.whyNot(st, st.scene, c); if (why) { toast(`${Dk.name(c)}: ${why}`); return; }
+    const tg = C.CARDS[c.k].target, hit = R.unitAt(wx, wy);
+    if (tg === 'none') return playCard(c, {});
+    if (tg === 'gang') { const u = hit && hit.side === 'gang' ? hit : drop ? null : selUnits()[0]; if (!u) return toast('Drop it on one of your outlaws.'); return playCard(c, { tid: u.id }); }
+    if (tg === 'law') { if (!hit || hit.side !== 'law') return toast('Drop it on a lawman.'); return playCard(c, { tid: hit.id }); }
+    return playCard(c, { x: Math.floor(wx), y: Math.floor(wy) });
+  }
+  function keepCard(cid) {
+    const st = S.st, sc = st.scene, c = handCard(cid); if (!c) return;
+    if (sc.cards.pocket.length >= C.SHOP.pocket) return toast('Your poker hand is full (5). Cash it in, or play cards instead.');
+    Sc.order(st, { t: 'keep', cid }); Snd.click(); const ev = Dk.evaluate(sc.cards.pocket, sc.charms); toast(`Held ${Dk.corner(c)} ${Dk.name(c)}. Poker hand: ${ev.desc}.`); if (S.armed === 'card:' + cid) disarm(); cardKey = ''; cardbar();
+  }
+  function cashScene() {
+    const st = S.st, sc = st.scene; if (!sc || !sc.cards) return;
+    const ev = Dk.evaluate(sc.cards.pocket, sc.charms); if (!ev || ev.rank < 1) return toast('A pair or better cashes in during a job.');
+    if (Sc.order(st, { t: 'cash' })) { Snd.cash(); Snd.whistle && setTimeout(Snd.whistle, 150); cardKey = ''; cardbar(); squadKey = ''; squad(); }
+  }
+
   // =================== the action scene ===================
   function enterScene() {
     $('#run').classList.add('hidden'); $('#scene').classList.remove('hidden'); $('#ev').classList.add('hidden');
@@ -443,7 +648,7 @@
     if (!R.sel.size) { const g = Sc.activeGang(sc); if (g[0]) R.sel = new Set([g[0].id]); }
     S.armed = null; R.setArmed(null);
     if (sc.mode === 'chase' && sc.t === 0) { Snd.hooves(10); Snd.neigh(); }
-    sTop(); squad(); acts(); R.fit(true); startLoop();
+    cardKey = ''; sTop(); squad(); cardbar(); acts(); R.fit(true); startLoop();
     S.followId = null;
     if (!store.get('ot:keysHint', false)) { store.set('ot:keysHint', true); const h = document.createElement('div'); h.className = 'firstHint'; h.innerHTML = 'Press <b>1–5</b> to pick a rider (twice to follow them), <b>Space</b> to pause, <b>?</b> for all the keys.'; $('#scene').appendChild(h); setTimeout(() => h.remove(), 9000); }
   }
@@ -462,7 +667,7 @@
     if (VSU()) VSU().frame(dt, S.paused);
     if (S.followId) { const u = Sc.byId(st.scene, S.followId); if (!u || u.out || u.dead) S.followId = null; else { R.cam.x += (u.x * Rn.TS - R.cam.x) * Math.min(1, dt * 6); R.cam.y += (u.y * Rn.TS - R.cam.y) * Math.min(1, dt * 6); R.cam.user = 0.5; } }
     R.frame(S.paused ? 1 : Math.min(1, S.acc / Sc.DT), dt);
-    S.hudT += dt; if (S.hudT > 0.12) { S.hudT = 0; sTop(); squad(); }
+    S.hudT += dt; if (S.hudT > 0.12) { S.hudT = 0; sTop(); squad(); cardbar(); }
   }
   function sceneDone() {
     const st = S.st;
@@ -602,6 +807,8 @@
       <h3>Orders</h3><table>${r('Right-click', 'Move there, or use what\'s there (crack the safe, grab the loot, talk to the clerk, shoot the guard, ride out from the horses)')}${r('<kbd>Shift</kbd>+right-click', 'Queue it: do this after what they\'re doing now (a dotted line shows the queue)')}
         ${r('<kbd>C</kbd>', 'Crack a safe')}${r('<kbd>Q</kbd>', 'Pick a lock (or force a door)')}${r('<kbd>T</kbd> · <kbd>K</kbd>', 'Talk · knock out')}${r('<kbd>X</kbd> · <kbd>Z</kbd>', 'Blast with dynamite · throw a stick')}${r('<kbd>E</kbd>', 'Shoot')}${r('<kbd>V</kbd>', 'Patch up or help a friend up')}
         ${r('<kbd>P</kbd>', 'Brains: stick to the plan')}${r('<kbd>R</kbd>', 'Ride out (heist)')}${r('<kbd>G</kbd> · <kbd>B</kbd>', 'Halt and fight · drop a bag (getaway)')}${r('<kbd>H</kbd>', 'Hold fire / fire at will')}${r('<kbd>Shift</kbd>+<kbd>S</kbd>', 'Stop')}${r('<kbd>Esc</kbd>', 'Cancel an order you were aiming')}</table>
+      <h3>Cards</h3><table>${r('<kbd>F1</kbd>–<kbd>F5</kbd>', 'Play the card in that place of your hand (the number on its corner tab). A card that needs a target waits for your click; tap or drag a card onto the map does the same')}${r('<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> · 🃏', 'Hold that card for your poker hand instead (or drag it onto the poker strip)')}
+        ${r('<kbd>Shift</kbd>+<kbd>C</kbd>', 'Cash in your poker hand now (a pair or better)')}${r('<kbd>Shift</kbd>+<kbd>D</kbd>', 'Your cards: the deck, the poker hand, charms, what hands pay')}</table>
       <h3>Time and camera</h3><table>${r('<kbd>Space</kbd>', 'Pause and go (orders still work while paused)')}${r('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · drag with the right mouse button', 'Look around')}${r('Mouse wheel · <kbd>+</kbd> <kbd>-</kbd>', 'Zoom')}${r('<kbd>F</kbd>', 'Snap the camera back (and stop following)')}${r('<kbd>?</kbd>', 'This sheet')}</table>
       <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn go" data-close>Got it</button></div></div>`);
   }
@@ -632,6 +839,7 @@
     h += b('shoot', '🎯 Shoot', 'E') + b('patch', u.k === 'doc' ? '🩺 Patch up' : `🩹 Help up${med ? ` / patch (${med})` : ''}`, 'V') + b('hold', u.hold ? '🔫 Fire at will' : '🤫 Hold fire', 'H') + b('stop', '✋ Stop', 'S');
     $('#acts').innerHTML = h;
     $('#acts').querySelectorAll('[data-a]').forEach(x => x.onclick = () => button(x.dataset.a));
+    if (S.armed && /^card:/.test(S.armed)) return;
     hint(S.armed ? `${ARMS[S.armed] || S.armed}: click the target. Esc to cancel.` : us.length > 1 ? `${us.length} outlaws selected: right-click to move them together.` : `${esc(u.name)}: right-click (or click) the floor to move, or a thing to use it. ${C.ROLES[u.k].power}`);
   }
   function hint(t) { $('#hint').innerHTML = t; }
@@ -659,6 +867,7 @@
     const hit = R.unitAt(wx, wy);
     if (!right && !S.armed && hit && hit.side === 'gang' && !hit.out && !hit.dead) return select(hit.id, shift);
     const us = selUnits(); if (!us.length) { if (hit && hit.side === 'gang') select(hit.id, shift); return; }
+    if (S.armed && /^card:/.test(S.armed)) { const cid = S.armed.slice(5); return playCardAt(cid, wx, wy, false); }
     if (S.armed) {
       const kind = S.armed; disarm();
       if (kind === 'shoot') { if (hit && Sc.hostile(hit) || (hit && hit.side === 'civ')) { Sc.order(st, Q({ who: us.map(u => u.id), t: 'shoot', tid: hit.id })); Snd.order(); } else toast('Click someone to shoot.'); return acts(); }
@@ -741,9 +950,13 @@
         if (e.shiftKey) { const ids = [...R.sel]; if (!ids.length) return toast('Select some riders first.'); S.groups[n] = ids; toast(`Group ${n}: ${ids.length} rider${ids.length > 1 ? 's' : ''}. Press ${n} to pick them again.`); return; }
         const gr = (S.groups[n] || []).filter(id => { const u = Sc.byId(sc, id); return u && !u.out && !u.dead; }); if (!gr.length) return toast(`No group ${n} yet: Shift+${n} saves the selection.`); R.sel = new Set(gr); Snd.select(); squadKey = ''; squad(); return; }
       if (k === '?' || (k === '/' && e.shiftKey)) { e.preventDefault(); keysSheet(); return; }
+      // the cards: F1-F5 play the card in that place of the hand (Shift holds it for poker), Shift+C cashes the poker hand in, Shift+D shows the deck
+      const fk = /^F([1-5])$/.exec(e.key || ''); if (fk) { e.preventDefault(); const c = sc.cards && sc.cards.hand[+fk[1] - 1]; if (!c) return toast(`No card in place ${fk[1]}.`); if (e.shiftKey) keepCard(c.id); else tapCard(c.id); return; }
+      if (e.shiftKey && k === 'c') { e.preventDefault(); cashScene(); return; }
+      if (e.shiftKey && k === 'd') { e.preventDefault(); setPaused(true); deckViewer('deck'); return; }
       if (k === '`' || (k === 'a' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); quickDo('all'); return; }
       if (k === 'tab') { e.preventDefault(); const live = Sc.activeGang(sc); if (!live.length) return; const cur = live.findIndex(u => R.sel.has(u.id)); const nx = live[((cur < 0 ? (e.shiftKey ? 0 : -1) : cur) + (e.shiftKey ? -1 : 1) + live.length) % live.length]; select(nx.id, false); return; }
-      if (k === 'escape') { if (S.armed) disarm(); else { R.sel = new Set(); squadKey = ''; } squad(); acts(); return; }
+      if (k === 'escape') { if (S.armed) { disarm(); cardKey = ''; cardbar(); } else { R.sel = new Set(); squadKey = ''; } squad(); acts(); return; }
       const map = { c: 'crack', q: selUnits()[0] && Sc.canPick(S.st, selUnits()[0]) ? 'pick' : 'force', t: 'talk', k: 'knock', x: 'blast', z: 'throw', p: 'plan', r: 'ride', g: 'halt', b: 'drop', e: 'shoot', v: 'patch', h: 'hold' };
       if (k === 'f') { S.followId = null; R.fit(true); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !(k === 's' && e.shiftKey)) S.followId = null;

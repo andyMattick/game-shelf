@@ -317,6 +317,89 @@ table.place td:first-child{text-align:left;font-weight:700}
   .modes{grid-template-columns:1fr} #mTicker{display:none} #mTop{gap:6px;padding:6px;flex-wrap:nowrap} #mTop>small,#mTop h3,#mTop .grow{display:none} #mTop .meter{min-width:0;flex:1 1 0} #mTop .meter small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #mTop .meter b{font-size:14px;white-space:nowrap} #mTop .alarmTag{padding:2px 5px;font-size:12px} #mTop .meter .bar{width:100%} #mTop .sbtn{flex:none}
   #mActs{gap:4px} #mActs .btn{padding:4px 8px;font-size:13px} #mActs .chip{font-size:13px;padding:2px 8px} #mActs .lbl{flex-basis:100%;margin:0} #mHint{font-size:13px} #mPaused{font-size:13px;white-space:nowrap;top:62px;padding:4px 10px} }
 
+
+/* ---------- the cards (deck.js): faces, the hand, the poker strip, the spoils, the trading counter ---------- */
+.tcard{position:relative;display:inline-block;flex:none;border-radius:10px;font-family:var(--body);color:var(--ink);vertical-align:top;--g:#d9b98a;box-shadow:0 4px 10px rgba(0,0,0,.35);background:#f6ead0;user-select:none;-webkit-user-select:none}
+.tcard .cardsvg{display:block;width:100%;height:100%;border-radius:10px}
+.tcard.r-uncommon{--g:#9fd0ff}.tcard.r-rare{--g:#ffe27a}.tcard.r-signature{--g:#f0a0e8}
+.tcard.r-uncommon,.tcard.r-rare,.tcard.r-signature{box-shadow:0 0 0 1px var(--g),0 0 14px 2px var(--g),0 4px 10px rgba(0,0,0,.35)}
+.tcard.r-rare::after,.tcard.r-signature::after{content:'';position:absolute;inset:0;border-radius:10px;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 45%,transparent 60%);background-size:250% 100%;animation:shine 3.2s infinite}
+@keyframes shine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+.tcard .cost{position:absolute;right:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd98a,#c0602a 70%);color:#2a1a10;font:800 14px/24px var(--body);text-align:center;box-shadow:0 0 0 2px #2a1a10}
+.tcard .kindtag{position:absolute;right:4px;top:5px;font:800 9px var(--body);letter-spacing:.06em;background:#2a1a10;color:#f6e2b0;border-radius:3px;padding:1px 4px}
+.tcard .nm{position:absolute;left:4%;right:4%;top:66%;text-align:center;font:400 13px/1.05 var(--wild);color:#2a1a10;text-shadow:0 1px 0 #fff6df}
+.tcard.md{width:92px;height:129px}.tcard.md .nm{font-size:12px}
+.tcard.sm{width:74px;height:104px}.tcard.sm .nm{font-size:10.5px;top:64%}
+.tcard.mini{width:34px;height:48px;box-shadow:0 2px 4px rgba(0,0,0,.3)}.tcard.pcm{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;color:#1f1f22;font-family:Georgia,serif;border:2px solid #a8794a}.tcard.pcm b{font-size:17px}.tcard.pcm span{font-size:16px}.tcard.pcm.s-H,.tcard.pcm.s-D{color:#b0201a}.tcard.pcm.s-j{color:#7a2a8a}.tcard.pcm.r-uncommon{border-color:#4f86a8}.tcard.pcm.r-rare{border-color:#c4981a}.tcard.pcm::after{display:none}.tcard.mini .nm,.tcard.mini .cost,.tcard.mini .kindtag{display:none}
+.tcard.lg{width:150px;height:210px}.tcard.lg .nm{font-size:16px}
+.cardBox{display:flex;flex-direction:column;align-items:center;gap:6px;width:170px}
+.cardBox .tx{font-size:14px;line-height:1.25;text-align:left;width:100%}.cardBox .tx b{font-family:var(--body)}
+.cardBox .meta{width:100%;font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+.cardBox[role=button]{cursor:pointer;border-radius:12px;padding:6px}.cardBox[role=button]:hover{background:rgba(255,255,255,.5)}
+.tcard.up .nm{color:#2a6a2a}
+.tcard.slot{background:rgba(42,26,16,.12);box-shadow:inset 0 0 0 2px rgba(90,58,34,.3)}
+.tcard.picked{transform:translateY(-8px);outline:3px solid var(--rust);outline-offset:2px}
+.tcard[role=button]{cursor:pointer}
+.tcard.deal{animation:deal .55s cubic-bezier(.2,1.3,.4,1) both;animation-delay:calc(var(--i,0)*.15s)}
+@keyframes deal{0%{transform:translateY(-60px) rotateY(90deg);opacity:0}100%{transform:none;opacity:1}}
+.cardGrid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.credit{display:inline-block;border-radius:12px;padding:2px 10px;font-weight:700;font-size:13px;color:#fff;background:#8a7a62}
+.credit.t-common{background:#a8794a}.credit.t-uncommon{background:#4f86a8}.credit.t-rare{background:#c4981a;color:#2a1a10}.credit.t-legendary{background:#c0502a}.credit.t-charm{background:#7a4ab0}
+.poker{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.poker .pkCards{display:flex;gap:6px;padding:8px 10px;border-radius:12px;background:radial-gradient(ellipse at center,#3a6a3a,#244a24);box-shadow:inset 0 0 0 3px #6a4a2a,inset 0 0 20px rgba(0,0,0,.5)}
+.poker .pkCards .tcard.inhand{box-shadow:0 0 0 2px #ffe27a,0 0 12px #ffe27a}
+.poker .pkInfo{display:flex;flex-direction:column;gap:2px}.poker .pkInfo b{font-family:var(--wild);font-weight:400;font-size:18px;color:var(--leather)}
+.paytable{width:100%;border-collapse:collapse;font-size:14px}.paytable td,.paytable th{border-bottom:1px dashed rgba(90,58,34,.3);padding:4px 6px;text-align:left;vertical-align:top}
+.charms{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.charm{display:flex;gap:8px;align-items:center;background:rgba(122,74,176,.12);border-radius:10px;padding:6px 10px;box-shadow:inset 0 0 0 2px rgba(122,74,176,.4);max-width:360px}
+.charm.r-rare{box-shadow:inset 0 0 0 2px #c4981a,0 0 10px rgba(255,226,122,.6)}
+.charm .ci{font-size:26px}.charm b{display:block}.charm small{font-size:13px}
+#spoils{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(60,35,15,.75),rgba(10,6,3,.88));padding:12px;overflow:auto}
+#spoils.hidden{display:none}
+.spoilsCard{width:min(820px,100%);padding:18px}
+.spoilsCard h2{color:var(--leather);font-size:30px}
+.spoils{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.spoil{display:flex;flex-direction:column;align-items:center;gap:6px;width:180px}
+.spoil .spBtns{display:flex;flex-direction:column;gap:4px;width:100%}.spoil .spBtns .btn,.spoil select{width:100%}
+.spoil .would{font-size:12px;color:var(--ink2);text-align:center}
+.charmOffer{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.counter h3,.campfire h3{font-family:var(--body);font-weight:700;margin:6px 0 4px}
+.stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.stockItem{border-left:5px solid #8a7a62}.stockItem.t-common{border-color:#a8794a}.stockItem.t-uncommon{border-color:#4f86a8}.stockItem.t-rare{border-color:#c4981a}.stockItem.t-legendary{border-color:#c0502a;background:rgba(255,220,180,.5)}.stockItem.t-charm{border-color:#7a4ab0}
+.stockItem.sold{opacity:.45}
+.tierRow h4{font-family:var(--wild);font-weight:400;font-size:16px;margin:8px 0 4px}
+.pkTools{margin-top:6px}
+/* the hand in a heist or getaway */
+#sBottom{flex-direction:row!important;align-items:flex-end;gap:12px}
+#sMain{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#cardbar{flex:none;display:flex;flex-direction:column;gap:6px;max-width:440px}
+#cardbar .cbTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#cardbar .nerve{display:flex;gap:3px;align-items:center;font-size:13px;color:#d9b98a}
+#cardbar .nerve i{width:14px;height:14px;border-radius:50%;background:rgba(239,224,192,.18);box-shadow:0 0 0 1px rgba(239,224,192,.4)}
+#cardbar .nerve i.on{background:radial-gradient(circle at 35% 30%,#ffd98a,#c0602a 70%);box-shadow:0 0 6px #e8a040}
+#cardbar .pkZone{display:flex;gap:3px;align-items:center;padding:3px 6px;border-radius:8px;background:radial-gradient(ellipse at center,#3a6a3a,#244a24);box-shadow:inset 0 0 0 2px #6a4a2a}
+#cardbar .pkZone small{color:#e8f4d8;font-size:12px;margin-left:4px;white-space:nowrap}
+#cardbar .pc{min-width:24px;height:30px;border-radius:4px;background:#f6ead0;color:#1f1f22;font:800 12px/30px Georgia,serif;text-align:center;padding:0 2px}
+#cardbar .pc.s-H,#cardbar .pc.s-D{color:#b0201a}#cardbar .pc.s-j{color:#7a2a8a}#cardbar .pc.empty{background:rgba(255,255,255,.12)}
+#cardbar .hand{display:flex;gap:6px;align-items:flex-end}
+#cardbar .tcard{cursor:grab;transition:transform .12s}
+#cardbar .tcard:hover{transform:translateY(-10px)}
+#cardbar .tcard.dim{filter:grayscale(.7) brightness(.75)}
+#cardbar .tcard.armed{transform:translateY(-14px);outline:3px solid var(--gold);outline-offset:2px}
+#cardbar .fk{position:absolute;left:-4px;bottom:-6px;background:#1d140e;color:#fff3dc;font:700 10px/16px var(--body);border-radius:4px;padding:0 4px;box-shadow:0 0 0 1px #e8c35a}
+#cardbar .hold{position:absolute;right:-4px;bottom:-6px;width:24px;height:22px;border-radius:5px;background:#244a24;color:#fff;font-size:13px;line-height:22px;text-align:center;box-shadow:0 0 0 1px #6a9a5a;cursor:pointer}
+#cardbar .sbtn.small{min-width:40px;min-height:36px;font-size:18px;display:inline-flex;flex-direction:column;align-items:center;line-height:1}#cardbar .sbtn small{font-size:10px}
+.tcard.ghost{position:fixed;z-index:200;pointer-events:none;opacity:.9;transform:rotate(-6deg) scale(1.1)}
+.cardsBtn{white-space:nowrap}
+@media (max-width:900px){ #sBottom{flex-direction:column!important;align-items:stretch} #cardbar{order:-1;max-width:none} }
+@media (max-width:700px){ .tcard.lg{width:104px;height:146px}.tcard.lg .nm{font-size:12px} .cardBox{width:112px} .cardBox .tx{font-size:12px} .cardGrid{gap:8px} .spoil{width:112px} .spoils{gap:6px;flex-wrap:nowrap} .spoilsCard{padding:10px} .spoilsCard h2{font-size:24px} .spoil .btn.small{font-size:12px;padding:4px 6px} .spoil select{font-size:12px}
+  #cardbar{flex-direction:row;align-items:flex-end;gap:6px} #cardbar .cbTop{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px;flex:none;width:122px;order:2} #cardbar #cashScene{font-size:12px;padding:2px 6px;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cardbar .nerve{font-size:0} #cardbar .nerve i{width:12px;height:12px} #cardbar .pkZone{padding:2px 4px;gap:2px;flex-wrap:wrap} #cardbar .pkZone small{display:none} #cardbar .pc{min-width:17px;height:21px;line-height:21px;font-size:10px}
+  #cardbar .sbtn.small{min-width:30px;min-height:26px;font-size:14px;padding:0} #cardbar .sbtn.small small{display:none} #cardbar #cashScene{width:100%} #cardbar .hand{flex:1;min-width:0} #cardbar .tcard.sm{width:48px;height:67px}
+  #cardbar .tcard.sm{width:52px;height:73px} #cardbar .tcard.sm .nm{font-size:8px;top:62%} #cardbar .tcard .cost{width:18px;height:18px;font-size:11px;line-height:18px;right:-4px;top:-4px}
+  #cardbar .hand{gap:5px} #cardbar .fk{display:none} #cardbar .hold{width:20px;height:18px;font-size:11px;line-height:18px} #cardbar .pc{min-width:20px;height:24px;line-height:24px;font-size:11px} #cardbar .pkZone small{max-width:90px;overflow:hidden;text-overflow:ellipsis}
+  #cardbar .tcard:hover{transform:none} .tcard.md{width:64px;height:90px}.tcard.md .nm{font-size:9px} .poker .pkCards{gap:4px;padding:6px} }
+
 /* over */
 .endTitle{font-size:44px;text-align:center;color:var(--leather)}
 .jobs{width:100%;border-collapse:collapse;font-size:15px}
@@ -374,7 +457,7 @@ table.place td:first-child{text-align:left;font-weight:700}
   <div id="sTop"></div>
   <div id="ticker" aria-live="polite"></div>
   <div id="pausedBanner" class="hidden">Paused: give orders, Space to go</div>
-  <div id="sBottom"><div id="quick"></div><div id="squad"></div><div id="acts"></div><div id="hint"></div></div>
+  <div id="sBottom"><div id="sMain"><div id="quick"></div><div id="squad"></div><div id="acts"></div><div id="hint"></div></div><div id="cardbar" aria-label="Your cards"></div></div>
 </section>
 
 <section id="mscene" class="hidden" aria-label="The Marshal's view of the job">
@@ -386,12 +469,14 @@ table.place td:first-child{text-align:left;font-weight:700}
 </section>
 
 <div id="ev" class="hidden"></div>
+<div id="spoils" class="hidden"></div>
 <div id="toast" role="status"></div>
 <div id="unlock" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
 <script src="content.js"></script>
 <script src="engine.js"></script>
+<script src="deck.js"></script>
 <script src="scene.js"></script>
 <script src="bots.js"></script>
 <script src="render.js"></script>

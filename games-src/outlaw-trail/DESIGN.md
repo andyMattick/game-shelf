@@ -663,3 +663,44 @@ Solo Marshal (`node tests/sim-vs.js 40 all`: the Marshal bot stands in for the h
 at 40 matches): by the gang's hidden personality careful 48%, greedy 23%, wild 55%, ghostly 73% (overall about 50%); by
 lawman: county 60%, Pinkerton 63%, Reeves 70%, Earp 63% (88% when his men had +8 aim; now +5), Tilghman 48%, Heck Thomas 45%,
 Parker 50%, McNelly 48%. A careful human Marshal who reads the notebook should do better than the bot.
+
+**After the cards, the poker hand and the trading counter** (Nov 30; smart 200 runs, clean and loud 200 each, 0 errors).
+Taking money out of gear first sent smart to 75% with no cards played at all (88% with them): the bot used to spend about
+$2,900 a run on gear and services. Wages (35% of each share, paid at the fence; $3,900 a run), dearer hires ($1,040) and
+the smaller fence discount for a Smooth Talker brought it back:
+
+| Bot style | Before the cards | Now | Cards played a run | Held for poker a run |
+|---|---|---|---|---|
+| Smart | 54% | 57% | about 40 | 5.0 |
+| Clean | 27% | 23% | about 30 | 4.5 |
+| Loud | 15% | 30% | about 35 | 4.6 |
+
+Loud is now properly viable (Quick Draw, Covering Fire, Bandages and Second breath keep a shootout going). Heat ends runs
+higher than before (about 94, was 71) because the cash bribe is gone; the bot trades for it when it can, and ambushes
+rose from 0.49 to 0.8 a run. Starting gangs (smart): Quiet Ones 56%, Hard Cases 30%, Charmers 84%, random 58%.
+
+Poker hands cashed per 100 smart runs: at the counter pair 93, three of a kind 47, full house 7, four of a kind 5, two pair
+2, flush 1; in a scene (four of a kind, to reset an alarm) 1. The bot holds pairs toward bigger hands and cashes in when
+the hand is full or it's three of a kind or better; it cashes in mid-scene only to save a job (a downed rider and a full
+house or a heart flush, an alarm and four of a kind). A human can do much more with the mid-scene payouts.
+
+Cards played per smart run: Quick Draw 5.8, Bandage 5.1, Smoke Bomb 4.7, Hold the Door 4.5, Covering Fire 3.0,
+Distraction 2.3, Fake Badge 1.7, Ace in the Hole 1.5, Bribe 1.1, Cut the Telegraph 1.1, then the rarer ones. Most picked
+from the spoils: Inside Job 85%, The Back Trail 82%, jokers 78%, dynamite 75%, Second Wind 71%, Stampede 68%; least:
+Steady, Boys, Lantern, Distraction, Bandage, Grease (the starting deck already has the commons).
+
+Card effect (`node tests/sim.js 30 cards`: one more copy of a card in the starting deck vs none, same seeds; ±12 points of
+noise at 30 pairs, so only the ends mean much): strongest Bribe the Guard, Cut the Telegraph, Siesta, Ace in the Hole (+23
+each), Fast Count and The Back Trail (+20); weakest Quick Draw, Grease the Hinges, Fresh Horses (+7). Every card helped;
+none is a must-have.
+
+Named gangs (40 runs each): the Nobodies 53%, James-Younger 43%, **Belle Starr 88%**, Wild Bunch 33%, Daltons 58%, Sam
+Bass 48%, **Black Bart 83%**, Renos 43%, Murrieta 53%. Open balance question: Belle's quirk (a stolen fast horse in the
+stash at every town) is worth much more now that gear can't be bought, and both she and Bart lead with a Smooth Talker,
+whose money edges (fence, cheaper hires, talking quitters round) matter more now that money pays the gang. Next to try:
+Belle's stolen horse every other town, or heat +12.
+
+Solo Marshal (`node tests/sim-vs.js 24 all`, the Marshal bot's win rate): by the gang's personality careful 67%, greedy
+42%, **wild 13%** (was 55%: a loud bot gang with cards is now hard for the Marshal bot), ghostly 79%; by lawman 42% to 63%.
+1-v-1 (`node tests/vs-rules.js`): card plays re-run identically on the Marshal's device, and no check found a hand,
+nerve, draw pile or poker hand in the live view or the room.

@@ -123,6 +123,9 @@
         else if (f.k === 'drop') { const u = byId(f.id); if (u) floatText(u.x, u.y - 0.5, 'bag dropped', '#f2d36b'); }
         else if (f.k === 'toss' || f.k === 'fuse') fxs.push({ k: 'spark', x: f.x, y: f.y, t: time, life: f.k === 'fuse' ? 2.5 : 1.2 });
         else if (f.k === 'alarm') cam.shake = Math.max(cam.shake, 0.15);
+        else if (f.k === 'card') { const g = sc.units.filter(u => u.side === 'gang' && !u.out && !u.dead); const x = f.x != null ? f.x : g.length ? g.reduce((a, u) => a + u.x, 0) / g.length : sc.w / 2, y = f.y != null ? f.y : g.length ? g.reduce((a, u) => a + u.y, 0) / g.length : sc.h / 2;
+          fxs.push({ k: 'cardpop', x, y, text: f.name, t: time, life: 1.6 }); for (let i = 0; i < 14; i++) parts.push({ x, y, vx: Math.cos(i * 0.45) * 2.4, vy: Math.sin(i * 0.45) * 2.4, life: 0.7, t: time, c: i % 2 ? '#ffe27a' : '#f6ead0', r: 0.06 }); }
+        else if (f.k === 'cash') { fxs.push({ k: 'banner', text: f.desc + '!', t: time, life: 2.4 }); cam.shake = Math.max(cam.shake, 0.3); }
       }
     }
     function puff(x, y, c, n) { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (hash(i, x * 99) - 0.5) * 2.2, vy: (hash(y * 77, i) - 0.5) * 2.2, life: 0.5, t: time, c, r: 0.06 + hash(i, 3) * 0.08 }); }
@@ -341,6 +344,8 @@
         else if (f.k === 'boom') { ctx.fillStyle = `rgba(255,${180 - k * 120},60,${0.8 * (1 - k)})`; ctx.beginPath(); ctx.arc(f.x * TS, f.y * TS, TS * (0.5 + k * 1.8), 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,255,220,${1 - k})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x * TS, f.y * TS, TS * (0.3 + k * 2.4), 0, 7); ctx.stroke(); }
         else if (f.k === 'ring') { ctx.strokeStyle = `rgba(255,230,160,${0.6 * (1 - k)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x * TS, f.y * TS, TS * f.r * k, 0, 7); ctx.stroke(); }
         else if (f.k === 'text') { ctx.fillStyle = f.c; ctx.globalAlpha = 1 - k; ctx.font = 'bold 15px "Barlow Semi Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,15,5,.8)'; ctx.strokeText(f.text, f.x * TS, (f.y - k * 0.6) * TS); ctx.fillText(f.text, f.x * TS, (f.y - k * 0.6) * TS); ctx.globalAlpha = 1; }
+        else if (f.k === 'cardpop') { const s = 1 + Math.min(1, k * 4) * 0.2; ctx.globalAlpha = Math.min(1, 2 * (1 - k)); ctx.font = `bold ${Math.round(20 * s)}px "Rye", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,20,5,.9)'; ctx.strokeText(f.text, f.x * TS, (f.y - 0.9 - k * 0.8) * TS); ctx.fillStyle = '#ffe27a'; ctx.fillText(f.text, f.x * TS, (f.y - 0.9 - k * 0.8) * TS); ctx.strokeStyle = `rgba(255,226,122,${0.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x * TS, f.y * TS, TS * (0.4 + k * 1.6), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+        else if (f.k === 'banner') continue;
         else if (f.k === 'spark') { ctx.fillStyle = `rgba(255,${200 + 55 * Math.sin(time * 40)},80,1)`; ctx.beginPath(); ctx.arc(f.x * TS, f.y * TS, 3 + Math.random() * 3, 0, 7); ctx.fill(); }
       }
       for (let i = parts.length - 1; i >= 0; i--) {
@@ -363,6 +368,11 @@
     }
     function drawDrops() { for (const d of sc.drops) if (!d.gone) { bag(d.x * TS, d.y * TS, 0.9); ctx.strokeStyle = `rgba(255,220,120,${0.5 + 0.4 * Math.sin(time * 6)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(d.x * TS, d.y * TS, 14, 0, 7); ctx.stroke(); } }
     function drawBombs() { for (const b of sc.bombs) if (!b.done) { ctx.fillStyle = '#b23a2a'; ctx.fillRect(b.x * TS - 4, b.y * TS - 9, 8, 18); ctx.fillStyle = `rgba(255,${200 + 55 * Math.sin(time * 40)},80,1)`; ctx.beginPath(); ctx.arc(b.x * TS, b.y * TS - 11, 4, 0, 7); ctx.fill(); } }
+    // smoke bombs (a card): a soft grey cloud under the people and a wisp over them
+    function drawSmokes() { for (const s of sc.smokes || []) { const left = (s.until - sc.t) / 20; if (left <= 0) continue; const a = Math.min(1, left / 2); for (let i = 0; i < 7; i++) { const ang = i * 0.9 + time * 0.15, rr = s.r * (0.55 + 0.25 * Math.sin(time * 0.7 + i)); ctx.fillStyle = `rgba(150,142,132,${0.42 * a})`; ctx.beginPath(); ctx.arc((s.x + Math.cos(ang) * s.r * 0.4) * TS, (s.y + Math.sin(ang) * s.r * 0.4) * TS, rr * TS * 0.75, 0, 7); ctx.fill(); } } }
+    function drawSmokeTops() { for (const s of sc.smokes || []) { const left = (s.until - sc.t) / 20; if (left <= 0) continue; const a = Math.min(1, left / 2); for (let i = 0; i < 4; i++) { const ang = -i * 1.3 + time * 0.25; ctx.fillStyle = `rgba(190,184,176,${0.28 * a})`; ctx.beginPath(); ctx.arc((s.x + Math.cos(ang) * s.r * 0.5) * TS, (s.y + Math.sin(ang) * s.r * 0.5) * TS, s.r * TS * 0.5, 0, 7); ctx.fill(); } } }
+    // a poker hand cashed in: big words across the middle of the screen
+    function drawBanners() { for (const f of fxs) { if (f.k !== 'banner') continue; const k = (time - f.t) / f.life; if (k >= 1) continue; ctx.globalAlpha = Math.min(1, 3 * (1 - k)); ctx.font = `${Math.round(Math.min(44, vw / 14))}px "Rye", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,20,5,.92)'; ctx.strokeText(f.text, vw / 2, vh * 0.36); ctx.fillStyle = '#ffe27a'; ctx.fillText(f.text, vw / 2, vh * 0.36); ctx.globalAlpha = 1; } }
     function drawHover() {
       if (!hoverInfo) return;
       const { x, y, text, color } = hoverInfo;
@@ -384,13 +394,15 @@
       ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * (vw / 2 - cam.x * cam.z + sx), dpr * (vh / 2 - cam.y * cam.z + sy));
       drawTiles(alpha);
       for (const u of sc.units) if (u.side !== 'gang') drawCone(u);
-      drawPaths(); drawDrops(); drawBombs();
+      drawSmokes(); drawPaths(); drawDrops(); drawBombs();
       const order = sc.units.filter(u => !u.out && u.st !== 'gone').sort((a, b) => (a.down || a.st === 'dead' || a.st === 'out' ? -1 : 0) - (b.down || b.st === 'dead' || b.st === 'out' ? -1 : 0) || a.y - b.y);
       for (const u of order) drawUnit(u, alpha);
       if (hooks.badges) drawBadges(alpha);
       if (sc.mode === 'chase') dust(alpha);
       drawFx(); drawBubbles(alpha); drawHover();
+      drawSmokeTops();
       if (sc.mode === 'chase') { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); edgeGlow(); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawBanners();
       if (armed) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.strokeStyle = 'rgba(255,200,80,.6)'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, vw - 6, vh - 6); }
     }
     // big number badges over each outlaw (1-5, the same as the crew cards and the keys), or over the Marshal's men
@@ -462,6 +474,71 @@
   }
   const mapPos = (st, id) => { const M = st.map, n = M.nodes[id], W = 1300, H = 420; return [70 + n.col * (W - 140) / (M.cols - 1), 70 + n.row * (H - 140) / 2 - 38]; };
 
-  root.OTArt = { portrait };
+  // ================= cards: a playing-card corner (rank and suit) and the trick or gear drawn in code =================
+  // the picture for each card, in a 100 x 70 box (the middle of the card): simple sepia shapes, western style
+  const INK = '#2a1a10', BRASS = '#c9a24a', RUST = '#a0401e', SMOKEC = '#8a8278';
+  const P = {
+    smoke: `<circle cx="38" cy="34" r="16" fill="${SMOKEC}" opacity=".85"/><circle cx="58" cy="28" r="18" fill="#a29a90" opacity=".85"/><circle cx="66" cy="44" r="13" fill="${SMOKEC}" opacity=".8"/><circle cx="34" cy="52" r="8" fill="${INK}"/><path d="M38 46 q6 -8 12 -4" stroke="${INK}" stroke-width="2" fill="none"/><circle cx="50" cy="42" r="2.5" fill="#ffb040"/>`,
+    coin: `<circle cx="50" cy="36" r="17" fill="${BRASS}" stroke="#7a5a1a" stroke-width="3"/><text x="50" y="44" font-size="22" font-weight="700" text-anchor="middle" fill="#7a5a1a">$</text><path d="M22 24 q-6 12 0 24 M14 18 q-9 18 0 36 M78 24 q6 12 0 24" stroke="${INK}" stroke-width="2.5" fill="none" opacity=".55"/>`,
+    bandage: `<g transform="rotate(-30 50 36)"><rect x="22" y="27" width="56" height="18" rx="9" fill="#efe2c4" stroke="#9a8a6a" stroke-width="2"/><rect x="40" y="27" width="20" height="18" fill="#d9c8a4"/><circle cx="46" cy="33" r="1.6" fill="#9a8a6a"/><circle cx="54" cy="39" r="1.6" fill="#9a8a6a"/><circle cx="54" cy="33" r="1.6" fill="#9a8a6a"/><circle cx="46" cy="39" r="1.6" fill="#9a8a6a"/></g>`,
+    quickdraw: `<path d="M18 30 h46 l6 -4 h10 v10 h-14 l-4 6 h-8 l-6 18 h-12 l4 -20 h-22z" fill="${INK}"/><circle cx="56" cy="36" r="5" fill="#5a4a3a"/><path d="M84 30 l10 -4 M84 33 h12 M84 36 l10 4" stroke="#ffcf60" stroke-width="3"/>`,
+    cover: `<path d="M12 50 h36 l4 -3 h8 v6 h-10 l-3 5 h-8 l-3 10 h-9 l3 -12 h-18z" fill="${INK}" transform="translate(0 -14)"/><path d="M62 22 l26 -8 M62 30 l30 0 M62 38 l26 8" stroke="#ffcf60" stroke-width="3" stroke-dasharray="6 4"/>`,
+    door: `<rect x="32" y="8" width="36" height="56" fill="#7a5232" stroke="${INK}" stroke-width="3"/><rect x="36" y="12" width="12" height="22" fill="#6a4428"/><rect x="52" y="12" width="12" height="22" fill="#6a4428"/><rect x="24" y="34" width="52" height="8" fill="#3a2a1a"/><circle cx="64" cy="48" r="2.5" fill="${BRASS}"/>`,
+    grease: `<path d="M30 40 q0 -14 16 -14 h12 q14 0 14 14 v14 h-42z" fill="#7d7f84" stroke="${INK}" stroke-width="2.5"/><path d="M72 36 l18 -16 l3 3 -17 17z" fill="#7d7f84" stroke="${INK}" stroke-width="2"/><rect x="44" y="18" width="10" height="9" fill="#5a5c62"/><circle cx="92" cy="26" r="3" fill="#3a2a10"/><path d="M90 32 q2 6 0 10" stroke="#3a2a10" stroke-width="2" fill="none"/>`,
+    rally: `<ellipse cx="50" cy="48" rx="34" ry="7" fill="${INK}"/><path d="M30 46 q2 -24 20 -24 q18 0 20 24z" fill="#6b4a2e"/><rect x="31" y="40" width="38" height="5" fill="${RUST}"/><path d="M50 4 v10 M38 8 l4 8 M62 8 l-4 8" stroke="${BRASS}" stroke-width="3"/>`,
+    lasso: `<ellipse cx="44" cy="30" rx="24" ry="14" fill="none" stroke="#b08a4a" stroke-width="4"/><path d="M66 36 q14 8 20 22 M66 36 q6 12 2 26" stroke="#b08a4a" stroke-width="4" fill="none"/><path d="M24 24 q20 -8 40 0" stroke="#8a6a3a" stroke-width="2" fill="none"/>`,
+    fastcount: `<ellipse cx="38" cy="54" rx="16" ry="5" fill="${BRASS}" stroke="#7a5a1a" stroke-width="2"/><ellipse cx="38" cy="47" rx="16" ry="5" fill="${BRASS}" stroke="#7a5a1a" stroke-width="2"/><ellipse cx="38" cy="40" rx="16" ry="5" fill="${BRASS}" stroke="#7a5a1a" stroke-width="2"/><circle cx="70" cy="28" r="16" fill="#efe2c4" stroke="${INK}" stroke-width="3"/><path d="M70 28 v-10 M70 28 l8 5" stroke="${INK}" stroke-width="3"/>`,
+    secondwind: `<path d="M50 62 l-24 -24 a12 12 0 0 1 24 -14 a12 12 0 0 1 24 14z" fill="${RUST}"/><path d="M50 50 v-26 M40 32 l10 -10 10 10" stroke="#fff3dc" stroke-width="4" fill="none"/>`,
+    bribe: `<rect x="20" y="22" width="44" height="22" rx="2" fill="#7a9a5a" stroke="#3a5a2a" stroke-width="2" transform="rotate(-10 42 33)"/><rect x="32" y="30" width="44" height="22" rx="2" fill="#8aaa6a" stroke="#3a5a2a" stroke-width="2"/><circle cx="54" cy="41" r="6" fill="none" stroke="#3a5a2a" stroke-width="2"/><text x="54" y="45" font-size="10" text-anchor="middle" fill="#3a5a2a" font-weight="700">$</text>`,
+    badge: `<path d="M50 6 l8 16 18 2 -13 12 4 18 -17 -9 -17 9 4 -18 -13 -12 18 -2z" fill="${BRASS}" stroke="#7a5a1a" stroke-width="2.5"/><circle cx="50" cy="34" r="7" fill="#e8d08a" stroke="#7a5a1a" stroke-width="1.5"/>`,
+    diversion: `<path d="M30 62 q-8 -20 8 -34 q-2 12 8 14 q-4 -16 10 -30 q2 18 14 22 q2 -8 -2 -14 q16 12 8 42z" fill="#e07a30"/><path d="M42 62 q-4 -12 6 -20 q0 10 8 10 q4 -6 2 -10 q10 10 2 20z" fill="#ffd060"/>`,
+    telegraph: `<rect x="46" y="10" width="7" height="56" fill="#6b4a2e"/><rect x="30" y="16" width="40" height="5" fill="#6b4a2e"/><path d="M4 22 q14 6 26 -2 M70 20 q8 4 12 10" stroke="${INK}" stroke-width="2" fill="none"/><path d="M84 32 l6 -6 M84 26 l6 6" stroke="${RUST}" stroke-width="3"/>`,
+    stampede: `<path d="M28 30 q-14 -4 -16 -18 q10 10 22 8z M72 30 q14 -4 16 -18 q-10 10 -22 8z" fill="#efe2c4" stroke="${INK}" stroke-width="2"/><path d="M34 26 q16 -8 32 0 l-4 26 q-12 10 -24 0z" fill="#6a4428"/><circle cx="43" cy="36" r="3" fill="${INK}"/><circle cx="57" cy="36" r="3" fill="${INK}"/><ellipse cx="50" cy="50" rx="9" ry="6" fill="#4a2e18"/>`,
+    handsup: `<path d="M28 64 v-34 q0 -6 4 -6 v-10 q0 -4 4 -4 q4 0 4 4 v20 M40 24 v-16 q0 -4 4 -4 q4 0 4 4 v20" stroke="${INK}" stroke-width="3" fill="#e0ac85"/><path d="M60 64 v-34 q0 -6 4 -6 v-10 q0 -4 4 -4 q4 0 4 4 v20 M72 24 v-16 q0 -4 4 -4 q4 0 4 4 v20" stroke="${INK}" stroke-width="3" fill="#e0ac85"/>`,
+    siesta: `<ellipse cx="46" cy="46" rx="38" ry="9" fill="#b08a4a" stroke="${INK}" stroke-width="2"/><path d="M30 44 q2 -24 16 -24 q14 0 16 24z" fill="#c8a060" stroke="${INK}" stroke-width="2"/><text x="78" y="26" font-size="14" font-weight="700" fill="${INK}">z</text><text x="86" y="14" font-size="10" font-weight="700" fill="${INK}">z</text>`,
+    horses: `<path d="M50 62 q-22 0 -22 -24 q0 -22 22 -26 q22 4 22 26 q0 24 -22 24 m0 -10 q12 0 12 -14 q0 -14 -12 -16 q-12 2 -12 16 q0 14 12 14" fill="#7d7f84" stroke="${INK}" stroke-width="2" fill-rule="evenodd"/><circle cx="34" cy="40" r="2" fill="${INK}"/><circle cx="66" cy="40" r="2" fill="${INK}"/><path d="M80 22 l10 -6 M82 32 l12 0" stroke="${BRASS}" stroke-width="3"/>`,
+    ace: `<rect x="32" y="8" width="36" height="52" rx="4" fill="#fff8e8" stroke="${INK}" stroke-width="2.5"/><text x="38" y="22" font-size="12" font-weight="700" fill="${INK}">A</text><path d="M50 26 q-12 12 -8 18 q4 6 8 0 q4 6 8 0 q4 -6 -8 -18z M48 42 l-2 8 h8 l-2 -8z" fill="${INK}"/>`,
+    bundle: `<g transform="rotate(-12 50 40)"><rect x="26" y="26" width="48" height="10" rx="3" fill="#b23a2a" stroke="${INK}" stroke-width="1.5"/><rect x="26" y="36" width="48" height="10" rx="3" fill="#c84a32" stroke="${INK}" stroke-width="1.5"/><rect x="26" y="46" width="48" height="10" rx="3" fill="#b23a2a" stroke="${INK}" stroke-width="1.5"/><rect x="44" y="24" width="6" height="34" fill="#8a6a3a"/></g><path d="M74 26 q8 -10 14 -8" stroke="${INK}" stroke-width="2" fill="none"/><circle cx="88" cy="18" r="4" fill="#ffb040"/>`,
+    insidejob: `<rect x="24" y="12" width="44" height="48" rx="3" fill="#5a6066" stroke="${INK}" stroke-width="2.5"/><rect x="66" y="14" width="16" height="44" fill="#7d858c" stroke="${INK}" stroke-width="2" transform="skewY(8)"/><rect x="30" y="20" width="32" height="32" fill="#2a2a2e"/><circle cx="42" cy="44" r="5" fill="${BRASS}"/><rect x="48" y="38" width="12" height="10" fill="#8aaa6a"/>`,
+    backtrail: `<path d="M12 60 q20 -8 30 -24 q10 -16 40 -22" stroke="#8a6a3a" stroke-width="3" stroke-dasharray="4 6" fill="none"/><path d="M82 14 l8 -2 -4 8" stroke="${RUST}" stroke-width="3" fill="none"/><path d="M20 54 q4 -4 8 0 q-4 4 -8 0 M44 30 q4 -4 8 0 q-4 4 -8 0" fill="${INK}"/>`,
+    sig: (t, c) => `<circle cx="50" cy="35" r="24" fill="#f6e2b0" stroke="${c || BRASS}" stroke-width="4"/><path d="M22 54 q-10 -18 0 -36 M78 54 q10 -18 0 -36" stroke="#6a8a3a" stroke-width="3" fill="none"/><text x="50" y="43" font-size="22" text-anchor="middle" fill="${INK}" font-family="Rye, serif">${t}</text>`,
+    // gear
+    dynamite: `<rect x="30" y="20" width="16" height="44" rx="4" fill="#b23a2a" stroke="${INK}" stroke-width="2"/><rect x="52" y="24" width="16" height="40" rx="4" fill="#c84a32" stroke="${INK}" stroke-width="2"/><path d="M38 20 q2 -10 10 -12 M60 24 q4 -8 12 -8" stroke="${INK}" stroke-width="2" fill="none"/>`,
+    picks: `<path d="M24 54 l30 -30" stroke="#7d7f84" stroke-width="5"/><circle cx="58" cy="20" r="8" fill="none" stroke="#7d7f84" stroke-width="4"/><path d="M40 60 l26 -26 l6 2 l-4 4" stroke="${INK}" stroke-width="3" fill="none"/><rect x="62" y="40" width="22" height="10" rx="3" fill="#8a6a3a"/>`,
+    rifle: `<path d="M6 40 h60 l4 -4 h22 v6 h-20 l-6 4 h-8 l-10 12 h-16 l6 -12 h-32z" fill="${INK}"/><rect x="36" y="32" width="18" height="5" fill="#5a4a3a"/>`,
+    medkit: `<rect x="22" y="20" width="56" height="40" rx="5" fill="#efe2c4" stroke="${INK}" stroke-width="2.5"/><rect x="40" y="14" width="20" height="8" rx="2" fill="none" stroke="${INK}" stroke-width="2.5"/><path d="M50 28 v24 M38 40 h24" stroke="${RUST}" stroke-width="7"/>`,
+    bandages: `<circle cx="50" cy="38" r="20" fill="#efe2c4" stroke="#9a8a6a" stroke-width="2.5"/><circle cx="50" cy="38" r="7" fill="#d9c8a4"/><path d="M68 44 h20 v8 h-20" fill="#efe2c4" stroke="#9a8a6a" stroke-width="2"/>`,
+    horse: `<path d="M30 62 q4 -18 14 -24 q-10 -6 -6 -22 l10 8 q14 -4 22 6 l10 10 -6 6 -10 -6 q-2 14 -10 22z" fill="#7a4a2a" stroke="${INK}" stroke-width="2"/><circle cx="58" cy="28" r="2" fill="${INK}"/>`,
+    disguise: `<path d="M24 46 q10 -10 26 -2 q16 -8 26 2 q-12 6 -26 0 q-14 6 -26 0z" fill="#3a2a1a"/><circle cx="36" cy="28" r="9" fill="none" stroke="${INK}" stroke-width="3"/><circle cx="64" cy="28" r="9" fill="none" stroke="${INK}" stroke-width="3"/><path d="M45 28 h10" stroke="${INK}" stroke-width="3"/>`,
+    rope: `<ellipse cx="50" cy="38" rx="26" ry="18" fill="none" stroke="#b08a4a" stroke-width="5"/><ellipse cx="50" cy="38" rx="16" ry="10" fill="none" stroke="#c8a060" stroke-width="4"/><path d="M74 44 q10 8 6 20" stroke="#b08a4a" stroke-width="4" fill="none"/>`,
+    lantern: `<rect x="38" y="22" width="24" height="32" rx="3" fill="#ffd060" opacity=".6" stroke="${INK}" stroke-width="2.5"/><path d="M38 22 h24 l-4 -8 h-16z M36 54 h28 v6 h-28z" fill="${INK}"/><path d="M44 8 q6 -6 12 0" stroke="${INK}" stroke-width="2.5" fill="none"/><path d="M62 30 h10 v14 h-10" fill="${INK}"/>`,
+    colt: `<path d="M14 30 h48 l6 -4 h12 v10 h-16 l-4 6 h-8 l-6 18 h-12 l4 -20 h-24z" fill="${BRASS}" stroke="#7a5a1a" stroke-width="2"/><path d="M20 34 q10 -4 20 0 q10 4 20 0" stroke="#7a5a1a" stroke-width="1.5" fill="none"/>`,
+    vest: `<path d="M30 12 h40 l8 16 -6 34 h-44 l-6 -34z" fill="#9aa2a8" stroke="${INK}" stroke-width="2.5"/><path d="M40 12 q10 10 20 0" fill="#5a6066"/><circle cx="40" cy="36" r="2.5" fill="${INK}"/><circle cx="60" cy="36" r="2.5" fill="${INK}"/><circle cx="50" cy="50" r="2.5" fill="${INK}"/>`,
+    thorough: `<path d="M26 62 q4 -18 16 -24 q-12 -6 -8 -24 l12 8 q16 -4 24 6 l10 10 -6 6 -10 -6 q-2 14 -10 24z" fill="#3a2214" stroke="${BRASS}" stroke-width="2.5"/><circle cx="58" cy="28" r="2" fill="${BRASS}"/>`,
+    nitro: `<path d="M42 10 h16 v16 l14 30 q2 6 -6 6 h-32 q-8 0 -6 -6 l14 -30z" fill="#dfe8c0" stroke="${INK}" stroke-width="2.5"/><path d="M34 46 h32 l4 10 q0 4 -4 4 h-32 q-4 0 -4 -4z" fill="#c8d870"/><path d="M76 16 l6 -6 M80 24 l8 0" stroke="${RUST}" stroke-width="3"/>`,
+    joker: `<path d="M50 30 q-14 -20 -32 -16 q14 6 18 20 M50 30 q14 -20 32 -16 q-14 6 -18 20 M50 30 q0 -18 0 -24" stroke="${INK}" stroke-width="2" fill="none"/><path d="M28 36 q22 -14 44 0 l-6 6 h-32z" fill="#7a2a8a"/><circle cx="18" cy="14" r="4" fill="${BRASS}"/><circle cx="82" cy="14" r="4" fill="${BRASS}"/><circle cx="50" cy="6" r="4" fill="${BRASS}"/><circle cx="50" cy="52" r="12" fill="#f1c9a5" stroke="${INK}" stroke-width="2"/><path d="M44 54 q6 6 12 0" stroke="${INK}" stroke-width="2" fill="none"/>`
+  };
+  const SIG = { sig_james: ['JJ', '#335c67'], sig_belle: ['BS', '#7d2e24'], sig_wildbunch: ['WB', '#8a6a2a'], sig_dalton: ['D', '#5a6066'], sig_sambass: ['SB', '#5b6b3a'], sig_blackbart: ['Po8', '#1f1f22'], sig_reno: ['R', '#b23a2a'], sig_murrieta: ['JM', '#c8301e'] };
+  // a card's picture as an SVG string: c = { k, r, s, up }; opt.big shows more
+  function card(c) {
+    const D = root.OTDeck, joker = c.k === 'joker', trick = !!C.CARDS[c.k];
+    const rar = joker ? 'rare' : trick ? C.CARDS[c.k].rarity : ({ basic: 'common', common: 'common', uncommon: 'uncommon', rare: 'rare', legendary: 'rare' })[C.GEAR_TIER[c.k]];
+    const R = C.RARITY[rar], suit = joker ? null : C.SUITS[c.s], col = suit ? suit.color : '#7a2a8a';
+    const rank = joker ? '★' : D.RSHORT(c.r), sym = suit ? suit.sym : '';
+    const pic = joker ? P.joker : SIG[c.k] ? P.sig(SIG[c.k][0], SIG[c.k][1]) : P[c.k] || '';
+    const sky = trick ? (C.CARDS[c.k].mode === 'chase' ? ['#e8a060', '#f6d8a0'] : C.CARDS[c.k].mode === 'heist' ? ['#5a4a6a', '#c8a080'] : ['#c87850', '#f0d098']) : joker ? ['#6a3a7a', '#d8b0e0'] : ['#7a8a6a', '#e0d8b0'];
+    const gid = 'g' + c.k + (c.r || 0) + (c.s || 'j');
+    return `<svg class="cardsvg" viewBox="0 0 100 140" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>
+      <rect x="2" y="2" width="96" height="136" rx="8" fill="#f6ead0" stroke="${R.color}" stroke-width="4"/>
+      <rect x="8" y="22" width="84" height="66" rx="4" fill="url(#${gid})"/><path d="M8 76 q20 -8 42 -2 q22 6 42 -2 v14 h-84z" fill="#8a6a42" opacity=".55"/>
+      <g transform="translate(0 20) scale(1)">${pic}</g>
+      <rect x="8" y="22" width="84" height="66" rx="4" fill="none" stroke="#2a1a10" stroke-opacity=".35" stroke-width="1.5"/>
+      <text x="9" y="17" font-size="15" font-weight="800" fill="${col}" font-family="Georgia, serif">${rank}${sym}</text>
+      <text x="91" y="131" font-size="18" text-anchor="end" fill="${col}" font-family="Georgia, serif">${sym || '★'}</text>
+      ${c.up ? `<path d="M90 92 l-6 0 0 -6 -4 0 0 6 -6 0 0 4 6 0 0 6 4 0 0 -6 6 0z" fill="#3a8a3a"/>` : ''}</svg>`;
+  }
+  // a charm's medallion (the horseshoe is drawn; the rest use their icon)
+  function charmIcon(k) { if (k === 'horseshoe') return `<svg viewBox="0 0 100 70" width="34" height="30" aria-hidden="true">${P.horses.replace(/<path d="M80 22[^>]*>/, '')}</svg>`; return (C.CHARMS[k] && C.CHARMS[k].icon) || '🧿'; }
+  root.OTArt = { portrait, card, charmIcon };
   root.OTRender = { Scene, mapSVG, mapPos, TS, esc };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -522,7 +522,7 @@
     const a = U.lastFrame ? Math.min(1, (now - U.frameAt) / frameMs()) : 1;
     fsc.units = lv.units.map(o => { const p = prev.get(o.id); const px = p ? p.px + (p.x - p.px) * a : o.x, py = p ? p.py + (p.y - p.py) * a : o.y;
       return Object.assign({}, o, { px, py, path: o.mv ? [[o.x, o.y]] : null, active: o.side === 'gang' ? true : !!o.active, st: o.st || (o.side === 'gang' ? 'ok' : 'calm'), busy: null, aware: !!o.aware }); });
-    Object.assign(fsc, { tiles: lv.tiles, loot: lv.loot, iron: lv.iron, alarm: lv.alarm, combat: lv.combat, susp: lv.susp, t: lv.t });
+    Object.assign(fsc, { smokes: lv.smokes || [], tiles: lv.tiles, loot: lv.loot, iron: lv.iron, alarm: lv.alarm, combat: lv.combat, susp: lv.susp, t: lv.t });
     fsc.fx = lv.fx; U.lastFrame = lv; U.frameAt = now;
     if (!$('#mscene').classList.contains('hidden')) mTop();
   }
@@ -559,6 +559,8 @@
       case 'shot': Snd.shot(false); if (f.hit) setTimeout(Snd.hit, 60); break;
       case 'boom': Snd.boom(); break; case 'alarm': Snd.bell(); break; case 'wave': Snd.hooves(6); break; case 'road': Snd.kick(); break;
       case 'say': mTick(f.text); break;
+      case 'card': mTick(`The gang plays a trick: ${f.name}.`); break; // the Marshal sees a played card's effect, never their hand
+      case 'cash': mTick(`The gang cashes in a poker hand: ${f.desc}!`); Snd.bell(); break;
     }
   }
   function mTick(text) { const t = $('#mTicker'); const d = document.createElement('div'); d.textContent = text; t.appendChild(d); while (t.children.length > 6) t.removeChild(t.firstChild); setTimeout(() => d.remove(), 9000); }

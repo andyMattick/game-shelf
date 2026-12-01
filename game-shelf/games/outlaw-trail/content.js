@@ -326,7 +326,12 @@
     horse:    { name: 'Fast horse',        icon: '🐎', cost: 150, uses: null, text: 'This rider gallops faster in a getaway, and the horse takes an extra wound.' },
     disguise: { name: 'Disguise',          icon: '🥸', cost: 90,  uses: 1, text: 'One job: witnesses notice this rider 40% less.' },
     rope:     { name: 'Rope',              icon: '🪢', cost: 50,  uses: null, text: 'Tie and gag anyone this rider knocks out: nobody finds the body.' },
-    lantern:  { name: 'Dark lantern',      icon: '🏮', cost: 70,  uses: null, text: 'Scout at night: half the chance of being spotted when this rider looks.' }
+    lantern:  { name: 'Dark lantern',      icon: '🏮', cost: 70,  uses: null, text: 'Scout at night: half the chance of being spotted when this rider looks.' },
+    // legendary gear: only from four of a kind or better at the trading counter
+    colt:     { name: 'Engraved Peacemaker', icon: '🔫', cost: 600, uses: null, legend: true, text: '+15 aim, and reloads 30% faster.' },
+    vest:     { name: 'Steel breastplate', icon: '🛡️', cost: 600, uses: null, legend: true, text: '+2 wounds.' },
+    thorough: { name: 'Thoroughbred',      icon: '🏇', cost: 600, uses: null, legend: true, text: 'Gallops much faster in a getaway, and the horse takes two more wounds.' },
+    nitro:    { name: 'Nitroglycerin',     icon: '⚗️', cost: 600, uses: 2, legend: true, text: 'Two charges. Blasts like a Demolitions man\'s in anyone\'s hands: muffled, and burns none of the money.' }
   };
   const GEAR_IDS = Object.keys(GEAR);
 
@@ -371,7 +376,7 @@
     bk_grit:   { name: 'Grit',           role: 'bulk', adv: true, text: 'The first time this rider goes down in a scene, they stay up with 1 wound.' },
     // Smooth Talker
     tk_charm:  { name: 'Charm',          role: 'talker', text: 'A witness talked round looks away for 18 seconds, not 10.' },
-    tk_fence:  { name: 'Fence\'s friend', role: 'talker', text: 'The fence keeps only 15%.' },
+    tk_fence:  { name: 'Fence\'s friend', role: 'talker', text: 'The fence keeps only 18%.' },
     tk_crowd:  { name: 'Crowd pleaser',  role: 'talker', adv: true, text: 'Talking to one calms everyone within 3 squares.' },
     // Fast Hands
     hd_soft:   { name: 'Soft touch',     role: 'hands', text: 'Cracking a safe makes no noise.' },
@@ -404,7 +409,7 @@
   // choice: { label, need: role | 'item:x' | 'cash:n', chance (0..1, default 1), boost: { role: +chance },
   //           win: { text, fx }, lose: { text, fx } }
   // fx: cash, heat, notor, goodwill, hurt (wounds to one), hurtAll, heal (all +n), item: {k:n}, front, recruit (role),
-  //     lose (one outlaw walks out), xp (all), jail (one outlaw jailed)
+  //     lose (one outlaw walks out), xp (all), jail (one outlaw jailed), spoils (pick 1 of 3 cards)
   const EVENTS = [
     { id: 'sandstorm', where: ['canyon', 'water', 'rail', 'ghost'], title: 'Sandstorm', text: 'A brown wall rolls in off the flats. The horses won\'t face it.',
       choices: [
@@ -482,7 +487,7 @@
       ] },
     { id: 'ghosttown', where: ['ghost'], title: 'An empty saloon', text: 'Dust, broken chairs, and a cellar door with a new padlock.',
       choices: [
-        { label: 'Pick the lock', need: 'hands', win: { text: 'Somebody else\'s stash: $350.', fx: { cash: 350 } } },
+        { label: 'Pick the lock', need: 'hands', win: { text: 'Somebody else\'s stash: $350, and a marked deck of cards on top of it.', fx: { cash: 350, spoils: 1 } } },
         { label: 'Blow it (1 dynamite)', need: 'item:dynamite', win: { text: '$350, and the whole county heard it.', fx: { cash: 350, item: { dynamite: -1 }, heat: 6, notor: 2 } } },
         { label: 'Leave it be', win: { text: 'Probably for the best.', fx: {} } }
       ] },
@@ -512,7 +517,7 @@
         { label: 'Turn him away', win: { text: 'He limps off.', fx: {} } }
       ] },
     { id: 'quiet', title: 'A quiet week', text: 'Rain on the roof, cards, beans. Nobody comes.',
-      choices: [{ label: 'Rest', win: { text: 'Everyone heals a little.', fx: { heal: 1, heat: -4 } } }] },
+      choices: [{ label: 'Rest', win: { text: 'Everyone heals a little.', fx: { heal: 1, heat: -4 } } }, { label: 'Play cards all week', win: { text: 'Somebody learns a new trick. Pick a card.', fx: { spoils: 1 } } }] },
     { id: 'informer', title: 'Someone in town talks', text: 'The storekeeper has been asking where you go at night.',
       choices: [
         { label: 'Pay for his silence ($100)', need: 'cash:100', win: { text: 'His memory gets worse.', fx: { cash: -100 } } },
@@ -703,7 +708,153 @@
     ghostly: { name: 'Ghostly', icon: '👻', style: 'smart', text: 'Scouted everything twice, slipped out by back trails and kept off the main roads.', lowHeat: 40, skipLaw: 4.5, bigBias: 1, ghost: true }
   };
   const PERSONA_IDS = Object.keys(PERSONAS);
+
+  // ---------- the deck (Andy, Nov 30: "a Slay the Spire feel where you gain cards/gear with every success") ----------
+  // The gang's trick cards, played in real time during a heist or getaway for nerve (deck.js runs them; scene.js hooks
+  // their effects). cost: nerve; ucost: cost once upgraded (+); mode: heist, chase or any (a scene only draws cards
+  // that work in it); when: quiet = only before the alarm; target: none, tile, law (a lawman), gang (an outlaw), door
+  // (a locked door), loot (a closed safe or strongbox), blast (a safe, strongbox, locked door or wall); v: numbers,
+  // uv: the numbers once upgraded; law: the Marshal's live view announces it (otherwise he only sees what it does);
+  // sig: the named gang whose signature card it is (only in their starting deck). art: the picture (render.js cardArt).
+  const CARDS = {
+    // common
+    smoke:     { name: 'Smoke Bomb', rarity: 'common', cost: 1, mode: 'any', target: 'tile', v: { r: 2.5, dur: 8 }, uv: { r: 3.2, dur: 12 }, law: true,
+      text: v => `A cloud of smoke ${Math.round(v.r * 2)} squares across for ${v.dur} s. Nobody sees into it or through it, and shots into it are much harder (−30).` },
+    coin:      { name: 'Distraction', rarity: 'common', cost: 0, mode: 'heist', when: 'quiet', target: 'tile', v: { r: 6, dur: 6 }, uv: { r: 8, dur: 9 }, law: false,
+      text: v => `Toss a coin. Calm guards within ${v.r} squares walk over to look at it for ${v.dur} s; townsfolk turn to look.` },
+    bandage:   { name: 'Bandage', rarity: 'common', cost: 1, mode: 'any', target: 'gang', v: { hp: 1 }, uv: { hp: 2 }, law: false,
+      text: v => `An outlaw on their feet gets back ${v.hp} wound${v.hp > 1 ? 's' : ''}.` },
+    quickdraw: { name: 'Quick Draw', rarity: 'common', cost: 1, mode: 'any', target: 'gang', v: { aim: 20, dur: 6 }, uv: { aim: 30, dur: 9 }, law: false,
+      text: v => `For ${v.dur} s this outlaw fires three times as fast, with +${v.aim} aim.` },
+    cover:     { name: 'Covering Fire', rarity: 'common', cost: 1, mode: 'any', target: 'tile', v: { r: 6, dur: 5 }, uv: { r: 7, dur: 8 }, law: true,
+      text: v => `Every lawman within ${v.r} squares of the spot ducks for ${v.dur} s: he stays put and shoots −25.` },
+    door:      { name: 'Hold the Door', rarity: 'common', cost: 1, mode: 'heist', target: 'none', v: { s: 8 }, uv: { s: 12 }, law: true,
+      text: v => `The next wave of the law rides in ${v.s} s later (before the alarm: the first wave will).` },
+    grease:    { name: 'Grease the Hinges', rarity: 'common', cost: 1, ucost: 0, mode: 'heist', target: 'door', v: {}, uv: {}, law: false,
+      text: () => 'A locked door (not an iron one) swings open without a sound.' },
+    rally:     { name: 'Steady, Boys', rarity: 'common', cost: 1, mode: 'any', target: 'none', v: { aim: 15, dur: 8 }, uv: { aim: 20, dur: 12 }, law: false,
+      text: v => `Every outlaw shoots +${v.aim} for ${v.dur} s.` },
+    lasso:     { name: 'Lasso', rarity: 'common', cost: 1, ucost: 0, mode: 'chase', target: 'law', v: { r: 7 }, uv: { r: 9 }, law: true,
+      text: v => `Pull a posse rider within ${v.r} squares of one of your riders off his horse.` },
+    // uncommon
+    fastcount: { name: 'Fast Count', rarity: 'uncommon', cost: 1, mode: 'heist', target: 'none', v: { f: 1.6, dur: 10 }, uv: { f: 1.8, dur: 15 }, law: false,
+      text: v => `For ${v.dur} s everyone cracks safes and strongboxes ${Math.round((v.f - 1) * 100)}% faster.` },
+    secondwind:{ name: 'Second Wind', rarity: 'uncommon', cost: 2, ucost: 1, mode: 'any', target: 'none', v: { hp: 1 }, uv: { hp: 2 }, law: true,
+      text: v => `Every downed outlaw gets up with ${v.hp} wound${v.hp > 1 ? 's' : ''}.` },
+    bribe:     { name: 'Bribe the Guard', rarity: 'uncommon', cost: 2, ucost: 1, mode: 'heist', when: 'quiet', target: 'law', v: { dur: 20 }, uv: { dur: 30 }, law: false,
+      text: v => `A guard or deputy looks the other way for ${v.dur} s (a Pinkerton or a hunter for half that). Suspicion −10.` },
+    badge:     { name: 'Fake Badge', rarity: 'uncommon', cost: 1, mode: 'heist', target: 'gang', v: { dur: 15 }, uv: { dur: 25 }, law: false,
+      text: v => `For ${v.dur} s nothing this outlaw does looks wrong: behind the counter, cracking a safe, carrying loot.` },
+    diversion: { name: 'Diversion Fire', rarity: 'uncommon', cost: 2, mode: 'heist', when: 'quiet', target: 'tile', v: { r: 9, dur: 10, susp: 10 }, uv: { r: 11, dur: 14, susp: 0 }, law: true,
+      text: v => `A fire across the street. Townsfolk within ${v.r} squares run out of the building; calm guards go to look for ${v.dur} s.${v.susp ? ` Suspicion +${v.susp}.` : ''}` },
+    telegraph: { name: 'Cut the Telegraph', rarity: 'uncommon', cost: 1, mode: 'heist', target: 'none', v: { wave: 6, posse: 3 }, uv: { wave: 9, posse: 5 }, law: false,
+      text: v => `The law's waves ride in ${v.wave} s later, and the posse in the getaway starts ${v.posse} s later.` },
+    stampede:  { name: 'Stampede', rarity: 'uncommon', cost: 2, mode: 'chase', target: 'none', v: { dur: 4, delay: 3 }, uv: { dur: 6, delay: 5 }, law: true,
+      text: v => `Cattle across the trail behind you: posse riders close behind slow to a crawl for ${v.dur} s, and riders still coming arrive ${v.delay} s later.` },
+    handsup:   { name: 'Hands Up!', rarity: 'uncommon', cost: 2, mode: 'heist', target: 'law', v: { p: 0.7 }, uv: { p: 0.9 }, law: true,
+      text: v => `A lawman within 5 squares of an outlaw who can see him gives up ${Math.round(v.p * 100)}% of the time (tied, out of the fight). Before the alarm it's quiet (suspicion +15).` },
+    siesta:    { name: 'Siesta', rarity: 'uncommon', cost: 2, mode: 'heist', when: 'quiet', target: 'none', v: { dur: 10 }, uv: { dur: 15 }, law: false,
+      text: v => `It's hot. For ${v.dur} s nobody's suspicion builds.` },
+    horses:    { name: 'Fresh Horses', rarity: 'uncommon', cost: 1, mode: 'chase', target: 'none', v: { add: 1.2, dur: 8 }, uv: { add: 1.5, dur: 12 }, law: true,
+      text: v => `Every rider gallops faster for ${v.dur} s, and a wounded horse is as good as new.` },
+    // rare
+    ace:       { name: 'Ace in the Hole', rarity: 'rare', cost: 0, mode: 'any', target: 'none', v: { draw: 2, nerve: 1 }, uv: { draw: 3, nerve: 1 }, law: false,
+      text: v => `Draw ${v.draw} cards and get ${v.nerve} nerve.` },
+    bundle:    { name: 'Dynamite Bundle', rarity: 'rare', cost: 2, ucost: 1, mode: 'any', target: 'tile', v: { r: 7 }, uv: { r: 9 }, law: true,
+      text: v => `A big blast (5×5, 2 wounds) where you throw it, within ${v.r} squares of an outlaw. Loud: in a heist it's the alarm.` },
+    insidejob: { name: 'Inside Job', rarity: 'rare', cost: 3, ucost: 2, mode: 'heist', target: 'loot', v: {}, uv: {}, law: false,
+      text: () => 'The man inside was paid weeks ago: a safe or strongbox opens at once, quietly, even a time lock or a keyed box.' },
+    backtrail: { name: 'The Back Trail', rarity: 'rare', cost: 2, mode: 'chase', target: 'none', v: { dur: 3, delay: 8 }, uv: { dur: 5, delay: 10 }, law: true,
+      text: v => `You know a trail they don't: riders still coming arrive ${v.delay} s later, and those close behind lose ${v.dur} s finding your tracks.` },
+    // signature cards: one in each named gang's starting deck, never offered anywhere else
+    sig_james: { name: 'Jesse\'s Plan', rarity: 'signature', sig: 'james', cost: 1, mode: 'heist', target: 'none', v: { dur: 8 }, uv: { dur: 12 }, law: false,
+      text: v => `Jesse planned it to the minute: for ${v.dur} s everyone moves and cracks 50% faster.` },
+    sig_belle: { name: 'The Bandit Queen\'s Smile', rarity: 'signature', sig: 'belle', cost: 1, mode: 'heist', when: 'quiet', target: 'tile', v: { r: 5, dur: 15 }, uv: { r: 6, dur: 20 }, law: false,
+      text: v => `Everyone calm within ${v.r} squares of the spot stops to look at Belle for ${v.dur} s. Suspicion −10.` },
+    sig_wildbunch: { name: 'Hole-in-the-Wall', rarity: 'signature', sig: 'wildbunch', cost: 2, mode: 'chase', target: 'none', v: { dur: 5, delay: 6 }, uv: { dur: 7, delay: 8 }, law: true,
+      text: v => `Into the canyon nobody follows: riders within 16 squares slow to a crawl for ${v.dur} s, and riders still coming arrive ${v.delay} s later.` },
+    sig_dalton: { name: 'Still Wearing the Badge', rarity: 'signature', sig: 'dalton', cost: 2, mode: 'heist', target: 'none', v: { dur: 10 }, uv: { dur: 15 }, law: false,
+      text: v => `They were deputies once: for ${v.dur} s nothing any outlaw does looks wrong.` },
+    sig_sambass: { name: 'Horse Race', rarity: 'signature', sig: 'sambass', cost: 1, mode: 'chase', target: 'none', v: { add: 2, dur: 5 }, uv: { add: 2, dur: 8 }, law: true,
+      text: v => `Sam raced horses for a living: every rider +${v.add} speed for ${v.dur} s.` },
+    sig_blackbart: { name: 'The Po8\'s Verse', rarity: 'signature', sig: 'blackbart', cost: 1, mode: 'any', target: 'none', v: { susp: 25, s: 6 }, uv: { susp: 35, s: 9 }, law: true,
+      text: v => `Before the alarm: suspicion −${v.susp}. After it, or in the getaway: the law still coming arrives ${v.s} s later (they stop to read it).` },
+    sig_reno: { name: 'Seymour Special', rarity: 'signature', sig: 'reno', cost: 1, ucost: 0, mode: 'heist', target: 'blast', v: {}, uv: {}, law: false,
+      text: () => 'A muffled charge (no stick needed) on a safe, strongbox, locked or iron door or wall: it opens without burning money, heard as noise (+20 suspicion), not the alarm.' },
+    sig_murrieta: { name: 'El Corrido', rarity: 'signature', sig: 'murrieta', cost: 1, mode: 'heist', target: 'none', v: { dur: 15 }, uv: { dur: 25 }, law: false,
+      text: v => `Every townsperson sings along: for ${v.dur} s they look away and won't run for help. Suspicion −10.` }
+  };
+  const CARD_IDS = Object.keys(CARDS);
+  const RARITY = { common: { name: 'Common', color: '#a8794a', glow: '#d9b98a', price: 80 }, uncommon: { name: 'Uncommon', color: '#4f86a8', glow: '#9fd0ff', price: 140 },
+    rare: { name: 'Rare', color: '#d4a82a', glow: '#ffe27a', price: 240 }, signature: { name: 'Signature', color: '#9a3a8a', glow: '#f0a0e8', price: 0 } };
+  // the starting deck (8 cards): the classic starts by their style, a named gang swaps one card for its signature
+  const DECKS = {
+    base:   ['smoke', 'coin', 'coin', 'bandage', 'bandage', 'quickdraw', 'cover', 'door'],
+    quiet:  ['smoke', 'coin', 'coin', 'bandage', 'bandage', 'quickdraw', 'cover', 'badge'],
+    hard:   ['smoke', 'coin', 'bandage', 'bandage', 'quickdraw', 'quickdraw', 'cover', 'door'],
+    charm:  ['smoke', 'coin', 'coin', 'bandage', 'bandage', 'quickdraw', 'cover', 'bribe'],
+    named:  ['smoke', 'coin', 'bandage', 'bandage', 'quickdraw', 'cover', 'door']
+  };
+  // charms: passive, run-long (Slay the Spire's relics). Found rarely in the spoils, or bought from a curio dealer.
+  const CHARMS = {
+    horseshoe: { icon: '🧲', name: 'Lucky Horseshoe', rarity: 'common', price: 200, text: 'Once a scene, the first hit on any of your outlaws misses.' },
+    flask:     { icon: '🥃', name: 'Whiskey Flask', rarity: 'common', price: 180, text: 'After every job, everyone who rode on it heals 1 more wound.' },
+    rabbit:    { icon: '🐇', name: 'Rabbit\'s Foot', rarity: 'common', price: 160, text: 'The spoils offer 4 cards to choose from, not 3.' },
+    goldtooth: { icon: '🦷', name: 'Gold Tooth', rarity: 'common', price: 220, text: 'The fence keeps 5% less.' },
+    watch:     { icon: '⏱️', name: 'Pocket Watch', rarity: 'uncommon', price: 300, text: 'Nerve comes back every 8 s, not 12.' },
+    bible:     { icon: '📖', name: 'Preacher\'s Bible', rarity: 'uncommon', price: 280, text: 'Start every scene with 1 more nerve, and hold 1 more.' },
+    spurs:     { icon: '✴️', name: 'Silver Spurs', rarity: 'uncommon', price: 260, text: 'Every rider gallops a little faster in getaways.' },
+    rattle:    { icon: '🐍', name: 'Rattlesnake Rattle', rarity: 'uncommon', price: 280, text: 'Suspicion builds 15% slower.' },
+    deadhand:  { icon: '🂡', name: 'Dead Man\'s Hand', rarity: 'rare', price: 420, text: 'Aces and eights: two pair of aces and eights counts as a full house, and any other pair of aces or eights as two pair. Draw 1 more card at the start of every scene.' },
+    marked:    { icon: '🎴', name: 'Marked Deck', rarity: 'rare', price: 400, text: 'Flushes and straights need only 4 cards.' },
+    tinstar:   { icon: '⭐', name: 'Stolen Tin Star', rarity: 'rare', price: 400, text: 'The law\'s waves ride in 3 s later, and every posse 2 s later.' }
+  };
+  const CHARM_IDS = Object.keys(CHARMS);
+  // nerve and draws in a scene
+  const NERVE = { start: 2, max: 3, every: 12, watch: 8, hand: { heist: 4, chase: 3, max: 5 }, drawEvery: 15, alarmDraw: 2, alarmNerve: 1 };
+  const SHOP = { minDeck: 5, pocket: 5 };
+
+  // ---------- the poker side (Andy, Nov 30: "like a poker hand... turn them in for better gear, or use them
+  // immediately"). Every card is also a playing card: a rank (2 to ace) and a suit by what it does: spades are guns,
+  // clubs muscle, hearts grit and healing, diamonds money and talk. Jokers are wild. You PLAY a card for its effect or
+  // HOLD it in your poker hand (up to 5 cards, kept between jobs) and cash the hand in: at the trading counter in town
+  // for trade credits (better hands, better credits), or in the middle of a heist or getaway for a big effect at once.
+  const SUITS = { S: { name: 'spades', sym: '♠', theme: 'guns', color: '#1f1f22' }, C: { name: 'clubs', sym: '♣', theme: 'muscle', color: '#1f1f22' },
+    H: { name: 'hearts', sym: '♥', theme: 'grit', color: '#b0201a' }, D: { name: 'diamonds', sym: '♦', theme: 'money and talk', color: '#b0201a' } };
+  const CARD_SUIT = { quickdraw: 'S', cover: 'S', rally: 'S', bundle: 'S', smoke: 'C', door: 'C', grease: 'C', handsup: 'C', lasso: 'C', stampede: 'C', sig_reno: 'C',
+    bandage: 'H', secondwind: 'H', horses: 'H', siesta: 'H', backtrail: 'H', sig_wildbunch: 'H', sig_sambass: 'H',
+    coin: 'D', bribe: 'D', badge: 'D', diversion: 'D', telegraph: 'D', fastcount: 'D', insidejob: 'D', ace: 'D', sig_james: 'D', sig_belle: 'D', sig_dalton: 'D', sig_blackbart: 'D', sig_murrieta: 'D',
+    // gear cards
+    dynamite: 'S', rifle: 'S', colt: 'S', nitro: 'S', rope: 'C', lantern: 'C', picks: 'C', vest: 'C', bandages: 'H', medkit: 'H', horse: 'H', thorough: 'H', disguise: 'D' };
+  // gear by trade tier (the counter's stock, gear cards in the spoils): basic < common < uncommon < rare < legendary
+  const TIERS = ['basic', 'common', 'uncommon', 'rare', 'legendary'];
+  const TIER = { basic: { name: 'Basic', color: '#8a7a62' }, common: { name: 'Common', color: '#a8794a' }, uncommon: { name: 'Uncommon', color: '#4f86a8' }, rare: { name: 'Rare', color: '#d4a82a' }, legendary: { name: 'Legendary', color: '#c0502a' }, charm: { name: 'Charm', color: '#7a4ab0' } };
+  const GEAR_TIER = { bandages: 'basic', rope: 'common', lantern: 'common', disguise: 'common', dynamite: 'uncommon', medkit: 'uncommon', horse: 'uncommon', rifle: 'rare', picks: 'rare', colt: 'legendary', vest: 'legendary', thorough: 'legendary', nitro: 'legendary' };
+  const HANDS = ['High card', 'Pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush', 'Royal flush'];
+  // what a hand buys at the trading counter: credits by tier (a credit buys one thing of its tier or lower; spend it a
+  // tier or more lower and you keep a credit of what you bought's tier, so two pair = one uncommon or two commons)
+  const PAY_TOWN = [['basic'], ['common'], ['uncommon'], ['uncommon', 'common'], ['rare'], ['rare', 'common'], ['rare', 'rare'], ['legendary'], ['legendary', 'charm'], ['legendary', 'charm', 'rare']];
+  // what a hand does if you cash it in the middle of a heist or getaway (a pair or better)
+  const PAY_SCENE = [null,
+    { name: 'Second breath', text: '+2 nerve and draw a card.' },
+    { name: 'Patch up', text: 'Every outlaw on their feet heals 1 wound.' },
+    { name: 'Hold them off', text: 'The law still coming (the next wave, or posse riders not here yet) arrives 12 s later.' },
+    { name: 'Ride like the wind', text: 'Everyone moves 50% faster for 15 s.' },
+    { name: 'A flush', text: 'By the suit: ♠ guns blazing (everyone fires three times as fast, +20 aim, 20 s); ♣ a brawl (every lawman within 4 squares of an outlaw is knocked out cold, or pulled off his horse); ♥ true grit (everyone heals fully, the downed get up); ♦ bought off (before the alarm: suspicion to 0; after it: the next two waves, or three posse riders, turn back).' },
+    { name: 'Full house', text: 'The whole crew heals fully, the downed get up, and +2 nerve.' },
+    { name: 'Four of a kind', text: 'The alarm resets (once the alarm is up: the law calms down and nobody more rides in until it rings again). Before the alarm: suspicion to 0 and nobody\'s suspicion builds for 20 s. In a getaway: the posse loses you (8 s) and the riders still coming arrive 15 s later.' },
+    { name: 'Straight flush', text: 'Four of a kind\'s effect, the flush\'s, and the straight\'s.' },
+    { name: 'Royal flush', text: 'Four of a kind\'s effect, the flush\'s, and the straight\'s.' }];
+  // what's always on the counter (services), besides the gear in stock
+  const SERVICES = {
+    doctor:  { name: 'The town doctor', tier: 'basic', icon: '🩺', text: 'Heal one rider fully.' },
+    remove:  { name: 'Burn a card', tier: 'common', icon: '🔥', text: 'Take a trick card out of your deck for good (a thinner deck draws its best cards more often).' },
+    upgrade: { name: 'Mark a card', tier: 'uncommon', icon: '✒️', text: 'Upgrade a trick card (+): stronger, sometimes cheaper.' },
+    bribe:   { name: 'Bribe the sheriff', tier: 'common', icon: '💵', text: 'Heat −15.' }
+  };
+
   const C = { ROLES, ROLE_IDS, TRAITS, TRAIT_IDS, NPCS, MEN, MAPS, LOOT, JOBS, JOB_IDS, GETAWAYS, NODES, TOWNS, WILD_NAMES, ITEMS, SIZES, GEAR, GEAR_IDS, UPGRADES, UPGRADE_IDS, REQS, REQ_IDS,
-    EVENTS, HIDEOUT_EVENTS, FIRST, LAST, NICKS, MARSHALS, HUNTERS, SKIN, HAIR, HATS, CLOTH, headline, VS, OUTLAWS, OUTLAW_IDS, LAWMEN, LAWMAN_IDS, PERSONAS, PERSONA_IDS };
+    EVENTS, HIDEOUT_EVENTS, FIRST, LAST, NICKS, MARSHALS, HUNTERS, SKIN, HAIR, HATS, CLOTH, headline, VS, OUTLAWS, OUTLAW_IDS, LAWMEN, LAWMAN_IDS, PERSONAS, PERSONA_IDS,
+    CARDS, CARD_IDS, RARITY, DECKS, CHARMS, CHARM_IDS, NERVE, SHOP, SUITS, CARD_SUIT, TIERS, TIER, GEAR_TIER, HANDS, PAY_TOWN, PAY_SCENE, SERVICES };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.OTContent = C;
 })(typeof window !== 'undefined' ? window : globalThis);

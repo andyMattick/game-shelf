@@ -84,7 +84,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     }
     if (ph === 'hideout') {
       if (await p.isVisible('#ev')) { await shot('hideout-event'); await (await p.$('#ev .ch:not([disabled])')).click(); await sleep(100); await (await p.$('#ev #evOk')).click(); await sleep(100); }
-      if (await p.isVisible('#spoils')) { await shot('spoils'); const hold = await p.$('#spoils [data-how="hold"]:not([disabled])'); if (hold) { await hold.click(); await sleep(150); } else { await (await p.$('#spoils #spSkip')).click(); await sleep(150); } ok(!(await p.isVisible('#spoils')), `${kind}: the spoils are picked (a card held for poker)`); }
+      if (await p.isVisible('#spoils')) { await shot('spoils');
+        for (let k = 0; k < 4 && await p.isVisible('#spoils'); k++) { const ch = await p.$('#spoils #charmTake'); if (ch) { await ch.click(); await sleep(150); continue; } const hold = await p.$('#spoils [data-how="hold"]:not([disabled])'); if (hold) { await hold.click(); await sleep(150); } else { const sk = await p.$('#spoils #spSkip'); if (sk) { await sk.click(); await sleep(150); } } }
+        ok(!(await p.isVisible('#spoils')), `${kind}: the spoils are picked (a card held for poker)`); }
       await shot('hideout');
       ok(await p.isVisible('.news'), `${kind}: the newspaper reports the job`);
       const h0 = await p.evaluate(() => window.__ot.S.st.heat);
