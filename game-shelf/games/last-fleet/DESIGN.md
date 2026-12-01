@@ -202,7 +202,8 @@ mothers), the galaxy is **the Reach**. Numbers marked *(sim)* were set by the si
 
 - **People are limited:** at most **10 trooper companies** and **10 miners** each (aboard or landed).
 - **Start:** each station has 2 gunships, 1 destroyer, 2 troop carriers, 2 miners, 1 freighter, 1 scout and 1 picket;
-  stations 1 and 3 add a carrier, station 2 a destroyer, station 4 two gunships (46 ships a player). 15 ₵. The four
+  stations 1 and 3 add a carrier, station 2 a destroyer, station 4 two gunships (46 ships a player). 25 ₵ (15 until
+  Dec 1, 2026: raised so the first base and a few purchases come sooner; README, Balance). The four
   stations of each player start spread round the ring.
 - **Upgrades** (at one of your bases, for all your ships and troops): weapons 1 / 2 (12 ₵ / 20 ₵: +5% to hit each),
   armour 1 / 2 (10 ₵ / 18 ₵: +1 trooper power each).

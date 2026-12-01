@@ -148,6 +148,8 @@
   function campModel(col) { const b = Builder(), tr = hex(col); for (const [x, z] of [[0, 0], [0.13, 0.07], [-0.11, 0.08]]) { b.mat = 0; b.push(M.T(x, 0, z)); b.tri([-0.05, 0, -0.06], [0.05, 0, -0.06], [0, 0.08, -0.06], mix(tr, rgb(90, 100, 80), 0.5)); b.quad([-0.05, 0, -0.06], [0, 0.08, -0.06], [0, 0.08, 0.06], [-0.05, 0, 0.06], mix(tr, rgb(90, 100, 80), 0.4)); b.quad([0, 0.08, -0.06], [0.05, 0, -0.06], [0.05, 0, 0.06], [0, 0.08, 0.06], mix(tr, rgb(90, 100, 80), 0.6)); b.pop(); } b.mat = 1; b.seg([0.02, 0, -0.12], [0.02, 0.2, -0.12], 0.006, 0.004, C.hull2, 4); b.mat = 0; b.box(0.06, 0.17, -0.12, 0.08, 0.05, 0.005, hex(col)); return b.data; }
   function platformModel() { const b = Builder(); b.mat = 1; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, a1 = (i + 1) / 12 * TAU; b.push(M.mul(M.T(Math.cos((a + a1) / 2) * 0.3, 0, Math.sin((a + a1) / 2) * 0.3), M.Ry(-(a + a1) / 2))); b.box(0, 0, 0, 0.05, 0.05, 0.17, C.hull); b.pop(); } b.cyl(0, -0.06, 0, 0.1, 0.12, 8, C.hull2); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; b.seg([0, 0, 0], [Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], 0.015, 0.015, C.hull2, 4); turret(b, Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3, 0.08, C.hull2); } b.mat = 2; b.cyl(0, 0.065, 0, 0.05, 0.01, 8, C.engine, 0.05); return b.data; }
   function gunPodModel() { const b = Builder(); b.mat = 1; b.egg(0, 0, 0, 0.07, 0.05, 0.07, C.hull2, 8, 4); turret(b, 0, 0.03, 0, 0.07, C.hull); b.mat = 2; b.box(0, -0.04, 0, 0.03, 0.01, 0.03, C.red); return b.data; }
+  // an ore crate: a bronze box with glowing gold bands (the lift beat carries these from a world up to the station)
+  function crateModel() { const b = Builder(); b.mat = 1; b.box(0, 0, 0, 0.13, 0.1, 0.13, rgb(196, 132, 48)); b.mat = 2; b.box(0, 0.052, 0, 0.14, 0.012, 0.035, C.gold); b.box(0, 0.052, 0, 0.035, 0.012, 0.14, C.gold); b.box(0, 0, 0.066, 0.14, 0.02, 0.004, C.gold); return b.data; }
   function siloModel() { const b = Builder(); b.mat = 1; for (const [x, z] of [[0, 0], [0.07, 0.03], [-0.05, 0.06]]) { b.cyl(x, 0, z, 0.035, 0.12, 8, C.hull); b.mat = 0; b.cyl(x, 0.12, z, 0.036, 0.03, 8, C.red, 0); b.mat = 1; } return b.data; }
   function hiveModel() { const b = Builder(); b.mat = 0; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + hash2(i, 3), r = 0.08 + hash2(i, 7) * 0.12, h = 0.18 + hash2(i, 9) * 0.3; b.spike([Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a) * r * 1.6, h, Math.sin(a) * r * 1.6], 0.05, mix(C.chit, C.flesh, hash2(i, 1))); } b.anim = 6; b.mat = 2; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; b.ball(Math.cos(a) * 0.09, 0.05, Math.sin(a) * 0.09, 0.05, C.vein, 7, 4); } b.ball(0, 0.12, 0, 0.08, rgb(255, 120, 230), 8, 5); b.anim = 0; return b.data; }
   // a trade port: a turning ring station with spokes and docking arms
@@ -517,8 +519,21 @@
         }
         case 'scan': step(fast ? 0.4 : 0.9, () => { rings.push({ P: sysPos(f.sys), t0: t, dur: 1.0, r0: 0.3, r1: map.systems[f.sys].r + 0.8, col: [0.3, 0.9, 1] }); snd('scan'); if (isMine(f.pid)) label('Scouted', up(sysPos(f.sys), 1.0), '#7fe8ff'); }); return;
         case 'probe': step(fast ? 0.5 : 1.1, () => { const s = sv(f.sid); const A = stationPos(s).P, B = up(sysPos(f.to), 0.4); flights.push({ A, B, t0: t, dur: 0.9, col: [0.4, 0.9, 1], size: 0.12, back: true }); rings.push({ P: sysPos(f.to), t0: t + 0.45, dur: 0.9, r0: 0.3, r1: map.systems[f.to].r + 0.8, col: [0.3, 0.9, 1] }); snd('scan'); seqInfo('probe', f); }); return;
-        case 'collect': step(fast ? 0.35 : 0.8, () => { const s = sv(f.sid); const B = stationPos(s).P; for (const [pl] of (f.from || [])) flights.push({ A: planetPos(pl), B, t0: t, dur: 0.7, col: [1, 0.8, 0.3], size: 0.1 }); if (isMine(f.pid)) label(`+${f.ore} ore`, up(B, 0.5), '#ffd36b'); snd('coin'); }); return;
-        case 'sell': step(fast ? 0.3 : 0.7, () => { const s = sv(f.sid); if (isMine(f.pid)) label(`Sold ${f.ore} ore: +${f.ore} ₵`, up(stationPos(s).P, 0.7), '#ffe07a', 2); snd('coin'); }); return;
+        case 'collect': {
+          // your own lift is a real beat: ore crates rise from each world to the station, the counter ticks up (hooks.ore)
+          const own = isMine(f.pid);
+          step(own ? 1.7 : fast ? 0.35 : 0.8, () => { const s = sv(f.sid); const B = stationPos(s).P; if (own) focusSys(s.sys);
+            for (const [pl, n] of (f.from || [])) { const A = up(planetPos(pl), map.planets[pl].sizeV * 0.9); burst(A, own ? 22 : 8, [1, 0.8, 0.3], 0.7); const k = own ? Math.min(6, Math.max(2, Math.ceil((n || 2) / 2))) : 1; for (let i = 0; i < k; i++) flights.push({ A, B, t0: t + i * 0.16, dur: own ? 1.0 : 0.7, col: [1, 0.8, 0.3], size: 0.1, crate: own, arc: 0.55 + i * 0.05 }); if (own) label(`⛏ +${n} ore`, up(planetPos(pl), 0.75), '#ffd36b', 2.2); }
+            if (own) { rings.push({ P: up(B, 0), t0: t + 0.9, dur: 0.7, r0: 0.1, r1: 1.0, col: [1, 0.8, 0.3] }); setTimeout(() => label(`+${f.ore} ore · cargo ${f.cargo != null ? f.cargo : '?'}`, up(B, 0.55), '#ffd36b', 2.4, true), 700 * speedK()); }
+            hooks.ore && hooks.ore(f); snd('coin'); seqInfo('collect', f); }, null, () => { for (const [pl, n] of (f.from || [])) { const q = vis.pl[pl]; if (q && q.ore != null && n != null) q.ore = Math.max(0, q.ore - n); } const s = sv(f.sid); if (s && f.cargo != null) s.cargo = f.cargo; });
+          return;
+        }
+        case 'sell': {
+          const own = isMine(f.pid);
+          step(own ? 1.2 : fast ? 0.3 : 0.7, () => { const s = sv(f.sid); const P = stationPos(s).P; if (own) { burst(up(P, 0.3), 26, [1, 0.88, 0.4], 0.9); rings.push({ P: up(P, 0), t0: t, dur: 0.8, r0: 0.1, r1: 1.2, col: [1, 0.88, 0.4] }); label(`💰 +${f.ore} ₵`, up(P, 0.7), '#ffe07a', 2.4, true); }
+            hooks.ore && hooks.ore(f); snd('coin'); seqInfo('sell', f); }, null, () => { const s = sv(f.sid); if (s && own) s.cargo = 0; });
+          return;
+        }
         case 'drop': case 'lift': {
           const s0 = sv(f.sid); if (!s0) return; const verb = k === 'drop' ? 'drops' : 'picks up';
           const what = Object.keys(f.ships).filter(x => f.ships[x]).map(x => `${f.ships[x]} ${LF.SHIPS[x].ico}`).join(' ');
@@ -538,7 +553,7 @@
         case 'stance': return;
         case 'stir': step(1.2, () => { const P = planetPos(f.pl); focusSys(map.planets[f.pl].sys); burst(P, 30, [0.5, 1, 0.3], 1.4); label('Something stirred the nest', up(P, 0.6), '#b6ff8a', 2.4, true); snd('stir'); seqInfo('stir', f); }, null, () => { const q = vis.pl[f.pl]; if (q.bugs != null && f.n != null) q.bugs += f.n; }); return;
         case 'rebuild': step(1.4, () => { focusSys(f.sys); headline('A new station', pcol(f.pid), `${vis.players[f.pid].short} commissions one at ${pname(f.pl)}`); snd('build'); }); return;
-        case 'round': if (!fast || true) step(fast ? 0.4 : 1.1, () => { for (const m of f.mined || []) { if (vis.pl[m.pl] && vis.pl[m.pl].holder === viewer) label(`+${m.ore} ore`, up(planetPos(m.pl), 0.5), '#ffd36b', 1.8); } const tx = viewer != null && f.tax && f.tax[viewer]; if (tx) caption(`Round ${f.round} ends: your bases pay ${tx} ₵.`); snd('round'); }); return;
+        case 'round': if (!fast || true) step(fast ? 0.4 : 1.1, () => { for (const m of f.mined || []) { if (vis.pl[m.pl] && vis.pl[m.pl].holder === viewer) label(`+${m.ore} ore`, up(planetPos(m.pl), 0.5), '#ffd36b', 1.8); } const tx = viewer != null && f.tax && f.tax[viewer]; const dug = (f.mined || []).filter(m => m.pid === viewer).reduce((n, m) => n + m.ore, 0); if (tx || dug) caption(`Round ${f.round} ends:${dug ? ` your miners dig ${dug} ore` : ''}${dug && tx ? ' and' : ''}${tx ? ` your bases pay ${tx} ₵` : ''}.`); snd('round'); }, null, () => { for (const m of f.mined || []) { const q = vis.pl[m.pl]; if (q && q.ore != null) q.ore += m.ore; } }); return;
         case 'out': step(1.6, () => { headline(`${vis.players[f.pid].short} is out`, pcol(f.pid), 'No ships left.'); snd('bad'); }); return;
         case 'over': step(1.2, () => { snd('over'); }); return;
       }
@@ -685,7 +700,7 @@
         const H2 = lerp3(A, B, g); H2[1] += Math.sin(g * Math.PI) * L.arc; if (g < 1) sprite(H2, 0.28, [1, 0.9, 1], 0.9 * fade);
       }
       // flights (dropships, cargo pods, scouts), bolts, rings, particles
-      for (let i = flights.length - 1; i >= 0; i--) { const fl = flights[i], k = (t - fl.t0) / fl.dur; if (k < 0) continue; if (k > (fl.back ? 2 : 1)) { flights.splice(i, 1); continue; } const kk = fl.back && k > 1 ? 2 - k : k, e = ease(Math.min(1, kk)); const P = lerp3(fl.A, fl.B, e); P[1] += Math.sin(e * Math.PI) * (fl.arc || 0.35); if (fl.hitAt != null && k >= 0.98 && !fl.hitDone) { fl.hitDone = true; burst(planetPos(fl.hitAt), fl.shock ? 34 : 16, [1, 0.25, 0.8], fl.shock ? 1.5 : 0.9); rings.push({ P: planetPos(fl.hitAt), t0: t, dur: 0.8, r0: 0.1, r1: fl.shock ? 1.8 : 0.9, col: [1, 0.25, 0.8] }); if (fl.shock) { rings.push({ P: planetPos(fl.hitAt), t0: t + 0.12, dur: 0.9, r0: 0.1, r1: 1.2, col: [1, 0.6, 0.9] }); cam.shake = Math.max(cam.shake, 3); label('+bugs', up(planetPos(fl.hitAt), 0.55), '#ff9ae6', 1.6); } } if (fl.ship) { const d = sub(fl.B, fl.A); draw(model('e:trp' + 0, () => escortModel('trp', '#cfd8e6')), M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Ry(Math.atan2(d[0], d[2])), M.S(0.38))), [fl.col[0] * 0.5 + 0.5, fl.col[1] * 0.5 + 0.5, fl.col[2] * 0.5 + 0.5, 1]); sprite(P, 0.16, [1, 0.85, 0.55], 0.9); for (let j = 1; j < 6; j++) { const e2 = Math.max(0, e - j * 0.035), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, 0.09 * (1 - j * 0.12), fl.col, 0.6); } } else { sprite(P, fl.size * 1.6, fl.col, 0.9); if (fl.stream) for (let j = 1; j < 7; j++) { const e2 = Math.max(0, e - j * 0.05), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, fl.size * (1 - j * 0.1), fl.col, 0.55); } } }
+      for (let i = flights.length - 1; i >= 0; i--) { const fl = flights[i], k = (t - fl.t0) / fl.dur; if (k < 0) continue; if (k > (fl.back ? 2 : 1)) { flights.splice(i, 1); continue; } const kk = fl.back && k > 1 ? 2 - k : k, e = ease(Math.min(1, kk)); const P = lerp3(fl.A, fl.B, e); P[1] += Math.sin(e * Math.PI) * (fl.arc || 0.35); if (fl.hitAt != null && k >= 0.98 && !fl.hitDone) { fl.hitDone = true; burst(planetPos(fl.hitAt), fl.shock ? 34 : 16, [1, 0.25, 0.8], fl.shock ? 1.5 : 0.9); rings.push({ P: planetPos(fl.hitAt), t0: t, dur: 0.8, r0: 0.1, r1: fl.shock ? 1.8 : 0.9, col: [1, 0.25, 0.8] }); if (fl.shock) { rings.push({ P: planetPos(fl.hitAt), t0: t + 0.12, dur: 0.9, r0: 0.1, r1: 1.2, col: [1, 0.6, 0.9] }); cam.shake = Math.max(cam.shake, 3); label('+bugs', up(planetPos(fl.hitAt), 0.55), '#ff9ae6', 1.6); } } if (fl.crate) { draw(model('crate', crateModel), M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Ry(t * 2 + i), M.S(1.5))), null); sprite(P, 0.2, [1, 0.8, 0.35], 0.55); for (let j = 1; j < 5; j++) { const e2 = Math.max(0, e - j * 0.04), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, 0.07, [1, 0.75, 0.3], 0.5 - j * 0.08); } } else if (fl.ship) { const d = sub(fl.B, fl.A); draw(model('e:trp' + 0, () => escortModel('trp', '#cfd8e6')), M.mul(M.T(P[0], P[1], P[2]), M.mul(M.Ry(Math.atan2(d[0], d[2])), M.S(0.38))), [fl.col[0] * 0.5 + 0.5, fl.col[1] * 0.5 + 0.5, fl.col[2] * 0.5 + 0.5, 1]); sprite(P, 0.16, [1, 0.85, 0.55], 0.9); for (let j = 1; j < 6; j++) { const e2 = Math.max(0, e - j * 0.035), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, 0.09 * (1 - j * 0.12), fl.col, 0.6); } } else { sprite(P, fl.size * 1.6, fl.col, 0.9); if (fl.stream) for (let j = 1; j < 7; j++) { const e2 = Math.max(0, e - j * 0.05), Q = lerp3(fl.A, fl.B, e2); Q[1] += Math.sin(e2 * Math.PI) * (fl.arc || 0.35); sprite(Q, fl.size * (1 - j * 0.1), fl.col, 0.55); } } }
       for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], k = (t - r.t0) / r.dur; if (k < 0) continue; if (k > 1) { rings.splice(i, 1); continue; } const rr = lerp(r.r0, r.r1, easeOut(k)); drawV(geo.circle, M.mul(M.T(r.P[0], r.P[1] + 0.02, r.P[2]), M.S(rr)), [r.col[0] * (1 - k), r.col[1] * (1 - k), r.col[2] * (1 - k), 1], 'add'); drawV(geo.circle, M.mul(M.T(r.P[0], r.P[1] + 0.02, r.P[2]), M.S(rr * 0.97)), [r.col[0] * (1 - k) * 0.6, r.col[1] * (1 - k) * 0.6, r.col[2] * (1 - k) * 0.6, 1], 'add'); }
       for (const q of parts) { const k = q.life / q.max; sprite(q.P, q.size * (1 - k * 0.5), q.col, 1 - k); }
       flushSprites();
@@ -722,20 +737,22 @@
       const free = (x0, y0, x1, y1) => !placed.some(b => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0) && x0 > 2 && y0 > 2 && x1 < vw - 2 && y1 < vh - 2;
       const near = cam.dist < cam.fitDist * 0.6, phone = vw < 560;
       const tag = (cx, cy, lines, opt) => {
-        // a name plate with up to two lines; tries above, below, right, left; drops it if no room (opt.must places it anyway)
-        ctx.font = `700 ${opt.fs || 12}px ${FONT}`; const w1 = ctx.measureText(lines[0]).width; let w2 = 0; if (lines[1]) { ctx.font = `600 ${(opt.fs || 12) - 1}px ${FONT}`; w2 = ctx.measureText(lines[1]).width; }
-        const W = Math.max(w1, w2) + 14, H = lines[1] ? (opt.fs || 12) * 2 + 10 : (opt.fs || 12) + 9, off = opt.off || 14;
-        const tries = [[cx - W / 2, cy - off - H], [cx - W / 2, cy + off], [cx + off, cy - H / 2], [cx - off - W, cy - H / 2]];
+        // a name plate with up to three lines; tries above, below, right, left (opt.below: below first); drops it if no
+        // room (opt.must places it anyway). opt.lineColors colours lines 2 and 3.
+        const fs = opt.fs || 12, ws = lines.map((ln, i) => { ctx.font = `${i ? 600 : 700} ${i ? fs - 1 : fs}px ${FONT}`; return ctx.measureText(ln).width; });
+        const W = Math.max(...ws) + 14, H = fs + 9 + (lines.length - 1) * (fs + 1), off = opt.off || 14;
+        const tries = opt.below ? [[cx - W / 2, cy + off], [cx + off, cy - H / 2], [cx - off - W, cy - H / 2], [cx - W / 2, cy - off - H]] : [[cx - W / 2, cy - off - H], [cx - W / 2, cy + off], [cx + off, cy - H / 2], [cx - off - W, cy - H / 2]];
         for (const [x, y] of tries) if (free(x, y, x + W, y + H) || opt.must) {
           placed.push({ x0: x, x1: x + W, y0: y, y1: y + H });
           rr(x, y, W, H, 6); ctx.fillStyle = opt.bg || 'rgba(6,10,22,.78)'; ctx.fill(); if (opt.edge) { ctx.strokeStyle = opt.edge; ctx.lineWidth = opt.edgeW || 1.5; ctx.stroke(); }
-          ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = `700 ${opt.fs || 12}px ${FONT}`; ctx.fillStyle = opt.color || '#e8f0ff'; ctx.fillText(lines[0], x + 7, y + 4);
-          if (lines[1]) { ctx.font = `600 ${(opt.fs || 12) - 1}px ${FONT}`; ctx.fillStyle = opt.sub || '#9fb3d1'; ctx.fillText(lines[1], x + 7, y + 6 + (opt.fs || 12)); }
-          if (Math.abs(y + H / 2 - cy) > H / 2 + off + 2 || Math.abs(x + W / 2 - cx) > W / 2 + off + 2) { /* leader line */ }
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          lines.forEach((ln, i) => { ctx.font = `${i ? 600 : 700} ${i ? fs - 1 : fs}px ${FONT}`; ctx.fillStyle = i === 0 ? opt.color || '#e8f0ff' : (opt.lineColors && opt.lineColors[i]) || opt.sub || '#9fb3d1'; ctx.fillText(ln, x + 7, y + 4 + i * (fs + 1) + (i ? 1 : 0)); });
           return true;
         }
         return false;
       };
+      const H2 = root.LFHelp, LVC = { ok: '#ffd36b', warn: '#ffb36b', danger: '#ff7a6a' };
+      const mineLine = id => { if (!H2 || viewer == null) return null; const w = H2.worldStatus(vis, viewer, id); return w.kind ? w : null; };
       // an outbreak washes the screen's edges red for a moment
       if (t - alarm < 2.2) { const a = (1 - (t - alarm) / 2.2) * (0.55 + 0.45 * Math.sin((t - alarm) * 12)); const g = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.72); g.addColorStop(0, 'rgba(255,0,80,0)'); g.addColorStop(1, `rgba(255,20,110,${0.42 * a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh); }
       // the beat ring first (it matters most)
@@ -761,11 +778,17 @@
         ctx.font = `800 ${phone ? 12 : 14}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const w = ctx.measureText(S.name.toUpperCase()).width + 12;
         if (!free(p[0] - w / 2, yy, p[0] + w / 2, yy + 18) && !S.core) continue; placed.push({ x0: p[0] - w / 2, x1: p[0] + w / 2, y0: yy, y1: yy + 18 });
         ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(S.name.toUpperCase(), p[0] + 1, yy + 1); ctx.fillStyle = S.core ? '#bfe6ff' : '#e9f2ff'; ctx.fillText(S.name.toUpperCase(), p[0], yy);
-        if (S.core || S.port) { ctx.font = `600 ${phone ? 10 : 11}px ${FONT}`; ctx.fillStyle = '#8fb6d8'; ctx.fillText(S.core ? 'shipyard · fuel · market' : 'trade port', p[0], yy + 16); }
+        const myYard = !S.core && viewer != null && LF.myBaseIn(vis, viewer, S.id), notes = [];
+        if (S.core) notes.push([phone ? '🛒 shipyard · sells ore' : '🛒 shipyard · ⛽ fuel · sells ore', '#8fd8ff']); else if (S.port) notes.push([phone ? '⛽ port · sells ore' : '⛽ trade port · sells ore', '#8fb6d8']);
+        if (myYard) notes.push([phone ? '🛒 your yard' : '🛒 your shipyard · ⛽ free', pcol(viewer)]);
+        // the notes under a system's name (shipyard, port, your yard) keep clear of the plates like every other label
+        let nn = 0, ix = p[0] + w / 2 + 1; for (const [n, c] of notes) { ctx.font = `700 ${phone ? 10 : 11}px ${FONT}`; const w2 = ctx.measureText(n).width + 8, y1 = yy + 16 + nn * 13;
+          // no room for the words: the icon alone (🛒 or ⛽) just right of the name, if that fits
+          if (!free(p[0] - w2 / 2, y1, p[0] + w2 / 2, y1 + 13)) { const ic = n.split(' ')[0], iw = ctx.measureText(ic).width + 4; if (free(ix, yy, ix + iw, yy + 15)) { placed.push({ x0: ix, x1: ix + iw, y0: yy, y1: yy + 15 }); ctx.textAlign = 'left'; ctx.fillStyle = c; ctx.fillText(ic, ix + 2, yy + 1); ctx.textAlign = 'center'; ix += iw; } continue; } placed.push({ x0: p[0] - w2 / 2, x1: p[0] + w2 / 2, y0: y1, y1: y1 + 13 }); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(n, p[0] + 1, y1 + 1); ctx.fillStyle = c; ctx.fillText(n, p[0], y1); nn++; }
         // the board readout: one pip a world. Filled in its holder's colour (a square for a base), ringed in magenta by
         // its bug level (thicker = worse; dashed = unscouted), a magenta crown dot for a hive mother
         if (!S.core && !near) {
-          const ws = S.planets.filter(id => map.planets[id].kind !== 'port' && map.planets[id].kind !== 'core'), r0 = phone ? 4.5 : 5.5, gap = r0 * 2 + 5, y0 = yy + (S.port ? 36 : 24) + r0, x0 = p[0] - (ws.length - 1) * gap / 2;
+          const ws = S.planets.filter(id => map.planets[id].kind !== 'port' && map.planets[id].kind !== 'core'), r0 = phone ? 4.5 : 5.5, gap = r0 * 2 + 5, y0 = yy + 24 + nn * 13 + r0, x0 = p[0] - (ws.length - 1) * gap / 2;
           if (free(x0 - r0 - 3, y0 - r0 - 4, x0 + (ws.length - 1) * gap + r0 + 3, y0 + r0 + 3)) {
             placed.push({ x0: x0 - r0 - 3, x1: x0 + (ws.length - 1) * gap + r0 + 3, y0: y0 - r0 - 4, y1: y0 + r0 + 3 });
             ws.forEach((id, i) => { const q = vis.pl[id], x = x0 + i * gap, own = q.base ? q.base.owner : q.holder, lv = q.bugs == null ? -1 : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3;
@@ -773,7 +796,16 @@
               ctx.fillStyle = own != null ? pcol(own) : 'rgba(20,28,48,.9)'; ctx.fill();
               ctx.save(); if (lv < 0) { ctx.setLineDash([2, 2]); ctx.strokeStyle = 'rgba(170,190,220,.7)'; ctx.lineWidth = 1.2; } else if (lv === 0) { ctx.strokeStyle = 'rgba(150,200,255,.55)'; ctx.lineWidth = 1.2; } else { ctx.strokeStyle = '#ff5adf'; ctx.lineWidth = 1 + lv; } ctx.stroke(); ctx.restore();
               if (q.hive > 0) { ctx.fillStyle = '#ff7ae6'; ctx.beginPath(); ctx.arc(x, y0 - r0 - 3, 2.6, 0, TAU); ctx.fill(); }
-              if (q.base && (q.base.down || q.bugs > 0)) { ctx.strokeStyle = '#ff6a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - r0, y0 - r0); ctx.lineTo(x + r0, y0 + r0); ctx.stroke(); } });
+              if (q.base && (q.base.down || q.bugs > 0)) { ctx.strokeStyle = '#ff6a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - r0, y0 - r0); ctx.lineTo(x + r0, y0 + r0); ctx.stroke(); }
+              // a base site: a small gold roof under the pip
+              if (map.planets[id].site && !q.base) { ctx.fillStyle = '#ffcf6a'; ctx.beginPath(); ctx.moveTo(x - 3.5, y0 + r0 + 6); ctx.lineTo(x, y0 + r0 + 2.5); ctx.lineTo(x + 3.5, y0 + r0 + 6); ctx.closePath(); ctx.fill(); } });
+            // your mining here: one line a world (⛏ +2/round · stockpile 4, or why it isn't digging), in warning colours
+            const ml = ws.map(id => [id, mineLine(id)]).filter(x => x[1]);
+            if (ml.length) {
+              const one = ml.length === 1, worst = ml.some(x => x[1].level === 'danger') ? 'danger' : ml.some(x => x[1].level === 'warn') ? 'warn' : 'ok';
+              const lines = one ? [`${map.planets[ml[0][0]].name}`, ml[0][1].text] : [`⛏ ${ml.length} worlds`, ...ml.slice(0, 2).map(([id, w]) => `${map.planets[id].name.split(' ').pop()}: ${w.text}`)];
+              tag(p[0], y0 + r0 + 3, lines, { fs: phone ? 10 : 11, off: 4, below: true, edge: LVC[worst], color: LVC[worst], lineColors: [null].concat(one ? [LVC[ml[0][1].level]] : ml.slice(0, 2).map(x => LVC[x[1].level])), bg: 'rgba(14,10,4,.82)' });
+            }
           }
         }
       }
@@ -781,8 +813,9 @@
       if (near) for (const S of map.systems) for (const id of S.planets) {
         const pl = map.planets[id]; if (pl.kind === 'core') continue; const q = vis.pl[id], P = planetPos(id), p = project(P); if (!p || p[0] < 0 || p[0] > vw || p[1] < 0 || p[1] > vh) continue;
         const owner = q.holder != null ? q.holder : q.base ? q.base.owner : null; const parts2 = [];
-        if (pl.kind !== 'port') { { const lv = q.bugs == null ? null : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3; parts2.push(lv == null ? '🪲?' : lv > 0 ? `🪲${q.bugs} ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '✓ clear'); } if (q.hive > 0) parts2.push('👑'); if (q.trp) parts2.push(`🪖${q.trp}`); if (q.min) parts2.push(`⛏${q.min}`); if (q.pik) parts2.push(`🛡${q.pik}`); if (q.base) parts2.push(q.bugs > 0 || q.hive > 0 ? '🏠⚠' : '🏠'); if (q.ore && owner === viewer) parts2.push(`◆${q.ore}`); }
-        const ok = tag(p[0], p[1], [pl.name, parts2.join(' ')], { fs: phone ? 10 : 11, off: Math.max(10, pl.sizeV * p[2] * 1.1), edge: owner != null ? pcol(owner) : null, sub: q.bugs > 0 || q.hive > 0 ? '#ffb3ea' : '#a9c2e0' });
+        if (pl.kind !== 'port') { { const lv = q.bugs == null ? null : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3; parts2.push(lv == null ? '🪲?' : lv > 0 ? `🪲${q.bugs} ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '✓ clear'); } if (q.hive > 0) parts2.push('👑'); if (q.trp) parts2.push(`🪖${q.trp}`); if (q.min) parts2.push(`⛏${q.min}`); if (q.pik) parts2.push(`🛡${q.pik}`); if (q.base) parts2.push(q.bugs > 0 || q.hive > 0 ? '🏠⚠' : '🏠'); else if (pl.site) parts2.push('🏗site'); }
+        const ml = pl.kind !== 'port' ? mineLine(id) : null, lines = [pl.name, parts2.join(' ')]; if (ml) lines.push(ml.text);
+        const ok = tag(p[0], p[1], lines, { fs: phone ? 10 : 11, off: Math.max(10, pl.sizeV * p[2] * 1.1), edge: ml && ml.level !== 'ok' ? LVC[ml.level] : owner != null ? pcol(owner) : null, edgeW: ml && ml.level === 'danger' ? 2.5 : 1.5, sub: q.bugs > 0 || q.hive > 0 ? '#ffb3ea' : '#a9c2e0', lineColors: [null, null, ml ? LVC[ml.level] : null] });
         if (!ok) { ctx.fillStyle = owner != null ? pcol(owner) : 'rgba(200,220,255,.5)'; ctx.beginPath(); ctx.arc(p[0], p[1] + pl.sizeV * p[2] + 6, 3, 0, TAU); ctx.fill(); }
       }
       // floating labels from the beats

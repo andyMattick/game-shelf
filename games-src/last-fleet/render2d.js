@@ -16,7 +16,7 @@
     const busy = () => !!cur || queue.length > 0;
     function frame(now) {
       const dt = 1 / 60; t += dt; const held = hooks.paused && hooks.paused();
-      if (!held && !cur && queue.length) { cur = queue.shift(); curT = 0; const f = cur; hooks.seq && hooks.seq({ stage: 'beat', kind: f.kind, pid: f.pid, seq: f.seq, busy: true }); if (f.kind === 'card') hooks.card && hooks.card(f); if (f.kind === 'turn') hooks.turn && hooks.turn(f); if (/ground|invade|space|swarm/.test(f.kind)) hooks.battle && hooks.battle(f); msg.push({ text: f.kind, t0: t }); }
+      if (!held && !cur && queue.length) { cur = queue.shift(); curT = 0; const f = cur; hooks.seq && hooks.seq({ stage: 'beat', kind: f.kind, pid: f.pid, seq: f.seq, busy: true }); if (f.kind === 'card') hooks.card && hooks.card(f); if (f.kind === 'turn') hooks.turn && hooks.turn(f); if (/ground|invade|space|swarm/.test(f.kind)) hooks.battle && hooks.battle(f); if (f.kind === 'collect' || f.kind === 'sell') hooks.ore && hooks.ore(f); msg.push({ text: f.kind, t0: t }); }
       if (cur && !held) { curT += skipAll ? 9 : dt; const fast = hooks.fastBots && hooks.fastBots(); if (curT > (fast ? 0.3 : 0.9) * (root.LF_TEST_SPEED || 1)) { cur = null; if (!queue.length) { vis = JSON.parse(JSON.stringify(st)); skipAll = false; hooks.seq && hooks.seq(null); hooks.idle && hooks.idle(); } } }
       draw(); root.requestAnimationFrame(frame);
     }

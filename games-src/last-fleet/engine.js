@@ -41,6 +41,8 @@
   const DEF_KEYS = ['gun', 'shd', 'sil', 'mine', 'plat'];
   const MAX_DEFS = 6, STOCK_CAP = 15, BASE = { miners: 2, ore: 8, cost: 6, tax: 2, garrison: 4, value: 20, fortHp: 6 };
   const CAPS = { trp: 10, min: 10 };
+  // starting credits: 25 (was 15 until Dec 1, 2026) so the first base and a few purchases come in the first rounds
+  const START_CREDITS = 25;
   const UPG = { weapons: [12, 20], armour: [10, 18] };
   const FUEL = { one: 1, two: 3, coastDmg: 3, fee: 2 };
   const HIT = { aggressive: 0.55, balanced: 0.45, guarded: 0.35 };
@@ -142,7 +144,7 @@
     for (let i = 0; i < n; i++) {
       const q = opts.players[i], H = HOUSES.find(h => h.key === houses[i]) || HOUSES[i];
       st.players.push({ id: i, name: String(q.name || H.short).slice(0, 16), bot: !!q.bot, cid: q.cid || null, persona: q.bot ? (q.persona || PERSONA_KEYS[Math.floor(rnd(st) * PERSONA_KEYS.length)]) : null,
-        house: H.key, hname: H.name, short: H.short, color: H.color, credits: 15, relay: [], next: 0, out: false, known: [], kills: 0, vet: 0, weapons: 0, armour: 0, traitor: false,
+        house: H.key, hname: H.name, short: H.short, color: H.color, credits: START_CREDITS, relay: [], next: 0, out: false, known: [], kills: 0, vet: 0, weapons: 0, armour: 0, traitor: false,
         st: { bases: 0, cleared: 0, hives: 0, kills: 0, lost: 0, sunk: 0, tolls: 0, mined: 0, basesLost: 0 } });
     }
     if (st.opts.traitor) st.players[Math.floor(rnd(st) * n)].traitor = true;
@@ -671,9 +673,12 @@
       }
       case 'lift': {
         const q = st.pl[a.planet]; const sh = {}; for (const k of ['trp', 'min', 'pik', 'sct']) { sh[k] = a.ships[k] | 0; q[k] -= sh[k]; s.ships[k] += sh[k]; }
-        if (q.trp + q.min + q.pik + q.sct === 0 && !(q.base && q.base.owner === pid)) { if (q.ore > 0) { const o = Math.min(q.ore, Math.max(0, liftCap(s) - 0)); s.cargo += o; q.ore -= o; } q.holder = null; }
+        let took = 0;
+        if (q.trp + q.min + q.pik + q.sct === 0 && !(q.base && q.base.owner === pid)) { if (q.ore > 0) { took = Math.min(q.ore, Math.max(0, liftCap(s) - 0)); s.cargo += took; q.ore -= took; } q.holder = null; }
         log(st, `${P.short} picks up ${dropText(sh)} from ${st.map.planets[a.planet].name}.`, pid);
+        if (took) log(st, `⛏ ${s.name} takes the ${took} ore waiting there: cargo ${s.cargo}.`, pid, true, pid);
         fx(st, 'lift', { pid, sid: s.id, pl: a.planet, ships: sh });
+        if (took) { s.last = Object.assign({}, s.last, { lift: { n: took, from: [a.planet], r: st.round } }); fx(st, 'collect', { pid, sid: s.id, sys: s.sys, ore: took, from: [[a.planet, took]], cargo: s.cargo }); }
         // miners left alone on a world with bugs don't last
         if ((q.bugs > 0 || q.hive > 0) && q.trp <= 0 && q.min > 0) wipe(st, a.planet);
         break;
@@ -727,14 +732,22 @@
     if (s.ships.sct > 0) { const fresh = learn(st, pid, ps.map(p => p.id)); if (fresh.length) fx(st, 'scan', { pid, sid: s.id, sys: s.sys, pls: fresh }); }
     let room = liftCap(s), got = 0; const from = [];
     for (const p of ps) { const q = st.pl[p.id]; if (q.holder !== pid || q.ore <= 0 || room <= 0) continue; const o = Math.min(room, q.ore); q.ore -= o; room -= o; got += o; from.push([p.id, o]); }
-    if (got) { s.cargo += got; fx(st, 'collect', { pid, sid: s.id, ore: got, from }); log(st, `${s.name} lifts ${got} ore.`, pid, false, pid); }
+    if (got) {
+      s.cargo += got; const names = from.map(([id, n]) => `${n} from ${st.map.planets[id].name}`).join(', ');
+      s.last = Object.assign({}, s.last, { lift: { n: got, from: from.map(([id]) => id), r: st.round } });
+      fx(st, 'collect', { pid, sid: s.id, sys: s.sys, ore: got, from, cargo: s.cargo });
+      log(st, `⛏ ${s.name} lifts ${got} ore (${names}): cargo ${s.cargo}.`, pid, true, pid);
+    }
     unload(st, s);
   }
   function unload(st, s) {
     if (s.cargo <= 0) return; const pid = s.pid;
     if (!(myBaseIn(st, pid, s.sys) || s.sys === 0 || isPort(st, s.sys))) return;
-    const o = s.cargo; st.players[pid].credits += o; s.cargo = 0;
-    log(st, `${s.name} sells ${o} ore for ${o} ₵.`, pid, false, pid); fx(st, 'sell', { pid, sid: s.id, ore: o, sys: s.sys });
+    const o = s.cargo, P = st.players[pid]; P.credits += o; s.cargo = 0;
+    const bp = planetsIn(st, s.sys).find(p => baseLive(st.pl[p.id]) && st.pl[p.id].base.owner === pid), pp = planetsIn(st, s.sys).find(p => p.kind === 'port' || p.kind === 'core');
+    const where = bp ? `your base on ${bp.name}` : s.sys === 0 ? 'Meridian Yards' : pp ? pp.name : st.map.systems[s.sys].name;
+    s.last = Object.assign({}, s.last, { sell: { n: o, at: where, r: st.round } });
+    log(st, `💰 ${s.name} sells ${o} ore at ${where}: +${o} ₵ (${P.credits} ₵).`, pid, true, pid); fx(st, 'sell', { pid, sid: s.id, ore: o, sys: s.sys, where, pl: (bp || pp || {}).id, credits: P.credits });
   }
 
   // every action the actor could take now (small and complete: bots, tests and the UI use it)
@@ -765,7 +778,7 @@
     const known = pid != null && st.players[pid] ? new Set(st.players[pid].known) : new Set();
     for (const p of v.map.planets) { if (!known.has(p.id) && !over) { p.rich = null; p.b0 = null; p.h0 = null; } }
     for (const q of v.pl) { if (!known.has(q.id) && !over) { q.bugs = null; q.hive = null; if (q.holder !== pid) q.ore = null; } delete q.inv; }
-    for (const s of v.stations) if (s.pid !== pid && !over) s.cargo = null;
+    for (const s of v.stations) if (s.pid !== pid && !over) { s.cargo = null; delete s.last; }
     for (const p of v.players) if (p.id !== pid && !over) { p.persona = null; p.traitor = null; p.known = []; }
     const hide = id => id != null && !known.has(id) && !over;
     v.fxq = v.fxq.map(f => redact(f, pid, hide));
@@ -780,12 +793,12 @@
     if (g.kind === 'card') { g.card = Object.assign({}, g.card, { swarms: undefined, hits: g.card.hits.map(h => hide(h.pl) ? Object.assign({ pl: h.pl, hidden: true }, h.add != null ? { add: null } : {}, h.hive ? { hive: null } : {}) : h) }); }
     if ((g.kind === 'ground') && hide(g.pl) && g.pid !== pid) { g.before = Object.assign({}, g.before, { bugs: null, hive: null }); g.after = Object.assign({}, g.after, { bugs: null, hive: null }); g.rounds = g.rounds.map(r => Object.assign({}, r, { left: Object.assign({}, r.left, { bugs: null, hive: null }) })); }
     if (g.kind === 'stir' && hide(g.pl)) g.n = null;
-    if ((g.kind === 'collect' || g.kind === 'sell') && g.pid !== pid) { g.ore = null; g.from = null; }
+    if ((g.kind === 'collect' || g.kind === 'sell') && g.pid !== pid) { g.ore = null; g.from = null; g.cargo = null; g.credits = null; }
     if (g.kind === 'space' && g.res && g.pid !== pid && g.def !== pid) g.res = Object.assign({}, g.res, { loot: null });
     return g;
   }
 
   const LF = { newGame, legal, check, apply, actor, view, wealth, swarmIndex, traitorBar, escalation, reach, dist, refuelQuote, repairQuote, crew, shipCount, liftCap, trooperPower, airSupport, myBaseIn, hasYard, defCount, planetsIn, isGround, sumShips, unitsOfWorld,
-    PRESETS, SHIPS, SHIP_KEYS, SOFT, STATION, DEFS, DEF_KEYS, MAX_DEFS, BASE, CAPS, UPG, FUEL, HIT, STANCES, AIMS, ORDERS, BOUNTY, HIVE_HP, HIVE_ATK, REBUILD, STOCK_CAP, OUTBREAK_MAX, SURGES, CARDS, obMax, neighbours, baseLive, rate, HIT_BUGS, level: q => (q.bugs == null ? null : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3), PERSONAS, PERSONA_KEYS, HOUSES, KIND_NAME, genMap, mulberry };
+    PRESETS, SHIPS, SHIP_KEYS, SOFT, STATION, DEFS, DEF_KEYS, MAX_DEFS, BASE, CAPS, UPG, FUEL, HIT, STANCES, AIMS, ORDERS, BOUNTY, HIVE_HP, HIVE_ATK, REBUILD, STOCK_CAP, START_CREDITS, OUTBREAK_MAX, SURGES, CARDS, obMax, neighbours, baseLive, rate, HIT_BUGS, level: q => (q.bugs == null ? null : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3), PERSONAS, PERSONA_KEYS, HOUSES, KIND_NAME, genMap, mulberry };
   if (typeof module !== 'undefined' && module.exports) module.exports = LF; else root.LF = LF;
 })(typeof window !== 'undefined' ? window : globalThis);

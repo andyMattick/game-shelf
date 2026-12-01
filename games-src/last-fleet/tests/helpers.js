@@ -39,6 +39,8 @@ async function ffwd(p, predSrc, max) {
 const idle = (p, ms) => waitFor(p, () => { const L = window.__lf; return !!L.S.game && !L.R.busy(); }, null, ms || 240000);
 const myTurn = (p, ms) => waitFor(p, () => { const L = window.__lf, st = L.S.game; if (!st || L.R.busy()) return false; if (st.phase !== 'play') return true; const a = L.LF.actor(st); return a >= 0 && !st.players[a].bot; }, null, ms || 400000);
 async function start(p, n, len, extra) {
+  // the guided tour and its first-game prompt stay off unless a test asks for them
+  extra = Object.assign({ 'lf:tour': 'done' }, extra || {});
   await p.goto(URL); await p.evaluate(([n, len, extra]) => { localStorage.clear(); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); localStorage.setItem('lf:count', String(n)); localStorage.setItem('lf:len', JSON.stringify(len || 'standard')); for (const k in (extra || {})) localStorage.setItem(k, JSON.stringify(extra[k])); }, [n, len, extra]); await p.reload();
   await sleep(400); await p.click('#startBots');
 }

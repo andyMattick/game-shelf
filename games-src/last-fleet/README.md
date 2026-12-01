@@ -59,6 +59,8 @@ with every number, is in **DESIGN.md** (its *Build spec* section and Andy's Pand
   the hive launches a swarm at the stations there. **Surges** raise the escalation and shuffle the discard back on
   top. The outbreak meter (7, 10 or 15) fills and the Reach falls. Cards come at Pandemic's infection rate: 0.3 a player
   each round plus 0.35 per surge, spread over the turns.
+- **Start.** 25 ₵ a fleet (raised from 15 on Dec 1, 2026), 8 trooper companies and 8 miners of the 10 allowed. Income
+  comes only from ore and bases.
 - **Winning.** Wealth: credits + ore (cargo and stockpiles) + ships at half cost (a station 12) + bases 20 + defences
   at cost. The richest fleet wins after the last round (16, 24 or 34 rounds). **The hidden traitor** (option) may stir a
   nest once a turn (3 + E bugs, unattributed) and wins alone if the Swarm index reaches his mark (4, 7.5 or 9 a world)
@@ -66,6 +68,44 @@ with every number, is in **DESIGN.md** (its *Build spec* section and Andy's Pand
 
 **Length presets** (set by the sims): short 16 rounds on 6 systems (about 30 minutes), standard 24 rounds on 9 systems
 (about 60), long 34 rounds on 14 systems (90 or more). Games take longer with more fleets.
+
+## The game explains itself (Dec 1, 2026)
+
+Andy played it and got lost ("when I go back for ore, there is nothing to pick up and I can't seem to build bases";
+"where am I supposed to get new ships?"). The engine was lifting the ore as designed (`tests/explain.js` lands miners,
+ends rounds, comes back and checks the lift); the game just never said so. Now it does:
+
+- **The ore flow.** Your lift is a real beat: bronze ore crates rise from each world to the station, a toast says
+  "+5 ore lifted from Ashfall I (cargo 7)" and the top bar's CARGO counter pulses and ticks up; a sale says "+7 ₵ sold at
+  Meridian Yards" and the credits tick. The fleet log carries both (private to you), and the station card shows its
+  cargo, its last lift and its last sale. A manual pick-up that takes a world's stockpile says so too.
+- **While you were away.** At the start of your turn the dock sums up what happened to you on the others' turns: ore
+  your miners dug (and that your next station into each system lifts it), base pay, tolls rivals paid you, miners
+  wiped, bases suppressed or lost, swarms, attacks, invasions. (Lifts happen only when your own station jumps in.)
+- **What each world is doing.** Each world you mine gets a tag on the map (close up on the world's plate, from afar
+  under its system's pips): "⛏ +2/round · stockpile 4", "⛏ not digging: 3 bugs" in orange, "⚠ miners in danger: bugs
+  and no troopers" in red, "stockpile full". The world's card has MINING (with the reason) and STOCKPILE rows. Base
+  sites carry a gold mark under their pip and "🏗site" on their plate.
+- **The base checklist.** Every world with a site in your station's system has a 🏗 Base button: gold "Build base · 6 ₵"
+  when everything is met, otherwise "Base · 2 missing", and tapping it lists what is missing. Worlds you hold and every
+  world's card show the checklist: "✗ 3 bugs left", "✓ you hold it", "✗ 1 of 2 miners", "✓ 9 of 8 ore (stockpile 3 +
+  cargo 6)", "✗ 4 of 6 ₵", and whether a station of yours is there to build it.
+- **The shipyard.** A 🛒 Shipyard tab in the dock: at the Core or one of your working bases it glows gold (and the
+  Worlds tab shows "🛒 Shipyard open") with every ship, its price, what it does and the caps ("Troopers 8/10, Miners
+  8/10", room aboard). Elsewhere it says "Ships are sold at the Core or your bases" (trade ports: fuel only) and names
+  the nearest yard; its buttons explain instead of buying. The map labels the Core "🛒 shipyard · ⛽ fuel · sells ore",
+  ports "⛽ trade port · sells ore" and your own base systems "🛒 your shipyard".
+- **The 💡 advice line.** One line in the dock, from public state only (`tests/explain.js` scrambles hidden information
+  and the advice must not change): "Ashfall I is clear: land 2 miners", "Ashfall I has 8 ore and 2 miners: build a base
+  (6 ₵)", "Your miners on Kessa II are unguarded: land troopers", "Low fuel: refuel at a base, port or the Core", "Jump
+  to Varn: 6 ore waiting on your worlds", "Shipyard here: buy miners". Tap it to go to the world; ✕ or the ☰ menu turns
+  it off.
+- **The guided first game.** Eight coach steps on the real board, each highlighting what it talks about: the relay,
+  jumping (moves on by itself when you jump), clearing bugs with troopers, landing miners, ore digging and the automatic
+  lift and sale, building a base, buying at the Core or a base, and the Swarm and winning. It starts on your first game,
+  can be skipped, and comes back from the ☰ menu or How to play (rewritten to follow the same loop).
+- `help.js` holds the logic (world status, the checklist, the shipyard, the advice, the away summary, the tour's steps)
+  as pure functions over a seat's view, shared by the UI and the tests.
 
 ## Balance
 
@@ -102,6 +142,13 @@ every game ends. A third of the games have the traitor on.
   long map fell 88% of the time), defences counting at full cost with upkeep 1 for every 3 (the defensive bots were at
   0.6x), the traitor's mark per preset from the end-of-game Swarm index (5 a world let him win every time).
 - A standard 4-fleet game simulates in about 0.2 s (about 470 actions).
+- **Starting credits 15 → 25 (Dec 1, 2026).** `node tests/sim.js 30` on the same seeds, before and after: 360 games each,
+  0 rule errors both times. Bases built per game, bases lost, outbreaks, hive mothers and how often the Reach falls all
+  stay within the run-to-run noise (standard 4p: 8.0 → 8.1 bases, Reach fell 13% → 7%; long 5p: 12.3 → 12.6 bases,
+  17% → 23%); personalities 0.76x to 1.48x an even share before and after (the Raider first both times). Bots' first bases
+  are gated by ore and miners, so they barely move (standard 4p: round 6.7 → 6.8); their first purchase comes 1 to 2
+  rounds sooner (standard 4p: round 6.9 → 5.3) and they buy twice as much by round 6 (0.9 → 2.2 ships). For a person,
+  the extra 10 ₵ means a refuel or a first ship no longer pushes the 6 ₵ base out of reach.
 
 ## Hidden information
 
@@ -128,6 +175,7 @@ rivals' worlds.
 - `engine.js`: every rule, pure and deterministic (seeded mulberry32 in the state). `LF.newGame`, `legal`, `check`,
   `apply`, `actor`, `view`, `wealth`, the tables.
 - `bots.js`: the six personalities; they use only `LF.view`.
+- `help.js`: the game explaining itself (see above): pure functions over a seat's view, used by the UI and `tests/explain.js`.
 - `render3d.js`: the Reach in real 3D (hand-written WebGL 1). A nebula sky sphere and 2,000 stars, the galactic
   dust spiral under the track, lanes as ribbons with light flowing along them, stars with boiling surfaces and glow,
   planets painted by a shader per kind (continents and oceans with clouds, ice cracks, dune bands, lava cracks, gas
@@ -189,6 +237,10 @@ scenes, How to play; 📜 is the fleet log; the outbreak meter opens the Swarm s
   `check()`).
 - `node tests/sim.js [games] [lens] [counts]`: the all-bot games and the balance report above.
 - `node tests/nopeek.js`: bots never use hidden information.
+- `node tests/explain.js`: 56 checks: the lift (land miners on a clear world, end rounds, come back: dug, lifted, logged,
+  sold), the base checklist's reasons and its agreement with `LF.check` over real games, the shipyard's availability
+  (Core, your base, ports, rival and suppressed bases, credits, caps) and its agreement with `LF.check`, the advice in
+  several states and from public information only, "while you were away", rivals' ore hidden, the tour's 8 steps.
 - Browser tests (`NODE_PATH=$(npm root -g) node tests/<name>.js`, the page at `http://localhost:8800/last-fleet/`):
   `smoke.js desktop|phone` (jump from a tapped system's card, land from the landing sheet, the tabs, a world's card,
   the bots' turns, the log, the Swarm sheet, How to play, autopilot rounds, the end sheet with "Who you fought", one
@@ -198,7 +250,20 @@ scenes, How to play; 📜 is the fleet log; the outbreak meter opens the Swarm s
   pick, a bot seat, waitOn, the view hides rivals' cargo and scouting, pause and resume, leave and rejoin, the same
   state on both screens, the end, one result each, the room forgotten), `hover.js` (cards on hover from three camera
   angles, tap, long press, tap off), `sizes.js` (seven screen sizes), `shots.js` (the screenshots below),
-  `make-cover.js` (`cover.jpg`).
+  `make-cover.js` (`cover.jpg`). `ux.js desktop|phone|land|both|all`: the game explaining itself, staged from a real game and played through
+  the UI: a station jumps in and lifts (toast "+5 ore lifted from …", CARGO ticks to 5, the log, the station card), the
+  world's card checklist and the Base button's reasons, building the base from the dock, its shipyard (8 ships, caps)
+  and buying a miner, "While you were away", a sale at the Core ("+7 ₵ sold at Meridian Yards", credits tick), the
+  shipyard elsewhere ("Ships are sold at the Core or your bases"), the advice line and its toggle, the mining status in
+  the dock, the tour through all 8 steps and again from How to play, Skip, 44 px tap targets; screenshots
+  `tests/shots/ux-*.jpg`.
+
+After "the game explains itself" (Dec 1, 2026): rules 179/179; explain 56/56; no-peek 13,916/13,916; sim 360 games at 15 ₵
+and 360 at 25 ₵, 0 rule errors; ux desktop, phone and phone landscape 46/46 each; smoke desktop and phone, pacing desktop
+and phone, save, online, hover and sizes all passed (the stage's share of the window unchanged at every size), no page
+errors. Screenshots `tests/shots/ux-{desktop,phone,land}-*.jpg`: 1 ore lifted (crates, toast, CARGO ticking), 2 the base
+checklist on a world's card, 3 the advice line ("build a base"), 4 the shipyard, 5 the advice line and the mining tags
+("not digging: 3 bugs"), 6 tour steps 1 and 5.
 
 After the graphics review (Dec 1, 2026): rules 179/179; sim 36 games, 0 rule errors; no-peek 13,452/13,452; smoke desktop
 and phone, pacing desktop and phone, save, online, hover (its camera distances widened for the bigger systems, and the
