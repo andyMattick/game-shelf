@@ -103,6 +103,32 @@ Shelf conventions as always:
   shoot rival ships that arrive or try to land, and they help against bug swarms. Defences cost money to build and
   upkeep, and can be destroyed.
 
+## The battle station loop (Andy, Dec 1, 2026)
+
+This is the heart of the game. Where it differs from the earlier "fleet" wording above, this section wins.
+
+- **The battle station:** each player's main piece on the board is a battle station, also called the carrier group
+  (final name to be decided). It is the thing that moves around the Solar Quest-style board, system to system. A player
+  may run more than one; the working assumption is **4 carrier/battle-station groups on the board, each carrying about
+  10 to 20 ships**.
+- **Dropping off:** as a station passes through a system it can drop off whatever ships it wants onto planets.
+- **On the planet, the small ships do the work:** invading, clearing the bugs out, and setting up bases.
+  - **Soldiers** clear out the bugs (automated battles with cool animations, results reported back to the station).
+  - **Miners** stay behind with the soldiers to gather resources.
+  - **Resources** are sent back up to the carrier group when it flies by.
+- **Coming back around:** when the station returns, it collects the ships, and the resources they've gathered, and
+  moves on to the next system. So the rhythm is drop off, move, come back to collect, move on.
+- **Who fights where:**
+  - Battle stations take part in battles in the system they're in.
+  - Flying ships (gunships, fighters) can join battles at nearby planets.
+  - Soldiers fight on the ground.
+- **Limited people:** soldiers and miners are limited, so you can't colonize every planet. Choosing which worlds to
+  take is the core decision.
+- **Scouts:** scout ships fly over planets to find the best resources and how strong the bug resistance is before you
+  commit.
+- **Growing bugs:** the bug problem grows stronger as the game goes on, balancing the fact that your ships and people
+  also get stronger (upgrades and experience) the longer the game runs.
+
 ## Still to decide
 
 - Final numbers for the short, standard and long maps (from the sims).
