@@ -144,8 +144,9 @@ This is the heart of the game. Where it differs from the earlier "fleet" wording
   - One carrier group drops ships off.
   - The next one coming through picks up the resources, drops off more ships and adds support where it's needed.
   - The four groups go around the board in a never-ending relay until one gets jumped (ambushed by bugs or a rival).
+- **Confirmed (Andy, Dec 1):** each player has his own group(s). It is not co-op: players fight each other for the
+  galaxy's resources.
 
 ## Still to decide
 
 - Final numbers for the short, standard and long maps (from the sims).
-- Are the four carrier groups all one player's relay (so each player runs four), or four players with one group each who share the circuit? The current reading is that each player runs his own relay of groups; confirm before building.
