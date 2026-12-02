@@ -54,6 +54,52 @@
     c.restore();
   }
 
+  // a factory or bridge (kind), whole or bombed, with its owner's pennant, centred on the origin (also the map key's picture)
+  function drawTarget(c, kind, dead, id, flag) {
+    if (kind === 'bridge') {
+      // a river running down the square, with the bridge across it
+      c.fillStyle = '#6f97ab'; c.beginPath(); c.moveTo(-12, -32); for (let i = 0; i <= 8; i++) c.lineTo(-12 + Math.sin(i * 1.3 + id) * 3, -32 + i * 8); c.lineTo(12, 32); for (let i = 8; i >= 0; i--) c.lineTo(12 + Math.sin(i * 1.3 + id + 1) * 3, -32 + i * 8); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; for (const yy of [-20, 4, 22]) { c.beginPath(); c.moveTo(-5, yy); c.lineTo(4, yy + 3); c.stroke(); }
+      c.fillStyle = '#c9b48a'; c.fillRect(-30, -5, 13, 10); c.fillRect(17, -5, 13, 10); // the road on each bank
+      if (!dead) {
+        c.fillStyle = '#8a6a44'; c.fillRect(-18, -8, 36, 16);
+        c.strokeStyle = '#5a4128'; c.lineWidth = 1; for (let i = -16; i <= 16; i += 4) { c.beginPath(); c.moveTo(i, -8); c.lineTo(i, 8); c.stroke(); }
+        c.fillStyle = '#4a3624'; c.fillRect(-18, -10, 36, 3); c.fillRect(-18, 7, 36, 3);
+      } else {
+        c.fillStyle = '#5a4128'; c.save(); c.rotate(0.35); c.fillRect(-20, -6, 14, 12); c.restore(); c.save(); c.rotate(-0.4); c.fillRect(6, -6, 14, 12); c.restore();
+        c.fillStyle = 'rgba(30,25,20,.5)'; c.beginPath(); c.ellipse(0, 0, 16, 9, 0, 0, TAU); c.fill();
+      }
+    } else {
+      if (!dead) {
+        c.fillStyle = 'rgba(40,30,20,.3)'; c.fillRect(-22, -8, 48, 28);
+        c.fillStyle = '#9c5a43'; c.fillRect(-24, -10, 46, 26);
+        c.fillStyle = '#6b5a4e'; c.beginPath(); c.moveTo(-24, -10); for (let i = 0; i < 4; i++) { c.lineTo(-24 + i * 11.5 + 11.5, -20); c.lineTo(-24 + i * 11.5 + 11.5, -10); } c.closePath(); c.fill();
+        c.fillStyle = '#e8d9a8'; for (let i = 0; i < 4; i++) c.fillRect(-20 + i * 11, 0, 6, 6);
+        c.fillStyle = '#5a4a40'; c.fillRect(14, -30, 6, 22); c.fillRect(4, -26, 5, 16);
+      } else {
+        c.fillStyle = 'rgba(30,25,20,.55)'; c.beginPath(); c.ellipse(0, 4, 26, 16, 0, 0, TAU); c.fill();
+        c.fillStyle = '#6b3f30'; c.fillRect(-18, -2, 12, 8); c.fillRect(2, 2, 14, 6); c.fillStyle = '#4a3c34'; c.fillRect(-6, -8, 5, 12);
+      }
+    }
+    // whose it is: a little pennant
+    if (!dead) { c.strokeStyle = '#3a3026'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-26, 20); c.lineTo(-26, 2); c.stroke(); c.fillStyle = flag; c.beginPath(); c.moveTo(-26, 2); c.lineTo(-14, 6); c.lineTo(-26, 10); c.closePath(); c.fill(); }
+  }
+
+  // a flak pit: sandbags, the gun in squadron colour (col), and what this viewer knows about it (own: their own side's gun)
+  function drawFlak(c, col, a, own) {
+    for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; c.fillStyle = i % 2 ? '#bfa877' : '#a99364'; c.beginPath(); c.ellipse(Math.cos(ang) * 17, Math.sin(ang) * 17, 6, 4.5, ang, 0, TAU); c.fill(); }
+    c.fillStyle = 'rgba(60,50,30,.5)'; c.beginPath(); c.arc(0, 0, 11, 0, TAU); c.fill();
+    // the gun barrel, painted in squadron colour
+    c.strokeStyle = a.shown && !a.hit ? '#7a7a70' : '#3a3a34'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(9, -9); c.stroke();
+    c.fillStyle = col; c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.fill();
+    // what you know about it: your own guns, and enemy guns once they have fired
+    const tag = a.shown ? (a.hit ? 'HIT' : 'DUD') : own ? (a.hit ? 'hit' : 'dud') : '?';
+    c.font = `800 ${a.shown ? 11 : 10}px "Barlow Semi Condensed", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(tag).width + 8;
+    c.fillStyle = a.shown ? (a.hit ? '#b3261e' : '#6b6b60') : own ? 'rgba(40,40,30,.75)' : 'rgba(40,30,20,.85)';
+    rr(c, -w / 2, 14, w, 14, 4); c.fill(); c.fillStyle = '#fff'; c.fillText(tag, 0, 21.5);
+  }
+
   // ---------- the map, painted once per game ----------
   function paintMap(seed) {
     const cv = document.createElement('canvas'); const S = 2;
@@ -401,20 +447,7 @@
       const mySide = viewer != null && st.players[viewer] ? st.players[viewer].side : null;
       for (const s of st.sq) for (const a of s.aa) {
         const x = cx(a.x), y = cy(a.y), col = SA.SQUADRONS[s.id].color, own = mySide === SA.SQUADRONS[s.id].side;
-        // sandbag ring
-        ctx.save(); ctx.translate(x, y);
-        for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; ctx.fillStyle = i % 2 ? '#bfa877' : '#a99364'; ctx.beginPath(); ctx.ellipse(Math.cos(ang) * 17, Math.sin(ang) * 17, 6, 4.5, ang, 0, TAU); ctx.fill(); }
-        ctx.fillStyle = 'rgba(60,50,30,.5)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill();
-        // the gun barrel, painted in squadron colour
-        ctx.strokeStyle = a.shown && !a.hit ? '#7a7a70' : '#3a3a34'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(9, -9); ctx.stroke();
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill();
-        // what you know about it: your own guns, and enemy guns once they have fired
-        const tag = a.shown ? (a.hit ? 'HIT' : 'DUD') : own ? (a.hit ? 'hit' : 'dud') : '?';
-        ctx.font = `800 ${a.shown ? 11 : 10}px "Barlow Semi Condensed", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const w = ctx.measureText(tag).width + 8;
-        ctx.fillStyle = a.shown ? (a.hit ? '#b3261e' : '#6b6b60') : own ? 'rgba(40,40,30,.75)' : 'rgba(40,30,20,.85)';
-        rr(ctx, -w / 2, 14, w, 14, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(tag, 0, 21.5);
-        ctx.restore();
+        ctx.save(); ctx.translate(x, y); drawFlak(ctx, col, a, own); ctx.restore();
       }
     }
     // your own targets always show; enemy ones once spotted
@@ -424,37 +457,8 @@
         const sh = tgtShown[tg.id] || { seen: tg.seen, dead: tg.dead };
         if (tg.side !== mySide && !sh.seen) continue;
         const x = cx(tg.x), y = cy(tg.y), flag = tg.side === 0 ? '#2f7fd0' : '#c8392f';
-        ctx.save(); ctx.translate(x, y);
-        if (tg.kind === 'bridge') {
-          // a river running down the square, with the bridge across it
-          ctx.fillStyle = '#6f97ab'; ctx.beginPath(); ctx.moveTo(-12, -32); for (let i = 0; i <= 8; i++) ctx.lineTo(-12 + Math.sin(i * 1.3 + tg.id) * 3, -32 + i * 8); ctx.lineTo(12, 32); for (let i = 8; i >= 0; i--) ctx.lineTo(12 + Math.sin(i * 1.3 + tg.id + 1) * 3, -32 + i * 8); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; for (const yy of [-20, 4, 22]) { ctx.beginPath(); ctx.moveTo(-5, yy); ctx.lineTo(4, yy + 3); ctx.stroke(); }
-          ctx.fillStyle = '#c9b48a'; ctx.fillRect(-30, -5, 13, 10); ctx.fillRect(17, -5, 13, 10); // the road on each bank
-          if (!sh.dead) {
-            ctx.fillStyle = '#8a6a44'; ctx.fillRect(-18, -8, 36, 16);
-            ctx.strokeStyle = '#5a4128'; ctx.lineWidth = 1; for (let i = -16; i <= 16; i += 4) { ctx.beginPath(); ctx.moveTo(i, -8); ctx.lineTo(i, 8); ctx.stroke(); }
-            ctx.fillStyle = '#4a3624'; ctx.fillRect(-18, -10, 36, 3); ctx.fillRect(-18, 7, 36, 3);
-          } else {
-            ctx.fillStyle = '#5a4128'; ctx.save(); ctx.rotate(0.35); ctx.fillRect(-20, -6, 14, 12); ctx.restore(); ctx.save(); ctx.rotate(-0.4); ctx.fillRect(6, -6, 14, 12); ctx.restore();
-            ctx.fillStyle = 'rgba(30,25,20,.5)'; ctx.beginPath(); ctx.ellipse(0, 0, 16, 9, 0, 0, TAU); ctx.fill();
-          }
-        } else {
-          if (!sh.dead) {
-            ctx.fillStyle = 'rgba(40,30,20,.3)'; ctx.fillRect(-22, -8, 48, 28);
-            ctx.fillStyle = '#9c5a43'; ctx.fillRect(-24, -10, 46, 26);
-            ctx.fillStyle = '#6b5a4e'; ctx.beginPath(); ctx.moveTo(-24, -10); for (let i = 0; i < 4; i++) { ctx.lineTo(-24 + i * 11.5 + 11.5, -20); ctx.lineTo(-24 + i * 11.5 + 11.5, -10); } ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#e8d9a8'; for (let i = 0; i < 4; i++) ctx.fillRect(-20 + i * 11, 0, 6, 6);
-            ctx.fillStyle = '#5a4a40'; ctx.fillRect(14, -30, 6, 22); ctx.fillRect(4, -26, 5, 16);
-            if (Math.random() < 0.08) smoke(x + 17, y - 32, 1);
-          } else {
-            ctx.fillStyle = 'rgba(30,25,20,.55)'; ctx.beginPath(); ctx.ellipse(0, 4, 26, 16, 0, 0, TAU); ctx.fill();
-            ctx.fillStyle = '#6b3f30'; ctx.fillRect(-18, -2, 12, 8); ctx.fillRect(2, 2, 14, 6); ctx.fillStyle = '#4a3c34'; ctx.fillRect(-6, -8, 5, 12);
-            if (Math.random() < 0.06) smoke(x, y - 4, 1);
-          }
-        }
-        // whose it is: a little pennant
-        if (!sh.dead) { ctx.strokeStyle = '#3a3026'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-26, 20); ctx.lineTo(-26, 2); ctx.stroke(); ctx.fillStyle = flag; ctx.beginPath(); ctx.moveTo(-26, 2); ctx.lineTo(-14, 6); ctx.lineTo(-26, 10); ctx.closePath(); ctx.fill(); }
-        ctx.restore();
+        ctx.save(); ctx.translate(x, y); drawTarget(ctx, tg.kind, sh.dead, tg.id, flag); ctx.restore();
+        if (tg.kind !== 'bridge') { if (!sh.dead && Math.random() < 0.08) smoke(x + 17, y - 32, 1); else if (sh.dead && Math.random() < 0.06) smoke(x, y - 4, 1); }
       }
     }
     // enemy ground your side hasn't flown near yet sits under a haze
@@ -614,5 +618,5 @@
     return (iconCache[k] = cv.toDataURL());
   }
 
-  root.SARender = { Renderer, drawPlane, drawShadow, planeIcon, CELL };
+  root.SARender = { Renderer, drawPlane, drawShadow, drawTarget, drawFlak, planeIcon, CELL };
 })(typeof window !== 'undefined' ? window : globalThis);

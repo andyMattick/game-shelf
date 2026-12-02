@@ -225,6 +225,7 @@
   $('#camTilt').onclick = () => R.tilt && R.tilt(); $('#camFit').onclick = () => R.fit && R.fit();
   function turnArrows() { if (!R || !R.faceAngle) return; document.querySelectorAll('#tools .btn.face .ar').forEach(a => { a.style.transform = `rotate(${(R.faceAngle(+a.dataset.face) + Math.PI / 2).toFixed(3)}rad)`; }); }
   $('#menuBtn').onclick = () => menu();
+  $('#keyBtn').onclick = () => mapKey();
   $('#pauseBtn').onclick = () => pause();
 
   const mine = pid => pid != null && (S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME);
@@ -523,8 +524,9 @@
   }
   function menu() {
     const on = S.mode === 'online', live = S.game && S.game.phase === 'play';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button>${live ? '<button id="mPause">Pause</button>' : ''}<button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">🗝️ Map key<small>What everything on the map is</small></button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button>${live ? '<button id="mPause">Pause</button>' : ''}<button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mKey').onclick = () => { closeOverlay(o); mapKey(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
     o.querySelector('#mFast').onclick = () => { S.fastBots = !S.fastBots; store.set('sa:fastBots', S.fastBots); closeOverlay(o); toast(S.fastBots ? 'Fast bots on: other pilots\' flights play quickly, without the extra beats.' : 'Fast bots off: you see which plane each pilot picks and its route, then the flight.'); };
     const mp = o.querySelector('#mPause'); if (mp) mp.onclick = () => { closeOverlay(o); pause(); };
@@ -553,6 +555,13 @@
       <h3>Watching the others</h3><p>Every bot or other pilot's flight is shown one at a time: first the plane they picked (a gold ring), then its route and where it ends up (a dashed line and a ghost plane), then the flight. Tap the map to skip a step, or <b>Skip</b> for the rest of that turn. Want it quicker? Turn on <b>Fast bots</b> in the menu (remembered on this device).</p>
       <h3>Aces</h3><p>One victory makes a plane an <b>Ace</b> (6 cards next time it takes off). Two make a <b>Double Ace</b> (8 cards).</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+  }
+
+  // the map key: a picture and a few words for each thing the map draws, matching this map (3D or flat) and this side
+  function mapKey() {
+    const st = S.game, v = st ? viewer() : null, o = { flat: !(R && R.rotate), side: st && v != null && st.players[v] ? st.players[v].side : null };
+    const sh = overlay(`<div class="sheet keySheet" role="dialog" aria-modal="true" aria-labelledby="keyT"><div class="keyHead"><div><h2 id="keyT">Map key</h2><p>What everything on the map is.</p></div><button class="x" data-close aria-label="Close the map key">✕</button></div>${window.SAKey.html(o)}<div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    window.SAKey.paint(sh, o);
   }
 
   // ---------- sheets ----------
