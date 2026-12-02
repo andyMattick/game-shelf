@@ -22,7 +22,7 @@ async function plateAt(p, kind, id) { return p.evaluate(([kind, id]) => { const 
     await p.evaluate(h => window.__et.R._debug.viewHex(h, 0.1, 0.3, 0.9), mtn); await H.sleep(2000);
     let xy = await H.hexPt(p, mtn); await p.mouse.move(xy[0], xy[1]); await H.sleep(500);
     let t = await cardText(p);
-    ok(/Mountains/.test(t) && /grade 5/.test(t) && /blast 2/.test(t) && /bond \$31k/.test(t), 'hovering a mountain hex shows its costs (grade 5, blast 2) and its bond');
+    ok(/Mountains/.test(t) && /grade 5/.test(t) && /blast 2/.test(t) && /bond[^$]*\$31k/i.test(t), 'hovering a mountain hex shows its costs (grade 5, blast 2) and its bond');
     if (SHOTS) await p.screenshot({ path: `${__dirname}/shots/hover-desk-hex.jpg`, type: 'jpeg', quality: 80 });
     // a river hex on the plains
     const riv = await p.evaluate(() => { const ET = window.__et.ET; for (let i = 0; i < ET.NH; i++) if (ET.H_R[i] === 2 && ['plains', 'short'].includes(ET.tkey(i))) return i; });

@@ -32,7 +32,7 @@ ok(M.fine.w * M.fine.h > 30000, 'a fine height grid for the relief');
   ok(s4.players.map(p => p.line).join() === 'E1,E2,W1,W2' && s2.players.map(p => p.line).join() === 'E1,E2', '2 players: both east; 4 players: two each way');
   ok(s4.players.every(p => s4.track[p.terminal] === p.id + 1 && p.trackN === 1), 'each line starts with its terminal');
   ok(s4.players.every(p => p.sh[p.id] === 6 && s4.market[p.id] === 4), 'six shares each, four on the market');
-  ok(s4.players[0].cash === 72 && s4.players[2].cash === Math.round(72 * 1.3), 'start cash: east $72k, west 30% more');
+  ok(s4.players[0].cash === 59 && s4.players[2].cash === Math.round(59 * 1.3) && s2.players[1].cash === 72, 'start cash: east $59k (4 lines) or $72k (2 lines), west 30% more');
   ok(s4.opts.rounds === 24 && s2.opts.rounds === 36, 'standard length: 24 rounds (4) and 36 (2)');
   ok(ET.newGame({ seed: 1, players: [{}, {}], len: 'short' }).opts.rounds === 24 && ET.newGame({ seed: 1, players: [{}, {}, {}, {}], len: 'long' }).opts.rounds === 30, 'length presets');
   ok(s4.turn.step === 'card' && s4.card && ET.CARDS[s4.card.k], 'a turn starts with a town card');
@@ -244,7 +244,7 @@ ok(M.fine.w * M.fine.h > 30000, 'a fine height grid for the relief');
   const s5 = fresh(4, 28); ok(ET.aidOf(s5, s5.players[2]) === ET.CAL_AID && ET.aidOf(s5, s5.players[0]) === 0, `west lines get $${ET.CAL_AID}k of California aid a payday early on`);
   s5.round = s5.opts.rounds; ok(ET.aidOf(s5, s5.players[2]) === 0, 'the aid stops halfway through the game');
   const h6 = ET.NBR[fresh(2, 29).players[0].head].find(j => ET.req(j, 0));
-  { const a2 = game(2, 30), a4 = game(4, 30); ok(a2.players[0].cash === a4.players[0].cash + ET.OMAHA2 && a2.players[1].cash === a4.players[1].cash, `two players: the Omaha line starts with $${ET.OMAHA2}k more`); }
+  { const a2 = game(2, 30), a4 = game(4, 30); ok(a2.players[0].cash === a2.players[1].cash + ET.OMAHA2 && a4.players[0].cash === a4.players[1].cash && a4.players[3].cash === a4.players[2].cash + ET.STOCKTON4, `two players: the Omaha line starts with $${ET.OMAHA2}k more`); }
   ok(ET.bondOf(fresh(2, 29), h6) === ET.req(h6, 0).bond + ET.BOND2 && ET.bondOf(fresh(4, 29), h6) === ET.req(h6, 0).bond, `two players: bonds are $${ET.BOND2}k a hex richer`);
 }
 // ---- the deadline ----
@@ -267,6 +267,117 @@ ok(M.fine.w * M.fine.h > 30000, 'a fine height grid for the relief');
   ok(v.land.every((L, k) => k === 1 || !L.length) && v.found.every((L, k) => k === 1 || !L.length), 'nobody sees the others\' land or secret finds');
   ok(v.players.every((p, k) => k === 1 || p.persona == null), "bots' personalities stay hidden");
   const leg = ET.legal(st, ET.actor(st)); ok(leg.length > 0 && leg.every(a => !ET.check(st, ET.actor(st), a)), 'every legal() move passes check()');
+}
+// ---- v2: the land (grade, features, regions, hidden finds) ----
+{
+  const codes = new Set(M.feat.map(f => f[1]));
+  for (const k of ['coal', 'timber', 'spring', 'hot', 'fort', 'post', 'mine', 'mormon', 'mission', 'butte', 'quarry', 'cattle', 'shore']) ok(codes.has(k), 'the map has features: ' + k);
+  ok(new Set(M.region.split('').filter(c => c !== '0')).size === 5, 'five regions: Plains, Rockies, Great Basin, Sierra, California');
+  ok(ET.REG[M.starts.E1] === 1 && ET.REG[M.starts.W1] === 5 && ET.REG[M.cities.find(c => c.name === 'Salt Lake City').hex] === 3 && ET.REG[M.cities.find(c => c.name === 'Denver').hex] === 2 && ET.REG[M.cities.find(c => c.name === 'Fort Kearny').hex] === 1, 'regions sit where they should');
+  ok(M.contracts.length >= 15 && new Set(M.contracts.map(c => c.kind)).size === 5, 'freight, mail and passenger contracts on the map');
+  // grade: the same ground costs more grading as it gets rougher
+  const same = (k, g) => { for (let i = 0; i < ET.NH; i++) if (ET.tkey(i) === k && ET.gradeOf(i) === g && !ET.H_R[i] && !ET.H_W[i] && !ET.FEAT[i]) return i; return -1; };
+  const f0 = same('basin', 0), f1 = same('basin', 1), f2 = same('basin', 2);
+  ok(f0 >= 0 && f1 >= 0 && f2 >= 0 && ET.req(f1, 0).G === ET.req(f0, 0).G + 1 && ET.req(f2, 0).G === ET.req(f0, 0).G + 2, 'rolling ground grades +1, broken +2');
+  const grades = new Set(); for (let i = 0; i < ET.NH; i++) if (ET.passable(i)) grades.add(ET.gradeOf(i)); ok(grades.size === 5, 'all five grades occur');
+  // a spring waters its neighbours; a lake shore saves water; a quarry saves bridge timber
+  const sp = M.feat.find(f => f[1] === 'spring' && ET.desert(f[0])); const nb = sp && ET.NBR[sp[0]].find(j => ET.desert(j) && !ET.H_R[j]);
+  ok(sp && ET.req(sp[0], 0).stock.water === 0 && (nb == null || ET.req(nb, 0).stock.water === 0), 'a spring: no water hauled there or next to it');
+  const q = M.feat.find(f => f[1] === 'quarry'); const qb = q && ET.within(q[0], 3).find(j => { const R = ET.req(j, 0); return R && R.B && R.notes.some(n => /quarry/.test(n)); }); ok(qb != null, 'a quarry saves timber on bridges nearby');
+  // hidden features: per game, from the seed, without touching the dice
+  const g1 = game(4, 41), g2 = game(4, 41), g3 = game(4, 42);
+  ok(JSON.stringify(g1.hidden) === JSON.stringify(g2.hidden) && JSON.stringify(g1.hidden) !== JSON.stringify(g3.hidden), 'hidden features come from the seed (same seed, same land)');
+  const kinds = Object.values(g1.hidden); for (const k of ET.HIDDEN_KINDS) ok(kinds.includes(k), 'hidden features this game: ' + k);
+  const qh = +Object.keys(g1.hidden).find(k => g1.hidden[k] === 'quick');
+  ok(ET.reqAt(g1, qh, 0).G === ET.req(qh, 0).G + 2 && ET.reqAt(g1, qh, 0, 0).G === ET.req(qh, 0).G, 'quicksand costs grading, but only shows to a seat that found it');
+  const v1 = ET.view(g1, 0); ok(Object.keys(v1.hidden).every(k => g1.scouted[0].includes(+k) || g1.pub.includes(+k)), "a seat's view shows only the hidden features it found");
+}
+// ---- v2: surveying and scouting reveal; the route choices ----
+{
+  let st = fresh(4, 43); const pid = ET.actor(st), p = st.players[pid];
+  const ro = ET.routeOptions(ET.view(st, pid), pid);
+  ok(ro && ro.opts.length >= 3, `route choices: ${ro && ro.opts.length} distinct options at the start (3 or more)`);
+  const ov = (a, b) => a.filter(h => b.includes(h)).length / Math.min(a.length, b.length);
+  ok(ro.opts.every((a, i) => ro.opts.every((b, j) => i === j || ov(a.hexes, b.hexes) <= 0.6)), 'the options really differ (at most 60% shared hexes)');
+  ok(ro.opts.every(o => ET.NBR[o.hexes[0]].some(j => st.track[j] === pid + 1) && o.hexes.every((h, k) => !k || ET.NBR[o.hexes[k - 1]].includes(h))), 'each option is a line of hexes starting beside the track');
+  ok(ro.opts.every(o => o.cost > 0 && o.rounds >= 1 && o.len >= 4 && typeof o.name === 'string' && o.name.length > 3 && o.toGo >= 0), 'each option is summed up: cost, rounds, length, a name, what is left to the goal');
+  ok(new Set(ro.opts.map(o => o.name)).size === ro.opts.length, 'each option has its own name');
+  ok(ro.opts.some(o => (o.tags || []).length), 'the options are tagged (cheapest, fastest, most income...)');
+  ok(JSON.stringify(ET.routeOptions(ET.view(st, pid), pid)) === JSON.stringify(ro), 'route choices are deterministic');
+  let enoughAll = true; for (const seed of [44, 45]) for (const np of [2, 4]) { const s2 = fresh(np, seed); for (const q of s2.players) { const r = ET.routeOptions(ET.view(s2, q.id), q.id); if (!r || r.opts.length < 2) enoughAll = false; } } ok(enoughAll, 'every line gets at least two choices, in 2- and 4-player games');
+  // scouting: costs survey points, maps the land round a hex, and only this seat learns it
+  const o = ro.opts.find(x => x.unscouted >= 5) || ro.opts[0], c = o.hexes[Math.min(o.hexes.length - 1, 5)];
+  const sp0 = st.turn.sp; st = ET.apply(st, pid, { t: 'scout', hex: c });
+  ok(st.turn.sp === sp0 - ET.SCOUT_SP && ET.within(c, ET.SCOUT_R).every(h => st.scouted[pid].includes(h)), `a scouting trip costs ${ET.SCOUT_SP} survey points and maps ${ET.SCOUT_R} hexes round it`);
+  ok(ET.view(st, (pid + 1) % 4).scouted[pid].length === 0, "the others don't see where you scouted");
+  const ro2 = ET.routeOptions(ET.view(st, pid), pid), o2 = ro2.opts.find(x => x.hexes[0] === o.hexes[0] && x.hexes[3] === o.hexes[3]);
+  ok(!o2 || o2.unscouted < o.unscouted, 'scouting shows on the route choices (fewer unscouted hexes)');
+  ok(/at most/.test(ET.check(st, pid, { t: 'scout', hex: st.players[(pid + 2) % 4].head })), 'scouts only ride so far ahead');
+  // committing to a route stakes its first hexes; it is secret; a route must start beside your track
+  const pick = ro2.opts[1] || ro2.opts[0], before = st.survey[pid].length;
+  ok(/beside your track/.test(ET.check(st, pid, { t: 'plan', hexes: pick.hexes.slice(2) })), 'a route starts beside your track');
+  ok(/neighbouring/.test(ET.check(st, pid, { t: 'plan', hexes: [pick.hexes[0], pick.hexes[3]] })), 'a route is a line of neighbouring hexes');
+  st = ET.apply(st, pid, { t: 'plan', hexes: pick.hexes, name: 'Route B', stake: 12 });
+  ok(st.players[pid].plan && st.players[pid].plan.hexes.length === pick.hexes.length && st.survey[pid].length > before && st.survey[pid].includes(pick.hexes[0]), 'choosing a route commits to it and stakes its first hexes');
+  ok(ET.view(st, (pid + 1) % 4).players[pid].plan === null, 'your committed route is secret (the stakes are not)');
+  // survey reveals radius 1 to the surveyor
+  ok(ET.NBR[pick.hexes[0]].every(j => st.scouted[pid].includes(j)), 'a survey stake shows what the hexes round it hide');
+}
+// ---- v2: the bots choose between the routes, each in its own way ----
+{
+  let plans = 0, scouts = 0, distinct = 0;
+  for (const seed of [51, 52, 53]) {
+    let st = game(4, seed); for (let k = 0; k < 700 && st.phase === 'play'; k++) { const a = ET.actor(st), act = Bots.botAction(st, a); if (act.t === 'plan') plans++; if (act.t === 'scout') scouts++; st = ET.apply(st, a, act); }
+    // the same choice put to every personality
+    const s2 = fresh(4, seed); for (const q of s2.players) { const v = ET.view(s2, q.id), ro = ET.routeOptions(v, q.id); if (!ro || ro.opts.length < 2) continue; const picks = new Set(ET.PERSONA_KEYS.map(k => Bots.chooseOption(v, q.id, Bots.PARAMS(k), ro).id)); if (picks.size > 1) distinct++; }
+  }
+  ok(plans >= 12, `bots commit to route options (${plans} plans in 3 games)`);
+  ok(scouts >= 3, `bots scout before choosing (${scouts} scouting trips)`);
+  ok(distinct >= 3, `personalities pick different routes from the same choices (${distinct} of 12 lines)`);
+}
+// ---- v2: money: contracts, town lots, the forecast, the ways to raise cash ----
+{
+  let st = fresh(4, 61); const pid = ET.actor(st), p = st.players[pid];
+  const k = ET.CONTRACTS.findIndex(C => C.rounds < 90); const C = ET.CONTRACTS[k];
+  ok(/reach/.test(ET.check(st, pid, { t: 'contract', k })), 'a contract needs your track to reach the place');
+  st.track[C.hex] = pid + 1; st.players[pid].cash = 50;
+  st = ET.apply(st, pid, { t: 'contract', k }); ok(st.contracts[k].owner === pid && st.contracts[k].left === C.rounds && st.players[pid].cash === 50 - C.fee, 'signing a contract costs its fee and claims it');
+  ok(/first/.test(ET.check(st, pid, { t: 'contract', k })) || /Already/.test(ET.check(st, pid, { t: 'contract', k })), 'one line per contract');
+  ok(ET.incomeBreak(st, pid).some(b => b.k === 'contracts' && b.v === C.pay), 'the contract shows in the income at payday');
+  // the forecast matches the payday's arithmetic
+  const F = ET.forecast(st, pid), d = ET.dues(st, pid);
+  ok(F.now.have === st.players[pid].cash + ET.incomeEst(st, pid) + ET.pendingBonds(st, st.players[pid]) && F.now.need >= d.total && F.now.left === F.now.have - F.now.need, 'the forecast: what you will have against what you need');
+  ok(F.next.need >= d.total && F.next.have === Math.max(0, F.now.left) + F.now.inc, 'the forecast looks one payday further');
+  const ways = ET.moneyWays(st, pid); ok(ways.some(w => w.k === 'loan') && ways.some(w => w.k === 'skim') && ways.every(w => w.label && w.cost && w.gain > 0 && w.a && w.a.t), 'the ways to raise money, each with its gain, its cost and the move');
+  ok(ways.filter(w => !ET.check(st, pid, w.a)).length >= 3, 'several ways are open at the start');
+  // run the round to payday: the contract pays and counts down
+  const cash0 = st.players[pid].cash; let s2 = st; const r0 = s2.round; while (s2.round === r0 && s2.phase === 'play') { const a = ET.actor(s2); s2 = ET.apply(s2, a, a === pid ? { t: 'end' } : Bots.botAction(s2, a)); }
+  ok(s2.contracts[k].left === C.rounds - 1 && s2.players[pid].lastPay && s2.players[pid].lastPay.inc.contracts >= C.pay, 'a contract pays at payday and counts down');
+  // town lots
+  let s3 = fresh(4, 62); const q = ET.actor(s3); s3.towns.push({ hex: s3.players[q].head, name: 'Testville', owner: q, level: 3, inv: {}, hub: false, dead: false, born: 1 });
+  const c3 = s3.players[q].cash, lv = ET.lotValue(s3, s3.towns[0]); s3 = ET.apply(s3, q, { t: 'lots', town: 0 });
+  ok(s3.players[q].cash === c3 + lv && lv === 3 + 1 && /this round/.test(ET.check(s3, q, { t: 'lots', town: 0 })), 'town lots: level + $1k while booming, once a round');
+  // a historical town site starts at level 2
+  const site = M.townNames.map(t => t[1]).find(h => ET.passable(h) && ET.CITY_AT[h] == null && !['mtn', 'peaks', 'canyon'].includes(ET.tkey(h)));
+  let s4 = fresh(4, 63); const w4 = ET.actor(s4); s4.track[site] = w4 + 1; s4 = ET.apply(s4, w4, { t: 'town', hex: site }); ok(s4.towns[s4.towns.length - 1].level === 2, 'a town on a historical site starts at level 2');
+  // linked features supply the line
+  let s5 = game(4, 64); const f = M.feat.find(x => x[1] === 'coal'); s5.track[f[0]] = 1; const fg = ET.featGoods(s5, 0); s5.players[0].head = f[0]; ok(ET.featGoods(s5, 0).coal === 1, 'a coal seam beside your track sends coal every turn while the railhead is near'); s5.players[0].head = s5.players[0].terminal; ok(!ET.featGoods(s5, 0).coal || ET.dist(f[0], s5.players[0].head) <= 6, 'and not once the railhead has moved on');
+}
+// ---- v2: a game saved before v2 still loads and plays ----
+{
+  let st = fresh(4, 81); delete st.hidden; delete st.pub; delete st.scouted; delete st.contracts; st.players.forEach(p => { delete p.plan; delete p.lastPay; });
+  const pid = ET.actor(st); let okPlay = true; try { const v = ET.view(st, pid); ET.routeOptions(v, pid); ET.forecast(v, pid); ET.moneyWays(v, pid); for (let k = 0; k < 200 && st.phase === 'play'; k++) { const a = ET.actor(st); st = ET.apply(st, a, Bots.botAction(st, a)); } } catch (e) { okPlay = false; console.log(e.stack); }
+  ok(okPlay && st.scouted && st.contracts, 'a game saved before v2 loads and plays on (nothing hidden in it)');
+}
+// ---- v2: the advice line and the tour ----
+{
+  const Help = require('../help.js');
+  const s0 = game(4, 71), a0 = ET.actor(s0); ok(Help.advice(ET.view(s0, a0), a0)[0].k === 'card', 'advice: answer the town card first');
+  const st = fresh(4, 71), pid = ET.actor(st), adv = Help.advice(ET.view(st, pid), pid);
+  ok(adv.length >= 2 && adv.every(a => a.text && a.text.length > 10) && ['scout', 'choose'].includes(adv[0].k), `advice at the start: scout or choose a route (${adv[0].k})`);
+  ok(Help.advice(ET.view(st, (pid + 1) % 4), (pid + 1) % 4)[0].k === 'wait', 'advice when it is not your turn');
+  ok(Help.TOUR.length >= 8 && Help.TOUR.length <= 10 && Help.TOUR.every(t => t.title && t.text && t.target), 'the guided tour: 8 to 10 steps, each with a target');
+  ok(['railhead', 'supplies', 'crews', 'routes', 'build', 'payday', 'money', 'towns', 'nations', 'race'].every(id => Help.TOUR.some(t => t.id === id)), 'the tour covers railhead, supplies, crews, routes, building, payday, money, towns, nations and the race');
 }
 console.log(`${n - fails}/${n} rules checks passed`);
 process.exit(fails ? 1 : 0);

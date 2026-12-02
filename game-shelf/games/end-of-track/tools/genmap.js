@@ -433,6 +433,75 @@ const TOWNS = [
 const townNames = [];
 for (const [n, lo, la] of TOWNS) { const [x, y] = P(lo, la); let best = null, bd = 1e9; for (const H of HEX) { if (H.t <= T.lake) continue; const d = Math.hypot(H.x - x, H.y - y); if (d < bd) { bd = d; best = H; } } if (bd < R * 1.6) townNames.push([n, best.r * COLS + best.c]); }
 
+// ================= what the land holds: visible features, regions, freight contracts =================
+// features anyone can see on the map (the survey parties' maps, the emigrant guides): [code, name, lon, lat]
+//  coal: a coal seam at the surface (track on or next to it: +1 coal a turn) · timber: a timber stand (+1 timber and
+//  +1 ties a turn; the hex itself needs 1 less timber) · spring: good water (the hex and its neighbours need no water
+//  stock; +1 water a turn) · hot: hot springs (camp morale) · fort: an army post (raids near it are rarer) · post: a
+//  trading post (trade with the nations without food) · mine: a mining camp (ore freight) · mormon: a Mormon settlement
+//  (+2 food a turn) · mission: a mission (morale +1 a round once linked) · butte: a landmark (excursion traffic +$1k) ·
+//  quarry: building stone (bridges within 3 hexes need 1 less timber) · cattle: a cattle trailhead (cattle freight)
+const FEATS = [
+  ['coal', 'Carbon County outcrop', -106.6, 41.65], ['coal', 'Bitter Creek seam', -108.6, 41.55], ['coal', 'Point of Rocks seam', -108.9, 41.75], ['coal', 'Bear River seam', -110.9, 41.15],
+  ['coal', 'Weber coal', -111.2, 41.05], ['coal', 'Erie seam', -105.05, 40.05], ['coal', 'Trinidad seam', -104.5, 37.4], ['coal', 'Spring Valley coal', -110.3, 41.45], ['coal', 'Lyman seam', -110.3, 41.15],
+  ['coal', 'Muddy Creek seam', -107.4, 41.35], ['coal', 'Canon coal bank', -105.0, 38.35], ['coal', 'Mount Diablo seam', -121.75, 38.0], ['coal', 'Kansas lignite', -95.7, 38.8],
+  ['timber', 'Platte cottonwoods', -99.2, 40.75], ['timber', 'Big Blue oaks', -96.7, 39.6], ['timber', 'Kaw bottoms timber', -96.0, 39.15], ['timber', 'Black Hills stand', -103.4, 43.7], ['timber', 'Sherman pines', -105.35, 41.15],
+  ['timber', 'Medicine Bow stand', -106.2, 41.2], ['timber', 'Uinta north slope', -110.6, 40.95], ['timber', 'Wasatch stand', -111.5, 40.85], ['timber', 'Truckee meadows pine', -120.05, 39.45], ['timber', 'Sierra sugar pine', -120.6, 39.1],
+  ['timber', 'Pinon hills', -117.2, 39.3], ['timber', 'Front Range stand', -105.3, 39.95], ['timber', 'Wind River stand', -109.0, 42.7], ['timber', 'Boise forest', -115.8, 43.6],
+  ['spring', 'Cold Springs', -117.7, 39.4], ['spring', 'Deep Creek', -113.9, 40.0], ['spring', 'Ruby Valley springs', -115.25, 40.35], ['spring', 'Humboldt Wells', -114.95, 41.1], ['spring', 'Big Spring', -102.07, 41.06],
+  ['spring', 'Lone Tree spring', -114.4, 41.0], ['spring', 'Antelope Springs', -112.9, 39.5], ['spring', 'Sulphur Springs', -107.1, 41.5], ['spring', 'Granite Wells', -116.0, 40.6], ['spring', 'Ragtown', -118.8, 39.5],
+  ['spring', 'Mud Springs', -103.2, 41.6], ['spring', 'Point of the Mountain spring', -119.25, 40.1], ['spring', 'Snake Creek', -114.1, 39.0],
+  ['hot', 'Hot Sulphur Springs', -106.1, 40.07], ['hot', 'Steamboat Springs', -106.83, 40.48], ['hot', 'Soda Springs', -111.6, 42.65], ['hot', 'Brady\'s Hot Springs', -119.0, 39.8], ['hot', 'Warm Springs', -103.47, 43.43],
+  ['fort', 'Fort McPherson', -100.6, 41.0], ['fort', 'Fort Sedgwick', -102.25, 40.95], ['fort', 'Fort Sanders', -105.57, 41.28], ['fort', 'Fort Halleck', -106.4, 41.6], ['fort', 'Fort Hays', -99.3, 38.88],
+  ['fort', 'Fort Wallace', -101.6, 38.9], ['fort', 'Fort Harker', -98.2, 38.73], ['fort', 'Fort Lyon', -103.1, 38.05], ['fort', 'Fort Churchill', -119.27, 39.29], ['fort', 'Fort Ruby', -115.5, 40.0],
+  ['fort', 'Camp Douglas', -111.83, 40.77], ['fort', 'Fort Larned', -99.2, 38.18],
+  ['post', 'Bent\'s Fort', -103.43, 38.04], ['post', 'Ash Hollow post', -102.1, 41.3], ['post', 'Reshaw\'s Bridge', -106.25, 42.85], ['post', 'Green River ferry', -109.7, 41.75], ['post', 'Jim Baker\'s post', -107.5, 41.0], ['post', 'Robidoux\'s post', -103.65, 41.85],
+  ['mine', 'Black Hawk diggings', -105.5, 39.8], ['mine', 'Georgetown silver', -105.7, 39.7], ['mine', 'California Gulch', -106.29, 39.25], ['mine', 'South Pass City', -108.8, 42.47], ['mine', 'Bingham Canyon', -112.15, 40.53],
+  ['mine', 'Aurora', -118.9, 38.29], ['mine', 'Unionville', -118.1, 40.45], ['mine', 'Gold Hill', -119.65, 39.29], ['mine', 'Grass Valley mines', -121.06, 39.22], ['mine', 'Idaho City', -115.83, 43.83], ['mine', 'Hamilton silver', -115.49, 39.25],
+  ['mormon', 'Brigham City', -112.02, 41.51], ['mormon', 'Logan', -111.83, 41.74], ['mormon', 'Nephi', -111.84, 39.71], ['mormon', 'Fillmore', -112.32, 38.97], ['mormon', 'Tooele', -112.3, 40.53], ['mormon', 'Heber', -111.41, 40.51],
+  ['mormon', 'Genoa (Mormon Station)', -119.84, 39.0], ['mormon', 'Kaysville', -111.94, 41.03],
+  ['mission', 'Mission San Jose', -121.92, 37.53], ['mission', 'St. Mary\'s Mission', -96.06, 39.19], ['mission', 'Shawnee Mission', -94.65, 39.0], ['mission', 'Mission of the Pawnee', -97.9, 41.4],
+  ['butte', 'Chimney Rock', -103.35, 41.7], ['butte', 'Scotts Bluff', -103.7, 41.83], ['butte', 'Courthouse Rock', -103.12, 41.6], ['butte', 'Independence Rock', -107.13, 42.49], ['butte', 'Devil\'s Gate', -107.2, 42.44],
+  ['butte', 'Pilot Butte', -109.25, 41.68], ['butte', 'Church Butte', -110.05, 41.45], ['butte', 'Castle Rock', -104.86, 39.37], ['butte', 'Pyramid Rock', -119.6, 40.1], ['butte', 'Monument Rocks', -100.8, 38.8],
+  ['quarry', 'Lyons sandstone', -105.27, 40.22], ['quarry', 'Rocklin granite', -121.24, 38.79], ['quarry', 'Red Butte quarry', -111.8, 40.78], ['quarry', 'Cottonwood limestone', -96.55, 38.37], ['quarry', 'Laramie limestone', -105.5, 41.35],
+  ['quarry', 'Platte limestone', -96.2, 41.05], ['quarry', 'Carson granite', -119.75, 39.2], ['quarry', 'Sonora limestone', -120.38, 37.98],
+  ['mine', 'Copperopolis', -120.64, 37.98], ['timber', 'Stanislaus stand', -120.1, 38.25], ['spring', 'Walker River meadows', -119.2, 38.75],
+  ['cattle', 'Abilene pens', -97.21, 38.92], ['cattle', 'Ellsworth pens', -98.23, 38.73], ['cattle', 'Ogallala pens', -101.72, 41.13], ['cattle', 'Julesburg pens', -102.26, 40.99], ['cattle', 'Schuyler pens', -97.05, 41.45], ['cattle', 'Dodge pens', -100.02, 37.75]
+];
+const feat = [], featAt = new Map();
+for (const [code, name, lo, la] of FEATS) {
+  const H = nearest(lo, la, h => landOk(h) && !featAt.has(h.r * COLS + h.c) && h.t !== T.peaks); if (!H) continue;
+  const [x, y] = P(lo, la); if (Math.hypot(H.x - x, H.y - y) > R * 2.2) continue;
+  const i = H.r * COLS + H.c; featAt.set(i, code); feat.push([i, code, name]);
+}
+// lake shores: fresh water beside the track (the Great Salt Lake and the sinks are salt)
+for (const H of HEX) {
+  const i = H.r * COLS + H.c; if (H.t <= T.lake || featAt.has(i)) continue;
+  const L = LAKES.find(L => L.kind === 'lake' && inEll(H.x, H.y, L) < 1 + (R * 1.4) ** 2 / Math.min(L.rx, L.ry) ** 2 && inEll(H.x, H.y, Object.assign({}, L, { rx: L.rx + R * 1.4, ry: L.ry + R * 1.4 })) < 1);
+  if (L && !/Salt|Mono/.test(L.n)) { featAt.set(i, 'shore'); feat.push([i, 'shore', L.n + ' shore']); }
+}
+// regions: 1 the Plains, 2 the Rockies (with the Wyoming basins), 3 the Great Basin and the Wasatch front, 4 the Sierra,
+// 5 the California valleys. Each builds differently (engine.js: REGION).
+const region = HEX.map(H => {
+  const lon = H.lon; if (H.t <= T.lake) return 0;
+  if (lon < -119.85 && (H.h > 650 || [T.hills, T.mtn, T.pass, T.peaks, T.canyon].includes(H.t))) return 4;
+  if (lon < -119.85) return 5;
+  if (lon < -111.45) return 3;
+  if (lon < -104.85 || (H.h > 1900 && lon < -103.2)) return 2;
+  return 1;
+}).join('');
+// freight, mail and passenger contracts: the first line whose track reaches the place can sign it ([kind, name, lon, lat,
+// pay a round, rounds, signing cost])
+const CONTRACTS = [
+  ['ore', 'Ore from the Black Hawk mills', -105.5, 39.8, 3, 4, 6], ['ore', 'Comstock silver', -119.65, 39.3, 3, 4, 6], ['ore', 'Reese River silver', -117.07, 39.49, 2, 5, 4], ['ore', 'South Pass gold', -108.8, 42.47, 2, 5, 4],
+  ['ore', 'Bingham copper', -112.15, 40.53, 2, 5, 3], ['ore', 'Copperopolis copper', -120.64, 37.98, 2, 5, 3], ['ore', 'Grass Valley gold', -121.06, 39.22, 2, 4, 3], ['ore', 'Idaho City gold', -115.83, 43.83, 2, 5, 4], ['ore', 'Aurora silver', -118.9, 38.29, 2, 5, 4],
+  ['cattle', 'Abilene cattle', -97.21, 38.92, 2, 5, 4], ['cattle', 'Ogallala cattle', -101.72, 41.13, 2, 5, 4], ['cattle', 'Ellsworth cattle', -98.23, 38.73, 2, 4, 3], ['cattle', 'Julesburg cattle', -102.26, 40.99, 2, 4, 3],
+  ['timber', 'Tie contract: Laramie camps', -105.45, 41.35, 2, 4, 3], ['timber', 'Tie contract: Stanislaus woods', -120.3, 38.1, 2, 4, 3], ['timber', 'Lumber for Denver', -105.3, 39.95, 2, 4, 3],
+  ['mail', 'U.S. Mail: Denver', -104.99, 39.74, 1, 99, 2], ['mail', 'U.S. Mail: Salt Lake City', -111.89, 40.76, 2, 99, 3], ['mail', 'U.S. Mail: Boise', -116.2, 43.62, 1, 99, 2], ['mail', 'U.S. Mail: Fort Kearny', -98.98, 40.64, 1, 99, 2],
+  ['pass', 'Emigrant trains to Salt Lake', -111.97, 41.22, 2, 5, 3], ['pass', 'Excursions to the Rockies', -105.22, 39.76, 2, 4, 3], ['pass', 'Settlers for the Kansas lands', -96.83, 39.03, 2, 4, 3], ['pass', 'Excursions to Yo Semite', -119.9, 37.85, 2, 4, 3]
+];
+const contracts = CONTRACTS.map(([kind, name, lo, la, pay, rounds, fee]) => { const H = nearest(lo, la, landOk); return { kind, name, hex: H.r * COLS + H.c, pay, rounds, fee }; });
+
 // ================= labels for the 3D map =================
 const LABELS = [
   ['Great Plains', -100.5, 40.5, 'region'], ['Nebraska Sandhills', -100.9, 42.15, 'region'], ['Badlands', -102.3, 43.75, 'region'], ['Black Hills', -103.6, 44.05, 'range'],
@@ -469,6 +538,7 @@ const out = {
   terrainKeys: Object.keys(T), hex: hexOut, passes, rivers, lakes, cities, sites, starts, goal: [...goal].sort((a, b) => a - b), townNames,
   nations: NATIONS.map(n => ({ k: n.k, name: n.name, inf: n.inf, mood: n.mood, col: n.col, lodge: n.lodge, leader: n.leader, goal: n.goal, c: P(n.land[0][0], n.land[0][1]).map(v => +v.toFixed(1)) })),
   labels: LABELS.concat(riverLabels).map(l => ({ n: l.n, k: l.k, xy: l.xy.map(v => +v.toFixed(1)) })),
+  feat, region, contracts,
   fine: { s: +FS.toFixed(4), w: FW, h: FH, hgt: enc(FHGT), wat: enc(FWAT) }
 };
 if (process.argv[2] === 'stats') {

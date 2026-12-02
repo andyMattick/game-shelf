@@ -115,6 +115,25 @@ Shelf conventions as always:
 - **A line that can't move is not kept alive for ever:** receivership (6 paydays stuck at the credit limit) and, when
   one side has gone bankrupt, the derelict-track race (below) keep a 4-player game from stalling.
 
+## v2: route choices, the land, money, a walkthrough (Andy, Dec 1, 2026)
+
+Andy played it: "The path is very linear. They are telling me which tile to survey, I do, and they all look the same. I
+was hoping for more choices and more variety in the terrain. I am also not sure how to make more money. I think we need a
+walkthrough on this too."
+
+**Why it felt linear.** (1) The map lit one gold "suggested route": the Engineer bot's cheapest path, recomputed every
+hex, and the Build tab offered Survey or Build on its first hex only, so every turn was "do the lit hex". (2) A survey
+staked one hex and revealed nothing (the terrain was all public), so surveying was a chore, not a decision. (3) Big
+zones cost the same: every tallgrass, shortgrass or sagebrush hex was G2 and a track kit, so alternatives differed by a
+river or two and the planner always found one obvious line. (4) The money (bonds, traffic, towns) was all there but only
+as a payday total, with the levers spread over four tabs.
+
+**What changed** (the numbers are in the Build spec below): 2 to 4 route choices for each stretch, compared side by
+side and committed to in secret; scouting that finds what the maps don't show; grade, regions and about 150 features
+that change what a hex costs and gives; hidden features per game; contracts, town lots and a money panel with a payday
+forecast; the suggestion is optional advice, off by default; a guided tour and a 💡 advice line; How to play rewritten
+in the tour's order.
+
 ## Build spec (Dec 1, 2026): what is built, with the numbers
 
 Every number here is in `engine.js` and was tuned with the all-bot sims (`tests/sim.js`); the balance section of
@@ -161,7 +180,7 @@ The frontier doctors are our own (Dr. Clara Whitcomb, Dr. Ezra Hale, Dr. Ruth As
 | **+ woods** | G+1 (not in mountains) | | | clearing gives +1 timber |
 
 Desert water needs double in summer. In a 2-player game every bond is **$1k higher** (the single line has to build
-twice as far), and the Omaha line starts with **$10k more** (its road to the coast is longer).
+twice as far), and the Omaha line starts with **$5k more** (its road to the coast is longer; $10k before v2).
 
 - **Winter** (every 4th round): high country (mountains, passes, canyons, peaks and anything above 1,900 m) works at
   **half pace**; everywhere else work is x0.75. Blizzards: 35% for a railhead in high country or north of 41 N: food
@@ -194,11 +213,16 @@ twice as far), and the Omaha line starts with **$10k more** (its road to the coa
   or the line (2 players) with the cheapest remaining build cost wins the race.
 - **Length presets**: rounds are seasons, starting Spring 1864.
 
-| preset | 2 players | 4 players | start cash (east; west x1.3) | start crews |
+| preset | 2 players | 4 players | start cash, east (west x1.3) | start crews |
 |---|---|---|---|---|
-| short | 24 rounds | 16 rounds | $84k | 5 graders, 5 layers |
-| standard | 36 rounds | 24 rounds | $72k | 4 graders, 4 layers |
-| long | 44 rounds | 30 rounds | $72k | 4 graders, 4 layers |
+| short | 24 rounds | 16 rounds | $84k (2 players), $71k (4) | 5 graders, 5 layers |
+| standard | 36 rounds | 24 rounds | $72k (2 players), $59k (4) | 4 graders, 4 layers |
+| long | 44 rounds | 30 rounds | $72k (2 players), $59k (4) | 4 graders, 4 layers |
+
+v2 lowered the four-line start cash by $13k (`START_ADJ`) because contracts, lots, the land's resources and the bots'
+route choices put more money in reach; in a 4-player game the Stockton line starts with $12k more (`STOCKTON4`: its way
+over the southern Sierra into empty Nevada is the poorest); in a 2-player game the Omaha line's head start is now $5k
+(`OMAHA2`, was $10k).
 
 ### A turn
 Turns go in order; the first player rotates each round. On your turn:
@@ -360,12 +384,102 @@ A raid hits the railhead stock (a third burned), the camp (morale -8, a gang los
 train (half the next delivery late). The nations are shown with respect: their own names, leaders and goals, their
 land on the map, and dealings in their terms.
 
+### v2: the land
+- **Grade** (from the relief inside the hex): open ground (plains, shortgrass, sandhills, valley, marsh, badlands, basin,
+  alkali, salt) is **flat** (under 120 m of relief), **rolling** (120-220 m: grading +1) or **broken** (220 m+: grading
+  +2); hills and the high country keep their own costs. A canyon on a river or great river is a **gorge**: bridge work +1,
+  1 more timber.
+- **Water:** a river in the desert or a spring within 1 hex: no water hauled; a fresh **lake shore** (Tahoe, Utah Lake,
+  Pyramid, Bear, Klamath and others; not the Great Salt Lake or Mono): 1 less water.
+- **Regions** (`MAP.region`): **the Plains** (east of 104.85 W, below 1,900 m): timber costs $1k more a load while your
+  railhead is there; prairie fires in summer (8%: a third of the timber and ties burn). **The Rockies** (to 111.45 W, with
+  the Wyoming basins and Denver): rockslides in spring on a high-country job (8%: grading +2). **The Great Basin** (to
+  119.85 W): dust storms in summer (12%: half the water). **The Sierra** (west of that, above 650 m or rough): timber $1k
+  less (never under $1k), blizzards 50% instead of 35%. **California** (the valleys): plain.
+- **Spring floods** (every spring payday, at most one a line): a washout channel under your track 35%, any other river or
+  great-river bridge 5%: repairs $4k (washout) or $2k, morale -2.
+- **Visible features** (`MAP.feat`, 113 placed at real places plus 37 lake shores). Linked = your track on the hex or
+  next to it; "near" = your railhead within 6 hexes (the camp lives off the land near it, at most one of each kind):
+
+| feature | what it does |
+|---|---|
+| ⚫ coal seam (13) | +1 coal a turn, linked and near |
+| 🌲 timber stand (15) | the hex needs 1 less timber; +1 timber and +1 ties a turn, linked and near |
+| 💧 spring (14) | the hex and its neighbours need no water; +1 water a turn, linked and near |
+| 🐝 Mormon settlement (8) | +2 food a turn, linked and near |
+| ♨️ hot springs (5) | morale +2 a payday while your railhead is within 2 |
+| ⛪ mission (4) | morale +1 a round once linked (2 at most) |
+| 🏰 army post (12) | raids on a railhead within 2 hexes: 10 points less likely |
+| 🏪 trading post (6) | trade with a nation from within 2 hexes without giving food |
+| 🧱 quarry (8) | a bridge within 3 hexes needs 1 less timber |
+| 🗿 landmark (10) | +$1k traffic a round once linked (3 at most) |
+| ⚒️ mining camp (12), 🐂 cattle pens (6) | where the ore and cattle contracts are |
+| 🏞️ lake shore (37) | 1 less water |
+
+- **Hidden features** (`st.hidden`, from a hash of the seed, so the dice are untouched): 5 **gold strikes** (hills,
+  mountains, canyons and passes in the Rockies, Basin and Sierra), 10 **easy grades** (grading -2, blasting -1, 1 less
+  powder), 14 **quicksand** beds (river bottoms, marsh, sandhills: grading +2, 1 more ties), 12 **washout** channels (on
+  rivers: bridge work +2, 1 more timber, the spring-flood risk). A survey stake reveals the hex and its neighbours to the
+  surveyor, a scouting trip 2 hexes round a point, laying track on a hex makes it public, and a gold strike becomes
+  public (and pays) when anyone's track reaches it: **+$3k traffic a round** to each line linked to it. A seat's view
+  holds only the hidden features it found.
+- **Historical town sites** (the 176 names): a town founded on one starts at level 2.
+
+### v2: route choices and scouting
+- **Route options** (`ET.routeOptions(view, seat)`, pure, fog-honest): from the railhead (or the job in hand) toward the
+  Pacific, or in a 4-player game toward **each** line from the other coast. Candidates: the cheapest, the fastest (least
+  work), the richest (cities, contracts and features on the way) and the one round the nations, for each target, and
+  paths through waypoints (passes, cities, contract places, features, known gold, and compass points 7 and 10 hexes out).
+  Kept: up to 4 whose first 12 hexes share at most 40% (60% if fewer than 3 qualify) and cost at most 1.5x the cheapest
+  to the goal. Each is summed up: hexes, dollars at today's prices (wages per work point $0.5k, bridges and blasting $1k,
+  west blasters $0.5k, the stock with haul and region, nation fees), rounds with your crews (at least one gang of each),
+  bridges, tunnels, cuts, high country, nations and how you stand with them, resources, cities and contracts on the way,
+  town sites, hazards, bonds earned, how many hexes are unscouted, and hexes and dollars left to the goal after it; named
+  after its pass, city, river, landmark, nation or ground, and tagged (cheapest a hex, cheapest to the goal, shortest,
+  fastest, most income, fewest risks).
+- **Scout** (`{t:'scout', hex}`): 2 survey points, a point within 10 hexes of your railhead (or 4 of your stakes): maps 2
+  hexes round it (19 hexes), finding hidden features and hidden coal and iron. Secret.
+- **Commit** (`{t:'plan', hexes, name, stake}`): free; the route must start beside your track and be a line of
+  neighbouring hexes; it is secret (others see `plan: null`); `stake` stakes its first hexes as far as the survey
+  points go (the stakes are public, so decoys and land fake-outs still work).
+- **The suggestion** (the Engineer's line) is advice only, off unless turned on (☰ or the Build tab).
+
+### v2: money
+- **Contracts** (`MAP.contracts`, 24): the first line whose track reaches the place signs (its fee now) and is paid every
+  payday: ore (Black Hawk $3k x4 for $6k, Comstock $3k x4 for $6k, Reese River, South Pass, Bingham, Copperopolis, Grass
+  Valley, Idaho City, Aurora $2k-3k x4-5), cattle (Abilene, Ogallala $2k x5; Ellsworth, Julesburg $2k x4), ties and
+  lumber (Laramie, Stanislaus, Denver $2k x4), U.S. Mail (Salt Lake City $2k, Denver, Boise, Fort Kearny $1k, for good),
+  passengers (Salt Lake emigrants $2k x5, excursions to the Rockies and Yo Semite, Kansas settlers $2k x4). A bankrupt
+  line's contracts go back on offer.
+- **Town lots** (`{t:'lots', town}`): once a round a town: its level in $k, +$1k while it booms; it does not grow at that
+  payday.
+- **The money panel:** the payday at the end of this round (what you need against what you'll have: cash, income by
+  source, bonds if the inspector is coming; wages, interest, upkeep, annuities, cavalry, food the commissary will buy),
+  the payday after, credit left, last payday's breakdown, and every way to raise money now with its gain and its cost
+  (`ET.forecast`, `ET.incomeBreak`, `ET.moneyWays`).
+
+### v2: help
+- **The 💡 advice line** (`help.js`, from the seat's view): town card, payday short (and the best way out), scout, choose
+  a route, work the job, survey, deal with a nation, missing stock, build, sign a contract, call the inspector, low
+  morale, a first town, fuel, end turn. Off from ☰.
+- **The guided tour**: ten coach cards on the real board (railhead, supplies, crews and morale, routes, laying track,
+  payday, money, towns, nations, the race), each lighting its control and opening its tab; on the first game, skippable,
+  again from ☰ and How to play.
+
 ### Bots
 Six hidden personalities, revealed on the end sheet ("Who you fought"): **the Plunger** (land, skimming, decoy
 surveys), **the Engineer** (the straightest, fastest line), **the Banker** (careful money, buys the likely winners'
 shares), **the Town Builder** (towns and hubs), **the Diplomat** (treaties, trade, the doctor) and **the Hardcase**
 (forces through, cavalry, guards). Bots see only `ET.view(state, seat)`: never another player's land, hidden finds,
-the deck order or the dice. They guess rivals' routes from public surveys, and can be faked out by decoys. Their
+the deck order or the dice. They guess rivals' routes from public surveys, and can be faked out by decoys.
+**v2:** a bot picks one of the route options and commits to its first 6 hexes, choosing again when fewer than 3 are left
+(so it keeps re-aiming as the lines close in): the whole cost to the goal (10% off toward its partner line, E1 with W1
+and E2 with W2), plus its taste: rounds (the Engineer and the Hardcase are
+in a hurry), income on the way (the Town Builder most), contracts and town sites (the Town Builder), resources, nations
+(the Diplomat pays passage gladly, the Hardcase forces, the others shun forcing), high country, hazards, and its own land
+(the Plunger). The Engineer, the Banker and the Plunger scout first when they have survey points to spare (6 or more);
+the Plunger stakes the first hexes of a route it is not taking. Bots sign contracts worth more than twice their fee,
+sell town lots when payday is at risk, and hire a bridge gang or blasters for a job that turns out to need one. Their
 "dice" are a hash of what they can see, so a bot's move is the same on every screen.
 
 ### Online, saving, watching

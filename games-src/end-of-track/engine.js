@@ -27,6 +27,68 @@
   // nation lands, as sets of hex ids, and the hexes next to them
   const NAT_HEX = NAT.map(() => []); for (let i = 0; i < NH; i++) if (H_N[i]) NAT_HEX[H_N[i] - 1].push(i);
   const NEAR_NAT = NAT.map((_, k) => { const s = new Uint8Array(NH); for (const i of NAT_HEX[k]) { s[i] = 1; for (const j of NBR[i]) s[j] = 1; } return s; });
+  const within = (i, r) => { const out = [i]; let edge = [i]; const seen = new Set(out); for (let k = 0; k < r; k++) { const nx = []; for (const a of edge) for (const b of NBR[a]) if (!seen.has(b)) { seen.add(b); out.push(b); nx.push(b); } edge = nx; } return out; };
+
+  // ---------- what the land holds: grade, ground, water, features, regions ----------
+  // grade from the relief inside the hex (MAP hex[6], tens of metres): open ground is flat, rolling or broken; hills and
+  // the high country have their own terrain
+  const H_REL = new Uint16Array(NH); MAP.hex.forEach((h, i) => { H_REL[i] = h[6] || 0; });
+  const GRADE_NAME = ['flat', 'rolling', 'broken', 'hills', 'mountain'];
+  const OPEN = { plains: 1, short: 1, sand: 1, valley: 1, marsh: 1, bad: 1, basin: 1, alkali: 1, salt: 1 };
+  // visible features (everyone's maps show them) and the regions
+  const FEAT = {}, FEAT_NAME = {}; (MAP.feat || []).forEach(([i, k, n]) => { FEAT[i] = k; FEAT_NAME[i] = n; });
+  const FEATS = {
+    coal: { ico: '⚫', name: 'coal seam', text: 'coal at the surface: +1 coal a turn while your track runs on or beside it and your railhead is within 6 hexes' },
+    timber: { ico: '🌲', name: 'timber stand', text: 'cut on the spot: the hex needs 1 less timber, and +1 timber and +1 ties a turn once your track reaches it (while your railhead is within 6 hexes)' },
+    spring: { ico: '💧', name: 'spring', text: 'good water: this hex and its neighbours need no water hauled in, and +1 water a turn once linked (while your railhead is within 6 hexes)' },
+    hot: { ico: '♨️', name: 'hot springs', text: 'the crews bathe: morale +2 at every payday while your railhead is within 2 hexes' },
+    fort: { ico: '🏰', name: 'army post', text: 'raids on a railhead within 2 hexes are 10 points less likely' },
+    post: { ico: '🏪', name: 'trading post', text: 'trade with the nations from within 2 hexes without giving food' },
+    mine: { ico: '⚒️', name: 'mining camp', text: 'ore to haul: look for a freight contract here' },
+    mormon: { ico: '🐝', name: 'Mormon settlement', text: 'farms that feed the camp: +2 food a turn once linked (while your railhead is within 6 hexes)' },
+    mission: { ico: '⛪', name: 'mission', text: 'morale +1 a round once your track reaches it' },
+    butte: { ico: '🗿', name: 'landmark', text: 'excursion parties ride out to see it: +$1k traffic a round once linked' },
+    quarry: { ico: '🧱', name: 'quarry', text: 'stone piers: bridges within 3 hexes need 1 less timber' },
+    cattle: { ico: '🐂', name: 'cattle pens', text: 'a trailhead for the cattle drives: look for a freight contract here' },
+    shore: { ico: '🏞️', name: 'lake shore', text: 'fresh water beside the grade: 1 less water to haul' },
+    // hidden: found only by your surveys and scouts
+    gold: { ico: '💰', name: 'gold strike', text: 'a strike nobody else knows of: a boomtown pays +$3k traffic a round to the first line to reach it', hidden: true },
+    quick: { ico: '🕳️', name: 'quicksand', text: 'a bottomless bed: grading +2, 1 more ties', hidden: true },
+    easy: { ico: '✨', name: 'easy grade', text: 'a better line through the hills than the maps show: grading -2, blasting -1, 1 less powder', hidden: true },
+    wash: { ico: '🌊', name: 'washout risk', text: 'a flash-flood channel: bridge work +2, 1 more timber, and spring floods can take the bridge out', hidden: true }
+  };
+  const HIDDEN_KINDS = ['gold', 'quick', 'easy', 'wash'];
+  const REG = new Uint8Array(NH); if (MAP.region) for (let i = 0; i < NH; i++) REG[i] = +MAP.region[i] || 0;
+  const REGION = {
+    1: { k: 'plains', name: 'the Plains', short: 'Plains', text: 'Fast and cheap to grade, but there is no timber: timber costs $1k more a load while your railhead is out here, so every bridge costs more. The plains nations raid lines that cross their buffalo range; prairie fires in summer.' },
+    2: { k: 'rockies', name: 'the Rockies', short: 'Rockies', text: 'Slow and costly: cuts, tunnels, and half pace in winter. But coal lies at the surface, and the government pays the big mountain bonds.' },
+    3: { k: 'basin', name: 'the Great Basin', short: 'Great Basin', text: 'Easy grades and no water: every hex needs water hauled in (double in summer), and summer dust storms foul the tanks. Springs, rivers and lake shores are worth a detour.' },
+    4: { k: 'sierra', name: 'the Sierra Nevada', short: 'Sierra', text: 'Granite, tunnels and deep snow (blizzards half again as likely), but timber is at hand: timber costs $1k less.' },
+    5: { k: 'valley', name: 'the California valleys', short: 'California', text: 'Flat farmland: fast and cheap, with timber from the hills.' }
+  };
+  const regionOf = i => REGION[REG[i]] || null;
+  const QUARRY_NEAR = new Uint8Array(NH); for (const i in FEAT) if (FEAT[i] === 'quarry') for (const j of within(+i, 3)) QUARRY_NEAR[j] = 1;
+  const SPRING_NEAR = new Uint8Array(NH); for (const i in FEAT) if (FEAT[i] === 'spring') for (const j of within(+i, 1)) SPRING_NEAR[j] = 1;
+  const TOWN_SITE = new Set(MAP.townNames.map(t => t[1]));
+  const CONTRACTS = MAP.contracts || [];
+  const CONTRACT_KIND = { ore: { ico: '⚒️', name: 'ore freight' }, cattle: { ico: '🐂', name: 'cattle freight' }, timber: { ico: '🪵', name: 'tie and lumber freight' }, mail: { ico: '✉️', name: 'U.S. Mail' }, pass: { ico: '🎟️', name: 'passenger trains' } };
+  const CONTRACT_AT = {}; CONTRACTS.forEach((c, k) => { CONTRACT_AT[c.hex] = k; });
+  // the hidden features of one game: a hash of the seed (it does not use the game's dice, so the dice stay as they were)
+  function genHidden(seed) {
+    const hs = (a, b) => { let h = (seed | 0) ^ 0x9e3779b9; h = Math.imul(h ^ a, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13) ^ b * 0x27d4eb2f, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const out = {}, taken = new Set(), busy = i => FEAT[i] || CITY_AT[i] != null || SITE_AT[i] != null || GOAL.has(i) || CONTRACT_AT[i] != null;
+    const pick = (kind, n, ok, gap) => {
+      const c = []; for (let i = 0; i < NH; i++) if (passable(i) && !busy(i) && ok(i)) c.push([hs(i, kind.charCodeAt(0)), i]);
+      c.sort((a, b) => a[0] - b[0]); const got = [];
+      for (const [, i] of c) { if (got.length >= n) break; if (taken.has(i) || got.some(j => dist(i, j) < gap)) continue; got.push(i); taken.add(i); out[i] = kind; }
+    };
+    pick('gold', 5, i => ['hills', 'mtn', 'canyon', 'pass'].includes(tkey(i)) && REG[i] >= 2 && REG[i] <= 4, 8);
+    pick('easy', 10, i => ['hills', 'mtn', 'pass', 'canyon'].includes(tkey(i)), 4);
+    pick('quick', 14, i => (H_R[i] && OPEN[tkey(i)]) || tkey(i) === 'marsh' || tkey(i) === 'sand', 4);
+    pick('wash', 12, i => H_R[i] > 0 && tkey(i) !== 'peaks', 4);
+    return out;
+  }
+  function gradeOf(i) { const k = TK[H_T[i]]; if (k === 'mtn' || k === 'pass' || k === 'peaks' || k === 'canyon') return 4; if (k === 'hills') return 3; if (!OPEN[k]) return 0; const r = H_REL[i]; return r >= 22 ? 2 : r >= 12 ? 1 : 0; }
 
   // ---------- tables ----------
   const GOODS = ['rails', 'ties', 'spikes', 'timber', 'powder', 'coal', 'water', 'food'];
@@ -77,9 +139,15 @@
   const CAL_AID = 4; // west lines: California's state and county aid, $4k at each payday through the first half of the game
   const FORECLOSE = 6;
   const BOND2 = 1; // two-player charter: the single line to the Pacific earns $1k more a hex in bonds (it builds twice as far) // paydays at the credit limit with no new track before the bondholders foreclose
-  const OMAHA2 = 10; // two players: the Omaha line's road to the coast is longer, so it starts with $10k more
+  const OMAHA2 = 5; // two players: the Omaha line's road to the coast is longer, so it starts with $5k more (v2: was $10k)
+  const STOCKTON4 = 12; // four players: the Stockton line's way over the southern Sierra into empty Nevada is the poorest, so it starts with $12k more
   const COMPLETE = 30; // the government's completion money to each line that finishes (spike or Pacific)
+  const FEAT_REACH = 6; // features feed the camp while the railhead is within this many hexes
+  const SCOUT_SP = 2, SCOUT_RANGE = 10, SCOUT_R = 2; // a scouting trip: survey points, how far ahead, the radius it maps
   const GENERIC_TOWNS = ['Antelope Springs', 'Sage Flat', 'Lone Tree', 'Cottonwood', 'Willow Creek', 'Red Butte', 'Granite Siding', 'Coyote Wells', 'Cedar Bluff', 'Pine Grove', 'Alkali Station', 'Buffalo Wallow', 'Elk Horn', 'Rattlesnake Siding', 'Bitter Creek', 'Big Sandy', 'Dry Fork', 'Juniper', 'Rock Creek', 'Separation', 'Wolf Point', 'Hat Creek', 'Clear Creek', 'Point Lookout'];
+  // v2 (Dec 1, 2026): contracts, town lots, the land's resources and the bots' route choices put more money in reach, so
+  // the four-line game starts leaner to keep the razor's edge (set from the sims): $13k less a line
+  const START_ADJ = { 2: 0, 4: -13 };
   const LENGTH = { short: { 2: 24, 4: 16, cash: 84, crew: 1.25 }, standard: { 2: 36, 4: 24, cash: 72, crew: 1 }, long: { 2: 44, 4: 30, cash: 72, crew: 1 } };
 
   // ---------- RNG (mulberry32), stored in state ----------
@@ -95,9 +163,9 @@
   const highCountry = i => { const k = tkey(i); return k === 'mtn' || k === 'pass' || k === 'peaks' || k === 'canyon' || H_E[i] >= 1900; };
   const passable = i => H_T[i] > T.lake;
   const desert = i => { const k = tkey(i); return k === 'alkali' || k === 'salt' || k === 'basin'; };
-  /* what one hex of track takes: work points and stock */
-  function req(i, season) {
-    const k = tkey(i), o = { G: 0, L: 2, B: 0, X: 0, stock: { rails: 2, ties: 2, spikes: 1, timber: 0, powder: 0, water: 0 }, bond: BOND[k] || 0, k, parts: [] };
+  /* what one hex of track takes: work points and stock. hid: the hex's hidden feature, if the caller knows it */
+  function req(i, season, hid) {
+    const k = tkey(i), o = { G: 0, L: 2, B: 0, X: 0, stock: { rails: 2, ties: 2, spikes: 1, timber: 0, powder: 0, water: 0 }, bond: BOND[k] || 0, k, parts: [], notes: [] };
     const s = o.stock;
     switch (k) {
       case 'plains': case 'short': case 'valley': o.G = 2; break;
@@ -118,10 +186,30 @@
     if (rv === 1) { o.B += 1; s.timber += 1; o.parts.push('bridge'); }
     if (rv === 2) { o.B += 3; s.timber += 3; s.rails += 1; o.parts.push('bridge'); o.bond += 3; }
     if (rv === 3) { o.B += 5; s.timber += 4; s.rails += 3; o.parts.push('bridge'); o.bond += 3; }
+    // the grade of open ground: rolling and broken country take more grading
+    const gr = gradeOf(i); if (gr === 1) { o.G += 1; o.notes.push('rolling ground: grading +1'); } else if (gr === 2) { o.G += 2; o.notes.push('broken ground: grading +2'); }
+    if (k === 'canyon' && rv >= 2) { o.B += 1; s.timber += 1; o.notes.push('a gorge: bridge work +1, 1 more timber'); }
+    // what the land gives back
+    const f = FEAT[i];
+    if (f === 'timber' && s.timber) { s.timber -= 1; o.notes.push('timber stand: 1 less timber'); }
+    if (s.water && (SPRING_NEAR[i] || (rv && desert(i)))) { s.water = 0; o.notes.push(rv ? 'river water: none hauled' : 'a spring: no water hauled'); }
+    if (s.water && f === 'shore') { s.water -= 1; o.notes.push('lake shore: 1 less water'); }
+    if (o.B && s.timber && QUARRY_NEAR[i]) { s.timber -= 1; o.notes.push('stone from the quarry: 1 less timber'); }
+    if (hid === 'quick') { o.G += 2; s.ties += 1; o.notes.push('quicksand: grading +2, 1 more ties'); }
+    if (hid === 'easy') { o.G = Math.max(1, o.G - 2); if (o.X) o.X -= 1; if (s.powder) s.powder -= 1; o.notes.push('an easy grade: grading -2, blasting -1, 1 less powder'); }
+    if (hid === 'wash') { o.B += 2; s.timber += 1; if (!o.parts.includes('bridge')) o.parts.push('bridge'); o.notes.push('washout risk: bridge work +2, 1 more timber'); }
+    o.hid = hid || null; o.grade = gr; o.feat = f || null;
     if (season === 1) s.water *= 2;
     o.tunnel = o.parts.includes('tunnel');
     return o;
   }
+  // the hidden feature of a hex as this state knows it: the whole truth in the engine's state (pid null), only what
+  // the seat has found in its view (the view holds nothing else), or only what pid found in a full state
+  function hiddenAt(st, i, pid) {
+    const h = st && st.hidden && st.hidden[i]; if (!h) return null; if (pid == null) return h;
+    if (st.pub && st.pub.includes(i)) return h; return st.scouted && st.scouted[pid] && st.scouted[pid].includes(i) ? h : null;
+  }
+  const reqAt = (st, i, season, pid) => req(i, season, hiddenAt(st, i, pid));
   const reqCost = (o, dir) => { if (!o) return 999; let c = (o.G + o.L) * 2 + (o.B + o.X) * 3; for (const g in o.stock) c += o.stock[g] * (PRICE[dir][g] || 1); return c; };
 
   // ---------- the cards of the town deck ----------
@@ -196,7 +284,9 @@
   // depot town of your own)
   function haulDist(st, p) { let d = dist(p.terminal, p.head); for (const t of st.towns) if (t.owner === p.id && !t.dead && t.inv.depot) d = Math.min(d, dist(t.hex, p.head)); return d; }
   function haulExtra(st, p) { return Math.floor(haulDist(st, p) / 16); }
-  function price(st, pid, g, rush) { const p = st.players[pid]; let c = PRICE[p.dir][g] + (g === 'coal' || g === 'water' ? 0 : haulExtra(st, p)); if (rush) c = Math.ceil(c * 1.5); return c; }
+  // the region's price: no timber on the Plains (timber +1), timber at hand in the Sierra (timber -1)
+  function regionPrice(p, g) { const r = REG[p.head]; if (r === 1 && g === 'timber') return 1; if (r === 4 && g === 'timber') return -1; return 0; }
+  function price(st, pid, g, rush) { const p = st.players[pid]; let c = Math.max(1, PRICE[p.dir][g] + regionPrice(p, g)) + (g === 'coal' || g === 'water' ? 0 : haulExtra(st, p)); if (rush) c = Math.ceil(c * 1.5); return c; }
   // surplus stock sells back to the yards at half the base price (no haul), rounded down on the whole lot
   function bondOf(st, i) { const R = req(i, 0); return R ? R.bond + (st.opts.n === 2 ? BOND2 : 0) : 0; }
   function sellValue(st, pid, goods) { let c = 0; for (const g of GOODS) c += (goods[g] || 0) * PRICE[st.players[pid].dir][g]; return Math.floor(c / 2); }
@@ -224,6 +314,21 @@
   }
   const linkedCities = (st, pid) => MAP.cities.map((c, k) => k).filter(k => touchesOwn(st, pid, MAP.cities[k].hex));
   const trafficOf = (st, pid) => linkedCities(st, pid).reduce((t, k) => t + MAP.cities[k].traffic, 0);
+  // features your track runs on or beside
+  const FEAT_HEXES = Object.keys(FEAT).map(Number);
+  const linkedFeats = (st, pid, code) => FEAT_HEXES.filter(i => FEAT[i] === code && touchesOwn(st, pid, i));
+  // gold strikes your track has reached (they are public once anyone's track reaches them)
+  const linkedGold = (st, pid) => Object.keys(st.hidden || {}).map(Number).filter(i => st.hidden[i] === 'gold' && (st.pub || []).includes(i) && touchesOwn(st, pid, i));
+  const sightsOf = (st, pid) => Math.min(3, linkedFeats(st, pid, 'butte').length);
+  const goldOf = (st, pid) => 3 * linkedGold(st, pid).length;
+  const contractsOf = (st, pid) => (st.contracts || []).map((c, k) => [c, k]).filter(([c]) => c.owner === pid && c.left > 0);
+  const contractPay = (st, pid) => contractsOf(st, pid).reduce((t, [, k]) => t + CONTRACTS[k].pay, 0);
+  // contracts this line could sign now: unclaimed, and its track reaches the place
+  const contractsOpen = (st, pid) => (st.contracts || []).map((c, k) => k).filter(k => st.contracts[k].owner < 0 && touchesOwn(st, pid, CONTRACTS[k].hex));
+  // goods your linked features add to each turn's delivery
+  // (the camp lives off the land near it: features within 6 hexes of the railhead, at most one of each kind)
+  function featGoods(st, pid) { const o = {}, h = st.players[pid].head, near = code => linkedFeats(st, pid, code).some(i => dist(i, h) <= FEAT_REACH), add = (g, n) => { if (n > 0) o[g] = (o[g] || 0) + n; }; if (near('coal')) add('coal', 1); if (near('timber')) { add('timber', 1); add('ties', 1); } if (near('spring')) add('water', 1); if (near('mormon')) add('food', 2); return o; }
+  const nearFeat = (code, h, d) => FEAT_HEXES.some(i => FEAT[i] === code && dist(i, h) <= d);
   const linkedSite = (st, pid, s) => touchesOwn(st, pid, MAP.sites[s].hex);
   const siteVisible = (st, pid, s) => !MAP.sites[s].hidden || st.sites[s].built || (pid != null && st.found[pid] && st.found[pid].includes(s));
   // what a player is due at the next payday (shown on the HUD): interest, wages, upkeep, annuities, cavalry
@@ -234,7 +339,18 @@
     const it = Math.ceil(p.loans / 2); return { interest: it, wages: wagesOf(p), upkeep: up, annuity: ann, cavalry: p.cavalry ? 4 : 0, total: it + wagesOf(p) + up + ann + (p.cavalry ? 4 : 0) };
   }
   const aidOf = (st, p) => (p.dir === 'W' && st.round <= Math.ceil(st.opts.rounds / 2) ? CAL_AID : 0);
-  function incomeEst(st, pid) { let v = trafficOf(st, pid) + aidOf(st, st.players[pid]); for (const t of myTowns(st, pid)) v += townIncome(st, t); return v; }
+  function incomeEst(st, pid) { let v = trafficOf(st, pid) + aidOf(st, st.players[pid]) + sightsOf(st, pid) + goldOf(st, pid) + contractPay(st, pid); for (const t of myTowns(st, pid)) v += townIncome(st, t); return v; }
+  // the income at the next payday, source by source (what the money panel shows)
+  function incomeBreak(st, pid) {
+    const p = st.players[pid], o = [], add = (k, label, v, ico) => { if (v) o.push({ k, label, v, ico }); };
+    for (const k of linkedCities(st, pid)) add('traffic', `Traffic: ${MAP.cities[k].name}`, MAP.cities[k].traffic, '🚉');
+    for (const t of myTowns(st, pid)) add('towns', `Town: ${t.name}${t.hub ? ' (hub)' : ''}`, townIncome(st, t), '🏘️');
+    for (const [, k] of contractsOf(st, pid)) add('contracts', `${CONTRACT_KIND[CONTRACTS[k].kind].name}: ${CONTRACTS[k].name}${st.contracts[k].left < 90 ? ` (${st.contracts[k].left} left)` : ''}`, CONTRACTS[k].pay, CONTRACT_KIND[CONTRACTS[k].kind].ico);
+    add('gold', 'Gold strike boomtowns', goldOf(st, pid), '💰');
+    add('sights', 'Excursions to the landmarks', sightsOf(st, pid), '🗿');
+    add('aid', 'California aid', aidOf(st, p), '🏛️');
+    return o;
+  }
   // ---------- wealth ----------
   function wealth(st, pid, final) {
     const p = st.players[pid]; if (p.out) return { total: 0, cash: 0, debt: 0, bonds: 0, land: 0, towns: 0, facil: 0, grant: 0, shares: 0 };
@@ -269,12 +385,16 @@
       return {
         id: i, name: src.name || LI.name, bot: !!src.bot, cid: src.cid || null, persona: src.bot ? (src.persona || pers[i % pers.length]) : null,
         line: ln, lname: LI.name, short: LI.short, dir: LI.dir, color: LI.color, from: LI.from, terminal: start, head: start, len: 0, trackN: 1,
-        cash: (LI.dir === 'W' ? Math.round(L.cash * 1.3) : L.cash) + (n === 2 && ln === 'E1' ? OMAHA2 : 0), loans: 0, bonds: 0, grant: 0, morale: 60, pay: 1, crew, doctor: false, doctorName: DOCTORS[i], cavalry: false,
+        cash: (LI.dir === 'W' ? Math.round((L.cash + START_ADJ[n]) * 1.3) : L.cash + START_ADJ[n]) + (n === 2 && ln === 'E1' ? OMAHA2 : 0) + (n === 4 && ln === 'W2' ? STOCKTON4 : 0), loans: 0, bonds: 0, grant: 0, morale: 60, pay: 1, crew, doctor: false, doctorName: DOCTORS[i], cavalry: false,
         stock: { rails: 6, ties: 6, spikes: 3, timber: 4, powder: 2, coal: 2, water: 2, food: 14 }, orders: {}, uninsp: [], inspector: false,
         scandal: 0, scandalHit: 0, missed: 0, strike: 0, hungry: 0, news: [], sh: lines.map((_, j) => (j === i ? 6 : 0)), out: false, job: null, near: 0, stats: { built: 0, raids: 0, missed: 0, near: 0, towns: 0, land: 0, skim: 0, forced: 0 }
       };
     });
     for (const p of st.players) { st.track[p.terminal] = p.id + 1; st.trackLog.push([p.terminal, p.id, 'start', -1]); st.survey[p.id].push(p.terminal); }
+    // what the land hides this game (found by surveys and scouts), who has looked where, the contracts
+    st.hidden = genHidden(st.seed); st.pub = []; st.scouted = lines.map(() => []);
+    for (const p of st.players) { st.scouted[p.id] = within(p.terminal, 1); p.plan = null; p.lastPay = null; }
+    st.contracts = CONTRACTS.map(() => ({ owner: -1, left: 0 }));
     st.deck = shuffle(st, DECK.slice()); st.discard = []; st.card = null;
     st.order = st.players.map(p => p.id);
     st.stats = { leadChanges: 0, leader: -1, raids: 0, bankrupt: 0, missed: 0, near: 0, connected: null, minCash: st.players.map(() => 999), lowMoments: 0 };
@@ -311,6 +431,7 @@
       if (F.uses) { if (p.stock.coal < F.uses.coal) return; p.stock.coal -= F.uses.coal; }
       for (const g in F.out) { p.stock[g] += F.out[g]; made[g] = (made[g] || 0) + F.out[g]; }
     });
+    { const fg = featGoods(st, pid); for (const g in fg) { p.stock[g] += fg[g]; made[g] = (made[g] || 0) + fg[g]; } }
     for (const g in made) got[g] = (got[g] || 0) + made[g];
     if (Object.keys(got).some(g => got[g])) fx(st, 'deliver', { pid, got, made, short });
     // work points
@@ -350,6 +471,8 @@
     MAP.sites.forEach((s, k) => { if (siteVisible(st, pid, k)) out.push({ t: 'facility', site: k }); });
     NAT.forEach((nn, k) => { out.push({ t: 'treaty', nat: k }, { t: 'passage', nat: k }, { t: 'trade', nat: k }, { t: 'visit', nat: k }); });
     for (const L of st.land[pid]) out.push({ t: 'sellLand', hex: L.hex });
+    for (const k of contractsOpen(st, pid)) out.push({ t: 'contract', k });
+    st.towns.forEach((t, k) => { if (t.owner === pid && !t.dead) out.push({ t: 'lots', town: k }); });
     return out.filter(a => !check(st, pid, a));
   }
   function canTown(st, pid, i) {
@@ -401,7 +524,7 @@
         const i = a.hex; if (!int(i) || i >= NH) return 'No such hex.';
         if (p.job && p.job.hex !== i) return 'Finish the hex your crews are working first.';
         if (p.job) { const can = jobCanWork(st, p); if (!can) return p.snow && highCountry(i) ? 'Snowbound: in a blizzard only tunnel blasting goes on in the high country.' : 'Your crews have no work left this round for what this hex still needs.'; return null; }
-        if (st.track[i]) return 'There is track there already.'; if (!passable(i)) return "Track can't cross open water."; const R = req(i, season(st)); if (!R) return "Track can't go there.";
+        if (st.track[i]) return 'There is track there already.'; if (!passable(i)) return "Track can't cross open water."; const R = reqAt(st, i, season(st)); if (!R) return "Track can't go there.";
         if (!NBR[i].some(j => st.track[j] === pid + 1)) return 'New track joins your own track.';
         if (!surveyedBy(st, pid, i)) return 'Survey the hex first.';
         const miss = missingFor(st, pid, R), mc = orderCost(st, pid, miss, true);
@@ -410,6 +533,23 @@
         return null;
       }
       case 'town': { const e = canTown(st, pid, a.hex); if (e) return e; if (p.cash < 6) return 'A town costs $6k.'; return null; }
+      case 'scout': {
+        const i = a.hex; if (!int(i) || i >= NH || !passable(i)) return 'Scout where?'; if (!p.crew.s) return 'Hire a survey party first.';
+        if (st.turn.sp < SCOUT_SP) return `A scouting trip takes ${SCOUT_SP} survey points; ${st.turn.sp} left this round.`;
+        if (dist(i, p.job ? p.job.hex : p.head) > SCOUT_RANGE && !st.survey[pid].some(h => !st.track[h] && dist(h, i) <= 4)) return `Scouts ride at most ${SCOUT_RANGE} hexes ahead of your railhead (or 4 past your stakes).`;
+        return null;
+      }
+      case 'plan': {
+        if (!Array.isArray(a.hexes) || !a.hexes.length || a.hexes.length > 40) return 'Plan which way?';
+        let prev = null; for (const h of a.hexes) { if (!int(h) || h >= NH || !passable(h)) return 'That route crosses water.'; if (st.track[h] && !(p.job && p.job.hex === h)) return 'Track is already there.'; if (prev != null && !NBR[prev].includes(h)) return 'A route is a line of neighbouring hexes.'; prev = h; }
+        const h0 = a.hexes[0]; if (!(NBR[h0].some(j => st.track[j] === pid + 1) || (p.job && (p.job.hex === h0 || NBR[p.job.hex].includes(h0))))) return 'A route starts beside your track.';
+        return null;
+      }
+      case 'contract': {
+        const c = st.contracts && st.contracts[a.k], C = CONTRACTS[a.k]; if (!c || !C) return 'No such contract.'; if (c.owner >= 0) return c.owner === pid ? 'Already yours.' : 'Another line signed it first.';
+        if (!touchesOwn(st, pid, C.hex)) return `Your track has to reach ${C.name.replace(/^.*: /, '')} first.`; if (p.cash < C.fee) return `Signing costs $${C.fee}k (cars and pens).`; return null;
+      }
+      case 'lots': { const t = st.towns[a.town]; if (!t || t.dead || t.owner !== pid) return 'Not your town.'; if (t.lots === st.round) return 'The lots in this town were sold this round.'; if (t.level < 1) return 'Nobody is buying.'; return null; }
       case 'invest': { const t = st.towns[a.town]; if (!t || t.dead || t.owner !== pid) return 'Not your town.'; const I = INVEST[a.kind]; if (!I) return 'Unknown building.'; if (t.inv[a.kind]) return 'Already built.'; if (p.cash < I.cost) return `It costs $${I.cost}k.`; return null; }
       case 'facility': {
         const s = st.sites[a.site], S = MAP.sites[a.site]; if (!s) return 'No such site.'; if (!siteVisible(st, pid, a.site)) return 'No such site.';
@@ -436,7 +576,7 @@
         const N = st.nations[a.nat], nn = NAT[a.nat]; if (!N) return 'No such nation.';
         if (a.t === 'treaty') { if (N.treaty[pid]) return 'You have a treaty.'; if (N.mood[pid] < 0) return `The ${nn.name} won't sign while their mood toward you is ${N.mood[pid]}. Trade or pay first.`; if (p.cash < 3 * N.inf) return `The gifts cost $${3 * N.inf}k.`; return null; }
         if (a.t === 'passage') { if (N.treaty[pid] || N.passage[pid]) return 'You already have the right to cross.'; if (N.mood[pid] < -3) return `The ${nn.name} refuse: their mood toward you is ${N.mood[pid]}.`; return null; }
-        if (a.t === 'trade') { if (st.turn.traded.includes(a.nat)) return 'Once a turn.'; if (p.stock.food < 3 || p.cash < 2) return 'Trade takes 3 food and $2k of goods.'; if (!nearNation(st, pid, a.nat, 4)) return `Your line is too far from the ${nn.name}.`; return null; }
+        if (a.t === 'trade') { if (st.turn.traded.includes(a.nat)) return 'Once a turn.'; if ((p.stock.food < 3 && !nearFeat('post', p.head, 2)) || p.cash < 2) return 'Trade takes 3 food and $2k of goods.'; if (!nearNation(st, pid, a.nat, 4)) return `Your line is too far from the ${nn.name}.`; return null; }
         if (!p.doctor) return 'Hire your doctor first.'; if (st.turn.visited) return 'One visit a turn.'; if (!nearNation(st, pid, a.nat, 3)) return `The ${nn.name} are more than 3 hexes from your railhead.`; return null;
       }
     }
@@ -451,9 +591,11 @@
   }
 
   // ---------- apply ----------
+  // a game saved before v2 has no hidden features, scouting, plans or contracts: give it empty ones (nothing hidden)
+  function upgrade(st) { if (!st || st.scouted) return st; st.hidden = st.hidden || {}; st.pub = st.pub || []; st.scouted = st.players.map(() => []); st.contracts = st.contracts || CONTRACTS.map(() => ({ owner: -1, left: 0 })); for (const p of st.players) { if (p.plan === undefined) p.plan = null; } return st; }
   function apply(st0, pid, a) {
     const err = check(st0, pid, a); if (err) throw new Error(err);
-    const st = clone(st0); st.v++;
+    const st = upgrade(clone(st0)); st.v++;
     const p = st.players[pid];
     if (st.turn.step !== 'auction' && a.t !== 'card') st.turn.acts.push(a.t);
     switch (a.t) {
@@ -470,13 +612,27 @@
       case 'pay': p.pay = a.level; fx(st, 'pay', { pid, level: a.level }); log(st, `${p.short} goes to ${PAY[a.level].name}.`); break;
       case 'survey': {
         st.turn.sp -= highCountry(a.hex) ? 2 : 1; st.survey[pid].push(a.hex); fx(st, 'survey', { pid, hex: a.hex });
-        const near = [a.hex].concat(NBR[a.hex]);
+        const near = [a.hex].concat(NBR[a.hex]), seen = reveal(st, pid, near); if (seen.length) log(st, `Your surveyors find ${seen.join(', ')}. Only you know.`, true, pid);
         MAP.sites.forEach((s, k) => { if (s.hidden && !st.sites[k].built && near.includes(s.hex) && !st.found[pid].includes(k)) { st.found[pid].push(k); fx(st, 'find', { pid, site: k }, pid); log(st, `Your surveyors find ${s.kind === 'coal' ? 'a coal seam' : 'iron ore'}: ${s.name}. Only you know.`, true, pid); } });
         break;
       }
       case 'build': doBuild(st, pid, a); break;
+      case 'scout': {
+        st.turn.sp -= SCOUT_SP; const area = within(a.hex, SCOUT_R), got = reveal(st, pid, area);
+        MAP.sites.forEach((s, k) => { if (s.hidden && !st.sites[k].built && area.includes(s.hex) && !st.found[pid].includes(k)) { st.found[pid].push(k); got.push(s.kind === 'coal' ? 'a coal seam (' + s.name + ')' : 'iron ore (' + s.name + ')'); } });
+        fx(st, 'scout', { pid, hex: a.hex, area, got: got.length }, pid);
+        log(st, `Your scouts map ${area.length} hexes round ${describeHex(a.hex).replace(/^(across|over|into) /, '')}${got.length ? ': they find ' + got.join(', ') + '. Only you know.' : ': nothing the maps did not show.'}`, !!got.length, pid); break;
+      }
+      case 'plan': {
+        const n = Math.max(0, Math.min(a.stake || 0, 12)); p.plan = { hexes: a.hexes.slice(), name: String(a.name || 'your route').slice(0, 60), round: st.round };
+        fx(st, 'plan', { pid, hexes: p.plan.hexes, name: p.plan.name }, pid); log(st, `You commit to ${p.plan.name}.`, false, pid);
+        for (let k = 0, done = 0; k < a.hexes.length && done < n; k++) { const h = a.hexes[k]; if (st.track[h] || surveyedBy(st, pid, h)) continue; const sa = { t: 'survey', hex: h }; if (check(st, pid, sa)) break; st.turn.sp -= highCountry(h) ? 2 : 1; st.survey[pid].push(h); reveal(st, pid, [h].concat(NBR[h])); fx(st, 'survey', { pid, hex: h }); done++; }
+        break;
+      }
+      case 'contract': { const C = CONTRACTS[a.k], c = st.contracts[a.k]; p.cash -= C.fee; c.owner = pid; c.left = C.rounds; fx(st, 'contract', { pid, k: a.k }); log(st, `${p.short} signs ${CONTRACT_KIND[C.kind].name === 'U.S. Mail' ? 'the' : 'a'} ${C.name} contract: $${C.pay}k a round${C.rounds < 90 ? ' for ' + C.rounds + ' rounds' : ''}.`, true); break; }
+      case 'lots': { const t = st.towns[a.town], v = lotValue(st, t); p.cash += v; t.lots = st.round; fx(st, 'money', { pid, how: 'lots', v }); log(st, `${p.short} auctions town lots in ${t.name}: +$${v}k (the town will not grow this payday).`); break; }
       case 'town': {
-        p.cash -= 6; const name = townName(st, a.hex); st.towns.push({ hex: a.hex, name, owner: pid, level: 1, inv: {}, hub: false, dead: false, born: st.round });
+        p.cash -= 6; const name = townName(st, a.hex); st.towns.push({ hex: a.hex, name, owner: pid, level: TOWN_SITE.has(a.hex) ? 2 : 1, inv: {}, hub: false, dead: false, born: st.round });
         p.stats.towns++; fx(st, 'town', { pid, hex: a.hex, town: st.towns.length - 1, name }); log(st, `${p.short} founds ${name}.`, true); landBump(st, a.hex); break;
       }
       case 'invest': { const t = st.towns[a.town], I = INVEST[a.kind]; p.cash -= I.cost; t.inv[a.kind] = true; if (a.kind === 'fort' && H_N[t.hex]) { const N = st.nations[H_N[t.hex] - 1]; N.mood[pid] = clamp(N.mood[pid] - 1, -10, 10); } checkHub(st, a.town); fx(st, 'invest', { pid, town: a.town, kind: a.kind }); log(st, `${p.short} builds a ${I.name} in ${t.name}.`); break; }
@@ -504,7 +660,7 @@
       case 'sellShare': { const v = Math.floor(sharePrice(st, a.line) * 9 / 10); p.cash += v; p.sh[a.line]--; st.market[a.line]++; fx(st, 'share', { pid, line: a.line, buy: false, v }); log(st, `${p.short} sells a ${st.players[a.line].short} share ($${v}k).`); break; }
       case 'treaty': { const N = st.nations[a.nat], c = 3 * N.inf; p.cash -= c; N.treaty[pid] = true; N.passage[pid] = false; N.mood[pid] = clamp(N.mood[pid] + 1, -10, 10); fx(st, 'treaty', { pid, nat: a.nat, cost: c }); log(st, `${p.short} signs a treaty with the ${NAT[a.nat].name} ($${c}k in gifts, $${Math.ceil(N.inf / 2)}k a round).`, true); break; }
       case 'passage': { const N = st.nations[a.nat]; N.passage[pid] = true; fx(st, 'passage', { pid, nat: a.nat }); log(st, `${p.short} agrees to pay the ${NAT[a.nat].name} $${1 + Math.floor(N.inf / 3)}k for every hex it builds on their land.`); break; }
-      case 'trade': { const N = st.nations[a.nat]; st.turn.traded.push(a.nat); p.stock.food -= 3; p.cash -= 2; N.mood[pid] = clamp(N.mood[pid] + 2, -10, 10); N.inf = Math.min(10, N.inf + 1); fx(st, 'trade', { pid, nat: a.nat }); log(st, `${p.short} trades with the ${NAT[a.nat].name}: food and goods. Their mood toward the line rises.`); break; }
+      case 'trade': { const N = st.nations[a.nat]; st.turn.traded.push(a.nat); if (!nearFeat('post', p.head, 2)) p.stock.food -= 3; p.cash -= 2; N.mood[pid] = clamp(N.mood[pid] + 2, -10, 10); N.inf = Math.min(10, N.inf + 1); fx(st, 'trade', { pid, nat: a.nat }); log(st, `${p.short} trades with the ${NAT[a.nat].name}: food and goods. Their mood toward the line rises.`); break; }
       case 'visit': { const N = st.nations[a.nat]; st.turn.visited = true; N.mood[pid] = clamp(N.mood[pid] + 1, -10, 10); fx(st, 'visit', { pid, nat: a.nat }); log(st, `${p.doctorName} spends days treating the sick in ${NAT[a.nat].name} camps.`); break; }
     }
     if (st.phase === 'play' && a.t !== 'bid') { p.cash = Math.max(0, p.cash); }
@@ -519,12 +675,20 @@
   }
   function checkHub(st, k) { const t = st.towns[k]; const n = INV_KEYS.filter(x => t.inv[x]).length; const hub = !t.dead && t.level >= 4 && n >= 3; if (hub && !t.hub) { t.hub = true; fx(st, 'hub', { town: k, pid: t.owner }); log(st, `${t.name} becomes a hub of the ${st.players[t.owner].short}.`, true); } else if (!hub && t.hub) { t.hub = false; const p = st.players[t.owner]; p.news.push({ v: -2, until: st.round + 2 }); fx(st, 'hubLost', { town: k, pid: t.owner }); log(st, `${t.name} is no longer a hub. The ${p.short}'s shares fall.`, true); } }
   function landBump(st, i) { /* land values follow the track and towns; nothing to store */ }
+  // a seat's surveyors or scouts have looked at these hexes: it now knows what they hide. Returns what was found.
+  function reveal(st, pid, hexes) {
+    if (!st.scouted) return []; const L = st.scouted[pid] || (st.scouted[pid] = []), have = new Set(L), got = [];
+    for (const h of hexes) { if (have.has(h)) continue; have.add(h); L.push(h); const hd = st.hidden && st.hidden[h]; if (hd) { got.push(`${FEATS[hd].name} ${describeHex(h)}`); fx(st, 'hidden', { pid, hex: h, what: hd }, pid); } }
+    return got;
+  }
+  // town lots: a town's lots sell for its level in thousands, and $1k more while it booms
+  function lotValue(st, t) { const p = st.players[t.owner]; return t.level + (p && dist(t.hex, p.head) <= 6 ? 1 : 0); }
 
   // ---------- building track ----------
   function doBuild(st, pid, a) {
     const p = st.players[pid], i = a.hex;
     if (!p.job) {
-      const R = req(i, season(st)), pm = permit(st, pid, i, a.force);
+      const R = reqAt(st, i, season(st)), pm = permit(st, pid, i, a.force);
       const miss = missingFor(st, pid, R), mc = orderCost(st, pid, miss, true);
       if (mc) { p.cash -= mc; for (const g in miss) p.stock[g] += miss[g]; fx(st, 'order', { pid, goods: miss, rush: true, cost: mc, quartermaster: true }); log(st, `${p.short} rushes ${fmtGoods(miss)} to the railhead ($${mc}k).`); }
       for (const g in R.stock) p.stock[g] -= R.stock[g];
@@ -536,6 +700,7 @@
         fx(st, 'forced', { pid, hex: i, nat: H_N[i] - 1 });
       }
       p.job = { hex: i, need: { G: R.G, L: R.L, B: R.B, X: R.X }, parts: R.parts, bond: bondOf(st, i), k: R.k };
+      if (R.hid) reveal(st, pid, [i]);
       fx(st, 'job', { pid, hex: i, parts: R.parts, fee: pm.fee || 0 });
     }
     const j = p.job, w = st.turn.wp, hc = highCountry(i), snow = p.snow && hc, f = season(st) === 3 && hc ? 2 : 1, used = { G: 0, L: 0, B: 0, X: 0 };
@@ -553,6 +718,7 @@
     if (H_W[i] && !['mtn', 'peaks', 'pass', 'canyon'].includes(tkey(i))) p.stock.timber += 1;
     const n = H_N[i]; if (n && (H_F[i] & 2) && !st.nations[n - 1].treaty[pid] && st.track.filter((t, k) => t === pid + 1 && H_N[k] === n).length % 3 === 0) { const N = st.nations[n - 1]; N.mood[pid] = clamp(N.mood[pid] - 1, -10, 10); fx(st, 'natMood', { nat: n - 1, pid, d: -1, why: 'herds' }); }
     if (n && (H_F[i] & 2)) { const N = st.nations[n - 1]; N.buffTrack++; if (N.buffTrack % 4 === 0 && N.inf > 1) { N.inf--; fx(st, 'natShrink', { nat: n - 1, why: 'buffalo' }); log(st, `Track through the buffalo range: the herds scatter and the ${NAT[n - 1].name} lose hunting grounds.`, false); } }
+    st.pub = st.pub || []; for (const h of [i].concat(NBR[i])) { const hd = st.hidden && st.hidden[h]; if (!hd || st.pub.includes(h)) continue; if (h === i || hd === 'gold') { st.pub.push(h); if (hd === 'gold') { fx(st, 'gold', { pid, hex: h }); log(st, `Gold! The ${p.short} track reaches a strike ${describeHex(h).replace(/^(across|over|into) /, 'in the ')}: a boomtown springs up (+$3k traffic a round).`, true); } } }
     fx(st, 'track', { pid, hex: i, from, parts: j.parts, main });
     log(st, `${p.short} lays track ${describeHex(i)}${j.parts.includes('tunnel') ? ': the tunnel is through!' : j.parts.includes('bridge') ? ', bridging the ' + (riverName(i) || RIVER_NAME[H_R[i]]) : ''}.`, j.parts.includes('tunnel'));
     // golden spike?
@@ -618,13 +784,15 @@
     fx(st, 'payday', { round: st.round });
     // income
     for (const p of ps) {
-      let inc = trafficOf(st, p.id) + aidOf(st, p), tw = 0; for (const t of myTowns(st, p.id)) tw += townIncome(st, t);
-      inc += tw; p.cash += inc; p.lastIncome = inc;
+      const brk = incomeBreak(st, p.id), lp = { cash0: p.cash, inc: {}, out: {} };
+      let inc = 0; for (const b of brk) { inc += b.v; lp.inc[b.k] = (lp.inc[b.k] || 0) + b.v; }
+      p.cash += inc; p.lastIncome = inc; p.lastPay = lp;
+      for (const [c] of contractsOf(st, p.id)) if (c.left < 90) c.left--;
       if (p.inspector) {
         let b = 0; for (const h of p.uninsp) { b += bondOf(st, h); if (p.adv && p.adv[h]) { b -= p.adv[h]; delete p.adv[h]; } }
         // the 1864 amendment: two thirds of the bond in advance for a graded hex in the high country
         let adv = 0; const j = p.job; if (j && highCountry(j.hex) && j.need.G === 0 && !(p.adv && p.adv[j.hex])) { adv = Math.floor(j.bond * 2 / 3); p.adv = p.adv || {}; p.adv[j.hex] = adv; b += adv; }
-        if (p.scandalHit > 0) { b = Math.floor(b / 2); p.scandalHit--; } b = Math.max(0, b - 1); p.cash += b; p.bonds += b;
+        if (p.scandalHit > 0) { b = Math.floor(b / 2); p.scandalHit--; } b = Math.max(0, b - 1); p.cash += b; p.bonds += b; lp.inc.bonds = b;
         fx(st, 'bonds', { pid: p.id, v: b, n: p.uninsp.length, adv }); log(st, `The inspector passes ${p.uninsp.length} hexes of ${p.short} track${adv ? ' and the grading at the railhead' : ''}: bonds of $${b}k.`); p.uninsp = []; p.inspector = false;
       }
       if (inc) fx(st, 'income', { pid: p.id, v: inc });
@@ -632,7 +800,7 @@
     // payday
     const broke = [];
     for (const p of ps) {
-      const d = dues(st, p.id); p.lastDues = d.total;
+      const d = dues(st, p.id); p.lastDues = d.total; const lp = p.lastPay || (p.lastPay = { cash0: p.cash, inc: {}, out: {} }); const c0 = p.cash;
       if (p.cash < d.interest) { // the bank takes what there is and marks a missed payday
         p.cash = 0; p.missed++; p.stats.missed++; st.stats.missed++; p.morale = clamp(p.morale - 10, 0, 100);
         fx(st, 'missed', { pid: p.id, lost: {}, interest: true }); log(st, `${p.lname} can't meet the interest on its loans${p.missed >= 2 ? ' again. The bank forecloses' : '. One more missed payday and the bank forecloses'}.`, true);
@@ -650,6 +818,7 @@
       st.sites.forEach((s, k) => { if (s.owner !== p.id || !s.built) return; const u = FACIL[MAP.sites[k].kind].upkeep; if (p.cash >= u) { p.cash -= u; s.idle = false; } else { s.idle = true; } });
       st.nations.forEach((N, k) => { if (!N.treaty[p.id]) return; const a = Math.ceil(N.inf / 2); if (p.cash >= a) p.cash -= a; else { N.treaty[p.id] = false; N.mood[p.id] = clamp(N.mood[p.id] - 4, -10, 10); fx(st, 'treatyBroken', { pid: p.id, nat: k }); log(st, `${p.short} misses the annuity: the treaty with the ${NAT[k].name} is broken.`, true); } });
       if (p.cavalry) { if (p.cash >= 4) p.cash -= 4; else { p.cavalry = false; log(st, `${p.short} can't pay for the cavalry; the troopers ride back to the forts.`); } }
+      lp.out = { interest: d.interest, wages: d.wages, upkeep: d.upkeep, annuity: d.annuity, cavalry: d.cavalry, paid: c0 - p.cash };
       const tight = p.missed > 0 || (p.cash < Math.max(3, Math.ceil(d.total * 0.15)) && p.loans >= creditLimit(st, p.id) - 1);
       if (tight) { p.near++; p.stats.near++; st.stats.near++; fx(st, 'tight', { pid: p.id, cash: p.cash, due: d.total }); }
       st.stats.minCash[p.id] = Math.min(st.stats.minCash[p.id], p.cash);
@@ -668,11 +837,12 @@
       const need = foodNeed(p); let hungry = 0;
       if (p.stock.food < need) { // the commissary sells what is missing at the rush price, if there is cash
         const miss = need - p.stock.food, pr = price(st, p.id, 'food', true), n = Math.min(miss, Math.floor(p.cash / pr));
-        if (n > 0) { p.cash -= n * pr; p.stock.food += n; fx(st, 'commissary', { pid: p.id, n, v: n * pr }); }
+        if (n > 0) { p.cash -= n * pr; p.stock.food += n; fx(st, 'commissary', { pid: p.id, n, v: n * pr }); if (p.lastPay) p.lastPay.out.food = n * pr; }
       }
       if (p.stock.food >= need) p.stock.food -= need; else { hungry = need ? Math.round(100 * (need - p.stock.food) / need) : 0; p.stock.food = 0; }
       p.hungry = hungry; let dm = PAY[p.pay].mood - Math.round(15 * hungry / 100);
       if (p.crew.c * 8 >= gangCount(p)) dm += 3; if (p.doctor) dm += 3; dm += Math.min(3, myTowns(st, p.id).filter(t => t.inv.church).length);
+      dm += Math.min(2, linkedFeats(st, p.id, 'mission').length) + (nearFeat('hot', p.head, 2) ? 2 : 0);
       p.morale = clamp(p.morale + dm, 0, 100);
       if (p.morale < 30) { const lost = {}; for (const k of GANGS) { const n = Math.floor(p.crew[k] / 5); if (n) { p.crew[k] -= n; st.pool[k] += n; lost[k] = n; } } if (Object.keys(lost).length) { fx(st, 'desert', { pid: p.id, lost }); log(st, `${p.short}'s men desert: morale is ${p.morale}.`); } }
     }
@@ -683,10 +853,11 @@
     for (const p of active(st)) {
       if (!p.doctor) { let ch = 8 + (S === 1 ? 8 : 0) + (p.hungry ? 6 : 0) + (tkey(p.head) === 'marsh' || H_R[p.head] ? 6 : 0); if (roll(st, ch)) { const lost = loseGangs(st, p, 2); p.morale = clamp(p.morale - 10, 0, 100); fx(st, 'disease', { pid: p.id, lost }); log(st, `Typhoid in the ${p.short} camp: two gangs lost, morale -10.`, true); } }
     }
+    landEvents(st, S);
     st.towns.forEach((t, k) => {
       if (t.dead) return; const p = st.players[t.owner]; if (!p || p.out) return;
       const boom = dist(t.hex, p.head) <= 6, nInv = INV_KEYS.filter(x => t.inv[x]).length, cap = nInv >= 2 ? 5 : 3;
-      if (boom && t.level < cap) { t.level++; fx(st, 'grow', { town: k, level: t.level }); }
+      if (boom && t.level < cap && t.lots !== st.round) { t.level++; fx(st, 'grow', { town: k, level: t.level }); }
       else if (!boom && !t.inv.depot && !t.hub && nInv < 2) { t.level--; fx(st, 'decline', { town: k, level: t.level }); if (t.level > 0) log(st, `The railhead has moved on: ${t.name} is emptying out.`); }
       if (t.level > 0 && !t.inv.tower && roll(st, 6)) { t.level--; fx(st, 'townHit', { town: k, why: 'fire' }); log(st, `Fire sweeps ${t.name}.`); }
       if (t.level > 0 && !t.inv.doctor && roll(st, S === 1 ? 12 : 6)) { t.level--; fx(st, 'townHit', { town: k, why: 'disease' }); log(st, `Disease in ${t.name}.`); }
@@ -707,7 +878,7 @@
     fx(st, 'season', { round: st.round, season: S2, year: year(st) });
     log(st, `${SEASONS[S2]} ${year(st)}.`, true);
     for (const p of st.players) p.snow = false;
-    if (S2 === 3) for (const p of active(st)) { const [, lat] = lonLat(p.head); if ((highCountry(p.head) || lat > 41) && roll(st, 35)) { p.stock.food -= Math.floor(p.stock.food / 4); p.morale = clamp(p.morale - 6, 0, 100); p.lateHalf = true; p.snow = highCountry(p.head) || (p.job && highCountry(p.job.hex)) || false; fx(st, 'blizzard', { pid: p.id, hex: p.head, snow: p.snow }); log(st, `Blizzard at the ${p.short} railhead: ${p.snow ? 'snowbound in the high country, ' : ''}food spoiled, the supply trains stuck.`, true); } }
+    if (S2 === 3) for (const p of active(st)) { const [, lat] = lonLat(p.head); if ((highCountry(p.head) || lat > 41) && roll(st, REG[p.head] === 4 ? 50 : 35)) { p.stock.food -= Math.floor(p.stock.food / 4); p.morale = clamp(p.morale - 6, 0, 100); p.lateHalf = true; p.snow = highCountry(p.head) || (p.job && highCountry(p.job.hex)) || false; fx(st, 'blizzard', { pid: p.id, hex: p.head, snow: p.snow }); log(st, `Blizzard at the ${p.short} railhead: ${p.snow ? 'snowbound in the high country, ' : ''}food spoiled, the supply trains stuck.`, true); } }
     if (st.auction) { st.turn = { pid: -1, step: 'auction', acts: [], wp: { G: 0, L: 0, B: 0, X: 0 }, sp: 0 }; fx(st, 'auction', { lots: st.auction.lots.length }); return; }
     beginRound(st);
   }
@@ -716,6 +887,19 @@
     st.order.push(st.order.shift());
     const first = st.order.find(id => !st.players[id].out);
     startTurn(st, first);
+  }
+  // the land itself: spring floods on the rivers, prairie fires, dust storms in the Basin, rockslides in the mountains
+  function landEvents(st, S) {
+    for (const p of active(st)) {
+      const R0 = REG[p.head];
+      if (S === 0) { // spring floods: a washout channel (35%) or any river bridge of yours (5%)
+        let hit = null; for (let i = 0; i < NH && !hit; i++) { if (st.track[i] !== p.id + 1 || !H_R[i]) continue; const w = st.hidden && st.hidden[i] === 'wash'; if (roll(st, w ? 35 : H_R[i] >= 2 ? 5 : 0)) hit = { i, w }; }
+        if (hit) { const c = Math.min(p.cash, hit.w ? 4 : 2); p.cash -= c; p.morale = clamp(p.morale - 2, 0, 100); if (p.lastPay) p.lastPay.out.events = (p.lastPay.out.events || 0) + c; fx(st, 'flood', { pid: p.id, hex: hit.i, cost: c }); log(st, `Spring flood: the ${riverName(hit.i) || 'river'} takes out a ${p.short} bridge. Repairs $${c}k.`, true); }
+      }
+      if (R0 === 1 && S === 1 && roll(st, 8)) { const lt = Math.floor(p.stock.timber / 3), li = Math.floor(p.stock.ties / 3); p.stock.timber -= lt; p.stock.ties -= li; fx(st, 'landEvent', { pid: p.id, hex: p.head, ev: 'fire' }); log(st, `Prairie fire at the ${p.short} railhead: ${lt} timber and ${li} ties burn.`); }
+      if (R0 === 3 && S === 1 && p.stock.water > 1 && roll(st, 12)) { const lw = Math.floor(p.stock.water / 2); p.stock.water -= lw; fx(st, 'landEvent', { pid: p.id, hex: p.head, ev: 'dust' }); log(st, `A dust storm fouls the ${p.short} water tanks: ${lw} water lost.`); }
+      if ((R0 === 2 || R0 === 4) && S === 0 && p.job && highCountry(p.job.hex) && roll(st, 8)) { p.job.need.G += 2; fx(st, 'landEvent', { pid: p.id, hex: p.job.hex, ev: 'slide' }); log(st, `Spring thaw: a rockslide buries the ${p.short} grade. Grading +2 on the hex.`); }
+    }
   }
   function raids(st) {
     st.nations.forEach((N, k) => {
@@ -728,7 +912,7 @@
         if (N.mood[p.id] > -4) continue;
         const reach = dist(p.head, NAT_HEX[k][0]) < 40 && (NAT_HEX[k].some(i => dist(i, p.head) <= 3) || myTowns(st, p.id).some(t => NEAR_NAT[k][t.hex]) || touches);
         if (!reach) continue;
-        let ch = -N.mood[p.id] * 7 + N.inf * 2 - 5 * p.crew.u; if (p.cavalry) ch = Math.floor(ch / 2); ch = clamp(ch, 0, 80);
+        let ch = -N.mood[p.id] * 7 + N.inf * 2 - 5 * p.crew.u - (nearFeat('fort', p.head, 2) ? 10 : 0); if (p.cavalry) ch = Math.floor(ch / 2); ch = clamp(ch, 0, 80);
         if (!roll(st, ch)) continue;
         st.stats.raids++; p.stats.raids++;
         if (p.cavalry && roll(st, 50)) { N.inf = Math.max(1, N.inf - 1); N.mood[p.id] = clamp(N.mood[p.id] - 1, -10, 10); fx(st, 'raid', { pid: p.id, nat: k, target: 'beaten', hex: p.head }); log(st, `The cavalry turns back a ${NAT[k].name} war party at the ${p.short} line. The ${NAT[k].name} will remember.`, true); continue; }
@@ -748,6 +932,7 @@
     for (const k of GANGS) { st.pool[k] += p.crew[k]; p.crew[k] = 0; }
     p.doctor = false; p.cavalry = false;
     st.nations.forEach(N => { N.treaty[pid] = false; N.passage[pid] = false; });
+    (st.contracts || []).forEach(c => { if (c.owner === pid) { c.owner = -1; c.left = 0; } }); p.plan = null;
     fx(st, 'bankrupt', { pid }); log(st, `${p.lname} is bankrupt. Its crews scatter, its shares are worthless, and its assets go to auction.`, true);
     const lots = [];
     st.towns.forEach((t, k) => { if (t.owner === pid && !t.dead) lots.push({ kind: 'town', town: k, name: t.name, value: townValue(t), min: Math.max(1, Math.floor(townValue(t) * 0.4)) }); });
@@ -818,14 +1003,202 @@
     return 1e9;
   }
 
+  // ---------- a hex in dollars ----------
+  // wages per work point (a gang does 2 points a round): graders and layers $0.5k, bridge gangs and blasters $1k (west
+  // blasters $0.5k)
+  const WORK_PRICE = (p, k) => (k === 'X' ? (p.dir === 'W' ? 0.5 : 1) : k === 'B' ? 1 : 0.5);
+  function natFeeEst(st, pid, i) {
+    const n = H_N[i]; if (!n) return { fee: 0 }; const N = st.nations[n - 1], nm = NAT[n - 1].name;
+    if (H_F[i] & 1) return { fee: 0, block: true, sacred: true, nat: n - 1, name: nm, how: 'sacred' };
+    if (N.treaty[pid]) return { fee: 0, nat: n - 1, name: nm, how: 'treaty' };
+    const pf = 1 + Math.floor(N.inf / 3); if (N.passage[pid]) return { fee: pf, nat: n - 1, name: nm, how: 'passage' };
+    if (N.mood[pid] >= -3) return { fee: pf, nat: n - 1, name: nm, how: 'deal' };
+    return { fee: 0, nat: n - 1, name: nm, how: 'force', risk: true };
+  }
+  // what one hex costs this seat, item by item (the hover card): wages for the work, the stock at today's prices, the
+  // nation's fee; and the bond it earns
+  function costBreak(st, pid, i, S) {
+    const p = st.players[pid], R = reqAt(st, i, S == null ? season(st) : S, pid); if (!R || !p) return null;
+    const work = [], kit = []; let tot = 0;
+    for (const k of ['G', 'B', 'X', 'L']) if (R[k]) { const d = R[k] * WORK_PRICE(p, k); work.push({ k, n: R[k], d }); tot += d; }
+    for (const g in R.stock) if (R.stock[g]) { const pr = price(st, pid, g, false); kit.push({ g, n: R.stock[g], pr, d: pr * R.stock[g] }); tot += pr * R.stock[g]; }
+    const nat = natFeeEst(st, pid, i); tot += nat.fee;
+    return { R, work, kit, nat, total: Math.round(tot), bond: bondOf(st, i) };
+  }
+
+  // ---------- route choices: 2 to 4 genuinely different ways for the next stretch ----------
+  // Pure, and uses only what the state shows this seat (pass ET.view(state, pid)): the public map, the features
+  // everyone can see, what this seat's surveyors and scouts have found, the nations' moods and the rivals' track.
+  // Candidates come from different aims (cheapest, fastest, richest, round the nations) and from waypoints (passes,
+  // cities, contracts, features, and a ring of compass points ten hexes out); the ones whose first stretch differs most
+  // are kept, each summed up: hexes, dollars, rounds with your crews, bridges, tunnels, nations, resources, towns,
+  // contracts, hazards, bonds, how much is unscouted, and what is left to the goal after it.
+  const ROUTE_COL = ['#f08a3c', '#4fc3f7', '#c77dff', '#9be15d'];
+  const roMemo = new Map();
+  function dijk(src, W, stop) {
+    const D = new Float64Array(NH).fill(1e12), prev = new Int32Array(NH).fill(-1), heap = [];
+    const push = (i, d) => { heap.push([d, i]); let n = heap.length - 1; while (n > 0) { const m = (n - 1) >> 1; if (heap[m][0] <= heap[n][0]) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { const l = n * 2 + 1, r = l + 1; let m = n; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
+    for (const [i, d] of src) { D[i] = d; push(i, d); }
+    let end = -1;
+    // node weights: entering hex j costs W[j]. Run from the goal (each source seeded with its own weight) it gives the
+    // cost to go from any hex, counting that hex, and prev[] points the way on toward the goal.
+    while (heap.length) { const [d, i] = pop(); if (d > D[i]) continue; if (stop && stop[i]) { end = i; break; } for (const j of NBR[i]) { const w = W[j]; if (!(w < 1e9)) continue; const nd = d + w; if (nd < D[j]) { D[j] = nd; prev[j] = i; push(j, nd); } } }
+    return { D, prev, end };
+  }
+  function routeOptions(st, pid, o) {
+    o = o || {}; const p = st.players[pid]; if (!p || p.out || st.phase !== 'play') return null;
+    const L = o.len || 12, S0 = season(st) === 1 ? 1 : 0, start = p.job ? p.job.hex : p.head;
+    const sc = st.scouted && st.scouted[pid] || [];
+    const key = [st.gid, pid, st.round, st.players.map(q => q.trackN + (q.out ? 'x' : '')).join(','), start, sc.length, (st.pub || []).length, st.nations.map(N => (N.treaty[pid] ? 1 : 0) + (N.passage[pid] ? 2 : 0) + ':' + N.mood[pid] + ':' + N.inf).join(','), haulExtra(st, p), REG[p.head], L, p.crew.g + '.' + p.crew.l + '.' + p.crew.b + '.' + p.crew.x + '.' + p.morale, (st.contracts || []).map(c => c.owner).join('')].join('|');
+    if (roMemo.has(key)) return roMemo.get(key);
+    // targets: the Pacific, or each line this one could meet (a real choice: whom to meet)
+    const TG = []; let tgtName = 'the Pacific';
+    if (st.opts.n === 2) { const isT = new Uint8Array(NH); for (const g of GOAL) if (!st.track[g]) isT[g] = 1; TG.push({ isT, line: null, name: 'the Pacific' }); }
+    else { const M = meetable(st, pid); if (!M.length) return null; tgtName = M.length === 1 ? `the ${st.players[M[0]].short} track` : 'the lines from the other coast'; for (const m of M) { const isT = new Uint8Array(NH); let any = false; for (let i = 0; i < NH; i++) { if (st.track[i] !== m + 1) continue; for (const j of NBR[i]) if (passable(j) && !st.track[j]) { isT[j] = 1; any = true; } } if (any) TG.push({ isT, line: m, name: `the ${st.players[m].short} track` }); } }
+    if (!TG.length) return null;
+    // what each hex costs, three ways
+    const pr = {}; for (const g of GOODS) pr[g] = price(st, pid, g, false);
+    const D = new Float64Array(NH), Wc = new Float64Array(NH).fill(1e12), Wf = new Float64Array(NH).fill(1e12), Wr = new Float64Array(NH).fill(1e12), Wa = new Float64Array(NH).fill(1e12), REQ = new Array(NH);
+    const bonus = new Float64Array(NH);
+    MAP.cities.forEach(c => { bonus[c.hex] += c.traffic * 6; for (const j of NBR[c.hex]) bonus[j] += c.traffic * 3; });
+    CONTRACTS.forEach((c, k) => { if (st.contracts && st.contracts[k].owner >= 0) return; const v = Math.min(12, c.pay * 4); bonus[c.hex] += v; for (const j of NBR[c.hex]) bonus[j] += v / 2; });
+    for (const h of FEAT_HEXES) { const v = { coal: 4, timber: 4, spring: 4, mormon: 4, butte: 3, hot: 1.5, fort: 1, mission: 1.5, post: 1 }[FEAT[h]] || 0; if (v) { bonus[h] += v; for (const j of NBR[h]) bonus[j] += v / 2; } }
+    for (const k in st.hidden || {}) if (hiddenAt(st, +k, pid) === 'gold') { bonus[+k] += 12; for (const j of NBR[+k]) bonus[j] += 8; }
+    for (let i = 0; i < NH; i++) {
+      if (!passable(i)) continue; const t = st.track[i];
+      if (t === pid + 1) { Wc[i] = Wf[i] = Wr[i] = Wa[i] = 0.3; continue; } if (t) continue;
+      const R = reqAt(st, i, S0, pid); if (!R) continue; const nf = natFeeEst(st, pid, i); if (nf.block) continue;
+      let d = 0; for (const k of ['G', 'B', 'X', 'L']) d += R[k] * WORK_PRICE(p, k); for (const g in R.stock) d += R.stock[g] * pr[g];
+      d += nf.fee; REQ[i] = R; D[i] = d;
+      const risk = nf.risk ? 8 : 0, work = R.G + R.L + R.B * 1.5 + R.X * 2;
+      Wc[i] = d + 1.5 + risk; Wf[i] = work * 0.9 + d * 0.15 + 3 + risk; Wr[i] = Math.max(0.5, d + 1.5 + risk - bonus[i] - (TOWN_SITE.has(i) ? 1.5 : 0)); Wa[i] = d + 1.5 + (H_N[i] && !st.nations[H_N[i] - 1].treaty[pid] ? 14 : 0) + risk;
+    }
+    if (p.job) { Wc[start] = Wf[start] = Wr[start] = Wa[start] = 0; }
+    const src = [[start, 0]], tracePrev = (prev, end) => { const out = []; for (let i = end; i !== -1 && i !== start; i = prev[i]) out.push(i); return out.reverse(); };
+    const cands = [];
+    const addPath = (path, why, tg) => {
+      const s = []; for (const h of path) { if (st.track[h] || h === start) { if (s.length) break; continue; } s.push(h); if (s.length >= L) break; }
+      if (!s.length) return; let tot = 0, n = 0; for (const h of path) if (!st.track[h] && h !== start) { tot += Wc[h]; n++; } cands.push({ path, stretch: s, tot, n, why, tg });
+    };
+    for (const tg of TG) for (const [W, why] of [[Wc, 'cheap'], [Wf, 'fast'], [Wr, 'rich'], [Wa, 'around']]) { const r = dijk(src, W, tg.isT); if (r.end >= 0) addPath(tracePrev(r.prev, r.end), why, tg); }
+    if (!cands.length) { roMemo.set(key, null); return null; }
+    // waypoints: forward from the start and back from each goal, both on the cheapest costs
+    const fw = dijk(src, Wc, null);
+    const wps = new Set(); for (const [h] of MAP.passes) wps.add(h); MAP.cities.forEach(c => wps.add(c.hex)); CONTRACTS.forEach(c => wps.add(c.hex)); FEAT_HEXES.forEach(h => wps.add(h));
+    for (const k in st.hidden || {}) if (hiddenAt(st, +k, pid) === 'gold') wps.add(+k);
+    for (let i = 0; i < NH; i++) { const d = dist(i, start); if ((d === 7 || d === 10) && (i % 2 === 0)) wps.add(i); }
+    const best = Math.min(...cands.map(c => c.tot));
+    for (const tg of TG) {
+      const tsrc = []; for (let i = 0; i < NH; i++) if (tg.isT[i]) tsrc.push([i, Wc[i]]); const bk = dijk(tsrc, Wc, null), via = [];
+      for (const h of wps) { const d = dist(h, start); if (d < 4 || d > 20 || tg.isT[h] || st.track[h]) continue; const tot = fw.D[h] + bk.D[h] - Wc[h]; if (!(tot < best * 1.6 + 30)) continue; via.push([tot, h]); }
+      via.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      for (const [, h] of via.slice(0, TG.length > 1 ? 25 : 40)) { const a = tracePrev(fw.prev, h), b = []; for (let i = bk.prev[h]; i !== -1; i = bk.prev[i]) { b.push(i); if (tg.isT[i]) break; } addPath(a.concat(b), 'via', tg); }
+    }
+    cands.sort((a, b) => a.tot - b.tot || a.stretch[0] - b.stretch[0]);
+    const ov = (a, b) => { const B = new Set(b); let n = 0; for (const h of a) if (B.has(h)) n++; return n / Math.min(a.length, b.length); };
+    const pick = (maxOv, maxCost) => { const out = []; for (const c of cands) { if (c.tot > best * maxCost + 25) continue; if (c.stretch.length < Math.min(L, 4) && c.n > c.stretch.length) continue; if (out.every(x => ov(x.stretch, c.stretch) <= maxOv && dist(x.stretch[x.stretch.length - 1], c.stretch[c.stretch.length - 1]) >= 2)) out.push(c); if (out.length >= 4) break; } return out; };
+    let chosen = pick(0.4, 1.5); if (chosen.length < 3) { const more = pick(0.6, 1.9); if (more.length > chosen.length) chosen = more; }
+    if (TG.length > 1) for (const tg of TG) if (!chosen.some(c => c.tg === tg)) { const c = cands.find(x => x.tg === tg && x.tot <= best * 1.5 + 25 && chosen.every(y => ov(y.stretch, x.stretch) <= 0.6)); if (c) { if (chosen.length >= 4) chosen.pop(); chosen.push(c); } }
+    chosen.sort((a, b) => a.tot - b.tot);
+    // sum each one up
+    const m = (p.morale >= 75 ? 1.2 : p.morale >= 50 ? 1 : p.morale >= 30 ? 0.8 : 0.5), rate = k => Math.max(1, p.crew[k]) * 2 * m; // (at least one gang: you would hire it)
+    const known = new Set(sc.concat(st.survey[pid] || []));
+    const opts = chosen.map((c, idx) => {
+      const s = c.stretch, o2 = { id: 'ABCD'[idx], col: ROUTE_COL[idx], tgt: c.tg.line, toward: c.tg.name, hexes: s, len: s.length, cost: 0, bridges: 0, tunnels: 0, cuts: 0, hc: 0, bond: 0, water: 0, unscouted: 0, nations: [], feats: [], cities: [], contracts: [], sites: [], hidden: [], townSites: 0, hazards: [], income: 0, why: c.why, regions: [] };
+      let G = 0, Lw = 0, B = 0, X = 0, flood = 0; const nat = {}, near = new Set(), reg = {};
+      for (const h of s) {
+        const R = REQ[h]; o2.cost += D[h]; G += R.G; Lw += R.L; B += R.B; X += R.X; o2.water += R.stock.water; o2.bond += bondOf(st, h);
+        if (R.parts.includes('bridge')) o2.bridges++; if (R.tunnel) o2.tunnels++; else if (R.parts.includes('cut')) o2.cuts++; if (highCountry(h)) o2.hc++;
+        if (H_R[h] >= 2) flood++; if (!known.has(h)) o2.unscouted++; if (TOWN_SITE.has(h)) o2.townSites++; if (REG[h]) reg[REG[h]] = (reg[REG[h]] || 0) + 1;
+        const nf = natFeeEst(st, pid, h); if (nf.nat != null) { const q = nat[nf.nat] || (nat[nf.nat] = { k: nf.nat, name: nf.name, n: 0, how: nf.how, fee: 0 }); q.n++; q.fee += nf.fee; }
+        near.add(h); for (const j of NBR[h]) near.add(j);
+      }
+      for (const h of near) {
+        if (FEAT[h] && !touchesOwn(st, pid, h)) o2.feats.push({ h, code: FEAT[h], name: FEAT_NAME[h] });
+        if (CITY_AT[h] != null && !touchesOwn(st, pid, h)) { o2.cities.push(CITY_AT[h]); o2.income += MAP.cities[CITY_AT[h]].traffic; }
+        if (CONTRACT_AT[h] != null && st.contracts && st.contracts[CONTRACT_AT[h]].owner < 0) o2.contracts.push(CONTRACT_AT[h]);
+        if (SITE_AT[h] != null && siteVisible(st, pid, SITE_AT[h]) && st.sites[SITE_AT[h]].owner < 0) o2.sites.push(SITE_AT[h]);
+        const hd = hiddenAt(st, h, pid); if (hd) o2.hidden.push({ h, kind: hd }); if (hd === 'gold') o2.income += 3; if (hd === 'wash' && s.includes(h)) flood += 3;
+      }
+      o2.feats.forEach(f => { if (f.code === 'butte') o2.income += 1; });
+      o2.cost = Math.round(o2.cost); o2.nations = Object.values(nat);
+      o2.regions = Object.keys(reg).sort((a, b) => reg[b] - reg[a]).map(k => REGION[k].short);
+      const t = (n, r) => (n ? (r > 0 ? n / r : 99) : 0); o2.rounds = Math.max(1, Math.ceil(Math.max(t(G, rate('g')), t(Lw, rate('l')), t(B, rate('b')), t(X, rate('x'))) * (o2.hc ? 1.15 : 1)));
+      o2.toGo = Math.max(0, Math.round(c.tot - s.reduce((q, h) => q + Wc[h], 0))); o2.goLen = c.n;
+      if (o2.hc) o2.hazards.push(`${o2.hc} hex${o2.hc === 1 ? '' : 'es'} of high country: half pace in winter, snowbound risk`);
+      if (flood) o2.hazards.push('spring flood risk on the river crossings');
+      if (o2.water) o2.hazards.push(`${o2.water} load${o2.water === 1 ? '' : 's'} of water to haul`);
+      for (const q of o2.nations) { const N = st.nations[q.k]; if (q.how === 'force') o2.hazards.push(`${q.name} land and they are angry (mood ${N.mood[pid]}): only by force, raids to follow`); else if (N.mood[pid] <= -4) o2.hazards.push(`the ${q.name} may raid`); }
+      for (const x of o2.hidden) if (x.kind === 'quick' && s.includes(x.h)) o2.hazards.push('quicksand found');
+      // a name a person can say
+      const pass = s.find(h => PASS[h]), city = o2.cities[0], fe = o2.feats.find(f => ['butte', 'mine', 'fort', 'post', 'mormon', 'mission', 'hot'].includes(f.code));
+      const rv = {}; for (const h of s) if (H_R[h]) { const n = riverName(h); if (n) rv[n] = (rv[n] || 0) + 1; } const river = Object.keys(rv).sort((a, b) => rv[b] - rv[a])[0];
+      const bigNat = o2.nations.slice().sort((a, b) => b.n - a.n)[0];
+      const tk = {}; for (const h of s) tk[tkey(h)] = (tk[tkey(h)] || 0) + 1; const dom = Object.keys(tk).sort((a, b) => tk[b] - tk[a])[0];
+      o2.name = pass ? `over ${PASS[pass]}` : city != null ? `via ${MAP.cities[city].name}` : river && rv[river] >= 3 ? `along the ${river}` : fe ? `by ${fe.name}` : bigNat && bigNat.n >= 3 ? `across ${bigNat.name} land` : `through the ${TERRAIN_NAME[dom].toLowerCase()}`;
+      o2.meet = TG.length > 1 ? ` to meet the ${st.players[c.tg.line].short}` : '';
+      o2.row = s.reduce((q, h) => q + ((h / COLS) | 0), 0) / s.length; o2.col0 = s.reduce((q, h) => q + (h % COLS), 0) / s.length;
+      return o2;
+    });
+    // names must differ: add the compass where two match
+    const meanRow = opts.reduce((q, x) => q + x.row, 0) / Math.max(1, opts.length);
+    opts.forEach(x => { if (opts.some(y => y !== x && y.name === x.name && y.meet === x.meet)) x.name += x.row < meanRow - 0.3 ? ' (north)' : x.row > meanRow + 0.3 ? ' (south)' : ' (middle)'; x.dir = x.row < meanRow - 1 ? 'the northern way' : x.row > meanRow + 1 ? 'the southern way' : 'the middle way'; });
+    opts.forEach(x => { if (opts.some(y => y !== x && y.name === x.name && y.meet === x.meet)) x.name += ' ' + x.id; });
+    opts.forEach(x => { x.name += x.meet; });
+    // tags
+    const tag = (f, t, lowest) => { if (opts.length < 2) return; const v = opts.map(f), b = lowest ? Math.min(...v) : Math.max(...v); if (!lowest && b <= 0) return; const w = opts.filter((x, i) => v[i] === b); if (w.length === 1) w[0].tags = (w[0].tags || []).concat(t); };
+    tag(x => x.cost / x.len, 'cheapest a hex', true); tag(x => x.cost + x.toGo, 'cheapest to the goal', true); tag(x => x.goLen, 'shortest to the goal', true); tag(x => x.rounds / x.len, 'fastest', true); tag(x => x.income + x.contracts.length * 2 + x.feats.filter(f => ['coal', 'timber', 'spring', 'mormon'].includes(f.code)).length, 'most income', false); tag(x => x.hazards.length, 'fewest risks', true);
+    const res = { key, start, toward: tgtName, opts };
+    if (roMemo.size > 60) roMemo.clear(); roMemo.set(key, res); return res;
+  }
+
+  // ---------- the money: the next paydays, and every way to raise cash now ----------
+  function pendingBonds(st, p, all) { if (!p.inspector && !all) return 0; let b = 0; for (const h of p.uninsp) { b += bondOf(st, h); if (p.adv && p.adv[h]) b -= p.adv[h]; } const j = p.job; if (j && highCountry(j.hex) && j.need.G === 0 && !(p.adv && p.adv[j.hex])) b += Math.floor(j.bond * 2 / 3); if (p.scandalHit > 0) b = Math.floor(b / 2); return Math.max(0, b - (b ? 1 : 0)); }
+  function forecast(st, pid) {
+    const p = st.players[pid], d = dues(st, pid), inc = incomeEst(st, pid), bonds = pendingBonds(st, p), allB = pendingBonds(st, p, true);
+    const foodMiss = Math.max(0, foodNeed(p) - p.stock.food), food = foodMiss * price(st, pid, 'food', true);
+    const now = { cash: p.cash, inc, bonds, dues: d, food, need: d.total + food, have: p.cash + inc + bonds, inspect: p.inspector ? 0 : allB };
+    now.left = now.have - now.need;
+    const food2 = foodNeed(p) * price(st, pid, 'food', false);
+    const next = { inc, need: d.total + food2, have: Math.max(0, now.left) + inc }; next.left = next.have - next.need;
+    return { now, next, credit: creditLimit(st, pid) - p.loans };
+  }
+  function surplusGoods(st, pid) {
+    const p = st.players[pid], keep = { rails: 6, ties: 6, spikes: 3, timber: 4, powder: 3, water: 3, coal: 0, food: 0 }, f = fuelNeed(st, pid);
+    const plan = (p.plan && p.plan.hexes || []).filter(h => !st.track[h]).slice(0, 3); if (plan.length) { for (const g in keep) keep[g] = 0; for (const h of plan) { const R = reqAt(st, h, season(st), pid); if (R) for (const g in R.stock) keep[g] += R.stock[g]; } }
+    keep.coal = f.coal * 2; keep.water = Math.max(keep.water, f.water * 2); keep.food = foodNeed(p) * 2;
+    const out = {}; for (const g of GOODS) { const x = p.stock[g] - (keep[g] || 0); if (x > 0) out[g] = x; } return out;
+  }
+  // [{ k, ico, label, gain (thousands, now or at payday), when, cost (what it costs you), a (the move) }]
+  function moneyWays(st, pid) {
+    const p = st.players[pid], o = [], add = (k, ico, label, gain, when, cost, a) => o.push({ k, ico, label, gain, when, cost, a });
+    const allB = pendingBonds(st, p, true);
+    if (!p.inspector && allB > 0) add('inspect', '🏛️', `Call the inspector: bonds for ${p.uninsp.length} hex${p.uninsp.length === 1 ? '' : 'es'}`, allB, 'at payday', 'his $1k fee (out of the bonds)', { t: 'inspect' });
+    for (const k of contractsOpen(st, pid)) { const C = CONTRACTS[k]; add('contract', CONTRACT_KIND[C.kind].ico, `Sign ${C.name}`, C.pay, 'a round' + (C.rounds < 90 ? `, ${C.rounds} rounds` : ', for good'), `$${C.fee}k to sign now`, { t: 'contract', k }); }
+    for (const t of myTowns(st, pid)) { const k = st.towns.indexOf(t); if (t.lots !== st.round && t.level >= 1) add('lots', '🏡', `Auction town lots in ${t.name}`, lotValue(st, t), 'now', 'the town does not grow this payday', { t: 'lots', town: k }); }
+    const bumped = (st.land[pid] || []).filter(L => landValue(st, L.hex, L.paid) > L.paid); if (bumped.length) { const v = bumped.reduce((q, L) => q + landValue(st, L.hex, L.paid), 0); add('land', '🗺️', `Sell ${bumped.length} parcel${bumped.length === 1 ? '' : 's'} of land the track has raised`, v, 'now', 'no more gain if a town comes', { t: 'sellLand', hex: bumped[0].hex }); }
+    if (p.grant > 0) add('grant', '📜', `Sell ${p.grant} sections of grant land`, p.grant * grantPrice(st, pid), 'now', `$${p.grant}k of score at the end`, { t: 'sellGrant', n: p.grant });
+    const sur = surplusGoods(st, pid), sv = sellValue(st, pid, sur); if (sv >= 2) add('goods', '📦', `Sell surplus stock (${fmtGoods(sur)})`, sv, 'now', 'half what it cost', { t: 'sellGoods', goods: sur });
+    if (p.loans < creditLimit(st, pid)) add('loan', '🏦', `Borrow (loan ${p.loans + 1} of ${creditLimit(st, pid)})`, 10, 'now', `interest $1k a round per 2 loans; share price falls`, { t: 'loan' });
+    if (p.sh[pid] > 3) add('share', '📈', 'Sell one of your own shares', Math.floor(sharePrice(st, pid) * 9 / 10), 'now', 'gives away $8k+ if your line wins', { t: 'sellShare', line: pid });
+    for (const q of st.players) if (q.id !== pid && p.sh[q.id] && !q.out) add('share', '📈', `Sell a ${q.short} share`, Math.floor(sharePrice(st, q.id) * 9 / 10), 'now', 'its payout if that line wins', { t: 'sellShare', line: q.id });
+    if (p.pay > 0) add('pay', '✂️', `Cut to ${PAY[p.pay - 1].name}`, Math.max(1, wagesOf(p) - Math.ceil(wagesOf(Object.assign({}, p, { pay: p.pay - 1 })))), 'every payday', `morale ${PAY[p.pay - 1].mood > 0 ? '+' : ''}${PAY[p.pay - 1].mood} a round instead of ${PAY[p.pay].mood > 0 ? '+' : ''}${PAY[p.pay].mood}`, { t: 'pay', level: p.pay - 1 });
+    if (!(st.turn && st.turn.pid === pid && st.turn.skim)) add('skim', '🤫', 'Skim from the construction contract', 4, 'now', `scandal risk +8% a payday (fine, shares fall)`, { t: 'skim' });
+    return o;
+  }
+
   // ---------- what each seat may see ----------
   function view(st, pid) {
-    const v = clone(st), over = st.phase === 'over';
+    const v = upgrade(clone(st)), over = st.phase === 'over';
     if (!over) {
       v.rng = 0; v.seed = 0; v.deck = v.deck.map(() => -1);
       v.land = v.land.map((L, k) => (k === pid ? L : []));
       v.found = v.found.map((L, k) => (k === pid ? L : []));
-      v.players.forEach((p, k) => { if (k !== pid) { p.persona = null; } p.scandalSeen = k === pid ? p.scandal : null; if (k !== pid) p.scandal = 0; });
+      v.players.forEach((p, k) => { if (k !== pid) { p.persona = null; p.plan = null; } p.scandalSeen = k === pid ? p.scandal : null; if (k !== pid) p.scandal = 0; });
+      // the land's secrets: only what this seat's surveyors and scouts have found, and what track has laid bare
+      if (v.hidden) { const known = new Set((v.scouted && v.scouted[pid] || []).concat(v.pub || [])), h = {}; for (const k in v.hidden) if (known.has(+k)) h[k] = v.hidden[k]; v.hidden = h; }
+      if (v.scouted) v.scouted = v.scouted.map((L, k) => (k === pid ? L : []));
       if (v.auction) v.auction.bids = Object.fromEntries(Object.keys(v.auction.bids).map(k => [k, +k === pid ? v.auction.bids[k] : {}]));
       v.fxq = v.fxq.filter(f => f.priv == null || f.priv === pid).map(f => (f.kind === 'auctionDone' ? Object.assign({}, f, { bids: null }) : f));
       v.log = v.log.filter(l => l.priv == null || l.priv === pid);
@@ -838,10 +1211,13 @@
   const ET = {
     MAP, NH, COLS, ROWS, T, TK, TERRAIN_NAME, RIVER_NAME, GOODS, GOOD_NAME, PRICE, GANGS, GANG, ORIGINS, PAY, BOND, SEASONS, LINES, FACIL, INVEST, INV_KEYS, PERSONAS, PERSONA_KEYS, CARDS, CARD_KEYS, NAT, NAT_HEX, NEAR_NAT, LENGTH, DOCTORS, PASS, CITY_AT, SITE_AT, GOAL,
     H_T, H_E, H_R, H_W, H_N, H_F, NBR,
-    newGame, legal, check, apply, actor, view, stripVis, foodNeed, wageOf, SPIKE_MULT, SPIKE_PAY, COMPLETE, CAL_AID, aidOf, FORECLOSE, meetable, bondOf, BOND2, OMAHA2,
+    newGame, legal, check, apply, actor, view, stripVis, foodNeed, wageOf, SPIKE_MULT, SPIKE_PAY, COMPLETE, CAL_AID, aidOf, FORECLOSE, meetable, bondOf, BOND2, OMAHA2, STOCKTON4, START_ADJ,
     req, reqCost, permit, sellValue, missingFor, canTown, cardOpts, dues, incomeEst, wealth, sharePrice, shareValue, landPrice, landValue, grantPrice, creditLimit, price, orderCost, fuelNeed, workMult, wagesOf, gangCount,
     townIncome, townValue, trafficOf, linkedCities, linkedSite, siteVisible, frontier, surveyFrontier, ownTrack, touchesOwn, townAt, surveyedBy, trackNear, anySurveyNear, highCountry, passable, desert, tkey,
-    dist, hexXY, lonLat, haulExtra, haulDist, describeHex, riverName, pathCost, season, year, myTowns, active, jobCanWork, nearNation, fmtGoods, fmtCrew, natLandName, waterTowers
+    dist, hexXY, lonLat, haulExtra, haulDist, describeHex, riverName, pathCost, season, year, myTowns, active, jobCanWork, nearNation, fmtGoods, fmtCrew, natLandName, waterTowers,
+    // the land, the route choices and the money (v2)
+    FEAT, FEAT_NAME, FEAT_HEXES, FEATS, HIDDEN_KINDS, REG, REGION, regionOf, GRADE_NAME, gradeOf, H_REL, TOWN_SITE, CONTRACTS, CONTRACT_KIND, CONTRACT_AT, ROUTE_COL, SCOUT_SP, SCOUT_RANGE, SCOUT_R,
+    reqAt, hiddenAt, genHidden, within, upgrade, costBreak, natFeeEst, routeOptions, forecast, moneyWays, incomeBreak, pendingBonds, surplusGoods, contractsOpen, contractsOf, contractPay, featGoods, linkedFeats, linkedGold, sightsOf, goldOf, lotValue, nearFeat, regionPrice
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = ET; else root.ET = ET;
 })(typeof window !== 'undefined' ? window : globalThis);

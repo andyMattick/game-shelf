@@ -3,7 +3,7 @@
  * Every rule is in engine.js: this file asks ET.check() what can be done and sends the choice to ET.apply(). */
 (function () {
   'use strict';
-  const ET = window.ET, Bots = window.ETBots, Snd = window.ETSound, Net = window.GameNet, Saves = window.GameSave;
+  const ET = window.ET, Bots = window.ETBots, Snd = window.ETSound, Net = window.GameNet, Saves = window.GameSave, Help = window.ETHelp;
   const GAME_ID = 'end-of-track', MAP = ET.MAP;
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -269,23 +269,48 @@
     if (S.sel != null && st.phase !== 'play') S.sel = null;
     R.setState(ET.view(st, S.viewer), S.viewer, uiFor());
     if (R.invalidateTrains) R.invalidateTrains();
-    refresh(); scheduleBot(); maybeOver(); maybeSheets();
+    refresh(); scheduleBot(); maybeOver(); maybeSheets(); maybeTour();
     if (st.phase === 'over' && S.mode === 'local') Saves.clearLocal();
+    if (st.phase === 'over' && S.tour) endTour();
   }
-  // what the map should light up: the suggested route, where I can build, where I can survey
+  const suggestOn = () => !!store.get('et:suggest', false);
+  const coachOn = () => store.get('et:coach', true) !== false;
+  // this seat's view of the game (cached per version): the route options, the advice and the cards read only this
+  function myView() { const st = S.game; if (!st || S.viewer == null) return null; const c = S._vv; if (c && c.v === st.v && c.gid === st.gid && c.pid === S.viewer) return c.view; const view = ET.view(st, S.viewer); S._vv = { v: st.v, gid: st.gid, pid: S.viewer, view }; return view; }
+  function myOptions() { const v = myView(); if (!v || v.phase !== 'play' || v.players[S.viewer].out) return null; try { return ET.routeOptions(v, S.viewer); } catch (e) { console.warn(e); return null; } }
+  const planLeft = () => { const v = myView(); return v ? Help.planLeft(v, S.viewer) : []; };
+  const GRADE_COL = ['#4fd1b0', '#c6e65a', '#f5b843', '#ef7d3a', '#d6453d'];
+  // what the map should light up: your committed route (or the suggestion, if you turned it on); the route choices
   function myRoute() {
     const st = S.game, v = S.viewer; if (!st || v == null || st.players[v].out) return [];
+    const left = planLeft(), job = st.players[v].job && st.players[v].job.hex;
+    if (left.length) return job != null && left[0] !== job && ET.NBR[job].includes(left[0]) ? [job].concat(left) : left;
     const p = st.players[v], key = [st.gid, st.round, p.trackN, p.job ? p.job.hex : -1, st.players.map(q => q.trackN).join('.'), st.nations.map(N => (N.treaty[v] ? 1 : 0) + (N.passage[v] ? 2 : 0)).join('')].join(':');
     if (key !== S.routeKey) { S.routeKey = key; try { S.route = Bots.route(ET.view(st, v), v, Bots.PARAMS('engineer')) || []; } catch (e) { S.route = []; } }
     return S.route;
   }
+  const routeFrom = (st, pid, h0) => { const p = st.players[pid]; if (p.job && (p.job.hex === h0 || ET.NBR[p.job.hex].includes(h0))) return p.job.hex === h0 ? null : p.job.hex; const j = ET.NBR[h0].find(x => st.track[x] === pid + 1); return j == null ? null : j; };
   function uiFor() {
-    const st = S.game, v = S.viewer, u = { nations: showNations, sel: S.sel, lit: null, litCol: '#ffd86a' };
+    const st = S.game, v = S.viewer, u = { nations: showNations, sel: S.sel, lit: null, litCol: '#ffd86a', routes: null, feats: null, grade: null };
     if (st && v != null && st.phase === 'play' && !st.players[v].out) {
-      const p = st.players[v]; u.job = p.job ? p.job.hex : null;
-      if (S.tab === 'build' || S.tab === 'supply' || S.tab === 'crew') u.lit = myRoute().slice(0, 8);
+      const p = st.players[v], vw = myView(), left = planLeft(), routes = [], tint = new Map(); u.job = p.job ? p.job.hex : null;
+      const shade = hs => { for (const h of hs) if (!tint.has(h)) tint.set(h, GRADE_COL[ET.gradeOf(h)]); };
+      if (left.length) { routes.push({ id: 'plan', label: '★ Your route', col: '#ffd86a', hexes: left.slice(0, 16), from: routeFrom(st, v, left[0]), chosen: true }); shade(left.slice(0, 16)); }
+      else if (suggestOn() && (S.tab === 'build' || S.tab === 'supply' || S.tab === 'crew')) { u.lit = myRoute().slice(0, 8); u.litCol = '#fff1c4'; }
+      if (S.tab === 'build' && (!left.length || S.showRoutes)) { const ro = myOptions(); if (ro) for (const o of ro.opts) { routes.push({ id: o.id, label: o.id, col: o.col, hexes: o.hexes, from: routeFrom(st, v, o.hexes[0]), chosen: S.cmp === o.id, dim: !!S.cmp && S.cmp !== o.id }); shade(o.hexes); } }
+      u.routes = routes.length ? routes : null; u.grade = tint.size ? [...tint] : null; u.feats = featsNear(vw, v, routes);
     }
     return u;
+  }
+  // the features worth an icon on the map: near your railhead or your route choices, with what your scouts found
+  function featsNear(vw, pid, routes) {
+    const p = vw.players[pid], c = p.job ? p.job.hex : p.head, near = new Set(); for (const r of routes) for (const h of r.hexes) for (const j of ET.within(h, 2)) near.add(j);
+    const out = [], ok = h => ET.dist(h, c) <= 9 || near.has(h);
+    for (const h of ET.FEAT_HEXES) if (ok(h) && !(ET.FEAT[h] === 'shore' && !near.has(h))) out.push({ h, ico: ET.FEATS[ET.FEAT[h]].ico });
+    for (const k in vw.hidden || {}) { const h = +k; if (ok(h) && !vw.track[h]) out.push({ h, ico: ET.FEATS[vw.hidden[k]].ico, hidden: true }); }
+    ET.CONTRACTS.forEach((C, k) => { if (vw.contracts && vw.contracts[k].owner < 0 && ok(C.hex) && !ET.FEAT[C.hex]) out.push({ h: C.hex, ico: '📜' }); });
+    for (const h of near) if (ET.TOWN_SITE.has(h) && !vw.track[h] && !ET.FEAT[h] && ET.CITY_AT[h] == null && routes.some(r => r.hexes.includes(h))) out.push({ h, ico: '🏠' });
+    return out.slice(0, 60);
   }
   function pushUI() { if (R) R.setUI(uiFor()); }
 
@@ -294,10 +319,10 @@
     const st = S.game; if (!st) return; const p = me();
     $('#seasonLbl').textContent = `${ET.SEASONS[ET.season(st)]} ${ET.year(st)}`; $('#roundTxt').textContent = `${st.round}/${st.opts.rounds}`;
     if (p) {
-      const d = ET.dues(st, p.id), inc = ET.incomeEst(st, p.id), bonds = pendingBonds(p), short = p.cash + inc + bonds - d.total;
+      const d = ET.dues(st, p.id), F = p.out ? null : ET.forecast(myView(), p.id), inc = F ? F.now.inc : 0, bonds = F ? F.now.bonds : 0, short = F ? F.now.left : 0;
       $('#cashTxt').textContent = money(p.cash); $('#cashTxt').className = p.cash < d.total * 0.3 ? 'warn' : '';
       $('#payTxt').textContent = money(d.total); $('#payTxt').className = short < 0 ? 'warn' : 'ok';
-      $('#statPay').title = `Payday after this round: ${money(d.total)} due; you have ${money(p.cash)} cash, about ${money(inc)} income${bonds ? ` and ${money(bonds)} bonds` : ''} coming.`;
+      $('#statPay').title = `Payday after this round: ${money(F ? F.now.need : d.total)} due; you have ${money(p.cash)} cash, about ${money(inc)} income${bonds ? ` and ${money(bonds)} bonds` : ''} coming.${short < 0 ? ` ${money(-short)} short: see the Money tab.` : ''}`;
       $('#moraleTxt').textContent = p.morale; $('#moraleTxt').className = p.morale < 35 ? 'warn' : p.morale >= 65 ? 'ok' : '';
       $('#shareTxt').textContent = money(ET.sharePrice(st, p.id));
     }
@@ -309,16 +334,15 @@
   }
   function renderLog() { const st = S.game; if (!st) return; const lg = $('#log'); lg.innerHTML = ''; let r = -1; for (const l of st.log) { if (l.priv != null && l.priv !== S.viewer) continue; if (l.r !== r) { r = l.r; lg.appendChild(el('div', 'big', `${ET.SEASONS[(r - 1) % 4]} ${1864 + Math.floor((r - 1) / 4)}`)); } lg.appendChild(el('div', l.priv != null ? 'priv' : l.big ? 'big' : '', esc(l.text))); } }
   function setCaption(t) { const c = $('#capText'); if (t) { c.textContent = t; c.classList.add('on'); } else c.classList.remove('on'); }
-  const pendingBonds = p => { let b = 0; for (const h of p.uninsp) b += ET.bondOf(S.game, h); return p.inspector ? b : 0; };
   function renderTabs() {
     const box = $('#dtabs'); box.innerHTML = '';
     for (const [k, ico, nm] of TABS) { const b = el('button', '', `<span>${ico}</span>${nm}`); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.tab === k); b.dataset.tab = k; b.onclick = () => { S.tab = k; renderTabs(); renderDock(); pushUI(); }; box.appendChild(b); }
   }
   function tabDots() {
     const st = S.game, p = me(); if (!st || !p) return {};
-    const d = ET.dues(st, p.id), short = p.cash + ET.incomeEst(st, p.id) + pendingBonds(p) - d.total, o = {};
+    const short = p.out ? 0 : ET.forecast(myView(), p.id).now.left, o = {};
     if (short < 0) o.money = 1;
-    const r = myRoute(); if (r[0] != null) { const R2 = ET.req(r[0], ET.season(st)); if (R2 && !p.job) for (const g in R2.stock) if (p.stock[g] < R2.stock[g]) o.supply = 1; const n = ET.H_N[r[0]]; if (n && !(ET.H_F[r[0]] & 1)) { const N = st.nations[n - 1]; if (!N.treaty[p.id] && !N.passage[p.id]) o.nations = 1; } }
+    const r = myRoute(); if (r[0] != null) { const R2 = ET.reqAt(myView(), r[0], ET.season(st), p.id); if (R2 && !p.job) for (const g in R2.stock) if (p.stock[g] < R2.stock[g]) o.supply = 1; const n = ET.H_N[r[0]]; if (n && !(ET.H_F[r[0]] & 1)) { const N = st.nations[n - 1]; if (!N.treaty[p.id] && !N.passage[p.id]) o.nations = 1; } }
     return o;
   }
   function renderDock() {
@@ -334,32 +358,125 @@
     else { const w = st.turn.wp; hint.innerHTML = `<b>Your turn.</b> Crews left: grading ${w.G}, laying ${w.L}, bridges ${w.B}, blasting ${w.X} · survey ${st.turn.sp}. ${S.tab === 'build' ? 'Tap a lit hex.' : ''}`; }
     ({ build: buildTab, supply: supplyTab, crew: crewTab, money: moneyTab, towns: townsTab, nations: nationsTab, shares: sharesTab })[S.tab](panel, st, p);
     if (myT && st.turn.step === 'act' && st.phase === 'play') { const e = el('div', 'acts endbar'); e.appendChild(el('span', 'grow')); const b = btn('End turn ▸', 'go', () => commit(p.id, { t: 'end' })); b.id = 'endTurn'; e.appendChild(b); panel.appendChild(e); }
+    renderCoach(); tourHi();
+  }
+  // ---------- the "what to do next" line ----------
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game, p = me(); if (!box) return;
+    if (!coachOn() || !st || !p || p.out || st.phase !== 'play') { box.classList.add('hidden'); return; }
+    let a = null; try { a = Help.advice(myView(), p.id)[0]; } catch (e) { console.warn(e); }
+    if (!a) { box.classList.add('hidden'); return; }
+    box.innerHTML = `<button class="go2" title="${esc(a.text)}"><span>💡 ${esc(a.text)}</span></button><button class="x" aria-label="Turn advice off" title="Turn the advice line off">✕</button>`;
+    box.dataset.k = a.k; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => { if (a.tab && S.tab !== a.tab) { S.tab = a.tab; renderTabs(); renderDock(); pushUI(); } if (a.hex != null) { S.sel = a.hex; pushUI(); R.flyTo(a.hex, 5); } };
+    box.querySelector('.x').onclick = () => { store.set('et:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+  }
+  // ---------- the guided first game: coach cards on the real board ----------
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('et:tour', '') === 'done') return;
+    if (!myTurn() || st.turn.step !== 'act' || pausedNow()) return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && myTurn()) startTour(); }, 1200 * (window.ET_TEST_SPEED || 1));
+  }
+  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
+  function endTour(msg) { S.tour = null; store.set('et:tour', 'done'); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; tourHi(); if (msg) toast(msg); }
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach'), st = S.game, p = me();
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden');
+    if (step.tab && S.tab !== step.tab) { S.tab = step.tab; renderTabs(); renderDock(); pushUI(); }
+    if (step.fly === 'head' && p && R) R.flyTo(p.job ? p.job.hex : p.head, 5);
+    if (step.id === 'routes' && R && st) { const ro = myOptions(); if (ro && ro.opts.length) R.focusTurn(ro.opts.flatMap(o => o.hexes)); }
+    box.querySelector('[data-skip]').onclick = () => endTour('Tour skipped. Replay it from the ☰ menu or How to play.');
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) endTour('Tour done. The 💡 line keeps suggesting moves.'); else { t.i++; renderTour(); } };
+    tourHi();
+  }
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const step = Help.TOUR[t.i]; if (!step.target) return;
+    const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0); if (!e) return; e.classList.add('coachHi');
+    if (t.shown !== t.i) { t.shown = t.i; try { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* old browsers */ } }
   }
   function btn(t, cls, fn, title, dis) { const b = el('button', 'btn ' + (cls || ''), t); b.onclick = fn; if (title) b.title = title; if (dis) b.disabled = true; return b; }
   const can = a => { const st = S.game, p = me(); return !!(st && p && canAct() && !ET.check(st, p.id, a)); };
   const act = a => { const p = me(); if (p) commit(p.id, a); };
   const why = a => { const st = S.game, p = me(); if (!st || !p) return ''; if (!myTurn()) return 'Not your turn.'; return ET.check(st, p.id, a) || ''; };
 
-  // ---- Build: the job, the route, the next hexes ----
+  // ---- Build: the job, your route, the route choices, the hexes ready to build ----
+  const hexLabel = h => `${esc(ET.TERRAIN_NAME[ET.tkey(h)])}${ET.H_R[h] ? ' · ' + ET.RIVER_NAME[ET.H_R[h]] : ''}${ET.PASS[h] ? '<br><small>' + esc(ET.PASS[h]) + '</small>' : ''}`;
+  function hexRow(st, p, h, k, first) {
+    const vw = myView(), R2 = ET.reqAt(vw, h, ET.season(st), p.id); if (!R2) return null; const tr = el('tr'); const sv = ET.surveyedBy(st, p.id, h), pm = ET.permit(st, p.id, h), cb = ET.costBreak(vw, p.id, h);
+    const hid = ET.hiddenAt(vw, h, p.id), f = ET.FEAT[h], gr = ET.gradeOf(h);
+    const stock = Object.keys(R2.stock).filter(g => R2.stock[g]).map(g => `<span style="${p.stock[g] < R2.stock[g] ? 'color:#a8382c;font-weight:800' : ''}">${GOOD_ICO[g]}${R2.stock[g]}</span>`).join(' ');
+    tr.innerHTML = `<td><i class="gdot" style="background:${GRADE_COL[gr]}"></i>${hexLabel(h)}${f ? ` ${ET.FEATS[f].ico}` : ''}${hid ? ` ${ET.FEATS[hid].ico}` : ''}${!pm.ok ? '<br><small style="color:#a8382c">' + esc(ET.NAT[pm.nat].name) + ' land</small>' : ''}</td><td class="n">${cb ? money(cb.total) : ''}<br><small class="mut">bond ${money(ET.bondOf(st, h))}</small></td><td>${stock}</td>`;
+    const td = el('td');
+    if (first && !p.job) { if (!sv) td.appendChild(btn('Survey', 'tiny', () => act({ t: 'survey', hex: h }), null, !can({ t: 'survey', hex: h }))); else { const a = { t: 'build', hex: h }; if (can(a)) td.appendChild(btn('Build', 'tiny brass', () => act(a))); else { const a2 = Object.assign({ buy: true }, a); if (can(a2)) td.appendChild(btn('Rush+build', 'tiny brass', () => act(a2), 'Buy the missing stock at the rush price and start')); else td.appendChild(btn('Why?', 'tiny', () => toast(why(a)))); } } }
+    else if (!sv) td.appendChild(btn('Survey', 'tiny', () => act({ t: 'survey', hex: h }), null, !can({ t: 'survey', hex: h })));
+    td.appendChild(btn('👁', 'tiny', () => { S.sel = h; pushUI(); R.flyTo(h, 6); showCard(hexCard(h), null, null, true); }));
+    tr.appendChild(td); return tr;
+  }
+  const hexTable = () => { const t = el('table', 'tbl'); t.innerHTML = '<tr><th>Hex</th><th class="n">Cost</th><th>Stock</th><th></th></tr>'; return t; };
   function buildTab(panel, st, p) {
     const w = st.turn.wp;
     const bars = el('div', 'bars', `<div>Grading<b>${myTurn() ? w.G : '-'}</b>${gangsN(p.crew.g)}</div><div>Laying<b>${myTurn() ? w.L : '-'}</b>${gangsN(p.crew.l)}</div><div>Bridges<b>${myTurn() ? w.B : '-'}</b>${gangsN(p.crew.b)}</div><div>Blasting<b>${myTurn() ? w.X : '-'}</b>${gangsN(p.crew.x)}</div>`);
     panel.appendChild(bars);
     if (p.job) { const J = p.job; panel.appendChild(el('div', 'box', `<h5>Working ${esc(ET.describeHex(J.hex))}</h5>Still to do: ${['G', 'B', 'X', 'L'].filter(k => J.need[k]).map(k => `${{ G: 'grading', B: 'bridge work', X: 'blasting', L: 'laying' }[k]} ${J.need[k]}`).join(', ') || 'nothing'}${ET.season(st) === 3 && ET.highCountry(J.hex) ? '<br><small>Winter: high-country work goes at half pace.</small>' : ''}`)); const r = el('div', 'acts'); r.appendChild(btn('Work it ▸', 'brass', () => act({ t: 'build', hex: J.hex }), null, !can({ t: 'build', hex: J.hex }))); r.appendChild(btn('Show', 'small', () => R.flyTo(J.hex, 6))); panel.appendChild(r); }
-    const route = myRoute();
-    const box = el('div', 'box'); box.appendChild(el('h5', '', 'Suggested route (gold on the map)'));
-    if (!route.length) box.appendChild(el('div', 'mut', st.opts.n === 2 ? 'No way west found.' : 'No line to meet.'));
-    const tbl = el('table', 'tbl'); tbl.innerHTML = '<tr><th>Hex</th><th>Work</th><th>Stock</th><th></th></tr>';
-    route.slice(0, 5).forEach((h, k) => {
-      const R2 = ET.req(h, ET.season(st)); if (!R2) return; const tr = el('tr'); const sv = ET.surveyedBy(st, p.id, h), pm = ET.permit(st, p.id, h);
-      const stock = Object.keys(R2.stock).filter(g => R2.stock[g]).map(g => `<span style="${p.stock[g] < R2.stock[g] ? 'color:#a8382c;font-weight:800' : ''}">${GOOD_ICO[g]}${R2.stock[g]}</span>`).join(' ');
-      tr.innerHTML = `<td>${esc(ET.TERRAIN_NAME[ET.tkey(h)])}${ET.H_R[h] ? ' · ' + ET.RIVER_NAME[ET.H_R[h]] : ''}${ET.PASS[h] ? '<br><small>' + esc(ET.PASS[h]) + '</small>' : ''}${!pm.ok ? '<br><small style="color:#a8382c">' + esc(ET.NAT[pm.nat].name) + ' land</small>' : ''}</td><td>G${R2.G} L${R2.L}${R2.B ? ' B' + R2.B : ''}${R2.X ? ' X' + R2.X : ''}</td><td>${stock}</td>`;
-      const td = el('td'); if (k === 0 && !p.job) { if (!sv) td.appendChild(btn('Survey', 'tiny', () => act({ t: 'survey', hex: h }), null, !can({ t: 'survey', hex: h }))); else { const a = { t: 'build', hex: h }; if (can(a)) td.appendChild(btn('Build', 'tiny brass', () => act(a))); else { const a2 = Object.assign({ buy: true }, a); if (can(a2)) td.appendChild(btn('Rush+build', 'tiny brass', () => act(a2), 'Buy the missing stock at the rush price and start')); else td.appendChild(btn('Why?', 'tiny', () => toast(why(a))) ); } } } else if (!sv) td.appendChild(btn('Survey', 'tiny', () => act({ t: 'survey', hex: h }), null, !can({ t: 'survey', hex: h })));
-      td.appendChild(btn('👁', 'tiny', () => { S.sel = h; pushUI(); R.flyTo(h, 6); showCard(hexCard(h), null, null, true); }));
-      tr.appendChild(td); tbl.appendChild(tr);
-    });
-    box.appendChild(tbl); panel.appendChild(box);
-    panel.appendChild(el('div', 'mut', 'Tap any hex on the map for what it takes, to survey it, build on it, buy it in secret or found a town.'));
+    const left = planLeft(), ro = myOptions();
+    // your committed route
+    if (left.length) {
+      const box = el('div', 'box plan'); box.id = 'planBox'; box.innerHTML = `<h5>★ Your route: ${esc(p.plan.name)}</h5><div class="mut">${left.length} hex${left.length === 1 ? '' : 'es'} to go on it · only you know it (your stakes are public)</div>`;
+      const tbl = hexTable(); const rt = myRoute(); rt.slice(0, 5).forEach((h, k) => { const tr = hexRow(st, p, h, k, k === 0); if (tr) tbl.appendChild(tr); }); box.appendChild(tbl);
+      const r = el('div', 'acts'); r.appendChild(btn(S.showRoutes ? 'Hide the other routes' : 'Change route…', 'small', () => { S.showRoutes = !S.showRoutes; S.cmp = null; renderDock(); pushUI(); })); r.appendChild(btn('Show on the map', 'small', () => R.focusTurn(left.slice(0, 12)))); box.appendChild(r);
+      panel.appendChild(box);
+    }
+    // the choices
+    if (!left.length || S.showRoutes) {
+      const box = el('div', 'box'); box.id = 'routeBox';
+      if (!ro || !ro.opts.length) box.innerHTML = `<h5>Route choices</h5><div class="mut">${st.opts.n === 2 ? 'No way west found.' : 'No line to meet.'}</div>`;
+      else {
+        box.innerHTML = `<h5>Route choices toward ${esc(ro.toward)}</h5><div class="mut" style="margin-bottom:2px">The next ${ro.opts[0].len} hexes, ${ro.opts.length} ways. Costs are at today's prices with your crews; unscouted hexes may hide surprises.</div><div class="glegend">Grade on the map: ${ET.GRADE_NAME.map((g, i) => `<span><i class="gdot" style="background:${GRADE_COL[i]}"></i>${g}</span>`).join('')}</div>`;
+        for (const o of ro.opts) {
+          const d = el('div', 'ropt' + (S.cmp === o.id ? ' on' : '')); d.style.setProperty('--c', o.col);
+          const unsc = o.unscouted ? `<span class="pill" title="hexes your scouts and surveyors have not seen">🔭 ${o.unscouted} unscouted</span>` : '<span class="pill ok">scouted</span>';
+          d.innerHTML = `<div class="rh"><b class="rl">${o.id}</b><span class="rn">${esc(o.name)}</span>${(o.tags || []).map(t => `<span class="pill tag">${esc(t)}</span>`).join('')}</div><div class="rs">${esc(Help.routeLine(o))}</div>${o.hazards.length ? `<div class="rz">⚠ ${esc(o.hazards.slice(0, 3).join(' · '))}</div>` : ''}<div class="rz mut">${unsc} Bonds ${money(o.bond)} · then about ${o.goLen - o.len} hexes, ${money(o.toGo)} to ${esc(ro.toward)}</div>`;
+          const r = el('div', 'acts');
+          r.appendChild(btn('👁 Show', 'tiny', () => { S.cmp = S.cmp === o.id ? null : o.id; renderDock(); pushUI(); if (S.cmp) R.focusTurn(o.hexes); }));
+          const first = o.hexes.findIndex(h => !(myView().scouted[p.id] || []).includes(h)), sc = { t: 'scout', hex: o.hexes[Math.min(o.hexes.length - 1, Math.max(0, first) + 2)] };
+          if (o.unscouted) r.appendChild(btn(`🔭 Scout (${ET.SCOUT_SP} pts)`, 'tiny', () => act(sc), `Your survey party maps ${ET.SCOUT_R} hexes round it: quicksand, gold, easy grades, washouts. Secret. ${st.turn.sp} survey points left.`, !can(sc)));
+          const pa = { t: 'plan', hexes: o.hexes, name: `Route ${o.id}, ${o.name}`, stake: 12 };
+          r.appendChild(btn('Choose ✓', 'tiny brass', () => { S.showRoutes = false; S.cmp = null; act(pa); }, 'Commit to this route (secret) and stake its first hexes with the survey points you have left (stakes are public)', !can(pa)));
+          d.appendChild(r); box.appendChild(d);
+        }
+        const r = el('div', 'acts'); r.appendChild(btn('Compare all ▸', 'small', () => compareSheet())); r.appendChild(el('span', 'grow'));
+        r.appendChild(btn(`💡 Suggestion: ${suggestOn() ? 'on' : 'off'}`, 'small', () => { store.set('et:suggest', !suggestOn()); renderDock(); pushUI(); }, 'Light up the line the Engineer would take, as advice. It never picks for you.'));
+        box.appendChild(r);
+      }
+      panel.appendChild(box);
+    }
+    // anything surveyed and ready beside your track (off your route too)
+    const ready = ET.frontier(st, p.id).filter(h => ET.surveyedBy(st, p.id, h) && !(left.length && myRoute().slice(0, 5).includes(h)));
+    if (!p.job && ready.length) { const box = el('div', 'box', '<h5>Surveyed and ready to build</h5>'); const tbl = hexTable(); ready.slice(0, 4).forEach(h => { const tr = hexRow(st, p, h, 0, true); if (tr) tbl.appendChild(tr); }); box.appendChild(tbl); panel.appendChild(box); }
+    panel.appendChild(el('div', 'mut', 'Tap any hex on the map for what it takes and what it holds, to survey it, build on it, buy it in secret or found a town.'));
+  }
+  // every route side by side
+  function compareSheet() {
+    const ro = myOptions(), st = S.game, p = me(); if (!ro || !p) return;
+    const O = ro.opts, row = (lbl, f) => `<tr><th>${lbl}</th>${O.map(o => `<td>${f(o)}</td>`).join('')}</tr>`;
+    const res = o => o.feats.filter(f => ['coal', 'timber', 'spring', 'mormon', 'quarry', 'hot', 'fort', 'post'].includes(f.code)).map(f => `${ET.FEATS[f.code].ico} ${esc(f.name)}`).concat(o.sites.map(k => `${ET.FACIL[MAP.sites[k].kind].ico} ${esc(MAP.sites[k].name)}`)).concat((o.hidden || []).filter(x => x.kind === 'gold' || x.kind === 'easy').map(x => `${ET.FEATS[x.kind].ico} ${ET.FEATS[x.kind].name}`)).join('<br>') || '-';
+    const inc = o => o.cities.map(k => `🚉 ${esc(MAP.cities[k].name)} +${money(MAP.cities[k].traffic)}`).concat(o.contracts.map(k => `📜 ${esc(ET.CONTRACTS[k].name)} ${money(ET.CONTRACTS[k].pay)}/round`)).concat(o.feats.filter(f => f.code === 'butte').map(f => `🗿 ${esc(f.name)} +$1k`)).join('<br>') || '-';
+    const o2 = overlay(`<div class="sheet" style="width:min(1180px,100%)"><h2>Compare the routes</h2><p>The next stretch toward ${esc(ro.toward)}, at today's prices and with your crews. Hexes your scouts have not seen may hide quicksand, washouts, easy grades or gold.</p><div style="overflow:auto"><table class="tbl cmp"><tr><th></th>${O.map(o => `<th style="color:${o.col}"><b class="rl" style="--c:${o.col}">${o.id}</b> ${esc(o.name)}</th>`).join('')}</tr>
+      ${row('Hexes', o => `${o.len}`)}${row('Cost now', o => `<b>${money(o.cost)}</b>`)}${row('Time', o => `~${o.rounds} round${o.rounds === 1 ? '' : 's'}`)}${row('Bridges · tunnels · cuts', o => `${o.bridges} · ${o.tunnels} · ${o.cuts}`)}${row('High country', o => o.hc ? `${o.hc} hex${o.hc === 1 ? '' : 'es'}` : '-')}
+      ${row('Nations', o => o.nations.map(n => `${esc(n.name)} (${n.n}, ${n.how === 'treaty' ? 'treaty' : n.how === 'passage' ? `paying ${money(n.fee)}` : n.how === 'deal' ? `about ${money(n.fee)} passage` : 'angry: force only'})`).join('<br>') || 'none')}
+      ${row('Resources', res)}${row('Income on the way', inc)}${row('Town sites', o => o.townSites || '-')}${row('Hazards', o => o.hazards.map(esc).join('<br>') || '-')}
+      ${row('Bonds earned', o => money(o.bond))}${row('Unscouted', o => `${o.unscouted} of ${o.len}`)}${row('Then to the goal', o => `about ${o.goLen - o.len} hexes, ${money(o.toGo)}`)}${row('', o => (o.tags || []).map(t => `<span class="pill tag">${esc(t)}</span>`).join(' '))}
+      </table></div><div class="ends" id="cmpBtns"><button class="btn" data-close>Close</button></div></div>`);
+    const box = o2.querySelector('#cmpBtns');
+    for (const o of O) { const pa = { t: 'plan', hexes: o.hexes, name: `Route ${o.id}, ${o.name}`, stake: 12 }; const b = btn(`Choose ${o.id}`, 'brass small', () => { closeOverlay(o2); S.showRoutes = false; S.cmp = null; act(pa); }, null, !can(pa)); box.insertBefore(b, box.firstChild); }
+  }
+  function routeCard(id) {
+    const ro = myOptions(), p = me(); if (id === 'plan') { const left = planLeft(); return el('div', '', `<button class="x" data-x aria-label="Close">✕</button><div class="kind">Your route · secret</div><h4>${esc(p && p.plan ? p.plan.name : '')}</h4><div>${left.length} hexes to go on it.</div><div class="mut">Change it from the Build tab.</div>`); }
+    const o = ro && ro.opts.find(x => x.id === id); if (!o) return null;
+    return el('div', '', `<button class="x" data-x aria-label="Close">✕</button><div class="kind" style="color:${o.col}">Route ${o.id}</div><h4>${esc(o.name)}</h4><div>${esc(Help.routeLine(o))}</div>${o.hazards.length ? `<div class="why">⚠ ${esc(o.hazards.join(' · '))}</div>` : ''}<div class="mut">Bonds ${money(o.bond)} · then about ${money(o.toGo)} to ${esc(ro.toward)}. Choose it in the Build tab.</div>`);
   }
   // ---- Supplies ----
   const gangsN = n => `${n} gang${n === 1 ? '' : 's'}`;
@@ -412,19 +529,32 @@
     const r = el('div', 'acts'); r.appendChild(btn(p.doctor ? `${p.doctorName}: dismiss` : `Hire ${p.doctorName} ($2k a round)`, 'small', () => act({ t: 'doctor', on: !p.doctor }), 'Stops camp cholera, morale +3 a round, and can visit a nation once a turn', !can({ t: 'doctor', on: !p.doctor }))); pay.appendChild(r);
     panel.appendChild(pay);
   }
-  // ---- Money ----
+  // ---- Money: the next paydays, where the money comes from and goes, and every way to raise it now ----
+  const OUT_NAME = { wages: 'Wages', interest: 'Interest', upkeep: 'Mill and mine upkeep', annuity: 'Treaty annuities', cavalry: 'Cavalry', food: 'Food bought by the commissary', events: 'Floods and repairs' };
+  const IN_NAME = { traffic: '🚉 City traffic', towns: '🏘️ Towns', contracts: '📜 Contracts', gold: '💰 Gold strikes', sights: '🗿 Excursions', aid: '🏛️ California aid', bonds: '🏛️ Bonds' };
   function moneyTab(panel, st, p) {
-    const d = ET.dues(st, p.id), inc = ET.incomeEst(st, p.id), allB = (() => { let b = 0; for (const h of p.uninsp) b += ET.bondOf(st, h); return b; })(), bonds = p.inspector ? allB : 0, short = p.cash + inc + bonds - d.total;
-    panel.appendChild(el('div', short < 0 ? 'warnbox' : 'okbox', short < 0 ? `Payday will be ${money(-short)} short. Raise money now or crews walk off (two missed paydays: bankrupt).` : `Payday is covered with ${money(short)} to spare.`));
-    const t = el('table', 'tbl'); t.innerHTML = `<tr><th>At payday</th><th class="n"></th></tr><tr><td>Cash now</td><td class="n">${money(p.cash)}</td></tr><tr><td>Town income and traffic</td><td class="n">+${money(inc)}</td></tr><tr><td>Bonds (inspector ${p.inspector ? 'coming' : 'not called'}: ${p.uninsp.length} hexes)</td><td class="n">+${money(bonds)}</td></tr><tr><td>Wages (${ET.PAY[p.pay].name})${p.doctor ? ' and the doctor' : ''}</td><td class="n">-${money(d.wages)}</td></tr><tr><td>Interest (${p.loans} loans)</td><td class="n">-${money(d.interest)}</td></tr>${d.upkeep ? `<tr><td>Mill and mine upkeep</td><td class="n">-${money(d.upkeep)}</td></tr>` : ''}${d.annuity ? `<tr><td>Treaty annuities</td><td class="n">-${money(d.annuity)}</td></tr>` : ''}${d.cavalry ? `<tr><td>Cavalry</td><td class="n">-${money(d.cavalry)}</td></tr>` : ''}`;
-    panel.appendChild(t);
-    const r = el('div', 'acts');
-    r.appendChild(btn(`Call the inspector ($1k) → ${money(allB)} bonds`, 'brass small', () => act({ t: 'inspect' }), 'He pays the government bond for every hex since his last visit, at payday. Half of all bonds count against you at the end.', !can({ t: 'inspect' })));
-    r.appendChild(btn(`Borrow $10k`, 'small', () => act({ t: 'loan' }), `Interest $1k a round for every 2 loans. Limit ${ET.creditLimit(st, p.id)}.`, !can({ t: 'loan' })));
-    r.appendChild(btn('Repay $10k', 'small', () => act({ t: 'repay' }), null, !can({ t: 'repay' })));
-    r.appendChild(btn(`Sell ${p.grant} grant sections (${money(p.grant * ET.grantPrice(st, p.id))})`, 'small', () => act({ t: 'sellGrant', n: p.grant }), 'Congress gives 2 sections a hex; they sell for more when you have towns', !p.grant || !can({ t: 'sellGrant', n: p.grant })));
-    r.appendChild(btn('Skim $4k from the contract', 'small', () => confirmSheet('Skim from the contract?', `+$4k now. Each skim adds to the scandal risk: at payday a scandal breaks with chance ${(p.scandalSeen || p.scandal || 0) * 8 + 8}% (fine, shares fall, morale drops, the next inspection pays half). Only you know.`, 'Skim it', () => act({ t: 'skim' })), null, !can({ t: 'skim' })));
-    panel.appendChild(r);
+    const vw = myView(), F = ET.forecast(vw, p.id), d = F.now.dues;
+    const box = el('div', 'box money'); box.id = 'moneyBox';
+    const ok1 = F.now.left >= 0, ok2 = F.next.left >= 0;
+    box.innerHTML = `<div class="${ok1 ? 'okbox' : 'warnbox'}">Payday at the end of this round: you need <b>${money(F.now.need)}</b>, you'll have <b>${money(F.now.have)}</b>. ${ok1 ? `${money(F.now.left)} to spare.` : `<b>${money(-F.now.left)} short</b>: raise it below, or crews walk off (two missed paydays: bankrupt).`}${F.now.inspect ? ` Calling the inspector adds ${money(F.now.inspect)}.` : ''}</div>
+      <div class="${ok2 ? 'mut' : 'warnbox'}" style="margin-top:4px">The payday after: you'll need about ${money(F.next.need)} and have about ${money(F.next.have)} if nothing changes${ok2 ? '.' : ` (<b>${money(-F.next.left)} short</b>)`} · credit left: ${F.credit} loan${F.credit === 1 ? '' : 's'}</div>`;
+    const inc = ET.incomeBreak(vw, p.id), cols = el('div', 'cols2');
+    const tin = el('table', 'tbl'); tin.innerHTML = `<tr><th>Coming in at payday</th><th class="n"></th></tr>` + inc.map(b => `<tr><td>${b.ico} ${esc(b.label)}</td><td class="n">+${money(b.v)}</td></tr>`).join('') + (F.now.bonds ? `<tr><td>🏛️ Bonds (inspector coming)</td><td class="n">+${money(F.now.bonds)}</td></tr>` : '') + (!inc.length && !F.now.bonds ? '<tr><td class="mut">Nothing yet: link cities, sign contracts, build towns, call the inspector.</td><td></td></tr>' : '') + `<tr class="tot"><td>Total</td><td class="n">+${money(F.now.inc + F.now.bonds)}</td></tr>`;
+    const tout = el('table', 'tbl'); tout.innerHTML = `<tr><th>Going out</th><th class="n"></th></tr><tr><td>👷 Wages (${ET.PAY[p.pay].name}${p.doctor ? ', the doctor' : ''})</td><td class="n">-${money(d.wages)}</td></tr>${d.interest ? `<tr><td>🏦 Interest (${p.loans} loans)</td><td class="n">-${money(d.interest)}</td></tr>` : ''}${d.upkeep ? `<tr><td>🏭 Upkeep</td><td class="n">-${money(d.upkeep)}</td></tr>` : ''}${d.annuity ? `<tr><td>🤝 Annuities</td><td class="n">-${money(d.annuity)}</td></tr>` : ''}${d.cavalry ? `<tr><td>🐎 Cavalry</td><td class="n">-${money(d.cavalry)}</td></tr>` : ''}${F.now.food ? `<tr><td>🥩 Food to buy</td><td class="n">-${money(F.now.food)}</td></tr>` : ''}<tr class="tot"><td>Total</td><td class="n">-${money(F.now.need)}</td></tr>`;
+    cols.append(tin, tout); box.appendChild(cols);
+    if (p.lastPay) { const L = p.lastPay, ins = Object.keys(L.inc).filter(k => L.inc[k]), outs = Object.keys(L.out).filter(k => L.out[k] && k !== 'paid'); box.appendChild(el('div', 'mut', `Last payday: ${ins.length ? ins.map(k => `${IN_NAME[k] || k} +${money(L.inc[k])}`).join(', ') : 'no income'}; ${outs.length ? outs.map(k => `${(OUT_NAME[k] || k).toLowerCase()} -${money(L.out[k])}`).join(', ') : 'nothing paid'}.`)); }
+    panel.appendChild(box);
+    // ways to raise money
+    const wb = el('div', 'box'); wb.id = 'waysBox'; wb.appendChild(el('h5', '', 'Ways to raise money now'));
+    const ways = ET.moneyWays(vw, p.id);
+    for (const w of ways) {
+      const ok = can(w.a), b = btn(`<span class="wi">${w.ico}</span><span class="wl">${esc(w.label)}<small>${esc(w.cost)}</small></span><b class="wg">+${money(w.gain)}<small>${esc(w.when)}</small></b>`, 'way', () => w.k === 'skim' ? confirmSheet('Skim from the contract?', `+$4k now. Each skim adds to the scandal risk: at payday a scandal breaks with chance ${((p.scandalSeen || p.scandal || 0) + 1) * 8}% (fine, shares fall, morale drops, the next inspection pays half). Only you know.`, 'Skim it', () => act(w.a)) : act(w.a), ok ? '' : why(w.a), !ok);
+      wb.appendChild(b);
+    }
+    const r = el('div', 'acts'); r.appendChild(btn('Repay a $10k loan', 'small', () => act({ t: 'repay' }), 'Less interest at every payday', !can({ t: 'repay' }))); r.appendChild(el('span', 'grow mut', 'Every payday the bonds, contracts, towns and traffic come in; what you build now earns later.')); wb.appendChild(r);
+    panel.appendChild(wb);
+    // contracts in hand
+    const mineC = ET.contractsOf(vw, p.id); if (mineC.length) panel.appendChild(el('div', 'box', '<h5>Your contracts</h5>' + mineC.map(([c, k]) => `${ET.CONTRACT_KIND[ET.CONTRACTS[k].kind].ico} ${esc(ET.CONTRACTS[k].name)}: ${money(ET.CONTRACTS[k].pay)} a round${c.left < 90 ? `, ${c.left} more` : ', for good'}`).join('<br>')));
     const land = st.land[p.id] || [];
     const lb = el('div', 'box', `<h5>Your land, bought quietly (${land.length})</h5>`);
     if (!land.length) lb.appendChild(el('div', 'mut', 'None. Tap any hex ahead of the track to buy it before the stakes go in: it is worth 2x when track runs next to it, 3x with track on it, 6x with a town. Land nobody builds to is worth half.'));
@@ -439,6 +569,7 @@
       const k = st.towns.indexOf(t), inc = ET.townIncome(st, t), boom = ET.dist(t.hex, p.head) <= 6;
       const box = el('div', 'box', `<h5>${t.hub ? '★ ' : ''}${esc(t.name)} · level ${t.level}${t.hub ? ' · HUB' : ''}</h5><div>${money(inc)} a round · ${boom ? 'booming (railhead near)' : t.inv.depot || t.hub || ET.INV_KEYS.filter(x => t.inv[x]).length >= 2 ? 'holding on' : '<b style="color:#a8382c">emptying out</b>'} · worth ${money(ET.townValue(t))}</div>`);
       const r = el('div', 'acts'); for (const kind of ET.INV_KEYS) { const I = ET.INVEST[kind]; if (t.inv[kind]) { r.appendChild(el('span', 'pill', `${I.ico} ${I.name}`)); continue; } r.appendChild(btn(`${I.ico} ${I.name} $${I.cost}k`, 'tiny', () => act({ t: 'invest', town: k, kind }), I.text, !can({ t: 'invest', town: k, kind }))); }
+      r.appendChild(btn(`🏡 Sell lots +${money(ET.lotValue(st, t))}`, 'tiny', () => act({ t: 'lots', town: k }), 'Auction town lots now: the town does not grow at this payday', !can({ t: 'lots', town: k })));
       r.appendChild(btn('👁', 'tiny', () => R.flyTo(t.hex, 6))); box.appendChild(r); panel.appendChild(box);
     }
     const sites = MAP.sites.map((s, k) => [s, k]).filter(([s, k]) => ET.siteVisible(st, p.id, k) && st.sites[k].owner < 0).map(([s, k]) => [s, k, ET.dist(s.hex, p.head)]).sort((a, b) => a[2] - b[2]).slice(0, 6);
@@ -480,12 +611,29 @@
   // ---------- info cards: hexes, towns, cities, nations, rival lines ----------
   let cardPinned = false;
   function hexCard(h) {
-    const st = S.game, p = me(), k = ET.tkey(h), R2 = ET.req(h, ET.season(st)), n = ET.H_N[h], sacred = ET.H_F[h] & 1, own = st.track[h] - 1;
+    const st = S.game, p = me(), vw = myView(), k = ET.tkey(h), R2 = vw && p ? ET.reqAt(vw, h, ET.season(st), p.id) : ET.req(h, ET.season(st)), n = ET.H_N[h], sacred = ET.H_F[h] & 1, own = st.track[h] - 1;
     const city = ET.CITY_AT[h], ti = ET.townAt(st, h), site = ET.SITE_AT[h];
     let s = `<button class="x" data-x aria-label="Close">✕</button><div class="kind">${esc(ET.TERRAIN_NAME[k])}${ET.H_R[h] ? ' · ' + esc(ET.riverName(h) || ET.RIVER_NAME[ET.H_R[h]]) : ''}${ET.H_W[h] ? ' · woods' : ''}</div><h4>${city != null ? esc(MAP.cities[city].name) : ti >= 0 ? esc(st.towns[ti].name) : ET.PASS[h] ? esc(ET.PASS[h]) : esc(ET.TERRAIN_NAME[k])}</h4>`;
     s += `<div class="mut">${ET.H_E[h]} m high${ET.highCountry(h) ? ' · high country (half pace in winter)' : ''}</div>`;
+    // what the land is: grade, ground, water, region, and what it holds
+    if (ET.passable(h)) {
+      const gr = ET.gradeOf(h), rg = ET.regionOf(h), hid = vw && p ? ET.hiddenAt(vw, h, p.id) : null, f = ET.FEAT[h], ci = ET.CONTRACT_AT[h];
+      const water = ET.H_R[h] ? `${esc(ET.riverName(h) || ET.RIVER_NAME[ET.H_R[h]])} (${ET.RIVER_NAME[ET.H_R[h]]})` : f === 'shore' ? esc(ET.FEAT_NAME[h]) : ET.desert(h) ? 'none: haul it in' : 'creeks';
+      s += `<div class="land"><span><i class="gdot" style="background:${GRADE_COL[gr]}"></i>Grade <b>${ET.GRADE_NAME[gr]}</b></span><span>Ground <b>${esc(ET.TERRAIN_NAME[k].toLowerCase())}${ET.H_W[h] ? ', wooded' : ''}</b></span><span>Water <b>${water}</b></span></div>`;
+      if (rg) s += `<div class="mut" title="${esc(rg.text)}">Region: <b>${esc(rg.name)}</b>. ${esc(rg.text.split('.')[0])}.</div>`;
+      if (f) s += `<div class="feat">${ET.FEATS[f].ico} <b>${esc(ET.FEAT_NAME[h])}</b>: ${esc(ET.FEATS[f].text)}.</div>`;
+      if (hid) s += `<div class="feat hid">${ET.FEATS[hid].ico} <b>${ET.FEATS[hid].name}</b> (your scouts found it${st.pub && st.pub.includes(h) ? '; now known to all' : ', only you know'}): ${esc(ET.FEATS[hid].text)}.</div>`;
+      else if (p && vw && !(vw.scouted[p.id] || []).includes(h) && !st.track[h]) s += `<div class="mut">🔭 Not scouted: quicksand, washouts, easy grades or gold may hide here.</div>`;
+      if (ci != null) { const C = ET.CONTRACTS[ci], c = st.contracts && st.contracts[ci]; s += `<div class="feat">📜 <b>${esc(C.name)}</b>: ${ET.CONTRACT_KIND[C.kind].name}, ${money(C.pay)} a round${C.rounds < 90 ? ' for ' + C.rounds + ' rounds' : ' for good'} to the first line that reaches it (${money(C.fee)} to sign)${c && c.owner >= 0 ? `. <b>Signed by ${esc(st.players[c.owner].short)}.</b>` : '.'}</div>`; }
+      if (ET.TOWN_SITE.has(h) && ET.CITY_AT[h] == null && ET.townAt(st, h) < 0) { const tn = MAP.townNames.find(t => t[1] === h); s += `<div class="mut">🏠 Historical town site${tn ? ` (${esc(tn[0])})` : ''}: a town founded here starts at level 2.</div>`; }
+    }
     if (ti >= 0) { const t = st.towns[ti], o = st.players[t.owner]; s += `<div style="margin-top:4px"><b>${t.dead ? 'Ghost town' : t.hub ? 'Hub town' : 'Town'}</b> of the ${esc(o ? o.lname : '')} · Level ${t.level} · ${money(ET.townIncome(st, t))} a round</div><div class="req">${ET.INV_KEYS.filter(x => t.inv[x]).map(x => `<span>${ET.INVEST[x].ico} ${ET.INVEST[x].name}</span>`).join('') || '<span class="mut">no buildings yet</span>'}</div>`; }
-    if (R2) s += `<div class="req">${['G', 'L', 'B', 'X'].filter(q => R2[q]).map(q => `<span>${{ G: 'grade', L: 'lay', B: 'bridge', X: 'blast' }[q]} ${R2[q]}</span>`).join('')}${Object.keys(R2.stock).filter(g => R2.stock[g]).map(g => `<span class="${p && p.stock[g] < R2.stock[g] ? 'miss' : ''}">${GOOD_ICO[g]} ${R2.stock[g]} ${g}</span>`).join('')}</div><div class="mut">${R2.parts.length ? esc(R2.parts.join(', ')) + ' · ' : ''}bond $${ET.bondOf(S.game, h)}k a hex after inspection</div>`;
+    if (R2 && !st.track[h]) {
+      s += `<div class="req">${['G', 'L', 'B', 'X'].filter(q => R2[q]).map(q => `<span>${{ G: 'grade', L: 'lay', B: 'bridge', X: 'blast' }[q]} ${R2[q]}</span>`).join('')}${Object.keys(R2.stock).filter(g => R2.stock[g]).map(g => `<span class="${p && p.stock[g] < R2.stock[g] ? 'miss' : ''}">${GOOD_ICO[g]} ${R2.stock[g]} ${g}</span>`).join('')}</div>`;
+      const cb = p && vw ? ET.costBreak(vw, p.id, h) : null;
+      if (cb) { const WN = { G: 'grading', B: 'bridge work', X: 'blasting', L: 'laying' }; s += `<table class="cost">${cb.work.map(x => `<tr><td>${WN[x.k]} ${x.n} pts</td><td class="n">$${+x.d.toFixed(1)}k</td></tr>`).join('')}${cb.kit.map(x => `<tr><td>${GOOD_ICO[x.g]} ${x.n} ${x.g} × $${x.pr}k</td><td class="n">$${x.d}k</td></tr>`).join('')}${cb.nat.fee ? `<tr><td>passage to the ${esc(cb.nat.name)}</td><td class="n">$${cb.nat.fee}k</td></tr>` : ''}<tr class="tot"><td>To build, about</td><td class="n">$${cb.total}k</td></tr><tr class="bond"><td>Bond after inspection</td><td class="n">+$${cb.bond}k</td></tr></table>`; }
+      s += `<div class="mut">${R2.parts.length ? esc(R2.parts.join(', ')) + '. ' : ''}${R2.notes.length ? esc(R2.notes.join('; ')) + '.' : ''}</div>`;
+    } else if (R2) s += `<div class="mut">Bond $${ET.bondOf(S.game, h)}k a hex.</div>`;
     else s += `<div class="mut">Track can't go here.</div>`;
     if (n) { const N = st.nations[n - 1], nn = ET.NAT[n - 1]; s += `<div class="${sacred ? 'why' : ''}" style="margin-top:5px"><b style="color:${nn.col}">${esc(nn.name)} land</b>${sacred ? ': sacred. No treaty covers it.' : ''}${p ? ` · mood toward you ${N.mood[p.id] > 0 ? '+' : ''}${N.mood[p.id]} · ${N.treaty[p.id] ? 'you have a treaty' : N.passage[p.id] ? `you pay $${1 + Math.floor(N.inf / 3)}k a hex` : 'no agreement'}` : ''}</div>`; }
     if (own >= 0) s += `<div>Track of the <b style="color:${st.players[own].color}">${esc(st.players[own].lname)}</b></div>`;
@@ -536,14 +684,15 @@
   function hideCard() { $('#card').classList.add('hidden'); cardPinned = false; if (S.sel != null) { S.sel = null; pushUI(); } }
   function cardFor(hit) {
     if (!hit || !S.game) return null;
-    if (hit.kind === 'town') return townCard(hit.id); if (hit.kind === 'nation') return nationCard(hit.id); if (hit.kind === 'line') return lineCard(hit.id); if (hit.kind === 'city') return cityCard(hit.id);
+    if (hit.kind === 'route') return routeCard(hit.id); if (hit.kind === 'town') return townCard(hit.id); if (hit.kind === 'nation') return nationCard(hit.id); if (hit.kind === 'line') return lineCard(hit.id); if (hit.kind === 'city') return cityCard(hit.id);
     if (hit.hex != null) return hexCard(hit.hex); return null;
   }
   function onHover(hit, sx, sy) { if (cardPinned) return; if (!hit) { if (!$('#card').classList.contains('hidden')) $('#card').classList.add('hidden'); return; } const n = cardFor(hit); if (n) showCard(n, sx, sy, false); }
   function onTap(hit, sx, sy, touch, longPress) {
     if (!S.game) return; if (!hit) { hideCard(); return; }
     const h = hit.hex != null ? hit.hex : hit.kind === 'city' ? MAP.cities[hit.id].hex : null;
-    if (h != null && hit.kind !== 'line' && hit.kind !== 'nation') { S.sel = h; pushUI(); }
+    if (hit.kind === 'route' && hit.id !== 'plan') { S.cmp = S.cmp === hit.id ? null : hit.id; if (S.tab !== 'build') { S.tab = 'build'; renderTabs(); } renderDock(); pushUI(); }
+    else if (h != null && hit.kind !== 'line' && hit.kind !== 'nation') { S.sel = h; pushUI(); }
     const n = cardFor(hit); if (n) showCard(n, sx, sy, true);
   }
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#stage') && !e.target.closest('#overlayRoot')) { if (!$('#card').classList.contains('hidden')) hideCard(); } }, true);
@@ -582,10 +731,13 @@
   function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3600); }
   function menu() {
     const on = S.mode === 'online', live = S.game && S.game.phase !== 'over';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'the others move quickly' : 'see each pick, target and the work'}</small></button>${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'the others move quickly' : 'see each pick, target and the work'}</small></button><button id="mCoach">💡 Advice line: <b>${coachOn() ? 'on' : 'off'}</b> <small>a hint in the dock about what to do next</small></button><button id="mSuggest">Suggested route: <b>${suggestOn() ? 'on' : 'off'}</b> <small>light up the line the Engineer would take (advice only)</small></button>${live ? '<button id="mTour">▶ Guided tour <small>ten short steps on the real board</small></button>' : ''}${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
     o.querySelector('#mFast').onclick = () => { store.set('et:fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on.' : "Fast bots off: you'll see each pick, target and the work."); };
+    o.querySelector('#mCoach').onclick = () => { store.set('et:coach', !coachOn()); closeOverlay(o); renderCoach(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    o.querySelector('#mSuggest').onclick = () => { store.set('et:suggest', !suggestOn()); closeOverlay(o); renderDock(); pushUI(); toast(suggestOn() ? 'Suggested route on: a pale line shows the Engineer\'s way. It never picks for you.' : 'Suggested route off.'); };
+    const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     if (live) { o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); }; o.querySelector('#mLeave').onclick = () => { closeOverlay(o); toast(on ? 'Rejoin from Continue on the start screen.' : 'Saved. Pick it up from Continue.'); leaveGame(); }; }
     o.querySelector('#mEnd').onclick = () => { closeOverlay(o); confirmSheet(on ? 'Leave this game for good?' : 'End this game?', on ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved game is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) Saves.forgetRoom(S.room.code); else Saves.clearLocal(); S.game = null; leaveGame(); }); };
   }
@@ -625,21 +777,26 @@
     window.dispatchEvent(new CustomEvent('arcade:result', { detail }));
   }
   function rules() {
-    overlay(`<div class="sheet"><h2>How to play</h2>
+    const live = S.game && S.game.phase === 'play' && me();
+    const o = overlay(`<div class="sheet"><h2>How to play</h2>
       <p>It is 1864. Congress pays railroads by the mile to cross the West. You run one railroad: lay track hex by hex across plains, rivers, badlands, the Rockies, the Great Basin and the Sierra, and race the others. You will always be short of money.</p>
-      <h3>Winning</h3><p><b>Four railroads:</b> two build west from the Missouri, two build east from California. The first east and west lines to meet drive the golden spike: each gets $30k from the government and their shares pay their price plus $8k; the other two lines' shares are worth nothing. If one whole side goes bankrupt, the first line to reach its abandoned track takes the route alone. <b>Two railroads:</b> both build west; the first to reach the Pacific wins the race. Either way, the richest player wins the game: cash, land, towns, mills, grant land and every share you hold, less $10k for every loan.</p>
-      <h3>Your turn</h3><ol><li><b>Deliveries</b> arrive (what you ordered last turn) and the supply trains burn coal and water.</li><li><b>Town night:</b> answer a card from the tent town (gamblers, preachers, gunfights, whiskey, cholera...).</li><li>Then anything, in any order: <b>survey</b> hexes (you must survey before you build), <b>order supplies</b> (next turn) or rush them (now, half again the price), <b>hire</b> gangs, <b>build</b> (tap a lit hex), found <b>towns</b>, buy <b>land</b> in secret, deal with the <b>nations</b>, raise money. Then <b>End turn</b>.</li></ol>
-      <h3>Building</h3><p>Every hex needs grading and laying, plus a track kit (2 rails, 2 ties, 1 spikes). Rivers need bridges (bridge gangs, timber, iron), badlands and canyons trestles, hills and mountains cuts (blasters, powder), high peaks a tunnel. Each gang does 2 points of its work a round. Tap a hex to see exactly what it takes. In winter the high country works at half pace and blizzards stop it.</p>
-      <h3>Payday</h3><p>After everyone's turn: town income and city traffic, then the bonds for inspected track, then interest and wages. <b>Miss a payday and a third of your crews walk off; miss two in a row and you are bankrupt</b>: your assets are auctioned and your shares are worthless. A line stuck at its credit limit, broke, that lays no track for 6 paydays is foreclosed by its bondholders (you are warned a payday ahead). West lines get $4k of California aid each payday in the first half of the game.</p>
-      <h3>Raising money</h3><p>Call the inspector (bonds for new track; a graded mountain hex pays two thirds in advance), borrow ($10k a loan, $1k a round interest per 2 loans), sell grant land, sell surplus stock (half price), sell shares (you give away the golden-spike payout), sell land, or skim from the contract (a scandal may break).</p>
-      <h3>Land and surveys</h3><p>Buy land quietly ahead of the track: it is worth 2x when track runs beside it, 3x with track on it, 6x with a town; land nobody builds to is worth half. Survey stakes are public, so others can guess your route and buy ahead of you, and you can stake a decoy valley to fool them.</p>
-      <h3>Towns</h3><p>Plant towns on your track. They sell plots while your railhead is near, then empty out unless you invest (church, doctor, water tower, fort, depot, newspaper). Level 4 with 3 investments makes a hub. Fire, disease, drought and raids can destroy them.</p>
-      <h3>The nations</h3><p>Lakota, Cheyenne, Arapaho, Kiowa, Pawnee, Shoshone, Ute, Goshute, Paiute and Washoe each hold their homeland. Before you build on their land make a treaty, pay for passage, trade, or go around. You can force it, but their mood falls and they will raid your railhead, camps, towns and supply trains. Sacred places are covered by no treaty.</p>
-      <h3>Watching the others</h3><p>Every bot or other player's move plays step by step: what they picked, where, then the work. Tap the map to skip a step, <b>Skip ▸▸</b> for the rest, or turn on <b>Fast bots</b> in the menu.</p>
+      ${live ? '<div class="ends" style="justify-content:flex-start;margin:0 0 8px"><button class="btn small brass" id="rTour">▶ Take the guided tour</button></div>' : ''}
+      <h3>1. Your railhead and line</h3><p>Your line runs from its terminal (Omaha, Kansas City, Sacramento or Stockton) to <b>end of track</b>, the railhead with its work train and camp. 🚂 brings the camera there. Your turn: deliveries arrive, you answer a <b>town card</b> from the tent town, then do anything in any order, and <b>End turn</b>.</p>
+      <h3>2. Supplies</h3><p>Every hex takes a track kit (2 rails, 2 ties, 1 spikes) plus what the land needs: timber for bridges and trestles, powder for cuts and tunnels, water in the desert. <b>Order</b> for next turn, or <b>rush</b> it now at half again the price. The further from your terminal or a depot town, the dearer the haul. Supply trains burn coal and water.</p>
+      <h3>3. Workers and morale</h3><p>Graders, layers, bridge gangs and blasters each do 2 points of work a round, times the morale rate (75+ is 20% faster, under 50 slower, under 30 they desert). Cooks, surveyors and guards help. Pay, food, a doctor and churches keep morale up; one shared hiring hall serves every line.</p>
+      <h3>4. Surveying and choosing a route</h3><p>The Build tab shows <b>2 to 4 route choices</b> (lettered lines A to D on the map) for the next stretch: cheap and long, short and steep, past a city, round a nation, by a spring or a coal seam. Each shows its hexes, cost, time with your crews, bridges and tunnels, nations, resources, income on the way, hazards and what is left to the goal; <b>Compare all</b> lays them side by side. 🔭 <b>Scout</b> one (${ET.SCOUT_SP} survey points) to map ${ET.SCOUT_R} hexes round it and find what the maps don't show: quicksand, washout channels, easy grades, a gold strike. <b>Choose</b> one to commit (secret) and stake its first hexes. You must survey a hex before you build it, and stakes are public, so rivals guess your route from them and buy land ahead; stake a decoy to fool them. The <b>suggested route</b> (☰) is only advice: it is off unless you turn it on.</p>
+      <h3>5. Laying track, and the land</h3><p>Tap <b>Build</b> on a surveyed hex next to your track. Hover or tap any hex for its card: <b>grade</b> (flat, rolling, broken, hills, mountain: more grading each step up), <b>ground</b>, <b>water</b> (creek, river, lake shore: rivers need bridges), what it holds, and the <b>cost breakdown</b> against the <b>bond</b> it earns. The regions build differently: <b>the Plains</b> are fast and cheap but timber costs more and the plains nations raid; <b>the Rockies</b> are slow and costly but have coal and big bonds; <b>the Great Basin</b> has easy grades and no water; <b>the Sierra</b> means tunnels and deep snow, with timber at hand. Features near your track help: ⚫ coal seams, 🌲 timber stands, 💧 springs and 🐝 Mormon farms add supplies every turn; ♨️ hot springs and ⛪ missions lift morale; 🏰 forts deter raids; 🏪 trading posts let you trade without food; 🧱 quarries save bridge timber; 🗿 landmarks bring excursion traffic. In winter the high country works at half pace and blizzards can snow it in; spring floods can take out river bridges.</p>
+      <h3>6. Payday</h3><p>After everyone's turn: income comes in, then interest, wages, upkeep, annuities and the cavalry go out. <b>Miss a payday and a third of your crews walk off; miss two in a row and you are bankrupt</b>: your assets are auctioned and your shares are worthless. A line stuck at its credit limit, broke, that lays no track for 6 paydays is foreclosed (you are warned a payday ahead). The Money tab tells you whether you will make this payday and the next.</p>
+      <h3>7. Making money</h3><p><b>Bonds:</b> call the inspector and Congress pays a bond for every new hex at payday ($17k on the plains, $23k in hills, $31k in the mountains, $39k a tunnel; a graded mountain hex pays two thirds in advance). <b>Traffic</b> from every city your track reaches. <b>Contracts</b> 📜: the first line to reach a mine, cattle pens, a tie camp or a city can sign for ore, cattle, timber, mail or passengers that pay every round. <b>Gold strikes</b> found by your scouts pay boomtown traffic. <b>Towns</b> sell plots while the railhead is near; <b>town lots</b> can be auctioned for cash (the town skips growing). <b>Land</b> bought ahead is worth 2x beside the track, 3x under it, 6x under a town. <b>Grant land</b> (2 sections a hex), <b>surplus stock</b>, <b>loans</b>, <b>shares</b> and <b>skimming</b> raise cash now, each at a price. West lines get California aid in the first half.</p>
+      <h3>8. Towns and hubs</h3><p>Found towns on your track (flat ground, 3+ hexes apart; a historical town site starts at level 2). They boom while your railhead is within 6 hexes, then empty out unless you invest: church, doctor, water tower, fort, depot, newspaper. Level 4 with 3 investments makes a <b>hub</b>: +$4k a round, share price +2, more credit. Fire, disease, drought and raids knock towns down.</p>
+      <h3>9. The nations</h3><p>Lakota, Cheyenne, Arapaho, Kiowa, Pawnee, Shoshone, Ute, Goshute, Paiute and Washoe each hold their homeland. <b>Deal before you build</b> on their land: a treaty, pay for passage, or trade. You can force it, but their mood falls and they will raid your railhead, camps, towns and supply trains. Sacred places are covered by no treaty.</p>
+      <h3>10. The race and winning</h3><p><b>Four railroads:</b> the first east and west lines to meet drive the golden spike: $30k each from the government and their shares pay their price plus $8k; the other lines' shares are worth nothing. <b>Two railroads:</b> the first to reach the Pacific wins the race. Either way the <b>richest player</b> wins: cash, land, towns, mills, grant land and every share you hold, less $10k a loan.</p>
+      <h3>Help on screen</h3><p>The <b>💡 line</b> in the dock suggests a next move (turn it off in ☰). The <b>guided tour</b> walks through all this on the real board (☰ or the button above). Every other line's move plays step by step: tap the map to skip a step, <b>Skip ▸▸</b> for the rest, or turn on <b>Fast bots</b> in ☰.</p>
       <h3>Camera</h3><p>Drag to turn the map, pinch or scroll to zoom, two fingers or right-drag to pan. 🚂 goes to your railhead, 🗺️ shows everything, 🏕️ shows or hides the nations' lands. Hover or tap anything for its card.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = o.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(o); startTour(); };
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = [...document.querySelectorAll('#overlayRoot .overlay')].pop(); if (o && !o.querySelector('#copts') && !o.querySelector('#lots')) closeOverlay(o); else hideCard(); } });
   document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
-  window.__et = { S, ET, Bots, commit, refresh, onState, pause, ME, get R() { return R; }, hexCard, showCard, hideCard, myRoute };
+  window.__et = { S, ET, Bots, Help, commit, refresh, onState, pause, ME, get R() { return R; }, hexCard, showCard, hideCard, myRoute, myOptions, myView, startTour, endTour, compareSheet, renderDock, renderTabs, pushUI };
 })();

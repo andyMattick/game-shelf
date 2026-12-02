@@ -39,6 +39,7 @@ async function ffwd(p, predSrc, max) {
 const idle = (p, ms) => waitFor(p, () => { const L = window.__et; return !!L.S.game && !L.R.busy(); }, null, ms || 240000);
 const myTurn = (p, ms) => waitFor(p, () => { const L = window.__et, st = L.S.game; if (!st || L.R.busy()) return false; if (st.phase !== 'play') return true; const a = L.ET.actor(st); return a >= 0 && !st.players[a].bot; }, null, ms || 400000);
 async function start(p, n, line, len, extra) {
+  extra = Object.assign({ 'et:tour': 'done' }, extra || {});
   await p.goto(URL); await p.evaluate(([n, line, len, extra]) => { localStorage.clear(); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); localStorage.setItem('et:count', String(n)); localStorage.setItem('et:line', JSON.stringify(line)); localStorage.setItem('et:len', JSON.stringify(len || 'standard')); for (const k in (extra || {})) localStorage.setItem(k, JSON.stringify(extra[k])); }, [n, line, len, extra]); await p.reload();
   await sleep(400); await p.click('#startBots');
 }

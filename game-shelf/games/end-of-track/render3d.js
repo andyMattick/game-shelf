@@ -761,6 +761,7 @@
       pushNations();
       if (st.opts.n === 2 && ui.goal !== false) for (const g of ET.GOAL) put(g, [1, 0.85, 0.3], 0.45);
       if (viewer != null && st.land[viewer]) for (const L of st.land[viewer]) put(L.hex, [1, 0.82, 0.25], 0.6);
+      if (ui.grade) for (const [h, c] of ui.grade) put(h, hex(c), 0.62);
       if (ui.lit) for (const h of ui.lit) put(h, hex(ui.litCol || '#fff4c0'), 0.55);
       if (ui.bad) for (const h of ui.bad) put(h, [0.9, 0.3, 0.25], 0.45);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texHex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 64, gl.RGBA, gl.UNSIGNED_BYTE, hexData);
@@ -808,7 +809,7 @@
         case 'hire': if (!mine) ledger(e, `hires ${ET.fmtCrew(e.crew)}`); break;
         case 'fire': if (!mine) ledger(e, `lays off ${ET.fmtCrew(e.crew)}`); break;
         case 'pay': if (!mine) ledger(e, `goes to ${ET.PAY[e.level].name}`); break;
-        case 'money': if (!mine) ledger(e, e.how === 'loan' ? 'borrows $10k' : e.how === 'repay' ? 'repays a loan' : e.how === 'grant' ? `sells grant land for $${e.v}k` : e.how === 'goods' ? `sells surplus stock for $${e.v}k` : e.how === 'inspect' ? 'calls the inspector' : 'raises money'); break;
+        case 'money': if (!mine) ledger(e, e.how === 'loan' ? 'borrows $10k' : e.how === 'repay' ? 'repays a loan' : e.how === 'grant' ? `sells grant land for $${e.v}k` : e.how === 'goods' ? `sells surplus stock for $${e.v}k` : e.how === 'inspect' ? 'calls the inspector' : e.how === 'lots' ? `auctions town lots for $${e.v}k` : 'raises money'); break;
         case 'share': if (!mine) ledger(e, `${e.buy ? 'buys' : 'sells'} a ${name(e.line)} share ($${e.v}k)`); break;
         case 'doctor': if (!mine) ledger(e, e.on ? `hires ${P.doctorName}` : `lets ${P.doctorName} go`); break;
         case 'cavalry': cbeat(e.on ? `${who} calls in the cavalry.` : `${who} sends the cavalry home.`, mine ? 'quick' : 'cap'); break;
@@ -843,6 +844,11 @@
             tick(k) { if (spikeAt == null) return; if (big) { cam.ty.yaw = y0 + k * 1.1; if (Math.random() < 0.6) spark(P3(spikeAt, 0.3 + k * 0.4)); if (Math.random() < 0.16) { const [fx, fz] = HX(spikeAt); firework([fx + (Math.random() - 0.5) * 2.4, gY(fx, fz) + 1.4 + Math.random() * 1.2, fz + (Math.random() - 0.5) * 1.6]); } } else if (Math.random() < 0.5) spark(P3(spikeAt, 0.4 + k)); },
             end() { hooks.over && hooks.over(); } }); break; }
         case 'find': if (mine) cbeat(`Your surveyors find ${MAP.sites[e.site].kind === 'coal' ? 'coal' : 'iron'} at ${MAP.sites[e.site].name}!`, 'cap', { start() { seqLog(e, 'find'); cap(`Your surveyors find ${MAP.sites[e.site].kind === 'coal' ? 'a coal seam' : 'iron ore'}: ${MAP.sites[e.site].name}. Only you know.`); focus([MAP.sites[e.site].hex], 0.5, 0.2); } }); break;
+        case 'contract': { const C = ET.CONTRACTS[e.k]; cbeat(`${who} signs ${C.name}: $${C.pay}k a round.`, mine ? 'quick' : 'cap', { start() { seqLog(e, mine ? 'own' : 'pick'); cap(`${who} signs ${ET.CONTRACT_KIND[C.kind].ico} ${C.name}: $${C.pay}k a round.`); if (!mine) focus([C.hex], 0.4, 0.15); hooks.sound && hooks.sound('coins'); } }); break; }
+        case 'gold': step({ tag: 'gold', dur: dur('big'), start() { seqLog(e, 'gold'); focus([e.hex], 0.3, 0.1); hooks.headline && hooks.headline('Gold!', '#f2c94c', `${name(e.pid)} reaches a strike: a boomtown springs up`); hooks.sound && hooks.sound('coins'); }, tick() { if (Math.random() < 0.3) spark(P3(e.hex, 0.3)); }, end() {} }); break;
+        case 'scout': if (mine) cbeat(`Your scouts map ${e.area.length} hexes${e.got ? ` and find ${e.got} thing${e.got === 1 ? '' : 's'} the maps did not show` : ''}.`, 'quick', { start() { seqLog(e, 'own'); cap(`Your scouts map ${e.area.length} hexes${e.got ? ` and find ${e.got} thing${e.got === 1 ? '' : 's'} the maps did not show` : ': nothing new'}.`); focus(e.area, 0.5, 0.2); } }); break;
+        case 'flood': cbeat(`Spring flood: a ${who} bridge washes out ($${e.cost}k).`, 'cap', { start() { seqLog(e, 'flood'); cap(`Spring flood: a ${who} bridge washes out. Repairs $${e.cost}k.`); focus([e.hex], 0.4, 0.15); } }); break;
+        case 'landEvent': cbeat(e.ev === 'fire' ? `Prairie fire at the ${who} railhead.` : e.ev === 'dust' ? `A dust storm fouls the ${who} water.` : `A rockslide buries the ${who} grade.`, 'cap'); break;
         default: break;
       }
     }
@@ -1045,6 +1051,18 @@
         }
         ctx.globalAlpha = 1;
       }
+      // route choices: a coloured dashed line for each, its letter at the far end (tap it to look at that route)
+      if (st && ui.routes) {
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const r of ui.routes) {
+          const pts = [r.from].concat(r.hexes).filter(h => h != null && h >= 0).map(h => project(P3(h, 0.12))); if (pts.some(q => !q) || pts.length < 2) continue;
+          for (let pass = 0; pass < 2; pass++) { ctx.setLineDash(pass ? (r.chosen ? [] : [9, 6]) : []); ctx.strokeStyle = pass ? r.col : 'rgba(18,10,4,.8)'; ctx.globalAlpha = r.dim ? 0.45 : 1; ctx.lineWidth = pass ? (r.chosen ? 4.5 : 3.2) : (r.chosen ? 8 : 6); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+          ctx.setLineDash([]); ctx.globalAlpha = 1;
+          const e = pts[pts.length - 1]; plate({ pri: 4.6, ax: e[0], ay: e[1] - 4, text: r.label, font: `800 ${small ? 12 : 13.5}px ${FONT}`, fill: r.col, stroke: '#1a120a', col: '#140c06', hh: small ? 20 : 22, alt: true, hit: { kind: 'route', id: r.id, hex: r.hexes[r.hexes.length - 1] } });
+        }
+      }
+      // what the land holds, near the railhead: features everyone knows and what your scouts found
+      if (st && ui.feats && !far) for (const f of ui.feats) { const q = project(P3(f.h, 0.35)); if (!q) continue; plate({ pri: f.hidden ? 2.2 : 1.3, ax: q[0], ay: q[1], text: f.ico, font: `${small ? 13 : 15}px ${FONT}`, fill: f.hidden ? 'rgba(255,236,170,.95)' : 'rgba(250,244,230,.86)', stroke: f.hidden ? '#b8860b' : 'rgba(60,40,24,.7)', col: '#2b1d12', hh: small ? 20 : 22, hit: { kind: 'hex', hex: f.h } }); }
       // winter: snow falling over the close views; a blizzard whites the screen out
       const winter = st && ET.season(st) === 3 && !far && !reduced;
       if (winter || whiteout > 0.01) {

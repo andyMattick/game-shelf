@@ -11,7 +11,8 @@ const which = process.argv[2] || 'both';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const steps = p => p.evaluate(() => window.__et.R._debug.started());
 // end my turn, answering the town card first if this turn's is still open
-async function endMine(p) { if (await H.waitFor(p, () => !!document.querySelector('#copts button'), null, 8000)) { await p.click('#copts button:not([disabled])'); await H.idle(p); } await p.evaluate(() => window.__et.commit(0, { t: 'end' })); }
+// (if the card's sheet was closed, answer the card directly: otherwise End turn is refused and no bot ever moves)
+async function endMine(p) { if (await H.waitFor(p, () => !!document.querySelector('#copts button'), null, 8000)) { await p.click('#copts button:not([disabled])'); await H.idle(p); } await p.evaluate(async () => { const L = window.__et, st = L.S.game; if (st.turn.step === 'card' && L.ET.actor(st) === 0) await L.commit(0, { t: 'card', opt: L.ET.cardOpts(st, 0).findIndex(o => o.ok) }); }); await H.idle(p); await p.evaluate(() => window.__et.commit(0, { t: 'end' })); }
 // end my turns until a bot's beats are playing (with the first player rotating, I can move twice in a row)
 async function toBotBeats(p, tags) {
   for (let k = 0; k < 4; k++) {
