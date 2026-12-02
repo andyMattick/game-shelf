@@ -42,10 +42,35 @@ Google Play store, to see which ones we bring to market."
    - Give a verdict per game (bring to market / promising, needs X / keep as a shelf game) and a ranked "bring to
      market" shortlist with a suggested platform and price.
    - Cite sources.
+6b. **The pipeline gates** (added Dec 2, 2026; see `pipeline/README.md`). They cost nothing to run.
+   1. **Check the checks first:** run `node pipeline/checks/selftest/run.mjs`. If a self-test fails, say so at the top
+      of the report and don't trust that check's results this week.
+   2. **Run every gate on every game:** `node pipeline/checks/run-all.mjs --all games-src` (about a minute; run it in
+      the background and poll). It prints PASS, WARN or FAIL for five checks per game (unity, kit, explain, pacing,
+      tests) with reasons.
+   3. **Compare with last week:** put the summary table in the report with an arrow for each change since the last
+      report (↑ better, ↓ worse). A check that got worse is news even when it's only a WARN.
+   4. **Failing gates:** list each failing game, the check, the reason in one line, and the smallest fix. FAILs in
+      **kit** (save, turn alerts, a secret key) or **unity** (a replay that doesn't match) come first. A secret key in
+      the source also goes at the top of the short summary to Andy.
+   5. **Golden replays:** for every game with goldens (`pipeline/golden/<game>/`), replay each one with the current
+      engine. Say which no longer end on the recorded state, and whether that was an intended rules change that week
+      (then re-export with `pipeline/checks/export-golden.mjs`) or a bug.
+   6. **This week's lessons:** read the week's merged pull requests, README and DESIGN changes, and any notes from
+      Andy (corrections, praise, "I got lost"). Write one line per new rule for `pipeline/LESSONS.md` in its format
+      (the rule, then why: game, date, his words if short). Add them to `LESSONS.md` in the report's pull request,
+      under the right heading, never rewording old lines.
+   7. **Get smarter:** for each new lesson a script could check, say so ("could be a check: a panel over the board at
+      phone size"). Don't write checks in the report run; the next build session adds the check and its self-test.
+   8. **Walkthrough progress:** from the explain check, list which games now have a tour, advice line, cards,
+      intents and checklists, against the ranked list in `pipeline/AUDIT.md`.
 7. **Report:**
    - Write `reports/YYYY-MM-DD.md` and commit it to a branch `report/YYYY-MM-DD`, with a pull request against main.
      Don't change game code in the report run.
-   - Also give Andy a short summary: the 3 biggest balance problems, the 3 best fun scores, and the top 3 market picks.
+   - The report includes a **Gates** section (table, changes since last week, failing gates, golden replays) and a
+     **Lessons this week** section (the new `LESSONS.md` lines).
+   - Also give Andy a short summary: the 3 biggest balance problems, the 3 best fun scores, the top 3 market picks,
+     and one line on gates: "N games pass everything; failing: <game: check>…".
    - Compare with the last report in `reports/` where there is one (what got better or worse).
 
 ## Games on the shelf
