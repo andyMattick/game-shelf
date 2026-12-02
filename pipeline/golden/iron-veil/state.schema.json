@@ -1,0 +1,388 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "iron-veil state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "properties": {
+  "v": {
+   "type": "integer"
+  },
+  "seed": {
+   "type": "integer"
+  },
+  "phase": {
+   "type": "string",
+   "enum": [
+    "play",
+    "setup",
+    "over"
+   ]
+  },
+  "turn": {
+   "type": "integer"
+  },
+  "ply": {
+   "type": "integer"
+  },
+  "opts": {
+   "type": "object",
+   "properties": {
+    "movingBombs": {
+     "type": "boolean"
+    },
+    "quick": {
+     "type": "boolean"
+    },
+    "scoutStrike": {
+     "type": "boolean"
+    },
+    "powers": {
+     "type": "boolean"
+    },
+    "teams": {
+     "type": "boolean"
+    },
+    "fade": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "movingBombs",
+    "quick",
+    "scoutStrike",
+    "powers",
+    "teams",
+    "fade"
+   ]
+  },
+  "players": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string",
+      "enum": [
+       "B0",
+       "B1"
+      ]
+     },
+     "cid": {
+      "type": "null"
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "persona": {
+      "type": "string",
+      "enum": [
+       "hunter",
+       "turtle",
+       "trickster",
+       "gambler"
+      ]
+     },
+     "out": {
+      "type": "boolean"
+     },
+     "kills": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "cid",
+     "bot",
+     "persona",
+     "out",
+     "kills"
+    ]
+   }
+  },
+  "ready": {
+   "type": "array",
+   "items": {
+    "type": "boolean"
+   }
+  },
+  "board": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   }
+  },
+  "pieces": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "o": {
+      "type": "integer"
+     },
+     "r": {
+      "type": "integer"
+     },
+     "pos": {
+      "type": "integer"
+     },
+     "alive": {
+      "type": "boolean"
+     },
+     "seen": {
+      "type": "boolean"
+     },
+     "moved": {
+      "type": "boolean"
+     },
+     "pw": {
+      "type": "object",
+      "properties": {}
+     },
+     "seenAt": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "o",
+     "r",
+     "pos",
+     "alive",
+     "seen",
+     "moved",
+     "pw"
+    ]
+   }
+  },
+  "last": {
+   "type": "array",
+   "items": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer"
+     },
+     "b": {
+      "type": "integer"
+     },
+     "n": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "a",
+     "b",
+     "n"
+    ]
+   }
+  },
+  "log": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "t": {
+      "type": "string"
+     },
+     "who": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "ply": {
+      "type": "integer"
+     },
+     "big": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "t",
+     "who",
+     "ply",
+     "big"
+    ]
+   }
+  },
+  "fx": {
+   "type": "object",
+   "properties": {
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "turn",
+      "over"
+     ]
+    },
+    "pid": {
+     "type": "integer"
+    },
+    "winners": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "why": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "seq"
+   ]
+  },
+  "fxq": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "seq": {
+      "type": "integer"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "move",
+       "turn",
+       "battle",
+       "out",
+       "over"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "pid": {
+      "type": "integer"
+     },
+     "from": {
+      "type": "integer"
+     },
+     "to": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "shown": {
+      "type": "boolean"
+     },
+     "dash": {
+      "type": "boolean"
+     },
+     "def": {
+      "type": "integer"
+     },
+     "foe": {
+      "type": "integer"
+     },
+     "ra": {
+      "type": "integer"
+     },
+     "rd": {
+      "type": "integer"
+     },
+     "res": {
+      "type": "string",
+      "enum": [
+       "win",
+       "lose",
+       "defuse",
+       "flag",
+       "both"
+      ]
+     },
+     "ua": {
+      "type": "array"
+     },
+     "ud": {
+      "type": "array"
+     },
+     "by": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "gone": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "why": {
+      "type": "string"
+     },
+     "winners": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "seq",
+     "kind"
+    ]
+   }
+  },
+  "winner": {
+   "type": [
+    "null",
+    "integer"
+   ]
+  },
+  "winners": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   }
+  },
+  "reason": {
+   "type": "string"
+  },
+  "gid": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "v",
+  "seed",
+  "phase",
+  "turn",
+  "ply",
+  "opts",
+  "players",
+  "ready",
+  "board",
+  "pieces",
+  "last",
+  "log",
+  "fx",
+  "fxq",
+  "winner",
+  "winners",
+  "reason",
+  "gid"
+ ]
+}

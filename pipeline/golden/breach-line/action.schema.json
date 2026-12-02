@@ -1,0 +1,399 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "breach-line actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "boss"
+     ]
+    },
+    "sector": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "sector"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "defend"
+     ]
+    },
+    "d": {
+     "type": "string",
+     "enum": [
+      "claw",
+      "seal",
+      "brood",
+      "harden"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "d"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "discard"
+     ]
+    },
+    "card": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "end"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "event"
+     ]
+    },
+    "card": {
+     "type": "integer"
+    },
+    "sector": {
+     "type": "integer"
+    },
+    "mon": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "evolve"
+     ]
+    },
+    "evo": {
+     "type": "string",
+     "enum": [
+      "mind",
+      "swift",
+      "burrow",
+      "regrow",
+      "gnaw",
+      "acid"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "evo"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "gear"
+     ]
+    },
+    "mech": {
+     "type": "integer"
+    },
+    "gear": {
+     "type": "string",
+     "enum": [
+      "shield",
+      "sword",
+      "pods",
+      "plate",
+      "core",
+      "cryo",
+      "cable",
+      "drones"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "mech",
+    "gear"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "hiveEnd"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "pilot"
+     ]
+    },
+    "mech": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "move",
+      "brawl",
+      "dive",
+      "missiles"
+     ]
+    },
+    "to": {
+     "type": "object",
+     "properties": {
+      "s": {
+       "type": "integer"
+      },
+      "r": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "s",
+      "r"
+     ]
+    },
+    "mon": {
+     "type": "integer"
+    },
+    "mons": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    }
+   },
+   "required": [
+    "t",
+    "mech",
+    "kind"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "play"
+     ]
+    },
+    "card": {
+     "type": "integer"
+    },
+    "mon": {
+     "type": "integer"
+    },
+    "sector": {
+     "type": "integer"
+    },
+    "mech": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "object",
+     "properties": {
+      "s": {
+       "type": "integer"
+      },
+      "r": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "s",
+      "r"
+     ]
+    },
+    "col": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "retaliate"
+     ]
+    },
+    "sector": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "sector"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "rise"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "shot"
+     ]
+    },
+    "part": {
+     "type": "string",
+     "enum": [
+      "wp0",
+      "wp1",
+      "guard",
+      "heart",
+      "core",
+      "wp2"
+     ]
+    },
+    "card": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "part"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "spawn"
+     ]
+    },
+    "card": {
+     "type": "integer"
+    },
+    "sector": {
+     "type": "integer"
+    },
+    "ring": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card",
+    "sector"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "stay"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "trade"
+     ]
+    },
+    "to": {
+     "type": "integer"
+    },
+    "give": {
+     "type": "integer"
+    },
+    "take": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "to",
+    "give",
+    "take"
+   ]
+  }
+ ]
+}

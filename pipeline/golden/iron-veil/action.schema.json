@@ -1,0 +1,52 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "iron-veil actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "move"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "from",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "setup"
+     ]
+    },
+    "cells": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "cells"
+   ]
+  }
+ ]
+}

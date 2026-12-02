@@ -1,0 +1,1321 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "silent-deep state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "object",
+   "array",
+   "string",
+   "null",
+   "boolean"
+  ],
+  "properties": {
+   "0": {
+    "type": [
+     "array",
+     "object"
+    ],
+    "properties": {
+     "t": {
+      "type": "string",
+      "enum": [
+       "sub"
+      ]
+     },
+     "drive": {
+      "type": "string",
+      "enum": [
+       "cruise"
+      ]
+     },
+     "depth": {
+      "type": "string",
+      "enum": [
+       "deep"
+      ]
+     },
+     "legs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "integer"
+        },
+        "y": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "x",
+        "y"
+       ]
+      }
+     },
+     "act": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "shock"
+        ]
+       }
+      },
+      "required": [
+       "k"
+      ]
+     }
+    },
+    "required": [
+     "t",
+     "drive",
+     "depth",
+     "legs",
+     "act"
+    ],
+    "items": {
+     "type": "object",
+     "properties": {
+      "turn": {
+       "type": "integer"
+      },
+      "weather": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "clear",
+          "fog",
+          "storm"
+         ]
+        },
+        "band": {
+         "type": [
+          "null",
+          "array"
+         ],
+         "items": {
+          "type": "integer"
+         }
+        }
+       },
+       "required": [
+        "kind",
+        "band"
+       ]
+      },
+      "path": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       }
+      },
+      "pings": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "ship": {
+          "type": "integer"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "hunter"
+          ]
+         },
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         },
+         "found": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "ship",
+         "kind",
+         "x",
+         "y",
+         "found"
+        ]
+       }
+      },
+      "splashes": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "c": {
+          "type": "integer"
+         },
+         "r": {
+          "type": "integer"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "salvo",
+           "charge"
+          ]
+         },
+         "cliff": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "c",
+         "r",
+         "kind",
+         "cliff"
+        ]
+       }
+      },
+      "hits": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "cause": {
+          "type": "string",
+          "enum": [
+           "charge",
+           "salvo",
+           "serpent"
+          ]
+         }
+        },
+        "required": [
+         "cause"
+        ]
+       }
+      },
+      "seen": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "enum": [
+           "probe",
+           "mon"
+          ]
+         },
+         "id": {
+          "type": "integer"
+         },
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "serpent"
+          ]
+         }
+        },
+        "required": [
+         "what",
+         "id",
+         "x",
+         "y"
+        ]
+       }
+      },
+      "events": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "k": {
+          "type": "string",
+          "enum": [
+           "decoy",
+           "done",
+           "shock"
+          ]
+         },
+         "id": {
+          "type": "integer"
+         },
+         "dir": {
+          "type": "integer"
+         },
+         "card": {
+          "type": "string",
+          "enum": [
+           "h0",
+           "h2"
+          ]
+         }
+        },
+        "required": [
+         "k"
+        ]
+       }
+      },
+      "shadowers": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "enum": [
+           "probe",
+           "mon"
+          ]
+         },
+         "id": {
+          "type": "integer"
+         },
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         },
+         "snagged": {
+          "type": "boolean"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "squid",
+           "serpent"
+          ]
+         }
+        },
+        "required": [
+         "what",
+         "id",
+         "x",
+         "y"
+        ]
+       }
+      },
+      "ram": {
+       "type": "null"
+      },
+      "cut": {
+       "type": "null"
+      },
+      "from": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "integer"
+        },
+        "y": {
+         "type": "integer"
+        },
+        "depth": {
+         "type": "string",
+         "enum": [
+          "deep",
+          "shallow"
+         ]
+        }
+       },
+       "required": [
+        "x",
+        "y",
+        "depth"
+       ]
+      },
+      "depth": {
+       "type": "string",
+       "enum": [
+        "deep",
+        "shallow"
+       ]
+      },
+      "drive": {
+       "type": "string",
+       "enum": [
+        "cruise",
+        "flank",
+        "stop"
+       ]
+      },
+      "lvl": {
+       "type": "integer"
+      },
+      "surprise": {
+       "type": "boolean"
+      },
+      "shipMoves": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "integer"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "hunter",
+           "spire"
+          ]
+         },
+         "name": {
+          "type": "string"
+         },
+         "from": {
+          "type": "object",
+          "properties": {
+           "x": {
+            "type": "integer"
+           },
+           "y": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ]
+         },
+         "to": {
+          "type": "object",
+          "properties": {
+           "x": {
+            "type": "integer"
+           },
+           "y": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ]
+         },
+         "hull": {
+          "type": "integer"
+         },
+         "max": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "id",
+         "kind",
+         "name",
+         "from",
+         "to",
+         "hull",
+         "max"
+        ]
+       }
+      }
+     },
+     "required": [
+      "turn",
+      "weather",
+      "path",
+      "pings",
+      "splashes",
+      "hits",
+      "seen",
+      "events",
+      "shadowers",
+      "ram",
+      "cut",
+      "from",
+      "depth",
+      "drive",
+      "lvl",
+      "surprise",
+      "shipMoves"
+     ]
+    }
+   },
+   "mode": {
+    "type": "string",
+    "enum": [
+     "hunt"
+    ]
+   },
+   "obj": {
+    "type": "string",
+    "enum": [
+     "card"
+    ]
+   },
+   "turns": {
+    "type": "integer"
+   },
+   "seq": {
+    "type": "integer"
+   },
+   "c": {
+    "type": "integer"
+   },
+   "r": {
+    "type": "integer"
+   },
+   "r0": {
+    "type": "integer"
+   },
+   "dir": {
+    "type": "integer"
+   },
+   "kind": {
+    "type": "string",
+    "enum": [
+     "clear",
+     "storm",
+     "fog"
+    ]
+   },
+   "band": {
+    "type": [
+     "null",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
+   "turn": {
+    "type": "integer"
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "string",
+    "integer"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string"
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "sub",
+      "alien"
+     ]
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "trickster",
+      "warden",
+      "bombardier",
+      "listener"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "spire",
+      "hunter",
+      "squid",
+      "serpent",
+      "jelly",
+      "clear",
+      "fog",
+      "storm",
+      "ripple",
+      "splash",
+      "ping"
+     ]
+    },
+    "owner": {
+     "type": "integer"
+    },
+    "x": {
+     "type": "integer"
+    },
+    "y": {
+     "type": "integer"
+    },
+    "hull": {
+     "type": "integer"
+    },
+    "max": {
+     "type": "integer"
+    },
+    "alive": {
+     "type": "boolean"
+    },
+    "pingAt": {
+     "type": "integer"
+    },
+    "shield": {
+     "type": "boolean"
+    },
+    "depth": {
+     "type": "string",
+     "enum": [
+      "deep",
+      "shallow"
+     ]
+    },
+    "charge": {
+     "type": "integer"
+    },
+    "decoys": {
+     "type": "integer"
+    },
+    "card": {
+     "type": [
+      "null",
+      "string"
+     ]
+    },
+    "dock": {
+     "type": "integer"
+    },
+    "explore": {
+     "type": "integer"
+    },
+    "score": {
+     "type": "integer"
+    },
+    "done": {
+     "type": "boolean"
+    },
+    "track": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "depth": {
+        "type": "string",
+        "enum": [
+         "deep",
+         "shallow"
+        ]
+       },
+       "turn": {
+        "type": "integer"
+       },
+       "lvl": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    },
+    "buoys": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "alive": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "x",
+       "y",
+       "alive"
+      ]
+     }
+    },
+    "hp": {
+     "type": "integer"
+    },
+    "mood": {
+     "type": "string",
+     "enum": [
+      "roam",
+      "hunt",
+      "attack"
+     ]
+    },
+    "tgt": {
+     "type": [
+      "null",
+      "object"
+     ],
+     "properties": {
+      "x": {
+       "type": "integer"
+      },
+      "y": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "x",
+      "y"
+     ]
+    },
+    "flee": {
+     "type": "integer"
+    },
+    "angry": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "home": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "integer"
+      },
+      "y": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "x",
+      "y"
+     ]
+    },
+    "c": {
+     "type": "integer"
+    },
+    "r": {
+     "type": "integer"
+    },
+    "band": {
+     "type": [
+      "null",
+      "array"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    },
+    "acted": {
+     "type": "object",
+     "properties": {
+      "k": {
+       "type": "string",
+       "enum": [
+        "salvo",
+        "charge",
+        "ping"
+       ]
+      },
+      "sq": {
+       "type": "string",
+       "enum": [
+        "D1",
+        "E5",
+        "E4",
+        "G6",
+        "I3",
+        "H5",
+        "F5",
+        "A4"
+       ]
+      }
+     },
+     "required": [
+      "k"
+     ]
+    },
+    "ttl": {
+     "type": "integer"
+    },
+    "ship": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "blind": {
+     "type": "integer"
+    },
+    "acting": {
+     "type": "null"
+    },
+    "drive": {
+     "type": "string",
+     "enum": [
+      "stop",
+      "cruise"
+     ]
+    },
+    "surprise": {
+     "type": "boolean"
+    },
+    "lastLvl": {
+     "type": "integer"
+    },
+    "shocked": {
+     "type": "boolean"
+    },
+    "baitShip": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "diedNow": {
+     "type": "boolean"
+    },
+    "attacked": {
+     "type": "boolean"
+    },
+    "sub": {
+     "type": "integer"
+    },
+    "dir": {
+     "type": "integer"
+    },
+    "str": {
+     "type": "integer"
+    },
+    "turn": {
+     "type": "integer"
+    },
+    "weather": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "clear",
+        "fog",
+        "storm"
+       ]
+      },
+      "band": {
+       "type": [
+        "null",
+        "array"
+       ],
+       "items": {
+        "type": "integer"
+       }
+      }
+     },
+     "required": [
+      "kind",
+      "band"
+     ]
+    },
+    "moves": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ship": {
+        "type": "integer"
+       },
+       "from": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       },
+       "to": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       }
+      },
+      "required": [
+       "ship",
+       "from",
+       "to"
+      ]
+     }
+    },
+    "salvos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ship": {
+        "type": "integer"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "salvo",
+         "charge"
+        ]
+       },
+       "aim": {
+        "type": "object",
+        "properties": {
+         "c": {
+          "type": "integer"
+         },
+         "r": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "c",
+         "r"
+        ]
+       },
+       "sq": {
+        "type": "object",
+        "properties": {
+         "c": {
+          "type": "integer"
+         },
+         "r": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "c",
+         "r"
+        ]
+       },
+       "result": {
+        "type": "string",
+        "enum": [
+         "miss",
+         "hit"
+        ]
+       },
+       "cliff": {
+        "type": "boolean"
+       },
+       "scattered": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "ship",
+       "kind",
+       "aim",
+       "sq",
+       "result",
+       "cliff",
+       "scattered"
+      ]
+     }
+    },
+    "pings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ship": {
+        "type": "integer"
+       },
+       "at": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       },
+       "contacts": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "integer"
+          },
+          "y": {
+           "type": "integer"
+          },
+          "depth": {
+           "type": "string",
+           "enum": [
+            "shallow",
+            "deep"
+           ]
+          },
+          "kelp": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "x",
+          "y",
+          "depth",
+          "kelp"
+         ]
+        }
+       }
+      },
+      "required": [
+       "ship",
+       "at",
+       "contacts"
+      ]
+     }
+    },
+    "drops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ship": {
+        "type": "integer"
+       },
+       "probe": {
+        "type": "integer"
+       },
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ship",
+       "probe",
+       "x",
+       "y"
+      ]
+     }
+    },
+    "lays": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ship": {
+        "type": "integer"
+       },
+       "buoy": {
+        "type": "integer"
+       },
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ship",
+       "buoy",
+       "x",
+       "y"
+      ]
+     }
+    },
+    "tows": {
+     "type": "array"
+    },
+    "shields": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "readings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "buoys": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "heard": {
+        "type": "integer"
+       },
+       "at": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       },
+       "sure": {
+        "type": "integer"
+       },
+       "mag": {
+        "type": "integer"
+       },
+       "head": {
+        "type": [
+         "null",
+         "integer"
+        ]
+       },
+       "id": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "buoys",
+       "heard",
+       "at",
+       "sure",
+       "mag",
+       "head",
+       "id"
+      ]
+     }
+    },
+    "probeReports": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "probe": {
+        "type": "integer"
+       },
+       "at": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       },
+       "mag": {
+        "type": "integer"
+       },
+       "head": {
+        "type": [
+         "null",
+         "integer"
+        ]
+       }
+      },
+      "required": [
+       "probe",
+       "at",
+       "mag",
+       "head"
+      ]
+     }
+    },
+    "probeMoves": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "probe": {
+        "type": "integer"
+       },
+       "from": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       },
+       "to": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "integer"
+         },
+         "y": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ]
+       }
+      },
+      "required": [
+       "probe",
+       "from",
+       "to"
+      ]
+     }
+    },
+    "struck": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ship": {
+        "type": "integer"
+       },
+       "dmg": {
+        "type": "integer"
+       },
+       "sunk": {
+        "type": "boolean"
+       },
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ship",
+       "dmg",
+       "sunk",
+       "x",
+       "y"
+      ]
+     }
+    },
+    "buoysLost": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "probesLost": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "probesExpired": {
+     "type": "array"
+    },
+    "sightings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    },
+    "glows": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    },
+    "wrecks": {
+     "type": "array"
+    }
+   }
+  }
+ }
+}

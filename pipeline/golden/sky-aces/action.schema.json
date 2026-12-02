@@ -1,0 +1,91 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "sky-aces actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "burst"
+     ]
+    },
+    "v": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "v"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fly"
+     ]
+    },
+    "p": {
+     "type": "integer"
+    },
+    "d": {
+     "type": "integer"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "face": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "p",
+    "d",
+    "path"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "launch"
+     ]
+    },
+    "p": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "p"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "roll"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  }
+ ]
+}

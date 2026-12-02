@@ -1,0 +1,42 @@
+{
+ "game": "chopper-game",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/chopper-game.api.js",
+ "load": [
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "end",
+  "fire",
+  "move"
+ ],
+ "effectKinds": [],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 123,
+   "over": true,
+   "finalHash": "8fa50aae",
+   "kb": 16
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 127,
+   "over": true,
+   "finalHash": "f8663101",
+   "kb": 16
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 150,
+   "over": true,
+   "finalHash": "a8af6bcf",
+   "kb": 17
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "game": "sky-aces",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/sky-aces.api.js",
+ "load": [
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "burst",
+  "fly",
+  "launch",
+  "roll"
+ ],
+ "effectKinds": [
+  "bomb",
+  "cancel",
+  "dodge",
+  "down",
+  "engage",
+  "fly",
+  "launch",
+  "loop",
+  "over",
+  "roll",
+  "shot",
+  "spot"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 115,
+   "over": true,
+   "finalHash": "ec9a73cd",
+   "kb": 20
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 98,
+   "over": true,
+   "finalHash": "838ae3be",
+   "kb": 19
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 107,
+   "over": true,
+   "finalHash": "c48c5bed",
+   "kb": 19
+  }
+ ]
+}

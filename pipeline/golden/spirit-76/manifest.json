@@ -1,0 +1,55 @@
+{
+ "game": "spirit-76",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/spirit-76.api.js",
+ "load": [
+  "scenarios.js",
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "charge",
+  "end",
+  "fire",
+  "move"
+ ],
+ "effectKinds": [
+  "back",
+  "broken",
+  "charge",
+  "endTurn",
+  "fire",
+  "move",
+  "order",
+  "over",
+  "retreat",
+  "turn"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 98,
+   "over": true,
+   "finalHash": "edf6e7ef",
+   "kb": 15
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 124,
+   "over": true,
+   "finalHash": "ceb53373",
+   "kb": 20
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 128,
+   "over": true,
+   "finalHash": "c82f3c6c",
+   "kb": 19
+  }
+ ]
+}

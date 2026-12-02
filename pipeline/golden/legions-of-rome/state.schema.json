@@ -1,0 +1,652 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "legions-of-rome state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "array",
+   "object",
+   "null"
+  ],
+  "properties": {
+   "bigBattles": {
+    "type": "boolean"
+   },
+   "richStart": {
+    "type": "boolean"
+   },
+   "noInflation": {
+    "type": "boolean"
+   },
+   "roundLimit": {
+    "type": "integer"
+   },
+   "weather": {
+    "type": "boolean"
+   },
+   "arena": {
+    "type": "boolean"
+   },
+   "years": {
+    "type": "integer"
+   },
+   "season": {
+    "type": "integer"
+   },
+   "round": {
+    "type": "integer"
+   },
+   "land": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string",
+     "enum": [
+      "mud",
+      "sand",
+      "snow"
+     ]
+    }
+   },
+   "sea": {
+    "type": [
+     "object",
+     "boolean"
+    ],
+    "additionalProperties": {
+     "type": "string",
+     "enum": [
+      "storm"
+     ]
+    }
+   },
+   "seq": {
+    "type": "integer"
+   },
+   "kind": {
+    "type": "string",
+    "enum": [
+     "buy",
+     "move",
+     "tribute",
+     "battle",
+     "turn",
+     "weather",
+     "over",
+     "sail"
+    ]
+   },
+   "pid": {
+    "type": "integer"
+   },
+   "item": {
+    "type": "string",
+    "enum": [
+     "i",
+     "galley",
+     "k",
+     "c",
+     "city"
+    ]
+   },
+   "at": {
+    "type": "integer"
+   },
+   "leader": {
+    "type": "integer"
+   },
+   "u": {
+    "type": "object",
+    "properties": {
+     "i": {
+      "type": "integer"
+     },
+     "c": {
+      "type": "integer"
+     },
+     "k": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "i",
+     "c",
+     "k"
+    ]
+   },
+   "from": {
+    "type": "integer"
+   },
+   "to": {
+    "type": "integer"
+   },
+   "path": {
+    "type": "array",
+    "items": {
+     "type": [
+      "object",
+      "integer"
+     ],
+     "properties": {
+      "p": {
+       "type": "integer"
+      },
+      "s": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "mode": {
+    "type": "string",
+    "enum": [
+     "land",
+     "sea",
+     "road"
+    ]
+   },
+   "amount": {
+    "type": "integer"
+   },
+   "att": {
+    "type": "integer"
+   },
+   "def": {
+    "type": "integer"
+   },
+   "rounds": {
+    "type": "integer"
+   },
+   "fired": {
+    "type": "boolean"
+   },
+   "1:2": {
+    "type": "integer"
+   },
+   "2:0": {
+    "type": "integer"
+   },
+   "0:2": {
+    "type": "integer"
+   },
+   "why": {
+    "type": "string",
+    "enum": [
+     "points"
+    ]
+   },
+   "rows": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "pid": {
+       "type": "integer"
+      },
+      "out": {
+       "type": "boolean"
+      },
+      "pts": {
+       "type": "object",
+       "properties": {
+        "prov": {
+         "type": "integer"
+        },
+        "city": {
+         "type": "integer"
+        },
+        "fort": {
+         "type": "integer"
+        },
+        "road": {
+         "type": "integer"
+        },
+        "gen": {
+         "type": "integer"
+        },
+        "home": {
+         "type": "integer"
+        },
+        "caesar": {
+         "type": "integer"
+        },
+        "win": {
+         "type": "integer"
+        },
+        "galley": {
+         "type": "integer"
+        },
+        "gold": {
+         "type": "integer"
+        },
+        "oath": {
+         "type": "integer"
+        },
+        "total": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "prov",
+        "city",
+        "fort",
+        "road",
+        "gen",
+        "home",
+        "caesar",
+        "win",
+        "galley",
+        "gold",
+        "oath",
+        "total"
+       ]
+      }
+     },
+     "required": [
+      "pid",
+      "out",
+      "pts"
+     ]
+    }
+   },
+   "tie": {
+    "type": "null"
+   },
+   "galley": {
+    "type": "integer"
+   }
+  },
+  "items": {
+   "type": [
+    "integer",
+    "object"
+   ],
+   "properties": {
+    "0": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "c": {
+       "type": "integer"
+      },
+      "k": {
+       "type": "integer"
+      },
+      "ti": {
+       "type": "integer"
+      },
+      "tc": {
+       "type": "integer"
+      },
+      "tk": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "c",
+      "k",
+      "ti",
+      "tc",
+      "tk"
+     ]
+    },
+    "1": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "c": {
+       "type": "integer"
+      },
+      "k": {
+       "type": "integer"
+      },
+      "ti": {
+       "type": "integer"
+      },
+      "tc": {
+       "type": "integer"
+      },
+      "tk": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "c",
+      "k",
+      "ti",
+      "tc",
+      "tk"
+     ]
+    },
+    "2": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "c": {
+       "type": "integer"
+      },
+      "k": {
+       "type": "integer"
+      },
+      "ti": {
+       "type": "integer"
+      },
+      "tc": {
+       "type": "integer"
+      },
+      "tk": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "c",
+      "k",
+      "ti",
+      "tc",
+      "tk"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string",
+     "enum": [
+      "B0",
+      "B1",
+      "B2"
+     ]
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "navigator",
+      "just",
+      "builder",
+      "vulture",
+      "wall"
+     ]
+    },
+    "color": {
+     "type": "integer"
+    },
+    "home": {
+     "type": "integer"
+    },
+    "gold": {
+     "type": "integer"
+    },
+    "out": {
+     "type": "boolean"
+    },
+    "income": {
+     "type": "integer"
+    },
+    "pid": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "loc": {
+     "type": "integer"
+    },
+    "moved": {
+     "type": "boolean"
+    },
+    "alive": {
+     "type": "boolean"
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "c": {
+       "type": "integer"
+      },
+      "k": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "c",
+      "k"
+     ]
+    },
+    "sea": {
+     "type": [
+      "integer",
+      "boolean"
+     ]
+    },
+    "t": {
+     "type": "string"
+    },
+    "who": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "r": {
+     "type": "integer"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "season": {
+     "type": "integer"
+    },
+    "round": {
+     "type": "integer"
+    },
+    "leader": {
+     "type": "integer"
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": [
+       "object",
+       "integer"
+      ],
+      "properties": {
+       "p": {
+        "type": "integer"
+       },
+       "s": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "land",
+      "road",
+      "sea"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    },
+    "was": {
+     "type": "integer"
+    },
+    "amount": {
+     "type": "integer"
+    },
+    "item": {
+     "type": "string",
+     "enum": [
+      "i",
+      "galley",
+      "c",
+      "city",
+      "k",
+      "fort"
+     ]
+    },
+    "galley": {
+     "type": "integer"
+    },
+    "a": {
+     "type": "integer"
+    },
+    "b": {
+     "type": "integer"
+    },
+    "level": {
+     "type": "integer"
+    },
+    "wins": {
+     "type": "integer"
+    },
+    "att": {
+     "type": "integer"
+    },
+    "def": {
+     "type": "integer"
+    },
+    "shots": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "who": {
+        "type": "string",
+        "enum": [
+         "att",
+         "def"
+        ]
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "c",
+         "k",
+         "i"
+        ]
+       },
+       "need": {
+        "type": "integer"
+       },
+       "roll": {
+        "type": "integer"
+       },
+       "hit": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "who",
+       "kind",
+       "need",
+       "roll",
+       "hit"
+      ]
+     }
+    },
+    "left": {
+     "type": "object",
+     "properties": {
+      "att": {
+       "type": "object",
+       "properties": {
+        "g": {
+         "type": "integer"
+        },
+        "i": {
+         "type": "integer"
+        },
+        "c": {
+         "type": "integer"
+        },
+        "k": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "g",
+        "i",
+        "c",
+        "k"
+       ]
+      },
+      "def": {
+       "type": "object",
+       "properties": {
+        "g": {
+         "type": "integer"
+        },
+        "i": {
+         "type": "integer"
+        },
+        "c": {
+         "type": "integer"
+        },
+        "k": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "g",
+        "i",
+        "c",
+        "k"
+       ]
+      }
+     },
+     "required": [
+      "att",
+      "def"
+     ]
+    },
+    "winner": {
+     "type": "integer"
+    },
+    "loser": {
+     "type": "integer"
+    },
+    "by": {
+     "type": "integer"
+    },
+    "until": {
+     "type": "integer"
+    },
+    "yes": {
+     "type": "boolean"
+    }
+   }
+  }
+ }
+}

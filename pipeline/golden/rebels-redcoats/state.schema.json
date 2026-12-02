@@ -1,0 +1,469 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "rebels-redcoats state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "properties": {
+  "v": {
+   "type": "integer"
+  },
+  "seed": {
+   "type": "integer"
+  },
+  "phase": {
+   "type": "string",
+   "enum": [
+    "play",
+    "over"
+   ]
+  },
+  "turn": {
+   "type": "integer"
+  },
+  "round": {
+   "type": "integer"
+  },
+  "moves": {
+   "type": "integer"
+  },
+  "quiet": {
+   "type": "integer"
+  },
+  "players": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string",
+      "enum": [
+       "P",
+       "B"
+      ]
+     },
+     "cid": {
+      "type": "null"
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "persona": {
+      "type": "string",
+      "enum": [
+       "bold",
+       "steady",
+       "fabian",
+       "naval"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "cid",
+     "bot",
+     "persona"
+    ]
+   }
+  },
+  "armies": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "side": {
+      "type": "integer"
+     },
+     "gen": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "at": {
+      "type": "integer"
+     },
+     "u": {
+      "type": "object",
+      "properties": {
+       "reg": {
+        "type": "integer"
+       },
+       "hes": {
+        "type": "integer"
+       },
+       "art": {
+        "type": "integer"
+       },
+       "loy": {
+        "type": "integer"
+       },
+       "cont": {
+        "type": "integer"
+       },
+       "mil": {
+        "type": "integer"
+       },
+       "cav": {
+        "type": "integer"
+       }
+      }
+     },
+     "moved": {
+      "type": "integer"
+     },
+     "alive": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "side",
+     "gen",
+     "at",
+     "u",
+     "moved",
+     "alive"
+    ]
+   }
+  },
+  "ctrl": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   }
+  },
+  "deck": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "battle",
+     "quiet",
+     "mback",
+     "both",
+     "s1",
+     "sback",
+     "m1",
+     "desert"
+    ]
+   }
+  },
+  "french": {
+   "type": "object",
+   "properties": {
+    "joined": {
+     "type": "boolean"
+    },
+    "arrive": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "fleet": {
+     "type": "string",
+     "enum": [
+      "ch"
+     ]
+    }
+   },
+   "required": [
+    "joined",
+    "arrive",
+    "fleet"
+   ]
+  },
+  "captured": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "greene",
+     "howe",
+     "arnold",
+     "gates",
+     "clinton",
+     "lafayette",
+     "burgoyne",
+     "cornwallis",
+     "washington"
+    ]
+   }
+  },
+  "log": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "t": {
+      "type": "string"
+     },
+     "who": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "r": {
+      "type": "integer"
+     },
+     "big": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "t",
+     "who",
+     "r",
+     "big"
+    ]
+   }
+  },
+  "fx": {
+   "type": "object",
+   "properties": {
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "france",
+      "over",
+      "turn"
+     ]
+    },
+    "winner": {
+     "type": "integer"
+    },
+    "why": {
+     "type": "string"
+    },
+    "side": {
+     "type": "integer"
+    },
+    "round": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "seq"
+   ]
+  },
+  "fxq": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "seq": {
+      "type": "integer"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "army": {
+      "type": "integer"
+     },
+     "from": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "at": {
+      "type": "integer"
+     },
+     "side": {
+      "type": "integer"
+     },
+     "card": {
+      "type": "string",
+      "enum": [
+       "m1",
+       "quiet",
+       "battle",
+       "s1",
+       "mback",
+       "both",
+       "desert"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "mover": {
+      "type": "integer"
+     },
+     "stood": {
+      "type": "integer"
+     },
+     "vs": {
+      "type": "integer"
+     },
+     "round": {
+      "type": "integer"
+     },
+     "to": {
+      "type": "integer"
+     },
+     "att": {
+      "type": "integer"
+     },
+     "rounds": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "a": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        "ah": {
+         "type": "array",
+         "items": {
+          "type": "boolean"
+         }
+        },
+        "d": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        "dh": {
+         "type": "array",
+         "items": {
+          "type": "boolean"
+         }
+        },
+        "ha": {
+         "type": "integer"
+        },
+        "hd": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "a",
+        "ah",
+        "d",
+        "dh",
+        "ha",
+        "hd"
+       ]
+      }
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "attacker",
+       "defender"
+      ]
+     },
+     "when": {
+      "type": "string"
+     },
+     "winner": {
+      "type": "integer"
+     },
+     "why": {
+      "type": "string"
+     },
+     "gains": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "army": {
+         "type": "integer"
+        },
+        "d": {
+         "type": "object",
+         "properties": {
+          "reg": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "reg"
+         ]
+        },
+        "n": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "army",
+        "d",
+        "n"
+       ]
+      }
+     }
+    },
+    "required": [
+     "seq",
+     "kind"
+    ]
+   }
+  },
+  "winner": {
+   "type": [
+    "null",
+    "integer"
+   ]
+  },
+  "reason": {
+   "type": "string"
+  },
+  "opts": {
+   "type": "object",
+   "properties": {
+    "rounds": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "rounds"
+   ]
+  },
+  "gid": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "v",
+  "seed",
+  "phase",
+  "turn",
+  "round",
+  "moves",
+  "quiet",
+  "players",
+  "armies",
+  "ctrl",
+  "deck",
+  "french",
+  "captured",
+  "log",
+  "fx",
+  "fxq",
+  "winner",
+  "reason",
+  "opts",
+  "gid"
+ ]
+}

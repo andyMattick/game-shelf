@@ -1,0 +1,79 @@
+{
+ "game": "iron-fronts",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/iron-fronts.api.js",
+ "load": [
+  "map.js",
+  "theaters/eastern.js",
+  "theaters/pacific.js",
+  "engine.js",
+  "bots.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "buyAll",
+  "decoy",
+  "fight",
+  "move",
+  "next",
+  "order",
+  "place",
+  "play",
+  "react",
+  "retreat",
+  "seal"
+ ],
+ "effectKinds": [
+  "battle",
+  "battleEnd",
+  "buy",
+  "capture",
+  "card",
+  "cas",
+  "cipher",
+  "dig",
+  "hut",
+  "income",
+  "intercept",
+  "leak",
+  "money",
+  "move",
+  "orders",
+  "over",
+  "place",
+  "raid",
+  "retreat",
+  "roll",
+  "round",
+  "signal",
+  "turn",
+  "weather"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 376,
+   "over": true,
+   "finalHash": "7c175bde",
+   "kb": 93
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 586,
+   "over": true,
+   "finalHash": "cd1fd0f8",
+   "kb": 95
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 685,
+   "over": true,
+   "finalHash": "c97664cc",
+   "kb": 111
+  }
+ ]
+}

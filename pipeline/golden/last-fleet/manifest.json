@@ -1,0 +1,81 @@
+{
+ "game": "last-fleet",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/last-fleet.api.js",
+ "load": [
+  "engine.js",
+  "bots.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "attack",
+  "base",
+  "buy",
+  "def",
+  "drop",
+  "end",
+  "jump",
+  "lift",
+  "probe",
+  "refuel",
+  "stance",
+  "upgrade"
+ ],
+ "effectKinds": [
+  "armour",
+  "base",
+  "baselost",
+  "buy",
+  "card",
+  "collect",
+  "drop",
+  "end",
+  "ground",
+  "gun",
+  "invade",
+  "jump",
+  "lift",
+  "over",
+  "probe",
+  "quiet",
+  "refuel",
+  "round",
+  "scan",
+  "sell",
+  "space",
+  "spread",
+  "stance",
+  "suppress",
+  "swarm",
+  "turn",
+  "weapons",
+  "wiped"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 272,
+   "over": true,
+   "finalHash": "126b4d2a",
+   "kb": 72
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 280,
+   "over": true,
+   "finalHash": "c35e9987",
+   "kb": 81
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 234,
+   "over": true,
+   "finalHash": "6e2124ed",
+   "kb": 69
+  }
+ ]
+}

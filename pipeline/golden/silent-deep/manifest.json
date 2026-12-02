@@ -1,0 +1,41 @@
+{
+ "game": "silent-deep",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/silent-deep.api.js",
+ "load": [
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "alien",
+  "sub"
+ ],
+ "effectKinds": [],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 21,
+   "over": true,
+   "finalHash": "15200e92",
+   "kb": 26
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 42,
+   "over": true,
+   "finalHash": "17b82a0e",
+   "kb": 43
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 18,
+   "over": true,
+   "finalHash": "68ce69b0",
+   "kb": 25
+  }
+ ]
+}

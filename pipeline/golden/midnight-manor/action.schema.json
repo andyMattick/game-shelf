@@ -1,0 +1,155 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "midnight-manor actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "clue"
+     ]
+    },
+    "card": {
+     "type": "string",
+     "enum": [
+      "key7",
+      "key5",
+      "key3",
+      "stealT",
+      "key8",
+      "key10",
+      "key1",
+      "key6",
+      "key4",
+      "key9"
+     ]
+    },
+    "chest": {
+     "type": "integer"
+    },
+    "target": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "enter"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "exit"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "move"
+     ]
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "open"
+     ]
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "N",
+      "W",
+      "E",
+      "S"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "side"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "play"
+     ]
+    },
+    "card": {
+     "type": "string"
+    },
+    "target": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "search"
+     ]
+    },
+    "obj": {
+     "type": "string"
+    },
+    "card": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "obj",
+    "card"
+   ]
+  }
+ ]
+}

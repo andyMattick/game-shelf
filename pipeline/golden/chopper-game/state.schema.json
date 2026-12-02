@@ -1,0 +1,504 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "chopper-game state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "properties": {
+  "v": {
+   "type": "integer"
+  },
+  "seed": {
+   "type": "integer"
+  },
+  "phase": {
+   "type": "string",
+   "enum": [
+    "play",
+    "over"
+   ]
+  },
+  "round": {
+   "type": "integer"
+  },
+  "turn": {
+   "type": "integer"
+  },
+  "orders": {
+   "type": "integer"
+  },
+  "w": {
+   "type": "integer"
+  },
+  "h": {
+   "type": "integer"
+  },
+  "map": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "l",
+      "w"
+     ]
+    }
+   }
+  },
+  "players": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "team": {
+      "type": "integer"
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "cid": {
+      "type": "null"
+     },
+     "hq": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "hp": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "hp"
+      ]
+     },
+     "alive": {
+      "type": "boolean"
+     },
+     "kills": {
+      "type": "integer"
+     },
+     "lost": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "heli",
+        "hover",
+        "sub",
+        "sat"
+       ]
+      }
+     },
+     "reinforcedRound": {
+      "type": "integer"
+     },
+     "outAt": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "team",
+     "bot",
+     "cid",
+     "hq",
+     "alive",
+     "kills",
+     "lost"
+    ]
+   }
+  },
+  "units": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "owner": {
+      "type": "integer"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "sub",
+       "hover",
+       "heli",
+       "sat"
+      ]
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "alive": {
+      "type": "boolean"
+     },
+     "acted": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "owner",
+     "type",
+     "x",
+     "y",
+     "alive",
+     "acted"
+    ]
+   }
+  },
+  "log": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "t": {
+      "type": "string"
+     },
+     "who": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "r": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "t",
+     "who",
+     "r"
+    ]
+   }
+  },
+  "fx": {
+   "type": "object",
+   "properties": {
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "move",
+      "fire",
+      "time"
+     ]
+    },
+    "u": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "heli",
+      "hover",
+      "sub",
+      "sat"
+     ]
+    },
+    "from": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "integer"
+      },
+      "y": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "x",
+      "y"
+     ]
+    },
+    "to": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "integer"
+      },
+      "y": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "x",
+      "y"
+     ]
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "hits": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "strike",
+         "hq"
+        ]
+       },
+       "unit": {
+        "type": "integer"
+       },
+       "type": {
+        "type": "string",
+        "enum": [
+         "sub",
+         "heli"
+        ]
+       },
+       "owner": {
+        "type": "integer"
+       },
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "pid": {
+        "type": "integer"
+       },
+       "hp": {
+        "type": "integer"
+       },
+       "destroyed": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "kind",
+       "x",
+       "y"
+      ]
+     }
+    },
+    "at": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "integer"
+      },
+      "y": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "x",
+      "y"
+     ]
+    }
+   },
+   "required": [
+    "seq"
+   ]
+  },
+  "winner": {
+   "type": [
+    "null",
+    "integer"
+   ]
+  },
+  "scores": {
+   "type": [
+    "null",
+    "array"
+   ],
+   "items": {
+    "type": "integer"
+   }
+  },
+  "gid": {
+   "type": "integer"
+  },
+  "fxHist": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "seq": {
+      "type": "integer"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "move",
+       "reinforce",
+       "fire",
+       "time"
+      ]
+     },
+     "u": {
+      "type": "integer"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "hover",
+       "heli",
+       "sat",
+       "sub"
+      ]
+     },
+     "from": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     },
+     "to": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     },
+     "path": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      }
+     },
+     "hits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "strike",
+          "hq",
+          "ram"
+         ]
+        },
+        "unit": {
+         "type": "integer"
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "hover",
+          "heli",
+          "sub",
+          "sat"
+         ]
+        },
+        "owner": {
+         "type": "integer"
+        },
+        "x": {
+         "type": "integer"
+        },
+        "y": {
+         "type": "integer"
+        },
+        "pid": {
+         "type": "integer"
+        },
+        "hp": {
+         "type": "integer"
+        },
+        "destroyed": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "kind",
+        "x",
+        "y"
+       ]
+      }
+     },
+     "at": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    },
+    "required": [
+     "seq",
+     "kind"
+    ]
+   }
+  }
+ },
+ "required": [
+  "v",
+  "seed",
+  "phase",
+  "round",
+  "turn",
+  "orders",
+  "w",
+  "h",
+  "map",
+  "players",
+  "units",
+  "log",
+  "fx",
+  "winner",
+  "scores",
+  "gid"
+ ]
+}

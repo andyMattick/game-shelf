@@ -1,0 +1,47 @@
+{
+ "game": "outlaw-trail",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/outlaw-trail.api.js",
+ "load": [
+  "content.js",
+  "engine.js",
+  "deck.js",
+  "scene.js",
+  "bots.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "turn"
+ ],
+ "effectKinds": [
+  "cashin",
+  "look"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 1111,
+   "over": true,
+   "finalHash": "21b7ee91",
+   "kb": 106
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 686,
+   "over": true,
+   "finalHash": "535de73e",
+   "kb": 72
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 754,
+   "over": true,
+   "finalHash": "6814e798",
+   "kb": 76
+  }
+ ]
+}

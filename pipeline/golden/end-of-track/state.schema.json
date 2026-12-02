@@ -1,0 +1,373 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "end-of-track state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "object",
+   "array",
+   "null"
+  ],
+  "additionalProperties": {
+   "type": [
+    "string",
+    "integer",
+    "null",
+    "array",
+    "object",
+    "boolean"
+   ],
+   "properties": {
+    "G": {
+     "type": "integer"
+    },
+    "L": {
+     "type": "integer"
+    },
+    "B": {
+     "type": "integer"
+    },
+    "X": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "G",
+    "L",
+    "B",
+    "X"
+   ],
+   "items": {
+    "type": [
+     "integer",
+     "string"
+    ]
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "integer",
+    "array",
+    "string"
+   ],
+   "additionalProperties": {
+    "type": [
+     "integer",
+     "string",
+     "boolean",
+     "null",
+     "object",
+     "array"
+    ],
+    "properties": {
+     "901": {
+      "type": "integer"
+     },
+     "906": {
+      "type": "integer"
+     },
+     "1132": {
+      "type": "integer"
+     },
+     "1512": {
+      "type": "integer"
+     },
+     "1513": {
+      "type": "integer"
+     },
+     "2195": {
+      "type": "integer"
+     },
+     "2535": {
+      "type": "integer"
+     },
+     "2538": {
+      "type": "integer"
+     },
+     "2539": {
+      "type": "integer"
+     },
+     "2541": {
+      "type": "integer"
+     },
+     "2543": {
+      "type": "integer"
+     },
+     "2544": {
+      "type": "integer"
+     },
+     "g": {
+      "type": "integer"
+     },
+     "l": {
+      "type": "integer"
+     },
+     "b": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "c": {
+      "type": "integer"
+     },
+     "s": {
+      "type": "integer"
+     },
+     "u": {
+      "type": "integer"
+     },
+     "rails": {
+      "type": "integer"
+     },
+     "ties": {
+      "type": "integer"
+     },
+     "spikes": {
+      "type": "integer"
+     },
+     "timber": {
+      "type": "integer"
+     },
+     "powder": {
+      "type": "integer"
+     },
+     "coal": {
+      "type": "integer"
+     },
+     "water": {
+      "type": "integer"
+     },
+     "food": {
+      "type": "integer"
+     },
+     "built": {
+      "type": "integer"
+     },
+     "raids": {
+      "type": "integer"
+     },
+     "missed": {
+      "type": "integer"
+     },
+     "near": {
+      "type": "integer"
+     },
+     "towns": {
+      "type": "integer"
+     },
+     "land": {
+      "type": "integer"
+     },
+     "skim": {
+      "type": "integer"
+     },
+     "forced": {
+      "type": "integer"
+     },
+     "hexes": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "name": {
+      "type": "string"
+     },
+     "round": {
+      "type": "integer"
+     },
+     "depot": {
+      "type": "boolean"
+     },
+     "G": {
+      "type": "integer"
+     },
+     "L": {
+      "type": "integer"
+     },
+     "B": {
+      "type": "integer"
+     },
+     "X": {
+      "type": "integer"
+     },
+     "cash0": {
+      "type": "integer"
+     },
+     "inc": {
+      "type": "object",
+      "properties": {
+       "traffic": {
+        "type": "integer"
+       },
+       "towns": {
+        "type": "integer"
+       },
+       "bonds": {
+        "type": "integer"
+       },
+       "aid": {
+        "type": "integer"
+       },
+       "contracts": {
+        "type": "integer"
+       },
+       "sights": {
+        "type": "integer"
+       },
+       "gold": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "traffic"
+      ]
+     },
+     "out": {
+      "type": "object",
+      "properties": {
+       "interest": {
+        "type": "integer"
+       },
+       "wages": {
+        "type": "integer"
+       },
+       "upkeep": {
+        "type": "integer"
+       },
+       "annuity": {
+        "type": "integer"
+       },
+       "cavalry": {
+        "type": "integer"
+       },
+       "paid": {
+        "type": "integer"
+       },
+       "food": {
+        "type": "integer"
+       },
+       "events": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "interest",
+       "wages",
+       "upkeep",
+       "annuity",
+       "cavalry",
+       "paid"
+      ]
+     },
+     "hex": {
+      "type": "integer"
+     },
+     "need": {
+      "type": "object",
+      "properties": {
+       "G": {
+        "type": "integer"
+       },
+       "L": {
+        "type": "integer"
+       },
+       "B": {
+        "type": "integer"
+       },
+       "X": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "G",
+       "L",
+       "B",
+       "X"
+      ]
+     },
+     "parts": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bridge",
+        "cut",
+        "tunnel"
+       ]
+      }
+     },
+     "bond": {
+      "type": "integer"
+     },
+     "k": {
+      "type": "string",
+      "enum": [
+       "short",
+       "pass",
+       "basin",
+       "mtn",
+       "sand",
+       "plains",
+       "peaks",
+       "hills",
+       "valley"
+      ]
+     },
+     "church": {
+      "type": "boolean"
+     },
+     "paper": {
+      "type": "boolean"
+     },
+     "tower": {
+      "type": "boolean"
+     }
+    },
+    "items": {
+     "type": [
+      "integer",
+      "object",
+      "boolean",
+      "string"
+     ],
+     "properties": {
+      "v": {
+       "type": "integer"
+      },
+      "until": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "v",
+      "until"
+     ]
+    }
+   },
+   "items": {
+    "type": [
+     "integer",
+     "string",
+     "object"
+    ],
+    "properties": {
+     "hex": {
+      "type": "integer"
+     },
+     "paid": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hex",
+     "paid"
+    ]
+   }
+  }
+ }
+}

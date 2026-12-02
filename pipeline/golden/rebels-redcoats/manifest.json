@@ -1,0 +1,59 @@
+{
+ "game": "rebels-redcoats",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/rebels-redcoats.api.js",
+ "load": [
+  "map.js",
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "end",
+  "move",
+  "muster",
+  "sail"
+ ],
+ "effectKinds": [
+  "arrive",
+  "battle",
+  "card",
+  "destroyed",
+  "endTurn",
+  "flag",
+  "france",
+  "march",
+  "muster",
+  "over",
+  "retreat",
+  "sail",
+  "season",
+  "turn"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 49,
+   "over": true,
+   "finalHash": "e31eff87",
+   "kb": 16
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 57,
+   "over": true,
+   "finalHash": "c4699e00",
+   "kb": 17
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 17,
+   "over": true,
+   "finalHash": "cddb2b3c",
+   "kb": 11
+  }
+ ]
+}

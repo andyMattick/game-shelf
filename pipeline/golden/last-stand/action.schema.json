@@ -1,0 +1,229 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "last-stand actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "attack"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "at",
+    "u"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fire"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "from",
+    "at"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "land"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "string",
+     "enum": [
+      "t",
+      "h",
+      "b",
+      "m",
+      "i"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "at",
+    "k"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "laserBuild"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "at"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "move"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "from",
+    "to",
+    "u"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "next"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "place"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "at"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "play"
+     ]
+    },
+    "card": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "card"
+   ]
+  }
+ ]
+}

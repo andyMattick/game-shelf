@@ -1,0 +1,84 @@
+# Lessons
+
+Every rule Andy has taught us on the shelf games, one line each: **the rule**, then why (which game, when, his words
+when they are short). Every project appends here; the weekly report adds the week's new lines in its pull request
+(`REPORT-ADDITIONS.md`). If a script can check a lesson, the check is named in brackets, and its self-test lives in
+`checks/selftest/run.mjs`.
+
+Sources for this first set: the games' README and DESIGN files, the kit briefs in `arcade-kit/`, `game-shelf/`, the
+repo README, and the first run of the pipeline's checks (Dec 1, 2026).
+
+## Watching the game
+
+- **Bots must be slow enough to watch every step: what they picked, where they are going, then the move, about 0.8 to 1.2 s a beat, with Skip and an optional Fast bots setting (off by default).** Andy, Nov 29, 2026: "make sure the movement of bots is ALWAYS slow enough for the human to see...not just results". Rust Runners' reveal sequence is the reference. [pacing]
+- **Every move animates; nothing jumps to a new space, including moves that arrive from another screen.** A standing rule for every shelf game (GAME-CONTRACT rule 7).
+- **Online, every screen sees the same sequence:** drive the beats from the state's fx queue, not from local timers. The bot-pacing brief, Nov 29.
+- **Hover a piece to see what it will do next (intents).** Breach Line, Andy: "when the bad guys come, can I get some details about what they are trying to do". Arrows on the water, a "Next Hive turn:" line on every card. [explain: intents]
+
+## The board and the camera
+
+- **Boards must be big and readable: the board gets the screen.** Breach Line, Nov 30, 2026: "the board is way too small". Panels moved to a side column on wide screens; the board went from 21% to 55% of a 1280x800 window (`tests/sizes.js`).
+- **The camera rail never covers the board, and 🎯 eases back to the home view.** Iron Veil first, then a required "trick" in the Jesse James and Iron Fronts briefs; Legions of Rome's arena test checks the rail covers no unit.
+- **Real 3D you can rotate, tilt and zoom, with pieces that read from every angle.** Andy: "make sure I can rotate the board, and make sure its more like a 3D game...those graphics are terrible" (the graphics brief).
+- **A graphics pass before shipping, by someone who didn't build it.** Andy: "we really should have a graphics expert look at our games before you finalize them...no more crap". Pipeline stage 5.
+- **Labels never sit on top of a piece; phone tap targets are at least 40 to 44 px; check the phone size every time.** Breach Line's label rules and the graphics brief.
+
+## Hidden information and bots
+
+- **Bots never peek:** they decide from what their seat can see, and a no-peek test shuffles the hidden parts and checks the bot's move doesn't change. Iron Veil (Andy wanted "bots that can't see hidden info"), then every sim. [tests: no-peek]
+- **Bot personalities are hidden and random, shown only at the end.** Andy doesn't want to know them: Iron Veil, then Legions of Rome and every game since.
+- **Give bots several distinct personalities (6 to 10)** so games against them differ. Legions of Rome's request.
+- **A bot only reads the state; it never changes it.** Found by the unity check, Dec 1, 2026: Rust Runners' bot (`RR.botOrders`, called on the live state by the UI) draws from the game's own dice generator, so a replay of the moves alone comes out different. [unity: botAction changed the state]
+
+## Pause, save, online
+
+- **Every game can pause, save and continue, online and against bots.** Andy: "can we make it where online games OR games against bots can be paused, saved and come back to?" `save.js`, GAME-CONTRACT rule 8. [kit]
+- **Your-turn alerts work in every game** (`GameSave.whoMoves`), and online rooms show on the shelf's Continue board. GAME-CONTRACT rule 10. [kit: whoMoves]
+
+## The game explains itself
+
+- **Show every resource flow where it happens** (something moves on the board, a toast with the numbers, the counter ticks). Last Fleet, Dec 1, 2026: "when I go back for ore, there is nothing to pick up and I can't seem to build bases". The engine lifted the ore every time; the screen never said so.
+- **Say where things are bought and why an action is blocked, with a checklist** ("✗ 1 of 2 miners"). Last Fleet, Dec 1: "where am I supposed to get new ships?" [explain: checklist]
+- **Put the money levers in one place, with what each pays and when.** End of Track, Dec 1: "I am also not sure how to make more money."
+- **Every game gets a guided first-game tour and a 💡 "what to do next" line.** End of Track, Dec 1: "I think we need a walkthrough on this too"; Andy then asked to make walkthroughs part of every future game. Pipeline stage 6. [explain: tour, advice]
+
+## Real choices
+
+- **Real choices, not one suggested path.** End of Track, Dec 1: "The path is very linear. They are telling me which tile to survey, I do, and they all look the same." Fixed with routes A, B and C side by side, scouting that finds things, and a compare sheet.
+- **Terrain and variety must matter:** different ground costs, pays and plays differently. End of Track v2 (same feedback: "more variety in the terrain").
+- **You can't see everything: information is scarce on purpose.** Outlaw Trail, Andy: "you can never scout ALL 3 locations", and "certain jobs REQUIRE the dynamite, but you only learn that through scouting".
+- **The feeling Andy names is a design target, not decoration:** "a razor's edge game where you do anything you can to raise more money" (End of Track), battles that "feel big and personal. just rolling and people disappearing is missing the point" (Legions of Rome arena), the punch-the-hatchlings, beat-the-boss, dive-into-the-hive rhythm (Breach Line).
+- **Outlaw Trail is "more of a video game than a board game":** real time with pause, squad controls, keyboard and mouse first. Andy also: "make it easier to control my people" (the heist controls).
+- **Game length is a player option** where a game can run long (Iron Fronts, Legions of Rome's "X-years" war on victory points, End of Track and Last Fleet's short, standard and long).
+- **Start small but keep the standards for the full version.** Iron Fronts: two theaters first, "as long as we keep the 3D rules we have developed and use it to work towards the full version".
+
+## Names, people and rights
+
+- **Original names only:** no film, show or board-game names, characters, logos, map art or rulebook text. Mechanics are fine, in our own words. Every remake brief (Jesse James for Scotland Yard, Iron Fronts for Axis & Allies); Silent Deep: "Nothing here uses a film's names"; public domain (Verne's Nautilus, real history) is fine.
+- **Real peoples are shown with respect:** their own names, leaders and goals; not played as a faction. End of Track's Native nations (Andy's decision, Nov 30).
+
+## Shipping and the site
+
+- **Batch the pushes: every push to main redeploys.** Netlify's free deploy credits ran out from frequent deploys (Dec 1, 2026); the shelf moved to Cloudflare, deployed from the repo's main branch.
+- **Never put the `sb_secret` key in `config.js` or any file;** the shelf uses the publishable key only. Repo README. [kit: secret keys]
+- **Agents don't push to main without Andy;** Netlify's own builds had blocked commits from an unrecognised contributor (Dec 1), and Andy reviews before he pushes.
+
+## Process (what worked: keep doing it)
+
+- **Quote Andy's decisions with dates in DESIGN.md, then wait for "go".** End of Track and Last Fleet were built from short plans with dated decisions, and their v2 fixes went straight to the cause.
+- **Edit in place; never regenerate or simplify a game.** Every brief since the first shelf games.
+- **Plain words for a family audience:** short sentences, no jargon without a one-line explanation, never negative about the player. The shelf's design guide (the audience is a kid and her family).
+- **Avoid generic AI-design tells** (near-black with neon, tracked all-caps labels, middle-dot meta lines). The shelf's design guide; Andy's standing rule for every game's look.
+
+## Found by the checks (Dec 1, 2026 first run)
+
+- **Rules never write locale-dependent text** (`toLocaleString`) into the state: it differs by machine and breaks replays. Outlaw Trail. [unity: portability]
+- **Scene orders go through `apply` like every other action,** or a log of actions can't replay the game. Outlaw Trail's heist orders call `OTScene.order` directly. [unity: replay]
+- **`newGame(seed)` gives the same game every time:** no `Date.now` or `Math.random` in it. Breach Line's game id uses the clock. [unity: newGame]
+
+## Technical (for the builders)
+
+- **Background tabs pause `requestAnimationFrame`:** `bringToFront()` before acting in a tab of a two-tab test.
+- **Shared shader uniforms need the same precision in both shaders:** `#ifdef GL_FRAGMENT_PRECISION_HIGH precision highp float`.
+- **Taps must ray-pick the board from every camera angle;** test picks at several angles (`tests/pick*.js`).
+- **Restart the static server with plain `setsid`**, not a `( … & )` subshell, which may not survive the shell.

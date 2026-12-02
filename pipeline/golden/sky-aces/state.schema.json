@@ -1,0 +1,337 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "sky-aces state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "null",
+   "array",
+   "object"
+  ],
+  "properties": {
+   "seq": {
+    "type": "integer"
+   },
+   "kind": {
+    "type": "string",
+    "enum": [
+     "launch",
+     "side",
+     "engage",
+     "roll",
+     "fly",
+     "over",
+     "tail",
+     "down"
+    ]
+   },
+   "p": {
+    "type": "integer"
+   },
+   "pid": {
+    "type": "integer"
+   },
+   "a": {
+    "type": "integer"
+   },
+   "d": {
+    "type": "integer"
+   },
+   "step": {
+    "type": "string",
+    "enum": [
+     "shoot"
+    ]
+   },
+   "waiting": {
+    "type": "integer"
+   },
+   "angle": {
+    "type": "string",
+    "enum": [
+     "side",
+     "tail"
+    ]
+   },
+   "dice": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "die": {
+    "type": "integer"
+   },
+   "from": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "path": {
+    "type": "array",
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    }
+   },
+   "face": {
+    "type": "integer"
+   },
+   "flak": {
+    "type": "array"
+   },
+   "land": {
+    "type": "boolean"
+   },
+   "side": {
+    "type": "integer"
+   },
+   "by": {
+    "type": "integer"
+   },
+   "ground": {
+    "type": "boolean"
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "string",
+    "integer",
+    "boolean"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string"
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "side": {
+     "type": "integer"
+    },
+    "sq": {
+     "type": [
+      "array",
+      "integer"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    },
+    "owner": {
+     "type": "integer"
+    },
+    "deck": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "B5",
+       "B3",
+       "B4",
+       "L",
+       "B2",
+       "R",
+       "B1"
+      ]
+     }
+    },
+    "discard": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "B5",
+       "R",
+       "B4",
+       "B1",
+       "L",
+       "B3",
+       "B2"
+      ]
+     }
+    },
+    "aa": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "hit": {
+        "type": "boolean"
+       },
+       "shown": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "hit",
+       "shown"
+      ]
+     }
+    },
+    "x": {
+     "type": "integer"
+    },
+    "y": {
+     "type": "integer"
+    },
+    "face": {
+     "type": "integer"
+    },
+    "state": {
+     "type": "string",
+     "enum": [
+      "air",
+      "ground",
+      "down"
+     ]
+    },
+    "kills": {
+     "type": "integer"
+    },
+    "hand": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "L",
+       "B1",
+       "B3",
+       "B2",
+       "B4",
+       "R",
+       "B5"
+      ]
+     }
+    },
+    "fought": {
+     "type": "boolean"
+    },
+    "crossed": {
+     "type": "boolean"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "dead": {
+     "type": "boolean"
+    },
+    "seen": {
+     "type": "boolean"
+    },
+    "t": {
+     "type": "string"
+    },
+    "who": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "r": {
+     "type": "integer"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "p": {
+     "type": "integer"
+    },
+    "pid": {
+     "type": "integer"
+    },
+    "dice": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "die": {
+     "type": "integer"
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "flak": {
+     "type": "array"
+    },
+    "land": {
+     "type": "boolean"
+    },
+    "a": {
+     "type": "integer"
+    },
+    "d": {
+     "type": "integer"
+    },
+    "angle": {
+     "type": "string",
+     "enum": [
+      "head",
+      "side",
+      "tail"
+     ]
+    },
+    "v": {
+     "type": "integer"
+    },
+    "by": {
+     "type": "integer"
+    },
+    "ground": {
+     "type": "boolean"
+    },
+    "targets": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "target": {
+     "type": "integer"
+    },
+    "reply": {
+     "type": "boolean"
+    },
+    "other": {
+     "type": "integer"
+    }
+   }
+  }
+ }
+}

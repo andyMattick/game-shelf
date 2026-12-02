@@ -1,0 +1,78 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "jesse-james actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "ride"
+     ]
+    },
+    "legs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "to": {
+        "type": "integer"
+       },
+       "tk": {
+        "type": "string",
+        "enum": [
+         "h",
+         "t",
+         "b",
+         "w",
+         "s"
+        ]
+       },
+       "mode": {
+        "type": "string",
+        "enum": [
+         "h",
+         "t",
+         "w",
+         "s"
+        ]
+       },
+       "via": {
+        "type": "integer"
+       },
+       "rob": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "to",
+       "tk",
+       "mode",
+       "via",
+       "rob"
+      ]
+     }
+    },
+    "to": {
+     "type": "integer"
+    },
+    "tk": {
+     "type": "string",
+     "enum": [
+      "w",
+      "h",
+      "s",
+      "t"
+     ]
+    },
+    "via": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t"
+   ]
+  }
+ ]
+}

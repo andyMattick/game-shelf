@@ -1,0 +1,59 @@
+{
+ "game": "midnight-manor",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/midnight-manor.api.js",
+ "load": [
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "clue",
+  "enter",
+  "exit",
+  "move",
+  "open",
+  "play",
+  "search"
+ ],
+ "effectKinds": [
+  "blown",
+  "claim",
+  "clue",
+  "fall",
+  "move",
+  "nokey",
+  "pickup",
+  "pounce",
+  "reveal",
+  "roll",
+  "sprint",
+  "stealT"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 100,
+   "over": true,
+   "finalHash": "50476f21",
+   "kb": 16
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 41,
+   "over": true,
+   "finalHash": "81722fe0",
+   "kb": 13
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 69,
+   "over": true,
+   "finalHash": "196f9904",
+   "kb": 15
+  }
+ ]
+}

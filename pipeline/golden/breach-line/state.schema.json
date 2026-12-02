@@ -1,0 +1,758 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "breach-line state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "object",
+   "array",
+   "null",
+   "boolean"
+  ],
+  "properties": {
+   "0": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "1": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "diff": {
+    "type": "string",
+    "enum": [
+     "normal"
+    ]
+   },
+   "deck": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "hand": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "disc": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "cat": {
+    "type": "integer"
+   },
+   "tide": {
+    "type": "integer"
+   },
+   "bosses": {
+    "type": "array"
+   },
+   "biomass": {
+    "type": "integer"
+   },
+   "evoN": {
+    "type": "integer"
+   },
+   "evo": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "mind",
+      "swift",
+      "burrow",
+      "regrow",
+      "gnaw",
+      "acid"
+     ]
+    }
+   },
+   "offer": {
+    "type": [
+     "null",
+     "array"
+    ],
+    "items": {
+     "type": "string",
+     "enum": [
+      "burrow",
+      "venom",
+      "swift",
+      "acid",
+      "regrow",
+      "gnaw",
+      "mind",
+      "chitin"
+     ]
+    }
+   },
+   "ret": {
+    "type": "integer"
+   },
+   "played": {
+    "type": "integer"
+   },
+   "perSector": {
+    "type": "object",
+    "properties": {
+     "0": {
+      "type": "integer"
+     },
+     "1": {
+      "type": "integer"
+     },
+     "2": {
+      "type": "integer"
+     },
+     "3": {
+      "type": "integer"
+     },
+     "4": {
+      "type": "integer"
+     },
+     "5": {
+      "type": "integer"
+     }
+    }
+   },
+   "incoming": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "due": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id",
+      "due"
+     ]
+    }
+   },
+   "bossPool": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "tide",
+      "wing",
+      "mire",
+      "queen",
+      "brood",
+      "iron"
+     ]
+    }
+   },
+   "extra": {
+    "type": "integer"
+   },
+   "turns": {
+    "type": "integer"
+   },
+   "phase": {
+    "type": "integer"
+   },
+   "wp": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "plates": {
+       "type": "integer"
+      },
+      "hp": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "plates",
+      "hp"
+     ]
+    }
+   },
+   "guards": {
+    "type": "integer"
+   },
+   "heart": {
+    "type": "integer"
+   },
+   "core": {
+    "type": "integer"
+   },
+   "side": {
+    "type": "string",
+    "enum": [
+     "def",
+     "hive"
+    ]
+   },
+   "step": {
+    "type": "string",
+    "enum": [
+     "act",
+     "level",
+     "hive",
+     "raid",
+     "move"
+    ]
+   },
+   "pid": {
+    "type": "integer"
+   },
+   "n": {
+    "type": "integer"
+   },
+   "discard": {
+    "type": "boolean"
+   },
+   "seq": {
+    "type": "integer"
+   },
+   "raids": {
+    "type": "integer"
+   },
+   "bossKills": {
+    "type": "integer"
+   },
+   "kills": {
+    "type": "integer"
+   },
+   "cityLost": {
+    "type": "integer"
+   },
+   "wallLost": {
+    "type": "integer"
+   },
+   "motherDmg": {
+    "type": "integer"
+   },
+   "raidRounds": {
+    "type": "integer"
+   },
+   "m2": {
+    "type": "boolean"
+   },
+   "m1": {
+    "type": "boolean"
+   },
+   "m0": {
+    "type": "boolean"
+   },
+   "trade": {
+    "type": "boolean"
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "integer"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string",
+     "enum": [
+      "D0",
+      "D1",
+      "Hive"
+     ]
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "def",
+      "hive"
+     ]
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "cid": {
+     "type": "null"
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "marksman",
+      "brawler",
+      "swarm",
+      "captain",
+      "brood",
+      "engineer",
+      "tide"
+     ]
+    },
+    "kills": {
+     "type": "integer"
+    },
+    "s": {
+     "type": "integer"
+    },
+    "r": {
+     "type": "integer"
+    },
+    "armor": {
+     "type": "integer"
+    },
+    "xp": {
+     "type": "integer"
+    },
+    "level": {
+     "type": "integer"
+    },
+    "gear": {
+     "type": [
+      "array",
+      "string"
+     ],
+     "items": {
+      "type": "string",
+      "enum": [
+       "shield",
+       "sword",
+       "pods",
+       "plate",
+       "core",
+       "cryo",
+       "cable",
+       "drones"
+      ]
+     }
+    },
+    "down": {
+     "type": "boolean"
+    },
+    "diving": {
+     "type": "boolean"
+    },
+    "shieldUsed": {
+     "type": "boolean"
+    },
+    "raids": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "boss": {
+     "type": [
+      "boolean",
+      "string"
+     ]
+    },
+    "hp": {
+     "type": "integer"
+    },
+    "max": {
+     "type": "integer"
+    },
+    "frozen": {
+     "type": "integer"
+    },
+    "curled": {
+     "type": "boolean"
+    },
+    "power": {
+     "type": "integer"
+    },
+    "claw": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "string",
+     "enum": [
+      "bug",
+      "ev",
+      "boss",
+      "twin"
+     ]
+    },
+    "bug": {
+     "type": "string"
+    },
+    "ev": {
+     "type": "string",
+     "enum": [
+      "harden",
+      "quake",
+      "surge1",
+      "burst",
+      "tremor",
+      "frenzy",
+      "molt",
+      "surge0",
+      "surge2"
+     ]
+    },
+    "boss2": {
+     "type": "string",
+     "enum": [
+      "queen",
+      "wing"
+     ]
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "pid": {
+     "type": "integer"
+    },
+    "n": {
+     "type": "integer"
+    },
+    "card": {
+     "type": "integer"
+    },
+    "mon": {
+     "type": "integer"
+    },
+    "from": {
+     "type": [
+      "integer",
+      "object"
+     ],
+     "properties": {
+      "s": {
+       "type": "integer"
+      },
+      "r": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "s",
+      "r"
+     ]
+    },
+    "to": {
+     "type": [
+      "integer",
+      "object"
+     ],
+     "properties": {
+      "s": {
+       "type": "integer"
+      },
+      "r": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "s",
+      "r"
+     ]
+    },
+    "give": {
+     "type": "integer"
+    },
+    "take": {
+     "type": "integer"
+    },
+    "moves": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "mon": {
+        "type": "integer"
+       },
+       "from": {
+        "type": "object",
+        "properties": {
+         "s": {
+          "type": "integer"
+         },
+         "r": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s",
+         "r"
+        ]
+       },
+       "to": {
+        "type": "object",
+        "properties": {
+         "s": {
+          "type": "integer"
+         },
+         "r": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s",
+         "r"
+        ]
+       },
+       "bump": {
+        "type": "boolean"
+       },
+       "over": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "mon",
+       "from",
+       "to"
+      ]
+     }
+    },
+    "why": {
+     "type": "string",
+     "enum": [
+      "turn",
+      "repel",
+      "event",
+      "surge",
+      "mother",
+      "cities"
+     ]
+    },
+    "sector": {
+     "type": "integer"
+    },
+    "by": {
+     "type": "string",
+     "enum": [
+      "card",
+      "escort",
+      "mother",
+      "retaliate",
+      "brood",
+      "burst"
+     ]
+    },
+    "up": {
+     "type": "boolean"
+    },
+    "quake": {
+     "type": "boolean"
+    },
+    "mech": {
+     "type": "integer"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "s": {
+        "type": "integer"
+       },
+       "r": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "s",
+       "r"
+      ]
+     }
+    },
+    "how": {
+     "type": "string",
+     "enum": [
+      "step",
+      "charge",
+      "jets",
+      "card",
+      "dock",
+      "strike",
+      "grapple",
+      "plasma"
+     ]
+    },
+    "dmg": {
+     "type": "integer"
+    },
+    "bosses": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "mire",
+       "iron",
+       "brood",
+       "queen",
+       "wing",
+       "tide"
+      ]
+     }
+    },
+    "t": {
+     "type": "string"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "at": {
+     "type": "integer"
+    },
+    "evo": {
+     "type": "string",
+     "enum": [
+      "mind",
+      "swift",
+      "burrow",
+      "regrow",
+      "gnaw",
+      "acid"
+     ]
+    },
+    "harden": {
+     "type": "boolean"
+    },
+    "order": {
+     "type": "string",
+     "enum": [
+      "brawl",
+      "dive",
+      "missiles"
+     ]
+    },
+    "col": {
+     "type": "integer"
+    },
+    "spit": {
+     "type": "boolean"
+    },
+    "back": {
+     "type": "boolean"
+    },
+    "rounds": {
+     "type": "integer"
+    },
+    "shots": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "def": {
+        "type": "string",
+        "enum": [
+         "claw",
+         "seal",
+         "brood",
+         "harden"
+        ]
+       },
+       "card": {
+        "type": "string",
+        "enum": [
+         "strike",
+         "jets",
+         "grapple",
+         "plasma"
+        ]
+       },
+       "part": {
+        "type": "string",
+        "enum": [
+         "wp0",
+         "wp1",
+         "guard",
+         "heart",
+         "wp2"
+        ]
+       }
+      },
+      "required": [
+       "def",
+       "card",
+       "part"
+      ]
+     }
+    },
+    "trapped": {
+     "type": "boolean"
+    },
+    "offer": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "sword",
+       "pods",
+       "plate",
+       "shield",
+       "thrust"
+      ]
+     }
+    },
+    "def": {
+     "type": "string",
+     "enum": [
+      "claw",
+      "seal",
+      "brood",
+      "harden"
+     ]
+    },
+    "round": {
+     "type": "integer"
+    },
+    "part": {
+     "type": "string",
+     "enum": [
+      "wp0",
+      "wp1",
+      "wp2",
+      "guard",
+      "heart",
+      "core"
+     ]
+    },
+    "left": {
+     "type": "integer"
+    },
+    "phase": {
+     "type": "integer"
+    },
+    "way": {
+     "type": "integer"
+    },
+    "mons": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "foam": {
+     "type": "boolean"
+    },
+    "raid": {
+     "type": "boolean"
+    },
+    "all": {
+     "type": "boolean"
+    },
+    "winner": {
+     "type": "string",
+     "enum": [
+      "def",
+      "hive"
+     ]
+    }
+   }
+  }
+ }
+}

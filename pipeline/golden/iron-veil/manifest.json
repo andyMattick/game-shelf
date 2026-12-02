@@ -1,0 +1,49 @@
+{
+ "game": "iron-veil",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/iron-veil.api.js",
+ "load": [
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "move",
+  "setup"
+ ],
+ "effectKinds": [
+  "battle",
+  "move",
+  "out",
+  "over",
+  "ready",
+  "start",
+  "turn"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 197,
+   "over": true,
+   "finalHash": "4c4ba61b",
+   "kb": 22
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 147,
+   "over": true,
+   "finalHash": "1f08b5ed",
+   "kb": 20
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 279,
+   "over": true,
+   "finalHash": "a6b0257c",
+   "kb": 28
+  }
+ ]
+}

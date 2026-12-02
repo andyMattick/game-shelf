@@ -1,0 +1,73 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ai-game actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "choose"
+     ]
+    },
+    "pick": {
+     "type": "string",
+     "enum": [
+      "L",
+      "M"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "pick"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "guess"
+     ]
+    },
+    "guesses": {
+     "type": "object",
+     "properties": {
+      "1": {
+       "type": "string",
+       "enum": [
+        "L",
+        "M"
+       ]
+      },
+      "2": {
+       "type": "string",
+       "enum": [
+        "M"
+       ]
+      },
+      "3": {
+       "type": "string",
+       "enum": [
+        "L",
+        "M"
+       ]
+      }
+     },
+     "required": [
+      "1",
+      "2",
+      "3"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "guesses"
+   ]
+  }
+ ]
+}

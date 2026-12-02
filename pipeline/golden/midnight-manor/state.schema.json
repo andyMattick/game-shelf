@@ -1,0 +1,609 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "midnight-manor state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "properties": {
+  "v": {
+   "type": "integer"
+  },
+  "seed": {
+   "type": "integer"
+  },
+  "phase": {
+   "type": "string",
+   "enum": [
+    "play",
+    "over"
+   ]
+  },
+  "round": {
+   "type": "integer"
+  },
+  "turn": {
+   "type": "integer"
+  },
+  "actions": {
+   "type": "integer"
+  },
+  "players": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string",
+      "enum": [
+       "Biscuit",
+       "Mittens",
+       "Clover"
+      ]
+     },
+     "pet": {
+      "type": "string",
+      "enum": [
+       "dog",
+       "cat",
+       "bunny"
+      ]
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "cid": {
+      "type": "null"
+     },
+     "room": {
+      "type": [
+       "integer",
+       "string"
+      ]
+     },
+     "hand": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "clues": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "key5",
+        "key7",
+        "key3",
+        "key8",
+        "passage",
+        "key10",
+        "pickAll",
+        "key6",
+        "key4",
+        "key9",
+        "stealT"
+       ]
+      }
+     },
+     "carrying": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "slowed": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "pet",
+     "bot",
+     "cid",
+     "room",
+     "hand",
+     "clues",
+     "carrying"
+    ]
+   }
+  },
+  "rooms": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "tile": {
+      "type": "integer"
+     },
+     "rot": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "f": {
+      "type": "integer"
+     },
+     "doors": {
+      "type": "object",
+      "properties": {
+       "N": {
+        "type": [
+         "integer",
+         "string"
+        ]
+       },
+       "E": {
+        "type": [
+         "integer",
+         "string"
+        ]
+       },
+       "S": {
+        "type": [
+         "string",
+         "integer"
+        ]
+       },
+       "W": {
+        "type": [
+         "string",
+         "integer"
+        ]
+       }
+      }
+     }
+    },
+    "required": [
+     "id",
+     "tile",
+     "rot",
+     "x",
+     "y",
+     "f",
+     "doors"
+    ]
+   }
+  },
+  "pile": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   }
+  },
+  "searchDeck": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "searchDiscard": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "clueDeck": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "clueDiscard": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "swap",
+     "pounce",
+     "lantern",
+     "stealT",
+     "cobweb"
+    ]
+   }
+  },
+  "chests": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "gold": {
+      "type": "boolean"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "opened",
+       "carried",
+       "deck",
+       "room"
+      ]
+     },
+     "room": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "owner": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "key": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "tried": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "gold",
+     "keys",
+     "state",
+     "room",
+     "owner",
+     "key",
+     "tried"
+    ]
+   }
+  },
+  "passages": {
+   "type": "array"
+  },
+  "pending": {
+   "type": "null"
+  },
+  "log": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "t": {
+      "type": "string"
+     },
+     "who": {
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "r": {
+      "type": "integer"
+     },
+     "me": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "t",
+     "who",
+     "r"
+    ]
+   }
+  },
+  "fx": {
+   "type": "object",
+   "properties": {
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "claim",
+      "roll",
+      "pounce",
+      "reveal",
+      "fall",
+      "move",
+      "nokey"
+     ]
+    },
+    "pid": {
+     "type": "integer"
+    },
+    "chest": {
+     "type": "integer"
+    },
+    "key": {
+     "type": "integer"
+    },
+    "room": {
+     "type": "integer"
+    },
+    "beat": {
+     "type": "object",
+     "properties": {
+      "t": {
+       "type": "string",
+       "enum": [
+        "clue",
+        "open",
+        "play",
+        "exit",
+        "move"
+       ]
+      },
+      "r": {
+       "type": "integer"
+      },
+      "chest": {
+       "type": "integer"
+      },
+      "c": {
+       "type": "string"
+      },
+      "side": {
+       "type": "string",
+       "enum": [
+        "N"
+       ]
+      },
+      "target": {
+       "type": "integer"
+      },
+      "to": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "t",
+      "r"
+     ]
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "roll": {
+     "type": "integer"
+    },
+    "from": {
+     "type": "integer"
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "N"
+     ]
+    },
+    "target": {
+     "type": "integer"
+    },
+    "gold": {
+     "type": "boolean"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "seq"
+   ]
+  },
+  "winner": {
+   "type": [
+    "null",
+    "integer"
+   ]
+  },
+  "lastRoll": {
+   "type": [
+    "integer",
+    "null"
+   ]
+  },
+  "gid": {
+   "type": "integer"
+  },
+  "fxq": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "seq": {
+      "type": "integer"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "claim",
+       "reveal",
+       "move",
+       "roll",
+       "stealT",
+       "pickup",
+       "clue",
+       "nokey",
+       "pounce",
+       "sprint",
+       "fall"
+      ]
+     },
+     "pid": {
+      "type": "integer"
+     },
+     "chest": {
+      "type": "integer"
+     },
+     "key": {
+      "type": "integer"
+     },
+     "room": {
+      "type": "integer"
+     },
+     "beat": {
+      "type": "object",
+      "properties": {
+       "t": {
+        "type": "string",
+        "enum": [
+         "clue",
+         "exit",
+         "move",
+         "open",
+         "enter",
+         "search",
+         "play"
+        ]
+       },
+       "r": {
+        "type": [
+         "integer",
+         "string"
+        ]
+       },
+       "chest": {
+        "type": "integer"
+       },
+       "c": {
+        "type": "string"
+       },
+       "to": {
+        "type": "integer"
+       },
+       "side": {
+        "type": "string",
+        "enum": [
+         "W",
+         "E",
+         "N",
+         "S"
+        ]
+       },
+       "target": {
+        "type": "integer"
+       },
+       "obj": {
+        "type": "string",
+        "enum": [
+         "mirror",
+         "desk",
+         "wardrobe",
+         "clock",
+         "barrel",
+         "crates",
+         "globe",
+         "bed"
+        ]
+       }
+      },
+      "required": [
+       "t",
+       "r"
+      ]
+     },
+     "gold": {
+      "type": "boolean"
+     },
+     "open": {
+      "type": "boolean"
+     },
+     "roll": {
+      "type": "integer"
+     },
+     "from": {
+      "type": "integer"
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "W",
+       "E",
+       "N",
+       "S"
+      ]
+     },
+     "target": {
+      "type": "integer"
+     },
+     "clue": {
+      "type": "string",
+      "enum": [
+       "chest",
+       "key1",
+       "cobweb",
+       "passage",
+       "key9",
+       "swap",
+       "key7",
+       "pickAll"
+      ]
+     },
+     "obj": {
+      "type": "string",
+      "enum": [
+       "mirror",
+       "desk",
+       "wardrobe",
+       "clock",
+       "barrel",
+       "crates",
+       "globe",
+       "bed"
+      ]
+     },
+     "secret": {
+      "type": "boolean"
+     },
+     "to": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "seq",
+     "kind",
+     "pid"
+    ]
+   }
+  }
+ },
+ "required": [
+  "v",
+  "seed",
+  "phase",
+  "round",
+  "turn",
+  "actions",
+  "players",
+  "rooms",
+  "pile",
+  "searchDeck",
+  "searchDiscard",
+  "clueDeck",
+  "clueDiscard",
+  "chests",
+  "passages",
+  "pending",
+  "log",
+  "fx",
+  "winner",
+  "lastRoll",
+  "gid"
+ ]
+}

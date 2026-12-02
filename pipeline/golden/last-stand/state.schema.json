@@ -1,0 +1,785 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "last-stand state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "object",
+   "array",
+   "boolean",
+   "null"
+  ],
+  "additionalProperties": {
+   "type": [
+    "integer",
+    "boolean",
+    "string",
+    "array",
+    "object",
+    "null"
+   ],
+   "additionalProperties": {
+    "type": [
+     "object",
+     "integer",
+     "boolean"
+    ],
+    "properties": {
+     "o": {
+      "type": "integer"
+     },
+     "n": {
+      "type": "object",
+      "properties": {
+       "i": {
+        "type": "integer"
+       },
+       "p": {
+        "type": "integer"
+       },
+       "m": {
+        "type": "integer"
+       },
+       "t": {
+        "type": "integer"
+       },
+       "h": {
+        "type": "integer"
+       },
+       "b": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "i",
+       "p",
+       "m",
+       "t",
+       "h",
+       "b"
+      ]
+     },
+     "l": {
+      "type": "integer"
+     },
+     "i": {
+      "type": "integer"
+     },
+     "p": {
+      "type": "integer"
+     },
+     "m": {
+      "type": "integer"
+     },
+     "t": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "b": {
+      "type": "integer"
+     }
+    }
+   },
+   "items": {
+    "type": [
+     "integer",
+     "object",
+     "string"
+    ],
+    "properties": {
+     "k": {
+      "type": "string",
+      "enum": [
+       "h",
+       "i",
+       "b",
+       "t",
+       "m",
+       "p"
+      ]
+     },
+     "d": {
+      "type": "integer"
+     },
+     "r": {
+      "type": "integer"
+     },
+     "res": {
+      "type": "string",
+      "enum": [
+       "miss",
+       "hit",
+       "back"
+      ]
+     },
+     "tk": {
+      "type": "string",
+      "enum": [
+       "i",
+       "m",
+       "h",
+       "t",
+       "b",
+       "p"
+      ]
+     },
+     "to": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "k"
+    ]
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "integer"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string",
+     "enum": [
+      "US",
+      "Inv0",
+      "Inv1"
+     ]
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "hammer",
+      "blitz",
+      "anvil",
+      "fortress",
+      "hunter",
+      "guerrilla",
+      "raider"
+     ]
+    },
+    "powers": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "us",
+      "inv"
+     ]
+    },
+    "i": {
+     "type": "integer"
+    },
+    "p": {
+     "type": "integer"
+    },
+    "m": {
+     "type": "integer"
+    },
+    "t": {
+     "type": [
+      "integer",
+      "string"
+     ]
+    },
+    "h": {
+     "type": "integer"
+    },
+    "b": {
+     "type": "integer"
+    },
+    "who": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "r": {
+     "type": "integer"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "pw": {
+     "type": "integer"
+    },
+    "round": {
+     "type": "integer"
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "string",
+     "enum": [
+      "t",
+      "h",
+      "b",
+      "m",
+      "i",
+      "p"
+     ]
+    },
+    "after": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "o": {
+        "type": "integer"
+       },
+       "n": {
+        "type": "object",
+        "properties": {
+         "i": {
+          "type": "integer"
+         },
+         "p": {
+          "type": "integer"
+         },
+         "m": {
+          "type": "integer"
+         },
+         "t": {
+          "type": "integer"
+         },
+         "h": {
+          "type": "integer"
+         },
+         "b": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "i",
+         "p",
+         "m",
+         "t",
+         "h",
+         "b"
+        ]
+       },
+       "l": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "o",
+       "n",
+       "l"
+      ]
+     }
+    },
+    "def": {
+     "type": "integer"
+    },
+    "from": {
+     "type": [
+      "array",
+      "integer"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    },
+    "take": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "i": {
+        "type": "integer"
+       },
+       "p": {
+        "type": "integer"
+       },
+       "m": {
+        "type": "integer"
+       },
+       "t": {
+        "type": "integer"
+       },
+       "h": {
+        "type": "integer"
+       },
+       "b": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "i",
+       "p",
+       "m",
+       "t",
+       "h",
+       "b"
+      ]
+     }
+    },
+    "A": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    },
+    "D": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    },
+    "need": {
+     "type": "integer"
+    },
+    "combined": {
+     "type": "boolean"
+    },
+    "dShots": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "b",
+         "m",
+         "i",
+         "h",
+         "t",
+         "p"
+        ]
+       },
+       "d": {
+        "type": "integer"
+       },
+       "r": {
+        "type": "integer"
+       },
+       "res": {
+        "type": "string",
+        "enum": [
+         "back",
+         "miss",
+         "hit"
+        ]
+       },
+       "tk": {
+        "type": "string",
+        "enum": [
+         "b",
+         "i",
+         "t",
+         "h",
+         "m",
+         "p"
+        ]
+       }
+      },
+      "required": [
+       "k",
+       "d",
+       "r",
+       "res"
+      ]
+     }
+    },
+    "aShots": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "h",
+         "m",
+         "i",
+         "t",
+         "b",
+         "p"
+        ]
+       },
+       "d": {
+        "type": "integer"
+       },
+       "r": {
+        "type": "integer"
+       },
+       "res": {
+        "type": "string",
+        "enum": [
+         "miss",
+         "hit",
+         "back"
+        ]
+       },
+       "tk": {
+        "type": "string",
+        "enum": [
+         "b",
+         "m",
+         "i",
+         "h",
+         "t",
+         "p"
+        ]
+       }
+      },
+      "required": [
+       "k",
+       "d",
+       "r",
+       "res"
+      ]
+     }
+    },
+    "aLost": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    },
+    "dLost": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    },
+    "diseng": {
+     "type": "object",
+     "properties": {
+      "i": {
+       "type": "integer"
+      },
+      "p": {
+       "type": "integer"
+      },
+      "m": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "i",
+      "p",
+      "m",
+      "t",
+      "h",
+      "b"
+     ]
+    },
+    "retreat": {
+     "type": [
+      "null",
+      "array"
+     ],
+     "items": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "t",
+         "h",
+         "i",
+         "b",
+         "m",
+         "p"
+        ]
+       },
+       "to": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "k",
+       "to"
+      ]
+     }
+    },
+    "cleared": {
+     "type": "boolean"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "cap": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "prev": {
+       "type": "integer"
+      },
+      "city": {
+       "type": "boolean"
+      },
+      "laser": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "prev",
+      "city"
+     ]
+    },
+    "n": {
+     "type": "integer"
+    },
+    "card": {
+     "type": "integer"
+    },
+    "hit": {
+     "type": "boolean"
+    },
+    "winner": {
+     "type": "string",
+     "enum": [
+      "inv"
+     ]
+    },
+    "lost": {
+     "type": "object",
+     "properties": {
+      "24": {
+       "type": "object",
+       "properties": {
+        "i": {
+         "type": "integer"
+        },
+        "p": {
+         "type": "integer"
+        },
+        "m": {
+         "type": "integer"
+        },
+        "t": {
+         "type": "integer"
+        },
+        "h": {
+         "type": "integer"
+        },
+        "b": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "i",
+        "p",
+        "m",
+        "t",
+        "h",
+        "b"
+       ]
+      },
+      "57": {
+       "type": "object",
+       "properties": {
+        "i": {
+         "type": "integer"
+        },
+        "p": {
+         "type": "integer"
+        },
+        "m": {
+         "type": "integer"
+        },
+        "t": {
+         "type": "integer"
+        },
+        "h": {
+         "type": "integer"
+        },
+        "b": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "i",
+        "p",
+        "m",
+        "t",
+        "h",
+        "b"
+       ]
+      }
+     },
+     "required": [
+      "24",
+      "57"
+     ]
+    }
+   }
+  }
+ }
+}

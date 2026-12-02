@@ -1,0 +1,181 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "legions-of-rome actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "buy"
+     ]
+    },
+    "item": {
+     "type": "string",
+     "enum": [
+      "i",
+      "galley",
+      "c",
+      "city",
+      "k",
+      "fort"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "item"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "endMove"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "endTurn"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fight"
+     ]
+    },
+    "all": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "all"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "move"
+     ]
+    },
+    "leader": {
+     "type": "integer"
+    },
+    "i": {
+     "type": "integer"
+    },
+    "c": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "leader",
+    "i",
+    "c",
+    "k",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "propose"
+     ]
+    },
+    "to": {
+     "type": "integer"
+    },
+    "years": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "to",
+    "years"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "road"
+     ]
+    },
+    "a": {
+     "type": "integer"
+    },
+    "b": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "a",
+    "b"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sail"
+     ]
+    },
+    "galley": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "galley",
+    "to"
+   ]
+  }
+ ]
+}

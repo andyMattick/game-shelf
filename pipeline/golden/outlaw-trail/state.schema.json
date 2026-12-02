@@ -1,0 +1,440 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "outlaw-trail state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "array",
+   "string",
+   "number",
+   "object",
+   "null"
+  ],
+  "additionalProperties": {
+   "type": [
+    "string",
+    "array",
+    "number",
+    "boolean",
+    "object",
+    "null"
+   ],
+   "additionalProperties": {
+    "type": [
+     "array",
+     "null",
+     "boolean",
+     "string",
+     "object",
+     "number"
+    ],
+    "properties": {
+     "guard": {
+      "type": "integer"
+     },
+     "law": {
+      "type": [
+       "integer",
+       "array"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "civ": {
+      "type": "integer"
+     },
+     "loot": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "kinds": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string",
+       "enum": [
+        "deputy",
+        "pink",
+        "cav"
+       ]
+      }
+     },
+     "rope": {
+      "type": "integer"
+     },
+     "handsup": {
+      "type": "integer"
+     },
+     "bribe": {
+      "type": "integer"
+     },
+     "badge": {
+      "type": "integer"
+     },
+     "rifle": {
+      "type": "integer"
+     },
+     "cover": {
+      "type": "integer"
+     },
+     "dynamite": {
+      "type": "integer"
+     },
+     "smoke": {
+      "type": "integer"
+     },
+     "lasso": {
+      "type": "integer"
+     },
+     "medkit": {
+      "type": "integer"
+     },
+     "secondwind": {
+      "type": "integer"
+     },
+     "quickdraw": {
+      "type": "integer"
+     },
+     "bandage": {
+      "type": "integer"
+     },
+     "horse": {
+      "type": "integer"
+     },
+     "lantern": {
+      "type": "integer"
+     },
+     "telegraph": {
+      "type": "integer"
+     },
+     "insidejob": {
+      "type": "integer"
+     },
+     "disguise": {
+      "type": "integer"
+     },
+     "fastcount": {
+      "type": "integer"
+     },
+     "town:Pair": {
+      "type": "integer"
+     },
+     "bandages": {
+      "type": "integer"
+     },
+     "town:Three of a kind": {
+      "type": "integer"
+     },
+     "grease": {
+      "type": "integer"
+     },
+     "diversion": {
+      "type": "integer"
+     },
+     "skin": {
+      "type": "string"
+     },
+     "hair": {
+      "type": "string"
+     },
+     "hat": {
+      "type": "string"
+     },
+     "cloth": {
+      "type": "string"
+     },
+     "band": {
+      "type": "string"
+     },
+     "beard": {
+      "type": "integer"
+     },
+     "hatK": {
+      "type": "integer"
+     },
+     "eyes": {
+      "type": "integer"
+     },
+     "ace": {
+      "type": "integer"
+     },
+     "stampede": {
+      "type": "integer"
+     },
+     "door": {
+      "type": "integer"
+     },
+     "siesta": {
+      "type": "integer"
+     },
+     "rally": {
+      "type": "integer"
+     },
+     "coin": {
+      "type": "integer"
+     },
+     "joker": {
+      "type": "integer"
+     }
+    },
+    "items": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "k": {
+       "type": "string"
+      },
+      "r": {
+       "type": "integer"
+      },
+      "s": {
+       "type": "string",
+       "enum": [
+        "S",
+        "D",
+        "C",
+        "H"
+       ]
+      },
+      "up": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "id",
+      "k",
+      "r",
+      "s",
+      "up"
+     ]
+    }
+   },
+   "items": {
+    "type": [
+     "string",
+     "object",
+     "array",
+     "integer"
+    ],
+    "additionalProperties": {
+     "type": [
+      "string",
+      "null",
+      "object",
+      "number",
+      "boolean",
+      "array"
+     ],
+     "properties": {
+      "t": {
+       "type": "string",
+       "enum": [
+        "act",
+        "keep",
+        "card",
+        "plan"
+       ]
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "crack",
+        "knock",
+        "grab",
+        "pick",
+        "ride",
+        "blast",
+        "talk",
+        "force"
+       ]
+      },
+      "x": {
+       "type": "integer"
+      },
+      "y": {
+       "type": "integer"
+      },
+      "prog": {
+       "type": "number"
+      },
+      "need": {
+       "type": "number"
+      },
+      "cid": {
+       "type": "string"
+      },
+      "who": {
+       "type": "string",
+       "enum": [
+        "u1",
+        "u2",
+        "u3",
+        "u4",
+        "u5"
+       ]
+      },
+      "tid": {
+       "type": "string"
+      },
+      "loot": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "law": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "kinds": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "string",
+        "enum": [
+         "deputy",
+         "pink"
+        ]
+       }
+      },
+      "until": {
+       "type": "integer"
+      },
+      "skin": {
+       "type": "string"
+      },
+      "hair": {
+       "type": "string"
+      },
+      "hat": {
+       "type": "string"
+      },
+      "cloth": {
+       "type": "string"
+      },
+      "band": {
+       "type": "string"
+      },
+      "beard": {
+       "type": "integer"
+      },
+      "hatK": {
+       "type": "integer"
+      },
+      "eyes": {
+       "type": "integer"
+      }
+     },
+     "items": {
+      "type": [
+       "array",
+       "integer",
+       "string"
+      ],
+      "items": {
+       "type": "number"
+      }
+     }
+    },
+    "items": {
+     "type": "integer"
+    }
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "string"
+   ],
+   "additionalProperties": {
+    "type": [
+     "array",
+     "null",
+     "boolean",
+     "string",
+     "integer",
+     "object"
+    ],
+    "properties": {
+     "guard": {
+      "type": "integer"
+     },
+     "law": {
+      "type": "integer"
+     },
+     "civ": {
+      "type": "integer"
+     },
+     "skin": {
+      "type": "string"
+     },
+     "hair": {
+      "type": "string"
+     },
+     "hat": {
+      "type": "string"
+     },
+     "cloth": {
+      "type": "string"
+     },
+     "band": {
+      "type": "string"
+     },
+     "beard": {
+      "type": "integer"
+     },
+     "hatK": {
+      "type": "integer"
+     },
+     "eyes": {
+      "type": "integer"
+     }
+    },
+    "items": {
+     "type": [
+      "string",
+      "object"
+     ],
+     "properties": {
+      "k": {
+       "type": "string",
+       "enum": [
+        "bandages",
+        "lantern",
+        "rope",
+        "horse",
+        "dynamite",
+        "medkit",
+        "disguise"
+       ]
+      },
+      "n": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "k",
+      "n"
+     ]
+    }
+   }
+  }
+ }
+}

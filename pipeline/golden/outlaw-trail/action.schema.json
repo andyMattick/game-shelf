@@ -1,0 +1,170 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "outlaw-trail actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "turn"
+     ]
+    },
+    "orders": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "t": {
+        "type": "string",
+        "enum": [
+         "keep",
+         "act",
+         "card",
+         "plan"
+        ]
+       },
+       "cid": {
+        "type": "string"
+       },
+       "who": {
+        "type": "string",
+        "enum": [
+         "u1",
+         "u2",
+         "u3",
+         "u4",
+         "u5"
+        ]
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "knock",
+         "grab",
+         "pick",
+         "crack",
+         "ride",
+         "blast",
+         "talk",
+         "force"
+        ]
+       },
+       "tid": {
+        "type": "string"
+       },
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "t"
+      ]
+     }
+    },
+    "then": {
+     "type": "object",
+     "properties": {
+      "t": {
+       "type": "string"
+      },
+      "node": {
+       "type": "integer"
+      },
+      "target": {
+       "type": "integer"
+      },
+      "by": {
+       "type": "string",
+       "enum": [
+        "o1",
+        "o3"
+       ]
+      },
+      "crew": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "o3",
+         "o2",
+         "o1",
+         "o9",
+         "o11",
+         "o16",
+         "o8",
+         "o7",
+         "o15"
+        ]
+       }
+      },
+      "n": {
+       "type": "integer"
+      },
+      "i": {
+       "type": "integer"
+      },
+      "how": {
+       "type": "string",
+       "enum": [
+        "deck",
+        "equip",
+        "hold"
+       ]
+      },
+      "who": {
+       "type": "string",
+       "enum": [
+        "o2",
+        "o1",
+        "o3",
+        "o9",
+        "o11",
+        "o16",
+        "o7",
+        "o8",
+        "o15"
+       ]
+      },
+      "id": {
+       "type": "string"
+      },
+      "cid": {
+       "type": "string",
+       "enum": [
+        "k1",
+        "k10",
+        "k19",
+        "k2",
+        "k8",
+        "k14",
+        "k3"
+       ]
+      },
+      "svc": {
+       "type": "string",
+       "enum": [
+        "bribe"
+       ]
+      },
+      "take": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "t"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "orders",
+    "then"
+   ]
+  }
+ ]
+}

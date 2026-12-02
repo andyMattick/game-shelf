@@ -1,0 +1,318 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "silent-deep actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "alien"
+     ]
+    },
+    "ships": {
+     "type": "object",
+     "properties": {
+      "0": {
+       "type": "object",
+       "properties": {
+        "to": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "integer"
+          },
+          "y": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "x",
+          "y"
+         ]
+        },
+        "act": {
+         "type": "object",
+         "properties": {
+          "k": {
+           "type": "string",
+           "enum": [
+            "salvo",
+            "probe",
+            "shield",
+            "lay"
+           ]
+          },
+          "sq": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "k"
+         ]
+        }
+       },
+       "required": [
+        "to",
+        "act"
+       ]
+      },
+      "1": {
+       "type": "object",
+       "properties": {
+        "to": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "integer"
+          },
+          "y": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "x",
+          "y"
+         ]
+        },
+        "act": {
+         "type": "object",
+         "properties": {
+          "k": {
+           "type": "string",
+           "enum": [
+            "charge",
+            "salvo",
+            "ping",
+            "probe"
+           ]
+          },
+          "sq": {
+           "type": "string",
+           "enum": [
+            "E8",
+            "E5",
+            "D4",
+            "A5",
+            "F8",
+            "I3",
+            "E6",
+            "F6",
+            "A4"
+           ]
+          }
+         },
+         "required": [
+          "k"
+         ]
+        }
+       },
+       "required": [
+        "to",
+        "act"
+       ]
+      },
+      "2": {
+       "type": "object",
+       "properties": {
+        "to": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "integer"
+          },
+          "y": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "x",
+          "y"
+         ]
+        },
+        "act": {
+         "type": "object",
+         "properties": {
+          "k": {
+           "type": "string",
+           "enum": [
+            "charge",
+            "ping",
+            "salvo",
+            "probe"
+           ]
+          },
+          "sq": {
+           "type": "string",
+           "enum": [
+            "D8",
+            "E5",
+            "A5",
+            "C8",
+            "I4",
+            "F8",
+            "A4"
+           ]
+          }
+         },
+         "required": [
+          "k"
+         ]
+        }
+       },
+       "required": [
+        "to",
+        "act"
+       ]
+      },
+      "3": {
+       "type": "object",
+       "properties": {
+        "to": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "integer"
+          },
+          "y": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "x",
+          "y"
+         ]
+        },
+        "act": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "k": {
+           "type": "string",
+           "enum": [
+            "charge",
+            "ping",
+            "salvo",
+            "probe"
+           ]
+          },
+          "sq": {
+           "type": "string",
+           "enum": [
+            "G8",
+            "F7",
+            "E5",
+            "E4",
+            "D8",
+            "F6",
+            "A5",
+            "H5",
+            "F5",
+            "I4",
+            "D7",
+            "I3"
+           ]
+          }
+         },
+         "required": [
+          "k"
+         ]
+        }
+       },
+       "required": [
+        "to",
+        "act"
+       ]
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "ships"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sub"
+     ]
+    },
+    "drive": {
+     "type": "string",
+     "enum": [
+      "cruise",
+      "flank",
+      "stop"
+     ]
+    },
+    "depth": {
+     "type": "string",
+     "enum": [
+      "deep",
+      "shallow"
+     ]
+    },
+    "legs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    },
+    "act": {
+     "type": [
+      "null",
+      "object"
+     ],
+     "properties": {
+      "k": {
+       "type": "string",
+       "enum": [
+        "decoy",
+        "shock"
+       ]
+      },
+      "dir": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "k"
+     ]
+    },
+    "card": {
+     "type": "string",
+     "enum": [
+      "h0",
+      "h2"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "drive",
+    "depth",
+    "legs",
+    "act"
+   ]
+  }
+ ]
+}

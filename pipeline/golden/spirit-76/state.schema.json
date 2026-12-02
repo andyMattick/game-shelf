@@ -1,0 +1,241 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "spirit-76 state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "array",
+   "object",
+   "null"
+  ],
+  "properties": {
+   "0": {
+    "type": "integer"
+   },
+   "1": {
+    "type": "integer"
+   },
+   "2": {
+    "type": "integer"
+   },
+   "seq": {
+    "type": "integer"
+   },
+   "kind": {
+    "type": "string",
+    "enum": [
+     "fire",
+     "move",
+     "over",
+     "turn"
+    ]
+   },
+   "u": {
+    "type": "integer"
+   },
+   "at": {
+    "type": "integer"
+   },
+   "t": {
+    "type": "integer"
+   },
+   "dice": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "cannon": {
+    "type": "boolean"
+   },
+   "from": {
+    "type": "integer"
+   },
+   "path": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "winner": {
+    "type": "integer"
+   },
+   "why": {
+    "type": "string"
+   },
+   "side": {
+    "type": "integer"
+   },
+   "round": {
+    "type": "integer"
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "integer",
+    "array"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string",
+     "enum": [
+      "Pat",
+      "Brit"
+     ]
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "bold",
+      "steady",
+      "fox",
+      "cautious"
+     ]
+    },
+    "side": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "line",
+      "light",
+      "cannon",
+      "dragoon"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    },
+    "str": {
+     "type": "integer"
+    },
+    "max": {
+     "type": "integer"
+    },
+    "o": {
+     "type": "boolean"
+    },
+    "nat": {
+     "type": "string",
+     "enum": [
+      "brit",
+      "mil",
+      "cont",
+      "fr",
+      "hes",
+      "rif"
+     ]
+    },
+    "alive": {
+     "type": "boolean"
+    },
+    "ordered": {
+     "type": "boolean"
+    },
+    "moved": {
+     "type": "integer"
+    },
+    "fired": {
+     "type": "boolean"
+    },
+    "charged": {
+     "type": "boolean"
+    },
+    "broke": {
+     "type": "boolean"
+    },
+    "t": {
+     "type": [
+      "string",
+      "integer"
+     ]
+    },
+    "who": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "r": {
+     "type": "integer"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "move",
+      "order",
+      "fire",
+      "endTurn",
+      "turn",
+      "broken",
+      "retreat",
+      "over",
+      "charge",
+      "back"
+     ]
+    },
+    "u": {
+     "type": "integer"
+    },
+    "from": {
+     "type": "integer"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "units": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "dice": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "cannon": {
+     "type": "boolean"
+    },
+    "round": {
+     "type": "integer"
+    },
+    "by": {
+     "type": "integer"
+    },
+    "winner": {
+     "type": "integer"
+    },
+    "why": {
+     "type": "string"
+    },
+    "adv": {
+     "type": "boolean"
+    }
+   }
+  }
+ }
+}

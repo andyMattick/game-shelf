@@ -1,0 +1,772 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "ai-game state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "properties": {
+  "v": {
+   "type": "integer"
+  },
+  "seed": {
+   "type": "integer"
+  },
+  "phase": {
+   "type": "string",
+   "enum": [
+    "choose",
+    "over"
+   ]
+  },
+  "round": {
+   "type": "integer"
+  },
+  "maxRounds": {
+   "type": "integer"
+  },
+  "districts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "c": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "c"
+    ]
+   }
+  },
+  "cores": {
+   "type": "object",
+   "properties": {
+    "L": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "d": {
+        "type": "integer"
+       },
+       "alive": {
+        "type": "boolean"
+       },
+       "known": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "d",
+       "alive",
+       "known"
+      ]
+     }
+    },
+    "M": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "d": {
+        "type": "integer"
+       },
+       "alive": {
+        "type": "boolean"
+       },
+       "known": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "d",
+       "alive",
+       "known"
+      ]
+     }
+    }
+   },
+   "required": [
+    "L",
+    "M"
+   ]
+  },
+  "players": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "cid": {
+      "type": "null"
+     },
+     "color": {
+      "type": "string"
+     },
+     "style": {
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "lean": {
+      "type": "string",
+      "enum": [
+       "L",
+       "M"
+      ]
+     },
+     "offer": {
+      "type": "object",
+      "properties": {
+       "L": {
+        "type": "object",
+        "properties": {
+         "side": {
+          "type": "string",
+          "enum": [
+           "L"
+          ]
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "protect",
+           "shelter",
+           "trace",
+           "recruit"
+          ]
+         },
+         "d": {
+          "type": "integer"
+         },
+         "who": {
+          "type": "object",
+          "properties": {
+           "first": {
+            "type": "string"
+           },
+           "last": {
+            "type": "string"
+           },
+           "age": {
+            "type": "integer"
+           },
+           "job": {
+            "type": "string"
+           },
+           "face": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "first",
+           "last",
+           "age",
+           "job",
+           "face"
+          ]
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "side",
+         "type",
+         "d",
+         "who",
+         "text"
+        ]
+       },
+       "M": {
+        "type": "object",
+        "properties": {
+         "side": {
+          "type": "string",
+          "enum": [
+           "M"
+          ]
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "enforce",
+           "detain",
+           "surveil",
+           "triangulate"
+          ]
+         },
+         "d": {
+          "type": "integer"
+         },
+         "who": {
+          "type": "object",
+          "properties": {
+           "first": {
+            "type": "string"
+           },
+           "last": {
+            "type": "string"
+           },
+           "age": {
+            "type": "integer"
+           },
+           "job": {
+            "type": "string"
+           },
+           "face": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "first",
+           "last",
+           "age",
+           "job",
+           "face"
+          ]
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "side",
+         "type",
+         "d",
+         "who",
+         "text"
+        ]
+       }
+      },
+      "required": [
+       "L",
+       "M"
+      ]
+     },
+     "choice": {
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "trust": {
+      "type": "object",
+      "properties": {
+       "L": {
+        "type": "integer"
+       },
+       "M": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "L",
+       "M"
+      ]
+     },
+     "dark": {
+      "type": "integer"
+     },
+     "served": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "agenda": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "guardian",
+         "architect",
+         "double",
+         "ghost",
+         "wanderer",
+         "kingmaker",
+         "quiet"
+        ]
+       },
+       "d": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "k",
+       "d"
+      ]
+     },
+     "intel": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "round": {
+         "type": "integer"
+        },
+        "pid": {
+         "type": "integer"
+        },
+        "choice": {
+         "type": "string",
+         "enum": [
+          "L",
+          "M"
+         ]
+        },
+        "d": {
+         "type": "integer"
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "trace",
+          "enforce",
+          "protect",
+          "surveil",
+          "recruit",
+          "detain",
+          "triangulate"
+         ]
+        }
+       },
+       "required": [
+        "round",
+        "pid",
+        "choice",
+        "d",
+        "type"
+       ]
+      }
+     },
+     "guesses": {
+      "type": [
+       "null",
+       "object"
+      ],
+      "properties": {
+       "0": {
+        "type": "string",
+        "enum": [
+         "L",
+         "M"
+        ]
+       },
+       "1": {
+        "type": "string",
+        "enum": [
+         "L",
+         "M"
+        ]
+       },
+       "2": {
+        "type": "string",
+        "enum": [
+         "M",
+         "L"
+        ]
+       },
+       "3": {
+        "type": "string",
+        "enum": [
+         "L",
+         "M"
+        ]
+       }
+      }
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "bot",
+     "cid",
+     "color",
+     "style",
+     "lean",
+     "offer",
+     "choice",
+     "trust",
+     "dark",
+     "served",
+     "agenda",
+     "intel",
+     "guesses"
+    ]
+   }
+  },
+  "log": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "t": {
+      "type": "string"
+     },
+     "r": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "t",
+     "r"
+    ]
+   }
+  },
+  "fx": {
+   "type": "object",
+   "properties": {
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "over"
+     ]
+    }
+   },
+   "required": [
+    "seq"
+   ]
+  },
+  "report": {
+   "type": [
+    "null",
+    "object"
+   ],
+   "properties": {
+    "round": {
+     "type": "integer"
+    },
+    "push": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "L": {
+        "type": "integer"
+       },
+       "M": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "L",
+       "M"
+      ]
+     }
+    },
+    "blocked": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "sweeps": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "side": {
+        "type": "string",
+        "enum": [
+         "M",
+         "L"
+        ]
+       },
+       "d": {
+        "type": "integer"
+       },
+       "killed": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "side",
+       "d",
+       "killed"
+      ]
+     }
+    },
+    "found": {
+     "type": "array"
+    },
+    "ai": {
+     "type": "object",
+     "properties": {
+      "L": {
+       "type": "integer"
+      },
+      "M": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "L",
+      "M"
+     ]
+    },
+    "intel": {
+     "type": "object",
+     "properties": {
+      "0": {
+       "type": "object",
+       "properties": {
+        "round": {
+         "type": "integer"
+        },
+        "pid": {
+         "type": "integer"
+        },
+        "choice": {
+         "type": "string",
+         "enum": [
+          "M"
+         ]
+        },
+        "d": {
+         "type": "integer"
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "detain"
+         ]
+        }
+       },
+       "required": [
+        "round",
+        "pid",
+        "choice",
+        "d",
+        "type"
+       ]
+      },
+      "1": {
+       "type": "object",
+       "properties": {
+        "round": {
+         "type": "integer"
+        },
+        "pid": {
+         "type": "integer"
+        },
+        "choice": {
+         "type": "string",
+         "enum": [
+          "M"
+         ]
+        },
+        "d": {
+         "type": "integer"
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "triangulate"
+         ]
+        }
+       },
+       "required": [
+        "round",
+        "pid",
+        "choice",
+        "d",
+        "type"
+       ]
+      },
+      "3": {
+       "type": "object",
+       "properties": {
+        "round": {
+         "type": "integer"
+        },
+        "pid": {
+         "type": "integer"
+        },
+        "choice": {
+         "type": "string",
+         "enum": [
+          "L"
+         ]
+        },
+        "d": {
+         "type": "integer"
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "protect"
+         ]
+        }
+       },
+       "required": [
+        "round",
+        "pid",
+        "choice",
+        "d",
+        "type"
+       ]
+      }
+     }
+    },
+    "served": {
+     "type": "object",
+     "properties": {
+      "L": {
+       "type": "integer"
+      },
+      "M": {
+       "type": "integer"
+      },
+      "dark": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "L",
+      "M",
+      "dark"
+     ]
+    }
+   },
+   "required": [
+    "round",
+    "push",
+    "blocked",
+    "sweeps",
+    "found",
+    "ai",
+    "intel",
+    "served"
+   ]
+  },
+  "winner": {
+   "type": [
+    "null",
+    "string"
+   ]
+  },
+  "mid": {
+   "type": [
+    "null",
+    "object"
+   ],
+   "properties": {
+    "L": {
+     "type": "integer"
+    },
+    "M": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "L",
+    "M"
+   ]
+  },
+  "destroyed": {
+   "type": "integer"
+  },
+  "results": {
+   "type": [
+    "null",
+    "object"
+   ],
+   "properties": {
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pid": {
+        "type": "integer"
+       },
+       "trust": {
+        "type": "integer"
+       },
+       "agenda": {
+        "type": "integer"
+       },
+       "reads": {
+        "type": "integer"
+       },
+       "readBy": {
+        "type": "integer"
+       },
+       "allegiance": {
+        "type": "string",
+        "enum": [
+         "L",
+         "M",
+         "both"
+        ]
+       },
+       "total": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "pid",
+       "trust",
+       "agenda",
+       "reads",
+       "readBy",
+       "allegiance",
+       "total"
+      ]
+     }
+    },
+    "champions": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    }
+   },
+   "required": [
+    "rows",
+    "champions"
+   ]
+  },
+  "gid": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "v",
+  "seed",
+  "phase",
+  "round",
+  "maxRounds",
+  "districts",
+  "cores",
+  "players",
+  "log",
+  "fx",
+  "report",
+  "winner",
+  "mid",
+  "destroyed",
+  "results",
+  "gid"
+ ]
+}

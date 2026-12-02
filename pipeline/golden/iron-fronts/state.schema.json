@@ -1,0 +1,1193 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "iron-fronts state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "object",
+   "array",
+   "null"
+  ],
+  "additionalProperties": {
+   "type": [
+    "integer",
+    "string",
+    "boolean",
+    "array",
+    "object",
+    "null"
+   ],
+   "additionalProperties": {
+    "type": [
+     "object",
+     "integer",
+     "null",
+     "string",
+     "array"
+    ],
+    "properties": {
+     "o": {
+      "type": "integer"
+     },
+     "f": {
+      "type": "integer"
+     },
+     "s": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "pw": {
+         "type": "integer"
+        },
+        "u": {
+         "type": "object",
+         "properties": {
+          "ftr": {
+           "type": "integer"
+          },
+          "bmb": {
+           "type": "integer"
+          },
+          "tank": {
+           "type": "integer"
+          },
+          "art": {
+           "type": "integer"
+          },
+          "inf": {
+           "type": "integer"
+          },
+          "aa": {
+           "type": "integer"
+          },
+          "cru": {
+           "type": "integer"
+          },
+          "tpt": {
+           "type": "integer"
+          },
+          "sub": {
+           "type": "integer"
+          },
+          "bb": {
+           "type": "integer"
+          }
+         }
+        },
+        "c": {
+         "type": "object",
+         "properties": {
+          "art": {
+           "type": "integer"
+          },
+          "inf": {
+           "type": "integer"
+          }
+         }
+        },
+        "d": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "pw",
+        "u",
+        "c",
+        "d"
+       ]
+      }
+     }
+    },
+    "required": [
+     "o",
+     "f",
+     "s"
+    ],
+    "items": {
+     "type": [
+      "string",
+      "object",
+      "integer"
+     ],
+     "properties": {
+      "from": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "to": {
+       "type": [
+        "null",
+        "integer"
+       ]
+      },
+      "gar": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "big": {
+       "type": "boolean"
+      },
+      "size": {
+       "type": [
+        "null",
+        "string"
+       ]
+      },
+      "cats": {
+       "type": "null"
+      },
+      "u": {
+       "type": "null"
+      },
+      "flag": {
+       "type": "null"
+      }
+     },
+     "required": [
+      "from",
+      "to",
+      "gar",
+      "big",
+      "size",
+      "cats",
+      "u",
+      "flag"
+     ]
+    }
+   },
+   "items": {
+    "type": [
+     "integer",
+     "object",
+     "string"
+    ],
+    "properties": {
+     "from": {
+      "type": "integer"
+     },
+     "to": {
+      "type": "integer"
+     },
+     "u": {
+      "type": "object",
+      "properties": {
+       "inf": {
+        "type": "integer"
+       },
+       "art": {
+        "type": "integer"
+       },
+       "sub": {
+        "type": "integer"
+       },
+       "cru": {
+        "type": "integer"
+       },
+       "ftr": {
+        "type": "integer"
+       },
+       "dd": {
+        "type": "integer"
+       },
+       "bmb": {
+        "type": "integer"
+       },
+       "tank": {
+        "type": "integer"
+       },
+       "bb": {
+        "type": "integer"
+       }
+      }
+     },
+     "size": {
+      "type": "string",
+      "enum": [
+       "L",
+       "S",
+       "M"
+      ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "inf",
+       "arm",
+       "air",
+       "halt",
+       "unit",
+       "att"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "round": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "pw": {
+      "type": "integer"
+     },
+     "n": {
+      "type": "integer"
+     },
+     "k": {
+      "type": [
+       "null",
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "string",
+       "enum": [
+        "tank",
+        "ftr",
+        "bmb",
+        "art"
+       ]
+      }
+     },
+     "att": {
+      "type": "integer"
+     },
+     "def": {
+      "type": "integer"
+     },
+     "once": {
+      "type": "boolean"
+     },
+     "occ": {
+      "type": "integer"
+     },
+     "max": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "integer"
+     },
+     "phase": {
+      "type": "string",
+      "enum": [
+       "main",
+       "aa"
+      ]
+     },
+     "a": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "k": {
+         "type": "string",
+         "enum": [
+          "inf",
+          "art",
+          "bmb"
+         ]
+        },
+        "r": {
+         "type": "integer"
+        },
+        "v": {
+         "type": "integer"
+        },
+        "h": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "k",
+        "r",
+        "v",
+        "h"
+       ]
+      }
+     },
+     "d": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "k": {
+         "type": "string",
+         "enum": [
+          "inf",
+          "tank",
+          "aa"
+         ]
+        },
+        "r": {
+         "type": "integer"
+        },
+        "v": {
+         "type": "integer"
+        },
+        "h": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "k",
+        "r",
+        "v",
+        "h"
+       ]
+      }
+     },
+     "bomb": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "k": {
+         "type": "string",
+         "enum": [
+          "cru"
+         ]
+        },
+        "r": {
+         "type": "integer"
+        },
+        "v": {
+         "type": "integer"
+        },
+        "h": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "k",
+        "r",
+        "v",
+        "h"
+       ]
+      }
+     },
+     "r": {
+      "type": "integer"
+     },
+     "v": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "integer"
+   ],
+   "properties": {
+    "id": {
+     "type": [
+      "integer",
+      "string"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "hawk",
+      "arsenal",
+      "hammer",
+      "blitz"
+     ]
+    },
+    "powers": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "team": {
+     "type": "string",
+     "enum": [
+      "axis",
+      "allies"
+     ]
+    },
+    "choose": {
+     "type": "boolean"
+    },
+    "k": {
+     "type": "string",
+     "enum": [
+      "inf",
+      "art",
+      "tank",
+      "ftr",
+      "bmb",
+      "aa",
+      "cru",
+      "tpt",
+      "sub",
+      "bb",
+      "dd"
+     ]
+    },
+    "pw": {
+     "type": "integer"
+    },
+    "at": {
+     "type": "integer"
+    },
+    "mv": {
+     "type": "integer"
+    },
+    "hit": {
+     "type": "integer"
+    },
+    "on": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "from": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "cm": {
+     "type": "integer"
+    },
+    "ul": {
+     "type": "integer"
+    },
+    "bomb": {
+     "type": [
+      "integer",
+      "array"
+     ],
+     "items": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "cru"
+        ]
+       },
+       "r": {
+        "type": "integer"
+       },
+       "v": {
+        "type": "integer"
+       },
+       "h": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "k",
+       "r",
+       "v",
+       "h"
+      ]
+     }
+    },
+    "amph": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "raid": {
+     "type": "integer"
+    },
+    "fought": {
+     "type": "integer"
+    },
+    "t": {
+     "type": "string"
+    },
+    "who": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "r": {
+     "type": "integer"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "round": {
+     "type": "integer"
+    },
+    "season": {
+     "type": "string",
+     "enum": [
+      "summer",
+      "autumn",
+      "winter",
+      "spring"
+     ]
+    },
+    "wk": {
+     "type": "string",
+     "enum": [
+      "clear",
+      "snow",
+      "rain",
+      "storm"
+     ]
+    },
+    "region": {
+     "type": [
+      "null",
+      "string"
+     ]
+    },
+    "nodes": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "era": {
+     "type": "integer"
+    },
+    "keep": {
+     "type": "boolean"
+    },
+    "n": {
+     "type": "integer"
+    },
+    "cart": {
+     "type": "object",
+     "properties": {
+      "hut": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "cipher": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "inf"
+     ]
+    },
+    "by": {
+     "type": "integer"
+    },
+    "lvl": {
+     "type": [
+      "integer",
+      "array"
+     ],
+     "items": {
+      "type": "integer"
+     }
+    },
+    "to": {
+     "type": "integer"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "inf": {
+       "type": "integer"
+      },
+      "tpt": {
+       "type": "integer"
+      },
+      "sub": {
+       "type": "integer"
+      },
+      "cru": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "dd": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "aa": {
+       "type": "integer"
+      },
+      "bb": {
+       "type": "integer"
+      }
+     }
+    },
+    "cargo": {
+     "type": "object",
+     "properties": {
+      "inf": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      }
+     }
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "react",
+      "load",
+      "unload",
+      "move",
+      "raid"
+     ]
+    },
+    "react": {
+     "type": "string",
+     "enum": [
+      "reinforce",
+      "scramble",
+      "pull"
+     ]
+    },
+    "caps": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "after": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "o": {
+        "type": "integer"
+       },
+       "f": {
+        "type": "integer"
+       },
+       "s": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "pw": {
+           "type": "integer"
+          },
+          "u": {
+           "type": "object",
+           "properties": {
+            "inf": {
+             "type": "integer"
+            },
+            "art": {
+             "type": "integer"
+            },
+            "tank": {
+             "type": "integer"
+            },
+            "ftr": {
+             "type": "integer"
+            },
+            "bmb": {
+             "type": "integer"
+            },
+            "aa": {
+             "type": "integer"
+            },
+            "tpt": {
+             "type": "integer"
+            },
+            "cru": {
+             "type": "integer"
+            },
+            "sub": {
+             "type": "integer"
+            },
+            "dd": {
+             "type": "integer"
+            },
+            "bb": {
+             "type": "integer"
+            }
+           }
+          },
+          "c": {
+           "type": "object",
+           "properties": {
+            "inf": {
+             "type": "integer"
+            },
+            "art": {
+             "type": "integer"
+            }
+           }
+          },
+          "d": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "pw",
+          "u",
+          "c",
+          "d"
+         ]
+        }
+       }
+      },
+      "required": [
+       "o",
+       "f",
+       "s"
+      ]
+     }
+    },
+    "A": {
+     "type": "integer"
+    },
+    "D": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "sea",
+      "raid",
+      "land"
+     ]
+    },
+    "a": {
+     "type": [
+      "object",
+      "array"
+     ],
+     "properties": {
+      "sub": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "cru": {
+       "type": "integer"
+      },
+      "dd": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "bb": {
+       "type": "integer"
+      }
+     },
+     "items": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "sub",
+         "ftr",
+         "dd",
+         "cru",
+         "bmb",
+         "inf",
+         "art",
+         "tank",
+         "bb"
+        ]
+       },
+       "r": {
+        "type": "integer"
+       },
+       "v": {
+        "type": "integer"
+       },
+       "h": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "k",
+       "r",
+       "v",
+       "h"
+      ]
+     }
+    },
+    "d": {
+     "type": [
+      "object",
+      "array"
+     ],
+     "properties": {
+      "dd": {
+       "type": "integer"
+      },
+      "cru": {
+       "type": "integer"
+      },
+      "sub": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "aa": {
+       "type": "integer"
+      },
+      "tpt": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      }
+     },
+     "items": {
+      "type": "object",
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "dd",
+         "sub",
+         "cru",
+         "aa",
+         "inf",
+         "art",
+         "ftr",
+         "tank",
+         "bmb"
+        ]
+       },
+       "r": {
+        "type": "integer"
+       },
+       "v": {
+        "type": "integer"
+       },
+       "h": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "k",
+       "r",
+       "v",
+       "h"
+      ]
+     }
+    },
+    "phase": {
+     "type": "string",
+     "enum": [
+      "main",
+      "raid",
+      "aa",
+      "sub"
+     ]
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "D",
+      "A"
+     ]
+    },
+    "lost": {
+     "type": "object",
+     "properties": {
+      "dd": {
+       "type": "integer"
+      },
+      "sub": {
+       "type": "integer"
+      },
+      "cru": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      },
+      "tpt": {
+       "type": "integer"
+      }
+     }
+    },
+    "dmg": {
+     "type": [
+      "object",
+      "integer"
+     ],
+     "properties": {}
+    },
+    "win": {
+     "type": "string",
+     "enum": [
+      "A",
+      "D",
+      "none"
+     ]
+    },
+    "cap": {
+     "type": "boolean"
+    },
+    "aLost": {
+     "type": "object",
+     "properties": {
+      "sub": {
+       "type": "integer"
+      },
+      "dd": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      }
+     }
+    },
+    "dLost": {
+     "type": "object",
+     "properties": {
+      "dd": {
+       "type": "integer"
+      },
+      "sub": {
+       "type": "integer"
+      },
+      "cru": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "tpt": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      }
+     }
+    },
+    "rounds": {
+     "type": "integer"
+    },
+    "def": {
+     "type": "integer"
+    },
+    "moves": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "to": {
+        "type": "integer"
+       },
+       "u": {
+        "type": "object",
+        "properties": {
+         "ftr": {
+          "type": "integer"
+         },
+         "inf": {
+          "type": "integer"
+         },
+         "art": {
+          "type": "integer"
+         },
+         "tank": {
+          "type": "integer"
+         },
+         "bmb": {
+          "type": "integer"
+         }
+        }
+       }
+      },
+      "required": [
+       "to",
+       "u"
+      ]
+     }
+    },
+    "pts": {
+     "type": "integer"
+    },
+    "up": {
+     "type": "integer"
+    },
+    "why": {
+     "type": "string"
+    },
+    "prev": {
+     "type": "integer"
+    },
+    "plunder": {
+     "type": "integer"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": [
+        "string",
+        "integer"
+       ]
+      }
+     }
+    },
+    "capLost": {
+     "type": "boolean"
+    },
+    "inf": {
+     "type": "integer"
+    },
+    "ftr": {
+     "type": "integer"
+    },
+    "played": {
+     "type": "integer"
+    },
+    "winner": {
+     "type": "string",
+     "enum": [
+      "axis",
+      "allies"
+     ]
+    },
+    "where": {
+     "type": "string",
+     "enum": [
+      "Moscow",
+      "Berlin"
+     ]
+    },
+    "defenceless": {
+     "type": "integer"
+    },
+    "art": {
+     "type": "integer"
+    },
+    "card": {
+     "type": "string",
+     "enum": [
+      "kiev",
+      "secondfront"
+     ]
+    },
+    "bmb": {
+     "type": "integer"
+    },
+    "tank": {
+     "type": "integer"
+    }
+   }
+  }
+ }
+}

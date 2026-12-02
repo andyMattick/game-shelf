@@ -1,0 +1,388 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "jesse-james state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "object",
+   "array",
+   "null"
+  ],
+  "properties": {
+   "lawmen": {
+    "type": "integer"
+   },
+   "rounds": {
+    "type": "integer"
+   },
+   "reveal": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "lootGoal": {
+    "type": "integer"
+   },
+   "back": {
+    "type": "integer"
+   },
+   "fresh": {
+    "type": "integer"
+   },
+   "lawTickets": {
+    "type": "object",
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "s": {
+      "type": "integer"
+     },
+     "t": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "h",
+     "s",
+     "t"
+    ]
+   },
+   "jTickets": {
+    "type": "object",
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "s": {
+      "type": "integer"
+     },
+     "t": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "h",
+     "s",
+     "t"
+    ]
+   },
+   "seq": {
+    "type": "integer"
+   },
+   "ev": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "jesse",
+        "law",
+        "caught",
+        "over",
+        "start"
+       ]
+      },
+      "slot": {
+       "type": "integer"
+      },
+      "tk": {
+       "type": "string",
+       "enum": [
+        "b",
+        "w",
+        "h",
+        "s",
+        "t"
+       ]
+      },
+      "bags": {
+       "type": "integer"
+      },
+      "seq": {
+       "type": "integer"
+      },
+      "double": {
+       "type": "boolean"
+      },
+      "piece": {
+       "type": "integer"
+      },
+      "from": {
+       "type": "integer"
+      },
+      "to": {
+       "type": "integer"
+      },
+      "via": {
+       "type": "integer"
+      },
+      "dir": {
+       "type": "integer"
+      },
+      "shown": {
+       "type": "integer"
+      },
+      "at": {
+       "type": "integer"
+      },
+      "winner": {
+       "type": "string",
+       "enum": [
+        "posse",
+        "jesse"
+       ]
+      },
+      "how": {
+       "type": "string",
+       "enum": [
+        "caught",
+        "free"
+       ]
+      }
+     },
+     "required": [
+      "kind",
+      "seq"
+     ]
+    }
+   },
+   "path": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "slot": {
+       "type": "integer"
+      },
+      "pos": {
+       "type": "integer"
+      },
+      "salt": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "slot",
+      "pos",
+      "salt"
+     ]
+    }
+   },
+   "pos": {
+    "type": "integer"
+   },
+   "seed": {
+    "type": "string"
+   },
+   "needClothes": {
+    "type": "boolean"
+   },
+   "needHorse": {
+    "type": "boolean"
+   },
+   "fx": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "seq": {
+       "type": "integer"
+      },
+      "from": {
+       "type": "integer"
+      },
+      "to": {
+       "type": "integer"
+      },
+      "via": {
+       "type": "integer"
+      },
+      "mode": {
+       "type": "string",
+       "enum": [
+        "w",
+        "h",
+        "t",
+        "s"
+       ]
+      }
+     },
+     "required": [
+      "seq",
+      "from",
+      "to",
+      "via",
+      "mode"
+     ]
+    }
+   },
+   "rs": {
+    "type": "integer"
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "string"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string"
+    },
+    "cid": {
+     "type": "null"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "j",
+      "l"
+     ]
+    },
+    "pieces": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "fox",
+      "steady",
+      "cutter"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "j",
+      "l"
+     ]
+    },
+    "tickets": {
+     "type": "object",
+     "properties": {
+      "h": {
+       "type": "integer"
+      },
+      "s": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      },
+      "f": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "h",
+      "s",
+      "t"
+     ]
+    },
+    "short": {
+     "type": "string",
+     "enum": [
+      "Cole",
+      "Ford",
+      "Hale"
+     ]
+    },
+    "color": {
+     "type": "string"
+    },
+    "pos": {
+     "type": "integer"
+    },
+    "moved": {
+     "type": "integer"
+    },
+    "slot": {
+     "type": "integer"
+    },
+    "tk": {
+     "type": "string",
+     "enum": [
+      "h",
+      "t",
+      "b",
+      "w",
+      "s"
+     ]
+    },
+    "shown": {
+     "type": "integer"
+    },
+    "dir": {
+     "type": "integer"
+    },
+    "stop": {
+     "type": "integer"
+    },
+    "why": {
+     "type": "string",
+     "enum": [
+      "show"
+     ]
+    },
+    "init": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "j": {
+     "type": "object",
+     "properties": {
+      "slot": {
+       "type": "integer"
+      },
+      "tk": {
+       "type": "string",
+       "enum": [
+        "h",
+        "t",
+        "b",
+        "w",
+        "s"
+       ]
+      },
+      "shown": {
+       "type": "integer"
+      },
+      "dir": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "slot",
+      "tk"
+     ]
+    },
+    "l": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   }
+  }
+ }
+}

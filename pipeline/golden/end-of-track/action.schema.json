@@ -1,0 +1,594 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "end-of-track actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "build"
+     ]
+    },
+    "hex": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "hex"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "buyLand"
+     ]
+    },
+    "hex": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "hex"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "buyShare"
+     ]
+    },
+    "line": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "line"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "card"
+     ]
+    },
+    "opt": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "opt"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "contract"
+     ]
+    },
+    "k": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "k"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "doctor"
+     ]
+    },
+    "on": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "on"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "end"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "facility"
+     ]
+    },
+    "site": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "site"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fire"
+     ]
+    },
+    "crew": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "integer"
+      },
+      "g": {
+       "type": "integer"
+      },
+      "l": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      },
+      "c": {
+       "type": "integer"
+      },
+      "u": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "crew"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "hire"
+     ]
+    },
+    "crew": {
+     "type": "object",
+     "properties": {
+      "c": {
+       "type": "integer"
+      },
+      "s": {
+       "type": "integer"
+      },
+      "x": {
+       "type": "integer"
+      },
+      "g": {
+       "type": "integer"
+      },
+      "b": {
+       "type": "integer"
+      },
+      "l": {
+       "type": "integer"
+      },
+      "u": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "crew"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "inspect"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "invest"
+     ]
+    },
+    "town": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "depot",
+      "church",
+      "paper",
+      "tower"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "town",
+    "kind"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "loan"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "lots"
+     ]
+    },
+    "town": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "town"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "order"
+     ]
+    },
+    "goods": {
+     "type": "object",
+     "properties": {
+      "rails": {
+       "type": "integer"
+      },
+      "ties": {
+       "type": "integer"
+      },
+      "spikes": {
+       "type": "integer"
+      },
+      "water": {
+       "type": "integer"
+      },
+      "coal": {
+       "type": "integer"
+      },
+      "powder": {
+       "type": "integer"
+      },
+      "food": {
+       "type": "integer"
+      },
+      "timber": {
+       "type": "integer"
+      }
+     }
+    },
+    "rush": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "goods"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "passage"
+     ]
+    },
+    "nat": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "nat"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "pay"
+     ]
+    },
+    "level": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "level"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "plan"
+     ]
+    },
+    "hexes": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "hexes",
+    "name"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "scout"
+     ]
+    },
+    "hex": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "hex"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sellGoods"
+     ]
+    },
+    "goods": {
+     "type": "object",
+     "properties": {
+      "timber": {
+       "type": "integer"
+      },
+      "food": {
+       "type": "integer"
+      },
+      "powder": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "goods"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sellGrant"
+     ]
+    },
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "n"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sellLand"
+     ]
+    },
+    "hex": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "hex"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sellShare"
+     ]
+    },
+    "line": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "line"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "skim"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "survey"
+     ]
+    },
+    "hex": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "hex"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "town"
+     ]
+    },
+    "hex": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "hex"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "treaty"
+     ]
+    },
+    "nat": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "nat"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "visit"
+     ]
+    },
+    "nat": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "nat"
+   ]
+  }
+ ]
+}

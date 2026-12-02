@@ -1,0 +1,62 @@
+{
+ "game": "last-stand",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/last-stand.api.js",
+ "load": [
+  "map.js",
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "attack",
+  "fire",
+  "land",
+  "laserBuild",
+  "move",
+  "next",
+  "place",
+  "play"
+ ],
+ "effectKinds": [
+  "battle",
+  "card",
+  "draw",
+  "land",
+  "laser",
+  "laserBuilt",
+  "move",
+  "over",
+  "place",
+  "round",
+  "supply",
+  "turn",
+  "wave"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 561,
+   "over": true,
+   "finalHash": "336433fa",
+   "kb": 98
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 752,
+   "over": true,
+   "finalHash": "b1fcca69",
+   "kb": 108
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 623,
+   "over": true,
+   "finalHash": "864461b1",
+   "kb": 103
+  }
+ ]
+}

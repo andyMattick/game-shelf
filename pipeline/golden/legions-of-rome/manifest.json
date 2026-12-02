@@ -1,0 +1,64 @@
+{
+ "game": "legions-of-rome",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/legions-of-rome.api.js",
+ "load": [
+  "map.js",
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "buy",
+  "endMove",
+  "endTurn",
+  "fight",
+  "move",
+  "propose",
+  "road",
+  "sail"
+ ],
+ "effectKinds": [
+  "battle",
+  "buy",
+  "captured",
+  "conquer",
+  "inflation",
+  "move",
+  "over",
+  "road",
+  "round",
+  "sail",
+  "treaty",
+  "tribute",
+  "turn",
+  "weather",
+  "won"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 1112,
+   "over": true,
+   "finalHash": "bf955fd5",
+   "kb": 66
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 706,
+   "over": true,
+   "finalHash": "6e8732e2",
+   "kb": 49
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 841,
+   "over": true,
+   "finalHash": "51bd5019",
+   "kb": 55
+  }
+ ]
+}

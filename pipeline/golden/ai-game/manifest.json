@@ -1,0 +1,41 @@
+{
+ "game": "ai-game",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/ai-game.api.js",
+ "load": [
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "choose",
+  "guess"
+ ],
+ "effectKinds": [],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 9,
+   "over": true,
+   "finalHash": "fcf7402b",
+   "kb": 9
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 9,
+   "over": true,
+   "finalHash": "b9d35f01",
+   "kb": 9
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 8,
+   "over": true,
+   "finalHash": "059854da",
+   "kb": 9
+  }
+ ]
+}

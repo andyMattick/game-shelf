@@ -1,0 +1,86 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "spirit-76 actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "u": {
+     "type": "integer"
+    },
+    "t": {
+     "type": "string",
+     "enum": [
+      "charge"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "u",
+    "t",
+    "at"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "end"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "u": {
+     "type": "integer"
+    },
+    "t": {
+     "type": "string",
+     "enum": [
+      "fire"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "u",
+    "t",
+    "at"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "move"
+     ]
+    },
+    "u": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "u",
+    "to"
+   ]
+  }
+ ]
+}

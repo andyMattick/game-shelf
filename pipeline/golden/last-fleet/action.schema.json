@@ -1,0 +1,289 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "last-fleet actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "attack"
+     ]
+    },
+    "planet": {
+     "type": "integer"
+    },
+    "stance": {
+     "type": "string",
+     "enum": [
+      "aggressive"
+     ]
+    },
+    "aim": {
+     "type": "string",
+     "enum": [
+      "war",
+      "hull"
+     ]
+    },
+    "station": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "stance",
+    "aim"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "base"
+     ]
+    },
+    "planet": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "planet"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "buy"
+     ]
+    },
+    "ship": {
+     "type": "string",
+     "enum": [
+      "trp",
+      "min",
+      "gun",
+      "des",
+      "sct",
+      "car"
+     ]
+    },
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "ship",
+    "n"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "def"
+     ]
+    },
+    "planet": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "gun"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "planet",
+    "kind"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "drop"
+     ]
+    },
+    "planet": {
+     "type": "integer"
+    },
+    "ships": {
+     "type": "object",
+     "properties": {
+      "trp": {
+       "type": "integer"
+      },
+      "min": {
+       "type": "integer"
+      }
+     }
+    },
+    "order": {
+     "type": "string",
+     "enum": [
+      "clear",
+      "raid"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "planet",
+    "ships",
+    "order"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "end"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "jump"
+     ]
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "lift"
+     ]
+    },
+    "planet": {
+     "type": "integer"
+    },
+    "ships": {
+     "type": "object",
+     "properties": {
+      "trp": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "trp"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "planet",
+    "ships"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "probe"
+     ]
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "refuel"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "stance"
+     ]
+    },
+    "stance": {
+     "type": "string",
+     "enum": [
+      "aggressive"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "stance"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "upgrade"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "weapons",
+      "armour"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "kind"
+   ]
+  }
+ ]
+}

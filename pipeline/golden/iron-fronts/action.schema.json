@@ -1,0 +1,335 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "iron-fronts actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "buyAll"
+     ]
+    },
+    "cart": {
+     "type": "object",
+     "properties": {
+      "hut": {
+       "type": "integer"
+      },
+      "inf": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "cipher": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "inf"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "cart"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "decoy"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "size": {
+     "type": "string",
+     "enum": [
+      "L",
+      "S",
+      "M"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "inf",
+      "arm",
+      "air"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "from",
+    "to",
+    "size",
+    "kind"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fight"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "move"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "ids": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "raid": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "from",
+    "to",
+    "ids"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "next"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "order"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "inf": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "sub": {
+       "type": "integer"
+      },
+      "cru": {
+       "type": "integer"
+      },
+      "ftr": {
+       "type": "integer"
+      },
+      "dd": {
+       "type": "integer"
+      },
+      "bmb": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      },
+      "bb": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "from",
+    "to",
+    "u"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "place"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "string",
+     "enum": [
+      "tank",
+      "art",
+      "bmb",
+      "inf",
+      "ftr"
+     ]
+    },
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "at",
+    "k",
+    "n"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "play"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "enum": [
+      "siberians"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "react"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "dig",
+      "reinforce",
+      "scramble",
+      "pull"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    },
+    "u": {
+     "type": "object",
+     "properties": {
+      "inf": {
+       "type": "integer"
+      },
+      "art": {
+       "type": "integer"
+      },
+      "tank": {
+       "type": "integer"
+      }
+     }
+    },
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "kind",
+    "from"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "retreat"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "seal"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  }
+ ]
+}

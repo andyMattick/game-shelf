@@ -1,0 +1,47 @@
+{
+ "game": "jesse-james",
+ "made": "2026-12-02",
+ "api": "pipeline/adapters/jesse-james.api.js",
+ "load": [
+  "map.js",
+  "engine.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "ride"
+ ],
+ "effectKinds": [
+  "caught",
+  "jesse",
+  "law",
+  "over",
+  "start"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 74,
+   "over": true,
+   "finalHash": "e99f7c77",
+   "kb": 14
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 88,
+   "over": true,
+   "finalHash": "e3dc795d",
+   "kb": 16
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 43,
+   "over": true,
+   "finalHash": "fb3db32e",
+   "kb": 10
+  }
+ ]
+}

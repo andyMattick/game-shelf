@@ -1,0 +1,1566 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "last-fleet state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "string",
+   "object",
+   "array",
+   "null",
+   "boolean",
+   "number"
+  ],
+  "properties": {
+   "len": {
+    "type": "string",
+    "enum": [
+     "short"
+    ]
+   },
+   "traitor": {
+    "type": "boolean"
+   },
+   "ringN": {
+    "type": "integer"
+   },
+   "systems": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "name": {
+       "type": "string"
+      },
+      "core": {
+       "type": "boolean"
+      },
+      "x": {
+       "type": "number"
+      },
+      "z": {
+       "type": "number"
+      },
+      "planets": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "lanes": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "port": {
+       "type": "boolean"
+      },
+      "ring": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id",
+      "name",
+      "core",
+      "x",
+      "z",
+      "planets",
+      "lanes",
+      "port"
+     ]
+    }
+   },
+   "planets": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "sys": {
+       "type": "integer"
+      },
+      "name": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "core",
+        "jungle",
+        "ice",
+        "rock",
+        "desert",
+        "port",
+        "ocean",
+        "lava",
+        "gas"
+       ]
+      },
+      "rich": {
+       "type": "integer"
+      },
+      "site": {
+       "type": "boolean"
+      },
+      "orbit": {
+       "type": "number"
+      },
+      "phase": {
+       "type": "number"
+      },
+      "size": {
+       "type": "number"
+      },
+      "tilt": {
+       "type": "number"
+      },
+      "b0": {
+       "type": "integer"
+      },
+      "h0": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id",
+      "sys",
+      "name",
+      "kind",
+      "rich",
+      "site",
+      "orbit",
+      "phase",
+      "size",
+      "tilt",
+      "b0",
+      "h0"
+     ]
+    }
+   },
+   "lanes": {
+    "type": "array",
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    }
+   },
+   "coreTo": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "rad": {
+    "type": "integer"
+   },
+   "k": {
+    "type": "string",
+    "enum": [
+     "infest",
+     "surge",
+     "hive",
+     "outbreak"
+    ]
+   },
+   "pl": {
+    "type": "integer"
+   },
+   "E": {
+    "type": "integer"
+   },
+   "hits": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "pl": {
+       "type": "integer"
+      },
+      "add": {
+       "type": "integer"
+      },
+      "hive": {
+       "type": "boolean"
+      },
+      "from": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "pl",
+      "add"
+     ]
+    }
+   },
+   "jumps": {
+    "type": [
+     "array",
+     "integer"
+    ],
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    }
+   },
+   "res": {
+    "type": [
+     "string",
+     "object"
+    ],
+    "properties": {
+     "cleared": {
+      "type": "boolean"
+     },
+     "killed": {
+      "type": "integer"
+     },
+     "lostT": {
+      "type": "integer"
+     },
+     "hiveKilled": {
+      "type": "boolean"
+     },
+     "baseLost": {
+      "type": "boolean"
+     },
+     "bounty": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cleared",
+     "killed",
+     "lostT",
+     "hiveKilled",
+     "baseLost",
+     "bounty"
+    ]
+   },
+   "pid": {
+    "type": "integer"
+   },
+   "sid": {
+    "type": "integer"
+   },
+   "step": {
+    "type": "string",
+    "enum": [
+     "act",
+     "jump",
+     "over"
+    ]
+   },
+   "probed": {
+    "type": "boolean"
+   },
+   "attacked": {
+    "type": "boolean"
+   },
+   "stirred": {
+    "type": "boolean"
+   },
+   "n": {
+    "type": "integer"
+   },
+   "cards": {
+    "type": "integer"
+   },
+   "seq": {
+    "type": "integer"
+   },
+   "kind": {
+    "type": "string",
+    "enum": [
+     "probe",
+     "jump",
+     "refuel",
+     "sell",
+     "buy",
+     "lift",
+     "turn",
+     "over",
+     "stance",
+     "weapons",
+     "drop",
+     "ground"
+    ]
+   },
+   "to": {
+    "type": [
+     "integer",
+     "null"
+    ]
+   },
+   "pls": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "fresh": {
+    "type": "integer"
+   },
+   "ambush": {
+    "type": "integer"
+   },
+   "swarms": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    }
+   },
+   "stationsLost": {
+    "type": "integer"
+   },
+   "bases": {
+    "type": "integer"
+   },
+   "cleared": {
+    "type": "integer"
+   },
+   "hives": {
+    "type": "integer"
+   },
+   "invasions": {
+    "type": "integer"
+   },
+   "leadChanges": {
+    "type": "integer"
+   },
+   "leader": {
+    "type": "integer"
+   },
+   "outs": {
+    "type": "array"
+   },
+   "wiped": {
+    "type": "integer"
+   },
+   "tolls": {
+    "type": "integer"
+   },
+   "outbreaks": {
+    "type": "integer"
+   },
+   "hivesBorn": {
+    "type": "integer"
+   },
+   "spreads": {
+    "type": "integer"
+   },
+   "basesLost": {
+    "type": "integer"
+   },
+   "suppressed": {
+    "type": "integer"
+   },
+   "from": {
+    "type": "integer"
+   },
+   "via": {
+    "type": "null"
+   },
+   "fuel": {
+    "type": "integer"
+   },
+   "coast": {
+    "type": "boolean"
+   },
+   "back": {
+    "type": "integer"
+   },
+   "cost": {
+    "type": "integer"
+   },
+   "need": {
+    "type": "integer"
+   },
+   "ore": {
+    "type": "integer"
+   },
+   "sys": {
+    "type": "integer"
+   },
+   "where": {
+    "type": "string"
+   },
+   "credits": {
+    "type": "integer"
+   },
+   "ship": {
+    "type": "string",
+    "enum": [
+     "gun",
+     "min"
+    ]
+   },
+   "ships": {
+    "type": "object",
+    "properties": {
+     "trp": {
+      "type": "integer"
+     },
+     "min": {
+      "type": "integer"
+     },
+     "pik": {
+      "type": "integer"
+     },
+     "sct": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trp",
+     "min",
+     "pik",
+     "sct"
+    ]
+   },
+   "round": {
+    "type": "integer"
+   },
+   "winner": {
+    "type": "integer"
+   },
+   "why": {
+    "type": "string",
+    "enum": [
+     "deck",
+     "land"
+    ]
+   },
+   "traitorWon": {
+    "type": "boolean"
+   },
+   "invaded": {
+    "type": "boolean"
+   },
+   "stance": {
+    "type": "string",
+    "enum": [
+     "aggressive"
+    ]
+   },
+   "lv": {
+    "type": "integer"
+   },
+   "order": {
+    "type": "string",
+    "enum": [
+     "clear",
+     "raid"
+    ]
+   },
+   "rival": {
+    "type": "boolean"
+   },
+   "before": {
+    "type": "object",
+    "properties": {
+     "trp": {
+      "type": "integer"
+     },
+     "bugs": {
+      "type": "integer"
+     },
+     "hive": {
+      "type": "integer"
+     },
+     "fort": {
+      "type": "integer"
+     },
+     "pow": {
+      "type": "integer"
+     },
+     "air": {
+      "type": "integer"
+     },
+     "fortPow": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trp",
+     "bugs",
+     "hive",
+     "fort",
+     "pow",
+     "air",
+     "fortPow"
+    ]
+   },
+   "rounds": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "dealt": {
+       "type": "integer"
+      },
+      "bd": {
+       "type": "number"
+      },
+      "kill": {
+       "type": "integer"
+      },
+      "hiveDmg": {
+       "type": "integer"
+      },
+      "lost": {
+       "type": "integer"
+      },
+      "fortDmg": {
+       "type": "integer"
+      },
+      "bomb": {
+       "type": "integer"
+      },
+      "left": {
+       "type": "object",
+       "properties": {
+        "trp": {
+         "type": "integer"
+        },
+        "bugs": {
+         "type": "integer"
+        },
+        "hive": {
+         "type": "integer"
+        },
+        "fort": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "trp",
+        "bugs",
+        "hive",
+        "fort"
+       ]
+      }
+     },
+     "required": [
+      "dealt",
+      "bd",
+      "kill",
+      "hiveDmg",
+      "lost",
+      "fortDmg",
+      "bomb",
+      "left"
+     ]
+    }
+   },
+   "after": {
+    "type": "object",
+    "properties": {
+     "trp": {
+      "type": "integer"
+     },
+     "bugs": {
+      "type": "integer"
+     },
+     "hive": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trp",
+     "bugs",
+     "hive"
+    ]
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "integer"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer"
+    },
+    "bugs": {
+     "type": "integer"
+    },
+    "hive": {
+     "type": "integer"
+    },
+    "holder": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "trp": {
+     "type": "integer"
+    },
+    "min": {
+     "type": "integer"
+    },
+    "pik": {
+     "type": "integer"
+    },
+    "sct": {
+     "type": "integer"
+    },
+    "ore": {
+     "type": "integer"
+    },
+    "base": {
+     "type": [
+      "null",
+      "object"
+     ],
+     "properties": {
+      "owner": {
+       "type": "integer"
+      },
+      "def": {
+       "type": "object",
+       "properties": {
+        "gun": {
+         "type": "integer"
+        },
+        "shd": {
+         "type": "integer"
+        },
+        "sil": {
+         "type": "integer"
+        },
+        "mine": {
+         "type": "integer"
+        },
+        "plat": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "gun",
+        "shd",
+        "sil",
+        "mine",
+        "plat"
+       ]
+      },
+      "born": {
+       "type": "integer"
+      },
+      "down": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "owner",
+      "def",
+      "born"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "bot": {
+     "type": "boolean"
+    },
+    "cid": {
+     "type": "null"
+    },
+    "persona": {
+     "type": "string",
+     "enum": [
+      "tollkeeper",
+      "prospector",
+      "raider",
+      "warlord",
+      "exterminator"
+     ]
+    },
+    "house": {
+     "type": "string",
+     "enum": [
+      "azure",
+      "amber",
+      "crimson"
+     ]
+    },
+    "hname": {
+     "type": "string"
+    },
+    "short": {
+     "type": "string",
+     "enum": [
+      "Azure",
+      "Amber",
+      "Crimson"
+     ]
+    },
+    "color": {
+     "type": "string"
+    },
+    "credits": {
+     "type": "integer"
+    },
+    "relay": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "next": {
+     "type": "integer"
+    },
+    "out": {
+     "type": "boolean"
+    },
+    "known": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "kills": {
+     "type": "integer"
+    },
+    "vet": {
+     "type": "integer"
+    },
+    "weapons": {
+     "type": "integer"
+    },
+    "armour": {
+     "type": "integer"
+    },
+    "traitor": {
+     "type": "boolean"
+    },
+    "st": {
+     "type": "object",
+     "properties": {
+      "bases": {
+       "type": "integer"
+      },
+      "cleared": {
+       "type": "integer"
+      },
+      "hives": {
+       "type": "integer"
+      },
+      "kills": {
+       "type": "integer"
+      },
+      "lost": {
+       "type": "integer"
+      },
+      "sunk": {
+       "type": "integer"
+      },
+      "tolls": {
+       "type": "integer"
+      },
+      "mined": {
+       "type": "integer"
+      },
+      "basesLost": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "bases",
+      "cleared",
+      "hives",
+      "kills",
+      "lost",
+      "sunk",
+      "tolls",
+      "mined",
+      "basesLost"
+     ]
+    },
+    "pid": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "n": {
+     "type": "integer"
+    },
+    "sys": {
+     "type": "integer"
+    },
+    "prev": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "hull": {
+     "type": "integer"
+    },
+    "fuel": {
+     "type": "integer"
+    },
+    "ships": {
+     "type": [
+      "object",
+      "integer"
+     ],
+     "properties": {
+      "gun": {
+       "type": "integer"
+      },
+      "des": {
+       "type": "integer"
+      },
+      "car": {
+       "type": "integer"
+      },
+      "trp": {
+       "type": "integer"
+      },
+      "min": {
+       "type": "integer"
+      },
+      "frt": {
+       "type": "integer"
+      },
+      "sct": {
+       "type": "integer"
+      },
+      "pik": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "trp",
+      "min",
+      "sct",
+      "pik"
+     ]
+    },
+    "cargo": {
+     "type": "integer"
+    },
+    "stars": {
+     "type": "integer"
+    },
+    "stance": {
+     "type": "string",
+     "enum": [
+      "balanced",
+      "aggressive"
+     ]
+    },
+    "alive": {
+     "type": "boolean"
+    },
+    "r": {
+     "type": "integer"
+    },
+    "text": {
+     "type": "string"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "priv": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "sid": {
+     "type": "integer"
+    },
+    "round": {
+     "type": "integer"
+    },
+    "from": {
+     "type": [
+      "integer",
+      "array"
+     ],
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "to": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "via": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "coast": {
+     "type": "boolean"
+    },
+    "pls": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "pl": {
+     "type": "integer"
+    },
+    "order": {
+     "type": "string",
+     "enum": [
+      "clear",
+      "hold",
+      "raid"
+     ]
+    },
+    "rival": {
+     "type": "boolean"
+    },
+    "why": {
+     "type": "string",
+     "enum": [
+      "land",
+      "card",
+      "deck",
+      "round"
+     ]
+    },
+    "before": {
+     "type": "object",
+     "properties": {
+      "trp": {
+       "type": "integer"
+      },
+      "bugs": {
+       "type": "integer"
+      },
+      "hive": {
+       "type": "integer"
+      },
+      "fort": {
+       "type": "integer"
+      },
+      "pow": {
+       "type": "integer"
+      },
+      "air": {
+       "type": "integer"
+      },
+      "fortPow": {
+       "type": "integer"
+      },
+      "at": {
+       "type": "integer"
+      },
+      "dt": {
+       "type": "integer"
+      },
+      "ap": {
+       "type": "integer"
+      },
+      "dp": {
+       "type": "integer"
+      },
+      "dair": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "fort",
+      "air"
+     ]
+    },
+    "rounds": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "dealt": {
+        "type": "integer"
+       },
+       "bd": {
+        "type": "number"
+       },
+       "kill": {
+        "type": "integer"
+       },
+       "hiveDmg": {
+        "type": "integer"
+       },
+       "lost": {
+        "type": "integer"
+       },
+       "fortDmg": {
+        "type": "integer"
+       },
+       "left": {
+        "type": "object",
+        "properties": {
+         "trp": {
+          "type": "integer"
+         },
+         "bugs": {
+          "type": "integer"
+         },
+         "hive": {
+          "type": "integer"
+         },
+         "fort": {
+          "type": "integer"
+         },
+         "a": {
+          "type": "integer"
+         },
+         "d": {
+          "type": "integer"
+         },
+         "at": {
+          "type": "integer"
+         },
+         "dt": {
+          "type": "integer"
+         }
+        }
+       },
+       "a": {
+        "type": "object",
+        "properties": {
+         "shots": {
+          "type": "integer"
+         },
+         "hits": {
+          "type": "integer"
+         },
+         "block": {
+          "type": "integer"
+         },
+         "targets": {
+          "type": "array",
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           }
+          }
+         }
+        },
+        "required": [
+         "shots",
+         "hits",
+         "block",
+         "targets"
+        ]
+       },
+       "d": {
+        "type": "object",
+        "properties": {
+         "shots": {
+          "type": "integer"
+         },
+         "hits": {
+          "type": "integer"
+         },
+         "block": {
+          "type": "integer"
+         },
+         "targets": {
+          "type": "array",
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           }
+          }
+         }
+        },
+        "required": [
+         "shots",
+         "hits",
+         "block",
+         "targets"
+        ]
+       },
+       "aDmg": {
+        "type": "integer"
+       },
+       "dDmg": {
+        "type": "integer"
+       },
+       "aLost": {
+        "type": "integer"
+       },
+       "dLost": {
+        "type": "integer"
+       },
+       "bomb": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "left"
+      ]
+     }
+    },
+    "after": {
+     "type": "object",
+     "properties": {
+      "trp": {
+       "type": "integer"
+      },
+      "bugs": {
+       "type": "integer"
+      },
+      "hive": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "trp",
+      "bugs",
+      "hive"
+     ]
+    },
+    "res": {
+     "type": "object",
+     "properties": {
+      "cleared": {
+       "type": "boolean"
+      },
+      "killed": {
+       "type": "integer"
+      },
+      "lostT": {
+       "type": "integer"
+      },
+      "hiveKilled": {
+       "type": "boolean"
+      },
+      "baseLost": {
+       "type": "boolean"
+      },
+      "bounty": {
+       "type": "integer"
+      },
+      "aDead": {
+       "type": "boolean"
+      },
+      "dDead": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "lost": {
+       "type": [
+        "object",
+        "integer"
+       ],
+       "properties": {
+        "0": {
+         "type": "integer"
+        },
+        "1": {
+         "type": "integer"
+        },
+        "2": {
+         "type": "integer"
+        }
+       }
+      },
+      "loot": {
+       "type": "integer"
+      },
+      "won": {
+       "type": "boolean"
+      },
+      "aLost": {
+       "type": "integer"
+      },
+      "dLost": {
+       "type": "integer"
+      },
+      "captured": {
+       "type": "boolean"
+      },
+      "lostMin": {
+       "type": "integer"
+      },
+      "dead": {
+       "type": "array"
+      }
+     }
+    },
+    "card": {
+     "type": "object",
+     "properties": {
+      "k": {
+       "type": "string",
+       "enum": [
+        "infest",
+        "surge",
+        "hive",
+        "outbreak"
+       ]
+      },
+      "pl": {
+       "type": "integer"
+      },
+      "E": {
+       "type": "integer"
+      },
+      "hits": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "pl": {
+          "type": "integer"
+         },
+         "add": {
+          "type": "integer"
+         },
+         "hive": {
+          "type": "boolean"
+         },
+         "from": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "pl",
+         "add"
+        ]
+       }
+      },
+      "jumps": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       }
+      },
+      "res": {
+       "type": "string",
+       "enum": [
+        "infest",
+        "hive",
+        "outbreak"
+       ]
+      },
+      "back": {
+       "type": "integer"
+      },
+      "outbreaks": {
+       "type": "integer"
+      },
+      "swarms": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "required": [
+      "k",
+      "pl",
+      "E",
+      "hits",
+      "jumps",
+      "res"
+     ]
+    },
+    "deck": {
+     "type": "integer"
+    },
+    "discard": {
+     "type": "integer"
+    },
+    "outbreaks": {
+     "type": "integer"
+    },
+    "E": {
+     "type": "integer"
+    },
+    "fresh": {
+     "type": "integer"
+    },
+    "mined": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pl": {
+        "type": "integer"
+       },
+       "ore": {
+        "type": "integer"
+       },
+       "pid": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "pl",
+       "ore",
+       "pid"
+      ]
+     }
+    },
+    "tax": {
+     "type": "object",
+     "properties": {
+      "0": {
+       "type": "integer"
+      },
+      "1": {
+       "type": "integer"
+      },
+      "2": {
+       "type": "integer"
+      }
+     }
+    },
+    "last": {
+     "type": "object",
+     "properties": {
+      "lift": {
+       "type": "object",
+       "properties": {
+        "n": {
+         "type": "integer"
+        },
+        "from": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        "r": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "n",
+        "from",
+        "r"
+       ]
+      },
+      "sell": {
+       "type": "object",
+       "properties": {
+        "n": {
+         "type": "integer"
+        },
+        "at": {
+         "type": "string"
+        },
+        "r": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "n",
+        "at",
+        "r"
+       ]
+      }
+     },
+     "required": [
+      "lift"
+     ]
+    },
+    "where": {
+     "type": "string"
+    },
+    "cost": {
+     "type": "integer"
+    },
+    "need": {
+     "type": "integer"
+    },
+    "ship": {
+     "type": "string",
+     "enum": [
+      "trp",
+      "min",
+      "gun",
+      "des",
+      "sct",
+      "car"
+     ]
+    },
+    "lv": {
+     "type": "integer"
+    },
+    "def": {
+     "type": "integer"
+    },
+    "what": {
+     "type": "object",
+     "properties": {
+      "planet": {
+       "type": "integer"
+      },
+      "station": {
+       "type": "integer"
+      }
+     }
+    },
+    "aim": {
+     "type": "string",
+     "enum": [
+      "war",
+      "hull"
+     ]
+    },
+    "dstance": {
+     "type": "string",
+     "enum": [
+      "balanced",
+      "aggressive"
+     ]
+    },
+    "mines": {
+     "type": "integer"
+    },
+    "A": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "t": {
+        "type": "string",
+        "enum": [
+         "station",
+         "gun",
+         "des",
+         "car",
+         "trp",
+         "min",
+         "frt",
+         "sct",
+         "pik",
+         "bug"
+        ]
+       },
+       "hp": {
+        "type": "integer"
+       },
+       "sid": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "t",
+       "hp"
+      ]
+     }
+    },
+    "D": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "t": {
+        "type": "string",
+        "enum": [
+         "dgun",
+         "station",
+         "gun",
+         "des",
+         "car",
+         "min",
+         "frt",
+         "sct",
+         "pik",
+         "trp"
+        ]
+       },
+       "hp": {
+        "type": "integer"
+       },
+       "pl": {
+        "type": "integer"
+       },
+       "sid": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "t",
+       "hp"
+      ]
+     }
+    },
+    "inv": {
+     "type": "integer"
+    },
+    "winner": {
+     "type": "integer"
+    },
+    "traitorWon": {
+     "type": "boolean"
+    },
+    "bases": {
+     "type": "integer"
+    },
+    "defs": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    },
+    "jumps": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "src": {
+     "type": "integer"
+    },
+    "strength": {
+     "type": "integer"
+    }
+   }
+  }
+ }
+}
