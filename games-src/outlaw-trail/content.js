@@ -550,7 +550,7 @@
     if (rec.dyn) return `${T} ${J} BLOWN SKY HIGH`;
     if (rec.clean && rec.take > 0) return `${T} ${J} EMPTIED: NOBODY SAW A THING`;
     if (rec.gentle && rec.take > 0) return `GENTLEMEN BANDITS ROB ${T} ${J}, NO ONE HURT`;
-    if (rec.take >= 3500) return `BIGGEST HAUL IN YEARS: $${rec.take.toLocaleString()} TAKEN AT ${T}`;
+    if (rec.take >= 3500) return `BIGGEST HAUL IN YEARS: {$${Math.round(rec.take)}} TAKEN AT ${T}`;
     if (rec.take <= 0) return `BUNGLED RAID AT ${T}: OUTLAWS FLEE EMPTY-HANDED`;
     return `${T} ${J} ROBBED IN BROAD DAYLIGHT`;
   }

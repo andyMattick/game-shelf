@@ -150,7 +150,8 @@
 
   // ---------- helpers ----------
   function log(st, t, who, big) { st.log.push({ t, who: who == null ? null : who, r: st.round, big: !!big }); if (st.log.length > 120) st.log.shift(); }
-  function fx(st, kind, data) { st.fx = Object.assign({ seq: (st.fx.seq || 0) + 1, kind }, data || {}); st.fxq = (st.fxq || []).concat([st.fx]).slice(-60); }
+  const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }; // plain JSON: no undefined fields in effect records
+  function fx(st, kind, data) { st.fx = defined(Object.assign({ seq: (st.fx.seq || 0) + 1, kind }, data || {})); st.fxq = (st.fxq || []).concat([st.fx]).slice(-60); }
   const A = (st, p, pid) => st.army[p][pid] || null;
   function units(st, p, pid) { const a = A(st, p, pid); return a ? { i: a.i, c: a.c, k: a.k } : { i: 0, c: 0, k: 0 }; }
   function fresh(st, p, pid) { const a = A(st, p, pid); return a ? { i: a.i - a.ti, c: a.c - a.tc, k: a.k - a.tk } : { i: 0, c: 0, k: 0 }; }

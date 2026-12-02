@@ -83,6 +83,9 @@
     }
     return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
   }
+  // the lawman bots' own random stream: made once from the seed, never drawn by the dice (st.rs), so a lawman bot's
+  // choice doesn't depend on the rolls to come (no peeking) and it only reads the state. Old saves without it use 0.
+  const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; };
   const saltOf = (sec, slot) => sha256(sec.seed + ':' + slot).slice(0, 20);
   const seal = (pos, salt) => sha256(pos + ':' + salt).slice(0, 24);
 
@@ -94,6 +97,7 @@
     const seed = (o.seed != null ? o.seed : Math.floor(Math.random() * 1e9)) >>> 0;
     const st = { v: 1, gid: seed.toString(36) + '-' + k, seed, rs: seed ^ 0x5bd1e995, opts, phase: 'hide', slot: 0, turn: 0, posseDone: 0,
       players: [], pieces: [], log: [], sightings: [], recog: 0, banks: {}, loot: 0, commits: [], plog: [], fx: { seq: 0, ev: [] }, winner: null, reason: '', reveal: null };
+    st.botSeed = fmix(seed ^ 0x9E3779B9);
     const R = () => draw(st);
     st.pieces.push({ kind: 'j', name: 'Jesse James', tickets: { h: opts.jTickets.h, s: opts.jTickets.s, t: opts.jTickets.t, b: opts.back, f: opts.fresh } });
     const order = LAWMEN.slice(); // the lawmen ride in a fixed order and colours
@@ -123,7 +127,8 @@
     pushFx(st, { kind: 'start' });
     return st;
   }
-  function pushFx(st, e) { st.fx.seq++; e.seq = st.fx.seq; st.fx.ev.push(e); if (st.fx.ev.length > 16) st.fx.ev.shift(); return e; }
+  const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }; // plain JSON: no undefined fields in effect records
+  function pushFx(st, e) { defined(e); st.fx.seq++; e.seq = st.fx.seq; st.fx.ev.push(e); if (st.fx.ev.length > 16) st.fx.ev.shift(); return e; }
   const strip = st => { const s = clone(st); delete s.secret; return s; };
   const fog = strip; // what a lawman (or a lawman bot) may know
   const lawAt = (st, x) => st.pieces.some((p, i) => i > 0 && p.pos === x);
@@ -221,8 +226,9 @@
     let st = clone(st0);
     if (pi === 0) {
       if (act.legs.length === 2) st.pieces[0].tickets.f--;
-      for (const L of act.legs) { const ok = jesseLegs(st).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk)); st = rideJesse(st, Object.assign({}, L, { mode: L.mode || L.tk, via: ok ? ok.via : (L.via || 0) })); if (st.phase === 'over') return st; }
-      if (act.legs.length === 2) st.fx.ev[st.fx.ev.length - 1].double = true;
+      for (const L of act.legs) { const ok = jesseLegs(st).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk)); st = rideJesse(st, Object.assign({}, L, { mode: L.mode || L.tk, via: ok ? ok.via : (L.via || 0) })); if (st.phase === 'over') break; }
+      if (act.legs.length === 2) { const ev = st.fx.ev; for (let i = ev.length - 1; i >= 0; i--) if (ev[i].kind === 'jesse') { ev[i].double = true; break; } } // on his last ride, also when it ends the game
+      if (st.phase === 'over') return st;
       st.turn = 1; st.posseDone = 0;
       return advance(st);
     }
@@ -340,7 +346,7 @@
   function persOf(st, pi) { const p = st.players.find(q => q.pieces.includes(pi)); return PERSONAS[p && p.persona] || PERSONAS[pi === 0 ? 'fox' : 'tracker']; }
   function lawBot(st, pi) {
     const legs = lawLegs(st, pi); if (!legs.length) return { t: 'stay' };
-    const P = possible(st), pers = persOf(st, pi), me = st.pieces[pi], R = rng((st.rs ^ (pi * 7919) ^ st.slot * 104729) >>> 0);
+    const P = possible(st), pers = persOf(st, pi), me = st.pieces[pi], R = rng(((st.botSeed | 0) ^ (pi * 7919) ^ st.slot * 104729) >>> 0);
     const others = st.pieces.filter((p, i) => i > 0 && i !== pi).map(p => p.pos);
     const many = P.size > 18, nextReveal = st.opts.reveal.find(r => r >= st.slot) || 99, toReveal = nextReveal - st.slot;
     const left = st.opts.rounds - st.slot + 1;

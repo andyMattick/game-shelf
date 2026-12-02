@@ -267,9 +267,17 @@
     });
     return { t: 'choose', i: best };
   }
+  // the autoplayer's own random stream for its route choice: a hash of what the gang can see (the jump, where it is and
+  // the roads on), never the run's generator, so the bot only reads the run and doesn't lean on the rolls to come
+  function botRand(st, opts) {
+    let h = 0x811c9dc5; const mix = n => { h ^= n & 0xffff; h = Math.imul(h, 0x01000193); h ^= n >>> 16; h = Math.imul(h, 0x01000193); };
+    mix(st.jumps | 0); mix(st.at | 0); for (const n of opts) { mix(n.id | 0); const w = String(n.name || ''); for (let i = 0; i < w.length; i++) mix(w.charCodeAt(i)); }
+    let s = h | 0;
+    return () => { s = (s + 0x6D2B79F5) | 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
   function botTravel(st) {
     const opts = E().nextNodes(st); if (!opts.length) return null;
-    const R = () => E().rand(st);
+    const R = botRand(st, opts);
     const weak = E().alive(st).reduce((a, o) => a + o.hp, 0) < 5;
     let best = opts[0], bs = -1e9;
     const ghost = st.persona && C.PERSONAS[st.persona] && C.PERSONAS[st.persona].ghost, band = E().bandOf(E().here(st));

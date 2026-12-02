@@ -171,7 +171,8 @@
 
   // ---------------- helpers ----------------
   function log(st, text, pid, big, priv) { st.log.push({ r: st.round, text, pid: pid == null ? null : pid, big: !!big, priv: priv == null ? null : priv }); if (st.log.length > 400) st.log.splice(0, st.log.length - 400); }
-  function fx(st, kind, data) { st.fx = Object.assign({ seq: (st.fx.seq || 0) + 1, kind }, data || {}); st.fxq.push(st.fx); if (st.fxq.length > 90) st.fxq.splice(0, st.fxq.length - 90); return st.fx; }
+  const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }; // plain JSON: no undefined fields in effect records
+  function fx(st, kind, data) { st.fx = defined(Object.assign({ seq: (st.fx.seq || 0) + 1, kind }, data || {})); st.fxq.push(st.fx); if (st.fxq.length > 90) st.fxq.splice(0, st.fxq.length - 90); return st.fx; }
   const station = (st, id) => (id == null ? null : st.stations[id]);
   const cur = st => (st.turn && st.turn.sid != null ? st.stations[st.turn.sid] : null);
   const planetsIn = (st, sys) => st.map.systems[sys].planets.map(id => st.map.planets[id]);

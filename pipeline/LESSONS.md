@@ -83,3 +83,6 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **Taps must ray-pick the board from every camera angle;** test picks at several angles (`tests/pick*.js`).
 - **Restart the static server with plain `setsid`**, not a `( … & )` subshell, which may not survive the shell.
 - **When a resource is split across several carriers, show where each unit is and how to get one here; never just hide the empty choice.** Last Fleet, Dec 2: "struggling to put miners down on a planet he owned … more difficult later in the game". By round 8 the arriving station had no miners 63–71% of the time and the Land sheet silently dropped the miners row.
+- **A bot's randomness never comes from the game's dice, not even a copy of the seed:** give it its own stream (st.botSeed or a hash of public state). Cleanup pass, Dec 2: eight bots' moves depended on the rolls still to come, and two broke replays. [bot-dice]
+- **The word "peek" in a file isn't a no-peek test:** a real one re-asks the bot with hidden information shuffled and compares. Cleanup pass, Dec 2: the old check passed comments and a CSS class. [nopeek]
+- **State keeps money and numbers as plain numbers; the UI formats them.** Outlaw Trail, Dec 2: locale-formatted text in the state differed by machine and broke Unity replays. [locale]

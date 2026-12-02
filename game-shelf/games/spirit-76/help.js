@@ -50,7 +50,7 @@
   // (revealed when the battle ends).
   function view(st, side) {
     const v = clone(st);
-    v.seed = 0;
+    v.seed = 0; v.botSeed = 0;
     if (v.phase !== 'over') for (const p of v.players) if (p.id !== side || p.bot) p.persona = null;
     v.viewer = side;
     return v;

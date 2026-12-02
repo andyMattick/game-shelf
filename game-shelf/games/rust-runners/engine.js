@@ -22,6 +22,7 @@
   function rand(st) { st.seed = (st.seed + 0x6D2B79F5) | 0; let t = st.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const d6 = st => 1 + Math.floor(rand(st) * 6);
   const clone = s => JSON.parse(JSON.stringify(s));
+  const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }; // plain JSON: no undefined fields
 
   // ---------- track ----------
   // each row is a 7-char string: R road, D dirt, X rock (blocked)
@@ -209,8 +210,8 @@
     // the reveal: everyone's picks at once
     const picks = ids.map(pid => { const o = st.orders[pid], h = st.hands[pid] || { dice: [] };
       return o.repair != null ? { pid, kind: 'repair', car: o.repair, dice: h.dice, pair: pairDice(st, pid) } : o.pass ? { pid, kind: 'pass', auto: !!o.auto, dice: h.dice } : { pid, kind: 'move', car: o.car, die: h.dice[o.die], dieIdx: o.die, road: o.bonus ? h.road : null, dice: h.dice, drone: o.drone, row: o.row, col: o.col, path: o.path }; }); // row/col/path are for the on-screen reveal only
-    picks.forEach(p => { if (st.orders[p.pid].drone != null) p.drone = st.orders[p.pid].drone; });
-    st.last = { turn: st.turn, picks: picks.map(p => ({ pid: p.pid, kind: p.kind, car: p.car, die: p.die, road: p.road, drone: p.drone })) };
+    picks.forEach(p => { if (st.orders[p.pid].drone != null) p.drone = st.orders[p.pid].drone; defined(p); });
+    st.last = { turn: st.turn, picks: picks.map(p => defined({ pid: p.pid, kind: p.kind, car: p.car, die: p.die, road: p.road, drone: p.drone })) };
     fx(st, 'reveal', { picks });
     // 1. drones strike first. A hit stuns the rig (it isn't wrecked): it loses its drive this round, or next round
     //    if it already drove. A rig stunned now doesn't drive this turn.
@@ -339,9 +340,20 @@
   function finish(st, pid, text) { st.phase = 'over'; st.winner = pid; st.hands = {}; st.orders = {}; log(st, text, pid); fx(st, 'win', { pid }); }
 
   // ---------- bot ----------
+  // The bot's own random stream: seeded from a hash of what every driver can see (the turn, the seat and where every
+  // rig is), never from the game's dice (st.seed). So a bot only reads the state, a log of orders replays the race
+  // exactly, and the dice still to come can't steer it.
+  function botRand(st, pid) {
+    let h = 0x811c9dc5;
+    const mix = n => { h ^= n & 0xffff; h = Math.imul(h, 0x01000193); h ^= n >>> 16; h = Math.imul(h, 0x01000193); };
+    mix(st.turn); mix(pid + 1); for (const k of st.cars) { mix(k.row + 1); mix(k.col); mix(k.state === 'run' ? 1 : k.state === 'wreck' ? 2 : 3); }
+    let s = h | 0;
+    return () => { s = (s + 0x6D2B79F5) | 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
   // the bot can't see anyone else's pick, so it plays the board as it stands
   function botOrders(st, pid) {
     if (!waitingFor(st).includes(pid)) return null;
+    const brand = botRand(st, pid);
     const lead = leaderRow(st);
     let drone;
     const dts = droneTargets(st, pid);
@@ -370,7 +382,7 @@
         s += isRoad(st, o.row, o.col) ? 2 : 0;
         s -= Math.abs(o.col - 3) * 0.3;
         // save big dice for when they're needed: a small die on a safe rig is fine early in the round
-        s += (rand(st) - 0.5) * 0.01;
+        s += (brand() - 0.5) * 0.01;
         if (s > bestS) { bestS = s; best = { t: 'order', car: car.id, die: i, row: o.row, col: o.col, bonus: o.bonus }; }
       }
     }

@@ -62,8 +62,9 @@
   }
   // words for what a set of hits does (hits from SS.targetsAt)
   function hitWords(v, pid, u, hits) {
-    return hits.map(h => {
-      if (h.kind === 'hq') { const E = v.players[h.pid]; return E.hq.hp <= 1 ? `knocks out ${nameOf(v, h.pid)}'s HQ` : `hits ${nameOf(v, h.pid)}'s HQ (${E.hq.hp} → ${E.hq.hp - 1} shields)`; }
+    // a fleet already named in this line is "their" the second time (keeps the line short)
+    return hits.map((h, i) => {
+      if (h.kind === 'hq') { const E = v.players[h.pid], named = hits.slice(0, i).some(x => x.kind !== 'hq' && v.units[x.unit].owner === h.pid), who = named ? 'their' : `${nameOf(v, h.pid)}'s`; return E.hq.hp <= 1 ? `knocks out ${who} HQ` : `hits ${who} HQ (${E.hq.hp} → ${E.hq.hp - 1} shields)`; }
       const t = v.units[h.unit]; return `${h.kind === 'ram' ? 'rams' : VERBS[u.type]} ${whose(v, pid, t.owner)} ${NAME[t.type]}`;
     }).join(' and ');
   }

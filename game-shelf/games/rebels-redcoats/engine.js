@@ -41,6 +41,10 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   function rand(st) { let t = (st.seed = (st.seed + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const d6 = st => 1 + Math.floor(rand(st) * 6);
+  // the bots' own random stream: made once from the seed at the start, never drawn by the dice, so a bot's choice doesn't
+  // depend on the dice still to come (no peeking) and a bot never changes the state. Old saves without it use 0.
+  const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; };
+  const botSeed = st => st.botSeed | 0;
   const T = id => MAP.byId[id];
   const count = u => KINDS.reduce((s, k) => s + (u[k] || 0), 0);
   const other = s => 1 - s;
@@ -50,7 +54,7 @@
     const st = { v: 0, seed: (opts.seed != null ? opts.seed : Math.random() * 2 ** 31) | 0, phase: 'play', turn: 0, round: 1, moves: MOVES, quiet: 0,
       players: [], armies: [], ctrl: TW.map(() => -1), deck: [], french: { joined: false, arrive: null, fleet: 'ch' }, captured: [], log: [], fx: { seq: 0 }, fxq: [], winner: null, reason: '',
       opts: Object.assign({ rounds: ROUNDS }, opts.options || {}) };
-    st.gid = st.seed;
+    st.gid = st.seed; st.botSeed = fmix(st.seed ^ 0x9E3779B9);
     (opts.players || []).slice(0, 2).forEach((p, i) => st.players.push({ id: i, name: String(p.name || SIDES[i]).slice(0, 20), cid: p.cid || null, bot: !!p.bot, persona: p.bot && PERSONAS[p.persona] ? p.persona : null }));
     if (st.players.length !== 2) throw new Error('Two sides needed.');
     const bag = PERSONA_KEYS.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rand(st) * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
@@ -335,7 +339,7 @@
   function botAction(st, side) {
     if (st.phase !== 'play' || st.turn !== side) return null;
     const per = PERSONAS[st.players[side].persona] || PERSONAS.steady;
-    const rs = { seed: (st.seed ^ (st.v * 2654435761)) | 0 }, rnd = () => rand(rs);
+    const rs = { seed: (botSeed(st) ^ (st.v * 2654435761)) | 0 }, rnd = () => rand(rs);
     // first, gather troops: armies pick up garrisons where they stand (leaving one man in forts and key cities)
     for (const a of st.armies) {
       if (!a.alive || a.side !== side || !a.gen || a.moved) continue;

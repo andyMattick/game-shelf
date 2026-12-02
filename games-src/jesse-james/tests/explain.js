@@ -208,7 +208,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 
 // ---- the resource flows: replaying each move's flows on the counters gives the next state exactly ----
 { let moves = 0, flows = 0, robs = 0, bad = [];
-  for (const seed of [41, 42, 43, 44, 45, 46]) { let st = G(2 + (seed % 4), seed, seed % 2 ? 'l' : 'j'), k = 0;
+  for (const seed of [41, 42, 43, 44, 45, 46, 47, 48]) { let st = G(2 + (seed % 4), seed, seed % 2 ? 'l' : 'j'), k = 0;
     while (st.phase === 'play' && k++ < 400) {
       const C = { tk: st.pieces.map(p => Object.assign({}, p.tickets)), loot: st.loot }, seq = st.fx.seq, n = step(st), v = VJ(n);
       for (const e of n.fx.ev.filter(x => x.seq > seq)) {

@@ -55,6 +55,10 @@
   const homeCells = (f, pid) => { const out = []; for (let i = 0; i < f.W * f.H; i++) if (isHome(f, pid, i)) out.push(i); return out; };
 
   const clone = o => JSON.parse(JSON.stringify(o));
+  // the bots' own random stream: made once from the seed at the start, never drawn by the game, so a bot's choice doesn't
+  // depend on the game's generator (no peeking) and a bot never changes the state. Old saves without it use 0.
+  const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; };
+  const botSeed = st => st.botSeed | 0;
   function rand(st) { let t = (st.seed = (st.seed + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const armyOf = st => (st.opts.quick ? QUICK : st.players.length === 4 ? ARMY4 : ARMY2);
   const armySize = st => Object.values(armyOf(st)).reduce((a, b) => a + b, 0);
@@ -72,7 +76,7 @@
     const f = FIELDS[list.length];
     const st = { v: 0, seed: (opts.seed != null ? opts.seed : Math.random() * 2 ** 31) | 0, phase: 'setup', turn: 0, ply: 0, opts: o,
       players: [], ready: list.map(() => false), board: new Array(f.W * f.H).fill(-1), pieces: [], last: list.map(() => null), log: [], fx: { seq: 0 }, fxq: [], winner: null, winners: [], reason: '' };
-    st.gid = st.seed;
+    st.gid = st.seed; st.botSeed = fmix(st.seed ^ 0x9E3779B9);
     list.forEach((p, i) => st.players.push({ id: i, name: String(p.name || 'Player ' + (i + 1)).slice(0, 20), cid: p.cid || null, bot: !!p.bot, persona: p.bot && PERSONAS[p.persona] ? p.persona : null, out: false, kills: 0 }));
     // bots without a set personality get a random one each, all different while they last
     const bag = PERSONA_KEYS.filter(k => !st.players.some(p => p.persona === k));
@@ -333,7 +337,7 @@
       if (real.ready[pid] || real.players[pid].out) return null;
       const per = real.players[pid].persona;
       const style = per === 'turtle' ? 'fortress' : per === 'hunter' ? 'blitz' : per === 'trickster' ? 'trick' : 'balanced';
-      const rs = { seed: (real.seed ^ (pid * 7919 + 13)) | 0 };
+      const rs = { seed: (botSeed(real) ^ (pid * 7919 + 13)) | 0 };
       return { t: 'setup', cells: makeSetup(real, pid, style, null, () => rand(rs)) };
     }
     if (real.phase !== 'play' || real.turn !== pid) return null;
@@ -346,7 +350,7 @@
     const myFlag = mine.find(p => p.r === FLAG);
     const foes = st.pieces.filter(p => p.alive && !allied(st, p.o, pid));
     const g = new Map(foes.map(x => [x.id, guess(st, x, lefts[x.o])]));
-    const rs = { seed: (st.seed ^ (st.ply * 2654435761) ^ pid) | 0 }, rnd = () => rand(rs);
+    const rs = { seed: (botSeed(st) ^ (st.ply * 2654435761) ^ pid) | 0 }, rnd = () => rand(rs);
     const lose = res => res === 'lose' || res === 'fizzle';
     const urge = Math.min(1.5, st.ply / (st.players.length === 4 ? 500 : 300)), last = st.last[pid];
     const nearestFoe = q => { let m = 99; for (const e of foes) { const d = mdist(f, q, e.pos); if (d < m) m = d; } return m; };

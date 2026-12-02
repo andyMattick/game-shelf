@@ -5,15 +5,16 @@
 // The scripted gates of the prototype pipeline (README.md). They cost no tokens: plain Node, no packages, no browser,
 // a few seconds a game. Each check prints PASS, WARN or FAIL with the reasons; the exit code is 1 if any check FAILs.
 //   unity    the engine loads in a bare JS context (no window/document/require), the standard API exists, the state is
-//            plain JSON, a replay of the action log is exact, a mid-game JSON save continues exactly      (FAIL gate)
+//            plain JSON with no locale-formatted text, newGame(seed) is the same twice, a replay of the action log is
+//            exact, a mid-game JSON save continues exactly, the bots don't change the state or read the dice (FAIL gate)
 //   kit      save.js loaded, Continue card, pause sheet, GameSave.whoMoves, no secret key anywhere       (FAIL gate)
 //   explain  guided tour, How to play, 💡 advice line, hover intents, checklists for blocked actions    (WARN only)
 //   pacing   bots are watchable: a Fast bots setting, a Skip, a pacing test                              (WARN only)
-//   tests    tests/sim.js, a no-peek test (games with hidden information), a smoke test, a save test     (FAIL gate)
+//   tests    tests/sim.js, a real bot no-peek test (games with hidden information), a smoke test, a save test (FAIL gate)
 // Every check has self-tests in checks/selftest/ (node pipeline/checks/selftest/run.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { findApi, loadList, bareEngine, jsonProblems, canon, firstDiff, playBots, replay, listFiles, read, grepFiles, scriptsOf } from './lib.mjs';
+import { findApi, loadList, bareEngine as bareEngine0, jsonProblems, localeProblems, RNG_FIELDS, canon, firstDiff, playBots, replay, listFiles, read, grepFiles, scriptsOf } from './lib.mjs';
 
 const PASS = 'PASS', WARN = 'WARN', FAIL = 'FAIL';
 // Engine code a JS interpreter inside Unity (Jint) can't run, or runs differently from a browser.
@@ -25,6 +26,31 @@ export const PORTABILITY = [
   [/\bstructuredClone\(|\bsetTimeout\(|\bsetInterval\(|\brequestAnimationFrame\(|\bfetch\(|\blocalStorage\b/g, 'browser-only calls']
 ];
 const worst = rs => (rs.includes(FAIL) ? FAIL : rs.includes(WARN) ? WARN : PASS);
+// every engine the unity check loads tags locale-formatted text, so it can see whether any reaches the state
+const bareEngine = (dir, file) => bareEngine0(dir, file, { markLocale: true });
+
+// Does the bot's choice depend on the game's own generator (the dice still to come)? Replays the log and, at up to
+// `probes` evenly spaced states, asks the bot again with the generator fields scrambled. A bot that reads them, even
+// for a tie-break, peeks at the future rolls (and one that draws from them changes the state). Returns the first
+// difference as text, or null; also how many states were probed.
+export function botReadsDice(ctx, init, log, { probes = 40, maxMs = 15000 } = {}) {
+  const A = ctx.GAME_API, t0 = Date.now(), every = Math.max(1, Math.floor(log.length / probes));
+  let st = JSON.parse(init), n = 0;
+  for (let i = 0; i < log.length && Date.now() - t0 < maxMs; i++) {
+    if (i % every === 0) {
+      const keys = RNG_FIELDS.filter(k => typeof st[k] === 'number');
+      if (!keys.length) return { diff: null, n };
+      const pid = A.actor(st), a = canon(A.botAction(JSON.parse(JSON.stringify(st)), pid));
+      for (const salt of [0x5bd1e995, 0x2545f491]) {
+        const s2 = JSON.parse(JSON.stringify(st)); for (const k of keys) s2[k] = (s2[k] ^ salt ^ Math.imul(i + 1, 7919)) | 0;
+        const b = canon(A.botAction(s2, pid)); n++;
+        if (a !== b) return { diff: `action ${i}, seat ${pid}: ${a.slice(0, 70)} vs ${b.slice(0, 70)} with st.${keys.join('/st.')} changed`, n };
+      }
+    }
+    st = A.apply(st, log[i].p, JSON.parse(JSON.stringify(log[i].a)));
+  }
+  return { diff: null, n };
+}
 
 // ---------- a. Unity-ready ----------
 export function checkUnity(dir, { quick = false } = {}) {
@@ -51,23 +77,25 @@ export function checkUnity(dir, { quick = false } = {}) {
   const seeds = quick ? [11] : [11, 2027];
   for (const seed of seeds) {
     let a;
-    const probs = [], soft = [];
+    const probs = [], soft = [], loc = [];
     const callsBefore = { ...ctx.__calls };
     try {
-      a = playBots(ctx, seed, { maxSteps: quick ? 600 : 2500, maxMs: quick ? 8000 : 20000, sampleEvery: 25, pureEvery: 7, onSample: s => { if (probs.length < 3) probs.push(...jsonProblems(s, 3)); if (soft.length < 3) soft.push(...jsonProblems(s, 3, true)); } });
+      a = playBots(ctx, seed, { maxSteps: quick ? 600 : 2500, maxMs: quick ? 8000 : 20000, sampleEvery: 25, pureEvery: 7, onSample: s => { if (probs.length < 3) probs.push(...jsonProblems(s, 3)); if (soft.length < 3) soft.push(...jsonProblems(s, 3, true)); if (loc.length < 3) loc.push(...localeProblems(s, 3)); } });
     } catch (e) { add(FAIL, `seed ${seed}: an all-bot game threw: ${e.message}`); continue; }
     probs.push(...jsonProblems(JSON.parse(a.init), 3), ...jsonProblems(a.st, 3));
     soft.push(...jsonProblems(a.st, 3, true));
+    loc.push(...localeProblems(JSON.parse(a.init), 3), ...localeProblems(a.st, 3));
     const label = `seed ${seed} (${a.steps} actions${a.over ? ', game over' : ', capped'})`;
     if (probs.length) add(FAIL, `${label}: state is not plain JSON: ${[...new Set(probs)].slice(0, 3).join('; ')}`);
     else add(PASS, `${label}: state is plain JSON throughout (${Math.round(JSON.stringify(a.st).length / 1024)} KB at the end)`);
+    if (loc.length) add(FAIL, `${label}: locale-formatted text in the state (toLocaleString differs by machine, so replays and saves differ): ${[...new Set(loc)].slice(0, 3).join('; ')}. Keep plain numbers in the state and format them on screen`);
     if (!probs.length && soft.length) add(WARN, `${label}: fields set to undefined (dropped by JSON; fine for the rules, tidy for a C# port): ${[...new Set(soft.map(x => x.replace(/\[\d+\]/g, '[]')))].slice(0, 3).join('; ')}`);
     const dRandom = ctx.__calls.random - callsBefore.random, dNow = ctx.__calls.now - callsBefore.now;
     // newGame must be a pure function of the seed (otherwise a golden replay needs the stored initial state)
     try {
       const c2 = bareEngine(dir, api.file), i2 = JSON.stringify(c2.GAME_API.newGame(seed));
       const d = firstDiff(JSON.parse(a.init), JSON.parse(i2));
-      if (d) add(WARN, `seed ${seed}: newGame(seed) is not the same twice (${d}); replays must start from the saved initial state`);
+      if (d) add(FAIL, `seed ${seed}: newGame(seed) is not the same twice (${d}): game ids and everything else in newGame must come from the seed (no Date.now or Math.random)`);
     } catch (e) { add(FAIL, `seed ${seed}: newGame threw in a fresh context: ${e.message}`); }
     // the action log replays exactly, in a fresh context
     try {
@@ -87,6 +115,12 @@ export function checkUnity(dir, { quick = false } = {}) {
       const i = a.log.findIndex((x, k) => canon(x) !== canon(b.log[k]));
       if (i >= 0) add(WARN, `seed ${seed}: the bots chose differently on a second run (first at action ${i})`); else add(PASS, `seed ${seed}: bots are deterministic`);
     } catch (e) { add(WARN, `seed ${seed}: second bot run threw: ${e.message}`); }
+    // the bots never read the game's own generator (the dice still to come), not even for a tie-break
+    try {
+      const c7 = bareEngine(dir, api.file), r = botReadsDice(c7, a.init, a.log, { probes: quick ? 15 : 40 });
+      if (r.diff) add(FAIL, `seed ${seed}: the bot's choice depends on the dice still to come (${r.diff}): a bot must not read the game's generator, even for a tie-break; give it its own stream (a hash of what its seat sees, or a separate bot seed)`);
+      else if (r.n) add(PASS, `seed ${seed}: bots don't read the dice to come (${r.n} probes with st.${RNG_FIELDS.join('/')} scrambled)`);
+    } catch (e) { add(WARN, `seed ${seed}: the dice-peek probe threw: ${e.message}`); }
     if (dRandom || dNow) add(WARN, `seed ${seed}: the rules (newGame or apply) called ${dRandom ? `Math.random ×${dRandom}` : ''}${dRandom && dNow ? ' and ' : ''}${dNow ? `Date.now ×${dNow}` : ''} (use the seeded generator in the state)`);
   }
   return { status: worst(st8), notes };
@@ -167,6 +201,28 @@ export function checkPacing(dir) {
 }
 
 // ---------- d. Tests present ----------
+// Is this test file a real no-peek test of the bots? The word "peek" alone isn't one (a comment, a CSS ".peek" class,
+// or a test that only checks the advice line on a shuffled state). It counts when its code (comments stripped):
+//   - calls a bot on a shuffled or changed copy of the state: bot(shuffleHidden(st…)…), or s2 = shuffle…(…) / scramble…
+//     / a clone that is then given to a bot: botAction(s2, …);
+//   - or is named for it (nopeek.js, peek.js…) and calls a bot;
+//   - or counts the peeks it finds (peeks++, peek.gang++: device tests that check what each screen holds).
+const BOT_CALL = String.raw`\b(?:bot[A-Z]\w*|botAct\w*|\w*Bot|botOrders|botMove)\s*\(`;
+export function noPeekKind(file, src) {
+  const t = uncomment(src);
+  if (!new RegExp(BOT_CALL).test(t) && !/\bpeek(?:s|ed|Bad)?\s*(?:\+\+|\+=)|\bpeek\.\w+\s*(?:\+\+|\+=)/i.test(t)) return null;
+  const changed = new Set();
+  for (const m of t.matchAll(/\b(\w+)\s*=\s*(?:\w+\.)?(?:shuffle\w*|scramble\w*|hide\w*|clone|deepClone)\s*\(/g)) changed.add(m[1]);
+  for (const m of t.matchAll(/\b(\w+)\s*=\s*JSON\.parse\(\s*(?:JSON\.stringify|J)\(/g)) changed.add(m[1]);
+  if (new RegExp(BOT_CALL + String.raw`\s*(?:\w+\.)?(?:shuffle\w*|scramble\w*)\s*\(`).test(t)) return 'a bot on a shuffled state';
+  // a changed copy given to a bot, and the bot's two answers compared (on that line or the next), in a file about peeking
+  const lines = t.split('\n'), cmp = /(?:JSON\.stringify|\bJ|\bcanon)\([^\n]*\)\s*[!=]==?\s*(?:JSON\.stringify|\bJ|\bcanon)\(/;
+  const onCopy = v => new RegExp(BOT_CALL + String.raw`\s*(?:\w+\.)?(?:\w+\()?\s*` + v + String.raw`\b`);
+  if (/peek/i.test(src) && lines.some((l, i) => [...changed].some(v => onCopy(v).test(l)) && (cmp.test(l) || cmp.test(lines[i + 1] || '')))) return 'a bot on a changed copy';
+  if (/peek/i.test(path.basename(file)) && new RegExp(BOT_CALL).test(t)) return 'a no-peek file that calls the bots';
+  if (/\bpeek(?:s|ed|Bad)?\s*(?:\+\+|\+=)|\bpeek\.\w+\s*(?:\+\+|\+=)/i.test(t)) return 'counts peeks';
+  return null;
+}
 export function checkTests(dir) {
   const notes = [], rs = [], T = f => fs.existsSync(path.join(dir, 'tests', f));
   const add = (s, m) => { rs.push(s); notes.push(`${s === PASS ? '✓' : s === WARN ? '!' : '✗'} ${m}`); };
@@ -175,9 +231,11 @@ export function checkTests(dir) {
   add(T('sim.js') ? PASS : FAIL, T('sim.js') ? 'tests/sim.js (all-bot games)' : 'no tests/sim.js (GAME-CONTRACT rule 7: 1,000 all-bot games)');
   const api = findApi(dir); let hidden = true;
   if (api) { const m = /hidden\s*:\s*(true|false)/.exec(read(path.dirname(api.file), path.basename(api.file))); if (m) hidden = m[1] === 'true'; }
-  const peekFiles = tests.filter(f => /peek/i.test(f) || /peek/i.test(tread(f)));
+  const peekFiles = tests.map(f => [f, noPeekKind(f, tread(f))]).filter(x => x[1]);
+  const wordOnly = tests.filter(f => /peek/i.test(tread(f)) && !peekFiles.some(x => x[0] === f));
   if (!hidden) add(PASS, 'no-peek test not needed (no hidden information, says api.js)');
-  else add(peekFiles.length ? PASS : FAIL, peekFiles.length ? `no-peek test: ${peekFiles.join(', ')}` : 'hidden information but no no-peek test (bots must never peek)');
+  else if (peekFiles.length) add(PASS, `no-peek test: ${peekFiles.map(([f, k]) => `${f} (${k})`).join(', ')}`);
+  else add(FAIL, `hidden information but no no-peek test of the bots (bots must never peek: shuffle what a seat can't see and check its bot's move doesn't change, like tests/nopeek.js)${wordOnly.length ? `; ${wordOnly.slice(0, 3).join(', ')} only mention peeking` : ''}`);
   const browser = tests.filter(f => /chromium|playwright|helpers\.js|_util|H\.launch/.test(tread(f)));
   if (T('smoke.js')) add(PASS, 'tests/smoke.js');
   else add(browser.length ? WARN : FAIL, browser.length ? `no tests/smoke.js (browser tests exist: ${browser.slice(0, 4).join(', ')}${browser.length > 4 ? '…' : ''})` : 'no browser test at all');

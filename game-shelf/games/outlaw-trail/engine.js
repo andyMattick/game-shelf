@@ -133,10 +133,13 @@
     st.map = genMap(st); st.at = st.map.nodes[0].id; st.map.nodes[0].visited = true;
     reveal(st);
     st.marshal.says = `${st.marshal.name} has your names. ${pr(st.marshal, 'He', 'She')}'s starting from Kansas City.`;
-    log(st, `${st.gangName} ride out. Get to the Mexico border with $${GOAL.toLocaleString()}.`);
+    log(st, `${st.gangName} ride out. Get to the Mexico border with ${cashTok(GOAL)}.`);
     return st;
   }
   function spend(st, k, n) { const S = st.stats.spent = st.stats.spent || {}; S[k] = (S[k] || 0) + n; }
+  // money in text the state keeps: a token with the plain number ({$1400}); the UI formats it (render.js esc), so the
+  // state is the same on every machine (no locale formatting in the rules)
+  const cashTok = n => '{$' + Math.round(n) + '}';
   function log(st, t) { st.log.push({ t, j: st.jumps }); if (st.log.length > 80) st.log.shift(); }
 
   // ---------- the territory map ----------
@@ -321,10 +324,10 @@
   function quitEvent(st) {
     const o = st.crew.find(x => x.id === st.event.who) || st.crew[0], cut = quitCut(o), keep = keepCost(o), first = o.name.split(' ')[0];
     return { id: 'quit', title: `${first} wants out`, who: o.id,
-      text: `${fullNameOf(o)} has made ${'$' + cut.toLocaleString()} riding with you. "That's a ranch in Montana. I'm done." ${pr(o, 'He', 'She')} wants ${pr(o, 'his', 'her')} share, out of the stash.`,
+      text: `${fullNameOf(o)} has made ${cashTok(cut)} riding with you. "That's a ranch in Montana. I'm done." ${pr(o, 'He', 'She')} wants ${pr(o, 'his', 'her')} share, out of the stash.`,
       choices: [
-        { label: `Let ${first} go with ${'$' + cut.toLocaleString()}`, win: { text: `${first} shakes every hand, takes the money and rides north.`, fx: { quit: 1 } } },
-        { label: `Pay ${first} a bonus to stay (${'$' + keep.toLocaleString()})`, need: 'cash:' + keep, win: { text: `"One more job. Maybe two." ${first} pockets the money.`, fx: { keep: keep } } },
+        { label: `Let ${first} go with ${cashTok(cut)}`, win: { text: `${first} shakes every hand, takes the money and rides north.`, fx: { quit: 1 } } },
+        { label: `Pay ${first} a bonus to stay (${cashTok(keep)})`, need: 'cash:' + keep, win: { text: `"One more job. Maybe two." ${first} pockets the money.`, fx: { keep: keep } } },
         { label: `Talk ${first} round (Smooth Talker)`, need: 'talker', chance: 0.7, boost: {}, win: { text: `By the bottom of the bottle ${first} is planning the next job.`, fx: { keep: 0 } }, lose: { text: `${first} isn't having it, takes the share and goes.`, fx: { quit: 1 } } }
       ] };
   }
@@ -341,7 +344,7 @@
       text: `${fullNameOf(o)} hasn't seen a dollar in ${o.unpaid} ${o.unpaid > 1 ? 'jobs' : 'job'}. "I didn't ride all this way to watch you lot count money I never see. I'm leaving." ${pr(o, 'His', 'Her')} gear would stay in the stash.`,
       choices: [
         { label: `Let ${first} go`, win: { text: `${first} saddles up and rides off without a word.`, fx: { leave: 1 } } },
-        { label: `Pay ${first} a stipend to stay (${'$' + pay.toLocaleString()})`, need: 'cash:' + pay, win: { text: `${first} counts it twice and stays.`, fx: { stipend: pay } } },
+        { label: `Pay ${first} a stipend to stay (${cashTok(pay)})`, need: 'cash:' + pay, win: { text: `${first} counts it twice and stays.`, fx: { stipend: pay } } },
         { label: `Talk ${first} round (Smooth Talker)`, need: 'talker', chance: 0.7, win: { text: `"The next one's a big one, ${first}. You'll see." It works, for now.`, fx: { calm: 1 } }, lose: { text: `${first} isn't buying it, and rides off.`, fx: { leave: 1 } } }
       ] };
   }
@@ -375,8 +378,8 @@
       for (let i = 0; i < n; i++) { const g = mkGear(k), o = alive(st).find(x => x.gear.length < slots(x)); if (o) { o.gear.push(g); said.push(`${o.name} takes the ${C.GEAR[k].name.toLowerCase()}.`); } else { st.stash.push(g); said.push(`The ${C.GEAR[k].name.toLowerCase()} goes in the stash.`); } }
       for (let i = 0; i < -n; i++) { const o = alive(st).find(x => gearN(x, k)); if (o) useGear(o, k); else { const s = st.stash.find(g => g.k === k); if (s) { if (s.n != null && s.n > 1) s.n--; else st.stash.splice(st.stash.indexOf(s), 1); } } }
     }
-    if (fx.quit && st.event) { const o = st.crew.find(x => x.id === st.event.who); if (o) { let cut = quitCut(o); const fromLoot = Math.min(st.pendingLoot || 0, cut); st.pendingLoot = (st.pendingLoot || 0) - fromLoot; cut -= fromLoot; st.cash = Math.max(0, st.cash - cut); spend(st, 'quits', quitCut(o)); o.status = 'retired'; st.stats.retired = (st.stats.retired || []).concat(o.name); st.stash.push(...o.gear); o.gear = []; said.push(`${o.name} leaves the gang with ${'$' + quitCut(o).toLocaleString()}. ${pr(o, 'His', 'Her')} gear stays in the stash.`); log(st, `${o.name} retired with ${'$' + quitCut(o).toLocaleString()}.`); } }
-    if (fx.keep != null && st.event) { const o = st.crew.find(x => x.id === st.event.who); if (o) { st.cash = Math.max(0, st.cash - fx.keep); spend(st, 'quits', fx.keep); o.retire = Math.round((o.earned + (fx.keep ? 1400 : 1000)) / 50) * 50; said.push(`${o.name} stays (wants out again at ${'$' + o.retire.toLocaleString()}).`); } }
+    if (fx.quit && st.event) { const o = st.crew.find(x => x.id === st.event.who); if (o) { let cut = quitCut(o); const fromLoot = Math.min(st.pendingLoot || 0, cut); st.pendingLoot = (st.pendingLoot || 0) - fromLoot; cut -= fromLoot; st.cash = Math.max(0, st.cash - cut); spend(st, 'quits', quitCut(o)); o.status = 'retired'; st.stats.retired = (st.stats.retired || []).concat(o.name); st.stash.push(...o.gear); o.gear = []; said.push(`${o.name} leaves the gang with ${cashTok(quitCut(o))}. ${pr(o, 'His', 'Her')} gear stays in the stash.`); log(st, `${o.name} retired with ${cashTok(quitCut(o))}.`); } }
+    if (fx.keep != null && st.event) { const o = st.crew.find(x => x.id === st.event.who); if (o) { st.cash = Math.max(0, st.cash - fx.keep); spend(st, 'quits', fx.keep); o.retire = Math.round((o.earned + (fx.keep ? 1400 : 1000)) / 50) * 50; said.push(`${o.name} stays (wants out again at ${cashTok(o.retire)}).`); } }
     if ((fx.leave || fx.stipend || fx.calm) && st.event) { const o = st.crew.find(x => x.id === st.event.who); if (o) {
       if (fx.leave) { o.status = 'left'; st.stats.unpaidLeft = (st.stats.unpaidLeft || []).concat(o.name); st.stash.push(...o.gear); o.gear = []; said.push(`${o.name} leaves the gang. ${pr(o, 'His', 'Her')} gear stays in the stash.`); log(st, `${o.name} left: never paid.`); }
       if (fx.stipend) { st.cash = Math.max(0, st.cash - fx.stipend); spend(st, 'stipends', fx.stipend); o.unpaid = 0; said.push(`${o.name} stays.`); }

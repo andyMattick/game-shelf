@@ -74,6 +74,10 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   function rand(st) { let t = (st.seed = (st.seed + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const d6 = st => 1 + Math.floor(rand(st) * 6);
+  // the bots' own random stream: made once from the seed at the start, never drawn by the dice, so a bot's choice doesn't
+  // depend on the dice still to come (no peeking) and a bot never changes the state. Old saves without it use 0.
+  const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; };
+  const botSeed = st => st.botSeed | 0;
   const ter = (st, i) => TER[st.map[i]] || TER['.'];
   const unitAt = (st, i) => st.units.find(u => u.alive && u.at === i) || null;
   const other = s => 1 - s;
@@ -86,7 +90,7 @@
     const st = { v: 0, seed: (opts.seed != null ? opts.seed : Math.random() * 2 ** 31) | 0, phase: 'play', battle: sc.id, bi: SCN.indexOf(sc),
       map: sc.map.join(''), round: 1, rounds: sc.rounds, turn: sc.first, first: sc.first, orders: 0, players: [], units: [], vp: [0, 0], keys: {}, ctrl: {},
       exits: [0, 0], log: [], fx: { seq: 0 }, fxq: [], winner: null, reason: '', campaign: opts.campaign ? clone(opts.campaign) : null, bonus: [[], []] };
-    st.gid = st.seed;
+    st.gid = st.seed; st.botSeed = fmix(st.seed ^ 0x9E3779B9);
     const list = (opts.players || []).slice(0, 2);
     if (list.length !== 2) throw new Error('Two sides needed.');
     list.forEach((p, i) => st.players.push({ id: i, name: String(p.name || SIDES[i]).slice(0, 20), cid: p.cid || null, bot: !!p.bot, persona: p.bot && PERSONAS[p.persona] ? p.persona : null }));
@@ -360,7 +364,7 @@
     if (st.phase !== 'play' || st.turn !== side) return null;
     const per = PERSONAS[st.players[side].persona] || PERSONAS.steady;
     const sc = scen(st), foes = st.units.filter(u => u.alive && u.side !== side);
-    const rs = { seed: (st.seed ^ (st.v * 2654435761)) | 0 }, rnd = () => rand(rs);
+    const rs = { seed: (botSeed(st) ^ (st.v * 2654435761)) | 0 }, rnd = () => rand(rs);
     // squares that matter to me: objectives I score or must deny, and exits
     const targets = [];
     sc.obj.forEach((o, k) => {

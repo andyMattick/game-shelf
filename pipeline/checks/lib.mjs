@@ -28,12 +28,22 @@ export function loadList(apiFile) {
   return m ? m[1].trim().split(/\s+/) : [];
 }
 
+// The mark that locale-formatted text carries when a context is made with { markLocale: true } (an invisible separator,
+// U+2063): text from toLocaleString & co. ends with it, so a check can find locale text that reached the state.
+export const LOCALE_MARK = '⁣';
+
 // A fresh bare context with the game's pure files and its api.js loaded. Throws with the file name on failure.
-export function bareEngine(gameDir, apiFile) {
+// markLocale: tag the output of toLocaleString / toLocaleDateString / toLocaleTimeString with LOCALE_MARK (only for
+// the checks: never for golden exports, whose states must stay as the game makes them).
+export function bareEngine(gameDir, apiFile, { markLocale = false } = {}) {
   const ctx = vm.createContext({ console: { log() {}, warn() {}, error() {}, info() {}, debug() {} } });
   // count the calls that make a game non-replayable when they reach the rules
-  vm.runInContext(`(function(){ const r = Math.random, d = Date.now; globalThis.__calls = { random: 0, now: 0 };
+  vm.runInContext(`(function(){ const r = Math.random, d = Date.now; globalThis.__calls = { random: 0, now: 0, locale: 0 };
     Math.random = function(){ __calls.random++; return r(); }; Date.now = function(){ __calls.now++; return d(); }; })();`, ctx);
+  if (markLocale) vm.runInContext(`(function(){ const M = ${JSON.stringify(LOCALE_MARK)};
+    const wrap = (P, k) => { const f = P[k]; if (typeof f === 'function') P[k] = function(){ __calls.locale++; return f.apply(this, arguments) + M; }; };
+    wrap(Number.prototype, 'toLocaleString'); wrap(Array.prototype, 'toLocaleString');
+    for (const k of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) wrap(Date.prototype, k); })();`, ctx);
   for (const f of loadList(apiFile)) {
     const p = path.join(gameDir, f);
     if (!fs.existsSync(p)) throw new Error(`${f}: file not found`);
@@ -70,6 +80,21 @@ export function jsonProblems(v, max = 5, soft = false) {
   })(v, '$');
   return out;
 }
+
+// Strings in a state that carry LOCALE_MARK (text made by toLocaleString in a markLocale context). Up to max, "path: text".
+export function localeProblems(v, max = 3) {
+  const out = [];
+  (function walk(x, p) {
+    if (out.length >= max || x == null) return;
+    if (typeof x === 'string') { if (x.includes(LOCALE_MARK)) out.push(`${p}: ${JSON.stringify(x.replace(/⁣/g, '').slice(0, 60))}`); return; }
+    if (typeof x !== 'object') return;
+    if (Array.isArray(x)) x.forEach((y, i) => walk(y, `${p}[${i}]`)); else for (const k of Object.keys(x)) walk(x[k], `${p}.${k}`);
+  })(v, '$');
+  return out;
+}
+
+// The fields of a state that hold the game's own random generator (the dice still to come). A bot must not read them.
+export const RNG_FIELDS = ['seed', 'rng', 'rs'];
 
 // JSON with sorted keys, so two states compare equal whatever order their keys were added in.
 export function canon(v) {

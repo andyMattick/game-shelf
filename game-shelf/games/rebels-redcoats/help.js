@@ -39,7 +39,7 @@
   // rolls to come) and the order of the skirmish deck.
   function view(st, side) {
     const v = clone(st);
-    v.seed = 0; v.deck = [];
+    v.seed = 0; v.botSeed = 0; v.deck = [];
     if (v.phase !== 'over') for (const p of v.players) if (p.id !== side || p.bot) p.persona = null;
     v.viewer = side;
     return v;

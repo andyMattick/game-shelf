@@ -31,6 +31,10 @@
 
   // ---------- rng ----------
   function rand(st) { st.seed = (st.seed + 0x6D2B79F5) | 0; let t = st.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  // the bots' own random stream: made once from the seed at the start, never drawn by the dice, so a bot's choice doesn't
+  // depend on the dice still to come (no peeking) and a bot never changes the state. Old saves without it use 0.
+  const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; };
+  const botSeed = st => st.botSeed | 0;
   const rint = (st, n) => Math.floor(rand(st) * n);
 
   // ---------- map ----------
@@ -50,6 +54,7 @@
     const seed = (opts.seed != null ? opts.seed : Math.random() * 2 ** 31) | 0;
     const st = { v: 0, seed, phase: 'play', round: 1, turn: 0, orders: ORDERS, w: 7, h: H, map: null, players: [], units: [], log: [], fx: { seq: 0 }, winner: null, scores: null };
     st.gid = seed; // fixed game id: the seed itself changes with every random roll
+    st.botSeed = fmix(seed ^ 0x9E3779B9); // the bots' own noise: never drawn by the dice (see botSeed)
     const list = (opts.players || []).slice(0, 4);
     if (list.length < 2) throw new Error('Need at least 2 fleets.');
     st.w = list.length > 2 ? 9 : 7;
@@ -280,7 +285,7 @@
     };
     // threats to my HQ: enemy choppers/hovercraft near it
     const myThreat = enemies.filter(e => (e.type === 'heli' || e.type === 'hover') && Math.max(Math.abs(e.x - me.hq.x), Math.abs(e.y - me.hq.y)) <= 3);
-    const jitter = () => rand({ seed: (st.seed ^ (st.v * 131) ^ (pid * 7)) | 0 }) * 0.2;
+    const jitter = () => rand({ seed: (botSeed(st) ^ (st.v * 131) ^ (pid * 7)) | 0 }) * 0.2;
     let best = null, bs = -1e9, k = 0;
     for (const a of A) {
       if (a.t === 'end') continue;
@@ -297,7 +302,7 @@
       if (a.t === 'move') { s += (goal(u, u.x, u.y) - goal(u, x, y)) * 0.45; }
       // keep a guard near home if attackers come
       if (myThreat.length && u.type === HUNTER[myThreat[0].type]) s += (dist(u, u.x, u.y, myThreat[0].x, myThreat[0].y) - dist(u, x, y, myThreat[0].x, myThreat[0].y)) * 0.6;
-      s += ((k++ * 2654435761 + st.v * 97 + st.seed) % 1000) / 1000 * 0.15 + jitter() * 0;
+      s += ((k++ * 2654435761 + st.v * 97 + botSeed(st)) % 1000) / 1000 * 0.15 + jitter() * 0;
       if (s > bs) { bs = s; best = a; }
     }
     if (!best || bs < -2) return { t: 'end' };

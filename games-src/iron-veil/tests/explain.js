@@ -234,7 +234,7 @@ function game(g) {
       for (const e of st.fxq.filter(x => x.kind === 'battle' && x.seq > (before.fx.seq || 0))) {
         const pid = 0, f = H.flow(e, V(st, pid), pid); if (!f) { wrong++; continue; } fights++;
         const me0 = before.pieces.filter(p => p.alive && p.o === pid).length, me1 = st.pieces.filter(p => p.alive && p.o === pid).length;
-        if ((e.pid === pid || e.foe === pid) && e.res !== 'flag') { const foe = e.pid === pid ? e.foe : e.pid, f0 = before.pieces.filter(p => p.alive && p.o === foe).length, f1 = st.pieces.filter(p => p.alive && p.o === foe).length; if (st.phase === 'play' && (f.mine !== me1 || f.foe !== f1 || (f.n === 1 && f1 !== f0 - 1) || (f.n === -1 && me1 !== me0 - 1))) wrong++; }
+        if ((e.pid === pid || e.foe === pid) && e.res !== 'flag') { const foe = e.pid === pid ? e.foe : e.pid, f0 = before.pieces.filter(p => p.alive && p.o === foe).length, f1 = st.pieces.filter(p => p.alive && p.o === foe).length; if (st.phase === 'play' && (f.mine !== me1 || f.foe !== f1 || (f.n === 1 && f1 !== f0 - 1 && !st.players[foe].out) || (f.n === -1 && me1 !== me0 - 1 && !st.players[pid].out))) wrong++; } // a player knocked out (no piece left that can move) loses its whole army
       }
     }
   }

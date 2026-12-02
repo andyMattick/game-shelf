@@ -482,7 +482,7 @@
           const ok = o.kind === 'ride' ? (T(u.x) === tx && T(u.y) === ty) || !!path(sc, T(u.x), T(u.y), tx, ty, 3000) : (o.kind === 'talk' && u.k === 'talker') || !!besideTile(sc, u, tx, ty, 1);
           if (!ok) { sc.unreachable = sc.t; return; }
         }
-        u.busy = null; u.path = null; u.ord = { t: 'act', kind: o.kind, x: o.x, y: o.y, tid: o.tid }; any = true;
+        u.busy = null; u.path = null; u.ord = Object.assign({ t: 'act', kind: o.kind, x: o.x, y: o.y }, o.tid != null ? { tid: o.tid } : {}); any = true;
       } else if (o.t === 'shoot') { u.busy = null; u.ord = { t: 'shoot', tid: o.tid }; any = true; }
       else if (o.t === 'stop') { u.busy = null; u.ord = null; u.path = null; any = true; }
       else if (o.t === 'hold') { u.hold = !!o.on || !!u.never; any = true; }
@@ -584,7 +584,7 @@
       u.path = null;
       let need = actTime(st, u, o.kind);
       if (o.kind === 'crack') need = 1e9;
-      u.busy = { kind: o.kind, prog: 0, need, x: tx, y: ty, tid: o.tid };
+      u.busy = Object.assign({ kind: o.kind, prog: 0, need, x: tx, y: ty }, o.tid != null ? { tid: o.tid } : {});
       u.face = Math.atan2(ty + 0.5 - u.y, tx + 0.5 - u.x);
       if (o.kind === 'knock' && n && n.side === 'civ') n.path = null;
       return;

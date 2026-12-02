@@ -6,7 +6,8 @@
   const C = root.OTContent;
   const TS = 48; // pixels per tile at zoom 1
   const hash = (x, y) => { let h = x * 374761393 + y * 668265263; h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) >>> 0) / 4294967296; };
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // money tokens from the rules' text ({$1400}, a plain number) are formatted here, on screen only
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])).replace(/\{\$(-?\d+)\}/g, (m, n) => '$' + Number(n).toLocaleString());
 
   // ================= portraits =================
   function portrait(lk, opt) {

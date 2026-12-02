@@ -159,9 +159,10 @@
   const hiveHand = st => DIFF[st.opts.diff].hand + (st.hive.evo.includes('mind') ? 1 : 0);
   const quota = st => { const q = DIFF[st.opts.diff].quota; return q[Math.min(q.length - 1, st.hive.cat)]; };
   const pt = (s, r) => ({ s, r });
+  const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }; // plain JSON: no undefined fields in effect records
   function fx(st, kind, o) {
-    if (st._buf) { const f = Object.assign({ kind }, o || {}); st._buf.push(f); return f; }
-    st.fx.seq++; const f = Object.assign({ seq: st.fx.seq, kind }, o || {}); st.fxq.push(f); if (st.fxq.length > 260) st.fxq.splice(0, st.fxq.length - 260); return f;
+    if (st._buf) { const f = defined(Object.assign({ kind }, o || {})); st._buf.push(f); return f; }
+    st.fx.seq++; const f = defined(Object.assign({ seq: st.fx.seq, kind }, o || {})); st.fxq.push(f); if (st.fxq.length > 260) st.fxq.splice(0, st.fxq.length - 260); return f;
   }
   function log(st, t, big) { st.log.push({ t, big: !!big, at: st.v }); if (st.log.length > 120) st.log.shift(); }
   const mechName = (st, i) => MECHS[i].name;
@@ -177,8 +178,8 @@
   /* opts: { players: [{ name, side: 'def'|'hive', bot, cid, persona }], diff: 'easy'|'normal'|'hard', seed } */
   function newGame(o) {
     const seed = o.seed != null ? o.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
-    const st = { v: 0, gid: seed.toString(36) + '-' + Date.now().toString(36).slice(-4), seed, rng: seed | 0, phase: 'play', opts: { diff: o.diff || (o.options && o.options.diff) || 'normal' } };
-    if (o.gid) st.gid = o.gid;
+    const st = { v: 0, gid: seed.toString(36), seed, rng: seed | 0, phase: 'play', opts: { diff: o.diff || (o.options && o.options.diff) || 'normal' } };
+    if (o.gid) st.gid = o.gid; // the id comes from the seed (same seed, same game); the UI starts every game with a fresh random seed
     let ps = (o.players || []).map(p => Object.assign({}, p));
     if (!ps.some(p => p.side === 'hive')) ps.push({ name: 'The Hive', side: 'hive', bot: true });
     if (!ps.some(p => p.side === 'def')) ps.unshift({ name: 'Defender', side: 'def', bot: true });

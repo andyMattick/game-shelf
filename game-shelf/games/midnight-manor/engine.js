@@ -91,6 +91,10 @@
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
+  // the bots' own random stream: made once from the seed at the start, never drawn by the game, so a bot's choice doesn't
+  // depend on the rolls and shuffles still to come (no peeking) and a bot never changes the state. Old saves use 0.
+  const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; };
+  const botSeed = st => st.botSeed | 0;
   const rint = (st, n) => Math.floor(rand(st) * n);
   function shuffle(st, a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(st, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -103,6 +107,7 @@
       chests: [], passages: [], pending: null, log: [], fx: { seq: 0 }, winner: null, lastRoll: null
     };
     st.gid = seed; // fixed game id: the seed itself changes with every random roll
+    st.botSeed = fmix(seed ^ 0x9E3779B9); // the bots' own noise (see botSeed)
     const used = new Set();
     (opts.players || []).slice(0, 4).forEach((p, i) => {
       let pet = p.pet && PETS[p.pet] && !used.has(p.pet) ? p.pet : Object.keys(PETS).find(k => !used.has(k));
@@ -469,7 +474,7 @@
     if (!A.length) return null;
     const p = st.players[pid];
     const pick = (fn) => A.find(fn);
-    const rng = () => rand({ seed: (st.seed ^ (st.v * 7919) ^ pid) | 0 });
+    const rng = () => rand({ seed: (botSeed(st) ^ (st.v * 7919) ^ pid) | 0 });
 
     if (st.pending) {
       const ts = A.filter(a => a.target != null);

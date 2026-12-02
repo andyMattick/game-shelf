@@ -21,12 +21,17 @@ const CASES = [
   { name: 'engine touches document when it loads', edits: [sub('engine.js', "'use strict';", "'use strict'; const title = document.title;")], expect: { unity: ['FAIL', 'bare JS context'] } },
   { name: 'engine uses require at load', edits: [sub('engine.js', "'use strict';", "'use strict'; const fs = require('fs');")], expect: { unity: ['FAIL', 'bare JS context'] } },
   { name: 'rules use Math.random (replay breaks)', edits: [sub('engine.js', 'roll: Math.floor(rnd(st) * 6) + 1', 'roll: Math.floor(Math.random() * 6) + 1')], expect: { unity: ['FAIL', 'replaying the action log gives a different state'] } },
-  { name: 'Date.now in newGame only (warn, replay from initial state still exact)', edits: [sub('engine.js', "const st = { v: 0,", "const st = { made: Date.now(), v: 0,")], expect: { unity: ['WARN', 'newGame(seed) is not the same twice'] } },
+  { name: 'Date.now in newGame (a clock game id): newGame(seed) must be the same twice', edits: [sub('engine.js', "const st = { v: 0,", "const st = { gid: o.seed + '-' + Date.now().toString(36), v: 0,")], expect: { unity: ['FAIL', 'newGame(seed) is not the same twice'] } },
   { name: 'state holds NaN', edits: [sub('engine.js', 'st.pile -= a.n;', 'st.pile -= a.n; st.avg = 0 / 0;')], expect: { unity: ['FAIL', 'not plain JSON'] } },
   { name: 'state holds a Map', edits: [sub('engine.js', 'st.pile -= a.n;', 'st.pile -= a.n; st.seen = new Map();')], expect: { unity: ['FAIL', 'not a plain object'] } },
   { name: 'state holds undefined fields (warn only)', edits: [sub('engine.js', 'st.pile -= a.n;', 'st.pile -= a.n; st.last = { pid, extra: undefined };')], expect: { unity: ['WARN', 'fields set to undefined'] } },
   { name: 'bot advances the game generator', edits: [sub('engine.js', 'const best = st.pile % 4;', 'rnd(st); const best = st.pile % 4;')], expect: { unity: ['FAIL', 'botAction changed the state'] } },
-  { name: 'locale-dependent text in the rules (warn)', edits: [sub('engine.js', 'st.pile -= a.n;', 'st.pile -= a.n; st.note = (1000).toLocaleString();')], expect: { unity: ['WARN', 'locale-dependent'] } },
+  { name: "bot's tie-break reads the dice to come (a copy of st.rng: no state change, still a peek)", edits: [sub('engine.js', '1 + ((st.v * 2654435761) >>> 0)', '1 + ((st.rng * 2654435761) >>> 0)')], expect: { unity: ['FAIL', 'depends on the dice still to come'] } },
+  { name: 'bot hashes the starting seed (st.seed) for its coin: a peek too', edits: [sub('engine.js', '1 + ((st.v * 2654435761) >>> 0)', '1 + (((st.v ^ st.seed) * 2654435761) >>> 0)')], expect: { unity: ['FAIL', 'depends on the dice still to come'] } },
+  { name: "bot's own coin from a separate bot seed in the state passes", edits: [sub('engine.js', "const st = { v: 0,", "const st = { botSeed: (o.seed * 7 + 1) | 0, v: 0,"), sub('engine.js', '1 + ((st.v * 2654435761) >>> 0)', '1 + (((st.v ^ st.botSeed) * 2654435761) >>> 0)')], expect: { unity: 'PASS' } },
+  { name: 'locale-formatted money text kept in the state', edits: [sub('engine.js', 'st.pile -= a.n;', "st.pile -= a.n; st.note = 'Paid $' + (1000 * a.n).toLocaleString();")], expect: { unity: ['FAIL', 'locale-formatted text in the state'] } },
+  { name: 'locale formatting in the rules that never reaches the state (warn only)', edits: [sub('engine.js', 'st.pile -= a.n;', 'st.pile -= a.n; const shown = (1000).toLocaleString(); if (!shown) st.pile = 0;')], expect: { unity: ['WARN', 'locale-dependent'] } },
+  { name: 'a plain-number money token in the state is fine', edits: [sub('engine.js', 'st.pile -= a.n;', "st.pile -= a.n; st.note = 'Paid {$' + 1000 * a.n + '}';")], expect: { unity: 'PASS' } },
   { name: 'a generator in the rules (warn)', edits: [sub('engine.js', "'use strict';", "'use strict'; function* ids() { let i = 0; while (true) yield i++; }")], expect: { unity: ['WARN', 'generators'] } },
   { name: 'API missing botAction', edits: [sub('api.js', 'botAction: (st, pid) => E.botAction(st, pid),', '')], expect: { unity: ['FAIL', 'missing botAction'] } },
   { name: 'no api.js and no shim', edits: [del('api.js')], expect: { unity: ['FAIL', 'no api.js'] } },
@@ -50,6 +55,13 @@ const CASES = [
   { name: 'no sim', edits: [del('tests/sim.js')], expect: { tests: ['FAIL', 'no tests/sim.js'] } },
   { name: 'hidden information and no no-peek test', edits: [del('tests/nopeek.js')], expect: { tests: ['FAIL', 'no no-peek test'] } },
   { name: 'no hidden information: no-peek test not needed', edits: [del('tests/nopeek.js'), sub('api.js', 'hidden: true', 'hidden: false')], expect: { tests: 'PASS' } },
+  { name: 'the word "peek" in a comment is not a no-peek test', edits: [put('tests/nopeek.js', '// TODO: bots never peek\n')], expect: { tests: ['FAIL', 'no no-peek test of the bots'] } },
+  { name: 'a CSS ".peek" class is not a no-peek test', edits: [del('tests/nopeek.js'), put('tests/ui-check.js', "const sheet = document.querySelector('.overlay:not(.peek)');\n")], expect: { tests: ['FAIL', 'only mention peeking'] } },
+  { name: 'shuffling for the advice line only (the bot just plays on) is not a bot no-peek test', edits: [del('tests/nopeek.js'), put('tests/advice.js', "// no peeking: the advice reads only the seat's view\nlet same = 0;\nconst s2 = shuffleHidden(st, 0); if (H.advice(s2) === H.advice(st)) same++;\nst = PB.apply(st, st.turn, PB.botAction(st, st.turn));\n")], expect: { tests: ['FAIL', 'no no-peek test of the bots'] } },
+  { name: 'a copy used only to play the bots forward is not a no-peek test', edits: [del('tests/nopeek.js'), put('tests/ahead.js', "// look ahead (no peeking here)\nconst s = JSON.parse(JSON.stringify(st)); while (s.turn !== 0) Object.assign(s, PB.apply(s, s.turn, PB.botAction(s, s.turn)));\n")], expect: { tests: ['FAIL', 'no no-peek test of the bots'] } },
+  { name: 'the sim asks the bot again on a shuffled state: counts', edits: [del('tests/nopeek.js'), put('tests/sim.js', "// sim\nconst b = PB.botAction(shuffleHidden(st, pid), pid); if (b.n !== a.n) peeks++;\n")], expect: { tests: 'PASS' } },
+  { name: 'a changed copy given to the bot, answers compared: counts', edits: [del('tests/nopeek.js'), put('tests/sim.js', "// peek check: hide the dice elsewhere, a fair bot plays the same\nconst alt = clone(st); alt.rng = 5;\nif (JSON.stringify(PB.botAction(alt, 0)) !== JSON.stringify(a)) fail('bot peeked');\n")], expect: { tests: 'PASS' } },
+  { name: 'a device test that counts peeks: counts', edits: [del('tests/nopeek.js'), put('tests/vs-rules.js', "// what each device holds\nif (gangData.includes(secret)) peek.gang++;\n")], expect: { tests: 'PASS' } },
   { name: 'no smoke but other browser tests: WARN', edits: [del('tests/smoke.js')], expect: { tests: ['WARN', 'no tests/smoke.js'] } },
   { name: 'no browser test at all', edits: [del('tests/smoke.js'), del('tests/online.js'), del('tests/save-test.js'), del('tests/explain.js'), del('tests/pacing-test.js'), put('tests/sim.js', '// sim\n'), put('tests/nopeek.js', '// peek\n')], expect: { tests: ['FAIL', 'no browser test'] } }
 ];
@@ -62,7 +74,7 @@ for (const c of CASES) {
     const p = path.join(dir, e.file);
     if (e.del) fs.rmSync(p);
     else if (e.text != null) fs.writeFileSync(p, e.text);
-    else { const t = fs.readFileSync(p, 'utf8'); if (!t.includes(e.from)) throw new Error(`case "${c.name}": "${e.from}" not in ${e.file}`); fs.writeFileSync(p, t.replace(e.from, e.to)); }
+    else { const t = fs.readFileSync(p, 'utf8'); if (!t.includes(e.from)) throw new Error(`case "${c.name}": "${e.from}" not in ${e.file}`); fs.writeFileSync(p, t.replace(e.from, () => e.to)); } // literal: a "$" in the new text stays a "$"
   }
   const r = runGame(dir, { quick: true });
   for (const [k, want] of Object.entries(c.expect)) {

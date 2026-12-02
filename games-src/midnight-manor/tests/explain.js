@@ -48,6 +48,7 @@ const roomWith = (st, fn) => st.rooms.find(fn);
   const st = grown(12, 9), me = st.players[0];
   const far = st.rooms.filter(r => r.id !== me.room).map(r => ({ r, p: MM.pathTo(st, me.room, r.id, true) })).filter(x => x.p && x.p.length >= 2).sort((a, b) => b.p.length - a.p.length)[0];
   const c = st.chests.find(x => x.state === 'deck'); c.state = 'room'; c.room = far.r.id; me.clues = ['key3'];
+  st.chests.forEach(x => { if (x !== c && x.state === 'room') { x.state = 'deck'; x.room = null; } }); // the staged chest is the only one in the house
   me.hand = ['s:pounce', 's:pounce', 's:pounce', 's:swap', 's:swap'];
   const a = adv(st)[0];
   ok(a.k === 'goKey' && a.text === `Chest ${c.id + 1} is in the ${MM.TILES[far.r.tile].name}, ${far.p.length} rooms away: take Key #3 there and try it.` && a.room === far.r.id, `a chest ${far.p.length} rooms away: "${a.text}"`);
