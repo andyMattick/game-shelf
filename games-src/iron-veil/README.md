@@ -29,9 +29,43 @@ revealed in fights, and how many of each rank are still unaccounted for. `tests/
 the hidden enemy ranks and fails if the bot's move changes. There are four personalities: Hunter, Turtle, Gambler and
 Trickster.
 
+## The game explains itself
+
+Stage 6 of the shelf pipeline (Dec 2, 2026). Everything below comes from `help.js`, pure functions over one seat's view
+(`IV.fog(state, pid)`), so it never says anything a rank you haven't seen would give away. Odds come from the engine's
+own `IV.guess` and `IV.battle`, the same reckoning the bots use.
+
+- **Guided tour** (`TOUR`): 9 coach cards on the real field while you hide your first army: the goal, your home rows,
+  higher beats lower (Spy and Miner tricks), "Try it now" (Fill the rest or a preset; it moves on when you place), swap
+  and Lock it in, the piece key, cards and the field report, moving and the two-square rule, and the 💡 line. A tenth
+  card explains the options that are on (crawling bombs, powers, short memory, 2 vs 2, quick). After the tour, an
+  option you turn on for the first time gets that one card. Skip ends it for good (`iv:tour`); replay it from ☰ or
+  How to play.
+- **💡 line** under the field: setting up (place the flag, bombs beside it, what's left, lock it in), then in play a known
+  flag in reach, your Spy on a known Marshal, an enemy next to your flag, a sure capture, a threat to a good piece, a
+  rank you're about to forget, a Miner next to a likely bomb, a good gamble, a Scout probe, the two-square rule, and the
+  plan. Tap it to look at the square (the camera eases there, the card opens, the piece it names is picked). ✕ turns it
+  off (`iv:coach`); ☰ turns it back on.
+- **Cards**: hover or tap any piece. An unknown enemy shows what it could be (top ranks with chances), whether it has
+  moved, and its intent: "Next Gen. Hale turn: it can attack your Captain (6): it would win 27%". Your own pieces show
+  whether the enemy knows them and what threatens them. A long press looks without picking; empty ground closes it.
+- **Checklists**: Lock it in with pieces left, a bomb or the flag, a boxed-in piece, the two-square rule, or a square out
+  of reach say why with ✓ and ✗ ("✗ 30 of 40 placed", "✗ no diagonals"). They agree with `IV.check`.
+- **Choices**: a picked piece lists every attack (win, lose, bomb chances) and move (its risk) side by side.
+- **Fights are beats**: a note with the numbers ("⚔ +1: your Captain (6) beat their Lieutenant (5). They have 37 of 40
+  left."), a mark rising from the square, the piece counter in the top strip ticks and pulses (with 👁 how many of
+  their ranks you know), and the dispatches keep it. A Scout that runs gives itself away. **While you were away** sums
+  up the others' moves when there was a fight or more than one rival moved.
+
+Tests: `node tests/explain.js [games]` (no browser: staged advice, no-peek shuffles, checklists against `IV.check` over
+real games, flows with their counts, the tour) and `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`
+(the browser, serving the folder itself; screenshots `tests/shots/ux-*.jpg`).
+
 ## Files
 
 - `engine.js` holds the rules, fog of war, setups and bots. It is pure, and the server state is the whole game.
+- `help.js` is the game explaining itself (see above): advice, status lines, checklists, intents, cards, choices,
+  flows and the tour. Pure, over one seat's view.
 - `render3d.js` is the 3D field (WebGL 1, no libraries): a walnut tray with brass inlay on a planked campaign table,
   raised turf tiles, sunken lakes with rippling water, and enamel-and-steel blocks on steel plinths, lit with soft
   shadows. Each block faces its owner; its faces and top show a rank only when `IV.knows` says this viewer may see it,

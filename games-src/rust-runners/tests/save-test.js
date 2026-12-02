@@ -1,4 +1,5 @@
 // Pause, save and come back. Run with the static server on :8800 serving /home/claude:
+// (These play as a returning player: the guided first-race tour is marked done. tests/ux.js covers the tour.)
 //   NODE_PATH=$(npm root -g) node tests/save-test.js
 // (a) vs bots: pause, no moves while paused, save and quit, reload, Continue, identical state, finish
 // (b) one device: resume shows the hand-over curtain, and nobody's locked-in pick is on screen
@@ -21,7 +22,7 @@ const humanTurn = p => p.evaluate(() => { const r = window.__rr, st = r.S.game; 
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage(); watch(p, 'a');
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await p.reload();
     await p.click('#startBots');
     for (let i = 0; i < 4; i++) { await humanTurn(p); await sleep(150); }
     await sleep(500); // pause mid-animation on purpose: the pause must hold either way
@@ -54,7 +55,7 @@ const humanTurn = p => p.evaluate(() => { const r = window.__rr, st = r.S.game; 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const p = await ctx.newPage(); watch(p, 'b');
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await p.reload();
     await p.click('.tabs [data-mode=pass]'); await p.click('#startPass');
     ok(await p.isVisible('#curtain'), 'b: curtain for the first driver');
     await p.click('#curtainBtn');
@@ -92,7 +93,7 @@ const humanTurn = p => p.evaluate(() => { const r = window.__rr, st = r.S.game; 
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const A = await ctx.newPage(); watch(A, 'A');
-    await A.goto(URL); await A.evaluate(() => localStorage.clear()); await A.reload();
+    await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await A.reload();
     await A.fill('#myName', 'Ana');
     await A.click('.tabs [data-mode=online]'); await A.click('#createRoom');
     await A.waitForSelector('#lobbyCode:not(:empty)');

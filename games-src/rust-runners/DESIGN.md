@@ -64,3 +64,28 @@ and the main action button is always bottom right, under the thumb.
   blacktop plates with sunset orange *and* turquoise, the two colors of desert jewelry and road signs.
 - First draft had a tracked all-caps tagline under the logo. I replaced it with one plain sentence.
 - First draft stacked identical rounded cards in the lobby. Now the lobby is one sign plate with mode tabs.
+
+## How it explains itself (Dec 2, 2026; pipeline stage 6)
+Andy's rule for every shelf game: a game that is right but silent is broken. `help.js` holds pure functions over one
+driver's view (`RRHelp.view(st, pid)`: the board is open, rivals' dice and secret picks and the dice still to come are
+not), shared by the screen and `tests/explain.js`.
+1. **The guided first race** (9 coach cards on the real board, in this order): race to Haven with three rigs, your
+   dice and the road die, one drive per rig each round, *Try it now* (waits for you to tap a glowing space), picks are
+   secret until everyone is Ready, the storm (the camera flies to it), rams, shots, wrecks and Fix, the drone, the 💡
+   line. It starts by itself in your first race (`rr:tour`); Skip, Back, Next, Done; replay from ☰ or How to play.
+2. **The 💡 line** under the board: the most useful next move with its numbers (Haven in reach, the storm about to
+   swallow a rig and the smallest die that saves it, a ram you'd likely win, a shot, a pair to fix a wreck, the drone
+   on a rival near Haven or before it recharges unused, a rival that can ram you, else a strong pick from the engine's
+   own bot on what you can see). Tap it to pick that rig and die; ✕ turns it off (`rr:coach`), ☰ turns it back on.
+3. **Rig cards:** hover (mouse), tap, or press and hold any rig: size and what it means in rams, shots and drones;
+   row, storm and Haven distance; with your dice, where each one gets it. A rival's card shows its **intents**: how far
+   it can go, which rolls would ram or shoot your rigs, and for a bot how often it drives that rig, worked out by the
+   engine's own bot over every roll it could have (never its real dice). A tap on empty road closes the card.
+4. **Checklists:** a grey drone or Fix button, a die no rig can use, or a rig that can't drive says why with ✓/✗
+   ("✗ drone used on this stretch: it recharges when the leader reaches row 24"). They agree with `RR.checkOrders`.
+5. **Resource flows:** after the rigs drive, a note gives each gain or loss with its numbers ("+6 rows: your Big Rig
+   drove to row 14 (⚡ the road die added 3)", crash rolls, rams, shots, drones, fixes, the storm), the row counters in
+   the rigs strip wait for the drive and then tick up, the road log keeps it, and **What just happened** sums up
+   everyone's picks.
+6. **Real choices:** ⚖ Compare puts every rig against every die side by side: how far, the road die, crash rolls, ram
+   and shot odds, still in the storm's path. Tap one to pick it.

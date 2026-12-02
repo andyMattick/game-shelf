@@ -5,7 +5,7 @@
 //   (cd /home/claude && setsid python3 -m http.server 8800 &)  then  NODE_PATH=$(npm root -g) node tests/pacing-test.js [tag]
 const { chromium } = require('playwright');
 const path = require('path');
-const URL = 'http://localhost:8800/spirit-76/index.html';
+const URL = process.env.SV_URL || 'http://localhost:8800/spirit-76/index.html'; // or serve the folder yourself and pass SV_URL
 const TAG = process.argv[2] || 'pacing';
 const SHOTS = path.join(__dirname, 'shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -24,6 +24,16 @@ async function start(p, play, opts = {}) {
   await p.waitForSelector('.overlay.brief'); await p.click('.overlay.brief [data-close]');
   await sleep(600);
 }
+// the test's own side never acts, so the bot can win the battle part-way through (a random seed): close the
+// "battle over" sheet before reaching for the menu
+const menu = async p => {
+  // (the sheet opens a moment after the last beat, so wait for it when the battle is over)
+  if (await p.evaluate(() => window.__sv.S.game.phase === 'over')) await p.waitForFunction(() => [...document.querySelectorAll('#overlayRoot .overlay button')].some(x => /Look at the field/.test(x.textContent)), null, { timeout: 15000 }).catch(() => {});
+  await p.evaluate(() => { const b = [...document.querySelectorAll('#overlayRoot .overlay button')].find(x => /Look at the field/.test(x.textContent)); if (b) b.click(); });
+  const left = await p.evaluate(() => [...document.querySelectorAll('#overlayRoot .overlay')].map(o => o.innerText.slice(0, 80).replace(/\s+/g, ' ')));
+  if (left.length) console.log('     (a sheet is open before the menu: ' + left.join(' / ') + ')');
+  await p.click('#menuBtn');
+};
 // my side: end the turn (or make one move first), so the bot gets its turn
 const myTurn = p => p.evaluate(() => { const s = window.__sv, st = s.S.game; return st.phase === 'play' && !st.players[st.turn].bot && !s.R.busy(); });
 const endMine = p => p.evaluate(() => { const s = window.__sv; s.commit(s.S.viewer, { t: 'end' }); });
@@ -123,15 +133,15 @@ function beatsOK(kinds) {
 
     // ---- Fast bots: menu, remembered, no beats
     await p.waitForFunction(() => { const s = window.__sv, st = s.S.game; return st.phase !== 'play' || (!st.players[st.turn].bot && !s.R.busy()); }, null, { timeout: 240000 });
-    await p.click('#menuBtn'); await p.click('#mFast');
+    await menu(p); await p.click('#mFast');
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('sv:fastBots')) === true), `${kind}: Fast bots turns on and is remembered`);
     if (await p.evaluate(() => window.__sv.S.game.phase === 'play')) {
       await endMine(p); const fk = await watchTurn(p);
       ok(fk.some(k => ACT.includes(k)) && !fk.some(k => /^seq/.test(k || '')), `${kind}: with Fast bots the bot moves without beats (${fk.filter(Boolean).slice(0, 6).join(' > ')})`);
     }
-    await p.click('#menuBtn'); await p.click('#mFast');
+    await menu(p); await p.click('#mFast');
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('sv:fastBots')) === false), `${kind}: Fast bots turns off again`);
-    await p.click('#menuBtn'); await p.click('#mRules');
+    await menu(p); await p.click('#mRules');
     ok(await p.evaluate(() => /Fast bots/.test(document.querySelector('.overlay .sheet').innerText) && /Skip/.test(document.querySelector('.overlay .sheet').innerText)), `${kind}: How to play explains the beats, Skip and Fast bots`);
     await p.click('.overlay [data-close]');
     await ctx.close();

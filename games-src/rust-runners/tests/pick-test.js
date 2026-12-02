@@ -1,4 +1,5 @@
 // Taps land on the right square from every camera angle, plus camera-view screenshots.
+// (These play as a returning player: the guided first-race tour is marked done. tests/ux.js covers the tour.)
 //   NODE_PATH=$(npm root -g) node tests/pick-test.js
 const { chromium } = require('playwright');
 const path = require('path');
@@ -13,7 +14,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const phone = kind === 'phone';
     const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await p.reload();
     await p.evaluate(() => window.__rr.startLocal([{ name: 'You', pet: 'dog' }, { name: 'Mittens (bot)', pet: 'cat', bot: true }, { name: 'Clover (bot)', pet: 'bunny', bot: true }], true));
     await sleep(2500);
     ok(await p.evaluate(() => !!window.__rr.R.is3D), kind + ': 3D renderer is on');

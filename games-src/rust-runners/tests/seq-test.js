@@ -1,4 +1,5 @@
 // Bot pacing and the camera: the step-by-step reveal, skipping, Fast bots, the "my rigs" strip, snap back,
+// (These play as a returning player: the guided first-race tour is marked done. tests/ux.js covers the tour.)
 // phone and desktop layout, and two tabs online seeing the same sequence.
 //   NODE_PATH=$(npm root -g) node tests/seq-test.js [shots-tag]
 const { chromium } = require('playwright');
@@ -52,7 +53,7 @@ function checkOrder(log, n) {
     const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage(); pageErrors(p, errors, kind);
     const shot = name => p.screenshot({ path: path.join(SHOTS, `${TAG}-${kind}-${name}.jpg`), type: 'jpeg', quality: 80 });
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await p.reload();
     await p.evaluate(() => window.__rr.startLocal([{ name: 'You', pet: 'dog' }, { name: 'Mittens (bot)', pet: 'cat', bot: true }, { name: 'Clover (bot)', pet: 'bunny', bot: true }], true));
     await sleep(2500); await waitIdle(p);
 
@@ -108,7 +109,7 @@ function checkOrder(log, n) {
     ok(log[log.length - 1] === null && await p.isHidden('#seqBar'), `${kind}: the reveal bar closes when the sequence ends`);
     // durations come from the code: dice 0.8 s, pick 1.0 s (yours 0.6x), each drive 0.8-1.4 s
     // ---- the strip updates: the rig that drove shows as moved
-    const moved = await p.evaluate(() => { const r = window.__rr, st = r.S.game; const mineCars = st.cars.filter(c => c.pid === r.S.viewer).sort((a, b) => a.size - b.size); const txt = [...document.querySelectorAll('#myRigs .rig')].map(b => b.innerText); return mineCars.map((c, i) => [c.moved, /moved|stunned|✓|💫/.test(txt[i])]); });
+    const moved = await p.evaluate(() => { const r = window.__rr, st = r.S.game; const mineCars = st.cars.filter(c => c.pid === r.S.viewer).sort((a, b) => a.size - b.size); const txt = [...document.querySelectorAll('#myRigs .rig')].map(b => b.innerText); return mineCars.map((c, i) => [c.moved, c.state === 'wreck' && c.moved ? /wrecked/.test(txt[i]) : /moved|stunned|✓|💫/.test(txt[i])]); /* a rig that drove and was then rammed or shot shows as wrecked */ });
     ok(moved.every(([m, t]) => m === t) && moved.some(([m]) => m), `${kind}: the strip shows which rig has moved this round ${JSON.stringify(moved)}`);
     ok(await p.evaluate(() => window.__rr.R._debug.cam.user <= 0), `${kind}: the camera eased back to my rigs after the turn`);
     await shot('after-turn');
@@ -156,7 +157,7 @@ function checkOrder(log, n) {
 
   // ---- the 2D fallback plays the same steps
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }); const p = await ctx.newPage(); pageErrors(p, errors, '2d');
-    await p.goto(URL + '?view=2d'); await p.evaluate(() => localStorage.clear());
+    await p.goto(URL + '?view=2d'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); });
     await p.evaluate(() => { window.__rrSeqLog = []; window.__rr.startLocal([{ name: 'You', pet: 'dog' }, { name: 'B (bot)', pet: 'cat', bot: true }], true); }); await sleep(1200);
     await humanPick(p); const k = await watchKinds(p); const ord = checkOrder(await p.evaluate(() => window.__rrSeqLog), 2);
     ok(k.includes('seqDice') && k.includes('seqDrive') && ord.good, `2D fallback: the same step-by-step sequence (${k.join(' > ')})`);
@@ -166,7 +167,7 @@ function checkOrder(log, n) {
   // ---- online: two tabs, the same sequence on both screens
   { const ctx = await browser.newContext({ viewport: { width: 1000, height: 760 } });
     const A = await ctx.newPage(), B = await ctx.newPage(); pageErrors(A, errors, 'A'); pageErrors(B, errors, 'B');
-    await A.goto(URL); await A.evaluate(() => localStorage.clear()); await A.reload();
+    await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await A.reload();
     await A.click('.tabs [data-mode=online]'); await A.click('#createRoom'); await A.waitForSelector('#lobbyCode:not(:empty)');
     const code = (await A.textContent('#lobbyCode')).trim();
     await B.goto(URL); await B.click('.tabs [data-mode=online]'); await B.fill('#joinCode', code); await B.click('#joinRoom');

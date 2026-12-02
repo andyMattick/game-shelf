@@ -391,7 +391,7 @@
           if (e.dash || pts.length > 2) { if (Math.random() < 0.6) parts.push({ spr: 'streak', p: [wpos(u, v)[0], 0.4, wpos(u, v)[1]], v: [0, 0.05, 0], life: 0.45, t0: t, r: 0.32, grow: -0.6, a: 0.55, tint: col.light }); }
         }, () => { const last = pts[pts.length - 1]; over[e.id] = { u: last[0], v: last[1], hop: 0 }; dust(W3(last), 6); hooks.sound && hooks.sound('step'); }));
         if (e.kind === 'move') {
-          steps.push(step(0.01, null, () => { cue = null; delete over[e.id]; const q = piece(e.id); vis.board[q.pos] = -1; q.pos = e.to; vis.board[e.to] = e.id; if (e.shown) { q.seen = true; ring(W3(cellXY(e.to)), 0.7, '#fff2c0', 0.5); } if (e.dash) { q.pw = q.pw || {}; delete q.pw.dash; } }));
+          steps.push(step(0.01, null, () => { cue = null; delete over[e.id]; const q = piece(e.id); vis.board[q.pos] = -1; q.pos = e.to; vis.board[e.to] = e.id; if (e.shown) { q.seen = true; ring(W3(cellXY(e.to)), 0.7, '#fff2c0', 0.5); } if (e.dash) { q.pw = q.pw || {}; delete q.pw.dash; } hooks.moved && hooks.moved(e); }));
           return steps;
         }
         // the fight: lunge, both blocks spin to show their ranks, then the result
@@ -711,6 +711,8 @@
       // has the player turned, zoomed, tilted or panned well away from their home view? (the turn and curtain ease back)
       away: () => { if (!F || !home) return false; const T2 = cam.ty, yaw = viewer != null ? ownerYaw(viewer) : home.yaw; return Math.abs(wrapA(T2.yaw - yaw)) > 0.6 || Math.abs(T2.pitch - home.pitch) > 0.35 || T2.dist / home.dist > 1.4 || T2.dist / home.dist < 0.7 || Math.hypot(T2.tx - home.tx, T2.tz - home.tz) > 2.5; },
       handsOn: () => !!down || ptrs.size > 0,
+      // the 💡 line looks at a square: the camera eases toward it and closes in a little (🎯 or your next turn eases home)
+      focusCell: i => { if (!F || i == null || i < 0) return; const [c, r] = cellXY(i), [x, z] = wpos(c, r); cam.touched = true; cam.ty.tx = x * 0.7; cam.ty.tz = z * 0.7; cam.ty.dist = clamp(Math.min(cam.ty.dist, (cam.fitD || cam.ty.dist) * 0.8), cam.minD, cam.maxD); },
       cellScreen: i => { const [c, r] = cellXY(i), [x, z] = wpos(c, r), p = project([x, 0, z]); return p ? [p[0], p[1], p[2]] : [0, 0, 0]; },
       _debug: { skip: () => { queue.length = 0; cur = null; cue = null; rushAll = false; for (const k in over) delete over[k]; if (st) vis = clone(st); hooks.idle && hooks.idle(); }, cam, over, step: () => cur ? cur.kind + ':' + cur.i : null, drawn: () => drawn, parts: () => parts.length, project: p => project(p, pickVP), cellCenter: i => { const [c, r] = cellXY(i), [x, z] = wpos(c, r); return [x, 0, z]; }, shown: () => drawn.map(d => ({ id: d.p.id, pos: d.p.pos, o: d.p.o, draft: !!d.p.draft, anim: !!d.o, shown: d.shown })), viewer: () => viewer, blockTop: i => { const d = drawn.find(q => q.p.pos === i && !q.o); return d ? [d.X, d.y + PL + BH, d.Z] : null; } }
     };

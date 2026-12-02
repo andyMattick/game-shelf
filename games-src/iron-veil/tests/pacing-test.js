@@ -4,7 +4,7 @@
 //   NODE_PATH=$(npm root -g) node tests/pacing-test.js [part]   (part: bots | four | ctl | pass | online | flat; default all)
 const { chromium } = require('playwright');
 const path = require('path');
-const URL = 'http://localhost:8800/iron-veil/index.html';
+const URL = process.env.IV_URL || 'http://localhost:8800/iron-veil/index.html'; // IV_URL: when the shared server on :8800 is down
 const SHOTS = path.join(__dirname, 'shots');
 const ONLY = process.argv[2] || 'all';
 const sleep = ms => new Promise(r => setTimeout(r, ms));

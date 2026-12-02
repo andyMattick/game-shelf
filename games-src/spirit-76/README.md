@@ -48,6 +48,34 @@ or charge, one order after another, with the ledger saying what is happening. Th
 skips a step, **Skip** skips the rest of that turn, pausing holds it, and **Fast bots** (menu) turns the beats off.
 Passing one device, the next commander sees the other side's turn again after Ready. `tests/pacing-test.js` checks it.
 
+## The game explains itself
+
+`help.js` holds pure functions over one side's view (`SVHelp.view` takes out the dice seed and the bots' secret
+personalities, the same no-peek rule as the bots). The UI and the tests share them.
+
+- **Guided tour.** Nine coach cards on the real field, in the order of a first turn: how to win, your regiments,
+  orders and officers, move then fight ("Try it now" waits for a real order), dice, ground that ends a move, ★
+  objectives, campaign rewards, help as you play. It starts by itself in the first battle (`sv:tour`), has Back, Next,
+  Skip tour and Done, and replays from ☰ and How to play. On a phone the card moves so it never covers its target.
+- **💡 advice line** under the field: the most useful next order and why, with the dice ("Fire with your Continental
+  line at the Hessian line: 3 dice, about 1 hit on strength 2 (26% to break it, +1 point)"). It comes from the
+  engine's own bot run on the side's view, plus warnings from the enemy bot's likely next turn. Tap it to select the
+  unit and light its choice. ✕ or ☰ turns it off (`sv:coach`).
+- **Cards and intents.** Hover or tap any unit or hex for its card: strength, dice, ground, and what could hit it next
+  turn. An enemy bot's card says what it will likely do next turn ("Next British turn: the Hessian line will likely
+  fire at your Continental line (1 die)"), with dashed arrows on the field. A long press looks without acting.
+- **Choices side by side.** A selected unit lists every target with its dice, average hits and chance to break, plus
+  the ★ places in reach and marching off.
+- **Checklists.** A tap on a hex the unit can't reach or shoot, or on the greyed March off button, lists what is
+  missing (✗) and what is fine (✓), with the numbers. They agree with `SV.check` (`tests/explain.js`).
+- **Points as beats.** Every point lands where it happens (a unit breaks, a ★ place changes hands, a unit marches
+  off): a label rises over the hex, a toast says it with the new score, and the score pad ticks. Tap the score pad for
+  where each side's points come from. After the enemy's turn, "While you were away" sums it up.
+
+Tests: `node tests/explain.js [games]` (no browser: staged advice, no-peek, checklists against the rules over real
+games, flows that add up to the score) and `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]` (the
+browser; it serves the folder itself on a free port; screenshots in `tests/shots/ux-*.jpg`).
+
 ## Online
 
 Online play uses the Game Shelf room kit. The room holds the campaign, so two people can play a few battles, leave,

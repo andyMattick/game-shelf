@@ -1,7 +1,7 @@
 /* Midnight Manor — screens, controls, turns, animations and online rooms. */
 (function () {
   'use strict';
-  const MM = window.MM, Art = window.MMArt, Snd = window.MMSound, Net = window.GameNet;
+  const MM = window.MM, Art = window.MMArt, Snd = window.MMSound, Net = window.GameNet, Help = window.MMHelp;
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,7 +11,9 @@
 
   const adapter = Net.detect();
   const ME = Net.clientId(adapter.kind === 'local');
-  const S = { mode: null, game: null, room: null, doc: null, viewer: null, lastFx: 0, busyUntil: 0, select: null, acting: false, botT: null, lastTurnKey: null, overShown: false, logSeen: 0 };
+  const S = { mode: null, game: null, room: null, doc: null, viewer: null, lastFx: 0, busyUntil: 0, select: null, acting: false, botT: null, lastTurnKey: null, overShown: false, logSeen: 0,
+    // the game explains itself (help.js): the tour, the resource beats and their counters, "while you were away", the open card
+    tour: null, tourAsked: null, prevV: null, flowQ: [], flowLog: [], flowNext: 0, hud: null, awayBuf: [], away: null, cardFor: null, cardHover: false, lpAt: 0 };
   const GAME_ID = 'midnight-manor';
   const arcadeProf = (() => { try { return JSON.parse(localStorage.getItem('arcade:profile')) || {}; } catch (e) { return {}; } })();
   const profile = { name: arcadeProf.name || store.get('name', ''), pet: MM.PETS[arcadeProf.pet] ? arcadeProf.pet : store.get('pet', 'dog') };
@@ -168,7 +170,7 @@
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already started.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) { showGame(); S.lastFx = doc.game.fx ? doc.game.fx.seq : 0; } // don't replay moves made before this screen came in
-      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.lastFx = 0; S.overShown = false; S.logSeen = 0; S.reported = false; } S.game = doc.game; onState(); }
+      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.lastFx = 0; S.overShown = false; S.logSeen = 0; S.reported = false; resetHelp(); } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online game', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
       onlinePause(doc);
     }
@@ -206,7 +208,7 @@
     if (!p || !p.game || !p.game.players) return;
     Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; }
     closeOverlay(); const pc = document.getElementById('passCover'); if (pc) pc.remove();
-    S.mode = 'local'; S.paused = false; S.pauseShown = false; S.overShown = false; S.reported = false; S.logSeen = 0; S.select = null; S.lastTurnKey = null; S.acting = false;
+    S.mode = 'local'; S.paused = false; S.pauseShown = false; S.overShown = false; S.reported = false; S.logSeen = 0; S.select = null; S.lastTurnKey = null; S.acting = false; resetHelp();
     S.game = p.game; S.viewer = p.viewer != null && p.game.players[p.viewer] && !p.game.players[p.viewer].bot ? p.viewer : null;
     S.lastFx = p.game.fx ? p.game.fx.seq : 0; // don't replay moves (and their pick/target beats) from before the save
     showGame(); logShown = -1; onState();
@@ -221,7 +223,7 @@
   function startLocal(players, sure) {
     if (!sure && Saves.loadLocal()) return confirmSheet('Start a new game?', 'You have a saved game on this device. A new one replaces it.', () => startLocal(players, true));
     Snd.unlock(); S.paused = false;
-    S.mode = 'local'; S.room = null; S.lastFx = 0; S.overShown = false; S.reported = false; S.logSeen = 0; S.viewer = null;
+    S.mode = 'local'; S.room = null; S.lastFx = 0; S.overShown = false; S.reported = false; S.logSeen = 0; S.viewer = null; resetHelp();
     S.game = MM.newGame({ players });
     showGame(); onState(); saveLocal();
   }
@@ -294,6 +296,7 @@
       if (f.kind === 'roll' && f.from != null) { if (w) handleFx(f, true); R.doorWalk(f.pid, f.from, f.side, f.open && !f.wall, f.pid === S.viewer && mine(f.pid) ? 1.9 : 1.5); if (!w) handleFx(f); }
       else handleFx(f, w);
     }
+    noteFlows(st, fresh, turnChanged);
     R.setState(st, S.viewer, highlights(st, S.viewer));
     if (followTurn && R.follow) R.focus(st.turn);
     if (turnChanged && st.phase === 'play') S.bannerFor = st.players[st.turn];
@@ -308,8 +311,9 @@
     if (S.acting) return;
     const st = S.game;
     if (isPaused()) { if (!st.players[pid].bot) toast('The game is paused.'); return; }
-    if (!MM.isLegal(st, pid, act)) { toast('That move isn\'t possible right now.'); return; }
+    if (!MM.isLegal(st, pid, act)) { const w = mine(pid) && Help.whyNot(myView(), pid, act); if (w) chkToast(w); else toast('That move isn\'t possible right now.'); return; }
     S.select = null;
+    if (mine(pid) && !st.players[pid].bot) { hideCard(); if (act.t !== 'end') S.away = null; tourActed(); }
     if (S.mode === 'local') { S.game = MM.apply(st, pid, act); saveLocal(); onState(); return; }
     S.acting = true;
     const base = st.v, seed = st.gid;
@@ -355,8 +359,10 @@
     const pb = $('#players'); pb.innerHTML = '';
     st.players.forEach(p => {
       const c = el('div', 'pchip' + (st.turn === p.id && st.phase === 'play' ? ' turn' : ''));
-      c.innerHTML = `<img src="${petImg(p.pet, 72)}" alt=""><div><div>${esc(p.name)}${p.id === v && S.mode !== 'local' ? ' (you)' : ''}</div><div class="meta"><span>🃏${p.hand.length}</span><span>🔑${p.clues.length}</span>${p.carrying != null ? `<span class="chest">🧰#${p.carrying + 1}</span>` : ''}${p.room === 'out' ? '<span>🌕</span>' : ''}</div></div>`;
-      c.onclick = () => { if (R) { R.focus(p.id, true); } };
+      const hud = p.id === v && S.hud ? S.hud : null; // your own counters wait for the beat that changes them
+      if (p.id === v && mine(v)) c.classList.add('me');
+      c.innerHTML = `<img src="${petImg(p.pet, 72)}" alt=""><div><div>${esc(p.name)}${p.id === v && S.mode !== 'local' ? ' (you)' : ''}</div><div class="meta"><span data-g="hand">🃏${hud ? hud.hand : p.hand.length}</span><span data-g="clues">🔑${hud ? hud.clues : p.clues.length}</span>${p.carrying != null ? `<span class="chest" data-g="chest">🧰#${p.carrying + 1}</span>` : ''}${p.room === 'out' ? '<span>🌕</span>' : ''}</div></div>`;
+      c.onclick = () => { if (R) { R.focus(p.id, true); const r = c.getBoundingClientRect(), sr = $('#stage').getBoundingClientRect(); showCard({ kind: 'pawn', data: { pid: p.id } }, Math.max(8, r.left - sr.left), 4); } };
       pb.appendChild(c);
     });
     // pips
@@ -384,7 +390,7 @@
     $('#hint').innerHTML = hint;
     $('#seqSkip').classList.toggle('hidden', !(catchingUp && st.phase === 'play' && (S.seq || watching(st.turn))));
     const cs = $('#cancelSel'); if (cs) cs.onclick = e => { e.preventDefault(); S.select = null; onState(); };
-    $('#endTurn').disabled = !myTurn || !!st.pending;
+    const endOff = !myTurn || !!st.pending; $('#endTurn').classList.toggle('off', endOff); $('#endTurn').setAttribute('aria-disabled', String(endOff)); // greyed, but a tap says why
     $('#endTurn').classList.toggle('gold', myTurn && st.actions > 0 && !MM.legal(st, v).some(a => a.t !== 'end' && a.t !== 'rummage'));
     renderHand();
     // side: chests + log
@@ -395,6 +401,7 @@
       cb.appendChild(t);
     });
     syncLog(true);
+    renderCoach(); renderAway(); tourHi(); maybeTour();
   }
 
   function cardFace(c, big) {
@@ -455,7 +462,7 @@
       b.onclick = () => { closeOverlay(); if (a.t === 'clue' && a.to != null) { S.select = { card: c }; onState(); toast('Tap any room for your passage.'); } else commit(v, a); };
       box.appendChild(b);
     }
-    if (!L.length) box.appendChild(el('div', '', `<p style="text-align:center;margin:0">${st.turn !== v ? 'You can use it on your turn.' : st.actions <= 0 ? 'No actions left this turn.' : 'Nothing to use it on right here.'}</p>`));
+    if (!L.length) box.appendChild(el('div', 'chkBox', cardWhyHTML(c)));
   }
 
   // ---------- watching the others: what they picked, then where they're going (Andy, Nov 29, 2026) ----------
@@ -492,16 +499,18 @@
   $('#seqSkip').onclick = () => { if (R && R.skip) R.skip(true); };
 
   // ---------- taps on the mansion ----------
-  function onTap(hits) {
+  function onTap(hits, e) {
     Snd.unlock();
     const st = S.game; if (!st) return;
+    if (S.lpAt && performance.now() - S.lpAt < 1200) { S.lpAt = 0; return; } // a long press only looks
+    const at = tapAt(e);
     if (R.busy() && R.skip && st.phase === 'play' && watching(st.turn) || (R.busy() && S.seq)) { R.skip(false); return; } // a tap skips one step of someone else's turn
     const v = S.viewer;
     const myTurn = st.phase === 'play' && st.turn === v && mine(v) && !st.pending && !S.acting && !R.busy();
     if (!myTurn) {
       if (R.busy() && st.turn === v && mine(v)) { toast('Hang on, the others are still moving.'); return; }
-      const pw = hits.find(h => h.kind === 'pawn'); if (pw) { const p = st.players[pw.data.pid]; toast(`${p.name} is in the ${MM.roomName(st, p.room)}.`); return; }
-      const rm = hits.find(h => h.kind === 'room'); if (rm && st.phase === 'play') toast(st.players[st.turn].bot ? `${st.players[st.turn].name} is taking a turn.` : `It's ${st.players[st.turn].name}'s turn.`);
+      // not your turn: a tap looks (the card of whatever is there), it never acts
+      if (hits.length) showCard(hits[0], at[0], at[1]); else hideCard();
       return;
     }
     const L = MM.legal(st, v);
@@ -513,33 +522,35 @@
       if (a) commit(v, a); else toast('Pick a different room (not the Foyer or the room you\'re in).');
       return;
     }
+    if (!hits.length) { hideCard(); return; }
+    const blocked = (h, act) => { const w = Help.whyNot(myView(), v, act); if (w) showCard(h, at[0], at[1], w); return true; }; // the card says why, with the checklist
     for (const h of hits) {
-      if (h.kind === 'door') { const a = find(x => x.t === 'open' && me.room === h.data.room && x.side === h.data.side); if (a) { commit(v, a); return; } if (me.room !== h.data.room) { toast('Walk into that room first to open its door.'); return; } }
+      if (h.kind === 'door') { const a = find(x => x.t === 'open' && me.room === h.data.room && x.side === h.data.side); if (a) { commit(v, a); return; } blocked(h, { t: 'open', side: h.data.side, room: h.data.room }); return; }
       if (h.kind === 'front') { const a = find(x => x.t === 'exit'); if (a) { if (me.carrying == null) confirmSheet('Step outside?', 'You don\'t have a chest. Going outside uses an action and you\'ll need another to come back in.', () => commit(v, a)); else commit(v, a); return; } }
       if (h.kind === 'stairs') { const a = find(x => (x.t === 'move' || x.t === 'passage') && x.to === h.data.room); if (a) { commit(v, a); R.setFloor(st.rooms[h.data.room].f); return; } }
       if (h.kind === 'chest') {
         const keys = L.filter(x => x.t === 'clue' && x.chest === h.data.chest);
         if (keys.length === 1) { commit(v, keys[0]); return; }
         if (keys.length > 1) { chooseSheet(`Chest ${h.data.chest + 1}`, 'Which key will you try?', keys.map(a => ({ icon: '🔑', label: `Key #${MM.keyNum(a.card)}`, act: a }))); return; }
-        const c = st.chests[h.data.chest];
-        if (me.room === c.room) { toast(me.carrying != null ? 'You can only carry one chest at a time.' : me.clues.some(x => x.startsWith('key')) ? `None of your keys are new to Chest ${c.id + 1}${c.tried.length ? ' (tried: ' + c.tried.join(', ') + ')' : ''}.` : 'You need a key. Search furniture to find keys.'); return; }
+        blocked(h, { t: 'clue', chest: h.data.chest }); return;
       }
       if (h.kind === 'obj') {
         if (me.room !== h.data.room) continue;
         const a = find(x => x.t === 'search' && x.obj === h.data.obj && x.card === 'o:' + h.data.obj) || find(x => x.t === 'search' && x.obj === h.data.obj);
         if (a) { if (a.card === 's:magnifier') confirmSheet(`Search the ${MM.OBJECTS[h.data.obj]}?`, 'This uses your Magnifying Glass.', () => commit(v, a)); else commit(v, a); return; }
-        toast(`You need a ${MM.OBJECTS[h.data.obj]} card (or a Magnifying Glass) to search this.`); return;
+        blocked(h, { t: 'search', obj: h.data.obj, room: h.data.room }); return;
       }
       if (h.kind === 'room' || h.kind === 'passage') {
         const to = h.data.room;
         if (me.room === 'out' && to === 0) { const a = find(x => x.t === 'enter'); if (a) { commit(v, a); return; } }
         const a = find(x => x.t === 'move' && x.to === to) || find(x => x.t === 'passage' && x.to === to);
         if (a) { commit(v, a); return; }
-        if (to === me.room) continue;
-        const path = MM.pathTo(st, me.room, to, me.carrying == null);
-        if (path) toast(`That's ${path.length} steps away. Walk one room at a time.`); else toast('No way to get there yet.');
+        if (to === me.room) { if (h.kind === 'room' && !hits.some(x => x.kind !== 'room')) { showCard(h, at[0], at[1]); return; } continue; }
+        blocked(h, { t: 'move', to });
         return;
       }
+      if (h.kind === 'pawn') { showCard(h, at[0], at[1]); return; }
+      if (h.kind === 'front') { blocked(h, { t: 'exit' }); return; }
     }
   }
 
@@ -610,6 +621,7 @@
     if (!b && S.bannerFor) { turnBanner(S.bannerFor); S.bannerFor = null; }
     if (!b && S.seq) S.seq = null;
     if (b !== wasBusy) { wasBusy = b; R.setHighlights(highlights(S.game, S.viewer)); renderHUD(); }
+    pumpFlows(b);
   }, 250);
 
   function turnBanner(p) {
@@ -741,9 +753,9 @@
     const o = overlay(`<div class="sheet"><h2>${title}</h2><p>${text}</p><div class="row"><button class="btn ghost" data-close style="flex:1">Not now</button><button class="btn gold" id="yes" style="flex:1">Yes</button></div></div>`);
     o.querySelector('#yes').onclick = () => { closeOverlay(o); yes(); };
   }
-  function toast(t) {
+  function toast(t, cls, html) {
     const box = $('#game').classList.contains('hidden') ? null : $('#toasts');
-    const n = el('div', 'toast', esc(t));
+    const n = el('div', 'toast' + (cls ? ' ' + cls : ''), html ? t : esc(t));
     if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); }
     else { Object.assign(n.style, { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: 50 }); document.body.appendChild(n); }
     setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3200);
@@ -754,6 +766,213 @@
     d.id = 'passCover'; d.onclick = () => { d.remove(); Snd.turn(); };
     document.body.appendChild(d);
   }
+
+  // ================= THE GAME EXPLAINS ITSELF (help.js) =================
+  // Everything here reads this screen's own view (Help.view): your cards, and only what everyone can see of the others.
+  function resetHelp() { S.prevV = null; S.flowQ = []; S.hud = null; S.awayBuf = []; S.away = null; S.tourAsked = null; if (S.tour) { S.tour = null; $('#coach').classList.add('hidden'); $('#coachSpot').classList.add('hidden'); } hideCard(); }
+  let vCache = { key: null, v: null };
+  function myView() {
+    const st = S.game; if (!st || S.viewer == null) return null;
+    const key = st.gid + ':' + st.v + ':' + S.viewer + ':' + st.players.map(p => p.hand.length + '/' + p.clues.length + '/' + p.room + '/' + p.carrying).join(',');
+    if (vCache.key !== key) vCache = { key, v: Help.view(st, S.viewer) };
+    return vCache.v;
+  }
+  const tapAt = e => { const r = $('#stage').getBoundingClientRect(); return e && e.clientX != null ? [e.clientX - r.left, e.clientY - r.top] : [r.width / 2, r.height / 3]; };
+  // a blocked action: the first missing thing as a toast, the whole checklist on the card
+  function chkToast(w, short) { toast(`<b>${esc(w.title)}:</b> ${(short ? w.items.filter(i => !i.ok) : w.items).map(i => `<span class="${i.ok ? 'y' : 'n'}">${esc(i.text)}</span>`).join(' ')}`, 'chk', true); }
+
+  // ---------- the 💡 advice line ----------
+  const coachOn = () => store.get('coach', true) !== false;
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game, v = S.viewer;
+    const show = coachOn() && st && st.phase === 'play' && v != null && mine(v) && st.turn === v && !(R && R.busy()) && !st.pending && !S.select; // picking a passage room: the hint line has Cancel
+    const a = show ? Help.advice(myView(), v)[0] : null;
+    if (!a) { box.classList.add('hidden'); box.innerHTML = ''; box.dataset.k = ''; S.adviceTop = null; $('#dock').classList.remove('coachOn'); return; }
+    S.adviceTop = a;
+    if (box.dataset.k !== a.text) {
+      box.innerHTML = `<button class="go2" type="button">💡 ${esc(a.text)}</button><button class="cmp" type="button" aria-label="Your choices side by side" title="Your choices side by side">⚖</button><button class="x" type="button" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.dataset.k = a.text;
+      box.querySelector('.go2').onclick = () => goAdvice(S.adviceTop);
+      box.querySelector('.cmp').onclick = () => choicesSheet();
+      box.querySelector('.x').onclick = () => { store.set('coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.classList.remove('hidden');
+    $('#dock').classList.add('coachOn');
+  }
+  // tap the line: fly to its place and open its card (or the card it names)
+  function goAdvice(a) {
+    if (!a || !S.game) return;
+    const st = S.game, sr = $('#stage').getBoundingClientRect(), x = 8, y = S.tour ? Math.min(220, sr.height / 2) : 8;
+    if (a.card && (st.players[S.viewer].hand.includes(a.card) || st.players[S.viewer].clues.includes(a.card))) { openCard(a.card); return; }
+    if (a.chest != null) { const c = st.chests[a.chest]; if (c && c.room != null) R.focusRoom(c.room); showCard({ kind: 'chest', data: { chest: a.chest } }, x, y); return; }
+    if (a.front) { R.focusRoom(0); showCard({ kind: 'front', data: {} }, x, y); return; }
+    if (a.obj && a.room != null) { R.focusRoom(a.room); showCard({ kind: 'obj', data: { room: a.room, obj: a.obj } }, x, y); return; }
+    if (a.room != null) { R.focusRoom(a.room); showCard({ kind: 'room', data: { room: a.room } }, x, y); return; }
+    if (a.pid != null) { R.focus(a.pid, true); showCard({ kind: 'pawn', data: { pid: a.pid } }, x, y); return; }
+    R.recenter();
+  }
+  // ⚖ every move you can make right now, side by side, with what it gives and what it costs
+  function choicesSheet() {
+    const L = Help.choices(myView(), S.viewer);
+    const o = overlay(`<div class="sheet wide"><h2>Your choices</h2><p>${L.length ? `${S.game.actions} action${S.game.actions === 1 ? '' : 's'} left. Each costs 1. Pick one, or close this and tap the house.` : 'Nothing to choose right now.'}</p><div class="choiceGrid"></div><div class="foot"><button class="btn ghost" data-close>Close</button></div></div>`);
+    const box = o.querySelector('.choiceGrid');
+    for (const c of L) { const b = el('button', 'choice', `<span style="font-size:22px">${c.icon}</span><span>${esc(c.title)}<span class="g">＋ ${esc(c.gain)}</span><span class="c">－ ${esc(c.cost)}</span></span>`); b.onclick = () => { closeOverlay(o); commit(S.viewer, c.act); }; box.appendChild(b); }
+  }
+
+  // ---------- while you were away ----------
+  // in the dock on a phone, at the top of the side column on a wide screen (the house keeps its room)
+  function renderAway() {
+    const st = S.game, show = S.away && st && st.phase === 'play' && st.turn === S.viewer && !(R && R.busy());
+    for (const box of [$('#away'), $('#awaySide')]) {
+      if (!show) { box.classList.add('hidden'); continue; }
+      if (box.dataset.k !== S.away.join('|')) { box.dataset.k = S.away.join('|'); box.innerHTML = `<h5><span>While you were away</span><button type="button" aria-label="Close">✕</button></h5><ul>${S.away.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`; box.querySelector('button').onclick = () => { S.away = null; renderAway(); }; }
+      box.classList.remove('hidden');
+    }
+  }
+
+  // ---------- cards: hover (mouse), long press (touch), or a tap that can't act ----------
+  function showCard(h, x, y, chk, hover) {
+    const st = S.game; if (!st || !h) return;
+    const v = myView() || Help.view(st, st.turn), c = Help.card(v, S.viewer, h);
+    if (!c) { hideCard(); return; }
+    const box = $('#card');
+    box.innerHTML = `<h4>${esc(c.title)}</h4><div class="ck">${esc(c.kind || '')}</div>${(c.lines || []).map(l => `<p>${esc(l)}</p>`).join('')}${c.intent ? `<div class="intent"><b>Next turn:</b> ${c.intent.map(esc).join('<br>')}</div>` : ''}${chk ? `<div class="chk"><b>${esc(chk.title)}</b>${chk.items.map(i => `<div class="${i.ok ? 'y' : 'n'}">${esc(i.text)}</div>`).join('')}</div>` : ''}`;
+    box.classList.remove('hidden');
+    const sr = $('#stage').getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
+    let left = x + 16, top = y + 16;
+    if (left + w > sr.width - 6) left = x - w - 16; if (left < 6) left = Math.max(6, Math.min(sr.width - w - 6, x - w / 2));
+    if (top + hh > sr.height - 6) top = y - hh - 16; if (top < 6) top = Math.max(6, sr.height - hh - 6);
+    box.style.left = left + 'px'; box.style.top = top + 'px';
+    S.cardFor = JSON.stringify(h); S.cardHover = !!hover; S.cardChk = !!chk;
+  }
+  function hideCard() { const b = $('#card'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; } S.cardFor = null; S.cardHover = false; }
+  (function cardInput() {
+    const stage = $('#stage'); let lp = null, hov = null;
+    const pos = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const onBoard = e => e.target && (e.target.tagName === 'CANVAS');
+    const pick = (x, y) => { const hs = R && R.hitAt ? R.hitAt(x, y) : []; return hs.length ? hs[0] : null; };
+    stage.addEventListener('pointerdown', e => {
+      if (!S.game || !onBoard(e) || e.pointerType === 'mouse') return;
+      const [x, y] = pos(e); if (lp) clearTimeout(lp.t);
+      lp = { x, y, t: setTimeout(() => { lp = null; const h = pick(x, y); if (h) { S.lpAt = performance.now(); showCard(h, x, y); } }, 480) };
+    }, true);
+    stage.addEventListener('pointermove', e => {
+      if (!S.game) return; const [x, y] = pos(e);
+      if (lp && Math.hypot(x - lp.x, y - lp.y) > 10) { clearTimeout(lp.t); lp = null; }
+      if (e.pointerType !== 'mouse' || e.buttons !== 0 || !onBoard(e)) return;
+      clearTimeout(hov);
+      hov = setTimeout(() => { if (S.cardChk && !S.cardHover && S.cardFor) return; const h = pick(x, y); if (h) { if (!(S.cardHover && S.cardFor === JSON.stringify(h))) showCard(h, x, y, null, true); } else if (S.cardHover) hideCard(); }, 160);
+    }, true);
+    const end = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+    stage.addEventListener('pointerup', end, true); stage.addEventListener('pointercancel', end, true);
+    stage.addEventListener('pointerleave', () => { clearTimeout(hov); if (S.cardHover) hideCard(); });
+  })();
+  // why a card in your hand can't be used right now: its checklist, and where it fits
+  function cardWhyHTML(c) {
+    const st = S.game, v = myView(), pid = S.viewer, me = st.players[pid];
+    let w = null, extra = '';
+    if (c.startsWith('o:')) {
+      const o = c.slice(2), fits = v.rooms.filter(r => MM.TILES[r.tile].objects.includes(o)).map(r => ({ r, n: Help.steps(v, me.room, r.id, me.carrying != null) })).sort((a, b) => (a.n == null ? 99 : a.n) - (b.n == null ? 99 : b.n));
+      w = Help.whyNot(v, pid, { t: 'search', obj: o, card: c, room: me.room === 'out' ? 0 : me.room });
+      extra = fits.length ? `It fits: ${fits.slice(0, 3).map(f => `the ${MM.roomName(st, f.r.id)} (${f.n === 0 ? 'here' : f.n == null ? 'no way yet' : f.n + ' room' + (f.n === 1 ? '' : 's') + ' away'})`).join(', ')}.` : `No room built so far has ${/s$/.test(MM.OBJECTS[o]) ? '' : 'a '}${MM.OBJECTS[o]}. Open doors to find one, or trade it in.`;
+    } else if (c.startsWith('s:')) {
+      const k = c.slice(2), near = st.players.filter(p => p.id !== pid).sort((a, b) => (a.room === me.room ? 0 : 1) - (b.room === me.room ? 0 : 1))[0];
+      w = Help.whyNot(v, pid, k === 'sprint' ? { t: 'play', card: c } : k === 'magnifier' ? { t: 'search', obj: (MM.TILES[(st.rooms[me.room] || st.rooms[0]).tile].objects[0]), card: c } : { t: 'play', card: c, target: near.id });
+    } else {
+      const kind = MM.clueKind(c);
+      if (kind === 'key') { const ch = st.chests.find(x => x.state === 'room' && x.room === me.room) || st.chests.find(x => x.state === 'room') || st.chests[0]; w = Help.whyNot(v, pid, { t: 'clue', card: c, chest: ch.id }); }
+      else if (kind === 'passage') w = Help.whyNot(v, pid, { t: 'clue', card: c, to: st.rooms.find(r => r.id !== 0 && r.id !== me.room) ? st.rooms.find(r => r.id !== 0 && r.id !== me.room).id : 1 });
+      else if (kind === 'stealT') { const o = st.players.find(p => p.id !== pid && p.carrying != null) || st.players.find(p => p.id !== pid); w = Help.whyNot(v, pid, { t: 'clue', card: c, target: o.id }); }
+      else w = Help.whyNot(v, pid, { t: 'clue', card: c });
+    }
+    return `<div class="chk">${w ? `<b>${esc(w.title)}</b>${w.items.map(i => `<div class="${i.ok ? 'y' : 'n'}">${esc(i.text)}</div>`).join('')}` : '<b>Not right now.</b>'}${extra ? `<p>${esc(extra)}</p>` : ''}</div>`;
+  }
+
+  // ---------- resource beats: every card, key and chest you gain or lose ----------
+  function noteFlows(st, fresh, turnChanged) {
+    const nv = S.viewer != null && mine(S.viewer) ? Help.view(st, S.viewer) : null;
+    if (S.prevV && nv && S.prevV.gid === nv.gid && S.prevV.me === nv.me && fresh.length) {
+      const fl = Help.flows(S.prevV, nv, fresh);
+      for (const f of fl) S.flowLog.push(Object.assign({ at: Date.now(), seq: fresh[fresh.length - 1].seq }, f));
+      const loud = fl.filter(f => !f.quiet);
+      if (loud.length) { if (!S.hud) { const a = S.prevV.players[nv.me]; S.hud = { hand: a.hand.length, clues: a.clues.length }; } S.flowQ.push(...loud); }
+    }
+    for (const f of fresh) if ((f.pid != null && f.pid !== S.viewer) || f.kind === 'midnight') S.awayBuf.push(f);
+    if (S.awayBuf.length > 80) S.awayBuf.splice(0, S.awayBuf.length - 80);
+    if (turnChanged && nv && st.phase === 'play' && st.turn === S.viewer) { const L = Help.away(S.awayBuf, nv, S.viewer); S.awayBuf = []; S.away = L.length ? L : null; }
+    S.prevV = nv;
+  }
+  function pumpFlows(busy) {
+    if (busy || !S.game) return;
+    const now = performance.now();
+    if (now < S.flowNext || $('#overlayRoot .overlay:not(.peek)')) return; // after the card reveal closes
+    if (S.flowQ.length) { showFlow(S.flowQ.shift()); S.flowNext = now + 1100; return; }
+    if (S.hud) { S.hud = null; renderHUD(); }
+  }
+  function showFlow(f) {
+    toast(f.text, 'flow');
+    const g = f.gauge === 'clues' ? 'clues' : f.gauge === 'hand' ? 'hand' : null;
+    if (S.hud && g && f.total != null) S.hud[g] = f.total;
+    renderHUD();
+    const chip = document.querySelector(`.pchip.me [data-g="${g || (f.gauge === 'chest' ? 'chest' : 'hand')}"]`) || document.querySelector('.pchip.me');
+    if (chip) { chip.classList.remove('up', 'down'); void chip.offsetWidth; chip.classList.add(f.n < 0 ? 'down' : 'up'); }
+    // something moves on the board: the gain rises from your explorer and flies to your counter
+    const lab = f.kind === 'key' ? `${f.n > 0 ? '+1' : '−1'} 🔑` : f.kind === 'clue' ? `${f.n > 0 ? '+1' : '−1'} 🃏` : f.kind === 'hand' ? `${f.n > 0 ? '+' + f.n : f.n < 0 ? '−' + (-f.n) : '⇄'} 🃏` : f.kind === 'actions' ? (f.n > 0 ? '+2 ⚡' : '−1 ⚡') : f.kind === 'chest' || f.kind === 'found' ? '🧰' : '✨';
+    const sr = $('#stage').getBoundingClientRect(), p = R && R.pawnScreen ? R.pawnScreen(S.viewer) : null;
+    const x0 = sr.left + (p ? p.x : sr.width / 2), y0 = sr.top + (p ? p.y : sr.height / 2);
+    const fl = el('div', 'floatFx', esc(lab)); fl.style.left = x0 + 'px'; fl.style.top = y0 + 'px'; document.body.appendChild(fl);
+    const tr = chip ? chip.getBoundingClientRect() : { left: x0, top: y0 - 80 };
+    requestAnimationFrame(() => requestAnimationFrame(() => { fl.style.transform = `translate(${tr.left - x0}px, ${tr.top - y0}px) scale(.8)`; fl.style.opacity = '0.2'; }));
+    setTimeout(() => fl.remove(), 1200);
+    (window.__mmFlowShown = window.__mmFlowShown || []).push({ text: f.text, kind: f.kind, total: f.total, at: Math.round(performance.now()) });
+  }
+
+  // ---------- the guided first game: coach cards on the real house (Help.TOUR) ----------
+  const tourDone = () => store.get('tour', '') === 'done';
+  const canAct = () => { const st = S.game; return !!st && st.phase === 'play' && st.turn === S.viewer && mine(S.viewer) && !(R && R.busy()) && !isPaused(); };
+  function maybeTour() {
+    // only at the start of a game (your first or second round); later it waits in ☰ and How to play
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || st.round > 2 || tourDone() || !canAct()) return;
+    S.tourAsked = st.gid;
+    setTimeout(() => { if (S.game && !S.tour && canAct() && !$('#overlayRoot').children.length && !document.getElementById('passCover')) startTour(); else S.tourAsked = null; }, 700);
+  }
+  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); clearInterval(S.spotT); S.spotT = setInterval(placeSpot, 120); }
+  function endTour() { S.tour = null; store.set('tour', 'done'); clearInterval(S.spotT); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
+  const spotRoom = step => { if (!step || !step.spot || !S.game) return null; if (step.spot === 'foyer') return 0; const p = S.game.players[S.viewer]; return p && p.room !== 'out' ? p.room : 0; };
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return;
+    const step = T[t.i], box = $('#coach'), last = t.i === T.length - 1;
+    box.dataset.step = step.id;
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text.replace('<b>Try it now.</b>', '<b class="tryit">Try it now.</b>')}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" type="button" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" type="button" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" type="button" data-next>${last ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.classList.remove('hidden');
+    box.querySelector('[data-skip]').onclick = () => endTour();
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (last) endTour(); else { t.i++; renderTour(); } };
+    const room = spotRoom(step); if (room != null && R) R.focusRoom(room);
+    placeSpot(); tourHi();
+  }
+  function placeSpot() {
+    const sp = $('#coachSpot'), t = S.tour; if (!t || !S.game || !R) { sp.classList.add('hidden'); return; }
+    const room = spotRoom(Help.TOUR[t.i]), xy = room != null && R.roomScreen ? R.roomScreen(room) : null;
+    if (!xy) { sp.classList.add('hidden'); return; }
+    sp.style.left = xy.x + 'px'; sp.style.top = xy.y + 'px'; sp.classList.remove('hidden'); placeCoach();
+  }
+  // the coach card sits at the top of the house, or at the bottom when that would cover its own target
+  function placeCoach() {
+    const box = $('#coach'); if (box.classList.contains('hidden')) return;
+    const tgt = document.querySelector('.coachHi'); box.classList.remove('bottom'); if (!tgt) return;
+    const over = () => { const a = box.getBoundingClientRect(), b = tgt.getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)); };
+    const top = over(); if (top > 0) { box.classList.add('bottom'); if (over() > top) box.classList.remove('bottom'); }
+  }
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const step = Help.TOUR[t.i];
+    const e = step.target.split(',').map(q => [...document.querySelectorAll(q.trim())].find(x => x.offsetWidth > 0 && !x.classList.contains('hidden') && !x.closest('.hidden'))).find(Boolean);
+    if (e) e.classList.add('coachHi');
+    placeCoach();
+  }
+  // "Try it now": your first real action moves the tour on by itself
+  function tourActed() { const t = S.tour; if (!t || Help.TOUR[t.i].wait !== 'act') return; t.i++; setTimeout(() => { if (S.tour === t) renderTour(); }, 400); }
 
   // rules
   const RULES = `<div class="sheet rules"><h2>How to play</h2>
@@ -774,23 +993,28 @@
       <li>Carry your chest to the <b>Foyer</b> and out the <b>front door</b>, then open it. Gold and jewels: you win! Cobwebs: you get your key back, so head back inside.</li>
       <li>The Foyer and the front steps are safe: nobody can steal chests or clues from you there.</li>
       <li>If no one escapes by round ${MM.MAX_ROUNDS}, midnight strikes and everyone loses.</li></ul>
+    <h3>Help on screen</h3><ul><li><b>The guided tour</b> walks you through your first turn on the real house. Replay it from the ☰ menu or the button below.</li><li><b>The 💡 line</b> under the house says a good next move and why, with the numbers ("Try Key #3 on Chest 2 here: each chest opens with 2 of the 10 keys"). Tap it to see where. ⚖ puts every move you can make side by side, with what each gives and costs. ✕ turns the line off; the ☰ menu turns it back on.</li><li><b>Cards:</b> hover (or long-press on a phone) any room, door, furniture, chest or explorer for its card. A bot's card says what it will likely do next turn. Tap empty space to close it.</li><li><b>Why not?</b> Tap something you can't use yet, or a grey button, and a checklist says what's missing (✓ and ✗).</li><li><b>Your counters:</b> every card, key and chest you gain or lose shows as a note with the numbers, and your 🃏 and 🔑 counts tick. At the start of your turn, <b>While you were away</b> sums up the others' turns.</li></ul>
     <h3>Controls</h3><ul><li>When a bot (or another player online) takes an action, you see it step by step: a ring shows who is moving and a bubble says what they picked, a dotted line marks where they're going, then they go. Tap the house to skip a step, or <b>Skip ▸▸</b> for the rest. Want it quicker? Turn on <b>Fast bots</b> in the menu (☰).</li><li>Drag to turn the house, pinch or scroll to zoom, and slide with two fingers (or right-drag). ⟲ ⟳ turn it, 📐 tilts it, 🎯 finds your explorer. Use the floor buttons to see other floors. Tap glowing things to act.</li></ul>
     <div class="foot"><button class="btn gold" data-close>Got it</button></div></div>`;
-  document.addEventListener('click', e => { const o = e.target.closest('[data-open="rules"]'); if (o) overlay(RULES); });
+  document.addEventListener('click', e => { const o = e.target.closest('[data-open="rules"]'); if (!o) return; const sh = overlay(RULES); if (S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden')) { const b = el('button', 'btn go', `▶ Take the guided tour (${Help.TOUR.length} steps on the house)`); b.id = 'rTour'; b.style.cssText = 'width:100%;margin-top:12px'; b.onclick = () => { closeOverlay(sh); startTour(); }; sh.querySelector('.rules').insertBefore(b, sh.querySelector('.rules .foot')); } });
 
-  $('#endTurn').onclick = () => { const st = S.game; if (st && st.turn === S.viewer) { if (st.actions > 0) confirmSheet('End your turn?', `You still have ${st.actions} action${st.actions === 1 ? '' : 's'}.`, () => commit(S.viewer, { t: 'end' })); else commit(S.viewer, { t: 'end' }); } };
+  $('#endTurn').onclick = () => { const st = S.game; if ($('#endTurn').classList.contains('off')) { const w = st && Help.whyNot(myView(), S.viewer, { t: 'end' }); if (w) chkToast(w); else toast('Hang on, the others are still moving.'); return; } if (st && st.turn === S.viewer) { if (st.actions > 0) confirmSheet('End your turn?', `You still have ${st.actions} action${st.actions === 1 ? '' : 's'}.`, () => commit(S.viewer, { t: 'end' })); else commit(S.viewer, { t: 'end' }); } };
   $('#zIn').onclick = () => R.zoom(1.25); $('#zOut').onclick = () => R.zoom(0.8); $('#recenter').onclick = () => R.recenter();
   $('#rotL').onclick = () => R.rotate && R.rotate(-Math.PI / 4); $('#rotR').onclick = () => R.rotate && R.rotate(Math.PI / 4); $('#tiltBtn').onclick = () => R.tiltNext && R.tiltNext();
   const camBtns3D = () => { const on = !!(R && R.rotate); ['#rotL', '#rotR', '#tiltBtn'].forEach(q => $(q).classList.toggle('hidden', !on)); };
   $('#menuBtn').onclick = () => {
     const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="choices">
       <button class="choice" id="mSound">${Snd.on ? '🔈 Turn sound off' : '🔊 Turn sound on'}</button>
+      <button class="choice" id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: <b style="margin-left:6px">${coachOn() ? 'on' : 'off'}</b><small style="margin-left:8px;opacity:.75">a hint under the house: what to do next, and why</small></button>
+      ${S.game && S.game.phase === 'play' ? `<button class="choice" id="mTour">▶ Guided tour<small style="margin-left:8px;opacity:.75">${Help.TOUR.length} short steps on the real house</small></button>` : ''}
       <button class="choice" id="mFast" aria-pressed="${fastBots()}">⏩ Fast bots: <b style="margin-left:6px">${fastBots() ? 'on' : 'off'}</b><small style="margin-left:8px;opacity:.75">${fastBots() ? 'the others move quickly' : 'see each pick, then the move'}</small></button>
       ${S.mode === 'online' ? `<button class="choice" id="mCode">🔗 Room code: <b style="margin-left:6px;letter-spacing:.2em">${S.room ? S.room.code : ''}</b></button>` : ''}
       <button class="choice" id="mPause">⏸ Pause</button>
       <button class="choice" id="mLeave">${S.mode === 'online' ? '🚪 Leave for now' : '💾 Save and quit'}</button>
       <button class="choice" id="mEnd">${S.mode === 'online' ? '✖ Leave for good' : '✖ End this game'}</button>${location.pathname.includes('/games/') ? '<a class="choice" href="../../index.html" style="text-decoration:none">🕹️ Back to the arcade</a>' : ''}</div><div class="foot"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); closeOverlay(o); };
+    o.querySelector('#mCoach').onclick = () => { store.set('coach', !coachOn()); closeOverlay(o); if (S.game) renderHUD(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mFast').onclick = () => { store.set('fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on: the others move quickly.' : 'Fast bots off: you\'ll see what each explorer picks, then the move.'); };
     o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); };
     o.querySelector('#mLeave').onclick = () => { closeOverlay(o); if (S.mode === 'local') { saveLocal(); Saves.flush(); toast('Saved. Pick it up from Continue.'); } else toast('Rejoin from Continue on the start screen. Bots keep playing only while the host is here.'); clearTimeout(S.botT); if (S.room) S.room.stop(); S.game = null; S.room = null; S.doc = null; S.mode = null; S.pauseShown = false; Saves.closePause(); showTitle(); cont.render(); };
@@ -842,5 +1066,5 @@
   startTitleArt();
 
   // test hook (used by the automated browser checks)
-  window.__mm = { S, commit, MM, ME, get R() { return R; }, startLocal, resumeLocal, pause, Saves };
+  window.__mm = { S, commit, MM, ME, get R() { return R; }, startLocal, resumeLocal, pause, Saves, Help, onTap, showCard, hideCard, startTour, renderHUD, myView, onState };
 })();

@@ -471,10 +471,14 @@
     // ---------- input ----------
     const toWorld = (sx, sy) => ({ x: (sx - vw / 2) / cam.z + cam.x, y: (sy - vh / 2) / cam.z + cam.y });
     let down = null, moved = false;
-    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); down = { x: e.offsetX, y: e.offsetY, cy: cam.ty }; moved = false; });
-    canvas.addEventListener('pointermove', e => { if (!down) return; const dy = e.offsetY - down.y; if (Math.abs(dy) > 8) moved = true; if (moved) { cam.ty = down.cy - dy / cam.z; cam.y = cam.ty; cam.user = 4; } });
+    const hitsAt = (sx, sy) => { const w = toWorld(sx, sy); return targets.filter(tg => tg.r && Math.hypot(tg.x - w.x, tg.y - w.y) < tg.r).sort((a, b) => (a.kind === 'mark' ? 0 : 1) - (b.kind === 'mark' ? 0 : 1) || Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y)); };
+    let lpT = null; // a long press looks at a rig (its card) without acting on it
+    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); down = { x: e.offsetX, y: e.offsetY, cy: cam.ty }; moved = false; clearTimeout(lpT);
+      if (hooks.look) { const d0 = down; lpT = setTimeout(() => { if (down === d0 && !moved) { d0.long = true; hooks.look(hitsAt(d0.x, d0.y), d0.x, d0.y); } }, 550); } });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.hover) hooks.hover([], 0, 0); });
+    canvas.addEventListener('pointermove', e => { if (!down && e.pointerType === 'mouse' && hooks.hover) hooks.hover(hitsAt(e.offsetX, e.offsetY), e.offsetX, e.offsetY); if (!down) return; const dy = e.offsetY - down.y; if (Math.abs(dy) > 8) moved = true; if (moved) { cam.ty = down.cy - dy / cam.z; cam.y = cam.ty; cam.user = 4; } });
     canvas.addEventListener('pointerup', e => {
-      if (!down) return; const was = moved; down = null; if (was) return;
+      if (!down) return; const was = moved, long = down.long; down = null; clearTimeout(lpT); if (was || long) return;
       const sx = e.offsetX, sy = e.offsetY;
       const strip = targets.find(tg => tg.kind === 'strip' && sx >= tg.screen.x0 && sx <= tg.screen.x1 && sy >= tg.screen.y0 && sy <= tg.screen.y1);
       if (strip) { cam.ty = cy(strip.screen.toRow(sy)); cam.user = 5; return; }
@@ -500,6 +504,7 @@
     return { setState, busy, resize, zoom: zoomBy, skip, debugKind: () => cur && cur.kind, forget() { state = null; queue.length = 0; cur = null; seqShow = null; seqOn = false; }, recenter() { cam.user = 0; cam.follow = true; },
       get seqActive() { return !!(cur && cur.seq) || queue.some(q => q.seq); },
       focusCar(id) { const s = shown[id]; if (!s) return; cam.ty = s.y - RH * 2; cam.user = 30; },
+      focusRow(row) { cam.ty = cy(row) - RH * 2; cam.user = 30; },
       snap() { followIds = null; followY = null; cam.user = 0; cam.follow = true; },
       ease() { if (!(down && moved)) { cam.user = 0; cam.follow = true; } },
       get chunks() { return chunks; } };

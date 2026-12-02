@@ -239,6 +239,48 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 #curtain{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#5a3326,#1a1012 70%);padding:20px;text-align:center}
 #curtain h2{font:400 clamp(30px,8vw,52px)/1 var(--sign,Impact);margin:0 0 10px}
 #curtain p{color:var(--muted);max-width:420px;margin:0 auto 18px;font-size:17px}
+/* the game explains itself (Dec 2, 2026): the 💡 line, the guided tour, rig cards, checklists, the compare sheet */
+#coachLine{display:flex;gap:6px;align-items:stretch;margin:0 0 8px}
+#coachLine .go2{flex:1;min-width:0;border:0;text-align:left;border-radius:10px;padding:5px 10px;min-height:44px;background:linear-gradient(90deg,rgba(47,184,172,.24),rgba(47,184,172,.06));box-shadow:inset 4px 0 0 var(--tq),inset 0 0 0 1px rgba(47,184,172,.3);font:600 15px/1.25 var(--body);color:var(--bone)}
+#coachLine .go2:hover{filter:brightness(1.15)}
+#coachLine .x{border:0;width:44px;min-height:44px;border-radius:10px;background:rgba(255,255,255,.06);color:var(--muted);font-size:15px}
+#coach{position:absolute;right:8px;top:8px;z-index:8;width:min(400px,calc(100% - 16px));padding:12px 14px 10px;background:linear-gradient(170deg,#4a4144,#2a2526);border:2px solid var(--sunset);border-radius:6px 16px 6px 16px;box-shadow:0 14px 34px rgba(0,0,0,.6);max-height:62%;overflow:auto}
+#coach.low{top:auto;bottom:8px}
+#coach p{margin:0 0 8px;font-size:16px;line-height:1.35;color:var(--bone)}
+#coach p b{color:var(--sunset2)}
+#coach .tt{display:block;font:400 17px var(--sign);color:var(--sunset2);margin-bottom:3px}
+#coach .cb{display:flex;align-items:center;gap:6px}
+#coach .cb em{font-style:normal;font-size:14px;color:var(--muted);min-width:30px}
+#coach .cb .btn{min-height:44px;min-width:44px;padding:8px 12px;font-size:15px}
+#coach .sk{margin-right:auto}
+.coachHi{outline:3px solid var(--sunset2)!important;outline-offset:2px;animation:coachHi 1.1s ease-in-out infinite;border-radius:10px}
+@keyframes coachHi{50%{outline-color:rgba(255,176,106,.25)}}
+#card{position:absolute;z-index:7;width:min(300px,calc(100% - 16px));padding:10px 12px;background:rgba(30,26,27,.95);border-left:6px solid var(--c,#e8742a);border-radius:6px 12px 12px 6px;box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;font-size:14px;line-height:1.3}
+#card h4{margin:0 0 4px;font:400 16px var(--sign);color:var(--c,#f2e6cf)}
+#card p{margin:3px 0 0;color:var(--bone)}
+#card p.i{color:#ffd6a6}
+#card p.danger{color:#ffb3a6}
+#away{position:absolute;right:8px;top:8px;z-index:6;width:min(330px,calc(100% - 120px));padding:8px 10px 8px 12px;background:rgba(30,26,27,.92);border-left:5px solid var(--tq);border-radius:4px 12px 12px 4px;font-size:14px;line-height:1.3;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+#away h5{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;font:400 15px var(--sign);color:var(--tq)}
+#away h5 button{border:0;width:44px;height:44px;margin:-10px -8px -10px 0;border-radius:10px;background:transparent;color:var(--muted);font-size:16px}
+#away p{margin:2px 0 0;color:var(--bone)}
+.toast.chk{border-left-color:#ffb3a6;display:flex;flex-direction:column;gap:2px}
+.toast.chk b{color:var(--bone)} .toast.chk span{font-size:15px} .toast.chk .y{color:#9fe0b0} .toast.chk .n{color:#ffb3a6}
+.toast.flow{border-left-color:var(--tq)}
+.btn.blocked,.die.blocked{opacity:.42}
+#tools .btn{min-height:44px}
+.cmp{width:100%;border-collapse:separate;border-spacing:4px;font-size:14px}
+.cmp th{text-align:left;font-weight:700;color:var(--muted);font-size:13px;padding:0 4px}
+.cmp th.r{color:var(--bone);font-size:15px;vertical-align:top;width:76px}
+.cmp th.r small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.cmp td button{width:100%;min-height:44px;border:0;border-radius:8px;background:#1e1a1b;color:var(--bone);text-align:left;padding:5px 7px;font:600 13px/1.2 var(--body);box-shadow:inset 0 0 0 1px rgba(242,230,207,.12)}
+.cmp td button.no{color:var(--muted);opacity:.7}
+.cmp td button.on{box-shadow:inset 0 0 0 3px var(--sunset)}
+#myRigs .rig.up{animation:rigUp .9s ease}
+@keyframes rigUp{30%{box-shadow:0 0 0 3px var(--tq),0 0 18px rgba(47,184,172,.7)}}
+@media (max-width:619px){#coach p{font-size:15px;margin-bottom:6px}#coach .tt{font-size:15px}#coachLine{margin-bottom:6px}#coachLine .go2{font-size:14px;line-height:1.2;padding:4px 9px}#coachLine .go2 span{display:-webkit-inline-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;vertical-align:top}#dock.coached #hint .more{display:none}#away{left:108px;width:auto}#away p:nth-of-type(n+4){display:none}.cmp th.r{width:56px}}
+@media (min-width:980px){#side{position:relative}#side #coach{left:8px;right:8px;width:auto;top:8px}#side #coach.low{top:auto;bottom:8px}#side #away{left:8px;right:8px;width:auto;top:auto;bottom:8px;background:#2a2526;max-height:60%;overflow:auto}}
+@media (max-height:500px) and (orientation:landscape){#coach{max-height:78%}#coach p{font-size:14px}#coachLine .go2{font-size:13px}}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 
@@ -291,10 +333,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 
 <section id="game" class="hidden">
   <div id="topbar"><div id="drivers"></div><button class="icon" data-open="rules" aria-label="How to play">?</button><button class="icon" id="pauseBtn" aria-label="Pause"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="10" y="1" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button><button class="icon" id="menuBtn" aria-label="Menu">☰</button></div>
-  <div id="stage"><canvas id="cv"></canvas><div id="zoomBtns"><button id="snapBtn" aria-label="Back to my rigs" title="Back to my rigs">🎯</button><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="rotL" class="cam3d hidden" aria-label="Turn the view left">⟲</button><button id="rotR" class="cam3d hidden" aria-label="Turn the view right">⟳</button><button id="viewBtn" class="cam3d hidden" aria-label="Change the camera tilt">◩</button></div><div id="myRigs" class="hidden" aria-label="My rigs"></div><div id="rollTray" class="plate" aria-live="polite"></div><div id="banner"></div><div id="toasts" aria-live="polite"></div></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="zoomBtns"><button id="snapBtn" aria-label="Back to my rigs" title="Back to my rigs">🎯</button><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="rotL" class="cam3d hidden" aria-label="Turn the view left">⟲</button><button id="rotR" class="cam3d hidden" aria-label="Turn the view right">⟳</button><button id="viewBtn" class="cam3d hidden" aria-label="Change the camera tilt">◩</button></div><div id="myRigs" class="hidden" aria-label="My rigs"></div><div id="rollTray" class="plate" aria-live="polite"></div><div id="banner"></div><div id="toasts" aria-live="polite"></div><div id="away" class="hidden" aria-live="polite"></div><div id="card" class="hidden" role="tooltip"></div><div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div></div>
   <aside id="side"><h3>Road log</h3><div id="log"></div></aside>
   <div id="dock">
     <div id="seqBar" class="hidden" aria-live="polite"></div>
+    <div id="coachLine" class="hidden"></div>
     <div id="dockRow"><div id="dice"></div><div id="hint"></div><button class="btn go" id="mainBtn">Ready</button></div>
     <div id="tools"></div>
   </div>
@@ -304,6 +347,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 
 <script src="config.js"></script>
 <script src="engine.js"></script>
+<script src="help.js"></script>
 <script src="art.js"></script>
 <script src="render.js"></script>
 <script src="render3d.js"></script>

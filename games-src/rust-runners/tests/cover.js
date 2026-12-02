@@ -1,4 +1,5 @@
 // Makes cover.jpg (480x640) from the game itself: NODE_PATH=$(npm root -g) node tests/cover.js
+// (These play as a returning player: the guided first-race tour is marked done. tests/ux.js covers the tour.)
 const { chromium } = require('playwright');
 const sharp = require('sharp');
 const path = require('path');
@@ -6,7 +7,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await (await browser.newContext({ viewport: { width: 480, height: 880 }, deviceScaleFactor: 2 })).newPage();
-  await p.goto('http://localhost:8800/rust-runners/index.html'); await p.evaluate(() => localStorage.clear());
+  await p.goto('http://localhost:8800/rust-runners/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); });
   await p.evaluate(() => { window.__rr.startLocal([{ name: 'You', pet: 'dog', bot: true }, { name: 'Mittens', pet: 'cat', bot: true }, { name: 'Clover', pet: 'bunny', bot: true }, { name: 'Ember', pet: 'fox' }], true); });
   await p.addStyleTag({ content: '#zoomBtns,#toasts,#banner,#rollTray,.overlay{display:none!important}#stage canvas+canvas{opacity:0}' });
   // a few rounds in, so the pack is spread out with a wreck or two

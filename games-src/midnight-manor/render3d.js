@@ -978,6 +978,9 @@
       tiltNext() { tilt = (tilt + 1) % PITCH.length; cam.t.pitch = PITCH[tilt]; return tilt; },
       recenter() { cam.follow = true; cam.userZoomed = false; cam.t.dist = defaultDist(); cam.t.pitch = PITCH[tilt = 1]; if (state) focus(hooks.focusPid ? hooks.focusPid() : state.turn, true); },
       get follow() { return cam.follow; },
+      // where a room or an explorer is on screen (the guided tour's spotlight and the resource beats), or null off this floor
+      roomScreen(id) { const r = state && state.rooms[id]; if (!r || r.f !== floor) return null; const p = project([r.x + 0.5, LV(r.f) + 0.05, r.y + 0.5]); return p ? { x: p[0], y: p[1] } : null; },
+      pawnScreen(pid) { const pp = pawnPos[pid]; if (!pp || pp.f !== floor) return null; const [x, y, z] = W3(pp.x, pp.y, pp.f), p = project([x, y + 0.2, z]); return p ? { x: p[0], y: p[1] } : null; },
       hitAt: hit, project, _debug: { cam, targets: () => targets, pawnPos, vis, now: () => now, fps }
     };
   }

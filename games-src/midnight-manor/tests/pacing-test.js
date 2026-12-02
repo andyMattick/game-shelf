@@ -64,7 +64,8 @@ const range = (xs, k) => xs.length ? `${Math.min(...xs.map(x => x[k]))}-${Math.m
     // ---- the dock says what the bot picked and offers Skip; pause holds; a tap skips a beat; Skip the rest
     await p.evaluate(() => { window.__mmSeqLog = []; });
     let seen = false; const t1 = Date.now();
-    while (Date.now() - t1 < 600000) { await humanStep(p); if (await p.evaluate(() => __mm.R.beat() === 'pick')) { seen = true; break; } await sleep(30); }
+    // a pick that started after the log was cleared (one already under way can end before the pause lands: a test race)
+    while (Date.now() - t1 < 600000) { await humanStep(p); if (await p.evaluate(() => { const L = (window.__mmSeqLog || []).filter(Boolean); return __mm.R.beat() === 'pick' && L.length > 0 && L[L.length - 1].stage === 'pick'; })) { seen = true; break; } await sleep(30); }
     if (seen) {
       // hold first (screenshots are slow on this machine), then look
       const before = (await log(p)).length;

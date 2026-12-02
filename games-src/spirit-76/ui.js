@@ -1,7 +1,7 @@
 /* Spirit of '76: title, campaign ledger, briefings, turns, online rooms, bots and the score pad. */
 (function () {
   'use strict';
-  const SV = window.SV, Snd = window.SVSound, Net = window.GameNet, RND = window.SVRender, SCN = SV.SCENARIOS;
+  const SV = window.SV, Snd = window.SVSound, Net = window.GameNet, RND = window.SVRender, SCN = SV.SCENARIOS, Help = window.SVHelp;
   const GAME_ID = 'spirit-76';
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -10,7 +10,10 @@
   const SIDE = SV.SIDES, SIDE_COL = RND.SIDE_COL;
   const icons = {}; const icon = (nat, type, size) => icons[nat + type + size] || (icons[nat + type + size] = RND.icon(nat, type, size));
   const adapter = Net.detect(), ME = Net.clientId(adapter.kind === 'local');
-  const S = { mode: null, war: 'campaign', game: null, room: null, doc: null, viewer: null, sel: null, acting: false, botT: null, overShown: false, reported: false, lastKey: null, camp: null, campKey: null, players: null, side: 0, hover: -1, curtainOK: null, paused: false, pauseShown: false };
+  const S = { mode: null, war: 'campaign', game: null, room: null, doc: null, viewer: null, sel: null, acting: false, botT: null, overShown: false, reported: false, lastKey: null, camp: null, campKey: null, players: null, side: 0, hover: -1, curtainOK: null, paused: false, pauseShown: false,
+    // the game explains itself (help.js): the tour, the flows waiting for their beat, the score as shown, "while you were
+    // away", the cached view, intents and advice
+    tour: null, tourAsked: null, lastAct: 0, pend: {}, flowLog: [], tickLog: [], shown: null, shownGid: null, bumpAt: [0, 0], awayBuf: [], away: null, vCache: null, iCache: null, aCache: null, intentShow: null };
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
   const myName = () => (prof.name || 'Colonel').slice(0, 16);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
@@ -160,7 +163,7 @@
       S.camp = doc.campaign || null;
       if ($('#game').classList.contains('hidden')) showGame();
       const fresh = !S.game || doc.game.gid !== S.game.gid;
-      if (fresh || doc.game.v !== S.game.v) { if (fresh) { S.overShown = false; S.reported = false; closeOverlay(); } S.game = doc.game; onState(); if (fresh) { briefing(); setTimeout(() => R && R.fit(), 30); } }
+      if (fresh || doc.game.v !== S.game.v) { if (fresh) { S.overShown = false; S.reported = false; closeOverlay(); } else noteFlows(S.game, doc.game); S.game = doc.game; onState(); if (fresh) { briefing(); setTimeout(() => R && R.fit(), 30); } }
       if (doc.status === 'between' && S.overShown && S.betweenSeen !== doc.campaign.history.length) { S.betweenSeen = doc.campaign.history.length; gameOver(); }
       const goesOn = doc.game.phase !== 'over' || (doc.campaign && !doc.campaign.over);
       if (goesOn) Saves.rememberRoom(doc.code, { label: doc.campaign ? 'Online campaign' : 'Online battle', detail: saveDetail(doc.game, doc.campaign) }); else Saves.forgetRoom(doc.code);
@@ -222,7 +225,7 @@
   function showGame() {
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden');
     if (!R) R = RND.Renderer($('#cv'), { onTap, hover: onHover, dragStart, dragOver, drop, idle: () => { refresh(); maybeCurtain(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), turn: e => turnBanner(e), over: () => refresh(),
-      stepwise: () => !fastBots() && S.skipTurn !== turnKey(), isMine: side => mine(side), seq: seqCaption });
+      stepwise: () => !fastBots() && S.skipTurn !== turnKey(), isMine: side => mine(side), seq: seqCaption, beat: e => flowBeat(e), look: (c, sx, sy) => lookCard(c, sx, sy) });
     else R.resize();
     if (R.hold) R.hold(false);
   }
@@ -261,7 +264,8 @@
     if (S.acting && !isBot) return; const st = S.game;
     if (pausedNow()) { if (!isBot) toast('The battle is paused.'); return; }
     const err = SV.check(st, side, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
-    if (S.mode === 'local') { S.game = SV.apply(st, side, act); saveLocal(); return onState(); }
+    if (!isBot && act.t !== 'end' && act.t !== 'resign') { S.lastAct++; S.away = null; }
+    if (S.mode === 'local') { S.game = SV.apply(st, side, act); noteFlows(st, S.game); saveLocal(); return onState(); }
     S.acting = !isBot; const gid = st.gid;
     try { const ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || SV.check(d.game, side, act)) return false; d.game = SV.apply(d.game, side, act); }); if (!ok && !isBot) toast('That didn\'t go through. Try again.'); } finally { S.acting = false; refresh(); }
   }
@@ -285,6 +289,7 @@
   // ---------- what the field shows ----------
   function uiFor(st) {
     const ui = { hover: S.hover >= 0 ? S.hover : null };
+    if (S.intentShow && S.intentShow.length) ui.intents = S.intentShow;
     if (canAct() && S.sel != null) {
       const u = st.units[S.sel];
       if (u && u.alive && u.side === S.viewer) {
@@ -298,13 +303,13 @@
     }
     return ui;
   }
-  function refresh() { const st = S.game; if (!st || !R) return; R.setState(st, S.viewer, uiFor(st)); renderHUD(); if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); } }
+  function refresh() { const st = S.game; if (!st || !R) return; R.setState(st, S.viewer, uiFor(st)); renderHUD(); renderCoach(); renderAway(); tourHi(); maybeTour(); if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); } }
   function renderHUD() {
     const st = S.game, sc = SCN[st.bi], need = sc.win;
     $('#round').innerHTML = `<span class="bn">${esc(sc.name)} · </span>round ${st.round}/${st.rounds}`;
     // the score and the dispatches wait until the moves on the field have played, so they never give a result away early
     const playing = R && R.busy() && $('#log').childElementCount > 0;
-    if (!playing) $('#scores').innerHTML = [0, 1].map(s => `<span class="sc${st.turn === s && st.phase === 'play' ? ' turn' : ''}" title="${SIDE[s]}: ${st.score[s]} of ${need[s]} victory points"><img alt="" src="${RND.flag(s)}">${st.score[s]}/${need[s]}<span class="bar"><i style="width:${Math.min(100, st.score[s] / need[s] * 100)}%;background:${SIDE_COL[s]}"></i></span></span>`).join('');
+    renderScores();
     // goals and log
     $('#goals').innerHTML = sc.goals.map(g => `<li>${esc(g)}</li>`).join('') + `<li><b>Time:</b> ${sc.time === 'vp' ? 'when the rounds run out, the side with more points wins.' : `if nobody reaches their goal, the ${SIDE[sc.time]} win.`}</li>`;
     if (!playing) $('#log').innerHTML = st.log.slice().reverse().map(l => `<div class="${l.big ? 'big' : ''}" style="--c:${l.who != null ? SIDE_COL[l.who] : '#9a8a6a'}">${esc(l.t)}</div>`).join('');
@@ -324,6 +329,9 @@
       hint.innerHTML = `<b>${esc(SV.unitName(u))}</b>${u.o ? ' with an officer' : ''}, strength ${u.str}/${u.max}, in ${tt.name.toLowerCase()}. ${bits.join(' ')}`;
       const acts = [];
       if (SV.canExit(st, u) && can) acts.push(btn('March off the field', 'blue small', () => commit(S.viewer, { t: 'exit', u: u.id })));
+      else if (SCN[st.bi].obj.some(o => o.type === 'exit' && o.side === S.viewer)) { const b = btn('March off', 'blue small off', () => { Snd.bad(); whyToast('March off the field', Help.checklist(vw(), S.viewer, { t: 'exit', u: u.id })); }); b.setAttribute('aria-disabled', 'true'); acts.push(b); }
+      const opts = Help.actionOptions(vw(), S.viewer, u.id);
+      if (opts.length) { const box = el('div', 'mopts'); opts.forEach(o => { const b = el('button', o.kind, esc(o.text)); b.dataset.key = optKey(o.act); b.onclick = () => commit(S.viewer, o.act); box.appendChild(b); }); panel.appendChild(box); }
       panel.appendChild(row([el('span', '', orders), ...acts, el('span', 'grow'), btn('Done', 'ghost small', () => { S.sel = null; refresh(); }), btn('End turn', 'red', endTurn)]));
     } else {
       hint.innerHTML = `<b>Your turn.</b> Tap one of your units. You have ${st.orders} order${st.orders === 1 ? '' : 's'}; an officer's order also moves the units beside him.`;
@@ -349,6 +357,11 @@
     }
     const u = c >= 0 ? SV.unitAt(st, c) : null;
     if (u && u.side === S.viewer) { S.sel = S.sel === u.id ? null : u.id; Snd.pick(); return refresh(); }
+    // a selected unit and a hex it can't act on: say why, and keep it selected
+    if (sel && sel.alive && c >= 0 && (u || SV.dist(sel.at, c) <= SV.TYPES[sel.type].move + 2)) {
+      const act = u ? (SV.dist(sel.at, c) === 1 && sel.type !== 'cannon' && (!SV.TYPES[sel.type].range || sel.fired) ? { t: 'charge', u: sel.id, at: c } : SV.TYPES[sel.type].range ? { t: 'fire', u: sel.id, at: c } : { t: 'charge', u: sel.id, at: c }) : { t: 'move', u: sel.id, to: c };
+      Snd.bad(); whyToast(`${act.t === 'move' ? 'Move' : act.t === 'fire' ? 'Fire' : 'Charge'} ${act.t === 'move' ? 'there' : 'the ' + SV.unitName(u)}`, Help.checklist(vw(), S.viewer, act)); return u ? describe(c, sx, sy) : null;
+    }
     S.sel = null; refresh(); describe(c, sx, sy);
   }
   let dragging = null;
@@ -364,12 +377,170 @@
     const fx = [t.cover && `cover: shots at it roll ${t.cover} fewer ${t.cover > 1 ? 'dice' : 'die'}`, t.hold && 'troops here shrug off one fall-back', t.stop && 'moving in ends the move', t.block && 'blocks line of sight', t.high && 'high ground', t.exposed && 'troops here are exposed (+1 die against them)', t.no && 'impassable'].filter(Boolean);
     let h = `<h4>${t.name}</h4>${fx.length ? `<div class="mut">${fx.join('; ')}.</div>` : ''}`;
     sc.obj.forEach((o, k) => { if (o.hex && SV.idx(o.hex[0], o.hex[1]) === c) h += `<div>★ <b>${esc(o.label)}</b>: worth ${o.vp} to ${o.side === 'any' ? 'whoever holds it' : 'the ' + SIDE[o.side]}${st.ctrl[k] >= 0 ? `, held by the ${SIDE[st.ctrl[k]]}` : ''}.</div>`; });
-    if (u) { const T = SV.TYPES[u.type]; h += `<div style="margin-top:6px;border-left:4px solid ${SIDE_COL[u.side]};padding-left:6px"><b>${esc(SV.unitName(u))}</b>${u.o ? ' · officer' : ''}<br>Strength ${u.str}/${u.max} · moves ${T.move}${T.range ? ` · range ${T.range}` : ''}${u.side === S.viewer && st.turn === u.side && u.ordered ? ' · ordered' : ''}</div>`; }
+    if (u) {
+      const T = SV.TYPES[u.type]; h += `<div style="margin-top:6px;border-left:4px solid ${SIDE_COL[u.side]};padding-left:6px"><b>${esc(SV.unitName(u))}</b>${u.o ? ' · officer' : ''}<br>Strength ${u.str}/${u.max} · moves ${T.move}${T.range ? ` · range ${T.range}` : ''}${u.side === S.viewer && st.turn === u.side && u.ordered ? ' · ordered' : ''}</div>`;
+      h += `<div class="can">${esc(T.range ? `Fires ${T.fire.slice(1).join('/')} dice at range 1${T.range > 1 ? '–' + T.range : ''}${T.still ? ', not after moving' : ''}. Charges with ${T.melee}.` : `Never fires. Charges with ${T.melee}, and may charge again if the enemy gives way.`)}</div>`;
+      if (S.viewer != null && st.phase === 'play') {
+        const v = vw(), ust = Help.unitStatus(v, S.viewer, u.id); if (ust && u.side === S.viewer) h += `<div class="status ${ust.level}">${esc(ust.text.replace(/^strength \d+ of \d+ · /, ''))}</div>`;
+        if (u.side !== S.viewer && st.players[u.side].bot && mine(S.viewer)) { const it = its().find(x => x.u === u.id); h += `<div class="intent">${esc(it ? Help.intentText(v, it, S.viewer) : `Next ${SIDE[u.side]} turn: likely holds where it is.`)}<small>What a steady general would do, from what you can see. Its secret personality may choose otherwise.</small></div>`; }
+      }
+    }
     return h;
   }
-  function showCard(c, sx, sy) { const card = $('#card'); card.innerHTML = cardHTML(c); card.classList.remove('hidden'); const st = $('#stage').getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight; let x = sx + 16, y = sy + 12; if (x + w > st.width - 8) x = sx - w - 16; if (y + h > st.height - 8) y = st.height - h - 8; card.style.left = Math.max(8, x) + 'px'; card.style.top = Math.max(8, y) + 'px'; }
-  function hideCard() { $('#card').classList.add('hidden'); }
-  function describe(c, sx, sy) { if (c < 0 || sx == null) return; showCard(c, sx, sy); clearTimeout(describe.t); describe.t = setTimeout(hideCard, 3500); }
+  function showCard(c, sx, sy) { const card = $('#card'); card.innerHTML = cardHTML(c); const cu = S.game && c >= 0 ? SV.unitAt(S.game, c) : null; setIntents(cu && cu.side !== S.viewer ? its().filter(x => x.u === cu.id) : null); card.classList.remove('hidden'); const st = $('#stage').getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight; let x = sx + 16, y = sy + 12; if (x + w > st.width - 8) x = sx - w - 16; if (y + h > st.height - 8) y = st.height - h - 8; card.style.left = Math.max(8, x) + 'px'; card.style.top = Math.max(8, y) + 'px'; }
+  function hideCard() { $('#card').classList.add('hidden'); setIntents(null); }
+  // a tapped card stays until the next tap (anywhere: the card lets taps through), so there is time to read its intent
+  function describe(c, sx, sy) { if (c < 0 || sx == null) return; showCard(c, sx, sy); }
+
+  // ================= THE GAME EXPLAINS ITSELF (help.js) =================
+  // ---------- the side's view, the bot's intents and the advice, cached per state ----------
+  function vw() { const st = S.game, k = st.gid + ':' + st.v + ':' + S.viewer + ':' + st.phase; if (!S.vCache || S.vCache.k !== k) S.vCache = { k, v: Help.view(st, S.viewer) }; return S.vCache.v; }
+  function its() { const st = S.game, k = st.gid + ':' + st.v + ':' + S.viewer; if (!S.iCache || S.iCache.k !== k) { let list = []; try { list = Help.intents(vw(), S.viewer); } catch (e) { list = []; } S.iCache = { k, list }; } return S.iCache.list; }
+  function adv() { const st = S.game, k = st.gid + ':' + st.v + ':' + S.viewer; if (!S.aCache || S.aCache.k !== k) { let list = []; try { list = Help.advice(vw(), S.viewer, { intents: its() }); } catch (e) { list = []; } S.aCache = { k, list }; } return S.aCache.list; }
+  const oneScreen = () => S.mode === 'online' || humans(S.game).length === 1;
+  const optKey = a => a.t + ':' + (a.at != null ? a.at : a.to != null ? a.to : '');
+  function setIntents(list) { const k = JSON.stringify(list || null); if (k === S.intentKey) return; S.intentKey = k; S.intentShow = list && list.length ? list : null; if (S.game && R) R.setState(S.game, S.viewer, uiFor(S.game)); }
+
+  // ---------- resource flows: every point and every hit is a beat where it happens ----------
+  // Each change of state is read for its flows (help.js); each waits for its effect to land on the field (the renderer's
+  // beat), then a toast says it with the numbers and the score pad ticks. The others' turns are kept for "while you were away".
+  function noteFlows(prev, next) {
+    const me = S.viewer; if (!prev || !next || prev.gid !== next.gid || me == null) return;
+    let list = []; try { list = Help.flows(prev, next, me); } catch (e) { list = []; }
+    for (const f of list) { const key = next.gid + ':' + f.seq; (S.pend[key] = S.pend[key] || []).push(f); }
+    if (!mine(me) || !oneScreen()) return;
+    if (prev.turn !== me && prev.phase === 'play') S.awayBuf.push(...list);
+    if (next.turn === me && prev.turn !== me && next.phase === 'play') { const lines = Help.away(S.awayBuf, me); S.away = lines.length ? { lines, round: next.round } : null; S.awayBuf = []; }
+  }
+  function flowBeat(e) {
+    const st = S.game; if (!st) return;
+    const key = st.gid + ':' + e.seq, list = S.pend[key]; if (!list) return; delete S.pend[key];
+    for (const f of list) {
+      S.flowLog.push({ seq: f.seq, kind: f.kind, side: f.side, pts: f.pts, text: f.text, gain: f.gain, at: Date.now() }); if (S.flowLog.length > 60) S.flowLog.shift();
+      if ((f.pts[0] || f.pts[1]) && f.kind === 'hold' && R && R.float) R.float(f.at, f.pts.map((n, s) => n ? `${n > 0 ? '+' : '−'}${Math.abs(n)} ${SIDE[s]}` : '').filter(Boolean).join(' · '), f.side === 0 ? '#c4d6ff' : '#ffc4bc');
+      if (f.pts[0] || f.pts[1]) { if (!S.shown || S.shownGid !== st.gid) { S.shown = st.score.slice(); S.shownGid = st.gid; } for (const s of [0, 1]) if (f.pts[s]) { S.tickLog.push({ side: s, from: S.shown[s], to: S.shown[s] + f.pts[s] }); if (S.tickLog.length > 30) S.tickLog.shift(); S.shown[s] += f.pts[s]; S.bumpAt[s] = performance.now(); } renderScores(); }
+      // points always get a toast; hits only when the field shows one of your units in it (one screen)
+      const show = !f.minor || (mine(S.viewer) && f.hits && (S.mode === 'online' || humans(st).length === 1));
+      if (show) toast(f.text, 'flow' + (f.gain === false ? ' loss' : f.gain ? ' gain' : ''), f.minor ? 2600 : 5000);
+    }
+  }
+  // the score pad shows the score as the beats have played it; it ticks with each one
+  function renderScores() {
+    const st = S.game; if (!st) return; const need = SCN[st.bi].win, busy = R && R.busy();
+    if (!busy || !S.shown || S.shownGid !== st.gid) { S.shown = st.score.slice(); S.shownGid = st.gid; }
+    const now = performance.now(), sh = S.shown;
+    $('#scores').innerHTML = [0, 1].map(s => `<span class="sc${st.turn === s && st.phase === 'play' ? ' turn' : ''}${now - S.bumpAt[s] < 900 ? ' bump' : ''}" data-s="${s}" title="${SIDE[s]}: ${sh[s]} of ${need[s]} victory points"><img alt="" src="${RND.flag(s)}"><span class="scv">${sh[s]}/${need[s]}</span><span class="bar"><i style="width:${Math.min(100, sh[s] / need[s] * 100)}%;background:${SIDE_COL[s]}"></i></span></span>`).join('');
+  }
+  $('#scores').onclick = () => { const st = S.game; if (!st) return; const v = vw(); toast(Help.scoreLine(v, 0).text + ' ' + Help.scoreLine(v, 1).text, '', 8000); };
+  // ---------- while you were away ----------
+  function renderAway() {
+    const box = $('#away'), st = S.game;
+    if (!S.away || !st || !canAct() || st.turn !== S.viewer) { box.classList.add('hidden'); return; }
+    if (box.dataset.k !== S.away.lines.join('|')) {
+      box.dataset.k = S.away.lines.join('|');
+      box.innerHTML = `<div class="aw"><h5>While you were away</h5>${S.away.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div><button aria-label="Close the summary">✕</button>`;
+      box.querySelector('button').onclick = () => { S.away = null; renderAway(); };
+    }
+    box.classList.remove('hidden');
+  }
+  // ---------- the 💡 advice line: the most useful next order, and why, from what your side can see ----------
+  const coachOn = () => store.get('sv:coach', true) !== false;
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game, me = S.viewer;
+    $('#dock').classList.remove('hasCoach');
+    if (!coachOn() || !st || me == null || !mine(me) || st.phase !== 'play' || st.turn !== me || !canAct()) { box.classList.add('hidden'); return; }
+    const a = adv()[0]; if (!a) { box.classList.add('hidden'); return; }
+    if (box.dataset.text !== a.text) {
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.dataset.text = a.text;
+      box.querySelector('.x').onclick = () => { store.set('sv:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.dataset.k = a.k; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => adviceGo(a);
+    $('#dock').classList.add('hasCoach');
+  }
+  const flash = sel => { const b = document.querySelector(sel); if (b) { b.classList.add('flashHi'); setTimeout(() => b.classList.remove('flashHi'), 1600); } };
+  // tap the line: bring the place into view, pick the unit and light its choice, show the threat, or point at End turn
+  function adviceGo(a) {
+    const st = S.game; if (!st || !canAct()) return;
+    if (a.tab === 'end') return flash('#panel .btn.red');
+    if (a.k === 'threat' && a.foe != null) {
+      const f = st.units[a.foe]; if (R.focus) R.focus(a.at != null ? a.at : f.at);
+      const c = $('#card'); c.innerHTML = cardHTML(f.at); c.classList.remove('hidden'); c.style.left = '8px'; c.style.top = (S.tour ? 160 : 8) + 'px';
+      setIntents(a.intent ? [a.intent] : its().filter(x => x.u === a.foe)); return;
+    }
+    if (a.u != null) {
+      S.sel = a.u; if (R.focus) R.focus(a.at != null ? a.at : st.units[a.u].at);
+      // a plain move has no button: the hex it means glows for a moment among the gold dots
+      if (a.act && a.act.t === 'move') { S.hover = a.act.to; clearTimeout(S.hoverT); S.hoverT = setTimeout(() => { if (S.hover === a.act.to) { S.hover = -1; refresh(); } }, 1800); }
+      refresh(); if (a.act) flash(`#panel .mopts button[data-key="${optKey(a.act)}"]`); return;
+    }
+    if (a.k === 'time') { const v = vw(); toast(Help.scoreLine(v, S.viewer).text, '', 7000); }
+  }
+  // a blocked action explains itself: what is missing (✗) and what is already there (✓), with the numbers
+  function whyToast(title, c) {
+    if (c.ok) return;
+    const items = c.items.filter(i => !i.ok).concat(c.items.filter(i => i.ok && i.key !== 'play' && i.key !== 'turn'));
+    toast(`<b>${esc(title)}: not yet</b>${items.map(i => `<span class="${i.ok ? 'yes' : 'no'}">${esc(i.text)}</span>`).join('')}`, 'why', 6500, true);
+  }
+  // a long press looks at a unit or hex without acting on it
+  function lookCard(c, sx, sy) { if (c < 0 || !S.game) return; showCard(c, sx, sy); }
+
+  // ---------- the guided first battle: coach cards on the real field (help.js TOUR) ----------
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('sv:tour', '') === 'done') return;
+    if (!canAct() || st.turn !== S.viewer || $('#overlayRoot').children.length || !mine(S.viewer)) return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct() && !$('#overlayRoot').children.length) startTour(); else S.tourAsked = null; }, 700);
+  }
+  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function endTour() { const flew = S.tour && Help.TOUR.some(t => t.fly); S.tour = null; store.set('sv:tour', 'done'); clearInterval(S.spotT); if (flew && R && R.fit) R.fit(); $('#coach').classList.add('hidden'); $('#coach').innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
+  // the hex a step is about: your officer, ground that ends a move, or an objective
+  function tourHex(step) {
+    const st = S.game; if (!step.fly || !st) return null; const me = S.viewer != null ? S.viewer : 0;
+    const mineU = st.units.filter(u => u.alive && u.side === me), main = mineU.find(u => u.o) || mineU[0];
+    if (step.fly === 'main') return main ? main.at : null;
+    if (step.fly === 'terrain') { let best = null, bd = 99; for (let i = 0; i < st.map.length; i++) { const t = SV.ter(st, i); if (!t.stop || !t.cover) continue; const d = main ? SV.dist(main.at, i) : 0; if (d < bd) { bd = d; best = i; } } return best; }
+    if (step.fly === 'obj') { const sc = SCN[st.bi], o = sc.obj.find(x => x.hex && (x.side === me || x.side === 'any')) || sc.obj.find(x => x.hex); if (o) return SV.idx(o.hex[0], o.hex[1]); const ex = sc.obj.find(x => x.type === 'exit'); return ex ? SV.idx(6, ex.edge) : null; }
+    return null;
+  }
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach'), last = t.i === T.length - 1;
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text.replace('<b>Try it now.</b>', '<b class="tryit">Try it now.</b>')}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${last ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden');
+    // the "Try it now" step moves on by itself once you give an order while it shows
+    t.armed = step.wait === 'act'; t.mark = S.lastAct;
+    const hx = tourHex(step); if (hx != null && R && R.focus) R.focus(hx);
+    clearInterval(S.spotT); S.spotT = setInterval(() => { placeSpot(); placeCoach(); }, 200);
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (last) { endTour(); toast('Tour done. The 💡 line keeps suggesting orders.'); } else { t.i++; renderTour(); } };
+    tourHi();
+  }
+  // the spot the step is about: a ring on the field over the hex
+  function placeSpot() {
+    const sp = $('#coachSpot'), t = S.tour; if (!t || !S.game || !R) { sp.classList.add('hidden'); return; }
+    const hx = tourHex(Help.TOUR[t.i]), xy = hx != null && R.hexScreen ? R.hexScreen(hx) : null;
+    if (!xy) { sp.classList.add('hidden'); return; }
+    sp.style.left = Math.round(xy[0]) + 'px'; sp.style.top = Math.round(xy[1]) + 'px'; sp.classList.remove('hidden');
+  }
+  // the coach card sits at the top of the field, or at the bottom when that would cover its own target
+  function placeCoach() {
+    const box = $('#coach'); if (box.classList.contains('hidden')) return;
+    const tgt = document.querySelector('.coachHi'); if (!tgt) return;
+    const over = () => { const a = tgt.getBoundingClientRect(), b = box.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; };
+    const was = box.classList.contains('bottom'); box.classList.toggle('bottom', false); if (!over()) return; box.classList.add('bottom'); if (over()) box.classList.toggle('bottom', was);
+  }
+  // the step's target glows (the dock re-renders often, so this runs after every render)
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const step = Help.TOUR[t.i];
+    if (step.wait === 'act' && t.armed && S.lastAct > t.mark) { t.armed = false; t.i++; return renderTour(); }
+    placeSpot();
+    // the first selector with something on screen wins (so "the choices, or else the hint")
+    const e = step.target.split(',').map(q => [...document.querySelectorAll(q.trim())].find(x => x.offsetWidth > 0 && !x.classList.contains('hidden'))).find(Boolean);
+    if (e) e.classList.add('coachHi');
+    placeCoach();
+  }
 
   // ---------- sheets ----------
   function briefing() {
@@ -385,7 +556,7 @@
   }
   function gameOver() {
     const st = S.game; if (!st) return; report(st);
-    closeOverlay();
+    closeOverlay(); if (S.tour) endTour();
     const sc = SCN[st.bi], w = st.winner, iWon = w != null && mine(w), anyMine = st.players.some(p => mine(p.id));
     const title = w == null ? 'A draw' : anyMine && (S.mode === 'online' || humans(st).length === 1) ? (iWon ? 'Victory!' : 'Defeat') : `The ${SIDE[w]} win`;
     if (iWon) Snd.win();
@@ -436,14 +607,17 @@
   }
   function banner(text, sub) { const b = $('#banner'); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
-  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
+  // a sheet closing may free the turn for the tour and the 💡 line, so the dock is drawn again
+  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; if (S.game && R) setTimeout(() => { if (S.game && !$('#game').classList.contains('hidden')) refresh(); }, 60); }
   function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn ghost" data-close>Not now</button><button class="btn red" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
+  function toast(t, cls, ms, html) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), html ? t : esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, ms || 3400); }
   function menu() {
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mBrief">Briefing</button><button id="mKey">Unit key</button><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}<small>${fastBots() ? 'bots move without the step-by-step beats' : 'see what each bot picks, then where it goes'}</small></button><button id="mPause">Pause</button><button id="mResign">Retreat from this battle</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : S.camp ? 'End this campaign' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mBrief">Briefing</button><button id="mKey">Unit key</button><button id="mRules">How to play</button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}<small>a hint under the field: what to do next, and why</small></button>${S.game && S.game.phase === 'play' ? `<button id="mTour">▶ Guided tour<small>${Help.TOUR.length} short steps on the real field</small></button>` : ''}<button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}<small>${fastBots() ? 'bots move without the step-by-step beats' : 'see what each bot picks, then where it goes'}</small></button><button id="mPause">Pause</button><button id="mResign">Retreat from this battle</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : S.camp ? 'End this campaign' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mBrief').onclick = () => { closeOverlay(o); briefing(); };
     o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mCoach').onclick = () => { store.set('sv:coach', !coachOn()); closeOverlay(o); if (S.game) refresh(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
     o.querySelector('#mFast').onclick = () => { store.set('sv:fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on: bots move without the step-by-step beats.' : 'Fast bots off: you\'ll see what each bot picks, then where it goes.'); };
     o.querySelector('#mResign').onclick = () => { closeOverlay(o); const s = S.viewer; if (!mine(s)) return; confirmSheet('Retreat from the battle?', 'The enemy wins this battle.', 'Retreat', () => commit(s, { t: 'resign' })); };
@@ -471,7 +645,10 @@
       <h3>Watching the other side</h3><ul><li>Each enemy order plays out step by step: first the unit it picked is ringed, then its path or target is marked, then it marches, fires or charges and the dice roll. Tap the field to skip a step, or <b>Skip</b> for the rest of that turn.</li><li>Passing one device around, the next commander sees the other side's turn played again after tapping Ready.</li><li>Want it quicker? Turn on <b>Fast bots</b> in the menu.</li></ul>
       <h3>Fighting</h3><ul><li>Fire needs a clear line: woods, towns, hills and other units block it. Charges hit units next to you, and the defender strikes back if it stands.</li><li>Dice: 5–6 hit, 1 forces a fall-back. Break a unit (or capture its officer) for a point.</li></ul>
       <h3>The campaign</h3><ul><li>Ten battles from Lexington to Yorktown, in order. Each win is a campaign point (Yorktown is worth 2).</li><li>The winner picks a reward for the next battle: veterans, an extra order, more guns, horse, a bold officer, or the initiative. The loser gets reinforcements, so nobody is out of it.</li><li>Bots have a secret personality, revealed when the battle ends.</li></ul>
+      <h3>Help on the field</h3><ul><li><b>The guided tour</b> walks you through your first turn on the real field. Replay it from the ☰ menu or the button below.</li><li><b>The 💡 line</b> under the field suggests an order and says why, with the dice ("Fire with your Continental line at the Hessian line: 3 dice, about 1 hit"). Tap it to see the unit. Turn it off with ✕ or from the ☰ menu.</li><li><b>Choices:</b> tap a unit and what it can do is listed side by side: each target with its dice and its chance to break, and the ★ places in reach.</li><li><b>Cards:</b> hover or tap any unit or hex for its card: strength, dice, ground, and what could hit it. An enemy bot's card says what it will likely do <b>next turn</b>, with dashed arrows on the field. A long press looks without acting; tap empty ground to close it.</li><li><b>Why not?</b> Tap a hex your unit can't reach or shoot, or a greyed-out button, and a checklist says what's missing.</li><li><b>Points:</b> every point lands as a beat on the field, a toast says it with the numbers, and the score pad ticks. At the start of your turn, <b>While you were away</b> sums up the enemy's turn.</li></ul>
+      ${S.game && S.game.phase === 'play' ? `<button class="btn go" id="rTour" style="width:100%;margin-top:10px">▶ Take the guided tour (${Help.TOUR.length} steps on the field)</button>` : '<p class="note">Your first battle starts with a short guided tour on the real field.</p>'}
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = document.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(); startTour(); };
   }
-  window.__sv = { S, SV, commit, refresh, onTap, get R() { return R; } };
+  window.__sv = { S, SV, Help, commit, refresh, onTap, onState, renderHUD, startTour, endTour, showCard, hideCard, cardHTML, vw, its, adv, get R() { return R; } };
 })();

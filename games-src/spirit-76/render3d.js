@@ -798,7 +798,9 @@
     function begin(e) {
       const lead = skipAll ? [] : RND.leadSteps(e, replaying ? Object.assign({}, hooks, { isMine: () => false }) : hooks, Uv, showSeq, viewHexes), steps = begin0(e, lead.length > 0);
       for (const s of steps) s.kind = s.kind || e.kind;
-      return lead.concat(steps);
+      // the moment the effect lands: the UI says what it gained or cost (help.js flows), not before
+      const landed = Object.assign(step(0.01, null, () => { if (hooks.beat && !replaying) hooks.beat(e); }), { kind: e.kind });
+      return lead.concat(steps, [landed]);
     }
     function begin0(e, slow) {
       if (e.kind === 'move' || e.kind === 'retreat') {
@@ -1029,6 +1031,20 @@
         ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, anchor[0] - w / 2 + 6, y + 1 - bob);
         die(anchor[0] + w / 2 - sz * 0.7 - 4, y - bob, sz * 0.92, 5, false, false);
       };
+      // intents: what an enemy unit will likely do next turn, as dashed arrows (help.js intents)
+      if (ui.intents) for (const it of ui.intents) {
+        let from = it.from;
+        for (const s of it.steps) {
+          const to = s.kind === 'move' ? s.to : s.kind === 'exit' ? null : s.at; if (to == null) continue;
+          const A = at3(from), B = at3(to), a = project([A[0], A[1] + 0.35, A[2]]), b = project([B[0], B[1] + 0.35, B[2]]); if (!a || !b) continue;
+          const col = s.kind === 'move' ? 'rgba(255,236,190,.95)' : s.kind === 'charge' ? '#ffa53a' : '#ff5a4e', ang = Math.atan2(b[1] - a[1], b[0] - a[0]), hl = Math.max(9, Math.min(15, b[2] * 0.1));
+          ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(30,14,6,.7)'; ctx.lineWidth = 5.5; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 18;
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0] - Math.cos(ang) * hl * 0.6, b[1] - Math.sin(ang) * hl * 0.6); ctx.stroke();
+          ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = col; ctx.strokeStyle = 'rgba(30,14,6,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - Math.cos(ang - 0.45) * hl, b[1] - Math.sin(ang - 0.45) * hl); ctx.lineTo(b[0] - Math.cos(ang + 0.45) * hl, b[1] - Math.sin(ang + 0.45) * hl); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+          if (s.kind === 'move') from = to;
+        }
+      }
       if (ui.fire) for (const f of ui.fire) tag(f.at, '#ff5a4e', '◎', f.dice);
       if (ui.charge) for (const f of ui.charge) tag(f.at, '#ffa53a', '⚔', f.dice);
       // objectives: one name per group of neighbouring objectives with the same name, a ★ chip per hex
@@ -1074,7 +1090,7 @@
 
     // ---------- input: tap, drag a unit, orbit, pinch, pan ----------
     function hit(sx, sy) { let best = null; for (const b of hits) if (sx >= b.x0 && sx <= b.x1 && sy >= b.y0 && sy <= b.y1 && (!best || b.d < best.d)) best = b; return best ? best.i : cellAt(sx, sy); }
-    let down = null, pinch = null; const pts = new Map();
+    let down = null, pinch = null, lookT = null; const pts = new Map();
     const local = e => { const r = ov.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const panBy = (dx, dy) => { const s = cam.dist * 0.0016 * (900 / Math.max(500, vh)), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx = clamp(cam.ty.tx - (dx * c + dy * si) * s, -7, 7); cam.ty.tz = clamp(cam.ty.tz - (-dx * si + dy * c) * s, -4.6, 4.6); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
@@ -1082,6 +1098,8 @@
       pts.set(e.pointerId, local(e)); ov.setPointerCapture(e.pointerId);
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; }
       const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, cell: hit(sx, sy), moved: false, pan: e.button === 2 || e.shiftKey };
+      // a long press looks (the piece's card) without acting
+      const d0 = down; clearTimeout(lookT); lookT = setTimeout(() => { if (down === d0 && !d0.moved && !pinch && hooks.look) { d0.look = true; hooks.look(d0.cell, d0.x, d0.y); } }, 550);
     });
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
@@ -1094,9 +1112,10 @@
       }
       if (e.pointerType === 'mouse' && hooks.hover) hooks.hover(hit(sx, sy), sx, sy);
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), c = hit(sx, sy), d = down; down = null; if (!d) return; if (d.drag) return hooks.drop && hooks.drop(c); if (!d.moved) { if (seqOn && cur) return skip(false); hooks.onTap && hooks.onTap(c, sx, sy); } });
+    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), c = hit(sx, sy), d = down; down = null; if (!d) return; clearTimeout(lookT); if (d.look) return; if (d.drag) return hooks.drop && hooks.drop(c); if (!d.moved) { if (seqOn && cur) return skip(false); hooks.onTap && hooks.onTap(c, sx, sy); } });
     ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; if (down && down.drag && hooks.drop) hooks.drop(-1); down = null; });
-    ov.addEventListener('pointerleave', () => hooks.hover && hooks.hover(-1));
+    // a finger lifting also "leaves": only the mouse leaving the field closes the hover card
+    ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.hover) hooks.hover(-1); });
     ov.addEventListener('wheel', e => { e.preventDefault(); cam.ty.dist = clampD(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => { const f = cam.fitted, untouched = Math.abs(cam.ty.dist - cam.fitD) < 0.01; resize(); if (f && untouched) { cam.ty.pitch = pitchOf(angle); fit(false); } }).observe(stage);
     resize(); root.requestAnimationFrame(frame);
@@ -1109,6 +1128,12 @@
       zoom: f => { cam.ty.dist = clampD(cam.ty.dist / f); },
       fit: () => fit(false),
       cellScreen: i => { const P = at3(i), p = project(P); return p ? [p[0], p[1]] : [0, 0]; },
+      // a points beat: "+1 ★" rises over the hex where it was won
+      float: (i, text, col) => { if (st && i != null && i >= 0) label(text, at3(i), col || '#ffd56b'); },
+      // the tour and the 💡 line bring a hex into view (the camera eases there)
+      focus: i => { if (i == null || i < 0) return; const [x, z] = wc(i); cam.ty.tx = clamp(x, -7, 7); cam.ty.tz = clamp(z, -4.6, 4.6); },
+      // a hex's place on the stage now, or null when it is behind the camera or off the stage
+      hexScreen: i => { if (!st) return null; const P = at3(i), p = project([P[0], P[1] + 0.3, P[2]]); return p && p[0] >= 0 && p[0] <= vw && p[1] >= 0 && p[1] <= vh ? [p[0], p[1]] : null; },
       _cam: o => { Object.assign(cam.ty, o); Object.assign(cam, o); } // for screenshots and tests
     };
   }

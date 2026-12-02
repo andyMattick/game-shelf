@@ -642,7 +642,11 @@
       setState, setHighlights(h) { hl = h || null; }, focus, focusRoom, busy: pawnsBusy, intent, then, skip, beat: () => aim && aim.stage, beatDone: () => { const pp = aim && pawnPos[aim.pid]; return !!(pp && pp.step && pp.step.dur != null && pp.st >= pp.step.dur); }, say, doorWalk, search, tryKey, setFloor, get floor() { return floor; }, burst, burstAtPawn, resize,
       zoom(f) { cam.tz = clampZ(cam.tz * f); cam.userZoomed = true; },
       recenter() { cam.follow = true; cam.userZoomed = false; resize(); if (state) focus(hooks.focusPid ? hooks.focusPid() : state.turn, true); },
-      get follow() { return cam.follow; }
+      get follow() { return cam.follow; },
+      // where a room or an explorer is on screen (the guided tour's spotlight and the resource beats), or null off this floor
+      roomScreen(id) { const r = state && state.rooms[id]; if (!r || r.f !== floor) return null; return toScreen(r.x * C + C / 2, r.y * C + C / 2); },
+      pawnScreen(pid) { const pp = pawnPos[pid]; if (!pp || pp.f !== floor) return null; return toScreen(pp.x, pp.y - 20); },
+      hitAt: hit
     };
   }
 

@@ -791,9 +791,14 @@
     const zoomBy = f => { cam.mul = clamp(cam.mul / f, 0.4, 2.4); };
     const panBy = (dx, dy) => { cam.user = 6; const s = cam.dist * 0.0022 * (700 / Math.max(400, vh)), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw), k = 1 / Math.max(0.45, Math.sin(cam.pitch)); cam.ty.tx = clamp(cam.ty.tx - (dx * c * s + dy * si * s * k), -6, 6); cam.ty.tz = cam.ty.tz + (dx * si * s - dy * c * s * k); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ok */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mul: cam.mul, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    // a long press looks at a rig (its card) without acting on it
+    let lpT = null;
+    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ok */ } clearTimeout(lpT); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mul: cam.mul, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey };
+      if (hooks.look) { const d0 = down; lpT = setTimeout(() => { if (down === d0 && !d0.moved && pts.size === 1) { d0.long = true; hooks.look(hitsAt(d0.x, d0.y), d0.x, d0.y); } }, 550); } });
+    ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.hover) hooks.hover([], 0, 0); });
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
+      if (!down && !pinch && e.pointerType === 'mouse' && hooks.hover) hooks.hover(hitsAt(sx, sy), sx, sy); // hover: a rig's card
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; cam.mul = clamp(pinch.mul * pinch.d / Math.max(10, d), 0.4, 2.4); panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
       if (!down) return;
       if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true;
@@ -802,7 +807,7 @@
     });
     ov.addEventListener('pointerup', e => {
       pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; }
-      const d = down; down = null; if (!d || d.moved) return;
+      const d = down; down = null; clearTimeout(lpT); if (!d || d.moved || d.long) return;
       const [sx, sy] = local(e);
       if (stripBox && sx >= stripBox.x0 && sx <= stripBox.x1 && sy >= stripBox.y0 - 6 && sy <= stripBox.y1 + 6) { cam.ty.tz = Z(stripBox.toRow(sy)) - 1; cam.user = 8; return; }
       if (cur && cur.seq) { skip(false); return; } // a tap during the step-by-step reveal skips ahead one step
@@ -819,12 +824,14 @@
       if (all) for (const q of queue) if (q.seq) q.dur = q.kind === 'seqDrive' ? 0.25 : 0.01;
     }
     // fly the camera to one rig (the "my rigs" strip); it stays there until the next snap back or the next turn
+    // fly the camera to a row (the guided tour shows the storm this way)
+    function focusRow(row) { cam.user = 30; cam.ty.tz = Z(row) - (phone() ? 1.1 : 0.6); cam.ty.tx = phone() ? 0.32 : 0; }
     function focusCar(id) {
       const s = shown[id]; if (!s) return;
       cam.user = 30; cam.ty.tz = s.z - (phone() ? 1.1 : 0.6) - (cam.pitch < 0.6 ? 0.8 : 0); cam.ty.tx = clamp(s.x * 0.6, -3, 3) + (phone() ? 0.32 : 0);
     }
     return {
-      is3D: true, setState, busy, resize, zoom: f => zoomBy(f), skip, focusCar,
+      is3D: true, setState, busy, resize, zoom: f => zoomBy(f), skip, focusCar, focusRow,
       get seqActive() { return !!(cur && cur.seq) || queue.some(q => q.seq); },
       forget() { state = null; queue.length = 0; cur = null; seqShow = null; seqOn = false; },
       recenter() { cam.user = 0; cam.ty.tx = 0; cam.ty.yaw = 0; cam.ty.pitch = PITCH[angle]; },

@@ -181,7 +181,8 @@
     function begin(e) {
       const lead = skipAll ? [] : leadSteps(e, replaying ? Object.assign({}, hooks, { isMine: () => false }) : hooks, U, showSeq, viewHexes), steps = begin0(e, lead.length > 0);
       for (const s of steps) s.kind = s.kind || e.kind;
-      return lead.concat(steps);
+      // the moment the effect lands: the UI says what it gained or cost (help.js flows)
+      return lead.concat(steps, [Object.assign(step(0.01, null, () => { if (hooks.beat && !replaying) hooks.beat(e); }), { kind: e.kind })]);
     }
     function begin0(e, slow) {
       if (e.kind === 'move' || e.kind === 'retreat') {
@@ -389,7 +390,7 @@
     });
     canvas.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), c = hit(sx, sy), d = down; down = null; if (!d) return; if (d.drag) return hooks.drop && hooks.drop(c); if (!d.moved) { if (seqOn && cur) return skip(false); hooks.onTap && hooks.onTap(c, sx, sy); } });
     canvas.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; if (down && down.drag && hooks.drop) hooks.drop(-1); down = null; });
-    canvas.addEventListener('pointerleave', () => hooks.hover && hooks.hover(-1));
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.hover) hooks.hover(-1); });
     canvas.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => resize()).observe(canvas);
     resize(); root.requestAnimationFrame(frame);

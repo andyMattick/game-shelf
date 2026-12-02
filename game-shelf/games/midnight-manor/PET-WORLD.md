@@ -6,7 +6,7 @@ game needs the owner's yes and a place it folds into. **Here it folds into the G
 
 ## Steps (for a Pet World build session)
 
-1. Copy these files into `public/arcade/midnight-manor/`: `index.html`, `engine.js`, `art.js`, `render.js`, `render3d.js`,
+1. Copy these files into `public/arcade/midnight-manor/`: `index.html`, `engine.js`, `help.js`, `art.js`, `render.js`, `render3d.js`,
    `net.js`, `save.js`, `sound.js`, `ui.js`, `lobby.js`, and a `config.js` with empty Supabase settings.
    (`save.js` gives pause, save and come back; inside Pet World the room itself is the save, and a paused room
    waits in the Game Room's `kv` like any other move.)

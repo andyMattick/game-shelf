@@ -19,6 +19,7 @@ Everything is drawn in code (no image files), so it stays sharp on phones, table
 |---|---|
 | `index.html` | Page layout and styles |
 | `engine.js` | The rules and the bots. No screen code, so it runs in Node too |
+| `help.js` | The game explains itself: the 💡 advice line, cards and bot intents, checklists, resource notes, "while you were away", the guided tour. Reads only one explorer's view; runs in Node too |
 | `art.js` | Room, furniture, pet, chest and key drawings |
 | `render3d.js` | The 3D mansion (WebGL): rooms drop into place as doors open, real walls, stairs, furniture and pets, candle and lantern light, orbit camera, ray-picked taps |
 | `render.js` | The 2D mansion view, used when WebGL isn't available (or with `?flat=1`) |
@@ -51,7 +52,18 @@ node tests/sim.js 2000     # 2,000 all-bot games: no illegal moves, no lost keys
 NODE_PATH=$(npm root -g) node tests/save-test.js   # pause, save, Continue, pass-and-play, two-tab online pause
 NODE_PATH=$(npm root -g) node tests/pick-test.js   # taps hit the right thing from six camera angles, desktop and phone
 NODE_PATH=$(npm root -g) node tests/shots.js after # screenshots into tests/shots/ (cover: tests/cover.js)
+node tests/explain.js        # the advice, checklists (against MM.isLegal over 60 bot games), no-peek, resource notes, tour
+NODE_PATH=$(npm root -g) node tests/ux.js both     # the tour, the 💡 line, checklists, beats, cards: desktop and phone
 ```
+
+## The game explains itself
+
+A first game starts a short guided tour on the real house (9 steps; replay it from ☰ or How to play). Under the house,
+the 💡 line says a good next move and why, with the numbers; ⚖ puts every move side by side. Hover or long-press anything
+for its card (a bot's card says what it will likely do next turn). A tap that can't act shows a ✓/✗ checklist of what's
+missing. Every card, key and chest you gain or lose shows as a note while your counter ticks, and "While you were away"
+sums up the others' turns. All of it comes from `help.js`, which reads only what your explorer may see. See DESIGN.md,
+"How it explains itself".
 
 ## How online play works
 

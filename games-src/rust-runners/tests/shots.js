@@ -1,4 +1,5 @@
 // Screenshots for the graphics review: NODE_PATH=$(npm root -g) node tests/shots.js <before|after>
+// (These play as a returning player: the guided first-race tour is marked done. tests/ux.js covers the tour.)
 // Desktop 1280x800 and iPhone 390x844: title, start of play, mid-game, a key moment, game over.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -14,7 +15,7 @@ async function run(browser, kind) {
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const shot = async name => { await p.screenshot({ path: path.join(OUT, `${tag}-${kind}-${name}.jpg`), type: 'jpeg', quality: 82 }); };
-  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('rr:tour', '"done"'); }); await p.reload();
   await sleep(800); await shot('title');
   await p.evaluate(() => { window.__rr.startLocal([{ name: 'You', pet: 'dog' }, { name: 'Mittens (bot)', pet: 'cat', bot: true }, { name: 'Clover (bot)', pet: 'bunny', bot: true }, { name: 'Ember (bot)', pet: 'fox', bot: true }], true); });
   await sleep(2500); await shot('start');
