@@ -4,7 +4,7 @@
   'use strict';
   const $ = s => document.querySelector(s), el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const JJ = window.JJ, Net = window.GameNet, Saves = window.GameSave, Snd = window.JJSound, STOP = JJ.STOP, GAME_ID = 'jesse-james';
+  const JJ = window.JJ, Help = window.JJHelp, Net = window.GameNet, Saves = window.GameSave, Snd = window.JJSound, STOP = JJ.STOP, GAME_ID = 'jesse-james';
   const adapter = Net.detect(), ME = Net.clientId(adapter.kind === 'local');
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } } };
   const MODE_COL = { w: '#efe3c4', h: '#d9b35c', s: '#3f9a58', t: '#d43c30', b: '#22252b', r: '#4a9ad8' };
@@ -12,8 +12,9 @@
   const MODE_LTR = { w: 'F', h: 'H', s: 'S', t: 'T', b: '?', r: 'R' };
   const DIR_ARROW = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'];
   const fastBots = () => !!store.get('jj:fast', false);
-  const S = { mode: null, game: null, room: null, doc: null, sel: null, plan: null, choice: null, curtainOK: null, botT: null, paused: false, overShown: false, reported: false, setup: null, mySeqs: new Set(), hover: null, pauseShown: false, acting: false };
-  window.__jj = { S, JJ, get R() { return R; }, commit: (...a) => commit(...a), refresh: () => refresh(), view: () => viewSide(), full: () => full() };
+  const S = { mode: null, game: null, room: null, doc: null, sel: null, plan: null, choice: null, curtainOK: null, botT: null, paused: false, overShown: false, reported: false, setup: null, mySeqs: new Set(), hover: null, pauseShown: false, acting: false,
+    tour: null, tourAsked: null, vCache: null, iCache: null, intentShow: null, cardFor: null, cardSticky: false, dt: null, dsec: null, tickNow: new Set(), flowLog: [], tickLog: [], beats: new Set(), awayFrom: null, away: null };
+  window.__jj = { S, JJ, Help, get R() { return R; }, commit: (...a) => commit(...a), refresh: () => refresh(), view: () => viewSide(), full: () => full(), hv: () => hv(), its: () => its(), onTap: (...a) => onTap(...a), startTour: s => startTour(s), endTour: () => endTour(), showCard: (...a) => showCard(...a), hideCard: () => hideCard() };
 
   // ---------- profile ----------
   const profile = store.get('arcade:profile', {}) || {};
@@ -137,8 +138,9 @@
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden');
     if (!R) {
       R = JJRender.create($('#cv'), {
-        onTap, hover: h => { const s2 = h && h.stop || null; if (s2 !== S.hover) { S.hover = s2; refresh(true); } },
-        caption: text => { capText(text); }, seq: () => {},
+        onTap, hover: (h, x, y) => { const s2 = h && h.stop || null; if (s2 !== S.hover) { S.hover = s2; refresh(true); } if (!S.cardSticky) { if (h) showCard(h, x, y, false); else hideCard(); } },
+        longPress: (h, x, y) => { if (h) showCard(h, x, y, true); },
+        caption: text => { capText(text); }, seq: x => onBeat(x),
         idle: () => { refresh(); scheduleBot(); }, isMine: e => S.mySeqs.has(e.seq) && ((e.kind === 'jesse') === (viewSide() === 'j')), fast: fastBots,
         logFlash: slot => { const c = document.querySelector(`#tlog .lc[data-slot="${slot}"]`); if (c) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } },
         poster: e => poster(e), sound: k => (k === 'rob' ? Snd.rob() : k === 'show' ? Snd.show() : k === 'caught' ? Snd.caught() : null),
@@ -189,6 +191,7 @@
     if (S.skipRest) { if (canAct() || g.phase === 'over' || !side) S.skipRest = false; else if (R.busy()) R.skip(true); }
     if (light) return;
     renderHUD(); renderRiders(); renderDock(); renderNews(); capText(lastCap && R.busy() ? lastCap : null);
+    renderAway(); renderCoach(); if (S.cardFor && S.cardSticky) showCard(S.cardFor, S.cardPos[0], S.cardPos[1], true, true); maybeTour(); tourHi();
     if (g.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 700); }
   }
   function uiFor(side) {
@@ -201,6 +204,7 @@
       else { ui.dests = lawDests(g.turn); ui.sel = g.turn; }
       if (S.choice) { ui.target = S.choice.to; const m = S.choice.modes[0]; const f = S.choice.from || (g.turn === 0 ? (full() || { secret: {} }).secret.pos : g.pieces[g.turn].pos); ui.path = JJRender.legPath(m.mode || m.tk, f, S.choice.to, m.via); ui.pathMode = m.tk === 'b' ? 'b' : (m.mode || m.tk); }
     } else if (S.sel != null) ui.sel = S.sel;
+    if (S.intentShow) ui.intents = S.intentShow;
     return ui;
   }
   // lawman: where can he ride, grouped by stop (walking beats a one-trail horse ride)
@@ -221,21 +225,24 @@
   }
 
   // ---------- taps ----------
-  function onTap(h) {
+  function onTap(h, x, y) {
     window.__jjLastTap = h;
-    const g = st(); if (!g || !h) return;
-    if (h.piece != null && h.piece > 0 && !(canAct() && h.stop && (g.turn === 0 ? jesseOptions().dests : lawDests(g.turn)).some(d => d.to === h.stop))) { S.sel = h.piece; R.flyTo(g.pieces[h.piece].pos, 2.4); refresh(); return; }
-    if (!canAct()) { if (h.stop) toast(stopInfo(h.stop)); return; }
+    const g = st(); if (!g) return;
+    if (!h) { hideCard(); return; } // tapping empty ground closes the card
+    if (x == null && h.stop && R._debug.stopXY(h.stop)) [x, y] = R._debug.stopXY(h.stop);
+    if (h.piece != null && h.piece > 0 && !(canAct() && h.stop && (g.turn === 0 ? jesseOptions().dests : lawDests(g.turn)).some(d => d.to === h.stop))) { S.sel = h.piece; R.flyTo(g.pieces[h.piece].pos, 2.4); refresh(); showCard(h, x, y, true); return; }
+    if (!canAct()) { if (h.stop || h.piece === 0) showCard(h, x, y, true); return; }
+    hideCard();
     const stop = h.stop; if (!stop) return;
     if (g.turn === 0) {
-      const o = jesseOptions(), d = o.dests.find(x => x.to === stop);
-      if (!d) { toast(stopInfo(stop)); return; }
+      const o = jesseOptions(), d = o.dests.find(x2 => x2.to === stop);
+      if (!d) { const w = Help.whyNotRide(Help.view(o.s0 || full(), 'j'), 0, stop, o.plan.back); whyToast(w.title, w.c); Snd.bad(); return; }
       S.choice = { to: stop, modes: d.legs, from: o.s0.secret.pos }; Snd.tap();
       if (d.legs.length === 1 && !(STOP[stop].bank && !g.banks[stop])) return pickJesse(d.legs[0], false);
       refresh(); return;
     }
-    const d = lawDests(g.turn).find(x => x.to === stop);
-    if (!d) { toast(stopInfo(stop)); return; }
+    const d = lawDests(g.turn).find(x2 => x2.to === stop);
+    if (!d) { const w = Help.whyNotRide(hv(), g.turn, stop); whyToast(w.title, w.c); Snd.bad(); return; }
     Snd.tap();
     if (d.legs.length === 1) return commit(g.turn, { t: 'ride', to: stop, tk: d.legs[0].tk, via: d.legs[0].via });
     S.choice = { to: stop, modes: d.legs }; refresh();
@@ -255,7 +262,7 @@
     if (isPaused()) { if (!isBot) toast('The game is paused.'); return; }
     if (S.mode === 'local') {
       const err = JJ.check(g, pi, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
-      const n = JJ.apply(g, pi, act); if (!isBot) noteMine(g.fx.seq, n, pi);
+      const n = JJ.apply(g, pi, act); if (!isBot) { noteMine(g.fx.seq, n, pi); S.away = null; }
       S.game = n; soundFor(pi, act); saveLocal(); onState(); return;
     }
     // online
@@ -267,7 +274,7 @@
         else { if (JJ.check(d.game, pi, act)) return false; d.game = JJ.apply(d.game, pi, act); }
         after = d.game;
       });
-      if (ok) { if (newSec) saveSecret(gid, newSec); if (!isBot) noteMine(seq0, after, pi); soundFor(pi, act); }
+      if (ok) { if (newSec) saveSecret(gid, newSec); if (!isBot) { noteMine(seq0, after, pi); S.away = null; } soundFor(pi, act); }
       else if (!isBot) toast('That didn\'t go through. Try again.');
     } finally { S.acting = false; refresh(); }
   }
@@ -307,20 +314,31 @@
     }
     const cur = box.querySelector('.now'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
-  const tkHTML = T => ['h', 's', 't'].map(k => `<span class="tk"><i style="background:${MODE_COL[k]}"></i>${T[k]}</span>`).join('');
+  // the counters on screen: held back until each move's beat plays, then they tick (S.dt; synced when the board is idle)
+  function shownCounts() {
+    const g = st(); if (!g) return null;
+    if (!S.dt || S.dt.gid !== g.gid || !R || !R.busy()) { S.dt = { gid: g.gid, tk: g.pieces.map(p => Object.assign({}, p.tickets)), loot: g.loot }; const F = viewSide() === 'j' ? full() : null; S.dsec = F && F.secret ? { nc: F.secret.needClothes, nh: F.secret.needHorse } : null; }
+    return S.dt;
+  }
+  const tkSpan = (i, k, n) => `<span class="${S.tickNow.has(i + ':' + k) ? 'tick' : ''}">${n}</span>`;
+  const tkHTML = (T, i) => ['h', 's', 't'].map(k => `<span class="tk"><i style="background:${MODE_COL[k]}"></i>${i != null ? tkSpan(i, k, T[k]) : T[k]}</span>`).join('');
   function renderRiders() {
     const g = st(), box = $('#riders'); box.innerHTML = ''; const side = viewSide();
-    const mine = localPieces();
-    g.pieces.forEach((p, i) => {
+    const mine = localPieces(), C = shownCounts(), v = hv();
+    g.pieces.forEach((p0, i) => {
+      const p = Object.assign({}, p0, { tickets: C.tk[i] || p0.tickets }), loot = C.loot;
       if (i === 0 && side !== 'j' && g.phase !== 'over') { // the posse sees what is public about him
-        const b = el('button', 'rc' + (g.turn === 0 ? ' turn' : ''), `<span class="sw" style="background:#1d1d22">J</span><span class="nm">Jesse${g.recog ? ' <small style="color:#a8382c">Recognized in round ' + g.recog + '</small>' : '<small>not yet seen</small>'}<small>loot ${g.loot}/${g.opts.lootGoal} · back ${p.tickets.b} · fresh ${p.tickets.f}</small></span>`);
-        b.onclick = () => { const ls = g.sightings[g.sightings.length - 1]; if (ls) R.flyTo(ls.stop, 2.4); else toast('Nobody has seen him yet.'); };
+        const n = g.phase === 'play' ? JJ.possible(JJ.strip(g)).size : null;
+        const b = el('button', 'rc' + (g.turn === 0 ? ' turn' : ''), `<span class="sw" style="background:#1d1d22">J</span><span class="nm">Jesse${g.recog ? ' <small style="color:#a8382c">Recognized in round ' + g.recog + '</small>' : '<small>not yet seen</small>'}<small>${n != null ? `<b class="could">could be on ${n} stop${n === 1 ? '' : 's'}</b> · ` : ''}loot ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot}/${g.opts.lootGoal} · back ${tkSpan(0, 'b', p.tickets.b)} · fresh ${tkSpan(0, 'f', p.tickets.f)}</small></span>`);
+        b.dataset.pi = 0; if (v) b.title = Help.jesseStatus(v).text;
+        b.onclick = () => { const ls = g.sightings[g.sightings.length - 1]; if (ls) R.flyTo(ls.stop, 2.4); else toast('Nobody has seen him yet. The red marks are where he could be.'); };
         box.appendChild(b); return;
       }
       const moved = i > 0 && p.moved === g.slot && g.turn !== i, isTurn = g.turn === i && g.phase === 'play';
       const col = i === 0 ? '#1d1d22' : p.color, who = playerOf(i);
-      const sub = i === 0 ? `loot ${g.loot}/${g.opts.lootGoal} · back ${p.tickets.b} · fresh ${p.tickets.f}` : tkHTML(p.tickets);
+      const sub = i === 0 ? `loot ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot}/${g.opts.lootGoal} · back ${tkSpan(0, 'b', p.tickets.b)} · fresh ${tkSpan(0, 'f', p.tickets.f)}` : tkHTML(p.tickets, i);
       const b = el('button', 'rc' + (isTurn ? ' turn' : '') + (moved ? ' done' : ''), `<span class="sw" style="background:${col}">${moved ? '✓' : (i === 0 ? 'J' : i)}</span><span class="nm">${esc(i === 0 ? 'Jesse James' : p.short)}${mine.includes(i) && who && who.name ? ` <small>${esc(who.bot ? 'bot' : who.name)}${isTurn ? ' · your move' : ''}</small>` : `<small>${who && who.bot ? 'bot' : esc(who ? who.name : '')}</small>`}<small>${sub}</small></span>`);
+      b.dataset.pi = i; if (v && g.phase === 'play') { try { b.title = (i === 0 ? Help.jesseStatus(v) : Help.lawStatus(v, i)).text; } catch (e) { /* */ } }
       b.onclick = () => { S.sel = i; const pos = i === 0 ? (full() && full().secret ? full().secret.pos : null) : p.pos; if (pos) R.flyTo(pos, 2.4); refresh(); };
       box.appendChild(b);
     });
@@ -335,9 +353,10 @@
       const o = jesseOptions(), plan = o.plan, T = g.pieces[0].tickets;
       hint.innerHTML = plan.fresh && plan.legs.length ? `Fresh horses: pick your second ride from ${plan.legs[0].to}.` : `Your move. Tap a lit stop.<small>${g.opts.reveal.includes(g.slot + plan.legs.length) ? '<b>This round you show yourself.</b> ' : ''}Lit stops show the colour of the travel.</small>`;
       const row = el('div', 'opts');
-      const tg = (label, on, dis, fn) => { const b = el('button', 'opt', label); b.setAttribute('aria-pressed', on); b.disabled = dis; b.onclick = fn; row.appendChild(b); };
-      tg(`<span class="sw" style="background:#22252b"></span>Back trail (${T.b})`, plan.back, T.b <= 0 && !plan.back, () => { plan.back = !plan.back; S.choice = null; refresh(); });
-      tg(`Fresh horses (${T.f})`, plan.fresh, (T.f <= 0 || g.slot + 1 > g.opts.rounds || plan.legs.length > 0) && !plan.fresh, () => { if (plan.legs.length) { plan.legs = []; } plan.fresh = !plan.fresh; S.choice = null; refresh(); });
+      // a greyed button still answers a tap: it lists what it needs (the checklist), instead of doing nothing
+      const tg = (label, on, dis, fn, id, why) => { const b = el('button', 'opt' + (dis ? ' off' : ''), label); b.id = id; b.setAttribute('aria-pressed', on); if (dis) b.setAttribute('aria-disabled', 'true'); b.onclick = () => { if (dis) { const w = why(); whyToast(w[0], w[1]); Snd.bad(); return; } fn(); }; row.appendChild(b); };
+      tg(`<span class="sw" style="background:#22252b"></span>Back trail (${T.b})`, plan.back, T.b <= 0 && !plan.back, () => { plan.back = !plan.back; S.choice = null; refresh(); }, 'backBtn', () => ['Back trail', Help.backChecklist(hv())]);
+      tg(`Fresh horses (${T.f})`, plan.fresh, (T.f <= 0 || g.slot + 1 > g.opts.rounds || plan.legs.length > 0) && !plan.fresh, () => { if (plan.legs.length) { plan.legs = []; } plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Fresh horses', Help.freshChecklist(hv(), plan.legs.length > 0)]);
       if (plan.legs.length) tg('Undo first ride', false, false, () => { plan.legs = []; S.choice = null; refresh(); });
       panel.appendChild(row);
       if (S.choice) {
@@ -348,9 +367,10 @@
           const b = el('button', 'opt', `<span class="sw" style="background:${MODE_COL[L.tk === 'b' ? 'b' : L.mode]}"></span>${esc(word)}`); b.onclick = () => pickJesse(L, false); c.appendChild(b);
           if (bank) { const b2 = el('button', 'opt', `💰 ${esc(word)} and rob the bank (+${STOP[S.choice.to].bank})`); b2.style.background = '#f6e3b0'; b2.onclick = () => pickJesse(L, true); c.appendChild(b2); }
         }
+        if (STOP[S.choice.to].bank && !bank) { const b3 = el('button', 'opt off', `💰 Rob the bank${g.banks[S.choice.to] ? ` (robbed in round ${g.banks[S.choice.to]})` : ''}`); b3.setAttribute('aria-disabled', 'true'); b3.id = 'robOff'; b3.onclick = () => { whyToast(`Rob the bank at ${STOP[S.choice.to].name}`, Help.robChecklist(hv(), S.choice.to)); Snd.bad(); }; c.appendChild(b3); }
         if (bank) c.appendChild(el('div', 'note', 'Robbing a bank adds to your loot, but the telegraph tells the posse where it happened, you are recognized again, every lawman gets a free ticket of each kind, and your next two rides show their direction (except a back trail).')).style.flexBasis = '100%';
         panel.appendChild(c);
-      }
+      } else panel.appendChild(optionsBox(0, Help.view(o.s0 || full(), 'j'), { back: plan.back }));
       return;
     }
     const p = g.pieces[g.turn];
@@ -359,14 +379,33 @@
       const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${S.choice.to}, ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
       for (const L of S.choice.modes) { const b = el('button', 'opt', `<span class="sw" style="background:${MODE_COL[L.tk]}"></span>${MODE_WORD[L.tk]}${L.tk === 'w' ? ' (free)' : ` (${p.tickets[L.tk]} left)`}`); b.onclick = () => { S.choice = null; commit(g.turn, { t: 'ride', to: L.to, tk: L.tk, via: L.via }); }; c.appendChild(b); }
       panel.appendChild(c);
+    } else panel.appendChild(optionsBox(g.turn, hv()));
+  }
+  // the real choices, side by side: the best few rides and what each gives or risks (tap one to ride)
+  function optionsBox(pi, v, o) {
+    const box = el('div', 'ropts'), list = v ? Help.rideOptions(v, pi, o) : [], n = R && R.small() ? 3 : 5;
+    if (!list.length) return box;
+    box.appendChild(el('div', 'rh', `Rides side by side (${list.length > n ? n + ' of ' + list.length : list.length}). Tap one, or a lit stop:`));
+    for (const x of list.slice(0, n)) {
+      const b = el('button', x.kind, esc(x.text)); b.dataset.to = x.to;
+      b.onclick = () => {
+        const g = st(); if (!canAct()) return;
+        if (pi > 0) return commit(g.turn, { t: 'ride', to: x.to, tk: x.tk, via: x.via });
+        if (STOP[x.to].bank && !g.banks[x.to]) { const oo = jesseOptions(), d = oo.dests.find(q => q.to === x.to); if (d) { S.choice = { to: x.to, modes: d.legs, from: oo.s0.secret.pos }; refresh(); } return; }
+        pickJesse({ to: x.to, tk: x.tk, mode: x.mode, via: x.via }, false);
+      };
+      b.onpointerenter = () => { S.hover = x.to; refresh(true); };
+      b.onpointerleave = () => { S.hover = null; refresh(true); };
+      box.appendChild(b);
     }
+    return box;
   }
   function jesseStatus() {
-    const F = full(), sec = F.secret, g = st(), T = g.pieces[0].tickets, box = el('div', 'status');
-    box.innerHTML = `<span class="chip">💰 ${g.loot}/${g.opts.lootGoal} bags</span>` +
-      `<span class="chip ${sec.needClothes ? 'bad' : 'good'}" title="${sec.needClothes ? 'Wanted posters: no train or stagecoach until you get new clothes at a general store' : 'Nobody knows your clothes'}">🧥 <span class="${sec.needClothes ? 'x' : ''}">clothes</span>${sec.needClothes ? ': find a store' : ''}</span>` +
-      `<span class="chip ${sec.needHorse ? 'bad' : 'good'}" title="${sec.needHorse ? 'The posse knows your horse: each horse ride shows a direction until you steal one at stables' : 'Nobody knows your horse'}">🐎 <span class="${sec.needHorse ? 'x' : ''}">horse</span>${sec.needHorse ? ': find stables' : ''}</span>` +
-      `<span class="chip">${tkHTML(T)}</span>` + (g.loot >= g.opts.lootGoal ? '<span class="chip good">Ride to a hideout to escape!</span>' : '');
+    const F = full(), g = st(), C = shownCounts(), T = C.tk[0], box = el('div', 'status'), sec = S.dsec && R && R.busy() ? { needClothes: S.dsec.nc, needHorse: S.dsec.nh } : F.secret; box.id = 'jStatus';
+    box.innerHTML = `<span class="chip loot">💰 ${S.tickNow.has('loot') ? `<span class="tick">${C.loot}</span>` : C.loot}/${g.opts.lootGoal} bags</span>` +
+      `<span class="chip clothes ${sec.needClothes ? 'bad' : 'good'}" title="${sec.needClothes ? 'Wanted posters: no train or stagecoach until you get new clothes at a general store' : 'Nobody knows your clothes'}">🧥 <span class="${sec.needClothes ? 'x' : ''}">clothes</span>${sec.needClothes ? ': find a store' : ''}</span>` +
+      `<span class="chip horse ${sec.needHorse ? 'bad' : 'good'}" title="${sec.needHorse ? 'The posse knows your horse: each horse ride shows a direction until you steal one at stables' : 'Nobody knows your horse'}">🐎 <span class="${sec.needHorse ? 'x' : ''}">horse</span>${sec.needHorse ? ': find stables' : ''}</span>` +
+      `<span class="chip tix">${tkHTML(T, 0)}</span>` + (g.loot >= g.opts.lootGoal ? '<span class="chip good">Ride to a hideout to escape!</span>' : '');
     return box;
   }
   function renderNews() {
@@ -374,6 +413,181 @@
     for (const s of g.sightings) lines.push(s.why === 'rob' ? `Round ${s.slot}: the bank at ${esc(STOP[s.stop].name)} was robbed.` : `Round ${s.slot}: Jesse seen at ${esc(STOP[s.stop].name)} (${s.stop}).`);
     if (g.phase === 'over') lines.push(esc(g.reason));
     box.innerHTML = lines.length ? lines.reverse().map(l => `<div>${l}</div>`).join('') : '<div>No news yet. The first show-yourself round is round ' + g.opts.reveal[0] + '.</div>';
+  }
+
+  // ---------- the game explains itself (help.js): what this seat may see ----------
+  const myPieces = () => { const side = viewSide(); return localPieces().filter(i => (side === 'j') === (i === 0)); };
+  function hv() {
+    const g = st(), side = viewSide(); if (!g || !side) return null;
+    const key = g.gid + ':' + g.fx.seq + ':' + g.phase + ':' + g.turn + ':' + side + ':' + g.commits.length;
+    if (S.vCache && S.vCache.key === key) return S.vCache.v;
+    const base = side === 'j' ? full() : JJ.strip(g); if (!base) return null;
+    const v = Help.view(base, side); S.vCache = { key, v }; S.iCache = null; return v;
+  }
+  // the bot lawmen's likely next moves (the engine's own lawman bot on the public view)
+  function its() {
+    const v = hv(); if (!v) return [];
+    if (S.iCache && S.iCache.key === S.vCache.key) return S.iCache.list;
+    let list = []; try { list = Help.intents(v, viewSide()); } catch (e) { list = []; }
+    S.iCache = { key: S.vCache.key, list }; return list;
+  }
+
+  // ---------- visible resource flows: every ticket, bag and reward as a beat where it happens ----------
+  function onBeat(x) {
+    const g = st(); if (!x || !x.seq || !g) return;
+    const k = x.seq + ':' + x.stage; if (S.beats.has(k)) return; S.beats.add(k); if (S.beats.size > 400) S.beats = new Set([...S.beats].slice(-100));
+    const e = g.fx.ev.find(q => q.seq === x.seq); if (!e) return;
+    const side = viewSide(), v = hv(); if (!side || !v) return;
+    const C = S.dt && S.dt.gid === g.gid ? S.dt : shownCounts();
+    let f = null;
+    if (e.kind === 'law' && x.stage === 'move') f = Help.flowOf(e, C, side, v);
+    else if (e.kind === 'jesse' && (x.stage === 'move' || x.stage === 'log')) {
+      f = Help.flowOf(e, C, side, v);
+      if (side === 'j' && x.stage === 'move' && S.dsec) { // his own errands, on his own screen only
+        const F = full(), sf = F && F.secret.fx.find(q => q.seq === e.seq);
+        if (sf) { for (const t of Help.errandFlow(sf.to, S.dsec, !!(e.shown || e.rob))) flowToast(t); if (e.shown || e.rob) S.dsec = { nc: true, nh: true }; else { if (STOP[sf.to].store) S.dsec.nc = false; if (STOP[sf.to].stables) S.dsec.nh = false; } }
+      }
+    } else if (x.stage === 'rob' && e.rob) f = Help.flowOf({ kind: 'rob', rob: e.rob, bags: e.bags }, C, side, v);
+    if (!f || !f.text) { if (f && f.d.length) applyFlow(f, C); return; }
+    applyFlow(f, C); flowToast(f.text);
+  }
+  function applyFlow(f, C) {
+    for (const d of f.d) { const T = C.tk[d.pi]; if (!T) continue; const from = T[d.k]; T[d.k] += d.n; S.tickNow.add(d.pi + ':' + d.k); S.tickLog.push({ pi: d.pi, k: d.k, from, to: T[d.k] }); }
+    if (f.loot) { S.tickLog.push({ pi: 0, k: 'loot', from: C.loot, to: C.loot + f.loot }); C.loot += f.loot; S.tickNow.add('loot'); }
+    if (S.tickLog.length > 60) S.tickLog.splice(0, S.tickLog.length - 60);
+    renderRiders(); const js = $('#jStatus'); if (js && viewSide() === 'j' && full()) js.replaceWith(jesseStatus());
+    S.tickNow.clear(); tourHi();
+  }
+  function flowToast(t) { S.flowLog.push({ text: t, at: st() ? st().fx.seq : 0 }); if (S.flowLog.length > 60) S.flowLog.shift(); toast(t, 'flow'); }
+  // "while you were away": what the others did since your last move, at the start of your turn
+  function renderAway() {
+    const g = st(), box = $('#away'); if (!g) return;
+    if (g.phase === 'play' && canAct() && !R.busy()) {
+      if (S.awayFrom == null || S.awayFrom.gid !== g.gid) S.awayFrom = { gid: g.gid, seq: g.fx.seq };
+      else if (g.fx.seq > S.awayFrom.seq) {
+        const evs = g.fx.ev.filter(e => e.seq > S.awayFrom.seq && !S.mySeqs.has(e.seq));
+        S.awayFrom.seq = g.fx.seq;
+        let lines = []; try { lines = Help.away(evs, hv(), viewSide(), myPieces()); } catch (e) { lines = []; }
+        S.away = lines.length ? lines : null;
+      }
+    }
+    if (!S.away || g.phase !== 'play') { box.classList.add('hidden'); return; }
+    box.innerHTML = `<h5>While you were away <button aria-label="Close the summary">✕</button></h5>${S.away.map(l => `<p>${esc(l)}</p>`).join('')}`;
+    box.classList.remove('hidden'); box.querySelector('button').onclick = () => { S.away = null; box.classList.add('hidden'); };
+  }
+
+  // ---------- the 💡 advice line: the most useful next move, and why, from what your seat can see ----------
+  const coachOn = () => store.get('jj:coach', true) !== false;
+  function renderCoach() {
+    const box = $('#coachLine'), g = st(), side = viewSide();
+    if (!coachOn() || !g || !side || g.phase !== 'play' || !localPieces().some(i => (side === 'j') === (i === 0))) { box.classList.add('hidden'); return; }
+    let a = null; try { a = Help.advice(hv(), side, { mine: myPieces() })[0]; } catch (e) { console.error(e); a = null; }
+    if (!a) { box.classList.add('hidden'); return; }
+    if (box.dataset.text !== a.text) {
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.dataset.text = a.text;
+      box.querySelector('.x').onclick = () => { store.set('jj:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.dataset.k = a.k; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => adviceGo(a);
+  }
+  // tap the line: light up the button it means, or fly to the stop and open that ride
+  function adviceGo(a) {
+    const g = st(); if (!g) return;
+    if (a.target) { const b = document.querySelector(a.target); if (b) { b.classList.add('flashHi'); setTimeout(() => b.classList.remove('flashHi'), 1600); } }
+    if (!a.to) return;
+    R.flyTo(a.to, 2.4);
+    if (canAct()) {
+      if (g.turn === 0) { const o = jesseOptions(), d = o.dests.find(q => q.to === a.to); if (d) { S.choice = { to: a.to, modes: d.legs, from: o.s0.secret.pos }; refresh(); return; } }
+      else { const d = lawDests(g.turn).find(q => q.to === a.to); if (d) { S.choice = { to: a.to, modes: d.legs }; refresh(); return; } }
+    }
+    setTimeout(() => { const xy = R._debug.stopXY(a.to); if (xy && st()) showCard({ stop: a.to }, xy[0], xy[1], true); }, 800);
+  }
+
+  // ---------- cards: hover (mouse) or tap (touch) a stop or a rider; a long press looks without acting ----------
+  function cardFor(h) { const v = hv(); if (!v || !h) return null; const side = viewSide(); if (h.piece != null) return Help.pieceCard(v, h.piece, side, its()); if (h.stop) return Help.stopCard(v, h.stop, side, its()); return null; }
+  function showCard(h, x, y, sticky, keep) {
+    const box = $('#card'), c = cardFor(h); if (!c) { hideCard(); return; }
+    const key = (h.piece != null ? 'p' + h.piece : 's' + h.stop) + (sticky ? '!' : '');
+    if (key !== box.dataset.key || keep) {
+      box.innerHTML = `<h4>${esc(c.title)}</h4><div class="sub">${esc(c.sub)}</div>${c.status ? `<div class="status ${c.status.level}">${esc(c.status.text)}</div>` : ''}${c.lines.filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}${c.intent ? `<div class="intent"><b>Next move (likely):</b> ${esc(c.intent)}</div>` : ''}${sticky ? '<div class="tapx">Tap empty ground to close.</div>' : ''}`;
+      box.dataset.key = key;
+    }
+    const W = $('#stage').clientWidth, Hh = $('#stage').clientHeight; box.classList.remove('hidden');
+    x = x == null ? W / 2 : x; y = y == null ? Hh / 2 : y;
+    const bw = box.offsetWidth, bh = box.offsetHeight; let L = x + 18; if (L + bw > W - 6) L = x - bw - 18; L = Math.max(6, Math.min(W - bw - 6, L));
+    let T = y - bh / 2; T = Math.max(6, Math.min(Hh - bh - 6, T));
+    box.style.left = Math.round(L) + 'px'; box.style.top = Math.round(T) + 'px';
+    S.cardFor = h; S.cardSticky = !!sticky; S.cardPos = [x, y];
+    const want = h.piece > 0 ? its().filter(i => i.pi === h.piece && i.to) : null, was = JSON.stringify(S.intentShow || null);
+    S.intentShow = want && want.length ? want : null;
+    if (JSON.stringify(S.intentShow || null) !== was && !keep) refresh(true);
+  }
+  function hideCard() { const box = $('#card'); box.classList.add('hidden'); box.dataset.key = ''; S.cardSticky = false; S.cardFor = null; if (S.intentShow) { S.intentShow = null; if (R && st()) refresh(true); } }
+  // a blocked action explains itself: its checklist, ✓ and ✗ with the numbers
+  function whyToast(title, c) {
+    const box = $('#toasts'), n = el('div', 'toast why', `<b>${esc(title)}</b>` + c.items.map(i => `<span class="${i.ok ? '' : 'no'}">${esc(i.text)}</span>`).join(''));
+    box.appendChild(n); while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 4200);
+  }
+
+  // ---------- the guided first game: coach cards on the real board (help.js TOUR) ----------
+  const tourDone = side => { const t = store.get('jj:tour', null); return t === 'done' || !!(t && typeof t === 'object' && t[side]); };
+  function markTour(side, all) { const t = store.get('jj:tour', null), o = t && typeof t === 'object' ? t : {}; if (all) { o.j = 'done'; o.l = 'done'; } else o[side] = 'done'; store.set('jj:tour', o); }
+  function maybeTour() {
+    const g = st(), side = viewSide(); if (!g || S.tour || !side || g.phase !== 'play' || tourDone(side)) return;
+    if (!canAct() || $('#overlayRoot').children.length) return;
+    const key = g.gid + ':' + side; if (S.tourAsked === key) return; S.tourAsked = key;
+    setTimeout(() => { if (st() && !S.tour && canAct() && viewSide() === side && !tourDone(side)) startTour(side); }, 700);
+  }
+  function startTour(side) {
+    const g = st(); side = side || viewSide(); if (!g || !side) return;
+    hideCard(); S.tour = { i: 0, side, steps: Help.tourFor(side) }; renderTour();
+  }
+  function endTour(all) { const t = S.tour; S.tour = null; if (t) markTour(t.side, all); $('#side').scrollTop = 0; clearInterval(S.spotT); $('#coach').classList.add('hidden'); $('#coach').innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
+  function renderTour() {
+    const t = S.tour; if (!t) return; const T = t.steps, step = T[t.i], box = $('#coach'), last = t.i === T.length - 1;
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text.replace('<b>Try it now.</b>', '<b class="tryit">Try it now.</b>')}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${last ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.dataset.side = t.side; box.classList.remove('hidden');
+    t.armed = step.wait === 'act' && canAct(); t.mark = S.mySeqs.size; t.scrolled = false;
+    const g = st();
+    if (step.fly === 'me') { const F = full(); if (F && F.secret) R.flyTo(F.secret.pos, 2.2); }
+    if (step.fly === 'cloud' && g) R.home();
+    clearInterval(S.spotT); if (step.fly) S.spotT = setInterval(() => { placeSpot(); placeCoach(); }, 200);
+    box.querySelector('[data-skip]').onclick = () => { endTour(true); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (last) { endTour(false); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; renderTour(); } };
+    tourHi();
+  }
+  // the stop the step is about: a glowing ring on the board (Jesse's own stop, or the middle of the stops he could be on)
+  function spotStop() {
+    const t = S.tour, g = st(); if (!t || !g) return null; const step = t.steps[t.i];
+    if (step.fly === 'me') { const F = full(); return F && F.secret ? F.secret.pos : null; }
+    if (step.fly === 'cloud') { const P = JJ.possible(JJ.strip(g)); if (!P.size) return null; let x = 0, y = 0; for (const [k, w] of P) { x += STOP[k].x * w; y += STOP[k].y * w; } let b = null, bd = 1e9; for (const [k] of P) { const d = Math.hypot(STOP[k].x - x, STOP[k].y - y); if (d < bd) { bd = d; b = k; } } return b; }
+    return null;
+  }
+  function placeSpot() {
+    const sp = $('#coachSpot'), id = spotStop(), xy = id && R._debug.stopXY(id);
+    if (!xy) { sp.classList.add('hidden'); return; }
+    sp.style.left = Math.round(xy[0]) + 'px'; sp.style.top = Math.round(xy[1]) + 'px'; sp.classList.remove('hidden');
+  }
+  // the coach card sits at the top of the board, or at the bottom when that would cover its own target (or the ring)
+  function placeCoach() {
+    const box = $('#coach'); if (box.classList.contains('hidden')) return;
+    box.classList.remove('bottom'); const b = box.getBoundingClientRect();
+    const over = r => r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
+    const tgt = document.querySelector('.coachHi'), sp = $('#coachSpot');
+    if ((tgt && over(tgt.getBoundingClientRect())) || (!sp.classList.contains('hidden') && over(sp.getBoundingClientRect()))) box.classList.add('bottom');
+  }
+  // the step's target glows (the dock re-renders often, so this runs after every render)
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const step = t.steps[t.i];
+    if (step.wait === 'act' && t.armed && S.mySeqs.size > t.mark) { t.armed = false; if (t.i < t.steps.length - 1) { t.i++; return renderTour(); } }
+    placeSpot();
+    const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0 && !x.classList.contains('hidden'));
+    if (e) { e.classList.add('coachHi'); if (!t.scrolled) { t.scrolled = true; try { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* */ } } }
+    placeCoach();
   }
 
   // ---------- the curtain (one device, Jesse and the posse both people) ----------
@@ -414,9 +628,11 @@
   }
   function menu() {
     const on = S.mode === 'online';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}</button><button id="mPause">Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mTour">▶ Guided tour <small>(${S.game && viewSide() ? Help.tourFor(viewSide()).length : 9} short steps on the real board)</small></button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'} <small>(a hint under the map: what to do next, and why)</small></button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}</button><button id="mPause">Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
+    o.querySelector('#mTour').onclick = () => { closeOverlay(o); if (S.game && viewSide()) startTour(); else toast('The tour plays on your own screen: wait for your side\'s turn.'); };
+    o.querySelector('#mCoach').onclick = () => { store.set('jj:coach', !coachOn()); closeOverlay(o); renderCoach(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
     o.querySelector('#mFast').onclick = () => { store.set('jj:fast', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on: other riders\' moves play quicker.' : 'Fast bots off: you\'ll see each rider picked, the route, then the ride.'); };
     o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); };
     o.querySelector('#mLeave').onclick = () => { closeOverlay(o); if (S.mode === 'local') { saveLocal(); Saves.flush(); toast('Saved. Pick it up from Continue.'); } clearTimeout(S.botT); if (S.room) { S.room.stop(); S.room = null; } S.game = null; S.mode = null; showTitle(); };
@@ -541,14 +757,17 @@
       <h3>Recognized!</h3><p>Every time he's seen (showing himself or robbing a bank) Jesse is <b>recognized</b> and must shake it off with two errands, done by ending a ride at the right stop:</p><ul><li><b>New clothes</b> at a general store (purple 🧥): until then, wanted posters at the stations mean <b>no train or stagecoach</b>.</li><li><b>A stolen horse</b> at stables (brown 🐎): until then, the posse knows his horse, so every horse ride shows a rough <b>direction</b> in the log (like "rode north-west").</li></ul><p>The posse isn't told when he does his errands.</p>
       <h3>Winning</h3><ul><li><b>The posse</b> wins by riding onto Jesse's stop, or by boxing him in so he can't move.</li><li><b>Jesse</b> wins by staying free to the end of the last round, or by escaping to a hideout with enough loot.</li></ul>
       <h3>Fair play</h3><p>Jesse's stop never goes to the posse's screens. Online it stays on his own device; each ride is sealed with a code, and at the end every screen opens the seals and checks his whole trail.</p>
+      <h3>Help on the board</h3><ul><li><b>The guided tour</b> starts by itself in your first chase, on each side (Jesse and the posse). Replay it here or from the ☰ menu.</li><li><b>The 💡 line</b> under the map says a good next move and why, with the numbers ("He took a train last: 9 stops are possible. Ride to 45: 4 of them are within one ride"). Tap it to see the place. Turn it off with ✕ or in the ☰ menu.</li><li><b>Cards:</b> hover (or tap, when it isn't your move) any stop or rider. A stop's card says what is there and, for the posse, whether he could be there. A bot lawman's card says where he will likely ride next, with an arrow on the map. A long press looks without riding; tap empty ground to close.</li><li><b>Rides side by side:</b> on your move, the best few rides are listed under the hint with what each gives or risks.</li><li><b>Greyed buttons</b> (Back trail, Fresh horses, a robbed bank) and unlit stops say why when you tap them: a checklist with ✓ and ✗.</li><li><b>Tickets and loot</b> move with each ride: a note says who spent what and where it went, and the counters tick. At the start of your turn, <b>While you were away</b> sums up the others' moves.</li></ul>
+      ${S.game && viewSide() ? '<button class="btn go" id="rTour" style="width:100%;margin-bottom:6px">▶ Take the guided tour</button>' : ''}
       <h3>The board</h3><p>Drag to turn and tilt, pinch or scroll to zoom, two fingers or right-drag to slide. 🎯 brings the whole map back. Tap a rider in the strip to fly to it. Other riders' moves play step by step: who rides, the route, then the ride. Tap the map or <b>Skip</b> to hurry it; <b>Fast bots</b> is in the menu.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = document.querySelector('#overlayRoot #rTour'); if (tb) tb.onclick = () => { closeOverlay(); startTour(); };
   }
 
   // ---------- small things ----------
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
   function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn ghost" data-close>Not now</button><button class="btn go" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3200); }
+  function toast(t, cls) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3200); }
   void Saves_;
 })();

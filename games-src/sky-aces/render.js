@@ -203,7 +203,9 @@
     const sqn = id => SA.SQUADRONS[st.planes[id].sq].name;
     const S = id => shown[id] || snap(st.planes[id]);
     const label = (text, x, y, color, dur) => labels.push({ text, x, y, color: color || '#fff', t0: t, dur: dur || 1.4 });
-    function play(f) {
+    // the game explains itself: when an event's animation has played, tell the UI (its toast and counters follow the beat)
+    function play(f) { const n0 = queue.length; play1(f); if (!hooks.flow) return; if (queue.length > n0) { const it = queue[queue.length - 1], e = it.end; it.end = () => { e(); hooks.flow(f); }; } else hooks.flow(f); }
+    function play1(f) {
       playF = f; playMine = mineFx(f);
       if (f.kind === 'launch') {
         const p = S(f.p);
@@ -372,6 +374,7 @@
       drawAA();
       drawWrecks();
       drawMarks();
+      drawIntents();
       // parked planes, then shadows of flying ones, then the planes themselves (higher ones last)
       const live = st.planes.map(p => ({ p, s: shown[p.id] })).filter(o => o.s && o.s.alpha > 0.01);
       for (const o of live) if (o.s.alt < 0.05) planeAt(o);
@@ -479,6 +482,20 @@
         if (Math.random() < 0.05) smoke(x, y, 1);
       }
     }
+    // intents: where an enemy plane may go next turn (dashed, in its squadron's colour, with an arrowhead)
+    function drawIntents() {
+      if (!ui.intents) return;
+      for (const it of ui.intents) {
+        const pts = [it.from].concat(it.path || [it.to]).map(([x, y]) => [cx(x), cy(y)]); if (pts.length < 2) continue;
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(20,14,6,.5)'; ctx.lineWidth = 6; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+        ctx.strokeStyle = it.color; ctx.lineWidth = 3; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 18; ctx.stroke(); ctx.setLineDash([]);
+        const a = pts[pts.length - 2], b = pts[pts.length - 1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), r = 12;
+        ctx.fillStyle = it.color; ctx.strokeStyle = 'rgba(20,14,6,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b[0] + Math.cos(ang) * r, b[1] + Math.sin(ang) * r); ctx.lineTo(b[0] + Math.cos(ang + 2.5) * r, b[1] + Math.sin(ang + 2.5) * r); ctx.lineTo(b[0] + Math.cos(ang - 2.5) * r, b[1] + Math.sin(ang - 2.5) * r); ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (it.tag) { ctx.font = '800 11px "Barlow Semi Condensed", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(it.tag).width + 10; ctx.fillStyle = it.threat ? '#b3261e' : 'rgba(40,30,20,.88)'; rr(ctx, b[0] - w / 2, b[1] + 14, w, 16, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(it.tag, b[0], b[1] + 22.5); }
+        ctx.restore();
+      }
+    }
     function drawMarks() {
       if (!ui.dests) return;
       const done = new Set();
@@ -584,18 +601,22 @@
       let best = null, bd = 34;
       for (const p of st.planes) { const s = shown[p.id]; if (!s || s.alpha < 0.5) continue; const d = Math.hypot(w.x - s.x, w.y - (s.y - 10 * s.alt)); if (d < bd) { bd = d; best = p; } }
       if (best) hits.push({ kind: 'plane', data: best });
+      const gx = Math.floor(w.x / CELL), gy = Math.floor(w.y / CELL); if (gx >= 0 && gy >= 0 && gx < SA.W && gy < SA.H) hits.push({ kind: 'cell', data: { x: gx, y: gy } });
       return hits;
     }
     let drag = null;
-    canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, id: e.pointerId }; });
+    const localXY = e => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    canvas.addEventListener('pointerdown', e => { const d0 = drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, id: e.pointerId }; if (hooks.onLook) d0.lt = setTimeout(() => { if (drag === d0 && !d0.moved && st) { d0.look = true; const [sx, sy] = localXY(e); hooks.onLook(hitTest(sx, sy), sx, sy); } }, 520); });
+    canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.onHover) hooks.onHover([], 0, 0); });
     canvas.addEventListener('pointermove', e => {
+      if (!drag && e.pointerType === 'mouse' && hooks.onHover && st) { const [sx, sy] = localXY(e); hooks.onHover(hitTest(sx, sy), sx, sy); return; }
       if (!drag || drag.id !== e.pointerId) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y, slop = e.pointerType === 'mouse' ? 6 : 16;
       if (Math.hypot(dx, dy) > slop && cam.z > cam.fit * 1.01) drag.moved = true; // nothing to pan when the whole map fits
       if (drag.moved) { cam.user = true; cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; }
     });
-    canvas.addEventListener('pointercancel', () => { drag = null; });
-    canvas.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; if (d.moved || !st) return; const b = canvas.getBoundingClientRect(); hooks.onTap && hooks.onTap(hitTest(e.clientX - b.left, e.clientY - b.top)); });
+    canvas.addEventListener('pointercancel', () => { if (drag) clearTimeout(drag.lt); drag = null; });
+    canvas.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; clearTimeout(d.lt); if (d.moved || d.look || !st) return; const b = canvas.getBoundingClientRect(); hooks.onTap && hooks.onTap(hitTest(e.clientX - b.left, e.clientY - b.top), e.clientX - b.left, e.clientY - b.top); });
     canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
     function zoom(f) { cam.mul = Math.max(1, Math.min(3, cam.mul * f)); cam.zoomed = true; }
 

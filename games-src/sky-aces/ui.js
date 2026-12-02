@@ -1,7 +1,7 @@
 /* Sky Aces: setup, online rooms, turn controls, dogfight choices, bots and the score pad report. */
 (function () {
   'use strict';
-  const SA = window.SA, Snd = window.SASound, Net = window.GameNet, RND = window.SARender;
+  const SA = window.SA, Snd = window.SASound, Net = window.GameNet, RND = window.SARender, Help = window.SAHelp;
   const GAME_ID = 'sky-aces';
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -12,7 +12,9 @@
 
   const adapter = Net.detect();
   const ME = Net.clientId(adapter.kind === 'local');
-  const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, die: null, pick: null, acting: false, botT: null, lastTurnKey: null, fightKey: null, overShown: false, reported: false, shownDice: null, fastBots: !!store.get('sa:fastBots', false), seqText: '', skipTurn: null };
+  const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, die: null, pick: null, acting: false, botT: null, lastTurnKey: null, fightKey: null, overShown: false, reported: false, shownDice: null, fastBots: !!store.get('sa:fastBots', false), seqText: '', skipTurn: null,
+    // the game explains itself: the tour, the flows' words waiting for their beat, "while you were away", the counters as shown
+    tour: null, tourAsked: null, flowText: {}, fxSeen: 0, fxGid: null, prevActor: null, flowLog: [], awayBuf: [], away: null, awayWant: false, awayClosed: false, shownCnt: null, card: null, cardPlane: null, tourFocus: null };
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
   const myName = () => (prof.name || 'Pilot').slice(0, 14);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
@@ -206,19 +208,19 @@
 
   // ================= GAME =================
   let R = null;
-  function startLocal(players, sure) {
-    if (!sure && Saves.loadLocal()) return confirmSheet('Start a new battle?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(players, true));
-    Snd.unlock(); clearTimeout(S.botT); S.paused = false; S.doc = null; S.mode = 'local'; S.room = null; S.overShown = false; S.reported = false; S.shownDice = null; S.game = SA.newGame({ players }); saveLocal(); showGame(); onState(); }
+  function startLocal(players, sure, extra) {
+    if (!sure && Saves.loadLocal()) return confirmSheet('Start a new battle?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(players, true, extra));
+    Snd.unlock(); clearTimeout(S.botT); S.paused = false; S.doc = null; S.mode = 'local'; S.room = null; S.overShown = false; S.reported = false; S.shownDice = null; S.game = SA.newGame(Object.assign({ players }, extra || {})); saveLocal(); showGame(); onState(); }
   function showGame() {
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle();
-    if (!R) { R = RND.Renderer($('#cv'), { onTap, idle: () => { S.seqText = ''; refresh(); scheduleBot(); }, dice: diceAnim, useDie, card: playedCard, sound: k => !(R && R.skipping && R.skipping()) && Snd[k] && Snd[k](), follow: id => R.follow(id), over: () => {}, view: turnArrows,
+    if (!R) { R = RND.Renderer($('#cv'), { onTap, onHover, onLook, flow: onFlow, idle: () => { S.seqText = ''; refresh(); scheduleBot(); }, dice: diceAnim, useDie, card: playedCard, sound: k => !(R && R.skipping && R.skipping()) && Snd[k] && Snd[k](), follow: id => R.follow(id), over: () => {}, view: turnArrows,
       // bots and other players get the full step-by-step showing; your own moves (already known) don't. With several
       // people on one device everyone watches every move.
       mine: pid => !(S.mode === 'local' && S.game.players.filter(p => !p.bot).length > 1) && mine(pid), fastBots: () => S.fastBots,
       seq: info => { S.seqText = info.text || ''; if (Array.isArray(window.__saSeqLog)) window.__saSeqLog.push(Object.assign({ t: Math.round(performance.now()) }, info)); const c = document.getElementById('seqCap'); if (c) c.textContent = S.seqText; } }); $('#camBtns').classList.toggle('on3d', !!R.rotate); }
     else R.resize();
   }
-  function showTitle() { clearTimeout(S.botT); closeOverlay(); Saves.closePause(); S.pauseShown = false; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); cont.render(); }
+  function showTitle() { if (S.tour) { S.tour = null; S.tourFocus = null; clearInterval(spotT); $('#coach').classList.add('hidden'); $('#tourSpot').classList.add('hidden'); } hideCard(); clearTimeout(S.botT); closeOverlay(); Saves.closePause(); S.pauseShown = false; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); cont.render(); }
   $('#zoomIn').onclick = () => R.zoom(1.3); $('#zoomOut').onclick = () => R.zoom(1 / 1.3);
   // the 3D board turns and tilts; the dock's facing arrows turn with it
   $('#camLeft').onclick = () => R.rotate && R.rotate(Math.PI / 4); $('#camRight').onclick = () => R.rotate && R.rotate(-Math.PI / 4);
@@ -242,8 +244,9 @@
 
   function onState() {
     const st = S.game; S.viewer = viewer();
+    flowWords(st);
     const tk = st.round + ':' + st.turn;
-    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; S.sel = null; S.die = null; S.pick = null; if (R) R.release(); if (st.phase === 'play') banner(st.players[st.turn]); }
+    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; S.sel = null; S.die = null; S.pick = null; if (R) R.release(); if (st.phase === 'play') banner(st.players[st.turn]); if (st.phase === 'play' && mine(st.turn)) { S.awayWant = true; } else { S.away = null; } }
     if (st.step !== 'move') S.pick = null;
     refresh();
     scheduleBot();
@@ -272,15 +275,19 @@
       }
     }
     R.setState(st, S.viewer, ui);
+    ui.intents = mapIntents(st);   // after setState: none while moves are playing out (the renderer keeps this object)
     if (S.skipTurn && S.skipTurn === turnTok(st) && R.busy() && R.skip) R.skip(true); // Skip was pressed: the rest of this turn plays through
     aim(st, ui);
+    if (!R.busy() || !S.shownCnt) S.shownCnt = { kills: st.kills.slice(), bombed: st.bombed.slice() };
     renderHUD(can);
+    renderHelp(can);
     if (can && st.step === 'fight') fightSheet();
     if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 400); }
   }
   // where the camera rests (only matters when zoomed in, like on a phone held upright)
   function aim(st, ui) {
     if (R.busy()) return;
+    if (S.tourFocus) { R.frameBox(null); R.focus(S.tourFocus[0], S.tourFocus[1]); return; }
     const C = RND.CELL, at = p => [p.x * C + C / 2, p.y * C + C / 2];
     // choosing a move: fit the plane and every square it can reach on screen
     if (ui && ui.dests && ui.dests.length && S.sel != null) {
@@ -311,9 +318,12 @@
     [0, 1].forEach(side => {
       const box = $('#team' + side); box.innerHTML = '';
       box.style.setProperty('--c', SIDE_COL[side]); box.style.setProperty('--c2', SIDE_LIGHT[side]);
-      box.appendChild(el('h3', '', `${SA.SIDES[side].name} <small>${st.kills[side]} down</small>`));
-      // their targets: your own always, the enemy's as you find them
       const mySide = S.viewer != null && st.players[S.viewer] ? st.players[S.viewer].side : null;
+      box.classList.toggle('mine', side === mySide); box.classList.toggle('foe', mySide != null && side !== mySide);
+      // the counters show what the animations have reached (they tick on the beat, see onFlow)
+      const C = S.shownCnt || { kills: st.kills, bombed: st.bombed };
+      box.appendChild(el('h3', '', `${SA.SIDES[side].name} <small><b class="cnt" id="vic${side}">${C.kills[side]}</b> down · <b class="cnt" id="bmb${side}">${C.bombed[side]}</b>/3 bombed</small>`));
+      // their targets: your own always, the enemy's as you find them
       const tg = el('div', 'tgts');
       st.targets.filter(t => t.side === side).forEach(t => { const known = t.side === mySide || t.seen || t.dead; const i = el('span', 'tg' + (t.dead ? ' dead' : known ? '' : ' unk'), known ? (t.kind === 'bridge' ? '🌉' : '🏭') : '?'); i.title = t.dead ? `${t.kind} destroyed` : known ? `${t.kind} at ${SA.sqName(t.x, t.y)}` : 'hidden target: fly near it to find it'; tg.appendChild(i); });
       box.appendChild(tg);
@@ -345,6 +355,8 @@
       const up = st.planes.filter(p => p.state === 'air' && myPlane(st, p)).length;
       hint.innerHTML = launch.length ? (up ? `${up} up. Send up more, or <b>roll</b>: one die for each plane in the air.` : 'Your planes are on the ground. <b>Take off</b> (as many as you like), then roll.') : '<b>Roll</b>: one die for each of your planes in the air.';
       launch.forEach(s => { const b = el('button', 'btn small', `Take off: ${SQ[s].name}`); b.style.boxShadow = `inset 0 -3px 0 ${SQ[s].color}`; b.onclick = () => { const p = st.planes.find(q => q.sq === s && q.state === 'ground'); commit(S.viewer, { t: 'launch', p: p.id }); }; tools.appendChild(b); });
+      // a squadron with nobody on the airfield: the button stays, greyed, and a tap says why
+      st.players[S.viewer].sq.filter(s => !launch.includes(s) && st.planes.some(q => q.sq === s && q.state !== 'down')).forEach(s => { const b = el('button', 'btn small off', `Take off: ${SQ[s].name}`); b.setAttribute('aria-disabled', 'true'); b.dataset.sq = s; b.onclick = () => toastChk(`Can't take off: ${SQ[s].name}`, Help.launchChecklist(hv(), S.viewer, s)); tools.appendChild(b); });
       mb.textContent = 'Roll'; mb.disabled = false; mb.onclick = () => { if (!up && launch.length) confirmSheet('Stay on the ground?', 'None of your planes are flying, so rolling ends your turn.', 'Roll anyway', () => commit(S.viewer, { t: 'roll' })); else commit(S.viewer, { t: 'roll' }); };
     } else if (st.step === 'move') {
       const p = S.sel != null ? st.planes[S.sel] : null, v = S.die != null ? st.dice[S.die] : '';
@@ -371,22 +383,23 @@
     const hand = $('#hand'); hand.innerHTML = '';
     const showP = (S.sel != null && myPlane(st, st.planes[S.sel]) && st.planes[S.sel].state === 'air') ? st.planes[S.sel] : st.planes.find(p => p.state === 'air' && myPlane(st, p) && mine(S.viewer));
     if (showP && st.phase === 'play') {
-      hand.appendChild(el('span', 'lbl', `${SQ[showP.sq].name}${SA.rank(showP) ? ' · ' + SA.rank(showP) : ''} cards`));
+      hand.appendChild(el('span', 'lbl', `${Help.planeName(st, showP)}${SA.rank(showP) ? ' · ' + SA.rank(showP) : ''} · <b class="cnt" id="handN">${showP.hand.length}</b> card${showP.hand.length === 1 ? '' : 's'}`));
       showP.hand.slice().sort().forEach(c => hand.appendChild(cardEl(c)));
       if (!showP.hand.length) hand.appendChild(el('span', 'lbl', 'none left: land to rearm'));
     }
     // log
     const lg = $('#log'); if (R.busy() && R.watching && R.watching() && lg.childElementCount) return; // another pilot's flight is still playing out: its log line waits
     lg.innerHTML = '';
-    st.log.slice().reverse().slice(0, 50).forEach(l => { const d = el('div', l.big ? 'big' : '', esc(l.t)); if (l.who != null && st.players[l.who]) d.style.setProperty('--c', SIDE_COL[st.players[l.who].side]); lg.appendChild(d); });
+    logLines(st).reverse().slice(0, 60).forEach(l => { const d = el('div', l.flow ? 'flow' : l.big ? 'big' : '', esc(l.t)); if (l.who != null && st.players[l.who]) d.style.setProperty('--c', SIDE_COL[st.players[l.who].side]); lg.appendChild(d); });
   }
 
-  function onTap(hits) {
+  function onTap(hits, sx, sy) {
     Snd.unlock();
     const st = S.game; if (!st) return;
     if (R.busy() && R.watching && R.watching()) R.skip(false); // a tap on the map skips the step on screen
-    const plane = hits.find(h => h.kind === 'plane');
-    if (!canAct() || st.step !== 'move') { if (plane) describe(plane.data); return; }
+    const plane = hits.find(h => h.kind === 'plane'), cell = hits.find(h => h.kind === 'cell');
+    if (sx == null) { const r = $('#stage').getBoundingClientRect(); sx = r.width / 2; sy = r.height / 3; }
+    if (!canAct() || st.step !== 'move') { if (plane || cell) showCard(plane || cell, sx, sy, true); else hideCard(); return; }
     const arrow = hits.find(h => h.kind === 'arrow');
     if (arrow && S.pick) { const o = siblings(S.pick).find(x => x.face === arrow.data.face); if (o) return flyTo(o); }
     const dest = hits.find(h => h.kind === 'dest');
@@ -398,8 +411,11 @@
       if (m.risk >= 100) return confirmSheet('Fly into known flak?', 'That gun has already shown it shoots straight. Your plane will be shot down.', 'Fly anyway', () => pickDest(m));
       return pickDest(m);
     }
-    if (plane) { const p = plane.data; if (st.toMove.includes(p.id)) { S.sel = p.id; S.pick = null; refresh(); return; } describe(p); return; }
-    if (S.pick) { S.pick = null; refresh(); }
+    if (plane) { const p = plane.data; if (st.toMove.includes(p.id)) { S.sel = p.id; S.pick = null; hideCard(); refresh(); return; } showCard(plane, sx, sy, true); return; }
+    if (S.pick) { S.pick = null; refresh(); return; }
+    // a square the selected plane can't reach (or land on, or bomb): say why
+    if (cell && S.sel != null) { const c = Help.flyChecklist(hv(), S.viewer, S.sel, cell.data.x, cell.data.y); if (!c.ok) return toastChk(`${{ fly: "Can't fly to", land: "Can't land on", bomb: "Can't bomb" }[c.kind]} ${SA.sqName(cell.data.x, cell.data.y)}`, c); }
+    hideCard();
   }
   // all the ways into the same square (each ends facing a different way)
   function flyTo(o) { const act = { t: 'fly', p: S.sel, d: S.die, path: o.path }; if (o.turn) act.face = o.face; S.pick = null; commit(S.viewer, act); }
@@ -412,17 +428,13 @@
     S.pick = m; refresh();
     if (m.risk && !m.landingWarned) toast('The route passes an enemy flak gun nobody has seen fire yet. It may hit.');
   }
-  function describe(p) {
-    const st = S.game, s = SQ[p.sq], owner = st.players[st.sq[p.sq].owner];
-    toast(`${owner.name}'s ${s.name}${SA.rank(p) ? ' (' + SA.rank(p) + ')' : ''}: ${p.state === 'air' ? `flying, facing ${SA.FACE_NAME[p.face]}, ${p.hand.length} cards` : p.state === 'ground' ? 'on the airfield' : 'shot down'}.`);
-  }
 
   async function commit(pid, act) {
     if (S.acting) return; const st = S.game;
     if (pausedNow()) return toast('The game is paused.');
     if (!SA.isLegal(st, pid, act)) return toast("That move isn't possible right now.");
     S.pick = null; closeFight();
-    if (S.mode === 'local') { S.game = SA.apply(st, pid, act); saveLocal(); return onState(); }
+    if (S.mode === 'local') { S.prevActor = pid; S.game = SA.apply(st, pid, act); saveLocal(); return onState(); }
     S.acting = true; const base = st.v, gid = st.gid; const next = SA.apply(st, pid, act);
     try { const ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.v !== base || d.game.gid !== gid) return false; d.game = next; }); if (!ok) toast(S.doc && S.doc.paused ? 'The game is paused.' : 'The wind shifted. Try that again.'); }
     finally { S.acting = false; refresh(); }
@@ -433,6 +445,195 @@
     let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 7000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
     if (!driver) return;
     S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if (R.busy()) return scheduleBot(); const act = SA.botAction(st, a); if (act) commit(a, act); }, st.step === 'start' ? 650 : st.step === 'fight' ? 700 : 500);
+  }
+
+  // ================= the game explains itself (help.js) =================
+  // the seat's view, rebuilt once per state version and seat: everything help.js says comes from it (no peeking)
+  let hvKey = '', hvVal = null;
+  function hv() { const st = S.game; if (!st || S.viewer == null || !st.players[S.viewer]) return null; const k = st.gid + ':' + st.v + ':' + (st.fx && st.fx.seq) + ':' + S.viewer; if (k !== hvKey) { hvKey = k; hvVal = Help.view(st, S.viewer); } return hvVal; }
+  const fresh = () => { hvKey = ''; Help.clearCache(); };
+  const coachOn = () => store.get('sa:coach', true) !== false;
+  const planeOf = id => S.game.planes[id];
+
+  // ---- resource flows: the words are written when the state arrives, shown when the animation reaches them ----
+  function flowWords(st) {
+    if (S.fxGid !== st.gid) { S.fxGid = st.gid; S.fxSeen = st.fx.seq; S.flowText = {}; S.flowLog = []; S.awayBuf = []; S.away = null; S.prevActor = actor(st); return; }
+    const v = S.viewer != null && st.players[S.viewer] ? Help.view(st, S.viewer) : null;
+    if (v) for (const f of (st.fxq || []).filter(f => f.seq > S.fxSeen)) { const fl = Help.flow(f, v, S.viewer); if (fl) S.flowText[f.seq] = Object.assign(fl, { by: S.prevActor, seq: f.seq, kind: f.kind, r: st.round, anchor: st.log.length ? st.log[st.log.length - 1].t : '' }); }
+    S.fxSeen = st.fx.seq; S.prevActor = actor(st);
+  }
+  const TOAST_KINDS = { spot: 1, bomb: 1, victory: 1, lost: 1, flak: 1, land: 1 };
+  function onFlow(f) {
+    const fl = S.flowText[f.seq], st = S.game; delete S.flowText[f.seq];
+    if (!fl || !st) return;
+    if (TOAST_KINDS[fl.k] || (fl.mine && (fl.k === 'cards' || fl.k === 'card') && mine(fl.by))) toast(fl.text, 'flow' + (fl.k === 'bomb' || fl.k === 'victory' ? ' big' : ''));
+    if (fl.k !== 'dice' && !((fl.k === 'card' || fl.k === 'cards') && !fl.mine)) { S.flowLog.push(fl); if (S.flowLog.length > 60) S.flowLog.shift(); }
+    if (window.__saFlowLog) window.__saFlowLog.push({ k: fl.k, kind: fl.kind, text: fl.text, seq: fl.seq, n: fl.n, t: Math.round(performance.now()) });
+    if (fl.by != null && !mine(fl.by)) S.awayBuf.push(fl);
+    // the counters tick on the beat
+    if (S.shownCnt) {
+      let id = null;
+      if (f.kind === 'down') { const s = SA.sideOf(st.planes[f.by]); S.shownCnt.kills[s] = fl.n; id = 'vic' + s; }
+      if (f.kind === 'bomb') { const s = 1 - st.targets[f.target].side; S.shownCnt.bombed[s] = fl.n; id = 'bmb' + s; }
+      if (id) { const e = document.getElementById(id); if (e) { e.textContent = id.startsWith('vic') ? S.shownCnt.kills[+id.slice(3)] : S.shownCnt.bombed[+id.slice(3)]; pulse(e); } }
+    }
+    if (f.kind === 'launch' || f.kind === 'shot' || f.kind === 'dodge' || f.kind === 'loop' || f.kind === 'strafe') { const e = document.getElementById('handN'); if (e) pulse(e); }
+  }
+  function pulse(e) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
+  // the flight log with the flows woven in after the line they belong to
+  function logLines(st) {
+    const L = st.log.map(l => l);
+    for (const f of S.flowLog) { let i = -1; for (let k = L.length - 1; k >= 0; k--) if (!L[k].flow && L[k].t === f.anchor) { i = k; break; } const row = { t: f.text, flow: true, who: f.by }; if (i < 0) L.push(row); else { let j = i + 1; while (j < L.length && L[j].flow) j++; L.splice(j, 0, row); } }
+    return L;
+  }
+
+  // ---- intents on the map: the threats always, and the plane whose card is open ----
+  function mapIntents(st) {
+    if (st.phase !== 'play' || S.viewer == null || !coachOn() || (R && R.busy() && S.cardPlane == null)) return null;
+    const v = hv(); if (!v) return null;
+    let list; try { list = Help.intents(v, S.viewer); } catch (e) { return null; }
+    return list.filter(i => (i.threat && !(canAct() && st.step === 'move')) || i.p === S.cardPlane).map(i => ({ from: i.from, path: i.path, to: i.to, threat: i.threat, color: SQ[st.planes[i.p].sq].color, tag: i.threat ? (i.k === 'bomb' ? 'BOMB?' : i.k === 'strafe' ? 'STRAFE?' : 'NEXT TURN') : null }));
+  }
+
+  // ---- the 💡 line, the choices, "while you were away", the tour ----
+  function renderHelp(can) {
+    renderCoach(can); renderChoices(can); renderAway(can); maybeTour(); tourHi();
+  }
+  function renderCoach(can) {
+    const box = $('#coachLine'), st = S.game;
+    if (!box) return;
+    if (!coachOn() || !st || st.phase !== 'play' || S.viewer == null) { box.classList.add('hidden'); return; }
+    const v = hv(); let a = null; try { a = Help.advice(v, S.viewer)[0]; } catch (e) { a = null; }
+    if (!a) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden'); box.classList.toggle('watching', !can);
+    if (box.dataset.text !== a.text) {
+      box.dataset.text = a.text; box.dataset.k = a.k;
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+    }
+    box.querySelector('.go2').onclick = () => adviceGo(a);
+    box.querySelector('.x').onclick = () => { store.set('sa:coach', false); renderHelp(canAct()); refresh(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+  }
+  // tap the 💡 line: pick the plane and the square it suggests (you still choose the facing), or show the place
+  function adviceGo(a) {
+    const st = S.game, C = RND.CELL, r = $('#stage').getBoundingClientRect();
+    if (a.dest && canAct() && st.step === 'move' && st.toMove.includes(a.plane)) { S.sel = a.plane; S.die = a.die; S.pick = null; if (a.dest.land) { refresh(); toast(`Tap the LAND square at ${SA.sqName(a.dest.x, a.dest.y)}.`); } else pickDest(a.dest); return; }
+    const cell = a.cell || (a.plane != null ? [planeOf(a.plane).x, planeOf(a.plane).y] : null);
+    if (!cell) return toast(a.text);
+    R.release(); R.focus(cell[0] * C + C / 2, cell[1] * C + C / 2);
+    const hit = a.plane != null && (!a.cell || (a.cell[0] === planeOf(a.plane).x && a.cell[1] === planeOf(a.plane).y)) ? { kind: 'plane', data: planeOf(a.plane) } : { kind: 'cell', data: { x: cell[0], y: cell[1] } };
+    setTimeout(() => showCard(hit, r.width / 2, Math.max(40, r.height * 0.2), true), 350);
+  }
+  function renderChoices(can) {
+    const box = $('#choices'), st = S.game; if (!box) return;
+    if (!can || st.step !== 'move' || S.sel == null || S.pick || !coachOn()) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    let list = []; try { list = Help.choices(hv(), S.viewer, S.sel); } catch (e) { list = []; }
+    if (!list.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden'); box.innerHTML = '';
+    for (const c of list) {
+      const b = el('button', 'cho ' + c.k, `<b>${dieEl('span', c.n, 'mini').outerHTML}${esc(c.text)}</b><small>${esc(c.trade)}</small>`);
+      b.onclick = () => { S.die = c.die; S.pick = null; pickDest(c.dest); };
+      box.appendChild(b);
+    }
+  }
+  function renderAway(can) {
+    const box = $('#away'), st = S.game; if (!box) return;
+    if (S.awayWant && can) { S.awayWant = false; let L = []; try { L = Help.away(S.awayBuf, hv(), S.viewer); } catch (e) { L = []; } S.awayBuf = []; S.away = L.length && st.round > 1 ? L : null; S.awayClosed = false; }
+    if (!st || st.phase !== 'play' || !S.away || S.awayClosed || S.tour || !can) { box.classList.add('hidden'); return; }
+    const show = S.away.slice(0, 4);
+    box.innerHTML = `<h5>While you were away <button aria-label="Close">✕</button></h5>${show.map(l => `<p>${esc(l)}</p>`).join('')}${S.away.length > show.length ? `<p class="more">and ${S.away.length - show.length} more in the flight log</p>` : ''}`;
+    box.classList.remove('hidden');
+    box.querySelector('button').onclick = () => { S.awayClosed = true; renderAway(canAct()); };
+  }
+
+  // ---- cards: hover (mouse), tap, or press and hold (look without acting) ----
+  let cardT = null;
+  function onHover(hits, sx, sy) {
+    const h = hits.find(x => x.kind === 'plane') || hits.find(x => x.kind === 'cell');
+    if (!h) { if (S.card && !S.card.tapped) hideCard(); return; }
+    const key = h.kind + ':' + (h.kind === 'plane' ? h.data.id : h.data.x + ',' + h.data.y);
+    if (S.card && S.card.key === key) { moveCard(sx, sy); return; }
+    showCard(h, sx, sy, false);
+  }
+  function onLook(hits, sx, sy) { const h = hits.find(x => x.kind === 'plane') || hits.find(x => x.kind === 'cell'); if (h) showCard(h, sx, sy, true); }
+  function cardHTML(h) {
+    const st = S.game, v = hv(), me = S.viewer, side = st.players[me] ? st.players[me].side : 0, out = [];
+    if (h.kind === 'plane') {
+      const p = st.planes[h.data.id], s = SQ[p.sq], owner = st.players[st.sq[p.sq].owner], ps = Help.planeStatus(v, me, p.id), mineP = st.players[me].sq.includes(p.sq);
+      out.push(`<h4>${esc(Help.planeName(st, p))}</h4><div class="own" style="--c:${s.color}">${esc(owner.name.includes(SA.SIDES[s.side].name) ? owner.name : owner.name + ' · ' + SA.SIDES[s.side].name)}</div>`);
+      out.push(`<div class="stat ${ps.level}">${esc(ps.text.split(' · ').slice(1).join(' · ') || ps.text)}</div>`);
+      if (!mineP && p.state === 'air') { const it = (Help.intents(v, me) || []).find(i => i.p === p.id); out.push(`<div class="intent" style="--c:${s.color}">${esc(it ? it.text : `Next ${s.name} turn: it can't fly anywhere useful`)}</div>`); if (it) out.push('<div class="mut">From the bots\' own move picker on what you can see. Its cards are hidden.</div>'); }
+      if (mineP && canAct() && st.step === 'move' && st.toMove.includes(p.id)) out.push('<div class="mut">Tap it to pick it, then tap a lit square.</div>');
+      return { html: out.join(''), color: s.color, plane: p.id };
+    }
+    const { x, y } = h.data, name = SA.sqName(x, y), bits = [];
+    out.push(`<h4>${name}</h4>`);
+    const tg = v.targets.find(t => !t.hidden && t.x === x && t.y === y);
+    if (tg) bits.push(`<div class="stat ${tg.side === side ? (tg.seen && !tg.dead ? 'warn' : 'ok') : 'ok'}">${esc(Help.targetStatus(v, me, tg).text)}</div>`);
+    for (const q of v.sq) for (const a of q.aa) if (a.x === x && a.y === y) {
+      const own = SA.SQUADRONS[q.id].side === side, real = q.aa.filter(b => b.shown && b.hit).length, dud = q.aa.filter(b => b.shown && !b.hit).length;
+      bits.push(`<div class="stat ${a.shown && a.hit ? 'danger' : 'ok'}">${own ? `Your flak gun: ${a.hit ? 'a real one' : 'a dud'}. ${a.shown ? 'The enemy has seen it fire.' : 'The enemy doesn\'t know which.'}` : a.shown ? `Enemy flak gun: ${a.hit ? 'REAL. Flying over it shoots you down' : 'a dud. Safe to fly over'}.` : `Enemy flak gun, not tested yet. 2 of the ${SQ[q.id].name}' 4 guns are real (${real} real and ${dud} duds shown so far).`}</div>`);
+    }
+    for (const q of SQ) if (SA.landingCells(q).some(([a, b]) => a === x && b === y)) bits.push(`<div class="mut">${q.side === side ? `Your ${q.name}' airfield: land here to rearm, after a fight or crossing No Man's Land.` : `The ${q.name}' airfield. Planes parked here can be strafed.`}</div>`);
+    if (SA.NML.includes(x)) bits.push('<div class="mut">No Man\'s Land: the trenches. A plane that crosses it may land at home afterwards.</div>');
+    if (v.scout[side][y * SA.W + x] === '0') bits.push('<div class="mut">Hazy enemy ground: a target may hide here. Fly next to it to look.</div>');
+    if (!bits.length) bits.push(`<div class="mut">${(x < SA.NML[0]) === (side === 0) ? 'Your side of the lines' : 'Enemy ground, already looked over'}.</div>`);
+    if (canAct() && st.step === 'move' && S.sel != null) { const c = Help.flyChecklist(v, me, S.sel, x, y); bits.push(`<div class="fc">${esc(c.ok ? `✓ ${Help.planeName(st, st.planes[S.sel])} can ${c.kind === 'land' ? 'land here' : c.kind === 'bomb' ? 'bomb it from here' : 'fly here'}` : c.first)}</div>`); }
+    return { html: out.join('') + bits.join(''), color: '#c9a23f' };
+  }
+  function showCard(h, sx, sy, tapped) {
+    const st = S.game; if (!st || !h) return;
+    const c = $('#card'), r = cardHTML(h);
+    c.innerHTML = r.html; c.style.setProperty('--c', r.color); c.classList.remove('hidden');
+    S.card = { key: h.kind + ':' + (h.kind === 'plane' ? h.data.id : h.data.x + ',' + h.data.y), tapped: !!tapped };
+    const was = S.cardPlane; S.cardPlane = r.plane != null ? r.plane : null; if (was !== S.cardPlane) refreshSoon();
+    moveCard(sx, sy);
+    clearTimeout(cardT); if (tapped) cardT = setTimeout(hideCard, 4800);
+  }
+  let rsT = null; function refreshSoon() { clearTimeout(rsT); rsT = setTimeout(() => { if (S.game) refresh(); }, 30); }
+  function moveCard(sx, sy) { const c = $('#card'), st = $('#stage').getBoundingClientRect(); const w = c.offsetWidth, h = c.offsetHeight; let x = sx + 16, y = sy + 16; if (x + w > st.width - 6) x = sx - w - 16; if (x < 6) x = 6; if (y + h > st.height - 6) y = sy - h - 16; if (y < 6) y = 6; c.style.left = x + 'px'; c.style.top = y + 'px'; }
+  function hideCard() { const c = $('#card'); if (c) c.classList.add('hidden'); S.card = null; if (S.cardPlane != null) { S.cardPlane = null; refreshSoon(); } }
+  function toastChk(title, c) {
+    const box = $('#toasts'), n = el('div', 'toast chk', `<b>${esc(title)}</b>${c.items.map(i => `<span class="${i.ok ? 'y' : 'n'}">${esc(i.text)}</span>`).join('')}`);
+    box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); Snd.bad && Snd.bad();
+    setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 5200);
+  }
+
+  // ---- the guided first game: coach cards on the real board ----
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('sa:tour', '') === 'done') return;
+    if (!canAct() || st.step !== 'start') return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct()) startTour(); }, 700 * Math.max(0.05, window.SA_TEST_SPEED || 1));
+  }
+  let spotT = null;
+  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); clearInterval(spotT); spotT = setInterval(() => { if (S.tour) tourHi(); }, 250); }
+  function endTour() { S.tour = null; S.tourFocus = null; clearInterval(spotT); store.set('sa:tour', 'done'); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; $('#tourSpot').classList.add('hidden'); tourHi(); refresh(); }
+  const myUp = () => S.game.planes.filter(p => p.state === 'air' && myPlane(S.game, p)).length;
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
+    if (step.wait === 'act') t.base = myUp();
+    box.dataset.step = step.id;
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂ Back</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : step.wait === 'act' ? 'Next ▸' : 'Next ▸'}</button></div>`;
+    box.classList.remove('hidden');
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) { endTour(); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; renderTour(); } };
+    // the camera goes to the step's place on the board
+    const st = S.game, C = RND.CELL; S.tourFocus = null;
+    if (step.fly === 'plane') { const p = st.planes.find(q => q.state === 'air' && myPlane(st, q)) || st.planes.find(q => q.state === 'ground' && myPlane(st, q)); if (p) S.tourFocus = [p.x * C + C / 2, p.y * C + C / 2], t.spot = [p.x, p.y]; }
+    if (step.fly === 'flak') { const side = st.players[S.viewer].side, mineP = st.planes.filter(q => q.state !== 'down' && myPlane(st, q)); const guns = st.sq.filter(q => SA.SQUADRONS[q.id].side !== side).flatMap(q => q.aa); const g = guns.sort((a, b) => Math.min(...mineP.map(p => Math.abs(p.x - a.x) + Math.abs(p.y - a.y))) - Math.min(...mineP.map(p => Math.abs(p.x - b.x) + Math.abs(p.y - b.y))))[0]; if (g) S.tourFocus = [g.x * C + C / 2, g.y * C + C / 2], t.spot = [g.x, g.y]; }
+    if (S.tourFocus) { R.release(); R.frameBox(null); R.focus(S.tourFocus[0], S.tourFocus[1]); }
+    tourHi();
+  }
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour, spot = $('#tourSpot'); if (!t) { if (spot) spot.classList.add('hidden'); return; }
+    const T = Help.TOUR, step = T[t.i], st = S.game; if (!step || !st) return;
+    if (step.wait === 'act' && t.base != null && myUp() > t.base) { t.base = null; if (t.i < T.length - 1) { t.i++; return renderTour(); } }
+    if (step.fly && t.spot && R.toScreen) { const C = RND.CELL, q = R.toScreen(t.spot[0] * C + C / 2, t.spot[1] * C + C / 2), r = $('#stage').getBoundingClientRect(); spot.style.left = Math.max(4, Math.min(r.width - 60, q.x - 28)) + 'px'; spot.style.top = Math.max(4, Math.min(r.height - 60, q.y - 28)) + 'px'; spot.classList.remove('hidden'); } else spot.classList.add('hidden');
+    const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0); if (!e) return; e.classList.add('coachHi');
+    const box = $('#coach'), r = e.getBoundingClientRect();
+    box.classList.remove('low'); const a = box.getBoundingClientRect();
+    if (a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom) box.classList.add('low');
   }
 
   // ---------- dogfight choices ----------
@@ -523,8 +724,10 @@
   }
   function menu() {
     const on = S.mode === 'online', live = S.game && S.game.phase === 'play';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button>${live ? '<button id="mPause">Pause</button>' : ''}<button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button>${live ? '<button id="mTour">Replay the guided tour</button>' : ''}<button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button>${live ? '<button id="mPause">Pause</button>' : ''}<button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
+    o.querySelector('#mCoach').onclick = () => { store.set('sa:coach', !coachOn()); closeOverlay(o); refresh(); toast(coachOn() ? 'Advice line on: the 💡 line suggests a next move, and enemy plans show on the map.' : 'Advice line off.'); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
     o.querySelector('#mFast').onclick = () => { S.fastBots = !S.fastBots; store.set('sa:fastBots', S.fastBots); closeOverlay(o); toast(S.fastBots ? 'Fast bots on: other pilots\' flights play quickly, without the extra beats.' : 'Fast bots off: you see which plane each pilot picks and its route, then the flight.'); };
     const mp = o.querySelector('#mPause'); if (mp) mp.onclick = () => { closeOverlay(o); pause(); };
@@ -552,16 +755,24 @@
       </ul>
       <h3>Watching the others</h3><p>Every bot or other pilot's flight is shown one at a time: first the plane they picked (a gold ring), then its route and where it ends up (a dashed line and a ghost plane), then the flight. Tap the map to skip a step, or <b>Skip</b> for the rest of that turn. Want it quicker? Turn on <b>Fast bots</b> in the menu (remembered on this device).</p>
       <h3>Aces</h3><p>One victory makes a plane an <b>Ace</b> (6 cards next time it takes off). Two make a <b>Double Ace</b> (8 cards).</p>
-      <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+      <h3>Help on screen</h3><ul>
+        <li>The <b>💡 line</b> under the map suggests a next move and says why, with numbers ("With the 3, Falcons 1 can get on the tail of Ravens 1: any Burst hits unless they hold a Loop: 67% they don't"). Tap it to see the square. Turn it off with ✕ or in the ☰ menu.</li>
+        <li><b>Your choices:</b> when you pick a plane, the best move of each kind (attack, bomb, land, scout, keep clear) shows below the map with its die and what it costs. Tap one to pick it, then choose the facing.</li>
+        <li><b>Cards:</b> hover or tap any plane or square for its card; press and hold to look without acting. An enemy plane's card says what it may do <b>next turn</b> ("Next Ravens turn: on a roll of 3 or 5 it gets a tail shot on your Falcons 1"), worked out by the bots' own move picker from what you can see. Dashed arrows on the map show the threats.</li>
+        <li><b>Can't do something?</b> Tap the greyed Take off button, or a square your plane can't reach: a checklist says what is missing ("✗ 5 squares away: your dice are 2 and 3").</li>
+        <li><b>Every gain and loss</b> shows where it happens, with a note and the counters at the top (victories, targets bombed, cards in hand). At the start of your turn, <b>While you were away</b> sums up the others' turns.</li>
+      </ul>
+      <div class="ends"><button class="btn small" id="rTour">Replay the guided tour</button><span style="flex:1"></span><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = document.getElementById('rTour'); if (tb) tb.onclick = () => { closeOverlay(); if (S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden')) startTour(); else { store.set('sa:tour', ''); toast('The tour starts on the first turn of your next battle.'); } };
   }
 
   // ---------- sheets ----------
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); const f = o.querySelector('button'); if (f) f.focus({ preventScroll: true }); return o; }
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; if (!o || o === fightOpen) fightOpen = null; }
   function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn ghost" data-close>Not now</button><button class="btn go" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3200); }
+  function toast(t, cls) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, cls ? 4600 : 3200); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = [...document.querySelectorAll('#overlayRoot .overlay')].pop(); if (o && o !== fightOpen) closeOverlay(o); else if (S.pick) { S.pick = null; refresh(); } } });
   document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
   if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
-  window.__sa = { S, ME, get R() { return R; }, commit, refresh, onTap, pause, resumeLocal };
+  window.__sa = { S, ME, Help, get R() { return R; }, commit, refresh, onTap, pause, resumeLocal, startLocal, startTour, endTour, showCard, hideCard, hv, fresh, canAct, advice: () => Help.advice(hv(), S.viewer) };
 })();

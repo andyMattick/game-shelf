@@ -668,6 +668,16 @@
         ctx.font = '800 13px "Atkinson Hyperlegible", system-ui, sans-serif'; const hw = (ctx.measureText(txt).width + 13 * 0.9) / 2 + 4;
         pill(txt, clamp(p[0], hw, vw - hw), Math.max(16, p[1] - 10), TEAM[st.players[c.owner].team].color, 13);
       }
+      // intents: where a rival's unit will likely go next turn (dashed arrow; red when it hits something)
+      for (const m of marks) {
+        const a = project(wp(m.from.x, m.from.y, m.L)), b = project(wp(m.to.x, m.to.y, m.L)); if (!a || !b) continue;
+        const col = m.hit ? '#ff6b6b' : '#ffd36b', ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 4;
+        if (len > 8) { ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 18; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0] - Math.cos(ang) * 10, b[1] - Math.sin(ang) * 10); ctx.stroke(); ctx.setLineDash([]);
+          ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - Math.cos(ang - 0.45) * 14, b[1] - Math.sin(ang - 0.45) * 14); ctx.lineTo(b[0] - Math.cos(ang + 0.45) * 14, b[1] - Math.sin(ang + 0.45) * 14); ctx.closePath(); ctx.fill(); }
+        if (m.hit) { const r = Math.max(10, b[2] * 0.3); ctx.beginPath(); ctx.ellipse(b[0], b[1], r, r * Math.max(0.35, Math.sin(cam.pitch)), 0, 0, TAU); ctx.stroke(); }
+        ctx.restore();
+      }
       // beams, missiles, rockets, depth charges
       for (let i = fxq.length - 1; i >= 0; i--) {
         const f = fxq[i], k = (t - f.start) / f.dur; if (k < 0) continue;
@@ -730,21 +740,23 @@
     }
 
     // ---------- input ----------
-    let hover = null, down = null, pinch = null; const pts = new Map();
+    let hover = null, down = null, pinch = null, hoverKey = '', marks = []; const pts = new Map();
+    // hover (mouse): tell the screen which unit or square is under the pointer, once per change
+    const hoverTell = p => { const k = p ? (p.unit ? 'u' + p.unit.id : p.inside ? p.x + ',' + p.y : '') : ''; if (k === hoverKey) return; hoverKey = k; hooks.onHover && hooks.onHover(k ? p : null); };
     const local = e => { const r = ov.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const clampPan = () => { cam.ty.tx = clamp(cam.ty.tx, -W / 2 - 1, W / 2 + 1); cam.ty.tz = clamp(cam.ty.tz, -H / 2 - 1, H / 2 + 1); };
     const zoomTo = d => { cam.touched = true; cam.ty.dist = clamp(d, cam.minD, cam.maxD); };
     const panBy = (dx, dy) => { cam.touched = true; cam.followed = false; /* your own pan wins over following a rival */ const s = cam.dist * 0.0016 * (800 / Math.max(400, vh)), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.ty.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey, t0: performance.now() }; });
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomTo(pinch.dist * pinch.d / Math.max(1, d)); panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
       if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true; if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.touched = true; cam.ty.yaw -= dx * 0.008; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.005, 0.3, 1.45); } hover = null; } down.lx = sx; down.ly = sy; return; }
-      if (e.pointerType === 'mouse' && st) { const p = pick(sx, sy); hover = p.inside ? { x: p.x, y: p.y } : null; }
+      if (e.pointerType === 'mouse' && st) { const p = pick(sx, sy); hover = p.inside ? { x: p.x, y: p.y } : null; hoverTell(p); }
     });
-    ov.addEventListener('pointerleave', () => { hover = null; });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), d = down; down = null; if (!d || d.moved || !st) return; if (pace.watching(t)) { pace.skip(false, t); return; } hooks.onTap && hooks.onTap(pick(sx, sy)); }); // a tap during a rival's order skips ahead
+    ov.addEventListener('pointerleave', () => { hover = null; hoverTell(null); });
+    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), d = down; down = null; if (!d || d.moved || !st) return; if (pace.watching(t)) { pace.skip(false, t); return; } hooks.onTap && hooks.onTap(pick(sx, sy), performance.now() - d.t0 > 500); }); // a tap during a rival's order skips ahead; a long press only looks
     ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; down = null; });
     ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);
@@ -758,6 +770,9 @@
       get view() { return view; },
       setView(v) { view = v === 'stack' ? 'stack' : 'flat'; sepT = view === 'stack' ? 1 : 0; const keep = cam.touched; const s0 = sepK; sepK = sepT; fit(false, !keep); sepK = s0; if (!keep) cam.touched = false; },
       zoom(f) { zoomTo(cam.ty.dist / f); },
+      // the 💡 line and the tour: ease the camera over a square; intents: arrows for where rival units will go
+      focus(x, y) { if (!st) return; const q = project([cx2x(x), 0.3, cy2z(y)]); if (q && q[0] > insetL() + 30 && q[0] < vw - 30 && q[1] > 30 && q[1] < vh - 30) return; /* already on screen: leave the camera be */ cam.touched = true; cam.followed = false; cam.ty.tx = cx2x(x); cam.ty.tz = cy2z(y); clampPan(); },
+      setMarks(list) { marks = (list || []).map(m => Object.assign({ L: SS.LAYER[m.type] }, m)); }, get marks() { return marks; },
       reset() { cam.touched = false; const s0 = sepK; sepK = sepT; fit(false, true); sepK = s0; },
       rotate(d) { cam.touched = true; cam.ty.yaw += d; },
       tilt(d) { cam.touched = true; if (d == null) { const P = [0.5, defaultPitch(), 1.32]; const i = P.findIndex(q => q > cam.ty.pitch + 0.05); cam.ty.pitch = P[i < 0 ? 0 : i]; } else cam.ty.pitch = clamp(cam.ty.pitch + d, 0.3, 1.45); },

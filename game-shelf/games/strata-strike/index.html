@@ -133,6 +133,45 @@ button{font-family:var(--body);cursor:pointer;color:inherit}
 .rules ul{margin:0;padding-left:18px;line-height:1.5}.rules li{margin-bottom:4px}
 .win{font-family:var(--display);font-size:clamp(34px,9vw,52px);text-align:center;margin:6px 0}
 #passCover{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:linear-gradient(180deg,var(--orbit),var(--abyss));text-align:center}
+/* ---------- the game explains itself: tour, 💡 line, choices, cards, checklists, flows, while you were away ---------- */
+#coach{position:absolute;left:74px;top:8px;z-index:6;width:min(430px,calc(100% - 140px));background:var(--panel2);border:2px solid var(--signal);border-radius:14px;padding:10px 12px 8px;box-shadow:0 14px 36px rgba(0,0,0,.55);max-height:60%;overflow:auto;pointer-events:none}
+#coach.low{top:auto;bottom:8px}
+#coach button{pointer-events:auto}
+#coach p{margin:0 0 8px;font-size:15px;line-height:1.4;color:var(--foam)}#coach p b{color:var(--signal)}#coach p b.tt{font:700 17px var(--body);color:var(--signal)}
+#coach p.wait{font-size:13.5px;color:var(--muted);margin-top:-4px}
+#coach .cb{display:flex;align-items:center;gap:6px}#coach .cb em{font-size:13px;font-style:normal;color:var(--muted)}
+#coach .sk{border:0;background:rgba(255,255,255,.08);border-radius:10px;min-height:44px;padding:0 12px;color:var(--muted);font:700 14px var(--body)}
+#coach .cb .btn{min-width:44px;min-height:44px}
+#coach .tdots{display:flex;gap:4px;flex:1;justify-content:center}#coach .tdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2)}#coach .tdots i.on{background:var(--signal)}
+.coachHi{outline:3px solid var(--signal)!important;outline-offset:2px;animation:coachHi 1.1s ease-in-out infinite}
+@keyframes coachHi{50%{outline-color:rgba(255,206,58,.25)}}
+/* the 💡 line and a picked unit's choices share one slot of the same height, so picking a unit doesn't resize the board */
+#coachLine{display:flex;gap:6px;align-items:stretch;margin-bottom:8px;min-height:48px}
+#coachLine .go2 span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#coachLine .go2{flex:1;border:0;text-align:left;border-radius:12px;padding:6px 12px;background:rgba(255,206,58,.12);box-shadow:inset 3px 0 0 var(--signal),inset 0 0 0 1px rgba(255,206,58,.3);font:400 14px/1.3 var(--body);color:var(--foam);min-height:44px}
+#coachLine .x{border:0;width:44px;min-height:44px;border-radius:12px;background:rgba(255,255,255,.06);color:var(--muted);font-size:16px}
+#opts{display:flex;gap:6px;margin-bottom:8px;min-height:48px;overflow-x:auto;scrollbar-width:none}#opts::-webkit-scrollbar{display:none}
+#opts .cap{flex:none;align-self:center;font-size:13px;color:var(--muted);max-width:6.5em;line-height:1.2}
+#opts .ch{flex:1 0 150px;max-width:260px;min-height:44px;border:0;border-radius:12px;padding:6px 10px;text-align:left;font:400 13px/1.3 var(--body);background:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(255,255,255,.16);color:var(--foam)}
+#opts .ch.atk{box-shadow:inset 3px 0 0 #ff5a5f,0 0 0 1px rgba(255,90,95,.45)}#opts .ch b{color:var(--signal)}
+#away{position:absolute;left:74px;top:8px;z-index:5;width:min(380px,calc(100% - 140px));background:var(--panel2);border-radius:14px;padding:8px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px var(--edge)}
+#away h5{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;font:700 15px var(--body)}
+#away h5 button{border:0;width:44px;height:44px;margin:-8px -10px -8px 0;border-radius:12px;background:transparent;color:var(--muted);font-size:16px}
+#away p{margin:2px 0;font-size:14px;line-height:1.35;color:var(--foam)}
+.toast.good{box-shadow:inset 4px 0 0 #3fd68a,0 10px 30px rgba(0,0,0,.4)}.toast.bad{box-shadow:inset 4px 0 0 #ff5a5f,0 10px 30px rgba(0,0,0,.4)}
+.toast.chk{text-align:left;font-weight:400;font-size:14px;max-width:min(92%,460px);box-shadow:inset 4px 0 0 var(--signal),0 10px 30px rgba(0,0,0,.4)}.toast.chk b{display:block;margin-bottom:2px}
+.btn.off{opacity:.45}
+.fchip .stat.bump{animation:bump .9s ease-out}
+@keyframes bump{0%{color:var(--signal);transform:scale(1.35)}100%{transform:scale(1)}}
+.fchip .stat{display:inline-block}
+#unitCard .st{display:block;margin-top:3px;color:var(--foam)}#unitCard .st.danger,#unitCard .st.warn{color:#ffb3b5}
+#unitCard .intent{display:block;margin-top:3px;color:#ffd36b}
+#unitCard .rows{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin-top:3px}#unitCard .rows span:nth-child(odd){color:var(--muted)}#unitCard .rows span:nth-child(even){color:var(--foam)}
+@media (min-width:980px){#coach,#away{left:86px;width:min(430px,calc(100% - 160px))}}
+@media (max-width:600px){#coach{left:64px;right:6px;width:auto;top:52px;padding:8px 10px 6px}#coach.low{top:auto;bottom:6px}#coach p{font-size:14px;line-height:1.35}#coach .tdots{display:none}#coach .cb{justify-content:flex-end}#coach .sk{margin-right:auto}
+  #away{left:64px;right:6px;width:auto;top:52px}#coachLine,#opts{margin-bottom:6px;height:62px;min-height:0}#coachLine .go2{font-size:13px;line-height:1.25;padding:4px 10px}#coachLine .go2 span{-webkit-line-clamp:3}#opts .ch{flex-basis:140px;overflow:hidden}
+  #unitCard{max-height:24vh;overflow-y:auto;margin-top:6px}#unitCard .long{display:none}}
+.dockTop .btn{min-height:44px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 
 /* iPhone Safari: size to the area it really draws (set by the script below the styles) */
@@ -193,10 +232,14 @@ button{font-family:var(--body);cursor:pointer;color:inherit}
     <div id="gauge"></div>
     <div id="camBtns"><button class="iconbtn" id="zIn" aria-label="Zoom in">＋</button><button class="iconbtn" id="zOut" aria-label="Zoom out">－</button><button class="iconbtn cam3d" id="rotL" aria-label="Turn the board left">⟲</button><button class="iconbtn cam3d" id="rotR" aria-label="Turn the board right">⟳</button><button class="iconbtn cam3d" id="tiltBtn" aria-label="Tilt the board"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 17l5-8h13l-5 8z"/><path d="M12 3v4M10 5l2 2 2-2"/></g></svg></button><button class="iconbtn" id="fitBtn" aria-label="Fit the map">⤢</button><button class="iconbtn" id="viewBtn" aria-label="Show the four layers as stacked tables" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h14l-3 3H2z"/><path d="M5 9h14l-3 3H2z"/><path d="M5 14h14l-3 3H2z"/><path d="M5 19h14l-3 3H2z" opacity=".6"/></g></svg></button></div>
     <div id="ticker"></div>
+    <div id="away" class="hidden" role="status"></div>
+    <div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div>
     <div id="toasts"></div>
   </div>
   <aside id="side"><h4>Who hunts whom</h4><div id="sideChain" class="chain"></div><h4>Battle log</h4><div id="logList"></div></aside>
   <div id="dock">
+    <div id="coachLine" class="hidden"></div>
+    <div id="opts" class="hidden"></div>
     <div class="dockTop"><div id="pips"></div><div id="hint"></div><button class="btn small fire hidden" id="fireBtn">Fire</button><button class="btn small ghost hidden" id="skipBtn" title="Skip the rest of the rivals' orders (or tap the board to skip one)">Skip ▸▸</button><button class="btn small" id="endTurn">End turn</button></div>
     <div id="unitCard"></div>
   </div>
@@ -205,6 +248,7 @@ button{font-family:var(--body);cursor:pointer;color:inherit}
 
 <script src="config.js"></script>
 <script src="engine.js"></script>
+<script src="help.js"></script>
 <script src="render.js"></script>
 <script src="render3d.js"></script>
 <script src="net.js"></script>

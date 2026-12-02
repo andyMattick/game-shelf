@@ -27,15 +27,45 @@ meet. Two players, or play against a bot. Play on one device or online.
   win by capturing all four British generals, or by holding out. After 10 turns without a fight, the weaker side gives
   up.
 
+## The game explains itself
+
+- **Guided tour.** Your first war starts with 9 coach cards on the real map: how to win, your armies, two moves a turn
+  (a "Try it now" step that waits for your first march), battles, skirmish cards, muster, the Royal Navy, recruits and
+  France, and help as you play. Back, Next, Skip tour and Done; replay it from ☰ or How to play. It is remembered as
+  `rc:tour` on this device.
+- **💡 advice line** under the map: the most useful next move and why, with the numbers ("⚠ Howe will likely attack
+  Philadelphia ★ next turn: 7 against your 4", "Attack Boston ★ with Washington's army: 12 against 2, about 100% to
+  win", "Muster at Worcester: Washington picks up 3 more troops"). Tap it to see where; ✕ or ☰ turns it off.
+- **Trackers.** 🎯 shows your side's way to win (British ★ key cities of 4, Patriots ⛓ generals captured of 4); ⚑ is
+  your troops. Tap them for the details and next season's recruits.
+- **Cards and intents.** Hover or tap any army or town: its troops, dice, what it can do, whether an enemy can reach
+  it. A bot's army says what it will likely do **next turn** ("Next British turn: Howe likely sails on Philadelphia ★
+  and attacks: 7 against 4"), from the engine's own bot run on what you can see, with a dashed arrow on the map. A long
+  press looks without acting; tap empty map to close.
+- **Choices side by side.** A selected army lists every place it can go, with the odds of a battle or the skirmish a
+  march would draw.
+- **Checklists.** A town out of reach, a greyed-out Next army, or a greyed-out + in the muster says what's missing
+  ("✗ Quebec is 8 roads away (it marches 1 road a move)", "✗ 0 of 2 moves left").
+- **Gains and losses.** Recruits rise over their towns with a toast ("+4 recruits: 3 militia rise in …; 1 Continental
+  joins Washington (army 9). You have 24 troops.") and the ⚑ counter ticks; key cities, captures, arrivals and battles
+  ("You lost 1, they lost 1") get toasts too. "While you were away" sums up the other side's turn.
+- `help.js` holds all of this as pure functions over one side's view (no dice seed, deck order or bot personalities),
+  shared by the UI and `tests/explain.js` (Node: staged advice, no-peek, every checklist against `RC.check` over 60
+  bot games, the resource-flow numbers). `tests/ux.js` checks it in the browser, desktop and phone, and saves
+  `tests/shots/ux-*.jpg`.
+
 ## Files
 
 - `map.js` holds the towns, roads, ports and sea zones (from real longitude and latitude), the coastline, the
   Appalachian ridge and the rivers.
-- `engine.js` holds the rules and the bots. Each bot gets a secret personality (Bold, Steady, Fabian or Raider),
+- `engine.js` holds the rules and the bots. Its effects (`fxq`) also record recruits (`reinforce`), arrivals and each
+  battle's losses, so the screen can show them. Each bot gets a secret personality (Bold, Steady, Fabian or Raider),
   revealed when the war ends.
 - `render3d.js` is a WebGL relief map: terrain, forests, rivers, roads, towns, forts, a living sea, and 3D armies.
 - `ui.js` covers the title screen, turns, the muster screen, the card and battle pop-ups, and online rooms.
-- `tests/sim.js` runs all-bot wars: `node tests/sim.js 1000`.
+- `help.js` is the game explaining itself (above).
+- `tests/sim.js` runs all-bot wars: `node tests/sim.js 1000`. `tests/explain.js` and `tests/ux.js` (both sizes, or
+  `desktop` / `phone`) check the help.
 - `tests/pacing-test.js` checks that bots are always watchable: each enemy march or sail rings the army it picked, then
   draws its road or sea lane (red if a battle waits), then moves, with the camera brought in; a muster shows what
   joined; battles play before the armies they destroy. Tap to skip a step, **Skip** for the rest of the turn, pause

@@ -4,7 +4,7 @@ Like Midnight Manor, this drops in the way 🦋 Fly, Fly Butterfly did (docs/GAM
 in Pet World has been changed. Pet World's "Less, not more" rule means it needs the owner's yes. It would fold into the
 Game Room as one more game on the list.
 
-1. Copy `index.html`, `engine.js`, `render.js`, `render3d.js`, `net.js`, `save.js`, `sound.js`, `ui.js`, `lobby.js` and
+1. Copy `index.html`, `engine.js`, `help.js`, `render.js`, `render3d.js`, `net.js`, `save.js`, `sound.js`, `ui.js`, `lobby.js` and
    a `config.js` with empty Supabase settings into `public/arcade/strata-strike/`.
 2. In `src/shared/gameRoom.js`, add next to `BUTTERFLY`:
    ```js

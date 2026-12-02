@@ -208,7 +208,7 @@
   // an attacking army fights everything of the other side in the town (pooled into one defender)
   function battle(st, att, from, bySea) {
     const at = att.at, defs = armiesAt(st, at, other(att.side)), seq0 = st.fx.seq || 0;
-    const fort = TW[at].fort, rounds = [];
+    const fort = TW[at].fort, rounds = [], a0 = count(att.u), d0 = defs.reduce((s, d) => s + count(d.u), 0);
     log(st, `⚔️ Battle at ${TW[at].name}: ${armyName(att)} attacks!`, att.side, true);
     for (let r = 1; r <= 3; r++) {
       const live = defs.filter(d => d.alive); if (!att.alive || !live.length) break;
@@ -226,7 +226,7 @@
     else if (att.alive && !defs.some(d => d.alive)) result = 'attacker';
     else if (aLeft > dLeft) { result = 'attacker'; for (const d of defs.filter(x => x.alive)) retreat(st, d, at); }
     else { result = 'defender'; if (att.alive) { att.at = from; fx(st, 'retreat', { army: att.id, from: at, path: [from] }); } }
-    fx(st, 'battle', { at, att: att.id, side: att.side, rounds, result });
+    fx(st, 'battle', { at, att: att.id, side: att.side, rounds, result, aLost: a0 - aLeft, dLost: d0 - dLeft, aLeft, dLeft });
     // the battle plays first (volleys and dice), then what it caused: armies destroyed, the loser falling back
     const k0 = st.fxq.findIndex(e => e.seq > seq0);
     if (k0 >= 0 && k0 < st.fxq.length - 1) { const tail = st.fxq.slice(k0), b = tail.pop(); st.fxq = st.fxq.slice(0, k0).concat([b].concat(tail).map((e, i) => Object.assign({}, e, { seq: seq0 + 1 + i }))); st.fx = st.fxq[st.fxq.length - 1]; }
@@ -270,17 +270,18 @@
     if (st.round > 1) reinforce(st, side);
     if (side === 0 && st.french.joined && st.french.arrive === st.round) {
       const land = ['newport', 'yorktown', 'philadelphia', 'baltimore'].map(T).find(i => !enemyAt(st, i, 0)) ?? T('hartford');
-      army(st, 0, 'lafayette', land, { fr: 4, art: 1 }); take(st, land, 0); fx(st, 'arrive', { at: land, side: 0 });
+      const laf = army(st, 0, 'lafayette', land, { fr: 4, art: 1 }); take(st, land, 0); fx(st, 'arrive', { at: land, side: 0, army: laf.id, gen: 'lafayette', n: count(laf.u) });
       log(st, `🇫🇷 Lafayette lands at ${TW[land].name} with the French. Their fleet holds the ${MAP.SEAS[MAP.SEA_IDX[st.french.fleet]].name}: no British sailing there.`, 0, true);
     }
     if (side === 1 && st.round === 5 && !st.armies.some(a => a.gen === 'cornwallis')) {
       const port = ['newyork', 'charleston', 'boston', 'savannah', 'philadelphia'].map(T).find(i => st.ctrl[i] === 1 && !enemyAt(st, i, 1)) ?? ['newyork', 'savannah', 'wilmington'].map(T).find(i => !enemyAt(st, i, 1));
-      if (port != null) { army(st, 1, 'cornwallis', port, { reg: 4, hes: 1, cav: 1, art: 1 }); take(st, port, 1); fx(st, 'arrive', { at: port, side: 1 }); log(st, `⛵ Cornwallis lands at ${TW[port].name} with fresh regiments.`, 1, true); }
+      if (port != null) { const cw = army(st, 1, 'cornwallis', port, { reg: 4, hes: 1, cav: 1, art: 1 }); take(st, port, 1); fx(st, 'arrive', { at: port, side: 1, army: cw.id, gen: 'cornwallis', n: count(cw.u) }); log(st, `⛵ Cornwallis lands at ${TW[port].name} with fresh regiments.`, 1, true); }
     }
   }
   function reinforce(st, side) {
     const held = TW.filter(t => st.ctrl[t.i] === side);
-    const add = (i, k, n) => { if (enemyAt(st, i, side)) return; const ar = armiesAt(st, i, side).filter(a => count(a.u) < MAX_STACK).sort((p, q) => !!q.gen - !!p.gen)[0] || army(st, side, null, i, {}); ar.u[k] = (ar.u[k] || 0) + n; };
+    // (each recruit is also recorded for the screen: a 'reinforce' effect with where, what and how many)
+    const adds = [], add = (i, k, n) => { if (enemyAt(st, i, side)) return; const ar = armiesAt(st, i, side).filter(a => count(a.u) < MAX_STACK).sort((p, q) => !!q.gen - !!p.gen)[0] || army(st, side, null, i, {}); ar.u[k] = (ar.u[k] || 0) + n; adds.push({ at: i, k, n, army: ar.id }); };
     if (side === 0) {
       const w = st.armies.find(a => a.alive && a.gen === 'washington');
       if (w && st.round % 2 === 0) add(w.at, 'cont', 1);
@@ -293,6 +294,7 @@
       const south = held.filter(t => t.lat < 36.5 && !enemyAt(st, t.i, 1));
       if (south.length && st.round % 2 === 0) add(south[0].i, 'loy', 1);
     }
+    if (adds.length) fx(st, 'reinforce', { side, adds });
   }
   function endTurn(st) {
     st.quiet++;

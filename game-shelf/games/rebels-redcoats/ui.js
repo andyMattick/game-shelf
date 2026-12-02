@@ -1,7 +1,7 @@
 /* Rebels & Redcoats: title, turns, the muster screen for stacking armies, skirmish cards, battles, online rooms, bots. */
 (function () {
   'use strict';
-  const RC = window.RC, MAP = RC.MAP, TW = MAP.TOWNS, Snd = window.RCSound, Net = window.GameNet, RND = window.RCRender;
+  const RC = window.RC, MAP = RC.MAP, TW = MAP.TOWNS, Snd = window.RCSound, Net = window.GameNet, RND = window.RCRender, Help = window.RCHelp;
   const GAME_ID = 'rebels-redcoats', SIDE = RC.SIDES, SIDE_COL = ['#2c56a8', '#c0262c'];
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -9,7 +9,9 @@
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* blocked */ } } };
   const FLAG = s => s === 0 ? '🇺🇸' : '🇬🇧';
   const adapter = Net.detect(), ME = Net.clientId(adapter.kind === 'local');
-  const S = { mode: null, game: null, room: null, doc: null, viewer: 0, sel: null, acting: false, botT: null, overShown: false, reported: false, players: null, paused: false, pauseShown: false, flySeen: 0, flyAgain: [] };
+  const S = { mode: null, game: null, room: null, doc: null, viewer: 0, sel: null, acting: false, botT: null, overShown: false, reported: false, players: null, paused: false, pauseShown: false, flySeen: 0, flyAgain: [],
+    // the game explains itself (help.js): the tour, the counters' beats, "while you were away", the cached view and intents
+    tour: null, tourAsked: null, seenSeq: 0, seenGid: null, awayBuf: [], awayOn: false, away: null, hud: { troops: null }, ticking: { troops: 0 }, tickLog: [], flowLog: [], vCache: null, iCache: null, aCache: null, intentShow: null };
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
   const myName = () => (prof.name || 'General').slice(0, 16);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
@@ -132,8 +134,8 @@
   function startLocal(players) { S.players = players; S.paused = false; S.overShown = false; S.reported = false; S.sel = null; S.flySeen = 0; S.flyAgain = []; S.game = RC.newGame({ players }); saveLocal(); showGame(); onState(); intro(); }
   function showGame() {
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden');
-    if (!R) R = RND.Renderer($('#cv'), { onTap, hover: onHover, dragStart, dragOver, drop, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), card: e => showFly(e), battle: e => showFly(e), turn: e => turnBanner(e), season: e => banner(e.when, 'A new season'), over: () => refresh(),
-      stepwise: () => !fastBots() && S.skipTurn !== turnKey(), isMine: side => mine(side), seq: seqCaption });
+    if (!R) R = RND.Renderer($('#cv'), { onTap, hover: onHover, dragStart, dragOver, drop, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), card: e => showFly(e), battle: e => { if (!(e.seq && e.seq <= S.flySeen)) flowBeat(e); showFly(e); }, turn: e => turnBanner(e), season: e => banner(e.when, 'A new season'), over: () => refresh(),
+      stepwise: () => !fastBots() && S.skipTurn !== turnKey(), isMine: side => mine(side), seq: seqCaption, flow: e => flowBeat(e), look: (h, sx, sy) => look(h, sx, sy) });
     else R.resize();
     if (R.hold) R.hold(false);
   }
@@ -147,7 +149,9 @@
   const humans = st => st.players.filter(p => mine(p.id));
   function viewerSide() { const st = S.game; if (S.mode === 'online') return st.players.findIndex(p => p.cid === ME); if (!st.players[st.turn].bot) return st.turn; return st.players.find(p => !p.bot).id; }
   const canAct = () => { const st = S.game; return st && st.phase === 'play' && st.turn === S.viewer && mine(S.viewer) && !S.acting && !(R && R.busy()) && !document.querySelector('.cardFly,.battleFly'); };
-  function onState() { const st = S.game; S.viewer = viewerSide(); if (S.sel != null) { const a = st.armies[S.sel]; if (!a || !a.alive || a.moved || a.side !== S.viewer) S.sel = null; } refresh(); scheduleBot(); }
+  function onState() { const st = S.game; S.viewer = viewerSide(); if (S.sel != null) { const a = st.armies[S.sel]; if (!a || !a.alive || a.moved || a.side !== S.viewer) S.sel = null; }
+    const tk = turnKey(); if (tk !== S.cardTurn) { S.cardTurn = tk; hideCard(); } // a new turn: an open card would be out of date
+    trackFlows(st); refresh(); scheduleBot(); }
   function scheduleBot() {
     clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play' || !st.players[st.turn].bot) return;
     if (!isHost()) { const h = st.players.find(q => !q.bot && q.cid); if (!(S.doc && Date.now() - (S.doc.at || 0) > 7000 && h && h.cid === ME)) return; }
@@ -158,6 +162,7 @@
     if (S.acting && !isBot) return; const st = S.game;
     if (pausedNow()) { if (!isBot) toast('The war is paused.'); return; }
     const err = RC.check(st, side, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
+    if (!isBot) { S.away = null; if (act.t === 'move' || act.t === 'sail') S.lastMove = (S.lastMove || 0) + 1; }
     if (S.mode === 'local') { S.game = RC.apply(st, side, act); saveLocal(); return onState(); }
     S.acting = !isBot; const gid = st.gid;
     try { const ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || RC.check(d.game, side, act)) return false; d.game = RC.apply(d.game, side, act); }); if (!ok && !isBot) toast('That didn\'t go through. Try again.'); } finally { S.acting = false; refresh(); }
@@ -178,11 +183,13 @@
   function uiFor(st) {
     const ui = {};
     if (canAct() && S.sel != null) { const a = st.armies[S.sel]; if (a && a.alive) { ui.sel = a.id; if (st.moves > 0 && !a.moved) ui.targets = [...RC.marchTargets(st, a).keys()].map(to => ({ to, attack: RC.enemyAt(st, to, a.side) })).concat(RC.sailTargets(st, a).map(to => ({ to, sea: true, attack: RC.enemyAt(st, to, a.side) }))); } }
+    if (S.intentShow && S.intentShow.length) ui.intents = S.intentShow;
     return ui;
   }
   function refresh() { const st = S.game; if (!st || !R) return; R.setState(st, S.viewer, uiFor(st)); renderHUD(); if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 1000); } }
   const keysHeld = (st, s) => MAP.KEYS.filter(i => st.ctrl[i] === s).length;
-  function renderHUD() {
+  function renderHUD() { renderHUD0(); renderStats(); renderCoach(); renderAway(); tourHi(); maybeTour(); }
+  function renderHUD0() {
     const st = S.game;
     $('#round').innerHTML = `<span class="bn">${RC.when(st.round)} · </span>${st.round}/${st.opts.rounds}`;
     // the score and the dispatches wait until the moves on the field have played, so they never give a result away early
@@ -201,11 +208,17 @@
     if (a && a.alive) {
       const here = RC.armiesAt(st, a.at, a.side), n = RC.count(a.u);
       hint.innerHTML = `<b>${esc(RC.armyName(a))}</b> at ${TW[a.at].name}: ${unitsText(a.u) || 'no troops'} (${n}/${RC.MAX_STACK}). ${a.moved ? 'It has moved this turn.' : 'Tap a gold ring to march' + (RC.sailTargets(st, a).length ? ', a blue ring to sail' : '') + '; red means battle. Ending next to the enemy draws a skirmish card.'}`;
-      panel.appendChild(row([el('span', '', moves), here.length > 1 || here.some(x => !x.gen) ? btn('⚙️ Muster troops', 'small', () => musterSheet(a.at)) : el('span', ''), el('span', 'grow'), btn('Done', 'ghost small', () => { S.sel = null; refresh(); }), btn('End turn', 'red', endTurn)]));
+      // the choices, side by side: where it can go, with what each gives and risks
+      const opts = Help.marchOptions(vw(), a.side, a.id).slice(0, 8);
+      if (opts.length) { const m = el('div', 'mopts'); for (const o of opts) { const b = el('button', o.kind, esc(o.text)); b.dataset.to = o.to; b.onclick = () => commit(S.viewer, { t: o.sea ? 'sail' : 'move', army: a.id, to: o.to }); m.appendChild(b); } panel.appendChild(m); }
+      panel.appendChild(row([el('span', '', moves), here.length > 1 || here.some(x => !x.gen) ? btn('⚙️ Muster troops', 'small musterBtn', () => musterSheet(a.at)) : el('span', ''), el('span', 'grow'), btn('Done', 'ghost small', () => { S.sel = null; refresh(); }), btn('End turn', 'red', endTurn)]));
     } else {
-      hint.innerHTML = `<b>Your turn, ${SIDE[st.turn] === 'Patriots' ? 'General' : 'my lord'}.</b> Tap one of your armies (a general's stack) to march it. Garrisons hold towns; muster them into an army to move them.${st.turn === 1 ? ' The Royal Navy can carry an army between ports.' : ''}`;
+      hint.innerHTML = `<b>Your turn, ${SIDE[st.turn] === 'Patriots' ? 'General' : 'my lord'}.</b> <span class="more">Tap one of your armies (a general's stack) to march it. Garrisons hold towns; muster them into an army to move them.${st.turn === 1 ? ' The Royal Navy can carry an army between ports.' : ''}</span>`;
       const ready = st.armies.filter(x => x.alive && x.side === st.turn && x.gen && !x.moved);
-      panel.appendChild(row([el('span', '', moves), btn(`Next army (${ready.length})`, 'small', () => { const x = ready[0]; if (x) { S.sel = x.id; R.focus(x.at); refresh(); } }, !ready.length || !st.moves), el('span', 'grow'), btn('End turn', 'red', endTurn)]));
+      // a greyed-out button explains itself: tap it for the checklist
+      const blocked = !ready.length || !st.moves, nb = btn(`Next army (${ready.length})`, 'small nextArmy' + (blocked ? ' off' : ''), () => { if (blocked) { Snd.bad(); return whyToast('Next army', Help.readyChecklist(vw(), st.turn)); } const x = ready[0]; if (x) { S.sel = x.id; R.focus(x.at); refresh(); } });
+      if (blocked) nb.setAttribute('aria-disabled', 'true');
+      panel.appendChild(row([el('span', '', moves), nb, el('span', 'grow'), btn('End turn', 'red', endTurn)]));
     }
   }
   const unitsText = u => RC.KINDS.filter(k => u[k]).map(k => `${u[k]} ${RC.UNITS[k].name.toLowerCase()}`).join(', ');
@@ -216,13 +229,19 @@
 
   // ---------- taps ----------
   function onTap(h, sx, sy) {
-    Snd.unlock(); const st = S.game; if (!st || !h) return; hideCard();
+    Snd.unlock(); const st = S.game; if (!st) return; hideCard();
+    if (!h) return; // a tap on empty map closes the card
     if (!canAct()) return describe(h, sx, sy);
     const sel = S.sel != null ? st.armies[S.sel] : null;
     const town = h.kind === 'town' ? h.id : h.kind === 'army' ? st.armies[h.id].at : null;
     if (sel && sel.alive && town != null && town !== sel.at) {
       const ui = uiFor(st), tg = (ui.targets || []).filter(g => g.to === town);
       if (tg.length) { const g = tg.find(x => !x.sea) || tg[0]; return commit(S.viewer, { t: g.sea ? 'sail' : 'move', army: sel.id, to: town }); }
+      // out of reach: say why, with the checklist, instead of doing nothing
+      if (!RC.armiesAt(st, town, S.viewer).length) {
+        const sea = sel.side === 1 && !!TW[sel.at].port && !!TW[town].port;
+        Snd.bad(); whyToast(`${sea ? 'Sail' : 'March'} to ${TW[town].name}`, Help.moveChecklist(vw(), S.viewer, { t: sea ? 'sail' : 'move', army: sel.id, to: town })); return describe(h, sx, sy);
+      }
     }
     if (h.kind === 'army') { const a = st.armies[h.id]; if (a.side === S.viewer) { if (!a.gen) { S.sel = null; refresh(); return musterSheet(a.at); } S.sel = S.sel === a.id ? null : a.id; Snd.pick(); return refresh(); } }
     if (h.kind === 'town' && RC.armiesAt(st, h.id, S.viewer).length) { const gens = RC.armiesAt(st, h.id, S.viewer).filter(a => a.gen && !a.moved); if (gens.length) { S.sel = gens[0].id; Snd.pick(); return refresh(); } return musterSheet(h.id); }
@@ -233,15 +252,40 @@
   function dragOver() { }
   function drop(h) { if (dragging == null) return; dragging = null; if (h) onTap(h); else refresh(); }
   function onHover(h, sx, sy) { if (h && sx != null) showCard(h, sx, sy); else hideCard(); }
+  // a long press looks without acting: the card, and an enemy army's likely next turn
+  function look(h, sx, sy) { if (!S.game || !h) return; Snd.pick(); showCard(h, sx, sy); }
+  // the card for a town and the armies in it: what each is, its numbers, what it can do, and (for a bot's army) its intent
   function cardHTML(h) {
-    const st = S.game, i = h.kind === 'town' ? h.id : st.armies[h.id].at, tw = TW[i];
+    const st = S.game, me = S.viewer, i = h.kind === 'town' ? h.id : st.armies[h.id].at, tw = TW[i];
     let s = `<h4>${tw.key ? '★ ' : ''}${esc(tw.name)}</h4><div class="mut">${[st.ctrl[i] >= 0 ? 'held by the ' + SIDE[st.ctrl[i]] : 'unclaimed', tw.fort && 'a fort (defenders hit more easily)', tw.port && 'a port', tw.key && 'key city'].filter(Boolean).join(' · ')}</div>`;
-    for (const a of st.armies.filter(x => x.alive && x.at === i)) s += `<div style="margin-top:5px;border-left:4px solid ${SIDE_COL[a.side]};padding-left:6px"><b>${esc(RC.armyName(a))}</b>: ${unitsText(a.u) || 'no troops'}</div>`;
+    const myTown = mine(me) ? Help.townStatus(vw(), me, i) : null; if (myTown && h.kind === 'town') s += `<div class="status ${myTown.level}">${esc(myTown.text)}</div>`;
+    // the bot's likely moves aimed at this town
+    const aimed = st.phase === 'play' && mine(me) ? its().filter(x => x.to === i) : []; if (aimed.length) s += `<div class="intent">⚠ ${aimed.map(x => esc(Help.intentText(vw(), x))).join('<br>')}</div>`;
+    const list = st.armies.filter(x => x.alive && x.at === i && (RC.count(x.u) || x.gen)); if (h.kind === 'army') list.sort((p, q) => (q.id === h.id) - (p.id === h.id));
+    for (const a of list) {
+      const n = RC.count(a.u);
+      s += `<div style="margin-top:5px;border-left:4px solid ${SIDE_COL[a.side]};padding-left:6px"><b>${esc(RC.armyName(a))}</b>: ${unitsText(a.u) || 'no troops'}`;
+      if (a.gen) s += `<div class="can">${n} of ${RC.MAX_STACK} troops · ${n + RC.GENERALS[a.gen].dice} dice in battle${RC.GENERALS[a.gen].dice > 1 ? ` (${RC.GENERALS[a.gen].name} rolls ${RC.GENERALS[a.gen].dice})` : ''} · marches ${n && RC.KINDS.every(k => !a.u[k] || RC.UNITS[k].fast) || !n ? '2 roads' : '1 road'}${a.side === 1 && tw.port ? ', or sails from this port' : ''}</div>`;
+      else s += `<div class="can">a garrison: it holds the town and can't march</div>`;
+      if (a.side === me && mine(me) && a.gen) { const as = Help.armyStatus(vw(), me, a.id); if (as) s += `<div class="status ${as.level}">${esc(as.text.split(' · ').slice(2).join(' · '))}</div>`; } // (its troops and dice are on the line above)
+      if (a.side !== me && a.gen && st.players[a.side].bot && st.phase === 'play') {
+        const mv = its().filter(x => x.army === a.id);
+        s += `<div class="intent">${mv.length ? mv.map(x => esc(Help.intentText(vw(), x))).join('<br>') : `Next ${SIDE[a.side]} turn: likely holds here.`}<small>What a steady general would do, from what you can see. Its secret personality may choose otherwise.</small></div>`;
+      }
+      s += '</div>';
+    }
     return s;
   }
-  function showCard(h, sx, sy) { const card = $('#card'); card.innerHTML = cardHTML(h); card.classList.remove('hidden'); const st = $('#stage').getBoundingClientRect(), w = card.offsetWidth, hh = card.offsetHeight; let x = sx + 16, y = sy + 12; if (x + w > st.width - 8) x = sx - w - 16; if (y + hh > st.height - 8) y = st.height - hh - 8; card.style.left = Math.max(8, x) + 'px'; card.style.top = Math.max(8, y) + 'px'; }
-  function hideCard() { $('#card').classList.add('hidden'); }
-  function describe(h, sx, sy) { if (!h || sx == null) return; showCard(h, sx, sy); clearTimeout(describe.t); describe.t = setTimeout(hideCard, 3500); }
+  // the dashed arrows of an enemy army's likely next turn, shown while its card is open (or the 💡 line points at it)
+  function setIntents(list) { const k = JSON.stringify(list || null); if (k === S.intentKey) return; S.intentKey = k; S.intentShow = list && list.length ? list : null; if (S.game && R) R.setState(S.game, S.viewer, uiFor(S.game)); }
+  function showCard(h, sx, sy) {
+    const card = $('#card'); card.innerHTML = cardHTML(h); card.classList.remove('hidden'); const st = $('#stage').getBoundingClientRect(), w = card.offsetWidth, hh = card.offsetHeight; let x = sx + 16, y = sy + 12; if (x + w > st.width - 8) x = sx - w - 16; if (y + hh > st.height - 8) y = st.height - hh - 8; card.style.left = Math.max(8, x) + 'px'; card.style.top = Math.max(8, y) + 'px';
+    const i = h.kind === 'town' ? h.id : S.game.armies[h.id].at, foes = S.game.armies.filter(a => a.alive && a.at === i && a.side !== S.viewer && a.gen).map(a => a.id);
+    setIntents(its().filter(x => foes.includes(x.army)));
+  }
+  function hideCard() { $('#card').classList.add('hidden'); setIntents(null); }
+  // a tap shows the card until you tap empty map (or something else)
+  function describe(h, sx, sy) { if (!h || sx == null) return; showCard(h, sx, sy); }
 
   // ---------- the muster: stacking armies ----------
   function musterSheet(at) {
@@ -255,11 +299,14 @@
     const body = o.querySelector('#mb');
     function draw() {
       const p = pool(); let h = `<div class="mrow"><b>Garrison</b>${kinds.map(k => `<span class="st"><span>${RC.UNITS[k].name}: ${p[k]}</span></span>`).join('')}</div>`;
-      for (const a of gens) { const u = plan[a.id], n = RC.count(u); h += `<div class="mrow"><b>${RC.GENERALS[a.gen].name} <small>${n}/${RC.MAX_STACK}${a.moved ? ' · marched' : ''}</small></b>${kinds.map(k => `<span class="st"><button data-a="${a.id}" data-k="${k}" data-d="-1" ${!edit || !u[k] ? 'disabled' : ''}>−</button><span>${RC.UNITS[k].name} ${u[k] || 0}</span><button data-a="${a.id}" data-k="${k}" data-d="1" ${!edit || !p[k] || n >= RC.MAX_STACK || a.moved ? 'disabled' : ''}>+</button></span>`).join('')}</div>`; }
+      for (const a of gens) { const u = plan[a.id], n = RC.count(u); h += `<div class="mrow"><b>${RC.GENERALS[a.gen].name} <small>${n}/${RC.MAX_STACK}${a.moved ? ' · marched' : ''}</small></b>${kinds.map(k => `<span class="st"><button data-a="${a.id}" data-k="${k}" data-d="-1" ${!edit || !u[k] ? 'disabled' : ''}>−</button><span>${RC.UNITS[k].name} ${u[k] || 0}</span><button data-a="${a.id}" data-k="${k}" data-d="1" ${!edit || !p[k] || n >= RC.MAX_STACK || a.moved ? 'class="off" aria-disabled="true"' : ''}>+</button></span>`).join('')}</div>`; }
       if (!gens.length) h += '<p class="note">No general here. Bring an army to this town to march these troops.</p>';
+      h += '<p class="why hidden" id="mwhy"></p>';
       body.innerHTML = h;
     }
-    body.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const u = plan[b.dataset.a], k = b.dataset.k; u[k] = Math.max(0, (u[k] || 0) + +b.dataset.d); if (!u[k]) delete u[k]; Snd.pick(); draw(); });
+    body.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+      // a greyed-out + says why (the muster checklist, as the sheet stands)
+      if (b.classList.contains('off')) { const c = Help.musterChecklist(vw(), side, at, +b.dataset.a, b.dataset.k, plan), w = body.querySelector('#mwhy'); Snd.bad(); w.innerHTML = `<b>${esc(RC.GENERALS[st.armies[b.dataset.a].gen].name)} can't take more ${esc(RC.UNITS[b.dataset.k].name.toLowerCase())}:</b> ${c.items.filter(i => !i.ok).map(i => esc(i.text)).join(' · ')}`; w.classList.remove('hidden'); return; } const u = plan[b.dataset.a], k = b.dataset.k; u[k] = Math.max(0, (u[k] || 0) + +b.dataset.d); if (!u[k]) delete u[k]; Snd.pick(); draw(); });
     const ends = o.querySelector('#me');
     if (edit && gens.length) { ends.appendChild(btn('Cancel', 'ghost', () => closeOverlay(o))); ends.appendChild(btn('Fill up', 'ghost', () => { for (const a of gens) { if (a.moved) continue; const p = pool(); for (const k of ['art', 'reg', 'cont', 'fr', 'hes', 'cav', 'mil', 'loy']) while ((p[k] || 0) > 0 && RC.count(plan[a.id]) < RC.MAX_STACK) { plan[a.id][k] = (plan[a.id][k] || 0) + 1; p[k]--; } } draw(); })); ends.appendChild(btn('Save', 'go', () => { closeOverlay(o); commit(side, { t: 'muster', at, armies: plan }); })); }
     else ends.appendChild(btn('Close', 'go', () => closeOverlay(o)));
@@ -293,9 +340,155 @@
     const n = el('div', 'battleFly', `<h2>⚔️ Battle of ${esc(TW[e.at].name)}</h2>${e.rounds.map((r, i) => `<div class="rd"><b>Round ${i + 1}</b> ${FLAG(e.side)} ${dice(r.a, r.ah)} <b>${r.ha}</b> · ${FLAG(1 - e.side)} ${dice(r.d, r.dh)} <b>${r.hd}</b></div>`).join('')}<p><b>${e.result === 'attacker' ? `The ${SIDE[e.side]} win the field.` : `The ${SIDE[1 - e.side]} hold.`}</b> ${att && att.gen ? '' : ''}</p>`);
     document.body.appendChild(n); return n;
   }
+  // ================= THE GAME EXPLAINS ITSELF (help.js) =================
+  // ---------- the side's view and the bot's intents, cached per state ----------
+  function vw() { const st = S.game, k = st.gid + ':' + st.v + ':' + S.viewer + ':' + st.phase; if (!S.vCache || S.vCache.k !== k) S.vCache = { k, v: Help.view(st, S.viewer) }; return S.vCache.v; }
+  function its() { const st = S.game, k = st.gid + ':' + st.v + ':' + S.viewer; if (!S.iCache || S.iCache.k !== k) { let list = []; try { list = Help.intents(vw(), S.viewer); } catch (e) { list = []; } S.iCache = { k, list }; } return S.iCache.list; }
+  function adv() { const st = S.game, k = st.gid + ':' + st.v + ':' + S.viewer; if (!S.aCache || S.aCache.k !== k) { let list = []; try { list = Help.advice(vw(), S.viewer, { intents: its() }); } catch (e) { list = []; } S.aCache = { k, list }; } return S.aCache.list; }
+  const oneScreen = () => S.mode === 'online' || humans(S.game).length === 1;
+  // ---------- resource flows: every gain and loss is a beat where it happens ----------
+  // The renderer plays the fx queue; on each beat (recruits rising over a town, a flag, a capture, a battle) a toast says
+  // it with the numbers and the troop counter ticks. The others' turns are kept for "while you were away".
+  function trackFlows(st) {
+    if (S.seenGid !== st.gid) { S.seenGid = st.gid; S.seenSeq = st.fx.seq || 0; S.awayBuf = []; S.away = null; S.awayOn = false; S.hud = { troops: null }; return; }
+    const fresh = (st.fxq || []).filter(f => f.seq > S.seenSeq); S.seenSeq = Math.max(S.seenSeq, st.fx.seq || 0);
+    const me = S.viewer; if (me == null || !mine(me) || !oneScreen()) return;
+    for (const f of fresh) {
+      if (f.kind === 'turn') {
+        if (f.side === me) { if (S.awayOn) { const lines = Help.away(S.awayBuf, Help.view(st, me), me); S.away = lines.length ? { lines, round: st.round } : null; } S.awayOn = false; S.awayBuf = []; }
+        else if (!S.awayOn) { S.awayOn = true; S.awayBuf = []; S.away = null; }
+        continue;
+      }
+      if (f.kind === 'endTurn' && f.side === me && !S.awayOn) { S.awayOn = true; S.awayBuf = []; S.away = null; continue; }
+      if (S.awayOn) S.awayBuf.push(f);
+    }
+  }
+  function flowBeat(e) {
+    const st = S.game, me = S.viewer; if (!st || me == null || !mine(me)) return;
+    const f = Help.flowText(e, st, me); if (!f || f.quiet) return;
+    if (f.them && !oneScreen()) return;
+    S.flowLog.push({ kind: e.kind, side: e.side, text: f.text, gain: f.gain, at: Date.now() }); if (S.flowLog.length > 40) S.flowLog.shift();
+    toast(f.text, 'flow' + (f.gain === false ? ' loss' : ''), 5000);
+    if (e.kind === 'reinforce' && e.side === me) { const cur = S.hud.troops == null ? Help.troops(st, me) - f.n : S.hud.troops; tick('troops', cur + f.n); }
+  }
+  // the counters hold while beats still play, then tick to the new number
+  function renderStats() {
+    const st = S.game, me = S.viewer, show = st && me != null && st.players[me] && mine(me);
+    $('#goalStat').classList.toggle('hidden', !show); $('#troopStat').classList.toggle('hidden', !show); if (!show) return;
+    const g = Help.goalLine(st, me); $('#goalV').textContent = `🎯 ${g.chip}`; $('#goalStat').title = g.text;
+    const n = Help.troops(st, me), hold = R && R.busy() && S.hud.troops != null;
+    $('#troopStat').title = Help.troopLine(vw(), me).text;
+    if (hold || S.ticking.troops) return;
+    if (S.hud.troops != null && S.hud.troops !== n) return tick('troops', n);
+    S.hud.troops = n; $('#troopV').textContent = `⚑ ${n}`;
+  }
+  function tick(field, to) {
+    const box = $('#troopStat'), from = S.hud[field] == null ? to : S.hud[field]; S.hud[field] = to;
+    if (from === to) { $('#troopV').textContent = `⚑ ${to}`; return; }
+    S.ticking[field]++; const t0 = performance.now(), dur = 900; S.tickLog.push({ field, from, to }); if (S.tickLog.length > 20) S.tickLog.shift();
+    box.classList.remove('bump', 'bumpDown'); void box.offsetWidth; box.classList.add(to > from ? 'bump' : 'bumpDown');
+    const fr = now => { const k = Math.min(1, (now - t0) / dur); $('#troopV').textContent = `⚑ ${Math.round(from + (to - from) * k)}`; if (k < 1) requestAnimationFrame(fr); else { S.ticking[field]--; setTimeout(() => box.classList.remove('bump', 'bumpDown'), 700); if (S.game) renderStats(); } };
+    requestAnimationFrame(fr);
+  }
+  $('#goalStat').onclick = () => { const st = S.game; if (!st || S.viewer == null) return; toast(`${Help.goalLine(st, S.viewer).text} ${Help.goalLine(st, 1 - S.viewer).text}`, '', 7000); };
+  $('#troopStat').onclick = () => { const st = S.game; if (!st || S.viewer == null) return; toast(Help.troopLine(vw(), S.viewer).text, '', 6000); };
+  // ---------- while you were away ----------
+  function renderAway() {
+    const box = $('#away'), st = S.game;
+    if (!S.away || !st || !canAct() || st.turn !== S.viewer) { box.classList.add('hidden'); return; }
+    if (box.dataset.k !== S.away.lines.join('|')) {
+      box.dataset.k = S.away.lines.join('|');
+      box.innerHTML = `<div class="aw"><h5>While you were away</h5>${S.away.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div><button aria-label="Close the summary">✕</button>`;
+      box.querySelector('button').onclick = () => { S.away = null; renderAway(); };
+    }
+    box.classList.remove('hidden');
+  }
+  // ---------- the 💡 advice line: the most useful next move, and why, from what your side can see ----------
+  const coachOn = () => store.get('rc:coach', true) !== false;
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game, me = S.viewer;
+    $('#dock').classList.remove('hasCoach');
+    if (!coachOn() || !st || me == null || !mine(me) || st.phase !== 'play' || st.turn !== me || !canAct()) { box.classList.add('hidden'); return; }
+    const a = adv()[0]; if (!a) { box.classList.add('hidden'); return; }
+    if (box.dataset.text !== a.text) {
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.dataset.text = a.text;
+      box.querySelector('.x').onclick = () => { store.set('rc:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.dataset.k = a.k; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => adviceGo(a);
+    $('#dock').classList.add('hasCoach');
+  }
+  const flash = sel => { const b = document.querySelector(sel); if (b) { b.classList.add('flashHi'); setTimeout(() => b.classList.remove('flashHi'), 1600); } };
+  // tap the line: fly to the place it means, pick the army, open the muster, or point at End turn
+  function adviceGo(a) {
+    const st = S.game; if (!st || !canAct()) return;
+    if (a.tab === 'end') return flash('#panel .btn.red');
+    if (a.tab === 'muster') { R.focus(a.at); return musterSheet(a.at); }
+    // a threat: the town it aims at, its card (with the bot's likely move), and the dashed arrow of that move
+    if ((a.k === 'threat' || a.k === 'danger') && a.at != null) { R.focus(a.at); const c = $('#card'); c.innerHTML = cardHTML({ kind: 'town', id: a.at }); c.classList.remove('hidden'); c.style.left = '8px'; c.style.top = (S.tour ? 160 : 8) + 'px'; setIntents(a.intent ? [a.intent] : its().filter(x => x.to === a.at)); return; }
+    if (a.army != null) { S.sel = a.army; R.focus(a.to != null ? a.to : st.armies[a.army].at); refresh(); if (a.to != null) flash(`#panel .mopts button[data-to="${a.to}"]`); }
+  }
+  // a blocked action explains itself: what is missing (✗) and what is already there (✓), with the numbers
+  function whyToast(title, c) {
+    const items = c.items.filter(i => !i.ok).concat(c.items.filter(i => i.ok && i.key !== 'play' && i.key !== 'turn'));
+    toast(`<b>${esc(title)}: not yet</b>${items.map(i => `<span class="${i.ok ? 'yes' : 'no'}">${esc(i.text)}</span>`).join('')}`, 'why', 6500, true);
+  }
+  // ---------- the guided first game: coach cards on the real board (help.js TOUR) ----------
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('rc:tour', '') === 'done') return;
+    if (!canAct() || st.turn !== S.viewer || $('#overlayRoot').children.length) return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct() && !$('#overlayRoot').children.length) startTour(); else S.tourAsked = null; }, 700);
+  }
+  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function endTour() { S.tour = null; store.set('rc:tour', 'done'); clearInterval(S.spotT); $('#coach').classList.add('hidden'); $('#coach').innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
+  function tourTown(step) {
+    const st = S.game; if (!step.fly || !st) return null;
+    if (step.fly !== 'main') return MAP.byId[step.fly];
+    const me = S.viewer, main = st.armies.find(a => a.alive && a.side === me && a.gen === (me ? 'howe' : 'washington')) || st.armies.find(a => a.alive && a.side === me && a.gen);
+    return main ? main.at : null;
+  }
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach'), last = t.i === T.length - 1;
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text.replace('<b>Try it now.</b>', '<b class="tryit">Try it now.</b>')}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${last ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden');
+    // the "Try it now" step moves on by itself once you march or sail while it shows
+    t.armed = step.wait === 'act'; t.mark = S.lastMove || 0;
+    const town = tourTown(step); if (town != null) R.focus(town);
+    clearInterval(S.spotT); if (step.fly) S.spotT = setInterval(() => { placeSpot(); placeCoach(); }, 200);
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (last) { endTour(); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; renderTour(); } };
+    tourHi();
+  }
+  // the spot the step is about: a ring on the board over the town
+  function placeSpot() {
+    const sp = $('#coachSpot'), t = S.tour; if (!t || !S.game || !R) { sp.classList.add('hidden'); return; }
+    const town = tourTown(Help.TOUR[t.i]), xy = town != null ? R.townScreen(town) : null;
+    if (!xy) { sp.classList.add('hidden'); return; }
+    sp.style.left = Math.round(xy[0]) + 'px'; sp.style.top = Math.round(xy[1]) + 'px'; sp.classList.remove('hidden');
+  }
+  // the coach card sits at the top of the board, or at the bottom when that would cover its own target
+  function placeCoach() {
+    const box = $('#coach'); if (box.classList.contains('hidden')) return;
+    const tgt = document.querySelector('.coachHi'); box.classList.remove('bottom'); if (!tgt) return;
+    const a = tgt.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) box.classList.add('bottom');
+  }
+  // the step's target glows (the dock re-renders often, so this runs after every render)
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const step = Help.TOUR[t.i];
+    if (step.wait === 'act' && t.armed && (S.lastMove || 0) > t.mark) { t.armed = false; t.i++; return renderTour(); }
+    placeSpot();
+    const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0 && !x.classList.contains('hidden'));
+    if (e) e.classList.add('coachHi');
+    placeCoach();
+  }
+
   function intro() { overlay(`<div class="sheet"><h2>1775: The Revolution begins</h2><p>Howe holds Boston, Clinton New York, Burgoyne Quebec. Cornwallis will land in 1776. Washington gathers the Continental Army; Greene, Arnold and Gates lead the rest.</p><ul><li><b>Two moves a turn.</b> Tap a general's army, then a gold ring to march (cavalry-only stacks go two roads). The British can sail between ports (blue rings).</li><li><b>March into the enemy</b> to fight a battle with dice. <b>End next to them</b> and a skirmish card decides what happens.</li><li><b>Stack your armies:</b> tap a town to muster garrisons into a general's army, up to ${RC.MAX_STACK}.</li><li>Drag to turn the map, pinch or scroll to zoom.</li></ul><div class="ends"><button class="btn go" data-close>To war!</button></div></div>`); }
   function gameOver() {
-    const st = S.game; if (!st) return; report(st); closeOverlay();
+    const st = S.game; if (!st) return; report(st); closeOverlay(); if (S.tour) endTour();
     const w = st.winner, iWon = mine(w), anyMine = st.players.some(p => mine(p.id));
     const title = anyMine && (S.mode === 'online' || humans(st).length === 1) ? (iWon ? 'Victory!' : 'Defeat') : `The ${SIDE[w]} win`;
     if (iWon) Snd.win();
@@ -315,12 +508,15 @@
   }
   function banner(text, sub) { const b = $('#banner'); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
-  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
+  function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; if (S.game && R) setTimeout(() => { if (S.game) renderHUD(); }, 60); }
   function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn ghost" data-close>Not now</button><button class="btn red" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
+  // a toast; cls 'flow' for a gain or loss, 'why' for a checklist (html); ms how long it stays
+  function toast(t, cls, ms, html) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), html ? t : esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, ms || 3400); }
   function menu() {
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}<small>${fastBots() ? 'bots move without the step-by-step beats' : 'see which army each bot picks, then where it goes'}</small></button><button id="mPause">Pause</button><button id="mResign">Sue for peace</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}<small>a hint under the map: what to do next, and why</small></button>${S.game && S.game.phase === 'play' ? `<button id="mTour">▶ Guided tour<small>${Help.TOUR.length} short steps on the real map</small></button>` : ''}<button id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}<small>${fastBots() ? 'bots move without the step-by-step beats' : 'see which army each bot picks, then where it goes'}</small></button><button id="mPause">Pause</button><button id="mResign">Sue for peace</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mCoach').onclick = () => { store.set('rc:coach', !coachOn()); closeOverlay(o); if (S.game) renderHUD(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
     o.querySelector('#mFast').onclick = () => { store.set('rc:fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on: bots move without the step-by-step beats.' : 'Fast bots off: you\'ll see which army each bot picks, then where it goes.'); };
     o.querySelector('#mResign').onclick = () => { closeOverlay(o); if (mine(S.viewer)) commit(S.viewer, { t: 'resign' }); };
@@ -335,7 +531,10 @@
       <h3>Your turn</h3><ul><li>Two moves. An army marches one road (two if it's all dragoons). The British can instead sail an army from a port to another port up to two sea zones away.</li><li>March into an enemy town: a <b>battle</b>. Each unit rolls a die: regulars, Continentals, Hessians, French and dragoons hit on 5–6, militia and loyalists on 6, cannon on 4–6 in the first round. Generals roll too (Washington rolls two). Forts help defenders. After up to three rounds, the side with fewer troops falls back.</li><li>End a move next to the enemy: draw a <b>skirmish card</b>: losses, a retreat, a quiet front, or a major battle.</li><li><b>Muster:</b> tap a town to move troops between its garrison and your generals' armies (up to ${RC.MAX_STACK} each).</li></ul>
       <h3>Reinforcements</h3><ul><li>British regiments land at a held port; loyalists rise in the south. Cornwallis arrives in 1776.</li><li>Continentals join Washington; militia rise in American towns. After a great American victory (or in 1778), France joins: Lafayette lands with French troops and their fleet closes the Chesapeake to the Royal Navy.</li></ul>
       <h3>Watching the other side</h3><ul><li>Each enemy move plays out step by step: the army it picked is ringed, then its road or sea lane is drawn (red if a battle waits), then it marches. A muster shows what joined which army. Skirmish cards and battles pop up with their dice.</li><li>Tap the map to skip a step, or <b>Skip</b> for the rest of that turn. Want it quicker? Turn on <b>Fast bots</b> in the menu.</li></ul>
+      <h3>Help on the board</h3><ul><li><b>The guided tour</b> walks you through your first turn on the real map. Replay it from the ☰ menu or the button below.</li><li><b>The 💡 line</b> under the map suggests a move and says why, with the numbers ("Attack Boston: 9 against 6, about 70% to win"). Tap it to see where. Turn it off with ✕ or from the ☰ menu.</li><li><b>Cards:</b> hover or tap any army or town for its card: its troops, its dice, what it can do, and whether an enemy can reach it. An enemy bot's card says what it will likely do <b>next turn</b>, with a dashed arrow on the map. A long press looks without acting; tap empty map to close it.</li><li><b>Choices:</b> tap an army and every place it can go is listed side by side, with the odds of a battle or the skirmish it would draw.</li><li><b>Why not?</b> Tap a town an army can't reach, or a greyed-out button, and a checklist says what's missing.</li><li><b>🎯 and ⚑:</b> your way-to-win tracker and your troops. Tap them for the details and the next season's recruits. New recruits rise over their towns and the counter ticks up. At the start of your turn, <b>While you were away</b> sums up the enemy's turn.</li></ul>
+      ${S.game && S.game.phase === 'play' ? `<button class="btn go" id="rTour" style="width:100%;margin-top:10px">▶ Take the guided tour (${Help.TOUR.length} steps on the map)</button>` : '<p class="note">Your first war starts with a short guided tour on the real map.</p>'}
       <p class="note">Bots have a secret personality, revealed when the war ends.</p><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = document.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(); startTour(); };
   }
-  window.__rc = { S, RC, commit, refresh, onTap, get R() { return R; } };
+  window.__rc = { S, RC, Help, commit, refresh, onTap, onState, startTour, endTour, showCard, hideCard, cardHTML, vw, its, adv, renderHUD, get R() { return R; } };
 })();

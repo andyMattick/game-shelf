@@ -434,6 +434,7 @@
   const chkHTML = (c, skip) => `<div class="chk">${c.items.filter(i => !(skip || []).includes(i.key)).map(i => `<span class="${i.ok ? 'y' : 'n'}">${esc(i.text)}</span>`).join('')}</div>`;
   function worldsTab(panel, st, p, s, busy, yard) {
     const v = vw(), list = el('div', 'list');
+    list.appendChild(minersRow(v, p, s));
     if (yard && yard.open) { const yb = el('button', 'yardBanner', `<b>🛒 Shipyard open</b> <span>${esc(yard.where)} · ${p.credits} ₵ · 🪖 ${yard.caps.trp[0]}/${yard.caps.trp[1]} · ⛏ ${yard.caps.min[0]}/${yard.caps.min[1]}</span><em>Buy ▸</em>`); yb.onclick = () => { S.tab = 'yard'; renderDock(); }; list.appendChild(yb); }
     for (const pl of LF.planetsIn(v, s.sys)) {
       if (!LF.isGround(pl)) { list.appendChild(el('div', 'prow', `<div class="h">${pl.kind === 'core' ? '🛠' : '🛰'} ${esc(pl.name)}<small>${KIND[pl.kind]}</small></div><div class="s">${pl.kind === 'core' ? 'Buy ships (🛒 Shipyard tab), refuel, repair; your cargo sells here.' : 'Fuel only (no ships); your cargo sells here.'}</div>`)); continue; }
@@ -442,7 +443,7 @@
       r.dataset.pl = pl.id; if (own != null) r.style.setProperty('--c', v.players[own].color);
       const bb = el('div', 'b');
       const rivalHeld = own != null && own !== p.id;
-      if (s.ships.trp + s.ships.min + s.ships.pik + s.ships.sct > 0) bb.appendChild(btn(rivalHeld ? '🪖 Invade' : '⬇ Land', rivalHeld ? 'small red' : 'small go', () => dropSheet(pl.id), rivalHeld ? 'Land troopers on a rival\'s world' : 'Drop ships on this world', busy || (rivalHeld && (!s.ships.trp || !!LF.check(st, p.id, { t: 'drop', planet: pl.id, ships: { trp: 1 } })))));
+      if (!rivalHeld || s.ships.trp > 0) bb.appendChild(btn(rivalHeld ? '🪖 Invade' : '⬇ Land', rivalHeld ? 'small red' : 'small go', () => dropSheet(pl.id), rivalHeld ? 'Land troopers on a rival\'s world' : 'Drop ships on this world', busy || (rivalHeld && (!s.ships.trp || !!LF.check(st, p.id, { t: 'drop', planet: pl.id, ships: { trp: 1 } })))));
       if (q.holder === p.id && q.trp + q.min + q.pik + q.sct > 0) bb.appendChild(btn('⬆ Pick up', 'small', () => liftSheet(pl.id), 'Pick your ships back up', busy));
       if (pl.site && !q.base) bb.appendChild(baseBtn(st, p, s, pl.id, busy, true));
       if (q.base && q.base.owner === p.id) bb.appendChild(btn('🛡 Defences', 'small', () => defSheet(pl.id), 'Build planetary defences', busy));
@@ -488,7 +489,14 @@
     if (!a) { box.classList.add('hidden'); return; }
     box.innerHTML = `<button class="go2">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn advice off" title="Turn the advice line off">✕</button>`;
     box.dataset.k = a.k; box.classList.remove('hidden');
-    box.querySelector('.go2').onclick = () => { if (a.tab && myTurn()) { S.tab = a.tab; renderDock(); } if (a.pl != null) { R.flyPlanet(a.pl); showCard(planetCard(a.pl), null, null, true); } else if (a.sys != null) R.flySys(a.sys); };
+    box.querySelector('.go2').onclick = () => {
+      if (myTurn() && activeSt() && S.game.turn.step === 'act') {
+        if (a.k === 'land' || a.k === 'miners') return dropSheet(a.pl, 'miners');
+        if (a.k === 'nominers' && a.fix === 'pickhere') return liftSheet(a.pl, { min: a.n }, a.target);
+        if (a.k === 'nominers' && a.fix === 'station') { R.flyStation(a.sid); return showCard(stationCard(a.sid), null, null, true); }
+        if (a.k === 'nominers') return dropSheet(a.target);
+      }
+      if (a.tab && myTurn()) { S.tab = a.tab; renderDock(); } if (a.pl != null) { R.flyPlanet(a.pl); showCard(planetCard(a.pl), null, null, true); } else if (a.sys != null) R.flySys(a.sys); };
     box.querySelector('.x').onclick = () => { store.set('lf:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
   }
   function stationTab(panel, st, p, s, busy) {
@@ -520,31 +528,75 @@
   const shipsLine = sh => LF.SHIP_KEYS.filter(k => sh[k]).map(k => `${LF.SHIPS[k].ico}${sh[k]}`).join(' ') || 'no ships';
 
   // ---------- action sheets ----------
-  function counterRows(box, keys, max, vals, onChange) {
+  function counterRows(box, keys, max, vals, onChange, showZero, where) {
+    const outs = {};
     for (const k of keys) {
-      if (!max[k]) continue; const r = el('div', 'ctr', `<div class="nm">${LF.SHIPS[k].ico} ${LF.SHIPS[k].plural}<small>${esc(LF.SHIPS[k].blurb)} (${max[k]} here)</small></div>`);
-      const o = el('output', '', String(vals[k] || 0)); const minus = el('button', '', '−'), plus = el('button', '', '+');
-      minus.onclick = () => { vals[k] = Math.max(0, (vals[k] || 0) - 1); o.textContent = vals[k]; onChange(); }; plus.onclick = () => { vals[k] = Math.min(max[k], (vals[k] || 0) + 1); o.textContent = vals[k]; onChange(); };
-      r.append(minus, o, plus); box.appendChild(r);
+      if (!max[k] && !showZero) continue; const r = el('div', 'ctr' + (max[k] ? '' : ' none'), `<div class="nm">${LF.SHIPS[k].ico} ${LF.SHIPS[k].plural}<small>${max[k] ? `${esc(LF.SHIPS[k].blurb)} (${max[k]} ${where || 'here'})` : `none ${where || 'here'}`}</small></div>`);
+      r.dataset.k = k; const o = el('output', '', String(vals[k] || 0)); const minus = el('button', '', '−'), plus = el('button', '', '+');
+      minus.setAttribute('aria-label', `One fewer ${LF.SHIPS[k].name.toLowerCase()}`); plus.setAttribute('aria-label', `One more ${LF.SHIPS[k].name.toLowerCase()}`);
+      minus.onclick = () => { vals[k] = Math.max(0, (vals[k] || 0) - 1); o.textContent = vals[k]; onChange(); }; plus.onclick = () => { vals[k] = Math.min(max[k] || 0, (vals[k] || 0) + 1); o.textContent = vals[k]; onChange(); };
+      if (!max[k]) minus.disabled = plus.disabled = true;
+      r.append(minus, o, plus); box.appendChild(r); outs[k] = o;
     }
+    return outs;
   }
-  function dropSheet(plid) {
+  // the landing sheet. On a clear world it leads with a one-tap "Land 2 miners"; when this station has no miners aboard it
+  // says so and offers the fixes (pick some up here, buy here, which station carries them, the cap), from Help.minerPlan
+  function dropSheet(plid, focus) {
     const st = S.game, p = me(), s = activeSt(); if (!s) return; const v = vw(), pl = v.map.planets[plid], q = v.pl[plid], own = ownerOf(q), rival = own != null && own !== p.id;
     const max = rival ? { trp: s.ships.trp } : { trp: s.ships.trp, min: s.ships.min, pik: s.ships.pik, sct: s.ships.sct };
-    const vals = { trp: Math.min(max.trp || 0, q.bugs == null ? 2 : q.bugs > 0 ? Math.max(1, Math.ceil(q.bugs / 4)) : 0), min: 0, pik: 0, sct: 0 }; if (!rival && q.bugs === 0 && s.ships.min && !vals.trp) { vals.min = Math.min(2, s.ships.min); vals.trp = Math.min(1, s.ships.trp); }
+    const clear = q.bugs === 0 && !(q.hive > 0), guarded = q.holder === p.id && q.trp > 0, mp = Help.minerPlan(v, p.id, plid, v.stations[s.id]);
+    const vals = { trp: Math.min(max.trp || 0, q.bugs == null ? 2 : q.bugs > 0 ? Math.max(1, Math.ceil(q.bugs / 4)) : 0), min: 0, pik: 0, sct: 0 };
+    if (!rival && clear && s.ships.min && (!vals.trp || focus === 'miners')) { vals.min = Math.min(mp.want, s.ships.min); vals.trp = guarded ? 0 : Math.min(1, s.ships.trp); }
     let order = q.hive > 0 ? 'raid' : 'clear';
-    const o = overlay(`<div class="sheet"><h2>${rival ? '🪖 Invade' : '⬇ Land on'} ${esc(pl.name)}</h2><p>${planetLine(v, plid)}</p><div id="ctrs"></div><div class="lbl">Orders for the troopers</div><div class="opts" id="ord"></div><p class="note" id="dn"></p><div class="ends"><button class="btn" data-close>Cancel</button><button class="btn go" id="dgo">${rival ? 'Invade' : 'Land'}</button></div></div>`);
+    const o = overlay(`<div class="sheet landSheet"><h2>${rival ? '🪖 Invade' : '⬇ Land on'} ${esc(pl.name)}</h2><p>${planetLine(v, plid)}</p><div id="presets" class="presets"></div><div id="nomin"></div><div id="ctrs"></div><div class="lbl">Orders for the troopers</div><div class="opts" id="ord"></div><p class="note" id="dn"></p><div class="ends"><button class="btn" data-close>Cancel</button><button class="btn go" id="dgo">${rival ? 'Invade' : 'Land'}</button></div></div>`);
+    o.dataset.pl = plid;
+    const go = sh => { const a = { t: 'drop', planet: plid, ships: sh, order }; const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); hideCard(); commit(p.id, a); };
+    // one-tap presets
+    const pr = o.querySelector('#presets');
+    if (!rival && clear && s.ships.min > 0) { const n = Math.min(mp.want, s.ships.min), t = guarded ? 0 : Math.min(1, s.ships.trp); const b = btn(`⛏ Land ${n} miner${n === 1 ? '' : 's'}${t ? ' + 1 trooper company' : ''}`, 'gold', () => go(t ? { min: n, trp: t } : { min: n }), guarded ? 'Your troopers already guard this world' : 'Troopers guard the miners from new bugs'); b.dataset.preset = 'miners'; pr.appendChild(b); }
+    if (!clear && s.ships.trp > 0 && q.bugs != null) { const n = Math.min(s.ships.trp, Math.max(1, Math.ceil((q.bugs || 0) / 4))); const b = btn(`🪖 Land ${n} trooper compan${n === 1 ? 'y' : 'ies'} to clear it`, 'small', () => go({ trp: n }), 'About one company for every 4 bugs'); b.dataset.preset = 'troops'; pr.appendChild(b); }
+    // no miners aboard: say so, with the fixes
+    const nm = o.querySelector('#nomin');
+    if (!rival && !s.ships.min) {
+      const box = el('div', 'nomin', `<b>⛏ ${esc(s.name)} carries no miners.</b> <span>Miners ${mp.total}/${mp.cap} in all.</span>`);
+      if (mp.block) box.appendChild(el('p', '', esc(mp.block)));
+      for (const f of mp.fixes) {
+        const r = el('div', 'fix', `<span>${esc(f.text)}</span>`); r.dataset.fix = f.k;
+        if (f.k === 'pickhere') r.appendChild(btn(`⬆ Pick up ${f.n}`, 'small go', () => { closeOverlay(o); liftSheet(f.pl, { min: f.n }, plid); }));
+        else if (f.k === 'buy') r.appendChild(btn(`🛒 Buy 1 · ${LF.SHIPS.min.cost} ₵`, 'small gold', async () => { closeOverlay(o); if (await commit(p.id, { t: 'buy', ship: 'min', n: 1 })) dropSheet(plid, 'miners'); }));
+        else if (f.k === 'station') r.appendChild(btn('Show it', 'small', () => { closeOverlay(o); R.flyStation(f.sid); showCard(stationCard(f.sid), null, null, true); }));
+        else if (f.k === 'full' && f.pl != null) r.appendChild(btn('Show it', 'small', () => { closeOverlay(o); R.flyPlanet(f.pl); showCard(planetCard(f.pl), null, null, true); }));
+        else if (f.k === 'yard' && f.sys != null) r.appendChild(btn('Show it', 'small', () => { closeOverlay(o); R.flySys(f.sys); }));
+        box.appendChild(r);
+      }
+      const wb = btn('⛏ Where are my miners?', 'small', () => { closeOverlay(o); minersSheet(); }); wb.dataset.where = '1'; box.appendChild(wb);
+      nm.appendChild(box);
+    }
     const note = () => { const pow = LF.trooperPower(st, p.id), air = LF.airSupport(st, p.id, s.sys); let t = `Each company has power ${pow}${air ? `; air support +${air} from your gunships and carriers here` : ''}.`; if (!rival && vals.min && (q.bugs == null || q.bugs > 0) && !vals.trp && !q.trp) t += ' <b style="color:#ff9a8a">Miners without troopers on a world with bugs are wiped out.</b>'; if (q.bugs == null) t += ' This world is unscouted: nobody knows how many bugs wait there.'; if (rival) t += ` ${esc(v.players[own].short)} holds it with ${q.trp} compan${q.trp === 1 ? 'y' : 'ies'}${q.base ? ' and a base' : ''}.`; o.querySelector('#dn').innerHTML = t; o.querySelector('#dgo').disabled = !Object.values(vals).some(x => x > 0); };
-    counterRows(o.querySelector('#ctrs'), ['trp', 'min', 'pik', 'sct'], max, vals, note);
+    counterRows(o.querySelector('#ctrs'), rival ? ['trp'] : ['trp', 'min', 'pik', 'sct'], max, vals, note, !rival, 'aboard');
     const ob = o.querySelector('#ord'); const drawO = () => { ob.innerHTML = ''; for (const k of Object.keys(LF.ORDERS)) { const b = el('button', '', `${LF.ORDERS[k]}<small>${k === 'clear' ? 'a straight fight' : k === 'hold' ? 'dig in: lose less, kill less' : 'go for the hive mother'}</small>`); b.setAttribute('aria-pressed', order === k); b.onclick = () => { order = k; drawO(); }; ob.appendChild(b); } }; drawO(); note();
-    o.querySelector('#dgo').onclick = () => { const sh = {}; for (const k in vals) if (vals[k]) sh[k] = vals[k]; const a = { t: 'drop', planet: plid, ships: sh, order }; const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); hideCard(); commit(p.id, a); };
+    o.querySelector('#dgo').onclick = () => { const sh = {}; for (const k in vals) if (vals[k]) sh[k] = vals[k]; go(sh); };
   }
-  function liftSheet(plid) {
-    const st = S.game, p = me(), s = activeSt(); if (!s) return; const q = st.pl[plid]; const max = { trp: q.trp, min: q.min, pik: q.pik, sct: q.sct }, vals = { trp: q.trp, min: q.min, pik: q.pik, sct: q.sct };
+  // the miners row at the top of the Worlds tab: how many this station carries, the cap, and where the rest are
+  function minersRow(v, p, s) {
+    const total = LF.crew(v, p.id, 'min'), cap = LF.CAPS.min, n = s.ships.min;
+    const b = el('button', 'minersRow' + (n ? '' : ' empty'), `<span>⛏ <b>${n ? `${n} miner${n === 1 ? '' : 's'}` : 'No miners'}</b> aboard ${esc(s.name)} · <b class="${total >= cap ? 'full' : ''}">${total}/${cap}</b> in all</span><em>Where ▸</em>`);
+    b.title = 'Where your miners are: aboard which station, on which world'; b.onclick = () => minersSheet(); return b;
+  }
+  // "where are my miners": every group, aboard or landed, tap to fly there
+  function minersSheet() {
+    const v = vw(), p = me(); if (!p) return; const G = Help.minerGroups(v, p.id), total = LF.crew(v, p.id, 'min'), cap = LF.CAPS.min;
+    const o = overlay(`<div class="sheet minersSheet"><h2>⛏ Where are my miners?</h2><p>${total} of ${cap} in all${total >= cap ? ': all are out, so the shipyard can\'t sell you more. Pick some up from a world to move them' : `: you can buy ${cap - total} more at the Core or your bases`}. Only the station that is moving can land or pick up, in its own system.</p><div class="wide" id="mg"></div><div class="ends"><button class="btn" data-close>Close</button></div></div>`);
+    const box = o.querySelector('#mg'); if (!G.length) box.appendChild(el('p', '', 'You have no miners right now.'));
+    for (const g of G) { const b = el('button', g.kind, `${g.kind === 'station' ? '🛰' : '🪐'} ${esc(g.text)}<small>${g.kind === 'station' ? 'tap to show the station' : g.idle ? 'tap to show the world: you could move these' : 'tap to show the world'}</small>`); b.onclick = () => { closeOverlay(o); if (g.kind === 'station') { R.flyStation(g.sid); showCard(stationCard(g.sid), null, null, true); } else { R.flyPlanet(g.pl); showCard(planetCard(g.pl), null, null, true); } }; box.appendChild(b); }
+  }
+  function liftSheet(plid, preset, then) {
+    const st = S.game, p = me(), s = activeSt(); if (!s) return; const q = st.pl[plid]; const max = { trp: q.trp, min: q.min, pik: q.pik, sct: q.sct }, vals = preset ? Object.assign({ trp: 0, min: 0, pik: 0, sct: 0 }, preset) : { trp: q.trp, min: q.min, pik: q.pik, sct: q.sct };
     const o = overlay(`<div class="sheet"><h2>⬆ Pick up from ${esc(st.map.planets[plid].name)}</h2><p>Ships you take aboard are safe with the station; the world is left as it is. ${q.base ? 'Your base stays and keeps paying.' : 'Leave nobody and you give up the world.'}</p><div id="ctrs"></div><p class="note" id="ln"></p><div class="ends"><button class="btn" data-close>Cancel</button><button class="btn go" id="lgo">Pick up</button></div></div>`);
     const note = () => { const n = Object.values(vals).reduce((a, b) => a + b, 0); o.querySelector('#ln').innerHTML = (q.min - vals.min > 0 && q.trp - vals.trp <= 0 ? '<b style="color:#ff9a8a">Miners left with no troopers are wiped out by the next bugs.</b> ' : '') + `Room aboard: ${LF.STATION.cap - LF.sumShips(s.ships)} ships.`; o.querySelector('#lgo').disabled = !n; };
     counterRows(o.querySelector('#ctrs'), ['trp', 'min', 'pik', 'sct'], max, vals, note); note();
-    o.querySelector('#lgo').onclick = () => { const sh = {}; for (const k in vals) if (vals[k]) sh[k] = vals[k]; const a = { t: 'lift', planet: plid, ships: sh }; const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); commit(p.id, a); };
+    o.querySelector('#lgo').onclick = async () => { const sh = {}; for (const k in vals) if (vals[k]) sh[k] = vals[k]; const a = { t: 'lift', planet: plid, ships: sh }; const e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); const done = await commit(p.id, a); if (done && then != null && sh.min) dropSheet(then, 'miners'); };
   }
   function defSheet(plid) {
     const st = S.game, p = me(), b = st.pl[plid].base;
@@ -596,7 +648,7 @@
     if (s && st.turn.step === 'act' && s.sys === pl.sys && canAct()) acts = '<div class="acts" id="cacts"></div>';
     const n = cardBox(esc(pl.name), `${KIND[pl.kind]} · ${esc(sys.name)} system`, body + acts, own != null ? P[own].color : null);
     const box = n.querySelector('#cacts');
-    if (box) { const p = me(), rivalHeld = own != null && own !== p.id; if (s.ships.trp + s.ships.min + s.ships.pik + s.ships.sct) box.appendChild(btn(rivalHeld ? '🪖 Invade' : '⬇ Land', 'small ' + (rivalHeld ? 'red' : 'go'), () => dropSheet(id))); if (q.holder === p.id && q.trp + q.min + q.pik + q.sct) box.appendChild(btn('⬆ Pick up', 'small', () => liftSheet(id))); if (pl.site && !q.base) box.appendChild(baseBtn(st, p, s, id, !canAct(), true)); if (q.base && q.base.owner === p.id) box.appendChild(btn('🛡 Defences', 'small', () => defSheet(id))); }
+    if (box) { const p = me(), rivalHeld = own != null && own !== p.id; if (!rivalHeld || s.ships.trp) box.appendChild(btn(rivalHeld ? '🪖 Invade' : '⬇ Land', 'small ' + (rivalHeld ? 'red' : 'go'), () => dropSheet(id))); if (q.holder === p.id && q.trp + q.min + q.pik + q.sct) box.appendChild(btn('⬆ Pick up', 'small', () => liftSheet(id))); if (pl.site && !q.base) box.appendChild(baseBtn(st, p, s, id, !canAct(), true)); if (q.base && q.base.owner === p.id) box.appendChild(btn('🛡 Defences', 'small', () => defSheet(id))); }
     return n;
   }
   function stationCard(id) {
@@ -738,7 +790,7 @@
       <p>You command four <b>battle stations</b> (carrier groups) on a ring of star systems with the Core, Meridian Yards, in the middle. <b>The richest fleet after the last round wins</b>: credits, ore, ships and bases all count. Income comes only from <b>ore</b> and <b>bases</b>.</p>
       <h3>1. The relay</h3><p>Each turn only the <b>next station</b> in your relay (①②③④, then round again) moves, and it <b>must jump</b>: one lane (1 fuel) or two (3 fuel). Tap a gold ring on the map or a jump button. It then works in the system it reaches; the other three hold where they are.</p>
       <h3>2. Clear the bugs</h3><p>Land <b>troopers</b> 🪖 (⬇ Land) on a world with bugs 🪲: they fight at once, with air support from your gunships and carriers in the system. Orders: <b>Clear</b>, <b>Hold</b> (lose less, kill less), <b>Raid the hive</b> (go for a hive mother: ${LF.BOUNTY} ₵ bounty). Infestation cards keep adding bugs back, so leave troopers on worlds you want to keep.</p>
-      <h3>3. Mine</h3><p><b>Miners</b> ⛏ dig only on a world <b>you hold</b> with <b>no bugs</b>. Miners left with bugs and no troopers are <b>wiped out</b>, so land them with a trooper company. At the <b>end of each round</b> every miner adds the world's <b>richness (1 to 3)</b> to that world's stockpile (up to ${LF.STOCK_CAP}). The ⛏ tag on the map shows "+2/round · stockpile 4", or why a world isn't digging.</p>
+      <h3>3. Mine</h3><p><b>Miners</b> ⛏ dig only on a world <b>you hold</b> with <b>no bugs</b>. Miners left with bugs and no troopers are <b>wiped out</b>, so land them with a trooper company. At the <b>end of each round</b> every miner adds the world's <b>richness (1 to 3)</b> to that world's stockpile (up to ${LF.STOCK_CAP}). The ⛏ tag on the map shows "+2/round · stockpile 4", or why a world isn't digging.</p><p><b>Each station carries its own miners.</b> Once a station has dropped its miners, it has none for the next world: the Worlds tab says how many are aboard and how many you have in all (at most ${LF.CAPS.min}), <b>Where ▸</b> lists every group, and the ⬇ Land sheet offers the fixes: pick some up from a world in this system, buy one at a shipyard, or wait for the station that carries some.</p>
       <h3>4. Lift and sell</h3><p>The <b>next of your stations to jump into that system lifts the stockpile automatically</b>: ${LF.STATION.lift} ore, plus ${LF.STATION.liftFrt} for each freighter aboard. Crates fly up and <b>CARGO</b> ticks up. Cargo sells for <b>1 ₵ an ore</b> as soon as the station reaches <b>your base, a trade port or the Core</b>.</p>
       <h3>5. Build a base</h3><p>A base needs: a <b>site</b> (a gold mark under the world), <b>no bugs</b>, the world <b>held</b> by you, <b>${LF.BASE.miners} miners</b> there, <b>${LF.BASE.ore} ore</b> (its stockpile plus your station's cargo) and <b>${LF.BASE.cost} ₵</b>. The 🏗 Base button and the world's card tick each one off. A base pays <b>${LF.BASE.tax} ₵ a round</b>, sells you ships, refuels and repairs you free, buys your cargo, and <b>charges rivals who refuel there</b> (${LF.FUEL.fee} ₵ plus 1 a fuel). Defences (guns, shields, silos, minefields, platforms) guard it.</p>
       <h3>6. Buy ships</h3><p>Ships are sold at the <b>Core</b> (Meridian Yards) or <b>your own bases</b>: open the <b>🛒 Shipyard</b> tab there. Trade ports sell only fuel. People are limited: at most <b>${LF.CAPS.trp} trooper companies</b> and <b>${LF.CAPS.min} miners</b> (you start with 8 of each, and ${LF.START_CREDITS} ₵).</p>
@@ -779,5 +831,5 @@
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = [...document.querySelectorAll('#overlayRoot .overlay')].pop(); if (o && !o.querySelector('#overBtns')) closeOverlay(o); else hideCard(); } });
   document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
-  window.__lf = { S, LF, Help, Bots, commit, startTour, endTour, renderDock, refresh, onState, pause, ME, get R() { return R; }, showCard, hideCard, planetCard, stationCard, systemCard, dropSheet, attackSheet, gameOver };
+  window.__lf = { S, LF, Help, Bots, commit, startTour, endTour, renderDock, refresh, onState, pause, ME, get R() { return R; }, showCard, hideCard, planetCard, stationCard, systemCard, dropSheet, liftSheet, minersSheet, attackSheet, gameOver };
 })();

@@ -8,7 +8,8 @@ const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--en
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ARGS });
   for (const [W, H, tag] of [[1280, 800, 'desktop'], [390, 844, 'phone']]) {
     const p = await browser.newPage({ viewport: { width: W, height: H } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto('http://localhost:8800/jesse-james/index.html'); await p.evaluate(() => localStorage.clear()); await p.reload();
+    // camera picking only: the guided tour (its card sits over the board) and the advice line (a row under it) are off
+    await p.goto('http://localhost:8800/jesse-james/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: 'done', l: 'done' })); localStorage.setItem('jj:coach', 'false'); }); await p.reload();
     await p.click('#startBots'); await sleep(800);
     await p.evaluate(() => { __jj.S.paused = true; }); // taps only report, nothing moves
     const box = await p.evaluate(() => { const r = document.querySelector('#stage').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });

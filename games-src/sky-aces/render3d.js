@@ -491,7 +491,9 @@
     const planeY = s => GROUND + s.alt * FLY;
     const wpos = s => [s.x / CELL, planeY(s), s.y / CELL];
     const label = (text, x, y, color, dur, h) => labels.push({ text, x: x / CELL, z: y / CELL, h: h == null ? 1.9 : h, color: color || '#fff', t0: t, dur: dur || 1.4 });
-    function play(f) {
+    // the game explains itself: when an event's animation has played, tell the UI (its toast and counters follow the beat)
+    function play(f) { const n0 = queue.length; play1(f); if (!hooks.flow) return; if (queue.length > n0) { const it = queue[queue.length - 1], e = it.end; it.end = () => { e(); hooks.flow(f); }; } else hooks.flow(f); }
+    function play1(f) {
       playF = f; playMine = mineFx(f);
       if (f.kind === 'launch') {
         const p = S(f.p);
@@ -776,6 +778,17 @@
         const p = project([a.x + 0.5, 0.42, a.y + 0.5]); if (!p) continue; const fs = clamp(p[2] * 0.2, 9, 13);
         pill(tag, p[0], p[1], fs, a.shown ? (a.hit ? '#b3261e' : '#6b6b60') : own ? 'rgba(40,40,30,.8)' : 'rgba(40,30,20,.88)', '#fff');
       }
+      // intents: where an enemy plane may go next turn (dashed, in its squadron's colour, with an arrowhead)
+      if (ui.intents) for (const it of ui.intents) {
+        const pts = [it.from].concat(it.path || [it.to]).map(([x, y]) => project([x + 0.5, 0.05, y + 0.5])).filter(Boolean); if (pts.length < 2) continue;
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(20,14,6,.55)'; ctx.lineWidth = 6; ctx.setLineDash([]); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+        ctx.strokeStyle = it.color; ctx.lineWidth = 3; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 18; ctx.stroke(); ctx.setLineDash([]);
+        const a = pts[pts.length - 2], b = pts[pts.length - 1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), r = clamp(b[2] * 0.22, 8, 16);
+        ctx.fillStyle = it.color; ctx.strokeStyle = 'rgba(20,14,6,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b[0] + Math.cos(ang) * r, b[1] + Math.sin(ang) * r); ctx.lineTo(b[0] + Math.cos(ang + 2.5) * r, b[1] + Math.sin(ang + 2.5) * r); ctx.lineTo(b[0] + Math.cos(ang - 2.5) * r, b[1] + Math.sin(ang - 2.5) * r); ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (it.tag) pill(it.tag, b[0], b[1] + clamp(b[2] * 0.3, 12, 22), clamp(b[2] * 0.18, 9, 12), it.threat ? '#b3261e' : 'rgba(40,30,20,.88)', '#fff');
+        ctx.restore();
+      }
       // destination tags (land, flak, attack, bomb)
       if (ui.dests) for (const m of mergedDests()) {
         // with a square picked only its own tags show; on small squares the tile colour alone marks an untested gun
@@ -874,6 +887,7 @@
       let best = null, bd = 1e9;
       for (const p of st.planes) { const s = shown[p.id]; if (!s || s.alpha < 0.5) continue; const Pw = wpos(s); for (const q of [Pw, [Pw[0], 0.02, Pw[2]]]) { const pr = project(q); if (!pr) continue; const d = Math.hypot(sx - pr[0], sy - pr[1]), lim = Math.max(26, pr[2] * 0.5); if (d < lim && d < bd) { bd = d; best = p; } } }
       if (best) hits.push({ kind: 'plane', data: best });
+      const g = toBoard(sx, sy, 0.02); if (g && g[0] >= 0 && g[1] >= 0 && g[0] < W && g[1] < H) hits.push({ kind: 'cell', data: { x: Math.floor(g[0]), y: Math.floor(g[1]) } });
       return hits;
     }
     let down = null, pinch = null; const ptrs = new Map();
@@ -881,17 +895,18 @@
     const zoomBy = f => { cam.touched = true; if (!cam.zoomed) { cam.zoomed = true; cam.userMul = cam.mul; } cam.userMul = clamp(cam.userMul * f, 0.8, 3.6); };
     const panBy = (dx, dy) => { cam.touched = true; cam.user = true; const s = cam.dist * 0.0016 * (700 / Math.max(400, vh)), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx = clamp(cam.ty.tx - (dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch))), -P, W + P); cam.ty.tz = clamp(cam.ty.tz + (dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch))), -P, H + P); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ } if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ } if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); const d0 = down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; if (hooks.onLook) d0.lt = setTimeout(() => { if (down === d0 && !d0.moved && !pinch && st) { d0.look = true; hooks.onLook(hitTest(sx, sy), sx, sy); } }, 520); });
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [sx, sy]);
       if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomBy(d / Math.max(1, pinch.d)); pinch.d = d; panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
-      if (!down) return;
+      if (!down) { if (e.pointerType === 'mouse' && hooks.onHover && st) hooks.onHover(hitTest(sx, sy), sx, sy); return; }
       if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true;
       if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.touched = true; cam.ty.yaw -= dx * 0.008; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.005, 0.38, 1.48); } }
       down.lx = sx; down.ly = sy;
     });
-    ov.addEventListener('pointerup', e => { ptrs.delete(e.pointerId); if (pinch) { if (ptrs.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved || !st) return; const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hitTest(sx, sy)); });
-    ov.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; down = null; });
+    ov.addEventListener('pointerup', e => { ptrs.delete(e.pointerId); if (pinch) { if (ptrs.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (d) clearTimeout(d.lt); if (!d || d.moved || d.look || !st) return; const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hitTest(sx, sy), sx, sy); });
+    ov.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; if (down) clearTimeout(down.lt); down = null; });
+    ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.onHover) hooks.onHover([], 0, 0); });
     ov.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);
     resize(); root.requestAnimationFrame(frame);

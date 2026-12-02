@@ -630,7 +630,7 @@
     }
 
     // ---------- input ----------
-    let hover = null;
+    let hover = null, hoverKey = '', marks = [], downAt = 0;
     canvas.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse' || !st) { hover = null; return; }
       const r = canvas.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
@@ -639,8 +639,10 @@
         for (const L of [3, 2, 1, 0]) { const y = (w.y - TOPPAD - idxOf(L) * bandH()) / SQ, x = w.x - (BHf() - y) * SK; if (y >= 0 && y < BHf() && x >= 0 && x < BWf()) { cell = { x: Math.floor(x / CELL), y: Math.floor(y / CELL) }; break; } }
       } else { const x = Math.floor(w.x / CELL), y = Math.floor(w.y / CELL); if (x >= 0 && y >= 0 && x < gw() && y < SS.H) cell = { x, y }; }
       hover = cell;
+      const p = pick(e.clientX - r.left, e.clientY - r.top), k = p.unit ? 'u' + p.unit.id : cell ? cell.x + ',' + cell.y : '';
+      if (k !== hoverKey) { hoverKey = k; hooks.onHover && hooks.onHover(k ? p : null); }
     });
-    canvas.addEventListener('pointerleave', () => { hover = null; });
+    canvas.addEventListener('pointerleave', () => { hover = null; if (hoverKey) { hoverKey = ''; hooks.onHover && hooks.onHover(null); } });
     function pick(sx, sy) {
       const w = toWorld(sx, sy);
       if (view === 'stack') {
@@ -668,13 +670,13 @@
       return { unit: best, x: cx, y: cy, inside: cx >= 0 && cy >= 0 && cx < gw() && cy < SS.H };
     }
     const pointers = new Map(); let drag = null, pinch = null, moved = false;
-    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); moved = false; drag = { x: e.offsetX, y: e.offsetY, cx: cam.tx, cy: cam.ty }; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.tz }; } });
+    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); moved = false; downAt = performance.now(); drag = { x: e.offsetX, y: e.offsetY, cx: cam.tx, cy: cam.ty }; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.tz }; } });
     canvas.addEventListener('pointermove', e => {
       if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
       if (pointers.size === 2 && pinch) { const [a, b] = [...pointers.values()]; cam.tz = clampZ(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); cam.user = true; moved = true; return; }
       if (drag && cam.z > cam.fit * 1.05) { const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.hypot(dx, dy) > 8) moved = true; if (moved) { cam.tx = drag.cx - dx / cam.z; cam.ty = drag.cy - dy / cam.z; cam.x = cam.tx; cam.y = cam.ty; } }
     });
-    const up = e => { const had = pointers.has(e.pointerId); pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (had && !moved && !pointers.size && st) { if (pace.watching(now)) pace.skip(false, now); else hooks.onTap && hooks.onTap(pick(e.offsetX, e.offsetY)); } if (!pointers.size) drag = null; }; // a tap during a rival's order skips ahead
+    const up = e => { const had = pointers.has(e.pointerId); pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (had && !moved && !pointers.size && st) { if (pace.watching(now)) pace.skip(false, now); else hooks.onTap && hooks.onTap(pick(e.offsetX, e.offsetY), performance.now() - downAt > 500); } if (!pointers.size) drag = null; }; // a tap during a rival's order skips ahead
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); drag = null; pinch = null; });
     canvas.addEventListener('wheel', e => { e.preventDefault(); cam.tz = clampZ(cam.tz * Math.exp(-e.deltaY * 0.0015)); cam.user = true; }, { passive: false });
     const clampZ = z => Math.max((cam.fit || 0.5) * 0.9, Math.min((cam.fit || 1) * 3, z));
@@ -683,7 +685,7 @@
 
     // a hand-over on one device: put the board back as this player last saw it, then the orders since replay on top
     function snap(s0) { for (const k in pos) delete pos[k]; ghosts.length = 0; fxq.length = 0; pace.reset(); st = null; setState(s0, me, null, filter); }
-    return { setState, play, snap, get now() { return now; }, busy: () => pace.busy(now), screenClock: () => pace.screen, watching: () => pace.watching(now), skip: all => pace.skip(all, now), skipOff: () => pace.skipOff(), RM, resize, get view() { return view; }, setView(v) { view = v === 'stack' ? 'stack' : 'flat'; cam.user = false; fit(); cam.z = cam.tz; cam.x = cam.tx; cam.y = cam.ty; }, zoom(f) { cam.tz = clampZ(cam.tz * f); cam.user = true; }, reset() { cam.user = false; fit(); }, ART, CELL };
+    return { setState, play, snap, get now() { return now; }, busy: () => pace.busy(now), screenClock: () => pace.screen, watching: () => pace.watching(now), skip: all => pace.skip(all, now), skipOff: () => pace.skipOff(), RM, resize, get view() { return view; }, setView(v) { view = v === 'stack' ? 'stack' : 'flat'; cam.user = false; fit(); cam.z = cam.tz; cam.x = cam.tx; cam.y = cam.ty; }, zoom(f) { cam.tz = clampZ(cam.tz * f); cam.user = true; }, reset() { cam.user = false; fit(); }, focus(x, y) { if (view !== 'flat') return; cam.tx = (x + 0.5) * CELL; cam.ty = (y + 0.5) * CELL; cam.user = true; }, setMarks(list) { marks = list || []; }, get marks() { return marks; }, ART, CELL };
   }
 
   // standalone unit drawing (for icons in the page)

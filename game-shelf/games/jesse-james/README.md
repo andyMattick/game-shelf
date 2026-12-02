@@ -117,10 +117,48 @@ Cutter, Steady Hand) cover the stops he could be on, squeeze his getaways (how m
 stop land out of the posse's reach), hold hubs before a sighting, guard the hideouts when he's near the loot, and
 spend tickets carefully. Personalities are random and secret, revealed at the end ("Who you rode with and against").
 
+## The game explains itself (Dec 2, 2026, pipeline brief 06)
+
+Both sides, Jesse and the posse. `help.js` holds pure functions over one side's view (`JJHelp.view(st, side)`: the
+posse's view is `JJ.strip`, so it never holds his stop; neither side sees the bots' personalities until the end). The
+UI and `tests/explain.js` share them; nothing in it changes the state.
+- **Guided first-game tour**: coach cards on the real board, one set per side (`TOUR`, `tourFor(side)`), starting by
+  itself on that side's first move (`jj:tour` remembers each side). Jesse (9 steps): the goal, his secret stop (a ring
+  on the board), the travel log, four ways to ride, banks, recognized, back trails and fresh horses, "Try it now" (waits
+  for a real ride), the 💡 line. The posse (7 steps): the goal, his travel log, where he could be (a ring on the red
+  stops), your lawmen and tickets, "Try it now", banks and sightings, the 💡 line. Back, Next, Skip tour (ends it for
+  both sides) and Done; replay from ☰ and How to play. On a phone the card drops to the bottom when it would cover its
+  target or the ring.
+- **The 💡 line** under the board: the most useful next move and why, with numbers. Jesse: escape with the loot, a
+  lawman can reach your stop, every ride in reach (use fresh horses), a show-yourself round, a safe bank, new clothes and
+  a stolen horse, the safest ride. The posse: "He took a train last: 9 stops are possible. Ride by horse to 45 Sedalia:
+  4 of them are within one ride", a catch ("he could be there (1 in 2)"), a show-yourself round next (get to a station),
+  guard the hideout when he's near the loot, out of tickets. Tap it to fly there and open that ride; ✕ or ☰ turns it off
+  (`jj:coach`). The posse's line comes only from the public log and the lawmen's moves (the same reckoning the bots use).
+- **Cards and intents**: hover (mouse) or tap (when it isn't your move) a stop or a rider. A stop's card: what is
+  there, what leaves from it, the bank, store, stables or hideout, and for the posse whether he could be there (for
+  Jesse, which lawmen can reach it). A bot lawman's card has his status line and his **intent**, "Next move (likely):
+  rides by train to 25 Chillicothe", from the engine's own lawman bot on the public view, with a dashed arrow on the map.
+  A long press looks without riding (it reads what was under the finger when the press began); empty ground closes it.
+- **Rides side by side**: on your move the best few rides are listed under the hint with their trade-offs (Jesse: safe
+  or which lawman can reach it, a bank, new clothes, a stolen horse, the hideout; a lawman: how many of the stops he
+  could be on are within one ride, and the ticket). Tap one to ride, or tap a lit stop as before.
+- **Checklists**: tapping an unlit stop, a greyed Back trail or Fresh horses, or a robbed bank lists why, with ✓/✗ and
+  the numbers ("✗ recognized: no train or stagecoach until new clothes at a general store", "✗ not one ride from 34:
+  3 moves away"). They agree with `JJ.check` (tested over 54 bot games, 360,000 checks).
+- **Resource flows**: every ticket and bag is a beat when its ride plays (the renderer's `seq` hook): a toast with the
+  numbers ("Cole rode by train: train tickets 5 → 4. Spent tickets go to Jesse (train 3 → 4)", "+2 bags of loot from St.
+  Joseph (loot 0 → 2 of 3)…", the reward), and the counters in the riders strip hold their old value until that beat,
+  then tick. On his own screen Jesse also hears about his errands ("🧥 New clothes at Linneus: trains and stagecoaches
+  are open again"). At the start of your move, **While you were away** sums up the others' rides (for Jesse: the
+  tickets the posse spent are now his, and the nearest lawman; for the posse: how he rode and how many stops are
+  possible now).
+
 ## Files
 
 - `map.js` (generated) and `tools/genmap.js`; `tools/mapsvg.js out.png` draws a flat check picture.
 - `engine.js`: rules, secret and seals, the posse's reckoning, bots. Pure JS, runs in node.
+- `help.js`: the game explains itself (advice, checklists, intents, cards, flows, the tour). Pure JS, runs in node.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries) and a flat fallback (no WebGL, or `?flat=1`). Relief from
   the real geography, moving water, trains running their lines, a riverboat, towns with bank, station, store and
   stables models, miniatures (lawmen on pedestals in their colours; Jesse as a dark rider, on his own screen only),
@@ -148,4 +186,4 @@ spend tickets carefully. Personalities are random and secret, revealed at the en
   one-device curtain and resume), `online-test.js` (two tabs: the room never holds the secret, pause, refused move,
   leave for now, rejoin from Continue, resume, play to the end, both screens verify the seals), `pick-test.js` (real
   taps from five camera angles on desktop and phone), `pacing-test.js` (beats, own moves, Skip, tap, pause, Fast
-  bots, the posse's log beat), `smoke.js` and `shots.js` (screenshots). `tests/cover.js` makes `cover.jpg`. Pictures in `tests/shots/`.
+  bots, the posse's log beat), `smoke.js` and `shots.js` (screenshots), `ux.js` (the explain-itself pass on desktop and phone, as Jesse and as the posse: the tour, the 💡 line, a ticket's beat and counter, "While you were away", checklists, intents and cards, long press, replaying and skipping the tour; it serves the folder itself on a free port). `node tests/explain.js`: the same help without a browser (staged advice for both sides, no peeking, checklists against `JJ.check` over 54 bot games, flows replayed against the state). `tests/cover.js` makes `cover.jpg`. Pictures in `tests/shots/`.

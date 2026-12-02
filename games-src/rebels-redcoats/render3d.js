@@ -556,9 +556,12 @@
       }
       if (e.kind === 'battle') { const P = townP(e.at); bringIntoView(P); return [step(1.6, k => { if (k > 0.05 && !e._s) { e._s = 1; battleFx(e, P, 1); hooks.sound && hooks.sound('volley'); hooks.battle && hooks.battle(e); } if (k > 0.45 && !e._t) { e._t = 1; battleFx(e, P, 2); hooks.sound && hooks.sound('boom'); shake = 6; } }, () => { for (const a of st.armies) { const v = vis.armies[a.id]; if (v) v.u = clone(a.u); } label(e.result === 'attacker' ? 'Victory!' : 'Repulsed!', P, '#ffd56b'); })]; } // losses show now; who is destroyed or falls back plays next
       if (e.kind === 'card') { if (TW[e.at]) bringIntoView(townP(e.at)); } if (e.kind === 'card') return [step(0.1, null, () => { skirmishFx(e); hooks.card && hooks.card(e); }), step(1.6, null, () => { vis = clone(st); })];
-      if (e.kind === 'destroyed') { const P = A0 ? spot(vis, A0) : townP(e.at); return [step(0.9, k => { over[e.army] = { p: P, fall: k }; }, () => { delete over[e.army]; if (A0) A0.alive = false; puff(P, 6, 0.3); label('Destroyed!', P, '#ffb0a0'); hooks.sound && hooks.sound('hit'); })]; }
-      if (e.kind === 'flag') return [step(0.3, null, () => { vis.ctrl[e.at] = e.side; })];
-      if (e.kind === 'arrive' || e.kind === 'france' || e.kind === 'muster') return [step(0.2, null, () => { vis = clone(st); })];
+      if (e.kind === 'destroyed') { const P = A0 ? spot(vis, A0) : townP(e.at); return [step(0.9, k => { over[e.army] = { p: P, fall: k }; }, () => { delete over[e.army]; if (A0) A0.alive = false; puff(P, 6, 0.3); label('Destroyed!', P, '#ffb0a0'); hooks.sound && hooks.sound('hit'); hooks.flow && hooks.flow(e); })]; }
+      if (e.kind === 'flag') return [step(0.3, null, () => { vis.ctrl[e.at] = e.side; hooks.flow && hooks.flow(e); })];
+      // recruits: each town's new troops rise as a label over it, then the screen says it (hooks.flow: toast, counter)
+      if (e.kind === 'reinforce') return [step(0.9, k => { if (k > 0.05 && !e._l) { e._l = 1; const by = {}; for (const x of e.adds || []) by[x.at] = (by[x.at] || 0) + x.n; for (const at in by) label('+' + by[at], townP(+at), e.side ? '#ffb4a8' : '#b8d0ff'); hooks.flow && hooks.flow(e); } }, () => { vis = clone(st); })];
+      if (e.kind === 'arrive') return [step(0.2, null, () => { vis = clone(st); const A = vis.armies[e.army]; if (A) label('+' + RC.count(A.u), townP(e.at), e.side ? '#ffb4a8' : '#b8d0ff'); hooks.flow && hooks.flow(e); })];
+      if (e.kind === 'france' || e.kind === 'muster') return [step(0.2, null, () => { vis = clone(st); if (e.kind === 'france') hooks.flow && hooks.flow(e); })];
       if (e.kind === 'turn' || e.kind === 'over' || e.kind === 'endTurn' || e.kind === 'season') return [step(0.05, null, () => { hooks[e.kind] && hooks[e.kind](e); })];
       return [];
     }
@@ -666,7 +669,7 @@
     }
     function facing(a, P) { const foe = vis.armies.find(x => x.alive && x.at === a.at && x.side !== a.side && (RC.count(x.u) || x.gen)); if (foe) { const Q = spot(vis, foe); return Math.atan2(Q[0] - P[0], Q[2] - P[2]); } return cam.yaw + (a.side ? 0.45 : -0.45); }
     // ---------- labels, badges, paths, effects ----------
-    const hits = []; let vignette = null;
+    const hits = [], intentPts = {}; let vignette = null;
     const SIDE_COL = ['#2c56a8', '#c0262c'], SIDE_DK = ['#1b3a78', '#861a1e'];
     function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
     const placed = []; const overlaps = (r, pad) => placed.some(q => r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad);
@@ -694,6 +697,18 @@
         ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 30; ctx.strokeStyle = col; ctx.lineWidth = 3.2; ctx.stroke(); ctx.setLineDash([]);
         const e = sp[sp.length - 1], b = sp[Math.max(0, sp.length - 4)];
         const ang = Math.atan2(e[1] - b[1], e[0] - b[0]); ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-9, -7); ctx.lineTo(-9, 7); ctx.closePath(); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(30,20,8,.7)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fill(); ctx.restore();
+      }
+      // intents: where an enemy army will likely go next turn, a dashed arrow in its side's colour
+      for (const it of ui.intents || []) {
+        const k = it.from + ':' + it.to + ':' + (it.sea ? 1 : 0) + ':' + (it.path || []).join('-');
+        if (!intentPts[k]) intentPts[k] = (it.sea ? seaRoute(it.from, it.to) : roadRoute(it.from, it.path || [it.to])).map(p => [p[0], it.sea ? 0.02 : hAt(p[0], p[1]) + 0.05, p[1]]);
+        const sp = intentPts[k].map(project).filter(Boolean); if (sp.length < 2) continue; const col = it.side ? '#e0483a' : '#5d8ee8';
+        ctx.beginPath(); sp.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(30,20,8,.6)'; ctx.lineWidth = 7; ctx.stroke();
+        ctx.setLineDash([12, 8]); ctx.lineDashOffset = -t * 22; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]);
+        const e = sp[sp.length - 1], b = sp[Math.max(0, sp.length - 4)], ang = Math.atan2(e[1] - b[1], e[0] - b[0]);
+        ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-12, -9); ctx.lineTo(-12, 9); ctx.closePath(); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(30,20,8,.75)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fill(); ctx.restore();
+        if (it.attack) { ctx.font = '800 16px "Barlow Semi Condensed", Arial'; ctx.fillStyle = '#fff6dc'; ctx.strokeStyle = 'rgba(30,20,8,.85)'; ctx.lineWidth = 3; ctx.strokeText('⚔', e[0], e[1] - 16); ctx.fillText('⚔', e[0], e[1] - 16); }
       }
       // target markers above the towns
       for (const g of ui.targets || []) { const P = townP(g.to), p = project([P[0], P[1] + 0.9, P[2]]); if (!p) continue; const y = p[1] - 6 - pulse * 5, col = g.attack ? '#d93a2b' : g.sea ? '#2f7fcf' : '#c99a2e', r = 13;
@@ -785,14 +800,17 @@
     const zoomTo = d => { cam.touched = true; cam.ty.dist = clamp(d, 4.5, cam.maxD); };
     const panBy = (dx, dy) => { cam.touched = true; const s = cam.dist * 0.0018 * (700 / Math.max(400, vh)), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.ty.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); ov.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, h: hit(sx, sy), moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); ov.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, h: hit(sx, sy), moved: false, pan: e.button === 2 || e.shiftKey, ts: e.timeStamp }; });
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomTo(pinch.dist * pinch.d / d); panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
       if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) { down.moved = true; if (!down.pan && down.h && down.h.kind === 'army' && hooks.dragStart) down.drag = hooks.dragStart(down.h); } if (down.drag) hooks.dragOver && hooks.dragOver(hit(sx, sy)); else if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.touched = true; cam.ty.yaw -= dx * 0.007; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.32, 1.42); } } down.lx = sx; down.ly = sy; return; }
       if (e.pointerType === 'mouse' && hooks.hover) hooks.hover(hit(sx, sy), sx, sy);
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), h = hit(sx, sy), d = down; down = null; if (!d) return; if (d.drag) return hooks.drop && hooks.drop(h); if (!d.moved) { if (seqOn && cur2) return skip(false); hooks.onTap && hooks.onTap(h, sx, sy); } });
+    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const [sx, sy] = local(e), h = hit(sx, sy), d = down; down = null; if (!d) return; if (d.drag) return hooks.drop && hooks.drop(h);
+      // a long press (half a second or more, by the events' own times) looks without acting
+      if (!d.moved && d.h && hooks.look && e.timeStamp - d.ts >= 500 && !(seqOn && cur2)) return hooks.look(d.h, d.x, d.y);
+      if (!d.moved) { if (seqOn && cur2) return skip(false); hooks.onTap && hooks.onTap(h, sx, sy); } });
     ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; if (down && down.drag && hooks.drop) hooks.drop(null); down = null; });
     ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);

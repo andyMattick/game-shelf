@@ -107,6 +107,19 @@ ends rounds, comes back and checks the lift); the game just never said so. Now i
 - `help.js` holds the logic (world status, the checklist, the shipyard, the advice, the away summary, the tour's steps)
   as pure functions over a seat's view, shared by the UI and the tests.
 
+## Landing miners later in the game (Dec 2, 2026)
+
+Andy: "A player was struggling to put miners down on a planet he owned ... easy when you go the first time, more difficult
+later in the game." Causes (`node tests/miners.js` measures them in real bot games): the station that reaches the world
+has usually dropped its own 2 miners already (no miners aboard 28% of the time before round 8, 63% from round 8), all 10
+miners are out a third of the time from round 8, and the screen said neither: the Land sheet just lost its miners row and
+the advice line went quiet. Now (no rule changes): a miners row at the top of the Worlds tab ("No miners aboard Heron ·
+7/10 in all", **Where ▸** lists every group, tap to fly there); ⬇ Land on every world you may land on; the Land sheet has
+a +/− row for every type and a one-tap **⛏ Land 2 miners**; with none aboard it says so and offers the fixes (pick up idle
+miners here, buy one here, the station that carries some and when it moves, the cap, the nearest shipyard); the 💡 line
+names the fix and opens the right sheet; the shipyard's cap refusal says how to fix it. `help.js`: `minerPlan`,
+`minerGroups`, `turnsUntil`.
+
 ## Balance
 
 `node tests/sim.js 50`: **600 all-bot games (50 for every preset and 2 to 5 fleets), 0 rule errors**; every action
@@ -237,6 +250,12 @@ scenes, How to play; 📜 is the fleet log; the outbreak meter opens the Swarm s
   `check()`).
 - `node tests/sim.js [games] [lens] [counts]`: the all-bot games and the balance report above.
 - `node tests/nopeek.js`: bots never use hidden information.
+- `node tests/miners.js [desktop|phone|both]`: landing miners late in the game. Without a browser: the evidence from 8
+  real 4-fleet games, every "no miners aboard" case gets a fix that `LF.check` accepts, and each reason staged (miners
+  aboard, idle miners here, digging miners here last, a yard here, all 10 out, another station carries them, bugs, a
+  rival's world, public information only). In the browser (fast-forwarded to round 8+): Land found and on screen, the
+  one-tap "Land 2 miners", pick up here then land, buy then land, 10/10 and "Where are my miners?", the next station
+  named, the advice line opening the sheet, 44 px buttons; screenshots `tests/shots/miners-*.jpg`.
 - `node tests/explain.js`: 56 checks: the lift (land miners on a clear world, end rounds, come back: dug, lifted, logged,
   sold), the base checklist's reasons and its agreement with `LF.check` over real games, the shipyard's availability
   (Core, your base, ports, rival and suppressed bases, credits, caps) and its agreement with `LF.check`, the advice in

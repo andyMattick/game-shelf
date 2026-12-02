@@ -1,7 +1,7 @@
 /* Strata Strike — screens, controls, turns, bots and online rooms. */
 (function () {
   'use strict';
-  const SS = window.SS, R0 = window.SSRender, Snd = window.GameSound, Net = window.GameNet;
+  const SS = window.SS, R0 = window.SSRender, Snd = window.GameSound, Net = window.GameNet, Help = window.SSHelp;
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +12,9 @@
 
   const adapter = Net.detect();
   const ME = Net.clientId(adapter.kind === 'local');
-  const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, filter: -1, lastFx: 0, busyUntil: 0, acting: false, botT: null, lastTurnKey: null, overShown: false };
+  const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, filter: -1, lastFx: 0, busyUntil: 0, acting: false, botT: null, lastTurnKey: null, overShown: false,
+    // the game explains itself: beats still to land (their counter changes), the bumped counters, the flow log, while-you-were-away buffers, the tour
+    pend: [], bump: {}, flowLog: [], awayBuf: {}, awayLast: 0, awayGid: null, away: null, awayClosed: false, tour: null, tourAsked: null, look: null, hoverP: null, cache: {} };
   const arcadeProfile = (() => { try { return JSON.parse(localStorage.getItem('arcade:profile') || 'null') || {}; } catch (e) { return {}; } })();
   const profile = { name: arcadeProfile.name || store.get('name', ''), team: store.get('team', 1) };
   function saveProfile() { store.set('name', profile.name); try { const cur = JSON.parse(localStorage.getItem('arcade:profile') || 'null') || {}; cur.name = profile.name; localStorage.setItem('arcade:profile', JSON.stringify(cur)); } catch (e) { /* storage blocked */ } }
@@ -214,8 +216,8 @@
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitleArt();
     if (!R) R = (window.SSRender3D && window.SSRender3D.supported() ? window.SSRender3D : R0).Renderer($('#cv'), { onTap, insetLeft: () => ($('#gauge') ? $('#gauge').offsetWidth : 0), onBoom: (big, kind) => kind === 'splash' ? Snd.splash() : Snd.boom(big), onSound: (k, delay) => setTimeout(() => { const f = { move: 'move', sat: 'laser', sub: 'missile', heli: 'rockets', hover: 'splash', ram: 'boom' }[k]; if (f && Snd[f]) Snd[f](); }, Math.max(0, delay * 1000)),
       // watchable moves: your own orders skip the beats; a pause holds them; the dock follows them
-      isMine: owner => owner === S.viewer && mine(owner) && !document.getElementById('passCover'), held: isPaused, fast: fastBots,
-      seq: info => { S.seqInfo = info; if (!S.game) return; if (!info) { seen(); refresh(); scheduleBot(); } else renderHUD(); } }); else R.resize();
+      isMine: owner => owner === S.viewer && mine(owner) && !document.getElementById('passCover'), held: isPaused, fast: fastBots, onHover,
+      seq: info => { S.seqInfo = info; if (!S.game) return; if (!info) { flushBeats(); seen(); refresh(); scheduleBot(); } else renderHUD(); } }); else R.resize();
     { let v = null; try { v = localStorage.getItem(viewKey()); } catch (e) { /* storage blocked */ } applyView(v || (R.is3D ? 'flat' : innerWidth >= 900 ? 'stack' : 'flat')); }
     document.querySelectorAll('.cam3d').forEach(b => b.classList.toggle('hidden', !R.rotate));
     S.lastFx = S.game ? S.game.fx.seq : 0; S.animEnd = 0; S.overShown = false; S.sel = null; S.posted = null; renderLayers();
@@ -261,7 +263,9 @@
     if (!(R.watching && R.watching())) S.calm = S.lastState || st; // what the board showed before this update
     R.setState(st, S.viewer, selection(), S.filter);
     handleFx(); seen(); S.lastState = st;
-    renderHUD(); renderLayers();
+    // your turn starts: sum up what the others did while you were away
+    if (turnChanged && st.phase === 'play' && mine(st.turn) && st.turn === S.viewer) { const buf = S.awayBuf[st.turn] || []; S.awayBuf[st.turn] = []; const L = buf.length ? Help.away(buf, st, st.turn) : []; S.away = L.length ? { lines: L, round: st.round } : null; S.awayClosed = false; }
+    renderHUD(); renderLayers(); maybeTour();
     if (turnChanged && st.phase === 'play' && mine(st.turn) && st.turn === S.viewer) { Snd.turn(); if (R.skipOff) R.skipOff(); } // Skip ▸▸ lasts until your turn
     scheduleBot();
     if (st.phase === 'over' && !S.overShown) { S.overShown = true; const later = () => { if (R && R.busy && R.busy()) return setTimeout(later, 250); setTimeout(showGameOver, 500); }; later(); }
@@ -303,8 +307,8 @@
       const delay = at - now;
       const secs = R.play(f, delay);
       at = now + secs;
-      if (f.kind === 'reinforce') setTimeout(() => toast(`Reinforcements: a new ${SS.NAME[f.type]} joins ${st.players[st.units[f.u].owner].name}.`), delay * 1000);
-      const dh = (f.hits || []).find(h => h.destroyed); if (dh) setTimeout(() => toast(`${st.players[dh.pid].name}'s HQ is knocked out!`), secs * 1000 - 600);
+      trackAway(f);
+      flowBeat(f, now + (f.kind === 'reinforce' ? delay + 0.3 : Math.max(delay, secs - 0.5))); // gains and losses: a toast with the numbers as the beat lands (board clock)
     }
     S.animEnd = at; S.busyUntil = performance.now() + (at - now) * 1000;
   }
@@ -329,11 +333,13 @@
     // while a rival's order plays out, the fleet chips and the log show the board as it stands on screen (no spoilers)
     const shown = R && R.watching && R.watching() && S.calm && S.calm.gid === st.gid ? S.calm : st;
     const fb = $('#fleets'); fb.innerHTML = '';
+    // the counters change when each hit lands on the board, not before (beats still playing are held back)
+    const cnt = shownCounts(), quietNow = !(R && R.busy && R.busy());
     st.players.forEach(p => {
-      const sp = shown.players[p.id] || p, n = shown.units.filter(u => u.alive && u.owner === p.id).length; const col = TEAMS[p.team].color;
-      const c = el('div', 'fchip' + (st.turn === p.id && st.phase === 'play' ? ' turn' : '') + (p.alive ? '' : ' out'));
-      c.style.color = col;
-      c.innerHTML = `<i style="background:${col}"></i><span style="color:var(--ink)">${esc(p.name)}${S.mode === 'online' && p.id === v ? ' (you)' : ''}${p.bot ? ' <span title="Bot">🤖</span>' : ''}</span><span class="stat" title="HQ shields">🏰 ${sp.alive ? sp.hq.hp : 0}</span><span class="stat" title="Units">⚓ ${n}</span>`;
+      const n = cnt.n[p.id]; const col = TEAMS[p.team].color, bp = S.bump[p.id] && Date.now() - S.bump[p.id].at < 900 ? S.bump[p.id] : null;
+      const c = el('div', 'fchip' + (st.turn === p.id && st.phase === 'play' ? ' turn' : '') + (cnt.out[p.id] ? ' out' : '') + (p.id === v ? ' me' : ''));
+      c.style.color = col; if (quietNow) c.title = Help.fleetStatus(st, v != null && v >= 0 ? v : 0, p.id).text;
+      c.innerHTML = `<i style="background:${col}"></i><span style="color:var(--ink)">${esc(p.name)}${S.mode === 'online' && p.id === v ? ' (you)' : ''}${p.bot ? ' <span title="Bot">🤖</span>' : ''}</span><span class="stat${bp && bp.hp ? ' bump' : ''}" title="HQ shields">🏰 ${cnt.hp[p.id]}</span><span class="stat${bp && bp.n ? ' bump' : ''}" title="Units">⚓ ${n}</span>`;
       fb.appendChild(c);
     });
     { const t = fb.querySelector('.fchip.turn'); if (t && fb.scrollWidth > fb.clientWidth) fb.scrollLeft = Math.max(0, t.offsetLeft - fb.offsetLeft - 8); }
@@ -353,28 +359,71 @@
     const sk = $('#skipBtn'); if (sk) sk.classList.toggle('hidden', !(R && R.watching && R.watching()));
     const sel = S.sel != null ? st.units[S.sel] : null;
     const canFire = yours && sel && SS.legal(st, v).some(a => a.t === 'fire' && a.u === sel.id);
-    $('#fireBtn').classList.toggle('hidden', !canFire);
-    renderUnitCard(sel || S.inspect);
+    // a picked unit always shows Fire; greyed when it has nothing to hit, and a tap says why
+    const fb2 = $('#fireBtn'); fb2.classList.toggle('hidden', !(yours && sel && sel.owner === v && !sel.acted)); fb2.classList.toggle('off', !canFire); fb2.setAttribute('aria-disabled', canFire ? 'false' : 'true');
+    showCard();
+    renderCoach(); renderOpts(); renderAway(); tourHi();
+    // the help waits for the board: once the orders on screen have played out, refresh it
+    if (R && R.busy && R.busy() && !S.idleT) S.idleT = setTimeout(function idle() { if (!S.game) { S.idleT = null; return; } if (R.busy()) { S.idleT = setTimeout(idle, 200); return; } S.idleT = null; showCard(); renderCoach(); renderOpts(); renderAway(); tourHi(); }, 200);
     const ll = $('#logList'); ll.innerHTML = '';
     shown.log.slice().reverse().slice(0, 40).forEach(l => ll.appendChild(el('div', 'logLine', esc(l.t))));
     $('#ticker').textContent = shown.log.length ? shown.log[shown.log.length - 1].t : '';
     $('#sideChain').innerHTML = chainHTML(v != null && v >= 0 ? st.players[v].team : 1);
   }
 
-  function renderUnitCard(u) {
-    const box = $('#unitCard'); const st = S.game;
-    if (!u || !u.alive) { box.innerHTML = `<div class="txt">Satellites zap Choppers, Choppers blast Hovercraft, Hovercraft sink Subs, and Subs hit Satellites. Stop on an enemy of your own type to ram it. Choppers and Hovercraft attack HQs.</div>`; return; }
-    const P = st.players[u.owner]; const L = SS.LAYER[u.type];
-    const hqNote = u.type === 'heli' ? ' Hits an HQ by flying over it.' : u.type === 'hover' ? ' Hits an HQ from the square next to it.' : '';
-    const moveNote = { sub: 'water only', hover: 'water and beaches', heli: 'anywhere', sat: 'anywhere, wraps around the edges' }[u.type];
-    box.innerHTML = `<img src="${icon(u.type, P.team, 96)}" alt=""><div class="txt"><b>${esc(P.name)}: ${SS.NAME[u.type]}</b>, ${SS.LAYERS[L]} layer<br>Moves ${SS.RANGE[u.type]} (${moveNote}). Hunts <b>${SS.PLURAL[SS.PREY[u.type]]}</b>. Hunted by <b>${SS.PLURAL[SS.HUNTER[u.type]]}</b>.${hqNote}${u.acted && u.owner === st.turn ? ' <i>Already moved.</i>' : ''}</div>`;
+  // ---------- cards: hover (mouse) or tap any unit, HQ or square ----------
+  // what the card shows: the square or unit under the mouse, else the picked unit, else the one tapped
+  function cardTarget() {
+    const st = S.game; if (!st) return null;
+    const h = S.hoverP; if (h) return h.unit ? { unit: st.units[h.unit.id] } : h.inside ? { x: h.x, y: h.y } : null;
+    if (S.sel != null) return { unit: st.units[S.sel] };
+    if (S.inspect) return { unit: st.units[S.inspect.id] };
+    if (S.look) return { x: S.look.x, y: S.look.y };
+    return null;
   }
+  function showCard() {
+    const box = $('#unitCard'), st = S.game; if (!st) return;
+    const t = cardTarget(), u = t && t.unit && t.unit.alive ? t.unit : null, me = S.viewer != null && S.viewer >= 0 ? S.viewer : 0;
+    const calm = !(R && R.busy && R.busy()); // no numbers from orders still playing out on the board
+    let marks = [];
+    if (u) {
+      const P = st.players[u.owner]; const L = SS.LAYER[u.type];
+      const hqNote = u.type === 'heli' ? ' Hits an HQ by flying over it.' : u.type === 'hover' ? ' Hits an HQ from the square next to it.' : '';
+      const moveNote = { sub: 'water only', hover: 'water and beaches', heli: 'anywhere', sat: 'anywhere, wraps around the edges' }[u.type];
+      let extra = '';
+      if (calm) {
+        const s1 = Help.unitStatus(vw(), me, u); if (s1.text) extra += `<span class="st ${s1.level}">${esc(s1.text)}</span>`;
+        if (u.owner !== me) { const I = Help.intentsOf(myIntents(), u.id); marks = I.map(i => ({ from: i.from, to: i.to, type: i.type, hit: i.hits.length > 0 })); extra += I.length ? I.map(i => `<span class="intent">${esc(i.text)}</span>`).join('') : `<span class="intent">Next ${esc(P.name)} turn: it likely stays put.</span>`; }
+      }
+      box.innerHTML = `<img src="${icon(u.type, P.team, 96)}" alt=""><div class="txt"><b>${esc(P.name)}: ${SS.NAME[u.type]}</b>, ${SS.LAYERS[L]} layer at ${SS.sqName(u.x, u.y)}<br>Moves ${SS.RANGE[u.type]} (${moveNote}). Hunts <b>${SS.PLURAL[SS.PREY[u.type]]}</b>. Hunted by <b>${SS.PLURAL[SS.HUNTER[u.type]]}</b>.${hqNote}${extra}</div>`;
+      box.dataset.card = 'unit';
+    } else if (t && t.x != null && t.x >= 0) {
+      const c = Help.squareCard(st, me, t.x, t.y), hq = SS.hqAt(st, t.x, t.y);
+      box.innerHTML = `<div class="txt"><b>${esc(c.title)}</b>${hq && calm ? `<span class="st ${Help.hqStatus(st, me, hq.id).level}">${esc(Help.hqStatus(st, me, hq.id).text)}</span>` : ''}<span class="rows">${c.rows.map(r => `<span>${r.name}</span><span>${esc(r.text)}</span>`).join('')}</span></div>`;
+      box.dataset.card = hq ? 'hq' : 'square';
+    } else {
+      const f = calm && S.viewer != null && S.viewer >= 0 ? Help.fleetStatus(st, me, me) : null;
+      box.innerHTML = `<div class="txt">${f ? `<b>Your fleet:</b> ${esc(f.text)}<br>` : ''}Satellites zap Choppers, Choppers blast Hovercraft, Hovercraft sink Subs, and Subs hit Satellites. Stop on an enemy of your own type to ram it. Choppers and Hovercraft attack HQs. <span class="long">Hover or tap anything for its card.</span></div>`;
+      box.dataset.card = 'fleet';
+    }
+    if (R && R.setMarks) R.setMarks(marks);
+  }
+  function onHover(p) { S.hoverP = p && (p.unit || p.inside) ? p : null; if (S.game) showCard(); }
 
   // ---------- taps ----------
-  function onTap(p) {
+  // look without acting (a long press, or any tap when it isn't your turn): a unit's card, an HQ's card, or a square's
+  function lookAt(p) {
+    S.hoverP = null;
+    if (p.unit) { S.inspect = p.unit; S.look = null; }
+    else if (p.inside) { S.inspect = null; S.look = { x: p.x, y: p.y }; }
+    else { S.inspect = null; S.look = null; }
+    renderHUD();
+  }
+  function onTap(p, long) {
     Snd.unlock();
     const st = S.game; if (!st) return;
-    if (!myTurn()) { if (p.unit) { S.inspect = p.unit; renderHUD(); } else if (st.phase === 'play') toast(st.players[st.turn].bot ? `${st.players[st.turn].name} is moving.` : `It's ${st.players[st.turn].name}'s turn.`); return; }
+    if (long) return lookAt(p);
+    if (!myTurn()) { if (p.unit || (p.inside && SS.hqAt(st, p.x, p.y))) lookAt(p); else { S.inspect = null; S.look = null; renderHUD(); if (st.phase === 'play') toast(st.players[st.turn].bot ? `${st.players[st.turn].name} is moving.` : `It's ${st.players[st.turn].name}'s turn.`); } return; }
     const selNow = selection();
     if (selNow && p.inside && selNow.moves.some(m => m.x === p.x && m.y === p.y) && !(p.unit && p.unit.owner === S.viewer && !p.unit.acted && p.unit.id !== selNow.u && !selNow.moves.some(m => m.x === p.unit.x && m.y === p.unit.y))) {
       commit(S.viewer, { t: 'move', u: selNow.u, x: p.x, y: p.y }); return;
@@ -383,11 +432,23 @@
       if (p.unit.acted) { toast(`That ${SS.NAME[p.unit.type]} already moved this turn.`); S.inspect = p.unit; S.sel = null; refresh(); return; }
       S.sel = S.sel === p.unit.id ? null : p.unit.id; S.inspect = null; Snd.select(); refresh(); return;
     }
-    if (p.unit) { S.inspect = p.unit; S.sel = null; refresh(); return; }
-    if (S.sel != null) { S.sel = null; refresh(); }
+    // a square the picked unit can't reach: say why, with the checklist
+    if (selNow && p.inside) {
+      const u = st.units[selNow.u], c = Help.checklist(vw(), S.viewer, { t: 'move', u: u.id, x: p.x, y: p.y });
+      if (!c.ok) checkToast(`Can't move your ${SS.NAME[u.type]} to ${SS.sqName(p.x, p.y)}`, c);
+      S.sel = null; S.inspect = p.unit || null; S.look = null; refresh(); return;
+    }
+    if (p.unit) { S.inspect = p.unit; S.look = null; S.sel = null; refresh(); return; }
+    // an HQ shows its card; empty space closes the card
+    if (p.inside && SS.hqAt(st, p.x, p.y)) { S.inspect = null; S.look = { x: p.x, y: p.y }; S.sel = null; refresh(); return; }
+    S.inspect = null; S.look = null; if (S.sel != null) S.sel = null; refresh();
   }
   $('#skipBtn').onclick = () => { if (R && R.skip) R.skip(true); };
-  $('#fireBtn').onclick = () => { if (S.sel != null) commit(S.viewer, { t: 'fire', u: S.sel }); };
+  $('#fireBtn').onclick = () => {
+    if (S.sel == null) return; const a = { t: 'fire', u: S.sel };
+    if ($('#fireBtn').classList.contains('off')) { const u = S.game.units[S.sel]; return checkToast(`Your ${SS.NAME[u.type]} can't fire`, Help.checklist(vw(), S.viewer, a)); }
+    commit(S.viewer, a);
+  };
   $('#endTurn').onclick = () => { const st = S.game; if (!myTurn()) return; if (st.orders > 0) confirmSheet('End your turn?', `You still have ${st.orders} order${st.orders === 1 ? '' : 's'}.`, () => commit(S.viewer, { t: 'end' })); else commit(S.viewer, { t: 'end' }); };
   $('#zIn').onclick = () => R.zoom(1.25); $('#zOut').onclick = () => R.zoom(0.8); $('#fitBtn').onclick = () => R.reset();
   // flat board or four stacked tables (one per layer); remembered on this device
@@ -437,11 +498,11 @@
   function overlay(html, sticky) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!sticky && e.target === o)) o.remove(); }); $('#overlayRoot').appendChild(o); return o; }
   function closeOverlay() { $('#overlayRoot').innerHTML = ''; }
   function confirmSheet(title, text, yes, yesLabel) { const o = overlay(`<div class="sheet"><h2>${title}</h2><p>${text}</p><div class="row"><button class="btn ghost" data-close style="flex:1">Not now</button><button class="btn go" id="yes" style="flex:1">${yesLabel || 'Yes'}</button></div></div>`); o.querySelector('#yes').onclick = () => { o.remove(); yes(); }; }
-  function toast(t) {
-    const inGame = !$('#game').classList.contains('hidden'); const n = el('div', 'toast', esc(t));
+  function toast(t, cls, html) {
+    const inGame = !$('#game').classList.contains('hidden'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), html ? t : esc(t));
     if (inGame) { const box = $('#toasts'); box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); }
     else { Object.assign(n.style, { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: 50 }); document.body.appendChild(n); }
-    setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3000);
+    setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, cls && /chk/.test(cls) ? 5000 : 3000);
   }
   function showPassCover(pid) {
     const p = S.game.players[pid]; const col = TEAMS[p.team].color;
@@ -466,18 +527,157 @@
       <li>When an HQ loses its last shield, that fleet is out.</li>
       <li>Every 4th round, a fleet that has lost units gets one back near its HQ.</li>
       <li>After round ${SS.MAX_ROUNDS}, points decide: 3 per HQ shield, 1 per unit, 1 per hit.</li></ul>
-    <div class="foot"><button class="btn go" data-close>Got it</button></div></div>`;
-  document.addEventListener('click', e => { if (e.target.closest('[data-open="rules"]')) overlay(RULES); });
+    <h3>Help on screen</h3><ul>
+      <li>Your first battle starts with a short <b>guided tour</b> on the real board. Replay it any time from the ☰ menu or here.</li>
+      <li>The <b>💡 line</b> under the board suggests a good next order and says why, with numbers. Tap it to pick that unit. Turn it off with ✕ or from the menu.</li>
+      <li>Pick a unit to see its <b>choices side by side</b>: what each attack hits, and whether your unit is safe after.</li>
+      <li><b>Hover or tap</b> any unit for its card. A rival's card says what it will likely do <b>next turn</b>, with an arrow on the board. A long press looks without moving.</li>
+      <li>A greyed button or a square you can't reach says <b>why</b>, with a ✓/✗ list.</li>
+      <li>Every hit shows a note with the numbers, and the counters at the top change when it lands. When your turn comes back, a box sums up <b>what happened while you were away</b>.</li></ul>
+    __TOUR__<div class="foot"><button class="btn go" data-close>Got it</button></div></div>`;
+  document.addEventListener('click', e => { if (e.target.closest('[data-open="rules"]')) openRules(); });
+  function openRules() {
+    const inGame = !$('#game').classList.contains('hidden') && S.game;
+    const o = overlay(RULES.replace('__TOUR__', inGame ? '<div class="foot"><button class="btn ghost" id="rTour" style="width:100%">▶ Take the guided tour (' + Help.TOUR.length + ' steps on the board)</button></div>' : ''));
+    const tb = o.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(); startTour(); };
+  }
   $('#menuBtn').onclick = () => {
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="choices"><button class="btn ghost" id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button>${S.mode === 'online' ? `<button class="btn ghost">Room code: <b style="letter-spacing:.2em">${S.room ? S.room.code : ''}</b></button>` : ''}<button class="btn ghost" id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}</button><button class="btn ghost" id="mPause">Pause</button><button class="btn ghost" id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button class="btn ghost" id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this game'}</button>${location.pathname.includes('/games/') ? '<a class="btn ghost" href="../../index.html" style="text-align:center;text-decoration:none">Back to the Arcade</a>' : ''}<button class="btn" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="choices"><button class="btn ghost" id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button>${S.mode === 'online' ? `<button class="btn ghost">Room code: <b style="letter-spacing:.2em">${S.room ? S.room.code : ''}</b></button>` : ''}<button class="btn ghost" id="mFast" aria-pressed="${fastBots()}">Fast bots: ${fastBots() ? 'on' : 'off'}</button><button class="btn ghost" id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}</button><button class="btn ghost" id="mTour">▶ Guided tour (${Help.TOUR.length} short steps)</button><button class="btn ghost" id="mPause">Pause</button><button class="btn ghost" id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button class="btn ghost" id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this game'}</button>${location.pathname.includes('/games/') ? '<a class="btn ghost" href="../../index.html" style="text-align:center;text-decoration:none">Back to the Arcade</a>' : ''}<button class="btn" data-close>Back</button></div></div>`);
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); o.remove(); };
     o.querySelector('#mPause').onclick = () => { o.remove(); pause(); };
+    o.querySelector('#mCoach').onclick = () => { store.set('coach', !coachOn()); o.remove(); renderCoach(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    o.querySelector('#mTour').onclick = () => { o.remove(); startTour(); };
     o.querySelector('#mFast').onclick = () => { store.set('fastBots', !fastBots()); o.remove(); toast(fastBots() ? 'Fast bots on: rivals\' orders play quicker.' : 'Fast bots off: you\'ll see each unit picked, its target, then the order.'); };
     o.querySelector('#mLeave').onclick = () => { o.remove(); leaveForNow(); };
     o.querySelector('#mEnd').onclick = () => { o.remove(); confirmSheet(S.mode === 'online' ? 'Leave this battle for good?' : 'End this game?', S.mode === 'online' ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved battle is thrown away.', () => endForGood(), S.mode === 'online' ? 'Leave' : 'End it'); };
   };
   document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeOverlay(); if (S.sel != null) { S.sel = null; refresh(); } } });
+
+  // ================= THE GAME EXPLAINS ITSELF =================
+  // this seat's view (help.js), cached per state
+  const seatNow = () => (S.viewer != null && S.viewer >= 0 ? S.viewer : 0);
+  function vw() { const st = S.game, k = st.v + ':' + st.gid + ':' + seatNow(); if (S.cache.vk !== k) S.cache = { vk: k, v: Help.view(st, seatNow()) }; return S.cache.v; }
+  function myIntents() { const v = vw(), c = S.cache; if (!c.intents) c.intents = Help.intents(v, seatNow()); return c.intents; }
+  // a blocked order: the checklist, as a toast
+  function checkToast(title, c) {
+    const bad = c.items.filter(i => !i.ok), good = c.items.filter(i => i.ok).slice(-2);
+    toast(`<b>${esc(title)}</b>${bad.concat(good).map(i => esc(i.text)).join('<br>')}`, 'chk', true);
+  }
+  // ---------- resource flows: each gain or loss lands with a toast, the counter ticks, the log keeps it ----------
+  function shownCounts() {
+    const st = S.game, hp = st.players.map(p => (p.alive ? p.hq.hp : 0)), n = st.players.map(p => st.units.filter(u => u.alive && u.owner === p.id).length), out = st.players.map(p => !p.alive);
+    for (const b of S.pend) if (b.gid === st.gid) for (const d of b.D) { if (d.pid == null) continue; if (d.hp) hp[d.pid] -= d.hp; if (d.n) n[d.pid] -= d.n; if (d.out) out[d.pid] = false; }
+    return { hp, n, out };
+  }
+  // at: when the beat lands, on the board's own clock (R.now), so a pause holds it and a slow screen waits for it
+  function flowBeat(f, at) {
+    const st = S.game; if (!st) return;
+    const D = Help.deltas(f).map(d => Object.assign({}, d, { pid: d.pid != null ? d.pid : (st.units[d.uid] || {}).owner }));
+    if (!D.length) return;
+    S.pend.push({ f, D, gid: st.gid, at });
+    if (!S.beatT) S.beatT = setInterval(() => { if (!R || !S.pend.length) { clearInterval(S.beatT); S.beatT = null; return; } for (const b of S.pend.slice()) if (R.now >= b.at) landBeat(b); }, 80);
+  }
+  function landBeat(b) {
+    const i = S.pend.indexOf(b); if (i < 0) return; S.pend.splice(i, 1);
+    const st = S.game; if (!st || st.gid !== b.gid) return;
+    const L = Help.flow(b.f, st, seatNow(), shownCounts());
+    for (const fl of L) { toast(fl.text, 'flow ' + fl.kind); S.flowLog.push({ seq: b.f.seq, kind: b.f.kind, key: fl.key, text: fl.text, at: Date.now() }); }
+    if (S.flowLog.length > 60) S.flowLog.splice(0, S.flowLog.length - 60);
+    for (const d of b.D) if (d.pid != null) S.bump[d.pid] = { hp: !!d.hp, n: !!d.n, at: Date.now() };
+    renderHUD(); setTimeout(() => { if (S.game) renderHUD(); }, 950);
+  }
+  function flushBeats() { for (const b of S.pend.slice()) landBeat(b); }
+  // ---------- while you were away ----------
+  function trackAway(f) {
+    const st = S.game; if (!st) return;
+    if (S.awayGid !== st.gid) { S.awayGid = st.gid; S.awayLast = 0; S.awayBuf = {}; S.away = null; S.pend = []; }
+    if (f.seq <= S.awayLast) return; S.awayLast = f.seq;
+    const u = st.units[f.u]; if (!u) return;
+    for (const p of st.players) if (p.id !== u.owner && mine(p.id)) (S.awayBuf[p.id] = S.awayBuf[p.id] || []).push(f);
+  }
+  function renderAway() {
+    const box = $('#away'), st = S.game;
+    if (!st || st.phase !== 'play' || !S.away || S.awayClosed || S.tour || !myTurn() || (R && R.busy())) { box.classList.add('hidden'); return; }
+    const L = S.away.lines, show = L.slice(0, 4);
+    box.innerHTML = `<h5>While you were away <button aria-label="Close">✕</button></h5>${show.map(l => `<p>${esc(l)}</p>`).join('')}`;
+    box.querySelector('button').onclick = () => { S.awayClosed = true; renderAway(); };
+    box.classList.remove('hidden');
+  }
+  // ---------- the 💡 line: the most useful next order, and why ----------
+  const coachOn = () => store.get('coach', true) !== false;
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game;
+    const v = S.viewer;
+    // a picked unit shows its own choices instead (one clear thing to look at)
+    if (!coachOn() || !st || st.phase !== 'play' || v == null || v < 0 || !mine(v) || document.getElementById('passCover') || (S.sel != null && myTurn())) { box.classList.add('hidden'); box.dataset.k = ''; return; }
+    let a;
+    if (R && R.watching && R.watching()) a = { k: 'watching', text: `Watching ${st.players[st.turn].name}'s turn. Tap the board to skip an order, or Skip ▸▸.` };
+    else if (R && R.busy && R.busy()) a = null;
+    else { vw(); const c = S.cache; if (!c.adv) c.adv = Help.advice(c.v, seatNow()); a = c.adv[0]; }
+    if (!a) { if (!box.classList.contains('hidden') && box.dataset.k) return; box.classList.add('hidden'); return; }
+    if (box.dataset.k === a.k && box.dataset.t === a.text && !box.classList.contains('hidden')) return;
+    box.innerHTML = `<button class="go2"><span>💡 ${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+    box.dataset.k = a.k; box.dataset.t = a.text; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => adviceTap(a);
+    box.querySelector('.x').onclick = () => { store.set('coach', false); box.dataset.k = ''; renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+  }
+  // tapping the advice picks the unit it names (you still give the order) and eases the camera there
+  function adviceTap(a) {
+    const st = S.game; if (!st || a.u == null) return; const u = st.units[a.u]; if (!u || !u.alive) return;
+    if (myTurn() && u.owner === S.viewer && !u.acted) { S.sel = u.id; S.inspect = null; S.look = null; Snd.select(); }
+    else { S.inspect = u; S.look = null; }
+    if (R.focus) R.focus(a.x != null ? a.x : u.x, a.y != null ? a.y : u.y);
+    refresh();
+  }
+  // ---------- real choices: the picked unit's options, side by side ----------
+  function renderOpts() {
+    const box = $('#opts'), st = S.game;
+    if (!st || S.sel == null || !myTurn()) { box.classList.add('hidden'); box.innerHTML = ''; box.dataset.k = ''; return; }
+    const k = st.v + ':' + S.sel; if (box.dataset.k === k && !box.classList.contains('hidden')) return;
+    const O = Help.options(vw(), S.viewer, S.sel);
+    if (!O.length) { box.classList.add('hidden'); return; }
+    box.innerHTML = ''; box.dataset.k = k; box.appendChild(el('span', 'cap', `Choices for your ${SS.NAME[st.units[S.sel].type]}`));
+    for (const o of O) {
+      const b = el('button', 'ch' + (o.kind === 'attack' ? ' atk' : ''), esc(o.text).replace(/^([^:]+):/, '<b>$1</b>:'));
+      b.onclick = () => commit(S.viewer, o.a); box.appendChild(b);
+    }
+    box.classList.remove('hidden');
+  }
+  // ---------- the guided first game: coach cards on the real board ----------
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('tour', '') === 'done') return;
+    if (!myTurn() || document.querySelector('.overlay') || document.getElementById('passCover')) return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && S.game.phase === 'play' && store.get('tour', '') !== 'done') startTour(); }, 900 * (window.SS_TEST_SPEED || 1));
+  }
+  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); renderAway(); }
+  function endTour() { S.tour = null; store.set('tour', 'done'); const b = $('#coach'); b.classList.add('hidden'); b.innerHTML = ''; tourHi(); }
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
+    const waiting = step.wait && !myTurn();
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p>${waiting ? `<p class="wait">This step waits for your turn. Next ▸ goes on without it.</p>` : ''}<div class="cb"><button class="sk" data-skip>Skip tour</button><em>${t.i + 1}/${T.length}</em><span class="tdots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden');
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; t.armed = null; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) { endTour(); toast('Tour done. The 💡 line keeps suggesting orders.'); } else { t.i++; t.armed = null; renderTour(); } };
+    t.wasWaiting = waiting; t.shown = null; tourHi();
+  }
+  // the step's target glows; the "Try it now" step goes on by itself once you give an order
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour, st = S.game; if (!t || !st) return; const step = Help.TOUR[t.i]; if (!step) return;
+    if (step.wait === 'act') {
+      if (!t.armed && myTurn()) t.armed = { gid: st.gid, v: st.v };
+      else if (t.armed && t.armed.gid === st.gid && st.v > t.armed.v) { t.armed = null; if (t.i < Help.TOUR.length - 1) { t.i++; return renderTour(); } }
+      if (t.wasWaiting !== (!myTurn())) return renderTour();
+    }
+    const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0 && !x.classList.contains('hidden')); if (!e) return; e.classList.add('coachHi');
+    // the card never covers its own target, and covers as few of your units as it can: top or bottom of the board
+    const box = $('#coach'), b = e.getBoundingClientRect(), sr = $('#stage').getBoundingClientRect(), me = S.viewer;
+    const mineAt = R && R.unitScreen ? st.units.filter(u => u.alive && u.owner === me).map(u => R.unitScreen(u.id)).filter(Boolean).map(q => [sr.left + q[0], sr.top + q[1]]) : [];
+    const cost = low => { box.classList.toggle('low', low); const a = box.getBoundingClientRect(); return (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? 100 : 0) + mineAt.filter(([x, y]) => x > a.left - 10 && x < a.right + 10 && y > a.top - 10 && y < a.bottom + 10).length; };
+    const up = cost(false), down = cost(true); box.classList.toggle('low', down < up);
+  }
 
   // ================= TITLE ART =================
   let raf = null; const R0RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -511,5 +711,5 @@
   function stopTitleArt() { cancelAnimationFrame(raf); }
   startTitleArt();
 
-  window.__ss = { S, SS, commit, ME, get R() { return R; }, startLocal, resumeLocal, refresh };
+  window.__ss = { S, SS, Help, commit, ME, get R() { return R; }, startLocal, resumeLocal, refresh, onTap, onHover, showCard, startTour, endTour, renderHUD, vw, shownCounts };
 })();

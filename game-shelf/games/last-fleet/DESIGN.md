@@ -147,6 +147,25 @@ This is the heart of the game. Where it differs from the earlier "fleet" wording
 - **Confirmed (Andy, Dec 1):** each player has his own group(s). It is not co-op: players fight each other for the
   galaxy's resources.
 
+## Landing miners later in the game (Andy, Dec 2, 2026)
+
+Andy: "A player was struggling to put miners down on a planet he owned. I think it's easy when you go the first time, more
+difficult later in the game." The rules were fine; the screen hid why. Each station starts with 2 miners, so by round 8 the
+station that reaches a world has usually dropped its own: in bot games the acting station had no miners aboard 28% of the
+time before round 8 and 63% from round 8, and all 10 miners were out 33% of the time from round 8. The Land sheet then
+simply had no miners row, nothing said where the miners were, and the advice line went quiet. No rule changes; the fix is
+presentation:
+- the Worlds tab's first row says how many miners this station carries and how many you have in all (8/10), with
+  **Where ▸** ("Where are my miners?": every group, aboard or landed, tap to fly there);
+- ⬇ Land shows on every world you may land on, even when the station has nothing to drop, and the Land sheet has a
+  +/− row for each type (a type with none aboard shows "none aboard" instead of vanishing) and a one-tap
+  **⛏ Land 2 miners** (+ 1 trooper company when the world has no guard);
+- with no miners aboard the sheet says so and lists the fixes, best first: pick up idle miners from a world in this
+  system, buy one here (Core or your base), which of your stations carries some and when it moves, the cap ("All 10 of
+  your miners are out: pick some up from X"), the nearest shipyard; moving miners that are digging comes last;
+- the 💡 line names the fix ("Heron has no miners: Tern has 3 and moves next turn"), and tapping it opens the right sheet;
+- the shipyard's refusal at the cap says what to do ("You have 10 of 10 already: pick some up from a world to move them").
+
 ## Still to decide
 
 - Final numbers for the short, standard and long maps: decided by the sims (Build spec below: 6, 9 and 14 systems; 16, 24 and 34 rounds).

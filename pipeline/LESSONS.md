@@ -82,3 +82,4 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **Shared shader uniforms need the same precision in both shaders:** `#ifdef GL_FRAGMENT_PRECISION_HIGH precision highp float`.
 - **Taps must ray-pick the board from every camera angle;** test picks at several angles (`tests/pick*.js`).
 - **Restart the static server with plain `setsid`**, not a `( … & )` subshell, which may not survive the shell.
+- **When a resource is split across several carriers, show where each unit is and how to get one here; never just hide the empty choice.** Last Fleet, Dec 2: "struggling to put miners down on a planet he owned … more difficult later in the game". By round 8 the arriving station had no miners 63–71% of the time and the Land sheet silently dropped the miners row.

@@ -39,6 +39,7 @@ stops everyone in the room until someone presses Resume; "Leave for now" keeps t
 |---|---|
 | `index.html` | Layout and styles |
 | `engine.js` | Rules, routes, bots. No screen code; runs in Node |
+| `help.js` | The game explains itself: advice, checklists, intents, choices, card lines, flows, the tour. Pure functions over one seat's view; runs in Node |
 | `render3d.js` | The battle in 3D (WebGL, no libraries): a cut-away sea with the sea floor, a clear water column, islands and HQs, and frames for the Air and Orbit layers; unit models, moves, shots and explosions. Drag to turn and tilt, pinch or wheel to zoom, two fingers or right-drag to pan |
 | `render.js` | The 2D battle view, used when the device has no WebGL; also draws the unit icons and the title art |
 | `ui.js` | Lobby, turns, depth gauge, animation queue, online rooms, arcade results |
@@ -49,6 +50,8 @@ stops everyone in the room until someone presses Resume; "Leave for now" keeps t
 | `config.js` | Supabase settings for online rooms (prefix `ss`) |
 | `supabase/schema.sql` | The shared `arcade_rooms` table and functions. It's the same file as Midnight Manor's, so run it once per project |
 | `tests/sim.js` | Thousands of bot games checking the rules |
+| `tests/explain.js` | The explain-itself pieces without a browser (advice, checklists against the rules over 60 games, intents, flows, the tour) |
+| `tests/ux.js` | The explain-itself pieces in the browser, desktop and phone, with screenshots `tests/shots/ux-*.jpg` |
 
 ## Put it online
 1. In Supabase, run `supabase/schema.sql` once (skip this if you already did it for another game), then copy the
@@ -80,6 +83,37 @@ Every change on the board is animated, including changes that arrive from other 
 
 Units never change layers in this game (a sub is always in the Deep), so there's no layer-change animation.
 
+## The game explains itself
+Stage 6 of the shelf pipeline (Dec 2, 2026). Everything here is presentation: the rules and the bots are unchanged.
+`help.js` holds pure functions over one seat's view, used by the screen and the tests alike. This game hides nothing
+(the whole board is open and the rules roll no dice after setup), so a seat's view is the board itself.
+
+- **Guided first-game tour:** 9 coach cards on the real board, in this order: knock out the HQs (fleet chips), the
+  four layers (depth gauge), who hunts whom, 3 orders a turn (and satellites wrapping), **Try it now** (pick a unit and
+  give an order; the tour moves on by itself), hitting an HQ (and reinforcements), cards and plans, the camera, the
+  💡 line. It starts by itself in your first battle (`ss:tour`), highlights each target, has Back, Next, Skip tour and
+  Done, and never covers its own target on a phone. Replay it from ☰ or How to play.
+- **💡 advice line** under the board: the most useful next order and why, with numbers, from the engine's own bot
+  (finish an HQ, a strike and whether it's safe after, move a unit out of reach, guard your HQ, a quiet move with how
+  far it is from its prey or an HQ). While a rival moves it says what to watch. Tap it to pick the unit it names. ✕ or
+  the menu turns it off (`ss:coach`).
+- **Cards:** hover (mouse) or tap any unit for its card: moves, prey and hunters, whether it's in danger or can fire,
+  and for a rival unit its **intent**: "Next Red Fleet turn: its Chopper at F11 likely moves to C8 and blasts your
+  Hovercraft", with a dashed arrow on the board (red when it hits something). Intents come from the engine's bot run
+  on a copy of the board. Hover a square for its four layers; tap an HQ for its shields and threats. A long press looks
+  without picking; tapping empty water closes the card. The fleet chips' tooltips give each fleet's status.
+- **Real choices:** a picked unit lists its options side by side: every attack it can make with what it hits and
+  whether it is safe after, the safest square nearest its prey, and a bolder one a hunter can reach.
+- **Checklists:** a square the picked unit can't reach, or the greyed Fire button, says why with a ✓/✗ list ("✗ 5
+  squares away: Submarines move 2"). The checklist agrees with the engine's `isLegal` (`tests/explain.js`, 60 games).
+- **Resource flows:** every hit, HQ shield and reinforcement lands as a beat: the shot on the board, a toast with the
+  numbers ("🎯 +1 hit: your Submarine fires a missile at Red Fleet's Satellite (Red Fleet ⚓ 6)"), the fleet chip's
+  counter ticks with a pulse only when the beat lands (on the board's own clock, so a pause holds it), and the battle
+  log keeps it. When your turn comes back, **While you were away** sums up the others' turns.
+
+The 2D fallback view (no WebGL) gets the cards, hover and checklists, but draws no intent arrows (the card still says
+the intent).
+
 ## Arcade contract
 - **Profile:** reads `arcade:profile` (`{name, pet}`) for the default commander name, and writes the name back when it
   changes.
@@ -93,6 +127,8 @@ Units never change layers in this game (a sub is always in the Deep), so there's
 ## Checks
 ```
 node tests/sim.js 2000
+node tests/explain.js            # the game explains itself, no browser
+NODE_PATH=$(npm root -g) node tests/ux.js   # the same in the browser, desktop and phone (serves the folder itself)
 ```
 Result of the last run: 2,000 bot games (2, 3 and 4 fleets), **0 rule errors**. About 75% end by knockout, the rest on
 points. Average 15.5 rounds (about 120 orders).

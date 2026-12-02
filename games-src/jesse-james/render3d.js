@@ -730,6 +730,15 @@
         const sp = resample(showPath.path, 0.1).map(q => project([q[0], gY(q[0], q[1]) + 0.05, q[1]])).filter(Boolean);
         if (sp.length > 1) { ctx.lineCap = 'round'; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 30; for (const [w, c] of [[8, 'rgba(20,12,6,.6)'], [4, MODE_COL[showPath.mode] || '#ffd36b']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); sp.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); } ctx.setLineDash([]); }
       }
+      // intents: where a bot lawman will likely ride next (the UI hands them over for the card being shown)
+      if (ui.intents && !busy()) for (const it of ui.intents) {
+        if (!it.to || !st.pieces[it.pi]) continue;
+        const sp = resample(legPath(it.tk, it.from, it.to, it.via), 0.1).map(q => project([q[0], gY(q[0], q[1]) + 0.07, q[1]])).filter(Boolean); if (sp.length < 2) continue;
+        ctx.lineCap = 'round'; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 18;
+        for (const [w, c] of [[7, 'rgba(20,12,6,.55)'], [3, st.pieces[it.pi].color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); sp.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); }
+        ctx.setLineDash([]); const a = sp[sp.length - 1], b = sp[Math.max(0, sp.length - 4)], an = Math.atan2(a[1] - b[1], a[0] - b[0]);
+        ctx.fillStyle = st.pieces[it.pi].color; ctx.strokeStyle = 'rgba(20,12,6,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a[0] + Math.cos(an) * 4, a[1] + Math.sin(an) * 4); ctx.lineTo(a[0] - Math.cos(an - 0.5) * 14, a[1] - Math.sin(an - 0.5) * 14); ctx.lineTo(a[0] - Math.cos(an + 0.5) * 14, a[1] - Math.sin(an + 0.5) * 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
       // game over: his sealed trail opens, drawn ride by ride
       const trail = st.reveal && st.reveal.path && st.reveal.path.length && (!busy() || trailKey === st.gid + ':' + st.reveal.path.length) ? st.reveal.path : null;
       if (trail) {
@@ -841,16 +850,17 @@
     const zoomTo = d => { cam.home = false; cam.user = 4; cam.ty.dist = clamp(d, cam.minD, cam.maxD); };
     const panBy = (dx, dy) => { cam.home = false; cam.user = 4; const s2 = 2 * cam.dist * Math.tan(fovy / 2) / vh, c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx -= dx * c * s2 + dy * si * s2 / Math.max(0.5, Math.sin(cam.pitch)); cam.ty.tz += dx * si * s2 - dy * c * s2 / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; const dn = down; dn.t0 = performance.now(); if (hooks.longPress && e.button !== 2) { dn.h0 = hitAt(sx, sy); dn.lp = setTimeout(() => { if (down === dn && !dn.moved && pts.size === 1) { dn.long = true; hooks.longPress(dn.h0, dn.x, dn.y); } }, 520); } });
     let hoverT = 0;
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomTo(pinch.dist * pinch.d / Math.max(1, d)); panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
-      if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true; if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan || FLAT) panBy(dx, dy); else { cam.home = false; cam.user = 4; cam.ty.yaw -= dx * 0.006; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.45, 1.45); } } down.lx = sx; down.ly = sy; return; }
-      if (e.pointerType === 'mouse' && hooks.hover) { const now = performance.now(); if (now - hoverT < 70) return; hoverT = now; hooks.hover(hitAt(sx, sy)); }
+      if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) { down.moved = true; clearTimeout(down.lp); } if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan || FLAT) panBy(dx, dy); else { cam.home = false; cam.user = 4; cam.ty.yaw -= dx * 0.006; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.45, 1.45); } } down.lx = sx; down.ly = sy; return; }
+      if (e.pointerType === 'mouse' && hooks.hover) { const now = performance.now(); if (now - hoverT < 70) return; hoverT = now; hooks.hover(hitAt(sx, sy), sx, sy); }
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; const [sx, sy] = local(e); if (busy() && hooks.tapWhileBusy && hooks.tapWhileBusy()) { skip(false); return; } hooks.onTap && hooks.onTap(hitAt(sx, sy)); });
-    ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; down = null; });
+    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (d) clearTimeout(d.lp); if (!d || d.moved || d.long) return; if (hooks.longPress && e.button !== 2 && performance.now() - d.t0 >= 520) { hooks.longPress(d.h0, d.x, d.y); return; } const [sx, sy] = local(e); if (busy() && hooks.tapWhileBusy && hooks.tapWhileBusy()) { skip(false); return; } hooks.onTap && hooks.onTap(hitAt(sx, sy), sx, sy); });
+    ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && hooks.hover && !down) hooks.hover(null); });
+    ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; if (down) clearTimeout(down.lp); down = null; });
     ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);
     resize(); root.requestAnimationFrame(frame);

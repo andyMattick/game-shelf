@@ -75,11 +75,68 @@
     const room = s ? LF.STATION.cap - LF.sumShips(s.ships) : 0;
     const caps = { trp: [LF.crew(v, pid, 'trp'), LF.CAPS.trp], min: [LF.crew(v, pid, 'min'), LF.CAPS.min] };
     const ships = LF.SHIP_KEYS.map(k => { const S = LF.SHIPS[k]; let err = null;
-      if (!s) err = 'No station of yours is acting'; else if (!open) err = why; else if (P.credits < S.cost) err = `Needs ${S.cost} ₵ (you have ${P.credits})`; else if (room < 1) err = `${s.name} is full (${LF.STATION.cap} ships)`; else if (LF.CAPS[k] && caps[k][0] >= caps[k][1]) err = `You have ${caps[k][0]} of ${caps[k][1]} already`;
+      if (!s) err = 'No station of yours is acting'; else if (!open) err = why; else if (P.credits < S.cost) err = `Needs ${S.cost} ₵ (you have ${P.credits})`; else if (room < 1) err = `${s.name} is full (${LF.STATION.cap} ships)`; else if (LF.CAPS[k] && caps[k][0] >= caps[k][1]) err = `You have ${caps[k][0]} of ${caps[k][1]} already${k === 'min' ? ': pick some up from a world to move them' : ': pick some up to move them'}`;
       return { k, name: S.name, ico: S.ico, cost: S.cost, blurb: S.blurb, err }; });
     const near = sys != null ? nearest(v, sys, yardSystems(v, pid)) : null;
     const port = sys != null && sys !== 0 && v.map.systems[sys].port;
     return { open, where, why, port, room, caps, credits: P.credits, ships, near: near && !open ? { sys: near.sys, d: near.d, name: sysName(v, near.sys) } : null };
+  }
+
+  // ---------- where your miners are, and how to get one to a world ----------
+  // Late in a game the station that reaches a world has often dropped its miners long ago, the 10 are all out, or the
+  // miners are aboard another station. These say so, with the fixes, from the seat's own view.
+  // turns until a station of yours moves (1 = your next turn), or 0 for the one acting now
+  function turnsUntil(v, pid, sid) {
+    const P = v.players[pid]; if (v.turn && v.turn.pid === pid && v.turn.sid === sid) return 0;
+    const rel = P.relay; let k = 0;
+    for (let i = 0; i < rel.length; i++) { const id = rel[(P.next + i) % rel.length]; if (!v.stations[id] || !v.stations[id].alive) continue; k++; if (id === sid) return k; }
+    return null;
+  }
+  const whenText = t => (t === 0 ? 'now' : t === 1 ? 'next turn' : `in ${t} turns`);
+  // every group of your miners: aboard a station or on a world
+  function minerGroups(v, pid) {
+    const out = [];
+    for (const s of v.stations) if (s.alive && s.pid === pid && s.ships.min > 0) { const t = turnsUntil(v, pid, s.id); out.push({ kind: 'station', sid: s.id, name: s.name, n: s.ships.min, sys: s.sys, sysName: sysName(v, s.sys), turns: t, text: `${s.name}: ${plural(s.ships.min, 'miner', 'miners')} aboard, at ${sysName(v, s.sys)}, moves ${whenText(t)}` }); }
+    for (const p of v.map.planets) { const q = v.pl[p.id]; if (!LF.isGround(p) || q.holder !== pid || !(q.min > 0)) continue; const ws = worldStatus(v, pid, p.id); const idle = ws.rate === 0; out.push({ kind: 'world', pl: p.id, name: p.name, n: q.min, sys: p.sys, sysName: sysName(v, p.sys), idle, text: `${p.name} (${sysName(v, p.sys)}): ${plural(q.min, 'miner', 'miners')}, ${ws.text || ''}`.replace(/, $/, '') }); }
+    return out;
+  }
+  // can a station of yours reach a system on its next move? (1 lane: always, coasting if it must; 2 lanes: 3 fuel)
+  function canReach(v, s, sys) { if (s.sys === sys) return false; const r = LF.reach(v, s.sys).find(o => o.to === sys); return !!r && (r.d === 1 || s.fuel >= LF.FUEL.two); }
+  // the plan for putting miners on one world with the station s: { ok, aboard, want, cap, full, block, fixes: [{ k, text, ... }], text }
+  function minerPlan(v, pid, plid, s) {
+    const pl = v.map.planets[plid], q = v.pl[plid], P = v.players[pid], out = { ok: false, aboard: s ? s.ships.min : 0, fixes: [] };
+    const total = LF.crew(v, pid, 'min'), cap = LF.CAPS.min; Object.assign(out, { total, cap, full: total >= cap });
+    out.want = Math.max(1, (pl.site && !q.base ? LF.BASE.miners : 2) - (q.holder === pid ? q.min : 0));
+    const own = ownerOf(q);
+    if (!LF.isGround(pl)) out.block = 'Nobody lands on a station world.';
+    else if (own != null && own !== pid) out.block = `${v.players[own].short} holds ${pl.name}: only troopers can land there (an invasion).`;
+    else if (q.bugs == null) out.block = `${pl.name} is unscouted: land troopers first to find out what is there.`;
+    else if (q.bugs > 0 || q.hive > 0) out.block = `Miners dig only where there are no bugs: ${pl.name} has ${plural(q.bugs, 'bug', 'bugs')}${q.hive > 0 ? ' and a hive mother' : ''}. Land troopers to clear it first.`;
+    if (!s) { out.block = out.block || 'No station of yours is here.'; }
+    if (out.block) { out.text = out.block; return out; }
+    if (s.ships.min > 0) { out.ok = true; out.text = `${s.name} carries ${plural(s.ships.min, 'miner', 'miners')}: land ${Math.min(s.ships.min, out.want)} on ${pl.name}`; return out; }
+    // no miners aboard: the fixes, best first
+    const head = `${s.name} carries no miners`, acting = v.turn && v.turn.pid === pid && v.turn.sid === s.id && v.turn.step === 'act';
+    // 1. pick some up from another world of yours in this system, now
+    const here = ground(v, s.sys).filter(p => p.id !== plid && v.pl[p.id].holder === pid && v.pl[p.id].min > 0 && !v.pl[p.id].base)
+      .map(p => ({ p, ws: worldStatus(v, pid, p.id) })).sort((a, b) => a.ws.rate - b.ws.rate || (a.p.rich || 0) - (b.p.rich || 0));
+    // (miners that are digging are worth moving only when nothing better is on offer: that fix goes last, with its cost)
+    if (acting && here.length) { const h = here[0], n = Math.min(v.pl[h.p.id].min, out.want); (h.ws.rate === 0 ? out.fixes : (out.later = [])).push({ k: 'pickhere', rate: h.ws.rate, pl: h.p.id, n, adv: `${s.name} has no miners: pick ${n} up from ${h.p.name} and land ${n === 1 ? 'it' : 'them'} on ${pl.name}`, text: `Pick up ${plural(n, 'miner', 'miners')} from ${h.p.name} (this system${h.ws.rate === 0 ? ', not digging' : `, digging +${h.ws.rate} there`}), then land ${n === 1 ? 'it' : 'them'} here` }); }
+    // 2. buy here, at the Core or your base
+    const y = shipyard(v, pid, s), ym = y.ships.find(x => x.k === 'min');
+    if (y.open && !ym.err) out.fixes.push({ k: 'buy', n: Math.min(out.want, Math.floor(P.credits / LF.SHIPS.min.cost), cap - total, y.room), adv: `${s.name} has no miners: buy one here (${LF.SHIPS.min.cost} ₵) for ${pl.name}`, text: `Buy a miner here at ${y.where} (${LF.SHIPS.min.cost} ₵ each, you have ${P.credits} ₵)` });
+    // 3. another station of yours carries miners
+    const carriers = minerGroups(v, pid).filter(g => g.kind === 'station' && g.sid !== s.id).sort((a, b) => (a.turns == null ? 99 : a.turns) - (b.turns == null ? 99 : b.turns));
+    for (const c of carriers.slice(0, 2)) { const st2 = v.stations[c.sid], d = sysDist(v, st2.sys, pl.sys), reach = canReach(v, st2, pl.sys);
+      out.fixes.push({ k: 'station', sid: c.sid, n: c.n, adv: `${s.name} has no miners: ${c.name} has ${c.n} and moves ${whenText(c.turns)}${reach ? `, ${plural(d, 'lane', 'lanes')} from ${pl.name}` : ''}`, text: `${c.name} carries ${plural(c.n, 'miner', 'miners')} and moves ${whenText(c.turns)}: ${reach ? `it can jump to ${sysName(v, pl.sys)} on that turn` : st2.sys === pl.sys ? `it is in ${sysName(v, pl.sys)} now but must jump on first, then come back` : `${sysName(v, pl.sys)} is ${plural(d, 'jump', 'jumps')} from it`}` }); }
+    // 4. all ten are out: move some
+    if (out.full) { const idle = minerGroups(v, pid).filter(g => g.kind === 'world' && g.pl !== plid).sort((a, b) => (b.idle ? 1 : 0) - (a.idle ? 1 : 0))[0];
+      out.fixes.push({ k: 'full', pl: idle && idle.pl, adv: `All ${cap} miners are out: pick some up${idle ? ` from ${idle.name}` : ''} to move them to ${pl.name}`, text: `All ${cap} of your miners are out (${total}/${cap}): you can't buy more. Pick some up${idle ? ` from ${idle.name}${idle.idle ? ', where they aren\'t digging' : ''},` : ''} and bring them here` }); }
+    else if (!(y.open && !ym.err)) { const near = y.near || (y.open ? null : nearest(v, s.sys, yardSystems(v, pid)));
+      out.fixes.push({ k: 'yard', sys: near && near.sys, adv: `${s.name} has no miners for ${pl.name}: buy some at ${near ? sysName(v, near.sys) : 'the Core'} or a base`, text: y.open && ym.err ? `The shipyard here can't sell you one: ${ym.err}` : `Buy miners at ${near ? `${near.sys === 0 ? 'the Core' : sysName(v, near.sys)}, ${plural(near.d, 'jump', 'jumps')} away,` : 'the Core'} or at one of your bases (${LF.SHIPS.min.cost} ₵ each)` }); }
+    if (out.later) { out.fixes.push(...out.later); delete out.later; }
+    out.text = `${head}. ${out.fixes.length ? out.fixes[0].text : ''}`.trim();
+    return out;
   }
 
   // ---------- what to do next ----------
@@ -122,6 +179,10 @@
         if (q.bugs === 0 && !(q.hive > 0) && s.ships.min > 0 && (!mineW || q.min < LF.BASE.miners) && (p.site || (p.rich || 0) >= 2)) {
           const n = Math.min(s.ships.min, LF.BASE.miners - (mineW ? q.min : 0)), guard = !(mineW && q.trp > 0) && s.ships.trp > 0;
           add(70 + (p.rich || 0) * 2 + (p.site ? 3 : 0), 'land', `${p.name} is clear: land ${n} miner${n === 1 ? '' : 's'}${guard ? ' and a trooper company to guard them' : ''}`, { pl: p.id, tab: 'worlds' });
+        } else if (q.bugs === 0 && !(q.hive > 0) && !s.ships.min && !q.base && (mineW ? q.min < LF.BASE.miners : p.site) && (p.site || (p.rich || 0) >= 2)) {
+          // the world wants miners but this station has none: say so, and the best fix
+          const mp = minerPlan(v, pid, p.id, s), f = mp.fixes[0];
+          if (f) add(64 + (p.rich || 0) * 2 + (p.site ? 3 : 0) + (mineW ? 4 : 0), 'nominers', f.adv, Object.assign({ pl: f.k === 'pickhere' ? f.pl : p.id, fix: f.k, target: p.id }, f.k === 'buy' ? { tab: 'yard' } : f.k === 'station' ? { sid: f.sid } : f.k === 'pickhere' ? { n: f.n } : {}));
         } else if ((q.bugs > 0 || q.hive > 0) && s.ships.trp > 0 && !(q.hive > 0 && q.trp + s.ships.trp < 3)) {
           const need = Math.max(1, Math.ceil(q.bugs / 4));
           add(60 + (p.rich || 0) * 2 + (p.site ? 3 : 0) - Math.min(20, q.bugs), 'clear', `${p.name} has ${plural(q.bugs, 'bug', 'bugs')}${q.hive > 0 ? ' and a hive mother' : ''}: land ${Math.min(s.ships.trp, need)}+ trooper compan${need === 1 ? 'y' : 'ies'} to clear it`, { pl: p.id, tab: 'worlds' });
@@ -186,6 +247,6 @@
     { id: 'swarm', title: 'The Swarm, and winning', target: '#statSwarm', text: 'A card on a full world raises a <b>hive mother</b> 👑; a card on a hive is an <b>outbreak</b> that spreads. Fill the outbreak meter and the Reach falls. <b>The richest fleet</b> after the last round wins. Replay this tour from the ☰ menu.' }
   ];
 
-  const LFHelp = { worldStatus, baseChecklist, shipyard, advice, away, sysDist, yardSystems, sellSystems, TOUR, ownerOf };
+  const LFHelp = { minerPlan, minerGroups, turnsUntil, worldStatus, baseChecklist, shipyard, advice, away, sysDist, yardSystems, sellSystems, TOUR, ownerOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = LFHelp; else root.LFHelp = LFHelp;
 })(typeof window !== 'undefined' ? window : globalThis);

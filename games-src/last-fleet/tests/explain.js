@@ -110,7 +110,7 @@ const texts = c => c.items.map(i => i.text);
   st.pl[pl].bugs = 0; st.pl[pl].base.owner = 1; st.pl[pl].holder = 1; y = Help.shipyard(V(st), 0, V(st).stations[s.id]); ok(!y.open, "a rival's base sells you nothing");
   st.pl[pl].base.owner = 0; st.pl[pl].holder = 0; st.players[0].credits = 3; y = Help.shipyard(V(st), 0, V(st).stations[s.id]);
   ok(y.ships.find(x => x.k === 'gun').err === 'Needs 4 ₵ (you have 3)' && !y.ships.find(x => x.k === 'sct').err, 'not enough credits: says so, cheaper ships still sell');
-  st.players[0].credits = 50; s.ships.min += 10 - LF.crew(st, 0, 'min'); y = Help.shipyard(V(st), 0, V(st).stations[s.id]); ok(y.ships.find(x => x.k === 'min').err === 'You have 10 of 10 already', 'at the miners cap: says so');
+  st.players[0].credits = 50; s.ships.min += 10 - LF.crew(st, 0, 'min'); y = Help.shipyard(V(st), 0, V(st).stations[s.id]); ok(/^You have 10 of 10 already: pick some up/.test(y.ships.find(x => x.k === 'min').err), 'at the miners cap: says so');
   // the shipyard agrees with LF.check over real games
   let agree = 0, dis = 0; for (const seed of [5, 15]) { let g = G(3, seed, 'short'), k = 0; while (g.phase === 'play' && k++ < 1200) { const a = LF.actor(g); if (g.turn.step === 'act' && g.turn.sid != null) { const v = LF.view(g, a), yy = Help.shipyard(v, a, v.stations[g.turn.sid]); for (const x of yy.ships) { const e = LF.check(g, a, { t: 'buy', ship: x.k, n: 1 }); if (!x.err === !e) agree++; else dis++; } } g = LF.apply(g, a, Bots.botAction(g, a)); } }
   ok(dis === 0 && agree > 100, `the shipyard agrees with LF.check (${agree} checks, ${dis} disagree)`);
