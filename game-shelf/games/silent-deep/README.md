@@ -102,6 +102,15 @@ where a sub could be, rebuilt each turn from the fleet's view only (the south-ed
 buoy, pings, sightings, struck ships), plus an alarm that bombards a harbour or the city when something ripples next to
 it. The sub plans from its own view: noise against the buoys it knows, threat from pings and splashes, its objective.
 
+## The game explains itself
+A guided first-game tour on the real board (9 steps for the Nautilus, 7 for the fleet; it starts by itself in your first
+game on each side, waits for you to plot a course on "Try it now", and replays from ☰ or How to play), a **💡 line**
+under the board with the most useful next move and its numbers (tap it to look there; ✕ or ☰ turns it off), hover / tap
+/ long-press **cards** for every piece and square with **intents** for beasts and probes, **checklists** on every grey
+button, **resource beats** (a float on the board, a toast, the gauge ticks, the log keeps it; then "while you planned"),
+and **⚖ Compare** for the speeds and for each ship's actions. All of it comes from `help.js`, pure functions over one
+seat's view. DESIGN.md section 11 has the list.
+
 ## Hidden information and online
 - **Views**: `SD.alienView(st)` and `SD.subView(st, pid)` are all a screen or a bot ever gets (DESIGN.md, section 7).
 - **The room never holds the sub.** The **referee** (the first person playing a sub, or the host when the subs are bots)
@@ -121,7 +130,8 @@ it. The sub plans from its own view: noise against the buoys it knows, threat fr
 |---|---|
 | `engine.js` | Rules, the resolver, the views, monsters, bots (sub planner; fleet particle filter). Pure JS, node and browser. |
 | `render3d.js` | The sea in real 3D (WebGL 1, no libraries): diorama and hologram, models with vertex-shader animation (squid arms, the serpent, jellyfish, the screw, buoys bobbing, kelp swaying), effects, labels, the porthole, the replay. |
-| `ui.js`, `index.html` | Setup, planning controls, the curtain, the online referee, pause/save/continue, results, the reveal, How to play. |
+| `ui.js`, `index.html` | Setup, planning controls, the curtain, the online referee, pause/save/continue, results, the reveal, How to play, and the explain-itself screens (tour, 💡 line, cards, checklists, beats, Compare). |
+| `help.js` | The game explains itself: advice, intents, cards, checklists, flows, the away summary, Compare and the tours, as pure functions over one seat's view (node and browser). |
 | `sound.js` | Synthesized sounds: sonar ping, hull creak, the screw, alien hum and salvo, explosions, squid clicks, serpent groan. |
 | `net.js`, `lobby.js`, `save.js`, `config.js` | The shared Game Shelf kit (prefix `sd`). |
 | `DESIGN.md` | Rules, numbers, objectives, monsters, the information model. |
@@ -142,4 +152,13 @@ it. The sub plans from its own view: noise against the buoys it knows, threat fr
   rejoin from Continue, Resume; play to the end; both screens verify the sealed game; then Two Subs co-op across two
   tabs with the second sub encrypted), `shots.js` (staged scenes into `tests/shots/`; `--all` adds the landscape phone, `--prefix=review-after-` names the
   files), `cover.js` (cover.jpg).
+- `node tests/explain.js`: the 💡 line in staged states for both sides; advice reads only the seat's view (hidden things
+  changed in real games; every view deep-frozen); every checklist agrees with `SD.checkOrders` over 56 real bot games
+  (about 35,000 checks); the flow beats' numbers, and over real games their totals end on the view's counters; intents
+  that come true (a squid bites if you stay); the ping recharge matches the engine; the tours.
+- `ux.js` (desktop and phone; serves the folder itself on a free port): the tour starts by itself, highlights each target
+  without covering it, Back, "Try it now" waits for a real tap, Done, replays from ☰ and How to play, Skip ends it for
+  good; the 💡 line flies to the squid and opens its card with its intent, ✕ and ☰ toggle it; a long press looks without
+  acting; a grey Flank shows its checklist; ⚖ Compare; a battery beat (toast, float, the gauge ticks 4 → 5, the log);
+  "while you planned"; the fleet's tour, a grey Ping, Compare and a probe beat (the stores tick 6 → 5); 44 px targets.
 - For tests: `window.SD_TEST_SPEED` scales every beat; `window.__sd` is the UI state, `window.__sdTest` has `playBot()`.

@@ -4,11 +4,13 @@
   'use strict';
   const $ = s => document.querySelector(s), el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SD = window.SD, Net = window.GameNet, Saves = window.GameSave, Snd = window.SDSound, GAME_ID = 'silent-deep';
+  const SD = window.SD, Help = window.SDHelp, Net = window.GameNet, Saves = window.GameSave, Snd = window.SDSound, GAME_ID = 'silent-deep';
   const adapter = Net.detect(), ME = Net.clientId(adapter.kind === 'local');
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full */ } } };
   const fastBots = () => !!store.get('sd:fast', false);
-  const S = { mode: null, game: null, setup: null, viewer: null, view: null, plan: null, planKey: null, tool: 'course', sel: null, paused: false, overShown: false, reported: false, seen: {}, room: null, doc: null, acting: false, lastKey: null, remoteViews: {}, pendingA: {}, refBusy: false, verify: null };
+  const S = { mode: null, game: null, setup: null, viewer: null, view: null, plan: null, planKey: null, tool: 'course', sel: null, paused: false, overShown: false, reported: false, seen: {}, room: null, doc: null, acting: false, lastKey: null, remoteViews: {}, pendingA: {}, refBusy: false, verify: null,
+    // the game explains itself: the tour, the info card, the turn's gains and losses, the checklist on screen
+    tour: null, tourAsked: null, cardPinned: false, lpSwallow: false, prevView: {}, pendFlows: null, flowHold: null, flowLog: [], flowDone: [], flowsBusy: false, chkShow: null, awayLines: null };
   window.__sd = S;
   const profile = store.get('arcade:profile', {}) || {};
   $('#myName').value = profile.name || '';
@@ -66,12 +68,12 @@
     if (!setup.players.some(p => !p.bot)) return toast('At least one person has to play.');
     S.mode = 'local'; S.room = null; S.doc = null; S.setup = setup; S.overShown = false; S.reported = false; S.seen = {}; S.viewer = null; S.plan = null; S.lastKey = null; S.verify = null;
     S.game = SD.newGame({ players: setup.players, mode: setup.mode, obj: setup.obj });
-    showGame(); saveLocal(); advance();
+    resetHelp(); showGame(); saveLocal(); advance();
   }
   function resumeLocal(p) {
     if (!p || !p.game) return;
     S.mode = 'local'; S.room = null; S.doc = null; S.setup = p.setup; S.game = p.game; S.seen = p.seen || {}; S.overShown = false; S.reported = false; S.viewer = null; S.plan = null; S.lastKey = null;
-    showGame(); advance(true);
+    resetHelp(); showGame(); advance(true);
   }
   function saveLocal() {
     const g = S.game; if (!g || S.mode !== 'local') return;
@@ -106,7 +108,7 @@
   }
   function showFor(pid) {
     const g = st(); S.viewer = pid; const key = viewKey(pid); S.lastKey = key;
-    const v = SD.viewFor(g, pid); S.view = v;
+    const v = SD.viewFor(g, pid); S.view = v; noteView(key, v);
     const lastT = v.last ? v.last.turn : 0, replay = (S.seen[key] || 0) < lastT;
     if (!S.plan || S.planKey !== key + ':' + v.turn) newPlan(v, key);
     document.body.classList.toggle('alien', v.side === 'alien');
@@ -142,10 +144,15 @@
   const canPlan = () => { const v = S.view; if (!v || v.phase !== 'plan' || isPaused() || $('#overlayRoot').querySelector('.curtain')) return false; if (R && R.busy()) return false; if (!isMinePid(S.viewer)) return false; if (S.mode === 'online') return !myOrdersIn(); return SD.waitingFor(st()).includes(S.viewer); };
   function rangeOf(v) { const me = v.me, p = S.plan; return SD.subRange(me, p.drive, p.depth); }
   // a point inside the reach, along the line from a to b
-  function clampTo(a, b, len) { const d = SD.dist(a, b); if (d <= len) return { x: Math.round(b.x), y: Math.round(b.y) }; const k = len / d; return { x: Math.round(a.x + (b.x - a.x) * k), y: Math.round(a.y + (b.y - a.y) * k) }; }
+  // (rounding to whole numbers never carries the point past the reach: the rules would refuse it as too far)
+  function clampTo(a, b, len) { return Help.reachPt(a, b, len); }
   const clampMap = p => ({ x: Math.max(1, Math.min(88, p.x)), y: Math.max(1, Math.min(88, p.y)) });
   function onTap(h) {
+    if (S.lpSwallow) { S.lpSwallow = false; return; } // a long press only looks
+    // tapping a piece shows its card (and still does what a tap does); tapping open water closes it
+    if (h && PIECES.includes(h.kind) && S.view) showCard(h, h.sx, h.sy, true); else hideCard();
     if (!h || !canPlan()) { if (S.view && S.view.phase === 'plan' && R && R.busy()) R.skip(false); return; }
+    S.chkShow = null;
     const v = S.view, p = S.plan;
     if (v.side === 'sub') {
       const me = v.me;
@@ -153,11 +160,12 @@
       if (S.tool === 'cut') {
         if (h.kind !== 'buoy') return toast('Tap a buoy to cut its cable.');
         const b = me.buoys.find(q => q.id === h.id && q.alive); if (!b) return;
-        p.depth = 'shallow'; if (p.drive === 'stop') p.drive = 'cruise';
-        const range = rangeOf(v), aim = { x: b.x + (me.x > b.x ? 3 : -3), y: b.y + (me.y > b.y ? 2 : -2) }, e = clampTo(me, aim, range);
-        if (SD.dist(e, b) > SD.CUT_R) return toast('That buoy is out of reach this turn.');
+        // the same aim the checklist uses (help.js), so the two never disagree
+        const cp = Help.cutPlan(v, p.drive, b.id), e = cp.legs[0];
+        if (SD.dist(e, b) > SD.CUT_R) return toast(`Buoy ${b.name} is out of reach this turn (${Math.round(SD.dist(me, b))} away; ${cp.drive === 'flank' ? 'Flank' : cp.drive === 'silent' ? 'Silent' : 'Cruise'} shallow reaches ${cp.range}).`);
         if (!SD.lineClear(v, me, e, false)) return toast('Rocks in the way.');
-        p.legs = [e]; p.act = { k: 'cut', buoy: b.id }; S.tool = 'course'; Snd.sel(); return refresh();
+        p.depth = 'shallow'; p.drive = cp.drive;
+        p.legs = [e]; p.act = { k: 'cut', buoy: b.id }; S.tool = 'course'; Snd.sel(); refresh(); return tourAct();
       }
       if (h.kind === 'me') { p.legs = []; Snd.sel(); return refresh(); }
       if (!h.pt) return;
@@ -169,7 +177,7 @@
       if (p.legs.length >= 1 && SD.dist(tp, p.legs[0]) > 2.5 && SD.dist(tp, me) > 2.5 && range - used >= 4) legs = [p.legs[0], clampTo(p.legs[0], tp, range - used)];
       else legs = [clampTo(me, tp, range)];
       let a = me; for (const q of legs) { if (!SD.lineClear(v, a, q, false)) { toast('Rocks in the way.'); Snd.bad(); return; } a = q; }
-      p.legs = legs; Snd.sel(); return refresh();
+      p.legs = legs; Snd.sel(); closeAway(); refresh(); return tourAct();
     }
     // the fleet
     if (h.kind === 'ship') { const s = v.ships.find(x => x.id === h.id); if (s && s.owner === S.viewer && s.alive) { S.sel = s.id; S.tool = 'move'; Snd.sel(); return refresh(); } }
@@ -185,7 +193,7 @@
     const sp = s.kind === 'spire' ? 8 : 20, e = clampTo(s, clampMap(h.pt), sp);
     if (!SD.lineClear(v, s, e, true)) { toast('Rocks or a harbour\'s cliffs in the way.'); Snd.bad(); return; }
     q.to = e; if (q.act && q.act.k === 'charge' && q.act.sq) { const c = SD.parseSq(q.act.sq); if (SD.dist(e, SD.sqCentre(c.c, c.r)) > SD.CHARGE_R) q.act.sq = null; }
-    Snd.sel(); refresh();
+    Snd.sel(); closeAway(); refresh(); tourAct();
   }
   // what the renderer draws for the plan
   function uiState() {
@@ -201,6 +209,8 @@
       // which known buoys would hear this course (a guess from what the sub knows)
       const lvl = SD.rippleLevel(v, me, p.drive, p.depth, p.legs, p.act);
       if (lvl > 0) { const pts = [me].concat(p.legs), mid = pts.length > 1 ? { x: (pts[0].x + pts[pts.length - 1].x) / 2, y: (pts[0].y + pts[pts.length - 1].y) / 2 } : me; for (const b of me.buoys) if (b.alive && SD.dist(b, mid) <= SD.HEAR[lvl]) out.hear.push({ x: b.x, y: b.y, r: 4 }); }
+      // intents: a hunting beast's bite reaches 7 from where it ends (it swims toward where you are now)
+      const I = Help.subIntents(v); for (const c of v.contacts) if (c.what === 'mon' && I.mons[c.id] && /^Hunts you/.test(I.mons[c.id][0])) out.range.push({ x: me.x, gy: me.y, r: 7, y: me.depth === 'shallow' ? -0.36 : -0.92, col: '#ff6a5a' });
       return { plan: out, selShip: null };
     }
     for (const id in p.ships) {
@@ -211,6 +221,8 @@
       if (q.act && q.act.k === 'ping') out.range.push({ x: q.to.x, gy: q.to.y, r: SD.PING_R.shallow, y: 0.02, col: '#ff4f9a' });
       if (sel && q.act && q.act.k === 'charge') out.range.push({ x: q.to.x, gy: q.to.y, r: SD.CHARGE_R, y: 0.02, col: '#ffb04a' });
     }
+    // intents: each probe follows the nearest ripple it hears within 20
+    for (const pr of v.probes || []) out.range.push({ x: pr.x, gy: pr.y, r: 20, y: 0.02, col: '#ff6ad8' });
     return { plan: out, selShip: S.sel };
   }
   function targetPos(v, a) { if (a.what === 'ship') return v.ships.find(s => s.id === a.id); if (a.what === 'mon' || a.what === 'probe') return v.contacts.find(c => c.what === a.what && c.id === a.id); if (a.what === 'sub') return v.contacts.find(c => c.what === 'sub' && c.id === a.id); return null; }
@@ -221,6 +233,7 @@
     const v = S.view;
     renderHUD(v); renderDock(v); renderLog(v); capText();
     if (R) R.setView(v, uiState());
+    renderCoach(); maybeTour(); tourHi(); if (S.pendFlows && !(R && R.busy())) playFlows();
   }
   function renderHUD(v) {
     $('#turnBox').innerHTML = v.phase === 'over' ? 'Game over<small>' + esc(v.opts.mode === 'hunt' ? 'The Hunt' : 'Two Subs') + '</small>' : `Turn ${v.turn}<small>of ${v.opts.turns}</small>`;
@@ -238,59 +251,74 @@
   }
   const bar = (n, max, on, off) => on.repeat(Math.max(0, n)) + off.repeat(Math.max(0, max - n));
   function subDock(d, v, can) {
-    const me = v.me, p = S.plan || {};
+    const me = v.me, p = S.plan || {}, H = S.flowHold || {};
+    const hold = (k, x) => (H[k] != null ? H[k] : x);
     const card = me.card || p.card;
     const cardTxt = card ? SD.cardName(v, card) : 'Not chosen yet';
-    const prog = card && SD.CARDS[card] ? (SD.CARDS[card].kind === 'harbour' ? `Docked ${me.dock} of 2 turns` : SD.CARDS[card].kind === 'city' ? `Explored ${me.explore} of 2 turns` : `${me.score} of 8 points`) : '';
+    const prog = card && SD.CARDS[card] ? (SD.CARDS[card].kind === 'harbour' ? `Docked ${hold('dock', me.dock)} of 2 turns` : SD.CARDS[card].kind === 'city' ? `Explored ${hold('explore', me.explore)} of 2 turns` : `${hold('score', me.score)} of 8 points`) : '';
+    const goalLine = card && me.card ? (Help.subStatus(v).find(s => s.k === 'goal') || {}).text : '';
     const lvl = can ? SD.rippleLevel(v, me, p.drive, p.depth, p.legs || [], p.act) : null;
-    const opts = (name, items, cur, fn) => `<span class="lbl">${name}</span><div class="opts">${items.map(([k, t, dis, sm]) => `<button class="opt" data-${fn}="${k}" aria-pressed="${cur === k}" ${dis || !can ? 'disabled' : ''}>${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('')}</div>`;
+    // a button that can't be used now stays tappable: it explains itself (its checklist) instead of doing nothing
+    const opts = (name, items, cur, fn, extra) => `${extra ? `<div class="lblRow"><span class="lbl">${name}</span>${extra}</div>` : `<span class="lbl">${name}</span>`}<div class="opts">${items.map(([k, t, dis, sm, why]) => `<button class="opt" data-${fn}="${k}" aria-pressed="${cur === k}" ${!can ? 'disabled' : dis ? `aria-disabled="true" data-why="${why || k}"` : ''}${fn === 'act' && k === 'decoy' ? ' data-g="decoys"' : ''}>${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('')}</div>`;
     let ctl = '';
     if (me.alive && v.phase === 'plan') {
-      const ram = p.act && p.act.k === 'ram';
-      ctl += opts('Speed', [['stop', 'Stop', ram, '+1⚡'], ['silent', 'Silent', ram || me.charge < 1, '8 · −1⚡'], ['cruise', 'Cruise', ram, '15'], ['flank', 'Flank', p.depth === 'deep' && !ram, '22']], p.drive, 'drive');
-      ctl += opts('Depth', [['shallow', 'Shallow', ram && p.act.what === 'ship'], ['deep', 'Deep', ram && p.act.what === 'ship']], p.depth, 'depth');
+      const ram = p.act && p.act.k === 'ram', ramShip = ram && p.act.what === 'ship';
+      const ok = k => Help.subChecklist(v, k, p).ok;
+      ctl += opts('Speed', [['stop', 'Stop', ram, '+1⚡', 'ramlock'], ['silent', 'Silent', ram || !ok('silent'), '8 · −1⚡', ram ? 'ramlock' : 'silent'], ['cruise', 'Cruise', ram, '15', 'ramlock'], ['flank', 'Flank', p.depth === 'deep' && !ram, '22', 'flank']], p.drive, 'drive', '<button class="cmpBtn" id="cmpBtn" aria-label="Compare the speeds side by side">⚖ Compare</button>');
+      ctl += opts('Depth', [['shallow', 'Shallow', ramShip, '', 'ramlock'], ['deep', 'Deep', ramShip, '', 'ramlock']], p.depth, 'depth');
       const ak = p.act ? p.act.k : 'none';
-      ctl += opts('Action', [['none', 'None'], ['ram', 'Ram'], ['cut', 'Cut cable'], ['flare', 'Flare', me.charge < 1, '1⚡'], ['shock', 'Shock', me.charge < 2, '2⚡'], ['decoy', 'Decoy', me.decoys < 1, `×${me.decoys}`]], S.tool === 'ram' ? 'ram' : S.tool === 'cut' ? 'cut' : ak, 'act');
+      ctl += opts('Action', [['none', 'None'], ['ram', 'Ram', !ram && !ok('ram'), '', 'ram'], ['cut', 'Cut cable', !(p.act && p.act.k === 'cut') && !ok('cut'), '', 'cut'], ['flare', 'Flare', !ok('flare'), '1⚡', 'flare'], ['shock', 'Shock', !ok('shock'), '2⚡', 'shock'], ['decoy', 'Decoy', !ok('decoy'), `×${hold('decoys', me.decoys)}`, 'decoy']], S.tool === 'ram' ? 'ram' : S.tool === 'cut' ? 'cut' : ak, 'act');
       if (p.act && p.act.k === 'decoy') ctl += `<span class="lbl">Decoy swims</span><div class="opts">${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((n, i) => `<button class="opt" data-dir="${i}" aria-pressed="${p.act.dir === i}" ${can ? '' : 'disabled'}>${n}</button>`).join('')}</div>`;
+      if (S.chkShow) ctl += `<div class="chk" data-k="${esc(S.chkShow.key)}"><b>${esc(S.chkShow.title)}</b>${S.chkShow.chk.items.map(i => `<span>${esc(i.text)}</span>`).join('')}</div>`;
     }
     const hint = !me.alive ? 'The Nautilus is lost.' : v.phase === 'over' ? 'The game is over.' : !can ? (myOrdersIn() ? 'Orders sealed. Waiting for the others…' : R && R.busy() ? 'Listening… (tap or Skip to hurry)' : 'Waiting…') : S.tool === 'ram' ? 'Tap the ship, monster or probe to ram. The Nautilus charges at flank speed to where it ends up.' : S.tool === 'cut' ? 'Tap a buoy within reach to cut its cable.' : p.drive === 'stop' ? 'All stop: silent, and the batteries recharge.' : (p.legs || []).length ? `Course plotted (${Math.round(SD.pathLen(me, p.legs))} of ${rangeOf(v)}). Tap again past the end for a second leg.` : `Tap the sea to plot a course (up to ${rangeOf(v)}).`;
+    const rc = can ? Help.readyChecklist(v, S.viewer, orders()) : null;
     d.innerHTML = `<div class="gauges"><canvas id="scope" width="300" height="300" aria-label="Sonar scope"></canvas><div class="gcol">
-      <div class="gauge"><b>Hull</b><span style="color:#ff8a7a">${bar(me.hull, 3, '♥', '♡')}</span></div>
-      <div class="gauge"><b>Battery</b><span style="color:#ffe08a">${bar(me.charge, 6, '▮', '▯')}</span></div>
+      <div class="gauge" data-g="hull"><b>Hull</b><span style="color:#ff8a7a">${bar(hold('hull', me.hull), v.opts.mode === 'hunt' ? 3 : 2, '♥', '♡')}</span></div>
+      <div class="gauge" data-g="battery"><b>Battery</b><span style="color:#ffe08a">${bar(hold('charge', me.charge), 6, '▮', '▯')}</span></div>
       <div class="gauge"><b>Depth · wake</b><span>${me.depth === 'deep' ? 'Deep' : 'Shallow'}${lvl != null ? ` · ${['none', 'faint', 'moderate', 'strong'][lvl]}` : ''}</span></div></div></div>
-      <div class="card"><b>${esc(card ? 'Secret objective' : 'Objective')}</b><small>${esc(cardTxt)}${prog ? ' · ' + esc(prog) : ''}</small></div>
-      <div id="hint">${esc(hint)}${can && lvl ? `<small>${lvl >= 3 ? 'A strong wake: buoys hear it from 19 away.' : lvl === 2 ? 'A moderate wake: buoys within 13 will hear it.' : 'A faint wake: only buoys within 7 hear it.'}</small>` : ''}</div>
+      <div class="card" data-g="goal"><b>${esc(card ? 'Secret objective' : 'Objective')}</b><small>${esc(cardTxt)}${prog ? ' · ' + esc(prog) : ''}${goalLine && !/docked|explored/.test(goalLine) ? `<br>${esc(goalLine.split(': ').slice(1).join(': '))}` : ''}</small></div>
+      <div id="hint">${esc(hint)}${can && S.tool === 'course' && p.drive ? `<small>${esc(Help.wakeText(v, p))}</small>` : ''}</div>
       <div class="ctl">${ctl}</div>
-      ${me.alive && v.phase === 'plan' ? `<button class="btn go" id="readyBtn" ${can ? '' : 'disabled'}>Orders ready</button>` : ''}`;
-    d.querySelectorAll('[data-drive]').forEach(b => b.onclick = () => { const p2 = S.plan; p2.drive = b.dataset.drive; if (p2.drive === 'stop') p2.legs = []; if (p2.act && p2.act.k === 'ram') p2.act = null; fixLegs(v); Snd.sel(); refresh(); });
-    d.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { const p2 = S.plan; p2.depth = b.dataset.depth; if (p2.depth === 'deep' && p2.drive === 'flank') p2.drive = 'cruise'; fixLegs(v); Snd.sel(); refresh(); });
-    d.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { const p2 = S.plan, k = b.dataset.act; S.tool = 'course'; if (k === 'none') p2.act = null; else if (k === 'ram') { S.tool = 'ram'; toast('Tap what to ram.'); } else if (k === 'cut') { S.tool = 'cut'; toast('Tap a buoy.'); } else if (k === 'decoy') p2.act = { k: 'decoy', dir: 0 }; else p2.act = { k }; Snd.sel(); refresh(); });
+      ${me.alive && v.phase === 'plan' ? `<button class="btn go" id="readyBtn" ${can ? (rc && !rc.ok ? 'aria-disabled="true"' : '') : 'disabled'}>Orders ready</button>` : ''}`;
+    const blocked = b => { if (b.getAttribute('aria-disabled') !== 'true') return false; explainBlocked(b.dataset.why, b.textContent.replace(/[+−\d·⚡×]/g, '').trim()); return true; };
+    d.querySelectorAll('[data-drive]').forEach(b => b.onclick = () => { if (blocked(b)) return; const p2 = S.plan; p2.drive = b.dataset.drive; if (p2.drive === 'stop') p2.legs = []; if (p2.act && p2.act.k === 'ram') p2.act = null; S.chkShow = null; fixLegs(v); Snd.sel(); refresh(); });
+    d.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { if (blocked(b)) return; const p2 = S.plan; p2.depth = b.dataset.depth; if (p2.depth === 'deep' && p2.drive === 'flank') p2.drive = 'cruise'; S.chkShow = null; fixLegs(v); Snd.sel(); refresh(); });
+    d.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { if (blocked(b)) return; const p2 = S.plan, k = b.dataset.act; S.tool = 'course'; S.chkShow = null; if (k === 'none') p2.act = null; else if (k === 'ram') { S.tool = 'ram'; toast('Tap what to ram.'); } else if (k === 'cut') { S.tool = 'cut'; toast('Tap a buoy.'); } else if (k === 'decoy') p2.act = { k: 'decoy', dir: 0 }; else p2.act = { k }; Snd.sel(); refresh(); });
     d.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { S.plan.act.dir = +b.dataset.dir; refresh(); });
-    const rb = $('#readyBtn'); if (rb) rb.onclick = commit;
+    const cb = $('#cmpBtn'); if (cb) cb.onclick = () => compareSheet();
+    const rb = $('#readyBtn'); if (rb) rb.onclick = () => { const c = Help.readyChecklist(v, S.viewer, orders()); if (!c.ok) { showChk('ready', 'Not ready yet', c); if (c.missing.includes('card')) pickCard(); return; } commit(); };
     drawScope(v);
   }
   function fixLegs(v) { const p = S.plan, me = v.me, range = rangeOf(v); if (!p.legs.length) return; const a = clampTo(me, p.legs[0], range); const legs = [a]; if (p.legs[1]) { const left = range - SD.dist(me, a); if (left >= 2) legs.push(clampTo(a, p.legs[1], left)); } p.legs = legs; }
   function alienDock(d, v, can) {
-    const p = S.plan || { ships: {} }, mine = v.ships.filter(s => s.alive && s.owner === S.viewer), others = v.ships.filter(s => s.alive && s.owner !== S.viewer);
+    const p = S.plan || { ships: {} }, mine = v.ships.filter(s => s.alive && s.owner === S.viewer), others = v.ships.filter(s => s.alive && s.owner !== S.viewer), H = S.flowHold || {};
+    const hull = s => (H['ship' + s.id] != null ? H['ship' + s.id] : s.hull);
     const actName = a => !a ? 'no action' : a.k === 'salvo' ? `salvo ${a.sq || '?'}` : a.k === 'charge' ? `deep charge ${a.sq || '?'}` : a.k === 'ping' ? 'ping' : a.k === 'probe' ? 'drop a probe' : a.k === 'tow' ? 'tow a buoy' : a.k === 'lay' ? 'lay a buoy' : 'shield dome';
-    let html = `<span class="lbl" style="margin-top:0">Your ships</span><div class="ships">${mine.map(s => { const q = p.ships[s.id] || {}; const moved = q.to && (q.to.x !== s.x || q.to.y !== s.y); return `<button class="shipc" data-ship="${s.id}" aria-pressed="${S.sel === s.id}"><b>${esc(s.name)} ${bar(s.hull, s.max, '▮', '▯')}</b><small>${moved ? 'moves · ' : ''}${esc(actName(q.act))}</small></button>`; }).join('')}${others.map(s => `<div class="shipc theirs"><b>${esc(s.name)} ${bar(s.hull, s.max, '▮', '▯')}</b><small>${esc((v.players[s.owner] || {}).name || '')}'s</small></div>`).join('')}</div>`;
+    const stores = `🛰 ${H.probes != null ? H.probes : v.probeStock} probes · ${H.spare != null ? H.spare : v.spareBuoys} spare buoys · ${H.buoys != null ? H.buoys : v.buoys.filter(b => b.alive).length} buoys listening`;
+    let html = `<span class="lbl" style="margin-top:0">Your ships</span><div class="ships">${mine.map(s => { const q = p.ships[s.id] || {}; const moved = q.to && (q.to.x !== s.x || q.to.y !== s.y); return `<button class="shipc" data-ship="${s.id}" data-g="ship${s.id}" aria-pressed="${S.sel === s.id}"><b>${esc(s.name)} ${bar(hull(s), s.max, '▮', '▯')}</b><small>${moved ? 'moves · ' : ''}${esc(actName(q.act))}</small></button>`; }).join('')}${others.map(s => `<div class="shipc theirs" data-g="ship${s.id}"><b>${esc(s.name)} ${bar(hull(s), s.max, '▮', '▯')}</b><small>${esc((v.players[s.owner] || {}).name || '')}'s</small></div>`).join('')}</div><div class="stores" data-g="stores">${esc(stores)}</div>`;
     const s = v.ships.find(x => x.id === S.sel);
     if (s && can) {
-      const q = p.ships[s.id] || {}, a = q.act, hunter = s.kind === 'hunter';
-      const items = [['none', 'Hold fire'], ['salvo', 'Salvo']].concat(hunter ? [['charge', 'Deep charge'], ['ping', 'Ping', s.pingAt > v.turn, s.pingAt > v.turn ? `in ${s.pingAt - v.turn}` : ''], ['tow', 'Tow buoy']] : [['shield', 'Shield'], ['lay', 'Lay buoy', v.spareBuoys < 1, `×${v.spareBuoys}`]]).concat([['probe', 'Probe', v.probeStock < 1, `×${v.probeStock}`]]);
-      html += `<span class="lbl">${esc(s.name)}: one action</span><div class="opts">${items.map(([k, t, dis, sm]) => `<button class="opt" data-act="${k}" aria-pressed="${(a ? a.k : 'none') === k}" ${dis ? 'disabled' : ''}>${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('')}</div>`;
+      const q = p.ships[s.id] || {}, a = q.act, hunter = s.kind === 'hunter', o = orders();
+      const no = k => !Help.fleetChecklist(v, S.viewer, s.id, k, o).ok;
+      const items = [['none', 'Hold fire'], ['salvo', 'Salvo']].concat(hunter ? [['charge', 'Deep charge'], ['ping', 'Ping', no('ping'), s.pingAt > v.turn ? `in ${s.pingAt - v.turn}` : ''], ['tow', 'Tow buoy', no('tow')]] : [['shield', 'Shield'], ['lay', 'Lay buoy', !(a && a.k === 'lay') && no('lay'), `×${v.spareBuoys}`]]).concat([['probe', 'Probe', !(a && a.k === 'probe') && no('probe'), `×${v.probeStock}`]]);
+      html += `<div class="lblRow"><span class="lbl">${esc(s.name)}: one action</span><button class="cmpBtn" id="cmpBtn" aria-label="Compare this ship's actions side by side">⚖ Compare</button></div><div class="opts">${items.map(([k, t, dis, sm]) => `<button class="opt" data-act="${k}" aria-pressed="${(a ? a.k : 'none') === k}" ${dis ? `aria-disabled="true" data-why="${k}"` : ''}>${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('')}</div>`;
+      if (S.chkShow) html += `<div class="chk" data-k="${esc(S.chkShow.key)}"><b>${esc(S.chkShow.title)}</b>${S.chkShow.chk.items.map(i => `<span>${esc(i.text)}</span>`).join('')}</div>`;
     }
     const hint = v.phase === 'over' ? 'The game is over.' : !mine.length ? 'You have no ships left.' : !can ? (myOrdersIn() ? (S.mode === 'online' && S.pendingA[S.viewer] ? 'Orders ready. Waiting for the submarine to seal its orders…' : 'Orders in. Waiting for the others…') : R && R.busy() ? 'Receiving… (tap or Skip to hurry)' : 'Waiting…') : S.tool === 'target' ? 'Tap a square on the grid to aim.' : S.tool === 'tow' ? 'Tap a buoy within 10 of this hunter.' : s ? `Tap the sea to move ${s.name} (up to ${s.kind === 'spire' ? 8 : 20}), or pick its action.` : 'Pick a ship.';
     html += `<div id="hint">${esc(hint)}</div>`;
-    if (mine.length && v.phase === 'plan') html += `<button class="btn go" id="readyBtn" ${can ? '' : 'disabled'}>Orders ready</button>`;
+    const rc = can && mine.length ? Help.readyChecklist(v, S.viewer, orders()) : null;
+    if (mine.length && v.phase === 'plan') html += `<button class="btn go" id="readyBtn" ${can ? (rc && !rc.ok ? 'aria-disabled="true"' : '') : 'disabled'}>Orders ready</button>`;
     d.innerHTML = html;
-    d.querySelectorAll('[data-ship]').forEach(b => b.onclick = () => { S.sel = +b.dataset.ship; S.tool = 'move'; Snd.sel(); refresh(); });
+    d.querySelectorAll('[data-ship]').forEach(b => b.onclick = () => { S.sel = +b.dataset.ship; S.tool = 'move'; S.chkShow = null; Snd.sel(); refresh(); });
     d.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-      const s2 = v.ships.find(x => x.id === S.sel); if (!s2) return; const q = S.plan.ships[s2.id], k = b.dataset.act; S.tool = 'move';
+      if (b.getAttribute('aria-disabled') === 'true') { explainBlocked(b.dataset.why, b.textContent.replace(/[\d×]|in \d+/g, '').trim()); return; }
+      const s2 = v.ships.find(x => x.id === S.sel); if (!s2) return; const q = S.plan.ships[s2.id], k = b.dataset.act; S.tool = 'move'; S.chkShow = null;
       if (k === 'none') q.act = null; else if (k === 'salvo' || k === 'charge') { q.act = { k, sq: q.act && q.act.sq && (q.act.k === k) ? q.act.sq : null }; S.tool = 'target'; } else if (k === 'tow') { q.act = null; S.tool = 'tow'; } else q.act = { k };
-      Snd.sel(); refresh();
+      Snd.sel(); refresh(); tourAct();
     });
-    const rb = $('#readyBtn'); if (rb) rb.onclick = () => { const o = orders(); for (const id in o.ships) if (o.ships[id].act && (o.ships[id].act.k === 'salvo' || o.ships[id].act.k === 'charge') && !o.ships[id].act.sq) { toast('Pick a square for every salvo.'); return; } commit(); };
+    const cb = $('#cmpBtn'); if (cb) cb.onclick = () => compareSheet();
+    const rb = $('#readyBtn'); if (rb) rb.onclick = () => { const c = Help.readyChecklist(v, S.viewer, orders()); if (!c.ok) { showChk('ready', 'Not ready yet', c); return; } commit(); };
   }
   function renderLog(v) {
     const L = $('#sideLog'), h = v.last;
@@ -310,6 +338,8 @@
       for (const s of h.seen) if (s.what === 'mon') ev.push(`In the lamps: a ${s.kind === 'squid' ? 'giant squid' : s.kind === 'serpent' ? 'sea serpent' : 'jellyfish swarm'}.`);
       L.innerHTML = `<h3>Turn ${h.turn}: the log</h3>${ev.length ? ev.map(e => `<p>${e.startsWith('<') ? e : esc(e)}</p>`).join('') : '<p>Nothing heard. The deep keeps its secrets.</p>'}`;
     }
+    // the log keeps every gain and loss of the turn (they also pop up on the board as they happen)
+    if (S.flowDone.length) L.insertAdjacentHTML('beforeend', `<h3>Gains and losses</h3>${S.flowDone.map(t => `<p class="flow">${esc(t)}</p>`).join('')}`);
   }
   function capText() {
     const v = S.view; if (!v) return; let t;
@@ -351,7 +381,8 @@
         sound: k => Snd.play(k),
         headline: (txt, col, sub) => banner(txt, col, sub),
         seq: o => { S.capBeat = o ? ({ turn: 'A new turn plays out…', pick: 'Watch: who acts…', aim: 'Watch: where it goes…', move: 'Moving…', ping: 'A ping!', salvo: 'A salvo!', readings: 'The buoys report…', struck: 'Struck from below!', ram: 'The ram!', hit: 'Hit!', splash: 'Explosions in the water…', shadow: 'Caught in the lamps!' }[o.stage] || 'Watching…') : null; capText(); },
-        idle: () => { capText(); renderDock(S.view); if (R) R.setView(S.view, uiState()); },
+        idle: () => { capText(); renderDock(S.view); if (R) R.setView(S.view, uiState()); renderCoach(); if (S.pendFlows) playFlows(); maybeTour(); },
+        hover: (h, sx, sy) => onHover(h, sx, sy),
         safe: () => ({ l: 0, t: 0, r: 0, b: 0 })
       });
       if (!R) { toast('This device has no WebGL, so the 3D sea can\'t be drawn.'); }
@@ -361,6 +392,7 @@
       $('#camPort').onclick = () => { if (!R) return; const on = R.porthole(); $('#camPort').setAttribute('aria-pressed', on ? 'true' : 'false'); Snd.creak(); };
       $('#skipBtn').onclick = () => R && R.skip(true);
       $('#pauseBtn').onclick = pause; $('#menuBtn').onclick = menu;
+      longPress();
     }
   }
   function showTitle() { closeOverlay(); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); document.body.classList.remove('alien'); if (R) R.setView(null); S.view = null; if (Saves_cont) Saves_cont.render(); }
@@ -376,7 +408,7 @@
   function curtain(pid) {
     const p = st().players[pid];
     const o = overlay(`<div class="sheet"><h2>Pass to ${esc(p.name)}</h2><p>${p.side === 'sub' ? 'The Nautilus\'s captain only. Everyone on the fleet, look away!' : 'The fleet\'s commanders only. Captain, look away!'}</p><div class="ends" style="justify-content:center"><button class="btn go" id="curGo">I'm ${esc(p.name)}</button></div></div>`, true);
-    o.classList.add('curtain'); document.body.classList.toggle('alien', p.side === 'alien');
+    o.classList.add('curtain'); document.body.classList.toggle('alien', p.side === 'alien'); hideCard(); closeAway(); $('#coachLine').classList.add('hidden'); document.body.classList.remove('coaching'); tourHi();
     if (R) R.setView(null);
     o.querySelector('#curGo').onclick = () => { closeOverlay(o); Snd.unlock(); showFor(pid); };
   }
@@ -401,10 +433,12 @@
   }
   function menu() {
     const on = S.mode === 'online';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast replays: ${fastBots() ? 'on' : 'off'}</button><button id="mPause">Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast replays: ${fastBots() ? 'on' : 'off'}</button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}</button>${S.view && S.view.phase === 'plan' ? `<button id="mTour">▶ Guided tour (${(S.view.side === 'alien' ? Help.TOUR_FLEET : Help.TOUR).length} short steps)</button>` : ''}<button id="mPause">Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
     o.querySelector('#mFast').onclick = () => { store.set('sd:fast', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast replays on: each turn plays quicker.' : 'Fast replays off: every ship is picked, aimed, then moves.'); };
+    o.querySelector('#mCoach').onclick = () => { store.set('sd:coach', !coachOn()); closeOverlay(o); renderCoach(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); };
     o.querySelector('#mLeave').onclick = () => { closeOverlay(o); if (S.mode === 'local') { saveLocal(); Saves.flush(); toast('Saved. Pick it up from Continue.'); } if (S.room) { S.room.stop(); S.room = null; } S.game = null; S.mode = null; showTitle(); };
     o.querySelector('#mEnd').onclick = () => { closeOverlay(o); confirmSheet(on ? 'Leave this game for good?' : 'End this game?', on ? 'It comes off your Continue list.' : 'Your saved game is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) { Saves.forgetRoom(S.room.code); S.room.stop(); S.room = null; } else Saves.clearLocal(); S.game = null; S.mode = null; showTitle(); }); };
@@ -537,7 +571,7 @@
     }
     enterRoom(room);
   }
-  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; S.game = null; S.view = null; S.seen = {}; S.pendingA = {}; S.remoteViews = {}; room.start(900); onDoc(room.doc); }
+  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; S.game = null; S.view = null; S.seen = {}; S.pendingA = {}; S.remoteViews = {}; resetHelp(); room.start(900); onDoc(room.doc); }
   $('#leaveRoom').onclick = async () => {
     const room = S.room; if (!room) return;
     await room.edit(d => { if (d.status !== 'lobby') return false; d.seats = d.seats.filter(s => s.cid !== ME); if (d.host === ME) { const h = d.seats.find(s => !s.bot); if (h) d.host = h.cid; else d.status = 'closed'; } });
@@ -613,7 +647,7 @@
     if (!v) return;
     v = Object.assign({}, v, { players: onlinePlayers().map(q => ({ id: q.id, name: q.name, cid: q.cid, bot: q.bot, side: q.side })) });
     const key = viewKey(pid), changed = !S.view || S.viewer !== pid || S.view.turn !== v.turn || S.view.phase !== v.phase || (S.view.last && v.last && S.view.last.turn !== v.last.turn);
-    S.viewer = pid; S.view = v;
+    S.viewer = pid; S.view = v; if (changed) noteView(key, v);
     if (!S.plan || S.planKey !== key + ':' + v.turn) { newPlan(v, key); delete S.pendingA[pid]; }
     document.body.classList.toggle('alien', v.side === 'alien'); $('#camPort').classList.toggle('hidden', v.side !== 'sub');
     if (changed && R) { R.setView(v, uiState()); S.seen[key] = v.last ? v.last.turn : 0; }
@@ -739,16 +773,222 @@
     if (S.overShown) { S.overShown = false; closeOverlay(); gameOver(); }
   }
 
+  // ======================================================================================================
+  // ---------- the game explains itself (help.js does the thinking; these put it on screen) ----------
+  // ======================================================================================================
+  const PIECES = ['me', 'ally', 'ship', 'mon', 'probe', 'decoy', 'rival', 'buoy'];
+  const spd = () => (window.SD_TEST_SPEED || 1);
+  function resetHelp() { S.flowGen = (S.flowGen || 0) + 1; S.prevView = {}; S.pendFlows = null; S.flowHold = null; S.flowDone = []; S.chkShow = null; S.flowsBusy = false; closeAway(); hideCard(); if (S.tour) { S.tour = null; $('#coach').classList.add('hidden'); tourHi(); } }
+  // ---- cards: hover (mouse), tap, or a long press (looks without acting) ----
+  function posOfHit(h) {
+    const v = S.view; if (!v || !h) return null;
+    if (v.side === 'sub') {
+      if (h.kind === 'me') return Object.assign({}, v.me);
+      if (h.kind === 'ship') return v.ships.find(s => s.id === h.id && s.exact) || null;
+      if (h.kind === 'buoy') return v.me.buoys.find(b => b.id === h.id) || null;
+      if (h.kind === 'ally') return v.ally.find(a => a.id === h.id) || null;
+      const what = h.kind === 'rival' ? 'sub' : h.kind; return v.contacts.find(c => c.what === what && c.id === h.id) || null;
+    }
+    if (h.kind === 'ship') return v.ships.find(s => s.id === h.id) || null;
+    if (h.kind === 'buoy') return v.buoys.find(b => b.id === h.id) || null;
+    if (h.kind === 'probe') return v.probes.find(p => p.id === h.id) || null;
+    return null;
+  }
+  function showCard(h, sx, sy, pinned) {
+    const v = S.view; let c = null; try { c = Help.card(v, h); } catch (e) { console.error(e); }
+    if (!c) { if (pinned) hideCard(); return; }
+    const box = $('#infoCard'), head = h.kind === 'ship' && v.side === 'sub' ? 'What it can do next turn:' : 'Next turn:';
+    box.innerHTML = `<h4>${esc(c.title)}</h4><div class="kind">${esc(c.kind)}</div>${c.lines.map(l => `<p>${esc(l)}</p>`).join('')}${c.intent ? `<div class="intent"><b>${head}</b> ${c.intent.map(esc).join('. ')}.</div>` : ''}`;
+    box.dataset.kind = h.kind; box.dataset.id = h.id == null ? '' : h.id; box.classList.remove('hidden'); S.cardPinned = !!pinned;
+    if (innerWidth > 900) {
+      const st = $('#stage').getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
+      let x = (sx || 0) + 18; if (x + w > st.width - 8) x = Math.max(8, (sx || 0) - w - 18);
+      const y = Math.max(8, Math.min(st.height - hh - 8, (sy || 0) - hh / 2));
+      box.style.left = x + 'px'; box.style.top = y + 'px';
+    } else { box.style.left = ''; box.style.top = ''; }
+  }
+  function hideCard() { const b = $('#infoCard'); if (b) b.classList.add('hidden'); S.cardPinned = false; }
+  function onHover(h, sx, sy) { if (h && PIECES.includes(h.kind)) showCard(h, sx, sy, S.cardPinned); else if (!S.cardPinned) hideCard(); }
+  const planeY = () => (S.view && S.view.side === 'sub' && S.plan ? (S.plan.depth === 'shallow' ? -0.36 : -0.92) : 0);
+  function longPress() {
+    const stage = $('#stage'); let t = null, at = null;
+    const cancel = () => { clearTimeout(t); t = null; };
+    const look = () => { t = null; if (!R || !S.view || !at) return; const h = R.hitAt(at.x, at.y, planeY()); if (!h) return; S.lpSwallow = true; showCard(h, at.x, at.y, true); };
+    stage.addEventListener('pointerdown', e => {
+      S.lpSwallow = false; cancel(); at = null; if (e.button > 0 || e.target.closest('#away')) return;
+      const r = stage.getBoundingClientRect(); at = { x: e.clientX - r.left, y: e.clientY - r.top, cx: e.clientX, cy: e.clientY, t0: performance.now() };
+      t = setTimeout(look, 550);
+    }, true);
+    stage.addEventListener('pointermove', e => { if (t && at && Math.abs(e.clientX - at.cx) + Math.abs(e.clientY - at.cy) > 10) { cancel(); at = null; } }, true);
+    // a busy frame can hold the timer back: a press held 550 ms counts as a long press when it is let go
+    stage.addEventListener('pointerup', () => { if (t && at && performance.now() - at.t0 >= 550) { clearTimeout(t); look(); } else cancel(); }, true);
+    stage.addEventListener('pointercancel', cancel, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCard(); });
+  }
+  // ---- blocked actions explain themselves ----
+  function toastChk(title, chk) {
+    const box = $('#toasts'), n = el('div', 'toast', `${esc(title)}${chk.items.map(i => `<span class="tl">${esc(i.text)}</span>`).join('')}`);
+    box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => n.remove(), 4200);
+  }
+  function showChk(key, title, chk) { S.chkShow = { key, title, chk }; toastChk(title, chk); Snd.bad(); refresh(); }
+  function explainBlocked(why, label) {
+    const v = S.view, p = S.plan; if (!v || !p) return;
+    if (why === 'ramlock') return showChk('ramlock', `${label}: not with a ram`, { ok: false, items: [{ ok: false, key: 'ram', text: '✗ a ram always charges at Flank (and shallow, at a ship): pick another action first' }] });
+    const c = v.side === 'sub' ? Help.subChecklist(v, why, p) : Help.fleetChecklist(v, S.viewer, S.sel, why, orders());
+    showChk(why, `${label} can't be used yet`, c);
+  }
+  // ---- resource flows: every gain and loss is a beat on the board, a toast, a counter that ticks, and the log ----
+  function noteView(key, v) {
+    const prev = S.prevView[key]; S.prevView[key] = v;
+    if (!prev || !v || !v.last || v.last.turn !== prev.turn) return;
+    S.flowGen = (S.flowGen || 0) + 1; S.flowsBusy = false; // a newer turn stops the last turn's beats where they are
+    let list = [], aw = []; try { list = Help.flows(prev, v); aw = Help.away(v); } catch (e) { console.error(e); }
+    S.flowDone = []; S.chkShow = null; hideCard(); closeAway();
+    if (!list.length && !aw.length) { S.pendFlows = null; return; }
+    S.pendFlows = { list, away: aw, key, turn: v.last.turn };
+    // the counters show the old numbers until each beat ticks them
+    if (v.side === 'sub') { const m = prev.me; S.flowHold = { hull: m.hull, charge: m.charge, score: m.score, dock: m.dock, explore: m.explore, decoys: m.decoys }; }
+    else { const H = { probes: prev.probeStock, spare: prev.spareBuoys, buoys: prev.buoys.filter(b => b.alive).length }; for (const s of prev.ships) H['ship' + s.id] = s.hull; S.flowHold = H; }
+  }
+  function holdOf(f, side) {
+    const H = S.flowHold; if (!H) return;
+    if (side === 'sub') { const m = { battery: 'charge', hull: 'hull', score: 'score', dock: 'dock', explore: 'explore', decoys: 'decoys' }[f.kind]; if (m) H[m] = f.total; return; }
+    if (f.kind === 'probes') H.probes = f.total; else if (f.kind === 'lay') { H.spare = f.total; H.buoys = (H.buoys || 0) + 1; } else if (f.kind === 'buoy') H.buoys = f.total; else if (f.kind === 'hull') H[f.gauge] = f.total;
+  }
+  const floatText = f => ({ battery: `${f.n > 0 ? '+' : '−'}${Math.abs(f.n)}⚡`, hull: `−${Math.abs(f.n)} hull`, score: `+${f.n} raid ${f.n === 1 ? 'point' : 'points'}`, dock: `⚓ ${f.total} of 2`, explore: `🏛 ${f.total} of 2`, decoys: '◎ decoy away', probes: '−1 probe', lay: '+1 buoy', buoy: '−1 buoy', hit: 'HIT!', shield: '🛡 bounced', ping: '📡 ping' }[f.kind] || f.text.slice(0, 20));
+  function floatAt(at, text, bad) {
+    if (!R || !at) return; const sc = R.project(at.x, at.y, at.depth || null); if (!sc) return;
+    const st = $('#stage'), n = el('div', 'float' + (bad ? ' bad' : ''), esc(text)); n.style.left = Math.round(sc[0]) + 'px'; n.style.top = Math.round(sc[1]) + 'px';
+    st.appendChild(n); setTimeout(() => n.remove(), 1800);
+  }
+  function tickGauge(g) { if (!g) return; const e = document.querySelector(`[data-g="${g}"]`); if (!e) return; e.classList.remove('tick'); void e.offsetWidth; e.classList.add('tick'); }
+  function playFlows() {
+    if (S.flowsBusy || !S.pendFlows || (R && R.busy())) return;
+    const P = S.pendFlows; S.pendFlows = null;
+    if (!S.view || viewKey(S.viewer) !== P.key) { S.flowHold = null; return; }
+    S.flowsBusy = true; const side = S.view.side, gap = 1000 * spd() * (fastBots() ? 0.5 : 1), gen = S.flowGen; let i = 0;
+    const next = () => {
+      if (gen !== S.flowGen) return; // a newer turn took over (its own counters are held now)
+      if (!S.view || viewKey(S.viewer) !== P.key) { S.flowsBusy = false; S.flowHold = null; return; }
+      if (i >= P.list.length) { S.flowsBusy = false; S.flowHold = null; refresh(); if (P.away.length) showAway(P.away, P.turn); return; }
+      const f = P.list[i++];
+      holdOf(f, side); S.flowDone.push(f.text); S.flowLog.push({ kind: f.kind, t: f.text, n: f.n, total: f.total });
+      toast(f.text); floatAt(f.at, floatText(f), f.n < 0 && f.kind !== 'lay'); refresh(); tickGauge(f.gauge);
+      setTimeout(next, gap);
+    };
+    next();
+  }
+  // ---- while you were away ----
+  function showAway(lines, turn) { const b = $('#away'); b.innerHTML = `<div><b>Turn ${turn}: while you planned</b>${lines.slice(0, 4).map(l => `<p>${esc(l)}</p>`).join('')}</div><button aria-label="Close" title="Close">✕</button>`; b.querySelector('button').onclick = closeAway; b.classList.remove('hidden'); S.awayLines = lines; }
+  function closeAway() { const b = $('#away'); if (b) b.classList.add('hidden'); }
+  // ---- real choices, side by side ----
+  function compareSheet() {
+    const v = S.view, p = S.plan; if (!v || !p) return;
+    if (v.side === 'sub') {
+      const C = Help.compareSpeeds(v, p), dir = (p.legs || []).length ? 'along your course' : 'from where you are';
+      const o = overlay(`<div class="sheet"><h2>Speeds side by side</h2><p>At <b>${p.depth}</b> depth, ${dir}. Faster gets you there; louder gets you found.</p><div class="cmp">${C.map(c => `<div class="${c.pick ? 'pick' : ''} ${c.ok ? '' : 'no'}"><b>${c.name}</b>${c.reach ? `Goes ${c.reach}` : 'Stays put'}<br>Wake: ${c.wake}${c.lvl ? ` (heard within ${c.hearR})` : ''}<br>${c.lvl ? `${c.buoys.length} known ${c.buoys.length === 1 ? 'buoy hears' : 'buoys hear'}` : 'No buoy hears'}<br>Battery: ${c.battery > 0 ? '+1⚡' : c.battery < 0 ? '−1⚡' : 'no change'}${c.ok ? `<br><button class="btn small" data-use="${c.k}">${c.pick ? 'Picked' : 'Use'}</button>` : `<br><small>${esc(c.why || '')}</small>`}</div>`).join('')}</div>
+        <h3>Shallow or deep</h3><div class="cmp"><div class="${p.depth === 'shallow' ? 'pick' : ''}"><b>Shallow</b>Salvos can hit you. A ship within 8 sees a dark shape. You can dock, cut cables and go Flank (22). Cruise recharges +1⚡.</div><div class="${p.depth === 'deep' ? 'pick' : ''}"><b>Deep</b>Your wake is one level fainter. Salvos can't reach you; a hunter's deep charge can. Pings find you only within 15. No Flank.</div></div>
+        <div class="ends"><button class="btn ghost" data-close>Close</button></div></div>`);
+      o.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { const d = b.dataset.use; S.plan.drive = d; if (d === 'stop') S.plan.legs = []; if (S.plan.act && S.plan.act.k === 'ram') S.plan.act = null; fixLegs(v); closeOverlay(o); Snd.sel(); refresh(); });
+      return;
+    }
+    const s = v.ships.find(x => x.id === S.sel); if (!s) return toast('Pick a ship first.');
+    const C = Help.compareActions(v, S.viewer, s.id, p), nm = { salvo: 'Salvo', charge: 'Deep charge', ping: 'Ping', probe: 'Probe', tow: 'Tow buoy', shield: 'Shield dome', lay: 'Lay buoy' };
+    const o = overlay(`<div class="sheet"><h2>${esc(s.name)}: its choices</h2><p>${v.hist.length ? 'The numbers come from what your buoys heard (monsters ripple too).' : 'Nothing heard yet: the sub starts deep on the south edge.'}</p><div class="cmp">${C.map(c => `<div class="${c.pick ? 'pick' : ''} ${c.ok ? '' : 'no'}"><b>${nm[c.k]}</b>${esc(c.gain)}<br><small>${esc(c.cost)}</small>${c.ok ? `<br><button class="btn small" data-use="${c.k}">${c.pick ? 'Picked' : 'Use'}</button>` : `<br><small>${esc(c.why || '')}</small>`}</div>`).join('')}</div><div class="ends"><button class="btn ghost" data-close>Close</button></div></div>`);
+    o.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { closeOverlay(o); const x = document.querySelector(`#dock [data-act="${b.dataset.use}"]`); if (x) x.click(); });
+  }
+  // ---- the 💡 advice line ----
+  const coachOn = () => store.get('sd:coach', true) !== false;
+  let adviceCache = { key: null, val: [] };
+  function adviceNow() {
+    const v = S.view; if (!v) return [];
+    const key = S.viewer + ':' + v.gid + ':' + v.turn + ':' + v.phase + ':' + (v.last ? v.last.turn : 0) + ':' + JSON.stringify(S.plan);
+    if (adviceCache.key !== key) { let val = []; try { val = Help.advice(v, S.viewer, S.plan); } catch (e) { console.error(e); } adviceCache = { key, val }; }
+    return adviceCache.val;
+  }
+  function renderCoach() {
+    const box = $('#coachLine'), v = S.view; if (!box) return;
+    const off = () => { box.classList.add('hidden'); document.body.classList.remove('coaching'); };
+    if (!coachOn() || !v || v.phase !== 'plan' || !canPlan()) return off();
+    const a = adviceNow()[0]; if (!a) return off();
+    if (box.dataset.t !== a.text || box.classList.contains('hidden')) {
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.dataset.t = a.text; box.dataset.k = a.k;
+      box.querySelector('.go2').onclick = () => adviceGo(adviceNow()[0]);
+      box.querySelector('.x').onclick = () => { store.set('sd:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.classList.remove('hidden'); document.body.classList.add('coaching');
+  }
+  function adviceGo(a) {
+    if (!a) return;
+    const pos = a.hit ? posOfHit(a.hit) : a.at;
+    if (pos && R) R.focus(pos.x, pos.y);
+    if (a.hit && pos) setTimeout(() => { const sc = R && R.project(pos.x, pos.y, S.view && S.view.side === 'sub' && pos.depth ? pos.depth : null); showCard(a.hit, sc ? sc[0] : 40, sc ? sc[1] : 40, true); }, 700 * spd());
+    const T = { speed: '#dock [data-drive]', depth: '#dock [data-depth]', ram: '#dock [data-act="ram"]', cut: '#dock [data-act="cut"]', ready: '#readyBtn' }[a.tab];
+    if (a.tab === 'card') pickCard(); else if (a.tab === 'compare' && S.view && S.view.side === 'alien') compareSheet();
+    else if (T) { const e = document.querySelector(T); if (e) { const row = e.closest('.opts') || e; row.scrollIntoView({ block: 'nearest' }); tickGauge(null); row.classList.remove('tick'); void row.offsetWidth; row.classList.add('tick'); } }
+  }
+  // ---- the guided first game: coach cards on the real board ----
+  // It starts by itself in the player's first game on each side (sd:tour for the Nautilus, sd:tourFleet for the fleet).
+  // Under browser automation it stays off unless a test asks for it (sets the key to ""), so the older tests play on.
+  const tourKey = side => (side === 'alien' ? 'sd:tourFleet' : 'sd:tour');
+  const tourDone = side => store.get(tourKey(side), navigator.webdriver ? 'done' : '') === 'done';
+  const tourSteps = () => (S.tour && S.tour.side === 'alien' ? Help.TOUR_FLEET : Help.TOUR);
+  function maybeTour() {
+    const v = S.view; if (!v || S.tour || v.phase !== 'plan' || !canPlan() || tourDone(v.side) || $('#overlayRoot').children.length) return;
+    const tag = v.gid + ':' + v.side; if (S.tourAsked === tag) return; S.tourAsked = tag;
+    setTimeout(() => { if (S.view && !S.tour && canPlan() && !$('#overlayRoot').children.length && !tourDone(S.view.side)) startTour(); else S.tourAsked = null; }, 900 * spd());
+  }
+  function startTour() { if (!S.view) return; hideCard(); closeOverlay(); S.tour = { i: 0, side: S.view.side }; renderTour(); }
+  function endTour(skipped) { if (!S.tour) return; store.set(tourKey(S.tour.side), 'done'); S.tour = null; const b = $('#coach'); b.classList.add('hidden'); b.innerHTML = ''; tourHi(); if (skipped) toast('Tour skipped. Replay it from ☰ or How to play.'); }
+  function renderTour() {
+    const T = tourSteps(), t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
+    box.dataset.step = step.id;
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1} of ${T.length}</em><span class="sp"></span><button class="sk" data-skip>Skip tour</button><button data-back aria-label="Back"${t.i ? '' : ' disabled'}>◂</button><button class="go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    // a tap on the board sends a click right after it: if the card moved under the finger, that click is not meant for it
+    const ghost = () => performance.now() < (S.tourGuard || 0);
+    box.querySelector('[data-skip]').onclick = () => { if (!ghost()) endTour(true); };
+    box.querySelector('[data-back]').onclick = () => { if (!ghost() && S.tour && S.tour.i > 0) { S.tour.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (ghost() || !S.tour) return; if (S.tour.i >= tourSteps().length - 1) endTour(); else { S.tour.i++; renderTour(); } };
+    box.classList.remove('hidden'); tourHi();
+  }
+  function tourAct() { const t = S.tour; if (!t) return; const step = tourSteps()[t.i]; if (step && step.wait === 'act') { S.tourGuard = performance.now() + 700; if (t.i >= tourSteps().length - 1) endTour(); else { t.i++; renderTour(); } } }
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour, box = $('#coach'); if (!t) return;
+    if (!S.view || S.view.side !== t.side || $('#overlayRoot').children.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const step = tourSteps()[t.i]; let e = null;
+    for (const sel of step.target.split(',').map(x => x.trim())) { e = [...document.querySelectorAll(sel)].find(x => x.offsetWidth > 0 && x.offsetHeight > 0 && !x.closest('.hidden')); if (e) break; }
+    if (e && e.classList.contains('opt') && e.parentElement.classList.contains('opts')) e = e.parentElement; // a row of choices glows as one
+    if (e) { if (e.closest('#side')) e.scrollIntoView({ block: 'nearest' }); e.classList.add('coachHi'); }
+    // "Try it now": the card also keeps off the piece you are about to move (the Nautilus, or the selected ship)
+    let piece = null;
+    if (step.wait === 'act' && R && S.view) { const v = S.view, o = v.side === 'sub' ? v.me : v.ships.find(x => x.id === S.sel); const sc = o && R.project(o.x, o.y, v.side === 'sub' ? o.depth : null); if (sc) { const st = $('#stage').getBoundingClientRect(); piece = { left: st.left + sc[0] - 70, right: st.left + sc[0] + 70, top: st.top + sc[1] - 70, bottom: st.top + sc[1] + 70 }; } }
+    placeCoach(e, piece);
+  }
+  // the coach card goes where it doesn't cover its own target (over the board first)
+  function placeCoach(e, piece) {
+    const box = $('#coach'), W = innerWidth, Hh = innerHeight, bw = box.offsetWidth, bh = box.offsetHeight, st = $('#stage').getBoundingClientRect(), r = e ? e.getBoundingClientRect() : null;
+    const C = [{ l: st.left + 10, t: st.top + 10 }, { l: st.left + 10, t: st.bottom - bh - 10 }, { l: (W - bw) / 2, t: 8 }, { l: (W - bw) / 2, t: Hh - bh - 8 }, { l: W - bw - 8, t: 8 }, { l: 8, t: Hh - bh - 8 }]
+      .map(c => ({ l: Math.max(8, Math.min(W - bw - 8, c.l)), t: Math.max(8, Math.min(Hh - bh - 8, c.t)) }));
+    const ov1 = (c, q) => (!q ? 0 : Math.max(0, Math.min(c.l + bw, q.right) - Math.max(c.l, q.left)) * Math.max(0, Math.min(c.t + bh, q.bottom) - Math.max(c.t, q.top)));
+    const over = c => ov1(c, r) * 4 + ov1(c, piece); // its own target matters most
+    let best = C[0], bo = over(C[0]); for (const c of C) { const o = over(c); if (o < bo) { bo = o; best = c; } if (!o) { best = c; break; } }
+    box.style.left = best.l + 'px'; box.style.top = best.t + 'px';
+  }
   // ---------- how to play ----------
   function rules() {
-    overlay(`<div class="sheet"><h2>How to play</h2>
+    const o = overlay(`<div class="sheet"><h2>How to play</h2>
       <p><b>1870.</b> An alien fleet has come down on the ocean and seeded it with listening buoys. Somewhere below, Captain Nemo's brass submarine is on a secret errand.</p>
       <h3>Everyone orders at once</h3><p>Each turn every player gives orders in secret and presses <b>Orders ready</b>. Then it all happens together: everyone moves, then the fleet's salvos land, then the buoys report. You watch the turn play out, then plan the next.</p>
       <h3>The Nautilus</h3><ul><li><b>Speed:</b> Stop (silent, +1 battery), Silent (8, costs 1 battery, a faint wake), Cruise (15), Flank (22, only shallow).</li><li><b>Depth:</b> Deep hides you under the thermal layer: your wake is one level fainter and salvos can't reach you. Only hunters' deep charges can. Changing depth costs 4 and makes noise.</li><li><b>Course:</b> tap the sea; tap again past the end for a second leg. Doubling back more than 120° is a <b>surprise turn</b>: the buoys read the wrong heading, and anything shadowing you is caught in the lamps (a probe close behind is snagged).</li><li><b>One action:</b> Ram (charge at a ship, monster or probe you can see), Cut a buoy's cable, Lamp flare (monsters flee, probes go blind, nearby ships' salvos go astray), Electrify the hull (monsters bounce off), or release a clockwork Decoy.</li><li><b>Your secret objective</b>: dock two turns in a row at your harbour (shallow), explore the sunken city for two turns (deep, stopped or silent), or raid for 8 points. A hit while docking tears the moorings.</li><li><b>You hear</b> ships within 35, monsters as bearings, every ping (and where it came from), every explosion, never who fired. The 🔭 viewport shows what's in your lamps.</li></ul>
       <h3>The fleet</h3><ul><li>Each ship moves (hunters 20, the Spire 8) and takes one action: a <b>salvo</b> on a square ("B7!"; hits what's shallow there), a <b>deep charge</b> (hunters, a square within 25), a <b>ping</b> (exact blips within 25, or 15 for deep ones, but the sub hears it), a <b>probe</b> (a seeker that follows ripples for 4 turns), <b>tow</b> or <b>lay</b> a buoy, or the Spire's <b>shield dome</b>.</li><li>You see the sea only through your buoys: each reading says which buoys heard something, how strong, and roughly which way it went. <b>Monsters make exactly the same ripples.</b> Was that the sub, or the squid?</li><li>You win by sinking the Nautilus or holding out for 16 turns.</li></ul>
       <h3>The deep</h3><p>A giant squid, a sea serpent and a jellyfish swarm roam the sea. They go for noise (pings, probes, explosions, loud wakes) and attack whatever is near. Storms blind the buoys; fog hides periscope sightings; a current drifts everything under water. Rocks block everyone; trenches muffle; kelp blurs; a wreck hides a stopped sub; vents rumble.</p>
+      <h3>Help on screen</h3><p>The <b>💡 line</b> under the board suggests a useful next move with the numbers ("A ping from Vexa found you in E6: go deep and move 15+ away"). Tap it to look there; turn it off with ✕ or in the ☰ menu. <b>Hover or tap</b> any ship, beast, probe or buoy for its card (a <b>long press</b> looks without acting, and works on any square too): beasts and probes say what they will do next turn. A <b>grey button</b> says why when you tap it, with ✓ and ✗ and the numbers. <b>⚖ Compare</b> puts the speeds (or a ship's actions) side by side. Every gain and loss pops up where it happens (+1⚡, −1 hull, −1 probe), the gauges tick, and the log keeps them; after each turn a box sums up what happened.</p>${S.view && S.view.phase === 'plan' ? '<div class="ends" style="justify-content:flex-start;margin-top:0"><button class="btn" id="rTour">▶ Take the guided tour</button></div>' : ''}
       <h3>Camera</h3><p>Drag to turn, pinch or wheel to zoom, two fingers or right-drag to pan. 🎯 resets. ⟲ ⟳ ◢ + − in the rail. During a replay, tap to hurry a step or press Skip.</p>
       <div class="ends"><button class="btn ghost" data-close>Close</button></div></div>`);
+    const rt = o.querySelector('#rTour'); if (rt) rt.onclick = () => { closeOverlay(o); startTour(); };
   }
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
@@ -763,5 +1003,6 @@
     else S.plan = { t: 'alien', ships: o.ships };
     closeOverlay(); commit(); return true;
   }
-  window.__sdTest = { S, st, onTap, commit, orders, uiState: () => uiState(), R: () => R, refresh, curtain, playBot, canPlan: () => canPlan(), resumeLocal, startLocal, myOrdersIn: () => myOrdersIn() };
+  window.__sdTest = { S, st, onTap, commit, orders, uiState: () => uiState(), R: () => R, refresh, curtain, playBot, canPlan: () => canPlan(), resumeLocal, startLocal, myOrdersIn: () => myOrdersIn(),
+    Help, startTour, endTour, adviceNow, showCard, hideCard, posOfHit, compareSheet, onHover };
 })();

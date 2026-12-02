@@ -171,3 +171,43 @@ Fleet bots build a heat map from the readings they were shown and nothing else; 
 Tuned: speeds 8/15/22 with no flank below the thermal layer, docking makes a moderate ripple (mooring chains) and a hit
 tears the moorings, harbour cliffs 50%, city ruins 35%, two-sub boats hull 2 with a fourth hunter. Target met: the sub
 wins 45 to 55% in The Hunt with 1 and with 2 to 3 commanders (README for the numbers).
+
+## 11. How it explains itself (stage 6, Dec 2, 2026)
+
+Andy's rule for every shelf game (Dec 1, 2026): a game that is right but silent is broken. The audit for Silent Deep:
+"noise and wake are the game; 26 buttons on the first turn." What a first-timer is taught, in this order (the tour's
+steps follow it):
+
+**The Nautilus** (`TOUR`, 9 steps): 1. the secret errand and how to win; 2. your wake is your noise (each speed, how loud,
+who hears it); 3. deep or shallow (what deep hides, what only a deep charge reaches); 4. the battery (what costs, what
+recharges); 5. *try it now*: plot a course (the tour waits for the tap); 6. what you hear (the scope, pings, explosions);
+7. salvos, charges and pings (where they land, when you are out of reach); 8. one action a turn (ram, cut, flare, shock,
+decoy; a grey button says why); 9. the 💡 line.
+
+**The fleet** (`TOUR_FLEET`, 7 steps): 1. find the Nautilus (you see only what the buoys hear); 2. the buoys and their
+readings (monsters ripple the same); 3. each ship: a move and one action; 4. *try it now*: move a ship; 5. salvos,
+charges, pings and probes; 6. the reckoning (where the sub could be); 7. the 💡 line.
+
+Everything else is in `help.js`, pure functions over one seat's view (the no-peek rule):
+- **The 💡 line** under the board: the most useful next move with its numbers. For the sub: found by a ping, a charge or
+  salvo in or next to your square (the one that can hurt you first), a beast hunting you (and Flare or Shock), a probe
+  shadowing you (double back to snag it), one turn from docking or exploring, the way to the objective in turns, a raid
+  ram or cable that scores (or wins), a low battery, a ship close while you plan to stay shallow, and the wake forecast
+  ("At Cruise shallow your wake is moderate: buoys within 13 hear it. 2 known buoys in range (D6, F6)"). For the fleet:
+  a ship struck from below, a sighting, a ping's blips, a salvo with no square, the reckoning ("The buoys point to E6
+  (31%) and E7 (18%), probably deep: a deep charge from Skarn"), a ready ping that covers much of it, an idle ship, and
+  the objectives late in the game. The reckoning is the fleet bot's own particle filter, run on the fleet's view.
+- **Cards and intents:** hover or tap any ship, beast, probe, decoy or buoy (a long press looks without acting, and on
+  open water shows the square: terrain, harbour, current, storm, and for the fleet the reckoning's share). Beasts in the
+  lamps say what they do next turn ("Hunts you: it swims up to 15 toward where you are now; bites if it ends within 7")
+  and a red ring shows the bite reach; probes say whom they follow, with a ring for their hearing. An alien ship's orders
+  are sealed, so its card says what it *can* do next turn, with its ping recharge worked out from the pings you heard.
+- **Checklists:** a grey button stays tappable and lists ✓ and ✗ with the numbers (Silent, Flank, Flare, Shock, Decoy,
+  Ram, Cut cable, Orders ready; Ping, Probe, Tow, Lay). They agree with `SD.checkOrders` (tests/explain.js). The cut aim
+  and the course clamp share `Help.reachPt`, so a rounded point never lands past the reach.
+- **Resource flows:** every gain and loss of the turn plays as a beat after the replay: a float on the board where it
+  happened, a toast with the numbers ("+1⚡ from the dynamos at Cruise (battery 5 of 6)", "−1 probe: Vexa dropped one
+  (5 probes left)"), the gauge ticks from the old number, and the log keeps it. Then a "while you planned" box sums up
+  the turn.
+- **Real choices:** ⚖ Compare puts the four speeds side by side at your depth (reach, wake, how many known buoys hear it,
+  battery) with shallow against deep, and for the fleet a ship's actions with what each would do now and what it costs.
