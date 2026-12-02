@@ -260,6 +260,52 @@ own order beat (the mech ringed, its target marked); a mech move gets a pick bea
 then each wall, city and mech hit gets its own beat with the camera on it. Boss arrivals flare the rift and pull the
 camera in. Raids cut to the cavern. Tap to skip a beat, Skip for the rest, or Fast bots in the menu.
 
+## How it explains itself
+
+Pipeline stage 6 (Dec 2, 2026), after Andy got lost in two games whose rules worked ("I think we need a walkthrough on
+this too", End of Track, Dec 1) and asked for a walkthrough in every game. Breach Line already showed the threat (the
+intents); this adds what to do about it. Everything a player is told comes from `help.js`: pure functions over the
+seat's own view (`BL.view`), so the help never knows more than the player, the same no-peek rule as the bots.
+
+The guided first game follows this list, one coach card per item on the real board (it starts by itself in your first
+game; Back, Next, Skip tour, Done; replay it from ☰ or How to play):
+1. **Hold the line** (the cities): bugs crawl out ring by ring, smash the wall, then the city; a city takes two hits.
+2. **See what they will do** (👁): the arrows and the "Next Hive turn:" line on every bug's card.
+3. **Cards hit by colour and ring**: a Red Railgun hits a red bug in the Shelf; Strike Wings anywhere; nothing in the Deep.
+4. **Try it now**: tap a bright card, the bugs it reaches glow, tap one. The tour waits for the real play.
+5. **Three mechs**: one order each a turn, step or brawl, a mech in a bug's space blocks it, towed to a dock at 0.
+6. **Experience and gear**: XP for damage, kills and raids; levels at 6, 16 and 32 XP, pick 1 of 3 gear.
+7. **Bosses**: the flare, +1 power per 4 small bugs up, escorts shield it from cards (send a mech in).
+8. **Dive into the rift**: a boss kill opens it; Deep or Trench, 2 armour; greed or go; three phases.
+9. **The 💡 line**: the most useful next move; tap it to look there; ✕ turns it off.
+
+The other pieces:
+- **The 💡 advice line** under the hint, one line with the numbers, most useful first: a city or wall about to be hit
+  and what in your hand stops that bug (a card that kills it, a mech that can step in to block it, Flash Freeze or
+  Repel, or what card would reach it); a mech that would be disabled; the rift open (dive now, or which mech to step
+  into the Trench); a boss coming ("9 bugs up = +2 power. Kill 2 and it rises with +1"); a boss shielded by its
+  escort, or open to a card; a wall to rebuild; a mech to repair; a card that kills a bug; a dead hand (discard and
+  draw); an idle mech; in a raid the shot that breaks the most; greed or go with the claw and the squeeze; the Hive's
+  own seat. Tap it: the camera flies to the bug and opens its card (or picks the mech). ✕ or the ☰ menu turns it off.
+- **Cards and intents** (from Nov 30, unchanged; their computation moved into `help.js` so the advice line shares it):
+  every card now also has a status line (a mech: ready, its armour and XP, or "takes 3 next Hive turn: it would be
+  disabled"; a wall and a city: up, foamed, hit next turn, one hit from falling).
+- **Checklists**: a dim card says why when tapped ("✗ no red bug in the Shelf or on the Coast", "✗ only Skarn is
+  there, shielded by its escort"); the Dive button is always there for a picked mech and, while it can't dive, is grey
+  with its list (✓ the rift is open, ✗ in the Shelf: 1 ring further in, ✗ 1 armour (needs 2), ✗ a bug in its space,
+  ✗ its order is used); the mech's hover card carries the same list while the rift is open. Discard & draw and Trade
+  say they are once a turn. The lists agree with `BL.check` in every state of 52 bot games (`tests/explain.js`).
+- **Resource beats**: every XP gain is an `xp` event from the engine (presentation only: the mech, the amount, the
+  running total). "+2 XP" rises over the mech, a toast says "+2 XP for Anvil (8 of 16 to level 2)", the chip's XP
+  counter and gold bar hold still until that beat plays and then tick, and the 📻 radio keeps the line. Dock and drone
+  repairs ("+1 armour for Kestrel at the Greywick dock (3/4)"), the rift opening ("1 dive ready") and cards drawn do
+  the same.
+- **While you were away**: at the start of your turn a short summary of the Hive's (and teammates') turns: walls and
+  cities hit, damage to each mech, bugs that came up by colour, a boss flaring or rising, evolutions, retaliations.
+- **Real choices**: greed or go shows both choices side by side with their numbers (one more shot: the damage, her
+  claw, the way out and what coming up would then cost; or shoot back up now: +3 XP, her damage stays), never one lit
+  path; the level-up gear and the Hive's evolutions were already three side by side.
+
 ## Numbers that were tuned (all-bot sims, tests/sim.js)
 
 Normal, co-op against the Hive bot: about 50% defender wins with about 3 raids a game (the target was 45-60% and 3-4

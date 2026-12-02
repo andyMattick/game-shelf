@@ -13,7 +13,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const phone = kind === 'phone';
     const p = await b.newPage(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } });
     p.on('pageerror', e => errors.push(e.message));
-    await p.goto('http://localhost:8800/outlaw-trail/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:keysHint', 'true'); }); await p.reload(); await sleep(400);
+    await p.goto('http://localhost:8800/outlaw-trail/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:keysHint', 'true'); localStorage.setItem('ot:tour', '"done"'); }); await p.reload(); await sleep(400);
     for (const map of ['bank', 'citybank']) {
       await p.evaluate(m => { const o = window.__ot, OT = o.OT, Sc = o.Sc; const st = OT.newRun({ seed: 4, char: 'nobodies', gang: 'quiet' });
         for (let i = 0; i < 2; i++) st.crew.push(OT.mkOutlaw(st, ['bulk', 'doc'][i]));

@@ -3,7 +3,7 @@
  * the Game Shelf result report. */
 (function () {
   'use strict';
-  const E = window.IFE, Bots = window.IFBots, Snd = window.IFSound, Net = window.GameNet, RND = window.IFRender, Saves = window.GameSave;
+  const E = window.IFE, Bots = window.IFBots, Help = window.IFHelp, Snd = window.IFSound, Net = window.GameNet, RND = window.IFRender, Saves = window.GameSave;
   const K = E.K, KINDS = E.KINDS, tot = E.tot;
   const GAME_ID = 'iron-fronts';
   const $ = s => document.querySelector(s);
@@ -16,7 +16,9 @@
   const ME = Net.clientId(adapter.kind === 'local');
   const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, selU: null, placeK: null, bv: null, acting: false, botT: null, overShown: false, reported: false,
     lastTurnKey: null, hover: -1, paused: false, pauseShown: false, lastPlayers: null, fastBots: store.get('if:fast', false), casU: null, autoBattle: false,
-    ord: null, rx: null, telSeen: null, cardSeen: null, curtain: null, handSeat: null };
+    ord: null, rx: null, telSeen: null, cardSeen: null, curtain: null, handSeat: null,
+    // the game explains itself: the tour, "while you were away", the money counter's beat and the flows seen
+    tour: null, tourAsked: null, away: null, awayBuf: [], awayClosed: false, lastTurnPw: null, fxPlayed: 0, bank: { pw: null, shown: null, raf: 0 }, flowLog: [] };
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
   const myName = () => (prof.name || 'Commander').slice(0, 14);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
@@ -226,7 +228,7 @@
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame(doc.game.th);
-      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; onState(); }
+      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (!S.game || doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; S.fxPlayed = doc.game.fx.seq; S.awayBuf = []; S.away = null; } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war: ' + E.TH.byId[doc.game.th].short, detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
       onlinePause(doc);
     }
@@ -302,6 +304,7 @@
     S.paused = false; S.handSeat = null; S.curtain = null; S.telSeen = null; S.cardSeen = null; S.game = E.newGame({ theater: S.th, players, options: Object.assign({}, opts) }); saveLocal(); showGame(S.game.th); onState();
   }
   function showGame(th) {
+    S.fxPlayed = S.game ? S.game.fx.seq : 0; S.awayBuf = []; S.away = null; S.lastTurnPw = S.game ? S.game.turn : null; S.bank = { pw: null, shown: null, raf: 0 }; S.flowLog = []; S.tour = null; $('#coach').classList.add('hidden');
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle(); closeOverlay();
     if (R && Rth !== th) { R.dispose(); R = null; }
     if (!R) {
@@ -414,6 +417,15 @@
       if (sg.orders && vt === E.team(st, st.turn) && ['orders', 'react', 'combat'].includes(st.step)) ui.orders = sg.orders.map(o => ({ from: o.from, to: o.to, n: tot(o.u) })).concat((sg.decoys || []).map(d => ({ from: d.from, to: d.to, decoy: true })));
       if (sg.tel && vt !== E.team(st, st.turn) && ['react', 'combat'].includes(st.step)) { ui.intel = intelOf(st, sg.tel); ui.intelX = ui.intel.filter(i => i.kind === 'target').map(i => i.x); }
     }
+    const me = myPw();
+    if (me != null && st.phase === 'play' && S.curtain == null && E.friendly(st, st.turn, me)) {
+      const early = ['buy', 'orders', 'place'].includes(st.step) && intentsOn(), hov = S.hover >= 0 ? S.hover : null;
+      if (early || (hov != null && E.unitsAt(st, hov).some(u => E.isEnemy(st, u.pw, me)))) {
+        const list = Help.intents(E.fog(st, me), me).filter(g => early || g.from.includes(hov)).slice(0, 6), out = [];
+        for (const g of list) for (const x of g.from.slice(0, 2)) out.push({ from: x, to: g.to, n: g.n, col: P()[g.pw].hex, intent: true });
+        if (out.length) ui.intents = out;
+      }
+    }
     if (!canAct()) return ui;
     const sp = st.step, pw = st.turn;
     if (sp === 'orders') {
@@ -442,7 +454,7 @@
     const st = S.game; if (!st || !R) return;
     S.viewer = viewerSeat();
     R.setState(st, viewPowers(), uiFor(st));
-    renderHUD(); renderDock(); renderLog();
+    renderHUD(); renderDock(); renderLog(); maybeTour();
     if (st.ev && st.ev.card && st.ev.cardRound === st.round && st.phase === 'play' && S.cardSeen !== st.gid + ':' + st.round && !R.busy() && S.curtain == null) { S.cardSeen = st.gid + ':' + st.round; showEventCard(st.ev.card, 'drawn'); }
     if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
   }
@@ -457,7 +469,7 @@
     $('#meterBox').style.setProperty('--ax', axHex); $('#meter').style.width = Math.min(100, ax / all * 100) + '%'; $('#meterGoal').style.left = (goal / all * 100) + '%';
     $('#meterBox').title = `The Axis holds ${ax} of the ${all} victory cities; it needs ${goal}.`;
     const pw = viewPowers().includes(st.turn) ? st.turn : (viewPowers()[0] != null ? viewPowers()[0] : st.turn);
-    $('#bankLbl').textContent = P()[pw].short; $('#bank').textContent = '$' + st.money[pw];
+    $('#bankLbl').textContent = P()[pw].short; setBank(pw, st.money[pw] - (R && R.busy() ? pendingMoney(st, pw) : 0));
     const who = $('#who'); who.innerHTML = '';
     for (const pw2 of E.board(st.th).order) {
       const p = st.players[st.ctrl[pw2]], Pw = P()[pw2];
@@ -486,7 +498,8 @@
   const row = items => { const r = el('div', 'acts'); items.forEach(x => r.appendChild(x)); return r; };
   const unitsHTML = (u, pw, size) => KINDS.filter(k => u[k] > 0).map(k => `<span title="${esc(K[k].name)}"><img alt="${esc(K[k].one)}" src="${icon(k, pw, size || 44)}">${u[k]}</span>`).join('') || '<small>none</small>';
   const stepTag = (st, pw) => `<span class="step" style="--c:${P()[pw].hex}">${STEP_NAME[st.step] || ''}</span>`;
-  function renderDock() {
+  function renderDock() { renderDock0(); renderAway(); renderCoach(); tourHi(); }
+  function renderDock0() {
     const st = S.game; if (!st) return;
     const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     if (st.phase === 'over') { hint.innerHTML = `<b>${st.winner === 'axis' ? 'The Axis wins.' : 'The Allies win.'}</b> ${esc(st.reason)}`; panel.appendChild(row([el('span', 'grow'), btn('Results', 'go small', gameOver)])); return; }
@@ -530,8 +543,10 @@
       const sub = sp ? `$${c} · ${XN[k][1]}` : `$${c} · A${K[k].att} D${K[k].def} M${K[k].mv}`;
       const b = el('div', 'buy' + (have ? ' has' : '') + (sp ? ' sp' : ''), `<img alt="" src="${k === 'hut' ? hutIcon : k === 'cipher' ? cipherIcon : icon(k, pw, 88)}"><b>${sp ? XN[k][0] : esc(K[k].name)}</b><small>${sub}</small><span class="q"><button aria-label="One fewer">−</button><span>${have}</span><button aria-label="One more">+</button></span>`);
       const [minus, plus] = b.querySelectorAll('button');
-      minus.disabled = !have; plus.disabled = st.money[pw] < c || (sp && k !== 'fac' && !!E.specialError(st, pw, k, have + 1));
-      minus.onclick = () => commit(pw, { t: 'buy', k, n: -1 }); plus.onclick = () => commit(pw, { t: 'buy', k, n: 1 });
+      minus.disabled = !have; const plusOff = !!E.check(st, pw, { t: 'buy', k, n: 1 });
+      // a + that can't buy stays tappable and lists what is missing ("✗ $4 of $6")
+      plus.classList.toggle('off', plusOff); plus.setAttribute('aria-disabled', plusOff ? 'true' : 'false');
+      minus.onclick = () => commit(pw, { t: 'buy', k, n: -1 }); plus.onclick = () => { if (plusOff) return toastChk(`Can't buy ${sp ? XN[k][0].toLowerCase() : K[k].one}`, Help.buyChecklist(E.fog(st, pw), pw, k)); commit(pw, { t: 'buy', k, n: 1 }); };
       b.title = k === 'fac' ? 'A new factory' : k === 'hut' ? "A codebreakers' hut at your capital: 1 codebreaking point a turn while it stands (one a side)." : k === 'cipher' ? "A new cipher: the enemy's codebreaking level against you drops by 2." : `${K[k].name}: ${K[k].note || ''}`;
       shop.appendChild(b);
     }
@@ -562,6 +577,10 @@
       const ch = () => { renderDock(); R.setState(st, viewPowers(), uiFor(st)); };
       if (tot(mv)) panel.appendChild(steppers(st, pw, mv, S.selU.u, ch));
       if (tot(cg)) panel.appendChild(steppers(st, pw, cg, S.selU.c, ch, 'cargo'));
+      if (combat && tot(S.selU.u)) {
+        const opts2 = Help.attackOptions(E.fog(st, pw), pw, x, S.selU.u).slice(0, 4);
+        if (opts2.length) { const box = el('div', 'aopts'); box.appendChild(el('div', 'aoH', `${opts2.length > 1 ? 'Your choices' : 'Your choice'}: the odds with these units${opts2.some(o => o.loose) ? ' (purple: not in your orders)' : ''}`)); for (const o of opts2) { const b = el('button', 'aopt' + (o.loose ? ' loose' : '') + (o.empty ? ' take' : ''), `<b>${esc(E.nodes(st)[o.to].name)}${o.vc ? ' ★' : ''}</b><span>${o.empty ? (E.nodes(st)[o.to].sea ? 'sink the transports' : 'empty: take it at once') : `<i>${Math.round(o.win * 100)}%</i> to win`}</span><small>${o.empty ? (o.value ? `+$${o.value} a turn` : '') : `you lose ~$${Math.round(o.aLoss)} · they lose ~$${Math.round(o.dLoss)}`}${!o.empty && o.value ? ` · +$${o.value} a turn` : ''}</small>`); b.dataset.to = o.to; b.title = o.text; b.onclick = () => actTap(S.game, o.to); box.appendChild(b); } panel.appendChild(box); }
+      }
       panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; refresh(); }), el('span', 'grow'), next]));
       return;
     }
@@ -593,6 +612,8 @@
   function onFx(f) {
     const st = S.game; if (!st) return;
     const N = E.nodes(st), Pw = P();
+    if (f.seq > S.fxPlayed) S.fxPlayed = f.seq;
+    flowBeat(f); awayTrack(f);
     if (f.kind === 'battle') { S.bv = { at: f.at, A: f.A, D: f.D, a: f.a, d: f.d, rolls: [], aLost: {}, dLost: {}, end: null, type: f.type }; Snd.alarm(); }
     else if (f.kind === 'roll') { if (!S.bv || S.bv.at !== f.at) S.bv = bvFrom(st); if (S.bv) { S.bv.rolls.push(f); Snd.dice(); } }
     else if (f.kind === 'cas' && S.bv && S.bv.at === f.at) { const t = f.side === 'A' ? S.bv.aLost : S.bv.dLost; for (const k in f.lost) t[k] = (t[k] || 0) + f.lost[k]; }
@@ -659,6 +680,7 @@
     panel.appendChild(el('div', 'odds', kind === 'raid' ? 'Anti-aircraft guns fire first; each bomber that gets through rolls a die of damage.' : `Chance to win from here: <b>${Math.round(odds.win * 100)}%</b> · expected losses $${Math.round(odds.aLoss)} against $${Math.round(odds.dLoss)}`));
     const items = [];
     if (b.stage === 'decide' && E.isLegal(st, b.A, { t: 'retreat' })) items.push(btn('Retreat', 'ghost', () => commit(b.A, { t: 'retreat' })));
+    else if (kind !== 'raid') { const rb = btn('Retreat', 'ghost off', () => toastChk('Can\'t retreat now', Help.retreatChecklist(E.fog(st, b.A), b.A))); rb.setAttribute('aria-disabled', 'true'); rb.id = 'retreatBtn'; items.push(rb); }
     items.push(el('span', 'grow'));
     if (kind !== 'raid') items.push(btn('Fight it out', '', () => { S.autoBattle = true; commit(b.A, { t: 'fight' }); }));
     items.push(btn(b.stage === 'start' ? (kind === 'raid' ? 'Drop the bombs' : 'Roll the dice') : 'Next round', 'war', () => { S.autoBattle = false; commit(b.A, { t: 'fight' }); }));
@@ -834,9 +856,10 @@
   }
 
   // ---------- taps ----------
-  function onTap(id, sx, sy) {
+  function onTap(id, sx, sy, look) {
     const st = S.game; if (!st) return;
-    if (id == null || id < 0) { hideCard(); if (canAct() && S.sel != null) { S.sel = null; S.selU = null; refresh(); } return; }
+    if (id == null || id < 0) { hideCard(); if (canAct() && S.sel != null && !look) { S.sel = null; S.selU = null; refresh(); } return; }
+    if (look) { showCard(id, sx, sy, true); return; }   // a long press looks without acting
     if (canAct() && actTap(st, id)) { hideCard(); return; }
     showCard(id, sx, sy, true);
   }
@@ -867,9 +890,11 @@
         if (d.type === 'loose') { const nm = E.nodes(st)[id].vc || E.nodes(st)[id].name; confirmSheet('Loose orders', `${nm} wasn't in your sealed orders. Attacking it gives the enemy's codebreakers a level (once this turn). Calling off an attack is always free.`, 'Attack anyway', () => commit(pw, d.a)); refresh(); return true; }
         commit(pw, d.a); return true; } }
       if (selectable(st, id)) { if (S.sel === id) { S.sel = null; S.selU = null; } else { S.sel = id; S.selU = defaultSel(st, id); } refresh(); return true; }
+      // a place the selection can't go: say why, with a checklist
+      if (S.sel != null && S.selU && tot(S.selU.u)) { const c = Help.moveChecklist(E.fog(st, pw), pw, S.sel, id, S.selU.u); if (!c.ok) { toastChk(`Can't go to ${E.nodes(st)[id].name}`, c); return false; } }
       return false;
     }
-    if (sp === 'place') { if (S.placeK && E.placeSpots(st, pw, S.placeK).includes(id)) { commit(pw, { t: 'place', at: id, k: S.placeK, n: 1 }); return true; } return false; }
+    if (sp === 'place') { if (S.placeK && E.placeSpots(st, pw, S.placeK).includes(id)) { commit(pw, { t: 'place', at: id, k: S.placeK, n: 1 }); return true; } if (S.placeK) { const c = Help.placeChecklist(E.fog(st, pw), pw, S.placeK, id); if (!c.ok) toastChk(`Can't place ${S.placeK === 'fac' ? 'a factory' : K[S.placeK].one} in ${E.nodes(st)[id].name}`, c); } return false; }
     return false;
   }
   function onHover(id, sx, sy) { if (id === S.hover) { if (id >= 0) moveCard(sx, sy); return; } S.hover = id; if (id >= 0) showCard(id, sx, sy, false); else hideCard(); if (R) R.setState(S.game, viewPowers(), uiFor(S.game)); }
@@ -884,6 +909,14 @@
     if (!n.sea && st.fac[id]) extra.push(`<div class="mut">🏭 Factory: up to ${E.placeLimit(st, id)} new units a turn</div>`);
     if (!n.sea && E.capitalOf(st, st.orig[id]) === id) extra.push(`<div class="mut">Capital of ${esc(P()[st.orig[id]].name)}</div>`);
     if (n.china) extra.push('<div class="mut">Chinese land: Chinese units stay inside China.</div>');
+    // what it is facing, what the enemy plans for it, and the odds of attacking it with your selection
+    const me = myPw();
+    if (me != null && st.phase === 'play') {
+      const v = E.fog(st, me);
+      if (!n.sea && viewPowers().includes(o)) { const ps = Help.placeStatus(E.fog(st, o), o, id); if (ps) extra.push(`<div class="stat ${ps.level}">${esc(ps.text)}</div>`); }
+      for (const g of Help.intents(v, me).filter(g => g.from.includes(id) || g.to === id).slice(0, 2)) extra.push(`<div class="intent" style="--c:${P()[g.pw].hex}">${g.to === id ? `⚠ Next ${esc(P()[g.pw].name)} turn: likely attacked from ${esc(g.from.map(x => E.nodes(st)[x].name).join(' and '))} by ${g.n} unit${g.n === 1 ? '' : 's'} (${Math.round(g.win * 100)}% to win if nothing changes)` : esc(g.text)}</div>`);
+      if (canAct() && st.step === 'combat' && S.sel != null && S.selU && tot(S.selU.u)) { const op = Help.attackOptions(E.fog(st, st.turn), st.turn, S.sel, S.selU.u).find(q => q.to === id); if (op) extra.push(`<div class="fc">${op.empty ? 'Empty: your units take it at once.' : `If you attack with these: <b>${Math.round(op.win * 100)}%</b> to win · you lose ~$${Math.round(op.aLoss)}, they lose ~$${Math.round(op.dLoss)}`}</div>`); }
+    }
     c.innerHTML = `<h4>${esc(n.name)}</h4><div class="mut">${kind}</div>${n.sea ? '' : `<div class="own" style="--c:${P()[o].hex}">${o === st.orig[id] ? 'Held by ' : 'Occupied by '}${esc(P()[o].name)}</div>`}${extra.join('')}${groups || '<div class="mut">No units</div>'}`;
     c.style.setProperty('--c', n.sea ? '#4f7f8f' : P()[o].hex);
     c.classList.remove('hidden'); moveCard(sx, sy);
@@ -892,6 +925,122 @@
   function moveCard(sx, sy) { const c = $('#card'), st = $('#stage').getBoundingClientRect(); const w = c.offsetWidth, h = c.offsetHeight; let x = sx + 16, y = sy + 16; if (x + w > st.width - 6) x = sx - w - 16; if (x < 6) x = 6; if (y + h > st.height - 6) y = sy - h - 16; if (y < 6) y = 6; c.style.left = x + 'px'; c.style.top = y + 'px'; }
   function hideCard() { $('#card').classList.add('hidden'); }
 
+  // ================= the game explains itself =================
+  // the power the help is for: the one acting, if it is yours, else your first
+  function myPw() { const st = S.game, vp = viewPowers(); if (!st || !vp.length) return null; const a = actorPw(); if (vp.includes(a)) return a; if (vp.includes(st.turn)) return st.turn; return vp[0]; }
+  const coachOn = () => store.get('if:coach', true) !== false;
+  const intentsOn = () => store.get('if:intents', true) !== false;
+  // the 💡 line: the most useful next move and why, from what your seat can see
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game, pw = myPw();
+    if (!box || !coachOn() || !st || pw == null || st.phase !== 'play' || S.curtain != null || (st.step === 'battle' && st.battle && R && R.busy())) { if (box) box.classList.add('hidden'); return; }
+    const a = Help.advice(E.fog(st, pw), pw)[0];
+    if (!a) { box.classList.add('hidden'); return; }
+    if (box.dataset.text !== a.text || box.classList.contains('hidden')) {
+      box.innerHTML = `<button class="go2">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.dataset.text = a.text;
+      box.querySelector('.go2').onclick = () => { if (a.target != null && R) { R.focusNode(a.target, 3); const r = $('#stage').getBoundingClientRect(); setTimeout(() => showCard(a.target, r.width / 2, Math.max(40, r.height * 0.18), true), 400); } else toast(a.text); };
+      box.querySelector('.x').onclick = () => { store.set('if:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.dataset.k = a.k; box.classList.remove('hidden'); box.classList.toggle('watching', a.k === 'wait' || a.k === 'watch');
+  }
+  // "While you were away": the others' turns, summed up at the start of yours
+  function awayTrack(f) {
+    const st = S.game;
+    if (f.kind === 'turn') {
+      const mineNow = mineSeat(st.ctrl[f.pw]) && viewPowers().includes(f.pw), wasMine = S.lastTurnPw != null && mineSeat(st.ctrl[S.lastTurnPw]) && st.ctrl[S.lastTurnPw] === st.ctrl[f.pw];
+      if (mineNow && !wasMine) { const L = Help.away(S.awayBuf, E.fog(st, f.pw), viewPowers()); S.away = L.length ? { lines: L, round: f.round, seat: st.ctrl[f.pw] } : null; S.awayClosed = false; }
+      else if (!mineNow) S.away = null;
+      if (mineNow) S.awayBuf = [];
+      S.lastTurnPw = f.pw; return;
+    }
+    S.awayBuf.push(f); if (S.awayBuf.length > 400) S.awayBuf.splice(0, S.awayBuf.length - 400);
+  }
+  function renderAway() {
+    const box = $('#away'), st = S.game; if (!box) return;
+    if (!st || st.phase !== 'play' || !S.away || S.awayClosed || S.viewer !== S.away.seat || S.curtain != null || !viewPowers().includes(st.turn)) { box.classList.add('hidden'); return; }
+    const L = S.away.lines, show = L.slice(0, 4);
+    box.innerHTML = `<h5>While you were away <button aria-label="Close">✕</button></h5>${show.map(l => `<p>${esc(l)}</p>`).join('')}${L.length > show.length ? `<p class="more">and ${L.length - show.length} more in the war diary</p>` : ''}`;
+    box.querySelector('button').onclick = () => { S.awayClosed = true; renderAway(); };
+    box.classList.remove('hidden');
+  }
+  // money that changes hands in events the map hasn't shown yet (the counter waits for the beat)
+  function pendingMoney(st, pw) {
+    let d = 0;
+    for (const f of st.fxq) {
+      if (f.seq <= S.fxPlayed) continue;
+      if ((f.kind === 'income' || f.kind === 'money') && f.pw === pw) d += f.n || 0;
+      else if (f.kind === 'capture' && f.plunder) { if (f.by === pw) d += f.plunder; if (f.prev === pw) d -= f.plunder; }
+      else if (f.kind === 'raid' && f.def === pw) d -= f.dmg || 0;
+    }
+    return d;
+  }
+  // the treasury counter ticks to its new value and pulses (gold up, red down)
+  function setBank(pw, val) {
+    const b = S.bank, e = $('#bank');
+    if (b.pw !== pw || b.shown == null) { cancelAnimationFrame(b.raf); b.pw = pw; b.shown = val; b.to = val; e.textContent = '$' + val; return; }
+    if (val === b.to) return;
+    const from = b.shown, t0 = performance.now(), dur = 700 * Math.max(0.5, window.IF_TEST_SPEED || 1); b.to = val;
+    const box = $('#bankBox'); box.classList.remove('up', 'down'); void box.offsetWidth; box.classList.add(val > from ? 'up' : 'down');
+    cancelAnimationFrame(b.raf);
+    const tick = () => { const k = Math.min(1, (performance.now() - t0) / dur); b.shown = Math.round(from + (val - from) * k); e.textContent = '$' + b.shown; if (k < 1) b.raf = requestAnimationFrame(tick); };
+    tick(); setTimeout(() => { if (b.shown !== b.to) { b.shown = b.to; e.textContent = '$' + b.to; } }, dur + 80);
+  }
+  // every gain and loss of money is a beat: the map shows it (coins over the capital), a note gives the numbers,
+  // the counter ticks, and the war diary keeps it
+  function flowBeat(f) {
+    const st = S.game, Pw = P(), N = E.nodes(st), mineP = pw => viewPowers().includes(pw);
+    let t = null;
+    if (f.kind === 'income' && mineP(f.pw) && f.n) { const parts = (f.parts || []).filter(q => q[1]); t = `💰 +$${f.n} income for ${Pw[f.pw].name}${parts.length > 1 ? ` (${parts.map(q => `${q[0] === 'Territories' ? 'territories' : q[0]} ${q[1]}`).join(', ')})` : ''}`; }
+    else if (f.kind === 'income' && mineP(f.pw) && f.capLost) t = `💰 ${Pw[f.pw].name} has lost its capital: no income this turn`;
+    else if (f.kind === 'capture' && f.plunder && (mineP(f.by) || mineP(f.prev))) t = mineP(f.by) ? `💰 +$${f.plunder}: ${Pw[f.by].short} seizes the ${Pw[f.prev].short} treasury in ${N[f.at].name}` : `💰 -$${f.plunder}: ${Pw[f.by].short} seized your treasury in ${N[f.at].name}`;
+    else if (f.kind === 'raid' && (mineP(f.def) || mineP(f.pw))) t = mineP(f.def) ? `💣 -$${f.dmg}: bombers hit your factory in ${N[f.at].name}` : `💣 Your bombers cost ${Pw[f.def].short} $${f.dmg} in ${N[f.at].name}`;
+    else if (f.kind === 'money' && mineP(f.pw) && f.n) t = `🃏 ${f.n > 0 ? '+' : '-'}$${Math.abs(f.n)} for ${Pw[f.pw].name} from the event card`;
+    if (!t) return;
+    S.flowLog.push({ seq: f.seq, kind: f.kind, text: t }); if (S.flowLog.length > 60) S.flowLog.shift();
+    toast(t, 'money');
+    setTimeout(() => { if (S.game) renderHUD(); }, 0);
+  }
+  // a checklist as a note: what a blocked action still needs
+  function toastChk(title, c) {
+    const box = $('#toasts'), n = el('div', 'toast chk', `<b>${esc(title)}</b>${c.items.map(i => `<span class="${i.info ? 'i' : i.ok ? 'y' : 'n'}">${esc(i.text)}</span>`).join('')}`);
+    box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); Snd.bad && Snd.bad();
+    setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 7000);
+    return n;
+  }
+  // ---------- the guided first game: coach cards on the real board ----------
+  const tourList = () => Help.tourSteps(S.game ? S.game.opts : opts);
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('if:tour', '') === 'done') return;
+    if (!canAct() || st.step !== 'buy') return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct()) startTour(); }, 900 * Math.max(0.05, window.IF_TEST_SPEED || 1));
+  }
+  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
+  function endTour() { S.tour = null; store.set('if:tour', 'done'); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; tourHi(); }
+  function renderTour() {
+    const T = tourList(), t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂ Back</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden', 'low');
+    // "Try it now": the step moves on by itself once you buy something (only while it is showing in your buy step)
+    t.armed = step.wait === 'act' && !!S.game && canAct() && S.game.step === 'buy';
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) { endTour(); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; renderTour(); } };
+    tourHi();
+  }
+  // the step's target glows (the dock re-renders often, so this runs after every render); on a small screen the card
+  // moves to the other end of the map if it would cover its own target
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const T = tourList(), step = T[t.i], st = S.game; if (!step) return;
+    if (step.wait === 'act' && t.armed && st && tot(st.cart) > 0) { t.armed = false; if (t.i < T.length - 1) { t.i++; return renderTour(); } }
+    if (!step.target) return; const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0); if (!e) return; e.classList.add('coachHi');
+    const box = $('#coach'), r = e.getBoundingClientRect();
+    box.classList.remove('low'); const a = box.getBoundingClientRect();
+    if (a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom) box.classList.add('low');
+    if (t.shown !== t.i) { t.shown = t.i; try { if (e.closest('.dock')) e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* old browsers */ } }
+  }
+
   // ---------- banners, toasts, sheets ----------
   function banner(title, sub, col) { const b = $('#banner'); b.innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.setProperty('--c', col || 'var(--brass)'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   function turnBanner(f) {
@@ -899,7 +1048,7 @@
     banner(mineNow && (S.mode === 'online' || humansHere(st).length > 1 || true) ? (mineNow ? `Your turn: ${P()[f.pw].name}` : P()[f.pw].name) : P()[f.pw].name, `Round ${f.round} · ${p.name}${mineNow && S.mode === 'local' && humansHere(st).length > 1 ? ' · pass the device' : ''}`, P()[f.pw].hex);
     if (mineNow) Snd.turn();
   }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
+  function toast(t, cls) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, cls === 'money' ? 5000 : 3400); }
   function overlay(html, sticky) {
     const o = el('div', 'overlay', html); $('#overlayRoot').appendChild(o);
     o.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeOverlay(o));
@@ -909,9 +1058,12 @@
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
   function menu() {
     const st = S.game, mySeats = st ? st.players.filter(p => mineSeat(p.id)) : [], ch = mySeats.length && mySeats[0].choose;
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">Unit chart</button><button id="mCas">${ch ? 'Casualties: I choose' : 'Casualties: cheapest first'}</button><button id="mFast">${S.fastBots ? 'Bots: fast' : 'Bots: normal speed'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mTour">Replay the guided tour</button><button id="mCoach">${coachOn() ? '💡 Advice line: on' : '💡 Advice line: off'}</button><button id="mIntents">${intentsOn() ? 'Enemy plans on the map: on' : 'Enemy plans on the map: off'}</button><button id="mKey">Unit chart</button><button id="mCas">${ch ? 'Casualties: I choose' : 'Casualties: cheapest first'}</button><button id="mFast">${S.fastBots ? 'Bots: fast' : 'Bots: normal speed'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
+    o.querySelector('#mTour').onclick = () => { closeOverlay(o); startTour(); };
+    o.querySelector('#mCoach').onclick = () => { store.set('if:coach', !coachOn()); closeOverlay(o); renderDock(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    o.querySelector('#mIntents').onclick = () => { store.set('if:intents', !intentsOn()); closeOverlay(o); refresh(); toast(intentsOn() ? 'Enemy plans show on the map.' : 'Enemy plans hidden (their cards still say them).'); };
     o.querySelector('#mCas').onclick = () => { closeOverlay(o); choose = !ch; store.set('if:choose', choose); for (const p of mySeats) commit(p.powers[0], { t: 'pref', seat: p.id, choose }); toast(choose ? 'You choose your own casualties.' : 'Your cheapest units are taken first.'); };
     o.querySelector('#mFast').onclick = () => { S.fastBots = !S.fastBots; store.set('if:fast', S.fastBots); closeOverlay(o); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
@@ -991,10 +1143,13 @@
       <h3>Transports</h3><ul><li>A transport carries 2 land units (at most one that isn't infantry). Troops board by moving from the shore into its sea zone; the transport sails; troops land by moving from the sea zone onto a shore.</li><li>Clear enemy warships out of a sea zone before landing troops from it. Transports can't fight: left alone with enemy warships, they are sunk.</li></ul>
       ${T.extras.length ? `<h3>Special rules</h3><ul>${T.extras.map(x => `<li><b>${esc(x.name)}${x.opt ? ' (optional)' : ''}:</b> ${esc(x.text)}</li>`).join('')}${T.powers.filter(p => p.stay).map(p => `<li><b>${esc(p.name)}</b> buys only ${p.buys.map(k => K[k].many).join(' and ')}, places them in any Chinese land it holds (2 a territory) and never leaves China.</li>`).join('')}</ul>` : ''}
       ${newRules(T, vo, th)}
+      <h3>Help on screen</h3><ul><li>The <b>💡 line</b> under the map suggests a next move and says why, with numbers ("Kiev is outnumbered 3 to 1: infantry holds it cheapest"). Tap it to fly there. Turn it off in the ☰ menu.</li><li><b>Before you attack</b>, pick a stack in the combat move: the dock lists every target in reach with your chance to win and the losses to expect.</li><li><b>Enemy plans:</b> dashed arrows in the enemy's colour show what it will most likely attack next turn (worked out by the bots' own planner from what you can see). Hover or tap an enemy stack for its "Next ... turn:" line.</li><li><b>Can't do something?</b> Tap the greyed button or the place anyway: a checklist says what is missing ("✗ $4 of $6", "✗ no land of yours within 1 move after the battle").</li><li><b>Money:</b> income rises from your capital, a note gives the sum and the treasury ticks up. At the start of your turn, <b>While you were away</b> sums up the others' turns.</li><li>Hover or tap any place for its card; press and hold to look without acting.</li></ul>
+      <div class="ends" style="justify-content:flex-start"><button class="btn small" id="rTour">Replay the guided tour</button></div>
       <h3>Fair bots</h3><p>Everyone sees the whole board. Bots never see the dice to come or the order of the event deck; their "what if" battles use their own private dice. With Signals on, a bot never sees the other side's sealed orders: it knows only its own intercept, decoded to its level. The tests check that shuffling everything a bot shouldn't know doesn't change its move. Each bot has a secret personality, revealed when the war ends.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = o.querySelector('#rTour'); tb.onclick = () => { closeOverlay(o); if (S.game) startTour(); else { store.set('if:tour', ''); toast('The tour starts on the first turn of your next war.'); } };
     if (focus) { const h = o.querySelector('#r-' + focus); if (h) setTimeout(() => h.scrollIntoView({ block: 'start' }), 30); }
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.querySelector('.overlay')) { const os = document.querySelectorAll('.overlay'); closeOverlay(os[os.length - 1]); } else if (S.sel != null) { clearSel(); refresh(); } } });
-  window.__if = { S, E, ME, commit, refresh, onTap, get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw };
+  window.__if = { S, E, Help, ME, commit, refresh, onTap, onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw };
 })();

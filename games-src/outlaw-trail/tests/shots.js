@@ -14,7 +14,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const shot = n => p.screenshot({ path: path.join(SHOTS, `best-${kind}-${n}.jpg`), type: 'jpeg', quality: 85 });
     const ff = () => p.evaluate(() => { window.__otFast = 1; const o = window.__ot, ph = o.S.st.phase; if (ph === 'heist' || ph === 'chase') o.ff(); else o.bot(); });
     const phase = () => p.evaluate(() => window.__ot.S.st.phase);
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await sleep(300);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await p.reload(); await sleep(300);
     await p.evaluate(() => window.__ot.startRun('charm', 4242)); await sleep(200);
     // the first heist, a few seconds in, cones visible
     let g = 0; while (await phase() !== 'heist' && g++ < 60) await ff();
@@ -42,7 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     g = 0; while (await phase() !== 'over' && g++ < 400) await ff();
     await p.evaluate(() => window.__ot.show()); await sleep(500); await shot('over');
     // ---- the new systems: a plan with a revealed catch, a heist with dynamite, the level-up choice, the gear shop
-    await p.evaluate(() => localStorage.clear());
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); });
     const seed = await p.evaluate(() => { // a Hard Cases run whose first plan has a catch the bot's looks turn up
       const o = window.__ot;
       for (let s = 1; s < 400; s++) { const st = o.OT.newRun({ seed: s, gang: 'hard' }); let n = 0; while (st.phase !== 'plan' && st.phase !== 'over' && n++ < 500) o.OT.apply(st, o.Bots.botAct(st));

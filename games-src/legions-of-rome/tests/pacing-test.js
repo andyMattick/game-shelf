@@ -46,7 +46,7 @@ function checkBeats(L, me) {
     const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage(); p.setDefaultTimeout(240000); watchErr(p, kind);
     const shot = name => p.screenshot({ path: path.join(SHOTS, `${TAG}-${kind}-${name}.jpg`), type: 'jpeg', quality: 78 });
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:battleView', '"map"'); localStorage.setItem('lr:bots', '2'); }); await p.reload(); await sleep(500);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:battleView', '"map"'); localStorage.setItem('lr:bots', '2'); }); await p.reload(); await sleep(500);
     await p.click('#startBots', { noWaitAfter: true }); await sleep(2000);
     await p.evaluate(() => { window.__lrSeqLog = []; });
     const me = await p.evaluate(() => window.__lr.S.viewer);
@@ -116,7 +116,7 @@ function checkBeats(L, me) {
   if (PARTS.includes('2d')) { const ctx = await browser.newContext({ viewport: { width: 1000, height: 720 } });
     await ctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { if (/webgl/.test(k)) return null; return g.call(this, k, o); }; });
     const p = await ctx.newPage(); p.setDefaultTimeout(240000); watchErr(p, '2d');
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:battleView', '"map"'); localStorage.setItem('lr:bots', '1'); }); await p.reload(); await sleep(400);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:battleView', '"map"'); localStorage.setItem('lr:bots', '1'); }); await p.reload(); await sleep(400);
     await p.click('#startBots', { noWaitAfter: true }); await sleep(1500); await p.evaluate(() => { window.__lrSeqLog = []; });
     const me = await p.evaluate(() => window.__lr.S.viewer); let shotDone = false;
     const t0 = Date.now(); while (Date.now() - t0 < 600000) { const r = await quickStep(p); const L = await log(p); const st = await p.evaluate(() => window.__lr.S.seq && window.__lr.S.seq.stage); if (st === 'aim' && !shotDone) { shotDone = true; await p.screenshot({ path: path.join(SHOTS, `${TAG}-2d-bot-aim.jpg`), type: 'jpeg', quality: 75 }); } if (L.some(s => s && s.stage === 'summary') && checkBeats(L, me).moves.length && r === 'me') break; await sleep(50); } // (a march already under way when the log started doesn't count: wait for a whole one)
@@ -127,7 +127,7 @@ function checkBeats(L, me) {
   // ---- online: two tabs see the same sequence of the bot's beats
   if (PARTS.includes('online')) { const ctx = await browser.newContext({ viewport: { width: 1000, height: 760 } });
     const A = await ctx.newPage(), B = await ctx.newPage(); A.setDefaultTimeout(240000); B.setDefaultTimeout(240000); watchErr(A, 'A'); watchErr(B, 'B');
-    await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:battleView', '"map"'); }); await A.reload(); await B.goto(URL); await sleep(600);
+    await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:battleView', '"map"'); }); await A.reload(); await B.goto(URL); await sleep(600);
     await A.bringToFront(); await A.fill('#myName', 'Alba'); await A.click('.tabs [data-mode=online]'); await A.click('#createRoom'); await sleep(800);
     const code = await A.$eval('#lobbyCode', e => e.textContent.trim());
     await A.click('#addBot'); await sleep(500);

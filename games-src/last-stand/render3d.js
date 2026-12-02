@@ -870,6 +870,7 @@
           if (!air && t - ld > 0.06) { ld = t; dust(tok.P); }
         }, () => {
           tokens.splice(tokens.indexOf(tok), 1); applyAfter(f.after);
+          if (f.cap && hooks.flow) hooks.flow(f);
           if (f.cap) { flag(f.to, f.pw); snd(N[f.to].city ? 'capture' : 'flag'); if (f.cap.laser && f.pw !== 0) { boom(towerTop(f.to), 1.4); label('Laser tower destroyed!', cityOf(f.to), '#ff9a80', 1.6); } if (N[f.to].city) label(f.pw === 0 ? `${N[f.to].name} is free!` : `${N[f.to].name} falls`, cityOf(f.to), f.pw === 0 ? '#bcd6ff' : LS.POWERS[f.pw].light, 1.8, true); }
         });
         return;
@@ -895,20 +896,20 @@
       if (k === 'laser') {
         const A = towerTop(f.from), B0 = ptOf(f.at), B = [B0[0], B0[1] + 0.12, B0[2]];
         if (watch()) beat(0.9, 'target', f, { sel: f.from, marks: [f.at], markRGB: '120,230,255', markGlyph: '✸' }, `The ${NM(f.from)} tower aims at ${NM(f.at)}`, [(A[0] + B[0]) / 2, 0, (A[2] + B[2]) / 2]);
-        step(1.0, () => { bringIntoView([(A[0] + B[0]) / 2, 0, (A[2] + B[2]) / 2]); tell('move', f, `The ${NM(f.from)} tower fires at ${NM(f.at)}`); snd('laser'); beams.push({ A, B, t0: t, hit: f.hit, dur: 0.9 * runSpeed }); flash(A, 0.6, true); hooks.laser && hooks.laser(f); }, null, () => { applyAfter(f.after); if (f.hit) { boom(B, 1.1); snd('boom'); label(`${LS.KIND[f.k].one} destroyed`, B0, '#9ff4ff', 1.3); } else { sparks(B, 8); label('Miss', B0, '#cfd8e0', 1); } });
+        step(1.0, () => { bringIntoView([(A[0] + B[0]) / 2, 0, (A[2] + B[2]) / 2]); tell('move', f, `The ${NM(f.from)} tower fires at ${NM(f.at)}`); snd('laser'); beams.push({ A, B, t0: t, hit: f.hit, dur: 0.9 * runSpeed }); flash(A, 0.6, true); hooks.laser && hooks.laser(f); }, null, () => { applyAfter(f.after); hooks.flow && hooks.flow(f); if (f.hit) { boom(B, 1.1); snd('boom'); label(`${LS.KIND[f.k].one} destroyed`, B0, '#9ff4ff', 1.3); } else { sparks(B, 8); label('Miss', B0, '#cfd8e0', 1); } });
         return;
       }
-      if (k === 'laserBuilt') { const P = SC.TOWER[f.at]; if (watch()) beat(0.8, 'target', f, { marks: [f.at], markRGB: '120,230,255', markGlyph: '▲' }, `A laser tower for ${NM(f.at)}`, P); step(1.0, () => { bringIntoView(P); tell('move', f, `A laser tower rises over ${NM(f.at)}`); rises.push({ at: f.at, t0: t }); applyAfter(f.after); snd('build'); sparks([P[0], P[1] + 0.2, P[2]], 16); label('Laser tower', cityOf(f.at), '#9ff4ff', 1.4); }); return; }
+      if (k === 'laserBuilt') { const P = SC.TOWER[f.at]; if (watch()) beat(0.8, 'target', f, { marks: [f.at], markRGB: '120,230,255', markGlyph: '▲' }, `A laser tower for ${NM(f.at)}`, P); step(1.0, () => { bringIntoView(P); tell('move', f, `A laser tower rises over ${NM(f.at)}`); rises.push({ at: f.at, t0: t }); applyAfter(f.after); hooks.flow && hooks.flow(f); snd('build'); sparks([P[0], P[1] + 0.2, P[2]], 16); label('Laser tower', cityOf(f.at), '#9ff4ff', 1.4); }); return; }
       if (k === 'card') { step(watch() ? 1.5 : 1.1, () => { tell('card', f, 'A partisan card is played'); hooks.card && hooks.card(f); snd('radio'); }); return; }
       if (k === 'place') {
         const P1 = ptOf(f.at), tok = { pw: 0, u: { [f.k]: 1 }, P: [P1[0], P1[1] + 2.2, P1[2]], chute: true, face: 0 };
         if (watch()) beat(0.5, 'target', f, { marks: [f.at], markGlyph: '✚' }, `A ${ONE(f.k)} for ${NM(f.at)}`, P1);
-        step(0.8, () => { tokens.push(tok); bringIntoView(P1); tell('move', f, `A ${ONE(f.k)} drops into ${NM(f.at)}`); snd('drop'); }, q => { tok.P = [P1[0] + Math.sin(q * 5) * 0.05, P1[1] + 2.2 * (1 - easeOut(q)), P1[2]]; }, () => { tokens.splice(tokens.indexOf(tok), 1); applyAfter(f.after); dust(P1); dust(P1); if (f.cap) { flag(f.at, 0); if (N[f.at].city) label(`${N[f.at].name} is free!`, cityOf(f.at), '#bcd6ff', 1.8, true); } });
+        step(0.8, () => { tokens.push(tok); bringIntoView(P1); tell('move', f, `A ${ONE(f.k)} drops into ${NM(f.at)}`); snd('drop'); }, q => { tok.P = [P1[0] + Math.sin(q * 5) * 0.05, P1[1] + 2.2 * (1 - easeOut(q)), P1[2]]; }, () => { tokens.splice(tokens.indexOf(tok), 1); applyAfter(f.after); dust(P1); dust(P1); if (f.cap && hooks.flow) hooks.flow(f); if (f.cap) { flag(f.at, 0); if (N[f.at].city) label(`${N[f.at].name} is free!`, cityOf(f.at), '#bcd6ff', 1.8, true); } });
         return;
       }
       if (k === 'supply') {
         const xs = Object.keys(f.lost).map(Number);
-        step(1.3, () => { snd('bad'); xs.forEach(x => { const P = ptOf(x); label('🏳️ Out of supply', P, '#fff', 1.6); smoke(P, 8); }); bringIntoView(ptOf(xs[0])); }, null, () => applyAfter(f.after));
+        step(1.3, () => { snd('bad'); xs.forEach(x => { const P = ptOf(x); label('🏳️ Out of supply', P, '#fff', 1.6); smoke(P, 8); }); bringIntoView(ptOf(xs[0])); }, null, () => { applyAfter(f.after); hooks.flow && hooks.flow(f); });
         return;
       }
       if (k === 'round') { step(0.3, () => hooks.round && hooks.round(f)); return; }
@@ -1185,6 +1186,18 @@
       if (ui.dests) for (const d of ui.dests) pin(d.to, d.enter ? '#e2702a' : '#c99a2e', d.enter ? '⚑' : '➜', ui.dests.length > 8);
       if (ui.targets && !(ui.sel != null && ui.targets.length === 1 && ui.targets[0] === ui.sel && false)) for (const x of ui.targets) pin(x, '#d93a2b', '⚔');
       if (ui.marks) for (const x of ui.marks) pin(x, ui.markRGB === '120,230,255' ? '#1f9fc4' : '#c99a2e', ui.markGlyph || (ui.markRGB === '120,230,255' ? (st.step === 'laser' ? '✸' : '▲') : '✚'), ui.marks.length > 6);
+      // intents: what the other side will likely attack next turn (hover a territory), drawn as arrows
+      if (ui.intents) for (const it of ui.intents) {
+        const B = ptOf(it.at), b = project([B[0], B[1] + 0.08, B[2]]); if (!b) continue; const col = LS.POWERS[it.pw].light;
+        for (const x of it.from) {
+          const A = ptOf(x), a = project([A[0], A[1] + 0.08, A[2]]); if (!a) continue;
+          const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.25;
+          ctx.lineCap = 'round'; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -t * 24;
+          for (const [w, c] of [[7, 'rgba(8,10,16,.65)'], [3.5, col]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(mx, my, b[0], b[1]); ctx.stroke(); }
+          ctx.setLineDash([]); const an = Math.atan2(b[1] - my, b[0] - mx); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(8,10,16,.75)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(b[0] + Math.cos(an) * 4, b[1] + Math.sin(an) * 4); ctx.lineTo(b[0] + Math.cos(an + 2.6) * 15, b[1] + Math.sin(an + 2.6) * 15); ctx.lineTo(b[0] + Math.cos(an - 2.6) * 15, b[1] + Math.sin(an - 2.6) * 15); ctx.closePath(); ctx.stroke(); ctx.fill();
+        }
+      }
       // another player's planned route, shown for a moment before the move
       if (ui.path && ui.path.length > 1) {
         const sp = ui.path.map(q => project([q[0], Math.max(0, hAt(q[0], q[1])) + 0.06, q[1]])).filter(Boolean);
@@ -1212,7 +1225,7 @@
     const zoomTo = d => { cam.home = false; cam.user = 4; cam.ty.dist = clamp(d, cam.minD, cam.maxD); };
     const panBy = (dx, dy) => { cam.home = false; cam.user = 4; const s = uPx, c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.ty.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey, t0: performance.now() }; });
     let hoverT = 0;
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
@@ -1220,7 +1233,7 @@
       if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true; if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.home = false; cam.user = 4; cam.ty.yaw -= dx * 0.006; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.42, 1.45); } } down.lx = sx; down.ly = sy; return; }
       if (e.pointerType === 'mouse' && hooks.hover) { const now = performance.now(); if (now - hoverT < 60) return; hoverT = now; hooks.hover(hit(sx, sy), sx, sy); }
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hit(sx, sy), sx, sy); });
+    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hit(sx, sy), sx, sy, performance.now() - d.t0 > 520); });
     ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; down = null; });
     ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hooks.hover && hooks.hover(-1); });
     ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
@@ -1229,6 +1242,7 @@
     const overview = () => { cam.home = true; cam.user = 0; fit(false); };
     return {
       cam, setState, busy, resize, sync, overview,
+      visOwn: () => (vis ? vis.own : null), visLaser: () => (vis ? vis.laser : null), // the map as the player sees it now (beats still to play aren't on it yet)
       focus: (wx, wy, zf) => { cam.user = 0; focusXZ(ux(wx), uz(wy), zf ? cam.fitDist / zf : 0); },
       focusNode: (x, zf) => { const P = ptOf(x); cam.user = 0; focusXZ(P[0], P[2], zf ? cam.fitDist / zf : 0); },
       zoom: f => zoomTo(cam.ty.dist / f), proj: (wx, wy) => { const x = ux(wx), z = uz(wy), p = project([x, hAt(x, z), z]); return p ? [p[0], p[1]] : [-1e4, -1e4]; },

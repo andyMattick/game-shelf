@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
   await ctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { if (/webgl/.test(k)) return null; return g.call(this, k, o); }; });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://localhost:8800/legions-of-rome/index.html'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400);
+  await p.goto('http://localhost:8800/legions-of-rome/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); }); await p.reload(); await p.waitForTimeout(400);
   await p.click('#startBots'); await p.waitForTimeout(3000);
   const r = await p.evaluate(() => ({ is3D: !!window.__lr.R.is3D, flat: document.querySelector('#viewCtl').classList.contains('flat'), rot: getComputedStyle(document.querySelector('#rotL')).display }));
   await p.click('#zoomIn'); await p.waitForTimeout(300);

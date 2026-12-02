@@ -15,9 +15,9 @@ const save = st => ({ payload: { v: 1, game: st, lastPlayers: [{ name: 'You' }, 
 (async () => {
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: VIEW, deviceScaleFactor: DEV === 'phone' ? 2 : 1 }); watch(p, errs, DEV);
-  const load = async st => { await p.goto(URL); await p.evaluate(([s, th]) => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('arcade:save:if', JSON.stringify(s)); }, [save(st), TH]); await p.goto(URL + '?resume=1'); await sleep(3500); };
+  const load = async st => { await p.goto(URL); await p.evaluate(([s, th]) => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('arcade:save:if', JSON.stringify(s)); }, [save(st), TH]); await p.goto(URL + '?resume=1'); await sleep(3500); };
   // 1. the title
-  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); }, TH); await p.reload(); await sleep(1200);
+  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); }, TH); await p.reload(); await sleep(1200);
   await p.screenshot({ path: `${OUT}-1-title.jpg`, quality: 85 });
   // 2. the start: the buy screen
   await p.click('#startBots'); await sleep(3500);

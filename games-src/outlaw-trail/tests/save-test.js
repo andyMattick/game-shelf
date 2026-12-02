@@ -10,7 +10,7 @@ const snap = p => p.evaluate(() => { const st = window.__ot.S.st; return JSON.st
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const errors = [];
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => errors.push(e.message));
-  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await sleep(300);
+  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await p.reload(); await sleep(300);
   await p.click('#startBtn'); await sleep(300);
   // (a) to the first heist
   let g = 0; while (await p.evaluate(() => window.__ot.S.st.phase) !== 'heist' && g++ < 60) await p.evaluate(() => { window.__otFast = 1; const o = window.__ot; if (o.S.st.phase === 'chase') o.ff(); else o.bot(); });

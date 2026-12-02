@@ -1,0 +1,369 @@
+/* Legions of Rome: the game explains itself. Pure functions over one seat's view (LRHelp.view), shared by the UI and
+ * the tests. Nothing here changes the state, and nothing reads what the seat can't see: the bots' secret personalities,
+ * the dice seed, and other Caesars' private envoys are taken out by view() (the same no-peek rule as the bots).
+ * - view: the state as one Caesar sees it;
+ * - advice: the "💡 what to do next" line, most useful first;
+ * - intents: what each bot Caesar will likely do next turn (the engine's own bot, run on what you can see);
+ * - campStatus, provStatus, tributeLine: a status line for each thing you own;
+ * - buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist: why an action is blocked, with
+ *   a tick or a cross and the numbers; each agrees with LR.check (tests/explain.js);
+ * - marchOptions: where a legion can go, side by side, with what each choice gives and risks;
+ * - away: the "while you were away" summary of the others' turns;
+ * - TOUR: the steps of the guided first game. */
+(function (root) {
+  'use strict';
+  const LR = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.LR;
+  const P = LR.P, SEA = LR.SEA, count = LR.count;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+  const strength = u => u.i + u.c * 1.5 + u.k * 2.2; // the bots' own rough measure of an army
+  const clone = s => JSON.parse(JSON.stringify(s));
+  const nm = (v, pid) => v.players[pid].name;
+  const troopsOf = (v, p, pid) => count(LR.units(v, p, pid));
+
+  // ---------- what one seat may see ----------
+  // Everything on the board is public. Hidden: the bots' personalities (revealed when the war ends), the dice seed
+  // (the future rolls) and envoys between two other Caesars.
+  function view(st, pid) {
+    const v = clone(st);
+    v.seed = 0;
+    if (v.phase !== 'over') for (const p of v.players) p.persona = null;
+    v.offers = (v.offers || []).filter(o => o.from === pid || o.to === pid);
+    return v;
+  }
+
+  // ---------- intents: the bots' likely next turn ----------
+  // Runs the engine's own bot (LR.botAction) on the seat's view, so it plays the "balanced" Caesar: a bot's secret
+  // personality may march differently. Returns [{ pid, kind: 'move'|'sail', leader, from, to, path, mode, u, foe,
+  // attack, take, caesar }]. Only bots: people move when they choose.
+  function intentsOf(v, q) {
+    const P0 = v.players[q]; if (!P0 || P0.out || !P0.bot || v.phase !== 'play') return [];
+    let s = clone(v);
+    const now = s.turn === q && s.step === 'move';
+    if (!now) {
+      s.turn = q; s.oi = s.order.indexOf(q); s.step = 'move'; s.battles = []; s.battle = null;
+      for (const l of s.leaders) if (l.pid === q) l.moved = false;
+      for (const g of s.galleys) if (g.pid === q) g.moved = false;
+      for (const row of s.army) { const a = row[q]; if (a) a.ti = a.tc = a.tk = 0; }
+    }
+    const out = [];
+    for (let k = 0; k < 16; k++) {
+      let a; try { a = LR.botAction(s, q); } catch (e) { break; }
+      if (!a || (a.t !== 'move' && a.t !== 'sail') || LR.check(s, q, a)) break;
+      if (a.t === 'sail') { const g = s.galleys[a.galley]; const from = g.sea; s = LR.apply(s, q, a); out.push({ pid: q, kind: 'sail', galley: a.galley, from, to: a.to, path: (s.fx.path || []).map(z => ({ s: z })) }); continue; }
+      const L = s.leaders[a.leader], from = L.loc, u = { i: a.i | 0, c: a.c | 0, k: a.k | 0 };
+      const foe = LR.presentPids(s, a.to).find(x => x !== q && count(LR.units(s, a.to, x)));
+      const owner = s.own[a.to], them = foe != null ? LR.units(s, a.to, foe) : null;
+      s = LR.apply(s, q, a);
+      out.push({ pid: q, kind: 'move', leader: a.leader, from, to: a.to, path: s.fx.path, mode: s.fx.mode, u, caesar: L.kind === 'caesar',
+        foe: foe != null ? foe : owner >= 0 && owner !== q ? owner : null, attack: foe != null, them, take: owner !== q });
+    }
+    return out;
+  }
+  function intents(v, pid) { const out = []; for (const p of v.players) if (p.id !== pid && p.bot && !p.out) out.push(...intentsOf(v, p.id)); return out; }
+  // one intent in words, for the card ("Next turn (likely): …")
+  function intentText(v, it, me) {
+    if (it.kind === 'sail') return `sails a galley to ${SEA[it.to].name}`;
+    const n = count(it.u), who = it.foe == null ? '' : it.foe === me ? 'you' : nm(v, it.foe);
+    const lead = it.caesar ? 'Caesar' : 'a general';
+    if (it.attack) return `⚔ attacks ${who} in ${P[it.to].name}: ${n} against ${count(it.them)}`;
+    if (it.take && it.foe != null) return `takes ${P[it.to].name} from ${who} (${n ? plural(n, 'troop') : lead + ' alone'})`;
+    if (it.take) return `takes ${P[it.to].name}, unclaimed (${plural(n, 'troop')})`;
+    return `marches ${n ? plural(n, 'troop') : lead + ' alone'} to ${P[it.to].name}`;
+  }
+
+  // ---------- threats ----------
+  // the strongest rival legion (with a leader, not at peace with you) in p or next door
+  function threat(v, pid, p) {
+    let best = null;
+    for (const q of [p].concat(P[p].adj)) for (const o of LR.presentPids(v, q)) {
+      if (o === pid || LR.atPeace(v, pid, o) || !LR.leadersAt(v, q, o).length) continue;
+      const s = strength(LR.units(v, q, o)); if (!best || s > best.s) best = { s, pid: o, at: q, n: troopsOf(v, q, o) };
+    }
+    return best;
+  }
+  const defence = (v, pid, p) => strength(LR.units(v, p, pid)) + (v.fort[p] && v.own[p] === pid ? 2.5 : 0);
+
+  // ---------- status lines ----------
+  function tributeLine(v, pid) {
+    const pl = v.players[pid]; let prov = 0, val = 0, cities = 0;
+    for (let p = 0; p < P.length; p++) if (v.own[p] === pid) { prov++; val += P[p].value; if (v.city[p]) cities++; }
+    const total = val + cities * 5, home = LR.ownsHome(v, pid), oath = LR.oathbreaker(v, pid);
+    const parts = `${plural(prov, 'province')} ${val}${cities ? ` + ${plural(cities, 'city', 'cities')} ${cities * 5}` : ''}`;
+    const text = !home ? `🪙 no tribute: ${P[pl.home].name}, your home, is lost (${parts})` : oath ? `🪙 +${Math.floor(total / 2)} a turn (halved: oathbreaker): ${parts}` : `🪙 +${total} a turn: ${parts}`;
+    return { total, prov, val, cities, paid: !home ? 0 : oath ? Math.floor(total / 2) : total, text };
+  }
+  function provStatus(v, pid, p) {
+    const w = v.weather && v.weather.land[p];
+    const bits = [`🪙 +${P[p].value + (v.city[p] ? 5 : 0)} tribute`];
+    if (v.city[p]) bits.push(v.fort[p] ? 'walled city (+1 defending)' : 'city (+5)');
+    if (p === v.players[pid].home) bits.push('your home');
+    if (w) bits.push({ snow: '❄️ snow', mud: '🌧️ mud', sand: '🌪️ sandstorm' }[w]);
+    return bits.join(' · ');
+  }
+  // { level: 'ok'|'warn'|'danger', text } for a camp of yours (a province with your troops or leaders)
+  function campStatus(v, pid, p) {
+    const ls = LR.leadersAt(v, p, pid), u = LR.units(v, p, pid), n = count(u); if (!ls.length && !n) return null;
+    const pool = count(LR.pool(v, p, pid)), caesar = ls.some(l => l.kind === 'caesar');
+    const t = threat(v, pid, p), weak = t && t.s > defence(v, pid, p);
+    if (n && LR.unled(v, p, pid)) return { level: 'danger', text: `⚠ ${plural(n, 'troop')}, no leader: they can't march and fight at −1` };
+    if (caesar && weak) return { level: 'danger', text: `⚠ your Caesar is here: ${nm(v, t.pid)}'s ${t.n} ${t.at === p ? 'are here' : 'are next door'}, you have ${n}` };
+    const led = ls.filter(l => count(l.u || {})), bits = [];
+    bits.push(led.length ? `🪖 ${plural(led.length, 'legion')} (${led.map(l => count(l.u)).join('+')})` : `🪖 ${plural(ls.length, 'leader')}`);
+    if (pool) bits.push(`${pool} unattached`);
+    if (LR.regiment(u)) bits.push('regiment +1');
+    if (weak) return { level: 'warn', text: bits.join(' · ') + ` · ⚠ ${nm(v, t.pid)}'s ${t.n} next door` };
+    return { level: 'ok', text: bits.join(' · ') };
+  }
+
+  // ---------- checklists: why an action is blocked ----------
+  // each returns { items: [{ ok, key, text }], ok, first, missing } and agrees with LR.check
+  function done(items) { const bad = items.filter(i => !i.ok); return { items, ok: !bad.length, first: bad.length ? bad[0].text : null, missing: bad.map(i => i.key) }; }
+  function maker() { const items = []; const add = (key, ok, yes, no) => items.push({ key, ok: !!ok, text: ok ? '✓ ' + yes : '✗ ' + (no == null ? yes : no) }); return { items, add }; }
+  function turnItems(add, v, pid, steps, stepText) {
+    add('play', v.phase === 'play', 'the war is on', 'the war is over');
+    add('turn', v.turn === pid, 'your turn', `it is ${nm(v, v.turn)}'s turn`);
+    add('step', steps.includes(v.step), stepText[0], stepText[1]);
+  }
+  const ITEM_NAME = { i: 'infantry', c: 'cavalry', k: 'a catapult', galley: 'a galley', city: 'a city', fort: 'walls' };
+  // at: the province (city, walls) or sea (galley) it goes to; leave it out for the shop button (any place will do)
+  function buyChecklist(v, pid, item, at) {
+    const { items, add } = maker(), pl = v.players[pid], home = pl.home;
+    turnItems(add, v, pid, ['buy'], ['buying time', 'you buy after marching, battles and tribute']);
+    add('home', LR.ownsHome(v, pid), `you hold ${P[home].name}, your home`, `${P[home].name}, your home, is lost: win it back to buy`);
+    const cost = LR.price(v, item); add('gold', pl.gold >= cost, `${pl.gold} of ${cost} talents`);
+    const mineNoCity = P.filter(p => v.own[p.id] === pid && !v.city[p.id]), mineOpen = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id]);
+    if (item === 'galley') {
+      if (at == null) { const free = P[home].seas.filter(z => !LR.galleysAt(v, z).some(g => g.pid !== pid)); add('sea', free.length, `${plural(free.length, 'sea')} next to ${P[home].name} to launch into`, `enemy galleys hold every sea next to ${P[home].name}`); }
+      else { add('near', P[home].seas.includes(at), `${SEA[at].name} is next to ${P[home].name}`, `galleys launch into a sea next to ${P[home].name}`); if (P[home].seas.includes(at)) add('sea', !LR.galleysAt(v, at).some(g => g.pid !== pid), 'no enemy galleys there', `enemy galleys hold ${SEA[at].name}`); }
+    } else if (item === 'city') {
+      if (at == null) add('site', mineNoCity.length, `${plural(mineNoCity.length, 'province')} of yours without a city`, 'every province of yours has a city');
+      else { add('hold', v.own[at] === pid, `you hold ${P[at].name}`, `${P[at].name} isn't yours`); add('site', !v.city[at], `${P[at].name} has no city yet`, `${P[at].name} has a city already`); }
+    } else if (item === 'fort') {
+      if (at == null) add('site', mineOpen.length, `${plural(mineOpen.length, 'city', 'cities')} of yours without walls`, 'no city of yours is without walls');
+      else { add('hold', v.own[at] === pid, `you hold ${P[at].name}`, `${P[at].name} isn't yours`); add('city', !!v.city[at], `${P[at].name} has a city`, `${P[at].name} has no city to wall`); add('site', !v.fort[at], `${P[at].name} has no walls yet`, `${P[at].name} is walled already`); }
+    }
+    return done(items);
+  }
+  // a road from a to b; without a and b: can any road be laid? (the shop button)
+  const isRoad = (v, a, b, pid) => v.roads.some(r => r.pid === pid && ((r.a === a && r.b === b) || (r.a === b && r.b === a)));
+  function roadChecklist(v, pid, a, b) {
+    const { items, add } = maker();
+    turnItems(add, v, pid, ['buy'], ['buying time', 'roads are laid when you buy']);
+    if (a == null) {
+      const pairs = []; for (const p of P) if (v.own[p.id] === pid && v.city[p.id]) for (const q of p.adj) if (q > p.id && v.own[q] === pid && v.city[q] && !isRoad(v, p.id, q, pid)) pairs.push([p.id, q]);
+      add('pair', pairs.length, `${plural(pairs.length, 'pair')} of neighbouring cities without a road`, 'a road joins two neighbouring cities of yours: you have none without one');
+      return done(items);
+    }
+    add('adj', !!P[a] && !!P[b] && P[a].adj.includes(b), `${P[a].name} and ${P[b].name} are neighbours`, 'a road joins two neighbouring provinces');
+    add('hold', v.own[a] === pid && v.own[b] === pid, 'you hold both', 'you must hold both ends');
+    add('city', !!v.city[a] && !!v.city[b], 'both have a city', 'both ends need a city');
+    add('new', !isRoad(v, a, b, pid), 'no road there yet', 'there is a road already');
+    return done(items);
+  }
+  // a march: { leader, i, c, k, to } (leave out i, c and k for the leader's own army)
+  function marchChecklist(v, pid, a) {
+    const { items, add } = maker(), L = v.leaders[a.leader];
+    turnItems(add, v, pid, ['move'], ['marching time', 'marching is over for this turn']);
+    add('leader', L && L.pid === pid && L.alive, 'a leader of yours', 'pick one of your leaders');
+    if (!(L && L.pid === pid && L.alive)) return done(items);
+    add('fresh', !L.moved, `${L.kind === 'caesar' ? 'Caesar' : 'the general'} hasn't marched yet`, `${L.kind === 'caesar' ? 'Caesar' : 'that general'} already marched this turn`);
+    const u = a.i == null && a.c == null && a.k == null ? Object.assign({ i: 0, c: 0, k: 0 }, L.u) : { i: a.i | 0, c: a.c | 0, k: a.k | 0 }, f = LR.fresh(v, L.loc, pid);
+    const free = u.i >= 0 && u.c >= 0 && u.k >= 0 && u.i <= f.i && u.c <= f.c && u.k <= f.k;
+    add('troops', free, `${plural(count(u), 'troop')} free to march`, `only ${LR.desc(f)} in ${P[L.loc].name} can march this turn`);
+    add('legion', count(u) <= LR.LEGION, `${count(u)} of ${LR.LEGION} in his legion`, `${count(u)} of ${LR.LEGION}: one leader leads ${LR.LEGION} at most`);
+    if (!(L.moved || v.step !== 'move' || v.turn !== pid)) {
+      const r = LR.reach(v, L.id, u), to = a.to, slow = u.i > 0 || u.k > 0;
+      let why = `${P[to] ? P[to].name : 'there'} is out of reach: ${slow ? 'infantry and catapults march 1 province' : 'cavalry alone and lone leaders march 2'}, roads and galleys go further`;
+      if (P[to] && !count(u) && (LR.enemyHere(v, to, pid) || (v.own[to] !== pid && v.own[to] !== -1))) why = 'a leader alone can\'t enter enemy land or armies: give him troops';
+      else if (LR.rough(v, L.loc) && P[to] && !P[L.loc].adj.includes(to)) why = `${LR.WEATHER[v.weather.land[L.loc]].toLowerCase()} in ${P[L.loc].name}: a march that starts there goes 1 province`;
+      add('reach', r.has(to), `${P[to] ? P[to].name : 'there'} is in reach`, why);
+    }
+    return done(items);
+  }
+  function proposeChecklist(v, pid, to, years) {
+    const { items, add } = maker(), T = v.players[to];
+    add('play', v.phase === 'play', 'the war is on', 'the war is over');
+    add('turn', v.turn === pid, 'your turn', `envoys go on your own turn (it is ${nm(v, v.turn)}'s)`);
+    add('step', v.step === 'move' || v.step === 'buy', 'envoys travel while you march or buy', 'envoys travel while you march or buy, not in battle');
+    add('rival', !!T && !T.out && to !== pid, 'a rival Caesar still in the war', 'pick a rival Caesar');
+    if (!T || T.out || to === pid) return done(items);
+    add('oath', !LR.oathbreaker(v, pid), 'you are not an oathbreaker', `nobody signs with an oathbreaker (until round ${v.oath[pid]})`);
+    add('peace', !LR.atPeace(v, pid, to), `at war with ${T.name}`, `already at peace with ${T.name}`);
+    add('offer', !(v.offers || []).some(o => (o.from === pid && o.to === to) || (o.from === to && o.to === pid)), 'no offer waiting', 'an offer is already waiting');
+    add('years', (years || 1) === 1 || years === 2, 'peace for one year or two');
+    add('envoy', !(v.envoy && v.envoy[pid + ':' + to] === v.round), 'no envoys there yet this round', 'your envoys already went there this round');
+    return done(items);
+  }
+  // fall back from the battle: to a province, or (no to) anywhere (the Retreat button)
+  function retreatChecklist(v, pid, to) {
+    const { items, add } = maker(), b = v.battle;
+    turnItems(add, v, pid, ['battle'], ['a battle is on', 'there is no battle now']);
+    add('land', !!b && !b.sea, 'a land battle', b ? 'galleys at sea fight to the end' : 'no battle');
+    if (!b || b.sea) return done(items);
+    add('fired', !!b.fired, `${plural(b.rounds, 'round')} fought`, 'fight at least one round first');
+    const list = LR.retreatTo(v);
+    if (to == null) add('where', list.length, `${plural(list.length, 'province')} of yours next door to fall back to`, 'no province of yours next door is free of enemies');
+    else add('where', list.includes(to), `${P[to].name} is yours, next door and free of enemies`, 'fall back only to a province you hold next door, with no enemies');
+    return done(items);
+  }
+
+  // ---------- real choices: where a legion can go ----------
+  // [{ to, mode, kind: 'attack'|'take'|'claim'|'move'|'breach', text, mine, theirs, value }] best first
+  function marchOptions(v, pid, lid, u) {
+    const L = v.leaders[lid]; if (!L) return [];
+    const out = [], n = count(u), sMine = strength(u);
+    for (const [to, r] of LR.reach(v, lid, u)) {
+      const foe = LR.presentPids(v, to).find(x => x !== pid && count(LR.units(v, to, x))), owner = v.own[to];
+      const breach = LR.breachOf(v, pid, { t: 'move', to }), how = r.mode === 'sea' ? ' by sea' : r.mode === 'road' ? ' by road' : '';
+      const value = P[to].value + (v.city[to] ? 5 : 0), here = troopsOf(v, to, pid);
+      let o;
+      if (foe != null) {
+        const them = LR.units(v, to, foe), walls = v.fort[to] && owner === foe, sT = strength(them) + (walls ? 2.5 : 0), sM = sMine + strength(LR.units(v, to, pid));
+        const odds = sM >= sT * 1.5 + 0.5 ? 'good odds' : sM >= sT ? 'even odds' : 'long odds';
+        o = { kind: 'attack', text: `⚔ ${P[to].name}${how}: ${n + here} against ${nm(v, foe)}'s ${count(them)}${walls ? ' behind walls' : ''}, ${odds}`, rank: (sM >= sT * 1.5 + 0.5 ? 300 : sM >= sT ? 150 : 0) + value };
+      } else if (owner >= 0 && owner !== pid) o = { kind: 'take', text: `🏴 ${P[to].name}${how}: ${nm(v, owner)}'s, unguarded, +${value} tribute`, rank: 200 + value };
+      else if (owner === -1) o = { kind: 'claim', text: `🏴 ${P[to].name}${how}: unclaimed, +${value} tribute`, rank: 180 + value };
+      else o = { kind: 'move', text: `➜ ${P[to].name}${how}: yours${v.city[to] ? ', a city' : ''}`, rank: 10 + (P[to].adj.some(q => v.own[q] !== pid) ? 5 : 0) };
+      if (breach != null) { o.kind = 'breach'; o.text = `🗡 ${P[to].name}: breaks your treaty with ${nm(v, breach)}`; o.rank = -50; }
+      if (LR.rough(v, to)) o.text += ` (${LR.WEATHER[v.weather.land[to]].toLowerCase()}: the march stops)`;
+      if (!n && (o.kind === 'claim' || o.kind === 'move')) o.text = o.text.replace(/, \+\d+ tribute$/, ': a leader alone can\'t take land');
+      out.push(Object.assign({ to, mode: r.mode, value }, o));
+    }
+    return out.sort((a, b) => b.rank - a.rank);
+  }
+
+  // ---------- what to do next ----------
+  // [{ pri, k, text, prov?, sea?, tab? }] most useful first; opts.intents: the bots' likely moves (intents(v, pid))
+  function advice(v, pid, opts) {
+    const out = [], me = v.players[pid]; if (!me || me.out || v.phase !== 'play') return out;
+    const add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {}));
+    const its = (opts && opts.intents) || [], myTurn = v.turn === pid, home = me.home;
+    const caesar = LR.caesarOf(v, pid);
+    // envoys waiting for your answer
+    const off = (v.offers || []).find(o => o.to === pid);
+    if (off) add(97, 'offer', `${nm(v, off.from)} offers peace for ${plural(off.years, 'year')}: answer in 🕊️ Diplomacy`, { tab: 'diplomacy' });
+    // the bots' likely next moves against you
+    let worst = null;
+    for (const it of its) {
+      if (it.kind !== 'move' || it.foe !== pid) continue;
+      const myN = troopsOf(v, it.to, pid), cz = caesar && caesar.loc === it.to, hm = it.to === home;
+      const pri = it.attack ? (cz ? 96 : hm ? 94 : 70) : hm ? 90 : 45 + P[it.to].value;
+      if (!worst || pri > worst.pri) worst = { pri, it, myN, cz, hm };
+    }
+    if (worst) {
+      const { it, myN, cz, hm } = worst, who = nm(v, it.pid), n = count(it.u);
+      const fix = myTurn && v.step === 'move' ? (cz && !hm ? 'march Caesar away or bring troops' : 'bring troops') : myTurn && v.step === 'buy' ? (hm ? 'buy troops or walls' : v.city[it.to] && !v.fort[it.to] ? 'walls help' : 'your next march can win it back') : 'get ready';
+      const text = it.attack ? `⚠ ${who} will likely attack ${cz ? 'your Caesar in ' : ''}${P[it.to].name} next turn: ${n} against your ${myN}. ${fix[0].toUpperCase() + fix.slice(1)}` : `⚠ ${who} will likely take ${P[it.to].name}${hm ? ', your home,' : ''} next turn (+${P[it.to].value} tribute for them)`;
+      add(worst.pri, 'threat', text, { prov: it.to });
+    }
+    if (!myTurn) {
+      add(10, 'wait', `${nm(v, v.turn)} is ${v.step === 'buy' ? 'spending the treasury' : v.step === 'battle' ? 'in battle' : 'marching'}. Hover or tap a camp to see what it will do next`);
+      return sortA(out);
+    }
+    if (!LR.ownsHome(v, pid)) add(93, 'home', `You lost ${P[home].name}: no tribute and no buying until you win it back`, { prov: home });
+    if (v.step === 'battle') {
+      const b = v.battle;
+      if (b && b.att === pid) {
+        if (b.sea) add(90, 'battle', `Sea battle in ${SEA[b.at].name}: ${LR.galleysAt(v, b.at, pid).length} galleys against ${LR.galleysAt(v, b.at, b.def).length}. Galleys hit on a 3+`);
+        else {
+          const mine = LR.units(v, b.at, pid), them = LR.units(v, b.at, b.def), adv = LR.advantage(v, b);
+          const edge = adv.att ? `, you roll +${adv.att}` : adv.def ? `, they roll +${adv.def}` : '';
+          add(90, 'battle', `Battle for ${P[b.at].name}: your ${count(mine)} against ${nm(v, b.def)}'s ${count(them)}${edge}. ${b.fired && LR.retreatTo(v).length && strength(mine) < strength(them) ? 'Losing? Retreat saves your leaders' : 'Fight a round, or to the end'}`, { prov: b.at });
+        }
+      }
+      return sortA(out);
+    }
+    if (v.step === 'move') {
+      // your Caesar in danger (what you can see on the board)
+      if (caesar && !(worst && worst.cz)) { const t = threat(v, pid, caesar.loc); if (t && t.s > defence(v, pid, caesar.loc) && t.at !== caesar.loc) add(88, 'caesar', `Your Caesar in ${P[caesar.loc].name} has ${troopsOf(v, caesar.loc, pid)} troops; ${nm(v, t.pid)}'s ${t.n} are next door. Keep him safe`, { prov: caesar.loc }); }
+      // troops with no leader
+      for (let p = 0; p < P.length; p++) { const n = troopsOf(v, p, pid); if (n && LR.unled(v, p, pid)) { add(72, 'unled', `${plural(n, 'troop')} in ${P[p].name} have no leader: they can't march and fight at −1. Send a general`, { prov: p }); break; } }
+      // attacks with good odds, and land to take, for each leader still to march
+      let bestAtk = null, bestTake = null;
+      const ready = v.leaders.filter(l => l.alive && l.pid === pid && !l.moved);
+      for (const L of ready) {
+        const u = legionOf(v, L); if (!count(u)) continue;
+        if (L.kind === 'caesar' && v.leaders.some(l => l.alive && l.pid === pid && l.kind === 'general' && l.loc === L.loc && !l.moved)) continue; // let a general lead it out
+        for (const o of marchOptions(v, pid, L.id, u)) {
+          if (o.kind === 'attack' && o.rank >= 300 && (!bestAtk || o.rank > bestAtk.o.rank)) bestAtk = { o, L };
+          if ((o.kind === 'take' || o.kind === 'claim') && (!bestTake || o.rank > bestTake.o.rank)) bestTake = { o, L };
+        }
+      }
+      const lead = L => L.kind === 'caesar' ? 'Caesar' : 'a general';
+      if (bestAtk) { const { o, L } = bestAtk, them = LR.presentPids(v, o.to).find(x => x !== pid); add(78 + Math.min(10, o.value), 'attack', `Attack ${P[o.to].name}: ${lead(L)} in ${P[L.loc].name} leads ${count(legionOf(v, L))} against ${nm(v, them)}'s ${troopsOf(v, o.to, them)}`, { prov: L.loc, target: o.to }); }
+      if (bestTake) { const { o, L } = bestTake; add(60 + o.value, 'take', `Take ${P[o.to].name} (+${o.value} tribute): ${lead(L)} in ${P[L.loc].name} can march there with ${plural(count(legionOf(v, L)), 'troop')}`, { prov: L.loc, target: o.to }); }
+      // troops waiting for a leader at a camp with an idle general
+      for (let p = 0; p < P.length; p++) {
+        const pool = count(LR.pool(v, p, pid)), gen = LR.leadersAt(v, p, pid).find(l => !l.moved && l.kind === 'general' && count(l.u || {}) < LR.LEGION);
+        if (pool >= 2 && gen && LR.leadersAt(v, p, pid).some(l => count(l.u || {}))) { add(52, 'muster', `${pool} troops in ${P[p].name} wait for a leader: tap the camp to muster them to a general`, { prov: p, tab: 'muster' }); break; }
+      }
+      const gal = v.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
+      add(5, 'end', `Done marching? Then battles, tribute (+${tributeLine(v, pid).paid}) and buying${gal ? `. ${plural(gal, 'galley')} can still sail` : ''}`, { tab: 'end' });
+      return sortA(out);
+    }
+    if (v.step === 'buy') {
+      const gold = me.gold, pr = k => LR.price(v, k), can = (item, at) => buyChecklist(v, pid, item, at).ok;
+      const hT = threat(v, pid, home);
+      if (hT && hT.s > defence(v, pid, home) && can('i')) add(84, 'troops', `${nm(v, hT.pid)}'s ${hT.n} are next to ${P[home].name}, you have ${troopsOf(v, home, pid)} there: buy infantry (${pr('i')} each)`, { prov: home, tab: 'i' });
+      const open = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id]).map(p => ({ p, t: threat(v, pid, p.id) })).filter(x => x.t && x.t.s > 0).sort((a, b) => b.t.s - a.t.s)[0];
+      if (open && can('fort', open.p.id)) add(80, 'fort', `Wall ${open.p.name} (${pr('fort')} talents): ${nm(v, open.t.pid)}'s ${open.t.n} are close. Walls give its defenders +1`, { prov: open.p.id, tab: 'fort' });
+      const gensHome = LR.leadersAt(v, home, pid).filter(l => l.kind === 'general').length, atHome = troopsOf(v, home, pid);
+      if (gensHome && atHome < 3 && can('i')) add(64, 'troops', `${plural(gensHome, 'general')} in ${P[home].name} ${gensHome === 1 ? 'has' : 'have'} ${atHome ? `only ${plural(atHome, 'troop')}` : 'no troops'} to lead: buy infantry (${pr('i')} each)`, { prov: home, tab: 'i' });
+      const pairs = []; for (const p of P) if (v.own[p.id] === pid && v.city[p.id]) for (const q of p.adj) if (q > p.id && roadChecklist(v, pid, p.id, q).ok) pairs.push([p.id, q]);
+      if (pairs.length) add(58, 'road', `Pave a free road from ${P[pairs[0][0]].name} to ${P[pairs[0][1]].name}: legions march any distance on your roads`, { prov: pairs[0][0], tab: 'road' });
+      if (v.opts.years && LR.roundsLeft(v) < 4) add(62, 'points', `Last year of the war: a city, walls or a galley is 2 victory points each`, { tab: 'score' });
+      const site = P.filter(p => v.own[p.id] === pid && !v.city[p.id]).map(p => ({ p, t: threat(v, pid, p.id) })).filter(x => !x.t || x.t.s < defence(v, pid, x.p.id)).sort((a, b) => b.p.value - a.p.value)[0];
+      if (site && can('city', site.p.id) && gold >= pr('city') + pr('i')) add(50, 'city', `Found a city in ${site.p.name} (${pr('city')} talents): +5 tribute a turn, paid back in ${Math.ceil(pr('city') / 5)} turns`, { prov: site.p.id, tab: 'city' });
+      if (!v.opts.noInflation && v.inflation === 1 && me.income >= 85 && me.income < 100) add(30, 'inflation', `Your tribute is ${me.income}: past 100, every price doubles for everyone`);
+      if (can('i') && !out.some(a => a.k === 'troops')) add(20, 'buy', `Spend ${gold} talents: infantry ${pr('i')}, cavalry ${pr('c')}, catapult ${pr('k')}. New troops muster in ${P[home].name}`, { tab: 'i' });
+      add(5, 'end', `Done buying? End turn ▸ (you keep ${gold} talents)`, { tab: 'end' });
+    }
+    return sortA(out);
+  }
+  const sortA = a => a.sort((x, y) => y.pri - x.pri);
+  // the legion a leader would march with now: his own army, else the free troops of his camp (as the UI picks them)
+  function legionOf(v, L) {
+    if (L.u && count(L.u)) return { i: L.u.i, c: L.u.c, k: L.u.k };
+    const here = LR.leadersAt(v, L.loc, L.pid);
+    if (here.some(l => !l.moved && l.u && count(l.u))) return { i: 0, c: 0, k: 0 };
+    const f = LR.fresh(v, L.loc, L.pid), pl = LR.pool(v, L.loc, L.pid);
+    return LR.capLegion({ i: Math.min(f.i, pl.i), c: Math.min(f.c, pl.c), k: Math.min(f.k, pl.k) });
+  }
+
+  // ---------- while you were away ----------
+  // fxs: the events since your last turn. Returns short lines, most important first.
+  function away(fxs, v, pid) {
+    const L = [];
+    for (const f of fxs) {
+      if (f.kind === 'conquer' && f.was === pid) L.push([9, `🏳 ${nm(v, f.pid)} took ${P[f.at].name} (−${P[f.at].value} tribute)`]);
+      else if (f.kind === 'won' && !f.sea && f.loser === pid) L.push([8, `⚔ You lost the battle for ${P[f.at].name} to ${nm(v, f.winner)}`]);
+      else if (f.kind === 'won' && f.winner === pid) L.push([8, `🛡 You won the battle ${f.sea ? 'at sea in ' + SEA[f.at].name : 'for ' + P[f.at].name} against ${nm(v, f.loser)}: a triumph`]);
+      else if (f.kind === 'won' && f.sea && f.loser === pid) L.push([7, `⛵ You lost the sea battle in ${SEA[f.at].name}`]);
+      else if (f.kind === 'captured' && v.leaders[f.leader] && v.leaders[f.leader].pid === pid) L.push([9, `⛓ ${nm(v, f.by)} captured one of your generals in ${P[f.at].name}`]);
+      else if (f.kind === 'treachery' && f.victim === pid) L.push([10, `🗡 ${nm(v, f.pid)} broke your treaty: their ${f.gold} talents are yours`]);
+      else if (f.kind === 'treaty' && (f.to === pid || f.from === pid)) L.push([6, f.yes ? `🕊 Peace between you and ${nm(v, f.to === pid ? f.from : f.to)}` : `🕊 ${nm(v, f.to)} sent your envoys home: no peace`]);
+      else if (f.kind === 'offer' && f.to === pid) L.push([7, `🕊 ${nm(v, f.from)} offers you peace for ${plural(f.years, 'year')}`]);
+      else if (f.kind === 'inflation') L.push([6, `📈 Inflation: every price is now ×${f.level}`]);
+      else if (f.kind === 'eliminated') L.push([9, `🦅 ${nm(v, f.by)} captured Caesar ${nm(v, f.pid)}`]);
+    }
+    return L.sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  }
+
+  // ---------- the guided first game ----------
+  // target: a CSS selector to highlight (the first match on screen); fly: 'home' moves the camera to your home camp and
+  // marks it; wait: 'act' moves on by itself when you march a legion
+  const TOUR = [
+    { id: 'empire', title: 'Your empire', target: '#goldStat, #incomeStat', text: 'You are a <b>Caesar</b>. Your home is a walled city. Up top: your <b>treasury</b> in talents (T) and the <b>tribute</b> your land pays each turn. Each turn: march, fight, collect tribute, then spend it.' },
+    { id: 'legions', title: 'Leaders lead legions', target: '#coachSpot', fly: 'home', text: 'Your <b>Caesar</b> and <b>6 generals</b> wait here with your troops. Troops march only with a leader, and each leader leads <b>one legion of up to 7</b>. Troops left with no leader can\'t march and fight at −1.' },
+    { id: 'muster', title: 'Muster', target: '#coachSpot', fly: 'home', text: 'Tap your camp (or its 🪧 signpost) to <b>muster</b>: use + and − to give troops to a general. <b>Fill up</b>, then <b>March ▸</b>. A legion with infantry, cavalry and a catapult gets the <b>regiment bonus</b>, +1.' },
+    { id: 'march', title: 'March', target: '#hint', wait: 'act', text: 'Tap a camp, then a lit province (or drag the camp there). Infantry march 1 province, cavalry alone 2, and your own roads any distance. <b>Red means war.</b> A legion alone in a province takes it. <b>Try it now.</b>' },
+    { id: 'battle', title: 'Battles', target: '#panel .btn.war, #hint', text: 'March into an enemy army and you fight. Each round a die is rolled at an enemy unit: <b>4+</b> hits infantry, <b>5+</b> cavalry, <b>6+</b> a catapult. Catapults, walls and the regiment add +1. Lose, and your leaders are captured: <b>lose your Caesar and you are out</b>.' },
+    { id: 'tribute', title: 'Tribute', target: '#incomeStat', text: 'After the battles your land pays <b>tribute</b>: each province\'s value, plus 5 a city. Coins fly to your home and the treasury ticks up. Lose your home and you collect and buy nothing until you win it back.' },
+    { id: 'buy', title: 'Spend it', target: '#inflBox, #goldStat', text: 'Then buy: infantry 10, cavalry 25, catapult 40, galley 25, a <b>city</b> 30 (+5 tribute a turn), <b>walls</b> 25 (+1 defending), roads free. Once anyone\'s tribute passes 100, <b>prices double</b> for everyone (×2 here), past 200 they triple. The ❓ Key says what each does.' },
+    { id: 'treaty', title: 'Treaties', target: '#who', text: 'Tap a rival\'s name to send envoys: <b>peace</b> for 1 or 2 years. You may break it, but your <b>whole treasury goes to them</b> and you are an <b>oathbreaker</b> for 2 years: tribute halved, every enemy fights you at +1.' },
+    { id: 'win', title: 'Two ways to win', target: '#vpBox, #who', text: 'Capture every rival Caesar, or, in a war of years, have the most <b>victory points</b> when it ends (🏆 shows yours and your place). Hover or tap a rival camp to see what it will likely do next. The 💡 line suggests a move. Replay this tour from ☰.' }
+  ];
+
+  const LRHelp = { view, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
+  if (typeof module !== 'undefined' && module.exports) module.exports = LRHelp; else root.LRHelp = LRHelp;
+})(typeof window !== 'undefined' ? window : globalThis);

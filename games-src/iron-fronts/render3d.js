@@ -1218,20 +1218,21 @@
     }
     // the attacker's own orders, as chinagraph arrows on the map (decoys dashed in brass)
     function drawOrders() {
-      if (!ui.orders || !ui.orders.length) return;
+      const list = (ui.orders || []).concat(ui.intents || []);
+      if (!list.length) return;
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const o of ui.orders) {
+      for (const o of list) {
         const A = ptOf(o.from), B = ptOf(o.to), L = Math.hypot(B[0] - A[0], B[2] - A[2]), lift = Math.min(1.3, 0.2 + L * 0.22), sp = [];
         for (let i = 0; i <= 28; i++) { const u = 0.06 + 0.86 * i / 28, pp = project([A[0] + (B[0] - A[0]) * u, Math.max(A[1], 0) + (Math.max(B[1], 0) - Math.max(A[1], 0)) * u + Math.sin(u * Math.PI) * lift + 0.06, A[2] + (B[2] - A[2]) * u]); if (pp) sp.push(pp); }
         if (sp.length < 3) continue;
-        const col = o.decoy ? '#e8c878' : o.loose ? '#a77cff' : '#d9483a';
-        ctx.beginPath(); sp.forEach((pp, i) => i ? ctx.lineTo(pp[0], pp[1]) : ctx.moveTo(pp[0], pp[1])); ctx.strokeStyle = 'rgba(10,12,12,.72)'; ctx.lineWidth = o.decoy ? 6 : 8; ctx.stroke();
-        if (o.decoy) { ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 18; }
+        const col = o.intent ? o.col : o.decoy ? '#e8c878' : o.loose ? '#a77cff' : '#d9483a';
+        ctx.beginPath(); sp.forEach((pp, i) => i ? ctx.lineTo(pp[0], pp[1]) : ctx.moveTo(pp[0], pp[1])); ctx.strokeStyle = 'rgba(10,12,12,.72)'; ctx.lineWidth = o.decoy || o.intent ? 6 : 8; ctx.stroke();
+        if (o.decoy || o.intent) { ctx.setLineDash(o.intent ? [14, 7] : [9, 8]); ctx.lineDashOffset = -t * 18; }
         ctx.strokeStyle = col; ctx.lineWidth = o.decoy ? 3 : 4.5; ctx.stroke(); ctx.setLineDash([]);
         const a = sp[sp.length - 1], b0 = sp[sp.length - 4], ang = Math.atan2(a[1] - b0[1], a[0] - b0[0]);
         ctx.beginPath(); ctx.moveTo(a[0] + Math.cos(ang) * 10, a[1] + Math.sin(ang) * 10); ctx.lineTo(a[0] + Math.cos(ang + 2.5) * 14, a[1] + Math.sin(ang + 2.5) * 14); ctx.lineTo(a[0] + Math.cos(ang - 2.5) * 14, a[1] + Math.sin(ang - 2.5) * 14); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
         // its tag (DECOY, or how many units) is placed later, once the stack badges have taken their places
-        const txt = o.decoy ? 'DECOY' : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!o.decoy });
+        const txt = o.decoy ? 'DECOY' : o.intent ? `NEXT ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!o.decoy });
       }
     }
     // the orders' tags: on the arrow if that spot is free, else pushed off to one side with a leader line to the arrow,
@@ -1427,7 +1428,7 @@
     const zoomTo = d => { cam.home = false; cam.user = 4; cam.ty.dist = clamp(d, cam.minD, cam.maxD); clampPan(); dirty = true; };
     const panBy = (dx, dy) => { cam.home = false; cam.user = 4; const s = uPx, c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.ty.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey, t0: performance.now() }; });
     let hoverT = 0;
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
@@ -1435,7 +1436,7 @@
       if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true; if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.home = false; cam.user = 4; cam.ty.yaw -= dx * 0.006; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.4, 1.45); clampPan(); } } down.lx = sx; down.ly = sy; return; }
       if (e.pointerType === 'mouse' && hooks.hover) { const now = performance.now(); if (now - hoverT < 60) return; hoverT = now; hooks.hover(hit(sx, sy), sx, sy); }
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; if (skipShown) { doSkip(); return; } const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hit(sx, sy), sx, sy); });
+    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; if (skipShown) { doSkip(); return; } const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hit(sx, sy), sx, sy, performance.now() - d.t0 > 550); });
     ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; down = null; });
     ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hooks.hover && hooks.hover(-1); });
     ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
@@ -1475,7 +1476,7 @@
         if (ui.sel != null) { const [sx, sy] = toS(N[ui.sel].x, N[ui.sel].y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 20, 0, TAU); ctx.stroke(); }
         // weather, orders and intercepts, flat
         if (st && st.wx) for (const w of st.wx) for (const x of w.nodes) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = w.kind === 'snow' ? 'rgba(240,246,255,.55)' : 'rgba(30,40,55,.45)'; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(w.kind === 'snow' ? '❄' : w.kind === 'storm' ? '⚡' : '☂', sx, sy - 14); }
-        for (const o of ui.orders || []) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y); ctx.strokeStyle = o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
+        for (const o of (ui.orders || []).concat(ui.intents || [])) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y); ctx.strokeStyle = o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
         for (const it of ui.intel || []) { const [sx, sy] = toS(N[it.x].x, N[it.x].y); ctx.fillStyle = it.kind === 'target' ? '#d93a2b' : '#e2702a'; ctx.fillText(it.kind === 'target' ? '⚔' : '◎', sx, sy - 22); }
       }
       if (queue && performance.now() > until && !frozen) { queue = 0; if (st) { vis = N.map((_, x) => E.look(st, x)); paintBase(); } hooks.idle && hooks.idle(); }

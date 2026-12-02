@@ -153,11 +153,11 @@
       if (f.kind === 'won') { const [x, y] = f.sea ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; step(0.9, () => { label(`${vis.players[f.winner].name} wins!`, x, y - 20, COL(vis.players[f.winner].color), 1.6, true); hooks.sound && hooks.sound('fanfare'); hooks.won && hooks.won(f); }); return; }
       if (f.kind === 'captured') { step(0.7, () => { const l = vis.leaders[f.leader]; const at = f.at; if (l) l.alive = false; label('General captured!', P[at].x, P[at].y - 30, '#ffb0a0'); hooks.sound && hooks.sound('chain'); }); return; }
       if (f.kind === 'conquer') {
-        step(fast() ? 0.35 : 0.6, () => { vis.own[f.at] = f.pid; tintDirty = true; flag(f.at, f.pid); hooks.sound && hooks.sound('flag'); }, null, null);
+        step(fast() ? 0.35 : 0.6, () => { vis.own[f.at] = f.pid; tintDirty = true; flag(f.at, f.pid); hooks.sound && hooks.sound('flag'); hooks.conquer && hooks.conquer(f); }, null, null);
         return;
       }
       if (f.kind === 'eliminated') { step(2.2, () => { const h = st.players[f.pid].home; focus(P[h].x, P[h].y); label(`Caesar ${st.players[f.pid].name} is captured!`, P[h].x, P[h].y - 30, '#ffd36b', 2.4, true); hooks.sound && hooks.sound('fanfare'); hooks.eliminated && hooks.eliminated(f); }, null, () => { vis = clone(st); tintDirty = true; }); return; }
-      if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { coins(P[h].x, P[h].y); label(`+${f.amount} talents`, P[h].x, P[h].y - 40, '#ffd36b', 1.4); hooks.sound && hooks.sound('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; }); return; }
+      if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { coins(P[h].x, P[h].y); label(`+${f.amount} talents`, P[h].x, P[h].y - 40, '#ffd36b', 1.4); hooks.sound && hooks.sound('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
       if (f.kind === 'buy') {
         const seen = watch(f.pid); addBought(f.pid, { item: f.item, at: f.at });
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {

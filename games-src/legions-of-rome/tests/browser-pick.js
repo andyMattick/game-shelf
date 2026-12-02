@@ -5,7 +5,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 1100, height: 760 } })).newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://localhost:8800/legions-of-rome/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:fastBots', 'true'); }); await p.reload(); // taps, not pacing: Fast bots keeps the bots' turns short await sleep(500);
+  await p.goto('http://localhost:8800/legions-of-rome/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:fastBots', 'true'); }); await p.reload(); // taps, not pacing: Fast bots keeps the bots' turns short await sleep(500);
   await p.click('#startBots', { noWaitAfter: true, timeout: 240000 }); await sleep(2500);
   await p.evaluate(() => { window.__lr.pause(); document.getElementById('gsPause').remove(); });
   let fails = 0;

@@ -39,8 +39,10 @@ Hive Mother, the cities) are original.
   the sea wall in six coloured sections, six lit cities with docks, every bug and boss, the mechs with their gear and
   damage states, stencil shadows, the hive cavern for raids, a 2D layer for labels, health bars and particles, and the
   replay of every event step by step. `render2d.js`: a flat fallback when there's no WebGL.
+- `help.js`: the game explains itself (the intents, the 💡 advice, status lines, checklists, "while you were away",
+  the tour), pure functions over one seat's view, shared by the UI and `tests/explain.js`.
 - `ui.js`, `index.html`: setup, rooms, the layout, the dock (hand, mech orders, raids, the Hive's hand), the info
-  cards and the bugs' intents, pause/save, results.
+  cards and the bugs' intents, the tour and the advice line, pause/save, results.
   `sound.js`: synthesised sound. `save.js`, `net.js`, `lobby.js`: the shelf kit. `config.js`: prefix `bl`.
 - `tests/`: see below. For browser tests `window.BL_TEST_SPEED` (e.g. 0.1) speeds every animation up and
   `window.__bl` exposes the UI state.
@@ -106,6 +108,13 @@ defenders change things first or a Hive card moves a bug later in that turn. �
 hottest spot (a boss, a wall or city about to be hit, a mech about to be hurt) and every beat after pulls the camera
 in close; 🎯 goes back to the home view.
 
+## The game explains itself
+A guided first-game tour (9 coach cards on the real board, one waits for you to play a card), a 💡 advice line under
+the hint with the most useful next move and its numbers (tap it to look there), checklists on blocked actions (a dim
+card, the grey Dive button), resource beats ("+2 XP" over the mech, a toast with the total, the chip's XP bar, the
+radio), "While you were away" after the others' turns, and greed or go as two choices with their numbers. `help.js`
+does the thinking from the seat's own view (`BL.view`); DESIGN.md "How it explains itself" has the list.
+
 ## Controls
 Drag to turn, pinch or scroll to zoom, two fingers or right-drag to pan; 🎯 resets the view, 🎥 follows the action,
 👁 shows or hides what the bugs will do next. Hover a piece (tap or long-press on touch) for its card. Tap a card, then
@@ -130,6 +139,14 @@ Run from this folder (`NODE_PATH=$(npm root -g)` for the browser ones; static se
   blister, a dartwing, a razorback, a boss and its escorts, a mech, a wall and a city shows the right card and the right
   "next Hive turn" intent; a long press shows a card without acting; a tap elsewhere closes it; a selected card still
   plays on its target; 👁 and 🎥 work and 🎯 goes home. With `shots`: `tests/shots/hover-*.jpg`.
+- `node tests/explain.js`: the 💡 advice in staged states (walls, cities, mechs, the rift, bosses, raids, the Hive's
+  seat), advice never changes when hidden things are shuffled, the Dive and card checklists agree with `BL.check` in
+  every state of 52 bot games, the XP / repair / rift events carry the right numbers, "while you were away", the tour.
+- `tests/ux.js [desktop|phone|both]`: the tour starts by itself in a first game and highlights each target without
+  covering it, "Try it now" waits for a real play, Skip ends it for good, it replays from ☰ and How to play; the 💡 line
+  and its toggle; a dim card and the Dive button explain themselves; the XP beat (toast, chip counter, radio) and the
+  rift opening; "While you were away"; greed or go; 44 px targets; no page errors. Screenshots `tests/shots/ux-*.jpg`.
+  (Under browser automation the tour stays off unless a test sets `bl:tour` to "", so the other tests are unchanged.)
 - `tests/sizes.js [tag] [sizes]`: the same moment at desktop, laptop, tablet and phone sizes, a screenshot of each
   (`tests/shots/size-<tag>-*.jpg`) and the share of the window the board gets.
 - `tests/shots.js [desktop|phone]`: screenshots of the key moments into `tests/shots/`. `tests/make-cover.js`: cover.jpg.

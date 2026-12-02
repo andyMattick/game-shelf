@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 (async () => {
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); watch(p, errs, 'A');
-  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); localStorage.setItem('if:fast', 'true'); }, TH);
+  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); localStorage.setItem('if:fast', 'true'); }, TH);
   await p.reload(); await p.evaluate(() => { window.IF_TEST_SPEED = 0.05; window.__results = 0; window.addEventListener('arcade:result', () => window.__results++); });
   // ---- (a) vs bots
   await p.click('#startBots'); await sleep(1500);

@@ -23,7 +23,7 @@ const SHORT = PHONE || process.argv[2] === 'short';
   const kind = PHONE ? 'phone' : 'desktop';
   const shot = async (p, name) => { await p.bringToFront(); await sleep(350); await p.screenshot({ path: path.join(SHOTS, `vs-${kind}-${name}.jpg`), type: 'jpeg', quality: 80 }); };
   const tap = async (p, sel) => { if (PHONE) await p.tap(sel); else await p.click(sel); };
-  await A.goto(URL); await A.evaluate(() => localStorage.clear()); await A.reload(); await sleep(400);
+  await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await A.reload(); await sleep(400);
   await B.goto(URL); await sleep(400);
   // ---- lobby ----
   await A.bringToFront(); await tap(A, '#modeVs'); await A.fill('#vsName', 'Andy'); await tap(A, '[data-role="gang"]'); await tap(A, '#vsCreate'); await sleep(900);

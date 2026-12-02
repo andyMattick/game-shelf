@@ -217,6 +217,42 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ptab th{font:700 12px var(--display);color:var(--c);vertical-align:bottom}.ptab th img{display:block;width:26px;height:26px;margin:0 auto}.ptab th span{display:block;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 auto}
 .ptab .win{background:rgba(242,209,107,.12)}.ptab tr.tot td{font:800 17px var(--display);color:var(--gold2);border-bottom:0}.sheet p.why{color:var(--fg)}
 @media (max-width:640px){.vpChip small{font-size:8.5px}.vpChip .vpl{display:none}.vpChip{padding:2px 5px}.vpChip b i{display:block;margin:0;font-size:9px;line-height:1}.stat small{white-space:nowrap}.top>.stat,.top>.vpChip{flex:none}.ptab:not(.few) .cn{display:none}.ptab{font-size:13px}}
+/* ---------- the game explains itself: the tour, the 💡 line, "while you were away", checklists, flows ---------- */
+.statBtn{border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
+.stat.bump b{animation:bump .5s ease 2;color:#2f7a2a}.stat.bumpDown b{animation:bump .5s ease 1;color:#a2221e}
+@keyframes bump{50%{transform:scale(1.18)}}
+#coachLine{display:flex;gap:4px;align-items:stretch}
+#coachLine .go2{flex:1;border:0;text-align:left;border-radius:8px;padding:6px 10px;background:linear-gradient(90deg,rgba(242,209,107,.18),rgba(242,209,107,.04));box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line);font:700 14px/1.25 var(--body);color:#fbe9c0;min-height:44px}
+#coachLine .x{border:0;width:44px;min-height:44px;border-radius:8px;background:rgba(255,255,255,.06);color:var(--mut);font-weight:800}
+#game.arena #coachLine,#game.arena #away{display:none}
+#away{border-radius:8px;padding:6px 10px;background:rgba(28,86,118,.22);box-shadow:inset 3px 0 0 #6fb6dc,inset 0 0 0 1px rgba(111,182,220,.3)}
+#away h5{margin:0 0 2px;font:800 12px var(--display);letter-spacing:.08em;color:#bfe2f5;display:flex;align-items:center}
+#away h5 button{margin-left:auto;border:0;background:rgba(255,255,255,.08);border-radius:8px;width:44px;height:44px;color:var(--fg);font-weight:800}
+#away p{margin:1px 0;font-size:13.5px;line-height:1.3}
+#coach{position:absolute;left:8px;top:8px;z-index:7;width:min(420px,calc(100% - 16px));background:linear-gradient(180deg,rgba(58,37,26,.97),rgba(36,22,15,.97));border:2px solid var(--gold);border-radius:12px;padding:8px 11px 7px;box-shadow:0 12px 34px rgba(0,0,0,.65);max-height:58%;overflow:auto}
+#coach.bottom{top:auto;bottom:8px}
+#coach p{margin:0 0 6px;font-size:14px;line-height:1.35;color:var(--fg)}#coach p b{color:var(--gold2)}#coach p b.tt{font:800 16px var(--display);color:var(--gold2);letter-spacing:.02em}
+#coach .cb{display:flex;align-items:center;gap:6px}#coach .cb em{font:800 12px var(--display);font-style:normal;color:var(--mut)}
+#coach .sk{border:0;background:rgba(255,255,255,.08);border-radius:8px;min-height:44px;padding:0 10px;color:var(--mut);font:700 13px var(--display)}
+#coach .cb .btn{min-width:44px;min-height:44px}
+#coach .dots{display:flex;gap:4px;flex:1;justify-content:center}#coach .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2)}#coach .dots i.on{background:var(--gold2)}
+#coach .tryit{color:#9fe09a;font-weight:800}
+.coachHi,.flashHi{outline:3px solid var(--gold2)!important;outline-offset:2px;animation:coachHi 1.1s ease-in-out infinite;position:relative;z-index:6}
+@keyframes coachHi{50%{outline-color:rgba(242,209,107,.3)}}
+#coachSpot{position:absolute;z-index:5;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 3px var(--gold2),0 0 22px 6px rgba(242,209,107,.45)}
+#coachSpot.coachHi{outline:0!important;position:absolute}
+@media (max-width:640px){#coach{left:6px;right:6px;width:auto;padding:6px 9px 5px}#coach p{font-size:13px;line-height:1.3}#coach p b.tt{font-size:14px}#coach .dots{display:none}#coach .cb{justify-content:flex-end}#coach .sk{margin-right:auto}#coachLine .go2{font-size:13px}}
+.toast.flow{background:linear-gradient(90deg,#fff3c8,#ffe08a);border-left-color:#a77a16;color:#2a1800}
+.toast.why{max-width:340px}.toast.why b{display:block;margin-bottom:2px}.toast.why span{display:block;font-weight:600;font-size:13.5px}.toast.why span.no{color:#9a1c14;font-weight:800}
+.shop button.off{opacity:.45}.shop button.off .t{color:#ffd0c0;opacity:1}
+.btn.off{opacity:.45}
+.mopts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.mopts::-webkit-scrollbar{display:none}
+.mopts button{flex:none;max-width:260px;min-height:44px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 13px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.mopts button.attack{box-shadow:inset 3px 0 0 #e0473a,inset 0 0 0 1px rgba(224,71,58,.5)}.mopts button.take,.mopts button.claim{box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line)}.mopts button.breach{box-shadow:inset 3px 0 0 #9a5ad0,inset 0 0 0 1px rgba(154,90,208,.5)}
+.mhead2{font:700 12px var(--display);letter-spacing:.08em;color:var(--mut)}
+#card .status{margin:3px 0;font-weight:700;font-size:13px;color:#e8d6b8}#card .status.warn,#card .status.danger{color:#ffb4a0}
+#card .intent{margin-top:4px;padding:4px 6px;border-radius:6px;background:rgba(184,38,46,.16);font-size:13px}#card .intent b{color:#ffcf9a}
+#card .intent .lk{display:block;font-size:11.5px;color:var(--mut);font-weight:600}
 /* the battle arena: the dock keeps only the orders, in big buttons */
 #game.arena .battle,#game.arena #wxBox{display:none}
 #game.arena #panel .acts .btn{min-height:54px;font-size:17px;padding:10px 18px}
@@ -276,8 +312,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <section id="game" class="hidden">
   <div class="top">
     <div class="stat"><small id="seasonLbl">Spring · Year 1</small><b id="season">🌱</b></div>
-    <div class="stat"><small>Treasury</small><b id="gold"><span class="coin">T</span>0</b></div>
-    <div class="stat"><small>Tribute</small><b id="income">+0</b></div>
+    <div class="stat" id="goldStat"><small>Treasury</small><b id="gold"><span class="coin">T</span>0</b></div>
+    <button class="stat statBtn" id="incomeStat" aria-label="Tribute: what your land pays"><small>Tribute</small><b id="income">+0</b></button>
     <div class="stat" id="inflBox"><small>Prices</small><b id="infl">×1</b></div>
     <button class="stat vpChip hidden" id="vpBox" aria-label="Victory points: the scoreboard"><small>🏆<span class="vpl"> Points</span></small><b id="vp">0</b></button>
     <div id="who"></div>
@@ -289,9 +325,13 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="wxBox"></div>
     <div id="toasts" aria-live="polite"></div>
     <div id="card" class="hidden" role="status"></div>
+    <div id="coachSpot" class="hidden" aria-hidden="true"></div>
+    <div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div>
     <div id="viewCtl" aria-label="Camera"><button id="rotL" aria-label="Turn the board left" title="Turn left">⟲</button><button id="rotR" aria-label="Turn the board right" title="Turn right">⟳</button><button id="tiltBtn" aria-label="Tilt the view" title="Tilt">◪</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="homeBtn" aria-label="See the whole empire" title="Whole empire">⌂</button></div>
   </div>
   <div class="dock">
+    <div id="away" class="hidden"></div>
+    <div id="coachLine" class="hidden"></div>
     <div id="hint" aria-live="polite"></div>
     <div id="panel"></div>
   </div>
@@ -303,6 +343,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="config.js"></script>
 <script src="map.js"></script>
 <script src="engine.js"></script>
+<script src="help.js"></script>
 <script src="art.js"></script>
 <script src="render.js"></script>
 <script src="render3d.js"></script>

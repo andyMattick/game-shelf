@@ -75,7 +75,8 @@
     const cam = { x: 0, y: 0, z: 1, follow: true, user: 0, shake: 0 };
     let st = null, sc = null, lastSeq = 0, lastScene = null;
     const fxs = [], bubbles = {}, flash = {}, parts = [];
-    let sel = new Set(), hover = null, armed = null, drag = null, hoverInfo = null;
+    let sel = new Set(), hover = null, armed = null, drag = null, hoverInfo = null, intents = [];
+    const floats = [];
     let time = 0;
 
     function resize() {
@@ -102,7 +103,7 @@
 
     function setState(s) {
       st = s; sc = s && s.scene;
-      if (sc !== lastScene) { lastScene = sc; lastSeq = sc && sc.fx.length ? sc.fx[sc.fx.length - 1].seq || 0 : 0; fxs.length = 0; parts.length = 0; for (const k in bubbles) delete bubbles[k]; sel.clear(); armed = null; if (sc) fit(true); }
+      if (sc !== lastScene) { lastScene = sc; lastSeq = sc && sc.fx.length ? sc.fx[sc.fx.length - 1].seq || 0 : 0; fxs.length = 0; parts.length = 0; floats.length = 0; intents = []; for (const k in bubbles) delete bubbles[k]; sel.clear(); armed = null; if (sc) fit(true); }
     }
     function eatFx() {
       if (!sc) return;
@@ -373,6 +374,23 @@
     function drawSmokeTops() { for (const s of sc.smokes || []) { const left = (s.until - sc.t) / 20; if (left <= 0) continue; const a = Math.min(1, left / 2); for (let i = 0; i < 4; i++) { const ang = -i * 1.3 + time * 0.25; ctx.fillStyle = `rgba(190,184,176,${0.28 * a})`; ctx.beginPath(); ctx.arc((s.x + Math.cos(ang) * s.r * 0.5) * TS, (s.y + Math.sin(ang) * s.r * 0.5) * TS, s.r * TS * 0.5, 0, 7); ctx.fill(); } } }
     // a poker hand cashed in: big words across the middle of the screen
     function drawBanners() { for (const f of fxs) { if (f.k !== 'banner') continue; const k = (time - f.t) / f.life; if (k >= 1) continue; ctx.globalAlpha = Math.min(1, 3 * (1 - k)); ctx.font = `${Math.round(Math.min(44, vw / 14))}px "Rye", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,20,5,.92)'; ctx.strokeText(f.text, vw / 2, vh * 0.36); ctx.fillStyle = '#ffe27a'; ctx.fillText(f.text, vw / 2, vh * 0.36); ctx.globalAlpha = 1; } }
+    // intents (help.js): a dashed arrow from a lawman to where he is heading or who he is after
+    function drawIntents() {
+      for (const it of intents) {
+        const u = sc.units.find(x => x.id === it.id); if (!u || !it.to || u.st === 'gone' || u.dead) continue;
+        const x0 = u.x * TS, y0 = u.y * TS, x1 = it.to.x * TS, y1 = it.to.y * TS, d = Math.hypot(x1 - x0, y1 - y0); if (d < TS * 0.8) continue;
+        const ang = Math.atan2(y1 - y0, x1 - x0), ex = x1 - Math.cos(ang) * TS * 0.35, ey = y1 - Math.sin(ang) * TS * 0.35;
+        ctx.save(); ctx.strokeStyle = u.st === 'alert' ? 'rgba(255,110,80,.85)' : 'rgba(255,214,120,.8)'; ctx.lineWidth = 2.5 / Math.max(0.6, cam.z); ctx.setLineDash([7, 5]); ctx.lineDashOffset = -time * 18;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * 9, ey + Math.sin(ang) * 9); ctx.lineTo(ex + Math.cos(ang + 2.5) * 9, ey + Math.sin(ang + 2.5) * 9); ctx.lineTo(ex + Math.cos(ang - 2.5) * 9, ey + Math.sin(ang - 2.5) * 9); ctx.fill(); ctx.restore();
+      }
+    }
+    // money that moves: "+$600" rising from where it happened
+    function drawFloats() {
+      for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i], k = (time - f.t) / 1.6; if (k >= 1) { floats.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.min(1, 2.5 * (1 - k)); ctx.font = 'bold 20px "Barlow Semi Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,18,10,.9)';
+        const y = f.y * TS - 18 - k * 46; ctx.strokeText(f.text, f.x * TS, y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x * TS, y); ctx.globalAlpha = 1; }
+    }
     function drawHover() {
       if (!hoverInfo) return;
       const { x, y, text, color } = hoverInfo;
@@ -399,7 +417,7 @@
       for (const u of order) drawUnit(u, alpha);
       if (hooks.badges) drawBadges(alpha);
       if (sc.mode === 'chase') dust(alpha);
-      drawFx(); drawBubbles(alpha); drawHover();
+      drawIntents(); drawFx(); drawBubbles(alpha); drawFloats(); drawHover();
       drawSmokeTops();
       if (sc.mode === 'chase') { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); edgeGlow(); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawBanners();
@@ -436,7 +454,8 @@
     function clampCam() { if (!sc) return; cam.x = Math.max(-TS * 2, Math.min(sc.w * TS + TS * 2, cam.x)); cam.y = Math.max(-TS * 2, Math.min(sc.h * TS + TS * 2, cam.y)); }
     function centerOn(u) { if (!u) return; cam.x = u.x * TS; cam.y = u.y * TS; cam.user = 3; clampCam(); }
     return { resize, fit, frame, setState, toWorld, toScreen, unitAt, pan, zoom, centerOn, cam,
-      get sel() { return sel; }, set sel(v) { sel = v; }, setHover(id) { hover = id; }, setHoverInfo(h) { hoverInfo = h; }, setArmed(a) { armed = a; }, get armed() { return armed; }, TS };
+      get sel() { return sel; }, set sel(v) { sel = v; }, setHover(id) { hover = id; }, setHoverInfo(h) { hoverInfo = h; }, setArmed(a) { armed = a; }, get armed() { return armed; }, TS,
+      setIntents(list) { intents = list || []; }, get intents() { return intents; }, float(x, y, text, color) { floats.push({ x, y, text, color: color || '#ffe08a', t: time }); }, get floats() { return floats; } };
   }
 
   // ================= the territory map =================

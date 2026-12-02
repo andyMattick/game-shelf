@@ -7,7 +7,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 (async () => {
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VW < 600 ? 2 : 1 }); watch(p, errs, 'page');
-  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); }, TH);
+  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); }, TH);
   await p.reload(); await p.evaluate(() => { window.IF_TEST_SPEED = 0.05; }); await p.click('#startBots'); await sleep(2500);
   // play our own turn quickly with the bot's choices
   await p.evaluate(() => { window.__ap = setInterval(() => { const I = window.__if, st = I.S.game; if (!st || st.phase !== 'play' || I.R.busy()) return; const pw = I.E.actor(st); if (pw < 0 || st.players[st.ctrl[pw]].bot) return; const a = window.IFBots.botAction(st, pw); if (a) I.commit(pw, a, true); }, 80); });

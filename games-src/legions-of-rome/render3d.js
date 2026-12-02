@@ -773,9 +773,9 @@
       }
       if (f.kind === 'won') { const Pt = atPt(f); step(0.9, () => { fighting = null; label(`${vis.players[f.winner].name} wins!`, Pt, COL(vis.players[f.winner].color), 1.6, true); snd('fanfare'); hooks.won && hooks.won(f); }); return; }
       if (f.kind === 'captured') { step(0.7, () => { const l = vis.leaders[f.leader]; if (l) l.alive = false; label('General captured!', provPt(f.at), '#ffb0a0'); snd('chain'); }); return; }
-      if (f.kind === 'conquer') { step(fast() ? 0.35 : 0.6, () => { vis.own[f.at] = f.pid; buildOwn(); flags.push({ p: f.at, pid: vis.players[f.pid].color, t0: t }); snd('flag'); }); return; }
+      if (f.kind === 'conquer') { step(fast() ? 0.35 : 0.6, () => { vis.own[f.at] = f.pid; buildOwn(); flags.push({ p: f.at, pid: vis.players[f.pid].color, t0: t }); snd('flag'); hooks.conquer && hooks.conquer(f); }); return; }
       if (f.kind === 'eliminated') { step(2.2, () => { const h = st.players[f.pid].home, Pt = provPt(h); if (cam.user <= 0) focusXZ(Pt[0], Pt[2]); label(`Caesar ${st.players[f.pid].name} is captured!`, Pt, '#ffd36b', 2.4, true); snd('fanfare'); hooks.eliminated && hooks.eliminated(f); }, null, () => { vis = clone(st); buildOwn(); }); return; }
-      if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { const Pt = provPt(h); coins(Pt); label(`+${f.amount} talents`, Pt, '#ffd36b', 1.4); snd('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; }); return; }
+      if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { const Pt = provPt(h); coins(Pt); label(`+${f.amount} talents`, Pt, '#ffd36b', 1.4); snd('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
       if (f.kind === 'buy') {
         const seen = watch(f.pid);
         if (seen) (bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] })).items.push({ item: f.item, at: f.at });
@@ -1062,7 +1062,7 @@
       if (ui.dests) for (const d of ui.dests) { const Pt = provPt(d.to); pin([Pt[0] - 0.25, Pt[1], Pt[2] - 0.1], d.breach ? '#8a4ad0' : d.attack ? '#d93a2b' : d.mode === 'sea' ? '#2f7fb8' : '#c99a2e', d.breach ? '🗡' : d.attack ? '⚔' : d.mode === 'sea' ? '⛵' : '➜', ui.dests.length > 6); }
       if (ui.marks) for (const x of ui.marks) { const c = cityXZ[x]; pin([c[0], hAt(c[0], c[1]), c[1]], '#c99a2e', '✚', ui.marks.length > 6); }
       if (ui.seaMarks) for (const z of ui.seaMarks) pin(seaPt(z), '#2f7fb8', '⛵', false);
-      drawBeat(pin);
+      drawBeat(pin); drawIntents(pin);
       drawParts();
       ctx.globalAlpha = 1;
       // 7. floating words
@@ -1106,6 +1106,19 @@
         ctx.beginPath(); let on = false; for (let i = 0; i < upto; i++) { const q = b.r[i], c = project([q[0], Math.max(0, gAt(q[0], q[1])) + 0.03, q[1]]); if (!c) continue; if (on) ctx.lineTo(c[0], c[1]); else { ctx.moveTo(c[0], c[1]); on = true; } }
         ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,12,6,.55)'; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = b.color; ctx.stroke(); ctx.restore();
         if (b.stage === 'aim' && k >= 1 || b.stage === 'go') { ring(b.B, 18 + 5 * pulse, 4); pin([b.B[0], b.B[1], b.B[2]], b.color, '➜', false); }
+      }
+    }
+    // intents: a bot camp's likely next moves (ui.intents, from help.js), as thin dashed arrows while its card is open
+    let intentKey = null, intentRoutes = [];
+    function drawIntents(pin) {
+      const list = ui.intents; if (!list || !list.length || busy() || (AR && AR.on)) return;
+      const key = JSON.stringify(list.map(i => [i.pid, i.kind, i.from, i.to]));
+      if (key !== intentKey) { intentKey = key; intentRoutes = list.map(i => { const pts = i.kind === 'sail' ? [seaPt(i.from)].concat((i.path || [{ s: i.to }]).map(ptOf)) : [provPt(i.from)].concat((i.path || [{ p: i.to }]).map(ptOf)); return { r: route(pts), B: pts[pts.length - 1], color: COL(vis.players[i.pid].color), attack: !!i.attack }; }); }
+      for (const x of intentRoutes) {
+        ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 16; ctx.beginPath(); let on = false;
+        for (const q of x.r) { const c = project([q[0], Math.max(0, gAt(q[0], q[1])) + 0.03, q[1]]); if (!c) continue; if (on) ctx.lineTo(c[0], c[1]); else { ctx.moveTo(c[0], c[1]); on = true; } }
+        ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,12,6,.5)'; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = x.attack ? '#ff6a50' : x.color; ctx.stroke(); ctx.restore();
+        pin(x.B, x.attack ? '#d93a2b' : x.color, x.attack ? '⚔' : '➜', false);
       }
     }
     // rain, snow, sand and lightning in the air
@@ -1153,6 +1166,8 @@
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; if (ghost) { ghost = null; hooks.drop && hooks.drop(null); } return; }
       const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey };
       const h = hit(sx, sy); if (h && (h.kind === 'prov' || h.kind === 'sign') && h.pid != null && !down.pan) down.h = h;
+      // a long press looks (the card) without acting
+      const dd = down; if (hooks.look && !(AR && AR.on)) dd.lp = setTimeout(() => { if (down === dd && !dd.moved && !ghost) { dd.looked = true; hooks.look(withXY(hit(sx, sy), sx, sy)); } }, 550);
     });
     let hoverT = 0;
     ov.addEventListener('pointermove', e => {
@@ -1168,9 +1183,9 @@
     });
     ov.addEventListener('pointerup', e => {
       pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; }
-      const d = down; down = null; const [sx, sy] = local(e);
+      const d = down; down = null; const [sx, sy] = local(e); if (d && d.lp) clearTimeout(d.lp);
       if (ghost) { ghost = null; const h = hit(sx, sy); hooks.drop && hooks.drop(h && h.kind !== 'sea' ? withXY({ kind: 'prov', id: h.id }, sx, sy) : null); return; }
-      if (!d || d.moved) return;
+      if (!d || d.moved || d.looked) return;
       if (AR && AR.on) { if (cur) curT = cur.dur; return; } // in the arena a tap finishes the beat it's on
       hooks.onTap && hooks.onTap(withXY(hit(sx, sy), sx, sy));
     });

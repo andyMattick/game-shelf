@@ -2,7 +2,7 @@
  * Every rule is in engine.js: this file only asks BL.legal() what can be done and sends the choice to BL.apply(). */
 (function () {
   'use strict';
-  const BL = window.BL, Bots = window.BLBots, Snd = window.BLSound, Net = window.GameNet, Saves = window.GameSave;
+  const BL = window.BL, Help = window.BLHelp, Bots = window.BLBots, Snd = window.BLSound, Net = window.GameNet, Saves = window.GameSave;
   const GAME_ID = 'breach-line';
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -240,6 +240,7 @@
       // DOM overlays on the stage: the board's name plates keep clear of them
       blocked: () => { const st = $('#stage').getBoundingClientRect(), out = []; for (const e of document.querySelectorAll('#stage #mechBox .mchip, #viewCtl button, #warn span, #side.open')) { if (!e.offsetWidth) continue; const r = e.getBoundingClientRect(); out.push({ x0: r.left - st.left, x1: r.right - st.left, y0: r.top - st.top, y1: r.bottom - st.top }); } return out; },
       onTap, hover: onHover, inspect: onInspect, canAct: () => canAct(), idle: () => { refresh(); scheduleBot(); maybeOver(); }, sound: k => Snd[k] && Snd[k](), paused: () => pausedNow(), fastBots, isMine: pid => !!S.game && pid != null && mine(pid),
+      note: f => flowBeat(f), flow: f => flowBeat(f),
       seq: info => { S.seq = info; if (window.__blSeqLog) window.__blSeqLog.push(Object.assign({ at: performance.now() }, info || { stage: null })); refreshHint(); }, turn: f => turnBanner(f), over: () => maybeOver(),
       flare: f => { banner('⚠ Boss coming', `${f.bosses.map(b => BL.BOSS[b].name).join(' and ')} next Hive turn. ${BL.smallUp(S.game).length} bugs up = +${f.power} power.`, '#ff4fc8'); },
       bossUp: f => { banner(BL.BOSS[f.bug].name, BL.BOSS[f.bug].power + (f.power ? ` +${f.power} power.` : ''), '#ff4fc8'); },
@@ -323,6 +324,7 @@
     const tk = st.gid + ':' + st.v;
     if (S.lastTurnKey && S.lastTurnKey.split(':')[0] === st.gid) { /* keep a selection only while it's still legal */ }
     S.lastTurnKey = tk;
+    trackAway(st);
     pruneSel();
     R.setState(BL.view(st, S.viewer), S.viewer, uiFor());
     refresh(); scheduleBot(); maybeOver();
@@ -453,61 +455,8 @@
   const mechNm = id => BL.MECHS[id].name;
   const bugNm = m => m.boss ? BL.BOSS[m.kind].short : BL.BUG[m.kind].name;
   const placeNm = (s, r) => `${BL.COLS[BL.colOf(s)]} ${BL.RING[r]}`;
-  function computeIntents(st) {
-    if (st.phase !== 'play' || st.raid) return null;
-    const seat = BL.defenders(st)[0].id, v = BL.view(st, seat);
-    v.turn = { side: 'def', step: 'act', pid: seat, n: st.turn.n }; v.pendingLevel = []; v.offer = null;
-    Object.assign(v.hive, { deck: [], hand: [], offer: null, incoming: [], queued: 0 });
-    const seq0 = v.fx.seq, after = BL.apply(v, seat, { t: 'end' }), F = after.fxq.filter(f => f.seq > seq0);
-    const venom = st.hive.evo.includes('venom') ? 1 : 0, bosses = BL.bossesUp(st), rampage = bosses.some(b => BL.BOSS[b.kind].rampage);
-    const by = {}, get = id => by[id] || (by[id] = { moves: [], ev: [] });
-    for (const f of F) {
-      if (f.kind === 'advance') { for (const mv of f.moves) get(mv.mon).moves.push(mv); }
-      else if (f.kind === 'spawn' && f.by === 'brood') { const b = after.mons.find(m => m.boss && m.kind === 'brood' && m.s === f.s && m.r === f.r); if (b) get(b.id).ev.push({ kind: 'lay' }); }
-      else if (f.mon != null && ['wall', 'city', 'claw', 'spit', 'boom', 'kill', 'hurt', 'heal'].includes(f.kind)) get(f.mon).ev.push(f);
-    }
-    const out = { mons: {}, walls: {}, cities: {}, mechs: {} };
-    const push = (o, k, x) => (o[k] || (o[k] = [])).push(x);
-    for (const m of st.mons) {
-      const I = by[m.id] || { moves: [], ev: [] }, d = BL.def(m), lines = []; let mark = null, harm = false;
-      const mv = I.moves.filter(x => !x.bump);
-      const escort = !m.boss && bosses.length && !rampage && m.r <= 3;
-      const nearBoss = escort ? bosses.slice().sort((x, y) => BL.dist(m, x) - BL.dist(m, y))[0] : null;
-      if (mv.length) {
-        const a = mv[0].from, b = mv[mv.length - 1].to, rings = b.r - a.r;
-        const bAfter = nearBoss && (after.mons.find(x => x.id === nearBoss.id) || nearBoss);
-        if (escort && (rings <= 0 || (b.s === bAfter.s && b.r === bAfter.r))) {
-          const mc = st.mechs.find(q => BL.working(q) && BL.dist(q, bAfter) <= 1 && q.r < 4 && (BL.dist(b, q) < BL.dist(a, q)));
-          const follows = a.s === nearBoss.s && a.r === nearBoss.r && b.s === bAfter.s && b.r === bAfter.r;
-          lines.push(follows ? `Escorting ${bugNm(nearBoss)}: follows it to the ${placeNm(b.s, b.r)} and stays at its side, so cards can't target it` : mc ? `Escorting ${bugNm(nearBoss)}: moves to the ${placeNm(b.s, b.r)} to cut off ${mechNm(mc.id)}` : `Escorting ${bugNm(nearBoss)}: moves to the ${placeNm(b.s, b.r)} to guard it`);
-          mark = { kind: 'move', to: b, escort: true };
-        } else if (mv.some(x => x.over)) lines.push(`Flies over the ${BL.CITY[b.s]} wall onto the Coast`);
-        else if (b.r === 4 && a.r === 4) lines.push(`Rampages along the coast to ${BL.CITY[b.s]}`);
-        else if (b.r === 4) lines.push(`Goes through the broken wall onto the Coast at ${BL.CITY[b.s]}`);
-        else lines.push(`Moves to the ${BL.RING[b.r]}${rings > 1 ? ` (${rings} rings: ${d.fly ? 'it flies' : m.kind === 'tumbler' ? 'it rolls' : rampage ? 'the Swarm Queen drives it' : 'Swift Legs'})` : ''}${b.r === 3 && !d.fly ? `, right under the ${BL.CITY[b.s]} wall` : ''}`);
-        if (!mark) mark = { kind: 'move', to: b, fly: !!d.fly };
-      }
-      for (const e of I.ev) {
-        if (e.kind === 'wall') { harm = true; const t = e.foam ? `Hits the ${BL.CITY[e.s]} wall: the foam soaks it up` : e.spit ? `Spits down the ${BL.CITY[e.s]} wall from the Shelf` : m.kind === 'blister' ? `Blows up the ${BL.CITY[e.s]} wall, and itself` : `Smashes the ${BL.CITY[e.s]} wall down`; lines.push(t); mark = { kind: e.spit ? 'spit' : 'wall', wall: e.s, to: mark && mark.to }; push(out.walls, e.s, { mon: m.id, text: `${bugNm(m)}: ${t.charAt(0).toLowerCase() + t.slice(1)}` }); }
-        else if (e.kind === 'city') { harm = true; const t = `Smashes ${BL.CITY[e.s]}: ${e.hp ? 'half its lights go out' : 'the city falls!'}`; lines.push(t); mark = { kind: 'city', city: e.s, to: mark && mark.to }; push(out.cities, e.s, { mon: m.id, text: `${bugNm(m)}: ${t.charAt(0).toLowerCase() + t.slice(1)}` }); }
-        else if (e.kind === 'claw') { harm = true; lines.push(`Blocked by ${mechNm(e.mech)}: claws it for ${e.dmg}`); mark = { kind: 'claw', mech: e.mech }; push(out.mechs, e.mech, { mon: m.id, text: `${bugNm(m)} claws it for ${e.dmg}` }); }
-        else if (e.kind === 'spit' && e.mech != null) { harm = true; lines.push(`Spits acid at ${mechNm(e.mech)} from range: ${1 + venom} damage`); mark = { kind: 'spit', mech: e.mech }; push(out.mechs, e.mech, { mon: m.id, text: `${bugNm(m)} spits at it for ${1 + venom}` }); }
-        else if (e.kind === 'boom') { harm = true; const hit = st.mechs.filter(q => BL.working(q) && q.s === e.s && q.r === e.r); lines.push(`Explodes on ${hit.map(q => mechNm(q.id)).join(' and ') || 'a mech'}: ${m.claw + venom} damage to every mech there`); mark = { kind: 'boom', mech: hit.length ? hit[0].id : null }; for (const q of hit) push(out.mechs, q.id, { mon: m.id, text: `${bugNm(m)} explodes on it for ${m.claw + venom}` }); }
-        else if (e.kind === 'hurt' && !e.mech) lines.push(`Takes ${e.dmg} doing it (${e.hp} health left)`);
-        else if (e.kind === 'kill' && !I.ev.some(x => x.kind === 'boom') && m.kind !== 'blister') lines.push('It dies doing it');
-        else if (e.kind === 'heal') lines.push(`Heals every hurt bug 1 (${e.n} of them)`);
-        else if (e.kind === 'lay') lines.push('Lays a new crawler in its space');
-      }
-      if (!lines.length) {
-        if (m.frozen) { lines.push(m.boss && m.kind === 'tide' ? 'Holds still' : 'Frozen: skips its next move'); mark = { kind: 'frozen' }; }
-        else if (escort && nearBoss.s === m.s && nearBoss.r === m.r) { lines.push(`Escorting ${bugNm(nearBoss)}: stays at its side, so cards can't target it`); mark = { kind: 'guard' }; }
-        else lines.push('Stays where it is');
-      }
-      if (m.boss && mv.length) { const b = mv[mv.length - 1].to; if (b.r < 3) lines.push(`Heading out toward the ${BL.CITY[b.s]} wall: ${3 - b.r} more ring${3 - b.r > 1 ? 's' : ''} to the Shallows`); }
-      out.mons[m.id] = { lines, mark, harm };
-    }
-    return out;
-  }
+  // the moves themselves are worked out in help.js (shared with the 💡 advice line and the tests)
+  function computeIntents(st) { return Help.intents(BL.view(st, BL.defenders(st)[0].id)); }
   const curNm = id => { const st = S.game, m = st && st.mons.find(x => x.id === id); return m ? bugNm(m) : ''; };
   // what can reach a bug right now (the defenders' cards and mechs), in plain words
   function reachText(st, m) {
@@ -551,8 +500,9 @@
       const mc = st.mechs[h.id], D = BL.MECHS[h.id], nx = BL.XP_AT[mc.level], used = st.used && st.used['m' + mc.id];
       const state = mc.diving ? 'diving in the cavern' : mc.down ? 'disabled: back at 2 armour (dock crews, Dock Repair)' : st.turn.side === 'def' && st.turn.step === 'act' ? (used ? 'order used this turn' : 'ready for an order') : '';
       const can = [`step ${BL.stepOf(mc)} space${BL.stepOf(mc) > 1 ? 's' : ''}`, `brawl for ${BL.punch(mc)}${mc.gear.includes('cable') ? ' (reach 1)' : ''}`].concat(mc.gear.includes('pods') ? ['fire missiles (2 bugs within 2)'] : []).concat(BL.canDive(st, mc) ? ['<b>dive into the rift</b>'] : []);
-      const thr = I && I.mechs[mc.id];
-      return `<h4 style="color:${D.color}">${D.name} ${'★'.repeat(mc.level)}</h4><div class="kind">Mech · level ${mc.level}</div><div class="row2"><span>Armour <b>${mc.armor}/${BL.maxArmor(mc)}</b></span><span>XP <b>${mc.xp}${nx ? '/' + nx : ''}</b></span></div><div class="mut">${mc.diving ? 'Below, in the hive cavern' : `${placeNm(mc.s, mc.r)} · ${BL.CITY[mc.s]} sector`}${state ? ' · ' + state : ''}</div><div style="margin-top:4px">${esc(D.blurb)}</div>${mc.down || mc.diving ? '' : `<div class="mut" style="margin-top:3px">Its order: ${can.join(', ')}. Standing in a bug's space blocks it.</div>`}${mc.gear.length ? `<div style="margin-top:4px">${mc.gear.map(g => `${GEAR_ICO[g]} <b>${BL.GEAR[g].name}</b>: ${esc(BL.GEAR[g].text)}`).join('<br>')}</div>` : ''}${thr && thr.length ? `<div class="intent"><b>Next Hive turn:</b> ${thr.map(x => esc(x.text)).join('. ')}.</div>` : mc.down || mc.diving ? '' : '<div class="intent calm">No bug can hurt it next Hive turn.</div>'}`;
+      const thr = I && I.mechs[mc.id], dv = st.breach > 0 && !mc.down && !mc.diving && S.viewer != null && st.players[S.viewer].side === 'def' ? Help.diveChecklist(BL.view(st, S.viewer), S.viewer, mc.id) : null;
+      const dvHtml = dv ? `<div class="chk"><b>Dive:</b> ${dv.items.filter(i => i.key !== 'turn').map(i => `<span class="${i.ok ? 'ok' : 'no'}">${esc(i.text)}</span>`).join('')}</div>` : '';
+      return `<h4 style="color:${D.color}">${D.name} ${'★'.repeat(mc.level)}</h4><div class="kind">Mech · level ${mc.level}</div>${(() => { const ms = Help.mechStatus(BL.view(st, S.viewer != null ? S.viewer : 0), mc.id, I); return `<div class="stl ${ms.level}">${esc(ms.text)}</div>`; })()}<div class="row2"><span>Armour <b>${mc.armor}/${BL.maxArmor(mc)}</b></span><span>XP <b>${mc.xp}${nx ? '/' + nx : ''}</b></span></div><div class="mut">${mc.diving ? 'Below, in the hive cavern' : `${placeNm(mc.s, mc.r)} · ${BL.CITY[mc.s]} sector`}${state ? ' · ' + state : ''}</div><div style="margin-top:4px">${esc(D.blurb)}</div>${mc.down || mc.diving ? '' : `<div class="mut" style="margin-top:3px">Its order: ${can.join(', ')}. Standing in a bug's space blocks it.</div>`}${dvHtml}${mc.gear.length ? `<div style="margin-top:4px">${mc.gear.map(g => `${GEAR_ICO[g]} <b>${BL.GEAR[g].name}</b>: ${esc(BL.GEAR[g].text)}`).join('<br>')}</div>` : ''}${thr && thr.length ? `<div class="intent"><b>Next Hive turn:</b> ${thr.map(x => esc(x.text)).join('. ')}.</div>` : mc.down || mc.diving ? '' : '<div class="intent calm">No bug can hurt it next Hive turn.</div>'}`;
     }
     if (h.kind === 'city' || h.kind === 'wall') {
       const s = h.id, wall = h.kind === 'wall';
@@ -560,9 +510,10 @@
       const thr = I && (wall ? I.walls[s] : I.cities[s]);
       const next = thr && thr.length ? `<div class="intent"><b>Next Hive turn:</b> ${thr.map(x => esc(x.text)).join('. ')}.</div>` : `<div class="intent calm">Nothing hits ${wall ? 'this wall' : BL.CITY[s]} next Hive turn.</div>`;
       const coming = sea.length ? `<div class="mut" style="margin-top:4px">In this sector: ${sea.slice(0, 5).map(m => `${esc(bugNm(m))} (${BL.RING[m.r]})`).join(', ')}${sea.length > 5 ? ` and ${sea.length - 5} more` : ''}.</div>` : '<div class="mut" style="margin-top:4px">No bugs in this sector right now.</div>';
-      if (wall) return `<h4>${BL.CITY[s]} sea wall</h4><div class="kind">Sea wall · ${BL.COLS[BL.colOf(s)]} sector</div><div>${st.walls[s] ? (st.fort[s] ? '<b>Up and foamed</b>: the next hit is absorbed' : '<b>Standing</b>: a bug that reaches it knocks it down') : '<b style="color:#ff8a7a">Down</b>: bugs walk through to the city (Seawall Crew or Tow Wall rebuilds it)'}</div>${coming}${next}`;
+      const ss = Help.sectorStatus(st, s, I);
+      if (wall) return `<h4>${BL.CITY[s]} sea wall</h4><div class="kind">Sea wall · ${BL.COLS[BL.colOf(s)]} sector</div><div class="stl ${ss.wall.level}">${esc(ss.wall.text)}</div><div>${st.walls[s] ? (st.fort[s] ? '<b>Up and foamed</b>: the next hit is absorbed' : '<b>Standing</b>: a bug that reaches it knocks it down') : '<b style="color:#ff8a7a">Down</b>: bugs walk through to the city (Seawall Crew or Tow Wall rebuilds it)'}</div>${coming}${next}`;
       const ch = st.cities[s];
-      return `<h4>${BL.CITY[s]}</h4><div class="kind">City · ${BL.COLS[BL.colOf(s)]} sector</div><div>${ch >= 2 ? '<b>Standing</b>: falls on its second hit' : ch === 1 ? '<b style="color:#ffc07a">Hit once</b>: half its lights are out; one more hit and it falls' : '<b style="color:#ff8a7a">Fallen</b>'} · wall ${st.walls[s] ? (st.fort[s] ? 'foamed' : 'up') : '<b style="color:#ff8a7a">down</b>'}</div>${coast.length ? `<div class="mut" style="margin-top:4px">On the coast: ${coast.map(m => `${esc(bugNm(m))} at ${BL.CITY[m.s]}`).join(', ')}.</div>` : ''}${ch ? '<div class="mut">A mech at its dock repairs 1 a turn.</div>' : ''}${coming}${next}`;
+      return `<h4>${BL.CITY[s]}</h4><div class="kind">City · ${BL.COLS[BL.colOf(s)]} sector</div><div class="stl ${ss.city.level}">${esc(ss.city.text)}</div><div>${ch >= 2 ? '<b>Standing</b>: falls on its second hit' : ch === 1 ? '<b style="color:#ffc07a">Hit once</b>: half its lights are out; one more hit and it falls' : '<b style="color:#ff8a7a">Fallen</b>'} · wall ${st.walls[s] ? (st.fort[s] ? 'foamed' : 'up') : '<b style="color:#ff8a7a">down</b>'}</div>${coast.length ? `<div class="mut" style="margin-top:4px">On the coast: ${coast.map(m => `${esc(bugNm(m))} at ${BL.CITY[m.s]}`).join(', ')}.</div>` : ''}${ch ? '<div class="mut">A mech at its dock repairs 1 a turn.</div>' : ''}${coming}${next}`;
     }
     return '';
   }
@@ -602,10 +553,10 @@
     // mech chips
     const mb = $('#mechBox'); mb.innerHTML = '';
     for (const mc of st.mechs) {
-      const D = BL.MECHS[mc.id], mx = BL.maxArmor(mc), used = st.used && st.used['m' + mc.id], nx = BL.XP_AT[mc.level];
+      const D = BL.MECHS[mc.id], mx = BL.maxArmor(mc), used = st.used && st.used['m' + mc.id], xp = shownXp(mc), lv = BL.XP_AT.filter(x => xp >= x).length, nx = BL.XP_AT[lv], x0 = lv ? BL.XP_AT[lv - 1] : 0;
       const stt = mc.diving ? 'DIVING' : mc.down ? 'DOWN' : st.turn.side === 'def' && st.turn.step === 'act' ? (used ? 'USED' : 'READY') : '';
-      const b = el('button', 'mchip' + (mc.down ? ' down' : '') + (S.sel && S.sel.kind === 'mech' && S.sel.id === mc.id ? ' sel' : ''), `<b>${D.name.toUpperCase()} ${'★'.repeat(mc.level)}</b><div class="ab"><div class="bar ${mc.armor / mx < 0.35 ? 'low' : ''}"><i style="width:${100 * mc.armor / mx}%"></i></div><small>${mc.armor}/${mx}</small></div><div class="gear">${stt ? `<span class="st ${stt === 'READY' ? 'rdy' : ''}">${stt}</span> ` : ''}${mc.gear.map(g => GEAR_ICO[g]).join('') || `<span class="xp">XP ${mc.xp}${nx ? '/' + nx : ''}</span>`}</div>`);
-      b.setAttribute('aria-label', `${D.name}: armour ${mc.armor} of ${mx}${stt ? ', ' + stt.toLowerCase() : ''}`);
+      const b = el('button', 'mchip' + (mc.down ? ' down' : '') + (S.sel && S.sel.kind === 'mech' && S.sel.id === mc.id ? ' sel' : ''), `<b>${D.name.toUpperCase()} ${'★'.repeat(mc.level)}</b><div class="ab"><div class="bar ${mc.armor / mx < 0.35 ? 'low' : ''}"><i style="width:${100 * mc.armor / mx}%"></i></div><small>${mc.armor}/${mx}</small></div><div class="xpb" title="XP ${xp}${nx ? '/' + nx : ''}"><i style="width:${nx ? Math.round(100 * (xp - x0) / (nx - x0)) : 100}%"></i></div><div class="gear">${stt ? `<span class="st ${stt === 'READY' ? 'rdy' : ''}">${stt}</span> ` : ''}${mc.gear.map(g => GEAR_ICO[g]).join('') || `<span class="xp">XP ${xp}${nx ? '/' + nx : ''}</span>`}</div>`);
+      b.setAttribute('aria-label', `${D.name}: armour ${mc.armor} of ${mx}, XP ${xp}${nx ? ' of ' + nx : ''}${stt ? ', ' + stt.toLowerCase() : ''}`);
       b.style.setProperty('--c', D.color);
       b.onclick = () => { if (canAct() && st.turn.side === 'def' && st.turn.step === 'act' && !S.sel && legalNow().some(x => x.t === 'pilot' && x.mech === mc.id)) { S.sel = { kind: 'mech', id: mc.id }; pushUI(); refresh(); if (!mc.diving) R.focusMech && R.focusMech(mc.id); } else if (canAct() && S.sel && S.sel.kind === 'card') onTap({ kind: 'mech', id: mc.id }); else { const r = b.getBoundingClientRect(), sr = $('#stage').getBoundingClientRect(); showCard({ kind: 'mech', id: mc.id }, r.right - sr.left, r.top - sr.top, true); } };
       mb.appendChild(b);
@@ -620,7 +571,7 @@
     if (H.evo.length) wn.appendChild(el('span', 'evo', '🧬 ' + H.evo.map(e => BL.EVO[e].name).join(', ')));
     $('#stage').classList.toggle('cavern', !!(R && R.cavern && R.cavern()));
     // the log
-    const lg = $('#log'); lg.innerHTML = st.log.slice(-60).map(l => `<div class="${l.big ? 'big' : ''}">${esc(l.t)}</div>`).join(''); lg.scrollTop = lg.scrollHeight;
+    const lg = $('#log'); lg.innerHTML = st.log.slice(-60).map(l => ({ t: l.t, c: l.big ? 'big' : '', at: l.at })).concat((S.flowLog || []).map(l => ({ t: l.t, c: 'flow', at: l.at }))).sort((x, y) => x.at - y.at).slice(-90).map(l => `<div class="${l.c}">${esc(l.t)}</div>`).join(''); lg.scrollTop = lg.scrollHeight;
     const last = st.log[st.log.length - 1], tk = $('#ticker'); tk.textContent = last ? '📻 ' + last.t : ''; tk.classList.toggle('big', !!(last && last.big)); tk.title = last ? last.t : '';
     pushIntents();
     if (!$('#card').classList.contains('hidden') && cardKey) { const [k, id, n] = cardKey.split(':'); const c = $('#card'); const html = cardFor({ kind: k, id: +id, n: +n }); if (html) c.innerHTML = html; else hideCard(); }
@@ -639,7 +590,8 @@
     return null;
   }
   function btn(t, cls, fn, title) { const b = el('button', 'btn ' + (cls || ''), t); b.onclick = fn; if (title) b.title = title; return b; }
-  function renderDock() {
+  function renderDock() { renderDock0(); renderAway(); renderCoach(); maybeTour(); tourHi(); }
+  function renderDock0() {
     const st = S.game, hint = $('#hint'), panel = $('#panel'); if (!st) return; panel.innerHTML = '';
     const dock = $('#dock'); const vw = S.viewer != null ? st.players[S.viewer] : null; dock.classList.toggle('hiveDock', !!(vw && vw.side === 'hive'));
     if (st.phase === 'over') { hint.innerHTML = st.winner === 'def' ? '<b>The rift is sealed.</b>' : '<b>The coast has fallen.</b>'; return; }
@@ -696,13 +648,13 @@
     // hand
     const row = el('div', 'hand');
     for (const id of hand) {
-      const b = cardEl(id, { dead: !isPlayable(id) && !S.discardMode });
+      const b = cardEl(id, { dead: !isPlayable(id) && !S.discardMode }); if (!isPlayable(id) && !S.discardMode) { const c = Help.cardChecklist(BL.view(st, a), a, id); if (c.first) b.title = c.first; }
       b.setAttribute('aria-pressed', !!(S.sel && S.sel.kind === 'card' && S.sel.card === id));
       b.onclick = () => {
         if (!canAct()) return;
         if (S.discardMode) { S.discardMode = false; commit(a, { t: 'discard', card: id }); return; }
         if (S.sel && S.sel.kind === 'card' && S.sel.card === id) { clearSel(); pushUI(); refresh(); return; }
-        if (!isPlayable(id)) { toast('Nothing to use that on right now.'); return; }
+        if (!isPlayable(id)) { toastChk(`${BL.DCARDS[id].name}: nothing to use it on yet`, Help.cardChecklist(BL.view(st, a), a, id)); return; }
         clearSel(); S.sel = { kind: 'card', card: id };
         const O2 = selOpts(); const mechs = [...new Set(O2.map(x => x.mech).filter(x => x != null))]; if (mechs.length === 1) S.selMech = mechs[0];
         pushUI(); refresh();
@@ -722,13 +674,18 @@
       acts.appendChild(btn('Cancel', 'small', () => { clearSel(); pushUI(); refresh(); }));
     } else if (S.sel && S.sel.kind === 'mech') {
       const id = S.sel.id;
-      const dive = O.find(x => x.kind === 'dive'); if (dive) acts.appendChild(btn('🌀 Dive into the rift!', 'haz', () => confirmSheet('Dive into the rift?', `${BL.MECHS[id].name} leaves the surface for a raid on the Hive Mother. Each round it strikes (add a card if you like), she answers, and the way out closes. Come back up before it's trapped.`, 'Dive!', () => { commit(a, dive); clearSel(); })));
+      const dive = O.find(x => x.kind === 'dive'); let dchk = null;
+      if (!dive) { dchk = Help.diveChecklist(BL.view(st, a), a, id); const db = btn('🌀 Dive', 'haz', () => toastChk(`${BL.MECHS[id].name} can't dive yet`, dchk)); db.setAttribute('aria-disabled', 'true'); db.title = dchk.first || ''; acts.appendChild(db); }
+      if (dive) acts.appendChild(btn('🌀 Dive into the rift!', 'haz', () => confirmSheet('Dive into the rift?', `${BL.MECHS[id].name} leaves the surface for a raid on the Hive Mother. Each round it strikes (add a card if you like), she answers, and the way out closes. Come back up before it's trapped.`, 'Dive!', () => { commit(a, dive); clearSel(); })));
       if (O.some(x => x.kind === 'missiles')) { if (S.missiles) { acts.appendChild(btn(`🚀 Fire (${S.missiles.length})`, 'go', () => { const x = O.find(y => y.kind === 'missiles' && y.mons.length === S.missiles.length && y.mons.every(q => S.missiles.includes(q))); if (x) { commit(a, x); clearSel(); } else toast('Pick 1 or 2 bugs in range.'); })); } else acts.appendChild(btn('🚀 Missiles', 'small', () => { S.missiles = []; pushUI(); refresh(); })); }
       acts.appendChild(btn('Done', 'small', () => { clearSel(); pushUI(); refresh(); }));
+      panel.appendChild(acts);
+      if (dchk && st.breach > 0) panel.appendChild(chkEl(dchk, 'Dive: '));
+      return;
     } else {
       const disc = !st.used.discard && hand.length;
-      acts.appendChild(btn('Discard & draw', 'small', () => { S.discardMode = !S.discardMode; refresh(); })).disabled = !disc;
-      if (BL.defenders(st).length > 1) acts.appendChild(btn('Trade', 'small', () => tradeSheet())).disabled = !!st.used.trade;
+      const db = acts.appendChild(btn('Discard & draw', 'small', () => { if (!disc) { toast(st.used.discard ? 'Discard & draw: once a turn, and you have used it.' : 'No cards in hand to discard.'); return; } S.discardMode = !S.discardMode; refresh(); })); if (!disc) db.setAttribute('aria-disabled', 'true');
+      if (BL.defenders(st).length > 1) { const tb = acts.appendChild(btn('Trade', 'small', () => { if (st.used.trade) { toast('Trade: once a turn, and you have used it.'); return; } tradeSheet(); })); if (st.used.trade) tb.setAttribute('aria-disabled', 'true'); }
       acts.appendChild(el('span', 'grow'));
       const ready = st.mechs.filter(mc => BL.working(mc) && !st.used['m' + mc.id]).length;
       acts.appendChild(btn(ready ? `End turn (${ready} mech${ready > 1 ? 's' : ''} idle)` : 'End turn', 'go', () => { clearSel(); commit(a, { t: 'end' }); }));
@@ -770,10 +727,10 @@
     const st = S.game, a = actorPid(), R0 = st.raid, mc = st.mechs[R0.mech], fury = st.mother.phase >= 3 ? 1 : 0;
     const exitDmg = R0.way + 1 >= 4 ? (R0.way + 1 - 3) * 2 : 0;
     hint.innerHTML = `<b>Greed or go?</b> ${BL.MECHS[mc.id].name} has ${mc.armor} armour. The way out is at ${R0.way}: coming up at 4 or more costs 2 armour a point over 3. Her claw hits for ${2 + fury}.`;
-    const acts = el('div', 'acts');
-    acts.appendChild(btn(`One more shot${exitDmg ? ` (way out → ${R0.way + 1}+)` : ''}`, 'haz', () => commit(a, { t: 'stay' })));
-    acts.appendChild(btn('⬆ Shoot back up', 'go', () => commit(a, { t: 'rise' })));
-    panel.appendChild(acts);
+    const g = Help.greedOptions(BL.view(st, a)), ch = el('div', 'choice');
+    const stay = el('button', '', `⚔️ One more shot${exitDmg ? ` (way out → ${R0.way + 1})` : ''}<small>${esc(g.stayText)}</small>`); stay.onclick = () => commit(a, { t: 'stay' });
+    const go = el('button', 'alt', `⬆ Shoot back up<small>${esc(g.goText)}</small>`); go.onclick = () => commit(a, { t: 'rise' });
+    ch.appendChild(stay); ch.appendChild(go); panel.appendChild(ch);
   }
   function offerPanel(hint, panel) {
     const st = S.game, O = st.offer, a = actorPid();
@@ -843,6 +800,119 @@
     const ch = el('div', 'choice hive'); for (const d of Object.keys(BL.DEFENCES)) { const b = el('button', '', `${DEF_ICO[d]} ${BL.DEFENCES[d].name}<small>${esc(BL.DEFENCES[d].text)}</small>`); b.onclick = () => commit(a, { t: 'defend', d }); ch.appendChild(b); } panel.appendChild(ch);
   }
 
+
+  // ---------- the game explains itself (help.js does the thinking; these put it on screen) ----------
+  // a checklist as a row of ✓ / ✗ items
+  function chkEl(c, lead) { return el('div', 'chk', (lead ? `<b>${esc(lead)}</b>` : '') + c.items.map(i => `<span class="${i.ok ? 'ok' : 'no'}">${esc(i.text)}</span>`).join('')); }
+  // a blocked action explains itself: the ✗ items in a toast
+  function toastChk(title, c) { toast(title + '\n' + c.items.filter(i => !i.ok).map(i => i.text).join('\n'), 'chkT'); Snd.bad && Snd.bad(); }
+  // a mech chip's XP holds still until its XP beat plays, then ticks
+  function shownXp(mc) { S.hudXp = S.hudXp || {}; if (!(R && R.busy()) || S.hudXp[mc.id] == null) S.hudXp[mc.id] = mc.xp; return Math.min(S.hudXp[mc.id], mc.xp); }
+  // every gain, as its beat plays: words over the piece (the renderer), a toast with the numbers, the counter, the radio
+  function flowBeat(f) {
+    const st = S.game; if (!st) return; let text = null;
+    if (f.kind === 'xp') {
+      S.hudXp = S.hudXp || {}; S.hudXp[f.mech] = f.xp;
+      const lv = BL.XP_AT.filter(x => f.xp >= x).length, nx = BL.XP_AT[lv];
+      text = `+${f.n} XP for ${BL.MECHS[f.mech].name} (${f.xp}${nx ? ` of ${nx} to level ${lv + 1}` : ', top level'})`;
+    } else if (f.kind === 'repair' && f.n > 0) {
+      const mc = st.mechs[f.mech], vm = R && R._debug && R._debug.vis && R._debug.vis() ? R._debug.vis().mechs[f.mech] : mc, at = mc.r === 4 && st.cities[mc.s];
+      text = `+${f.n} armour for ${BL.MECHS[f.mech].name}${f.how === 'card' ? ' (Dock Repair)' : at ? ` at the ${BL.CITY[mc.s]} dock` : ' (repair drones)'} (${Math.min(vm.armor, BL.maxArmor(mc))}/${BL.maxArmor(mc)})`;
+    } else if (f.kind === 'breach') text = `🌀 The rift is open: ${f.n} dive${f.n > 1 ? 's' : ''} ready. A mech in the Deep or Trench can dive.`;
+    else if (f.kind === 'draw' && S.viewer === f.pid && mine(f.pid)) text = `+${f.n} card${f.n > 1 ? 's' : ''} drawn`;
+    if (!text) return;
+    S.flowLog = S.flowLog || []; S.flowLog.push({ t: text, at: st.v, kind: f.kind, mech: f.mech }); if (S.flowLog.length > 80) S.flowLog.shift();
+    toast(text, 'flow');
+    if (f.mech != null && f.kind !== 'draw') { refresh(); const c = $('#mechBox').children[f.mech]; if (c) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
+  }
+  // the others' turns, gathered for "While you were away" at the start of yours
+  function trackAway(st) {
+    if (S.awayGid !== st.gid) { S.awayGid = st.gid; S.awaySeq = st.fx.seq; S.awayBuf = []; S.away = null; S.flowLog = []; S.hudXp = {}; return; }
+    const vp = S.viewer; if (vp == null) return;
+    const v = BL.view(st, vp), fresh = v.fxq.filter(f => f.seq > S.awaySeq); S.awaySeq = st.fx.seq;
+    for (const f of fresh) {
+      if (f.kind === 'turn' && f.side === 'def' && mine(f.pid)) { const lines = Help.away(S.awayBuf, v, f.pid); S.away = lines.length ? { lines, pid: f.pid } : null; S.awayClosed = false; S.awayBuf = []; }
+      else if (f.kind === 'endTurn' && mine(f.pid)) { S.away = null; S.awayBuf = []; }
+      else S.awayBuf.push(f);
+    }
+    if (S.awayBuf.length > 400) S.awayBuf.splice(0, S.awayBuf.length - 400);
+  }
+  function renderAway() {
+    const box = $('#away'), st = S.game;
+    if (!st || st.phase !== 'play' || !S.away || S.awayClosed || actorPid() !== S.away.pid || !myTurn() || (R && R.busy())) { box.classList.add('hidden'); return; }
+    const L = S.away.lines, show = L.slice(0, 4);
+    box.innerHTML = `<h5>While you were away <button aria-label="Close the summary">✕</button></h5>${show.map(l => `<p>${esc(l)}</p>`).join('')}${L.length > show.length ? `<p class="more">and ${L.length - show.length} more in the 📻 radio</p>` : ''}`;
+    box.querySelector('button').onclick = () => { S.awayClosed = true; renderAway(); };
+    box.classList.remove('hidden');
+  }
+  // the 💡 line: the most useful next move, from what this seat can see
+  const coachOn = () => store.get('bl:coach', true) !== false;
+  let adviceCache = { key: null, val: [] };
+  function adviceNow() {
+    const st = S.game, p = S.viewer; if (!st || p == null) return [];
+    const key = st.gid + ':' + st.v + ':' + p + ':' + JSON.stringify([st.mons, st.mechs, st.hands, st.walls, st.fort, st.cities, st.breach, st.used, st.turn, st.hive.incoming, st.raid, st.mother]); if (adviceCache.key !== key) { let val = []; try { val = Help.advice(BL.view(st, p), p); } catch (e) { val = []; } adviceCache = { key, val }; }
+    return adviceCache.val;
+  }
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game;
+    if (!coachOn() || !st || st.phase !== 'play' || !myTurn() || (R && R.busy())) { box.classList.add('hidden'); return; }
+    const a = adviceNow()[0]; if (!a) { box.classList.add('hidden'); return; }
+    box.innerHTML = `<button class="go2">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+    box.dataset.k = a.k; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => adviceGo(a);
+    box.querySelector('.x').onclick = () => { store.set('bl:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+  }
+  // tap the 💡 line: the camera goes there and the piece's card opens (or the mech is picked for its order)
+  function adviceGo(a) {
+    const st = S.game; if (!st) return;
+    const sr = $('#stage').getBoundingClientRect(), at = h => showCard(h, sr.width * 0.5, sr.height * 0.22, true);
+    if (a.mon != null) { const m = st.mons.find(x => x.id === a.mon); if (m && R.focusSpace) R.focusSpace(m.s, m.r); if (m) at({ kind: 'mon', id: m.id }); }
+    else if (a.mech != null) {
+      if (R.focusMech) R.focusMech(a.mech);
+      if (canAct() && st.turn.step === 'act' && !S.sel && legalNow().some(x => x.t === 'pilot' && x.mech === a.mech)) { S.sel = { kind: 'mech', id: a.mech }; pushUI(); refresh(); } else at({ kind: 'mech', id: a.mech });
+    } else if (a.sector != null) { if (R.focusSpace) R.focusSpace(a.sector, 3); at({ kind: 'wall', id: a.sector }); }
+    else if (a.part && st.turn.step === 'raid') { S.raidPart = a.part; S.raidCard = a.card != null ? a.card : null; pushUI(); refresh(); }
+    else if (a.k === 'discard' && canAct()) { S.discardMode = true; refresh(); }
+    else if (R.overview) R.overview();
+  }
+  // ---------- the guided first game: coach cards on the real board ----------
+  // It starts by itself in the player's first game (bl:tour). Under browser automation it stays off unless a test asks
+  // for it (sets bl:tour to ""), so the older tests play on as before.
+  const tourDone = () => store.get('bl:tour', navigator.webdriver ? 'done' : '') === 'done';
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || tourDone()) return;
+    if (!myTurn() || st.turn.side !== 'def' || st.turn.step !== 'act' || (R && R.busy())) return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && myTurn()) startTour(); }, 1200 * (window.BL_TEST_SPEED || 1));
+  }
+  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function endTour() { S.tour = null; store.set('bl:tour', 'done'); const box = $('#coach'); box.classList.add('hidden'); box.innerHTML = ''; tourHi(); }
+  function renderTour() {
+    const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden');
+    // "Try it now" moves on by itself when you play a card or give an order while it shows
+    t.armSeq = step.wait && S.game ? S.game.fx.seq : null; t.shown = null;
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) { endTour(); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; renderTour(); } };
+    tourHi();
+  }
+  // the step's target glows (the dock re-renders often, so this runs after every render); the card keeps off it
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour; if (!t) return; const step = Help.TOUR[t.i], st = S.game;
+    if (step.wait === 'act' && st && t.armSeq != null && st.fxq.some(f => f.seq > t.armSeq && ['card', 'order', 'mmove'].includes(f.kind) && (f.pid != null ? mine(f.pid) : myTurn()))) { t.i++; return renderTour(); }
+    const box = $('#coach'), e = step.target ? [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0) || [...document.querySelectorAll(step.target.split(' .card')[0])].find(x => x.offsetWidth > 0) : null;
+    if (e) e.classList.add('coachHi');
+    // place the card at the top of the board, or at the bottom when that would cover the target
+    box.style.top = ''; box.style.bottom = '';
+    if (e) {
+      const ov = () => { const a = box.getBoundingClientRect(), b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; };
+      if (ov()) { const vc = $('#viewCtl'), sr = $('#stage').getBoundingClientRect(), r = vc && vc.offsetWidth ? vc.getBoundingClientRect() : null; box.style.top = 'auto'; box.style.bottom = (r && r.width > r.height ? sr.bottom - r.top + 6 : 8) + 'px'; if (ov()) { box.style.bottom = ''; box.style.top = Math.max(8, e.getBoundingClientRect().bottom - sr.top + 8) + 'px'; } }
+      if (t.shown !== t.i) { t.shown = t.i; const dock = $('#dock'); if (dock.contains(e)) try { e.scrollIntoView({ block: 'nearest' }); } catch (err) { /* old browsers */ } }
+    }
+  }
+
   // ---------- banners, sheets, toasts ----------
   function banner(text, sub, color) { const b = $('#banner'); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.borderColor = color || 'var(--cyan)'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   function turnBanner(f) {
@@ -852,12 +922,14 @@
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
   function confirmSheet(title, text, yes, fn) { const o = overlay(`<div class="sheet"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="ends"><button class="btn" data-close>Not now</button><button class="btn go" id="yes">${esc(yes)}</button></div></div>`); o.querySelector('#yes').onclick = () => { closeOverlay(o); fn(); }; }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
+  function toast(t, cls) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
   function menu() {
     const on = S.mode === 'online', live = S.game && S.game.phase !== 'over';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'others move quickly' : 'see each pick, target and move'}</small></button>${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'others move quickly' : 'see each pick, target and move'}</small></button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: <b>${coachOn() ? 'on' : 'off'}</b> <small>a hint under the board about what to do next</small></button>${live ? `<button id="mTour">▶ Guided tour <small>${Help.TOUR.length} short steps on the real board</small></button>` : ''}${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
+    o.querySelector('#mCoach').onclick = () => { store.set('bl:coach', !coachOn()); closeOverlay(o); renderDock(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    if (live) o.querySelector('#mTour').onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mFast').onclick = () => { store.set('bl:fastBots', !fastBots()); closeOverlay(o); toast(fastBots() ? 'Fast bots on.' : 'Fast bots off: you\'ll see each pick, target and move.'); };
     if (live) { o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); }; o.querySelector('#mLeave').onclick = () => { closeOverlay(o); toast(on ? 'Rejoin from Continue on the start screen.' : 'Saved. Pick it up from Continue.'); leaveGame(); }; }
     o.querySelector('#mEnd').onclick = () => { closeOverlay(o); confirmSheet(on ? 'Leave this game for good?' : 'End this game?', on ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved game is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) Saves.forgetRoom(S.room.code); else Saves.clearLocal(); S.game = null; leaveGame(); }); };
@@ -901,7 +973,7 @@
     window.dispatchEvent(new CustomEvent('arcade:result', { detail }));
   }
   function rules() {
-    overlay(`<div class="sheet"><h2>How to play</h2>
+    const o = overlay(`<div class="sheet"><h2>How to play</h2>
       <p>Giant bugs crawl <b>out</b> of a glowing rift in the middle of the sea, ring by ring: the <b>Deep</b>, the <b>Trench</b>, the <b>Shelf</b>, the <b>Shallows</b>, then the sea wall and the six cities on the <b>Coast</b>. Hold the wall with cards and three giant mechs, beat the bosses, and dive into the rift to kill the Hive Mother. Lose every city and the coast is gone.</p>
       <h3>Your turn (a defender)</h3><ol>
         <li><b>Cards.</b> Each hit card has a colour and a ring: a <b>Red Railgun</b> hits a red bug in the Shelf (or on the red coast). Strike Wings hit any ring of their colour for 2. Mech cards (Charge, Grapple, Plasma Blast, Jump Jets, Tow Wall, Dock Repair) tell a mech what to do. You may discard 1 card and draw 1, and trade 1 card with a teammate.</li>
@@ -912,13 +984,15 @@
       <h3>Raids</h3><p>With the rift open, a mech in the Deep or Trench can <b>dive</b> (its order for the turn). In the hive cavern, each round she picks a defence in secret (Claw, Brood, Harden or Seal), your mech strikes a claw, a guard, her heart or her core (add a card to the shot if you like), then <b>greed or go</b>: one more shot, or shoot back up before the way out closes. Her damage stays between raids. She has three phases: three coloured claws (break their plates first), her brood heart behind its guards, then her burning core. Kill the core and the rift seals.</p>
       <h3>Experience and gear</h3><p>Mechs earn XP for damage, kills and raids. At each level pick one of three new toys (chain sword, missile pods, energy shield, cryo cannon…) and the mech wears it.</p>
       <h3>The Hive</h3><p>Play as the Hive (or watch the bot): each turn play your quota of cards, choosing where each bug comes up. You also choose the Mother's defences during raids, spend <b>retaliation</b> tokens (one per raid) on a sudden swarm, and evolve as your bugs die.</p>
+      <h3>Help on screen</h3><p>The <b>💡 line</b> under the board suggests a useful next move with the numbers ("The Razorback in the red Shallows smashes the Port Halden wall next turn: your Red Shore Battery hits it"); tap it to look there, or turn it off in the ☰ menu. <b>While you were away</b> sums up what the others did. Hover or tap any bug, mech, wall or city for its card and <b>Next Hive turn:</b>. A dim card or a grey button says why when you tap it (the Dive button lists ✓ and ✗: the rift open, the Deep or Trench, 2 armour, no bug in its space). Every gain pops up where it happens: <b>+2 XP</b> over a mech (its chip's gold bar fills), <b>+1 armour</b> at a dock, and the 📻 radio keeps them.</p>${S.game && S.game.phase === 'play' ? '<div class="ends" style="justify-content:flex-start;margin-top:0"><button class="btn" id="rTour">▶ Take the guided tour</button></div>' : ''}
       <h3>Watching others</h3><p>Every bot or other player's move plays step by step: what they picked, its target, then the hit. Tap the board to skip a step, <b>Skip ▸▸</b> for the rest, or turn on <b>Fast bots</b> in the menu.</p>
       <h3>Camera</h3><p>Drag to turn the board, pinch or scroll to zoom, two fingers or right-drag to pan; 🎯 resets the view.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = o.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(o); startTour(); };
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = [...document.querySelectorAll('#overlayRoot .overlay')].pop(); if (o) closeOverlay(o); else if (S.sel || S.discardMode || S.retal) { clearSel(); pushUI(); refresh(); } } });
   document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
   // a tap anywhere off the board closes a piece's card
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#stage')) hideCard(); }, true);
-  window.__bl = { S, BL, Bots, commit, refresh, onTap, onState, pause, ME, intents, cardFor, get R() { return R; } };
+  window.__bl = { S, BL, Help, Bots, commit, refresh, onTap, onState, pause, ME, intents, cardFor, showCard, hideCard, startTour, endTour, renderDock, adviceNow, get R() { return R; } };
 })();

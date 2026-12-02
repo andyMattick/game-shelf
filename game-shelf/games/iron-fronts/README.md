@@ -21,6 +21,7 @@ territories or seas there are. All names, wording, map art and rules text are or
 - `theaters/eastern.js`, `theaters/pacific.js`: the two theaters (see "How to add a theater").
 - `engine.js`: the rules (pure JS, runs in node). Plain JSON state, so a game travels in an online room.
 - `bots.js`: the bots. They only ever see `fog(state, power)`.
+- `help.js`: the game explains itself (see below): pure functions over one power's view, shared by the UI and the tests.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries), the replay of every event, unit pictures for the HUD,
   and a flat 2D board when WebGL is missing. See "Visual style".
 - `ui.js`, `index.html`: title and setup, online rooms (`net.js`, `lobby.js`), the orders dock, battles, pause and save
@@ -152,6 +153,49 @@ Andy's design (Nov 29, 2026), in `engine.js` ("Signals, event cards and weather"
   enemy reads them at level 4 (sometimes at 3); they write their orders by playing the combat move through on a copy
   of what they can see, keep to those targets afterwards (an enemy capital is the one target worth loose orders),
   play kept cards at once, and react from their telegram alone.
+
+## The game explains itself (Dec 2, 2026)
+
+Stage 6 of the pipeline (`pipeline/briefs/06-explain-itself.md`). The audit called Iron Fronts the heaviest rules on
+the shelf, with a first screen that is a 12-unit shop and nothing saying what to buy. `help.js` holds the logic as pure
+functions over one power's view (`IFE.fog`), so it reads only what that seat may see, and the UI and the tests share it.
+
+- **The guided first game.** Nine coach cards on the real board, each highlighting what it talks about: how to win (the
+  victory-cities bar), the turn's five steps (the step tag), what to buy (the shop), **Try it now** (buy a unit: the
+  card moves on by itself), orders and codebreaking (only with Signals on), attacking with a forecast (the 💡 line),
+  the enemy's plans, landing planes, and placing and income (the treasury). It starts by itself on your first turn
+  (`if:tour` remembers it), has Back, Next, Skip tour and Done, and comes back from ☰ and How to play. On a small screen
+  the card moves to the other end of the map if it would cover its target.
+- **The 💡 advice line** under the map: the most useful next move and why, with numbers. Buy: "Berlin is outnumbered 4
+  to 1: infantry holds it cheapest. 8 infantry ($24) placed there should hold it." (the fewest infantry that bring the
+  bots' own danger measure under 30%), "$43 to spend; your factories place 12 new units this turn", "Your factories place
+  12 this turn: 3 of what you buy will wait"; a kept event card to play. Orders: the next order the planner would write,
+  a decoy, sealing. Intercept: "The telegram names Leningrad: dig in there or reinforce it." Combat: "Attack Riga with 6
+  units from West Germany and East Prussia and Denmark: 82% to win, you lose ~$10, they lose ~$13" (the bots' own
+  planner, run for you on what you can see), or empty land to walk into. Battles: the odds from
+  here, or "The odds have turned (17%): retreat to save what is left." Non-combat: "Your fighter at North Baltic has
+  nowhere to land yet: fly it to Finland", reinforcing a place in danger. Place: where, and "End turn: you collect $51
+  (territories 44, Arctic convoy (Murmansk) 3, ...)". Tap it to fly to the place and open its card; ✕ or ☰ turns it off.
+- **Cards and intents.** Hover or tap any place for its card; press and hold to look without acting. Your own places
+  show what they face ("⚠ 12 could attack, 4 hold it: 70% it falls · 🏭 places 8 a turn"). The enemy's plans for its
+  next turn come from the bots' own planner (`IFBots.makePlan`) run on what you can see: dashed arrows in its colour on
+  the map during your buy, orders and place steps (☰ turns them off), and on its stacks' and your threatened places'
+  cards: "Next Soviet Union turn: likely attacks Warsaw with 9 units from Belorussia (65% to win if nothing changes)".
+- **Checklists on blocked actions.** A greyed + in the shop, a greyed Retreat, a place a selected stack can't reach and a
+  place a new unit can't go all explain themselves when tapped: "✗ $4 of $6", "✗ China buys only infantry and
+  artillery", "✗ out of reach: 3 steps, 1 move left", "✗ no land of yours within 1 move after the battle: this fighter
+  would be lost" (the plane landing rule), "✗ retreat comes after a round of fire", "✗ 8 of 8 placed here this turn".
+  Each agrees with `IFE.check` over real games (`tests/explain.js`).
+- **Real choices.** Pick a stack in the combat move and the dock lists every target in reach side by side: its chance to
+  win with those units, the losses to expect on each side, and what it is worth (★ victory city, +$ a turn); purple when
+  it is not in your sealed orders. Tap one to attack it.
+- **Money flows.** Income rises from your capital as a coin count (as before); now a note gives the sum and its parts
+  ("💰 +$51 income for Soviet Union (territories 44, Arctic convoy (Murmansk) 3, ...)"), and the treasury counter in
+  the top bar waits for that beat, then ticks up with a gold pulse (red when money goes: buying, raids, a seized
+  treasury). Plunder, raids and event-card money get the same note; the war diary keeps them all.
+- **While you were away.** At the start of your turn the dock sums up the others' turns: battles against you and how
+  they went, land taken, raids, what each enemy bought and collected, event cards, codebreaking levels, and your own
+  income.
 
 ## Bots
 Every bot gets a secret personality at random and a neutral name ("Gen. Hartmann", "Adm. Kurita"); the results screen
@@ -298,6 +342,13 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   `... on` all three on; with them on the sim also checks levels 0-5, a defender and a telegram in every reaction, at
   most 2 reinforcements, no combat with unsealed orders, no hut in enemy hands, the right deck for the round, and
   reports orders, decoys, reactions, loose orders, points, huts, ciphers, cards and weather.
+- `node tests/explain.js [games]`: the game explains itself, without a browser: the advice line in staged states (with
+  its numbers checked against the bots' danger measure, the forecast and the rules), the advice and intents unchanged
+  when everything hidden is shuffled, every checklist agreeing with `IFE.check` over 50 all-bot games, the money events'
+  numbers, "while you were away" and the tour's steps.
+- `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`: the same in the browser (tour, advice line, cards and
+  intents, a blocked action's checklist, the attack choices, the income beat and counter, while you were away, 44 px
+  targets); it serves the game folder itself. Screenshots `tests/shots/ux-*.jpg`.
 - `node tests/signals.js`: the rules of Signals, the decks and weather on set-up positions (orders and the intercept at
   each level 0-5 and what fog hides; the reaction and its limits, then the attack and the dig-in dice; loose orders;
   every kind of codebreaking point, the hut and the cipher; the deck mixes and eras; weather blocking moves out of a
@@ -320,6 +371,31 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
+- **The game explains itself (Dec 2, 2026).** `tests/explain.js`: 46 of 46 pass. The advice line in staged states
+  (buy with Berlin threatened: "Berlin is outnumbered 4 to 1: infantry holds it cheapest. 8 infantry ($24) placed there
+  should hold it.", where 8 is the fewest that bring the bots' danger measure under 30%; spending; over capacity; the
+  planner's attack, each suggested group legal; a lost battle says retreat; a fighter adrift; placing; end turn with the
+  exact income; the intercept; someone else's turn). No peeking: 477 states over 3 wars (Signals, cards and weather on
+  and off), 212 of them with intents, unchanged when the dice, the deck, the rivals' personalities and the other side's
+  orders or telegram are shuffled. The checklists against `IFE.check` over 50 all-bot wars (both theaters, 2 and 3
+  seats, mixed options): buy 5,082, place 196,595, move 1,262,855 and retreat 3,339 checks, 0 disagree (the move
+  checklist names the reason itself in 72% of refusals and gives the rules' own words for the rest). Money: 103 income
+  events with the right totals and parts and the treasury rising by them, plus seized treasuries, raids and card money.
+  The intents are the Soviet bot's own plan from the same board. Advice lines are at most 155 characters.
+  `tests/ux.js`, desktop 1280x800 and phone 390x844: 70 of 70 pass, no page errors. A first war starts the tour by
+  itself; all 9 steps highlight their target and the card never covers it; Back, "Try it now" (buying moves it on), Skip
+  (remembered), and replays from ☰ and How to play; the 💡 line shows with numbers, flies to its place, turns off and on;
+  an enemy stack's card says "Next Soviet Union turn: likely attacks ..."; the greyed tank + with $4 lists "✗ $4 of $6"
+  and buys nothing; the combat move lists the targets with their odds; a place out of reach says "✗ out of reach: 4
+  steps, 1 move left"; the income note ("💰 +$44 income for Germany"), the war diary line, and the treasury counter
+  holding until the beat and ticking up with a gold pulse; "While you were away" at the next turn; every new button at
+  least 44 px. Screenshots `tests/shots/ux-{desktop,phone}-*.jpg`: 1 the tour starting, 2 the advice line and the
+  enemy's plans, 3 a blocked buy's checklist, 4 the attack choices (4b a place out of reach), 5 the income beat, 6 while
+  you were away. (The machine was heavily loaded by other test runs, about 10 s a click in software WebGL.) The other
+  browser tests now mark the tour as seen in their setup, so it doesn't cover the map they click. The gates
+  (`run-all.mjs`): explain PASS (was WARN 2 of 7); unity, kit, pacing and tests as before. `tests/signals.js` 71/71;
+  `tests/sim.js` 40 wars a theater (mixed options, Signals, cards and weather on): 0 rule errors, 0 peeks (1,176 and 1,571 peek checks). The engine
+  and bots were not changed. `tests/save.js` (vs bots to a normal finish, and pass-and-play) all passed, no page errors.
 - **Signals, event cards and weather (Nov 29, 2026).** Sims, 1,000 all-bot wars per theater and setting, mixed
   options as below; no rule errors, every war ended, no peeks:
   - *Eastern, all three on:* Germany 499, Soviets 501 (50/50); 30,165 peek checks. Per war about 690 actions, 33

@@ -19,7 +19,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const shot = n => p.screenshot({ path: path.join(SHOTS, `${kind}-${n}.jpg`), type: 'jpeg', quality: 82 });
     const tap = async sel => { if (phone) await p.tap(sel); else await p.click(sel); };
     const phase = () => p.evaluate(() => window.__ot.S.st ? window.__ot.S.st.phase : 'title');
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await sleep(400);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await p.reload(); await sleep(400);
     await shot('title');
     // pick the Charmers and ride out
     await tap('.gang:nth-child(3)'); await tap('#startBtn'); await sleep(400);

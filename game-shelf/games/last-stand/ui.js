@@ -2,7 +2,7 @@
  * bots, the results screen and the Game Shelf result report. */
 (function () {
   'use strict';
-  const LS = window.LS, Snd = window.LSSound, Net = window.GameNet, RND = window.LSRender, ART = window.LSArt;
+  const LS = window.LS, Help = window.LSHelp, Snd = window.LSSound, Net = window.GameNet, RND = window.LSRender, ART = window.LSArt;
   const N = LS.N, NT = LS.NT, KINDS = LS.KINDS, KIND = LS.KIND, POW = LS.POWERS, tot = LS.tot, Z = LS.Z;
   const GAME_ID = 'last-stand';
   const $ = s => document.querySelector(s);
@@ -15,7 +15,9 @@
   const adapter = Net.detect();
   const ME = Net.clientId(adapter.kind === 'local');
   const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, selU: null, landK: null, laserFrom: null, atkAt: null, atkU: null, skipTower: null,
-    acting: false, botT: null, overShown: false, reported: false, lastTurnKey: null, curtainOK: null, hover: -1, bv: null, lastPlayers: null, fastBots: store.get('ls:fast', false), paused: false, pauseShown: false };
+    acting: false, botT: null, overShown: false, reported: false, lastTurnKey: null, curtainOK: null, hover: -1, bv: null, lastPlayers: null, fastBots: store.get('ls:fast', false), paused: false, pauseShown: false,
+    // the game explains itself: the counters as shown, the "while you were away" buffer, the toasts of resource flows, the tour
+    hud: { cities: null, lasers: null, hand: null }, handShown: null, seenSeq: 0, seenGid: null, awayBuf: [], away: null, awayClosed: false, flowLog: [], tour: null, tourAsked: null, lookAt: null, cache: {} };
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
   const myName = () => (prof.name || 'Commander').slice(0, 14);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
@@ -262,15 +264,16 @@
   function showGame() {
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle();
     if (!R) R = RND.Renderer($('#cv'), {
-      onTap, hover: onHover, idle: () => { S.bv = null; S.seqText = ''; refresh(); scheduleBot(); maybeCurtain(); if (S.autoFire === S.lastTurnKey && canAct() && S.game.step === 'laser') setTimeout(autoFire, 120); }, sound: k => Snd[k] && Snd[k](), fastBots: () => S.fastBots,
+      onTap, hover: onHover, idle: () => { S.bv = null; S.seqText = ''; S.handShown = null; refresh(); scheduleBot(); maybeCurtain(); if (S.autoFire === S.lastTurnKey && canAct() && S.game.step === 'laser') setTimeout(autoFire, 120); }, sound: k => Snd[k] && Snd[k](), fastBots: () => S.fastBots,
       // with several people on this device everyone watches every move, so nobody's moves are "already known"
       watchAll: () => S.mode === 'local' && !!S.game && humansHere(S.game).length > 1,
       seq: info => { S.seqText = info.text || ''; if (Array.isArray(window.__lsSeqLog)) window.__lsSeqLog.push(Object.assign({ t: Math.round(performance.now()) }, info)); const c = document.getElementById('seqCap'); if (c) c.textContent = S.seqText; },
       battle: (f, stage) => { S.bv = { f, stage }; renderDock(); if (stage >= 1) Snd.dice(); }, begin: kind => { if (kind !== 'battle' && S.bv) { S.bv = null; renderDock(); } },
-      turn: f => turnBanner(f), wave: f => { if (!mineSeat(S.game.ctrl[f.pw])) banner(`${POW[f.pw].name} lands`, `${tot(f.u)} fresh units arrive from ${POW[f.pw].from}.`, POW[f.pw].hex); },
+      turn: f => turnBanner(f), wave: f => { if (!mineSeat(S.game.ctrl[f.pw])) banner(`${POW[f.pw].name} lands`, `${tot(f.u)} fresh units arrive from ${POW[f.pw].from}.`, POW[f.pw].hex); flowBeat(f); },
+      flow: f => flowBeat(f),
       card: f => { const c = LS.CARDS[f.card]; banner('📻 ' + c.title, c.text, POW[0].hex); },
       round: f => banner(`Round ${f.round}`, S.game.opts.turnLimit ? `${S.game.opts.turnLimit - f.round + 1} rounds left for the invaders.` : 'The war goes on.'),
-      laser: () => {}, draw: () => {}, over: () => {}
+      laser: () => {}, draw: f => { S.handShown = null; flowBeat(f); }, over: () => {}
     });
     else R.resize();
     setTimeout(() => R && R.overview(), 30);
@@ -308,7 +311,7 @@
     if (S.acting && !isBot) return; const st = S.game;
     if (pausedNow()) { if (!isBot) toast('The war is paused.'); return; }
     const err = LS.check(st, pw, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
-    if (!isBot) Snd.pick();
+    if (!isBot) { Snd.pick(); if (S.away && !S.awayClosed) S.awayClosed = true; } // the summary was for the start of the turn: your first order puts it away
     if (S.mode === 'local') { S.game = LS.apply(st, pw, act); saveLocal(); return onState(); }
     S.acting = !isBot; const gid = st.gid;
     try {
@@ -326,6 +329,7 @@
     // drop a selection that no longer makes sense
     if (S.sel != null && (st.own[S.sel] !== st.turn || !tot(LS.free(st, S.sel)))) { S.sel = null; S.selU = null; }
     if (S.atkAt != null && (st.attacked[S.atkAt] || !tot(st.n[S.atkAt]))) { S.atkAt = null; S.atkU = null; }
+    trackAway(st);
     refresh();
     scheduleBot();
     maybeCurtain();
@@ -353,6 +357,8 @@
   function uiFor(st) {
     const ui = { hover: S.hover >= 0 ? S.hover : null };
     if (S.bv && R && R.busy()) ui.battleAt = S.bv.f.at;
+    const look = S.hover >= 0 ? S.hover : S.lookAt;
+    if (look != null && st.phase === 'play' && S.viewer != null && shown() === S.viewer && quiet()) { const I = Help.intentsAt(myIntents(), look).filter(i => i.at != null); if (I.length) ui.intents = I; }
     if (!canAct()) return ui;
     const pw = st.turn, sp = st.step;
     if (sp === 'land') { ui.marks = N.filter(n => n.zone && n.power === pw && tot(st.n[n.id]) < LS.STACK).map(n => n.id); }
@@ -376,7 +382,7 @@
     S.viewer = viewerSeat();
     R.setState(st, viewPowers(), uiFor(st));
     if (S.skipTurn && S.skipTurn === turnTok(st) && R.busy()) R.skip(true); // Skip was pressed: the rest of this turn plays through
-    renderHUD(); renderDock(); renderLog();
+    renderHUD(); renderDock(); renderLog(); maybeTour();
     if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
   }
 
@@ -385,8 +391,13 @@
     const st = S.game, lim = st.opts.turnLimit;
     $('#round').textContent = lim ? `${st.round}/${lim}` : String(st.round);
     $('#roundLbl').textContent = 'Round';
-    const c = LS.invCities(st); $('#cities').textContent = `${c}/${LS.CITY_GOAL}`; $('#meter').style.width = Math.min(100, c / LS.CITY_GOAL * 100) + '%';
-    $('#lasers').innerHTML = `<span style="color:#1aa6c8">◆</span> ${st.laser.filter(Boolean).length}`;
+    // the counters follow the map on screen (R.visOwn), so they change when the beat that changes them plays
+    const own = (R && R.visOwn && R.visOwn()) || st.own, las = (R && R.visLaser && R.visLaser()) || st.laser;
+    const c = own.reduce((s, o, x) => s + (x < NT && N[x].city && LS.isInv(o) ? 1 : 0), 0);
+    tick('cities', c, v => { $('#cities').textContent = `${v}/${LS.CITY_GOAL}`; $('#meter').style.width = Math.min(100, v / LS.CITY_GOAL * 100) + '%'; }, $('#citiesBox'));
+    tick('lasers', las.reduce((s, l, x) => s + (l && own[x] === 0 ? 1 : 0), 0), v => { $('#lasers').innerHTML = `<span style="color:#1aa6c8">◆</span> ${v}`; }, $('#lasers'));
+    if (S.handShown == null || !(R && R.busy())) S.handShown = st.hand.length;
+    tick('hand', S.handShown, v => { $('#handN').textContent = `📻${v}`; }, $('#handN'));
     const who = $('#who'); who.innerHTML = '';
     for (const pw of [1, 2, 3, 0]) {
       const p = st.players[seatOf(pw)], here = LS.onBoard(st, pw), cities = LS.citiesOf(st, pw);
@@ -396,6 +407,15 @@
       ch.onclick = () => toast(ch.title);
       who.appendChild(ch);
     }
+  }
+  // a counter moves to its new value with a pulse (and counts through the numbers between)
+  function tick(key, to, show, box) {
+    const from = S.hud[key]; S.hud[key] = to;
+    if (from == null || from === to || !box) { show(to); return; }
+    const t0 = performance.now(), dur = 700 * Math.max(0.2, window.LS_TEST_SPEED || 1);
+    box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); setTimeout(() => box.classList.remove('bump'), 1100);
+    const fr = now => { if (S.hud[key] !== to) return; const k = Math.min(1, (now - t0) / dur); show(Math.round(from + (to - from) * k)); if (k < 1) requestAnimationFrame(fr); };
+    requestAnimationFrame(fr); show(from);
   }
   function renderLog() {
     const st = S.game, lg = $('#log'); if (!lg || getComputedStyle($('#side')).display === 'none') return;
@@ -412,7 +432,8 @@
   const row = items => { const r = el('div', 'acts'); items.forEach(x => r.appendChild(x)); return r; };
   const unitsHTML = (u, pw, size) => KINDS.filter(k => u[k] > 0).map(k => `<span><img alt="${KIND[k].one}" src="${icon(k, pw, size || 44)}">${u[k]}</span>`).join('') || '<small>none</small>';
   const stepTag = (st, pw) => `<span class="step" style="--c:${POW[pw].hex}">${STEP_NAME[st.step] || ''}</span>`;
-  function renderDock() {
+  function renderDock() { renderDock0(); renderAway(); renderCoach(); tourHi(); }
+  function renderDock0() {
     const st = S.game; if (!st) return;
     const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     if (S.bv && R && R.busy()) return battlePanel(st, S.bv, hint, panel);
@@ -461,6 +482,8 @@
     }
     if (towerOK(st)) {
       hint.innerHTML = `${stepTag(st, 0)}<b>Build a laser tower:</b> tap a glowing US city (${st.lasersLeft} towers left). Towers shoot one invader unit a turn (hit on 5+ on a d10) and fall with their city.`;
+      const T = Help.towerOptions(vw(), S.viewer).slice(0, 4);
+      if (T.length) panel.appendChild(choices('Where', T.map((o, i) => ({ top: i === 0, html: `<b>${esc(N[o.at].name)}</b><small>${o.d >= 9 ? 'far from the front' : `${o.d} step${o.d === 1 ? '' : 's'} from the invaders`}</small><small>${o.g} guard${o.g === 1 ? '' : 's'}${o.k ? ` · ${o.k} invader${o.k === 1 ? '' : 's'} next door` : ''}${o.reach != null ? ` · ${o.reach} in range` : ''}</small>`, title: o.text, fn: () => commit(0, { t: 'laserBuild', at: o.at }), at: o.at }))));
       panel.appendChild(row([el('span', 'grow'), btn('No tower this turn', 'ghost small', () => { S.skipTower = S.lastTurnKey; refresh(); })]));
       return;
     }
@@ -509,11 +532,16 @@
       panel.appendChild(steppers(st, pw, at, S.atkU, pool, () => renderDock()));
       const odds = el('div', 'odds', tot(S.atkU) ? `Chance to clear it this turn: <b>${Math.round(sim.clear * 100)}%</b> · expected losses ${sim.aLoss.toFixed(1)} vs ${sim.dLoss.toFixed(1)} (in unit worth)` : 'Pick some attackers.');
       panel.appendChild(odds);
-      panel.appendChild(row([btn('Cancel', 'ghost small', () => { S.atkAt = null; S.atkU = null; refresh(); }), el('span', 'grow'), btn('Attack!', 'war', () => { const u = Object.assign({}, S.atkU); S.atkAt = null; S.atkU = null; commit(pw, { t: 'attack', at, u }); }, !tot(S.atkU))]));
+      const go = btn('Attack!', 'war', () => { const u = Object.assign({}, S.atkU), c = Help.checklist(vw(), S.viewer, { t: 'attack', at, u }); if (!c.ok) { toast(`Can't attack ${N[at].name}: ${c.missing.length ? c.items.filter(i => !i.ok).map(i => i.text).join(' · ') : ''}`); Snd.bad(); return; } S.atkAt = null; S.atkU = null; commit(pw, { t: 'attack', at, u }); });
+      if (!tot(S.atkU)) go.setAttribute('aria-disabled', 'true');
+      panel.appendChild(row([btn('Cancel', 'ghost small', () => { S.atkAt = null; S.atkU = null; refresh(); }), el('span', 'grow'), go]));
       return;
     }
     const ts = battleTargets(st, pw);
     hint.innerHTML = `${stepTag(st, pw)}${ts.length ? '<b>Battles:</b> tap a red territory to attack it with your fresh units next to it. Each territory can be attacked once a turn.' : '<b>No one to attack</b> from where your units stand.'}`;
+    // the targets side by side, with the odds (a real choice, not one suggested path)
+    const opts = Help.attackOptions(vw(), S.viewer).slice(0, 6);
+    if (opts.length) panel.appendChild(choices('Targets', opts.map(o => ({ top: false, html: `<b>${esc(N[o.at].name)}</b><span class="pc">${Math.round(o.clear * 100)}% to clear</span><small>${o.prize} · ${tot(o.pool)} vs ${tot(st.n[o.at])} · hits on ${o.need}+</small>`, title: o.text, fn: () => { S.atkAt = o.at; S.atkU = null; refresh(); }, at: o.at }))));
     panel.appendChild(row([el('span', 'grow'), btn('Done with battles', 'go', () => commit(pw, { t: 'next' }))]));
   }
   function battlePanel(st, bv, hint, panel) {
@@ -530,12 +558,138 @@
     if (bv.stage >= 3) panel.appendChild(el('div', 'odds', `${esc(POW[A].short)} lost <b>${tot(f.aLost)}</b>${tot(f.diseng) ? `, ${tot(f.diseng)} disengaged` : ''} · ${esc(POW[D].short)} lost <b>${tot(f.dLost)}</b>${f.retreat ? `, ${f.retreat.length} fell back` : ''}${f.cleared ? ` · <b>${esc(N[f.at].name)} is clear</b>: advance into it to take it.` : ''}`));
   }
 
+  // ================= THE GAME EXPLAINS ITSELF =================
+  // this seat's view (the same fog the bots get), cached per state
+  const seatNow = () => (S.viewer != null ? S.viewer : 0);
+  function vw() { const st = S.game, k = st.v + ':' + st.gid + ':' + seatNow(); if (S.cache.vk !== k) S.cache = { vk: k, v: Help.view(st, seatNow()) }; return S.cache.v; }
+  // results still playing out on the map must not be given away: advice and intents wait until the replay is done
+  const quiet = () => !(R && R.busy() && R.watching());
+  function myIntents() { const v = vw(), c = S.cache; if (!c.intents) c.intents = Help.intents(v, seatNow()); return c.intents; }
+  // options side by side: [{ html, title, fn, top, at }]
+  function choices(cap, items) {
+    const box = el('div', 'choices'); box.appendChild(el('span', 'cap', esc(cap)));
+    for (const it of items) { const b = el('button', 'ch' + (it.top ? ' best' : ''), it.html); b.title = it.title || ''; b.onclick = it.fn; if (it.at != null) { b.onmouseenter = () => { S.hover = it.at; R.setState(S.game, viewPowers(), uiFor(S.game)); }; b.onmouseleave = () => { S.hover = -1; R.setState(S.game, viewPowers(), uiFor(S.game)); }; } box.appendChild(b); }
+    return box;
+  }
+  // which power an event belongs to (US events carry no pw)
+  const fxPw = f => (f.pw != null ? f.pw : f.kind === 'round' || f.kind === 'over' ? null : 0);
+  // gather the others' turns; when one of this seat's turns starts, sum them up
+  function trackAway(st) {
+    if (S.seenGid !== st.gid) { S.seenGid = st.gid; S.seenSeq = 0; S.awayBuf = []; S.away = null; S.hud = { cities: null, lasers: null, hand: null }; S.flowLog = []; }
+    const seat = S.viewer; if (seat == null) return; const mine = st.players[seat].powers;
+    if (S.awaySeat !== seat) { S.awaySeat = seat; S.awayBuf = []; } // people taking turns on one device: each gets their own summary
+    for (const f of st.fxq) {
+      if (f.seq <= S.seenSeq) continue; S.seenSeq = f.seq;
+      if (f.kind === 'turn' && mine.includes(f.pw)) { if (S.awayBuf.length) { const lines = Help.away(S.awayBuf, Help.view(st, seat), seat); S.away = lines.length ? { lines, round: f.round } : null; S.awayClosed = false; } S.awayBuf = []; continue; }
+      const pw = fxPw(f); if (pw != null && !mine.includes(pw)) S.awayBuf.push(f);
+    }
+    if (S.awayBuf.length > 800) S.awayBuf.splice(0, S.awayBuf.length - 800);
+  }
+  function renderAway() {
+    const box = $('#away'), st = S.game;
+    if (!st || st.phase !== 'play' || !S.away || S.awayClosed || !canAct() || (R && R.busy())) { box.classList.add('hidden'); return; }
+    const L = S.away.lines, show = L.slice(0, 4);
+    box.innerHTML = `<h5>While you were away <button aria-label="Close">✕</button></h5>${show.map(l => `<p>${esc(l)}</p>`).join('')}${L.length > show.length ? `<p class="more">and ${L.length - show.length} more${getComputedStyle($('#side')).display !== 'none' ? ' in the war log' : ''}</p>` : ''}`;
+    box.querySelector('button').onclick = () => { S.awayClosed = true; renderAway(); };
+    box.classList.remove('hidden');
+  }
+  // a gain or a loss, as its beat lands on the map: a toast with the numbers, the counter ticks, the log keeps it
+  function flowBeat(f) {
+    const st = S.game; if (!st) return;
+    const fl = Help.flow(f, vw(), seatNow(), R && R.visOwn ? R.visOwn() : st.own); if (!fl) return;
+    S.flowLog.push({ kind: f.kind, key: fl.key, text: fl.text, at: Date.now() }); if (S.flowLog.length > 60) S.flowLog.shift();
+    toast(fl.text, 'flow ' + fl.kind);
+    if (f.kind === 'draw') S.handShown = st.hand.length;
+    renderHUD();
+  }
+  // the 💡 line: the most useful next move and why
+  const coachOn = () => store.get('ls:coach', true) !== false;
+  function renderCoach() {
+    const box = $('#coachLine'), st = S.game;
+    if (!coachOn() || !st || st.phase !== 'play' || S.viewer == null || shown() !== S.viewer || (S.bv && R && R.busy())) { box.classList.add('hidden'); return; }
+    let a;
+    if (!quiet()) a = { k: 'watching', text: `Watching the ${POW[st.turn].short} turn. Tap the map to skip a step, or Skip ▸▸ for the rest.` };
+    else { const v = vw(), c = S.cache, key = (S.skipTower === S.lastTurnKey) + ''; if (!c.adv || c.advKey !== key) { c.adv = Help.advice(v, seatNow(), { skipTower: S.skipTower === S.lastTurnKey }); c.advKey = key; } a = c.adv[0]; }
+    if (!a) { box.classList.add('hidden'); return; }
+    box.innerHTML = `<button class="go2">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+    box.dataset.k = a.k; box.classList.remove('hidden');
+    box.querySelector('.go2').onclick = () => adviceTap(a);
+    box.querySelector('.x').onclick = () => { store.set('ls:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+  }
+  // tapping the advice: fly there, open its card, and set up the order it suggests (you still confirm it)
+  function adviceTap(a) {
+    const st = S.game; if (!st || a.at == null) return;
+    if (canAct()) {
+      if (a.k === 'attack' && st.step === 'battle') { S.atkAt = a.at; S.atkU = null; }
+      else if (a.from != null && (st.step === 'move' || st.step === 'advance')) { S.sel = a.from; S.selU = Object.assign(Z(), a.u || defaultSel(st, a.from)); }
+      else if (a.k === 'fire' && a.from != null) S.laserFrom = a.from;
+    }
+    R.focusNode(a.at, 2.2); refresh();
+    const r = $('#stage').getBoundingClientRect(); showCard(a.at, r.width / 2, r.height * 0.3, true);
+  }
+  // a tap that tries an order the rules won't take: say why, with the checklist
+  const HERE = { land: 'land here', place: 'place a unit here', laserBuild: 'build a tower here', move: 'move here', fire: 'fire here', attack: 'attack here' };
+  const VERB = { land: 'land at', place: 'place a unit in', laserBuild: 'build a tower in', move: 'move to', fire: 'fire at', attack: 'attack' };
+  function attemptAt(st, id) {
+    const pw = st.turn, sp = st.step;
+    if (sp === 'land') return N[id].zone ? { t: 'land', at: id, k: S.landK } : null;
+    if (sp === 'reinforce') { if (st.pending) return { t: 'place', at: id }; if (towerOK(st) && N[id].city) return { t: 'laserBuild', at: id }; return null; }
+    if (sp === 'move' || sp === 'advance') return S.sel != null && id !== S.sel && !(st.own[id] === pw && tot(LS.free(st, id))) ? { t: 'move', from: S.sel, to: id, u: Object.assign({}, S.selU) } : null;
+    if (sp === 'laser') return S.laserFrom != null && LS.isInv(st.own[id]) ? { t: 'fire', from: S.laserFrom, at: id } : null;
+    if (sp === 'battle') return !N[id].zone && LS.enemies(pw, st.own[id]) ? { t: 'attack', at: id, u: LS.attackPool(st, pw, id) } : null;
+    return null;
+  }
+  function blockedTap(st, id) {
+    const a = attemptAt(st, id); if (!a) return null;
+    const c = Help.checklist(vw(), seatNow(), a); if (c.ok) return null;
+    toast(`Can't ${VERB[a.t]} ${N[id].name}: ${c.items.filter(i => !i.ok).map(i => i.text.slice(2)).join('; ')}`); Snd.bad();
+    return { a, c };
+  }
+
+  // ---------- the guided first game: coach cards on the real board ----------
+  const tourSteps = () => Help.tourFor(S.game && S.viewer != null && S.game.players[S.viewer].side === 'inv' ? 'inv' : 'us');
+  function maybeTour() {
+    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('ls:tour', '') === 'done') return;
+    if (S.viewer == null || shown() !== S.viewer || !mineSeat(S.viewer) || document.querySelector('.overlay')) return;
+    S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && S.game.phase === 'play') startTour(); }, 900 * (window.LS_TEST_SPEED || 1));
+  }
+  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
+  function endTour() { S.tour = null; store.set('ls:tour', 'done'); const b = $('#coach'); b.classList.add('hidden'); b.innerHTML = ''; tourHi(); }
+  function renderTour() {
+    const T = tourSteps(), t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
+    const waiting = step.wait && !canAct();
+    box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p>${waiting ? `<p class="wait">This step waits for your turn: the ${esc(POW[S.game.turn].short)} ${S.game.turn === 0 ? 'are' : 'is'} moving now. Next ▸ goes on without it.</p>` : ''}<div class="cb"><button class="sk" data-skip>Skip tour</button><em>${t.i + 1}/${T.length}</em><span class="tdots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+    box.dataset.step = step.id; box.classList.remove('hidden');
+    box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
+    box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; t.armed = null; renderTour(); } };
+    box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) { endTour(); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; t.armed = null; renderTour(); } };
+    t.wasWaiting = waiting; tourHi();
+  }
+  // the step's target glows; a "Try it now" step moves on by itself once the real order is given
+  function tourHi() {
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const t = S.tour, st = S.game; if (!t || !st) return; const T = tourSteps(), step = T[t.i]; if (!step) return;
+    if (step.wait === 'act') {
+      const us = st.players[seatNow()].side === 'us';
+      if (!t.armed && canAct()) { if (us && st.step === 'reinforce' && !st.laserBuilt) t.armed = { gid: st.gid, r: st.round }; else if (!us && st.step === 'land' && st.wave) t.armed = { gid: st.gid, w: tot(st.wave) }; }
+      else if (t.armed && t.armed.gid === st.gid && (us ? st.laserBuilt : st.step !== 'land' || !st.wave || tot(st.wave) < t.armed.w)) { t.armed = null; if (t.i < T.length - 1) { t.i++; return renderTour(); } }
+      if (t.wasWaiting !== (step.wait && !canAct())) return renderTour();
+    }
+    const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0); if (!e) return; e.classList.add('coachHi');
+    // the card never covers its own target: it moves to the bottom of the map if they meet
+    const box = $('#coach'); box.classList.remove('low'); const a = box.getBoundingClientRect(), b = e.getBoundingClientRect();
+    if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) box.classList.add('low');
+    if (t.shown !== t.i) { t.shown = t.i; if (e.closest('.dock')) try { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* old browsers */ } }
+  }
+
   // ---------- taps ----------
-  function onTap(id, sx, sy) {
+  function onTap(id, sx, sy, long) {
     const st = S.game; if (!st) return;
     if (R && R.busy() && R.watching()) R.skip(false); // a tap on the map skips the step on screen
     if (id == null || id < 0) { hideCard(); if (canAct() && S.sel != null) { S.sel = null; S.selU = null; refresh(); } return; }
+    if (long) { showCard(id, sx, sy, true); return; } // a long press looks without acting
     if (canAct() && actTap(st, id)) { hideCard(); return; }
+    if (canAct()) blockedTap(st, id); // an order the rules won't take says why (and the card lists every requirement)
     showCard(id, sx, sy, true);
   }
   function actTap(st, id) {
@@ -563,7 +717,7 @@
     }
     return false;
   }
-  function onHover(id, sx, sy) { if (id === S.hover) { if (id >= 0) moveCard(sx, sy); return; } S.hover = id; if (id >= 0) showCard(id, sx, sy, false); else hideCard(); if (R) R.setState(S.game, viewPowers(), uiFor(S.game)); }
+  function onHover(id, sx, sy) { if (id === S.hover) { if (id >= 0) moveCard(sx, sy); return; } S.hover = id; if (id >= 0) showCard(id, sx, sy, false); else if (S.lookAt == null || !$('#card').classList.contains('hidden')) hideCard(); if (R) R.setState(S.game, viewPowers(), uiFor(S.game)); }
   let cardT = null;
   function showCard(id, sx, sy, tapped) {
     const st = S.game, n = N[id], o = st.own[id], u = st.n[id], c = $('#card');
@@ -571,15 +725,26 @@
     let extra = '';
     if (!n.zone && LS.hard(id)) extra += `<div class="mut">Attackers need foot, mechanized and air units together to hit on 5+ here, or only 6+.</div>`;
     if (st.laser[id]) extra += `<div class="good">🗼 Laser tower${st.fired[id] ? ' (fired this turn)' : ''}</div>`;
-    if (!n.zone && o === 0 && n.city) { const th = LS.threat(st, 0, id); if (th > 1) extra += `<div class="warn">Under threat from ${th.toFixed(1)} expected hits next door.</div>`; }
     if (st.attacked[id]) extra += '<div class="mut">Already attacked this turn.</div>';
+    // its status for this seat, what it can do, what the other side will likely do here next turn, and (on your
+    // turn) the checklist of the order a tap here would give
+    const showFor = S.viewer != null && shown() === S.viewer;
+    if (showFor && quiet()) {
+      const sv = Help.statusOf(vw(), seatNow(), id); extra += `<div class="st ${sv.level}">${esc(sv.text)}</div>`;
+      if (canAct() && st.own[id] === st.turn && (st.step === 'move' || st.step === 'advance')) { const f = LS.free(st, id); if (tot(f)) extra += `<div class="can">Can still move: ${esc(LS.desc(f))}${st.step === 'move' && f.i + f.p > f.m ? ' (foot rides with mobile units now, or walks in the advance)' : ''}</div>`; }
+      if (st.laser[id] && o === 0) extra += `<div class="can">Fires once a US turn at any invader stack${st.opts.shortLasers ? ' up to 3 territories away' : ''}: 5+ on a d10.</div>`;
+      for (const i of Help.intentsAt(myIntents(), id).slice(0, 3)) extra += `<div class="nx">${esc(i.text)}</div>`;
+      const a = canAct() ? attemptAt(st, id) : null;
+      if (a) { const ck = Help.checklist(vw(), seatNow(), a); extra += ck.ok ? `<div class="chk"><b>✓ Tap to ${esc(HERE[a.t])}</b></div>` : `<div class="chk"><b>Can't ${esc(HERE[a.t])}</b>${ck.items.filter(i => !i.ok).concat(ck.items.filter(i => i.ok)).map(i => `<span class="${i.ok ? 'yes' : 'no'}">${esc(i.text)}</span>`).join('')}</div>`; }
+    }
     c.innerHTML = `<h4>${esc(n.name)}</h4><div class="mut">${kind}${n.zone ? '' : ' · ' + LS.M.SECTORS[n.sector] + ' sector'}</div><div class="own">${n.zone ? POW[n.power].name : (o === 0 ? 'Held by the United States' : 'Occupied by the ' + POW[o].name)}</div><div class="units">${tot(u) ? unitsHTML(u, o, 30) : '<span class="mut">No units</span>'}</div><div class="mut">${tot(u)}/5 units</div>${extra}`;
     c.style.setProperty('--c', POW[n.zone ? n.power : o].hex);
     c.classList.remove('hidden'); moveCard(sx, sy);
-    clearTimeout(cardT); if (tapped) cardT = setTimeout(hideCard, 3600);
+    S.lookAt = id; if (R) R.setState(S.game, viewPowers(), uiFor(S.game));
+    clearTimeout(cardT); if (tapped) cardT = setTimeout(hideCard, window.LS_CARD_MS || 6000);
   }
   function moveCard(sx, sy) { const c = $('#card'), st = $('#stage').getBoundingClientRect(); const w = c.offsetWidth, h = c.offsetHeight; let x = sx + 16, y = sy + 16; if (x + w > st.width - 6) x = sx - w - 16; if (x < 6) x = 6; if (y + h > st.height - 6) y = sy - h - 16; if (y < 6) y = 6; c.style.left = x + 'px'; c.style.top = y + 'px'; }
-  function hideCard() { $('#card').classList.add('hidden'); }
+  function hideCard() { $('#card').classList.add('hidden'); if (S.lookAt != null) { S.lookAt = null; if (R && S.game) R.setState(S.game, viewPowers(), uiFor(S.game)); } }
 
   // ---------- banners, toasts, sheets ----------
   function banner(title, sub, col) { const b = $('#banner'); b.innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.setProperty('--c', col || 'var(--amber)'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
@@ -588,7 +753,7 @@
     banner(mineNow && (S.mode === 'online' || humansHere(st).length > 1) ? `Your turn: ${POW[f.pw].name}` : POW[f.pw].name, `Round ${f.round} · ${p.name}`, POW[f.pw].hex);
     if (mineNow) Snd.turn();
   }
-  function toast(t) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast', esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, 3400); }
+  function toast(t, cls) { const box = $('#game').classList.contains('hidden') ? null : $('#toasts'); const n = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(t)); if (box) { box.appendChild(n); while (box.children.length > 3) box.firstChild.remove(); } else { Object.assign(n.style, { position: 'fixed', left: '16px', bottom: '20px', zIndex: 50 }); document.body.appendChild(n); } setTimeout(() => { n.style.transition = 'opacity .4s'; n.style.opacity = 0; setTimeout(() => n.remove(), 400); }, window.LS_TOAST_MS || 3400); }
   function overlay(html, sticky) {
     const o = el('div', 'overlay', html); $('#overlayRoot').appendChild(o);
     o.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeOverlay(o));
@@ -597,11 +762,13 @@
   }
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
   function menu() {
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">Unit key</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">Unit key</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}</button><button id="mTour">▶ Guided tour (8 short steps on the board)</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
     o.querySelector('#mFast').onclick = () => { S.fastBots = !S.fastBots; store.set('ls:fast', S.fastBots); closeOverlay(o); toast(S.fastBots ? 'Fast bots on: other players\' moves play quickly, without the extra beats.' : 'Fast bots off: you see what each player picks and where it goes, then the move.'); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
+    o.querySelector('#mCoach').onclick = () => { store.set('ls:coach', !coachOn()); closeOverlay(o); renderDock(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
+    o.querySelector('#mTour').onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mPause').onclick = () => { closeOverlay(o); pause(); };
     o.querySelector('#mLeave').onclick = () => { closeOverlay(o); clearTimeout(S.botT); const on = S.mode === 'online'; if (on) toast('Rejoin from Continue on the start screen.'); else { saveLocal(); Saves.flush(); toast('Saved. Pick it up from Continue.'); } if (S.room) { S.room.stop(); S.room = null; } S.game = null; showTitle(); if (on) { $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); } };
     o.querySelector('#mEnd').onclick = () => { closeOverlay(o); const on = S.mode === 'online'; confirmSheet(on ? 'Leave this war for good?' : 'End this war?', on ? 'It comes off your Continue list. You can still rejoin with the room code while it lasts.' : 'Your saved war is thrown away.', on ? 'Leave' : 'End it', () => { if (S.room) { Saves.forgetRoom(S.room.code); S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); } else Saves.clearLocal(); S.game = null; showTitle(); }); };
@@ -639,17 +806,21 @@
       <h3>Marks on the map</h3><ul><li>Gold ring and ★: your own units. Coloured base: whose units they are.</li><li>Gold dashed ring: a stack that can move. Gold area: where it can go. Orange: empty enemy land it can take.</li><li>Red: a territory you can attack. Cyan: tower targets.</li><li>Dashed coloured water and border lands: the invaders' landing zones.</li></ul><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
   }
   function rules() {
-    overlay(`<div class="sheet"><h2>How to play</h2>
+    const inGame = !!(S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden'));
+    const o = overlay(`<div class="sheet"><h2>How to play</h2>
+      ${inGame ? '<button class="btn go" id="rTour" style="width:100%;margin-bottom:10px">▶ Take the guided tour (8 steps on the board)</button>' : '<p class="note">Your first war starts with a short guided tour on the real board. Replay it any time from the ☰ menu.</p>'}
       <p>The year is 1999. Three powers invade the United States at once: the <b style="color:${POW[1].light}">Pacific Dominion</b> from the Pacific, the <b style="color:${POW[2].light}">Sierra Madre Union</b> across the Mexican border, and the <b style="color:${POW[3].light}">Atlantic Concord</b> from the Atlantic. The invaders win together if they hold <b>${LS.CITY_GOAL} of the 30 cities</b> at the end of any US turn. America wins by holding out for 10 rounds, or by destroying every invader.</p>
       <h3>A round</h3><ul><li>Each invader takes a turn (West, South, East), then the United States.</li><li><b>Invader turn:</b> land reinforcements in your zones (20 units at first, then 8 a turn while reserves last), first movement, battles, advance, supply check.</li><li><b>US turn:</b> build one laser tower and play partisan cards, first movement, fire lasers, battles, advance.</li></ul>
       <h3>Moving</h3><ul><li>No more than <b>5 units</b> in a territory or zone at the end of a move.</li><li>First movement, through your own land only: hovertanks and mobile units 1, helicopters 2, bombers 4. Infantry and partisans can't move then, unless a mobile unit carries them (one each).</li><li>Advance (second movement): foot units move 1 too, and any group (except bombers alone) can take an <b>empty enemy territory</b> by moving into it. That is how cities fall and how America takes them back.</li></ul>
       <h3>Battles</h3><ul><li>Attack an enemy territory with your fresh units next to it (they stay where they are). Each territory can be attacked once a turn, and each unit attacks once a turn.</li><li><b>The defender fires first</b>, then the surviving attackers. Infantry, partisans and mobile units roll a d6, hovertanks and helicopters a d8, bombers a d10.</li><li>A <b>5 or more</b> destroys an enemy unit. Attacking a <b>city or mountains</b> needs <b>combined arms</b> (foot, mechanized and air together), or only a 6 or more hits.</li><li>A <b>1</b> rolled by a defender makes one attacker disengage (it stops firing and can't advance). A 1 rolled by an attacker makes one defender fall back to a neighbouring friendly territory, if there's room.</li><li>Hits take foot units first when foot fires, mechanized first when mechanized fires, and aircraft first when aircraft fire. The invaders never fight each other.</li></ul>
       <h3>The United States</h3><ul><li><b>Laser towers:</b> one new tower a turn in a US city (12 in all). Each tower fires once a turn at one invader unit, anywhere on the map (one tower per target territory): 5+ on a d10 destroys it. A tower falls with its city.</li><li><b>Cards:</b> draw 2 a turn, plus one for every city retaken last turn. Each card places partisans (or returning regular units) in a named city, sector or area: in US land with room, or in empty enemy land (which is retaken). ${S.game && !S.game.opts.hand ? 'Cards are played at once.' : 'With the secret hand, keep up to 4 cards hidden for later.'}</li><li>Partisans fight like infantry, but roll a d8 when they fight alone.</li></ul>
-      <h3>Supply</h3><p>At the end of an invader's turn, its units that can't trace a chain of its own territories back to one of its zones surrender.</p>
+      <h3>Supply</h3><p>At the end of an invader's turn, its units that can't trace a chain of its own territories back to one of its zones surrender. A stack's card says when it is cut off; as the US, retaking the right territory cuts the invaders off.</p>
+      <h3>Help on screen</h3><ul><li>The <b>💡 line</b> in the dock suggests a good next move and why, with numbers. Tap it to see the place (and set up the order). Turn it off in the ☰ menu.</li><li><b>While you were away</b> sums up the others' turns when yours starts: cities lost or retaken, landings, battles, surrenders.</li><li>Hover, tap or long-press any territory for its card: who holds it, its units, whether it is safe or cut off, and <b>what the other side will likely do there next turn</b> (arrows on the map, "Next Pacific turn: ...").</li><li>If an order can't be given, the tap says why, and the card lists every requirement with ✓ and ✗.</li><li>Targets and tower sites are listed side by side with their odds, so you can compare them.</li><li>Every gain and loss shows where it happens, with a note and the counters ticking: cities, cards (📻), towers, reinforcements and surrenders.</li></ul>
       <h3>Watching the others</h3><p>Every bot or other player's action is shown one at a time: first what it picked (the stack lights up, or the attackers ring the target), then where it's going (a dashed route and a pin), then the move or the battle's dice. Tap the map to skip a step, or <b>Skip</b> for the rest of that turn. Want it quicker? Turn on <b>Fast bots</b> in the menu (remembered on this device).</p>
       <h3>Fair bots</h3><p>Bots see only what their side may know: the US hand is hidden from the invader bots, and nobody knows the deck's order. The game's tests shuffle the hidden cards and check the bot's move doesn't change. Each bot has a secret personality, revealed when the war ends.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    const tb = o.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(o); startTour(); };
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.querySelector('.overlay:not(.curtain)')) { const os = document.querySelectorAll('.overlay:not(.curtain)'); closeOverlay(os[os.length - 1]); } else if (S.sel != null || S.atkAt != null) { clearSel(); refresh(); } } });
-  window.__ls = { S, LS, commit, refresh, onTap, get R() { return R; }, startLocal };
+  window.__ls = { S, LS, Help, commit, refresh, onTap, onHover, onState, get R() { return R; }, startLocal, startTour, endTour, showCard, hideCard, renderHUD, renderDock, vw, attemptAt };
 })();

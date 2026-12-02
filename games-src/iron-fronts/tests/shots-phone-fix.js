@@ -30,7 +30,7 @@ function busyWx(st, th) {
     const ctx = await b.newContext({ viewport: VIEWS[DEV], deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone });
     const p = await ctx.newPage(); watch(p, errs, `${DEV}-${th}`);
     const OUT = n => `${__dirname}/shots/phone-fix-${TAG}-${DEV}-${th}-${n}.jpg`;
-    const load = async st => { await p.goto(URL); await p.evaluate(([s, th2]) => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th2)); localStorage.setItem('arcade:save:if', JSON.stringify(s)); }, [save(st), th]); await p.goto(URL + '?resume=1'); await sleep(5000); };
+    const load = async st => { await p.goto(URL); await p.evaluate(([s, th2]) => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th2)); localStorage.setItem('arcade:save:if', JSON.stringify(s)); }, [save(st), th]); await p.goto(URL + '?resume=1'); await sleep(5000); };
     // 1. weather over the busiest front, mid-game, at the home fit and up close
     let w = play(th, s => s.round === 4 && s.turn === 0 && s.step === 'buy', th === 'pacific' ? 7 : 33);
     const reg = busyWx(w, th), kind = th === 'pacific' ? 'storm' : 'snow';

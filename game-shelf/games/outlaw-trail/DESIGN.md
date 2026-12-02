@@ -533,6 +533,43 @@ Event cards at map nodes and hideouts, each with 2 to 4 choices. Some choices ne
 option, a Sniper option, "use a stick of dynamite"); role options have better odds. Outcomes are rolled from the run's
 seed, so a run replays exactly from its seed and its list of choices.
 
+## How it explains itself (Dec 2, 2026; pipeline brief 06)
+The audit ranked Outlaw Trail first for a walkthrough: the most systems on the shelf, real time, and the Steam candidate.
+The pieces, all presentation (no rule or bot changed):
+1. **The guided first run** (10 coach cards on the real screens, in the order of the loop). It starts by itself on a
+   first solo run and follows the player from screen to screen (`ot:tour` in localStorage keeps the step, then "done"):
+   the map (the goal, heat and the Marshal's front, then **ride**: "Try it now", which moves on when you ride), the plan
+   (scout two of three; pick a job and a crew), the first heist (real time with pause: the card pauses the action; the
+   alarm and suspicion; trick cards, play or hold for the poker hand), the getaway, and paying the gang (hideout or
+   town). Back, Next, Skip tour, Done; replay from ☰ or How to play. The card lights its target and never covers it (it
+   docks at the bottom or the top, and the page gets room to scroll anything above it).
+2. **The 💡 advice line** under the top bar (above the crew cards in a heist): the most useful next move with the
+   numbers, from the gang's view only ("Ride to Richmond 🚉: three jobs there. You need $11,700 more and have about 12
+   rides left", "Scout the payroll office first: send Silas (5% to be spotted)", "Pay Sam a $60 retainer: unpaid 2 of 3",
+   "The alarm is up and you carry $1,200: ride out from the horses (R) before the next law in 3 s", "Lie low a day: heat
+   50 → 38"). Tap it to light the button or fly the camera there; ✕ or ☰ turns it off.
+3. **Cards and intents.** Hover (mouse) or long-press (touch) any place on the map, any lawman, townsperson or outlaw,
+   a safe, a door or the horses for its card. Lawmen and townsfolk show what they will do next, read from the bots' own
+   state ("Next: walks his round", "has an eye on Silas (60%): at 100% he walks over", "takes cover and shoots at
+   Ada"); paused, a dashed arrow shows where every lawman is heading. A long press looks without acting; a tap on empty
+   space closes the card. The map says the Marshal's next move ("Next Marshal turn: each ride moves his front +0.57").
+4. **Checklists.** Greyed-out buttons still answer a tap with what is missing: Ride in ("✗ 1 of 2–3 riders picked",
+   "⚠ nobody in this crew beats the time-lock safe"), a scout's look ("✗ you scouted 2 of 2 jobs"), hiring ("✗ $230 of
+   $380"), a retainer ("✗ already paid this stay"). They agree with the engine (`tests/explain.js`, 60 bot runs).
+5. **Money where it moves.** A grabbed bag rises as "+$445" from the safe and pops up "+$445: Silas grabs a bag (1 bag,
+   $445 carried)"; dropped bags, bags the law takes back, the fence ("+$1,995 fenced at Richmond (the fence kept $855,
+   30%)"), wages, hires, retainers, a spotted scout's heat and a day lying low all say their numbers, and the stash counter
+   ticks to the new number. Reaching a town shows "Since your last town": the front's move, new hires, heat, notoriety.
+6. **Choices side by side.** The three jobs carry trade-off tags (most money, fewest lawmen once scouted, too few riders,
+   whether anyone beats the catch, not scouted).
+- Not built: a scripted first job (a fixed small store) would change how runs are made; the tour teaches on the real
+  first job instead.
+- Files: `help.js` (pure functions over `OTHelp.view(st)`, the gang's view: advice, status lines, checklists, intents,
+  cards, flows, the tour's steps), the drawing in `ui.js` ("the game explains itself" block), intent arrows and money
+  floats in `render.js`. Tests: `node tests/explain.js` and `NODE_PATH=$(npm root -g) node tests/ux.js` (desktop and
+  phone, shots `tests/shots/ux-*`). The older browser tests mark the tour as seen (`ot:tour`), since it pauses the first
+  heist.
+
 ## Later
 - **A richer chase level (Andy, Nov 29: "we need something when we ride away on horses... a richer chase level, but
   maybe we wait for Unity for this").** For the Unity build, not the web prototype: getaways with real terrain (canyons,

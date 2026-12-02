@@ -290,6 +290,47 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rgrid{grid-template-columns:1fr 1fr}.rbtn small{display:none}.rbtn{min-height:44px}.och{font-size:13px}
 }
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+/* ---------- the game explains itself: the 💡 line, while you were away, the tour, checklists, choices ---------- */
+#coachLine{display:flex;gap:5px;align-items:stretch}
+#coachLine .go2{flex:1;border:0;text-align:left;border-radius:9px;padding:6px 10px;min-height:44px;background:linear-gradient(90deg,rgba(201,162,74,.2),rgba(201,162,74,.05));box-shadow:inset 3px 0 0 var(--brass),inset 0 0 0 1px rgba(201,162,74,.35);font:600 14.5px/1.28 var(--body);color:var(--linen)}
+#coachLine .go2:hover{filter:brightness(1.15)}
+#coachLine .x{border:0;width:44px;min-height:44px;border-radius:9px;background:rgba(255,255,255,.06);color:var(--mut);font-size:15px}
+#away{border-radius:9px;padding:5px 10px 6px;background:rgba(236,227,204,.07);box-shadow:inset 3px 0 0 var(--linen2),inset 0 0 0 1px rgba(236,227,204,.2)}
+#away h5{margin:0 0 2px;font:800 13px var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--linen2);display:flex;align-items:center;gap:8px}
+#away h5 button{margin-left:auto;border:0;background:rgba(255,255,255,.08);border-radius:8px;width:44px;height:44px;color:var(--fg);margin-top:-4px;margin-bottom:-6px}
+#away p{margin:1px 0;font-size:13.5px;line-height:1.3;color:var(--fg)}#away p.more{color:var(--mut)}
+#coach{position:absolute;left:8px;top:8px;z-index:8;width:min(420px,calc(100% - 16px));background:linear-gradient(180deg,rgba(33,48,42,.97),rgba(14,22,18,.97));border:2px solid var(--brass);border-radius:12px;padding:8px 11px 7px;box-shadow:0 12px 34px rgba(0,0,0,.65);max-height:58%;overflow:auto}
+#coach.low{top:auto;bottom:8px}
+#coach p{margin:0 0 6px;font-size:14px;line-height:1.36;color:var(--fg)}#coach p b{color:var(--brass2)}#coach p b.tt{font:700 16px var(--title);letter-spacing:.03em;text-transform:uppercase;color:var(--brass2)}
+#coach .cb{display:flex;align-items:center;gap:6px}#coach .cb em{font:800 13px var(--cond);font-style:normal;color:var(--mut)}
+#coach .sk{border:0;background:rgba(255,255,255,.08);border-radius:8px;min-height:44px;padding:0 11px;color:var(--mut);font:700 13px var(--cond);letter-spacing:.05em;text-transform:uppercase}
+#coach .cb .btn{min-height:44px;min-width:44px}
+#coach .dots{display:flex;gap:4px;flex:1;justify-content:center}#coach .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2)}#coach .dots i.on{background:var(--brass2)}
+.coachHi{outline:3px solid var(--brass2)!important;outline-offset:2px;animation:coachHi 1.1s ease-in-out infinite;position:relative;z-index:3}
+@keyframes coachHi{50%{outline-color:rgba(232,200,120,.3)}}
+.top .coachHi{outline:3px solid var(--red)!important;outline-offset:3px;border-radius:6px;animation:coachHiTop 1.1s ease-in-out infinite}
+@keyframes coachHiTop{50%{outline-color:rgba(200,64,47,.3)}}
+.toast.money{border-left-color:#e8c878;background:#f6edcf}
+.toast.chk{display:flex;flex-direction:column;gap:1px;font-weight:600;font-size:14px;max-width:340px;border-left-color:var(--red)}
+.toast.chk b{font:800 14px var(--cond);letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.toast.chk .y{color:#2f6b3a}.toast.chk .n{color:#9b2a1c;font-weight:800}.toast.chk .i{color:#6b6250}
+#bankBox.up{animation:bankUp .9s ease}#bankBox.down{animation:bankDown .9s ease}
+@keyframes bankUp{20%{transform:scale(1.18);color:#7a5a08;text-shadow:0 0 10px rgba(232,200,120,.9)}}
+@keyframes bankDown{20%{transform:scale(1.1);color:#9b2a1c}}
+.buy .q button.off,.btn.off{opacity:.38;filter:grayscale(.4)}
+.aopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:5px}
+.aoH{grid-column:1/-1;font:700 13px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.aopt{border:0;text-align:left;border-radius:9px;padding:6px 9px;min-height:44px;display:flex;flex-direction:column;gap:1px;background:rgba(200,64,47,.13);box-shadow:inset 3px 0 0 #d9483a,inset 0 0 0 1px rgba(217,72,58,.35)}
+.aopt.take{background:rgba(226,132,44,.13);box-shadow:inset 3px 0 0 #e2842c,inset 0 0 0 1px rgba(226,132,44,.35)}
+.aopt.loose{background:rgba(167,124,255,.13);box-shadow:inset 3px 0 0 #a77cff,inset 0 0 0 1px rgba(167,124,255,.35)}
+.aopt b{font:800 15px var(--cond);letter-spacing:.03em;color:var(--linen)}.aopt span{font:700 14px var(--cond);color:var(--fg)}.aopt span i{font-style:normal;color:var(--brass2);font-size:16px}.aopt small{font:600 12.5px var(--cond);color:var(--mut)}
+#card .stat{display:block;margin-top:4px;font-size:13px;font-weight:700;color:#cfe3c4}#card .stat.warn{color:#ffd48a}#card .stat.danger{color:#ffb4a0}
+#card .intent{margin-top:4px;padding-left:7px;border-left:3px solid var(--c);font-size:13px;color:#f3d9cf;font-weight:600}
+#card .fc{margin-top:5px;font:700 14px var(--cond);color:var(--linen)}#card .fc b{color:var(--brass2)}
+/* small screens: while the others move, the map keeps the room (the line comes back on your turn) */
+@media (max-width:640px),(max-height:500px){#coachLine.watching{display:none}}
+@media (max-width:640px){#coach p{font-size:13px;line-height:1.3}#coach p b.tt{font-size:14.5px}#coach .dots{display:none}#coach .cb{justify-content:flex-end}#coach .sk{margin-right:auto}#coachLine .go2{font-size:13px;padding:5px 9px}.aopts{grid-template-columns:1fr 1fr}#away p:nth-of-type(n+3){display:none}}
+@media (max-height:500px) and (orientation:landscape){#coach{max-height:70%}#coach p{font-size:12.5px;margin:2px 0 4px}#coachLine .go2{font-size:12.5px;padding:4px 9px}#away p:nth-of-type(n+2){display:none}}
 </style>
 <script>/* iPhone Safari won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',h+'px');}f();window.addEventListener('resize',f);if(window.visualViewport)visualViewport.addEventListener('resize',f);window.addEventListener('orientationchange',function(){setTimeout(f,300);});})();</script>
 </head>
@@ -347,7 +388,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="top">
     <div class="stat"><small id="roundLbl">Round</small><b id="round">1</b></div>
     <div class="stat"><small><span class="wideOnly">Victory </span>cities</small><b id="vcs">0</b><div class="meter" id="meterBox"><i id="meter"></i><u id="meterGoal"></u></div></div>
-    <div class="stat"><small id="bankLbl">Treasury</small><b id="bank">0</b></div>
+    <div class="stat" id="bankBox"><small id="bankLbl">Treasury</small><b id="bank">0</b></div>
     <div id="who"></div>
     <div class="ic"><button id="sitBtn" class="hidden" aria-label="The situation: event cards, weather and codebreakers"><b id="sitDeck">I</b><i id="sitWx">☀</i></button><button id="pauseBtn" aria-label="Pause">⏸️</button><button id="menuBtn" aria-label="Menu">☰</button></div>
   </div>
@@ -356,10 +397,13 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="banner"></div>
     <div id="toasts" aria-live="polite"></div>
     <div id="card" class="hidden" role="status"></div>
+    <div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div>
   </div>
   <!-- the camera: a slim rail beside the map (a row under it on narrow screens), never over the territories -->
   <div id="camBar" aria-label="Camera"><span class="camTip">Drag to turn the map</span><button class="camBtn" id="fitBtn" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="rotL" aria-label="Turn the map left" title="Turn left">⟲</button><button class="camBtn" id="rotR" aria-label="Turn the map right" title="Turn right">⟳</button><button class="camBtn" id="tiltBtn" aria-label="Change the tilt" title="Tilt">🎥</button><button class="camBtn" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button></div>
   <div class="dock">
+    <div id="away" class="hidden" aria-live="polite"></div>
+    <div id="coachLine" class="hidden"></div>
     <div id="hint" aria-live="polite"></div>
     <div id="panel"></div>
   </div>
@@ -373,6 +417,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="theaters/pacific.js"></script>
 <script src="engine.js"></script>
 <script src="bots.js"></script>
+<script src="help.js"></script>
 <script src="render3d.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>

@@ -17,6 +17,8 @@ the **Sierra Madre Union** (south) and the **Atlantic Concord** (east).
   (`fxq`). See "Visual style" below.
 - `art.js`: the painted 2D sprites still used by the title screen and the small unit pictures in the HUD.
 - `ui.js`, `index.html`: title and setup, online rooms (`net.js`, `lobby.js`), the orders dock, the curtain, results.
+- `help.js`: the game explains itself (see below): pure functions over one seat's view, shared by the UI and
+  `tests/explain.js`.
 - `sound.js`: synthesized sounds (`LSSound`, stored under `ls:sound`). `config.js`: online settings, prefix `ls`.
 - `tests/cover.html` draws `cover.jpg` (a laser tower firing, taken mid-beam); `tests/shots/` holds the before and
   after screenshots of the 3D rebuild.
@@ -27,6 +29,46 @@ the **Sierra Madre Union** (south) and the **Atlantic Concord** (east).
   it into view. Your own moves skip the extra beats. A tap on the map skips a step, **Skip** the rest of the turn,
   **Fast bots** (menu, `ls:fast`) drops the beats; ⏸️ freezes the sequence. `tests/pacing-test.js` checks all of it
   (desktop, phone, two tabs online) and takes the `tests/shots/pacing-*` pictures.
+
+## The game explains itself
+Stage 6 of the shelf pipeline (Dec 2, 2026). The audit found a long first watch: three invaders move before
+America's first turn, and laser towers, partisan cards and supply are new to most players. `help.js` holds pure
+functions over one seat's view (`LSHelp.view(st, seat)` is the engine's own `fog`, the same no-peek rule as the bots),
+and the UI shows them:
+- **Guided first-war tour** (`LSHelp.TOUR`, 8 coach cards a side on the real board, remembered under `ls:tour`). It
+  starts by itself in your first war, so the defender learns the goal and the turn order while the invaders move.
+  Defender: hold out (the cities counter), they move first (the power chips), while you were away (and the cards),
+  laser towers (**Try it now**: the step moves on once you build one), partisan cards, move and fight, advance and
+  supply, the 💡 line. Invader: take 18 cities, three fronts, land your wave (**Try it now**: land a unit), first
+  movement, battles, advance, supply lines, the 💡 line. Back, Next, Skip tour and Done; replay it from ☰ or How to
+  play. The card never covers the thing it points at (it drops to the bottom of the map if they meet).
+- **💡 advice line** in the dock (`LSHelp.advice`): the most useful next move and why, with numbers ("Build a laser
+  tower in Atlanta (12 of 12 left): 1 territory from the invaders, 2 guards", "Attack Washington with 10 units against
+  4: about 78% to clear it", "⚠ 6 units in Sierra Nevada are cut off from your zones: they surrender at the end of your
+  turn"). It asks the engine's own bot on your view, then says why. Tap it to fly there, open the card and set up the
+  order (you still confirm). ✕ or the ☰ menu turns it off (`ls:coach`). While another side's moves are still playing
+  on the map it says only that, so it never gives a result away early.
+- **Cards and intents:** hover, tap or long-press (look without acting) any territory: who holds it, its units, a
+  status line ("🏙 5 units · ⚠ 14 invader units next door", "cut off from its zones: surrenders at the end of its
+  turn"), what it can do, and what the other side will likely do there next turn ("Next Pacific turn: likely attacks
+  Las Vegas from Salt Lake City and Mojave (8 against 5, about 15% to clear it)"), with dashed arrows on the map.
+  Intents come from the engine's battle bot run on what your seat can see (the rivals' personalities are hidden, so the
+  default one stands in).
+- **Checklists:** a tap that tries an order the rules won't take says why ("Can't attack Maine Woods: no fresh units
+  of yours next to it"), and the card lists every requirement with ✓ and ✗ and the numbers. Attack! with no attackers
+  picked explains itself. `LSHelp.checklist` agrees with `LS.check` on every order (tested over 60 wars).
+- **Resource flows:** every gain and loss is a beat where it happens: the flag goes up and a toast says "🗽 Denver is
+  free! +1 card next turn (invaders hold 8 of 18)" or "🏙 Seattle falls to the Pacific: invaders hold 9 of 18", the
+  cities counter ticks with a pulse; "📻 +3 cards: 2 a turn + 1 for 1 city retaken (hand 5)" ticks the 📻 counter;
+  towers rise ("1 of 12 built"), reinforcements land ("+20 Pacific units ... (40 still in reserve)"), cut-off units
+  surrender, laser shots hit or miss. The counters follow the map on screen, so they change when the beat plays.
+- **While you were away:** when your turn starts, a box sums up the others' turns: cities lost or retaken, towers lost,
+  surrenders, battle losses, landings, laser fire, cards played.
+- **Real choices:** the battle step lists every target side by side (chance to clear, the odds, hits on 5+ or 6+);
+  the tower step lists the best sites with distance to the front, guards and invaders next door.
+- Tests: `node tests/explain.js` (no browser) and `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`
+  (screenshots `tests/shots/ux-*.jpg`). For browser tests, `window.LS_TOAST_MS` / `window.LS_CARD_MS` hold toasts and
+  tapped cards longer for slow screenshots.
 
 ## Players and seats
 Seat 1 commands the United States. The rest share the invaders: with 2 players one person runs all three invaders,
@@ -205,5 +247,10 @@ WebGL 1, no libraries, a 2D layer on top for words and effects.
   battle, lasers firing and a selection. The 1,000 sim wars above were rerun after the rebuild: no rule errors.
 - Browser: a full war vs bots at desktop size with real taps for a whole US turn (tower, card, move, laser, attack)
   and the rest on autopilot; the result report fires once. The phone layout was checked at 375×667.
+- The game explains itself (Dec 2, 2026): `node tests/explain.js` stages the advice line in every step for both
+  sides, shuffles what a seat can't see and checks advice, intents and statuses don't change, checks every checklist
+  against `LS.check` over 60 bot wars, checks the supply warning against the engine's surrenders and the flow toasts'
+  numbers. `tests/ux.js` runs the tour, the advice line, a blocked attack, a retaken city, the draw, "while you were
+  away", intents and the invader tour at 1280×800 and 390×844.
 - Online: two tabs in one browser (the local room adapter), Alice (USA) and Bob (invaders) plus a bot, played to the end:
   both tabs stay in sync, each posts one result, and Bob's tab never shows the US hand.

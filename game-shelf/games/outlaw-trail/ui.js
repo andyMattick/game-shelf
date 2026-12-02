@@ -93,7 +93,7 @@
     title();
   }
   function title() {
-    S.screen = 'title'; stopLoop(); Snd.ambient(null);
+    S.screen = 'title'; stopLoop(); Snd.ambient(null); hideCoach(true); $('#coachLine').classList.add('hidden'); $('#coachLineS').classList.add('hidden'); hideCard();
     $('#title').classList.remove('hidden'); $('#run').classList.add('hidden'); $('#scene').classList.add('hidden'); $('#ev').classList.add('hidden');
     if (!Col.has('out', S.char)) S.char = 'nobodies'; if (!Col.has('law', S.mchar)) S.mchar = 'county';
     const mar = S.mode === 'marshal', vs = S.mode === 'vs';
@@ -145,18 +145,18 @@
     else if (st.phase === 'hideout') { Snd.ambient('crickets'); v.innerHTML = hideoutHTML(); bindHideout(); }
     else if (st.phase === 'town') { Snd.ambient('piano'); v.innerHTML = townHTML(); bindTown(); }
     if (VSU()) VSU().decorate(v);
-    eventCard(); spoilsCard();
+    eventCard(); spoilsCard(); hideCard(); $('#chkPop').classList.add('hidden'); explainShow();
   }
   function hud() {
     const st = S.st, m = st.marshal, h = OT.here(st);
     const gap = h.col - st.front;
     $('#hud').innerHTML = `
-      <div class="stat"><small>Stash (goal ${money(st.goal)})</small><b>${money(st.cash)}</b><div class="bar"><i style="width:${Math.min(100, 100 * st.cash / st.goal)}%"></i></div></div>
+      <div class="stat stashStat"><small>Stash (goal ${money(st.goal)})</small><b id="stashNum">${hm(S.shownCash != null ? S.shownCash : st.cash)}</b><div class="bar"><i style="width:${Math.min(100, 100 * st.cash / st.goal)}%"></i></div></div>
       ${st.pendingLoot ? `<div class="stat"><small>Loot to fence</small><b>${money(st.pendingLoot)}</b></div>` : ''}
       <div class="stat"><small>Heat (how hard they hunt)</small><b>${st.heat}</b><div class="bar heat"><i style="width:${st.heat}%"></i></div></div>
       <div class="stat"><small>Notoriety · reward</small><b>${st.notor} · ${money(OT.reward(st))}</b></div>
       <div class="stat"><small>Jobs · day</small><b>${st.jobsDone} · ${st.jumps + st.days + st.jobsDone}</b></div>
-      <div class="stat"><small>The Marshal's front</small><b style="color:${gap < 1.2 ? '#ff8a6a' : gap < 2.5 ? '#ffd08a' : '#bfe0a0'}">${gap <= 0 ? 'on you' : gap.toFixed(1) + ' days behind'}</b></div>
+      <div class="stat frontStat"><small>The Marshal's front</small><b style="color:${gap < 1.2 ? '#ff8a6a' : gap < 2.5 ? '#ffd08a' : '#bfe0a0'}">${gap <= 0 ? 'on you' : gap.toFixed(1) + ' days behind'}</b></div>
       <span class="grow"></span>
       <button class="btn small dark cardsBtn" id="cardsBtn" title="Your cards: the deck, the poker hand, charms, what hands pay">🂠 ${st.deck.length} · 🃏 ${(st.pocket || []).length}/5${(st.credits || []).length ? ` · ${st.credits.length} credit${st.credits.length > 1 ? 's' : ''}` : ''}</button>
       <button class="marsh" id="marshBtn" aria-label="The Marshal's notebook"><div class="pf">${Art.portrait(m.look, { star: true, label: m.name, bg: '#d9c3a0', bg2: '#8a6a4a' })}</div><span>${esc(m.name)}<br><small style="color:#d9b98a">${OT.pr(m, 'his', 'her')} notebook</small></span></button>
@@ -190,7 +190,7 @@
     const canTown = C.NODES[h.type].jobs && h.done;
     return `<div class="panel"><div class="cols"><div class="paper mapbox"><div class="row" style="padding:4px 8px"><h2 style="font-size:24px;color:var(--leather)">The territory</h2><span class="grow"></span><small>You're at <b>${esc(h.name)}</b>. Pick where to ride next (${nn.length} trail${nn.length > 1 ? 's' : ''}).</small></div>
       <div id="map">${Rn.mapSVG(st)}</div>
-      <div class="row" style="padding:4px 8px"><small>🏘️🚉⚓ places with jobs · 🏜️💧🐄🌊👻🛤️ wild country (events) · the red wash is ${esc(st.marshal.name)}'s front. If it reaches you, ${OT.pr(st.marshal, 'his', 'her')} posse attacks.</small>${canTown ? '<span class="grow"></span><button class="btn small" id="townBtn">Visit the town again</button>' : ''}</div></div>
+      <div class="row" style="padding:4px 8px"><small>🏘️🚉⚓ places with jobs · 🏜️💧🐄🌊👻🛤️ wild country (events) · the red wash is ${esc(st.marshal.name)}'s front. If it reaches you, ${OT.pr(st.marshal, 'his', 'her')} posse attacks. Hover or long-press a place for its card.</small><div id="frontLine" class="frontLine"></div>${canTown ? '<span class="grow"></span><button class="btn small" id="townBtn">Visit the town again</button>' : ''}</div></div>
       <div class="paper sheet"><h2>The gang</h2>${crewHTML()}<h3 style="font-family:var(--body);font-weight:700;margin:10px 0 4px">The stash</h3>${itemsHTML()}<div style="margin-top:10px">${saysHTML()}</div></div></div>
       ${st.log.length ? `<div class="paper sheet"><small>${st.log.slice(-4).map(l => esc(l.t)).join(' · ')}</small></div>` : ''}</div>`;
   }
@@ -227,7 +227,7 @@
     if ([...planSel.crew].some(id => !crew.some(o => o.id === id))) planSel.crew = new Set();
     if (!planSel.crew.size) planSel.crew = new Set(crew.slice(0, Math.min(cmax, crew.length)).map(o => o.id));
     while (planSel.crew.size > cmax) planSel.crew.delete([...planSel.crew].pop());
-    const looker = crew.find(o => o.id === planSel.looker), ids = [...planSel.crew];
+    const looker = crew.find(o => o.id === planSel.looker), ids = [...planSel.crew], tags = Hp.compareTags(gv());
     const cards = P.targets.map(t => {
       const J = C.JOBS[t.type], e = t.est, Z = C.SIZES[t.size];
       const loot = !e ? '<b>?</b>' : e.loot[0] === e.loot[1] ? `<b>${money(e.loot[0])}</b>` : `${money(e.loot[0])}–${money(e.loot[1])}`;
@@ -240,10 +240,11 @@
         <div class="row"><span class="ic">${J.icon}</span><div><h3>${esc(J.name)}</h3><small>${esc(t.town)} · ${esc(C.MAPS[t.map].name)}</small></div></div>
         <div class="row"><span class="tag size ${t.size}">${esc(Z.name)}</span><span class="tag ${enough ? '' : 'red'}">${t.crewMin}–${t.crewMax} riders${enough ? '' : ` (you have ${crew.length})`}</span></div>
         <small>${esc(J.blurb)}</small>
+        ${tags[t.i].length ? `<div class="cmpTags">${tags[t.i].map(x => `<span class="tag ${x.good ? 'green' : 'dim'}">${esc(x.text)}</span>`).join('')}</div>` : ''}
         <div class="lines"><div><span>Money</span><span>${loot}</span></div><div><span>The Marshal's men</span><span>${law}</span></div>${exact}<div><span>Local guards</span><span>${local}</span></div>${kinds ? `<div><span>Who</span><span>${esc(kinds)}</span></div>` : ''}</div>
         ${catchHTML(t, planSel.target === t.i ? ids : crew.map(o => o.id))}
         <div class="row">${t.looks ? `<span class="tag">${t.looks} look${t.looks > 1 ? 's' : ''}</span>` : '<span class="tag">not scouted</span>'}${t.exact ? '<span class="tag green">exact</span>' : ''}${t.trail ? '<span class="tag green">back trail</span>' : ''}${t.spotted ? '<span class="tag red">scout spotted</span>' : ''}</div>
-        <div class="row">${P.looks > 0 ? (blocked ? '<span class="tag dim">🚫 Can\'t scout: you\'ve picked your two</span>' : `<button class="btn small" data-look="${t.i}">${t.looks ? 'Look deeper' : 'Send'} ${esc(short(looker))} <small>(${Math.round(OT.spotChance(st, looker) * 100)}% spotted)</small></button>`) : ''}<button class="btn small ${planSel.target === t.i ? 'go' : ''}" data-pick="${t.i}" ${enough ? '' : 'disabled'}>${planSel.target === t.i ? 'This job ✓' : 'Pick this job'}</button></div>
+        <div class="row">${P.looks > 0 ? (blocked ? `<button class="btn small off" data-look="${t.i}" aria-disabled="true">🚫 Can't scout: you picked your two</button>` : `<button class="btn small" data-look="${t.i}">${t.looks ? 'Look deeper' : 'Send'} ${esc(short(looker))} <small>(${Math.round(OT.spotChance(st, looker) * 100)}% spotted)</small></button>`) : ''}<button class="btn small ${planSel.target === t.i ? 'go' : ''} ${enough ? '' : 'off'}" data-pick="${t.i}" ${enough ? '' : 'aria-disabled="true"'}>${planSel.target === t.i ? 'This job ✓' : 'Pick this job'}</button></div>
       </div>`;
     }).join('');
     const chips = (sel, attr) => crew.map(o => `<button class="chip" data-${attr}="${o.id}" aria-pressed="${sel(o)}">${pf(o)}<span>${esc(short(o))}<br><small>${C.ROLES[o.role].icon} ${C.ROLES[o.role].name} ${pips(o.hp, o.maxHp)}${o.gear.length ? ' ' + o.gear.map(g => C.GEAR[g.k].icon).join('') : ''}</small></span></button>`).join('');
@@ -257,19 +258,19 @@
       <div class="targets">${cards}</div>
       <div class="paper sheet"><div class="row"><h3 style="font-family:var(--body);font-weight:700">Who rides in ${tp ? `(${tp.crewMin} to ${tp.crewMax}; ${ids.length} picked)` : '(pick a job first)'}</h3><div class="chips">${chips(o => planSel.crew.has(o.id), 'crew')}</div></div>
         ${crew.length > ids.length ? `<small>The rest wait at the hideout and rest up.</small>` : ''}${warn}
-        <div class="row" style="margin-top:10px"><button class="btn" id="skipBtn">Ride on without robbing</button><span class="grow"></span><button class="btn go" id="robBtn" ${!nOk ? 'disabled' : ''}>Ride in: ${!tp ? 'pick a job' : !nOk ? `pick ${tp.crewMin}–${tp.crewMax} riders` : esc(C.JOBS[tp.type].name)}</button></div></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="skipBtn">Ride on without robbing</button><span class="grow"></span><button class="btn go ${!nOk ? 'off' : ''}" id="robBtn" ${!nOk ? 'aria-disabled="true"' : ''}>Ride in: ${!tp ? 'pick a job' : !nOk ? `pick ${tp.crewMin}–${tp.crewMax} riders` : esc(C.JOBS[tp.type].name)}</button></div></div>
     </div>`;
   }
   // a sensible first crew for a job: whoever deals with a known catch, then the healthiest, up to the job's most
   function pickCrew(t) { const a = alive().slice().sort((x, y) => y.hp / y.maxHp - x.hp / x.maxHp), by = t.reqKnown && t.req ? OT.beats(S.st, t.req, a.map(o => o.id)) : null; return (by ? [by] : []).concat(a.filter(o => o !== by)).slice(0, t.crewMax).map(o => o.id); }
   const kindList = ks => { const c = {}; for (const k of ks) c[k] = (c[k] || 0) + 1; return Object.entries(c).map(([k, n]) => { const w = C.NPCS[k].name.toLowerCase(); return `${n} ${n === 1 ? w : /y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'}`; }).join(', '); };
   function bindPlan() {
-    document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { const r = act({ t: 'look', target: +b.dataset.look, by: planSel.looker }); if (r) { const f = S.st.fx.find(f => f.k === 'look'); if (f && f.spotted) { Snd.shout(); toast('Spotted! The Marshal will hear of it.'); } else Snd.click(); } });
-    document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { planSel.target = +b.dataset.pick; const t = S.st.plan.targets[planSel.target]; planSel.crew = new Set(pickCrew(t)); Snd.click(); show(); });
+    document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { const c = Hp.lookChecklist(gv(), +b.dataset.look, planSel.looker); if (!c.ok) return showChecklist('Can\'t scout this one', c, b); const h0 = S.st.heat; const r = act({ t: 'look', target: +b.dataset.look, by: planSel.looker }); if (r) { const f = S.st.fx.find(f => f.k === 'look'); if (f && f.spotted) { Snd.shout(); flowToast(`Spotted! Heat ${h0} → ${S.st.heat}, and the Marshal wires a man there.`, 'out'); } else Snd.click(); } });
+    document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { const t0 = S.st.plan.targets[+b.dataset.pick]; return showChecklist(`The ${C.JOBS[t0.type].name.toLowerCase()}`, Hp.robChecklist(gv(), t0.i, alive().map(o => o.id).slice(0, t0.crewMax)), b); } planSel.target = +b.dataset.pick; const t = S.st.plan.targets[planSel.target]; planSel.crew = new Set(pickCrew(t)); Snd.click(); show(); });
     document.querySelectorAll('[data-looker]').forEach(b => b.onclick = () => { planSel.looker = b.dataset.looker; Snd.click(); show(); });
     document.querySelectorAll('[data-crew]').forEach(b => b.onclick = () => { const id = b.dataset.crew, t = planSel.target != null ? S.st.plan.targets[planSel.target] : null, mx = t ? t.crewMax : OT.CREW_MAX; if (planSel.crew.has(id)) planSel.crew.delete(id); else if (planSel.crew.size < mx) planSel.crew.add(id); else toast(`${mx} at most for this job.`); Snd.click(); show(); });
     $('#skipBtn').onclick = () => { planSel = { looker: null, target: null, crew: new Set() }; act({ t: 'skip' }); };
-    $('#robBtn').onclick = () => { if (!planSel.crew.size) return toast('Pick who rides in.'); const a = { t: 'rob', target: planSel.target, crew: [...planSel.crew] }; planSel = { looker: null, target: null, crew: new Set() }; Snd.whistle(); act(a); };
+    $('#robBtn').onclick = () => { const c = Hp.robChecklist(gv(), planSel.target, [...planSel.crew]); if (!c.ok) return showChecklist('Before you ride in', c, $('#robBtn')); const a = { t: 'rob', target: planSel.target, crew: [...planSel.crew] }; planSel = { looker: null, target: null, crew: new Set() }; Snd.whistle(); act(a); };
   }
 
   // hideout
@@ -308,17 +309,18 @@
   function retainHTML() {
     const st = S.st, owed = alive().filter(o => (o.unpaid || 0) > 0); if (!owed.length) return '';
     const done = st.hideout.retained || [];
-    return `<div class="retain"><b>Unpaid riders.</b> <small>A retainer of ${money(OT.RETAINER)} takes one off their count.</small><div class="row" style="margin-top:4px">${owed.map(o => `<button class="btn small" data-retain="${o.id}" ${done.includes(o.id) || st.cash < OT.RETAINER ? 'disabled' : ''}>${esc(o.name.split(' ')[0])}: unpaid ${o.unpaid} of ${OT.patience(o)} · pay ${money(OT.RETAINER)}</button>`).join('')}</div></div>`;
+    return `<div class="retain"><b>Unpaid riders.</b> <small>A retainer of ${money(OT.RETAINER)} takes one off their count.</small><div class="row" style="margin-top:4px">${owed.map(o => `<button class="btn small ${done.includes(o.id) || st.cash < OT.RETAINER ? 'off' : ''}" data-retain="${o.id}" ${done.includes(o.id) || st.cash < OT.RETAINER ? 'aria-disabled="true"' : ''}>${esc(o.name.split(' ')[0])}: unpaid ${o.unpaid} of ${OT.patience(o)} · pay ${money(OT.RETAINER)}</button>`).join('')}</div></div>`;
   }
   const has = r => alive().some(o => o.role === r);
   function frontLine() { const st = S.st, gap = OT.here(st).col - st.front; return gap < 1 ? `${st.marshal.name} is less than a day behind you. Don't stay long.` : gap < 2.5 ? `${st.marshal.name}'s posse is a couple of days back.` : `${st.marshal.name} is still a long way off.`; }
-  function bindHideout() { bindUpgrade(); bindGear(); bindCampfire(); $('#lowBtn').onclick = () => { Snd.click(); act({ t: 'laylow' }); }; $('#leaveBtn').onclick = () => { Snd.cash(); act({ t: 'leave' }); }; document.querySelectorAll('[data-retain]').forEach(b => b.onclick = () => { Snd.cash(); act({ t: 'retain', who: b.dataset.retain }); }); }
+  function bindHideout() { bindUpgrade(); bindGear(); bindCampfire(); $('#lowBtn').onclick = () => { Snd.click(); const h0 = S.st.heat, g0 = OT.here(S.st).col - S.st.front; if (act({ t: 'laylow' })) flowToast(`A day lying low: heat ${h0} → ${S.st.heat}, wounds mend; the front ${g0.toFixed(1)} → ${(OT.here(S.st).col - S.st.front).toFixed(1)} days behind.`, 'in'); }; $('#leaveBtn').onclick = () => { Snd.cash(); act({ t: 'leave' }); };
+    document.querySelectorAll('[data-retain]').forEach(b => b.onclick = () => { const o = S.st.crew.find(x => x.id === b.dataset.retain), c = Hp.retainChecklist(gv(), b.dataset.retain); if (!c.ok) return showChecklist(`A retainer for ${o.name.split(' ')[0]}`, c, b); Snd.cash(); if (act({ t: 'retain', who: o.id })) flowToast(`−${hm(OT.RETAINER)} retainer to ${o.name.split(' ')[0]}: unpaid ${o.unpaid} of ${OT.patience(o)}.`, 'out'); }); }
 
   // town
   function townHTML() {
     const st = S.st, T = st.town;
     const crew = alive();
-    const recs = T.recruits.map((o, i) => { const T0 = C.TRAITS[o.trait]; return `<div class="item"><div class="oc ${T0.good ? '' : 'bad'}">${pf(o)}<div><div class="nm">${esc(fullName(o))}</div><div class="tr">${C.ROLES[o.role].icon} ${C.ROLES[o.role].name} · level ${o.level} · <b>${T0.name}</b>: ${esc(T0.text)}</div></div></div><small>${esc(C.ROLES[o.role].power)}</small><button class="btn small" data-hire="${i}" ${st.cash < o.cost || crew.length >= OT.ROSTER_MAX ? 'disabled' : ''}>Hire for ${money(o.cost)}</button></div>`; }).join('');
+    const recs = T.recruits.map((o, i) => { const T0 = C.TRAITS[o.trait]; return `<div class="item"><div class="oc ${T0.good ? '' : 'bad'}">${pf(o)}<div><div class="nm">${esc(fullName(o))}</div><div class="tr">${C.ROLES[o.role].icon} ${C.ROLES[o.role].name} · level ${o.level} · <b>${T0.name}</b>: ${esc(T0.text)}</div></div></div><small>${esc(C.ROLES[o.role].power)}</small><button class="btn small ${st.cash < o.cost || crew.length >= OT.ROSTER_MAX ? 'off' : ''}" data-hire="${i}" ${st.cash < o.cost || crew.length >= OT.ROSTER_MAX ? 'aria-disabled="true"' : ''}>Hire for ${money(o.cost)}</button></div>`; }).join('');
     return `<div class="panel"><div class="paper sheet"><div class="row"><h2>${esc(T.name)}</h2><span class="grow"></span><b style="font-size:22px">${money(st.cash)}</b></div>
       ${T.gross ? `<p>The fence counts ${money(T.gross)} and hands over <b>${money(T.fenced)}</b> (he keeps ${Math.round(T.cut * 100)}%${T.greedy ? `; greedy hands take ${money(T.greedy)}` : ''}).${T.wages ? ` You pay the gang their wages: <b>${money(T.wages)}</b>.` : ''}</p>` : '<p>Nothing to fence. A drink, some trading, and back on the trail.</p>'}<p class="muted" style="margin:0">Money is for the gang now: wages, keeping riders who want out, and hiring. Gear comes from the trading counter, for cards.</p></div>
       ${upgradeHTML()}
@@ -328,7 +330,7 @@
   }
   function bindTown() {
     bindUpgrade(); bindGear(); bindCounter();
-    document.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { if (act({ t: 'recruit', i: +b.dataset.hire })) Snd.whistle(); });
+    document.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const i = +b.dataset.hire, o = S.st.town.recruits[i], c = Hp.hireChecklist(gv(), i); if (!c.ok) return showChecklist(`Hire ${o.name.split(' ')[0]}`, c, b); if (act({ t: 'recruit', i })) { Snd.whistle(); flowToast(`−${hm(o.cost)}: ${o.name} joins as ${C.ROLES[o.role].name}.`, 'out'); } });
     $('#trailBtn').onclick = () => { Snd.click(); act({ t: 'leave' }); };
   }
 
@@ -371,19 +373,24 @@
       <button class="btn" id="mS">${Snd.on ? 'Sound: on' : 'Sound: off'}</button>
       ${inScene ? `<button class="btn" id="mA">Auto-pause on alarms and wounds: ${S.autoPause ? 'on' : 'off'}</button>` : ''}
       <button class="btn" id="mH">How to play</button>
+      ${solo() ? `<button class="btn" id="mTour">▶ Guided tour <small>${Hp.TOUR.length} short steps on the real screens</small></button><button class="btn" id="mCoach">💡 Advice line: ${coachOn() ? 'on' : 'off'} <small>a hint about what to do next</small></button>` : ''}
       <button class="btn" id="mQ">Save and quit to the title</button>
       <button class="btn" id="mE">Give up this run</button>
       <button class="btn" data-close>Back</button></div>`);
     o.querySelector('#mS').onclick = () => { Snd.toggle(); o.remove(); menu(); };
     const mA = o.querySelector('#mA'); if (mA) mA.onclick = () => { S.autoPause = !S.autoPause; store.set('ot:autoPause', S.autoPause); o.remove(); menu(); };
     o.querySelector('#mH').onclick = () => { o.remove(); help(); };
+    const mT = o.querySelector('#mTour'); if (mT) mT.onclick = () => { o.remove(); startTour(); };
+    const mC = o.querySelector('#mCoach'); if (mC) mC.onclick = () => { store.set('ot:coach', !coachOn()); o.remove(); renderCoach(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
     o.querySelector('#mQ').onclick = () => { o.remove(); save(); Saves.flush(); S.st = null; title(); };
     o.querySelector('#mE').onclick = () => { o.remove(); const c = overlay(`<h2>Give up?</h2><p>The run is thrown away.</p><div class="row"><span class="grow"></span><button class="btn" data-close>No</button><button class="btn go" id="gy">Give up</button></div>`); c.querySelector('#gy').onclick = () => { c.remove(); Saves.clearLocal(); S.st = null; title(); }; };
   }
   function help() {
-    overlay(`<div class="help"><h2>How to play</h2>
+    const o = overlay(`<div class="help"><h2>How to play</h2>
+      <button class="btn go" id="rTour" style="width:100%;margin:6px 0 10px">▶ Take the guided tour (${Hp.TOUR.length} steps on the real screens)</button>
       <p>Ride from Missouri to the Mexico border with ${money(OT.GOAL)} in your stash. Rob as you go. Every job makes the papers, and the papers bring the Marshal more men.</p>
       <h3>The loop</h3><p><b>Map</b> → <b>scout three jobs</b> → <b>the heist</b> → <b>the getaway</b> → <b>hideout</b> → <b>town</b> → map. The Marshal's front (the red wash) moves in every day. If it reaches you, the Marshal's posse attacks.</p>
+      <h3>The game helps you</h3><p>Your first run starts with a <b>guided tour</b>: a short card on each screen as you reach it (the map, the plan, your first heist and getaway, the hideout and town). Skip it any time; replay it from ☰ or here. The <b>💡 line</b> under the top bar (and above the crew cards in a heist) says a good next move and why, with the numbers; tap it to see where, ✕ turns it off. <b>Hover</b> anything with the mouse, or <b>long-press</b> it on a touch screen, for its card: what it is, its numbers, and for lawmen and townsfolk what they will do next. When the game is paused, arrows show where every lawman is heading. A greyed-out button still answers a tap: it lists what is missing (✓ and ✗). Money that comes in or goes out pops up with the numbers, and when you reach a town a note says what the Marshal did since your last one.</p>
       <h3>Your gang</h3><p>You start with three riders and can hire up to ${OT.ROSTER_MAX}. Small jobs take 2–3 riders, medium 3–4, big 4–5; the rest rest up at the hideout. Riders level up from jobs and pick a <b>skill</b> each level. <b>Gear</b> (dynamite, lockpicks, a long rifle, a medical kit...) comes from the spoils and the trading counter and is carried by one rider: it lets anyone do a specialist's job, worse, and it's lost if they're killed or jailed. Each rider earns a <b>share</b> of every job; when it gets big enough they may want out with it.</p>
       <h3>Your cards: tricks, gear and a poker hand</h3><p>Your gang carries a <b>deck of trick cards</b> (you start with 8). Every card does something (a Smoke Bomb, a Distraction, a Bandage, Quick Draw...) and every card is also a <b>playing card</b>, with a rank (2 to ace) and a suit: ♠ spades are guns, ♣ clubs muscle, ♥ hearts grit and healing, ♦ diamonds money and talk.</p>
       <p><b>In a heist or getaway</b> you hold a few cards (bottom right). Playing one costs <b>nerve</b> (the orange dots; +1 every 12 s, +1 when the alarm rings). Tap a card (or press <kbd>F1</kbd>–<kbd>F5</kbd>), then click where it goes if it needs a spot or a person; or drag it onto the map. New cards come every 15 s, when the alarm rings and when someone goes down.</p>
@@ -410,6 +417,7 @@
       <p><b>Pausing is limited</b>: the gang has ${C.VS.pauseBudget} s of pause per job (heist and getaway together, menus count too), and every pause gives the Marshal a free order. To stop the whole match for real life, use the menu's Pause the match: both screens stop until someone resumes, and either player can leave for now and come back from Continue.</p>
       <p><b>Fair play.</b> The gang's run stays on its own device, so the Marshal's screen never has it. The Marshal's placements and his front stay on his device, sealed with a code; a scout opens only the job he looked at (the Marshal's screen can't tell which), and everything is opened and checked when the gang rides in. After each heist and getaway the Marshal's screen re-runs it from its start and every order and checks it came out the same, and he can watch the replay.</p>
       <div class="row"><span class="grow"></span><button class="btn" data-close>Close</button></div></div>`);
+    o.querySelector('#rTour').onclick = () => { o.remove(); startTour(); };
   }
 
   // over
@@ -644,13 +652,14 @@
     Snd.ambient(null);
     if (!R) { R = Rn.Scene($('#cv'), { onFx, label: true, badges: 'gang', insets: () => ({ top: $('#sTop').offsetHeight || 0, bottom: $('#sBottom').offsetHeight || 0 }) }); bindScene(); }
     R.resize(); R.setState(S.st);
-    const sc = S.st.scene;
+    const sc = S.st.scene, from = S.sceneRef; S.sceneRef = sc;
+    if (from && from !== sc && from.mode === 'heist' && sc.mode === 'chase' && !sc.ambush) { const g = Sc.gang(sc).filter(u => !u.dead), n = g.reduce((a, u) => a + (u.bags || 0), 0), v = g.reduce((a, u) => a + (u.loot || 0), 0); flowToast(n ? `Out with ${n} bag${n > 1 ? 's' : ''} (${hm(v)}). Now get them to the hideout.` : 'Out with nothing. Now get to the hideout.', n ? 'in' : 'out'); }
     if (!R.sel.size) { const g = Sc.activeGang(sc); if (g[0]) R.sel = new Set([g[0].id]); }
     S.armed = null; R.setArmed(null);
     if (sc.mode === 'chase' && sc.t === 0) { Snd.hooves(10); Snd.neigh(); }
     cardKey = ''; sTop(); squad(); cardbar(); acts(); R.fit(true); startLoop();
-    S.followId = null;
-    if (!store.get('ot:keysHint', false)) { store.set('ot:keysHint', true); const h = document.createElement('div'); h.className = 'firstHint'; h.innerHTML = 'Press <b>1–5</b> to pick a rider (twice to follow them), <b>Space</b> to pause, <b>?</b> for all the keys.'; $('#scene').appendChild(h); setTimeout(() => h.remove(), 9000); }
+    S.followId = null; hideCard(); $('#chkPop').classList.add('hidden'); renderCoach(); tourSync();
+    if (!store.get('ot:keysHint', false) && !S.tour) { store.set('ot:keysHint', true); const h = document.createElement('div'); h.className = 'firstHint'; h.innerHTML = 'Press <b>1–5</b> to pick a rider (twice to follow them), <b>Space</b> to pause, <b>?</b> for all the keys.'; $('#scene').appendChild(h); setTimeout(() => h.remove(), 9000); }
   }
   function startLoop() { if (S.raf) return; S.last = performance.now(); S.acc = 0; S.raf = requestAnimationFrame(loop); }
   function stopLoop() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; }
@@ -662,15 +671,18 @@
       S.acc += dt; let n = 0;
       while (S.acc >= Sc.DT && n < 6) { S.acc -= Sc.DT; n++; OT.apply(st, { t: 'step', n: 1 }); if (!st.scene) break; if (S.paused) break; }
       if (!st.scene) { stopLoop(); save(); sceneDone(); return; }
+      if (st.scene !== S.sceneRef) { save(); enterScene(); return; } // the heist handed over to the getaway in this step: draw the new scene
       S.saveT += dt; if (S.saveT > 3) { S.saveT = 0; save(); }
     }
     if (VSU()) VSU().frame(dt, S.paused);
     if (S.followId) { const u = Sc.byId(st.scene, S.followId); if (!u || u.out || u.dead) S.followId = null; else { R.cam.x += (u.x * Rn.TS - R.cam.x) * Math.min(1, dt * 6); R.cam.y += (u.y * Rn.TS - R.cam.y) * Math.min(1, dt * 6); R.cam.user = 0.5; } }
     R.frame(S.paused ? 1 : Math.min(1, S.acc / Sc.DT), dt);
-    S.hudT += dt; if (S.hudT > 0.12) { S.hudT = 0; sTop(); squad(); cardbar(); }
+    S.hudT += dt; if (S.hudT > 0.12) { S.hudT = 0; sTop(); squad(); cardbar(); if (S.tour && !$('#coach').classList.contains('hidden')) reHi(); }
+    S.expT = (S.expT || 0) + dt; if (S.expT > 0.5 && st.scene) { S.expT = 0; renderCoach(); drawIntents(); tourSync(); if (S.cardUid && !$('#tip').classList.contains('hidden')) { const c = Hp.unitCard(gv(), S.cardUid); if (c) { const el = $('#tip'), x = parseFloat(el.style.left), y = parseFloat(el.style.top); showCard(c); el.style.left = x + 'px'; el.style.top = y + 'px'; } } }
   }
   function sceneDone() {
-    const st = S.st;
+    const st = S.st; hideCard(); if (R && R.setIntents) R.setIntents([]);
+    if (st.phase === 'hideout' && st.pendingLoot) flowToast(`${hm(st.pendingLoot)} safe at the hideout: fence it in town.`, 'in');
     if (st.phase === 'chase') { toast('The gang breaks for the hills. Ride!'); return show(); }
     if (st.phase === 'hideout') { Snd.paper(); return show(); }
     show();
@@ -688,13 +700,13 @@
       case 'train': Snd.whistle && Snd.whistle(); Snd.hooves && Snd.hooves(10); break;
       case 'fuse': case 'toss': Snd.fuse(); break;
       case 'alarm': Snd.bell(); break;
-      case 'grab': Snd.coins(); break;
+      case 'grab': { Snd.coins(); const g = sc && Hp.grabFlow(sc, f); if (g) { flowToast(g.text, g.amount < 0 ? 'out' : 'in'); if (R.float) R.float(f.x + 0.5, f.y, (g.amount < 0 ? '−' : '+') + hm(Math.abs(g.amount)).replace('-', ''), g.amount < 0 ? '#ff9a7a' : '#ffe08a'); $('#sTop').classList.add('bump'); setTimeout(() => $('#sTop').classList.remove('bump'), 700); } break; }
       case 'kick': Snd.kick(); break;
       case 'open': Snd.lock(); break;
       case 'knock': Snd.thud(); break;
       case 'wave': Snd.hooves(6); setTimeout(Snd.neigh, 200); break;
       case 'ride': Snd.hooves(5); break;
-      case 'drop': Snd.thud(); break;
+      case 'drop': { Snd.thud(); const g = sc && Hp.dropFlow(sc, f); if (g) flowToast(g.text, 'out'); break; }
       case 'horse': Snd.neigh(); break;
       case 'say': if (f.id && sc) { const u = Sc.byId(sc, f.id); if (u && u.side === 'law' && /Hey|What|Help|There/.test(f.text)) Snd.shout(); } ticker(f.text); break;
       case 'pause': if (S.autoPause && !S.paused && (!VSU() || VSU().pauseOk(true, true))) { setPaused(true, true); toast(f.why === 'alarm' ? 'The alarm is up! Paused: give your orders.' : f.why === 'dead' ? 'An outlaw is dead. Paused.' : 'An outlaw is down! Paused.'); } break;
@@ -889,9 +901,10 @@
     if (moves.length) { Sc.order(st, Q({ who: moves, t: 'move', x: wx, y: wy })); Snd.order(); if (queue) toast('Queued: a waypoint after what they\'re doing now.'); squadKey = ''; squad(); }
   }
   function cantSay(kind) { return { pick: 'Pick a locked door (Fast Hands, a Safecracker, or lockpicks).', crack: 'That one won\'t crack: a time lock or a key. Try dynamite (or the clerk).', force: 'Force a locked door.', talk: 'Talk to someone who hasn\'t raised the alarm.', knock: 'Knock out someone who isn\'t fighting.', patch: 'Patch up a wounded or downed friend (bandages for non-Docs).', blast: 'Blast a safe, strongbox, locked door or wall (needs dynamite).', force: 'Force a locked door (not an iron one).' }[kind] || 'Can\'t do that there.'; }
-  function hoverAt(wx, wy) {
+  function hoverAt(wx, wy, sx, sy, mouse) {
     const sc = S.st.scene; if (!sc) return;
     const hit = R.unitAt(wx, wy); R.setHover(hit ? hit.id : null);
+    if (mouse) { clearTimeout(hoverAt.t); const key = hit ? hit.id : Math.floor(wx) + ',' + Math.floor(wy); if (key !== hoverAt.key) { hoverAt.key = key; if (!$('#tip').classList.contains('hidden') && !hoverAt.pinned) hideCard(); hoverAt.t = setTimeout(() => { const c = sceneCardAt(wx, wy); if (c) { hoverAt.pinned = false; showCard(c, sx, sy); drawIntents(); } }, 280); } }
     const u = selUnits()[0];
     if (hit && u && hit.side !== 'gang' && hit.st !== 'dead' && hit.st !== 'out') {
       const p = Sc.hitChance(sc, u, hit), d = Math.hypot(hit.x - u.x, hit.y - u.y), sees = Sc.seeLine(sc, u, hit);
@@ -913,6 +926,7 @@
       cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; down = null; return; }
       down = { x: e.clientX, y: e.clientY, b: e.button, moved: false, touch: e.pointerType !== 'mouse', shift: e.shiftKey };
+      if (down.touch) { const d0 = down; d0.lp = setTimeout(() => { if (down !== d0 || d0.moved) return; d0.looked = true; const r = cv.getBoundingClientRect(), [wx, wy] = R.toWorld(d0.x - r.left, d0.y - r.top), c = sceneCardAt(wx, wy); if (c) { showCard(c, d0.x, d0.y); hoverAt.pinned = true; drawIntents(); Snd.click(); } }, 480); }
     });
     cv.addEventListener('pointermove', e => {
       const r = cv.getBoundingClientRect();
@@ -926,11 +940,14 @@
           else if (down.b === 0) box = { x0: down.x - r.left, y0: down.y - r.top, x1: e.clientX - r.left, y1: e.clientY - r.top };
         }
       }
-      const [wx, wy] = R.toWorld(e.clientX - r.left, e.clientY - r.top); hoverAt(wx, wy);
+      const [wx, wy] = R.toWorld(e.clientX - r.left, e.clientY - r.top); hoverAt(wx, wy, e.clientX, e.clientY, e.pointerType === 'mouse' && !down);
+      if (down && down.moved) clearTimeout(down.lp);
     });
     const up = e => {
       ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
-      if (!down) return; const r = cv.getBoundingClientRect(), d = down; down = null;
+      if (!down) return; const r = cv.getBoundingClientRect(), d = down; down = null; clearTimeout(d.lp);
+      if (d.looked) return;
+      if (!d.moved && !$('#tip').classList.contains('hidden')) { hideCard(); hoverAt.pinned = false; drawIntents(); }
       if (box) { const [ax, ay] = R.toWorld(Math.min(box.x0, box.x1), Math.min(box.y0, box.y1)), [bx, by] = R.toWorld(Math.max(box.x0, box.x1), Math.max(box.y0, box.y1)); box = null;
         const ids = Sc.activeGang(S.st.scene).filter(u => u.x >= ax && u.x <= bx && u.y >= ay && u.y <= by).map(u => u.id); if (ids.length) { R.sel = new Set(ids); Snd.select(); squadKey = ''; squad(); } return; }
       if (d.moved) return;
@@ -956,6 +973,7 @@
       if (e.shiftKey && k === 'd') { e.preventDefault(); setPaused(true); deckViewer('deck'); return; }
       if (k === '`' || (k === 'a' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); quickDo('all'); return; }
       if (k === 'tab') { e.preventDefault(); const live = Sc.activeGang(sc); if (!live.length) return; const cur = live.findIndex(u => R.sel.has(u.id)); const nx = live[((cur < 0 ? (e.shiftKey ? 0 : -1) : cur) + (e.shiftKey ? -1 : 1) + live.length) % live.length]; select(nx.id, false); return; }
+      if (k === 'escape' && !$('#tip').classList.contains('hidden')) { hideCard(); drawIntents(); return; }
       if (k === 'escape') { if (S.armed) { disarm(); cardKey = ''; cardbar(); } else { R.sel = new Set(); squadKey = ''; } squad(); acts(); return; }
       const map = { c: 'crack', q: selUnits()[0] && Sc.canPick(S.st, selUnits()[0]) ? 'pick' : 'force', t: 'talk', k: 'knock', x: 'blast', z: 'throw', p: 'plan', r: 'ride', g: 'halt', b: 'drop', e: 'shoot', v: 'patch', h: 'hold' };
       if (k === 'f') { S.followId = null; R.fit(true); return; }
@@ -966,6 +984,178 @@
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && S.st && S.st.scene && !S.paused) setPaused(true); });
   }
+
+  // =================== the game explains itself (brief 06, Dec 2, 2026) ===================
+  // the tour, the 💡 advice line, hover and long-press cards with intents, checklists on blocked buttons, money flows
+  // and "while you were away". The logic is in help.js (pure functions over the gang's view); this draws it.
+  const Hp = window.OTHelp, hm = Hp.money;
+  const solo = () => !!(S.st && !S.st.vs && !S.st.solomBot && !VSU());
+  const gv = () => Hp.view(S.st);
+  // a checklist pop-up next to the button that was tapped (a greyed-out button explains itself)
+  function showChecklist(title, c, anchor) {
+    const el = $('#chkPop'); clearTimeout(showChecklist.t);
+    el.innerHTML = `<b>${esc(title)}</b>${c.items.map(i => `<span class="${i.ok ? 'ok' : i.warn ? 'warn' : 'no'}">${esc(i.text)}</span>`).join('')}`;
+    el.classList.remove('hidden'); el.style.left = '50%'; el.style.top = ''; el.style.bottom = '';
+    const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null, h = el.offsetHeight, W = innerWidth;
+    if (r && r.width) { const x = Math.max(8, Math.min(W - el.offsetWidth - 8, r.left + r.width / 2 - el.offsetWidth / 2)); el.style.left = x + 'px'; el.style.transform = 'none'; el.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px'; }
+    else { el.style.transform = 'translateX(-50%)'; el.style.bottom = '120px'; }
+    showChecklist.t = setTimeout(() => el.classList.add('hidden'), 5200);
+    Snd.click();
+  }
+  // a beat for every gain and loss: a toast with the numbers that stacks, and the journal keeps it
+  S.journal = [];
+  function flowToast(text, kind) {
+    const box = $('#flows'), d = document.createElement('div'); d.className = 'flow ' + (kind || ''); d.textContent = text; box.appendChild(d);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => d.classList.add('fade'), 4200); setTimeout(() => d.remove(), 4800);
+    S.journal.push(text); if (S.journal.length > 30) S.journal.shift();
+  }
+  // the stash counter ticks from the old number to the new one
+  function tickStash() {
+    const el = $('#stashNum'); if (!el || !S.st) return; const to = S.st.cash, from = S.shownCash == null ? to : S.shownCash; S.shownCash = to;
+    if (from === to) { el.textContent = hm(to); return; }
+    el.parentNode.classList.add('bump'); const t0 = performance.now(), dur = 900;
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / dur); el.textContent = hm(from + (to - from) * k); if (k < 1) setTimeout(step, 40); else setTimeout(() => el.parentNode && el.parentNode.classList.remove('bump'), 400); };
+    step();
+  }
+  // after every screen: the money that moved, "while you were away", the advice line, the tour
+  function explainShow() {
+    const st = S.st; if (!st) return;
+    tickStash();
+    if (st.phase === 'town' && st.town && st.town.gross && S.fenceSeen !== st.town) { S.fenceSeen = st.town; for (const f of Hp.fenceFlow(gv())) flowToast(f.text, f.amount < 0 ? 'out' : 'in'); }
+    if (st.phase === 'plan' && S.awayAt !== st.plan.node) { const L = Hp.away(S.awaySnap, gv()); S.awayAt = st.plan.node; S.awaySnap = Hp.snap(gv()); if (L.length) { const a = document.createElement('div'); a.id = 'away'; a.className = 'paper sheet'; a.innerHTML = `<b>Since your last town</b>${L.map(l => `<p>${esc(l)}</p>`).join('')}`; $('#view .panel').prepend(a); } }
+    if (!S.awaySnap) S.awaySnap = Hp.snap(gv());
+    if (st.phase === 'travel') bindNodeCards();
+    renderCoach(); tourSync();
+  }
+  // ---------- the 💡 advice line ----------
+  const coachOn = () => store.get('ot:coach', true) !== false;
+  function renderCoach() {
+    const inScene = !!(S.st && S.st.scene), box = inScene ? $('#coachLineS') : $('#coachLine'), other = inScene ? $('#coachLine') : $('#coachLineS');
+    other.classList.add('hidden');
+    if (!coachOn() || !solo() || S.st.phase === 'over' || S.st.event) { box.classList.add('hidden'); return; }
+    const a = Hp.advice(gv())[0]; if (!a) { box.classList.add('hidden'); return; }
+    const key = a.k + '|' + a.text; box.dataset.k = a.k;
+    if (box.dataset.key !== key || box.classList.contains('hidden')) {
+      box.dataset.key = key;
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
+      box.querySelector('.go2').onclick = () => adviceGo(a);
+      box.querySelector('.x').onclick = () => { store.set('ot:coach', false); renderCoach(); toast('Advice line off. Turn it back on in the ☰ menu.'); };
+    }
+    box.classList.remove('hidden');
+  }
+  // tap the advice: light up what it talks about, or fly the camera there
+  function adviceGo(a) {
+    Snd.click();
+    if (a.uid && R && S.st.scene) { const u = Sc.byId(S.st.scene, a.uid); if (u) { R.centerOn(u); showCard(Hp.unitCard(gv(), u.id)); } return; }
+    if (a.x != null && R && S.st.scene) { R.centerOn({ x: a.x + 0.5, y: a.y + 0.5 }); const c = Hp.lootCard(gv(), a.x, a.y); if (c) showCard(c); return; }
+    const e = a.target && [...document.querySelectorAll(a.target)].find(x => x.getBoundingClientRect().width > 0);
+    if (e) { try { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* old browsers */ } e.classList.add('adviceHi'); setTimeout(() => e.classList.remove('adviceHi'), 2400); }
+  }
+  // ---------- cards: hover (mouse) or long-press (touch) anything for what it is, its numbers and what it will do ----------
+  function showCard(c, x, y) {
+    const el = $('#tip'); if (!c) return hideCard();
+    el.innerHTML = `<b>${esc(c.title)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.lines.map(l => `<p>${esc(l)}</p>`).join('')}${c.intent ? `<p class="intent">Next: ${esc(c.intent)}</p>` : ''}`;
+    el.classList.remove('hidden'); el.dataset.title = c.title;
+    const W = innerWidth, H = innerHeight, w = el.offsetWidth, h = el.offsetHeight;
+    if (x == null) { el.style.left = Math.max(8, (W - w) / 2) + 'px'; el.style.top = Math.max(60, H * 0.22) + 'px'; return; }
+    el.style.left = Math.max(8, Math.min(W - w - 8, x + 16)) + 'px'; el.style.top = Math.max(8, Math.min(H - h - 8, y - h - 12 > 8 ? y - h - 12 : y + 20)) + 'px';
+  }
+  function hideCard() { $('#tip').classList.add('hidden'); S.cardUid = null; }
+  // what is under a world point in a scene: a unit, a safe or strongbox, a door, the horses
+  function sceneCardAt(wx, wy) {
+    const sc = S.st.scene, hit = R.unitAt(wx, wy), v = gv(); S.cardUid = null;
+    if (hit) { S.cardUid = hit.id; return Hp.unitCard(v, hit.id); }
+    const tx = Math.floor(wx), ty = Math.floor(wy), L = Hp.lootCard(v, tx, ty); if (L) return L;
+    const c = Sc.tile(sc, tx, ty);
+    if (c === 'L') return { title: Sc.isIron(sc, tx, ty) ? 'Iron door' : 'Locked door', sub: 'a door', lines: [Sc.isIron(sc, tx, ty) ? 'Only dynamite opens it.' : 'Pick it (Q) silently with Fast Hands or lockpicks, or force it (loud: guards come to look).'] };
+    if (c === 'E' && sc.mode === 'heist') return { title: 'The horses', sub: 'your way out', lines: ['Ride out (R) from here with what you carry.', 'Out within 14 s of the alarm and the posse starts late.'] };
+    if (c === 'h') return { title: 'A hiding spot', sub: 'a nook or closet', lines: ['Whoever is in it is seen only from right up close.'] };
+    if (c === ',') return { title: 'Off-limits floor', sub: 'behind the counter, the back rooms', lines: ['Being seen here raises suspicion fast.'] };
+    return null;
+  }
+  // the map: hover a place (mouse) or long-press it (touch) for its card; a lit place still rides on a tap
+  function bindNodeCards() {
+    document.querySelectorAll('.mapsvg .node').forEach(g => {
+      const id = +g.dataset.node, card = () => Hp.nodeCard(gv(), id);
+      g.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { const r = g.getBoundingClientRect(); showCard(card(), r.right, r.top + r.height / 2); } });
+      g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideCard(); });
+      let press = null;
+      g.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; clearTimeout(press); press = setTimeout(() => { g.dataset.longed = '1'; const r = g.getBoundingClientRect(); showCard(card(), r.left, r.top); }, 480); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => g.addEventListener(k, () => clearTimeout(press)));
+      g.addEventListener('click', e => { if (g.dataset.longed) { delete g.dataset.longed; e.stopImmediatePropagation(); e.preventDefault(); return; } if (!g.classList.contains('next')) { const r = g.getBoundingClientRect(); showCard(card(), r.left, r.top); } }, true);
+    });
+    const line = $('#frontLine');
+    if (line) { const F = Hp.frontStatus(gv()); line.className = 'frontLine ' + F.level; line.textContent = `Next Marshal turn: each ride moves ${OT.pr(S.st.marshal, 'his', 'her')} front +${F.step.toFixed(2)} (now ${Math.max(0, F.gap).toFixed(1)} days behind).`; }
+  }
+  // intents on the board: when paused, an arrow for every lawman and what he will do; else for the one on the card
+  function drawIntents() {
+    if (!R || !R.setIntents || !S.st.scene) return;
+    const v = gv(), all = Hp.intents(v).filter(i => i.to);
+    R.setIntents(S.paused ? all : all.filter(i => i.id === S.cardUid));
+  }
+  // ---------- the guided first run: coach cards on the real screens, following the player from screen to screen ----------
+  const scrOf = st => !st ? null : st.phase === 'travel' ? 'map' : ['plan', 'heist', 'chase', 'hideout', 'town'].includes(st.phase) ? st.phase : null;
+  const onScr = (step, s) => !!s && (Array.isArray(step.screen) ? step.screen.includes(s) : step.screen === s);
+  const busy = () => !$('#ev').classList.contains('hidden') || !$('#spoils').classList.contains('hidden') || !!document.querySelector('.overlay') || !$('#title').classList.contains('hidden');
+  function tourSync() {
+    const st = S.st, T = Hp.TOUR, s = scrOf(st);
+    if (!S.tour) { const saved = store.get('ot:tour', 0); if (saved === 'done' || !solo() || !s) return hideCoach(); S.tour = { i: Math.max(0, Math.min(T.length - 1, +saved || 0)) }; S.tour.at = st.at; }
+    const t = S.tour;
+    // the "Try it now" step moves on when you ride
+    if (T[t.i].wait === 'ride' && st && t.at != null && st.at !== t.at) { t.i++; store.set('ot:tour', t.i); if (!onScr(T[t.i], s)) toast(`Nice riding. More of the tour at ${Hp.SCREEN_NAME[[].concat(T[t.i].screen)[0]]}.`); }
+    if (st) t.at = st.at;
+    // the player moved on ahead of the tour: follow them
+    if (!onScr(T[t.i], s)) { const j = T.findIndex((x, k) => k > t.i && onScr(x, s)); if (j > 0) { t.i = j; store.set('ot:tour', j); } }
+    if (!onScr(T[t.i], s) || busy() || !solo()) return hideCoach(true);
+    renderTour();
+  }
+  // the top bar and the crew cards are drawn again many times a second: put the step's glow back on its target
+  function reHi() { const step = Hp.TOUR[S.tour.i]; if (!step.target || document.querySelector('.coachHi')) return; const e = [...document.querySelectorAll(step.target)].find(x => x.getBoundingClientRect().width > 0); if (e) e.classList.add('coachHi'); }
+  function hideCoach(keep) { const c = $('#coach'); c.classList.add('hidden'); $('#view').style.removeProperty('--coachPad'); document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi')); if (!keep) c.innerHTML = ''; }
+  function startTour() { if (!S.st) { store.set('ot:tour', 0); toast('The tour starts when you ride out.'); return; } const s = scrOf(S.st), j = Hp.TOUR.findIndex(x => onScr(x, s)); S.tour = { i: Math.max(0, j), at: S.st.at }; store.set('ot:tour', S.tour.i); tourSync(); }
+  function endTour(msg) { S.tour = null; store.set('ot:tour', 'done'); hideCoach(); if (msg) toast(msg); }
+  function renderTour() {
+    const T = Hp.TOUR, t = S.tour, step = T[t.i], box = $('#coach'), s = scrOf(S.st);
+    if (box.dataset.step !== step.id || box.classList.contains('hidden') || !box.innerHTML) {
+      const back = t.i > 0 && onScr(T[t.i - 1], s);
+      box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small dark" data-back${back ? '' : ' disabled'} aria-label="Back">◂</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
+      box.dataset.step = step.id; box.classList.remove('hidden');
+      box.querySelector('[data-skip]').onclick = () => endTour('Tour skipped. Replay it from the ☰ menu or How to play.');
+      box.querySelector('[data-back]').onclick = () => { if (t.i > 0 && onScr(T[t.i - 1], scrOf(S.st))) { t.i--; store.set('ot:tour', t.i); renderTour(); } };
+      box.querySelector('[data-next]').onclick = () => {
+        if (t.i >= T.length - 1) return endTour('Tour done. The 💡 line keeps suggesting moves.');
+        t.i++; store.set('ot:tour', t.i);
+        if (!onScr(T[t.i], scrOf(S.st))) { hideCoach(true); toast(`More of the tour at ${Hp.SCREEN_NAME[[].concat(T[t.i].screen)[0]]}.`); return; }
+        renderTour();
+      };
+      // a heist step pauses the action the first time it shows, so there is time to read
+      if (S.st.scene && t.paused !== t.i) { t.paused = t.i; if (!S.paused) setPaused(true); }
+    }
+    tourHi();
+  }
+  // light the step's target, and keep the card off it (top or bottom, whichever doesn't cover it)
+  function tourHi() {
+    const t = S.tour; if (!t) return; const step = Hp.TOUR[t.i], box = $('#coach');
+    document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
+    const e = step.target && [...document.querySelectorAll(step.target)].find(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+    if (e && step.all) document.querySelectorAll(step.target).forEach(x => x.classList.add('coachHi'));
+    const fresh = t.shown !== t.i;
+    if (e) { e.classList.add('coachHi'); if (fresh && e.closest('#view')) { try { e.scrollIntoView({ block: 'center' }); } catch (err) { /* old browsers */ } } }
+    t.shown = t.i;
+    const inScene = !!S.st.scene, topY = inScene ? (($('#sTop').getBoundingClientRect().bottom || 50) + 4) : (($('#hud').getBoundingClientRect().bottom || 60) + 4);
+    const botY = inScene ? (innerHeight - ($('#sBottom').getBoundingClientRect().top || innerHeight) + 6) : 8;
+    const place = where => { if (where === 'top') { box.style.top = topY + 'px'; box.style.bottom = 'auto'; } else { box.style.bottom = botY + 'px'; box.style.top = 'auto'; } };
+    place(inScene ? 'top' : 'bottom');
+    if (!inScene) $('#view').style.setProperty('--coachPad', (box.offsetHeight + 24) + 'px'); // room to scroll anything above the card
+    const covers = () => { const a = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom); };
+    if (e && covers() && !inScene && fresh && e.closest('#view')) { // scroll the page so the target sits just above the card
+      const a = e.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.height < b.top - topY - 8) $('#view').scrollTop += a.bottom - (b.top - 8);
+    }
+    if (e && covers()) place(inScene ? 'bottom' : 'top');
+    box.dataset.place = box.style.top !== 'auto' ? 'top' : 'bottom';
+  }
+  window.addEventListener('resize', () => { if (S.tour && !$('#coach').classList.contains('hidden')) tourHi(); });
 
   // ---------- start ----------
   const cont = Saves.mountContinue($('#setup'), { local: s => resume(s.payload), room: code => window.OTVsUI && window.OTVsUI.rejoin(code) });
@@ -978,7 +1168,7 @@
   if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resume(Saves.loadLocal().payload), 0);
 
   // test hooks
-  window.__ot = { setMode, collection, unlocked, checkRun, charFaces, lawPf, keysSheet, Col, S, OT, Sc, Bots, C, get R() { return R; }, startRun, act, show, setPaused, worldClick, select, button, save, toast, overlay, help, notebook, title, stopLoop, newsHTML, crewHTML, pf, money, kindList,
+  window.__ot = { Hp, startTour, endTour, tourSync, renderCoach, showCard, hideCard, sceneCardAt, showChecklist, flowToast, drawIntents, setMode, collection, unlocked, checkRun, charFaces, lawPf, keysSheet, Col, S, OT, Sc, Bots, C, get R() { return R; }, startRun, act, show, setPaused, worldClick, select, button, save, toast, overlay, help, notebook, title, stopLoop, newsHTML, crewHTML, pf, money, kindList,
     bot: style => { const a = Bots.botAct(S.st, style || 'smart'); if (a.t === 'step') return a; return act(a); },
     // let the gang bot play on, synchronously, until the phase changes (or maxTicks pass in a scene)
     ff: (maxTicks, style) => { const st = S.st, ph = st.phase; let n = 0; while (st.phase === ph && n < (maxTicks || 1e6)) { const a = Bots.botAct(st, style || 'smart'); OT.apply(st, a); n += a.t === 'step' ? 10 : 1; } save(); if (st.phase !== ph) show(); return st.phase; } };

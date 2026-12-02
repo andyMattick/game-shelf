@@ -11,7 +11,7 @@ const key = st => JSON.stringify({ v: st.v, round: st.round, turn: st.turn, step
   // ---------- (a) vs bots ----------
   {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const p = await ctx.newPage(); watch(p, 'a');
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:fastBots', 'true'); }); await p.reload(); /* saving, not pacing: Fast bots */ await sleep(600);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:fastBots', 'true'); }); await p.reload(); /* saving, not pacing: Fast bots */ await sleep(600);
     ok(await p.$eval('#gsContinue', e => e.hidden).catch(() => true), 'no Continue card with nothing saved');
     await p.click('#startBots', { noWaitAfter: true, timeout: 240000 }); await sleep(1500);
     // the human plays a few turns with the bot brain; bots answer live
@@ -71,7 +71,7 @@ const key = st => JSON.stringify({ v: st.v, round: st.round, turn: st.turn, step
   // ---------- (b) pass and play ----------
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await ctx.newPage(); watch(p, 'b');
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:fastBots', 'true'); }); await p.reload(); /* saving, not pacing: Fast bots */ await sleep(600);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:fastBots', 'true'); }); await p.reload(); /* saving, not pacing: Fast bots */ await sleep(600);
     await p.click('.tabs [data-mode=pass]'); await p.click('#passAdd'); // 3 seats: make the third a bot
     await p.click('#passSeats .seat:nth-child(3) [data-t]');
     await p.click('#startPass'); await sleep(1200);
@@ -94,7 +94,7 @@ const key = st => JSON.stringify({ v: st.v, round: st.round, turn: st.turn, step
   {
     const ctx = await b.newContext({ viewport: { width: 1000, height: 760 } });
     const A = await ctx.newPage(), B = await ctx.newPage(); watch(A, 'A'); watch(B, 'B');
-    await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:fastBots', 'true'); }); await A.reload(); /* saving, not pacing: Fast bots */ await B.goto(URL); await sleep(600);
+    await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:fastBots', 'true'); }); await A.reload(); /* saving, not pacing: Fast bots */ await B.goto(URL); await sleep(600);
     await A.bringToFront(); await A.fill('#myName', 'Alba'); await A.click('.tabs [data-mode=online]'); await A.click('#createRoom'); await sleep(800);
     const code = await A.$eval('#lobbyCode', e => e.textContent.trim());
     await A.click('#addBot'); await sleep(500);

@@ -7,6 +7,9 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 ## Files
 - `map.js`: the coastlines, 47 provinces and 17 seas, grown from their centres over a grid; adjacency and straits.
 - `engine.js`: the rules and the bots (pure JS, runs in node). `tests/sim.js` plays all-bot games.
+- `help.js`: the game explains itself (pure functions over one seat's view, shared by the UI and the tests): the 💡
+  advice line, the bots' intents, status lines, checklists for blocked actions, march choices, "while you were away"
+  and the guided tour's steps.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries) and all animation; drag to turn and tilt it.
 - `arena3d.js`: the battle arena: land battles fought out on a 3D battlefield (drawn on the same canvas with
   render3d.js's model kit).
@@ -110,6 +113,55 @@ weakest, hunts lone generals) and Vercingetorix the Horselord (cavalry raids). E
 wants, its garrison, its unit mix, its taste for building and sailing, and how it treats treaties. Bots never touch
 the game's dice when deciding.
 
+## The game explains itself
+Pipeline stage 6 (Dec 1, 2026): every game gets a guided first-game tour and a 💡 "what to do next" line (Andy, on End
+of Track: "I think we need a walkthrough on this too"). Built on the ❓ Key and the points scoreboard, not instead of
+them. Everything comes from `help.js`, which reads only `LRHelp.view(st, seat)`: the board is public, but the bots'
+secret personalities, the dice seed and other Caesars' envoys are taken out (the bots' own no-peek rule).
+
+**How it explains itself, in the tour's order** (`LRHelp.TOUR`, 9 coach cards on the real board; it starts by itself on
+your first turn of your first war, remembers `lr:tour`, and replays from ☰ or How to play; Back, Next, Skip tour, Done;
+on a phone the card moves to the bottom of the board when it would cover its own target):
+1. **Your empire:** the treasury (talents) and the tribute your land pays; the turn: march, fight, tribute, spend.
+2. **Leaders lead legions** (the camera flies to your home camp and rings it): Caesar and 6 generals; one legion of up
+   to 7; troops left with no leader can't march and fight at −1.
+3. **Muster:** tap the camp or its 🪧 signpost; + and −, Fill up, March ▸; the regiment bonus.
+4. **March: "Try it now"** waits for your real march: 1 province, cavalry alone 2, roads any distance; red means war;
+   a legion alone in a province takes it.
+5. **Battles:** 4+ infantry, 5+ cavalry, 6+ catapult; catapults, walls, regiment +1; lose your Caesar and you're out.
+6. **Tribute:** province values plus 5 a city; coins fly home and the treasury ticks up; lose your home, no tribute.
+7. **Spend it:** the prices, what a city, walls, a galley and a road give, and why prices double and triple.
+8. **Treaties:** peace for 1 or 2 years; breaking one costs your treasury and 2 years as an oathbreaker.
+9. **Two ways to win:** capture every rival Caesar, or the most victory points in a war of years (🏆).
+
+**The 💡 line** (under the map; tap it to go there, ✕ or ☰ to turn it off), most useful first: answer an envoy; a bot
+will likely attack your Caesar, your home or a province next turn (from its intent: "⚠ Caesar Livia will likely attack
+Thracia next turn: 7 against your 1"); your Caesar in danger; home lost; a battle (the odds and the bonuses); troops
+with no leader; a good attack ("Attack Dalmatia: a general in Macedonia leads 7 against Caesar Livia's 2"); land to take
+(+tribute); troops waiting to be mustered; in the buy step: troops when home is threatened, walls for a threatened city,
+a free road, the last year's points, a city (+5 a turn, paid back in 6), inflation near 100; then Done.
+
+**Cards and intents:** hover a province or camp (tap it, or press and hold to look without acting; a tap closes it) for
+its card. Your provinces and camps add a status line ("🪙 +15 tribute · walled city (+1 defending) · your home",
+"🪖 2 legions (7+3) · 2 unattached · regiment +1", "⚠ 3 troops, no leader"). A bot's camp says what it will **likely do
+next turn** ("Next turn (likely): ⚔ attacks you in Thracia: 7 against 1"), with dashed arrows on the map: the engine's
+own bot run on what you can see (so the balanced Caesar, not its secret personality).
+
+**Checklists on blocked actions:** a greyed shop button says what's missing on its tag ("needs 30 T") and taps to a
+checklist ("✗ 18 of 30 talents", "✓ buying time"); likewise Retreat ("✗ fight at least one round first"), a march that
+can't get there ("✗ Hispania is out of reach: …"), and envoys in Diplomacy ("✗ your envoys already went there this
+round"). Each agrees with `LR.check` over 50+ bot games (`tests/explain.js`).
+
+**Resource flows:** your tribute lands as a beat at your home (coins, "+25 talents"), then a toast with the numbers ("+25
+talents tribute from 2 provinces and 1 city (treasury 25)") and the Treasury counter ticks up; a province you take or
+lose ticks the Tribute counter ("🏴 Achaea is yours: tribute +10 a turn"); buying says what it cost; treachery and a
+captured Caesar say what moved. Tap Tribute for what each part of your land pays. At the start of your turn, **While
+you were away** sums up what the others did to you (land taken, battles, captured generals, treaties, inflation).
+
+**Real choices:** pick a legion and its choices are listed side by side under the map: each province it can reach, what
+it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesar Livia's 2, good odds",
+"🏴 Achaea: unclaimed, +10 tribute", "🗡 Epirus: breaks your treaty with …"). Tap one to march.
+
 ## Design plan
 **Subject:** a general's campaign table at dusk. **Audience:** a family and friends, on phones and laptops.
 **Primary job:** make the empire feel like a real place you are fighting over, and make the next order obvious.
@@ -146,6 +198,15 @@ the game's dice when deciding.
 - `node tests/sim.js 250 '{}' 0` (and offsets 250, 500, 750): 1,000 all-bot games, no rule errors. Options can be
   passed as JSON, for example `'{"bigBattles":true,"years":5}'`. A war of N years also checks that it ends on time,
   the points add up and match the end table, the winner tops it, and prints wins by personality.
+- `node tests/explain.js` (no browser): the tour's steps, the advice line in staged states, intents (and that they
+  change nothing), every checklist against `LR.check` over 54 bot games (over a million checks), tribute and buy events
+  with the right numbers, march choices, status lines, "while you were away"; the advice reads only the seat's view.
+- `node tests/nopeek.js`: bots never peek: their moves don't change when other bots' personalities, the dice seed or
+  others' envoys are shuffled; `LRHelp.view` hides the same things.
+- `tests/ux.js` (desktop and phone): the tour starts by itself and highlights each target, never covered on a phone;
+  "Try it now" waits for a real march; the 💡 line shows, taps through and toggles; a tribute beat (toast, counter);
+  a blocked purchase and a blocked Retreat show their checklists; a bot camp's intent card and arrows; long press;
+  "While you were away"; the tour replays from ☰ and How to play; Skip ends it; 44 px targets; shots `tests/shots/ux-*.jpg`.
 - `tests/arena-shots.js`: the arena on desktop and phone (opens, big buttons, the rail covers no unit, 🎯, ⏸️ holds it,
   each beat 0.8-1.3 s, die/strike/hit/win), then the points chip, scoreboard and final table; shots in
   `tests/shots/arena-*.jpg`. `tests/arena-online.js`: two tabs in a room see the same arena beats.

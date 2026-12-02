@@ -15,7 +15,7 @@ const save = (st, pl) => ({ payload: { v: 1, game: st, lastPlayers: pl }, info: 
 (async () => {
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: VIEW, deviceScaleFactor: DEV === 'phone' ? 2 : 1 }); watch(p, errs, DEV);
-  const load = async (st, th) => { await p.goto(URL); await p.evaluate(([s, th2]) => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th2)); localStorage.setItem('arcade:save:if', JSON.stringify(s)); }, [save(st, st.players.map(q => ({ name: q.name, bot: q.bot }))), th]); await p.goto(URL + '?resume=1'); await sleep(4000); };
+  const load = async (st, th) => { await p.goto(URL); await p.evaluate(([s, th2]) => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th2)); localStorage.setItem('arcade:save:if', JSON.stringify(s)); }, [save(st, st.players.map(q => ({ name: q.name, bot: q.bot }))), th]); await p.goto(URL + '?resume=1'); await sleep(4000); };
   // 1. orders: round 2, Germany (you) has written its orders with a decoy
   let st = play('eastern', s => s.round === 2 && s.turn === 0 && s.step === 'orders', 21);
   const plan = Bots.makePlan(E.fog(st, 0), 0);

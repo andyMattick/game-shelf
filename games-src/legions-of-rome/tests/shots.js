@@ -11,7 +11,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts|supabase|ERR_|Failed to load/i.test(m.text())) errs.push(m.text()); });
     const shot = async name => p.screenshot({ path: OUT + `${PFX}-${tag}-${name}.jpg`, quality: 82 });
-    await p.goto('http://localhost:8800/legions-of-rome/index.html'); await p.evaluate(() => localStorage.clear()); await p.reload();
+    await p.goto('http://localhost:8800/legions-of-rome/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); }); await p.reload();
     await sleep(1200); await shot('title');
     await p.click('#startBots'); await sleep(4500); await shot('start');
     // mid-game: fast forward to round 9, then stop at the human's march

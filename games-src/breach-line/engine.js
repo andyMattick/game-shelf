@@ -351,6 +351,7 @@
   }
   function gainXP(st, mc, n) {
     if (n <= 0) return; mc.xp += n;
+    fx(st, 'xp', { mech: mc.id, n, xp: mc.xp }); // presentation only: the screen shows each gain where it happens
     while (mc.level < XP_AT.length && mc.xp >= XP_AT[mc.level]) {
       mc.level++;
       const pool = GEAR_KEYS.filter(k => !mc.gear.includes(k)); shuffle(st, pool);

@@ -11,7 +11,7 @@ const VIEWS = [['portrait', 390, 844], ['landscape', 844, 390], ['desktop', 1280
     const phone = name !== 'desktop';
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone });
     const p = await ctx.newPage(); watch(p, errs, name);
-    await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); }, TH);
+    await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); }, TH);
     await p.reload(); await p.click('#startBots'); await sleep(3500);
     await p.evaluate(() => { window.__if.R.overview(); window.__if.R._debug.snapCam(); }); await sleep(800);
     const r = await p.evaluate(() => {

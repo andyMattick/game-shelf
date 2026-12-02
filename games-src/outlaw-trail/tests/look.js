@@ -8,7 +8,7 @@ const SHOTS = path.join(__dirname, 'shots');
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await p.reload();
   await p.waitForTimeout(800); await p.screenshot({ path: path.join(SHOTS, 'look-title.jpg'), type: 'jpeg', quality: 80 });
   await p.click('#startBtn'); await p.waitForTimeout(500); await p.screenshot({ path: path.join(SHOTS, 'look-travel.jpg'), type: 'jpeg', quality: 80 });
   for (let i = 0; i < 20; i++) { const ph = await p.evaluate(() => window.__ot.S.st.phase); if (ph === 'plan') break; await p.evaluate(() => { window.__otFast = 1; window.__ot.bot(); }); await p.waitForTimeout(150); }

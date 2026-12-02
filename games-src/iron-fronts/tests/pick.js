@@ -8,7 +8,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 (async () => {
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: { width: VW, height: VH } }); watch(p, errs, 'page');
-  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); }, TH);
+  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); }, TH);
   await p.reload(); await p.click('#startBots'); await sleep(3000);
   const cams = [['overview', null], ['on its side', [-Math.PI / 2, 1.1, 1]], ['low and turned', [0.8, 0.6, 0.8]], ['from the far side', [2.6, 0.95, 1]], ['close in', [0.3, 0.9, 0.35]]];
   for (const [name, c] of cams) {

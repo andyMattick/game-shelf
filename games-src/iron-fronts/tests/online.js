@@ -8,7 +8,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 (async () => {
   const b = await launch(), errs = [], ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
   const A = await ctx.newPage(), B = await ctx.newPage(); watch(A, errs, 'Alice'); watch(B, errs, 'Bob');
-  await A.goto(URL); await A.evaluate(th => { localStorage.clear(); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Alice' })); }, TH);
+  await A.goto(URL); await A.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Alice' })); }, TH);
   await A.reload(); await B.goto(URL);
   for (const p of [A, B]) await p.evaluate(() => { window.IF_TEST_SPEED = 0.05; window.__results = 0; window.addEventListener('arcade:result', () => window.__results++); });
   await B.evaluate(() => { const pr = document.getElementById('myName'); pr.value = 'Bob'; pr.dispatchEvent(new Event('input')); });

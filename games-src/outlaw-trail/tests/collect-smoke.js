@@ -19,7 +19,7 @@ const ONLY = process.argv[2];
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(kind + ': ' + e.message));
     const shot = (n, full) => p.screenshot({ path: path.join(SHOTS, `${n.replace('*', kind)}.jpg`), type: 'jpeg', quality: 80, fullPage: !!full });
     const tap = async sel => { if (phone) await p.tap(sel); else await p.click(sel); };
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await sleep(500);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await p.reload(); await sleep(500);
 
     // ---------- the collection ----------
     ok(await p.evaluate(() => document.querySelectorAll('#charPick .ch').length === 9 && document.querySelectorAll('#charPick .ch.locked').length === 8), `${kind}: 9 gangs on the title, 8 of them locked`);

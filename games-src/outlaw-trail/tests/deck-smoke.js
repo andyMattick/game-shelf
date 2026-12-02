@@ -22,7 +22,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       const ev = (f, a) => p.evaluate(f, a);
       const phase = () => ev(() => window.__ot.S.st ? window.__ot.S.st.phase : 'title');
       const ff = () => ev(() => { window.__otFast = 1; const o = window.__ot, ph = o.S.st.phase; if (ph === 'heist' || ph === 'chase') o.ff(); else o.bot(); });
-      await p.goto(URL); await ev(() => localStorage.clear()); await p.reload(); await sleep(400);
+      await p.goto(URL); await ev(() => { localStorage.clear(); localStorage.setItem('ot:tour', '"done"'); }); await p.reload(); await sleep(400);
       await ev(() => window.__ot.startRun('charm', 4242)); await sleep(200);
       ok((await ev(() => window.__ot.S.st.deck.length)) === 8, `${kind}: a run starts with a deck of 8 trick cards`);
       let g = 0; while (await phase() !== 'heist' && g++ < 80) await ff();
