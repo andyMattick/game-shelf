@@ -176,7 +176,7 @@ function renderBag(){
     var btn=document.createElement('button');btn.type='button';btn.className='chip'+(i===G.sel?' on':'')+(b.lost?' lost':'');
     btn.disabled=!!b.lost;btn.setAttribute('aria-pressed',i===G.sel);
     btn.innerHTML='<i class="dsc" style="--c:'+b.def.color+';--r:'+b.def.rim+'"></i><span><b>'+b.def.name+(b.spare?' (used)':'')+'</b><small>'+(b.lost?'Lost':(b.spare?'Worn '+Math.round(b.wear*100)+'% · '+b.def.cls:b.def.cls))+'</small></span>';
-    btn.addEventListener('click',function(){G.sel=i;sfx.ui();renderBag();aim.dirty=true;updateReadout();});
+    btn.addEventListener('click',function(){var dk=document.querySelector('.deck');if(dk&&dk.classList.contains('compact')&&!dk.classList.contains('bagopen')&&i===G.sel){dk.classList.add('bagopen');sfx.ui();return;}G.sel=i;if(dk)dk.classList.remove('bagopen');sfx.ui();renderBag();aim.dirty=true;updateReadout();});
     btn.addEventListener('mouseenter',function(){var r=btn.getBoundingClientRect();showCard(Help.discCard(b.def),r.left-14,r.top,true);});btn.addEventListener('mouseleave',hideTip);
     (function(){var lp=0;btn.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse')return;lp=setTimeout(function(){var r=btn.getBoundingClientRect();showCard(Help.discCard(b.def),r.left-14,r.top,true,3.5);},450);});['pointerup','pointercancel','pointerleave'].forEach(function(t){btn.addEventListener(t,function(){clearTimeout(lp);});});})();
     el.appendChild(btn);
@@ -190,6 +190,7 @@ function updateReadout(){
   $('ro-pow').textContent=pw+'%';
   $('ro-est').textContent=aim.visible&&G.pred?(save.scope>=3?est+' m':'?'):'—';
   var pb=G.phase==='aim'&&canPutt()&&isPutterSel()&&!(aim.visible&&aim.power>0.05);$('throw').textContent=pb?'Putt':'Throw';
+  updatePad();
   $('hyz-note').textContent=(G.hand>0?'hyzer curves left':'hyzer curves right')+slopeNote()+' · '+(G.hand>0?'backhand ':'forehand ')+Math.round(skillOf(d.def.id,G.hand)*100)+'%';
 }
 function updateHUD(){
@@ -525,12 +526,35 @@ window.addEventListener('keydown',function(e){
   else used=false;
   if(used){aim.visible=true;aim.dirty=true;e.preventDefault();}
 });
+// ---- compact deck: curve ◀ ▶ (hyzer/anhyzer, whichever bends that way for this hand) and loft ▲ ▼
+function curveSide(){var c=G.bank*G.hand;return Math.abs(c)<0.08?0:(c>0?-1:1);}
+function updatePad(){
+  var pr=$('pad-curve');if(!pr)return;var c=G.bank*G.hand,n=Math.round(Math.abs(c)/0.25);
+  pr.textContent=n===0?'Straight':(c>0?'◀ Curve left':'Curve right ▶')+(n>1?' ×'+n:'');
+  $('pad-loft').textContent=(G.loft<0.27?'Low':G.loft>0.6?'High':'Mid')+' loft';
+  $('pad-pow').textContent=Math.round(aim.power*100)+'%';
+  $('pad-throw').textContent=$('throw').textContent;$('pad-throw').disabled=$('throw').disabled;
+}
+function setDeckCompact(on){var dk=document.querySelector('.deck');if(!dk)return;dk.classList.toggle('compact',on);dk.classList.remove('bagopen');$('pad-more').setAttribute('aria-expanded',on?'false':'true');$('pad-more').textContent='⋯';save.deckFull=!on;persist();}
 function setBank(v){G.bank=clamp(v,-1,1);$('bank').value=-G.bank;aim.dirty=true;}
 function setLoft(v){G.loft=clamp(v,0,1);$('loft').value=G.loft;aim.dirty=true;}
 function setHand(v){G.hand=v;$('hand-b').classList.toggle('on',v>0);$('hand-f').classList.toggle('on',v<0);$('hand-b').setAttribute('aria-pressed',v>0);$('hand-f').setAttribute('aria-pressed',v<0);aim.dirty=true;updateReadout();}
 $('bank').addEventListener('input',function(){G.bank=-parseFloat(this.value);aim.dirty=true;if(!aim.visible&&G.phase==='aim'){aim.visible=aim.power>0.05;}});
 $('loft').addEventListener('input',function(){G.loft=parseFloat(this.value);aim.dirty=true;if(!aim.visible&&G.phase==='aim'){aim.visible=aim.power>0.05;}});
 $('hand-b').addEventListener('click',function(){setHand(1);sfx.ui();});
+(function(){
+  function nudge(fn){return function(){fn();aim.visible=aim.visible||aim.power>0.05;sfx.ui();updatePad();};}
+  $('pad-l').addEventListener('click',nudge(function(){setBank(G.bank+0.25*G.hand);}));
+  $('pad-r').addEventListener('click',nudge(function(){setBank(G.bank-0.25*G.hand);}));
+  $('pad-u').addEventListener('click',nudge(function(){setLoft(G.loft+0.2);}));
+  $('pad-d').addEventListener('click',nudge(function(){setLoft(G.loft-0.2);}));
+  $('pad-throw').addEventListener('click',function(){$('throw').click();});
+  $('pad-more').addEventListener('click',function(){sfx.ui();setDeckCompact(false);});
+  // in the full deck, a "Fewer controls" button goes back to the one-row deck
+  var fire=document.querySelector('.deck .fire');if(fire){var lb=document.createElement('button');lb.type='button';lb.id='deck-less';lb.className='deck-less';lb.textContent='Fewer controls';lb.title='Back to the one-row controls';lb.addEventListener('click',function(){sfx.ui();setDeckCompact(true);});fire.appendChild(lb);}
+  setDeckCompact(!save.deckFull);
+  setInterval(function(){if(document.querySelector('.deck.compact'))updatePad();},150);
+})();
 $('hand-f').addEventListener('click',function(){setHand(-1);sfx.ui();});
 $('throw').addEventListener('click',function(){audio();if(G.phase!=='aim'||G.modal)return;if(canPutt()&&isPutterSel()&&!(aim.visible&&aim.power>0.05)){startPutt();return;}if(!aim.visible){aim.visible=true;aim.power=Math.max(aim.power,0.5);aim.dirty=true;toast('Aim set. Press Throw again, or drag back from the course.','info',2.2);return;}doThrow();});
 document.querySelectorAll('[data-bank]').forEach(function(b){b.addEventListener('click',function(){setBank(parseFloat(b.dataset.bank));aim.visible=aim.visible||aim.power>0.05;sfx.ui();});});

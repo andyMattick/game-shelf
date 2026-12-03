@@ -51,7 +51,7 @@
     const lastNet = s.lastReport ? s.lastReport.net : 0, canPay = (w) => cash >= w * 10 || (lastNet >= w && cash >= w * 4);
 
     if (!lanes.length) {
-      add({ id: 'build-lane', pri: 100, icon: '\u{1F3B3}', title: 'Build your first Bowling Lane (' + money(Sim.costOf(s, 'lane')) + ')', why: 'No lane, no guests. Pick the lane in the Fun tab, then click the floor.', act: { k: 'tool', type: 'lane' }, label: 'Pick it up' });
+      add({ id: 'build-lane', pri: 100, icon: '\u{1F3B3}', title: 'Build your first Bowling Lane (' + money(Sim.costOf(s, 'lane')) + ')', why: 'No lane, no guests. Pick the lane in the Fun tab, drag it onto the floor, then press ✓ Buy.', act: { k: 'tool', type: 'lane' }, label: 'Pick it up' });
       return finish(out);
     }
 
@@ -230,8 +230,47 @@
   // run the advisor's best action (what the "Do it" button calls). Cooldown stops it repeating before the effect shows.
   function doIt(s, adv) {
     adv = adv || best(s); const r = perform(s, adv.act);
-    if (r.ok && !r.ui) { const u = ui(s); u.cool[adv.id] = s.time + 25; u.did++; }
+    if (r.ok && !r.ui) { const u = ui(s); u.cool[adv.id] = s.time + 25; u.did++; remember(s, adv.act); const w = whereOf(adv.act); if (w) r.msg += ' (Also in ' + w + '.)'; }
     return r;
+  }
+
+  // ------------------------------------------------------------------ "AGAIN" CHIPS
+  // A tip disappears once you act on it, and Andy lost track of how to do the same thing again (Dec 2026 playtest:
+  // "I lose options I just did, like buy more bowling balls, repair a lane"). The last few repeatable actions stay
+  // as small "Again" buttons under the card, each with a note of where the same button lives.
+  const REPEATABLE = { ball: 1, buy: 1, prize: 1, repair: 1 };
+  function whereOf(act) {
+    if (!act) return '';
+    return act.k === 'ball' ? 'Data › Balls' : act.k === 'buy' ? 'Data › Shoes' : act.k === 'prize' ? 'Data › Prizes' : act.k === 'repair' ? 'the inspector: click it, then Repair' : '';
+  }
+  function againLabel(s, act) {
+    if (act.k === 'ball') return 'Buy ' + (act.n || 1) + ' × ' + act.key + ' lb ball' + ((act.n || 1) > 1 ? 's' : '');
+    if (act.k === 'buy') return 'Buy ' + (act.n || 1) + ' pair' + ((act.n || 1) > 1 ? 's' : '') + ' of shoes';
+    if (act.k === 'prize') return 'Restock prizes';
+    if (act.k === 'repair') { const o = s.objects.find(q => q.id === act.id); if (!o) return ''; const d = DEFS[o.type]; const same = s.objects.filter(q => q.type === o.type); return 'Repair ' + d.name + (same.length > 1 ? ' ' + (same.indexOf(o) + 1) : ''); }
+    return '';
+  }
+  function remember(s, act) {
+    if (!act || !REPEATABLE[act.k]) return;
+    const u = ui(s), key = act.k + ':' + (act.key || act.id || '');
+    u.recent = (u.recent || []).filter(x => x.key !== key);
+    u.recent.unshift({ key, act: Object.assign({}, act) });
+    u.recent = u.recent.slice(0, 3);
+  }
+  // recent(s): [{ i, label, where, ok }] for the chips; ok=false greys the chip out (nothing to fix, or it costs too much)
+  function recent(s) {
+    const u = ui(s);
+    return (u.recent || []).map((x, i) => {
+      const label = againLabel(s, x.act); if (!label) return null;
+      let ok = true;
+      if (x.act.k === 'repair') { const o = s.objects.find(q => q.id === x.act.id); ok = !!o && (o.broken || o.cond <= 95) && s.cash >= 75; }
+      else if (x.act.k === 'ball' || x.act.k === 'buy') ok = s.cash >= 100;
+      return { i, label, where: whereOf(x.act), ok };
+    }).filter(Boolean);
+  }
+  function again(s, i) {
+    const x = (ui(s).recent || [])[i]; if (!x) return { ok: false, msg: 'Nothing to repeat.' };
+    const r = perform(s, x.act); if (r.ok) remember(s, x.act); return r;
   }
 
   // ------------------------------------------------------------------ PROGRESSIVE DISCLOSURE
@@ -484,7 +523,7 @@
   const mapChecklist = (item) => (item && item.checks) || [];
   const checklistText = (list) => list.map(c => (c.ok ? '✓ ' : '✗ ') + c.text).join('\n');
 
-  const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK,
+  const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK, remember, recent, again,
     DTABS, tabVisible, visibleTabs, markSeen, checkUnlocks, showContractsButton,
     ICON, SEVWORD, triage, snoozeAlert, dismissAlert, groupOf,
     guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, buildTip, compactBubble, pickBubbles, money,

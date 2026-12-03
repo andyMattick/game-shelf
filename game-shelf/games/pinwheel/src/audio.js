@@ -586,7 +586,11 @@
   }
   if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
     const kick = () => { if (!F.unlocked || (F.ctx && F.ctx.state === 'suspended')) unlock(); };
-    ['pointerdown', 'mousedown', 'keydown', 'touchstart'].forEach(n => document.addEventListener(n, kick, { capture: true, passive: true }));
+    // iPhone and iPad Safari only let audio start on touchend or click, not touchstart or pointerdown: without these, a
+    // reload that resumes straight into the game (no title-screen button pressed) stayed silent (Andy, Dec 2026).
+    ['pointerdown', 'mousedown', 'keydown', 'touchstart', 'touchend', 'pointerup', 'click'].forEach(n => document.addEventListener(n, kick, { capture: true, passive: true }));
+    // also try again when the page comes back from the browser's back/forward cache
+    if (typeof root.addEventListener === 'function') root.addEventListener('pageshow', () => { if (F.unlocked && F.ctx && F.ctx.state === 'suspended') unlock(); });
     document.addEventListener('visibilitychange', onVisibility);
   }
 

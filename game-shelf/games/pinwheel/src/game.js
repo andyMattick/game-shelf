@@ -115,7 +115,7 @@
   // ------------------------------------------------------------------ menus
   function howToPlay() {
     openModal(`<h2>How to Play</h2><ul class="left">
-      <li><b>Build:</b> pick an item on the left, then click the floor. Right-click or Esc cancels.</li>
+      <li><b>Build:</b> pick an item on the left, put it on the floor and drag it where you want it, then press <b>✓ Buy</b>. Nothing is bought until you confirm. Esc or ✕ cancels.</li>
       <li><b>Guests</b> arrive, pay to play, and get hungry and need the restroom. Keep them happy to raise your <b>rating</b>.</li>
       <li><b>Wear and tear:</b> attractions break down. Hire a <b>Handyman</b> or repair them yourself. Litter needs a <b>Janitor</b>.</li>
       <li><b>Goals:</b> earn up to 5 stars. Stars unlock new attractions, food, shops and staff. Buying a second or third of anything costs more, and land costs cash.</li>
@@ -147,6 +147,7 @@
       <section class="set-sec" data-sec="game"><h4>Gameplay</h4>
       <div class="row"><label for="s-th">Show guest thoughts</label><input id="s-th" type="checkbox" ${settings.thoughts ? 'checked' : ''}></div>
       <div class="row"><label for="s-cbub" title="Thought bubbles become a single emoji instead of a sentence">Compact thought bubbles (icons only)</label><input id="s-cbub" type="checkbox" ${settings.compactBubbles ? 'checked' : ''}></div>
+      <div class="row"><label for="s-conf" title="Buttons that spend or sell (repair, buy, hire, fire, sell, land) need a second tap within 3 seconds">Tap twice to spend money</label><input id="s-conf" type="checkbox" ${settings.confirmSpend !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv" title="Coach Spare suggests the single most useful next step, with a button to do it">Show Coach Spare tips</label><input id="s-adv" type="checkbox" ${settings.advisor !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv2" title="Show every Data tab and every goal from the start, instead of revealing them as they become relevant">Advanced view (show every screen from the start)</label><input id="s-adv2" type="checkbox" ${settings.advancedView ? 'checked' : ''}></div>
       <div class="row"><label for="s-edge">Scroll the view when the mouse touches the screen edge</label><input id="s-edge" type="checkbox" data-ui-setting="edgePan" data-kind="bool"></div>
@@ -166,6 +167,7 @@
       c.querySelector('#s-vol').onchange = () => sfx('ui');
       c.querySelector('#s-th').onchange = (e) => { settings.thoughts = e.target.checked; Platform.saveSettings(settings); };
       c.querySelector('#s-cbub').onchange = (e) => { settings.compactBubbles = e.target.checked; Platform.saveSettings(settings); };
+      { const cf = c.querySelector('#s-conf'); if (cf) cf.onchange = (e) => { settings.confirmSpend = e.target.checked; Platform.saveSettings(settings); }; }
       c.querySelector('#s-adv').onchange = (e) => { settings.advisor = e.target.checked; Platform.saveSettings(settings); advSig = ''; if (sim && curTri) renderAdvisor(); };
       c.querySelector('#s-adv2').onchange = (e) => { settings.advancedView = e.target.checked; Platform.saveSettings(settings); goalSig = ''; advSig = ''; if (sim) { refreshAlerts(true); refreshGoals(); } };
       c.querySelector('#s-fs').onchange = (e) => { settings.fullscreen = e.target.checked; Platform.setFullscreen(settings.fullscreen); Platform.saveSettings(settings); };
@@ -477,7 +479,7 @@
       c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
       c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
       c.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { Sim.setMenu(sim, b.dataset.menu, !sim.menu[b.dataset.menu]); Clarity.noteRestock(sim); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
       c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
       c.querySelectorAll('[data-atog]').forEach(b => b.onclick = () => { const k = b.dataset.atog; Sim.setAuto(sim, k, { on: !sim.auto[k].on }); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-astep]').forEach(b => b.onclick = () => { const [k, f, d] = b.dataset.astep.split(':'); const big = f === 'below' || k === 'prizes'; const v = sim.auto[k][f] + (+d) * (big ? 5 : 1); Sim.setAuto(sim, k, { [f]: Math.max(f === 'below' ? 10 : 0, Math.min(f === 'below' ? 90 : k === 'prizes' ? 30 : 8, v)) }); sfx('ui'); redraw(); });
@@ -915,7 +917,7 @@
       el.innerHTML = h; el._h = e.id + '|' + h;
       { const mo = el.querySelector('#i-more'); if (mo) mo.ontoggle = () => { inspMore = !!mo.open; }; }
       const pr = $('i-price'); if (pr) pr.oninput = () => { Sim.setPrice(sim, e.id, +pr.value); $('i-pv').textContent = money(e.price); };
-      const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); };
+      const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) { Clarity.remember(sim, { k: 'repair', id: e.id }); advSig = ''; renderAdvisor(); } };
       const ip = $('i-prizes'); if (ip) ip.onclick = () => { sfx('ui'); dataModal('prizes'); };
       $('i-move').onclick = () => startMove(e.id);
       $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
@@ -948,9 +950,9 @@
     if (speed === 0 && !modalOpen) return 'Paused. Press Space or the play button and guests will start arriving.';
     const topBad = curTri ? curTri.allRows.find(a => a.level === 'bad') : null;
     if (topBad && !moving && !tool && (settings.advisor === false || tutActive)) return '\u26A0 ' + topBad.text + '  (press D)';
-    if (moving) return 'Click where the ' + DEFS[activeType()].name + ' should go. Right-click or Esc cancels.' + (ghostOk.ok ? '' : '  (' + ghostOk.reason + ')');
-    if (tool) return 'Click the floor to place ' + DEFS[tool].name + '. Right-click or Esc to cancel.' + (ghostOk.ok ? '' : '  (' + ghostOk.reason + ')');
-    if (!sim.objects.some(o => DEFS[o.type].kind === 'attraction')) return 'Welcome! Pick a Bowling Lane on the left and click the floor to build it. Guests only come once you have something to play.';
+    if (moving) return 'Drag the ' + DEFS[activeType()].name + ' where it should go, then press ✓ Move here. Esc cancels.' + (ghostOk.ok ? '' : '  (' + ghostOk.reason + ')');
+    if (tool) return 'Drag the ' + DEFS[tool].name + ' where it should go, then press ✓ Buy. Esc cancels.' + (ghostOk.ok ? '' : '  (' + ghostOk.reason + ')');
+    if (!sim.objects.some(o => DEFS[o.type].kind === 'attraction')) return 'Welcome! Pick a Bowling Lane on the left, drag it into place and press ✓ Buy. Guests only come once you have something to play.';
     if (sim.objects.some(o => o.broken) && !sim.staff.some(s => s.type === 'handyman')) return 'Something broke! Hire a Handyman (Staff tab) or click it and repair it yourself.';
     const hungry = sim.guests.filter(g => g.hunger < 28).length, needy = sim.guests.filter(g => g.bladder < 22).length;
     if (hungry > 2 && !sim.objects.some(o => o.type === 'snack')) return 'Guests are hungry. Build a Snack Bar (Amenities tab).';
@@ -966,7 +968,7 @@
 
   // ------------------------------------------------------------------ tutorial: Coach Spare
   const TUT = [
-    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, then click the floor. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
+    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
     { t: 'Watch the first game', x: 'Press play (or Space) and wait for a guest to bowl. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
     { t: 'Feed the people', x: 'Guests get hungry. Build a Snack Bar from the Amenities tab. Pretzels: the great equalizer.', done: S => Sim.count(S, 'snack') > 0, el: () => tool === 'snack' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="snack"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
     { t: 'Build a restroom', x: 'Everyone, eventually, needs one. Amenities tab. Do not skip this. I learned the hard way. Twice.', done: S => Sim.count(S, 'restroom') > 0, el: () => tool === 'restroom' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="restroom"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
@@ -1020,7 +1022,7 @@
 #advisor .adv-card.urgent{border-color:var(--bad)}
 #advisor .adv-h{display:flex;align-items:center;gap:6px;margin-bottom:3px}#advisor .adv-h .pill{font-size:10px;font-weight:800;padding:0 7px;border-radius:9px;background:var(--accent);color:#231a00;text-transform:uppercase;letter-spacing:.5px}
 #advisor .adv-card.urgent .pill{background:var(--bad);color:#fff}#advisor .adv-h button{margin-left:auto;padding:0 7px;font-size:12px}
-#advisor .adv-t{font-weight:700;line-height:1.3;margin-bottom:4px}#advisor .adv-why{color:var(--muted);font-size:12px;line-height:1.35;margin-bottom:4px}
+#spendask{position:fixed;z-index:200;width:250px;text-align:center;background:#ffd23f;color:#2a1a00;font-weight:800;font-size:13px;border-radius:12px;padding:7px 10px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}#spendask.hidden{display:none}#placebar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;background:rgba(32,20,48,.94);color:#fff;border-radius:16px;padding:8px 10px 8px 14px;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:calc(100% - 20px)}#placebar.hidden{display:none}#placebar .pb-t{display:flex;flex-direction:column;min-width:0;margin-right:4px}#placebar .pb-t small{opacity:.8;font-size:12px;line-height:1.25}#placebar button{min-height:40px;padding:6px 14px;border-radius:12px;font-weight:800;white-space:nowrap}#placebar button.go{background:#3ddc97;color:#08321f}#placebar button.go:disabled{background:#6b6478;color:#cfc8d8;opacity:1}@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#placebar{bottom:84px}}#advisor .adv-again{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0;pointer-events:auto}#advisor .adv-again small{color:var(--muted);font-weight:700}#advisor .adv-again button{font-size:12px;padding:3px 9px;border-radius:99px}#advisor .adv-again button:disabled{opacity:.45}#advisor .adv-t{font-weight:700;line-height:1.3;margin-bottom:4px}#advisor .adv-why{color:var(--muted);font-size:12px;line-height:1.35;margin-bottom:4px}
 #advisor .adv-b{display:flex;flex-wrap:wrap;gap:4px}#advisor .adv-b button{padding:3px 9px;font-size:12px}#advisor .adv-b button.go{background:var(--accent);color:#231a00;border-color:var(--accent);font-weight:800}
 #advisor .adv-chip{align-self:flex-start;background:#14102af2;border:2px solid var(--line);border-radius:16px;padding:3px 11px;font-size:12px;font-weight:700}
 #advisor .adv-chip.bad{border-color:var(--bad)}#advisor .adv-chip.warn{border-color:var(--accent)}
@@ -1039,7 +1041,7 @@ body.bigtext #advisor{zoom:1.18}`;
     focusPulse = { x, y, t: 0 };
   }
   function uiAct(a) { // actions the advisor cannot do for you (it can only point)
-    if (a.k === 'tool') { if (!Sim.isUnlocked(sim, a.type)) return; tab = DEFS[a.type].cat; tool = a.type; moving = null; sel = null; buildTabs(); updateGhost(); toast('Click the floor to place the ' + DEFS[a.type].name + '. Esc cancels.'); }
+    if (a.k === 'tool') { if (!Sim.isUnlocked(sim, a.type)) return; tab = DEFS[a.type].cat; tool = a.type; moving = null; sel = null; buildTabs(); updateGhost(); toast('Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
     else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); }
     else if (a.k === 'data') dataModal(a.tab);
   }
@@ -1071,7 +1073,8 @@ body.bigtext #advisor{zoom:1.18}`;
     const showCard = settings.advisor !== false && !tutActive && !modalOpen; // Coach Spare is busy teaching during the tutorial
     el.classList.toggle('hidden', !!tutActive && !tr.total);
     const adv = showCard ? Clarity.best(sim) : null, min = !!settings.advisorMin;
-    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, advWhy, min, advFire, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive]);
+    const rec = showCard ? Clarity.recent(sim) : [];
+    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive]);
     if (sig === advSig) return; advSig = sig;
     let h = '';
     if (adv && adv.id !== 'all-good') {
@@ -1079,6 +1082,7 @@ body.bigtext #advisor{zoom:1.18}`;
       if (min) h += `<button class="adv-mini" data-adv="min" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} Coach Spare: ${adv.title}</button>`;
       else h += `<div class="adv-card ${urgent ? 'urgent' : ''}" role="status" aria-label="Coach Spare's advice"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${urgent ? '⚠ Urgent' : adv.pri >= 50 ? 'Soon' : 'Tip'}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} ${adv.title}</div>${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="later" title="Ask again in a minute">Later</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
     }
+    if (rec.length && !min) h += '<div class="adv-again"><small>Again:</small>' + rec.map(r => `<button data-again="${r.i}" ${r.ok ? '' : 'disabled'} title="Also in ${r.where}">↻ ${r.label}</button>`).join('') + '</div>';
     if (tr.total) h += `<button class="adv-chip ${tr.onFire ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${tr.onFire ? '⛔ ' + tr.onFire + ' on fire' : ''}${tr.onFire && tr.headsUp ? ' · ' : ''}${tr.headsUp ? '⚠ ' + tr.headsUp + ' heads-up' : ''} ${advFire ? '▴' : '▾'}</button>`;
     if (tr.total && advFire) h += '<div class="adv-list">' + tr.rows.map(alertRowHTML).join('') + (tr.hiddenRows ? `<div class="muted"><small>+${tr.hiddenRows} more problem group${tr.hiddenRows > 1 ? 's' : ''} in Data &gt; Summary</small></div>` : '') + '</div>';
     el.innerHTML = h;
@@ -1090,6 +1094,7 @@ body.bigtext #advisor{zoom:1.18}`;
       else if (a === 'later') { Clarity.snooze(sim, Clarity.best(sim).id, 60); advSig = ''; refreshAlerts(true); }
       else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); toast('Tip hidden for two days. Turn tips back on in Settings.'); }
     });
+    el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const r = Clarity.again(sim, +b.dataset.again); sfx(r.ok ? 'build' : 'bad'); toast(r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); });
     el.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { sfx('ui'); const [fx, fy] = b.dataset.focus.split(',').map(Number); focusTile(fx, fy); });
     el.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { sfx('ui'); Clarity.snoozeAlert(sim, b.dataset.asnooze); advSig = ''; refreshAlerts(true); });
     el.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { sfx('ui'); dataModal(b.dataset.dtab); });
@@ -1143,6 +1148,34 @@ body.bigtext #advisor{zoom:1.18}`;
     for (let i = 0; i < 24; i++) bits.push({ x: cam.x + (0.2 + Math.random() * 0.6) * canvas.width / cam.z, y: cam.y + 60 / cam.z, vx: (Math.random() - .5) * 160, vy: -Math.random() * 120, t: 0, c: `hsl(${Math.random() * 360},90%,60%)` });
   }
 
+  // ------------------------------------------------------------------ tap twice to spend
+  // Andy (Dec 2026): "confirm if I am hitting/buying anything. Too much of I click and it happens." The first tap on a
+  // button that spends or sells only asks; a second tap on the same button within 3 seconds does it. Panels redraw
+  // several times a second, so the question lives in its own bubble and the button is matched by its id or data key.
+  const SPEND_SEL = '#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
+  let spendAsk = null, spendBubble = null;
+  function spendKey(b) {
+    if (b.id) return '#' + b.id;
+    const a = Array.from(b.attributes || []).filter(x => /^data-/.test(x.name)).map(x => x.name + '=' + x.value).join('&');
+    return a + (b.matches && b.matches('[data-adv="do"],[data-advdo]') ? '|' + b.textContent : '');
+  }
+  const spends = (b) => { if (!b.matches || !b.matches(SPEND_SEL)) return false; if (b.matches('[data-adv="do"],[data-advdo]')) return /\$|Hire|Buy|Repair/.test(b.textContent); return true; };
+  function askSpend(b) {
+    if (!spendBubble) { spendBubble = document.createElement('div'); spendBubble.id = 'spendask'; spendBubble.setAttribute('role', 'status'); document.body.appendChild(spendBubble); }
+    const r = b.getBoundingClientRect(), what = b.textContent.replace(/\s+/g, ' ').trim();
+    spendBubble.textContent = 'Tap again to confirm: ' + what;
+    spendBubble.style.left = Math.max(8, Math.min(window.innerWidth - 260, r.left + r.width / 2 - 125)) + 'px';
+    spendBubble.style.top = Math.max(8, r.top - 44) + 'px';
+    spendBubble.classList.remove('hidden'); clearTimeout(askSpend.t); askSpend.t = setTimeout(() => { spendAsk = null; spendBubble.classList.add('hidden'); }, 3000);
+  }
+  if (document.addEventListener) document.addEventListener('click', (e) => {
+    if (settings.confirmSpend === false || mode !== 'play') return;
+    const b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled || !spends(b)) return;
+    const k = spendKey(b), now = performance.now();
+    if (spendAsk && spendAsk.k === k && now < spendAsk.until) { spendAsk = null; if (spendBubble) spendBubble.classList.add('hidden'); return; } // second tap: let it through
+    spendAsk = { k, until: now + 3000 }; e.preventDefault(); e.stopImmediatePropagation(); sfx('ui'); askSpend(b);
+  }, true);
+
   // ------------------------------------------------------------------ input
   function setMouse(ev) {
     const r = canvas.getBoundingClientRect();
@@ -1152,10 +1185,58 @@ body.bigtext #advisor{zoom:1.18}`;
     if (tx !== mouse.tx || ty !== mouse.ty) { mouse.tx = tx; mouse.ty = ty; updateGhost(); }
   }
   function activeType() { if (moving && sim) { const o = sim.objects.find(q => q.id === moving); if (o) return o.type; moving = null; } return tool; }
-  function ghostPos() { const d = DEFS[activeType()]; return { x: mouse.tx - Math.floor(d.w / 2), y: mouse.ty - Math.floor(d.h / 2) }; }
+  // Place-then-confirm (Andy, Dec 2026: "drag an item when I buy it and confirm... too much of I click and it happens").
+  // Picking something to build (or Move) shows a ghost; pressing or touching the floor puts it there and dragging moves
+  // it; nothing is bought or moved until ✓ in the bar (or Enter). Shift-click still places at once on a desktop.
+  let pend = null, pendKey = '', pendDrag = false;
+  const curKey = () => (moving ? 'm' + moving : tool ? 't' + tool : '');
+  function mouseGhost() { const d = DEFS[activeType()]; return { x: mouse.tx - Math.floor(d.w / 2), y: mouse.ty - Math.floor(d.h / 2) }; }
+  function ghostPos() { if (pendKey !== curKey()) { pend = null; pendKey = curKey(); } return pend ? { x: pend.x, y: pend.y } : mouseGhost(); }
+  function setPend() { if (!activeType()) return; pendKey = curKey(); pend = mouseGhost(); updateGhost(); }
+  function pendAtCentre() { // touch screens have no hover, so the ghost starts in the middle of the view
+    if (!activeType() || pend) return; const d = DEFS[activeType()];
+    const cx = Math.floor((cam.x + canvas.width / cam.z / 2) / T), cy = Math.floor((cam.y + canvas.height / cam.z / 2) / T);
+    pendKey = curKey(); pend = { x: Math.max(0, Math.min(W - d.w, cx - Math.floor(d.w / 2))), y: Math.max(0, Math.min(H - d.h, cy - Math.floor(d.h / 2))) }; updateGhost();
+  }
+  function confirmPlace(keepTool) {
+    if (!sim || !activeType()) return false; const p = ghostPos();
+    if (moving) { const r = Sim.move(sim, moving, p.x, p.y); if (r.ok) { moving = null; pend = null; sfx('build'); refreshAll(true); return true; } sfx('bad'); toast(r.reason); return false; }
+    const placed = tool, r = Sim.place(sim, tool, p.x, p.y);
+    if (!r.ok) { sfx('bad'); toast(r.reason); return false; }
+    sfx('build'); pend = null;
+    // attractions and amenities drop the tool after one (a first-timer built three lanes by clicking on); decor keeps it for rows. Shift keeps any tool.
+    if (!keepTool && DEFS[placed].cat !== 'decor') { tool = null; refreshItems(); if (DEFS[placed].kind !== 'decor') toast(DEFS[placed].name + ' built. Click it to see its numbers, or pick the next thing.'); }
+    refreshAll(true); updateGhost(); return true;
+  }
+  function cancelPlace() { moving = null; tool = null; pend = null; refreshItems(); }
+  let placeBar = null, placeSig = '';
+  function renderPlaceBar() {
+    if (!placeBar) {
+      const st = $('stage'); if (!document.createElement || !st || !st.appendChild) return;
+      const el = document.createElement('div'); if (!el || !el.classList) return; el.id = 'placebar';
+      if (el.setAttribute) { el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Confirm placement'); }
+      el.onclick = (e) => { const b = e && e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled) return; if (b.dataset.pb === 'ok') confirmPlace(false); else { sfx('ui'); cancelPlace(); } };
+      st.appendChild(el); placeBar = el;
+    }
+    const t = mode === 'play' && !modalOpen ? activeType() : null;
+    if (!t) { if (placeSig !== 'off') { placeSig = 'off'; placeBar.classList.add('hidden'); } return; }
+    const d = DEFS[t], have = !!pend, cost = moving ? 0 : Sim.costOf(sim, t), poor = !moving && sim.cash < cost;
+    const sig = [t, moving, have, ghostOk.ok, ghostOk.reason, cost, poor].join('|'); if (sig === placeSig) return; placeSig = sig;
+    const msg = !have ? (canHover ? 'Click the floor where it should go. You can drag it, then confirm.' : 'Drag it where it should go, then confirm.') : poor ? 'Not enough cash (' + money(cost) + ').' : ghostOk.ok ? 'Drag to adjust, or confirm.' : (ghostOk.reason || "It doesn't fit here.");
+    const okTxt = moving ? '✓ Move here' : '✓ Buy ' + money(cost);
+    placeBar.innerHTML = `<div class="pb-t"><b>${moving ? 'Move: ' : ''}${d.name}</b><small>${msg}</small></div><button data-pb="ok" class="go" ${have && ghostOk.ok && !poor ? '' : 'disabled'}>${okTxt}</button><button data-pb="no">✕ Cancel</button>`;
+    placeBar.classList.remove('hidden');
+  }
   function updateGhost() { if (activeType() && sim) { const p = ghostPos(); ghostOk = moving ? Sim.canMove(sim, moving, p.x, p.y) : Sim.canPlace(sim, tool, p.x, p.y); } }
 
   canvas.addEventListener('mousemove', setMouse);
+  canvas.addEventListener('mousemove', (e) => { if (pendDrag && (e.buttons & 1) && activeType()) setPend(); });
+  window.addEventListener('mouseup', () => { pendDrag = false; });
+  // touch: one finger drags the ghost while something is being placed (ui.js stops panning then)
+  const touchAt = (t) => ({ clientX: t.clientX, clientY: t.clientY });
+  canvas.addEventListener('touchstart', (e) => { if (mode !== 'play' || modalOpen || !activeType() || !e.touches || e.touches.length !== 1) return; setMouse(touchAt(e.touches[0])); setPend(); pendDrag = true; }, { passive: true });
+  canvas.addEventListener('touchmove', (e) => { if (!pendDrag || !activeType() || !e.touches || e.touches.length !== 1) return; setMouse(touchAt(e.touches[0])); setPend(); if (e.cancelable) e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('touchend', () => { pendDrag = false; }, { passive: true });
   // hover card: what is under the mouse, and for guests and staff what they will do next (intents, from clarity.js)
   let hoverEl = null, hoverHit = null;
   function hitAt(px, py) {
@@ -1195,16 +1276,10 @@ body.bigtext #advisor{zoom:1.18}`;
   canvas.addEventListener('mousedown', (e) => {
     if (mode !== 'play' || modalOpen || e.button !== 0) return;
     audio(); setMouse(e);
-    if (moving) {
-      const p = ghostPos(); const r = Sim.move(sim, moving, p.x, p.y);
-      if (r.ok) { moving = null; refreshAll(true); } else { sfx('bad'); toast(r.reason); }
-      return;
-    }
-    if (tool) {
-      const p = ghostPos(), placed = tool; const r = Sim.place(sim, tool, p.x, p.y);
-      // attractions and amenities drop the tool after one (a first-timer built three lanes, and eight ball returns, by clicking on); decor (benches, plants, bins) keeps it for rows. Shift keeps any tool.
-      if (r.ok) { if (!e.shiftKey && DEFS[placed].cat !== 'decor') { tool = null; refreshItems(); if (DEFS[placed].kind !== 'decor') toast(DEFS[placed].name + ' built. Click it to see its numbers, or pick the next thing.'); } refreshAll(true); updateGhost(); } else { sfx('bad'); toast(r.reason); }
-      return;
+    if (moving || tool) {
+      setPend();
+      if (e.shiftKey) { confirmPlace(true); return; } // desktop shortcut: Shift-click places at once (and keeps the tool)
+      pendDrag = true; sfx('ui'); return;
     }
     { const R = lbRect(sim); if (mouse.px >= R.x && mouse.px <= R.x + R.w && mouse.py >= R.y && mouse.py <= R.y + R.h) { sfx('ui'); scoreboardModal(); return; } }
     // selection: guests, staff, then objects
@@ -1231,10 +1306,11 @@ body.bigtext #advisor{zoom:1.18}`;
     if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
     if (e.key === 'Escape') {
       if (modalOpen) { return; }
-      if (mode === 'play') { if (moving) { moving = null; } else if (tool) { tool = null; refreshItems(); } else if (sel) { sel = null; } else pauseMenu(); }
+      if (mode === 'play') { if (moving || tool) { cancelPlace(); } else if (sel) { sel = null; } else pauseMenu(); }
       return;
     }
     if (mode !== 'play' || modalOpen) return;
+    if (e.key === 'Enter' && activeType()) { if (e.preventDefault) e.preventDefault(); confirmPlace(false); return; }
     if (keyIs(e, 'pause')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
     else if (keyIs(e, 'speed1')) setSpeed(1); else if (keyIs(e, 'speed2')) setSpeed(2); else if (keyIs(e, 'speed3')) setSpeed(4);
     else if (keyIs(e, 'sell') && sel && sel.kind === 'obj') { Sim.sell(sim, sel.id); sel = null; sfx('build'); }
@@ -1431,7 +1507,8 @@ body.bigtext #advisor{zoom:1.18}`;
     if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, W * T, H * T); label('POWER OUTAGE', W * T / 2, 60, '#ffd23f', 22); }
     if (!withUI) { ctx.restore(); return; }
     // ghost
-    if (activeType() && mouse.inside) {
+    if (activeType() && !canHover) pendAtCentre();
+    if (activeType() && (mouse.inside || pend)) {
       const d = DEFS[activeType()], p = ghostPos();
       ctx.fillStyle = ghostOk.ok ? (settings.colorblind ? 'rgba(76,201,240,.45)' : 'rgba(61,220,151,.45)') : (settings.colorblind ? 'rgba(255,159,28,.5)' : 'rgba(255,93,115,.5)'); ctx.fillRect(p.x * T, p.y * T, d.w * T, d.h * T);
       ctx.strokeStyle = ghostOk.ok ? pal().good : pal().bad; if (!ghostOk.ok && settings.colorblind) ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.strokeRect(p.x * T, p.y * T, d.w * T, d.h * T); ctx.setLineDash([]);
@@ -1444,6 +1521,7 @@ body.bigtext #advisor{zoom:1.18}`;
       }
     }
     // floaters + confetti
+    renderPlaceBar();
     for (const f of floaters) { f.t += dt; f.y -= 22 * dt; ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2); label(f.text, f.x, f.y, f.c, 13); ctx.globalAlpha = 1; }
     floaters = floaters.filter(f => f.t < 1.2);
     for (const b of bits) { b.t += dt; b.vy += 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; Clay.bit(ctx, b.x, b.y, b.c, b.t); }
@@ -1491,5 +1569,5 @@ body.bigtext #advisor{zoom:1.18}`;
     // UI lane (ui.js) hooks
     resizeView, clampCam, get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
     setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); toast('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
-    cancelTool() { moving = null; tool = null; refreshItems(); }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
+    cancelTool() { cancelPlace(); }, confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
 })();
