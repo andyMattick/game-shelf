@@ -18,6 +18,22 @@
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = k < 0 ? 0 : 255, t = Math.abs(k); r = Math.round(r + (f - r) * t); g = Math.round(g + (f - g) * t); b = Math.round(b + (f - b) * t); return `rgb(${r},${g},${b})`; }
 
+  // ---------- plane pictures (arcade-kit/ART.md): plane-<squadron> art, when it has a file, replaces the drawn plane ----------
+  const ART_BOX = 64; // the drawn plane spans about 64 units: the picture is fitted into that square, nose to +x
+  function planeArt(color) {
+    const A = root.Art; if (!A) return null;
+    const q = SA.SQUADRONS.find(s => s.color === color);
+    return q ? A.img('plane-' + q.name.toLowerCase()) : null;
+  }
+  function fitArt(c, im) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, f = ART_BOX / Math.max(iw, ih), w = iw * f, h = ih * f; c.drawImage(im, -w / 2, -h / 2, w, h); }
+  const silhouettes = new WeakMap();
+  function silhouette(im) { // the picture's outline in the shadow colour, made once
+    let s = silhouettes.get(im); if (s) return s;
+    s = document.createElement('canvas'); s.width = im.naturalWidth; s.height = im.naturalHeight;
+    const g = s.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(25,30,15)'; g.fillRect(0, 0, s.width, s.height);
+    silhouettes.set(im, s); return s;
+  }
+
   // ---------- the biplane, drawn nose to +x, centred on the wings ----------
   function drawPlane(c, color, o) {
     o = o || {};
@@ -25,6 +41,8 @@
     c.save(); c.scale(k, k);
     const sy = Math.cos(roll); // a barrel roll squashes the wings
     c.scale(1, Math.max(0.12, Math.abs(sy)));
+    const im = planeArt(color);
+    if (im) { fitArt(c, im); c.restore(); return; }
     const dark = shade(color, -0.35), light = shade(color, 0.25);
     // lower wing (peeks out behind the top one)
     c.fillStyle = shade(color, -0.2); rr(c, -7, -27, 14, 54, 5); c.fill();
@@ -47,8 +65,10 @@
     else { c.strokeStyle = '#4a3420'; c.lineWidth = 3; c.beginPath(); c.moveTo(25, -10); c.lineTo(25, 10); c.stroke(); }
     c.restore();
   }
-  function drawShadow(c, o) {
+  function drawShadow(c, o, color) {
     c.save(); c.scale(o.scale || 1, (o.scale || 1) * Math.max(0.15, Math.abs(Math.cos(o.roll || 0))));
+    const im = color && planeArt(color);
+    if (im) { c.globalAlpha *= 0.28; fitArt(c, silhouette(im)); c.restore(); return; }
     c.fillStyle = 'rgba(25,30,15,.28)';
     rr(c, -4, -31, 17, 62, 6); c.fill(); c.beginPath(); c.moveTo(22, -5); c.lineTo(-28, -3); c.lineTo(-28, 3); c.lineTo(22, 5); c.fill(); rr(c, -30, -11, 9, 22, 3); c.fill();
     c.restore();
@@ -378,7 +398,7 @@
       // parked planes, then shadows of flying ones, then the planes themselves (higher ones last)
       const live = st.planes.map(p => ({ p, s: shown[p.id] })).filter(o => o.s && o.s.alpha > 0.01);
       for (const o of live) if (o.s.alt < 0.05) planeAt(o);
-      for (const o of live) if (o.s.alt >= 0.05) { ctx.save(); ctx.translate(o.s.x + 6 + 14 * o.s.alt, o.s.y + 8 + 16 * o.s.alt); ctx.rotate(o.s.ang); ctx.globalAlpha = 0.9 * o.s.alpha; drawShadow(ctx, o.s); ctx.restore(); }
+      for (const o of live) if (o.s.alt >= 0.05) { ctx.save(); ctx.translate(o.s.x + 6 + 14 * o.s.alt, o.s.y + 8 + 16 * o.s.alt); ctx.rotate(o.s.ang); ctx.globalAlpha = 0.9 * o.s.alpha; drawShadow(ctx, o.s, SA.SQUADRONS[o.p.sq].color); ctx.restore(); }
       drawParts(['dust', 'smoke']);
       live.filter(o => o.s.alt >= 0.05).sort((a, b) => a.s.alt - b.s.alt).forEach(planeAt);
       drawRings(); drawTracers(); drawParts(['flak', 'fire', 'spark']);
@@ -629,7 +649,7 @@
   // a little plane picture for the HUD (data URL)
   const iconCache = {};
   function planeIcon(color, px, rot) {
-    const k = color + px + (rot || 0); if (iconCache[k]) return iconCache[k];
+    const k = color + px + (rot || 0) + (planeArt(color) ? 'art' : ''); if (iconCache[k]) return iconCache[k];
     const cv = document.createElement('canvas'); cv.width = cv.height = px; const c = cv.getContext('2d');
     c.translate(px / 2, px / 2); c.rotate(rot == null ? -Math.PI / 2 : rot); c.scale(px / 72, px / 72); drawPlane(c, color, {});
     return (iconCache[k] = cv.toDataURL());
