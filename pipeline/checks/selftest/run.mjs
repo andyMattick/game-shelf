@@ -41,6 +41,10 @@ const CASES = [
   { name: 'the config comment naming sb_secret is fine', edits: [], expect: { kit: 'PASS' } },
   { name: 'no whoMoves hook', edits: [sub('ui.js', 'GameSave.whoMoves = doc => [];', '')], expect: { kit: ['FAIL', 'whoMoves'] } },
   { name: 'save.js missing', edits: [del('save.js')], expect: { kit: ['FAIL', 'save.js missing'] } },
+  { name: 'art opted in with an empty manifest passes', edits: [put('art.js', '/* art */\n'), put('art/manifest.json', '{}\n'), sub('index.html', '<script src="save.js"></script>', '<script src="save.js"></script><script src="art.js"></script>')], expect: { kit: 'PASS' } },
+  { name: 'art.js copied in but not loaded', edits: [put('art.js', '/* art */\n'), put('art/manifest.json', '{}\n')], expect: { kit: ['FAIL', 'art.js is in the folder but not loaded'] } },
+  { name: 'art manifest lists a picture whose file is missing', edits: [put('art.js', '/* art */\n'), put('art/manifest.json', '{"plane-a": "plane-a.png"}\n'), sub('index.html', '<script src="save.js"></script>', '<script src="save.js"></script><script src="art.js"></script>')], expect: { kit: ['FAIL', 'files are missing: plane-a'] } },
+  { name: 'art.js loaded with no manifest: WARN', edits: [put('art.js', '/* art */\n'), sub('index.html', '<script src="save.js"></script>', '<script src="save.js"></script><script src="art.js"></script>')], expect: { kit: ['WARN', 'no art/manifest.json'] } },
   { name: 'save.js not loaded', edits: [sub('index.html', '<script src="save.js"></script>', '')], expect: { kit: ['FAIL', 'not loaded'] } },
   // ---- c. explain (warning only, never a fail) ----
   { name: 'no tour, advice, cards, intents or checklist: WARN not FAIL', edits: [put('ui.js', "GameSave.whoMoves = doc => [];\nSaves.mountContinue(document.body, {});\nSaves.pauseSheet({});\nconst settings = { 'Fast bots': false }; const skip = 'Skip';\n"), del('tests/explain.js')], expect: { explain: ['WARN', 'no guided first-game tour'], kit: 'PASS' } },
@@ -73,7 +77,7 @@ for (const c of CASES) {
   for (const e of c.edits) {
     const p = path.join(dir, e.file);
     if (e.del) fs.rmSync(p);
-    else if (e.text != null) fs.writeFileSync(p, e.text);
+    else if (e.text != null) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, e.text); }
     else { const t = fs.readFileSync(p, 'utf8'); if (!t.includes(e.from)) throw new Error(`case "${c.name}": "${e.from}" not in ${e.file}`); fs.writeFileSync(p, t.replace(e.from, () => e.to)); } // literal: a "$" in the new text stays a "$"
   }
   const r = runGame(dir, { quick: true });

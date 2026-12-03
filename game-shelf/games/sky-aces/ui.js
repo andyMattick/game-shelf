@@ -65,6 +65,8 @@
   $('#passAdd').onclick = () => { seats.push({ name: 'Pilot ' + (seats.length + 1), bot: false }); renderSeats(); };
   $('#startPass').onclick = () => { if (seats.every(s => s.bot)) return toast('At least one pilot needs to be a person.'); startLocal(seats.map((s, i) => ({ name: s.name.trim() || 'Pilot ' + (i + 1), bot: s.bot }))); };
   renderSeats();
+  // plane pictures (arcade-kit/ART.md): redraw the pictures already drawn in code when one arrives
+  if (window.Art) Art.changed(() => { renderSides(); renderSeats(); if (S.game && !$('#game').classList.contains('hidden')) refresh(); });
 
   $('#netLabel').innerHTML = adapter.petWorld ? 'Playing inside <b>Pet World</b>.' : adapter.kind === 'local' ? 'Online rooms need setup on this site. Until then, rooms only work between tabs in this browser.' : '';
   const sndLabel = () => ($('#soundToggle').textContent = Snd.on ? 'Sound on' : 'Sound off');
@@ -196,7 +198,7 @@
       for (const p of planes) {
         const a = t * p.sp + p.ph, R = Math.min(w, h) * p.r * 1.6, x = w / 2 + Math.cos(a) * R * 1.3, y = h * 0.55 + Math.sin(a) * R * 0.6;
         const head = a + (p.sp > 0 ? Math.PI / 2 : -Math.PI / 2);
-        c.save(); c.translate(x + 26, y + 38); c.rotate(head); c.globalAlpha = 0.55; RND.drawShadow(c, { scale: 1.1 }); c.restore();
+        c.save(); c.translate(x + 26, y + 38); c.rotate(head); c.globalAlpha = 0.55; RND.drawShadow(c, { scale: 1.1 }, p.col); c.restore();
         c.save(); c.translate(x, y); c.rotate(head); RND.drawPlane(c, p.col, { scale: 1.1, prop: t * 40 }); c.restore();
       }
       titleRAF = requestAnimationFrame(fr);

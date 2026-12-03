@@ -8,6 +8,7 @@
 //            plain JSON with no locale-formatted text, newGame(seed) is the same twice, a replay of the action log is
 //            exact, a mid-game JSON save continues exactly, the bots don't change the state or read the dice (FAIL gate)
 //   kit      save.js loaded, Continue card, pause sheet, GameSave.whoMoves, no secret key anywhere       (FAIL gate)
+//            and, for a game that carries art.js: loaded, art/manifest.json present and every listed file there
 //   explain  guided tour, How to play, 💡 advice line, hover intents, checklists for blocked actions    (WARN only)
 //   pacing   bots are watchable: a Fast bots setting, a Skip, a pacing test                              (WARN only)
 //   tests    tests/sim.js, a real bot no-peek test (games with hidden information), a smoke test, a save test (FAIL gate)
@@ -162,6 +163,24 @@ export function checkKit(dir) {
   // the shared save.js drifting from the kit is worth knowing, not a failure
   const kit = path.resolve(dir, '..', '..', 'arcade-kit', 'save.js');
   if (hasSave && fs.existsSync(kit) && read(dir, 'save.js') !== fs.readFileSync(kit, 'utf8')) add(WARN, 'save.js differs from arcade-kit/save.js (an older or edited copy)');
+  // pictures (arcade-kit/ART.md): only for a game that has opted in by carrying art.js
+  if (fs.existsSync(path.join(dir, 'art.js'))) {
+    if (!scripts.includes('art.js')) add(FAIL, 'art.js is in the folder but not loaded by index.html (ART.md)');
+    else if (scripts.indexOf('art.js') > Math.min(...['render.js', 'ui.js'].map(f => scripts.indexOf(f)).filter(i => i >= 0), Infinity)) add(WARN, 'art.js should load before the renderer and ui.js (ART.md)');
+    const mf = path.join(dir, 'art', 'manifest.json');
+    if (!fs.existsSync(mf)) add(WARN, 'art.js loaded but no art/manifest.json: a 404 on every load (ship {} when there are no pictures)');
+    else {
+      let m = null; try { m = JSON.parse(fs.readFileSync(mf, 'utf8')); } catch { /* reported below */ }
+      if (!m || typeof m !== 'object' || Array.isArray(m)) add(FAIL, 'art/manifest.json is not a JSON object like {"plane-falcons": "plane-falcons.png"}');
+      else {
+        const gone = Object.entries(m).filter(([, f]) => typeof f !== 'string' || !fs.existsSync(path.join(dir, 'art', f)));
+        if (gone.length) add(FAIL, `art/manifest.json lists pictures whose files are missing: ${gone.map(([k]) => k).join(', ')}`);
+        else add(PASS, `art.js loaded, art/manifest.json lists ${Object.keys(m).length} picture(s), every file present`);
+      }
+    }
+    const kitArt = path.resolve(dir, '..', '..', 'arcade-kit', 'art.js');
+    if (fs.existsSync(kitArt) && read(dir, 'art.js') !== fs.readFileSync(kitArt, 'utf8')) add(WARN, 'art.js differs from arcade-kit/art.js (an older or edited copy)');
+  }
   return { status: worst(rs), notes };
 }
 
