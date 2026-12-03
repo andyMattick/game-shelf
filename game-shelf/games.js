@@ -91,5 +91,10 @@ window.ARCADE_GAMES = [
     id: 'wanderdisc', prefix: 'wd', name: 'Wanderdisc', players: '1 player, or 2–4 on one device', time: 'about 20 to 30 minutes a tour', band: '#1f8fb0',
     blurb: 'A disc golf trip around the world: 39 holes from Kyoto to the Cliffs of Moher. Read the wind, skip a disc across a lagoon, thread a mando, and beat career rivals whose throws you can watch as ghosts. No online play: solo, or pass one device round.',
     added: '2026-12-02'
+  },
+  {
+    id: 'pinwheel', prefix: 'pw', name: 'Pinwheel Fun Center', players: '1 player', time: 'about 30 to 45 minutes a map (18-map campaign)', band: '#ff6a45',
+    blurb: 'Build a clay bowling alley into a family fun center: lanes with real scores, bumper cars, laser tag, a roller rink and an escape room. Keep guests fed and happy, hire the right crew, book parties and leagues, and win an 18-map campaign against MegaBowl.',
+    added: '2026-12-02'
   }
 ];

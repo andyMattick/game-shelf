@@ -1,0 +1,40 @@
+{
+  "name": "pinwheel-fun-center",
+  "productName": "Pinwheel Fun Center",
+  "version": "0.1.0",
+  "description": "Proof-of-concept fun center management game (bowling, bumper cars, laser tag). Steam-ready Electron wrapper; to be ported to Unity.",
+  "main": "main.js",
+  "author": "TODO: your name or studio",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:steam": "electron . --steam",
+    "test": "node tests/scoring.test.js && node tests/sim.test.js && node tests/campaign.test.js && node tests/clarity.test.js &&node tests/modes.test.js &&node tests/audio.test.js && node tests/ui.test.js && node tests/robust.test.js && node tests/edge.test.js && node tests/fuzz.test.js && node tests/smoke.test.js && node tests/explain.js && node tests/content.test.js && node tests/sim.js && node tests/golden.js",
+    "test:browser": "node tests/smoke.js && node tests/ux.js && node tests/save.js",
+    "campaign": "node tools/campaign-report.js 3",
+    "fuzz:long": "FUZZ_SEEDS=12 FUZZ_DAYS=10 node tests/fuzz.test.js",
+    "check:assets": "node tools/check-steam-assets.js",
+    "dist:win": "electron-builder --win dir",
+    "dist:linux": "electron-builder --linux dir"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "^0.4.0"
+  },
+  "build": {
+    "appId": "com.example.pinwheelfuncenter",
+    "productName": "Pinwheel Fun Center",
+    "directories": { "output": "dist" },
+    "files": [
+      "main.js", "preload.js", "index.html", "styles.css", "ui.css", "config.js", "net.js", "save.js", "lobby.js", "src/**/*",
+      "steam_appid.txt", "!**/tests/**", "!**/docs/**", "!**/steam/**", "!**/tools/**"
+    ],
+    "asarUnpack": ["node_modules/steamworks.js/**"],
+    "win": { "target": ["dir"] },
+    "linux": { "target": ["dir"], "category": "Game" }
+  }
+}

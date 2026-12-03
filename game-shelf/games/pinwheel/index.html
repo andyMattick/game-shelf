@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pinwheel Fun Center</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand" aria-label="Pinwheel"><i class="ic" data-ic="pinwheel"></i><span>Pinwheel</span></div>
+    <div class="stat chip-cash" title="Cash"><i class="ic" data-ic="cash"></i><span class="txt"><span class="lbl">Cash</span><b id="cash">$0</b></span></div>
+    <div class="stat day" title="Day progress"><i class="ic" data-ic="sun"></i><span class="txt"><span class="lbl">Day <b id="day">1</b> <span id="season"></span></span><div class="bar"><i id="daybar"></i></div></span></div>
+    <div class="stat" title="Guests in the building"><i class="ic" data-ic="guests"></i><span class="txt"><span class="lbl">Guests</span><b id="guests">0</b></span></div>
+    <div class="stat" title="Guest rating"><i class="ic" data-ic="heart"></i><span class="txt"><span class="lbl">Rating</span><b id="rating">50</b><span id="ratingstars" class="rstars"></span></span></div>
+    <div class="stat" title="Stars earned"><i class="ic" data-ic="star"></i><span class="txt"><span class="lbl">Stars</span><b id="stars">0/5</b></span></div>
+    <div class="spacer"></div>
+    <div id="speeds" role="group" aria-label="Game speed">
+      <button data-speed="0" data-ic="pause" title="Pause (Space)" aria-label="Pause"></button>
+      <button data-speed="1" data-ic="play1" title="Normal (1)" aria-label="Normal speed"></button>
+      <button data-speed="2" data-ic="play2" title="Fast (2)" aria-label="Fast"></button>
+      <button data-speed="4" data-ic="play3" title="Faster (3)" aria-label="Fastest"></button>
+    </div>
+    <button id="btn-contracts" data-ic="clipboard" title="Contracts &amp; bookings">Contracts</button>
+    <button id="btn-data" data-ic="chart" title="Stock &amp; data (D)">Data</button>
+    <button id="btn-menu" data-ic="menu" title="Menu (Esc)">Menu</button>
+  </header>
+
+  <div id="hint"></div>
+
+  <main id="main">
+    <aside id="left">
+      <nav id="tabs" role="tablist" aria-label="Build categories">
+        <button data-tab="attractions" class="on" data-ic="fun" title="Fun: attractions ([ and ] switch category)"><span>Fun</span></button>
+        <button data-tab="amenities" data-ic="cup" title="Amenities"><span>Amenities</span></button>
+        <button data-tab="decor" data-ic="leaf" title="Decor"><span>Decor</span></button>
+        <button data-tab="staff" data-ic="person" title="Staff"><span>Staff</span></button>
+      </nav>
+      <div id="buildtools">
+        <label class="search"><i class="ic" data-ic="search"></i><input id="bsearch" type="search" placeholder="Search (/)" aria-label="Search build items" autocomplete="off" spellcheck="false"></label>
+        <button id="btn-undo" data-ic="undo" class="sq" title="Undo last placement, full refund (Ctrl+Z)" aria-label="Undo last placement" disabled></button>
+      </div>
+      <div id="tabbody"></div>
+      <div id="land"></div>
+    </aside>
+
+    <section id="stage">
+      <canvas id="view" width="1152" height="768"></canvas>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="lanecard" class="hidden" role="status" aria-live="off"></div>
+      <div id="tutorial" class="hidden" role="status"></div>
+      <div id="toolbanner" class="hidden" role="status"><i class="ic" data-ic="fun"></i><span class="tb-txt"></span><button id="tb-cancel" data-ic="close" title="Cancel tool (Esc or right-click)">Cancel</button></div>
+      <div id="zoom" role="group" aria-label="Zoom"><button id="z-in" data-ic="plus" title="Zoom in (+ or mouse wheel)" aria-label="Zoom in"></button><button id="z-out" data-ic="minus" title="Zoom out (-)" aria-label="Zoom out"></button><button id="z-fit" data-ic="fit" title="Fit whole floor (0)" aria-label="Fit whole floor"></button></div>
+      <div id="padcursor" class="hidden" aria-hidden="true"></div>
+      <div id="prompts" class="hidden" aria-hidden="true"></div>
+    </section>
+
+    <aside id="right">
+      <section id="goalsbox" aria-label="Goals">
+        <button id="goalstoggle" class="gbhead" aria-expanded="true" aria-controls="goals" title="Show or hide the goals list"><i class="ic" data-ic="star"></i><span>Goals</span><em id="goalsum"></em><b class="chev"></b></button>
+        <div id="goals"></div>
+      </section>
+      <section id="selbox" aria-label="Selected">
+        <h3><i class="ic" data-ic="pointer"></i><span>Selected</span></h3>
+        <div id="inspector"><p class="muted">Click an attraction, a guest or a staff member.</p></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="ticker"><span class="tag">PA</span><span id="pa">Welcome to Pinwheel Fun Center. Please enjoy responsibly.</span></footer>
+</div>
+
+<!-- Title screen -->
+<div id="title" class="screen">
+  <div class="title-wrap">
+    <div class="logo" role="img" aria-label="Pinwheel Fun Center">
+      <i class="pinwheel" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></i>
+      <div class="logo-main" aria-hidden="true"><span>P</span><span>i</span><span>n</span><span>w</span><span>h</span><span>e</span><span>e</span><span>l</span></div>
+      <div class="logo-sub" aria-hidden="true">Fun Center</div>
+    </div>
+    <p class="tag">Build the wackiest family fun center in town. Start with bowling, grow into bumper cars and laser tag.</p>
+    <nav class="tmenu" aria-label="Main menu">
+      <button id="t-new" class="big">New Game</button>
+      <button id="t-continue" class="big">Continue</button>
+      <button id="t-camp" class="big alt">Campaign</button>
+      <button id="t-modes" class="big alt">Play Modes</button>
+      <button id="t-load" class="big alt">Load Game</button>
+      <div class="trow"><button id="t-how">How to Play</button><button id="t-settings">Settings</button><button id="t-credits">Credits</button><button id="t-quit">Quit</button></div>
+    </nav>
+    <div id="t-daily"></div>
+    <p class="fine"><span id="ver"></span> &middot; <span class="padhint" id="t-hint">Arrow keys or d-pad to move, Enter or A to pick</span></p>
+  </div>
+  <div id="credits" class="hidden" role="dialog" aria-modal="true" aria-label="Credits">
+    <div class="card"><h2>Credits</h2>
+      <p class="left">Made of clay, caffeine and an unreasonable number of pretzels.</p>
+      <table><tr><td>Design &amp; code</td><td>The Pinwheel crew</td></tr><tr><td>Claymation look</td><td>Hand-pressed in canvas 2D</td></tr><tr><td>Music &amp; sound</td><td>Synthesised live in your browser</td></tr><tr><td>Coach Spare</td><td>Himself</td></tr></table>
+      <p class="fine">No real pigeons were harmed. One pretzel was recalled.</p>
+      <button id="credits-ok" class="big">Back</button></div>
+  </div>
+</div>
+
+<!-- Generic modal -->
+<div id="modal" class="screen hidden"><div class="card" id="modalcard" role="dialog" aria-modal="true"></div></div>
+
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="save.js"></script>
+<script src="src/crash.js"></script>
+<script src="src/scoring.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/clarity.js"></script>
+<script src="src/platform.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/modes.js"></script>
+<script src="src/clay.js"></script>
+<script src="src/game.js"></script>
+<script src="src/ui.js"></script>
+<script src="../../arcade-report.js"></script>
+<script src="src/shelf.js"></script>
+<script src="lobby.js"></script>
+</body>
+</html>

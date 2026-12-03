@@ -1,0 +1,264 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "pinwheel actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "auto"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "enum": [
+      "balls",
+      "shoes",
+      "prizes",
+      "repair"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "key"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "ball"
+     ]
+    },
+    "w": {
+     "type": "integer"
+    },
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "w",
+    "n"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "hire"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "handyman",
+      "janitor",
+      "security",
+      "mascot",
+      "shoecleaner",
+      "lawyer"
+     ]
+    },
+    "idx": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "type",
+    "idx"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "menu"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "enum": [
+      "hotdog"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "place"
+     ]
+    },
+    "type": {
+     "type": "string"
+    },
+    "x": {
+     "type": "integer"
+    },
+    "y": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "type",
+    "x",
+    "y"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "price"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "repair"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "run"
+     ]
+    },
+    "sec": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "sec"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "shoe"
+     ]
+    },
+    "b": {
+     "type": "string",
+     "enum": [
+      "s12",
+      "y",
+      "s8"
+     ]
+    },
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "b",
+    "n"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "sign"
+     ]
+    },
+    "offer": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "offer"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "tourney"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "train"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  }
+ ]
+}

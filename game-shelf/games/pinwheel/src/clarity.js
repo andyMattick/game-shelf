@@ -1,0 +1,494 @@
+/* ---------------------------------------------------------------------------
+ * clarity.js: information design for Pinwheel Fun Center.
+ * Pure, deterministic, DOM-free logic (so it is unit-testable and ports to Unity):
+ *   - Advisor ("Coach Spare" tips): the single most valuable next action from sim state
+ *   - Progressive disclosure: which Data tabs / features are visible yet, plus "new!" markers
+ *   - Alert triage: grouping, severity icons, snooze, "what's on fire" counts, click-to-focus targets
+ *   - Dashboard data for the Data summary tab, simplified end-of-day report, build tooltips,
+ *     thought-bubble filtering
+ * game.js only renders what this module returns. Per-save UI state lives in sim.clarity (JSON-safe).
+ * ------------------------------------------------------------------------- */
+(function (root) {
+  'use strict';
+  const Sim = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./sim.js') : root.Sim;
+  const { DEFS } = Sim;
+  const money = (n) => (n < 0 ? '-$' : '$') + String(Math.abs(Math.floor(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); // fixed format (no locale: same text on every machine and in Unity)
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ------------------------------------------------------------------ per-save UI state (lazy, so old saves load)
+  function ui(s) {
+    if (!s.clarity) s.clarity = { dis: {}, snz: {}, cool: {}, seen: {}, known: null, restocked: false, did: 0 };
+    return s.clarity;
+  }
+  const noteRestock = (s) => { ui(s).restocked = true; };
+
+  // ------------------------------------------------------------------ helpers
+  const lanesOf = (s) => s.objects.filter(o => o.type === 'lane');
+  function nameOf(s, o) {
+    const d = DEFS[o.type], same = s.objects.filter(q => q.type === o.type);
+    return same.length > 1 ? (o.type === 'lane' ? 'Lane ' : d.name + ' #') + (same.indexOf(o) + 1) : d.name;
+  }
+  const focusOf = (o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 });
+  const firstOf = (s, type) => s.objects.find(o => o.type === type);
+  const dirtyN = (s, b) => (s.inv && s.inv.dirty && s.inv.dirty[b]) || 0;
+  const hasStaff = (s, type) => s.staff.some(q => q.type === type);
+  const shoeLabel = (b) => { const l = Sim.SHOE_BUCKETS.find(x => x.id === b).label; return l.charAt(0).toLowerCase() + l.slice(1); };
+  function bestCandidate(s, type) { // best skill per dollar among the candidates on offer
+    Sim.refreshCandidates(s); const list = (s.cands && s.cands[type]) || []; let bi = -1, bv = -1;
+    list.forEach((c, i) => { const v = (c.skill + 0.5) / c.wage; if (v > bv) { bv = v; bi = i; } });
+    return bi < 0 ? null : { idx: bi, c: list[bi] };
+  }
+
+  // ------------------------------------------------------------------ ADVISOR
+  // Each candidate: { id, pri (0-100), icon, title, why, act, label, focus, safe }
+  // act kinds: buy / ball / prize / repair / menu / hire / plot / auto / price (done in sim by perform())
+  //            tool / data / staff (UI only: perform() returns { ui: ... } for game.js to handle)
+  function candidates(s) {
+    const out = [], add = (c) => out.push(Object.assign({ pri: 50, icon: '\u{1F4A1}', act: null, label: 'Do it', focus: null }, c));
+    const lanes = lanesOf(s), cash = s.cash, D = s.data || { shoes: {}, balls: {}, snacks: {} };
+    const unlockedStar = (type) => Sim.isUnlocked(s, type);
+    // a daily wage is worth pushing when yesterday's profit covers it, or the till holds about ten days of it (playtest, Dec 2026)
+    const lastNet = s.lastReport ? s.lastReport.net : 0, canPay = (w) => cash >= w * 10 || (lastNet >= w && cash >= w * 4);
+
+    if (!lanes.length) {
+      add({ id: 'build-lane', pri: 100, icon: '\u{1F3B3}', title: 'Build your first Bowling Lane (' + money(Sim.costOf(s, 'lane')) + ')', why: 'No lane, no guests. Pick the lane in the Fun tab, then click the floor.', act: { k: 'tool', type: 'lane' }, label: 'Pick it up' });
+      return finish(out);
+    }
+
+    // --- broken things nobody is fixing
+    const handy = hasStaff(s, 'handyman');
+    for (const o of s.objects) {
+      if (!o.broken || DEFS[o.type].kind === 'decor' || o.repairing) continue;
+      add({ id: 'repair-' + o.id, pri: (o.type === 'lane' ? 90 : 76) - (handy ? 30 : 0), icon: '\u{1F527}', title: nameOf(s, o) + ' is broken' + (handy ? ' and the Handyman has not got to it yet' : ' and nobody is repairing it'),
+        why: 'Broken attractions earn nothing and annoy guests. A quick repair costs $75 now' + (handy ? '.' : '; a Handyman (Staff tab) would do it for you all day.'),
+        act: cash >= 75 ? { k: 'repair', id: o.id } : null, label: 'Repair $75', focus: focusOf(o) });
+    }
+    if (!handy && (s.objects.some(o => o.broken) || s.stats.breakdowns >= 2)) {
+      const bc = bestCandidate(s, 'handyman');
+      // only push a daily wage when the till can carry about a week of it (a first-timer hired one at $136 and went red: playtest, Dec 2026)
+      if (bc) add({ id: 'hire-handyman', pri: canPay(bc.c.wage) ? 72 : 40, icon: '\u{1F9F0}', title: 'Hire a Handyman (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Things keep breaking (' + s.stats.breakdowns + ' so far). A Handyman repairs on his own so you never have to.' + (canPay(bc.c.wage) ? '' : ' Wait until a day makes ' + money(bc.c.wage) + ' profit or you have ' + money(bc.c.wage * 10) + '; until then, repair by hand ($75).'), act: canPay(bc.c.wage) ? { k: 'hire', type: 'handyman', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' });
+    }
+
+    // --- shoes
+    if (Sim.count(s, 'shoes') > 0) {
+      const cap = Sim.shoeCapacity(s) - Sim.shoesOwned(s), cost = Sim.SHOE_PAIR_COST;
+      let dirty = 0; for (const b of Sim.SHOE_BUCKETS) dirty += dirtyN(s, b.id);
+      if (dirty >= 3 && Sim.cleanRate(s) <= 0) {
+        const bc = unlockedStar('sanitizer') ? bestCandidate(s, 'shoecleaner') : null;
+        add({ id: 'clean-shoes', pri: 84, icon: '\u{1F9FC}', title: dirty + ' rental pairs are dirty and nobody is cleaning them', why: 'Dirty shoes cannot be rented, so guests stall at the counter. A Shoe Cleaner (staff) or a Shoe Sanitizer (Amenities) fixes it for good.',
+          act: bc && cash >= bc.c.wage * 3 ? { k: 'hire', type: 'shoecleaner', idx: bc.idx } : { k: 'tool', type: 'sanitizer' }, label: bc && cash >= bc.c.wage * 3 ? 'Hire cleaner' : 'Pick sanitizer', focus: focusOf(firstOf(s, 'shoes')) });
+      }
+      let worst = null;
+      for (const b of Sim.SHOE_BUCKETS) {
+        const r = (D.shoes || {})[b.id] || { want: 0, miss: 0 };
+        const cleaning = dirtyN(s, b.id) > 0 && Sim.cleanRate(s) > 0 && r.miss < 3; // a cleaned pair is about to come back: no need to buy
+        if (Sim.cleanShoes(s, b.id) <= 0 && !cleaning && (r.miss > 0 || r.want > 0 || s.guests.length)) { if (!worst || r.miss > worst.r.miss) worst = { b, r }; }
+      }
+      if (worst) {
+        const n = Math.min(4, cap, Math.floor((cash - 100) / cost));
+        const f = focusOf(firstOf(s, 'shoes'));
+        if (cap <= 0) add({ id: 'shoes-full', pri: 80, icon: '\u{1F45F}', title: 'Guests cannot find ' + shoeLabel(worst.b.id) + ' shoes and the shelf is full: build another Shoe Rental', why: 'Each counter holds 16 pairs. A second counter lets you stock more sizes.', act: { k: 'tool', type: 'shoes' }, label: 'Pick it up', focus: f });
+        else if (n >= 1) add({ id: 'shoes-' + worst.b.id, pri: worst.r.miss > 0 ? 92 : 82, icon: '\u{1F45F}', title: "Guests can't find shoes in " + shoeLabel(worst.b.id) + ': buy ' + n + ' pair' + (n > 1 ? 's' : ''), why: 'Guests cannot bowl without clean shoes in their size (' + worst.r.miss + ' sent away so far). ' + n + ' pair' + (n > 1 ? 's cost ' : ' costs ') + money(n * cost) + '.', act: { k: 'buy', what: 'shoe', key: worst.b.id, n }, label: 'Buy ' + money(n * cost), focus: f });
+      }
+    }
+
+    // --- balls
+    {
+      const owned = Sim.ballsOwned(s), inUse = s.guests.filter(q => q.state === 'using' && q.ballOut).length, free = owned - inUse;
+      const room = Sim.ballCapacity(s) - owned;
+      let wanted = null; for (const w of Sim.BALL_WEIGHTS) { const r = (D.balls || {})[w] || { want: 0, miss: 0 }; if (r.want >= 3 && r.miss / r.want > 0.3 && (!wanted || r.miss > wanted.r.miss)) wanted = { w, r }; }
+      const ballCost = (w) => Sim.ballCost(w);
+      if ((free <= 0 || owned < lanes.length || wanted) && room <= 0) add({ id: 'racks-full', pri: 78, icon: '\u{1F3B3}', title: 'Ball racks are full: build another Ball Rack', why: 'You need more balls (' + owned + ' for ' + lanes.length + ' lane' + (lanes.length > 1 ? 's' : '') + ') but each rack holds only 12.', act: { k: 'tool', type: 'ballrack' }, label: 'Pick it up', focus: focusOf(lanes[0]) });
+      else if (free <= 0 || owned < lanes.length || wanted) {
+        const w = wanted ? wanted.w : 12, c = ballCost(w), n = Math.min(2, room);
+        if (cash >= c * n + 100) add({ id: 'balls-' + w, pri: free <= 0 ? 88 : 66, icon: '\u{1F3B3}', title: wanted ? 'Guests keep missing a ' + w + ' lb ball: buy ' + n : (free <= 0 ? 'No free bowling balls right now: buy ' + n : 'Only ' + owned + ' balls for ' + lanes.length + ' lanes: buy ' + n), why: 'A lane with no ball sits idle. ' + n + ' x ' + w + ' lb ball' + (n > 1 ? 's' : '') + ' costs ' + money(c * n) + '.', act: { k: 'ball', key: w, n }, label: 'Buy ' + money(c * n), focus: focusOf(lanes[0]) });
+      }
+    }
+
+    // --- empty menus
+    for (const t of ['snack', 'pizza', 'soda']) {
+      const o = firstOf(s, t); if (!o || Sim.MENU_IDS.some(id => s.menu[id] && Sim.MENU[id].at === t)) continue;
+      const item = Sim.MENU_IDS.filter(id => Sim.MENU[id].at === t && Sim.isUnlocked(s, Sim.MENU[id].at)).sort((a, b) => Sim.MENU[a].fee - Sim.MENU[b].fee)[0];
+      if (item) add({ id: 'menu-' + t, pri: 86, icon: '\u{1F968}', title: 'The ' + DEFS[t].name + ' has nothing on the menu: stock ' + Sim.MENU[item].name, why: 'An empty counter makes hungry guests furious. ' + Sim.MENU[item].name + ' costs ' + money(Sim.MENU[item].fee) + '/day to keep on the menu.', act: { k: 'menu', id: item }, label: 'Stock it', focus: focusOf(o) });
+    }
+
+    // --- prizes
+    if (Sim.count(s, 'prizecounter') && Sim.prizeStockTotal(s) === 0) {
+      const id = Sim.PRIZE_IDS.slice().sort((a, b) => Sim.PRIZES[a].cost - Sim.PRIZES[b].cost)[0], P = Sim.PRIZES[id], c = P.cost * Sim.PRIZE_LOT;
+      add({ id: 'prizes-empty', pri: 83, icon: '\u{1F381}', title: 'The Prize Counter is empty: buy ' + Sim.PRIZE_LOT + ' ' + P.name + 's', why: 'Guests are hoarding tickets they cannot spend. ' + Sim.PRIZE_LOT + ' ' + P.name + 's cost ' + money(c) + '.', act: cash >= c + 100 ? { k: 'prize', id } : { k: 'data', tab: 'prizes' }, label: cash >= c + 100 ? 'Buy ' + money(c) : 'Show me', focus: focusOf(firstOf(s, 'prizecounter')) });
+    }
+
+    // --- basic amenities guests are asking for
+    const hungry = s.guests.filter(g => g.hunger < 28).length, needy = s.guests.filter(g => g.bladder < 22).length;
+    if (hungry > 2 && !Sim.count(s, 'snack')) add({ id: 'need-snack', pri: 74, icon: '\u{1F968}', title: hungry + ' guests are hungry: build a Snack Bar (' + money(Sim.costOf(s, 'snack')) + ')', why: 'Hungry guests get grumpy and leave early. Snack income is also pure profit.', act: { k: 'tool', type: 'snack' }, label: 'Pick it up' });
+    if (needy > 2 && !Sim.count(s, 'restroom')) add({ id: 'need-restroom', pri: 75, icon: '\u{1F6BB}', title: needy + ' guests need a restroom: build one (' + money(Sim.costOf(s, 'restroom')) + ')', why: 'Nobody has said it out loud, but everybody is thinking it.', act: { k: 'tool', type: 'restroom' }, label: 'Pick it up' });
+    if (s.litter.length > 10 && !hasStaff(s, 'janitor')) { const bc = bestCandidate(s, 'janitor'); if (bc) add({ id: 'hire-janitor', pri: 68, icon: '\u{1F9F9}', title: 'Litter is piling up: hire a Janitor (' + money(bc.c.wage) + '/day)', why: 'Litter drags down guest mood and rating. ' + bc.c.name + ' (skill ' + bc.c.skill + ') is the best value on offer.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'janitor', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me', focus: { x: s.litter[0].x, y: s.litter[0].y } }); }
+    if (lanes.length && Sim.lanesCovered(s) < 1) add({ id: 'ball-return', pri: 62, icon: '\u{1F501}', title: 'Some lanes have no Ball Return or Ball Runner: build a Ball Return (' + money(Sim.costOf(s, 'ballreturn')) + ')', why: 'Without one, games run up to 45% slower. A Ball Return covers two lanes.', act: { k: 'tool', type: 'ballreturn' }, label: 'Pick it up', focus: focusOf(lanes[0]) });
+
+    // --- contracts that will fail
+    if (s.contracts && Sim.contractsOpen(s)) {
+      const soon = Sim.contractsBooked(s).filter(c => (c.phase === 'booked' || c.phase === 'prep') && !Sim.reqStatus(s, c).ready).sort((a, b) => a.day - b.day)[0];
+      if (soon) {
+        const st = Sim.reqStatus(s, soon), q = st.reqs.find(x => !x.ok), r = q.r, days = soon.day - s.day;
+        let act = { k: 'data', tab: 'contracts' }, label = 'Show me';
+        if (r.k === 'shoe') { const n = Math.max(1, Math.min(r.n - q.have, Sim.shoeCapacity(s) - Sim.shoesOwned(s))); if (Sim.count(s, 'shoes') && cash >= n * Sim.SHOE_PAIR_COST + 100 && Sim.shoeCapacity(s) > Sim.shoesOwned(s)) { act = { k: 'buy', what: 'shoe', key: r.b, n }; label = 'Buy ' + money(n * Sim.SHOE_PAIR_COST); } }
+        else if (r.k === 'ball') { const n = Math.max(1, Math.min(r.n - q.have, Sim.ballCapacity(s) - Sim.ballsOwned(s))); if (cash >= n * Sim.ballCost(r.w) + 100 && Sim.ballCapacity(s) > Sim.ballsOwned(s)) { act = { k: 'ball', key: r.w, n }; label = 'Buy ' + money(n * Sim.ballCost(r.w)); } }
+        else if (r.k === 'menu') { act = { k: 'menu', id: r.id }; label = 'Stock it'; }
+        else if (r.k === 'obj' && DEFS[r.type]) { act = { k: 'tool', type: r.type }; label = 'Pick it up'; }
+        add({ id: 'contract-' + soon.id, pri: days <= 1 ? 87 : 58, icon: '\u{1F4DE}', title: 'The ' + Sim.CTYPES[soon.type].name + ' for ' + soon.client + (days <= 0 ? ' is today' : days === 1 ? ' is tomorrow' : ' is in ' + days + ' days') + ': missing ' + q.label, why: 'Miss a requirement and the booking fails, costing the deposit, a penalty and some reputation.', act, label });
+      }
+    }
+
+    // --- crowd control: a long queue means the price can go up
+    for (const o of s.objects) {
+      const d = DEFS[o.type]; if (d.kind !== 'attraction' || o.broken || !(d.price > 0)) continue;
+      // one click to a sensible price, not a dollar at a time (playtest, Dec 2026: fifteen "Raise $1" clicks in two days)
+      const to = Math.round(d.price * 1.5);
+      if (o.queue.length >= 4 && o.price < to) add({ id: 'price-' + o.id, pri: 32, icon: '\u{1F4B0}', title: nameOf(s, o) + ' has ' + o.queue.length + ' guests waiting: raise the price to ' + money(to), why: 'A queue means demand beats supply. Up to about one and a half times the usual price, guests barely notice; past about twice, they call it pricey. Or build another one.', act: { k: 'price', id: o.id, to }, label: 'Raise to ' + money(to), focus: focusOf(o) });
+    }
+
+    // --- tired of restocking? automate it
+    const u = ui(s);
+    if (u.restocked && Sim.count(s, 'shoes') && s.auto && !s.auto.shoes.on && s.stars >= 1) add({ id: 'auto-shoes', pri: 36, icon: '\u{1F916}', title: 'Tired of restocking shoes? Turn on auto-restock', why: 'Auto rules buy a pair whenever a size runs low (and cash is over $400). You can switch them off in Data > Auto.', act: { k: 'auto', key: 'shoes' }, label: 'Turn on' });
+    if (u.restocked && s.auto && !s.auto.balls.on && lanes.length >= 2 && s.stars >= 1) add({ id: 'auto-balls', pri: 35, icon: '\u{1F916}', title: 'Auto-restock bowling balls so lanes never go idle', why: 'Keeps at least one ball of each wanted weight. Only spends when cash is over $400.', act: { k: 'auto', key: 'balls' }, label: 'Turn on' });
+
+    // --- quiet stretch: a new kind of fun brings more guests (the spawn rate grows with attraction types). Playtest, Dec 2026:
+    //     a first-timer waited days with nothing to do while saving for star 2.
+    {
+      const have = new Set(s.objects.filter(o => DEFS[o.type].kind === 'attraction').map(o => o.type));
+      const pickT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && unlockedStar(t) && !have.has(t) && cash >= Sim.costOf(s, t) + 400).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
+      if (pickT && have.size < 4) add({ id: 'grow-' + pickT, pri: 34, icon: '\u{1F3A0}', title: 'Add ' + (/^[AEIOU]/.test(DEFS[pickT].name) ? 'an ' : 'a ') + DEFS[pickT].name + ' (' + money(Sim.costOf(s, pickT)) + '): a new kind of fun brings more guests', why: 'More kinds of attractions mean more guests walk in every day, and each one pays for itself. ' + DEFS[pickT].blurb, act: { k: 'tool', type: pickT }, label: 'Pick it up' });
+    }
+
+    // --- money trouble
+    if (cash < 300) add({ id: 'low-cash', pri: 70, icon: '\u{1F4C9}', title: 'Cash is very low (' + money(cash) + '): hold off building and check ticket prices', why: 'Wages and upkeep come out at the end of every day. Raise prices a little on busy attractions, and do not buy anything you do not need.', act: null });
+
+    // --- next star
+    const g = Sim.goalProgress(s).find(x => !x.done);
+    if (g) {
+      const unmet = g.reqs.filter(r => !r.met);
+      for (const r of unmet) {  // every unmet requirement can yield a tip; actionable ones outrank the "keep going" ones
+        const last = unmet.length === 1, tail = last ? ', which completes the goal for star ' + g.star : ', one step toward star ' + g.star;
+        const buildable = { lanes: 'lane', bumper: 'bumper', laser: 'laser', restroom: 'restroom' }[r.id];
+        if (buildable && unlockedStar(buildable)) {
+          const c = Sim.costOf(s, buildable), nm = DEFS[buildable].name;
+          add({ id: 'goal-' + r.id, pri: cash >= c + 150 ? 52 : 22, icon: '⭐', title: cash >= c + 150 ? 'You can afford the ' + nm + ' (' + money(c) + ')' + tail : 'Save up ' + money(c) + ' for the ' + nm + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. Stars unlock new attractions, staff and land.', act: { k: 'tool', type: buildable }, label: 'Pick it up' });
+        } else if (r.id === 'attypes') {
+          const type = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && unlockedStar(t) && !Sim.count(s, t)).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
+          if (type) { const c = Sim.costOf(s, type); add({ id: 'goal-attypes', pri: cash >= c + 150 ? 50 : 21, icon: '⭐', title: (cash >= c + 150 ? 'You can afford a ' : 'Save up ' + money(c) + ' for a ') + DEFS[type].name + (cash >= c + 150 ? ' (' + money(c) + ')' : '') + ': a new kind of attraction' + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. Variety also keeps guests from getting bored.', act: { k: 'tool', type }, label: 'Pick it up' }); }
+        } else if (r.id === 'plot') {
+          const nx = Sim.PLOTS[s.plot + 1]; if (nx) add({ id: 'goal-plot', pri: cash >= nx.cost + 300 ? 48 : 20, icon: '⭐', title: cash >= nx.cost + 300 ? 'You can afford more land (' + money(nx.cost) + ')' + tail : 'Save up ' + money(nx.cost) + ' for more land' + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. More land means room for more attractions.', act: cash >= nx.cost + 300 ? { k: 'plot' } : null, label: 'Buy land ' + money(nx.cost) });
+        } else if (r.id === 'staff') {
+          const type = ['handyman', 'janitor', 'mascot', 'ballrunner'].find(t => !hasStaff(s, t)), bc = type && bestCandidate(s, type);
+          if (bc) add({ id: 'goal-staff', pri: cash >= bc.c.wage * 4 ? 44 : 19, icon: '⭐', title: 'Hire a ' + Sim.STAFF_DEFS[type].name + ' (' + money(bc.c.wage) + '/day)' + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. More staff also means fewer chores for you.', act: cash >= bc.c.wage * 4 ? { k: 'hire', type, idx: bc.idx } : { k: 'staff' }, label: cash >= bc.c.wage * 4 ? 'Hire' : 'Show me' });
+        } else if (r.id === 'rating' || r.id === 'served' || r.id === 'cash') {
+          add({ id: 'goal-' + r.id, pri: 12, icon: '⭐', title: r.label + ' is ' + Math.floor(r.value) + '/' + r.target + ' for star ' + g.star, why: r.id === 'rating' ? 'Rating rises when guests are fed, relaxed and not waiting. Fix the problems above, then add benches, plants and a Janitor.' : r.id === 'cash' ? 'Cash grows when attractions earn more than wages and upkeep. Watch the day report.' : 'Guests keep arriving as long as there is something fun to do. Keep the place running.', act: null });
+        }
+      }
+    }
+    return finish(out);
+
+    function finish(list) {
+      // never offer "Pick it up" for something the till cannot pay for: say how much is missing instead (playtest, Dec 2026)
+      for (const c of list) if (c.act && c.act.k === 'tool' && DEFS[c.act.type] && s.cash < Sim.costOf(s, c.act.type)) {
+        const cost = Sim.costOf(s, c.act.type); c.pri -= 30; c.act = null; c.label = ''; c.why += ' It costs ' + money(cost) + ': you need ' + money(cost - s.cash) + ' more.';
+      }
+      return list.sort((a, b) => b.pri - a.pri || (a.id < b.id ? -1 : 1));
+    }
+  }
+
+  const FALLBACK = { id: 'all-good', pri: 0, icon: '\u{1F44D}', title: 'Nothing urgent. Enjoy the show!', why: 'No problems detected and no cheap wins right now. Watch the day report for ideas.', act: null, label: '', focus: null };
+
+  // advise(s): visible candidates (dismissed / snoozed / just-done ones removed), best first.
+  function advise(s) {
+    const u = ui(s);
+    return candidates(s).filter(c => !(u.dis[c.id] >= s.day) && !(u.snz[c.id] > s.time) && !(u.cool[c.id] > s.time));
+  }
+  const best = (s) => advise(s)[0] || FALLBACK;
+  const dismiss = (s, id) => { ui(s).dis[id] = s.day + 2; };       // hidden for 2 more days
+  const snooze = (s, id, secs) => { ui(s).snz[id] = s.time + (secs || 60); };
+  function unsnoozeAll(s) { const u = ui(s); u.dis = {}; u.snz = {}; u.cool = {}; }
+
+  // perform(s, act): runs the sim-side action. Returns { ok, msg, ui? }. UI-only kinds just pass through.
+  function perform(s, act) {
+    if (!act) return { ok: false, msg: 'Nothing to do here.' };
+    const res = (r, okMsg) => (r && r.ok) ? { ok: true, msg: okMsg } : { ok: false, msg: (r && r.reason) || 'That did not work.' };
+    switch (act.k) {
+      case 'tool': case 'data': case 'staff': return { ok: true, ui: act };
+      case 'buy': { const r = Sim.buyStock(s, 'shoe', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' pair(s) of shoes.'); }
+      case 'ball': { const r = Sim.buyStock(s, 'ball', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' x ' + act.key + ' lb ball(s).'); }
+      case 'prize': { const r = Sim.buyPrize(s, act.id, Sim.PRIZE_LOT); if (r.ok) noteRestock(s); return res(r, 'Prize shelf restocked.'); }
+      case 'repair': return res(Sim.repairManual(s, act.id), 'Repaired for $75.');
+      case 'menu': Sim.setMenu(s, act.id, true); noteRestock(s); return { ok: true, msg: 'Added to the menu.' };
+      case 'hire': return res(Sim.hire(s, act.type, act.idx), 'Hired!');
+      case 'plot': return res(Sim.buyPlot(s), 'Land expanded!');
+      case 'auto': Sim.setAuto(s, act.key, { on: true }); return { ok: true, msg: 'Auto-restock is on.' };
+      case 'price': Sim.setPrice(s, act.id, act.to); return { ok: true, msg: 'Price raised.' };
+    }
+    return { ok: false, msg: 'Unknown action.' };
+  }
+  // run the advisor's best action (what the "Do it" button calls). Cooldown stops it repeating before the effect shows.
+  function doIt(s, adv) {
+    adv = adv || best(s); const r = perform(s, adv.act);
+    if (r.ok && !r.ui) { const u = ui(s); u.cool[adv.id] = s.time + 25; u.did++; }
+    return r;
+  }
+
+  // ------------------------------------------------------------------ PROGRESSIVE DISCLOSURE
+  const DTABS = [
+    ['summary', 'Summary', 'The big picture: money today, your top problems, your top wins and how guests feel.'],
+    ['snacks', 'Snacks', 'What guests want to eat, what sells, and what each item costs you per day.'],
+    ['shoes', 'Shoes', 'Rental shoe stock by size. Guests cannot bowl without clean shoes that fit.'],
+    ['balls', 'Balls', 'Bowling ball stock by weight. No free ball means an idle lane.'],
+    ['contracts', 'Contracts', 'Bookings: parties, leagues and events that pay well if you are ready.'],
+    ['ads', 'Sponsors', 'Advertisers who pay you daily, if you can live with their catch.'],
+    ['prizes', 'Prizes', 'Prize shelf: guests trade tickets for prizes.'],
+    ['gear', 'Gear', 'Ball returns and runners: how fast balls get back to lanes.'],
+    ['league', 'League', 'Tournaments, Beat the Owner, and your trophy case.'],
+    ['reviews', 'Reviews', 'What guests write about you on the way out.'],
+    ['regulars', 'Regulars', 'The townspeople who keep coming back, and what they like.'],
+    ['trends', 'Trends', 'Profit, rating and traffic over the days, plus where guests walk.'],
+    ['auto', 'Auto', 'Let the game restock and reprice for you.'],
+  ];
+  function tabVisible(s, id) {
+    const u = ui(s);
+    switch (id) {
+      case 'summary': return true;
+      case 'snacks': return Sim.count(s, 'snack') + Sim.count(s, 'pizza') + Sim.count(s, 'soda') > 0;
+      case 'shoes': return Sim.count(s, 'shoes') > 0;
+      case 'balls': return Sim.count(s, 'lane') > 0;
+      case 'contracts': return Sim.contractsOpen(s);
+      case 'ads': return Sim.adsOpen(s);
+      case 'prizes': return Sim.count(s, 'prizecounter') > 0;
+      case 'gear': return Sim.count(s, 'lane') >= 2 || Sim.count(s, 'ballreturn') > 0;
+      case 'league': return Sim.count(s, 'lane') >= 3 || !!s.tourney || (s.trophies && s.trophies.length > 0) || !!(s.owner && (s.owner.wins + s.owner.losses) > 0);
+      case 'reviews': return (s.reviews || []).length > 0;
+      case 'regulars': return Object.keys(s.regs || {}).length > 0;
+      case 'trends': return s.day > 5 || (s.hist || []).length >= 5;
+      case 'auto': return u.restocked || (s.autolog || []).length > 0 || ['shoes', 'balls', 'price', 'repair', 'prizes'].some(k => s.auto && s.auto[k] && s.auto[k].on);
+    }
+    return true;
+  }
+  // visibleTabs(s, advanced): [{ id, label, tip, isNew }]
+  function visibleTabs(s, advanced, current) {
+    const u = ui(s);
+    return DTABS.filter(([id]) => advanced || tabVisible(s, id) || id === current).map(([id, label, tip]) => ({ id, label, tip, isNew: tabVisible(s, id) && id !== 'summary' && !u.seen[id], locked: !tabVisible(s, id) }));
+  }
+  const markSeen = (s, id) => { ui(s).seen[id] = true; };
+  // checkUnlocks(s): ids that became visible since the last call (first call just records the baseline)
+  function checkUnlocks(s) {
+    const u = ui(s), now = DTABS.map(d => d[0]).filter(id => tabVisible(s, id));
+    if (!u.known) { u.known = now.slice(); for (const id of now) u.seen[id] = true; return []; }
+    const fresh = now.filter(id => !u.known.includes(id)); if (fresh.length) u.known = now.slice();
+    return fresh.map(id => ({ id, label: DTABS.find(d => d[0] === id)[1] }));
+  }
+  // Features outside the Data screen
+  const showContractsButton = (s, advanced) => advanced || Sim.contractsOpen(s);
+
+  // ------------------------------------------------------------------ ALERT TRIAGE
+  const ICON = { bad: '⛔', warn: '⚠', info: 'ℹ' };      // shape differs per severity, so it is not colour-only
+  const SEVWORD = { bad: 'On fire', warn: 'Heads-up', info: 'Note' };
+  function groupOf(id) {
+    if (/^(balls|ballw|racks|shoes|menu|prize)/.test(id)) return 'stock';
+    if (/^(broken|litter|cover)/.test(id)) return 'care';
+    if (id === 'cash') return 'money';
+    return 'book';
+  }
+  const GROUPNAME = { stock: 'Stock', care: 'Upkeep', money: 'Money', book: 'Bookings' };
+  // triage(s, alerts, opts): { rows, onFire, headsUp, snoozed, total, summary, more }
+  // rows are grouped by category (worst first); opts.cap limits how many are returned (default 4)
+  function triage(s, al, opts) {
+    opts = opts || {}; const u = ui(s), cap = opts.cap || 4;
+    const live = [], hidden = [];
+    for (const a of al) ((u.snz['al-' + a.id] > s.time || u.dis['al-' + a.id] >= s.day) ? hidden : live).push(a);
+    const groups = {};
+    for (const a of live) { const g = groupOf(a.id); (groups[g] = groups[g] || []).push(a); }
+    let rows = Object.keys(groups).map(g => {
+      const list = groups[g].slice().sort((a, b) => (a.level === b.level ? 0 : a.level === 'bad' ? -1 : 1)), top = list[0];
+      return { id: top.id, ids: list.map(x => x.id), group: g, groupName: GROUPNAME[g], level: top.level, icon: ICON[top.level] || ICON.info, sevWord: SEVWORD[top.level] || 'Note', text: top.text, tab: top.tab, focus: top.focus || null, n: list.length, more: list.length - 1 };
+    });
+    rows.sort((a, b) => (a.level === b.level ? b.n - a.n : a.level === 'bad' ? -1 : 1));
+    const onFire = live.filter(a => a.level === 'bad').length, headsUp = live.length - onFire;
+    const summary = live.length === 0 ? 'All calm' : (onFire ? onFire + ' on fire' : '') + (onFire && headsUp ? ', ' : '') + (headsUp ? headsUp + ' heads-up' : '');
+    return { rows: rows.slice(0, cap), allRows: rows, hiddenRows: Math.max(0, rows.length - cap), onFire, headsUp, snoozed: hidden.length, total: live.length, summary };
+  }
+  const snoozeAlert = (s, id) => { ui(s).snz['al-' + id] = s.time + DAYSECS(s); };
+  const DAYSECS = (s) => Math.max(5, Sim.DAY_LENGTH - s.dayTime);          // until tomorrow
+  const dismissAlert = (s, id) => { ui(s).dis['al-' + id] = s.day; };         // hidden for the rest of today
+
+  // ------------------------------------------------------------------ DASHBOARD (Data > Summary)
+  function guestMood(s) {
+    const gs = s.guests.filter(g => g.delay <= 0), n = gs.length, avg = (k) => n ? gs.reduce((a, g) => a + g[k], 0) / n : 0;
+    const happy = gs.filter(g => g.mood > 60).length, ok = gs.filter(g => g.mood > 35 && g.mood <= 60).length, sad = n - happy - ok;
+    return { n, happy, ok, sad, mood: avg('mood'), fun: avg('fun'), hunger: avg('hunger'), bladder: avg('bladder'),
+      waiting: gs.filter(g => g.state === 'queue').length, hungry: gs.filter(g => g.hunger < 28).length, needy: gs.filter(g => g.bladder < 22).length };
+  }
+  // 'what are guests actually unhappy about': ranked causes with counts
+  function complaints(s) {
+    const g = guestMood(s), out = [];
+    if (g.hungry) out.push({ label: 'Hungry', n: g.hungry, hint: Sim.count(s, 'snack') ? 'Add a Pizza Counter or check the snack menu.' : 'Build a Snack Bar.' });
+    if (g.needy) out.push({ label: 'Need a restroom', n: g.needy, hint: 'Build or add a restroom.' });
+    if (g.waiting) out.push({ label: 'Standing in line', n: g.waiting, hint: 'Raise prices or build more of the busy attraction.' });
+    const broke = s.objects.filter(o => o.broken).length; if (broke) out.push({ label: 'Broken attractions', n: broke, hint: 'Repair them or hire a Handyman.' });
+    if (s.litter.length > 8) out.push({ label: 'Litter on the floor', n: s.litter.length, hint: 'Hire a Janitor, add bins.' });
+    return out.sort((a, b) => b.n - a.n);
+  }
+  function dayCash(s) { // cash flow today: what came in, what the day will cost, projected end-of-day net
+    const { wages, upkeep } = Sim.dailyCosts(s);
+    const so = s.stats.dayProfit, fixed = wages + upkeep, last = (s.hist || [])[(s.hist || []).length - 1];
+    return { income: so, wages, upkeep, fixed, netSoFar: so - fixed, yesterday: last ? last.net : null, hist: (s.hist || []).map(h => h.net), frac: clamp(s.dayTime / Sim.DAY_LENGTH, 0, 1) };
+  }
+  function wins(s) { // top 3 things going right
+    const out = [], top = s.objects.filter(o => DEFS[o.type].kind === 'attraction' && o.earned > 0).sort((a, b) => b.earned - a.earned).slice(0, 2);
+    for (const o of top) out.push({ icon: '\u{1F4B5}', text: nameOf(s, o) + ' has earned ' + money(o.earned) + ' (' + o.uses + ' plays)' });
+    const h = s.hist || []; if (h.length >= 2 && h[h.length - 1].net > h[h.length - 2].net) out.push({ icon: '\u{1F4C8}', text: 'Yesterday made ' + money(h[h.length - 1].net) + ', up from ' + money(h[h.length - 2].net) });
+    if (s.rating >= 60) out.push({ icon: '⭐', text: 'Guest rating is a healthy ' + Math.round(s.rating) });
+    const loyal = Object.keys(s.regs || {}).filter(id => s.regs[id].loyal).length; if (loyal) out.push({ icon: '\u{1F3C5}', text: loyal + ' loyal regular' + (loyal > 1 ? 's' : '') + ' love your place' });
+    if (s.stats.bestScore >= 200) out.push({ icon: '\u{1F3B3}', text: 'Best game so far: ' + s.stats.bestScore + ' pins' });
+    if (s.served >= 20) out.push({ icon: '\u{1F465}', text: s.served + ' guests served in total' });
+    return out.slice(0, 3);
+  }
+  function problems(s, al) { // top 3 problems: alerts first, then complaints
+    const rows = triage(s, al, { cap: 3 }).allRows, out = rows.map(r => ({ icon: r.icon, level: r.level, text: r.text + (r.more ? ' (+' + r.more + ' more)' : ''), tab: r.tab, focus: r.focus }));
+    for (const c of complaints(s)) { if (out.length >= 3) break; out.push({ icon: ICON.warn, level: 'warn', text: c.label + ' (' + c.n + '). ' + c.hint, tab: null, focus: null }); }
+    return out.slice(0, 3);
+  }
+  function summary(s, al) { return { cash: dayCash(s), problems: problems(s, al || Sim.alerts(s)), wins: wins(s), mood: guestMood(s), complaints: complaints(s), advice: best(s) }; }
+
+  // ------------------------------------------------------------------ END-OF-DAY REPORT
+  function dayHeadline(r) {
+    if (r.net >= 400) return 'Cha-ching! A blockbuster day.';
+    if (r.net >= 100) return 'A solid, profitable day.';
+    if (r.net >= 0) return 'You scraped a small profit.';
+    if (r.net > -150) return 'A slightly soggy day in the red.';
+    return 'Ouch. Today cost you real money.';
+  }
+  function tomorrowTip(s, r) {
+    const b = advise(s).find(c => c.pri >= 30);
+    if (b) return b.title + '.';
+    if (r && r.net < 0) return 'Raise ticket prices a little on busy attractions, or hold off on hiring.';
+    if (r && r.rating < 60) return 'Rating is the engine: feed, seat and amuse your guests and it will climb.';
+    return 'Check your goals on the right. A new attraction is the best way to grow.';
+  }
+  function dayReport(s, r) {
+    const hh = s.hist || [], prev = hh.length >= 2 ? hh[hh.length - 2] : null; // hist already holds today's entry at report time; compare with the one before
+    return { headline: dayHeadline(r), net: r.net, tip: tomorrowTip(s, r), keys: [
+      { label: 'Profit', value: money(r.net), cls: r.net >= 0 ? 'pos' : 'neg', sub: prev ? 'yesterday ' + money(prev.net) : 'first day' },
+      { label: 'Guest rating', value: String(r.rating), cls: r.rating >= 60 ? 'pos' : r.rating < 40 ? 'neg' : '', sub: prev ? (r.rating >= prev.rating ? 'up from ' : 'down from ') + prev.rating : 'out of 100' },
+      { label: 'Cash in the bank', value: money(r.cash), cls: r.cash >= 0 ? '' : 'neg', sub: r.events ? r.events + ' chaos event' + (r.events > 1 ? 's' : '') : 'calm day' },
+    ] };
+  }
+
+  // ------------------------------------------------------------------ BUILD TOOLTIPS
+  const LIKES = { lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens',
+    snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
+  function buildTip(s, type) {
+    const d = DEFS[type], lines = [d.name + ' (' + money(Sim.costOf(s, type)) + ')', d.blurb];
+    lines.push('Who likes it: ' + (LIKES[type] || (d.kind === 'decor' ? 'Everybody, a little' : 'Most guests')));
+    if (d.kind === 'attraction') lines.push('Earns: ' + money(d.price) + ' a play, ' + d.cap + ' at a time, about ' + d.dur + 's per play');
+    lines.push('Upkeep: ' + money(d.kind === 'decor' ? Sim.UPKEEP.decor : Sim.UPKEEP.item) + '/day' + (d.kind !== 'decor' && d.wear ? ', wears down' + (d.wear >= 5 ? ' fast' : d.wear >= 3 ? '' : ' slowly') + ' (repair $75)' : ''));
+    if (d.perk === 'shoes') lines.push('Then buy shoes by size in Data > Shoes');
+    if (Sim.isUnlocked(s, type)) lines.push('Unlocked');
+    else { lines.push('Locked: earn ' + d.unlock + ' star' + (d.unlock > 1 ? 's' : '') + '. Still to do:'); for (const c of starChecklist(s, d.unlock)) lines.push((c.ok ? '✓ ' : '✗ ') + c.text); }
+    if (Sim.count(s, type) > 0 && d.kind !== 'decor') lines.push('Each one you own makes the next cost 10% more');
+    return lines.join('\n');
+  }
+  function nextStarHint(s, n) { const g = Sim.goalProgress(s).find(x => x.star === n); if (!g || g.done) return ''; const r = g.reqs.filter(q => !q.met); return r.length ? r.length + ' goal' + (r.length > 1 ? 's' : '') + ' left' : ''; }
+
+  // ------------------------------------------------------------------ THOUGHT BUBBLES
+  const COMPACT = [[/hungry|food|pretzel|snack|pizza|starv/i, '\u{1F35F}'], [/restroom|bathroom|toilet|gotta go/i, '\u{1F6BB}'], [/shoe/i, '\u{1F45F}'], [/ball/i, '\u{1F3B3}'], [/slow|wait|line|queue/i, '⌛'], [/broke|order|reserved/i, '\u{1F527}'], [/shoo|get off|make it stop/i, '\u{1F623}'], [/party|la la|strike|great|fun|wow|yay/i, '\u{1F604}']];
+  function compactBubble(text) { for (const [re, e] of COMPACT) if (re.test(text)) return e; return '\u{1F4AC}'; }
+  const BAD_RE = /hungry|restroom|shoe|slow|broke|order|reserved|lost|shoo|get off|stop|ball|wait/i;
+  // pickBubbles(guests, max, selId): ids of guests allowed to show a thought this frame.
+  // Unhappy / selected / regular guests first; chatter from happy guests is dropped when the floor is busy.
+  function pickBubbles(guests, max, selId) {
+    const cand = [];
+    for (const g of guests) {
+      if (!g.thought || g.delay > 0) continue;
+      let w = 0; if (g.id === selId) w = 1000; else { if (BAD_RE.test(g.thought)) w += 40; w += (100 - g.mood) / 4; if (g.regular || g.reg) w += 15; if (g.kind === 'vip') w += 10; }
+      cand.push([w, g.id]);
+    }
+    cand.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    return new Set(cand.slice(0, max).map(c => c[1]));
+  }
+
+  // ------------------------------------------------------------------ HOVER CARDS and INTENTS
+  // intents(s, g): what a guest is doing and what they will want next, from the same needs the sim uses to decide
+  // (hunger, bladder, tickets, wallet, time left). The player can see all of it by clicking a guest; this says it in words.
+  const KIND = { kid: 'Kid', teen: 'Teen', normal: 'Guest', league: 'League bowler', vip: 'VIP' };
+  function objName(s, id) { const o = s.objects.find(q => q.id === id); return o ? nameOf(s, o) : 'something'; }
+  function intents(s, g) {
+    let now;
+    if (g.delay > 0) now = 'Arriving';
+    else if (g.state === 'using') now = 'Playing ' + objName(s, g.target);
+    else if (g.state === 'queue') { const o = s.objects.find(q => q.id === g.target); now = 'In line for ' + objName(s, g.target) + (o ? ' (' + (o.queue.indexOf(g.id) + 1) + ' of ' + o.queue.length + ')' : ''); }
+    else if (g.state === 'walk') now = 'Walking to ' + objName(s, g.target);
+    else if (g.state === 'leaving') now = g.wallet < 3 ? 'Going home: out of money' : g.mood < 25 ? 'Going home unhappy' : 'Going home';
+    else now = 'Deciding what to do';
+    const next = [];
+    if (g.state !== 'leaving') {
+      if (g.bladder < 40) next.push({ k: 'restroom', text: 'needs a restroom' + (g.bladder < 22 ? ' now' : ' soon') });
+      if (g.hunger < 45) next.push({ k: 'food', text: 'wants food' + (g.hunger < 28 ? ' now' : ' soon') });
+      if (g.tickets >= 80) next.push({ k: 'prize', text: 'has ' + g.tickets + ' tickets for the Prize Counter' });
+      if (g.wallet < 8) next.push({ k: 'money', text: 'almost out of money ($' + Math.max(0, Math.floor(g.wallet)) + ')' });
+      if (g.age > g.stay * 0.8) next.push({ k: 'leave', text: 'will head home soon' });
+      if (!next.length) next.push({ k: 'fun', text: 'looking for fun' });
+    }
+    return { now, next, line: 'Next: ' + (next.length ? next.map(n => n.text).join(', ') : 'nothing, on the way out') };
+  }
+  // hoverCard(s, hit): the small card under the mouse. hit = { kind: 'obj'|'guest'|'staff', id }.
+  function hoverCard(s, hit) {
+    if (!hit) return null;
+    if (hit.kind === 'guest') {
+      const g = s.guests.find(q => q.id === hit.id); if (!g) return null; const it = intents(s, g);
+      const mood = g.mood > 60 ? 'happy' : g.mood > 35 ? 'okay' : 'unhappy';
+      return { title: (g.name || 'Guest') + ' · ' + (KIND[g.kind] || 'Guest'), lines: [it.now, it.line, 'Feeling ' + mood + ', $' + Math.max(0, Math.floor(g.wallet)) + ' left to spend'] };
+    }
+    if (hit.kind === 'staff') {
+      const q = s.staff.find(x => x.id === hit.id); if (!q) return null; const T = Sim.STAFF_DEFS[q.type];
+      const doing = q.target ? (q.type === 'handyman' ? 'Fixing ' : 'Heading to ') + objName(s, q.target) : q.state === 'work' ? 'Working' : 'Looking for a job to do';
+      return { title: q.name + ' · ' + T.name, lines: [doing, T.blurb, 'Skill ' + q.skill + ' of 5, paid ' + money(q.wage) + ' a day'] };
+    }
+    const o = s.objects.find(x => x.id === hit.id); if (!o) return null; const d = DEFS[o.type], lines = [];
+    if (o.broken) lines.push('Out of order: a Handyman fixes it, or repair it for $75');
+    if (d.kind === 'attraction' || d.kind === 'snack') {
+      lines.push(money(o.price) + ' a ' + (d.kind === 'snack' ? 'snack' : 'play') + ' · ' + o.users.length + ' of ' + d.cap + ' busy' + (o.queue.length ? ', ' + o.queue.length + ' waiting' : ''));
+      lines.push('Earned ' + money(o.earned) + ' so far' + (o.resv ? ' · reserved for a booking' : ''));
+    } else lines.push(d.blurb);
+    if (d.kind !== 'decor' && !o.broken && o.cond < 55) lines.push('Wearing out (' + Math.round(o.cond) + '%)');
+    return { title: nameOf(s, o), lines };
+  }
+
+  // ------------------------------------------------------------------ CHECKLISTS for things that are still locked or blocked
+  // Each returns [{ ok, text }], ✓ done / ✗ still to do, with the numbers. The UI shows them instead of a bare "Locked".
+  function starChecklist(s, n) {
+    const g = Sim.goalProgress(s).find(x => x.star === n); if (!g) return [];
+    if (n > s.stars + 1) return [{ ok: false, text: 'Earn star ' + (n - 1) + ' first' }];
+    return g.reqs.map(r => ({ ok: r.met, text: r.label + ' ' + Math.floor(r.value) + '/' + r.target }));
+  }
+  function tourneyChecklist(s) {
+    const lanes = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.resv).length, wait = Sim.TOURNEY.cooldown - (s.day - s.stats.lastTourney), run = s.tourney && s.tourney.state === 'running';
+    return [{ ok: !run, text: 'No tournament running now' }, { ok: wait <= 0, text: wait > 0 ? 'Wait ' + wait + ' more day' + (wait > 1 ? 's' : '') : 'Rested since the last one' },
+      { ok: lanes >= 3, text: '3 working lanes free (' + lanes + ')' }, { ok: s.cash >= Sim.TOURNEY.prize, text: money(Sim.TOURNEY.prize) + ' for the prize pool (' + money(s.cash) + ')' }];
+  }
+  function ownerChecklist(s) {
+    const o = s.owner || { lastDay: -99 };
+    return [{ ok: o.lastDay < s.day, text: 'Big Lou plays once a day' + (o.lastDay >= s.day ? ': come back tomorrow' : '') }, { ok: s.objects.some(q => q.type === 'lane' && !q.broken), text: 'A working lane' },
+      { ok: s.cash >= Sim.OWNER.cost, text: money(Sim.OWNER.cost) + ' stake (' + money(s.cash) + ')' }];
+  }
+  function plotChecklist(s) {
+    const nx = Sim.PLOTS[s.plot + 1]; if (!nx) return [{ ok: true, text: 'Fully expanded' }];
+    return [{ ok: s.cash >= nx.cost, text: money(nx.cost) + ' for land size ' + (s.plot + 2) + ' (' + money(s.cash) + ')' }];
+  }
+  // A campaign map: what still opens it (from Sim.campaignState's item.checks)
+  const mapChecklist = (item) => (item && item.checks) || [];
+  const checklistText = (list) => list.map(c => (c.ok ? '✓ ' : '✗ ') + c.text).join('\n');
+
+  const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK,
+    DTABS, tabVisible, visibleTabs, markSeen, checkUnlocks, showContractsButton,
+    ICON, SEVWORD, triage, snoozeAlert, dismissAlert, groupOf,
+    guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, buildTip, compactBubble, pickBubbles, money,
+    intents, hoverCard, starChecklist, tourneyChecklist, ownerChecklist, plotChecklist, mapChecklist, checklistText };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Clarity = api;
+})(typeof window !== 'undefined' ? window : globalThis);

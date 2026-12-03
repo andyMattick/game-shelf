@@ -1,0 +1,2758 @@
+{
+ "DEFS": {
+  "lane": {
+   "name": "Bowling Lane",
+   "cat": "attractions",
+   "w": 2,
+   "h": 7,
+   "cost": 700,
+   "price": 8,
+   "cap": 1,
+   "dur": 22,
+   "fun": 35,
+   "wear": 4,
+   "kind": "attraction",
+   "unlock": 0,
+   "color": "#e9c27c",
+   "glyph": "LANE",
+   "blurb": "Classic ten-pin. Wears down with use."
+  },
+  "arcade": {
+   "name": "Arcade Cabinet",
+   "cat": "attractions",
+   "w": 1,
+   "h": 1,
+   "cost": 180,
+   "price": 2,
+   "cap": 1,
+   "dur": 7,
+   "fun": 10,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 0,
+   "color": "#7b2cbf",
+   "glyph": "ARC",
+   "blurb": "Quick, cheap fun. Pays out tickets."
+  },
+  "pinball": {
+   "name": "Pinball Machine",
+   "cat": "attractions",
+   "w": 1,
+   "h": 2,
+   "cost": 320,
+   "price": 2,
+   "cap": 1,
+   "dur": 9,
+   "fun": 14,
+   "wear": 3,
+   "kind": "attraction",
+   "unlock": 1,
+   "color": "#e63946",
+   "glyph": "PIN",
+   "blurb": "Flippers, bumpers, tilt. Teens love it."
+  },
+  "airhockey": {
+   "name": "Air Hockey",
+   "cat": "attractions",
+   "w": 2,
+   "h": 1,
+   "cost": 420,
+   "price": 2,
+   "cap": 2,
+   "dur": 10,
+   "fun": 16,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 1,
+   "color": "#2a9d8f",
+   "glyph": "AIR",
+   "blurb": "Two players, one puck, zero mercy."
+  },
+  "bumper": {
+   "name": "Bumper Cars",
+   "cat": "attractions",
+   "w": 5,
+   "h": 4,
+   "cost": 1500,
+   "price": 7,
+   "cap": 4,
+   "dur": 14,
+   "fun": 40,
+   "wear": 5,
+   "kind": "attraction",
+   "unlock": 1,
+   "color": "#25396b",
+   "glyph": "BUMP",
+   "blurb": "Four cars at a time. Chaos guaranteed."
+  },
+  "claw": {
+   "name": "Claw Machine",
+   "cat": "attractions",
+   "w": 1,
+   "h": 1,
+   "cost": 380,
+   "price": 2,
+   "cap": 1,
+   "dur": 8,
+   "fun": 12,
+   "wear": 3,
+   "kind": "attraction",
+   "unlock": 2,
+   "gamble": true,
+   "color": "#ff9f1c",
+   "glyph": "CLAW",
+   "blurb": "Win a prize, or almost. Mostly almost."
+  },
+  "minigolf": {
+   "name": "Mini Golf",
+   "cat": "attractions",
+   "w": 7,
+   "h": 4,
+   "cost": 2200,
+   "price": 7,
+   "cap": 4,
+   "dur": 20,
+   "fun": 38,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 2,
+   "color": "#2f9e44",
+   "glyph": "GOLF",
+   "blurb": "Windmill included. Hole 7 is cursed."
+  },
+  "laser": {
+   "name": "Laser Tag Arena",
+   "cat": "attractions",
+   "w": 6,
+   "h": 5,
+   "cost": 3200,
+   "price": 10,
+   "cap": 6,
+   "dur": 18,
+   "fun": 55,
+   "wear": 6,
+   "kind": "attraction",
+   "unlock": 2,
+   "color": "#1a0f2e",
+   "glyph": "LASER",
+   "blurb": "Six players. Teens and grown-ups only."
+  },
+  "photobooth": {
+   "name": "Photo Booth",
+   "cat": "attractions",
+   "w": 1,
+   "h": 1,
+   "cost": 450,
+   "price": 3,
+   "cap": 1,
+   "dur": 6,
+   "fun": 8,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 3,
+   "souvenir": true,
+   "color": "#8338ec",
+   "glyph": "PHOTO",
+   "blurb": "Four silly pictures. Guests leave happier."
+  },
+  "ballpit": {
+   "name": "Ball Pit",
+   "cat": "attractions",
+   "w": 4,
+   "h": 4,
+   "cost": 1800,
+   "price": 5,
+   "cap": 6,
+   "dur": 16,
+   "fun": 34,
+   "wear": 3,
+   "kind": "attraction",
+   "unlock": 3,
+   "color": "#f72585",
+   "glyph": "PIT",
+   "blurb": "Kids only. Contains one lost shoe."
+  },
+  "vr": {
+   "name": "VR Arena",
+   "cat": "attractions",
+   "w": 4,
+   "h": 4,
+   "cost": 5200,
+   "price": 14,
+   "cap": 4,
+   "dur": 14,
+   "fun": 70,
+   "wear": 7,
+   "kind": "attraction",
+   "unlock": 4,
+   "color": "#00b4d8",
+   "glyph": "VR",
+   "blurb": "The future of fun. Pricey to keep running."
+  },
+  "escape": {
+   "name": "Escape Room",
+   "cat": "attractions",
+   "w": 4,
+   "h": 3,
+   "cost": 3600,
+   "price": 12,
+   "cap": 5,
+   "dur": 24,
+   "fun": 50,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 4,
+   "group": true,
+   "color": "#3d405b",
+   "glyph": "ESCAPE",
+   "blurb": "Five friends, one locked room, a lot of clay clues. Groups love it; little kids are too scared."
+  },
+  "rink": {
+   "name": "Roller Rink",
+   "cat": "attractions",
+   "w": 6,
+   "h": 4,
+   "cost": 4800,
+   "price": 8,
+   "cap": 8,
+   "dur": 18,
+   "fun": 58,
+   "wear": 4,
+   "kind": "attraction",
+   "unlock": 4,
+   "color": "#e76f51",
+   "glyph": "RINK",
+   "blurb": "Eight skaters, one disco ball and a lot of wobbling. Families and teens."
+  },
+  "snack": {
+   "name": "Snack Bar",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 400,
+   "price": 5,
+   "cap": 2,
+   "dur": 4,
+   "fun": 3,
+   "wear": 1,
+   "kind": "snack",
+   "hunger": 70,
+   "unlock": 0,
+   "blurb": "Restores hunger. Pretzels, mostly."
+  },
+  "prizecounter": {
+   "name": "Prize Counter",
+   "cat": "amenities",
+   "w": 3,
+   "h": 1,
+   "cost": 800,
+   "price": 0,
+   "cap": 2,
+   "dur": 5,
+   "fun": 6,
+   "wear": 0,
+   "kind": "prize",
+   "unlock": 1,
+   "color": "#ff70a6",
+   "glyph": "PRIZES",
+   "blurb": "Guests trade arcade and bowling tickets for cheap prizes. You stock the prizes (Data > Prizes)."
+  },
+  "soda": {
+   "name": "Soda Machine",
+   "cat": "amenities",
+   "w": 1,
+   "h": 1,
+   "cost": 150,
+   "price": 2,
+   "cap": 1,
+   "dur": 2,
+   "fun": 1,
+   "wear": 1,
+   "kind": "snack",
+   "hunger": 18,
+   "unlock": 0,
+   "color": "#d00000",
+   "glyph": "SODA",
+   "blurb": "A little hunger relief. Very fizzy."
+  },
+  "pizza": {
+   "name": "Pizza Counter",
+   "cat": "amenities",
+   "w": 3,
+   "h": 1,
+   "cost": 900,
+   "price": 10,
+   "cap": 3,
+   "dur": 6,
+   "fun": 4,
+   "wear": 1,
+   "kind": "snack",
+   "hunger": 95,
+   "unlock": 1,
+   "blurb": "A real meal. Guests stay longer."
+  },
+  "restroom": {
+   "name": "Restroom",
+   "cat": "amenities",
+   "w": 2,
+   "h": 2,
+   "cost": 350,
+   "price": 0,
+   "cap": 2,
+   "dur": 4,
+   "fun": 0,
+   "wear": 1,
+   "kind": "restroom",
+   "unlock": 0,
+   "blurb": "Because guests gotta go."
+  },
+  "giftshop": {
+   "name": "Gift Shop",
+   "cat": "amenities",
+   "w": 3,
+   "h": 1,
+   "cost": 1200,
+   "price": 12,
+   "cap": 3,
+   "dur": 5,
+   "fun": 5,
+   "wear": 0,
+   "kind": "shop",
+   "unlock": 2,
+   "blurb": "Happy guests buy a souvenir on the way out."
+  },
+  "shoes": {
+   "name": "Shoe Rental",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 500,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "shoes",
+   "unlock": 1,
+   "color": "#c1121f",
+   "glyph": "SHOES",
+   "blurb": "Rents shoes ($3/game). Holds 16 pairs. Worn shoes need a Shoe Cleaner or Sanitizer. Buy sizes in Data (D)."
+  },
+  "sanitizer": {
+   "name": "Shoe Sanitizer",
+   "cat": "amenities",
+   "w": 1,
+   "h": 1,
+   "cost": 450,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "sanitizer",
+   "unlock": 1,
+   "color": "#00b4d8",
+   "glyph": "CLEAN",
+   "blurb": "Machine that cleans returned rental shoes (about 1 pair every 8 s). Dirty shoes cannot be rented."
+  },
+  "ballreturn": {
+   "name": "Ball Return",
+   "cat": "amenities",
+   "w": 1,
+   "h": 1,
+   "cost": 120,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "ballreturn",
+   "unlock": 0,
+   "color": "#495057",
+   "glyph": "RET",
+   "blurb": "Sends balls back. Covers 2 lanes. Without one, games run slow and guests grumble."
+  },
+  "ballrack": {
+   "name": "Ball Rack",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 300,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "rack",
+   "unlock": 0,
+   "color": "#6d597a",
+   "glyph": "BALLS",
+   "blurb": "Holds 12 balls. Buy different weights in the Data screen (D)."
+  },
+  "party": {
+   "name": "Party Room",
+   "cat": "amenities",
+   "w": 4,
+   "h": 3,
+   "cost": 2400,
+   "price": 0,
+   "cap": 14,
+   "dur": 26,
+   "fun": 25,
+   "wear": 0,
+   "kind": "party",
+   "perk": "party",
+   "unlock": 3,
+   "color": "#ff70a6",
+   "glyph": "PARTY",
+   "blurb": "Birthday kids are herded in here for cake. Parties pay far more with one."
+  },
+  "bench": {
+   "name": "Bench",
+   "cat": "decor",
+   "w": 1,
+   "h": 1,
+   "cost": 40,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "comfort",
+   "unlock": 0,
+   "blurb": "Comfort for tired guests."
+  },
+  "bin": {
+   "name": "Trash Bin",
+   "cat": "decor",
+   "w": 1,
+   "h": 1,
+   "cost": 25,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "bin",
+   "unlock": 0,
+   "blurb": "Cuts littering nearby."
+  },
+  "plant": {
+   "name": "Potted Plant",
+   "cat": "decor",
+   "w": 1,
+   "h": 1,
+   "cost": 30,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "plant",
+   "unlock": 0,
+   "blurb": "Makes the place feel fancy."
+  },
+  "scoreboard": {
+   "name": "Scoreboard",
+   "cat": "decor",
+   "w": 2,
+   "h": 1,
+   "cost": 450,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "scoreboard",
+   "unlock": 1,
+   "color": "#0b132b",
+   "glyph": "SCORES",
+   "blurb": "Click it to see every lane, the Hall of Fame and recent games. Guests like it."
+  },
+  "fountain": {
+   "name": "Fountain",
+   "cat": "decor",
+   "w": 2,
+   "h": 2,
+   "cost": 600,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "fountain",
+   "unlock": 3,
+   "color": "#4cc9f0",
+   "glyph": "FOUNT",
+   "blurb": "Soothes guests within a few tiles."
+  },
+  "neon": {
+   "name": "Neon Sign",
+   "cat": "decor",
+   "w": 1,
+   "h": 1,
+   "cost": 350,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "neon",
+   "unlock": 3,
+   "color": "#ff006e",
+   "glyph": "OPEN",
+   "blurb": "Draws more guests in. Up to 3 count."
+  }
+ },
+ "STAFF_DEFS": {
+  "handyman": {
+   "name": "Handyman",
+   "wage": 45,
+   "unlock": 0,
+   "blurb": "Repairs broken and worn attractions."
+  },
+  "janitor": {
+   "name": "Janitor",
+   "wage": 35,
+   "unlock": 0,
+   "blurb": "Sweeps up litter and puddles."
+  },
+  "mascot": {
+   "name": "Mascot",
+   "wage": 50,
+   "unlock": 0,
+   "blurb": "Sir Strikealot cheers up nearby guests and shoos pigeons."
+  },
+  "shoecleaner": {
+   "name": "Shoe Cleaner",
+   "wage": 28,
+   "unlock": 1,
+   "blurb": "Sprays and sanitizes returned rental shoes (about 1 pair every 4 s). Dirty shoes cannot be rented."
+  },
+  "ballrunner": {
+   "name": "Ball Runner",
+   "wage": 30,
+   "unlock": 0,
+   "blurb": "Fetches balls by hand for 3-5 lanes (skill). Cheaper than nothing, dearer than a Ball Return."
+  },
+  "lawyer": {
+   "name": "Lawyer",
+   "wage": 65,
+   "unlock": 2,
+   "blurb": "Reads sponsor fine print BEFORE you sign (shows how each deal can be voided) and flags the nasty ones."
+  },
+  "booker": {
+   "name": "Booking Assistant",
+   "wage": 40,
+   "unlock": 1,
+   "blurb": "Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day)."
+  },
+  "security": {
+   "name": "Security",
+   "wage": 55,
+   "unlock": 2,
+   "blurb": "Stops food fights and vandals before they start."
+  }
+ },
+ "GOALS": [
+  {
+   "star": 1,
+   "title": "Opening Weekend",
+   "reqs": [
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 20
+    },
+    {
+     "id": "lanes",
+     "label": "Own bowling lanes",
+     "target": 2
+    }
+   ],
+   "unlocks": "Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Rental"
+  },
+  {
+   "star": 2,
+   "title": "Family Favourite",
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 60
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 3000
+    },
+    {
+     "id": "bumper",
+     "label": "Own a bumper arena",
+     "target": 1
+    },
+    {
+     "id": "restroom",
+     "label": "Own a restroom",
+     "target": 1
+    }
+   ],
+   "unlocks": "Laser Tag, Mini Golf, Claw Machine, Gift Shop, Security"
+  },
+  {
+   "star": 3,
+   "title": "Rising Star",
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 68
+    },
+    {
+     "id": "lanes",
+     "label": "Own bowling lanes",
+     "target": 4
+    },
+    {
+     "id": "laser",
+     "label": "Own a laser tag arena",
+     "target": 1
+    },
+    {
+     "id": "attypes",
+     "label": "Different attraction types",
+     "target": 4
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 120
+    }
+   ],
+   "unlocks": "Party Room, Ball Pit, Photo Booth, Fountain, Neon Sign"
+  },
+  {
+   "star": 4,
+   "title": "Destination Attraction",
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 75
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 12000
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 350
+    },
+    {
+     "id": "attypes",
+     "label": "Different attraction types",
+     "target": 6
+    },
+    {
+     "id": "plot",
+     "label": "Land size (1-5)",
+     "target": 3
+    }
+   ],
+   "unlocks": "VR Arena, Escape Room, Roller Rink"
+  },
+  {
+   "star": 5,
+   "title": "Fun Center of the Year",
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 82
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 800
+    },
+    {
+     "id": "attypes",
+     "label": "Different attraction types",
+     "target": 8
+    },
+    {
+     "id": "staff",
+     "label": "Staff on payroll",
+     "target": 6
+    },
+    {
+     "id": "plot",
+     "label": "Land size (1-5)",
+     "target": 4
+    }
+   ],
+   "unlocks": ""
+  }
+ ],
+ "SCENARIOS": {
+  "pinwheel": {
+   "name": "Pinwheel Lanes",
+   "town": "Strikeville",
+   "blurb": "Your first alley. Earn two stars before the bank loses patience.",
+   "cash": 3000,
+   "stars": 0,
+   "plot": 0,
+   "dayLimit": 40,
+   "medals": [
+    22,
+    30,
+    40
+   ],
+   "reqs": [
+    {
+     "id": "stars",
+     "label": "Earn stars",
+     "target": 2
+    }
+   ],
+   "build": []
+  },
+  "rustbelt": {
+   "name": "Rust Belt Rescue",
+   "town": "Gutter Falls",
+   "blurb": "A run-down alley with tired lanes and a bad reputation. Save it.",
+   "cash": 1500,
+   "stars": 0,
+   "plot": 0,
+   "rating": 38,
+   "dayLimit": 32,
+   "medals": [
+    19,
+    25,
+    32
+   ],
+   "mods": {
+    "spawn": 0.85
+   },
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 58
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 4000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     19,
+     16,
+     25
+    ],
+    [
+     "lane",
+     22,
+     16,
+     30
+    ],
+    [
+     "lane",
+     25,
+     16,
+     20
+    ],
+    [
+     "snack",
+     20,
+     26,
+     40
+    ],
+    [
+     "restroom",
+     27,
+     26,
+     35
+    ]
+   ]
+  },
+  "resort": {
+   "name": "Lakeview Resort",
+   "town": "Pine Harbor",
+   "blurb": "Rich tourists, rich prices. Everything costs 30% more.",
+   "cash": 8000,
+   "stars": 1,
+   "plot": 1,
+   "dayLimit": 48,
+   "medals": [
+    30,
+    39,
+    48
+   ],
+   "mods": {
+    "wallet": 1.6,
+    "cost": 1.3
+   },
+   "reqs": [
+    {
+     "id": "stars",
+     "label": "Earn stars",
+     "target": 3
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 16000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     19,
+     16
+    ],
+    [
+     "lane",
+     22,
+     16
+    ],
+    [
+     "snack",
+     20,
+     26
+    ],
+    [
+     "restroom",
+     27,
+     26
+    ]
+   ]
+  },
+  "birthday": {
+   "name": "Birthday Capital",
+   "town": "Cakewood",
+   "blurb": "Kids everywhere and a Party Room waiting. Host birthdays in bulk.",
+   "cash": 5000,
+   "stars": 3,
+   "plot": 1,
+   "dayLimit": 35,
+   "medals": [
+    18,
+    26,
+    35
+   ],
+   "mods": {
+    "kids": 0.25,
+    "offerBias": "birthday"
+   },
+   "reqs": [
+    {
+     "id": "parties",
+     "label": "Birthday parties hosted (walk-ins and bookings)",
+     "target": 12
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 62
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     19,
+     16
+    ],
+    [
+     "lane",
+     22,
+     16
+    ],
+    [
+     "party",
+     26,
+     18
+    ],
+    [
+     "snack",
+     20,
+     26
+    ],
+    [
+     "restroom",
+     27,
+     26
+    ],
+    [
+     "arcade",
+     15,
+     16
+    ]
+   ]
+  },
+  "league": {
+   "name": "Championship Town",
+   "town": "Perfect City",
+   "blurb": "The league is serious. Host tournaments and build out the lanes.",
+   "cash": 6000,
+   "stars": 2,
+   "plot": 1,
+   "dayLimit": 45,
+   "medals": [
+    30,
+    38,
+    45
+   ],
+   "reqs": [
+    {
+     "id": "tourneys",
+     "label": "Tournaments hosted",
+     "target": 3
+    },
+    {
+     "id": "lanes",
+     "label": "Own bowling lanes",
+     "target": 6
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 12000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     14
+    ],
+    [
+     "lane",
+     19,
+     14
+    ],
+    [
+     "lane",
+     22,
+     14
+    ],
+    [
+     "lane",
+     25,
+     14
+    ],
+    [
+     "snack",
+     20,
+     24
+    ],
+    [
+     "restroom",
+     28,
+     24
+    ]
+   ]
+  },
+  "booked": {
+   "name": "Booked Solid",
+   "town": "Eventville",
+   "blurb": "The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.",
+   "cash": 7000,
+   "stars": 3,
+   "plot": 1,
+   "dayLimit": 40,
+   "medals": [
+    22,
+    31,
+    40
+   ],
+   "mods": {
+    "contracts": true
+   },
+   "maxFailed": 2,
+   "reqs": [
+    {
+     "id": "cdone",
+     "label": "Contracts completed",
+     "target": 7
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 62
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     14
+    ],
+    [
+     "lane",
+     19,
+     14
+    ],
+    [
+     "lane",
+     22,
+     14
+    ],
+    [
+     "lane",
+     25,
+     14
+    ],
+    [
+     "arcade",
+     14,
+     22
+    ],
+    [
+     "arcade",
+     15,
+     22
+    ],
+    [
+     "snack",
+     20,
+     24
+    ],
+    [
+     "soda",
+     22,
+     24
+    ],
+    [
+     "restroom",
+     28,
+     24
+    ],
+    [
+     "party",
+     28,
+     14
+    ]
+   ]
+  },
+  "sponsors": {
+   "name": "Brought To You By",
+   "town": "Logoville",
+   "blurb": "Every wall has a logo and every logo has a lawyer. See how many sponsors you can juggle at once, and keep every catch, and every clause, straight. Lose more than three deals and the town goes back to billboards.",
+   "cash": 9000,
+   "stars": 3,
+   "plot": 2,
+   "dayLimit": 42,
+   "medals": [
+    26,
+    34,
+    42
+   ],
+   "mods": {
+    "ads": true,
+    "adSlots": 5,
+    "adRate": 2
+   },
+   "maxBroke": 3,
+   "reqs": [
+    {
+     "id": "adpeak",
+     "label": "Sponsors held at once",
+     "target": 4
+    },
+    {
+     "id": "adearned",
+     "label": "Sponsor money earned",
+     "target": 5000
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 56
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     14,
+     14
+    ],
+    [
+     "lane",
+     17,
+     14
+    ],
+    [
+     "lane",
+     20,
+     14
+    ],
+    [
+     "lane",
+     23,
+     14
+    ],
+    [
+     "arcade",
+     14,
+     22
+    ],
+    [
+     "arcade",
+     15,
+     22
+    ],
+    [
+     "pizza",
+     20,
+     24
+    ],
+    [
+     "snack",
+     24,
+     24
+    ],
+    [
+     "restroom",
+     28,
+     24
+    ]
+   ]
+  },
+  "pizza": {
+   "name": "Pizza Panic",
+   "town": "Crustville",
+   "blurb": "The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.",
+   "cash": 3500,
+   "stars": 1,
+   "plot": 0,
+   "dayLimit": 38,
+   "medals": [
+    26,
+    32,
+    38
+   ],
+   "mods": {
+    "kids": 0.1
+   },
+   "reqs": [
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 220
+    },
+    {
+     "id": "menu",
+     "label": "Menu items on offer",
+     "target": 5
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 64
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 7000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     19,
+     15
+    ],
+    [
+     "lane",
+     22,
+     15
+    ],
+    [
+     "arcade",
+     26,
+     15
+    ],
+    [
+     "arcade",
+     27,
+     15
+    ],
+    [
+     "snack",
+     19,
+     24
+    ],
+    [
+     "pizza",
+     23,
+     24
+    ],
+    [
+     "restroom",
+     27,
+     25
+    ]
+   ]
+  },
+  "ticket": {
+   "name": "Ticket Town",
+   "town": "Tokenburg",
+   "blurb": "Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.",
+   "cash": 5500,
+   "stars": 2,
+   "plot": 1,
+   "dayLimit": 38,
+   "medals": [
+    22,
+    30,
+    38
+   ],
+   "mods": {
+    "kids": 0.15
+   },
+   "reqs": [
+    {
+     "id": "prizes",
+     "label": "Prizes handed out",
+     "target": 400
+    },
+    {
+     "id": "attypes",
+     "label": "Different attraction types",
+     "target": 5
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 66
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     13
+    ],
+    [
+     "arcade",
+     20,
+     14
+    ],
+    [
+     "arcade",
+     21,
+     14
+    ],
+    [
+     "arcade",
+     22,
+     14
+    ],
+    [
+     "pinball",
+     24,
+     14
+    ],
+    [
+     "airhockey",
+     26,
+     14
+    ],
+    [
+     "prizecounter",
+     20,
+     18
+    ],
+    [
+     "snack",
+     16,
+     24
+    ],
+    [
+     "soda",
+     20,
+     24
+    ],
+    [
+     "restroom",
+     29,
+     24
+    ]
+   ]
+  },
+  "crew": {
+   "name": "Staff Meeting",
+   "town": "Payrollton",
+   "blurb": "Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.",
+   "cash": 7000,
+   "stars": 3,
+   "plot": 1,
+   "dayLimit": 44,
+   "medals": [
+    26,
+    35,
+    44
+   ],
+   "mods": {
+    "wage": 1.25
+   },
+   "reqs": [
+    {
+     "id": "staff",
+     "label": "Staff on payroll",
+     "target": 7
+    },
+    {
+     "id": "skilled",
+     "label": "Staff at skill 3 or more",
+     "target": 3
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 68
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 9000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     13
+    ],
+    [
+     "lane",
+     19,
+     13
+    ],
+    [
+     "lane",
+     22,
+     13
+    ],
+    [
+     "bumper",
+     26,
+     13
+    ],
+    [
+     "arcade",
+     16,
+     22
+    ],
+    [
+     "snack",
+     20,
+     24
+    ],
+    [
+     "restroom",
+     29,
+     24
+    ],
+    [
+     "shoes",
+     24,
+     22
+    ]
+   ]
+  },
+  "regulars": {
+   "name": "Cheers & Gutters",
+   "town": "Normstown",
+   "blurb": "Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.",
+   "cash": 5000,
+   "stars": 2,
+   "plot": 1,
+   "dayLimit": 40,
+   "medals": [
+    24,
+    32,
+    40
+   ],
+   "mods": {
+    "spawn": 0.9
+   },
+   "reqs": [
+    {
+     "id": "regs",
+     "label": "Regulars met",
+     "target": 10
+    },
+    {
+     "id": "loyal",
+     "label": "Loyal regulars",
+     "target": 3
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 70
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     13
+    ],
+    [
+     "lane",
+     19,
+     13
+    ],
+    [
+     "lane",
+     22,
+     13
+    ],
+    [
+     "claw",
+     26,
+     14
+    ],
+    [
+     "snack",
+     20,
+     24
+    ],
+    [
+     "restroom",
+     29,
+     24
+    ],
+    [
+     "shoes",
+     24,
+     22
+    ],
+    [
+     "ballrack",
+     16,
+     22
+    ]
+   ]
+  },
+  "acrossstreet": {
+   "name": "Across the Street",
+   "town": "Megaville",
+   "blurb": "MegaBowl Corp just opened across the road. It has 60 lanes, a fog machine and a CEO. Win your customers back one strike at a time.",
+   "cash": 8500,
+   "stars": 3,
+   "plot": 1,
+   "dayLimit": 42,
+   "medals": [
+    24,
+    33,
+    42
+   ],
+   "mods": {
+    "rival": 0.35
+   },
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 76
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 700
+    },
+    {
+     "id": "tourneys",
+     "label": "Tournaments hosted",
+     "target": 3
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     13
+    ],
+    [
+     "lane",
+     19,
+     13
+    ],
+    [
+     "lane",
+     22,
+     13
+    ],
+    [
+     "lane",
+     25,
+     13
+    ],
+    [
+     "laser",
+     14,
+     22
+    ],
+    [
+     "snack",
+     21,
+     24
+    ],
+    [
+     "soda",
+     23,
+     24
+    ],
+    [
+     "restroom",
+     29,
+     24
+    ]
+   ]
+  },
+  "inspector": {
+   "name": "Inspection Day",
+   "town": "Mildew Heights",
+   "blurb": "Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.",
+   "cash": 7500,
+   "stars": 3,
+   "plot": 1,
+   "dayLimit": 36,
+   "medals": [
+    24,
+    30,
+    36
+   ],
+   "ratingFloor": 45,
+   "rating": 56,
+   "reqs": [
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 78
+    },
+    {
+     "id": "restroom",
+     "label": "Own restrooms",
+     "target": 3
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 9000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     16,
+     13,
+     45
+    ],
+    [
+     "lane",
+     19,
+     13,
+     40
+    ],
+    [
+     "lane",
+     22,
+     13,
+     55
+    ],
+    [
+     "arcade",
+     26,
+     14,
+     35
+    ],
+    [
+     "arcade",
+     27,
+     14,
+     30
+    ],
+    [
+     "snack",
+     20,
+     24,
+     40
+    ],
+    [
+     "restroom",
+     29,
+     24,
+     30
+    ]
+   ]
+  },
+  "revival": {
+   "name": "Roller Revival",
+   "town": "Rollerton",
+   "blurb": "Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.",
+   "cash": 11000,
+   "stars": 4,
+   "plot": 2,
+   "dayLimit": 48,
+   "medals": [
+    30,
+    39,
+    48
+   ],
+   "mods": {
+    "teen": 0.12
+   },
+   "reqs": [
+    {
+     "id": "rink",
+     "label": "Own a Roller Rink",
+     "target": 1
+    },
+    {
+     "id": "escape",
+     "label": "Own an Escape Room",
+     "target": 1
+    },
+    {
+     "id": "records",
+     "label": "Escape Room records",
+     "target": 2
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 74
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 450
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     12,
+     12
+    ],
+    [
+     "lane",
+     15,
+     12
+    ],
+    [
+     "lane",
+     18,
+     12
+    ],
+    [
+     "arcade",
+     22,
+     12
+    ],
+    [
+     "arcade",
+     23,
+     12
+    ],
+    [
+     "pinball",
+     25,
+     12
+    ],
+    [
+     "snack",
+     14,
+     24
+    ],
+    [
+     "soda",
+     17,
+     24
+    ],
+    [
+     "restroom",
+     27,
+     24
+    ],
+    [
+     "ballreturn",
+     14,
+     20
+    ],
+    [
+     "ballreturn",
+     17,
+     20
+    ]
+   ]
+  },
+  "recession": {
+   "name": "Penny Pinchers",
+   "town": "Thriftbury",
+   "blurb": "Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.",
+   "cash": 9000,
+   "stars": 4,
+   "plot": 2,
+   "dayLimit": 55,
+   "medals": [
+    32,
+    43,
+    55
+   ],
+   "mods": {
+    "wage": 1.4,
+    "cost": 1.3,
+    "wallet": 0.7
+   },
+   "reqs": [
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 13000
+    },
+    {
+     "id": "profit",
+     "label": "Profit in a single day",
+     "target": 800
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 74
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     12,
+     12
+    ],
+    [
+     "lane",
+     15,
+     12
+    ],
+    [
+     "lane",
+     18,
+     12
+    ],
+    [
+     "lane",
+     21,
+     12
+    ],
+    [
+     "bumper",
+     26,
+     12
+    ],
+    [
+     "laser",
+     31,
+     12
+    ],
+    [
+     "snack",
+     14,
+     24
+    ],
+    [
+     "pizza",
+     18,
+     24
+    ],
+    [
+     "restroom",
+     24,
+     24
+    ],
+    [
+     "party",
+     28,
+     22
+    ]
+   ]
+  },
+  "franchise1": {
+   "name": "Franchise: Location One",
+   "town": "Duplicate Springs",
+   "blurb": "Your accountant says you should open a second location. Your accountant has never opened a second location. Grow big, grow fast.",
+   "cash": 14000,
+   "stars": 3,
+   "plot": 2,
+   "dayLimit": 50,
+   "medals": [
+    34,
+    42,
+    50
+   ],
+   "mods": {
+    "contracts": true
+   },
+   "reqs": [
+    {
+     "id": "lanes",
+     "label": "Own bowling lanes",
+     "target": 8
+    },
+    {
+     "id": "attypes",
+     "label": "Different attraction types",
+     "target": 7
+    },
+    {
+     "id": "cdone",
+     "label": "Contracts completed",
+     "target": 4
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 22000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     12,
+     12
+    ],
+    [
+     "lane",
+     15,
+     12
+    ],
+    [
+     "lane",
+     18,
+     12
+    ],
+    [
+     "lane",
+     21,
+     12
+    ],
+    [
+     "bumper",
+     26,
+     12
+    ],
+    [
+     "laser",
+     31,
+     12
+    ],
+    [
+     "arcade",
+     12,
+     22
+    ],
+    [
+     "snack",
+     16,
+     24
+    ],
+    [
+     "soda",
+     18,
+     24
+    ],
+    [
+     "restroom",
+     24,
+     24
+    ],
+    [
+     "party",
+     28,
+     22
+    ],
+    [
+     "shoes",
+     21,
+     22
+    ]
+   ]
+  },
+  "franchise2": {
+   "name": "Franchise: Location Two",
+   "town": "Triplet Bay",
+   "blurb": "Location Two has a rival, a restless staff and a coupon problem. Hold a tournament, beat Big Lou, and keep both feet on the lanes.",
+   "cash": 16000,
+   "stars": 4,
+   "plot": 2,
+   "dayLimit": 50,
+   "medals": [
+    24,
+    34,
+    50
+   ],
+   "mods": {
+    "contracts": true,
+    "rival": 0.25,
+    "wage": 1.15
+   },
+   "maxFailed": 2,
+   "reqs": [
+    {
+     "id": "stars",
+     "label": "Earn stars",
+     "target": 5
+    },
+    {
+     "id": "owner",
+     "label": "Beat Big Lou",
+     "target": 2
+    },
+    {
+     "id": "tourneys",
+     "label": "Tournaments hosted",
+     "target": 4
+    },
+    {
+     "id": "cgreat",
+     "label": "Five-star contracts",
+     "target": 2
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     12,
+     12
+    ],
+    [
+     "lane",
+     15,
+     12
+    ],
+    [
+     "lane",
+     18,
+     12
+    ],
+    [
+     "lane",
+     21,
+     12
+    ],
+    [
+     "bumper",
+     26,
+     12
+    ],
+    [
+     "laser",
+     31,
+     12
+    ],
+    [
+     "minigolf",
+     12,
+     21
+    ],
+    [
+     "snack",
+     21,
+     24
+    ],
+    [
+     "pizza",
+     24,
+     24
+    ],
+    [
+     "restroom",
+     30,
+     24
+    ],
+    [
+     "party",
+     33,
+     21
+    ],
+    [
+     "prizecounter",
+     20,
+     20
+    ]
+   ]
+  },
+  "finale": {
+   "name": "The MegaBowl Showdown",
+   "town": "Megabuck Heights",
+   "blurb": "Chet Megabuck wants your alley, your lanes and your pretzel recipe. Five stars, a packed calendar and a full trophy case. Winner keeps the town.",
+   "cash": 20000,
+   "stars": 4,
+   "plot": 3,
+   "dayLimit": 60,
+   "medals": [
+    36,
+    48,
+    60
+   ],
+   "mods": {
+    "contracts": true,
+    "rival": 0.45,
+    "wage": 1.2
+   },
+   "maxFailed": 2,
+   "ratingFloor": 40,
+   "reqs": [
+    {
+     "id": "stars",
+     "label": "Earn stars",
+     "target": 5
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 82
+    },
+    {
+     "id": "cgreat",
+     "label": "Five-star contracts",
+     "target": 3
+    },
+    {
+     "id": "tourneys",
+     "label": "Tournaments hosted",
+     "target": 3
+    },
+    {
+     "id": "owner",
+     "label": "Beat Big Lou",
+     "target": 2
+    },
+    {
+     "id": "cash",
+     "label": "Cash on hand",
+     "target": 40000
+    }
+   ],
+   "build": [
+    [
+     "lane",
+     8,
+     11
+    ],
+    [
+     "lane",
+     11,
+     11
+    ],
+    [
+     "lane",
+     14,
+     11
+    ],
+    [
+     "lane",
+     17,
+     11
+    ],
+    [
+     "lane",
+     20,
+     11
+    ],
+    [
+     "bumper",
+     25,
+     11
+    ],
+    [
+     "laser",
+     31,
+     11
+    ],
+    [
+     "arcade",
+     8,
+     21
+    ],
+    [
+     "snack",
+     14,
+     24
+    ],
+    [
+     "pizza",
+     18,
+     24
+    ],
+    [
+     "soda",
+     22,
+     24
+    ],
+    [
+     "restroom",
+     26,
+     24
+    ],
+    [
+     "party",
+     30,
+     21
+    ],
+    [
+     "prizecounter",
+     12,
+     20
+    ],
+    [
+     "shoes",
+     22,
+     21
+    ]
+   ]
+  },
+  "sandbox": {
+   "name": "Sandbox",
+   "town": "Anywhere",
+   "blurb": "Big budget, all unlocked, no bankruptcy. Just build.",
+   "cash": 60000,
+   "stars": 5,
+   "plot": 4,
+   "noBankrupt": true,
+   "reqs": [],
+   "build": []
+  }
+ },
+ "CHAPTERS": [
+  {
+   "id": 1,
+   "name": "Chapter 1: Grand Opening",
+   "blurb": "Strikeville, Gutter Falls and a very large pizza.",
+   "list": [
+    "pinwheel",
+    "rustbelt",
+    "pizza"
+   ],
+   "pts": 0
+  },
+  {
+   "id": 2,
+   "name": "Chapter 2: Family Business",
+   "blurb": "Birthdays, tourists, tickets and a league that takes itself seriously.",
+   "list": [
+    "birthday",
+    "resort",
+    "ticket",
+    "league"
+   ],
+   "pts": 3
+  },
+  {
+   "id": 3,
+   "name": "Chapter 3: Open for Business",
+   "blurb": "Clients, crew and a bar full of regulars.",
+   "list": [
+    "booked",
+    "sponsors",
+    "crew",
+    "regulars"
+   ],
+   "pts": 7
+  },
+  {
+   "id": 4,
+   "name": "Chapter 4: MegaBowl Rising",
+   "blurb": "A rival, an inspector, a roller rink and a recession walk into a bowling alley.",
+   "list": [
+    "acrossstreet",
+    "inspector",
+    "revival",
+    "recession"
+   ],
+   "pts": 12
+  },
+  {
+   "id": 5,
+   "name": "Chapter 5: Franchise Fever",
+   "blurb": "Two more locations, one more headache, and the end of the road.",
+   "list": [
+    "franchise1",
+    "franchise2",
+    "finale"
+   ],
+   "pts": 17
+  }
+ ],
+ "PLOTS": [
+  {
+   "x0": 18,
+   "y0": 14,
+   "x1": 30,
+   "y1": 29,
+   "cost": 0
+  },
+  {
+   "x0": 14,
+   "y0": 12,
+   "x1": 34,
+   "y1": 29,
+   "cost": 5000
+  },
+  {
+   "x0": 9,
+   "y0": 10,
+   "x1": 39,
+   "y1": 29,
+   "cost": 10000
+  },
+  {
+   "x0": 4,
+   "y0": 6,
+   "x1": 44,
+   "y1": 29,
+   "cost": 18000
+  },
+  {
+   "x0": 2,
+   "y0": 2,
+   "x1": 46,
+   "y1": 29,
+   "cost": 30000
+  }
+ ],
+ "MENU": {
+  "pretzel": {
+   "name": "Pretzel",
+   "hunger": 55,
+   "cost": 1,
+   "fee": 8,
+   "at": "snack"
+  },
+  "nachos": {
+   "name": "Nachos",
+   "hunger": 70,
+   "cost": 2,
+   "fee": 12,
+   "at": "snack"
+  },
+  "candy": {
+   "name": "Candy",
+   "hunger": 30,
+   "cost": 0.5,
+   "fee": 6,
+   "at": "snack"
+  },
+  "hotdog": {
+   "name": "Hot dog",
+   "hunger": 65,
+   "cost": 1.5,
+   "fee": 10,
+   "at": "snack"
+  },
+  "icecream": {
+   "name": "Ice cream",
+   "hunger": 50,
+   "cost": 1.5,
+   "fee": 10,
+   "at": "snack"
+  },
+  "slice": {
+   "name": "Pizza slice",
+   "hunger": 90,
+   "cost": 3,
+   "fee": 12,
+   "at": "pizza"
+  },
+  "soda": {
+   "name": "Soda",
+   "hunger": 25,
+   "cost": 0.7,
+   "fee": 6,
+   "at": "soda"
+  }
+ },
+ "PRIZES": {
+  "spider": {
+   "name": "Plastic Spider",
+   "tickets": 25,
+   "cost": 0.4
+  },
+  "glow": {
+   "name": "Glow Necklace",
+   "tickets": 50,
+   "cost": 0.8
+  },
+  "ball": {
+   "name": "Bouncy Ball",
+   "tickets": 40,
+   "cost": 0.6
+  },
+  "hand": {
+   "name": "Sticky Hand",
+   "tickets": 60,
+   "cost": 1
+  },
+  "kazoo": {
+   "name": "Kazoo",
+   "tickets": 80,
+   "cost": 1.2
+  },
+  "teddy": {
+   "name": "Mini Teddy",
+   "tickets": 100,
+   "cost": 2.5
+  },
+  "keychain": {
+   "name": "Pin Keychain",
+   "tickets": 150,
+   "cost": 3
+  },
+  "plush": {
+   "name": "Giant Plush Pin",
+   "tickets": 500,
+   "cost": 12
+  }
+ },
+ "TICKETS": {
+  "arcade": 12,
+  "pinball": 15,
+  "airhockey": 14,
+  "bumper": 10,
+  "minigolf": 8,
+  "ballpit": 6,
+  "laser": 14,
+  "vr": 16
+ },
+ "CTYPES": {
+  "playdate": {
+   "name": "Playdate",
+   "icon": "🧸",
+   "stars": 1,
+   "kind": "kid",
+   "n": [
+    6,
+    8
+   ],
+   "pay": 260,
+   "clients": [
+    "The Okafor twins",
+    "Mrs. Lindqvist",
+    "Tiny Tim's dad",
+    "The Park-Reyes family"
+   ]
+  },
+  "birthday": {
+   "name": "Birthday Party",
+   "icon": "🎂",
+   "stars": 3,
+   "kind": "kid",
+   "n": [
+    8,
+    12
+   ],
+   "pay": 560,
+   "clients": [
+    "Brayden's mom",
+    "The Hendersons",
+    "Ms. Abernathy (age 7)",
+    "Grandma Pearl"
+   ]
+  },
+  "reserve": {
+   "name": "Lane Reservation",
+   "icon": "☎️",
+   "stars": 1,
+   "kind": "normal",
+   "n": [
+    4,
+    6
+   ],
+   "pay": 150,
+   "clients": [
+    "Dave (called twice)",
+    "The Hendersons",
+    "Priya & friends",
+    "Coach Mulligan",
+    "A very polite stranger"
+   ]
+  },
+  "league": {
+   "name": "League Night",
+   "icon": "🎳",
+   "stars": 1,
+   "kind": "league",
+   "n": [
+    8,
+    10
+   ],
+   "pay": 760,
+   "clients": [
+    "Tri-County Bowling League",
+    "The Wednesday Wreckers",
+    "Lenny's Lunatics",
+    "Perfect City Pinheads"
+   ]
+  },
+  "corporate": {
+   "name": "Corporate Outing",
+   "icon": "👔",
+   "stars": 2,
+   "kind": "normal",
+   "n": [
+    8,
+    12
+   ],
+   "pay": 980,
+   "clients": [
+    "Synergy Dynamics",
+    "Acme Paperclip Co.",
+    "Dunder-Spare Paper",
+    "Totally Legit Financial"
+   ]
+  },
+  "fieldtrip": {
+   "name": "School Field Trip",
+   "icon": "🚌",
+   "stars": 3,
+   "kind": "kid",
+   "n": [
+    14,
+    18
+   ],
+   "pay": 900,
+   "clients": [
+    "Maple Elementary",
+    "Mrs. Tibbs's class 4B",
+    "Lakeview Middle School"
+   ]
+  },
+  "wedding": {
+   "name": "Wedding Reception",
+   "icon": "💒",
+   "stars": 4,
+   "kind": "normal",
+   "n": [
+    16,
+    20
+   ],
+   "pay": 1900,
+   "clients": [
+    "Chloe & Dmitri",
+    "The Okonkwo-Bell wedding",
+    "Sam & Sam"
+   ]
+  }
+ },
+ "SEASONS": [
+  {
+   "id": "spring",
+   "name": "Spring",
+   "icon": "☔",
+   "spawn": 1,
+   "kids": 0.12,
+   "blurb": "Showers bring crowds indoors."
+  },
+  {
+   "id": "summer",
+   "name": "Summer",
+   "icon": "☀",
+   "spawn": 1.25,
+   "kids": 0.25,
+   "blurb": "School is out. Kids everywhere."
+  },
+  {
+   "id": "fall",
+   "name": "Fall",
+   "icon": "🎃",
+   "spawn": 1,
+   "kids": 0.12,
+   "blurb": "League season and Halloween."
+  },
+  {
+   "id": "winter",
+   "name": "Winter",
+   "icon": "❄",
+   "spawn": 0.9,
+   "kids": 0.15,
+   "blurb": "Holiday parties galore."
+  }
+ ],
+ "GUEST_CAP": [
+  32,
+  52,
+  76,
+  104,
+  130
+ ],
+ "UPKEEP": {
+  "base": 40,
+  "item": 6,
+  "decor": 2
+ },
+ "EVENTS": [
+  {
+   "id": "party",
+   "w": 4,
+   "minDay": 2
+  },
+  {
+   "id": "league",
+   "w": 3,
+   "minDay": 3
+  },
+  {
+   "id": "spill",
+   "w": 5,
+   "minDay": 2
+  },
+  {
+   "id": "foodfight",
+   "w": 3,
+   "minDay": 3
+  },
+  {
+   "id": "vandal",
+   "w": 3,
+   "minDay": 3
+  },
+  {
+   "id": "blackout",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "pigeon",
+   "w": 4,
+   "minDay": 2
+  },
+  {
+   "id": "inspector",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "vip",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "jam",
+   "w": 4,
+   "minDay": 2
+  },
+  {
+   "id": "rain",
+   "w": 3,
+   "minDay": 2
+  },
+  {
+   "id": "hug",
+   "w": 2,
+   "minDay": 2
+  },
+  {
+   "id": "skateparty",
+   "w": 3,
+   "minDay": 3
+  },
+  {
+   "id": "escaperecord",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "bustour",
+   "w": 2,
+   "minDay": 5
+  },
+  {
+   "id": "fieldtrip",
+   "w": 3,
+   "minDay": 4
+  },
+  {
+   "id": "celebrity",
+   "w": 2,
+   "minDay": 5
+  },
+  {
+   "id": "rogue",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "leak",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "rival",
+   "w": 2,
+   "minDay": 6
+  },
+  {
+   "id": "news",
+   "w": 2,
+   "minDay": 5
+  },
+  {
+   "id": "fire",
+   "w": 1,
+   "minDay": 6
+  },
+  {
+   "id": "friday",
+   "w": 3,
+   "minDay": 3
+  },
+  {
+   "id": "costume",
+   "w": 5,
+   "minDay": 1
+  },
+  {
+   "id": "holiday",
+   "w": 5,
+   "minDay": 1
+  },
+  {
+   "id": "camp",
+   "w": 5,
+   "minDay": 1
+  },
+  {
+   "id": "bear",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "wedding",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "ballescape",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "ghost",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "wizard",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "disco",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "pretzelrecall",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "raccoon",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "tax",
+   "w": 1,
+   "minDay": 6
+  },
+  {
+   "id": "pizzamixup",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "karaoke",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "lostshoes",
+   "w": 2,
+   "minDay": 3
+  },
+  {
+   "id": "flush",
+   "w": 1,
+   "minDay": 4
+  },
+  {
+   "id": "danceoff",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "feud",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "romance",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "staffkaraoke",
+   "w": 2,
+   "minDay": 4
+  },
+  {
+   "id": "pizzaparty",
+   "w": 2,
+   "minDay": 5
+  },
+  {
+   "id": "ducttape",
+   "w": 2,
+   "minDay": 3
+  }
+ ],
+ "ACTIONS": [
+  "run",
+  "place",
+  "hire",
+  "plot",
+  "price",
+  "ball",
+  "shoe",
+  "menu",
+  "prize",
+  "auto",
+  "repair",
+  "train",
+  "raise",
+  "tourney",
+  "owner",
+  "book",
+  "sign",
+  "sell"
+ ]
+}

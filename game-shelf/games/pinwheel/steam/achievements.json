@@ -1,0 +1,203 @@
+{
+  "_note": "Create these in Steamworks > App Admin > Stats & Achievements. API Name must match exactly; the game calls Platform.unlockAchievement(<apiName>). Icons: 256x256 (unlocked) + gray version (locked).",
+  "achievements": [
+    {
+      "apiName": "OPEN_FOR_BUSINESS",
+      "displayName": "Open for Business",
+      "description": "Serve your very first guest.",
+      "hidden": false
+    },
+    {
+      "apiName": "FIRST_STRIKE",
+      "displayName": "Strike!",
+      "description": "A guest bowls their first strike.",
+      "hidden": false
+    },
+    {
+      "apiName": "TURKEY",
+      "displayName": "Turkey",
+      "description": "A guest bowls three strikes in a row.",
+      "hidden": false
+    },
+    {
+      "apiName": "PERFECT_GAME",
+      "displayName": "Perfect 300",
+      "description": "A guest bowls a perfect game in your alley.",
+      "hidden": true
+    },
+    {
+      "apiName": "STAR_1",
+      "displayName": "One Star",
+      "description": "Earn your first star.",
+      "hidden": false
+    },
+    {
+      "apiName": "STAR_2",
+      "displayName": "Two Stars",
+      "description": "Earn your second star.",
+      "hidden": false
+    },
+    {
+      "apiName": "STAR_3",
+      "displayName": "Three Stars",
+      "description": "Become Fun Center of the Year.",
+      "hidden": false
+    },
+    {
+      "apiName": "EXPANDER",
+      "displayName": "Bigger Building",
+      "description": "Expand your land for the first time.",
+      "hidden": false
+    },
+    {
+      "apiName": "VARIETY",
+      "displayName": "Something for Everyone",
+      "description": "Own three different kinds of attraction.",
+      "hidden": false
+    },
+    {
+      "apiName": "RICH",
+      "displayName": "Fat Stacks",
+      "description": "Hold $10,000 in cash at once.",
+      "hidden": false
+    },
+    {
+      "apiName": "STAR_4",
+      "displayName": "Four Stars",
+      "description": "Reach four stars.",
+      "hidden": false
+    },
+    {
+      "apiName": "STAR_5",
+      "displayName": "Five Stars",
+      "description": "Become Fun Center of the Year.",
+      "hidden": false
+    },
+    {
+      "apiName": "PARTY_ANIMAL",
+      "displayName": "Party Animal",
+      "description": "Host a birthday party.",
+      "hidden": false
+    },
+    {
+      "apiName": "LEAGUE_NIGHT",
+      "displayName": "League Night",
+      "description": "Survive a league night.",
+      "hidden": false
+    },
+    {
+      "apiName": "PIGEON_PATROL",
+      "displayName": "Pigeon Patrol",
+      "description": "Staff chases a pigeon out.",
+      "hidden": false
+    },
+    {
+      "apiName": "CLEAN_BILL",
+      "displayName": "Clean Bill of Health",
+      "description": "Pass a health inspection.",
+      "hidden": false
+    },
+    {
+      "apiName": "VIP_TREATMENT",
+      "displayName": "VIP Treatment",
+      "description": "Send a VIP home happy.",
+      "hidden": false
+    },
+    {
+      "apiName": "BLACKOUT",
+      "displayName": "Lights Out",
+      "description": "Survive a power outage.",
+      "hidden": true
+    },
+    {
+      "apiName": "SECURITY_WORKS",
+      "displayName": "Security Works",
+      "description": "Security stops a disturbance.",
+      "hidden": false
+    },
+    {
+      "apiName": "CHAMPIONSHIP",
+      "displayName": "Championship Host",
+      "description": "Host a league tournament.",
+      "hidden": false
+    },
+    {
+      "apiName": "CELEBRITY",
+      "displayName": "Celebrity Alley",
+      "description": "A local celebrity visits your alley.",
+      "hidden": true
+    },
+    {
+      "apiName": "YEAR_ONE",
+      "displayName": "A Full Year",
+      "description": "Survive a full 28-day year.",
+      "hidden": false
+    },
+    {
+      "apiName": "SCENARIO_WIN",
+      "displayName": "Campaign Victory",
+      "description": "Complete a campaign scenario.",
+      "hidden": false
+    },
+    {
+      "apiName": "BEAT_OWNER",
+      "displayName": "Beat the Owner",
+      "description": "Win a match against Big Lou.",
+      "hidden": false
+    },
+    {
+      "apiName": "BEAR_ESCAPE",
+      "displayName": "The Bear Is Loose",
+      "description": "Survive a claw-machine bear escape.",
+      "hidden": false
+    },
+    {
+      "apiName": "LOYAL_REGULAR",
+      "displayName": "Loyal Regular",
+      "description": "Turn a regular into a Loyal Regular with five happy visits.",
+      "hidden": false
+    },
+    {
+      "apiName": "ALL_REGULARS",
+      "displayName": "Everybody Knows Your Name",
+      "description": "Meet all twelve regulars.",
+      "hidden": false
+    },
+    {
+      "apiName": "WIZARD_LANE",
+      "displayName": "Wizard Mode",
+      "description": "Witness a lane bowl nothing but perfect games.",
+      "hidden": false
+    },
+    {
+      "apiName": "PRIZE_WINNER",
+      "displayName": "Prize Patrol",
+      "description": "Hand out 25 prizes at the Prize Counter.",
+      "hidden": false
+    },
+    {
+      "apiName": "FIRST_CONTRACT",
+      "displayName": "Booked and Busy",
+      "description": "Successfully host your first contract event.",
+      "hidden": false
+    },
+    {
+      "apiName": "CONTRACT_ACE",
+      "displayName": "Five-Star Service",
+      "description": "Host five contract events to a 'great' standard.",
+      "hidden": false
+    },
+    {
+      "apiName": "FIRST_SPONSOR",
+      "displayName": "Sell Out (Gently)",
+      "description": "Sign your first advertising sponsor.",
+      "hidden": false
+    },
+    {
+      "apiName": "SPONSOR_SAINT",
+      "displayName": "Brought To You By Me",
+      "description": "Complete three sponsor deals.",
+      "hidden": false
+    }
+  ]
+}

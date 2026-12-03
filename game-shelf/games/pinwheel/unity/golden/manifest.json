@@ -1,0 +1,69 @@
+{
+ "game": "pinwheel",
+ "made": "2026-12-03",
+ "api": "api.js",
+ "load": [
+  "src/scoring.js",
+  "src/sim.js",
+  "src/autoplay.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "auto",
+  "ball",
+  "hire",
+  "menu",
+  "place",
+  "price",
+  "repair",
+  "run",
+  "shoe",
+  "sign",
+  "tourney",
+  "train"
+ ],
+ "effectKinds": [],
+ "content": [
+  "DEFS",
+  "STAFF_DEFS",
+  "GOALS",
+  "SCENARIOS",
+  "CHAPTERS",
+  "PLOTS",
+  "MENU",
+  "PRIZES",
+  "TICKETS",
+  "CTYPES",
+  "SEASONS",
+  "GUEST_CAP",
+  "UPKEEP",
+  "EVENTS",
+  "ACTIONS"
+ ],
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 335,
+   "over": true,
+   "finalHash": "6ab2cdb2",
+   "kb": 84
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 507,
+   "over": true,
+   "finalHash": "3bba8b33",
+   "kb": 102
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 403,
+   "over": true,
+   "finalHash": "9792a626",
+   "kb": 101
+  }
+ ]
+}

@@ -1,0 +1,1495 @@
+/* ---------------------------------------------------------------------------
+ * game.js — presentation layer: canvas renderer, input, HUD, audio, menus.
+ * Reads state from Sim (sim.js); never changes rules itself.
+ * Unity port: this whole file is replaced by scenes/prefabs/UI Toolkit; the
+ * draw* functions become sprite/animation prefabs.
+ * ------------------------------------------------------------------------- */
+(function () {
+  'use strict';
+  const { W, H, DEFS, STAFF_DEFS } = Sim;
+  const T = 32;
+  let VS = Math.min(1152 / (W * T), 768 / (H * T)); // zoom that fits the whole floor (recomputed by resizeView)
+  let ZMAX = 2.2;
+  const cam = { x: 0, y: 0, z: 1.1 };       // top-left in world pixels, zoom (canvas px per world px)
+  const fitCam = { x: 0, y: 0, z: VS };
+  function clampCam() {
+    cam.z = Math.max(VS, Math.min(ZMAX, cam.z));
+    const vw = canvas.width / cam.z, vh = canvas.height / cam.z;
+    cam.x = vw >= W * T ? (W * T - vw) / 2 : Math.max(0, Math.min(W * T - vw, cam.x));
+    cam.y = vh >= H * T ? (H * T - vh) / 2 : Math.max(0, Math.min(H * T - vh, cam.y));
+  }
+  function zoomAt(factor, cx, cy) { // cx, cy: canvas px (default centre)
+    cx = cx === undefined ? canvas.width / 2 : cx; cy = cy === undefined ? canvas.height / 2 : cy;
+    const wx = cam.x + cx / cam.z, wy = cam.y + cy / cam.z;
+    cam.z *= factor; clampCam();
+    cam.x = wx - cx / cam.z; cam.y = wy - cy / cam.z; clampCam();
+  }
+  function homeCam() { // start zoomed in on the first plot
+    const p = Sim.PLOTS[sim ? sim.plot : 0]; cam.z = Math.max(1.1, VS * 1.7);
+    cam.x = (p.x0 + p.x1) / 2 * T - canvas.width / cam.z / 2; cam.y = (p.y0 + p.y1) / 2 * T - canvas.height / cam.z / 2 + 3 * T; clampCam();
+    if (sim) { const R = lbRect(sim); if (R.big) { cam.y = R.y - 10; clampCam(); } } // keep the weekly leaderboard in view
+  }
+  function fitView() { cam.z = VS; cam.x = 0; cam.y = 0; clampCam(); }
+  // UI lane: ui.js sizes the canvas to its container; this keeps zoom limits and the title-screen camera in step.
+  function resizeView(w, h) {
+    w = Math.max(320, Math.floor(w)); h = Math.max(240, Math.floor(h));
+    const wasFit = cam.z <= VS * 1.0001, ratioX = (cam.x + canvas.width / cam.z / 2), ratioY = (cam.y + canvas.height / cam.z / 2);
+    canvas.width = w; canvas.height = h;
+    VS = Math.min(w / (W * T), h / (H * T)); ZMAX = Math.max(2.2, VS * 2.6);
+    const cover = Math.max(w / (W * T), h / (H * T)); fitCam.z = cover * 1.02; fitCam.x = (W * T - w / fitCam.z) / 2; fitCam.y = Math.max(0, Math.min(H * T - h / fitCam.z, (H * T - h / fitCam.z) / 2 + 40));
+    if (wasFit) { cam.z = VS; } else { cam.x = ratioX - w / cam.z / 2; cam.y = ratioY - h / cam.z / 2; }
+    clampCam();
+  }
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('view'), ctx = canvas.getContext('2d');
+
+  // ------------------------------------------------------------------ app state
+  let sim = null;              // current game
+  let mode = 'title';          // 'title' | 'play'
+  let speed = 1, lastSpeed = 1;
+  let tab = 'attractions';
+  let tool = null;             // item type being placed
+  let moving = null;           // id of a placed object being relocated
+  let sel = null;              // { kind: 'obj'|'guest'|'staff', id }
+  let mouse = { tx: -1, ty: -1, inside: false };
+  let ghostOk = { ok: false, reason: '' };
+  let settings = Platform.loadSettings();
+  let curSlot = 'auto';        // the slot "Save Game" writes to (autosave still runs every day)
+  const tutFlags = {};         // things only the UI can know (e.g. the Data screen was opened)
+  let tutActive = false, tutSig = '';
+  const KEY_ACTIONS = [['pause', 'Pause / resume'], ['speed1', 'Normal speed'], ['speed2', 'Fast speed'], ['speed3', 'Fastest speed'], ['data', 'Data screen'], ['move', 'Move selected'], ['repair', 'Repair selected'], ['sell', 'Sell selected'], ['fit', 'Fit whole floor'], ['zoomIn', 'Zoom in'], ['zoomOut', 'Zoom out']];
+  const keyLabel = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
+  function keyIs(e, action) {
+    const k = (settings.keys && settings.keys[action]) || Platform.DEFAULT_KEYS[action];
+    if (e.key === k || (k.length === 1 && e.key.toLowerCase() === k)) return true;
+    return (action === 'zoomIn' && e.key === '=' && k === '+') || (action === 'zoomOut' && e.key === '_' && k === '-');
+  }
+  const pal = () => settings.colorblind ? { good: '#4cc9f0', warn: '#ffd23f', bad: '#ff9f1c', cash: '#8fe3ff' } : { good: '#3ddc97', warn: '#ffd23f', bad: '#ff5d73', cash: '#7dffb0' };
+  const root_Clay = () => typeof Clay !== 'undefined';
+  function applyAccess() {
+    const b = document.body; if (!b || !b.classList) return;
+    b.classList.toggle('bigtext', !!settings.bigText); b.classList.toggle('cb', !!settings.colorblind); b.classList.toggle('calm', !!settings.reduceMotion);
+    if (root_Clay()) Clay.setCalm(!!settings.reduceMotion);
+  }
+  const modalQueue = [];
+  let modalOpen = false;
+  let floaters = [], bits = [];
+  let demo = null;
+  const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
+
+  // ------------------------------------------------------------------ audio
+  // Sound lives in src/audio.js (procedural Web Audio: effects + generative music). sfx(name, opts) keeps its old
+  // signature; opts may carry world x/y in tiles for panning and distance. Everything is a no-op without AudioContext.
+  const GA = (typeof GameAudio !== 'undefined') ? GameAudio : { sfx() {}, tick() {}, unlock() {}, configure() {}, cue() {} };
+  function audio() { GA.unlock(); }
+  function sfx(name, opts) { GA.sfx(name, opts); }
+  let audioCue = null;
+  GA.configure(settings);
+
+  // ------------------------------------------------------------------ modals
+  function openModal(html, wire) {
+    modalQueue.push({ html, wire }); if (!modalOpen) nextModal();
+  }
+  function nextModal() {
+    const m = modalQueue.shift();
+    if (!m) { modalOpen = false; GA.cue(null); $('modal').classList.add('hidden'); return; }
+    const chained = modalOpen; modalOpen = true;
+    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden');
+    // a modal whose wiring throws must not soft-lock the game behind an un-closable card: report it and skip to the next one
+    if (m.wire) { try { m.wire($('modalcard')); } catch (e) { if (window.Crash) window.Crash.report(e, 'modal'); else console.error(e); nextModal(); return; } }
+    const first = $('modalcard').querySelector('button'); if (first) first.focus();
+    // a double-click on "OK" must not also dismiss the modal that opens next (mouse clicks are ignored for a moment; keyboard still works)
+    if (chained && $('modalcard').style) { const c = $('modalcard'); c.style.pointerEvents = 'none'; setTimeout(() => { c.style.pointerEvents = ''; }, 280); }
+  }
+  function closeModal() { rebinding = null; nextModal(); } // (a key-rebind left half-finished must not swallow the next key press)
+  function toast(text) {
+    const box = $('toasts'); if (!box) return;
+    const kids = Array.from(box.children || []);
+    if (kids.some(k => k.textContent === text)) return; // no stacked duplicates
+    while (kids.length >= 3) { const old = kids.shift(); if (old && old.remove) old.remove(); } // at most 3 on screen
+    const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; box.appendChild(d);
+    setTimeout(() => d.remove(), 3600);
+  }
+  const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.floor(n)).toLocaleString('en-US');
+
+  // ------------------------------------------------------------------ menus
+  function howToPlay() {
+    openModal(`<h2>How to Play</h2><ul class="left">
+      <li><b>Build:</b> pick an item on the left, then click the floor. Right-click or Esc cancels.</li>
+      <li><b>Guests</b> arrive, pay to play, and get hungry and need the restroom. Keep them happy to raise your <b>rating</b>.</li>
+      <li><b>Wear and tear:</b> attractions break down. Hire a <b>Handyman</b> or repair them yourself. Litter needs a <b>Janitor</b>.</li>
+      <li><b>Goals:</b> earn up to 5 stars. Stars unlock new attractions, food, shops and staff. Buying a second or third of anything costs more, and land costs cash.</li>
+      <li><b>Staff:</b> hire from three candidates per role. Skill, quirks and morale matter. Train them, give raises, and pay on time or they quit.</li>
+      <li><b>Seasons, groups &amp; tournaments:</b> every 7 days the season changes. Families and friends visit together. Host a league tournament from the Data screen.</li>
+      <li><b>Tickets &amp; prizes:</b> arcade games, pinball, air hockey, bumper cars, laser tag, VR and high bowling scores pay out tickets. Build a <b>Prize Counter</b> (Amenities) and keep it stocked from Data &gt; Prizes, or guests hoard tickets and sulk.</li>
+      <li><b>Regulars &amp; reviews:</b> twelve named regulars drop in with strong opinions, and guests post reviews. Check Data &gt; Reviews and Data &gt; Regulars.</li>
+      <li><b>Chaos:</b> parties, league nights, spills, food fights, pigeons, power cuts, inspectors and VIPs will all show up. Security, a Janitor and a Handyman help a lot.</li>
+      <li><b>Click</b> anything to inspect it. Lanes show a live scoreboard. Change ticket prices with the slider.</li>
+      <li><b>View:</b> mouse wheel or +/- to zoom, arrow keys or right-drag to pan, 0 or Fit to see the whole floor.</li>
+      <li><b>Keys:</b> D data &amp; automation &middot; Space pause &middot; 1/2/3 speed &middot; Esc menu &middot; M move selected &middot; Delete sell selected &middot; R repair selected. Every key can be rebound in Settings &gt; Controls.</li></ul>
+      <button id="m-ok">Got it</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+  }
+  function settingsModal(after) {
+    // Sections are <section class="set-sec" data-sec="..."> so other lanes can add rows. Rows marked data-ui-setting="key" are wired by ui.js.
+    // Audio slots: data-audio-setting="musicVolume|sfxVolume" are saved into settings by ui.js; src/audio.js reads settings.volume (master), settings.musicVolume, settings.sfxVolume.
+    openModal(`<h2>Settings</h2>
+      <section class="set-sec" data-sec="audio"><h4>Audio</h4>
+      <div class="row"><label for="s-vol">Master volume <b id="s-volv">${settings.volume}</b></label><input id="s-vol" type="range" min="0" max="100" value="${settings.volume}" data-audio-slot="master"></div>
+      <div class="row"><label for="s-mus">Music <b data-val-for="musicVolume">${settings.musicVolume == null ? 70 : settings.musicVolume}</b></label><input id="s-mus" type="range" min="0" max="100" value="${settings.musicVolume == null ? 70 : settings.musicVolume}" data-audio-slot="music" data-audio-setting="musicVolume"></div>
+      <div class="row"><label for="s-sfx">Sound effects <b data-val-for="sfxVolume">${settings.sfxVolume == null ? 70 : settings.sfxVolume}</b></label><input id="s-sfx" type="range" min="0" max="100" value="${settings.sfxVolume == null ? 70 : settings.sfxVolume}" data-audio-slot="sfx" data-audio-setting="sfxVolume"></div>
+      <div class="row"><label for="s-mute">Mute all sound</label><input id="s-mute" type="checkbox" ${settings.muted ? 'checked' : ''}></div></section>
+      <section class="set-sec" data-sec="display"><h4>Display</h4>
+      <div class="row"><label for="s-fs">Fullscreen</label><input id="s-fs" type="checkbox" ${settings.fullscreen ? 'checked' : ''}></div>
+      <div class="row"><label for="s-uis">Interface size <b data-val-for="uiScale" data-fmt="pct">${Math.round((settings.uiScale || 1) * 100)}%</b></label><input id="s-uis" type="range" min="0.8" max="1.5" step="0.05" value="${settings.uiScale || 1}" data-ui-setting="uiScale" data-kind="number"></div>
+      <div class="row"><label for="s-fps">Frame rate limit</label><select id="s-fps" data-ui-setting="fpsCap" data-kind="number"><option value="0">Match display (vsync)</option><option value="60">60 FPS</option><option value="30">30 FPS (battery saver)</option></select></div>
+      <div class="row"><label for="s-hd">Sharp rendering on high-DPI screens (slower)</label><input id="s-hd" type="checkbox" data-ui-setting="hiDpi" data-kind="bool"></div>
+      <div class="row"><label for="s-lang">Language</label><select id="s-lang" data-ui-setting="lang" data-kind="string"><option value="en">English</option><option value="" disabled>More languages coming soon</option></select></div></section>
+      <section class="set-sec" data-sec="game"><h4>Gameplay</h4>
+      <div class="row"><label for="s-th">Show guest thoughts</label><input id="s-th" type="checkbox" ${settings.thoughts ? 'checked' : ''}></div>
+      <div class="row"><label for="s-cbub" title="Thought bubbles become a single emoji instead of a sentence">Compact thought bubbles (icons only)</label><input id="s-cbub" type="checkbox" ${settings.compactBubbles ? 'checked' : ''}></div>
+      <div class="row"><label for="s-adv" title="Coach Spare suggests the single most useful next step, with a button to do it">Show Coach Spare tips</label><input id="s-adv" type="checkbox" ${settings.advisor !== false ? 'checked' : ''}></div>
+      <div class="row"><label for="s-adv2" title="Show every Data tab and every goal from the start, instead of revealing them as they become relevant">Advanced view (show every screen from the start)</label><input id="s-adv2" type="checkbox" ${settings.advancedView ? 'checked' : ''}></div>
+      <div class="row"><label for="s-edge">Scroll the view when the mouse touches the screen edge</label><input id="s-edge" type="checkbox" data-ui-setting="edgePan" data-kind="bool"></div>
+      <div class="row"><label for="s-wasd">WASD moves the camera (D then pans right; Data moves to Shift+D)</label><input id="s-wasd" type="checkbox" data-ui-setting="wasd" data-kind="bool"></div></section>
+      <section class="set-sec" data-sec="access"><h4>Accessibility</h4>
+      <div class="row"><label for="s-cb">Colour-blind friendly palette (blue / orange, plus shapes)</label><input id="s-cb" type="checkbox" ${settings.colorblind ? 'checked' : ''}></div>
+      <div class="row"><label for="s-bt">Larger interface text</label><input id="s-bt" type="checkbox" ${settings.bigText ? 'checked' : ''}></div>
+      <div class="row"><label for="s-rm">Reduce motion (no confetti, pulses or flashing)</label><input id="s-rm" type="checkbox" ${settings.reduceMotion ? 'checked' : ''}></div></section>
+      <div class="btnrow"><button id="s-keys">Controls...</button><button id="s-tut">Replay tutorial</button></div>
+      <button id="m-ok" class="big">Back</button>`, (c) => {
+      c.querySelector('#s-vol').oninput = (e) => { settings.volume = +e.target.value; c.querySelector('#s-volv').textContent = settings.volume; Platform.saveSettings(settings); GA.configure(settings); };
+      { const ms = c.querySelector('#s-mus'), fx = c.querySelector('#s-sfx'), mu = c.querySelector('#s-mute'); // music / sfx / mute (ui.js may also persist these; both write the same fields)
+        const lbl = (k, v) => { const b = c.querySelector('[data-val-for="' + k + '"]'); if (b) b.textContent = v; };
+        if (ms) ms.addEventListener('input', (e) => { settings.musicVolume = +e.target.value; lbl('musicVolume', settings.musicVolume); Platform.saveSettings(settings); GA.configure(settings); });
+        if (fx) { fx.addEventListener('input', (e) => { settings.sfxVolume = +e.target.value; lbl('sfxVolume', settings.sfxVolume); Platform.saveSettings(settings); GA.configure(settings); }); fx.addEventListener('change', () => sfx('ui')); }
+        if (mu) mu.addEventListener('change', (e) => { settings.muted = e.target.checked; Platform.saveSettings(settings); GA.configure(settings); }); }
+      c.querySelector('#s-vol').onchange = () => sfx('ui');
+      c.querySelector('#s-th').onchange = (e) => { settings.thoughts = e.target.checked; Platform.saveSettings(settings); };
+      c.querySelector('#s-cbub').onchange = (e) => { settings.compactBubbles = e.target.checked; Platform.saveSettings(settings); };
+      c.querySelector('#s-adv').onchange = (e) => { settings.advisor = e.target.checked; Platform.saveSettings(settings); advSig = ''; if (sim && curTri) renderAdvisor(); };
+      c.querySelector('#s-adv2').onchange = (e) => { settings.advancedView = e.target.checked; Platform.saveSettings(settings); goalSig = ''; advSig = ''; if (sim) { refreshAlerts(true); refreshGoals(); } };
+      c.querySelector('#s-fs').onchange = (e) => { settings.fullscreen = e.target.checked; Platform.setFullscreen(settings.fullscreen); Platform.saveSettings(settings); };
+      c.querySelector('#s-cb').onchange = (e) => { settings.colorblind = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
+      c.querySelector('#s-bt').onchange = (e) => { settings.bigText = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
+      c.querySelector('#s-rm').onchange = (e) => { settings.reduceMotion = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
+      c.querySelector('#s-keys').onclick = () => { sfx('ui'); closeModal(); controlsModal(() => settingsModal(after)); };
+      c.querySelector('#s-tut').onclick = () => { sfx('ui'); if (!sim) { settings.tutorialDone = false; Platform.saveSettings(settings); toast('Coach Spare will greet you in your next new game.'); return; } closeModal(); if (TUT.every(st => st.done(sim))) toast('Coach Spare: You have already done everything I know. Show-off.'); else { settings.tutorialDone = false; Platform.saveSettings(settings); startTutorial(); } if (after) after(); };
+      c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); if (after) after(); };
+    });
+  }
+  // Rebindable controls: click an action, press the new key.
+  let rebinding = null;
+  function controlsModal(after) {
+    const draw = () => `<h2>Controls</h2><p class="muted">Click a key, then press the new one. Esc cancels. Arrow keys always pan; Esc always opens the menu.</p><table>` +
+      KEY_ACTIONS.map(([a, n]) => `<tr><td>${n}</td><td><button data-rebind="${a}" style="min-width:90px">${rebinding === a ? 'Press a key...' : keyLabel(settings.keys[a])}</button></td></tr>`).join('') +
+      `</table><button id="c-reset">Reset to defaults</button><button id="m-ok" class="big">Done</button>`;
+    const wire = (c) => {
+      c.querySelectorAll('[data-rebind]').forEach(b => b.onclick = () => { rebinding = b.dataset.rebind; sfx('ui'); c.innerHTML = draw(); wire(c); });
+      c.querySelector('#c-reset').onclick = () => { settings.keys = Object.assign({}, Platform.DEFAULT_KEYS); Platform.saveSettings(settings); rebinding = null; sfx('ui'); c.innerHTML = draw(); wire(c); };
+      c.querySelector('#m-ok').onclick = () => { rebinding = null; sfx('ui'); closeModal(); if (after) after(); };
+    };
+    openModal(draw(), wire);
+  }
+  function captureKey(e) { // runs in the capture phase while a binding is being chosen
+    if (!rebinding) return false;
+    if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
+    const a = rebinding, c = $('modalcard');
+    const finish = () => { rebinding = null; if (c) { c.innerHTML = c.innerHTML; } };
+    if (e.key === 'Escape') { rebinding = null; refreshControls(); return true; }
+    if (['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'Enter', 'CapsLock'].includes(e.key) || e.key.startsWith('Arrow')) { toast('That key is reserved.'); return true; }
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const clash = Object.keys(settings.keys).find(o => o !== a && settings.keys[o] === k);
+    if (clash) settings.keys[clash] = settings.keys[a];     // swap so nothing is left unbound
+    settings.keys[a] = k; Platform.saveSettings(settings); rebinding = null; refreshControls(); sfx('ui'); return true;
+  }
+  function refreshControls() { // re-render the Controls screen in place
+    const c = $('modalcard'); if (!c || !c.querySelector('[data-rebind]')) return;
+    c.querySelectorAll('[data-rebind]').forEach(b => { b.textContent = rebinding === b.dataset.rebind ? 'Press a key...' : keyLabel(settings.keys[b.dataset.rebind]); });
+  }
+  window.addEventListener('keydown', (e) => { captureKey(e); }, true);
+  async function saveNow() { // autosave + the active manual slot (if any)
+    const json = Sim.serialize(sim); let ok = await Platform.saveGame(json, 'auto');
+    if (curSlot !== 'auto') ok = (await Platform.saveGame(json, curSlot)) && ok; return ok;
+  }
+  const when = (t) => { if (!t) return ''; try { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  async function slotsModal(kind, after) { // kind: 'load' | 'save'
+    const ids = ['auto'].concat(Platform.SLOTS), infos = [];
+    for (const id of ids) infos.push(await Platform.slotInfo(id));
+    const rows = ids.map((id, i) => {
+      const f = infos[i], name = id === 'auto' ? 'Autosave' : 'Slot ' + id;
+      const sum = !f ? '<span class="muted">Empty</span>' : f.bad ? '<span class="neg">Unreadable save</span>' : `Day ${f.day} &middot; ${money(f.cash)} &middot; ${f.stars}/5 stars &middot; rating ${f.rating}${f.scenario ? ' &middot; ' + f.scenario : ''}<br><small class="muted">${when(f.savedAt)}</small>`;
+      let btn = '';
+      if (kind === 'load') btn = `<button data-slot="${id}" ${(!f || f.bad) ? 'disabled' : ''}>Load</button>`;
+      else if (id !== 'auto') btn = `<button data-slot="${id}">${f ? 'Overwrite' : 'Save here'}</button>`;
+      return `<tr><td><b>${name}</b><br>${sum}</td><td>${btn}</td></tr>`;
+    }).join('');
+    openModal(`<h2>${kind === 'load' ? 'Load Game' : 'Save As'}</h2><table>${rows}</table><button id="m-ok" class="big">Back</button>`, (c) => {
+      c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); if (after) after(); };
+      c.querySelectorAll('[data-slot]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.slot; sfx('ui');
+        if (kind === 'load') { closeModal(); await startContinue(id); }
+        else { const ok = await Platform.saveGame(Sim.serialize(sim), id); if (ok) curSlot = id; toast(ok ? 'Saved to slot ' + id : 'Save failed'); closeModal(); if (after) after(); }
+      });
+    });
+  }
+  function pauseMenu() {
+    if (modalOpen) return;
+    GA.cue('calm');
+    openModal(`<h2>Paused</h2>
+      <button id="m-res" class="big">Resume</button><button id="m-save">Save Game${curSlot === 'auto' ? '' : ' (slot ' + curSlot + ')'}</button>
+      <button id="m-saveas">Save As...</button><button id="m-load">Load Game</button>
+      <button id="m-set">Settings</button><button id="m-how">How to Play</button>
+      <button id="m-main">Save &amp; Main Menu</button><button id="m-quit">Quit to Desktop</button>`, (c) => {
+      c.querySelector('#m-res').onclick = () => { sfx('ui'); closeModal(); };
+      c.querySelector('#m-save').onclick = async () => { const ok = await saveNow(); toast(ok ? 'Game saved' : 'Save failed'); sfx('ui'); };
+      c.querySelector('#m-saveas').onclick = () => { closeModal(); slotsModal('save', pauseMenu); };
+      c.querySelector('#m-load').onclick = () => { closeModal(); slotsModal('load', pauseMenu); };
+      c.querySelector('#m-set').onclick = () => { closeModal(); settingsModal(pauseMenu); };
+      c.querySelector('#m-how').onclick = () => { closeModal(); howToPlay(); };
+      c.querySelector('#m-main').onclick = async () => { const ok = await saveNow(); if (!ok) { toast('Could not save (' + (Platform.lastError || 'unknown problem') + '). Staying here so you do not lose your fun center. Try Save As, or free some disk space.'); return; } closeModal(); toTitle(); };
+      c.querySelector('#m-quit').onclick = async () => { await saveNow(); Platform.quit(); };
+    });
+  }
+  function dayReport(r) {
+    GA.cue('calm');
+    const cls =r.net >= 0 ? 'pos' : 'neg', R = sim ? Clarity.dayReport(sim, r) : null;
+    if (R) { // simplified: headline, three key numbers, tomorrow's tip; the full books are one click away
+      openModal(`<h2>Day ${r.day} Report</h2><p style="font-size:18px;margin:2px 0 10px"><b>${R.headline}</b></p>
+        <div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px">${R.keys.map(k => `<div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:12px">${k.label}</div><div class="${k.cls}" style="font-size:24px;font-weight:800">${k.value}</div><div class="muted" style="font-size:11px">${k.sub}</div></div>`).join('')}</div>
+        <div class="goal" style="text-align:left"><b>\u{1F4A1} Tomorrow's tip:</b> ${R.tip}</div>
+        <details style="text-align:left;margin:6px 0"><summary class="muted" style="cursor:pointer">Show the full books</summary><table>
+        <tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr><tr><td>Chaos events today</td><td>${r.events}</td></tr></table></details>
+        <button id="m-ok" class="big">Start Day ${r.day + 1}</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+      return;
+    }
+    openModal(`<h2>Day ${r.day} Report</h2><table>
+      <tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr>
+      <tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr>
+      <tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr>
+      <tr><td><b>Net</b></td><td class="${cls}">${money(r.net)}</td></tr>
+      <tr><td>Cash</td><td>${money(r.cash)}</td></tr>
+      <tr><td>Guests served (total)</td><td>${r.served}</td></tr>
+      <tr><td>Guest rating</td><td>${r.rating}</td></tr>
+      <tr><td>Chaos events today</td><td>${r.events}</td></tr></table>
+      <button id="m-ok" class="big">Start Day ${r.day + 1}</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+  }
+  function starModal(ev) {
+    sfx('star');
+    openModal(`<h2>Star ${ev.n} earned!</h2><p style="font-size:44px;margin:4px">${'&#9733;'.repeat(ev.n)}${'&#9734;'.repeat(Sim.MAX_STARS - ev.n)}</p>
+      <p><b>${ev.title}</b></p>${ev.unlocks ? `<p>Unlocked: <b>${ev.unlocks}</b></p>` : '<p>You have mastered the fun center business. Keep it running!</p>'}
+      <button id="m-ok" class="big">Keep Going</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+  }
+  function scoreboardModal() {
+    const sc = sim.scores || { best: [], recent: [] };
+    const lanes = sim.objects.filter(o => o.type === 'lane');
+    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? `<div class="row"><span>Now bowling</span><b>${o.anim.name}</b></div>${scoreboardHTML(o.anim.rolls.slice(0, o.anim.idx || 0))}` : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
+    openModal(`<h2>Scoreboard</h2><h4>Top 10 this week</h4>` + (Sim.weekTop(sim).length ? Sim.weekTop(sim).map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No rounds yet this week.</p>') + `<h4>Hall of Fame</h4>` + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
+      (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : '') +
+      '<h4>Lanes right now</h4><div style="max-height:260px;overflow:auto">' + (live || '<p class="muted">No lanes.</p>') + '</div><button id="m-ok" class="big">Close</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+  }
+  // Stock & data screen: what guests want vs what you stock, trends, league, automation.
+  let dataTab = 'snacks', ctSel = 0, ctOff = 0;
+  const DTABS = [['snacks', 'Snacks'], ['shoes', 'Shoes'], ['balls', 'Balls'], ['contracts', 'Contracts'], ['ads', 'Sponsors'], ['prizes', 'Prizes'], ['gear', 'Gear'], ['league', 'League'], ['reviews', 'Reviews'], ['regulars', 'Regulars'], ['trends', 'Trends'], ['auto', 'Auto']];
+  function pct(a, b) { return b ? Math.round(a / b * 100) + '%' : '-'; }
+  // ---- information design helpers (content from Clarity; markup here). Inline styles so they work in any layout.
+  const sbtn = 'padding:1px 7px;font-size:11px;margin-left:4px;width:auto;display:inline-block;flex:none;min-height:0';
+  function hbar(frac, color, label) { // at-a-glance bar with its number beside it (never colour alone)
+    const f = Math.max(0, Math.min(1, frac || 0));
+    return `<span style="display:inline-flex;align-items:center;gap:5px;min-width:90px"><span style="flex:1;min-width:46px;height:8px;background:#ffffff18;border-radius:4px;overflow:hidden"><i style="display:block;height:8px;width:${Math.round(f * 100)}%;background:${color || 'var(--accent)'}"></i></span><small>${label === undefined ? Math.round(f * 100) + '%' : label}</small></span>`;
+  }
+  function alertRowHTML(r) {
+    const col = r.level === 'bad' ? 'var(--bad)' : 'var(--accent)';
+    return `<div class="arow" data-sev="${r.level}" style="display:flex;gap:6px;align-items:flex-start;margin:4px 0;text-align:left"><span aria-hidden="true" style="color:${col};font-size:15px;line-height:18px">${r.icon}</span><span style="flex:1"><b style="color:${col}">${r.sevWord}:</b> ${r.text}${r.more ? ` <small class="muted">(+${r.more} more ${r.groupName.toLowerCase()} issue${r.more > 1 ? 's' : ''})</small>` : ''}</span>` +
+      (r.focus ? `<button data-focus="${r.focus.x.toFixed(1)},${r.focus.y.toFixed(1)}" title="Move the camera to the problem" style="${sbtn}">Show</button>` : '') + (r.tab ? `<button data-dtab="${r.tab}" title="Open the screen that fixes this" style="${sbtn}">Fix</button>` : '') + `<button data-asnooze="${r.id}" title="Hide this until tomorrow" style="${sbtn}">Snooze</button></div>`;
+  }
+  function adviceCardHTML(adv, withWhy) {
+    if (!adv || adv.id === 'all-good') return `<div class="goal" style="text-align:left"><b>\u{1F44D} Coach Spare:</b> ${adv ? adv.title : ''}</div>`;
+    return `<div class="goal" style="text-align:left;border:2px solid var(--accent)"><div><b>${adv.icon} Coach Spare suggests</b></div><div style="margin:3px 0">${adv.title}</div>${withWhy ? `<div class="muted" style="margin-bottom:4px">${adv.why}</div>` : ''}` +
+      (adv.act ? `<button data-advdo="1" class="big" style="padding:4px 10px;font-size:13px" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : '') + (adv.focus ? `<button data-focus="${adv.focus.x.toFixed(1)},${adv.focus.y.toFixed(1)}" style="${sbtn}">Show me</button>` : '') + `<button data-advlater="1" style="${sbtn}" title="Ask again in a minute">Later</button></div>`;
+  }
+  function summaryHTML(S, al) {
+    const Y = Clarity.summary(S, al), c = Y.cash, m = Y.mood, P = pal();
+    let h = adviceCardHTML(Y.advice, true);
+    // cash flow today
+    const net = c.netSoFar, pace = c.frac > 0.15 ? Math.round(c.income / c.frac - c.fixed) : null;
+    h += `<h4 title="Money in minus wages and upkeep, which are charged at the end of the day">Cash flow today</h4><div class="row"><span>Money in so far</span><b class="pos">${money(c.income)}</b></div><div class="row"><span title="Wages ${money(c.wages)} + upkeep ${money(c.upkeep)}, charged tonight">Costs due tonight</span><b class="neg">-${money(c.fixed)}</b></div><div class="row"><span><b>Net if the day ended now</b></span><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '▲ ' : '▼ '}${money(net)}</b></div>` + (pace !== null ? `<div class="row"><span>On pace for</span><span class="${pace >= 0 ? 'pos' : 'neg'}">${money(pace)}</span></div>` : '') + `<div style="margin:4px 0">${hbar(c.fixed ? c.income / c.fixed : 0, c.income >= c.fixed ? P.good : P.warn, c.income >= c.fixed ? 'covered the bills' : Math.round(c.income / Math.max(1, c.fixed) * 100) + '% of the bills')}</div>` + (c.hist.length > 1 ? lineSvg(c.hist, P.cash, 460, 54, 'Profit per day') : '<p class="muted">The graph appears after your first day closes.</p>');
+    // problems and wins
+    h += '<h4>Top problems</h4>' + (Y.problems.length ? Y.problems.map(p => `<div class="arow" style="display:flex;gap:6px;margin:3px 0;text-align:left"><span aria-hidden="true" style="color:${p.level === 'bad' ? 'var(--bad)' : 'var(--accent)'}">${p.icon}</span><span style="flex:1">${p.text}</span>${p.focus ? `<button data-focus="${p.focus.x.toFixed(1)},${p.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}${p.tab ? `<button data-dtab="${p.tab}" style="${sbtn}">Fix</button>` : ''}</div>`).join('') : '<p class="muted">✔ Nothing is on fire. Lovely.</p>');
+    const snz = Clarity.triage(S, al).snoozed; if (snz) h += `<p class="muted"><small>${snz} snoozed alert${snz > 1 ? 's' : ''} hidden. <button data-unsnooze="1" style="${sbtn}">Show them again</button></small></p>`;
+    h += '<h4>Top wins</h4>' + (Y.wins.length ? Y.wins.map(w => `<div class="row" style="text-align:left"><span><span aria-hidden="true">${w.icon}</span> ${w.text}</span></div>`).join('') : '<p class="muted">Wins show up here as your fun center grows.</p>');
+    // satisfaction
+    h += '<h4 title="Everyone currently inside">How guests feel</h4>';
+    if (!m.n) h += '<p class="muted">Nobody is inside right now.</p>';
+    else {
+      const seg = (n, col) => n ? `<i style="display:block;height:12px;width:${n / m.n * 100}%;background:${col}"></i>` : '';
+      h += `<div style="display:flex;border-radius:6px;overflow:hidden;margin:3px 0">${seg(m.happy, P.good)}${seg(m.ok, P.warn)}${seg(m.sad, P.bad)}</div><div class="row"><span>\u{1F604} happy ${m.happy}</span><span>\u{1F610} so-so ${m.ok}</span><span>\u{1F620} unhappy ${m.sad}</span></div>`;
+      const need = (lbl, v, tip) => `<div class="row" title="${tip}"><span>${lbl}</span>${hbar(v / 100, v < 30 ? P.bad : v < 60 ? P.warn : P.good, (v < 30 ? 'low ' : v < 60 ? 'ok ' : 'good ') + Math.round(v))}</div>`;
+      h += need('Mood', m.mood, 'Overall happiness; drives your rating') + need('Fun', m.fun, 'How entertained they have been') + need('Food (fullness)', m.hunger, 'Low means they are hungry') + need('Bathroom (comfort)', m.bladder, 'Low means they need a restroom');
+      if (Y.complaints.length) h += '<p class="muted" style="margin:6px 0 2px">What they grumble about:</p>' + Y.complaints.slice(0, 3).map(q => `<div class="row" style="text-align:left"><span>${q.label} <b>${q.n}</b></span><span class="muted"><small>${q.hint}</small></span></div>`).join('');
+    }
+    return h;
+  }
+  function lineSvg(vals, color, w, h, label) {
+    if (!vals.length) return '<p class="muted">Not enough data yet.</p>';
+    const mx = Math.max(1, ...vals), mn = Math.min(0, ...vals), rg = (mx - mn) || 1, st = vals.length > 1 ? (w - 10) / (vals.length - 1) : 0;
+    const pts = vals.map((v, i) => (5 + i * st).toFixed(1) + ',' + (h - 14 - (v - mn) / rg * (h - 24)).toFixed(1)).join(' ');
+    const zero = h - 14 - (0 - mn) / rg * (h - 24);
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${label}"><line x1="5" x2="${w - 5}" y1="${zero}" y2="${zero}" stroke="#ffffff33"/><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}"/><text x="5" y="11" fill="#bbb" font-size="10">${label} (max ${Math.round(mx)})</text></svg>`;
+  }
+  function barSvg(vals, color, w, h, label) {
+    if (!vals.length) return '<p class="muted">Not enough data yet.</p>';
+    const mx = Math.max(1, ...vals), bw = (w - 10) / vals.length;
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${label}">` + vals.map((v, i) => `<rect x="${5 + i * bw + 1}" y="${h - 14 - v / mx * (h - 26)}" width="${bw - 2}" height="${v / mx * (h - 26)}" fill="${color}"/>`).join('') + `<text x="5" y="11" fill="#bbb" font-size="10">${label} (max ${mx})</text></svg>`;
+  }
+  function heatSvg(S) {
+    const mx = Math.max(1, ...S.heat); let r = '';
+    for (let i = 0; i < S.heat.length; i++) if (S.heat[i] > 0) r += `<rect x="${(i % W) * 6}" y="${Math.floor(i / W) * 6}" width="6" height="6" fill="#ff5d73" opacity="${(0.15 + 0.85 * S.heat[i] / mx).toFixed(2)}"/>`;
+    for (const o of S.objects) r += `<rect x="${o.x * 6}" y="${o.y * 6}" width="${o.w * 6}" height="${o.h * 6}" fill="none" stroke="#ffffff66"/>`;
+    for (const l of S.litter) r += `<circle cx="${l.x * 6}" cy="${l.y * 6}" r="2" fill="#ffd23f"/>`;
+    return `<svg viewBox="0 0 ${W * 6} ${H * 6}" width="100%" style="background:#1a1630" role="img" aria-label="Guest traffic heatmap">${r}</svg>`;
+  }
+  function dataHTML() {
+    const S = sim, D = S.data || { snacks: {}, shoes: {}, balls: {} };
+    Clarity.markSeen(S, dataTab);
+    const tabs = Clarity.visibleTabs(S, !!settings.advancedView, dataTab).map(t => `<button data-dtab="${t.id}" class="${t.id === dataTab ? 'big' : ''}${t.locked ? ' dlocked' : ''}" title="${t.tip}${t.locked ? ' (not unlocked yet; shown because Advanced view is on)' : ''}" style="padding:4px 9px;font-size:12px${t.locked ? ';opacity:.6' : ''}">${t.label}${t.isNew ? ' <span class="newtag" style="background:#ffb703;color:#231a00;border-radius:8px;padding:0 5px;font-size:10px;font-weight:800">new!</span>' : ''}</button>`).join('');
+    const al = Sim.alerts(S), tr = Clarity.triage(S, al, { cap: dataTab === 'summary' ? 0 : 2 });
+    const alHtml = (dataTab !== 'summary' && tr.rows.length) ? '<div class="dalerts" style="background:#2c1830;border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin:8px 0;font-size:12px;text-align:left">' + tr.rows.map(alertRowHTML).join('') + (tr.total > tr.rows.length || tr.hiddenRows ? `<div class="muted"><button data-dtab="summary" style="padding:1px 6px;font-size:11px">See all ${tr.total} on the Summary</button></div>` : '') + '</div>' : '';
+    let h = `<h2>Stock &amp; Data</h2><div class="dtabs">${tabs}</div>${alHtml}<div style="max-height:420px;overflow:auto;margin:8px 0"><table>`;
+    if (dataTab === 'summary') {
+      h += '</table>' + summaryHTML(S, al) + '<table>';
+    } else if (dataTab === 'contracts') {
+      const C = Sim.ensureContracts(S);
+      if (!Sim.contractsOpen(S)) h += '<p class="muted">Contracts unlock at 1 star. Parties, leagues, field trips and weddings book ahead, and you must schedule them and stock up.</p>';
+      else {
+        const sl = Sim.CSLOTS, reqRow = (st) => st.reqs.map(q => `<span style="display:inline-block;margin:1px 6px 1px 0;color:${q.ok ? '#7bd88f' : '#ff8b9a'}">${q.ok ? '✓' : '✗'} ${q.label}${q.ok ? '' : ' (have ' + q.have + ')'}</span>`).join('');
+        const offers = C.offers; if (ctSel >= offers.length) ctSel = 0;
+        const booked = Sim.contractsBooked(S).slice().sort((a, b) => a.day - b.day || a.slot - b.slot);
+        h += `<p class="muted">${window.Modes ? Modes.repLine(S) : ''}Done ${C.done} (great ${C.great}) · Failed ${C.failed} · Earned ${money(C.earned)}. Pick a request, then click a free slot on the calendar. Attractions are blocked off ${Sim.CPREP}s before it starts; walk-ins can't use them. Miss a requirement and the booking fails.${S.staff.some(q => q.type === 'booker') ? ' Your Booking Assistant also books for you.' : ' Hire a Booking Assistant (Staff tab) to fill the calendar automatically.'}</p>`;
+        h += '<h4>Requests (phone is ringing)</h4>' + (offers.length ? offers.map((o, i) => { const T = Sim.CTYPES[o.type], st = Sim.reqStatus(S, o);
+          return `<div class="goal" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)</span><button data-ctsel="${i}" style="padding:3px 8px">${i === ctSel ? 'Selected' : 'Select'}</button></div><div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · expires day ${o.expires}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
+        const days = []; for (let d = S.day + 1 + ctOff; d <= S.day + 7 + ctOff; d++) days.push(d);
+        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px">◀</button> <button data-ctpage="1" style="padding:1px 7px">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
+          if (c) return `<td style="background:#3a2f6b;font-size:11px" title="${c.client}">${Sim.CTYPES[c.type].icon}<br>${c.client.slice(0, 9)}</td>`;
+          return `<td><button data-ctbook="${d}:${si}" style="padding:3px 6px;font-size:11px" ${offers.length ? '' : 'disabled'}>Book</button></td>`; }).join('') + '</tr>').join('') + '</table>';
+        h += '<h4>Booked</h4>' + (booked.length ? booked.map(c => { const T = Sim.CTYPES[c.type], st = Sim.reqStatus(S, c), when = c.day === S.day ? 'TODAY' : 'Day ' + c.day;
+          return `<div class="goal"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${c.client} · ${when}, ${sl[c.slot].name} · ${c.phase === 'active' ? 'IN PROGRESS' : c.phase === 'prep' ? 'prep' : st.ready ? 'ready' : st.missing + ' missing'}</span>${c.phase === 'booked' ? `<button data-ctcancel="${c.id}" style="padding:3px 8px">Cancel</button>` : ''}</div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">Nothing booked.</p>');
+        h += '<h4>History</h4>' + (C.log.length ? C.log.map(l => `<div class="row"><span>Day ${l.day}: ${l.title} – ${l.client}</span><b class="${l.result === 'poor' ? 'neg' : ''}">${l.result} ${money(l.net)}</b></div>`).join('') : '<p class="muted">No events yet.</p>');
+      }
+    } else if (dataTab === 'snacks') {
+      h += '<tr><th align="left">Item</th><th title="How many have been sold">Sold</th><th title="Of the guests who wanted this, how many got their favourite">Got their pick</th><th title="Sales minus what the food cost you">Profit so far</th><th title="Charged every day it is on the menu, whether or not it sells">Costs/day</th><th></th></tr>';
+      const sp = (id) => { const q = (D.snacks || {})[id]; return q ? q.rev - q.cogs : 0; }, sids = Sim.MENU_IDS.slice().sort((a, b) => (Sim.servesItem(S, b) ? 1 : 0) - (Sim.servesItem(S, a) ? 1 : 0) || sp(b) - sp(a)), maxP = Math.max(1, ...sids.map(sp));
+      for (const id of sids) {
+        const m = Sim.MENU[id], r = (D.snacks || {})[id] || { want: 0, hit: 0, sold: 0, rev: 0, cogs: 0 }, on = !!S.menu[id], has = Sim.servesItem(S, id);
+        h += `<tr style="${has ? '' : 'opacity:.55'}"><td>${m.name}<br><small class="muted">${m.at === 'snack' ? 'Snack Bar' : m.at === 'pizza' ? 'Pizza Counter' : 'Soda Machine'}${has ? '' : ' (not built)'}</small></td><td>${r.sold}</td><td>${r.want ? hbar(r.hit / r.want, r.hit / r.want < 0.5 ? 'var(--bad)' : 'var(--good)', pct(r.hit, r.want) + ' of ' + r.want) : '-'}</td><td>${hbar(Math.max(0, sp(id)) / maxP, sp(id) < 0 ? 'var(--bad)' : 'var(--good)', money(sp(id)))}</td><td>${money(m.fee)}</td><td><button data-menu="${id}">${on ? 'Drop' : 'Stock'}</button></td></tr>`;
+      }
+      h += '</table><p class="muted">"Fav hit" = guests at that counter who got the item they wanted. Every stocked item costs its fee each day, so stock what guests ask for.</p>';
+    } else if (dataTab === 'shoes') {
+      const tot = Sim.SHOE_BUCKETS.reduce((a, b) => a + (((D.shoes || {})[b.id] || {}).want || 0), 0);
+      h += '<tr><th align="left">Size</th><th title="Pairs you own in this size">Owned</th><th title="Clean and ready to rent right now. 0 means guests of this size cannot bowl.">Ready now</th><th title="How many guests asked for this size (share of all guests)">Wanted by</th><th title="Guests turned away because no clean pair was free">Turned away</th><th></th></tr>';
+      const sb = Sim.SHOE_BUCKETS.slice().sort((a, b) => (((D.shoes || {})[b.id] || {}).miss || 0) - (((D.shoes || {})[a.id] || {}).miss || 0) || (((D.shoes || {})[b.id] || {}).want || 0) - (((D.shoes || {})[a.id] || {}).want || 0));
+      for (const b of sb) { const r = (D.shoes || {})[b.id] || { want: 0, miss: 0 }, cl = Sim.cleanShoes(S, b.id);
+        h += `<tr><td>${b.label}</td><td>${S.inv.shoes[b.id] || 0}</td><td class="${cl <= 0 ? 'neg' : ''}">${cl <= 0 ? '⛔ ' : ''}${cl}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="shoe:${b.id}" title="Buy one pair of ${b.label} shoes">+1 pair ${money(Sim.SHOE_PAIR_COST)}</button></td></tr>`; }
+      h += `</table><p class="muted">Storage ${Sim.shoesOwned(S)}/${Sim.shoeCapacity(S)} pairs${Sim.shoeCapacity(S) ? '' : ' (build a Shoe Rental counter)'}. Returned shoes are dirty until a Shoe Cleaner (staff) or Shoe Sanitizer (machine) cleans them, and guests cannot bowl without clean shoes in their size. Cleaning speed: ${(Sim.cleanRate(S) * 60).toFixed(1)} pairs/min.</p>`;
+    } else if (dataTab === 'balls') {
+      const tot = Sim.BALL_WEIGHTS.reduce((a, w) => a + (((D.balls || {})[w] || {}).want || 0), 0);
+      h += '<tr><th align="left">Weight</th><th title="Balls you own at this weight">Owned</th><th title="How many guests asked for this weight (share of all guests)">Wanted by</th><th title="Guests who got no ball, or one more than 2 lb off what they wanted">Turned away</th><th></th></tr>';
+      const bw = Sim.BALL_WEIGHTS.slice().sort((a, b) => (((D.balls || {})[b] || {}).miss || 0) - (((D.balls || {})[a] || {}).miss || 0) || (((D.balls || {})[b] || {}).want || 0) - (((D.balls || {})[a] || {}).want || 0));
+      for (const w of bw) { const r = (D.balls || {})[w] || { want: 0, miss: 0 };
+        h += `<tr><td>${w} lb</td><td>${S.inv.balls[w] || 0}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="ball:${w}" title="Buy one ${w} lb ball">+1 ball ${money(Math.round(Sim.ballCost(w) * ((S.mods && S.mods.ballCost) || 1)))}</button></td></tr>`; }
+      h += `</table><p class="muted">Racks ${Sim.ballsOwned(S)}/${Sim.ballCapacity(S)} balls (3 house balls + 12 per Ball Rack). "Missed" = none free, or more than 2 lb off what the guest wanted.</p>`;
+    } else if (dataTab === 'ads') {
+      const A = Sim.adsS(S);
+      if (!Sim.adsOpen(S)) h += '<p class="muted">Sponsors show up at 2 stars. They pay you to advertise, and there is always a catch.</p>';
+      else {
+        const cl = (st) => st.clauses.map(q => `<div style="font-size:12px;color:${q.ok ? '#7bd88f' : '#ff8b9a'}">${q.ok ? '✓' : '✗'} ${q.hidden ? '<b>Fine print:</b> ' : ''}${q.text}</div>`).join('');
+        h += `<p class="muted">Done ${A.done} · Cancelled/fired ${A.broke} · Earned ${money(A.earned)}. ${Sim.adSlots(sim)} sponsor slot${Sim.adSlots(sim) === 1 ? '' : 's'} (${A.active.length} used). Sponsors are standing offers: each runs a fixed term, pays daily while you obey the catch, and pays a loyalty bonus if you never slip. When a deal ends clean you can renew it or drop it, no penalty. Each deal pays while you obey the catch; deals start the day after you sign, and a second breach ends the deal (you repay the signing bonus plus a fee). Every deal has fine print that arrives the day after you sign and says how you LOSE the contract on the spot. A Lawyer (Staff tab) lets you read it before signing. Sponsors bring a few extra guests.</p>`;
+        h += '<h4>Offers and renewals (they are very keen)</h4>' + (A.offers.length ? A.offers.map(o => { const st = { clauses: [{ text: Sim.catchText(o.main), ok: true, hidden: false }] };
+          return `<div class="goal"><div class="row"><span>${o.icon} <b>${o.name}</b> <small class="muted">"${o.line}"</small></span><span><button data-adsign="${o.id}" style="${sbtn}">${o.renewal ? 'Renew' : 'Sign'}</button><button data-addecl="${o.id}" style="${sbtn}">${o.renewal ? 'Drop (free)' : 'No thanks'}</button></span></div><div class="row"><span class="muted">${o.renewal ? 'RENEWAL, term ' + o.term + ' · same catch and fine print · ' : ''}${o.days} days · ${money(o.daily)}/day · ${money(o.bonus)} signing bonus · breach fee ${money(o.penalty)} · offer ends day ${o.expires}</span></div><div style="font-size:12px;color:#ffd23f">The catch: ${st.clauses[0].text}</div>${S.staff.some(q => q.type === 'lawyer') ? `<div style="font-size:12px">⚖️ Your Lawyer read the fine print: <b>${Sim.fineText(o.fine)}</b> <span class="muted">(${Sim.FINE[o.fine.id].w >= 0.45 ? 'nasty' : Sim.FINE[o.fine.id].w >= 0.3 ? 'fair' : 'mild'})</span></div>` : '<div style="font-size:11px" class="muted">Fine print: arrives the day after you sign, and says how you lose the contract. A Lawyer on staff reads it for you first.</div>'}</div>`; }).join('') : '<p class="muted">No offers right now. Sponsors show up now and then.</p>');
+        h += '<h4>Active deals</h4>' + (A.active.length ? A.active.map(d => { const st = Sim.adStatus(S, d), pending = S.day < d.start;
+          return `<div class="goal"><div class="row"><span>${d.icon} <b>${d.name}</b> · ${pending ? 'starts day ' + d.start : 'day ' + (S.day - d.start + 1) + ' of ' + d.days} · strikes ${d.strikes}/2</span><button data-adcancel="${d.id}" style="${sbtn}">Cancel (${money(d.bonus + d.daily)})</button></div><div class="row"><span class="muted">${money(d.daily)}/day · paid so far ${money(d.paid)}</span></div>${cl(st)}${d.revealed && d.fine ? `<div style="font-size:12px;color:#ffd23f">Fine print: ${Sim.fineText(d.fine)} <span class="muted">[${Sim.FINE[d.fine.id].now(S, d.fine.p || {})}]</span></div>` : '<div style="font-size:12px" class="muted">Fine print arrives tomorrow...</div>'}</div>`; }).join('') : '<p class="muted">No active sponsors.</p>');
+        h += '<h4>History</h4>' + (A.log.length ? A.log.map(l => `<div class="row"><span>Day ${l.day}: ${l.icon} ${l.name}</span><b class="${l.result === 'terminated' || l.result === 'cancelled' ? 'neg' : ''}">${l.result} ${money(l.net)}</b></div>`).join('') : '<p class="muted">No finished deals yet.</p>');
+      }
+    } else if (dataTab === 'prizes') {
+      if (!Sim.count(S, 'prizecounter')) h += '</table><p>Build a <b>Prize Counter</b> from the Amenities tab. Guests earn tickets at arcade cabinets, pinball, air hockey, bumper cars, laser tag and VR, plus 1 ticket per 6 pins bowled, and trade them in here for cheap prizes.</p><table>';
+      else {
+        const pockets = S.guests.reduce((a, g) => a + (g.tickets || 0), 0);
+        h += '<tr><th align="left">Prize</th><th title="Tickets a guest pays for it">Ticket price</th><th title="Prizes on the shelf right now">On shelf</th><th title="Prizes handed out so far">Handed out</th><th title="Guests who wanted it but the shelf was empty">Turned away</th><th></th></tr>';
+        for (const id of Sim.PRIZE_IDS) { const P = Sim.PRIZES[id], r = (S.prizes || {})[id] || { stock: 0, given: 0, miss: 0 };
+          h += `<tr><td>${P.name}<br><small class="muted">costs you ${money(P.cost)} each</small></td><td>${P.tickets}</td><td class="${r.stock <= 0 ? 'neg' : ''}">${r.stock}</td><td>${r.given}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buyp="${id}">+${Sim.PRIZE_LOT} ${money(P.cost * Sim.PRIZE_LOT)}</button></td></tr>`; }
+        h += `</table><p class="muted">${pockets} tickets are in guests' pockets right now. Shelf holds ${Sim.PRIZE_CAP} of each prize. Guests with ${Sim.PRIZE_MIN}+ tickets visit the counter and buy the best prize they can afford; cheapskates pick the cheapest. An empty shelf leaves them furious.</p><table>`;
+      }
+    } else if (dataTab === 'reviews') {
+      const R = S.reviews || [], cnt = [0, 0, 0, 0, 0, 0]; for (const r of R) cnt[r.stars]++;
+      const avg = R.length ? (R.reduce((a, r) => a + r.stars, 0) / R.length) : 0, star = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+      h += '</table>' + (R.length ? `<p><b>${avg.toFixed(1)}</b> ${star(Math.round(avg))} from the last ${R.length} reviews</p>` + [5, 4, 3, 2, 1].map(n => `<div class="row"><span>${n}★</span><span style="flex:1;margin:0 8px;background:#ffffff18;border-radius:4px;height:8px;align-self:center"><i style="display:block;height:8px;border-radius:4px;background:var(--accent);width:${Math.round(cnt[n] / R.length * 100)}%"></i></span><span>${cnt[n]}</span></div>`).join('') +
+        '<div style="margin-top:8px">' + R.slice(0, 14).map(r => `<div class="review"><b style="color:${r.stars >= 4 ? 'var(--good)' : r.stars <= 2 ? 'var(--bad)' : 'var(--accent)'}">${star(r.stars)}</b> <b>${r.name}</b>${r.reg ? ' <span class="muted">(regular)</span>' : ''} <small class="muted">day ${r.day}</small><br>${r.text}</div>`).join('') + '</div>' : '<p class="muted">No reviews yet. Guests write them as they leave.</p>') + '<table>';
+    } else if (dataTab === 'regulars') {
+      const RG = S.regs || {}, ids = Object.keys(Sim.REGULARS), met = ids.filter(id => RG[id]).length;
+      h += `</table><p class="muted">Met ${met}/${ids.length}. Regulars show up on their own (from day 3) once you have what they care about. Keep them happy 5 times and they become <b>Loyal</b>.</p>` + ids.map(id => {
+        const R = Sim.REGULARS[id], r = RG[id];
+        if (!r) return `<div class="review" style="opacity:.55"><b>???</b><br><small class="muted">Not met yet. Keep building and wait.</small></div>`;
+        return `<div class="review"><b>${R.name}</b> ${r.loyal ? '<span style="color:var(--accent)">★ Loyal</span>' : `<small class="muted">${Math.min(5, r.happy)}/5 happy visits</small>`}<br>${R.bio}<br><small class="muted">"${R.quote}" &middot; ${r.visits} visit${r.visits === 1 ? '' : 's'} &middot; best game ${r.best || '-'}</small></div>`;
+      }).join('') + '<table>';
+    } else if (dataTab === 'gear') {
+      const lanes = Sim.count(S, 'lane'), cov = Math.round(Sim.lanesCovered(S) * 100);
+      h += `<tr><td>Lanes</td><td>${lanes}</td></tr><tr><td>Ball Returns</td><td>${Sim.count(S, 'ballreturn')} (cover 2 lanes each)</td></tr><tr><td>Ball Runners</td><td>${S.staff.filter(q => q.type === 'ballrunner').length} (cover 3-5 lanes each by skill)</td></tr><tr><td><b>Lanes with ball coverage</b></td><td><b class="${cov < 100 ? 'neg' : 'pos'}">${cov}%</b></td></tr></table><p class="muted">Uncovered lanes run up to 45% slower and guests lose mood waiting for balls.</p>`;
+    } else if (dataTab === 'league') {
+      const st = Sim.tourneyStatus(S), T = S.tourney, run = T && T.state === 'running', K = Sim.TOURNEY;
+      h += `</table><p>Host a ${K.size}-player tournament: ${K.games} games each, entry ${money(K.entry)} each, ${money(K.prize)} prize pool. Lanes are reserved for the bowlers while it runs, and the buzz brings extra guests afterwards. Needs 3 working lanes; cooldown ${K.cooldown} days.</p>`;
+      h += `<button data-act="tourney" ${st.ok ? '' : 'disabled'} class="big">${run ? 'Tournament running...' : 'Host tournament'}</button>${st.ok ? '' : chkHTML(Clarity.tourneyChecklist(sim))}`;
+      const os = Sim.ownerStatus(S), OW = S.owner || { wins: 0, losses: 0, best: 0 };
+      h += `<h4>Beat the Owner</h4><p>Play ${Sim.OWNER.name} yourself: 10 frames, you aim and set the power. ${money(Sim.OWNER.cost)} stake, ${money(Sim.OWNER.prize)} prize if you win. Once a day. Record ${OW.wins}-${OW.losses}, best game ${OW.best}.</p><button data-act="owner" ${os.ok ? '' : 'disabled'} class="big">Play ${Sim.OWNER.name}</button>${os.ok ? '' : chkHTML(Clarity.ownerChecklist(sim))}`;
+      if (T) { const rows = Sim.tourneyStandings(S); h += `<h4>${run ? 'Live standings' : 'Last tournament'}</h4><table><tr><th align="left">Bowler</th><th>Games</th><th>Total</th><th>Best</th></tr>` + rows.map((r, i) => `<tr><td>${i + 1}. ${r.name}</td><td>${r.games}</td><td>${r.total}</td><td>${r.best}</td></tr>`).join('') + '</table>'; }
+      h += '<h4>Trophy case</h4>' + (S.trophies.length ? S.trophies.map(t => `<div class="row">Day ${t.day}: ${t.name} &middot; ${t.total} pins</div>`).join('') : '<p class="muted">No champions yet.</p>');
+      h += '<table>';
+    } else if (dataTab === 'trends') {
+      const hist = S.hist || [], sn = Sim.seasonOf(S);
+      const byType = {}; for (const o of S.objects) if (Sim.DEFS[o.type].kind !== 'decor') byType[o.type] = (byType[o.type] || 0) + o.earned;
+      const types = Object.entries(byType).sort((a, b) => b[1] - a[1]);
+      h += `</table><p class="muted">${sn.icon} ${sn.name}: ${sn.blurb}</p>` + lineSvg(hist.map(x => x.net), '#7dffb0', 460, 90, 'Net profit per day') + lineSvg(hist.map(x => x.rating), '#ffd23f', 460, 90, 'Guest rating') + barSvg(((S.hourly && S.hourly.last.length) ? S.hourly.last : S.hourly.cur), '#4cc9f0', 460, 90, 'Guests through the day (previous day)');
+      h += '<h4>Income by attraction type</h4>' + (types.length ? types.map(([t, v]) => `<div class="row"><span>${Sim.DEFS[t].name}</span><b>${money(v)}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>');
+      h += '<h4>Traffic heatmap</h4>' + heatSvg(S) + '<p class="muted">Red = busy walkways. Yellow dots = litter. Put bins, benches and cleaners where it glows.</p><table>';
+    } else {
+      const A = S.auto, row = (key, title, on, extra) => `<tr><td><b>${title}</b></td><td><button data-atog="${key}">${on ? 'ON' : 'off'}</button></td><td>${extra}</td></tr>`;
+      const step = (key, field, v, unit) => `<button data-astep="${key}:${field}:-1">-</button> ${v}${unit} <button data-astep="${key}:${field}:1">+</button>`;
+      h += row('shoes', 'Restock shoes', A.shoes.on, 'keep at least ' + step('shoes', 'min', A.shoes.min, ' pairs/size')) + row('balls', 'Restock balls', A.balls.on, 'keep at least ' + step('balls', 'min', A.balls.min, ' per wanted weight')) +
+        (Sim.count(S, 'prizecounter') && A.prizes ? row('prizes', 'Restock prizes', A.prizes.on, 'keep at least ' + step('prizes', 'min', A.prizes.min, ' of each')) : '') + row('price', 'Auto pricing', A.price.on, 'raises price when queues form, lowers it when idle') + row('repair', 'Auto repair ($75)', A.repair.on, 'repair below ' + step('repair', 'below', A.repair.below, '%'));
+      h += '</table><h4>Recent actions</h4>' + (S.autolog.length ? S.autolog.map(l => `<div class="row">${l}</div>`).join('') : '<p class="muted">Nothing yet.</p>') + '<p class="muted">Rules run every few seconds and only spend when cash is over $400 (repairs: $1000).</p><table>';
+    }
+    return h + '</table></div><button id="m-ok" class="big">Close</button>';
+  }
+  function dataModal(tabName) {
+    if (!sim || modalOpen) return; tutFlags.data = true;
+    dataTab = tabName || 'summary';   // always open on the at-a-glance summary unless a screen asked for a specific tab
+    const wire = (c) => {
+      c.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const [fx, fy] = b.dataset.focus.split(',').map(Number); sfx('ui'); closeModal(); focusTile(fx, fy); });
+      c.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { Clarity.snoozeAlert(sim, b.dataset.asnooze); sfx('ui'); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-unsnooze]').forEach(b => b.onclick = () => { Clarity.unsnoozeAll(sim); sfx('ui'); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-advdo]').forEach(b => b.onclick = () => { advisorDo(); redraw(); });
+      c.querySelectorAll('[data-advlater]').forEach(b => b.onclick = () => { Clarity.snooze(sim, Clarity.best(sim).id, 60); sfx('ui'); refreshAlerts(true); redraw(); });
+      c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
+      c.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { dataTab = b.dataset.dtab; sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-addecl]').forEach(b => b.onclick = () => { Sim.declineAd(sim, +b.dataset.addecl); sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-ctsel]').forEach(b => b.onclick = () => { ctSel = +b.dataset.ctsel; sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-ctpage]').forEach(b => b.onclick = () => { ctOff = Math.max(0, Math.min(7, ctOff + 7 * (+b.dataset.ctpage))); sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
+      c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { Sim.setMenu(sim, b.dataset.menu, !sim.menu[b.dataset.menu]); Clarity.noteRestock(sim); sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-atog]').forEach(b => b.onclick = () => { const k = b.dataset.atog; Sim.setAuto(sim, k, { on: !sim.auto[k].on }); sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-astep]').forEach(b => b.onclick = () => { const [k, f, d] = b.dataset.astep.split(':'); const big = f === 'below' || k === 'prizes'; const v = sim.auto[k][f] + (+d) * (big ? 5 : 1); Sim.setAuto(sim, k, { [f]: Math.max(f === 'below' ? 10 : 0, Math.min(f === 'below' ? 90 : k === 'prizes' ? 30 : 8, v)) }); sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+        if (b.dataset.act === 'owner') { const r = Sim.startOwnerMatch(sim); if (!r.ok) { sfx('bad'); toast(r.reason); redraw(); return; } closeModal(); ownerModal(r); return; }
+        const r = Sim.startTournament(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+    };
+    const redraw = () => { const c = $('modalcard'); c.innerHTML = dataHTML(); wire(c); };
+    openModal(dataHTML(), wire);
+  }
+  // ---- campaign progress (medals, best days, seen intros): Platform.loadCampaign / saveCampaign
+  let campData = null;
+  const MEDAL_ICON = { gold: '\u{1F947}', silver: '\u{1F948}', bronze: '\u{1F949}' };
+  function camp() {
+    if (!campData) {
+      campData = Platform.loadCampaign();
+      const old = settings.medals || {}; const rank = { bronze: 1, silver: 2, gold: 3 };
+      for (const id of Object.keys(old)) if (!campData.medals[id] || rank[old[id]] > rank[campData.medals[id]]) campData.medals[id] = old[id]; // migrate pre-chapter medals
+    }
+    return campData;
+  }
+  function campState() { return Sim.campaignState(camp().medals); }
+  // Open every map (accessibility / story-skipping): a setting, so progression never blocks a player.
+  function campLocked(it) { return !it.unlocked && !settings.campaignOpenAll; }
+  function recordMedal(id, medal, day) {
+    const c = camp(), rank = { bronze: 1, silver: 2, gold: 3 };
+    if (!c.medals[id] || rank[medal] > rank[c.medals[id]]) c.medals[id] = medal;
+    if (!c.best[id] || day < c.best[id]) c.best[id] = day;
+    Platform.saveCampaign(c);
+    settings.medals = settings.medals || {}; settings.medals[id] = c.medals[id]; Platform.saveSettings(settings);
+  }
+  const chkHTML = (list) => '<p class="muted chklist">' + list.map(k => `<span class="chk ${k.ok ? 'chk-ok' : 'chk-no'}">${k.ok ? '✓' : '✗'} ${k.text}</span>`).join('') + '</p>'; // a blocked button says what is missing
+  function campaignModal() {
+    const st = campState(), SC = Sim.SCENARIOS, c = camp(); const inChapters = new Set();
+    const card = (it) => {
+      const sc = SC[it.id], locked = campLocked(it), best = c.best[it.id], m = sc.medals || [];
+      const goal = sc.reqs.length ? 'Goal: ' + sc.reqs.map(r => r.label.toLowerCase() + ' ' + r.target.toLocaleString('en-US')).join(', ') + '.' : '';
+      const medalTxt = m.length ? ` Gold by day ${m[0]}, silver by ${m[1]}.` : '';
+      return `<button class="item${locked ? ' locked' : ''}" ${locked ? 'disabled aria-disabled="true"' : `data-sc="${it.id}"`}><span class="nm">${locked ? '\u{1F512} ' : ''}${sc.name} <small class="muted">${sc.town}</small> ${MEDAL_ICON[it.medal] || ''}</span><span class="cost">${sc.dayLimit ? sc.dayLimit + ' days' : 'No limit'}</span><span class="bl">${locked ? '<b>Locked.</b> ' + ((it.checks || []).length ? it.checks.map(k => `<span class="chk ${k.ok ? 'chk-ok' : 'chk-no'}">${k.ok ? '✓' : '✗'} ${k.text}</span>`).join('') : it.why) : sc.blurb + ' ' + goal + medalTxt}${best ? ' Best: day ' + best + '.' : ''}</span></button>`;
+    };
+    let html = `<h2>Campaign</h2><p class="muted">Medal points ${st.points} of ${st.maxPoints}. Gold 3, silver 2, bronze 1. The finale needs ${st.finalePts}.</p><div style="max-height:400px;overflow:auto">`;
+    for (const ch of st.chapters) {
+      const done = ch.items.filter(i => i.medal).length;
+      html += `<h3 style="margin:10px 0 2px">${ch.open || settings.campaignOpenAll ? '' : '\u{1F512} '}${ch.name} <small class="muted">${done}/${ch.items.length}</small></h3><p class="muted" style="margin:0 0 4px">${ch.blurb}</p>` + ch.items.map(it => { inChapters.add(it.id); return card(it); }).join('');
+    }
+    const extra = Object.keys(SC).filter(id => !inChapters.has(id));
+    if (extra.length) html += '<h3 style="margin:10px 0 2px">Free Play</h3>' + extra.map(id => card({ id, medal: c.medals[id], unlocked: true, why: '' })).join('');
+    html += `</div><button id="m-open" class="small">${settings.campaignOpenAll ? 'Lock maps again' : 'Open all maps'}</button><button id="m-ok">Back</button>`;
+    openModal(html, (cm) => {
+      cm.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => {
+        const id = b.dataset.sc, it = st.chapters.reduce((a, ch) => a.concat(ch.items), []).find(i => i.id === id);
+        if (it && campLocked(it)) { sfx('bad'); toast(it.why); return; }
+        closeModal(); startNew(id);
+      });
+      const o = cm.querySelector('#m-open'); if (o) o.onclick = () => { settings.campaignOpenAll = !settings.campaignOpenAll; Platform.saveSettings(settings); sfx('ui'); closeModal(); campaignModal(); };
+      cm.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
+    });
+  }
+  // Story beat: a short run of dialogue lines, one modal that steps through them. Intro beats show once per map.
+  function beatModal(ev) {
+    const lines = ev.lines || []; if (!lines.length) return;
+    if (ev.stage === 'intro') { const c = camp(); if (c.seen[ev.id]) return; c.seen[ev.id] = 1; Platform.saveCampaign(c); }
+    const SP = Sim.SPEAKERS; let i = 0;
+    const view = () => { const [who, text] = lines[i], sp = SP[who] || SP.you, last = i === lines.length - 1;
+      return `<h2>${ev.stage === 'intro' ? ev.name : ev.stage === 'outro' ? 'Epilogue' : 'Day ' + ev.day}</h2><p style="font-size:44px;margin:4px" aria-hidden="true">${sp.icon}</p><p><b>${sp.name}</b></p><p class="beat-text" style="min-height:3.6em">&ldquo;${text}&rdquo;</p><p class="muted">${i + 1} / ${lines.length}</p><button id="m-ok" class="big">${last ? (ev.stage === 'intro' ? "Let's go" : 'Got it') : 'Next'}</button>`; };
+    openModal(view(), (c) => {
+      const wire = () => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); if (i < lines.length - 1) { i++; c.innerHTML = view(); wire(); } else closeModal(); }; };
+      wire();
+    });
+  }
+  function adEvent(ev) {
+    if (ev.stage === 'paid') { floaters.push({ x: 24 * T, y: 14 * T, t: 0, text: '+' + money(ev.amount) + ' ' + ev.name, c: pal().cash }); return; }
+    if (ev.stage === 'signed') { toast('Signed with ' + ev.name + '! +' + money(ev.bonus) + ' signing bonus.'); return; }
+    if (ev.stage === 'cancel') { toast('Cancelled the deal. Fee ' + money(ev.fee) + '.'); return; }
+    if (ev.stage === 'clause') { sfx('chaos'); openModal(`<h2>${ev.icon} ${ev.name}: the fine print</h2><p><i>${ev.intro}</i></p><p class="muted">This is how you lose the contract:</p><p style="font-size:15px"><b>${ev.text}</b></p><p class="muted">You signed it. Cancel in the Sponsors tab (fee applies), or hire a Lawyer to read these before you sign.</p><button id="m-ok" class="big">Cool. Cool cool cool.</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; }); return; }
+    if (ev.stage === 'voided') { sfx('bad'); openModal(`<h2>${ev.icon} ${ev.name}: contract VOIDED</h2><p>The fine print got you:</p><p><b>${ev.reason}</b></p><p class="neg">You repay the signing bonus plus a fee: ${money(ev.fee)} in all. Rating -4.</p><button id="m-ok" class="big">Read the contract. Read it.</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; }); return; }
+    if (ev.stage === 'breach') { toast(ev.icon + ' ' + ev.name + ' is unhappy (strike ' + ev.strikes + '/2): ' + ev.missing.map(m => m.split(' (')[0]).join('; ')); return; }
+    if (ev.stage === 'terminated') { sfx('bad'); openModal(`<h2>${ev.icon} ${ev.name} has pulled out</h2><p>Two strikes. They want their signing bonus back and a ${money(ev.fee - 0)} total fee.</p><p class="muted">Their lawyer (a raccoon) will be in touch.</p><button id="m-ok" class="big">Ouch</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; }); return; }
+    if (ev.stage === 'end') { sfx('star'); confetti(); openModal(`<h2>${ev.icon} ${ev.name}: deal complete</h2><p>You earned ${money(ev.paid)} in total${ev.perfect ? ', including a ' + money(ev.bonus) + ' loyalty bonus for zero strikes' : ''}.</p><p class="muted">Their banner comes down, your wall looks bare. Sponsors are always looking...</p><button id="m-ok" class="big">Pleasure doing business</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; }); }
+  }
+  function contractModal(ev) {
+    if (ev.stage === 'fail') {
+      sfx('bad');
+      openModal(`<h2>Contract Failed</h2><p style="font-size:34px;margin:4px">\u{1F4DE}\u{1F4A5}</p><p><b>${ev.title}</b> for ${ev.client} fell through.</p>` + (ev.why && ev.why.length ? '<ul style="text-align:left">' + ev.why.map(w => `<li>${w}</li>`).join('') + '</ul>' : '') + `<p class="neg">You lose ${money(ev.loss || 0)} (deposit and penalty) and some reputation.</p><button id="m-ok" class="big">Ugh</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+    } else {
+      sfx(ev.grade === 'poor' ? 'bad' : 'star'); if (ev.grade !== 'poor') confetti();
+      const gl = { great: 'Five stars! Glowing reviews.', ok: 'Solid event. They paid in full.', poor: 'Disaster. They paid a fraction and told friends.' }[ev.grade];
+      openModal(`<h2>${ev.title}: ${ev.grade.toUpperCase()}</h2><p><b>${ev.client}</b></p><p>${gl}</p><div class="row"><span>Guest mood</span><b>${ev.avg}</b></div><div class="row"><span>Got to play</span><b>${ev.played}%</b></div><div class="row"><span>Paid on completion</span><b>${money(ev.pay)}</b></div>` + (ev.bonus ? `<div class="row"><span>Bonus included</span><b>${money(ev.bonus)}</b></div>` : '') + '<button id="m-ok" class="big">Next!</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+    }
+  }
+  function tourneyModal(ev) {
+    sfx('star'); confetti();
+    openModal(`<h2>Tournament Champion!</h2><p style="font-size:34px;margin:4px">\u{1F3C6}</p><p><b>${ev.champion}</b> wins with ${ev.total} pins and takes the ${money(ev.prize)} prize.</p>` +
+      '<table>' + ev.standings.map((r, i) => `<tr><td>${i + 1}. ${r.name}</td><td>${r.total}</td></tr>`).join('') + '</table><p class="muted">Word spreads: expect extra guests for a while.</p><button id="m-ok" class="big">Nice</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+  }
+  // ---- Beat the Owner: a playable 10-frame match (timing mini-game: lock the aim, then the power).
+  let bo = null;
+  const fcount = (rolls) => { let i = 0, f = 0; while (f < 9 && i < rolls.length) { if (rolls[i] === 10) { i++; f++; } else if (i + 1 < rolls.length) { i += 2; f++; } else break; } return (f === 9 && Bowling.isComplete(rolls)) ? 10 : f; };
+  function ownerModal(info) {
+    bo = { name: info.name, skill: info.skill, pr: [], ow: [], phase: 'aim', ph: 0, aim: 0, pow: 0, ballT: 0, ballX: 0, pend: null, wait: 0, msg: 'Click, tap or press Space to lock the aim in the middle, then lock the power in the green zone.', who: 'pl', before: 10, shown: 10, done: false };
+    openModal(`<h2>Beat the Owner: You vs ${info.name}</h2><canvas id="bo-cv" width="560" height="330" style="max-width:100%;background:#3a2450;border-radius:12px;cursor:pointer"></canvas>
+      <p id="bo-msg" class="muted"></p><div id="bo-sb"></div><button id="bo-go" class="big">Lock it in (Space)</button><button id="bo-quit">Forfeit</button>`, (c) => {
+      c.querySelector('#bo-cv').addEventListener('mousedown', (e) => { e.preventDefault(); boLock(); });
+      c.querySelector('#bo-go').onclick = () => boLock();
+      c.querySelector('#bo-quit').onclick = () => boFinish(true);
+      boScoreboards(); boMsg();
+    });
+  }
+  function boMsg() { const m = $('bo-msg'); if (m && bo) m.textContent = bo.msg; }
+  function boScoreboards() {
+    const e = $('bo-sb'); if (!e || !bo) return;
+    const tot = (r) => Bowling.scoreGame(r).total;
+    e.innerHTML = `<div class="row"><b>You: ${tot(bo.pr)}</b></div>${scoreboardHTML(bo.pr)}<div class="row"><b>${bo.name}: ${tot(bo.ow)}</b></div>${scoreboardHTML(bo.ow)}`;
+  }
+  function boLock() {
+    if (!bo || bo.done) return;
+    if (bo.phase === 'aim') { bo.lockAim = bo.aim; bo.phase = 'power'; bo.ph = 0; bo.msg = 'Now lock the power in the green zone.'; boMsg(); sfx('ui'); }
+    else if (bo.phase === 'power') {
+      const aimAcc = 1 - Math.min(1, Math.abs(bo.lockAim) * 1.2), powAcc = 1 - Math.min(1, Math.abs(bo.pow - 0.85) * 2.2);
+      const eff = Math.max(0.12, Math.min(0.97, 0.18 + 0.5 * aimAcc + 0.3 * powAcc));
+      const stand = Bowling.pinsStanding(bo.pr);
+      bo.pend = Bowling.rollBall(eff, stand, { oil: 0.6, condition: 1 }, Math.random);
+      bo.before = stand; bo.who = 'pl'; bo.phase = 'rolling'; bo.ballT = 0; bo.ballX = bo.lockAim; bo.shown = stand; sfx('ui');
+    }
+  }
+  function boRollOwner() {
+    const stand = Bowling.pinsStanding(bo.ow);
+    bo.pend = Bowling.rollBall(bo.skill, stand, { oil: 0.6, condition: 1 }, Math.random);
+    bo.before = stand; bo.who = 'ow'; bo.phase = 'rolling'; bo.ballT = 0; bo.ballX = (Math.random() - 0.5) * 0.5; bo.shown = stand;
+  }
+  function boResolve() { // a roll just finished: record it and decide whose turn is next
+    const r = bo.who === 'pl' ? bo.pr : bo.ow, k = bo.pend; r.push(k); bo.pend = null;
+    const label = k === bo.before ? (bo.before === 10 ? 'STRIKE!' : 'SPARE!') : k === 0 ? 'Gutter...' : k + ' pins';
+    bo.react = { who: bo.who, kind: k === bo.before ? (bo.before === 10 ? 'strike' : 'spare') : k === 0 ? 'gutter' : 'ok', at: performance.now() };
+    bo.msg = (bo.who === 'pl' ? 'You: ' : bo.name + ': ') + label; if (k === bo.before && bo.before === 10) { sfx('strike'); confetti(); } else if (k === bo.before) sfx('cash');
+    bo.shown = Bowling.pinsStanding(r); boScoreboards(); boMsg();
+    const pf = fcount(bo.pr), of = fcount(bo.ow);
+    if (pf === 10 && of === 10) { bo.phase = 'end'; bo.wait = 1.2; return; }
+    const ownerTurn = bo.who === 'pl' ? pf > of : of < pf; // owner bowls once the player's frame is complete
+    if (bo.who === 'pl' && pf > of) { bo.phase = 'ownerwait'; bo.wait = 0.9; }
+    else if (bo.who === 'ow' && of < pf) { bo.phase = 'ownerwait'; bo.wait = 0.9; }
+    else { bo.phase = 'aim'; bo.ph = 0; bo.shown = Bowling.pinsStanding(bo.pr); bo.msg += '  Your turn: lock the aim.'; boMsg(); }
+  }
+  function boFinish(forfeit) {
+    if (!bo) return; const b = bo; bo = null;
+    const tot = (r) => Bowling.scoreGame(r).total; let you = tot(b.pr), lou = tot(b.ow);
+    if (forfeit) { you = Math.min(you, 0); lou = Math.max(lou, 1); }
+    const r = Sim.finishOwnerMatch(sim, you, lou);
+    const head = r.result === 'win' ? 'You win!' : r.result === 'tie' ? 'A tie!' : 'Big Lou wins';
+    if (r.result === 'win') { sfx('star'); confetti(); } else sfx('bad');
+    $('modalcard').innerHTML = `<h2>${head}</h2><p>${forfeit ? 'You forfeited.' : `You ${you} &ndash; ${lou} ${b.name}.`} ${r.result === 'win' ? 'Prize: ' + money(r.reward) + ' and a rating boost.' : r.result === 'tie' ? 'Your stake was returned.' : 'You lose your $' + Sim.OWNER.cost + ' stake.'}</p>${forfeit ? '' : scoreboardHTML(b.pr) + scoreboardHTML(b.ow)}<button id="m-ok" class="big">Close</button>`;
+    $('modalcard').querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
+  }
+  function boStep(dt) {
+    if (!bo || bo.done) return;
+    if (bo.phase === 'aim') { bo.ph += dt * 2.6; bo.aim = Math.sin(bo.ph); }
+    else if (bo.phase === 'power') { bo.ph += dt * 3.2; bo.pow = (Math.sin(bo.ph - 1.57) + 1) / 2; }
+    else if (bo.phase === 'rolling') { bo.ballT += dt / 0.9; if (bo.ballT >= 0.8) bo.shown = bo.before - bo.pend; if (bo.ballT >= 1.1) boResolve(); }
+    else if (bo.phase === 'ownerwait') { bo.wait -= dt; if (bo.wait <= 0) boRollOwner(); }
+    else if (bo.phase === 'end') { bo.wait -= dt; if (bo.wait <= 0) { bo.done = true; boFinish(false); } }
+  }
+  let boFx = null; // visual-only state for the Big Lou canvas (pins keep scattering after a roll resolves)
+  function boDraw() {
+    if (!bo) return; const cv = $('bo-cv'); if (!cv) return; const c = cv.getContext('2d'); const now = performance.now() / 1000;
+    c.clearRect(0, 0, 560, 330);
+    c.fillStyle = '#3a2450'; c.fillRect(0, 0, 560, 330); c.fillStyle = '#4a3062'; c.fillRect(0, 0, 560, 38); c.fillStyle = '#5b3d74'; c.fillRect(0, 262, 560, 68);
+    Clay.lights(c, 560, -2, now);
+    // lane
+    const LW = 180, LH = 292, DF = 0.28, lcx = 130, lcy = 178, lx = lcx - LW / 2, ly = lcy - LH / 2;
+    const info = Clay.lane(c, lcx, lcy, LW, LH, DF, now, 3), pcx = lx + info.sx + info.sw / 2, SX = 3.4, SY = 2.6;
+    const foul = ly + LH - 36, sw2 = info.sw / 2 - 14, gw = Math.max(5, LW * 0.13), hoodP = { x: lx + LW - 26, y: ly + LH - 22 };
+    Clay.hood(c, hoodP.x, hoodP.y, 1.5);
+    // ---- the throw. A visual-only record (boFx) keeps the pins scattering / the sweep bar running after the roll resolves.
+    if (boFx && boFx.bo !== bo) boFx = null;
+    if (bo.phase === 'rolling' && bo.ballT >= 0.8 && bo.pend !== null && !boFx) {
+      const rl = bo.who === 'pl' ? bo.pr : bo.ow, kn = bo.pend;
+      boFx = { bo, t0: now, who: bo.who, before: bo.before, after: bo.before - kn, respotTo: Bowling.pinsStanding(rl.concat([kn])), bx: lcx + bo.ballX * sw2 * 0.6, key: 'bo:' + bo.pr.length + ':' + bo.ow.length + ':' + bo.who };
+    }
+    if (boFx && bo.phase === 'rolling' && bo.ballT < 0.8) boFx = null;      // a new roll has begun
+    if (boFx && (now - boFx.t0) * 1.5 > 2.4) boFx = null;
+    const fxt = boFx ? (now - boFx.t0) * 1.5 : -1, ballCol = bo.phase === 'rolling' || boFx ? (((boFx && boFx.who) || bo.who) === 'pl' ? '#3b6fd4' : '#c2413b') : (bo.phase === 'ownerwait' ? '#c2413b' : '#3b6fd4');
+    let laneWho = null; // who is standing on the approach
+    if (bo.phase === 'aim' || bo.phase === 'power') laneWho = 'pl';
+    else if (bo.phase === 'rolling') laneWho = bo.who;
+    else if (bo.phase === 'ownerwait') laneWho = (boFx && bo.wait > 0.55) ? boFx.who : 'ow';
+    else if (boFx) laneWho = boFx.who;
+    const g = { now, key: 'bo:idle', px: pcx, py0: ly + 8 + 24, sx: SX, sy: SY, edge: info.sw / 2 / SX, cx: lcx, half: info.sw / 2, gutX: LW / 2 - 5 - gw / 2, ry: foul - 6, br: 10, ps: 11, sz: 2.1, shoutSize: 26, shout: true, ballCol, before: bo.shown, after: bo.shown, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
+    let bx = lcx;
+    if (laneWho === 'pl') bx = lcx + (bo.phase === 'aim' ? bo.aim : (bo.lockAim || 0)) * sw2 * 0.6;
+    if (boFx) { Object.assign(g, { key: boFx.key, before: boFx.before, after: boFx.after, respotTo: boFx.respotTo, ballP: 1, vt: fxt }); const kn = boFx.before - boFx.after; g.cel = kn === 0 ? 'gutter' : kn === boFx.before ? (boFx.before === 10 ? 'strike' : 'spare') : null; bx = boFx.bx; }
+    if (bo.phase === 'rolling' && bo.ballT < 0.8 && bo.pend !== null) { // ball in flight (or still in the bowler's hand)
+      const gb = lcx + bo.ballX * sw2 * 0.6;
+      Object.assign(g, { key: 'bo:' + bo.pr.length + ':' + bo.ow.length + ':' + bo.who, before: bo.before, after: bo.before - bo.pend, respotTo: 10, relX: gb + 6, ballP: bo.ballT < 0.1636 ? null : Math.min(1, (bo.ballT - 0.1636) / 0.6364), vt: -1 }); bx = gb;
+      g.ph = bo.ballT < 0.5 ? Math.min(1, 0.1 + bo.ballT / 0.3 * 0.9) : null;
+    } else {
+      if (boFx) g.relX = boFx.bx + 6;
+      const reacting = boFx && laneWho === boFx.who;   // still celebrating / sulking from the last roll
+      if (bo.phase === 'power') g.ph = 0.1 + 0.2 * bo.pow;
+      else if (bo.phase === 'aim' && !reacting) g.ph = 0.04;
+      else if (bo.phase === 'ownerwait' && !reacting) g.ph = 0.3 * (1 - Math.max(0, Math.min(1, bo.wait / 0.55)));
+    }
+    if (laneWho) {
+      const lou = laneWho === 'ow';
+      g.bowler = { x: bx, y: ly + LH - 6, s: 0.8, shirt: lou ? '#d94f4f' : '#3b82d6', pants: lou ? '#4a3b6b' : '#3b3f6b', skin: lou ? '#efae8c' : '#f3c09f', hair: lou ? '#5a341f' : '#2a1c12', hat: lou ? 'tuft' : 'cap', capCol: '#2f5fb8', num: lou ? 7 : 1, seed: lou ? 11 : 23, noMood: !!(boFx && boFx.who !== laneWho) };
+    }
+    Clay.bowlScene(c, g);
+    if (bo.phase === 'aim' || bo.phase === 'power') {
+      const ax = lcx + (bo.phase === 'aim' ? bo.aim : bo.lockAim) * sw2, ay = foul - 70 + Clay.jit(2, now, 0.8);
+      c.fillStyle = 'rgba(25,8,35,.3)'; c.beginPath(); c.moveTo(ax + 1.5, ay - 13 + 3); c.lineTo(ax + 12.5, ay + 12 + 3); c.lineTo(ax - 9.5, ay + 12 + 3); c.closePath(); c.fill();
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(ax, ay - 13); c.lineTo(ax + 11, ay + 12); c.lineTo(ax - 11, ay + 12); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.arc(ax - 2.5, ay + 3, 2.6, 0, 7); c.fill();
+    }
+    // power meter: a clay tube with a green zone
+    const mx = 268, mt = 50, mh = 240, mw = 32; Clay.blob(c, mx, mt, mw, mh, 16, '#2a2342');
+    const g0 = mt + mh * (1 - 0.95), g1 = mt + mh * (1 - 0.75); Clay.blob(c, mx + 4, g0, mw - 8, g1 - g0, 8, '#59c36a', { shadow: false });
+    if (bo.phase === 'power') { const py = mt + 12 + (mh - 24) * (1 - bo.pow); Clay.blob(c, mx - 5, py - 7, mw + 10, 14, 7, '#ffd23f'); }
+    Clay.tablet(c, mx - 6, 22, mw + 12, 20, '#5a3a6e'); c.fillStyle = '#ffe9b8'; c.font = 'bold 10px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillText('POWER', mx + mw / 2, 36);
+    // scoreboard tablet
+    const pf = Math.min(10, fcount(bo.pr) + 1), tot = (r) => Bowling.scoreGame(r).total;
+    Clay.tablet(c, 326, 28, 222, 92, '#5a3a6e'); c.textAlign = 'left'; c.fillStyle = '#fff0d2'; c.font = 'bold 15px "Trebuchet MS", sans-serif'; c.fillText('Frame ' + pf + ' of 10', 342, 52);
+    c.font = 'bold 13px "Trebuchet MS", sans-serif'; c.fillStyle = '#9fd3ff'; c.fillText('You  ' + tot(bo.pr), 342, 74); c.fillStyle = '#ff9d8f'; c.fillText(bo.name + '  ' + tot(bo.ow), 442, 74);
+    c.fillStyle = '#ffd23f'; c.font = 'bold 13px "Trebuchet MS", sans-serif';
+    c.fillText(bo.phase === 'aim' ? 'Lock the AIM' : bo.phase === 'power' ? 'Lock the POWER' : bo.phase === 'rolling' ? (bo.who === 'pl' ? 'Rolling...' : bo.name + ' rolls...') : bo.phase === 'ownerwait' ? bo.name + ' steps up' : 'Final tally...', 342, 102);
+    // the two bowlers react to what just happened
+    const rea = bo.react && (performance.now() - bo.react.at < 1900) ? bo.react : null, good = rea && (rea.kind === 'strike' || rea.kind === 'spare'), bad = rea && rea.kind === 'gutter';
+    let lou = 'idle', you = 'idle';
+    if (rea && rea.who === 'ow') { lou = good ? 'cheer' : bad ? 'sad' : 'smug'; you = good ? 'sad' : bad ? 'cheer' : 'idle'; }
+    else if (rea && rea.who === 'pl') { you = good ? 'cheer' : bad ? 'sad' : 'idle'; lou = good ? 'sad' : bad ? 'smug' : 'idle'; }
+    // whoever is on the approach is drawn there (back view); the other one watches from the side
+    const hideLou = laneWho === 'ow', hideYou = laneWho === 'pl';
+    if (!hideLou) Clay.person(c, 468, 318, { scale: 0.95, shirt: '#d94f4f', trim: '#fff0d2', skin: '#efae8c', hat: 'tuft', mustache: true, pose: lou, now, seed: 11, look: -1, tag: 'LOU' });
+    if (!hideYou) Clay.person(c, 366, 322, { scale: 0.66, shirt: '#3b82d6', trim: '#fff0d2', skin: '#f3c09f', hat: 'cap', pose: you, now, seed: 23, look: -0.4, tag: 'YOU' });
+  }
+  function scenarioModal(ev) {
+    if (ev.result === 'win') {
+      sfx('star'); confetti();
+      const before = campState(); recordMedal(ev.id, ev.medal, ev.day); const after = campState();
+      const flat = (st) => st.chapters.reduce((a, ch) => a.concat(ch.items), []);
+      const newly = after.chapters.filter((ch, i) => ch.open && !before.chapters[i].open && i > 0).map(ch => ch.name);
+      const unlockedNow = flat(after).filter(it => it.unlocked && !flat(before).find(b => b.id === it.id).unlocked);
+      const nextIt = flat(after).find((it, i, arr) => i > 0 && arr[i - 1].id === ev.id && it.unlocked);
+      if (ev.outro && ev.outro.length) beatModal({ stage: 'outro', id: ev.id, name: ev.name, lines: ev.outro });
+      openModal(`<h2>${ev.name} complete!</h2><p style="font-size:44px;margin:4px">${MEDAL_ICON[ev.medal]}</p><p>${ev.medal[0].toUpperCase() + ev.medal.slice(1)} medal on day ${ev.day}.</p><p class="muted">Medal points ${after.points} of ${after.maxPoints}.</p>`
+        + (newly.length ? `<p><b>New chapter open: ${newly.join(', ')}</b></p>` : '') + (unlockedNow.length ? `<p>Unlocked: <b>${unlockedNow.map(u => u.name).join(', ')}</b></p>` : '')
+        + `<button id="m-ok" class="big">Keep playing</button>` + (nextIt ? `<button id="m-next">Next: ${nextIt.name}</button>` : '') + `<button id="m-camp">Back to campaign</button>`, (c) => {
+        c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; c.querySelector('#m-camp').onclick = async () => { await Platform.saveGame(Sim.serialize(sim)); closeModal(); toTitle(); campaignModal(); };
+        const nx = c.querySelector('#m-next'); if (nx) nx.onclick = async () => { await Platform.saveGame(Sim.serialize(sim)); closeModal(); startNew(nextIt.id); };
+      });
+    } else {
+      sfx('bad');
+      openModal(`<h2>${ev.why ? 'Mission failed' : 'Out of time'}</h2><p>${ev.why ? ev.name + ': ' + ev.why : ev.name + ': the day limit passed before you hit every goal.'} You can keep playing this alley, or try again.</p><button id="m-ok" class="big">Keep playing</button><button id="m-retry">Try again</button>`, (c) => {
+        c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; c.querySelector('#m-retry').onclick = () => { closeModal(); startNew(ev.id); };
+      });
+    }
+  }
+  function bankruptModal() {
+    openModal(`<h2>Bankrupt!</h2><p>The bank has repossessed the bowling shoes. Better luck next time.</p>
+      <button id="m-new" class="big">New Game</button><button id="m-main">Main Menu</button>`, (c) => {
+      c.querySelector('#m-new').onclick = () => { closeModal(); startNew(sim && sim.scenario); };
+      c.querySelector('#m-main').onclick = () => { closeModal(); toTitle(); };
+    });
+  }
+
+  // ------------------------------------------------------------------ flow
+  function startNew(scenarioId, opts) {
+    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
+    $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
+    Platform.setRichPresence('Building a fun center'); curSlot = 'auto';
+    for (const k of Object.keys(tutFlags)) delete tutFlags[k];
+    if ((!scenarioId || scenarioId === 'pinwheel') && !(opts && opts.sim) && !settings.tutorialDone) startTutorial(); // the first campaign map is where most people start (playtest, Dec 2026)
+  }
+  async function startContinue(slot) {
+    slot = slot || 'auto'; const str = await Platform.loadGame(slot);
+    if (!str) { toast('No saved game'); return; }
+    let loaded; try { loaded = Sim.deserialize(str); } catch (e) { toast('That save cannot be read (damaged, or from a different version of the game).'); return; }
+    sim = loaded;
+    mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; curSlot = slot; tutActive = false; $('tutorial').classList.add('hidden');
+    $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
+    if (sim.bankrupt) bankruptModal(); // a bankrupt autosave would otherwise load as a silent, frozen game
+  }
+  function toTitle() {
+    mode = 'title'; sim = null; sel = null; tool = null; $('title').classList.remove('hidden');
+    Platform.hasSave().then(h => { $('t-continue').style.display = h ? '' : 'none'; });
+    Promise.all(['auto'].concat(Platform.SLOTS).map(id => Platform.hasSave(id))).then(a => { $('t-load').style.display = a.some(Boolean) ? '' : 'none'; });
+    $('tutorial').classList.add('hidden'); tutActive = false;
+    makeDemo(); if (window.Modes) Modes.refreshTitle();
+  }
+  function makeDemo() {
+    demo = Sim.newGame(2024); demo.stars = 4; demo.cash = 99999;
+    Sim.place(demo, 'lane', 19, 16); Sim.place(demo, 'lane', 22, 16); Sim.place(demo, 'bumper', 25, 16);
+    demo.plot = 1;
+    Sim.place(demo, 'snack', 19, 25); Sim.place(demo, 'restroom', 28, 23); Sim.place(demo, 'laser', 14, 16);
+    Sim.place(demo, 'minigolf', 15, 23); Sim.place(demo, 'pinball', 30, 16); Sim.place(demo, 'ballpit', 30, 19);
+    Sim.hire(demo, 'mascot'); Sim.hire(demo, 'janitor'); demo.cash = 99999;
+    Sim.step(demo, 90);
+  }
+
+  // ------------------------------------------------------------------ left panel
+  let tabSig = '';
+  function buildTabs() {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    const body = $('tabbody');
+    if (tab === 'staff') { body.innerHTML = ''; tabSig = ''; refreshStaffTab(true); return; }
+    body.innerHTML = '';
+    for (const [type, d] of Object.entries(DEFS)) {
+      if (d.cat !== tab) continue;
+      const b = document.createElement('button'); b.className = 'item'; b.dataset.type = type;
+      b.innerHTML = `<span class="nm">${d.name}</span><span class="cost"></span><span class="bl">${d.blurb}</span>`;
+      b.onclick = () => { if (!sim) return; if (!Sim.isUnlocked(sim, type)) { sfx('bad'); toast('Locked: earn more stars'); return; } tool = (tool === type ? null : type); moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); }; // a new tool re-checks the spot under the mouse
+      body.appendChild(b);
+    }
+    refreshItems();
+  }
+  function refreshItems() {
+    if (!sim || tab === 'staff') return;
+    document.querySelectorAll('#tabbody .item').forEach(b => {
+      const type = b.dataset.type, d = DEFS[type], unlocked = Sim.isUnlocked(sim, type);
+      const c = b.querySelector('.cost');
+      const cost = Sim.costOf(sim, type);
+      c.textContent = unlocked ? money(cost) : '\u{1F512} ' + d.unlock + '★'; // the hover card lists what the star still needs
+      c.classList.toggle('no', !unlocked || sim.cash < cost);
+      b.classList.toggle('locked', !unlocked); b.classList.toggle('sel', tool === type);
+      const tip = Clarity.buildTip(sim, type); if (b.title !== tip) { b.title = tip; b.setAttribute && b.setAttribute('aria-description', tip.replace(/\n/g, '. ')); } // hover: what it does, who likes it, upkeep, unlock
+    });
+  }
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  function traitTxt(t) { return t ? Sim.TRAITS[t] : 'No quirks'; }
+  function refreshStaffTab(force) {
+    if (!sim || tab !== 'staff') return;
+    Sim.refreshCandidates(sim);
+    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10)).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50);
+    if (!force && sig === tabSig) return; tabSig = sig;
+    const body = $('tabbody'); let html = '';
+    for (const [type, d] of Object.entries(STAFF_DEFS)) {
+      const n = sim.staff.filter(s => s.type === type).length, lk = sim.stars < d.unlock;
+      html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>`;
+      if (lk) { html += `<p class="muted">Locked (${d.unlock}★)</p>`; continue; }
+      (sim.cands[type] || []).forEach((c, i) => {
+        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${money(c.wage)}/day</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}</span></button>`;
+      });
+    }
+    html += '<h4 class="muted" style="margin:10px 0 2px">Your staff</h4>';
+    if (!sim.staff.length) html += '<p class="muted">Nobody yet.</p>';
+    for (const s of sim.staff) {
+      html += `<div class="row" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid #ffffff22;border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; mood ${Math.round(s.mood)} &middot; ${money(s.wage)}/day<br>` +
+        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
+    }
+    body.innerHTML = html;
+    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { Sim.fire(sim, +b.dataset.fire); sfx('ui'); refreshStaffTab(true); });
+  }
+  function refreshLand() {
+    if (!sim) return;
+    const next = Sim.PLOTS[sim.plot + 1];
+    const el = $('land');
+    if (!next) { el.innerHTML = '<button disabled>Land fully expanded</button>'; return; }
+    el.innerHTML = `<button id="b-land" ${sim.cash < next.cost ? 'disabled' : ''}>Expand land ${money(next.cost)}</button>`;
+    $('b-land').onclick = () => { const r = Sim.buyPlot(sim); if (r.ok) { sfx('star'); toast('Land expanded!'); } else sfx('bad'); };
+  }
+
+  // ------------------------------------------------------------------ right panel
+  let goalSig = '';
+  function refreshGoals() {
+    const gp = Sim.goalProgress(sim), sc = Sim.scenarioProgress(sim);
+    const sig = JSON.stringify([gp, sc, !!settings.advancedView]); if (sig === goalSig) return; goalSig = sig;
+    const scHtml = sc ? `<div class="goal ${sc.done ? 'done' : ''}"><h4>\u{1F3AF} ${sc.name}${sc.done ? ' \u2713 ' + sc.medal : ''}</h4>` + sc.reqs.map(r => `<div class="req ${r.met ? 'met' : ''}"><span>${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>`).join('') + (sc.dayLimit ? `<div class="unl">Day ${sc.day} of ${sc.dayLimit}</div>` : '') + '</div>' : '';
+    // progressive disclosure: only the NEXT star is shown in full. Finished stars fold into one line, later ones are teasers.
+    const cur = gp.findIndex(g => !g.done), adv = !!settings.advancedView, doneG = gp.filter(g => g.done);
+    const reqHtml = (r) => `<div class="req ${r.met ? 'met' : ''}" title="${r.met ? 'Done' : 'Still to do'}"><span>${r.met ? '✓ ' : ''}${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>${r.met ? '' : `<div style="margin:-1px 0 3px">${hbar(Math.min(1, r.value / r.target), 'var(--accent)', '')}</div>`}`;
+    const full = (g) => `<div class="goal ${g.done ? 'done' : ''}"><h4>${'★'.repeat(g.star)} ${g.title}${g.done ? ' ✓' : ''}</h4>` + g.reqs.map(reqHtml).join('') + (g.unlocks ? `<div class="unl">Unlocks: ${g.unlocks}</div>` : '') + '</div>';
+    $('goals').innerHTML = scHtml + (adv ? gp.map(full).join('') : (cur >= 0 ? `<div class="muted" style="font-size:12px;margin:0 0 3px">Next star</div>` + full(gp[cur]) : '<div class="goal done"><h4>★★★★★ Every goal complete!</h4></div>') +
+      (doneG.length ? `<div class="goal done" style="opacity:.8" title="${doneG.map(g => g.title).join(', ')}"><span class="muted">✓ ${doneG.length} star${doneG.length > 1 ? 's' : ''} earned: ${doneG.map(g => g.title).join(', ')}</span></div>` : '') +
+      gp.slice(cur + 1).filter(() => cur >= 0).map(g => `<div class="goal" style="opacity:.6"><span class="muted">\u{1F512} ${'★'.repeat(g.star)} ${g.title}</span></div>`).join(''));
+  }
+  function scoreboardHTML(rolls) {
+    const r = Bowling.scoreGame(rolls || []);
+    return '<div class="sb">' + r.frames.map((f, i) => `<div><div>${i + 1}</div><div class="m">${f.display.join(' ') || '&nbsp;'}</div><div class="s">${f.score === null ? '&nbsp;' : f.score}</div></div>`).join('') + '</div>';
+  }
+  function findSel() {
+    if (!sel || !sim) return null;
+    if (sel.kind === 'obj') return sim.objects.find(o => o.id === sel.id) || null;
+    if (sel.kind === 'guest') return sim.guests.find(o => o.id === sel.id) || null;
+    return sim.staff.find(o => o.id === sel.id) || null;
+  }
+  let inspMore = false;
+  function objHint(e, d) { // one plain-language line about what is going on with this thing
+    if (e.broken) return '⛔ Broken. Nobody can use it' + (e.repairing ? ' (the Handyman is on it).' : '. Repair it ($75) or hire a Handyman.');
+    if (d.kind === 'attraction' && e.cond < 55) return '⚠ Wearing out. Repair it before it breaks.';
+    if (e.queue.length >= 4) return '⏳ Long queue. Raise the price a little or build another.';
+    if (d.kind === 'attraction' && !e.users.length && !e.queue.length && e.uses > 0 && e.price > d.price * 1.5) return '\u{1F4B8} Quiet and pricey. Try lowering the price.';
+    return '';
+  }
+  const meter = (v) => `<div class="meter"><i style="width:${Math.round(v)}%;background:${v < 30 ? 'var(--bad)' : v < 60 ? 'var(--accent)' : 'var(--good)'}"></i></div>`;
+  function laneCard(e) { // live scoreboard floats over the floor whenever a lane is selected
+    const lc = $('lanecard'); if (!lc) return;
+    if (!e || sel.kind !== 'obj' || e.type !== 'lane') { lc.classList.add('hidden'); return; }
+    const n = sim.objects.filter(q => q.type === 'lane').indexOf(e) + 1;
+    let h = `<h4>Lane ${n}${e.broken ? ' (out of order)' : ''}</h4>`;
+    if (e.anim) { const a = e.anim, rl = a.rolls.slice(0, a.idx || 0); h += `<div class="row"><span>Now bowling: <b>${a.name}</b></span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }
+    else if (e.lastScore) h += `<div class="row"><span>Last game: <b>${e.lastScore.name}</b></span><b>${e.lastScore.total}</b></div>${scoreboardHTML(e.lastScore.rolls)}`;
+    else h += '<p class="muted">Nobody has bowled here yet.</p>';
+    lc.innerHTML = h; lc.classList.remove('hidden');
+  }
+  let inspHold = false;
+  { const ie = $('inspector'); if (ie && ie.addEventListener) { ie.addEventListener('mousedown', () => { inspHold = true; }); ie.addEventListener('touchstart', () => { inspHold = true; }, { passive: true }); }
+    window.addEventListener('mouseup', () => setTimeout(() => { inspHold = false; }, 0)); window.addEventListener('touchend', () => setTimeout(() => { inspHold = false; }, 0)); }
+  function refreshInspector() {
+    const el = $('inspector'); const e = findSel(); laneCard(e);
+    if (!e) { sel = null; const sc = sim.scores || { best: [], recent: [] };
+      el.innerHTML = '<p class="muted">Click an attraction, a guest or a staff member.</p><h4>Bowling Hall of Fame</h4>' + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name}</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
+        (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.slice(0, 5).map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : ''); return; }
+    if (document.activeElement && document.activeElement.id === 'i-price') return; // don't rebuild under the slider
+    if (inspHold) return; // nor under a button being pressed: a rebuild between mousedown and mouseup ate the click (playtest, Dec 2026)
+    if (sel.kind === 'obj') {
+      const d = DEFS[e.type]; const status = e.broken ? 'Out of order' : e.cond < 55 ? 'Needs repair' : 'Running';
+      let h = `<h4>${d.name}</h4><div class="row"><span>Status</span><b>${status}</b></div>`;
+      if (d.kind !== 'decor') {
+        h += `<div class="row"><span>Condition</span><span>${Math.round(e.cond)}%</span></div>${meter(e.cond)}`;
+        { const hint = objHint(e, d); if (hint) h += `<p style="margin:3px 0;font-weight:700">${hint}</p>`; }
+        h += `<div class="row"><span>Playing / waiting</span><span>${e.users.length}/${d.cap} &middot; ${e.queue.length}</span></div>`;
+        h += `<details id="i-more" ${inspMore ? 'open' : ''}><summary class="muted" style="cursor:pointer">Lifetime numbers</summary><div class="row"><span>Plays</span><span>${e.uses}</span></div><div class="row"><span>Earned so far</span><span>${money(e.earned)}</span></div></details>`;
+        if (d.price > 0) h += `<div class="row"><span>Price</span><b id="i-pv">${money(e.price)}</b></div><input id="i-price" type="range" min="0" max="${Math.max(12, d.price * 3)}" value="${e.price}" aria-label="Ticket price">`;
+      }
+      if (e.type === 'lane') {
+        if (e.anim) { const a = e.anim; h += `<div class="row"><span>Now bowling</span><span>${a.name}</span></div>${scoreboardHTML(a.rolls.slice(0, (a.idx || 0)))}`; }
+        if (e.history && e.history.length) h += '<div class="row"><span>Recent scores</span><span>' + e.history.map(r => r.total).join(', ') + '</span></div>';
+        if (!e.anim && e.lastScore) h += `<div class="row"><span>Last game</span><span>${e.lastScore.name} &middot; ${e.lastScore.total}</span></div>${scoreboardHTML(e.lastScore.rolls)}`;
+      }
+      if (e.type === 'prizecounter') h += `<div class="row"><span>Prizes in stock</span><b class="${Sim.prizeStockTotal(sim) <= 0 ? 'neg' : ''}">${Sim.prizeStockTotal(sim)}</b></div><div class="btns"><button id="i-prizes">Restock (Data)</button></div>`;
+      h += '<div class="btns">';
+      if (d.kind !== 'decor') h += `<button id="i-rep" ${(e.cond > 95 && !e.broken) || sim.cash < 75 ? 'disabled' : ''}>Repair $75</button>`;
+      h += `<button id="i-move">Move (M)</button><button id="i-sell">Sell +${money((e.paid || d.cost) * 0.5)}</button></div>`;
+      if (el._h === e.id + '|' + h && el.querySelector('#i-move')) return; // nothing changed (same object, same text): keep the buttons (and their clicks) as they are
+      el.innerHTML = h; el._h = e.id + '|' + h;
+      { const mo = el.querySelector('#i-more'); if (mo) mo.ontoggle = () => { inspMore = !!mo.open; }; }
+      const pr = $('i-price'); if (pr) pr.oninput = () => { Sim.setPrice(sim, e.id, +pr.value); $('i-pv').textContent = money(e.price); };
+      const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); };
+      const ip = $('i-prizes'); if (ip) ip.onclick = () => { sfx('ui'); dataModal('prizes'); };
+      $('i-move').onclick = () => startMove(e.id);
+      $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
+    } else if (sel.kind === 'guest') {
+      const GT = e.trait ? Sim.GTRAITS[e.trait] : null, FS = Sim.MENU[e.favSnack], SB = Sim.SHOE_BUCKETS.find(b => b.id === e.shoeB), RG = e.reg ? Sim.REGULARS[e.reg] : null, rr0 = e.reg && sim.regs ? sim.regs[e.reg] : null;
+      el.innerHTML = (RG ? `<h4>\u2605 ${e.name}</h4><p class="muted">${RG.bio}<br>"${RG.quote}"</p>${rr0 ? `<div class="row"><span>Visits</span><span>${rr0.visits}${rr0.loyal ? ' &middot; Loyal' : ' &middot; ' + Math.min(5, rr0.happy) + '/5 happy'}</span></div>` : ''}` : `<h4>${e.name}</h4>`) + `<div class="row"><span>Type</span><span>${e.kind}</span></div>${GT ? `<div class="row"><span>Trait</span><span title="${GT.blurb}">${GT.name}</span></div><p class="muted" style="margin:0">${GT.blurb}</p>` : ''}
+        <div class="row"><span>Feeling</span><b>${e.mood > 60 ? '\u{1F604} Happy' : e.mood > 35 ? '\u{1F610} So-so' : '\u{1F620} Unhappy'}</b></div><div class="row"><span>Needs most</span><b>${e.hunger < 28 ? '\u{1F35F} Food' : e.bladder < 22 ? '\u{1F6BB} A restroom' : e.fun < 30 ? '\u{1F3AE} Something fun' : 'Nothing urgent'}</b></div>
+        <div class="row"><span>Doing</span><span>${e.state}</span></div>${e.thought ? `<p class="muted">"${e.thought}"</p>` : ''}
+        <details id="i-more" ${inspMore ? 'open' : ''}><summary class="muted" style="cursor:pointer">All details</summary>
+        <div class="row"><span>Favourite snack</span><span>${FS ? FS.name : '-'}</span></div><div class="row"><span>Shoes / ball</span><span>${SB ? SB.label : '-'} &middot; ${e.ballW} lb</span></div>
+        <div class="row"><span>Tickets</span><span>${e.tickets || 0}</span></div>
+        <div class="row"><span>Mood</span><span>${Math.round(e.mood)}</span></div>${meter(e.mood)}
+        <div class="row"><span>Fun</span><span>${Math.round(e.fun)}</span></div>${meter(e.fun)}
+        <div class="row"><span>Hunger</span><span>${Math.round(e.hunger)}</span></div>${meter(e.hunger)}
+        <div class="row"><span>Bladder</span><span>${Math.round(e.bladder)}</span></div>${meter(e.bladder)}
+        <div class="row"><span>Wallet</span><span>${money(e.wallet)}</span></div></details>`;
+      const mo = el.querySelector('#i-more'); if (mo) mo.ontoggle = () => { inspMore = !!mo.open; };
+    } else {
+      el.innerHTML = `<h4>${e.name} the ${STAFF_DEFS[e.type].name}</h4><div class="row"><span>Skill</span><span>${stars(e.skill)}</span></div><div class="row"><span>Quirk</span><span>${traitTxt(e.trait)}</span></div>
+        <div class="row"><span>Mood</span><span>${Math.round(e.mood)}</span></div>${meter(e.mood)}<div class="row"><span>Wage</span><span>${money(e.wage)}/day</span></div>
+        <div class="row"><span>Doing</span><span>${e.state}</span></div><div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
+      $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); };
+      $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); };
+      $('i-fire').onclick = () => { Sim.fire(sim, e.id); sel = null; sfx('ui'); };
+    }
+  }
+
+  function hint() {
+    if (!sim) return '';
+    if (speed === 0 && !modalOpen) return 'Paused. Press Space or the play button and guests will start arriving.';
+    const topBad = curTri ? curTri.allRows.find(a => a.level === 'bad') : null;
+    if (topBad && !moving && !tool && (settings.advisor === false || tutActive)) return '\u26A0 ' + topBad.text + '  (press D)';
+    if (moving) return 'Click where the ' + DEFS[activeType()].name + ' should go. Right-click or Esc cancels.' + (ghostOk.ok ? '' : '  (' + ghostOk.reason + ')');
+    if (tool) return 'Click the floor to place ' + DEFS[tool].name + '. Right-click or Esc to cancel.' + (ghostOk.ok ? '' : '  (' + ghostOk.reason + ')');
+    if (!sim.objects.some(o => DEFS[o.type].kind === 'attraction')) return 'Welcome! Pick a Bowling Lane on the left and click the floor to build it. Guests only come once you have something to play.';
+    if (sim.objects.some(o => o.broken) && !sim.staff.some(s => s.type === 'handyman')) return 'Something broke! Hire a Handyman (Staff tab) or click it and repair it yourself.';
+    const hungry = sim.guests.filter(g => g.hunger < 28).length, needy = sim.guests.filter(g => g.bladder < 22).length;
+    if (hungry > 2 && !sim.objects.some(o => o.type === 'snack')) return 'Guests are hungry. Build a Snack Bar (Amenities tab).';
+    if (needy > 2 && !sim.objects.some(o => o.type === 'restroom')) return 'Guests need a restroom. Build one (Amenities tab).';
+    if (sim.litter.length > 8 && !sim.staff.some(s => s.type === 'janitor')) return 'Litter is piling up. Hire a Janitor (Staff tab).';
+    if (Sim.count(sim, 'lane') >= 1 && Sim.lanesCovered(sim) < 1) return 'Lanes need ball returns (Amenities) or a Ball Runner (Staff), or games run slow.';
+    if (sim.cash < 300) return 'Cash is low. Raise ticket prices a little or hold off on building.';
+    const next = Sim.goalProgress(sim).find(g => !g.done);
+    const gb = $('goalsbox'), folded = !gb || !gb.classList || gb.classList.contains('collapsed');
+    if (next && folded) { const r = next.reqs.find(q => !q.met); if (r) return '★ Next goal: ' + r.label.toLowerCase() + ' (' + r.value + '/' + r.target + ')'; }
+    return '';
+  }
+
+  // ------------------------------------------------------------------ tutorial: Coach Spare
+  const TUT = [
+    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, then click the floor. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
+    { t: 'Watch the first game', x: 'Press play (or Space) and wait for a guest to bowl. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
+    { t: 'Feed the people', x: 'Guests get hungry. Build a Snack Bar from the Amenities tab. Pretzels: the great equalizer.', done: S => Sim.count(S, 'snack') > 0, el: () => tool === 'snack' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="snack"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
+    { t: 'Build a restroom', x: 'Everyone, eventually, needs one. Amenities tab. Do not skip this. I learned the hard way. Twice.', done: S => Sim.count(S, 'restroom') > 0, el: () => tool === 'restroom' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="restroom"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
+    { t: 'Build a second lane', x: 'Your first star needs 2 lanes and 20 guests served (see Goals on the right). A second lane doubles the bowling. Staff can wait: I will tell you when you need a Handyman.', done: S => Sim.count(S, 'lane') >= 2, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
+    { t: 'Add a Ball Return', x: 'Without one, bowlers wait for their ball and games run slow. One Ball Return ($120, Amenities) serves two lanes. Put it next to them.', done: S => Sim.count(S, 'ballreturn') > 0, el: () => tool === 'ballreturn' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="ballreturn"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
+    { t: 'Peek at the Data screen', x: 'Press D or click Data. It shows what guests want, what is running out, reviews, regulars and automation.', done: () => !!tutFlags.data, el: () => '#btn-data' },
+    { t: 'Earn your first star', x: 'Check the Goals panel on the right. Hit those targets and new toys unlock, including the arcade and the Prize Counter.', done: S => S.stars >= 1, el: () => '#goalsbox', dock: 'right' },
+  ];
+  const TUT_CHEERS = ['Nice. That was a good one.', 'Strike! (Figuratively.)', 'You are a natural. Or lucky. Both work.', 'Look at you go.', 'Smooth. Like freshly oiled lanes.', 'Coach Spare is proud.'];
+  // the tour lights up the button to press next (and says which drawer it is in on a phone)
+  let tutEl = null;
+  function tutPoint(st) {
+    let el = null; try { const q = st && st.el && st.el(); el = q && document.querySelector ? document.querySelector(q) : null;
+      const b = document.body, small = window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches;
+      if (el && st.dock && small && b && b.classList && !b.classList.contains('dock-' + st.dock)) el = document.querySelector('#dock [data-dock="' + st.dock + '"]') || el; // on a phone: open the drawer first
+    } catch (e) { el = null; }
+    if (el === tutEl) return;
+    if (tutEl && tutEl.classList) tutEl.classList.remove('tut-target');
+    tutEl = el; if (el && el.classList) el.classList.add('tut-target');
+  }
+  function startTutorial() { if (!sim) return; tutActive = true; tutSig = ''; tutDone = {}; refreshTutorial(); }
+  let tutDone = {};
+  function refreshTutorial() {
+    const el = $('tutorial'); if (!el) return;
+    if (!tutActive || !sim) { el.classList.add('hidden'); tutPoint(null); return; }
+    let first = -1;
+    TUT.forEach((st, i) => { const d = st.done(sim); if (d && !tutDone[i]) { tutDone[i] = true; if (tutSig !== '') { toast('Coach Spare: ' + TUT_CHEERS[i % TUT_CHEERS.length]); sfx('star'); } } if (!d && first < 0) first = i; });
+    if (first < 0) { tutPoint(null); tutActive = false; settings.tutorialDone = true; Platform.saveSettings(settings); el.classList.add('hidden'); toast('Coach Spare: That is everything I know. You are on your own now. Good luck!'); return; }
+    tutPoint(TUT[first]);
+    const sig = first + ':' + TUT.map((_, i) => tutDone[i] ? 1 : 0).join('');
+    if (sig === tutSig) return; tutSig = sig;
+    const st = TUT[first];
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="tut-h"><b>Coach Spare</b> <span class="muted">step ${first + 1} of ${TUT.length}</span><button id="tut-skip" title="Skip the tutorial">Skip</button></div><div class="tut-t">${st.t}</div><div class="tut-x">${st.x}</div><div class="tut-dots">${TUT.map((_, i) => `<i class="${tutDone[i] ? 'ok' : i === first ? 'now' : ''}"></i>`).join('')}</div>`;
+    const sk = $('tut-skip'); if (sk) sk.onclick = () => { tutPoint(null); tutActive = false; settings.tutorialDone = true; Platform.saveSettings(settings); el.classList.add('hidden'); sfx('ui'); toast('Skipped. You can replay the tutorial in Settings.'); };
+  }
+
+  // ------------------------------------------------------------------ HUD refresh
+  let hudT = 0, curAlerts = [], seenBad = new Set();
+  // ---- Coach Spare advisor + alert triage widget (#advisor, created here so it works with any index.html). Content: clarity.js
+  let advEl = null, advSig = '', advWhy = false, advFire = false, curTri = null, focusPulse = null;
+  function ensureAdvisor() {
+    if (advEl) return advEl;
+    try {
+      const h = document.head || document.documentElement;
+      if (h && typeof h.appendChild === 'function' && !document.getElementById('clarity-css')) {
+        const st = document.createElement('style'); st.id = 'clarity-css';
+        st.textContent = `#advisor{position:absolute;left:10px;top:10px;width:312px;max-width:calc(100% - 20px);display:flex;flex-direction:column;gap:6px;z-index:6;font-size:13px;pointer-events:none;text-align:left}
+#advisor>*{pointer-events:auto}#advisor.hidden{display:none}
+#advisor .adv-card{background:#14102af2;border:2px solid var(--accent);border-radius:10px;padding:7px 10px;box-shadow:0 4px 14px #0008}
+#advisor .adv-card.urgent{border-color:var(--bad)}
+#advisor .adv-h{display:flex;align-items:center;gap:6px;margin-bottom:3px}#advisor .adv-h .pill{font-size:10px;font-weight:800;padding:0 7px;border-radius:9px;background:var(--accent);color:#231a00;text-transform:uppercase;letter-spacing:.5px}
+#advisor .adv-card.urgent .pill{background:var(--bad);color:#fff}#advisor .adv-h button{margin-left:auto;padding:0 7px;font-size:12px}
+#advisor .adv-t{font-weight:700;line-height:1.3;margin-bottom:4px}#advisor .adv-why{color:var(--muted);font-size:12px;line-height:1.35;margin-bottom:4px}
+#advisor .adv-b{display:flex;flex-wrap:wrap;gap:4px}#advisor .adv-b button{padding:3px 9px;font-size:12px}#advisor .adv-b button.go{background:var(--accent);color:#231a00;border-color:var(--accent);font-weight:800}
+#advisor .adv-chip{align-self:flex-start;background:#14102af2;border:2px solid var(--line);border-radius:16px;padding:3px 11px;font-size:12px;font-weight:700}
+#advisor .adv-chip.bad{border-color:var(--bad)}#advisor .adv-chip.warn{border-color:var(--accent)}
+#advisor .adv-list{background:#14102af2;border:2px solid var(--line);border-radius:10px;padding:4px 8px}#advisor .adv-list .arow{font-size:12px}
+#advisor .adv-mini{align-self:flex-start;background:#14102af2;border:2px solid var(--accent);border-radius:16px;padding:3px 11px;font-size:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.bigtext #advisor{zoom:1.18}`;
+        h.appendChild(st);
+      }
+    } catch (e) { /* styling is optional */ }
+    advEl = document.getElementById('advisor');
+    if (!advEl) { advEl = document.createElement('div'); advEl.id = 'advisor'; const stg = $('stage'); if (stg && stg.appendChild) stg.appendChild(advEl); }
+    return advEl;
+  }
+  function focusTile(x, y) { // pan the camera to a tile and ping it
+    cam.z = Math.max(cam.z, 1.1); cam.x = x * T - canvas.width / cam.z / 2; cam.y = y * T - canvas.height / cam.z / 2; clampCam();
+    focusPulse = { x, y, t: 0 };
+  }
+  function uiAct(a) { // actions the advisor cannot do for you (it can only point)
+    if (a.k === 'tool') { if (!Sim.isUnlocked(sim, a.type)) return; tab = DEFS[a.type].cat; tool = a.type; moving = null; sel = null; buildTabs(); updateGhost(); toast('Click the floor to place the ' + DEFS[a.type].name + '. Esc cancels.'); }
+    else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); }
+    else if (a.k === 'data') dataModal(a.tab);
+  }
+  function advisorDo(inModal) { // the "Do it" button. Returns 'closed' when it closed the Data screen.
+    if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) return;
+    const r = Clarity.doIt(sim, adv);
+    if (r.ui) {
+      sfx('ui'); let closed = false;
+      if (inModal && modalOpen) { if (r.ui.k === 'data') { dataTab = r.ui.tab; return; } closeModal(); closed = true; }
+      uiAct(r.ui); refreshAll(true); return closed ? 'closed' : undefined;
+    }
+    sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Coach Spare: ' + r.msg : r.msg); refreshAlerts(true); refreshAll(true);
+  }
+  function refreshAlerts(force) {
+    curAlerts = Sim.alerts(sim);
+    const tr = curTri = Clarity.triage(sim, curAlerts, { cap: 4 });
+    const bad = tr.allRows.filter(r => r.level === 'bad'), ids = new Set(bad.map(a => a.id));
+    const fresh = bad.filter(a => !seenBad.has(a.id));
+    if (fresh.length && !force && sim.time - (Clarity.ui(sim).lastToast === undefined || Clarity.ui(sim).lastToast > sim.time ? -99 : Clarity.ui(sim).lastToast) > 20) { Clarity.ui(sim).lastToast = sim.time; toast(fresh[0].icon + ' ' + fresh[0].text + (fresh.length > 1 ? '  (+' + (fresh.length - 1) + ' more on fire)' : '')); sfx('bad'); }
+    seenBad = ids;
+    const nu = Clarity.checkUnlocks(sim); if (nu.length) { toast('New in Data: ' + nu.map(x => x.label).join(', ') + '!'); sfx('star'); }
+    const fresh2 = Clarity.visibleTabs(sim, !!settings.advancedView).some(t => t.isNew);
+    const bd = $('btn-data'); bd.textContent = (tr.total ? 'Data (' + tr.total + ')' : 'Data') + (fresh2 ? ' new!' : ''); bd.classList.toggle('alert', tr.onFire > 0); bd.classList.toggle('warn', !tr.onFire && tr.total > 0);
+    const bc = $('btn-contracts'); if (bc) bc.style.display = Clarity.showContractsButton(sim, !!settings.advancedView) ? '' : 'none';
+    renderAdvisor();
+  }
+  function renderAdvisor() {
+    const el = ensureAdvisor(); if (!el || !sim) return; const tr = curTri, u = Clarity.ui(sim);
+    const showCard = settings.advisor !== false && !tutActive && !modalOpen; // Coach Spare is busy teaching during the tutorial
+    el.classList.toggle('hidden', !!tutActive && !tr.total);
+    const adv = showCard ? Clarity.best(sim) : null, min = !!settings.advisorMin;
+    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, advWhy, min, advFire, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive]);
+    if (sig === advSig) return; advSig = sig;
+    let h = '';
+    if (adv && adv.id !== 'all-good') {
+      const urgent = adv.pri >= 80;
+      if (min) h += `<button class="adv-mini" data-adv="min" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} Coach Spare: ${adv.title}</button>`;
+      else h += `<div class="adv-card ${urgent ? 'urgent' : ''}" role="status" aria-label="Coach Spare's advice"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${urgent ? '⚠ Urgent' : adv.pri >= 50 ? 'Soon' : 'Tip'}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} ${adv.title}</div>${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="later" title="Ask again in a minute">Later</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
+    }
+    if (tr.total) h += `<button class="adv-chip ${tr.onFire ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${tr.onFire ? '⛔ ' + tr.onFire + ' on fire' : ''}${tr.onFire && tr.headsUp ? ' · ' : ''}${tr.headsUp ? '⚠ ' + tr.headsUp + ' heads-up' : ''} ${advFire ? '▴' : '▾'}</button>`;
+    if (tr.total && advFire) h += '<div class="adv-list">' + tr.rows.map(alertRowHTML).join('') + (tr.hiddenRows ? `<div class="muted"><small>+${tr.hiddenRows} more problem group${tr.hiddenRows > 1 ? 's' : ''} in Data &gt; Summary</small></div>` : '') + '</div>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => {
+      const a = b.dataset.adv; sfx('ui');
+      if (a === 'do') advisorDo(); else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); }
+      else if (a === 'why') { advWhy = !advWhy; advSig = ''; renderAdvisor(); } else if (a === 'fire') { advFire = !advFire; advSig = ''; renderAdvisor(); }
+      else if (a === 'min') { settings.advisorMin = !settings.advisorMin; Platform.saveSettings(settings); advSig = ''; renderAdvisor(); }
+      else if (a === 'later') { Clarity.snooze(sim, Clarity.best(sim).id, 60); advSig = ''; refreshAlerts(true); }
+      else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); toast('Tip hidden for two days. Turn tips back on in Settings.'); }
+    });
+    el.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { sfx('ui'); const [fx, fy] = b.dataset.focus.split(',').map(Number); focusTile(fx, fy); });
+    el.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { sfx('ui'); Clarity.snoozeAlert(sim, b.dataset.asnooze); advSig = ''; refreshAlerts(true); });
+    el.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { sfx('ui'); dataModal(b.dataset.dtab); });
+  }
+  let lastCash = null;
+  function refreshAll(force) {
+    if (!sim) return;
+    $('cash').textContent = money(sim.cash); $('cash').style.color = sim.cash < 0 ? 'var(--bad)' : '';
+    { const d = sim.cash - (lastCash === null ? sim.cash : lastCash), chip = document.querySelector && document.querySelector('.chip-cash'); lastCash = sim.cash; // money you can see move: the counter pops up or dips
+      if (chip && chip.classList && Math.abs(d) >= 15) { chip.classList.remove('pop', 'drop'); void chip.offsetWidth; chip.classList.add(d > 0 ? 'pop' : 'drop'); } }
+    $('day').textContent = sim.day; $('daybar').style.width = (sim.dayTime / Sim.DAY_LENGTH * 100) + '%';
+    { const sn = Sim.seasonOf(sim); $('season').textContent = sn.icon + ' ' + sn.name; $('season').title = sn.blurb; }
+    $('guests').textContent = sim.guests.length; $('rating').textContent = Math.round(sim.rating);
+    const rs = Math.round(sim.rating / 20); $('ratingstars').textContent = '★'.repeat(rs) + '☆'.repeat(5 - rs);
+    $('stars').textContent = sim.stars + '/' + Sim.MAX_STARS;
+    document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === speed));
+    if (force || hudT <= 0 || !curAlerts) {
+      refreshAlerts(force);
+    }
+    $('hint').textContent = hint(); refreshTutorial();
+    if (force || hudT <= 0) { hudT = 0.3; refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); if (hoverHit) showHover(); }
+  }
+
+  // ------------------------------------------------------------------ events from sim
+  function drainEvents() {
+    const evs = sim.events; sim.events = [];
+    for (const ev of evs) {
+      switch (ev.type) {
+        case 'pa': $('pa').textContent = ev.text; break;
+        case 'cash': if (ev.amount < 0) { floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '-' + money(-ev.amount), c: '#ff6b7f' }); break; } // spending shows where the money went
+          floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '+' + money(ev.amount), c: pal().cash }); if (Math.random() < 0.5) sfx('cash', { x: ev.x, y: ev.y, vol: 0.8 }); break;
+        case 'sfx': sfx(ev.name, ev); if (ev.name === 'strike') confetti(); break;
+        case 'ach': toast('Achievement: ' + ev.name); Platform.unlockAchievement(ev.id); break;
+        case 'star': starModal(ev); break;
+        case 'dayend': Platform.saveGame(Sim.serialize(sim), 'auto').then(ok => { if (!ok) toast('Autosave failed (' + (Platform.lastError || 'unknown problem') + '). Use Save As from the pause menu.'); }); sfx('daychime'); dayReport(ev.report); break;
+        case 'bankrupt': sfx('sad'); bankruptModal(); break;
+        case 'tourney': tourneyModal(ev); break;
+        case 'contract': contractModal(ev); break;
+        case 'ad': adEvent(ev); break;
+        case 'scenario': scenarioModal(ev); break;
+        case 'run': if (window.Modes) Modes.runModal(ev); break;
+        case 'beat': beatModal(ev); break;
+        case 'toast': toast(ev.text); if (ev.text && ev.text.indexOf('☎') === 0) sfx('phone'); break;
+        case 'review': if ((ev.stars === 5 || ev.stars === 1) && Math.random() < 0.6) toast((ev.stars === 5 ? '\u2605\u2605\u2605\u2605\u2605 ' : '\u2605\u2606\u2606\u2606\u2606 ') + ev.name + ': ' + (ev.text.length > 90 ? ev.text.slice(0, 88) + '...' : ev.text)); break;
+        case 'confetti': confetti(); sfx('pop'); break;
+      }
+    }
+  }
+  function confetti() {
+    if (settings.reduceMotion) return;
+    for (let i = 0; i < 24; i++) bits.push({ x: cam.x + (0.2 + Math.random() * 0.6) * canvas.width / cam.z, y: cam.y + 60 / cam.z, vx: (Math.random() - .5) * 160, vy: -Math.random() * 120, t: 0, c: `hsl(${Math.random() * 360},90%,60%)` });
+  }
+
+  // ------------------------------------------------------------------ input
+  function setMouse(ev) {
+    const r = canvas.getBoundingClientRect();
+    const px = (ev.clientX - r.left) / r.width * canvas.width / cam.z + cam.x, py = (ev.clientY - r.top) / r.height * canvas.height / cam.z + cam.y;
+    mouse.px = px; mouse.py = py; mouse.inside = px >= 0 && py >= 0 && px < W * T && py < H * T;
+    const tx = Math.floor(px / T), ty = Math.floor(py / T);
+    if (tx !== mouse.tx || ty !== mouse.ty) { mouse.tx = tx; mouse.ty = ty; updateGhost(); }
+  }
+  function activeType() { if (moving && sim) { const o = sim.objects.find(q => q.id === moving); if (o) return o.type; moving = null; } return tool; }
+  function ghostPos() { const d = DEFS[activeType()]; return { x: mouse.tx - Math.floor(d.w / 2), y: mouse.ty - Math.floor(d.h / 2) }; }
+  function updateGhost() { if (activeType() && sim) { const p = ghostPos(); ghostOk = moving ? Sim.canMove(sim, moving, p.x, p.y) : Sim.canPlace(sim, tool, p.x, p.y); } }
+
+  canvas.addEventListener('mousemove', setMouse);
+  // hover card: what is under the mouse, and for guests and staff what they will do next (intents, from clarity.js)
+  let hoverEl = null, hoverHit = null;
+  function hitAt(px, py) {
+    if (!sim) return null; const fx = px / T, fy = py / T; let hit = null, best = 0.7;
+    for (const g of sim.guests) { if (g.delay > 0) continue; const d = Math.hypot(g.x - fx, g.y - fy); if (d < best) { best = d; hit = { kind: 'guest', id: g.id }; } }
+    for (const s of sim.staff) { const d = Math.hypot(s.x - fx, s.y - fy); if (d < best + 0.1) { best = d; hit = { kind: 'staff', id: s.id }; } }
+    if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
+    return hit;
+  }
+  function showHover(cx, cy) {
+    if (!hoverEl) { hoverEl = document.createElement('div'); hoverEl.id = 'hovercard'; hoverEl.className = 'hidden'; hoverEl.setAttribute('role', 'tooltip'); const st = $('stage'); if (st && st.appendChild) st.appendChild(hoverEl); }
+    const card = hoverHit && sim ? Clarity.hoverCard(sim, hoverHit) : null;
+    if (!card || tool || moving || modalOpen || mode !== 'play' || (pan && pan.moved)) { hoverEl.classList.add('hidden'); return; }
+    hoverEl.innerHTML = `<b>${card.title}</b>` + card.lines.map(l => `<div>${l}</div>`).join('');
+    if (cx !== undefined && hoverEl.style) { const r = $('stage').getBoundingClientRect(); hoverEl.style.left = Math.min(cx - r.left + 16, r.width - 250) + 'px'; hoverEl.style.top = Math.max(8, cy - r.top + 18) + 'px'; }
+    hoverEl.classList.remove('hidden');
+  }
+  const canHover = !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
+  canvas.addEventListener('mousemove', (e) => { if (!canHover || !sim) return; hoverHit = hitAt(mouse.px, mouse.py); showHover(e.clientX, e.clientY); });
+  canvas.addEventListener('mouseleave', () => { hoverHit = null; if (hoverEl) hoverEl.classList.add('hidden'); });
+  let pan = null; const keysDown = new Set();
+  canvas.addEventListener('wheel', (e) => {
+    if (mode !== 'play' || modalOpen) return; if (e.preventDefault) e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, (e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height); updateGhost();
+  }, { passive: false });
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 1 || e.button === 2) { if (e.preventDefault) e.preventDefault(); pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false }; } });
+  canvas.addEventListener('mousemove', (e) => {
+    if (!pan) return; const r = canvas.getBoundingClientRect(), k = canvas.width / r.width / cam.z;
+    const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 5) pan.moved = true;
+    if (pan.moved) { cam.x = pan.cx - dx * k; cam.y = pan.cy - dy * k; clampCam(); }
+  });
+  window.addEventListener('mouseup', () => { if (pan && pan.moved) pan.justPanned = true; setTimeout(() => { pan = null; }, 0); });
+  $('z-in').onclick = () => { zoomAt(1.25); sfx('ui'); }; $('z-out').onclick = () => { zoomAt(1 / 1.25); sfx('ui'); }; $('z-fit').onclick = () => { fitView(); sfx('ui'); };
+  canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
+  canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (pan && (pan.moved || pan.justPanned)) return; if (moving) { moving = null; } else if (tool) { tool = null; refreshItems(); } });
+  canvas.addEventListener('mousedown', (e) => {
+    if (mode !== 'play' || modalOpen || e.button !== 0) return;
+    audio(); setMouse(e);
+    if (moving) {
+      const p = ghostPos(); const r = Sim.move(sim, moving, p.x, p.y);
+      if (r.ok) { moving = null; refreshAll(true); } else { sfx('bad'); toast(r.reason); }
+      return;
+    }
+    if (tool) {
+      const p = ghostPos(), placed = tool; const r = Sim.place(sim, tool, p.x, p.y);
+      // attractions and amenities drop the tool after one (a first-timer built three lanes, and eight ball returns, by clicking on); decor (benches, plants, bins) keeps it for rows. Shift keeps any tool.
+      if (r.ok) { if (!e.shiftKey && DEFS[placed].cat !== 'decor') { tool = null; refreshItems(); if (DEFS[placed].kind !== 'decor') toast(DEFS[placed].name + ' built. Click it to see its numbers, or pick the next thing.'); } refreshAll(true); updateGhost(); } else { sfx('bad'); toast(r.reason); }
+      return;
+    }
+    { const R = lbRect(sim); if (mouse.px >= R.x && mouse.px <= R.x + R.w && mouse.py >= R.y && mouse.py <= R.y + R.h) { sfx('ui'); scoreboardModal(); return; } }
+    // selection: guests, staff, then objects
+    const fx = mouse.px / T, fy = mouse.py / T;
+    let hit = null, best = 0.7;
+    for (const g of sim.guests) { const d = Math.hypot(g.x - fx, g.y - fy); if (d < best) { best = d; hit = { kind: 'guest', id: g.id }; } }
+    for (const s of sim.staff) { const d = Math.hypot(s.x - fx, s.y - fy); if (d < best + 0.1) { best = d; hit = { kind: 'staff', id: s.id }; } }
+    if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
+    sel = hit; sfx('ui'); refreshInspector();
+    if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal(); }
+  });
+
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; tool = null; sfx('ui'); buildTabs(); });
+  document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { setSpeed(+b.dataset.speed); });
+  $('btn-data').onclick = () => { if (mode === 'play') dataModal(); };
+  $('btn-contracts').onclick = () => { if (mode === 'play') { if (!Sim.contractsOpen(sim)) { toast('Contracts unlock at 1 star.'); return; } dataModal('contracts'); } };
+  $('btn-menu').onclick = () => { if (mode === 'play') pauseMenu(); };
+  function startMove(id) { if (!sim || !sim.objects.some(o => o.id === id)) return; moving = id; tool = null; sfx('ui'); refreshItems(); updateGhost(); }
+  function setSpeed(s) { if (mode !== 'play') return; speed = s; if (s) lastSpeed = s; sfx('ui'); }
+  window.addEventListener('keyup', (e) => { keysDown.delete(e.key); });
+  window.addEventListener('keydown', (e) => {
+    if (mode === 'play' && !modalOpen) { if (keyIs(e, 'zoomIn')) { zoomAt(1.25); return; } if (keyIs(e, 'zoomOut')) { zoomAt(1 / 1.25); return; } if (keyIs(e, 'fit')) { fitView(); return; } if (e.key.startsWith('Arrow')) { keysDown.add(e.key); if (e.preventDefault) e.preventDefault(); return; } }
+    if (bo && (e.key === ' ' || e.key === 'Enter')) { if (e.preventDefault) e.preventDefault(); boLock(); return; }
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+    if (e.key === 'Escape') {
+      if (modalOpen) { return; }
+      if (mode === 'play') { if (moving) { moving = null; } else if (tool) { tool = null; refreshItems(); } else if (sel) { sel = null; } else pauseMenu(); }
+      return;
+    }
+    if (mode !== 'play' || modalOpen) return;
+    if (keyIs(e, 'pause')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
+    else if (keyIs(e, 'speed1')) setSpeed(1); else if (keyIs(e, 'speed2')) setSpeed(2); else if (keyIs(e, 'speed3')) setSpeed(4);
+    else if (keyIs(e, 'sell') && sel && sel.kind === 'obj') { Sim.sell(sim, sel.id); sel = null; sfx('build'); }
+    else if (keyIs(e, 'repair') && sel && sel.kind === 'obj') { Sim.repairManual(sim, sel.id); }
+    else if (keyIs(e, 'data')) dataModal();
+    else if (keyIs(e, 'move') && sel && sel.kind === 'obj') { startMove(sel.id); }
+  });
+  // pause automatically if the window loses focus (Steam overlay, alt-tab)
+  // (Steam build only: in a browser tab, clicking elsewhere on the page would otherwise freeze the game.)
+  // alt-tab / focus loss while a key is held never delivers the keyup: forget held keys and half-finished drags so the camera cannot scroll forever
+  window.addEventListener('blur', () => { keysDown.clear(); pan = null; });
+  window.addEventListener('blur', () => { if (Platform.isSteam && mode === 'play' && speed !== 0 && !modalOpen) { setSpeed(0); } });
+
+  // title buttons
+  $('t-new').onclick = () => { audio(); sfx('ui'); startNew(); howToIfFirst(); };
+  $('t-camp').onclick = () => { audio(); sfx('ui'); campaignModal(); };
+  $('t-continue').onclick = () => { audio(); sfx('ui'); startContinue(); };
+  $('t-load').onclick = () => { audio(); sfx('ui'); slotsModal('load'); };
+  $('t-how').onclick = () => { audio(); sfx('ui'); howToPlay(); };
+  $('t-settings').onclick = () => { audio(); sfx('ui'); settingsModal(); };
+  $('t-quit').onclick = () => Platform.quit();
+  $('ver').textContent = 'v' + Platform.version;
+  if (window.Modes) Modes.bindUI({ openModal, closeModal, sfx, toast, confetti, toTitle, audio, getSettings: () => settings, start: (s) => startNew(null, { sim: s }) }); // replay modes: daily/weekly/random/sandbox/franchise
+  function howToIfFirst() { try { if (!localStorage.getItem('pinwheel_seen_help')) { localStorage.setItem('pinwheel_seen_help', '1'); welcome(); } } catch (e) { /* ignore */ } }
+  // First game: three lines, then Coach Spare teaches on the real floor. The full rules stay in How to Play.
+  function welcome() {
+    openModal(`<h2>Welcome to Pinwheel!</h2><p style="font-size:44px;margin:4px" aria-hidden="true">\u{1F3B3}</p>
+      <p>You own an empty bowling alley. Build lanes, keep guests fed and happy, and earn stars to unlock bumper cars, laser tag and more.</p>
+      <p class="muted">Coach Spare will show you the first steps right on the floor. The full rules are in How to Play (Menu).</p>
+      <button id="m-ok" class="big">Let's go</button><button id="m-rules">Read the full rules</button>`, (c) => {
+      c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
+      c.querySelector('#m-rules').onclick = () => { sfx('ui'); closeModal(); howToPlay(); };
+    });
+  }
+
+  // ------------------------------------------------------------------ drawing helpers
+  function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function label(text, x, y, color, size) { ctx.font = `bold ${size || 11}px "Trebuchet MS", sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = color || '#fff'; ctx.fillText(text, x, y); }
+
+  const PIN_POS = Clay.PIN_POS, PIN_KEEP = Clay.PIN_KEEP; // pin-deck layout + the order pins fall (head pin first, corners last) live in clay.js
+
+  function drawFloor(s, now) {
+    const plot = Sim.PLOTS[s.plot];
+    Clay.floor(ctx, { W, H, T, plot, ent: Sim.ENTRANCE, last: plot === Sim.PLOTS[Sim.PLOTS.length - 1] }); // clay tiles, rope, brick walls, welcome mat (clay.js)
+  }
+
+  const BALL_COLS = ['#3b6fd4', '#d4533b', '#3bb36f', '#a35bd4'];
+  function drawLane(o, now) {
+    const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T, cx = x + w / 2, DF = 0.24;
+    const info = Clay.lane(ctx, cx, y + h / 2, w, h, DF, now, o.id);
+    const px = x + info.sx + info.sw / 2, py0 = y + 8 + 17, ballCol = BALL_COLS[o.id % 4], hoodP = { x: x + w - 13, y: y + h - 15 }, gw = Math.max(5, w * 0.13);
+    // score plate (bottom-left of the approach), then the ball-return hood
+    let txt = 'LANE', col = '#b99ad0';
+    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, o.anim.idx || 0)).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
+    else if (o.lastScore) { txt = String(o.lastScore.total); col = '#ffd23f'; }
+    Clay.tablet(ctx, x + 5, y + h - 15, 25, 11, '#4a2d5e'); label(txt, x + 17.5, y + h - 6.4, col, txt === 'LANE' ? 6.5 : 8.5);
+    { // overhead score monitor: bowler, running score and a 10-frame strip
+      const mx = x + 2, my = y - 17, mw = w - 4, mh = 17; let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
+      const fr = (rolls) => Bowling.scoreGame(rolls).frames;
+      if (o.anim) { const rl = o.anim.rolls.slice(0, o.anim.idx || 0), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
+      else if (o.lastScore) { nm = o.lastScore.name; sc2 = String(o.lastScore.total); done = 10; }
+      Clay.tablet(ctx, mx, my, mw, mh, '#2f1d45');
+      ctx.font = 'bold 7px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = o.anim || o.lastScore ? '#fff0d2' : '#8d76a8'; ctx.fillText(nm.length > 9 ? nm.slice(0, 8) + '.' : nm, mx + 5, my + 8);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 9px "Trebuchet MS", sans-serif'; ctx.fillText(sc2, mx + mw - 5, my + 9);
+      const cw = (mw - 10) / 10;
+      for (let i = 0; i < 10; i++) { ctx.fillStyle = i < done ? (marks[i] === 'X' ? '#ff9f1c' : marks[i] === '/' ? '#7bd88f' : '#e8c36a') : i === done && o.anim ? '#ffffff' : '#5a4570'; ctx.fillRect(mx + 5 + i * cw, my + 12, cw - 1.5, 2.6); }
+    }
+    Clay.hood(ctx, hoodP.x, hoodP.y, 0.7);
+    // the whole throw: bowler walks up, swings, ball curves down the lane, pins scatter, sweep bar, respot, ball return
+    const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 36, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
+    if (o.anim) {
+      const a = o.anim, n = a.rolls.length, idx = a.idx || 0, tl = Clay.sliceTimeline(a.sub || 0, idx === 0, idx + 1 < n);
+      const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), knocked = a.rolls[idx], gst = curS && curS.guests.find(q => q.id === a.guest);
+      g.key = o.id + ':' + a.guest + ':' + idx; g.before = before; g.after = Math.max(0, before - knocked); g.respotTo = idx + 1 < n ? Bowling.pinsStanding(a.rolls.slice(0, idx + 1)) : 10;
+      g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph; g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
+      const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
+      g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid };
+    }
+    Clay.bowlScene(ctx, g);
+  }
+  function drawBumper(o, now) {
+    Clay.item(ctx, 'bumper', o.x * T, o.y * T, o.w * T, o.h * T, now, { id: o.id, n: o.users.length }); // clay arena + bumper cars (clay.js)
+  }
+  function drawLaser(o, now) {
+    const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
+    Clay.item(ctx, 'laser', x, y, w, h, now, { id: o.id, n: o.users.length }); // clay neon arena, fog, laser players (clay.js)
+  }
+  function drawSmall(o, now) {
+    const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
+    // every other attraction / amenity / decor piece is a clay sprite with live moving parts (clay.js)
+    const best = o.type === 'scoreboard' && curS && curS.scores && curS.scores.best[0];
+    Clay.item(ctx, o.type, x, y, w, h, now, { id: o.id, n: o.users.length, text: best ? 'HI ' + best.total : '0-0-0' });
+  }
+  function drawObject(o, now) {
+    const d = DEFS[o.type];
+    if (d.kind !== 'decor') { const a = Sim.accessOf(o); ctx.fillStyle = 'rgba(255,210,63,.22)'; ctx.fillRect(a.x * T, a.y * T, T, T); }
+    if (o.type === 'lane') drawLane(o, now); else if (o.type === 'bumper') drawBumper(o, now); else if (o.type === 'laser') drawLaser(o, now); else drawSmall(o, now);
+    const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
+    if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
+    if (o.broken) Clay.broken(ctx, x, y, w, h, now);
+    if (o.resv) { ctx.save(); ctx.fillStyle = 'rgba(255,210,63,0.22)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); ctx.setLineDash([]); ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; const tw = Math.min(w, 58); ctx.fillRect(x + w / 2 - tw / 2, y + 2, tw, 13); ctx.fillStyle = '#2b1a00'; ctx.fillText('RESERVED', x + w / 2, y + 12); ctx.restore(); }
+    { const al = (curAlerts || []).find(a => a.level === 'bad' && a.types.includes(o.type)); if (al) Clay.badge(ctx, x + w - 6, y + 6, 9, Math.floor(now * 3) % 2 ? '#ff2d55' : '#b00020', '!', '#fff', 13); }
+    if (o.queue.length) { const a = Sim.accessOf(o); Clay.badge(ctx, a.x * T + 26, a.y * T + 8, 8, '#2a1838', String(o.queue.length), '#ffd23f', 11); }
+    if (moving === o.id) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y, w, h); }
+    if (sel && sel.kind === 'obj' && sel.id === o.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 + Math.sin(now * 6); ctx.strokeRect(x - 2, y - 2, w + 4, h + 4); }
+  }
+
+  let curS = null;
+  function skin(id) { return ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'][Math.floor(hash(id) * 5)]; }
+  function drawGuest(g, now) {
+    if (g.state === 'using' && curS) { const ro = curS.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4) + Math.sin(now * 5 + g.id) * 0.05; } }
+    else g._px = undefined;
+    if (g.state === 'using' && curS) { // a guest bowling on a lane is shown as the clay bowler on the approach instead (drawLane)
+      const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && q.anim.guest === g.id);
+      if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lo.x * T + lo.w * T / 2, lo.y * T + lo.h * T - 24, 14, 0, 7); ctx.stroke(); } return; }
+    }
+    const inRoom = g._px !== undefined;
+    const off = g.state === 'walk' || g.state === 'leaving' ? 0 : (hash(g.id) - 0.5) * 12;
+    const x = inRoom ? g._px * T : g.x * T + off, y = inRoom ? g._py * T : g.y * T + (g.state === 'walk' || g.state === 'leaving' ? 0 : (hash(g.id + 99) - 0.5) * 8);
+    const bob = (g.state === 'walk' || g.state === 'leaving') ? Math.sin(now * 12 + g.id) * 1.5 : 0;
+    const sz = g.kind === 'kid' ? 0.8 : 1, jx = Clay.jit(g.id, now, 0.5), jy = Clay.jit(g.id + 3, now, 0.5);
+    ctx.fillStyle = 'rgba(25,8,35,.28)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 8, 7 * sz, 3, 0, 0, 7); ctx.fill();
+    const bw = 12 * sz, bh = 13 * sz;
+    Clay.blob(ctx, x - bw / 2 + jx, y - bh / 2 + 1 + bob + jy, bw, bh, 5.5 * sz, `hsl(${g.hue},62%,55%)`, { shadow: false, prints: false });
+    if (g.kind === 'vip') { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + bob, 10, 0, 7); ctx.stroke(); }
+    else if (g.kind === 'league') { ctx.fillStyle = '#1d3557'; ctx.fillRect(x - 5 * sz, y + bob - 1, 10 * sz, 3); }
+    else if (g.kind === 'teen') { ctx.fillStyle = '#2a1830'; ctx.fillRect(x - 5, y - 12 + bob, 10, 3); }
+    Clay.blob(ctx, x - 4.6 * sz + jx, y - 12 * sz + bob + jy, 9.2 * sz, 9.2 * sz, 4.6 * sz, skin(g.id), { shadow: false, prints: false });
+    ctx.fillStyle = '#2a1830'; ctx.fillRect(x - 2.4 * sz + jx, y - 8.4 * sz + bob + jy, 1.5, 1.8); ctx.fillRect(x + 1.2 * sz + jx, y - 8.4 * sz + bob + jy, 1.5, 1.8);
+    { const P = pal(), hi = g.mood > 60, mid = g.mood > 35; ctx.fillStyle = hi ? P.good : mid ? P.warn : P.bad; const bw = settings.colorblind ? (hi ? 8 : mid ? 5 : 2) : 6; ctx.fillRect(x - bw / 2, y - 14 + bob, bw, 2); }
+    if (g.regular) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); label('\u2605', x, y - 18 + bob, '#ffd23f', 11); }
+    if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 11, 0, 7); ctx.stroke(); }
+  }
+  let bubbleOK = new Set();
+  function drawThought(g) {
+    if (!settings.thoughts || !g.thought || !bubbleOK.has(g.id)) return;   // only the few that matter (unhappy / selected / regulars) so the floor is not a wall of text
+    Clay.bubble(ctx, settings.compactBubbles ? Clarity.compactBubble(g.thought) : g.thought, g.x * T, g.y * T - 24);
+  }
+  function drawStaff(st, now) {
+    const x = st.x * T, y = st.y * T;
+    Clay.staff(ctx, x, y, st.type, { now, id: st.id, working: st.state === 'work', skin: skin(st.id) }); // clay handyman / janitor / bear mascot / guard / runner / shoe cleaner
+    if (sel && sel.kind === 'staff' && sel.id === st.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2, 14, 0, 7); ctx.stroke(); }
+  }
+
+  // wall leaderboard: top 10 rounds of the week (above the plot, or tucked into the top corner when the plot reaches the wall)
+  function lbRect(s) {
+    const plot = Sim.PLOTS[s.plot], w = 214, rows = Math.max(3, Math.min(10, Sim.weekTop(s).length)), hgt = 34 + rows * 10.8, cx = (plot.x0 + plot.x1) * T / 2; // only as tall as the scores it holds
+    if (plot.y0 * T >= hgt + 24) return { x: cx - w / 2, y: plot.y0 * T - hgt - 10, w, h: hgt, big: true };
+    return { x: plot.x0 * T + 18, y: Math.max(18, plot.y0 * T + 4), w: 250, h: 70, big: false };
+  }
+  function drawLeaderboard(s) {
+    const R = lbRect(s), top = Sim.weekTop(s), wk = Math.floor((s.day - 1) / 7) + 1;
+    ctx.save();
+    if (!R.big) ctx.globalAlpha = 0.9;
+    Clay.tablet(ctx, R.x, R.y, R.w, R.h, '#2a1b40');
+    ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 11px "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★ TOP SCORES · WEEK ' + wk + ' ★', R.x + R.w / 2, R.y + 15);
+    ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+    if (R.big) {
+      const rows = Math.max(3, Math.min(10, top.length));
+      if (!top.length) { ctx.textAlign = 'center'; ctx.fillStyle = '#cdb8e8'; ctx.fillText('No games yet this week.', R.x + R.w / 2, R.y + 40); ctx.fillText('Build a lane!', R.x + R.w / 2, R.y + 52); }
+      else for (let i = 0; i < rows; i++) { const r = top[i], yy = R.y + 28 + i * 10.8; ctx.textAlign = 'left'; ctx.fillStyle = i === 0 ? '#ffd23f' : i < 3 ? '#ffe9b8' : '#cdb8e8'; ctx.fillText((i + 1) + '.', R.x + 12, yy);
+        ctx.fillText(r ? (r.name.length > 14 ? r.name.slice(0, 13) + '.' : r.name) : '---', R.x + 30, yy); ctx.textAlign = 'right'; ctx.fillText(r ? String(r.total) : '', R.x + R.w - 12, yy); }
+    } else {
+      for (let i = 0; i < 10; i++) { const r = top[i], cx2 = R.x + 10 + (i < 5 ? 0 : 124), yy = R.y + 27 + (i % 5) * 8.4; ctx.font = 'bold 7px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = i === 0 ? '#ffd23f' : '#cdb8e8';
+        ctx.fillText((i + 1) + ' ' + (r ? (r.name.length > 10 ? r.name.slice(0, 9) + '.' : r.name) : '---'), cx2, yy); ctx.textAlign = 'right'; ctx.fillText(r ? String(r.total) : '', cx2 + 104, yy); }
+    }
+    ctx.restore();
+  }
+  function render(s, now, dt, withUI) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const vc = withUI ? cam : fitCam; ctx.save(); ctx.scale(vc.z, vc.z); ctx.translate(-vc.x, -vc.y);
+    curS = s; drawFloor(s, now); drawLeaderboard(s);
+    if (Sim.adClosed(s)) { const pl = Sim.PLOTS[s.plot], cx = (pl.x0 + pl.x1) * T / 2, cy = (pl.y1 - 1.6) * T; Clay.tablet(ctx, cx - 150, cy - 18, 300, 30, '#7a1f2e'); label("CLOSED: sponsor's orders", cx, cy + 2, '#ffe9b8', 14); }
+    for (const l of s.litter) Clay.litter(ctx, l.x * T, l.y * T, Math.floor(l.x * 50 + l.y * 900));
+    const sorted = s.objects.slice().sort((a, b) => (a.y + a.h) - (b.y + b.h));
+    for (const o of sorted) drawObject(o, now);
+    for (const o of sorted) {
+      if (o.ghostT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; Clay.ghost(ctx, x, y, w, h, now, o.id); label('BOO', x + w / 2, y + 12, '#fff', 11); }
+      if (o.wizardT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#ffe66d';
+        for (let i = 0; i < 5; i++) { const sx = x + 6 + hash(i + o.id) * (w - 12), sy = y + ((settings.reduceMotion ? 0.4 : (now * 0.5 + hash(i + 9)) % 1)) * h; ctx.fillRect(sx - 1, sy - 3, 2, 6); ctx.fillRect(sx - 3, sy - 1, 6, 2); } label('WIZARD', x + w / 2, y + 12, '#f3e1ff', 10); }
+    }
+    { // perf: no per-person closures, and people outside the camera are not drawn (300 guests at 4x on a 60-object venue)
+      const cx0 = vc.x - 64, cy0 = vc.y - 64, cx1 = vc.x + canvas.width / vc.z + 64, cy1 = vc.y + canvas.height / vc.z + 64, vis = [];
+      for (const g of s.guests) { const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); }
+      for (const st of s.staff) vis.push(st);
+      vis.sort((a, b) => a.y - b.y);
+      for (const p of vis) { if (p.type !== undefined) drawStaff(p, now); else drawGuest(p, now); }
+    }
+    if (s.pigeon) Clay.pigeon(ctx, s.pigeon.x * T, s.pigeon.y * T, now);
+    bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (vc.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
+    for (const g of s.guests) drawThought(g);
+    if (s.discoT > 0) { if (settings.reduceMotion) { ctx.fillStyle = 'rgba(190,90,255,.10)'; ctx.fillRect(0, 0, W * T, H * T); } else for (let i = 0; i < 7; i++) { const cx2 = (hash(i) * 0.5 + 0.5 * Math.sin(now * 0.7 + i * 1.3) * 0.5 + 0.25) * W * T, cy2 = (hash(i + 20) * 0.6 + 0.2 + 0.1 * Math.sin(now * 0.9 + i)) * H * T; const hue = (now * 90 + i * 50) % 360; ctx.fillStyle = `hsla(${hue},95%,60%,.14)`; ctx.beginPath(); ctx.arc(cx2, cy2, 110, 0, 7); ctx.fill(); ctx.fillStyle = `hsla(${hue},95%,65%,.12)`; ctx.beginPath(); ctx.arc(cx2, cy2, 55, 0, 7); ctx.fill(); } label('DISCO FEVER', W * T / 2, 60, '#ffd6ff', 20); }
+    if (s.rain > 0) { ctx.strokeStyle = 'rgba(160,200,255,.45)'; ctx.lineWidth = 1; for (let i = 0; i < 60; i++) { const rx = hash(i) * W * T, ry = ((now * 380 + hash(i + 70) * 900) % (H * T)); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 10); ctx.stroke(); } ctx.fillStyle = 'rgba(40,60,100,.12)'; ctx.fillRect(0, 0, W * T, H * T); }
+    if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, W * T, H * T); label('POWER OUTAGE', W * T / 2, 60, '#ffd23f', 22); }
+    if (!withUI) { ctx.restore(); return; }
+    // ghost
+    if (activeType() && mouse.inside) {
+      const d = DEFS[activeType()], p = ghostPos();
+      ctx.fillStyle = ghostOk.ok ? (settings.colorblind ? 'rgba(76,201,240,.45)' : 'rgba(61,220,151,.45)') : (settings.colorblind ? 'rgba(255,159,28,.5)' : 'rgba(255,93,115,.5)'); ctx.fillRect(p.x * T, p.y * T, d.w * T, d.h * T);
+      ctx.strokeStyle = ghostOk.ok ? pal().good : pal().bad; if (!ghostOk.ok && settings.colorblind) ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.strokeRect(p.x * T, p.y * T, d.w * T, d.h * T); ctx.setLineDash([]);
+      if (d.kind !== 'decor') { const ax = p.x + Math.floor(d.w / 2), ay = p.y + d.h; ctx.fillStyle = 'rgba(255,210,63,.4)'; ctx.fillRect(ax * T, ay * T, T, T); label('door', ax * T + T / 2, ay * T + T / 2 + 3, '#4a3300', 9); }
+      { // UI lane: name + price tag (and the reason when it cannot go here) floats above the ghost so the cost is never a surprise
+        const fs = Math.max(9, Math.min(18, 12 / cam.z)), txt = d.name + (moving ? ' (move: free)' : ' ' + money(Sim.costOf(sim, activeType()))) + (ghostOk.ok ? '' : ' - ' + (ghostOk.reason || 'blocked'));
+        ctx.font = `bold ${fs}px "Trebuchet MS", sans-serif`; const tw = (ctx.measureText(txt).width || 60) + fs * 1.2, tx = Math.max(tw / 2 + 2, Math.min(W * T - tw / 2 - 2, (p.x + d.w / 2) * T)), ty = Math.max(fs * 2, p.y * T - fs * 0.6);
+        ctx.fillStyle = 'rgba(26,18,40,.86)'; rrect(tx - tw / 2, ty - fs * 1.15, tw, fs * 1.6, fs * 0.5); ctx.fill();
+        label(txt, tx, ty, ghostOk.ok ? '#fff' : (settings.colorblind ? '#ffc46b' : '#ff9aa8'), fs);
+      }
+    }
+    // floaters + confetti
+    for (const f of floaters) { f.t += dt; f.y -= 22 * dt; ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2); label(f.text, f.x, f.y, f.c, 13); ctx.globalAlpha = 1; }
+    floaters = floaters.filter(f => f.t < 1.2);
+    for (const b of bits) { b.t += dt; b.vy += 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; Clay.bit(ctx, b.x, b.y, b.c, b.t); }
+    bits = bits.filter(b => b.t < 2);
+    if (focusPulse) { // "look here" ring after clicking Show on an alert or advice
+      focusPulse.t += dt; const a = 1 - focusPulse.t / 2.6;
+      if (a <= 0) focusPulse = null; else { const r = 22 + (settings.reduceMotion ? 6 : (focusPulse.t * 46) % 34); ctx.globalAlpha = a; ctx.strokeStyle = pal().warn; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(focusPulse.x * T, focusPulse.y * T, r, 0, 7); ctx.stroke(); ctx.strokeStyle = '#14102a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(focusPulse.x * T, focusPulse.y * T, r + 3, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ main loop
+  let last = performance.now();
+  // Robustness: the loop re-arms FIRST and the body is guarded, so one bad frame can never freeze the game; errors go to the crash boundary.
+  function frame(nowMs) {
+    requestAnimationFrame(frame);
+    try { frameBody(nowMs); } catch (e) { if (window.Crash) window.Crash.report(e, 'frame'); else console.error(e); }
+  }
+  function frameBody(nowMs) {
+    if (!(nowMs >= 0)) nowMs = last; // NaN / undefined timestamps
+    const dt = Math.max(0, Math.min(0.1, (nowMs - last) / 1000)); last = nowMs; const now = nowMs / 1000; // clamp: tab-hidden / alt-tab / debugger pauses must not explode the sim
+    { const hw = canvas.width / cam.z / 2 / T, hh = canvas.height / cam.z / 2 / T; // camera centre + half extent in tiles, for pan/distance
+      GA.tick({ dt, mode, sim: mode === 'play' ? sim : null, settings, speed: modalOpen ? 0 : speed, dayLen: Sim.DAY_LENGTH, listener: { x: cam.x / T + hw, y: cam.y / T + hh, hw, hh } }); }
+    if (mode === 'play' && sim) {
+      if (!modalOpen && keysDown.size) { const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
+      const eff = modalOpen ? 0 : speed;
+      if (eff > 0) Sim.step(sim, dt * eff);
+      drainEvents(); hudT -= dt; refreshAll(false);
+      render(sim, now, dt, true);
+      if (bo) { boStep(dt); boDraw(); }
+    } else if (demo) {
+      Sim.step(demo, dt * 2); demo.events = []; render(demo, now, dt, false);
+    }
+  }
+
+  // ------------------------------------------------------------------ boot
+  (async function boot() {
+    applyAccess(); toTitle();
+    requestAnimationFrame(frame);
+    if (settings.fullscreen) Platform.setFullscreen(true);
+  })();
+
+  // test hook (harmless in production; used by the headless smoke test)
+  window.__pinwheel = { get sim() { return sim; }, get settings() { return settings; }, camp, campaignModal, beatModal, settingsModal, controlsModal, slotsModal, applyAccess, startNew, Sim, get bo() { return bo; }, fitView, cam, boLock, ownerModal, setTab(t) { tab = t; tool = null; buildTabs(); },
+    // UI lane (ui.js) hooks
+    resizeView, clampCam, get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
+    setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); toast('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
+    cancelTool() { moving = null; tool = null; refreshItems(); }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
+})();

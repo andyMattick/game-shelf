@@ -1,0 +1,23 @@
+"AppBuild"
+{
+	"AppID" "REPLACE_WITH_YOUR_APP_ID"
+	"Desc" "Pinwheel Fun Center 0.1.0 (proof of concept)"
+	// SetLive left empty on purpose: promote builds to a branch by hand in Steamworks (never auto-set 'default').
+	"SetLive" ""
+	"BuildOutput" "..\steam_output\"
+	"ContentRoot" "..\dist\win-unpacked\"
+	"Depots"
+	{
+		"REPLACE_WITH_WINDOWS_DEPOT_ID"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "*"
+				"DepotPath" "."
+				"recursive" "1"
+			}
+			// keep debug/symbol files out of the depot
+			"FileExclusion" "*.pdb"
+		}
+	}
+}
