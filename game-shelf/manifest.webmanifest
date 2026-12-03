@@ -2,6 +2,7 @@
   "name": "Game Shelf",
   "short_name": "Game Shelf",
   "description": "Family board games you can play online, on one device, or against bots.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

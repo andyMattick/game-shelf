@@ -36,6 +36,10 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(34px,6vw,52px);lin
 header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .me{margin-left:auto;flex:none;max-width:46%;white-space:nowrap;display:flex;align-items:center;gap:8px;border:0;background:rgba(0,0,0,.22);border-radius:99px;padding:4px 14px 4px 4px;font-weight:700}
 .me img{width:40px;height:40px;flex:none}
+.install{margin-left:auto;flex:none;border:0;border-radius:99px;padding:10px 16px;background:var(--lamp);color:var(--walnut2);font-weight:800;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.install:not([hidden])+.me{margin-left:0}
+@media (max-width:560px){header:has(.install:not([hidden])){flex-wrap:wrap}header:has(.install:not([hidden]))>div{flex:1 0 100%}header:has(.install:not([hidden])) .install{margin-left:0}header:has(.install:not([hidden])) .me{margin-left:auto;max-width:62%}}
+.steps{margin:8px 0 0;padding-left:22px}.steps li{margin:4px 0}
 .me .in{width:9px;height:9px;border-radius:50%;background:#7bd389;box-shadow:0 0 0 2px rgba(0,0,0,.3);flex:none}
 .acct{margin:16px 0 4px;padding:14px;border-radius:12px;background:rgba(0,0,0,.18)}
 .acct [hidden]{display:none!important}
@@ -139,6 +143,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 <div class="wrap">
   <header>
     <div><h1>Game Shelf</h1><p>Pick a game. Play it online, on one device, or against bots.</p></div>
+    <button class="install" id="install" hidden>⬇ Install</button>
     <button class="me" id="me" aria-label="Change your name and picture"><img alt="" id="meImg"><span id="meName"></span></button>
   </header>
   <main><div class="shelf" id="shelf"></div></main>
@@ -412,6 +417,27 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   // deep links: index.html#rust-runners opens a game; ?play=<id>&room=CODE joins a room
   const q = new URLSearchParams(location.search), want = q.get('play') || location.hash.slice(1);
   const g = GAMES.find(x => x.id === want && !x.soon); if (g) play(g, q.get('room') ? '?room=' + encodeURIComponent(q.get('room')) + (q.get('join') ? '&join=1' : '') : '');
+  // ---------- install the shelf as an app ----------
+  // Chrome, Edge and Android offer a real install prompt; iPhone and iPad need Share > Add to Home Screen.
+  const installed = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const safariMac = !apple && /Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent);
+  let installEvt = null;
+  const installBtn = $('#install');
+  if ('serviceWorker' in navigator && !Acct.ready) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!installed() && (apple || safariMac)) installBtn.hidden = false;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!installed()) installBtn.hidden = false; });
+  window.addEventListener('appinstalled', () => { installEvt = null; installBtn.hidden = true; toast('Game Shelf is installed. Open it from your home screen or apps.'); });
+  installBtn.onclick = async () => {
+    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r && r.outcome === 'accepted') installBtn.hidden = true; installEvt = null; return; }
+    const how = apple
+      ? `<ol class="steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>`
+      : safariMac
+        ? `<ol class="steps"><li>In Safari's menu bar, choose <b>File</b>.</li><li>Choose <b>Add to Dock</b>, then <b>Add</b>.</li></ol>`
+        : `<ol class="steps"><li>Open this page in <b>Chrome</b> or <b>Edge</b>.</li><li>Click the install icon at the right end of the address bar, or open the browser menu and choose <b>Install Game Shelf</b>.</li></ol>`;
+    overlay(`<div class="sheet"><div class="body"><h2>Install Game Shelf</h2><p>It gets its own icon and opens full screen, without the browser bars. Your name, saves and score pad stay the same.</p>${how}<div class="row" style="margin-top:12px"><button class="btn" data-close>OK</button></div></div></div>`);
+  };
+
   window.__shelf = { Board, renderPad };
 }
 </script>
