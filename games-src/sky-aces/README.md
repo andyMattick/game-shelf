@@ -57,6 +57,7 @@ squadron each. Seat order decides sides; **Swap sides** in an online room moves 
 | `engine.js` | Rules and bots, no DOM. `newGame`, `legal`, `isLegal`, `apply`, `botAction`, `destinations` |
 | `render3d.js` | The 3D battlefield (WebGL): the map as a diorama on the mess table, biplanes that bank, loop and roll, shadows, mist over unexplored ground. Drag to orbit, pinch or wheel to zoom, two fingers or right-drag to pan; taps are ray-picked. Falls back to `render.js` without WebGL (or with `?flat=1`) |
 | `render.js` | The flat painted map (the fallback) and every animation, replayed from the event queue (`fxq`); also the HUD plane icons |
+| `key.js` | The 🗝️ map key (the key button on the map's control rail, or Menu > Map key): a small picture and a few words for every plane, ground feature and move highlight, matching the 3D or flat map and the viewer's side |
 | `save.js` | Pause, save and come back (the shared Game Shelf kit): the Continue card, saved games against bots and on one device, remembered online rooms, the pause sheet |
 | `ui.js` | Setup, online rooms, turn controls, dogfight card choices, bots, score-pad report, the tour, the 💡 line, cards, checklists and flow notes |
 | `help.js` | The game explains itself: the seat's view, advice, choices, intents, checklists, flow words, "while you were away", the tour's steps (pure, no DOM) |
