@@ -86,5 +86,10 @@ window.ARCADE_GAMES = [
     id: 'last-fleet', prefix: 'lf', name: 'Last Fleet', players: '2 to 5 players', time: 'about 40 to 90 minutes', band: '#3a4f8a',
     blurb: 'Run a relay of carrier stations around a ring of star systems: drop troopers on bug worlds, mine them, build bases that charge your rivals, and keep the hive mothers from breaking out.',
     added: '2026-12-01'
+  },
+  {
+    id: 'wanderdisc', prefix: 'wd', name: 'Wanderdisc', players: '1 player, or 2–4 on one device', time: 'about 20 to 30 minutes a tour', band: '#1f8fb0',
+    blurb: 'A disc golf trip around the world: 39 holes from Kyoto to the Cliffs of Moher. Read the wind, skip a disc across a lagoon, thread a mando, and beat career rivals whose throws you can watch as ghosts. No online play: solo, or pass one device round.',
+    added: '2026-12-02'
   }
 ];

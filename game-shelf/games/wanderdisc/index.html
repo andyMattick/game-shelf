@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wanderdisc</title><meta name="theme-color" content="#0f1d36">
+<script src="config.js"></script>
+<script src="save.js"></script>
+</head><body>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: a boarding-pass HUD on top, a full-bleed course in the middle, a dark control deck below.
+     Overlays are paper cards edged in airmail stripes. One committed look: navy ground, paper cards, signal yellow. */
+  --navy:#0f1d36;--navy-2:#16284a;--navy-3:#24385f;--navy-4:#334a76;
+  --paper:#f3f6fa;--paper-2:#e2e9f2;--ink:#10203a;--muted:#5b6b85;--line:#c3cedd;
+  --red:#d23c2f;--blue:#2a5db0;--signal:#ffc400;--signal-d:#b88a00;--green:#1e8a5a;
+  --display:'Barlow Condensed','Arial Narrow','Helvetica Neue',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  --mail:repeating-linear-gradient(135deg,var(--red) 0 12px,var(--paper) 12px 24px,var(--blue) 24px 36px,var(--paper) 36px 48px);
+  --gut-l:max(16px,env(safe-area-inset-left,0px));--gut-r:max(16px,env(safe-area-inset-right,0px));
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--navy);color:var(--paper);font:500 15px/1.35 var(--display);overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+#app{display:flex;flex-direction:column;height:100%}
+#hud,.layer>*{zoom:var(--ui,1)}
+.hot-names{display:grid;gap:6px;margin:8px 0 10px}.hot-names label{display:grid;grid-template-columns:90px 1fr;gap:6px;align-items:center;font:600 14px var(--display);color:var(--muted)}.hot-names input{font:600 16px var(--display);padding:5px 8px;border:1px solid var(--line);background:#fff;color:var(--ink);min-width:0}
+.setrow .btn.on{background:var(--navy);color:#fff}
+#title .btn.big{font-size:20px;padding:10px 18px}
+#title .btn:not(.big){font-size:15px;padding:8px 14px}
+#title .row{gap:8px;margin-bottom:8px}
+#title .play{margin-bottom:8px}
+#go-grand:disabled{background:transparent;color:#a9b9d4;border:2px dashed rgba(169,185,212,.6);box-shadow:none;opacity:1;cursor:not-allowed}
+.grand-note{margin:0 0 12px;font:600 14px var(--display);color:#a9b9d4}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;max-width:760px;margin-bottom:12px}
+.menu .grp{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;background:rgba(15,29,54,.72);border-top:3px solid var(--signal);padding:10px 12px 12px}
+.menu .lab{flex:0 0 100%;color:#a9b9d4;font:700 12px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.menu .btn{flex:1 1 auto}
+#title .foot{margin-bottom:12px}
+.setup{max-width:900px;margin-bottom:8px}
+.setup summary{cursor:pointer;display:inline-block;font:700 13px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#d6e0f2;padding:6px 10px;border:2px solid rgba(214,224,242,.35)}
+.setup summary #setup-sum{color:var(--signal);margin-left:8px;letter-spacing:.06em}
+.setup[open] summary{margin-bottom:8px}
+.card.ed{max-width:1100px;width:100%}
+.ed-msg{margin:0 0 8px;font:600 15px var(--display);color:var(--muted)}
+.ed-main{display:grid;grid-template-columns:96px minmax(0,1fr) 240px;gap:10px;align-items:start}
+.ed-tools{display:grid;grid-template-columns:1fr;gap:4px}
+.ed-tools .btn.on{background:var(--navy);color:#fff}
+.ed-canvas{height:min(62vh,640px);background:#0c1a2e;min-width:0}
+.ed-canvas canvas{position:static!important;inset:auto!important;display:block;touch-action:none}
+.ed-side{display:grid;gap:6px;min-width:0}
+.ed-side label{display:grid;grid-template-columns:90px 1fr;gap:6px;align-items:center;font:600 13px var(--display);color:var(--muted)}
+.ed-side input,.ed-side select,.ed-side textarea{min-width:0;font:600 14px var(--display);padding:3px 5px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.ed-side textarea{font:500 11px var(--mono);word-break:break-all;resize:vertical}
+.ed-h{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.ed-sz{display:flex;gap:4px}.ed-sz .btn{flex:1}
+.ed-list{list-style:none;margin:0;padding:0;display:grid;gap:3px;max-height:110px;overflow:auto}
+.ed-list li{display:flex;gap:4px;align-items:center}.ed-list li span{flex:1;font:600 14px var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-list .none{color:var(--muted);font:500 13px var(--display)}
+@media (max-width:760px){.ed-main{grid-template-columns:1fr}.ed-tools{grid-template-columns:repeat(5,1fr)}.ed-canvas{height:48vh}}
+.stand{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:2px;font:600 16px var(--display);max-width:360px}
+.stand li{display:flex;gap:10px;align-items:baseline;padding:2px 6px}
+.stand .hd{font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stand em{font:600 13px var(--mono);font-style:normal;color:var(--muted);width:2.4em;text-align:right}.stand li.me em{color:var(--navy)}.stand .pl{width:1.6em;color:var(--muted)}.stand .nm{flex:1}
+.stand li.me{background:var(--signal);color:var(--navy)}.stand li.me .pl{color:var(--navy)}
+.caddie{position:absolute;z-index:3;top:46px;right:10px;width:min(270px,calc(100% - 20px));box-sizing:border-box;background:rgba(16,32,58,.9);border-left:4px solid var(--signal);padding:8px 12px 10px;color:#fff;pointer-events:auto}
+.caddie p{margin:0 0 4px;font:500 15px/1.3 var(--display);color:#e6eefb}
+.caddie b{font-weight:800}.caddie small{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin-left:4px}
+.caddie .cad-s{font-size:13px;color:#b9c8e2}
+.cad-n{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--signal);margin-bottom:3px}
+.cad-b{margin-top:6px}
+@media (max-height:600px){.caddie{width:min(230px,calc(100% - 20px))}.caddie .cad-s{display:none}}
+#hud:has(#speedcell:not([hidden])) .hide-s{display:none}
+.coach{position:absolute;z-index:5;top:10px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));box-sizing:border-box;background:rgba(16,32,58,.94);border:3px solid var(--signal);padding:10px 14px 12px;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.coach.final{top:50%;transform:translate(-50%,-50%)}
+.coach-n{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--signal)}
+.coach h3{margin:2px 0 4px;font:800 22px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+.coach p{margin:0 0 8px;font:500 15px/1.4 var(--display);color:#dbe5f5}
+.coach-b{display:flex;gap:8px;flex-wrap:wrap}
+.coach-b .btn.ghost{color:#fff;border-color:rgba(255,255,255,.5)}
+#go-tut.pulse{animation:tutp 1.4s ease-in-out infinite}
+@keyframes tutp{50%{box-shadow:0 0 0 5px rgba(255,196,0,.45)}}
+@media (prefers-reduced-motion:reduce){#go-tut.pulse{animation:none}}
+@media (max-height:620px){.coach p{font-size:13px}.coach h3{font-size:18px}}
+.padfocus{outline:3px solid var(--signal);outline-offset:2px}
+#app:not(.padmode) .padfocus{outline:none}
+.pause-list{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px}
+.padkeys{margin:0;font:500 14px/1.4 var(--display);color:var(--muted)}
+
+/* ---------- HUD ---------- */
+.hud{position:relative;background:var(--paper);color:var(--ink);flex:0 0 auto;transition:filter .3s}
+.hud::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--mail)}
+.hud-in{display:flex;flex-wrap:wrap;align-items:stretch;padding:4px var(--gut-r) 10px var(--gut-l)}
+.cell{display:flex;flex-direction:column;justify-content:center;padding:3px 14px;border-left:2px dashed var(--line);min-width:64px}
+.cell:first-child{border-left:0;padding-left:0}
+.lab{font:600 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.val{font:800 28px/1.02 var(--display);font-variant-numeric:tabular-nums}
+.val small{font:600 13px var(--display);color:var(--muted);letter-spacing:.04em}
+.cell.city{flex:1 1 150px;min-width:0;overflow:hidden}
+.cell.city #h-city{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cell.city .val{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.code{font:600 13px var(--mono);background:var(--ink);color:var(--signal);padding:1px 6px;letter-spacing:.08em}
+.cell.timecell{flex-direction:row;align-items:center;gap:8px}
+#sky{width:62px;height:31px;display:block;border-radius:2px;border:1px solid var(--line)}
+.wind{display:flex;align-items:center;gap:8px}
+#windarrow{width:26px;height:26px;transition:transform .25s linear}
+.hud.wait .val{opacity:.4}
+.brand{display:none;align-items:center;gap:12px;flex:1}
+.hud.title .brand{display:flex}
+.hud.title .cell{display:none}
+.brand .val{display:block;font-size:30px;text-transform:uppercase;letter-spacing:.02em}
+.mute{background:none;border:0;padding:4px 6px;color:var(--ink);cursor:pointer;align-self:center;font:700 13px var(--mono)}
+.mute.off{opacity:.45;text-decoration:line-through}
+.mute svg{display:block}
+
+/* ---------- stage ---------- */
+.stage{position:relative;flex:1 1 auto;min-height:0;background:var(--navy);overflow:hidden}
+.stage canvas{position:absolute;inset:0;display:block}
+#cv{touch-action:none;cursor:crosshair}
+.toast{position:absolute;top:12px;left:50%;transform:translate(-50%,-10px);max-width:min(92%,580px);padding:10px 16px 10px 14px;background:var(--paper);color:var(--ink);border-left:7px solid var(--blue);font:700 18px/1.2 var(--display);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:5}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.good{border-left-color:var(--green)}.toast.bad{border-left-color:var(--red)}
+.hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:8px 14px;background:rgba(15,29,54,.82);color:var(--paper);font:600 16px var(--display);letter-spacing:.04em;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;gap:10px;align-items:center;white-space:normal;width:max-content;max-width:calc(100% - 32px);font-size:15px}
+.hint.show{opacity:1;animation:nudge 2.4s ease-in-out infinite}
+.hint svg{flex:0 0 auto}
+@keyframes nudge{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-4px)}}
+
+/* ---------- deck ---------- */
+.deck{position:relative;background:var(--navy-2);flex:0 0 auto}
+.deck::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--mail)}
+.deck-in{display:grid;gap:8px;padding:14px var(--gut-r) 10px var(--gut-l)}
+.bag{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:var(--navy-4) transparent}
+.chip{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:6px 14px 6px 9px;background:var(--navy-3);border:2px solid transparent;border-radius:2px;cursor:pointer;text-align:left}
+.chip span{display:flex;flex-direction:column;line-height:1.05}
+.chip b{font:800 17px var(--display);letter-spacing:.02em}
+.chip small{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+.chip.on{background:var(--signal);color:var(--ink);border-color:var(--paper)}
+.chip.lost{opacity:.38;cursor:not-allowed}.chip.lost b{text-decoration:line-through}
+.dsc{display:inline-block;width:24px;height:24px;border-radius:50%;flex:0 0 auto;background:radial-gradient(circle,var(--c) 0 48%,var(--r) 49% 64%,var(--c) 65%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),0 2px 4px rgba(0,0,0,.3)}
+.dsc.big{width:40px;height:40px}
+.controls{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto auto;gap:10px 22px;align-items:end}
+.ctl{min-width:0}
+.ctl .lab{color:#a9b9d4;display:flex;justify-content:space-between;gap:8px;margin-bottom:0}
+.ctl .lab em{font-style:normal;color:var(--signal)}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--tr,var(--navy-4))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--tr,var(--navy-4))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--signal);border:3px solid var(--paper);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--signal);border:3px solid var(--paper)}
+#bank{--tr:linear-gradient(90deg,var(--red),var(--navy-4) 50%,var(--blue))}
+#loft{--tr:linear-gradient(90deg,var(--navy-4),var(--paper))}
+.ends button{background:transparent;border:1px solid #34476b;color:#a9b9d4;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:3px 8px;cursor:pointer}
+.ends button:hover{border-color:var(--signal);color:#fff}
+.ends button:focus-visible{outline:2px solid var(--signal);outline-offset:1px}
+#trek,#steer{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;display:flex;gap:12px;align-items:center;padding:8px 12px;background:rgba(10,20,40,.88);border:2px solid var(--signal);color:var(--paper);font:700 17px var(--display);letter-spacing:.04em;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}
+#trek[hidden],#steer[hidden]{display:none}
+#cond{position:absolute;right:12px;top:12px;text-align:right;z-index:4;padding:5px 10px;background:rgba(10,20,40,.82);color:var(--paper);font:700 14px var(--display);letter-spacing:.05em;border-right:4px solid var(--signal);max-width:calc(100% - 24px)}
+#cond[hidden]{display:none}
+#replay{position:absolute;left:12px;bottom:12px;z-index:5;width:min(260px,36%);border:3px solid var(--signal);background:#000;cursor:pointer;touch-action:none}
+#replay[hidden]{display:none}
+#replay canvas{position:static;inset:auto;width:100%;height:auto;display:block}
+#steer{bottom:auto;top:12px}
+.stam{width:110px;height:12px;border:2px solid #fff;background:rgba(255,255,255,.12)}
+.stam i{display:block;height:100%;background:#4ad68c;width:100%}
+#sprint.on{background:var(--signal);color:var(--ink)}
+#putt-btn{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:5;box-shadow:0 0 0 4px rgba(15,29,54,.7),0 0 24px rgba(255,196,0,.6)}
+#putt-btn[hidden]{display:none}
+#putt{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(600px,calc(100% - 24px));z-index:6;background:rgba(10,20,40,.94);border:3px solid var(--signal);padding:10px 10px 8px;display:grid;gap:6px;touch-action:none;cursor:pointer}
+#putt[hidden]{display:none}
+#putt canvas{position:static;inset:auto;width:100%;height:auto;display:block}
+#putt .btn{justify-self:end}
+#prof{position:absolute;inset:auto;left:max(12px,env(safe-area-inset-left,0px));top:10px;width:min(500px,calc(100% - 24px));aspect-ratio:380/118;height:auto;z-index:3;background:rgba(10,20,40,.84);border:2px solid rgba(255,255,255,.2);pointer-events:none;display:none}
+.ends{display:flex;justify-content:space-between;gap:4px;font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:#8ea2c4}
+.seg{display:flex}
+.seg button{background:var(--navy-3);border:2px solid transparent;padding:6px 12px;font:700 15px var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.seg button+button{border-left:0}
+.seg button.on{background:var(--paper);color:var(--ink)}
+.seg button:first-child{border-radius:2px 0 0 2px}.seg button:last-child{border-radius:0 2px 2px 0}
+.fire{display:flex;gap:14px;align-items:flex-end}
+.readout{display:grid;grid-template-columns:auto auto;gap:0 14px;font:600 14px var(--mono);color:var(--paper)}
+.readout dt{font:600 11px var(--display);letter-spacing:.14em;text-transform:uppercase;color:#a9b9d4;grid-row:1}
+.readout dd{margin:0;grid-row:2;font-size:19px}
+.btn{font:800 21px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;padding:13px 24px;background:var(--signal);color:var(--ink);border:0;border-bottom:4px solid var(--signal-d);border-radius:2px;cursor:pointer;transition:transform .08s}
+.btn:active{transform:translateY(2px);border-bottom-width:2px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--paper);border:2px solid var(--paper);padding:11px 20px}
+.btn.small{font-size:16px;padding:8px 14px}
+.btn.big{font-size:26px;padding:16px 34px}
+.note{font:500 14px/1.3 var(--display);color:#a9b9d4;margin:0;display:flex;justify-content:space-between;gap:16px}
+.note kbd{font:600 11px var(--mono);border:1px solid var(--navy-4);padding:0 4px;color:#c9d6ee}
+.keys{white-space:nowrap;display:none}
+@media (hover:hover) and (min-width:900px){.keys{display:block}}
+
+/* ---------- overlays ---------- */
+.layer{position:absolute;inset:0;display:flex;flex-direction:column;padding:16px var(--gut-r) 16px var(--gut-l);overflow:auto;z-index:4}
+.layer>*{margin:auto;flex:0 0 auto}
+.layer.scrim{background:rgba(15,29,54,.76)}
+.card{position:relative;background:var(--paper);color:var(--ink);padding:22px 24px;border:8px solid transparent;border-image:var(--mail) 8;box-shadow:0 20px 50px rgba(0,0,0,.5);max-width:100%}
+.eyebrow{font:700 14px var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--signal);margin:0 0 4px}
+
+/* title */
+#title>.title-wrap{margin:auto auto auto 0}
+.title-wrap{max-width:760px;width:100%;padding:8px 0}
+h1.logo{margin:0;font:800 italic clamp(48px,9.5vw,104px)/.88 var(--display);letter-spacing:-.01em;text-transform:uppercase;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+h1.logo span{color:var(--signal)}
+.mailbar{height:10px;background:var(--mail);margin:14px 0 14px;max-width:560px}
+.lede{font:500 20px/1.3 var(--display);max-width:560px;margin:0 0 16px;color:#d6e0f2}
+.opts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));max-width:900px;margin-bottom:14px;background:rgba(15,29,54,.72);padding:14px 16px;border-left:6px solid var(--signal)}
+.opts .lab{color:#a9b9d4;margin-bottom:6px;display:block}
+.opts .seg{flex-wrap:wrap}
+.opts .seg button{flex:1 1 auto;padding:5px 8px;font-size:13px}
+.opts small{display:block;margin-top:6px;font:500 13px/1.2 var(--display);color:#a9b9d4}
+@media (max-height:900px){.opts small{display:none}.how{display:none!important}.lede{margin-bottom:10px;font-size:18px}#title .row+.row{margin-top:10px}}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#title-best{font:600 14px var(--mono);color:#a9b9d4;margin:14px 0 0}
+.how{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:4px;font:500 17px/1.3 var(--display);color:#d6e0f2;max-width:620px}
+.how b{color:var(--signal);font-weight:700}
+
+/* travel */
+#travel{pointer-events:none}
+#travel>.tcard{margin:auto auto 0 0}
+#travel .tcard{pointer-events:auto;background:rgba(15,29,54,.82);padding:14px 18px;border-left:6px solid var(--signal);max-width:100%}
+#travel .route{font:800 54px/1 var(--display);display:flex;gap:12px;align-items:center;letter-spacing:.04em}
+#travel .route i{color:var(--signal);font-style:normal;font-size:30px}
+#travel p{margin:2px 0 0;font:600 18px var(--display);color:#d6e0f2}
+#travel .btn{margin-top:10px}
+
+/* intro boarding pass */
+#intro{pointer-events:none}
+#intro>.pass{margin:auto auto 0}
+.pass{pointer-events:auto;display:grid;grid-template-columns:minmax(0,1fr) 220px;background:var(--paper);color:var(--ink);width:min(760px,100%);box-shadow:0 18px 40px rgba(0,0,0,.5);position:relative}
+.pass::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--mail)}
+.pass-main{padding:22px 22px 16px}
+.pass-stub{padding:22px 20px 16px;border-left:3px dashed var(--line);display:grid;gap:8px;align-content:start}
+.pass-route{display:flex;gap:10px;align-items:center;font:600 15px var(--mono);letter-spacing:.14em;color:var(--muted)}
+.pass-route b{color:var(--ink);font-weight:600}
+.pass h2{margin:2px 0 0;font:800 clamp(40px,8vw,64px)/.95 var(--display);text-transform:uppercase;letter-spacing:.01em}
+.pass .country{font:600 18px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:2px 0 8px}
+.pass .tag{font:500 19px/1.25 var(--display);margin:0 0 10px}
+.chips{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0}
+.chips li{font:700 13px var(--display);letter-spacing:.1em;text-transform:uppercase;border:2px solid var(--ink);padding:1px 8px}
+.pass dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.pass dt{font:600 11px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.pass dd{margin:0;font:800 26px/1 var(--display)}
+.pass dd.sm{font-size:19px}
+.pass .btn{margin-top:4px;width:100%}
+.pass .no{font:600 13px var(--mono);color:var(--muted);text-align:right}
+
+/* result and final */
+.sheet{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 26px;width:min(760px,100%)}
+.stamp{display:block;width:100%;max-width:200px;transform:rotate(var(--rot,-6deg));mix-blend-mode:multiply;opacity:.93}
+.stamp.hit{animation:thud .55s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes thud{0%{transform:rotate(calc(var(--rot,-6deg) - 22deg)) scale(2.6);opacity:0}60%{opacity:1}100%{transform:rotate(var(--rot,-6deg)) scale(1);opacity:.93}}
+.sheet h2{margin:0;font:800 clamp(40px,8vw,62px)/.92 var(--display);text-transform:uppercase}
+.sheet .sub{margin:4px 0 12px;font:600 18px var(--display);color:var(--muted);letter-spacing:.04em}
+.res-list{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px}
+.res-list li{display:flex;gap:10px;align-items:baseline;font:600 17px var(--display)}
+.res-list li::after{content:"";order:2;flex:1;border-bottom:2px dotted var(--line);align-self:flex-end;margin-bottom:5px}
+.res-list li span{order:1;color:var(--muted)}
+.res-list li b{order:3;font:600 16px var(--mono);text-align:right}
+.res-list li.warn b{color:var(--red)}
+.strip{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:10px 0 0;border-top:3px dashed var(--line);display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.strip li{display:flex;flex-direction:column;align-items:center;font:600 11px var(--mono);color:var(--muted)}
+.strip li b{font:800 22px var(--display)}
+.strip li.cur{background:var(--paper-2)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+.btn-row .btn.ghost{color:var(--ink);border-color:var(--ink)}
+#final .card{width:min(860px,100%)}
+.final-head{display:flex;gap:18px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.final-head h2{margin:0;font:800 clamp(40px,9vw,70px)/.9 var(--display);text-transform:uppercase}
+.final-head .tot{font:800 clamp(56px,12vw,96px)/.8 var(--display);color:var(--blue)}
+.fgrid{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px}
+.fgrid .stamp{max-width:130px;margin:0 auto}
+.coins-n{font-variant-numeric:tabular-nums}
+
+/* shop */
+#shop .card{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column}
+.is-title .deck{display:none}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:2px dashed var(--line);font:700 18px var(--display);letter-spacing:.08em;text-transform:uppercase}
+.setrow input[type=range]{width:55%}
+.btn.alt{background:var(--blue);color:#fff}
+.btn:disabled{opacity:.45}
+.medal{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:2px solid rgba(0,0,0,.35)}
+.medal.gold{background:#ffc400}.medal.silver{background:#c5ccd6}.medal.bronze{background:#c9803f}.medal.none{background:transparent;border-style:dashed}
+.dcard.locked{opacity:.55}
+.dcard.hot{border-color:var(--green)}
+.shop-head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:10px}
+.shop-head h2{margin:0;font:800 38px/1 var(--display);text-transform:uppercase}
+.shop-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;overflow:auto;padding-bottom:4px}
+.dcard{border:2px solid var(--ink);padding:10px 12px;display:grid;gap:6px;align-content:start;background:#fff}
+.dcard.own{background:var(--paper-2);border-color:var(--line)}
+.dtop{display:flex;gap:10px;align-items:center}
+.dtop b{display:block;font:800 22px/1 var(--display);text-transform:uppercase}
+.dtop small{font:600 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.dcard p{margin:0;font:500 15px/1.25 var(--display);color:#2b3b57;min-height:57px}
+.dcard dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:center;font:600 12px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.dcard dd{margin:0}
+.bar{display:block;height:6px;background:var(--paper-2)}
+.bar i{display:block;height:100%;background:var(--blue)}
+.tag-own{font:700 14px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--green)}
+
+@media (max-width:760px){
+  .controls{grid-template-columns:1fr 1fr;gap:6px 16px}
+  .fire{grid-column:1/-1;justify-content:space-between}
+  .pass{grid-template-columns:1fr}
+  .pass-stub{border-left:0;border-top:3px dashed var(--line);grid-template-columns:1fr 1fr;align-items:end}
+  .pass-stub dl{grid-column:1/-1}
+  .sheet{grid-template-columns:1fr}
+  .sheet .stampbox{display:flex;justify-content:center}
+  .hide-s{display:none}
+  .val{font-size:23px}
+  .cell{padding:3px 10px}
+}
+@media (max-width:480px){
+  .deck-in{padding-top:12px;gap:6px}
+  .hud-in{padding-bottom:9px}
+  .chip b{font-size:15px}
+  .lede{font-size:18px}
+  .btn.big{font-size:22px;padding:14px 24px}
+  .note{display:none}
+}
+@media (max-height:560px){
+  .note,.hide-short{display:none}
+  .deck-in{gap:4px;padding-top:10px}
+}
+@media (prefers-reduced-motion:reduce){.hint.show{animation:none}.stamp.hit{animation:none}}
+
+/* ---------- explain-itself: advice line, cards, checklists, flows, how to play ---------- */
+.advice{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;max-width:min(720px,calc(100% - 24px));width:max-content}
+.advice button{display:flex;gap:8px;align-items:flex-start;text-align:left;background:rgba(255,250,235,.95);color:var(--ink);border:0;border-left:6px solid var(--signal);padding:7px 12px;font:600 15px/1.25 var(--display);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.3);min-height:40px}
+.advice button .ic{flex:0 0 auto}
+.advice button em{font-style:normal;font-weight:800;color:var(--blue);margin-left:6px;white-space:nowrap}
+.tipcard{position:fixed;z-index:30;max-width:300px;background:rgba(16,32,58,.96);color:#e6eefb;border-left:4px solid var(--signal);padding:8px 12px 9px;font:500 14px/1.3 var(--display);pointer-events:none;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.tipcard b{display:block;font:800 15px var(--display);color:#fff;margin-bottom:3px;letter-spacing:.02em}
+.tipcard p{margin:0 0 3px}
+.chk{list-style:none;margin:6px 0 0;padding:0;font:600 14px/1.35 var(--display)}
+.chk li.ok{color:#5fd391}.chk li.no{color:#ff9a8a}
+.card .chk li.ok{color:#1e7a52}.card .chk li.no{color:#c2372b}
+.dcard.locked .chk li.ok{color:#1e7a52}
+.grand-note{white-space:pre-line}
+.xpbar{display:block;height:4px;background:rgba(16,32,58,.15);margin-top:3px;border-radius:2px;overflow:hidden}
+.xpbar b{display:block;height:100%;width:0;background:var(--blue);transition:width .6s}
+#flows{position:fixed;inset:0;pointer-events:none;z-index:40}
+.flow{position:absolute;font:800 20px var(--display);color:#ffc400;text-shadow:0 2px 0 #10203a,0 0 6px rgba(0,0,0,.5);animation:flowUp 1.6s ease-out forwards;white-space:nowrap}
+.flow.xp{color:#7ad7ff}.flow.neg{color:#ff9a8a}
+@keyframes flowUp{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-38px)}}
+.hud .cell.pulse .val{animation:pulse .6s}
+@keyframes pulse{40%{transform:scale(1.18);color:#b8860b}}
+.howto h3{font:800 18px var(--display);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.howto p,.howto li{font:500 15px/1.4 var(--display);margin:0 0 4px}
+.howto ul{margin:0;padding-left:18px}
+.howto .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#i-first{margin:10px 0 0;font:600 14px var(--display);color:var(--muted)}
+#i-first button{margin-left:6px}
+.ctl .lab em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:760px){.advice{bottom:6px}.advice button{font-size:13px;padding:6px 10px}.tipcard{max-width:240px;font-size:13px}}
+
+/* ---------- phones (graphics review, Dec 2026): the course gets the screen ---------- */
+@media (max-width:520px){
+  .hud-in{padding:2px 8px 8px}
+  .hud .cell{padding:2px 7px;min-width:0}
+  .hud .val{font-size:19px}
+  .hud .lab{font-size:9px;letter-spacing:.1em}
+  #sky{display:none}
+  .cell.city{flex:1 1 120px}
+  .caddie{display:none!important}
+  #cond{font-size:11px;padding:3px 8px;top:6px}
+  .ctl .ends button{padding-left:4px;padding-right:4px}
+}
+@media (max-height:500px) and (orientation:landscape){
+  #app{display:grid;grid-template-columns:minmax(0,1fr) min(300px,38vw);grid-template-rows:auto minmax(0,1fr)}
+  .hud{grid-column:1/-1;grid-row:1}
+  .stage{grid-column:1;grid-row:2}
+  .deck{grid-column:2;grid-row:2;overflow-y:auto;min-height:0}
+  .deck::before{right:auto;bottom:0;width:6px;height:auto}
+  .deck-in{padding:8px 10px 8px 16px;gap:6px}
+  .bag{flex-wrap:wrap;overflow:visible}
+  .chip{padding:4px 8px 4px 6px;gap:6px}.chip b{font-size:14px}.chip small{display:none}
+  .is-title#app{grid-template-columns:minmax(0,1fr)}
+  .controls{grid-template-columns:1fr;gap:4px 10px}
+  .fire{grid-column:1/-1;justify-content:space-between}
+  .note{display:none}
+  .caddie{display:none!important}
+  .hud-in{flex-wrap:nowrap;overflow:hidden;padding:2px 8px 7px}
+  .hud .cell{padding:1px 8px;min-width:0}
+  .hud .val{font-size:18px}
+  .hud .lab{font-size:9px;letter-spacing:.1em}
+  #sky,.hide-s{display:none}
+  .cell.city{flex:1 1 90px}
+  .caddie{width:min(200px,calc(100% - 20px));padding:5px 9px 6px;top:36px}
+  .caddie p{font-size:12px}.caddie p:nth-of-type(n+3){display:none}
+  #cond{font-size:11px;padding:3px 8px;top:6px}
+  .card.ed{padding:12px 14px}
+  .ed .shop-head h2{font-size:24px}
+  .ed-main{grid-template-columns:84px minmax(0,1fr) 190px}
+  .ed-canvas{height:calc(100vh - 150px)}
+  .ed-tools .btn{font-size:12px;padding:6px 4px}
+  .ed .shop-head{margin-bottom:4px}
+  .ed .shop-head .row{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+  .ed .shop-head .row .btn{padding:5px 9px;font-size:13px}
+  .ed-msg{font-size:13px;margin-bottom:4px}
+  .ed-side label{grid-template-columns:64px minmax(0,1fr);font-size:12px}
+  .ed-side input,.ed-side select{width:100%;box-sizing:border-box}
+}
+@media (max-width:760px){
+  .ed .shop-head{flex-direction:column;align-items:stretch;gap:8px}
+  .ed .shop-head h2{font-size:26px}
+  .ed .shop-head .row{display:flex;flex-wrap:wrap;gap:6px}
+  .ed .shop-head .row .btn{flex:1 1 auto;padding:8px 10px;font-size:14px}
+  .ed-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ed-tools .btn{font-size:12px;padding:8px 2px;min-height:40px;overflow:hidden;text-overflow:ellipsis}
+  .card.ed{padding:14px 14px}
+}
+.shelf-back{display:inline-block;margin-top:14px;color:#cfe0ff;font:600 15px var(--display)}
+#go-cont[hidden]{display:none}
+</style>
+
+<div id="app">
+  <header id="hud" class="hud wait" aria-label="Round status">
+    <div class="hud-in">
+      <div class="brand"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#10203a" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span><span class="val">Wanderdisc</span><span class="lab">World tour · nine holes · boarding now</span></span></div>
+      <div class="cell"><span class="lab">Hole</span><span class="val" id="h-hole">1/9</span></div>
+      <div class="cell city"><span class="lab">Destination <span class="hide-s" id="h-country"></span></span><span class="val"><span id="h-city">Kyoto</span><span class="code" id="h-code">KIX</span></span></div>
+      <div class="cell"><span class="lab">Par</span><span class="val" id="h-par">3</span></div>
+      <div class="cell"><span class="lab">Stroke</span><span class="val" id="h-stroke">0</span></div>
+      <div class="cell" id="speedcell" hidden><span class="lab">Speed clock</span><span class="val" id="h-clock">0:00</span></div>
+      <div class="cell"><span class="lab">To pin</span><span class="val"><span id="h-pin">0</span> <small>m</small></span></div>
+      <div class="cell" id="windcell"><span class="lab">Wind</span><span class="val wind"><svg id="windarrow" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2 L21 22 L13 17 L5 22 Z" fill="#10203a"/></svg><span><span id="windval">0.0</span> <small>m/s</small></span></span></div>
+      <div class="cell timecell"><canvas id="sky" width="88" height="44" aria-hidden="true"></canvas><span><span class="lab">Local</span><span class="val" id="h-time">07:00</span></span></div>
+      <div class="cell hide-s"><span class="lab">Tour</span><span class="val" id="h-tour">E</span></div>
+      <div class="cell" id="coincell"><span class="lab"><span id="h-lvl">Lv 1</span> · Coins</span><span class="val" id="h-coins">0</span><i class="xpbar" title="XP to the next level"><b id="h-xp"></b></i></div>
+      <button class="mute" id="pause-btn" type="button" aria-label="Pause">Ⅱ</button><button class="mute" id="mute" type="button" aria-pressed="true" aria-label="Sound"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    </div>
+  </header>
+
+  <div id="tipcard" class="tipcard" hidden></div>
+  <div id="flows" aria-hidden="true"></div>
+  <main class="stage" id="stage">
+    <canvas id="cv" aria-label="Disc golf course. Drag back from anywhere on the course and release to throw."></canvas>
+    <canvas id="tcv" aria-hidden="true"></canvas>
+    <div id="replay" hidden><canvas id="replay-cv" width="320" height="180" aria-label="Flight replay"></canvas></div>
+    <div id="cond" hidden></div>
+    <div id="steer" class="trek" hidden><span>Steer</span><button id="steer-l" class="btn small" type="button" aria-label="Steer left">◀</button><button id="steer-r" class="btn small" type="button" aria-label="Steer right">▶</button><span id="steer-ud" hidden><button id="steer-u" class="btn small" type="button" aria-label="Lift">▲</button> <button id="steer-d" class="btn small" type="button" aria-label="Dive">▼</button></span><div class="stam" title="Control meter"><i id="steer-i"></i></div></div>
+    <div id="trek" class="trek" hidden><span id="trek-msg">Run to where it landed and find your disc</span><div class="stam" title="Stamina"><i id="stam-i"></i></div><button id="sprint" class="btn small" type="button">Sprint (Shift)</button><button id="giveup" class="btn small" type="button" hidden>Give up on it (+1)</button></div>
+    <button id="putt-btn" class="btn big" type="button" hidden>Putt · <span id="putt-d">0</span> m</button>
+    <div id="putt" class="putt" hidden><canvas id="putt-cv" width="960" height="330" aria-label="Putting meter"></canvas><button id="putt-x" class="btn ghost small" type="button">Cancel (Esc)</button></div>
+    <canvas id="prof" width="760" height="236" aria-hidden="true"></canvas>
+    <div id="coach" class="coach" hidden><div class="coach-n" id="coach-n"></div><h3 id="coach-t"></h3><p id="coach-x"></p><div class="coach-b" id="coach-b"></div></div>
+    <div id="caddie" class="caddie" hidden></div>
+    <div id="advice" class="advice" hidden><button id="advice-btn" type="button" aria-label="Advice"><span class="ic" aria-hidden="true">💡</span><span id="advice-t"></span></button></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="hint" class="hint"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#ffc400" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="9" r="3"/><path d="M13 12v10M8 17l5 5 5-5"/></svg>Drag back from anywhere on the course, then let go to throw</div>
+
+    <section id="title" class="layer">
+      <div class="title-wrap">
+        <p class="eyebrow">Nine holes · nine countries · one sun that will not wait</p>
+        <h1 class="logo">Wander<span>disc</span></h1>
+        <div class="mailbar"></div>
+        <p class="lede">A disc golf trip around the world. Read the wind, skip it across a lagoon, and hope your Firefly is still glowing when the lava comes up at night.</p>
+        <div class="row play"><button id="go-career" class="btn big" type="button">Career</button><button id="go" class="btn big" type="button">World Tour · 9</button><button id="go-grand" class="btn big alt" type="button" disabled>Grand Tour · 12</button></div>
+        <p id="grand-note" class="grand-note" hidden></p>
+        <div class="menu">
+          <div class="grp"><span class="lab">Quick play</span><button id="go-daily" class="btn alt" type="button">Daily Course · 3</button><button id="go-random" class="btn alt" type="button">Random Course · 3</button><button id="open-courses" class="btn ghost" type="button">Practice a hole</button></div>
+          <div class="grp"><span class="lab">With friends</span><button id="go-hot" class="btn alt" type="button">Hot-seat · 2-4</button><button id="go-board" class="btn alt" type="button">Daily board</button></div>
+          <div class="grp"><span class="lab">Learn &amp; create</span><button id="go-tut" class="btn" type="button">Tutorial</button><button id="go-howto" class="btn alt" type="button">How to play</button><button id="go-editor" class="btn alt" type="button">Course editor</button></div>
+        </div>
+        <div class="row foot"><button id="open-shop" class="btn ghost" type="button">Pro shop · <span class="coins-n">0</span> coins</button><button id="open-ach" class="btn ghost" type="button">Achievements · <span id="ach-n">0</span></button><button id="open-set" class="btn ghost" type="button">Settings</button><button id="app-quit" class="btn ghost" type="button" hidden>Exit game</button></div>
+        <details class="setup"><summary>Round setup <span id="setup-sum"></span></summary>
+        <div class="opts">
+          <div><span class="lab">First tee time</span>
+            <div class="seg" role="group" aria-label="First tee time">
+              <button type="button" class="on" data-start="-1" aria-pressed="true">Random</button><button type="button" data-start="6.5" aria-pressed="false">Dawn</button><button type="button" data-start="12" aria-pressed="false">Midday</button><button type="button" data-start="17.5" aria-pressed="false">Dusk</button><button type="button" data-start="21" aria-pressed="false">Night</button>
+            </div>
+            <small>The clock keeps running between throws, so the later holes get dark.</small></div>
+          <div><span class="lab">Flight guide</span>
+            <div class="seg" role="group" aria-label="Flight guide">
+              <button type="button" class="on" data-mode="casual" aria-pressed="true">Guided</button><button type="button" data-mode="pro" aria-pressed="false">Pro</button>
+            </div>
+            <small>Guided bends the dotted path with the wind and steadies your arm. Pro does neither.</small></div>
+          <div><span class="lab">Wind</span>
+            <div class="seg" role="group" aria-label="Wind strength">
+              <button type="button" data-wind="0.6" aria-pressed="false">Calm</button><button type="button" class="on" data-wind="1" aria-pressed="true">Normal</button><button type="button" data-wind="1.6" aria-pressed="false">Gale</button>
+            </div>
+            <small>Gale pays 50% more coins. Calm pays 30% less.</small></div>
+          <div><span class="lab">Round style</span>
+            <div class="seg" role="group" aria-label="Round style">
+              <button type="button" class="on" data-speed="0" aria-pressed="true">Standard</button><button type="button" data-speed="1" aria-pressed="false">Speed golf</button>
+            </div>
+            <small>Speed golf: you run to find every disc yourself, and the clock adds to your score.</small></div>
+        </div>
+        </details>
+        <p id="title-best"></p>
+        <ul class="how">
+          <li><b>Throw:</b> drag back from anywhere on the course, then let go. Longer drag, more power.</li>
+          <li><b>Shape it:</b> tilt to hyzer or anhyzer, pick your loft, switch backhand and forehand.</li>
+          <li><b>Mind the bag:</b> a disc lost in the weeds or the water stays lost until you find a stray.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="travel" class="layer" hidden>
+      <div class="tcard">
+        <p class="eyebrow">Now boarding</p>
+        <div class="route"><span id="t-from">HOME</span><i>&#9992;</i><span id="t-to">KIX</span></div>
+        <p id="t-city"></p><p id="t-note"></p>
+        <button id="t-skip" class="btn ghost small" type="button">Skip flight</button>
+      </div>
+    </section>
+
+    <section id="intro" class="layer" hidden>
+      <div class="pass">
+        <div class="pass-main">
+          <div class="pass-route"><b id="i-from">HOME</b><span>&#9992;</span><b id="i-to">KIX</b></div>
+          <h2 id="i-city">Kyoto</h2>
+          <p class="country" id="i-country">Japan</p>
+          <p class="tag" id="i-tag"></p>
+          <ul class="chips" id="i-chips"></ul>
+          <p id="i-first" hidden>First time? The two-minute tutorial teaches the throw.<button id="i-tut" class="btn small" type="button">Play the tutorial first</button></p>
+        </div>
+        <div class="pass-stub">
+          <dl><div><dt>Par</dt><dd id="i-par">3</dd></div><div><dt>Length</dt><dd id="i-len">92 m</dd></div><div><dt>Local time</dt><dd id="i-time">07:00</dd></div><div><dt>Wind</dt><dd class="sm" id="i-wind"></dd></div></dl>
+          <div class="no" id="i-no"></div>
+          <button id="i-go" class="btn" type="button">Tee off</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="layer scrim" hidden>
+      <div class="card sheet">
+        <div class="stampbox" id="r-stamp"></div>
+        <div>
+          <p class="eyebrow" style="color:var(--blue)">Passport stamped</p>
+          <h2 id="r-title">Birdie</h2>
+          <p class="sub" id="r-sub"></p>
+          <ul class="res-list" id="r-list"></ul>
+          <ul class="stand" id="r-stand" hidden></ul>
+          <div class="btn-row"><button id="r-next" class="btn" type="button">Next flight</button><button id="r-shop" class="btn ghost" type="button">Pro shop · <span class="coins-n">0</span></button></div>
+        </div>
+        <ul class="strip" id="r-strip"></ul>
+      </div>
+    </section>
+
+    <section id="final" class="layer scrim" hidden>
+      <div class="card">
+        <p class="eyebrow" style="color:var(--blue)">Tour complete</p>
+        <div class="final-head"><div><h2 id="f-rank">Globetrotter</h2><p class="sub" id="f-sub" style="margin:6px 0 0;font:600 18px var(--display);color:var(--muted)"></p></div><div class="tot" id="f-total">E</div></div>
+        <ul class="stand" id="f-stand" hidden></ul>
+        <ul class="fgrid" id="f-grid"></ul>
+        <div class="btn-row"><button id="f-again" class="btn" type="button">Back to the gate</button></div>
+      </div>
+    </section>
+
+    <section id="hot" class="layer scrim" hidden>
+      <div class="card" style="max-width:520px">
+        <div class="shop-head"><h2>Hot-seat</h2><button id="hot-close" class="btn small ghost" type="button">Back</button></div>
+        <p class="ed-msg">Pass the device. Everyone plays the same holes in the same conditions with the same starter discs, so skill decides it. No coins or upgrades.</p>
+        <div class="setrow"><label>Players</label><span><button type="button" class="btn small on" data-hn="2">2</button> <button type="button" class="btn small" data-hn="3">3</button> <button type="button" class="btn small" data-hn="4">4</button></span></div>
+        <div class="setrow"><label>Format</label><span><button type="button" class="btn small on" data-hf="q3">3 holes</button> <button type="button" class="btn small" data-hf="q6">6 holes</button> <button type="button" class="btn small" data-hf="w9">World 9</button> <button type="button" class="btn small" data-hf="daily">Daily</button></span></div>
+        <div class="hot-names"><label><span>Player 1</span><input id="hot-n0" maxlength="14" placeholder="Player 1"></label><label><span>Player 2</span><input id="hot-n1" maxlength="14" placeholder="Player 2"></label><label hidden><span>Player 3</span><input id="hot-n2" maxlength="14" placeholder="Player 3"></label><label hidden><span>Player 4</span><input id="hot-n3" maxlength="14" placeholder="Player 4"></label></div>
+        <div class="btn-row"><button id="hot-go" class="btn" type="button">Start round</button></div>
+      </div>
+    </section>
+
+    <section id="hotpass" class="layer scrim" hidden>
+      <div class="card" style="max-width:460px">
+        <p class="eyebrow" style="color:var(--blue)">Pass the device</p>
+        <h2 id="hp-name">Player</h2><p class="sub" id="hp-sub" style="margin:4px 0 10px;font:600 17px var(--display);color:var(--muted)"></p>
+        <ul class="stand" id="hp-stand"></ul>
+        <div class="btn-row"><button id="hp-go" class="btn" type="button">Ready</button></div>
+      </div>
+    </section>
+
+    <section id="hotres" class="layer scrim" hidden>
+      <div class="card" style="max-width:460px">
+        <p class="eyebrow" style="color:var(--blue)">Hole complete</p>
+        <h2 id="hr-title">Hole</h2>
+        <ul class="stand" id="hr-stand" style="margin-top:8px"></ul>
+        <div class="btn-row"><button id="hr-next" class="btn" type="button">Next hole</button></div>
+      </div>
+    </section>
+
+    <section id="board" class="layer scrim" hidden>
+      <div class="card">
+        <div class="shop-head"><h2>Daily board</h2><button id="board-close" class="btn small" type="button">Done</button></div>
+        <p id="board-sub" style="margin:0 0 10px;font:600 15px var(--display);color:var(--muted)"></p>
+        <ul class="shop-grid" id="board-grid"></ul>
+      </div>
+    </section>
+
+    <section id="editor" class="layer scrim" hidden>
+      <div class="card ed">
+        <div class="shop-head"><h2>Course editor</h2><div class="row"><button id="ed-undo" class="btn small" type="button">Undo</button><button id="ed-new" class="btn small" type="button">Start over</button><button id="ed-check" class="btn small" type="button">Check</button><button id="ed-play" class="btn small" type="button">Play it</button><button id="ed-save" class="btn small" type="button">Save</button><button id="ed-close" class="btn small" type="button">Done</button></div></div>
+        <p id="ed-msg" class="ed-msg">Pick a tool, then tap the map. Place a tee and a basket, add hazards, then press Check.</p>
+        <div class="ed-main">
+          <div class="ed-tools">
+            <button type="button" class="btn small on" data-edtool="move" aria-pressed="true">Move</button>
+            <button type="button" class="btn small" data-edtool="erase">Erase</button>
+            <button type="button" class="btn small" data-edtool="tee">Tee</button>
+            <button type="button" class="btn small" data-edtool="bk">Basket</button>
+            <button type="button" class="btn small" data-edtool="water">Water</button>
+            <button type="button" class="btn small" data-edtool="sand">Sand</button>
+            <button type="button" class="btn small" data-edtool="rough">Rough</button>
+            <button type="button" class="btn small" data-edtool="mud">Mud</button>
+            <button type="button" class="btn small" data-edtool="ice">Ice</button>
+            <button type="button" class="btn small" data-edtool="void">Cliff</button>
+            <button type="button" class="btn small" data-edtool="grass">Island (grass)</button>
+            <button type="button" class="btn small" data-edtool="tree">Trees &amp; rocks</button>
+            <button type="button" class="btn small" data-edtool="hill">Hill</button>
+            <button type="button" class="btn small" data-edtool="dip">Dip</button>
+          </div>
+          <div class="ed-canvas"><canvas id="ed-cv" aria-label="Course map"></canvas></div>
+          <div class="ed-side">
+            <label>Name<input id="ed-name" maxlength="24"></label>
+            <label>Size<select id="ed-size"><option value="s">Short</option><option value="m">Medium</option><option value="l">Long</option></select></label>
+            <label>Look<select id="ed-pal"></select></label>
+            <label>Brush size<span class="ed-sz"><button type="button" class="btn small" data-edsz="5">S</button><button type="button" class="btn small" data-edsz="9">M</button><button type="button" class="btn small" data-edsz="15">L</button></span></label><label>Fine tune<input id="ed-size2" type="range" min="3" max="22" step="1" value="9"></label>
+            <label>Stretch<input id="ed-stretch" type="range" min="0.4" max="2.2" step="0.1" value="1"></label>
+            <label>Tree / rock<select id="ed-kind"></select></label>
+            <label>Weather<select id="ed-wx"></select></label>
+            <label>Wind<input id="ed-ws" type="range" min="0" max="10" step="0.5" value="3.5"></label>
+            <label>Wind direction<input id="ed-wd" type="range" min="-3.14" max="3.14" step="0.1" value="0.6"></label>
+            <label>Par<select id="ed-par"><option value="0">Auto</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+            <button id="ed-clear" class="btn small" type="button">Clear map</button>
+            <b class="ed-h">My courses</b><ul id="ed-list" class="ed-list"></ul>
+            <b class="ed-h">Share code</b><textarea id="ed-code" rows="3" spellcheck="false"></textarea>
+            <div class="row"><button id="ed-copy" class="btn small" type="button">Copy</button><button id="ed-import" class="btn small" type="button">Import</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="career" class="layer scrim" hidden>
+      <div class="card">
+        <div class="shop-head"><h2>Career</h2><button id="career-close" class="btn small" type="button">Done</button></div>
+        <p id="career-sub" style="margin:0 0 10px;font:600 16px var(--display);color:var(--muted)"></p>
+        <ul class="shop-grid" id="career-grid"></ul>
+      </div>
+    </section>
+
+    <section id="courses" class="layer scrim" hidden>
+      <div class="card">
+        <div class="shop-head"><h2>Practice a hole</h2><button id="courses-close" class="btn small" type="button">Done</button></div>
+        <ul class="shop-grid" id="courses-grid"></ul>
+      </div>
+    </section>
+
+    <section id="ach" class="layer scrim" hidden>
+      <div class="card">
+        <div class="shop-head"><h2>Achievements</h2><button id="ach-close" class="btn small" type="button">Done</button></div>
+        <ul class="shop-grid" id="ach-grid"></ul>
+      </div>
+    </section>
+
+    <section id="pause" class="layer scrim" hidden>
+      <div class="card" style="max-width:420px">
+        <div class="shop-head"><h2>Paused</h2></div>
+        <div class="pause-list">
+          <button id="pause-resume" class="btn big" type="button">Resume</button>
+          <button id="pause-howto" class="btn" type="button">How to play</button>
+          <button id="pause-set" class="btn" type="button">Settings</button>
+          <button id="pause-fs" class="btn" type="button">Toggle fullscreen</button>
+          <button id="pause-quit" class="btn" type="button">Save and quit</button>
+          <button id="pause-end" class="btn ghost" type="button">End this round</button>
+        </div>
+        <p class="padkeys">Controller: left stick aim and loft · right stick bank · triggers power · A throw · X putt · Y hand · bumpers switch disc · Start pause</p>
+      </div>
+    </section>
+
+    <section id="howto" class="layer scrim" hidden>
+      <div class="card howto" style="max-width:640px">
+        <div class="shop-head"><h2>How to play</h2><button id="howto-close" class="btn small" type="button">Done</button></div>
+        <h3>Throwing</h3>
+        <ul><li><b>Drag back</b> from anywhere on the course and let go. The farther you pull, the harder you throw. The dotted line is where the disc should fly.</li>
+        <li><b>Angle</b> bends the flight: hyzer curves left (backhand), anhyzer right. <b>Loft</b> throws higher (more wind, more hang time). <b>Forehand</b> curves the other way.</li>
+        <li><b>Discs</b>: the Pebble is short and straight, drivers go far but turn and fade. Hover or long-press a disc for its card.</li>
+        <li>Inside 16 m, tap <b>PUTT</b>: lock the power, then the aim.</li></ul>
+        <h3>Reading a hole</h3>
+        <ul><li>The <b>💡 line</b> at the bottom says what to try next and why. Tap it for more.</li>
+        <li>Hover (or tap) anything on the course for its card: water, sand, slopes, geysers (when they erupt next), the guardian bird, mandos, wind tunnels.</li>
+        <li>Penalties: water, ravine, lava and out of bounds are +1. A mando missed is +1 from the drop zone. You pick up at par + 5.</li></ul>
+        <h3>Coins, XP and the pro shop</h3>
+        <ul><li><b>Coins</b>: every hole pays (more for birdies), coins float in the air on most holes, stray discs sell, and Career events have prize money. Spend them in the <b>Pro shop</b> on discs, spares and upgrades.</li>
+        <li><b>XP</b> comes from every hole. Levels unlock upgrades, Career events and the Grand Tour, and each new level pays coins. The thin bar under your coins shows the next level.</li>
+        <li>The <b>Caddie</b> upgrade (from level 2) reads the hole for you; at level 3 it sets up the throw (C).</li></ul>
+        <h3>Modes</h3>
+        <ul><li><b>World Tour</b>: nine holes around the world. <b>Grand Tour</b>: twelve, after the World Tour and level 3.</li>
+        <li><b>Career</b>: five tiers of events against rivals who really play each hole. Their throws show as faint ghosts (G turns them off). Finish top three to unlock the next tier.</li>
+        <li><b>Daily</b> and <b>Random</b> courses, <b>Practice a hole</b>, <b>Hot-seat</b> for 2 to 4 people on one device, and the <b>Course editor</b>.</li></ul>
+        <div class="btns"><button id="howto-tut" class="btn" type="button">Play the tutorial</button><button id="howto-tut2" class="btn alt" type="button">Speed golf tutorial</button></div>
+      </div>
+    </section>
+
+    <section id="settings" class="layer scrim" hidden>
+      <div class="card" style="max-width:520px">
+        <div class="shop-head"><h2>Settings</h2><button id="set-close" class="btn small" type="button">Done</button></div>
+        <div class="setrow"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.55"></div>
+        <div class="setrow"><label for="mvol">Music</label><input id="mvol" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+        <div class="setrow"><label for="set-replay">Flight replay</label><button id="set-replay" class="btn small" type="button">On</button></div>
+        <div class="setrow"><label for="set-advice">Advice line (💡)</label><button id="set-advice" class="btn small" type="button">On</button></div>
+        <div class="setrow"><label for="set-ghosts">Rival ghosts in Career (G)</label><button id="set-ghosts" class="btn small" type="button">On</button></div>
+        <div class="setrow"><label for="set-fs">Fullscreen (F)</label><button id="set-fs" class="btn small" type="button">Off</button></div>
+        <div class="setrow"><label for="set-uis">Menu size</label><button id="set-uis" class="btn small" type="button">100%</button></div>
+        <div class="setrow"><label>Controller</label><span id="set-pad" style="font:600 15px var(--display);color:var(--muted)">Not detected</span></div>
+        <div class="setrow"><label for="set-name">Player name</label><input id="set-name" maxlength="14" style="font:600 15px var(--display);padding:3px 6px;width:150px"></div>
+        <div class="setrow"><label>Tutorials</label><span><button id="set-tut1" class="btn small" type="button">Regular</button> <button id="set-tut2" class="btn small" type="button">Speed golf</button></span></div>
+        <div class="setrow"><label for="set-mute">Sound</label><button id="set-mute" class="btn small" type="button">On</button></div>
+        <div class="setrow"><label>Saved progress</label><button id="set-reset" class="btn small ghost" type="button">Reset everything</button></div>
+        <p id="set-note" style="margin:8px 0 0;font:500 15px var(--display);color:var(--muted)"></p>
+      </div>
+    </section>
+
+    <section id="shop" class="layer scrim" hidden>
+      <div class="card">
+        <div class="shop-head"><h2>Pro shop</h2><div class="row"><span style="font:700 22px var(--display)"><span class="coins-n">0</span> coins</span><button id="shop-close" class="btn small" type="button">Done</button></div></div>
+        <ul class="shop-grid" id="shop-grid"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="deck" aria-label="Throw controls">
+    <div class="deck-in">
+      <div class="bag" id="bag" role="group" aria-label="Disc bag"></div>
+      <div class="controls">
+        <div class="ctl"><span class="lab"><span>Angle</span><em id="hyz-note"></em></span>
+          <input id="bank" type="range" min="-1" max="1" step="0.05" value="0" aria-label="Hyzer to anhyzer angle">
+          <div class="ends"><button type="button" data-bank="0.65">Hyzer</button><button type="button" data-bank="0">Flat</button><button type="button" data-bank="-0.65">Anhyzer</button></div></div>
+        <div class="ctl"><span class="lab"><span>Loft</span></span>
+          <input id="loft" type="range" min="0" max="1" step="0.05" value="0.4" aria-label="Launch loft">
+          <div class="ends"><button type="button" data-loft="0.12">Low</button><button type="button" data-loft="0.4">Mid</button><button type="button" data-loft="0.8">High</button></div></div>
+        <div class="ctl"><span class="lab"><span>Throw</span></span>
+          <div class="seg" role="group" aria-label="Throwing hand"><button id="hand-b" type="button" class="on" aria-pressed="true">Backhand</button><button id="hand-f" type="button" aria-pressed="false">Forehand</button></div></div>
+        <div class="fire"><dl class="readout"><dt>Power</dt><dd id="ro-pow">0%</dd><dt>Carry</dt><dd id="ro-est">—</dd></dl><button id="throw" class="btn" type="button">Throw</button></div>
+      </div>
+      <p class="note"><span id="discnote"></span><span class="keys"><kbd>A</kbd><kbd>D</kbd> aim · <kbd>W</kbd><kbd>S</kbd> or wheel: loft · <kbd>Q</kbd><kbd>E</kbd> angle · <kbd>↑</kbd><kbd>↓</kbd> power (all work while pulling back) · <kbd>1</kbd>-<kbd>8</kbd> disc · <kbd>Space</kbd> throw</span></p>
+    </div>
+  </footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/><feComponentTransfer><feFuncA type="discrete" tableValues="0 .9 1 .85 1 1"/></feComponentTransfer></filter></svg>
+
+<script>
+/* the game is in the files above */</script>
+<script src="sim.js"></script>
+<script src="data.js"></script>
+<script src="bots.js"></script>
+<script src="help.js"></script>
+<script src="render.js"></script>
+<script src="game.js"></script>
+<script>
+</script>
+
+</body></html>
