@@ -189,6 +189,20 @@ button.die{cursor:pointer}
 .sheet .ends{display:flex;gap:10px;justify-content:flex-end;margin-top:10px}
 .sheet .btn.ghost{box-shadow:inset 0 0 0 2px rgba(60,40,10,.3)}
 .rules{width:min(620px,100%)}
+/* the map key: a picture and a few words for everything the map draws */
+.keySheet{width:min(720px,100%);padding-top:0}
+.keySheet .keyHead{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -18px;padding:14px 18px 8px;background:var(--paper)}
+.keySheet .keyHead h2{margin:0}
+.keySheet .keyHead p{margin:2px 0 0;font-size:14px}
+.keySheet .x{border:0;border-radius:10px;min-width:44px;min-height:44px;background:rgba(60,40,10,.1);font:800 22px/1 var(--body);color:var(--ink);flex:none}
+.keySheet h3{font:900 20px var(--stencil);letter-spacing:.05em;margin:12px 0 6px;text-transform:uppercase}
+.keyGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+@media (min-width:600px){.keyGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ki{display:flex;gap:10px;align-items:center;background:#fff9e8;border-radius:8px;padding:6px 8px 6px 6px;box-shadow:inset 0 0 0 1px #d8c79c;font-size:14px;line-height:1.25}
+.ki canvas{flex:none;width:64px;height:64px;border-radius:6px}
+.ki b{display:block;font-size:15px}
+.ki em{font-style:normal;color:#8a6a1e}
+.ki span{color:#5a4a26}
 /* dogfight choices sit low so the fight stays in view */
 #overlayRoot .overlay.fight{pointer-events:none;place-items:end center;background:linear-gradient(180deg,transparent 40%,rgba(20,20,10,.5));padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 .fightSheet{pointer-events:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:min(640px,100%)}
@@ -325,6 +339,7 @@ button.die{cursor:pointer}
     <div id="tourSpot" class="hidden" aria-hidden="true"></div>
     <div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div>
     <div id="camBtns" aria-label="Camera">
+      <button id="keyBtn" aria-label="Map key: what everything on the map is" title="Map key">🗝️</button>
       <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
       <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
       <button id="camLeft" class="c3" aria-label="Turn the board left" title="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7H4V3M4.6 7.2A8.5 8.5 0 1 1 3.5 13"/></svg></button>
@@ -350,6 +365,7 @@ button.die{cursor:pointer}
 <script src="art.js"></script>
 <script src="render.js"></script>
 <script src="render3d.js"></script>
+<script src="key.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>

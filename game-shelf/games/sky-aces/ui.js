@@ -229,6 +229,7 @@
   $('#camTilt').onclick = () => R.tilt && R.tilt(); $('#camFit').onclick = () => R.fit && R.fit();
   function turnArrows() { if (!R || !R.faceAngle) return; document.querySelectorAll('#tools .btn.face .ar').forEach(a => { a.style.transform = `rotate(${(R.faceAngle(+a.dataset.face) + Math.PI / 2).toFixed(3)}rad)`; }); }
   $('#menuBtn').onclick = () => menu();
+  $('#keyBtn').onclick = () => mapKey();
   $('#pauseBtn').onclick = () => pause();
 
   const mine = pid => pid != null && (S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME);
@@ -726,8 +727,9 @@
   }
   function menu() {
     const on = S.mode === 'online', live = S.game && S.game.phase === 'play';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button>${live ? '<button id="mTour">Replay the guided tour</button>' : ''}<button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button>${live ? '<button id="mPause">Pause</button>' : ''}<button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">🗝️ Map key<small>What everything on the map is</small></button>${live ? '<button id="mTour">Replay the guided tour</button>' : ''}<button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: ${coachOn() ? 'on' : 'off'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mFast" aria-pressed="${S.fastBots}">Fast bots: ${S.fastBots ? 'on' : 'off'}</button>${live ? '<button id="mPause">Pause</button>' : ''}<button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${on ? 'Leave for good' : 'End this battle'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
+    o.querySelector('#mKey').onclick = () => { closeOverlay(o); mapKey(); };
     const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mCoach').onclick = () => { store.set('sa:coach', !coachOn()); closeOverlay(o); refresh(); toast(coachOn() ? 'Advice line on: the 💡 line suggests a next move, and enemy plans show on the map.' : 'Advice line off.'); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
@@ -766,6 +768,13 @@
       </ul>
       <div class="ends"><button class="btn small" id="rTour">Replay the guided tour</button><span style="flex:1"></span><button class="btn go" data-close>Got it</button></div></div>`);
     const tb = document.getElementById('rTour'); if (tb) tb.onclick = () => { closeOverlay(); if (S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden')) startTour(); else { store.set('sa:tour', ''); toast('The tour starts on the first turn of your next battle.'); } };
+  }
+
+  // the map key: a picture and a few words for each thing the map draws, matching this map (3D or flat) and this side
+  function mapKey() {
+    const st = S.game, v = st ? viewer() : null, o = { flat: !(R && R.rotate), side: st && v != null && st.players[v] ? st.players[v].side : null };
+    const sh = overlay(`<div class="sheet keySheet" role="dialog" aria-modal="true" aria-labelledby="keyT"><div class="keyHead"><div><h2 id="keyT">Map key</h2><p>What everything on the map is.</p></div><button class="x" data-close aria-label="Close the map key">✕</button></div>${window.SAKey.html(o)}<div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    window.SAKey.paint(sh, o);
   }
 
   // ---------- sheets ----------
