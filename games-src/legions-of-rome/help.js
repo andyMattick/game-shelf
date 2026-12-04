@@ -289,7 +289,7 @@
           if ((o.kind === 'take' || o.kind === 'claim') && (!bestTake || o.rank > bestTake.o.rank)) bestTake = { o, L };
         }
       }
-      const lead = L => L.kind === 'caesar' ? 'Caesar' : 'a general';
+      const lead = L => L.kind === 'caesar' ? 'Caesar' : (LR.genName ? 'General ' + LR.genName(v, L) : 'a general');
       if (bestAtk) { const { o, L } = bestAtk, them = LR.presentPids(v, o.to).find(x => x !== pid); add(78 + Math.min(10, o.value), 'attack', `Attack ${P[o.to].name}: ${lead(L)} in ${P[L.loc].name} leads ${count(legionOf(v, L))} against ${nm(v, them)}'s ${troopsOf(v, o.to, them)}`, { prov: L.loc, target: o.to }); }
       if (bestTake) { const { o, L } = bestTake; add(60 + o.value, 'take', `Take ${P[o.to].name} (+${o.value} tribute): ${lead(L)} in ${P[L.loc].name} can march there with ${plural(count(legionOf(v, L)), 'troop')}`, { prov: L.loc, target: o.to }); }
       // troops waiting for a leader at a camp with an idle general

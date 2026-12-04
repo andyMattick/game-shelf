@@ -778,10 +778,10 @@
       if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { const Pt = provPt(h); coins(Pt); label(`+${f.amount} talents`, Pt, '#ffd36b', 1.4); snd('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
       if (f.kind === 'buy') {
         const seen = watch(f.pid);
-        if (seen) (bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] })).items.push({ item: f.item, at: f.at });
+        if (seen) { const bb = bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] }); for (let q = 0; q < (f.n || 1); q++) bb.items.push({ item: f.item, at: f.at }); }
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
-          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
-          if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item]++; sparks(provPt(f.at), 8); }
+          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(provPt(f.at), 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (g && !vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(seaPt(f.at), 12); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; built.push({ p: f.at, t0: t }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); dust([c[0] + 0.1, hAt(c[0], c[1]), c[1]]); }
           snd('build');

@@ -159,11 +159,11 @@
       if (f.kind === 'eliminated') { step(2.2, () => { const h = st.players[f.pid].home; focus(P[h].x, P[h].y); label(`Caesar ${st.players[f.pid].name} is captured!`, P[h].x, P[h].y - 30, '#ffd36b', 2.4, true); hooks.sound && hooks.sound('fanfare'); hooks.eliminated && hooks.eliminated(f); }, null, () => { vis = clone(st); tintDirty = true; }); return; }
       if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { coins(P[h].x, P[h].y); label(`+${f.amount} talents`, P[h].x, P[h].y - 40, '#ffd36b', 1.4); hooks.sound && hooks.sound('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
       if (f.kind === 'buy') {
-        const seen = watch(f.pid); addBought(f.pid, { item: f.item, at: f.at });
+        const seen = watch(f.pid); for (let q = 0; q < (f.n || 1); q++) addBought(f.pid, { item: f.item, at: f.at });
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
           const pl = vis.players[f.pid];
-          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
-          if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item]++; sparks(P[f.at].x, P[f.at].y - 10, 8); }
+          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(P[f.at].x, P[f.at].y - 10, 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (!vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(SEA[f.at].x, SEA[f.at].y); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); dust(x + 10, y); }
           hooks.sound && hooks.sound('build'); void pl;

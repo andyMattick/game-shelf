@@ -28,7 +28,7 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
 // ---- the advice line, staged ----
 { // the first turn: take the free land next door
   const st = G(4, 11), v = V(st), a = H.advice(v, 0, { intents: H.intents(v, 0) });
-  ok(a[0].k === 'take' && /^Take \w+ \(\+\d+ tribute\): a general in Macedonia can march there with 4 troops$/.test(a[0].text) && a[0].prov === st.players[0].home, `first turn: "${a[0].text}"`);
+  ok(a[0].k === 'take' && /^Take \w+ \(\+\d+ tribute\): General Agrippa in Macedonia can march there with 4 troops$/.test(a[0].text) && a[0].prov === st.players[0].home, `first turn: "${a[0].text}"`);
   ok(a[a.length - 1].k === 'end' && /^Done marching\? Then battles, tribute \(\+15\) and buying$/.test(a[a.length - 1].text), `the last line ends the march: "${a[a.length - 1].text}"`);
 }
 { // a good attack: 7 against 2 next door
@@ -36,7 +36,7 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
   clearAround(st, home); put(st, home, 0, { i: 5, c: 1, k: 1 }); for (const l of st.leaders) if (l.pid === 0) { l.loc = home; l.u = { i: 0, c: 0, k: 0 }; }
   st.own[t] = 1; put(st, t, 1, { i: 2 }, 1);
   const a = H.advice(V(st), 0)[0];
-  ok(a.k === 'attack' && a.text === `Attack ${P[t].name}: a general in ${P[home].name} leads 7 against ${st.players[1].name}'s 2` && a.prov === home && a.target === t, `a good attack: "${a.text}"`);
+  ok(a.k === 'attack' && a.text === `Attack ${P[t].name}: General Agrippa in ${P[home].name} leads 7 against ${st.players[1].name}'s 2` && a.prov === home && a.target === t, `a good attack: "${a.text}"`);
   // the choices side by side for that legion
   const L = st.leaders.find(l => l.pid === 0 && l.kind === 'general'), opts = H.marchOptions(V(st), 0, L.id, { i: 5, c: 1, k: 1 });
   ok(opts[0].kind === 'attack' && opts[0].to === t && opts[0].text === `⚔ ${P[t].name}: 7 against ${st.players[1].name}'s 2, good odds` && opts.some(o => o.kind === 'claim' && /unclaimed, \+\d+ tribute/.test(o.text)), `march options: ${opts.slice(0, 3).map(o => o.text).join(' / ')}`);
