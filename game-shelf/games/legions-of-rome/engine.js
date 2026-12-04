@@ -265,7 +265,10 @@
   function check(st, pid, a) {
     if (st.phase !== 'play') return 'The war is over.';
     if (a && a.t === 'answer') { const o = (st.offers || []).find(x => x.from === a.from && x.to === pid); return o ? null : 'There is no offer to answer.'; }
-    if (pid !== st.turn) return 'It is not your turn.';
+    // While the player on turn is buying, everyone else may already muster their camps (Andy, Dec 2026): marching and
+    // battles are over for that turn, so arranging your own troops between your own leaders can't change anything they do.
+    const early = !!(a && a.t === 'muster' && pid !== st.turn && st.step === 'buy' && st.players[pid] && !st.players[pid].out);
+    if (pid !== st.turn && !early) return 'It is not your turn.';
     if (!a || !a.t) return 'No action.';
     if (a.t === 'propose') {
       if (st.step !== 'move' && st.step !== 'buy') return 'Envoys travel when you march or buy.';
@@ -297,7 +300,7 @@
       return null;
     }
     if (a.t === 'muster') {
-      if (step !== 'move') return 'Armies are mustered while you march.';
+      if (step !== 'move' && !early) return 'Armies are mustered while you march (or while someone else is buying).';
       const p = a.at, arm = a.armies || {}; if (!P[p]) return 'Pick a province.';
       const ls = leadersAt(st, p, pid), tot = units(st, p, pid), sum = Z();
       for (const id of Object.keys(arm)) { const L = st.leaders[id]; if (!L || !ls.includes(L)) return 'That leader is not in this camp.'; if (L.moved) return 'That leader already marched this turn.'; const u = arm[id]; if (TY.some(t => (u[t] | 0) < 0)) return 'Bad numbers.'; if (count({ i: u.i | 0, c: u.c | 0, k: u.k | 0 }) > LEGION) return `A leader leads one legion: at most ${LEGION} units.`; }
@@ -312,7 +315,10 @@
       if (step !== 'buy') return 'You buy after collecting tribute.';
       if (!ownsHome(st, pid)) return 'You must hold your home province to buy.';
       const item = a.item; if (!BASE[item]) return 'Unknown item.';
-      if (st.players[pid].gold < price(st, item)) return 'Not enough talents.';
+      const n = a.n == null ? 1 : a.n; // troops can be bought several at a time (Andy, Dec 2026)
+      if (!(Number.isInteger(n) && n >= 1 && n <= 50)) return 'Buy from 1 to 50 at a time.';
+      if (n > 1 && !(item === 'i' || item === 'c' || item === 'k')) return 'Only troops are bought several at a time.';
+      if (st.players[pid].gold < price(st, item) * n) return n > 1 ? `Not enough talents for ${n}.` : 'Not enough talents.';
       if (item === 'galley') { const home = st.players[pid].home; if (!P[home].seas.includes(a.at)) return 'Galleys are launched into a sea next to your home.'; if (galleysAt(st, a.at).some(g => g.pid !== pid)) return 'Enemy galleys hold that sea.'; return null; }
       if (item === 'city') return st.own[a.at] === pid && !st.city[a.at] ? null : 'Build a city in a province you hold that has none.';
       if (item === 'fort') return st.own[a.at] === pid && st.city[a.at] && !st.fort[a.at] ? null : 'Fortify one of your cities.';
@@ -367,7 +373,7 @@
     if (a.t === 'endMove') { startBattles(st); return st; }
     if (a.t === 'fight') { fightRounds(st, a.all ? 999 : 1); return st; }
     if (a.t === 'retreat') { retreat(st, a.to); return st; }
-    if (a.t === 'buy') { buy(st, pid, a.item, a.at); return st; }
+    if (a.t === 'buy') { buy(st, pid, a.item, a.at, a.n == null ? 1 : a.n); return st; }
     if (a.t === 'road') {
       st.roads.push({ a: a.a, b: a.b, pid });
       fx(st, 'road', { pid, a: a.a, b: a.b });
@@ -547,15 +553,16 @@
   }
 
   // ---------- buying ----------
-  function buy(st, pid, item, at) {
-    const me = st.players[pid], cost = price(st, item); me.gold -= cost;
+  function buy(st, pid, item, at, n) {
+    n = n || 1;
+    const me = st.players[pid], cost = price(st, item) * n; me.gold -= cost;
     const home = me.home;
-    if (item === 'i' || item === 'c' || item === 'k') { addUnits(st, home, pid, { i: item === 'i' ? 1 : 0, c: item === 'c' ? 1 : 0, k: item === 'k' ? 1 : 0 }, true); fx(st, 'buy', { pid, item, at: home }); }
+    if (item === 'i' || item === 'c' || item === 'k') { addUnits(st, home, pid, { i: item === 'i' ? n : 0, c: item === 'c' ? n : 0, k: item === 'k' ? n : 0 }, true); fx(st, 'buy', n > 1 ? { pid, item, at: home, n } : { pid, item, at: home }); }
     else if (item === 'galley') { st.galleys.push({ id: st.galleys.length, pid, color: me.color, sea: at, moved: true, alive: true }); fx(st, 'buy', { pid, item, at, sea: true }); }
     else if (item === 'city') { st.city[at] = 1; fx(st, 'buy', { pid, item, at }); }
     else if (item === 'fort') { st.fort[at] = 1; fx(st, 'buy', { pid, item, at }); }
     me.income = income(st, pid);
-    log(st, `${me.name} buys ${item === 'i' ? 'infantry' : item === 'k' ? 'a catapult' : 'a ' + NAME[item]} for ${cost} talents${item === 'city' || item === 'fort' ? ' in ' + P[at].name : ''}.`, pid);
+    log(st, `${me.name} buys ${n > 1 ? n + ' ' + (item === 'i' ? 'infantry' : item === 'k' ? 'catapults' : 'cavalry') : item === 'i' ? 'infantry' : item === 'k' ? 'a catapult' : 'a ' + NAME[item]} for ${cost} talents${item === 'city' || item === 'fort' ? ' in ' + P[at].name : ''}.`, pid);
   }
 
   function endTurn(st) {
@@ -833,6 +840,18 @@
     return { t: 'endTurn' };
   }
 
-  const LR = { VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
+  // Generals have names (Andy, Dec 2026: "name the generals instead of General I, II"). The name comes from the
+  // player's seat and the general's place among that player's six, so it never changes, needs nothing in the saved
+  // state, and no two generals in one game share a name (6 seats x 6 generals = 36 names).
+  const GEN_NAMES = ['Agrippa', 'Scipio', 'Marius', 'Sulla', 'Germanicus', 'Corbulo', 'Vespasian', 'Titus', 'Trajan', 'Agricola', 'Drusus', 'Labienus',
+    'Fabius', 'Camillus', 'Lucullus', 'Sertorius', 'Metellus', 'Flamininus', 'Cincinnatus', 'Aemilius', 'Paullus', 'Regulus', 'Marcellus', 'Nero',
+    'Silanus', 'Varro', 'Aquila', 'Severus', 'Cato', 'Brutus', 'Cassius', 'Belisarius', 'Stilicho', 'Aetius', 'Probus', 'Maximus'];
+  function genName(st, l) {
+    if (!l) return '';
+    if (l.kind === 'caesar') return 'Caesar';
+    const mineG = st.leaders.filter(x => x.pid === l.pid && x.kind === 'general'), k = Math.max(0, mineG.indexOf(l));
+    return GEN_NAMES[(l.pid * 6 + k) % GEN_NAMES.length];
+  }
+  const LR = { genName, GEN_NAMES, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
   if (typeof module !== 'undefined' && module.exports) module.exports = LR; else root.LR = LR;
 })(typeof window !== 'undefined' ? window : globalThis);

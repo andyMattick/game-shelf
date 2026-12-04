@@ -291,6 +291,8 @@
     if (!st.players[st.turn].bot) return st.turn;
     return S.viewer != null ? S.viewer : humans(st)[0].id;
   }
+  // mustering early: while someone else is buying, your camps can already be arranged (engine: check 'muster', "early")
+  const canMusterEarly = () => { const st = S.game, me = S.viewer; return !!(st && st.phase === 'play' && me != null && mine(me) && st.turn !== me && st.step === 'buy' && !st.players[me].out && !S.acting); };
   const canAct = () => { const st = S.game; return st && st.phase === 'play' && mine(st.turn) && !S.acting && R && !R.busy(); };
 
   function scheduleBot() {
@@ -326,7 +328,7 @@
       if (!my) continue;
       if (f.kind === 'tribute' && f.pid === me) S.hold.gold++;
       if (f.kind === 'conquer' && (f.pid === me || f.was === me)) S.hold.income++;
-      if (f.kind === 'buy' && f.pid === me) { const nm2 = { i: 'infantry', c: 'cavalry', k: 'a catapult', galley: 'a galley', city: 'a city in ' + (P[f.at] || {}).name, fort: 'walls for ' + (P[f.at] || {}).name }[f.item]; flow(`−${LR.price(st, f.item)} talents: ${nm2} (treasury ${st.players[me].gold})`, 'spend'); }
+      if (f.kind === 'buy' && f.pid === me) { const nb = f.n || 1, nm2 = { i: (nb > 1 ? nb + ' ' : '') + 'infantry', c: (nb > 1 ? nb + ' ' : '') + 'cavalry', k: nb > 1 ? nb + ' catapults' : 'a catapult', galley: 'a galley', city: 'a city in ' + (P[f.at] || {}).name, fort: 'walls for ' + (P[f.at] || {}).name }[f.item]; flow(`−${LR.price(st, f.item) * nb} talents: ${nm2} (treasury ${st.players[me].gold})`, 'spend'); }
       if (f.kind === 'road' && f.pid === me) flow(`🛣️ Free road: ${P[f.a].name} to ${P[f.b].name}`, 'spend');
     }
     trackAway(fresh, st);
@@ -488,7 +490,8 @@
     if (st.phase === 'over') { hint.innerHTML = st.winner != null ? `<b>${esc(st.players[st.winner].name)}</b> rules Rome.` : 'The war is over.'; const b = el('button', 'btn go', 'Menu'); b.onclick = () => gameOver(); panel.appendChild(row([b])); }
     else if (st.step === 'battle' || (S.bv && R.busy())) battlePanel(st, can);
     else if (!can && S.seq && R.busy()) seqPanel(st, hint, panel);
-    else if (!can) hint.innerHTML = R.busy() ? '' : `${cur.bot ? '' : 'Waiting for '}<b>${esc(cur.name)}</b>${cur.bot ? ' is ' + (st.step === 'buy' ? 'spending the treasury.' : 'marching.') : '.'}`;
+    else if (!can) { hint.innerHTML = R.busy() ? '' : `${cur.bot ? '' : 'Waiting for '}<b>${esc(cur.name)}</b>${cur.bot ? ' is ' + (st.step === 'buy' ? 'spending the treasury.' : 'marching.') : '.'}` + (canMusterEarly() ? ' <b>You can muster now</b>, before your turn: <button class="btn small" id="earlyMuster">⚙️ Muster my camp</button>' : '');
+    { const em = hint.querySelector && hint.querySelector('#earlyMuster'); if (em) em.onclick = () => { const st2 = S.game, me2 = S.viewer; if (!st2 || me2 == null) return; const camps = P.filter(p => LR.leadersAt(st2, p.id, me2).length).map(p => p.id), home = st2.players[me2].home; const p = camps.includes(home) ? home : camps.sort((a, b) => LR.count(LR.units(st2, b, me2)) - LR.count(LR.units(st2, a, me2)))[0]; if (p == null) return toast('No camp with a leader.'); R.focusProv(p); musterSheet(p); }; } }
     else if (st.step === 'move') movePanel(st);
     else if (st.step === 'buy') buyPanel(st);
     if (R.busy() && st.phase === 'play' && !mine(st.turn) && !fastBots() && !panel.querySelector('#seqSkip')) panel.appendChild(row([skipBtn()]));
@@ -538,7 +541,7 @@
       hint.innerHTML = `${L.kind === 'caesar' ? '<b>You, Caesar,</b>' : 'A <b>general</b>'} in ${P[p].name}${LR.count(S.take) ? ` leads <b>${LR.desc(S.take)}</b>` : ' rides alone'}. Tap or drag to where he marches${war ? ' (red means war)' : ''}.${L.kind === 'caesar' ? ' Careful: if your Caesar is captured, you lose.' : ''}`;
       // leaders here
       const ls = LR.leadersAt(st, p, pid); const lr = el('div', 'leaders');
-      ls.forEach((l, i) => { const b = el('button', '', `<img alt="" src="${icon(l.kind, st.players[pid].color, 60)}">${l.kind === 'caesar' ? 'Caesar' : 'General ' + (ls.filter(x => x.kind === 'general').indexOf(l) + 1)}${l.moved ? ' ✓' : ''}`); b.setAttribute('aria-pressed', l.id === S.leader); b.disabled = l.moved; b.onclick = () => { S.leader = l.id; S.take = legionTake(st, l); refresh(); }; lr.appendChild(b); });
+      ls.forEach((l, i) => { const b = el('button', '', `<img alt="" src="${icon(l.kind, st.players[pid].color, 60)}">${l.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, l)}${l.moved ? ' ✓' : ''}`); b.setAttribute('aria-pressed', l.id === S.leader); b.disabled = l.moved; b.onclick = () => { S.leader = l.id; S.take = legionTake(st, l); refresh(); }; lr.appendChild(b); });
       panel.appendChild(lr);
       // his legion, and a way to change it
       const ar = el('div', 'steppers');
@@ -670,6 +673,11 @@
       ${w('🌪️', 'Sandstorm', 'summer, in the desert (Egypt to Mesopotamia)', 'A march <b>stops</b> when it enters, and a march that starts there goes only <b>1</b> province.')}
       <div class="keyNote"><b>Tip:</b> winter is a bad time to attack over the Alps; summer is a bad time to cross the desert.</div>`;
   }
+  // how many of one troop type a tap buys: the chosen ×1/×3/×5 (or Max), cut to what the treasury can pay for
+  function buyCount(st, pid, key) {
+    const each = LR.price(st, key), can = each > 0 ? Math.floor(st.players[pid].gold / each) : 1, want = S.buyQty === 'max' ? can : (S.buyQty || 1);
+    return Math.max(1, Math.min(50, want, can));
+  }
   function buyPanel(st) {
     const pid = st.turn, me = st.players[pid], hint = $('#hint'), panel = $('#panel');
     if (!S.buy) hint.innerHTML = `<b>Spend your treasury</b>: ${me.gold} talents. New legions muster in ${P[me.home].name}.${st.inflation > 1 && !st.opts.noInflation ? ` Prices are ×${st.inflation} (inflation).` : ''}`;
@@ -680,17 +688,23 @@
       // the checklist (help.js) says why a button is blocked; it agrees with LR.check (tests/explain.js)
       const chk = key === 'road' ? Help.roadChecklist(vw(), pid) : Help.buyChecklist(vw(), pid, key), ok = chk.ok;
       const short = !ok ? ({ gold: `needs ${cost} T`, home: 'home lost', site: key === 'city' ? 'no free site' : 'no unwalled city', sea: 'sea blocked', pair: 'needs 2 cities', step: 'not now', turn: 'not now', play: 'war over' })[chk.missing[0]] || 'not now' : UNIT_TAG[key];
-      const b = el('button', ok ? '' : 'off', `<img alt="" src="${icon(kind, me.color, 60)}">${name}<span class="t">${short}</span><span class="p">${cost ? cost + ' T' : 'free'}</span>`);
+      const b = el('button', ok ? '' : 'off', `<img alt="" src="${icon(kind, me.color, 60)}">${name}<span class="t">${short}</span><span class="p">${(key === 'i' || key === 'c' || key === 'k') && ok && buyCount(st, pid, key) > 1 ? buyCount(st, pid, key) + ' for ' + cost * buyCount(st, pid, key) + ' T' : cost ? cost + ' T' : 'free'}</span>`);
       b.dataset.item = key; b.setAttribute('aria-pressed', S.buy === key); if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
         if (!ok) { Snd.bad(); return whyToast(`${name}`, chk); }
         Snd.click();
-        if (key === 'i' || key === 'c' || key === 'k') return commit(pid, { t: 'buy', item: key });
+        if (key === 'i' || key === 'c' || key === 'k') { const n = buyCount(st, pid, key); return commit(pid, n > 1 ? { t: 'buy', item: key, n } : { t: 'buy', item: key }); }
         if (key === 'galley') { const zs = P[me.home].seas.filter(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z })); if (zs.length === 1) return commit(pid, { t: 'buy', item: 'galley', at: zs[0] }); }
         S.buy = S.buy === key ? null : key; S.roadFrom = null; refresh();
       };
       shop.appendChild(b);
     };
+    { // how many troops one tap buys (Andy, Dec 2026: "we need to be able to buy more than 1 at a time"); Max = all you can afford
+      const qr = el('div', 'buyQty', '<span>Buy</span>');
+      for (const q of [1, 3, 5, 'max']) { const b = el('button', '', q === 'max' ? 'Max' : '×' + q); b.setAttribute('aria-pressed', String((S.buyQty || 1) === q)); b.onclick = () => { Snd.click(); S.buyQty = q; refresh(); }; qr.appendChild(b); }
+      const tip = el('span', 'buyQtyNote', (S.buyQty || 1) === 1 ? 'at a time' : (S.buyQty === 'max' ? 'as many as you can afford' : 'at a time (fewer if short of talents)')); qr.appendChild(tip);
+      shop.appendChild(qr);
+    }
     item('i', 'Infantry', 'i'); item('c', 'Cavalry', 'c'); item('k', 'Catapult', 'k'); item('galley', 'Galley', 'galleyIcon');
     item('city', 'City', 'city'); item('fort', 'Walls', 'fort'); item('road', 'Road', 'roadIcon');
     panel.appendChild(shop);
@@ -705,6 +719,7 @@
     const st = S.game; if (!st || !h) return;
     if (h.kind === 'sign' && h.pid != null && h.pid === S.viewer && mine(h.pid)) return musterSheet(h.id);
     if (h.kind === 'sign') h = Object.assign({}, h, { kind: 'prov' });
+    if (!canAct() && h.kind === 'prov' && canMusterEarly() && LR.leadersAt(st, h.id, S.viewer).length) return musterSheet(h.id);
     if (!canAct()) return describe(h);
     const pid = st.turn;
     if (st.step === 'move') {
@@ -765,12 +780,12 @@
   // ---------- the muster: who marches with whom ----------
   function musterSheet(p) {
     const st = S.game, pid = S.viewer; if (!st || pid == null || !mine(pid)) return;
-    const edit = canAct() && st.turn === pid && st.step === 'move';
+    const early = canMusterEarly() && pid === S.viewer, edit = (canAct() && st.turn === pid && st.step === 'move') || early;
     const ls = LR.leadersAt(st, p, pid).sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || a.id - b.id);
     const tot = LR.units(st, p, pid), fr = LR.fresh(st, p, pid), col = st.players[pid].color;
     const d = {}; ls.forEach(l => (d[l.id] = { i: (l.u || {}).i | 0, c: (l.u || {}).c | 0, k: (l.u || {}).k | 0 }));
     const TYP = [['i', 'Infantry'], ['c', 'Cavalry'], ['k', 'Catapults']].filter(([k]) => tot[k] || ls.some(l => d[l.id][k]));
-    const gname = l => l.kind === 'caesar' ? 'Caesar' : 'General ' + (ls.filter(x => x.kind === 'general').indexOf(l) + 1);
+    const gname = l => l.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, l);
     const freeOf = () => { const f = { i: tot.i, c: tot.c, k: tot.k }; ls.forEach(l => ['i', 'c', 'k'].forEach(k => (f[k] -= d[l.id][k]))); return f; };
     const readyOf = k => ls.filter(l => !l.moved).reduce((s, l) => s + d[l.id][k], 0);
     const o = overlay(`<div class="sheet muster"><h2>🪧 Camp at ${esc(P[p].name)}</h2><div id="mbody"></div><div class="ends" id="mends"></div></div>`);
@@ -784,7 +799,7 @@
         const u = d[l.id], n = LR.count(u), lock = !edit || l.moved;
         h += `<div class="mleader${l.moved ? ' done' : ''}"><div class="mhead"><img alt="" src="${icon(l.kind, col, 44)}">${gname(l)}${l.moved ? ' <small>✓ marched</small>' : ''}<span class="grow"></span><b class="${n >= LR.LEGION ? 'full' : ''}">${n}/${LR.LEGION}</b>${LR.regiment(u) ? ' <span class="bonusTag">⚔️ +1</span>' : ''}</div><div class="msteps">`;
         for (const [k, nm] of TYP) h += `<div class="ms"><img alt="${nm}" title="${nm}" src="${icon(k, col, 44)}"><button data-l="${l.id}" data-k="${k}" data-d="-1" aria-label="Fewer ${nm}" ${lock || !u[k] ? 'disabled' : ''}>−</button><b>${u[k]}</b><button data-l="${l.id}" data-k="${k}" data-d="1" aria-label="More ${nm}" ${lock || !f[k] || n >= LR.LEGION ? 'disabled' : ''}>+</button></div>`;
-        h += `</div>${edit && !l.moved ? `<div class="mact"><button class="btn small" data-fill="${l.id}">Fill up</button><button class="btn small go" data-march="${l.id}">March ▸</button></div>` : ''}</div>`;
+        h += `</div>${edit && !l.moved ? `<div class="mact"><button class="btn small" data-fill="${l.id}">Fill up</button>${early ? '' : `<button class="btn small go" data-march="${l.id}">March ▸</button>`}</div>` : ''}</div>`;
       }
       body.innerHTML = h;
     }
@@ -865,7 +880,7 @@
       html += `<div class="army" style="--c:${COLOR(st.players[q].color)}"><div class="who">${nm(q)}${q === me && mine(q) ? ' ★' : ''}</div>`;
       html += `<div class="units">${['i', 'c', 'k'].filter(k => u[k]).map(k => `<span><img alt="" src="${icon(k, st.players[q].color, 44)}">${u[k]} ${({ i: 'infantry', c: 'cavalry', k: u[k] > 1 ? 'catapults' : 'catapult' })[k]}</span>`).join('') || '<span>no troops</span>'}</div>`;
       html += `<div class="mut">Led by ${lead}${moved ? ` (${moved} already moved)` : ''}.${n ? ` ${legions ? `${legions} legion${legions > 1 ? 's' : ''} of up to ${LR.LEGION}` : 'No leader: these troops can\'t march'}${spare ? `; ${spare} more need another leader to march` : ''}.` : ''}</div>`;
-      if (q === me && mine(q) && ls.length) { const pl = LR.pool(st, h.id, q); html += `<div class="legions">${ls.map(l => `<div><img alt="" src="${icon(l.kind, st.players[q].color, 36)}">${l.kind === 'caesar' ? 'Caesar' : 'General'}: ${LR.count(l.u || {}) ? LR.desc(l.u) : 'no troops'}${l.moved && q === st.turn ? ' ✓' : ''}</div>`).join('')}${LR.count(pl) ? `<div>🪧 Unattached: ${LR.desc(pl)}</div>` : ''}</div>`; }
+      if (q === me && mine(q) && ls.length) { const pl = LR.pool(st, h.id, q); html += `<div class="legions">${ls.map(l => `<div><img alt="" src="${icon(l.kind, st.players[q].color, 36)}">${l.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, l)}: ${LR.count(l.u || {}) ? LR.desc(l.u) : 'no troops'}${l.moved && q === st.turn ? ' ✓' : ''}</div>`).join('')}${LR.count(pl) ? `<div>🪧 Unattached: ${LR.desc(pl)}</div>` : ''}</div>`; }
       if (n && LR.unled(st, h.id, q)) html += '<div class="warn">⚠️ No leader here: they fight at −1</div>';
       if (LR.regiment(u)) html += '<div class="bonus">⚔️ Regiment bonus +1: infantry, cavalry and catapults together</div>';
       if (u.k) html += `<div class="bonus">🪨 Catapults +${u.k}</div>`;
@@ -951,7 +966,7 @@
   const ITEM = { i: ['infantry', 'infantry'], c: ['cavalry', 'cavalry'], k: ['catapult', 'catapults'], galley: ['galley', 'galleys'], city: ['city', 'cities'], fort: ['set of walls', 'sets of walls'], road: ['road', 'roads'] };
   function boughtText(items) { const n = {}; items.forEach(x => (n[x.item] = (n[x.item] || 0) + 1)); return Object.keys(ITEM).filter(k => n[k]).map(k => `${n[k]} ${ITEM[k][n[k] > 1 ? 1 : 0]}`).join(', '); }
   const placeName = (kind, id) => kind === 'sail' ? SEA[id].name : P[id].name;
-  function legionText(info) { const st = S.game, L = info.leader != null && st.leaders[info.leader]; const u = info.u ? LR.desc(info.u) : ''; return (L ? (L.kind === 'caesar' ? 'Caesar' : 'a general') : 'a legion') + (u && u !== 'alone' ? ` with ${u}` : ''); }
+  function legionText(info) { const st = S.game, L = info.leader != null && st.leaders[info.leader]; const u = info.u ? LR.desc(info.u) : ''; return (L ? (L.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, L)) : 'a legion') + (u && u !== 'alone' ? ` with ${u}` : ''); }
   function showSeq(info) {
     S.seq = info; (window.__lrSeqLog = window.__lrSeqLog || []).push(info ? { stage: info.stage, pid: info.pid, kind: info.kind, from: info.from, to: info.to, at: Math.round(performance.now()) } : null);
     if (info && info.stage === 'buy') (S.seqBuys = S.seqBuys && S.seqBuys.pid === info.pid ? S.seqBuys : { pid: info.pid, items: [] }).items.push({ item: info.item });
