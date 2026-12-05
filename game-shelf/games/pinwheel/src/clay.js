@@ -399,13 +399,26 @@
 
   // ---- a timeline for one roll "slice" of a lane (sub = 0..1). Schedule (in sub): release .06, ball arrives .40,
   // scatter .40-.62, sweep .64-.76, ball pops from the return .78, respot .80-.86, next bowler walks up .86-1.
-  function sliceTimeline(sub, first, hasNext) {
-    const o = { ballP: null, vt: (sub - 0.40) * 5, ph: null };
+  // Between throws the bowler walks to the ball return, waits for the ball if it is not back yet, picks it up and walks
+  // back (Andy, Dec 2026: "make them pick up the ball instead of constantly bowling"). fast: the lane's ball comes back on
+  // its own (a Ball Return or a Ball Runner covers it), so it is at the hood early; otherwise the bowler stands waiting.
+  function pickupTimes(fast) { const arrive = fast ? 0.52 : 0.72; const pick = Math.max(0.58, arrive); return { arrive, pick, back: pick + 0.05 }; }
+  // handoff: the next throw is someone else's (a shared lane game): this bowler fetches the ball and steps aside with it
+  function sliceTimeline(sub, first, hasNext, fast, handoff) {
+    const o = { ballP: null, vt: (sub - 0.40) * 5, ph: null, walk: 0, hoodBall: false, carry: false };
+    if (hasNext) {
+      const P = pickupTimes(fast !== false);
+      if (sub >= 0.46 && sub < P.pick) o.walk = Math.min(1, (sub - 0.46) / 0.1);                       // over to the ball return
+      else if (sub >= P.pick && sub < P.back) { o.walk = 1; o.carry = true; }                           // picks it up
+      else if (handoff && sub >= P.back) { o.walk = 1; o.carry = true; }                               // waits by the return; the next bowler is up
+      else if (sub >= P.back && sub < 0.86) { o.walk = Math.max(0, 1 - (sub - P.back) / Math.max(0.04, 0.84 - P.back)); o.carry = true; } // back to the line
+      o.hoodBall = sub >= P.arrive && sub < P.pick;
+    }
     if (sub >= 0.06) o.ballP = clamp01((sub - 0.06) / 0.34);
     if (first && sub < 0.06) o.ph = 0.4 + sub / 0.06 * 0.25;
     else if (!first && sub < 0.06) o.ph = 0.5 + sub / 0.06 * 0.15;
     else if (sub < 0.18) o.ph = 0.65 + (sub - 0.06) / 0.12 * 0.35;
-    else if (hasNext && sub >= 0.86) o.ph = (sub - 0.86) / 0.14 * 0.5;
+    else if (hasNext && !handoff && sub >= 0.86) o.ph = (sub - 0.86) / 0.14 * 0.5;
     return o;
   }
 
@@ -454,8 +467,8 @@
       if (g.shout) shout(c, cel === 'strike' ? 'STRIKE!' : 'SPARE!', g.px, uy(40), ct, g.shoutSize || 12 * g.sz, cel === 'strike' ? '#ffd23f' : '#7bd88f');
     }
     // ---- ball waiting at the return hood
-    if (g.hood && vt >= 1.9 && (g.ph === null || g.ph === undefined)) {
-      const pop = vt - 1.9, hop = Math.max(0, 0.3 - pop) * g.br * 6 * Math.abs(Math.sin(pop * 18));
+    if (g.hood && (g.hoodBall !== undefined ? g.hoodBall : vt >= 1.9 && (g.ph === null || g.ph === undefined))) {
+      const pop = g.hoodT !== undefined ? g.hoodT : vt - 1.9, hop = Math.max(0, 0.3 - pop) * g.br * 6 * Math.abs(Math.sin(pop * 18));
       ball(c, g.hood.x, g.hood.y - g.br * 1.3 - hop, g.br * 0.9, g.ballCol, now, seed, 0);
     }
     // ---- the bowler
@@ -463,8 +476,10 @@
     if (bw) {
       let mood = null, mt = 0;
       if (!bw.noMood && (g.ph === null || g.ph === undefined) && vt >= 0.45 && vt < 2.3 && cel) { mood = (cel === 'strike' || cel === 'spare') ? 'cheer' : cel === 'gutter' ? 'sad' : null; mt = vt - 0.45; }
-      const ph = g.ph === undefined ? null : g.ph;
-      bowler(c, bw.x, bw.y, Object.assign({}, bw, { ph, mood, mt, now, seed: bw.seed || seed, ball: (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null) ? g.ballCol : null }));
+      const ph = g.ph === undefined ? null : g.ph, wk = g.walk || 0;
+      // walking to the ball return and back: slide toward the hood with a little bob
+      const bx = bw.x + (g.hood ? (g.hood.x - 9 - bw.x) * wk : 0), by = bw.y + (g.hood ? (g.hood.y + 4 - bw.y) * wk * 0.6 : 0) - (wk > 0 && wk < 1 ? Math.abs(Math.sin(now * 14)) * 1.2 : 0);
+      bowler(c, bx, by, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null) ? g.ballCol : null }));
     }
   }
 
@@ -670,6 +685,10 @@
     for (let i = 0; i < 3; i++) { const fl = 1 + (Math.floor(t * 8 + i) % 2) * 0.5; c.fillStyle = '#ffb703'; ell(c, 60 + i * 3.4, 10, 1.4, 2.2 * fl); c.fill(); }
     if (st.n > 0) { sparkle(c, 30 + Math.sin(t * 3) * 20, 40, 5, t * 4, '#fff6b0'); sparkle(c, 98 + Math.sin(t * 2) * 10, 30, 4, t * 5, '#ffd0f0'); }
   };
+  // Lane Table (2x1): a round clay table with four stools, where bowlers wait their turn (and Servers bring orders)
+  ST.lanetable = (c, w, h) => { for (const [x, y] of [[9, 6], [w - 9, 6], [9, h - 6], [w - 9, h - 6]]) { blob(c, x - 5, y - 4, 10, 8, 4, '#5a3412', { prints: false }); bean(c, x - 4, y - 3, 8, 4, '#c26a3a', 2); }
+    blob(c, w / 2 - 18, h / 2 - 9, 36, 18, 8, '#8d5a3b'); bean(c, w / 2 - 15, h / 2 - 7, 30, 10, '#b07a4f', 5); dot(c, w / 2 - 6, h / 2 - 2, 2.6, '#ffd23f'); dot(c, w / 2 + 6, h / 2 - 1, 2.2, '#ff6b6b'); };
+  DY.lanetable = (c, w, h, now, st) => { if (st && st.n) { const t = tq(now); for (let i = 0; i < Math.min(4, st.n); i++) sparkle(c, w / 2 - 12 + i * 8, h / 2 - 8 + Math.sin(t * 3 + i) * 2, 2.5, t * 4 + i, '#fff6b0'); } };
   ST.bench = (c, w, h) => { blob(c, 4, 4, 24, 8, 3.5, '#7a4a1e', { prints: false }); blob(c, 4, 13, 24, 9, 4, '#a35f2b'); bean(c, 6, 21, 4, 7, '#5a3412', 1.8); bean(c, 22, 21, 4, 7, '#5a3412', 1.8); };
   ST.bin = (c, w, h) => { blob(c, 9, 8, 14, 21, 5, '#6b7280'); c.fillStyle = 'rgba(255,255,255,.2)'; for (let i = 0; i < 3; i++) rr(c, 12 + i * 4, 12, 1.6, 14, 0.8), c.fill(); blob(c, 7, 4, 18, 7, 3.5, '#9aa1ad', { prints: false }); dot(c, 16, 7, 2, '#555'); };
   ST.plant = (c, w, h) => { blob(c, 9, 19, 14, 10, 4, '#c26a3a'); bean(c, 8, 18, 16, 4, '#d98150', 2); };
@@ -700,7 +719,7 @@
   // =====================================================================================
   // STAFF, CRITTERS, LITTER, FLOOR + WALLS, BADGES
   // =====================================================================================
-  const STAFF_COL = { handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839' };
+  const STAFF_COL = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839' };
   // o: { now, id, working, moving, skin }.  (x,y) = feet.
   function staff(c, x, y, type, o) {
     const now = o.now || 0, id = o.id || 1, t = tq(now), col = STAFF_COL[type] || '#888', skin = o.skin || '#f0b192', work = !!o.working;

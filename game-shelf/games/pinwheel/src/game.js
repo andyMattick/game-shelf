@@ -41,7 +41,9 @@
     clampCam();
   }
   const $ = (id) => document.getElementById(id);
-  const canvas = $('view'), ctx = canvas.getContext('2d');
+  const canvas = $('view'), ctx0 = canvas.getContext('2d'); let ctx = ctx0;
+  // draw with another 2D context for a moment (the 3D view paints each piece's clay art into its own texture)
+  function withCtx(c, fn) { const keep = ctx; ctx = c; try { return fn(); } finally { ctx = keep; } }
 
   // ------------------------------------------------------------------ app state
   let sim = null;              // current game
@@ -148,6 +150,7 @@
       <div class="row"><label for="s-th">Show guest thoughts</label><input id="s-th" type="checkbox" ${settings.thoughts ? 'checked' : ''}></div>
       <div class="row"><label for="s-cbub" title="Thought bubbles become a single emoji instead of a sentence">Compact thought bubbles (icons only)</label><input id="s-cbub" type="checkbox" ${settings.compactBubbles ? 'checked' : ''}></div>
       <div class="row"><label for="s-conf" title="Buttons that spend or sell (repair, buy, hire, fire, sell, land) need a second tap within 3 seconds">Tap twice to spend money</label><input id="s-conf" type="checkbox" ${settings.confirmSpend !== false ? 'checked' : ''}></div>
+      <div class="row"><label for="s-3d" title="The same game drawn in 3D (Babylon.js). Needs a newer phone or computer; you can switch back any time.">3D view (try it)</label><input id="s-3d" type="checkbox" ${settings.view3d ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv" title="Coach Spare suggests the single most useful next step, with a button to do it">Show Coach Spare tips</label><input id="s-adv" type="checkbox" ${settings.advisor !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv2" title="Show every Data tab and every goal from the start, instead of revealing them as they become relevant">Advanced view (show every screen from the start)</label><input id="s-adv2" type="checkbox" ${settings.advancedView ? 'checked' : ''}></div>
       <div class="row"><label for="s-edge">Scroll the view when the mouse touches the screen edge</label><input id="s-edge" type="checkbox" data-ui-setting="edgePan" data-kind="bool"></div>
@@ -168,6 +171,7 @@
       c.querySelector('#s-th').onchange = (e) => { settings.thoughts = e.target.checked; Platform.saveSettings(settings); };
       c.querySelector('#s-cbub').onchange = (e) => { settings.compactBubbles = e.target.checked; Platform.saveSettings(settings); };
       { const cf = c.querySelector('#s-conf'); if (cf) cf.onchange = (e) => { settings.confirmSpend = e.target.checked; Platform.saveSettings(settings); }; }
+      { const v3 = c.querySelector('#s-3d'); if (v3) v3.onchange = (e) => setView3d(e.target.checked); }
       c.querySelector('#s-adv').onchange = (e) => { settings.advisor = e.target.checked; Platform.saveSettings(settings); advSig = ''; if (sim && curTri) renderAdvisor(); };
       c.querySelector('#s-adv2').onchange = (e) => { settings.advancedView = e.target.checked; Platform.saveSettings(settings); goalSig = ''; advSig = ''; if (sim) { refreshAlerts(true); refreshGoals(); } };
       c.querySelector('#s-fs').onchange = (e) => { settings.fullscreen = e.target.checked; Platform.setFullscreen(settings.fullscreen); Platform.saveSettings(settings); };
@@ -284,7 +288,7 @@
   function scoreboardModal() {
     const sc = sim.scores || { best: [], recent: [] };
     const lanes = sim.objects.filter(o => o.type === 'lane');
-    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? `<div class="row"><span>Now bowling</span><b>${o.anim.name}</b></div>${scoreboardHTML(o.anim.rolls.slice(0, o.anim.idx || 0))}` : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
+    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? `<div class="row"><span>Now bowling</span><b>${o.anim.name}</b></div>${o.anim.players && o.anim.players.length > 1 ? `<div class="row"><span>Up next</span><b>${o.anim.players.filter(p => p.guest !== o.anim.guest).map(p => p.name).join(', ')}</b></div>` : ''}${scoreboardHTML(o.anim.rolls.slice(0, o.anim.idx || 0))}` : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
     openModal(`<h2>Scoreboard</h2><h4>Top 10 this week</h4>` + (Sim.weekTop(sim).length ? Sim.weekTop(sim).map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No rounds yet this week.</p>') + `<h4>Hall of Fame</h4>` + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
       (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : '') +
       '<h4>Lanes right now</h4><div style="max-height:260px;overflow:auto">' + (live || '<p class="muted">No lanes.</p>') + '</div><button id="m-ok" class="big">Close</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
@@ -1179,7 +1183,8 @@ body.bigtext #advisor{zoom:1.18}`;
   // ------------------------------------------------------------------ input
   function setMouse(ev) {
     const r = canvas.getBoundingClientRect();
-    const px = (ev.clientX - r.left) / r.width * canvas.width / cam.z + cam.x, py = (ev.clientY - r.top) / r.height * canvas.height / cam.z + cam.y;
+    let px = (ev.clientX - r.left) / r.width * canvas.width / cam.z + cam.x, py = (ev.clientY - r.top) / r.height * canvas.height / cam.z + cam.y;
+    if (v3on()) { const q = View3D.pick(ev.clientX, ev.clientY); if (q) { px = q.px; py = q.py; } else { px = py = -9999; } }
     mouse.px = px; mouse.py = py; mouse.inside = px >= 0 && py >= 0 && px < W * T && py < H * T;
     const tx = Math.floor(px / T), ty = Math.floor(py / T);
     if (tx !== mouse.tx || ty !== mouse.ty) { mouse.tx = tx; mouse.ty = ty; updateGhost(); }
@@ -1271,6 +1276,7 @@ body.bigtext #advisor{zoom:1.18}`;
   });
   window.addEventListener('mouseup', () => { if (pan && pan.moved) pan.justPanned = true; setTimeout(() => { pan = null; }, 0); });
   $('z-in').onclick = () => { zoomAt(1.25); sfx('ui'); }; $('z-out').onclick = () => { zoomAt(1 / 1.25); sfx('ui'); }; $('z-fit').onclick = () => { fitView(); sfx('ui'); };
+  if ($('z-3d')) $('z-3d').onclick = () => { sfx('ui'); setView3d(!settings.view3d); };
   canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
   canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (pan && (pan.moved || pan.justPanned)) return; if (moving) { moving = null; } else if (tool) { tool = null; refreshItems(); } });
   canvas.addEventListener('mousedown', (e) => {
@@ -1382,10 +1388,10 @@ body.bigtext #advisor{zoom:1.18}`;
     // the whole throw: bowler walks up, swings, ball curves down the lane, pins scatter, sweep bar, respot, ball return
     const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 36, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
     if (o.anim) {
-      const a = o.anim, n = a.rolls.length, idx = a.idx || 0, tl = Clay.sliceTimeline(a.sub || 0, idx === 0, idx + 1 < n);
+      const a = o.anim, n = a.rolls.length, idx = a.idx || 0, tl = Clay.sliceTimeline(a.sub || 0, idx === 0, a.seq ? !!a.next : idx + 1 < n, a.fast !== false, !!(a.seq && a.next && a.players[a.next[0]].guest !== a.guest));
       const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), knocked = a.rolls[idx], gst = curS && curS.guests.find(q => q.id === a.guest);
       g.key = o.id + ':' + a.guest + ':' + idx; g.before = before; g.after = Math.max(0, before - knocked); g.respotTo = idx + 1 < n ? Bowling.pinsStanding(a.rolls.slice(0, idx + 1)) : 10;
-      g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph; g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
+      g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph; g.walk = tl.walk; g.carry = tl.carry; g.hoodBall = tl.hoodBall; g.hoodT = ((a.sub || 0) - (a.fast !== false ? 0.52 : 0.72)) * 5; g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
       const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
       g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid };
     }
@@ -1421,15 +1427,13 @@ body.bigtext #advisor{zoom:1.18}`;
   let curS = null;
   function skin(id) { return ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'][Math.floor(hash(id) * 5)]; }
   function drawGuest(g, now) {
-    if (g.state === 'using' && curS) { const ro = curS.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4) + Math.sin(now * 5 + g.id) * 0.05; } }
+    if (g.state === 'using' && curS) { const ro = curS.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4) + Math.sin(now * 5 + g.id) * 0.05; } else seatAtTable(curS, g); }
     else g._px = undefined;
     if (g.state === 'using' && curS) { // a guest bowling on a lane is shown as the clay bowler on the approach instead (drawLane)
       const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && q.anim.guest === g.id);
       if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lo.x * T + lo.w * T / 2, lo.y * T + lo.h * T - 24, 14, 0, 7); ctx.stroke(); } return; }
     }
-    const inRoom = g._px !== undefined;
-    const off = g.state === 'walk' || g.state === 'leaving' ? 0 : (hash(g.id) - 0.5) * 12;
-    const x = inRoom ? g._px * T : g.x * T + off, y = inRoom ? g._py * T : g.y * T + (g.state === 'walk' || g.state === 'leaving' ? 0 : (hash(g.id + 99) - 0.5) * 8);
+    const { x, y } = guestXY(g);
     const bob = (g.state === 'walk' || g.state === 'leaving') ? Math.sin(now * 12 + g.id) * 1.5 : 0;
     const sz = g.kind === 'kid' ? 0.8 : 1, jx = Clay.jit(g.id, now, 0.5), jy = Clay.jit(g.id + 3, now, 0.5);
     ctx.fillStyle = 'rgba(25,8,35,.28)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 8, 7 * sz, 3, 0, 0, 7); ctx.fill();
@@ -1443,6 +1447,18 @@ body.bigtext #advisor{zoom:1.18}`;
     { const P = pal(), hi = g.mood > 60, mid = g.mood > 35; ctx.fillStyle = hi ? P.good : mid ? P.warn : P.bad; const bw = settings.colorblind ? (hi ? 8 : mid ? 5 : 2) : 6; ctx.fillRect(x - bw / 2, y - 14 + bob, bw, 2); }
     if (g.regular) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); label('\u2605', x, y - 18 + bob, '#ffd23f', 11); }
     if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 11, 0, 7); ctx.stroke(); }
+  }
+  // bowlers waiting their turn sit on the stools of the lane's table (Lane Table), if it has one
+  const STOOLS = [[0.28, 0.2], [1.72, 0.2], [0.28, 0.82], [1.72, 0.82]];
+  function seatAtTable(s, g) {
+    g._px = undefined;
+    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players || a.table == null || a.guest === g.id) return;
+    const t = s.objects.find(q => q.id === a.table); if (!t) return; const k = a.players.findIndex(p => p.guest === g.id); if (k < 0) return;
+    g._px = t.x + STOOLS[k][0]; g._py = t.y + STOOLS[k][1];
+  }
+  function guestXY(g) { // where a guest stands, in world pixels (a party guest wanders their room; idle guests spread out a little)
+    const inRoom = g._px !== undefined, still = !(g.state === 'walk' || g.state === 'leaving');
+    return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0) };
   }
   let bubbleOK = new Set();
   function drawThought(g) {
@@ -1480,6 +1496,7 @@ body.bigtext #advisor{zoom:1.18}`;
     ctx.restore();
   }
   function render(s, now, dt, withUI) {
+    if (withUI && v3on()) return render3d(s, now, dt);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const vc = withUI ? cam : fitCam; ctx.save(); ctx.scale(vc.z, vc.z); ctx.translate(-vc.x, -vc.y);
     curS = s; drawFloor(s, now); drawLeaderboard(s);
@@ -1533,6 +1550,93 @@ body.bigtext #advisor{zoom:1.18}`;
     ctx.restore();
   }
 
+  // ------------------------------------------------------------------ 3D view (src/view3d.js, Babylon.js), Settings > "3D view"
+  // The rules, input and panels are the same; only the floor is drawn by Babylon. The 2D canvas stays on top, clear, and
+  // draws what floats over the floor (the ghost, badges, bubbles, floaters) at the spots View3D.project gives it.
+  const STAFF_COL3 = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839' };
+  let v3state = 'off'; // 'off' | 'loading' | 'on' | 'failed'
+  function v3on() { return v3state === 'on' && mode === 'play' && typeof View3D !== 'undefined' && View3D.ready; }
+  function v3apply() {
+    const want = !!settings.view3d;
+    if (!want) { v3state = 'off'; if (typeof View3D !== 'undefined') View3D.show(false); canvas.classList.remove('over3d'); refreshV3Btn(); return; }
+    if (v3state === 'on' || v3state === 'loading') { refreshV3Btn(); return; }
+    if (typeof View3D === 'undefined') { v3state = 'failed'; toast('The 3D view is not in this copy of the game.'); return; }
+    v3state = 'loading'; refreshV3Btn(); toast('Loading the 3D view…');
+    View3D.load('src/babylon.js').then(ok => {
+      if (!settings.view3d) { v3state = 'off'; return; }
+      if (!ok || !View3D.init($('stage'), { T, W, H, lowPower: !canHover })) { v3state = 'failed'; settings.view3d = false; Platform.saveSettings(settings); toast(View3D.failed || 'The 3D view could not start here. Back to 2D.'); refreshV3Btn(); return; }
+      v3state = 'on'; View3D.show(true); canvas.classList.add('over3d'); refreshV3Btn();
+    });
+  }
+  function refreshV3Btn() { const b = $('z-3d'); if (!b || !b.setAttribute) return; b.setAttribute('aria-pressed', String(!!settings.view3d)); b.textContent = v3state === 'loading' ? '…' : '3D'; b.title = settings.view3d ? 'Back to the 2D view' : 'Try the 3D view'; }
+  function setView3d(on) { settings.view3d = !!on; Platform.saveSettings(settings); v3apply(); }
+  function piece3d(c, o, now) {
+    withCtx(c, () => {
+      if (o.type === 'lane') drawLane(o, now); else if (o.type === 'bumper') drawBumper(o, now); else if (o.type === 'laser') drawLaser(o, now); else drawSmall(o, now);
+      const d = DEFS[o.type], x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
+      if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
+      if (o.broken) Clay.broken(ctx, x, y, w, h, now);
+    });
+  }
+  function render3d(s, now, dt) {
+    curS = s;
+    const plot = Sim.PLOTS[s.plot], R = lbRect(s), top = Sim.weekTop(s), bowlers = new Set();
+    for (const o of s.objects) if (o.type === 'lane' && o.anim) bowlers.add(o.anim.guest);
+    for (const g of s.guests) { if (g.state === 'using') { const ro = s.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4); continue; } seatAtTable(s, g); continue; } g._px = undefined; }
+    View3D.sync(s, {
+      now, cam2d: cam, view: { w: canvas.width, h: canvas.height }, defs: DEFS, bowlers, skinOf: skin, staffCol: t => STAFF_COL3[t] || '#888',
+      guestPos: guestXY, drawPiece: piece3d, drawFloor: c => withCtx(c, () => drawFloor(s, now)), floorKey: s.plot,
+      board: { cx: (plot.x0 + plot.x1) / 2, w: R.w, h: R.h }, boardKey: Math.floor((s.day - 1) / 7) + '|' + top.map(r => r.name + r.total).join(','),
+      drawBoard: (c, bw, bh) => withCtx(c, () => { c.setTransform(bw / R.w, 0, 0, bh / R.h, -R.x * bw / R.w, -R.y * bh / R.h); drawLeaderboard(s); }),
+    });
+    // ---- what floats over the floor, in screen space
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cw = canvas.width, ch = canvas.height, at = (px, py, lift) => View3D.project(px, py, lift || 0, cw, ch);
+    const k = View3D.scaleAt((plot.x0 + plot.x1) / 2 * T, (plot.y0 + plot.y1) / 2 * T, cw, ch);
+    const poly = (x, y, w, h, lift) => { const a = at(x, y, lift), b = at(x + w, y, lift), c2 = at(x + w, y + h, lift), d = at(x, y + h, lift); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(d.x, d.y); ctx.closePath(); };
+    for (const l of s.litter) { const q = at(l.x * T, l.y * T); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.litter(ctx, 0, 0, Math.floor(l.x * 50 + l.y * 900)); ctx.restore(); }
+    if (Sim.adClosed(s)) { const q = at((plot.x0 + plot.x1) / 2 * T, (plot.y1 - 1.6) * T, 0.5); label("CLOSED: sponsor's orders", q.x, q.y, '#ffe9b8', 16); }
+    for (const o of s.objects) {
+      const d = DEFS[o.type], x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T, lift = o.type === 'lane' ? 0.1 : 0.4;
+      if (o.resv) { poly(x, y, w, h, lift); ctx.fillStyle = 'rgba(255,210,63,0.22)'; ctx.fill(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]); const q = at(x + w / 2, y + h / 2, lift); label('RESERVED', q.x, q.y, '#ffd23f', 12); }
+      if (moving === o.id) { poly(x, y, w, h, lift); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fill(); }
+      if (sel && sel.kind === 'obj' && sel.id === o.id) { poly(x - 2, y - 2, w + 4, h + 4, lift); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 + Math.sin(now * 6); ctx.stroke(); }
+      { const al = (curAlerts || []).find(a => a.level === 'bad' && a.types.includes(o.type)); if (al) { const q = at(x + w - 6, y + 6, 1); Clay.badge(ctx, q.x, q.y, 10, Math.floor(now * 3) % 2 ? '#ff2d55' : '#b00020', '!', '#fff', 14); } }
+      if (o.queue.length && d.kind !== 'decor') { const a = Sim.accessOf(o), q = at(a.x * T + 26, a.y * T + 8, 0.9); Clay.badge(ctx, q.x, q.y, 9, '#2a1838', String(o.queue.length), '#ffd23f', 12); }
+      if (o.ghostT > 0) { poly(x, y, w, h, lift + 0.3); ctx.fillStyle = 'rgba(240,240,255,.35)'; ctx.fill(); const q = at(x + w / 2, y + h / 2, 1.2); label('BOO', q.x, q.y, '#fff', 14); }
+      if (o.wizardT > 0) { poly(x, y, w, h, lift); ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fill(); const q = at(x + w / 2, y + h / 2, 1.2); label('WIZARD', q.x, q.y, '#f3e1ff', 12); }
+    }
+    for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g), q = at(p.x, p.y, 1.05);
+      if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
+      if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
+    for (const st of s.staff) if (sel && sel.kind === 'staff' && sel.id === st.id) { const q = at(st.x * T, st.y * T, 1.1); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 14 * k + 4, 0, 7); ctx.stroke(); }
+    if (s.pigeon) { const q = at(s.pigeon.x * T, s.pigeon.y * T, 0.6); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.pigeon(ctx, 0, 0, now); ctx.restore(); }
+    bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (cam.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
+    if (settings.thoughts) for (const g of s.guests) { if (!g.thought || !bubbleOK.has(g.id)) continue; const q = at(g.x * T, g.y * T, 1.3); Clay.bubble(ctx, settings.compactBubbles ? Clarity.compactBubble(g.thought) : g.thought, q.x, q.y); }
+    if (s.discoT > 0) { ctx.fillStyle = settings.reduceMotion ? 'rgba(190,90,255,.10)' : `hsla(${(now * 90) % 360},95%,60%,.13)`; ctx.fillRect(0, 0, cw, ch); label('DISCO FEVER', cw / 2, 60, '#ffd6ff', 20); }
+    if (s.rain > 0) { ctx.strokeStyle = 'rgba(160,200,255,.45)'; ctx.lineWidth = 1; for (let i = 0; i < 70; i++) { const rx = hash(i) * cw, ry = ((now * 380 + hash(i + 70) * 900) % ch); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 10); ctx.stroke(); } ctx.fillStyle = 'rgba(40,60,100,.12)'; ctx.fillRect(0, 0, cw, ch); }
+    if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, cw, ch); label('POWER OUTAGE', cw / 2, 60, '#ffd23f', 22); }
+    // the ghost of what is being placed, its door and its price
+    if (activeType() && !canHover) pendAtCentre();
+    if (activeType() && (mouse.inside || pend)) {
+      const d = DEFS[activeType()], p = ghostPos(), gx = p.x * T, gy = p.y * T;
+      poly(gx, gy, d.w * T, d.h * T, 0.02); ctx.fillStyle = ghostOk.ok ? (settings.colorblind ? 'rgba(76,201,240,.45)' : 'rgba(61,220,151,.45)') : (settings.colorblind ? 'rgba(255,159,28,.5)' : 'rgba(255,93,115,.5)'); ctx.fill();
+      ctx.strokeStyle = ghostOk.ok ? pal().good : pal().bad; if (!ghostOk.ok && settings.colorblind) ctx.setLineDash([6, 4]); ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+      poly(gx, gy, d.w * T, d.h * T, 0.45); ctx.strokeStyle = ghostOk.ok ? 'rgba(61,220,151,.9)' : 'rgba(255,93,115,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      if (d.kind !== 'decor') { const ax = p.x + Math.floor(d.w / 2), ay = p.y + d.h; poly(ax * T, ay * T, T, T, 0.02); ctx.fillStyle = 'rgba(255,210,63,.45)'; ctx.fill(); const q = at((ax + 0.5) * T, (ay + 0.5) * T); label('door', q.x, q.y + 3, '#4a3300', 10); }
+      const fs = 13, txt = d.name + (moving ? ' (move: free)' : ' ' + money(Sim.costOf(sim, activeType()))) + (ghostOk.ok ? '' : ' - ' + (ghostOk.reason || 'blocked'));
+      const q = at((p.x + d.w / 2) * T, p.y * T, 0.9); ctx.font = `bold ${fs}px "Trebuchet MS", sans-serif`; const tw = (ctx.measureText(txt).width || 60) + fs * 1.2, tx = Math.max(tw / 2 + 2, Math.min(cw - tw / 2 - 2, q.x)), ty = Math.max(fs * 2, q.y);
+      ctx.fillStyle = 'rgba(26,18,40,.86)'; rrect(tx - tw / 2, ty - fs * 1.15, tw, fs * 1.6, fs * 0.5); ctx.fill(); label(txt, tx, ty, ghostOk.ok ? '#fff' : (settings.colorblind ? '#ffc46b' : '#ff9aa8'), fs);
+    }
+    renderPlaceBar();
+    for (const f of floaters) { f.t += dt; f.y -= 22 * dt; const q = at(f.x, f.y, 0.8); ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2); label(f.text, q.x, q.y, f.c, 14); ctx.globalAlpha = 1; }
+    floaters = floaters.filter(f => f.t < 1.2);
+    for (const b of bits) { b.t += dt; b.vy += 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const q = at(b.x, b.y, 0.5); Clay.bit(ctx, q.x, q.y, b.c, b.t); }
+    bits = bits.filter(b => b.t < 2);
+    if (focusPulse) { focusPulse.t += dt; const a = 1 - focusPulse.t / 2.6;
+      if (a <= 0) focusPulse = null; else { const q = at(focusPulse.x * T, focusPulse.y * T), r = (22 + (settings.reduceMotion ? 6 : (focusPulse.t * 46) % 34)) * k; ctx.globalAlpha = a; ctx.strokeStyle = pal().warn; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * 0.68, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
+  }
+
   // ------------------------------------------------------------------ main loop
   let last = performance.now();
   // Robustness: the loop re-arms FIRST and the body is guarded, so one bad frame can never freeze the game; errors go to the crash boundary.
@@ -1550,16 +1654,18 @@ body.bigtext #advisor{zoom:1.18}`;
       const eff = modalOpen ? 0 : speed;
       if (eff > 0) Sim.step(sim, dt * eff);
       drainEvents(); hudT -= dt; refreshAll(false);
+      if (v3state === 'on' && View3D.on !== v3on()) View3D.show(v3on());
       render(sim, now, dt, true);
       if (bo) { boStep(dt); boDraw(); }
     } else if (demo) {
+      if (v3state === 'on' && View3D.on) View3D.show(false);
       Sim.step(demo, dt * 2); demo.events = []; render(demo, now, dt, false);
     }
   }
 
   // ------------------------------------------------------------------ boot
   (async function boot() {
-    applyAccess(); toTitle();
+    applyAccess(); toTitle(); if (settings.view3d) v3apply(); else refreshV3Btn();
     requestAnimationFrame(frame);
     if (settings.fullscreen) Platform.setFullscreen(true);
   })();
@@ -1569,5 +1675,5 @@ body.bigtext #advisor{zoom:1.18}`;
     // UI lane (ui.js) hooks
     resizeView, clampCam, get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
     setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); toast('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
-    cancelTool() { cancelPlace(); }, confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
+    cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
 })();

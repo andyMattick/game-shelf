@@ -105,6 +105,17 @@
       }
     }
 
+    // --- groups at the lanes: a Lane Table by the lane door, then a Server for table orders (Dec 2026)
+    {
+      const groups = lanes.filter(o => o.anim && o.anim.players && o.anim.players.length > 1);
+      const tables = s.objects.filter(o => o.type === 'lanetable'), food = s.objects.some(o => Sim.DEFS[o.type].kind === 'snack'), server = s.staff.some(q => q.type === 'server');
+      if (groups.length && !tables.length && cash >= Sim.costOf(s, 'lanetable') + 100) add({ id: 'lanetable', pri: 52, icon: '\u{1FA91}', title: 'Groups are bowling: add a Lane Table by a lane (' + money(Sim.costOf(s, 'lanetable')) + ')', why: 'Bowlers waiting their turn sit at it, just below the lane by its door. Comfier games; with a Server they order food there too.', act: { k: 'tool', type: 'lanetable' }, label: 'Pick table', focus: focusOf(groups[0]) });
+      else if (tables.length && food && !server && s.stars >= ((Sim.STAFF_DEFS || {}).server || { unlock: 1 }).unlock) {
+        const bc = bestCandidate(s, 'server');
+        if (bc && canPay(bc.c.wage)) add({ id: 'hire-server', pri: 48, icon: '\u{1F37D}', title: 'Hire a Server (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Bowlers at your Lane Tables would order food and drinks if someone brought them. A Server carries orders from the Snack Bar.', act: { k: 'hire', type: 'server', idx: bc.idx }, label: 'Hire', focus: focusOf(tables[0]) });
+      }
+    }
+
     // --- empty menus
     for (const t of ['snack', 'pizza', 'soda']) {
       const o = firstOf(s, t); if (!o || Sim.MENU_IDS.some(id => s.menu[id] && Sim.MENU[id].at === t)) continue;

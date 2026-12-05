@@ -7,7 +7,7 @@
    "h": 7,
    "cost": 700,
    "price": 8,
-   "cap": 1,
+   "cap": 4,
    "dur": 22,
    "fun": 35,
    "wear": 4,
@@ -411,6 +411,24 @@
    "glyph": "PARTY",
    "blurb": "Birthday kids are herded in here for cake. Parties pay far more with one."
   },
+  "lanetable": {
+   "name": "Lane Table",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 220,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "table",
+   "unlock": 0,
+   "color": "#8d5a3b",
+   "glyph": "TBL",
+   "blurb": "Seats for bowlers waiting their turn: put it just below a lane, by its door. Comfier games, and with a Server they order food and drinks here."
+  },
   "bench": {
    "name": "Bench",
    "cat": "decor",
@@ -538,6 +556,12 @@
    "wage": 28,
    "unlock": 1,
    "blurb": "Sprays and sanitizes returned rental shoes (about 1 pair every 4 s). Dirty shoes cannot be rented."
+  },
+  "server": {
+   "name": "Server",
+   "wage": 35,
+   "unlock": 1,
+   "blurb": "Takes orders from bowlers sitting at Lane Tables and brings food and drinks from your Snack Bar or Pizza Counter."
   },
   "ballrunner": {
    "name": "Ball Runner",

@@ -79,10 +79,11 @@
     fountain: '<path d="M12 2.6c3.2 4.2 5.4 7 5.4 10a5.4 5.4 0 0 1-10.8 0c0-3 2.2-5.8 5.4-10z"/><path d="M3 21h18"' + S3 + '/>',
     neon: '<path d="M12 2.4a6.2 6.2 0 0 0-3.6 11.2V17h7.2v-3.4A6.2 6.2 0 0 0 12 2.4zM9.4 19.6h5.2M10.4 22h3.2"' + S2 + '/>',
     ballreturn: '<path d="M3 15.2h18v3.4H3z"/><circle cx="12" cy="9.6" r="4.2"/>',
+    lanetable: '<ellipse cx="12" cy="11" rx="7.5" ry="4.2"/><path d="M11 14h2v6h-2z"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/>',
     soda: '<path d="M6.6 7.6h10.8l-1.2 13.6H7.8z"/><path d="M12.6 2.6l1.6 5"' + S2 + '/>',
   };
   const KIND_ICON = { attraction: 'fun', snack: 'snack', decor: 'leaf', shop: 'gift', restroom: 'restroom', party: 'party', prize: 'trophy' };
-  const TYPE_ICON = { escape: 'lock', rink: 'skate', shoes: 'shoe', sanitizer: 'drop', ballrack: 'rack', giftshop: 'gift', prizecounter: 'trophy', photobooth: 'photobooth', pizza: 'pizza', soda: 'soda', snack: 'snack', plant: 'leaf', ballreturn: 'ballreturn' };
+  const TYPE_ICON = { escape: 'lock', rink: 'skate', shoes: 'shoe', sanitizer: 'drop', ballrack: 'rack', giftshop: 'gift', prizecounter: 'trophy', photobooth: 'photobooth', pizza: 'pizza', soda: 'soda', snack: 'snack', plant: 'leaf', ballreturn: 'ballreturn', lanetable: 'lanetable' };
   const CAT_COLOR = { attractions: '#7b2cbf', amenities: '#e07a1f', decor: '#2f9e6a' };
   function svgUri(inner) { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.6">' + inner + '</svg>'); }
   function injectIcons() {
@@ -254,9 +255,10 @@
   const drag = { down: false, tx: -999, ty: -999, synth: false };
   function tileAt(cx, cy) {
     const p = P(), cv = $('view'); if (!p || !cv) return null; const r = cv.getBoundingClientRect(), z = p.cam.z;
+    if (p.view3d) { const V = p.View3D(), q = V && V.pick(cx, cy); return q ? { x: Math.floor(q.px / 32), y: Math.floor(q.py / 32) } : null; }
     return { x: Math.floor(((cx - r.left) / r.width * cv.width / z + p.cam.x) / 32), y: Math.floor(((cy - r.top) / r.height * cv.height / z + p.cam.y) / 32) };
   }
-  function clientOfTile(tx, ty) { const p = P(), cv = $('view'), r = cv.getBoundingClientRect(), z = p.cam.z; return { x: r.left + ((tx + 0.5) * 32 - p.cam.x) * z / cv.width * r.width, y: r.top + ((ty + 0.5) * 32 - p.cam.y) * z / cv.height * r.height }; }
+  function clientOfTile(tx, ty) { const p = P(), cv = $('view'), r = cv.getBoundingClientRect(), z = p.cam.z; if (p.view3d) { const V = p.View3D(), q = V.project((tx + 0.5) * 32, (ty + 0.5) * 32, 0, cv.width, cv.height); return { x: r.left + q.x / cv.width * r.width, y: r.top + q.y / cv.height * r.height }; } return { x: r.left + ((tx + 0.5) * 32 - p.cam.x) * z / cv.width * r.width, y: r.top + ((ty + 0.5) * 32 - p.cam.y) * z / cv.height * r.height }; }
   function fire(type, x, y, extra) { const cv = $('view'); if (!cv || !root.MouseEvent) return; drag.synth = true; try { cv.dispatchEvent(new root.MouseEvent(type, Object.assign({ clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }, extra || {}))); } finally { drag.synth = false; } }
   function dragTo(cx, cy) {
     const p = P(); if (!p || !p.tool || p.moving || !drag.down) return; const t = tileAt(cx, cy); if (!t || (t.x === drag.tx && t.y === drag.ty)) return;
