@@ -28,6 +28,8 @@
     v.seed = 0;
     if (v.phase !== 'over') for (const p of v.players) p.persona = null;
     v.offers = (v.offers || []).filter(o => o.from === pid || o.to === pid);
+    // simultaneous orders: every other Caesar's secret buys, bids, orders, offers, answers and choices are taken out
+    if (v.sim && v.sim.priv) for (const k of Object.keys(v.sim.priv)) if (+k !== pid) v.sim.priv[k] = { buys: [], bids: {}, orders: [], choice: null, offers: [], answers: {} };
     return v;
   }
 
@@ -239,6 +241,7 @@
   // [{ pri, k, text, prov?, sea?, tab? }] most useful first; opts.intents: the bots' likely moves (intents(v, pid))
   function advice(v, pid, opts) {
     const out = [], me = v.players[pid]; if (!me || me.out || v.phase !== 'play') return out;
+    if (v.opts && v.opts.simul) return simAdvice(v, pid);
     const add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {}));
     const its = (opts && opts.intents) || [], myTurn = v.turn === pid, home = me.home;
     const caesar = LR.caesarOf(v, pid);
@@ -301,7 +304,8 @@
         if (pool >= 2 && gen && LR.leadersAt(v, p, pid).some(l => count(l.u || {}))) { add(52, 'muster', `${pool} troops in ${P[p].name} wait for a leader: tap the camp to muster them to a general`, { prov: p, tab: 'muster' }); break; }
       }
       const gal = v.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
-      add(5, 'end', `Done marching? Then battles, tribute (+${tributeLine(v, pid).paid}) and buying${gal ? `. ${plural(gal, 'galley')} can still sail` : ''}`, { tab: 'end' });
+      if (v.simProj) add(5, 'end', `Done giving orders? Tap ✓ Done: every march moves at once when everyone is in${gal ? `. ${plural(gal, 'galley')} can still get orders` : ''}`, { tab: 'end' });
+      else add(5, 'end', `Done marching? Then battles, tribute (+${tributeLine(v, pid).paid}) and buying${gal ? `. ${plural(gal, 'galley')} can still sail` : ''}`, { tab: 'end' });
       return sortA(out);
     }
     if (v.step === 'buy') {
@@ -319,7 +323,11 @@
       if (site && can('city', site.p.id) && gold >= pr('city') + pr('i')) add(50, 'city', `Found a city in ${site.p.name} (${pr('city')} talents): +5 tribute a turn, paid back in ${Math.ceil(pr('city') / 5)} turns`, { prov: site.p.id, tab: 'city' });
       if (!v.opts.noInflation && v.inflation === 1 && me.income >= 85 && me.income < 100) add(30, 'inflation', `Your tribute is ${me.income}: past 100, every price doubles for everyone`);
       if (can('i') && !out.some(a => a.k === 'troops')) add(20, 'buy', `Spend ${gold} talents: infantry ${pr('i')}, cavalry ${pr('c')}, catapult ${pr('k')}. New troops muster in ${P[home].name}`, { tab: 'i' });
-      add(5, 'end', `Done buying? End turn ▸ (you keep ${gold} talents)`, { tab: 'end' });
+      // promote: troops with no leader get a general of their own
+      const stuck = P.filter(p => count(LR.units(v, p.id, pid)) && !LR.leadersAt(v, p.id, pid).length && LR.canPromote && !LR.canPromote(v, pid, p.id))[0];
+      if (stuck) add(66, 'promote', `${plural(troopsOf(v, stuck.id, pid), 'troop')} in ${stuck.name} have no leader: ⭐ promote one to general (${pr('gen')} talents)`, { prov: stuck.id, tab: 'promote' });
+      if (v.simProj) add(5, 'end', `Done buying? Tap ✓ Done: what you bought is placed when everyone is done (${gold} talents left)`, { tab: 'end' });
+      else add(5, 'end', `Done buying? End turn ▸ (you keep ${gold} talents)`, { tab: 'end' });
     }
     return sortA(out);
   }
@@ -367,6 +375,57 @@
     { id: 'win', title: 'Two ways to win', target: '#vpBox, #who', text: 'Capture every rival Caesar, or, in a war of years, have the most <b>victory points</b> when it ends (🏆 shows yours and your place). Hover or tap a rival camp to see what it will likely do next. The 💡 line suggests a move. Replay this tour from ☰.' }
   ];
 
-  const LRHelp = { view, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
+  // ---------- promote a soldier: why the ⭐ button is blocked (agrees with LR.check) ----------
+  function promoteChecklist(v, pid, at) {
+    const { items, add } = maker(), pl = v.players[pid];
+    if (v.opts && v.opts.simul) { add('step', v.step === 'sbuy', 'buying time', 'you promote while you buy'); add('done', !(v.sim && v.sim.done[pid]), 'still buying', 'you are done for this phase'); }
+    else turnItems(add, v, pid, ['buy'], ['buying time', 'you promote while you buy']);
+    add('home', LR.ownsHome(v, pid), `you hold ${P[pl.home].name}, your home`, `${P[pl.home].name}, your home, is lost`);
+    const cost = LR.price(v, 'gen'); add('gold', pl.gold >= cost, `${pl.gold} of ${cost} talents`);
+    const n = LR.genCount(v, pid); add('cap', n < LR.GEN_CAP, `${n} of at most ${LR.GEN_CAP} generals`, `you have ${LR.GEN_CAP} generals, the most allowed`);
+    if (at != null) { add('inf', LR.units(v, at, pid).i >= 1, `infantry of yours in ${P[at].name}`, `no infantry of yours in ${P[at].name}`); add('lead', !LR.leadersAt(v, at, pid).length, 'no leader there yet', 'a leader is there already'); }
+    return done(items);
+  }
+
+  // ---------- simultaneous orders: what to do in each phase (the secret phases use the projection's advice) ----------
+  const STEP_NAME = { sbuy: 'Buy', sorders: 'Orders', sreveal: 'Reveal', sdiplo: 'Diplomacy', sanswer: 'Answers' };
+  function simAdvice(v, pid) {
+    const out = [], add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {})), S = v.sim; if (!S) return out;
+    const waitingFor = () => v.order.filter(q => !v.players[q].out && !S.done[q] && q !== pid).map(q => nm(v, q));
+    if (['sbuy', 'sorders', 'sdiplo', 'sanswer'].includes(v.step) && S.done[pid]) { const w = waitingFor(); add(10, 'wait', w.length ? `✓ You're done. Waiting for ${w.join(', ')}` : '✓ Everyone is done'); return out; }
+    if (v.step === 'sbuy') add(20, 'buy', 'Buy in secret: troops, cities, walls, roads, ⭐ promotions and sealed bids for mercenaries. Then ✓ Done', { tab: 'end' });
+    if (v.step === 'sorders') add(20, 'orders', 'Give orders in secret: tap a camp, then where it marches. Then ✓ Done: every march moves at once', { tab: 'end' });
+    if (v.step === 'sdiplo') {
+      const held = v.leaders.find(l => !l.alive && l.pid === pid && l.held != null && !v.players[l.held].out);
+      if (held) add(60, 'ransom', `${nm(v, held.held)} holds General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy`, { tab: 'diplomacy' });
+      add(20, 'offers', 'Diplomacy round: write offers in secret (peace, ransoms, buying a general), then ✓ Done. All are delivered at once', { tab: 'diplomacy' });
+    }
+    if (v.step === 'sanswer') { const mine = (S.offers || []).filter(o => o.to === pid).length; add(97, 'answer', `${plural(mine, 'offer')} to you: agree or disagree with each, then ✓ Done (unanswered means disagree)`, { tab: 'diplomacy' }); }
+    if (v.step === 'sreveal') {
+      const w = S.wait;
+      if (w && w.who.includes(pid) && !(S.priv[pid] || {}).choice) {
+        if (w.kind === 'pass') { const g = S.groups[w.g]; add(98, 'choose', `Ambush in ${P[w.at].name}: stay and fight there (nobody rolls first), or pass through to ${P[g.to].name}`, { prov: w.at }); }
+        if (w.kind === 'swap') { const t = w.task, o = t.A.pid === pid ? t.B : t.A; add(98, 'choose', `Clash on the road with ${nm(v, o.pid)}: fight on, or retreat${(w.opts[pid] || []).length ? '' : ' (nowhere to run: you must fight)'}`, { prov: o.from }); }
+        if (w.kind === 'swapgo') add(98, 'choose', `${nm(v, w.R.pid)} ran from the clash: march on to ${P[w.F.to].name}, or go back to ${P[w.F.from].name}`, { prov: w.F.to });
+        if (w.kind === 'siege') add(98, 'choose', `Siege of ${P[w.at].name}: storm it now, dig in (the siege goes on next round), or leave`, { prov: w.at });
+      } else if (w) add(15, 'wait', `Waiting for ${w.who.filter(q => !(S.priv[q] || {}).choice).map(q => nm(v, q)).join(', ')} to choose`);
+      else add(12, 'watch', 'The orders are revealed: watch every march move together, then the battles one by one');
+    }
+    if (S.token === pid) add(4, 'token', '🦅 You hold the first-player token this round: you go first when things happen in order');
+    return sortA(out);
+  }
+  // How to play: the simultaneous-orders mode, sieges and promotions (ui.js shows it; tests/explain.js reads it)
+  const SIMUL_HOWTO = `<h3>Simultaneous orders (an option)</h3><p>Everyone plays at the same time. Each round: <b>1. Tribute</b> for all. <b>2. Buy</b> in secret (nobody sees what you bought until everyone is ✓ Done); mercenaries go by <b>sealed bid</b>: bid at least your own price, the best bid wins and pays, the others pay nothing. <b>3. Orders</b> in secret: tap a camp, then where it marches (the same planning screen as "Plan marches"). <b>4. Reveal:</b> every order shows as an arrow, then all the marches move at once. <b>5. Battles</b>, one after another. <b>6. Diplomacy:</b> everyone writes offers in secret; they arrive together, and each Caesar answers agree or disagree. <b>7.</b> The 🦅 <b>first-player token</b> passes on.</p>
+      <ul><li><b>Holding firm:</b> troops that didn't move (or were just bought) shoot first when attacked; then everyone rolls at once. Only the troops already there get that first shot.</li>
+      <li><b>Parting shot:</b> leave a province just as an enemy marches in, and they get one free roll at you.</li>
+      <li><b>Swap:</b> two armies marching into each other's provinces fight one round on the road. Then both choose in secret: fight on, or retreat. Both retreat: they switch places. One runs: the other gets a free shot at it, then picks which province to take.</li>
+      <li><b>Ambush on the road:</b> a long march through contested land is attacked there once; then you choose to stay and fight, or pass through.</li>
+      <li><b>Nowhere to run:</b> you can only retreat into your own or unowned land with no fighting in it. If there is none, you fight to the end.</li>
+      <li><b>The 🦅 token:</b> whoever holds it goes first whenever things must happen in order (battles, ties, deals). It moves to the next Caesar each round.</li>
+      <li><b>The timer:</b> with two or more people, the last one still deciding gets a countdown (set it on the start screen). When it ends, what they have is sent.</li></ul>
+      <h3>Sieges (an option, with simultaneous orders)</h3><p>Attack a city its owner defends and it's a siege: the <b>defenders fire first</b>, then the attackers. After each exchange the attackers choose: <b>storm</b> it now, <b>dig in</b> (the siege goes on, one exchange a round, and the city is trapped), or <b>leave</b> (the defenders get a parting shot). Trapped defenders who march out take the besiegers' parting shot (a break-out). Troops arriving to help a siege don't shoot the round they arrive; troops marching in to help the defenders take one shot from the besiegers first.</p>`;
+  const PROMOTE_HOWTO = `<b>⭐ Promote a soldier:</b> while you buy, pay a general's price (60, more with inflation) to make one infantry a general, in any province where you have troops and no leader. He leads them at once.`;
+
+  const LRHelp = { view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
   if (typeof module !== 'undefined' && module.exports) module.exports = LRHelp; else root.LRHelp = LRHelp;
 })(typeof window !== 'undefined' ? window : globalThis);
