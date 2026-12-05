@@ -35,7 +35,7 @@
   // unlock = stars needed.  color/glyph are used by the renderer.
   const DEFS = {
     // ---- fun
-    lane:       { name: 'Bowling Lane',    cat: 'attractions', w: 2, h: 7, cost: 700,  price: 8,  cap: 1, dur: 22, fun: 35, wear: 4, kind: 'attraction', unlock: 0, color: '#e9c27c', glyph: 'LANE', blurb: 'Classic ten-pin. Wears down with use.' },
+    lane:       { name: 'Bowling Lane',    cat: 'attractions', w: 2, h: 7, cost: 700,  price: 8,  cap: 4, dur: 22, fun: 35, wear: 4, kind: 'attraction', unlock: 0, color: '#e9c27c', glyph: 'LANE', blurb: 'Classic ten-pin. Wears down with use.' },
     arcade:     { name: 'Arcade Cabinet',  cat: 'attractions', w: 1, h: 1, cost: 180,  price: 2,  cap: 1, dur: 7,  fun: 10, wear: 2, kind: 'attraction', unlock: 0, color: '#7b2cbf', glyph: 'ARC',  blurb: 'Quick, cheap fun. Pays out tickets.' },
     pinball:    { name: 'Pinball Machine', cat: 'attractions', w: 1, h: 2, cost: 320,  price: 2,  cap: 1, dur: 9,  fun: 14, wear: 3, kind: 'attraction', unlock: 1, color: '#e63946', glyph: 'PIN',  blurb: 'Flippers, bumpers, tilt. Teens love it.' },
     airhockey:  { name: 'Air Hockey',      cat: 'attractions', w: 2, h: 1, cost: 420,  price: 2,  cap: 2, dur: 10, fun: 16, wear: 2, kind: 'attraction', unlock: 1, color: '#2a9d8f', glyph: 'AIR',  blurb: 'Two players, one puck, zero mercy.' },
@@ -62,6 +62,7 @@
     ballrack:   { name: 'Ball Rack',       cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'rack', unlock: 0, color: '#6d597a', glyph: 'BALLS', blurb: 'Holds 12 balls. Buy different weights in the Data screen (D).' },
     party:      { name: 'Party Room',      cat: 'amenities',   w: 4, h: 3, cost: 2400, price: 0,  cap: 14, dur: 26, fun: 25, wear: 0, kind: 'party', perk: 'party', unlock: 3, color: '#ff70a6', glyph: 'PARTY', blurb: 'Birthday kids are herded in here for cake. Parties pay far more with one.' },
     // ---- decor
+    lanetable:  { name: 'Lane Table',      cat: 'amenities',   w: 2, h: 1, cost: 220,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'table', unlock: 0, color: '#8d5a3b', glyph: 'TBL', blurb: 'Seats for bowlers waiting their turn: put it just below a lane, by its door. Comfier games, and with a Server they order food and drinks here.' },
     bench:      { name: 'Bench',           cat: 'decor',       w: 1, h: 1, cost: 40,   price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'comfort', unlock: 0, blurb: 'Comfort for tired guests.' },
     bin:        { name: 'Trash Bin',       cat: 'decor',       w: 1, h: 1, cost: 25,   price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'bin', unlock: 0, blurb: 'Cuts littering nearby.' },
     plant:      { name: 'Potted Plant',    cat: 'decor',       w: 1, h: 1, cost: 30,   price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'plant', unlock: 0, blurb: 'Makes the place feel fancy.' },
@@ -74,6 +75,7 @@
     janitor:  { name: 'Janitor',  wage: 35, unlock: 0, blurb: 'Sweeps up litter and puddles.' },
     mascot:   { name: 'Mascot',   wage: 50, unlock: 0, blurb: 'Sir Strikealot cheers up nearby guests and shoos pigeons.' },
     shoecleaner: { name: 'Shoe Cleaner', wage: 28, unlock: 1, blurb: 'Sprays and sanitizes returned rental shoes (about 1 pair every 4 s). Dirty shoes cannot be rented.' },
+    server:   { name: 'Server', wage: 35, unlock: 1, blurb: 'Takes orders from bowlers sitting at Lane Tables and brings food and drinks from your Snack Bar or Pizza Counter.' },
     ballrunner: { name: 'Ball Runner', wage: 30, unlock: 0, blurb: 'Fetches balls by hand for 3-5 lanes (skill). Cheaper than nothing, dearer than a Ball Return.' },
     lawyer:   { name: 'Lawyer', wage: 65, unlock: 2, blurb: 'Reads sponsor fine print BEFORE you sign (shows how each deal can be voided) and flags the nasty ones.' },
     booker:   { name: 'Booking Assistant', wage: 40, unlock: 1, blurb: 'Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day).' },
@@ -221,6 +223,7 @@
     1: ['Never again. (Probably again.)', 'One star. The star is for the pretzel.', 'I am writing this review with a bowling shoe because mine were taken.', 'Zero stars would be ideal. The form said one.'],
   };
   const REVIEW_FLAG = {
+    served: ['They brought nachos right to our lane. I may never stand up again.', 'Table service at a bowling alley. Fancy, and the fries were hot.'],
     noball: ['They ran out of balls. I bowled with a cantaloupe.', 'No ball for me. I bowled with my feelings.'],
     noshoes: ['Could not rent shoes in my size. Bowled in socks like an animal.', 'The shoes had a history. A long, damp history.'],
     slow: ['Waited so long in line I aged a bowling frame.', 'The queue had its own weather system.'],
@@ -952,18 +955,89 @@
     o.users.push(g.id);
     g.state = 'using'; g.timer = d.dur * rr(s, 0.85, 1.15); g.useTotal = g.timer;
     if (o.price > d.price * 1.8 && d.kind === 'attraction' && g.kind !== 'vip') { g.mood -= 3; think(g, 'Pricey...', 2); }
-    if (o.type === 'lane') {
-      let rolls = Bowling.simulateGame(g.skill, { oil: o.cond / 100, condition: o.cond / 100 }, () => rand(s));
-      if (o.wizardT > 0) { rolls = new Array(12).fill(10); g.mood += 8; think(g, 'I AM A WIZARD!', 3); }
-      if (o.ghostT > 0) { g.mood -= 3; g.fun = clamp(g.fun + 8, 0, 100); think(g, 'Boo! ...fun?', 3); }
-      const total = Bowling.scoreGame(rolls).total;
-      o.anim = { rolls, guest: g.id, name: g.name, total, lastIdx: -1, streak: 0 };
-      const cov = lanesCovered(s);
-      if (cov < 1) { g.timer *= 1 + 0.45 * (1 - cov); g.useTotal = g.timer; g.mood -= 2.5 * (1 - cov); if (rand(s) < 0.4) think(g, 'Where is my ball?', 3); }
-      g.bowlScore = total;
-    }
+    if (o.type === 'lane') startLaneGame(s, o, g);
     unlock(s, 'OPEN_FOR_BUSINESS');
   }
+  // A lane game is for up to 4 bowlers (Andy, Dec 2026: "instead of just 1 person per lane, allow up to 4"). The guest
+  // who starts it brings along up to three more from the lane's queue; they take turns frame by frame, and the game lasts
+  // longer the more there are (about 1.6x for two, 2.8x for four). Everyone pays and everyone gets their own score.
+  function laneGameFor(s, o, g) {
+    let rolls = Bowling.simulateGame(g.skill, { oil: o.cond / 100, condition: o.cond / 100 }, () => rand(s));
+    if (o.wizardT > 0) { rolls = new Array(12).fill(10); g.mood += 8; think(g, 'I AM A WIZARD!', 3); }
+    if (o.ghostT > 0) { g.mood -= 3; g.fun = clamp(g.fun + 8, 0, 100); think(g, 'Boo! ...fun?', 3); }
+    const total = Bowling.scoreGame(rolls).total; g.bowlScore = total;
+    return { guest: g.id, name: g.name, rolls, total, checked: 0, streak: 0 };
+  }
+  // the Lane Table that seats this lane's bowlers: one whose tiles are within 2 of the lane's door
+  function tableFor(s, o) {
+    const a = accessOf(o); let best = null, bd = 9;
+    for (const t of s.objects) if (t.type === 'lanetable' && !t.broken) { const dx = Math.max(t.x - a.x, 0, a.x - (t.x + t.w - 1)), dy = Math.max(t.y - a.y, 0, a.y - (t.y + t.h - 1)), d = dx + dy; if (d <= 2 && d < bd) { bd = d; best = t; } }
+    return best;
+  }
+  function startLaneGame(s, o, g) {
+    const players = [laneGameFor(s, o, g)];
+    // friends waiting in this lane's queue join the same game (they pay and gear up as usual)
+    while (players.length < DEFS.lane.cap && o.queue.length) {
+      const q = s.guests.find(x => x.id === o.queue[0]); o.queue.shift();
+      if (!q || q.state !== 'queue' || q.target !== o.id) continue;
+      if ((o.resv || g.contract) && q.contract !== g.contract) { q.state = 'choose'; q.target = null; continue; } // a booked group bowls only with its own
+      if (!joinLaneGame(s, q, o)) { q.state = 'choose'; q.target = null; q.path = []; q.noLane = s.time + 25; flag(q, 'noshoes'); think(q, 'No shoes in my size!', 3); continue; }
+      players.push(laneGameFor(s, o, q));
+    }
+    // the throws in playing order: frame 1 for everyone, then frame 2, and so on (the 10th frame's extra balls included)
+    const seq = [];
+    const frameRolls = players.map(p => { const out = []; let i = 0; for (let f = 0; f < 10 && i < p.rolls.length; f++) { const st0 = i; if (f < 9) i += p.rolls[i] === 10 ? 1 : 2; else i = p.rolls.length; out.push([st0, Math.min(i, p.rolls.length)]); } return out; });
+    for (let f = 0; f < 10; f++) players.forEach((p, k) => { const fr = frameRolls[k][f]; if (fr) for (let r = fr[0]; r < fr[1]; r++) seq.push([k, r]); });
+    const P0 = players[0];
+    o.anim = { players, seq, rolls: P0.rolls, guest: P0.guest, name: P0.name, total: P0.total, lastIdx: -1, streak: 0, k: 0, checked: 0, next: null };
+    // Ball returns and Ball Runners (Andy, Dec 2026: "make the ball return more useful"). Each Ball Return brings the
+    // balls back for 2 lanes, a runner for 3 or more; a covered lane's ball is waiting at the hood when the bowler walks
+    // over (a quicker, happier game), an uncovered lane's bowler stands at the hood waiting for it.
+    const lanes = s.objects.filter(q => q.type === 'lane').sort((p, q) => p.x - q.x || p.y - q.y), slots = lanesCovered(s) * lanes.length;
+    o.anim.fast = lanes.indexOf(o) < Math.round(slots);
+    let dur = g.timer * (1 + 0.6 * (players.length - 1));
+    dur *= o.anim.fast ? 0.88 : 1.45;
+    for (const p of players) { const q = s.guests.find(x => x.id === p.guest); if (!q) continue; q.timer = q.useTotal = dur;
+      if (o.anim.fast) q.mood = clamp(q.mood + 1.5, 0, 100); else q.mood -= 2.5; }
+    if (!o.anim.fast && rand(s) < 0.4) think(g, 'Where is my ball?', 3);
+    if (players.length > 1) think(g, players.length === 4 ? 'Full lane!' : 'Bowling with friends!', 2);
+    // seats: a Lane Table by the lane makes the wait between turns comfy, and with a Server they order from it
+    const tb = tableFor(s, o); o.anim.table = tb ? tb.id : null;
+    if (tb) { for (const p of players) { const q = s.guests.find(x => x.id === p.guest); if (q) q.mood = clamp(q.mood + 3, 0, 100); } tb.uses = (tb.uses || 0) + 1;
+      if (s.staff.some(q => q.type === 'server')) for (const p of players) { const q = s.guests.find(x => x.id === p.guest); if (q && q.hunger < 75 && rand(s) < 0.7) placeOrder(s, q, o, tb); } }
+  }
+  // ---- table service: orders from bowlers at a Lane Table, brought by a Server from the nearest food counter
+  function placeOrder(s, g, lane, table) {
+    const counters = s.objects.filter(q => DEFS[q.type].kind === 'snack' && !q.broken && MENU_IDS.some(id => s.menu[id] && MENU[id].at === q.type));
+    if (!counters.length) return false;
+    const ta = { x: table.x, y: table.y + table.h }, c = counters.sort((a, b) => (Math.abs(accessOf(a).x - ta.x) + Math.abs(accessOf(a).y - ta.y)) - (Math.abs(accessOf(b).x - ta.x) + Math.abs(accessOf(b).y - ta.y)))[0];
+    const ids = MENU_IDS.filter(id => s.menu[id] && MENU[id].at === c.type), item = ids.includes(g.favSnack) ? g.favSnack : pick(s, ids);
+    s.orders = s.orders || []; s.orders.push({ guest: g.id, lane: lane.id, table: table.id, counter: c.id, item, t: s.time });
+    think(g, 'Ordering ' + MENU[item].name.toLowerCase() + '!', 2); return true;
+  }
+  function deliverOrder(s, st, ord) {
+    const g = s.guests.find(x => x.id === ord.guest), c = s.objects.find(x => x.id === ord.counter), it = MENU[ord.item];
+    if (!g || !c || !it || g.gone || g.state === 'leaving') return false;
+    const pr = c.price; g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; c.earned += pr; s.stats.dayProfit += pr;
+    s.cash -= it.cost; s.stats.dayProfit -= it.cost; const rec = dd(s, 'snacks', ord.item); rec.sold++; rec.rev += pr; rec.cogs += it.cost;
+    g.hunger = clamp(g.hunger + it.hunger, 0, 100); g.mood = clamp(g.mood + 4 + (ord.item === g.favSnack ? 4 : 0), 0, 100); flag(g, 'served');
+    think(g, ord.item === g.favSnack ? 'My favourite, at the lane!' : 'Table service!', 3);
+    const t = s.objects.find(x => x.id === ord.table) || c; emit(s, { type: 'cash', x: t.x + t.w / 2, y: t.y + t.h / 2, amount: pr });
+    addXp(s, st, 4); return true;
+  }
+  // one more bowler joins a lane game as it starts: pays, gets shoes and a ball (no game of their own until startLaneGame)
+  function joinLaneGame(s, g, o) {
+    if (shoesBlocked(s, g)) return false;
+    const pr = g.contract ? 0 : o.price;
+    if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
+    g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr; s.stats.dayProfit += pr;
+    g.ballOut = 0; g.shoeOut = ''; gearUp(s, g);
+    if (pr > 0) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: pr });
+    o.users.push(g.id); g.state = 'using';
+    return true;
+  }
+  // can a guest start using this object now? (a lane game in progress is closed to newcomers until it ends)
+  const canStart = (o) => o.type === 'lane' ? !o.anim && o.users.length === 0 : o.users.length < DEFS[o.type].cap;
 
   function endUse(s, g, o) {
     const d = DEFS[o.type];
@@ -1115,7 +1189,7 @@
           const o = s.objects.find(q => q.id === g.target);
           if (!o || o.broken) { think(g, 'Out of order!', 2); g.mood -= 2; g.state = 'choose'; break; }
           if (DEFS[o.type].kind !== 'snack' && DEFS[o.type].kind !== 'restroom' && ((o.resv && o.resv !== g.contract) || (g.contract && o.resv !== g.contract))) { think(g, 'Reserved! Of course.', 2); g.state = 'choose'; g.target = null; break; }
-          if (o.users.length < DEFS[o.type].cap) beginUse(s, g, o);
+          if (canStart(o)) beginUse(s, g, o);
           else { o.queue.push(g.id); g.state = 'queue'; g.patience = rr(s, 18, 30); }
         }
         break;
@@ -1131,7 +1205,7 @@
         if (!(s.blackout > 0)) g.timer -= dt;
         const o = s.objects.find(q => q.id === g.target);
         if (!o) { g.state = 'choose'; break; }
-        if (o.type === 'lane' && o.anim && o.anim.guest === g.id) animLane(s, o, 1 - clamp(g.timer / g.useTotal, 0, 1), g.useTotal / o.anim.rolls.length);
+        if (o.type === 'lane' && o.anim && (o.anim.players ? o.anim.players[0].guest === g.id || !o.users.includes(o.anim.players[0].guest) : o.anim.guest === g.id)) animLane(s, o, 1 - clamp(g.timer / g.useTotal, 0, 1), g.useTotal / (o.anim.seq ? o.anim.seq.length : o.anim.rolls.length));
         if (g.timer <= 0) endUse(s, g, o);
         break;
       }
@@ -1164,6 +1238,12 @@
 
   function animLane(s, o, frac, sliceSec) {
     const a = o.anim; if (!a) return;
+    if (a.seq) { // a shared game: whose throw it is now, and which of their balls
+      const N = a.seq.length, pos2 = frac * N, k = Math.min(N - 1, Math.floor(pos2)), [pk, r] = a.seq[k], P = a.players[pk];
+      if (a.guest !== P.guest) { a.guest = P.guest; a.name = P.name; a.rolls = P.rolls; a.total = P.total; delete a.rs; delete a.ph; a.checked = P.checked || 0; a.streak = P.streak || 0; }
+      a.k = k; a.next = k + 1 < N ? a.seq[k + 1] : null;
+      const sub = pos2 - k; frac = (r + sub) / a.rolls.length;
+    }
     const n = a.rolls.length;
     const pos = frac * n;
     const idx = Math.min(n - 1, Math.floor(pos));
@@ -1186,11 +1266,12 @@
       } else if (a.rolls[i] < stand) a.streak = 0;
       a.checked = i + 1;
     }
+    if (a.players) { const P = a.players.find(p => p.guest === a.guest); if (P) { P.streak = a.streak || 0; P.checked = a.checked || 0; } }
   }
 
   // ------------------------------------------------------------------ staff
   function stepStaff(s, st, dt) {
-    const speed = 3.0 * (0.9 + 0.05 * (st.skill || 1));
+    const speed = 3.0 * (0.9 + 0.05 * (st.skill || 1)) * (st.type === 'server' ? 1.15 : 1);
     if (st.sulkT > 0) { st.sulkT -= dt; return; }
     if (st.trait === 'charming') for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - st.x) + Math.abs(g.y - st.y) < 3) g.mood = clamp(g.mood + dt * 1.2, 0, 100);
     if (st.state === 'work') {
@@ -1203,6 +1284,12 @@
           const rad = 1.2 + 0.25 * (st.skill || 1); const before = s.litter.length;
           s.litter = s.litter.filter(l => l !== st.litterRef && !(Math.abs(l.x - st.x) < rad && Math.abs(l.y - st.y) < rad));
           addXp(s, st, 2 * Math.max(1, before - s.litter.length));
+        }
+        if (st.type === 'server' && st.order) { // picked it up at the counter: now to the table; or delivered
+          const ord = st.order;
+          if (st.leg === 'pickup') { const t = s.objects.find(x => x.id === ord.table); if (t && startPath(s, st, t.x + Math.floor(t.w / 2), t.y + t.h)) { st.leg = 'deliver'; st.state = 'goto'; if (!st.path.length) { st.state = 'work'; st.timer = 0.8; } return; } }
+          else deliverOrder(s, st, ord);
+          st.order = null; st.leg = null;
         }
         st.target = null; st.state = 'idle'; st.litterRef = null;
       }
@@ -1235,6 +1322,11 @@
         st.state = startPath(s, st, tx, ty) ? 'goto' : 'idle';
         if (st.state === 'goto' && !st.path.length) { st.state = 'work'; st.timer = 1.5; }
       }
+    } else if (st.type === 'server') { // the oldest order first: to its counter, then to its table
+      s.orders = (s.orders || []).filter(o2 => s.guests.some(g => g.id === o2.guest && !g.gone && g.state !== 'leaving') && s.time - o2.t < 120);
+      const ord = s.orders.find(o2 => !s.staff.some(q => q !== st && q.order === o2));
+      if (ord) { const c = s.objects.find(x => x.id === ord.counter); if (c) { const a = accessOf(c); st.order = ord; st.leg = 'pickup'; s.orders.splice(s.orders.indexOf(ord), 1);
+        st.state = startPath(s, st, a.x, a.y) ? 'goto' : 'idle'; if (st.state === 'goto' && !st.path.length) { st.state = 'work'; st.timer = 1.2; } if (st.state === 'idle') { st.order = null; } } }
     } else { // mascot, security: patrol
       st.timer -= dt;
       if (st.timer <= 0) {
@@ -1482,7 +1574,7 @@
   // ------------------------------------------------------------------ reviews
   REVIEW_FLAG.prize = ['Traded my tickets for a prize. Best currency ever invented.', 'The prize counter is the real attraction. I said it.'];
   REVIEW_FLAG.noprize = ['Saved up ALL those tickets and the prize counter was empty. Betrayal.', 'Tickets: many. Prizes: none. Sad.'];
-  const NEG_FLAGS = ['noball', 'noshoes', 'slow', 'broke', 'nomenu', 'noprize', 'hungry', 'bladder', 'gutter'], POS_FLAGS = ['favhit', 'ace', 'partied', 'shop', 'prize'];
+  const NEG_FLAGS = ['noball', 'noshoes', 'slow', 'broke', 'nomenu', 'noprize', 'hungry', 'bladder', 'gutter'], POS_FLAGS = ['favhit', 'ace', 'partied', 'shop', 'prize', 'served'];
   function maybeReview(s, g, sat) {
     const sure = g.regular || g.kind === 'vip';
     if (!sure && (g.delay > 0 || rand(s) > 0.3)) return;
@@ -1783,7 +1875,9 @@
       if (r.k !== 'obj') continue;
       const have = s.objects.filter(o => o.type === r.type && o.resv === c.id).length; let need = r.n - have;
       const cands = s.objects.filter(o => o.type === r.type && !o.broken && !o.resv).sort((a, b) => b.cond - a.cond);
-      for (const o of cands) { if (need <= 0) break; o.resv = c.id; need--; for (const id of o.queue) { const q = s.guests.find(x => x.id === id); if (q) { q.state = 'choose'; q.target = null; q.path = []; think(q, 'Reserved! Of course.', 2); } } o.queue = []; }
+      for (const o of cands) { if (need <= 0) break; o.resv = c.id; need--;
+        // a group game already on the lane wraps up by the start (games of 2 to 4 run long: Dec 2026)
+        for (const id of o.users) { const q = s.guests.find(x => x.id === id); if (q && q.state === 'using' && q.contract !== c.id && q.timer > CPREP - 1) { q.timer = CPREP - 1; think(q, 'Last frame: the booking is here!', 2); } } for (const id of o.queue) { const q = s.guests.find(x => x.id === id); if (q) { q.state = 'choose'; q.target = null; q.path = []; think(q, 'Reserved! Of course.', 2); } } o.queue = []; }
     }
     if (HOOKS.reserve) HOOKS.reserve(s, c);
   }
@@ -2191,7 +2285,7 @@
           const tid = s.tourney.id, isT = (id) => { const q = s.guests.find(x => x.id === id); return q && q.tourney === tid ? 0 : 1; };
           o.queue.sort((x, y) => isT(x) - isT(y));
         }
-        while (o.queue.length && o.users.length < d.cap) {
+        while (o.queue.length && canStart(o)) {
           const gid = o.queue.shift(); const g = s.guests.find(q => q.id === gid);
           if (g && g.state === 'queue') beginUse(s, g, o);
         }

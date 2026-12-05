@@ -124,6 +124,10 @@ aside { background: var(--panel); background-image: var(--grain); background-ble
 #stage { position: relative; display: block; background: #130b17; min-width: 0; min-height: 0; overflow: hidden; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; aspect-ratio: auto; display: block; background: #1b1220; cursor: crosshair; }
 #view.tool { cursor: copy; }
+#view3d { position: absolute; inset: 0; width: 100%; height: 100%; display: none; touch-action: none; outline: none; }
+#view.over3d { background: transparent; }
+#zoom #z-3d { font: 800 13px/1 "Trebuchet MS", sans-serif; letter-spacing: .02em; }
+#zoom #z-3d[aria-pressed="true"] { background: #ffd23f; color: #2b1a00; }
 #toasts { position: absolute; top: .8rem; right: .8rem; left: auto; transform: none; display: flex; flex-direction: column; gap: .4rem; align-items: flex-end; pointer-events: none; z-index: 7; width: min(24rem, 52%); }
 .toast { background: rgba(38, 22, 46, .94); border: 0; padding: .45rem 1.1rem; border-radius: 1.2rem; font-weight: 700; font-size: .92rem; text-align: center;
   box-shadow: inset 0 .12rem 0 rgba(255, 255, 255, .22), 0 .18rem 0 var(--edge), 0 0 0 .15rem var(--accent), 0 .5rem .9rem var(--shadow); animation: pop .3s steps(4) both; }
@@ -343,10 +347,11 @@ body.calm .chip-cash b { animation: none !important; }
   #ticker, #hint { display: none !important; }
   #app { grid-template-rows: auto minmax(0, 1fr) 0; }
   #zoom { bottom: .6rem !important; right: .6rem !important; }
+  #placebar { left: .6rem !important; right: 3.9rem !important; transform: none !important; max-width: none !important; }
   #stage #advisor { width: calc(100% - 1.6rem); max-width: 24rem; font-size: .76rem; }
   #toasts { top: auto; bottom: 4.2rem; right: .6rem; left: .6rem; width: auto; align-items: center; }
   #lanecard { max-width: calc(100% - 1.2rem); }
-  #tutorial { left: .6rem !important; right: .6rem !important; width: auto !important; max-width: none !important; bottom: 4.2rem !important; top: auto !important; }
+  #tutorial { left: .6rem !important; right: 3.9rem !important; width: auto !important; max-width: none !important; bottom: 4.2rem !important; top: auto !important; }
   /* top bar: icons and numbers only */
   #topbar { gap: .3rem; padding: .3rem .45rem .4rem; min-height: 0; }
   .brand, .stat .lbl, .rstars { display: none !important; }

@@ -202,3 +202,31 @@ two failed bookings (was one) and Franchise Two's medals were tightened to 24/34
 - **A real fresh reviewer and Andy** should play map 1 by hand (the playtest here was a scripted first-timer).
 - **Pacing check** stays WARN (no bots to pace) and **tests** WARN (no online play): both by design.
 - `add-game.sh` does not add the score-pad script for this game (its UI script is `src/ui.js`); see SHELF-ENTRY.md.
+
+
+## 3D view (try it)
+
+Settings > "3D view (try it)", or the **3D** button under the zoom buttons, draws the same game in 3D with
+[Babylon.js](https://www.babylonjs.com/) 9.38.1 (`src/babylon.js`, Apache License 2.0, free for commercial use). Only the
+drawing changes: `src/view3d.js` builds the floor, walls, clay plinths with each piece's clay art on top, and the guests and
+staff as clay figures; `game.js` keeps every rule, the input and the panels, and draws the ghost, badges, bubbles and floaters
+over the 3D floor at the spots `View3D.project` gives it. Babylon (about 9 MB, 2 MB gzipped) loads only when 3D is switched
+on. Test: `tests/view3d.js` (desktop, phone portrait and landscape).
+
+## Lanes for groups, Ball Returns, Lane Tables and Servers (Dec 4, 2026)
+
+- **Up to 4 bowlers per lane.** The guest who starts a game brings up to three more from the lane's queue; they take
+  turns frame by frame (the overhead monitor and the Data screen show who's up), everyone pays and gets their own score.
+  A game lasts about 1.6x as long for two and 2.8x for four. A booking's prep wraps up a group game already on its lanes.
+- **Ball Returns matter.** Between throws the bowler walks to the ball return, picks the ball up and walks back. A covered
+  lane (each Ball Return covers 2 lanes, a Ball Runner 3 to 5) has the ball waiting: games run 12% quicker and guests are
+  happier. An uncovered lane's bowler stands at the hood waiting: games run 45% slower.
+- **Lane Table** (Amenities, $220, 2x1): put it within 2 tiles of a lane's door. Bowlers waiting their turn sit on its
+  stools (comfier games).
+- **Server** (Staff, 1 star, $35/day): with a Lane Table and a food counter, hungry bowlers order at the table and the
+  Server carries it from the nearest Snack Bar or Pizza Counter (paid at that counter's price, a "Table service!" review).
+- Coach Spare suggests a table when groups bowl, then a Server.
+
+Campaign after these changes (scripted player, 3 seeds per map): 47 of 54 runs won, as before. Weak spots to playtest:
+Booked Solid 1/3 and The MegaBowl Showdown 2/3 (better than before), Franchise Two 1/3 (worse: its two failures came on day 8
+and 9, before its goals were in reach). Busier lanes also dirty rental shoes faster, so a Shoe Cleaner matters sooner.

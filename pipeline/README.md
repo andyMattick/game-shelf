@@ -17,6 +17,7 @@ can stick them in a repo and start sharpening them with each check, positive fee
 | **Lead** | The agent talking with Andy. Runs the pipeline, hands out briefs, merges the work, ships. |
 | **Builder** | An agent that writes the game. It may be the same agent through stages 2 to 6 and 10. |
 | **Fresh reviewer** | A **new** agent that has never seen the build or its conversation. Used for the graphics review (5) and the fresh-eyes playtest (7), and to check a builder's claims. A builder never reviews its own work. |
+| **Tempo reviewer** | Hired Dec 4, 2026. Looks only at waiting: how long everyone else watches one player, and what they could be doing meanwhile (`briefs/11-less-waiting.md`). |
 | **Scripts** | `checks/run-all.mjs` and the game's own tests. They run at every stage and cost no tokens. |
 
 ## The stages
@@ -67,6 +68,13 @@ intents (what a piece will do next), checklists for blocked actions ("✗ 1 of 2
 (every gain or loss shown where it happens). Built the way Last Fleet's and End of Track's were (`help.js`,
 `tests/explain.js`, `tests/ux.js`).
 **Gate (scripts):** the **explain** check is PASS (it is a warning for games built before this stage existed).
+
+### 6b. Less waiting (the Tempo reviewer)
+Brief: `briefs/11-less-waiting.md`. Who: fresh reviewer, then the builder. Hired by Andy on Dec 4, 2026.
+Measure how much of a game one player spends only watching, then cut it by letting people act at the same time
+(plan, muster, buy, answer offers while someone else moves; simultaneous phases; one tap for one decision), never by
+skipping or fast-forwarding what others do.
+**Gate:** the README's "Waiting" numbers before and after; tests for every overlapping action; pacing and no-peek pass.
 
 ### 7. Fresh-eyes playtest
 Brief: `briefs/07-fresh-eyes-playtest.md`. Who: fresh reviewer.
