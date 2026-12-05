@@ -16,7 +16,8 @@
   const PARAMS = k => P[k] || P.prospector;
   // deterministic dice from what the bot can see
   function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function dice(v, pid, salt) { const s = v.stations[v.turn.sid]; return (hashStr(`${v.gid}|${v.v}|${pid}|${v.round}|${s ? s.id + ':' + s.sys : '-'}|${salt}`) % 10000) / 10000; }
+  // v.v less the plan edits (st.pv): a waiting player planning ahead never changes what a bot does
+  function dice(v, pid, salt) { const s = v.stations[v.turn.sid]; return (hashStr(`${v.gid}|${v.v - (v.pv || 0)}|${pid}|${v.round}|${s ? s.id + ':' + s.sys : '-'}|${salt}`) % 10000) / 10000; }
 
   // strength of a side as a bot reckons it (attack plus a share of hull)
   function sideStrength(v, units) { let a = 0, h = 0; for (const u of units) { const t = u.t; const atk = t === 'station' ? LF.STATION.atk : t === 'dgun' ? LF.DEFS.gun.atk : t === 'dplat' ? LF.DEFS.plat.atk : (LF.SHIPS[t] ? LF.SHIPS[t].atk : 0); a += atk; h += u.hp; } return a * 1.0 + h * 0.35; }
@@ -50,10 +51,23 @@
   // how dangerous a world is to leave alone (Pandemic's outbreak pressure): hives break out, level-3 worlds grow hives
   function threat(v, id) { const q = v.pl[id]; if (q.bugs == null) return 0; const lv = LF.level(q); return (q.hive > 0 ? 14 : 0) + (lv >= 3 ? 7 : lv === 2 ? 3 : lv === 1 ? 1 : 0) + (v.discard.includes(id) ? -1 : 0); }
   function botAction(st, pid) {
-    const v = LF.view(st, pid); const a = decide(v, pid);
+    const v = LF.view(st, pid); let a = decide(v, pid);
+    if (a && a.t === 'buy') { const b = batchBuy(v, pid, a); if (!LF.check(st, pid, b)) a = b; }
     if (a && !LF.check(st, pid, a)) return a;
     // never stall: whatever the plan, fall back to something legal
     const L = LF.legal(st, pid); return L.find(x => x.t === 'end') || L.find(x => x.t === 'jump') || L.find(x => x.t === 'coast') || L[0] || { t: 'end' };
+  }
+  // one order for one decision (the Tempo pass, Dec 4, 2026): when the bot would buy the same ship again and again, it
+  // buys them in one go (one beat, "+3 troop carriers"). Ask decide() again on the view as it would be after each buy,
+  // and stop as soon as it would do anything else, so it buys exactly what it would have bought one at a time.
+  function batchBuy(v, pid, a) {
+    let n = 1, w = v;
+    while (n < 6) {
+      w = JSON.parse(JSON.stringify(w)); const s = w.stations[w.turn.sid];
+      w.players[pid].credits -= LF.SHIPS[a.ship].cost; s.ships[a.ship] += 1; w.v += 1;
+      const b = decide(w, pid); if (!b || b.t !== 'buy' || b.ship !== a.ship) break; n++;
+    }
+    return n > 1 ? { t: 'buy', ship: a.ship, n } : a;
   }
   function decide(v, pid) {
     const me = v.players[pid], s = v.turn.sid != null ? v.stations[v.turn.sid] : null, K = PARAMS(me.persona);
