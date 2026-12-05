@@ -177,6 +177,42 @@ defenders fire first, attackers may dig in) and a **timer** on the last one deci
 list, each sentence naming its rule in `engine.js`, is in DESIGN.md, "Simultaneous orders". Tests: `tests/simul.js`,
 `tests/browser-simul.js`, and `node tests/sim.js 300 '{"simul":true}'`.
 
+## Resources (setup option, Dec 5, 2026)
+Off by default; works with normal turns and with simultaneous orders. Wood and stone (talents stay the money): each
+home has a wood province and a stone province 3 to 5 steps away (a log or a stone block on the map), placed from the
+game's seed. **Mines** (20 talents) on resource land dig 1 a round, and 1 per worker with 2 or 3 working; the output
+piles up at the mine. **Workers** (5 talents, no general, never fight) mine or **haul**: a hauler carries 10 to one of
+your cities, and only then can you spend it. Without resources a galley costs 50, a catapult 80 and a city 60; each
+wood, stone or either takes 10, 15 or 10 off, down to half the base price (a city needs 1 of each to go below 30).
+Take a province with enemy workers and you **recruit** (5 talents each) or kill them; your legion carries off up to 10
+as **loot**. **Craftsmen** (a Roman name and one skill each; 10 wood and 10 stone trades and a rare Jack of all trades)
+are hired from a small pool each round (sealed bids in simultaneous orders). Wood, stone and talents can be traded in
+🤝 Deals. The full rule list, each sentence naming its rule in `engine.js`, is in DESIGN.md, "Resources"; Andy's notes
+in `../legions-resources-notes.md`. On screen: Wood · Stone in the top bar (tap it for **⛏ Mines and workers**: who
+works, who hauls, the piles, Move ▸), the shop's Worker, Mine and 🛠️ Craftsmen cards with live prices ("50 → 13 with 4
+wood"), the kill-or-recruit sheet, the map key and How to play. Tests: `tests/resources.js` (every named rule),
+`tests/browser-resources.js`, `node tests/sim.js 300 '{"resources":true}'` (with `"simul":true` and `"sieges":true` too).
+
+**Sims, Dec 5, 2026** (300 all-bot games each, 2 to 6 players, to the last Caesar with the 60-round safety net; `node
+tests/sim.js 100 '<options>' 0|100|200`). Resources off is the old game to the last digit (`node tests/sim.js 300`:
+battles/game 22.7, caesars captured 235, inflations 477; and old and new engines give byte-identical wars in 74 games
+across both modes).
+
+| Run | Errors | Ended by capture | Actions a game | Battles a game | Caesars captured | Win rate by personality |
+|---|---|---|---|---|---|---|
+| Normal, off | 0 | 28 | 1408 | 22.7 | 235 | builder 29, conqueror 36, horselord 20, just 33, navigator 19, serpent 23, vulture 28, wall 12 |
+| Normal, **on** | 0 | 30 | 1806 | 21.9 | 182 | builder 29, conqueror 35, horselord 17, just 26, navigator 29, serpent 20, vulture 23, wall 20 |
+| Simultaneous, off | 0 | 38 | 1688 | 20.6 | 318 | builder 26, conqueror 40, horselord 13, just 23, navigator 21, serpent 29, vulture 27, wall 21 |
+| Simultaneous, **on** | 0 | 33 | 2262 | 19.9 | 270 | builder 26, conqueror 37, horselord 14, just 24, navigator 23, serpent 26, vulture 32, wall 17 |
+| Simultaneous + sieges, off | 0 | 41 | 1710 | 23.7 | 324 | builder 30, conqueror 32, horselord 14, just 24, navigator 21, serpent 31, vulture 28, wall 20 |
+| Simultaneous + sieges, **on** | 0 | 37 | 2287 | 25.4 | 274 | builder 24, conqueror 34, horselord 14, just 30, navigator 24, serpent 25, vulture 28, wall 21 |
+
+With resources on, a game has about 9 mines, 33 to 48 workers and 5 to 7 craftsmen; mines dig 1,070 to 1,230 wood and
+stone, 330 to 420 of it is spent on discounts, and a Caesar ends with about 120 to 170 in store (the bots dig more than
+they spend: see the open questions). Galleys getting cheaper lifts the Navigator (19% to 29% in the normal game); the
+Wall gains a little from cheap catapults; the Conqueror still leads every run. In simultaneous orders bots recruit few
+captives (about 1 in 30): the choice comes after the buy, when their talents are spent.
+
 ## Bot personalities (secret)
 Every bot gets one at random, with a neutral Roman name; the results screen reveals who was who.
 Severus the Conqueror (attacks at slim odds), Hadrian the Builder (cities, roads, walls, signs peace), Agrippa the
@@ -281,6 +317,9 @@ it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesa
   `tests/browser-tempo.js` (Playwright): plan, muster and envoys while a bot marches, ▶ March them on your turn, the
   phone row (44 px buttons), and online: a waiting player's muster goes in during another's march, and the
   compare-and-set cases (shots `tests/shots/tempo-*.jpg`).
+- `node tests/resources.js` (no browser): the Resources option, every named rule (`LR.RES_RULES`) on a board laid out
+  by hand, placement over 200 seeds, prices and floors, yields, hauling, capture, loot, craftsmen and their bids, one
+  test per skill, trades in both modes, determinism and replay, and the game unchanged with the option off.
 - `node tests/nopeek.js`: bots never peek: their moves don't change when other bots' personalities, the dice seed or
   others' envoys are shuffled; `LRHelp.view` hides the same things.
 - `tests/ux.js` (desktop and phone): the tour starts by itself and highlights each target, never covered on a phone;

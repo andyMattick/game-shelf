@@ -791,7 +791,8 @@
         const seen = watch(f.pid);
         if (seen) { const bb = bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] }); for (let q = 0; q < (f.n || 1); q++) bb.items.push({ item: f.item, at: f.at }); }
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
-          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(provPt(f.at), 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (g && !vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(seaPt(f.at), 12); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; built.push({ p: f.at, t0: t }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); dust([c[0] + 0.1, hAt(c[0], c[1]), c[1]]); }
@@ -806,8 +807,36 @@
       if (f.kind === 'offer') { step(0.1, () => {}); return; }
       if (f.kind === 'inflation') { step(0.2, () => { hooks.inflation && hooks.inflation(f); }); return; }
       if (f.kind === 'turn') { boughtSummary(); step(0.1, () => { hooks.turn && hooks.turn(f); }); return; }
+      if (ART.RES_FX[f.kind]) return playRes(f); // resources (an option)
       if (playSim(f)) return;
       if (f.kind === 'over') { step(0.5, () => { hooks.over && hooks.over(f); }); return; }
+    }
+    // ---------- resources (an option): mines yield, workers haul, captures; each is a beat where it happens ----------
+    function resSync() { if (st && st.res && vis) { vis.res = clone(st.res); vis.leaders.forEach((l, i) => { if (st.leaders[i] && st.leaders[i].loot) l.loot = clone(st.leaders[i].loot); }); for (const p of vis.players) { const q = st.players[p.id]; if (q) { p.wood = q.wood; p.stone = q.stone; p.gold = q.gold; } } } }
+    function playRes(f) {
+      const marks = ART.resFx(f), who = f.pid != null ? f.pid : f.by, seen = who != null && watch(who), color = who != null && vis.players[who] ? COL(vis.players[who].color) : '#ffe7a8';
+      if (f.kind === 'haul' && seen && f.from != null) {
+        const pts = [provPt(f.from)].concat((f.path || [{ p: f.to }]).map(ptOf)), r = route(pts);
+        step(reduced ? 0.4 : 0.85, () => { beat = { stage: 'go', A: pts[0], B: pts[pts.length - 1], r, color, t0: t }; bringIntoView(pts[pts.length - 1]); seqInfo('go', f, { what: 'haul' }); snd('tick'); }, null, () => { beat = null; resSync(); for (const m of marks) label(m.text, provPt(m.p), color, 1.2); });
+        return;
+      }
+      step(fast() || !seen ? 0.25 : 0.7, () => { for (const m of marks) label(m.text, provPt(m.p), color, 1.3); if (seen && marks.length && f.kind !== 'mines') bringIntoView(provPt(marks[0].p)); if (f.kind === 'resCapture' || f.kind === 'captives') snd('chain'); resSync(); });
+    }
+    function drawRes(ppu) {
+      if (!vis || !vis.res || (AR && AR.on)) return;
+      const M2 = ART.resMarks(vis), k = clamp(ppu / 38, 0.95, 1.35);
+      for (const b of M2.land) {
+        const x = ux(P[b.p].x + 22), z = uz(P[b.p].y + 64), q = project([x, hAt(x, z) + 0.02, z]); if (!q || q[0] < -40 || q[0] > vw + 40 || q[1] < -20 || q[1] > vh + 20) continue;
+        const o = vis.own[b.p]; b.color = o >= 0 ? COL(vis.players[o].color) : null;
+        placed.push(ART.resBadge(ctx, q[0], q[1], b, k, FONT));
+      }
+      for (const o of M2.other) {
+        const x = ux(P[o.p].x - 30), z = uz(P[o.p].y + 64), q = project([x, hAt(x, z) + 0.02, z]); if (!q || q[0] < -40 || q[0] > vw + 40 || q[1] < -20 || q[1] > vh + 20) continue;
+        const txt = (o.n ? '👷' + o.n : '') + (o.cargo ? ' 🧺' + o.cargo : '') + (o.pile ? ' 📦' + o.pile : ''); ctx.font = `700 ${11 * k}px sans-serif`; const w = ctx.measureText(txt).width + 10 * k;
+        rr(q[0] - w / 2, q[1] - 9 * k, w, 18 * k, 5 * k); ctx.fillStyle = 'rgba(28,18,10,.82)'; ctx.fill(); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#f6e3a8'; ctx.fillText(txt, q[0], q[1] + 0.5); placed.push([q[0] - w / 2, q[1] - 9 * k, q[0] + w / 2, q[1] + 9 * k]);
+      }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     }
     // ---------- simultaneous orders (engine: the simultaneous-orders section) ----------
     const hitsOf = shots => { const o = { i: 0, c: 0, k: 0 }; for (const s of shots || []) if (s.hit && o[s.kind] != null) o[s.kind]++; return o; };
@@ -1081,6 +1110,7 @@
       };
       const showNames = !(portrait() && ppu < 24);
       if (showNames) for (let p = 0; p < P.length; p++) { const x = ux(P[p].x), z = uz(P[p].y + 36), fs = clamp(ppu * 0.2, 10.5, 14); const w = vis.weather && vis.weather.land[p]; nameAt([x, hAt(x, z) + 0.02, z], PNAME[p], fs, P[p].home ? '#ffd2c0' : '#f8efd8', String(P[p].value), P[p].home, w ? (w === 'snow' ? '❄️' : w === 'mud' ? '🌧️' : '🌪️') : null); }
+      drawRes(ppu); // resources: a log or a stone block on resource land, the mine, its pile and its workers
       if (ppu > 26) for (const s of SEA) { const p = project([ux(s.x), 0, uz(s.y + 40)]); if (!p) continue; const fs = clamp(ppu * 0.18, 10, 14); ctx.font = `italic 600 ${fs}px ${FONT}`; const txt = s.name + (vis.weather && vis.weather.sea[s.id] ? ' ⛈️' : ''), w = ctx.measureText(txt).width; const box = [p[0] - w / 2, p[1] - fs / 2, p[0] + w / 2, p[1] + fs / 2]; if (overlaps(box, 4)) continue; placed.push(box); ctx.fillStyle = 'rgba(214,236,250,.72)'; ctx.fillText(txt, p[0], p[1]); }
       // 4. the plates themselves
       for (const b of plates) {

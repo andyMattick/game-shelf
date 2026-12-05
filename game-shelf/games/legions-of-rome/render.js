@@ -96,7 +96,25 @@
         if (b.stage === 'go' || k >= 1) ring(b.pts[n - 1], 20 + 5 * pulse, 4);
       }
     }
+    // resources (an option): each mine yield, haul and capture is a short beat where it happens
+    function resSync() { if (st && st.res && vis) { vis.res = clone(st.res); for (const p of vis.players) { const q = st.players[p.id]; if (q) { p.wood = q.wood; p.stone = q.stone; p.gold = q.gold; } } } }
+    function playRes(f) {
+      const marks = ART.resFx(f), who = f.pid != null ? f.pid : f.by, seen = who != null && watch(who), color = who != null && vis.players[who] ? COL(vis.players[who].color) : '#ffe7a8';
+      if (f.kind === 'haul' && seen && f.from != null) {
+        const pts = [ptOf({ p: f.from })].concat((f.path || [{ p: f.to }]).map(ptOf));
+        step(reduced ? 0.4 : 0.85, () => { goBeat(f, pts, 'haul'); focus(pts[pts.length - 1][0], pts[pts.length - 1][1]); }, null, () => { beat = null; resSync(); for (const m of marks) label(m.text, P[m.p].x, P[m.p].y - 30, color, 1.2); });
+        return;
+      }
+      step(fast() || !seen ? 0.25 : 0.7, () => { for (const m of marks) label(m.text, P[m.p].x, P[m.p].y - 30, color, 1.3); resSync(); });
+    }
+    function drawRes() {
+      if (!vis || !vis.res) return;
+      const M2 = ART.resMarks(vis), k = Math.max(0.75, Math.min(1.2, cam.z / 0.55));
+      for (const b of M2.land) { const [x, y] = proj(P[b.p].x + 22, P[b.p].y + 60); if (x < -40 || x > vw + 40 || y < -20 || y > vh + 20) continue; const o = vis.own[b.p]; b.color = o >= 0 ? COL(vis.players[o].color) : null; ART.resBadge(ctx, x, y, b, k, '"Cinzel", Georgia, serif'); }
+      for (const o of M2.other) { const [x, y] = proj(P[o.p].x - 30, P[o.p].y + 60); if (x < -40 || x > vw + 40 || y < -20 || y > vh + 20) continue; const txt = (o.n ? '👷' + o.n : '') + (o.cargo ? ' 🧺' + o.cargo : '') + (o.pile ? ' 📦' + o.pile : ''); ctx.font = `700 ${11 * k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 10 * k; ctx.fillStyle = 'rgba(28,18,10,.82)'; ctx.fillRect(x - w / 2, y - 9 * k, w, 18 * k); ctx.fillStyle = '#f6e3a8'; ctx.fillText(txt, x, y + 0.5); }
+    }
     function play(f) {
+      if (ART.RES_FX[f.kind]) return playRes(f);
       if (f.kind === 'move' || f.kind === 'retreat') {
         const pts = [ptOf({ p: f.from })].concat((f.path || [{ p: f.to }]).map(ptOf));
         beats(f, pts, f.kind);
@@ -166,7 +184,8 @@
         const seen = watch(f.pid); for (let q = 0; q < (f.n || 1); q++) addBought(f.pid, { item: f.item, at: f.at });
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
           const pl = vis.players[f.pid];
-          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(P[f.at].x, P[f.at].y - 10, 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (!vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(SEA[f.at].x, SEA[f.at].y); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); dust(x + 10, y); }
@@ -329,6 +348,7 @@
       for (const it of list) it.d();
       // names on top
       drawNames();
+      drawRes();
     }
     function badge(x, y, text, k, col) {
       ctx.font = `700 ${Math.max(9, 12 * k)}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

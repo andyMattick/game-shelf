@@ -285,6 +285,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .overlay.cover{background:#1c110b}
 #game.simul #panel .acts .btn.small{min-height:44px}
 @media (max-width:640px){.choiceRow .btn{flex:1 1 45%}.simStatus{font-size:12px}}
+
+/* resources (an option): wood and stone icons, the shop's discount prices, the workers sheet, craftsmen and captives */
+.ri{width:18px;height:18px;vertical-align:-4px;margin:0 1px}#resStat b{display:flex;align-items:center;gap:3px;font-size:17px}#resStat b .ri{width:20px;height:20px}
+.shop button .p s{opacity:.6;font-weight:600;margin-right:3px}.shop button .t .ri{width:13px;height:13px;vertical-align:-2px}
+#game.res #panel .acts .btn.small{min-height:44px}
+.resKeep{grid-column:1/-1;display:flex;align-items:center;gap:8px;font:600 13px var(--body);min-height:44px}.resKeep input{width:22px;height:22px}
+.wkGroup{border-top:1px solid var(--line);padding:8px 0}.wkGroup h4{margin:0 0 6px;font:700 15px var(--display);display:flex;align-items:center;gap:6px;flex-wrap:wrap}.wkGroup h4 small{font:600 12px var(--body);color:var(--mut)}
+.wkRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0;font:600 14px/1.25 var(--body)}.wkRow .nm{flex:1 1 150px}.wkRow .nm small{display:block;color:var(--mut);font-weight:500}
+.wkRow .btn{min-height:44px;min-width:44px;padding:6px 10px}.wkRow .btn[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}
+.craftRow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.craftRow .who{flex:1 1 200px}.craftRow .btn{min-height:44px}.craftRow .stepper .btn,.wkRow .btn{min-width:44px}.craftRow .sk{display:block;font:600 13px var(--body);color:#e8d6b8}
+.tradeGrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;margin:6px 0}.tradeGrid .stepper .btn{min-width:44px;min-height:44px}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>
@@ -338,6 +349,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="stat"><small id="seasonLbl">Spring · Year 1</small><b id="season">🌱</b></div>
     <div class="stat" id="goldStat"><small>Treasury</small><b id="gold"><span class="coin">T</span>0</b></div>
     <button class="stat statBtn" id="incomeStat" aria-label="Tribute: what your land pays"><small>Tribute</small><b id="income">+0</b></button>
+    <button class="stat statBtn hidden" id="resStat" aria-label="Wood and stone: your mines and workers"><small>Wood · Stone</small><b id="resv">0 0</b></button>
     <div class="stat" id="inflBox"><small>Prices</small><b id="infl">×1</b></div>
     <button class="stat vpChip hidden" id="vpBox" aria-label="Victory points: the scoreboard"><small>🏆<span class="vpl"> Points</span></small><b id="vp">0</b></button>
     <div id="who"></div>
