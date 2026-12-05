@@ -776,6 +776,10 @@
       if (f.kind === 'conquer') { step(fast() ? 0.35 : 0.6, () => { vis.own[f.at] = f.pid; buildOwn(); flags.push({ p: f.at, pid: vis.players[f.pid].color, t0: t }); snd('flag'); hooks.conquer && hooks.conquer(f); }); return; }
       if (f.kind === 'eliminated') { step(2.2, () => { const h = st.players[f.pid].home, Pt = provPt(h); if (cam.user <= 0) focusXZ(Pt[0], Pt[2]); label(`Caesar ${st.players[f.pid].name} is captured!`, Pt, '#ffd36b', 2.4, true); snd('fanfare'); hooks.eliminated && hooks.eliminated(f); }, null, () => { vis = clone(st); buildOwn(); }); return; }
       if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { const Pt = provPt(h); coins(Pt); label(`+${f.amount} talents`, Pt, '#ffd36b', 1.4); snd('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
+      if (f.kind === 'merc') { // a mercenary band musters (or rises as guerrillas) in its homeland
+        step(fast() ? 0.15 : watch(f.pid) ? 0.9 : 0.4, () => { const a = army(f.at, f.pid); a.i += f.u.i; a.c += f.u.c; a.k += f.u.k; if (watch(f.pid) || f.guerrilla) { bringIntoView(provPt(f.at)); label(f.guerrilla ? '⚔️ Guerrillas!' : '+ Mercenaries', provPt(f.at), COL(vis.players[f.pid].color), 1.2); } sparks(provPt(f.at), 10); snd('build'); });
+        return;
+      }
       if (f.kind === 'buy') {
         const seen = watch(f.pid);
         if (seen) { const bb = bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] }); for (let q = 0; q < (f.n || 1); q++) bb.items.push({ item: f.item, at: f.at }); }
@@ -1205,6 +1209,7 @@
       focus: (wx, wy, zf) => { cam.user = 0; focusXZ(ux(wx), uz(wy), zf ? cam.fitDist / zf : 0); },
       focusProv: (p, zf) => { const Pt = provPt(p); cam.user = 0; const far = !zf && cam.ty.dist > cam.fitDist * 0.62, k = far ? 0.35 : 0; focusXZ(Pt[0] * (1 - k), (Pt[2] + 0.3) * (1 - k) + 0.3 * k, zf ? cam.fitDist / zf : far ? cam.fitDist * 0.55 : 0); }, // from far out: home, leaning toward the middle sea
       zoom: f => zoomTo(cam.ty.dist / f),
+      pan: (dx, dy) => panBy(dx, dy), // screen pixels, as if dragging the map
       rotate: d => { cam.home = false; cam.user = 1; cam.ty.yaw += d; },
       tilt: () => { cam.home = false; cam.user = 1; const i = TILTS.findIndex(x => x > cam.ty.pitch + 0.05); cam.ty.pitch = TILTS[i < 0 ? 0 : i]; return cam.ty.pitch; },
       overview: () => { if (AR && AR.on) return AR.reset(); cam.home = true; cam.user = 0; const f = cam.fit; Object.assign(cam.ty, f); },

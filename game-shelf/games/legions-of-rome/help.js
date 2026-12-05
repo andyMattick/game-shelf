@@ -131,6 +131,7 @@
     turnItems(add, v, pid, ['buy'], ['buying time', 'you buy after marching, battles and tribute']);
     add('home', LR.ownsHome(v, pid), `you hold ${P[home].name}, your home`, `${P[home].name}, your home, is lost: win it back to buy`);
     const cost = LR.price(v, item); add('gold', pl.gold >= cost, `${pl.gold} of ${cost} talents`);
+    if (item === 'gen') { const n = LR.genCount(v, pid); add('cap', n < LR.GEN_CAP, `${n} of at most ${LR.GEN_CAP} generals`, `you have ${LR.GEN_CAP} generals, the most allowed`); }
     const mineNoCity = P.filter(p => v.own[p.id] === pid && !v.city[p.id]), mineOpen = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id]);
     if (item === 'galley') {
       if (at == null) { const free = P[home].seas.filter(z => !LR.galleysAt(v, z).some(g => g.pid !== pid)); add('sea', free.length, `${plural(free.length, 'sea')} next to ${P[home].name} to launch into`, `enemy galleys hold every sea next to ${P[home].name}`); }

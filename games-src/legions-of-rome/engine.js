@@ -16,8 +16,8 @@
     { name: 'Purple', hex: '#7b3fa0' }, { name: 'Crimson', hex: '#b8262e' }, { name: 'Gold', hex: '#d39b1e' },
     { name: 'Blue', hex: '#2f63b8' }, { name: 'Green', hex: '#2f8a4c' }, { name: 'Bronze', hex: '#8a5a2b' }
   ];
-  const BASE = { i: 10, c: 25, k: 40, galley: 25, city: 30, fort: 25 };
-  const NAME = { i: 'infantry', c: 'cavalry', k: 'catapult', galley: 'galley', city: 'city', fort: 'fortification' };
+  const BASE = { i: 10, c: 25, k: 40, galley: 25, city: 30, fort: 25, gen: 60 };
+  const NAME = { i: 'infantry', c: 'cavalry', k: 'catapult', galley: 'galley', city: 'city', fort: 'fortification', gen: 'general' };
   const HIT = { i: 4, c: 5, k: 6, g: 3 };      // the roll needed to hit each kind of target, before advantage
   const WORTH = { i: 1, c: 2.4, k: 4, g: 1 };
   const LEGION = 7;                          // a leader leads at most 7 units: one legion
@@ -273,11 +273,24 @@
     if (a.t === 'propose') {
       if (st.step !== 'move' && st.step !== 'buy') return 'Envoys travel when you march or buy.';
       const T = st.players[a.to]; if (!T || T.out || a.to === pid) return 'Pick a rival Caesar.';
+      if (st.offers.some(o => (o.from === pid && o.to === a.to) || (o.from === a.to && o.to === pid))) return 'An offer is already waiting.';
+      const kind = a.kind || 'peace', envoyKey = pid + ':' + a.to + (kind === 'peace' ? '' : ':' + kind);
+      if (st.envoy && st.envoy[envoyKey] === st.round) return 'Your envoys already went there this round.';
+      if (kind === 'ransom' || kind === 'buygen') { // talents for a general: one of yours they hold, or one of theirs
+        const L = st.leaders[a.leader], g = a.gold;
+        if (!Number.isInteger(g) || g < 1) return 'Offer some talents.';
+        if (g > st.players[pid].gold) return 'You don\'t have that many talents.';
+        if (kind === 'ransom') { if (!L || L.alive || L.pid !== pid || L.held !== a.to) return 'They don\'t hold that general.'; }
+        else { if (!L || !L.alive || L.pid !== a.to || L.kind !== 'general') return 'Pick one of their generals.'; if (genCount(st, pid) >= GEN_CAP) return `You already have ${GEN_CAP} generals.`; if (genCount(st, a.to) <= 1) return 'They have only one general left.'; }
+        return null;
+      }
+      if (kind !== 'peace') return 'Unknown offer.';
       if (oathbreaker(st, pid)) return 'Nobody will sign a treaty with an oathbreaker.';
       if (atPeace(st, pid, a.to)) return 'You are already at peace.';
-      if (st.offers.some(o => (o.from === pid && o.to === a.to) || (o.from === a.to && o.to === pid))) return 'An offer is already waiting.';
       if (a.years !== 1 && a.years !== 2) return 'Peace for one year or two.';
-      if (st.envoy && st.envoy[pid + ':' + a.to] === st.round) return 'Your envoys already went there this round.';
+      // treaty terms: prisoners you free (theirs, held by you) and prisoners you ask back (yours, held by them)
+      for (const id of a.free || []) { const L = st.leaders[id]; if (!L || L.alive || L.held !== pid || L.pid !== a.to) return 'You can only free their generals that you hold.'; }
+      for (const id of a.back || []) { const L = st.leaders[id]; if (!L || L.alive || L.held !== a.to || L.pid !== pid) return 'You can only ask back your generals that they hold.'; }
       return null;
     }
     const step = st.step;
@@ -319,9 +332,24 @@
       if (!(Number.isInteger(n) && n >= 1 && n <= 50)) return 'Buy from 1 to 50 at a time.';
       if (n > 1 && !(item === 'i' || item === 'c' || item === 'k')) return 'Only troops are bought several at a time.';
       if (st.players[pid].gold < price(st, item) * n) return n > 1 ? `Not enough talents for ${n}.` : 'Not enough talents.';
+      if (item === 'gen' && genCount(st, pid) >= GEN_CAP) return `You already have ${GEN_CAP} generals.`;
+      if (a.to != null) { // new troops can join a leader at home straight away (Andy, Dec 2026: "so you can muster less")
+        if (!(item === 'i' || item === 'c' || item === 'k')) return 'Only troops join a leader.';
+        const L = st.leaders[a.to]; if (!L || L.pid !== pid || !L.alive || L.loc !== st.players[pid].home) return 'That leader is not at home.';
+      }
       if (item === 'galley') { const home = st.players[pid].home; if (!P[home].seas.includes(a.at)) return 'Galleys are launched into a sea next to your home.'; if (galleysAt(st, a.at).some(g => g.pid !== pid)) return 'Enemy galleys hold that sea.'; return null; }
       if (item === 'city') return st.own[a.at] === pid && !st.city[a.at] ? null : 'Build a city in a province you hold that has none.';
       if (item === 'fort') return st.own[a.at] === pid && st.city[a.at] && !st.fort[a.at] ? null : 'Fortify one of your cities.';
+      return null;
+    }
+    if (a.t === 'merc') {
+      if (step !== 'buy') return 'Mercenaries are hired when you buy.';
+      const m = mercMarket(st).find(x => x.id === a.band); if (!m) return 'That band is not for hire this round.';
+      if (st.players[pid].gold < mercPrice(st, pid, m)) return 'Not enough talents.';
+      const hp = mercHome(m), owner = st.own[hp.id];
+      if (owner !== pid && owner >= 0 && atPeace(st, pid, owner)) return `You are at peace with ${st.players[owner].name}: no guerrillas in ${hp.name}.`;
+      // guerrillas rise only where nobody else's troops stand guard (a garrison would have to fight them at once)
+      if (presentPids(st, hp.id).some(q => q !== pid && count(units(st, hp.id, q)))) return owner === pid ? `Enemy troops are in ${hp.name}: drive them out first.` : `${hp.name} is guarded: guerrillas can only rise where no one else has troops.`;
       return null;
     }
     if (a.t === 'road') {
@@ -343,11 +371,14 @@
     const st = clone(state); st.v++;
     const me = st.players[pid];
     if (a.t === 'propose') {
-      const T = st.players[a.to];
-      st.envoy = st.envoy || {}; st.envoy[pid + ':' + a.to] = st.round;
-      log(st, `🕊️ ${me.name} sends envoys to ${T.name}, offering peace for ${a.years} year${a.years > 1 ? 's' : ''}.`, pid);
-      if (T.bot) answer(st, { from: pid, to: a.to, years: a.years }, botAccepts(st, pid, a.to));
-      else { st.offers.push({ from: pid, to: a.to, years: a.years, round: st.round }); fx(st, 'offer', { from: pid, to: a.to, years: a.years }); }
+      const T = st.players[a.to], kind = a.kind || 'peace';
+      st.envoy = st.envoy || {}; st.envoy[pid + ':' + a.to + (kind === 'peace' ? '' : ':' + kind)] = st.round;
+      const o = kind === 'peace' ? { from: pid, to: a.to, years: a.years, round: st.round } : { kind, from: pid, to: a.to, leader: a.leader, gold: a.gold, round: st.round };
+      if (kind === 'peace' && (a.free || []).length) o.free = a.free.slice();
+      if (kind === 'peace' && (a.back || []).length) o.back = a.back.slice();
+      log(st, `🕊️ ${me.name} sends envoys to ${T.name}, ${offerText(st, o)}.`, pid);
+      if (T.bot) answer(st, o, botAnswers(st, o));
+      else { st.offers.push(o); fx(st, 'offer', Object.assign({}, o)); }
       return st;
     }
     if (a.t === 'answer') { const o = st.offers.find(x => x.from === a.from && x.to === pid); st.offers = st.offers.filter(x => x !== o); answer(st, o, !!a.yes); return st; }
@@ -373,7 +404,15 @@
     if (a.t === 'endMove') { startBattles(st); return st; }
     if (a.t === 'fight') { fightRounds(st, a.all ? 999 : 1); return st; }
     if (a.t === 'retreat') { retreat(st, a.to); return st; }
-    if (a.t === 'buy') { buy(st, pid, a.item, a.at, a.n == null ? 1 : a.n); return st; }
+    if (a.t === 'buy') { buy(st, pid, a.item, a.at, a.n == null ? 1 : a.n, a.to); return st; }
+    if (a.t === 'merc') {
+      const m = mercMarket(st).find(x => x.id === a.band), hp = mercHome(m), cost = mercPrice(st, pid, m), mine = st.own[hp.id] === pid, was = st.own[hp.id];
+      me.gold -= cost; addUnits(st, hp.id, pid, m.u, true);
+      st.mercs = st.mercs && st.mercs.round === st.round ? st.mercs : { round: st.round, taken: [] }; st.mercs.taken.push(m.id);
+      fx(st, 'merc', { pid, band: m.id, at: hp.id, u: m.u, guerrilla: !mine, cost, name: m.name });
+      log(st, mine ? `${me.name} hires the ${m.name} for ${cost} talents; they muster in ${hp.name}.` : `⚔️ ${me.name} pays ${cost} talents to the ${m.name}, who rise as guerrillas in ${hp.name}${was >= 0 ? `, inside ${st.players[was].name}'s land` : ''}!`, pid, !mine);
+      return st;
+    }
     if (a.t === 'road') {
       st.roads.push({ a: a.a, b: a.b, pid });
       fx(st, 'road', { pid, a: a.a, b: a.b });
@@ -383,8 +422,37 @@
     if (a.t === 'endTurn') { endTurn(st); return st; }
     return st;
   }
+  // the words for an offer ("offering 40 talents to ransom General Agrippa")
+  function offerText(st, o) {
+    const gn = id => 'General ' + genName(st, st.leaders[id]);
+    if (o.kind === 'ransom') return `offering ${o.gold} talents to ransom ${gn(o.leader)}`;
+    if (o.kind === 'buygen') return `offering ${o.gold} talents for ${gn(o.leader)} to change sides`;
+    const terms = [(o.free || []).length && `freeing ${o.free.map(gn).join(' and ')}`, (o.back || []).length && `asking ${o.back.map(gn).join(' and ')} back`].filter(Boolean);
+    return `offering peace for ${o.years} year${o.years > 1 ? 's' : ''}${terms.length ? ', ' + terms.join(', ') : ''}`;
+  }
+  // what a general is worth in talents to the bots: his legion's worth of troops, more the longer the war has to run
+  const genValue = (st) => Math.round((40 + 4 * Math.max(0, roundsLeft(st))) * (st.inflation || 1));
+  function botAnswers(st, o) {
+    const me = persona(st, o.to), w = whim(st, o.to, o.from * 7 + (o.leader | 0) + 31), val = genValue(st);
+    if (o.kind === 'ransom') return o.gold >= val * (0.75 + 0.5 * w) * (me.accept >= 0.5 ? 0.85 : 1); // greedy ones want more
+    if (o.kind === 'buygen') return genCount(st, o.to) > 3 && o.gold >= val * (1.3 + 0.6 * w);
+    if ((o.back || []).length > (o.free || []).length && w > 0.5) return false; // giving prisoners back costs them something
+    return botAccepts(st, o.from, o.to);
+  }
   function answer(st, o, yes) {
     const F = st.players[o.from], T = st.players[o.to];
+    if (o.kind === 'ransom' || o.kind === 'buygen') {
+      const L = st.leaders[o.leader], nm = 'General ' + genName(st, L);
+      const still = o.kind === 'ransom' ? (L && !L.alive && L.held === o.to && L.pid === o.from) : (L && L.alive && L.pid === o.to);
+      if (yes && still && F.gold >= o.gold) {
+        F.gold -= o.gold; T.gold += o.gold;
+        if (o.kind === 'ransom') { freePrisoner(st, L); log(st, `🤝 ${T.name} takes ${o.gold} talents and sends ${nm} home to ${F.name}.`, o.to, true); }
+        else { keepNames(st, o.from); keepNames(st, o.to); L.pid = o.from; L.color = F.color; L.loc = F.home; L.u = Z(); L.moved = true; log(st, `🤝 ${T.name} takes ${o.gold} talents: ${nm} now serves ${F.name}.`, o.to, true); }
+      } else log(st, yes && !still ? `The deal for ${nm} fell through.` : yes ? `${F.name} can no longer pay for ${nm}.` : `${T.name} turns down ${F.name}'s ${o.gold} talents for ${nm}.`, o.to);
+      fx(st, 'deal', { from: o.from, to: o.to, kind: o.kind, leader: o.leader, yes: !!(yes && still) });
+      return;
+    }
+    if (yes) { for (const id of (o.free || []).concat(o.back || [])) { const L = st.leaders[id]; if (L && !L.alive && L.held != null) freePrisoner(st, L); } }
     if (yes) { st.treaties.push({ a: o.from, b: o.to, until: st.round + o.years * 4 - 1 }); log(st, `🤝 ${T.name} accepts. ${F.name} and ${T.name} are at peace until the end of round ${st.round + o.years * 4 - 1}.`, o.to, true); }
     else log(st, `${T.name} sends the envoys of ${F.name} home. No peace.`, o.to);
     fx(st, 'treaty', { from: o.from, to: o.to, yes });
@@ -490,14 +558,54 @@
     log(st, `${st.players[pid].name} falls back from ${P[b.at].name} to ${P[to].name}.`, pid);
     nextBattle(st);
   }
-  // a captured general is put to the sword; a captured Caesar ends that player's war
+  // a captured general is held prisoner by the captor (Andy, Dec 2026: "negotiate for generals"): out of the war until
+  // he is ransomed, freed in a peace treaty, or the captor falls. A captured Caesar ends that player's war.
   function capture(st, l, by) {
     if (!l.alive || l.pid === by) return;
     if (l.kind === 'caesar') return eliminate(st, l.pid, by);
-    l.alive = false;
+    l.alive = false; l.held = by; l.u = Z();
     fx(st, 'captured', { leader: l.id, by, at: l.loc });
-    log(st, `${st.players[by].name} captures one of ${st.players[l.pid].name}'s generals.`, by);
+    log(st, `${st.players[by].name} captures General ${genName(st, l)} of ${st.players[l.pid].name} and holds him prisoner.`, by);
   }
+  // a prisoner goes home to his Caesar (if that Caesar is still in the war)
+  function freePrisoner(st, l) {
+    const owner = st.players[l.pid]; delete l.held;
+    if (!owner || owner.out) return;
+    l.alive = true; l.loc = owner.home; l.moved = true; l.u = Z();
+  }
+  // ---------- mercenaries (Andy, Dec 2026) ----------
+  // Bands for hire, each from a homeland. Three are in the market each round (the same three for everyone, from the
+  // game's id and the round, so the dice are untouched); a band hired is gone until the market changes next round.
+  // Hold the homeland and they sign on cheap and muster there. Don't, and you pay more and they rise as guerrillas in
+  // that province, if no one has troops there: on your next turn, standing alone, they take it.
+  const MERCS = [
+    { id: 'numid', name: 'Numidian horse', home: 'Numidia', u: { i: 0, c: 3, k: 0 } },
+    { id: 'baleari', name: 'Balearic slingers', home: 'Tarraconensis', u: { i: 4, c: 0, k: 0 } },
+    { id: 'cretan', name: 'Cretan archers', home: 'Creta', u: { i: 4, c: 0, k: 0 } },
+    { id: 'german', name: 'Germanic warband', home: 'Germania', u: { i: 5, c: 0, k: 0 } },
+    { id: 'gaul', name: 'Gallic horsemen', home: 'Lugdunensis', u: { i: 1, c: 2, k: 0 } },
+    { id: 'thrace', name: 'Thracian peltasts', home: 'Thracia', u: { i: 3, c: 1, k: 0 } },
+    { id: 'syrian', name: 'Syrian engineers', home: 'Syria', u: { i: 2, c: 0, k: 1 } },
+    { id: 'armen', name: 'Armenian cataphracts', home: 'Armenia', u: { i: 0, c: 3, k: 0 } },
+    { id: 'brit', name: 'British chariots', home: 'Britannia', u: { i: 2, c: 2, k: 0 } },
+    { id: 'dacian', name: 'Dacian falxmen', home: 'Dacia', u: { i: 4, c: 0, k: 0 } },
+    { id: 'arab', name: 'Arab camel riders', home: 'Arabia', u: { i: 1, c: 2, k: 0 } },
+    { id: 'rhodes', name: 'Rhodian siege crew', home: 'Asia', u: { i: 1, c: 0, k: 2 } },
+  ];
+  const mercHome = m => P.find(p => p.name === m.home);
+  function mercMarket(st) {
+    const out = [], n = MERCS.length; let h = (st.gid ^ Math.imul(st.round, 0x9E3779B1)) >>> 0;
+    while (out.length < 3) { h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; const m = MERCS[h % n]; if (!out.includes(m)) out.push(m); }
+    const taken = st.mercs && st.mercs.round === st.round ? st.mercs.taken : [];
+    return out.filter(m => !taken.includes(m.id));
+  }
+  function mercPrice(st, pid, m) {
+    const full = (m.u.i * BASE.i + m.u.c * BASE.c + m.u.k * BASE.k) * (st.inflation || 1);
+    return Math.round(st.own[mercHome(m).id] === pid ? full * 0.6 : full * 1.1); // at home they come cheap; raising guerrillas costs extra
+  }
+  const prisonersOf = (st, holder, owner) => st.leaders.filter(l => !l.alive && l.held === holder && (owner == null || l.pid === owner));
+  const GEN_CAP = 9; // the most generals one Caesar may have in the field (6 to start; more can be hired or bought)
+  const genCount = (st, pid) => st.leaders.filter(l => l.alive && l.pid === pid && l.kind === 'general').length;
   function eliminate(st, pid, by) {
     const V = st.players[pid], C = st.players[by];
     if (V.out) return;
@@ -509,7 +617,9 @@
     }
     for (const r of st.roads) if (r.pid === pid) r.pid = by;
     for (const g of st.galleys) if (g.alive && g.pid === pid) { g.pid = by; g.moved = true; }
+    keepNames(st, pid); keepNames(st, by);
     for (const l of st.leaders) if (l.alive && l.pid === pid) { if (l.kind === 'caesar') l.alive = false; else { l.pid = by; l.moved = true; } }
+    for (const l of st.leaders) if (!l.alive && l.held === pid) freePrisoner(st, l); // the fallen Caesar's prisoners go home
     st.treaties = st.treaties.filter(t => t.a !== pid && t.b !== pid); st.offers = st.offers.filter(o => o.from !== pid && o.to !== pid);
     fx(st, 'eliminated', { pid, by });
     log(st, `🦅 ${C.name} captures Caesar ${V.name}! Every province, legion and talent of ${V.name} now belongs to ${C.name} (+${gold + 100} talents).`, by, true);
@@ -553,15 +663,23 @@
   }
 
   // ---------- buying ----------
-  function buy(st, pid, item, at, n) {
+  function buy(st, pid, item, at, n, to) {
     n = n || 1;
     const me = st.players[pid], cost = price(st, item) * n; me.gold -= cost;
     const home = me.home;
     if (item === 'i' || item === 'c' || item === 'k') { addUnits(st, home, pid, { i: item === 'i' ? n : 0, c: item === 'c' ? n : 0, k: item === 'k' ? n : 0 }, true); fx(st, 'buy', n > 1 ? { pid, item, at: home, n } : { pid, item, at: home }); }
+    else if (item === 'gen') { // a new general takes the field at home (hired: a name of his own, no troops yet)
+      st.leaders.push({ id: st.leaders.length, pid, color: me.color, kind: 'general', loc: home, moved: true, alive: true, u: Z(), hired: true }); fx(st, 'buy', { pid, item, at: home });
+    }
     else if (item === 'galley') { st.galleys.push({ id: st.galleys.length, pid, color: me.color, sea: at, moved: true, alive: true }); fx(st, 'buy', { pid, item, at, sea: true }); }
     else if (item === 'city') { st.city[at] = 1; fx(st, 'buy', { pid, item, at }); }
     else if (item === 'fort') { st.fort[at] = 1; fx(st, 'buy', { pid, item, at }); }
+    let joined = 0;
+    if (to != null && (item === 'i' || item === 'c' || item === 'k')) { // as many as the legion has room for join the leader; the rest wait in camp
+      const L = st.leaders[to]; L.u = L.u || Z(); joined = Math.max(0, Math.min(n, LEGION - count(L.u))); L.u[item] = (L.u[item] | 0) + joined;
+    }
     me.income = income(st, pid);
+    if (joined) log(st, `${joined === n ? (n > 1 ? 'They join ' : 'It joins ') : joined + ' of them join '}${st.leaders[to].kind === 'caesar' ? 'Caesar' : 'General ' + genName(st, st.leaders[to])}'s legion.`, pid);
     log(st, `${me.name} buys ${n > 1 ? n + ' ' + (item === 'i' ? 'infantry' : item === 'k' ? 'catapults' : 'cavalry') : item === 'i' ? 'infantry' : item === 'k' ? 'a catapult' : 'a ' + NAME[item]} for ${cost} talents${item === 'city' || item === 'fort' ? ' in ' + P[at].name : ''}.`, pid);
   }
 
@@ -590,21 +708,22 @@
   // ---------- victory points (a war of N years): everything public, so everyone can play toward them ----------
   // (prov is per 5 talents of a province's value, gold is talents per point; tuned with tests/sim.js so no personality
   // runs away with it)
-  const VP = { prov: 2, city: 2, fort: 2, road: 1, gen: 2, home: 10, caesar: 16, win: 4, galley: 2, gold: 25, oath: -6 };
-  const VP_NAME = { prov: 'Provinces', city: 'Cities', fort: 'Walls', road: 'Roads', gen: 'Generals', home: 'Home held', caesar: 'Caesars captured', win: 'Triumphs', galley: 'Galleys', gold: 'Treasury', oath: 'Oathbreaker' };
+  const VP = { prov: 2, city: 2, fort: 2, road: 1, gen: 2, pris: 1, home: 10, caesar: 16, win: 4, galley: 2, gold: 25, oath: -6 };
+  const VP_NAME = { prov: 'Provinces', city: 'Cities', fort: 'Walls', road: 'Roads', gen: 'Generals', pris: 'Prisoners held', home: 'Home held', caesar: 'Caesars captured', win: 'Triumphs', galley: 'Galleys', gold: 'Treasury', oath: 'Oathbreaker' };
   function points(st, pid) {
-    const pl = st.players[pid], o = { prov: 0, city: 0, fort: 0, road: 0, gen: 0, home: 0, caesar: 0, win: 0, galley: 0, gold: 0, oath: 0, total: 0 };
+    const pl = st.players[pid], o = { prov: 0, city: 0, fort: 0, road: 0, gen: 0, pris: 0, home: 0, caesar: 0, win: 0, galley: 0, gold: 0, oath: 0, total: 0 };
     if (!pl || pl.out) return o;
     for (let p = 0; p < P.length; p++) if (st.own[p] === pid) { o.prov += P[p].value / 5 * VP.prov; if (st.city[p]) { o.city += VP.city; if (st.fort[p]) o.fort += VP.fort; } }
     o.road = st.roads.filter(r => r.pid === pid && st.own[r.a] === pid && st.own[r.b] === pid).length * VP.road;
     o.gen = st.leaders.filter(l => l.alive && l.pid === pid && l.kind === 'general').length * VP.gen;
+    o.pris = prisonersOf(st, pid).length * VP.pris;
     o.home = ownsHome(st, pid) ? VP.home : 0;
     o.caesar = (pl.caught || 0) * VP.caesar;
     o.win = (pl.wins || 0) * VP.win;
     o.galley = st.galleys.filter(g => g.alive && g.pid === pid).length * VP.galley;
     o.gold = Math.floor(pl.gold / VP.gold);
     o.oath = oathbreaker(st, pid) ? VP.oath : 0;
-    o.total = o.prov + o.city + o.fort + o.road + o.gen + o.home + o.caesar + o.win + o.galley + o.gold + o.oath;
+    o.total = o.prov + o.city + o.fort + o.road + o.gen + o.pris + o.home + o.caesar + o.win + o.galley + o.gold + o.oath;
     return o;
   }
   // the standings: most points; ties go to more land (by value), then the bigger treasury, then more generals, then the
@@ -781,6 +900,24 @@
   }
   function botBuy(st, pid) {
     const me = st.players[pid], gold = me.gold, home = me.home, per = persona(st, pid);
+    // a general of ours held prisoner: offer a fair ransom once a round, if the treasury can spare it
+    { const val = genValue(st);
+      for (const L of st.leaders) if (!L.alive && L.pid === pid && L.held != null && !st.players[L.held].out) {
+        const g = Math.min(gold, Math.round(val * (0.9 + 0.3 * whim(st, pid, L.id + 300))));
+        if (gold >= val * 0.8 && isLegal(st, pid, { t: 'propose', kind: 'ransom', to: L.held, leader: L.id, gold: g })) return { t: 'propose', kind: 'ransom', to: L.held, leader: L.id, gold: g };
+      }
+      // too few generals to lead the troops: hire one
+      const gens = genCount(st, pid), troops = st.army.reduce((n, row) => n + (row[pid] ? count(row[pid]) : 0), 0);
+      if (gens < 3 && troops > gens * LEGION && gold >= price(st, 'gen') + 20 && isLegal(st, pid, { t: 'buy', item: 'gen' })) return { t: 'buy', item: 'gen' };
+    }
+    // mercenaries: a band from a homeland we hold comes cheap; a warlord sometimes raises guerrillas in a rich enemy province
+    for (const m of mercMarket(st)) {
+      const hp = mercHome(m), cost = mercPrice(st, pid, m), mine = st.own[hp.id] === pid;
+      if (gold < cost + 15 || !isLegal(st, pid, { t: 'merc', band: m.id })) continue;
+      if (mine && whim(st, pid, 400 + st.round) < 0.5) return { t: 'merc', band: m.id };
+      const owner = st.own[hp.id], weak = owner >= 0 && owner !== pid && count(units(st, hp.id, owner)) < count(m.u);
+      if (!mine && weak && per.peace < 0.4 && whim(st, pid, 500 + st.round) < 0.35) return { t: 'merc', band: m.id };
+    }
     // offer peace: diplomats often, warlords never; the Serpent offers it to the neighbour it means to stab
     if (whim(st, pid, 1) < per.peace * 0.12 && !oathbreaker(st, pid) && !st.treaties.some(t => t.a === pid || t.b === pid)) {
       const nb = st.players.filter(p => !p.out && p.id !== pid && !atPeace(st, pid, p.id) && P.some(x => st.own[x.id] === pid && x.adj.some(q => st.own[q] === p.id)));
@@ -846,12 +983,19 @@
   const GEN_NAMES = ['Agrippa', 'Scipio', 'Marius', 'Sulla', 'Germanicus', 'Corbulo', 'Vespasian', 'Titus', 'Trajan', 'Agricola', 'Drusus', 'Labienus',
     'Fabius', 'Camillus', 'Lucullus', 'Sertorius', 'Metellus', 'Flamininus', 'Cincinnatus', 'Aemilius', 'Paullus', 'Regulus', 'Marcellus', 'Nero',
     'Silanus', 'Varro', 'Aquila', 'Severus', 'Cato', 'Brutus', 'Cassius', 'Belisarius', 'Stilicho', 'Aetius', 'Probus', 'Maximus'];
+  // hired generals (beyond the starting six) take names from a second list, so they never clash either
+  const GEN_HIRED = ['Germanus', 'Valens', 'Florus', 'Rufus', 'Crispus', 'Sabinus', 'Celsus', 'Priscus', 'Albinus', 'Galerius', 'Licinius', 'Carus',
+    'Postumus', 'Tacitus', 'Macrinus', 'Balbus', 'Lentulus', 'Piso', 'Naso', 'Glabrio', 'Ahenobarbus', 'Mucianus', 'Cerialis', 'Suetonius'];
+  // before a general changes sides, his name is written down, so it never changes (and the names left behind don't shift)
+  function keepNames(st, pid) { const todo = st.leaders.filter(x => x.kind === 'general' && !x.name && x.pid === pid), names = todo.map(x => genName(st, x)); todo.forEach((x, i) => { x.name = names[i]; }); }
   function genName(st, l) {
     if (!l) return '';
     if (l.kind === 'caesar') return 'Caesar';
-    const mineG = st.leaders.filter(x => x.pid === l.pid && x.kind === 'general'), k = Math.max(0, mineG.indexOf(l));
+    if (l.name) return l.name; // a general who changed sides keeps the name he had
+    if (l.hired) { const k = st.leaders.filter(x => x.hired).indexOf(l); return GEN_HIRED[k % GEN_HIRED.length] + (k >= GEN_HIRED.length ? ' ' + (Math.floor(k / GEN_HIRED.length) + 1) : ''); }
+    const mineG = st.leaders.filter(x => !x.hired && !x.name && x.kind === 'general' && x.pid === l.pid), k = Math.max(0, mineG.indexOf(l));
     return GEN_NAMES[(l.pid * 6 + k) % GEN_NAMES.length];
   }
-  const LR = { genName, GEN_NAMES, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
+  const LR = { MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
   if (typeof module !== 'undefined' && module.exports) module.exports = LR; else root.LR = LR;
 })(typeof window !== 'undefined' ? window : globalThis);

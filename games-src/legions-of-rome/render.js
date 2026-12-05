@@ -158,6 +158,10 @@
       }
       if (f.kind === 'eliminated') { step(2.2, () => { const h = st.players[f.pid].home; focus(P[h].x, P[h].y); label(`Caesar ${st.players[f.pid].name} is captured!`, P[h].x, P[h].y - 30, '#ffd36b', 2.4, true); hooks.sound && hooks.sound('fanfare'); hooks.eliminated && hooks.eliminated(f); }, null, () => { vis = clone(st); tintDirty = true; }); return; }
       if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { coins(P[h].x, P[h].y); label(`+${f.amount} talents`, P[h].x, P[h].y - 40, '#ffd36b', 1.4); hooks.sound && hooks.sound('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
+      if (f.kind === 'merc') { // a mercenary band musters (or rises as guerrillas) in its homeland
+        step(fast() ? 0.15 : watch(f.pid) ? 0.9 : 0.4, () => { const a = army(f.at, f.pid); a.i += f.u.i; a.c += f.u.c; a.k += f.u.k; if (watch(f.pid) || f.guerrilla) { focus(P[f.at].x, P[f.at].y); label((f.guerrilla ? '⚔️ Guerrillas!' : '+ Mercenaries'), P[f.at].x, P[f.at].y - 30, COL(vis.players[f.pid].color), 1.2); } sparks(P[f.at].x, P[f.at].y - 10, 10); });
+        return;
+      }
       if (f.kind === 'buy') {
         const seen = watch(f.pid); for (let q = 0; q < (f.n || 1); q++) addBought(f.pid, { item: f.item, at: f.at });
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
@@ -537,7 +541,7 @@
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (drag && drag.piece) { ghost = null; hooks.drop && hooks.drop(null); } drag = null; pinch = null; });
     canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); const [wx, wy] = unproj(e.clientX - r.left, e.clientY - r.top); const z0 = cam.z; cam.tz = cam.z = Math.max(cam.min, Math.min(cam.max, cam.z * Math.exp(-e.deltaY * 0.0015))); const [wx2b, wy2b] = unproj(e.clientX - r.left, e.clientY - r.top); cam.x += wx - wx2b; cam.y += wy - wy2b; cam.tx = cam.x; cam.ty = cam.y; cam.user = 4; void z0; }, { passive: false });
 
-    return { skip: all => { if (all) skipAll = true; else if (cur) curT = cur.dur; }, beat: () => beat && beat.stage, beatDone: () => !!(cur && curT >= cur.dur), cam, setState, busy, resize, focus: (x, y, z) => focus(x, y, z), focusProv: (p, z) => focus(P[p].x, P[p].y, z), zoom: f => { cam.tz = Math.max(cam.min, Math.min(cam.max, cam.tz * f)); cam.user = 3; }, proj, sync };
+    return { pan: (dx, dy) => { cam.tx -= dx / cam.z; cam.ty -= dy / (cam.z * TILT); cam.user = 4; }, skip: all => { if (all) skipAll = true; else if (cur) curT = cur.dur; }, beat: () => beat && beat.stage, beatDone: () => !!(cur && curT >= cur.dur), cam, setState, busy, resize, focus: (x, y, z) => focus(x, y, z), focusProv: (p, z) => focus(P[p].x, P[p].y, z), zoom: f => { cam.tz = Math.max(cam.min, Math.min(cam.max, cam.tz * f)); cam.user = 3; }, proj, sync };
   }
   // a small picture of a piece for the HUD
   function icon(kind, colorIdx, size) { const s = ART.sprite(kind, COL(colorIdx), kind === 'standard' ? 'c' : ''); const c = ART.mk(size, size), g = c.getContext('2d'); const k = size / 60; g.drawImage(s.cv, size / 2 - s.ax * k, size * 0.86 - s.ay * k, s.w * k, s.h * k); return c.toDataURL(); }

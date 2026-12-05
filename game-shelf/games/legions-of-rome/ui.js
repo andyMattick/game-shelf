@@ -276,6 +276,15 @@
   }
   function showTitle() { clearTimeout(S.botT); closeOverlay(); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); }
   $('#zoomIn').onclick = () => R.zoom(1.3); $('#zoomOut').onclick = () => R.zoom(1 / 1.3);
+  // the arrow pad moves the map; press and hold to keep it moving (Andy, Dec 2026)
+  document.querySelectorAll('#panPad [data-pan]').forEach(b => {
+    const [x, y] = b.dataset.pan.split(',').map(Number); let tm = null;
+    const step = () => { if (R && R.pan) R.pan(x * 60, y * 60); };
+    const stop = () => { clearInterval(tm); tm = null; };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); step(); stop(); tm = setInterval(step, 90); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, stop));
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step(); } });
+  });
   $('#rotL').onclick = () => R.rotate && R.rotate(-Math.PI / 4); $('#rotR').onclick = () => R.rotate && R.rotate(Math.PI / 4);
   $('#tiltBtn').onclick = () => { if (!R.tilt) return; const p = R.tilt(); toast(p < 0.8 ? 'Low view: along the ground.' : p > 1.2 ? 'Map view: straight down.' : 'Raised view.'); };
   $('#homeBtn').onclick = () => { if (R.overview) R.overview(); else R.zoom(0.5); };
@@ -328,6 +337,8 @@
       if (!my) continue;
       if (f.kind === 'tribute' && f.pid === me) S.hold.gold++;
       if (f.kind === 'conquer' && (f.pid === me || f.was === me)) S.hold.income++;
+      if (f.kind === 'merc' && f.pid === me) flow(`−${f.cost} talents: the ${f.name} (${f.guerrilla ? 'guerrillas in ' : 'in '}${(P[f.at] || {}).name}) (treasury ${st.players[me].gold})`, 'spend');
+      if (f.kind === 'merc' && f.pid !== me && st.own[f.at] === me) toast(`⚔️ Guerrillas! The ${f.name} rise in ${(P[f.at] || {}).name} for ${esc(st.players[f.pid].name)}.`);
       if (f.kind === 'buy' && f.pid === me) { const nb = f.n || 1, nm2 = { i: (nb > 1 ? nb + ' ' : '') + 'infantry', c: (nb > 1 ? nb + ' ' : '') + 'cavalry', k: nb > 1 ? nb + ' catapults' : 'a catapult', galley: 'a galley', city: 'a city in ' + (P[f.at] || {}).name, fort: 'walls for ' + (P[f.at] || {}).name }[f.item]; flow(`−${LR.price(st, f.item) * nb} talents: ${nm2} (treasury ${st.players[me].gold})`, 'spend'); }
       if (f.kind === 'road' && f.pid === me) flow(`🛣️ Free road: ${P[f.a].name} to ${P[f.b].name}`, 'spend');
     }
@@ -641,7 +652,7 @@
   }
 
   // Andy (Nov 29): "a key on the units": what each thing in the shop does, as a one-line tag on its button and a full key
-  const UNIT_TAG = { i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', road: 'fast travel' };
+  const UNIT_TAG = { gen: 'leads a legion', i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', road: 'fast travel' };
   function unitKey(weatherFirst) {
     const st = S.game, me = st && st.players[st.turn], col = me ? me.color : LR.COLORS[1].hex;
     const pr = k => { try { return st ? LR.price(st, k) + ' T' : ''; } catch (e) { return ''; } };
@@ -678,6 +689,22 @@
     const each = LR.price(st, key), can = each > 0 ? Math.floor(st.players[pid].gold / each) : 1, want = S.buyQty === 'max' ? can : (S.buyQty || 1);
     return Math.max(1, Math.min(50, want, can));
   }
+  // the mercenary market (Andy, Dec 2026): three bands a round; cheap if you hold their homeland, or guerrillas inside a rival's land
+  function mercSheet() {
+    const st = S.game, pid = st.turn, me = st.players[pid], mk = LR.mercMarket(st);
+    const rows = mk.map(m => {
+      const hp = LR.mercHome(m), cost = LR.mercPrice(st, pid, m), owner = st.own[hp.id], mine = owner === pid, err = LR.check(st, pid, { t: 'merc', band: m.id });
+      const where = mine ? `You hold <b>${esc(hp.name)}</b>: they sign on cheap and muster there.` : `<b>Guerrillas</b>: they rise in ${esc(hp.name)}${owner >= 0 ? `, inside <b style="color:${COLOR(st.players[owner].color)}">${esc(st.players[owner].name)}</b>'s land` : ' (no one holds it)'}. If no one moves in first, they take it on your next turn.`;
+      return `<div class="mercRow"><div><b>${esc(m.name)}</b> <span class="mut">from ${esc(hp.name)}</span><br>${LR.desc(m.u)}<br><small>${where}</small>${err ? `<br><small class="bad">${esc(err)}</small>` : ''}</div><button class="btn small go" data-merc="${m.id}" ${err ? 'disabled' : ''}>Hire, ${cost} T</button></div>`;
+    }).join('') || '<p class="mut">Every band has been hired this round. New ones come next round.</p>';
+    const o = overlay(`<div class="sheet mercSheet"><h2>⚔️ Mercenaries</h2><p class="mut">Treasury ${me.gold} talents. Three bands are for hire each round, the same for everyone; a band hired is gone until the next round. Mercenaries have no general: send one to lead them.</p>${rows}<div class="ends"><button class="btn" data-close>Close</button></div></div>`);
+    o.querySelectorAll('[data-merc]').forEach(b => b.onclick = () => { closeOverlay(o); commit(pid, { t: 'merc', band: b.dataset.merc }); });
+  }
+  // the leader new troops join (S.buyTo), if that leader is still at home with room; otherwise the camp
+  function buyTo(st, pid) {
+    if (S.buyTo == null) return null; const L = st.leaders[S.buyTo];
+    return L && L.alive && L.pid === pid && L.loc === st.players[pid].home && LR.count(L.u || {}) < LR.LEGION ? L.id : null;
+  }
   function buyPanel(st) {
     const pid = st.turn, me = st.players[pid], hint = $('#hint'), panel = $('#panel');
     if (!S.buy) hint.innerHTML = `<b>Spend your treasury</b>: ${me.gold} talents. New legions muster in ${P[me.home].name}.${st.inflation > 1 && !st.opts.noInflation ? ` Prices are ×${st.inflation} (inflation).` : ''}`;
@@ -687,13 +714,14 @@
       const cost = key === 'road' ? 0 : LR.price(st, key);
       // the checklist (help.js) says why a button is blocked; it agrees with LR.check (tests/explain.js)
       const chk = key === 'road' ? Help.roadChecklist(vw(), pid) : Help.buyChecklist(vw(), pid, key), ok = chk.ok;
-      const short = !ok ? ({ gold: `needs ${cost} T`, home: 'home lost', site: key === 'city' ? 'no free site' : 'no unwalled city', sea: 'sea blocked', pair: 'needs 2 cities', step: 'not now', turn: 'not now', play: 'war over' })[chk.missing[0]] || 'not now' : UNIT_TAG[key];
+      const short = !ok ? ({ cap: `${LR.GEN_CAP} is the most`, gold: `needs ${cost} T`, home: 'home lost', site: key === 'city' ? 'no free site' : 'no unwalled city', sea: 'sea blocked', pair: 'needs 2 cities', step: 'not now', turn: 'not now', play: 'war over' })[chk.missing[0]] || 'not now' : UNIT_TAG[key];
       const b = el('button', ok ? '' : 'off', `<img alt="" src="${icon(kind, me.color, 60)}">${name}<span class="t">${short}</span><span class="p">${(key === 'i' || key === 'c' || key === 'k') && ok && buyCount(st, pid, key) > 1 ? buyCount(st, pid, key) + ' for ' + cost * buyCount(st, pid, key) + ' T' : cost ? cost + ' T' : 'free'}</span>`);
       b.dataset.item = key; b.setAttribute('aria-pressed', S.buy === key); if (!ok) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => {
         if (!ok) { Snd.bad(); return whyToast(`${name}`, chk); }
         Snd.click();
-        if (key === 'i' || key === 'c' || key === 'k') { const n = buyCount(st, pid, key); return commit(pid, n > 1 ? { t: 'buy', item: key, n } : { t: 'buy', item: key }); }
+        if (key === 'i' || key === 'c' || key === 'k') { const n = buyCount(st, pid, key), a = { t: 'buy', item: key }; if (n > 1) a.n = n; const to = buyTo(st, pid); if (to != null) a.to = to; return commit(pid, a); }
+        if (key === 'gen') return commit(pid, { t: 'buy', item: 'gen' });
         if (key === 'galley') { const zs = P[me.home].seas.filter(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z })); if (zs.length === 1) return commit(pid, { t: 'buy', item: 'galley', at: zs[0] }); }
         S.buy = S.buy === key ? null : key; S.roadFrom = null; refresh();
       };
@@ -704,8 +732,20 @@
       for (const q of [1, 3, 5, 'max']) { const b = el('button', '', q === 'max' ? 'Max' : '×' + q); b.setAttribute('aria-pressed', String((S.buyQty || 1) === q)); b.onclick = () => { Snd.click(); S.buyQty = q; refresh(); }; qr.appendChild(b); }
       const tip = el('span', 'buyQtyNote', (S.buyQty || 1) === 1 ? 'at a time' : (S.buyQty === 'max' ? 'as many as you can afford' : 'at a time (fewer if short of talents)')); qr.appendChild(tip);
       shop.appendChild(qr);
+      // where new troops go: the camp (muster them later), or straight into a leader's legion at home
+      const home = me.home, ls = LR.leadersAt(st, home, pid).sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || a.id - b.id);
+      if (ls.length) {
+        const tr = el('div', 'buyQty buyTo', '<span>New troops join</span>'), cur = buyTo(st, pid);
+        const pick = el('select', ''); pick.setAttribute('aria-label', 'Where new troops go');
+        pick.innerHTML = `<option value="">the camp (muster later)</option>` + ls.map(l => { const c = LR.count(l.u || {}); return `<option value="${l.id}" ${c >= LR.LEGION ? 'disabled' : ''}>${l.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, l)} (${c}/${LR.LEGION}${c >= LR.LEGION ? ', full' : ''})</option>`; }).join('');
+        pick.value = cur == null ? '' : String(cur);
+        pick.onchange = () => { S.buyTo = pick.value === '' ? null : +pick.value; Snd.click(); refresh(); };
+        tr.appendChild(pick); shop.appendChild(tr);
+      }
     }
-    item('i', 'Infantry', 'i'); item('c', 'Cavalry', 'c'); item('k', 'Catapult', 'k'); item('galley', 'Galley', 'galleyIcon');
+    item('i', 'Infantry', 'i'); item('c', 'Cavalry', 'c'); item('k', 'Catapult', 'k'); item('gen', 'General', 'general');
+    { const mk = LR.mercMarket(st), b = el('button', mk.length ? '' : 'off', `<span style="font-size:30px;line-height:1">⚔️</span>Mercenaries<span class="t">${mk.length} band${mk.length === 1 ? '' : 's'} for hire</span><span class="p">see the market</span>`);
+      b.dataset.item = 'merc'; b.onclick = () => { Snd.click(); mercSheet(); }; shop.appendChild(b); } item('galley', 'Galley', 'galleyIcon');
     item('city', 'City', 'city'); item('fort', 'Walls', 'fort'); item('road', 'Road', 'roadIcon');
     panel.appendChild(shop);
     panel.appendChild(row([S.buy ? btn('Cancel', 'small', () => { S.buy = null; S.roadFrom = null; refresh(); }) : btn('🕊️ Diplomacy', 'small', () => diplomacy()), btn('❓ Key', 'small', () => unitKey()), el('span', 'grow'), btn('End turn', 'go', () => { clearSel(); commit(pid, { t: 'endTurn' }); })]));
@@ -928,14 +968,48 @@
     const rows = st.players.filter(p => p.id !== me && !p.out).map(p => {
       const t = st.treaties.find(x => (x.a === me && x.b === p.id) || (x.b === me && x.a === p.id));
       const pend = st.offers.find(o => (o.from === me && o.to === p.id) || (o.to === me && o.from === p.id));
-      const status = t ? `🕊️ At peace until round ${t.until}` : pend ? (pend.from === me ? 'Envoys waiting for an answer' : 'They offer you peace!') : LR.oathbreaker(st, p.id) ? '🗡️ Oathbreaker: tribute halved, everyone fights them at +1' : 'At war';
+      const pendTxt = pend ? (pend.kind === 'ransom' ? (pend.from === me ? 'Your ransom offer is waiting' : 'They offer a ransom') : pend.kind === 'buygen' ? (pend.from === me ? 'Your offer for a general is waiting' : 'They want to buy a general') : (pend.from === me ? 'Envoys waiting for an answer' : 'They offer you peace!')) : '';
+      const pris = LR.prisonersOf(st, p.id, me).length, held = LR.prisonersOf(st, me, p.id).length, cap = (pris ? `<br><small>⛓️ They hold ${pris} of your generals</small>` : '') + (held ? `<br><small>⛓️ You hold ${held} of theirs</small>` : '');
+      const status = (t ? `🕊️ At peace until round ${t.until}` : pend ? pendTxt : LR.oathbreaker(st, p.id) ? '🗡️ Oathbreaker: tribute halved, everyone fights them at +1' : 'At war') + cap;
       const pc = Help.proposeChecklist(vw(), me, p.id, 1), canOffer = myTurn && !t && !pend && pc.ok;
       const why = myTurn && !t && !pend && !pc.ok ? `<small class="mut">${esc(pc.first.slice(2))}</small>` : '';
-      return `<tr style="${focus === p.id ? 'background:rgba(242,209,107,.1)' : ''}"><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${p.persona && st.phase === 'over' ? `<br><small style="color:var(--mut);font-weight:500">${esc(LR.PERSONAS[p.persona].blurb)}</small>` : ''}</td><td>${status}</td><td style="white-space:nowrap">${canOffer ? `<button class="btn small" data-p="${p.id}" data-y="1">1 year</button> <button class="btn small" data-p="${p.id}" data-y="2">2 years</button>` : pend && pend.to === me ? `<button class="btn small go" data-a="${p.id}" data-yes="1">Accept</button> <button class="btn small" data-a="${p.id}" data-yes="0">Refuse</button>` : why}</td></tr>`;
+      return `<tr style="${focus === p.id ? 'background:rgba(242,209,107,.1)' : ''}"><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${p.persona && st.phase === 'over' ? `<br><small style="color:var(--mut);font-weight:500">${esc(LR.PERSONAS[p.persona].blurb)}</small>` : ''}</td><td>${status}</td><td style="white-space:nowrap">${canOffer ? `<button class="btn small" data-p="${p.id}" data-y="1">1 year</button> <button class="btn small" data-p="${p.id}" data-y="2">2 years</button>` : ''}${myTurn && !pend ? ` <button class="btn small" data-deal="${p.id}">🤝 Deals</button>` : ''}${canOffer || (myTurn && !pend) ? '' : pend && pend.to === me ? `<button class="btn small go" data-a="${p.id}" data-yes="1">Accept</button> <button class="btn small" data-a="${p.id}" data-yes="0">Refuse</button>` : why}</td></tr>`;
     }).join('');
     const o = overlay(`<div class="sheet"><h2>Diplomacy</h2><p>A peace treaty means neither of you may march into the other's land or armies, or sail into their galleys. <b>Breaking one is costly:</b> your whole treasury goes to the betrayed Caesar, and you are branded an oathbreaker for two years (tribute halved, every enemy fights you at +1, and nobody will sign with you).${myTurn ? '' : ' You can send envoys on your own turn.'}</p><table>${rows}</table><div class="ends"><button class="btn" data-close>Close</button></div></div>`);
     o.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { closeOverlay(o); commit(me, { t: 'propose', to: +b.dataset.p, years: +b.dataset.y }); });
     o.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { closeOverlay(o); answerOffer(+b.dataset.a, b.dataset.yes === '1'); });
+    o.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { closeOverlay(o); dealSheet(+b.dataset.deal); });
+  }
+  // deals with one rival Caesar (Andy, Dec 2026: "negotiate for generals"): ransom your generals they hold, peace that
+  // frees or asks back prisoners, and talents for one of their generals to change sides. One offer at a time per rival.
+  function dealSheet(them) {
+    const st = S.game, me = S.viewer; if (!st || me == null) return; const T = st.players[them], my = st.players[me];
+    const gn = l => 'General ' + LR.genName(st, l), val = LR.genValue(st);
+    const mineHeld = LR.prisonersOf(st, them, me), theirsHeld = LR.prisonersOf(st, me, them);
+    const theirGens = st.leaders.filter(l => l.alive && l.pid === them && l.kind === 'general');
+    const stepper = (id, v) => `<span class="stepper"><button class="btn small" data-dn="${id}">−</button><b id="${id}">${v}</b> T<button class="btn small" data-up="${id}">+</button></span>`;
+    const amt = {}; const start = (id, v) => { amt[id] = Math.max(1, Math.min(my.gold, v)); return amt[id]; };
+    let h = `<div class="sheet dealSheet"><h2>Deals with <span style="color:${COLOR(T.color)}">${esc(T.name)}</span></h2><p class="mut">Treasury: ${my.gold} talents. A general is worth about <b>${val} T</b> to a Caesar now. Their answer comes ${T.bot ? 'at once' : 'when they next look'}.</p>`;
+    h += `<h3>⛓️ Your generals they hold</h3>` + (mineHeld.length ? mineHeld.map(l => `<div class="dealRow"><b>${gn(l)}</b>${stepper('r' + l.id, start('r' + l.id, val))}<button class="btn small go" data-ransom="${l.id}" ${my.gold < 1 ? 'disabled' : ''}>Offer ransom</button></div>`).join('') : '<p class="mut">None. A general caught alone or beaten in battle is taken prisoner.</p>');
+    h += `<h3>🕊️ Peace, with prisoners</h3>`;
+    if (theirsHeld.length || mineHeld.length) h += `<div class="dealTerms">${theirsHeld.map(l => `<label><input type="checkbox" data-free="${l.id}"> Free ${gn(l)} (theirs, held by you)</label>`).join('')}${mineHeld.map(l => `<label><input type="checkbox" data-back="${l.id}" checked> Ask ${gn(l)} back (yours, held by them)</label>`).join('')}</div>`;
+    else h += '<p class="mut">No prisoners on either side.</p>';
+    const pc = Help.proposeChecklist(vw(), me, them, 1);
+    h += pc.ok ? `<div class="dealRow"><span>Peace for</span><button class="btn small" data-peace="1">1 year</button><button class="btn small" data-peace="2">2 years</button></div>` : `<p class="mut">${esc(pc.first.slice(2))}</p>`;
+    h += `<h3>🪙 Win over one of their generals</h3>`;
+    if (LR.genCount(st, me) >= LR.GEN_CAP) h += `<p class="mut">You already have ${LR.GEN_CAP} generals.</p>`;
+    else if (theirGens.length <= 1) h += '<p class="mut">They have only one general left.</p>';
+    else h += `<div class="dealRow"><select id="buyG">${theirGens.map(l => `<option value="${l.id}">${gn(l)} (${LR.count(l.u || {})} troops stay behind)</option>`).join('')}</select>${stepper('bg', start('bg', Math.round(val * 1.5)))}<button class="btn small go" data-buyg="1" ${my.gold < 1 ? 'disabled' : ''}>Make the offer</button></div>`;
+    h += `<div class="ends"><button class="btn" data-close>Close</button></div></div>`;
+    const o = overlay(h);
+    const bump = (id, d) => { amt[id] = Math.max(1, Math.min(my.gold, amt[id] + d)); o.querySelector('#' + id).textContent = amt[id]; };
+    o.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { Snd.click(); bump(b.dataset.up, 5); });
+    o.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { Snd.click(); bump(b.dataset.dn, -5); });
+    o.querySelectorAll('[data-ransom]').forEach(b => b.onclick = () => { const id = +b.dataset.ransom; closeOverlay(o); commit(me, { t: 'propose', kind: 'ransom', to: them, leader: id, gold: amt['r' + id] }); });
+    o.querySelectorAll('[data-peace]').forEach(b => b.onclick = () => {
+      const free = [...o.querySelectorAll('[data-free]')].filter(x => x.checked).map(x => +x.dataset.free), back = [...o.querySelectorAll('[data-back]')].filter(x => x.checked).map(x => +x.dataset.back);
+      const a = { t: 'propose', to: them, years: +b.dataset.peace }; if (free.length) a.free = free; if (back.length) a.back = back; closeOverlay(o); commit(me, a); });
+    const bg = o.querySelector('[data-buyg]'); if (bg) bg.onclick = () => { const id = +o.querySelector('#buyG').value; closeOverlay(o); commit(me, { t: 'propose', kind: 'buygen', to: them, leader: id, gold: amt.bg }); };
   }
   // offers to you: online, any time; on one device, when it's your turn
   function checkOffers() {
@@ -944,7 +1018,7 @@
     const o = st.offers.find(x => x.to === me && mine(me)); if (!o) return;
     const F = st.players[o.from];
     S.offerOpen = true;
-    const ov = overlay(`<div class="sheet" style="text-align:center"><img src="${icon('standard', F.color, 120)}" alt="" style="width:84px;height:84px"><h2>Envoys from ${esc(F.name)}</h2><p>${esc(F.name)} offers peace for ${o.years} year${o.years > 1 ? 's' : ''} (${o.years * 4} rounds). Neither of you may attack the other. Whoever breaks it loses their whole treasury to the other and is branded an oathbreaker for two years.</p><div class="ends" style="justify-content:center"><button class="btn" id="no">Refuse</button><button class="btn go" id="yes">Sign the treaty</button></div></div>`, true);
+    const ov = overlay(`<div class="sheet" style="text-align:center"><img src="${icon('standard', F.color, 120)}" alt="" style="width:84px;height:84px"><h2>Envoys from ${esc(F.name)}</h2><p>${o.kind === 'ransom' ? `${esc(F.name)} offers <b>${o.gold} talents</b> for General ${esc(LR.genName(st, st.leaders[o.leader]))}, your prisoner. Accept and he goes home to them; the talents are yours.` : o.kind === 'buygen' ? `${esc(F.name)} offers <b>${o.gold} talents</b> for your General ${esc(LR.genName(st, st.leaders[o.leader]))} to change sides. His troops stay with you.` : `${esc(F.name)} offers peace for ${o.years} year${o.years > 1 ? 's' : ''} (${o.years * 4} rounds)${(o.free || []).length ? `, and frees ${o.free.map(id => 'General ' + esc(LR.genName(st, st.leaders[id]))).join(' and ')}` : ''}${(o.back || []).length ? `, and asks you to free ${o.back.map(id => 'General ' + esc(LR.genName(st, st.leaders[id]))).join(' and ')}` : ''}. Neither of you may attack the other. Whoever breaks it loses their whole treasury to the other and is branded an oathbreaker for two years.`}</p><div class="ends" style="justify-content:center"><button class="btn" id="no">Refuse</button><button class="btn go" id="yes">${o.kind ? 'Accept' : 'Sign the treaty'}</button></div></div>`, true);
     ov.querySelector('#yes').onclick = () => { closeOverlay(ov); S.offerOpen = false; answerOffer(o.from, true); };
     ov.querySelector('#no').onclick = () => { closeOverlay(ov); S.offerOpen = false; answerOffer(o.from, false); };
   }
