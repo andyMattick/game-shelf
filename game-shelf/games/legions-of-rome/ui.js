@@ -300,9 +300,24 @@
     if (!st.players[st.turn].bot) return st.turn;
     return S.viewer != null ? S.viewer : humans(st)[0].id;
   }
-  // mustering early: while someone else is buying, your camps can already be arranged (engine: check 'muster', "early")
-  const canMusterEarly = () => { const st = S.game, me = S.viewer; return !!(st && st.phase === 'play' && me != null && mine(me) && st.turn !== me && st.step === 'buy' && !st.players[me].out && !S.acting); };
+  /* ---------- less waiting (Andy, Dec 4, 2026): what you can do while someone else is on turn ----------
+   * Muster your camps (engine: check "early"), send peace envoys to a rival who is also waiting (check "envoyOut"), and
+   * plan next turn's marches. Plans stay on this device (never in the shared state, so nobody else can see them) and are
+   * sent as ordinary marches, one after another and each played out, when your turn comes (▶ March them). */
+  const waitingMe = () => { const st = S.game, me = S.viewer; return !!(st && st.phase === 'play' && me != null && mine(me) && st.turn !== me && !st.players[me].out); };
+  const canMusterEarly = () => waitingMe() && !S.acting;
   const canAct = () => { const st = S.game; return st && st.phase === 'play' && mine(st.turn) && !S.acting && R && !R.busy(); };
+  // planned marches, per game and per seat on this device: [{ leader, from, to, u }]
+  function plansOf(pid) {
+    const st = S.game, me = pid == null ? S.viewer : pid; if (!st || me == null) return [];
+    const box = store.get('lr:plans', null); if (!box || box.gid !== st.gid) return [];
+    return (box.by[me] || []).filter(x => { const L = st.leaders[x.leader]; return L && L.alive && L.pid === me; });
+  }
+  function savePlans(list, pid) {
+    const st = S.game, me = pid == null ? S.viewer : pid; if (!st || me == null) return;
+    let box = store.get('lr:plans', null); if (!box || box.gid !== st.gid) box = { gid: st.gid, by: {} };
+    box.by[me] = list; store.set('lr:plans', box);
+  }
 
   function scheduleBot() {
     clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play') return;
@@ -316,7 +331,7 @@
     const st = S.game;
     S.viewer = viewerPid();
     const tk = st.gid + ':' + st.round + ':' + st.turn + ':' + st.step;
-    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle') S.retreating = false; }
+    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle') S.retreating = false; if (!waitingMe()) { S.planning = false; S.plan = null; } }
     if (st.step === 'battle' && st.battle) S.bvLive = true;
     trackFlows(st);
     R.setState(st, S.viewer, uiFor(st));
@@ -402,6 +417,12 @@
     const ui = { hover: S.hover };
     if (S.intentShow && S.intentShow.length) ui.intents = S.intentShow; // a bot camp's likely next moves, as arrows
     if (st.battle) ui.battleAt = st.battle.sea ? null : st.battle.at;
+    // your planned marches, as numbered dashed arrows (only on your own screen); while planning, where a legion can go
+    if (waitingMe() || (st.turn === S.viewer && mine(S.viewer) && st.step === 'move')) { const pl = planArrows(st); if (pl.length) ui.plans = pl; }
+    if (S.planning && S.plan && waitingMe()) {
+      const me = S.viewer; ui.sel = S.plan.p;
+      ui.dests = [...LR.planReach(st, S.plan.leader, S.plan.take).entries()].map(([to, r]) => ({ to, mode: r.mode, attack: LR.enemyHere(st, to, me) || (st.own[to] !== me && st.own[to] !== -1), breach: LR.breachOf(st, me, { t: 'move', to }) != null }));
+    }
     if (!canAct()) return ui;
     if (st.step === 'move') {
       if (S.sel != null && S.leader != null) {
@@ -426,6 +447,7 @@
     renderHUD();
     if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
     if (!R.busy()) checkOffers();
+    if (S.sendQ && canAct()) sendNextPlan();
     maybeTour();
   }
 
@@ -499,13 +521,13 @@
     const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const cur = st.players[st.turn], can = canAct();
     if (st.phase === 'over') { hint.innerHTML = st.winner != null ? `<b>${esc(st.players[st.winner].name)}</b> rules Rome.` : 'The war is over.'; const b = el('button', 'btn go', 'Menu'); b.onclick = () => gameOver(); panel.appendChild(row([b])); }
-    else if (st.step === 'battle' || (S.bv && R.busy())) battlePanel(st, can);
+    else if (!can && S.planning && waitingMe() && !(R.arena && R.arena())) planPanel(st, hint, panel);
+    else if (st.step === 'battle' || (S.bv && R.busy())) { battlePanel(st, can); if (!can) { const w = waitRow(); if (w) panel.appendChild(w); } }
     else if (!can && S.seq && R.busy()) seqPanel(st, hint, panel);
-    else if (!can) { hint.innerHTML = R.busy() ? '' : `${cur.bot ? '' : 'Waiting for '}<b>${esc(cur.name)}</b>${cur.bot ? ' is ' + (st.step === 'buy' ? 'spending the treasury.' : 'marching.') : '.'}` + (canMusterEarly() ? ' <b>You can muster now</b>, before your turn: <button class="btn small" id="earlyMuster">⚙️ Muster my camp</button>' : '');
-    { const em = hint.querySelector && hint.querySelector('#earlyMuster'); if (em) em.onclick = () => { const st2 = S.game, me2 = S.viewer; if (!st2 || me2 == null) return; const camps = P.filter(p => LR.leadersAt(st2, p.id, me2).length).map(p => p.id), home = st2.players[me2].home; const p = camps.includes(home) ? home : camps.sort((a, b) => LR.count(LR.units(st2, b, me2)) - LR.count(LR.units(st2, a, me2)))[0]; if (p == null) return toast('No camp with a leader.'); R.focusProv(p); musterSheet(p); }; } }
+    else if (!can) { hint.innerHTML = R.busy() ? '' : `${cur.bot ? '' : 'Waiting for '}<b>${esc(cur.name)}</b>${cur.bot ? ' is ' + (st.step === 'buy' ? 'spending the treasury.' : 'marching.') : '.'}` + (waitingMe() ? ' <b>You can act now</b>, before your turn: plan your marches, muster your camps or send envoys.' : ''); const w = waitRow(); if (w) panel.appendChild(w); }
     else if (st.step === 'move') movePanel(st);
     else if (st.step === 'buy') buyPanel(st);
-    if (R.busy() && st.phase === 'play' && !mine(st.turn) && !fastBots() && !panel.querySelector('#seqSkip')) panel.appendChild(row([skipBtn()]));
+    if (R.busy() && st.phase === 'play' && !mine(st.turn) && !fastBots() && !panel.querySelector('#seqSkip')) { const w = panel.querySelector('.waitActs'); if (w) w.appendChild(skipBtn()); else panel.appendChild(row([skipBtn()])); }
     // the chronicle (wide screens)
     const lg = $('#log'); lg.innerHTML = '';
     st.log.slice().reverse().slice(0, 60).forEach(l => { const d = el('div', l.big ? 'big' : '', esc(l.t)); if (l.who != null && st.players[l.who]) d.style.setProperty('--c', COLOR(st.players[l.who].color)); lg.appendChild(d); });
@@ -531,6 +553,7 @@
     const st = S.game; if (!st) return; const can = canAct();
     if (a.tab === 'diplomacy') return diplomacy();
     if (a.tab === 'score') return scoreSheet();
+    if (a.tab === 'plan') return waitingMe() ? startPlanning() : undefined;
     if (a.tab === 'muster' && can && a.prov != null) { R.focusProv(a.prov); return musterSheet(a.prov); }
     if (a.tab === 'end') { const b = document.querySelector('#panel .btn.war, #panel .btn.go'); if (b) { b.classList.add('flashHi'); setTimeout(() => b.classList.remove('flashHi'), 1600); } return; }
     if (can && st.step === 'buy' && a.tab) {
@@ -586,6 +609,14 @@
     const ready = st.leaders.filter(l => l.alive && l.pid === pid && !l.moved && (LR.count(LR.fresh(st, l.loc, pid)) || l.kind === 'general'));
     const gal = st.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
     hint.innerHTML = `<b>March.</b> Tap a province with your legions${gal ? ', or a sea with your galley' : ''}. Tap a camp to muster its troops, or drag a camp to march. Infantry and catapults march 1 province, cavalry 2; along your roads, any distance.`;
+    // marches planned while you waited: one tap sends them, one after another, each checked and played out
+    const plans = plansOf();
+    if (S.sendQ) hint.innerHTML = `<b>Your planned marches</b> go out one by one (${S.sendQ.length} to go).`;
+    else if (plans.length) {
+      hint.innerHTML = `📜 <b>You planned ${plans.length} march${plans.length === 1 ? '' : 'es'}</b> while you waited (the dashed arrows). March them now, or change any first.`;
+      const gb = btn(`▶ March them (${plans.length})`, 'go', () => sendPlans()); gb.id = 'sendPlans';
+      panel.appendChild(row([gb, btn('Clear plans', 'small', () => { savePlans([]); refresh(); })]));
+    }
     const jump = btn(`Next legion (${ready.length})`, 'small', () => { const l = ready[0]; if (!l) return; selectProvince(st, l.loc); R.focusProv(l.loc); }, !ready.length);
     panel.appendChild(row([jump, btn('🕊️ Diplomacy', 'small', () => diplomacy()), el('span', 'grow'), btn('Done marching', 'war', endMove)]));
   }
@@ -753,6 +784,16 @@
 
   function onTap(h) {
     Snd.unlock();
+    // planning while you wait: a tap picks one of your camps, or where its legion marches next turn (not a skip)
+    if (S.planning && waitingMe() && h && (h.kind === 'prov' || h.kind === 'sign') && !(R.arena && R.arena())) {
+      if (cardSticky) hideCard();
+      const st = S.game, me = S.viewer;
+      if (S.plan && h.id !== S.plan.p && LR.planReach(st, S.plan.leader, S.plan.take).has(h.id)) return addPlan(h.id);
+      if (LR.leadersAt(st, h.id, me).length) return selectPlanCamp(h.id);
+      if (S.plan && h.id === S.plan.p) { S.plan = null; return refresh(); }
+      if (S.plan) { Snd.bad(); return toast(`${leaderName(st.leaders[S.plan.leader])} can't reach ${P[h.id].name} from where he stands now.`); }
+      return describe(h);
+    }
     if (S.seq && R && R.busy() && R.skip) { R.skip(false); return; } // a tap on the map skips one step of someone else's move
     // a tap while a card is open closes it (and does nothing else, unless you are mid-order: a legion picked, a purchase)
     if (cardSticky) { hideCard(); if (!canAct() || (S.sel == null && S.galley == null && !S.buy && !S.retreating)) return; }
@@ -796,7 +837,7 @@
     const act = { t: 'move', leader: S.leader, i: S.take.i, c: S.take.c, k: S.take.k, to: q };
     const err = LR.check(st, pid, act); if (err) { toast(err); return true; }
     const foe = LR.presentPids(st, q).find(x => x !== pid);
-    const go0 = () => { clearSel(); commit(pid, act); };
+    const go0 = () => { clearSel(); if (plansOf().some(x => x.leader === act.leader)) savePlans(plansOf().filter(x => x.leader !== act.leader)); commit(pid, act); };
     const victim = LR.breachOf(st, pid, act);
     const go = victim == null ? go0 : () => treacherySheet(victim, go0);
     if (st.leaders[S.leader].kind === 'caesar' && foe != null) confirmSheet('Send Caesar into battle?', 'If this battle is lost, your Caesar is captured and you are out of the war.', 'Into battle', go);
@@ -839,7 +880,7 @@
         const u = d[l.id], n = LR.count(u), lock = !edit || l.moved;
         h += `<div class="mleader${l.moved ? ' done' : ''}"><div class="mhead"><img alt="" src="${icon(l.kind, col, 44)}">${gname(l)}${l.moved ? ' <small>✓ marched</small>' : ''}<span class="grow"></span><b class="${n >= LR.LEGION ? 'full' : ''}">${n}/${LR.LEGION}</b>${LR.regiment(u) ? ' <span class="bonusTag">⚔️ +1</span>' : ''}</div><div class="msteps">`;
         for (const [k, nm] of TYP) h += `<div class="ms"><img alt="${nm}" title="${nm}" src="${icon(k, col, 44)}"><button data-l="${l.id}" data-k="${k}" data-d="-1" aria-label="Fewer ${nm}" ${lock || !u[k] ? 'disabled' : ''}>−</button><b>${u[k]}</b><button data-l="${l.id}" data-k="${k}" data-d="1" aria-label="More ${nm}" ${lock || !f[k] || n >= LR.LEGION ? 'disabled' : ''}>+</button></div>`;
-        h += `</div>${edit && !l.moved ? `<div class="mact"><button class="btn small" data-fill="${l.id}">Fill up</button>${early ? '' : `<button class="btn small go" data-march="${l.id}">March ▸</button>`}</div>` : ''}</div>`;
+        h += `</div>${edit && !l.moved ? `<div class="mact"><button class="btn small" data-fill="${l.id}">Fill up</button>${early ? `<button class="btn small go" data-plan="${l.id}">Plan march ▸</button>` : `<button class="btn small go" data-march="${l.id}">March ▸</button>`}</div>` : ''}</div>`;
       }
       body.innerHTML = h;
     }
@@ -854,6 +895,7 @@
         u[k] = Math.max(0, u[k] + dd); Snd.click(); return draw();
       }
       if (b.dataset.fill) { const u = d[b.dataset.fill], f = freeOf(); for (const k of ['k', 'c', 'i']) while (f[k] > 0 && LR.count(u) < LR.LEGION && readyOf(k) < fr[k]) { u[k]++; f[k]--; } Snd.click(); return draw(); }
+      if (b.dataset.plan) { const id = +b.dataset.plan; if (!(await save())) return; const s2 = S.game, L = s2.leaders[id]; closeOverlay(o); if (!waitingMe()) return refresh(); S.planning = true; S.plan = { p, leader: id, take: legionTake(s2, L) }; refresh(); R.focusProv(p); toast('Tap where he marches when your turn comes.'); return; }
       if (b.dataset.march) { const id = +b.dataset.march; if (!(await save())) return; const s2 = S.game, L = s2.leaders[id]; closeOverlay(o); S.sel = p; S.leader = id; S.take = legionTake(s2, L); S.galley = null; refresh(); R.focusProv(p); toast('Tap or drag to where he marches.'); }
     });
     async function save() {
@@ -885,10 +927,24 @@
     if (pausedNow()) { if (!isBot) toast('The war is paused.'); return; }
     const err = LR.check(st, pid, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
     if (S.mode === 'local') { S.game = LR.apply(st, pid, act); saveLocal(); return onState(); }
-    S.acting = !isBot; const v = st.v, gid = st.gid;
+    S.acting = !isBot; const v = st.v, tv = LR.turnV(st), turn = st.turn, gid = st.gid, out = pid !== st.turn;
+    let why = null;
     try {
-      const ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || d.game.v !== v || LR.check(d.game, pid, act)) return false; d.game = LR.apply(d.game, pid, act); });
-      if (!ok && !isBot) toast('That didn\'t go through. Try again.');
+      /* Compare-and-set (the room doc's rev, net.js) on the version this action was decided on. Now that waiting players
+       * act during others' turns (less waiting, Dec 4, 2026), two kinds of newer room are still safe to build on:
+       * - only waiting players acted since (the turn's own version, LR.turnV, is the same): their actions can't change
+       *   what the player on turn can do, so the move or the bot's move still stands;
+       * - this action is itself a waiting player's (early muster, envoys): it only touches the sender's own things,
+       *   so it goes in if LR.check still allows it on the newest state.
+       * Anything else lost the race: say so, and let them look again. */
+      const ok = await S.room.edit(d => {
+        if (d.paused || !d.game || d.game.gid !== gid) { why = d.paused ? 'paused' : 'race'; return false; }
+        const g = d.game, same = g.v === v || (LR.turnV(g) === tv && g.turn === turn), waitOk = out && g.turn !== pid;
+        if (!same && !waitOk) { why = 'race'; return false; }
+        const e = LR.check(g, pid, act); if (e) { why = e; return false; }
+        d.game = LR.apply(g, pid, act);
+      });
+      if (!ok && !isBot) toast(why && why !== 'race' && why !== 'paused' ? `That didn't go through: ${why} The board changed while you were choosing; look again and retry.` : why === 'paused' ? 'The war is paused.' : 'Someone else moved first. Look at the board and try again.', null, 5000);
     } finally { S.acting = false; refresh(); }
   }
 
@@ -965,17 +1021,18 @@
   function diplomacy(focus) {
     const st = S.game, me = S.viewer; if (st == null || me == null || st.phase !== 'play') return;
     const myTurn = canAct() && st.turn === me && (st.step === 'move' || st.step === 'buy');
+    const waitSend = waitingMe() && !S.acting; // envoys while you wait (engine: check "envoyOut"): peace to a rival who is also waiting
     const rows = st.players.filter(p => p.id !== me && !p.out).map(p => {
       const t = st.treaties.find(x => (x.a === me && x.b === p.id) || (x.b === me && x.a === p.id));
       const pend = st.offers.find(o => (o.from === me && o.to === p.id) || (o.to === me && o.from === p.id));
       const pendTxt = pend ? (pend.kind === 'ransom' ? (pend.from === me ? 'Your ransom offer is waiting' : 'They offer a ransom') : pend.kind === 'buygen' ? (pend.from === me ? 'Your offer for a general is waiting' : 'They want to buy a general') : (pend.from === me ? 'Envoys waiting for an answer' : 'They offer you peace!')) : '';
       const pris = LR.prisonersOf(st, p.id, me).length, held = LR.prisonersOf(st, me, p.id).length, cap = (pris ? `<br><small>⛓️ They hold ${pris} of your generals</small>` : '') + (held ? `<br><small>⛓️ You hold ${held} of theirs</small>` : '');
       const status = (t ? `🕊️ At peace until round ${t.until}` : pend ? pendTxt : LR.oathbreaker(st, p.id) ? '🗡️ Oathbreaker: tribute halved, everyone fights them at +1' : 'At war') + cap;
-      const pc = Help.proposeChecklist(vw(), me, p.id, 1), canOffer = myTurn && !t && !pend && pc.ok;
-      const why = myTurn && !t && !pend && !pc.ok ? `<small class="mut">${esc(pc.first.slice(2))}</small>` : '';
+      const pc = Help.proposeChecklist(vw(), me, p.id, 1), canOffer = (myTurn || waitSend) && !t && !pend && pc.ok;
+      const why = (myTurn || waitSend) && !t && !pend && !pc.ok ? `<small class="mut">${esc(pc.first.slice(2))}</small>` : '';
       return `<tr style="${focus === p.id ? 'background:rgba(242,209,107,.1)' : ''}"><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${p.persona && st.phase === 'over' ? `<br><small style="color:var(--mut);font-weight:500">${esc(LR.PERSONAS[p.persona].blurb)}</small>` : ''}</td><td>${status}</td><td style="white-space:nowrap">${canOffer ? `<button class="btn small" data-p="${p.id}" data-y="1">1 year</button> <button class="btn small" data-p="${p.id}" data-y="2">2 years</button>` : ''}${myTurn && !pend ? ` <button class="btn small" data-deal="${p.id}">🤝 Deals</button>` : ''}${canOffer || (myTurn && !pend) ? '' : pend && pend.to === me ? `<button class="btn small go" data-a="${p.id}" data-yes="1">Accept</button> <button class="btn small" data-a="${p.id}" data-yes="0">Refuse</button>` : why}</td></tr>`;
     }).join('');
-    const o = overlay(`<div class="sheet"><h2>Diplomacy</h2><p>A peace treaty means neither of you may march into the other's land or armies, or sail into their galleys. <b>Breaking one is costly:</b> your whole treasury goes to the betrayed Caesar, and you are branded an oathbreaker for two years (tribute halved, every enemy fights you at +1, and nobody will sign with you).${myTurn ? '' : ' You can send envoys on your own turn.'}</p><table>${rows}</table><div class="ends"><button class="btn" data-close>Close</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Diplomacy</h2><p>A peace treaty means neither of you may march into the other's land or armies, or sail into their galleys. <b>Breaking one is costly:</b> your whole treasury goes to the betrayed Caesar, and you are branded an oathbreaker for two years (tribute halved, every enemy fights you at +1, and nobody will sign with you).${myTurn ? '' : waitSend ? ' <b>While you wait</b> you can offer peace to any Caesar who is not on turn; deals for generals wait for your own turn.' : ' You can send envoys on your own turn.'}</p><table>${rows}</table><div class="ends"><button class="btn" data-close>Close</button></div></div>`);
     o.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { closeOverlay(o); commit(me, { t: 'propose', to: +b.dataset.p, years: +b.dataset.y }); });
     o.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { closeOverlay(o); answerOffer(+b.dataset.a, b.dataset.yes === '1'); });
     o.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => { closeOverlay(o); dealSheet(+b.dataset.deal); });
@@ -1014,7 +1071,7 @@
   // offers to you: online, any time; on one device, when it's your turn
   function checkOffers() {
     const st = S.game, me = S.viewer; if (!st || me == null || st.phase !== 'play' || S.offerOpen || R.busy()) return;
-    if (S.mode === 'local' && st.turn !== me) return;
+    if (S.mode === 'local' && st.turn !== me && humans(st).length > 1) return; // one device, several people: only on your own turn
     const o = st.offers.find(x => x.to === me && mine(me)); if (!o) return;
     const F = st.players[o.from];
     S.offerOpen = true;
@@ -1055,12 +1112,105 @@
       : i.stage === 'go' ? `${nm} ${i.kind === 'retreat' ? 'falls back' : i.kind === 'sail' ? 'sails' : 'marches'} to <b>${esc(placeName(i.kind, i.to))}</b>…`
       : i.stage === 'buy' ? `${nm} is spending the treasury: <b>${esc(boughtText((S.seqBuys && S.seqBuys.items) || []))}</b>.`
       : i.stage === 'summary' ? `${nm} bought <b>${esc(boughtText(i.items))}</b>.` : `${nm} is moving.`;
-    panel.appendChild(row([skipBtn()]));
+    const w = waitRow(); if (w) { w.appendChild(skipBtn()); panel.appendChild(w); } else panel.appendChild(row([skipBtn()]));
+  }
+  // ---------- while you wait: plan marches, muster, envoys (engine: check "early" and "envoyOut"; LR.planReach) ----------
+  function waitRow() {
+    if (!waitingMe() || (R.arena && R.arena())) return null;
+    const n = plansOf().length, r = el('div', 'acts waitActs');
+    r.appendChild(el('span', 'waitLbl', 'While you wait:'));
+    const pb = btn(`🗺️ Plan marches${n ? ` (${n})` : ''}`, 'small', () => startPlanning()); pb.id = 'planBtn'; pb.title = 'Pick where your legions march next turn; they march when your turn starts'; r.appendChild(pb);
+    const mb = btn('⚙️ Muster', 'small', () => earlyMuster()); mb.id = 'earlyMuster'; mb.title = 'Arrange your camps now, before your turn'; r.appendChild(mb);
+    const eb = btn('🕊️ Envoys', 'small', () => diplomacy()); eb.id = 'envoyBtn'; eb.title = 'Offer peace to a Caesar who is also waiting'; r.appendChild(eb);
+    return r;
+  }
+  function earlyMuster() {
+    const st = S.game, me = S.viewer; if (!st || me == null) return;
+    const camps = P.filter(p => LR.leadersAt(st, p.id, me).length).map(p => p.id), home = st.players[me].home;
+    const p = camps.includes(home) ? home : camps.sort((a, b) => LR.count(LR.units(st, b, me)) - LR.count(LR.units(st, a, me)))[0];
+    if (p == null) return toast('No camp with a leader.');
+    R.focusProv(p); musterSheet(p);
+  }
+  const leaderName = L => L.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(S.game, L);
+  // the next legion worth planning for: one with no plan yet that can go somewhere (generals first, then Caesar)
+  function nextPlanLeader(skipId) {
+    const st = S.game, me = S.viewer, planned = new Set(plansOf().map(x => x.leader));
+    const ls = st.leaders.filter(l => l.alive && l.pid === me && l.id !== skipId && !planned.has(l.id) && (l.kind === 'general' || LR.count(legionTake(st, l))) && LR.planReach(st, l.id, legionTake(st, l)).size);
+    return ls.sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || LR.count(legionTake(st, b)) - LR.count(legionTake(st, a)))[0] || null;
+  }
+  function planFor(L) { S.plan = { p: L.loc, leader: L.id, take: legionTake(S.game, L) }; R.focusProv(L.loc); }
+  function startPlanning() {
+    if (!waitingMe()) return; hideCard(); closeOverlay();
+    S.planning = true; S.plan = null; const L = nextPlanLeader(); if (L) planFor(L);
+    Snd.click(); refresh();
+  }
+  function stopPlanning() { S.planning = false; S.plan = null; refresh(); }
+  function selectPlanCamp(p) {
+    const st = S.game, me = S.viewer, ls = LR.leadersAt(st, p, me); if (!ls.length) return false;
+    const L = ls.find(l => l.id === (S.plan && S.plan.leader)) || ls.find(l => l.kind === 'general' && LR.count(l.u || {})) || ls.find(l => LR.count(l.u || {})) || ls.find(l => l.kind === 'general') || ls[0];
+    S.plan = { p, leader: L.id, take: legionTake(st, L) }; Snd.click(); refresh(); return true;
+  }
+  function addPlan(to) {
+    const st = S.game, me = S.viewer, pl = S.plan; if (!pl) return;
+    const L = st.leaders[pl.leader], r = LR.planReach(st, pl.leader, pl.take).get(to); if (!L || !r) return;
+    if (LR.breachOf(st, me, { t: 'move', to }) != null) { Snd.bad(); return toast('That march would break your treaty. Decide it on your own turn.'); }
+    const go = () => {
+      const list = plansOf().filter(x => x.leader !== pl.leader);
+      list.push({ leader: pl.leader, from: pl.p, to, u: { i: pl.take.i, c: pl.take.c, k: pl.take.k } }); savePlans(list);
+      toast(`Planned: ${leaderName(L)} to ${P[to].name}. He marches when your turn starts.`); Snd.click();
+      const nx = nextPlanLeader(pl.leader); S.plan = null; if (nx) planFor(nx); refresh();
+    };
+    const foe = LR.presentPids(st, to).find(x => x !== me);
+    if (L.kind === 'caesar' && foe != null) confirmSheet('Plan to send Caesar into battle?', 'If that battle is lost, your Caesar is captured and you are out of the war.', 'Plan it', go); else go();
+  }
+  function dropPlan(id) { savePlans(plansOf().filter(x => x.leader !== id)); Snd.click(); refresh(); }
+  // the arrows: from where the leader stands now, along the way he could take now (dimmed if he can't get there now)
+  function planArrows(st) {
+    return plansOf().map((x, i) => { const L = st.leaders[x.leader], r = LR.planReach(st, x.leader, x.u).get(x.to); return { pid: L.pid, kind: 'move', from: L.loc, to: x.to, path: r ? r.path : [{ p: x.to }], n: i + 1, stale: !r, attack: LR.enemyHere(st, x.to, L.pid) || (st.own[x.to] !== L.pid && st.own[x.to] !== -1) }; });
+  }
+  function planPanel(st, hint, panel) {
+    const me = S.viewer, list = plansOf(), cur = st.players[st.turn];
+    const watching = S.seq && R.busy() ? (seqPanel(st, hint, el('div')), hint.innerHTML) : `<b style="color:${COLOR(cur.color)}">${esc(cur.name)}</b> is ${st.step === 'buy' ? 'spending the treasury' : st.step === 'battle' ? 'in battle' : 'marching'}.`;
+    const pl = S.plan, L = pl && st.leaders[pl.leader];
+    hint.innerHTML = watching + ' ' + (L ? `<b>Plan:</b> ${leaderName(L)} in ${esc(P[pl.p].name)}${LR.count(pl.take) ? ` leads ${esc(LR.desc(pl.take))}` : ' rides alone'}. Tap where he marches next turn.` : '<b>Plan your marches:</b> tap one of your camps, then where it goes. They march when your turn starts.');
+    if (pl) {
+      const lr = el('div', 'leaders');
+      LR.leadersAt(st, pl.p, me).forEach(l => { const b = el('button', '', `<img alt="" src="${icon(l.kind, st.players[me].color, 60)}">${leaderName(l)}${list.some(x => x.leader === l.id) ? ' 📜' : ''}`); b.setAttribute('aria-pressed', l.id === pl.leader); b.onclick = () => { S.plan = { p: pl.p, leader: l.id, take: legionTake(st, l) }; refresh(); }; lr.appendChild(b); });
+      panel.appendChild(lr);
+    }
+    if (list.length) {
+      const box = el('div', 'planList');
+      list.forEach((x, i) => { const Lx = st.leaders[x.leader], ok = LR.planReach(st, x.leader, x.u).has(x.to); const d = el('div', 'planItem' + (ok ? '' : ' stale'), `<b>${i + 1}</b> ${esc(leaderName(Lx))}${LR.count(x.u) ? ` (${LR.count(x.u)})` : ''} → ${esc(P[x.to].name)}${ok ? '' : ' <small>(out of reach now)</small>'}`); const xb = el('button', '', '✕'); xb.setAttribute('aria-label', 'Drop this plan'); xb.onclick = () => dropPlan(x.leader); d.appendChild(xb); box.appendChild(d); });
+      panel.appendChild(box);
+    }
+    const nx = nextPlanLeader(pl && pl.leader);
+    const r = row([btn(`Next legion${nx ? '' : ' (none left)'}`, 'small', () => { const n2 = nextPlanLeader(pl && pl.leader); if (n2) { planFor(n2); refresh(); } }, !nx), btn('⚙️ Muster', 'small', () => earlyMuster()), btn('🕊️ Envoys', 'small', () => diplomacy()), el('span', 'grow'), btn('Done planning', 'go small', () => stopPlanning())]);
+    r.querySelectorAll('.btn')[2].id = 'envoyBtn';
+    r.classList.add('waitActs'); panel.appendChild(r);
+  }
+  // your turn: send the planned marches, one after another; each is checked again and played out as usual
+  function sendPlans() { S.sendQ = plansOf().slice(); S.sendLog = { sent: 0, skipped: [] }; savePlans([]); clearSel(); sendNextPlan(); }
+  function sendNextPlan() {
+    const st = S.game, me = S.viewer;
+    if (!S.sendQ) return;
+    const finish = () => { const L2 = S.sendLog; S.sendQ = null; S.sendLog = null; if (L2) toast(`${L2.sent} planned march${L2.sent === 1 ? '' : 'es'} sent.${L2.skipped.length ? ' Not sent: ' + L2.skipped.join('; ') + '.' : ''}`, null, L2.skipped.length ? 7000 : 3600); refresh(); };
+    if (!st || st.turn !== me || st.step !== 'move' || !mine(me)) return finish();
+    if (!canAct()) return;
+    const x = S.sendQ.shift(); if (!x) return finish();
+    const L = st.leaders[x.leader], nm = L ? leaderName(L) : 'A leader';
+    const skip = why => { S.sendLog.skipped.push(`${nm} to ${P[x.to].name}: ${why}`); sendNextPlan(); };
+    if (!L || !L.alive || L.pid !== me) return skip('he is no longer yours');
+    if (L.moved) return skip('he already marched');
+    let act = { t: 'move', leader: L.id, i: x.u.i, c: x.u.c, k: x.u.k, to: x.to };
+    if (LR.check(st, me, act)) { const u2 = legionTake(st, L); act = { t: 'move', leader: L.id, i: u2.i, c: u2.c, k: u2.k, to: x.to }; } // his legion as it is now
+    const err = LR.check(st, me, act); if (err) return skip(err.replace(/\.$/, '').toLowerCase());
+    if (LR.breachOf(st, me, act) != null) return skip('it would break a treaty');
+    S.sendLog.sent++; commit(me, act);
   }
   function skipBtn() { const b = btn('Skip ▸▸', 'small', () => { if (R && R.skip) R.skip(true); }); b.id = 'seqSkip'; b.title = 'Skip the rest of this turn\'s moves (or tap the map to skip one step)'; return b; }
   function boughtBanner(pid, items) { const st = S.game; if (!st || !st.players[pid]) return; banner(`${st.players[pid].name} bought`, boughtText(items), COLOR(st.players[pid].color)); }
   function banner(text, sub, color) { const b = $('#banner'); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.borderColor = color || 'var(--gold)'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
-  function turnBanner(f) { const st = S.game, p = st.players[f.pid]; if (mine(f.pid) && (S.mode === 'online' || humans(st).length === 1)) { banner('Your turn, Caesar', 'March, fight, collect tribute, then spend it.', COLOR(p.color)); Snd.turn(); R.focusProv(p.home); } else if (!p.bot) { banner(`${p.name}'s turn`, 'Pass the device.', COLOR(p.color)); Snd.turn(); R.focusProv(p.home); } }
+  function turnBanner(f) { const st = S.game, p = st.players[f.pid]; if (mine(f.pid) && (S.mode === 'online' || humans(st).length === 1)) { { const n = plansOf(f.pid).length; banner('Your turn, Caesar', n ? `${n} planned march${n === 1 ? '' : 'es'} ready: ▶ March them below.` : 'March, fight, collect tribute, then spend it.', COLOR(p.color)); } Snd.turn(); R.focusProv(p.home); } else if (!p.bot) { banner(`${p.name}'s turn`, 'Pass the device.', COLOR(p.color)); Snd.turn(); R.focusProv(p.home); } }
   function weatherBanner(f) { const st = S.game; if (!st.opts.weather) return; const yr = Math.floor((f.round - 1) / 4) + 1; const W = st.weather, storms = Object.keys(W.sea).length, snow = Object.values(W.land).filter(x => x === 'snow').length, mud = Object.values(W.land).filter(x => x === 'mud').length, sand = Object.values(W.land).filter(x => x === 'sand').length; const bits = [storms && `${storms} storm${storms > 1 ? 's' : ''} at sea`, snow && `snow in ${snow} provinces`, mud && `mud in ${mud}`, sand && 'sandstorms in the desert'].filter(Boolean); banner(`${SEASON_ICON[f.season]} ${LR.SEASONS[f.season]}, year ${yr}`, bits.length ? bits.join(', ') : 'Fair weather everywhere.'); if (storms) Snd.thunder(); }
   function overlay(html, required) { const o = el('div', 'overlay', html); o.addEventListener('click', e => { if (e.target.closest('[data-close]') || (!required && e.target === o)) closeOverlay(o); }); $('#overlayRoot').appendChild(o); return o; }
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
@@ -1131,7 +1281,8 @@
         <li><b>Battle.</b> March into an enemy's army and you fight. Each round each side rolls a die at one enemy unit. You need 4+ to hit infantry, 5+ for cavalry, 6+ for a catapult (3+ for a galley). Every catapult is +1 to your rolls, so are the walls of a defending fortified city, and so is the <b>regiment bonus</b>: infantry, cavalry and catapults fighting together (the two sides' bonuses cancel out). The attacker may retreat after a round. When an army is wiped out, its leaders are captured.</li>
         <li><b>Conquer.</b> A legion left alone in a province takes it. Leaders alone can't take land.</li>
         <li><b>Tribute.</b> Collect the value of every province you hold, plus 5 per city. Lose your home province and you collect and buy nothing until you win it back.</li>
-        <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New units muster at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li></ol>
+        <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New units muster at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li>
+        <li><b>While you wait.</b> When someone else is on turn you can already get ready (the buttons under the map): <b>🗺️ Plan marches</b> (tap a camp, then where it goes; the dashed numbered arrows are yours alone, and when your turn starts <b>▶ March them</b> sends them one after another, each checked again), <b>⚙️ Muster</b> your camps, and <b>🕊️ Envoys</b>: offer peace to a Caesar who is also waiting. Nothing you do while you wait changes what the Caesar on turn can do.</li></ol>
       <h3>Inflation</h3><p>Once anyone's tribute passes 100 talents, every price doubles from the next turn on; past 200, it triples.</p>
       <h3>Weather</h3><p>Each round is a season. Storms close a sea to sailing. Snow, mud and sandstorms end a march on entering, and a march that starts in them goes only one province. Attackers fighting in snow roll at −1.</p>
       <h3>Treaties</h3><p>Send envoys (🕊️ Diplomacy, or tap a rival's name at the top) to offer peace for one or two years. While it lasts, neither of you may march into the other's land or armies or sail into their galleys. You <i>can</i> break it, but it costs your whole treasury, paid to the Caesar you betrayed, and two years as an oathbreaker: tribute halved, every enemy fights you at +1, and no more treaties.</p>

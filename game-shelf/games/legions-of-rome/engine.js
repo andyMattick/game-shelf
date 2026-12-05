@@ -241,6 +241,17 @@
     }
     return out;
   }
+  /* Planning ahead (Andy, Dec 4, 2026): where leader lid could march with u if it were his Caesar's march right now, so a
+   * waiting player can line up next turn's marches while the others move. Not an action and not in the state: it reads
+   * a projection of the board (that Caesar on turn, his leaders and galleys rested) and changes nothing. Planned marches
+   * are sent as ordinary 'move' actions on that player's own turn, each checked by check() then, and played out as usual. */
+  function planReach(st, lid, u) {
+    const L = st.leaders[lid]; if (!L || !L.alive || st.phase !== 'play' || st.players[L.pid].out) return new Map();
+    if (st.turn === L.pid && st.step === 'move') return reach(st, lid, u);
+    const s = Object.assign({}, st, { turn: L.pid, step: 'move', leaders: st.leaders.map(x => (x.pid === L.pid && x.alive ? Object.assign({}, x, { moved: false }) : x)), galleys: st.galleys.map(g => (g.pid === L.pid && g.alive ? Object.assign({}, g, { moved: false }) : g)) });
+    return reach(s, lid, u);
+  }
+  const turnV = st => st.v - (st.ov || 0);
   // will troops be left behind without a leader (or the walls of their own city)? They may stay, but can't march and fight at -1
   function canLeave(st, from, pid, lid, u) {
     const left = units(st, from, pid), rest = count(left) - count(u);
@@ -265,13 +276,26 @@
   function check(st, pid, a) {
     if (st.phase !== 'play') return 'The war is over.';
     if (a && a.t === 'answer') { const o = (st.offers || []).find(x => x.from === a.from && x.to === pid); return o ? null : 'There is no offer to answer.'; }
-    // While the player on turn is buying, everyone else may already muster their camps (Andy, Dec 2026): marching and
-    // battles are over for that turn, so arranging your own troops between your own leaders can't change anything they do.
-    const early = !!(a && a.t === 'muster' && pid !== st.turn && st.step === 'buy' && st.players[pid] && !st.players[pid].out);
-    if (pid !== st.turn && !early) return 'It is not your turn.';
+    /* Less waiting (Andy, Dec 4, 2026: "consolidating the amount of time when 1 person is moving and everyone else is
+     * watching"). Two named actions a player may send while someone else is on turn. Each touches only the sender's own
+     * things (or a treaty between two players who are both waiting), so it can't change what the player on turn can do
+     * or see, and it never moves the turn on. Anything else out of turn is still "It is not your turn."
+     * early: muster your own camps at any point of someone else's turn (first allowed only while they buy): which of your
+     *   leaders leads which of your troops only matters when you march, and battles count every soldier in the province.
+     *   Not in a province where a battle is being fought or waits to be fought.
+     * envoyOut: send peace envoys while you wait, to a rival who is also waiting (never to the player on turn, whose
+     *   options a treaty would change), with no prisoners in the terms (a freed general would appear on the board). */
+    const waiting = !!(a && pid !== st.turn && st.players[pid] && !st.players[pid].out);
+    const early = waiting && a.t === 'muster';
+    const envoyOut = waiting && a.t === 'propose';
+    if (pid !== st.turn && !early && !envoyOut) return 'It is not your turn.';
     if (!a || !a.t) return 'No action.';
     if (a.t === 'propose') {
-      if (st.step !== 'move' && st.step !== 'buy') return 'Envoys travel when you march or buy.';
+      if (envoyOut) {
+        if (a.to === st.turn) return `Envoys reach ${st.players[st.turn].name} after their turn.`;
+        if ((a.kind || 'peace') !== 'peace') return 'Deals for generals are made on your own turn.';
+        if ((a.free || []).length || (a.back || []).length) return 'Peace with prisoners is made on your own turn.';
+      } else if (st.step !== 'move' && st.step !== 'buy') return 'Envoys travel when you march or buy.';
       const T = st.players[a.to]; if (!T || T.out || a.to === pid) return 'Pick a rival Caesar.';
       if (st.offers.some(o => (o.from === pid && o.to === a.to) || (o.from === a.to && o.to === pid))) return 'An offer is already waiting.';
       const kind = a.kind || 'peace', envoyKey = pid + ':' + a.to + (kind === 'peace' ? '' : ':' + kind);
@@ -313,8 +337,9 @@
       return null;
     }
     if (a.t === 'muster') {
-      if (step !== 'move' && !early) return 'Armies are mustered while you march (or while someone else is buying).';
+      if (step !== 'move' && !early) return 'Armies are mustered while you march (or while someone else is on turn).';
       const p = a.at, arm = a.armies || {}; if (!P[p]) return 'Pick a province.';
+      if (early && step === 'battle' && ((st.battle && !st.battle.sea && st.battle.at === p) || (st.battles || []).some(b => !b.sea && b.at === p))) return `A battle is being fought in ${P[p].name}: muster there after it.`;
       const ls = leadersAt(st, p, pid), tot = units(st, p, pid), sum = Z();
       for (const id of Object.keys(arm)) { const L = st.leaders[id]; if (!L || !ls.includes(L)) return 'That leader is not in this camp.'; if (L.moved) return 'That leader already marched this turn.'; const u = arm[id]; if (TY.some(t => (u[t] | 0) < 0)) return 'Bad numbers.'; if (count({ i: u.i | 0, c: u.c | 0, k: u.k | 0 }) > LEGION) return `A leader leads one legion: at most ${LEGION} units.`; }
       for (const L of ls) { const u = arm[L.id] || L.u || Z(); TY.forEach(t => sum[t] += u[t] | 0); }
@@ -369,6 +394,9 @@
   function apply0(state, pid, a) {
     const err = check(state, pid, a); if (err) throw new Error(err);
     const st = clone(state); st.v++;
+    // actions sent while someone else is on turn (answers, early musters, envoys) are counted apart: st.v - st.ov is the
+    // version of the turn itself, which they never change (the bots' per-action whims and the online retry use it)
+    if (pid !== st.turn) st.ov = (st.ov || 0) + 1;
     const me = st.players[pid];
     if (a.t === 'propose') {
       const T = st.players[a.to], kind = a.kind || 'peace';
@@ -971,7 +999,7 @@
       if (spot && can('fort', spot.id)) return { t: 'buy', item: 'fort', at: spot.id };
       return { t: 'endTurn' };
     }
-    const w = per.buy, tot = w.i + w.c + w.k, r = whim(st, pid, 10 + st.v % 97) * tot;
+    const w = per.buy, tot = w.i + w.c + w.k, r = whim(st, pid, 10 + turnV(st) % 97) * tot;
     const pick = r < w.k ? 'k' : r < w.k + w.c ? 'c' : 'i';
     for (const item of [pick, 'i']) if (gold >= price(st, item) && can(item)) return { t: 'buy', item };
     return { t: 'endTurn' };
@@ -996,6 +1024,6 @@
     const mineG = st.leaders.filter(x => !x.hired && !x.name && x.kind === 'general' && x.pid === l.pid), k = Math.max(0, mineG.indexOf(l));
     return GEN_NAMES[(l.pid * 6 + k) % GEN_NAMES.length];
   }
-  const LR = { MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
+  const LR = { MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
   if (typeof module !== 'undefined' && module.exports) module.exports = LR; else root.LR = LR;
 })(typeof window !== 'undefined' ? window : globalThis);
