@@ -166,6 +166,20 @@ presentation:
 - the 💡 line names the fix ("Heron has no miners: Tern has 3 and moves next turn"), and tapping it opens the right sheet;
 - the shipyard's refusal at the cap says what to do ("You have 10 of 10 already: pick some up from a world to move them").
 
+## Less waiting (Andy, Dec 4, 2026)
+
+Andy: "speeding up gameplay, not by fast forwarding through events, but consolidating the amount of time when 1 person is
+moving and everyone else is watching." Turn order, the cards, battles and every beat stay as they were. What changed:
+- **Plan while you wait** (the engine's one waiting rule, `plan` / `unplan` in `check`): while someone else is on turn,
+  you may plan your **next** station's jump, a landing when it arrives (troopers or miners, only on a world you have
+  scouted and no rival holds: plans never invade) and "then end my turn". Only you see it. It runs at the start of your
+  turn, right after your infestation cards, through the same checks as taps, and its beats play for everyone. It waits
+  for you instead when a card hits a system on its route, the station was lost, or the jump is no longer allowed; miners
+  alone don't land on a world bugs have reached since.
+- **One tap for one decision:** the shipyard buys ×1, ×3, ×5 or Max (up to 6); bots buy several of one ship in one order
+  (one beat: "+3 troop carriers"), exactly what they would have bought one at a time.
+- Rejected, with reasons, in the README's Waiting section (out-of-turn stances, buying for parked stations, early turns).
+
 ## Still to decide
 
 - Final numbers for the short, standard and long maps: decided by the sims (Build spec below: 6, 9 and 14 systems; 16, 24 and 34 rounds).
