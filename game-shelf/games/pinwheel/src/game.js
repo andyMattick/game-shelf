@@ -1161,7 +1161,9 @@ body.bigtext #advisor{zoom:1.18}`;
   function spendKey(b) {
     if (b.id) return '#' + b.id;
     const a = Array.from(b.attributes || []).filter(x => /^data-/.test(x.name)).map(x => x.name + '=' + x.value).join('&');
-    return a + (b.matches && b.matches('[data-adv="do"],[data-advdo]') ? '|' + b.textContent : '');
+    // Coach Spare's one Do-it button: keyed as itself, not by its words, because the advice text and price refresh every
+    // moment ("Buy $90" can become "Buy $82") and a changed key made every tap ask again (Andy, Dec 5, 2026).
+    return (b.matches && b.matches('[data-adv="do"],[data-advdo]')) ? 'coach-do' : a;
   }
   const spends = (b) => { if (!b.matches || !b.matches(SPEND_SEL)) return false; if (b.matches('[data-adv="do"],[data-advdo]')) return /\$|Hire|Buy|Repair/.test(b.textContent); return true; };
   function askSpend(b) {
@@ -1364,16 +1366,8 @@ body.bigtext #advisor{zoom:1.18}`;
   }
 
   const BALL_COLS = ['#3b6fd4', '#d4533b', '#3bb36f', '#a35bd4'];
-  function drawLane(o, now) {
-    const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T, cx = x + w / 2, DF = 0.24;
-    const info = Clay.lane(ctx, cx, y + h / 2, w, h, DF, now, o.id);
-    const px = x + info.sx + info.sw / 2, py0 = y + 8 + 17, ballCol = BALL_COLS[o.id % 4], hoodP = { x: x + w - 13, y: y + h - 15 }, gw = Math.max(5, w * 0.13);
-    // score plate (bottom-left of the approach), then the ball-return hood
-    let txt = 'LANE', col = '#b99ad0';
-    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, o.anim.idx || 0)).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
-    else if (o.lastScore) { txt = String(o.lastScore.total); col = '#ffd23f'; }
-    Clay.tablet(ctx, x + 5, y + h - 15, 25, 11, '#4a2d5e'); label(txt, x + 17.5, y + h - 6.4, col, txt === 'LANE' ? 6.5 : 8.5);
-    { // overhead score monitor: bowler, running score and a 10-frame strip
+  // overhead score monitor: bowler, running score and a 10-frame strip (2D draws it above the lane; 3D floats it over the lane's head)
+  function laneMonitor(o, x, y, w) {
       const mx = x + 2, my = y - 17, mw = w - 4, mh = 17; let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
       const fr = (rolls) => Bowling.scoreGame(rolls).frames;
       if (o.anim) { const rl = o.anim.rolls.slice(0, o.anim.idx || 0), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
@@ -1383,7 +1377,17 @@ body.bigtext #advisor{zoom:1.18}`;
       ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 9px "Trebuchet MS", sans-serif'; ctx.fillText(sc2, mx + mw - 5, my + 9);
       const cw = (mw - 10) / 10;
       for (let i = 0; i < 10; i++) { ctx.fillStyle = i < done ? (marks[i] === 'X' ? '#ff9f1c' : marks[i] === '/' ? '#7bd88f' : '#e8c36a') : i === done && o.anim ? '#ffffff' : '#5a4570'; ctx.fillRect(mx + 5 + i * cw, my + 12, cw - 1.5, 2.6); }
-    }
+  }
+  function drawLane(o, now) {
+    const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T, cx = x + w / 2, DF = 0.24;
+    const info = Clay.lane(ctx, cx, y + h / 2, w, h, DF, now, o.id);
+    const px = x + info.sx + info.sw / 2, py0 = y + 8 + 17, ballCol = BALL_COLS[o.id % 4], hoodP = { x: x + w - 13, y: y + h - 15 }, gw = Math.max(5, w * 0.13);
+    // score plate (bottom-left of the approach), then the ball-return hood
+    let txt = 'LANE', col = '#b99ad0';
+    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, o.anim.idx || 0)).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
+    else if (o.lastScore) { txt = String(o.lastScore.total); col = '#ffd23f'; }
+    Clay.tablet(ctx, x + 5, y + h - 15, 25, 11, '#4a2d5e'); label(txt, x + 17.5, y + h - 6.4, col, txt === 'LANE' ? 6.5 : 8.5);
+    if (!(typeof View3D !== 'undefined' && View3D.on)) laneMonitor(o, x, y, w);
     Clay.hood(ctx, hoodP.x, hoodP.y, 0.7);
     // the whole throw: bowler walks up, swings, ball curves down the lane, pins scatter, sweep bar, respot, ball return
     const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 36, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
@@ -1606,6 +1610,8 @@ body.bigtext #advisor{zoom:1.18}`;
       if (o.ghostT > 0) { poly(x, y, w, h, lift + 0.3); ctx.fillStyle = 'rgba(240,240,255,.35)'; ctx.fill(); const q = at(x + w / 2, y + h / 2, 1.2); label('BOO', q.x, q.y, '#fff', 14); }
       if (o.wizardT > 0) { poly(x, y, w, h, lift); ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fill(); const q = at(x + w / 2, y + h / 2, 1.2); label('WIZARD', q.x, q.y, '#f3e1ff', 12); }
     }
+    for (const o of s.objects) { if (o.type !== 'lane') continue; // the lane's overhead score monitor, standing over the head of the lane
+      const x = o.x * T, y = o.y * T, w = o.w * T, q = at(x + w / 2, y, 0.3); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); ctx.translate(-(x + w / 2), -y); laneMonitor(o, x, y, w); ctx.restore(); }
     for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g), q = at(p.x, p.y, 1.05);
       if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
