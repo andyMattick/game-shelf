@@ -167,6 +167,16 @@ says so: "Someone else moved first. Look at the board and try again."
 plan arrows (the dock's list shows them); an open Diplomacy sheet isn't redrawn when the turn passes (an offer to the
 new player on turn is refused with the reason); plans are per device, so online they don't follow you to another screen.
 
+## Simultaneous orders (setup option, Dec 5, 2026)
+Off by default. With it on, every Caesar acts at once each round: tribute, a secret buy (with sealed bids for
+mercenaries and ⭐ Promote), secret orders, then every march is revealed and moves together, then the battles (in
+first-player-token order), then a diplomacy round of secret offers answered agree or disagree. Andy's own collision
+rules: the parting shot, swaps (fight one round, then fight or retreat in secret), ambush on the road for two-step
+marches, holding firm, reinforcements, and fight to the death when there is nowhere to run. Optional **Sieges** (cities:
+defenders fire first, attackers may dig in) and a **timer** on the last one deciding (Off, 30, 60, 90 s). The full rule
+list, each sentence naming its rule in `engine.js`, is in DESIGN.md, "Simultaneous orders". Tests: `tests/simul.js`,
+`tests/browser-simul.js`, and `node tests/sim.js 300 '{"simul":true}'`.
+
 ## Bot personalities (secret)
 Every bot gets one at random, with a neutral Roman name; the results screen reveals who was who.
 Severus the Conqueror (attacks at slim odds), Hadrian the Builder (cities, roads, walls, signs peace), Agrippa the

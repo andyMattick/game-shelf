@@ -275,6 +275,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 #game.arena #stage{transition:background .6s}
 @media (max-width:640px){.stat b{font-size:15px}.stat small{font-size:8.5px;letter-spacing:.04em}#inflBox.calm{display:none}#seasonLbl{max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who .chip span,#who .chip small{display:none}.chip{padding:4px}.chip img{width:32px;height:32px}.opts{grid-template-columns:1fr}.top{gap:7px}}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+/* simultaneous orders (DESIGN.md): who is done, the token, the timer, secret lists, choices, the cover screen */
+.simTag{display:inline-block;font:700 12px var(--display);letter-spacing:.06em;color:#1d120a;background:linear-gradient(180deg,#e2c06a,#b98f34);border-radius:6px;padding:2px 7px;margin-right:4px;vertical-align:1px}
+.simStatus{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font:700 13px var(--body)}.simStatus span{padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}.simStatus .ok{color:#bfe3a8}.simStatus .dec{color:var(--gold2)}.simStatus .tmr{background:#5a1d17;color:#ffd9c9;box-shadow:inset 0 0 0 1px #b8262e}
+.chip .tok{font-size:14px;margin-left:2px}.chip .dn{font:800 12px var(--body);color:#2f8a4c;margin-left:2px}.chip .dn.thinking{color:#9b7a2c}
+.simList{margin:6px 0;font:600 13px/1.3 var(--body);color:#f0dfb8}
+.answers{display:flex;flex-direction:column;gap:6px;margin:6px 0}.ansRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ansRow span{flex:1 1 220px;font:600 14px/1.3 var(--body)}.ansRow .btn{min-height:44px}
+.choiceRow .btn{min-height:48px}.ruleTag{display:inline-block;margin-left:6px;font:700 12px var(--display);color:#ffd9c9;background:#5a1d17;border-radius:6px;padding:2px 7px}
+.overlay.cover{background:#1c110b}
+#game.simul #panel .acts .btn.small{min-height:44px}
+@media (max-width:640px){.choiceRow .btn{flex:1 1 45%}.simStatus{font-size:12px}}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>

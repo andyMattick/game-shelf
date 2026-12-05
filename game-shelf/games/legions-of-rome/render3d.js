@@ -760,6 +760,13 @@
         if (AR && !f.sea && hooks.arena && hooks.arena(f)) AR.open(f); // land battles move to the arena (an option)
         return;
       }
+      if (f.kind === 'round' && f.leftBy && !(AR && AR.on)) { // simultaneous orders: every side's numbers after the round
+        const Pt = atPt(f);
+        step(reduced ? 0.4 : 0.95, () => { fighting = { at: f.at, sea: f.sea }; hooks.round && hooks.round(f); snd('clash'); for (const s of f.shots) if (s.hit) setTimeout(() => boom([Pt[0] + (Math.random() - 0.5) * 0.4, Pt[1] + 0.04, Pt[2] + (Math.random() - 0.5) * 0.3], 0.6), Math.random() * 300); if (f.volley) label('First volley!', Pt, '#ffd36b', 1); }, null, () => {
+          for (const q in f.leftBy) { const L = f.leftBy[q]; if (f.sea) { const have = vis.galleys.filter(g => g.alive && g.pid === +q && g.sea === f.at); for (let i = L.g; i < have.length; i++) { have[i].alive = false; splash([Pt[0], 0, Pt[2]], 10); } } else { const a = army(f.at, +q); a.i = L.i; a.c = L.c; a.k = L.k; } }
+        });
+        return;
+      }
       if (f.kind === 'round') {
         const Pt = atPt(f), right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
         step(reduced ? 0.4 : 0.95, () => {
@@ -799,7 +806,53 @@
       if (f.kind === 'offer') { step(0.1, () => {}); return; }
       if (f.kind === 'inflation') { step(0.2, () => { hooks.inflation && hooks.inflation(f); }); return; }
       if (f.kind === 'turn') { boughtSummary(); step(0.1, () => { hooks.turn && hooks.turn(f); }); return; }
+      if (playSim(f)) return;
       if (f.kind === 'over') { step(0.5, () => { hooks.over && hooks.over(f); }); return; }
+    }
+    // ---------- simultaneous orders (engine: the simultaneous-orders section) ----------
+    const hitsOf = shots => { const o = { i: 0, c: 0, k: 0 }; for (const s of shots || []) if (s.hit && o[s.kind] != null) o[s.kind]++; return o; };
+    const lose = (p, pid, h) => { const a = army(p, pid); a.i = Math.max(0, a.i - h.i); a.c = Math.max(0, a.c - h.c); a.k = Math.max(0, a.k - h.k); };
+    function playSim(f) {
+      const k = f.kind;
+      if (k === 'phase') { if (f.step === 'sorders' || f.step === 'sdiplo') boughtSummary(); step(0.6, () => { hooks.sim && hooks.sim(f); }); return true; }
+      if (k === 'ready' || k === 'sround' || k === 'offers' || k === 'choice') { step(0.05, () => {}); return true; }
+      if (k === 'token' || k === 'timeout' || k === 'nowhere') { step(k === 'nowhere' ? 1.2 : 0.6, () => { hooks.sim && hooks.sim(f); if (k === 'nowhere' && f.at != null) label('Nowhere to run!', provPt(f.at), '#ff8a7a', 1.4, true); }); return true; }
+      if (k === 'bids') { step(0.8, () => { hooks.sim && hooks.sim(f); }); return true; }
+      if (k === 'promote') { step(0.9, () => { const Pt = provPt(f.at); bringIntoView(Pt); label('⭐ General!', Pt, COL(vis.players[f.pid].color), 1.4, true); sparks(Pt, 14); snd('build'); lose(f.at, f.pid, { i: 1, c: 0, k: 0 }); hooks.sim && hooks.sim(f); }, null, () => { const l = st.leaders[f.leader]; if (l && !vis.leaders[f.leader]) vis.leaders[f.leader] = clone(l); }); return true; }
+      if (k === 'orders') { // every order as an arrow, all at once; they stay up until the marches move
+        step(reduced ? 0.6 : 2.4, () => { revealed = f.list.map((o, i) => ({ pid: o.pid, from: o.from, to: o.to, path: o.path, n: i + 1, attack: o.attack, sea: o.leader == null })); planKey = null; hooks.sim && hooks.sim(f); snd('horn'); // the camera pulls back to take in every arrow
+          const ps = f.list.flatMap(o => (o.leader == null ? [seaPt(o.from), seaPt(o.to)] : [provPt(o.from), provPt(o.to)]));
+          if (ps.length) { const cx = ps.reduce((a, q) => a + q[0], 0) / ps.length, cz = ps.reduce((a, q) => a + q[2], 0) / ps.length, sp = Math.max(...ps.map(q => Math.hypot(q[0] - cx, q[2] - cz))); focusXZ(cx, cz, Math.min(cam.fitDist, Math.max(cam.fitDist * 0.35, sp * 2.6 + cam.fitDist * 0.15))); }
+        });
+        return true;
+      }
+      if (k === 'smove') { // every march at once
+        const items = f.list.map(m => { const pts = m.sea ? [seaPt(m.from)].concat((m.path || [{ s: m.to }]).map(ptOf)) : [provPt(m.from)].concat((m.path || [{ p: m.to }]).map(ptOf)); return { m, pts, r: route(pts), tok: m.sea ? { pid: m.pid, galleyOnly: true, P: pts[0].slice(), face: 0, color: vis.players[m.pid].color, sea: true } : { pid: m.pid, u: m.u, leaders: m.leaders || [], P: pts[0].slice(), face: 0, sea: false, color: vis.players[m.pid].color } }; });
+        const dur = reduced ? 0.5 : Math.max(1.0, Math.max(...items.map(x => x.pts.length - 1)) * 0.55);
+        let ld = 0;
+        step(dur, () => {
+          revealed = null; planKey = null;
+          for (const x of items) { const m = x.m; if (m.sea) { if (vis.galleys[m.galley]) vis.galleys[m.galley].sea = -1; } else { lose(m.from, m.pid, m.u); for (const id of x.tok.leaders) { const l = vis.leaders[id]; if (l) l.loc = -1; } if (m.galley != null && vis.galleys[m.galley]) vis.galleys[m.galley].sea = -1; } tokens.push(x.tok); }
+          snd('march');
+        }, kk => { for (const x of items) { const a = alongR(x.r, ease(kk)); x.tok.face = a.face; const g = gAt(a.x, a.z); x.tok.sea = x.m.sea || g < 0.004 || ridAt(a.x, a.z) >= 100; x.tok.P = [a.x, x.tok.sea ? 0 : g, a.z]; } if (t - ld > 0.1) { ld = t; for (const x of items) (x.tok.sea ? wake : dust)(x.tok.P); } }, () => {
+          for (const x of items) { tokens.splice(tokens.indexOf(x.tok), 1); const m = x.m; if (m.sea) { if (vis.galleys[m.galley]) vis.galleys[m.galley].sea = m.to; continue; } const a = army(m.to, m.pid); a.i += m.u.i; a.c += m.u.c; a.k += m.u.k; for (const id of x.tok.leaders) { const l = vis.leaders[id]; if (l) l.loc = m.to; } if (m.galley != null && vis.galleys[m.galley]) { const g = st.galleys[m.galley]; vis.galleys[m.galley].sea = g ? g.sea : -1; } }
+        });
+        return true;
+      }
+      if (k === 'parting' || k === 'ambush') { // one free roll: a parting shot, a run-away attack, a break-out, an ambush
+        const at = k === 'ambush' ? f.at : f.at, Pt = provPt(at), h = hitsOf(f.shots), n = h.i + h.c + h.k;
+        step(reduced ? 0.6 : 1.5, () => { bringIntoView(Pt); hooks.sim && hooks.sim(f); label(`${k === 'ambush' ? '🏹 Ambush!' : f.rule === 'breakout' ? '💥 Break-out!' : '🏹 Parting shot!'} ${n ? n + ' hit' + (n > 1 ? 's' : '') : 'missed'}`, Pt, n ? '#ffd36b' : '#e6ddca', 1.4, true); snd(n ? 'clash' : 'volley'); if (n) boom([Pt[0], Pt[1] + 0.04, Pt[2]], 0.6); }, null, () => { lose(k === 'ambush' ? f.from : f.at, f.pid, h); });
+        return true;
+      }
+      if (k === 'swap') { // two armies meet on the road between their provinces
+        const A = provPt(f.a.from), B = provPt(f.b.from), M = [(A[0] + B[0]) / 2, Math.max(A[1], B[1]), (A[2] + B[2]) / 2];
+        const ha = hitsOf(f.shots.filter(x => x.who === 'b')), hb = hitsOf(f.shots.filter(x => x.who === 'a'));
+        step(reduced ? 0.6 : 1.3, () => { bringIntoView(M); hooks.sim && hooks.sim(f); label(f.round === 1 ? '⚔️ Swap! One round' : `Round ${f.round}`, M, '#ffd36b', 1.2, true); snd('clash'); if (ha.i + ha.c + ha.k + hb.i + hb.c + hb.k) boom(M, 0.6); fighting = { at: f.a.from, sea: false }; }, null, () => { fighting = null; lose(f.a.from, f.a.pid, ha); lose(f.b.from, f.b.pid, hb); });
+        return true;
+      }
+      if (k === 'dig') { step(1.2, () => { hooks.sim && hooks.sim(f); label('⛏️ Dug in', provPt(f.at), '#ff8a7a', 1.6, true); snd('build'); }); return true; }
+      if (k === 'draw') { step(0.9, () => { fighting = null; label('Nobody wins', f.sea ? seaPt(f.at) : provPt(f.at), '#e6ddca', 1.4, true); }); return true; }
+      return false;
     }
     // at the end of someone else's buy phase: one readable line of everything they bought
     function boughtSummary() { if (!bought) return; const b = bought; bought = null; if (!b.items.length || !watch(b.pid)) return; step(1.8, () => { hooks.bought && hooks.bought(b.pid, b.items); seqInfo('summary', { pid: b.pid, kind: 'buy' }, { items: b.items }); }); }
@@ -1066,7 +1119,7 @@
       if (ui.dests) for (const d of ui.dests) { const Pt = provPt(d.to); pin([Pt[0] - 0.25, Pt[1], Pt[2] - 0.1], d.breach ? '#8a4ad0' : d.attack ? '#d93a2b' : d.mode === 'sea' ? '#2f7fb8' : '#c99a2e', d.breach ? '🗡' : d.attack ? '⚔' : d.mode === 'sea' ? '⛵' : '➜', ui.dests.length > 6); }
       if (ui.marks) for (const x of ui.marks) { const c = cityXZ[x]; pin([c[0], hAt(c[0], c[1]), c[1]], '#c99a2e', '✚', ui.marks.length > 6); }
       if (ui.seaMarks) for (const z of ui.seaMarks) pin(seaPt(z), '#2f7fb8', '⛵', false);
-      drawBeat(pin); drawIntents(pin); drawPlans(pin);
+      drawBeat(pin); drawIntents(pin); drawPlans(pin); drawSieges();
       drawParts();
       ctx.globalAlpha = 1;
       // 7. floating words
@@ -1128,10 +1181,18 @@
     // planned marches (ui.plans: your own, made while you waited; ui.js): numbered dashed arrows in your colour. Unlike the
     // intents they stay up while others move, so you can plan during their beats (never in the arena)
     let planKey = null, planRoutes = [];
+    // simultaneous orders: the revealed orders (every Caesar's arrows at once, from the 'orders' effect) and siege rings
+    let revealed = null;
+    function drawSieges() {
+      const list = ui.sieges; if (!list || !list.length || (AR && AR.on)) return;
+      for (const p of list) { const c = cityXZ[p], q = project([c[0], hAt(c[0], c[1]) + 0.02, c[1]]); if (!q) continue; const r = Math.max(18, q[2] * 0.22);
+        ctx.save(); ctx.setLineDash([5, 4]); ctx.lineDashOffset = -t * 8; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,12,6,.6)'; ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * 0.55, 0, 0, TAU); ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ff6a50'; ctx.stroke(); ctx.restore();
+        ctx.font = `800 13px sans-serif`; ctx.fillStyle = '#fff4d6'; ctx.fillText('⛏️', q[0] + r * 0.9, q[1] - r * 0.5); }
+    }
     function drawPlans(pin) {
-      const list = ui.plans; if (!list || !list.length || (AR && AR.on)) return;
-      const key = JSON.stringify(list.map(i => [i.from, i.to, i.stale, i.n]));
-      if (key !== planKey) { planKey = key; planRoutes = list.map(i => { const pts = [provPt(i.from)].concat((i.path || [{ p: i.to }]).map(ptOf)); return { r: route(pts), B: pts[pts.length - 1], color: i.stale ? '#8f8579' : COL(vis.players[i.pid].color), attack: !!i.attack && !i.stale, n: i.n }; }); }
+      const list = (ui.plans || []).concat(revealed || []); if (!list.length || (AR && AR.on)) return;
+      const key = JSON.stringify(list.map(i => [i.from, i.to, i.stale, i.n, i.sea]));
+      if (key !== planKey) { planKey = key; planRoutes = list.map(i => { const pts = i.sea ? [seaPt(i.from)].concat((i.path || [{ s: i.to }]).map(ptOf)) : [provPt(i.from)].concat((i.path || [{ p: i.to }]).map(ptOf)); return { r: route(pts), B: pts[pts.length - 1], color: i.stale ? '#8f8579' : COL(vis.players[i.pid].color), attack: !!i.attack && !i.stale, n: i.n }; }); }
       for (const x of planRoutes) {
         ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); let on = false;
         for (const q of x.r) { const c = project([q[0], Math.max(0, gAt(q[0], q[1])) + 0.03, q[1]]); if (!c) continue; if (on) ctx.lineTo(c[0], c[1]); else { ctx.moveTo(c[0], c[1]); on = true; } }
