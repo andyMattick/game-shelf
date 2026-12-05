@@ -126,13 +126,19 @@
     add('turn', v.turn === pid, 'your turn', `it is ${nm(v, v.turn)}'s turn`);
     add('step', steps.includes(v.step), stepText[0], stepText[1]);
   }
-  const ITEM_NAME = { i: 'infantry', c: 'cavalry', k: 'a catapult', galley: 'a galley', city: 'a city', fort: 'walls' };
+  const ITEM_NAME = { i: 'infantry', c: 'cavalry', k: 'a catapult', galley: 'a galley', city: 'a city', fort: 'walls', worker: 'a worker', mine: 'a mine' };
   // at: the province (city, walls) or sea (galley) it goes to; leave it out for the shop button (any place will do)
-  function buyChecklist(v, pid, item, at) {
-    const { items, add } = maker(), pl = v.players[pid], home = pl.home;
+  // use: the most wood and stone the buyer will spend (resources on; default: all of it, as the shop sends)
+  function buyChecklist(v, pid, item, at, use) {
+    const { items, add } = maker(), pl = v.players[pid], home = pl.home, RO = LR.resOn(v);
     turnItems(add, v, pid, ['buy'], ['buying time', 'you buy after marching, battles and tribute']);
     add('home', LR.ownsHome(v, pid), `you hold ${P[home].name}, your home`, `${P[home].name}, your home, is lost: win it back to buy`);
-    const cost = LR.price(v, item); add('gold', pl.gold >= cost, `${pl.gold} of ${cost} talents`);
+    const cost = RO ? LR.resUse(v, pid, { item, at, wood: use ? use.wood : 99, stone: use ? use.stone : 99 }).cost : LR.price(v, item); add('gold', pl.gold >= cost, `${pl.gold} of ${cost} talents`);
+    if (RO && item === 'mine') {
+      const sites = P.filter(p => v.own[p.id] === pid && v.res.land[p.id] && !v.res.mines[p.id]);
+      if (at == null) add('site', sites.length, `${plural(sites.length, 'wood or stone province')} of yours without a mine`, 'no wood or stone land of yours without a mine: take some (the log and stone icons on the map)');
+      else { add('hold', v.own[at] === pid, `you hold ${P[at].name}`, `${P[at].name} isn't yours`); add('site', !!v.res.land[at], `${P[at].name} has ${v.res.land[at] || 'no wood or stone'}`, `${P[at].name} has no wood or stone`); add('new', !v.res.mines[at], 'no mine there yet', 'there is a mine already'); }
+    }
     if (item === 'gen') { const n = LR.genCount(v, pid); add('cap', n < LR.GEN_CAP, `${n} of at most ${LR.GEN_CAP} generals`, `you have ${LR.GEN_CAP} generals, the most allowed`); }
     const mineNoCity = P.filter(p => v.own[p.id] === pid && !v.city[p.id]), mineOpen = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id]);
     if (item === 'galley') {
@@ -267,7 +273,7 @@
       return sortA(out);
     }
     if (!LR.ownsHome(v, pid)) add(93, 'home', `You lost ${P[home].name}: no tribute and no buying until you win it back`, { prov: home });
-    if (v.step === 'battle') {
+    if (v.step === 'battle') { resAdvice(v, pid, add);
       const b = v.battle;
       if (b && b.att === pid) {
         if (b.sea) add(90, 'battle', `Sea battle in ${SEA[b.at].name}: ${LR.galleysAt(v, b.at, pid).length} galleys against ${LR.galleysAt(v, b.at, b.def).length}. Galleys hit on a 3+`);
@@ -303,13 +309,14 @@
         const pool = count(LR.pool(v, p, pid)), gen = LR.leadersAt(v, p, pid).find(l => !l.moved && l.kind === 'general' && count(l.u || {}) < LR.LEGION);
         if (pool >= 2 && gen && LR.leadersAt(v, p, pid).some(l => count(l.u || {}))) { add(52, 'muster', `${pool} troops in ${P[p].name} wait for a leader: tap the camp to muster them to a general`, { prov: p, tab: 'muster' }); break; }
       }
+      resAdvice(v, pid, add);
       const gal = v.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
       if (v.simProj) add(5, 'end', `Done giving orders? Tap ✓ Done: every march moves at once when everyone is in${gal ? `. ${plural(gal, 'galley')} can still get orders` : ''}`, { tab: 'end' });
       else add(5, 'end', `Done marching? Then battles, tribute (+${tributeLine(v, pid).paid}) and buying${gal ? `. ${plural(gal, 'galley')} can still sail` : ''}`, { tab: 'end' });
       return sortA(out);
     }
     if (v.step === 'buy') {
-      const gold = me.gold, pr = k => LR.price(v, k), can = (item, at) => buyChecklist(v, pid, item, at).ok;
+      const gold = me.gold, pr = k => (LR.resOn(v) && LR.RES_ITEMS[k] ? LR.resBest(v, pid, k, 1).cost : LR.price(v, k)), can = (item, at) => buyChecklist(v, pid, item, at).ok;
       const hT = threat(v, pid, home);
       if (hT && hT.s > defence(v, pid, home) && can('i')) add(84, 'troops', `${nm(v, hT.pid)}'s ${hT.n} are next to ${P[home].name}, you have ${troopsOf(v, home, pid)} there: buy infantry (${pr('i')} each)`, { prov: home, tab: 'i' });
       const open = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id]).map(p => ({ p, t: threat(v, pid, p.id) })).filter(x => x.t && x.t.s > 0).sort((a, b) => b.t.s - a.t.s)[0];
@@ -326,6 +333,7 @@
       // promote: troops with no leader get a general of their own
       const stuck = P.filter(p => count(LR.units(v, p.id, pid)) && !LR.leadersAt(v, p.id, pid).length && LR.canPromote && !LR.canPromote(v, pid, p.id))[0];
       if (stuck) add(66, 'promote', `${plural(troopsOf(v, stuck.id, pid), 'troop')} in ${stuck.name} have no leader: ⭐ promote one to general (${pr('gen')} talents)`, { prov: stuck.id, tab: 'promote' });
+      resAdvice(v, pid, add);
       if (v.simProj) add(5, 'end', `Done buying? Tap ✓ Done: what you bought is placed when everyone is done (${gold} talents left)`, { tab: 'end' });
       else add(5, 'end', `Done buying? End turn ▸ (you keep ${gold} talents)`, { tab: 'end' });
     }
@@ -387,6 +395,37 @@
     return done(items);
   }
 
+  // ---------- resources (an option): what to do with the mines, the workers and the store ----------
+  function resAdvice(v, pid, add) {
+    if (!LR.resOn(v)) return;
+    const me = v.players[pid], R = v.res, myTurn = v.turn === pid;
+    const capt = LR.captivesOf(v, pid); if (capt.length && myTurn) { const n = capt.reduce((a, c) => a + c.ids.length, 0); add(95, 'captives', `You caught ${plural(n, 'worker')} in ${P[capt[0].at].name}: recruit them (${LR.recruitCost(v)} talents each) or kill them`, { tab: 'captives', prov: capt[0].at }); }
+    const mineList = Object.keys(R.mines).map(Number).filter(p => v.own[p] === pid);
+    const hands = R.hands.filter(h => h.alive && h.capt == null && h.pid === pid);
+    if (v.step === 'move' || v.simProj === 'sorders') {
+      const loaded = hands.find(h => h.job === 'haul' && h.cargo.wood + h.cargo.stone && !h.moved && !LR.canUnloadAt(v, pid, h.loc));
+      if (loaded) add(56, 'haul', `Your hauler in ${P[loaded.loc].name} carries ${loaded.cargo.wood + loaded.cargo.stone}: walk him to one of your cities to unload (⛏ Workers)`, { tab: 'workers', prov: loaded.loc });
+      const pile = mineList.map(p => ({ p, n: (R.pile[p] ? R.pile[p].wood + R.pile[p].stone : 0) })).filter(x => x.n >= 6 && !hands.some(h => h.job === 'haul' && h.loc === x.p)).sort((a, b) => b.n - a.n)[0];
+      if (pile) add(48, 'pile', `${pile.n} ${R.land[pile.p]} wait at your mine in ${P[pile.p].name}: send a hauler (⛏ Workers)`, { tab: 'workers', prov: pile.p });
+      const idle = hands.find(h => !h.moved && h.job === 'mine' && !LR.miners(v, h.loc).some(x => x.id === h.id) && mineList.length);
+      if (idle && !loaded) add(46, 'idle', `A ${h2name(idle)} in ${P[idle.loc].name} has no mine to work: walk him to one of yours (⛏ Workers)`, { tab: 'workers', prov: idle.loc });
+    }
+    if (v.step === 'buy' || v.simProj === 'sbuy') {
+      const site = P.filter(p => v.own[p.id] === pid && R.land[p.id] && !R.mines[p.id])[0];
+      if (site && buyChecklist(v, pid, 'mine', site.id).ok) add(57, 'mine', `Open a ${R.land[site.id]} mine in ${P[site.id].name} (${LR.resUse(v, pid, { item: 'mine', at: site.id }).cost} talents): wood and stone make galleys, catapults and cities cheaper`, { tab: 'mine', prov: site.id });
+      const thin = mineList.find(p => LR.miners(v, p).length < 2 && !hands.some(h => h.loc !== p && h.job === 'mine' && !LR.miners(v, h.loc).some(x => x.id === h.id)));
+      if (thin != null && buyChecklist(v, pid, 'worker').ok) add(54, 'worker', `Your mine in ${P[thin].name} has ${plural(LR.miners(v, thin).length, 'worker')}: hire workers (${LR.price(v, 'worker')} talents each) and walk them there`, { tab: 'worker' });
+      for (const item of ['city', 'galley', 'k']) { const best = LR.resBest(v, pid, item, 1); if ((best.wood || best.stone) && me.gold >= best.cost && LR.price(v, item) > best.cost) { add(44, 'discount', `With your ${[best.wood && best.wood + ' wood', best.stone && best.stone + ' stone'].filter(Boolean).join(' and ')}, ${ITEM_NAME[item]} costs ${best.cost} talents, not ${LR.price(v, item)}`, { tab: item }); break; } }
+    }
+  }
+  const h2name = h => (h.kind === 'craft' ? LR.CRAFT[h.type].name.toLowerCase() : 'worker');
+  const RES_HOWTO = `<h3>Resources (an option)</h3><p>Two resources: <b>wood</b> (a log on the map) and <b>stone</b> (a stone block). Talents are still the money. Each Caesar has a wood province and a stone province 3 to 5 steps from home, and there are a few more. Everyone starts with 3 wood and 3 stone.</p>
+      <ul><li><b>Mines</b> (20 talents) go on wood or stone land you hold. A mine gives 1 a round, and 1 for each worker once 2 or 3 work there. It holds 3.</li>
+      <li><b>Workers</b> (5 talents) need no general and never fight. Set each one to <b>⛏ mine</b> or <b>🧺 haul</b>. What a mine makes piles up there; a hauler carries up to 10 to one of your <b>cities</b>, and only then can you spend it.</li>
+      <li><b>What it buys:</b> nothing needs wood or stone, but without them a galley costs 50, a catapult 80 and a city 60. Each wood takes 10 off a galley, each stone 15 off a catapult, each wood or stone 10 off a city (a city needs at least 1 of each to go below 30). Never below half price.</li>
+      <li><b>Capture:</b> take a province with enemy workers and you choose: <b>recruit</b> them (5 talents each) or kill them. Your legions also carry off up to 10 as <b>loot</b>, and unload it at your city. What is left on the pile belongs to whoever holds the land.</li>
+      <li><b>Craftsmen</b> are people with a name and a skill (counts as 2 workers, doubles a mine, carries 25, sends the mine's output straight home, fights, finds new stone, and more). A few are offered each round; ${'hire them when you buy'} (with simultaneous orders: a sealed bid). A wood craftsman works only wood mines, a stone one only stone.</li>
+      <li><b>Trade:</b> wood, stone and talents can be traded in 🕊️ Diplomacy (🤝 Deals).</li></ul>`;
   // ---------- simultaneous orders: what to do in each phase (the secret phases use the projection's advice) ----------
   const STEP_NAME = { sbuy: 'Buy', sorders: 'Orders', sreveal: 'Reveal', sdiplo: 'Diplomacy', sanswer: 'Answers' };
   function simAdvice(v, pid) {
@@ -408,6 +447,7 @@
         if (w.kind === 'swap') { const t = w.task, o = t.A.pid === pid ? t.B : t.A; add(98, 'choose', `Clash on the road with ${nm(v, o.pid)}: fight on, or retreat${(w.opts[pid] || []).length ? '' : ' (nowhere to run: you must fight)'}`, { prov: o.from }); }
         if (w.kind === 'swapgo') add(98, 'choose', `${nm(v, w.R.pid)} ran from the clash: march on to ${P[w.F.to].name}, or go back to ${P[w.F.from].name}`, { prov: w.F.to });
         if (w.kind === 'siege') add(98, 'choose', `Siege of ${P[w.at].name}: storm it now, dig in (the siege goes on next round), or leave`, { prov: w.at });
+        if (w.kind === 'captive') { const n = LR.captivesOf(v, pid).reduce((a, c) => a + c.ids.length, 0); add(98, 'choose', `You caught ${plural(n, 'worker')}: recruit them (${LR.recruitCost(v)} talents each) or kill them, in secret`); }
       } else if (w) add(15, 'wait', `Waiting for ${w.who.filter(q => !(S.priv[q] || {}).choice).map(q => nm(v, q)).join(', ')} to choose`);
       else add(12, 'watch', 'The orders are revealed: watch every march move together, then the battles one by one');
     }
@@ -426,6 +466,6 @@
       <h3>Sieges (an option, with simultaneous orders)</h3><p>Attack a city its owner defends and it's a siege: the <b>defenders fire first</b>, then the attackers. After each exchange the attackers choose: <b>storm</b> it now, <b>dig in</b> (the siege goes on, one exchange a round, and the city is trapped), or <b>leave</b> (the defenders get a parting shot). Trapped defenders who march out take the besiegers' parting shot (a break-out). Troops arriving to help a siege don't shoot the round they arrive; troops marching in to help the defenders take one shot from the besiegers first.</p>`;
   const PROMOTE_HOWTO = `<b>⭐ Promote a soldier:</b> while you buy, pay a general's price (60, more with inflation) to make one infantry a general, in any province where you have troops and no leader. He leads them at once.`;
 
-  const LRHelp = { view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
+  const LRHelp = { RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
   if (typeof module !== 'undefined' && module.exports) module.exports = LRHelp; else root.LRHelp = LRHelp;
 })(typeof window !== 'undefined' ? window : globalThis);
