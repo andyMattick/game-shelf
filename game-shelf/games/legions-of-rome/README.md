@@ -27,6 +27,7 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
   galley. Galleys are needed for Baetica–Tingitana, Sardinia–Corsica and Thracia–Asia/Bithynia.
 - **Muster:** each leader keeps his own army (up to 7) between turns. Tap a camp or its 🪧 signpost to open the muster
   screen, move troops between the unattached pool and each leader with + and −, then March. Drag a camp to march it.
+  While someone else is on turn you can muster too, plan your marches and send envoys (see Waiting).
 - **Legions:** each leader leads one legion of up to 7 units. Troops may be left behind without a leader: they
   can't march and fight at -1 (an own walled city counts as a leader). **Regiment bonus:** infantry, cavalry and catapults
   fighting together are +1.
@@ -103,6 +104,68 @@ dozen draw calls); only a broken unit's men are drawn one by one.
 Offer a rival peace for 1 or 2 years. Partners may not march into each other's land or armies or sail into each
 other's galleys. Breaking a treaty is allowed but harsh: the breaker's whole treasury goes to the victim, and for two
 years the breaker is an oathbreaker (tribute halved, every enemy fights them at +1, no treaties).
+
+## Waiting (less waiting, Dec 4, 2026)
+Andy: "speeding up gameplay, not by fast forwarding through events, but consolidating the amount of time when 1 person
+is moving and everyone else is watching." (Pipeline brief 11, the Tempo reviewer.)
+
+**Measured** with `node tests/waiting.js 30`: 30 all-bot wars at each size (a war of 5 years), every seat, every action
+logged with whose it is and its step; for each waiting seat `LR.check` is asked about every action type it could send.
+Seconds are at the default pacing (Fast bots off, arena battles on), from the beat lengths in render3d.js and
+arena3d.js plus the bots' 0.22 s pause. "Before" is the engine as it was this morning (`node tests/waiting.js 30 <old copy>`),
+which already let you muster while someone else bought.
+
+| Players | Others act (per seat, a war) | No legal action: share of their time (of their actions) | Longest wait, median seat (worst) | Where the waits fell | Own decisions you can now make while waiting |
+|---|---|---|---|---|---|
+| 2 | 5.3 min | before **75%** (47%) → after **0%** (0%) | before 7 actions, **33 s** (91 s) → after **0 s** | marches 87%, battles 13% | before 0% → after **42%** |
+| 4 | 16.4 min | before **80%** (46%) → after **0%** (0%) | before 6 actions, **87 s** (166 s) → after **0 s** | marches 64%, battles 36% | before 0% → after **41%** |
+| 6 | 25.5 min | before **81%** (45%) → after **0%** (0%) | before 6 actions, **106 s** (192 s) → after **0 s** | marches 56%, battles 44% | before 0% → after **39%** |
+
+Read it honestly: the others' turns take exactly as long as before (nothing is skipped or sped up; the bots' pick → aim
+→ march beats and the arena are untouched, and the 300-game sim gives the same results to the last digit). What changed
+is that a waiting player always has something real to do, and the biggest part of their own turn, every march (about
+40% of their decisions; buying stays in turn), can be decided while the others move. Online that makes each person's
+own turn, which is what everyone else waits through, that much shorter.
+
+**What you can do while you wait** (the dock says "While you wait:" with three buttons, during the bots' beats too, and
+the 💡 line says it):
+- **🗺️ Plan marches.** Tap a camp, then where it goes; each plan shows as a numbered dashed arrow in your colour and in a
+  list (✕ drops one). When your turn starts, the banner and the dock say "▶ March them": one tap sends them one after
+  another, each checked again by `LR.check` and played out as a normal march; a plan that's no longer possible is
+  skipped with the reason. *Fair:* plans are kept on your device only (`lr:plans`), never in the shared state, so nobody,
+  and no bot, can see them; they reach the engine only as ordinary `move` actions on your own turn. `LR.planReach` reads
+  a projection of the board and changes nothing.
+- **⚙️ Muster** your camps at any point of someone else's turn (engine: the named rule `early` in `check`; it used to be
+  only while they bought). *Fair:* which of your leaders leads which of your troops only matters when you march, and
+  battles count every soldier in the province, so the player on turn has exactly the same choices; not in a province
+  where a battle is being fought.
+- **🕊️ Envoys:** offer peace (1 or 2 years) to a rival who is also waiting (engine: the named rule `envoyOut`). *Fair:*
+  never to the player on turn (a treaty would change what they may attack), no ransoms or buying generals and no
+  prisoners in the terms out of turn (a freed or bought general would appear on the board mid-turn); one envoy a rival a
+  round as before. Offers to you can be answered while you wait; on one device with one person they now pop up when
+  they arrive instead of waiting for your turn.
+- Every out-of-turn action is counted apart (`st.ov`): `LR.turnV(st)` = `st.v - st.ov` is the turn's own version, which
+  they never change. The bots' per-action whim reads it, so a waiting player's muster can't nudge what a bot buys.
+
+**Online:** two people can now act at once. Writes stay compare-and-set on the room (net.js); `commit` in ui.js builds on
+a newer room only when that's safe: when only waiting players acted since (same `LR.turnV`), or when the action is a
+waiting player's own (it goes in if `LR.check` still allows it on the newest state). Anything else lost the race and
+says so: "Someone else moved first. Look at the board and try again."
+
+**Weighed and left out:**
+- *Everyone buys at once at the end of a round.* Rejected: buying right after your own tribute and battles is how you
+  answer what just happened (troops where you were hit, walls where you're threatened), inflation is triggered turn by
+  turn, and new troops at home change the next attacker's odds, so one player's buys are not independent of another's.
+  It would change the war's feel and the turn order Andy wants kept.
+- *Buying out of turn, or answering a deal for generals mid-turn.* Rejected: troops, gold and leaders appearing during
+  someone else's turn change what they can attack and what they win.
+- *Faster bots or shorter beats.* Not this role's tool (the brief); Fast bots stays the player's own switch, off by default.
+- *A queued shopping list for your buy step.* Left for next week: ×1/×3/×5/Max and "new troops join" already fold the
+  buy into a few taps, and what to buy depends on what your own marches and battles just did.
+
+**Left for next week:** the 2D fallback board (no WebGL) highlights where a planned legion can go but doesn't draw the
+plan arrows (the dock's list shows them); an open Diplomacy sheet isn't redrawn when the turn passes (an offer to the
+new player on turn is refused with the reason); plans are per device, so online they don't follow you to another screen.
 
 ## Bot personalities (secret)
 Every bot gets one at random, with a neutral Roman name; the results screen reveals who was who.
@@ -201,6 +264,13 @@ it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesa
 - `node tests/explain.js` (no browser): the tour's steps, the advice line in staged states, intents (and that they
   change nothing), every checklist against `LR.check` over 54 bot games (over a million checks), tribute and buy events
   with the right numbers, march choices, status lines, "while you were away"; the advice reads only the seat's view.
+- `node tests/tempo.js` (less waiting): early muster at every step and envoys while you wait are allowed and refused
+  as they should be and never move the turn; over 24 bot games, about 29,000 of them leave the player on turn with the
+  same choices and their bot with the same move; `LR.planReach` changes nothing and every one of about 21,000 plans made
+  just before your turn is a legal march when it starts. `node tests/waiting.js 30 [engine folder]`: the Waiting numbers.
+  `tests/browser-tempo.js` (Playwright): plan, muster and envoys while a bot marches, ▶ March them on your turn, the
+  phone row (44 px buttons), and online: a waiting player's muster goes in during another's march, and the
+  compare-and-set cases (shots `tests/shots/tempo-*.jpg`).
 - `node tests/nopeek.js`: bots never peek: their moves don't change when other bots' personalities, the dice seed or
   others' envoys are shuffled; `LRHelp.view` hides the same things.
 - `tests/ux.js` (desktop and phone): the tour starts by itself and highlights each target, never covered on a phone;

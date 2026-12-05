@@ -1066,7 +1066,7 @@
       if (ui.dests) for (const d of ui.dests) { const Pt = provPt(d.to); pin([Pt[0] - 0.25, Pt[1], Pt[2] - 0.1], d.breach ? '#8a4ad0' : d.attack ? '#d93a2b' : d.mode === 'sea' ? '#2f7fb8' : '#c99a2e', d.breach ? '🗡' : d.attack ? '⚔' : d.mode === 'sea' ? '⛵' : '➜', ui.dests.length > 6); }
       if (ui.marks) for (const x of ui.marks) { const c = cityXZ[x]; pin([c[0], hAt(c[0], c[1]), c[1]], '#c99a2e', '✚', ui.marks.length > 6); }
       if (ui.seaMarks) for (const z of ui.seaMarks) pin(seaPt(z), '#2f7fb8', '⛵', false);
-      drawBeat(pin); drawIntents(pin);
+      drawBeat(pin); drawIntents(pin); drawPlans(pin);
       drawParts();
       ctx.globalAlpha = 1;
       // 7. floating words
@@ -1123,6 +1123,20 @@
         for (const q of x.r) { const c = project([q[0], Math.max(0, gAt(q[0], q[1])) + 0.03, q[1]]); if (!c) continue; if (on) ctx.lineTo(c[0], c[1]); else { ctx.moveTo(c[0], c[1]); on = true; } }
         ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,12,6,.5)'; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = x.attack ? '#ff6a50' : x.color; ctx.stroke(); ctx.restore();
         pin(x.B, x.attack ? '#d93a2b' : x.color, x.attack ? '⚔' : '➜', false);
+      }
+    }
+    // planned marches (ui.plans: your own, made while you waited; ui.js): numbered dashed arrows in your colour. Unlike the
+    // intents they stay up while others move, so you can plan during their beats (never in the arena)
+    let planKey = null, planRoutes = [];
+    function drawPlans(pin) {
+      const list = ui.plans; if (!list || !list.length || (AR && AR.on)) return;
+      const key = JSON.stringify(list.map(i => [i.from, i.to, i.stale, i.n]));
+      if (key !== planKey) { planKey = key; planRoutes = list.map(i => { const pts = [provPt(i.from)].concat((i.path || [{ p: i.to }]).map(ptOf)); return { r: route(pts), B: pts[pts.length - 1], color: i.stale ? '#8f8579' : COL(vis.players[i.pid].color), attack: !!i.attack && !i.stale, n: i.n }; }); }
+      for (const x of planRoutes) {
+        ctx.save(); ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); let on = false;
+        for (const q of x.r) { const c = project([q[0], Math.max(0, gAt(q[0], q[1])) + 0.03, q[1]]); if (!c) continue; if (on) ctx.lineTo(c[0], c[1]); else { ctx.moveTo(c[0], c[1]); on = true; } }
+        ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,12,6,.55)'; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = x.color; ctx.stroke(); ctx.restore();
+        pin(x.B, x.attack ? '#d93a2b' : x.color, String(x.n), false);
       }
     }
     // rain, snow, sand and lightning in the air

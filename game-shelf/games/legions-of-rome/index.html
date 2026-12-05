@@ -257,6 +257,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mopts button{flex:none;max-width:260px;min-height:44px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 13px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
 .mopts button.attack{box-shadow:inset 3px 0 0 #e0473a,inset 0 0 0 1px rgba(224,71,58,.5)}.mopts button.take,.mopts button.claim{box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line)}.mopts button.breach{box-shadow:inset 3px 0 0 #9a5ad0,inset 0 0 0 1px rgba(154,90,208,.5)}
 .mhead2{font:700 12px var(--display);letter-spacing:.08em;color:var(--mut)}
+/* less waiting (Dec 4, 2026): what you can do while someone else is on turn, and your planned marches */
+.waitActs .waitLbl{font:700 13px var(--body);color:var(--gold2)}
+.waitActs .btn.small,.waitActs #seqSkip{min-height:44px}
+.planList{display:flex;gap:6px;flex-wrap:wrap}
+.planItem{display:flex;align-items:center;gap:6px;border-radius:8px;padding:2px 2px 2px 8px;background:rgba(255,255,255,.06);box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line);font:700 13px var(--body)}
+.planItem b{color:var(--gold2)}.planItem.stale{opacity:.6}.planItem small{font-weight:500;color:var(--mut)}
+.planItem button{border:0;background:none;color:var(--fg);font-size:15px;min-width:44px;min-height:44px;cursor:pointer}
 #card .status{margin:3px 0;font-weight:700;font-size:13px;color:#e8d6b8}#card .status.warn,#card .status.danger{color:#ffb4a0}
 #card .intent{margin-top:4px;padding:4px 6px;border-radius:6px;background:rgba(184,38,46,.16);font-size:13px}#card .intent b{color:#ffcf9a}
 #card .intent .lk{display:block;font-size:11.5px;color:var(--mut);font-weight:600}

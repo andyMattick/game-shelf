@@ -184,8 +184,10 @@
   function proposeChecklist(v, pid, to, years) {
     const { items, add } = maker(), T = v.players[to];
     add('play', v.phase === 'play', 'the war is on', 'the war is over');
-    add('turn', v.turn === pid, 'your turn', `envoys go on your own turn (it is ${nm(v, v.turn)}'s)`);
-    add('step', v.step === 'move' || v.step === 'buy', 'envoys travel while you march or buy', 'envoys travel while you march or buy, not in battle');
+    // on your turn while you march or buy; while you wait, to anyone but the Caesar on turn (engine: check, envoyOut)
+    const mineT = v.turn === pid, waitOk = !mineT && !!v.players[pid] && !v.players[pid].out;
+    if (mineT) add('step', v.step === 'move' || v.step === 'buy', 'envoys travel while you march or buy', 'envoys travel while you march or buy, not in battle');
+    else add('turn', waitOk && to !== v.turn, 'envoys can go while you wait', waitOk ? `envoys reach ${nm(v, v.turn)} after their turn` : 'you are out of the war');
     add('rival', !!T && !T.out && to !== pid, 'a rival Caesar still in the war', 'pick a rival Caesar');
     if (!T || T.out || to === pid) return done(items);
     add('oath', !LR.oathbreaker(v, pid), 'you are not an oathbreaker', `nobody signs with an oathbreaker (until round ${v.oath[pid]})`);
@@ -258,7 +260,7 @@
       add(worst.pri, 'threat', text, { prov: it.to });
     }
     if (!myTurn) {
-      add(10, 'wait', `${nm(v, v.turn)} is ${v.step === 'buy' ? 'spending the treasury' : v.step === 'battle' ? 'in battle' : 'marching'}. Hover or tap a camp to see what it will do next`);
+      add(10, 'wait', `${nm(v, v.turn)} is ${v.step === 'buy' ? 'spending the treasury' : v.step === 'battle' ? 'in battle' : 'marching'}. While you wait, plan your marches, muster or send envoys`, { tab: 'plan' });
       return sortA(out);
     }
     if (!LR.ownsHome(v, pid)) add(93, 'home', `You lost ${P[home].name}: no tribute and no buying until you win it back`, { prov: home });
