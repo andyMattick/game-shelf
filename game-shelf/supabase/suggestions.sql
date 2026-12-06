@@ -30,7 +30,7 @@ end $$;
 -- the owner runs this once; it makes (or remakes) the reader key and shows it
 create or replace function public.arcade_suggest_setup() returns text
 language plpgsql security definer set search_path = public as $$
-declare k text := encode(gen_random_bytes(18), 'hex');
+declare k text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 begin
   insert into arcade_suggest_config (id, reader_key) values (1, k) on conflict (id) do update set reader_key = excluded.reader_key;
   return k;
