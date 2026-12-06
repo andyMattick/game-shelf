@@ -392,7 +392,7 @@
   }
   function oarsModel() { const b = Builder(); for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { const z = -0.8 + k * 0.28; b.push(M.T(s * 0.36, 0.08, z)).push(M.Rz(s * 0.55)); b.box(s * 0.35, 0, 0, 0.75, 0.025, 0.025, rgb(140, 104, 64)); b.box(s * 0.7, 0, 0, 0.14, 0.012, 0.07, rgb(150, 112, 70)); b.pop().pop(); } return b.data; }
   // a Roman town: a temple, red-roofed houses round a forum; walls and towers when it is fortified
-  function cityModel(fort, sd) {
+  function cityModel(fort, sd, wood) { // wood: a wooden wall (Resources on); otherwise the wall is stone
     const b = Builder(); let s = sd; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     const marble = rgb(238, 232, 218), stone = rgb(204, 192, 168), roof = rgb(176, 82, 52), walls = [rgb(232, 214, 176), rgb(224, 200, 160), rgb(240, 226, 196), rgb(214, 186, 150)];
     b.cyl(0, -0.05, 0, 1.05, 0.08, 14, stone, 1.0, mix(stone, marble, 0.4));
@@ -408,7 +408,7 @@
     const spots = [[0.62, 0.35], [0.66, -0.3], [-0.64, 0.38], [-0.68, -0.28], [0.2, 0.66], [-0.3, 0.66], [0.4, -0.68], [-0.22, -0.72], [0.78, 0.02], [-0.8, 0.05]];
     for (const [x, z] of spots) { if (r() < 0.12) continue; const w = 0.22 + r() * 0.12, d = 0.18 + r() * 0.1, h = 0.14 + r() * 0.12, rot = Math.round(r() * 2) * Math.PI / 2 + (r() - 0.5) * 0.3; b.push(M.T(x, 0, z)).push(M.Ry(rot)); b.box(0, h / 2, 0, w, h, d, walls[(r() * 4) | 0]); b.gable(0, h, 0, w + 0.04, d + 0.04, 0.09, shade(roof, 0.9 + r() * 0.2)); b.pop().pop(); }
     if (fort) { // walls with towers
-      const R = 1.2, n = 20, wc = rgb(196, 182, 156);
+      const R = 1.2, n = 20, wc = wood ? rgb(142, 100, 60) : rgb(196, 182, 156);
       for (let k = 0; k < n; k++) { if (k === 4) continue; const a0 = k / n * TAU, a1 = (k + 1) / n * TAU, am = (a0 + a1) / 2, l = 2 * R * Math.sin(Math.PI / n); b.push(M.T(Math.cos(am) * R, 0, Math.sin(am) * R)).push(M.Ry(-am + Math.PI / 2)); b.box(0, 0.16, 0, l + 0.02, 0.32, 0.1, wc); for (let c = -1; c <= 1; c++) b.box(c * l * 0.33, 0.36, 0, l * 0.18, 0.08, 0.1, wc); b.pop().pop(); }
       for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; b.cyl(Math.cos(a) * R, 0, Math.sin(a) * R, 0.16, 0.48, 8, shade(wc, 0.95), 0.16, shade(wc, 1.1)); for (let c = 0; c < 6; c++) { const ca = c / 6 * TAU; b.box(Math.cos(a) * R + Math.cos(ca) * 0.13, 0.52, Math.sin(a) * R + Math.sin(ca) * 0.13, 0.07, 0.08, 0.07, wc); } }
       // the gate
@@ -791,10 +791,11 @@
         const seen = watch(f.pid);
         if (seen) { const bb = bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] }); for (let q = 0; q < (f.n || 1); q++) bb.items.push({ item: f.item, at: f.at }); }
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
-          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: vis.res ? 'Wooden wall' : 'Walls', fortS: 'Stone wall', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
           if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(provPt(f.at), 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (g && !vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(seaPt(f.at), 12); }
+          else if (f.item === 'fortS') { vis.fort[f.at] = 2; built.push({ p: f.at, t0: t }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; built.push({ p: f.at, t0: t }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); dust([c[0] + 0.1, hAt(c[0], c[1]), c[1]]); }
           snd('build');
         });
@@ -986,9 +987,9 @@
       drawn = []; const shadowed = [];
       // cities, rising when just built, under their owner's flag
       for (let p = 0; p < P.length; p++) if (vis.city[p]) {
-        const c = cityXZ[p], y = hAt(c[0], c[1]) - 0.01, b = built.find(x => x.p === p), grow = b ? easeOut(Math.min(1, (t - b.t0) / 0.7)) : 1, fort = !!vis.fort[p];
+        const c = cityXZ[p], y = hAt(c[0], c[1]) - 0.01, b = built.find(x => x.p === p), grow = b ? easeOut(Math.min(1, (t - b.t0) / 0.7)) : 1, fort = !!vis.fort[p], wood = fort && !!vis.res && vis.fort[p] === 1;
         const m = M.mul(M.T(c[0], y, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CITY_S, CITY_S * Math.max(0.03, grow), CITY_S)));
-        const cm = model('city' + (fort ? 'f' : '') + (p % 3), () => cityModel(fort, 7 + p % 3)); draw(cm, m); shadowed.push({ mesh: cm, M: m, g: y + 0.012 });
+        const cm = model('city' + (fort ? 'f' : '') + (wood ? 'w' : '') + (p % 3), () => cityModel(fort, 7 + p % 3, wood)); draw(cm, m); shadowed.push({ mesh: cm, M: m, g: y + 0.012 });
         const o = vis.own[p]; if (o >= 0 && vis.players[o]) { const fp = [c[0] + 0.12, y, c[1] + 0.05], hgt = 0.34 * grow; draw(model('fpole', () => flagPole(0.34)), M.mul(M.T(fp[0], fp[1], fp[2]), M.S(1, grow, 1))); draw(model('cflag' + vis.players[o].color, () => flagModel(vis.players[o].color, 0.14, 0.09)), M.T(fp[0], fp[1] + hgt - 0.09, fp[2]), null, { flag: 1 + p * 0.37 }); }
       }
       // banners planted on conquered land

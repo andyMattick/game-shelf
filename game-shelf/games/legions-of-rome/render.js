@@ -184,10 +184,11 @@
         const seen = watch(f.pid); for (let q = 0; q < (f.n || 1); q++) addBought(f.pid, { item: f.item, at: f.at });
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
           const pl = vis.players[f.pid];
-          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: vis.res ? 'Wooden wall' : 'Walls', fortS: 'Stone wall', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
           if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(P[f.at].x, P[f.at].y - 10, 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (!vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(SEA[f.at].x, SEA[f.at].y); }
+          else if (f.item === 'fortS') { vis.fort[f.at] = 2; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); dust(x + 10, y); }
           hooks.sound && hooks.sound('build'); void pl;
         });
