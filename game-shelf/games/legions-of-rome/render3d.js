@@ -416,6 +416,51 @@
     }
     return b.data;
   }
+  // one wall round a city (deeper sieges, Dec 6, 2026: up to 3, innermost first), in city-model units: R its radius,
+  // wood or stone, lvl 0 (whole) to 2 (badly battered: gaps, fallen crenels, broken towers)
+  // a wall ring of radius R around a city, styled by its kind (wallTypes, Dec 6, 2026): 'wood' a palisade of pointed
+  // stakes with timber towers, 'ramp' a rampart (an earth bank on a stone footing, a timber breastwork on top), 'stone'
+  // (and the plain 'wall' with Resources off) a crenellated stone wall with round towers. lvl 0..2: how battered it is.
+  function wallRingModel(R, kind, lvl, sd) {
+    const b = Builder(), n = Math.round(14 + R * 5), wood = kind === 'wood', ramp = kind === 'ramp';
+    const wc = wood ? rgb(142, 100, 60) : ramp ? rgb(150, 116, 74) : rgb(196, 182, 156), rub = wood ? rgb(110, 78, 48) : ramp ? rgb(120, 92, 60) : rgb(160, 150, 130);
+    const timber = rgb(126, 88, 52), footing = rgb(170, 160, 140);
+    let s = sd; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const gate = Math.round(n * 0.22);
+    for (let k = 0; k < n; k++) {
+      if (k === gate) continue; const a0 = k / n * TAU, a1 = (k + 1) / n * TAU, am = (a0 + a1) / 2, l = 2 * R * Math.sin(Math.PI / n), x = r();
+      b.push(M.T(Math.cos(am) * R, 0, Math.sin(am) * R)).push(M.Ry(-am + Math.PI / 2));
+      if (x < lvl * 0.16) { b.box(0, 0.04, 0, l * 0.7, 0.08, 0.16, rub); b.pop().pop(); continue; } // a breach: rubble
+      const low = x < lvl * 0.4;
+      if (wood) { // stakes, each sharpened, side by side
+        const m = 4, sw = (l + 0.02) / m;
+        for (let j = 0; j < m; j++) { const hh = (low ? 0.18 : 0.28) + r() * 0.05, xx = -l / 2 + sw * (j + 0.5); b.box(xx, hh / 2, 0, sw * 0.86, hh, 0.08, shade(wc, 0.92 + r() * 0.16)); b.frus(xx, hh, 0, sw * 0.86, 0.07, 0.08, 0.01, 0.01, shade(wc, 1.05)); }
+        b.box(0, 0.16, -0.05, l + 0.02, 0.035, 0.03, timber); // the rail that ties them
+      } else if (ramp) { // an earth bank on a stone footing, a timber breastwork on top
+        b.box(0, 0.04, 0, l + 0.03, 0.08, 0.26, footing);
+        b.frus(0, 0.08, 0, l + 0.03, low ? 0.1 : 0.16, 0.24, l + 0.03, 0.12, wc, shade(wc, 1.12));
+        if (!low) for (let c = -1; c <= 1; c++) if (r() > lvl * 0.25) b.box(c * l * 0.33, 0.29, 0, l * 0.24, 0.07, 0.05, timber);
+      } else { // stone: a wall with crenels
+        const hgt = 0.32 * (low ? 0.55 + r() * 0.3 : 1);
+        b.box(0, hgt / 2, 0, l + 0.02, hgt, 0.1, wc);
+        if (hgt > 0.3) for (let c = -1; c <= 1; c++) if (r() > lvl * 0.25) b.box(c * l * 0.33, hgt + 0.04, 0, l * 0.18, 0.08, 0.1, wc);
+      }
+      b.pop().pop();
+    }
+    const towers = ramp ? 0 : 4 + Math.round(R > 1.4 ? 2 : 0);
+    for (let k = 0; k < towers; k++) {
+      const a = k / towers * TAU + 0.4 + R, broken = r() < lvl * 0.35, th = broken ? 0.24 : 0.48, tx = Math.cos(a) * R, tz = Math.sin(a) * R;
+      if (wood) { // a timber tower on posts, with a little roof
+        b.push(M.T(tx, 0, tz)).push(M.Ry(-a)); b.box(0, th / 2, 0, 0.2, th, 0.2, shade(timber, 0.95)); if (!broken) { b.box(0, th + 0.02, 0, 0.26, 0.04, 0.26, timber); b.frus(0, th + 0.04, 0, 0.26, 0.1, 0.26, 0.02, 0.02, rgb(96, 66, 40)); } b.pop().pop();
+      } else {
+        b.cyl(tx, 0, tz, 0.16, th, 8, shade(wc, 0.95), 0.16, shade(wc, 1.1));
+        if (!broken) for (let c = 0; c < 6; c++) { const ca = c / 6 * TAU; b.box(tx + Math.cos(ca) * 0.13, 0.52, tz + Math.sin(ca) * 0.13, 0.07, 0.08, 0.07, wc); }
+      }
+    }
+    const gc = wood || ramp ? timber : wc, gh = ramp ? 0.36 : 0.44;
+    const ga = (gate + 0.5) / n * TAU; b.push(M.T(Math.cos(ga) * R, 0, Math.sin(ga) * R)).push(M.Ry(-ga + Math.PI / 2)); b.box(-0.2, gh / 2, 0, 0.14, gh, 0.16, gc); b.box(0.2, gh / 2, 0, 0.14, gh, 0.16, gc); b.box(0, gh - 0.04, 0, 0.54, 0.1, 0.16, gc); b.pop().pop();
+    return b.data;
+  }
   function flagModel(pid, w, h) { const b = Builder(), c = teamOf(pid); for (const zz of [0.003, -0.003]) { const q = (x0, y0, x1, y1, col) => zz > 0 ? b.quad([x0, y0, zz], [x1, y0, zz], [x1, y1, zz], [x0, y1, zz], col) : b.quad([x1, y0, zz], [x0, y0, zz], [x0, y1, zz], [x1, y1, zz], col); q(0, 0, w, h, c); q(0, h * 0.42, w, h * 0.58, GOLD); } return b.data; }
   function flagPole(hgt) { const b = Builder(); b.cyl(0, 0, 0, 0.012, hgt, 5, rgb(110, 80, 50)); b.mat = 1; b.ball(0, hgt + 0.01, 0, 0.02, GOLD, 5, 3); b.mat = 0; return b.data; }
   function ringModel(r0, r1, dash, n) { const b = Builder(); n = n || 48; for (let k = 0; k < n; k++) { if (dash && k % 4 === 3) continue; const a0 = k / n * TAU, a1 = (k + 1) / n * TAU; b.quad([Math.cos(a0) * r1, 0, Math.sin(a0) * r1], [Math.cos(a0) * r0, 0, Math.sin(a0) * r0], [Math.cos(a1) * r0, 0, Math.sin(a1) * r0], [Math.cos(a1) * r1, 0, Math.sin(a1) * r1], [1, 1, 1]); } return b.data; }
@@ -508,21 +553,30 @@
       if (uDash > 0.0) a *= step(0.45, fract(vE.x * uDash - uTime * 0.8));
       vec4 c = vC * uTint; gl_FragColor = vec4(c.rgb, c.a * a); }`;
 
-  function Renderer(canvas, hooks) {
-    hooks = hooks || {};
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, stencil: true, premultipliedAlpha: false }) || canvas.getContext('experimental-webgl', { alpha: true, stencil: true });
+  // opts.view: the Babylon.js view (view3d.js, LRView3D, already loaded). With it the map, the cities, the legions and
+  // their shadows are a Babylon scene; everything else here (the replay of the fx queue and its timing, the camera,
+  // taps and picking, the labels and plates, the arena) stays the same. Without it, or if it can't start, this is the
+  // hand-written WebGL 1 board it has always been.
+  function Renderer(canvas, hooks, opts) {
+    hooks = hooks || {}; opts = opts || {};
+    const small = Math.min(screen.width, screen.height) < 700;
+    let BJ = null, gl = null;
+    if (opts.view) { BJ = opts.view.create(canvas, { small, lost: () => { if (hooks.lost) hooks.lost(); else root.location.reload(); } }); if (!BJ) return null; gl = BJ.gl; }
+    else gl = canvas.getContext('webgl', { antialias: true, alpha: true, stencil: true, premultipliedAlpha: false }) || canvas.getContext('experimental-webgl', { alpha: true, stencil: true });
     if (!gl) return null;
     const stage = canvas.parentElement;
     const ov = document.createElement('canvas'); ov.className = 'ov3d'; ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
     stage.insertBefore(ov, canvas.nextSibling); canvas.style.pointerEvents = 'none';
     const ctx = ov.getContext('2d');
-    const U32 = !!gl.getExtension('OES_element_index_uint');
+    const U32 = BJ ? true : !!gl.getExtension('OES_element_index_uint');
     // a phone can drop the GL context (for example in the background): stop drawing, and when it comes back let the
-    // game reload itself (local games are saved after every move; online rooms rejoin)
+    // game reload itself (local games are saved after every move; online rooms rejoin). Babylon reports it itself.
     let lost = false;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { if (hooks.lost) hooks.lost(); else root.location.reload(); });
-    const small = Math.min(screen.width, screen.height) < 700;
+    if (BJ) BJ.onLost(() => { lost = true; });
+    else {
+      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
+      canvas.addEventListener('webglcontextrestored', () => { if (hooks.lost) hooks.lost(); else root.location.reload(); });
+    }
     function program(vs, fs, names) {
       const p = gl.createProgram();
       for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); }
@@ -531,14 +585,18 @@
       const U = {}; for (const k of ['uVP', 'uM', 'uTime', 'uFlag', 'uLight', 'uEye', 'uFogC', 'uTint', 'uUnlit', 'uGlow', 'uFogN', 'uFogF', 'uDetail', 'uId', 'uPal', 'uOwn', 'uMap', 'uPx', 'uW', 'uOff', 'uDash', 'uSoft', 'uGrade', 'uSnowH']) U[k] = gl.getUniformLocation(p, k);
       return { p, A, U };
     }
+    if (BJ) BJ.rawBegin(); // the arena's programs live on Babylon's context: keep Babylon's state cache honest
     const PO = program(VS_O, FS_O, ['aP', 'aN', 'aC', 'aT']), PT = program(VS_T, FS_T, ['aP', 'aN', 'aC', 'aM']), PW = program(VS_T, FS_W, ['aP', 'aN', 'aC', 'aM']), PR = program(VS_R, FS_R, ['aP', 'aS', 'aE', 'aC']);
+    if (BJ) BJ.rawEnd();
     let curP = null;
     const use = Pg => { if (curP === Pg) return; for (let i = 0; i < 6; i++) gl.disableVertexAttribArray(i); gl.useProgram(Pg.p); for (const k in Pg.A) if (Pg.A[k] >= 0) gl.enableVertexAttribArray(Pg.A[k]); curP = Pg; frameUniforms(Pg); };
     const buf = (data, kind) => { const b = gl.createBuffer(); gl.bindBuffer(kind || gl.ARRAY_BUFFER, b); gl.bufferData(kind || gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
-    const mesh = data => ({ buf: buf(new Float32Array(data)), n: data.length / 10 });
+    // a model keeps its triangles (10 floats a vertex); its GL buffer is made the first time it is drawn here, so with
+    // Babylon (which builds its own meshes from the same triangles) only the arena's models get one
+    const mesh = data => ({ data, buf: null, n: data.length / 10 });
     const ID = M.id(), WHITE = [1, 1, 1, 1];
     function draw(m, model, tint, opt) {
-      if (!m || !m.n) return; opt = opt || {}; use(PO); const U = PO.U, A = PO.A;
+      if (!m || !m.n) return; if (!m.buf) m.buf = buf(new Float32Array(m.data)); opt = opt || {}; use(PO); const U = PO.U, A = PO.A;
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); gl.vertexAttribPointer(A.aP, 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(A.aN, 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(A.aC, 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(A.aT, 1, gl.FLOAT, false, 40, 36);
       gl.uniformMatrix4fv(U.uM, false, model || ID); gl.uniform4fv(U.uTint, tint || WHITE); gl.uniform1f(U.uUnlit, opt.unlit ? 1 : 0); gl.uniform1f(U.uFlag, opt.flag || 0); gl.uniform1f(U.uGlow, opt.glow || 0);
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
@@ -549,19 +607,18 @@
       bindMaps(Pg);
       if (arrays) gl.drawArrays(gl.TRIANGLES, 0, n); else { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib.b); gl.drawElements(gl.TRIANGLES, n, ib.t, 0); }
     }
-    const models = {}; const model = (k, fn) => models[k] || (models[k] = mesh(fn()));
+    const models = {}; const model = (k, fn) => models[k] || (models[k] = Object.assign(mesh(fn()), { key: k }));
     const LIGHT = norm([-0.6, 0.68, -0.45]);
     const SC = buildScene(small, U32);
     const idx = arr => ({ b: buf(arr, gl.ELEMENT_ARRAY_BUFFER), t: arr instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
-    const scene = { tv: buf(SC.TV), ti: idx(SC.TI), tn: SC.TI.length, wv: buf(SC.WV), wi: idx(SC.WI), wn: SC.WI.length, rv: buf(new Float32Array(SC.RV)), rn: SC.RV.length / 13, deco: mesh(SC.deco) };
+    const scene = BJ ? null : { tv: buf(SC.TV), ti: idx(SC.TI), tn: SC.TI.length, wv: buf(SC.WV), wi: idx(SC.WI), wn: SC.WI.length, rv: buf(new Float32Array(SC.RV)), rn: SC.RV.length / 13, deco: mesh(SC.deco) };
     const hAt = SC.heightAt, gAt = SC.groundAt;
     // the game's raster as textures: ids (for highlights and weather) and the owner tint (rebuilt when land changes hands)
     const tex = (w, h, data, filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
     const pidx = r => r < 0 ? -1 : r < 100 ? r : 64 + (r - 100); // palette slot: provinces 0-46, seas 64-80
     const idData = new Uint8Array(GW * GH * 4); for (let c = 0; c < GW * GH; c++) idData[c * 4] = pidx(MP.rid[c]) + 1;
-    const T_ID = tex(GW, GH, idData, gl.NEAREST);
-    const palData = new Uint8Array(128 * 4 * 4), T_PAL = tex(128, 4, palData, gl.NEAREST);
-    const ownData = new Uint8Array(GW * GH * 4), T_OWN = tex(GW, GH, ownData, gl.LINEAR);
+    const palData = new Uint8Array(128 * 4 * 4), ownData = new Uint8Array(GW * GH * 4);
+    const T_ID = BJ ? null : tex(GW, GH, idData, gl.NEAREST), T_PAL = BJ ? null : tex(128, 4, palData, gl.NEAREST), T_OWN = BJ ? null : tex(GW, GH, ownData, gl.LINEAR);
     const MAPU = [X0, Z0, 1 / (GW * CELL), 1 / (GH * CELL)];
     function bindMaps(Pg) { if (!Pg.U.uId) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T_ID); gl.uniform1i(Pg.U.uId, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T_PAL); gl.uniform1i(Pg.U.uPal, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T_OWN); gl.uniform1i(Pg.U.uOwn, 2); gl.activeTexture(gl.TEXTURE0); gl.uniform4fv(Pg.U.uMap, MAPU); }
     const RGB = LR.COLORS.map(c => hex(c.hex).map(v => Math.round(v * 255)));
@@ -571,7 +628,7 @@
       const colOf = p => { const o = vis.own[p]; return o >= 0 && vis.players[o] ? RGB[vis.players[o].color] : null; };
       for (let c = 0; c < GW * GH; c++) { const r = MP.rid[c]; const col = r >= 0 && r < 100 ? colOf(r) : null; if (col) { ownData[c * 4] = col[0]; ownData[c * 4 + 1] = col[1]; ownData[c * 4 + 2] = col[2]; ownData[c * 4 + 3] = 62; } else { ownData[c * 4 + 3] = 0; } }
       for (let c = 0; c < GW * GH; c++) if (!ownData[c * 4 + 3]) { for (const e of [c - 1, c + 1, c - GW, c + GW]) { if (e < 0 || e >= GW * GH || !ownData[e * 4 + 3]) continue; ownData[c * 4] = ownData[e * 4]; ownData[c * 4 + 1] = ownData[e * 4 + 1]; ownData[c * 4 + 2] = ownData[e * 4 + 2]; break; } }
-      gl.bindTexture(gl.TEXTURE_2D, T_OWN); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, ownData);
+      if (BJ) BJ.setOwn(ownData); else { gl.bindTexture(gl.TEXTURE_2D, T_OWN); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, ownData); }
       buildFront();
     }
     // ---- borders
@@ -595,15 +652,16 @@
       c.col = c.kind === 'land' ? [0.22, 0.14, 0.08, 0.5] : c.kind === 'frontier' ? [0.32, 0.12, 0.06, 0.65] : c.kind === 'sea' ? [0.85, 0.92, 1, 0.16] : [1, 1, 1, 0];
     }
     const allCh = []; ribbonBuf(CH, allCh);
-    const RB = { b: buf(new Float32Array(allCh)), n: allCh.length / 11 };
+    const RB = BJ ? { b: null, n: allCh.length / 11 } : { b: buf(new Float32Array(allCh)), n: allCh.length / 11 };
     const byTer = {}; for (const c of CH) { for (const id of [c.L, c.R]) if (id >= 0) (byTer[id] = byTer[id] || []).push(c); }
-    const frontBuf = gl.createBuffer(); let frontN = 0;
+    const frontBuf = BJ ? null : gl.createBuffer(); let frontN = 0;
     function buildFront() {
       const list = [];
       const ownCol = id => { const o = id >= 0 && id < 100 ? vis.own[id] : -1; return o >= 0 && vis.players[o] ? hex(COL(vis.players[o].color)).concat(1) : null; };
       for (const c of CH) { if (c.kind === 'edge' || c.kind === 'sea') continue; const a = c.L >= 0 && c.L < 100 ? vis.own[c.L] : -9, b = c.R >= 0 && c.R < 100 ? vis.own[c.R] : -9; if (a === b) continue; const ca = ownCol(c.L), cb = ownCol(c.R); if (ca) list.push({ p: c.p, col: ca, side: 1 }); if (cb) list.push({ p: c.p, col: cb, side: -1 }); }
       const out = []; for (const it of list) { const s0 = out.length; ribbonBuf([it], out); for (let k = s0; k < out.length; k += 11) out[k + 6] = out[k + 6] * 0.5 + 0.5 * it.side; }
-      gl.bindBuffer(gl.ARRAY_BUFFER, frontBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out.length ? out : [0]), gl.DYNAMIC_DRAW); frontN = out.length / 11;
+      frontN = out.length / 11; if (BJ) { BJ.setFront(out); return; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, frontBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out.length ? out : [0]), gl.DYNAMIC_DRAW);
     }
     function drawRibbon(b, first, count, w, off, tint, dash, soft) {
       use(PR); const A = PR.A, U = PR.U; gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -612,7 +670,7 @@
       gl.drawArrays(gl.TRIANGLES, first, count);
     }
     // ---- roads: paved ribbons between cities (rebuilt when one is laid)
-    const roadBuf = gl.createBuffer(); let roadN = 0, roadKey = null;
+    const roadBuf = BJ ? null : gl.createBuffer(); let roadN = 0, roadKey = null;
     function buildRoads() {
       const B = Builder(), now = t; let growing = false;
       for (const r of vis.roads) {
@@ -622,13 +680,17 @@
         SC.ribbon(pts, 0.07, 0.07, 0.006, (a, b, c, d) => B.quad(a, b, c, d, rgb(84, 64, 44)));
         SC.ribbon(pts, 0.046, 0.046, 0.009, (a, b, c, d) => B.quad(a, b, c, d, rgb(216, 198, 156)));
       }
-      const m = B.data; gl.bindBuffer(gl.ARRAY_BUFFER, roadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.length ? m : [0]), gl.DYNAMIC_DRAW); roadN = m.length / 10;
+      const m = B.data; roadN = m.length / 10;
+      if (BJ) BJ.setRoads(m); else { gl.bindBuffer(gl.ARRAY_BUFFER, roadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.length ? m : [0]), gl.DYNAMIC_DRAW); }
       roadKey = growing ? null : vis.roads.map(r => r.a + '-' + r.b).join(',');
     }
     root.__lrBuild = { ms: SC.ms, trees: SC.trees, chains: CH.length, tris: (SC.TI.length + SC.WI.length) / 3 + SC.deco.length / 30 };
+    // the Babylon scene is built from the same data: the relief, the sea and the rivers, the trees and the table, the
+    // province borders, and the game's raster (province ids) for the highlights, the owners' tint and the weather
+    if (BJ) BJ.build({ SC, borders: allCh, idData, GW, GH, MAPU, LIGHT, X0, X1, Z0, Z1, BASE });
 
     // ---------- camera ----------
-    let drawReady = false, vw = 1, vh = 1, dpr = 1, VP = M.id(), IVP = M.id(), eye = [0, 30, 30], uPx = 0.01; const fovy = 0.62;
+    let drawReady = false, vw = 1, vh = 1, dpr = 1, VP = M.id(), IVP = M.id(), eye = [0, 30, 30], uPx = 0.01, lookAt = null; const fovy = 0.62;
     const cam = { yaw: 0, pitch: 0.95, dist: 40, tx: 0, tz: 0, ty: { yaw: 0, pitch: 0.95, dist: 40, tx: 0, tz: 0 }, fitDist: 40, maxD: 70, minD: 2.5, user: 0, shake: 0, home: true };
     const viewMat = (yaw, pitch, dist, tx, tz) => { const c = [tx, 0.12, tz], e = [c[0] + Math.sin(yaw) * Math.cos(pitch) * dist, c[1] + Math.sin(pitch) * dist, c[2] + Math.cos(yaw) * Math.cos(pitch) * dist]; return { e, c, VP: M.mul(M.persp(fovy, vw / vh, Math.max(0.1, dist * 0.04), dist * 4 + 40), M.look(e, c, [0, 1, 0])) }; };
     const FIT_PTS = [[X0 + 0.6, 0, Z0 + 1.2], [X1 - 0.6, 0, Z0 + 1.2], [X1 - 0.6, 0, Z1 - 0.6], [X0 + 0.6, 0, Z1 - 0.6]];
@@ -651,11 +713,12 @@
       const start = portrait() ? Object.assign({}, best, { dist: best.dist * 0.27 }) : best;
       if (cam.home) { Object.assign(cam.ty, start); if (instant) Object.assign(cam, { yaw: start.yaw, pitch: start.pitch, dist: start.dist, tx: start.tx, tz: start.tz }); }
     }
-    function resize() { const r = stage.getBoundingClientRect(); dpr = Math.min(2, root.devicePixelRatio || 1); vw = Math.max(1, r.width); vh = Math.max(1, r.height); for (const c of [canvas, ov]) { c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); } gl.viewport(0, 0, canvas.width, canvas.height); vignette = null; fit(!cam.ready); cam.ready = true; if (AR && AR.on) AR.fit(false); if (drawReady) { updateCam(0); render3D(); render2D(); } }
+    function resize() { const r = stage.getBoundingClientRect(); dpr = Math.min(2, root.devicePixelRatio || 1); vw = Math.max(1, r.width); vh = Math.max(1, r.height); for (const c of BJ ? [ov] : [canvas, ov]) { c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); } if (BJ) BJ.resize(); else gl.viewport(0, 0, canvas.width, canvas.height); vignette = null; fit(!cam.ready); cam.ready = true; if (AR && AR.on) AR.fit(false); if (drawReady) { updateCam(0); render3D(); render2D(); } }
     function updateCam(dt) {
       const k = 1 - Math.exp(-dt * 6), T2 = cam.ty; cam.yaw += (T2.yaw - cam.yaw) * k; cam.pitch += (T2.pitch - cam.pitch) * k; cam.dist += (T2.dist - cam.dist) * k; cam.tx += (T2.tx - cam.tx) * k; cam.tz += (T2.tz - cam.tz) * k;
       const v = viewMat(cam.yaw, cam.pitch, cam.dist, cam.tx, cam.tz); eye = v.e; const s = cam.shake * 0.004 * cam.dist / 10;
-      VP = s ? M.mul(M.persp(fovy, vw / vh, Math.max(0.1, cam.dist * 0.04), cam.dist * 4 + 40), M.look([eye[0] + (Math.random() - 0.5) * s, eye[1] + (Math.random() - 0.5) * s, eye[2]], v.c, [0, 1, 0])) : v.VP;
+      lookAt = { e: s ? [eye[0] + (Math.random() - 0.5) * s, eye[1] + (Math.random() - 0.5) * s, eye[2]] : eye, c: v.c, near: Math.max(0.1, cam.dist * 0.04), far: cam.dist * 4 + 40 };
+      VP = s ? M.mul(M.persp(fovy, vw / vh, lookAt.near, lookAt.far), M.look(lookAt.e, v.c, [0, 1, 0])) : v.VP;
       IVP = M.inv(VP); uPx = 2 * cam.dist * Math.tan(fovy / 2) / vh;
     }
     function project(p) { const v = M.ap4(VP, p); if (v[3] <= 0.01) return null; return [(v[0] / v[3] * 0.5 + 0.5) * vw, (1 - (v[1] / v[3] * 0.5 + 0.5)) * vh, vh / (v[3] * 2 * Math.tan(fovy / 2)), v[3]]; }
@@ -708,7 +771,7 @@
 
     // ---------- watchable moves (Andy, Nov 29, 2026): someone else's march shows as pick -> path -> march ----------
     // Driven by the fx queue, so every screen in an online room sees the same beats in the same order.
-    let beat = null, skipAll = false, bought = null;
+    let beat = null, skipAll = false, bought = null, falling = null;
     const watch = pid => !fastBotsOn() && !(hooks.isMine && hooks.isMine(pid));
     const seqInfo = (stage, f, extra) => hooks.seq && hooks.seq(Object.assign({ stage, pid: f.pid, kind: f.kind, from: f.from, to: f.to, u: f.u, leader: f.leader }, extra || {}));
     function beats(f, pts, r, what) {
@@ -791,10 +854,11 @@
         const seen = watch(f.pid);
         if (seen) { const bb = bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] }); for (let q = 0; q < (f.n || 1); q++) bb.items.push({ item: f.item, at: f.at }); }
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
-          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: vis.res ? 'Wooden wall' : 'Walls', fortS: 'Stone wall', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: vis.res ? (LR.deepOn(st) ? 'Palisade' : 'Wooden wall') : 'Walls', fortR: 'Rampart', fortS: 'Stone wall', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
           if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(provPt(f.at), 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (g && !vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(seaPt(f.at), 12); }
+          else if ((f.item === 'fort' || f.item === 'fortS' || f.item === 'fortR') && f.layers) { const ls = ((st.walls || {})[f.at] || []).slice(0, f.layers).map(l => ({ m: l.m, d: l.d | 0 })); vis.walls = vis.walls || {}; vis.walls[f.at] = ls; vis.fort[f.at] = ls.some(l => l.m === 'stone') ? 2 : 1; built.push({ p: f.at, t0: t, ring: f.layers - 1 }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); }
           else if (f.item === 'fortS') { vis.fort[f.at] = 2; built.push({ p: f.at, t0: t }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; built.push({ p: f.at, t0: t }); const c = cityXZ[f.at]; dust([c[0], hAt(c[0], c[1]), c[1]]); dust([c[0] + 0.1, hAt(c[0], c[1]), c[1]]); }
           snd('build');
@@ -808,6 +872,21 @@
       if (f.kind === 'offer') { step(0.1, () => {}); return; }
       if (f.kind === 'inflation') { step(0.2, () => { hooks.inflation && hooks.inflation(f); }); return; }
       if (f.kind === 'turn') { boughtSummary(); step(0.1, () => { hooks.turn && hooks.turn(f); }); return; }
+      // deeper sieges (Dec 6, 2026): the catapults pound the walls, stones fly from the besiegers' camp; a broken wall sinks
+      if (f.kind === 'batter') {
+        const c = cityXZ[f.at], C3 = [c[0], hAt(c[0], c[1]), c[1]], hits = f.shots.filter(x => x.hit).length, i0 = groupsAt(f.at).indexOf(f.by), from = campPos(f.at, i0 < 0 ? 0 : i0);
+        const outer = LR.wallLayers(vis, f.at).length - 1;
+        step(reduced ? 0.4 : 1.2, () => {
+          bringIntoView(C3); snd('volley');
+          stats.batter = (stats.batter || 0) + 1; f.shots.forEach((x, k) => setTimeout(() => { rock(from, C3, x.hit); stats.rocks = (stats.rocks || 0) + 1; }, k * 160));
+          label(`🪨 ${hits} hit${hits === 1 ? '' : 's'} on the walls${f.broke ? (f.walls.length ? ': a wall falls!' : ': the walls are down!') : ''}`, C3, f.broke ? '#ffd36b' : '#f0e6d0', 1.6, !!f.broke);
+          if (f.broke && outer >= 0) falling = { p: f.at, ring: outer, t0: t + 0.35 };
+        }, null, () => {
+          falling = null; vis.walls = vis.walls || {}; if (f.walls.length) vis.walls[f.at] = clone(f.walls); else delete vis.walls[f.at];
+          vis.fort[f.at] = !f.walls.length ? 0 : f.walls.some(l => l.m === 'stone') ? 2 : 1; if (f.broke) { dust(C3); smoke(C3, 4); snd('build'); }
+        });
+        return;
+      }
       if (ART.RES_FX[f.kind]) return playRes(f); // resources (an option)
       if (playSim(f)) return;
       if (f.kind === 'over') { step(0.5, () => { hooks.over && hooks.over(f); }); return; }
@@ -848,7 +927,7 @@
       if (k === 'ready' || k === 'sround' || k === 'offers' || k === 'choice') { step(0.05, () => {}); return true; }
       if (k === 'token' || k === 'timeout' || k === 'nowhere') { step(k === 'nowhere' ? 1.2 : 0.6, () => { hooks.sim && hooks.sim(f); if (k === 'nowhere' && f.at != null) label('Nowhere to run!', provPt(f.at), '#ff8a7a', 1.4, true); }); return true; }
       if (k === 'bids') { step(0.8, () => { hooks.sim && hooks.sim(f); }); return true; }
-      if (k === 'promote') { step(0.9, () => { const Pt = provPt(f.at); bringIntoView(Pt); label('⭐ General!', Pt, COL(vis.players[f.pid].color), 1.4, true); sparks(Pt, 14); snd('build'); lose(f.at, f.pid, { i: 1, c: 0, k: 0 }); hooks.sim && hooks.sim(f); }, null, () => { const l = st.leaders[f.leader]; if (l && !vis.leaders[f.leader]) vis.leaders[f.leader] = clone(l); }); return true; }
+      if (k === 'promote') { step(0.9, () => { const Pt = provPt(f.at); bringIntoView(Pt); label(f.free ? '⭐ Veterans: a new general!' : '⭐ General!', Pt, COL(vis.players[f.pid].color), 1.4, true); sparks(Pt, 14); snd('build'); lose(f.at, f.pid, { i: 1, c: 0, k: 0 }); hooks.sim && hooks.sim(f); }, null, () => { const l = st.leaders[f.leader]; if (l && !vis.leaders[f.leader]) vis.leaders[f.leader] = clone(l); }); return true; }
       if (k === 'orders') { // every order as an arrow, all at once; they stay up until the marches move
         step(reduced ? 0.6 : 2.4, () => { revealed = f.list.map((o, i) => ({ pid: o.pid, from: o.from, to: o.to, path: o.path, n: i + 1, attack: o.attack, sea: o.leader == null })); planKey = null; hooks.sim && hooks.sim(f); snd('horn'); // the camera pulls back to take in every arrow
           const ps = f.list.flatMap(o => (o.leader == null ? [seaPt(o.from), seaPt(o.to)] : [provPt(o.from), provPt(o.to)]));
@@ -895,6 +974,8 @@
     function sparks(Pt, n) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 0.3 + Math.random() * 0.6; part([Pt[0], Pt[1] + 0.06, Pt[2]], [Math.cos(a) * v, 0.3 + Math.random() * 0.6, Math.sin(a) * v], 0.6, 'spark', 0.012); } }
     function smoke(Pt, n) { for (let i = 0; i < n; i++) part([Pt[0] + (Math.random() - 0.5) * 0.15, Pt[1] + 0.05, Pt[2] + (Math.random() - 0.5) * 0.15], [0.05 + (Math.random() - 0.5) * 0.06, 0.12 + Math.random() * 0.12, (Math.random() - 0.5) * 0.06], 2.0, 'smoke', 0.07 + Math.random() * 0.05); }
     function coins(Pt) { for (let i = 0; i < 16; i++) { const a = Math.random() * TAU; part([Pt[0] + (Math.random() - 0.5) * 0.2, Pt[1] + 0.1, Pt[2] + (Math.random() - 0.5) * 0.2], [Math.cos(a) * 0.25, 0.7 + Math.random() * 0.5, Math.sin(a) * 0.25], 1.2, 'coin', 0.02); } }
+    // a catapult stone: a lob from the camp to the walls (dust where it lands; a miss lands short)
+    function rock(A, B, hit) { const T = 0.6, tx = hit ? B[0] : B[0] + (A[0] - B[0]) * 0.25, tz = hit ? B[2] : B[2] + (A[2] - B[2]) * 0.25, dy = (hit ? B[1] + 0.05 : B[1]) - (A[1] + 0.1); part([A[0], A[1] + 0.1, A[2]], [(tx - A[0]) / T, (dy + 0.5 * 2.4 * T * T) / T, (tz - A[2]) / T], T, 'rock', 0.03); setTimeout(() => { dust([tx, B[1], tz]); if (hit) boom([tx, B[1] + 0.04, tz], 0.45); }, T * 1000); }
     function boom(Pt, k) {
       part([Pt[0], Pt[1] + 0.05, Pt[2]], [0, 0, 0], 0.4, 'flash', 0.2 * k); part([Pt[0], Pt[1] + 0.06, Pt[2]], [0, 0.15, 0], 0.7, 'fire', 0.1 * k);
       sparks(Pt, Math.round(10 * k)); for (let i = 0; i < 5 * k; i++) part([Pt[0] + (Math.random() - 0.5) * 0.1, Pt[1] + 0.06, Pt[2] + (Math.random() - 0.5) * 0.1], [(Math.random() - 0.5) * 0.25, 0.15 + Math.random() * 0.25, (Math.random() - 0.5) * 0.25], 1.6, 'smoke', 0.07 + Math.random() * 0.05);
@@ -902,7 +983,7 @@
     }
 
     // ---------- the frame ----------
-    let last = performance.now(), frozen = false;
+    let last = performance.now(), frozen = false; const stats = { made: performance.now(), frames: 0, first: 0 };
     function frame(now) {
       const dt = frozen ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now); t += dt;
       const held = hooks.paused && hooks.paused(); // the ⏸️ pause holds the replay where it is
@@ -910,10 +991,11 @@
       if (cur && !held) { curT += skipAll ? cur.dur : dt; const k = Math.min(1, curT / Math.max(0.01, cur.dur)); cur.tick(k); if (k >= 1) { const c = cur; cur = null; c.end(); if (!queue.length && AR) AR.idle(); if (!queue.length && !cur) { fighting = null; beat = null; skipAll = false; sync(); hooks.seq && hooks.seq(null); hooks.idle && hooks.idle(); } } }
       if (cam.user > 0) cam.user -= dt;
       cam.shake *= Math.pow(0.02, dt);
-      for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life += dt; q.P[0] += q.V[0] * dt; q.P[1] += q.V[1] * dt; q.P[2] += q.V[2] * dt; if (q.kind === 'drop' || q.kind === 'spark' || q.kind === 'coin') q.V[1] -= 2.4 * dt; else { q.V[0] *= 0.985; q.V[2] *= 0.985; } if (q.life > q.max) parts.splice(i, 1); }
+      for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life += dt; q.P[0] += q.V[0] * dt; q.P[1] += q.V[1] * dt; q.P[2] += q.V[2] * dt; if (q.kind === 'drop' || q.kind === 'spark' || q.kind === 'coin' || q.kind === 'rock') q.V[1] -= 2.4 * dt; else { q.V[0] *= 0.985; q.V[2] *= 0.985; } if (q.life > q.max) parts.splice(i, 1); }
       updateCam(dt);
       if (vis && !lost && (roadKey === null || roadKey !== vis.roads.map(r => r.a + '-' + r.b).join(','))) buildRoads();
-      if (!lost) { updatePal(); if (AR && AR.on) AR.render(dt); else { render3D(); render2D(); } }
+      if (!lost) { updatePal(); if (AR && AR.on) { if (BJ) BJ.rawBegin(); AR.render(dt); if (BJ) BJ.rawEnd(); } else { render3D(); render2D(); } }
+      if (!stats.frames++) stats.first = performance.now();
       root.requestAnimationFrame(frame);
     }
     // ---- the palette: row 0 highlights, row 2 weather (one slot per province or sea)
@@ -928,7 +1010,7 @@
       { const ba = fighting ? (fighting.sea ? 100 + fighting.at : fighting.at) : ui.battleAt; if (ba != null) set(ba, [255, 70, 40], 0.14 + 0.16 * pulse); }
       if (ui.hover != null && ui.hover !== ui.sel) set(ui.hover, [255, 255, 255], 0.12);
       if (ui.sel != null) set(ui.sel, [255, 250, 225], 0.3);
-      gl.bindTexture(gl.TEXTURE_2D, T_PAL); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 4, gl.RGBA, gl.UNSIGNED_BYTE, palData);
+      if (BJ) BJ.setPal(palData); else { gl.bindTexture(gl.TEXTURE_2D, T_PAL); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 4, gl.RGBA, gl.UNSIGNED_BYTE, palData); }
     }
     function frameUniforms(Pg) {
       const U = Pg.U; gl.uniformMatrix4fv(U.uVP, false, VP); if (U.uLight) gl.uniform3fv(U.uLight, LIGHT); if (U.uEye) gl.uniform3fv(U.uEye, eye); gl.uniform1f(U.uTime, t);
@@ -976,24 +1058,29 @@
     }
     let drawn = [];
     const unitFace = () => cam.yaw + 0.5;
-    function render3D() {
-      gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-      gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
-      for (const Pg of [PO, PT, PW, PR]) { curP = null; use(Pg); }
-      drawGrid(PT, scene.tv, scene.ti, scene.tn);
-      draw(scene.deco);
-      if (!vis) { finishWater(); return; }
-      if (roadN) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -3); use(PO); const U = PO.U, A = PO.A; gl.bindBuffer(gl.ARRAY_BUFFER, roadBuf); gl.vertexAttribPointer(A.aP, 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(A.aN, 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(A.aC, 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(A.aT, 1, gl.FLOAT, false, 40, 36); gl.uniformMatrix4fv(U.uM, false, ID); gl.uniform4fv(U.uTint, WHITE); gl.uniform1f(U.uUnlit, 0); gl.uniform1f(U.uFlag, 0); gl.uniform1f(U.uGlow, 0); gl.drawArrays(gl.TRIANGLES, 0, roadN); gl.disable(gl.POLYGON_OFFSET_FILL); }
-      drawn = []; const shadowed = [];
+    // what stands on the board this frame: every model with its place (a 4x4 matrix), plus which of them cast the
+    // planar shadows and the rings under your camps. The WebGL 1 board draws this list; the Babylon view (view3d.js)
+    // turns it into instances of its own meshes, so both show exactly the same things in the same places.
+    function sceneNow() {
+      const items = [], shadowed = []; drawn = [];
       // cities, rising when just built, under their owner's flag
       for (let p = 0; p < P.length; p++) if (vis.city[p]) {
-        const c = cityXZ[p], y = hAt(c[0], c[1]) - 0.01, b = built.find(x => x.p === p), grow = b ? easeOut(Math.min(1, (t - b.t0) / 0.7)) : 1, fort = !!vis.fort[p], wood = fort && !!vis.res && vis.fort[p] === 1;
+        const c = cityXZ[p], y = hAt(c[0], c[1]) - 0.01, b = built.find(x => x.p === p && x.ring == null), grow = b ? easeOut(Math.min(1, (t - b.t0) / 0.7)) : 1, fort = !!vis.fort[p], wood = fort && !!vis.res && vis.fort[p] === 1;
         const m = M.mul(M.T(c[0], y, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CITY_S, CITY_S * Math.max(0.03, grow), CITY_S)));
-        const cm = model('city' + (fort ? 'f' : '') + (wood ? 'w' : '') + (p % 3), () => cityModel(fort, 7 + p % 3, wood)); draw(cm, m); shadowed.push({ mesh: cm, M: m, g: y + 0.012 });
-        const o = vis.own[p]; if (o >= 0 && vis.players[o]) { const fp = [c[0] + 0.12, y, c[1] + 0.05], hgt = 0.34 * grow; draw(model('fpole', () => flagPole(0.34)), M.mul(M.T(fp[0], fp[1], fp[2]), M.S(1, grow, 1))); draw(model('cflag' + vis.players[o].color, () => flagModel(vis.players[o].color, 0.14, 0.09)), M.T(fp[0], fp[1] + hgt - 0.09, fp[2]), null, { flag: 1 + p * 0.37 }); }
+        const cm = model('city' + (p % 3), () => cityModel(false, 7 + p % 3, false)); items.push({ mesh: cm, M: m }); shadowed.push({ mesh: cm, M: m, g: y + 0.012 });
+        // its walls, one ring each (LR.wallLayers: innermost first), more broken as they take hits; a new one rises, a
+        // battered one that falls sinks into the ground (the batter beat)
+        if (fort) LR.wallLayers(vis, p).forEach((l, i) => {
+          const lvl = Math.min(2, Math.round(3 * (1 - LR.wallLeft(l) / LR.WALL_HP[l.m]))), // how battered: read from WALL_HP and wallLeft, never hard-coded
+          wb = built.find(x => x.p === p && x.ring === i), wg = wb ? easeOut(Math.min(1, (t - wb.t0) / 0.7)) : grow;
+          const fall = falling && falling.p === p && falling.ring === i ? clamp((t - falling.t0) / 0.8, 0, 1) : 0, R0 = 1.2 + i * 0.34;
+          const rm = model('wall' + l.m + i + lvl + (p % 3), () => wallRingModel(R0, l.m, lvl, 31 + (p % 3) * 7 + i)), wm = M.mul(M.T(c[0], y - fall * 0.09, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CITY_S, CITY_S * Math.max(0.03, wg * (1 - fall * 0.85)), CITY_S)));
+          items.push({ mesh: rm, M: wm }); shadowed.push({ mesh: rm, M: wm, g: y + 0.012 });
+        });
+        const o = vis.own[p]; if (o >= 0 && vis.players[o]) { const fp = [c[0] + 0.12, y, c[1] + 0.05], hgt = 0.34 * grow; items.push({ mesh: model('fpole', () => flagPole(0.34)), M: M.mul(M.T(fp[0], fp[1], fp[2]), M.S(1, grow, 1)) }); items.push({ mesh: model('cflag' + vis.players[o].color, () => flagModel(vis.players[o].color, 0.14, 0.09)), M: M.T(fp[0], fp[1] + hgt - 0.09, fp[2]), opt: { flag: 1 + p * 0.37 } }); }
       }
       // banners planted on conquered land
-      for (let i = flags.length - 1; i >= 0; i--) { const f = flags[i], a = (t - f.t0) / 1.6; if (a > 1) { flags.splice(i, 1); continue; } const Pt = provPt(f.p), drop = easeOut(Math.min(1, a * 3)), sc = a > 0.85 ? (1 - a) / 0.15 : 1, x = Pt[0] - 0.1, z = Pt[2] - 0.2, y = hAt(x, z) + (1 - drop) * 0.9; draw(model('fpole.5', () => flagPole(0.5)), M.mul(M.T(x, y, z), M.S(1, sc, 1))); draw(model('bflag' + f.pid, () => flagModel(f.pid, 0.24, 0.15)), M.mul(M.T(x, y + 0.5 * sc - 0.15, z), M.S(sc)), null, { flag: 3 + i }); }
+      for (let i = flags.length - 1; i >= 0; i--) { const f = flags[i], a = (t - f.t0) / 1.6; if (a > 1) { flags.splice(i, 1); continue; } const Pt = provPt(f.p), drop = easeOut(Math.min(1, a * 3)), sc = a > 0.85 ? (1 - a) / 0.15 : 1, x = Pt[0] - 0.1, z = Pt[2] - 0.2, y = hAt(x, z) + (1 - drop) * 0.9; items.push({ mesh: model('fpole.5', () => flagPole(0.5)), M: M.mul(M.T(x, y, z), M.S(1, sc, 1)) }); items.push({ mesh: model('bflag' + f.pid, () => flagModel(f.pid, 0.24, 0.15)), M: M.mul(M.T(x, y + 0.5 * sc - 0.15, z), M.S(sc)), opt: { flag: 3 + i } }); }
       // the camps
       const face = unitFace();
       for (let p = 0; p < P.length; p++) {
@@ -1016,8 +1103,49 @@
         if (!tk.galleyOnly) { const ls = (tk.leaders || []).map(id => vis.leaders[id]).filter(Boolean); const fakeLs = tk.ghostKind ? [{ kind: tk.ghostKind }] : ls; const cp = campParts([tk.P[0], tk.P[1] + (tk.sea ? 0.06 : 0), tk.P[2]], tk.u || {}, fakeLs, tk.pid, tk.face + (tk.ghost ? face - tk.face : 0), { bare: true, scale: tk.sea ? 0.7 : 0.9 }); parts2.push(...cp.out); tk.top = cp.top; }
         drawn.push({ tok: tk, P: tk.P, cp: { out: parts2, r: 0.2 } });
       }
-      for (const d of drawn) for (const m of d.cp.out) draw(m.mesh, m.M, d.tok && d.tok.ghost ? [1, 1, 1, 1] : null, m.opt && m.opt.flag ? { flag: m.opt.flag } : null);
-      for (const g of galDrawn) for (const m of g.parts) draw(m.mesh, m.M);
+      for (const d of drawn) for (const m of d.cp.out) items.push({ mesh: m.mesh, M: m.M, tint: d.tok && d.tok.ghost ? [1, 1, 1, 1] : null, opt: m.opt && m.opt.flag ? { flag: m.opt.flag } : null, base: !!(m.opt && m.opt.base) });
+      for (const g of galDrawn) for (const m of g.parts) items.push({ mesh: m.mesh, M: m.M, sea: true });
+      // rings: gold for your camps, white for the selection
+      const rings = [], pulse = 0.5 + 0.5 * Math.sin(t * 5);
+      for (const d of drawn) {
+        if (d.tok) continue; const isSel = ui.sel === d.p && d.pid === (st ? st.turn : -1), mine = d.pid === viewer;
+        if (!isSel && !mine) continue;
+        const r = d.cp.r, g = Math.max(0, gAt(d.P[0], d.P[2])) + 0.02;
+        if (isSel) rings.push({ mesh: model('sring', () => ringModel(1.03, 1.15, true)), M: M.mul(M.T(d.P[0], g, d.P[2]), M.mul(M.Ry(t * 0.9), M.S(r * (1.04 + 0.04 * pulse)))), tint: [1, 0.96, 0.8, 1] });
+        else rings.push({ mesh: model('mring', () => ringModel(1.03, 1.16)), M: M.mul(M.T(d.P[0], g, d.P[2]), M.S(r)), tint: [1, 0.84, 0.36, 0.55 + 0.35 * pulse] });
+      }
+      drawnGal = galDrawn;
+      return { items, shadowed, galDrawn, rings };
+    }
+    // highlighted provinces and seas: glowing outlines over everything. Each is { x: province (or 100 + sea), col,
+    // a0 + a1 * pulse: its strength, w: its width in pixels, dash }.
+    function outlines() {
+      const o = [], add = (x, col, a0, a1, w, dash) => o.push({ x, col, a0, a1, w, dash: dash || 0 });
+      if (ui.dests) for (const d of ui.dests) add(d.to, d.breach ? [0.72, 0.42, 1] : d.attack ? [1, 0.36, 0.24] : d.mode === 'sea' ? [0.45, 0.75, 1] : [1, 0.86, 0.45], 0.95, 0, 2.8);
+      if (ui.marks) for (const x of ui.marks) add(x, [1, 0.9, 0.6], 0.85, 0, 2.4);
+      if (ui.seaMarks) for (const z of ui.seaMarks) add(100 + z, [0.6, 0.85, 1], 0.6, 0.4, 2.4, 3);
+      { const ba = fighting ? (fighting.sea ? 100 + fighting.at : fighting.at) : ui.battleAt; if (ba != null) add(ba, [1, 0.32, 0.2], 0.6, 0.4, 3.2); }
+      if (ui.hover != null && ui.hover !== ui.sel) add(ui.hover, [1, 1, 1], 0.85, 0, 2.0);
+      if (ui.sel != null) { add(ui.sel, [1, 1, 0.94], 1, 0, 4.0); add(ui.sel, [1, 0.85, 0.4], 0.5, 0.4, 7); }
+      return o;
+    }
+    function render3D() {
+      if (BJ) {
+        const sn = vis ? sceneNow() : null, s = vis && vis.weather ? vis.weather.season : 0;
+        BJ.render({ t, eye: lookAt.e, center: lookAt.c, near: lookAt.near, far: lookAt.far, proj: M.persp(fovy, vw / vh, lookAt.near, lookAt.far), uPx, dist: cam.dist, fitDist: cam.fitDist,
+          items: sn ? sn.items : [], rings: sn ? sn.rings : [], outlines: vis ? outlines() : [], byTer, roadN,
+          grade: [[1.0, 1.0, 1.0], [1.04, 1.01, 0.95], [1.05, 0.98, 0.9], [0.95, 0.98, 1.05]][s], snowH: vis && vis.weather && vis.weather.season === 3 ? 0.34 : 0.9, detail: clamp(1.5 - cam.dist / 16, 0.2, 1) });
+        return;
+      }
+      gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
+      for (const Pg of [PO, PT, PW, PR]) { curP = null; use(Pg); }
+      drawGrid(PT, scene.tv, scene.ti, scene.tn);
+      draw(scene.deco);
+      if (!vis) { finishWater(); return; }
+      if (roadN) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -3); use(PO); const U = PO.U, A = PO.A; gl.bindBuffer(gl.ARRAY_BUFFER, roadBuf); gl.vertexAttribPointer(A.aP, 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(A.aN, 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(A.aC, 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(A.aT, 1, gl.FLOAT, false, 40, 36); gl.uniformMatrix4fv(U.uM, false, ID); gl.uniform4fv(U.uTint, WHITE); gl.uniform1f(U.uUnlit, 0); gl.uniform1f(U.uFlag, 0); gl.uniform1f(U.uGlow, 0); gl.drawArrays(gl.TRIANGLES, 0, roadN); gl.disable(gl.POLYGON_OFFSET_FILL); }
+      const { items, shadowed, galDrawn, rings } = sceneNow();
+      for (const it of items) draw(it.mesh, it.M, it.tint, it.opt);
       finishWater();
       // borders and the owners' edges, draped
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -1030,27 +1158,13 @@
       for (const g of galDrawn) draw(g.parts[0].mesh, M.mul(SHADOW(0.004), g.parts[0].M), [0.02, 0.05, 0.08, 0.28], { unlit: true });
       for (const c of shadowed) draw(c.mesh, M.mul(SHADOW(c.g), c.M), [0.06, 0.04, 0.04, 0.3], { unlit: true });
       gl.disable(gl.STENCIL_TEST);
-      // rings: gold for your camps, white for the selection
-      const pulse = 0.5 + 0.5 * Math.sin(t * 5);
-      for (const d of drawn) {
-        if (d.tok) continue; const isSel = ui.sel === d.p && d.pid === (st ? st.turn : -1), mine = d.pid === viewer;
-        if (!isSel && !mine) continue;
-        const r = d.cp.r, g = Math.max(0, gAt(d.P[0], d.P[2])) + 0.02;
-        if (isSel) draw(model('sring', () => ringModel(1.03, 1.15, true)), M.mul(M.T(d.P[0], g, d.P[2]), M.mul(M.Ry(t * 0.9), M.S(r * (1.04 + 0.04 * pulse)))), [1, 0.96, 0.8, 1], { unlit: true });
-        else draw(model('mring', () => ringModel(1.03, 1.16)), M.mul(M.T(d.P[0], g, d.P[2]), M.S(r)), [1, 0.84, 0.36, 0.55 + 0.35 * pulse], { unlit: true });
-      }
+      for (const r of rings) draw(r.mesh, r.M, r.tint, { unlit: true });
       gl.disable(gl.POLYGON_OFFSET_FILL);
       // highlighted provinces and seas: glowing outlines drawn over everything
       gl.disable(gl.DEPTH_TEST);
-      const outl = (x, rgbv, a, w, dash) => { for (const c of byTer[x] || []) { if (c.kind === 'edge') continue; const off = (c.L === x ? 1 : -1) * w * 0.5; drawRibbon(RB.b, c.start, c.count, w * 0.5, off, rgbv.concat(a), dash, false); drawRibbon(RB.b, c.start, c.count, w * 2.2, off + (c.L === x ? 1 : -1) * w * 2, rgbv.concat(a * 0.35), 0, true); } };
-      if (ui.dests) for (const d of ui.dests) outl(d.to, d.breach ? [0.72, 0.42, 1] : d.attack ? [1, 0.36, 0.24] : d.mode === 'sea' ? [0.45, 0.75, 1] : [1, 0.86, 0.45], 0.95, 2.8);
-      if (ui.marks) for (const x of ui.marks) outl(x, [1, 0.9, 0.6], 0.85, 2.4);
-      if (ui.seaMarks) for (const z of ui.seaMarks) outl(100 + z, [0.6, 0.85, 1], 0.6 + 0.4 * pulse, 2.4, 3);
-      { const ba = fighting ? (fighting.sea ? 100 + fighting.at : fighting.at) : ui.battleAt; if (ba != null) outl(ba, [1, 0.32, 0.2], 0.6 + 0.4 * pulse, 3.2); }
-      if (ui.hover != null && ui.hover !== ui.sel) outl(ui.hover, [1, 1, 1], 0.85, 2.0);
-      if (ui.sel != null) { outl(ui.sel, [1, 1, 0.94], 1, 4.0); outl(ui.sel, [1, 0.85, 0.4], 0.5 + 0.4 * pulse, 7); }
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+      for (const o of outlines()) { const x = o.x, a = o.a0 + o.a1 * pulse, w = o.w; for (const c of byTer[x] || []) { if (c.kind === 'edge') continue; const off = (c.L === x ? 1 : -1) * w * 0.5; drawRibbon(RB.b, c.start, c.count, w * 0.5, off, o.col.concat(a), o.dash, false); drawRibbon(RB.b, c.start, c.count, w * 2.2, off + (c.L === x ? 1 : -1) * w * 2, o.col.concat(a * 0.35), 0, true); } }
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
-      drawnGal = galDrawn;
     }
     let drawnGal = [];
     function finishWater() {
@@ -1180,6 +1294,7 @@
         else if (q.kind === 'dust') { ctx.globalAlpha = 0.45 * (1 - k); const r2 = r * (1 + k * 1.5); ctx.drawImage(sprite('dust', 200, 180, 140, 0.35), p[0] - r2, p[1] - r2, r2 * 2, r2 * 2); }
         else if (q.kind === 'foam') { ctx.globalAlpha = 0.6 * (1 - k); const r2 = r * (1 + k * 2); ctx.drawImage(sprite('foam', 245, 250, 255, 0.3), p[0] - r2, p[1] - r2, r2 * 2, r2 * 2); }
         else if (q.kind === 'drop') { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#e6f4ff'; ctx.fillRect(p[0] - 1.2, p[1] - 1.2, 2.4, 2.4); }
+        else if (q.kind === 'rock') { ctx.globalAlpha = 1; const r2 = Math.max(2.5, r); ctx.fillStyle = '#5a5248'; ctx.beginPath(); ctx.arc(p[0], p[1], r2, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2a241c'; ctx.lineWidth = 1; ctx.stroke(); }
         else if (q.kind === 'coin') { ctx.globalAlpha = 1 - k * k; const r2 = Math.max(3, r); ctx.fillStyle = '#f6c84a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r2, r2 * (0.4 + 0.6 * Math.abs(Math.sin(q.life * 9))), 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#9a6a10'; ctx.lineWidth = 1; ctx.stroke(); }
       }
       ctx.globalAlpha = 1;
@@ -1310,7 +1425,7 @@
     resize(); drawReady = true; root.requestAnimationFrame(frame);
     const TILTS = [0.62, 0.98, 1.38];
     return {
-      cam, setState, busy, resize, sync, is3D: true,
+      cam, setState, busy, resize, sync, is3D: true, view3d: BJ ? 'babylon' : 'classic',
       skip: all => { if (all) skipAll = true; else if (cur) curT = cur.dur; }, beat: () => beat && beat.stage, beatDone: () => !!(cur && curT >= cur.dur),
       focus: (wx, wy, zf) => { cam.user = 0; focusXZ(ux(wx), uz(wy), zf ? cam.fitDist / zf : 0); },
       focusProv: (p, zf) => { const Pt = provPt(p); cam.user = 0; const far = !zf && cam.ty.dist > cam.fitDist * 0.62, k = far ? 0.35 : 0; focusXZ(Pt[0] * (1 - k), (Pt[2] + 0.3) * (1 - k) + 0.3 * k, zf ? cam.fitDist / zf : far ? cam.fitDist * 0.55 : 0); }, // from far out: home, leaning toward the middle sea
@@ -1322,10 +1437,10 @@
       arena: () => !!(AR && AR.on), arenaOff: () => { if (AR && AR.on && !busy()) AR.abort(); }, _arena: () => AR,
       proj: (wx, wy) => { const x = ux(wx), z = uz(wy), p = project([x, hAt(x, z), z]); return p ? [p[0], p[1]] : [-1e4, -1e4]; },
       hitAt: hit,
-      _debug: { seek: k => { if (cur) { curT = cur.dur * k; cur.tick(Math.min(1, k)); } }, freeze: on => { frozen = !!on; }, project, pick, provPt, seaPt, campPos, hit, ground: (x, z) => hAt(x, z), build: root.__lrBuild, view: (yaw, pitch, distK, x, z) => { cam.home = false; cam.user = 1e9; Object.assign(cam.ty, { yaw, pitch, dist: cam.fitDist * distK }); if (x != null) { cam.ty.tx = x; cam.ty.tz = z; } }, snap: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); render3D(); render2D(); } }
+      _debug: { seek: k => { if (cur) { curT = cur.dur * k; cur.tick(Math.min(1, k)); } }, freeze: on => { frozen = !!on; }, project, pick, provPt, seaPt, campPos, hit, ground: (x, z) => hAt(x, z), build: root.__lrBuild, stats, bab: () => BJ && BJ.info(), visLeader: id => !!(vis && vis.leaders[id]), wallsDrawn: p => (vis && vis.city[p] && vis.fort[p] ? LR.wallLayers(vis, p).map(l => l.m) : []), falling: () => !!falling, bj: () => BJ, view: (yaw, pitch, distK, x, z) => { cam.home = false; cam.user = 1e9; Object.assign(cam.ty, { yaw, pitch, dist: cam.fitDist * distK }); if (x != null) { cam.ty.tx = x; cam.ty.tz = z; } }, snap: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); render3D(); render2D(); } }
     };
   }
   // the model kit, shared with the battle arena (arena3d.js)
-  const kit = { M, Builder, legionary, horse, rider, leaderModel, cavalryModel, catapultModel, poleModel, clothModel, cityModel, flagModel, flagPole, ringModel, rgb, hex, mix, shade, clamp, smooth, ease, easeOut, noise, fbm, hash2, COL, SKIN, GOLD, STEEL, WOODC, TAU };
+  const kit = { glsl: { PREC, COMMON, OVER, VS_T, FS_W }, wallRingModel, M, Builder, legionary, horse, rider, leaderModel, cavalryModel, catapultModel, poleModel, clothModel, cityModel, flagModel, flagPole, ringModel, rgb, hex, mix, shade, clamp, smooth, ease, easeOut, noise, fbm, hash2, COL, SKIN, GOLD, STEEL, WOODC, TAU };
   root.LRRender3D = { Renderer, kit };
 })(typeof window !== 'undefined' ? window : globalThis);

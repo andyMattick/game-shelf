@@ -233,6 +233,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:640px){.vpChip small{font-size:8.5px}.vpChip .vpl{display:none}.vpChip{padding:2px 5px}.vpChip b i{display:block;margin:0;font-size:9px;line-height:1}.stat small{white-space:nowrap}.top>.stat,.top>.vpChip{flex:none}.ptab:not(.few) .cn{display:none}.ptab{font-size:13px}}
 /* ---------- the game explains itself: the tour, the 💡 line, "while you were away", checklists, flows ---------- */
 .statBtn{border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
+#vetStat.due b{color:#b8860b;animation:vetPulse 1.2s ease-in-out infinite}@keyframes vetPulse{50%{opacity:.55}}
 .stat.bump b{animation:bump .5s ease 2;color:#2f7a2a}.stat.bumpDown b{animation:bump .5s ease 1;color:#a2221e}
 @keyframes bump{50%{transform:scale(1.18)}}
 #coachLine{display:flex;gap:4px;align-items:stretch}
@@ -282,6 +283,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:640px){#game.arena #panel .acts .btn{flex:1 1 40%}#game.arena #panel .acts .grow{display:none}}
 #game.arena #stage{transition:background .6s}
 @media (max-width:640px){.stat b{font-size:15px}.stat small{font-size:8.5px;letter-spacing:.04em}#inflBox.calm{display:none}#seasonLbl{max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who .chip span,#who .chip small{display:none}.chip{padding:4px}.chip img{width:32px;height:32px}.opts{grid-template-columns:1fr}.top{gap:7px}}
+@media (max-width:640px){#vetStat small{display:none}#vetStat b{font-size:14px}.top{gap:4px;padding-left:6px;padding-right:6px}.top .ic{flex-shrink:0}#who{min-width:0;flex-shrink:1}} /* the ⭐ count stays compact so ⏸️ and ☰ always fit */
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
 /* simultaneous orders (DESIGN.md): who is done, the token, the timer, secret lists, choices, the cover screen */
 .simTag{display:inline-block;font:700 12px var(--display);letter-spacing:.06em;color:#1d120a;background:linear-gradient(180deg,#e2c06a,#b98f34);border-radius:6px;padding:2px 7px;margin-right:4px;vertical-align:1px}
@@ -357,6 +359,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="stat"><small id="seasonLbl">Spring · Year 1</small><b id="season">🌱</b></div>
     <div class="stat" id="goldStat"><small>Treasury</small><b id="gold"><span class="coin">T</span>0</b></div>
     <button class="stat statBtn" id="incomeStat" aria-label="Tribute: what your land pays"><small>Tribute</small><b id="income">+0</b></button>
+    <button class="stat statBtn" id="vetStat" aria-label="Victories toward a promotion"><small>Victories</small><b id="vetv">⭐ 0/5</b></button>
     <button class="stat statBtn hidden" id="resStat" aria-label="Wood and stone: your mines and workers"><small>Wood · Stone</small><b id="resv">0 0</b></button>
     <div class="stat" id="inflBox"><small>Prices</small><b id="infl">×1</b></div>
     <button class="stat vpChip hidden" id="vpBox" aria-label="Victory points: the scoreboard"><small>🏆<span class="vpl"> Points</span></small><b id="vp">0</b></button>
@@ -394,6 +397,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="render.js"></script>
 <script src="render3d.js"></script>
 <script src="arena3d.js"></script>
+<script src="view3d.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
