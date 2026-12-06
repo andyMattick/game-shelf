@@ -169,9 +169,6 @@
      "door": {
       "type": "integer"
      },
-     "siesta": {
-      "type": "integer"
-     },
      "rally": {
       "type": "integer"
      },
@@ -198,12 +195,9 @@
        "type": "integer"
       },
       "s": {
-       "type": "string",
-       "enum": [
-        "S",
-        "D",
-        "C",
-        "H"
+       "type": [
+        "string",
+        "null"
        ]
       },
       "up": {
@@ -255,7 +249,8 @@
         "ride",
         "blast",
         "talk",
-        "force"
+        "force",
+        "patch"
        ]
       },
       "x": {
@@ -402,6 +397,35 @@
      },
      "eyes": {
       "type": "integer"
+     },
+     "rank": {
+      "type": "integer"
+     },
+     "hi": {
+      "type": "integer"
+     },
+     "score": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "desc": {
+      "type": "string"
+     },
+     "suit": {
+      "type": "null"
+     },
+     "used": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "k24",
+        "k6",
+        "k29"
+       ]
+      }
      }
     },
     "items": {

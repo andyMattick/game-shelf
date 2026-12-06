@@ -1,6 +1,6 @@
 {
  "game": "outlaw-trail",
- "made": "2026-12-02",
+ "made": "2026-12-06",
  "api": "pipeline/adapters/outlaw-trail.api.js",
  "load": [
   "content.js",
@@ -24,23 +24,23 @@
    "seed": 1000,
    "steps": 1111,
    "over": true,
-   "finalHash": "21b7ee91",
+   "finalHash": "6a462f5d",
    "kb": 106
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 686,
+   "steps": 705,
    "over": true,
-   "finalHash": "535de73e",
-   "kb": 72
+   "finalHash": "2f0e9ff8",
+   "kb": 75
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
    "steps": 754,
    "over": true,
-   "finalHash": "6814e798",
+   "finalHash": "d15bab5a",
    "kb": 76
   }
  ]

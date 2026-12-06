@@ -68,13 +68,16 @@
     "type": "string",
     "enum": [
      "buy",
-     "move",
-     "tribute",
-     "battle",
      "turn",
+     "move",
+     "ransom",
+     "tribute",
+     "merc",
      "weather",
      "over",
-     "sail"
+     "sail",
+     "battle",
+     "road"
     ]
    },
    "pid": {
@@ -84,14 +87,33 @@
     "type": "string",
     "enum": [
      "i",
-     "galley",
-     "k",
+     "city",
      "c",
-     "city"
+     "k",
+     "fort"
     ]
    },
    "at": {
     "type": "integer"
+   },
+   "taken": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "arab",
+      "baleari",
+      "rhodes",
+      "syrian",
+      "numid",
+      "dacian",
+      "german",
+      "gaul",
+      "thrace",
+      "armen",
+      "cretan"
+     ]
+    }
    },
    "leader": {
     "type": "integer"
@@ -131,43 +153,65 @@
      "properties": {
       "p": {
        "type": "integer"
-      },
-      "s": {
-       "type": "integer"
       }
-     }
+     },
+     "required": [
+      "p"
+     ]
     }
    },
    "mode": {
     "type": "string",
     "enum": [
      "land",
-     "sea",
      "road"
     ]
+   },
+   "2:0:ransom": {
+    "type": "integer"
+   },
+   "yes": {
+    "type": "boolean"
+   },
+   "0:2:ransom": {
+    "type": "integer"
+   },
+   "2:1:ransom": {
+    "type": "integer"
+   },
+   "0:1:ransom": {
+    "type": "integer"
    },
    "amount": {
     "type": "integer"
    },
-   "att": {
-    "type": "integer"
+   "band": {
+    "type": "string",
+    "enum": [
+     "armen",
+     "gaul",
+     "cretan",
+     "baleari",
+     "arab",
+     "dacian"
+    ]
    },
-   "def": {
-    "type": "integer"
-   },
-   "rounds": {
-    "type": "integer"
-   },
-   "fired": {
+   "guerrilla": {
     "type": "boolean"
+   },
+   "cost": {
+    "type": "integer"
+   },
+   "name": {
+    "type": "string"
    },
    "1:2": {
     "type": "integer"
    },
-   "2:0": {
+   "2:1": {
     "type": "integer"
    },
-   "0:2": {
+   "0:1": {
     "type": "integer"
    },
    "why": {
@@ -205,6 +249,9 @@
         "gen": {
          "type": "integer"
         },
+        "pris": {
+         "type": "integer"
+        },
         "home": {
          "type": "integer"
         },
@@ -233,6 +280,7 @@
         "fort",
         "road",
         "gen",
+        "pris",
         "home",
         "caesar",
         "win",
@@ -254,6 +302,36 @@
     "type": "null"
    },
    "galley": {
+    "type": "integer"
+   },
+   "1:0:ransom": {
+    "type": "integer"
+   },
+   "att": {
+    "type": "integer"
+   },
+   "def": {
+    "type": "integer"
+   },
+   "rounds": {
+    "type": "integer"
+   },
+   "fired": {
+    "type": "boolean"
+   },
+   "1:2:ransom": {
+    "type": "integer"
+   },
+   "0:2": {
+    "type": "integer"
+   },
+   "a": {
+    "type": "integer"
+   },
+   "b": {
+    "type": "integer"
+   },
+   "1:0": {
     "type": "integer"
    }
   },
@@ -360,12 +438,7 @@
      "type": "integer"
     },
     "name": {
-     "type": "string",
-     "enum": [
-      "B0",
-      "B1",
-      "B2"
-     ]
+     "type": "string"
     },
     "cid": {
      "type": "null"
@@ -519,6 +592,28 @@
     "galley": {
      "type": "integer"
     },
+    "band": {
+     "type": "string",
+     "enum": [
+      "arab",
+      "baleari",
+      "rhodes",
+      "syrian",
+      "numid",
+      "dacian",
+      "german",
+      "gaul",
+      "thrace",
+      "armen",
+      "cretan"
+     ]
+    },
+    "guerrilla": {
+     "type": "boolean"
+    },
+    "cost": {
+     "type": "integer"
+    },
     "a": {
      "type": "integer"
     },
@@ -529,6 +624,9 @@
      "type": "integer"
     },
     "wins": {
+     "type": "integer"
+    },
+    "held": {
      "type": "integer"
     },
     "att": {
@@ -553,8 +651,8 @@
         "type": "string",
         "enum": [
          "c",
-         "k",
-         "i"
+         "i",
+         "k"
         ]
        },
        "need": {
@@ -640,11 +738,11 @@
     "by": {
      "type": "integer"
     },
-    "until": {
-     "type": "integer"
-    },
     "yes": {
      "type": "boolean"
+    },
+    "until": {
+     "type": "integer"
     }
    }
   }

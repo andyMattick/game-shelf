@@ -163,8 +163,12 @@ export function checkKit(dir) {
   // the shared save.js drifting from the kit is worth knowing, not a failure
   const kit = path.resolve(dir, '..', '..', 'arcade-kit', 'save.js');
   if (hasSave && fs.existsSync(kit) && read(dir, 'save.js') !== fs.readFileSync(kit, 'utf8')) add(WARN, 'save.js differs from arcade-kit/save.js (an older or edited copy)');
-  // pictures (arcade-kit/ART.md): only for a game that has opted in by carrying art.js
-  if (fs.existsSync(path.join(dir, 'art.js'))) {
+  // pictures (arcade-kit/ART.md): only for a game that has opted in by carrying the kit's art.js. Some older games have
+  // their own art.js with their code drawings (Last Stand, Legions, Midnight Manor, Rust Runners): that isn't the hook,
+  // so no manifest is fetched and none is needed (report Dec 6, 2026: recopying the kit file there would wipe the art).
+  const KIT_ART = /Game Shelf kit: art\.js|\broot\.Art\s*=|\bArt\.ready\b/;
+  if (fs.existsSync(path.join(dir, 'art.js')) && !KIT_ART.test(read(dir, 'art.js'))) add(PASS, "art.js is the game's own drawing code, not the kit's picture hook (no manifest needed)");
+  else if (fs.existsSync(path.join(dir, 'art.js'))) {
     if (!scripts.includes('art.js')) add(FAIL, 'art.js is in the folder but not loaded by index.html (ART.md)');
     else if (scripts.indexOf('art.js') > Math.min(...['render.js', 'ui.js'].map(f => scripts.indexOf(f)).filter(i => i >= 0), Infinity)) add(WARN, 'art.js should load before the renderer and ui.js (ART.md)');
     const mf = path.join(dir, 'art', 'manifest.json');
