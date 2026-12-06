@@ -138,6 +138,9 @@ screen can say who we are waiting for; bids are shown once they are settled, and
 
 ## Promotions come from won battles (Dec 5, 2026, both modes, every game)
 
+**Replaced on Dec 6, 2026 by "Promotion by experience" (below).** The paid offer after a won battle is gone; this
+section is kept as the record of what it was.
+
 Andy: "for promotions, that would only be for soldiers in battles they won. Otherwise you have to buy / recruit your
 own." ⭐ Promote is gone from the buy step in both modes. Buying a general at home, hiring one and ransoming one stay
 as they were.
@@ -208,17 +211,195 @@ secret to storm, dig in or leave.
 - **Leave** (`leaveSiege`): retreating from a siege (the Retreat button, or marching the besiegers out on a later
   turn, only into your own or unowned land) draws one parting roll from the defenders.
 - **Break-out** (`breakout`): trapped defenders who march out take one roll from the besiegers as they go.
-- **Relief** (`siegeRelief`): the owner's troops marching into his besieged city take one roll from the besiegers.
+- **Relief** (`siegeRelief`): replaced on Dec 6, 2026 by the relief attack (see "Sealed cities and relief attacks").
 - **Support** (`siegeSupport`): troops the besieger marches in to help a dug-in siege don't shoot the turn they arrive.
 - **One besieger (default)**: while a siege is on, only the owner and the besieger may march into the province.
 - **No peace during a siege (default)**: the besieger and the besieged can't sign peace until the siege is lifted.
 - **Ends**: when either side has no troops left there. A besieged province pays tribute but its mine yields nothing
   and nothing can be unloaded there (`siegeStops`).
-- **Walls still count (flagged)**: the old "+1 for walls" is kept inside a siege as what a wall is worth (a wooden wall
-  +1, a stone wall +2 with Resources on). What Sieges replaces is the plain battle for a defended city, not the wall.
-  Andy has queued deeper sieges (several walls, catapults first); not built.
+- **Walls** (Dec 6, 2026): with Sieges on, walls are layers the catapults must break, not a dice bonus; see "Deeper
+  sieges" below. (On Dec 5 the old "+1 for walls" was kept inside a siege; that is gone.)
 - **Siege skills** (`siegeBonus`): the sapper's and the engineer's +1 applies in every siege, in both modes.
 - **Bots**: storm when clearly stronger, leave when clearly weaker (if there is somewhere to go), otherwise dig in.
+
+## Deeper sieges (Dec 6, 2026; part of the Sieges option, both modes)
+
+Andy: "A city can have up to 3 walls... Attackers must break the walls with catapults first... The defenders shoot at
+the attackers... No repair." Then, later on Dec 6: "one die per siege exchange", and "It shouldn't take more than 3
+turns to break a siege if successful." Each sentence names its rule in `engine.js` (the "deeper sieges" part of the
+Sieges section; `LR.DEC6_RULES` lists them). With Sieges off, walls are exactly as before (one wall, +1, or +2 for
+stone). Defaults Andy hasn't set are marked **(default, flagged)**.
+
+- **Layers** (`wallLayers`): a city has up to 3 walls, in any mix of the three kinds, kept innermost first
+  (`st.walls`; `st.fort` still says whether any stands, and whether one is stone).
+- **Up to 3** (`wallMax`): each wall purchase builds one more layer, outside the others, up to 3.
+- **Three kinds** (`wallTypes`, Andy, Dec 6, later; the function `wallM` and the tables `BATTER`, `WALL_BASE`,
+  `RES_ITEMS`): a **palisade** (2 wood, hit on 4–6), a **rampart** (1 wood + 1 stone, hit on 5–6; the name is a
+  suggestion) and a **stone wall** (2 stone, hit on 6). Prices follow the resource scheme (`unitPrice`): bases 20, 30
+  and 40 talents **(default, flagged)**, twice the base with none of the recipe, half the base with all of it, in
+  between with part (palisade 40 / 25 / 10, rampart 60 / 38 / 15, stone wall 80 / 50 / 20, times inflation).
+  With Resources off there is one kind, the wall, 25 talents, hit on 5–6 **(default, flagged)**. The rampart exists
+  only with Sieges on; with Sieges off there are no layers and walls keep their old +1 / +2 **(default, flagged)**.
+- **One die an exchange** (`catapultDie`, the function `batter`): while any wall stands, the besiegers' catapults
+  together roll **one die** each exchange at the outermost wall, however many catapults there are (in simultaneous
+  orders, one die for all the besiegers together). Catapults go first; the defenders shoot every exchange.
+- **More catapults, a lower number** (`catapultCrew`, the function `batterNeed`) **(default, flagged)**: the number
+  needed drops by 1 for each catapult beyond the first, and by 1 more with a sapper or an engineer among the
+  besiegers (`siegeBonus`), never below 2. So a palisade needs 4+ with 1 catapult, 3+ with 2, 2+ with 3 or more; a
+  rampart 5+, 4+, 3+, 2+; a stone wall 6, 5+, 4+, 3+, 2+. Only catapults that already stood at the siege count
+  (`siegeSupport`).
+- **One hit breaks a wall** (`wallHits`): a hit breaks the outermost wall, whatever its kind (`WALL_HP` is 1 for all).
+  With luck, three walls fall in three exchanges. Expected exchanges a wall (1 / chance of a hit) with 1, 2 and 3
+  catapults: palisade 2, 1.5, 1.2; rampart 3, 2, 1.5; stone wall 6, 3, 2. So Andy's "no more than 3 turns" holds on
+  average for every wall with 2 catapults or more, and for a palisade or rampart with 1; a stone wall against a single
+  catapult takes 6 on average. The measured numbers (with the defenders shooting the catapults) are in the README.
+- **The defenders shoot** (`defendersShoot`): every exchange the defenders fire first at the attackers, walls or not
+  (so the defenders pick off catapults, the costliest target to lose, when they can).
+- **Storming after the walls fall** (`stormAfterWalls`): with every wall down, the siege is fought as before
+  (defenders first, then all the attackers who are left).
+- **Without catapults** (`starveOnly`) **(default, flagged)**: the besieger can't storm while a wall stands. He still
+  fights his exchange (the defenders fire; nothing touches the walls), then digs in to starve the city, or leaves. A
+  storm also stops when the last catapult falls with a wall still up.
+- **No repair** (`noRepair`): a broken wall is gone and can only be bought again (a new layer, at the full price).
+- **No rebuilding under siege** (`noRebuild`): no wall can be bought for a city under siege (normal turns: a dug-in
+  siege; simultaneous orders: also checked again when the secret buys are placed).
+- **No dice bonus** (`wallNoBonus`): with Sieges on, walls give no +1 / +2 anywhere (sieges, parting shots). With Sieges
+  off they keep their old +1 / +2 in normal battles. Troops inside their own walls still need no leader, and a walled
+  city still scores its 2 points (one per city, not per layer, **(default, flagged)**).
+- **Bots** (default): a legion without catapults never marches on a defended walled city; in a siege they storm only
+  with catapults and clearly stronger, leave when clearly weaker or when they have no catapults (if they can), else dig
+  in. When they buy, a Caesar with walled enemies keeps a few catapults (1 plus one for every 2 generals, at most 5);
+  with spare wood or stone they add wall layers to their most threatened, least walled city (the wall their store
+  makes: a palisade from wood, a stone wall from stone, a rampart from one of each). The Wall has his own section below.
+
+**A worked example.** Caesar Blue marches 5 infantry and 2 catapults into Red's city of Macedonia, which has 4
+infantry behind a stone wall with a rampart outside it. Exchange 1: Red's defenders fire first and miss. Blue's 2
+catapults roll one die at the rampart: 4+ needed (5, less 1 for the second catapult); a 3, a miss. Blue digs in.
+On Red's turn Red may not build a new wall, and no troops of Red's may march in except as a relief attack (below).
+Exchange 2 (Blue's next turn): the defenders fire again; the catapults roll a 4: the rampart falls. Exchange 3:
+against the stone wall they need a 5+ (6, less 1); a 6: the stone wall falls too. Now Blue can storm.
+
+## Sealed cities and relief attacks (Dec 6, 2026; part of the Sieges option, both modes)
+
+Andy, on dig in: it cuts off the city's mines, nobody may send troops into the besieged city, and to relieve it a
+player has to attack the besiegers, who then get the defender's first roll. This **replaces** the old `siegeRelief`
+(reinforcements entered after taking one roll); the rule keeps that name in the lists, with the new meaning.
+
+- **The city is sealed** (`sealedCity`): while a siege is dug in, the city's mine yields nothing and nothing unloads
+  there (`siegeStops`, as before), and no troops join the defenders inside: troops of the owner that march into the
+  province don't enter the city, they attack the besiegers (below). A banner says "⛏️ The city is sealed".
+- **A relief attack** (`reliefAttack`): the owner's troops that march into his besieged province fight a battle
+  against the besiegers there, and **the besiegers fire first** in every exchange (the defender's first roll). Only
+  the relief column fights; the trapped garrison does not join in. Walls play no part (the besiegers are outside
+  them). A banner says "🛡️ Relief attack: the besiegers fire first".
+  - **Normal turns**: the relief battle is fought in the owner's battle step: "Fight a round" or "Fight to the end",
+    or retreat after a round (to his own land next door; no parting roll). If the relief wins, the siege is lifted and
+    the column joins the city. If it is destroyed, its leaders are captured (a lost battle) **(default, flagged)** and
+    the siege goes on.
+  - **Simultaneous orders**: the relief battle is fought to the end at the start of that siege's battle, besiegers
+    first each exchange **(default, flagged: battles there have no retreat)**. If the besiegers are destroyed the siege
+    is over and the owner wins it; if the relief is destroyed (its leaders captured), the siege exchange goes on.
+- **Who may relieve (default, flagged)**: only the city's owner, as before (`siegeOne`: in normal turns only the owner
+  and the besieger march into a besieged province). The besieger may still bring support to his camp
+  (`siegeSupport`): those troops don't enter the city.
+- **Recruits (default, flagged)**: troops bought at a besieged home still appear there; they are raised inside, not
+  sent in.
+- **Bots**: a relief column is judged by its own strength against the besiegers (the garrison doesn't help).
+
+## Promotion by experience (Dec 6, 2026; corrected the same day; all modes, bots and people)
+
+Andy: "Generals can always be bought, as now." Corrected: "Not an army: when I win my 5th battle (with any armies), I
+get to promote one of the soldiers who won that turn." Rules in `engine.js` (with the sieges section;
+`LR.DEC6_RULES`). The per-army count of the first version (and its merge, split and waiting rules) is gone.
+
+- **The count** (`vetWin`, function `victory`): each Caesar counts his won land battles, with any of his armies,
+  attacker or defender (`st.players[pid].vw`). **(default)** Not sea battles, nor the clash of two armies swapping
+  places on the road in simultaneous orders.
+- **The offer** (`vetOffer`): when his count reaches **5**, he is offered a promotion: one infantry from any of his
+  armies that won a battle this turn (normal turns: the turn in progress; simultaneous orders: this round's battles)
+  becomes a named general there, free; he counts toward the most generals (`GEN_CAP`, 9). He may also decline.
+  **Either way the count restarts at 0** (`vetRestart`).
+- **No offer** (`vetNoOffer`) **(default, flagged)**: with 9 generals already, or no infantry in any army of his that
+  won this turn (cavalry alone, or a craftsman fighting as infantry), no offer is made, and the count restarts at 0.
+- **Normal turns** (`vetChoice`): the offer stands until the end of the turn in progress (the defender who won may
+  answer while he waits). Unanswered when the turn ends, it promotes in the province of his last win **(default,
+  flagged, like the timer below)**. Armies that win later in the same turn join the choice.
+- **Simultaneous orders** (`vetSecret`): a secret choice right after the round's battles; when the timer runs out it
+  promotes in the province of the last win (Andy).
+- **Bots** (`vetBot`): decide at once, by personality, from what everyone can see: they usually promote, in the
+  winning army with the most infantry; they sometimes decline when every winning army is thin (2 infantry or fewer),
+  more often the cautious ones, and when they already have 6 generals or more.
+- **Shown**: "⭐ 3/5" by the Caesar's name in the players' bar and "Victories ⭐ 3/5" in the top bar (tap it for the
+  rule), a banner and the choice (⭐ Promote in ... / Decline) when the offer comes, the 💡 line, and How to play. The
+  army card's per-army count, its badge and the per-army rules (`vetMerge`, `vetSplit`, `vetWait`, the army's `w`) are gone.
+
+## The Wall, stronger (Dec 6, 2026, later; bot choices only)
+
+Andy: make the Wall (Fabius) stronger "both ways": he values walls and catapults, builds layered walls early, besieges
+walled enemy cities when he has catapults, and relieves his own besieged cities. Only the bot's choices changed, never
+the dice or the rules, and only with Sieges on (`persona`: the Wall's settings `WALL_SIEGE`; with Sieges off he plays as
+before). Target: a win rate of about 14% or more with Sieges on (it was 8 to 9%), no personality above about 40%.
+- **Walls in layers, where they matter** (`wallSpots`): he builds a city's 2nd and 3rd walls early, but only at his home
+  and in cities an enemy army stands next to; elsewhere one wall (extra layers score no points).
+- **Catapults** (`botBuy`): with walled enemies about he keeps a siege train of 2 plus one for every general (at most 7);
+  his ordinary troop buys lean on infantry (`WALL_SIEGE.buy`), since the siege train is bought on its own.
+- **Besieges walled cities** (`moveScore`): with catapults in the column he marches on a walled enemy city at closer odds
+  (1.05 against the defenders) and storms once clearly stronger (1.15).
+- **Relieves his own cities** (`moveScore`, `reliefAttack`): a column of his next to his besieged city attacks the
+  besiegers at close odds; his home guard is a little smaller and his attack odds a little bolder than with Sieges off
+  (`ratio` 1.35, `guard` 1.7).
+- **Measured** (300 all-bot games each, `tests/sim.js`): see the README's table of Dec 6 (later).
+
+## Wood and stone balance (Dec 6, 2026)
+
+Andy: bots dig about twice what they spend. Target: across 300 normal and 300 simultaneous games with Resources and
+Sieges on, bots spend 70 to 90% of what they dig and end with well under 50 unspent each; lower the yield rather than
+raise prices.
+
+- **The change** (`yieldEveryOther`): **mines dig every other round**, in the even rounds (2, 4, 6...), the same
+  amount as before when they do (1 a worker, up to 3). Prices are unchanged. Chosen over the other simple cut (2
+  workers a mine instead of 3) because that one left about 44 wood and stone a Caesar (51 for those still in the war)
+  in normal turns: not "well under 50". The bots needed no change to spend more: the deeper sieges gave them the new
+  uses (walls in layers, rebuilt walls, catapults), and they already wall and buy catapults with spare wood and stone.
+- **Measured** with `node tests/sim.js 100 '{"resources":true,"sieges":true}' 0|100|200` (and with `"simul":true`),
+  300 all-bot games each, 2 to 6 players. "Dug" is everything the mines produced; "spent" is wood and stone paid into
+  purchases; "left" is the store at the end divided by the seats (in brackets: only the Caesars still in the war).
+
+| Resources + Sieges | Dug a game | Spent a game | Spent | Wood dug / spent | Stone dug / spent | Left a Caesar |
+|---|---|---|---|---|---|---|
+| Normal turns, before Dec 6 | 1181 | 592 | 50% | 583 / 147 | 598 / 444 | 114 (139) |
+| Normal turns, deeper sieges, mines every round | 1207 | 741 | 61% | 589 / 266 | 619 / 475 | 82 (100) |
+| Normal turns, a 2-worker mine instead (100 games, not chosen) | 859 | 645 | 75% | 424 / 264 | 436 / 382 | 44 (51) |
+| **Normal turns, mines every other round (now)** | **617** | **482** | **78%** | 305 / 213 | 312 / 268 | **23 (28)** |
+| Simultaneous, before Dec 6 | 950 | 471 | 50% | 470 / 139 | 480 / 333 | 74 (93) |
+| Simultaneous, deeper sieges, mines every round | 980 | 588 | 60% | 481 / 233 | 499 / 355 | 51 (62) |
+| **Simultaneous, mines every other round (now)** | **520** | **396** | **76%** | 254 / 174 | 265 / 222 | **20 (24)** |
+
+### Answered by Andy, Dec 6, 2026
+- Walls: one catapult die an exchange, one hit breaks a wall; three kinds: palisade 4–6, rampart 5–6, stone wall 6
+  (see "Deeper sieges").
+- Dig in seals the city; relief only by attacking the besiegers, who fire first (see "Sealed cities").
+- Promotion: count a Caesar's wins anywhere, 5 for an offer, promote or decline, the count restarts either way.
+- The Wall (Fabius): retuned, bot choices only (see "The Wall, stronger").
+- Wood: what spends it. **Wood**: a galley (10), a palisade (2), a rampart (1) and a city (10, with 10 stone).
+  **Stone**: a catapult (15), a rampart (1), a stone wall (2) and a city (10). Nothing else uses either (workers, mines,
+  recruits and craftsmen cost talents only). This is the table `RES_ITEMS` in `engine.js`.
+
+### Open questions for Andy (Dec 6, later)
+- The catapult numbers: −1 for each catapult beyond the first and −1 with a sapper or an engineer, never below 2?
+- A destroyed relief column's leaders are captured; in simultaneous orders a relief attack is fought to the end. OK?
+- Only the owner may relieve his city (a third Caesar can't attack the besiegers there). OK?
+- Promotion offer with the cap full or no winning infantry: no offer and the count restarts. An unanswered offer in
+  normal turns promotes at the last win when the turn ends. OK?
+- A siege without catapults only stops the city's mine and unloading. Should a long siege also starve the defenders?
+- A walled city still scores 2 points however many layers.
+- Wall prices: bases 20 (palisade), 30 (rampart), 40 (stone wall); one plain wall at 25, hit on 5+, with Resources off;
+  the rampart only with Sieges on. OK?
+- "No more than 3 turns": on average true with 2 catapults or more against any wall, and with 1 catapult against a
+  palisade (2) or a rampart (3); a stone wall against a single catapult takes 6 on average. Keep it that way (a stone
+  wall is the one that needs a siege train), or let a lone catapult hit stone on 5+?
+- Wood and stone: with walls taking only their recipe (2), bots now spend 71% (normal) and 70% (simultaneous) of what
+  they dig and keep 37 and 26 a Caesar: inside the 70-90% target, at its lower edge. Leave it, or dig a little less?
 
 ## Resources (Dec 5, 2026)
 
@@ -243,7 +424,8 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
 5. **Mines** (`mineBuild`): 20 talents (default) on wood or stone land you hold; nothing comes out of the land without one.
    A mine stays with its land, so whoever takes the province gets it (default).
 6. **Slots** (`mineSlots`): a mine holds up to 3 workers or craftsmen, the owner's, set to "mine", of the right trade.
-7. **Yield** (`mineYield`, `noWorkers`): each round a mine gives 1 per worker, for 1, 2 or 3 workers. **A mine with no
+7. **Yield** (`mineYield`, `noWorkers`): a mine gives 1 per worker, for 1, 2 or 3 workers; since Dec 6, 2026 only
+   every other round, in the even rounds (`yieldEveryOther`, "Wood and stone balance"). **A mine with no
    workers gives nothing** (Andy, Dec 5: mines only produce with workers; the old minimum of 1 is gone). Skills are
    as they were (a "counts as 2" craftsman alone gives 2).
    In the normal game it comes at its owner's tribute, on top of the tribute (default); in simultaneous orders at the
@@ -298,6 +480,8 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
     - a stone wall can also be built over a wooden one, at the full stone-wall price (`wallUpgrade`). Homes start with
       a wooden wall.
     - with Resources off there is one wall, as before (+1, 25 talents).
+    - **Prices replaced on Dec 6, 2026** (`wallTypes`, see "Deeper sieges"): palisade (the wooden wall) base 20, stone
+      wall base 40, and with Sieges on the rampart, base 30; twice the base with none of the recipe, half with all of it.
 22. **Cities** (`cityBoth`): a city goes below its base price only with at least 1 wood and 1 stone spent.
 23. **Inflation** (`resPrice`): multiplies the base as now; the discount per resource is multiplied too (default), so
     the same 4 wood still reach a galley's floor.

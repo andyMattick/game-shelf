@@ -17,6 +17,7 @@
     { name: 'Blue', hex: '#2f63b8' }, { name: 'Green', hex: '#2f8a4c' }, { name: 'Bronze', hex: '#8a5a2b' }
   ];
   const BASE = { i: 10, c: 25, k: 40, galley: 25, city: 30, fort: 25, gen: 60 };
+  const WALL_BASE = { fort: 20, fortR: 30, fortS: 40 }; // wallTypes, with Resources on (default, flagged): palisade, rampart, stone wall
   const NAME = { i: 'infantry', c: 'cavalry', k: 'catapult', galley: 'galley', city: 'city', fort: 'fortification', gen: 'general' };
   const HIT = { i: 4, c: 5, k: 6, g: 3 };      // the roll needed to hit each kind of target, before advantage
   const WORTH = { i: 1, c: 2.4, k: 4, g: 1 };
@@ -36,7 +37,7 @@
     navigator: { name: 'Agrippa', title: 'the Navigator', blurb: 'Launches galleys early, takes the islands and strikes from the sea.', ratio: 1.3, guard: 1, buy: { i: 5, c: 1, k: 1 }, city: 0.8, fort: 0.6, galley: 3, peace: 0.3, accept: 0.6, neutral: 1.4, home: 1, caesar: 1, sea: 3 },
     just: { name: 'Cato', title: 'the Just', blurb: 'Offers peace, keeps every oath, and hunts down oathbreakers.', ratio: 1.35, guard: 1.1, buy: { i: 5, c: 1, k: 2 }, city: 1, fort: 1, galley: 1, peace: 1, accept: 1, neutral: 1.1, home: 1, caesar: 1, sea: 1, avenger: true },
     serpent: { name: 'Brutus', title: 'the Serpent', blurb: 'Signs every treaty, then breaks it at the worst moment for you.', ratio: 1.25, guard: 0.9, buy: { i: 5, c: 2, k: 1 }, city: 0.8, fort: 0.6, galley: 1, peace: 1, accept: 1, neutral: 1, home: 1.3, caesar: 1.5, sea: 1, traitor: true },
-    wall: { name: 'Fabius', title: 'the Wall', blurb: 'Walls, catapults and a huge home guard. Slow to move, deadly up close.', ratio: 1.65, guard: 2.2, buy: { i: 4, c: 0, k: 3 }, city: 1, fort: 2.5, galley: 0.5, peace: 0.5, accept: 0.85, neutral: 0.9, home: 1, caesar: 1, sea: 0.7 },
+    wall: { name: 'Fabius', title: 'the Wall', blurb: 'Walls, catapults and a huge home guard. Slow to move, deadly up close.', ratio: 1.65, guard: 2.2, buy: { i: 4, c: 0, k: 3 }, city: 1, fort: 2.5, galley: 0.5, peace: 0.5, accept: 0.85, neutral: 0.9, home: 1, caesar: 1, sea: 0.7, siege: 1 }, // siege (Dec 6, 2026, Andy: "make Wall stronger... both ways"): bot choices only
     vulture: { name: 'Sulla', title: 'the Vulture', blurb: 'Preys on the weakest Caesar and hunts lone generals.', ratio: 1.2, guard: 0.9, buy: { i: 5, c: 2, k: 1 }, city: 0.6, fort: 0.5, galley: 1, peace: 0.2, accept: 0.4, neutral: 0.8, home: 1.2, caesar: 2.5, sea: 1, prey: true },
     horselord: { name: 'Vercingetorix', title: 'the Horselord', blurb: 'Fast cavalry raids deep into empty land.', ratio: 1.4, guard: 0.8, buy: { i: 2, c: 5, k: 0 }, city: 0.6, fort: 0.4, galley: 0.5, peace: 0.3, accept: 0.5, neutral: 1.7, home: 1, caesar: 1.2, sea: 0.8, raider: true }
   };
@@ -45,7 +46,10 @@
   for (const k in LATE) { PERSONAS[k].push = LATE[k][0]; PERSONAS[k].build = LATE[k][1]; }
   const PERSONA_KEYS = Object.keys(PERSONAS);
   const BALANCED = { ratio: 1.3, guard: 1, buy: { i: 5, c: 2, k: 1 }, city: 1, fort: 1, galley: 1, peace: 0.4, accept: 0.6, neutral: 1, home: 1, caesar: 1, sea: 1, push: 0.2, build: 1 };
-  const persona = (st, pid) => PERSONAS[st.players[pid].persona] || BALANCED;
+  // the Wall with Sieges on (Dec 6, 2026, Andy: "make Wall stronger... both ways"): his walls hold the line, so he keeps a
+  // smaller home guard and marches on walled cities with his catapults sooner (bot choices only, never dice or rules)
+  const WALL_SIEGE = Object.assign({}, PERSONAS.wall, { ratio: 1.35, guard: 1.7, buy: { i: 6, c: 1, k: 1 } });
+  const persona = (st, pid) => { const p = PERSONAS[st.players[pid].persona] || BALANCED; return p.siege && st.opts && st.opts.sieges ? WALL_SIEGE : p; };
   // steady per-turn "random" numbers for bots, so a bot's choice never touches the game's dice
   const whim = (st, pid, k) => { let h = (st.round * 7919 + pid * 104729 + (k || 0) * 1299709 + st.gid) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -199,7 +203,7 @@
   const caesarOf = (st, pid) => st.leaders.find(l => l.kind === 'caesar' && l.alive && l.pid === pid) || null;
   function income(st, pid) { let s = 0; for (let p = 0; p < P.length; p++) if (st.own[p] === pid) s += P[p].value + (st.city[p] ? 5 : 0); return s; }
   // with resources on, galleys, catapults and cities cost x2 without wood or stone (resPrice); workers and mines are priced too
-  const price = (st, item) => (st.opts.resources && !BASE[item] ? RBASE[item] : BASE[item]) * (st.opts.noInflation ? 1 : st.inflation) * (st.opts.resources && RES_ITEMS[item] ? 2 : 1);
+  const price = (st, item) => (st.opts.resources && WALL_BASE[item] ? WALL_BASE[item] : st.opts.resources && !BASE[item] ? RBASE[item] : BASE[item]) * (st.opts.noInflation ? 1 : st.inflation) * (st.opts.resources && RES_ITEMS[item] ? 2 : 1);
   const priceOf = price;
   const enemyHere = (st, p, pid) => presentPids(st, p).some(q => q !== pid);
   const isRoad = (st, a, b, pid) => st.roads.some(r => r.pid === pid && ((r.a === a && r.b === b) || (r.a === b && r.b === a)));
@@ -302,11 +306,15 @@
     const waiting = !!(a && pid !== st.turn && st.players[pid] && !st.players[pid].out);
     const early = waiting && a.t === 'muster';
     const envoyOut = waiting && a.t === 'propose';
-    const promoOut = waiting && a.t === 'promote'; // promoOffer: the defender who won a battle may promote while he waits
+    const promoOut = waiting && a.t === 'promote'; // vetChoice: a Caesar who won while he waits answers his offer
     if (pid !== st.turn && !early && !envoyOut && !promoOut) return 'It is not your turn.';
     if (!a || !a.t) return 'No action.';
-    // promote (Andy, Dec 5, 2026): only after a battle you won, in that province, until the end of the turn in progress
-    if (a.t === 'promote') return (st.promo || []).some(x => x.pid === pid && x.at === a.at) ? canPromote(st, pid, a.at) : 'Promotions come from battles you win: there is none to make there now.';
+    // promote: since Dec 6, 2026 a soldier is promoted for free when his army has won 5 battles (vetPromote); nothing to buy
+    if (a.t === 'promote') { // vetChoice: { at: a province of a win this turn } promotes there; { at: null } declines
+      if (!(st.promo || []).some(x => x.exp && x.pid === pid)) return PROMO_GONE;
+      if (a.at == null) return null;
+      return canPromote(st, pid, a.at);
+    }
     if (a.t === 'propose') {
       if (envoyOut) {
         if (a.to === st.turn) return `Envoys reach ${st.players[st.turn].name} after their turn.`;
@@ -367,13 +375,13 @@
     }
     if (a.t === 'sail') { if (step !== 'move') return 'Moving is over for this turn.'; const g = st.galleys[a.galley]; if (!g || g.pid !== pid) return 'Pick one of your galleys.'; return sailReach(st, a.galley).has(a.to) ? null : 'That galley can\'t get there.'; }
     if (a.t === 'endMove') return step === 'move' ? null : 'Not now.';
-    if (a.t === 'fight') return step === 'battle' && st.battle ? null : 'No battle to fight.';
+    if (a.t === 'fight') { if (step !== 'battle' || !st.battle) return 'No battle to fight.'; if (a.all && st.battle.siege && wallsUp(st, st.battle.at) && !siegeCats(st, st.battle)) return 'No catapults: you can\'t storm while a wall stands. Fight an exchange, dig in to starve the city, or retreat.'; return null; } // starveOnly
     if (a.t === 'dig') { if (step !== 'battle' || !st.battle || !st.battle.siege) return 'There is no siege to dig in at.'; return st.battle.fired ? null : 'Fight at least one exchange first.'; } // digInTurn
     if (a.t === 'retreat') { if (step !== 'battle' || !st.battle || st.battle.sea) return 'You can\'t retreat now.'; if (!st.battle.fired) return 'Fight at least one round first.'; return retreatTo(st).includes(a.to) ? null : 'You can only fall back to a province you hold next door.'; }
     if (a.t === 'buy') {
       if (step !== 'buy') return 'You buy after collecting tribute.';
       if (!ownsHome(st, pid)) return 'You must hold your home province to buy.';
-      const item = a.item, RO = resOn(st); if (!BASE[item] && !(RO && (item === 'worker' || item === 'mine' || item === 'fortS'))) return 'Unknown item.';
+      const item = a.item, RO = resOn(st); if (!BASE[item] && !(RO && (item === 'worker' || item === 'mine' || item === 'fortS' || (item === 'fortR' && deepOn(st))))) return 'Unknown item.'; // wallTypes: the rampart only with Sieges on (flagged)
       const n = a.n == null ? 1 : a.n; // troops can be bought several at a time (Andy, Dec 2026)
       if (!(Number.isInteger(n) && n >= 1 && n <= 50)) return 'Buy from 1 to 50 at a time.';
       if (n > 1 && !(item === 'i' || item === 'c' || item === 'k' || (RO && item === 'worker'))) return 'Only troops are bought several at a time.';
@@ -386,6 +394,7 @@
       }
       if (item === 'galley') { const home = st.players[pid].home; if (!P[home].seas.includes(a.at)) return 'Galleys are launched into a sea next to your home.'; if (galleysAt(st, a.at).some(g => g.pid !== pid)) return 'Enemy galleys hold that sea.'; return null; }
       if (item === 'city') return st.own[a.at] === pid && !st.city[a.at] ? null : 'Build a city in a province you hold that has none.';
+      if ((item === 'fort' || item === 'fortS' || item === 'fortR') && deepOn(st)) return wallBuyCheck(st, pid, a.at); // wallMax, noRebuild: one more wall, up to 3
       if (item === 'fort') return st.own[a.at] === pid && st.city[a.at] && !st.fort[a.at] ? null : 'Fortify one of your cities.';
       if (item === 'fortS') return st.own[a.at] === pid && st.city[a.at] && (st.fort[a.at] | 0) < 2 ? null : 'Build a stone wall around one of your cities that has none.'; // stoneWall, wallUpgrade
       return null;
@@ -439,11 +448,11 @@
     if (resOn(st) && ['wmove', 'job', 'survey', 'captives', 'craft'].includes(a.t)) { resApply(st, pid, a); return st; }
     if (a.t === 'move') {
       const L = st.leaders[a.leader], u = a.i == null && a.c == null && a.k == null ? Object.assign(Z(), L.u) : { i: a.i | 0, c: a.c | 0, k: a.k | 0 }, r = reach(st, L.id, u).get(a.to), from = L.loc;
-      if (st.sieges && st.sieges.length) { // breakout, leaveSiege: one roll at the troops marching out; siegeRelief: one at the owner's column marching in
+      if (st.sieges && st.sieges.length) { // breakout, leaveSiege: one roll at the troops marching out
         const n0 = count(u), left = siegeMarchOut(st, pid, from, u); u.i = left.i; u.c = left.c; u.k = left.k;
         if (n0 && !count(u)) { L.moved = true; L.u = Z(); siegeTidy(st); return st; } // the whole column fell: the leader stays
-        const sg = siegeAt(st, a.to);
-        if (sg && st.own[a.to] === pid) { const bes = sg.by.find(q => count(units(st, a.to, q))); if (bes != null) { const l2 = siegeShot(st, 'siegeRelief', a.to, bes, units(st, a.to, bes), pid, u, 0); takeUnits(st, from, pid, { i: u.i - l2.i, c: u.c - l2.c, k: u.k - l2.k }); u.i = l2.i; u.c = l2.c; u.k = l2.k; } }
+        // sealedCity, reliefAttack: the owner's column doesn't enter his besieged city; it attacks the besiegers in his battles
+        if (siegeAt(st, a.to) && st.own[a.to] === pid && count(u)) log(st, `🛡️ A relief column reaches ${P[a.to].name}: the city is sealed, so it must attack the besiegers, who fire first.`, pid, true);
       }
       takeUnits(st, from, pid, u); addUnits(st, a.to, pid, u, true);
       L.loc = a.to; L.moved = true; L.u = Object.assign(Z(), u);
@@ -482,7 +491,7 @@
       log(st, `${me.name} paves a road from ${P[a.a].name} to ${P[a.b].name}.`, pid);
       return st;
     }
-    if (a.t === 'promote') { promote(st, pid, a.at); return st; }
+    if (a.t === 'promote') { const o = st.promo.find(x => x.exp && x.pid === pid); st.promo = st.promo.filter(x => x !== o); promoAnswer(st, pid, a.at == null ? null : a.at, o.wins); return st; }
     if (a.t === 'endTurn') { endTurn(st); return st; }
     return st;
   }
@@ -572,6 +581,135 @@
     fx(st, 'dig', { rule: 'digIn', at: b.at, by: [b.att], owner: b.def });
     log(st, `⛏️ Dug in: ${st.players[b.att].name} besieges ${P[b.at].name} and its defenders are trapped.`, b.att, true);
     nextBattle(st);
+  }
+
+  // sealedCity, reliefAttack (Dec 6, 2026): the owner's troops that marched into his besieged province this turn are the
+  // relief column (the tired part of his stack there); the garrison inside is sealed and doesn't fight with it
+  function reliefOf(st, p, pid) { const a = A(st, p, pid); return a ? { i: a.ti | 0, c: a.tc | 0, k: a.tk | 0 } : Z(); }
+  function takeRelief(st, p, pid, u) { const a = A(st, p, pid); if (!a) return; a.ti -= u.i; a.tc -= u.c; a.tk -= u.k; takeUnits(st, p, pid, u); }
+  const reliefLeaders = (st, p, pid) => leadersAt(st, p, pid).filter(l => l.moved);
+
+  // ---------- deeper sieges (Andy, Dec 6, 2026: "Attackers must break the walls with catapults first"; part of the
+  // Sieges option, both modes; DESIGN.md "Deeper sieges"). Nothing here runs with Sieges off. ----------
+  /* wallLayers: a city has up to 3 walls (wallMax), of three kinds in any mix (wallTypes: palisade, rampart, stone wall;
+   * one plain kind with Resources off), innermost first. st.walls[p] keeps them with the hits each has taken; st.fort[p]
+   * still says whether any wall stands (1) and whether one is stone (2), so the map, the points and "troops inside walls
+   * need no leader" read it as before. wallHits: one hit breaks a wall (WALL_HP 1). catapultsFirst (batter): while a
+   * wall stands only the attackers' catapults act, all of them rolling one die an exchange at the outermost wall
+   * (catapultDie, catapultCrew: batterNeed); infantry and cavalry can't touch the defenders. defendersShoot: the defenders fire at the attackers every exchange, walls or not.
+   * stormAfterWalls: with every wall down the siege is fought as before. starveOnly: without catapults the besieger
+   * can't storm while a wall stands (a storm also stops when the last catapult falls); he fights his exchange, digs in
+   * (starves the city) or leaves. noRepair: a damaged wall stays damaged; a broken one is gone and can only be bought
+   * again. noRebuild: never in a city under siege. wallNoBonus: with Sieges on walls give no +1/+2 in the dice. */
+  const DEC6_RULES = ['wallLayers', 'wallMax', 'wallHits', 'catapultsFirst', 'catapultDie', 'catapultCrew', 'defendersShoot', 'stormAfterWalls', 'starveOnly', 'noRepair', 'noRebuild', 'wallNoBonus', 'yieldEveryOther', 'sealedCity', 'reliefAttack', 'wallTypes', 'vetWin', 'vetOffer', 'vetRestart', 'vetNoOffer', 'vetChoice', 'vetSecret', 'vetBot'];
+  // wallHits: one hit breaks a wall (Andy, Dec 6, 2026); catapultDie: one die an exchange, a stone wall hit on a 6, a
+  // wooden wall on a 5 or 6 (Andy); catapultCrew (default, flagged): -1 for each catapult beyond the first, -1 with a
+  // sapper or an engineer, never below 2
+  // wallTypes (Andy, Dec 6, 2026): a palisade (wood, 'fort') is hit on 4+, a rampart (wood and stone, 'fortR'; the name is
+  // ours) on 5+, a stone wall ('fortS') on 6; with Resources off the one kind of wall ('fort', m 'wall') on 5+ (flagged)
+  const WALL_HP = { wood: 1, ramp: 1, stone: 1, wall: 1 }, WALL_MAX = 3, BATTER = { wood: 4, ramp: 5, stone: 6, wall: 5 }, BATTER_MIN = 2;
+  const WALL_ITEM_M = { fort: 'wood', fortR: 'ramp', fortS: 'stone' }, WALL_NAME = { wood: 'palisade', ramp: 'rampart', stone: 'stone wall', wall: 'wall' };
+  const wallM = (st, item) => (item === 'fort' && !resOn(st) ? 'wall' : WALL_ITEM_M[item]);
+  const batterNeed = (m, cats, bonus) => Math.max(BATTER_MIN, (BATTER[m] || BATTER.wall) - Math.max(0, (cats | 0) - 1) - (bonus > 0 ? 1 : 0));
+  const deepOn = st => !!(st && st.opts && st.opts.sieges);
+  function wallLayers(st, p) { if (!st.fort[p]) return []; const w = st.walls && st.walls[p]; return w && w.length ? w : [{ m: st.fort[p] > 1 ? 'stone' : resOn(st) ? 'wood' : 'wall', d: 0 }]; }
+  function setWalls(st, p, ls) { st.walls = st.walls || {}; if (ls.length) st.walls[p] = ls; else delete st.walls[p]; st.fort[p] = !ls.length ? 0 : ls.some(l => l.m === 'stone') ? 2 : 1; }
+  const wallsUp = (st, p) => deepOn(st) && !!st.city[p] && !!st.fort[p];
+  const wallLeft = l => Math.max(0, WALL_HP[l.m] - (l.d | 0));
+  const wallText = ls => ls.length ? ls.map(l => WALL_NAME[l.m] || 'wall').join(', ') : 'no walls';
+  // noRebuild, wallMax: may pid build one more wall around city p? (null: yes)
+  function wallBuyCheck(st, pid, p) {
+    if (!P[p] || st.own[p] !== pid || !st.city[p]) return 'Wall one of your cities.';
+    if (wallLayers(st, p).length >= WALL_MAX) return `${P[p].name} has ${WALL_MAX} walls already: that is the most.`;
+    if (besieged(st, p)) return `${P[p].name} is under siege: no building walls until it is lifted.`;
+    return null;
+  }
+  // catapultsFirst, catapultDie, catapultCrew, wallHits: the besiegers' catapults together roll one die an exchange at the
+  // outermost wall (a stone wall 6+, a wooden wall 5+, one less a catapult beyond the first and one less with a sapper
+  // or an engineer, never below 2); a hit breaks that wall. Seeded dice only.
+  function batter(st, p, by, cats, bonus) {
+    const ls = wallLayers(st, p).map(l => ({ m: l.m, d: l.d | 0 })); if (!ls.length || !cats) return [];
+    const top = ls[ls.length - 1], need = batterNeed(top.m, cats, bonus), roll = d6(st), hit = roll >= need, shots = [{ roll, need, hit, cats, bonus: bonus > 0 || undefined }]; let broke = 0;
+    if (hit) { top.d++; if (top.d >= WALL_HP[top.m]) { ls.pop(); broke++; } }
+    setWalls(st, p, ls);
+    fx(st, 'batter', { at: p, by, owner: st.own[p], shots: shots.map(defined), walls: ls.map(l => ({ m: l.m, d: l.d })), broke, cats, need, wall: top.m });
+    log(st, `🪨 ${st.players[by].name}'s ${cats > 1 ? cats + ' catapults roll' : 'catapult rolls'} one die at the ${WALL_NAME[top.m] || 'wall'} of ${P[p].name} (${need}+ to hit): ${roll}, ${hit ? 'the wall falls!' : 'a miss'}${hit ? (ls.length ? ` Walls left: ${wallText(ls)}.` : ' The walls are down: now the defenders can be stormed!') : ''}`, by, !!broke);
+    return shots;
+  }
+  // the attacker's catapults that shoot in this exchange (siegeSupport: troops that just arrived at a dug-in siege don't)
+  function siegeCats(st, b) { const f = fresh(st, b.at, b.att); return b.old && count(f) ? f.k : units(st, b.at, b.att).k; }
+  const simCats = (st, p, q, old) => (old ? stayedAt(st, p, q) : units(st, p, q)).k;
+
+  // ---------- promotion by experience (Andy, Dec 6, 2026, corrected the same day: "Not an army: when I win my 5th battle
+  // (with any armies), I get to promote one of the soldiers who won that turn"; all modes; DESIGN.md) ----------
+  /* vetWin: each Caesar counts his won land battles (st.players[pid].vw), with any army. vetOffer: at 5 he may promote one
+   * infantry from any army of his that won a battle this turn (st.won[pid]: normal turns, the turn in progress;
+   * simultaneous orders, this round's battles) to a named general there, free, or decline. vetRestart: either way the
+   * count goes back to 0. vetNoOffer (default, flagged): with GEN_CAP generals, or no infantry in those armies, no offer
+   * and the count restarts. vetChoice (normal turns): a person's offer stands until the turn in progress ends, then
+   * promotes at the last win. vetSecret (simultaneous): a secret choice right after the battles; the timer promotes at the
+   * last win. vetBot: bots decide at once, by personality, from public information. */
+  const VET_WINS = 5;
+  const vetCount = (st, pid) => (st.players[pid] ? st.players[pid].vw | 0 : 0);
+  const wonThis = (st, pid) => ((st.won || {})[pid] || []);
+  // why no soldier of pid's can be promoted in p (null: one can): a craftsman fighting as infantry is not a soldier
+  function promoAt(st, pid, p) {
+    const enl = st.res ? st.res.hands.filter(h => h.enl && h.alive && h.pid === pid && h.loc === p).length : 0;
+    return units(st, p, pid).i - enl < 1 ? `no infantry in ${P[p].name}` : null;
+  }
+  // the provinces pid may promote in now: his armies that won this turn and still have infantry, the last win last
+  const promoOptions = (st, pid) => wonThis(st, pid).filter(p => !promoAt(st, pid, p));
+  // why pid gets no offer now (null: he does)
+  function vetBlock(st, pid) {
+    if (genCount(st, pid) >= GEN_CAP) return `already ${GEN_CAP} generals`;
+    if (!promoOptions(st, pid).length) return 'no infantry in an army that won this turn';
+    return null;
+  }
+  function victory(st, pid, p) {
+    const pl = st.players[pid]; if (!pl || !count(units(st, p, pid))) return;
+    st.won = st.won || {}; st.won[pid] = wonThis(st, pid).filter(x => x !== p).concat([p]);
+    pl.vw = (pl.vw | 0) + 1;
+    fx(st, 'victory', { pid, at: p, n: pl.vw });
+    if (pl.vw < VET_WINS) { log(st, `⭐ ${pl.name}: ${pl.vw} of ${VET_WINS} victories.`, pid); return; }
+    if (st.opts.simul) { pl.vwDue = true; return; } // vetSecret: offered right after the round's battles
+    vetOffer(st, pid);
+  }
+  // vetOffer, vetRestart, vetNoOffer, vetBot: returns true when a person must now choose
+  function vetOffer(st, pid) {
+    const pl = st.players[pid], wins = pl.vw | 0; pl.vw = 0; delete pl.vwDue;
+    if (st.phase !== 'play' || pl.out) return false;
+    const why = vetBlock(st, pid);
+    if (why) { fx(st, 'promoOffer', { pid, wins, skip: why }); log(st, `⭐ ${pl.name} has won ${wins} battles, but no soldier can be promoted (${why}): the count starts again.`, pid, true); return false; }
+    fx(st, 'promoOffer', defined({ pid, wins, opts: promoOptions(st, pid), bot: pl.bot || undefined }));
+    if (pl.bot) { promoAnswer(st, pid, botPromotes(st, pid), wins); return false; }
+    log(st, `⭐ ${pl.name} has won ${wins} battles: he may promote a soldier who won this turn to general, or decline.`, pid, true);
+    if (!st.opts.simul) st.promo = (st.promo || []).filter(x => x.pid !== pid).concat([{ pid, wins, exp: true }]);
+    return true;
+  }
+  // a promotion made (at: the province) or declined (at null); checked again when it is made
+  function promoAnswer(st, pid, at, wins) {
+    const pl = st.players[pid];
+    if (at == null) { fx(st, 'promoDecline', { pid, wins }); log(st, `⭐ ${pl.name} declines the promotion; the count starts again.`, pid); return; }
+    const why = genCount(st, pid) >= GEN_CAP ? `already ${GEN_CAP} generals` : promoAt(st, pid, at);
+    if (why) { fx(st, 'promoDecline', { pid, wins, why }); log(st, `⭐ ${pl.name}'s promotion lapses: ${why}.`, pid); return; }
+    takeUnits(st, at, pid, { i: 1, c: 0, k: 0 });
+    const L = { id: st.leaders.length, pid, color: pl.color, kind: 'general', loc: at, moved: true, alive: true, u: Z(), hired: true, promoted: true };
+    st.leaders.push(L);
+    fx(st, 'promote', { pid, at, leader: L.id, wins, free: true });
+    log(st, `⭐ Veterans! After ${wins} victories, ${pl.name} raises one of his soldiers in ${P[at].name} to General ${genName(st, L)}.`, pid, true);
+  }
+  // vetBot: usually yes, in the winning army with the most infantry; sometimes no when every one is thin (2 infantry or
+  // fewer: the cautious more often), or with 6 generals already. Public information and a hash, never the dice.
+  function botPromotes(st, pid) {
+    const per = persona(st, pid), opts = promoOptions(st, pid); if (!opts.length) return null;
+    const best = opts.slice().sort((a, b) => units(st, b, pid).i - units(st, a, pid).i || b - a)[0];
+    let no = 0.06; if (units(st, best, pid).i <= 2) no += per.guard > 1.5 ? 0.45 : 0.3; if (genCount(st, pid) >= 6) no += 0.15;
+    return whim(st, pid, 700 + st.leaders.length) < no ? null : best;
+  }
+  // normal turns: offers nobody answered promote at the last win when the turn ends (vetChoice, default)
+  function promoTurnEnd(st) {
+    for (const o of st.promo || []) { if (!o.exp || st.players[o.pid].out) continue; const op = promoOptions(st, o.pid); log(st, `⏳ ${st.players[o.pid].name} didn't choose: the promotion goes to the army of the last win.`, o.pid); promoAnswer(st, o.pid, op.length ? op[op.length - 1] : null, o.wins); }
+    delete st.promo; st.won = {};
   }
 
   // ---------- open offers to the table (Andy, Dec 5, 2026: "players can always shoot a negotiation out to the table";
@@ -721,7 +859,8 @@
     for (let z = 0; z < SEA.length; z++) { const g = galleysAt(st, z); if (g.some(x => x.pid === pid) && g.some(x => x.pid !== pid)) list.push({ sea: true, at: z }); }
     for (let p = 0; p < P.length; p++) {
       const mine = units(st, p, pid); if (!count(mine)) continue;
-      if (st.sieges && st.own[p] === pid && siegeAt(st, p)) continue; // siegeTurn: no exchange on the defender's turn
+      // siegeTurn: no exchange on the defender's turn; reliefAttack: unless a relief column of his marched in
+      if (st.sieges && st.own[p] === pid && siegeAt(st, p)) { if (count(reliefOf(st, p, pid))) list.push({ sea: false, at: p, relief: true }); continue; }
       if (presentPids(st, p).some(q => q !== pid && count(units(st, p, q)))) list.push({ sea: false, at: p });
     }
     st.battles = list; st.step = 'battle';
@@ -733,6 +872,14 @@
     while (st.battles.length) {
       const b = st.battles.shift(), pid = st.turn;
       if (b.sea) { const foe = galleysAt(st, b.at).find(x => x.pid !== pid); if (!foe || !galleysAt(st, b.at, pid).length) continue; st.battle = { sea: true, at: b.at, att: pid, def: foe.pid, rounds: 0, fired: false }; }
+      else if (b.relief) { // reliefAttack: the owner's column against the besiegers, who fire first
+        const sg = siegeAt(st, b.at), foe = sg && sg.by.find(q => count(units(st, b.at, q)));
+        if (foe == null || !count(reliefOf(st, b.at, pid))) continue;
+        st.battle = { sea: false, at: b.at, att: pid, def: foe, rounds: 0, fired: false, relief: true };
+        fx(st, 'battle', { sea: false, at: b.at, att: pid, def: foe, relief: true, rule: 'reliefAttack', first: [foe] });
+        log(st, `🛡️ Relief attack! ${st.players[pid].name}'s column attacks the besiegers of ${P[b.at].name}: the besiegers fire first.`, pid, true);
+        return;
+      }
       else { const foe = presentPids(st, b.at).find(q => q !== pid && count(units(st, b.at, q))); if (foe == null || !count(units(st, b.at, pid)) || !count(units(st, b.at, foe))) continue; st.battle = { sea: false, at: b.at, att: pid, def: foe, rounds: 0, fired: false }; if (resOn(st)) enlist(st, b.at, [pid, foe]); }
       // siegeTurn: a city its owner defends is attacked by siege (the defenders fire first)
       if (!b.sea && turnSieges(st) && st.city[b.at] && st.own[b.at] === st.battle.def) {
@@ -751,12 +898,12 @@
   // the regiment bonus: infantry, cavalry and catapults fighting together are +1
   const regiment = u => (u.i > 0 && u.c > 0 && u.k > 0 ? 1 : 0);
   // wallDef: what a wall is worth to its defenders: a wooden wall (st.fort 1, the only wall without Resources) +1, a stone
-  // wall (st.fort 2) +2
-  const wallDef = (st, p) => (st.fort[p] > 1 ? 2 : st.fort[p] ? 1 : 0);
+  // wall (st.fort 2) +2. wallNoBonus: with Sieges on (deeper sieges, Dec 6, 2026) walls are layers to break, not a bonus
+  const wallDef = (st, p) => (deepOn(st) ? 0 : st.fort[p] > 1 ? 2 : st.fort[p] ? 1 : 0);
   const unled = (st, p, pid) => !leadersAt(st, p, pid).length && !(st.fort[p] && st.own[p] === pid);
   function advantage(st, b) {
     if (b.sea) return { att: 0, def: 0 };
-    const ua = units(st, b.at, b.att), ud = units(st, b.at, b.def);
+    const ua = b.relief ? reliefOf(st, b.at, b.att) : units(st, b.at, b.att), ud = units(st, b.at, b.def);
     const leaderless = { att: unled(st, b.at, b.att) ? 1 : 0, def: unled(st, b.at, b.def) ? 1 : 0 };
     const fa = ua.k + regiment(ua) + (oathbreaker(st, b.def) ? 1 : 0) + leaderless.def, fd = ud.k + regiment(ud) + (st.own[b.at] === b.def ? wallDef(st, b.at) : 0) + (oathbreaker(st, b.att) ? 1 : 0) + leaderless.att, d = fa - fd;
     return { att: Math.max(0, d), def: Math.max(0, -d) };
@@ -772,24 +919,27 @@
   function side(st, b, who) {
     const pid = who === 'att' ? b.att : b.def;
     if (b.sea) return { g: galleysAt(st, b.at, pid).length, i: 0, c: 0, k: 0 };
+    if (b.relief && who === 'att') return Object.assign({ g: 0 }, reliefOf(st, b.at, pid)); // reliefAttack: only the column fights
     return Object.assign({ g: 0 }, units(st, b.at, pid));
   }
   function remove(st, b, who, kind) {
     const pid = who === 'att' ? b.att : b.def;
     if (kind === 'g') { const g = galleysAt(st, b.at, pid)[0]; g.alive = false; return; }
+    if (b.relief && who === 'att') return takeRelief(st, b.at, pid, unit1(kind));
     takeUnits(st, b.at, pid, { i: kind === 'i' ? 1 : 0, c: kind === 'c' ? 1 : 0, k: kind === 'k' ? 1 : 0 });
   }
   const total = s => s.g + s.i + s.c + s.k;
   function fightRounds(st, n) {
     const b = st.battle;
     for (let r = 0; r < n; r++) {
-      const shots = [];
+      const shots = []; let cats = null;
       // siegeTurn: in a siege the defenders fire first, then the attackers who are left
-      for (const who of b.siege ? ['def', 'att'] : ['att', 'def']) {
+      for (const who of b.siege || b.relief ? ['def', 'att'] : ['att', 'def']) { // reliefAttack: the besiegers (def) fire first
         const foe = who === 'att' ? 'def' : 'att';
         let mine = side(st, b, who); if (!total(mine)) break;
         // siegeSupport: troops that marched in to help a dug-in siege don't shoot the turn they arrive
         if (b.siege && b.old && who === 'att') { const f = fresh(st, b.at, b.att); if (count(f)) mine = Object.assign({ g: 0 }, f); }
+        if (b.siege && who === 'att' && wallsUp(st, b.at)) { cats = mine.k; break; } // catapultsFirst: only the catapults act, at the walls
         const dice = st.opts.bigBattles ? total(mine) : 1;
         for (let d = 0; d < dice; d++) {
           const pool = side(st, b, foe); if (!total(pool)) break;
@@ -800,9 +950,12 @@
         }
       }
       b.rounds++; b.fired = true;
-      fx(st, 'round', defined({ sea: b.sea, at: b.at, att: b.att, def: b.def, shots, left: { att: side(st, b, 'att'), def: side(st, b, 'def') }, siege: b.siege || undefined }));
+      fx(st, 'round', defined({ sea: b.sea, at: b.at, att: b.att, def: b.def, shots, left: { att: side(st, b, 'att'), def: side(st, b, 'def') }, siege: b.siege || undefined, walls: cats != null || undefined }));
+      if (cats) batter(st, b.at, b.att, cats, resOn(st) ? siegeBonus(st, b.at, b.att) : 0);
+      else if (cats === 0) log(st, `🏰 The walls of ${P[b.at].name} hold: ${st.players[b.att].name} has no catapults to break them.`, b.att);
       const ta = total(side(st, b, 'att')), td = total(side(st, b, 'def'));
       if (!ta || !td) return endBattle(st, ta ? 'att' : 'def');
+      if (b.siege && wallsUp(st, b.at) && !siegeCats(st, b)) return; // starveOnly: a storm stops when no catapult is left to break the walls
     }
   }
   function endBattle(st, winner) {
@@ -811,18 +964,24 @@
     log(st, `${st.players[W].name} wins the battle ${b.sea ? 'in ' + SEA[b.at].name : 'for ' + P[b.at].name}!`, W, true);
     fx(st, 'won', { sea: b.sea, at: b.at, winner: W, loser: Lz });
     if (!b.sea) {
-      const caught = leadersAt(st, b.at, Lz);
+      const caught = b.relief && winner === 'def' ? reliefLeaders(st, b.at, b.att) : leadersAt(st, b.at, Lz); // reliefAttack: only the column's leaders
       for (const l of caught) capture(st, l, W);
       if (st.phase !== 'play') return;
       if (winner === 'att') conquer(st, b.at, W);
-      promoOffer(st, W, b.at); // promote: the winner may make a soldier a general
+      victory(st, W, b.at); // vetWin: the winner's army there counts one more victory (5: a soldier becomes a general)
     }
     siegeTidy(st);
     nextBattle(st);
   }
   function retreatTo(st) { const b = st.battle; if (!b || b.sea) return []; return P[b.at].adj.filter(q => st.own[q] === b.att && !enemyHere(st, q, b.att)); }
   function retreat(st, to) {
-    const b = st.battle, pid = b.att; let u = units(st, b.at, pid);
+    const b = st.battle, pid = b.att; let u = b.relief ? reliefOf(st, b.at, pid) : units(st, b.at, pid);
+    if (b.relief) { // reliefAttack: the column falls back; the garrison stays sealed in
+      const ls = reliefLeaders(st, b.at, pid); takeRelief(st, b.at, pid, u); addUnits(st, to, pid, u, true); ls.forEach(l => { l.loc = to; l.moved = true; });
+      fx(st, 'retreat', { pid, from: b.at, to, u, leaders: ls.map(l => l.id), relief: true });
+      log(st, `${st.players[pid].name}'s relief column falls back from ${P[b.at].name} to ${P[to].name}.`, pid);
+      siegeTidy(st); nextBattle(st); return;
+    }
     if (b.siege) { const left = siegeShot(st, 'leaveSiege', b.at, b.def, units(st, b.at, b.def), pid, u, wallDef(st, b.at)); takeUnits(st, b.at, pid, { i: u.i - left.i, c: u.c - left.c, k: u.k - left.k }); u = left; } // leaveSiege
     takeUnits(st, b.at, pid, u); addUnits(st, to, pid, u, true);
     const ls = leadersAt(st, b.at, pid); ls.forEach(l => { l.loc = to; l.moved = true; });
@@ -983,6 +1142,7 @@
     }
     else if (item === 'galley') { st.galleys.push({ id: st.galleys.length, pid, color: me.color, sea: at, moved: true, alive: true }); fx(st, 'buy', RU ? { pid, item, at, sea: true, cost, wood: RU.wood, stone: RU.stone } : { pid, item, at, sea: true }); }
     else if (item === 'city') { st.city[at] = 1; fx(st, 'buy', RU ? { pid, item, at, cost, wood: RU.wood, stone: RU.stone } : { pid, item, at }); }
+    else if ((item === 'fort' || item === 'fortS' || item === 'fortR') && deepOn(st)) { const ls = wallLayers(st, at).map(l => ({ m: l.m, d: l.d | 0 })).concat([{ m: wallM(st, item), d: 0 }]); setWalls(st, at, ls); fx(st, 'buy', defined({ pid, item, at, cost: RU ? cost : undefined, wood: RU ? RU.wood : undefined, stone: RU ? RU.stone : undefined, layers: ls.length })); } // wallLayers: one more wall, outside the others
     else if (item === 'fort') { st.fort[at] = 1; fx(st, 'buy', RU ? { pid, item, at, cost, wood: RU.wood, stone: RU.stone } : { pid, item, at }); }
     else if (item === 'fortS') { const over = !!st.fort[at]; st.fort[at] = 2; fx(st, 'buy', defined({ pid, item, at, cost, wood: RU.wood, stone: RU.stone, over: over || undefined })); } // stoneWall (wallUpgrade: over a wooden one)
     let joined = 0;
@@ -991,14 +1151,14 @@
     }
     me.income = income(st, pid);
     if (joined) log(st, `${joined === n ? (n > 1 ? 'They join ' : 'It joins ') : joined + ' of them join '}${st.leaders[to].kind === 'caesar' ? 'Caesar' : 'General ' + genName(st, st.leaders[to])}'s legion.`, pid);
-    log(st, `${me.name} buys ${n > 1 ? n + ' ' + (item === 'i' ? 'infantry' : item === 'k' ? 'catapults' : 'cavalry') : item === 'i' ? 'infantry' : item === 'k' ? 'a catapult' : item === 'fortS' ? 'a stone wall' : RU && item === 'fort' ? 'a wooden wall' : 'a ' + NAME[item]} for ${cost} talents${item === 'city' || item === 'fort' || item === 'fortS' ? ' in ' + P[at].name : ''}${RU && (RU.wood || RU.stone) ? ` and ${[RU.wood && RU.wood + ' wood', RU.stone && RU.stone + ' stone'].filter(Boolean).join(' and ')}` : ''}.`, pid);
+    log(st, `${me.name} buys ${n > 1 ? n + ' ' + (item === 'i' ? 'infantry' : item === 'k' ? 'catapults' : 'cavalry') : item === 'i' ? 'infantry' : item === 'k' ? 'a catapult' : item === 'fortS' ? 'a stone wall' : item === 'fortR' ? 'a rampart' : RU && item === 'fort' ? 'a palisade' : 'a ' + NAME[item]} for ${cost} talents${item === 'city' || item === 'fort' || item === 'fortS' || item === 'fortR' ? ' in ' + P[at].name : ''}${RU && (RU.wood || RU.stone) ? ` and ${[RU.wood && RU.wood + ' wood', RU.stone && RU.stone + ' stone'].filter(Boolean).join(' and ')}` : ''}${(item === 'fort' || item === 'fortS' || item === 'fortR') && deepOn(st) ? ` (wall ${wallLayers(st, at).length} of ${WALL_MAX})` : ''}.`, pid);
   }
 
   function endTurn(st) {
     if (st.phase !== 'play') return;
     if (st.pendInfl > st.inflation) { st.inflation = st.pendInfl; fx(st, 'inflation', { level: st.inflation }); log(st, `📈 Inflation! Every price is now ${st.inflation === 2 ? 'doubled' : 'tripled'}.`, null, true); }
     st.pendInfl = 0;
-    if (st.promo) delete st.promo; // promoOffer: it lapses with the turn
+    promoTurnEnd(st); // vetChoice: an offer nobody answered promotes at the last win (a paid offer saved before Dec 6 lapses)
     tableTurnEnd(st);
     if (resOn(st)) resTurnEnd(st); // kill: captives not decided by the end of the turn; workers rest
     siegeTidy(st);
@@ -1063,7 +1223,7 @@
   // what taking province p is worth in points to me, and costs its owner
   const vpOf = (st, p) => P[p].value / 5 * VP.prov + (st.city[p] ? VP.city + (st.fort[p] ? VP.fort : 0) : 0) + (st.own[p] >= 0 && st.players[st.own[p]].home === p ? VP.home : 0);
   const strength = u => u.i * 1 + u.c * 1.5 + u.k * 2.2;
-  function defStrength(st, p, pid) { const u = units(st, p, pid); return strength(u) + (st.fort[p] && st.own[p] === pid ? (st.fort[p] > 1 ? 4 : 2.5) : 0); }
+  function defStrength(st, p, pid) { const u = units(st, p, pid); return strength(u) + (st.fort[p] && st.own[p] === pid ? (deepOn(st) ? wallLayers(st, p).reduce((s, l) => s + wallLeft(l) * 0.8, 0) : st.fort[p] > 1 ? 4 : 2.5) : 0); } // deeper sieges: every wall's hits left
   function threatTo(st, p, pid) { let t = 0; for (const q of [p].concat(P[p].adj)) for (const o of presentPids(st, q)) if (o !== pid && leadersAt(st, q, o).length) t = Math.max(t, strength(units(st, q, o))); return t; }
   function landDist(from, to) { if (from === to) return 0; const seen = new Map([[from, 0]]), q = [from]; while (q.length) { const a = q.shift(); for (const b of P[a].adj) if (!seen.has(b)) { seen.set(b, seen.get(a) + 1); if (b === to) return seen.get(b); q.push(b); } } return 99; }
   function botAction(st, pid) {
@@ -1075,13 +1235,13 @@
       const b = st.battle; if (!b) return { t: 'fight', all: true };
       if (b.siege) { // storm when clearly stronger, leave when clearly weaker, otherwise dig in (after the first exchange)
         if (!b.fired) return { t: 'fight' };
-        const per = persona(st, pid), mine = strength(units(st, b.at, pid)), theirs = defStrength(st, b.at, b.def), to = retreatTo(st);
-        if (mine >= theirs * (per.ratio + 0.3) + 1) return { t: 'fight', all: true };
-        if (mine < theirs * 0.6 * (per.guard > 1.5 ? 1.4 : 1) && to.length) return { t: 'retreat', to: to[0] };
+        const per = persona(st, pid), mine = strength(units(st, b.at, pid)), theirs = defStrength(st, b.at, b.def), to = retreatTo(st), blind = wallsUp(st, b.at) && !siegeCats(st, b); // starveOnly
+        if (!blind && mine >= theirs * (per.siege ? 1.15 : per.ratio + 0.3) + 1) return { t: 'fight', all: true };
+        if ((blind || mine < theirs * 0.6 * (per.guard > 1.5 ? 1.4 : 1)) && to.length) return { t: 'retreat', to: to[0] };
         return { t: 'dig' };
       }
       if (!b.sea && b.fired) {
-        const sa = strength(units(st, b.at, b.att)), sd = defStrength(st, b.at, b.def);
+        const sa = strength(b.relief ? reliefOf(st, b.at, b.att) : units(st, b.at, b.att)), sd = b.relief ? strength(units(st, b.at, b.def)) : defStrength(st, b.at, b.def); // reliefAttack: only the column fights
         const caesarHere = leadersAt(st, b.at, pid).some(l => l.kind === 'caesar');
         const to = retreatTo(st);
         if (to.length && (sa < sd * 0.55 || (caesarHere && sa < sd * 1.1))) return { t: 'retreat', to: to[0] };
@@ -1182,10 +1342,15 @@
     const near = (list, p) => list.length ? Math.min(...list.map(x => goal.D[p][x])) : 99;
     let s;
     if (foe != null) {
-      const theirs = defStrength(st, to, foe), mine = strength(u) + strength(units(st, to, pid));
+      // starveOnly: a defended walled city is no target for a legion without catapults (it could only dig in)
+      if (wallsUp(st, to) && st.own[to] === foe && count(units(st, to, foe)) && !(u.k + units(st, to, pid).k)) return -1;
+      const relief = owner === pid && !!siegeAt(st, to); // reliefAttack: only the column fights; the garrison is sealed in
+      const theirs = defStrength(st, to, foe), mine = strength(u) + (relief ? 0 : strength(units(st, to, pid)));
+      // the Wall (per.siege): besieges walled enemy cities when he brings catapults, and relieves his own besieged cities
+      const sieger = per.siege && wallsUp(st, to) && st.own[to] === foe && u.k + units(st, to, pid).k > 0, wallBonus = per.siege && (sieger || relief) ? (relief ? 35 : 20) : 0;
       const caesar = leadersAt(st, to, foe).some(l => l.kind === 'caesar');
       if (!count(units(st, to, foe))) s = 50 * (per.prey ? 1.6 : 1) + (caesar ? 500 : 0);
-      else if (mine > theirs * (L.kind === 'caesar' ? Math.max(1.8, per.ratio + 0.4) : Math.max(0.9, per.ratio - per.push * eg) + (oathbreaker(st, foe) ? -0.15 : 0)) + 0.6) s = 40 + P[to].value + (st.city[to] ? 8 : 0) + (caesar ? 500 * per.caesar : 0) + (to === st.players[foe].home ? 60 * per.home : 0) - theirs * 0.5 + preyBonus(foe) + avengeBonus(foe) + late;
+      else if (mine > theirs * (L.kind === 'caesar' ? Math.max(1.8, per.ratio + 0.4) : wallBonus ? 1.05 : Math.max(0.9, per.ratio - per.push * eg) + (oathbreaker(st, foe) ? -0.15 : 0)) + 0.6) s = wallBonus + 40 + P[to].value + (st.city[to] ? 8 : 0) + (caesar ? 500 * per.caesar : 0) + (to === st.players[foe].home ? 60 * per.home : 0) - theirs * 0.5 + preyBonus(foe) + avengeBonus(foe) + late;
       else return -1;
     } else if (owner === -1) {
       if (!n) return -1;
@@ -1222,6 +1387,15 @@
     const foes = galleysAt(st, z).filter(x => x.pid !== pid).length, mine = galleysAt(st, z, pid).length + (g.sea === z ? 0 : 1);
     if (foes) s += mine > foes ? 3 : -6;
     return s;
+  }
+  // deeper sieges: the bot's cities that could take one more wall (wallMax, noRebuild), the most threatened and the least
+  // walled first; without spare wood or stone (spare false) only up to the walls its taste wants
+  function wallSpots(st, pid, per, spare) {
+    // the Wall layers his walls early, but only where they can be attacked (his home and his threatened cities): extra layers
+    // score no points, so walls far from any enemy stay at one (tuned Dec 6, 2026, bot choices only)
+    const most = p => (spare ? WALL_MAX : per.siege ? (p === st.players[pid].home || threatTo(st, p, pid) > 0 ? WALL_MAX : 1) : Math.min(WALL_MAX, 1 + (per.fort > 1.5 ? 1 : 0)));
+    return P.filter(p => st.own[p.id] === pid && st.city[p.id] && wallLayers(st, p.id).length < most(p.id) && !wallBuyCheck(st, pid, p.id))
+      .sort((a, b) => threatTo(st, b.id, pid) - threatTo(st, a.id, pid) || wallLayers(st, a.id).length - wallLayers(st, b.id).length || b.value - a.value || a.id - b.id);
   }
   function botBuy(st, pid) {
     const me = st.players[pid], gold = me.gold, home = me.home, per = persona(st, pid);
@@ -1287,16 +1461,21 @@
       if (spot && can('city', spot.id) && (st.inflation === 1 || gold > 150 || per.city > 1.5)) return { t: 'buy', item: 'city', at: spot.id };
     }
     if (gold >= price(st, 'fort') + price(st, 'i') && whim(st, pid, 3) < 0.3 * per.fort) {
-      const spot = land.filter(p => st.city[p.id] && !st.fort[p.id]).sort((a, b) => threatTo(st, b.id, pid) - threatTo(st, a.id, pid) || b.value - a.value)[0];
+      const spot = deepOn(st) ? wallSpots(st, pid, per)[0] : land.filter(p => st.city[p.id] && !st.fort[p.id]).sort((a, b) => threatTo(st, b.id, pid) - threatTo(st, a.id, pid) || b.value - a.value)[0];
       if (spot && can('fort', spot.id) && (threatTo(st, spot.id, pid) > 0 || per.fort > 2)) return { t: 'buy', item: 'fort', at: spot.id };
     }
     // fighting units, in the personality's mix; but not when nobody is left to lead them
     const mix = units(st, home, pid);
     const generals = st.leaders.filter(l => l.alive && l.pid === pid && l.kind === 'general').length;
     if (count(mix) > (10 + generals * 6) * per.guard && !leadersAt(st, home, pid).some(l => l.kind === 'general')) {
-      const spot = land.filter(p => st.city[p.id] && !st.fort[p.id] && threatTo(st, p.id, pid) > 0)[0];
+      const spot = deepOn(st) ? wallSpots(st, pid, per).filter(p => threatTo(st, p.id, pid) > 0)[0] : land.filter(p => st.city[p.id] && !st.fort[p.id] && threatTo(st, p.id, pid) > 0)[0];
       if (spot && can('fort', spot.id)) return { t: 'buy', item: 'fort', at: spot.id };
       return { t: 'endTurn' };
+    }
+    // deeper sieges: walls fall only to catapults, so a Caesar with walled enemies keeps a few (Dec 6, 2026)
+    if (deepOn(st) && gold >= price(st, 'k') + 10) {
+      const myK = st.army.reduce((n, row) => n + (row[pid] ? row[pid].k : 0), 0), walled = P.some(p => st.fort[p.id] && st.city[p.id] && st.own[p.id] >= 0 && st.own[p.id] !== pid && !atPeace(st, pid, st.own[p.id]));
+      if (walled && myK < (per.siege ? Math.min(7, 2 + generals) : Math.min(5, 1 + Math.ceil(generals / 2))) && can('k')) return { t: 'buy', item: 'k' }; // the Wall keeps more
     }
     const w = per.buy, tot = w.i + w.c + w.k, r = whim(st, pid, 10 + turnV(st) % 97) * tot;
     const pick = r < w.k ? 'k' : r < w.k + w.c ? 'c' : 'i';
@@ -1485,7 +1664,7 @@
         const hp = mercHome(m), owner = st.own[hp.id]; if (owner !== pid && owner >= 0 && atPeace(st, pid, owner)) return `You are at peace with ${st.players[owner].name}: no guerrillas in ${hp.name}.`;
         return null;
       }
-      if (a.t === 'promote') return 'Promotions come from battles you win.';
+      if (a.t === 'promote') return PROMO_GONE;
       if (a.t === 'buy' || a.t === 'road') {
         const e = check(simProj(st, pid, 'buy'), pid, a); if (e) return e;
         if (a.to != null && a.to >= st.leaders.length) return 'New troops can join only a leader already in the field.';
@@ -1528,8 +1707,8 @@
     if (w.kind === 'swap') { if (typeof a.fight !== 'boolean') return 'Fight or retreat.'; if (!a.fight) { const opts = w.opts[pid] || []; if (!opts.length) return 'Nowhere to run: fight to the end!'; if (a.to != null && !opts.includes(a.to)) return 'Retreat only to your own or unowned land with no fighting in it.'; } return null; }
     if (w.kind === 'swapgo') return a.to === w.F.from || a.to === w.F.to ? null : 'Pick one of the two provinces.';
     if (w.kind === 'captive') return typeof a.recruit === 'boolean' ? null : 'Kill them or recruit them.';
-    if (w.kind === 'promote') return typeof a.promote === 'boolean' ? null : 'Promote a soldier, or not.';
-    if (w.kind === 'siege') { if (!['storm', 'dig', 'leave'].includes(a.siege)) return 'Storm, dig in, or leave.'; if (a.siege === 'leave') { const opts = retreatSpots(st, pid, w.at); if (!opts.length) return 'Nowhere to run: fight to the end!'; if (a.to != null && !opts.includes(a.to)) return 'Retreat only to your own or unowned land with no fighting in it.'; } return null; }
+    if (w.kind === 'promote') { if (typeof a.promote !== 'boolean') return 'Promote a soldier, or decline.'; if (a.promote && a.to != null && w.exp) return canPromote(st, pid, a.to); return null; }
+    if (w.kind === 'siege') { if (!['storm', 'dig', 'leave'].includes(a.siege)) return 'Storm, dig in, or leave.'; if (a.siege === 'storm' && wallsUp(st, w.at) && !simCats(st, w.at, pid, w.old)) return 'No catapults: you can\'t storm while a wall stands. Dig in to starve the city, or leave.'; if (a.siege === 'leave') { const opts = retreatSpots(st, pid, w.at); if (!opts.length) return 'Nowhere to run: fight to the end!'; if (a.to != null && !opts.includes(a.to)) return 'Retreat only to your own or unowned land with no fighting in it.'; } return null; }
     return 'Not now.';
   }
 
@@ -1575,7 +1754,7 @@
     if (w.kind === 'swapgo') return { to: w.F.from };
     if (w.kind === 'siege') return { siege: 'dig' };
     if (w.kind === 'captive') return { recruit: false };
-    if (w.kind === 'promote') return { promote: false };
+    if (w.kind === 'promote') return { promote: !!w.exp }; // vetSecret: the timer promotes at the last win (Andy)
     return {};
   }
 
@@ -1593,8 +1772,9 @@
         if (a.item === 'mine' && (st.own[a.at] !== q || !st.res.land[a.at] || st.res.mines[a.at])) continue;
         if (a.item === 'gen' && genCount(st, q) >= GEN_CAP) continue;
         if (a.item === 'city' && (st.own[a.at] !== q || st.city[a.at])) continue;
-        if (a.item === 'fort' && (st.own[a.at] !== q || !st.city[a.at] || st.fort[a.at])) continue;
-        if (a.item === 'fortS' && (st.own[a.at] !== q || !st.city[a.at] || st.fort[a.at] > 1)) continue;
+        if ((a.item === 'fort' || a.item === 'fortS' || a.item === 'fortR') && deepOn(st)) { if (wallBuyCheck(st, q, a.at)) continue; } // wallMax, noRebuild
+        else if (a.item === 'fort' && (st.own[a.at] !== q || !st.city[a.at] || st.fort[a.at])) continue;
+        else if (a.item === 'fortS' && (st.own[a.at] !== q || !st.city[a.at] || st.fort[a.at] > 1)) continue;
         let to = a.to; if (to != null) { const L = st.leaders[to]; if (!L || !L.alive || L.pid !== q || L.loc !== me.home) to = undefined; }
         buy(st, q, a.item, a.at, n, to, a.wood, a.stone);
       }
@@ -1697,6 +1877,10 @@
       const more = battleList(st).filter(b => b.sea || !(S.sieges || []).some(x => x.at === b.at));
       if (more.length && (t.again | 0) < 3) { S.tasks.unshift(...more, Object.assign({}, t, { again: (t.again | 0) + 1 })); return false; }
       if (resOn(st)) discharge(st);
+      if (!t.promoDone) { // vetSecret: the Caesars who reached 5 victories choose in secret, right after the battles
+        const who = st.players.filter(q => q.vwDue && !q.out).map(q => q.id).filter(q => vetOffer(st, q));
+        if (who.length && st.phase === 'play') { S.wait = { kind: 'promote', who, exp: true, wins: who.reduce((o, q) => Object.assign(o, { [q]: VET_WINS }), {}) }; S.tasks.unshift(Object.assign({}, t, { promoDone: true, again: 3 })); return true; }
+      }
       simConquer(st); if (st.phase !== 'play') return true;
       if (resOn(st)) { const sh = settleHands(st, null); if (sh.length) fx(st, 'hauls', { list: sh }); if (resCaptWait(st)) { S.tasks.unshift({ k: 'wrapup2' }); return true; } }
       simEndRound(st); return true; }
@@ -1806,7 +1990,11 @@
     const picks = {}; for (const q of w.who) picks[q] = ch(q);
     for (const q of w.who) if (S.priv[q]) S.priv[q].choice = null;
     if (w.kind === 'captive') { for (const q of w.who) if (!st.players[q].out) resCaptives(st, q, null, !!picks[q].recruit); return; }
-    if (w.kind === 'promote') { const q = w.who[0], yes = !!picks[q].promote && !st.players[q].out && !canPromote(st, q, w.at); if (yes) promote(st, q, w.at); else fx(st, 'choice', { kind: 'promote', pid: q, at: w.at, promote: false }); return; } // promoChoice
+    if (w.kind === 'promote') {
+      if (!w.exp) { fx(st, 'choice', { kind: 'promote', pid: w.who[0], at: w.at, promote: false }); return; } // a paid offer from a war saved before Dec 6 lapses
+      for (const q of w.who) { if (st.players[q].out) continue; const c = picks[q], op = promoOptions(st, q); promoAnswer(st, q, !c.promote ? null : op.includes(c.to) ? c.to : op.length ? op[op.length - 1] : null, (w.wins || {})[q] || VET_WINS); }
+      return;
+    }
     if (w.kind === 'pass') {
       const g = S.groups[w.g];
       if (picks[g.pid].pass) { log(st, `${st.players[g.pid].name}'s legion presses on through ${P[w.at].name}.`, g.pid); fx(st, 'choice', { kind: 'pass', pid: g.pid, at: w.at, pass: true }); const j = nextContested(st, g, w.i + 1); if (j >= 0) S.tasks.unshift({ k: 'ambush', g: g.id, i: j }); }
@@ -2012,29 +2200,55 @@
     if (sea) return;
     for (const q of sides) if (q !== W && hostile(st, q, W)) for (const l of leadersAt(st, p, q)) { capture(st, l, W); if (st.phase !== 'play') return; }
     if (st.own[p] !== W && leadersAt(st, p, W).length) conquer(st, p, W);
-    if (promoOffer(st, W, p)) S.wait = { kind: 'promote', who: [W], at: p, cost: price(st, 'gen') }; // promoChoice
+    victory(st, W, p); // vetWin (the paid promoChoice of Dec 5 is gone: promotion by experience, Dec 6)
   }
   // ---------- sieges (opts.sieges): a city whose owner's troops defend it ----------
+  // reliefAttack in simultaneous orders: the owner's arrivals this round (his troops there less those who stayed)
+  function reliefArrivals(st, p, owner) { const s0 = stayedAt(st, p, owner), cur = units(st, p, owner); return { i: Math.max(0, cur.i - s0.i), c: Math.max(0, cur.c - s0.c), k: Math.max(0, cur.k - s0.k) }; }
+  // the relief battle: the besiegers (bes) fire first each exchange, then the column; fought to the end. A destroyed
+  // column's leaders are captured (default, flagged). Returns true when it must go on in the next step.
+  function simRelief(st, t, p, owner, bes) {
+    const S = st.sim;
+    if (!t.relief) {
+      t.relief = 1; fx(st, 'battle', { sea: false, at: p, att: owner, def: bes, sides: [owner, bes], rule: 'reliefAttack', relief: true, first: [bes], simul: true });
+      log(st, `🛡️ Relief attack! ${st.players[owner].name}'s column attacks the besiegers of ${P[p].name}: the besiegers fire first.`, owner, true);
+    }
+    for (let n = 0; n < 6; n++) {
+      const arr = reliefArrivals(st, p, owner), ub = units(st, p, bes); if (!count(arr) || !count(ub)) break;
+      const sb = rollAt(st, ub, arr, simAdv(st, bes, ub, owner, arr)); for (const x of sb) if (x.hit) takeUnits(st, p, owner, unit1(x.kind));
+      const ar2 = reliefArrivals(st, p, owner), sa = count(ar2) ? rollAt(st, ar2, ub, simAdv(st, owner, ar2, bes, ub)) : []; for (const x of sa) if (x.hit) takeUnits(st, p, bes, unit1(x.kind));
+      fx(st, 'round', { sea: false, at: p, att: owner, def: bes, shots: sb.map(x => Object.assign({ who: 'def', pid: bes, tgt: owner }, x)).concat(sa.map(x => Object.assign({ who: 'att', pid: owner, tgt: bes }, x))), left: { att: withG(reliefArrivals(st, p, owner)), def: withG(units(st, p, bes)) }, rule: 'reliefAttack', relief: true, simul: true });
+    }
+    const arr = reliefArrivals(st, p, owner), ub = units(st, p, bes);
+    if (count(arr) && count(ub) && (t.relief++) < 60) { S.tasks.unshift(Object.assign({}, t, { cont: false, old: true })); return true; }
+    if (!count(arr)) { // the column is destroyed: the besiegers win this battle; its leaders are taken
+      st.players[bes].wins = (st.players[bes].wins || 0) + 1;
+      fx(st, 'won', { sea: false, at: p, winner: bes, loser: owner, relief: true, simul: true });
+      log(st, `The relief of ${P[p].name} fails: ${st.players[bes].name}'s besiegers destroy the column.`, bes, true);
+      const ids = S.groups.filter(g => g.pid === owner && g.to === p && g.st === 'done' && g.leader != null).map(g => g.leader);
+      for (const id of ids) { const L = st.leaders[id]; if (L && L.alive && L.loc === p && L.pid === owner) { capture(st, L, bes); if (st.phase !== 'play' || st.players[owner].out) return false; } }
+      victory(st, bes, p);
+    }
+    return false;
+  }
   function simSiege(st, t, sides, owner, unitsOf) {
     const S = st.sim, p = t.at, old = t.cont ? t.old : (S.sieges || []).some(x => x.at === p);
     const attackers = sides.filter(q => hostile(st, q, owner));
     const big = list => list.slice().sort((x, y) => total(unitsOf(y)) - total(unitsOf(x)) || rankOf(st, x) - rankOf(st, y))[0];
     const att = big(attackers), def = owner;
-    if (!t.cont) {
-      t.old = old; t.rule = old ? 'digIn' : 'siege';
+    const header = () => {
       fx(st, 'battle', { sea: false, at: p, att, def, sides, rule: t.rule, siege: true, first: [owner], simul: true });
       log(st, old ? `🏰 The siege of ${P[p].name} goes on: the defenders fire first.` : `🏰 Siege! ${st.players[att].name} attacks the city of ${P[p].name}: the defenders fire first.`, att, true);
-      // siegeRelief: the owner's troops marching into a besieged city take one roll from the besiegers first
-      if (old) {
-        const st0 = stayedAt(st, p, owner), cur = units(st, p, owner), arr = { i: cur.i - st0.i, c: cur.c - st0.c, k: cur.k - st0.k };
-        const bes = big(attackers.filter(q => count(stayedAt(st, p, q))));
-        if (count(arr) && bes != null) {
-          const su = stayedAt(st, p, bes), shots = rollAt(st, su, arr, simAdv(st, bes, su, owner, arr));
-          for (const s of shots) if (s.hit) takeUnits(st, p, owner, unit1(s.kind));
-          fx(st, 'parting', { rule: 'siegeRelief', at: p, by: bes, pid: owner, shots, left: units(st, p, owner) });
-          log(st, `🛡️ Relief for ${P[p].name}! The besiegers fire at the column marching in.`, bes, true);
-        }
-      }
+    };
+    if (!t.cont) {
+      t.old = old; t.rule = old ? 'digIn' : 'siege';
+      // sealedCity, reliefAttack: the owner's troops marching into his besieged city don't enter it; they attack the
+      // besiegers, who fire first, to the end (default, flagged); then the siege goes on if it still stands
+      const arr = old ? reliefArrivals(st, p, owner) : Z(), bes = big(attackers.filter(q => count(units(st, p, q))));
+      if (count(arr) && bes != null) { if (simRelief(st, t, p, owner, bes)) return true; }
+      if (st.phase !== 'play' || st.players[owner].out) return true;
+      if (!attackers.some(q => total(unitsOf(q)))) { endSimBattle(st, p, false, sides, sides.filter(q => total(unitsOf(q)) > 0), att, def, owner); return true; }
+      header();
     }
     const exchange = () => {
       // siege: the defenders fire first (even if they just marched in), then the surviving attackers
@@ -2042,16 +2256,24 @@
       const dAim = {}; dAim[owner] = big(attackers.filter(q => total(cur[q]) > 0));
       if (dAim[owner] != null) simRoundAll(st, t, sides, { [owner]: unitsOf(owner) }, unitsOf, att, def, owner, false, dAim);
       if (!total(unitsOf(owner))) return;
+      if (wallsUp(st, p)) { // catapultsFirst: while a wall stands only the catapults act, at the walls
+        // catapultDie: one die for all the besiegers' catapults together (rolled by the one with the most)
+        const ks = attackers.map(q => ({ q, k: simCats(st, p, q, t.old) })).filter(x => x.k), nk = ks.reduce((a, x) => a + x.k, 0);
+        if (nk) batter(st, p, ks.slice().sort((x, y) => y.k - x.k)[0].q, nk, resOn(st) && ks.some(x => siegeBonus(st, p, x.q) > 0) ? 1 : 0);
+        if (!nk) log(st, `🏰 The walls of ${P[p].name} hold: the besiegers have no catapults to break them.`, att);
+        return;
+      }
       // siegeSupport: troops that marched in to support a dug-in siege don't attack the round they arrive
       const who = {}, aAim = {};
       for (const q of attackers) { const u = t.old ? withG(stayedAt(st, p, q)) : unitsOf(q); if (total(u)) { who[q] = u; aAim[q] = owner; } }
       if (Object.keys(who).length) simRoundAll(st, t, sides, who, unitsOf, att, def, owner, false, aAim);
     };
     const over = () => !total(unitsOf(owner)) || !attackers.some(q => total(unitsOf(q)));
+    const stalled = () => wallsUp(st, p) && !attackers.some(q => simCats(st, p, q, t.old)); // starveOnly: no catapult left to break the walls
     if (t.storm) {
       let n = 0; if (t.rounds == null) t.rounds = 0;
-      while (!over() && n++ < 9 && t.rounds++ < 400) exchange();
-      if (!over() && t.rounds < 400) { S.tasks.unshift(Object.assign({}, t, { cont: true })); return true; }
+      while (!over() && !stalled() && n++ < 9 && t.rounds++ < 400) exchange();
+      if (!over() && !stalled() && t.rounds < 400) { S.tasks.unshift(Object.assign({}, t, { cont: true })); return true; }
     } else exchange();
     if (over()) {
       const alive = sides.filter(q => total(unitsOf(q)) > 0);
@@ -2089,7 +2311,7 @@
     for (const g of st.galleys) g.moved = false;
     for (const row of st.army) for (const kk in row) { const a = row[kk]; a.ti = a.tc = a.tk = 0; }
     if (resOn(st)) for (const h of st.res.hands) h.moved = false;
-    S.groups = []; S.tasks = []; S.stay = {}; S.sailed = []; S.wait = null;
+    S.groups = []; S.tasks = []; S.stay = {}; S.sailed = []; S.wait = null; st.won = {}; // vetOffer: this round's wins
     S.sieges = (S.sieges || []).filter(x => count(units(st, x.at, st.own[x.at])) && x.by.some(q => !st.players[q].out && count(units(st, x.at, q))));
     if (st.weather.round !== st.round) rollWeather(st);
     for (const tr of st.treaties.filter(x => x.until < st.round)) log(st, `The peace between ${st.players[tr.a].name} and ${st.players[tr.b].name} has run out.`);
@@ -2165,11 +2387,11 @@
       return { t: 'choose', to: theirs <= 0 || mine >= theirs * per.ratio ? w.F.to : w.F.from };
     }
     if (w.kind === 'captive') return { t: 'choose', recruit: botRecruit(st, pid) };
-    if (w.kind === 'promote') return { t: 'choose', promote: botPromotes(st, pid, w.at) };
+    if (w.kind === 'promote') { const at = botPromotes(st, pid); return at == null ? { t: 'choose', promote: false } : { t: 'choose', promote: true, to: at }; }
     if (w.kind === 'siege') {
-      const mine = strength(units(st, w.at, pid)), theirs = defStrength(st, w.at, st.own[w.at]);
-      if (mine >= theirs * (per.ratio + 0.3) + 1) return { t: 'choose', siege: 'storm' };
-      if (mine < theirs * 0.6 * (per.guard > 1.5 ? 1.4 : 1) && retreatSpots(st, pid, w.at).length) return { t: 'choose', siege: 'leave', to: retreatSpots(st, pid, w.at)[0] };
+      const mine = strength(units(st, w.at, pid)), theirs = defStrength(st, w.at, st.own[w.at]), blind = wallsUp(st, w.at) && !simCats(st, w.at, pid, w.old); // starveOnly
+      if (!blind && mine >= theirs * (per.ratio + 0.3) + 1) return { t: 'choose', siege: 'storm' };
+      if ((blind || mine < theirs * 0.6 * (per.guard > 1.5 ? 1.4 : 1)) && retreatSpots(st, pid, w.at).length) return { t: 'choose', siege: 'leave', to: retreatSpots(st, pid, w.at)[0] };
       return { t: 'choose', siege: 'dig' };
     }
     return null;
@@ -2183,47 +2405,12 @@
     return null;
   }
 
-  // ---------- promote (Andy, Dec 5, 2026: "only for soldiers in battles they won"; both modes) ----------
-  /* The winner of a land battle may pay a general's price to make one surviving infantry there a named general. The offer
-   * is made once, right after the battle, and lapses: promoOffer (normal turns: st.promo, open until the end of the turn
-   * in progress) and promoChoice (simultaneous orders: a choice right after that battle; the timer answers no). Bots
-   * decide at once (botPromotes). The old "⭐ Promote while you buy" and its "no leader there" condition are gone. */
-  function canPromote(st, pid, p) {
-    if (!P[p]) return 'Pick a province.';
-    if (st.players[pid].gold < price(st, 'gen')) return 'Not enough talents.';
-    if (genCount(st, pid) >= GEN_CAP) return `You already have ${GEN_CAP} generals.`;
-    // a craftsman fighting as infantry is not a soldier
-    const enl = st.res ? st.res.hands.filter(h => h.enl && h.alive && h.pid === pid && h.loc === p).length : 0;
-    if (units(st, p, pid).i - enl < 1) return 'Promote one of your infantry: there are none there.';
-    return null;
-  }
-  function promote(st, pid, p) {
-    const cost = price(st, 'gen'), me = st.players[pid]; me.gold -= cost;
-    takeUnits(st, p, pid, { i: 1, c: 0, k: 0 });
-    const L = { id: st.leaders.length, pid, color: me.color, kind: 'general', loc: p, moved: true, alive: true, u: Z(), hired: true, promoted: true };
-    st.leaders.push(L);
-    if (st.promo) { st.promo = st.promo.filter(x => !(x.pid === pid && x.at === p)); if (!st.promo.length) delete st.promo; }
-    fx(st, 'promote', { pid, at: p, leader: L.id, cost });
-    log(st, `⭐ ${st.players[pid].name} promotes a soldier in ${P[p].name} to General ${genName(st, L)} for ${cost} talents.`, pid);
-  }
-
-  // bots (public information only, never the dice): always when the winners there have no leader and the treasury covers
-  // it with 10 to spare; otherwise with fewer than 4 generals, 40 to spare and by personality (the warlike more often)
-  function botPromotes(st, pid, p) {
-    const gold = st.players[pid].gold, cost = price(st, 'gen'), per = persona(st, pid);
-    if (!leadersAt(st, p, pid).length) return gold >= cost + 10;
-    return genCount(st, pid) < 4 && gold >= cost + 40 && whim(st, pid, 1100 + p) < 0.2 + 0.3 * (1 - Math.min(1, per.peace));
-  }
-  // the offer after a won land battle: a bot answers at once; a person gets st.promo (normal turns), or true so that
-  // simultaneous orders can ask him right there (promoChoice)
-  function promoOffer(st, pid, p) {
-    if (st.phase !== 'play' || st.players[pid].out || canPromote(st, pid, p)) return false;
-    if (st.players[pid].bot) { if (botPromotes(st, pid, p)) promote(st, pid, p); return false; }
-    if (st.sim) return true;
-    st.promo = (st.promo || []).filter(x => !(x.pid === pid && x.at === p)).concat([{ pid, at: p }]);
-    fx(st, 'promoOffer', { pid, at: p, cost: price(st, 'gen') });
-    return true;
-  }
+  // ---------- promote: replaced on Dec 6, 2026 by promotion by experience (vetPromote, with the sieges above) ----------
+  /* The paid offer after a won battle (Dec 5: promoOffer, promoChoice, botPromotes) is gone. canPromote now says whether
+   * pid's army in p would make its general now (null: yes; otherwise why not), for the army card and the help. A war saved
+   * with an old offer waiting (st.promo, or a 'promote' choice in simultaneous orders) lets it lapse. */
+  const PROMO_GONE = `There is no promotion to decide: one is offered when you win your ${VET_WINS}th battle (with any armies).`;
+  function canPromote(st, pid, p) { if (p == null) return vetBlock(st, pid); if (!P[p]) return 'Pick a province.'; if (!wonThis(st, pid).includes(p)) return `no battle won in ${P[p].name} this turn`; return genCount(st, pid) >= GEN_CAP ? `already ${GEN_CAP} generals` : promoAt(st, pid, p); }
 
   // Generals have names (Andy, Dec 2026: "name the generals instead of General I, II"). The name comes from the
   // player's seat and the general's place among that player's six, so it never changes, needs nothing in the saved
@@ -2253,10 +2440,17 @@
    * captives, the craftsmen hired this round), each player's wood and stone, and a leader's loot. */
   const RES_RULES = ['resPlace', 'resStart', 'mineBuild', 'mineYield', 'noWorkers', 'mineSlots', 'quartermaster', 'haul', 'haulCap', 'unload', 'load', 'siegeStops', 'resCapture', 'recruit', 'kill', 'foremanFlee', 'fighter', 'minerLoot', 'cargoDrops', 'abandoned', 'cityShare', 'resPrice', 'resFloor', 'cityBoth', 'woodWall', 'stoneWall', 'wallDef', 'wallUpgrade', 'shipwright', 'mason', 'engineerHalf', 'siegeBonus', 'raftsman', 'surveyor', 'surveyRoll', 'surveyKind', 'craftPool', 'craftBid', 'craftHire', 'resTrade', 'haulAmbush', 'resInherit', 'resPublic'];
   const RES = ['wood', 'stone'];
-  const RBASE = { worker: 5, mine: 20, recruit: 5, fortS: 40 };      // defaults (Andy hasn't set them): talents, times inflation; fortS is the stone wall
-  const RES_ITEMS = { galley: { wood: 10 }, k: { stone: 15 }, city: { wood: 10, stone: 10 }, fort: { wood: 10 }, fortS: { stone: 15 } }; // fort: the wooden wall (priced like a galley); fortS: the stone wall (like a catapult)
+  const RBASE = { worker: 5, mine: 20, recruit: 5, fortS: 40, fortR: 30 };      // defaults (Andy hasn't set them): talents, times inflation; fortS is the stone wall
+  // walls (wallTypes, Dec 6, 2026): RES_ITEMS holds each wall's recipe (palisade 2 wood, rampart 1 wood and 1 stone, stone
+  // wall 2 stone); the other items keep the talents one wood or stone takes off (times inflation)
+  const RES_ITEMS = { galley: { wood: 10 }, k: { stone: 15 }, city: { wood: 10, stone: 10 }, fort: { wood: 2 }, fortR: { wood: 1, stone: 1 }, fortS: { stone: 2 } };
   const SURVEY = { start: 2, step: 1, of: 6 };                       // surveyRoll: 2 in 6 to start, +1 in 6 after each failure, back to 2 in 6 after a find // each resource spent lowers the price by this (times inflation)
   const HAUL = 10, MULE = 25, MINE_SLOTS = 3, LOOT_CAP = 10, START_RES = 3, EXTRA_PER = 5;
+  // yieldEveryOther (Dec 6, 2026, the wood and stone balance): mines dig every other round, in the even rounds (2, 4, 6...)
+  // Bots dug about twice what they spent; this halves the digging (DESIGN.md, "Wood and stone balance").
+  const YIELD_EVERY = 2;
+  const digRound = (st, r) => ((r == null ? st.round : r) % YIELD_EVERY) === 0;
+  const nextDig = st => { let r = st.round; while (!digRound(st, r)) r++; return r; };
   // the craftsmen's skills: a minimum bid (12 to 22 by strength) and whether he fights like 1 infantry. Andy edits these.
   const SKILLS = {
     two: { name: 'Counts as 2 workers', min: 15 },
@@ -2351,7 +2545,7 @@
   function resProduce(st, pid) {
     const list = [];
     for (const k of Object.keys(st.res.mines)) {
-      const p = +k; if (st.own[p] !== pid || besieged(st, p)) continue;
+      const p = +k; if (st.own[p] !== pid || besieged(st, p) || !digRound(st)) continue; // yieldEveryOther
       const kind = st.res.land[p], y = mineYield(st, p), qm = miners(st, p).some(h => skillOf(h) === 'quarter');
       if (!y) continue; // noWorkers
       if (qm) st.players[pid][kind] += y; else pileAdd(st, p, kind, y);
@@ -2510,8 +2704,9 @@
   function unitPrice(st, pid, item, uw, us) {
     const base = (BASE[item] || RBASE[item]) * infl(st), full = base * 2, floor = Math.ceil(base / 2), D = RES_ITEMS[item], m = infl(st);
     if (item === 'galley') { const eff = uw + (uw && hasSkill(st, pid, 'shipwright') ? 1 : 0); return Math.max(floor, full - D.wood * m * eff); }
-    if (item === 'k' || item === 'fortS') return Math.max(floor, full - D.stone * m * us);
-    if (item === 'fort') return Math.max(floor, full - D.wood * m * uw);
+    // wallTypes (default, flagged): x2 with none of the recipe, half the base with all of it, in between with part of it
+    if (WALL_BASE[item]) { const wb = WALL_BASE[item] * m, need = (D.wood | 0) + (D.stone | 0), got = Math.min(uw, D.wood | 0) + Math.min(us, D.stone | 0); return Math.round(wb * 2 - (wb * 2 - Math.ceil(wb / 2)) * got / need); }
+    if (item === 'k') return Math.max(floor, full - D.stone * m * us);
     const eff = uw + us + (us && hasSkill(st, pid, 'mason') ? 1 : 0); let p = full - D.wood * m * eff;
     if (!(uw >= 1 && us >= 1)) p = Math.max(p, base);
     return Math.max(floor, p);
@@ -2680,8 +2875,13 @@
     // walls with spare wood and stone (Andy, Dec 5, 2026): a wooden wall where a city has none, a stone wall where it has
     // none of stone; the most threatened city first, by the personality's taste for walls
     { const byThreat = (a, b) => threatTo(st, b.id, pid) - threatTo(st, a.id, pid) || b.value - a.value || a.id - b.id, taste = rich > 1 ? 1 : Math.min(0.9, 0.3 * per.fort);
+      const deep = deepOn(st) ? wallSpots(st, pid, per, true) : null; // deeper sieges: one more wall, up to 3, never under siege
+      if (deep) { // wallTypes (Dec 6, 2026): the wall its store makes: a palisade from wood (the less-spent one), a stone wall, or a rampart from one of each
+        const kind = me.wood >= 2 && me.wood >= me.stone ? 'fort' : me.stone >= 2 ? 'fortS' : me.wood >= 1 && me.stone >= 1 ? 'fortR' : null;
+        if (kind && deep[0] && gold >= botCost(st, pid, kind) + 10 && whim(st, pid, 930 + st.round) < taste && isLegal(st, pid, botUse(st, pid, { t: 'buy', item: kind, at: deep[0].id }))) return { t: 'buy', item: kind, at: deep[0].id };
+      } else {
       if (me.stone >= 4 && gold >= botCost(st, pid, 'fortS') + 10 && whim(st, pid, 930 + st.round) < taste) { const spot = P.filter(p => st.own[p.id] === pid && st.city[p.id] && (st.fort[p.id] | 0) < 2).sort(byThreat)[0]; if (spot) return { t: 'buy', item: 'fortS', at: spot.id }; }
-      if (me.wood >= 4 && gold >= botCost(st, pid, 'fort') + 10 && whim(st, pid, 920 + st.round) < taste) { const spot = P.filter(p => st.own[p.id] === pid && st.city[p.id] && !st.fort[p.id]).sort(byThreat)[0]; if (spot) return { t: 'buy', item: 'fort', at: spot.id }; } }
+      if (me.wood >= 4 && gold >= botCost(st, pid, 'fort') + 10 && whim(st, pid, 920 + st.round) < taste) { const spot = P.filter(p => st.own[p.id] === pid && st.city[p.id] && !st.fort[p.id]).sort(byThreat)[0]; if (spot) return { t: 'buy', item: 'fort', at: spot.id }; } } }
     if (rich > 1) return null; // a full store: no more mines or workers for now
     const mine = Object.keys(R.mines).filter(k => st.own[k] === pid).length;
     const sites = P.filter(p => st.own[p.id] === pid && R.land[p.id] && !R.mines[p.id] && threatTo(st, p.id, pid) < 1).sort((a, b) => landDist(home, a.id) - landDist(home, b.id) || a.id - b.id);
@@ -2767,6 +2967,6 @@
     return true;
   }
 
-  const LR = { TABLE_RULES, TABLE_ACTS, tableText, tableTakeCheck, botTable, canPromote, SIEGE_TURN_RULES, siegeAt, siegeList, turnSieges, RES_RULES, RES, RBASE, RES_ITEMS, SKILLS, CRAFT_TYPES, CRAFT, HAUL, MULE, MINE_SLOTS, LOOT_CAP, START_RES, SURVEY, surveyChance, wallDef, cityShare, resOn, resPlace, mineYield, miners, haulReach, haulCap, resUse, resBest, unitPrice, craftMarket, craftMin, captivesOf, recruitCost, handsAt, skillOf, fights, canSurvey, canUnloadAt, goods, goodsText, GOODS, besieged, resCheck, SIM_RULES, SIM_SECRET, simProj, simNext, simDeciders, tokenOrder, timerOn, retreatSpots, stayedAt, canPromote, roadVia, MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
+  const LR = { YIELD_EVERY, digRound, nextDig, DEC6_RULES, WALL_HP, WALL_MAX, BATTER, deepOn, wallLayers, wallsUp, wallLeft, wallText, wallBuyCheck, siegeCats, simCats, VET_WINS, vetCount, wonThis, promoOptions, vetBlock, batterNeed, WALL_NAME, WALL_BASE, reliefOf, TABLE_RULES, TABLE_ACTS, tableText, tableTakeCheck, botTable, canPromote, SIEGE_TURN_RULES, siegeAt, siegeList, turnSieges, RES_RULES, RES, RBASE, RES_ITEMS, SKILLS, CRAFT_TYPES, CRAFT, HAUL, MULE, MINE_SLOTS, LOOT_CAP, START_RES, SURVEY, surveyChance, wallDef, cityShare, resOn, resPlace, mineYield, miners, haulReach, haulCap, resUse, resBest, unitPrice, craftMarket, craftMin, captivesOf, recruitCost, handsAt, skillOf, fights, canSurvey, canUnloadAt, goods, goodsText, GOODS, besieged, resCheck, SIM_RULES, SIM_SECRET, simProj, simNext, simDeciders, tokenOrder, timerOn, retreatSpots, stayedAt, canPromote, roadVia, MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
   if (typeof module !== 'undefined' && module.exports) module.exports = LR; else root.LR = LR;
 })(typeof window !== 'undefined' ? window : globalThis);

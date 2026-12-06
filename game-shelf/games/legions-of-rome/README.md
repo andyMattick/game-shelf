@@ -10,7 +10,11 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - `help.js`: the game explains itself (pure functions over one seat's view, shared by the UI and the tests): the 💡
   advice line, the bots' intents, status lines, checklists for blocked actions, march choices, "while you were away"
   and the guided tour's steps.
-- `render3d.js`: the board in real 3D (WebGL 1, no libraries) and all animation; drag to turn and tilt it.
+- `render3d.js`: the board in real 3D and all animation (the replay of the fx queue, the camera, taps, labels and
+  plates); drag to turn and tilt it. It draws the map itself with WebGL 1 (the classic 3D board), or hands each frame's
+  scene to `view3d.js`.
+- `view3d.js` + `babylon.js`: the 3D map on Babylon.js 9.38.1 (Apache License 2.0, unmodified): real lights and shadow
+  maps. The default map; loaded only when a war starts with it chosen (Menu > Map). See "The Babylon map" below.
 - `arena3d.js`: the battle arena: land battles fought out on a 3D battlefield (drawn on the same canvas with
   render3d.js's model kit).
   `render.js` + `art.js`: the painted 2.5D board, kept as the fallback when a device has no WebGL (`art.js` also
@@ -180,7 +184,7 @@ list, each sentence naming its rule in `engine.js`, is in DESIGN.md, "Simultaneo
 
 ## Andy's rule changes of Dec 5, 2026 (later the same day)
 The words, the defaults and what is flagged for Andy are in DESIGN.md; each rule names its function in `engine.js`.
-- **Promotions come only from battles you win** (`promote`, `promoOffer`, `promoChoice`; every game, both modes). ⭐
+- **Promotions come only from battles you win** (replaced on Dec 6 by promotion by experience, below). ⭐
   Promote left the shop. The winner of a land battle may pay a general's price to make one surviving infantry there a
   general: a ⭐ button in the dock until the turn in progress ends (the defender who wins gets it too), or a choice
   right after the battle in simultaneous orders. Bots decide at once.
@@ -202,10 +206,93 @@ The words, the defaults and what is flagged for Andy are in DESIGN.md; each rule
   `tests/resources.js` (walls, the city share, miner loot, the surveyor), `tests/browser-dec5.js` (the screens, with
   shots `res-walls`, `res-survey`, `res-loot`, `siege-normal`, `promote-after-battle`, `table-offer`).
 
+## Andy's rule changes of Dec 6, 2026
+The words, the defaults and what is flagged for Andy are in DESIGN.md ("Deeper sieges", "Promotion by experience",
+"Wood and stone balance"); each rule names its function in `engine.js` (`LR.DEC6_RULES`).
+- **Deeper sieges** (part of the Sieges option, both modes; Andy's later rulings the same day): a city has up to
+  **3 walls**, each bought as one more layer, in any mix of **three kinds**: a **palisade** (2 wood; catapults hit it on
+  4+), a **rampart** (1 wood + 1 stone; 5+) and a **stone wall** (2 stone; 6). Prices follow the resource scheme: bases
+  20, 30 and 40 talents, twice that without the wood or stone, half with all of it. With Resources off there is one
+  kind, the wall, 25 talents, hit on 5+. **Catapults go first**: while a wall stands, all the besiegers' catapults
+  together roll **one die** each exchange at the outermost wall; each catapult beyond the first takes 1 off the number
+  needed, and so does a sapper or an engineer, never below 2. **One hit breaks a wall.** The defenders shoot every
+  exchange. No repair, no walls bought for a city under siege; with every wall down the city is stormed as before.
+  Without catapults there is no storming while a wall stands. With Sieges on, walls are no longer a +1 / +2 in the dice.
+  On screen: the walls as 🧱 chips in the siege panel (kind, number needed, outermost marked) with the catapults' one
+  die, the city card, a greyed ⚔ Storm without catapults, banners when a wall falls, the 💡 line, the shop and the ❓ Key.
+- **Dig in seals the city** (both modes): its mine stops, nothing unloads, and nobody sends troops into it. To relieve
+  it, its owner attacks the besiegers, who fire first (the defender's roll); only the relief column fights. This
+  replaces the old "one roll and in". Banners: "⛏️ The city is sealed" and "🛡️ Relief attack: the besiegers fire first".
+- **Promotion, counted per Caesar** (every game, bots and people): each Caesar counts the land battles he wins with
+  any army (not sea battles, nor the road clash of armies swapping places). At his **5th**, he may promote one infantry
+  from any army of his that won this turn (simultaneous orders: this round, a secret choice; the timer promotes at the
+  last win) to a free named general there, or decline; either way the count restarts at 0. With 9 generals, or no
+  infantry among the winners, there is no offer and the count restarts. Shown as "⭐ 3/5" by each name and "Victories
+  ⭐ 3/5" in the top bar. The per-army count of the morning (its merge and split rules, the army card's badge) is gone.
+- **The Wall (Fabius)** with Sieges on: layered walls early at home and in threatened cities, a siege train of
+  catapults, sieges of walled cities when he has catapults, relief for his own besieged cities (bot choices only).
+- **Wood and stone balance:** mines dig **every other round** (the even rounds), so bots spend most of what they dig
+  instead of piling it up. The numbers are below.
+- Tests: `tests/rules-dec6.js` (every rule of the day on boards laid out by hand, both modes), `tests/simul.js` and
+  `tests/rules-dec5.js` (updated), `tests/browser-dec6.js` (the screens; shots `walls-three-types`, `siege-oneroll`,
+  `siege-nocats-phone`, `siege-sealed`, `siege-relief`, `promote-choice`, `promote-veteran`).
+
+**Sims after Andy's rule changes of Dec 6, 2026** (300 all-bot games each, 2 to 6 players, to the last Caesar with
+the 60-round safety net; `node tests/sim.js 100 '<options>' 0|100|200`; every run 0 errors). "Before" is the Dec 5
+row above (or, for Resources + Sieges, the same three chunks on the engine as it was this morning). `tests/sim.js` now
+also prints sieges, catapult volleys at walls, walls broken and built, victories and promotions a game, and wood and
+stone dug against spent.
+
+| Run | Ended by capture | Actions a game | Battles a game | Caesars captured | Sieges a game | Walls broken a game | Promotions a game | Win rate by personality | Spent of what was dug; left a Caesar |
+|---|---|---|---|---|---|---|---|---|---|
+| Every option off, before | 18 | 1326 | 19.7 | 240 | | | about 0 (paid) | builder 33, conqueror 34, horselord 11, just 31, navigator 23, serpent 25, vulture 26, wall 15 | |
+| Every option off, **now** | 18 | 1336 | 19.8 | 225 | | | 0.74 (free) | builder 32, conqueror 35, horselord 13, just 35, navigator 22, serpent 23, vulture 26, wall 12 | |
+| Resources, before | 28 | 1883 | 19.4 | 196 | | | | builder 26, conqueror 36, horselord 16, just 26, navigator 29, serpent 21, vulture 29, wall 16 | left 116 |
+| Resources, **now** | 23 | 1830 | 20.2 | 231 | | | 0.67 | builder 26, conqueror 33, horselord 17, just 25, navigator 31, serpent 26, vulture 31, wall 11 | 66%; 43 |
+| Sieges, before | 16 | 1347 | 22.3 | 201 | about 5 | | | builder 31, conqueror 34, horselord 13, just 31, navigator 28, serpent 19, vulture 28, wall 14 | |
+| Sieges, **now** | 19 | 1306 | 21.8 | 252 | 3.9 | 1.57 | 0.75 | builder 27, conqueror 33, horselord 22, just 31, navigator 25, serpent 18, vulture 35, wall 8 | |
+| Resources + Sieges, before | 30 | 1902 | 22.6 | 192 | 3.7 | | about 0 | builder 25, conqueror 35, horselord 19, just 28, navigator 29, serpent 23, vulture 31, wall 10 | 50%; 114 |
+| Resources + Sieges, **now** | 23 | 1832 | 21.9 | 201 | 3.3 | 1.50 | 0.74 | builder 24, conqueror 39, horselord 22, just 30, navigator 25, serpent 26, vulture 26, wall 9 | **78%; 23** |
+| Simultaneous + Resources + Sieges, before | 29 | 2492 | 25.5 | 219 | 4.7 | | about 0 | builder 23, conqueror 29, horselord 19, just 23, navigator 31, serpent 26, vulture 26, wall 24 | 50%; 74 |
+| Simultaneous + Resources + Sieges, **now** | 23 | 2454 | 25.8 | 218 | 4.0 | 1.54 | 0.37 | builder 22, conqueror 30, horselord 25, just 24, navigator 24, serpent 29, vulture 33, wall 16 | **76%; 20** |
+
+What moved, and why:
+- **Every option off**: the only rule that changed is promotion. Bots almost never paid for the Dec 5 offer; now an
+  army's 5th victory makes a general for free, about 0.74 a game. Each free general changes which camps can march, so
+  from the first one on it is a different war with a different dice stream; the totals barely move (battles 19.7 to
+  19.8, inflations 474 to 461, Caesars captured 240 to 225, a small drop).
+- **Sieges**: fewer sieges (about 5 to 3.9 a game, 3.3 with Resources) because bots no longer march a legion without
+  catapults at a defended walled city; about 1.5 walls are broken a game. Bots build 59 walls a game with Resources and
+  Sieges on (82 before the mines slowed down) and about 9.5 without Resources. The Wall (Fabius) wins less with
+  Sieges on (8 to 9%): his walls are no longer a +2 in the dice.
+- **Promotions**: 0.74 a game in normal turns, 0.37 in simultaneous orders.
+  Five wins by one army is rare; see DESIGN.md for the question to Andy.
+- **Wood and stone**: mines now dig every other round; bots spend 78% (normal) and 76% (simultaneous) of what they dig
+  and end with about 23 and 20 a Caesar (it was 50% and 114 or 74). The full before and after are in DESIGN.md, "Wood
+  and stone balance". Resources without Sieges spends 66% and leaves 43 (fewer walls to build without layers).
+
+**Sims after Andy's later rulings of Dec 6, 2026** (three wall types, sealed cities and relief attacks, promotion
+counted per Caesar, the Wall retuned; 300 all-bot games each, `node tests/sim.js 100 '<options>' 0|100|200`, 0 errors
+in every run). "Exchanges a wall" is catapult volleys at walls divided by walls broken (the defenders shoot the
+catapults too, so it runs a little above 1 / chance of a hit).
+
+| Run | Battles a game | Sieges a game | Digs-in a game | Relief attacks | Walls broken a game | Exchanges a wall | Promotions a game | Win rate by personality | Wood and stone |
+|---|---|---|---|---|---|---|---|---|---|
+| Every option off | 20.4 | | | | | | 1.57 (0.40 declined, 0.62 no offer) | builder 32, conqueror 38, horselord 11, just 27, navigator 29, serpent 25, vulture 23, wall 12 | |
+| Sieges | 22.7 | 4.65 | 2.61 | 0.15 | 2.37 | 2.16 (1 catapult 3.35, 2: 1.97, 3+: 1.47) | 1.36 | builder 27, conqueror 24, horselord 24, just 29, navigator 25, serpent 26, vulture 30, **wall 14** | |
+| Resources + Sieges | 25.6 | 4.00 | 2.59 | 0.15 | 4.79 | 1.80 (1: 2.74, 2: 1.85, 3+: 1.28) | 1.91 | builder 25, conqueror 28, horselord 24, just 32, navigator 25, serpent 20, vulture 27, **wall 19** | dug 633 (wood 310, stone 323), spent 448 (wood 179, stone 269): 71%; 37 left a Caesar |
+| Simultaneous + Resources + Sieges | 26.1 | 4.71 | 2.83 | 0.76 | 4.39 | 1.79 (1: 2.71, 2: 1.71, 3+: 1.22) | 1.62 | builder 22, conqueror 34, horselord 22, just 27, navigator 19, serpent 26, vulture 30, **wall 18** | dug 504 (wood 248, stone 256), spent 354 (wood 149, stone 205): 70%; 26 left a Caesar |
+
+By wall kind (Resources + Sieges, normal turns; 1 / 2 / 3+ catapults): palisade 1.96 / 1.52 / 1.23, stone wall 5.32 /
+3.00 / 1.47 (bots build few ramparts: 0.7 a game, against 62 palisades and 19 stone walls). Bots build more walls than
+this morning (81 a game against 59), but a wall now takes only its recipe (2 wood or 2 stone; a wooden wall used to
+take up to 4 wood), so they spend 71% of what they dig (70% in simultaneous orders) and keep about 37 a Caesar (26),
+against 78% and 23 this morning: still inside Andy's 70 to 90% and under 50, but near the edge (a question for Andy).
+
 ## Resources (setup option, Dec 5, 2026)
 Off by default; works with normal turns and with simultaneous orders. Wood and stone (talents stay the money): each
 home has a wood province and a stone province 3 to 5 steps away (a log or a stone block on the map), placed from the
-game's seed. **Mines** (20 talents) on resource land dig 1 a round per worker (up to 3), and nothing with no workers;
+game's seed. **Mines** (20 talents) on resource land dig 1 per worker (up to 3) every other round (since Dec 6), and nothing with no workers;
 the output piles up at the mine. **Workers** (5 talents, no general, never fight) mine or **haul**: a hauler carries 10 to one of
 your cities, and only then can you spend it. Without resources a galley costs 50, a catapult 80 and a city 60; each
 wood, stone or either takes 10, 15 or 10 off, down to half the base price (a city needs 1 of each to go below 30).
@@ -347,7 +434,55 @@ it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesa
   conquered land, cities rise, roads pave themselves, coins fly with tribute. Moves from other screens replay the same.
 - **Plain words:** "Done marching", "Fight to the end", "Betray them".
 
+## The Babylon map (Dec 6, 2026)
+
+Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Babylon.js; nothing else changes.
+- **What stays in render3d.js:** the replay of the fx queue (every march, battle, conquest and buy beat, same timing),
+  the camera and its controls (turn, tilt, zoom, pan, 🎯/⌂), taps and drags (ray-picked on the relief, as before), and
+  the 2D layer (names, unit plates, signposts, pins, plan and intent arrows, the revealed orders, siege rings, resource
+  badges, weather, effects, floating words). Each frame it builds one plain list of what stands on the board (`sceneNow`:
+  every model with its 4x4 matrix, the rings, the highlighted provinces) and either draws it with WebGL 1 or gives it to
+  `view3d.js`. That list is also the scene description a Unity port can read.
+- **What view3d.js draws:** the relief (render3d.js's own grid and colours, with a material plugin for the fields,
+  rock, snow line, owners' tint, weather and highlights), the sea and rivers (render3d.js's water shader), the trees and
+  the campaign table in chunks, province borders and owners' frontiers (pixel-wide ribbons), the highlight outlines, roads,
+  and every model (cities and walls, flags, camps, galleys) as instances. A warm sun casts real shadows (a 2048 map that
+  follows the camera; redrawn only when something moves), a cool sky fills, fog toward the far side.
+- **The arena** (arena3d.js) still draws with render3d.js's WebGL programs, on Babylon's own canvas.
+- **Deeper sieges and veterans on the 3D map** (both 3D boards, from `sceneNow`): one wall ring per layer
+  (`LR.wallLayers`, innermost first; wood or stone), more broken as it takes hits (gaps, fallen crenels, broken towers);
+  a bought wall rises as a new ring; the `batter` beat lobs a stone from the besiegers' camp per catapult roll (dust and
+  a burst on a hit) and the broken outer ring sinks away (damage looks read from `LR.WALL_HP`, never hard-coded); a free
+  promotion says "Veterans: a new general!" and the new general joins the camp.
+- **Menu > Map:** Babylon 3D (default), Classic 3D (render3d.js alone), Flat (render.js). Switching reopens the same war.
+  If Babylon can't start (no WebGL 2, the file didn't load), the classic board takes over, then the flat one.
+- **Phones (screens under 700 px):** at most 1.5 device pixels per CSS pixel, a 1024 shadow map, trees cast no shadows.
+- **Wall kinds** (Dec 6, later): each ring is styled by its kind: a palisade of pointed stakes with timber towers, a
+  rampart (an earth bank on a stone footing with a timber breastwork, no towers), a stone wall with crenels and round
+  towers. The battered look reads `LR.WALL_HP` and `LR.wallLeft` (with one hit breaking a wall, a standing ring is whole).
+  The flat board colours its wall bars the same way (brown, earth, grey).
+- **Speed** (`tests/perf-3d.js`, software WebGL, SwiftShader, on shared CPUs, so compare the two, not the numbers;
+  first frame is from tapping Start, including Babylon's 9 MB load; fps over 6 s with nothing moving):
+
+| Device | Renderer | First frame | fps, opening view | fps, close turned view | Drawn at |
+|---|---|---|---|---|---|
+| Desktop 1280x800 | Classic 3D (render3d.js) | 2286 ms | 2.8 | 5.6 | 970x547 |
+| Desktop 1280x800 | Babylon 3D (view3d.js) | 2652 ms | 2.0 | 3.7 | 970x547 |
+| Phone 390x844 @2x | Classic 3D | 1758 ms | 3.3 | 4.6 | 780x976 |
+| Phone 390x844 @2x | Babylon 3D | 1816 ms | 3.5 | 5.0 | 585x756 (1.5x cap) |
+
+  On the phone test Babylon is as fast as the classic board (it draws at 1.5 device pixels, the classic one at 2), so
+  **Babylon stays the default**; on the desktop it is about a third slower under software WebGL (real shadow maps).
+  Menu > Map switches to Classic 3D or Flat at any time.
+
 ## Tests
+- `tests/browser-babylon.js` (desktop and phone): Babylon loads only when the war starts; taps pick an army, a
+  province and a destination; a bot march and a battle play on the Babylon map; the arena still works on its canvas;
+  Menu > Map switches classic, flat and back into the same war; no WebGL 2 means the classic board; deeper sieges on
+  the Babylon map (three kinds of wall as rings, the catapults' beat throws stones and the outer ring sinks, a new
+  rampart rises as a ring, a promotion's general joins the camp). `tests/perf-3d.js
+  [babylon|classic]`: fps and first-frame time. `tests/shots-babylon.js`: the same game in both renderers
+  (`tests/shots/bab-*.jpg`, `old-*.jpg`).
 - `node tests/sim.js 250 '{}' 0` (and offsets 250, 500, 750): 1,000 all-bot games, no rule errors. Options can be
   passed as JSON, for example `'{"bigBattles":true,"years":5}'`. A war of N years also checks that it ends on time,
   the points add up and match the end table, the winner tops it, and prints wins by personality.
@@ -361,6 +496,10 @@ it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesa
   `tests/browser-tempo.js` (Playwright): plan, muster and envoys while a bot marches, ▶ March them on your turn, the
   phone row (44 px buttons), and online: a waiting player's muster goes in during another's march, and the
   compare-and-set cases (shots `tests/shots/tempo-*.jpg`).
+- `node tests/rules-dec6.js` (no browser): deeper sieges (3 walls, wood 2 hits and stone 4, catapults only, no repair,
+  no rebuilding under siege, the defenders' fire, storming once the walls fall, starving without catapults; both modes),
+  mines every other round, and promotion by experience (merge, split, a full cap, the reset); every rule in
+  `LR.DEC6_RULES`. `tests/browser-dec6.js`: the siege panel, Storm greyed without catapults, the veteran banner.
 - `node tests/resources.js` (no browser): the Resources option, every named rule (`LR.RES_RULES`) on a board laid out
   by hand, placement over 200 seeds, prices and floors, yields, hauling, capture, loot, craftsmen and their bids, one
   test per skill, trades in both modes, determinism and replay, and the game unchanged with the option off.
