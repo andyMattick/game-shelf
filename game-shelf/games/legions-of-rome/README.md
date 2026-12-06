@@ -168,24 +168,52 @@ plan arrows (the dock's list shows them); an open Diplomacy sheet isn't redrawn 
 new player on turn is refused with the reason); plans are per device, so online they don't follow you to another screen.
 
 ## Simultaneous orders (setup option, Dec 5, 2026)
-Off by default. With it on, every Caesar acts at once each round: tribute, a secret buy (with sealed bids for
-mercenaries and ⭐ Promote), secret orders, then every march is revealed and moves together, then the battles (in
-first-player-token order), then a diplomacy round of secret offers answered agree or disagree. Andy's own collision
+Off by default. With it on, every Caesar acts at once each round: tribute, a diplomacy round of secret offers answered
+agree or disagree (first since Dec 5, 2026: "we added the negotiation phase before mercenary"; it used to come after
+the battles), a secret buy (with sealed bids for mercenaries), secret orders, then every march is revealed and moves
+together, then the battles (in first-player-token order; the winner may ⭐ promote a soldier). Andy's own collision
 rules: the parting shot, swaps (fight one round, then fight or retreat in secret), ambush on the road for two-step
 marches, holding firm, reinforcements, and fight to the death when there is nowhere to run. Optional **Sieges** (cities:
-defenders fire first, attackers may dig in) and a **timer** on the last one deciding (Off, 30, 60, 90 s). The full rule
+defenders fire first, attackers may dig in; in normal turns too, see below) and a **timer** on the last one deciding (Off, 30, 60, 90 s). The full rule
 list, each sentence naming its rule in `engine.js`, is in DESIGN.md, "Simultaneous orders". Tests: `tests/simul.js`,
 `tests/browser-simul.js`, and `node tests/sim.js 300 '{"simul":true}'`.
+
+## Andy's rule changes of Dec 5, 2026 (later the same day)
+The words, the defaults and what is flagged for Andy are in DESIGN.md; each rule names its function in `engine.js`.
+- **Promotions come only from battles you win** (`promote`, `promoOffer`, `promoChoice`; every game, both modes). ⭐
+  Promote left the shop. The winner of a land battle may pay a general's price to make one surviving infantry there a
+  general: a ⭐ button in the dock until the turn in progress ends (the defender who wins gets it too), or a choice
+  right after the battle in simultaneous orders. Bots decide at once.
+- **Simultaneous orders: diplomacy comes before the buy** (`simDiplomacy`), in every round including the first.
+- **📣 Offer to the table** (`tableOffer`, `tableAccept`, `tableTie`, `tableDefer`, `tableLapse`; both modes): anyone
+  may post one open offer at any time (a trade, peace, a ransom, a general for sale); the first to accept gets it. In
+  a secret phase of simultaneous orders acceptances are settled when the phase ends, by the token. Trades apply at
+  once; peace and generals at the end of the turn in progress (or with the next diplomacy round). Offers lapse with the
+  round. Online it goes through the room's compare-and-set like every action, with its own retry message.
+- **Sieges work in normal turns** (`LR.SIEGE_TURN_RULES`): with Sieges on, a city its owner defends is attacked only by
+  siege in both modes. In normal turns: Fight an exchange (defenders first), ⚔ Storm it, ⛏️ Dig in or Retreat; a dug-in
+  siege goes on in the attacker's next turn. With Sieges off both modes are as before.
+- **Resources:** mines with no workers give nothing; wooden and stone walls; a city's share of the store goes to its
+  captor; loot is carried by workers, 10 each; the surveyor's survey is a roll that gets likelier after each miss.
+- **The plain game changed** (every option off): bots used to promote leaderless camps while buying, and now promote
+  only after a win; they also post and take table offers. `node tests/sim.js 300` now prints "battles/game 19.7 caesars captured 240 inflations 474" (errors 0). Check of the rest of the engine: the old engine with only the bots' buy-step Promote taken out, and the new engine with bots that never promote and never use the table, print the same output to the byte ("battles/game 19.8 caesars captured 236 inflations 469").
+  The old line was "battles/game 22.7 caesars captured 235 inflations 477".
+- Tests: `tests/rules-dec5.js` (sieges in normal turns, table offers), `tests/simul.js` (promotions, the round order),
+  `tests/resources.js` (walls, the city share, miner loot, the surveyor), `tests/browser-dec5.js` (the screens, with
+  shots `res-walls`, `res-survey`, `res-loot`, `siege-normal`, `promote-after-battle`, `table-offer`).
 
 ## Resources (setup option, Dec 5, 2026)
 Off by default; works with normal turns and with simultaneous orders. Wood and stone (talents stay the money): each
 home has a wood province and a stone province 3 to 5 steps away (a log or a stone block on the map), placed from the
-game's seed. **Mines** (20 talents) on resource land dig 1 a round, and 1 per worker with 2 or 3 working; the output
-piles up at the mine. **Workers** (5 talents, no general, never fight) mine or **haul**: a hauler carries 10 to one of
+game's seed. **Mines** (20 talents) on resource land dig 1 a round per worker (up to 3), and nothing with no workers;
+the output piles up at the mine. **Workers** (5 talents, no general, never fight) mine or **haul**: a hauler carries 10 to one of
 your cities, and only then can you spend it. Without resources a galley costs 50, a catapult 80 and a city 60; each
 wood, stone or either takes 10, 15 or 10 off, down to half the base price (a city needs 1 of each to go below 30).
-Take a province with enemy workers and you **recruit** (5 talents each) or kill them; your legion carries off up to 10
-as **loot**. **Craftsmen** (a Roman name and one skill each; 10 wood and 10 stone trades and a rare Jack of all trades)
+**Walls** come in wood (50 with no wood, 13 with 4; defenders +1) or stone (80 with no stone, 20 with 4; defenders +2;
+it can go over a wooden wall). Take a province with enemy workers and you **recruit** (5 talents each) or kill them;
+**loot** is carried by workers set to haul on that tile, 10 each (the army takes nothing). Take a **city** and you take
+its share of the loser's store (the store divided by his cities). A **surveyor** rolls to find wood or stone (2 in 6,
+one more in 6 after each miss). **Craftsmen** (a Roman name and one skill each; 10 wood and 10 stone trades and a rare Jack of all trades)
 are hired from a small pool each round (sealed bids in simultaneous orders). Wood, stone and talents can be traded in
 🤝 Deals. The full rule list, each sentence naming its rule in `engine.js`, is in DESIGN.md, "Resources"; Andy's notes
 in `../legions-resources-notes.md`. On screen: Wood · Stone in the top bar (tap it for **⛏ Mines and workers**: who
@@ -193,25 +221,41 @@ works, who hauls, the piles, Move ▸), the shop's Worker, Mine and 🛠️ Craf
 wood"), the kill-or-recruit sheet, the map key and How to play. Tests: `tests/resources.js` (every named rule),
 `tests/browser-resources.js`, `node tests/sim.js 300 '{"resources":true}'` (with `"simul":true` and `"sieges":true` too).
 
-**Sims, Dec 5, 2026** (300 all-bot games each, 2 to 6 players, to the last Caesar with the 60-round safety net; `node
-tests/sim.js 100 '<options>' 0|100|200`). Resources off is the old game to the last digit (`node tests/sim.js 300`:
-battles/game 22.7, caesars captured 235, inflations 477; and old and new engines give byte-identical wars in 74 games
-across both modes).
+**Sims after Andy's rule changes of Dec 5, 2026** (300 all-bot games each, 2 to 6 players, to the last Caesar with the
+60-round safety net; `node tests/sim.js 100 '<options>' 0|100|200`, three chunks). "Before" is the same run on the engine
+as it was that morning. Every run: 0 errors.
 
-| Run | Errors | Ended by capture | Actions a game | Battles a game | Caesars captured | Win rate by personality |
+| Run | Ended by capture | Actions a game | Battles a game | Caesars captured | Win rate by personality | Wood and stone left in a Caesar's store |
 |---|---|---|---|---|---|---|
-| Normal, off | 0 | 28 | 1408 | 22.7 | 235 | builder 29, conqueror 36, horselord 20, just 33, navigator 19, serpent 23, vulture 28, wall 12 |
-| Normal, **on** | 0 | 30 | 1806 | 21.9 | 182 | builder 29, conqueror 35, horselord 17, just 26, navigator 29, serpent 20, vulture 23, wall 20 |
-| Simultaneous, off | 0 | 38 | 1688 | 20.6 | 318 | builder 26, conqueror 40, horselord 13, just 23, navigator 21, serpent 29, vulture 27, wall 21 |
-| Simultaneous, **on** | 0 | 33 | 2262 | 19.9 | 270 | builder 26, conqueror 37, horselord 14, just 24, navigator 23, serpent 26, vulture 32, wall 17 |
-| Simultaneous + sieges, off | 0 | 41 | 1710 | 23.7 | 324 | builder 30, conqueror 32, horselord 14, just 24, navigator 21, serpent 31, vulture 28, wall 20 |
-| Simultaneous + sieges, **on** | 0 | 37 | 2287 | 25.4 | 274 | builder 24, conqueror 34, horselord 14, just 30, navigator 24, serpent 25, vulture 28, wall 21 |
+| Normal, every option off, before | 28 | 1408 | 22.7 | 235 | builder 29, conqueror 36, horselord 20, just 33, navigator 19, serpent 23, vulture 28, wall 12 | |
+| Normal, every option off, **now** | 18 | 1326 | 19.7 | 240 | builder 33, conqueror 34, horselord 11, just 31, navigator 23, serpent 25, vulture 26, wall 15 | |
+| Normal + resources, before | 30 | 1806 | 21.9 | 182 | builder 29, conqueror 35, horselord 17, just 26, navigator 29, serpent 20, vulture 23, wall 20 | 168 |
+| Normal + resources, **now** | 28 | 1883 | 19.4 | 196 | builder 26, conqueror 36, horselord 16, just 26, navigator 29, serpent 21, vulture 29, wall 16 | 116 |
+| Normal + sieges, **now** (new) | 16 | 1347 | 22.3 | 201 | builder 31, conqueror 34, horselord 13, just 31, navigator 28, serpent 19, vulture 28, wall 14 | |
+| Normal + sieges + resources, **now** (new) | 30 | 1902 | 22.6 | 192 | builder 25, conqueror 35, horselord 19, just 28, navigator 29, serpent 23, vulture 31, wall 10 | 114 |
+| Simultaneous, before | 38 | 1688 | 20.6 | 318 | builder 26, conqueror 40, horselord 13, just 23, navigator 21, serpent 29, vulture 27, wall 21 | |
+| Simultaneous, **now** | 20 | 1767 | 20.4 | 253 | builder 32, conqueror 30, horselord 15, just 31, navigator 22, serpent 25, vulture 26, wall 16 | |
+| Simultaneous + resources, before | 33 | 2262 | 19.9 | 270 | builder 26, conqueror 37, horselord 14, just 24, navigator 23, serpent 26, vulture 32, wall 17 | 123 (first 100 games) |
+| Simultaneous + resources, **now** | 32 | 2454 | 20.2 | 243 | builder 20, conqueror 26, horselord 18, just 27, navigator 33, serpent 27, vulture 28, wall 20 | 74 |
+| Simultaneous + sieges, before | 41 | 1710 | 23.7 | 324 | builder 30, conqueror 32, horselord 14, just 24, navigator 21, serpent 31, vulture 28, wall 20 | |
+| Simultaneous + sieges, **now** | 25 | 1796 | 25.1 | 261 | builder 28, conqueror 33, horselord 17, just 28, navigator 22, serpent 21, vulture 29, wall 19 | |
+| Simultaneous + sieges + resources, before | 37 | 2287 | 25.4 | 274 | builder 24, conqueror 34, horselord 14, just 30, navigator 24, serpent 25, vulture 28, wall 21 | 116 (first 100 games) |
+| Simultaneous + sieges + resources, **now** | 29 | 2492 | 25.5 | 219 | builder 23, conqueror 29, horselord 19, just 23, navigator 31, serpent 26, vulture 26, wall 24 | 74 |
 
-With resources on, a game has about 9 mines, 33 to 48 workers and 5 to 7 craftsmen; mines dig 1,070 to 1,230 wood and
-stone, 330 to 420 of it is spent on discounts, and a Caesar ends with about 120 to 170 in store (the bots dig more than
-they spend: see the open questions). Galleys getting cheaper lifts the Navigator (19% to 29% in the normal game); the
-Wall gains a little from cheap catapults; the Conqueror still leads every run. In simultaneous orders bots recruit few
-captives (about 1 in 30): the choice comes after the buy, when their talents are spent.
+What moved, and why:
+- **The plain game** (22.7 to 19.7 battles): bots lost ⭐ Promote in the buy step, so camps left with no leader stay
+  stuck; that alone gives 19.8 battles, 236 Caesars, 469 inflations, and the old engine with only that one bot line
+  removed prints the same output to the byte as the new engine with bots that never promote or use the table. The
+  bots' table offers (about 2.5 posted and 1.6 taken a game, mostly peace) are the rest.
+- **Bots almost never promote** (0 in 20 plain wars; 1 in 100 simultaneous wars): they spend their treasury when they
+  buy, and battles come before the next tribute, so a winner rarely has 60 talents to hand. A question for Andy.
+- **Wood and stone**: a game digs about 1,190 (normal) or 950 (simultaneous) and spends about 600 or 470 (it was about
+  415 in normal turns), on walls above all. The store at the end fell from about 168 to about 115 in normal turns and
+  to about 74 in simultaneous orders (from about 120). Bots still dig more than they spend.
+- **Sieges in normal turns**: about 5 sieges a game, 2 of them dug in; battles rise from 19.7 to 22.3 a game because a
+  dug-in siege is fought again each turn.
+- **Simultaneous orders** end by capture less often (38 to 20 of 300): diplomacy now comes before the buy, bots have
+  their whole tribute in hand when they write offers; the likely cause is more ransoms and peace (not measured).
 
 ## Bot personalities (secret)
 Every bot gets one at random, with a neutral Roman name; the results screen reveals who was who.

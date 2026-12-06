@@ -126,7 +126,7 @@
     add('turn', v.turn === pid, 'your turn', `it is ${nm(v, v.turn)}'s turn`);
     add('step', steps.includes(v.step), stepText[0], stepText[1]);
   }
-  const ITEM_NAME = { i: 'infantry', c: 'cavalry', k: 'a catapult', galley: 'a galley', city: 'a city', fort: 'walls', worker: 'a worker', mine: 'a mine' };
+  const ITEM_NAME = { i: 'infantry', c: 'cavalry', k: 'a catapult', galley: 'a galley', city: 'a city', fort: 'walls', fortS: 'a stone wall', worker: 'a worker', mine: 'a mine' };
   // at: the province (city, walls) or sea (galley) it goes to; leave it out for the shop button (any place will do)
   // use: the most wood and stone the buyer will spend (resources on; default: all of it, as the shop sends)
   function buyChecklist(v, pid, item, at, use) {
@@ -147,6 +147,11 @@
     } else if (item === 'city') {
       if (at == null) add('site', mineNoCity.length, `${plural(mineNoCity.length, 'province')} of yours without a city`, 'every province of yours has a city');
       else { add('hold', v.own[at] === pid, `you hold ${P[at].name}`, `${P[at].name} isn't yours`); add('site', !v.city[at], `${P[at].name} has no city yet`, `${P[at].name} has a city already`); }
+    } else if (item === 'fortS') { // a stone wall: around a city of yours with no wall or a wooden one (Resources on)
+      const open2 = P.filter(p => v.own[p.id] === pid && v.city[p.id] && (v.fort[p.id] | 0) < 2);
+      add('res', RO, 'Resources is on', 'stone walls need the Resources option');
+      if (at == null) add('site', open2.length, `${plural(open2.length, 'city', 'cities')} of yours without a stone wall`, 'every city of yours has a stone wall');
+      else { add('hold', v.own[at] === pid, `you hold ${P[at].name}`, `${P[at].name} isn't yours`); add('city', !!v.city[at], `${P[at].name} has a city`, `${P[at].name} has no city to wall`); add('site', (v.fort[at] | 0) < 2, v.fort[at] ? `${P[at].name} has a wooden wall to build over` : `${P[at].name} has no walls yet`, `${P[at].name} has a stone wall already`); }
     } else if (item === 'fort') {
       if (at == null) add('site', mineOpen.length, `${plural(mineOpen.length, 'city', 'cities')} of yours without walls`, 'no city of yours is without walls');
       else { add('hold', v.own[at] === pid, `you hold ${P[at].name}`, `${P[at].name} isn't yours`); add('city', !!v.city[at], `${P[at].name} has a city`, `${P[at].name} has no city to wall`); add('site', !v.fort[at], `${P[at].name} has no walls yet`, `${P[at].name} is walled already`); }
@@ -251,6 +256,15 @@
     const add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {}));
     const its = (opts && opts.intents) || [], myTurn = v.turn === pid, home = me.home;
     const caesar = LR.caesarOf(v, pid);
+    // simultaneous orders, the diplomacy round (it opens the round since Dec 5, 2026): the seat's projection reads like
+    // its own march, but the thing to do now is write offers, so say that and nothing about marching yet
+    if (v.simProj === 'sdiplo') {
+      tableAdvice(v, pid, add);
+      const held = v.leaders.find(l => !l.alive && l.pid === pid && l.held != null && !v.players[l.held].out);
+      if (held) add(60, 'ransom', `${nm(v, held.held)} holds General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy`, { tab: 'diplomacy' });
+      add(20, 'offers', 'Diplomacy comes first: write offers in secret (peace, ransoms, buying a general), then ✓ Done. All are delivered at once, before anyone buys or bids', { tab: 'diplomacy' });
+      return sortA(out);
+    }
     // envoys waiting for your answer
     const off = (v.offers || []).find(o => o.to === pid);
     if (off) add(97, 'offer', `${nm(v, off.from)} offers peace for ${plural(off.years, 'year')}: answer in 🕊️ Diplomacy`, { tab: 'diplomacy' });
@@ -268,6 +282,9 @@
       const text = it.attack ? `⚠ ${who} will likely attack ${cz ? 'your Caesar in ' : ''}${P[it.to].name} next turn: ${n} against your ${myN}. ${fix[0].toUpperCase() + fix.slice(1)}` : `⚠ ${who} will likely take ${P[it.to].name}${hm ? ', your home,' : ''} next turn (+${P[it.to].value} tribute for them)`;
       add(worst.pri, 'threat', text, { prov: it.to });
     }
+    tableAdvice(v, pid, add);
+    const promo = (v.promo || []).find(x => x.pid === pid);
+    if (promo && promoteChecklist(v, pid, promo.at).ok) add(88, 'promote', `You won in ${P[promo.at].name}: ⭐ promote a soldier there to general (${LR.price(v, 'gen')} talents), before this turn ends`, { prov: promo.at, tab: 'promote' });
     if (!myTurn) {
       add(10, 'wait', `${nm(v, v.turn)} is ${v.step === 'buy' ? 'spending the treasury' : v.step === 'battle' ? 'in battle' : 'marching'}. While you wait, plan your marches, muster or send envoys`, { tab: 'plan' });
       return sortA(out);
@@ -280,7 +297,8 @@
         else {
           const mine = LR.units(v, b.at, pid), them = LR.units(v, b.at, b.def), adv = LR.advantage(v, b);
           const edge = adv.att ? `, you roll +${adv.att}` : adv.def ? `, they roll +${adv.def}` : '';
-          add(90, 'battle', `Battle for ${P[b.at].name}: your ${count(mine)} against ${nm(v, b.def)}'s ${count(them)}${edge}. ${b.fired && LR.retreatTo(v).length && strength(mine) < strength(them) ? 'Losing? Retreat saves your leaders' : 'Fight a round, or to the end'}`, { prov: b.at });
+          if (b.siege) add(91, 'battle', `Siege of ${P[b.at].name}: its ${count(them)} defenders fire first, then your ${count(mine)}${edge}. ${b.fired ? 'Storm it, dig in (the siege goes on next turn) or retreat (they fire as you go)' : 'Fight one exchange, then choose: storm, dig in or retreat'}`, { prov: b.at });
+          else add(90, 'battle', `Battle for ${P[b.at].name}: your ${count(mine)} against ${nm(v, b.def)}'s ${count(them)}${edge}. ${b.fired && LR.retreatTo(v).length && strength(mine) < strength(them) ? 'Losing? Retreat saves your leaders' : 'Fight a round, or to the end'}`, { prov: b.at });
         }
       }
       return sortA(out);
@@ -320,7 +338,7 @@
       const hT = threat(v, pid, home);
       if (hT && hT.s > defence(v, pid, home) && can('i')) add(84, 'troops', `${nm(v, hT.pid)}'s ${hT.n} are next to ${P[home].name}, you have ${troopsOf(v, home, pid)} there: buy infantry (${pr('i')} each)`, { prov: home, tab: 'i' });
       const open = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id]).map(p => ({ p, t: threat(v, pid, p.id) })).filter(x => x.t && x.t.s > 0).sort((a, b) => b.t.s - a.t.s)[0];
-      if (open && can('fort', open.p.id)) add(80, 'fort', `Wall ${open.p.name} (${pr('fort')} talents): ${nm(v, open.t.pid)}'s ${open.t.n} are close. Walls give its defenders +1`, { prov: open.p.id, tab: 'fort' });
+      if (open && can('fort', open.p.id)) add(80, 'fort', `Wall ${open.p.name} (${pr('fort')} talents): ${nm(v, open.t.pid)}'s ${open.t.n} are close. ${LR.resOn(v) ? 'A wooden wall gives its defenders +1, a stone wall +2' : 'Walls give its defenders +1'}`, { prov: open.p.id, tab: 'fort' });
       const gensHome = LR.leadersAt(v, home, pid).filter(l => l.kind === 'general').length, atHome = troopsOf(v, home, pid);
       if (gensHome && atHome < 3 && can('i')) add(64, 'troops', `${plural(gensHome, 'general')} in ${P[home].name} ${gensHome === 1 ? 'has' : 'have'} ${atHome ? `only ${plural(atHome, 'troop')}` : 'no troops'} to lead: buy infantry (${pr('i')} each)`, { prov: home, tab: 'i' });
       const pairs = []; for (const p of P) if (v.own[p.id] === pid && v.city[p.id]) for (const q of p.adj) if (q > p.id && roadChecklist(v, pid, p.id, q).ok) pairs.push([p.id, q]);
@@ -330,9 +348,9 @@
       if (site && can('city', site.p.id) && gold >= pr('city') + pr('i')) add(50, 'city', `Found a city in ${site.p.name} (${pr('city')} talents): +5 tribute a turn, paid back in ${Math.ceil(pr('city') / 5)} turns`, { prov: site.p.id, tab: 'city' });
       if (!v.opts.noInflation && v.inflation === 1 && me.income >= 85 && me.income < 100) add(30, 'inflation', `Your tribute is ${me.income}: past 100, every price doubles for everyone`);
       if (can('i') && !out.some(a => a.k === 'troops')) add(20, 'buy', `Spend ${gold} talents: infantry ${pr('i')}, cavalry ${pr('c')}, catapult ${pr('k')}. New troops muster in ${P[home].name}`, { tab: 'i' });
-      // promote: troops with no leader get a general of their own
-      const stuck = P.filter(p => count(LR.units(v, p.id, pid)) && !LR.leadersAt(v, p.id, pid).length && LR.canPromote && !LR.canPromote(v, pid, p.id))[0];
-      if (stuck) add(66, 'promote', `${plural(troopsOf(v, stuck.id, pid), 'troop')} in ${stuck.name} have no leader: ⭐ promote one to general (${pr('gen')} talents)`, { prov: stuck.id, tab: 'promote' });
+      // troops with no leader: promotions now come only from battles they win, so a general must be bought or sent
+      const stuck = P.filter(p => count(LR.units(v, p.id, pid)) >= 2 && !LR.leadersAt(v, p.id, pid).length && !(v.fort[p.id] && v.own[p.id] === pid))[0];
+      if (stuck) add(46, 'leaderless', `${plural(troopsOf(v, stuck.id, pid), 'troop')} in ${stuck.name} have no leader: send a general, or buy one at home (${pr('gen')} talents). Promotions come only from battles you win`, { prov: stuck.id, tab: 'gen' });
       resAdvice(v, pid, add);
       if (v.simProj) add(5, 'end', `Done buying? Tap ✓ Done: what you bought is placed when everyone is done (${gold} talents left)`, { tab: 'end' });
       else add(5, 'end', `Done buying? End turn ▸ (you keep ${gold} talents)`, { tab: 'end' });
@@ -384,15 +402,25 @@
   ];
 
   // ---------- promote a soldier: why the ⭐ button is blocked (agrees with LR.check) ----------
+  // Promotions come only from battles you win (Andy, Dec 5, 2026): the offer is st.promo (normal turns, until the turn
+  // ends) or the choice right after the battle (simultaneous orders).
   function promoteChecklist(v, pid, at) {
     const { items, add } = maker(), pl = v.players[pid];
-    if (v.opts && v.opts.simul) { add('step', v.step === 'sbuy', 'buying time', 'you promote while you buy'); add('done', !(v.sim && v.sim.done[pid]), 'still buying', 'you are done for this phase'); }
-    else turnItems(add, v, pid, ['buy'], ['buying time', 'you promote while you buy']);
-    add('home', LR.ownsHome(v, pid), `you hold ${P[pl.home].name}, your home`, `${P[pl.home].name}, your home, is lost`);
+    add('play', v.phase === 'play', 'the war is on', 'the war is over');
+    if (v.opts && v.opts.simul) { const w = v.sim && v.sim.wait; add('won', !!(w && w.kind === 'promote' && w.who.includes(pid) && (at == null || w.at === at)), 'you just won a battle there', 'promotions come from battles you win: none to make now'); }
+    else add('won', (v.promo || []).some(x => x.pid === pid && (at == null || x.at === at)), at == null ? 'you won a battle this turn' : `you won the battle for ${P[at].name} this turn`, 'promotions come from battles you win: none to make there now');
     const cost = LR.price(v, 'gen'); add('gold', pl.gold >= cost, `${pl.gold} of ${cost} talents`);
     const n = LR.genCount(v, pid); add('cap', n < LR.GEN_CAP, `${n} of at most ${LR.GEN_CAP} generals`, `you have ${LR.GEN_CAP} generals, the most allowed`);
-    if (at != null) { add('inf', LR.units(v, at, pid).i >= 1, `infantry of yours in ${P[at].name}`, `no infantry of yours in ${P[at].name}`); add('lead', !LR.leadersAt(v, at, pid).length, 'no leader there yet', 'a leader is there already'); }
+    if (at != null) add('inf', !/infantry/.test(LR.canPromote(v, pid, at) || ''), `infantry of yours in ${P[at].name}`, `no infantry of yours in ${P[at].name}`);
     return done(items);
+  }
+  // ---------- open offers to the table: what is there for you, and yours ----------
+  function tableAdvice(v, pid, add) {
+    const T = v.table || [], mine = T.find(o => o.from === pid), open = T.filter(o => o.from !== pid && !LR.tableTakeCheck(v, pid, o));
+    const asked = ((v.sim && v.sim.priv[pid] && v.sim.priv[pid].take) || [])[0];
+    if (asked != null && v.players[asked]) add(14, 'table', `You asked for ${nm(v, asked)}'s table offer: it is settled when everyone is done (ties go by the 🦅 token)`, { tab: 'table' });
+    else if (open.length) add(42, 'table', `📣 On the table: ${nm(v, open[0].from)} offers ${LR.tableText(v, open[0])}${open.length > 1 ? ` (and ${open.length - 1} more)` : ''}. The first to accept gets it`, { tab: 'table' });
+    if (mine) add(8, 'table', `📣 Your offer is on the table (${LR.tableText(v, mine)}) until the round ends`, { tab: 'table' });
   }
 
   // ---------- resources (an option): what to do with the mines, the workers and the store ----------
@@ -405,6 +433,12 @@
     if (v.step === 'move' || v.simProj === 'sorders') {
       const loaded = hands.find(h => h.job === 'haul' && h.cargo.wood + h.cargo.stone && !h.moved && !LR.canUnloadAt(v, pid, h.loc));
       if (loaded) add(56, 'haul', `Your hauler in ${P[loaded.loc].name} carries ${loaded.cargo.wood + loaded.cargo.stone}: walk him to one of your cities to unload (⛏ Workers)`, { tab: 'workers', prov: loaded.loc });
+      const empty = mineList.find(p => !LR.miners(v, p).length && !LR.besieged(v, p));
+      if (empty != null) add(52, 'nominers', `Your ${R.land[empty]} mine in ${P[empty].name} has no workers: it digs nothing. Walk a worker there and set him to ⛏ mine`, { tab: 'workers', prov: empty });
+      const lootAt = Object.keys(R.pile).map(Number).filter(p => v.own[p] === pid && !R.mines[p] && R.pile[p].wood + R.pile[p].stone > 0 && !hands.some(h => h.job === 'haul' && h.loc === p)).sort((a, b) => R.pile[b].wood + R.pile[b].stone - R.pile[a].wood - R.pile[a].stone)[0];
+      if (lootAt != null) { const n = R.pile[lootAt].wood + R.pile[lootAt].stone, here = hands.filter(h => h.loc === lootAt).length; add(50, 'loot', `${n} wood and stone lie in ${P[lootAt].name}: ${here ? `set your ${plural(here, 'worker')} there to 🧺 haul` : 'send workers to haul it'} (10 each)`, { tab: 'workers', prov: lootAt }); }
+      const sv = hands.find(h => LR.skillOf(h) === 'surveyor' && !LR.canSurvey(v, pid, h.id));
+      if (sv) add(40, 'survey', `Your surveyor in ${P[sv.loc].name} can survey for wood or stone: ${LR.surveyChance(sv)} in ${LR.SURVEY.of} this time (⛏ Workers)`, { tab: 'workers', prov: sv.loc });
       const pile = mineList.map(p => ({ p, n: (R.pile[p] ? R.pile[p].wood + R.pile[p].stone : 0) })).filter(x => x.n >= 6 && !hands.some(h => h.job === 'haul' && h.loc === x.p)).sort((a, b) => b.n - a.n)[0];
       if (pile) add(48, 'pile', `${pile.n} ${R.land[pile.p]} wait at your mine in ${P[pile.p].name}: send a hauler (⛏ Workers)`, { tab: 'workers', prov: pile.p });
       const idle = hands.find(h => !h.moved && h.job === 'mine' && !LR.miners(v, h.loc).some(x => x.id === h.id) && mineList.length);
@@ -415,29 +449,36 @@
       if (site && buyChecklist(v, pid, 'mine', site.id).ok) add(57, 'mine', `Open a ${R.land[site.id]} mine in ${P[site.id].name} (${LR.resUse(v, pid, { item: 'mine', at: site.id }).cost} talents): wood and stone make galleys, catapults and cities cheaper`, { tab: 'mine', prov: site.id });
       const thin = mineList.find(p => LR.miners(v, p).length < 2 && !hands.some(h => h.loc !== p && h.job === 'mine' && !LR.miners(v, h.loc).some(x => x.id === h.id)));
       if (thin != null && buyChecklist(v, pid, 'worker').ok) add(54, 'worker', `Your mine in ${P[thin].name} has ${plural(LR.miners(v, thin).length, 'worker')}: hire workers (${LR.price(v, 'worker')} talents each) and walk them there`, { tab: 'worker' });
+      const wallAt = it2 => P.filter(p => v.own[p.id] === pid && v.city[p.id] && (it2 === 'fort' ? !v.fort[p.id] : (v.fort[p.id] | 0) < 2))[0];
+      if (me.stone >= 4 && wallAt('fortS') && buyChecklist(v, pid, 'fortS', wallAt('fortS').id).ok) add(45, 'stonewall', `With your stone, a stone wall around ${wallAt('fortS').name} costs ${LR.resBest(v, pid, 'fortS', 1).cost} talents: its defenders get +2`, { tab: 'fortS', prov: wallAt('fortS').id });
+      else if (me.wood >= 4 && wallAt('fort') && buyChecklist(v, pid, 'fort', wallAt('fort').id).ok) add(45, 'woodwall', `With your wood, a wooden wall around ${wallAt('fort').name} costs ${LR.resBest(v, pid, 'fort', 1).cost} talents: its defenders get +1`, { tab: 'fort', prov: wallAt('fort').id });
       for (const item of ['city', 'galley', 'k']) { const best = LR.resBest(v, pid, item, 1); if ((best.wood || best.stone) && me.gold >= best.cost && LR.price(v, item) > best.cost) { add(44, 'discount', `With your ${[best.wood && best.wood + ' wood', best.stone && best.stone + ' stone'].filter(Boolean).join(' and ')}, ${ITEM_NAME[item]} costs ${best.cost} talents, not ${LR.price(v, item)}`, { tab: item }); break; } }
     }
   }
   const h2name = h => (h.kind === 'craft' ? LR.CRAFT[h.type].name.toLowerCase() : 'worker');
   const RES_HOWTO = `<h3>Resources (an option)</h3><p>Two resources: <b>wood</b> (a log on the map) and <b>stone</b> (a stone block). Talents are still the money. Each Caesar has a wood province and a stone province 3 to 5 steps from home, and there are a few more. Everyone starts with 3 wood and 3 stone.</p>
-      <ul><li><b>Mines</b> (20 talents) go on wood or stone land you hold. A mine gives 1 a round, and 1 for each worker once 2 or 3 work there. It holds 3.</li>
+      <ul><li><b>Mines</b> (20 talents) go on wood or stone land you hold. A mine gives 1 a round for each worker in it, up to 3. <b>A mine with no workers gives nothing.</b></li>
       <li><b>Workers</b> (5 talents) need no general and never fight. Set each one to <b>⛏ mine</b> or <b>🧺 haul</b>. What a mine makes piles up there; a hauler carries up to 10 to one of your <b>cities</b>, and only then can you spend it.</li>
       <li><b>What it buys:</b> nothing needs wood or stone, but without them a galley costs 50, a catapult 80 and a city 60. Each wood takes 10 off a galley, each stone 15 off a catapult, each wood or stone 10 off a city (a city needs at least 1 of each to go below 30). Never below half price.</li>
-      <li><b>Capture:</b> take a province with enemy workers and you choose: <b>recruit</b> them (5 talents each) or kill them. Your legions also carry off up to 10 as <b>loot</b>, and unload it at your city. What is left on the pile belongs to whoever holds the land.</li>
-      <li><b>Craftsmen</b> are people with a name and a skill (counts as 2 workers, doubles a mine, carries 25, sends the mine's output straight home, fights, finds new stone, and more). A few are offered each round; ${'hire them when you buy'} (with simultaneous orders: a sealed bid). A wood craftsman works only wood mines, a stone one only stone.</li>
-      <li><b>Trade:</b> wood, stone and talents can be traded in 🕊️ Diplomacy (🤝 Deals).</li></ul>`;
+      <li><b>Walls come in wood or stone.</b> A <b>wooden wall</b> uses wood (50 talents with none, 10 off for each wood, never below 13) and gives its defenders +1. A <b>stone wall</b> uses stone (80 with none, 15 off for each stone, never below 20) and gives +2. You can build a stone wall over a wooden one.</li>
+      <li><b>Capture:</b> take a province with enemy workers and you choose: <b>recruit</b> them (5 talents each) or kill them. A caught hauler drops his load on the pile. <b>Loot is carried by workers:</b> the pile belongs to whoever holds the land, and each worker of yours there (your own, or one you recruit) set to 🧺 haul carries 10 home. Your army alone takes nothing.</li>
+      <li><b>Taking a city</b> takes a share of its owner's store of wood and stone: the store divided by the cities they had (their only city: all of it).</li>
+      <li><b>Craftsmen</b> are people with a name and a skill (counts as 2 workers, doubles a mine, carries 25, sends the mine's output straight home, fights, surveys for wood or stone, and more). A few are offered each round; ${'hire them when you buy'} (with simultaneous orders: a sealed bid). A wood craftsman works only wood mines, a stone one only stone.</li>
+      <li><b>The surveyor</b> can survey the province he stands in, once a round. It is a roll: 2 in 6 the first time, one more in 6 after each miss, and back to 2 in 6 after a find. A find is wood or stone, by chance. His button shows the chance.</li>
+      <li><b>Trade:</b> wood, stone and talents can be traded in 🕊️ Diplomacy (🤝 Deals), or offered to everyone with 📣 Offer to the table.</li></ul>`;
   // ---------- simultaneous orders: what to do in each phase (the secret phases use the projection's advice) ----------
   const STEP_NAME = { sbuy: 'Buy', sorders: 'Orders', sreveal: 'Reveal', sdiplo: 'Diplomacy', sanswer: 'Answers' };
   function simAdvice(v, pid) {
     const out = [], add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {})), S = v.sim; if (!S) return out;
+    tableAdvice(v, pid, add);
     const waitingFor = () => v.order.filter(q => !v.players[q].out && !S.done[q] && q !== pid).map(q => nm(v, q));
     if (['sbuy', 'sorders', 'sdiplo', 'sanswer'].includes(v.step) && S.done[pid]) { const w = waitingFor(); add(10, 'wait', w.length ? `✓ You're done. Waiting for ${w.join(', ')}` : '✓ Everyone is done'); return out; }
-    if (v.step === 'sbuy') add(20, 'buy', 'Buy in secret: troops, cities, walls, roads, ⭐ promotions and sealed bids for mercenaries. Then ✓ Done', { tab: 'end' });
+    if (v.step === 'sbuy') add(20, 'buy', 'Buy in secret: troops, cities, walls, roads and sealed bids for mercenaries. Then ✓ Done', { tab: 'end' });
     if (v.step === 'sorders') add(20, 'orders', 'Give orders in secret: tap a camp, then where it marches. Then ✓ Done: every march moves at once', { tab: 'end' });
     if (v.step === 'sdiplo') {
       const held = v.leaders.find(l => !l.alive && l.pid === pid && l.held != null && !v.players[l.held].out);
       if (held) add(60, 'ransom', `${nm(v, held.held)} holds General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy`, { tab: 'diplomacy' });
-      add(20, 'offers', 'Diplomacy round: write offers in secret (peace, ransoms, buying a general), then ✓ Done. All are delivered at once', { tab: 'diplomacy' });
+      add(20, 'offers', 'Diplomacy comes first: write offers in secret (peace, ransoms, buying a general), then ✓ Done. All are delivered at once, before anyone buys or bids', { tab: 'diplomacy' });
     }
     if (v.step === 'sanswer') { const mine = (S.offers || []).filter(o => o.to === pid).length; add(97, 'answer', `${plural(mine, 'offer')} to you: agree or disagree with each, then ✓ Done (unanswered means disagree)`, { tab: 'diplomacy' }); }
     if (v.step === 'sreveal') {
@@ -447,6 +488,7 @@
         if (w.kind === 'swap') { const t = w.task, o = t.A.pid === pid ? t.B : t.A; add(98, 'choose', `Clash on the road with ${nm(v, o.pid)}: fight on, or retreat${(w.opts[pid] || []).length ? '' : ' (nowhere to run: you must fight)'}`, { prov: o.from }); }
         if (w.kind === 'swapgo') add(98, 'choose', `${nm(v, w.R.pid)} ran from the clash: march on to ${P[w.F.to].name}, or go back to ${P[w.F.from].name}`, { prov: w.F.to });
         if (w.kind === 'siege') add(98, 'choose', `Siege of ${P[w.at].name}: storm it now, dig in (the siege goes on next round), or leave`, { prov: w.at });
+        if (w.kind === 'promote') add(98, 'choose', `You won in ${P[w.at].name}: ⭐ promote a soldier there to general for ${w.cost} talents, or not`, { prov: w.at });
         if (w.kind === 'captive') { const n = LR.captivesOf(v, pid).reduce((a, c) => a + c.ids.length, 0); add(98, 'choose', `You caught ${plural(n, 'worker')}: recruit them (${LR.recruitCost(v)} talents each) or kill them, in secret`); }
       } else if (w) add(15, 'wait', `Waiting for ${w.who.filter(q => !(S.priv[q] || {}).choice).map(q => nm(v, q)).join(', ')} to choose`);
       else add(12, 'watch', 'The orders are revealed: watch every march move together, then the battles one by one');
@@ -455,7 +497,7 @@
     return sortA(out);
   }
   // How to play: the simultaneous-orders mode, sieges and promotions (ui.js shows it; tests/explain.js reads it)
-  const SIMUL_HOWTO = `<h3>Simultaneous orders (an option)</h3><p>Everyone plays at the same time. Each round: <b>1. Tribute</b> for all. <b>2. Buy</b> in secret (nobody sees what you bought until everyone is ✓ Done); mercenaries go by <b>sealed bid</b>: bid at least your own price, the best bid wins and pays, the others pay nothing. <b>3. Orders</b> in secret: tap a camp, then where it marches (the same planning screen as "Plan marches"). <b>4. Reveal:</b> every order shows as an arrow, then all the marches move at once. <b>5. Battles</b>, one after another. <b>6. Diplomacy:</b> everyone writes offers in secret; they arrive together, and each Caesar answers agree or disagree. <b>7.</b> The 🦅 <b>first-player token</b> passes on.</p>
+  const SIMUL_HOWTO = `<h3>Simultaneous orders (an option)</h3><p>Everyone plays at the same time. Each round: <b>1. Tribute</b> for all. <b>2. Diplomacy:</b> everyone writes offers in secret; they arrive together, and each Caesar answers agree or disagree. Deals made here count before anyone buys. <b>3. Buy</b> in secret (nobody sees what you bought until everyone is ✓ Done); mercenaries go by <b>sealed bid</b>: bid at least your own price, the best bid wins and pays, the others pay nothing. <b>4. Orders</b> in secret: tap a camp, then where it marches (the same planning screen as "Plan marches"). <b>5. Reveal:</b> every order shows as an arrow, then all the marches move at once. <b>6. Battles</b>, one after another; the winner of a battle may ⭐ promote a soldier. <b>7.</b> The 🦅 <b>first-player token</b> passes on.</p>
       <ul><li><b>Holding firm:</b> troops that didn't move (or were just bought) shoot first when attacked; then everyone rolls at once. Only the troops already there get that first shot.</li>
       <li><b>Parting shot:</b> leave a province just as an enemy marches in, and they get one free roll at you.</li>
       <li><b>Swap:</b> two armies marching into each other's provinces fight one round on the road. Then both choose in secret: fight on, or retreat. Both retreat: they switch places. One runs: the other gets a free shot at it, then picks which province to take.</li>
@@ -463,9 +505,11 @@
       <li><b>Nowhere to run:</b> you can only retreat into your own or unowned land with no fighting in it. If there is none, you fight to the end.</li>
       <li><b>The 🦅 token:</b> whoever holds it goes first whenever things must happen in order (battles, ties, deals). It moves to the next Caesar each round.</li>
       <li><b>The timer:</b> with two or more people, the last one still deciding gets a countdown (set it on the start screen). When it ends, what they have is sent.</li></ul>
-      <h3>Sieges (an option, with simultaneous orders)</h3><p>Attack a city its owner defends and it's a siege: the <b>defenders fire first</b>, then the attackers. After each exchange the attackers choose: <b>storm</b> it now, <b>dig in</b> (the siege goes on, one exchange a round, and the city is trapped), or <b>leave</b> (the defenders get a parting shot). Trapped defenders who march out take the besiegers' parting shot (a break-out). Troops arriving to help a siege don't shoot the round they arrive; troops marching in to help the defenders take one shot from the besiegers first.</p>`;
-  const PROMOTE_HOWTO = `<b>⭐ Promote a soldier:</b> while you buy, pay a general's price (60, more with inflation) to make one infantry a general, in any province where you have troops and no leader. He leads them at once.`;
+      <h3>Sieges (an option, in normal turns and in simultaneous orders)</h3><p>With Sieges on, a city its owner defends is only ever attacked by siege: the <b>defenders fire first</b>, then the attackers who are left. After an exchange the attackers choose: <b>storm</b> it now, <b>dig in</b> (the siege goes on, and the city is trapped), or <b>leave</b> (the defenders get a parting shot). Trapped defenders who march out take the besiegers' parting shot (a break-out). Troops arriving to help a siege don't shoot when they arrive; troops marching in to help the defenders take one shot from the besiegers first. Walls still help the defenders (+1, a stone wall +2), and a sapper or an engineer gives the attackers +1.</p>
+      <p><b>In normal turns:</b> the siege is fought on the attacker's turn. Fight one exchange, then Storm, ⛏️ Dig in or Retreat. A dug-in siege goes on in the attacker's next turn; nothing is fought on the defender's turn. While it lasts only the owner and the besieger may march in, and the two can't sign peace.</p>`;
+  const PROMOTE_HOWTO = `<b>⭐ Promote a soldier:</b> promotions come only from battles you win. Right after you win a land battle you may pay a general's price (60, more with inflation) to make one of your surviving infantry there a general. The offer is made once and lapses (in normal turns, when the turn in progress ends). Otherwise, buy a general at home.`;
+  const TABLE_HOWTO = `<b>📣 Offer to the table:</b> at any time, on your turn or not, you may post one open offer for everyone to see: a trade of talents, wood and stone, peace, a ransom for one of your generals, or one of your generals for sale. Any other Caesar may accept; the first to accept gets it (in simultaneous orders, ties in one phase go by the 🦅 token). You can withdraw it, and it lapses when the round ends. Trades happen at once; peace and generals take effect at the end of the turn in progress (or with the next diplomacy round). If someone can no longer pay, the deal fails.`;
 
-  const LRHelp = { RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
+  const LRHelp = { TABLE_HOWTO, tableAdvice, RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
   if (typeof module !== 'undefined' && module.exports) module.exports = LRHelp; else root.LRHelp = LRHelp;
 })(typeof window !== 'undefined' ? window : globalThis);

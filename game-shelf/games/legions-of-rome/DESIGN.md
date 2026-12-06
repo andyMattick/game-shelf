@@ -15,27 +15,36 @@ are marked **(flagged)**.
 Each sentence names its rule in `engine.js` (the "Simultaneous orders" section; `LR.SIM_RULES` lists them).
 
 ### The round
+Andy, Dec 5, 2026 (later the same day): "with it simultaneous, we added the negotiation phase before mercenary please?"
+**(flagged)** Read as: the diplomacy round moves to right before the secret buy, in every round including the first.
+The order is now tribute, diplomacy, buy (with the sealed bids), orders, reveal and moves, battles, pass the token.
+The old order was tribute, buy, orders, reveal and moves, battles, diplomacy, pass the token. So a deal struck in the
+round (talents, wood, stone, peace, a general) is in force before anyone bids or buys, and a peace signed there limits
+that round's orders.
+
 1. **Tribute** (`simTribute`): at the start of each round every Caesar who holds his home collects tribute at once
    (halved for an oathbreaker), as in the normal game.
-2. **Buy** (`simBuy`): everyone buys and places at the same time, in secret. Purchases wait in that Caesar's private
+2. **Diplomacy** (`simDiplomacy`): every Caesar writes offers in secret (to whom and what: peace with or without
+   prisoners, a ransom, or talents for a general). They are revealed and delivered all at once. Each receiver answers
+   each offer agree or disagree, in secret and at the same time (no counter-offers). Accepted deals take effect in
+   token order; a deal an earlier one made impossible fails, with the reason. Envoys travel only in this round
+   (open offers to the table, below, can be posted at any time).
+3. **Buy** (`simBuy`): everyone buys and places at the same time, in secret. Purchases wait in that Caesar's private
    orders and are paid for and placed only when everyone is done (`simBuyReveal`, in token order); until then the
    others see only who is done. Prices, limits and places are the normal ones.
-3. **Sealed bids for mercenaries** (`sealedBid`): during the buy, each Caesar may bid talents, in secret, on any band in
+4. **Sealed bids for mercenaries** (`sealedBid`): during the buy, each Caesar may bid talents, in secret, on any band in
    the market. The lowest bid allowed is that Caesar's own price for the band (so holding its homeland still makes it
    cheaper). Talents bid are held back while you buy, so you can't overspend. When the buys are placed, the best bid
    takes each band (ties by token order) and pays its bid; the others pay nothing. The guerrilla rules (no peace with
    the province's owner, nobody else's troops there) are checked after the bids are settled; a winner who fails them
    loses the band to the next best bid.
-4. **Orders** (`simOrder`): everyone plans marches at the same time, in secret, with the march-planning screen. A
+5. **Orders** (`simOrder`): everyone plans marches at the same time, in secret, with the march-planning screen. A
    leader gets one order; galleys may sail on their own. Mustering is allowed in the buy and orders phases.
-5. **Reveal and moves** (`simReveal`): all orders show as arrows, then swaps and ambushes are settled, then every march
+6. **Reveal and moves** (`simReveal`): all orders show as arrows, then swaps and ambushes are settled, then every march
    moves at once.
-6. **Battles** (`simBattle`): every province or sea with enemies in it after the moves has a battle; battles are fought
-   one after another, in token order, each shown in full in the arena or on the map.
-7. **Diplomacy** (`simDiplomacy`): every Caesar writes offers in secret (to whom and what: peace with or without
-   prisoners, a ransom, or talents for a general). They are revealed and delivered all at once. Each receiver answers
-   each offer agree or disagree, in secret and at the same time (no counter-offers). Accepted deals take effect in
-   token order; a deal an earlier one made impossible fails, with the reason. Envoys travel only in this round.
+7. **Battles** (`simBattle`): every province or sea with enemies in it after the moves has a battle; battles are fought
+   one after another, in token order, each shown in full in the arena or on the map. The winner of a land battle may
+   promote a soldier (`promote`, below).
 8. **Pass the token** (`token`): the next Caesar in turn order takes the first-player token, and the next round starts.
 
 ### The first-player token (`token`)
@@ -94,7 +103,8 @@ becomes "retreat", a pass-through choice "pass through", and "where to go" becom
   owns it), aims at the biggest enemy army there (ties: token order). Treaty partners never aim at each other. Hits
   are taken after everyone has rolled, and no unit is hit twice in one round.
 - **Treaties** (`simTreaty`, default): an order can't go into a treaty partner's land or armies (in this mode a march
-  can't break a treaty). Treaties are signed only in the diplomacy round, so no order is ever cut off mid-phase.
+  can't break a treaty). Treaties are signed only in the diplomacy round (a peace taken from the table waits for it),
+  so no order is ever cut off mid-phase.
 - **Battles are fought to the end** (default): orders are given before the reveal, so a battle here has no Retreat
   button; the swap and pass-through choices are the mid-reveal decisions.
 - **Simultaneous rounds** (default): every round after the free volley, every side rolls at once against the armies as
@@ -126,6 +136,90 @@ Each Caesar's purchases, bids, orders, offers, answers and secret choices (swap,
 (`LR.simProj`), so they never see another Caesar's secrets (`tests/nopeek.js` shuffles them). "Done" is public, so the
 screen can say who we are waiting for; bids are shown once they are settled, and offers once they are delivered.
 
+## Promotions come from won battles (Dec 5, 2026, both modes, every game)
+
+Andy: "for promotions, that would only be for soldiers in battles they won. Otherwise you have to buy / recruit your
+own." ⭐ Promote is gone from the buy step in both modes. Buying a general at home, hiring one and ransoming one stay
+as they were.
+
+- **Promote** (`promote`): when a Caesar wins a land battle, he may pay a general's price (60, times inflation) to make
+  one of his surviving infantry in that province a named general. The price, the names, the limit of generals
+  (`GEN_CAP`) and the use of one infantry are as before.
+- **Once per won battle (default, flagged)**: the offer is made right after the battle and lapses if not taken. In
+  normal turns it stays open until the end of the turn in progress (`promoOffer`; the defender who wins may take it
+  while he waits, since moving is over by then). In simultaneous orders it is a choice right after that battle
+  (`promoChoice`; when the timer runs out the answer is no).
+- **Dropped (default, flagged)**: the old condition "only where there is no leader". The winner may promote even with
+  a general standing there. The old "you must hold your home" condition went with the buy step.
+- **Not for** sea battles (no infantry), the clash of two armies swapping places (it is fought between provinces), or a
+  craftsman fighting as infantry (he is not a soldier).
+- **Bots** (default): decide at once from what everyone can see: always when the winners there have no leader and the
+  treasury covers it with 10 to spare; otherwise only with fewer than 4 generals, 40 talents to spare and by
+  personality (the warlike ones more often).
+- **This changes the plain game.** Bots used to promote leaderless camps while buying, so the all-bots numbers with
+  every option off moved; the new baseline is in the README.
+
+## Open offers to the table (Dec 5, 2026, both modes)
+
+Andy: "Or players can always shoot a negotiation out to the table." **(flagged)** Read as an addition to the diplomacy
+round and to envoys, not a replacement.
+
+- **Post** (`tableOffer`): any Caesar still in the war may post one open offer to the whole table at any time, in any
+  phase, on his turn or not: what he gives and what he wants. The kinds are the existing deals: a trade of talents,
+  wood and stone (wood and stone only with Resources on), peace for one or two years, a ransom he will pay for one of
+  his generals (only the Caesar who holds him can take it), or one of his generals for sale. It is public: it goes in
+  the chronicle and on the "Table offers" list.
+- **Limits (default)**: one open offer per Caesar at a time; he can withdraw it (`tableWithdraw`); it lapses at the end
+  of the round (`tableLapse`). No counter-offers.
+- **Accept** (`tableAccept`): any other Caesar may accept. The first to accept gets it. What is offered is checked when
+  it is accepted: if the poster (or the taker) can no longer pay, the deal fails with the reason and the offer is gone.
+- **Ties** (`tableTie`): in simultaneous orders, acceptances sent in the same secret phase are settled together when
+  the phase ends, in first-player-token order (who asked stays secret until then; a Caesar may ask for several
+  offers in one phase). Outside the secret phases (while the reveal plays) the first acceptance takes it at once. In normal turns actions arrive one at a time, so the first one the
+  game receives wins; online that is the room's compare-and-set, and the one who lost the race is told who took it.
+  **(flagged)** "Turn order" can only break a tie the game can see, and in normal turns it never sees two at once.
+- **When it takes effect** (`tableDefer`, default): trades of talents, wood and stone apply at once. A peace treaty or a
+  general changing hands could change what the Caesar on turn can do, so in normal turns it takes effect at the end
+  of the turn in progress, and in simultaneous orders with the accepted deals of the next diplomacy round. It is
+  checked again then (still at war, still not oathbreakers, the general still there, the talents still there).
+  **(flagged)** For simplicity every table peace and general waits like this, not only the ones that touch the Caesar
+  on turn.
+- **Bots** (default): on their own buy step (normal turns) or in the diplomacy round (simultaneous), from public
+  information: a diplomat with no treaty sometimes posts peace to the table; with Resources on, a bot with a full
+  store posts wood or stone for talents; they accept a table offer by the same judgement they use for an envoy's.
+
+## Sieges (Dec 5, 2026: now in normal turns too)
+
+Andy: "Do we still have attacking a walled city? I thought the sieges would replace that." The Sieges option used to
+work only with simultaneous orders. Now, with **Sieges on**, a siege is the only way a city its owner defends is
+attacked, in both modes. With Sieges off both modes are exactly as before.
+
+In simultaneous orders the siege rules are unchanged (`siege`, `digIn`, `breakout`, `leaveSiege`, `siegeSupport`,
+`siegeRelief`): the defenders fire first, then the surviving attackers; after each exchange every attacker chooses in
+secret to storm, dig in or leave.
+
+**In normal turns (default, flagged: Andy asked for sieges to be the rule; the adaptation to turns is ours):**
+- **Siege** (`siegeTurn`): when the Caesar on turn has troops in a city whose owner defends it, the battle is a siege.
+  Each round is one exchange: the defenders fire first, then the attackers who are left. "Fight" is one exchange;
+  "Storm" fights exchanges to the end.
+- **Dig in** (`digInTurn`): after at least one exchange the attacker may dig in. The battle stops, his troops stay in
+  the province, and the defenders are trapped. The siege goes on in his next turn's battles (one exchange at least,
+  then storm, dig in again or leave). No exchange is fought on the defender's turn.
+- **Leave** (`leaveSiege`): retreating from a siege (the Retreat button, or marching the besiegers out on a later
+  turn, only into your own or unowned land) draws one parting roll from the defenders.
+- **Break-out** (`breakout`): trapped defenders who march out take one roll from the besiegers as they go.
+- **Relief** (`siegeRelief`): the owner's troops marching into his besieged city take one roll from the besiegers.
+- **Support** (`siegeSupport`): troops the besieger marches in to help a dug-in siege don't shoot the turn they arrive.
+- **One besieger (default)**: while a siege is on, only the owner and the besieger may march into the province.
+- **No peace during a siege (default)**: the besieger and the besieged can't sign peace until the siege is lifted.
+- **Ends**: when either side has no troops left there. A besieged province pays tribute but its mine yields nothing
+  and nothing can be unloaded there (`siegeStops`).
+- **Walls still count (flagged)**: the old "+1 for walls" is kept inside a siege as what a wall is worth (a wooden wall
+  +1, a stone wall +2 with Resources on). What Sieges replaces is the plain battle for a defended city, not the wall.
+  Andy has queued deeper sieges (several walls, catapults first); not built.
+- **Siege skills** (`siegeBonus`): the sapper's and the engineer's +1 applies in every siege, in both modes.
+- **Bots**: storm when clearly stronger, leave when clearly weaker (if there is somewhere to go), otherwise dig in.
+
 ## Resources (Dec 5, 2026)
 
 Andy: a setup option, **"Resources"**, off by default, in both normal turns and simultaneous orders. With it off the
@@ -149,7 +243,9 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
 5. **Mines** (`mineBuild`): 20 talents (default) on wood or stone land you hold; nothing comes out of the land without one.
    A mine stays with its land, so whoever takes the province gets it (default).
 6. **Slots** (`mineSlots`): a mine holds up to 3 workers or craftsmen, the owner's, set to "mine", of the right trade.
-7. **Yield** (`mineYield`, `minYield`): each round a mine gives 1 with 0 or 1 worker, and 1 per worker with 2 or 3.
+7. **Yield** (`mineYield`, `noWorkers`): each round a mine gives 1 per worker, for 1, 2 or 3 workers. **A mine with no
+   workers gives nothing** (Andy, Dec 5: mines only produce with workers; the old minimum of 1 is gone). Skills are
+   as they were (a "counts as 2" craftsman alone gives 2).
    In the normal game it comes at its owner's tribute, on top of the tribute (default); in simultaneous orders at the
    start of the round.
 8. **Piles** (`mineYield`): the output piles up at the mine with no cap and can't be spent there.
@@ -157,8 +253,8 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
    on your own roads), only into your own or unclaimed land with no one else's army in it.
 10. **Load** (`haulCap`, `load`): a hauler carries at most 10; standing on land you hold, he loads from the pile there.
 11. **Unload** (`unload`): at a province with one of your cities he unloads into your store, and only then can it be spent.
-12. **Sieges** (`siegeStops`, default): a besieged province yields nothing and can't unload (sieges are a
-    simultaneous-orders option).
+12. **Sieges** (`siegeStops`, default): a besieged province yields nothing and can't unload (with the Sieges option, in
+    either mode).
 
 ### Capture
 13. **Taking a province with someone else's workers** (`resCapture`): they are held, and the new owner chooses (`recruit`)
@@ -166,14 +262,24 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
     In the normal game the choice is made on the captor's turn; undecided at the end of the turn means kill (default).
     In simultaneous orders it is a secret choice made by every captor at once after the battles (timer: kill).
     If the talents run out while recruiting, the rest are killed (default).
-14. **Loot** (`loot`): each of the capturing army's legions takes up to 10 wood and stone as loot: the caught haulers'
-    cargo first, then the pile there (default: as much as fits, automatically (flagged)).
-15. **Loot goes home** (`lootUnload`): the loot rides with the legion and is unloaded at one of its Caesar's cities,
-    like a haul. A legion's loot drops on the pile if its leader is captured (default).
-16. **Left behind** (`abandoned`): anything not stolen sits there and belongs to nobody until someone who holds the
-    province hauls it away (a pile is open to whoever holds its province).
-17. **A captured Caesar** (`resInherit`, default): his store, workers and craftsmen go to the captor, like everything
-    else; captives he was holding go free.
+14. **Loot is carried by miners, 10 each** (`minerLoot`). Andy, Dec 5: "They can loot with miners by the tiles (10
+    things each)?" **(flagged reading)**: loot from a captured province's pile is carried by workers standing on that
+    tile, 10 each (a muleteer 25): the captor's own workers there, and captured workers he recruits there, set to haul,
+    each load up to 10 and carry it home as a normal haul. The captor chooses how much by how many workers he sets to
+    haul (a recruited worker who was already a hauler loads his 10 at once; a miner waits to be set to haul). The army
+    alone takes nothing. **The old rule, for comparison:** each capturing legion took up to 10
+    automatically (caught haulers' cargo first, then the pile) and unloaded it at one of its Caesar's cities.
+15. **A caught hauler's cargo** (`cargoDrops`): drops on the pile there the moment he is caught (before, a legion took
+    it first).
+16. **Left behind** (`abandoned`): anything not carried away stays on the pile, which belongs to whoever holds the
+    province.
+17. **Taking a city takes a share of the store** (`cityShare`). Andy, Dec 5: "Take whatever resources are stored there,
+    but remember that bringing into a city shares resources with the empire, so maybe just a share of the resources?"
+    **(default, flagged)**: the store is empire-wide, so when a Caesar loses a city the captor takes, of wood and of
+    stone, the store divided by the number of cities the loser had before the capture, rounded down. Losing your only
+    city loses the whole store. It goes straight into the captor's store (he holds the city now). A home is a city.
+17b. **A captured Caesar** (`resInherit`, default): his whole store, workers and craftsmen go to the captor, like
+    everything else; captives he was holding go free.
 18. **Trade partners** (default): workers of a Caesar you are at peace with are never captured.
 
 ### What resources buy (never required)
@@ -182,6 +288,16 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
 20. **Discounts** (`resPrice`): each wood spent on a galley is -10, each stone on a catapult -15, each wood or stone on
     a city -10.
 21. **Floor** (`resFloor`): never below half the base price: galley 13, catapult 20, city 15.
+21b. **Wooden and stone walls** (`woodWall`, `stoneWall`). Andy, Dec 5: "You can build wooden or stone walls." With
+    Resources on the Walls purchase is two choices **(defaults, flagged)**:
+    - a **wooden wall** spends wood and is priced like the other wood item, the galley: base 25, 50 with no wood, -10
+      a wood, floor 13. It is today's wall: its defenders get +1.
+    - a **stone wall** spends stone and is priced like the other stone item, the catapult: base 40, 80 with no stone,
+      -15 a stone, floor 20. It is stronger: its defenders get **+2** (`wallDef`). That is the only difference; in
+      every other way (troops there need no leader, points, a siege) a wall is a wall.
+    - a stone wall can also be built over a wooden one, at the full stone-wall price (`wallUpgrade`). Homes start with
+      a wooden wall.
+    - with Resources off there is one wall, as before (+1, 25 talents).
 22. **Cities** (`cityBoth`): a city goes below its base price only with at least 1 wood and 1 stone spent.
 23. **Inflation** (`resPrice`): multiplies the base as now; the discount per resource is multiplied too (default), so
     the same 4 wood still reach a galley's floor.
@@ -207,14 +323,19 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
     like 1 infantry, a mine in his province costs half, `siegeBonus` +1 to attackers in a siege); shipwright
     (`shipwright`: one more wood counts on a galley, once at least 1 is spent (flagged)); mason (`mason`: likewise one
     more stone on a city); sapper (`siegeBonus`: +1 to attackers in a siege); raftsman (`raftsman`: moves across one
-    sea to its far coast); bowyer (fights like 1 infantry); surveyor (`surveyor`, pick one: survey the province he
-    stands in, yours or unclaimed with no resource, to make it stone land, or work a mine for +1; once he surveys, the
-    +1 is gone).
+    sea to its far coast); bowyer (fights like 1 infantry); surveyor (`surveyor`, pick one: survey, or work a mine for +1; once he surveys, the +1 is gone).
+30b. **A survey is a roll** (`surveyRoll`). Andy, Dec 5: "Yes to surveyor. Not finding resources increases the
+    likelihood of finding them next time and then resets." A surveyor may survey the province he stands in (yours or
+    unclaimed, with no resource) once a round. It is a roll of the game's seeded dice **(default numbers, flagged)**:
+    2 in 6 to start; each failure adds 1 in 6 (3, 4, 5, then certain); a find puts it back to 2 in 6. The count is
+    kept per surveyor and shown on his button. On a find the province becomes wood or stone land, half and half, by
+    a second roll of the same dice (`surveyKind`, default, flagged). **(default)** He may go on surveying round after
+    round, in the same province or another.
 31. **Fighters** (`fighter`): a foreman, an engineer or a bowyer joins a battle in his province as 1 infantry and steps
     out after the battles if his side still has infantry there; otherwise he fell. With no troops beside him he can't
     hold the province: when it is taken he falls fighting (default). Only non-fighters can be captured.
-32. **Siege skills** (`siegeBonus`, flagged): sieges exist only with simultaneous orders and Sieges on, so the sapper's
-    and engineer's +1 only works there.
+32. **Siege skills** (`siegeBonus`): the sapper's and engineer's +1 applies wherever there is a siege: with the Sieges
+    option on, in normal turns and in simultaneous orders (see "Sieges").
 
 ### Trade
 33. **Deals** (`resTrade`): wood, stone and talents can be traded in deals ("Trade goods": give some, ask some back), in
@@ -238,16 +359,27 @@ data tables at the top of that section (`RBASE`, `RES_ITEMS`, `SKILLS`, `CRAFT_T
 40. **Bots** (default): buy mines on resource land they hold and 3 workers a mine (the Builder and the Wall more), walk
     miners to a mine of their trade, set haulers to carry piles to the nearest city, hire craftsmen whose trade fits a
     mine they hold (by building appetite), recruit captives when the treasury can spare it, and always spend wood and
-    stone for the discount; all from what every player can see and never with the game's dice.
+    stone for the discount; with wood to spare they wall a city in wood, and with stone to spare they build a stone
+    wall (the most threatened city first, by their taste for walls); a worker standing on a pile they hold with no
+    hauler there is set to haul it; all from what every player can see and never with the game's dice.
+
+### Answered by Andy, Dec 5, 2026
+- Mines with no workers: "mines only produce with workers" (rule 7).
+- More uses for wood and stone: "You can build wooden or stone walls" (rule 21b).
+- The store when a city falls: "maybe just a share of the resources" (rule 17).
+- Should the captor choose his loot: "They can loot with miners by the tiles (10 things each)?" (rules 14 to 16).
+- Siege skills in normal turns: "I thought the sieges would replace that" (the section "Sieges"; rule 32).
+- Surveyor and wood: "Yes to surveyor. Not finding resources increases the likelihood of finding them next time and
+  then resets." (rule 30b).
 
 ### Open questions for Andy (resources)
 - Your example "Galley 25 → 15 with 1 wood" doesn't match your price rule (no wood: 50; 1 wood: 40). Built to the rule;
   the shop shows "50 → 40 with 1 wood". Which did you mean?
-- A mine yields 1 a round even with no workers (your minimum). In the sims bots dig more than they spend and end with
-  120 to 170 wood and stone in store. Lower the minimum to 0 with no workers, or add more uses?
-- Taking a home: talents are seized; should the store of wood and stone be seized too (it is "stored at home")? Built:
-  no.
-- Loot is taken automatically, as much as fits (10 a legion). Should the captor choose?
-- Should the sapper's and engineer's +1 also apply to attacking a walled city in normal turns (there are no sieges there)?
-- Surveyor: built as "survey the province he stands on (it becomes stone land), or +1 working a mine". Should he also be
-  able to find wood?
+- Walls: is "stone wall +2, priced like a catapult; wooden wall +1, priced like a galley; stone over wood allowed" what
+  you meant?
+- City share: store divided by the loser's cities, rounded down, straight into the captor's store?
+- Loot: only workers carry it (10 each), the army takes nothing. Is that the reading you meant?
+- Surveyor: 2 in 6 rising by 1 in 6, wood or stone half and half, and he may survey again and again (once a round).
+  A surveyor can survey a home province, which puts a mine beside a city; should homes be off limits?
+- Sieges in normal turns: one besieger at a time, no exchange on the defender's turn, and walls keep their +1 (stone
+  +2) inside a siege. Sieges apply to every defended city, walled or not, as they did in simultaneous orders.

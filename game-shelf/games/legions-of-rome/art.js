@@ -359,7 +359,7 @@
     return { land: out, other: Object.values(carry) };
   }
   // the words floating over the map for each resource effect: [{ p, text }] (both renderers)
-  const RES_FX = { mines: 1, haul: 1, hauls: 1, job: 1, resCapture: 1, captives: 1, craft: 1, cbids: 1, lootIn: 1, survey: 1 };
+  const RES_FX = { mines: 1, haul: 1, hauls: 1, job: 1, resCapture: 1, captives: 1, craft: 1, cbids: 1, lootIn: 1, survey: 1, cityShare: 1 };
   const amt = u => [u && u.wood && u.wood + ' wood', u && u.stone && u.stone + ' stone'].filter(Boolean).join(', ');
   function resFx(f) {
     const out = [];
@@ -367,11 +367,12 @@
     if (f.kind === 'haul') out.push({ p: f.to, text: f.un ? `📦 +${amt(f.un)}` : f.ld ? `🧺 ${amt(f.ld)}` : f.kind === 'haul' && f.cargo && (f.cargo.wood + f.cargo.stone) ? `🧺 ${amt(f.cargo)}` : '👷' });
     if (f.kind === 'job') out.push({ p: f.at, text: f.job === 'mine' ? '⛏ to the mine' : '🧺 to hauling' });
     if (f.kind === 'hauls') for (const h of f.list) { if (h.hit) out.push({ p: h.hit.at, text: '🏹 Hauler cut down!' }); else if (h.miss) out.push({ p: h.miss.at, text: '🏹 The hauler gets through' }); else if (h.un) out.push({ p: h.at, text: `📦 +${amt(h.un)}` }); else if (h.to != null) out.push({ p: h.to, text: '👷' }); }
-    if (f.kind === 'resCapture') out.push({ p: f.at, text: [f.caught && `⛓ ${f.caught} workers caught`, f.fled && `🏃 ${f.fled} fled`, (f.loot && (f.loot.wood || f.loot.stone)) && `💰 loot ${amt(f.loot)}`].filter(Boolean).join(' · ') || '⛓' });
+    if (f.kind === 'resCapture') out.push({ p: f.at, text: [f.caught && `⛓ ${f.caught} workers caught`, f.fled && `🏃 ${f.fled} fled`, (f.pile && (f.pile.wood || f.pile.stone)) && `🧺 ${amt(f.pile)} to carry off`].filter(Boolean).join(' · ') || '⛓' });
     if (f.kind === 'captives') out.push({ p: f.at, text: `${f.recruited ? `🤝 ${f.recruited} recruited` : ''}${f.recruited && f.killed ? ' · ' : ''}${f.killed ? `✕ ${f.killed} killed` : ''}` });
     if (f.kind === 'craft') out.push({ p: f.at, text: `🛠️ ${f.name} joins` });
     if (f.kind === 'lootIn') out.push({ p: f.at, text: `📦 loot +${amt(f.un)}` });
-    if (f.kind === 'survey') out.push({ p: f.at, text: '🧭 Stone found!' });
+    if (f.kind === 'survey') out.push({ p: f.at, text: f.found ? `🧭 ${f.res === 'wood' ? 'Wood' : 'Stone'} found!` : `🧭 Nothing found (rolled ${f.roll}, needed ${f.need} or less)` });
+    if (f.kind === 'cityShare') out.push({ p: f.at, text: `📦 ${amt(f)} taken from the store` });
     return out.filter(x => x.p != null && x.text);
   }
   root.LRArt = { buildTerrain, sprite, galley, mountain, tree, shade, fbm, hash, vnoise, mk, resIcon, resBadge, resMarks, resFx, RES_FX };
