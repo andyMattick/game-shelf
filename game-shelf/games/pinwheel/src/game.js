@@ -1076,7 +1076,7 @@ body.bigtext #advisor{zoom:1.18}`;
     const el = ensureAdvisor(); if (!el || !sim) return; const tr = curTri, u = Clarity.ui(sim);
     const showCard = settings.advisor !== false && !tutActive && !modalOpen; // Coach Spare is busy teaching during the tutorial
     el.classList.toggle('hidden', !!tutActive && !tr.total);
-    const adv = showCard ? Clarity.best(sim) : null, min = !!settings.advisorMin;
+    const adv = showCard ? Clarity.best(sim) : null, min = settings.advisorMin != null ? !!settings.advisorMin : (typeof matchMedia === 'function' && matchMedia('(max-width: 700px), (max-height: 520px)').matches); // on a phone Coach Spare starts as a one-line chip so he doesn't cover the floor (Andy, Dec 5, 2026); tap it to open
     const rec = showCard ? Clarity.recent(sim) : [];
     const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive]);
     if (sig === advSig) return; advSig = sig;
