@@ -131,6 +131,20 @@
     "t": {
      "type": "string",
      "enum": [
+      "plot"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "price"
      ]
     },

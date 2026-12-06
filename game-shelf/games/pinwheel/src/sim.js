@@ -918,6 +918,7 @@
         let sc = d.fun * (0.5 + o.cond / 200) - (Math.abs(a.x - g.x) + Math.abs(a.y - g.y)) * 0.6 - o.queue.length * (g.trait === 'shy' ? 14 : 7)
           - (g.kind === 'vip' ? 0 : o.price * (g.trait === 'cheapskate' ? 1.8 : 0.9)) - (g.visits[o.type] || 0) * 14 + rr(s, 0, 14) + pf + (g.contract ? -(mt[o.id] || 0) * 9 : (mateT && mateT.has(o.id) ? 18 : 0));
         if (o.type === 'lane' && g.kind !== 'kid') sc += 6;
+        if (o.type === 'lane' && !o.anim && !o.resv && !g.contract && g.trait !== 'shy') { const h = gathering(s, o, g); if (h > 0 && h < DEFS.lane.cap) sc += 22 + o.queue.length * 7; } // bowl together: a free lane with someone already heading there beats an empty one
         if (d.group && g.group) sc += 10; // the Escape Room is best with your own group
         if (sc > bs) { bs = sc; best = o; }
       }
@@ -1037,6 +1038,8 @@
     return true;
   }
   // can a guest start using this object now? (a lane game in progress is closed to newcomers until it ends)
+  // gathering: how many other guests are walking to, or waiting at, this lane (so a group can form before the game starts)
+  const gathering = (s, o, g) => { let n = 0; for (const q of s.guests) if (q !== g && q.target === o.id && (q.state === 'walk' || q.state === 'queue')) n++; return n; };
   const canStart = (o) => o.type === 'lane' ? !o.anim && o.users.length === 0 : o.users.length < DEFS[o.type].cap;
 
   function endUse(s, g, o) {
@@ -1189,8 +1192,8 @@
           const o = s.objects.find(q => q.id === g.target);
           if (!o || o.broken) { think(g, 'Out of order!', 2); g.mood -= 2; g.state = 'choose'; break; }
           if (DEFS[o.type].kind !== 'snack' && DEFS[o.type].kind !== 'restroom' && ((o.resv && o.resv !== g.contract) || (g.contract && o.resv !== g.contract))) { think(g, 'Reserved! Of course.', 2); g.state = 'choose'; g.target = null; break; }
-          if (canStart(o)) beginUse(s, g, o);
-          else { o.queue.push(g.id); g.state = 'queue'; g.patience = rr(s, 18, 30); }
+          if (canStart(o) && !(o.type === 'lane' && !g.contract && !o.resv && !(s.tourney && s.tourney.state === 'running'))) beginUse(s, g, o);
+          else { if (o.type === 'lane' && !o.queue.length && !o.anim) o.gatherT = s.time + 10; o.queue.push(g.id); g.state = 'queue'; g.patience = rr(s, 18, 30); }
         }
         break;
       }
@@ -2285,6 +2288,7 @@
           const tid = s.tourney.id, isT = (id) => { const q = s.guests.find(x => x.id === id); return q && q.tourney === tid ? 0 : 1; };
           o.queue.sort((x, y) => isT(x) - isT(y));
         }
+        if (o.type === 'lane' && o.queue.length && o.queue.length < DEFS.lane.cap && !o.anim && !o.resv && s.time < (o.gatherT || 0)) continue; // the first bowler waits a moment at the lane so friends can join the same game
         while (o.queue.length && canStart(o)) {
           const gid = o.queue.shift(); const g = s.guests.find(q => q.id === gid);
           if (g && g.state === 'queue') beginUse(s, g, o);
