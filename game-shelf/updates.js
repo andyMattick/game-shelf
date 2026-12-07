@@ -25,6 +25,10 @@ window.ARCADE_UPDATES = {
  "legions-of-rome": [
   {
    "date": "2026-12-07",
+   "text": "The Done button stays on screen on phones during the secret buy"
+  },
+  {
+   "date": "2026-12-07",
    "text": "The first player and the starting homes are dealt from the seed, so no seat has an edge"
   },
   {
@@ -50,10 +54,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-06",
    "text": "A 10-year war with simultaneous orders is the default; 5 years is the short game (Andy, Dec 6)"
-  },
-  {
-   "date": "2026-12-06",
-   "text": "Babylon 3D map (Classic 3D and Flat as fallbacks), one-die catapults, palisade/rampart/stone walls, sealed sieges, promotion per Caesar, stronger Wall bot"
   }
  ],
  "silent-deep": [
