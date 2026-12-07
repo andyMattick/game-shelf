@@ -230,3 +230,48 @@ on. Test: `tests/view3d.js` (desktop, phone portrait and landscape).
 Campaign after these changes (scripted player, 3 seeds per map): 47 of 54 runs won, as before. Weak spots to playtest:
 Booked Solid 1/3 and The MegaBowl Showdown 2/3 (better than before), Franchise Two 1/3 (worse: its two failures came on day 8
 and 9, before its goals were in reach). Busier lanes also dirty rental shoes faster, so a Shoe Cleaner matters sooner.
+
+## Dec 7, 2026: parties, the Front Desk, decline and chaos (Andy's brother's day-17 playtest)
+
+"All it is is just money rolling in." This pass makes the player manage decline and chaos. The plan for what comes next
+(more storeys, walls and rooms, staff shifts and more) is in **docs/GAMEPLAY-PLAN.md**. Defaults marked FLAG are for
+Andy to tune; they are constants at the top of `src/sim.js`.
+
+- **Parties.** Walk-ins arrive as parties (`PARTY_MIX`, FLAG: 15% solo, 35% pairs, 25% threes, 25% fours) in matching
+  shirts; hovering a guest says "Party of 4 (family), lane 2" and selecting one rings the rest. A party checks in, takes
+  one lane and bowls one game together, turn by turn; waiting members stand in a row behind the approach (or sit at a Lane
+  Table). Strangers never join another party's game (the Dec 6 "gather and merge" is gone). After a game a party may move
+  to any lane that is completely free.
+- **The floor.** Only the owned plot (and the lobby from the door) is walkable: pathing, wandering, staff patrols and
+  litter all stay on it. Land is cheaper (FLAG: $1,500 / $4,000 / $7,000 / $11,000, was $5,000 / $10,000 / $18,000 /
+  $30,000), the next plot is outlined on the floor with EXPAND signs you can tap, and Coach Spare says when the floor is
+  filling up. Why day 17 was still the first square: ~$200-400 net a day against $5,000, and no nudge unless a star goal
+  named land.
+- **The Front Desk** (`desk`, placed by the door in every game): every party checks in first. The check-in card (party,
+  shoe sizes against stock, lanes with Coach Spare's ★ pick, Check in / Turn away / Later) takes about 3 seconds; out of a
+  size means nearest size (a bit unhappy) or turn them away; parties queue at a velvet rope and leave after 60 s (FLAG).
+  A **Desk Clerk** (from day 3 or 30 check-ins, FLAG; 6 s a party, FLAG) runs it; tap the desk to take over. Bookings
+  check in quicker. With no human (bots, tests) the desk checks in by itself. The tour's second step is the first check-in.
+- **Events change the place** (2D and 3D): birthday balloons, banner, bumpers (kids score better), cake table, kids in
+  party hats, party music, confetti on strikes; league team banners and shirts, standings on the lane monitors, a trophy,
+  a crowd for the last frames, and league bowlers who mind lane condition and ball weight; tournament, corporate, school,
+  wedding and theme-night looks. Each event asks one thing (order the cake, oil the lanes...) with a 40 s deadline.
+- **Decline and chaos** (`DECLINE`): buzz and novelty fade, old equipment wears faster and repairs stop short of new
+  (Replace it), theft (balls, pins, shoes; shoe deposit, Ball Lockers, Security Cameras, Security now at 1 star),
+  attractions left broken or filthy for two days CLOSE until restored, unhappy guests make more mess. Theme Night and
+  Flyers at the desk lift buzz.
+- **Prices matter** (`FAIR_PRICE`): past a guest's fair price they skip, leave sooner and review "Too expensive"; the
+  price level moves arrivals; a Value chip sits in the top bar.
+- **One set of ball numbers** (`Sim.ballReport`, `Clarity.ballLine`): Coach Spare and the Data screen show the same
+  owned / out / stolen / wanted / missed numbers; misses count today and yesterday only. The old advice read lifetime
+  misses, so it kept asking for 6 lb balls the racks already held.
+- **Loud trouble**: thefts, breakdowns, closures, walkouts, spills, food fights and vandals each get a scene on the spot
+  (a thief sneaks off with a ball), a sound, a toast with "Show me", and a "Trouble today" list in the goals panel.
+- **Coupon days** (FLAG: 25% off games and shoes): scheduled at the desk; warned the day before and on the day; more,
+  budget guests. MegaBowl (Chet Megabuck) runs its own and taunts you; he also gloats when you miss a goal.
+- **Cosmic bowling** for the last part of every day (FLAG: from 86% of the day, +35% arrivals, +$1 a game): lights
+  down, beams, glowing pins, a disco ball, disco music.
+- **Free play goals**: a rotating goal every couple of days (`ROTATING_GOALS`, FLAG).
+
+Tests: `tests/fixes.test.js` (23 tests, in `npm test`). Screenshots: `node tests/shots-dec7.js` writes
+`tests/shots/pw-*.jpg` (desktop and phone, 2D and 3D for the first four). Golden replays re-exported.

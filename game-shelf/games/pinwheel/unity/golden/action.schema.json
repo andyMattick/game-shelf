@@ -8,6 +8,24 @@
     "t": {
      "type": "string",
      "enum": [
+      "ask"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "auto"
      ]
     },
@@ -145,6 +163,31 @@
     "t": {
      "type": "string",
      "enum": [
+      "policy"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "enum": [
+      "deposit"
+     ]
+    },
+    "on": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "key",
+    "on"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "price"
      ]
     },
@@ -159,6 +202,45 @@
     "t",
     "id",
     "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "promo"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "enum": [
+      "theme"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "renew"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
    ]
   },
   {
@@ -209,8 +291,8 @@
     "b": {
      "type": "string",
      "enum": [
-      "s10",
       "s12",
+      "s10",
       "s8"
      ]
     },

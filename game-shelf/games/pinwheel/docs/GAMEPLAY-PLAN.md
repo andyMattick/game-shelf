@@ -1,0 +1,187 @@
+# Pinwheel Fun Center: gameplay plan (Dec 7 2026)
+
+Andy, after his brother played to day 17: "All it is is just money rolling in. There's no gameplay." And: "If you just
+let a bowling alley go, eventually it's going to fall into disrepair... if you're not controlling it, then it should be
+more of a chaotic mess."
+
+**Direction: the player is always managing decline and chaos, not watching money roll in.** Everything below is ranked
+around that, by fun per effort. Each item says what the player does and how often, what goes wrong if he doesn't, and the
+size of the job (S = a day or less, M = 2 to 4 days, L = a week or more, XL = several weeks).
+
+Items marked **BUILT** went in with this pass; the rest are proposals for Andy to choose from.
+
+---
+
+## 1. Left alone, the alley slides into chaos (BUILT: core; tuning and more content still to do)
+
+Five named rules in `src/sim.js` (constants `DECLINE`, flagged for tuning), each visible on screen with a Coach Spare
+warning and something the player can do:
+
+| Rule | What happens | What the player does | Where it shows |
+|---|---|---|---|
+| **Novelty fades** | Buzz (0-100) drops every day nothing new happens (7 a day, faster after several stale days); each attraction's appeal drops 5 a day. Arrivals scale with buzz (0.55x to 1.15x). | New attractions (+10 for a new kind), events and bookings (+4 to +10), a Theme Night ($250, +18, every attraction feels new, 2-day cooldown) or Flyers ($120, +10). | **Buzz** meter in the top bar, appeal % on each attraction, Coach tip under 50. |
+| **Wear beats maintenance** | Wear speeds up with age (up to 2.6x); repairs only reach 100 - 1.5 x age (floor 55%). | **Replace** old equipment (40% of its price): age 0, 100%, feels new. | Inspector: age, appeal, "best repair now"; Coach tip at 10+ days. |
+| **Theft and mischief** | Balls and pins go missing, rental shoes don't come back. Worse with unhappy guests, a messy floor and nobody watching; staff, cameras and Security cut it. | Shoe deposit (shoes come back, guests grumble a little), Ball Lockers, Security Cameras, a Security guard (now 1 star). | Theft moment on the floor (a thief sneaks off with a ball), toast with "Show me", Trouble today list, missing stock in the ball report, Coach tip. |
+| **Neglected activities close** | Broken, wrecked (under 15%), filthy or missing pins for two days: it shuts. A repair no longer works. | **Restore** it (25% of its price). | Striped CLOSED tape on the floor, toast, Coach tip (priority 93). |
+| **Mess spreads** | Unhappy guests litter 2.5x; litter, broken and closed things near guests make them unhappier. | Janitors, bins, fixing things. | Litter, moods, reviews. |
+
+Numbers (scripted competent player vs an idle owner who builds and never touches it, free play, 20 days, seed 1):
+see the report table in README ("Decline and chaos: the numbers"). The idle alley's income falls to near zero by
+day 5-6 and stays there, buzz bottoms out at 5, five attractions closed; it is not a game over (cash stays positive).
+The attentive player holds buzz between 50 and 93 and grows income from about $300 to $2,000 a day.
+
+Still to do (M): more theft kinds (a lost child, a fight in the arcade), per-attraction "theme refresh", and a monthly
+"inspection" that grades how well the place is kept.
+
+## 2. More storeys (fix 7; plan only)
+
+Andy: "When do we get a second floor we can build on? Third floor... a bowling empire, harder to control without paying
+for people to do it."
+
+- **What the player does:** once the ground floor is mostly bought (land 4 of 5), a 2nd floor unlocks; a 3rd (or a
+  basement) after that. He places **stairs** (cheap, slow), an **escalator** (mid) or an **elevator** (dear, fast, can
+  break) as placeable items on both floors. Each floor has its own layout and its own theme: an upper floor for the
+  arcade, food, party rooms or VIP lanes; a basement for laser tag or storage. A floor picker (tabs: B, 1, 2, 3) switches
+  the view.
+- **How often:** a big decision every few in-game days (what goes up, what goes down), then a constant small one: which
+  floor needs staff now.
+- **What goes wrong:** mess, theft and breakdowns happen per floor. A floor with no janitor, guard or handyman decays on
+  its own; guests on a floor with no restroom or food walk the stairs and get grumpy; a broken elevator strands the top
+  floor. A bigger empire is harder to control without hiring.
+- **What it changes:**
+  - *Sim:* `s.floors = [{ plot, objects, litter }]`, each object and person gets `floor`; the grid and BFS become one
+    grid per floor joined by portal tiles (the stairs/escalator/elevator access tiles); guest `choose` scores add the
+    trip cost between floors; staff get a home floor (or roam with a travel cost). GUEST_CAP per floor.
+  - *Saves:* SAVE_VERSION 5; old saves load as floor 0 (a `floors` array of one).
+  - *Pathing:* BFS over a 3D grid (floor, x, y) with portal edges; elevators are queues with capacity.
+  - *Rendering:* 2D draws one floor at a time (floor picker in the top bar; people on other floors hidden; a small
+    "people on other floors" badge per floor tab). 3D stacks floors with the upper ones cut away (dollhouse), or shows
+    one floor at a time with a camera lift animation.
+  - *Campaign:* new chapter maps that start with two floors (a mall alley, a high-rise "MegaBowl" for the finale);
+    new goals (`floors`, `elevators`); existing maps unchanged.
+- **Job size:** XL (2 to 3 weeks): pathing and the floor-aware sim are the big part; rendering M; UI M; tests M.
+- **Later, more sites** (a second alley in another town, switch between them, shared cash, a manager per site): XL+
+  (3 to 4 weeks), best after storeys because it reuses the per-floor "place" model.
+
+## 3. Walls and side rooms (plan only)
+
+Andy: "be able to build walls and little side rooms too, so everything's not happening just out in the main floor. Like
+we could have a party room, we could have an arcade room."
+
+- **What the player does:** draws walls and doors on owned floor (drag to draw a wall run, tap to add a door), then
+  gives the enclosed room a type: party room, arcade room, VIP lanes, cafe, staff room, storage. Rooms have needs and
+  bonuses: a party room needs a table and a door, and birthday bookings and the birthday decorations from fix 3 go there;
+  an arcade room needs 4+ cabinets and doubles ticket payouts; VIP lanes need 2 lanes, a lane table and a server; a staff
+  room makes staff rest (morale); storage holds more balls and shoes.
+- **How often:** layout decisions when expanding (every few days), then upkeep of each room.
+- **What goes wrong:** a room missing its needs gives no bonus (Coach Spare says what is missing); mess and theft happen
+  per room, and a closed door with no staff inside is where theft happens; guests path through doors, so a bad layout
+  makes long walks.
+- **What it changes:** *Sim:* wall segments on tile edges (`s.walls`, edge bitmask per tile) and doors; room detection
+  by flood fill from each tile (recomputed when walls change); room type and its rule check; `envScore` and theft use
+  the room. *Pathing:* BFS already works on a tile grid; walls become blocked edges (one extra check per step), doors are
+  open edges. *Rendering:* 2D draws walls as clay strips on tile edges with doors; 3D extrudes them (low walls so the
+  camera still sees in). *Saves:* new `walls` array (old saves: no walls). *Campaign:* goals like "a party room with
+  cake for 3 birthdays".
+- **Does the current grid make it easy?** Mostly yes: the floor is already a 48x32 tile grid with BFS pathing and the
+  placement code already checks reachability of every attraction's door. Edge walls need the BFS neighbour check to look
+  at an edge mask (a small change); the placement "would block another attraction" check works as is.
+- **Job size:** L (about a week): sim and pathing M, drawing walls (2D and 3D) M, the room-type rules and UI M.
+
+## 4. Staff shifts and the weekly rota (plan only)
+
+Andy: "Having a security guard work every day every night doesn't seem right (and would probably make him quit). When you
+hire someone, you add his shift to the calendar and see holes (or hire a scheduler)."
+
+- **What the player does:** the day splits into four shifts (default: morning, afternoon, evening, late/cosmic). When he
+  hires someone he places their shifts on a weekly calendar (7 days x 4 shifts). The calendar shows **holes**: a shift
+  with no security, no desk clerk or no handyman (red cells). Staff have an hours limit (about 5 shifts a week); past it
+  they get tired (slower, grumpy) and quit after a warning. Requests and sick days arrive as small decisions ("Can I have
+  Friday off?" Yes / No, a sick call in the morning: cover it or run short). Events need extra staff on their shift: a
+  birthday needs a party host, league night needs a mechanic (handyman on the lanes). Later he hires a **Scheduler** who
+  fills the calendar automatically; he still sees it and can override any cell.
+- **How often:** a few minutes at the start of each in-game week, plus a request or a sick call every day or two.
+- **What goes wrong:** holes have consequences: an unwatched shift means theft goes up (fix 6), no clerk means the desk
+  queue is the player's job (fix 5), no handyman means breakdowns pile up into closures. Overwork means quitting.
+- **What it changes:** *Staff model:* `st.shifts` (a 28-bit mask), `st.hours`, `st.fatigue`; wages per shift instead of
+  per day (so cover costs money and holes save it). *Sim:* staff only act during their shifts (they walk in and out of
+  the door); fatigue changes speed; requests and sick days as events. *UI:* a Rota screen: a 7 x 4 grid, staff as
+  coloured chips you drag into cells (desktop) or tap a cell then tap a person (phone), holes in red, a "needs" row for
+  events; Coach Spare points at holes. *Saves:* the new staff fields (old staff default to "every shift" with a fatigue
+  warning on day one). *Bots:* the scripted player gets a simple rota filler (the Scheduler's rule).
+- **Job size:** L (about a week): sim M, the calendar UI on phone and desktop M, bots and tests S.
+
+## 5. The Front Desk (BUILT)
+
+Every party checks in at the Front Desk first: party size, shoe sizes against clean stock, a lane, payment.
+Early on the player does it himself: a check-in card pops up (party colour dots, shoe chips with ✓/✗, lane buttons
+with Coach Spare's ★ pick, Check in / Turn away / Later). About 3 seconds per party, no typing, 40 px+ buttons, works on
+phone (bottom centre) and desktop (bottom right). Out of a size: Check in gives the nearest size (a bit unhappy), or
+turn them away. Parties queue visibly in front of the desk (velvet rope, a badge with the count); patience is 60 s
+(`DESK.patience`, FLAG), then they walk out (rating -1, a "walkout" trouble moment). From day 3 or 30 check-ins
+(`DESK.clerkDay/clerkCheckins`, FLAG) he can hire a **Desk Clerk** (6 s a party, faster with skill; FLAG `DESK.clerk`)
+who picks sensible lanes; tapping the desk takes over. Bookings (reservations, birthdays, leagues) check in quicker and
+get their reserved lanes. Two desks or two clerks speed up rush hours. With no human (bots, tests, the title demo) the
+desk checks parties in by itself, so the sims, campaign and golden replays run. Coach Spare explains the desk, and the
+tour's second step is the first check-in.
+
+## 6. Events you prepare for, graded (partly BUILT)
+
+- **Built:** events change the place (birthday balloons, banners, bumpers, cake table, bright kids in party hats, party
+  music, confetti on strikes; league team banners, team shirts, standings on the lane monitors, a trophy, a crowd for
+  the last frames; tournament, corporate, school, wedding and theme-night looks), in 2D and 3D, cleared afterwards.
+  Each event asks one thing of the player with a 40-second deadline (order the cake $40, oil the league lanes $25 a
+  lane, book the caterer, snack packs, flowers): do it and the guests are happier, miss it and they notice.
+- **Next (M):** a prep checklist for booked events the day before (lanes blocked, bumpers set, cake ordered, staff on
+  the shift from item 4), and a grade after (A to F) shown with what went right and wrong, that feeds the booking's pay.
+- **What goes wrong:** a bad grade costs the bonus and reputation; three Fs and the phone rings less.
+
+## 7. Guest problems that need you (partly BUILT)
+
+- **Built:** loud trouble (fix 10): theft, breakdowns, closures, desk walkouts, spills, food fights and vandals each get
+  a scene on the spot, a sound, a toast with "Show me", and a running **Trouble today** list in the goals panel.
+- **Next (M):** problems that wait for the player instead of resolving themselves: a lost child at the desk (find the
+  parent within 60 s), a slippery floor (tap to send the janitor first, or someone falls and complains), a jammed
+  pinsetter on league night, a complaint at the desk (refund, free game, or stand firm). Ignored, each costs rating or a
+  bad review.
+
+## 8. Money pressure and trade-offs (partly BUILT)
+
+- **Built:** prices matter (fix 8): each kind of guest has a fair-price sense (`FAIR_PRICE`, FLAG: kids 1.05x, teens
+  1.15x, adults 1.3x, league 1.5x the usual price); past it they skip things, leave sooner, give "Too expensive" reviews;
+  the whole price level changes arrivals (a "Value" chip in the top bar: Bargain / Fair / Pricey / Rip-off). Coupon days
+  (fix 11): schedule a day at 25% off (FLAG): more guests, budget ones, less each; warnings the day before and on the day;
+  MegaBowl runs its own coupon days that cut your crowd (warned the day before).
+- **Next (M):** weekly rent and a loan with interest, cheap vs good balls (cheap ones break and annoy league bowlers),
+  a market that shifts (a craze for laser tag this week).
+
+## 9. A daily goal and a rival (partly BUILT)
+
+- **Built:** free play gets a rotating goal every couple of days (`ROTATING_GOALS`, FLAG): host a birthday and order the
+  cake, keep buzz over 60 three days running, a day with nothing broken, check in 20 parties, 25 strikes, a day with
+  nothing stolen. Pays cash and buzz. The rival (Chet Megabuck of MegaBowl, already in the campaign) taunts when he runs a
+  coupon day, steals customers or you miss a goal.
+- **Next (M):** a visible rival alley with its own rating you can beat week by week.
+
+## 10. Rush hour, cosmic bowling and unlocks that change how you play
+
+- **Built (fix 12):** the last part of every day is cosmic bowling: lights down, coloured beams sweep the lanes, pins
+  glow, a disco ball and disco music; a small night-crowd bonus (FLAG: +35% arrivals, +$1 a game); it does not stretch
+  the day and respects the speed buttons.
+- **Next (S-M):** a Friday-night rush every 7th day that tests the layout (double arrivals for 30 s, long queues show
+  bottlenecks); unlocks that change play (a second desk lane, an automatic pinsetter that never jams, a PA system that
+  calms queues).
+
+---
+
+### What Andy's brother saw by day 17, and why it felt like money rolling in
+
+- **Free play:** goals panel showed only "Next star" goals (star 1: 20 guests, 2 lanes; star 2: rating 60, $3,000, a
+  bumper arena, a restroom). Contracts open at 1 star, sponsors at 2. Random events from day 2. Nothing ever got worse
+  on its own except wear, a handyman fixed that, and guests merged into any free lane, so the lanes always looked busy.
+  The first extra land cost $5,000 against about $200-400 net a day (scripted player measured ~$400 gross on the old
+  rules), with no nudge unless a star goal named land: day 17 on the starting square was the expected result.
+- **Campaign:** each map shows its own goals and day limit at the top of the goals panel, plus story beats; contracts and
+  sponsors drive the maps that need them. These were showing; the problem was the free-play loop, not the campaign UI.
+- **Now:** buzz, a goal of the day, the desk queue, trouble moments, event asks, coupon days and cosmic bowling all show
+  from day 1 in both modes; the first plot is $1,500 with a sign on the locked floor and a Coach tip when the floor fills.

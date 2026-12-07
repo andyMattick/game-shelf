@@ -186,9 +186,34 @@
       const sc = st.type === 'mascot' ? 1.3 : 1.08;
       setFig(people.get(i++), st.x, -st.y, 0, sc, col4(g.staffCol(st.type)), st.type === 'mascot' ? col4('#8d5524') : col4(g.skinOf(st.id)));
     }
+    // event decorations (Dec 7 2026): balloons, banners, the trophy, the party table and cake; the crowd uses clay figures
+    syncDecos(g);
+    for (const p of (g.decos || [])) if (p.t === 'fan') setFig(people.get(i++), p.x, -p.y, p.jump || 0, 0.9, col4(p.col), col4('#f1c27d'));
     people.hideFrom(i);
     scene.render();
   };
+  let decoKey = '', decoMeshes = [], decoMats = {};
+  function dmat(hex, emissive) {
+    if (decoMats[hex + (emissive ? 'e' : '')]) return decoMats[hex + (emissive ? 'e' : '')];
+    const m = new B.StandardMaterial('dm' + hex, scene); const c = B.Color3.FromHexString(hex); m.diffuseColor = c; m.specularColor = new B.Color3(0.25, 0.25, 0.25); if (emissive) m.emissiveColor = c.scale(0.35);
+    return (decoMats[hex + (emissive ? 'e' : '')] = m);
+  }
+  function syncDecos(g) {
+    const list = (g.decos || []).filter(p => p.t !== 'fan'), key = JSON.stringify(list.map(p => [p.t, p.x, p.y, p.col, p.text, p.cake]));
+    if (key === decoKey) { const now = g.now; let k = 0; for (const m of decoMeshes) if (m._bal) { m.position.x = m._bx + Math.sin(now * 1.6 + k++) * 0.05; } return; }
+    decoKey = key; for (const m of decoMeshes) m.dispose(false, false); decoMeshes = [];
+    const add = (m) => { m.isPickable = false; decoMeshes.push(m); shadows.addShadowCaster(m); return m; };
+    for (const p of list) {
+      if (p.t === 'balloon') { const b = add(B.MeshBuilder.CreateSphere('bal', { diameter: 0.32, segments: 8 }, scene)); b.scaling.y = 1.2; b.position.set(p.x, p.h, -p.y); b.material = dmat(p.col, true); b._bal = true; b._bx = p.x;
+        const st = add(B.MeshBuilder.CreateCylinder('str', { height: p.h - 0.1, diameter: 0.015 }, scene)); st.position.set(p.x, (p.h - 0.1) / 2, -p.y); st.material = dmat('#ffffff'); }
+      else if (p.t === 'banner') { const w = p.w, pl = add(B.MeshBuilder.CreatePlane('ban', { width: w, height: 0.42, sideOrientation: B.Mesh.DOUBLESIDE }, scene)); pl.position.set(p.x, 1.25, -p.y); const tex = new B.DynamicTexture('bt', { width: Math.round(w * 96), height: 40 }, scene, true); const c = tex.getContext(); g.drawBanner(c, Math.round(w * 96), 40, p.text, p.col); tex.update(true); const m = new B.StandardMaterial('bm', scene); m.diffuseTexture = tex; m.emissiveColor = new B.Color3(0.3, 0.3, 0.3); m.specularColor = new B.Color3(0, 0, 0); pl.material = m;
+        for (const dx of [-w / 2, w / 2]) { const pole = add(B.MeshBuilder.CreateCylinder('pole', { height: 1.5, diameter: 0.05 }, scene)); pole.position.set(p.x + dx, 0.75, -p.y); pole.material = dmat('#5a4570'); } }
+      else if (p.t === 'trophy') { const base = add(B.MeshBuilder.CreateBox('tb', { width: 0.4, height: 0.3, depth: 0.4 }, scene)); base.position.set(p.x, 0.15, -p.y); base.material = dmat('#5a4570');
+        const cup = add(B.MeshBuilder.CreateCylinder('tc', { height: 0.4, diameterTop: 0.34, diameterBottom: 0.1, tessellation: 14 }, scene)); cup.position.set(p.x, 0.6, -p.y); cup.material = dmat('#ffd23f', true); }
+      else if (p.t === 'table') { const tb = add(B.MeshBuilder.CreateBox('pt', { width: 1.8, height: 0.32, depth: 0.7 }, scene)); tb.position.set(p.x, 0.16, -p.y); tb.material = dmat(p.col);
+        if (p.cake) { const ck = add(B.MeshBuilder.CreateCylinder('ck', { height: 0.22, diameter: 0.45, tessellation: 16 }, scene)); ck.position.set(p.x, 0.43, -p.y); ck.material = dmat('#fff0d2'); const tp = add(B.MeshBuilder.CreateCylinder('ct', { height: 0.05, diameter: 0.47, tessellation: 16 }, scene)); tp.position.set(p.x, 0.5, -p.y); tp.material = dmat('#ff4d6d'); for (let i = 0; i < 4; i++) { const cn = add(B.MeshBuilder.CreateCylinder('cn', { height: 0.12, diameter: 0.03 }, scene)); cn.position.set(p.x - 0.12 + i * 0.08, 0.6, -p.y); cn.material = dmat('#ffd23f', true); } } }
+    }
+  }
   function paint(p, o, g) {
     const c = p.ctx, S = p.S;
     c.setTransform(S, 0, 0, S, -o.x * T * S, -o.y * T * S);

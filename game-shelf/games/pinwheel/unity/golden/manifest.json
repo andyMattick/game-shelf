@@ -1,6 +1,6 @@
 {
  "game": "pinwheel",
- "made": "2026-12-06",
+ "made": "2026-12-07",
  "api": "api.js",
  "load": [
   "src/scoring.js",
@@ -9,13 +9,17 @@
  ],
  "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
  "actionTypes": [
+  "ask",
   "auto",
   "ball",
   "hire",
   "menu",
   "place",
   "plot",
+  "policy",
   "price",
+  "promo",
+  "renew",
   "repair",
   "run",
   "shoe",
@@ -45,26 +49,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 359,
+   "steps": 622,
    "over": true,
-   "finalHash": "ae62e35d",
-   "kb": 88
+   "finalHash": "66efaa34",
+   "kb": 117
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 485,
+   "steps": 530,
    "over": true,
-   "finalHash": "71419fbc",
-   "kb": 106
+   "finalHash": "492ae9e1",
+   "kb": 115
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 676,
+   "steps": 672,
    "over": true,
-   "finalHash": "7bc75fc8",
-   "kb": 115
+   "finalHash": "c9f12cfa",
+   "kb": 122
   }
  ]
 }

@@ -116,6 +116,10 @@ window.ARCADE_UPDATES = {
  ],
  "pinwheel": [
   {
+   "date": "2026-12-07",
+   "text": "Parties bowl together, front desk check-in and clerk, birthday and league decorations, cheaper land with EXPAND signs, buzz, wear, theft and closures, prices that matter, one ball report, loud trouble, coupon days, cosmic bowling"
+  },
+  {
    "date": "2026-12-05",
    "text": "Bowlers gather to share a lane; Coach Spare starts as a chip on phones"
   },
