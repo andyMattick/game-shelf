@@ -44,16 +44,8 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 
 ## Updates (optional, chosen on the title screen)
 - **How the war ends**: *Last Caesar* (the classic fight to the end, with a 60-round safety net scored on points), or a
-  **war of 10 years** (the default) or **5 years** (the short game), 4 rounds a year, won on victory points. This
-  replaces the old 20-round "short war" switch: an old saved choice or saved game with it becomes a 5-year war. Andy,
-  Dec 6, 2026: "Let's make 10 years the default, 5 years the short game." The 3- and 8-year buttons are gone (a saved
-  3 becomes 5, an 8 becomes 10; a game already under way keeps its length), and **Simultaneous orders** are on by
-  default: everyone buys and gives orders at once. The first time an older device opens the game, its saved setup
-  switches to 10 years and simultaneous orders once (Last Caesar stays Last Caesar); after that its choices are kept.
-  Seats (all-bot wars on the Dec 6 engine, 150 each, 2 to 6 players): in a 10-year war one at a time, the first seat
-  wins 19 of 30 six-player wars (a fair share is 5); with simultaneous orders it wins 11 of 30 (seats at 6 players
-  11 / 4 / 2 / 0 / 9 / 4, at 5 players 5 / 8 / 6 / 8 / 3). Still uneven (the third and fourth seats win least), but far
-  closer. A 10-year war runs about 41 rounds (the 5-year war about 21), so it takes roughly twice as long.
+  **war of 3, 5 or 8 years** (5 by default; 4 rounds a year) won on victory points. This replaces the old 20-round
+  "short war" switch: an old saved choice or saved game with it becomes a 5-year war.
 - **Weather** (on): each round is a season. Storms close seas to sailing; snow, mud and sandstorms end a march on
   entering and limit a march that starts in them to 1 province; attackers in snow roll at -1.
 - **Arena battles** (on): land battles move to a battlefield (below). Each player can switch back to the map battle
@@ -297,6 +289,46 @@ this morning (81 a game against 59), but a wall now takes only its recipe (2 woo
 take up to 4 wood), so they spend 71% of what they dig (70% in simultaneous orders) and keep about 37 a Caesar (26),
 against 78% and 23 this morning: still inside Andy's 70 to 90% and under 50, but near the edge (a question for Andy).
 
+## Andy's rule changes of Dec 7, 2026
+The words, the defaults and what is flagged for Andy are in DESIGN.md ("Dec 7, 2026"); each rule names its function in
+`engine.js` (`LR.DEC7_RULES`).
+- **🍞 Short rations** (Sieges on): from the 4th turn of a dug-in siege the trapped defenders roll 1 die, 1 more each
+  turn after; each 6 loses a unit, infantry first. Banner "🍞 Short rations", the city's card, 🍞 on the map.
+- **🏳️ Siege terms** (Sieges on): the besieged Caesar offers talents, wood, stone, prisoners and a general (🤝 Deals; in
+  simultaneous orders the diplomacy round). Accepted: the besiegers march out with no parting shot and the two keep a
+  **🤝 ceasefire** for 2 rounds (a peace nobody can break). Bots offer and answer terms by what the siege is worth.
+- **Relief by anyone** (changes Dec 6): any Caesar may attack the besiegers of a sealed city (they fire first); a relief
+  that breaks the siege brings a ceasefire on every side in it for 2 rounds; nobody's troops join the sealed city.
+- **🚶 Desertion** (every game): an army more than 2 provinces from every city of its owner counts its turns away; after 3
+  it rolls 1 die, 1 more each turn after, each 6 a deserter (infantry first); back in range the count is 0; each level of
+  its best general above 1 adds a province; garrisons in cities never roll. Banner, army card, 🚶 on the map.
+- **⭐ Generals level up** (every game): each general counts the battles won by his army: 1, 2, 3, 4 wins a step, 10 to a
+  **🦸 hero** (level 5). Level 3: +1 on the army's first roll; level 4: one reroll a battle. Two generals marching into one
+  army drop to the lower level. Heroes are never captured (beaten, they ride home), fight alone as 2 infantry (only then
+  can they die), and can be bought (🦸 Hero in the shop, twice a general). `LR.awardHero` is ready for the Olympics. The
+  Caesar's "every 5 victories, a new general" stays. Stars on the army card and the map (★n by the army), "🦸 Hero!".
+- Tests: `tests/rules-dec7.js` (every rule, both modes), `tests/rules-dec5.js` and `tests/rules-dec6.js` (the third
+  Caesar's march into a besieged province is now allowed, as a relief), `tests/browser-dec7.js` (desktop and phone,
+  Babylon; shots `dec7-rations`, `dec7-siege-terms`, `dec7-siege-terms-accepted`, `dec7-desertion`, `dec7-general-stars`,
+  `dec7-hero`, `dec7-phone`).
+
+**Sims after Andy's rule changes of Dec 7, 2026** (300 all-bot games each, `node tests/sim.js 100 '<options>' 0|100|200`,
+2 to 6 players, **0 errors in every run**; the games run to the last Caesar or the 60-round safety net, median 61 rounds
+in every run, as before). Per game; win rate is wins / games played (none above 40% or below 8%).
+
+| Run | Battles | Sieges (digs-in) | Rations: rolls / units lost | Desertion: rolls / units lost | Terms answered (accepted) | Ceasefires | Reliefs (by a third Caesar) | Level-ups / merges | Heroes (bought / earned) | Generals at the end, level 1 / 2 / 3 / 4 / 5 | Win rate by personality |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Every option off | 22.5 | | | 13.9 / 9.5 | | | | 21.2 / 9.3 | 0.97 (0.96 / 0.01) | 10.0 / 11.8 / 1.4 / 0.08 / 0.96 | builder 34, conqueror 30, horselord 20, just 27, navigator 28, serpent 17, vulture 27, wall 15 |
+| Sieges | 26.2 | 5.24 (3.22) | 1.33 / 1.05 | 14.0 / 9.1 | 0.83 (0.26) | 0.38 | 0.13 (0.01) | 21.4 / 9.0 | 0.81 (0.80 / 0.01) | 9.3 / 12.2 / 1.3 / 0.07 / 0.80 | builder 34, conqueror 29, horselord 20, just 23, navigator 21, serpent 19, vulture 32, wall 22 |
+| Resources + Sieges | 27.3 | 4.55 (2.12) | 0.44 / 0.22 | 15.6 / 9.3 | 0.70 (0.53) | 0.64 | 0.12 (0.03) | 23.5 / 10.0 | 0.68 (0.67 / 0.01) | 8.8 / 12.7 / 1.3 / 0.07 / 0.68 | builder 22, conqueror 34, horselord 22, just 27, navigator 30, serpent 18, vulture 27, wall 19 |
+| Simultaneous + Resources + Sieges | 27.3 | 5.21 (2.60) | 0.34 / 0.18 | 17.2 / 9.8 | 0.85 (0.61) | 0.98 | 0.56 (0.02) | 22.9 / 7.7 | 0.63 (0.63 / 0.00) | 8.6 / 12.4 / 1.2 / 0.04 / 0.63 | builder 23, conqueror 33, horselord 14, just 30, navigator 29, serpent 28, vulture 23, wall 21 |
+
+Generals rarely climb past level 3 by fighting: about 9 merges a game send them back to the lower level, so the heroes
+on the board are nearly all bought (a question for Andy). Bots relieve someone else's siege rarely (a column clearly
+stronger than the besiegers next door is uncommon). Found by the sims and fixed: a third army sharing a province under a
+ceasefire is fought next by the Caesar on turn; and no recruits muster at a home where enemy troops stand with no siege
+(the garrison broke out while a relief column fell back).
+
 ## Resources (setup option, Dec 5, 2026)
 Off by default; works with normal turns and with simultaneous orders. Wood and stone (talents stay the money): each
 home has a wood province and a stone province 3 to 5 steps away (a log or a stone block on the map), placed from the
@@ -504,6 +536,9 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   `tests/browser-tempo.js` (Playwright): plan, muster and envoys while a bot marches, ▶ March them on your turn, the
   phone row (44 px buttons), and online: a waiting player's muster goes in during another's march, and the
   compare-and-set cases (shots `tests/shots/tempo-*.jpg`).
+- `node tests/rules-dec7.js` (no browser): short rations, siege terms and the ceasefire (both modes), relief by anyone,
+  desertion, generals' levels, merging, heroes (never captured, alone as 2 infantry, bought, awarded) and the bots;
+  every rule in `LR.DEC7_RULES`. `tests/browser-dec7.js [desktop|phone]`: the banners, cards, deals sheet and shop.
 - `node tests/rules-dec6.js` (no browser): deeper sieges (3 walls, wood 2 hits and stone 4, catapults only, no repair,
   no rebuilding under siege, the defenders' fire, storming once the walls fall, starving without catapults; both modes),
   mines every other round, and promotion by experience (merge, split, a full cap, the reset); every rule in

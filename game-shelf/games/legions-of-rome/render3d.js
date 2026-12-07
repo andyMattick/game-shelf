@@ -1228,6 +1228,7 @@
       drawRes(ppu); // resources: a log or a stone block on resource land, the mine, its pile and its workers
       if (ppu > 26) for (const s of SEA) { const p = project([ux(s.x), 0, uz(s.y + 40)]); if (!p) continue; const fs = clamp(ppu * 0.18, 10, 14); ctx.font = `italic 600 ${fs}px ${FONT}`; const txt = s.name + (vis.weather && vis.weather.sea[s.id] ? ' ⛈️' : ''), w = ctx.measureText(txt).width; const box = [p[0] - w / 2, p[1] - fs / 2, p[0] + w / 2, p[1] + fs / 2]; if (overlaps(box, 4)) continue; placed.push(box); ctx.fillStyle = 'rgba(214,236,250,.72)'; ctx.fillText(txt, p[0], p[1]); }
       // 4. the plates themselves
+      const badgeList = LR.badgesOf ? LR.badgesOf(vis) : [];
       for (const b of plates) {
         const x0 = b.bx - b.w / 2, y0 = b.by - b.h / 2, isSel = ui.sel === b.d.p && b.d.pid === st.turn;
         if (b.moved) { ctx.strokeStyle = 'rgba(20,12,6,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.bx, b.by + b.h / 2); ctx.lineTo(b.foot[0], b.foot[1] - 4); ctx.stroke(); }
@@ -1241,6 +1242,11 @@
         else if (!b.tot) ctx.drawImage(ico(b.caesar ? 'caesar' : 'general', b.col), x - b.ic * 0.1, b.by - b.ic * 0.62, b.ic, b.ic);
         else { if (b.caesar) { ctx.fillStyle = '#f2c850'; ctx.font = `900 ${b.fs * 0.95}px sans-serif`; ctx.fillText('♛', x, b.by + 0.5); x += b.fs * 0.9; ctx.fillStyle = '#f6e3a8'; ctx.font = `800 ${b.fs}px ${FONT}`; } ctx.fillText(String(b.tot), x, b.by + 1); }
         ctx.textAlign = 'center';
+        // Dec 7, 2026: the best general's level over the plate (★n; 🦸 a hero), and 🚶 turns away / 🍞 short rations beside it
+        const lv = b.d.ls.reduce((m, l) => Math.max(m, l.kind === 'general' ? LR.lvOf(l) : 1), 1), tags = [];
+        if (lv > 1) tags.push([lv >= LR.LV_MAX ? '🦸★5' : '★' + lv, '#f2c850']);
+        for (const g of badgeList.filter(g => g.p === b.d.p && g.pid === b.d.pid)) tags.push([g.text, g.kind === 'rations' ? '#ff8a5a' : '#c9a0ff']);
+        let tx = b.bx + b.w / 2 + 3; for (const [txt, c] of tags) { ctx.font = `800 ${b.fs * 0.85}px ${FONT}`; const tw = ctx.measureText(txt).width + 8; rr(tx, b.by - b.h * 0.42, tw, b.h * 0.84, 5); ctx.fillStyle = 'rgba(32,20,12,.92)'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = c; ctx.stroke(); ctx.fillStyle = c; ctx.textAlign = 'left'; ctx.fillText(txt, tx + 4, b.by + 0.5); ctx.textAlign = 'center'; tx += tw + 2; }
       }
       // signposts: "N free"
       for (const d of drawn) if (d.sign) {
