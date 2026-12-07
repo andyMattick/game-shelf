@@ -49,12 +49,13 @@
   // breaks, days off, a raise and a Staff Room bring it down. Stressed staff work slower, warn, then quit.
   const SHIFTS = { am: { name: 'Morning', from: 0, to: 0.55, hours: '10 AM - 4:30 PM' }, pm: { name: 'Evening', from: 0.45, to: 1, hours: '3:30 - 10 PM' }, all: { name: 'Double', from: 0, to: 1, hours: '10 AM - 10 PM' } };
   const STAFF_LIFE = {
-    defShift: 'am', daysOff: 2, perShift: 0.55,       // pay for each half-day shift worked, as a share of the day wage (FLAG)                       // a hire with no shift chosen works mornings (FLAG)
+    defShift: 'am', daysOff: 2, perShift: 0.55,       // pay for each half-day shift worked, as a share of the day wage; days off unpaid (Andy, Dec 7: approved)                     // a hire with no shift chosen works mornings (FLAG)
     breakEvery: [35, 50], breakLen: { meal: 9, rest: 6, restroom: 4 }, // seconds on duty between breaks, and how long each kind lasts
     base: 0.22, longAfter: 70, long: 0.3,             // stress a second on duty; more past 7 hours in a day
     busy: 0.07, cover: 0.1, hole: 0.05, angry: 0.15, walkout: 5, // a busy post, each co-worker missing, each other post nobody covers, angry guests
     breakDrop: 0.6, roomMult: 2, roomBuild: 0.8,      // a break takes stress off (x2 in a Staff Room; a Staff Room also slows the build-up)
     night: 6, dayOff: 20, raise: 30,                  // a night's sleep, a day off, a raise
+    home: 25, homeHint: 55,                           // sent home early (Andy, Dec 7 2026): stress off at once, more than a break; the post is empty for the rest of the shift
     tire: 2.5,                                        // wear that builds with every day worked and that rest cannot take away (only raises, less each time); a Staff Room slows it
                                                       // so even a well-run crew loses someone now and then (Andy: "let stress levels build so they quit periodically")
     rough: [0.07, 14],                                // life happens: some mornings a worker turns up having had a rough night
@@ -365,13 +366,13 @@
       reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 4 }, { id: 'adearned', label: 'Sponsor money earned', target: 5000 }, { id: 'rating', label: 'Guest rating', target: 46 }],
       build: [['lane', 14, 14], ['lane', 17, 14], ['lane', 20, 14], ['lane', 23, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['pizza', 20, 24], ['snack', 24, 24], ['restroom', 28, 24]] },
     pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 38, medals: [26, 32, 38], mods: { kids: 0.1 },
-      reqs: [{ id: 'served', label: 'Serve guests', target: 220 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 58 }, { id: 'cash', label: 'Cash on hand', target: 2000 }],
+      reqs: [{ id: 'served', label: 'Serve guests', target: 700 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 60 }, { id: 'cash', label: 'Cash on hand', target: 2500 }], // raised Dec 7 2026 (served 220, rating 58, cash $2,000 were a gold by day 18)
       build: [['lane', 19, 15], ['lane', 22, 15], ['arcade', 26, 15], ['arcade', 27, 15], ['snack', 19, 24], ['pizza', 23, 24], ['restroom', 27, 25]] },
     ticket: { name: 'Ticket Town', town: 'Tokenburg', blurb: 'Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.', cash: 5500, stars: 2, plot: 1, dayLimit: 38, medals: [22, 30, 38], mods: { kids: 0.15 },
       reqs: [{ id: 'prizes', label: 'Prizes handed out', target: 400 }, { id: 'attypes', label: 'Different attraction types', target: 5 }, { id: 'rating', label: 'Guest rating', target: 66 }],
       build: [['lane', 16, 13], ['arcade', 20, 14], ['arcade', 21, 14], ['arcade', 22, 14], ['pinball', 24, 14], ['airhockey', 26, 14], ['prizecounter', 20, 18], ['snack', 16, 24], ['soda', 20, 24], ['restroom', 29, 24]] },
     crew: { name: 'Staff Meeting', town: 'Payrollton', blurb: 'Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.', cash: 7000, stars: 3, plot: 1, dayLimit: 44, medals: [26, 35, 44], mods: { wage: 1.25 },
-      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 3 }, { id: 'rating', label: 'Guest rating', target: 56 }, { id: 'cash', label: 'Cash on hand', target: 6000 }],
+      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 5 }, { id: 'rating', label: 'Guest rating', target: 56 }, { id: 'cash', label: 'Cash on hand', target: 7500 }], // raised Dec 7 2026 (skilled 3, cash $6,000 were a gold by day 14)
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['bumper', 26, 13], ['arcade', 16, 22], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22]] },
     regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 40, medals: [24, 32, 40], mods: { spawn: 0.9 },
       reqs: [{ id: 'regs', label: 'Regulars met', target: 10 }, { id: 'loyal', label: 'Loyal regulars', target: 3 }, { id: 'rating', label: 'Guest rating', target: 70 }],
@@ -380,7 +381,7 @@
       reqs: [{ id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 700 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['lane', 25, 13], ['laser', 14, 22], ['snack', 21, 24], ['soda', 23, 24], ['restroom', 29, 24]] },
     inspector: { name: 'Inspection Day', town: 'Mildew Heights', blurb: 'Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.', cash: 7500, stars: 3, plot: 1, dayLimit: 36, medals: [24, 30, 36], ratingFloor: 45, rating: 56,
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 66 }, { id: 'restroom', label: 'Own restrooms', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 3500 }],
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 66 }, { id: 'restroom', label: 'Own restrooms', target: 4 }, { id: 'cash', label: 'Cash on hand', target: 4000 }], // raised Dec 7 2026 (3 restrooms, cash $3,500 were a gold by day 14)
       build: [['lane', 16, 13, 45], ['lane', 19, 13, 40], ['lane', 22, 13, 55], ['arcade', 26, 14, 35], ['arcade', 27, 14, 30], ['snack', 20, 24, 40], ['restroom', 29, 24, 30]] },
     revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 48, medals: [30, 39, 48], mods: { teen: 0.12 },
       reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'records', label: 'Escape Room records', target: 2 }, { id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 450 }],
@@ -908,6 +909,26 @@
     if (st.off) return { ok: false, reason: st.off === 'break' ? st.name + ' is already on a break.' : st.name + ' is not on shift now.' };
     startBreak(s, st, kind || 'rest', true); return { ok: true };
   }
+  // send a worker home early (Andy, Dec 7 2026: "good managers can figure out how to destress (send people home, pay
+  // raises, etc)"): the shift ends now, he is paid for the half-day he started, stress drops more than a break, and
+  // the post stays empty for the rest of his shift (a Double: the rest of the day)
+  function sendHome(s, id) {
+    const st = s.staff.find(q => q.id === id); if (!st) return { ok: false };
+    if (OFFICE[st.type]) return { ok: false, reason: 'Office staff keep office hours.' };
+    if (st.off === 'shift' || st.off === 'dayoff') return { ok: false, reason: st.sentHome === s.day ? st.name + ' has already gone home.' : st.name + ' is not on shift now.' };
+    dropWork(s, st); st.brk = null; st.sentHome = s.day; st.homeHalf = halfNow(s) < SHIFTS.pm.from ? 0 : 1;
+    st.stress = clamp((st.stress || 0) - STAFF_LIFE.home, 0, 100); if (st.warned && st.stress < STAFF_LIFE.calm) st.warned = false;
+    st.off = 'shift'; st.state = 'off'; startPath(s, st, ENTRANCE.x, ENTRANCE.y - 1);
+    return { ok: true };
+  }
+  const sentHomeToday = (s, st) => st.sentHome === s.day;
+  // who Coach Spare (and the scripted player) would send home: someone near the warning level, on the floor, while the
+  // alley is quiet (no line at the desk or at any attraction). FLAG: STAFF_LIFE.homeHint stress, from the warning level down.
+  function sendHomeHint(s) {
+    if (s.objects.some(o => o.type === 'desk' && deskLine(s, o.id).length > 1)) return null;
+    if (s.objects.some(o => DEFS[o.type].kind === 'attraction' && o.queue && o.queue.length >= 2)) return null;
+    return s.staff.filter(q => !q.off && !OFFICE[q.type] && q.rota !== undefined && (q.stress || 0) >= STAFF_LIFE.homeHint && !(q.type === 'server' && q.order)).sort((a, b) => b.stress - a.stress)[0] || null;
+  }
   function startBreak(s, st, kind, given) {
     dropWork(s, st); st.off = 'break'; st.state = 'off'; st.brk = { kind, left: STAFF_LIFE.breakLen[kind] || 8, given: !!given };
     st.brkDue = rr(s, STAFF_LIFE.breakEvery[0], STAFF_LIFE.breakEvery[1]);
@@ -948,7 +969,7 @@
   function staffStatus(s, st) {
     if (st.off === 'break') return { k: 'break', text: '\u2615 on break', left: Math.max(0, Math.ceil((st.brk && st.brk.left) || 0)) };
     if (st.off === 'dayoff') return { k: 'dayoff', text: 'Day off' };
-    if (st.off === 'shift') return { k: 'off', text: 'Off shift' };
+    if (st.off === 'shift') return sentHomeToday(s, st) ? { k: 'off', text: 'Sent home' } : { k: 'off', text: 'Off shift' };
     return { k: 'on', text: 'On now' };
   }
   // once a second: who is in, breaks, stress, warnings, quits and holes
@@ -958,7 +979,7 @@
     // shift changes
     for (const st of s.staff) {
       if (st.rota === undefined) Object.assign(st, { shift: 'all', rota: 0x3fff, daysOff: [], stress: 40, warned: false, off: '', brk: null, brkDue: 20, dutyT: 0, grit: 1 }); // an old save: everyone worked every shift
-      const want = onShiftNow(s, st);
+      const want = onShiftNow(s, st) && !sentHomeToday(s, st);
       if (!want) { const why = (st.rota >> (dowOf(s) * 2) & 3) ? 'shift' : 'dayoff';
         if (st.off !== 'shift' && st.off !== 'dayoff') { dropWork(s, st); st.brk = null; st.off = why; st.state = 'off'; startPath(s, st, ENTRANCE.x, ENTRANCE.y - 1); }
         else st.off = why; }
@@ -3141,7 +3162,7 @@
   // What closing time costs: staff wages (times the map's wage squeeze) and upkeep (a base, each item, each menu item).
   // pay by the shift (Dec 7 2026, plan item 4): each half of the day worked pays STAFF_LIFE.perShift of the daily wage
   // (a morning-and-evening pair costs a little more than one all-day worker used to); days off are unpaid; office staff get the day rate
-  function payToday(s, q) { if (q.rota === undefined || OFFICE[q.type]) return q.wage; const h = q.rota >> (dowOf(s) * 2) & 3; return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1)); }
+  function payToday(s, q) { if (q.rota === undefined || OFFICE[q.type]) return q.wage; let h = q.rota >> (dowOf(s) * 2) & 3; if (q.sentHome === s.day && q.homeHalf === 0) h &= 1; /* sent home in the morning: no evening pay */ return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1)); }
   function dailyCosts(s) {
     const wages = Math.round(s.staff.reduce((a, q) => a + payToday(s, q), 0) * ((s.mods && s.mods.wage) || 1));
     let upkeep = UPKEEP.base;
@@ -3261,7 +3282,7 @@
     MARGE, margeS, stepMarge, CREW, crewHire, stepCrew, EMPIRE, PROSHOP, proS, buyProStock, proPull, proOpen, margeCut, margeTake, margeGrow, reportMarge, margeShut, margeCouponDay, buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
     decorate, undecorate, decoOnLane, answerAsk, rgoalProgress, stepRgoal, sameParty,
     FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
-    SHIFTS, STAFF_LIFE, OFFICE, rotaMask, onRota, onShiftNow, dutyStaff, setShift, setDaysOff, sendBreak, closePost, staffHoles, staffStatus, staffShown, payToday, stepStaffLife, staffNight, posts, dowOf, staffRoom,
+    SHIFTS, STAFF_LIFE, OFFICE, rotaMask, onRota, onShiftNow, dutyStaff, setShift, setDaysOff, sendBreak, sendHome, sendHomeHint, closePost, staffHoles, staffStatus, staffShown, payToday, stepStaffLife, staffNight, posts, dowOf, staffRoom,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -275,8 +275,8 @@
        "crust",
        "snack",
        "anti",
-       "neo",
        "pyr",
+       "neo",
        "cheap"
       ]
      },
@@ -290,7 +290,21 @@
       "type": "object",
       "properties": {
        "id": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+         "rating",
+         "clean",
+         "nosugar",
+         "closedday",
+         "pizzaonly",
+         "plants",
+         "noarcade",
+         "maxlanes",
+         "mascot",
+         "closeearly",
+         "cheap",
+         "security"
+        ]
        },
        "p": {
         "type": "object",
@@ -330,10 +344,10 @@
          "queue",
          "empty",
          "review1",
-         "litter",
+         "broke",
          "quit",
          "exclusive",
-         "broke"
+         "litter"
         ]
        },
        "p": {
