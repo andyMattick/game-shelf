@@ -299,6 +299,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* the ✓ Done row stays pinned to the bottom of the panel, so on a phone it is on screen without scrolling past the shop (Dec 7, 2026) */
 #game.simul #panel>.acts:has(>.btn.go:not(.small)){position:sticky;bottom:0;z-index:1;background:#2a1a12;margin:0 -2px;padding:6px 2px 2px;box-shadow:0 -6px 10px -4px rgba(0,0,0,.6)}
 #game.simul #panel>.acts:has(>.btn.go:not(.small)) .btn.go{min-height:44px}
+/* normal turns too: the row with the next step on the right (Done marching, Fight to the end, the siege row, End turn) stays pinned (Dec 7, 2026) */
+#game:not(.simul) #panel>.acts:has(>.grow){position:sticky;bottom:0;z-index:1;background:#2a1a12;margin:0 -2px;padding:6px 2px 2px;box-shadow:0 -6px 10px -4px rgba(0,0,0,.6)}
+[data-deal].btn.small{min-height:44px} /* the 🕊️ Diplomacy sheet's 🤝 Deals buttons, for fingers */
 @media (max-width:640px){.choiceRow .btn{flex:1 1 45%}.simStatus{font-size:12px}}
 
 /* resources (an option): wood and stone icons, the shop's discount prices, the workers sheet, craftsmen and captives */
