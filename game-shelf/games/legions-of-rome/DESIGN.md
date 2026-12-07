@@ -44,7 +44,11 @@ Andy's decisions, built as asked; our defaults are marked **(default, flagged)**
 
 ### Random starts (`pickStarts`)
 - Starts come from the seed each war, **at least 5 steps from every other start, a sea crossing counting as 1**. Seats
-  keep their colours (seat 1 purple...) and take the starts in order; turn order follows the seats.
+  keep their colours (seat 1 purple...). **Which seat takes which start is dealt from the seed** (`homeDeal`, Dec 7): the
+  search picks the starts one after another, each far from those before, so the later picks lie farther from the
+  rivals (300 maps: at 4 players the 4th start 24 land steps from its nearest rival, the others 13 to 18; at 6, 32
+  rising to 41), and taken in seat order that favoured the last seats. A replayed map (`mapSpec`) keeps its homes.
+  Turn order goes round the seats from the first player, drawn from the seed (`firstSeat`, below).
 - **Not possible for 5 or 6 players** on this map: even unmerged, at most 4 provinces are 5 steps apart, because one sea
   zone puts its whole coast 1 step apart. **5 steps for 2 to 4 players, 4 for 5 and 6 (Andy, Dec 7: approved).**
 
@@ -202,6 +206,15 @@ that round's orders.
 One Caesar holds the token (🦅 by the name). Anything that needs an order goes in turn order starting from the token
 holder: the order buys are placed and bids are tied, the order of swaps, ambushes, parting shots and battles, ties
 for the biggest army, and the order accepted deals take effect. It passes to the next Caesar each round.
+- **Who holds it first** (`firstSeat`, Andy, Dec 7): drawn from the war's seed (a hash of the game id, so the dice are
+  untouched and a replay is exact), not always seat 1. The same draw picks who moves first in normal turns; the turn
+  order then goes round the table from there (`st.order` starts at that seat). Why: the sims with the token always
+  starting at seat 1 gave the last seat 20 of 60 wins at 6 players (fair: 10) and seats 1 and 4 at 4 players 20 and 23
+  of 60 (seats 2 and 3: 9 and 8; fair: 15). A second seat bias turned up with it: the starts went to the seats in the order the
+  map picked them (`homeDeal`, "Random starts"), now dealt from the seed too. A points tie at the end of a simultaneous
+  war goes to the Caesar later in token order (not by seat). The same sims after both (300 games, 0 errors): seat wins
+  at 6 players 16, 11, 12, 10, 6, 5 of 60; at 4 players 17, 12, 15, 16 of 60; with only the token rotated the last seat
+  still won 16 of 60 at 6 players (the starts).
 
 ### Battle and collision rules (Andy's)
 - **Parting shot** (`parting`): if your army leaves a province an enemy is marching into, the attacker gets one free
@@ -931,6 +944,10 @@ rates by personality move by a few points at most and stay between 8% and 40%.
 - Medals by the number of athletes (1: gold; 2: gold and silver; more: all three); ties share the medal; the practice try
   stays; archery's prizes stay; no negotiations of any kind during the Games; the truce lifts the sieges; generals come
   home with their troops, other troops sent are lost; no retune of the Wall.
+- **The Olympic truce keeps lifting sieges (Andy, Dec 7)**: a siege that stands when the truce begins ends, the
+  besiegers march out (or camp), and short rations don't roll in a truce. No change.
+- **No Horselord retune (Andy, Dec 7)**: his win rates stay as the sims show them (bot choices unchanged).
+- **No inflation squeeze (Andy, Dec 7)**: the tried squeeze ("How the war ends", "Tried and not kept") stays out.
 
 ### Open questions for Andy (Olympics)
 - ~~The truce: we run it from round R-1 to R+1 (the round after the Games' own round). Or only R-1 and R?~~ **Confirmed
@@ -940,8 +957,6 @@ rates by personality move by a few points at most and stay between 8% and 40%.
   table places, a tie at 3rd lets 4 pick.
 - "With a general": troops sent from the general's province. "Nearest city": by steps, a city with no enemy army, ties to
   home. OK?
-- A siege that stands when the truce begins: the besiegers march out (or camp). Short rations don't roll in a truce (no
-  siege is left). OK?
 - Medal talents times inflation, and the bundles (above). OK?
 - ~~Generals now come home, so bots send a general from a city with up to 3 of each troop almost every Games (nothing to
   lose): about 85% of units sent come back and the medal talents a Games went from about 55 to about 355. Keep, or should
