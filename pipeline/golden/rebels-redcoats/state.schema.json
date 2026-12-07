@@ -94,10 +94,10 @@
        "reg": {
         "type": "integer"
        },
-       "hes": {
+       "art": {
         "type": "integer"
        },
-       "art": {
+       "hes": {
         "type": "integer"
        },
        "loy": {
@@ -107,6 +107,9 @@
         "type": "integer"
        },
        "mil": {
+        "type": "integer"
+       },
+       "fr": {
         "type": "integer"
        },
        "cav": {
@@ -143,13 +146,13 @@
    "items": {
     "type": "string",
     "enum": [
+     "m1",
      "battle",
+     "s1",
      "quiet",
      "mback",
      "both",
-     "s1",
      "sback",
-     "m1",
      "desert"
     ]
    }
@@ -162,8 +165,8 @@
     },
     "arrive": {
      "type": [
-      "integer",
-      "null"
+      "null",
+      "integer"
      ]
     },
     "fleet": {
@@ -184,14 +187,12 @@
    "items": {
     "type": "string",
     "enum": [
+     "gates",
+     "cornwallis",
      "greene",
      "howe",
-     "arnold",
-     "gates",
      "clinton",
-     "lafayette",
      "burgoyne",
-     "cornwallis",
      "washington"
     ]
    }
@@ -234,22 +235,25 @@
     "kind": {
      "type": "string",
      "enum": [
-      "france",
-      "over",
-      "turn"
+      "turn",
+      "flag",
+      "over"
      ]
-    },
-    "winner": {
-     "type": "integer"
-    },
-    "why": {
-     "type": "string"
     },
     "side": {
      "type": "integer"
     },
     "round": {
      "type": "integer"
+    },
+    "at": {
+     "type": "integer"
+    },
+    "winner": {
+     "type": "integer"
+    },
+    "why": {
+     "type": "string"
     }
    },
    "required": [
@@ -267,6 +271,48 @@
      "kind": {
       "type": "string"
      },
+     "side": {
+      "type": "integer"
+     },
+     "round": {
+      "type": "integer"
+     },
+     "when": {
+      "type": "string"
+     },
+     "adds": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "at": {
+         "type": "integer"
+        },
+        "k": {
+         "type": "string",
+         "enum": [
+          "mil",
+          "reg",
+          "cont",
+          "loy",
+          "hes"
+         ]
+        },
+        "n": {
+         "type": "integer"
+        },
+        "army": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "at",
+        "k",
+        "n",
+        "army"
+       ]
+      }
+     },
      "army": {
       "type": "integer"
      },
@@ -279,43 +325,10 @@
        "type": "integer"
       }
      },
-     "at": {
-      "type": "integer"
-     },
-     "side": {
-      "type": "integer"
-     },
-     "card": {
-      "type": "string",
-      "enum": [
-       "m1",
-       "quiet",
-       "battle",
-       "s1",
-       "mback",
-       "both",
-       "desert"
-      ]
-     },
-     "title": {
-      "type": "string"
-     },
-     "text": {
-      "type": "string"
-     },
-     "mover": {
-      "type": "integer"
-     },
-     "stood": {
-      "type": "integer"
-     },
-     "vs": {
-      "type": "integer"
-     },
-     "round": {
-      "type": "integer"
-     },
      "to": {
+      "type": "integer"
+     },
+     "at": {
       "type": "integer"
      },
      "att": {
@@ -374,14 +387,42 @@
        "defender"
       ]
      },
-     "when": {
-      "type": "string"
-     },
-     "winner": {
+     "aLost": {
       "type": "integer"
      },
-     "why": {
+     "dLost": {
+      "type": "integer"
+     },
+     "aLeft": {
+      "type": "integer"
+     },
+     "dLeft": {
+      "type": "integer"
+     },
+     "card": {
+      "type": "string",
+      "enum": [
+       "m1",
+       "quiet",
+       "battle",
+       "s1",
+       "desert"
+      ]
+     },
+     "title": {
       "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "mover": {
+      "type": "integer"
+     },
+     "stood": {
+      "type": "integer"
+     },
+     "vs": {
+      "type": "integer"
      },
      "gains": {
       "type": "array",
@@ -412,6 +453,21 @@
         "n"
        ]
       }
+     },
+     "gen": {
+      "type": "string",
+      "enum": [
+       "lafayette"
+      ]
+     },
+     "n": {
+      "type": "integer"
+     },
+     "winner": {
+      "type": "integer"
+     },
+     "why": {
+      "type": "string"
      }
     },
     "required": [
@@ -442,6 +498,9 @@
   },
   "gid": {
    "type": "integer"
+  },
+  "botSeed": {
+   "type": "integer"
   }
  },
  "required": [
@@ -464,6 +523,7 @@
   "winner",
   "reason",
   "opts",
-  "gid"
+  "gid",
+  "botSeed"
  ]
 }

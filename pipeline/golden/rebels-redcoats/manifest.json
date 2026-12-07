@@ -1,6 +1,6 @@
 {
  "game": "rebels-redcoats",
- "made": "2026-12-02",
+ "made": "2026-12-06",
  "api": "pipeline/adapters/rebels-redcoats.api.js",
  "load": [
   "map.js",
@@ -24,6 +24,7 @@
   "march",
   "muster",
   "over",
+  "reinforce",
   "retreat",
   "sail",
   "season",
@@ -34,25 +35,25 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 49,
+   "steps": 60,
    "over": true,
-   "finalHash": "e31eff87",
-   "kb": 16
+   "finalHash": "2134eaca",
+   "kb": 17
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 57,
+   "steps": 5,
    "over": true,
-   "finalHash": "c4699e00",
-   "kb": 17
+   "finalHash": "cdddaba5",
+   "kb": 6
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
    "steps": 17,
    "over": true,
-   "finalHash": "cddb2b3c",
+   "finalHash": "527ad7b3",
    "kb": 11
   }
  ]

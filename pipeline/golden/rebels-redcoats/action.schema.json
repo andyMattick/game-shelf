@@ -53,7 +53,7 @@
     "armies": {
      "type": "object",
      "properties": {
-      "2": {
+      "1": {
        "type": "object",
        "properties": {
         "reg": {
@@ -61,41 +61,17 @@
         },
         "hes": {
          "type": "integer"
-        },
-        "art": {
-         "type": "integer"
         }
        },
        "required": [
         "reg",
-        "hes",
-        "art"
-       ]
-      },
-      "16": {
-       "type": "object",
-       "properties": {
-        "reg": {
-         "type": "integer"
-        },
-        "hes": {
-         "type": "integer"
-        },
-        "cav": {
-         "type": "integer"
-        },
-        "art": {
-         "type": "integer"
-        }
-       },
-       "required": [
-        "reg",
-        "hes",
-        "cav",
-        "art"
+        "hes"
        ]
       }
-     }
+     },
+     "required": [
+      "1"
+     ]
     }
    },
    "required": [

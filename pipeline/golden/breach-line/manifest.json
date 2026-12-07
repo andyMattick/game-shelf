@@ -1,6 +1,6 @@
 {
  "game": "breach-line",
- "made": "2026-12-02",
+ "made": "2026-12-06",
  "api": "pipeline/adapters/breach-line.api.js",
  "load": [
   "engine.js",
@@ -88,7 +88,8 @@
   "trade",
   "turn",
   "up",
-  "wall"
+  "wall",
+  "xp"
  ],
  "content": null,
  "files": [
@@ -97,7 +98,7 @@
    "seed": 1000,
    "steps": 466,
    "over": true,
-   "finalHash": "6fc5b511",
+   "finalHash": "1f29659e",
    "kb": 58
   },
   {
@@ -105,7 +106,7 @@
    "seed": 8919,
    "steps": 399,
    "over": true,
-   "finalHash": "71206e0e",
+   "finalHash": "ef90a0d1",
    "kb": 53
   },
   {
@@ -113,8 +114,8 @@
    "seed": 16838,
    "steps": 460,
    "over": true,
-   "finalHash": "d794354b",
-   "kb": 62
+   "finalHash": "3e345e95",
+   "kb": 60
   }
  ]
 }

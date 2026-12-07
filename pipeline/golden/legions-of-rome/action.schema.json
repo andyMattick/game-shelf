@@ -83,6 +83,37 @@
     "t": {
      "type": "string",
      "enum": [
+      "merc"
+     ]
+    },
+    "band": {
+     "type": "string",
+     "enum": [
+      "arab",
+      "baleari",
+      "rhodes",
+      "syrian",
+      "numid",
+      "dacian",
+      "german",
+      "gaul",
+      "thrace",
+      "armen",
+      "cretan"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "band"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "move"
      ]
     },
@@ -120,7 +151,19 @@
       "propose"
      ]
     },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "ransom"
+     ]
+    },
     "to": {
+     "type": "integer"
+    },
+    "leader": {
+     "type": "integer"
+    },
+    "gold": {
      "type": "integer"
     },
     "years": {
@@ -129,8 +172,7 @@
    },
    "required": [
     "t",
-    "to",
-    "years"
+    "to"
    ]
   },
   {

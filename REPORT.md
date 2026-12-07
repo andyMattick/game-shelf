@@ -2,7 +2,8 @@
 
 A scheduled run reads this file and follows it. Andy asked (Nov 30, 2026): "Run bot tests, determine fairness and fun
 factors as well as make suggestions. Also run a marketability test to determine how the games compare to Steam and the
-Google Play store, to see which ones we bring to market."
+Google Play store, to see which ones we bring to market." Dec 6, 2026: "we're switching to the itch.io path", so the
+market study now compares with itch.io instead of Steam and Google Play.
 
 ## What the run does
 
@@ -33,14 +34,18 @@ Google Play store, to see which ones we bring to market."
 5. **Suggestions:** the top 3 changes per game, ranked by impact and effort. Rules and balance tweaks come with the
    number to change and the sim evidence.
 6. **Marketability:**
-   - Search the web for comparable games on Steam and Google Play: the source board game's digital versions and
-     similar indies. Note prices, review counts and ratings, follower and wishlist signals where public, and release
-     dates.
+   - Search the web for comparable games on **itch.io** (Andy, Dec 6, 2026: "we're switching to the itch.io path"):
+     the source board game's digital versions and similar indie board, strategy and browser games. Note price (paid,
+     pay-what-you-want or free), ratings and rating counts, comments, collections and "popular" rank where public, the
+     tags they use, and release dates. Steam or Google Play figures only as background, when no itch.io comparable
+     exists.
    - Judge each shelf game's appeal, how crowded its space is, its hook, licensing or IP risk (themes borrowed from
      films and board games: what's safe as an original game), and the work needed to ship (Unity port, art, online
-     backend, mobile).
+     backend, mobile). On itch.io the games can ship as they are (HTML5 in the browser), so judge the work to make an
+     itch page: cover art, screenshots, a short trailer or GIF, a solo mode against bots, and the price model.
    - Give a verdict per game (bring to market / promising, needs X / keep as a shelf game) and a ranked "bring to
-     market" shortlist with a suggested platform and price.
+     market" shortlist for itch.io with a suggested price model (free, pay-what-you-want with a minimum, or a fixed
+     price) and the itch tags to use.
    - Cite sources.
 6b. **The pipeline gates** (added Dec 2, 2026; see `pipeline/README.md`). They cost nothing to run.
    1. **Check the checks first:** run `node pipeline/checks/selftest/run.mjs`. If a self-test fails, say so at the top
@@ -69,7 +74,7 @@ Google Play store, to see which ones we bring to market."
      Don't change game code in the report run.
    - The report includes a **Gates** section (table, changes since last week, failing gates, golden replays) and a
      **Lessons this week** section (the new `LESSONS.md` lines).
-   - Also give Andy a short summary: the 3 biggest balance problems, the 3 best fun scores, the top 3 market picks,
+   - Also give Andy a short summary: the 3 biggest balance problems, the 3 best fun scores, the top 3 itch.io picks,
      and one line on gates: "N games pass everything; failing: <game: check>…".
    - Compare with the last report in `reports/` where there is one (what got better or worse).
 
