@@ -486,7 +486,7 @@
         const [sx, sy] = proj(P[p].x, P[p].y + 36); if (sx < -60 || sx > vw + 60 || sy < -20 || sy > vh + 20) continue;
         const k = Math.max(0.75, Math.min(1.3, cam.z / 0.55));
         ctx.font = `600 ${11 * k}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const name = P[p].name.toUpperCase(), v = P[p].value;
+        const name = (P[p].short || P[p].name).toUpperCase(), v = P[p].value;
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,10,.75)'; ctx.strokeText(name, sx, sy);
         ctx.fillStyle = P[p].home ? '#ffd0c0' : '#f8efd8'; ctx.fillText(name, sx, sy);
         // tribute value in a little coin

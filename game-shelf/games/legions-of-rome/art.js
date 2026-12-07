@@ -22,7 +22,7 @@
   // ---------- the terrain ----------
   function buildTerrain(M, TS) {
     const { GW, GH, G, land, rid } = M, N = GW * GH;
-    const lonAt = x => -11 + (x * G) / 40, latAt = y => 56.5 - (y * G) / 50;
+    const lonAt = x => M.LON0 + (x * G) / 40, latAt = y => M.LAT1 - (y * G) / 50;
     // distance (cells) from the coast, for both land and sea
     const dist = new Int16Array(N).fill(-1), q = new Int32Array(N); let qh = 0, qt = 0;
     for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const c = y * GW + x; const l = land[c]; if ((x > 0 && land[c - 1] !== l) || (x < GW - 1 && land[c + 1] !== l) || (y > 0 && land[c - GW] !== l) || (y < GH - 1 && land[c + GW] !== l)) { dist[c] = 0; q[qt++] = c; } }
@@ -80,7 +80,7 @@
     const poly = (c, pts) => { c.beginPath(); pts.forEach(([lon, lat], i) => { const [x, y] = M.toW(lon, lat); i ? c.lineTo(x * TS, y * TS) : c.moveTo(x * TS, y * TS); }); c.closePath(); };
     const mask = mk(TW, TH), m = mask.getContext('2d');
     m.fillStyle = '#000'; m.fillRect(0, 0, TW, TH);
-    m.globalCompositeOperation = 'destination-out'; for (const s of [M.MED, M.ATLANTIC, M.EUXINE, M.RED]) { poly(m, s); m.fill(); }
+    m.globalCompositeOperation = 'destination-out'; for (const s of [M.MED, M.ATLANTIC, M.EUXINE, M.RED, M.CASPIAN, M.PERSIC]) { poly(m, s); m.fill(); }
     m.globalCompositeOperation = 'source-over'; for (const s of M.ISLANDS) { poly(m, s); m.fill(); }
 
     const tex = mk(TW, TH), t = tex.getContext('2d');
@@ -118,7 +118,7 @@
     t.restore();
     // outlines of each province (for highlights) and the coast (for surf)
     const outlines = M.provinces.map(p => { const loops = edgeLoops(M, (a, b) => a === p.id && b !== p.id, false); const path = new Path2D(); for (const l of loops) { l.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)); path.closePath(); } return path; });
-    const coast = [M.MED, M.ATLANTIC, M.EUXINE, M.RED].concat(M.ISLANDS).map(pl => pl.map(([lon, lat]) => M.toW(lon, lat)));
+    const coast = [M.MED, M.ATLANTIC, M.EUXINE, M.RED, M.CASPIAN, M.PERSIC].concat(M.ISLANDS).map(pl => pl.map(([lon, lat]) => M.toW(lon, lat)));
     // mountains and forests to stand on the map
     const peaks = [], trees = [];
     for (let y = 2; y < GH - 2; y += 5) for (let x = 2; x < GW - 2; x += 5) {

@@ -79,7 +79,7 @@
   const SC_ = 60, X0 = -MP.W / 2 / SC_, X1 = MP.W / 2 / SC_, Z0 = -MP.H / 2 / SC_, Z1 = MP.H / 2 / SC_, BASE = -0.75;
   const ux = wx => (wx - MP.W / 2) / SC_, uz = wy => (wy - MP.H / 2) / SC_, wxOf = x => x * SC_ + MP.W / 2, wyOf = z => z * SC_ + MP.H / 2;
   const LL = (lon, lat) => { const [x, y] = MP.toW(lon, lat); return [ux(x), uz(y)]; };
-  const lonOf = x => wxOf(x) / 40 - 11, latOf = z => 56.5 - wyOf(z) / 50;
+  const lonOf = x => wxOf(x) / 40 + MP.LON0, latOf = z => MP.LAT1 - wyOf(z) / 50;
   const CELL = MP.G / SC_, GW = MP.GW, GH = MP.GH;
   const cellOf = (x, z) => clamp(Math.floor(wyOf(z) / MP.G), 0, GH - 1) * GW + clamp(Math.floor(wxOf(x) / MP.G), 0, GW - 1);
   const ridAt = (x, z) => root.LRMap.at(wxOf(x), wyOf(z));
@@ -146,7 +146,9 @@
   }
   const C = { olive: rgb(150, 146, 92), green: rgb(92, 120, 64), patch: rgb(118, 128, 72), sand: rgb(220, 190, 130), dune: rgb(235, 205, 150), hill: rgb(140, 122, 98), rock: rgb(150, 144, 136), rock2: rgb(170, 160, 146), snow: rgb(242, 244, 248), beach: rgb(222, 206, 160), wetsand: rgb(196, 178, 130), shelf: rgb(120, 150, 140), nile: rgb(96, 128, 62), forest: rgb(62, 90, 52) };
   // where things stand: a city spot and camp spots in each province (kept clear of trees)
-  const cityXZ = P.map(p => [ux(p.x - 34), uz(p.y + 4)]);
+  // where each province's city stands; refilled for the war's own map when a board is built (buildScene)
+  const cityXZ = [];
+  const placeCities = () => { cityXZ.length = 0; for (const p of P) cityXZ.push([ux(p.x - 34), uz(p.y + 4)]); };
   const CAMP_SLOTS = [[0.28, 0.1], [0.42, -0.62], [0.95, 0.5], [-0.3, 0.72], [1.05, -0.35], [-0.4, -0.68]];
   function campXZ(p, i) {
     const s = CAMP_SLOTS[i % CAMP_SLOTS.length], a = [ux(P[p].x), uz(P[p].y)];
@@ -156,6 +158,7 @@
   }
   // ---------- the scene ----------
   function buildScene(small, u32) {
+    placeCities();
     const t0 = (root.performance || Date).now();
     let STEP = small ? 0.16 : 0.12; if (!u32) while (((X1 - X0) / STEP + 1) * ((Z1 - Z0) / STEP + 1) > 65000) STEP += 0.01;
     const T = buildTerrain(STEP), { nx, nz, sx, sz, H, SD, MT, RV } = T, N2 = nx * nz;
@@ -615,7 +618,7 @@
     const hAt = SC.heightAt, gAt = SC.groundAt;
     // the game's raster as textures: ids (for highlights and weather) and the owner tint (rebuilt when land changes hands)
     const tex = (w, h, data, filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
-    const pidx = r => r < 0 ? -1 : r < 100 ? r : 64 + (r - 100); // palette slot: provinces 0-46, seas 64-80
+    const pidx = r => r < 0 ? -1 : r < 100 ? r : 96 + (r - 100); // palette slot: provinces 0-95 (78 at most), seas 96-127 (23)
     const idData = new Uint8Array(GW * GH * 4); for (let c = 0; c < GW * GH; c++) idData[c * 4] = pidx(MP.rid[c]) + 1;
     const palData = new Uint8Array(128 * 4 * 4), ownData = new Uint8Array(GW * GH * 4);
     const T_ID = BJ ? null : tex(GW, GH, idData, gl.NEAREST), T_PAL = BJ ? null : tex(128, 4, palData, gl.NEAREST), T_OWN = BJ ? null : tex(GW, GH, ownData, gl.LINEAR);
@@ -1182,7 +1185,8 @@
     const SPR = {}; const sprite = (k, r, g, b, soft) => SPR[k] || (SPR[k] = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(soft, `rgba(${r},${g},${b},.5)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c; })());
     const ICO = {}; const ico = (kind, color) => { const k = kind + color; if (ICO[k]) return ICO[k]; const s = ART.sprite(kind, COL(color), kind === 'standard' ? 'c' : ''), c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'), sc = 48 / 60; g.drawImage(s.cv, 24 - s.ax * sc, 48 * 0.9 - s.ay * sc, s.w * sc, s.h * sc); return (ICO[k] = c); };
     const storm = (() => { const c = document.createElement('canvas'); c.width = 260; c.height = 140; const g = c.getContext('2d'); for (let i = 0; i < 18; i++) { const x = 40 + ART.hash(i, 31) * 180, y = 40 + ART.hash(i, 32) * 60, r = 24 + ART.hash(i, 33) * 30; const gr = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r); gr.addColorStop(0, 'rgba(120,128,142,.85)'); gr.addColorStop(0.6, 'rgba(62,68,82,.7)'); gr.addColorStop(1, 'rgba(40,44,56,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } return c; })();
-    const PNAME = P.map(p => p.name.toUpperCase());
+    const PNAME = P.map(p => (p.short || p.name).toUpperCase());
+    let LABEL_ORDER = null; // a merged province shows its short name (the card has the whole one)
     function render2D() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); hits.length = 0; placed.length = 0;
       if (!vignette) { vignette = ctx.createRadialGradient(vw / 2, vh * 0.5, Math.min(vw, vh) * 0.42, vw / 2, vh * 0.5, Math.hypot(vw, vh) * 0.62); vignette.addColorStop(0, 'rgba(12,6,2,0)'); vignette.addColorStop(1, 'rgba(12,6,2,0.5)'); }
@@ -1223,8 +1227,11 @@
         if (coin) { const cx = x0 + tw + fs * 0.85, r = fs * 0.62; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = home ? '#b8262e' : '#2a2016'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = '#d8b04a'; ctx.stroke(); ctx.fillStyle = '#f6e3a8'; ctx.font = `800 ${fs * 0.72}px ${FONT}`; ctx.fillText(coin, cx, cy + 0.5); }
         if (wx) { ctx.font = `${fs * 1.05}px sans-serif`; ctx.fillText(wx, box[0] + 2 + fs * 0.6, cy + 0.5); }
       };
-      const showNames = !(portrait() && ppu < 24);
-      if (showNames) for (let p = 0; p < P.length; p++) { const x = ux(P[p].x), z = uz(P[p].y + 36), fs = clamp(ppu * 0.2, 10.5, 14); const w = vis.weather && vis.weather.land[p]; nameAt([x, hAt(x, z) + 0.02, z], PNAME[p], fs, P[p].home ? '#ffd2c0' : '#f8efd8', String(P[p].value), P[p].home, w ? (w === 'snow' ? '❄️' : w === 'mud' ? '🌧️' : '🌪️') : null); }
+      // (Dec 7, 2026) the bigger maps: a phone held upright sees the whole empire smaller, so names show from a lower zoom;
+      // homes first, then the biggest provinces, and a name that would overlap another is left out
+      const showNames = !(portrait() && ppu < 15);
+      if (!LABEL_ORDER || LABEL_ORDER.length !== P.length) LABEL_ORDER = P.map((q, i) => i).sort((a, b) => (P[b].home - P[a].home) || (P[b].cells - P[a].cells) || a - b);
+      if (showNames) for (const p of LABEL_ORDER) { const x = ux(P[p].x), z = uz(P[p].y + 36), fs = clamp(ppu * 0.2, 10.5, 14); const w = vis.weather && vis.weather.land[p]; nameAt([x, hAt(x, z) + 0.02, z], PNAME[p], fs, P[p].home ? '#ffd2c0' : '#f8efd8', String(P[p].value), P[p].home, w ? (w === 'snow' ? '❄️' : w === 'mud' ? '🌧️' : '🌪️') : null); }
       drawRes(ppu); // resources: a log or a stone block on resource land, the mine, its pile and its workers
       if (ppu > 26) for (const s of SEA) { const p = project([ux(s.x), 0, uz(s.y + 40)]); if (!p) continue; const fs = clamp(ppu * 0.18, 10, 14); ctx.font = `italic 600 ${fs}px ${FONT}`; const txt = s.name + (vis.weather && vis.weather.sea[s.id] ? ' ⛈️' : ''), w = ctx.measureText(txt).width; const box = [p[0] - w / 2, p[1] - fs / 2, p[0] + w / 2, p[1] + fs / 2]; if (overlaps(box, 4)) continue; placed.push(box); ctx.fillStyle = 'rgba(214,236,250,.72)'; ctx.fillText(txt, p[0], p[1]); }
       // 4. the plates themselves

@@ -26,11 +26,11 @@
   $('#myName').addEventListener('input', e => { prof.name = e.target.value.trim(); store.set('arcade:profile', Object.assign(store.get('arcade:profile', {}), { name: prof.name })); });
   $('#myName').addEventListener('change', () => { if (S.room && S.doc && S.doc.status === 'lobby') S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); }); });
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'pass', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
-  // the rules options ("updates" to the 1984 classic)
+  // the rules options ("updates" to the classic rules)
   const OPTS = [
     ['weather', 'Weather', 'Seasons, storms at sea, snow and mud.'],
     ['bigBattles', 'Big battles', 'Every unit rolls each round. Faster fights.'],
-    ['richStart', 'Rich start', '100 talents and a bigger army to begin.'],
+    ['richStart', 'Rich start', `${LR.RICH.gold} talents and a bigger army to begin.`],
     ['noInflation', 'No inflation', 'Prices never double or triple.'],
     ['arena', 'Arena battles', 'Land battles move to a battlefield: every charge, volley and rout.'],
     ['simul', 'Simultaneous orders', 'Everyone buys and gives orders at the same time, in secret. Then all the armies move together.'],
@@ -48,7 +48,7 @@
   const saveOpts = () => store.set('lr:opts3', opts);
   function renderOpts() {
     const box = $('#optPick'); box.innerHTML = '';
-    const war = el('div', 'warLen', `<span class="wl">How the war ends</span><div class="wlb">${WAR_YEARS.map(y => `<button class="btn small" data-y="${y}" aria-pressed="${opts.years === y}">${y ? y + ' years' : 'Last Caesar'}</button>`).join('')}</div><small>${opts.years ? `A war of ${opts.years} years (${opts.years * 4} rounds). Then the most <b>victory points</b> wins: land, cities, walls, roads, generals, home, triumphs. Capturing every rival Caesar still wins at once.` : 'Fight until only one Caesar is left (the classic 1984 rules).'}</small>`);
+    const war = el('div', 'warLen', `<span class="wl">How the war ends</span><div class="wlb">${WAR_YEARS.map(y => `<button class="btn small" data-y="${y}" aria-pressed="${opts.years === y}">${y ? y + ' years' : 'Last Caesar'}</button>`).join('')}</div><small>${opts.years ? `A war of ${opts.years} years (${opts.years * 4} rounds). Then the most <b>victory points</b> wins: land, cities, walls, roads, generals, home, triumphs. Capturing every rival Caesar still wins at once.` : 'Fight until only one Caesar is left (the classic rules).'}</small>`);
     war.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { opts.years = +b.dataset.y; saveOpts(); renderOpts(); });
     box.appendChild(war);
     for (const [k, name, sub] of OPTS.concat(SIM_OPTS)) {
@@ -86,8 +86,10 @@
   }
   renderCount();
   const BOT_NAMES = ['Severus', 'Aurelia', 'Decimus', 'Livia', 'Brutus', 'Octavia', 'Gaius', 'Flavia'];
-  const homesFor = n => LR.M.HOMES_BY_N[n].slice().sort((a, b) => LR.M.HOME_ORDER.indexOf(a) - LR.M.HOME_ORDER.indexOf(b));
-  const seatColor = (n, i) => LR.M.HOME_ORDER.indexOf(homesFor(Math.max(2, n))[Math.min(i, n - 1)]);
+  // every war draws its own map and starts (Dec 7, 2026): a seat keeps its colour (seat 1 purple, seat 2 crimson...)
+  // and learns its home when the war begins
+  const homesFor = n => Array.from({ length: n }, () => 'home drawn with the map');
+  const seatColor = (n, i) => Math.min(i, 5);
   $('#startBots').onclick = () => { const players = [{ name: myName() }]; romanNames(nBots, [myName()]).forEach(name => players.push({ name, bot: true })); startLocal(shuffleSeats(players)); };
   // you don't always get the same home
   function shuffleSeats(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -188,8 +190,11 @@
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
       if (needBabylon()) return withBoard(() => { if (S.doc && S.room) onDoc(S.doc); });
+      // the war first, then the board: the board is built for the war's own map (Dec 7, 2026)
+      const fresh = !S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid;
+      if (fresh) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = migrate(doc.game); }
       if ($('#game').classList.contains('hidden')) showGame();
-      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = migrate(doc.game); onState(); }
+      if (fresh) onState();
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
       onlinePause(doc);
     }
@@ -311,12 +316,19 @@
     else if (S.room) location.href = location.pathname + '?room=' + S.room.code + '&join=1';
     else location.reload();
   }
+  // the board is built for one map: a war on another map (a new war, another room) needs a fresh board, so come back
+  // into it the way a new map look does (saved first)
+  const mapKey = st => LR.LRMap.keyOf(st && st.map);
+  function boardStale() { return !!(R && S.game && R.mapKey !== mapKey(S.game)); }
   function showGame() {
+    if (S.game) LR.useMap(S.game);
+    if (boardStale()) { if (S.mode === 'local') saveLocal(); return reloadIntoGame(); }
     $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle();
     if (!R) R = makeBoard({ onTap, hover: onHover, dragStart, dragOver, drop, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), battle: f => { S.bv = { at: f.at, sea: f.sea, att: f.att, def: f.def, shots: null, left: null, sides: f.sides, rule: f.rule }; if (f.rule) simBanner(f); refresh(); }, round: f => { S.bv = Object.assign(S.bv || {}, { at: f.at, sea: f.sea, att: f.att, def: f.def, shots: f.shots, left: f.left, rn: (S.bv && S.bv.rn || 0) + 1 }); Snd.dice(); renderHUD(); }, won: f => { S.bv = Object.assign(S.bv || {}, { winner: f.winner }); renderHUD(); }, weather: f => weatherBanner(f), treachery: f => { const st = S.game; banner('Treachery!', `${st.players[f.pid].name} breaks the peace with ${st.players[f.victim].name} and loses ${f.gold} talents.`, '#b8262e'); Snd.bad(); if (f.victim === S.viewer && mine(f.victim)) flow(`+${f.gold} talents: ${st.players[f.pid].name} broke your treaty`); else if (f.pid === S.viewer && mine(f.pid)) flow(`−${f.gold} talents to ${st.players[f.victim].name}: you broke the treaty`, 'loss'); }, treaty: f => { const st = S.game; if (f.yes) banner('🕊️ Peace', `${st.players[f.from].name} and ${st.players[f.to].name} sign a treaty.`); }, inflation: f => banner(`Inflation!`, `Every price is now ${f.level === 2 ? 'doubled' : 'tripled'}.`), turn: f => turnBanner(f), eliminated: f => { const st = S.game; if (st && f.by === S.viewer && mine(f.by)) flow(`🦅 Caesar ${st.players[f.pid].name} captured: their land, legions and treasury are yours (+100 talents)`); },
       tribute: f => tributeBeat(f), conquer: f => conquerBeat(f), sim: f => simBanner(f), look: h => { if (h && S.game) showCard(h, h.sx, h.sy, true); },
       fastBots, isMine: pid => !!S.game && mine(pid), arena: f => arenaWanted(f), arenaView: on => { $('#game').classList.toggle('arena', on); $('#homeBtn').textContent = on ? '🎯' : '⌂'; $('#homeBtn').title = on ? 'Reset the battle view' : 'Whole empire'; renderHUD(); }, paused: () => pausedNow(), seq: showSeq, bought: boughtBanner, over: () => {}, lost: reloadIntoGame });
     else R.resize();
+    if (R && R.mapKey == null) R.mapKey = LR.LRMap.build().key; // the map the board was drawn for
     if (!R.rotate) $('#viewCtl').classList.add('flat'); // the 2D board (no WebGL) can't turn
     const me = viewerPid(); if (me != null && S.game) R.focusProv(S.game.players[me].home);
   }
@@ -389,6 +401,8 @@
 
   function onState() {
     const st = S.game;
+    if (st) LR.useMap(st);
+    if (boardStale()) { if (S.mode === 'local') saveLocal(); return reloadIntoGame(); } // another map: a fresh board
     S.viewer = viewerPid();
     const tk = st.gid + ':' + st.round + ':' + st.turn + ':' + st.step + (st.sim ? ':' + S.viewer + ':' + (st.sim.wait ? st.sim.wait.kind + st.v : '') + ':' + !!st.sim.done[S.viewer] : '');
     if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle') S.retreating = false; if (!waitingMe()) { S.planning = false; S.plan = null; } }
@@ -567,7 +581,7 @@
   function conquerBeat(f) {
     const st = S.game, me = S.viewer; if (!st || me == null || !mine(me) || (f.pid !== me && f.was !== me)) return;
     S.hold.income = Math.max(0, S.hold.income - 1);
-    const val = P[f.at].value + (st.city[f.at] ? 5 : 0), cur = S.hud.income == null ? st.players[me].income : S.hud.income;
+    const val = P[f.at].value + (st.city[f.at] ? LR.CITY_TRIB : 0), cur = S.hud.income == null ? st.players[me].income : S.hud.income;
     if (f.pid === me) { flow(`🏴 ${P[f.at].name} is yours: tribute +${val} a turn`); tick('income', cur + val); }
     else { flow(`🏳 ${st.players[f.pid].name} took ${P[f.at].name}: tribute −${val} a turn`, 'loss'); tick('income', Math.max(0, cur - val)); }
   }
@@ -1842,7 +1856,7 @@
   const OLY_TROOP = { i: 'infantry', c: 'cavalry', k: 'catapults', g: 'generals' }, OLY_ICON = { i: '🎯', c: '🐎', k: '🪨', g: '🏹' }, MEDAL = ['🥇', '🥈', '🥉'];
   const olyMe = st => { const me = S.viewer; return me != null && mine(me) && st.players[me] && !st.players[me].out ? me : null; };
   const olyEvName = ev => LR.OLY_EV[ev].name;
-  const olyFmt = (ev, x) => ev === 'g' ? Math.round(x) + ' pts' : ev === 'k' ? x.toFixed(1) + ' m off' : x.toFixed(1) + (ev === 'c' ? ' s' : ' m');
+  const olyFmt = (ev, x) => ev === 'g' ? x.toFixed(2) + ' pts' : ev === 'k' ? x.toFixed(2) + ' m off' : x.toFixed(2) + (ev === 'c' ? ' s' : ' m'); // olyPrecision: to the hundredth
   const olyWaitNames = st => LR.olyDeciders(st).map(q => esc(st.players[q].name)).join(', ');
   function olyPanel(st, hint, panel) {
     const O = st.oly, me = olyMe(st), d = LR.olyDeciders(st);
@@ -1888,29 +1902,38 @@
     const gens = st.leaders.filter(l => l.alive && l.pid === me && l.kind === 'general');
     const tot = { i: 0, c: 0, k: 0, g: pk.gens.length }; for (const p in pk.from) for (const t of ['i', 'c', 'k']) tot[t] += pk.from[p][t] || 0;
     const T = n => LR.olyTries(n);
-    // olyBack: troops sent from a province a general is sent from come home with him; others are lost
+    // olyBack (Andy, Dec 7, later): everyone sent is gone for good, generals too; a general lifts his province's events by
+    // his level (olyLevel); the troops he leaves behind join another general there or go back to the nearest city (olyLeft)
     const withGen = p => pk.gens.map(id => st.leaders[id]).filter(l => l && l.loc === p);
-    const tag = p => { const f = pk.from[p] || {}; if (!((f.i | 0) + (f.c | 0) + (f.k | 0))) return ''; const g = withGen(p); return g.length ? `<small class="olyBack">🏠 come home with General ${g.map(l => esc(LR.genName(st, l))).join(' and ')}</small>` : `<small class="olyLost">⚠️ won't come back (no general sent from here)</small>`; };
+    const tag = p => { const f = pk.from[p] || {}; if (!((f.i | 0) + (f.c | 0) + (f.k | 0))) return ''; const g = withGen(p); return `<small class="olyLost">⚠️ won't come back</small>${g.length ? `<small class="olyBack">🎖️ with General ${g.map(l => esc(LR.genName(st, l))).join(' and ')}</small>` : ''}`; };
+    const fromP = Object.keys(pk.from).map(p => ({ at: +p, i: pk.from[p].i | 0, c: pk.from[p].c | 0, k: pk.from[p].k | 0 }));
+    const ent = { from: fromP, gens: pk.gens.slice() }, fee1 = LR.olyFeeOne(st), evN = LR.olyEvents(ent).length, fee = evN * fee1, poor = fee > st.players[me].gold;
+    // each general sent: what his level adds, and whether he comes home
+    const genLines = pk.gens.map(id => { const l = st.leaders[id], lv = LR.lvOf(l), f = pk.from[l.loc] || {}, evs = ['i', 'c', 'k'].filter(t => f[t] > 0).map(olyEvName).concat(['Archery']), withT = ['i', 'c', 'k'].some(t => f[t] > 0);
+      void withT; return `General ${esc(LR.genName(st, l))}, level ${lv}${lv > 1 ? `: +${(lv - 1) * 5}% to ${evs.map(x => x.toLowerCase()).join(', ')}` : ''} <b class="olyLost">(gone for good)</b>`; }).join('<br>');
     const line = p => { const u = LR.units(st, p, me), f = pk.from[p] || {}; return `<div class="olyRow"><b>${esc(P[p].name)}${p === st.players[me].home ? ' 🏠' : ''}</b>${tag(p)}<div class="olySteps">${['i', 'c', 'k'].filter(t => u[t] > 0).map(t => `<span class="olyStep"><button class="btn small" data-p="${p}" data-t="${t}" data-d="-1" aria-label="One fewer ${OLY_TROOP[t]}" ${(f[t] | 0) ? '' : 'disabled'}>−</button><span><small>${OLY_TROOP[t]}</small> <b>${f[t] | 0}</b>/${u[t]}</span><button class="btn small" data-p="${p}" data-t="${t}" data-d="1" aria-label="One more ${OLY_TROOP[t]}" ${(f[t] | 0) < u[t] ? '' : 'disabled'}>+</button></span>`).join('')}</div></div>`; };
     const sum = ['i', 'c', 'k', 'g'].filter(t => tot[t]).map(t => `${OLY_ICON[t]} ${olyEvName(t)}: ${tot[t]} ${t === 'g' ? (tot[t] > 1 ? 'generals' : 'general') : t === 'k' ? (tot[t] > 1 ? 'catapults' : 'catapult') : OLY_TROOP[t]}, <b>${T(tot[t])} ${T(tot[t]) > 1 ? 'tries' : 'try'}</b>`).join('<br>');
     const inf = st.opts.noInflation ? 1 : st.inflation;
     const o = olySheet(`<h2>🏟️ Send athletes to the Games</h2>
       <p>Each kind of troop enters its own event: ${['i', 'c', 'k', 'g'].map(t => `${OLY_ICON[t]} ${OLY_TROOP[t]} the <b>${olyEvName(t).toLowerCase()}</b>`).join(', ')}. One sent gives 1 try, two give 2, three or more give 3; your best try counts. Everyone enters in secret.</p>
-      <p class="olyWarn">⚠️ <b>Troops sent without a general won't come back; a general brings his troops home.</b> After the Games each general you send rides to your nearest city with the troops sent from his province, win or lose.</p>
+      <p class="olyWarn">⚠️ <b>Everyone sent is gone for good, generals too.</b> Troops a general leaves behind join another general here, or go back to the nearest city. A general's level adds 5% a level to the scores of his province's events and his archery (a hero 20%).</p>
+      <p class="olyFee">🪙 Entry fee: <b>${fee1} talents an event</b>, paid when the entries are revealed. You can't enter an event you can't pay for.</p>
       <p class="mut">Medals: 🥇 ${LR.OLY_GOLD[0] * inf} talents and 2 more of that troop, 🥈 ${LR.OLY_GOLD[1] * inf} and 1, 🥉 ${LR.OLY_GOLD[2] * inf} talents. The top 3 Caesars overall (🥇 3 points, 🥈 2, 🥉 1) pick prize bundles: a hero, a general, a city, troops, talents${LR.resOn(st) ? ', workers' : ''}.</p>
       <h3>Troops</h3>${provs.length ? provs.map(line).join('') : '<p class="mut">You have no troops on the map.</p>'}
       <h3>Generals (archery)</h3>${gens.length ? `<div class="olyGens">${gens.map(l => `<button class="btn small" data-g="${l.id}" aria-pressed="${pk.gens.includes(l.id)}">${LR.isHero(l) ? '🦸 ' : ''}${esc(LR.genName(st, l))} <small>${LR.stars(LR.lvOf(l))} · ${esc(P[l.loc].name)}</small></button>`).join('')}</div>` : '<p class="mut">No generals free.</p>'}
-      <p class="olySum">${sum || 'Nobody chosen yet.'}</p>
-      <div class="ends"><button class="btn" data-olyhide>Look at the map</button><button class="btn" id="olySkip">Skip the Games</button><button class="btn go" id="olySend" ${sum ? '' : 'disabled'}>Send them</button></div>`);
+      <p class="olySum">${sum || 'Nobody chosen yet.'}${genLines ? '<br>' + genLines : ''}${evN ? `<br>🪙 Fees: ${evN} event${evN > 1 ? 's' : ''} × ${fee1} = <b>${fee} talents</b> (you have ${st.players[me].gold})${poor ? ' <b class="olyLost">not enough</b>' : ''}` : ''}</p>
+      <div class="ends"><button class="btn" data-olyhide>Look at the map</button><button class="btn" id="olySkip">Skip the Games</button><button class="btn go" id="olySend" ${sum && !poor ? '' : 'disabled'}>Send them</button></div>`);
     o.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = +b.dataset.p, t = b.dataset.t, f = pk.from[p] || (pk.from[p] = { i: 0, c: 0, k: 0 }); f[t] = Math.max(0, Math.min(LR.units(st, p, me)[t], (f[t] | 0) + +b.dataset.d)); Snd.click(); olyEnterSheet(S.game, me); });
     o.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = +b.dataset.g; pk.gens = pk.gens.includes(id) ? pk.gens.filter(x => x !== id) : pk.gens.concat([id]); Snd.click(); olyEnterSheet(S.game, me); });
     o.querySelector('#olySkip').onclick = () => confirmSheet('Skip the Games?', 'You send nobody this time. You can still watch the scores and the medals.', 'Skip them', () => commit(me, { t: 'olyEnter', skip: true }));
     o.querySelector('#olySend').onclick = () => {
       const from = Object.keys(pk.from).map(p => ({ at: +p, i: pk.from[p].i | 0, c: pk.from[p].c | 0, k: pk.from[p].k | 0 })).filter(f => f.i + f.c + f.k > 0);
-      const gn = pk.gens.map(id => LR.genName(st, st.leaders[id])), gl = new Set(pk.gens.map(id => st.leaders[id].loc));
-      const lost = from.filter(f => !gl.has(f.at)).reduce((u, f) => ({ i: u.i + f.i, c: u.c + f.c, k: u.k + f.k }), { i: 0, c: 0, k: 0 }), back = from.filter(f => gl.has(f.at)).reduce((u, f) => ({ i: u.i + f.i, c: u.c + f.c, k: u.k + f.k }), { i: 0, c: 0, k: 0 });
+      const gn = pk.gens.map(id => LR.genName(st, st.leaders[id]));
+      const lost = from.reduce((u, f) => ({ i: u.i + f.i, c: u.c + f.c, k: u.k + f.k }), { i: 0, c: 0, k: 0 });
       const what = [tot.i && `${tot.i} infantry`, tot.c && `${tot.c} cavalry`, tot.k && `${tot.k} catapult${tot.k > 1 ? 's' : ''}`, gn.length && (gn.length > 1 ? 'Generals ' : 'General ') + gn.join(' and ')].filter(Boolean).join(', ');
-      confirmSheet(LR.count(lost) ? `Send them? ${LR.desc(lost)} won't come back` : 'Send them to the Games?', `You send ${what}. Troops sent without a general won't come back; a general brings his troops home.${gn.length ? ` After the Games ${gn.length > 1 ? 'Generals ' + gn.join(' and ') + ' ride' : 'General ' + gn[0] + ' rides'} to your nearest city${LR.count(back) ? ` with ${LR.desc(back)}` : ''}; troops of theirs you don't send stay in camp without them.` : ''}${LR.count(lost) ? ` ${LR.desc(lost)} ${LR.count(lost) > 1 ? 'are' : 'is'} lost for good, win or lose.` : ''}`, 'Send them', () => commit(me, { t: 'olyEnter', from, gens: pk.gens.slice() }));
+      // the bigger confirm when a general goes: he never comes back
+      const title = gn.length ? `Send them? ${gn.length > 1 ? 'Generals ' + gn.join(' and ') : 'General ' + gn[0]} won't come back` : LR.count(lost) ? `Send them? ${LR.desc(lost)} won't come back` : 'Send them to the Games?';
+      confirmSheet(title, `You send ${what}, for ${fee} talents in entry fees. Everyone sent is gone for good, generals too, win or lose.${gn.length ? ' Troops a general leaves behind join another general here, or go back to the nearest city.' : ''}`, 'Send them', () => commit(me, { t: 'olyEnter', from, gens: pk.gens.slice() }));
     };
   }
   // olyScore: play your events on the colosseum screen; the tries are sent as one secret action
@@ -1922,7 +1945,7 @@
   function olyAck(t) { const st = S.game; const list = S.mode === 'local' ? LR.olyDeciders(st).filter(q => !st.players[q].bot) : [olyMe(st)].filter(q => q != null); for (const q of list) if (S.game.oly && S.game.step === t) commit(q, { t }); }
   function olyRevealSheet(st, me) {
     const O = st.oly;
-    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${r.m != null ? MEDAL[r.m] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${r.shared ? ' <small class="olyShared">shared</small>' : ''}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: gold.</p>' : ''}${O.res[e].some(r => r.shared) ? '<p class="mut">A tie shares the medal, and its prize.</p>' : ''}`).join('');
+    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${r.m != null ? MEDAL[r.m] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${r.shared ? ' <small class="olyShared">shared</small>' : ''}${r.bonus ? ` <small class="olyBonus" title="a general's level">🎖️ +${r.bonus}%</small>` : ''}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: gold.</p>' : ''}${O.res[e].some(r => r.shared) ? '<p class="mut">A tie shares the medal, and its prize.</p>' : ''}`).join('');
     const seen = me != null && O.done[me];
     const o = olySheet(`<h2>🏟️ The scores</h2>${evs || '<p>No events were held.</p>'}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : '<button class="btn go" id="olyOk">The medals!</button>'}</div>`);
     if (!seen) o.querySelector('#olyOk').onclick = () => olyAck('olyReveal');
@@ -2071,12 +2094,12 @@
     const inGame = !!(S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden'));
     const o = overlay(`<div class="sheet"><h2>How to play</h2>
       ${inGame ? `<button class="btn go" id="rTour" style="width:100%;margin-bottom:10px">▶ Take the guided tour (${Help.TOUR.length} steps on the board)</button>` : '<p class="note">Your first war starts with a short guided tour on the real board. Replay it any time from the ☰ menu or here.</p>'}
-      <p>You are a Caesar fighting for the empire, with six generals and a fortified home. <b>Capture every other Caesar</b> to win: take a rival's Caesar and everything they own becomes yours. Or play a <b>war of 3, 5 or 8 years</b> (picked on the start screen), won on victory points.</p>
+      <p>You are a Caesar fighting for the empire, with ${LR.START_GENS} generals and a fortified home. <b>Capture every other Caesar</b> to win: take a rival's Caesar and everything they own becomes yours. Or play a <b>war of 3, 5 or 8 years</b> (picked on the start screen), won on victory points.</p>
       <h3>Your turn</h3><ol>
         <li><b>March.</b> Leaders lead legions: each Caesar or general leads one legion of up to 7 units. Troops can be left behind without a leader, but they can't march and they fight at −1 (unless they're in your own walled city). Infantry, cavalry and catapults only move with a Caesar or general. Each leader keeps his own army from turn to turn: tap a camp (or its 🪧 signpost of unattached troops) to muster, using + and − to move troops between the camp and each leader. Drag a camp onto a province to march its leader there. Infantry and catapults march 1 province, a cavalry-only legion or a lone leader 2. Along your own roads a legion goes any distance. With a galley in a sea next to it, a legion can sail up to two seas and land. Galleys also sail alone.</li>
         <li><b>Battle.</b> March into an enemy's army and you fight. Each round each side rolls a die at one enemy unit. You need 4+ to hit infantry, 5+ for cavalry, 6+ for a catapult (3+ for a galley). Every catapult is +1 to your rolls, so are the walls of a defending fortified city, and so is the <b>regiment bonus</b>: infantry, cavalry and catapults fighting together (the two sides' bonuses cancel out). The attacker may retreat after a round. When an army is wiped out, its leaders are captured.</li>
         <li><b>Conquer.</b> A legion left alone in a province takes it. Leaders alone can't take land.</li>
-        <li><b>Tribute.</b> Collect the value of every province you hold, plus 5 per city. Lose your home province and you collect and buy nothing until you win it back.</li>
+        <li><b>Tribute.</b> Collect the value of every province you hold, plus ${LR.CITY_TRIB} per city. Lose your home province and you collect and buy nothing until you win it back.</li>
         <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New troops muster at home or in <b>any city of yours</b> you pick in the shop (not one under siege or with enemy troops in it), and can join a general there at once; galleys launch next to any city of yours; generals appear at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li>
         <li><b>While you wait.</b> When someone else is on turn you can already get ready (the buttons under the map): <b>🗺️ Plan marches</b> (tap a camp, then where it goes; the dashed numbered arrows are yours alone, and when your turn starts <b>▶ March them</b> sends them one after another, each checked again), <b>⚙️ Muster</b> your camps, and <b>🕊️ Envoys</b>: offer peace to a Caesar who is also waiting. Nothing you do while you wait changes what the Caesar on turn can do.</li></ol>
       <p>${Help.PROMOTE_HOWTO}</p>
@@ -2085,7 +2108,7 @@
       <p>${Help.TABLE_HOWTO}</p>
       ${Help.SIMUL_HOWTO}
       ${Help.RES_HOWTO}
-      <h3>Inflation</h3><p>Once anyone's tribute passes 100 talents, every price doubles from the next turn on; past 200, it triples.</p>
+      <h3>Inflation</h3><p>Once anyone's tribute reaches ${LR.INFL_AT[0]} talents, every price doubles from the next turn on; at ${LR.INFL_AT[1]}, it triples.</p>
       <h3>Weather</h3><p>Each round is a season. Storms close a sea to sailing. Snow, mud and sandstorms end a march on entering, and a march that starts in them goes only one province. Attackers fighting in snow roll at −1.</p>
       <h3>Treaties</h3><p>Send envoys (🕊️ Diplomacy, or tap a rival's name at the top) to offer peace for one or two years. While it lasts, neither of you may march into the other's land or armies or sail into their galleys. You <i>can</i> break it, but it costs your whole treasury, paid to the Caesar you betrayed, and two years as an oathbreaker: tribute halved, every enemy fights you at +1, and no more treaties.</p>
       <h3>Watching the others</h3><p>When a bot or another player moves, you see each step: the legion it picks lights up, its road to the target is marked, then it marches; battles roll round by round, and at the end of a buy phase a banner says what was bought. Tap the map to skip a step, or <b>Skip ▸▸</b> for the rest of the turn. Want it quicker? Turn on <b>Fast bots</b> in the menu (☰).</p>
@@ -2098,7 +2121,7 @@
         <li><b>The 💡 line</b> under the map says a good next move and why, with the numbers ("Attack Dalmatia: a general leads 7 against their 2"). Tap it to go there. Turn it off with ✕ or in the ☰ menu.</li>
         <li><b>Cards:</b> hover a province or camp (or tap it, or press and hold to look without acting) to see who holds it, the armies there and what your camp needs. A rival bot's camp says what it will <b>likely do next turn</b>, with arrows on the map: what a careful Caesar would do from what you can see. Their secret personality may choose otherwise.</li>
         <li><b>Where he can go:</b> when you pick a legion, its choices are listed side by side: the land it can take and what it pays, and the battles it can start with the odds.</li>
-        <li><b>Greyed buttons explain themselves:</b> tap one to see what is missing ("✗ 18 of 30 talents").</li>
+        <li><b>Greyed buttons explain themselves:</b> tap one to see what is missing ("✗ 18 of 32 talents").</li>
         <li><b>Your treasury and tribute</b> tick up when the coins land, with a note that says how much and from where. Tap Tribute for what each province pays. At the start of your turn, <b>While you were away</b> sums up what the others did to you.</li></ul>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
     const tb = o.querySelector('#rTour'); if (tb) tb.onclick = () => { closeOverlay(o); startTour(); };

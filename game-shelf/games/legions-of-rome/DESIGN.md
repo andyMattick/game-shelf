@@ -3,6 +3,117 @@
 The README holds the rules of the classic game and every update. This file keeps the dated design decisions that
 need more room than a README line.
 
+## Every war its own map (Dec 7, 2026; every game)
+
+Andy's decisions, built as asked; our defaults are marked **(default, flagged)**.
+
+### More land (`map.js`: `PROV`, `SEAS`)
+- The board now runs from lon −13 to 56 and lat 21 to 59.5 (was −11 to 43 and 25.5 to 56.5), on the same grid, with real
+  coastlines added for Caledonia, the Norwegian coast, the Caspian, the Persian Gulf, the Red Sea down to Nubia and the
+  Saharan coast. 78 base provinces (Roman-era names) and 23 seas:
+  - **Britannia** (8, replacing the one Britannia): Cantium, Flavia, Britannia Prima, Dumnonia, Brigantia, Valentia,
+    Caledonia, Hibernia.
+  - **The east** (10): Colchis, Iberia, Albania, Atropatene, Adiabene, Babylonia, Characene, Media, Parthia, Hyrcania.
+  - **Greece and the islands** (7): Thessalia, Aetolia, Attica, Laconia, Euboea, Rhodus, Lesbos.
+  - **Africa** (7): Gaetulia, Sitifensis, Byzacena, Phazania, Ammonium, Thebais, Aethiopia (Egyptus is now spelt
+    Aegyptus).
+  - **New seas**: Mare Hibernicum, Oceanus Caledonius, Mare Thracium, Mare Caspium, Sinus Persicus, Sinus Arabicus (the
+    last three are closed waters: a galley launched there stays there). Euboea–Attica is crossed on foot (like
+    Sicilia–Neapolis); Lesbos and Rhodus need a galley from Asia.
+  - Each province carries its own terrain (desert for sandstorms, high ground for winter snow) and a region (Hispania,
+    Gallia, Illyricum, Graecia, Asia Minor, Caucasus, Oriens, Parthia, Mauretania, Africa, Libya, Aegyptus, Britannia...).
+- The land's edge at the wilderness wanders (a smooth noise over the grid) instead of running in straight lines, so the
+  big desert provinces (Phazania, Aethiopia, Gaetulia) no longer look like octagons; the borders between provinces are
+  grown as before. The classic board is untouched.
+- These are not the expansion campaigns; they are more land on the main map.
+
+### Sized to the players: no two maps the same (`generate`, `mergeGroups`, `mergedMap`)
+- **About 12 provinces a player (default, flagged)**: 24 for 2, 36 for 3, 48 for 4, 60 for 5, 72 for 6 (of the 78).
+- Neighbouring provinces merge from the seed: the lightest first (by tribute, size and parts), a little at random, so the
+  board looks the same but its borders differ every war. Islands merge only across their straits (Sardinia with Corsica,
+  Lesbos and Rhodus with Asia, Sicilia with Neapolis); Hibernia, Creta and Cyprus stay alone.
+- **The merged name**: "Gallia (Narbonensis + Aquitania)" when the parts share a region, "Hispania + Baetica" when one
+  part has the region's own name or the regions differ; **on the board the short form (default, flagged)**: the region
+  ("Gallia") when no other province on that map uses it, else the biggest part's name. The card shows the whole name.
+- **Tribute is summed**, in the game's steps of 3. **Cities: the largest is kept (default, flagged)**; at the start no
+  province has a city but the homes, so this only names the rule.
+- The map is stored in the state (`st.map`: the seed, the player count, the variant and the merged groups) and rebuilt
+  from it on every screen (`LRMap.use`), so an online room, a saved war and a replay all see the same map.
+- **The board is built for one map**: a war on another map (a new war, another room) reloads the page into that war,
+  the way a lost graphics context or a new map look does (local wars are saved first).
+
+### Random starts (`pickStarts`)
+- Starts come from the seed each war, **at least 5 steps from every other start, a sea crossing counting as 1**. Seats
+  keep their colours (seat 1 purple...) and take the starts in order; turn order follows the seats.
+- **Not possible for 5 or 6 players** on this map: even unmerged, at most 4 provinces are 5 steps apart, because one sea
+  zone puts its whole coast 1 step apart. **Default, flagged: 5 steps for 2 to 4 players, 4 for 5 and 6.**
+
+### The fairness check (`fairness`), on every map
+- every start at least the gap above from every other;
+- **tribute within 2 steps of each start within 20% of the average (default, flagged); for 6 players 25%**: six starts
+  4 apart leave about 75 possible sets on the whole map, none within 20% (default, flagged);
+- wood and stone land 3 to 5 land steps from each start (the resources rule: at least 2 such provinces per start);
+- every province reachable.
+- A seed whose map fails tries the next variant (merges and starts again from the seed and variant + 1), so the same seed
+  always gives the same map. Merges that would bring two starts too close are never made, and merges are steered toward
+  fair tribute near the starts.
+- **1,000 seeds per player count** (`tests/map-gen.js`): every map passes. The worst maps:
+  | Players | Provinces | Starts apart (fewest steps) | Tribute near the starts (worst map) | Spread | Wood/stone ring (fewest) | Variants tried (most) |
+  |---|---|---|---|---|---|---|
+  | 2 | 24 | 5 | 225, 150 | 20% | 4 | 3 |
+  | 3 | 36 | 5 | 114, 87, 84 | 20% | 3 | 10 |
+  | 4 | 48 | 5 | 84, 96, 66, 84 | 20% | 3 | 7 |
+  | 5 | 60 | 4 | 78, 81, 60, 84, 72 | 20% | 7 | 13 |
+  | 6 | 72 | 4 | 57, 66, 81, 60, 78, 90 | 25% | 2 | 47 |
+  Every province reachable on every map. A map takes about 20 to 80 ms to make.
+
+### Saves and replays
+- **Kept: the `classic` map (default, flagged)**: the 47 provinces and 17 seas of before, grown inside the old box on the
+  new grid; a check of neighbours and coasts against the old map.js found no difference. A state without `st.map` (every
+  save and room from before) loads on it; `options.map = 'classic'` still makes a classic war (the rules tests that need
+  fixed ground use it). New wars always get a generated map; the classic board is not offered on the title screen.
+
+### Not copied from the old board game (Andy: change what matches)
+Compared with what we know of the original 1984 game (from memory: its rulebook isn't here). Changed, old → new:
+| What | Old | New |
+|---|---|---|
+| Province tribute | 5 or 10 | 3, 6 or 9 (steps of 3; merged provinces pay the sum) |
+| A city's tribute | +5 | +6 |
+| Infantry | 10 | 9 |
+| Cavalry | 25 | 24 |
+| Catapult | 40 | 36 |
+| Galley | 25 | 22 |
+| City | 30 | 32 |
+| Walls (fortification) | 25 | 24 |
+| Inflation track | ×2 past 100, ×3 past 200 | ×2 at 110, ×3 at 210 |
+| Generals at the start | 6 | 5 |
+| Troops at the start | 4 infantry | 3 infantry and 1 cavalry |
+| Gold at the start | 0 | 12 talents |
+| Rich start (an update) | 100 talents, 6 infantry, 1 cavalry | 90 talents, 5 infantry, 2 cavalry |
+| Homes | fixed by player count (2: Egyptus, Hispania...) | drawn from the seed every war |
+| Province list | 47 (close to the old board's) | 78 base provinces, merged differently every war |
+- Kept: a walled city at home (the recruiting rules need one), Caesar, roads free, the dice to hit (4+, 5+, 6+, 3+).
+- Prices with Resources on (palisade 20, rampart 30, stone wall 40, worker 5, mine 20), heroes (120), hired generals (60)
+  and every prize are ours already and stay. Victory points: a province scores 1 per 3 talents of tribute (was 2 per 5).
+- The original's name appears nowhere in the game or its files.
+- Old saves keep their own gold and armies and continue at the new prices.
+
+### Balance (300-game sims)
+- 300 games each (`node tests/sim.js 100 '{...}' 0|100|200`), all with 0 errors:
+  | Options | Rounds (median) | Wars ended by capture | Battles a game | Win rates by personality |
+  |---|---|---|---|---|
+  | all off | 61 (the 60-round safety net) | 14 of 300 | 14.4 | builder 21, conqueror 35, horselord 20, just 28, navigator 21, serpent 31, vulture 33, wall 9 |
+  | Resources + Sieges | 61 | 26 of 300 | 16.8 | builder 21, conqueror 34, horselord 24, just 33, navigator 18, serpent 19, vulture 25, wall 24 |
+  | Olympics + Resources + Sieges, simultaneous | 61 | 22 of 300 | 15.6 | builder 19, conqueror 32, horselord 29, just 26, navigator 19, serpent 22, vulture 33, wall 20 |
+- The Conqueror was at 41% with all options off before this change; on the new maps he is at 35%. Battles a game fell
+  from about 18 to about 14.5, and captured Caesars ending a war from about 17% to about 5% (60 old games for the
+  baseline): the maps are bigger in steps, so wars more often go to the points ending. Seat wins at each count look
+  even (the random starts; DESIGN's seat-balance lesson).
+- Bots now hoard more gold (bigger maps pay more): with a crowd at home and no general there, a bot now hires a general
+  rather than ending its buying (a bot choice only).
+- Olympics (Dec 7, later rules), per Games: 1.33 infantry, 0.86 cavalry, 0.45 catapults and 0.17 generals sent (all
+  lost), 115 talents in fees, 152 medal talents won (874 Games in 300 wars).
+
 ## Simultaneous orders (Dec 5, 2026)
 
 Andy: a setup option, **"Simultaneous orders"**, off by default. With it off the game plays exactly as before (one
@@ -601,9 +712,10 @@ chose, **(ours, flagged)**.
   The sheet warns before sending, and in bold before sending a general ("Send General Agrippa for good?").~~
   **Replaced by Andy, Dec 7:**
 - **Off the map during the Games** (`olyEnter`): when everyone has entered, the troops sent are taken off the map and the
-  generals sent are away (`L.away = 'olympics'`: not prisoners, and they still count toward the cap of 9 generals). Troops
-  a sent general led but who were not sent stay in camp without him.
-- **Generals come home with their troops** (`olyBack`, the functions `olyReturn` and `olyNearestCity`): when the Games end,
+  generals sent are away (`L.away = 'olympics'`: not prisoners, and they still count toward the cap of 9 generals). ~~Troops
+  a sent general led but who were not sent stay in camp without him.~~ **Replaced by Andy, Dec 7 (later): see "Troops a
+  sent general leaves behind" below.**
+- ~~**Generals come home with their troops** (`olyBack`, the functions `olyReturn` and `olyNearestCity`): when the Games end,
   every general sent returns to his owner's nearest city, together with the troops that were sent with him, win or lose.
   - **"With him"** (default, flagged): troops sent from the same province the general was sent from. He leads them again
     (up to a legion each, generals of one province in turn); he keeps his level and his wins.
@@ -614,7 +726,34 @@ chose, **(ours, flagged)**.
 - **The warnings**: the entry sheet says "Troops sent without a general won't come back; a general brings his troops
   home", each province line says "🏠 come home with General ..." or "⚠️ won't come back", and the confirmation names what
   is lost for good. The chronicle says who came home and where ("🏠 Home from the Games: General Agrippa with 2 infantry
-  rides to Roma") and what was lost.
+  rides to Roma") and what was lost.~~ **Replaced by Andy, Dec 7 (later)** (the generals-come-home rule above and these
+  warnings; a same-day "a general sent with troops comes home alone" was replaced too, before it shipped):
+- **Everyone sent is gone for good, generals included** (`olyGone`, `olyBack`; Andy, Dec 7, later): troops and generals
+  sent never come back, win or lose, whether or not a general went with troops (`gone = 'olympics'`). `olyReturn` keeps
+  its record shape for the results summary, with nobody coming home; `olyNearestCity` now serves the troops left behind.
+- **Troops a sent general leaves behind** (`olyLeft`; Andy, Dec 7, later, clarified the same day): the troops he led that
+  stay in his province (his legion less what was sent from there, which comes out of his legion first) need a leader:
+  - they **join another of the owner's generals in that province if the merged army is 7 troops or fewer** (3 left
+    behind join a general with 4 or fewer); they never split (the earlier flagged "under 7, then all join" reading is
+    replaced by Andy's clarification);
+  - otherwise they **all march back to the owner's nearest city** (steps, a sea crossing counts as one, ties go to home),
+    muster there, and join a general there **if all of them fit in his legion (default, flagged; else they wait in the
+    city without a leader)**;
+  - with **no city**, they stay where they are, without a leader.
+  An `olyLeft` effect and a chronicle line say where they went.
+- **The warnings** (Andy, Dec 7, later): the entry sheet says "Everyone sent is gone for good, generals too. Troops a
+  general leaves behind join another general here, or go back to the nearest city."; each province line "⚠️ won't come
+  back"; each general sent shows "(gone for good)"; the confirmation is bigger when a general goes ("Send them? General
+  Agrippa won't come back") and repeats both sentences and the fees.
+- **Entry fee** (`olyFee`; Andy, Dec 7, later): each event a Caesar enters costs **20 talents times inflation (default,
+  flagged)**, paid when the entries are revealed. A Caesar who can't pay for every event in his entry can't send it (the
+  sheet shows the fee per event and the total, and greys out Send). Fees show in the `olyEnter` effect and the chronicle.
+- **A general's level helps** (`olyLevel`; Andy, Dec 7, later): each level above 1 of a general sent adds **+5% a level
+  (default, flagged)** to the scores of every event entered by troops sent from his province, and to archery (his own
+  event): level 3 +10%, a hero (level 5) +20%. Farther or more points for the javelin and archery; less time or less miss
+  for the race and the target shoot; kept inside the event's range. Two generals from one province: the best level counts
+  **(default, flagged)**. Bots get it the same way (on their seeded scores). The entry sheet shows it ("General Agrippa,
+  level 3: +10% to javelin, chariot race, archery"); the scores sheet marks a lifted score "🎖️ +10%".
 - A Caesar can't be sent; heroes can (they are generals).
 - **Tries** (`olyTries`) **(default, flagged)**: each troop type sent enters its event; 1 unit gives 1 try, 2 give 2, 3 or
   more give 3; the best try counts. More than 3 only adds to what is sent.
@@ -642,7 +781,10 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
   and the race runs in fixed 1/120 s steps of race time (a stall in the browser is not race time), so the frame rate
   never changes a score. While the events are on screen the map stops drawing under them.
 - Scores are checked by the engine (`olyScore`): the right number of tries for each event entered, each a number in the
-  event's range, kept to one decimal. The screen is trusted to have played them (a family game).
+  event's range, kept to ~~one decimal~~ **the hundredth (0.01; Andy, Dec 7, later: `olyPrecision`)**: javelin metres, race
+  seconds, distance from the bullseye and archery points (each arrow now scores to the hundredth, the nearer the gold the
+  more) are measured and shown to 0.01, so ties are rare; shared medals stay for exact ties. Bots' seeded scores use the
+  same precision. The screen is trusted to have played them (a family game).
 
 ### Bots (`olyBot`, `olyBotScore`)
 - **Entering**, from public information only: each personality has an appetite for the Games and a skill per event
@@ -653,7 +795,11 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
   general who stands in one of its own cities, with up to 3 of each troop there: he is the nearest city, so they all come
   back to the same place; with 4 or more generals it sometimes sends a second one from the same camp. Troops that would
   be lost (from elsewhere, 1 to 3 of a type, keeping 4 units at home and 2 elsewhere and every leader's legion) it sends
-  only for an event its general's group doesn't fill, and less readily.
+  only for an event its general's group doesn't fill, and less readily.~~ **Replaced by Andy, Dec 7 (later):** everything
+  sent is lost and each event costs a fee, so a bot means to spend 1 to about 3 fees (by appetite), keeps that much back
+  from its buying in the round before the Games (`olyKeep`), sends 1 or 2 of a troop an event, and only with 5 or more
+  generals now and then (about 0.6 of its appetite) sends its best-levelled general who isn't a hero, with troops from his
+  own camp, for his bonus.
 - **Scoring**: a bot sends `{ auto: true }`; its tries are drawn from the game's seeded dice when the scores are revealed,
   shaped by its skill, so no bot ever sees anyone's score before its own is in (and none of its choices read the dice).
 
@@ -679,7 +825,7 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
   troop type, silver 15 and 1, bronze 10 talents. Talents are times inflation (ours, flagged). **Archery** (ours, flagged):
   gold wins a new general (2 cavalry if he already has 9), silver 1 cavalry.
 - **The medal table** (`olyPoints`): gold 3, silver 2, bronze 1. ~~ties go to more golds, then silvers, then turn order
-  (ours, flagged). The top 3 with points win.~~ **Replaced by Andy, Dec 7** (`olyTableTies`): Caesars with equal points
+  (ours, flagged). The top 3 with points win.~~ **Replaced by Andy, Dec 7** (`olyTableTies`; confirmed by Andy, Dec 7: shared places, a tie at 3rd lets 4 pick): Caesars with equal points
   share the place, and **tied Caesars pick in turn order (default, flagged)**. Everyone placed 3rd or better picks, so a
   tie at the cut lets 4 or more pick, from one more bundle than pickers **(default, flagged)**. Golds no longer break a
   tie on points **(default, flagged)**. The table shows each medal with its event and "shared" on a shared one, and "=1st"
@@ -709,7 +855,7 @@ checks each.
   starts, the prize bundles are drawn from the game's seeded dice and shown, the first 4 (one more than the top 3), with
   the medal prizes. The Games offer the first ones of this same draw (one more than the winners; with a tie at the cut,
   the next ones of the same draw), so what was announced is what is offered, and the game stays deterministic.
-- **Olympic truce** (`olyTruce`, the function `olyTruceStart`; a ceasefire entry `{ oly: true }` between every pair of
+- **Olympic truce** (Andy, Dec 7: the round before through the round after) (`olyTruce`, the function `olyTruceStart`; a ceasefire entry `{ oly: true }` between every pair of
   Caesars): from the round before the Games to the round after. Andy: "the round before, the Games, and the round after".
   The Games open at the start of their round, so we read "the round after" as the next round: the truce runs from round
   R-1 to the end of R+1 (12 to 14 for the Games of round 13) **(default, flagged)**. It is the existing ceasefire
@@ -742,20 +888,24 @@ rates by personality move by a few points at most and stay between 8% and 40%.
   home with their troops, other troops sent are lost; no retune of the Wall.
 
 ### Open questions for Andy (Olympics)
-- The truce: we run it from round R-1 to R+1 (the round after the Games' own round). Or only R-1 and R?
-- Ties: standard competition ranking (two golds, then bronze). OK? On the overall table, equal points share a place and
-  everyone placed 3rd or better picks (4 can pick); golds no longer break a tie. OK?
+- ~~The truce: we run it from round R-1 to R+1 (the round after the Games' own round). Or only R-1 and R?~~ **Confirmed
+  (Andy, Dec 7)**: from the round before through the round after.
+- Ties: standard competition ranking (two golds, then bronze). OK? ~~On the overall table, equal points share a place and
+  everyone placed 3rd or better picks (4 can pick); golds no longer break a tie. OK?~~ **Confirmed (Andy, Dec 7)**: shared
+  table places, a tie at 3rd lets 4 pick.
 - "With a general": troops sent from the general's province. "Nearest city": by steps, a city with no enemy army, ties to
   home. OK?
 - A siege that stands when the truce begins: the besiegers march out (or camp). Short rations don't roll in a truce (no
   siege is left). OK?
 - Medal talents times inflation, and the bundles (above). OK?
-- Generals now come home, so bots send a general from a city with up to 3 of each troop almost every Games (nothing to
+- ~~Generals now come home, so bots send a general from a city with up to 3 of each troop almost every Games (nothing to
   lose): about 85% of units sent come back and the medal talents a Games went from about 55 to about 355. Keep, or should
-  sending carry some cost?
+  sending carry some cost?~~ Answered (Andy, Dec 7, later): fees, and everything sent is lost.
 - Buying at any city moved the every-option-off win rates (300 games): the Conqueror 41% (above the 40% line), the
   Builder 14% (was 28), the Wall 12%. With the Olympics on the Wall is at 8%, the floor (no retune, as asked). Retune the
   bots' city choice, or leave it?
+- (Dec 7, later) Fees, losses and levels: see the Olympics sims in "Every war its own map" below for units sent, fees paid
+  and medal talents per Games under the new rules.
 
 ## Resources (Dec 5, 2026)
 

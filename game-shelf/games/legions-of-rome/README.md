@@ -1,11 +1,14 @@
 # Legions of Rome
 
-A remake of the 1984 Gamemaster game of Roman civil war, for 2 to 6 players: online, on one device, or against bots.
-Each player is a Caesar with six generals and a fortified home. March legions, build cities, roads and walls, launch
+A game of Roman civil war, grown from an old board-game idea, for 2 to 6 players: online, on one device, or against bots.
+Each player is a Caesar with five generals and a fortified home. March legions, build cities, roads and walls, launch
 galleys, sign (and break) treaties, and capture every rival Caesar.
 
 ## Files
-- `map.js`: the coastlines, 47 provinces and 17 seas, grown from their centres over a grid; adjacency and straits.
+- `map.js`: the coastlines from Hibernia to Parthia and Aethiopia, 78 provinces and 23 seas, grown from their centres
+  over a grid; adjacency and straits. Every war gets its own map (`generate`): about 12 provinces a player, merged from
+  the seed, with fair starts (DESIGN.md "Every war its own map"). The old 47-province board stays as the `classic` map
+  for saved wars from before Dec 7, 2026.
 - `engine.js`: the rules and the bots (pure JS, runs in node). `tests/sim.js` plays all-bot games.
 - `help.js`: the game explains itself (pure functions over one seat's view, shared by the UI and the tests): the 💡
   advice line, the bots' intents, status lines, checklists for blocked actions, march choices, "while you were away"
@@ -25,12 +28,17 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - `olympics.js`: the four Olympic events (javelin, chariot race, target shoot, archery) on a 2D canvas colosseum, all
   art in code; touch, mouse and keyboard. The rules of the Games are in `engine.js`.
 
-## Rules (the 1984 classic)
-- **Setup:** homes by player count from the 1984 rulebook (2: Egyptus, Hispania; 6: all six). Each Caesar starts
-  with 6 generals, 4 infantry and a fortified city at home. Turn order runs clockwise round the sea.
+## Rules (the classic game)
+- **The map:** every war draws its own map from its seed: about 12 provinces a player (24 for two, 72 for six), made
+  by merging neighbouring provinces into bigger ones ("Gallia (Narbonensis + Aquitania)", "Gallia" on the board), so no
+  two wars look alike and a replay from the seed is exact. Starting homes come from the seed too, checked for fairness
+  (DESIGN.md "Every war its own map").
+- **Setup:** each Caesar starts with 5 generals, 3 infantry, 1 cavalry, 12 talents and a walled city at home. Turn
+  order follows the seats; each seat keeps its colour.
 - **Turn:** march, battles, conquest, tribute, buy. Units only move with a leader. Infantry and catapults go 1
   province, cavalry-only legions and lone leaders 2, any distance along your own roads, and up to two seas with a
-  galley. Galleys are needed for Baetica–Tingitana, Sardinia–Corsica and Thracia–Asia/Bithynia.
+  galley. Galleys are needed for Baetica–Tingitana, Sardinia–Corsica, Thracia–Asia/Bithynia and the islands off Asia
+  (Lesbos, Rhodus); Sicilia–Neapolis and Euboea–Attica are crossed on foot.
 - **Muster:** each leader keeps his own army (up to 7) between turns. Tap a camp or its 🪧 signpost to open the muster
   screen, move troops between the unattached pool and each leader with + and −, then March. Drag a camp to march it.
   While someone else is on turn you can muster too, plan your marches and send envoys (see Waiting).
@@ -40,9 +48,9 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - **Battle:** each round the attacker, then the defender, rolls one die at the best enemy target: 4+ infantry,
   5+ cavalry, 6+ catapult, 3+ galley. Each catapult, and a defender's walls, is +1 (the sides cancel). The attacker may
   retreat after a round. A wiped-out side's leaders are captured; a captured Caesar's whole empire goes to the captor.
-- **Tribute:** province values plus 5 a city, collected only while you hold your home. Inflation doubles prices once
-  anyone's tribute passes 100, triples them past 200. Prices: infantry 10, cavalry 25, catapult 40, galley 25,
-  city 30, walls 25, roads free.
+- **Tribute:** province values (3, 6 or 9; a merged province pays the sum) plus 6 a city, collected only while you
+  hold your home. Inflation doubles prices once anyone's tribute reaches 110, triples them at 210. Prices: infantry 9,
+  cavalry 24, catapult 36, galley 22, city 32, walls 24, roads free.
 - **Buying at any city** (Andy, Dec 7, 2026; every game): infantry, cavalry and catapults muster at home or in any city
   of yours you pick in the shop ("Muster in"), not one under siege or with enemy troops in it, and can join a general
   standing there at once; galleys launch next to any city of yours. Bots pick the city by personality (home when it is
@@ -57,7 +65,7 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
   entering and limit a march that starts in them to 1 province; attackers in snow roll at -1.
 - **Arena battles** (on): land battles move to a battlefield (below). Each player can switch back to the map battle
   view in the menu (☰ > Battle view), remembered on the device.
-- **Big battles** (every unit rolls), **rich start** (100 talents and a bigger army), **no inflation**.
+- **Big battles** (every unit rolls), **rich start** (90 talents, 5 infantry and 2 cavalry), **no inflation**.
 - **Olympics** (on): every 4 years from year 4 the war stops for the Games, with a truce around them (below).
 
 ## A war of N years: victory points
@@ -359,8 +367,10 @@ in `engine.js` (`LR.OLY_RULES`).
   pair of Caesars) from the round before the Games to the round after, which **lifts every siege** when it begins; no
   negotiations of any kind during the Games; a results banner, sheet and chronicle summary at the end.
 - **Steps** (`olyEnter`, `olyScore`, `olyReveal`, `olyMedals`, `olyPick`, each a named step and action in
-  `LR.check`/`LR.apply`): everyone sends troops and generals in secret from anywhere on the map, or skips (a **general
-  comes home** to the nearest city with the troops sent from his province; **troops sent without a general are lost**); everyone plays their events at once on their own screen (a "Pass to <name>" cover on one
+  `LR.check`/`LR.apply`): everyone sends troops and generals in secret from anywhere on the map, or skips, paying an **entry fee** of 20 talents (times inflation) for each event entered, when the entries are revealed;
+  **everyone sent is gone for good, generals too**; the troops a sent general leaves behind join another general there
+  if together they make 7 or fewer, else go back to the nearest city; a general's level adds 5% a level to his province's
+  events and his archery; every score counts to the hundredth (Andy, Dec 7, later); everyone plays their events at once on their own screen (a "Pass to <name>" cover on one
   device); the scores are revealed together; event medals pay at once; the medal table's top 3 pick prize bundles.
 - **Events** (`olympics.js`): infantry the javelin, cavalry the chariot race, catapults the target shoot, generals
   archery. 1, 2 or 3+ units sent give 1, 2 or 3 tries; the best counts. A 3-second how-to, a free practice try, the
@@ -490,7 +500,7 @@ secret personalities, the dice seed and other Caesars' envoys are taken out (the
 your first turn of your first war, remembers `lr:tour`, and replays from ☰ or How to play; Back, Next, Skip tour, Done;
 on a phone the card moves to the bottom of the board when it would cover its own target):
 1. **Your empire:** the treasury (talents) and the tribute your land pays; the turn: march, fight, tribute, spend.
-2. **Leaders lead legions** (the camera flies to your home camp and rings it): Caesar and 6 generals; one legion of up
+2. **Leaders lead legions** (the camera flies to your home camp and rings it): Caesar and 5 generals; one legion of up
    to 7; troops left with no leader can't march and fight at −1.
 3. **Muster:** tap the camp or its 🪧 signpost; + and −, Fill up, March ▸; the regiment bonus.
 4. **March: "Try it now"** waits for your real march: 1 province, cavalry alone 2, roads any distance; red means war;
