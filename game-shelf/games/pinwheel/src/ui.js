@@ -83,7 +83,7 @@
     soda: '<path d="M6.6 7.6h10.8l-1.2 13.6H7.8z"/><path d="M12.6 2.6l1.6 5"' + S2 + '/>',
   };
   const KIND_ICON = { attraction: 'fun', snack: 'snack', decor: 'leaf', shop: 'gift', restroom: 'restroom', party: 'party', prize: 'trophy' };
-  const TYPE_ICON = { escape: 'lock', rink: 'skate', shoes: 'shoe', sanitizer: 'drop', ballrack: 'rack', giftshop: 'gift', prizecounter: 'trophy', photobooth: 'photobooth', pizza: 'pizza', soda: 'soda', snack: 'snack', plant: 'leaf', ballreturn: 'ballreturn', lanetable: 'lanetable' };
+  const TYPE_ICON = { escape: 'lock', rink: 'skate', shoes: 'shoe', sanitizer: 'drop', ballrack: 'rack', giftshop: 'gift', proshop: 'rack', prizecounter: 'trophy', photobooth: 'photobooth', pizza: 'pizza', soda: 'soda', snack: 'snack', plant: 'leaf', ballreturn: 'ballreturn', lanetable: 'lanetable' };
   const CAT_COLOR = { attractions: '#7b2cbf', amenities: '#e07a1f', decor: '#2f9e6a' };
   function svgUri(inner) { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#000" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.6">' + inner + '</svg>'); }
   function injectIcons() {

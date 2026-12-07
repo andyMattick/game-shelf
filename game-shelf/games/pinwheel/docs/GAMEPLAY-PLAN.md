@@ -33,6 +33,18 @@ The attentive player holds buzz between 50 and 93 and grows income from about $3
 Still to do (M): more theft kinds (a lost child, a fight in the arcade), per-attraction "theme refresh", and a monthly
 "inspection" that grades how well the place is kept.
 
+## 1b. Marge, her empire and her crew; the Pro Shop (BUILT, Dec 7 2026)
+
+Andy's brother's favourite ball thief, made real. All numbers are FLAGs at the top of the Marge block in `src/sim.js`
+(`MARGE`, `EMPIRE`, `CREW`, `PROSHOP`).
+
+| Piece | What happens | What the player does |
+|---|---|---|
+| **Marge** | A regular from day 3, every 2 to 4 days, big handbag and sunglasses. Tries to walk off with 1 ball (more as she gets bolder: up to 3). Toast: "Marge is at it again! 🎳👜". | Security and Cameras catch her: walked out, banned 3 to 4 days, back in a new disguise. Ball Lockers keep her to one ball. |
+| **Her empire** | Driven by balls stolen: the **car** at 10 (sells from her trunk in the lot), the **food truck** "Marge's Snacks & Spares" at 25, the **shop** "Marge's Bowling Surplus" next door at 50. Each takes a bite of the alley's takings: shop and shoe-rental 5% / 10% / 15%, food 5% at the truck and 8% at the shop. The shop runs its own coupon days (every 5 days, 12% fewer guests that day). Each stage gets a toast with Show me, a Coach Spare line and a step on the Data > Balls "Marge's empire" timeline. | **Report her** ($150): her stage shuts for 3 days (no bite, no coupon day) and the next stage moves 5 balls further off. Catching her moves it 3 further off. Her stage never goes backward. |
+| **Her crew** | Accomplices: 1 at the food truck, 3 at the shop (Dwayne the nephew in a hoodie, Bev the "cousin" in a tracksuit, Gordo the brother-in-law with a fanny pack...). Each visits every 2 to 4 days, steals a ball for her ("Marge's nephew Dwayne grabbed a 12-pounder!") and stands at her stand. | Security and Cameras catch them: banned 3 days, and her next stage moves a ball further off. Caught twice, a helper quits and she has to hire someone new (2 days). The panel lists each helper with their catch count. |
+| **Pro Shop** (new, 1 star, $1,100) | Bowlers stop on the way out and buy a ball, shoes, gloves or a bag. It needs stock (Data > Balls, $8 an item, up to 40) and a Desk Clerk or a Server on staff. Marge robs its shelves too. | Stocked, staffed and priced at or under the usual $15, it wins back up to 70% of Marge's customers (her bite shrinks to match); dear or empty, little or none. |
+
 ## 2. More storeys (fix 7; plan only)
 
 Andy: "When do we get a second floor we can build on? Third floor... a bowling empire, harder to control without paying
@@ -124,6 +136,14 @@ who picks sensible lanes; tapping the desk takes over. Bookings (reservations, b
 get their reserved lanes. Two desks or two clerks speed up rush hours. With no human (bots, tests, the title demo) the
 desk checks parties in by itself, so the sims, campaign and golden replays run. Coach Spare explains the desk, and the
 tour's second step is the first check-in.
+
+**Shoes live at the desk (BUILT, Dec 7 2026).** Andy: "do they not need shoes before you open the shoe counter? You
+should have to have a counter." Shoes are always needed: the Front Desk is the shoe counter. It hands shoes out at
+check-in, holds 16 pairs (`SHOES_AT_DESK`, FLAG) with the starting sizes on it from day 1, and sprays returned pairs clean
+slowly (`DESK.spray`, a pair every 5 s, FLAG); a Sanitizer or a Shoe Cleaner keeps up with a crowd. The old Shoe Rental
+counter is **Shoe Racks** (same id `shoes` for saves; $300, no star needed): 16 more pairs, by the desk. Coach Spare
+explains shoes on the first days and, the first time a clerk can be hired, says "Tired of checking every party in? Hire a
+Desk Clerk" (you can still tap the desk to take a check-in over).
 
 ## 6. Events you prepare for, graded (partly BUILT)
 
