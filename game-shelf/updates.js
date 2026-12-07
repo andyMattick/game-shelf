@@ -25,6 +25,10 @@ window.ARCADE_UPDATES = {
  "legions-of-rome": [
   {
    "date": "2026-12-07",
+   "text": "Main buttons (End turn, Done marching, Fight, Storm, Dig in) stay on screen on phones"
+  },
+  {
+   "date": "2026-12-07",
    "text": "The Done button stays on screen on phones during the secret buy"
   },
   {
@@ -50,10 +54,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-06",
    "text": "Short rations, siege terms, relief by anyone with ceasefire, desertion, generals level up to heroes"
-  },
-  {
-   "date": "2026-12-06",
-   "text": "A 10-year war with simultaneous orders is the default; 5 years is the short game (Andy, Dec 6)"
   }
  ],
  "silent-deep": [
