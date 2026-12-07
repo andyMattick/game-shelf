@@ -25,6 +25,10 @@ window.ARCADE_UPDATES = {
  "legions-of-rome": [
   {
    "date": "2026-12-07",
+   "text": "Every war gets its own map (78 provinces incl. Britannia, the east, Greece and Africa, merged per player count), random starts, our own prices and set-up; Olympics fees, scores to the hundredth, generals' level bonus"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Olympic truce and announcements, medals by athletes, shared ties, no deals during the Games, generals come home, buy troops at any city"
   },
   {
@@ -50,10 +54,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-05",
    "text": "Resources option (wood and stone, workers, mines, hauling, capture, craftsmen, trade)"
-  },
-  {
-   "date": "2026-12-05",
-   "text": "Simultaneous orders option (secret buys, orders, reveal, Andy's collision rules), sieges, promote, diplomacy round, sealed bids, first-player token, timer"
   }
  ],
  "silent-deep": [
