@@ -414,6 +414,7 @@
     const fresh = (st.fxq || []).filter(f => f.seq > S.seenSeq); S.seenSeq = st.fx.seq || S.seenSeq;
     const me = S.viewer, my = me != null && mine(me);
     for (const f of fresh) {
+      olyFx(f, st); // the Olympics around the Games: countdown, truce, sieges lifted, results (everyone sees them)
       if (!my) continue;
       if (f.kind === 'tribute' && f.pid === me) S.hold.gold++;
       if (f.kind === 'conquer' && (f.pid === me || f.was === me)) S.hold.income++;
@@ -438,6 +439,16 @@
       if (f.kind === 'road' && f.pid === me) flow(`🛣️ Free road: ${P[f.a].name} to ${P[f.b].name}`, 'spend');
     }
     trackAway(fresh, st);
+  }
+  // the Olympics around the Games (Andy, Dec 7, 2026, later): the countdown (chronicle and a toast), the truce and the
+  // sieges it lifts (banners), and the results (a banner; the results sheet opens from olyAuto)
+  function olyFx(f, st) {
+    const nm2 = q => st.players[q] ? st.players[q].name : '';
+    if (f.kind === 'olyCountdown') toast(`🏟️ The Olympics in ${f.n} round${f.n > 1 ? 's' : ''}! Prizes: ${f.kinds.map(k => esc(LR.olyKindText(st, k))).join('; ')}.`, null, 6000);
+    else if (f.kind === 'olyTruce' && f.start) banner('🕊️ Olympic truce', `No attacks, no sieges, no marches into another Caesar's land until the end of round ${f.until}`);
+    else if (f.kind === 'olyTruce' && f.end) toast('🕊️ The Olympic truce is over.');
+    else if (f.kind === 'olyLift') banner('🕊️ Olympic truce: the sieges are lifted', f.list.map(r => `${P[r.at].name}${r.by.length ? ': ' + r.by.map(b => `${nm2(b.pid)} ${b.to >= 0 ? 'marches out to ' + P[b.to].name : 'camps under the truce'}`).join(', ') : ''}`).join('; '));
+    else if (f.kind === 'olyResults') banner(`🏟️ Results of the Games of year ${f.year}`, f.top.length ? f.top.map(r => `${r.tie ? '=' : ''}${ordinal(r.place)} ${nm2(r.pid)} (${r.pts})`).join(', ') : 'No medals this time');
   }
   // Dec 7, 2026: the banners for short rations, desertion, a general's level, a hero, siege terms and a ceasefire
   function dec7Banner(f, st, me) {
@@ -625,7 +636,7 @@
       if (S.buy === 'fort' || S.buy === 'fortS' || S.buy === 'fortR') ui.marks = P.filter(p => LR.isLegal(st, pid, { t: 'buy', item: S.buy, at: p.id })).map(p => p.id);
       if (S.buy === 'road') ui.marks = S.roadFrom == null ? P.filter(p => st.own[p.id] === pid && st.city[p.id] && p.adj.some(q => LR.isLegal(st, pid, { t: 'road', a: p.id, b: q }))).map(p => p.id) : P[S.roadFrom].adj.filter(q => LR.isLegal(st, pid, { t: 'road', a: S.roadFrom, b: q }));
       if (S.buy === 'road' && S.roadFrom != null) ui.sel = S.roadFrom;
-      if (S.buy === 'galley') ui.seaMarks = P[st.players[pid].home].seas.filter(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z }));
+      if (S.buy === 'galley') ui.seaMarks = galleySeas(st, pid).filter(z => LR.isLegal(st, pid, { t: 'buy', item: 'galley', at: z }));
       if (S.buy === 'mine') ui.marks = P.filter(p => LR.isLegal(st, pid, { t: 'buy', item: 'mine', at: p.id })).map(p => p.id);
     }
     return ui;
@@ -935,7 +946,7 @@
       ${row2('k', 'k', 'Catapult', 'Every catapult gives <b>+1 to all your rolls</b> in a battle. Hardest to hit (<b>6+</b>), but slow (moves 1) and pricey. One or two makes a big difference.')}
       <div class="keyNote"><b>Combined arms:</b> a legion with infantry, cavalry <i>and</i> a catapult gets the <b>regiment bonus</b>, another +1 to every roll. Bonuses on both sides cancel out; only the difference counts.</div>
       <h3>Ships and buildings</h3>
-      ${row2('galley', 'galleyIcon', 'Galley', 'Launched next to your home. Ferries a whole legion across up to 2 seas to any coast. Galleys fight other galleys (hit on a <b>3+</b>), and storms close a sea.')}
+      ${row2('galley', 'galleyIcon', 'Galley', 'Launched next to any city of yours (home first). Ferries a whole legion across up to 2 seas to any coast. Galleys fight other galleys (hit on a <b>3+</b>), and storms close a sea.')}
       ${row2('city', 'city', 'City', 'Founded in a province you hold. Pays <b>+5 tribute</b> every turn, so it pays for itself in 6 turns. Cities can be joined by roads.')}
       ${st && LR.deepOn(st) ? row2('fort', 'fort', 'Walls (Sieges on)', `Up to <b>${LR.WALL_MAX} walls</b> around a city of yours, each bought as one more layer, in any mix. ${LR.resOn(st) ? 'A <b>palisade</b> (2 wood) is hit on <b>4+</b>, a <b>rampart</b> (1 wood, 1 stone) on <b>5+</b>, a <b>stone wall</b> (2 stone) on a <b>6</b>.' : 'A wall is hit on <b>5+</b>.'} One hit breaks a wall. While a wall stands, attackers can only batter it with catapults (<b>one die</b> an exchange for all of them; each catapult beyond the first, and a sapper or engineer, takes 1 off, never below 2) and the defenders shoot every exchange. No repairs; no building walls in a city under siege. Troops inside your own walls don\'t need a leader.`) : row2('fort', 'fort', 'Walls', 'Walls a city of yours. Its defenders get <b>+1</b> in battle, and troops inside your own walls don\'t need a leader to fight at full strength.')}
       ${row2('road', 'roadIcon', 'Road', 'Free. Joins two neighbouring cities of yours. A legion in a city can march any distance along your roads in one move.')}
@@ -980,11 +991,15 @@
   // the leader new troops join (S.buyTo), if that leader is still at home with room; otherwise the camp
   function buyTo(st, pid) {
     if (S.buyTo == null) return null; const L = st.leaders[S.buyTo];
-    return L && L.alive && L.pid === pid && L.loc === st.players[pid].home && LR.count(L.u || {}) < LR.LEGION ? L.id : null;
+    return L && L.alive && L.pid === pid && L.loc === buyAt(st, pid) && LR.count(L.u || {}) < LR.LEGION ? L.id : null;
   }
+  // the seas a galley may be launched into: next to home or any city of yours that can take new troops (buyAnyCity)
+  const galleySeas = (st, pid) => [...new Set([st.players[pid].home].concat(LR.recruitCities(st, pid)).flatMap(p => P[p].seas))];
+  // buyAnyCity (Andy, Dec 7, 2026): the city new troops muster in (S.buyAt), if it can still take them; otherwise home
+  function buyAt(st, pid) { const h = st.players[pid].home; return S.buyAt != null && S.buyAt !== h && LR.recruitCities(st, pid).includes(S.buyAt) ? S.buyAt : h; }
   function buyPanel(st) {
     const pid = st.turn, me = st.players[pid], hint = $('#hint'), panel = $('#panel'), simP = !!st.simProj, RO0 = LR.resOn(st);
-    if (!S.buy) hint.innerHTML = `<b>Spend your treasury</b>: ${me.gold} talents. New legions muster in ${P[me.home].name}.${st.inflation > 1 && !st.opts.noInflation ? ` Prices are ×${st.inflation} (inflation).` : ''}`;
+    if (!S.buy) hint.innerHTML = `<b>Spend your treasury</b>: ${me.gold} talents. New troops muster in ${P[buyAt(st, pid)].name}${LR.recruitCities(st, pid).length > 1 ? ' (or any city of yours: pick one below)' : ''}.${st.inflation > 1 && !st.opts.noInflation ? ` Prices are ×${st.inflation} (inflation).` : ''}`;
     else if ((S.buy === 'fort' || S.buy === 'fortS' || S.buy === 'fortR') && LR.deepOn(st)) hint.innerHTML = `Tap one of your cities to build ${S.buy === 'fortS' ? 'a stone wall (catapults need a 6 to break it)' : S.buy === 'fortR' ? 'a rampart (catapults need 5+ to break it)' : LR.resOn(st) ? 'a palisade (catapults need 4+ to break it)' : 'a wall (catapults need 5+ to break it)'} around it: one more layer, up to ${LR.WALL_MAX}. Not in a city under siege.`; // deeper sieges
     else hint.innerHTML = { mine: 'Tap a ringed wood or stone province of yours to open a mine.', fortS: 'Tap one of your cities to build a stone wall (+2 in its defence). It can go over a wooden wall.', city: 'Tap one of your provinces to found a city (+5 tribute).', fort: RO0 ? 'Tap one of your cities to build a wooden wall (+1 in its defence).' : 'Tap one of your cities to wall it (+1 in its defence).', road: S.roadFrom == null ? 'Roads are free. Tap one of your cities to start a road.' : 'Tap a neighbouring city of yours to join them.', galley: 'Tap a ringed sea to launch the galley.' }[S.buy];
     const shop = el('div', 'shop');
@@ -993,7 +1008,8 @@
       const ru = RO && key !== 'road' ? LR.resUse(st, pid, { item: key, wood: useR.wood, stone: useR.stone }) : null; // resources: the live price after the wood and stone you have
       const cost = key === 'road' ? 0 : ru ? ru.cost : LR.price(st, key), full = RO && LR.RES_ITEMS[key] ? LR.price(st, key) : cost;
       // the checklist (help.js) says why a button is blocked; it agrees with LR.check (tests/explain.js)
-      const chk = key === 'road' ? Help.roadChecklist(vw(), pid) : Help.buyChecklist(vw(), pid, key, undefined, RO ? useR : undefined), ok = chk.ok;
+      const troop = key === 'i' || key === 'c' || key === 'k', bat = troop && buyAt(st, pid) !== me.home ? buyAt(st, pid) : undefined; // buyAnyCity
+      const chk = key === 'road' ? Help.roadChecklist(vw(), pid) : Help.buyChecklist(vw(), pid, key, bat, RO ? useR : undefined), ok = chk.ok;
       const deepW = (key === 'fort' || key === 'fortS' || key === 'fortR') && LR.deepOn(st); // deeper sieges: walls are layers, up to 3
       const short = !ok ? ({ cap: `${LR.GEN_CAP} is the most`, gold: `needs ${cost} T`, home: 'home lost', site: deepW ? `${LR.WALL_MAX} walls everywhere` : key === 'city' ? 'no free site' : key === 'mine' ? 'no wood or stone land' : key === 'fortS' ? 'every city has one' : 'no unwalled city', siege: 'under siege', sea: 'sea blocked', pair: 'needs 2 cities', muster: 'enemy at home', step: 'not now', turn: 'not now', play: 'war over' })[chk.missing[0]] || 'not now' : ru && (ru.wood || ru.stone) ? `with ${ru.wood ? ru.wood + ' ' + resImg('wood') : ''}${ru.stone ? ru.stone + ' ' + resImg('stone') : ''}` : RO && LR.RES_ITEMS[key] ? `×2 without ${key === 'galley' || key === 'fort' ? 'wood' : key === 'k' || key === 'fortS' ? 'stone' : 'wood and stone'}` : deepW ? `hit on ${LR.batterNeed(key === 'fortS' ? 'stone' : key === 'fortR' ? 'ramp' : RO ? 'wood' : 'wall', 1, 0)}+, +1 layer` : UNIT_TAG[key];
       const ptxt = full !== cost ? `<s>${full}</s>${cost} T` : (key === 'i' || key === 'c' || key === 'k' || key === 'worker') && ok && buyCount(st, pid, key) > 1 ? buyCount(st, pid, key) + ' for ' + cost * buyCount(st, pid, key) + ' T' : cost ? cost + ' T' : 'free';
@@ -1003,9 +1019,9 @@
       b.onclick = () => {
         if (!ok) { Snd.bad(); return whyToast(`${name}`, chk); }
         Snd.click();
-        if (key === 'i' || key === 'c' || key === 'k' || key === 'worker') { const n = buyCount(st, pid, key), a = { t: 'buy', item: key }; if (n > 1) a.n = n; const to = key === 'worker' ? null : buyTo(st, pid); if (to != null) a.to = to; return commit(pid, withRes(st, pid, a)); }
+        if (key === 'i' || key === 'c' || key === 'k' || key === 'worker') { const n = buyCount(st, pid, key), a = { t: 'buy', item: key }; if (n > 1) a.n = n; const to = key === 'worker' ? null : buyTo(st, pid); if (to != null) a.to = to; if (bat != null) a.at = bat; return commit(pid, withRes(st, pid, a)); }
         if (key === 'gen' || key === 'hero') return commit(pid, { t: 'buy', item: key });
-        if (key === 'galley') { const zs = P[me.home].seas.filter(z => LR.isLegal(st, pid, withRes(st, pid, { t: 'buy', item: 'galley', at: z }))); if (zs.length === 1) return commit(pid, withRes(st, pid, { t: 'buy', item: 'galley', at: zs[0] })); }
+        if (key === 'galley') { const zs = galleySeas(st, pid).filter(z => LR.isLegal(st, pid, withRes(st, pid, { t: 'buy', item: 'galley', at: z }))); if (zs.length === 1) return commit(pid, withRes(st, pid, { t: 'buy', item: 'galley', at: zs[0] })); }
         if (key === 'mine') { const one = P.filter(p => LR.isLegal(st, pid, { t: 'buy', item: 'mine', at: p.id })); if (one.length === 1) return commit(pid, { t: 'buy', item: 'mine', at: one[0].id }); }
         S.buy = S.buy === key ? null : key; S.roadFrom = null; refresh();
       };
@@ -1016,8 +1032,15 @@
       for (const q of [1, 3, 5, 'max']) { const b = el('button', '', q === 'max' ? 'Max' : '×' + q); b.setAttribute('aria-pressed', String((S.buyQty || 1) === q)); b.onclick = () => { Snd.click(); S.buyQty = q; refresh(); }; qr.appendChild(b); }
       const tip = el('span', 'buyQtyNote', (S.buyQty || 1) === 1 ? 'at a time' : (S.buyQty === 'max' ? 'as many as you can afford' : 'at a time (fewer if short of talents)')); qr.appendChild(tip);
       shop.appendChild(qr);
-      // where new troops go: the camp (muster them later), or straight into a leader's legion at home
-      const home = me.home, ls = LR.leadersAt(st, home, pid).sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || a.id - b.id);
+      // buyAnyCity (Andy, Dec 7, 2026): which city new troops muster in (home first); 44 px buttons that wrap on a phone
+      const cities = LR.recruitCities(st, pid);
+      if (cities.length > 1) {
+        const cr = el('div', 'buyQty buyAt', '<span>Muster in</span>'), cur = buyAt(st, pid);
+        for (const p of cities) { const b = el('button', '', `${p === me.home ? '🏠 ' : '🏛️ '}${esc(P[p].name)}`); b.dataset.at = p; b.setAttribute('aria-pressed', String(cur === p)); b.onclick = () => { Snd.click(); S.buyAt = p; S.buyTo = null; refresh(); }; cr.appendChild(b); }
+        shop.appendChild(cr);
+      }
+      // where new troops go: the camp (muster them later), or straight into a leader's legion in that city
+      const home = buyAt(st, pid), ls = LR.leadersAt(st, home, pid).sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || a.id - b.id);
       if (ls.length) {
         const tr = el('div', 'buyQty buyTo', '<span>New troops join</span>'), cur = buyTo(st, pid);
         const pick = el('select', ''); pick.setAttribute('aria-label', 'Where new troops go');
@@ -1811,7 +1834,7 @@
     if (st.step === 'sbuy') {
       if (S.buy === 'city' || S.buy === 'fort' || S.buy === 'fortS' || S.buy === 'fortR') ui.marks = P.filter(p => LR.isLegal(s, me, { t: 'buy', item: S.buy, at: p.id })).map(p => p.id);
       if (S.buy === 'road') { ui.marks = S.roadFrom == null ? P.filter(p => s.own[p.id] === me && s.city[p.id] && p.adj.some(q => LR.isLegal(s, me, { t: 'road', a: p.id, b: q }))).map(p => p.id) : P[S.roadFrom].adj.filter(q => LR.isLegal(s, me, { t: 'road', a: S.roadFrom, b: q })); if (S.roadFrom != null) ui.sel = S.roadFrom; }
-      if (S.buy === 'galley') ui.seaMarks = P[s.players[me].home].seas.filter(z => LR.isLegal(s, me, { t: 'buy', item: 'galley', at: z }));
+      if (S.buy === 'galley') ui.seaMarks = galleySeas(s, me).filter(z => LR.isLegal(s, me, { t: 'buy', item: 'galley', at: z }));
     }
     return ui;
   }
@@ -1832,7 +1855,7 @@
   // called from refresh(): open the sheet the moment calls for, once per moment (one device: after the cover screen)
   function olyAuto() {
     const st = S.game;
-    if (!st || !st.oly || st.phase !== 'play') { if (S.olyKey) { S.olyKey = null; if (window.LROly) LROly.close(); olyClose(); if (st && st.olyLast && st.olyLast.round === st.round && !S.olyDoneShown) { S.olyDoneShown = st.gid + ':' + st.round; toast('🏟️ The Games are over. The war goes on.'); } } return; }
+    if (!st || !st.oly || st.phase !== 'play') { if (S.olyKey) { S.olyKey = null; if (window.LROly) LROly.close(); olyClose(); } if (st && st.olyLast && st.olyLast.round === st.round && S.olyDoneShown !== st.gid + ':' + st.round && st.phase === 'play') { S.olyDoneShown = st.gid + ':' + st.round; olyResultsSheet(); } return; }
     if (S.coverOn || (R && R.busy && R.busy())) return;
     const me = olyMe(st), O = st.oly, key = st.gid + ':' + st.round + ':' + st.step + ':' + me + ':' + O.pi + ':' + (me != null && O.done[me] ? 1 : 0);
     if (S.olyKey === key) return;
@@ -1865,12 +1888,15 @@
     const gens = st.leaders.filter(l => l.alive && l.pid === me && l.kind === 'general');
     const tot = { i: 0, c: 0, k: 0, g: pk.gens.length }; for (const p in pk.from) for (const t of ['i', 'c', 'k']) tot[t] += pk.from[p][t] || 0;
     const T = n => LR.olyTries(n);
-    const line = p => { const u = LR.units(st, p, me), f = pk.from[p] || {}; return `<div class="olyRow"><b>${esc(P[p].name)}${p === st.players[me].home ? ' 🏠' : ''}</b><div class="olySteps">${['i', 'c', 'k'].filter(t => u[t] > 0).map(t => `<span class="olyStep"><button class="btn small" data-p="${p}" data-t="${t}" data-d="-1" aria-label="One fewer ${OLY_TROOP[t]}" ${(f[t] | 0) ? '' : 'disabled'}>−</button><span><small>${OLY_TROOP[t]}</small> <b>${f[t] | 0}</b>/${u[t]}</span><button class="btn small" data-p="${p}" data-t="${t}" data-d="1" aria-label="One more ${OLY_TROOP[t]}" ${(f[t] | 0) < u[t] ? '' : 'disabled'}>+</button></span>`).join('')}</div></div>`; };
+    // olyBack: troops sent from a province a general is sent from come home with him; others are lost
+    const withGen = p => pk.gens.map(id => st.leaders[id]).filter(l => l && l.loc === p);
+    const tag = p => { const f = pk.from[p] || {}; if (!((f.i | 0) + (f.c | 0) + (f.k | 0))) return ''; const g = withGen(p); return g.length ? `<small class="olyBack">🏠 come home with General ${g.map(l => esc(LR.genName(st, l))).join(' and ')}</small>` : `<small class="olyLost">⚠️ won't come back (no general sent from here)</small>`; };
+    const line = p => { const u = LR.units(st, p, me), f = pk.from[p] || {}; return `<div class="olyRow"><b>${esc(P[p].name)}${p === st.players[me].home ? ' 🏠' : ''}</b>${tag(p)}<div class="olySteps">${['i', 'c', 'k'].filter(t => u[t] > 0).map(t => `<span class="olyStep"><button class="btn small" data-p="${p}" data-t="${t}" data-d="-1" aria-label="One fewer ${OLY_TROOP[t]}" ${(f[t] | 0) ? '' : 'disabled'}>−</button><span><small>${OLY_TROOP[t]}</small> <b>${f[t] | 0}</b>/${u[t]}</span><button class="btn small" data-p="${p}" data-t="${t}" data-d="1" aria-label="One more ${OLY_TROOP[t]}" ${(f[t] | 0) < u[t] ? '' : 'disabled'}>+</button></span>`).join('')}</div></div>`; };
     const sum = ['i', 'c', 'k', 'g'].filter(t => tot[t]).map(t => `${OLY_ICON[t]} ${olyEvName(t)}: ${tot[t]} ${t === 'g' ? (tot[t] > 1 ? 'generals' : 'general') : t === 'k' ? (tot[t] > 1 ? 'catapults' : 'catapult') : OLY_TROOP[t]}, <b>${T(tot[t])} ${T(tot[t]) > 1 ? 'tries' : 'try'}</b>`).join('<br>');
     const inf = st.opts.noInflation ? 1 : st.inflation;
     const o = olySheet(`<h2>🏟️ Send athletes to the Games</h2>
       <p>Each kind of troop enters its own event: ${['i', 'c', 'k', 'g'].map(t => `${OLY_ICON[t]} ${OLY_TROOP[t]} the <b>${olyEvName(t).toLowerCase()}</b>`).join(', ')}. One sent gives 1 try, two give 2, three or more give 3; your best try counts. Everyone enters in secret.</p>
-      <p class="olyWarn">⚠️ <b>Everyone you send is gone for good</b>, win or lose. In each event one athlete always goes home with nothing.</p>
+      <p class="olyWarn">⚠️ <b>Troops sent without a general won't come back; a general brings his troops home.</b> After the Games each general you send rides to your nearest city with the troops sent from his province, win or lose.</p>
       <p class="mut">Medals: 🥇 ${LR.OLY_GOLD[0] * inf} talents and 2 more of that troop, 🥈 ${LR.OLY_GOLD[1] * inf} and 1, 🥉 ${LR.OLY_GOLD[2] * inf} talents. The top 3 Caesars overall (🥇 3 points, 🥈 2, 🥉 1) pick prize bundles: a hero, a general, a city, troops, talents${LR.resOn(st) ? ', workers' : ''}.</p>
       <h3>Troops</h3>${provs.length ? provs.map(line).join('') : '<p class="mut">You have no troops on the map.</p>'}
       <h3>Generals (archery)</h3>${gens.length ? `<div class="olyGens">${gens.map(l => `<button class="btn small" data-g="${l.id}" aria-pressed="${pk.gens.includes(l.id)}">${LR.isHero(l) ? '🦸 ' : ''}${esc(LR.genName(st, l))} <small>${LR.stars(LR.lvOf(l))} · ${esc(P[l.loc].name)}</small></button>`).join('')}</div>` : '<p class="mut">No generals free.</p>'}
@@ -1881,9 +1907,10 @@
     o.querySelector('#olySkip').onclick = () => confirmSheet('Skip the Games?', 'You send nobody this time. You can still watch the scores and the medals.', 'Skip them', () => commit(me, { t: 'olyEnter', skip: true }));
     o.querySelector('#olySend').onclick = () => {
       const from = Object.keys(pk.from).map(p => ({ at: +p, i: pk.from[p].i | 0, c: pk.from[p].c | 0, k: pk.from[p].k | 0 })).filter(f => f.i + f.c + f.k > 0);
-      const gn = pk.gens.map(id => LR.genName(st, st.leaders[id])), hero = pk.gens.some(id => LR.isHero(st.leaders[id]));
+      const gn = pk.gens.map(id => LR.genName(st, st.leaders[id])), gl = new Set(pk.gens.map(id => st.leaders[id].loc));
+      const lost = from.filter(f => !gl.has(f.at)).reduce((u, f) => ({ i: u.i + f.i, c: u.c + f.c, k: u.k + f.k }), { i: 0, c: 0, k: 0 }), back = from.filter(f => gl.has(f.at)).reduce((u, f) => ({ i: u.i + f.i, c: u.c + f.c, k: u.k + f.k }), { i: 0, c: 0, k: 0 });
       const what = [tot.i && `${tot.i} infantry`, tot.c && `${tot.c} cavalry`, tot.k && `${tot.k} catapult${tot.k > 1 ? 's' : ''}`, gn.length && (gn.length > 1 ? 'Generals ' : 'General ') + gn.join(' and ')].filter(Boolean).join(', ');
-      confirmSheet(gn.length ? `Send ${gn.length > 1 ? 'these generals' : 'General ' + gn[0]} for good?` : 'Send them for good?', `You send ${what}. They leave the map now and never come back, even if they win.${gn.length ? ` ${gn.length > 1 ? 'Those generals are' : 'That general is'} gone for good${hero ? ', a hero among them' : ''}: any troops they led stay in camp without them.` : ''}`, 'Send them', () => commit(me, { t: 'olyEnter', from, gens: pk.gens.slice() }));
+      confirmSheet(LR.count(lost) ? `Send them? ${LR.desc(lost)} won't come back` : 'Send them to the Games?', `You send ${what}. Troops sent without a general won't come back; a general brings his troops home.${gn.length ? ` After the Games ${gn.length > 1 ? 'Generals ' + gn.join(' and ') + ' ride' : 'General ' + gn[0] + ' rides'} to your nearest city${LR.count(back) ? ` with ${LR.desc(back)}` : ''}; troops of theirs you don't send stay in camp without them.` : ''}${LR.count(lost) ? ` ${LR.desc(lost)} ${LR.count(lost) > 1 ? 'are' : 'is'} lost for good, win or lose.` : ''}`, 'Send them', () => commit(me, { t: 'olyEnter', from, gens: pk.gens.slice() }));
     };
   }
   // olyScore: play your events on the colosseum screen; the tries are sent as one secret action
@@ -1895,7 +1922,7 @@
   function olyAck(t) { const st = S.game; const list = S.mode === 'local' ? LR.olyDeciders(st).filter(q => !st.players[q].bot) : [olyMe(st)].filter(q => q != null); for (const q of list) if (S.game.oly && S.game.step === t) commit(q, { t }); }
   function olyRevealSheet(st, me) {
     const O = st.oly;
-    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${O.medals[e][i] != null ? MEDAL[i] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: no medal.</p>' : ''}`).join('');
+    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${r.m != null ? MEDAL[r.m] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${r.shared ? ' <small class="olyShared">shared</small>' : ''}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: gold.</p>' : ''}${O.res[e].some(r => r.shared) ? '<p class="mut">A tie shares the medal, and its prize.</p>' : ''}`).join('');
     const seen = me != null && O.done[me];
     const o = olySheet(`<h2>🏟️ The scores</h2>${evs || '<p>No events were held.</p>'}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : '<button class="btn go" id="olyOk">The medals!</button>'}</div>`);
     if (!seen) o.querySelector('#olyOk').onclick = () => olyAck('olyReveal');
@@ -1904,23 +1931,33 @@
   const bundleIcon = k => ({ hero: '🦸', general: '🎖️', workers: '⛏️', gold: '🪙', city: '🏛️', troops: '⚔️' })[k] || '🎁';
   function olyMedalsSheet(st, me) {
     const O = st.oly, seen = me != null && O.done[me];
-    const rows = O.table.map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${i < 3 ? ordinal(i + 1) : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}</td><td>${'🥇'.repeat(r.m[0])}${'🥈'.repeat(r.m[1])}${'🥉'.repeat(r.m[2])}</td><td><b>${r.pts}</b></td></tr>`; }).join('');
-    const o = olySheet(`<h2>🏛️ The medal table</h2>${rows ? `<table class="olyRes"><tr><th></th><th></th><th>Medals</th><th>Points</th></tr>${rows}</table>` : '<p>No medals this time.</p>'}${O.bundles.length ? `<h3>The prizes</h3><p class="mut">The top ${O.pickers.length} pick in order: ${O.pickers.map((q, i) => `${ordinal(i + 1)} ${esc(st.players[q].name)}`).join(', ')}.</p><div class="olyBundles">${O.bundles.map(b => `<div class="olyB">${bundleIcon(b.kind)} ${esc(LR.olyBundleText(st, b, null))}</div>`).join('')}</div>` : ''}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : `<button class="btn go" id="olyOk">${O.bundles.length ? 'On to the prizes' : 'Back to the war'}</button>`}</div>`);
+    const medalsOf = r => (r.list || []).length ? r.list.map(x => `<span class="olyM${x.shared ? ' sh' : ''}" title="${esc(olyEvName(x.ev))}${x.shared ? ' (shared)' : ''}">${MEDAL[x.m]}${OLY_ICON[x.ev]}${x.shared ? '<small>shared</small>' : ''}</span>`).join(' ') : `${'🥇'.repeat(r.m[0])}${'🥈'.repeat(r.m[1])}${'🥉'.repeat(r.m[2])}`;
+    const placeOf = (r, i) => r.place != null ? (r.place <= 3 ? (r.tie ? '=' : '') + ordinal(r.place) : '') : i < 3 ? ordinal(i + 1) : '';
+    const rows = O.table.map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${placeOf(r, i)}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}</td><td>${medalsOf(r)}</td><td><b>${r.pts}</b></td></tr>`; }).join('');
+    const o = olySheet(`<h2>🏛️ The medal table</h2>${rows ? `<table class="olyRes"><tr><th></th><th></th><th>Medals</th><th>Points</th></tr>${rows}</table>` : '<p>No medals this time.</p>'}${O.bundles.length ? `<h3>The prizes</h3><p class="mut">${O.pickers.length > 3 ? 'A tie at 3rd: these ' + O.pickers.length : 'The top ' + O.pickers.length} pick in order${O.table.some(r => r.tie && r.place <= 3) ? ' (tied Caesars in turn order)' : ''}: ${O.pickers.map((q, i) => { const r = O.table.find(x => x.pid === q); return `${r && r.place != null ? (r.tie ? '=' : '') + ordinal(r.place) : ordinal(i + 1)} ${esc(st.players[q].name)}`; }).join(', ')}.</p><div class="olyBundles">${O.bundles.map(b => `<div class="olyB">${bundleIcon(b.kind)} ${esc(LR.olyBundleText(st, b, null))}</div>`).join('')}</div>` : ''}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : `<button class="btn go" id="olyOk">${O.bundles.length ? 'On to the prizes' : 'Back to the war'}</button>`}</div>`);
     if (!seen) o.querySelector('#olyOk').onclick = () => olyAck('olyMedals');
   }
   function olyPickSheet(st, me) {
     const O = st.oly, q = O.pickers[O.pi], my = me === q || (S.mode === 'local' && !st.players[q].bot && mine(q)), who = st.players[q];
     const btns = O.bundles.map((b, i) => { const why = b.taken != null ? `taken by ${esc(st.players[b.taken].name)}` : LR.olyBundleBlock(st, q, b); return `<button class="btn${my && !why ? ' go' : ''} olyB" data-b="${i}" ${my && !why ? '' : 'disabled'}>${bundleIcon(b.kind)} ${esc(LR.olyBundleText(st, b, q))}${why ? `<small>${esc(why)}</small>` : ''}</button>`; }).join('');
     const none = my && O.bundles.every(b => b.taken != null || LR.olyBundleBlock(st, q, b));
-    const o = olySheet(`<h2>🏛️ ${my ? `${esc(who.name)}, pick your prize` : `${esc(who.name)} picks a prize`}</h2><p>${ordinal(O.pi + 1)} place at the Games${O.picks.length ? '. ' + O.picks.map(x => `${esc(st.players[x.pid].name)} took ${esc(x.text)}`).join('; ') : ''}. New units appear at the winner's home.</p><div class="olyBundles">${btns}</div>${none ? '<div class="ends"><button class="btn go" id="olyNone">Take 50 talents instead</button></div>' : ''}<div class="ends"><button class="btn" data-olyhide>Look at the map</button></div>`);
+    const o = olySheet(`<h2>🏛️ ${my ? `${esc(who.name)}, pick your prize` : `${esc(who.name)} picks a prize`}</h2><p>${(() => { const r = O.table.find(x => x.pid === q); return r && r.place != null ? (r.tie ? 'Joint ' : '') + ordinal(r.place) : ordinal(O.pi + 1); })()} place at the Games${O.picks.length ? '. ' + O.picks.map(x => `${esc(st.players[x.pid].name)} took ${esc(x.text)}`).join('; ') : ''}. New units appear at the winner's home.</p><div class="olyBundles">${btns}</div>${none ? '<div class="ends"><button class="btn go" id="olyNone">Take 50 talents instead</button></div>' : ''}<div class="ends"><button class="btn" data-olyhide>Look at the map</button></div>`);
     if (my) o.querySelectorAll('[data-b]').forEach(b => b.onclick = () => commit(q, { t: 'olyPick', b: +b.dataset.b }));
     const nb = o.querySelector('#olyNone'); if (nb) nb.onclick = () => commit(q, { t: 'olyPick', b: -1 });
+  }
+  // olyResults: when the Games end, every screen (one device or online) shows the results: medals per event, the overall top
+  // 3, the prizes taken and who came home
+  function olyResultsSheet() {
+    const st = S.game, L = st && st.olyLast; if (!L) return;
+    const sm = L.summary || { ev: [], top: [], picks: [], home: [] };
+    const o = overlay(`<div class="sheet olySheet olyResults"><h2>🏟️ Results of the Games of year ${L.year}</h2>${sm.ev.length ? `<h3>Medals</h3><p>${sm.ev.map(x => esc(x)).join('<br>')}</p>` : '<p>No athletes came.</p>'}${sm.top.length ? `<h3>Overall</h3><p>${sm.top.map(esc).join('<br>')}</p>` : ''}${sm.picks.length ? `<h3>Prizes taken</h3><p>${sm.picks.map(esc).join('<br>')}</p>` : ''}${sm.home.length ? `<h3>Home again</h3><p>${sm.home.map(esc).join('<br>')}</p>` : ''}<div class="ends"><button class="btn go" data-close>Back to the war</button></div></div>`);
+    o.classList.add('oly');
   }
   // the last Games, from the menu: the scores, medals and picks (public)
   function olyLastSheet() {
     const st = S.game, L = st && st.olyLast; if (!L) return;
-    const evs = LR.OLY_EVENTS.filter(e => L.res && L.res[e] && L.res[e].length).map(e => `<tr><td>${OLY_ICON[e]} ${olyEvName(e)}</td><td>${L.medals[e].map((q, i) => `${MEDAL[i]} ${esc(st.players[q].name)}`).join(', ') || '<span class="mut">no medal</span>'}</td></tr>`).join('');
-    overlay(`<div class="sheet olySheet"><h2>🏟️ The Games of year ${L.year}</h2>${evs ? `<table class="olyRes">${evs}</table>` : '<p>No athletes came.</p>'}${(L.picks || []).length ? `<h3>Prizes</h3><p>${L.picks.map(x => `${esc(st.players[x.pid].name)}: ${esc(x.text)}`).join('<br>')}</p>` : ''}<div class="ends"><button class="btn go" data-close>Close</button></div></div>`);
+    const evs = LR.OLY_EVENTS.filter(e => L.res && L.res[e] && L.res[e].length).map(e => `<tr><td>${OLY_ICON[e]} ${olyEvName(e)}</td><td>${L.medals[e].map((x, i) => typeof x === 'number' ? { pid: x, m: i } : x).map(x => `${MEDAL[x.m]} ${esc(st.players[x.pid].name)}${x.shared ? ' <small class="olyShared">shared</small>' : ''}`).join(', ') || '<span class="mut">no medal</span>'}</td></tr>`).join('');
+    overlay(`<div class="sheet olySheet"><h2>🏟️ The Games of year ${L.year}</h2>${evs ? `<table class="olyRes">${evs}</table>` : '<p>No athletes came.</p>'}${(L.picks || []).length ? `<h3>Prizes</h3><p>${L.picks.map(x => `${esc(st.players[x.pid].name)}: ${esc(x.text)}`).join('<br>')}</p>` : ''}${L.summary && L.summary.home.length ? `<h3>Home again</h3><p>${L.summary.home.map(esc).join('<br>')}</p>` : ''}<div class="ends"><button class="btn go" data-close>Close</button></div></div>`);
   }
   function olyCover(st) {
     const me = S.viewer; if (me == null || st.players[me].bot || S.coverOn || S.olyPlaying) return;
@@ -2040,7 +2077,7 @@
         <li><b>Battle.</b> March into an enemy's army and you fight. Each round each side rolls a die at one enemy unit. You need 4+ to hit infantry, 5+ for cavalry, 6+ for a catapult (3+ for a galley). Every catapult is +1 to your rolls, so are the walls of a defending fortified city, and so is the <b>regiment bonus</b>: infantry, cavalry and catapults fighting together (the two sides' bonuses cancel out). The attacker may retreat after a round. When an army is wiped out, its leaders are captured.</li>
         <li><b>Conquer.</b> A legion left alone in a province takes it. Leaders alone can't take land.</li>
         <li><b>Tribute.</b> Collect the value of every province you hold, plus 5 per city. Lose your home province and you collect and buy nothing until you win it back.</li>
-        <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New units muster at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li>
+        <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New troops muster at home or in <b>any city of yours</b> you pick in the shop (not one under siege or with enemy troops in it), and can join a general there at once; galleys launch next to any city of yours; generals appear at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li>
         <li><b>While you wait.</b> When someone else is on turn you can already get ready (the buttons under the map): <b>🗺️ Plan marches</b> (tap a camp, then where it goes; the dashed numbered arrows are yours alone, and when your turn starts <b>▶ March them</b> sends them one after another, each checked again), <b>⚙️ Muster</b> your camps, and <b>🕊️ Envoys</b>: offer peace to a Caesar who is also waiting. Nothing you do while you wait changes what the Caesar on turn can do.</li></ol>
       <p>${Help.PROMOTE_HOWTO}</p>
       ${Help.DEC7_HOWTO}
