@@ -43,7 +43,7 @@ window.ARCADE_GAMES = [
     added: '2026-11-28'
   },
   {
-    id: 'legions-of-rome', prefix: 'lr', name: 'Legions of Rome', players: '2 to 6 players', time: 'about 45 minutes', band: '#6b2a8a',
+    id: 'legions-of-rome', prefix: 'lr', name: 'Legions of Rome', players: '2 to 6 players', time: 'about 60 to 90 minutes', band: '#6b2a8a',
     blurb: 'Six Caesars fight for the empire. March legions, build cities, sign treaties, and capture every rival Caesar.',
     added: '2026-11-27'
   },
