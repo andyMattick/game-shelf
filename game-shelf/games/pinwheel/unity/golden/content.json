@@ -1274,7 +1274,7 @@
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 220
+     "target": 700
     },
     {
      "id": "menu",
@@ -1284,12 +1284,12 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 58
+     "target": 60
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 2000
+     "target": 2500
     }
    ],
    "build": [
@@ -1441,7 +1441,7 @@
     {
      "id": "skilled",
      "label": "Staff at skill 3 or more",
-     "target": 3
+     "target": 5
     },
     {
      "id": "rating",
@@ -1451,7 +1451,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 6000
+     "target": 7500
     }
    ],
    "build": [
@@ -1673,12 +1673,12 @@
     {
      "id": "restroom",
      "label": "Own restrooms",
-     "target": 3
+     "target": 4
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 3500
+     "target": 4000
     }
    ],
    "build": [
@@ -2885,6 +2885,7 @@
   "prostock",
   "break",
   "shift",
-  "closepost"
+  "closepost",
+  "sendhome"
  ]
 }

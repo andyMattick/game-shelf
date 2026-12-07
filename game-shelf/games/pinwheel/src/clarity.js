@@ -77,6 +77,9 @@
       for (const v of (s.vacant || []).slice(0, 1)) { const bc = bestCandidate(s, v.type); add({ id: 'vacant-' + v.type, pri: 85, icon: '\u{1F6AA}', title: v.name + ' quit: hire a new ' + Sim.STAFF_DEFS[v.type].name, why: 'An empty post puts more on everyone else, and their stress climbs. Hire a replacement (pick the shift in the Staff tab), or close the post if you do not need it.', act: bc && canPay(bc.c.wage) ? { k: 'hire', type: v.type, idx: bc.idx } : { k: 'staff' }, label: bc && canPay(bc.c.wage) ? 'Hire ' + bc.c.name.split(' ')[0] : 'Staff' }); }
       const sq = s.staff.filter(q => q.warned).sort((a, b) => b.stress - a.stress)[0];
       if (sq) add({ id: 'stress-' + sq.id, pri: 84, icon: '\u{1F635}', title: sq.name + ' is stressed (' + Math.round(sq.stress) + ') and may quit', why: 'Long hours, a busy post, angry guests and covering for missing co-workers wear staff down. A raise (+$5 a day) helps at once; so do a break, a day off, a Staff Room and fewer holes.', act: { k: 'raise', id: sq.id }, label: 'Raise +$5', focus: { x: sq.x, y: sq.y } });
+      // send someone home early when the alley is quiet and he is near the warning level (Andy, Dec 7 2026)
+      const hq = Sim.sendHomeHint(s);
+      if (hq) add({ id: 'sendhome-' + hq.id, pri: 83, icon: '\u{1F3E0}', title: 'It is quiet: send ' + hq.name.split(' ')[0] + ' the ' + Sim.STAFF_DEFS[hq.type].name + ' home early (stress ' + Math.round(hq.stress) + ')', why: 'A quiet spell is the time to let a stressed worker go. They are paid for the half-day, their stress drops more than a break, and the post is empty for the rest of their shift.', act: { k: 'sendhome', id: hq.id }, label: 'Send home', focus: { x: hq.x, y: hq.y } });
       const holes = Sim.staffHoles(s).filter(h => h.half !== 'am' || s.dayTime < 54);
       if (holes.length && !(s.vacant || []).length) add({ id: 'holes', pri: 63, icon: '\u{1F552}', title: holes[0].text + (holes.length > 1 ? ' (and ' + (holes.length - 1) + ' more hole' + (holes.length > 2 ? 's' : '') + ')' : ''), why: 'Each worker has a shift (morning or evening) and 2 days off a week, so one person cannot cover the whole week. Hire someone for the other shift; holes put stress on everyone else.', act: { k: 'staff' }, label: 'Staff' });
       if (s.staff.length >= 3 && !Sim.count(s, 'staffroom') && s.staff.some(q => (q.stress || 0) >= 45)) add({ id: 'staffroom', pri: 44, icon: '\u{1F6CB}', title: 'Build a Staff Room (' + money(Sim.costOf(s, 'staffroom')) + '): breaks there calm staff twice as fast', why: 'Stress builds a little slower for everyone with a Staff Room, and fewer people quit.', act: { k: 'tool', type: 'staffroom' }, label: 'Pick it up' }); }
@@ -289,6 +292,7 @@
       case 'menu': Sim.setMenu(s, act.id, true); noteRestock(s); return { ok: true, msg: 'Added to the menu.' };
       case 'hire': return res(Sim.hire(s, act.type, act.idx, act.shift), 'Hired!');
       case 'raise': return res(Sim.raiseStaff(s, act.id), 'Raise given: stress is down.');
+      case 'sendhome': return res(Sim.sendHome(s, act.id), 'Sent home early: stress is down.');
       case 'plot': return res(Sim.buyPlot(s), 'Land expanded!');
       case 'auto': Sim.setAuto(s, act.key, { on: true }); return { ok: true, msg: 'Auto-restock is on.' };
       case 'price': Sim.setPrice(s, act.id, act.to); return { ok: true, msg: 'Price raised.' };

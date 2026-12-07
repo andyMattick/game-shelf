@@ -117,6 +117,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-07",
+   "text": "Send home early on staff cards; tougher goals on Pizza Panic, Staff Meeting and Inspection Day"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Staff shifts, breaks, stress and quitting, Staff Room; walking away no longer wins"
   },
   {
@@ -142,10 +146,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-03",
    "text": "Drag then confirm to build or move, tap twice to spend, Again buttons for recent buys and repairs, music restarts after reload on iPhone"
-  },
-  {
-   "date": "2026-12-02",
-   "text": "Added to the shelf: phone layout, tour and advice card, hover cards, checklists, tuned 18-map campaign, Roller Rink and Escape Room"
   }
  ]
 };

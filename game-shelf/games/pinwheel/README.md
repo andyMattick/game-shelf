@@ -373,8 +373,8 @@ unless we hire somebody, the holes will get to be too much, which adds stress on
   the door. The hire screen asks which shift (Morning / Evening / Double buttons above the candidates); a hire with no
   shift (old code paths, bots) works mornings (default, flagged). Office jobs (Lawyer, Booking Assistant) keep office
   hours: no shifts, breaks or stress (default, flagged).
-- **Pay by the shift.** Each half-day worked pays 55% of the day wage; days off are unpaid (default, flagged:
-  `STAFF_LIFE.perShift`). A morning-and-evening pair costs a little more than one all-day worker used to. The Staff tab
+- **Pay by the shift.** Each half-day worked pays 55% of the day wage; days off are unpaid (Andy, Dec 7: approved; the
+  55% is `STAFF_LIFE.perShift`). A morning-and-evening pair costs a little more than one all-day worker used to. The Staff tab
   shows "$X/shift".
 - **Breaks.** On shift, every 35-50 s each worker takes a meal (9 s), rest (6 s) or restroom (4 s) break (default,
   flagged). They walk to the Staff Room, or out the door. The post is empty meanwhile: the desk line waits for the player,
@@ -481,3 +481,36 @@ end and days off with the holes listed, stress builds/warns/quits and leaves a h
 covering adds stress, a raise/break/day off/Staff Room lowers it, old saves, the walk-away owner fails, the scripted
 player's shift handling. Screenshots: `node tests/shots-staff.js` writes `tests/shots/pw-staff-break`, `pw-staff-shifts`,
 `pw-staff-quit` (desktop and phone). Golden replays re-exported (`unity/golden`).
+
+### Andy's follow-up (Dec 7, 2026): Send home, and harder goals on three easy maps
+
+- **Pay by the shift** with days off unpaid: approved (Andy, Dec 7).
+- **Quits stay low in a well-run alley** (Andy: "good managers can figure out how to destress (send people home, pay
+  raises, etc)"). The player's tools: a raise, a break, a Staff Room, shifts and days off, and now **🏠 Send home** on
+  each staff card (`Sim.sendHome`): the shift ends now, they are paid for the half-day they started (a Double sent home
+  in the morning gets one shift's pay), stress drops 25 at once (a break takes off 2-5, or 5-11 in a Staff Room),
+  and the post is empty for the rest of the shift (a Double: the rest of the day). They are back on their next shift.
+  The card says "Sent home". Defaults flagged: `STAFF_LIFE.home` 25, `STAFF_LIFE.homeHint` 55.
+- **Coach Spare** suggests it ("It is quiet: send Dana the Janitor home early") for the most stressed worker at 55+ on
+  the floor while the alley is quiet: no line at the desk and none at any attraction (`Sim.sendHomeHint`).
+- **The scripted player** sends that worker home when someone else covers the post, the shift has under 30 s left, or
+  they are already warned (after a raise). New action: `sendhome`.
+
+**Targets raised** (they were easy golds after the shift cuts):
+| Map | Old | New | Scripted player, 3 seeds: before -> after |
+|---|---|---|---|
+| Pizza Panic | serve 220, rating 58, cash $2,000 (menu 5) | serve 700, rating 60, cash $2,500 | 3/3 G3, days 14-19 -> 3/3 G2 B1, days 23/25/35 (gold by 26) |
+| Staff Meeting | 3 staff at skill 3+, cash $6,000 (7 staff, rating 56) | 5 at skill 3+, cash $7,500 | 3/3 G3, days 11-26 -> 3/3 G1 S1 B1, days 14/31/42 |
+| Inspection Day | 3 restrooms, cash $3,500 (rating 66) | 4 restrooms, cash $4,000 | 3/3 G3, days 11-17 -> 3/3 G3, days 17/21/22 (gold by 24) |
+
+Tried and dropped: a higher rating alone (68-72) still gave golds by day 11-17, because the rating swings day to day and
+the goal counts any moment it is met; cash past $8,000 (Staff Meeting) or $5,000 (Inspection Day) lost seeds, because
+the alley's takings peak mid-run and then decline.
+
+**Campaign** (`npm run campaign`, 3 seeds): 40 of 54 runs won, 16 of 18 maps on 2 or more seeds (was 41 of 54, 16 of 18).
+On 1 of 3: Brought To You By (as before) and Across the Street (was 2/3); Championship Town is up to 2/3 (was 1/3).
+Seed-to-seed swings are large, as before. **Walk-away owner** (`node tools/walkaway-report.js 3`): 0 of 54, 0 maps.
+
+Tests: `tests/staff.test.js` has an 11th test for Send home (stress drops more than a break, the post stays empty for the
+rest of a Double's day, one shift's pay, back the next day, office staff cannot be sent home, Coach Spare's tip and its
+button, the scripted player's choice). Golden replays re-exported (`unity/golden`).

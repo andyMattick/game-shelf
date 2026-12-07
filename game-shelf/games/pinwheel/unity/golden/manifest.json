@@ -59,10 +59,10 @@
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 324,
+   "steps": 618,
    "over": true,
-   "finalHash": "9715534f",
-   "kb": 106
+   "finalHash": "2d1eeefd",
+   "kb": 122
   },
   {
    "file": "golden-16838.json",

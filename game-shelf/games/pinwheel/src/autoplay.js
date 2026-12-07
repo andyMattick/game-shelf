@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -158,6 +158,9 @@
       const h = hire(s, v.type, s.cash > res); if (h) return h; }
     for (const q of s.staff) if (q.shift === 'all' && !Sim.OFFICE[q.type] && s.staff.some(x => x !== q && x.type === q.type && x.shift !== 'all')) { const o = s.staff.find(x => x !== q && x.type === q.type && x.shift !== 'all'); return { t: 'shift', id: q.id, to: o.shift === 'pm' ? 'am' : 'pm' }; } // two now: split the day
     for (const q of s.staff) if (q.warned && q.wage < STAFF_DEFS[q.type].wage * 3 && s.cash > res + 100) return { t: 'raise', id: q.id };
+    { const q = Sim.sendHomeHint(s); // a quiet spell: send the most stressed home early, if someone else covers the post, the shift is nearly over, or he is warned (Andy, Dec 7 2026)
+      if (q) { const left = (q.shift === 'am' ? Sim.SHIFTS.am.to : 1) * Sim.DAY_LENGTH - s.dayTime;
+        if (Sim.dutyStaff(s, q.type).length > 1 || left < 30 || q.warned) return { t: 'sendhome', id: q.id }; } }
     for (const q of s.staff) if (!q.off && !Sim.OFFICE[q.type] && (q.stress || 0) >= 60 && (q.brkDue || 0) > 15) {
       if (q.type === 'clerk' && q.desk && Sim.deskLine(s, q.desk).length >= 2) continue; // not with a line at the desk
       return { t: 'break', id: q.id };
@@ -507,6 +510,7 @@
       case 'sell': return { ok: Sim.sell(s, a.id) };
       case 'hire': return Sim.hire(s, a.type, a.idx, a.shift);
       case 'break': return Sim.sendBreak(s, a.id);
+      case 'sendhome': return Sim.sendHome(s, a.id);
       case 'shift': return Sim.setShift(s, a.id, a.to);
       case 'closepost': return Sim.closePost(s, a.type);
       case 'plot': return Sim.buyPlot(s);
