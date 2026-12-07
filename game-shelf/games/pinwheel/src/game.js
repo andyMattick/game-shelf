@@ -748,7 +748,7 @@
 
   // ------------------------------------------------------------------ flow
   function startNew(scenarioId, opts) {
-    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
+    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); sim.humanDesk = true; deskTake = 0; deskPick = { id: 0, lane: 0 }; mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     Platform.setRichPresence('Building a fun center'); curSlot = 'auto';
     for (const k of Object.keys(tutFlags)) delete tutFlags[k];
@@ -758,7 +758,7 @@
     slot = slot || 'auto'; const str = await Platform.loadGame(slot);
     if (!str) { toast('No saved game'); return; }
     let loaded; try { loaded = Sim.deserialize(str); } catch (e) { toast('That save cannot be read (damaged, or from a different version of the game).'); return; }
-    sim = loaded;
+    sim = loaded; sim.humanDesk = true; deskTake = 0;
     mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; curSlot = slot; tutActive = false; $('tutorial').classList.add('hidden');
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     if (sim.bankrupt) bankruptModal(); // a bankrupt autosave would otherwise load as a silent, frozen game
@@ -849,13 +849,16 @@
   let goalSig = '';
   function refreshGoals() {
     const gp = Sim.goalProgress(sim), sc = Sim.scenarioProgress(sim);
-    const sig = JSON.stringify([gp, sc, !!settings.advancedView]); if (sig === goalSig) return; goalSig = sig;
+    const rg = Sim.rgoalProgress(sim), tr = (sim.trouble || []).filter(t => t.day === sim.day).slice(0, 6);
+    const sig = JSON.stringify([gp, sc, !!settings.advancedView, rg, tr.length, tr[0] && tr[0].t, Math.round(sim.buzz || 0)]); if (sig === goalSig) return; goalSig = sig;
+    const rgHtml = rg ? `<div class="goal ${rg.done ? 'done' : ''}"><h4>\u{1F3AF} ${rg.done ? 'Goal met!' : 'Goal of the day'}</h4><div class="req ${rg.done ? 'met' : ''}"><span>${rg.label}</span><span>${rg.value}/${rg.target}</span></div>${rg.done ? '' : hbar(Math.min(1, rg.value / rg.target), 'var(--accent)', '')}<div class="unl">${rg.done ? 'A new one comes tomorrow.' : 'By day ' + rg.until + ' · pays ' + money(rg.reward) + ' and buzz'}</div></div>` : '';
+    const trHtml = tr.length ? `<div class="goal trouble"><h4>⚠ Trouble today (${(sim.trouble || []).filter(t => t.day === sim.day).length})</h4>` + tr.map(t => `<div class="req"><span>${t.text}</span><button class="mini" data-show="${t.x},${t.y}" title="Show me">Show</button></div>`).join('') + '</div>' : '';
     const scHtml = sc ? `<div class="goal ${sc.done ? 'done' : ''}"><h4>\u{1F3AF} ${sc.name}${sc.done ? ' \u2713 ' + sc.medal : ''}</h4>` + sc.reqs.map(r => `<div class="req ${r.met ? 'met' : ''}"><span>${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>`).join('') + (sc.dayLimit ? `<div class="unl">Day ${sc.day} of ${sc.dayLimit}</div>` : '') + '</div>' : '';
     // progressive disclosure: only the NEXT star is shown in full. Finished stars fold into one line, later ones are teasers.
     const cur = gp.findIndex(g => !g.done), adv = !!settings.advancedView, doneG = gp.filter(g => g.done);
     const reqHtml = (r) => `<div class="req ${r.met ? 'met' : ''}" title="${r.met ? 'Done' : 'Still to do'}"><span>${r.met ? '✓ ' : ''}${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>${r.met ? '' : `<div style="margin:-1px 0 3px">${hbar(Math.min(1, r.value / r.target), 'var(--accent)', '')}</div>`}`;
     const full = (g) => `<div class="goal ${g.done ? 'done' : ''}"><h4>${'★'.repeat(g.star)} ${g.title}${g.done ? ' ✓' : ''}</h4>` + g.reqs.map(reqHtml).join('') + (g.unlocks ? `<div class="unl">Unlocks: ${g.unlocks}</div>` : '') + '</div>';
-    $('goals').innerHTML = scHtml + (adv ? gp.map(full).join('') : (cur >= 0 ? `<div class="muted" style="font-size:12px;margin:0 0 3px">Next star</div>` + full(gp[cur]) : '<div class="goal done"><h4>★★★★★ Every goal complete!</h4></div>') +
+    $('goals').innerHTML = trHtml + scHtml + rgHtml + (adv ? gp.map(full).join('') : (cur >= 0 ? `<div class="muted" style="font-size:12px;margin:0 0 3px">Next star</div>` + full(gp[cur]) : '<div class="goal done"><h4>★★★★★ Every goal complete!</h4></div>') +
       (doneG.length ? `<div class="goal done" style="opacity:.8" title="${doneG.map(g => g.title).join(', ')}"><span class="muted">✓ ${doneG.length} star${doneG.length > 1 ? 's' : ''} earned: ${doneG.map(g => g.title).join(', ')}</span></div>` : '') +
       gp.slice(cur + 1).filter(() => cur >= 0).map(g => `<div class="goal" style="opacity:.6"><span class="muted">\u{1F512} ${'★'.repeat(g.star)} ${g.title}</span></div>`).join(''));
   }
@@ -914,8 +917,16 @@
         if (!e.anim && e.lastScore) h += `<div class="row"><span>Last game</span><span>${e.lastScore.name} &middot; ${e.lastScore.total}</span></div>${scoreboardHTML(e.lastScore.rolls)}`;
       }
       if (e.type === 'prizecounter') h += `<div class="row"><span>Prizes in stock</span><b class="${Sim.prizeStockTotal(sim) <= 0 ? 'neg' : ''}">${Sim.prizeStockTotal(sim)}</b></div><div class="btns"><button id="i-prizes">Restock (Data)</button></div>`;
+      if (e.type === 'desk') { const L = Sim.deskLine(sim, e.id), ck = Sim.deskClerk(sim, e.id), dep = sim.policy && sim.policy.deposit;
+        h += `<div class="row"><span>Waiting</span><b>${L.length} part${L.length === 1 ? 'y' : 'ies'}</b></div><div class="row"><span>Checked in so far</span><span>${(sim.stats.checkins || 0)}${(sim.desk && sim.desk.lost) ? ' · ' + sim.desk.lost + ' walked out' : ''}</span></div><div class="row"><span>Clerk</span><span>${ck ? ck.name : Sim.clerkUnlocked(sim) ? 'None: hire one (Staff tab)' : 'From day ' + Sim.DESK.clerk + ' (or 30 check-ins)'}</span></div>`;
+        h += `<div class="row"><span>Buzz</span><b>${Math.round(sim.buzz || 0)}</b></div>${meter(sim.buzz || 0)}<div class="btns">${L.length ? '<button id="i-checkin">Check in next party</button>' : ''}<button id="i-deposit">${dep ? 'Shoe deposit: ON' : 'Shoe deposit: off'}</button><button id="i-theme" ${Sim.promoStatus(sim, 'theme').ok ? '' : 'disabled'} title="${Sim.PROMOS.theme.blurb}">Theme Night ${money(Sim.PROMOS.theme.cost)}</button><button id="i-promo" ${Sim.promoStatus(sim, 'promo').ok ? '' : 'disabled'} title="${Sim.PROMOS.promo.blurb}">Flyers ${money(Sim.PROMOS.promo.cost)}</button></div>`;
+        const cps = (sim.coupons || []).filter(c => c.day >= sim.day);
+        h += `<h4>\u{1F39F} Coupon days</h4><p class="muted" style="margin:0 0 3px">${Sim.COUPON.pct}% off games and shoes: a crowd of budget guests, less from each.</p>${cps.map(c => `<div class="row"><span>Day ${c.day}${c.day === sim.day ? ' (today!)' : ''}</span><span>${c.pct}% off</span></div>`).join('')}<div class="btns"><button id="i-cp1">Tomorrow</button><button id="i-cp2">Day ${sim.day + 2}</button><button id="i-cp3">Day ${sim.day + 3}</button></div>`; }
+      if (d.kind === 'attraction') h += `<div class="row"><span>Age · appeal</span><span>${e.age || 0} days · ${Math.round(e.nov === undefined ? 100 : e.nov)}%</span></div><div class="row"><span>Best repair now</span><span>${Sim.maxCond(e)}%</span></div>`;
       h += '<div class="btns">';
-      if (d.kind !== 'decor') h += `<button id="i-rep" ${(e.cond > 95 && !e.broken) || sim.cash < 75 ? 'disabled' : ''}>Repair $75</button>`;
+      if (e.closed) h += `<button id="i-restore" ${sim.cash < Sim.restoreCost(e) ? 'disabled' : ''}>Restore ${money(Sim.restoreCost(e))}</button>`;
+      else if (d.kind !== 'decor' && d.kind !== 'desk') h += `<button id="i-rep" ${(e.cond > 95 && !e.broken) || sim.cash < 75 ? 'disabled' : ''}>Repair $75</button>`;
+      if (d.kind === 'attraction' && (e.age || 0) >= 3) h += `<button id="i-renew" ${sim.cash < Sim.renewCost(e) ? 'disabled' : ''} title="Replace it with a new one: age 0, full condition, feels new">Replace ${money(Sim.renewCost(e))}</button>`;
       h += `<button id="i-move">Move (M)</button><button id="i-sell">Sell +${money((e.paid || d.cost) * 0.5)}</button></div>`;
       if (el._h === e.id + '|' + h && el.querySelector('#i-move')) return; // nothing changed (same object, same text): keep the buttons (and their clicks) as they are
       el.innerHTML = h; el._h = e.id + '|' + h;
@@ -923,6 +934,12 @@
       const pr = $('i-price'); if (pr) pr.oninput = () => { Sim.setPrice(sim, e.id, +pr.value); $('i-pv').textContent = money(e.price); };
       const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) { Clarity.remember(sim, { k: 'repair', id: e.id }); advSig = ''; renderAdvisor(); } };
       const ip = $('i-prizes'); if (ip) ip.onclick = () => { sfx('ui'); dataModal('prizes'); };
+      { const b = $('i-restore'); if (b) b.onclick = () => { const r = Sim.restore(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); el._h = ''; }; }
+      { const b = $('i-renew'); if (b) b.onclick = () => { const r = Sim.renew(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) toast('Replaced: good as new.'); else if (r.reason) toast(r.reason); el._h = ''; }; }
+      { const b = $('i-checkin'); if (b) b.onclick = () => { const L = Sim.deskLine(sim, e.id); if (L.length) { deskTake = L[0].id; deskHide = 0; refreshDeskCard(true); } }; }
+      { const b = $('i-deposit'); if (b) b.onclick = () => { Sim.setPolicy(sim, 'deposit', !(sim.policy && sim.policy.deposit)); sfx('ui'); toast(sim.policy.deposit ? 'Shoe deposit on: rental shoes come back (guests grumble a little).' : 'Shoe deposit off.'); el._h = ''; }; }
+      for (const k of [1, 2, 3]) { const b = $('i-cp' + k); if (b) b.onclick = () => { const r = Sim.scheduleCoupon(sim, sim.day + k); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) toast(r.reason); el._h = ''; }; }
+      for (const id of ['theme', 'promo']) { const b = $('i-' + id); if (b) b.onclick = () => { const r = Sim.runPromo(sim, id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); el._h = ''; }; }
       $('i-move').onclick = () => startMove(e.id);
       $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
     } else if (sel.kind === 'guest') {
@@ -973,7 +990,8 @@
   // ------------------------------------------------------------------ tutorial: Coach Spare
   const TUT = [
     { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
-    { t: 'Watch the first game', x: 'Press play (or Space) and wait for a guest to bowl. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
+    { t: 'Check in your first party', x: 'Guests come in parties and stop at the Front Desk first. When the check-in card pops up, pick a lane (the ★ one is best), then press Check in: shoes, lane and payment in one go. Do not keep them waiting.', done: S => (S.stats.checkins || 0) >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : '#deskcard:not(.hidden) .go' },
+    { t: 'Watch the first game', x: 'Watch the party walk to its lane and bowl together, turn by turn. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
     { t: 'Feed the people', x: 'Guests get hungry. Build a Snack Bar from the Amenities tab. Pretzels: the great equalizer.', done: S => Sim.count(S, 'snack') > 0, el: () => tool === 'snack' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="snack"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
     { t: 'Build a restroom', x: 'Everyone, eventually, needs one. Amenities tab. Do not skip this. I learned the hard way. Twice.', done: S => Sim.count(S, 'restroom') > 0, el: () => tool === 'restroom' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="restroom"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
     { t: 'Build a second lane', x: 'Your first star needs 2 lanes and 20 guests served (see Goals on the right). A second lane doubles the bowling. Staff can wait: I will tell you when you need a Handyman.', done: S => Sim.count(S, 'lane') >= 2, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
@@ -1048,6 +1066,7 @@ body.bigtext #advisor{zoom:1.18}`;
     if (a.k === 'tool') { if (!Sim.isUnlocked(sim, a.type)) return; tab = DEFS[a.type].cat; tool = a.type; moving = null; sel = null; buildTabs(); updateGhost(); toast('Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
     else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); }
     else if (a.k === 'data') dataModal(a.tab);
+    else if (a.k === 'desk') { deskTake = a.id; refreshDeskCard(true); }
   }
   function advisorDo(inModal) { // the "Do it" button. Returns 'closed' when it closed the Data screen.
     if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) return;
@@ -1114,6 +1133,9 @@ body.bigtext #advisor{zoom:1.18}`;
     $('guests').textContent = sim.guests.length; $('rating').textContent = Math.round(sim.rating);
     const rs = Math.round(sim.rating / 20); $('ratingstars').textContent = '★'.repeat(rs) + '☆'.repeat(5 - rs);
     $('stars').textContent = sim.stars + '/' + Sim.MAX_STARS;
+    if ($('buzz')) { const bz = Math.round(sim.buzz === undefined ? 70 : sim.buzz); $('buzz').textContent = bz; $('buzzbar').style.width = bz + '%'; $('buzzbar').style.background = bz < 30 ? 'var(--bad)' : bz < 55 ? 'var(--accent)' : 'var(--good)'; }
+    if ($('value')) { const v = Sim.valueRating(sim), ve = $('value'); ve.textContent = v.word; if (ve.style) ve.style.color = v.level > 150 ? 'var(--bad)' : v.level > 115 ? 'var(--accent)' : ''; if (ve.parentNode && ve.parentNode.parentNode) ve.parentNode.parentNode.title = 'Value for money: prices at ' + v.level + '% of usual. Arrivals x' + v.mult.toFixed(2) + '. High prices scare guests off; low prices bring crowds.'; }
+    refreshDeskCard();
     document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === speed));
     if (force || hudT <= 0 || !curAlerts) {
       refreshAlerts(force);
@@ -1144,6 +1166,12 @@ body.bigtext #advisor{zoom:1.18}`;
         case 'toast': toast(ev.text); if (ev.text && ev.text.indexOf('☎') === 0) sfx('phone'); break;
         case 'review': if ((ev.stars === 5 || ev.stars === 1) && Math.random() < 0.6) toast((ev.stars === 5 ? '\u2605\u2605\u2605\u2605\u2605 ' : '\u2605\u2606\u2606\u2606\u2606 ') + ev.name + ': ' + (ev.text.length > 90 ? ev.text.slice(0, 88) + '...' : ev.text)); break;
         case 'confetti': confetti(); sfx('pop'); break;
+        case 'trouble': troubleMoment(ev); break;
+        case 'alert': { sfx(ev.kind === 'rival' ? 'bad' : 'phone'); const box = $('toasts'); if (box) { const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = ev.text; box.appendChild(d); setTimeout(() => d.remove(), 6500); } break; }
+        case 'strikefx': if (!settings.reduceMotion) { const cols = ev.kind === 'league' || ev.kind === 'tournament' ? ['#2f6fd6', '#e63946', '#ffd23f'] : null; for (let i = 0; i < 26; i++) bits.push({ x: ev.x * T + (Math.random() - 0.5) * 30, y: ev.y * T, vx: (Math.random() - .5) * 170, vy: -60 - Math.random() * 140, t: 0, c: cols ? cols[i % 3] : `hsl(${Math.random() * 360},90%,60%)` }); } sfx('pop', { x: ev.x, y: ev.y }); break;
+        case 'buzz': toast('\u{1F4E3} Buzz +' + ev.n + ': ' + ev.why); break;
+        case 'checkin': sfx('cash', { vol: 0.6 }); break;
+        case 'deco': if (ev.on) toast((ev.kind === 'birthday' ? '\u{1F388} Birthday decorations are up on the party lanes!' : ev.kind === 'league' ? '\u{1F3C6} League night: team banners are up and the monitors show the standings.' : ev.kind === 'tournament' ? '\u{1F3C6} Tournament lanes are dressed and the trophy is out.' : ev.kind === 'theme' ? '\u{1F31F} Theme night: the lanes glow.' : '\u{1F389} The lanes are dressed for the event.')); break;
       }
     }
   }
@@ -1156,7 +1184,7 @@ body.bigtext #advisor{zoom:1.18}`;
   // Andy (Dec 2026): "confirm if I am hitting/buying anything. Too much of I click and it happens." The first tap on a
   // button that spends or sells only asks; a second tap on the same button within 3 seconds does it. Panels redraw
   // several times a second, so the question lives in its own bubble and the button is matched by its id or data key.
-  const SPEND_SEL = '#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
+  const SPEND_SEL = '#i-renew,#i-restore,#i-theme,#i-promo,#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
   let spendAsk = null, spendBubble = null;
   function spendKey(b) {
     if (b.id) return '#' + b.id;
@@ -1296,8 +1324,11 @@ body.bigtext #advisor{zoom:1.18}`;
     for (const g of sim.guests) { const d = Math.hypot(g.x - fx, g.y - fy); if (d < best) { best = d; hit = { kind: 'guest', id: g.id }; } }
     for (const s of sim.staff) { const d = Math.hypot(s.x - fx, s.y - fy); if (d < best + 0.1) { best = d; hit = { kind: 'staff', id: s.id }; } }
     if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
+    if (!hit && sim) { const tx = Math.floor(fx), ty = Math.floor(fy), nx = Sim.PLOTS[sim.plot + 1], P = Sim.PLOTS[sim.plot];
+      if (nx && !Sim.walkable(sim, tx, ty) && tx >= nx.x0 && tx < nx.x1 && ty >= nx.y0 && ty < nx.y1 && !(tx >= P.x0 && tx < P.x1 && ty >= P.y0 && ty < P.y1)) { sfx('ui'); landModal(); return; } }
     sel = hit; sfx('ui'); refreshInspector();
-    if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal(); }
+    if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal();
+      if (o && o.type === 'desk') { const L = Sim.deskLine(sim, o.id); if (L.length) { deskTake = L[0].id; refreshDeskCard(true); } else toast('Nobody is waiting at the Front Desk.'); } }
   });
 
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; tool = null; sfx('ui'); buildTabs(); });
@@ -1363,12 +1394,25 @@ body.bigtext #advisor{zoom:1.18}`;
   function drawFloor(s, now) {
     const plot = Sim.PLOTS[s.plot];
     Clay.floor(ctx, { W, H, T, plot, ent: Sim.ENTRANCE, last: plot === Sim.PLOTS[Sim.PLOTS.length - 1] }); // clay tiles, rope, brick walls, welcome mat (clay.js)
+    { const E = Sim.ENTRANCE; ctx.fillStyle = 'rgba(216,207,168,.85)'; ctx.fillRect((E.x - 2) * T, plot.y1 * T, (E.w + 4) * T, (H - plot.y1) * T - 12); } // the lobby from the door to the floor
+    const nx = Sim.PLOTS[s.plot + 1];
+    if (nx) { // the next piece of land: dashed outline and a sign you can tap (fix 2: make expansion a visible goal)
+      ctx.save(); ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255,210,63,.55)'; ctx.lineWidth = 3; ctx.strokeRect(nx.x0 * T + 2, nx.y0 * T + 2, (nx.x1 - nx.x0) * T - 4, (nx.y1 - nx.y0) * T - 4); ctx.restore();
+      const afford = s.cash >= nx.cost, col = afford ? '#2f7d4f' : '#5a4570', sy = (plot.y0 + plot.y1) / 2 * T;
+      for (const [a, b] of [[nx.x0, plot.x0], [plot.x1, nx.x1]]) { if (b - a < 2) continue; const sx = (a + b) / 2 * T, w = Math.min((b - a) * T - 10, 150); // a sign on each new strip of land
+        Clay.tablet(ctx, sx - w / 2, sy - 46, w, 92, col); label(afford ? '\u{1F3D7}' : '\u{1F512}', sx, sy - 18, '#fff', 22); label(afford ? 'EXPAND' : 'MORE FLOOR', sx, sy + 6, '#ffe9b8', 13); label(money(nx.cost), sx, sy + 24, afford ? '#b9ffd2' : '#ffe9b8', 15); label(afford ? 'tap here' : 'save up', sx, sy + 39, '#ffffffb0', 10); }
+    }
   }
 
   const BALL_COLS = ['#3b6fd4', '#d4533b', '#3bb36f', '#a35bd4'];
   // overhead score monitor: bowler, running score and a 10-frame strip (2D draws it above the lane; 3D floats it over the lane's head)
   function laneMonitor(o, x, y, w) {
-      const mx = x + 2, my = y - 17, mw = w - 4, mh = 17; let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
+      const mx = x + 2, my = y - 17, mw = w - 4, mh = 17;
+      { const dl = curS && Sim.decoOnLane(curS, o.id); // league night: the monitors switch to the standings
+        if (dl && (dl.kind === 'league' || dl.kind === 'tournament')) { Clay.tablet(ctx, mx, my, mw, mh, '#0b2a5a'); ctx.font = 'bold 7px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left';
+          if (dl.kind === 'league' && dl.teams) { ctx.fillStyle = '#7bb4ff'; ctx.fillText('BLUE ' + dl.teams[0], mx + 4, my + 8); ctx.fillStyle = '#ff8a95'; ctx.fillText('RED ' + dl.teams[1], mx + 4, my + 15); }
+          else { const st = Sim.tourneyStandings(curS); ctx.fillStyle = '#ffd23f'; ctx.fillText('1. ' + (st[0] ? st[0].name.split(' ')[0] + ' ' + st[0].total : '---'), mx + 4, my + 8); ctx.fillStyle = '#fff0d2'; ctx.fillText('2. ' + (st[1] ? st[1].name.split(' ')[0] + ' ' + st[1].total : '---'), mx + 4, my + 15); }
+          return; } } let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
       const fr = (rolls) => Bowling.scoreGame(rolls).frames;
       if (o.anim) { const rl = o.anim.rolls.slice(0, o.anim.idx || 0), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
       else if (o.lastScore) { nm = o.lastScore.name; sc2 = String(o.lastScore.total); done = 10; }
@@ -1400,6 +1444,14 @@ body.bigtext #advisor{zoom:1.18}`;
       g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid };
     }
     Clay.bowlScene(ctx, g);
+    const dl = curS && Sim.decoOnLane(curS, o.id);
+    if (dl) {
+      const K = Sim.DECO_KINDS[dl.kind] || {};
+      if (K.bumpers) for (const bx of [x + 3.5, x + w - 8.5]) { ctx.fillStyle = '#ffd23f'; rrect(bx, y + 18, 5, h - 50, 2.5); ctx.fill(); ctx.fillStyle = '#ff70a6'; for (let yy = y + 26; yy < y + h - 34; yy += 22) ctx.fillRect(bx, yy, 5, 4); } // bumper rails over the gutters
+      if (dl.kind === 'theme') { const a = 0.35 + (settings.reduceMotion ? 0 : 0.2 * Math.sin(now * 4 + o.id)); ctx.strokeStyle = `rgba(157,78,221,${a})`; ctx.lineWidth = 4; ctx.strokeRect(x + 3, y + 3, w - 6, h - 6); ctx.strokeStyle = `rgba(76,201,240,${a})`; ctx.lineWidth = 2; ctx.strokeRect(x + 7, y + 7, w - 14, h - 14); }
+      if (dl.kind === 'birthday') { ctx.fillStyle = 'rgba(255,112,166,.10)'; ctx.fillRect(x, y, w, h); }
+      if (dl.kind === 'wedding') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, w - 4, h - 4); }
+    }
   }
   function drawBumper(o, now) {
     Clay.item(ctx, 'bumper', o.x * T, o.y * T, o.w * T, o.h * T, now, { id: o.id, n: o.users.length }); // clay arena + bumper cars (clay.js)
@@ -1421,9 +1473,12 @@ body.bigtext #advisor{zoom:1.18}`;
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
     if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
     if (o.broken) Clay.broken(ctx, x, y, w, h, now);
+    if (o.closed) { ctx.save(); ctx.fillStyle = 'rgba(30,20,40,.45)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke(); ctx.setLineDash([]); Clay.tablet(ctx, x + w / 2 - 34, y + h / 2 - 10, 68, 20, '#a4161a'); label('CLOSED', x + w / 2, y + h / 2 + 5, '#fff', 12); ctx.restore(); }
+    if (o.type === 'desk') { drawDeskRope(o); const n = Sim.deskLine(curS, o.id).length; if (n) Clay.badge(ctx, x + w - 4, y - 4, 10, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 12); if (!Sim.deskClerk(curS, o.id) && curS.humanDesk && n) label('TAP TO CHECK IN', x + w / 2, y - 6, '#ffd23f', 10); }
+    if (o.pins) label(o.pins + ' pins missing', x + w / 2, y + 22, '#ff9aa8', 9);
     if (o.resv) { ctx.save(); ctx.fillStyle = 'rgba(255,210,63,0.22)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); ctx.setLineDash([]); ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; const tw = Math.min(w, 58); ctx.fillRect(x + w / 2 - tw / 2, y + 2, tw, 13); ctx.fillStyle = '#2b1a00'; ctx.fillText('RESERVED', x + w / 2, y + 12); ctx.restore(); }
     { const al = (curAlerts || []).find(a => a.level === 'bad' && a.types.includes(o.type)); if (al) Clay.badge(ctx, x + w - 6, y + 6, 9, Math.floor(now * 3) % 2 ? '#ff2d55' : '#b00020', '!', '#fff', 13); }
-    if (o.queue.length) { const a = Sim.accessOf(o); Clay.badge(ctx, a.x * T + 26, a.y * T + 8, 8, '#2a1838', String(o.queue.length), '#ffd23f', 11); }
+    if (o.queue.length && o.type !== 'desk') { const a = Sim.accessOf(o); Clay.badge(ctx, a.x * T + 26, a.y * T + 8, 8, '#2a1838', String(o.queue.length), '#ffd23f', 11); }
     if (moving === o.id) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y, w, h); }
     if (sel && sel.kind === 'obj' && sel.id === o.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 + Math.sin(now * 6); ctx.strokeRect(x - 2, y - 2, w + 4, h + 4); }
   }
@@ -1449,6 +1504,10 @@ body.bigtext #advisor{zoom:1.18}`;
     Clay.blob(ctx, x - 4.6 * sz + jx, y - 12 * sz + bob + jy, 9.2 * sz, 9.2 * sz, 4.6 * sz, skin(g.id), { shadow: false, prints: false });
     ctx.fillStyle = '#2a1830'; ctx.fillRect(x - 2.4 * sz + jx, y - 8.4 * sz + bob + jy, 1.5, 1.8); ctx.fillRect(x + 1.2 * sz + jx, y - 8.4 * sz + bob + jy, 1.5, 1.8);
     { const P = pal(), hi = g.mood > 60, mid = g.mood > 35; ctx.fillStyle = hi ? P.good : mid ? P.warn : P.bad; const bw = settings.colorblind ? (hi ? 8 : mid ? 5 : 2) : 6; ctx.fillRect(x - bw / 2, y - 14 + bob, bw, 2); }
+    if (g.hat === 'party') { ctx.fillStyle = BALLOONS[g.id % 6]; ctx.beginPath(); ctx.moveTo(x - 3.5 * sz, y - 11.5 * sz + bob); ctx.lineTo(x + 3.5 * sz, y - 11.5 * sz + bob); ctx.lineTo(x, y - 20 * sz + bob); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - 20 * sz + bob, 1.6, 0, 7); ctx.fill(); }
+    else if (g.hat === 'veil') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - 5, y - 14 + bob, 10, 3); }
+    if (g.team !== undefined) { ctx.fillStyle = '#fff'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(g.team ? 'R' : 'B', x, y + 2 + bob); }
+    if (g.group && sel && sel.kind === 'guest' && sel.id !== g.id) { const sg = curS && curS.guests.find(q => q.id === sel.id); if (sg && sg.group === g.group) { ctx.strokeStyle = `hsl(${g.hue},90%,70%)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
     if (g.regular) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); label('\u2605', x, y - 18 + bob, '#ffd23f', 11); }
     if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 11, 0, 7); ctx.stroke(); }
   }
@@ -1456,11 +1515,14 @@ body.bigtext #advisor{zoom:1.18}`;
   const STOOLS = [[0.28, 0.2], [1.72, 0.2], [0.28, 0.82], [1.72, 0.82]];
   function seatAtTable(s, g) {
     g._px = undefined;
-    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players || a.table == null || a.guest === g.id) return;
-    const t = s.objects.find(q => q.id === a.table); if (!t) return; const k = a.players.findIndex(p => p.guest === g.id); if (k < 0) return;
+    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players || a.guest === g.id) return;
+    const k = a.players.findIndex(p => p.guest === g.id); if (k < 0) return;
+    if (a.table == null) { g._px = lo.x + 0.3 + (k % 4) * 0.47; g._py = lo.y + lo.h + 0.38; return; } // no Lane Table: the party waits its turn in a row behind the approach
+    const t = s.objects.find(q => q.id === a.table); if (!t) return;
     g._px = t.x + STOOLS[k][0]; g._py = t.y + STOOLS[k][1];
   }
   function guestXY(g) { // where a guest stands, in world pixels (a party guest wanders their room; idle guests spread out a little)
+    if (g.state === 'deskwait') { const p = deskSlots.get(g.id); if (p) return { x: p.x * T, y: p.y * T }; }
     const inRoom = g._px !== undefined, still = !(g.state === 'walk' || g.state === 'leaving');
     return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0) };
   }
@@ -1507,7 +1569,9 @@ body.bigtext #advisor{zoom:1.18}`;
     if (Sim.adClosed(s)) { const pl = Sim.PLOTS[s.plot], cx = (pl.x0 + pl.x1) * T / 2, cy = (pl.y1 - 1.6) * T; Clay.tablet(ctx, cx - 150, cy - 18, 300, 30, '#7a1f2e'); label("CLOSED: sponsor's orders", cx, cy + 2, '#ffe9b8', 14); }
     for (const l of s.litter) Clay.litter(ctx, l.x * T, l.y * T, Math.floor(l.x * 50 + l.y * 900));
     const sorted = s.objects.slice().sort((a, b) => (a.y + a.h) - (b.y + b.h));
+    computeDeskSlots(s);
     for (const o of sorted) drawObject(o, now);
+    drawDecos(s, now);
     for (const o of sorted) {
       if (o.ghostT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; Clay.ghost(ctx, x, y, w, h, now, o.id); label('BOO', x + w / 2, y + 12, '#fff', 11); }
       if (o.wizardT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#ffe66d';
@@ -1521,8 +1585,11 @@ body.bigtext #advisor{zoom:1.18}`;
       for (const p of vis) { if (p.type !== undefined) drawStaff(p, now); else drawGuest(p, now); }
     }
     if (s.pigeon) Clay.pigeon(ctx, s.pigeon.x * T, s.pigeon.y * T, now);
+    if (withUI) { for (const k of skits) { k.t += dt; const p = skitPos(k.kind === 'theft' ? k : { x: k.x, y: k.y, tx: k.x, ty: k.y, t: k.t, dur: k.dur }); drawSkit(ctx, k, p.x * T, p.y * T, 1.35, now); } skits = skits.filter(k => k.t < k.dur); }
     bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (vc.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
     for (const g of s.guests) drawThought(g);
+    if (Sim.isCosmic(s) && !(s.blackout > 0)) cosmic2d(s, now);
+    if (Sim.couponToday(s)) { const pl = Sim.PLOTS[s.plot], cx = (pl.x0 + pl.x1) * T / 2, cy = pl.y0 * T + 26; Clay.tablet(ctx, cx - 120, cy - 14, 240, 26, '#c1121f'); label('\u{1F39F} COUPON DAY: ' + Sim.couponToday(s).pct + '% OFF', cx, cy + 4, '#ffe9b8', 14); }
     if (s.discoT > 0) { if (settings.reduceMotion) { ctx.fillStyle = 'rgba(190,90,255,.10)'; ctx.fillRect(0, 0, W * T, H * T); } else for (let i = 0; i < 7; i++) { const cx2 = (hash(i) * 0.5 + 0.5 * Math.sin(now * 0.7 + i * 1.3) * 0.5 + 0.25) * W * T, cy2 = (hash(i + 20) * 0.6 + 0.2 + 0.1 * Math.sin(now * 0.9 + i)) * H * T; const hue = (now * 90 + i * 50) % 360; ctx.fillStyle = `hsla(${hue},95%,60%,.14)`; ctx.beginPath(); ctx.arc(cx2, cy2, 110, 0, 7); ctx.fill(); ctx.fillStyle = `hsla(${hue},95%,65%,.12)`; ctx.beginPath(); ctx.arc(cx2, cy2, 55, 0, 7); ctx.fill(); } label('DISCO FEVER', W * T / 2, 60, '#ffd6ff', 20); }
     if (s.rain > 0) { ctx.strokeStyle = 'rgba(160,200,255,.45)'; ctx.lineWidth = 1; for (let i = 0; i < 60; i++) { const rx = hash(i) * W * T, ry = ((now * 380 + hash(i + 70) * 900) % (H * T)); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 10); ctx.stroke(); } ctx.fillStyle = 'rgba(40,60,100,.12)'; ctx.fillRect(0, 0, W * T, H * T); }
     if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, W * T, H * T); label('POWER OUTAGE', W * T / 2, 60, '#ffd23f', 22); }
@@ -1552,6 +1619,184 @@ body.bigtext #advisor{zoom:1.18}`;
       if (a <= 0) focusPulse = null; else { const r = 22 + (settings.reduceMotion ? 6 : (focusPulse.t * 46) % 34); ctx.globalAlpha = a; ctx.strokeStyle = pal().warn; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(focusPulse.x * T, focusPulse.y * T, r, 0, 7); ctx.stroke(); ctx.strokeStyle = '#14102a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(focusPulse.x * T, focusPulse.y * T, r + 3, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
     }
     ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ Dec 7 2026: the Front Desk card, trouble moments, land, event decorations
+  let deskTake = 0, deskPick = { id: 0, lane: 0 }, deskSig = '', deskEl = null, skits = [];
+  function ensureDeskCard() {
+    if (deskEl) return deskEl;
+    try {
+      const h = document.head || document.documentElement;
+      if (h && !document.getElementById('desk-css')) { const st = document.createElement('style'); st.id = 'desk-css';
+        st.textContent = `#deskcard{position:absolute;left:12px;bottom:14px;z-index:25;width:min(460px,calc(100% - 20px));background:#14102af5;border:2px solid #ffd23f;border-radius:14px;padding:9px 11px;box-shadow:0 8px 22px #000a;color:#fff;font-size:13px}
+#deskcard.hidden{display:none}#deskcard .dk-h{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px}#deskcard .dk-h small{font-weight:600;color:var(--muted);font-size:12px;margin-left:auto}
+#deskcard .dots{display:inline-flex;gap:3px}#deskcard .dots i{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid #fff8}#deskcard .dots i.kid{width:10px;height:10px;margin-top:3px}
+#deskcard .pbar{height:6px;border-radius:4px;background:#ffffff22;margin:5px 0 6px;overflow:hidden}#deskcard .pbar i{display:block;height:100%;background:var(--good)}
+#deskcard .row2{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}#deskcard .row2>b{font-size:12px;color:var(--muted);min-width:44px}
+#deskcard .chip{font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;background:#ffffff18}#deskcard .chip.no{background:#ff5d7340;color:#ffc2cb}#deskcard .chip.ok{background:#3ddc9730}
+#deskcard button.ln{min-height:40px;min-width:62px;padding:4px 10px;border-radius:11px;font-weight:800;font-size:13px;line-height:1.15}#deskcard button.ln small{display:block;font-weight:600;font-size:11px;opacity:.85}
+#deskcard button.ln.on{background:#ffd23f;color:#231a00;border-color:#ffd23f}#deskcard .dk-b{display:flex;gap:8px;margin-top:7px}#deskcard .dk-b button{min-height:44px;border-radius:12px;font-weight:800;flex:1}
+#deskcard .dk-b button.go{background:#3ddc97;color:#08321f;flex:2}#deskcard .note{font-size:12px;color:var(--muted);margin-top:3px}
+@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#deskcard{bottom:84px;left:50%;transform:translateX(-50%)}}
+#toasts .toast .show{margin-left:8px;padding:1px 9px;border-radius:9px;font-weight:800;font-size:12px;pointer-events:auto}#toasts .toast.trouble{border-color:var(--bad);pointer-events:auto}
+.goal.trouble{border-color:var(--bad)!important}.goal.trouble .req span{font-size:12px}.goal .mini{padding:0 7px;font-size:11px;min-height:22px}`;
+        h.appendChild(st); }
+    } catch (e) { /* styling is optional */ }
+    deskEl = document.createElement('div'); deskEl.id = 'deskcard'; deskEl.className = 'hidden'; if (deskEl.setAttribute) { deskEl.setAttribute('role', 'dialog'); deskEl.setAttribute('aria-label', 'Front Desk check-in'); }
+    const stg = $('stage'); if (stg && stg.appendChild) stg.appendChild(deskEl);
+    if (deskEl.addEventListener) deskEl.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
+      const e = deskShown(); if (!e) return;
+      if (b.dataset.lane !== undefined) { deskPick = { id: e.id, lane: +b.dataset.lane }; deskSig = ''; sfx('ui'); refreshDeskCard(true); return; }
+      if (b.dataset.dk === 'in') { const r = Sim.checkIn(sim, e.id, { lane: deskPick.id === e.id ? deskPick.lane : undefined }); sfx(r.ok ? 'cash' : 'bad'); if (r.ok) { const o = sim.objects.find(q => q.id === r.lanes[0]); toast('\u{1F6CE} Checked in' + (o ? ': lane ' + Sim.laneNo(sim, o) : ': no lane, they will look around') + (r.paid ? ', paid ' + money(r.paid) : '') + (r.swapped ? '. ' + r.swapped + ' got the nearest shoe size.' : '.')); } else if (r.reason) toast(r.reason); deskTake = 0; deskSig = ''; refreshDeskCard(true); refreshAll(true); }
+      else if (b.dataset.dk === 'away') { Sim.checkIn(sim, e.id, { away: true }); sfx('bad'); toast('Turned the party away.'); deskTake = 0; deskSig = ''; refreshDeskCard(true); }
+      else if (b.dataset.dk === 'later') { deskTake = 0; deskHide = e.id; deskSig = ''; refreshDeskCard(true); }
+    });
+    return deskEl;
+  }
+  let deskHide = 0;
+  function deskShown() {
+    if (!sim || mode !== 'play' || !sim.humanDesk) return null;
+    const Q = (sim.desk && sim.desk.q) || [];
+    if (deskTake) { const e = Q.find(x => x.id === deskTake && x.state === 'wait'); if (e) return e; deskTake = 0; }
+    const h = Sim.deskHead(sim, false); return h && h.id !== deskHide ? h : null;
+  }
+  function refreshDeskCard(force) {
+    const el = ensureDeskCard(), e = deskShown();
+    if (!e || modalOpen || tool || moving) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); deskSig = ''; return; }
+    const inf = Sim.deskInfo(sim, e);
+    if (deskPick.id !== e.id) deskPick = { id: e.id, lane: inf.suggest };
+    if (deskPick.lane && !inf.lanes.some(l => l.id === deskPick.lane)) deskPick.lane = inf.suggest;
+    const left = Math.max(0, inf.patience - inf.waited), frac = left / inf.patience;
+    const sig = [e.id, deskPick.lane, inf.lanes.map(l => l.id + (l.free ? 'f' : 'b') + Math.round(l.wait / 15)).join(','), inf.short.length, inf.size, !!inf.by, Math.floor(left / 10)].join('|');
+    const bar = el.querySelector && el.querySelector('.pbar i');
+    if (!force && sig === deskSig && bar) { bar.style.width = Math.round(frac * 100) + '%'; bar.style.background = frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'; return; }
+    deskSig = sig;
+    const L = Sim.deskLine(sim, e.desk).length, ck = Sim.deskClerk(sim, e.desk), lanePick = inf.lanes.find(l => l.id === deskPick.lane);
+    const dots = inf.kinds.map(k => `<i class="${k === 'kid' ? 'kid' : ''}" style="background:hsl(${inf.hue},62%,55%)"></i>`).join('');
+    const shoes = !inf.shoesOn ? '<span class="chip">Own shoes (no Shoe Rental yet)</span>' : inf.shoes.map(x => `<span class="chip ${x.have >= x.need ? 'ok' : 'no'}">${x.label} x${x.need} ${x.have >= x.need ? '✓' : '✗ ' + x.have + ' left'}</span>`).join('');
+    const lanes = inf.booked ? '<span class="chip ok">Booked: their reserved lanes are ready</span>' : inf.lanes.filter((l, i) => i < 4 || l.id === deskPick.lane).map((l, i) => `<button class="ln ${l.id === deskPick.lane ? 'on' : ''}" data-lane="${l.id}" title="${l.free ? 'Free now' : 'Busy: about ' + l.wait + ' s'}${', condition ' + l.cond + '%'}">Lane ${l.n}${i === 0 ? ' ★' : ''}<small>${l.free ? 'free' : '~' + l.wait + ' s'}</small></button>`).join('') + `<button class="ln ${deskPick.lane === 0 ? 'on' : ''}" data-lane="0" title="No lane: they play the arcade and eat">No lane<small>look around</small></button>`;
+    const total = inf.booked ? 0 : lanePick ? sim.objects.find(o => o.id === lanePick.id).price * inf.size : 0;
+    el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${L > 1 ? '+' + (L - 1) + ' waiting · ' : ''}${Math.round(left)} s patience</small></div>
+      <div class="pbar"><i style="width:${Math.round(frac * 100)}%;background:${frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div>
+      <div class="row2"><b>Shoes</b>${shoes}</div>
+      <div class="row2"><b>Lane</b>${lanes}</div>
+      ${inf.short.length ? '<div class="note">Out of a size: Check in gives them the nearest size (a bit unhappy), or turn them away.</div>' : ''}
+      ${ck ? `<div class="note">${ck.name} the clerk is on it. Your tap takes over.</div>` : (sim.stats.checkins || 0) < 3 ? '<div class="note">Coach Spare: the ★ lane is the best free one. Tap Check in: shoes, lane and payment in one go.</div>' : ''}
+      <div class="dk-b"><button data-dk="away" title="Send them home">Turn away</button><button data-dk="later" title="Hide this card (they keep waiting)">Later</button><button class="go" data-dk="in">Check in${total ? ' ' + money(total) : ''}${inf.short.length ? ' (nearest shoes)' : ''}</button></div>`;
+    el.classList.remove('hidden');
+  }
+  function landModal() {
+    const nx = Sim.PLOTS[sim.plot + 1]; if (!nx) return; const P = Sim.PLOTS[sim.plot], add = (nx.x1 - nx.x0) * (nx.y1 - nx.y0) - (P.x1 - P.x0) * (P.y1 - P.y0);
+    openModal(`<h2>\u{1F3D7} More floor</h2><p>Buy land size ${sim.plot + 2} for <b>${money(nx.cost)}</b>: ${add} more tiles to build on, and room for ${Sim.GUEST_CAP[sim.plot + 1] - Sim.GUEST_CAP[sim.plot]} more guests at once.</p><p class="muted">You have ${money(sim.cash)}.</p><div class="btns"><button id="lm-buy" ${sim.cash < nx.cost ? 'disabled' : ''}>Buy ${money(nx.cost)}</button><button id="lm-no">Not now</button></div>`, (c) => {
+      c.querySelector('#lm-buy').onclick = () => { const r = Sim.buyPlot(sim); closeModal(); if (r.ok) { sfx('star'); toast('Land expanded! New floor to build on.'); confetti(); } else { sfx('bad'); toast(r.reason || 'Not enough cash.'); } };
+      c.querySelector('#lm-no').onclick = () => closeModal(); });
+  }
+  // trouble you can see: a toast with "Show me", a sound and a little scene on the spot (fix 10)
+  const TROUBLE_ICON = { theft: '\u{1F575}', break: '\u{1F527}', closed: '\u{1F6A7}', walkout: '\u{1F6AA}', spill: '\u{1F9C0}', fight: '\u{1F968}', vandal: '\u{1F58C}' };
+  function troubleMoment(ev) {
+    sfx(ev.kind === 'theft' ? 'chaos' : ev.kind === 'break' ? 'break' : 'bad', { x: ev.x, y: ev.y });
+    if (!settings.reduceMotion) skits.push({ kind: ev.kind, x: ev.x, y: ev.y, t: 0, dur: ev.kind === 'theft' ? 3.4 : 2.2, tx: Sim.ENTRANCE.x + 0.5, ty: Sim.H - 1 });
+    const box = $('toasts'); if (!box) return;
+    const kids = Array.from(box.children || []); while (kids.length >= 3) { const old = kids.shift(); if (old && old.remove) old.remove(); }
+    const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = (TROUBLE_ICON[ev.kind] || '⚠') + ' ' + ev.text;
+    const b = document.createElement('button'); b.className = 'show'; b.textContent = 'Show me'; b.onclick = () => { focusTile(ev.x, ev.y); sfx('ui'); d.remove(); }; d.appendChild(b);
+    box.appendChild(d); setTimeout(() => d.remove(), 5200);
+  }
+  { const gl = $('goals'); if (gl && gl.addEventListener) gl.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('[data-show]') : null; if (!b) return; const [x, y] = b.dataset.show.split(',').map(Number); focusTile(x, y); sfx('ui'); }); }
+  function skitPos(k) { const f = Math.min(1, k.t / k.dur), e = f * f * (3 - 2 * f); return { x: k.x + (k.tx - k.x) * e, y: k.y + (k.ty - k.y) * e, f }; }
+  function drawSkit(c, k, x, y, sc, now) { // drawn at screen/world point x,y, scale sc
+    const f = Math.min(1, k.t / k.dur);
+    c.save(); c.translate(x, y); c.scale(sc, sc); c.globalAlpha = f > 0.85 ? (1 - f) / 0.15 : 1;
+    if (k.kind === 'theft') { // a sneaky clay thief in a striped shirt carrying a ball to the door, with a big "!"
+      const bob = Math.sin(now * 16) * 1.5; c.fillStyle = 'rgba(25,8,35,.3)'; c.beginPath(); c.ellipse(1, 9, 8, 3, 0, 0, 7); c.fill();
+      Clay.blob(c, -6, -6 + bob, 12, 13, 5.5, '#1d1d1d', { shadow: false, prints: false }); c.fillStyle = '#f4f1de'; c.fillRect(-6, -2 + bob, 12, 2); c.fillRect(-6, 2 + bob, 12, 2);
+      Clay.blob(c, -4.6, -17 + bob, 9.2, 9.2, 4.6, '#f1c27d', { shadow: false, prints: false }); c.fillStyle = '#111'; c.fillRect(-5, -14 + bob, 10, 2.6);
+      c.fillStyle = BALL_COLS[Math.floor(k.x * 7) % 4]; c.beginPath(); c.arc(8, -1 + bob, 4.6, 0, 7); c.fill();
+      c.font = 'bold 18px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ff2d55'; c.fillText('!', 0, -24 + Math.sin(now * 10) * 2);
+    } else { // a puff and a shout on the spot
+      const r = 10 + f * 26; c.strokeStyle = k.kind === 'break' || k.kind === 'closed' ? '#ff9f1c' : '#ff5d73'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke();
+      c.font = 'bold 15px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#2a1838'; c.lineWidth = 3;
+      const w = { break: 'CLUNK!', closed: 'CLOSED', walkout: 'WE QUIT!', spill: 'SPLAT!', fight: 'FOOD FIGHT!', vandal: 'HEY!' }[k.kind] || '!'; c.strokeText(w, 0, -r - 4); c.fillText(w, 0, -r - 4);
+    }
+    c.restore();
+  }
+  // decorations that dress the place for an event (fix 3): drawn by drawDecos (2D) and listed for the 3D view by decoPrims
+  const DECO_TEXT = { birthday: 'HAPPY BIRTHDAY!', league: 'LEAGUE NIGHT', tournament: 'TOURNAMENT', corporate: '', school: 'FIELD TRIP!', wedding: 'JUST MARRIED', reserve: '', theme: 'GLOW NIGHT' };
+  const DECO_COL = { birthday: '#ff70a6', league: '#2f6fd6', tournament: '#c99a1a', corporate: '#1d3557', school: '#2a9d8f', wedding: '#f4f1de', reserve: '#6d597a', theme: '#9d4edd' };
+  const BALLOONS = ['#ff4d6d', '#ffd23f', '#4cc9f0', '#7bd88f', '#c77dff', '#ff9f1c'];
+  function decoLanes(s, d) { return d.lanes.map(id => s.objects.find(o => o.id === id)).filter(Boolean); }
+  function decoBanner(d) { return d.kind === 'corporate' ? (d.client || 'TEAM OUTING').toUpperCase() : d.kind === 'reserve' ? 'RESERVED: ' + (d.client || '').toUpperCase() : DECO_TEXT[d.kind] || ''; }
+  function crowdOn(s, d) { return (d.kind === 'league' || d.kind === 'tournament') && (s.time - d.t0) / Math.max(1, d.until - d.t0) > 0.45; }
+  function drawDecos(s, now) {
+    for (const d of (s.decos || [])) {
+      const ls = decoLanes(s, d); if (!ls.length) continue; const col = DECO_COL[d.kind] || '#ffd23f';
+      const x0 = Math.min(...ls.map(o => o.x)) * T, x1 = Math.max(...ls.map(o => o.x + o.w)) * T, y0 = Math.min(...ls.map(o => o.y)) * T, yb = Math.max(...ls.map(o => o.y + o.h)) * T;
+      // banner strung across the top of the lanes
+      const txt = decoBanner(d);
+      if (txt) { const bw = Math.max(x1 - x0 - 6, 70), by = y0 - 34; ctx.strokeStyle = '#5a4570'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 - 4, by + 6); ctx.lineTo(x1 + 4, by + 6); ctx.stroke();
+        Clay.tablet(ctx, (x0 + x1) / 2 - bw / 2, by, bw, 15, col); label(txt, (x0 + x1) / 2, by + 11, d.kind === 'wedding' ? '#6d597a' : '#fff', 10);
+        if (d.kind === 'league' || d.kind === 'tournament') for (let i = 0; i < 6; i++) { const fx = x0 + (i + 0.5) * (x1 - x0) / 6; ctx.fillStyle = d.kind === 'tournament' ? (i % 2 ? '#ffd23f' : '#c99a1a') : (i % 2 ? '#e63946' : '#2f6fd6'); ctx.beginPath(); ctx.moveTo(fx - 6, by + 16); ctx.lineTo(fx + 6, by + 16); ctx.lineTo(fx, by + 27); ctx.closePath(); ctx.fill(); } }
+      if (d.kind === 'birthday' || d.kind === 'school' || d.kind === 'wedding') for (const o of ls) for (const side of [0, 1]) { // balloon bunches at both top corners of each lane
+        const bx = (o.x + (side ? o.w : 0)) * T + (side ? 4 : -4), by = o.y * T + 6;
+        for (let i = 0; i < 3; i++) { const sway = settings.reduceMotion ? 0 : Math.sin(now * 1.6 + i + o.id) * 2.2, cx = bx + (i - 1) * 6 + sway, cy = by - 20 - (i % 2) * 7;
+          ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(cx, cy + 6); ctx.stroke();
+          ctx.fillStyle = d.kind === 'wedding' ? (i % 2 ? '#ffffff' : '#ffd6e0') : BALLOONS[(i + side * 3 + o.id) % 6]; ctx.beginPath(); ctx.ellipse(cx, cy, 5.2, 6.4, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff88'; ctx.beginPath(); ctx.arc(cx - 1.6, cy - 2.4, 1.5, 0, 7); ctx.fill(); } }
+      if (d.table) { const tx = d.table.x * T, ty = d.table.y * T; // party table: tablecloth, plates, and the cake once it is ordered
+        Clay.blob(ctx, tx + 2, ty + 6, 2 * T - 4, T - 6, 6, d.kind === 'wedding' ? '#f4f1de' : '#ff9fbd', { shadow: true, prints: false });
+        for (let i = 0; i < 4; i++) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tx + 9 + i * 15, ty + 22, 3.4, 0, 7); ctx.fill(); }
+        if (d.cake || (d.ask && d.ask.done) || !d.ask) { Clay.blob(ctx, tx + T - 11, ty - 4, 22, 14, 5, '#fff0d2', { shadow: false, prints: false }); ctx.fillStyle = '#ff4d6d'; ctx.fillRect(tx + T - 11, ty + 2, 22, 3); for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(tx + T - 8 + i * 5, ty - 10, 2, 6); if (!settings.reduceMotion || true) { ctx.fillStyle = '#ff9f1c'; ctx.beginPath(); ctx.arc(tx + T - 7 + i * 5, ty - 12 + Math.sin(now * 12 + i) * 0.6, 1.8, 0, 7); ctx.fill(); } } }
+        else label('cake?', tx + T, ty + 4, '#ffe9b8', 9); }
+      if (d.kind === 'league' || d.kind === 'tournament') { // the trophy on a little plinth by the first lane
+        const px = x0 - 22, py = y0 - 18; Clay.blob(ctx, px - 9, py + 6, 18, 10, 3, '#5a4570', { shadow: true, prints: false });
+        ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(px - 7, py - 12); ctx.lineTo(px + 7, py - 12); ctx.lineTo(px + 4, py - 2); ctx.lineTo(px - 4, py - 2); ctx.closePath(); ctx.fill(); ctx.fillRect(px - 1.5, py - 2, 3, 6); ctx.fillRect(px - 5, py + 3, 10, 3);
+        ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px - 8, py - 8, 3, 1.2, 4.6); ctx.stroke(); ctx.beginPath(); ctx.arc(px + 8, py - 8, 3, -1.5, 1.9); ctx.stroke(); }
+      if (crowdOn(s, d)) for (let i = 0; i < Math.round((x1 - x0) / 13); i++) { // the crowd gathers behind the approach for the final frames
+        const cx = x0 + 6 + i * 13, cy = yb + 22 + (i % 2) * 7, h = hash(i * 13 + d.id), jump = settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 7 + i * 1.7)) * 3;
+        Clay.blob(ctx, cx - 5, cy - 6 - jump, 10, 11, 4.5, i % 2 ? '#2f6fd6' : '#e63946', { shadow: false, prints: false }); Clay.blob(ctx, cx - 4, cy - 15 - jump, 8, 8, 4, ['#f1c27d', '#c68642', '#8d5524', '#ffdbac'][Math.floor(h * 4)], { shadow: false, prints: false }); }
+    }
+  }
+  // 3D: the same decorations as simple primitives (balloons, banners, trophy, cake, crowd figures)
+  function decoPrims(s, now) {
+    const out = [];
+    for (const d of (s.decos || [])) {
+      const ls = decoLanes(s, d); if (!ls.length) continue; const col = DECO_COL[d.kind] || '#ffd23f';
+      const x0 = Math.min(...ls.map(o => o.x)), x1 = Math.max(...ls.map(o => o.x + o.w)), y0 = Math.min(...ls.map(o => o.y)), yb = Math.max(...ls.map(o => o.y + o.h));
+      const txt = decoBanner(d); if (txt) out.push({ t: 'banner', x: (x0 + x1) / 2, y: y0 - 0.15, w: Math.max(x1 - x0, 2.6), col, text: txt, key: d.id + txt });
+      if (d.kind === 'birthday' || d.kind === 'school' || d.kind === 'wedding') ls.forEach((o, j) => [0, 1].forEach(side => { for (let i = 0; i < 3; i++) out.push({ t: 'balloon', x: o.x + (side ? o.w : 0) + (i - 1) * 0.2, y: o.y + 0.2, h: 1.5 + (i % 2) * 0.25, col: d.kind === 'wedding' ? (i % 2 ? '#ffffff' : '#ffd6e0') : BALLOONS[(i + side * 3 + o.id) % 6] }); }));
+      if (d.table) out.push({ t: 'table', x: d.table.x + 1, y: d.table.y + 0.5, cake: !!(d.cake || (d.ask && d.ask.done) || !d.ask), col: d.kind === 'wedding' ? '#f4f1de' : '#ff9fbd' });
+      if (d.kind === 'league' || d.kind === 'tournament') out.push({ t: 'trophy', x: x0 - 0.6, y: y0 - 0.4 });
+      if (crowdOn(s, d)) for (let i = 0; i < Math.round((x1 - x0) * 2.4); i++) out.push({ t: 'fan', x: x0 + 0.2 + i * 0.42, y: yb + 0.7 + (i % 2) * 0.22, col: i % 2 ? '#2f6fd6' : '#e63946', jump: settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 7 + i * 1.7)) * 0.08 });
+    }
+    return out;
+  }
+  // cosmic bowling at the end of every day (fix 12): lights down, coloured beams sweep the lanes, glowing pins, a disco ball
+  function cosmicFrac(s) { return Math.min(1, (s.dayTime / Sim.DAY_LENGTH - Sim.COSMIC.from) / 0.03); }
+  function cosmic2d(s, now) {
+    const f = cosmicFrac(s), pl = Sim.PLOTS[s.plot];
+    ctx.fillStyle = `rgba(10,4,30,${0.42 * f})`; ctx.fillRect(0, 0, W * T, H * T);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const o of s.objects) { if (o.type !== 'lane') continue; const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
+      const hue = (settings.reduceMotion ? o.id * 70 : now * 60 + o.id * 70) % 360; ctx.fillStyle = `hsla(${hue},95%,60%,${0.16 * f})`; ctx.fillRect(x, y, w, h);
+      for (let i = 0; i < 10; i++) { const p = Clay.PIN_POS ? Clay.PIN_POS[i] : null; const px = x + w / 2 + (p ? p[0] * 0.95 : 0), py = y + 12 + (p ? p[1] * 0.95 : 0); ctx.fillStyle = `rgba(190,255,250,${0.55 * f})`; ctx.beginPath(); ctx.arc(px, py, 3.2, 0, 7); ctx.fill(); } }
+    const cx = (pl.x0 + pl.x1) * T / 2, cy = pl.y0 * T + 8;
+    for (let i = 0; i < 5; i++) { const a = (settings.reduceMotion ? i : now * 0.7 + i * 1.26) % (Math.PI * 2), len = (pl.y1 - pl.y0) * T * 1.1; ctx.fillStyle = `hsla(${(i * 72 + now * 40) % 360},95%,60%,${0.1 * f})`; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a - 0.12) * len, cy + Math.abs(Math.sin(a - 0.12)) * len); ctx.lineTo(cx + Math.cos(a + 0.12) * len, cy + Math.abs(Math.sin(a + 0.12)) * len); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    const g = ctx.createRadialGradient && ctx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 14); if (g && g.addColorStop) { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8a8fa8'); } ctx.fillStyle = g || '#c9cbd8'; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, 7); ctx.fill();
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = `hsl(${(i * 45 + now * 90) % 360},90%,75%)`; ctx.fillRect(cx - 10 + (i % 4) * 5, cy - 6 + Math.floor(i / 4) * 6, 3, 3); }
+    label('✨ COSMIC BOWLING ✨', cx, cy + 32, `hsl(${(now * 80) % 360},95%,75%)`, 16);
+  }
+  // the desk line: each waiting party stands in its own row in front of the desk
+  let deskSlots = new Map();
+  function computeDeskSlots(s) {
+    deskSlots = new Map();
+    for (const o of s.objects) { if (o.type !== 'desk') continue; const a = Sim.accessOf(o), P = Sim.PLOTS[s.plot];
+      Sim.deskLine(s, o.id).forEach((e, row) => { e.ids.forEach((id, k) => { let x = a.x + 0.5 - 0.75 + k * 0.5, y = a.y + 0.45 + row * 0.62; if (y > Sim.H - 1.4) { y = a.y + 0.45 + (row % 4) * 0.62; x += 2.2 * Math.floor(row / 4); } deskSlots.set(id, { x, y }); }); }); }
+  }
+  function drawDeskRope(o) { // queue posts and a velvet rope in front of the desk
+    const a = Sim.accessOf(o), x = a.x * T - 10, y = a.y * T + 4;
+    for (const px of [x, x + T + 20]) { Clay.blob(ctx, px - 3, y - 4, 6, 14, 3, '#c99a1a', { shadow: true, prints: false }); }
+    ctx.strokeStyle = '#a4161a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + (T + 20) / 2, y + 8, x + T + 20, y); ctx.stroke();
   }
 
   // ------------------------------------------------------------------ 3D view (src/view3d.js, Babylon.js), Settings > "3D view"
@@ -1586,10 +1831,12 @@ body.bigtext #advisor{zoom:1.18}`;
     curS = s;
     const plot = Sim.PLOTS[s.plot], R = lbRect(s), top = Sim.weekTop(s), bowlers = new Set();
     for (const o of s.objects) if (o.type === 'lane' && o.anim) bowlers.add(o.anim.guest);
+    computeDeskSlots(s);
     for (const g of s.guests) { if (g.state === 'using') { const ro = s.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4); continue; } seatAtTable(s, g); continue; } g._px = undefined; }
     View3D.sync(s, {
       now, cam2d: cam, view: { w: canvas.width, h: canvas.height }, defs: DEFS, bowlers, skinOf: skin, staffCol: t => STAFF_COL3[t] || '#888',
-      guestPos: guestXY, drawPiece: piece3d, drawFloor: c => withCtx(c, () => drawFloor(s, now)), floorKey: s.plot,
+      guestPos: guestXY, drawPiece: piece3d, drawFloor: c => withCtx(c, () => drawFloor(s, now)), floorKey: s.plot + '|' + (s.cash >= ((Sim.PLOTS[s.plot + 1] || {}).cost || 1e12) ? 1 : 0),
+      decos: decoPrims(s, now), drawBanner: (c, w, h, text, col) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.font = 'bold ' + Math.round(h * 0.62) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = col === '#f4f1de' ? '#6d597a' : '#fff'; c.fillText(text, w / 2, h * 0.74); },
       board: { cx: (plot.x0 + plot.x1) / 2, w: R.w, h: R.h }, boardKey: Math.floor((s.day - 1) / 7) + '|' + top.map(r => r.name + r.total).join(','),
       drawBoard: (c, bw, bh) => withCtx(c, () => { c.setTransform(bw / R.w, 0, 0, bh / R.h, -R.x * bw / R.w, -R.y * bh / R.h); drawLeaderboard(s); }),
     });
@@ -1617,9 +1864,19 @@ body.bigtext #advisor{zoom:1.18}`;
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
     for (const st of s.staff) if (sel && sel.kind === 'staff' && sel.id === st.id) { const q = at(st.x * T, st.y * T, 1.1); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 14 * k + 4, 0, 7); ctx.stroke(); }
     if (s.pigeon) { const q = at(s.pigeon.x * T, s.pigeon.y * T, 0.6); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.pigeon(ctx, 0, 0, now); ctx.restore(); }
+    for (const kk of skits) { kk.t += dt; const p = skitPos(kk.kind === 'theft' ? kk : { x: kk.x, y: kk.y, tx: kk.x, ty: kk.y, t: kk.t, dur: kk.dur }), q = at(p.x * T, p.y * T, 0.4); drawSkit(ctx, kk, q.x, q.y, k, now); } skits = skits.filter(kk => kk.t < kk.dur);
+    for (const o of s.objects) { if (o.type === 'desk') { const n = Sim.deskLine(s, o.id).length; if (n) { const q = at((o.x + o.w) * T - 4, o.y * T - 4, 1); Clay.badge(ctx, q.x, q.y, 11, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 13); if (!Sim.deskClerk(s, o.id) && s.humanDesk) { const q2 = at((o.x + o.w / 2) * T, o.y * T, 1.2); label('TAP TO CHECK IN', q2.x, q2.y, '#ffd23f', 12); } } }
+      if (o.closed) { const q = at((o.x + o.w / 2) * T, (o.y + o.h / 2) * T, 0.8); Clay.tablet(ctx, q.x - 36, q.y - 11, 72, 22, '#a4161a'); label('CLOSED', q.x, q.y + 5, '#fff', 13); } }
+    { const nx = Sim.PLOTS[s.plot + 1]; if (nx) { const afford = s.cash >= nx.cost, txt = (afford ? '\u{1F3D7} EXPAND: ' : '\u{1F512} MORE FLOOR: ') + money(nx.cost);
+      for (const [a, b] of [[nx.x0, plot.x0], [plot.x1, nx.x1]]) { if (b - a < 2) continue; const q = at((a + b) / 2 * T, (plot.y0 + plot.y1) / 2 * T, 0.3); if (q.x < 0 || q.x > cw) continue; const w = Math.max(150, txt.length * 7.4); Clay.tablet(ctx, q.x - w / 2, q.y - 13, w, 26, afford ? '#2f7d4f' : '#5a4570'); label(txt, q.x, q.y + 5, '#ffe9b8', 13); } } }
     bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (cam.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
     if (settings.thoughts) for (const g of s.guests) { if (!g.thought || !bubbleOK.has(g.id)) continue; const q = at(g.x * T, g.y * T, 1.3); Clay.bubble(ctx, settings.compactBubbles ? Clarity.compactBubble(g.thought) : g.thought, q.x, q.y); }
     if (s.discoT > 0) { ctx.fillStyle = settings.reduceMotion ? 'rgba(190,90,255,.10)' : `hsla(${(now * 90) % 360},95%,60%,.13)`; ctx.fillRect(0, 0, cw, ch); label('DISCO FEVER', cw / 2, 60, '#ffd6ff', 20); }
+    if (Sim.isCosmic(s) && !(s.blackout > 0)) { const f = cosmicFrac(s); ctx.fillStyle = `rgba(10,4,30,${0.38 * f})`; ctx.fillRect(0, 0, cw, ch); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const o of s.objects) if (o.type === 'lane') { poly(o.x * T, o.y * T, o.w * T, o.h * T, 0.12); ctx.fillStyle = `hsla(${((settings.reduceMotion ? 0 : now * 60) + o.id * 70) % 360},95%,60%,${0.2 * f})`; ctx.fill(); }
+      const q0 = at((plot.x0 + plot.x1) / 2 * T, plot.y0 * T, 2.2); for (let i = 0; i < 5; i++) { const a = (settings.reduceMotion ? i : now * 0.7 + i * 1.26) % (Math.PI * 2); ctx.fillStyle = `hsla(${(i * 72 + now * 40) % 360},95%,60%,${0.09 * f})`; ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q0.x + Math.cos(a - 0.15) * ch, q0.y + Math.abs(Math.sin(a - 0.15)) * ch); ctx.lineTo(q0.x + Math.cos(a + 0.15) * ch, q0.y + Math.abs(Math.sin(a + 0.15)) * ch); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); const g2 = ctx.createRadialGradient && ctx.createRadialGradient(q0.x - 5, q0.y - 5, 2, q0.x, q0.y, 18); if (g2 && g2.addColorStop) { g2.addColorStop(0, '#fff'); g2.addColorStop(1, '#8a8fa8'); } ctx.fillStyle = g2 || '#c9cbd8'; ctx.beginPath(); ctx.arc(q0.x, q0.y, 17, 0, 7); ctx.fill(); label('✨ COSMIC BOWLING ✨', cw / 2, 92, `hsl(${(now * 80) % 360},95%,75%)`, 18); }
+    if (Sim.couponToday(s)) { Clay.tablet(ctx, cw / 2 - 125, 104, 250, 26, '#c1121f'); label('\u{1F39F} COUPON DAY: ' + Sim.couponToday(s).pct + '% OFF', cw / 2, 122, '#ffe9b8', 14); }
     if (s.rain > 0) { ctx.strokeStyle = 'rgba(160,200,255,.45)'; ctx.lineWidth = 1; for (let i = 0; i < 70; i++) { const rx = hash(i) * cw, ry = ((now * 380 + hash(i + 70) * 900) % ch); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 10); ctx.stroke(); } ctx.fillStyle = 'rgba(40,60,100,.12)'; ctx.fillRect(0, 0, cw, ch); }
     if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, cw, ch); label('POWER OUTAGE', cw / 2, 60, '#ffd23f', 22); }
     // the ghost of what is being placed, its door and its price

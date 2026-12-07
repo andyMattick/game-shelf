@@ -36,13 +36,14 @@
   function busGains(s) { s = normSettings(s); const m = s.muted ? 0 : sliderGain(s.volume); return { master: m, music: sliderGain(s.musicVolume), sfx: sliderGain(s.sfxVolume) }; }
 
   // ---------- state -> mood
-  const MOOD_IDS = ['title', 'day', 'rush', 'evening', 'tournament', 'disco', 'calm'];
+  const MOOD_IDS = ['title', 'day', 'rush', 'evening', 'tournament', 'disco', 'calm', 'party'];
   const EVENING_AT = 0.66, RUSH_ON = 18, RUSH_OFF = 12;
   // st: { mode:'title'|'play', cue:null|'calm', dayFrac, day, guests, tourney, disco, rush(prev) }
   function rawMood(st, rushFlag) {
     if (st.mode !== 'play') return 'title';
     if (st.cue === 'calm') return 'calm';
     if (st.disco) return 'disco';
+    if (st.party) return 'party'; // a birthday party on the lanes (Dec 7 2026)
     if (st.tourney) return 'tournament';
     if (rushFlag) return 'rush';
     if (st.dayFrac >= EVENING_AT) return 'evening';
@@ -50,7 +51,7 @@
   }
   const seasonIndex = (day) => Math.floor((((Math.max(1, day | 0) - 1) % 28) + 28) % 28 / 7);
   const moodFor = (st) => rawMood(st, (st.guests | 0) >= RUSH_ON);
-  const IMMEDIATE = { title: 1, calm: 1, disco: 1, tournament: 1 };
+  const IMMEDIATE = { title: 1, calm: 1, disco: 1, tournament: 1, party: 1 };
   class MoodGovernor {
     constructor(minDwell) { this.minDwell = minDwell === undefined ? 20 : minDwell; this.mood = null; this.since = -1e9; this.rush = false; }
     update(st, now) {
@@ -134,6 +135,7 @@
     rush:       { bpm: 130, swing: 0.1, key: 7, prog: P.drive, mode: 'pent', bass: 'drive8', bassI: 'synth', comp: 'offbeat', chordI: 'organ', lead: 'synth', dens: 0.62, drums: D.drive, range: [67, 91], skip: 0.1 },
     evening:    { bpm: 84, swing: 0.3, key: 2, prog: P.night, mode: 'dor', bass: 'half', bassI: 'upright', comp: 'half', chordI: 'pad', lead: 'vibes', dens: 0.34, drums: D.brush, range: [62, 82], skip: 0.35 },
     tournament: { bpm: 118, swing: 0.0, key: 0, prog: P.fanfare, mode: 'maj', bass: 'march', bassI: 'tuba', comp: 'stab', chordI: 'brass', lead: 'brass', dens: 0.5, drums: D.march, range: [64, 86], skip: 0.15 },
+    party:      { bpm: 126, swing: 0.08, key: 7, prog: P.fanfare, mode: 'maj', bass: 'bounce', bassI: 'synth', comp: 'offbeat', chordI: 'organ', lead: 'marimba', dens: 0.6, drums: D.bounce, range: [67, 91], skip: 0.1 },
     disco:      { bpm: 118, swing: 0.06, key: 9, prog: P.funk, mode: 'dor', bass: 'octave16', bassI: 'synth', comp: 'funk16', chordI: 'ep', lead: 'synth', dens: 0.5, drums: D.disco, range: [66, 90], skip: 0.2 },
     calm:       { bpm: 70, swing: 0.15, key: 5, prog: P.calm, mode: 'pent', bass: 'long', bassI: 'sine', comp: 'sustain', chordI: 'pad', lead: 'kalimba', dens: 0.26, drums: D.calm, range: [70, 90], skip: 0.3 },
   };
@@ -573,7 +575,7 @@
     if (st.settings) { const n = normSettings(st.settings), j = JSON.stringify(n); if (j !== F.sjson) { F.sjson = j; configure(n); } } // picks up changes from any UI that writes settings
     const sim = st.sim; F.guests = sim && sim.guests ? sim.guests.length : 0;
     const e = F.engine; if (!e || !F.unlocked) return;
-    const state = { mode: st.mode === 'play' && sim ? 'play' : 'title', cue: st.cue || F.cueName, dayFrac: sim ? clamp(fin(sim.dayTime, 0) / (st.dayLen || 120), 0, 1) : 0, day: sim ? sim.day : 1, guests: F.guests, tourney: !!(sim && sim.tourney && sim.tourney.state === 'running'), disco: !!(sim && sim.discoT > 0) };
+    const state = { mode: st.mode === 'play' && sim ? 'play' : 'title', cue: st.cue || F.cueName, dayFrac: sim ? clamp(fin(sim.dayTime, 0) / (st.dayLen || 120), 0, 1) : 0, day: sim ? sim.day : 1, guests: F.guests, tourney: !!(sim && sim.tourney && sim.tourney.state === 'running'), disco: !!(sim && (sim.discoT > 0 || (sim.dayTime >= (st.dayLen || 120) * 0.86))), party: !!(sim && sim.decos && sim.decos.some(d => d.kind === 'birthday')) };
     const mood = F.gov.update(state, F.now);
     e.setMood(mood, sim ? seasonIndex(sim.day) : 0, sim ? hash('day', sim.day, sim.seed || 0) % 100000 : 7);
     e.pump();

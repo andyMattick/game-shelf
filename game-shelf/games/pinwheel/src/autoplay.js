@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -141,7 +141,16 @@
 
     // 2. first things first: a lane, then the basics guests ask for
     if (!lanes && !atts) { const b = build(s, 'lane', 0) || build(s, 'arcade', 0); if (b) return b; }
-    for (const o of s.objects) if (o.broken && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'repair', id: o.id };
+    // decline and chaos (Dec 7 2026): an attentive player reopens what closed, answers event requests, keeps the buzz up,
+    // replaces worn-out equipment and stops the thieving
+    for (const o of s.objects) if (o.closed && cash >= Sim.restoreCost(o) + 150) return { t: 'restore', id: o.id };
+    for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed && cash >= d.ask.cost + 200) return { t: 'ask', id: d.id };
+    if ((s.buzz || 0) < 58 && s.day >= 2) { for (const id of ['theme', 'promo']) if (Sim.promoStatus(s, id).ok && cash >= Sim.PROMOS[id].cost + res) return { t: 'promo', id }; }
+    if ((s.lastTheft || 0) >= 2 && !(s.policy && s.policy.deposit)) return { t: 'policy', key: 'deposit', on: true };
+    if ((s.lastTheft || 0) >= 2 && count(s, 'locker') < 1 && cash > res + 400) { const b = build(s, 'locker', res); if (b) return b; }
+    if ((s.lastTheft || 0) >= 2 && count(s, 'camera') < 2 && cash > res + 300) { const b = build(s, 'camera', res); if (b) return b; }
+    for (const o of s.objects) if (!o.closed && DEFS[o.type].kind === 'attraction' && (o.age || 0) >= 10 && Sim.maxCond(o) < 85 && cash >= Sim.renewCost(o) + res + 300) return { t: 'renew', id: o.id };
+    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'repair', id: o.id };
     for (const t of ['snack', 'pizza', 'soda']) if (count(s, t) && !MENU_IDS.some(id => s.menu[id] && MENU[id].at === t)) { const id = MENU_IDS.find(m => MENU[m].at === t); return { t: 'menu', id }; }
     const guests = s.guests.length;
     if (!count(s, 'restroom') && atts >= 1) { const b = build(s, 'restroom', 50); if (b) return b; }
@@ -166,10 +175,12 @@
     const cheapDeal = s.ads && s.ads.active.some(d => d.main && d.main.id === 'cheap');
     if (!cheapDeal) for (const o of s.objects) {
       const d = DEFS[o.type]; if (!(d.price > 0) || d.kind === 'restroom') continue;
-      const want = Math.round(d.price * (o.queue.length >= 2 ? 1.6 : 1.4));
+      const want = Math.round(d.price * (o.queue.length >= 2 ? 1.25 : 1.1)); // prices matter now (Dec 7 2026): past about 1.3x adults start to walk away
       if (o.price < want && (o.queue.length >= 2 || o.uses >= 3)) return { t: 'price', id: o.id, to: want };
     }
 
+    // more floor first once the place is running (Dec 7 2026: a decent player expands early; plots are paced for it)
+    { const p = PLOTS[s.plot + 1]; if (p && s.day >= 3 && lanes >= 2 && cash > p.cost + res) return { t: 'plot' }; }
     // 3. the map's and the next star's goals, one at a time
     const g = goalAction(s, T, res, saving); if (g) return g;
 
@@ -186,7 +197,7 @@
     if (cash < res) return null;
     const rest = count(s, 'restroom'), food = count(s, 'snack') + count(s, 'pizza') * 1.5 + count(s, 'soda') * 0.5;
     const needy = s.guests.filter(q => q.bladder < 25).length, hungry = s.guests.filter(q => q.hunger < 30).length;
-    if ((needy > 3 || rest < cap / 30) && rest < 6) { const b = build(s, 'restroom'); if (b) return b; }
+    if (((needy > 3 && rest < 1 + guests / 18) || rest < cap / 30) && rest < 6) { const b = build(s, 'restroom'); if (b) return b; }
     if (hungry > Math.max(4, guests * 0.25) && food < 1 + guests / 12 && food < 8) { const b = (Sim.isUnlocked(s, 'pizza') && count(s, 'pizza') < count(s, 'snack') ? build(s, 'pizza') : null) || build(s, 'snack') || (count(s, 'soda') < 2 ? build(s, 'soda') : null); if (b) return b; }
     if (staffN(s, 'handyman') < Math.min(4, Math.floor(atts / 6))) { const h = hire(s, 'handyman'); if (h) return h; }
     if (staffN(s, 'janitor') < Math.min(4, Math.ceil(guests / 28)) && s.litter.length > 10) { const h = hire(s, 'janitor'); if (h) return h; }
@@ -223,7 +234,7 @@
   function grow(s, T, res) {
     const cash = s.cash, p = PLOTS[s.plot + 1];
     const guests = s.guests.length, cap = Sim.GUEST_CAP[s.plot];
-    if (p && (guests > cap * 0.75 || !anySpot(s)) && cash > p.cost + res + 1000) return { t: 'plot' };
+    if (p && (guests > cap * 0.6 || !fits(s, 'lane') || !anySpot(s) || s.day >= 3) && cash > p.cost + res + 300) return { t: 'plot' }; // a decent player grows the floor as soon as he can (Dec 7 2026)
     const goal = goalBuildCost(s, T);
     if (pendingBig(s, T)) return null;
     const list = ATT.filter(t => Sim.isUnlocked(s, t) && count(s, t) < (PER_TYPE[t] || 2 + s.plot))
@@ -371,6 +382,12 @@
       case 'owner': return Sim.playOwnerMatch(s, a.eff);
       case 'book': return Sim.bookContract(s, a.offer, a.day, a.slot);
       case 'sign': return Sim.signAd(s, a.offer);
+      case 'restore': return Sim.restore(s, a.id);
+      case 'renew': return Sim.renew(s, a.id);
+      case 'promo': return Sim.runPromo(s, a.id);
+      case 'ask': return Sim.answerAsk(s, a.id);
+      case 'policy': return Sim.setPolicy(s, a.key, a.on !== false);
+      case 'checkin': return Sim.checkIn(s, a.id, { lane: a.lane, away: !!a.away });
     }
     return { ok: false, reason: 'unknown action ' + a.t };
   }

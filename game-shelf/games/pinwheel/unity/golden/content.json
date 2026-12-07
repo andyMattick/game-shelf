@@ -411,6 +411,59 @@
    "glyph": "PARTY",
    "blurb": "Birthday kids are herded in here for cake. Parties pay far more with one."
   },
+  "desk": {
+   "name": "Front Desk",
+   "cat": "amenities",
+   "w": 3,
+   "h": 1,
+   "cost": 600,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "desk",
+   "unlock": 0,
+   "color": "#264653",
+   "glyph": "DESK",
+   "blurb": "Every party checks in here first: shoes, a lane and payment. Check them in yourself, or hire a Desk Clerk. A second desk helps at rush hour."
+  },
+  "camera": {
+   "name": "Security Camera",
+   "cat": "amenities",
+   "w": 1,
+   "h": 1,
+   "cost": 260,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "camera",
+   "unlock": 0,
+   "color": "#343a40",
+   "glyph": "CAM",
+   "blurb": "Guests behave when they are watched: less theft of balls, pins and shoes (up to 3 count)."
+  },
+  "locker": {
+   "name": "Ball Lockers",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 340,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "locker",
+   "unlock": 0,
+   "color": "#577590",
+   "glyph": "LOCK",
+   "blurb": "Balls are locked away between games: far fewer go missing."
+  },
   "lanetable": {
    "name": "Lane Table",
    "cat": "amenities",
@@ -581,10 +634,16 @@
    "unlock": 1,
    "blurb": "Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day)."
   },
+  "clerk": {
+   "name": "Desk Clerk",
+   "wage": 32,
+   "unlock": 0,
+   "blurb": "Runs the Front Desk: checks parties in (about 6 s each, faster with skill), hands out shoes and picks a sensible lane. Unlocks on day 3 or after 30 check-ins."
+  },
   "security": {
    "name": "Security",
    "wage": 55,
-   "unlock": 2,
+   "unlock": 1,
    "blurb": "Stops food fights and vandals before they start."
   }
  },
@@ -2239,28 +2298,28 @@
    "y0": 12,
    "x1": 34,
    "y1": 29,
-   "cost": 5000
+   "cost": 1500
   },
   {
    "x0": 9,
    "y0": 10,
    "x1": 39,
    "y1": 29,
-   "cost": 10000
+   "cost": 4000
   },
   {
    "x0": 4,
    "y0": 6,
    "x1": 44,
    "y1": 29,
-   "cost": 18000
+   "cost": 7000
   },
   {
    "x0": 2,
    "y0": 2,
    "x1": 46,
    "y1": 29,
-   "cost": 30000
+   "cost": 11000
   }
  ],
  "MENU": {
@@ -2777,6 +2836,12 @@
   "owner",
   "book",
   "sign",
-  "sell"
+  "sell",
+  "restore",
+  "renew",
+  "promo",
+  "ask",
+  "policy",
+  "checkin"
  ]
 }

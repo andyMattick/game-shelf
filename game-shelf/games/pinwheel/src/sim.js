@@ -20,14 +20,41 @@
   const START_CASH = 3000; // was 2500: the tutorial's build (2 lanes, snack bar, restroom, ball return) left $160 (playtest, Dec 2026)
   const SAVE_VERSION = 4;
   const MAX_STARS = 5;
+  // ---- parties, the front desk and decline (Andy, Dec 7 2026). Defaults are FLAGGED for Andy to tune.
+  // Walk-ins arrive as parties: about 15% solo, 35% pairs, 25% threes, 25% fours (FLAG: PARTY_MIX).
+  const PARTY_MIX = [{ n: 1, w: 0.15 }, { n: 2, w: 0.35 }, { n: 3, w: 0.25 }, { n: 4, w: 0.25 }];
+  const PARTY_SPAWN_SCALE = 1.3;   // parties average ~2.6 people, so they come a little less often than single guests did
+  const DESK = { patience: 60, clerk: 6, auto: 2, booked: 0.4, clerkDay: 3, clerkCheckins: 30 }; // FLAG: desk patience 60 s, clerk 6 s/party, clerk unlocks on day 3 or after 30 check-ins
+  // Decline and chaos (Andy: "if you just let a bowling alley go, eventually it's going to fall into disrepair"). FLAG: all tunable.
+  const DECLINE = {
+    buzzStart: 70, buzzDay: 7,         // buzz lost per day with nothing new (more when nothing has happened for days)
+    novDay: 5,                         // appeal an attraction loses per day until it is refreshed
+    ageCap: 1.6, ageMaxLoss: 45,       // how old equipment wears faster (x up to 1+ageCap) and repairs only reach 100 - age*1.5 (to 55)
+    neglect: 240,                      // seconds (two days) broken or wrecked before an attraction shuts until restored
+    theft: 0.012,                      // base theft chance per guest-minute... scaled by watchers, mood and mess
+  };
+  // Prices matter (Dec 7 2026 playtest: "raising every price didn't change anything"). Each kind of guest has a fair-price
+  // sense (x the usual price); past it they skip things, leave sooner and say so in reviews; the whole price level also
+  // changes how many people come (FLAG: FAIR_PRICE, valueMult).
+  const FAIR_PRICE = { kid: 1.05, teen: 1.15, normal: 1.3, league: 1.5, vip: 3 };
+  // Coupon days (playtest Dec 7 2026). FLAG: COUPON.pct 25% off games and shoes; more guests (budget ones especially), less each.
+  const COUPON = { pct: 25, crowd: 1.6, ahead: 2, rivalCut: 0.7 };
+  // Cosmic bowling: the last part of every day the lights go down (FLAG: COSMIC.from of the day, +$1 a game night-crowd bonus).
+  const COSMIC = { from: 0.86, spawn: 1.35, bonus: 1 };
+  const PROMOS = {
+    theme:  { name: 'Theme Night', cost: 250, buzz: 18, cool: 2, blurb: 'Glow bowling, 80s night, cosmic pins: buzz +18 and every attraction feels new again.' },
+    promo:  { name: 'Flyer Promotion', cost: 120, buzz: 10, cool: 1, blurb: 'Coupons around town: buzz +10.' },
+  };
 
   // build-able land. x1/y1 exclusive.
   const PLOTS = [
     { x0: 18, y0: 14, x1: 30, y1: 29, cost: 0 },
-    { x0: 14, y0: 12, x1: 34, y1: 29, cost: 5000 },
-    { x0: 9,  y0: 10, x1: 39, y1: 29, cost: 10000 },
-    { x0: 4,  y0: 6,  x1: 44, y1: 29, cost: 18000 },
-    { x0: 2,  y0: 2,  x1: 46, y1: 29, cost: 30000 },
+    // FLAG (Dec 7 2026, Andy: "when do we get more of the floor?"): was 5,000 / 10,000 / 18,000 / 30,000; now 1,500 / 4,000 / 7,000 / 11,000. Paced so a decent
+    // player affords the first extra plot around day 3-5 and the whole ground floor around day 15-20.
+    { x0: 14, y0: 12, x1: 34, y1: 29, cost: 1500 },
+    { x0: 9,  y0: 10, x1: 39, y1: 29, cost: 4000 },
+    { x0: 4,  y0: 6,  x1: 44, y1: 29, cost: 7000 },
+    { x0: 2,  y0: 2,  x1: 46, y1: 29, cost: 11000 },
   ];
 
   // Object definitions (data-driven; becomes ScriptableObjects in Unity).
@@ -62,6 +89,9 @@
     ballrack:   { name: 'Ball Rack',       cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'rack', unlock: 0, color: '#6d597a', glyph: 'BALLS', blurb: 'Holds 12 balls. Buy different weights in the Data screen (D).' },
     party:      { name: 'Party Room',      cat: 'amenities',   w: 4, h: 3, cost: 2400, price: 0,  cap: 14, dur: 26, fun: 25, wear: 0, kind: 'party', perk: 'party', unlock: 3, color: '#ff70a6', glyph: 'PARTY', blurb: 'Birthday kids are herded in here for cake. Parties pay far more with one.' },
     // ---- decor
+    desk:       { name: 'Front Desk',      cat: 'amenities',   w: 3, h: 1, cost: 600,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'desk', unlock: 0, color: '#264653', glyph: 'DESK', blurb: 'Every party checks in here first: shoes, a lane and payment. Check them in yourself, or hire a Desk Clerk. A second desk helps at rush hour.' },
+    camera:     { name: 'Security Camera', cat: 'amenities',   w: 1, h: 1, cost: 260,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'camera', unlock: 0, color: '#343a40', glyph: 'CAM', blurb: 'Guests behave when they are watched: less theft of balls, pins and shoes (up to 3 count).' },
+    locker:     { name: 'Ball Lockers',    cat: 'amenities',   w: 2, h: 1, cost: 340,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'locker', unlock: 0, color: '#577590', glyph: 'LOCK', blurb: 'Balls are locked away between games: far fewer go missing.' },
     lanetable:  { name: 'Lane Table',      cat: 'amenities',   w: 2, h: 1, cost: 220,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'table', unlock: 0, color: '#8d5a3b', glyph: 'TBL', blurb: 'Seats for bowlers waiting their turn: put it just below a lane, by its door. Comfier games, and with a Server they order food and drinks here.' },
     bench:      { name: 'Bench',           cat: 'decor',       w: 1, h: 1, cost: 40,   price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'comfort', unlock: 0, blurb: 'Comfort for tired guests.' },
     bin:        { name: 'Trash Bin',       cat: 'decor',       w: 1, h: 1, cost: 25,   price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'bin', unlock: 0, blurb: 'Cuts littering nearby.' },
@@ -79,7 +109,8 @@
     ballrunner: { name: 'Ball Runner', wage: 30, unlock: 0, blurb: 'Fetches balls by hand for 3-5 lanes (skill). Cheaper than nothing, dearer than a Ball Return.' },
     lawyer:   { name: 'Lawyer', wage: 65, unlock: 2, blurb: 'Reads sponsor fine print BEFORE you sign (shows how each deal can be voided) and flags the nasty ones.' },
     booker:   { name: 'Booking Assistant', wage: 40, unlock: 1, blurb: 'Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day).' },
-    security: { name: 'Security', wage: 55, unlock: 2, blurb: 'Stops food fights and vandals before they start.' },
+    clerk:    { name: 'Desk Clerk', wage: 32, unlock: 0, blurb: 'Runs the Front Desk: checks parties in (about 6 s each, faster with skill), hands out shoes and picks a sensible lane. Unlocks on day 3 or after 30 check-ins.' },
+    security: { name: 'Security', wage: 55, unlock: 1, blurb: 'Stops food fights and vandals before they start.' },
   };
   const GOALS = [
     { star: 1, title: 'Opening Weekend', reqs: [
@@ -234,6 +265,8 @@
     gutter: ['Bowled like a person being chased.', 'The gutters and I are very close now.'],
     hungry: ['Left starving. Wrote this on an empty stomach.', 'My stomach growled louder than the strikes.'],
     bladder: ['Restroom emergency. We do not speak of it.', 'Ran for the restroom. Olympic time.'],
+    pricey: ['Too expensive. Eight dollars for a pretzel is a crime.', 'Way overpriced. My wallet needs a lie-down.', 'Fun place, robbery prices.'],
+    bargain: ['Great value! We bowled all night for pocket change.', 'Cheap and cheerful. We will be back.'],
     shop: ['Bought a souvenir. It is a tiny bowling ball. We are best friends.'],
     partied: ['The cake was incredible. The kids were unhinged. Perfect.'],
   };
@@ -455,8 +488,9 @@
       s.objects.forEach(o => { o.paid = Math.round((o.paid || 0) * 0.5); });
       s.events = []; refreshOffers(s);
       if (STORY[scenarioId]) emit(s, { type: 'beat', stage: 'intro', id: scenarioId, name: sc.name, lines: STORY[scenarioId].intro });
+      ensureDesk(s);
     }
-    return s;
+    return s; // free play: the Front Desk goes in when the clock first runs (step), after any start layout is placed
   }
   function scenarioProgress(s) {
     const sc = s.scenario && SCENARIOS[s.scenario]; if (!sc) return HOOKS.progress ? HOOKS.progress(s) : null;
@@ -509,6 +543,8 @@
       cands: null, hist: [], hourly: { cur: [], last: [] }, heat: new Array(W * H).fill(0), hotT: 0, sampT: 0,
       auto: { shoes: { on: false, min: 2 }, balls: { on: false, min: 1 }, price: { on: false }, repair: { on: false, below: 40 }, prizes: { on: false, min: 5 } }, autolog: [], autoT: 10, rivalT: 0, rogueT: 0, regs: {}, reviews: [], prizes: {}, prizeStarter: false, discoT: 0, tourney: null, trophies: [], owner: { lastDay: -99, wins: 0, losses: 0, best: 0 }, boostT: 0, boostMult: 1,
       lastReport: null, events: [],
+      buzz: DECLINE.buzzStart, lastNew: 1, desk: { q: [], nextId: 1, done: 0, lost: 0 }, stolen: { balls: 0, shoes: 0, pins: 0, today: 0 }, policy: { deposit: false }, decos: [], decoId: 1, promoDay: {},
+      humanDesk: false, rgoal: null, rgoalsDone: 0,
     };
   }
 
@@ -526,8 +562,15 @@
   function inPlot(s, x, y) { const p = PLOTS[s.plot]; return x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1; }
   function isEntranceTile(x, y) { return y >= H - 2 && x >= ENTRANCE.x - 2 && x < ENTRANCE.x + ENTRANCE.w + 2; }
 
+  // walkable floor: the owned plot plus the lobby strip from the plot to the door (Dec 7 2026: guests walked over unbought land)
+  function walkable(s, x, y) {
+    const p = PLOTS[s.plot] || PLOTS[0];
+    if (x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1) return true;
+    return y >= p.y1 && y < H && x >= ENTRANCE.x - 2 && x < ENTRANCE.x + ENTRANCE.w + 2;
+  }
   function blockedGrid(s, extra) {
     const g = new Uint8Array(W * H);
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (!walkable(s, xx, yy)) g[yy * W + xx] = 1;
     for (const o of s.objects) for (let yy = o.y; yy < o.y + o.h; yy++) for (let xx = o.x; xx < o.x + o.w; xx++) g[yy * W + xx] = 1;
     if (extra) for (let yy = extra.y; yy < extra.y + extra.h; yy++) for (let xx = extra.x; xx < extra.x + extra.w; xx++) g[yy * W + xx] = 1;
     return g;
@@ -577,6 +620,18 @@
   const ballCapacity = (s) => HOUSE_BALLS + count(s, 'ballrack') * BALLS_PER_RACK;
   const shoeCapacity = (s) => count(s, 'shoes') * SHOES_PER_COUNTER;
   const sumVals = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  // ballReport(s, w): the ONE set of ball numbers the Data screen and Coach Spare both show (playtest Dec 7 2026: the advice
+  // kept asking for 6 lb balls because it read lifetime misses, while the Data screen showed 12 owned).
+  //   owned: in the racks (stolen ones are gone from it), out: in use on a lane now, stolen: taken so far,
+  //   wanted: asked for, today plus yesterday, missed: guests who got no ball or one more than 2 lb off, today plus yesterday,
+  //   buy: how many to buy now (0 = enough).
+  function ballReport(s, w) {
+    const r = ((s.data || {}).balls || {})[w] || {}, owned = s.inv.balls[w] || 0, out = gearOut(s, 'ballOut', w);
+    const missed = (r.missDay || 0) + (r.missPrev || 0), wanted = (r.wantDay || 0) + (r.wantPrev || 0), stolen = ((s.stolen && s.stolen.w) || {})[w] || 0;
+    const room = Math.max(0, ballCapacity(s) - ballsOwned(s));
+    const buy = missed >= 2 && wanted >= 3 && missed / wanted > 0.2 ? Math.min(room || 0, Math.max(1, Math.min(3, Math.ceil(missed / 3)))) : 0;
+    return { w, owned, out, free: Math.max(0, owned - out), stolen, wanted, missed, buy, full: missed >= 2 && room <= 0 };
+  }
   function ballsOwned(s) { return sumVals(s.inv.balls); }
   function shoesOwned(s) { return sumVals(s.inv.shoes); }
   function lanesCovered(s) { // fraction of lanes whose balls come back on their own (returns + runners)
@@ -616,21 +671,21 @@
   // Called when a guest starts a lane game: take a ball and (if there is a counter) rent shoes.
   function gearUp(s, g) {
     g.ballOut = 0; g.shoeOut = '';
-    const want = g.ballW, bd = dd(s, 'balls', want); bd.want++;
+    const want = g.ballW, bd = dd(s, 'balls', want); bd.want++; bd.wantDay = (bd.wantDay || 0) + 1;
     let best = 0;
     for (const w of BALL_WEIGHTS) {
       const avail = (s.inv.balls[w] || 0) - gearOut(s, 'ballOut', w);
       if (avail > 0 && (!best || Math.abs(w - want) < Math.abs(best - want))) best = w;
     }
-    if (!best) { bd.miss++; g.mood -= 5; flag(g, 'noball'); think(g, 'No ball free!', 3); }
+    if (!best) { bd.miss++; bd.missDay = (bd.missDay || 0) + 1; g.mood -= 5; flag(g, 'noball'); think(g, 'No ball free!', 3); }
     else {
       g.ballOut = best;
-      if (Math.abs(best - want) > 2) { bd.miss++; g.mood -= 3; think(g, best > want ? 'Ball is too heavy!' : 'Ball is too light!', 3); }
+      if (Math.abs(best - want) > 2) { bd.miss++; bd.missDay = (bd.missDay || 0) + 1; g.mood -= 3; think(g, best > want ? 'Ball is too heavy!' : 'Ball is too light!', 3); }
       else if (best === want) g.mood += 1.5;
     }
     if (count(s, 'shoes') > 0) {
       const sd = dd(s, 'shoes', g.shoeB); sd.want++;
-      if (cleanShoes(s, g.shoeB) > 0) { g.shoeOut = g.shoeB; s.cash += SHOE_FEE; s.totalEarned += SHOE_FEE; s.stats.dayProfit += SHOE_FEE; sd.rev += SHOE_FEE; }
+      if (cleanShoes(s, g.shoeB) > 0) { const fee = SHOE_FEE * couponMult(s); g.shoeOut = g.shoeB; s.cash += fee; s.totalEarned += fee; s.stats.dayProfit += fee; sd.rev += fee; }
       else { sd.miss++; g.mood -= 4; think(g, 'No shoes in my size!', 3); }
     }
   }
@@ -685,7 +740,10 @@
     s.cash -= cost;
     const o = { id: s.nextId++, type, x, y, w: d.w, h: d.h, price: d.price, cond: 100, broken: false, paid: cost,
       users: [], queue: [], uses: 0, earned: 0, anim: null, lastScore: null, repairing: false };
+    const newKind = d.kind === 'attraction' && !count(s, type);
+    o.age = 0; if (d.kind === 'attraction') o.nov = 100;
     s.objects.push(o); s._grid = null;
+    if (d.kind === 'attraction') bumpBuzz(s, newKind ? 10 : 3, newKind ? 'A new ' + d.name : '');
     emit(s, { type: 'sfx', name: 'build' }); emit(s, { type: 'cash', x: x + d.w / 2, y: y + d.h / 2, amount: -cost });
     if (type === 'prizecounter') starterPrizes(s);
     if (attractionTypes(s).size >= 3) unlock(s, 'VARIETY');
@@ -733,7 +791,7 @@
     const next = PLOTS[s.plot + 1];
     if (!next) return { ok: false, reason: 'Fully expanded.' };
     if (s.cash < next.cost) return { ok: false, reason: 'Need $' + next.cost + '.' };
-    s.cash -= next.cost; s.plot++; unlock(s, 'EXPANDER');
+    s.cash -= next.cost; s.plot++; s._grid = null; unlock(s, 'EXPANDER'); bumpBuzz(s, 12, 'More floor to explore');
     pa(s, 'Construction complete! The building has grown. So has the mortgage.');
     return { ok: true };
   }
@@ -744,8 +802,9 @@
   }
   function repairManual(s, id) {
     const o = s.objects.find(q => q.id === id); if (!o || DEFS[o.type].kind === 'decor') return { ok: false };
+    if (o.closed) return { ok: false, reason: 'It was left too long and is closed: restore it ($' + restoreCost(o) + ').' };
     if (s.cash < 75) return { ok: false, reason: 'Need $75.' };
-    s.cash -= 75; o.cond = 100; o.broken = false; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -75 }); return { ok: true };
+    s.cash -= 75; o.cond = maxCond(o); o.broken = false; o.pins = 0; o.neglect = 0; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -75 }); return { ok: true };
   }
   const TRAITS = { speedy: 'Speedy', sloppy: 'Sloppy', frugal: 'Frugal', steady: 'Steady', charming: 'Charming' };
   const TRAIT_BLURB = { speedy: 'Works 25% faster', sloppy: 'Works 20% slower, repairs only to 85%', frugal: 'Asks 15% less pay', steady: 'Morale rarely drops', charming: 'Cheers up guests nearby' };
@@ -766,6 +825,7 @@
   function hire(s, type, idx) {
     const d = STAFF_DEFS[type]; if (!d) return { ok: false };
     if (s.stars < d.unlock) return { ok: false, reason: 'Locked. Earn more stars.' };
+    if (type === 'clerk' && !clerkUnlocked(s)) return { ok: false, reason: 'Desk Clerks are hiring from day ' + DESK.clerkDay + ' (or after ' + DESK.clerkCheckins + ' check-ins).' };
     if (s.staff.filter(q => q.type === type).length >= 4) return { ok: false, reason: 'Max 4 of each.' };
     refreshCandidates(s);
     const list = s.cands[type], c = list[idx === undefined ? 0 : idx]; if (!c) return { ok: false, reason: 'Candidate gone.' };
@@ -835,9 +895,26 @@
       trait: rand(s) < 0.55 ? pick(s, Object.keys(GTRAITS)) : null, fl: {}, fast: false, tickets: 0, best: 0, pzSeen: 0, prizedExit: false,
       shoeB: pickShoe(s, kind), ballW: pickBall(s, kind, skill), favSnack: pick(s, kind === 'kid' ? ['candy', 'icecream', 'nachos', 'pretzel', 'soda', 'slice'] : MENU_IDS), ballOut: 0, shoeOut: '',
     };
+    if (couponToday(s) && kind !== 'vip' && kind !== 'league') { g.wallet = Math.round(g.wallet * 0.75); if (!g.trait && rand(s) < 0.5) g.trait = 'cheapskate'; g.coupon = true; } // coupon crowds: budget guests
+    g.checkin = deskOn(s) ? 1 : 0; // every walk-in party checks in at the Front Desk first (fix 5)
     s.guests.push(g);
     if (HOOKS.guest) HOOKS.guest(s, g);
     return g;
+  }
+  const deskOn = (s) => s.objects.some(o => o.type === 'desk') && s.objects.some(o => o.type === 'lane');
+  // A walk-in party: 1 to 4 people who arrive, check in, bowl and leave together (PARTY_MIX). Shared shirt colour.
+  function partySize(s) { let r = rand(s); for (const m of PARTY_MIX) { if (r < m.w) return m.n; r -= m.w; } return 2; }
+  function spawnParty(s) {
+    const n = room(s, partySize(s)); if (n <= 0) return 0;
+    if (n === 1) { const r = rand(s); spawnGuest(s, r < kidRate(s) ? 'kid' : r < kidRate(s) + 0.12 + ((s.mods && s.mods.teen) || 0) ? 'teen' : 'normal'); return 1; }
+    const grp = s.groupId++, r = rand(s), teen = 0.25 + ((s.mods && s.mods.teen) || 0) * 2, kid = kidRate(s);
+    let type, kinds;
+    if (n === 2) { type = r < teen ? 'friends' : r < teen + kid ? 'family' : 'couple'; kinds = type === 'friends' ? ['teen', 'teen'] : type === 'family' ? ['normal', 'kid'] : ['normal', 'normal']; }
+    else { type = r < 0.45 + kid * 0.5 ? 'family' : r < 0.75 + kid * 0.25 ? 'friends' : 'pals'; kinds = []; for (let i = 0; i < n; i++) kinds.push(type === 'family' ? (i < 2 ? 'normal' : 'kid') : type === 'friends' ? 'teen' : 'normal'); }
+    const hue = Math.floor(rand(s) * 12) * 30;
+    kinds.forEach((k, i) => { const g = spawnGuest(s, k, i * 0.45, grp); g.groupKind = type === 'pals' ? 'friends' : type; g.hue = hue; g.pSize = n; });
+    if (n >= 3) s.stats.groups++;
+    return n;
   }
   function think(g, text, t) { g.thought = text; g.thoughtT = t || 3; }
 
@@ -865,6 +942,7 @@
       else if (d.perk === 'scoreboard' && dd < 8) comfort += 7;
     }
     e += Math.min(26, comfort);
+    for (const o of s.objects) if (o.broken && Math.abs(o.x + o.w / 2 - g.x) + Math.abs(o.y + o.h - g.y) < 5) e -= o.closed ? 10 : 6; // broken and closed things make the place feel run-down (fix 6)
     let near = 0;
     for (const st of s.staff) if (st.type === 'mascot' && Math.abs(st.x - g.x) + Math.abs(st.y - g.y) < 4 + 0.6 * (st.skill || 1)) near = Math.max(near, (10 + 3 * (st.skill || 1)) * (st.trait === 'charming' ? 1.3 : 1));
     e += near;
@@ -879,6 +957,7 @@
 
   function choose(s, g) {
     if (g.exiting) { sendOut(s, g); return; }
+    if (g.checkin === 1) { if (goDesk(s, g)) return; g.checkin = 0; } // fix 5: the party checks in at the Front Desk first
     if (g.partyRoom && !g.partied) {
       const room = s.objects.find(q => q.id === g.partyRoom && !q.broken);
       if (!room) g.partyRoom = 0;
@@ -887,7 +966,7 @@
     const atts = [], food = [], rest = [];
     for (const o of s.objects) {
       const d = DEFS[o.type];
-      if (d.kind === 'decor' || d.kind === 'shop' || d.kind === 'party' || d.kind === 'prize' || o.broken) continue;
+      if (d.kind === 'decor' || d.kind === 'shop' || d.kind === 'party' || d.kind === 'prize' || d.kind === 'desk' || o.broken) continue;
       if (d.kind !== 'snack' && d.kind !== 'restroom' && ((o.resv && o.resv !== g.contract) || (g.contract && o.resv !== g.contract))) continue; // blocked off for a contract
       if (d.kind === 'snack') food.push(o); else if (d.kind === 'restroom') rest.push(o); else atts.push(o);
     }
@@ -912,13 +991,18 @@
       for (const o of atts) {
         if (o.price > g.wallet) continue;
         if (o.type === 'lane' && s.tourney && s.tourney.state === 'running' && g.tourney !== s.tourney.id) continue; // lanes reserved
+        if (o.type === 'lane' && g.checkin === 2 && !g.tourney && o.id !== g.laneAssigned && !(g.visits.lane && !o.anim && !o.users.length && !o.queue.length && !claimedByOthers(s, o, g))) continue; // checked in: the party bowls on the lane the desk gave it (after a game, any free lane for the next one)
         if (o.type === 'lane' && ((g.noLane || 0) > s.time || shoesBlocked(s, g))) { if (!(g.noLane > s.time)) { const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 3; g.noLane = s.time + 25; flag(g, 'noshoes'); think(g, 'No clean shoes!', 3); } continue; }
         const pf = prefFor(g.kind, o.type); if (pf <= -900) continue;
         const d = DEFS[o.type]; const a = accessOf(o);
-        let sc = d.fun * (0.5 + o.cond / 200) - (Math.abs(a.x - g.x) + Math.abs(a.y - g.y)) * 0.6 - o.queue.length * (g.trait === 'shy' ? 14 : 7)
+        const pr = priceRatio(o), fair = fairOf(g);
+        if (pr > fair * 1.6 && g.kind !== 'vip') { if (!g.fl.pricey) { flag(g, 'pricey'); g.mood -= 4; think(g, 'Too expensive!', 3); s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; } continue; } // way over what they think is fair: not even considered
+        let sc = (pr > fair ? -(pr - fair) * 45 : 0) + d.fun * (0.5 + o.cond / 200) - (Math.abs(a.x - g.x) + Math.abs(a.y - g.y)) * 0.6 - o.queue.length * (g.trait === 'shy' ? 14 : 7)
           - (g.kind === 'vip' ? 0 : o.price * (g.trait === 'cheapskate' ? 1.8 : 0.9)) - (g.visits[o.type] || 0) * 14 + rr(s, 0, 14) + pf + (g.contract ? -(mt[o.id] || 0) * 9 : (mateT && mateT.has(o.id) ? 18 : 0));
         if (o.type === 'lane' && g.kind !== 'kid') sc += 6;
-        if (o.type === 'lane' && !o.anim && !o.resv && !g.contract && g.trait !== 'shy') { const h = gathering(s, o, g); if (h > 0 && h < DEFS.lane.cap) sc += 22 + o.queue.length * 7; } // bowl together: a free lane with someone already heading there beats an empty one
+        if (o.type === 'lane' && g.laneAssigned === o.id) sc += 25; // our lane
+        else if (o.type === 'lane' && !g.tourney && claimedByOthers(s, o, g)) sc -= 30; // strangers do not join another party's game (Dec 7 2026)
+        sc += ((o.nov === undefined ? 100 : o.nov) - 60) * 0.12; // novelty: a tired old attraction is less tempting (fix 6)
         if (d.group && g.group) sc += 10; // the Escape Room is best with your own group
         if (sc > bs) { bs = sc; best = o; }
       }
@@ -933,6 +1017,7 @@
       return;
     }
     g.idle = 0;
+    if (target.type === 'lane' && g.checkin === 2 && g.laneAssigned !== target.id && !g.tourney) g.laneAssigned = target.id; // the party moves to a free lane for its next game
     g.target = target.id;
     const a = accessOf(target);
     if (startPath(s, g, a.x, a.y)) g.state = 'walk';
@@ -945,7 +1030,8 @@
       const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 4; g.noLane = s.time + 25; g.state = 'choose'; g.target = null; g.path = [];
       flag(g, 'noshoes'); think(g, dirtyOf(s, g.shoeB) > 0 ? 'No clean shoes!' : 'No shoes in my size!', 3); return false;
     }
-    const pr = g.contract ? 0 : o.price; // contract guests are prepaid
+    const pr = (g.contract || (o.type === 'lane' && g.prepaid === o.id)) ? 0 : Math.round(o.price * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
+    if (o.type === 'lane') g.prepaid = 0;
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
     g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr;
     s.stats.dayProfit += pr;
@@ -955,7 +1041,8 @@
     if (o.type !== 'lane') emit(s, { type: 'sfx', name: 'use:' + o.type, x: o.x + o.w / 2, y: o.y + o.h / 2 });
     o.users.push(g.id);
     g.state = 'using'; g.timer = d.dur * rr(s, 0.85, 1.15); g.useTotal = g.timer;
-    if (o.price > d.price * 1.8 && d.kind === 'attraction' && g.kind !== 'vip') { g.mood -= 3; think(g, 'Pricey...', 2); }
+    if (d.kind === 'attraction' && g.kind !== 'vip' && priceRatio(o) > fairOf(g)) { g.mood -= 3 + 6 * (priceRatio(o) - fairOf(g)); flag(g, 'pricey'); g.stay -= 15; think(g, 'Pricey...', 2); } // paid more than felt fair: grumpier, leaves sooner
+    else if (d.kind === 'attraction' && priceRatio(o) < 0.85) { g.mood += 2; flag(g, 'bargain'); }
     if (o.type === 'lane') startLaneGame(s, o, g);
     unlock(s, 'OPEN_FOR_BUSINESS');
   }
@@ -963,7 +1050,8 @@
   // who starts it brings along up to three more from the lane's queue; they take turns frame by frame, and the game lasts
   // longer the more there are (about 1.6x for two, 2.8x for four). Everyone pays and everyone gets their own score.
   function laneGameFor(s, o, g) {
-    let rolls = Bowling.simulateGame(g.skill, { oil: o.cond / 100, condition: o.cond / 100 }, () => rand(s));
+    const dl = decoOnLane(s, o.id), bump = dl && DECO_KINDS[dl.kind] && DECO_KINDS[dl.kind].bumpers && g.kind === 'kid';
+    let rolls = Bowling.simulateGame(Math.min(1, g.skill + (bump ? 0.3 : 0)), { oil: o.cond / 100, condition: o.cond / 100 }, () => rand(s));
     if (o.wizardT > 0) { rolls = new Array(12).fill(10); g.mood += 8; think(g, 'I AM A WIZARD!', 3); }
     if (o.ghostT > 0) { g.mood -= 3; g.fun = clamp(g.fun + 8, 0, 100); think(g, 'Boo! ...fun?', 3); }
     const total = Bowling.scoreGame(rolls).total; g.bowlScore = total;
@@ -978,10 +1066,13 @@
   function startLaneGame(s, o, g) {
     const players = [laneGameFor(s, o, g)];
     // friends waiting in this lane's queue join the same game (they pay and gear up as usual)
-    while (players.length < DEFS.lane.cap && o.queue.length) {
-      const q = s.guests.find(x => x.id === o.queue[0]); o.queue.shift();
-      if (!q || q.state !== 'queue' || q.target !== o.id) continue;
-      if ((o.resv || g.contract) && q.contract !== g.contract) { q.state = 'choose'; q.target = null; continue; } // a booked group bowls only with its own
+    // only the bowler's own party joins (Andy, Dec 7 2026: "a group of 4 goes to a lane and bowls", strangers no longer merge)
+    for (const qid of o.queue.slice()) {
+      if (players.length >= DEFS.lane.cap) break;
+      const q = s.guests.find(x => x.id === qid);
+      if (!q) { o.queue = o.queue.filter(x => x !== qid); continue; }
+      if (q.state !== 'queue' || q.target !== o.id || !sameParty(q, g)) continue;
+      o.queue = o.queue.filter(x => x !== qid);
       if (!joinLaneGame(s, q, o)) { q.state = 'choose'; q.target = null; q.path = []; q.noLane = s.time + 25; flag(q, 'noshoes'); think(q, 'No shoes in my size!', 3); continue; }
       players.push(laneGameFor(s, o, q));
     }
@@ -1029,7 +1120,7 @@
   // one more bowler joins a lane game as it starts: pays, gets shoes and a ball (no game of their own until startLaneGame)
   function joinLaneGame(s, g, o) {
     if (shoesBlocked(s, g)) return false;
-    const pr = g.contract ? 0 : o.price;
+    const pr = (g.contract || g.prepaid === o.id) ? 0 : Math.round(o.price * couponMult(s) * 100) / 100 + (isCosmic(s) ? COSMIC.bonus : 0); g.prepaid = 0;
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
     g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr; s.stats.dayProfit += pr;
     g.ballOut = 0; g.shoeOut = ''; gearUp(s, g);
@@ -1038,14 +1129,19 @@
     return true;
   }
   // can a guest start using this object now? (a lane game in progress is closed to newcomers until it ends)
-  // gathering: how many other guests are walking to, or waiting at, this lane (so a group can form before the game starts)
-  const gathering = (s, o, g) => { let n = 0; for (const q of s.guests) if (q !== g && q.target === o.id && (q.state === 'walk' || q.state === 'queue')) n++; return n; };
+  // parties: who bowls with whom. Same party (group or booking) and the same lane from the desk.
+  const sameParty = (q, g) => q !== g && ((g.group && q.group === g.group) || (g.contract && q.contract === g.contract)) && (q.laneAssigned || 0) === (g.laneAssigned || 0);
+  const matesComing = (s, o, g) => s.guests.some(q => q.target === o.id && q.state === 'walk' && sameParty(q, g));
+  const claimedByOthers = (s, o, g) => s.guests.some(q => q !== g && q.target === o.id && (q.state === 'walk' || q.state === 'queue') && !sameParty(q, g) && !(g.group && q.group === g.group)) || s.guests.some(q => q.laneAssigned === o.id && q.checkin === 2 && q.state !== 'using' && q.state !== 'leaving' && !q.exiting && !q.gone && q.group !== g.group && !(q.visits && q.visits.lane));
   const canStart = (o) => o.type === 'lane' ? !o.anim && o.users.length === 0 : o.users.length < DEFS[o.type].cap;
 
   function endUse(s, g, o) {
     const d = DEFS[o.type];
     o.users = o.users.filter(id => id !== g.id);
-    if (g.shoeOut) { s.inv.dirty = s.inv.dirty || {}; s.inv.dirty[g.shoeOut] = (s.inv.dirty[g.shoeOut] || 0) + 1; g.shoeOut = ''; }
+    if (g.shoeOut) { // rental shoes come back dirty, or (no deposit, nobody watching) do not come back at all (fix 6)
+      if (rand(s) < 0.03 * mischief(s) * (s.policy && s.policy.deposit ? 0.15 : 1)) { s.inv.shoes[g.shoeOut] = Math.max(0, (s.inv.shoes[g.shoeOut] || 0) - 1); steal(s, 'shoes', o); }
+      else { s.inv.dirty = s.inv.dirty || {}; s.inv.dirty[g.shoeOut] = (s.inv.dirty[g.shoeOut] || 0) + 1; }
+      g.shoeOut = ''; }
     g.ballOut = 0;
     o.uses++; g.visits[o.type] = (g.visits[o.type] || 0) + 1;
     if (d.kind === 'snack') {
@@ -1079,6 +1175,12 @@
         if (g.reg === 'hank') { s.cash += 10; s.totalEarned += 10; s.stats.dayProfit += 10; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: 10 }); think(g, 'House cut!', 3); }
         if (g.reg === 'moe' && sc < 170) { g.mood -= 8; s.rating = clamp(s.rating - 0.4, 0, 100); think(g, 'RIGGED!', 3); pa(s, 'Moe has discovered that the lane is, in his words, "tilted by exactly 4 degrees toward betrayal".'); }
         o.lastScore = { name: g.name, total: sc, rolls: o.anim ? o.anim.rolls : [] };
+        if (g.kind === 'league') { // score pressure: league bowlers notice the lane and the ball (fix 3)
+          if (o.cond < 70) { g.mood -= (70 - o.cond) / 6; think(g, 'This lane needs oil!', 3); }
+          if (g.ballOut && Math.abs(g.ballOut - g.ballW) > 0) { g.mood -= 3; think(g, 'Not my ball weight. Unacceptable.', 3); }
+          if (o.pins) { g.mood -= 4; think(g, 'Pins are missing from the deck!', 3); }
+        }
+        { const dc = decoOnLane(s, o.id); if (dc && dc.teams && g.team !== undefined) dc.teams[g.team] += sc; }
         if (g.tourney && s.tourney && s.tourney.id === g.tourney && s.tourney.state === 'running') {
           const T = s.tourney; (T.scores[g.id] = T.scores[g.id] || []).push(sc); T.names[g.id] = g.name;
           if (T.scores[g.id].length >= T.games) { g.exiting = true; think(g, 'Final score: ' + T.scores[g.id].reduce((a, b) => a + b, 0), 4); }
@@ -1102,8 +1204,8 @@
       g.fun = clamp(g.fun + gain, 0, 100);
       g.mood += 4;
     }
-    if (d.wear) {
-      o.cond = clamp(o.cond - d.wear * rr(s, 0.7, 1.4), 0, 100);
+    if (d.wear) { // old equipment wears faster (fix 6: a full crew cannot hold everything forever)
+      o.cond = clamp(o.cond - d.wear * rr(s, 0.7, 1.4) * (1 + Math.min(DECLINE.ageCap, (o.age || 0) / 12)), 0, 100);
       let p = 0.004;
       if (o.cond < 40) p += (40 - o.cond) / 40 * 0.30;
       if (rand(s) < p) breakDown(s, o);
@@ -1115,6 +1217,7 @@
   function breakDown(s, o, quip) {
     if (o.broken) return;
     o.broken = true; s.stats.breakdowns++;
+    trouble(s, 'break', 'The ' + DEFS[o.type].name + ' broke down!', o.x + o.w / 2, o.y + o.h / 2);
     emit(s, { type: 'sfx', name: 'break', x: o.x + o.w / 2, y: o.y + o.h / 2 });
     for (const gid of o.users.concat(o.queue)) {
       const g = s.guests.find(q => q.id === gid);
@@ -1125,7 +1228,7 @@
   }
 
   function leaveStore(s, g) {
-    let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0);
+    let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0) - (g.fl && g.fl.pricey ? 12 : 0);
     sat = clamp(sat, 0, 100);
     if (g.kind === 'vip') {
       if (sat >= 70) { s.cash += 120; s.totalEarned += 120; s.rating = clamp(s.rating + 2, 0, 100); unlock(s, 'VIP_TREATMENT'); chaos(s, 'The VIP left a $120 tip and a glowing review!'); }
@@ -1141,6 +1244,35 @@
     g.gone = true;
   }
 
+  const priceRatio = (o) => { const d = DEFS[o.type]; return d.price > 0 ? o.price / d.price : 1; };
+  // coupon days and cosmic bowling
+  const couponToday = (s) => (s.coupons || []).find(c => c.day === s.day) || null;
+  const couponMult = (s) => { const c = couponToday(s); return c ? 1 - c.pct / 100 : 1; };
+  const isCosmic = (s) => s.dayTime >= DAY_LENGTH * COSMIC.from;
+  function scheduleCoupon(s, day, pct) {
+    pct = clamp(Math.round(pct === undefined ? COUPON.pct : pct), 5, 75); day = Math.floor(day);
+    if (!(day > s.day)) return { ok: false, reason: 'Pick tomorrow or later, so word gets around.' };
+    if (day > s.day + 14) return { ok: false, reason: 'Too far ahead.' };
+    s.coupons = (s.coupons || []).filter(c => c.day !== day); s.coupons.push({ day, pct }); s.coupons.sort((a, b) => a.day - b.day);
+    emit(s, { type: 'toast', text: '\u{1F39F} Coupon day booked: day ' + day + ', ' + pct + '% off games and shoes.' }); return { ok: true };
+  }
+  function cancelCoupon(s, day) { const n = (s.coupons || []).length; s.coupons = (s.coupons || []).filter(c => c.day !== day); return { ok: s.coupons.length < n }; }
+  // morning warnings: our coupon day tomorrow / today, the rival's coupon day (MegaBowl), loud like trouble
+  function couponMorning(s) {
+    s.coupons = (s.coupons || []).filter(c => c.day >= s.day);
+    const tm = (s.coupons || []).find(c => c.day === s.day + 1), td = couponToday(s);
+    if (tm) emit(s, { type: 'alert', kind: 'coupon', text: '\u{1F39F} Coupon day tomorrow (' + tm.pct + '% off): expect a crowd. Stock shoes and balls, and get a clerk on the desk.' });
+    if (td) { emit(s, { type: 'alert', kind: 'coupon', text: '\u{1F39F} COUPON DAY! ' + td.pct + '% off games and shoes. Here they come.' }); bumpBuzz(s, 6); }
+    if (s.day >= 5 && !s.scenarioNoRival && (s.rivalCoupon || 0) < s.day && rand(s) < 0.16) s.rivalCoupon = s.day + 1;
+    if (s.rivalCoupon === s.day + 1) emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} Chet Megabuck: "MegaBowl coupon day tomorrow. Half price, free fog. Enjoy the quiet, little alley."' });
+    if (s.rivalCoupon === s.day) emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} MegaBowl is running a coupon day: fewer guests today. Chet sent a fruit basket. It is mostly lemons.' });
+  }
+  const rivalCouponMult = (s) => s.rivalCoupon === s.day ? COUPON.rivalCut : 1;
+  const fairOf = (g) => (FAIR_PRICE[g.kind] || 1.3) * (g.trait === 'cheapskate' ? 0.8 : 1);
+  // the venue's price level: average of what things cost against their usual price (1 = usual)
+  function priceLevel(s) { let n = 0, t = 0; for (const o of s.objects) { const d = DEFS[o.type]; if (!(d.price > 0) || d.kind === 'restroom') continue; t += priceRatio(o) * (o.type === 'lane' ? 3 : 1); n += o.type === 'lane' ? 3 : 1; } return n ? t / n : 1; }
+  const valueMult = (s) => clamp(1 + 0.8 * (1 - priceLevel(s) * couponMult(s)), 0.3, 1.3); // cheap: crowds; dear: a trickle
+  function valueRating(s) { const p = priceLevel(s); return { level: Math.round(p * 100), word: p <= 0.85 ? 'Bargain' : p <= 1.15 ? 'Fair' : p <= 1.5 ? 'Pricey' : 'Rip-off', mult: valueMult(s) }; }
   function pickShop(s, g) {
     const shops = s.objects.filter(o => DEFS[o.type].kind === 'shop' && !o.broken && o.price <= g.wallet);
     return shops.length ? nearestBy(g, shops) : null;
@@ -1158,7 +1290,7 @@
     g.mood += (target - g.mood) * Math.min(1, dt * 0.25);
     g.mood = clamp(g.mood, 0, 100);
 
-    if ((g.state === 'walk' || g.state === 'wait') && s.litter.length < 70 && rand(s) < dt * (g.kind === 'teen' || g.kind === 'kid' ? 0.024 : 0.012) * (g.trait === 'clumsy' ? 2 : 1) * (g.fast ? 1.5 : 1)) {
+    if ((g.state === 'walk' || g.state === 'wait') && s.litter.length < 70 && rand(s) < dt * (g.kind === 'teen' || g.kind === 'kid' ? 0.024 : 0.012) * (g.trait === 'clumsy' ? 2 : 1) * (g.fast ? 1.5 : 1) * (g.mood < 35 ? 2.5 : 1)) { // unhappy guests make more mess (fix 6)
       let binNear = false;
       for (const o of s.objects) if (o.type === 'bin' && Math.abs(o.x - g.x) + Math.abs(o.y - g.y) < 6) { binNear = true; break; }
       if (!binNear || rand(s) < 0.2) s.litter.push({ x: g.x, y: g.y });
@@ -1186,14 +1318,16 @@
     switch (g.state) {
       case 'choose': choose(s, g); break;
       case 'wait': g.timer -= dt; if (g.timer <= 0) g.state = 'choose'; break;
+      case 'deskwait': break; // standing in the desk line (patience is the party's: stepDesk)
       case 'walk': {
         walk(g, dt, 2.4 * (g.fast ? 2 : 1));
         if (!g.path.length) {
           const o = s.objects.find(q => q.id === g.target);
           if (!o || o.broken) { think(g, 'Out of order!', 2); g.mood -= 2; g.state = 'choose'; break; }
+          if (o.type === 'desk') { deskArrive(s, g, o); break; }
           if (DEFS[o.type].kind !== 'snack' && DEFS[o.type].kind !== 'restroom' && ((o.resv && o.resv !== g.contract) || (g.contract && o.resv !== g.contract))) { think(g, 'Reserved! Of course.', 2); g.state = 'choose'; g.target = null; break; }
-          if (canStart(o) && !(o.type === 'lane' && !g.contract && !o.resv && !(s.tourney && s.tourney.state === 'running'))) beginUse(s, g, o);
-          else { if (o.type === 'lane' && !o.queue.length && !o.anim) o.gatherT = s.time + 10; o.queue.push(g.id); g.state = 'queue'; g.patience = rr(s, 18, 30); }
+          if (canStart(o) && !(o.type === 'lane' && matesComing(s, o, g))) beginUse(s, g, o);
+          else { o.queue.push(g.id); g.state = 'queue'; g.qT = s.time; g.patience = rr(s, 18, 30) * (o.type === 'lane' && g.laneAssigned === o.id ? 3 : 1); }
         }
         break;
       }
@@ -1263,6 +1397,7 @@
       if (a.rolls[i] === 10 && stand === 10) {
         s.stats.strikes++; a.streak++;
         emit(s, { type: 'sfx', name: 'strike', x: o.x + o.w / 2, y: o.y + o.h / 2, streak: a.streak });
+        { const dl = decoOnLane(s, o.id); if (dl) emit(s, { type: 'strikefx', kind: dl.kind, lane: o.id, x: o.x + o.w / 2, y: o.y + 1.5 }); }
         unlock(s, 'FIRST_STRIKE');
         if (a.streak === 3) { unlock(s, 'TURKEY'); pa(s, a.name + ' just bowled a turkey! Three strikes in a row!'); }
         else if (s.stats.strikes === 1) pa(s, 'STRIKE! ' + a.name + ' knocked them all down. Somewhere, a pin is filing a complaint.');
@@ -1276,13 +1411,21 @@
   function stepStaff(s, st, dt) {
     const speed = 3.0 * (0.9 + 0.05 * (st.skill || 1)) * (st.type === 'server' ? 1.15 : 1);
     if (st.sulkT > 0) { st.sulkT -= dt; return; }
+    if (st.type === 'clerk') { // the Desk Clerk takes a desk nobody is behind, walks there, and stands behind it
+      let d = s.objects.find(o => o.id === st.desk && o.type === 'desk');
+      if (!d) { st.desk = 0; st.state = 'idle'; const free = s.objects.filter(o => o.type === 'desk' && !s.staff.some(q => q !== st && q.type === 'clerk' && q.desk === o.id)); d = free.sort((a, b) => deskLine(s, b.id).length - deskLine(s, a.id).length || a.id - b.id)[0]; if (!d) return; st.desk = d.id; }
+      if (st.state === 'desk') { st.x = d.x + d.w / 2; st.y = d.y + 0.15; return; }
+      if (st.state !== 'goto') { const a = accessOf(d); if (startPath(s, st, a.x, a.y)) st.state = 'goto'; else { st.state = 'desk'; return; } }
+      walk(st, dt, speed); if (!st.path.length) { st.state = 'desk'; st.x = d.x + d.w / 2; st.y = d.y + 0.15; }
+      return;
+    }
     if (st.trait === 'charming') for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - st.x) + Math.abs(g.y - st.y) < 3) g.mood = clamp(g.mood + dt * 1.2, 0, 100);
     if (st.state === 'work') {
       st.timer -= dt;
       if (st.timer <= 0) {
         if (st.type === 'handyman') {
           const o = s.objects.find(q => q.id === st.target);
-          if (o) { o.cond = st.trait === 'sloppy' ? 85 : 100; o.broken = false; o.repairing = false; addXp(s, st, 10); }
+          if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : 100, maxCond(o)); o.broken = false; o.repairing = false; o.pins = 0; o.neglect = 0; addXp(s, st, 10); }
         } else if (st.type === 'janitor') {
           const rad = 1.2 + 0.25 * (st.skill || 1); const before = s.litter.length;
           s.litter = s.litter.filter(l => l !== st.litterRef && !(Math.abs(l.x - st.x) < rad && Math.abs(l.y - st.y) < rad));
@@ -1304,10 +1447,10 @@
     if (st.type === 'handyman') {
       let best = null, bd = 1e9;
       for (const o of s.objects) {
-        if (DEFS[o.type].kind === 'decor') continue;
+        if (DEFS[o.type].kind === 'decor' || o.closed) continue;
         const claimed = s.staff.some(q => q !== st && q.type === 'handyman' && q.target === o.id);
         if (claimed) continue;
-        const need = o.broken ? 100 : (o.cond < 55 ? 100 - o.cond : 0);
+        const need = o.broken ? 100 : (o.cond < Math.min(55, maxCond(o) - 8) || (o.pins || 0) > 0 ? 100 - o.cond : 0);
         if (!need) continue;
         const a = accessOf(o); const dd = Math.abs(a.x - st.x) + Math.abs(a.y - st.y) - need * (o.broken ? 1.0 : 0.2);
         if (dd < bd) { bd = dd; best = o; }
@@ -1335,16 +1478,320 @@
       if (st.timer <= 0) {
         st.timer = rr(s, 3, 7);
         for (let tries = 0; tries < 8; tries++) {
-          const tx = Math.floor(rr(s, 3, W - 3)), ty = Math.floor(rr(s, 3, H - 2));
+          const sp = openSpot(s), tx = Math.floor(sp.x), ty = Math.floor(sp.y);
           if (!grid(s)[ty * W + tx] && startPath(s, st, tx, ty)) break;
         }
       } else if (st.path && st.path.length) walk(st, dt, st.type === 'security' ? 2.2 : 1.8);
     }
   }
 
+  // ------------------------------------------------------------------ the Front Desk (fix 5, Andy Dec 7 2026)
+  // Every walk-in party (and every booking) checks in at a Front Desk before it bowls: party size, shoe sizes, a lane,
+  // payment. Early on the player does it (a check-in card in game.js), later a Desk Clerk does. With no human at the
+  // controls (bots, tests, the title demo) the desk checks parties in by itself after DESK.auto seconds.
+  const partyKey = (g) => g.group ? 'g' + g.group : 'p' + g.id;
+  const deskQ = (s) => (s.desk || (s.desk = { q: [], nextId: 1, done: 0, lost: 0 })).q;
+  function deskEntry(s, g) { const k = partyKey(g); return deskQ(s).find(e => e.key === k); }
+  function goDesk(s, g) {
+    const desks = s.objects.filter(o => o.type === 'desk'); if (!desks.length) return false;
+    let e = deskEntry(s, g);
+    if (!e) {
+      const mates = g.group ? s.guests.filter(q => q.group === g.group && q.checkin === 1 && !q.gone && !q.exiting) : [g];
+      const load = (o) => deskQ(s).filter(x => x.desk === o.id).length * 5 + Math.abs(accessOf(o).x - g.x) + Math.abs(accessOf(o).y - g.y);
+      const desk = desks.slice().sort((a, b) => load(a) - load(b) || a.id - b.id)[0];
+      e = { id: s.desk.nextId++, key: partyKey(g), ids: mates.map(q => q.id), desk: desk.id, state: 'walk', t: s.time, at: 0, waited: 0, work: 0, by: 0, booked: g.contract || 0, kind: mates.length === 1 ? 'solo' : (g.groupKind || 'group') };
+      deskQ(s).push(e);
+    }
+    const o = s.objects.find(q => q.id === e.desk); if (!o) return false;
+    const a = accessOf(o);
+    if (!startPath(s, g, a.x, a.y)) return false;
+    g.target = o.id; g.state = 'walk'; if (e.ids[0] === g.id) think(g, e.ids.length > 1 ? 'Party of ' + e.ids.length + ', checking in!' : 'Checking in!', 2);
+    return true;
+  }
+  function deskArrive(s, g, o) {
+    g.state = 'deskwait'; g.target = o.id; g.path = [];
+    const e = deskEntry(s, g); if (!e) { g.checkin = 0; g.state = 'choose'; return; }
+    if (e.state === 'walk') { e.state = 'wait'; e.at = s.time; }
+  }
+  const deskLine = (s, deskId) => deskQ(s).filter(e => e.desk === deskId && e.state === 'wait').sort((a, b) => a.at - b.at || a.id - b.id);
+  const clerkUnlocked = (s) => s.day >= DESK.clerkDay || ((s.stats && s.stats.checkins) || 0) >= DESK.clerkCheckins;
+  const deskClerk = (s, deskId) => s.staff.find(q => q.type === 'clerk' && q.desk === deskId && q.state === 'desk');
+  function laneNo(s, o) { return s.objects.filter(q => q.type === 'lane').sort((a, b) => a.x - b.x || a.y - b.y).indexOf(o) + 1; }
+  // lanes a party could be given, best first (free and in good shape beats busy; Coach Spare suggests the first)
+  function laneChoices(s, e) {
+    const c = e.booked ? contractById(s, e.booked) : null, deco = decoFor(s, e);
+    const lanes = s.objects.filter(o => o.type === 'lane' && !o.broken && (c ? o.resv === c.id : !o.resv) && !(s.tourney && s.tourney.state === 'running' && o.id && false));
+    const out = lanes.map(o => {
+      const waiting = s.guests.filter(q => q.laneAssigned === o.id && q.checkin === 2 && !q.gone && q.state !== 'using' && q.state !== 'leaving' && !(q.visits && q.visits.lane)).length;
+      const busy = !!o.anim || o.users.length > 0, free = !busy && !o.queue.length && !waiting;
+      const left = o.anim && o.users.length ? Math.max(0, ...o.users.map(id => { const q = s.guests.find(x => x.id === id); return q ? q.timer : 0; })) : 0;
+      return { id: o.id, n: laneNo(s, o), free, busy, wait: Math.round(left + waiting * 25 + o.queue.length * 20), cond: Math.round(o.cond), deco: !!(deco && deco.lanes.includes(o.id)) };
+    });
+    out.sort((a, b) => (b.deco - a.deco) || (b.free - a.free) || (a.wait - b.wait) || (b.cond - a.cond) || (a.n - b.n));
+    return out;
+  }
+  function decoFor(s, e) { const m = e.ids.map(id => s.guests.find(q => q.id === id)).find(Boolean); if (!m) return null; return (s.decos || []).find(d => (d.grp && d.grp === m.group) || (d.contract && d.contract === m.contract)) || null; }
+  // what the check-in card shows: party, shoes needed vs clean stock, lanes, price, patience
+  function deskInfo(s, e) {
+    const ms = e.ids.map(id => s.guests.find(q => q.id === id)).filter(Boolean), sh = {}, shoesOn = count(s, 'shoes') > 0;
+    for (const g of ms) sh[g.shoeB] = (sh[g.shoeB] || 0) + 1;
+    const shoes = Object.keys(sh).map(b => ({ b, label: (SHOE_BUCKETS.find(x => x.id === b) || { label: b }).label, need: sh[b], have: shoesOn ? Math.max(0, cleanShoes(s, b)) : sh[b] }));
+    const lanes = laneChoices(s, e), price = lanes.length ? (s.objects.find(o => o.id === lanes[0].id) || { price: 0 }).price : 0;
+    return { id: e.id, size: ms.length, kinds: ms.map(g => g.kind), names: ms.map(g => g.name), shoes, short: shoes.filter(x => x.have < x.need), shoesOn, lanes, suggest: lanes.length ? lanes[0].id : 0,
+      price, total: e.booked ? 0 : price * ms.length, booked: !!e.booked, waited: Math.round(e.waited), patience: e.booked ? DESK.patience * 2 : DESK.patience, by: e.by, desk: e.desk, hue: ms[0] ? ms[0].hue : 0 };
+  }
+  // the next party waiting for the player (not one a clerk is already serving, unless take = true)
+  function deskHead(s, take) {
+    for (const o of s.objects) if (o.type === 'desk') { const L = deskLine(s, o.id); if (L.length && (take || !deskClerk(s, o.id))) return L[0]; }
+    return null;
+  }
+  const nearestBucket = (s, b, used) => { const i = SHOE_BUCKETS.findIndex(x => x.id === b); let best = null, bd = 9; SHOE_BUCKETS.forEach((x, j) => { if (cleanShoes(s, x.id) - (used[x.id] || 0) > 0 && Math.abs(j - i) < bd) { bd = Math.abs(j - i); best = x.id; } }); return best; };
+  // checkIn(s, entryId, { lane, away }): the check-in itself. lane 0 = no lane (they play the rest of the place).
+  function checkIn(s, id, choice) {
+    choice = choice || {};
+    const Q = deskQ(s), e = Q.find(x => x.id === id); if (!e) return { ok: false, reason: 'That party has gone.' };
+    const ms = e.ids.map(i => s.guests.find(q => q.id === i)).filter(g => g && !g.gone);
+    Q.splice(Q.indexOf(e), 1);
+    const desk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 };
+    if (choice.away) { for (const g of ms) { g.checkin = 2; g.mood -= 12; flag(g, 'slow'); think(g, 'Turned away at the desk!', 3); g.exiting = true; sendOut(s, g); } s.rating = clamp(s.rating - 0.6, 0, 100); s.desk.lost++; return { ok: true, away: true }; }
+    const info = laneChoices(s, e), deco = decoFor(s, e);
+    let lanes = [];
+    if (e.booked || (deco && deco.lanes.length)) lanes = info.filter(l => l.deco || e.booked).map(l => l.id);
+    if (!lanes.length) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
+    const shoesOn = count(s, 'shoes') > 0, used = {}; let paid = 0, swapped = 0;
+    ms.forEach((g, i) => {
+      g.checkin = 2; g.state = 'choose'; g.target = null; g.path = [];
+      const lane = lanes.length ? s.objects.find(o => o.id === lanes[Math.min(lanes.length - 1, Math.floor(i / 4))]) : null;
+      g.laneAssigned = lane ? lane.id : 0;
+      if (lane && shoesOn) { // hand out shoes: the right size, or the nearest one there is (a bit unhappy)
+        if (cleanShoes(s, g.shoeB) - (used[g.shoeB] || 0) > 0) used[g.shoeB] = (used[g.shoeB] || 0) + 1;
+        else { const nb = nearestBucket(s, g.shoeB, used); if (nb) { g.shoeB = nb; used[nb] = (used[nb] || 0) + 1; g.mood -= 4; swapped++; think(g, 'These shoes are not my size...', 3); } }
+      }
+      if (lane && !g.contract && g.kind !== 'vip' && priceRatio(lane) * couponMult(s) > fairOf(g) && rand(s) < (priceRatio(lane) * couponMult(s) - fairOf(g)) / (fairOf(g) * 0.6)) { /* past their fair price, more and more say no */ g.laneAssigned = 0; flag(g, 'pricey'); g.mood -= 5; s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; think(g, 'How much?! We will just look around.', 3); }
+      else if (lane && !g.contract && g.wallet >= lane.price) { const lp = Math.round(lane.price * couponMult(s) * 100) / 100; g.wallet -= lp; g.spent += lp; s.cash += lp; s.totalEarned += lp; lane.earned += lp; s.stats.dayProfit += lp; paid += lp; g.prepaid = lane.id; }
+      else if (lane && !g.contract) g.laneAssigned = 0;
+      g.mood = clamp(g.mood + (e.waited < 15 ? 2 : 0), 0, 100);
+    });
+    if (paid) emit(s, { type: 'cash', x: desk.x + desk.w / 2, y: desk.y + desk.h, amount: paid });
+    emit(s, { type: 'sfx', name: 'coin', x: desk.x + 1, y: desk.y });
+    s.desk.done++; s.stats.checkins = (s.stats.checkins || 0) + 1;
+    emit(s, { type: 'checkin', id: e.id, size: ms.length, lane: lanes[0] || 0, swapped, by: choice.by || 'you' });
+    return { ok: true, lanes, paid, swapped };
+  }
+  function deskLeave(s, e) {
+    const Q = deskQ(s); Q.splice(Q.indexOf(e), 1); s.desk.lost++;
+    for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.mood = clamp(g.mood - 18, 0, 100); flag(g, 'slow'); think(g, 'We waited forever at the desk!', 3); g.exiting = true; sendOut(s, g); }
+    s.rating = clamp(s.rating - 1, 0, 100);
+    { const dk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 }; trouble(s, 'walkout', 'A party of ' + e.ids.length + ' gave up waiting at the Front Desk and left.', dk.x + dk.w / 2, dk.y + 1); }
+  }
+  function stepDesk(s, dt) {
+    const Q = deskQ(s); if (!Q.length) return;
+    for (const e of Q.slice()) {
+      e.ids = e.ids.filter(id => s.guests.some(q => q.id === id && !q.gone && q.state !== 'leaving'));
+      if (!e.ids.length) { Q.splice(Q.indexOf(e), 1); continue; }
+      if (!s.objects.some(o => o.id === e.desk)) { Q.splice(Q.indexOf(e), 1); for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (g) { g.checkin = 2; g.state = 'choose'; } } continue; }
+      if (e.state === 'walk' && s.time - e.t > 45) { e.state = 'wait'; e.at = s.time; }
+    }
+    for (const o of s.objects) {
+      if (o.type !== 'desk') continue;
+      const L = deskLine(s, o.id); if (!L.length) continue;
+      const head = L[0], clerk = deskClerk(s, o.id), need = head.booked ? DESK.booked * DESK.clerk : DESK.clerk;
+      if (clerk) { head.by = clerk.id; head.work += dt * speedOf(clerk); if (head.work >= need) { checkIn(s, head.id, { by: clerk.name }); addXp(s, clerk, 3); } }
+      else if (!s.humanDesk) { head.by = -1; head.work += dt; if (head.work >= (head.booked ? DESK.auto / 2 : DESK.auto)) checkIn(s, head.id, { by: 'auto' }); }
+      for (const e of L) if (!(clerk && e === head)) { e.waited += dt; if (e.waited > (e.booked ? DESK.patience * 2 : DESK.patience)) deskLeave(s, e); }
+    }
+  }
+  // a free Front Desk near the door for new games (and old saves): the venue always has one
+  function ensureDesk(s) {
+    if (s.objects.some(o => o.type === 'desk')) return null;
+    const p = PLOTS[s.plot], d = DEFS.desk, xs = [ENTRANCE.x - 1];
+    for (let dx = 0; dx < 14; dx++) { xs.push(ENTRANCE.x - 4 - dx); xs.push(ENTRANCE.x + ENTRANCE.w + 1 + dx); }
+    for (let y = p.y1 - 2; y >= p.y0; y--) for (const x of xs) { // facing the door first, so the line forms in the lobby
+      if (x < p.x0 || x + d.w > p.x1) continue;
+      if (canPlace(s, 'desk', x, y, { free: true }).ok) {
+        const o = { id: s.nextId++, type: 'desk', x, y, w: d.w, h: d.h, price: 0, cond: 100, broken: false, paid: 0, users: [], queue: [], uses: 0, earned: 0, anim: null, lastScore: null, repairing: false };
+        s.objects.push(o); s._grid = null; return o;
+      }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ decline and chaos (fix 6)
+  // Buzz: how fresh the place feels. It drops every day nothing new happens; events, new attractions, theme nights and
+  // promotions lift it. Guest arrivals follow buzz. Each attraction also has its own novelty (o.nov).
+  const buzzMult = (s) => 0.55 + 0.6 * clamp(s.buzz === undefined ? 75 : s.buzz, 0, 100) / 100;
+  function bumpBuzz(s, n, why) { s.buzz = clamp((s.buzz === undefined ? DECLINE.buzzStart : s.buzz) + n, 0, 100); s.lastNew = s.day; if (why && n >= 8) emit(s, { type: 'buzz', n, why }); }
+  const maxCond = (o) => Math.round(100 - Math.min(DECLINE.ageMaxLoss, (o.age || 0) * 1.5));
+  const promoStatus = (s, id) => { const P = PROMOS[id]; if (!P) return { ok: false, reason: 'Unknown.' }; const last = (s.promoDay || {})[id]; if (last !== undefined && s.day - last < P.cool) return { ok: false, reason: 'Again in ' + (P.cool - (s.day - last)) + ' day(s).' }; if (s.cash < P.cost) return { ok: false, reason: 'Need $' + P.cost + '.' }; return { ok: true, reason: '' }; };
+  function runPromo(s, id) {
+    const st = promoStatus(s, id); if (!st.ok) return st; const P = PROMOS[id];
+    s.cash -= P.cost; s.stats.dayProfit -= P.cost; (s.promoDay = s.promoDay || {})[id] = s.day; bumpBuzz(s, P.buzz, P.name);
+    if (id === 'theme') { for (const o of s.objects) if (DEFS[o.type].kind === 'attraction') o.nov = 100; const lanes = s.objects.filter(o => o.type === 'lane').map(o => o.id); decorate(s, 'theme' + s.day, 'theme', lanes, { until: s.time + DAY_LENGTH * 0.8 }); chaos(s, 'Theme night! Glow bowling under the black lights. Buzz is up.'); }
+    else pa(s, 'Flyers are out all over town. Expect new faces.');
+    return { ok: true };
+  }
+  // renew: replace or upgrade old equipment (age back to 0, full shape, feels new). Repairs alone cannot do this.
+  const renewCost = (o) => Math.round(DEFS[o.type].cost * 0.4 / 5) * 5;
+  function renew(s, id) {
+    const o = s.objects.find(q => q.id === id); if (!o || DEFS[o.type].kind === 'decor' || o.type === 'desk') return { ok: false };
+    const c = renewCost(o); if (s.cash < c) return { ok: false, reason: 'Need $' + c + '.' };
+    s.cash -= c; s.stats.dayProfit -= c; o.age = 0; o.cond = 100; o.broken = false; o.closed = false; o.neglect = 0; o.nov = 100; o.pins = 0; o.repairing = false; bumpBuzz(s, 3);
+    emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -c }); emit(s, { type: 'sfx', name: 'build' }); return { ok: true };
+  }
+  // restore: an attraction that shut from neglect stays shut until the player pays to reopen it
+  const restoreCost = (o) => Math.round(DEFS[o.type].cost * 0.25 / 5) * 5;
+  function restore(s, id) {
+    const o = s.objects.find(q => q.id === id); if (!o || !o.closed) return { ok: false, reason: 'It is open.' };
+    const c = restoreCost(o); if (s.cash < c) return { ok: false, reason: 'Need $' + c + '.' };
+    s.cash -= c; s.stats.dayProfit -= c; o.closed = false; o.broken = false; o.cond = maxCond(o); o.neglect = 0; o.pins = 0; o.nov = Math.max(o.nov || 0, 60); o.repairing = false;
+    emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -c }); pa(s, 'The ' + DEFS[o.type].name + ' is open again!'); return { ok: true };
+  }
+  function setPolicy(s, key, on) { s.policy = s.policy || {}; if (key === 'deposit') s.policy.deposit = !!on; return { ok: true }; }
+  // how much mischief is in the air: unhappy guests and a messy floor make more, staff and cameras watching make less
+  function mischief(s) {
+    const gs = s.guests.filter(g => g.delay <= 0); if (!gs.length) return 0;
+    const unhappy = gs.filter(g => g.mood < 35).length / gs.length;
+    const sec = s.staff.filter(q => q.type === 'security').length, cams = Math.min(3, count(s, 'camera')), others = s.staff.filter(q => q.type !== 'security').length;
+    const watch = 1 / (1 + 0.9 * sec + 0.35 * cams + 0.12 * others);
+    return (1 + unhappy * 2.5) * (1 + Math.min(1.2, s.litter.length / 25)) * watch;
+  }
+  // trouble(s, kind, text, x, y): a visible incident: the UI shows a toast with "Show me", a little scene on the spot,
+  // a sound, and keeps it in the "Trouble today" list (s.trouble).
+  function trouble(s, kind, text, x, y) {
+    const t = { day: s.day, t: Math.round(s.time), kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+    s.trouble = s.trouble || []; s.trouble.unshift(t); if (s.trouble.length > 30) s.trouble.length = 30;
+    emit(s, Object.assign({ type: 'trouble' }, t));
+  }
+  function steal(s, what, o) {
+    s.stolen = s.stolen || { balls: 0, shoes: 0, pins: 0, today: 0 };
+    s.stolen[what]++; s.stolen.today++;
+    if (what === 'balls') { const ws = BALL_WEIGHTS.filter(w => (s.inv.balls[w] || 0) > 0); if (!ws.length) return; const w = pick(s, ws); s.inv.balls[w]--; s.stolen.w = s.stolen.w || {}; s.stolen.w[w] = (s.stolen.w[w] || 0) + 1; }
+    if (what === 'pins' && o) { o.pins = (o.pins || 0) + 1; o.cond = clamp(o.cond - 6, 0, 100); }
+    const at = o ? { x: o.x + o.w / 2, y: o.y + o.h - 1 } : { x: ENTRANCE.x, y: H - 3 };
+    emit(s, { type: 'theft', what, x: at.x, y: at.y });
+    trouble(s, 'theft', what === 'balls' ? 'A guest walked off with a bowling ball!' : what === 'pins' ? 'Pins went missing from ' + (o ? 'lane ' + laneNo(s, o) : 'a lane') + '!' : 'Rental shoes did not come back.', at.x, at.y);
+    if (s.stolen.today === 3) pa(s, 'Things keep walking out the door: balls, pins and rental shoes. Somebody should be watching.');
+  }
+  function stepDecline(s) { // once a second
+    const m = mischief(s), gn = s.guests.length;
+    if (gn && rand(s) < DECLINE.theft / 60 * gn * m * 1.0) {
+      const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed);
+      const r = rand(s), lockers = count(s, 'locker') > 0;
+      if (r < 0.45 && !(lockers && rand(s) < 0.75)) steal(s, 'balls', lanes.length ? pick(s, lanes) : null);
+      else if (r >= 0.45 && lanes.length) steal(s, 'pins', pick(s, lanes));
+    }
+    for (const o of s.objects) {
+      const d = DEFS[o.type]; if (d.kind === 'decor' || d.kind === 'desk' || o.closed) continue;
+      let dirty = 0; for (const l of s.litter) if (Math.abs(l.x - (o.x + o.w / 2)) < o.w / 2 + 2 && Math.abs(l.y - (o.y + o.h)) < 2.5) dirty++;
+      const bad = o.broken || o.cond < 15 || dirty >= 10 || (o.pins || 0) >= 6;
+      o.neglect = bad ? (o.neglect || 0) + 1 : Math.max(0, (o.neglect || 0) - 0.5);
+      if (o.neglect >= DECLINE.neglect && d.kind !== 'party') {
+        o.closed = true; o.broken = true; o.repairing = false;
+        for (const gid of o.users.concat(o.queue)) { const g = s.guests.find(q => q.id === gid); if (g) { g.state = 'choose'; g.target = null; g.path = []; } }
+        o.users = []; o.queue = []; o.anim = null; s.stats.closed = (s.stats.closed || 0) + 1;
+        trouble(s, 'closed', 'The ' + d.name + ' shut down from neglect.', o.x + o.w / 2, o.y + o.h / 2);
+        { const t = 'The ' + d.name + ' has been left too long and is CLOSED until you restore it ($' + restoreCost(o) + ').'; pa(s, t); emit(s, { type: 'sfx', name: 'chaos' }); }
+      }
+    }
+    // the mess stays on the owned floor
+    const p = PLOTS[s.plot]; for (const l of s.litter) { l.x = clamp(l.x, p.x0 + 0.3, p.x1 - 0.3); l.y = clamp(l.y, p.y0 + 0.3, H - 1.5); }
+    // event decorations come down when the event is over
+    stepDecos(s);
+  }
+  function declineDay(s) { // at closing time
+    const stale = Math.max(0, s.day - (s.lastNew || 1) - 1);
+    s.buzz = clamp((s.buzz === undefined ? DECLINE.buzzStart : s.buzz) - DECLINE.buzzDay * (1 + 0.25 * Math.min(4, stale)), 5, 100);
+    for (const o of s.objects) { const d = DEFS[o.type]; if (d.kind === 'decor' || d.kind === 'desk') continue; o.age = (o.age || 0) + 1; if (d.kind === 'attraction') o.nov = clamp((o.nov === undefined ? 100 : o.nov) - DECLINE.novDay, 20, 100); if (o.cond > maxCond(o)) o.cond = maxCond(o); }
+    s.stolen = s.stolen || { balls: 0, shoes: 0, pins: 0, today: 0 };
+    s.lastTheft = s.stolen.today; s.stolen.today = 0;
+    for (const w of BALL_WEIGHTS) { const r = ((s.data || {}).balls || {})[w]; if (r) { r.missPrev = r.missDay || 0; r.missDay = 0; r.wantPrev = r.wantDay || 0; r.wantDay = 0; } }
+    s.troubleDay = s.day + 1; s.trouble = (s.trouble || []).filter(t => t.day >= s.day); // the "Trouble today" list starts fresh each morning (yesterday's stays one more day)
+  }
+
+  // ------------------------------------------------------------------ events change the place (fix 3)
+  // A decoration set is plain data in s.decos: { id, src, kind, lanes, t0, until, grp, contract, table, ask, teams }.
+  // game.js and view3d.js draw it (balloons, banners, bumpers, cake table, trophies, crowd); it is removed when the event ends.
+  const DECO_KINDS = {
+    birthday:  { name: 'Birthday Party', bumpers: true, table: true, ask: { label: 'Order the cake and party table', cost: 40, tip: 'Kids get cake at their lanes (happier, bigger tip). Skip it and they notice.' } },
+    league:    { name: 'League Night', teams: true, trophy: true, ask: { label: 'Oil the league lanes', cost: 25, perLane: true, tip: 'League bowlers care about lane condition: oiled lanes, better scores, happier league.' } },
+    tournament:{ name: 'Tournament', teams: false, trophy: true, ask: { label: 'Oil the tournament lanes', cost: 25, perLane: true, tip: 'Fresh oil for the big games.' } },
+    corporate: { name: 'Corporate Outing', ask: { label: 'Book the caterer', cost: 60, tip: 'Platters at the lanes: the team is happier and the grade goes up.' } },
+    school:    { name: 'School Field Trip', bumpers: true, ask: { label: 'Hand out snack packs', cost: 40, tip: 'Thirty hungry kids, fed. Fewer meltdowns.' } },
+    wedding:   { name: 'Wedding Reception', table: true, ask: { label: 'Flowers and fairy lights', cost: 80, tip: 'The couple will remember it.' } },
+    reserve:   { name: 'Reserved', ask: null },
+    theme:     { name: 'Theme Night', ask: null },
+  };
+  const CDECO = { birthday: 'birthday', playdate: 'birthday', league: 'league', corporate: 'corporate', fieldtrip: 'school', wedding: 'wedding', reserve: 'reserve' };
+  const BRIGHT = [0, 45, 120, 190, 280, 320];
+  function decorate(s, src, kind, laneIds, opt) {
+    s.decos = s.decos || []; let d = s.decos.find(x => x.src === src); if (d) return d;
+    opt = opt || {}; const K = DECO_KINDS[kind] || {};
+    d = { id: s.decoId = (s.decoId || 1) + 1, src, kind, lanes: laneIds.slice(0, 6), t0: s.time, until: opt.until || s.time + 160, grp: opt.grp || 0, contract: opt.contract || 0, client: opt.client || '', teams: K.teams ? [0, 0] : null, ask: null, table: null };
+    if (K.ask && opt.ask !== false) { const cost = K.ask.perLane ? K.ask.cost * Math.max(1, d.lanes.length) : K.ask.cost; d.ask = { label: K.ask.label, cost, tip: K.ask.tip, done: false, missed: false, due: s.time + 40 }; }
+    if (K.table) { const l = s.objects.find(o => o.id === d.lanes[0]); if (l) { const g = grid(s), spots = [[l.x - 2, l.y + l.h - 2], [l.x + l.w, l.y + l.h - 2], [l.x - 2, l.y + l.h], [l.x + l.w, l.y + l.h]]; for (const [x, y] of spots) if (x >= 0 && y >= 0 && x + 1 < W && y < H && walkable(s, x, y) && walkable(s, x + 1, y) && !g[y * W + x] && !g[y * W + x + 1]) { d.table = { x, y }; break; } } }
+    s.decos.push(d); emit(s, { type: 'deco', on: true, kind, id: d.id });
+    return d;
+  }
+  function undecorate(s, src) { if (!s.decos) return; const d = s.decos.find(x => x.src === src); if (!d) return; s.decos = s.decos.filter(x => x !== d); emit(s, { type: 'deco', on: false, kind: d.kind, id: d.id }); }
+  const decoOnLane = (s, id) => (s.decos || []).find(d => d.lanes.includes(id));
+  const decoGuests = (s, d) => s.guests.filter(g => !g.gone && ((d.grp && g.group === d.grp) || (d.contract && g.contract === d.contract)));
+  function answerAsk(s, decoId) {
+    const d = (s.decos || []).find(x => x.id === decoId); if (!d || !d.ask) return { ok: false, reason: 'Nothing to answer.' };
+    if (d.ask.done) return { ok: false, reason: 'Already done.' };
+    if (s.cash < d.ask.cost) return { ok: false, reason: 'Need $' + d.ask.cost + '.' };
+    s.cash -= d.ask.cost; s.stats.dayProfit -= d.ask.cost; d.ask.done = true;
+    for (const g of decoGuests(s, d)) { g.mood = clamp(g.mood + 10, 0, 100); g.fun = clamp(g.fun + 6, 0, 100); }
+    if (d.kind === 'league' || d.kind === 'tournament') for (const id of d.lanes) { const o = s.objects.find(q => q.id === id); if (o && !o.broken) o.cond = Math.max(o.cond, maxCond(o)); }
+    if (d.kind === 'birthday') { d.cake = true; s.stats.cakes = (s.stats.cakes || 0) + 1; }
+    emit(s, { type: 'sfx', name: 'star' }); emit(s, { type: 'cash', x: ENTRANCE.x, y: H - 3, amount: -d.ask.cost });
+    return { ok: true };
+  }
+  function stepDecos(s) {
+    if (!s.decos || !s.decos.length) return;
+    for (const d of s.decos.slice()) {
+      if (d.ask && !d.ask.done && !d.ask.missed && s.time >= d.ask.due) { d.ask.missed = true; for (const g of decoGuests(s, d)) { g.mood = clamp(g.mood - 6, 0, 100); } if (d.kind === 'birthday') pa(s, 'A small voice asks where the cake is. Nobody has an answer.'); }
+      const gone = (d.grp || d.contract) && s.time - d.t0 > 20 && !decoGuests(s, d).length;
+      if (s.time >= d.until || gone || d.lanes.every(id => !s.objects.some(o => o.id === id))) undecorate(s, d.src);
+    }
+  }
+  function dressGuests(s, d, list) { // birthday kids in bright colours with party hats; league teams in matching shirts
+    list.forEach((g, i) => {
+      if (d.kind === 'birthday' || d.kind === 'school') { if (g.kind === 'kid') { g.hue = BRIGHT[i % BRIGHT.length]; g.hat = 'party'; } }
+      else if (d.kind === 'league') { g.team = i % 2; g.hue = g.team ? 0 : 215; }
+      else if (d.kind === 'wedding') { if (i < 2) g.hat = 'veil'; }
+    });
+  }
+  // free play: a rotating goal every couple of days (FLAG: ROTATING_GOALS)
+  const ROTATING_GOALS = [
+    { id: 'cake', label: 'Host a birthday party and order the cake', target: 1, days: 3, stat: s => (s.stats.cakes || 0) },
+    { id: 'buzz', label: 'Close 3 days in a row with buzz above 60', target: 3, days: 4, stat: s => (s.buzzRun || 0), abs: true },
+    { id: 'tidy', label: 'Close a day with nothing broken or closed', target: 1, days: 2, stat: s => (s.tidyDays || 0) },
+    { id: 'checkins', label: 'Check in 20 parties at the desk', target: 20, days: 2, stat: s => (s.stats.checkins || 0) },
+    { id: 'strikes', label: 'Your bowlers roll 25 strikes', target: 25, days: 2, stat: s => s.stats.strikes },
+    { id: 'nothief', label: 'Close a day with nothing stolen', target: 1, days: 2, stat: s => (s.cleanDays || 0) },
+  ];
+  function rgoalProgress(s) {
+    const r = s.rgoal; if (!r) return null; const G = ROTATING_GOALS.find(x => x.id === r.id); if (!G) return null;
+    const v = G.abs ? G.stat(s) : G.stat(s) - r.base; return { id: r.id, label: G.label, target: G.target, value: Math.max(0, Math.min(G.target, v)), done: !!r.done, until: r.until, reward: r.reward };
+  }
+  function stepRgoal(s, morning) {
+    if (s.scenario || (s.mods && s.mods.noGoals)) return;
+    const r = s.rgoal;
+    if (r && !r.done) { const p = rgoalProgress(s); if (p && p.value >= p.target) { r.done = true; s.rgoalsDone = (s.rgoalsDone || 0) + 1; s.cash += r.reward; s.totalEarned += r.reward; s.stats.dayProfit += r.reward; bumpBuzz(s, 8, 'Goal met'); emit(s, { type: 'toast', text: '\u{1F3AF} Goal met: ' + p.label + '! +$' + r.reward + ' and buzz +8.' }); emit(s, { type: 'sfx', name: 'star' }); } }
+    if (!morning) return;
+    if (!r || r.done || s.day > r.until) {
+      if (r && !r.done) { emit(s, { type: 'toast', text: '\u{1F3AF} Missed goal: ' + (ROTATING_GOALS.find(x => x.id === r.id) || {}).label + '. Here is a new one.' }); emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} Chet Megabuck: "Missed another one? I will send flowers. Plastic ones. They last longer than your goals."' }); }
+      const pool = ROTATING_GOALS.filter(G => !r || G.id !== r.id), G = pool[Math.floor(rand(s) * pool.length) % pool.length];
+      s.rgoal = { id: G.id, base: G.abs ? 0 : G.stat(s), until: s.day + G.days - 1, reward: 250 + 50 * Math.min(10, s.day), done: false };
+      if (G.abs) s.buzzRun = 0;
+      emit(s, { type: 'toast', text: '\u{1F3AF} New goal: ' + G.label + ' (by day ' + s.rgoal.until + ', pays $' + s.rgoal.reward + ').' });
+    }
+  }
+
   // ------------------------------------------------------------------ chaos
-  function openSpot(s) { // a random walkable tile on the floor
-    for (let i = 0; i < 20; i++) { const x = Math.floor(rr(s, 3, W - 3)), y = Math.floor(rr(s, 3, H - 2)); if (!grid(s)[y * W + x]) return { x: x + 0.5, y: y + 0.5 }; }
+  function openSpot(s) { // a random walkable tile on the owned floor
+    const p = PLOTS[s.plot];
+    for (let i = 0; i < 20; i++) { const x = Math.floor(rr(s, p.x0, p.x1)), y = Math.floor(rr(s, p.y0, p.y1)); if (!grid(s)[y * W + x]) return { x: x + 0.5, y: y + 0.5 }; }
     return { x: ENTRANCE.x + 0.5, y: H - 3 };
   }
   const GROUP_NAMES = { family: 'A family', couple: 'A couple', friends: 'A group of friends' };
@@ -1365,12 +1812,16 @@
       s.cash += prepaid; s.totalEarned += prepaid; s.stats.dayProfit += prepaid;
       const proom = s.objects.find(o => o.type === 'party' && !o.broken && !o.resv);
       for (let i = 0; i < n; i++) { const g = spawnGuest(s, 'kid', i * 0.8, grp); if (proom) { g.partyRoom = proom.id; g.mood += 12; } }
+      { const bl = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.resv).sort((a, b) => (!!a.anim - !!b.anim) || b.cond - a.cond).slice(0, Math.min(2, Math.ceil(n / 4))).map(o => o.id);
+        if (bl.length) { const d = decorate(s, 'party' + grp, 'birthday', bl, { until: s.time + 170, grp }); dressGuests(s, d, s.guests.filter(g => g.group === grp)); } bumpBuzz(s, 5); }
       unlock(s, 'PARTY_ANIMAL'); s.stats.parties++;
       chaos(s, 'Birthday party! ' + n + ' sugar-powered kids just arrived' + (has ? ' Heading to the party room for cake!' : ' Build a Party Room to corral them.') + '. Prepaid $' + prepaid + '.');
     } },
     { id: 'league', w: 3, minDay: 3, ok: s => count(s, 'lane') >= 2 && room(s, 6) >= 6, run(s) {
       const n = room(s, 6), grp = s.groupId++;
       for (let i = 0; i < n; i++) spawnGuest(s, 'league', i * 1.2, grp);
+      { const ll = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.resv).sort((a, b) => b.cond - a.cond).slice(0, 2).map(o => o.id);
+        if (ll.length) { const d = decorate(s, 'league' + grp, 'league', ll, { until: s.time + 200, grp }); dressGuests(s, d, s.guests.filter(g => g.group === grp)); } bumpBuzz(s, 5); }
       unlock(s, 'LEAGUE_NIGHT');
       chaos(s, 'League night! ' + n + ' serious bowlers want lanes and nothing else. Keep them rolling.');
     } },
@@ -1378,7 +1829,7 @@
       const near = s.objects.find(o => ['snack', 'pizza', 'soda'].includes(o.type)); const c = near ? { x: near.x + near.w / 2, y: near.y + near.h + 1.5 } : openSpot(s);
       for (let i = 0; i < 4; i++) s.litter.push({ x: clamp(c.x + rr(s, -1.5, 1.5), 1, W - 1), y: clamp(c.y + rr(s, -1, 1), 1, H - 1), big: true });
       for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - c.x) + Math.abs(g.y - c.y) < 4) { g.mood -= 10; think(g, 'Whoa! Slipped!', 3); }
-      chaos(s, 'Spill on aisle... everywhere! Someone dropped a tray of nacho cheese.');
+      chaos(s, 'Spill on aisle... everywhere! Someone dropped a tray of nacho cheese.'); trouble(s, 'spill', 'Nacho cheese spill! Slippery floor.', c.x, c.y);
     } },
     { id: 'foodfight', w: 3, minDay: 3, ok: s => s.guests.length >= 8 && s.objects.some(o => DEFS[o.type].kind === 'snack'), run(s) {
       if (secStops(s)) { s.stats.stopped++; unlock(s, 'SECURITY_WORKS'); chaos(s, 'Security spotted a food fight brewing and broke it up. Pretzel crisis averted.'); return; }
@@ -1386,13 +1837,13 @@
       for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - cx) + Math.abs(g.y - cy) < 9) { g.mood -= 12; think(g, 'FOOD FIGHT!', 3); }
       for (let i = 0; i < 8; i++) s.litter.push({ x: clamp(cx + rr(s, -3, 3), 1, W - 1), y: clamp(cy + rr(s, -1, 3), 1, H - 1), big: true });
       f.cond = clamp(f.cond - 25, 0, 100);
-      chaos(s, 'FOOD FIGHT at the ' + DEFS[f.type].name + '! Pretzels are airborne. Hire security to prevent this.');
+      chaos(s, 'FOOD FIGHT at the ' + DEFS[f.type].name + '! Pretzels are airborne. Hire security to prevent this.'); trouble(s, 'fight', 'Food fight at the ' + DEFS[f.type].name + '!', cx, cy);
     } },
     { id: 'vandal', w: 3, minDay: 3, ok: s => attractions(s).length >= 2, run(s) {
       if (secStops(s)) { s.stats.stopped++; unlock(s, 'SECURITY_WORKS'); chaos(s, 'Security escorted some rowdy teens out before they touched anything.'); return; }
       const o = pick(s, attractions(s)); o.cond = clamp(o.cond - 45, 5, 100);
       for (let i = 0; i < 3; i++) s.litter.push({ x: clamp(o.x + rr(s, 0, o.w), 1, W - 1), y: clamp(o.y + o.h + rr(s, 0, 1.5), 1, H - 1) });
-      chaos(s, 'Vandals! Somebody got creative with the ' + DEFS[o.type].name + '. Security would have helped.');
+      chaos(s, 'Vandals! Somebody got creative with the ' + DEFS[o.type].name + '. Security would have helped.'); trouble(s, 'vandal', 'Vandals hit the ' + DEFS[o.type].name + '!', o.x + o.w / 2, o.y + o.h / 2);
     } },
     { id: 'blackout', w: 2, minDay: 4, ok: s => s.blackout <= 0 && s.guests.length >= 6, run(s) {
       s.blackout = 14; unlock(s, 'BLACKOUT');
@@ -1464,7 +1915,7 @@
     } },
     { id: 'rival', w: 2, minDay: 6, ok: s => s.rivalT <= 0, run(s) {
       if (s.rating >= 75) { s.rating = clamp(s.rating + 2, 0, 100); chaos(s, 'A rival alley opened nearby, but your reputation is rock solid. Regulars stayed loyal.'); }
-      else { s.rivalT = 50; chaos(s, 'A rival alley opened down the road with a huge sign. Fewer guests will come for a while. Raise your rating!'); }
+      else { s.rivalT = 50; chaos(s, 'A rival alley opened down the road with a huge sign. Fewer guests will come for a while. Raise your rating!'); emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} Chet Megabuck: "Your customers say our fog machine is very convincing. Bye now."' }); }
     } },
     { id: 'news', w: 2, minDay: 5, ok: s => s.guests.length >= 5, run(s) {
       if (s.rating >= 62) { s.rating = clamp(s.rating + 4, 0, 100); s.boostT = 80; s.boostMult = 1.5; chaos(s, 'Local news ran a glowing story about your fun center! Expect crowds.'); }
@@ -1577,7 +2028,7 @@
   // ------------------------------------------------------------------ reviews
   REVIEW_FLAG.prize = ['Traded my tickets for a prize. Best currency ever invented.', 'The prize counter is the real attraction. I said it.'];
   REVIEW_FLAG.noprize = ['Saved up ALL those tickets and the prize counter was empty. Betrayal.', 'Tickets: many. Prizes: none. Sad.'];
-  const NEG_FLAGS = ['noball', 'noshoes', 'slow', 'broke', 'nomenu', 'noprize', 'hungry', 'bladder', 'gutter'], POS_FLAGS = ['favhit', 'ace', 'partied', 'shop', 'prize', 'served'];
+  const NEG_FLAGS = ['noball', 'noshoes', 'slow', 'broke', 'nomenu', 'noprize', 'hungry', 'bladder', 'gutter', 'pricey'], POS_FLAGS = ['favhit', 'ace', 'partied', 'shop', 'prize', 'served', 'bargain'];
   function maybeReview(s, g, sat) {
     const sure = g.regular || g.kind === 'vip';
     if (!sure && (g.delay > 0 || rand(s) > 0.3)) return;
@@ -1747,7 +2198,8 @@
     const st = tourneyStatus(s); if (!st.ok) return st;
     const id = s.groupId++, grp = s.groupId++;
     const members = [];
-    for (let i = 0; i < TOURNEY.size; i++) { const g = spawnGuest(s, 'league', i * 1.0, grp); g.tourney = id; g.stay = 900; members.push(g.id); }
+    for (let i = 0; i < TOURNEY.size; i++) { const g = spawnGuest(s, 'league', i * 1.0, grp); g.tourney = id; g.stay = 900; g.checkin = 0; members.push(g.id); }
+    { const tl = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.resv).sort((a, b) => b.cond - a.cond).slice(0, 4).map(o => o.id); const d = decorate(s, 'T' + id, 'tournament', tl, { until: s.time + 500, grp }); dressGuests(s, d, s.guests.filter(g => g.tourney === id)); bumpBuzz(s, 10, 'Tournament'); }
     s.cash -= TOURNEY.prize; const fees = TOURNEY.entry * TOURNEY.size; s.cash += fees; s.totalEarned += fees; s.stats.dayProfit += fees - TOURNEY.prize;
     s.tourney = { id, state: 'running', members, scores: {}, names: {}, games: TOURNEY.games, day: s.day, start: s.time, prize: TOURNEY.prize };
     s.stats.lastTourney = s.day;
@@ -1764,7 +2216,7 @@
     const over = left === 0 && s.time - t.start > 20, timeout = s.time - t.start > 500;
     if (!over && !timeout) return;
     const st = tourneyStandings(s).filter(r => r.games >= 1);
-    t.state = 'done';
+    t.state = 'done'; undecorate(s, 'T' + t.id);
     if (!st.length) { chaos(s, 'The tournament was cancelled: nobody got to bowl.'); return; }
     const w = st[0]; s.stats.tourneys++;
     s.trophies.unshift({ day: s.day, name: w.name, total: w.total, games: w.games }); s.trophies.length = Math.min(s.trophies.length, 8);
@@ -1874,6 +2326,7 @@
     C.booked = C.booked.filter(q => q !== c); pa(s, c.client + ' were told their ' + CTYPES[c.type].name + ' is off. They have a lot of feelings about it.'); return { ok: true, fee };
   }
   function reserve(s, c) {
+    if (c.phase === 'prep' || c.phase === 'active') { const sl = CSLOTS[c.slot], kind = CDECO[c.type]; if (kind) setTimeout0(s, c, kind, sl); }
     for (const r of c.reqs) {
       if (r.k !== 'obj') continue;
       const have = s.objects.filter(o => o.type === r.type && o.resv === c.id).length; let need = r.n - have;
@@ -1884,7 +2337,13 @@
     }
     if (HOOKS.reserve) HOOKS.reserve(s, c);
   }
-  function release(s, c) { for (const o of s.objects) if (o.resv === c.id) o.resv = 0; }
+  function release(s, c) { for (const o of s.objects) if (o.resv === c.id) o.resv = 0; undecorate(s, 'c' + c.id); }
+  // the booking's decorations go up in the prep window, on its reserved lanes, until the slot ends
+  function setTimeout0(s, c, kind, sl) {
+    if ((s.decos || []).some(d => d.src === 'c' + c.id)) return;
+    const lanes = s.objects.filter(o => o.type === 'lane' && o.resv === c.id).map(o => o.id); if (!lanes.length) return;
+    decorate(s, 'c' + c.id, kind, lanes, { until: s.time + Math.max(30, sl.end - s.dayTime) + 25, contract: c.id, client: c.client });
+  }
   function contractFail(s, c, why) {
     const C = ctr(s), loss = c.deposit + c.penalty; s.cash -= loss; s.stats.dayProfit -= loss; s.rating = clamp(s.rating - 6, 0, 100); C.failed++;
     release(s, c); c.phase = 'done'; C.booked = C.booked.filter(q => q !== c);
@@ -1903,6 +2362,7 @@
       if (party) { g.partyRoom = party.id; g.mood += 8; }
       c.guestIds.push(g.id);
     }
+    { const kind = CDECO[c.type]; if (kind) { setTimeout0(s, c, kind, CSLOTS[c.slot]); const d = (s.decos || []).find(x => x.src === 'c' + c.id); if (d) { d.grp = grp; dressGuests(s, d, s.guests.filter(g => g.contract === c.id)); } } }
     emit(s, { type: 'toast', text: CTYPES[c.type].icon + ' ' + c.client + ' have arrived for their ' + CTYPES[c.type].name + '! ' + c.n + ' guests.' }); emit(s, { type: 'sfx', name: 'chaos' });
     pa(s, 'Welcome ' + c.client + '! Your ' + CTYPES[c.type].name + ' begins now. Please ignore the pigeon.');
   }
@@ -1912,6 +2372,7 @@
     const grade = (played < 0.5 || avg < 35) ? 'poor' : (avg >= 62 && played >= 0.8) ? 'great' : 'ok';
     const rest = c.pay - c.deposit; let pay = grade === 'poor' ? Math.round(rest * 0.4) : rest; if (grade === 'great') pay += Math.round(c.pay * 0.2);
     s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; C.earned += c.deposit + pay;
+    if (grade !== 'poor') bumpBuzz(s, grade === 'great' ? 8 : 4, grade === 'great' ? 'A great ' + CTYPES[c.type].name : '');
     if (grade === 'poor') { C.failed++; s.rating = clamp(s.rating - 3, 0, 100); } else { C.done++; s.rating = clamp(s.rating + (grade === 'great' ? 4 : 1), 0, 100); if (grade === 'great') C.great++; if (c.type === 'birthday') { s.stats.parties++; unlock(s, 'PARTY_ANIMAL'); } } // a booked Birthday Party is a party you hosted (Birthday Capital counts them)
     c.phase = 'done'; C.booked = C.booked.filter(q => q !== c);
     C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: grade, net: pay }); C.log.length = Math.min(C.log.length, 12);
@@ -2164,8 +2625,8 @@
         if (o.queue.length >= 3 && o.price < d.price * 2) { o.price++; }
         else if ((o.idleT || 0) >= 60 && o.price > Math.ceil(d.price * 0.5)) { o.price--; o.idleT = 0; }
       }
-      if (A.repair.on && (o.broken || o.cond < A.repair.below) && s.cash > 1000 && !s.staff.some(q => q.type === 'handyman' && q.target === o.id)) {
-        s.cash -= 75; o.cond = 100; o.broken = false; o.repairing = false; alog(s, 'repaired a ' + d.name);
+      if (A.repair.on && !o.closed && (o.broken || o.cond < A.repair.below) && s.cash > 1000 && !s.staff.some(q => q.type === 'handyman' && q.target === o.id)) {
+        s.cash -= 75; o.cond = maxCond(o); o.pins = 0; o.broken = false; o.repairing = false; alog(s, 'repaired a ' + d.name);
       }
     }
   }
@@ -2260,7 +2721,8 @@
   // ------------------------------------------------------------------ main step
   function step(s, dtTotal) {
     if (s.bankrupt) return;
-    if (!(dtTotal > 0)) return; if (dtTotal > 20000) dtTotal = 20000; // robustness: Infinity/huge dt would otherwise spin forever (tests fast-forward ~1800 s legitimately)
+    if (!(dtTotal > 0)) return; if (dtTotal > 20000) dtTotal = 20000;
+    if (!s.deskChecked) { s.deskChecked = true; ensureDesk(s); } // every venue has a Front Desk (Dec 7 2026) // robustness: Infinity/huge dt would otherwise spin forever (tests fast-forward ~1800 s legitimately)
     let left = dtTotal;
     while (left > 1e-6) {
       const dt = Math.min(left, 0.05); left -= dt;
@@ -2272,13 +2734,14 @@
       s.spawnT -= dt;
       const atts = attractions(s);
       if (s.spawnT <= 0 && adClosed(s)) s.spawnT = 3; // a sponsor's catch has the doors shut
+      if (s.spawnT <= 0 && !atts.length) s.spawnT = 2; // nothing to play yet: the first party walks in soon after the first attraction opens
       if (s.spawnT <= 0) {
         const types = attractionTypes(s).size;
         const neons = Math.min(3, count(s, 'neon'));
         const rate = (0.25 + s.rating / 120) * (0.5 + 0.3 * types + 0.03 * atts.length) * (1 + 0.07 * neons) * (s.rain > 0 ? 1.7 : 1) * (s.boostT > 0 ? s.boostMult : 1) * seasonOf(s).spawn * adBoost(s) * ((s.mods && s.mods.spawn) || 1) * (s.mods && s.mods.rival ? 1 - s.mods.rival * clamp(1 - s.rating / 85, 0, 1) : 1);
-        s.spawnT = clamp(7 / Math.max(0.2, rate), 2.5, 22) * rr(s, 0.7, 1.3);
+        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
         const queued = s.objects.reduce((n, o) => n + o.queue.length, 0); // a long line out the door discourages new arrivals
-        if (atts.length > 0 && s.guests.length < guestCap(s) && queued <= 6 + 3 * atts.length) { if (s.day >= 3 && rand(s) < 0.12 && spawnRegular(s)) { /* a regular strolled in */ } else if (s.day >= 2 && rand(s) < 0.2 && room(s, 4) >= 4) spawnFamily(s); else { const r = rand(s); spawnGuest(s, r < kidRate(s) ? 'kid' : r < kidRate(s) + 0.12 + ((s.mods && s.mods.teen) || 0) ? 'teen' : 'normal'); } }
+        if (atts.length > 0 && s.guests.length < guestCap(s) && queued <= 6 + 3 * atts.length) { if (s.day >= 3 && rand(s) < 0.12 && spawnRegular(s)) { /* a regular strolled in */ } else spawnParty(s); }
       }
 
       if (!(s.blackout > 0)) for (const o of s.objects) { // promote queues
@@ -2288,12 +2751,13 @@
           const tid = s.tourney.id, isT = (id) => { const q = s.guests.find(x => x.id === id); return q && q.tourney === tid ? 0 : 1; };
           o.queue.sort((x, y) => isT(x) - isT(y));
         }
-        if (o.type === 'lane' && o.queue.length && o.queue.length < DEFS.lane.cap && !o.anim && !o.resv && s.time < (o.gatherT || 0)) continue; // the first bowler waits a moment at the lane so friends can join the same game
+        if (o.type === 'lane' && o.queue.length && !o.anim && !o.users.length) { const h = s.guests.find(q => q.id === o.queue[0]); if (h && s.time < (h.qT || 0) + 12 && matesComing(s, o, h)) continue; } // the party's first bowler waits a moment for the rest of the party
         while (o.queue.length && canStart(o)) {
           const gid = o.queue.shift(); const g = s.guests.find(q => q.id === gid);
           if (g && g.state === 'queue') beginUse(s, g, o);
         }
       }
+      stepDesk(s, dt);
       for (const g of s.guests) stepGuest(s, g, dt);
       if (s.guests.some(g => g.gone)) s.guests = s.guests.filter(g => !g.gone);
       for (const st of s.staff) stepStaff(s, st, dt);
@@ -2314,6 +2778,7 @@
       if (s.tourney && Math.floor(s.time) !== Math.floor(s.time - dt)) stepTourney(s);
       if (s.contracts && s.contracts.booked.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepContracts(s);
       if (s.ads && s.ads.active.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepAds(s);
+      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); }
 
       // chaos
       s.eventT -= dt;
@@ -2343,6 +2808,10 @@
   }
   function endDay(s) {
     adsEndDay(s);
+    if ((s.buzz || 0) > 60) s.buzzRun = (s.buzzRun || 0) + 1; else s.buzzRun = 0;
+    if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
+    if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
+    declineDay(s);
     const { wages, upkeep } = dailyCosts(s);
     const total = wages + upkeep;
     s.cash -= total;
@@ -2353,16 +2822,16 @@
       if (st.mood < 15) { s.staff.splice(s.staff.indexOf(st), 1); adsEvent(s, 'quit'); chaos(s, st.name + ' the ' + STAFF_DEFS[st.type].name + ' quit! "I deserve more respect (and pay)."'); }
     }
     refreshCandidates(s, true);
-    const report = { day: s.day, income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events };
+    const report = { day: s.day, income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0 };
     s.lastReport = report;
-    const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0 });
+    const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0 });
     if (s.hist.length > 40) s.hist.shift();
     s.hourly.last = hc; s.hourly.cur = []; s.sampT = 0;
     for (let i = 0; i < s.heat.length; i++) s.heat[i] = Math.floor(s.heat[i] * 0.7);
     emit(s, { type: 'dayend', report });
     s.day++; s.dayTime = 0; s.stats.dayProfit = 0;
     refreshOffers(s); autoBook(s); refreshAdOffers(s);
-    campaignDay(s);
+    campaignDay(s); stepRgoal(s, true); couponMorning(s);
     if (s.day === 29) unlock(s, 'YEAR_ONE');
     if ((s.day - 1) % 7 === 0) pa(s, 'A new season begins: ' + seasonOf(s).name + '. ' + seasonOf(s).blurb);
     if (s.cash < -2000 && !s.noBankrupt) { s.bankrupt = true; emit(s, { type: 'bankrupt' }); }
@@ -2406,7 +2875,7 @@
       g.wallet = num(g.wallet, 20); g.delay = num(g.delay, 0); g.timer = num(g.timer, 0); g.age = num(g.age, 0); g.stay = num(g.stay, 200); g.visits = g.visits || {};
       if (g.contract && !cIds.has(g.contract)) { g.contract = 0; g.exiting = true; }
       if ((g.state === 'using' || g.state === 'queue' || g.state === 'walk') && !oIds.has(g.target)) { g.state = 'choose'; g.target = null; g.path = []; }
-      if (!['choose', 'wait', 'walk', 'queue', 'using', 'leaving'].includes(g.state)) { g.state = 'choose'; g.target = null; g.path = []; }
+      if (!['choose', 'wait', 'walk', 'queue', 'using', 'leaving', 'deskwait'].includes(g.state)) { g.state = 'choose'; g.target = null; g.path = []; }
     }
     const gById = new Map(s.guests.map(g => [g.id, g]));
     for (const o of s.objects) {
@@ -2418,6 +2887,9 @@
       if (o && !(g.state === 'using' ? o.users : o.queue).includes(g.id)) { g.state = 'choose'; g.target = null; g.path = []; }
     }
     s.litter = s.litter.filter(l => l && Number.isFinite(l.x) && Number.isFinite(l.y)).slice(0, 120);
+    if (!Array.isArray(s.desk.q)) s.desk.q = []; s.desk.q = s.desk.q.filter(e => e && Array.isArray(e.ids) && oIds.has(e.desk));
+    for (const g of s.guests) if (g.state === 'deskwait' && !s.desk.q.some(e => e.ids.includes(g.id))) { g.state = 'choose'; g.checkin = 0; g.target = null; }
+    if (!Array.isArray(s.decos)) s.decos = []; s.buzz = clamp(num(s.buzz, DECLINE.buzzStart), 0, 100);
     // JSON turns object references into copies: re-link the janitors' target litter by identity (else loaded games behave differently from live ones)
     for (const q of s.staff) if (q.litterRef) q.litterRef = s.litter.find(l => l.x === q.litterRef.x && l.y === q.litterRef.y) || null;
     return s;
@@ -2438,6 +2910,13 @@
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,
     newGame, step, canPlace, canMove, move, place, sell, buyPlot, setPrice, repairManual, hire, fire,
     goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
+    // Dec 7 2026: parties, front desk, decline and chaos, event decorations, rotating goals
+    PARTY_MIX, PARTY_SPAWN_SCALE, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
+    deskHead, deskInfo, deskLine, deskClerk, checkIn, clerkUnlocked, laneChoices, laneNo, ensureDesk, stepDesk,
+    buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
+    decorate, undecorate, decoOnLane, answerAsk, rgoalProgress, stepRgoal, sameParty,
+    FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
+    COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sim = api;
