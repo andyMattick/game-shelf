@@ -117,6 +117,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-07",
+   "text": "Staff shifts, breaks, stress and quitting, Staff Room; walking away no longer wins"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Marge the ball thief and her empire (car, food truck, shop, crew), Pro Shop, shoes at the Front Desk and Shoe Racks, campaign retuned (repair costs counted, booked parties first)"
   },
   {
