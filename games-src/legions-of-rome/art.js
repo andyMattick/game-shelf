@@ -314,5 +314,66 @@
     s = { cv, w: W, h: H, ax: W / 2, ay: H * 0.78 }; cache.set(key, s); return s;
   }
 
-  root.LRArt = { buildTerrain, sprite, galley, mountain, tree, shade, fbm, hash, vnoise, mk };
+  // ---------- resources (an option): a log for wood, a cut stone block for stone, drawn in code ----------
+  function resIcon(c, kind, x, y, s) {
+    c.save(); c.translate(x, y); c.scale(s / 20, s / 20); c.lineJoin = 'round';
+    if (kind === 'wood') {
+      c.rotate(-0.18);
+      const g = c.createLinearGradient(0, -6, 0, 6); g.addColorStop(0, '#a8703c'); g.addColorStop(1, '#5e3a1a');
+      c.fillStyle = g; c.strokeStyle = '#2a170a'; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(-8, -5.5); c.lineTo(6, -5.5); c.lineTo(6, 5.5); c.lineTo(-8, 5.5); c.ellipse(-8, 0, 2.6, 5.5, 0, Math.PI / 2, -Math.PI / 2); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(40,20,8,.55)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-5, -2); c.lineTo(3, -2.4); c.moveTo(-4, 2.2); c.lineTo(4, 1.8); c.stroke();
+      c.fillStyle = '#e8c48c'; c.strokeStyle = '#2a170a'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(6, 0, 3, 5.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.strokeStyle = '#b07a40'; c.lineWidth = 0.8; c.beginPath(); c.ellipse(6, 0, 1.6, 3, 0, 0, Math.PI * 2); c.stroke();
+    } else {
+      c.strokeStyle = '#1f1d1a'; c.lineWidth = 1.4;
+      c.fillStyle = '#d9d5cb'; c.beginPath(); c.moveTo(-8, -3); c.lineTo(-1, -7); c.lineTo(8, -4); c.lineTo(1, 0); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#a39d90'; c.beginPath(); c.moveTo(-8, -3); c.lineTo(1, 0); c.lineTo(1, 7.5); c.lineTo(-8, 4); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#7d776b'; c.beginPath(); c.moveTo(1, 0); c.lineTo(8, -4); c.lineTo(8, 3.5); c.lineTo(1, 7.5); c.closePath(); c.fill(); c.stroke();
+    }
+    c.restore();
+  }
+  // the badge over resource land: its icon, a pick when there is a mine, the pile, and the workers there
+  function resBadge(c, x, y, b, k, font) {
+    const fs = 11 * k, h = 18 * k, parts = [];
+    let w = 20 * k; if (b.mine) w += 14 * k; if (b.pile) w += c.measureText ? (String(b.pile).length * fs * 0.62 + 4 * k) : 14 * k; if (b.workers) w += (String(b.workers).length * fs * 0.62 + 16 * k);
+    const x0 = x - w / 2, y0 = y - h / 2;
+    c.save(); c.beginPath(); const r = 5 * k; c.moveTo(x0 + r, y0); c.arcTo(x0 + w, y0, x0 + w, y0 + h, r); c.arcTo(x0 + w, y0 + h, x0, y0 + h, r); c.arcTo(x0, y0 + h, x0, y0, r); c.arcTo(x0, y0, x0 + w, y0, r); c.closePath();
+    c.fillStyle = 'rgba(28,18,10,.82)'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = b.color || (b.kind === 'wood' ? '#c08a4a' : '#bdb6a6'); c.stroke();
+    let cx = x0 + 10 * k; resIcon(c, b.kind, cx, y, 14 * k); cx += 10 * k;
+    c.font = `800 ${fs}px ${font || 'Georgia, serif'}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+    if (b.mine) { c.font = `${fs}px sans-serif`; c.fillText('⛏', cx, y + 0.5); cx += 14 * k; c.font = `800 ${fs}px ${font || 'Georgia, serif'}`; }
+    if (b.pile) { c.fillStyle = '#ffe7a8'; c.fillText(String(b.pile), cx, y + 0.5); cx += String(b.pile).length * fs * 0.62 + 4 * k; }
+    if (b.workers) { c.fillStyle = '#f6e3a8'; c.font = `${fs * 0.95}px sans-serif`; c.fillText('👷', cx, y + 0.5); cx += 13 * k; c.font = `800 ${fs}px ${font || 'Georgia, serif'}`; c.fillText(String(b.workers), cx, y + 0.5); }
+    c.restore(); void parts;
+    return [x0, y0, x0 + w, y0 + h];
+  }
+  // what the badges show, from a state with resources on: [{ p, kind, mine, pile, workers, haulers: [{ pid, n }] }]
+  function resMarks(st) {
+    const R = st && st.res; if (!R) return { land: [], other: [] };
+    const out = [], hands = {}, carry = {};
+    for (const h of R.hands) if (h.alive) { (hands[h.loc] = hands[h.loc] || []).push(h); }
+    for (const k of Object.keys(R.land)) { const p = +k, pl = R.pile[p], hs = hands[p] || []; out.push({ p, kind: R.land[p], mine: !!R.mines[p], pile: pl ? pl.wood + pl.stone : 0, workers: hs.length, color: st.own[p] >= 0 ? null : null }); }
+    for (const k of Object.keys(hands)) { const p = +k; if (R.land[p]) continue; const hs = hands[p], cargo = hs.reduce((a, h) => a + h.cargo.wood + h.cargo.stone, 0); carry[p] = { p, n: hs.length, cargo }; }
+    for (const k of Object.keys(R.pile)) { const p = +k; if (R.land[p] || carry[p]) continue; const q = R.pile[p]; carry[p] = { p, n: 0, cargo: 0, pile: q.wood + q.stone }; }
+    return { land: out, other: Object.values(carry) };
+  }
+  // the words floating over the map for each resource effect: [{ p, text }] (both renderers)
+  const RES_FX = { mines: 1, haul: 1, hauls: 1, job: 1, resCapture: 1, captives: 1, craft: 1, cbids: 1, lootIn: 1, survey: 1, cityShare: 1 };
+  const amt = u => [u && u.wood && u.wood + ' wood', u && u.stone && u.stone + ' stone'].filter(Boolean).join(', ');
+  function resFx(f) {
+    const out = [];
+    if (f.kind === 'mines') { for (const x of f.list) out.push({ p: x.at, text: `+${x.n} ${x.res}${x.stock ? ' (to the store)' : ''}` }); for (const h of f.hauls || []) if (h.un) out.push({ p: h.at, text: `📦 +${amt(h.un)}` }); }
+    if (f.kind === 'haul') out.push({ p: f.to, text: f.un ? `📦 +${amt(f.un)}` : f.ld ? `🧺 ${amt(f.ld)}` : f.kind === 'haul' && f.cargo && (f.cargo.wood + f.cargo.stone) ? `🧺 ${amt(f.cargo)}` : '👷' });
+    if (f.kind === 'job') out.push({ p: f.at, text: f.job === 'mine' ? '⛏ to the mine' : '🧺 to hauling' });
+    if (f.kind === 'hauls') for (const h of f.list) { if (h.hit) out.push({ p: h.hit.at, text: '🏹 Hauler cut down!' }); else if (h.miss) out.push({ p: h.miss.at, text: '🏹 The hauler gets through' }); else if (h.un) out.push({ p: h.at, text: `📦 +${amt(h.un)}` }); else if (h.to != null) out.push({ p: h.to, text: '👷' }); }
+    if (f.kind === 'resCapture') out.push({ p: f.at, text: [f.caught && `⛓ ${f.caught} workers caught`, f.fled && `🏃 ${f.fled} fled`, (f.pile && (f.pile.wood || f.pile.stone)) && `🧺 ${amt(f.pile)} to carry off`].filter(Boolean).join(' · ') || '⛓' });
+    if (f.kind === 'captives') out.push({ p: f.at, text: `${f.recruited ? `🤝 ${f.recruited} recruited` : ''}${f.recruited && f.killed ? ' · ' : ''}${f.killed ? `✕ ${f.killed} killed` : ''}` });
+    if (f.kind === 'craft') out.push({ p: f.at, text: `🛠️ ${f.name} joins` });
+    if (f.kind === 'lootIn') out.push({ p: f.at, text: `📦 loot +${amt(f.un)}` });
+    if (f.kind === 'survey') out.push({ p: f.at, text: f.found ? `🧭 ${f.res === 'wood' ? 'Wood' : 'Stone'} found!` : `🧭 Nothing found (rolled ${f.roll}, needed ${f.need} or less)` });
+    if (f.kind === 'cityShare') out.push({ p: f.at, text: `📦 ${amt(f)} taken from the store` });
+    return out.filter(x => x.p != null && x.text);
+  }
+  root.LRArt = { buildTerrain, sprite, galley, mountain, tree, shade, fbm, hash, vnoise, mk, resIcon, resBadge, resMarks, resFx, RES_FX };
 })(typeof window !== 'undefined' ? window : globalThis);
