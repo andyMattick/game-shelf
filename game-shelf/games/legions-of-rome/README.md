@@ -7,8 +7,9 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 ## Files
 - `map.js`: the coastlines from Hibernia to Parthia and Aethiopia, 78 provinces and 23 seas, grown from their centres
   over a grid; adjacency and straits. Every war gets its own map (`generate`): about 12 provinces a player, merged from
-  the seed, with fair starts (DESIGN.md "Every war its own map"). The old 47-province board stays as the `classic` map
-  for saved wars from before Dec 7, 2026.
+  the seed, with fair starts (DESIGN.md "Every war its own map"). The old 47-province classic board is gone (Andy,
+  Dec 7, 2026): a save or room from before every war had its own map says "This save is from an older version and
+  can't be continued" (`LR.isOldSave`, `LR.OLD_SAVE`); tests that need fixed ground use `tests/fixed-map.js` (`mapSpec`).
 - `engine.js`: the rules and the bots (pure JS, runs in node). `tests/sim.js` plays all-bot games.
 - `help.js`: the game explains itself (pure functions over one seat's view, shared by the UI and the tests): the 💡
   advice line, the bots' intents, status lines, checklists for blocked actions, march choices, "while you were away"
@@ -58,7 +59,8 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
   where a general stands). DESIGN.md "Bought troops go to any city".
 
 ## Updates (optional, chosen on the title screen)
-- **How the war ends**: *Last Caesar* (the classic fight to the end, with a 60-round safety net scored on points), or a
+- **How the war ends**: *Last Caesar* (the fight to the end, won only by capture; the 60-round safety net scored on
+  points is a backstop the bots are tuned to stay well clear of: DESIGN.md "How the war ends, Dec 7"), or a
   **war of 3, 5 or 8 years** (5 by default; 4 rounds a year) won on victory points. This replaces the old 20-round
   "short war" switch: an old saved choice or saved game with it becomes a 5-year war.
 - **Weather** (on): each round is a season. Storms close seas to sailing; snow, mud and sandstorms end a march on
@@ -77,7 +79,7 @@ on what. They're explained in How to play and the ❓ Key.
 
 | Category | Points |
 |---|---|
-| Provinces | 2 for every 5 talents of tribute a province pays (2 or 4 each) |
+| Provinces | 1 for every 3 talents of tribute a province pays (1, 2 or 3 a base province; a merged one pays the sum) |
 | Cities | 2 each |
 | Walls | 2 for each walled city |
 | Roads | 1 each (both ends still yours) |
@@ -229,7 +231,7 @@ The words, the defaults and what is flagged for Andy are in DESIGN.md ("Deeper s
   **3 walls**, each bought as one more layer, in any mix of **three kinds**: a **palisade** (2 wood; catapults hit it on
   4+), a **rampart** (1 wood + 1 stone; 5+) and a **stone wall** (2 stone; 6). Prices follow the resource scheme: bases
   20, 30 and 40 talents, twice that without the wood or stone, half with all of it. With Resources off there is one
-  kind, the wall, 25 talents, hit on 5+. **Catapults go first**: while a wall stands, all the besiegers' catapults
+  kind, the wall, 24 talents, hit on 5+. **Catapults go first**: while a wall stands, all the besiegers' catapults
   together roll **one die** each exchange at the outermost wall; each catapult beyond the first takes 1 off the number
   needed, and so does a sapper or an engineer, never below 2. **One hit breaks a wall.** The defenders shoot every
   exchange. No repair, no walls bought for a city under siege; with every wall down the city is stormed as before.
@@ -357,6 +359,23 @@ stronger than the besiegers next door is uncommon). Found by the sims and fixed:
 ceasefire is fought next by the Caesar on turn; and no recruits muster at a home where enemy troops stand with no siege
 (the garrison broke out while a relief column fell back).
 
+## Andy's decisions of Dec 7, 2026 (after the new map)
+- Map fairness approved: starts 4 apart at 5 and 6 players, 25% tribute fairness at 6 (Andy, Dec 7).
+- **A last-Caesar war must end by capture**; a war of N years still ends on points. The bots were tuned for it (bot
+  choices only: joint attacks, "war fever" in last-Caesar wars, galleys carrying stranded legions across the sea,
+  generals fetching leaderless troops). A rising-inflation squeeze was tried and changed nothing, so none ships.
+  DESIGN.md "How the war ends, Dec 7".
+- The classic map and old saves are gone (see Files); Olympics are one throw per event (see the Olympics); the victory
+  points text says 1 per 3 talents.
+
+**Sims after these changes** (300 all-bot games each, 2 to 6 players, `node tests/sim.js 100 '<options>' 0|100|200`,
+0 errors in every run; before: the 300-game runs on the same seeds just before the changes):
+| Options | Ended by capture | Rounds (median) | Battles a war | Win rates by personality |
+|---|---|---|---|---|
+| all off, a war of 5 years | 26 of 300 (was 3) | 21 | 12.4 (was 9.4) | builder 37, conqueror 27, horselord 20, just 32, navigator 21, serpent 18, vulture 25, wall 20 |
+| all off, last Caesar | 239 of 300, **80%** (was 14, 5%) | **35** (was 61) | 33.7 (was 14.4) | builder 26, conqueror 25, horselord 14, just 38, navigator 22, serpent 22, vulture 23, wall 29 |
+| Olympics + Resources + Sieges, simultaneous, last Caesar | 213 of 300, 71% (was 22, 7%) | 47 (was 61) | 33.3 (was 15.6) | builder 20, conqueror 21, horselord 30, just 29, navigator 23, serpent 26, vulture 29, wall 23 |
+
 ## The Olympics (setup option, Dec 7, 2026)
 Andy's design; the rules, his defaults and ours (all flagged) are in DESIGN.md ("The Olympics"), each naming its function
 in `engine.js` (`LR.OLY_RULES`).
@@ -373,8 +392,9 @@ in `engine.js` (`LR.OLY_RULES`).
   events and his archery; every score counts to the hundredth (Andy, Dec 7, later); everyone plays their events at once on their own screen (a "Pass to <name>" cover on one
   device); the scores are revealed together; event medals pay at once; the medal table's top 3 pick prize bundles.
 - **Events** (`olympics.js`): infantry the javelin, cavalry the chariot race, catapults the target shoot, generals
-  archery. 1, 2 or 3+ units sent give 1, 2 or 3 tries; the best counts. A 3-second how-to, a free practice try, the
-  tries and a result screen. Touch (tap, hold, swipe, drag; buttons at least 44 px) and mouse and keyboard (click,
+  archery. **One throw per event** (Andy, Dec 7, 2026): each extra unit of the same type sent adds +10% to that throw,
+  at most +30% (`olyExtra`, default, flagged; "3 catapults: one shot, +20%"), on top of a general's level bonus. A
+  3-second how-to, a free practice try, the one scored throw and a result screen. Touch (tap, hold, swipe, drag; buttons at least 44 px) and mouse and keyboard (click,
   Space, arrows); every bar moves by the clock and the race runs in fixed steps, so a slow phone isn't unfair.
 - **Medals**: 1 athlete gold; 2 gold and silver; more, all three. **Ties share the medal** and its prize (two golds, then
   bronze); on the table equal points share a place, tied Caesars pick in turn order (a tie at 3rd lets 4 pick).
@@ -643,8 +663,8 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
 - `node tests/resources.js` (no browser): the Resources option, every named rule (`LR.RES_RULES`) on a board laid out
   by hand, placement over 200 seeds, prices and floors, yields, hauling, capture, loot, craftsmen and their bids, one
   test per skill, trades in both modes, determinism and replay, and the game unchanged with the option off.
-- `node tests/rules-olympics.js` (no browser): the Olympics: years 4 and 8, entries and their checks, skip, tries by
-  count, scores checked, medals with 1, 2, 3 and 4 athletes, a two-way tie for gold (shared, both paid), a tie at the
+- `node tests/rules-olympics.js` (no browser): the Olympics: years 4 and 8, entries and their checks, skip, one throw
+  per event and the extra units' lift, scores checked, medals with 1, 2, 3 and 4 athletes, a two-way tie for gold (shared, both paid), a tie at the
   overall top-3 cut (both pick, in turn order), the pick order, the hero bundle, a full cap, every kind of negotiation
   refused during the Games, the countdown (rounds 10, 11, 12) and its prizes (the same draw the Games offer), the truce
   (attacks refused, rounds 12 to 14, both modes), sieges lifted at the truce (besiegers out or camped, walls kept), a

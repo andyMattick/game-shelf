@@ -1,12 +1,14 @@
 /* Legions of Rome: the Olympic events (Andy, Dec 7, 2026; DESIGN.md "The Olympics"). Four short games of real skill,
  * drawn on a 2D canvas in a colosseum, all art made here in code. The rules (who enters, medals, prizes) are in
- * engine.js; this file only plays a Caesar's events and hands back his tries: LROly.run({ events: [{ ev, tries }],
- * name, color, onDone(scores) }) where scores is { i: [..], c: [..], k: [..], g: [..] } (one number per try).
+ * engine.js; this file only plays a Caesar's events and hands back his throws: LROly.run({ events: [{ ev, n, plus, lv }],
+ * name, color, onDone(scores) }) where scores is { i: [x], c: [x], k: [x], g: [x] }: one throw per event (Andy, Dec 7,
+ * 2026: no more tries). n units sent; plus is the % that extra units add (+10% each extra, at most +30%), lv a general's
+ * level bonus %; the engine adds them when the scores are revealed.
  *   i  Javelin: stop the power bar, then the angle bar. Longest throw wins (metres).
  *   c  Chariot race: steer between three lanes to dodge, whip when the whip ring is green. Fastest time wins (seconds).
  *   k  Target shoot: set the catapult's angle and power, allowing for the wind shown. Closest to the bullseye wins.
- *   g  Archery: a moving target and a swaying aim; release at the right moment, 3 arrows a try. Highest score wins.
- * Each event: a 3-second how-to card, a free practice try that doesn't count (it can be skipped), the scored tries,
+ *   g  Archery: a moving target and a swaying aim; release at the right moment, 3 arrows a round. Highest score wins.
+ * Each event: a 3-second how-to card, a free practice try that doesn't count (it can be skipped), the one scored throw,
  * and a result screen. Phones: big buttons, tap, hold, swipe and drag. Computers: click, Space and the arrow keys.
  * Fair on a slow phone: every bar and target moves by the clock (performance.now), presses are judged at the moment of
  * the press, and the race runs in fixed 1/120 s steps of game time, so the frame rate never changes a score. */
@@ -26,7 +28,7 @@
     k: { name: 'Target shoot', icon: '🪨', unit: 'm', hi: false, troop: 'catapults', fmt: x => x.toFixed(2) + ' m off',
       howto: ['Set the <b>angle</b> and the <b>power</b>: drag on the field, or use the buttons or arrow keys.', 'Watch the <b>wind</b> flag: it carries the stone.', 'Fire! Closest to the bullseye wins.'] },
     g: { name: 'Archery', icon: '🏹', unit: 'pts', hi: true, troop: 'generals', fmt: x => x.toFixed(2) + ' points',
-      howto: ['The target slides and your aim sways.', 'Tap to loose an arrow when the aim sits on the gold. The target keeps moving while the arrow flies.', '3 arrows a try; the highest score wins.'] }
+      howto: ['The target slides and your aim sways.', 'Tap to loose an arrow when the aim sits on the gold. The target keeps moving while the arrow flies.', '3 arrows in your round; the highest score wins.'] }
   };
 
   // ---------- styles (kept here so the event screens travel as one file) ----------
@@ -351,9 +353,15 @@
 
   // ===================== the stage: one Caesar's events, one after another =====================
   let cur = null;
+  // one throw per event (Andy, Dec 7, 2026): what it is called, and the line on the how-to card ("3 catapults: one shot, +20%")
+  const shotWord = ev => (ev === 'i' ? 'throw' : ev === 'c' ? 'race' : ev === 'k' ? 'shot' : 'round of 3 arrows');
+  function entryLine(ent) {
+    const E = EV[ent.ev], n = ent.n || 1, troop = n > 1 ? E.troop : ({ infantry: 'infantry', cavalry: 'cavalry', catapults: 'catapult', generals: 'general' })[E.troop] || E.troop;
+    return `<b>${n} ${troop}: one ${shotWord(ent.ev)}${ent.plus ? `, +${ent.plus}%` : ''}.</b>${ent.lv ? ` Your general's level adds +${ent.lv}%.` : ''} After a free practice, only one counts.`;
+  }
   function run(opts) {
     css(); close();
-    const events = (opts.events || []).filter(e => e.tries > 0), scores = {};
+    const events = (opts.events || []).filter(e => (e.n || e.tries) > 0), scores = {};
     const box = doc.createElement('div'); box.className = 'olyStage'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Olympic events');
     box.innerHTML = `<div class="olyHead"><span class="evn"></span><span class="tr"></span><span class="bs"></span></div><div class="olyBox"><canvas></canvas><div class="olyCard hidden"><div class="in"></div></div></div><div class="olyCtl"></div><div class="olyKeys"></div>`;
     doc.body.appendChild(box);
@@ -363,7 +371,7 @@
     const e = () => events[S.ei], ev = () => EV[e().ev];
     function head() {
       box.querySelector('.evn').textContent = `${ev().icon} ${ev().name}`;
-      box.querySelector('.tr').textContent = S.mode === 'card' ? '' : S.practice ? 'Practice: it doesn\'t count' : `Try ${S.tries.length + 1} of ${e().tries}`;
+      box.querySelector('.tr').textContent = S.mode === 'card' ? '' : S.practice ? 'Practice: it doesn\'t count' : `Your one ${shotWord(e().ev)}: it counts`;
       const best = S.tries.length ? S.tries.reduce((b, x) => (b == null || (ev().hi ? x > b : x < b) ? x : b), null) : null;
       box.querySelector('.bs').textContent = best != null ? 'Best: ' + ev().fmt(best) : '';
     }
@@ -407,11 +415,11 @@
     function onKeyUp() { /* holds are handled by the browser's key repeat */ }
     root.addEventListener('keydown', onKey); root.addEventListener('keyup', onKeyUp);
 
-    // the flow of one event: how-to (3 s), the practice try (can be skipped), the scored tries, the result
+    // the flow of one event: how-to (3 s), the practice try (can be skipped), the one scored throw, the result
     function startEvent() {
       S.tries = []; S.mode = 'card'; S.game = null; buttons(null); head();
       const E = ev(), ent = e();
-      showCard(`<h2>${E.icon} ${E.name}</h2><div class="mut">Your ${ent.n} ${E.troop} give you <b>${ent.tries} ${ent.tries > 1 ? 'tries' : 'try'}</b>; the best one counts.</div><ol>${E.howto.map(x => `<li>${x}</li>`).join('')}</ol><div class="bar"><i></i></div><div class="row"><button data-go>Start</button></div>`, () => practiceAsk());
+      showCard(`<h2>${E.icon} ${E.name}</h2><div class="mut">${entryLine(ent)}</div><ol>${E.howto.map(x => `<li>${x}</li>`).join('')}</ol><div class="bar"><i></i></div><div class="row"><button data-go>Start</button></div>`, () => practiceAsk());
       S.cardTap = true;
       const bar = cardIn.querySelector('.bar i'), t0 = now(), mine = S.onCard;
       (function tick() { if (S.onCard !== mine) return; const k = (now() - t0) / 3; bar.style.width = Math.min(100, k * 100) + '%'; if (k >= 1) return S.cardGo(); setTimeout(tick, 50); })();
@@ -432,11 +440,9 @@
       S.tries.push(score); head();
       const best = prev == null || (E.hi ? score > prev : score < prev);
       if (best && Snd()) Snd().cheer();
-      if (S.tries.length < e().tries) { showCard(`<h2>${E.fmt(score)}</h2><p>${best ? (prev == null ? 'A good start!' : 'A new best!') : 'Your best still stands.'}</p><div class="row"><button data-go>Next try</button></div>`, () => play(false)); S.cardTap = true; return; }
-      scores[e().ev] = S.tries.slice();
-      const bestAll = S.tries.reduce((b, x) => (E.hi ? Math.max(b, x) : Math.min(b, x)));
-      const last = S.ei === events.length - 1;
-      showCard(`<h2>${E.icon} ${E.name}: done</h2><table>${S.tries.map((x, i) => `<tr><td>Try ${i + 1}</td><td style="text-align:right"><b${x === bestAll ? ' style="color:#f2d16b"' : ''}>${E.fmt(x)}</b>${x === bestAll ? ' ★' : ''}</td></tr>`).join('')}</table><div>Your best: <span class="big">${E.fmt(bestAll)}</span></div><p class="mut">Nobody sees it until everyone has played. Then all the scores are shown together.</p><div class="row"><button data-go>${last ? 'Send my scores 🏟️' : 'Next event: ' + EV[events[S.ei + 1].ev].name}</button></div>`, () => { if (last) { cur && cur.close(); opts.onDone && opts.onDone(scores); } else { S.ei++; startEvent(); } });
+      scores[e().ev] = S.tries.slice(0, 1); // one throw per event
+      const last = S.ei === events.length - 1, pl = (e().plus || 0) + (e().lv || 0);
+      showCard(`<h2>${E.icon} ${E.name}: done</h2><div>Your ${shotWord(e().ev)}: <span class="big">${E.fmt(score)}</span></div>${pl ? `<p>🎖️ <b>+${pl}%</b> is added when the scores are revealed (${[e().plus && `+${e().plus}% for ${e().n} ${E.troop}`, e().lv && `+${e().lv}% for your general's level`].filter(Boolean).join(', ')}).</p>` : ''}<p class="mut">Nobody sees it until everyone has played. Then all the scores are shown together.</p><div class="row"><button data-go>${last ? 'Send my scores 🏟️' : 'Next event: ' + EV[events[S.ei + 1].ev].name}</button></div>`, () => { if (last) { cur && cur.close(); opts.onDone && opts.onDone(scores); } else { S.ei++; startEvent(); } });
       S.cardTap = false;
     }
     function frame() {

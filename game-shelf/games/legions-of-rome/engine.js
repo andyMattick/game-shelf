@@ -13,8 +13,11 @@
   const LRMap = root.LRMap || (typeof require !== 'undefined' ? require('./map.js') : null);
   const M = LRMap.build();
   const P = M.provinces, SEA = M.seas; // the map in use: map.js changes these arrays in place for each war (useMap)
-  // useMap: make st's own map the one in use (st.map: a generated map; none: the classic board of older saves)
-  const useMap = st => { if (st && st.players && st.own) LRMap.use(st.map || null); return st; };
+  // useMap: make st's own map the one in use (st.map: the war's generated map). The classic board and saves from before
+  // every war had its own map are gone (Andy, Dec 7, 2026): a state with no map is refused with OLD_SAVE (isOldSave)
+  const OLD_SAVE = "This save is from an older version and can't be continued.";
+  const isOldSave = st => !!(st && st.players && st.own && !(st.map && st.map.kind === 'gen' && Array.isArray(st.map.groups)));
+  const useMap = st => { if (isOldSave(st)) throw new Error(OLD_SAVE); if (st && st.players && st.own) LRMap.use(st.map); return st; };
   const COLORS = [
     { name: 'Purple', hex: '#7b3fa0' }, { name: 'Crimson', hex: '#b8262e' }, { name: 'Gold', hex: '#d39b1e' },
     { name: 'Blue', hex: '#2f63b8' }, { name: 'Green', hex: '#2f8a4c' }, { name: 'Bronze', hex: '#8a5a2b' }
@@ -83,20 +86,12 @@
       opts: o, inflation: 1, pendInfl: 0, players: [], own: P.map(() => -1), city: P.map(() => 0), fort: P.map(() => 0), roads: [], army: P.map(() => ({})),
       leaders: [], galleys: [], battles: [], battle: null, treaties: [], offers: [], oath: {}, weather: { season: 0, land: {}, sea: {} }, log: [], fx: { seq: 0 }, fxq: [], winner: null };
     st.gid = st.seed;
-    let homeIds, colOf;
-    if (o.map === 'classic') {
-      // the classic board (older saves, and tests that need fixed ground): its homes in clockwise turn order, colours by home
-      LRMap.use(null);
-      const homes = M.HOMES_BY_N[n].slice().sort((a, b) => M.HOME_ORDER.indexOf(a) - M.HOME_ORDER.indexOf(b));
-      homeIds = homes.map(h => M.byName[h]); colOf = i => M.HOME_ORDER.indexOf(homes[i]);
-    } else {
-      // every war its own map (Dec 7, 2026): sized to the players, merged and with starts from the seed (map.js);
-      // the seats keep their colours (seat 1 purple, seat 2 crimson...) and take the starts in order
-      // mapSpec: the same map again (another war on this board; tests that stage a war on the board already drawn)
-      const ms = o.mapSpec; delete o.mapSpec;
-      st.map = ms && ms.kind === 'gen' && ms.n === n && Array.isArray(ms.groups) ? clone(ms) : LRMap.generate(st.gid, n); LRMap.use(st.map);
-      homeIds = st.map.homes.slice(); colOf = i => i;
-    }
+    // every war its own map (Dec 7, 2026): sized to the players, merged and with starts from the seed (map.js); the seats
+    // keep their colours (seat 1 purple, seat 2 crimson...) and take the starts in order. The classic board is gone (Andy,
+    // Dec 7, 2026). mapSpec: the same map again (another war on this board; tests that stage a war on fixed ground)
+    const ms = o.mapSpec; delete o.mapSpec; delete o.map;
+    st.map = ms && ms.kind === 'gen' && ms.n === n && Array.isArray(ms.groups) && Array.isArray(ms.homes) && ms.homes.length >= n ? clone(ms) : LRMap.generate(st.gid, n); LRMap.use(st.map);
+    const homeIds = st.map.homes.slice(), colOf = i => i;
     st.own = P.map(() => -1); st.city = P.map(() => 0); st.fort = P.map(() => 0); st.army = P.map(() => ({}));
     const S0 = o.richStart ? RICH : START;
     list.forEach((p, i) => {
@@ -185,8 +180,10 @@
   function botAccepts(st, from, to) {
     if (oathbreaker(st, from)) return false;
     const me = persona(st, to);
-    if (me.accept >= 1) return true;
     const power = pid => income(st, pid) + st.army.reduce((s, row) => s + (row[pid] ? count(row[pid]) * 5 : 0), 0);
+    const fv = fever(st); // fever (a last-Caesar war): no peace for a weaker rival, more and more often
+    if (fv && power(from) < power(to) && whim(st, to, from + 77) < fv * 0.85) return false;
+    if (me.accept >= 1) return true;
     const border = P.some(p => st.own[p.id] === to && p.adj.some(q => st.own[q] === from));
     const fear = power(from) / Math.max(1, power(to));
     return whim(st, to, from + 50) < me.accept * (fear > 1.2 ? 1.6 : 1) * (border ? 1 : 1.4);
@@ -1536,7 +1533,7 @@
     if (olyDue(st)) olyStart(st); // the Olympics: at the start of year 4, 8... before the first turn of the round
   }
   // ---------- victory points (a war of N years): everything public, so everyone can play toward them ----------
-  // (prov is per 6 talents of a province's value, gold is talents per point; tuned with tests/sim.js so no personality
+  // (prov is points per 6 talents of a province's value, so 1 point per 3 talents; gold is talents per point; tuned with tests/sim.js so no personality
   // runs away with it)
   const VP = { prov: 2, city: 2, fort: 2, road: 1, gen: 2, pris: 1, home: 10, caesar: 16, win: 4, galley: 2, gold: 25, oath: -6 };
   const VP_NAME = { prov: 'Provinces', city: 'Cities', fort: 'Walls', road: 'Roads', gen: 'Generals', pris: 'Prisoners held', home: 'Home held', caesar: 'Caesars captured', win: 'Triumphs', galley: 'Galleys', gold: 'Treasury', oath: 'Oathbreaker' };
@@ -1580,6 +1577,39 @@
   const strength = u => u.i * 1 + u.c * 1.5 + u.k * 2.2;
   function defStrength(st, p, pid) { const u = units(st, p, pid); return strength(u) + (st.fort[p] && st.own[p] === pid ? (deepOn(st) ? wallLayers(st, p).reduce((s, l) => s + wallLeft(l) * 0.8, 0) : st.fort[p] > 1 ? 4 : 2.5) : 0); } // deeper sieges: every wall's hits left
   function threatTo(st, p, pid) { let t = 0; for (const q of [p].concat(P[p].adj)) for (const o of presentPids(st, q)) if (o !== pid && leadersAt(st, q, o).length) t = Math.max(t, strength(units(st, q, o))); return t; }
+  // ---- war fever and joint attacks (Dec 7, 2026; bot choices only, never dice or rules) ----
+  // On the generated maps bots attacked far less than on the old board (about 2.5 land attacks a war against 6) and few
+  // last-Caesar wars ended by capture. Two fixes, both choices only:
+  // joinIn: a legion counts the friendly legions next door that can still march this turn, so armies gather and strike
+  //   together instead of each waiting to be strong enough alone (every war);
+  // fever (a last-Caesar war only): from year 3 to year 7 the bots grow bolder (and bolder still to year 12): slimmer odds,
+  //   a smaller home guard, big armies march on the nearest rival Caesar (wherever he stands), the weak and isolated are
+  //   hunted down, and stranded legions are carried across the sea (bridgeSea). DESIGN.md "How the war ends, Dec 7".
+  const FEVER_FROM = 8, FEVER_SPAN = 20, FEVER_MAX = 2, JOIN_W = 0.55, JOIN_FEVER = 0.4;
+  // (past 1 it keeps rising, to 2 by round 48: the late war's desperation)
+  const fever = st => (st.opts.roundLimit ? 0 : Math.max(0, Math.min(FEVER_MAX, (st.round - FEVER_FROM) / FEVER_SPAN)));
+  function joinIn(st, pid, to, L, u) {
+    if (L.kind === 'caesar') return 0;
+    let s = 0;
+    for (const q of [L.loc].concat(P[to].adj)) {
+      if (q === to || !P[to].adj.includes(q)) continue; // one land step from the target
+      const gens = leadersAt(st, q, pid).filter(l => !l.moved && l.id !== L.id && l.kind === 'general').length; if (!gens) continue;
+      const f = fresh(st, q, pid), left = q === L.loc ? { i: f.i - u.i, c: f.c - u.c, k: f.k - u.k } : f;
+      const keep = q === st.players[pid].home ? 4 : 0, n = Math.max(0, Math.min(count(left) - keep, gens * LEGION));
+      if (n > 0) s += strength(left) * n / Math.max(1, count(left));
+    }
+    return s * (JOIN_W + JOIN_FEVER * fever(st));
+  }
+  // the landmass of each province (by land steps), per map
+  let compCache = null;
+  function landmass() {
+    if (compCache && compCache.key === M.key) return compCache.c;
+    const c = P.map(() => -1); let k = 0;
+    for (const p of P) if (c[p.id] < 0) { const q = [p.id]; c[p.id] = k; while (q.length) { const a = q.shift(); for (const b of P[a].adj) if (c[b] < 0) { c[b] = k; q.push(b); } } k++; }
+    compCache = { key: M.key, c }; return c;
+  }
+  // what each Caesar has under arms (public): the hunted are the weak
+  const powerOf = (st, q) => { let s = 0; for (const row of st.army) if (row[q]) s += strength(row[q]); return s; };
   function landDist(from, to) { if (from === to) return 0; const seen = new Map([[from, 0]]), q = [from]; while (q.length) { const a = q.shift(); for (const b of P[a].adj) if (!seen.has(b)) { seen.set(b, seen.get(a) + 1); if (b === to) return seen.get(b); q.push(b); } } return 99; }
   function botAction(st, pid) {
     if (st.oly) return olyBot(st, pid); // the Olympics
@@ -1592,7 +1622,7 @@
       if (b.siege) { // storm when clearly stronger, leave when clearly weaker, otherwise dig in (after the first exchange)
         if (!b.fired) return { t: 'fight' };
         const per = persona(st, pid), mine = strength(units(st, b.at, pid)), theirs = defStrength(st, b.at, b.def), to = retreatTo(st), blind = wallsUp(st, b.at) && !siegeCats(st, b); // starveOnly
-        if (!blind && mine >= theirs * (per.siege ? 1.15 : per.ratio + 0.3) + 1) return { t: 'fight', all: true };
+        if (!blind && mine >= theirs * (per.siege ? 1.15 : per.ratio + 0.3 - 0.35 * Math.min(1, fever(st))) + 1) return { t: 'fight', all: true }; // fever: storm sooner
         if ((blind || mine < theirs * 0.6 * (per.guard > 1.5 ? 1.4 : 1)) && to.length) return { t: 'retreat', to: to[0] };
         return { t: 'dig' };
       }
@@ -1607,28 +1637,30 @@
     if (st.step === 'buy') { const tb = botTable(st, pid); if (tb) return tb; const b = botUse(st, pid, botBuy(st, pid)); return olySaveStop(st, pid, b) ? { t: 'endTurn' } : b; }
     // ---- moving ----
     const home = me.home;
-    // galleys first: head for seas next to my legions or toward enemy galleys we outnumber
+    const goal = objectives(st, pid), per = persona(st, pid);
+    // galleys first: head for seas next to my legions or toward enemy galleys we outnumber (fever: the bridge to an
+    // overseas Caesar)
     for (const g of st.galleys.filter(x => x.alive && x.pid === pid && !x.moved)) {
       const opts = sailReach(st, g.id); if (!opts.size) continue;
-      let best = null, bs = sea_score(st, pid, g.sea, g);
-      for (const [z] of opts) { if (breachOf(st, pid, { t: 'sail', to: z }) != null) continue; const s = sea_score(st, pid, z, g); if (s > bs + 0.5) { bs = s; best = z; } }
+      let best = null, bs = sea_score(st, pid, g.sea, g, goal);
+      for (const [z] of opts) { if (breachOf(st, pid, { t: 'sail', to: z }) != null) continue; const s = sea_score(st, pid, z, g, goal); if (s > bs + 0.5) { bs = s; best = z; } }
       if (best != null) return { t: 'sail', galley: g.id, to: best };
     }
     // legions
     let bestMove = null, bestS = 1;
-    const goal = objectives(st, pid), per = persona(st, pid);
     for (const L of st.leaders.filter(l => l.alive && l.pid === pid && !l.moved)) {
       // Caesar stays home behind the walls, unless there's no general left to lead the army out
       if (L.kind === 'caesar') {
         const gensAtHome = leadersAt(st, L.loc, pid).some(l => l.kind === 'general');
         const anyGen = st.leaders.some(l => l.alive && l.pid === pid && l.kind === 'general' && !l.moved);
-        if (gensAtHome || (anyGen && count(units(st, L.loc, pid)) < 24) || count(units(st, L.loc, pid)) < 14) continue;
+        const fv = 1 - 0.4 * Math.min(1, fever(st)); // fever: a crowd at home marches out with its Caesar sooner
+        if (gensAtHome || (anyGen && count(units(st, L.loc, pid)) < 24 * fv) || count(units(st, L.loc, pid)) < 14 * fv) continue;
       }
       const at = L.loc, f = fresh(st, at, pid), all = units(st, at, pid);
       const others = leadersAt(st, at, pid).filter(l => l.id !== L.id);
       const holds = true; // troops may stay behind without a leader now (they just can't march, and fight at -1)
       // keep a garrison at home and in threatened cities
-      const keep = at === home ? Math.min(count(all), Math.max(2, Math.round((Math.ceil(threatTo(st, home, pid) * 1.3) + 2) * per.guard))) : st.city[at] && threatTo(st, at, pid) > 0 && holds ? Math.min(count(all), Math.ceil(threatTo(st, at, pid))) : 0;
+      const keep = at === home ? Math.min(count(all), Math.max(2, Math.round((Math.ceil(threatTo(st, home, pid) * 1.3) + 2) * per.guard * (1 - 0.35 * fever(st))))) : st.city[at] && threatTo(st, at, pid) > 0 && holds ? Math.min(count(all), Math.ceil(threatTo(st, at, pid) * (1 - 0.3 * Math.min(1, fever(st))))) : 0;
       const take = capLegion(takeFrom(f, count(all) - keep, holds, all));
       const variants = [take];
       if (count(take) > 3 && holds) variants.push(takeFrom(f, 2, true, all)); // a small detachment for easy land
@@ -1689,7 +1721,25 @@
     // targets: enemy homes (where the Caesars sit), enemy armies, and land not mine
     const homes = st.players.filter(p => !p.out && p.id !== pid).map(p => p.home);
     const open = P.filter(p => st.own[p.id] !== pid).map(p => p.id);
-    return { D, homes, open };
+    // fever: where the rival Caesars actually stand (an isolated Caesar away from home is a target too), and what each has
+    const fv = fever(st), caesars = fv ? st.leaders.filter(l => l.alive && l.kind === 'caesar' && l.pid !== pid && !st.players[l.pid].out).map(l => l.loc) : homes;
+    const power = fv ? st.players.map(p => (p.out ? 0 : powerOf(st, p.id))) : null;
+    // overseas: a rival Caesar no legion of mine can reach by land (the last two empires often face each other across the
+    // sea on these maps): the galleys must carry the war to him
+    // (by landmass: legions on a landmass with no rival Caesar are stranded, and need galleys to reach the war)
+    let overseas = false, comp = null, foeComp = null, stranded = 0, sdist = null;
+    if (fv) {
+      comp = landmass(); foeComp = new Set(caesars.map(c => comp[c]));
+      const src = [];
+      for (const p of P) if (!foeComp.has(comp[p.id]) && leadersAt(st, p.id, pid).some(l => l.kind === 'general') && count(units(st, p.id, pid))) { stranded += strength(units(st, p.id, pid)); src.push(p.id); }
+      overseas = stranded >= 8;
+      // land steps from the nearest stranded legion (for the bridge: the nearer my legions, the better the crossing)
+      sdist = P.map(() => 99); for (const a of src) sdist[a] = 0; const q = src.slice();
+      while (q.length) { const a = q.shift(); for (const b of P[a].adj) if (sdist[b] > sdist[a] + 1) { sdist[b] = sdist[a] + 1; q.push(b); } }
+    }
+    // fever: bands of my troops with no general to lead them (8 or more, not at home)
+    const bands = fv ? P.filter(p => p.id !== st.players[pid].home && st.own[p.id] === pid && !leadersAt(st, p.id, pid).some(l => l.kind === 'general') && count(units(st, p.id, pid)) - (st.city[p.id] ? threatTo(st, p.id, pid) : 0) >= 8).map(p => ({ p: p.id, n: count(units(st, p.id, pid)) })) : null;
+    return { D, homes, open, caesars, power, fv, overseas, comp, foeComp, stranded, sdist, bands };
   }
   function moveScore(st, pid, L, at, to, u, r, goal, avail) {
     const n = count(u), owner = st.own[to], me = st.players[pid], per = persona(st, pid), eg = endgame(st);
@@ -1698,6 +1748,8 @@
     const avengeBonus = q => per.avenger && oathbreaker(st, q) ? 30 : 0;
     const foe = presentPids(st, to).find(q => q !== pid);
     const near = (list, p) => list.length ? Math.min(...list.map(x => goal.D[p][x])) : 99;
+    // fever: the weak are hunted (a rival with far less under arms than me), worth up to 25 more
+    const fv = goal.fv || 0, weakBonus = q => (fv && goal.power && q >= 0 && q !== pid ? fv * Math.min(25, Math.max(0, goal.power[pid] / Math.max(1, goal.power[q]) - 1) * 12) : 0);
     let s;
     // lvBot (Dec 7, 2026): a general's level is worth a little more strength on both sides (public), and a general marching
     // (merging no longer costs levels: genKeep)
@@ -1715,12 +1767,12 @@
       // starveOnly: a defended walled city is no target for a legion without catapults (it could only dig in)
       if (wallsUp(st, to) && st.own[to] === foe && count(units(st, to, foe)) && !(u.k + units(st, to, pid).k)) return -1;
       const relief = owner === pid && !!siegeAt(st, to); // reliefAttack: only the column fights; the garrison is sealed in
-      const theirs = defStrength(st, to, foe) * lvEdge(bestLv(st, to, foe)), mine = (strength(u) + (relief ? 0 : strength(units(st, to, pid)))) * edge;
+      const theirs = defStrength(st, to, foe) * lvEdge(bestLv(st, to, foe)), mine = (strength(u) + (relief ? 0 : strength(units(st, to, pid) ) + joinIn(st, pid, to, L, u))) * edge; // joinIn: the legions next door march in too
       // the Wall (per.siege): besieges walled enemy cities when he brings catapults, and relieves his own besieged cities
       const sieger = per.siege && wallsUp(st, to) && st.own[to] === foe && u.k + units(st, to, pid).k > 0, wallBonus = per.siege && (sieger || relief) ? (relief ? 35 : 20) : 0;
       const caesar = leadersAt(st, to, foe).some(l => l.kind === 'caesar');
       if (!count(units(st, to, foe))) s = 50 * (per.prey ? 1.6 : 1) + (caesar ? 500 : 0);
-      else if (mine > theirs * (L.kind === 'caesar' ? Math.max(1.8, per.ratio + 0.4) : wallBonus ? 1.05 : Math.max(0.9, per.ratio - per.push * eg) + (oathbreaker(st, foe) ? -0.15 : 0)) + 0.6) s = wallBonus + 40 + P[to].value + (st.city[to] ? 8 : 0) + (caesar ? 500 * per.caesar : 0) + (to === st.players[foe].home ? 60 * per.home : 0) - theirs * 0.5 + preyBonus(foe) + avengeBonus(foe) + late;
+      else if (mine > theirs * (L.kind === 'caesar' ? Math.max(1.8, per.ratio + 0.4 - 0.4 * fv) : wallBonus ? 1.05 : Math.max(0.9 - 0.05 * fv - (caesar ? 0.1 * fv : 0), per.ratio - per.push * eg - 0.35 * fv - (caesar ? 0.15 * fv : 0)) + (oathbreaker(st, foe) ? -0.15 : 0)) + 0.6) s = wallBonus + 40 + P[to].value + (st.city[to] ? 8 : 0) + (caesar ? 500 * per.caesar : 0) + (to === st.players[foe].home ? 60 * per.home : 0) - theirs * 0.5 + preyBonus(foe) + avengeBonus(foe) + weakBonus(foe) + late;
       else return -1;
     } else if (owner === -1) {
       if (!n) return -1;
@@ -1728,15 +1780,20 @@
       if (n > 3 && avail === n) s -= 4; // don't park the whole army on empty land
     } else if (owner !== pid) {
       if (!n) return -1;
-      s = 25 + P[to].value + (st.city[to] ? 10 : 0) + (to === st.players[owner].home ? 80 * per.home : 0) - (threatTo(st, to, pid) > strength(u) * 1.2 ? 15 : 0) + preyBonus(owner) + avengeBonus(owner) + (per.raider && !u.i && !u.k ? 5 : 0) + late;
+      s = 25 + P[to].value + (st.city[to] ? 10 : 0) + (to === st.players[owner].home ? 80 * per.home : 0) - (threatTo(st, to, pid) > strength(u) * 1.2 ? 15 : 0) + preyBonus(owner) + avengeBonus(owner) + weakBonus(owner) + (per.raider && !u.i && !u.k ? 5 : 0) + late;
     } else {
       // inside my own land: lead big armies toward the nearest enemy home, small ones toward open land,
       // and bring empty-handed generals home to collect new recruits
-      if (!n) { const spare = count(units(st, me.home, pid)) - 3; if (spare <= 0 || to === at) return -1; const gain = goal.D[at][me.home] - goal.D[to][me.home]; return gain > 0 ? gain * 4 + 2 + Math.min(10, spare / 4) : -1; }
-      const tgt = n >= 6 ? goal.homes : goal.open;
+      if (!n) {
+        // fever: an empty-handed general also fetches the nearest big band of troops left without a leader (they can't march
+        // alone), not only the recruits at home
+        if (fv && goal.bands) { let bs = -1; for (const b of goal.bands) { if (to === at) break; const gain = goal.D[at][b.p] - goal.D[to][b.p]; if (gain > 0) bs = Math.max(bs, gain * 4 + 2 + Math.min(10, b.n / 4) - goal.D[to][b.p] * 0.5); } if (bs > 0) return bs; }
+        const spare = count(units(st, me.home, pid)) - 3; if (spare <= 0 || to === at) return -1; const gain = goal.D[at][me.home] - goal.D[to][me.home]; return gain > 0 ? gain * 4 + 2 + Math.min(10, spare / 4) : -1;
+      }
+      const big = n >= 6 - 2 * fv, tgt = big ? (fv ? goal.caesars : goal.homes) : goal.open; // fever: big armies march on the rival Caesars
       const gain = near(tgt, at) - near(tgt, to);
       if (gain <= 0) return -1; // only march when it gets us closer
-      s = gain * 3 + (P[to].adj.some(q => st.own[q] !== pid) ? 1 : 0) + (n >= 6 ? 1 : 0);
+      s = gain * 3 + (P[to].adj.some(q => st.own[q] !== pid) ? 1 : 0) + (big ? 1 + 2 * fv : 0);
     }
     if (r.mode === 'sea') s += per.sea > 1 ? 2 + (P[to].cells < 1200 ? 6 : 0) : -1.5; // the Navigator loves a landing, and islands
     // genKeep (Andy, Dec 7, 2026, later): merging costs no levels, so the bots no longer avoid it
@@ -1751,14 +1808,39 @@
     return 9;
   }
   // how useful a galley is in sea z: next to my legions that have nothing left to take by land
-  function sea_score(st, pid, z, g) {
-    let s = 0;
+  // fever (a last-Caesar war): a sea that joins my legions to a rival Caesar's coast (this zone or the next) is the bridge
+  function bridgeSea(st, pid, z, goal) {
+    if (!goal || !goal.fv || !goal.overseas) return 0;
+    const near = new Set(SEA[z].coast); for (const z2 of SEA[z].adj) for (const p of SEA[z2].coast) near.add(p);
+    const across = [...near].some(p => goal.foeComp.has(goal.comp[p])); // a landing here puts me on a rival Caesar's landmass
+    const foe = goal.caesars.some(c => near.has(c)) ? 1.5 : goal.homes.some(h => near.has(h)) ? 1 : across ? 0.6 : 0;
+    if (!foe) return 0;
+    // my stranded legions: how near they are to this sea's coast on my side (my own land, off the rival Caesars' landmass)
+    let d = 99; for (const p of SEA[z].coast) if (st.own[p] === pid && !goal.foeComp.has(goal.comp[p])) d = Math.min(d, goal.sdist[p]);
+    return goal.fv * foe * (d < 99 ? 4 + Math.min(10, goal.stranded / 4) / (1 + d) : 1);
+  }
+  // the pull of the bridge from farther off: the best bridge, less 1 a sea zone to sail (galleys far away come to it)
+  function bridgePull(st, pid, z, goal) {
+    if (!goal || !goal.fv || !goal.overseas) return 0;
+    if (!goal.bridge) {
+      goal.bridge = SEA.map(x => bridgeSea(st, pid, x.id, goal));
+      goal.sd = SEA.map(a => { const d = SEA.map(() => 99); d[a.id] = 0; const q = [a.id]; while (q.length) { const x = q.shift(); for (const y of SEA[x].adj) if (d[y] > d[x] + 1) { d[y] = d[x] + 1; q.push(y); } } return d; });
+    }
+    let best = 0; for (let b = 0; b < SEA.length; b++) if (goal.bridge[b] > 0 && goal.sd[z][b] < 99) best = Math.max(best, goal.bridge[b] - goal.sd[z][b]);
+    return best;
+  }
+  function sea_score(st, pid, z, g, goal) {
+    const br = bridgePull(st, pid, z, goal);
+    let s = br;
     for (const p of SEA[z].coast) {
       if (st.own[p] === pid && count(units(st, p, pid)) && leadersAt(st, p, pid).length) s += targetDist(st, pid, p) >= 9 ? 4 : 1;
       if (st.own[p] !== pid) s += 1.2;
     }
-    const foes = galleysAt(st, z).filter(x => x.pid !== pid).length, mine = galleysAt(st, z, pid).length + (g.sea === z ? 0 : 1);
-    if (foes) s += mine > foes ? 3 : -6;
+    const foes = galleysAt(st, z).filter(x => x.pid !== pid).length;
+    // fever: a blockade on the bridge is broken by the whole fleet nearby (each galley sails in turn), not one at a time
+    const fleet = br > 0 ? st.galleys.filter(x => x.alive && x.pid === pid && x.id !== g.id && x.sea !== z && !x.moved && (SEA[x.sea].adj.includes(z) || SEA[x.sea].adj.some(y => SEA[y].adj.includes(z)))).length : 0;
+    const mine = galleysAt(st, z, pid).length + (g.sea === z ? 0 : 1) + fleet;
+    if (foes) s += mine > foes ? 3 + (fleet ? br * 0.3 : 0) : -6;
     return s;
   }
   // deeper sieges: the bot's cities that could take one more wall (wallMax, noRebuild), the most threatened and the least
@@ -1781,7 +1863,7 @@
     if (cs.includes(home) && threatTo(st, home, pid) > defStrength(st, home, pid) * 0.7) return out(home);
     const withGen = cs.filter(p => gen(p));
     if (per.guard >= 1.3) { const t = cs.filter(p => threatTo(st, p, pid) > 0).sort((a, b) => threatTo(st, b, pid) - threatTo(st, a, pid) || a - b)[0]; return out(t != null ? t : cs.includes(home) ? home : cs[0]); }
-    if (per.ratio <= 1.25 || per.raider) { const f = withGen.slice().sort((a, b) => targetDist(st, pid, a) - targetDist(st, pid, b) || a - b)[0]; if (f != null) return out(f); }
+    if (per.ratio <= 1.25 || per.raider || fever(st) > 0.3) { const f = withGen.slice().sort((a, b) => targetDist(st, pid, a) - targetDist(st, pid, b) || a - b)[0]; if (f != null) return out(f); }
     const g = withGen.slice().sort((a, b) => count(units(st, b, pid)) - count(units(st, a, pid)) || a - b)[0];
     return out(g != null ? g : cs.includes(home) ? home : cs[0]);
   }
@@ -1811,7 +1893,7 @@
       if (!mine && weak && per.peace < 0.4 && whim(st, pid, 500 + st.round) < 0.35) return { t: 'merc', band: m.id };
     }
     // offer peace: diplomats often, warlords never; the Serpent offers it to the neighbour it means to stab
-    if (whim(st, pid, 1) < per.peace * 0.12 && !oathbreaker(st, pid) && !st.treaties.some(t => t.a === pid || t.b === pid)) {
+    if (whim(st, pid, 1) < per.peace * 0.12 * (1 - fever(st)) && !oathbreaker(st, pid) && !st.treaties.some(t => t.a === pid || t.b === pid)) {
       const nb = st.players.filter(p => !p.out && p.id !== pid && !atPeace(st, pid, p.id) && P.some(x => st.own[x.id] === pid && x.adj.some(q => st.own[q] === p.id)));
       const strong = nb.sort((a, b) => income(st, b.id) - income(st, a.id))[0];
       if (strong && isLegal(st, pid, { t: 'propose', to: strong.id, years: 1 })) return { t: 'propose', to: strong.id, years: 1 };
@@ -1844,7 +1926,12 @@
     const legions = land.filter(p => count(units(st, p.id, pid)) && leadersAt(st, p.id, pid).length);
     const stuck = legions.length && legions.every(p => targetDist(st, pid, p.id) >= 9);
     const myGalleys = st.galleys.filter(g => g.alive && g.pid === pid).length;
-    const wantGalleys = Math.round(per.galley * (stuck ? 2 : 1));
+    const fgoal = fever(st) > 0.2 ? objectives(st, pid) : null, overseas = !!(fgoal && fgoal.overseas);
+    const wantGalleys = Math.max(Math.round(per.galley * (stuck ? 2 : 1)), overseas ? 3 + Math.round(3 * fever(st)) : 0);
+    if (overseas && myGalleys < wantGalleys && gold >= price(st, 'galley')) { // fever: launch where the bridge is
+      const zs = [...new Set(recruitCities(st, pid).concat([home]).flatMap(p => P[p].seas))].filter(z => can('galley', z)).sort((a, b) => bridgeSea(st, pid, b, fgoal) - bridgeSea(st, pid, a, fgoal) || a - b);
+      if (zs.length) return { t: 'buy', item: 'galley', at: zs[0] };
+    }
     if ((stuck && myGalleys < Math.max(2, wantGalleys)) || (myGalleys < wantGalleys && st.round > (per.sea > 1 ? 1 : 6))) { const z = P[home].seas.find(s => can('galley', s)); if (z != null && gold >= price(st, 'galley')) return { t: 'buy', item: 'galley', at: z }; }
     // cities and walls, by appetite (the Builder and the Wall love them)
     const nCities = land.filter(p => st.city[p.id]).length;
@@ -1865,17 +1952,23 @@
       // (Dec 7, 2026, the bigger maps) a crowd at home with nobody to lead it: hire a general to take it out, rather than
       // sit on the treasury (a bot choice only; generals cost what they always did)
       if (gold >= price(st, 'gen') && genCount(st, pid) < GEN_CAP && can('gen')) return { t: 'buy', item: 'gen' };
+      // fever (a last-Caesar war): rather than sit on the treasury, fill a general's legion in a city nearer the front
+      if (fever(st) > 0.3) { const rc = botRecruitAt(st, pid, per); if (rc.at !== home && rc.to != null) for (const item of ['i', 'c']) { const L = st.leaders[rc.to], n = !st.simProj ? 1 : Math.max(1, Math.min(LEGION - count(L.u || Z()), Math.floor(gold / Math.max(1, price(st, item))))), b = { t: 'buy', item, at: rc.at, to: rc.to }; if (n > 1) b.n = n; if (gold >= price(st, item) && isLegal(st, pid, botUse(st, pid, b))) return b; } }
       return { t: 'endTurn' };
     }
     // deeper sieges: walls fall only to catapults, so a Caesar with walled enemies keeps a few (Dec 6, 2026)
     if (deepOn(st) && gold >= price(st, 'k') + 10) {
       const myK = st.army.reduce((n, row) => n + (row[pid] ? row[pid].k : 0), 0), walled = P.some(p => st.fort[p.id] && st.city[p.id] && st.own[p.id] >= 0 && st.own[p.id] !== pid && !atPeace(st, pid, st.own[p.id]));
-      if (walled && myK < (per.siege ? Math.min(7, 2 + generals) : Math.min(5, 1 + Math.ceil(generals / 2))) && can('k')) return { t: 'buy', item: 'k' }; // the Wall keeps more
+      const fk = Math.min(1, fever(st)) * 3; // fever: walls stand between the bots and the last Caesars, so they keep more catapults
+      if (walled && myK < (per.siege ? Math.min(7, 2 + generals) : Math.min(5, 1 + Math.ceil(generals / 2))) + fk && can('k')) return { t: 'buy', item: 'k' }; // the Wall keeps more
     }
     const w = per.buy, tot = w.i + w.c + w.k, r = whim(st, pid, 10 + turnV(st) % 97) * tot;
     const pick = r < w.k ? 'k' : r < w.k + w.c ? 'c' : 'i';
     const rc = botRecruitAt(st, pid, per); // buyAnyCity: where, by personality
-    for (const item of [pick, 'i']) if (gold >= price(st, item)) { const b = rc.at !== home ? { t: 'buy', item, at: rc.at } : { t: 'buy', item }; if (rc.to != null) b.to = rc.to; if (isLegal(st, pid, botUse(st, pid, b))) return b; if (can(item)) return { t: 'buy', item }; }
+    // fever in simultaneous orders (st.simProj: the bot's secret buy list): troops in threes, so a rich treasury's long list
+    // stays short (all of one Caesar's buys are revealed at once, and the effects queue keeps 60)
+    const nf = st.simProj && fever(st) > 0.3 ? 3 : 1;
+    for (const item of [pick, 'i']) if (gold >= price(st, item)) { const b = rc.at !== home ? { t: 'buy', item, at: rc.at } : { t: 'buy', item }; if (rc.to != null) b.to = rc.to; const k = Math.min(nf, Math.floor(gold / Math.max(1, price(st, item)))); if (k > 1) b.n = k; if (isLegal(st, pid, botUse(st, pid, b))) return b; if (k > 1) { delete b.n; if (isLegal(st, pid, botUse(st, pid, b))) return b; } if (can(item)) return { t: 'buy', item }; }
     return { t: 'endTurn' };
   }
 
@@ -2785,7 +2878,7 @@
       const val = genWorth(st, L), g = Math.min(gold, Math.round(val * (0.9 + 0.3 * whim(st, pid, L.id + 300)))), a = { t: 'offer', kind: 'ransom', to: L.held, leader: L.id, gold: g };
       if (gold >= val * 0.8 && !checkSim(st, pid, a)) return a;
     }
-    if (whim(st, pid, 1) < per.peace * 0.12 && !oathbreaker(st, pid) && !st.treaties.some(t => t.a === pid || t.b === pid)) {
+    if (whim(st, pid, 1) < per.peace * 0.12 * (1 - fever(st)) && !oathbreaker(st, pid) && !st.treaties.some(t => t.a === pid || t.b === pid)) {
       const nb = st.players.filter(p => !p.out && p.id !== pid && !atPeace(st, pid, p.id) && P.some(x => st.own[x.id] === pid && x.adj.some(q => st.own[q] === p.id)));
       const strong = nb.sort((a, b) => income(st, b.id) - income(st, a.id))[0], a = strong && { t: 'offer', to: strong.id, years: 1 };
       if (a && !checkSim(st, pid, a)) return a;
@@ -2818,7 +2911,7 @@
     if (w.kind === 'promote') { const at = botPromotes(st, pid); return at == null ? { t: 'choose', promote: false } : { t: 'choose', promote: true, to: at }; }
     if (w.kind === 'siege') {
       const mine = strength(units(st, w.at, pid)), theirs = defStrength(st, w.at, st.own[w.at]), blind = wallsUp(st, w.at) && !simCats(st, w.at, pid, w.old); // starveOnly
-      if (!blind && mine >= theirs * (per.ratio + 0.3) + 1) return { t: 'choose', siege: 'storm' };
+      if (!blind && mine >= theirs * (per.ratio + 0.3 - 0.35 * Math.min(1, fever(st))) + 1) return { t: 'choose', siege: 'storm' }; // fever: storm sooner
       if ((blind || mine < theirs * 0.6 * (per.guard > 1.5 ? 1.4 : 1)) && retreatSpots(st, pid, w.at).length) return { t: 'choose', siege: 'leave', to: retreatSpots(st, pid, w.at)[0] };
       return { t: 'choose', siege: 'dig' };
     }
@@ -3404,8 +3497,9 @@
    *     fee for each event he enters when the entries are revealed (olyFee). Everyone sent is lost, generals too
    *     (olyGone, olyBack); the troops a sent general leaves behind join another general there or go back to the
    *     nearest city (olyLeft); a general's level lifts the scores of his province's events (olyLevel) (Andy, Dec 7, later).
-   *   olyScore (secret): each entrant plays his events (the screen, olympics.js) and sends his tries; bots send
-   *     { auto: true } and their tries are drawn from the game's dice when the scores are revealed (olyBotScore).
+   *   olyScore (secret): each entrant plays his events (the screen, olympics.js) and sends one throw per event (olyTries;
+   *     extra units of the type lift it: olyExtra); bots send { auto: true } and their throws are drawn from the game's
+   *     dice when the scores are revealed (olyBotScore).
    *   olyReveal: every score at once, then the event medals and their prizes (olyPrize).
    *   olyMedals: the medal table (gold 3, silver 2, bronze 1); the top 3 overall get prize bundles drawn from the dice.
    *   olyPick: 1st picks a bundle, then 2nd, then 3rd. Then the round goes on as usual.
@@ -3414,7 +3508,7 @@
    * (olyCountdown, olyPrizesAhead); an Olympic truce, a ceasefire between every pair of Caesars from the round before the
    * Games to the round after (olyTruce), which lifts every siege when it begins (olyLift); no negotiations of any kind
    * while the Games are on (olyNoDeals); and a results summary when they end (olyResults). */
-  const OLY_RULES = ['olyWhen', 'olyOption', 'olyEnter', 'olySkip', 'olyGone', 'olyTries', 'olyScore', 'olyBotScore', 'olyReveal', 'olyMedalCount', 'olyTies', 'olyPrize', 'olyMedals', 'olyPoints', 'olyBundles', 'olyPick', 'olyHome', 'olyBack', 'olyNoDeals', 'olyLift', 'olyTruce', 'olyCountdown', 'olyPrizesAhead', 'olyResults', 'olyTableTies', 'olyFee', 'olyLevel', 'olyPrecision', 'olyLeft'];
+  const OLY_RULES = ['olyWhen', 'olyOption', 'olyEnter', 'olySkip', 'olyGone', 'olyTries', 'olyScore', 'olyBotScore', 'olyReveal', 'olyMedalCount', 'olyTies', 'olyPrize', 'olyMedals', 'olyPoints', 'olyBundles', 'olyPick', 'olyHome', 'olyBack', 'olyNoDeals', 'olyLift', 'olyTruce', 'olyCountdown', 'olyPrizesAhead', 'olyResults', 'olyTableTies', 'olyFee', 'olyLevel', 'olyPrecision', 'olyLeft', 'olyExtra'];
   const OLY_STEPS = ['olyEnter', 'olyScore', 'olyReveal', 'olyMedals', 'olyPick'];
   const OLY_ACTS = ['olyEnter', 'olyScore', 'olyReveal', 'olyMedals', 'olyPick'];
   const OLY_EVENTS = ['i', 'c', 'k', 'g']; // the order they are played and shown
@@ -3470,7 +3564,12 @@
   }
   // a score with the bonus: farther or more points (hi), or less time or less miss (lo), within the event's range
   const olyLvScore = (ev, x, b) => { const E = OLY_EV[ev]; return olyRound(Math.max(E.min, Math.min(E.max, E.hi ? x * (1 + b) : x * (1 - b)))); };
-  const olyTries = n => Math.min(3, n | 0);           // olyTries: 1 unit 1 try, 2 two, 3 or more three (default, flagged)
+  // olyTries (Andy, Dec 7, 2026, replacing up to 3 tries): one throw per event, however many are sent
+  const olyTries = n => ((n | 0) > 0 ? 1 : 0);
+  // olyExtra (Andy, Dec 7, 2026): each extra unit of the event's type sent (2+ catapults, 2+ generals...) adds to that one
+  // throw, +10% an extra unit, at most +30% (default, flagged); it adds to a general's level bonus (olyLevel)
+  const OLY_EXTRA = 0.1, OLY_EXTRA_MAX = 0.3;
+  const olyExtra = n => Math.min(OLY_EXTRA_MAX, OLY_EXTRA * Math.max(0, (n | 0) - 1));
   const olyYear = st => Math.floor((st.round - 1) / 4) + 1;
   const olyDueRound = r => (r - 1) % 4 === 0 && Math.floor((r - 1) / 4) + 1 >= OLY_FIRST && (Math.floor((r - 1) / 4) + 1 - OLY_FIRST) % OLY_EVERY === 0;
   // the round of the next Games after this one (null when the war ends first)
@@ -3639,9 +3738,9 @@
       const n = olyCount(O.entries[q]), s = O.priv[q].s;
       for (const ev of OLY_EVENTS) {
         const t = olyTries(n[ev]); if (!t) continue;
-        const raw = s === 'auto' ? olyBotScore(st, q, ev, t) : (s && s[ev]) || [], b = olyBonus(st, O.entries[q], ev);
-        const tries = b ? raw.map(x => olyLvScore(ev, x, b)) : raw; // olyLevel: bots and people alike
-        O.res[ev].push(defined({ pid: q, tries, best: olyBest(ev, tries), bonus: b ? Math.round(b * 100) : undefined }));
+        const raw = s === 'auto' ? olyBotScore(st, q, ev, t) : (s && s[ev]) || [], lv = olyBonus(st, O.entries[q], ev), ex = olyExtra(n[ev]), b = lv + ex;
+        const tries = b ? raw.map(x => olyLvScore(ev, x, b)) : raw; // olyLevel and olyExtra: bots and people alike
+        O.res[ev].push(defined({ pid: q, tries, best: olyBest(ev, tries), bonus: b ? Math.round(b * 100) : undefined, lv: lv ? Math.round(lv * 100) : undefined, extra: ex ? Math.round(ex * 100) : undefined }));
       }
       O.priv[q].s = null;
     }
@@ -3896,8 +3995,9 @@
     if (st.step !== 'olyEnter') return null;
     const eager = OLY_EAGER[me.persona] != null ? OLY_EAGER[me.persona] : 0.4, sk = OLY_SKILL[me.persona] || { i: 1, c: 1, k: 1, g: 1 };
     // (Andy, Dec 7, later) everything weighed: each event costs a fee, everyone sent is lost (generals too), and a
-    // general lifts his province's events by his level. So a bot spends a share of its treasury by eagerness, sends 1 or
-    // 2 of a troop an event, and only now and then a spare levelled general with troops from his own camp.
+    // general lifts his province's events by his level. So a bot spends a share of its treasury by eagerness, sends 1 to
+    // 3 of a troop an event (one throw; each extra unit adds 10%: olyExtra), and only now and then a spare levelled
+    // general with troops from his own camp.
     const F = olyFeeOne(st); let budget = Math.min(me.gold, olyWant(st, pid));
     if (budget < F) return { t: 'olyEnter', skip: true };
     // spare troops: from provinces of his with no enemy army next door, leaving at least 2 units (and every leader's legion)
@@ -3923,7 +4023,7 @@
     }
     for (const t of order) {
       if (covered[t] || budget < F || whim(st, pid, 9100 + TY.indexOf(t)) >= eager * sk[t]) continue;
-      const want = 1 + (whim(st, pid, 9110 + TY.indexOf(t)) < eager * 0.5 ? 1 : 0);
+      const want = 1 + (whim(st, pid, 9110 + TY.indexOf(t)) < eager * 0.5 ? 1 : 0) + (whim(st, pid, 9120 + TY.indexOf(t)) < eager * 0.25 ? 1 : 0);
       for (const sp of spots) { if (take(sp, t, want)) { budget -= F; break; } }
     }
     const list = Object.values(from).filter(f => f.i + f.c + f.k > 0);
@@ -3936,10 +4036,10 @@
     return null;
   }
 
-  const LR = { recruitCheck, recruitCities, olyAhead, olyNextAt, olyMedalCount, olyNearestCity, olyKindText, olyMedalPrizeText, OLY_AHEAD, OLY_DEALS, OLY_RULES, OLY_FEE, OLY_LV, olyFee, olyFeeOne, olyEvents, olyBonus, olyLvScore, olyRound, OLY_STEPS, OLY_ACTS, OLY_EVENTS, OLY_EV, OLY_GOLD, OLY_UNITS, OLY_MEDAL_PTS, OLY_BUNDLES, OLY_SKILL, olyDue, olyTries, olyCount, olyDeciders, olyAckers, olyBundleBlock, olyBundleText, olyNewCity, olyHomeOf, olyBot, olyNext, olyBetter, DEC7_RULES, LV_MAX, RATIONS_FROM, DESERT_AFTER, DESERT_RANGE, CEASE_ROUNDS, HERO_BODY, lvOf, isHero, stars, bestLv, lvNeed, awardHero, badgesOf, awayOf, siegeOf, siegeTurn, rationDice, ceaseBetween, inTreaty, ceaseHit, termsWorth, termsText, cityDist, desertRange, heroBody, YIELD_EVERY, digRound, nextDig, DEC6_RULES, WALL_HP, WALL_MAX, BATTER, deepOn, wallLayers, wallsUp, wallLeft, wallText, wallBuyCheck, siegeCats, simCats, VET_WINS, vetCount, wonThis, promoOptions, vetBlock, batterNeed, WALL_NAME, WALL_BASE, reliefOf, TABLE_RULES, TABLE_ACTS, tableText, tableTakeCheck, botTable, canPromote, SIEGE_TURN_RULES, siegeAt, siegeList, turnSieges, RES_RULES, RES, RBASE, RES_ITEMS, SKILLS, CRAFT_TYPES, CRAFT, HAUL, MULE, MINE_SLOTS, LOOT_CAP, START_RES, SURVEY, surveyChance, wallDef, cityShare, resOn, resPlace, mineYield, miners, haulReach, haulCap, resUse, resBest, unitPrice, craftMarket, craftMin, captivesOf, recruitCost, handsAt, skillOf, fights, canSurvey, canUnloadAt, goods, goodsText, GOODS, besieged, resCheck, SIM_RULES, SIM_SECRET, simProj, simNext, simDeciders, tokenOrder, timerOn, retreatSpots, stayedAt, canPromote, roadVia, MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, genWorth, mergeLv, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
+  const LR = { recruitCheck, recruitCities, olyAhead, olyNextAt, olyMedalCount, olyNearestCity, olyKindText, olyMedalPrizeText, OLY_AHEAD, OLY_DEALS, OLY_RULES, OLY_FEE, OLY_LV, olyFee, olyFeeOne, olyEvents, olyBonus, olyLvScore, olyRound, OLY_STEPS, OLY_ACTS, OLY_EVENTS, OLY_EV, OLY_GOLD, OLY_UNITS, OLY_MEDAL_PTS, OLY_BUNDLES, OLY_SKILL, olyDue, olyTries, olyExtra, OLY_EXTRA, OLY_EXTRA_MAX, olyCount, olyDeciders, olyAckers, olyBundleBlock, olyBundleText, olyNewCity, olyHomeOf, olyBot, olyNext, olyBetter, DEC7_RULES, LV_MAX, RATIONS_FROM, DESERT_AFTER, DESERT_RANGE, CEASE_ROUNDS, HERO_BODY, lvOf, isHero, stars, bestLv, lvNeed, awardHero, badgesOf, awayOf, siegeOf, siegeTurn, rationDice, ceaseBetween, inTreaty, ceaseHit, termsWorth, termsText, cityDist, desertRange, heroBody, YIELD_EVERY, digRound, nextDig, DEC6_RULES, WALL_HP, WALL_MAX, BATTER, deepOn, wallLayers, wallsUp, wallLeft, wallText, wallBuyCheck, siegeCats, simCats, VET_WINS, vetCount, wonThis, promoOptions, vetBlock, batterNeed, WALL_NAME, WALL_BASE, reliefOf, TABLE_RULES, TABLE_ACTS, tableText, tableTakeCheck, botTable, canPromote, SIEGE_TURN_RULES, siegeAt, siegeList, turnSieges, RES_RULES, RES, RBASE, RES_ITEMS, SKILLS, CRAFT_TYPES, CRAFT, HAUL, MULE, MINE_SLOTS, LOOT_CAP, START_RES, SURVEY, surveyChance, wallDef, cityShare, resOn, resPlace, mineYield, miners, haulReach, haulCap, resUse, resBest, unitPrice, craftMarket, craftMin, captivesOf, recruitCost, handsAt, skillOf, fights, canSurvey, canUnloadAt, goods, goodsText, GOODS, besieged, resCheck, SIM_RULES, SIM_SECRET, simProj, simNext, simDeciders, tokenOrder, timerOn, retreatSpots, stayedAt, canPromote, roadVia, MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, genWorth, mergeLv, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
   // every call with a game state first makes that war's map the one in use (useMap), so two wars on different maps can
   // share one page or one node process (sims, tests, an online room and a saved game)
   for (const k of Object.keys(LR)) { const f = LR[k]; if (typeof f === 'function' && k !== 'newGame' && k !== 'useMap') LR[k] = function (st) { useMap(st); return f.apply(this, arguments); }; }
-  Object.assign(LR, { useMap, LRMap, CITY_TRIB, INFL_AT, START, RICH, START_GENS, inflLevel });
+  Object.assign(LR, { useMap, isOldSave, OLD_SAVE, LRMap, CITY_TRIB, INFL_AT, START, RICH, START_GENS, inflLevel });
   if (typeof module !== 'undefined' && module.exports) module.exports = LR; else root.LR = LR;
 })(typeof window !== 'undefined' ? window : globalThis);

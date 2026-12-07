@@ -189,10 +189,11 @@
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
+      if (LR.isOldSave(doc.game)) { toast(LR.OLD_SAVE); Saves.forgetRoom(doc.code); return leaveRoom(); } // a room from before every war had its own map
       if (needBabylon()) return withBoard(() => { if (S.doc && S.room) onDoc(S.doc); });
       // the war first, then the board: the board is built for the war's own map (Dec 7, 2026)
       const fresh = !S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid;
-      if (fresh) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = migrate(doc.game); }
+      if (fresh) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; }
       if ($('#game').classList.contains('hidden')) showGame();
       if (fresh) onState();
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
@@ -226,9 +227,11 @@
     const nb = st.players.filter(p => p.bot).length;
     Saves.saveLocal({ v: 1, game: st }, { label: humans(st).length > 1 ? 'One-device war' : 'War vs ' + (nb === 1 ? 'a bot' : nb + ' bots'), detail: saveDetail(st) });
   }
-  const migrate = st => { if (st && st.opts && st.opts.years == null) st.opts.years = st.opts.roundLimit ? Math.ceil(st.opts.roundLimit / 4) : 0; return st; };
+  // old saves (Andy, Dec 7, 2026): a war from before every war had its own map can't be continued; it is cleared with a message
   function resumeLocal(p) {
-    if (!p || !p.game) return; if (needBabylon()) return withBoard(() => resumeLocal(p)); migrate(p.game);
+    if (!p || !p.game) return;
+    if (LR.isOldSave(p.game)) { Saves.clearLocal(); cont.render(); return toast(LR.OLD_SAVE); }
+    if (needBabylon()) return withBoard(() => resumeLocal(p));
     Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } S.doc = null; Saves.closePause();
     S.mode = 'local'; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.paused = false; S.pauseShown = false; S.offerOpen = false; S.bv = null; S.retreating = false; S.viewer = null; clearSel();
     if (R) R.setState(null); // a clean board: nothing from before replays
@@ -670,7 +673,7 @@
 
   // ---------- victory points (a war of N years): the live scoreboard, its sheet and the final table ----------
   const V = LR.VP, VP_ICON = { prov: '🗺️', city: '🏛️', fort: '🧱', road: '🛣️', gen: '🎖️', home: '🏠', caesar: '🦅', win: '🏆', galley: '⛵', gold: '🪙', oath: '🗡️' };
-  const VP_TEXT = { prov: `<b>${V.prov}</b> for every 5 talents of tribute a province pays (so ${V.prov * 2} for a rich 10)`, city: `<b>${V.city}</b> a city`, fort: `<b>${V.fort}</b> a walled city`, road: `<b>${V.road}</b> a road (both ends still yours)`, gen: `<b>${V.gen}</b> a general still alive`, home: `<b>${V.home}</b> if you hold your own capital`, caesar: `<b>${V.caesar}</b> for each rival Caesar you captured`, win: `<b>${V.win}</b> for every battle won (a triumph), attacking or defending`, galley: `<b>${V.galley}</b> a galley`, gold: `<b>1</b> for every ${V.gold} talents left in the treasury`, oath: `<b>${V.oath}</b> if you end the war an oathbreaker` };
+  const VP_TEXT = { prov: `<b>1</b> for every ${6 / V.prov} talents of tribute a province pays (so ${9 * V.prov / 6} for a rich 9; a merged province pays the sum)`, city: `<b>${V.city}</b> a city`, fort: `<b>${V.fort}</b> a walled city`, road: `<b>${V.road}</b> a road (both ends still yours)`, gen: `<b>${V.gen}</b> a general still alive`, home: `<b>${V.home}</b> if you hold your own capital`, caesar: `<b>${V.caesar}</b> for each rival Caesar you captured`, win: `<b>${V.win}</b> for every battle won (a triumph), attacking or defending`, galley: `<b>${V.galley}</b> a galley`, gold: `<b>1</b> for every ${V.gold} talents left in the treasury`, oath: `<b>${V.oath}</b> if you end the war an oathbreaker` };
   const VP_KEYS = Object.keys(VP_TEXT);
   function vpHelpHTML() { return `<div class="vpHelp">${VP_KEYS.map(k => `<div><span>${VP_ICON[k]}</span><b class="vk">${LR.VP_NAME[k]}</b> ${VP_TEXT[k]}</div>`).join('')}</div><p class="mut" style="margin:6px 0 0">Ties go to the bigger empire (land by tribute), then the treasury, then generals, then the Caesar later in the turn order. Capturing every rival Caesar still wins the war at once.</p>`; }
   const shortName = p => esc(String(p.name).replace(/^Caesar\s+/, ''));
@@ -1853,7 +1856,7 @@
     return ui;
   }
   // ---------- the Olympics (DESIGN.md "The Olympics"): entry, the events (olympics.js), the reveal, the medal table, the prizes ----------
-  const OLY_TROOP = { i: 'infantry', c: 'cavalry', k: 'catapults', g: 'generals' }, OLY_ICON = { i: '🎯', c: '🐎', k: '🪨', g: '🏹' }, MEDAL = ['🥇', '🥈', '🥉'];
+  const OLY_TROOP = { i: 'infantry', c: 'cavalry', k: 'catapults', g: 'generals' }, OLY_ICON = { i: '🎯', c: '🐎', k: '🪨', g: '🏹' }, MEDAL = ['🥇', '🥈', '🥉'], OLY_SHOT = { i: 'throw', c: 'race', k: 'shot', g: 'round of 3 arrows' };
   const olyMe = st => { const me = S.viewer; return me != null && mine(me) && st.players[me] && !st.players[me].out ? me : null; };
   const olyEvName = ev => LR.OLY_EV[ev].name;
   const olyFmt = (ev, x) => ev === 'g' ? x.toFixed(2) + ' pts' : ev === 'k' ? x.toFixed(2) + ' m off' : x.toFixed(2) + (ev === 'c' ? ' s' : ' m'); // olyPrecision: to the hundredth
@@ -1901,7 +1904,8 @@
     const pk = S.olyPick, provs = P.filter(p => LR.count(LR.units(st, p.id, me)) > 0).map(p => p.id).sort((a, b) => (b === st.players[me].home) - (a === st.players[me].home) || LR.count(LR.units(st, b, me)) - LR.count(LR.units(st, a, me)));
     const gens = st.leaders.filter(l => l.alive && l.pid === me && l.kind === 'general');
     const tot = { i: 0, c: 0, k: 0, g: pk.gens.length }; for (const p in pk.from) for (const t of ['i', 'c', 'k']) tot[t] += pk.from[p][t] || 0;
-    const T = n => LR.olyTries(n);
+    // one throw per event (Andy, Dec 7, 2026): extra units of a type add +10% each to it, at most +30% (olyExtra)
+    const X = n => Math.round(LR.olyExtra(n) * 100);
     // olyBack (Andy, Dec 7, later): everyone sent is gone for good, generals too; a general lifts his province's events by
     // his level (olyLevel); the troops he leaves behind join another general there or go back to the nearest city (olyLeft)
     const withGen = p => pk.gens.map(id => st.leaders[id]).filter(l => l && l.loc === p);
@@ -1912,10 +1916,10 @@
     const genLines = pk.gens.map(id => { const l = st.leaders[id], lv = LR.lvOf(l), f = pk.from[l.loc] || {}, evs = ['i', 'c', 'k'].filter(t => f[t] > 0).map(olyEvName).concat(['Archery']), withT = ['i', 'c', 'k'].some(t => f[t] > 0);
       void withT; return `General ${esc(LR.genName(st, l))}, level ${lv}${lv > 1 ? `: +${(lv - 1) * 5}% to ${evs.map(x => x.toLowerCase()).join(', ')}` : ''} <b class="olyLost">(gone for good)</b>`; }).join('<br>');
     const line = p => { const u = LR.units(st, p, me), f = pk.from[p] || {}; return `<div class="olyRow"><b>${esc(P[p].name)}${p === st.players[me].home ? ' 🏠' : ''}</b>${tag(p)}<div class="olySteps">${['i', 'c', 'k'].filter(t => u[t] > 0).map(t => `<span class="olyStep"><button class="btn small" data-p="${p}" data-t="${t}" data-d="-1" aria-label="One fewer ${OLY_TROOP[t]}" ${(f[t] | 0) ? '' : 'disabled'}>−</button><span><small>${OLY_TROOP[t]}</small> <b>${f[t] | 0}</b>/${u[t]}</span><button class="btn small" data-p="${p}" data-t="${t}" data-d="1" aria-label="One more ${OLY_TROOP[t]}" ${(f[t] | 0) < u[t] ? '' : 'disabled'}>+</button></span>`).join('')}</div></div>`; };
-    const sum = ['i', 'c', 'k', 'g'].filter(t => tot[t]).map(t => `${OLY_ICON[t]} ${olyEvName(t)}: ${tot[t]} ${t === 'g' ? (tot[t] > 1 ? 'generals' : 'general') : t === 'k' ? (tot[t] > 1 ? 'catapults' : 'catapult') : OLY_TROOP[t]}, <b>${T(tot[t])} ${T(tot[t]) > 1 ? 'tries' : 'try'}</b>`).join('<br>');
+    const sum = ['i', 'c', 'k', 'g'].filter(t => tot[t]).map(t => `${OLY_ICON[t]} ${olyEvName(t)}: ${tot[t]} ${t === 'g' ? (tot[t] > 1 ? 'generals' : 'general') : t === 'k' ? (tot[t] > 1 ? 'catapults' : 'catapult') : OLY_TROOP[t]}: <b>one ${OLY_SHOT[t]}${X(tot[t]) ? `, +${X(tot[t])}%` : ''}</b>`).join('<br>');
     const inf = st.opts.noInflation ? 1 : st.inflation;
     const o = olySheet(`<h2>🏟️ Send athletes to the Games</h2>
-      <p>Each kind of troop enters its own event: ${['i', 'c', 'k', 'g'].map(t => `${OLY_ICON[t]} ${OLY_TROOP[t]} the <b>${olyEvName(t).toLowerCase()}</b>`).join(', ')}. One sent gives 1 try, two give 2, three or more give 3; your best try counts. Everyone enters in secret.</p>
+      <p>Each kind of troop enters its own event: ${['i', 'c', 'k', 'g'].map(t => `${OLY_ICON[t]} ${OLY_TROOP[t]} the <b>${olyEvName(t).toLowerCase()}</b>`).join(', ')}. Each event is <b>one throw</b> (after a free practice). Each extra one of the same kind adds <b>+10%</b> to it, at most +30%: "3 catapults: one shot, +20%". Everyone enters in secret.</p>
       <p class="olyWarn">⚠️ <b>Everyone sent is gone for good, generals too.</b> Troops a general leaves behind join another general here, or go back to the nearest city. A general's level adds 5% a level to the scores of his province's events and his archery (a hero 20%).</p>
       <p class="olyFee">🪙 Entry fee: <b>${fee1} talents an event</b>, paid when the entries are revealed. You can't enter an event you can't pay for.</p>
       <p class="mut">Medals: 🥇 ${LR.OLY_GOLD[0] * inf} talents and 2 more of that troop, 🥈 ${LR.OLY_GOLD[1] * inf} and 1, 🥉 ${LR.OLY_GOLD[2] * inf} talents. The top 3 Caesars overall (🥇 3 points, 🥈 2, 🥉 1) pick prize bundles: a hero, a general, a city, troops, talents${LR.resOn(st) ? ', workers' : ''}.</p>
@@ -1936,16 +1940,16 @@
       confirmSheet(title, `You send ${what}, for ${fee} talents in entry fees. Everyone sent is gone for good, generals too, win or lose.${gn.length ? ' Troops a general leaves behind join another general here, or go back to the nearest city.' : ''}`, 'Send them', () => commit(me, { t: 'olyEnter', from, gens: pk.gens.slice() }));
     };
   }
-  // olyScore: play your events on the colosseum screen; the tries are sent as one secret action
+  // olyScore: play your events on the colosseum screen; one throw per event, sent as one secret action
   function olyPlaySheet(st, me) {
-    const n = LR.olyCount(st.oly.entries[me]), evs = LR.OLY_EVENTS.filter(e => n[e]).map(e => ({ ev: e, tries: LR.olyTries(n[e]), n: n[e] }));
-    const o = olySheet(`<h2>🏟️ Your athletes are ready</h2><p>${evs.map(e => `${OLY_ICON[e.ev]} <b>${olyEvName(e.ev)}</b>: ${e.tries} ${e.tries > 1 ? 'tries' : 'try'}`).join('<br>')}</p><p class="mut">Each event: a short how-to, a free practice that doesn't count, then your tries. About half a minute each. Nobody sees your scores until everyone has played.</p><div class="ends"><button class="btn" data-olyhide>Not yet</button><button class="btn go" id="olyPlay">Into the arena!</button></div>`);
+    const en = st.oly.entries[me], n = LR.olyCount(en), evs = LR.OLY_EVENTS.filter(e => n[e]).map(e => ({ ev: e, tries: LR.olyTries(n[e]), n: n[e], plus: Math.round(LR.olyExtra(n[e]) * 100), lv: Math.round(LR.olyBonus(st, en, e) * 100) }));
+    const o = olySheet(`<h2>🏟️ Your athletes are ready</h2><p>${evs.map(e => `${OLY_ICON[e.ev]} <b>${olyEvName(e.ev)}</b>: one ${OLY_SHOT[e.ev]}${e.plus + e.lv ? `, +${e.plus + e.lv}%` : ''}`).join('<br>')}</p><p class="mut">Each event: a short how-to, a free practice that doesn't count, then your one throw. About half a minute each. Nobody sees your scores until everyone has played.</p><div class="ends"><button class="btn" data-olyhide>Not yet</button><button class="btn go" id="olyPlay">Into the arena!</button></div>`);
     o.querySelector('#olyPlay').onclick = () => { olyClose(); S.olyPlaying = true; LROly.run({ events: evs, name: st.players[me].name, color: COLOR(st.players[me].color), onDone: s => { S.olyPlaying = false; commit(me, { t: 'olyScore', s }); } }); };
   }
   function olyAck(t) { const st = S.game; const list = S.mode === 'local' ? LR.olyDeciders(st).filter(q => !st.players[q].bot) : [olyMe(st)].filter(q => q != null); for (const q of list) if (S.game.oly && S.game.step === t) commit(q, { t }); }
   function olyRevealSheet(st, me) {
     const O = st.oly;
-    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${r.m != null ? MEDAL[r.m] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${r.shared ? ' <small class="olyShared">shared</small>' : ''}${r.bonus ? ` <small class="olyBonus" title="a general's level">🎖️ +${r.bonus}%</small>` : ''}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: gold.</p>' : ''}${O.res[e].some(r => r.shared) ? '<p class="mut">A tie shares the medal, and its prize.</p>' : ''}`).join('');
+    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${r.m != null ? MEDAL[r.m] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}${r.shared ? ' <small class="olyShared">shared</small>' : ''}${r.bonus ? ` <small class="olyBonus" title="${[r.extra && `+${r.extra}% extra athletes`, r.lv && `+${r.lv}% a general's level`].filter(Boolean).join(', ') || "a general's level"}">🎖️ +${r.bonus}%</small>` : ''}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: gold.</p>' : ''}${O.res[e].some(r => r.shared) ? '<p class="mut">A tie shares the medal, and its prize.</p>' : ''}`).join('');
     const seen = me != null && O.done[me];
     const o = olySheet(`<h2>🏟️ The scores</h2>${evs || '<p>No events were held.</p>'}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : '<button class="btn go" id="olyOk">The medals!</button>'}</div>`);
     if (!seen) o.querySelector('#olyOk').onclick = () => olyAck('olyReveal');

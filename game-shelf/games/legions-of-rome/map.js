@@ -3,19 +3,17 @@
  * the coast and never jump the sea); land too far from any centre is barbarian wilderness.
  * Every new war gets its own map (Andy, Dec 7, 2026): about 12 provinces a player, made by merging neighbouring
  * provinces from the game's seed, with starting homes picked from the seed at least 5 steps apart and checked for
- * fairness (generate). The old 47-province board is kept as the 'classic' map so saved wars from before still load.
+ * fairness (generate). The old 47-province classic board is gone (Andy, Dec 7, 2026: saves from before can't be continued);
+ * before any war is loaded, the whole unmerged map is in use (use(null)).
  * The map in use is one object (build()) changed in place by use(spec), so every module that holds its arrays sees
  * the war's own map. Pure JS, deterministic, runs in node and browsers. */
 (function (root) {
   'use strict';
-  // the board: wider than the classic one (Dec 7, 2026) to take in Caledonia, the Caspian, Parthia and Aethiopia
+  // the board: wider than the old classic one (Dec 7, 2026) to take in Caledonia, the Caspian, Parthia and Aethiopia
   const LON0 = -13, LON1 = 56, LAT0 = 21, LAT1 = 59.5, SX = 40, SY = 50;
   const W = (LON1 - LON0) * SX, H = (LAT1 - LAT0) * SY;
   const G = 2.5, GW = Math.round(W / G), GH = Math.round(H / G);
   const toW = (lon, lat) => [(lon - LON0) * SX, (LAT1 - lat) * SY];
-  // the classic board's box (lon -11..43, lat 25.5..56.5), on the same grid: provinces and seas of the classic map grow
-  // only inside it, so its shapes and neighbours stay as they were
-  const CBOX = { x0: Math.round((-11 - LON0) * SX / G), y0: Math.round((LAT1 - 56.5) * SY / G), w: Math.round(54 * SX / G), h: Math.round(31 * SY / G) };
 
   // ---------- coastlines (lon, lat) ----------
   const MED = [[-6.1, 36.02], [-5.4, 36.1], [-4.4, 36.7], [-2.1, 36.7], [-0.8, 37.6], [-0.5, 38.3], [0.2, 38.8], [-0.3, 39.5], [0.9, 40.7], [2.2, 41.4], [3.2, 42.0], [3.1, 43.1], [4.8, 43.4], [6.0, 43.1], [7.3, 43.7], [8.9, 44.4], [10.2, 43.9], [10.5, 43.0], [11.0, 42.4], [12.3, 41.7], [13.6, 41.2], [14.3, 40.8], [14.9, 40.3], [15.6, 40.0], [16.0, 38.9], [15.6, 38.0], [16.1, 37.95], [16.6, 38.4], [17.2, 39.0], [16.5, 39.7], [17.1, 40.5], [18.0, 40.3], [18.5, 40.1], [18.0, 40.6], [17.0, 41.1], [15.9, 41.6], [16.1, 41.95], [14.3, 42.3], [13.6, 43.6], [12.3, 44.5], [12.3, 45.4], [13.6, 45.75], [13.6, 45.0], [14.5, 45.3], [15.0, 44.3], [16.4, 43.5], [17.5, 43.0], [18.6, 42.4], [19.4, 41.8], [19.5, 40.9], [19.4, 40.3], [20.2, 39.5], [20.7, 38.8], [21.2, 38.3], [21.3, 37.6], [21.7, 36.8], [22.4, 36.4], [22.8, 36.75], [23.2, 36.4], [23.1, 37.3], [23.7, 37.85], [24.0, 38.2], [23.3, 38.6], [22.8, 39.3], [23.3, 39.9], [22.9, 40.6], [23.7, 40.25], [24.4, 40.9], [26.0, 40.8], [26.2, 40.35], [26.7, 40.45], [27.5, 40.97], [28.9, 41.05], [29.4, 40.8], [29.0, 40.4], [27.8, 40.35], [26.6, 40.05], [26.2, 39.5], [26.8, 38.4], [27.3, 37.9], [27.5, 37.0], [28.2, 36.7], [29.2, 36.35], [30.5, 36.3], [30.7, 36.9], [32.0, 36.5], [33.5, 36.15], [34.6, 36.8], [36.0, 36.9], [35.9, 36.2], [35.8, 35.5], [35.9, 34.6], [35.5, 33.9], [35.1, 33.0], [34.8, 32.1], [34.3, 31.3], [32.3, 31.2], [31.0, 31.6], [30.0, 31.4], [29.9, 31.2], [28.5, 30.9], [25.2, 31.6], [23.1, 32.6], [22.0, 32.9], [20.1, 32.3], [19.5, 30.6], [17.5, 30.9], [15.5, 31.6], [15.2, 32.4], [13.2, 32.9], [11.5, 33.2], [10.3, 33.7], [10.1, 34.4], [11.1, 35.2], [10.6, 36.0], [11.0, 36.95], [10.3, 36.8], [10.0, 37.3], [8.7, 36.95], [7.7, 36.9], [6.2, 37.05], [5.1, 36.7], [3.0, 36.8], [1.0, 36.5], [-0.6, 35.8], [-1.9, 35.1], [-3.0, 35.3], [-4.4, 35.2], [-5.3, 35.9], [-6.1, 35.85]];
@@ -81,24 +79,6 @@
   // islands that may join the province across their strait when the map merges provinces
   const MERGE_LINKS = [['Sardinia', 'Corsica'], ['Lesbos', 'Asia'], ['Rhodus', 'Asia']];
 
-  // ---------- the classic map (before Dec 7, 2026): kept so saved wars load and replay ----------
-  const CLASSIC_PROV = [
-    ['Hispania', -3.6, 40.0, 9], ['Italia', 12.6, 42.5, 9], ['Macedonia', 22.2, 40.7, 9], ['Galatia', 32.8, 39.6, 9], ['Egyptus', 30.2, 29.9, 9], ['Numidia', 6.8, 35.8, 9],
-    ['Lusitania', -7.8, 39.4, 6], ['Baetica', -5.0, 37.5, 6], ['Tarraconensis', 0.4, 41.9, 6],
-    ['Aquitania', 0.0, 44.6, 6], ['Narbonensis', 4.6, 43.9, 9], ['Lugdunensis', 1.4, 47.7, 6], ['Belgica', 4.6, 50.0, 6], ['Germania', 8.3, 49.6, 6], ['Britannia', -1.6, 52.4, 9],
-    ['Raetia', 10.4, 47.3, 6], ['Noricum', 14.3, 47.1, 6], ['Pannonia', 18.4, 46.2, 9], ['Dalmatia', 17.4, 43.9, 6], ['Moesia', 23.0, 43.6, 6], ['Dacia', 24.3, 46.0, 9], ['Thracia', 26.6, 42.0, 6],
-    ['Cisalpina', 10.0, 45.2, 9], ['Neapolis', 15.8, 40.6, 6], ['Sicilia', 14.1, 37.5, 9], ['Sardinia', 9.0, 40.0, 6], ['Corsica', 9.1, 42.2, 6],
-    ['Epirus', 20.8, 39.6, 6], ['Achaea', 22.3, 37.6, 9], ['Creta', 24.9, 35.25, 6],
-    ['Asia', 28.6, 38.5, 9], ['Bithynia', 31.0, 40.8, 6], ['Cilicia', 33.4, 37.3, 6], ['Cappadocia', 36.3, 38.8, 6], ['Pontus', 37.8, 40.6, 6], ['Armenia', 41.0, 39.4, 6], ['Mesopotamia', 40.6, 36.6, 9], ['Syria', 37.0, 34.8, 9], ['Judaea', 35.3, 31.6, 6], ['Arabia', 37.0, 29.6, 6], ['Cyprus', 33.2, 35.05, 6],
-    ['Tingitana', -5.6, 34.0, 6], ['Caesariensis', 1.6, 35.0, 6], ['Africa', 9.8, 35.6, 9], ['Tripolitania', 13.6, 31.6, 6], ['Cyrenaica', 21.6, 32.2, 6], ['Marmarica', 26.4, 31.0, 6]
-  ];
-  const CLASSIC_DESERT = ['Egyptus', 'Arabia', 'Marmarica', 'Cyrenaica', 'Tripolitania', 'Judaea', 'Mesopotamia'];
-  const CLASSIC_HIGH = ['Raetia', 'Noricum', 'Armenia', 'Cappadocia', 'Dacia', 'Galatia', 'Pontus', 'Dalmatia', 'Moesia', 'Pannonia', 'Germania', 'Britannia', 'Belgica', 'Lugdunensis', 'Cisalpina', 'Macedonia', 'Thracia'];
-  // the classic homes, in turn order, and which are used at each player count
-  const HOME_ORDER = ['Macedonia', 'Galatia', 'Egyptus', 'Numidia', 'Hispania', 'Italia'];
-  const HOMES_BY_N = { 2: ['Egyptus', 'Hispania'], 3: ['Macedonia', 'Egyptus', 'Hispania'], 4: ['Macedonia', 'Galatia', 'Numidia', 'Hispania'], 5: ['Macedonia', 'Galatia', 'Egyptus', 'Hispania', 'Italia'], 6: HOME_ORDER.slice() };
-  const CLASSIC_LAND_LINKS = [['Sicilia', 'Neapolis']];
-  const CLASSIC_NEED_GALLEY = [['Baetica', 'Tingitana'], ['Sardinia', 'Corsica'], ['Thracia', 'Asia'], ['Thracia', 'Bithynia']];
 
   // ---------- decoration ----------
   const RIVERS = [
@@ -230,14 +210,8 @@
     return [ax, ay];
   }
 
-  // ---------- the two base rasters (built when first needed) ----------
-  let CLASSIC = null, BASE = null;
-  function classicBase() {
-    if (CLASSIC) return CLASSIC;
-    const PL = CLASSIC_PROV.map(([name, lon, lat, value]) => ({ name, lon, lat, value, home: HOME_ORDER.includes(name), desert: CLASSIC_DESERT.includes(name), high: CLASSIC_HIGH.includes(name) }));
-    CLASSIC = raster(PL, SEAS.slice(0, 17), { land: CLASSIC_LAND_LINKS, galley: CLASSIC_NEED_GALLEY }, CBOX);
-    return CLASSIC;
-  }
+  // ---------- the base raster (built when first needed) ----------
+  let BASE = null;
   function genBase() {
     if (BASE) return BASE;
     const PL = PROV.map(([name, lon, lat, value, region, t]) => ({ name, lon, lat, value, region, desert: (t || '').includes('d'), high: (t || '').includes('h') }));
@@ -253,8 +227,8 @@
   }
 
   // ---------- the map in use: one object, changed in place ----------
-  const CUR = { kind: null, key: null, W, H, G, GW, GH, LON0, LON1, LAT0, LAT1, toW, land: null, rid: new Int16Array(GW * GH).fill(-1), provinces: [], seas: [], byName: {}, HOME_ORDER, HOMES_BY_N, MED, ATLANTIC, EUXINE, RED, CASPIAN, PERSIC, ISLANDS, RIVERS, RIDGES, TRIB_STEP };
-  const keyOf = spec => !spec || spec.kind !== 'gen' ? 'classic' : 'g' + spec.seed + ':' + spec.n + ':' + spec.variant + ':' + (spec.homes || []).join('.');
+  const CUR = { kind: null, key: null, W, H, G, GW, GH, LON0, LON1, LAT0, LAT1, toW, land: null, rid: new Int16Array(GW * GH).fill(-1), provinces: [], seas: [], byName: {}, MED, ATLANTIC, EUXINE, RED, CASPIAN, PERSIC, ISLANDS, RIVERS, RIDGES, TRIB_STEP };
+  const keyOf = spec => !spec || spec.kind !== 'gen' ? 'base' : 'g' + spec.seed + ':' + spec.n + ':' + spec.variant + ':' + (spec.homes || []).join('.');
   const fill = (arr, items) => { arr.length = 0; for (const x of items) arr.push(x); };
   function setCur(kind, key, rid, provinces, seas) {
     CUR.kind = kind; CUR.key = key; CUR.rid.set(rid); fill(CUR.provinces, provinces); fill(CUR.seas, seas);
@@ -267,17 +241,16 @@
     if (!CUR.land) { CUR.land = landMask(); use(null); }
     return CUR;
   }
-  const clean = p => { const o = Object.assign({}, p); delete o.sum; return o; };
   const cache = new Map();
-  // use(spec): make the war's map the one in use (null or { kind: 'classic' }: the classic board)
+  // use(spec): make the war's map the one in use (null: the whole unmerged map, before any war is loaded)
   function use(spec) {
     if (!CUR.land) CUR.land = landMask();
     const key = keyOf(spec);
     if (key === CUR.key) return CUR;
-    if (key === 'classic') { const C = classicBase(); setCur('classic', key, C.rid, C.provinces.map(clean), C.seas.map(s => Object.assign({}, s, { adj: s.adj.slice(), coast: s.coast.slice() }))); return CUR; }
+    if (key === 'base') spec = { kind: 'gen', groups: genBase().provinces.map(p => [p.id]), homes: [] };
     let m = cache.get(key);
     if (!m) { m = mergedMap(spec.groups, spec.homes || []); cache.set(key, m); if (cache.size > 8) cache.delete(cache.keys().next().value); }
-    setCur('gen', key, m.rid, m.provinces, m.seas);
+    setCur(key === 'base' ? 'base' : 'gen', key, m.rid, m.provinces, m.seas);
     return CUR;
   }
 
@@ -431,6 +404,6 @@
   // which province or sea a world point is in (-1 for wilderness or off the map)
   function at(x, y) { const m = build(); const i = (x / G) | 0, j = (y / G) | 0; if (i < 0 || j < 0 || i >= GW || j >= GH) return -1; return m.rid[j * GW + i]; }
 
-  const LRMap = { build, use, generate, fairness, keyOf, gapFor, fairFor, GAP_BY_N, FAIR_BY_N, at, onChange: f => listeners.push(f), base: () => genBase(), classic: () => classicBase(), PROV, SEAS, CLASSIC_PROV, PER_PLAYER, START_GAP, NEAR, FAIR, RES_MIN, RES_MAX, TRIB_STEP, targetFor, W, H, G, GW, GH, LON0, LON1, LAT0, LAT1, toW, HOME_ORDER, HOMES_BY_N };
+  const LRMap = { build, use, generate, fairness, keyOf, gapFor, fairFor, GAP_BY_N, FAIR_BY_N, at, onChange: f => listeners.push(f), base: () => genBase(), PROV, SEAS, PER_PLAYER, START_GAP, NEAR, FAIR, RES_MIN, RES_MAX, TRIB_STEP, targetFor, W, H, G, GW, GH, LON0, LON1, LAT0, LAT1, toW };
   if (typeof module !== 'undefined' && module.exports) module.exports = LRMap; else root.LRMap = LRMap;
 })(typeof window !== 'undefined' ? window : globalThis);
