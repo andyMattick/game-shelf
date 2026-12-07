@@ -25,6 +25,10 @@ window.ARCADE_UPDATES = {
  "legions-of-rome": [
   {
    "date": "2026-12-07",
+   "text": "Bolder bots (joint attacks, war fever in last-Caesar wars, galleys to cross the sea), one throw per Olympic event, old saves retired, victory-points text fixed"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Every war gets its own map (78 provinces incl. Britannia, the east, Greece and Africa, merged per player count), random starts, our own prices and set-up; Olympics fees, scores to the hundredth, generals' level bonus"
   },
   {
@@ -50,10 +54,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-06",
    "text": "Andy's Dec 5 rules (mines need workers, wood/stone walls, city share, miner loot, sieges in normal turns, surveyor, promotion after victory, diplomacy before buying, table offers); Hide/Show dock"
-  },
-  {
-   "date": "2026-12-05",
-   "text": "Resources option (wood and stone, workers, mines, hauling, capture, craftsmen, trade)"
   }
  ],
  "silent-deep": [
