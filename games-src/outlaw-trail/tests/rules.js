@@ -98,7 +98,7 @@ function toPlan(seed, gang) { const st = OT.newRun({ seed, gang: gang || 'quiet'
 
 // ---- upgrades: levelling offers a choice of up to 3 (role tree + a general one); the pick sticks
 {
-  const st = OT.newRun({ seed: 5, gang: 'hard' }); const sn = st.crew.find(o => o.role === 'sniper');
+  const st = OT.newRun({ seed: 5, roles: ['bulk', 'sniper', 'demo'] }); const sn = st.crew.find(o => o.role === 'sniper');
   OT.gainXp(sn, 2); st.phase = 'town'; st.town = { name: 'x', recruits: [], bought: [], fenced: 0, cut: 0.3, gross: 0, greedy: 0 }; OT.rollOffers(st);
   ok(sn.level === 2 && sn.offer && sn.offer.length === 3, 'level 2 offers 3 skills: ' + (sn.offer || []).join(', '));
   ok(sn.offer.filter(id => C.UPGRADES[id].role === 'sniper').length === 2 && sn.offer.filter(id => C.UPGRADES[id].gen).length === 1, 'two from the Sniper tree and one general skill');
