@@ -117,6 +117,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-07",
+   "text": "Marge the ball thief and her empire (car, food truck, shop, crew), Pro Shop, shoes at the Front Desk and Shoe Racks, campaign retuned (repair costs counted, booked parties first)"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Parties bowl together, front desk check-in and clerk, birthday and league decorations, cheaper land with EXPAND signs, buzz, wear, theft and closures, prices that matter, one ball report, loud trouble, coupon days, cosmic bowling"
   },
   {
