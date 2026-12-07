@@ -25,6 +25,10 @@ window.ARCADE_UPDATES = {
  "legions-of-rome": [
   {
    "date": "2026-12-07",
+   "text": "The first player and the starting homes are dealt from the seed, so no seat has an edge"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Bolder bots (joint attacks, war fever in last-Caesar wars, galleys to cross the sea), one throw per Olympic event, old saves retired, victory-points text fixed"
   },
   {
@@ -50,10 +54,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-06",
    "text": "Babylon 3D map (Classic 3D and Flat as fallbacks), one-die catapults, palisade/rampart/stone walls, sealed sieges, promotion per Caesar, stronger Wall bot"
-  },
-  {
-   "date": "2026-12-06",
-   "text": "Andy's Dec 5 rules (mines need workers, wood/stone walls, city share, miner loot, sieges in normal turns, surveyor, promotion after victory, diplomacy before buying, table offers); Hide/Show dock"
   }
  ],
  "silent-deep": [
