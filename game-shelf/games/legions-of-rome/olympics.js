@@ -17,15 +17,15 @@
   const now = () => (root.performance ? performance.now() : Date.now()) / 1000;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const tri = x => { const m = ((x % 2) + 2) % 2; return m < 1 ? m : 2 - m; }; // 0 → 1 → 0 every 2 units
-  const r1 = x => Math.round(x * 10) / 10;
+  const r1 = x => Math.round(x * 100) / 100; // olyPrecision (Andy, Dec 7, later): every score to the hundredth
   const EV = {
-    i: { name: 'Javelin', icon: '🎯', unit: 'm', hi: true, troop: 'infantry', fmt: x => x.toFixed(1) + ' m',
+    i: { name: 'Javelin', icon: '🎯', unit: 'm', hi: true, troop: 'infantry', fmt: x => x.toFixed(2) + ' m',
       howto: ['Tap to stop the <b>power</b> bar as high as you can.', 'Tap again to stop the <b>angle</b> near the gold mark (40°).', 'The longest throw wins.'] },
-    c: { name: 'Chariot race', icon: '🐎', unit: 's', hi: false, troop: 'cavalry', fmt: x => x.toFixed(1) + ' s',
+    c: { name: 'Chariot race', icon: '🐎', unit: 's', hi: false, troop: 'cavalry', fmt: x => x.toFixed(2) + ' s',
       howto: ['Steer between the three lanes to miss the rocks: <b>swipe</b>, the ◀ ▶ buttons or the arrow keys.', '<b>Whip</b> when the ring turns green for a burst of speed. Too early or late, the horses stumble.', 'The fastest time wins.'] },
-    k: { name: 'Target shoot', icon: '🪨', unit: 'm', hi: false, troop: 'catapults', fmt: x => x.toFixed(1) + ' m off',
+    k: { name: 'Target shoot', icon: '🪨', unit: 'm', hi: false, troop: 'catapults', fmt: x => x.toFixed(2) + ' m off',
       howto: ['Set the <b>angle</b> and the <b>power</b>: drag on the field, or use the buttons or arrow keys.', 'Watch the <b>wind</b> flag: it carries the stone.', 'Fire! Closest to the bullseye wins.'] },
-    g: { name: 'Archery', icon: '🏹', unit: 'pts', hi: true, troop: 'generals', fmt: x => Math.round(x) + ' points',
+    g: { name: 'Archery', icon: '🏹', unit: 'pts', hi: true, troop: 'generals', fmt: x => x.toFixed(2) + ' points',
       howto: ['The target slides and your aim sways.', 'Tap to loose an arrow when the aim sits on the gold. The target keeps moving while the arrow flies.', '3 arrows a try; the highest score wins.'] }
   };
 
@@ -178,7 +178,7 @@
           const sy = Math.min(1, (h * 0.5) / Math.max(1, peak)), Y = ground - 40 - 4 * peak * sy * k * (1 - k);
           const slope = Math.atan2(-(4 * peak * sy * (1 - 2 * k)), dist * scale);
           g.save(); g.translate(X, Y); g.rotate(slope); g.strokeStyle = '#6b4a1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-24, 0); g.lineTo(18, 0); g.stroke(); g.fillStyle = '#c0c0c0'; g.beginPath(); g.moveTo(18, -3); g.lineTo(26, 0); g.lineTo(18, 3); g.fill(); g.restore();
-          if (k >= 1) txt(g, r1(dist).toFixed(1) + ' m', clamp(X, 70, w - 70), ground - 70, 26, '#f2d16b');
+          if (k >= 1) txt(g, r1(dist).toFixed(2) + ' m', clamp(X, 70, w - 70), ground - 70, 26, '#f2d16b');
         }
       }
     };
@@ -247,11 +247,11 @@
         g.strokeStyle = green ? '#7dff9a' : '#f6ecd6'; g.lineWidth = 4; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + Math.cos(-Math.PI / 2 + rp * 2 * Math.PI) * R, ry + Math.sin(-Math.PI / 2 + rp * 2 * Math.PI) * R); g.stroke();
         txt(g, green ? 'WHIP!' : 'whip', rx, ry + R + 16, 14, green ? '#7dff9a' : '#c9b48e');
         // the clock, distance and messages
-        txt(g, st.time.toFixed(1) + ' s', 18 + 50, 30, 24, '#f2d16b');
+        txt(g, st.time.toFixed(2) + ' s', 18 + 50, 30, 24, '#f2d16b');
         txt(g, Math.max(0, Math.round(LEN - st.x)) + ' m to go', 18 + 50, 58, 13, '#f6ecd6');
         if (st.countdown > 0) txt(g, st.countdown > 1.5 ? 'Ready…' : st.countdown > 0.6 ? 'Steady…' : 'Go!', w / 2, h * 0.38, 40, '#f2d16b');
         if (st.msgT > 0) txt(g, st.msg, cx, by - 110 * s, 20, st.msg === 'Good whip!' ? '#7dff9a' : '#ffb4a0');
-        if (st.done) txt(g, st.time.toFixed(1) + ' s', w / 2, h * 0.4, 36, '#f2d16b');
+        if (st.done) txt(g, st.time.toFixed(2) + ' s', w / 2, h * 0.4, 36, '#f2d16b');
       }
     };
   }
@@ -300,7 +300,7 @@
           const yScale = Math.min(scale, (ground - h * 0.08) / Math.max(1, (v * v * Math.sin(rad) ** 2) / (2 * G)));
           const sx = x0 + X * scale, sy = ground - 30 * s - Y * yScale;
           g.fillStyle = '#555'; g.beginPath(); g.arc(sx, Math.min(ground, sy), 6, 0, 7); g.fill();
-          if (k >= 1) { txt(g, miss < 0.5 ? 'Bullseye!' : r1(miss).toFixed(1) + ' m off', clamp(sx, 80, w - 80), ground - 60, 24, miss < 6 ? '#7dff9a' : '#f2d16b'); g.fillStyle = 'rgba(60,40,20,.5)'; g.beginPath(); g.ellipse(x0 + land * scale, ground, 12, 4, 0, 0, 7); g.fill(); }
+          if (k >= 1) { txt(g, miss < 0.5 ? 'Bullseye!' : r1(miss).toFixed(2) + ' m off', clamp(sx, 80, w - 80), ground - 60, 24, miss < 6 ? '#7dff9a' : '#f2d16b'); g.fillStyle = 'rgba(60,40,20,.5)'; g.beginPath(); g.ellipse(x0 + land * scale, ground, 12, 4, 0, 0, 7); g.fill(); }
         }
         // the wind flag
         const fx = w * 0.5, fy = h * 0.47; g.fillStyle = '#6b4a1a'; g.fillRect(fx - 2, fy, 4, 60);
@@ -324,8 +324,8 @@
       start(t) { arrows = []; tA = t; t0 = t; total = 0; fin = 0; },
       press(t) {
         if (arrows.length >= 3 || (arrows.length && t - arrows[arrows.length - 1].t < FLY)) return;
-        const a = aim(t), dx = a.x - tgt(t + FLY), dy = a.y, r = Math.hypot(dx, dy), ring = Math.max(0, 10 - Math.floor(r / 0.025));
-        arrows.push({ t, dx, dy, ring }); total += ring; tA = t; Snd() && Snd().volley();
+        const a = aim(t), dx = a.x - tgt(t + FLY), dy = a.y, r = Math.hypot(dx, dy), ring = Math.max(0, r1(10 - r / 0.025)); // to the hundredth: the closer to the gold, the more
+        arrows.push({ t, dx, dy, ring }); total = r1(total + ring); tA = t; Snd() && Snd().volley();
         if (arrows.length === 3) fin = t;
       },
       label() { return `Loose! (${3 - arrows.length} left)`; },
@@ -340,7 +340,7 @@
         // the aim: a bronze ring that sways, fixed in the middle of the field
         if (arrows.length < 3) { const a = aim(t), ax = w / 2 + a.x * tw * 2, ay = cy + a.y * tw * 2; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(ax, ay, 12, 0, 7); g.moveTo(ax - 20, ay); g.lineTo(ax + 20, ay); g.moveTo(ax, ay - 20); g.lineTo(ax, ay + 20); g.stroke(); }
         soldier(g, w * 0.1, h * 0.92, Math.max(1, h / 300), '#7b3fa0', 'bow');
-        txt(g, `${total} points`, 18, 30, 22, '#f2d16b', 'left');
+        txt(g, `${total.toFixed(2)} points`, 18, 30, 22, '#f2d16b', 'left');
         txt(g, `Arrows: ${'➶ '.repeat(3 - arrows.length) || '—'}`, 18, 58, 15, '#f6ecd6', 'left');
         const last = arrows[arrows.length - 1]; if (last && t - last.t > FLY && t - last.t < FLY + 0.9) txt(g, last.ring ? `${last.ring}!` : 'Miss', cx, cy - tw * 0.6, 28, last.ring >= 8 ? '#7dff9a' : '#f2d16b');
         if (arrows.length < 3) txt(g, `${Math.max(0, Math.ceil(SHOT - (t - tA)))} s`, w - 20, 30, 16, '#c9b48e', 'right');
