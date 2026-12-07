@@ -994,7 +994,7 @@
       for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life += dt; q.P[0] += q.V[0] * dt; q.P[1] += q.V[1] * dt; q.P[2] += q.V[2] * dt; if (q.kind === 'drop' || q.kind === 'spark' || q.kind === 'coin' || q.kind === 'rock') q.V[1] -= 2.4 * dt; else { q.V[0] *= 0.985; q.V[2] *= 0.985; } if (q.life > q.max) parts.splice(i, 1); }
       updateCam(dt);
       if (vis && !lost && (roadKey === null || roadKey !== vis.roads.map(r => r.a + '-' + r.b).join(','))) buildRoads();
-      if (!lost) { updatePal(); if (AR && AR.on) { if (BJ) BJ.rawBegin(); AR.render(dt); if (BJ) BJ.rawEnd(); } else { render3D(); render2D(); } }
+      if (!lost && !(root.LROly && root.LROly.covering())) { updatePal(); if (AR && AR.on) { if (BJ) BJ.rawBegin(); AR.render(dt); if (BJ) BJ.rawEnd(); } else { render3D(); render2D(); } }
       if (!stats.frames++) stats.first = performance.now();
       root.requestAnimationFrame(frame);
     }

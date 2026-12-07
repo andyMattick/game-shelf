@@ -302,6 +302,7 @@
   // ---------- legal actions ----------
   function check(st, pid, a) {
     if (st.phase !== 'play') return 'The war is over.';
+    if (st.oly) return olyCheck(st, pid, a); // the Olympics (an option): only their own actions while they are on
     if (a && TABLE_ACTS.includes(a.t)) return tableCheck(st, pid, a); // open offers to the table: anyone, any time
     if (st.opts.simul) return checkSim(st, pid, a); // simultaneous orders: its own rules (checkSim)
     if (a && a.t === 'answer') { const o = (st.offers || []).find(x => x.from === a.from && x.to === pid); return o ? null : 'There is no offer to answer.'; }
@@ -443,6 +444,7 @@
   function apply(state, pid, a) { const st = apply0(state, pid, a); normalize(st); return st; }
   function apply0(state, pid, a) {
     const err = check(state, pid, a); if (err) throw new Error(err);
+    if (state.oly) { const st = clone(state); st.v++; olyApply(st, pid, a); return st; } // the Olympics
     if (state.opts.simul) return applySim(clone(state), pid, a);
     const st = clone(state); st.v++;
     // actions sent while someone else is on turn (answers, early musters, envoys) are counted apart: st.v - st.ov is the
@@ -479,7 +481,7 @@
       fx(st, 'move', { pid, leader: L.id, u, from, to: a.to, path: r.path, mode: r.mode, galley: r.galley });
       log(st, `${L.kind === 'caesar' ? me.name : me.name + "'s general"} ${count(u) ? `marches ${desc(u)}` : 'rides'} to ${P[a.to].name}${r.mode === 'sea' ? ' by sea' : r.mode === 'road' ? ' by road' : ''}.`, pid);
       if (resOn(st)) { const li = lootIn(st, L); if (li) fx(st, 'lootIn', li); } // lootUnload
-      genMerge(st, a.to, pid, L); // genMerge (Dec 7, 2026): two generals' legions in one army drop to the lower level
+      genMerge(st, a.to, pid, L); // genKeep (Andy, Dec 7, 2026, later): generals in one army keep their own levels (a no-op)
       return st;
     }
     if (a.t === 'sail') {
@@ -527,7 +529,7 @@
   // what a general is worth in talents to the bots: his legion's worth of troops, more the longer the war has to run
   const genValue = (st) => Math.round((40 + 4 * Math.max(0, roundsLeft(st))) * (st.inflation || 1));
   function botAnswers(st, o) {
-    const me = persona(st, o.to), w = whim(st, o.to, o.from * 7 + (o.leader | 0) + 31), val = genValue(st);
+    const me = persona(st, o.to), w = whim(st, o.to, o.from * 7 + (o.leader | 0) + 31), val = o.leader != null && st.leaders[o.leader] ? genWorth(st, st.leaders[o.leader]) : genValue(st); // genWorth: by his level, a hero twice (default, flagged)
     if (o.kind === 'ransom') return o.gold >= val * (0.75 + 0.5 * w) * (me.accept >= 0.5 ? 0.85 : 1); // greedy ones want more
     if (o.kind === 'buygen') return genCount(st, o.to) > 3 && o.gold >= val * (1.3 + 0.6 * w);
     if (o.kind === 'trade') return botTrade(st, o);
@@ -753,14 +755,16 @@
    *   keep the higher count (default, flagged).
    * genWins, genLevels: each general counts the land battles won by the army he is in (genAllWin: all of them, default);
    *   1 win to level 2, 2 more to 3, 3 more to 4, 4 more to 5 (10 in all); level 5 is a hero. lvFirst: level 3 gives +1 to
-   *   the army's first roll in a battle; lvReroll: level 4 one reroll of a miss a battle. genMerge: a general who marches
-   *   his legion into a camp where another general leads troops: all of them drop to the lowest level there, wins
-   *   toward the next reset to 0 (default; heroes never drop, flagged). heroBuy: a hero costs twice a general and counts
-   *   toward the cap (default). heroAward: LR.awardHero (for the Olympics, not built yet). heroNoCapture: a hero is never
-   *   taken prisoner; when his army loses he rides home (default, flagged), and he dies only fighting alone.
+   *   the army's first roll in a battle; lvReroll: level 4 one reroll of a miss a battle. genKeep (Andy, Dec 7, 2026,
+   *   later, replacing the average (genMerge, mergeLv) and before it "all drop to the lowest"): generals in one army each
+   *   keep their own level and their wins toward the next; heroes stay heroes. heroBuy: a hero costs twice a general and counts toward the cap (default). heroAward:
+   *   LR.awardHero (the Olympics' hero bundle). heroCapture (Andy, Dec 7, 2026, replacing heroNoCapture): a hero
+   *   beaten with his army or alone is taken prisoner like any general, and ransomed, traded or freed the same way; he
+   *   keeps his level and wins while held (default, flagged); his ransom is worth his level (genWorth: a hero twice a
+   *   level 1 general, default, flagged), and the bots value him so (default, flagged).
    *   heroAlone: a hero marches and fights alone as 2 infantry (default). vetStays: the Caesar's 5 victories still make a
    *   general. lvBot: bots weigh levels and heroes by personality, from what everyone can see. */
-  const DEC7_RULES = ['rations', 'rationsDice', 'terms', 'termsCease', 'termsBot', 'reliefAny', 'reliefCease', 'ceasefire', 'ceaseOut', 'desertCount', 'desertDice', 'desertReset', 'desertRange', 'desertGarrison', 'desertLeaderless', 'genWins', 'genLevels', 'genAllWin', 'lvFirst', 'lvReroll', 'genMerge', 'hero', 'heroBuy', 'heroAward', 'heroNoCapture', 'heroAlone', 'vetStays', 'lvBot'];
+  const DEC7_RULES = ['rations', 'rationsDice', 'terms', 'termsCease', 'termsBot', 'reliefAny', 'reliefCease', 'ceasefire', 'ceaseOut', 'peaceOut', 'desertCount', 'desertDice', 'desertReset', 'desertRange', 'desertGarrison', 'desertLeaderless', 'genWins', 'genLevels', 'genAllWin', 'lvFirst', 'lvReroll', 'genKeep', 'hero', 'heroBuy', 'heroAward', 'heroCapture', 'heroAlone', 'vetStays', 'lvBot'];
   const LV_MAX = 5, RATIONS_FROM = 4, DESERT_RANGE = 2, DESERT_AFTER = 3, CEASE_ROUNDS = 2, HERO_BODY = 2;
   const lvOf = l => (l && l.kind === 'general' ? Math.max(1, Math.min(LV_MAX, l.lv | 0 || 1)) : 1);
   const isHero = l => !!l && l.kind === 'general' && lvOf(l) >= LV_MAX;
@@ -768,6 +772,11 @@
   const bestLv = (st, p, pid, only) => (only || leadersAt(st, p, pid)).reduce((b, l) => Math.max(b, lvOf(l)), 1);
   const stars = lv => '★'.repeat(lv) + '☆'.repeat(LV_MAX - lv);
   const lvEdge = lv => 1 + 0.07 * (lv - 1); // lvBot: what a general's level is worth to a bot's sums
+  // the replaced merge rule's average (Dec 7, 2026; genKeep replaced it the same day), kept for the record
+  const mergeLv = gs => Math.floor(gs.reduce((x, g) => x + lvOf(g), 0) / gs.length);
+  // genWorth (Dec 7, 2026, default, flagged): what one general is worth in talents (ransom, terms, bots): a general's worth
+  // times 1 + 0.25 a level above 1, so a level 5 hero is worth twice a level 1 general
+  const genWorth = (st, l) => Math.round(genValue(st) * (1 + 0.25 * (lvOf(l) - 1)));
   // genWins, genLevels: every general of pid in p counts the win
   function genWin(st, pid, p) {
     for (const L of leadersAt(st, p, pid)) {
@@ -778,29 +787,28 @@
       log(st, L.lv >= LV_MAX ? `🦸 Hero! General ${genName(st, L)} of ${st.players[pid].name} has won his 10th battle: he is a hero.` : `⭐ General ${genName(st, L)} of ${st.players[pid].name} reaches level ${L.lv} (${stars(L.lv)}).`, pid, L.lv >= 3);
     }
   }
-  // genMerge: L marched his legion into p, where other generals of pid lead troops: all drop to the lowest level
-  function genMerge(st, p, pid, L) {
-    if (!L || L.kind !== 'general' || isHero(L) || !count(L.u || Z())) return;
-    const gs = leadersAt(st, p, pid).filter(x => x.kind === 'general' && !isHero(x) && count(x.u || Z()));
-    if (gs.length < 2) return;
-    const lo = Math.min(...gs.map(lvOf)); if (gs.every(x => lvOf(x) === lo && !(x.xw | 0))) return;
-    const was = gs.map(x => ({ id: x.id, lv: lvOf(x) }));
-    for (const x of gs) { x.lv = lo; x.xw = 0; }
-    fx(st, 'genMerge', { pid, at: p, lv: lo, was });
-    log(st, `⭐ ${gs.map(x => 'General ' + genName(st, x)).join(' and ')} join one army in ${P[p].name}: they drop to level ${lo} and their wins start again.`, pid);
+  // genKeep (Andy, Dec 7, 2026, later; replaces the average and, before it, "all drop to the lowest"): generals who end up
+  // in one army each keep their own level and their wins toward the next, heroes too. The marches still call genMerge, which
+  // only tells the screen (fx genMerge, keep: true) so it can say so.
+  function genMerge(st, p, pid, L) { // only says so (the toast): nothing changes
+    if (!L || L.kind !== 'general' || !count(L.u || Z())) return;
+    const gs = leadersAt(st, p, pid).filter(x => x.kind === 'general' && count(x.u || Z())); if (gs.length < 2) return;
+    fx(st, 'genMerge', { pid, at: p, keep: true, list: gs.map(x => ({ id: x.id, lv: lvOf(x) })) });
   }
   function newHero(st, pid, at) {
     const pl = st.players[pid], L = { id: st.leaders.length, pid, color: pl.color, kind: 'general', loc: at, moved: true, alive: true, u: Z(), hired: true, lv: LV_MAX, xw: 0 };
     st.leaders.push(L); return L;
   }
-  // heroAward: a hero for pid at his home (the Olympics, when they are built); counts toward the cap. Returns him or null.
-  function awardHero(state, pid, why) {
-    const st = clone(state), pl = st.players[pid]; if (!pl || pl.out || genCount(st, pid) >= GEN_CAP) return null;
-    const L = newHero(st, pid, pl.home);
-    fx(st, 'levelUp', { pid, leader: L.id, at: pl.home, lv: LV_MAX, hero: true, award: why || 'award' });
+  // heroAward: a hero for pid at his home (or `at`; the Olympics' prize); counts toward the cap. awardHero returns a new
+  // state (or null); heroGive does it in place and returns the hero (or null)
+  function heroGive(st, pid, why, at) {
+    const pl = st.players[pid]; if (!pl || pl.out || genCount(st, pid) >= GEN_CAP) return null;
+    const p = at != null ? at : pl.home, L = newHero(st, pid, p);
+    fx(st, 'levelUp', { pid, leader: L.id, at: p, lv: LV_MAX, hero: true, award: why || 'award' });
     log(st, `🦸 Hero! ${pl.name} wins General ${genName(st, L)}, a hero${why ? ' (' + why + ')' : ''}.`, pid, true);
-    st.v++; return st;
+    return L;
   }
+  function awardHero(state, pid, why) { const st = clone(state); if (!heroGive(st, pid, why)) return null; st.v++; return st; }
   // heroAlone: for the battles, a hero with no troops of his own side stands as 2 infantry (st.heroB); heroDown takes away
   // what is left of them when the battles are over (they were only ever him)
   const heroBody = (st, p, pid) => (st.heroB || []).filter(r => r.p === p && r.pid === pid).reduce((s, r) => s + Math.min(r.n, units(st, p, pid).i), 0);
@@ -821,15 +829,6 @@
     for (const r of list) { const left = Math.min(r.n, units(st, r.p, r.pid).i); if (left > 0) takeUnits(st, r.p, r.pid, { i: left, c: 0, k: 0 }); }
   }
   function heroMoved(st, pid, from, to) { for (const r of st.heroB || []) if (r.pid === pid && r.p === from) { r.n = Math.min(r.n, units(st, from, pid).i); r.p = to; } }
-  // heroNoCapture: a hero who fought alone and lost his 2 infantry falls; otherwise he rides home free
-  function heroSaved(st, l, by) {
-    const alone = (st.heroB || []).some(r => r.lid === l.id);
-    if (alone) { l.alive = false; l.killed = true; l.u = Z(); fx(st, 'heroFalls', { leader: l.id, pid: l.pid, by, at: l.loc }); log(st, `🦸 General ${genName(st, l)}, hero of ${st.players[l.pid].name}, falls fighting alone in ${P[l.loc].name}.`, by, true); return; }
-    const pl = st.players[l.pid], home = st.own[pl.home] === l.pid ? pl.home : (P.find(p => st.own[p.id] === l.pid && st.city[p.id]) || P[pl.home]).id, from = l.loc;
-    l.loc = home; l.u = Z(); l.moved = true;
-    fx(st, 'heroEscape', { leader: l.id, pid: l.pid, by, from, to: home });
-    log(st, `🦸 General ${genName(st, l)} is a hero: ${st.players[by].name} can't take him. He rides back to ${P[home].name}.`, l.pid, true);
-  }
 
   // ---------- ceasefire (siege terms and relief attacks) ----------
   function ceaseText(st, pid, q) { const c = (st.cease || []).find(x => (x.a === pid && x.b === q) || (x.a === q && x.b === pid)); return `A ceasefire with ${st.players[q].name} holds until the end of round ${c ? c.until : st.round}: no attacks.`; }
@@ -850,6 +849,25 @@
     if (resOn(st)) moveEnlisted(st, pid, p, to);
     fx(st, 'smove', { list: [{ pid, leaders: ls.map(l => l.id), u, from: p, to, path: [{ p: to }], mode: 'land' }] });
     return to;
+  }
+  // peaceOut (Andy, Dec 7, 2026): when a peace runs out with armies of its two sides in one province, they separate like
+  // at the end of a ceasefire: the side that doesn't own the province leaves for its own or unowned land next door with no
+  // enemy in it (freeSpot); with nowhere to go its troops disband and its leaders ride home. Where neither owns it, the
+  // later in turn order leaves (as ceaseOut). Not while a new peace or a ceasefire still holds between them. Both modes.
+  function peaceOut(st, ended) {
+    for (const t of ended || []) {
+      if (st.players[t.a].out || st.players[t.b].out || atPeace(st, t.a, t.b)) continue;
+      for (let p = 0; p < P.length; p++) {
+        const has = q => count(units(st, p, q)) > 0 || leadersAt(st, p, q).length > 0;
+        if (!has(t.a) || !has(t.b)) continue;
+        const q = st.own[p] === t.a ? t.b : st.own[p] === t.b ? t.a : st.order.indexOf(t.a) > st.order.indexOf(t.b) ? t.a : t.b;
+        fx(st, 'peaceOut', { pid: q, at: p });
+        const to = marchOut(st, q, p);
+        if (to != null) { log(st, `${st.players[q].name}'s army leaves ${P[p].name} for ${P[to].name} as the peace runs out.`, q); continue; }
+        const u = units(st, p, q); takeUnits(st, p, q, u); for (const l of leadersAt(st, p, q)) { l.loc = st.players[q].home; l.u = Z(); l.moved = true; }
+        fx(st, 'inherit', { pid: q, at: p, to: -1 }); log(st, `${st.players[q].name}'s army in ${P[p].name} has nowhere to go as the peace runs out: the troops disband and the leaders ride home.`, q);
+      }
+    }
   }
   // ceaseOut (default, flagged): when a ceasefire ends, armies of its two sides still in one province: the side that doesn't
   // own it leaves (both, where neither owns it, the later in turn order); with nowhere to go its troops disband and its
@@ -954,7 +972,7 @@
   }
   // what lifting the siege of p is worth, from what everyone can see (the bots' measure for terms, both ways)
   const termsWorth = (st, p) => Math.round((20 + P[p].value * 2 + (st.city[p] ? 10 : 0) + (st.own[p] >= 0 && st.players[st.own[p]].home === p ? 40 : 0)) * infl(st));
-  const termsVal = (st, o) => { const g = goods(o.give), L = o.leader != null ? st.leaders[o.leader] : null; return g.gold + (g.wood + g.stone) * 5 * infl(st) + (o.free || []).length * genValue(st) + (L ? genValue(st) * (isHero(L) ? 2 : 1 + 0.25 * (lvOf(L) - 1)) : 0); };
+  const termsVal = (st, o) => { const g = goods(o.give), L = o.leader != null ? st.leaders[o.leader] : null; return g.gold + (g.wood + g.stone) * 5 * infl(st) + (o.free || []).reduce((x, id) => x + genWorth(st, st.leaders[id]), 0) + (L ? genWorth(st, L) : 0); }; // genWorth: by level
   // termsBot: the besieger takes terms worth what the siege is worth to him (more when he is winning, less when not)
   function botTermsAnswer(st, o) {
     const me = persona(st, o.to), p = o.at, mine = strength(units(st, p, o.to)), theirs = defStrength(st, p, st.own[p]);
@@ -1115,7 +1133,7 @@
     if (o.kind === 'trade') { const give = goods(o.give), get = goods(o.get); return me.gold - get.gold >= 20 && RES.every(k => !give[k] || (me[k] | 0) < 12) && goodsVal(give) >= goodsVal(get) * (1.05 + 0.3 * whim(st, pid, o.from * 13 + 77)); }
     if (o.kind === 'peace') return botAccepts(st, o.from, pid);
     if (o.kind === 'ransom') return botAnswers(st, { kind: 'ransom', from: o.from, to: pid, leader: o.leader, gold: o.gold });
-    return genCount(st, pid) < 3 && o.gold <= genValue(st) && me.gold >= o.gold + 30;
+    return genCount(st, pid) < 3 && o.gold <= (st.leaders[o.leader] ? genWorth(st, st.leaders[o.leader]) : genValue(st)) && me.gold >= o.gold + 30;
   }
   function botTable(st, pid) {
     const me = st.players[pid], per = persona(st, pid);
@@ -1280,12 +1298,12 @@
   // he is ransomed, freed in a peace treaty, or the captor falls. A captured Caesar ends that player's war.
   function capture(st, l, by) {
     if (!l.alive || l.pid === by) return;
-    if (isHero(l)) return heroSaved(st, l, by); // heroNoCapture (Dec 7, 2026): a hero is never taken, only killed
     if (resOn(st) && l.loot && (l.loot.wood || l.loot.stone)) { for (const k of RES) pileAdd(st, l.loc, k, l.loot[k]); l.loot = z2(); } // loot: dropped on the pile
     if (l.kind === 'caesar') return eliminate(st, l.pid, by);
+    const hero = isHero(l), alone = hero && (st.heroB || []).some(r => r.lid === l.id); // heroCapture (Andy, Dec 7, 2026): a hero is taken like any general, with his army or alone; he keeps his level and wins (default, flagged)
     l.alive = false; l.held = by; l.u = Z();
-    fx(st, 'captured', { leader: l.id, by, at: l.loc });
-    log(st, `${st.players[by].name} captures General ${genName(st, l)} of ${st.players[l.pid].name} and holds him prisoner.`, by);
+    fx(st, 'captured', defined({ leader: l.id, by, at: l.loc, hero: hero || undefined, alone: alone || undefined }));
+    log(st, hero ? `🦸 ${st.players[by].name} captures General ${genName(st, l)}, hero of ${st.players[l.pid].name}${alone ? ', who fought alone' : ''}, and holds him prisoner.` : `${st.players[by].name} captures General ${genName(st, l)} of ${st.players[l.pid].name} and holds him prisoner.`, by, hero);
   }
   // a prisoner goes home to his Caesar (if that Caesar is still in the war)
   function freePrisoner(st, l) {
@@ -1465,11 +1483,14 @@
     for (const g of st.galleys) g.moved = false;
     for (const row of st.army) for (const k in row) { const a = row[k]; a.ti = a.tc = a.tk = 0; }
     if (st.weather.round !== st.round) rollWeather(st);
-    for (const t of st.treaties.filter(x => x.until < st.round)) log(st, `The peace between ${st.players[t.a].name} and ${st.players[t.b].name} has run out.`);
+    const ranOut = st.treaties.filter(x => x.until < st.round);
+    for (const t of ranOut) log(st, `The peace between ${st.players[t.a].name} and ${st.players[t.b].name} has run out.`);
     st.treaties = st.treaties.filter(x => x.until >= st.round && !st.players[x.a].out && !st.players[x.b].out);
+    peaceOut(st, ranOut); // peaceOut (Andy, Dec 7, 2026): armies of the two sides still in one province separate
     ceaseLapse(st); // ceasefire: ends after its rounds
     st.offers = st.offers.filter(o => st.round - o.round < 2 && !st.players[o.from].out && !st.players[o.to].out);
     fx(st, 'turn', { pid: st.turn, round: st.round });
+    if (olyDue(st)) olyStart(st); // the Olympics: at the start of year 4, 8... before the first turn of the round
   }
   // ---------- victory points (a war of N years): everything public, so everyone can play toward them ----------
   // (prov is per 5 talents of a province's value, gold is talents per point; tuned with tests/sim.js so no personality
@@ -1518,6 +1539,7 @@
   function threatTo(st, p, pid) { let t = 0; for (const q of [p].concat(P[p].adj)) for (const o of presentPids(st, q)) if (o !== pid && leadersAt(st, q, o).length) t = Math.max(t, strength(units(st, q, o))); return t; }
   function landDist(from, to) { if (from === to) return 0; const seen = new Map([[from, 0]]), q = [from]; while (q.length) { const a = q.shift(); for (const b of P[a].adj) if (!seen.has(b)) { seen.set(b, seen.get(a) + 1); if (b === to) return seen.get(b); q.push(b); } } return 99; }
   function botAction(st, pid) {
+    if (st.oly) return olyBot(st, pid); // the Olympics
     if (st.opts.simul) return botActionSim(st, pid);
     if (st.phase !== 'play' || st.turn !== pid) return null;
     const me = st.players[pid];
@@ -1634,7 +1656,7 @@
     const near = (list, p) => list.length ? Math.min(...list.map(x => goal.D[p][x])) : 99;
     let s;
     // lvBot (Dec 7, 2026): a general's level is worth a little more strength on both sides (public), and a general marching
-    // his legion into a camp led by lower generals would drop to their level (genMerge)
+    // (merging no longer costs levels: genKeep)
     const myLv = Math.max(bestLv(st, at, pid, [L]), 1), edge = lvEdge(myLv);
     const sgT = foe != null && st.own[to] !== pid ? siegeOf(st, to) : null;
     if (sgT && !sgT.by.includes(pid)) { // reliefAny: a third Caesar attacks the besiegers (they fire first), when it suits him
@@ -1673,10 +1695,7 @@
       s = gain * 3 + (P[to].adj.some(q => st.own[q] !== pid) ? 1 : 0) + (n >= 6 ? 1 : 0);
     }
     if (r.mode === 'sea') s += per.sea > 1 ? 2 + (P[to].cells < 1200 ? 6 : 0) : -1.5; // the Navigator loves a landing, and islands
-    if (L.kind === 'general' && !isHero(L) && n) { // genMerge: dropping a seasoned general's level costs (more for the careful ones)
-      const gs = leadersAt(st, to, pid).filter(x => x.kind === 'general' && x !== L && !isHero(x) && count(x.u || Z()));
-      if (gs.length) { const lo = Math.min(lvOf(L), ...gs.map(lvOf)), drop = [L].concat(gs).reduce((x, g) => x + lvOf(g) - lo + (g.xw | 0) * 0.5, 0); s -= drop * 10 * (per.guard > 1.2 ? 1.3 : 1); }
-    }
+    // genKeep (Andy, Dec 7, 2026, later): merging costs no levels, so the bots no longer avoid it
     // desertion: an army already away for 2 turns or more prefers not to go farther from its cities
     if (n && owner !== pid) { const aw = awayCount(st, at, pid); if (aw >= 2 && cityDist(st, pid, to) > DESERT_RANGE + myLv - 1) s -= 5 * (aw - 1); }
     return s;
@@ -1711,9 +1730,8 @@
     const me = st.players[pid], gold = me.gold, home = me.home, per = persona(st, pid);
     const price = resOn(st) ? (s, item) => botCost(s, pid, item) : priceOf; // with resources, the price after its wood and stone
     // a general of ours held prisoner: offer a fair ransom once a round, if the treasury can spare it
-    { const val = genValue(st);
-      for (const L of st.leaders) if (!L.alive && L.pid === pid && L.held != null && !st.players[L.held].out) {
-        const g = Math.min(gold, Math.round(val * (0.9 + 0.3 * whim(st, pid, L.id + 300))));
+    { for (const L of st.leaders) if (!L.alive && L.pid === pid && L.held != null && !st.players[L.held].out) {
+        const val = genWorth(st, L), g = Math.min(gold, Math.round(val * (0.9 + 0.3 * whim(st, pid, L.id + 300))));
         if (gold >= val * 0.8 && isLegal(st, pid, { t: 'propose', kind: 'ransom', to: L.held, leader: L.id, gold: g })) return { t: 'propose', kind: 'ransom', to: L.held, leader: L.id, gold: g };
       }
       // termsBot (Dec 7, 2026): a besieged city in trouble buys the siege off
@@ -1825,6 +1843,7 @@
   // simTribute: everyone holding home collects at once, then everyone buys
   function simRound(st) {
     st.turn = tokenOrder(st)[0]; st.oi = st.order.indexOf(st.turn);
+    if (olyDue(st)) return olyStart(st); // the Olympics: before the round's tribute; olyEnd calls simRound again
     st.players.forEach(p => (p.income = income(st, p.id)));
     for (const q of tokenOrder(st)) {
       const me = st.players[q];
@@ -2654,8 +2673,10 @@
     S.groups = []; S.tasks = []; S.stay = {}; S.sailed = []; S.wait = null; st.won = {}; // vetOffer: this round's wins
     S.sieges = (S.sieges || []).filter(x => count(units(st, x.at, st.own[x.at])) && x.by.some(q => !st.players[q].out && count(units(st, x.at, q))));
     if (st.weather.round !== st.round) rollWeather(st);
-    for (const tr of st.treaties.filter(x => x.until < st.round)) log(st, `The peace between ${st.players[tr.a].name} and ${st.players[tr.b].name} has run out.`);
+    const ranOut = st.treaties.filter(x => x.until < st.round);
+    for (const tr of ranOut) log(st, `The peace between ${st.players[tr.a].name} and ${st.players[tr.b].name} has run out.`);
     st.treaties = st.treaties.filter(x => x.until >= st.round && !st.players[x.a].out && !st.players[x.b].out);
+    peaceOut(st, ranOut); // peaceOut (Andy, Dec 7, 2026)
     ceaseLapse(st); // ceasefire
     fx(st, 'sround', { round: st.round });
     simRound(st);
@@ -2693,10 +2714,10 @@
   }
   // the bots' existing deal logic: ransom a general they hold; the diplomats offer peace to their strongest neighbour
   function botOffer(st, pid) {
-    const my = st.sim.priv[pid], per = persona(st, pid), val = genValue(st), gold = st.players[pid].gold - my.offers.reduce((x, o) => x + (o.gold | 0) + goods(o.give).gold, 0);
+    const my = st.sim.priv[pid], per = persona(st, pid), gold = st.players[pid].gold - my.offers.reduce((x, o) => x + (o.gold | 0) + goods(o.give).gold, 0);
     { const tm = botTerms(st, pid, true); if (tm && gold >= tm.give.gold && !my.offers.some(o => o.kind === 'terms') && !checkSim(st, pid, tm)) return tm; } // termsBot
     for (const L of st.leaders) if (!L.alive && L.pid === pid && L.held != null && !st.players[L.held].out) {
-      const g = Math.min(gold, Math.round(val * (0.9 + 0.3 * whim(st, pid, L.id + 300)))), a = { t: 'offer', kind: 'ransom', to: L.held, leader: L.id, gold: g };
+      const val = genWorth(st, L), g = Math.min(gold, Math.round(val * (0.9 + 0.3 * whim(st, pid, L.id + 300)))), a = { t: 'offer', kind: 'ransom', to: L.held, leader: L.id, gold: g };
       if (gold >= val * 0.8 && !checkSim(st, pid, a)) return a;
     }
     if (whim(st, pid, 1) < per.peace * 0.12 && !oathbreaker(st, pid) && !st.treaties.some(t => t.a === pid || t.b === pid)) {
@@ -2740,6 +2761,7 @@
   }
   // the next automatic action (bots, and the reveal's next beat): sims, tests and the UI's scheduler use it
   function simNext(st) {
+    if (st.oly) return olyNext(st); // the Olympics (both modes)
     if (st.phase !== 'play' || !st.sim) return null; const S = st.sim;
     if (S.wait) { for (const q of tokenOrder(st)) if (S.wait.who.includes(q) && !S.priv[q].choice && st.players[q].bot) return { pid: q, a: botActionSim(st, q) }; return null; }
     if (st.step === 'sreveal') return { pid: tokenOrder(st)[0], a: { t: 'step' } };
@@ -3309,6 +3331,326 @@
     return true;
   }
 
-  const LR = { DEC7_RULES, LV_MAX, RATIONS_FROM, DESERT_AFTER, DESERT_RANGE, CEASE_ROUNDS, HERO_BODY, lvOf, isHero, stars, bestLv, lvNeed, awardHero, badgesOf, awayOf, siegeOf, siegeTurn, rationDice, ceaseBetween, inTreaty, ceaseHit, termsWorth, termsText, cityDist, desertRange, heroBody, YIELD_EVERY, digRound, nextDig, DEC6_RULES, WALL_HP, WALL_MAX, BATTER, deepOn, wallLayers, wallsUp, wallLeft, wallText, wallBuyCheck, siegeCats, simCats, VET_WINS, vetCount, wonThis, promoOptions, vetBlock, batterNeed, WALL_NAME, WALL_BASE, reliefOf, TABLE_RULES, TABLE_ACTS, tableText, tableTakeCheck, botTable, canPromote, SIEGE_TURN_RULES, siegeAt, siegeList, turnSieges, RES_RULES, RES, RBASE, RES_ITEMS, SKILLS, CRAFT_TYPES, CRAFT, HAUL, MULE, MINE_SLOTS, LOOT_CAP, START_RES, SURVEY, surveyChance, wallDef, cityShare, resOn, resPlace, mineYield, miners, haulReach, haulCap, resUse, resBest, unitPrice, craftMarket, craftMin, captivesOf, recruitCost, handsAt, skillOf, fights, canSurvey, canUnloadAt, goods, goodsText, GOODS, besieged, resCheck, SIM_RULES, SIM_SECRET, simProj, simNext, simDeciders, tokenOrder, timerOn, retreatSpots, stayedAt, canPromote, roadVia, MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
+  // ===================== The Olympics (Andy, Dec 7, 2026; DESIGN.md "The Olympics") =====================
+  /* An option (opts.olympics; the setup screen has it on by default, a game without the key has it off, so old saves and
+   * the sims are unchanged). At the start of year 4, and every 4 years after (rounds 13, 29, 45...), before anything
+   * else in the round, the game stops for the Games. Named steps (st.step), each with its own action:
+   *   olyEnter (secret): every Caesar sends troops and generals from anywhere on his map, or skips. Sent is gone for good.
+   *   olyScore (secret): each entrant plays his events (the screen, olympics.js) and sends his tries; bots send
+   *     { auto: true } and their tries are drawn from the game's dice when the scores are revealed (olyBotScore).
+   *   olyReveal: every score at once, then the event medals and their prizes (olyPrize).
+   *   olyMedals: the medal table (gold 3, silver 2, bronze 1); the top 3 overall get prize bundles drawn from the dice.
+   *   olyPick: 1st picks a bundle, then 2nd, then 3rd. Then the round goes on as usual.
+   * Secrets live in st.oly.priv[pid]; LRHelp.view hides the others'. Bots enter from public information only. */
+  const OLY_RULES = ['olyWhen', 'olyOption', 'olyEnter', 'olySkip', 'olyGone', 'olyTries', 'olyScore', 'olyBotScore', 'olyReveal', 'olyMedalCount', 'olyTies', 'olyPrize', 'olyMedals', 'olyPoints', 'olyBundles', 'olyPick', 'olyHome'];
+  const OLY_STEPS = ['olyEnter', 'olyScore', 'olyReveal', 'olyMedals', 'olyPick'];
+  const OLY_ACTS = ['olyEnter', 'olyScore', 'olyReveal', 'olyMedals', 'olyPick'];
+  const OLY_EVENTS = ['i', 'c', 'k', 'g']; // the order they are played and shown
+  // hi: a higher score is better; min..max: what a try can score (the engine rounds to one decimal)
+  const OLY_EV = {
+    i: { key: 'i', name: 'Javelin', troop: 'infantry', unit: 'm', hi: true, min: 0, max: 100 },
+    c: { key: 'c', name: 'Chariot race', troop: 'cavalry', unit: 's', hi: false, min: 5, max: 60 },
+    k: { key: 'k', name: 'Target shoot', troop: 'catapults', unit: 'm from the bullseye', hi: false, min: 0, max: 99 },
+    g: { key: 'g', name: 'Archery', troop: 'generals', unit: 'points', hi: true, min: 0, max: 30 }
+  };
+  const OLY_EVERY = 4, OLY_FIRST = 4;                 // olyWhen: year 4, then every 4 years (default, flagged)
+  const OLY_MEDAL_PTS = [3, 2, 1];                    // olyPoints
+  const OLY_GOLD = [30, 15, 10];                       // olyPrize: talents for gold, silver, bronze (times inflation)
+  const OLY_UNITS = [2, 1, 0];                         // olyPrize: units of the event's troop type for gold, silver, bronze
+  const OLY_BUNDLES = ['hero', 'general', 'workers', 'gold', 'city', 'troops']; // olyBundles
+  const OLY_SKILL = { // olyBotScore: a bot's skill in each event, by personality (1 is average)
+    conqueror: { i: 1.25, c: 1, k: 0.9, g: 1 }, builder: { i: 0.9, c: 0.9, k: 1.15, g: 1 }, navigator: { i: 1, c: 0.9, k: 1.1, g: 1.1 },
+    just: { i: 1, c: 1, k: 1, g: 1.25 }, serpent: { i: 1, c: 1.1, k: 0.9, g: 1.1 }, wall: { i: 0.9, c: 0.8, k: 1.3, g: 1 },
+    vulture: { i: 1.05, c: 1.05, k: 1, g: 1 }, horselord: { i: 0.9, c: 1.3, k: 0.8, g: 1 }
+  };
+  const OLY_EAGER = { conqueror: 0.6, builder: 0.3, navigator: 0.4, just: 0.45, serpent: 0.45, wall: 0.35, vulture: 0.5, horselord: 0.55 };
+  const olyRound = x => Math.round(x * 10) / 10;
+  const olyTries = n => Math.min(3, n | 0);           // olyTries: 1 unit 1 try, 2 two, 3 or more three (default, flagged)
+  const olyYear = st => Math.floor((st.round - 1) / 4) + 1;
+  const olyDue = st => !!(st.opts.olympics && st.phase === 'play' && (st.round - 1) % 4 === 0 && olyYear(st) >= OLY_FIRST && (olyYear(st) - OLY_FIRST) % OLY_EVERY === 0 && st.olyHeld !== st.round);
+  const olyBetter = (ev, a, b) => (OLY_EV[ev].hi ? a > b : a < b);
+  const olyBest = (ev, list) => list.reduce((b, x) => (b == null || olyBetter(ev, x, b) ? x : b), null);
+  const olyLiving = st => (st.sim ? tokenOrder(st) : st.order.slice(Math.max(0, st.order.indexOf(st.turn))).concat(st.order.slice(0, Math.max(0, st.order.indexOf(st.turn))))).filter(q => !st.players[q].out);
+  const olyCount = e => (e ? { i: e.from.reduce((s, f) => s + f.i, 0), c: e.from.reduce((s, f) => s + f.c, 0), k: e.from.reduce((s, f) => s + f.k, 0), g: e.gens.length } : { i: 0, c: 0, k: 0, g: 0 });
+  // olyHome: new units appear at the winner's home; if he doesn't hold it (or enemies stand there), at a city of his, else with his Caesar
+  function olyHomeOf(st, pid) {
+    const ok = p => st.own[p] === pid && !presentPids(st, p).some(q => q !== pid && !atPeace(st, pid, q));
+    const h = st.players[pid].home; if (ok(h)) return h;
+    for (let p = 0; p < P.length; p++) if (st.city[p] && ok(p)) return p;
+    const c = caesarOf(st, pid); return c ? c.loc : h;
+  }
+  function olyDeciders(st) {
+    const O = st.oly; if (!O || st.phase !== 'play') return [];
+    if (st.step === 'olyEnter' || st.step === 'olyScore') return olyLiving(st).filter(q => !O.done[q]);
+    if (st.step === 'olyReveal' || st.step === 'olyMedals') return olyAckers(st).filter(q => !O.done[q]);
+    if (st.step === 'olyPick') { const q = O.pickers[O.pi]; return q != null && !st.players[q].out ? [q] : []; }
+    return [];
+  }
+  // the reveal and the medal table wait until every person has seen them (bots don't look); with no people left, the first bot
+  const olyAckers = st => { const hs = olyLiving(st).filter(q => !st.players[q].bot); return hs.length ? hs : olyLiving(st).slice(0, 1); };
+
+  function olyStart(st) {
+    st.olyHeld = st.round;
+    st.oly = { year: olyYear(st), round: st.round, back: st.step, done: {}, priv: {}, entries: null, res: null, medals: null, table: null, bundles: null, pickers: [], pi: 0, picks: [] };
+    for (const q of olyLiving(st)) st.oly.priv[q] = { entry: null, s: null };
+    st.step = 'olyEnter';
+    fx(st, 'olympics', { year: st.oly.year, round: st.round, step: 'olyEnter' });
+    log(st, `🏟️ The Olympic Games of year ${st.oly.year}! Every Caesar may send troops and generals to compete. Those sent never come home.`, null, true);
+  }
+  function olyEnd(st) {
+    const O = st.oly;
+    st.olyLast = { year: O.year, round: O.round, entries: O.entries, res: O.res, medals: O.medals, table: O.table, picks: O.picks };
+    delete st.oly;
+    fx(st, 'olympics', { year: O.year, round: O.round, step: 'over' });
+    log(st, `🏟️ The Games of year ${O.year} are over. The war goes on.`);
+    if (st.sim) simRound(st); else st.step = O.back || 'move';
+  }
+
+  function olyCheck(st, pid, a) {
+    const O = st.oly, pl = st.players[pid];
+    if (!pl) return 'Pick a seat.';
+    if (!a || !OLY_ACTS.includes(a.t)) return '🏟️ The Olympics are on: everything else waits until they are over.';
+    if (pl.out) return 'You are out of the war.';
+    if (a.t !== st.step) return st.step === 'olyPick' ? 'The prizes are being picked.' : 'Not now: the Games are at another stage.';
+    if (a.t === 'olyPick') {
+      if (O.pickers[O.pi] !== pid) return `${st.players[O.pickers[O.pi]].name} picks now.`;
+      if (a.b === -1) return O.bundles.some(b => !b.taken && !olyBundleBlock(st, pid, b)) ? 'Pick one of the bundles.' : null;
+      const b = O.bundles[a.b]; if (!b || b.taken) return 'Pick a bundle that is still there.';
+      return olyBundleBlock(st, pid, b);
+    }
+    if (O.done[pid]) return st.step === 'olyEnter' || st.step === 'olyScore' ? 'You are done: waiting for the others.' : 'You have seen it: waiting for the others.';
+    if (a.t === 'olyReveal' || a.t === 'olyMedals') return olyAckers(st).includes(pid) ? null : 'Waiting for the others.';
+    if (a.t === 'olyEnter') {
+      if (a.skip) return null;
+      const from = a.from || [], gens = a.gens || [], seen = new Set();
+      if (!Array.isArray(from) || !Array.isArray(gens)) return 'Bad entry.';
+      for (const f of from) {
+        if (!f || !P[f.at]) return 'Pick a province.';
+        if (seen.has(f.at)) return 'One line per province.'; seen.add(f.at);
+        const u = { i: f.i | 0, c: f.c | 0, k: f.k | 0 }, have = units(st, f.at, pid);
+        if (TY.some(t => u[t] < 0 || u[t] !== (f[t] || 0))) return 'Bad numbers.';
+        if (TY.some(t => u[t] > have[t])) return `You don't have that many troops in ${P[f.at].name}.`;
+      }
+      const gs = new Set();
+      for (const id of gens) { const L = st.leaders[id]; if (!L || !L.alive || L.pid !== pid || L.kind !== 'general') return 'Pick one of your generals.'; if (gs.has(id)) return 'That general is already sent.'; gs.add(id); }
+      return null;
+    }
+    if (a.t === 'olyScore') {
+      const e = O.entries[pid], n = olyCount(e);
+      if (a.auto) return pl.bot ? null : 'Play your events.';
+      const s = a.s || {};
+      for (const ev of OLY_EVENTS) {
+        const t = olyTries(n[ev]), list = s[ev];
+        if (!t) { if (list != null) return `You have no athletes in the ${OLY_EV[ev].name.toLowerCase()}.`; continue; }
+        if (!Array.isArray(list) || list.length !== t) return `The ${OLY_EV[ev].name.toLowerCase()} needs ${t} tr${t > 1 ? 'ies' : 'y'}.`;
+        for (const x of list) if (typeof x !== 'number' || !isFinite(x) || x < OLY_EV[ev].min || x > OLY_EV[ev].max) return `A score in the ${OLY_EV[ev].name.toLowerCase()} is out of range.`;
+      }
+      return null;
+    }
+    return 'Not now.';
+  }
+  function olyApply(st, pid, a) {
+    const O = st.oly;
+    if (a.t === 'olyEnter') {
+      O.priv[pid].entry = a.skip ? { from: [], gens: [] } : { from: (a.from || []).map(f => ({ at: f.at, i: f.i | 0, c: f.c | 0, k: f.k | 0 })).filter(f => f.i + f.c + f.k > 0), gens: (a.gens || []).slice() };
+      O.done[pid] = true; fx(st, 'ready', { pid, oly: true });
+      if (olyLiving(st).every(q => O.done[q])) olyEntered(st);
+      return;
+    }
+    if (a.t === 'olyScore') {
+      O.priv[pid].s = a.auto ? 'auto' : (() => { const s = {}; for (const ev of OLY_EVENTS) if (a.s[ev]) s[ev] = a.s[ev].map(olyRound); return s; })();
+      O.done[pid] = true; fx(st, 'ready', { pid, oly: true });
+      if (olyLiving(st).every(q => O.done[q])) olyRevealOpen(st);
+      return;
+    }
+    if (a.t === 'olyReveal' || a.t === 'olyMedals') {
+      O.done[pid] = true;
+      if (olyAckers(st).every(q => O.done[q])) { if (a.t === 'olyReveal') olyMedalsOpen(st); else olyPickOpen(st); }
+      return;
+    }
+    if (a.t === 'olyPick') { olyGrant(st, pid, a.b); return; }
+  }
+  // olyEnter closes: every entry is taken off the map, in turn order (olyGone)
+  function olyEntered(st) {
+    const O = st.oly; O.entries = {};
+    const lines = [];
+    for (const q of olyLiving(st)) {
+      const e = O.priv[q].entry || { from: [], gens: [] }; O.priv[q].entry = null;
+      // checked again as it is taken (it was checked when sent, and nothing moves during the Games)
+      const from = e.from.map(f => { const h = units(st, f.at, q); return { at: f.at, i: Math.min(f.i, h.i), c: Math.min(f.c, h.c), k: Math.min(f.k, h.k) }; }).filter(f => f.i + f.c + f.k > 0);
+      const gens = e.gens.filter(id => { const L = st.leaders[id]; return L && L.alive && L.pid === q && L.kind === 'general'; });
+      for (const f of from) takeUnits(st, f.at, q, f);
+      for (const id of gens) { const L = st.leaders[id]; L.alive = false; L.gone = 'olympics'; L.u = Z(); }
+      O.entries[q] = { from, gens };
+      const n = olyCount(O.entries[q]);
+      const what = [n.i && `${n.i} infantry`, n.c && `${n.c} cavalry`, n.k && `${n.k} catapult${n.k > 1 ? 's' : ''}`, n.g && gens.map(id => 'General ' + genName(st, st.leaders[id])).join(' and ')].filter(Boolean);
+      if (what.length) lines.push({ pid: q, n });
+      log(st, what.length ? `🏟️ ${st.players[q].name} sends ${what.join(', ')} to the Games.` : `🏟️ ${st.players[q].name} sends nobody to the Games.`, q);
+    }
+    if (st.sieges) siegeTidy(st);
+    if (st.sim) st.sim.sieges = (st.sim.sieges || []).filter(x => count(units(st, x.at, st.own[x.at])) && x.by.some(q => !st.players[q].out && count(units(st, x.at, q))));
+    fx(st, 'olyEnter', { list: lines.map(x => ({ pid: x.pid, n: x.n })) });
+    if (!lines.length) { log(st, '🏟️ No athletes came: the Games are called off.'); return olyEnd(st); }
+    st.step = 'olyScore'; O.done = {};
+    for (const q of olyLiving(st)) { const n = olyCount(O.entries[q]); if (!OLY_EVENTS.some(ev => n[ev])) O.done[q] = true; }
+    fx(st, 'olympics', { year: O.year, round: O.round, step: 'olyScore' });
+  }
+  // olyBotScore: a bot's tries come from the game's dice when the scores are revealed (so no bot ever sees another's
+  // score), shaped by its personality's skill: the best of its tries, then pushed up or down by the skill
+  function olyBotScore(st, pid, ev, tries) {
+    const sk = (OLY_SKILL[st.players[pid].persona] || {})[ev] || 1, out = [];
+    for (let t = 0; t < tries; t++) {
+      const q = Math.pow(rand(st), 1 / sk) * 0.92 + 0.04 * rand(st); // 0.04 .. 0.96 of the way from worst to best
+      out.push(olyRound(ev === 'i' ? 18 + 72 * q : ev === 'c' ? 21 - 9 * q : ev === 'k' ? 32 * Math.pow(1 - q, 1.4) : 6 + 22 * q));
+    }
+    return out;
+  }
+  function olyRevealOpen(st) {
+    const O = st.oly; O.res = {};
+    for (const ev of OLY_EVENTS) O.res[ev] = [];
+    for (const q of olyLiving(st)) {
+      const n = olyCount(O.entries[q]), s = O.priv[q].s;
+      for (const ev of OLY_EVENTS) {
+        const t = olyTries(n[ev]); if (!t) continue;
+        const tries = s === 'auto' ? olyBotScore(st, q, ev, t) : (s && s[ev]) || [];
+        O.res[ev].push({ pid: q, tries, best: olyBest(ev, tries) });
+      }
+      O.priv[q].s = null;
+    }
+    // olyTies: equal scores go by turn order (the Caesar nearer the first player ranks higher) (default, flagged)
+    const rank = q => olyLiving(st).indexOf(q);
+    for (const ev of OLY_EVENTS) O.res[ev].sort((x, y) => (x.best === y.best ? rank(x.pid) - rank(y.pid) : olyBetter(ev, x.best, y.best) ? -1 : 1));
+    // olyMedalCount: one fewer medal than athletes, at most 3, so somebody always goes home with nothing (default, flagged)
+    O.medals = {};
+    for (const ev of OLY_EVENTS) O.medals[ev] = O.res[ev].slice(0, Math.min(3, O.res[ev].length - 1)).map(r => r.pid);
+    st.step = 'olyReveal'; O.done = {};
+    fx(st, 'olyReveal', { res: clone(O.res), medals: clone(O.medals) });
+    for (const ev of OLY_EVENTS) if (O.res[ev].length) log(st, `🏟️ ${OLY_EV[ev].name}: ${O.res[ev].map((r, i) => `${O.medals[ev][i] != null ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${st.players[r.pid].name} ${r.best}${OLY_EV[ev].unit === 'm' || OLY_EV[ev].unit === 's' ? OLY_EV[ev].unit : ''}`).join(', ')}${O.res[ev].length === 1 ? ' (one athlete alone: no medal)' : ''}.`, null, true);
+  }
+  // olyPrize: the event medals' prizes, then the medal table and the bundles for the top 3
+  function olyMedalsOpen(st) {
+    const O = st.oly, inf = st.opts.noInflation ? 1 : st.inflation, pts = {};
+    for (const ev of OLY_EVENTS) O.medals[ev].forEach((q, i) => {
+      const me = st.players[q], gold = OLY_GOLD[i] * inf, n = OLY_UNITS[i], at = olyHomeOf(st, q);
+      me.gold += gold;
+      let what = '';
+      if (n && ev !== 'g') { addUnits(st, at, q, { i: ev === 'i' ? n : 0, c: ev === 'c' ? n : 0, k: ev === 'k' ? n : 0 }, true); what = ` and ${n} ${ev === 'i' ? 'infantry' : ev === 'c' ? 'cavalry' : n > 1 ? 'catapults' : 'catapult'}`; }
+      // archery's prize (default, flagged): gold wins a new general (2 cavalry if he has the most generals), silver 1 cavalry
+      if (ev === 'g' && i === 0) { if (genCount(st, q) < GEN_CAP) { const L = { id: st.leaders.length, pid: q, color: me.color, kind: 'general', loc: at, moved: true, alive: true, u: Z(), hired: true }; st.leaders.push(L); what = ` and General ${genName(st, L)}`; } else { addUnits(st, at, q, { i: 0, c: 2, k: 0 }, true); what = ' and 2 cavalry'; } }
+      if (ev === 'g' && i === 1) { addUnits(st, at, q, { i: 0, c: 1, k: 0 }, true); what = ' and 1 cavalry'; }
+      const p = pts[q] || (pts[q] = { pid: q, pts: 0, m: [0, 0, 0] }); p.pts += OLY_MEDAL_PTS[i]; p.m[i]++;
+      fx(st, 'olyMedal', { pid: q, ev, place: i, gold, at });
+      log(st, `${['🥇', '🥈', '🥉'][i]} ${me.name} wins ${['gold', 'silver', 'bronze'][i]} in the ${OLY_EV[ev].name.toLowerCase()}: ${gold} talents${what}${what ? ` at ${P[at].name}` : ''}.`, q, i === 0);
+    });
+    // olyPoints: gold 3, silver 2, bronze 1; ties go to more golds, then silvers, then turn order (default, flagged)
+    const rank = q => olyLiving(st).indexOf(q);
+    O.table = Object.values(pts).sort((a, b) => b.pts - a.pts || b.m[0] - a.m[0] || b.m[1] - a.m[1] || rank(a.pid) - rank(b.pid));
+    O.pickers = O.table.slice(0, 3).map(r => r.pid);
+    // olyBundles: one more bundle than winners, drawn from the dice (default, flagged); workers only with Resources on
+    const kinds = OLY_BUNDLES.filter(k => k !== 'workers' || resOn(st));
+    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand(st) * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    O.bundles = O.pickers.length ? kinds.slice(0, O.pickers.length + 1).map(k => olyBundleMake(st, k)) : [];
+    if (O.table.length) log(st, `🏛️ The Olympic medal table: ${O.table.map((r, i) => `${i + 1}. ${st.players[r.pid].name} ${r.pts} point${r.pts === 1 ? '' : 's'}`).join(', ')}.`, null, true);
+    st.step = 'olyMedals'; O.done = {};
+    fx(st, 'olyMedals', { table: clone(O.table), bundles: clone(O.bundles) });
+  }
+  function olyBundleMake(st, kind) {
+    const inf = st.opts.noInflation ? 1 : st.inflation;
+    if (kind === 'gold') return { kind, gold: 100 * inf };
+    if (kind === 'troops') return { kind, u: { i: 5, c: 0, k: 1 } };
+    if (kind === 'general') return { kind, u: { i: 0, c: 2, k: 0 } };
+    if (kind === 'workers') return { kind, n: 4 };
+    if (kind === 'city') { // an empty city: an unowned province with a city, drawn from the dice; else a new city in the winner's land
+      const free = P.filter(p => st.own[p.id] === -1 && st.city[p.id] && !presentPids(st, p.id).length).map(p => p.id);
+      return free.length ? { kind, at: free[Math.floor(rand(st) * free.length)], u: { i: 3, c: 0, k: 0 } } : { kind, at: null, u: { i: 3, c: 0, k: 0 } };
+    }
+    return { kind };
+  }
+  // where a new city would go for pid: his best province without a city and without anyone else's troops (found by the
+  // 300-game sim: a city's 3 infantry beside a neighbour's army left two armies in one province), most tribute first
+  const olyNewCity = (st, pid) => { let best = null; for (let p = 0; p < P.length; p++) if (st.own[p] === pid && !st.city[p] && !presentPids(st, p).some(q => q !== pid) && (best == null || P[p].value > P[best].value)) best = p; return best; };
+  function olyBundleBlock(st, pid, b) {
+    if (b.kind === 'hero' || b.kind === 'general') return genCount(st, pid) >= GEN_CAP ? `You already have ${GEN_CAP} generals.` : null;
+    if (b.kind === 'city' && b.at == null && olyNewCity(st, pid) == null) return 'Every province of yours already has a city.';
+    if (b.kind === 'workers' && !resOn(st)) return 'No workers without Resources.';
+    return null;
+  }
+  const olyBundleText = (st, b, pid) => b.kind === 'hero' ? 'a hero (a level 5 general)' : b.kind === 'general' ? 'a general and 2 cavalry' : b.kind === 'workers' ? `${b.n} workers` : b.kind === 'gold' ? `${b.gold} talents` : b.kind === 'troops' ? '5 infantry and a catapult' : b.kind === 'city' ? (b.at != null ? `the empty city of ${P[b.at].name}, with 3 infantry` : `a new city${pid != null && olyNewCity(st, pid) != null ? ' in ' + P[olyNewCity(st, pid)].name : ' in your land'}, with 3 infantry`) : b.kind;
+  function olyPickOpen(st) {
+    const O = st.oly; O.done = {};
+    O.pickers = O.pickers.filter(q => !st.players[q].out);
+    if (!O.pickers.length) return olyEnd(st);
+    st.step = 'olyPick'; O.pi = 0;
+    fx(st, 'olympics', { year: O.year, round: O.round, step: 'olyPick', pid: O.pickers[0] });
+  }
+  function olyGrant(st, pid, bi) {
+    const O = st.oly, me = st.players[pid], at = olyHomeOf(st, pid), place = O.pi;
+    let text;
+    if (bi === -1) { const g = 50 * (st.opts.noInflation ? 1 : st.inflation); me.gold += g; text = `${g} talents (no bundle left that he could take)`; }
+    else {
+      const b = O.bundles[bi]; b.taken = pid; text = olyBundleText(st, b, pid);
+      if (b.kind === 'hero') { const L = heroGive(st, pid, 'the Olympics', at); text = `${text}, General ${genName(st, L)}`; } // heroAward (LR.awardHero's rule)
+      else if (b.kind === 'general') { st.leaders.push({ id: st.leaders.length, pid, color: me.color, kind: 'general', loc: at, moved: true, alive: true, u: Z(), hired: true }); addUnits(st, at, pid, b.u, true); }
+      else if (b.kind === 'gold') me.gold += b.gold;
+      else if (b.kind === 'troops') addUnits(st, at, pid, b.u, true);
+      else if (b.kind === 'workers') { for (let q = 0; q < b.n; q++) addHand(st, pid, at, 'worker'); }
+      else if (b.kind === 'city') {
+        const p = b.at != null ? b.at : olyNewCity(st, pid);
+        if (b.at != null) { st.own[p] = pid; if (resOn(st)) resConquer(st, p, pid); }
+        st.city[p] = 1; addUnits(st, p, pid, b.u, true); text = b.at != null ? text : `a new city in ${P[p].name}, with 3 infantry`;
+        fx(st, 'buy', { pid, item: 'city', at: p, prize: true });
+      }
+      me.income = income(st, pid);
+    }
+    O.picks.push({ pid, place, b: bi, text });
+    fx(st, 'olyPick', { pid, b: bi, place, at, kind2: bi < 0 ? 'consolation' : O.bundles[bi].kind });
+    log(st, `🏛️ ${me.name} (${['1st', '2nd', '3rd'][place]} at the Games) takes ${text}.`, pid, true);
+    O.pi++;
+    if (O.pi >= O.pickers.length) olyEnd(st);
+  }
+
+  // ---------- bots at the Games: public information only (their own troops, threats on the board), whims for chance ----------
+  function olyBot(st, pid) {
+    const O = st.oly, me = st.players[pid]; if (!O || !me || me.out) return null;
+    if (st.step === 'olyPick') {
+      if (O.pickers[O.pi] !== pid) return null;
+      const order = ['hero', 'general', 'troops', 'city', 'gold', 'workers'], per = persona(st, pid);
+      if (per.build > 1.2) order.splice(0, 0, order.splice(3, 1)[0]); // the builders want the city first
+      for (const k of order) { const i = O.bundles.findIndex(b => b.kind === k && !b.taken && !olyBundleBlock(st, pid, b)); if (i >= 0) return { t: 'olyPick', b: i }; }
+      return { t: 'olyPick', b: -1 };
+    }
+    if (O.done[pid]) return null;
+    if (st.step === 'olyReveal' || st.step === 'olyMedals') return olyAckers(st).includes(pid) ? { t: st.step } : null;
+    if (st.step === 'olyScore') return { t: 'olyScore', auto: true };
+    if (st.step !== 'olyEnter') return null;
+    const eager = OLY_EAGER[me.persona] != null ? OLY_EAGER[me.persona] : 0.4, sk = OLY_SKILL[me.persona] || { i: 1, c: 1, k: 1, g: 1 };
+    // spare troops: from provinces of his with no enemy army next door, leaving at least 2 units (and every leader's legion)
+    const spots = [];
+    for (let p = 0; p < P.length; p++) {
+      if (st.own[p] !== pid || threatTo(st, p, pid) > 0 || (st.sieges && siegeAt(st, p)) || (st.sim && (st.sim.sieges || []).some(x => x.at === p))) continue;
+      const u = units(st, p, pid), led = attached(st, p, pid), keep = st.players[pid].home === p ? 4 : 2;
+      const free = { i: Math.max(0, u.i - led.i), c: Math.max(0, u.c - led.c), k: Math.max(0, u.k - led.k) };
+      let room = count(u) - keep; if (room <= 0) continue;
+      spots.push({ p, free, room });
+    }
+    const from = {};
+    for (const t of TY) {
+      if (whim(st, pid, 9100 + TY.indexOf(t)) >= eager * sk[t]) continue;
+      let want = 1 + Math.floor(whim(st, pid, 9110 + TY.indexOf(t)) * 3);
+      for (const s of spots) { const n = Math.min(want, s.free[t], s.room); if (n <= 0) continue; const f = from[s.p] || (from[s.p] = { at: s.p, i: 0, c: 0, k: 0 }); f[t] += n; s.free[t] -= n; s.room -= n; want -= n; if (!want) break; }
+    }
+    const gens = [];
+    if (genCount(st, pid) >= 5 && whim(st, pid, 9120) < eager * sk.g * 0.5) { const L = st.leaders.find(l => l.alive && l.pid === pid && l.kind === 'general' && !isHero(l) && !count(l.u || Z()) && lvOf(l) === 1); if (L) gens.push(L.id); }
+    const list = Object.values(from);
+    return list.length || gens.length ? { t: 'olyEnter', from: list, gens } : { t: 'olyEnter', skip: true };
+  }
+  // the next automatic action at the Games (bots, in turn order): sims, tests and the UI's scheduler use it
+  function olyNext(st) {
+    if (!st.oly || st.phase !== 'play') return null;
+    for (const q of olyDeciders(st)) if (st.players[q].bot) { const a = olyBot(st, q); if (a) return { pid: q, a }; }
+    return null;
+  }
+
+  const LR = { OLY_RULES, OLY_STEPS, OLY_ACTS, OLY_EVENTS, OLY_EV, OLY_GOLD, OLY_UNITS, OLY_MEDAL_PTS, OLY_BUNDLES, OLY_SKILL, olyDue, olyTries, olyCount, olyDeciders, olyAckers, olyBundleBlock, olyBundleText, olyNewCity, olyHomeOf, olyBot, olyNext, olyBetter, DEC7_RULES, LV_MAX, RATIONS_FROM, DESERT_AFTER, DESERT_RANGE, CEASE_ROUNDS, HERO_BODY, lvOf, isHero, stars, bestLv, lvNeed, awardHero, badgesOf, awayOf, siegeOf, siegeTurn, rationDice, ceaseBetween, inTreaty, ceaseHit, termsWorth, termsText, cityDist, desertRange, heroBody, YIELD_EVERY, digRound, nextDig, DEC6_RULES, WALL_HP, WALL_MAX, BATTER, deepOn, wallLayers, wallsUp, wallLeft, wallText, wallBuyCheck, siegeCats, simCats, VET_WINS, vetCount, wonThis, promoOptions, vetBlock, batterNeed, WALL_NAME, WALL_BASE, reliefOf, TABLE_RULES, TABLE_ACTS, tableText, tableTakeCheck, botTable, canPromote, SIEGE_TURN_RULES, siegeAt, siegeList, turnSieges, RES_RULES, RES, RBASE, RES_ITEMS, SKILLS, CRAFT_TYPES, CRAFT, HAUL, MULE, MINE_SLOTS, LOOT_CAP, START_RES, SURVEY, surveyChance, wallDef, cityShare, resOn, resPlace, mineYield, miners, haulReach, haulCap, resUse, resBest, unitPrice, craftMarket, craftMin, captivesOf, recruitCost, handsAt, skillOf, fights, canSurvey, canUnloadAt, goods, goodsText, GOODS, besieged, resCheck, SIM_RULES, SIM_SECRET, simProj, simNext, simDeciders, tokenOrder, timerOn, retreatSpots, stayedAt, canPromote, roadVia, MERCS, mercMarket, mercPrice, mercHome, genName, GEN_NAMES, GEN_CAP, genCount, prisonersOf, offerText, genValue, genWorth, mergeLv, botAnswers, VP, VP_NAME, points, standings, roundsLeft, DESERT, HIGH, pool, attached, unled, LEGION, regiment, capLegion, PERSONAS, PERSONA_KEYS, persona, atPeace, oathbreaker, breachOf, botAccepts, OATH_ROUNDS, SEASONS, WEATHER, rough, stormy, M, P, SEA, COLORS, BASE, NAME, HIT, MAX_ROUNDS, newGame, check, isLegal, apply, botAction, reach, planReach, turnV, sailReach, canLeave, units, fresh, count, leadersAt, galleysAt, presentPids, income, price, advantage, need, pHit, retreatTo, ownsHome, caesarOf, enemyHere, desc };
   if (typeof module !== 'undefined' && module.exports) module.exports = LR; else root.LR = LR;
 })(typeof window !== 'undefined' ? window : globalThis);

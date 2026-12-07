@@ -30,6 +30,8 @@
     v.offers = (v.offers || []).filter(o => o.from === pid || o.to === pid);
     // simultaneous orders: every other Caesar's secret buys, bids, orders, offers, answers and choices are taken out
     if (v.sim && v.sim.priv) for (const k of Object.keys(v.sim.priv)) if (+k !== pid) v.sim.priv[k] = { buys: [], bids: {}, orders: [], choice: null, offers: [], answers: {} };
+    // the Olympics: every other Caesar's secret entry and scores are taken out (they are public once revealed)
+    if (v.oly && v.oly.priv) for (const k of Object.keys(v.oly.priv)) if (+k !== pid) v.oly.priv[k] = { entry: null, s: null };
     return v;
   }
 
@@ -101,7 +103,7 @@
   function genLine(v, l) {
     if (!l || l.kind !== 'general') return l && l.kind === 'caesar' ? 'Caesar' : '';
     const lv = LR.lvOf(l), nm2 = 'General ' + LR.genName(v, l);
-    return LR.isHero(l) ? `🦸 ${nm2} ${LR.stars(lv)} hero: never captured; alone he fights as 2 infantry` : `${nm2} ${LR.stars(lv)} level ${lv}, ${l.xw | 0} of ${LR.lvNeed(lv)} win${LR.lvNeed(lv) > 1 ? 's' : ''} to level ${lv + 1}${lv >= 4 ? ' · one reroll a battle' : ''}${lv >= 3 ? ' · +1 first roll' : ''}`;
+    return LR.isHero(l) ? `🦸 ${nm2} ${LR.stars(lv)} hero: alone he fights as 2 infantry; if beaten he is taken prisoner (worth about twice a general)` : `${nm2} ${LR.stars(lv)} level ${lv}, ${l.xw | 0} of ${LR.lvNeed(lv)} win${LR.lvNeed(lv) > 1 ? 's' : ''} to level ${lv + 1}${lv >= 4 ? ' · one reroll a battle' : ''}${lv >= 3 ? ' · +1 first roll' : ''} · keeps his level and wins when armies join`;
   }
   function awayLine(v, p, pid) {
     const a = LR.awayOf(v, p, pid); if (!a.far) return null;
@@ -285,6 +287,7 @@
   // [{ pri, k, text, prov?, sea?, tab? }] most useful first; opts.intents: the bots' likely moves (intents(v, pid))
   function advice(v, pid, opts) {
     const out = [], me = v.players[pid]; if (!me || me.out || v.phase !== 'play') return out;
+    if (v.oly) return olyAdvice(v, pid); // the Olympics: the one thing to do now
     if (v.opts && v.opts.simul) return simAdvice(v, pid);
     const add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {}));
     const its = (opts && opts.intents) || [], myTurn = v.turn === pid, home = me.home;
@@ -294,7 +297,7 @@
     if (v.simProj === 'sdiplo') {
       tableAdvice(v, pid, add);
       const held = v.leaders.find(l => !l.alive && l.pid === pid && l.held != null && !v.players[l.held].out);
-      if (held) add(60, 'ransom', `${nm(v, held.held)} holds General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy`, { tab: 'diplomacy' });
+      if (held) add(60, 'ransom', `${nm(v, held.held)} holds ${LR.isHero(held) ? 'your 🦸 hero ' : ''}General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy${LR.isHero(held) ? ' (a hero is worth about twice a general)' : ''}`, { tab: 'diplomacy' });
       add(20, 'offers', 'Diplomacy comes first: write offers in secret (peace, ransoms, buying a general, siege terms), then ✓ Done. All are delivered at once, before anyone buys or bids', { tab: 'diplomacy' });
       return sortA(out);
     }
@@ -513,7 +516,22 @@
       <li><b>The surveyor</b> can survey the province he stands in, once a round. It is a roll: 2 in 6 the first time, one more in 6 after each miss, and back to 2 in 6 after a find. A find is wood or stone, by chance. His button shows the chance.</li>
       <li><b>Trade:</b> wood, stone and talents can be traded in 🕊️ Diplomacy (🤝 Deals), or offered to everyone with 📣 Offer to the table.</li></ul>`;
   // ---------- simultaneous orders: what to do in each phase (the secret phases use the projection's advice) ----------
-  const STEP_NAME = { sbuy: 'Buy', sorders: 'Orders', sreveal: 'Reveal', sdiplo: 'Diplomacy', sanswer: 'Answers' };
+  const STEP_NAME = { sbuy: 'Buy', sorders: 'Orders', sreveal: 'Reveal', sdiplo: 'Diplomacy', sanswer: 'Answers', olyEnter: 'Olympics: entries', olyScore: 'Olympics: the events', olyReveal: 'Olympics: the scores', olyMedals: 'Olympics: the medal table', olyPick: 'Olympics: the prizes' };
+  // ---------- the Olympics: the 💡 line while the Games are on ----------
+  function olyAdvice(v, pid) {
+    const O = v.oly, d = LR.olyDeciders(v), me = v.players[pid], out = [], add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text, tab: 'oly' }, extra || {}));
+    const wait = () => add(10, 'olyWait', `The Games: waiting for ${d.map(q => nm(v, q)).join(', ')}`);
+    if (!d.includes(pid)) { if (d.length) wait(); return out; }
+    if (v.step === 'olyEnter') {
+      const spare = LR.P.filter(p => v.own[p.id] === pid && count(LR.units(v, p.id, pid)) >= 4 && !threat(v, pid, p.id)).length;
+      add(90, 'olyEnter', spare ? 'Olympics: send a few spare troops from a quiet province (3 give the most tries), or skip. Whoever you send never comes back' : 'Olympics: your armies are needed at home. Skipping the Games costs nothing');
+    } else if (v.step === 'olyScore') add(90, 'olyScore', 'Olympics: your athletes are ready. Play your events: the practice try is free');
+    else if (v.step === 'olyReveal') add(90, 'olyReveal', 'Olympics: see the scores, then the medals');
+    else if (v.step === 'olyMedals') add(90, 'olyMedals', 'Olympics: the medal table. The top 3 pick prizes next');
+    else if (v.step === 'olyPick') { const pref = O.bundles.find(b => b.taken == null && b.kind === 'hero' && !LR.olyBundleBlock(v, pid, b)) || O.bundles.find(b => b.taken == null && !LR.olyBundleBlock(v, pid, b)); add(90, 'olyPick', pref ? `Olympics: pick your prize. ${pref.kind === 'hero' ? 'A hero fights alone and rolls with a bonus' : 'Take what your empire needs most'}` : 'Olympics: take 50 talents (nothing else fits)'); }
+    return out;
+  }
+  const OLY_HOWTO = `<h3>🏟️ The Olympics</h3><p>With the <b>Olympics</b> option (on unless you turn it off), at the start of <b>year 4</b>, and every 4 years after, the war stops for the Games. Each Caesar chooses in secret whom to send, from anywhere on his map: <b>infantry</b> throw the <b>javelin</b> (stop the power bar, then the angle; longest wins), <b>cavalry</b> drive the <b>chariot race</b> (steer between lanes, whip when the ring is green; fastest wins), <b>catapults</b> shoot at a <b>target</b> (set angle and power, mind the wind; closest wins) and <b>generals</b> shoot <b>archery</b> (a moving target; highest score wins). One sent gives 1 try, two give 2, three or more give 3; the best counts. You may skip. <b>Everyone sent is gone for good</b>, even the winners.</p><p>Everyone plays at the same time, each on their own screen (on one device, pass it when asked); scores are hidden until all are in, then shown together. Each event gives gold, silver and bronze, one fewer medal than athletes (so one always goes home with nothing): 🥇 30 talents and 2 more of that troop, 🥈 15 and 1, 🥉 10 talents (talents times inflation; archery's gold is a new general). Medals score 3, 2 and 1 points; the top 3 Caesars pick prize bundles in order, from one more than there are winners: a 🦸 hero, a general with cavalry, a city, troops, talents (and workers with Resources). New units appear at your home. Bots play too, by their own skill.</p>`;
   function simAdvice(v, pid) {
     const out = [], add = (pri, k, text, extra) => out.push(Object.assign({ pri, k, text }, extra || {})), S = v.sim; if (!S) return out;
     tableAdvice(v, pid, add);
@@ -525,7 +543,7 @@
     if (v.step === 'sorders') add(20, 'orders', 'Give orders in secret: tap a camp, then where it marches. Then ✓ Done: every march moves at once', { tab: 'end' });
     if (v.step === 'sdiplo') {
       const held = v.leaders.find(l => !l.alive && l.pid === pid && l.held != null && !v.players[l.held].out);
-      if (held) add(60, 'ransom', `${nm(v, held.held)} holds General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy`, { tab: 'diplomacy' });
+      if (held) add(60, 'ransom', `${nm(v, held.held)} holds ${LR.isHero(held) ? 'your 🦸 hero ' : ''}General ${LR.genName(v, held)}: offer a ransom in 🕊️ Diplomacy${LR.isHero(held) ? ' (a hero is worth about twice a general)' : ''}`, { tab: 'diplomacy' });
       add(20, 'offers', 'Diplomacy comes first: write offers in secret (peace, ransoms, buying a general, siege terms), then ✓ Done. All are delivered at once, before anyone buys or bids', { tab: 'diplomacy' });
     }
     if (v.step === 'sanswer') { const mine = (S.offers || []).filter(o => o.to === pid).length; add(97, 'answer', `${plural(mine, 'offer')} to you: agree or disagree with each, then ✓ Done (unanswered means disagree)`, { tab: 'diplomacy' }); }
@@ -561,9 +579,9 @@
       <p><b>In normal turns:</b> the siege is fought on the attacker's turn. Fight one exchange, then Storm, ⛏️ Dig in or Retreat. A dug-in siege goes on in the attacker's next turn; on the defender's turn the only battle there is his own relief attack. While it lasts anyone may march in to attack the besiegers (a relief attack), the besieger may bring support, and the two can't sign peace (siege terms are the way to end it by agreement).</p>`;
   const PROMOTE_HOWTO = `<b>⭐ Promote a soldier (promotion by experience):</b> promotions come only from battles you win, and they are free. You count your victories in land battles, with any of your armies: the count shows by your name ("⭐ 3/5"). When you win your <b>5th</b>, you choose: promote one infantry from <b>any army of yours that won a battle this turn</b> (in simultaneous orders, this round, in secret) to a named general there, or decline. Either way the count starts again at 0. With ${LR.GEN_CAP} generals already, or no infantry in those armies, there is no offer and the count starts again. If you don't choose by the end of the turn (or before the timer runs out), the soldier is promoted in the army of your last win. You can always buy a general at home too.`;
   // Dec 7, 2026: generals' levels, heroes and desertion (How to play; ui.js shows it, tests/explain.js reads it)
-  const DEC7_HOWTO = `<h3>⭐ Generals level up</h3><p>Every general counts his own wins: each land battle won by the army he is in counts for him (every general in that army). <b>1 win</b> makes level 2, <b>2 more</b> level 3, <b>3 more</b> level 4 and <b>4 more</b> (10 in all) level 5, a <b>🦸 hero</b>. The army card and the map show it as stars (★☆☆☆☆ to ★★★★★). <b>Level 3:</b> +1 to the army's first roll in each battle. <b>Level 4:</b> one reroll of a missed die each battle. Every level above 1 also lets the army go one province farther before men desert (below). If a general marches his legion into a camp where another general of yours leads troops, they become one army and <b>both drop to the lower level</b>, their wins toward the next level starting again (heroes never drop).</p><p><b>🦸 Heroes</b> are never taken prisoner: if a hero's army is beaten he rides home. A hero can march and fight <b>alone</b>, as 2 infantry, and only then can he be killed. You can buy a hero at home for twice a general's price (he counts toward the ${LR.GEN_CAP} generals). Your own count of victories (⭐ 3/5: every 5th makes a new general) goes on as before.</p><h3>🚶 Desertion</h3><p>An army more than <b>2 provinces</b> from every city of yours (a sea crossing counts as one) counts its turns away. After 3 such turns it rolls <b>1 die</b> at the end of each turn, and 1 more each turn after; each <b>6</b> loses a unit, infantry first. Back within range the count starts again at 0. A garrison in a city of yours never rolls. Troops with no leader keep their count too; armies that join keep the higher count.</p>`;
+  const DEC7_HOWTO = `<h3>⭐ Generals level up</h3><p>Every general counts his own wins: each land battle won by the army he is in counts for him (every general in that army). <b>1 win</b> makes level 2, <b>2 more</b> level 3, <b>3 more</b> level 4 and <b>4 more</b> (10 in all) level 5, a <b>🦸 hero</b>. The army card and the map show it as stars (★☆☆☆☆ to ★★★★★). <b>Level 3:</b> +1 to the army's first roll in each battle. <b>Level 4:</b> one reroll of a missed die each battle. Every level above 1 also lets the army go one province farther before men desert (below). When armies join, <b>every general keeps his own level</b> and his wins toward the next: a level 1 and a level 3 stay level 1 and level 3, and a hero stays a hero.</p><p><b>🦸 Heroes</b> are taken prisoner like any general, if their army is beaten or they are beaten alone. A captured hero keeps his level, and he is worth about twice a general: ransom him, ask for him in peace or siege terms, or trade him. A hero can march and fight <b>alone</b>, as 2 infantry. You can buy a hero at home for twice a general's price (he counts toward the ${LR.GEN_CAP} generals). Your own count of victories (⭐ 3/5: every 5th makes a new general) goes on as before.</p><h3>🚶 Desertion</h3><p>An army more than <b>2 provinces</b> from every city of yours (a sea crossing counts as one) counts its turns away. After 3 such turns it rolls <b>1 die</b> at the end of each turn, and 1 more each turn after; each <b>6</b> loses a unit, infantry first. Back within range the count starts again at 0. A garrison in a city of yours never rolls. Troops with no leader keep their count too; armies that join keep the higher count.</p>`;
   const TABLE_HOWTO = `<b>📣 Offer to the table:</b> at any time, on your turn or not, you may post one open offer for everyone to see: a trade of talents, wood and stone, peace, a ransom for one of your generals, or one of your generals for sale. Any other Caesar may accept; the first to accept gets it (in simultaneous orders, ties in one phase go by the 🦅 token). You can withdraw it, and it lapses when the round ends. Trades happen at once; peace and generals take effect at the end of the turn in progress (or with the next diplomacy round). If someone can no longer pay, the deal fails.`;
 
-  const LRHelp = { genLine, awayLine, rationsLine, DEC7_HOWTO, dec7Advice, vetLine, wallLine, TABLE_HOWTO, tableAdvice, RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
+  const LRHelp = { OLY_HOWTO, olyAdvice, genLine, awayLine, rationsLine, DEC7_HOWTO, dec7Advice, vetLine, wallLine, TABLE_HOWTO, tableAdvice, RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
   if (typeof module !== 'undefined' && module.exports) module.exports = LRHelp; else root.LRHelp = LRHelp;
 })(typeof window !== 'undefined' ? window : globalThis);
