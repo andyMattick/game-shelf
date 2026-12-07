@@ -11,6 +11,33 @@
    "null"
   ],
   "properties": {
+   "0": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
+   "1": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
+   "2": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
    "bigBattles": {
     "type": "boolean"
    },
@@ -67,30 +94,32 @@
    "kind": {
     "type": "string",
     "enum": [
-     "buy",
-     "turn",
-     "move",
-     "ransom",
      "tribute",
+     "buy",
+     "move",
+     "sail",
+     "turn",
+     "ransom",
+     "treaty",
+     "table",
      "merc",
      "weather",
      "over",
-     "sail",
-     "battle",
-     "road"
+     "battle"
     ]
    },
    "pid": {
+    "type": "integer"
+   },
+   "amount": {
     "type": "integer"
    },
    "item": {
     "type": "string",
     "enum": [
      "i",
-     "city",
      "c",
-     "k",
-     "fort"
+     "k"
     ]
    },
    "at": {
@@ -111,7 +140,8 @@
       "gaul",
       "thrace",
       "armen",
-      "cretan"
+      "cretan",
+      "brit"
      ]
     }
    },
@@ -153,25 +183,25 @@
      "properties": {
       "p": {
        "type": "integer"
+      },
+      "s": {
+       "type": "integer"
       }
-     },
-     "required": [
-      "p"
-     ]
+     }
     }
    },
    "mode": {
     "type": "string",
     "enum": [
      "land",
-     "road"
+     "sea"
     ]
    },
    "2:0:ransom": {
     "type": "integer"
    },
-   "yes": {
-    "type": "boolean"
+   "galley": {
+    "type": "integer"
    },
    "0:2:ransom": {
     "type": "integer"
@@ -179,21 +209,31 @@
    "2:1:ransom": {
     "type": "integer"
    },
+   "yes": {
+    "type": "boolean"
+   },
    "0:1:ransom": {
     "type": "integer"
    },
-   "amount": {
+   "2:1": {
     "type": "integer"
+   },
+   "op": {
+    "type": "string",
+    "enum": [
+     "post"
+    ]
+   },
+   "text": {
+    "type": "string"
    },
    "band": {
     "type": "string",
     "enum": [
      "armen",
-     "gaul",
+     "thrace",
      "cretan",
-     "baleari",
-     "arab",
-     "dacian"
+     "arab"
     ]
    },
    "guerrilla": {
@@ -204,12 +244,6 @@
    },
    "name": {
     "type": "string"
-   },
-   "1:2": {
-    "type": "integer"
-   },
-   "2:1": {
-    "type": "integer"
    },
    "0:1": {
     "type": "integer"
@@ -301,10 +335,10 @@
    "tie": {
     "type": "null"
    },
-   "galley": {
+   "1:0:ransom": {
     "type": "integer"
    },
-   "1:0:ransom": {
+   "1:2:ransom": {
     "type": "integer"
    },
    "att": {
@@ -319,19 +353,13 @@
    "fired": {
     "type": "boolean"
    },
-   "1:2:ransom": {
+   "1:0": {
     "type": "integer"
    },
    "0:2": {
     "type": "integer"
    },
-   "a": {
-    "type": "integer"
-   },
-   "b": {
-    "type": "integer"
-   },
-   "1:0": {
+   "1:2": {
     "type": "integer"
    }
   },
@@ -589,6 +617,20 @@
       "fort"
      ]
     },
+    "op": {
+     "type": "string",
+     "enum": [
+      "post",
+      "lapse",
+      "accept"
+     ]
+    },
+    "text": {
+     "type": "string"
+    },
+    "n": {
+     "type": "integer"
+    },
     "galley": {
      "type": "integer"
     },
@@ -605,7 +647,8 @@
       "gaul",
       "thrace",
       "armen",
-      "cretan"
+      "cretan",
+      "brit"
      ]
     },
     "guerrilla": {
@@ -624,6 +667,9 @@
      "type": "integer"
     },
     "wins": {
+     "type": "integer"
+    },
+    "vw": {
      "type": "integer"
     },
     "held": {
@@ -743,6 +789,33 @@
     },
     "until": {
      "type": "integer"
+    },
+    "later": {
+     "type": "boolean"
+    },
+    "years": {
+     "type": "integer"
+    },
+    "hired": {
+     "type": "boolean"
+    },
+    "promoted": {
+     "type": "boolean"
+    },
+    "opts": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "free": {
+     "type": "boolean"
+    },
+    "caught": {
+     "type": "integer"
+    },
+    "skip": {
+     "type": "string"
     }
    }
   }

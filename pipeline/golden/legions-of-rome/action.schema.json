@@ -99,7 +99,8 @@
       "gaul",
       "thrace",
       "armen",
-      "cretan"
+      "cretan",
+      "brit"
      ]
     }
    },
@@ -217,6 +218,49 @@
     "t",
     "galley",
     "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "table"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "peace"
+     ]
+    },
+    "years": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "kind",
+    "years"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "take"
+     ]
+    },
+    "from": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "from"
    ]
   }
  ]

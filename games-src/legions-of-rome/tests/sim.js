@@ -13,10 +13,12 @@ for (let g = OFF; g < OFF + N; g++) {
   let k = 0, seen = 0;
   try {
     while (st.phase === 'play' && k++ < 60000) {
-      const a = LR.botAction(st, st.turn);
+      // Simultaneous orders (on by default since Dec 6, 2026): whoever still has a secret choice acts, then the reveal's beats
+      const nx = st.sim && LR.simNext ? LR.simNext(st) : null, who = nx ? nx.pid : st.turn;
+      const a = nx ? nx.a : LR.botAction(st, st.turn);
       if (!a) throw new Error('no action at ' + st.step);
-      const e = LR.check(st, st.turn, a); if (e) throw new Error('illegal ' + JSON.stringify(a) + ': ' + e);
-      st = LR.apply(st, st.turn, a); acts++;
+      const e = LR.check(st, who, a); if (e) throw new Error('illegal ' + JSON.stringify(a) + ': ' + e);
+      st = LR.apply(st, who, a); acts++;
       for (const f of st.fxq) if (f.seq > seen) { seen = f.seq; if (f.kind === 'battle') battles++; if (f.kind === 'eliminated') caesars++; if (f.kind === 'inflation') infl++; }
       // invariants
       for (let p = 0; p < LR.P.length; p++) {
