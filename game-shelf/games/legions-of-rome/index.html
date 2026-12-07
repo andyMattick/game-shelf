@@ -308,6 +308,28 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wkRow .btn{min-height:44px;min-width:44px;padding:6px 10px}.wkRow .btn[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}
 .craftRow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.craftRow .who{flex:1 1 200px}.craftRow .btn{min-height:44px}.craftRow .stepper .btn,.wkRow .btn{min-width:44px}.craftRow .sk{display:block;font:600 13px var(--body);color:#e8d6b8}
 .tradeGrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;margin:6px 0}.tradeGrid .stepper .btn{min-width:44px;min-height:44px}
+/* ---------- the Olympics (olympics.js draws the events; these are the sheets around them) ---------- */
+.olySheet{padding-top:0;overflow-x:hidden}
+.olyBanner{display:block;width:calc(100% + 36px);height:84px;margin:0 -18px 10px;border-radius:10px 10px 0 0;border-bottom:2px solid var(--gold)}
+.olyWarn{background:rgba(184,38,46,.22);border-left:4px solid var(--red);padding:8px 10px;border-radius:6px}
+.olyRow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.olyRow>b{min-width:110px}
+.olySteps{display:flex;flex-wrap:wrap;gap:6px 12px}
+.olyStep{display:inline-flex;align-items:center;gap:6px}
+.olyStep .btn.small{min-width:44px;min-height:44px;font-size:20px;padding:0}
+.olyStep span{min-width:70px;text-align:center}
+.olyStep small{display:block;color:var(--mut);font-size:11px;line-height:1}
+.olyGens{display:flex;flex-wrap:wrap;gap:6px}
+.olyGens .btn{min-height:44px;text-align:left}
+.olyGens small{display:block;font:600 11px var(--body);color:var(--mut)}
+.olyGens .btn[aria-pressed=true] small{color:#4a3010}
+.olySum{background:rgba(242,209,107,.1);border-radius:8px;padding:8px 10px;min-height:40px}
+.olyRes{width:100%;border-collapse:collapse}
+.olyRes td,.olyRes th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.olyRes tr.me{background:rgba(242,209,107,.12)}
+.olyBundles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
+.olyB{min-height:52px;text-align:left;border-radius:8px;padding:8px 10px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);font:700 15px var(--body)}
+.olyB small{display:block;font:600 12px var(--body);opacity:.8}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>
@@ -403,6 +425,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
+<script src="olympics.js"></script>
 <script src="ui.js"></script>
 <script src="../../arcade-report.js"></script>
 <script src="lobby.js"></script>

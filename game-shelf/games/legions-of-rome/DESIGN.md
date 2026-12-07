@@ -117,8 +117,9 @@ becomes "retreat", a pass-through choice "pass through", and "where to go" becom
   sea lands in one step (no pass-through on the water).
 - **"Gold" in deals (flagged):** Andy listed "gold" among the deal kinds; the game's deals already carry talents
   (ransoms and buying generals), so no separate gift of talents was added.
-- **A treaty runs out with both armies in one province** (default): treaty partners may share a province (both
-  marched into it); if the peace then runs out, they fight in the next battles step, both counting as stayed put.
+- ~~**A treaty runs out with both armies in one province** (default): treaty partners may share a province (both
+  marched into it); if the peace then runs out, they fight in the next battles step, both counting as stayed put.~~
+  **Replaced by Andy, Dec 7, 2026** (`peaceOut`): they separate, the side that doesn't own the province leaving.
 - **A 6 always hits** (default): two armies that both marched into snow roll at −1, which could leave a catapult
   needing a 7; in this mode a 6 always hits, so no battle can stall.
 - **Who sends the reveal along** (default): the reveal moves one beat at a time (`step`, an action anyone in the war may
@@ -425,7 +426,7 @@ dug-in sieges without it); desertion and the generals' levels are part of every 
   his own turn in normal turns (the 🤝 Deals sheet), the secret diplomacy round in simultaneous orders, answered like any
   other offer, and checked again when it is answered.
 - **Accepted** (`termsCease`): the goods change hands, the besiegers march out to their own or unowned land next door with
-  no enemy in it, with **no parting shot** (default), and the two keep a **ceasefire for 2 rounds** (default, flagged:
+  no enemy in it, with **no parting shot** (default), and the two keep a **ceasefire for 2 rounds** (Andy, Dec 6:
   the rest of this round and the next 2). With nowhere to go, the besiegers camp where they are, at peace (default,
   flagged). In simultaneous orders the marching out doesn't use up the round's order (default).
 - **Bots** (`termsBot`): a besieged bot offers terms when the besiegers look stronger than its garrison or short rations
@@ -439,8 +440,8 @@ dug-in sieges without it); desertion and the generals' levels are part of every 
   column fights, and nobody's troops enter the sealed city while the siege stands. A relief never takes the city.
   Marching on the besiegers doesn't break a treaty with the city's owner (the column never touches him).
 - **Ceasefire after a broken siege** (`reliefCease`): when a relief destroys the besiegers (the siege is broken), a
-  ceasefire binds every side in that siege, the besiegers, the city's owner and the relievers, for 2 rounds
-  **(default, flagged)**. "Drives them out" can't happen yet: besiegers in a relief battle have no retreat (both modes).
+  ceasefire binds every side in that siege, the besiegers, the city's owner and the relievers **(default,
+  flagged)**, for 2 rounds (the length: Andy, Dec 6). "Drives them out" can't happen yet: besiegers in a relief battle have no retreat (both modes).
   The owner's own relief that breaks the siege brings the same ceasefire **(default, flagged)**.
 - **Bots** (`reliefAny`): a third Caesar relieves when it suits his personality: only with a column clearly stronger than
   the besiegers, more for the just and the peaceful, more against a besieger richer than the city's owner.
@@ -450,14 +451,14 @@ dug-in sieges without it); desertion and the generals' levels are part of every 
   the sides, and they may share a province. Unlike a treaty it can't be broken: a march or a sail into a ceasefire
   partner is refused, and in simultaneous orders no order may go into his land or armies. It doesn't count as a treaty
   (they may still sign peace).
-- **When it ends** (`ceaseOut`, default, flagged): armies of the two still sharing a province part: the side that doesn't
+- **When it ends** (`ceaseOut`, Andy, Dec 6): armies of the two still sharing a province part: the side that doesn't
   own it marches to its own or unowned land next door with no enemy in it (where neither owns it, the later in turn
   order); with nowhere to go its troops disband and its leaders ride home.
 
 ### Desertion (every game)
 - **The count** (`desertCount`, the function `desertion`): at the end of each of its Caesar's turns (simultaneous orders:
   each round), every army more than **2 provinces** from every city of its owner counts one more turn away. Distance is by
-  land, a sea crossing counting as one step (default, flagged).
+  land, a sea crossing counting as one step (Andy, Dec 6).
 - **The dice** (`desertDice`): after 3 such turns it rolls 1 die, and 1 more die each further turn away (the 4th turn 1,
   the 5th 2). Each 6 loses one unit, infantry first (default). A banner reads "🚶 Desertion"; the map shows 🚶 and the turns.
 - **Reset** (`desertReset`): back in range the count is 0 at once.
@@ -474,25 +475,44 @@ dug-in sieges without it); desertion and the generals' levels are part of every 
   Shown as stars (★☆☆☆☆ to ★★★★★) on the army card and on the map (★n by the army's plate or figures).
 - **Level 3** (`lvFirst`): +1 to the army's first roll in a battle (its first die; with Big battles, its first die only).
 - **Level 4** (`lvReroll`): one reroll of a missed die per battle, for that side. Both use the army's best general. Not on
-  a parting shot, an ambush, a swap's clash or a relief battle in simultaneous orders, which are single rolls (default,
-  flagged); not on the catapults' die at the walls (default, flagged).
+  a parting shot, an ambush, a swap's clash or a relief battle in simultaneous orders, which are single rolls (Andy,
+  Dec 6); not on the catapults' die at the walls (Andy, Dec 6).
 - **Merging** (`genMerge`, the function `genMerge`): when a general marches his legion into a camp where another general of
-  the same Caesar leads troops, they are one army: all of them drop to the lowest level there, and their wins toward the
-  next level go back to 0 (default). Only marches count (not mustering or retreats), only generals who lead troops, and
-  **heroes never drop** (default, flagged).
+  the same Caesar leads troops, they are one army. Only marches count (not mustering or retreats), and only generals who
+  lead troops.
+  - ~~All of them drop to the lowest level there, and their wins toward the next level go back to 0 (default). Heroes
+    never drop (default, flagged).~~ **Replaced by Andy, Dec 7, 2026:**
+  - ~~**Average** (`genMerge`, the helper `mergeLv`): every general in the merged army gets the average of their levels,
+    rounded down (default, flagged): 1 and 3 make 2 and 2; 2 and 3 make 2 and 2; 1, 1 and 5 make 2, 2 and 2.~~
+  - ~~**Wins** toward the next level go back to 0 for all of them (default, flagged).~~
+  - ~~**Heroes are in it (default, flagged)**: a hero merged with a lower general takes the average too and, below level 5,
+    is no longer a hero.~~ **Replaced by Andy, Dec 7, 2026 (later the same day):**
+  - **Each keeps his own** (`genKeep`): generals who end up in one army each keep their own level and their wins toward the
+    next: 1 and 3 stay 1 and 3, and a hero stays a hero. Nothing changes but a toast ("Two generals joined one army in
+    Moesia: each keeps his own level"; the engine's `genMerge` now only sends that `fx`).
 - **Heroes** (`hero`): level 5 is a hero; a "🦸 Hero!" banner says so.
 - **Buying a hero** (`heroBuy`): at home, for twice a general's price (120 talents, times inflation), counting toward the
   cap of 9 generals (default).
-- **Award** (`heroAward`): `LR.awardHero(state, pid, why)` gives a hero at home (for the Olympics, not built yet); none
+- **Award** (`heroAward`): `LR.awardHero(state, pid, why)` gives a hero at home (the Olympics' hero bundle uses it); none
   with the cap full.
-- **Never captured** (`heroNoCapture`): a hero is never taken prisoner. When his army is beaten he rides back to his home
-  (or another city of his) **(default, flagged)**; he can only be killed, fighting alone.
+- ~~**Never captured** (`heroNoCapture`): a hero is never taken prisoner. When his army is beaten he rides back to his home
+  (or another city of his) (default, flagged); he can only be killed, fighting alone.~~ **Replaced by Andy, Dec 7, 2026:**
+- **Captured like a general** (`heroCapture`, the function `capture`; `heroSaved` and the `heroFalls`/`heroEscape` events are
+  gone): a hero beaten with his army, or beaten alone, is taken prisoner exactly like a general, and the existing
+  machinery applies: ransom (🤝 Deals, `answer`), the open table (`tableOffer`), peace with prisoners (`free`/`back`), siege
+  terms (`terms`, `termsDone`), and freed when his captor falls (`freePrisoner`). A banner reads "🦸 A hero is taken".
+  - **He keeps his level and his wins while held** (default, flagged): ransomed or freed, he comes home a hero.
+  - **His worth is his level** (`genWorth`, default, flagged): a general's worth (`genValue`) times 1 + 0.25 a level above
+    1, so level 1 ×1, level 3 ×1.5, a hero ×2: about twice a general. The Deals sheet starts a ransom at that figure.
+  - **The bots value him by level** (`genWorth` in `botAnswers`, `botTakes`, `botBuy`, `botOffer` and `termsVal`; default,
+    flagged): they ask and offer about twice as much for a hero. (The same figure now prices a level 2 to 4 general too,
+    and the 🪙 "win over one of their generals" answer, since `botAnswers` reads it for both.)
 - **Alone** (`heroAlone`): a hero may march and fight with no troops; he fights as 2 infantry (default), so he may march
   where a legion may, take empty land and fight a battle. When the battles are over the 2 infantry go (they were him).
-  Beaten alone, he is killed.
+  ~~Beaten alone, he is killed.~~ Beaten alone, he is captured (`heroCapture`, Andy, Dec 7, 2026).
 - **The Caesar's count stays** (`vetStays`): every 5 victories of a Caesar still offer a new general, as before.
-- **Bots** (`lvBot`): they weigh levels in their battle sums on both sides (public), avoid marching a seasoned general into
-  a camp where he would drop, avoid marching armies already 2 turns away farther from their cities, and the warlike buy a
+- **Bots** (`lvBot`): they weigh levels in their battle sums on both sides (public), ~~avoid marching a seasoned general
+  into a camp where he would drop~~ (removed with `genKeep`: joining armies costs nothing now), avoid marching armies already 2 turns away farther from their cities, and the warlike buy a
   hero now and then when rich (at most 2), the builders and the Wall hardly ever. Public information only.
 
 ### Found by the 300-game sims (Dec 7)
@@ -504,20 +524,131 @@ dug-in sieges without it); desertion and the generals' levels are part of every 
 - **Measured** (300 all-bot games each): see the README's table of Dec 7.
 
 ### Answered by Andy, Dec 7, 2026
+- Merging generals averages their levels; heroes are captured like generals and negotiated for (above, marked
+  "Replaced by Andy, Dec 7, 2026"). **Later the same day, Andy:** merging leaves every general's level and wins alone
+  (`genKeep`, above); heroes captured like generals and their worth by level (`genWorth`) confirmed.
+- **A peace that runs out with both armies in one province** (`peaceOut`, Andy, Dec 7, 2026; both modes): they separate
+  like at the end of a ceasefire: the side that doesn't own the province leaves for its own or unowned land next door
+  with no enemy in it, or, with nowhere to go, its troops disband and its leaders ride home (where neither owns it, the
+  later in turn order leaves). Not while a new peace or a ceasefire still holds between them. It replaces "they fight in
+  the next battles step" (Simultaneous orders, Gaps) and fixes the sims' "two armies share a province" check.
+- Confirmed as built (Andy, Dec 6): level bonuses only in battles, not single rolls nor the catapult die; a sea crossing
+  counts as 1 province for desertion; when a ceasefire ends, the side that doesn't own the province leaves (or
+  disbands); a ceasefire lasts the rest of its round and 2 more.
 - Relief: anyone may attack the besiegers (above). A single catapult needs about 6 rounds against a stone wall: keep.
   Wall prices: keep. The mines' yield (every other round): keep.
 
 ### Open questions for Andy (Dec 7)
-- Ceasefire length: 2 rounds after the round it starts in. And the relief ceasefire binds every side, the owner's own
-  relief included. OK?
-- A hero beaten with his army rides home; a hero never drops in a merge. OK?
+- The relief ceasefire binds every side, the owner's own relief included. OK?
 - Merging counts only marches into a camp where another general leads troops. Should mustering or a retreat count too?
-- Level bonuses only in full battles and siege exchanges, not single rolls (parting shots, ambushes) nor the catapult die.
-- Distance for desertion: a sea crossing counts as one province. OK?
-- When a ceasefire ends with both in one province, the one who doesn't own it leaves (or disbands). OK?
-- In the sims generals rarely pass level 3 by fighting (about 9 merges a game reset them), so almost every hero is
-  bought. Keep the merge rule as is, or soften it (only when the levels differ, or keep the higher level)?
+- ~~Merging by the average~~: answered, each keeps his own (`genKeep`).
+- Captured heroes (Dec 7): he keeps his level while held; his worth is ×(1 + 0.25 a level), so a hero ×2. OK?
 - No recruits at a home where enemy troops stand without a siege (found by the sims). OK?
+
+## The Olympics (Dec 7, 2026; a setup option)
+
+Andy's design, built as he wrote it. Each rule names its function or constant in `engine.js` (the "Olympics" section;
+`LR.OLY_RULES` lists them). Where Andy set a default himself it is marked **(default, flagged)** as he asked; where we
+chose, **(ours, flagged)**.
+
+### When
+- **Year 4, then every 4 years** (`olyWhen`, `OLY_FIRST`, `OLY_EVERY`) **(default, flagged)**: at the start of years 4,
+  8, 12... (rounds 13, 29, 45...), before anything else happens in that round. Normal turns: right after the round
+  turns over, before the first Caesar marches. Simultaneous orders: before the round's tribute and diplomacy. A war of
+  3 years never reaches them; a war of 5 has one; the 60-round safety net has three.
+- **A setup option, "Olympics", on by default** (`olyOption`) **(default, flagged)**. The setup screen turns it on for new
+  wars. A war started without the option (old saves, the sims, `LR.newGame` with no `olympics` key) has it off, so with it
+  off the game is exactly as before: `node tests/sim.js 300 '{}'` prints the same numbers to the last digit.
+- **Everything else waits** (ours, flagged): while the Games are on, only their own actions are allowed, open offers to
+  the table included (they wait until the Games are over).
+
+### Entering (`olyEnter`, secret)
+- Each Caesar chooses in secret which troops to send, infantry, cavalry, catapults and generals, **from anywhere on his
+  map** (one line per province with troops on the entry sheet), or **skips** (`olySkip`). Nothing leaves the map until
+  everyone has entered; the others see only who is done.
+- **Gone for good** (`olyGone`): when everyone has entered, the troops sent are taken off the map, and the generals sent
+  are gone too (not prisoners: they never come back, win or lose). Troops a sent general led stay in camp without him.
+  The sheet warns before sending, and in bold before sending a general ("Send General Agrippa for good?").
+- A Caesar can't be sent; heroes can (they are generals).
+- **Tries** (`olyTries`) **(default, flagged)**: each troop type sent enters its event; 1 unit gives 1 try, 2 give 2, 3 or
+  more give 3; the best try counts. More than 3 only adds to what is lost.
+- If nobody sends anyone, the Games are called off and the round goes on.
+
+### The events (`olympics.js`; each about 30 seconds)
+Drawn on a 2D canvas in a colosseum (stands with arches and a crowd, banners in the Caesars' colours, raked sand), all
+art made in code. The existing sound module cheers a new best and a near-bullseye.
+
+| Troop | Event | How | Score |
+|---|---|---|---|
+| Infantry | 🎯 Javelin | stop the power bar, then the angle (gold mark 32–48°) | metres, 0–100, longest wins |
+| Cavalry | 🐎 Chariot race | 260 m in three lanes: steer round the rocks, whip when the ring is green (a burst), a whip at the wrong moment stumbles | seconds, fastest wins |
+| Catapults | 🪨 Target shoot | set angle and power (12 s to aim), allowing for the wind shown (−6 to +6) | metres from the bullseye, closest wins |
+| Generals | 🏹 Archery | a target that slides and an aim that sways; 3 arrows a try; the target moves while the arrow flies | points, 0–30, highest wins |
+
+- For each event: a **3-second how-to card** (it starts by itself, or tap Start), then **one free practice try that
+  doesn't count** (ours, flagged: we read "a practice-free first try" as a free practice first; it can be skipped),
+  then the scored tries, then a **result screen** with every try and the best.
+- **Phones and computers** (hard requirement): touch (tap, hold the aim buttons, swipe to steer, drag on the field to aim)
+  and mouse and keyboard (click, Space, the arrow keys). Big on-screen buttons on phones (at least 44 px; 56 px on a
+  phone held upright), keyboard hints on computers. Every screen fits phone portrait, phone landscape and desktop
+  without scrolling.
+- **Fair on a slow phone** (ours): every bar and target moves by the clock, a press is judged at the moment it is made,
+  and the race runs in fixed 1/120 s steps of race time (a stall in the browser is not race time), so the frame rate
+  never changes a score. While the events are on screen the map stops drawing under them.
+- Scores are checked by the engine (`olyScore`): the right number of tries for each event entered, each a number in the
+  event's range, kept to one decimal. The screen is trusted to have played them (a family game).
+
+### Bots (`olyBot`, `olyBotScore`)
+- **Entering**, from public information only: each personality has an appetite for the Games and a skill per event
+  (`OLY_EAGER`, `OLY_SKILL`: the Conqueror throws, the Horselord races, the Wall shoots catapults, the Just shoots arrows)
+  **(ours, flagged)**. A bot sends 1 to 3 of a troop type from provinces with no enemy army next door, keeping 4 units
+  at home and 2 elsewhere and every leader's legion; with 5 or more generals it sometimes sends an idle level-1 general.
+- **Scoring**: a bot sends `{ auto: true }`; its tries are drawn from the game's seeded dice when the scores are revealed,
+  shaped by its skill, so no bot ever sees anyone's score before its own is in (and none of its choices read the dice).
+
+### Secret scores, revealed together (`olyScore`, `olyReveal`)
+- Everyone plays at the same time, each on their own device. Scores are sent as one secret action; the room's
+  compare-and-set takes each seat's action on the newest room if it is still legal there, and says why when it isn't
+  ("That didn't go through: … look again and retry").
+- On one shared device a **"Pass to <name>"** cover screen sits before each person's secret entry and events.
+- When the last score is in, every score is shown at once, each try too. Every person taps on to the medals (bots
+  don't hold it up).
+
+### Medals and prizes (`olyMedals`, `olyPrize`, `olyPoints`, `olyBundles`, `olyPick`)
+- **How many medals** (`olyMedalCount`) **(ours, flagged)**: one fewer than the athletes in the event, at most 3. So
+  someone always goes home with nothing and sending troops is a real gamble; one athlete alone wins no medal.
+- **Ties** (`olyTies`) **(ours, flagged)**: equal scores go by turn order this round (the Caesar nearer the first player,
+  or the 🦅 token, ranks higher). No shared medals.
+- **Event medals** (`OLY_GOLD`, `OLY_UNITS`) **(default, flagged, Andy's examples)**: gold 30 talents and 2 more of that
+  troop type, silver 15 and 1, bronze 10 talents. Talents are times inflation (ours, flagged). **Archery** (ours, flagged):
+  gold wins a new general (2 cavalry if he already has 9), silver 1 cavalry.
+- **The medal table** (`olyPoints`): gold 3, silver 2, bronze 1; ties go to more golds, then silvers, then turn order
+  (ours, flagged). The top 3 with points win.
+- **Bundles** (`olyBundles`) **(ours, flagged)**: one more bundle than winners, drawn from the dice out of: a 🦸 hero
+  (`LR.awardHero`'s rule: a level 5 general at home, within the cap of 9), a general with 2 cavalry, 4 workers (only with
+  Resources on), 100 talents (times inflation), an empty city (an unowned province with a city, drawn from the dice,
+  with 3 infantry; with none, a new city in the winner's richest province without one, with 3 infantry), or 5 infantry
+  and a catapult. 1st picks first, then 2nd, then 3rd. A bundle he can't take (a hero with 9 generals) is greyed with
+  the reason; if none fits, 50 talents.
+- **Where** (`olyHome`): new units appear at the winner's home; if he doesn't hold it, or enemies stand there, at a
+  city of his, else with his Caesar.
+- **Shown**: an Olympics toast and fanfare, the 🏟️ dock line and "Go to the Games" button, the colosseum screen, the
+  scores, the medal table, the prize pick; the chronicle notes every entry, every score line with its medals, every
+  medal's prize, the table and the picks; ☰ Menu > "The last Olympic Games" shows them again. How to play and the 💡
+  line explain each step.
+
+### Balance (the 300-game sims, Dec 7)
+See the README's Olympics section. In short: bots send about 2 Caesars' worth of entries a Games, about 6 units, and
+win back about what they sent on average (talents, units and bundles), so it is a gamble, not a sure win; the win
+rates by personality move by a few points at most and stay between 8% and 40%.
+
+### Open questions for Andy (Olympics)
+- Medals: one fewer than athletes (so a lone athlete wins nothing). OK, or always 3?
+- Ties by turn order, or shared medals?
+- "A practice-free first try": built as one free practice before the real tries (skippable). Or no practice at all?
+- Archery's prize: a general for gold, a cavalry for silver (2 generals for gold felt too much). OK?
+- Medal talents times inflation, and the bundles (above). OK?
+- Should the Games block offers to the table while they are on (they do now)?
 
 ## Resources (Dec 5, 2026)
 

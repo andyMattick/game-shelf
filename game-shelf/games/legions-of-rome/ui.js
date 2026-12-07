@@ -34,6 +34,7 @@
     ['noInflation', 'No inflation', 'Prices never double or triple.'],
     ['arena', 'Arena battles', 'Land battles move to a battlefield: every charge, volley and rout.'],
     ['simul', 'Simultaneous orders', 'Everyone buys and gives orders at the same time, in secret. Then all the armies move together.'],
+    ['olympics', 'Olympics', 'Every 4 years (year 4, 8…) the war stops for the Games: send troops to compete for medals and prizes.'],
     ['resources', 'Resources', 'Dig wood and stone from mines. Workers carry it home, and it makes galleys, catapults, cities and walls cheaper.']
   ];
   // sieges: in normal turns too since Dec 5, 2026 (Andy: "I thought the sieges would replace that"). Only with
@@ -43,7 +44,7 @@
   // how the war ends (Andy, Nov 29): the last Caesar standing, or a war of N years scored in victory points.
   // It replaces the old "short war" (20 rounds) switch; a saved choice of that switch becomes a 5-year war.
   const WAR_YEARS = [0, 3, 5, 8];
-  const opts = (() => { const o3 = store.get('lr:opts3', null); if (o3) return Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, years: 5, arena: true, simul: false, sieges: false, timer: 60 }, o3); const o2 = store.get('lr:opts2', {}); const o = Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, arena: true }, o2); o.years = o2.roundLimit === 0 ? 0 : 5; delete o.roundLimit; return o; })();
+  const opts = (() => { const o3 = store.get('lr:opts3', null); if (o3) return Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, years: 5, arena: true, simul: false, sieges: false, timer: 60, olympics: true }, o3); const o2 = store.get('lr:opts2', {}); const o = Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, arena: true, olympics: true }, o2); o.years = o2.roundLimit === 0 ? 0 : 5; delete o.roundLimit; return o; })();
   const saveOpts = () => store.set('lr:opts3', opts);
   function renderOpts() {
     const box = $('#optPick'); box.innerHTML = '';
@@ -122,7 +123,7 @@
   // ---- saved games and rooms to come back to (save.js): the Continue card replaces the old "Rejoin room" button ----
   const Saves = window.GameSave;
   // who an online game is waiting on, for "your turn" alerts (save.js writes it into the room as doc.waitOn)
-  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase === 'over') return []; if (st.phase !== 'play') return []; if (st.opts.simul) return LR.simDeciders(st).map(i => st.players[i]).filter(p => p && !p.bot && !p.out).map(p => p.cid); const who = [st.turn].concat((st.offers || []).map(o => o.to)); return who.map(i => st.players[i]).filter(p => p && !p.bot && !p.out).map(p => p.cid); };
+  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase === 'over') return []; if (st.phase !== 'play') return []; if (st.oly) return LR.olyDeciders(st).map(i => st.players[i]).filter(p => p && !p.bot && !p.out).map(p => p.cid); if (st.opts.simul) return LR.simDeciders(st).map(i => st.players[i]).filter(p => p && !p.bot && !p.out).map(p => p.cid); const who = [st.turn].concat((st.offers || []).map(o => o.to)); return who.map(i => st.players[i]).filter(p => p && !p.bot && !p.out).map(p => p.cid); };
   const cont = Saves.mountContinue(document.querySelector('#title .panel'), { local: s => resumeLocal(s.payload), room: code => { document.querySelector('.tabs [data-mode=online]').click(); joinRoom(code); } });
   if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
   const qs = new URLSearchParams(location.search).get('room');
@@ -342,6 +343,7 @@
   function viewerPid() {
     const st = S.game; if (!st) return null;
     if (S.mode === 'online') { const i = st.players.findIndex(p => p.cid === ME); return i < 0 ? null : i; }
+    if (st.oly) { const hs = humans(st).filter(p => !p.out); if (!hs.length) return S.viewer; const d = LR.olyDeciders(st).filter(q => !st.players[q].bot); if (d.length && !S.olyPlaying) return d[0]; return S.viewer != null && !st.players[S.viewer].bot ? S.viewer : hs[0].id; } // the Olympics: one device, the next person to choose
     if (st.opts.simul) { // one device: the first person still deciding (token order), else whoever looked last
       const hs = humans(st); if (hs.length === 1) return hs[0].id;
       const d = LR.simDeciders(st).filter(q => !st.players[q].bot); if (d.length) return LR.tokenOrder(st).find(q => d.includes(q));
@@ -371,7 +373,7 @@
 
   function scheduleBot() {
     clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play') return;
-    if (st.opts.simul) return scheduleSim(st);
+    if (st.opts.simul || st.oly) return scheduleSim(st); // the Olympics: bots enter, ack and pick in turn order (LR.simNext)
     if (!st.players[st.turn].bot) return;
     let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid && !q.out) || st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
     if (!driver || pausedNow()) return;
@@ -445,9 +447,8 @@
     else if (f.kind === 'levelUp' && f.hero) banner('🦸 Hero!', `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])} ${f.bought ? 'takes the field' : f.award ? 'is won' : 'has won 10 battles'}: ${LR.stars(5)}`, col(f.pid));
     else if (f.kind === 'levelUp' && f.lv >= 3) banner(`⭐ Level ${f.lv}`, `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])} ${LR.stars(f.lv)}${f.lv === 3 ? ': +1 on the first roll' : ': one reroll a battle'}`, col(f.pid));
     else if (f.kind === 'levelUp' && f.pid === me && mine(me)) toast(`⭐ General ${esc(LR.genName(st, st.leaders[f.leader]))} reaches level ${f.lv} ${LR.stars(f.lv)}.`);
-    else if (f.kind === 'genMerge' && f.pid === me && mine(me)) toast(`⭐ Two generals joined one army in ${esc(pn(f.at))}: both are level ${f.lv} now, their wins start again.`, null, 5000);
-    else if (f.kind === 'heroFalls') banner('🦸 A hero falls', `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])}, fighting alone in ${pn(f.at)}`, col(f.pid));
-    else if (f.kind === 'heroEscape') banner('🦸 The hero rides away', `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])} can't be taken; back to ${pn(f.to)}`, col(f.pid));
+    else if (f.kind === 'genMerge' && f.pid === me && mine(me)) toast(`⭐ ${f.list.length > 2 ? f.list.length + ' generals' : 'Two generals'} joined one army in ${esc(pn(f.at))}: each keeps his own level (${f.list.map(x => `${esc(LR.genName(st, st.leaders[x.id]))} ${LR.stars(x.lv)}`).join(', ')}).`, null, 5000); // genKeep (Andy, Dec 7)
+    else if (f.kind === 'captured' && f.hero) banner('🦸 A hero is taken', `${nm2(st.leaders[f.leader] ? st.leaders[f.leader].pid : -1)}: General ${LR.genName(st, st.leaders[f.leader])}${f.alone ? ', beaten alone' : ''} in ${pn(f.at)}, held by ${nm2(f.by)}: ransom him in 🤝 Deals`, col(f.by));
     else if (f.kind === 'terms') banner(f.yes ? '🏳️ Siege terms accepted' : '🏳️ Siege terms refused', `${pn(f.at)}: ${nm2(f.to)} ${f.yes ? 'lifts the siege; the besiegers march out' : f.failed ? 'took them, but ' + f.failed : 'refuses ' + nm2(f.from) + "'s terms; the siege goes on"}`, col(f.from));
     else if (f.kind === 'cease') banner(f.why === 'terms' ? '🏳️ Siege terms accepted · 🤝 Ceasefire' : '🤝 Ceasefire', `${f.pids.map(nm2).join(', ')}: no attacks until the end of round ${f.until}`, col(f.pids[0]));
     else if (f.kind === 'ceaseEnd') toast(`🤝 The ceasefire between ${esc(nm2(f.a))} and ${esc(nm2(f.b))} ends.`);
@@ -637,6 +638,7 @@
     if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
     if (!R.busy()) { checkOffers(); checkCaptives(); }
     coverCheck();
+    olyAuto(); // the Olympics: the sheet the moment calls for
     if (S.sendQ && canAct()) sendNextPlan();
     maybeTour();
   }
@@ -717,6 +719,7 @@
     const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const cur = st.players[st.turn], can = canAct();
     if (st.phase === 'over') { hint.innerHTML = st.winner != null ? `<b>${esc(st.players[st.winner].name)}</b> rules Rome.` : 'The war is over.'; const b = el('button', 'btn go', 'Menu'); b.onclick = () => gameOver(); panel.appendChild(row([b])); }
+    else if (st.oly) olyPanel(st, hint, panel); // the Olympics: everything else waits
     else if (st.opts.simul) simPanel(st, hint, panel);
     else if (!can && S.planning && waitingMe() && !(R.arena && R.arena())) planPanel(st, hint, panel);
     else if (st.step === 'battle' || (S.bv && R.busy())) { battlePanel(st, can); if (!can) { const w = waitRow(); if (w) panel.appendChild(w); } }
@@ -724,7 +727,7 @@
     else if (!can) { hint.innerHTML = R.busy() ? '' : `${cur.bot ? '' : 'Waiting for '}<b>${esc(cur.name)}</b>${cur.bot ? ' is ' + (st.step === 'buy' ? 'spending the treasury.' : 'marching.') : '.'}` + (waitingMe() ? ' <b>You can act now</b>, before your turn: plan your marches, muster your camps or send envoys.' : ''); const w = waitRow(); if (w) panel.appendChild(w); }
     else if (st.step === 'move') movePanel(st);
     else if (st.step === 'buy') buyPanel(st);
-    { const tr = tableRow(st); if (tr) { if (tr.querySelector('#promoteBtn')) panel.insertBefore(tr, panel.firstChild); else panel.appendChild(tr); } } // a promotion offer goes on top: it ends with the turn
+    if (!st.oly) { const tr = tableRow(st); if (tr) { if (tr.querySelector('#promoteBtn')) panel.insertBefore(tr, panel.firstChild); else panel.appendChild(tr); } } // a promotion offer goes on top: it ends with the turn
     if (R.busy() && st.phase === 'play' && !mine(st.turn) && !fastBots() && !panel.querySelector('#seqSkip')) { const w = panel.querySelector('.waitActs'); if (w) w.appendChild(skipBtn()); else panel.appendChild(row([skipBtn()])); }
     // the chronicle (wide screens)
     const lg = $('#log'); lg.innerHTML = '';
@@ -749,6 +752,7 @@
   // tap the line: open the right sheet, start the right purchase, or fly to the place it means
   function adviceGo(a) {
     const st = S.game; if (!st) return; const can = canAct();
+    if (a.tab === 'oly') { S.olyKey = null; return olyOpen(true); } // the Olympics
     if (a.tab === 'diplomacy') return diplomacy();
     if (a.tab === 'table') return tableSheet();
     if (a.tab === 'promote') { const b = document.querySelector('#promoteBtn'); if (b) { if (a.prov != null) R.focusProv(a.prov); b.scrollIntoView({ block: 'center' }); b.classList.add('flashHi'); setTimeout(() => b.classList.remove('flashHi'), 1600); } return; }
@@ -919,7 +923,7 @@
     return d;
   }
   // Andy (Nov 29): "a key on the units": what each thing in the shop does, as a one-line tag on its button and a full key
-  const UNIT_TAG = { hero: 'level 5, never captured', gen: 'leads a legion', i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', fortR: 'wood and stone', fortS: '+2 defending', road: 'fast travel', worker: 'mines or hauls', mine: 'digs wood or stone' };
+  const UNIT_TAG = { hero: 'level 5, alone as 2 infantry', gen: 'leads a legion', i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', fortR: 'wood and stone', fortS: '+2 defending', road: 'fast travel', worker: 'mines or hauls', mine: 'digs wood or stone' };
   function unitKey(weatherFirst) {
     const st = S.game, me = st && st.players[st.turn], col = me ? me.color : LR.COLORS[1].hex;
     const pr = k => { try { return st ? LR.price(st, k) + ' T' : ''; } catch (e) { return ''; } };
@@ -1205,6 +1209,7 @@
       const ok = await S.room.edit(d => {
         if (d.paused || !d.game || d.game.gid !== gid) { why = d.paused ? 'paused' : 'race'; return false; }
         const g = d.game;
+        if (g.oly || LR.OLY_ACTS.includes(act.t)) { const e = LR.check(g, pid, act); if (e) { why = e; return false; } d.game = LR.apply(g, pid, act); return; } // the Olympics: each seat's own action goes in on the newest room if it is still legal there
         if (g.opts.simul) { // each seat's own secret actions build on the newest room if they are still legal there; the reveal's beats don't
           if (act.t === 'step' && g.v !== v) { why = 'race'; return false; }
           const e = LR.check(g, pid, act); if (e) { why = e; return false; }
@@ -1328,13 +1333,13 @@
   // frees or asks back prisoners, and talents for one of their generals to change sides. One offer at a time per rival.
   function dealSheet(them) {
     const st = S.game, me = S.viewer; if (!st || me == null) return; const T = st.players[them], my = st.players[me];
-    const gn = l => 'General ' + LR.genName(st, l), val = LR.genValue(st);
+    const gn = l => (LR.isHero(l) ? '🦸 ' : '') + 'General ' + LR.genName(st, l), val = LR.genValue(st);
     const mineHeld = LR.prisonersOf(st, them, me), theirsHeld = LR.prisonersOf(st, me, them);
     const theirGens = st.leaders.filter(l => l.alive && l.pid === them && l.kind === 'general');
     const stepper = (id, v) => `<span class="stepper"><button class="btn small" data-dn="${id}">−</button><b id="${id}">${v}</b> T<button class="btn small" data-up="${id}">+</button></span>`;
     const amt = {}; const start = (id, v) => { amt[id] = Math.max(1, Math.min(my.gold, v)); return amt[id]; };
-    let h = `<div class="sheet dealSheet"><h2>Deals with <span style="color:${COLOR(T.color)}">${esc(T.name)}</span></h2><p class="mut">Treasury: ${my.gold} talents. A general is worth about <b>${val} T</b> to a Caesar now. Their answer comes ${T.bot ? 'at once' : 'when they next look'}.</p>`;
-    h += `<h3>⛓️ Your generals they hold</h3>` + (mineHeld.length ? mineHeld.map(l => `<div class="dealRow"><b>${gn(l)}</b>${stepper('r' + l.id, start('r' + l.id, val))}<button class="btn small go" data-ransom="${l.id}" ${my.gold < 1 ? 'disabled' : ''}>Offer ransom</button></div>`).join('') : '<p class="mut">None. A general caught alone or beaten in battle is taken prisoner.</p>');
+    let h = `<div class="sheet dealSheet"><h2>Deals with <span style="color:${COLOR(T.color)}">${esc(T.name)}</span></h2><p class="mut">Treasury: ${my.gold} talents. A general is worth about <b>${val} T</b> to a Caesar now, more for each level (a 🦸 hero about twice). Their answer comes ${T.bot ? 'at once' : 'when they next look'}.</p>`;
+    h += `<h3>⛓️ Your generals they hold</h3>` + (mineHeld.length ? mineHeld.map(l => `<div class="dealRow"><b>${gn(l)} <span class="stars">${LR.stars(LR.lvOf(l))}</span></b>${stepper('r' + l.id, start('r' + l.id, LR.genWorth(st, l)))}<button class="btn small go" data-ransom="${l.id}" ${my.gold < 1 ? 'disabled' : ''}>Offer ransom</button></div>`).join('') : '<p class="mut">None. A general caught alone or beaten in battle is taken prisoner.</p>');
     h += `<h3>🕊️ Peace, with prisoners</h3>`;
     if (theirsHeld.length || mineHeld.length) h += `<div class="dealTerms">${theirsHeld.map(l => `<label><input type="checkbox" data-free="${l.id}"> Free ${gn(l)} (theirs, held by you)</label>`).join('')}${mineHeld.map(l => `<label><input type="checkbox" data-back="${l.id}" checked> Ask ${gn(l)} back (yours, held by them)</label>`).join('')}</div>`;
     else h += '<p class="mut">No prisoners on either side.</p>';
@@ -1810,8 +1815,126 @@
     }
     return ui;
   }
+  // ---------- the Olympics (DESIGN.md "The Olympics"): entry, the events (olympics.js), the reveal, the medal table, the prizes ----------
+  const OLY_TROOP = { i: 'infantry', c: 'cavalry', k: 'catapults', g: 'generals' }, OLY_ICON = { i: '🎯', c: '🐎', k: '🪨', g: '🏹' }, MEDAL = ['🥇', '🥈', '🥉'];
+  const olyMe = st => { const me = S.viewer; return me != null && mine(me) && st.players[me] && !st.players[me].out ? me : null; };
+  const olyEvName = ev => LR.OLY_EV[ev].name;
+  const olyFmt = (ev, x) => ev === 'g' ? Math.round(x) + ' pts' : ev === 'k' ? x.toFixed(1) + ' m off' : x.toFixed(1) + (ev === 'c' ? ' s' : ' m');
+  const olyWaitNames = st => LR.olyDeciders(st).map(q => esc(st.players[q].name)).join(', ');
+  function olyPanel(st, hint, panel) {
+    const O = st.oly, me = olyMe(st), d = LR.olyDeciders(st);
+    const what = { olyEnter: 'Everyone chooses, in secret, who to send to the Games', olyScore: 'The athletes compete', olyReveal: 'The scores are in', olyMedals: 'The medal table', olyPick: 'The winners pick their prizes' }[st.step] || '';
+    hint.innerHTML = `🏟️ <b>The Olympic Games of year ${O.year}.</b> ${what}.${d.length && !(me != null && d.includes(me)) ? ` Waiting for <b>${olyWaitNames(st)}</b>…` : ''}`;
+    const b = el('button', 'btn go', me != null && d.includes(me) ? '🏟️ Go to the Games' : '🏟️ The Games');
+    b.id = 'olyOpenBtn'; b.onclick = () => { S.olyKey = null; olyOpen(true); };
+    panel.appendChild(row([b]));
+  }
+  // called from refresh(): open the sheet the moment calls for, once per moment (one device: after the cover screen)
+  function olyAuto() {
+    const st = S.game;
+    if (!st || !st.oly || st.phase !== 'play') { if (S.olyKey) { S.olyKey = null; if (window.LROly) LROly.close(); olyClose(); if (st && st.olyLast && st.olyLast.round === st.round && !S.olyDoneShown) { S.olyDoneShown = st.gid + ':' + st.round; toast('🏟️ The Games are over. The war goes on.'); } } return; }
+    if (S.coverOn || (R && R.busy && R.busy())) return;
+    const me = olyMe(st), O = st.oly, key = st.gid + ':' + st.round + ':' + st.step + ':' + me + ':' + O.pi + ':' + (me != null && O.done[me] ? 1 : 0);
+    if (S.olyKey === key) return;
+    const first = !S.olyKey || S.olyKey.split(':')[1] !== String(st.round);
+    S.olyKey = key;
+    if (first) { Snd.fanfare(); toast(`🏟️ The Olympic Games of year ${O.year}!`); }
+    olyOpen(false);
+  }
+  function olyClose() { if (S.olyOv) { closeOverlay(S.olyOv); S.olyOv = null; } }
+  function olySheet(html) { olyClose(); hideCard(); const o = overlay(`<div class="sheet olySheet"><canvas class="olyBanner" aria-hidden="true"></canvas>${html}</div>`, true); o.classList.add('oly'); S.olyOv = o; const c = o.querySelector('.olyBanner'); if (window.LROly && c) requestAnimationFrame(() => LROly.banner(c, `The Games of year ${S.game.oly ? S.game.oly.year : ''}`)); const x = o.querySelector('[data-olyhide]'); if (x) x.onclick = () => olyClose(); return o; }
+  function olyOpen(user) {
+    const st = S.game; if (!st || !st.oly) return;
+    const me = olyMe(st);
+    if (st.step === 'olyEnter') return me != null && !st.oly.done[me] ? olyEnterSheet(st, me) : olyWaitSheet(st, 'Everyone else is still choosing whom to send.');
+    if (st.step === 'olyScore') { if (me != null && !st.oly.done[me]) return olyPlaySheet(st, me); return olyWaitSheet(st, 'The athletes are competing. Every score is shown at once when all are done.'); }
+    if (st.step === 'olyReveal') return olyRevealSheet(st, me);
+    if (st.step === 'olyMedals') return olyMedalsSheet(st, me);
+    if (st.step === 'olyPick') return olyPickSheet(st, me);
+    if (user) olyClose();
+  }
+  function olyWaitSheet(st, text) {
+    const d = LR.olyDeciders(st);
+    olySheet(`<h2>🏟️ The Olympic Games</h2><p>${text}</p>${d.length ? `<p class="mut">Waiting for <b>${olyWaitNames(st)}</b>…</p>` : ''}<div class="ends"><button class="btn" data-olyhide>Look at the map</button></div>`);
+  }
+  // olyEnter: what to send, from anywhere on the map (a line per province with troops), and which generals
+  function olyEnterSheet(st, me) {
+    const key = st.gid + ':' + st.round + ':' + me;
+    if (!S.olyPick || S.olyPick.key !== key) S.olyPick = { key, from: {}, gens: [] };
+    const pk = S.olyPick, provs = P.filter(p => LR.count(LR.units(st, p.id, me)) > 0).map(p => p.id).sort((a, b) => (b === st.players[me].home) - (a === st.players[me].home) || LR.count(LR.units(st, b, me)) - LR.count(LR.units(st, a, me)));
+    const gens = st.leaders.filter(l => l.alive && l.pid === me && l.kind === 'general');
+    const tot = { i: 0, c: 0, k: 0, g: pk.gens.length }; for (const p in pk.from) for (const t of ['i', 'c', 'k']) tot[t] += pk.from[p][t] || 0;
+    const T = n => LR.olyTries(n);
+    const line = p => { const u = LR.units(st, p, me), f = pk.from[p] || {}; return `<div class="olyRow"><b>${esc(P[p].name)}${p === st.players[me].home ? ' 🏠' : ''}</b><div class="olySteps">${['i', 'c', 'k'].filter(t => u[t] > 0).map(t => `<span class="olyStep"><button class="btn small" data-p="${p}" data-t="${t}" data-d="-1" aria-label="One fewer ${OLY_TROOP[t]}" ${(f[t] | 0) ? '' : 'disabled'}>−</button><span><small>${OLY_TROOP[t]}</small> <b>${f[t] | 0}</b>/${u[t]}</span><button class="btn small" data-p="${p}" data-t="${t}" data-d="1" aria-label="One more ${OLY_TROOP[t]}" ${(f[t] | 0) < u[t] ? '' : 'disabled'}>+</button></span>`).join('')}</div></div>`; };
+    const sum = ['i', 'c', 'k', 'g'].filter(t => tot[t]).map(t => `${OLY_ICON[t]} ${olyEvName(t)}: ${tot[t]} ${t === 'g' ? (tot[t] > 1 ? 'generals' : 'general') : t === 'k' ? (tot[t] > 1 ? 'catapults' : 'catapult') : OLY_TROOP[t]}, <b>${T(tot[t])} ${T(tot[t]) > 1 ? 'tries' : 'try'}</b>`).join('<br>');
+    const inf = st.opts.noInflation ? 1 : st.inflation;
+    const o = olySheet(`<h2>🏟️ Send athletes to the Games</h2>
+      <p>Each kind of troop enters its own event: ${['i', 'c', 'k', 'g'].map(t => `${OLY_ICON[t]} ${OLY_TROOP[t]} the <b>${olyEvName(t).toLowerCase()}</b>`).join(', ')}. One sent gives 1 try, two give 2, three or more give 3; your best try counts. Everyone enters in secret.</p>
+      <p class="olyWarn">⚠️ <b>Everyone you send is gone for good</b>, win or lose. In each event one athlete always goes home with nothing.</p>
+      <p class="mut">Medals: 🥇 ${LR.OLY_GOLD[0] * inf} talents and 2 more of that troop, 🥈 ${LR.OLY_GOLD[1] * inf} and 1, 🥉 ${LR.OLY_GOLD[2] * inf} talents. The top 3 Caesars overall (🥇 3 points, 🥈 2, 🥉 1) pick prize bundles: a hero, a general, a city, troops, talents${LR.resOn(st) ? ', workers' : ''}.</p>
+      <h3>Troops</h3>${provs.length ? provs.map(line).join('') : '<p class="mut">You have no troops on the map.</p>'}
+      <h3>Generals (archery)</h3>${gens.length ? `<div class="olyGens">${gens.map(l => `<button class="btn small" data-g="${l.id}" aria-pressed="${pk.gens.includes(l.id)}">${LR.isHero(l) ? '🦸 ' : ''}${esc(LR.genName(st, l))} <small>${LR.stars(LR.lvOf(l))} · ${esc(P[l.loc].name)}</small></button>`).join('')}</div>` : '<p class="mut">No generals free.</p>'}
+      <p class="olySum">${sum || 'Nobody chosen yet.'}</p>
+      <div class="ends"><button class="btn" data-olyhide>Look at the map</button><button class="btn" id="olySkip">Skip the Games</button><button class="btn go" id="olySend" ${sum ? '' : 'disabled'}>Send them</button></div>`);
+    o.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = +b.dataset.p, t = b.dataset.t, f = pk.from[p] || (pk.from[p] = { i: 0, c: 0, k: 0 }); f[t] = Math.max(0, Math.min(LR.units(st, p, me)[t], (f[t] | 0) + +b.dataset.d)); Snd.click(); olyEnterSheet(S.game, me); });
+    o.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = +b.dataset.g; pk.gens = pk.gens.includes(id) ? pk.gens.filter(x => x !== id) : pk.gens.concat([id]); Snd.click(); olyEnterSheet(S.game, me); });
+    o.querySelector('#olySkip').onclick = () => confirmSheet('Skip the Games?', 'You send nobody this time. You can still watch the scores and the medals.', 'Skip them', () => commit(me, { t: 'olyEnter', skip: true }));
+    o.querySelector('#olySend').onclick = () => {
+      const from = Object.keys(pk.from).map(p => ({ at: +p, i: pk.from[p].i | 0, c: pk.from[p].c | 0, k: pk.from[p].k | 0 })).filter(f => f.i + f.c + f.k > 0);
+      const gn = pk.gens.map(id => LR.genName(st, st.leaders[id])), hero = pk.gens.some(id => LR.isHero(st.leaders[id]));
+      const what = [tot.i && `${tot.i} infantry`, tot.c && `${tot.c} cavalry`, tot.k && `${tot.k} catapult${tot.k > 1 ? 's' : ''}`, gn.length && (gn.length > 1 ? 'Generals ' : 'General ') + gn.join(' and ')].filter(Boolean).join(', ');
+      confirmSheet(gn.length ? `Send ${gn.length > 1 ? 'these generals' : 'General ' + gn[0]} for good?` : 'Send them for good?', `You send ${what}. They leave the map now and never come back, even if they win.${gn.length ? ` ${gn.length > 1 ? 'Those generals are' : 'That general is'} gone for good${hero ? ', a hero among them' : ''}: any troops they led stay in camp without them.` : ''}`, 'Send them', () => commit(me, { t: 'olyEnter', from, gens: pk.gens.slice() }));
+    };
+  }
+  // olyScore: play your events on the colosseum screen; the tries are sent as one secret action
+  function olyPlaySheet(st, me) {
+    const n = LR.olyCount(st.oly.entries[me]), evs = LR.OLY_EVENTS.filter(e => n[e]).map(e => ({ ev: e, tries: LR.olyTries(n[e]), n: n[e] }));
+    const o = olySheet(`<h2>🏟️ Your athletes are ready</h2><p>${evs.map(e => `${OLY_ICON[e.ev]} <b>${olyEvName(e.ev)}</b>: ${e.tries} ${e.tries > 1 ? 'tries' : 'try'}`).join('<br>')}</p><p class="mut">Each event: a short how-to, a free practice that doesn't count, then your tries. About half a minute each. Nobody sees your scores until everyone has played.</p><div class="ends"><button class="btn" data-olyhide>Not yet</button><button class="btn go" id="olyPlay">Into the arena!</button></div>`);
+    o.querySelector('#olyPlay').onclick = () => { olyClose(); S.olyPlaying = true; LROly.run({ events: evs, name: st.players[me].name, color: COLOR(st.players[me].color), onDone: s => { S.olyPlaying = false; commit(me, { t: 'olyScore', s }); } }); };
+  }
+  function olyAck(t) { const st = S.game; const list = S.mode === 'local' ? LR.olyDeciders(st).filter(q => !st.players[q].bot) : [olyMe(st)].filter(q => q != null); for (const q of list) if (S.game.oly && S.game.step === t) commit(q, { t }); }
+  function olyRevealSheet(st, me) {
+    const O = st.oly;
+    const evs = LR.OLY_EVENTS.filter(e => O.res[e].length).map(e => `<h3>${OLY_ICON[e]} ${olyEvName(e)}</h3><table class="olyRes">${O.res[e].map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${O.medals[e][i] != null ? MEDAL[i] : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}</td><td><b>${olyFmt(e, r.best)}</b></td><td class="mut">${r.tries.length > 1 ? r.tries.map(x => olyFmt(e, x)).join(' · ') : ''}</td></tr>`; }).join('')}</table>${O.res[e].length === 1 ? '<p class="mut">One athlete alone: no medal.</p>' : ''}`).join('');
+    const seen = me != null && O.done[me];
+    const o = olySheet(`<h2>🏟️ The scores</h2>${evs || '<p>No events were held.</p>'}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : '<button class="btn go" id="olyOk">The medals!</button>'}</div>`);
+    if (!seen) o.querySelector('#olyOk').onclick = () => olyAck('olyReveal');
+    if (!S.olyCheer) { S.olyCheer = st.gid + ':' + st.round; Snd.cheer(); }
+  }
+  const bundleIcon = k => ({ hero: '🦸', general: '🎖️', workers: '⛏️', gold: '🪙', city: '🏛️', troops: '⚔️' })[k] || '🎁';
+  function olyMedalsSheet(st, me) {
+    const O = st.oly, seen = me != null && O.done[me];
+    const rows = O.table.map((r, i) => { const p = st.players[r.pid]; return `<tr${r.pid === me ? ' class="me"' : ''}><td>${i < 3 ? ordinal(i + 1) : ''}</td><td style="color:${COLOR(p.color)};font-weight:800">${esc(p.name)}</td><td>${'🥇'.repeat(r.m[0])}${'🥈'.repeat(r.m[1])}${'🥉'.repeat(r.m[2])}</td><td><b>${r.pts}</b></td></tr>`; }).join('');
+    const o = olySheet(`<h2>🏛️ The medal table</h2>${rows ? `<table class="olyRes"><tr><th></th><th></th><th>Medals</th><th>Points</th></tr>${rows}</table>` : '<p>No medals this time.</p>'}${O.bundles.length ? `<h3>The prizes</h3><p class="mut">The top ${O.pickers.length} pick in order: ${O.pickers.map((q, i) => `${ordinal(i + 1)} ${esc(st.players[q].name)}`).join(', ')}.</p><div class="olyBundles">${O.bundles.map(b => `<div class="olyB">${bundleIcon(b.kind)} ${esc(LR.olyBundleText(st, b, null))}</div>`).join('')}</div>` : ''}<div class="ends">${seen ? `<span class="mut">Waiting for ${olyWaitNames(st)}…</span>` : `<button class="btn go" id="olyOk">${O.bundles.length ? 'On to the prizes' : 'Back to the war'}</button>`}</div>`);
+    if (!seen) o.querySelector('#olyOk').onclick = () => olyAck('olyMedals');
+  }
+  function olyPickSheet(st, me) {
+    const O = st.oly, q = O.pickers[O.pi], my = me === q || (S.mode === 'local' && !st.players[q].bot && mine(q)), who = st.players[q];
+    const btns = O.bundles.map((b, i) => { const why = b.taken != null ? `taken by ${esc(st.players[b.taken].name)}` : LR.olyBundleBlock(st, q, b); return `<button class="btn${my && !why ? ' go' : ''} olyB" data-b="${i}" ${my && !why ? '' : 'disabled'}>${bundleIcon(b.kind)} ${esc(LR.olyBundleText(st, b, q))}${why ? `<small>${esc(why)}</small>` : ''}</button>`; }).join('');
+    const none = my && O.bundles.every(b => b.taken != null || LR.olyBundleBlock(st, q, b));
+    const o = olySheet(`<h2>🏛️ ${my ? `${esc(who.name)}, pick your prize` : `${esc(who.name)} picks a prize`}</h2><p>${ordinal(O.pi + 1)} place at the Games${O.picks.length ? '. ' + O.picks.map(x => `${esc(st.players[x.pid].name)} took ${esc(x.text)}`).join('; ') : ''}. New units appear at the winner's home.</p><div class="olyBundles">${btns}</div>${none ? '<div class="ends"><button class="btn go" id="olyNone">Take 50 talents instead</button></div>' : ''}<div class="ends"><button class="btn" data-olyhide>Look at the map</button></div>`);
+    if (my) o.querySelectorAll('[data-b]').forEach(b => b.onclick = () => commit(q, { t: 'olyPick', b: +b.dataset.b }));
+    const nb = o.querySelector('#olyNone'); if (nb) nb.onclick = () => commit(q, { t: 'olyPick', b: -1 });
+  }
+  // the last Games, from the menu: the scores, medals and picks (public)
+  function olyLastSheet() {
+    const st = S.game, L = st && st.olyLast; if (!L) return;
+    const evs = LR.OLY_EVENTS.filter(e => L.res && L.res[e] && L.res[e].length).map(e => `<tr><td>${OLY_ICON[e]} ${olyEvName(e)}</td><td>${L.medals[e].map((q, i) => `${MEDAL[i]} ${esc(st.players[q].name)}`).join(', ') || '<span class="mut">no medal</span>'}</td></tr>`).join('');
+    overlay(`<div class="sheet olySheet"><h2>🏟️ The Games of year ${L.year}</h2>${evs ? `<table class="olyRes">${evs}</table>` : '<p>No athletes came.</p>'}${(L.picks || []).length ? `<h3>Prizes</h3><p>${L.picks.map(x => `${esc(st.players[x.pid].name)}: ${esc(x.text)}`).join('<br>')}</p>` : ''}<div class="ends"><button class="btn go" data-close>Close</button></div></div>`);
+  }
+  function olyCover(st) {
+    const me = S.viewer; if (me == null || st.players[me].bot || S.coverOn || S.olyPlaying) return;
+    if (!(st.step === 'olyEnter' || st.step === 'olyScore') || !LR.olyDeciders(st).includes(me)) return;
+    const key = 'oly:' + st.gid + ':' + st.round + ':' + st.step + ':' + me;
+    if (S.coverKey === key) return;
+    S.coverOn = true; clearSel(); hideCard(); olyClose(); if (window.LROly) LROly.close();
+    const p = st.players[me], o = overlay(`<div class="sheet coverSheet" style="text-align:center"><img src="${icon('standard', p.color, 120)}" alt="" style="width:84px;height:84px"><h2>Pass to ${esc(p.name)}</h2><p>🏟️ ${st.step === 'olyEnter' ? 'Choosing athletes for the Games' : 'Playing the events'}, in secret: only <b>${esc(p.name)}</b> should look now.</p><div class="ends" style="justify-content:center"><button class="btn go" id="coverGo">I'm ${esc(p.name)}: show me</button></div></div>`, true);
+    o.classList.add('cover');
+    o.querySelector('#coverGo').onclick = () => { closeOverlay(o); S.coverOn = false; S.coverKey = key; S.olyKey = null; refresh(); };
+  }
   // one device, two or more people: a cover screen before each secret phase, so nobody sees another's orders
   function coverCheck() {
+    { const st = S.game; if (st && st.oly && S.mode === 'local' && humans(st).length >= 2 && st.phase === 'play') return olyCover(st); } // the Olympics: a cover before each person's secret entry and events
     const st = S.game; if (!st || !st.opts.simul || S.mode !== 'local' || humans(st).length < 2 || st.phase !== 'play') { S.coverOn = false; return; }
     const me = S.viewer, d = LR.simDeciders(st); if (me == null || !d.includes(me) || st.players[me].bot || S.coverOn) return;
     const key = st.gid + ':' + st.round + ':' + st.step + ':' + (st.sim.wait ? st.sim.wait.kind + ':' + st.v : '') + ':' + me;
@@ -1858,9 +1981,10 @@
   }
   function menu() {
     const on = S.mode === 'online', live = S.game && S.game.phase !== 'over';
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">❓ Key: units and weather</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: <b>${coachOn() ? 'on' : 'off'}</b> <small>a hint under the map: what to do next, and why</small></button>${live ? `<button id="mTour">▶ Guided tour <small>${Help.TOUR.length} short steps on the real board</small></button>` : ''}<button id="mMap">🗺️ Map: <b>${MAP_NAMES[mapView()]}</b> <small>${R && R.view3d === 'babylon' ? 'Babylon.js: real light and shadows' : R && R.is3D ? 'the classic 3D board' : 'the painted flat board'}${mapView() === 'babylon' && R && R.view3d !== 'babylon' ? ' (Babylon could not start here)' : ''}</small></button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'other Caesars move quickly' : 'see each pick, path and march'}</small></button>${window.LRArena && R && R.is3D ? `<button id="mView">Battle view: <b>${arenaOn() ? 'arena' : 'map'}</b> <small>${arenaOn() ? 'land battles on a battlefield' : 'battles roll on the map'}</small></button>` : ''}${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mKey">❓ Key: units and weather</button>${S.game && S.game.olyLast ? '<button id="mOly">🏟️ The last Olympic Games <small>medals and prizes</small></button>' : ''}<button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mCoach" aria-pressed="${coachOn()}">💡 Advice line: <b>${coachOn() ? 'on' : 'off'}</b> <small>a hint under the map: what to do next, and why</small></button>${live ? `<button id="mTour">▶ Guided tour <small>${Help.TOUR.length} short steps on the real board</small></button>` : ''}<button id="mMap">🗺️ Map: <b>${MAP_NAMES[mapView()]}</b> <small>${R && R.view3d === 'babylon' ? 'Babylon.js: real light and shadows' : R && R.is3D ? 'the classic 3D board' : 'the painted flat board'}${mapView() === 'babylon' && R && R.view3d !== 'babylon' ? ' (Babylon could not start here)' : ''}</small></button><button id="mFast" aria-pressed="${fastBots()}">Fast bots: <b>${fastBots() ? 'on' : 'off'}</b> <small>${fastBots() ? 'other Caesars move quickly' : 'see each pick, path and march'}</small></button>${window.LRArena && R && R.is3D ? `<button id="mView">Battle view: <b>${arenaOn() ? 'arena' : 'map'}</b> <small>${arenaOn() ? 'land battles on a battlefield' : 'battles roll on the map'}</small></button>` : ''}${live ? `<button id="mPause">⏸ Pause</button><button id="mLeave">${on ? 'Leave for now' : 'Save and quit'}</button>` : ''}<button id="mEnd">${on ? 'Leave for good' : 'End this game'}</button></div><div class="ends"><button class="btn" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
+    { const b = o.querySelector('#mOly'); if (b) b.onclick = () => { closeOverlay(o); olyLastSheet(); }; }
     o.querySelector('#mCoach').onclick = () => { store.set('lr:coach', !coachOn()); closeOverlay(o); if (S.game) renderHUD(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
     const mt = o.querySelector('#mTour'); if (mt) mt.onclick = () => { closeOverlay(o); startTour(); };
     o.querySelector('#mSound').onclick = () => { Snd.toggle(); sndLabel(); closeOverlay(o); };
@@ -1920,6 +2044,7 @@
         <li><b>While you wait.</b> When someone else is on turn you can already get ready (the buttons under the map): <b>🗺️ Plan marches</b> (tap a camp, then where it goes; the dashed numbered arrows are yours alone, and when your turn starts <b>▶ March them</b> sends them one after another, each checked again), <b>⚙️ Muster</b> your camps, and <b>🕊️ Envoys</b>: offer peace to a Caesar who is also waiting. Nothing you do while you wait changes what the Caesar on turn can do.</li></ol>
       <p>${Help.PROMOTE_HOWTO}</p>
       ${Help.DEC7_HOWTO}
+      ${Help.OLY_HOWTO}
       <p>${Help.TABLE_HOWTO}</p>
       ${Help.SIMUL_HOWTO}
       ${Help.RES_HOWTO}
