@@ -43,6 +43,11 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - **Tribute:** province values plus 5 a city, collected only while you hold your home. Inflation doubles prices once
   anyone's tribute passes 100, triples them past 200. Prices: infantry 10, cavalry 25, catapult 40, galley 25,
   city 30, walls 25, roads free.
+- **Buying at any city** (Andy, Dec 7, 2026; every game): infantry, cavalry and catapults muster at home or in any city
+  of yours you pick in the shop ("Muster in"), not one under siege or with enemy troops in it, and can join a general
+  standing there at once; galleys launch next to any city of yours. Bots pick the city by personality (home when it is
+  threatened; the cautious their most threatened city; the bold the city with a general nearest an enemy; the others
+  where a general stands). DESIGN.md "Bought troops go to any city".
 
 ## Updates (optional, chosen on the title screen)
 - **How the war ends**: *Last Caesar* (the classic fight to the end, with a 60-round safety net scored on points), or a
@@ -53,7 +58,7 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - **Arena battles** (on): land battles move to a battlefield (below). Each player can switch back to the map battle
   view in the menu (☰ > Battle view), remembered on the device.
 - **Big battles** (every unit rolls), **rich start** (100 talents and a bigger army), **no inflation**.
-- **Olympics** (on): every 4 years from year 4 the war stops for the Games (below).
+- **Olympics** (on): every 4 years from year 4 the war stops for the Games, with a truce around them (below).
 
 ## A war of N years: victory points
 Andy (Nov 29): "an X-years and the game ends option with victory points, cities, walls, generals, territories, etc."
@@ -349,15 +354,20 @@ Andy's design; the rules, his defaults and ours (all flagged) are in DESIGN.md (
 in `engine.js` (`LR.OLY_RULES`).
 - **When**: at the start of year 4, 8, 12... (rounds 13, 29, 45), before anything else in the round, in both modes. On
   by default in setup; a war without the option (old saves, the sims) is unchanged to the last digit.
+- **Around them** (Andy, Dec 7, later): a countdown from 3 rounds before ("🏟️ The Olympics in 3 rounds", 2, 1) with the
+  prize bundles drawn and shown then (the same draw the Games offer); an **Olympic truce** (a ceasefire between every
+  pair of Caesars) from the round before the Games to the round after, which **lifts every siege** when it begins; no
+  negotiations of any kind during the Games; a results banner, sheet and chronicle summary at the end.
 - **Steps** (`olyEnter`, `olyScore`, `olyReveal`, `olyMedals`, `olyPick`, each a named step and action in
-  `LR.check`/`LR.apply`): everyone sends troops and generals in secret from anywhere on the map, or skips (all sent
-  are **gone for good**); everyone plays their events at once on their own screen (a "Pass to <name>" cover on one
+  `LR.check`/`LR.apply`): everyone sends troops and generals in secret from anywhere on the map, or skips (a **general
+  comes home** to the nearest city with the troops sent from his province; **troops sent without a general are lost**); everyone plays their events at once on their own screen (a "Pass to <name>" cover on one
   device); the scores are revealed together; event medals pay at once; the medal table's top 3 pick prize bundles.
 - **Events** (`olympics.js`): infantry the javelin, cavalry the chariot race, catapults the target shoot, generals
   archery. 1, 2 or 3+ units sent give 1, 2 or 3 tries; the best counts. A 3-second how-to, a free practice try, the
   tries and a result screen. Touch (tap, hold, swipe, drag; buttons at least 44 px) and mouse and keyboard (click,
   Space, arrows); every bar moves by the clock and the race runs in fixed steps, so a slow phone isn't unfair.
-- **Medals**: one fewer than the athletes in an event (at most 3; a lone athlete wins nothing); ties by turn order.
+- **Medals**: 1 athlete gold; 2 gold and silver; more, all three. **Ties share the medal** and its prize (two golds, then
+  bronze); on the table equal points share a place, tied Caesars pick in turn order (a tie at 3rd lets 4 pick).
   🥇 30 talents and 2 more of that troop, 🥈 15 and 1, 🥉 10 (times inflation; archery's gold is a general).
   Overall: 🥇 3, 🥈 2, 🥉 1 points; 1st, 2nd and 3rd pick, in that order, from one more bundle than winners, drawn from
   the dice: a 🦸 hero, a general and 2 cavalry, 4 workers (Resources), 100 talents, an empty or new city with 3
@@ -376,6 +386,23 @@ separates the armies), so the "before" rows are the new baselines:
 | Olympics | 0 | 2.85 | 2.17 | 2.41 / 1.87 / 1.09 / 0.41 | 673 / 106 / 11 | 55 | 261 / 168 / 120 / 132 / 17 / – / 6 | 8.86 / 8.30 / 3.70 / 1.05 / 1.86 | builder 35, conqueror 28, horselord 18, just 30, navigator 29, serpent 19, vulture 27, wall 13 |
 | Resources + Sieges | 0 | | | | | | | 8.57 / 8.82 / 4.03 / 0.97 / 0.92 | builder 23, conqueror 29, horselord 24, just 30, navigator 27, serpent 23, vulture 27, wall 17 |
 | Olympics + Resources + Sieges | 0 | 2.88 | 2.08 | 2.35 / 1.65 / 1.01 / 0.47 | 638 / 107 / 10 | 54 | 206 / 151 / 117 / 114 / 67 / 9 / 3 | 7.86 / 8.59 / 4.17 / 1.05 / 1.53 | builder 24, conqueror 28, horselord 27, just 26, navigator 25, serpent 16, vulture 29, wall 23 |
+
+**After Andy's changes of Dec 7 (later)**: medals by athletes, shared medals, generals coming home with their troops, the
+truce that lifts sieges, the countdown, and bought troops at any city (which also moves the every-option-off baseline).
+300 all-bot games each, 0 errors in every run:
+
+| Run | Errors | Games a war | Caesars entering a Games | Units sent a Games i / c / k / generals | Units back a Games i / c / k / generals | Lost a Games i / c / k / generals | Medals 🥇/🥈/🥉 (shared) | Medal talents a Games | Sieges lifted by the truce (out / camped) | Troop buys away from home | Win rate by personality |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Every option off (new baseline) | 0 | | | | | | | | | 21% | builder 14, conqueror 41, horselord 15, just 33, navigator 25, serpent 27, vulture 31, wall 12 |
+| Olympics | 0 | 2.82 | 2.79 | 6.75 / 4.03 / 2.54 / 2.22 | 5.75 / 2.96 / 1.92 / 2.22 | 1.00 / 1.07 / 0.62 / 0 | 3049 / 2024 / 916 (70) | 356 | – | 23% | builder 17, conqueror 35, horselord 18, just 29, navigator 24, serpent 31, vulture 37, wall 8 |
+| Olympics + Resources + Sieges | 0 | 2.83 | 2.93 | 7.20 / 3.81 / 2.78 / 2.42 | 6.12 / 2.76 / 2.20 / 2.42 | 1.08 / 1.06 / 0.59 / 0 | 3026 / 2118 / 1064 (74) | 353 | 33 in 300 wars (17 / 16) | 23% | builder 19, conqueror 27, horselord 23, just 31, navigator 26, serpent 30, vulture 27, wall 17 |
+
+Every Games had its countdown (3 announcements), its truce and its results summary (847 and 850 Games). Bundles picked
+(Olympics): hero 518, troops 550, city 483, general 453, talents 94, 50 T 28. With generals coming home, bots now send
+about 2 to 3 times as many units, and about 85% of them come back (the general's own group); medals are far more common
+(a lone athlete wins gold, and most events have 3 or more), so the medal talents a Games rose from about 55 to about 355.
+The every-option-off baseline moved with buying at any city: the Conqueror up to 41% (was 34), the Builder down to 14%
+(was 28), the Wall 12% (was 9); questions for Andy below the table in DESIGN.md.
 
 The wars run 60 rounds (median 61), so most see three Games (years 4, 8 and 12). About 2 of the 2 to 6 Caesars enter
 each Games and send about 6 units (worth about 140 talents before inflation); medals and bundles pay back about as
@@ -606,13 +633,20 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
 - `node tests/resources.js` (no browser): the Resources option, every named rule (`LR.RES_RULES`) on a board laid out
   by hand, placement over 200 seeds, prices and floors, yields, hauling, capture, loot, craftsmen and their bids, one
   test per skill, trades in both modes, determinism and replay, and the game unchanged with the option off.
-- `node tests/rules-olympics.js` (no browser): the Olympics: years 4 and 8, entries and their checks, skip, troops and
-  generals gone for good, tries by count, scores checked, medals, ties, the medal table, the pick order, the hero
-  bundle, a full cap, bots never peek, simultaneous orders, replay, and the option off changing nothing.
-  `tests/browser-olympics.js [desktop|phone|landscape|pass|online]`: the entry sheet and its warning, all four events
+- `node tests/rules-olympics.js` (no browser): the Olympics: years 4 and 8, entries and their checks, skip, tries by
+  count, scores checked, medals with 1, 2, 3 and 4 athletes, a two-way tie for gold (shared, both paid), a tie at the
+  overall top-3 cut (both pick, in turn order), the pick order, the hero bundle, a full cap, every kind of negotiation
+  refused during the Games, the countdown (rounds 10, 11, 12) and its prizes (the same draw the Games offer), the truce
+  (attacks refused, rounds 12 to 14, both modes), sieges lifted at the truce (besiegers out or camped, walls kept), a
+  general and his troops home to the nearest city (level kept; ties to home), troops without a general lost, no city to
+  return to, the results summary, bots never peek, simultaneous orders, replay, and the option off changing nothing.
+  `tests/browser-olympics.js [desktop|phone|landscape|pass|online|extra]`: the entry sheet and its warnings (each line
+  says whether its troops come home), all four events
   played with mouse and keyboard (desktop) and with touch (phone), each fitting the screen with 44 px buttons (phone on
   its side too), the reveal, the medal table and the prize pick; one device with two people (the cover); two tabs
-  online (secret entries and scores, the same reveal on both, the retry message). Shots `tests/shots/oly-*.jpg`.
+  online (secret entries and scores, the same reveal on both, the retry message, the results sheet on both); extra: the
+  countdown toast, the truce banner, "Olympic truce: the sieges are lifted", a shared medal in the medal table; the
+  results sheet. Shots `tests/shots/oly-*.jpg` (oly-countdown, oly-truce-round, oly-truce, oly-shared-medal, oly-results).
 - `node tests/nopeek.js`: bots never peek: their moves don't change when other bots' personalities, the dice seed or
   others' envoys are shuffled; `LRHelp.view` hides the same things.
 - `tests/ux.js` (desktop and phone): the tour starts by itself and highlights each target, never covered on a phone;

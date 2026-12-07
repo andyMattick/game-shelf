@@ -217,7 +217,8 @@ secret to storm, dig in or leave.
 - **One besieger (default)**: while a siege is on, only the owner and the besieger may march into the province.
   **Replaced on Dec 7, 2026** (`reliefAny`): anyone may march in, but only to attack the besiegers (see "Dec 7, 2026").
 - **No peace during a siege (default)**: the besieger and the besieged can't sign peace until the siege is lifted.
-- **Ends**: when either side has no troops left there. A besieged province pays tribute but its mine yields nothing
+- **Ends**: when either side has no troops left there, or when an Olympic truce begins (`olyLift`, Dec 7, 2026: see "The
+  Olympics", "Around the Games"). A besieged province pays tribute but its mine yields nothing
   and nothing can be unloaded there (`siegeStops`).
 - **Walls** (Dec 6, 2026): with Sieges on, walls are layers the catapults must break, not a dice bonus; see "Deeper
   sieges" below. (On Dec 5 the old "+1 for walls" was kept inside a siege; that is gone.)
@@ -545,6 +546,30 @@ dug-in sieges without it); desertion and the generals' levels are part of every 
 - Captured heroes (Dec 7): he keeps his level while held; his worth is ×(1 + 0.25 a level), so a hero ×2. OK?
 - No recruits at a home where enemy troops stand without a siege (found by the sims). OK?
 
+## Bought troops go to any city (Dec 7, 2026; every game, both modes)
+
+Andy: "When buying infantry, cavalry or catapults, the buyer picks any of his provinces with a city, not only home. The
+troops can join any of his generals in that city." It changes every game, options on or off (the sims' baseline moved:
+see the README).
+- **Any city** (`buyAnyCity`, the functions `recruitCheck` and `recruitCities`; `a.at` on a troop buy): home is the
+  default; any province of the buyer's with a city may be named instead. `LR.check` refuses a province without a city or
+  someone else's ("New troops muster in one of your cities").
+- **Not under siege or among enemies** (default, flagged): a city under siege, or one where enemy troops stand (not at
+  peace), can't receive new troops ("Monaco is under siege: no new troops can reach it"). Home keeps its old rules (troops
+  bought at a besieged home still appear inside it, `Recruits` in "Sealed cities").
+- **Joining a general there** (the existing `to` choice, extended): the troops join a leader standing in that city, as
+  many as his legion has room for.
+- **Galleys** (default, flagged): launched into a sea next to home or to any city of the buyer's that could take troops.
+  Generals and heroes still appear at home.
+- **Simultaneous orders**: the secret buy names the city; at the reveal it is checked again, and if the city can no longer
+  take troops (a siege, enemy troops) they muster at home instead **(default, flagged)**.
+- **The shop**: a "Muster in" row of city buttons (🏠 home first, 🏛️ the others; 44 px, wrapping on a phone), then "New
+  troops join" lists the leaders in that city. The checklist (`buyChecklist` with the city) agrees with `LR.check`.
+- **Bots** (`botRecruitAt`), from public information: home when it is threatened; the cautious (the Builder, the Wall)
+  their most threatened city; the bold (the Conqueror, the Vulture, the Serpent, the Horselord) the city with a general
+  nearest an enemy; the rest the city where a general stands with the most troops; else home. New troops join that city's
+  general when his legion has room.
+
 ## The Olympics (Dec 7, 2026; a setup option)
 
 Andy's design, built as he wrote it. Each rule names its function or constant in `engine.js` (the "Olympics" section;
@@ -561,17 +586,38 @@ chose, **(ours, flagged)**.
   off the game is exactly as before: `node tests/sim.js 300 '{}'` prints the same numbers to the last digit.
 - **Everything else waits** (ours, flagged): while the Games are on, only their own actions are allowed, open offers to
   the table included (they wait until the Games are over).
+- **No negotiations during the Games** (`olyNoDeals`, `OLY_DEALS`; Andy, Dec 7, 2026): offers to the table (`table`,
+  `untable`, `take`), envoys (`propose` peace), ransoms, deals for generals, trades, siege terms, answers to offers, and in
+  simultaneous orders the secret `offer`, `unoffer` and `reply`, are all refused while the Games are on, with a message
+  naming the kind ("🏟️ No negotiations during the Olympics: siege terms wait until the Games are over"). Diplomacy is
+  allowed in the truce rounds around them (below).
 
 ### Entering (`olyEnter`, secret)
 - Each Caesar chooses in secret which troops to send, infantry, cavalry, catapults and generals, **from anywhere on his
   map** (one line per province with troops on the entry sheet), or **skips** (`olySkip`). Nothing leaves the map until
   everyone has entered; the others see only who is done.
-- **Gone for good** (`olyGone`): when everyone has entered, the troops sent are taken off the map, and the generals sent
+- ~~**Gone for good** (`olyGone`): when everyone has entered, the troops sent are taken off the map, and the generals sent
   are gone too (not prisoners: they never come back, win or lose). Troops a sent general led stay in camp without him.
-  The sheet warns before sending, and in bold before sending a general ("Send General Agrippa for good?").
+  The sheet warns before sending, and in bold before sending a general ("Send General Agrippa for good?").~~
+  **Replaced by Andy, Dec 7:**
+- **Off the map during the Games** (`olyEnter`): when everyone has entered, the troops sent are taken off the map and the
+  generals sent are away (`L.away = 'olympics'`: not prisoners, and they still count toward the cap of 9 generals). Troops
+  a sent general led but who were not sent stay in camp without him.
+- **Generals come home with their troops** (`olyBack`, the functions `olyReturn` and `olyNearestCity`): when the Games end,
+  every general sent returns to his owner's nearest city, together with the troops that were sent with him, win or lose.
+  - **"With him"** (default, flagged): troops sent from the same province the general was sent from. He leads them again
+    (up to a legion each, generals of one province in turn); he keeps his level and his wins.
+  - **"Nearest city"** (default, flagged): the nearest province the owner holds with a city and no enemy army in it (truce
+    partners don't count), counting steps by land, a sea crossing as one (as desertion counts them); ties go to home,
+    then to the first on the map. With no such city, the general and his troops are lost (`gone = 'olympics'`).
+- **Other troops are lost** (`olyGone`): troops sent from a province no general was sent from never come back.
+- **The warnings**: the entry sheet says "Troops sent without a general won't come back; a general brings his troops
+  home", each province line says "🏠 come home with General ..." or "⚠️ won't come back", and the confirmation names what
+  is lost for good. The chronicle says who came home and where ("🏠 Home from the Games: General Agrippa with 2 infantry
+  rides to Roma") and what was lost.
 - A Caesar can't be sent; heroes can (they are generals).
 - **Tries** (`olyTries`) **(default, flagged)**: each troop type sent enters its event; 1 unit gives 1 try, 2 give 2, 3 or
-  more give 3; the best try counts. More than 3 only adds to what is lost.
+  more give 3; the best try counts. More than 3 only adds to what is sent.
 - If nobody sends anyone, the Games are called off and the round goes on.
 
 ### The events (`olympics.js`; each about 30 seconds)
@@ -601,8 +647,13 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
 ### Bots (`olyBot`, `olyBotScore`)
 - **Entering**, from public information only: each personality has an appetite for the Games and a skill per event
   (`OLY_EAGER`, `OLY_SKILL`: the Conqueror throws, the Horselord races, the Wall shoots catapults, the Just shoots arrows)
-  **(ours, flagged)**. A bot sends 1 to 3 of a troop type from provinces with no enemy army next door, keeping 4 units
-  at home and 2 elsewhere and every leader's legion; with 5 or more generals it sometimes sends an idle level-1 general.
+  **(ours, flagged)**. ~~A bot sends 1 to 3 of a troop type from provinces with no enemy army next door, keeping 4 units
+  at home and 2 elsewhere and every leader's legion; with 5 or more generals it sometimes sends an idle level-1 general.~~
+  **Replaced by Andy, Dec 7 (generals bring their troops home):** a bot readily (about 1.5 times its appetite) sends a
+  general who stands in one of its own cities, with up to 3 of each troop there: he is the nearest city, so they all come
+  back to the same place; with 4 or more generals it sometimes sends a second one from the same camp. Troops that would
+  be lost (from elsewhere, 1 to 3 of a type, keeping 4 units at home and 2 elsewhere and every leader's legion) it sends
+  only for an event its general's group doesn't fill, and less readily.
 - **Scoring**: a bot sends `{ auto: true }`; its tries are drawn from the game's seeded dice when the scores are revealed,
   shaped by its skill, so no bot ever sees anyone's score before its own is in (and none of its choices read the dice).
 
@@ -615,15 +666,24 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
   don't hold it up).
 
 ### Medals and prizes (`olyMedals`, `olyPrize`, `olyPoints`, `olyBundles`, `olyPick`)
-- **How many medals** (`olyMedalCount`) **(ours, flagged)**: one fewer than the athletes in the event, at most 3. So
-  someone always goes home with nothing and sending troops is a real gamble; one athlete alone wins no medal.
-- **Ties** (`olyTies`) **(ours, flagged)**: equal scores go by turn order this round (the Caesar nearer the first player,
-  or the 🦅 token, ranks higher). No shared medals.
+- ~~**How many medals** (`olyMedalCount`) **(ours, flagged)**: one fewer than the athletes in the event, at most 3. So
+  someone always goes home with nothing and sending troops is a real gamble; one athlete alone wins no medal.~~
+  **Replaced by Andy, Dec 7:** **How many medals** (`olyMedalCount`, `LR.olyMedalCount`): 1 athlete wins gold; 2 win gold
+  and silver; more than 2 win gold, silver and bronze. The medal prizes are as before.
+- ~~**Ties** (`olyTies`) **(ours, flagged)**: equal scores go by turn order this round (the Caesar nearer the first player,
+  or the 🦅 token, ranks higher). No shared medals.~~ **Replaced by Andy, Dec 7:** **Ties share the medal** (`olyTies`):
+  tied athletes all get the same medal, its prize, and its overall points. The next place after a tie follows standard
+  competition ranking: two golds, then bronze, no silver **(default, flagged)**. Tied athletes are listed in turn order.
+  Each result row keeps its `place`, its medal `m` and `shared`; `O.medals[ev]` is a list of `{ pid, m, shared }`.
 - **Event medals** (`OLY_GOLD`, `OLY_UNITS`) **(default, flagged, Andy's examples)**: gold 30 talents and 2 more of that
   troop type, silver 15 and 1, bronze 10 talents. Talents are times inflation (ours, flagged). **Archery** (ours, flagged):
   gold wins a new general (2 cavalry if he already has 9), silver 1 cavalry.
-- **The medal table** (`olyPoints`): gold 3, silver 2, bronze 1; ties go to more golds, then silvers, then turn order
-  (ours, flagged). The top 3 with points win.
+- **The medal table** (`olyPoints`): gold 3, silver 2, bronze 1. ~~ties go to more golds, then silvers, then turn order
+  (ours, flagged). The top 3 with points win.~~ **Replaced by Andy, Dec 7** (`olyTableTies`): Caesars with equal points
+  share the place, and **tied Caesars pick in turn order (default, flagged)**. Everyone placed 3rd or better picks, so a
+  tie at the cut lets 4 or more pick, from one more bundle than pickers **(default, flagged)**. Golds no longer break a
+  tie on points **(default, flagged)**. The table shows each medal with its event and "shared" on a shared one, and "=1st"
+  for a shared place.
 - **Bundles** (`olyBundles`) **(ours, flagged)**: one more bundle than winners, drawn from the dice out of: a 🦸 hero
   (`LR.awardHero`'s rule: a level 5 general at home, within the cap of 9), a general with 2 cavalry, 4 workers (only with
   Resources on), 100 talents (times inflation), an empty city (an unowned province with a city, drawn from the dice,
@@ -637,18 +697,65 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
   medal's prize, the table and the picks; ☰ Menu > "The last Olympic Games" shows them again. How to play and the 💡
   line explain each step.
 
+### Around the Games (Andy, Dec 7, 2026, later)
+Each rule names its function in `engine.js` (the "Olympics" section; all in `LR.OLY_RULES`); `tests/rules-olympics.js`
+checks each.
+- **The practice try stays**, and **archery's prizes stay** (gold a general, silver 1 cavalry): Andy, Dec 7. No retune of
+  the Wall.
+- **Countdown** (`olyCountdown`, `OLY_AHEAD`, the function `olyRoundStart`): at the start of each of the 3 rounds before
+  the Games **(default, flagged: from 3 rounds before)**, "🏟️ The Olympics in 3 rounds", then 2, then 1: in the chronicle,
+  as a toast on every screen, and in the 💡 line (`olyAhead`, with the prizes; higher in the last round).
+- **Prizes announced ahead** (`olyPrizesAhead`, the functions `olyDraw` and `olyAhead`; `st.olyPlan`): when the countdown
+  starts, the prize bundles are drawn from the game's seeded dice and shown, the first 4 (one more than the top 3), with
+  the medal prizes. The Games offer the first ones of this same draw (one more than the winners; with a tie at the cut,
+  the next ones of the same draw), so what was announced is what is offered, and the game stays deterministic.
+- **Olympic truce** (`olyTruce`, the function `olyTruceStart`; a ceasefire entry `{ oly: true }` between every pair of
+  Caesars): from the round before the Games to the round after. Andy: "the round before, the Games, and the round after".
+  The Games open at the start of their round, so we read "the round after" as the next round: the truce runs from round
+  R-1 to the end of R+1 (12 to 14 for the Games of round 13) **(default, flagged)**. It is the existing ceasefire
+  (`ceasefire`, `atPeace`, `ceaseHit`): no attacks, no siege begun, no march or sail into another Caesar's land or armies
+  (refused: "🕊️ Olympic truce: no attacks on ... until the end of round 14"). **Defaults, flagged**: unowned land can still
+  be taken; diplomacy goes on in the truce rounds (it is blocked only during the Games: `olyNoDeals`); armies already
+  sharing a province stay, as at the start of any ceasefire, and part when it ends (`ceaseOut`); a ceasefire already
+  running longer is kept. It ends with one chronicle line ("🕊️ The Olympic truce of year 4 is over").
+- **The truce lifts every siege** (`olyLift`; Andy, Dec 7, later, replacing "when the Games open"): at the truce's start,
+  every siege ends, in both modes. The besiegers march out to their own or unowned land next door with no enemy in it,
+  with no parting shot, or stay camped under the truce if there's nowhere to go, like siege terms (`marchOut`)
+  **(default, flagged)**. Damaged walls stay damaged (broken layers stay broken). The siege's counts go with it (its
+  siege turns, `since`, for short rations and the dig-in, and the rations roll `rr`): a later siege starts again from
+  turn 1. A banner says "🕊️ Olympic truce: the sieges are lifted", with where the besiegers went; the chronicle too. No
+  siege can begin during the truce (it is a ceasefire).
+- **Results** (`olyResults`): when the Games end, a results banner on every screen, a results sheet (one device and every
+  tab online: it opens on each screen when the Games end) and a chronicle summary: medals per event (shared ones marked),
+  the overall top 3, the prizes taken, and who came home where (and what was lost). It is kept in `st.olyLast.summary`, and
+  ☰ Menu > "The last Olympic Games" shows "Home again" too.
+
 ### Balance (the 300-game sims, Dec 7)
-See the README's Olympics section. In short: bots send about 2 Caesars' worth of entries a Games, about 6 units, and
+See the README's Olympics section (the table "After Andy's changes of Dec 7 (later)" has the new numbers; the paragraph
+below is from before them). In short: bots send about 2 Caesars' worth of entries a Games, about 6 units, and
 win back about what they sent on average (talents, units and bundles), so it is a gamble, not a sure win; the win
 rates by personality move by a few points at most and stay between 8% and 40%.
 
+### Answered by Andy, Dec 7, 2026 (Olympics)
+- Medals by the number of athletes (1: gold; 2: gold and silver; more: all three); ties share the medal; the practice try
+  stays; archery's prizes stay; no negotiations of any kind during the Games; the truce lifts the sieges; generals come
+  home with their troops, other troops sent are lost; no retune of the Wall.
+
 ### Open questions for Andy (Olympics)
-- Medals: one fewer than athletes (so a lone athlete wins nothing). OK, or always 3?
-- Ties by turn order, or shared medals?
-- "A practice-free first try": built as one free practice before the real tries (skippable). Or no practice at all?
-- Archery's prize: a general for gold, a cavalry for silver (2 generals for gold felt too much). OK?
+- The truce: we run it from round R-1 to R+1 (the round after the Games' own round). Or only R-1 and R?
+- Ties: standard competition ranking (two golds, then bronze). OK? On the overall table, equal points share a place and
+  everyone placed 3rd or better picks (4 can pick); golds no longer break a tie. OK?
+- "With a general": troops sent from the general's province. "Nearest city": by steps, a city with no enemy army, ties to
+  home. OK?
+- A siege that stands when the truce begins: the besiegers march out (or camp). Short rations don't roll in a truce (no
+  siege is left). OK?
 - Medal talents times inflation, and the bundles (above). OK?
-- Should the Games block offers to the table while they are on (they do now)?
+- Generals now come home, so bots send a general from a city with up to 3 of each troop almost every Games (nothing to
+  lose): about 85% of units sent come back and the medal talents a Games went from about 55 to about 355. Keep, or should
+  sending carry some cost?
+- Buying at any city moved the every-option-off win rates (300 games): the Conqueror 41% (above the 40% line), the
+  Builder 14% (was 28), the Wall 12%. With the Olympics on the Wall is at 8%, the floor (no retune, as asked). Retune the
+  bots' city choice, or leave it?
 
 ## Resources (Dec 5, 2026)
 
