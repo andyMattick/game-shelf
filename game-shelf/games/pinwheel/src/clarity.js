@@ -71,6 +71,15 @@
     }
 
     // --- decline and chaos (fix 6): closed attractions, stale buzz, theft, worn-out equipment
+    // staff shifts, breaks, stress and quitting (Dec 7 2026): loud, with Show me
+    { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'), desk0 = s.objects.find(o => o.type === 'desk');
+      if (away && desk0 && !Sim.dutyStaff(s, 'clerk').length) add({ id: 'clerk-break', pri: 87, icon: '\u2615', title: away.name + ' is on a break (' + Math.max(0, Math.ceil(away.brk.left)) + ' s): the desk is yours', why: 'Staff take meal, rest and restroom breaks. While the clerk is away nobody checks parties in, so tap the desk and do it yourself, or hire a second clerk.', act: { k: 'staff' }, label: 'Staff', focus: focusOf(desk0) });
+      for (const v of (s.vacant || []).slice(0, 1)) { const bc = bestCandidate(s, v.type); add({ id: 'vacant-' + v.type, pri: 85, icon: '\u{1F6AA}', title: v.name + ' quit: hire a new ' + Sim.STAFF_DEFS[v.type].name, why: 'An empty post puts more on everyone else, and their stress climbs. Hire a replacement (pick the shift in the Staff tab), or close the post if you do not need it.', act: bc && canPay(bc.c.wage) ? { k: 'hire', type: v.type, idx: bc.idx } : { k: 'staff' }, label: bc && canPay(bc.c.wage) ? 'Hire ' + bc.c.name.split(' ')[0] : 'Staff' }); }
+      const sq = s.staff.filter(q => q.warned).sort((a, b) => b.stress - a.stress)[0];
+      if (sq) add({ id: 'stress-' + sq.id, pri: 84, icon: '\u{1F635}', title: sq.name + ' is stressed (' + Math.round(sq.stress) + ') and may quit', why: 'Long hours, a busy post, angry guests and covering for missing co-workers wear staff down. A raise (+$5 a day) helps at once; so do a break, a day off, a Staff Room and fewer holes.', act: { k: 'raise', id: sq.id }, label: 'Raise +$5', focus: { x: sq.x, y: sq.y } });
+      const holes = Sim.staffHoles(s).filter(h => h.half !== 'am' || s.dayTime < 54);
+      if (holes.length && !(s.vacant || []).length) add({ id: 'holes', pri: 63, icon: '\u{1F552}', title: holes[0].text + (holes.length > 1 ? ' (and ' + (holes.length - 1) + ' more hole' + (holes.length > 2 ? 's' : '') + ')' : ''), why: 'Each worker has a shift (morning or evening) and 2 days off a week, so one person cannot cover the whole week. Hire someone for the other shift; holes put stress on everyone else.', act: { k: 'staff' }, label: 'Staff' });
+      if (s.staff.length >= 3 && !Sim.count(s, 'staffroom') && s.staff.some(q => (q.stress || 0) >= 45)) add({ id: 'staffroom', pri: 44, icon: '\u{1F6CB}', title: 'Build a Staff Room (' + money(Sim.costOf(s, 'staffroom')) + '): breaks there calm staff twice as fast', why: 'Stress builds a little slower for everyone with a Staff Room, and fewer people quit.', act: { k: 'tool', type: 'staffroom' }, label: 'Pick it up' }); }
     for (const o of s.objects) if (o.closed) add({ id: 'restore-' + o.id, pri: 93, icon: '\u{1F6A7}', title: nameOf(s, o) + ' was left too long and is CLOSED: restore it (' + money(Sim.restoreCost(o)) + ')', why: 'Broken, wrecked or filthy for two days, it shut down. A repair will not do now: it needs restoring. Guests notice closed things.', act: cash >= Sim.restoreCost(o) ? { k: 'restore', id: o.id } : null, label: 'Restore ' + money(Sim.restoreCost(o)), focus: focusOf(o) });
     if ((s.buzz || 0) < 50 && s.day >= 2) { const id = Sim.promoStatus(s, 'theme').ok ? 'theme' : Sim.promoStatus(s, 'promo').ok ? 'promo' : null, P = id && Sim.PROMOS[id];
       add({ id: 'buzz', pri: s.buzz < 30 ? 86 : 66, icon: '\u{1F4E3}', title: 'Buzz is fading (' + Math.round(s.buzz) + '): fewer guests come to a stale place' + (P ? '. Run a ' + P.name + ' (' + money(P.cost) + ')' : ''), why: 'Buzz drops every day nothing new happens. New attractions, events, bookings, theme nights and promotions bring it back. At ' + Math.round(s.buzz) + ' buzz, arrivals are at ' + Math.round(Sim.buzzMult(s) * 100) + '%.', act: P && cash >= P.cost ? { k: 'promo', id } : null, label: P ? 'Run it ' + money(P.cost) : '' }); }
@@ -278,7 +287,8 @@
       case 'prize': { const r = Sim.buyPrize(s, act.id, Sim.PRIZE_LOT); if (r.ok) noteRestock(s); return res(r, 'Prize shelf restocked.'); }
       case 'repair': return res(Sim.repairManual(s, act.id), 'Repaired for $75.');
       case 'menu': Sim.setMenu(s, act.id, true); noteRestock(s); return { ok: true, msg: 'Added to the menu.' };
-      case 'hire': return res(Sim.hire(s, act.type, act.idx), 'Hired!');
+      case 'hire': return res(Sim.hire(s, act.type, act.idx, act.shift), 'Hired!');
+      case 'raise': return res(Sim.raiseStaff(s, act.id), 'Raise given: stress is down.');
       case 'plot': return res(Sim.buyPlot(s), 'Land expanded!');
       case 'auto': Sim.setAuto(s, act.key, { on: true }); return { ok: true, msg: 'Auto-restock is on.' };
       case 'price': Sim.setPrice(s, act.id, act.to); return { ok: true, msg: 'Price raised.' };

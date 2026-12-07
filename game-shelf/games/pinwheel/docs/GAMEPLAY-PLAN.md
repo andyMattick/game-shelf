@@ -100,7 +100,14 @@ we could have a party room, we could have an arcade room."
   at an edge mask (a small change); the placement "would block another attraction" check works as is.
 - **Job size:** L (about a week): sim and pathing M, drawing walls (2D and 3D) M, the room-type rules and UI M.
 
-## 4. Staff shifts and the weekly rota (plan only)
+## 4. Staff shifts and the weekly rota (first step BUILT, Dec 7 2026)
+
+**Built (Dec 7 2026, see README "Staff shifts, breaks, stress and quitting"):** two shifts a day (Morning, Evening, or a
+Double), 2 days off a week, pay by the shift, breaks that empty a post, stress, a warning, quitting, holes and empty posts,
+a Staff Room, Coach Spare and trouble toasts. The data is ready for the calendar: `st.rota` is a 14-bit week mask
+(bit dayOfWeek x 2 + half), `st.daysOff`, `st.shift`; `Sim.setShift` and `Sim.setDaysOff` set it. **Still to do:** the
+7 x 2 (or 7 x 4) calendar screen, requests and sick calls, event staffing, and the Scheduler hire.
+
 
 Andy: "Having a security guard work every day every night doesn't seem right (and would probably make him quit). When you
 hire someone, you add his shift to the calendar and see holes (or hire a scheduler)."

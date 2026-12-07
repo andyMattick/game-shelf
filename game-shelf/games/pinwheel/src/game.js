@@ -812,29 +812,47 @@
     });
   }
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  let hireShift = 'am'; // the hire screen asks which shift (Dec 7 2026)
   function traitTxt(t) { return t ? Sim.TRAITS[t] : 'No quirks'; }
   function refreshStaffTab(force) {
     if (!sim || tab !== 'staff') return;
     Sim.refreshCandidates(sim);
-    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10)).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50);
+    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10) + ':' + Math.round((s.stress || 0) / 5) + ':' + (s.off || '') + ':' + s.shift + ':' + (s.brk ? Math.ceil(s.brk.left) : '')).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50) + '|' + hireShift + '|' + (sim.vacant || []).length + '|' + (sim.dayTime < 54 ? 0 : 1);
     if (!force && sig === tabSig) return; tabSig = sig;
     const body = $('tabbody'); let html = '';
+    // shifts (Dec 7 2026): who is on now, and the holes ("No desk clerk this evening")
+    const holes = Sim.staffHoles(sim), onNow = sim.staff.filter(q => !q.off);
+    html += `<div class="goal" id="staff-now" style="margin:4px 0 8px"><h4 style="margin:0 0 4px">\u{1F552} On now (${onNow.length} of ${sim.staff.length})</h4>` +
+      (onNow.length ? `<div style="font-size:12px">${onNow.map(q => `${q.name.split(' ')[0]} <span class="muted">${STAFF_DEFS[q.type].name}</span>`).join(' · ')}</div>` : '<div class="muted" style="font-size:12px">Nobody is on the floor right now.</div>') +
+      sim.staff.filter(q => q.off === 'break').map(q => `<div style="font-size:12px;color:#ffd23f">\u2615 ${q.name} on break, back in ${Math.max(0, Math.ceil(q.brk.left))} s</div>`).join('') +
+      holes.map(h => `<div class="req" style="color:#ff8fa3;font-size:12px"><span>\u26A0 ${h.text}</span><button class="mini" data-hirehole="${h.type}:${h.half === 'pm' ? 'pm' : 'am'}" title="Hire someone for that shift">Hire</button></div>`).join('') +
+      (sim.vacant || []).map(v => `<div style="font-size:12px" class="muted">${v.name} quit on day ${v.day}. <button class="mini" data-closepost="${v.type}" title="Stop counting this post as a hole">Close the post</button></div>`).join('') + '</div>';
+    html += `<div class="row" style="font-size:12px;margin:0 0 6px" id="hire-shift"><span>New hires work:</span>${Object.entries(Sim.SHIFTS).map(([k, v]) => `<button data-hshift="${k}" class="${hireShift === k ? 'on' : ''}" title="${v.hours}${k === 'all' ? ' (long hours: stress builds fast)' : ''}" style="padding:2px 6px;font-size:11px;${hireShift === k ? 'outline:2px solid var(--accent)' : ''}">${v.name}</button>`).join('')}</div><p class="muted" style="margin:-2px 0 6px;font-size:11px">${Sim.SHIFTS[hireShift].hours}, 2 days off a week.</p>`;
     for (const [type, d] of Object.entries(STAFF_DEFS)) {
       const n = sim.staff.filter(s => s.type === type).length, lk = sim.stars < d.unlock;
       html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>`;
       if (lk) { html += `<p class="muted">Locked (${d.unlock}★)</p>`; continue; }
       (sim.cands[type] || []).forEach((c, i) => {
-        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${money(c.wage)}/day</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}</span></button>`;
+        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${Sim.OFFICE[type] ? money(c.wage) + '/day' : money(Math.round(c.wage * Sim.STAFF_LIFE.perShift)) + '/shift'}</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}</span></button>`;
       });
     }
     html += '<h4 class="muted" style="margin:10px 0 2px">Your staff</h4>';
     if (!sim.staff.length) html += '<p class="muted">Nobody yet.</p>';
     for (const s of sim.staff) {
-      html += `<div class="row" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid #ffffff22;border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; mood ${Math.round(s.mood)} &middot; ${money(s.wage)}/day<br>` +
-        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
+      const stt = Sim.staffStatus(sim, s), off = Sim.OFFICE[s.type], str = Math.round(s.stress || 0), DW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const shiftTxt = off ? 'Office hours' : `${Sim.SHIFTS[s.shift || 'all'].name} shift${(s.daysOff || []).length ? ', off ' + s.daysOff.map(d => DW[d]).join(' + ') : ''}`;
+      html += `<div class="row staff-card" data-staffcard="${s.id}" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid ${s.warned ? '#ff4d6d' : '#ffffff22'};border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span> <b style="color:${stt.k === 'on' ? '#7ae582' : stt.k === 'break' ? '#ffd23f' : '#adb5bd'}">${stt.text}${stt.k === 'break' ? ' ' + stt.left + ' s' : ''}</b><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; ${off ? money(s.wage) + '/day' : money(Math.round(s.wage * Sim.STAFF_LIFE.perShift)) + ' a shift' + (s.shift === 'all' ? ' (2 a day)' : '')}<br>${shiftTxt}` +
+        (off ? '' : `<br>Stress ${str} <div class="meter"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></div>${s.warned ? '<b style="color:#ff4d6d">\u26A0 ' + s.name.split(' ')[0] + ' is stressed and may quit</b>' : str >= 55 ? '<span class="muted">Working slower</span>' : ''}`) + '<br>' +
+        (off ? '' : `<button data-break="${s.id}" ${s.off ? 'disabled' : ''} title="Send them on a break now (their post is empty meanwhile)" style="padding:2px 6px;font-size:11px">\u2615 Break</button> <button data-shift="${s.id}" title="Switch shift: Morning, Evening, Double" style="padding:2px 6px;font-size:11px">Shift: ${Sim.SHIFTS[s.shift || 'all'].name}</button> `) +
+        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" title="+$5 a day: mood up, stress down" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
     }
     body.innerHTML = html;
-    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i, hireShift); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); else if (r.ok) toast('Hired for the ' + Sim.SHIFTS[hireShift].name.toLowerCase() + ' shift (' + Sim.SHIFTS[hireShift].hours + ').'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-hshift]').forEach(b => b.onclick = () => { hireShift = b.dataset.hshift; sfx('ui'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-hirehole]').forEach(b => b.onclick = () => { const [t, h] = b.dataset.hirehole.split(':'); hireShift = h; sfx('ui'); refreshStaffTab(true); const e = body.querySelector(`[data-hire="${t}:0"]`); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); });
+    body.querySelectorAll('[data-closepost]').forEach(b => b.onclick = () => { Sim.closePost(sim, b.dataset.closepost); sfx('ui'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-break]').forEach(b => b.onclick = () => { const r = Sim.sendBreak(sim, +b.dataset.break); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.shift); if (!q) return; const ks = Object.keys(Sim.SHIFTS), nx = ks[(ks.indexOf(q.shift || 'all') + 1) % ks.length]; Sim.setShift(sim, q.id, nx); sfx('ui'); toast(q.name + ' now works the ' + Sim.SHIFTS[nx].name.toLowerCase() + ' shift.'); refreshStaffTab(true); });
     body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { Sim.fire(sim, +b.dataset.fire); sfx('ui'); refreshStaffTab(true); });
@@ -1477,6 +1495,7 @@ body.bigtext #advisor{zoom:1.18}`;
     if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
     if (o.broken) Clay.broken(ctx, x, y, w, h, now);
     if (o.closed) { ctx.save(); ctx.fillStyle = 'rgba(30,20,40,.45)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke(); ctx.setLineDash([]); Clay.tablet(ctx, x + w / 2 - 34, y + h / 2 - 10, 68, 20, '#a4161a'); label('CLOSED', x + w / 2, y + h / 2 + 5, '#fff', 12); ctx.restore(); }
+    if (o.type === 'desk') { const away = curS.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(curS, o.id)) label('\u2615 CLERK ON BREAK ' + Math.max(0, Math.ceil(away.brk.left)) + 's', x + w / 2, y + h + 12, '#ffd23f', 10); }
     if (o.type === 'desk') { drawDeskRope(o); const n = Sim.deskLine(curS, o.id).length; if (n) Clay.badge(ctx, x + w - 4, y - 4, 10, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 12); if (!Sim.deskClerk(curS, o.id) && curS.humanDesk && n) label('TAP TO CHECK IN', x + w / 2, y - 6, '#ffd23f', 10); }
     if (o.pins) label(o.pins + ' pins missing', x + w / 2, y + 22, '#ff9aa8', 9);
     if (o.resv) { ctx.save(); ctx.fillStyle = 'rgba(255,210,63,0.22)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); ctx.setLineDash([]); ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; const tw = Math.min(w, 58); ctx.fillRect(x + w / 2 - tw / 2, y + 2, tw, 13); ctx.fillStyle = '#2b1a00'; ctx.fillText('RESERVED', x + w / 2, y + 12); ctx.restore(); }
@@ -1540,6 +1559,12 @@ body.bigtext #advisor{zoom:1.18}`;
     const x = st.x * T, y = st.y * T;
     Clay.staff(ctx, x, y, st.type, { now, id: st.id, working: st.state === 'work', skin: skin(st.id) }); // clay handyman / janitor / bear mascot / guard / runner / shoe cleaner
     if (sel && sel.kind === 'staff' && sel.id === st.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2, 14, 0, 7); ctx.stroke(); }
+    staffBubble(st, x, y - 26, 1);
+  }
+  // shifts (Dec 7 2026): "☕ on break 8" over a worker on a break; "⚠" over one who may quit
+  function staffBubble(st, x, y, k) {
+    if (st.off === 'break' && st.brk) Clay.bubble(ctx, '\u2615 on break ' + Math.max(0, Math.ceil(st.brk.left)), x, y);
+    else if (st.warned && !st.off) label('\u26A0 stressed', x, y + 6 * (k || 1), '#ff8fa3', 11);
   }
 
   // wall leaderboard: top 10 rounds of the week (above the plot, or tucked into the top corner when the plot reaches the wall)
@@ -1585,7 +1610,7 @@ body.bigtext #advisor{zoom:1.18}`;
     { // perf: no per-person closures, and people outside the camera are not drawn (300 guests at 4x on a 60-object venue)
       const cx0 = vc.x - 64, cy0 = vc.y - 64, cx1 = vc.x + canvas.width / vc.z + 64, cy1 = vc.y + canvas.height / vc.z + 64, vis = [];
       for (const g of s.guests) { const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); }
-      for (const st of s.staff) vis.push(st);
+      for (const st of s.staff) if (Sim.staffShown(st)) vis.push(st);
       vis.sort((a, b) => a.y - b.y);
       for (const p of vis) { if (p.type !== undefined) drawStaff(p, now); else drawGuest(p, now); }
     }
@@ -1762,7 +1787,7 @@ body.bigtext #advisor{zoom:1.18}`;
     ctx.restore();
   }
   // trouble you can see: a toast with "Show me", a sound and a little scene on the spot (fix 10)
-  const TROUBLE_ICON = { crew: '\u{1F9E2}', marge: '\u{1F45C}', theft: '\u{1F575}', break: '\u{1F527}', closed: '\u{1F6A7}', walkout: '\u{1F6AA}', spill: '\u{1F9C0}', fight: '\u{1F968}', vandal: '\u{1F58C}' };
+  const TROUBLE_ICON = { crew: '\u{1F9E2}', marge: '\u{1F45C}', theft: '\u{1F575}', break: '\u{1F527}', closed: '\u{1F6A7}', walkout: '\u{1F6AA}', spill: '\u{1F9C0}', fight: '\u{1F968}', vandal: '\u{1F58C}', onbreak: '\u2615', quit: '\u{1F6AA}', stress: '\u{1F635}', hole: '\u{1F552}' };
   function troubleMoment(ev) {
     sfx(ev.kind === 'theft' ? 'chaos' : ev.kind === 'break' ? 'break' : 'bad', { x: ev.x, y: ev.y });
     if (!settings.reduceMotion) skits.push({ kind: ev.kind, who: ev.who || '', x: ev.x, y: ev.y, t: 0, dur: ev.kind === 'theft' ? 3.4 : 2.2, tx: Sim.ENTRANCE.x + 0.5, ty: Sim.H - 1 });
@@ -1935,9 +1960,11 @@ body.bigtext #advisor{zoom:1.18}`;
     for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g), q = at(p.x, p.y, 1.05);
       if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
+    for (const st of s.staff) if (Sim.staffShown(st)) { const q = at(st.x * T, st.y * T, 1.6); staffBubble(st, q.x, q.y - 8, k); }
     for (const st of s.staff) if (sel && sel.kind === 'staff' && sel.id === st.id) { const q = at(st.x * T, st.y * T, 1.1); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 14 * k + 4, 0, 7); ctx.stroke(); }
     if (s.pigeon) { const q = at(s.pigeon.x * T, s.pigeon.y * T, 0.6); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.pigeon(ctx, 0, 0, now); ctx.restore(); }
     for (const kk of skits) { kk.t += dt; const p = skitPos(kk.kind === 'theft' ? kk : { x: kk.x, y: kk.y, tx: kk.x, ty: kk.y, t: kk.t, dur: kk.dur }), q = at(p.x * T, p.y * T, 0.4); drawSkit(ctx, kk, q.x, q.y, k, now); } skits = skits.filter(kk => kk.t < kk.dur);
+    for (const o of s.objects) if (o.type === 'desk') { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(s, o.id)) { const q = at((o.x + o.w / 2) * T, (o.y + o.h) * T + 14, 1); label('\u2615 CLERK ON BREAK ' + Math.max(0, Math.ceil(away.brk.left)) + 's', q.x, q.y, '#ffd23f', 12); } }
     for (const o of s.objects) { if (o.type === 'desk') { const n = Sim.deskLine(s, o.id).length; if (n) { const q = at((o.x + o.w) * T - 4, o.y * T - 4, 1); Clay.badge(ctx, q.x, q.y, 11, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 13); if (!Sim.deskClerk(s, o.id) && s.humanDesk) { const q2 = at((o.x + o.w / 2) * T, o.y * T, 1.2); label('TAP TO CHECK IN', q2.x, q2.y, '#ffd23f', 12); } } }
       if (o.closed) { const q = at((o.x + o.w / 2) * T, (o.y + o.h / 2) * T, 0.8); Clay.tablet(ctx, q.x - 36, q.y - 11, 72, 22, '#a4161a'); label('CLOSED', q.x, q.y + 5, '#fff', 13); } }
     { const nx = Sim.PLOTS[s.plot + 1]; if (nx) { const afford = s.cash >= nx.cost, txt = (afford ? '\u{1F3D7} EXPAND: ' : '\u{1F512} MORE FLOOR: ') + money(nx.cost);
