@@ -12,15 +12,18 @@
   "ask",
   "auto",
   "ball",
+  "break",
   "hire",
   "place",
   "plot",
   "policy",
   "price",
   "promo",
+  "raise",
   "renew",
   "repair",
   "run",
+  "shift",
   "shoe",
   "sign",
   "tourney",
@@ -48,26 +51,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 554,
+   "steps": 756,
    "over": true,
-   "finalHash": "8cbb6a6b",
-   "kb": 119
+   "finalHash": "d0d56c0a",
+   "kb": 120
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 649,
+   "steps": 324,
    "over": true,
-   "finalHash": "e099cbeb",
-   "kb": 112
+   "finalHash": "9715534f",
+   "kb": 106
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 516,
+   "steps": 841,
    "over": true,
-   "finalHash": "decafd7e",
-   "kb": 112
+   "finalHash": "1efbba90",
+   "kb": 145
   }
  ]
 }

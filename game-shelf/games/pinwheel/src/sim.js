@@ -41,6 +41,25 @@
   const COUPON = { pct: 25, crowd: 1.6, ahead: 2, rivalCut: 0.7 };
   // Cosmic bowling: the last part of every day the lights go down (FLAG: COSMIC.from of the day, +$1 a game night-crowd bonus).
   const COSMIC = { from: 0.86, spawn: 1.35, bonus: 1 };
+  // Staff shifts, breaks, stress and quitting (Andy, Dec 7 2026; the first step of GAMEPLAY-PLAN item 4). FLAG: all tunable.
+  // The day runs 10 AM to 10 PM (120 s). A shift is about half of it: Morning 10 AM-4:30 PM, Evening 3:30-10 PM (an hour
+  // of overlap), or a Double (all day: long hours, stress builds fast). Everyone gets 2 days off a week. A worker's week is
+  // a 14-bit mask, st.rota: bit (dayOfWeek * 2 + half), half 0 = morning, 1 = evening, so the weekly calendar (plan item 4,
+  // next step) can set any cell. Stress builds with long hours, a busy post, angry guests and holes (posts nobody covers);
+  // breaks, days off, a raise and a Staff Room bring it down. Stressed staff work slower, warn, then quit.
+  const SHIFTS = { am: { name: 'Morning', from: 0, to: 0.55, hours: '10 AM - 4:30 PM' }, pm: { name: 'Evening', from: 0.45, to: 1, hours: '3:30 - 10 PM' }, all: { name: 'Double', from: 0, to: 1, hours: '10 AM - 10 PM' } };
+  const STAFF_LIFE = {
+    defShift: 'am', daysOff: 2, perShift: 0.55,       // pay for each half-day shift worked, as a share of the day wage (FLAG)                       // a hire with no shift chosen works mornings (FLAG)
+    breakEvery: [35, 50], breakLen: { meal: 9, rest: 6, restroom: 4 }, // seconds on duty between breaks, and how long each kind lasts
+    base: 0.22, longAfter: 70, long: 0.3,             // stress a second on duty; more past 7 hours in a day
+    busy: 0.07, cover: 0.1, hole: 0.05, angry: 0.15, walkout: 5, // a busy post, each co-worker missing, each other post nobody covers, angry guests
+    breakDrop: 0.6, roomMult: 2, roomBuild: 0.8,      // a break takes stress off (x2 in a Staff Room; a Staff Room also slows the build-up)
+    night: 6, dayOff: 20, raise: 30,                  // a night's sleep, a day off, a raise
+    tire: 2.5,                                        // wear that builds with every day worked and that rest cannot take away (only raises, less each time); a Staff Room slows it
+                                                      // so even a well-run crew loses someone now and then (Andy: "let stress levels build so they quit periodically")
+    rough: [0.07, 14],                                // life happens: some mornings a worker turns up having had a rough night
+    warn: 65, quit: 85, calm: 50, slowFrom: 55,       // warning, quitting (end of the day, or at 100 any time once warned), calm again, slower from
+  };
   const PROMOS = {
     theme:  { name: 'Theme Night', cost: 250, buzz: 18, cool: 2, blurb: 'Glow bowling, 80s night, cosmic pins: buzz +18 and every attraction feels new again.' },
     promo:  { name: 'Flyer Promotion', cost: 120, buzz: 10, cool: 1, blurb: 'Coupons around town: buzz +10.' },
@@ -84,7 +103,8 @@
     restroom:   { name: 'Restroom',        cat: 'amenities',   w: 2, h: 2, cost: 350,  price: 0,  cap: 2, dur: 4,  fun: 0,  wear: 1, kind: 'restroom', unlock: 0, blurb: 'Because guests gotta go.' },
     proshop:    { name: 'Pro Shop',        cat: 'amenities',   w: 3, h: 1, cost: 1100, price: 15, cap: 2, dur: 5,  fun: 4,  wear: 0, kind: 'shop', perk: 'proshop', unlock: 1, color: '#1d3557', glyph: 'PRO', blurb: 'Sells balls, shoes, gloves and bags to bowlers on their way out. Stock it in Data > Balls, set the price on it, and keep a Desk Clerk or a Server on staff to mind it. A stocked, fairly priced Pro Shop wins customers back from Marge.' },
     giftshop:   { name: 'Gift Shop',       cat: 'amenities',   w: 3, h: 1, cost: 1200, price: 12, cap: 3, dur: 5,  fun: 5,  wear: 0, kind: 'shop', unlock: 2, blurb: 'Happy guests buy a souvenir on the way out.' },
-    shoes:      { name: 'Shoe Racks',     cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'shoes', unlock: 0, color: '#c1121f', glyph: 'SHOES', blurb: 'Extra shelves for rental shoes: 16 more pairs. Put them by the Front Desk, where shoes are handed out at check-in (the desk itself holds 16). Buy sizes in Data (D).' },
+    staffroom:  { name: 'Staff Room',      cat: 'amenities',   w: 2, h: 2, cost: 650,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'staffroom', unlock: 0, color: '#6a994e', glyph: 'STAFF', blurb: 'A sofa, a kettle and a door that shuts. Staff on break rest here twice as fast, and stress builds a little slower for everyone.' },
+    shoes:      { name: 'Shoe Racks',    cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'shoes', unlock: 0, color: '#c1121f', glyph: 'SHOES', blurb: 'Extra shelves for rental shoes: 16 more pairs. Put them by the Front Desk, where shoes are handed out at check-in (the desk itself holds 16). Buy sizes in Data (D).' },
     sanitizer:  { name: 'Shoe Sanitizer',  cat: 'amenities',   w: 1, h: 1, cost: 450,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'sanitizer', unlock: 1, color: '#00b4d8', glyph: 'CLEAN', blurb: 'Machine that cleans returned rental shoes (about 1 pair every 8 s). Dirty shoes cannot be rented.' },
     ballreturn: { name: 'Ball Return',     cat: 'amenities',   w: 1, h: 1, cost: 120,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'ballreturn', unlock: 0, color: '#495057', glyph: 'RET', blurb: 'Sends balls back. Covers 2 lanes. Without one, games run slow and guests grumble.' },
     ballrack:   { name: 'Ball Rack',       cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'rack', unlock: 0, color: '#6d597a', glyph: 'BALLS', blurb: 'Holds 12 balls. Buy different weights in the Data screen (D).' },
@@ -326,8 +346,8 @@
   const SCENARIOS = {
     pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn two stars before the bank loses patience.', cash: 6000, stars: 0, plot: 0, dayLimit: 40, medals: [22, 30, 40],
       reqs: [{ id: 'stars', label: 'Earn stars', target: 2 }], build: [] },
-    rustbelt: { name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 2500, stars: 0, plot: 0, rating: 38, dayLimit: 38, medals: [22, 30, 38], mods: { spawn: 0.85 },
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 56 }, { id: 'cash', label: 'Cash on hand', target: 2000 }],
+    rustbelt: { holdRating: 54, name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 2500, stars: 0, plot: 0, rating: 38, dayLimit: 38, medals: [22, 30, 38], mods: { spawn: 0.85 },
+      reqs: [{ id: 'rdays', label: 'Busy days in a row (20+ served) closing at rating 54+', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 1000 }],
       build: [['lane', 19, 16, 25], ['lane', 22, 16, 30], ['lane', 25, 16, 20], ['snack', 20, 26, 40], ['restroom', 27, 26, 35]] },
     resort: { name: 'Lakeview Resort', town: 'Pine Harbor', blurb: 'Rich tourists, rich prices. Everything costs 30% more.', cash: 10000, stars: 1, plot: 1, dayLimit: 48, medals: [30, 39, 48], mods: { wallet: 1.6, cost: 1.3 },
       reqs: [{ id: 'stars', label: 'Earn stars', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 9000 }],
@@ -336,22 +356,22 @@
       reqs: [{ id: 'parties', label: 'Birthday parties hosted (walk-ins and bookings)', target: 12 }, { id: 'rating', label: 'Guest rating', target: 62 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['party', 26, 18], ['snack', 20, 26], ['restroom', 27, 26], ['arcade', 15, 16]] },
     league: { name: 'Championship Town', town: 'Perfect City', blurb: 'The league is serious. Host tournaments and build out the lanes.', cash: 6000, stars: 2, plot: 1, dayLimit: 45, medals: [30, 38, 45],
-      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 5000 }],
+      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 2500 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['snack', 20, 24], ['restroom', 28, 24]] },
     booked: { name: 'Booked Solid', town: 'Eventville', blurb: 'The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.', cash: 7000, stars: 3, plot: 1, dayLimit: 40, medals: [22, 31, 40], mods: { contracts: true }, maxFailed: 2,
       reqs: [{ id: 'cdone', label: 'Contracts completed', target: 6 }, { id: 'rating', label: 'Guest rating', target: 60 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['snack', 20, 24], ['soda', 22, 24], ['restroom', 28, 24], ['party', 28, 14]] },
     sponsors: { name: 'Brought To You By', town: 'Logoville', blurb: 'Every wall has a logo and every logo has a lawyer. See how many sponsors you can juggle at once, and keep every catch, and every clause, straight. Lose more than three deals and the town goes back to billboards.', cash: 9000, stars: 3, plot: 2, dayLimit: 42, medals: [26, 34, 42], mods: { ads: true, adSlots: 5, adRate: 2 }, maxBroke: 3,
-      reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 4 }, { id: 'adearned', label: 'Sponsor money earned', target: 5000 }, { id: 'rating', label: 'Guest rating', target: 56 }],
+      reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 4 }, { id: 'adearned', label: 'Sponsor money earned', target: 5000 }, { id: 'rating', label: 'Guest rating', target: 46 }],
       build: [['lane', 14, 14], ['lane', 17, 14], ['lane', 20, 14], ['lane', 23, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['pizza', 20, 24], ['snack', 24, 24], ['restroom', 28, 24]] },
     pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 38, medals: [26, 32, 38], mods: { kids: 0.1 },
-      reqs: [{ id: 'served', label: 'Serve guests', target: 220 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 62 }, { id: 'cash', label: 'Cash on hand', target: 5000 }],
+      reqs: [{ id: 'served', label: 'Serve guests', target: 220 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 58 }, { id: 'cash', label: 'Cash on hand', target: 2000 }],
       build: [['lane', 19, 15], ['lane', 22, 15], ['arcade', 26, 15], ['arcade', 27, 15], ['snack', 19, 24], ['pizza', 23, 24], ['restroom', 27, 25]] },
     ticket: { name: 'Ticket Town', town: 'Tokenburg', blurb: 'Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.', cash: 5500, stars: 2, plot: 1, dayLimit: 38, medals: [22, 30, 38], mods: { kids: 0.15 },
       reqs: [{ id: 'prizes', label: 'Prizes handed out', target: 400 }, { id: 'attypes', label: 'Different attraction types', target: 5 }, { id: 'rating', label: 'Guest rating', target: 66 }],
       build: [['lane', 16, 13], ['arcade', 20, 14], ['arcade', 21, 14], ['arcade', 22, 14], ['pinball', 24, 14], ['airhockey', 26, 14], ['prizecounter', 20, 18], ['snack', 16, 24], ['soda', 20, 24], ['restroom', 29, 24]] },
     crew: { name: 'Staff Meeting', town: 'Payrollton', blurb: 'Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.', cash: 7000, stars: 3, plot: 1, dayLimit: 44, medals: [26, 35, 44], mods: { wage: 1.25 },
-      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 3 }, { id: 'rating', label: 'Guest rating', target: 68 }, { id: 'cash', label: 'Cash on hand', target: 8000 }],
+      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 3 }, { id: 'rating', label: 'Guest rating', target: 56 }, { id: 'cash', label: 'Cash on hand', target: 6000 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['bumper', 26, 13], ['arcade', 16, 22], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22]] },
     regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 40, medals: [24, 32, 40], mods: { spawn: 0.9 },
       reqs: [{ id: 'regs', label: 'Regulars met', target: 10 }, { id: 'loyal', label: 'Loyal regulars', target: 3 }, { id: 'rating', label: 'Guest rating', target: 70 }],
@@ -360,13 +380,13 @@
       reqs: [{ id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 700 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['lane', 25, 13], ['laser', 14, 22], ['snack', 21, 24], ['soda', 23, 24], ['restroom', 29, 24]] },
     inspector: { name: 'Inspection Day', town: 'Mildew Heights', blurb: 'Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.', cash: 7500, stars: 3, plot: 1, dayLimit: 36, medals: [24, 30, 36], ratingFloor: 45, rating: 56,
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 72 }, { id: 'restroom', label: 'Own restrooms', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 6000 }],
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 66 }, { id: 'restroom', label: 'Own restrooms', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 3500 }],
       build: [['lane', 16, 13, 45], ['lane', 19, 13, 40], ['lane', 22, 13, 55], ['arcade', 26, 14, 35], ['arcade', 27, 14, 30], ['snack', 20, 24, 40], ['restroom', 29, 24, 30]] },
     revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 48, medals: [30, 39, 48], mods: { teen: 0.12 },
       reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'records', label: 'Escape Room records', target: 2 }, { id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 450 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['arcade', 22, 12], ['arcade', 23, 12], ['pinball', 25, 12], ['snack', 14, 24], ['soda', 17, 24], ['restroom', 27, 24], ['ballreturn', 14, 20], ['ballreturn', 17, 20]] },
     recession: { name: 'Penny Pinchers', town: 'Thriftbury', blurb: 'Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.', cash: 6500, stars: 4, plot: 2, dayLimit: 55, medals: [32, 43, 55], mods: { wage: 1.4, cost: 1.3, wallet: 0.7 },
-      reqs: [{ id: 'cash', label: 'Cash on hand', target: 8000 }, { id: 'profit', label: 'Profit in a single day', target: 450 }, { id: 'rating', label: 'Guest rating', target: 70 }],
+      reqs: [{ id: 'cash', label: 'Cash on hand', target: 7000 }, { id: 'profit', label: 'Profit in a single day', target: 450 }, { id: 'rating', label: 'Guest rating', target: 66 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['snack', 14, 24], ['pizza', 18, 24], ['restroom', 24, 24], ['party', 28, 22]] },
     franchise1: { name: 'Franchise: Location One', town: 'Duplicate Springs', blurb: 'Your accountant says you should open a second location. Your accountant has never opened a second location. Grow big, grow fast.', cash: 14000, stars: 3, plot: 2, dayLimit: 50, medals: [34, 42, 50], mods: { contracts: true },
       reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'cdone', label: 'Contracts completed', target: 4 }, { id: 'cash', label: 'Cash on hand', target: 16000 }],
@@ -375,7 +395,7 @@
       reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'tourneys', label: 'Tournaments hosted', target: 4 }, { id: 'cgreat', label: 'Five-star contracts', target: 2 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['minigolf', 12, 21], ['snack', 21, 24], ['pizza', 24, 24], ['restroom', 30, 24], ['party', 33, 21], ['prizecounter', 20, 20]] },
     finale: { name: 'The MegaBowl Showdown', town: 'Megabuck Heights', blurb: 'Chet Megabuck wants your alley, your lanes and your pretzel recipe. Five stars, a packed calendar and a full trophy case. Winner keeps the town.', cash: 20000, stars: 4, plot: 3, dayLimit: 60, medals: [36, 48, 60], mods: { contracts: true, rival: 0.45, wage: 1.2 }, maxFailed: 3, ratingFloor: 40,
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'rating', label: 'Guest rating', target: 78 }, { id: 'cgreat', label: 'Five-star contracts', target: 3 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'cash', label: 'Cash on hand', target: 26000 }],
+      reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'rating', label: 'Guest rating', target: 78 }, { id: 'cgreat', label: 'Five-star contracts', target: 3 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'cash', label: 'Cash on hand', target: 24000 }],
       build: [['lane', 8, 11], ['lane', 11, 11], ['lane', 14, 11], ['lane', 17, 11], ['lane', 20, 11], ['bumper', 25, 11], ['laser', 31, 11], ['arcade', 8, 21], ['snack', 14, 24], ['pizza', 18, 24], ['soda', 22, 24], ['restroom', 26, 24], ['party', 30, 21], ['prizecounter', 12, 20], ['shoes', 22, 21]] },
     sandbox: { name: 'Sandbox', town: 'Anywhere', blurb: 'Big budget, all unlocked, no bankruptcy. Just build.', cash: 60000, stars: 5, plot: 4, noBankrupt: true, reqs: [], build: [] },
   };
@@ -665,7 +685,7 @@
   const dirtyOf = (s, b) => ((s.inv.dirty || (s.inv.dirty = {}))[b]) || 0;
   const cleanShoes = (s, b) => (s.inv.shoes[b] || 0) - dirtyOf(s, b) - gearOut(s, 'shoeOut', b);
   const shoesBlocked = (s, g) => shoesOn(s) && cleanShoes(s, g.shoeB) <= 0;
-  const cleanRate = (s) => s.staff.filter(q => q.type === 'shoecleaner').reduce((a, q) => a + speedOf(q) / 4, 0) + count(s, 'sanitizer') / 8 + count(s, 'desk') * DESK.spray; // the desk sprays returned shoes slowly; a Sanitizer or Shoe Cleaner keeps up with a crowd
+  const cleanRate = (s) => s.staff.filter(q => q.type === 'shoecleaner' && !q.off).reduce((a, q) => a + speedOf(q) / 4, 0) + count(s, 'sanitizer') / 8 + count(s, 'desk') * DESK.spray; // the desk sprays returned shoes slowly; a Sanitizer or Shoe Cleaner keeps up with a crowd
   function cleanOne(s) {
     let best = null; for (const b of SHOE_BUCKETS) if (dirtyOf(s, b.id) > 0 && (!best || dirtyOf(s, b.id) > dirtyOf(s, best))) best = b.id;
     if (!best) return false; s.inv.dirty[best]--; return true;
@@ -826,8 +846,9 @@
       while (list.length < 3) list.push(makeCandidate(s, type));
     }
   }
-  function hire(s, type, idx) {
+  function hire(s, type, idx, shift) {
     const d = STAFF_DEFS[type]; if (!d) return { ok: false };
+    if (shift !== undefined && !SHIFTS[shift]) return { ok: false, reason: 'Pick a shift: morning, evening or double.' };
     if (s.stars < d.unlock) return { ok: false, reason: 'Locked. Earn more stars.' };
     if (type === 'clerk' && !clerkUnlocked(s)) return { ok: false, reason: 'Desk Clerks are hiring from day ' + DESK.clerkDay + ' (or after ' + DESK.clerkCheckins + ' check-ins).' };
     if (s.staff.filter(q => q.type === type).length >= 4) return { ok: false, reason: 'Max 4 of each.' };
@@ -835,9 +856,164 @@
     const list = s.cands[type], c = list[idx === undefined ? 0 : idx]; if (!c) return { ok: false, reason: 'Candidate gone.' };
     list.splice(list.indexOf(c), 1); refreshCandidates(s);
     const st = { id: s.nextId++, type, name: c.name, skill: c.skill, trait: c.trait, xp: 0, mood: 70, x: ENTRANCE.x, y: ENTRANCE.y - 1, path: [], target: null, timer: 0, state: 'idle', wage: c.wage };
-    s.staff.push(st); return { ok: true, id: st.id };
+    const sh = OFFICE[type] ? 'all' : (shift || STAFF_LIFE.defShift);
+    Object.assign(st, { shift: sh, daysOff: OFFICE[type] ? [] : pickDaysOff(s, type, sh), stress: 10, warned: false, off: '', brk: null, brkDue: 0, dutyT: 0, grit: Math.round((0.8 + 0.4 * ((st.id * 0.6180339887) % 1)) * 100) / 100 });
+    st.rota = rotaMask(sh, st.daysOff); st.brkDue = STAFF_LIFE.breakEvery[0] + (st.id * 7) % (STAFF_LIFE.breakEvery[1] - STAFF_LIFE.breakEvery[0]);
+    const vi = (s.vacant || []).findIndex(v => v.type === type); if (vi >= 0) s.vacant.splice(vi, 1); // the hole is filled
+    s.staff.push(st); if (!onShiftNow(s, st)) { st.off = (st.rota >> (dowOf(s) * 2) & 3) ? 'shift' : 'dayoff'; st.state = 'off'; }
+    return { ok: true, id: st.id };
   }
-  function fire(s, id) { const i = s.staff.findIndex(q => q.id === id); if (i >= 0) s.staff.splice(i, 1); }
+  function fire(s, id) { const i = s.staff.findIndex(q => q.id === id); if (i >= 0) { dropWork(s, s.staff[i]); s.staff.splice(i, 1); } }
+
+  // ---- shifts, breaks, stress and quitting (Dec 7 2026). Wages stay per day; the rota decides when a worker is in.
+  const OFFICE = { lawyer: true, booker: true }; // office jobs (the fine print, the phone) keep office hours: no shifts or breaks, no stress (FLAG)
+  const dowOf = (s, day) => (((day === undefined ? s.day : day) - 1) % 7 + 7) % 7;
+  function rotaMask(shift, daysOff) { let m = 0; for (let d = 0; d < 7; d++) { if ((daysOff || []).includes(d)) continue; if (shift === 'am' || shift === 'all') m |= 1 << (d * 2); if (shift === 'pm' || shift === 'all') m |= 1 << (d * 2 + 1); } return m; }
+  // two days off in a row, on the days the same job is best covered by others on the same shift (so days off are staggered)
+  function pickDaysOff(s, type, shift) {
+    const mates = s.staff.filter(q => q.type === type && q.rota !== undefined); let best = 0, bv = 1e9;
+    for (let k = 0; k < 7; k++) { const d0 = (dowOf(s) + 2 + k) % 7, d1 = (d0 + 1) % 7; let v = 0;
+      for (const q of mates) for (const d of [d0, d1]) { const h = q.rota >> (d * 2) & 3; v += ((shift === 'am' ? h & 1 : shift === 'pm' ? h & 2 : h) ? -2 : 2) + (h ? -1 : 1); } // off on days the others work (the same shift most of all)
+      if (v < bv) { bv = v; best = d0; } }
+    return [best, (best + 1) % 7];
+  }
+  const halfNow = (s) => s.dayTime / DAY_LENGTH;
+  function onRota(st, dow, half) { return st.rota === undefined ? true : !!(st.rota >> (dow * 2 + half) & 1); }
+  function onShiftNow(s, st) { const t = halfNow(s), d = dowOf(s); return (onRota(st, d, 0) && t < SHIFTS.am.to) || (onRota(st, d, 1) && t >= SHIFTS.pm.from); }
+  const onDuty = (st) => !st.off;
+  const dutyStaff = (s, type) => s.staff.filter(q => !q.off && (!type || q.type === type));
+  function setShift(s, id, shift) {
+    const st = s.staff.find(q => q.id === id); if (!st || !SHIFTS[shift]) return { ok: false, reason: 'Pick morning, evening or double.' };
+    st.shift = shift; st.rota = rotaMask(shift, st.daysOff || []); return { ok: true };
+  }
+  function setDaysOff(s, id, d0) { // two days in a row from d0 (0 = Monday); the weekly calendar will set any cell later
+    const st = s.staff.find(q => q.id === id); if (!st || !(d0 >= 0 && d0 < 7)) return { ok: false };
+    st.daysOff = [d0 | 0, ((d0 | 0) + 1) % 7]; st.rota = rotaMask(st.shift || 'all', st.daysOff); return { ok: true };
+  }
+  function dropWork(s, st) { // a worker leaving the floor puts down what he was doing
+    if (st.target) { const o = s.objects.find(q => q.id === st.target); if (o && st.type === 'handyman') o.repairing = s.staff.some(q => q !== st && q.target === o.id); }
+    if (st.order) { s.orders = s.orders || []; s.orders.unshift(st.order); }
+    st.order = null; st.leg = null; st.target = null; st.litterRef = null; st.path = []; st.timer = 0; if (st.type === 'clerk') st.desk = 0;
+  }
+  function staffRoom(s) { return s.objects.find(o => o.type === 'staffroom') || null; }
+  const roleName = (type) => STAFF_DEFS[type].name;
+  function postAt(s, st) { // where a worker's post is (for "Show me")
+    if (st.type === 'clerk') { const d = s.objects.find(o => o.type === 'desk'); if (d) return { x: d.x + d.w / 2, y: d.y + d.h }; }
+    return { x: Math.round(st.x * 10) / 10, y: Math.round(st.y * 10) / 10 };
+  }
+  // send a worker on a break now (the player can, at a calm moment): the post is empty while he is away
+  function sendBreak(s, id, kind) {
+    const st = s.staff.find(q => q.id === id); if (!st) return { ok: false };
+    if (OFFICE[st.type]) return { ok: false, reason: 'Office staff take their own breaks.' };
+    if (st.off) return { ok: false, reason: st.off === 'break' ? st.name + ' is already on a break.' : st.name + ' is not on shift now.' };
+    startBreak(s, st, kind || 'rest', true); return { ok: true };
+  }
+  function startBreak(s, st, kind, given) {
+    dropWork(s, st); st.off = 'break'; st.state = 'off'; st.brk = { kind, left: STAFF_LIFE.breakLen[kind] || 8, given: !!given };
+    st.brkDue = rr(s, STAFF_LIFE.breakEvery[0], STAFF_LIFE.breakEvery[1]);
+    const room = staffRoom(s), a = room ? accessOf(room) : { x: ENTRANCE.x, y: ENTRANCE.y - 1 };
+    startPath(s, st, a.x, a.y);
+    // a break that leaves a post empty is loud (the desk line waits for you, theft goes up...)
+    if (!dutyStaff(s, st.type).length) {
+      s.brkSaid = s.brkSaid || {};
+      if (!(s.brkSaid[st.type] > s.time - 30)) { s.brkSaid[st.type] = s.time; const p = postAt(s, st);
+        trouble(s, 'onbreak', st.name + ' the ' + roleName(st.type) + ' is on a ' + (kind === 'meal' ? 'meal' : kind === 'restroom' ? 'restroom' : 'rest') + ' break (' + st.brk.left + ' s). ' + POST_EMPTY[st.type], p.x, p.y, 'staff'); }
+    }
+  }
+  const POST_EMPTY = { clerk: 'Nobody is at the desk: check parties in yourself.', security: 'Nobody is watching: theft goes up.', handyman: 'Repairs wait until they are back.', janitor: 'The mess piles up meanwhile.',
+    server: 'Table orders wait.', shoecleaner: 'Dirty shoes pile up.', mascot: 'Sir Strikealot is off the floor.', ballrunner: 'Balls come back slowly.', lawyer: 'The fine print waits.', booker: 'The phone rings out.' };
+  function quitStaff(s, st, why) {
+    const i = s.staff.indexOf(st); if (i < 0) return; const p = postAt(s, st);
+    dropWork(s, st); s.staff.splice(i, 1); s.vacant = s.vacant || []; s.vacant.push({ type: st.type, name: st.name, day: s.day });
+    s.stats.quits = (s.stats.quits || 0) + 1; adsEvent(s, 'quit');
+    trouble(s, 'quit', st.name + ' the ' + roleName(st.type) + ' quit! ' + why + ' Their post is empty until you hire someone.', p.x, p.y, 'staff');
+    emit(s, { type: 'sfx', name: 'chaos' });
+  }
+  function closePost(s, type) { const n = (s.vacant || []).length; s.vacant = (s.vacant || []).filter(v => v.type !== type); return { ok: s.vacant.length < n }; }
+  // the posts the place is set up for: every job with someone hired, or a hole left by a quit
+  function posts(s) { const p = new Set(s.staff.map(q => q.type)); for (const v of (s.vacant || [])) p.add(v.type); return [...p].filter(t => !OFFICE[t]); }
+  // holes today: a job with nobody on the rota for the morning or the evening (and the empty posts quits left)
+  function staffHoles(s, day) {
+    day = day || s.day; const d = dowOf(s, day), t = day === s.day ? halfNow(s) : 0, out = [];
+    for (const type of posts(s)) {
+      const mine = s.staff.filter(q => q.type === type), am = mine.some(q => onRota(q, d, 0)), pm = mine.some(q => onRota(q, d, 1));
+      const nm = roleName(type).toLowerCase(), when = day === s.day ? '' : ' on ' + DOW[d];
+      if (!am && !pm) out.push({ type, half: 'day', text: (mine.length ? 'No ' + nm + ' today' + when + ' (day off)' : 'No ' + nm + ': the post is empty') });
+      else { if (!am && t < SHIFTS.am.to) out.push({ type, half: 'am', text: 'No ' + nm + ' this morning' + when });
+        if (!pm) out.push({ type, half: 'pm', text: 'No ' + nm + ' this evening' + when }); }
+    }
+    return out;
+  }
+  const staffShown = (st) => !(st.off === 'shift' || st.off === 'dayoff') || !!(st.path && st.path.length); // off-shift staff have gone home
+  function staffStatus(s, st) {
+    if (st.off === 'break') return { k: 'break', text: '\u2615 on break', left: Math.max(0, Math.ceil((st.brk && st.brk.left) || 0)) };
+    if (st.off === 'dayoff') return { k: 'dayoff', text: 'Day off' };
+    if (st.off === 'shift') return { k: 'off', text: 'Off shift' };
+    return { k: 'on', text: 'On now' };
+  }
+  // once a second: who is in, breaks, stress, warnings, quits and holes
+  function stepStaffLife(s) {
+    const L = STAFF_LIFE, gs = s.guests.filter(g => g.delay <= 0), angry = gs.length ? gs.filter(g => g.mood < 35).length / gs.length : 0;
+    const room = staffRoom(s), roomB = room ? L.roomBuild : 1;
+    // shift changes
+    for (const st of s.staff) {
+      if (st.rota === undefined) Object.assign(st, { shift: 'all', rota: 0x3fff, daysOff: [], stress: 40, warned: false, off: '', brk: null, brkDue: 20, dutyT: 0, grit: 1 }); // an old save: everyone worked every shift
+      const want = onShiftNow(s, st);
+      if (!want) { const why = (st.rota >> (dowOf(s) * 2) & 3) ? 'shift' : 'dayoff';
+        if (st.off !== 'shift' && st.off !== 'dayoff') { dropWork(s, st); st.brk = null; st.off = why; st.state = 'off'; startPath(s, st, ENTRANCE.x, ENTRANCE.y - 1); }
+        else st.off = why; }
+      else if (want && (st.off === 'shift' || st.off === 'dayoff')) { st.off = ''; st.state = 'idle'; st.path = []; st.x = ENTRANCE.x; st.y = ENTRANCE.y - 1; }
+    }
+    // a new half of the day: say which jobs nobody covers
+    const half = halfNow(s) < SHIFTS.pm.from ? 0 : 1, key = s.day * 2 + half;
+    if (s.holeKey !== key) { s.holeKey = key;
+      if (s.staff.length || (s.vacant || []).length) for (const h of staffHoles(s)) if (h.half === 'day' || h.half === (half ? 'pm' : 'am')) {
+        const q = s.staff.find(x => x.type === h.type), p = q ? postAt(s, q) : { x: ENTRANCE.x, y: H - 3 };
+        trouble(s, 'hole', h.text + '. ' + (POST_EMPTY[h.type] || ''), p.x, p.y, 'staff'); } }
+    const missing = {}; for (const st of s.staff) if (st.off === 'break') missing[st.type] = (missing[st.type] || 0) + 1;
+    for (const v of (s.vacant || [])) missing[v.type] = (missing[v.type] || 0) + 1;
+    const holesNow = posts(s).filter(t => !dutyStaff(s, t).length);
+    for (const st of s.staff.slice()) {
+      if (OFFICE[st.type]) continue;
+      if (st.off === 'break') {
+        st.brk.left -= 1; st.stress = clamp(st.stress - L.breakDrop * (room ? L.roomMult : 1), 0, 100);
+        if (st.brk.left <= 0) { st.off = ''; st.brk = null; st.state = 'idle'; st.path = []; }
+        continue;
+      }
+      if (st.off) continue;
+      st.dutyT = (st.dutyT || 0) + 1; st.brkDue -= 1;
+      // what weighs on this worker right now
+      let load = 0;
+      if (st.type === 'clerk') { const n = st.desk ? deskLine(s, st.desk).length : 0; load = Math.max(0, n - 1); }
+      else if (st.type === 'handyman') load = s.objects.filter(o => o.broken && !o.closed).length;
+      else if (st.type === 'janitor') load = s.litter.length / 10;
+      else if (st.type === 'security') load = Math.max(0, mischief(s) - 1) * 2;
+      else if (st.type === 'server') load = ((s.orders || []).length) / 2;
+      else if (st.type === 'shoecleaner') { let dirty = 0; for (const b of SHOE_BUCKETS) dirty += ((s.inv.dirty || {})[b.id] || 0); load = dirty / 8; }
+      const others = holesNow.filter(t => t !== st.type).length;
+      const gain = L.base + (st.dutyT > L.longAfter ? L.long : 0) + L.busy * Math.min(4, load) + L.cover * Math.min(3, missing[st.type] || 0) + L.hole * Math.min(4, others) + L.angry * angry;
+      st.stress = clamp(st.stress + gain * roomB * (st.grit || 1) * (st.trait === 'steady' ? 0.75 : 1), 0, 100);
+      if (st.stress >= L.warn && !st.warned) { st.warned = true; const p = postAt(s, st);
+        trouble(s, 'stress', st.name + ' the ' + roleName(st.type) + ' is stressed and may quit. A break, a day off, a raise or a Staff Room helps.', p.x, p.y, 'staff'); }
+      if (st.warned && st.stress >= 100) { quitStaff(s, st, '"I can\'t do this any more." (walked out mid-shift)'); continue; }
+      // a break when one is due, once the job in hand is done
+      if (st.brkDue <= 0 && st.state !== 'work' && !(st.type === 'server' && st.order)) startBreak(s, st, st.dutyT > 40 && rand(s) < 0.5 ? 'meal' : rand(s) < 0.5 ? 'rest' : 'restroom');
+    }
+  }
+  // closing time: quit if still at the end of the rope; then a night's sleep or a day off; some mornings start rough
+  function staffNight(s) {
+    const L = STAFF_LIFE, tomorrow = dowOf(s, s.day + 1);
+    for (const st of s.staff.slice()) {
+      if (st.rota === undefined || OFFICE[st.type]) continue;
+      if (st.warned && st.stress >= L.quit) { quitStaff(s, st, '"' + (st.dutyT > L.longAfter ? 'These hours are too long.' : 'It is too much. Nobody covers anything.') + '"'); continue; }
+      const worked = (st.dutyT || 0) > 0;
+      if (worked) st.tired = Math.min(90, (st.tired || 0) + L.tire * (staffRoom(s) ? L.roomBuild : 1) * (st.grit || 1) * (st.shift === 'all' ? 1.5 : 1));
+      st.stress = clamp(Math.max(st.tired || 0, st.stress - (worked ? L.night : L.dayOff)), 0, 100);
+      if (st.warned && st.stress < L.calm) { st.warned = false; emit(s, { type: 'toast', text: st.name + ' the ' + roleName(st.type) + ' feels better.' }); }
+      if ((st.rota >> (tomorrow * 2) & 3) && rand(s) < L.rough[0]) st.stress = clamp(st.stress + L.rough[1], 0, 100);
+      st.dutyT = 0;
+    }
+  }
   const trainCost = (st) => 150 * st.skill;
   function trainStaff(s, id) {
     const st = s.staff.find(q => q.id === id); if (!st) return { ok: false };
@@ -848,22 +1024,22 @@
   function raiseStaff(s, id) {
     const st = s.staff.find(q => q.id === id); if (!st) return { ok: false };
     if (st.wage >= STAFF_DEFS[st.type].wage * 3) return { ok: false, reason: 'Already very well paid.' };
-    st.wage += 5; st.mood = clamp(st.mood + 25, 0, 100); return { ok: true };
+    st.wage += 5; st.mood = clamp(st.mood + 25, 0, 100); st.raises = (st.raises || 0) + 1; st.stress = clamp((st.stress || 0) - STAFF_LIFE.raise / st.raises, 0, 100); st.tired = Math.max(0, (st.tired || 0) - 12 / st.raises); /* each raise helps less than the last (FLAG): money does not fix everything, so even a well-run alley loses someone now and then */ if (st.warned && st.stress < STAFF_LIFE.calm) st.warned = false; return { ok: true };
   }
-  const speedOf = (st) => (0.7 + 0.15 * (st.skill || 1)) * (st.trait === 'speedy' ? 1.25 : st.trait === 'sloppy' ? 0.8 : 1);
+  const speedOf = (st) => (0.7 + 0.15 * (st.skill || 1)) * (st.trait === 'speedy' ? 1.25 : st.trait === 'sloppy' ? 0.8 : 1) * ((st.stress || 0) > STAFF_LIFE.slowFrom ? 1 - ((st.stress || 0) - STAFF_LIFE.slowFrom) / 110 : 1); // stressed staff work slower
   const workTime = (st) => (st.type === 'handyman' ? 6 : 1.5) / speedOf(st);
   function addXp(s, st, n) {
     st.xp = (st.xp || 0) + n;
     if (st.skill < 5 && st.xp >= 60 * st.skill) { st.xp = 0; st.skill++; st.wage = Math.round(st.wage * 1.1); emit(s, { type: 'toast', text: st.name + ' the ' + STAFF_DEFS[st.type].name + ' reached skill ' + st.skill + '!' }); }
   }
   function secStops(s) { // does security prevent this incident?
-    const secs = s.staff.filter(q => q.type === 'security'); if (!secs.length) return false;
+    const secs = s.staff.filter(q => q.type === 'security' && !q.off); if (!secs.length) return false;
     const best = secs.reduce((a, q) => (q.skill > a.skill ? q : a), secs[0]);
     const ok = rand(s) < 0.5 + 0.1 * best.skill + (best.trait === 'steady' ? 0.05 : 0);
     if (ok) addXp(s, best, 20);
     return ok;
   }
-  const hasStaff = (s, type) => s.staff.some(q => q.type === type);
+  const hasStaff = (s, type) => s.staff.some(q => q.type === type && !q.off); // on the floor now (not on a break, off shift or a day off)
 
   // ------------------------------------------------------------------ guests
   function guestCap(s) { return Math.floor(GUEST_CAP[s.plot] * (s.rivalT > 0 ? 0.7 : 1)); }
@@ -1421,6 +1597,7 @@
   // ------------------------------------------------------------------ staff
   function stepStaff(s, st, dt) {
     const speed = 3.0 * (0.9 + 0.05 * (st.skill || 1)) * (st.type === 'server' ? 1.15 : 1);
+    if (st.off) { if (st.path && st.path.length) walk(st, dt, speed); return; } // on a break, off shift or a day off (stepStaffLife)
     if (st.sulkT > 0) { st.sulkT -= dt; return; }
     if (st.type === 'clerk') { // the Desk Clerk takes a desk nobody is behind, walks there, and stands behind it
       let d = s.objects.find(o => o.id === st.desk && o.type === 'desk');
@@ -1591,6 +1768,7 @@
   }
   function deskLeave(s, e) {
     const Q = deskQ(s); Q.splice(Q.indexOf(e), 1); s.desk.lost++;
+    for (const q of s.staff) if (q.type === 'clerk' && !q.off && q.stress !== undefined) q.stress = clamp(q.stress + STAFF_LIFE.walkout, 0, 100); // an angry party walking out lands on whoever is at the desk
     for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.mood = clamp(g.mood - 18, 0, 100); flag(g, 'slow'); think(g, 'We waited forever at the desk!', 3); g.exiting = true; sendOut(s, g); }
     s.rating = clamp(s.rating - 1, 0, 100);
     { const dk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 }; trouble(s, 'walkout', 'A party of ' + e.ids.length + ' gave up waiting at the Front Desk and left.', dk.x + dk.w / 2, dk.y + 1); }
@@ -1662,7 +1840,7 @@
   function mischief(s) {
     const gs = s.guests.filter(g => g.delay <= 0); if (!gs.length) return 0;
     const unhappy = gs.filter(g => g.mood < 35).length / gs.length;
-    const sec = s.staff.filter(q => q.type === 'security').length, cams = Math.min(3, count(s, 'camera')), others = s.staff.filter(q => q.type !== 'security').length;
+    const sec = s.staff.filter(q => q.type === 'security' && !q.off).length, cams = Math.min(3, count(s, 'camera')), others = s.staff.filter(q => q.type !== 'security' && !q.off).length; // only staff on the floor watch
     const watch = 1 / (1 + 0.9 * sec + 0.35 * cams + 0.12 * others);
     return (1 + unhappy * 2.5) * (1 + Math.min(1.2, s.litter.length / 25)) * watch;
   }
@@ -1742,7 +1920,7 @@
     spot: [null, { x: 30, y: 29.4, w: 3, h: 1.8 }, { x: 30, y: 29.2, w: 4.6, h: 2.2 }, { x: 36.5, y: 28.9, w: 8.5, h: 3 }] }; // drawn just outside the lot, by the door
   const PROSHOP = { item: 8, lot: 10, cap: 40, items: ['ball', 'shoes', 'gloves', 'bag'] };
   function proS(s) { if (!s.proshop) s.proshop = { stock: 0, sold: 0, earned: 0, robbed: 0, items: { ball: 0, shoes: 0, gloves: 0, bag: 0 } }; return s.proshop; }
-  const proStaffed = (s) => s.staff.some(q => q.type === 'clerk' || q.type === 'server');
+  const proStaffed = (s) => s.staff.some(q => (q.type === 'clerk' || q.type === 'server') && !q.off);
   const proOpen = (s, o) => !o.broken && proS(s).stock > 0 && proStaffed(s);
   function buyProStock(s, n) {
     const P = proS(s); n = Math.max(1, Math.floor(+n || PROSHOP.lot)); n = Math.min(n, PROSHOP.cap - P.stock);
@@ -2835,6 +3013,7 @@
     switch (id) {
       case 'served': return s.served;
       case 'rating': return Math.round(s.rating);
+      case 'rdays': return s.rateRun || 0; // goals that must hold (Dec 7 2026, FLAG): days in a row the alley closed at the map's holdRating or better
       case 'cash': return Math.floor(s.cash);
       case 'lanes': return count(s, 'lane');
       case 'bumper': return count(s, 'bumper');
@@ -2939,7 +3118,7 @@
       if (s.tourney && Math.floor(s.time) !== Math.floor(s.time - dt)) stepTourney(s);
       if (s.contracts && s.contracts.booked.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepContracts(s);
       if (s.ads && s.ads.active.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepAds(s);
-      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); }
+      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); }
 
       // chaos
       s.eventT -= dt;
@@ -2960,8 +3139,11 @@
   }
 
   // What closing time costs: staff wages (times the map's wage squeeze) and upkeep (a base, each item, each menu item).
+  // pay by the shift (Dec 7 2026, plan item 4): each half of the day worked pays STAFF_LIFE.perShift of the daily wage
+  // (a morning-and-evening pair costs a little more than one all-day worker used to); days off are unpaid; office staff get the day rate
+  function payToday(s, q) { if (q.rota === undefined || OFFICE[q.type]) return q.wage; const h = q.rota >> (dowOf(s) * 2) & 3; return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1)); }
   function dailyCosts(s) {
-    const wages = Math.round(s.staff.reduce((a, q) => a + q.wage, 0) * ((s.mods && s.mods.wage) || 1));
+    const wages = Math.round(s.staff.reduce((a, q) => a + payToday(s, q), 0) * ((s.mods && s.mods.wage) || 1));
     let upkeep = UPKEEP.base;
     for (const o of s.objects) upkeep += DEFS[o.type].kind === 'decor' ? UPKEEP.decor : UPKEEP.item;
     for (const id of MENU_IDS) if (s.menu[id] && servesItem(s, id)) upkeep += MENU[id].fee;
@@ -2973,6 +3155,7 @@
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
     declineDay(s);
+    { const sc = s.scenario && SCENARIOS[s.scenario]; if (sc && sc.holdRating) { const today = s.served - (s.servedDawn || 0); s.rateRun = Math.round(s.rating) >= sc.holdRating && today >= 20 ? (s.rateRun || 0) + 1 : 0; } s.servedDawn = s.served; } // a day counts only with 20+ guests served (an empty alley's rating does not move)
     const { wages, upkeep } = dailyCosts(s);
     const total = wages + upkeep;
     s.cash -= total;
@@ -2980,8 +3163,9 @@
       if (s.cash < 0) st.mood = clamp(st.mood - (st.trait === 'steady' ? 6 : 18), 0, 100);
       else st.mood = clamp(st.mood + 2 + (st.wage > STAFF_DEFS[st.type].wage * 1.2 ? 2 : 0), 0, 100);
       if (st.type === 'mascot' || st.type === 'ballrunner') addXp(s, st, 12);
-      if (st.mood < 15) { s.staff.splice(s.staff.indexOf(st), 1); adsEvent(s, 'quit'); chaos(s, st.name + ' the ' + STAFF_DEFS[st.type].name + ' quit! "I deserve more respect (and pay)."'); }
+      if (st.mood < 15) { quitStaff(s, st, '"I deserve more respect (and pay)."'); }
     }
+    staffNight(s);
     refreshCandidates(s, true);
     const report = { day: s.day, income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0 };
     s.lastReport = report;
@@ -3077,6 +3261,7 @@
     MARGE, margeS, stepMarge, CREW, crewHire, stepCrew, EMPIRE, PROSHOP, proS, buyProStock, proPull, proOpen, margeCut, margeTake, margeGrow, reportMarge, margeShut, margeCouponDay, buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
     decorate, undecorate, decoOnLane, answerAsk, rgoalProgress, stepRgoal, sameParty,
     FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
+    SHIFTS, STAFF_LIFE, OFFICE, rotaMask, onRota, onShiftNow, dutyStaff, setShift, setDaysOff, sendBreak, closePost, staffHoles, staffStatus, staffShown, payToday, stepStaffLife, staffNight, posts, dowOf, staffRoom,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -75,6 +75,24 @@
     "t": {
      "type": "string",
      "enum": [
+      "break"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "hire"
      ]
     },
@@ -91,12 +109,21 @@
     },
     "idx": {
      "type": "integer"
+    },
+    "shift": {
+     "type": "string",
+     "enum": [
+      "all",
+      "pm",
+      "am"
+     ]
     }
    },
    "required": [
     "t",
     "type",
-    "idx"
+    "idx",
+    "shift"
    ]
   },
   {
@@ -198,9 +225,27 @@
     "id": {
      "type": "string",
      "enum": [
-      "theme",
-      "promo"
+      "promo",
+      "theme"
      ]
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "raise"
+     ]
+    },
+    "id": {
+     "type": "integer"
     }
    },
    "required": [
@@ -268,6 +313,31 @@
     "t": {
      "type": "string",
      "enum": [
+      "shift"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "string",
+     "enum": [
+      "am"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "shoe"
      ]
     },
@@ -275,10 +345,10 @@
      "type": "string",
      "enum": [
       "s12",
-      "s10",
+      "y",
       "s6",
-      "s8",
-      "y"
+      "s10",
+      "s8"
      ]
     },
     "n": {

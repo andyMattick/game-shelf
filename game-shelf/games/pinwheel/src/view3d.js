@@ -183,6 +183,7 @@
       setFig(people.get(i++), pos.x / T, -pos.y / T, bob + (pos.lift || 0), sc, hsl4(gu.hue, 62, 55), gu.marge ? col4('#1d1d1d') : col4(g.skinOf(gu.id))); // Marge: big dark sunglasses-and-scarf head, so you can spot her
     }
     for (const st of s.staff) {
+      if ((st.off === 'shift' || st.off === 'dayoff') && !(st.path && st.path.length)) continue; // gone home (off shift or a day off)
       const sc = st.type === 'mascot' ? 1.3 : 1.08;
       setFig(people.get(i++), st.x, -st.y, 0, sc, col4(g.staffCol(st.type)), st.type === 'mascot' ? col4('#8d5524') : col4(g.skinOf(st.id)));
     }

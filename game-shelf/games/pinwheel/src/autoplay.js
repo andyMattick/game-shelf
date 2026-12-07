@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -50,7 +50,7 @@
     if (!need(s, T, 'cash')) return false;
     const m = sc(s), lim = (m && m.dayLimit) || 40;
     const other = Object.keys(T).filter(id => id !== 'cash' && need(s, T, id));
-    const onlyMoney = other.every(id => ['rating', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled'].includes(id));
+    const onlyMoney = other.every(id => ['rating', 'rdays', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled'].includes(id));
     return onlyMoney || s.day > lim * 0.4;
   }
 
@@ -60,7 +60,7 @@
     const m = sc(s), left = Math.max(1, ((m && m.dayLimit) || 40) - s.day), h = (s.hist || []).slice(-3);
     const net = h.length ? h.reduce((a, x) => a + x.net, 0) / h.length : 0, gap = T.cash - s.cash;
     const mine = m ? m.reqs.map(r => r.id) : Object.keys(T); // the map's own goals; the next star's are optional on a map that does not ask for stars
-    const other = mine.filter(id => id !== 'cash' && need(s, T, id) && !['rating', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled', 'records'].includes(id));
+    const other = mine.filter(id => id !== 'cash' && need(s, T, id) && !['rating', 'rdays', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled', 'records'].includes(id));
     if (other.length || (mine.includes('stars') && need(s, T, 'stars'))) return false; // a goal build (or a star) is still missing: get it first
     return net <= 0 ? s.day > ((m && m.dayLimit) || 40) * 0.5 : net * left < gap * 1.4;
   }
@@ -142,7 +142,35 @@
     // a good cushion (Dec 7 2026: two hires on a thin day sent the early alley into a broken, unpaid spiral)
     const w = s.cands[type][i].wage * ((s.mods && s.mods.wage) || 1), inc = s.lastReport ? s.lastReport.income : 0;
     if (!force && inc - dailyCost(s) - w < Math.max(80, inc * 0.3) && s.cash < reserve(s) + w * 10) return null;
-    return { t: 'hire', type, idx: i };
+    return { t: 'hire', type, idx: i, shift: shiftFor(s, type) };
+  }
+  // shifts (Dec 7 2026): a new hire takes the half of the day the job is thinnest on (mornings first)
+  function shiftFor(s, type) {
+    const mine = s.staff.filter(q => q.type === type), am = mine.filter(q => q.shift !== 'pm').length, pm = mine.filter(q => q.shift !== 'am').length;
+    if (!mine.length && ['handyman', 'janitor', 'security', 'clerk'].includes(type)) return 'all'; // the first one works doubles until a second is hired (then mornings)
+    if (mine.length === 1 && mine[0].shift === 'all') return 'pm';
+    return pm < am ? 'pm' : 'am';
+  }
+  // Staff care (Dec 7 2026): replace whoever quit, calm the stressed (a raise once warned, a break at a quiet moment),
+  // a Staff Room once there is a crew, and cover the other half of the day for the floor jobs that matter
+  function staffCare(s, res, hold) {
+    for (const v of (s.vacant || [])) { if (s.staff.filter(q => q.type === v.type).length >= 4) return { t: 'closepost', type: v.type };
+      const h = hire(s, v.type, s.cash > res); if (h) return h; }
+    for (const q of s.staff) if (q.shift === 'all' && !Sim.OFFICE[q.type] && s.staff.some(x => x !== q && x.type === q.type && x.shift !== 'all')) { const o = s.staff.find(x => x !== q && x.type === q.type && x.shift !== 'all'); return { t: 'shift', id: q.id, to: o.shift === 'pm' ? 'am' : 'pm' }; } // two now: split the day
+    for (const q of s.staff) if (q.warned && q.wage < STAFF_DEFS[q.type].wage * 3 && s.cash > res + 100) return { t: 'raise', id: q.id };
+    for (const q of s.staff) if (!q.off && !Sim.OFFICE[q.type] && (q.stress || 0) >= 60 && (q.brkDue || 0) > 15) {
+      if (q.type === 'clerk' && q.desk && Sim.deskLine(s, q.desk).length >= 2) continue; // not with a line at the desk
+      return { t: 'break', id: q.id };
+    }
+    if (s.staff.length >= 3 && !count(s, 'staffroom') && !hold) { const b = build(s, 'staffroom', res); if (b) return b; }
+    for (const type of ['handyman', 'janitor', 'security']) {
+      const mine = s.staff.filter(q => q.type === type); if (!mine.length || mine.length >= 4) continue;
+      const am = mine.some(q => q.shift !== 'pm'), pm = mine.some(q => q.shift !== 'am');
+      const net = s.lastReport ? s.lastReport.net : 0, w = mine[0].wage * ((s.mods && s.mods.wage) || 1);
+      const offDay = mine.length === 1 && (mine[0].daysOff || []).length; // one worker: nobody on his days off either
+      if ((!(am && pm) || offDay) && s.day >= 3 && (net > w * 0.6 || s.cash > res + w * 8) && s.cash > res + 150 + w * 3) { const h = hire(s, type, true); if (h) return h; }
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------- reading the floor (Dec 7 2026)
@@ -188,8 +216,8 @@
   function troubleStaff(s, res) {
     if (s.cash < res) return null;
     const broken = s.objects.filter(o => o.broken && !o.closed).length, atts = s.objects.filter(o => DEFS[o.type].kind === 'attraction').length;
-    if (broken >= 2 && staffN(s, 'handyman') < Math.min(4, 1 + Math.floor(atts / 5))) { const h = hire(s, 'handyman'); if (h) return h; }
-    if (s.litter.length > 14 && staffN(s, 'janitor') < Math.min(4, staffN(s, 'janitor') ? Math.floor(s.guests.length / 40) : 1)) { const h = hire(s, 'janitor'); if (h) return h; }
+    if (broken >= 2 && staffN(s, 'handyman') < Math.min(4, 2 * (1 + Math.floor(atts / 5)))) { const h = hire(s, 'handyman'); if (h) return h; }
+    if (s.litter.length > 14 && staffN(s, 'janitor') < Math.min(4, staffN(s, 'janitor') ? 2 * Math.floor(s.guests.length / 40) : 1)) { const h = hire(s, 'janitor'); if (h) return h; }
     return null;
   }
 
@@ -214,9 +242,12 @@
     // the Front Desk (Dec 7 2026): with a person at the controls (as in the real game), check the next party in at once,
     // on Coach Spare's lane; once a Desk Clerk is hired, still jump in when the line backs up
     const dk = deskAction(s); if (dk) return dk;
+    { const k = staffCare(s, res, pendingBig(s, T) && cash < goalBuildCost(s, T) + res); if (k) return k; }
     for (const o of s.objects) if (o.closed && cash >= Sim.restoreCost(o) + 150) return { t: 'restore', id: o.id };
     for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed && cash >= d.ask.cost + 200) return { t: 'ask', id: d.id };
     for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'repair', id: o.id };
+    // no handyman on the floor right now (a break, off shift, a day off): fix worn attractions by hand before they break (Dec 7 2026)
+    if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 35 && Sim.maxCond(o) > o.cond + 20) return { t: 'repair', id: o.id };
     { const k = troubleStaff(s, res); if (k) return k; } // a mess or a pile of breakdowns costs more than a wage, even while saving
     // saving for a cash goal: once the days left at today's takings only just cover what is missing, stop spending on
     // anything but repairs, reopening and the event asks above (a good player watches the target, not just the floor)
@@ -236,7 +267,7 @@
     if ((s.lastTheft || 0) >= 1 && !(s.policy && s.policy.deposit)) return { t: 'policy', key: 'deposit', on: true };
     if ((s.lastTheft || 0) >= 2 && count(s, 'locker') < 1 && cash > res + 400) { const b = build(s, 'locker', res); if (b) return b; }
     if ((s.lastTheft || 0) >= (hold ? 4 : 2) && count(s, 'camera') < 2 && cash > res + 300) { const b = build(s, 'camera', res); if (b) return b; }
-    if (!hold && s.stars >= STAFF_DEFS.security.unlock && staffN(s, 'security') < 1 + (s.guests.length > 60 ? 1 : 0) && ((s.lastTheft || 0) >= 2 || s.guests.length > 40) && cash > res + 300) { const h = hire(s, 'security'); if (h) return h; }
+    if (!hold && s.stars >= STAFF_DEFS.security.unlock && staffN(s, 'security') < 1 + (s.guests.length > 60 ? 2 : 0) && ((s.lastTheft || 0) >= 2 || s.guests.length > 40) && cash > res + 300) { const h = hire(s, 'security'); if (h) return h; }
     { const k = margeAction(s, res, hold); if (k) return k; }
     // worn-out equipment: replace it once repairs cannot get it near new (sooner when the till is full)
     for (const o of s.objects) if (!o.closed && DEFS[o.type].kind === 'attraction' && (Sim.maxCond(o) < (hold ? 60 : 70) || (Sim.maxCond(o) < 85 && !saving && !hold && cash > res + Sim.renewCost(o) * 4)) && cash >= Sim.renewCost(o) + res + 300) return { t: 'renew', id: o.id };
@@ -255,7 +286,7 @@
         const capS = Sim.shoeCapacity(s) - Sim.shoesOwned(s);
         if (capS > 0 && cash > 400) for (const b of ['s10', 's8', 'y', 's12', 's6']) if (Sim.cleanShoes(s, b) < 2) return { t: 'shoe', b, n: 1 };
         let dirty = 0; for (const b of Sim.SHOE_BUCKETS) dirty += ((s.inv.dirty || {})[b.id] || 0);
-        if (dirty >= 4 && Sim.cleanRate(s) <= deskSpray(s)) { const h = build(s, 'sanitizer', 100) || hire(s, 'shoecleaner'); if (h) return h; } // the desk's own spray falls behind
+        if (dirty >= 4 && Sim.cleanRate(s) <= deskSpray(s)) { const h = build(s, 'sanitizer', 100) || (staffN(s, 'shoecleaner') < 2 ? hire(s, 'shoecleaner') : null); if (h) return h; } // the desk's own spray falls behind
         if (capS <= 0 && lanes >= 3 && count(s, 'shoes') < Math.ceil(lanes / 3) && cash > res + 300) { const b = build(s, 'shoes', res); if (b) return b; } // full shelves: Shoe Racks
       }
     }
@@ -298,8 +329,8 @@
     const needy = s.guests.filter(q => q.bladder < 25).length, hungry = s.guests.filter(q => q.hunger < 30).length;
     if (((needy > 3 && rest < 1 + guests / 18) || rest < cap / 30) && rest < 6) { const b = build(s, 'restroom'); if (b) return b; }
     if (hungry > Math.max(4, guests * 0.25) && food < 1 + guests / 12 && food < 8) { const b = (Sim.isUnlocked(s, 'pizza') && count(s, 'pizza') < count(s, 'snack') ? build(s, 'pizza') : null) || build(s, 'snack') || (count(s, 'soda') < 2 ? build(s, 'soda') : null); if (b) return b; }
-    if (staffN(s, 'handyman') < Math.min(4, Math.ceil(atts / 8))) { const h = hire(s, 'handyman', atts >= 10); if (h) return h; } // a handyman ($45 a day) is cheaper than the $75 call-outs Auto Repair pays for a busy floor
-    if (staffN(s, 'janitor') < Math.min(4, Math.ceil(guests / 40)) && s.litter.length > 10) { const h = hire(s, 'janitor'); if (h) return h; }
+    if (staffN(s, 'handyman') < Math.min(4, 2 * Math.ceil(atts / 8))) { const h = hire(s, 'handyman', atts >= 10); if (h) return h; } // shifts (Dec 7 2026): two half-shift handymen cover the day; a handyman ($45 a day) is cheaper than the $75 call-outs Auto Repair pays for a busy floor
+    if (staffN(s, 'janitor') < Math.min(4, 2 * Math.ceil(guests / 40)) && s.litter.length > 10) { const h = hire(s, 'janitor'); if (h) return h; }
     if (s.stars >= 2 && !staffN(s, 'security') && guests > 30) { const h = hire(s, 'security'); if (h) return h; }
     if (pendingBig(s, T)) return null;
     if (cash > res + 300 && count(s, 'bin') < Math.min(8, 1 + Math.floor(atts / 3))) { const b = build(s, 'bin', res); if (b) return b; }
@@ -307,7 +338,7 @@
     if (cash > res + 400 && count(s, 'plant') < Math.min(8, Math.floor(atts / 3))) { const b = build(s, 'plant', res); if (b) return b; }
     if (Sim.isUnlocked(s, 'neon') && count(s, 'neon') < 3 && cash > res + 800) { const b = build(s, 'neon'); if (b) return b; }
     if (Sim.isUnlocked(s, 'fountain') && count(s, 'fountain') < 2 && cash > res + 1200) { const b = build(s, 'fountain'); if (b) return b; }
-    if (Sim.shoesOn(s) && count(s, 'lane') >= 3 && Sim.cleanRate(s) <= deskSpray(s) && cash > res + 600) { const b = build(s, 'sanitizer') || hire(s, 'shoecleaner'); if (b) return b; }
+    if (Sim.shoesOn(s) && count(s, 'lane') >= 3 && Sim.cleanRate(s) <= deskSpray(s) && cash > res + 600) { const b = build(s, 'sanitizer') || (staffN(s, 'shoecleaner') < 2 ? hire(s, 'shoecleaner') : null); if (b) return b; }
     if (!staffN(s, 'mascot') && s.stars >= 1 && guests > 15 && cash > res + 600) { const h = hire(s, 'mascot'); if (h) return h; }
     // menu variety once the counters exist (each item costs a small daily fee)
     if (s.stars >= 1) for (const id of MENU_IDS) if (!s.menu[id] && Sim.servesItem(s, id) && cash > res + 400 && (need(s, T, 'menu') || ['pretzel', 'hotdog', 'slice', 'soda'].includes(id))) return { t: 'menu', id };
@@ -474,7 +505,10 @@
       case 'run': { const sec = Math.max(0, Math.min(120, +a.sec || 0)); Sim.step(s, sec); return { ok: true }; }
       case 'place': return Sim.place(s, a.type, a.x, a.y);
       case 'sell': return { ok: Sim.sell(s, a.id) };
-      case 'hire': return Sim.hire(s, a.type, a.idx);
+      case 'hire': return Sim.hire(s, a.type, a.idx, a.shift);
+      case 'break': return Sim.sendBreak(s, a.id);
+      case 'shift': return Sim.setShift(s, a.id, a.to);
+      case 'closepost': return Sim.closePost(s, a.type);
       case 'plot': return Sim.buyPlot(s);
       case 'price': Sim.setPrice(s, a.id, a.to); return { ok: true };
       case 'ball': return Sim.buyStock(s, 'ball', a.w, a.n || 1);

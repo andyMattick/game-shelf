@@ -360,3 +360,124 @@ response to trouble.
 
 Tests: `tests/fixes.test.js` (29 tests, in `npm test`). Screenshots: `node tests/shots-dec7.js` writes
 `tests/shots/pw-*.jpg` (desktop and phone, 2D and 3D for the first four). Golden replays re-exported.
+
+## Dec 7, 2026: staff shifts, breaks, stress and quitting (GAMEPLAY-PLAN item 4, first step)
+
+Andy: "Theoretically you could hire enough to cover shifts, but let stress levels build so they quit periodically, and
+unless we hire somebody, the holes will get to be too much, which adds stress on others." Defaults marked
+**(default, flagged)** are constants at the top of `src/sim.js` (`SHIFTS`, `STAFF_LIFE`).
+
+- **Shifts.** Each worker has a shift: **Morning** 10 AM-4:30 PM or **Evening** 3:30-10 PM (about half the opening day, an
+  hour of overlap), or a **Double** (all day; stress builds fast) (default, flagged). Everyone gets **2 days off a week**, two
+  in a row, picked on the days the same job is best covered by others (default, flagged). Off-shift staff go home through
+  the door. The hire screen asks which shift (Morning / Evening / Double buttons above the candidates); a hire with no
+  shift (old code paths, bots) works mornings (default, flagged). Office jobs (Lawyer, Booking Assistant) keep office
+  hours: no shifts, breaks or stress (default, flagged).
+- **Pay by the shift.** Each half-day worked pays 55% of the day wage; days off are unpaid (default, flagged:
+  `STAFF_LIFE.perShift`). A morning-and-evening pair costs a little more than one all-day worker used to. The Staff tab
+  shows "$X/shift".
+- **Breaks.** On shift, every 35-50 s each worker takes a meal (9 s), rest (6 s) or restroom (4 s) break (default,
+  flagged). They walk to the Staff Room, or out the door. The post is empty meanwhile: the desk line waits for the player,
+  security stops watching (theft up), repairs, sweeping, shoe cleaning and table orders wait. A "☕ on break 6" bubble with
+  a countdown sits over the worker, "☕ CLERK ON BREAK 6s" under the desk, and a loud trouble toast with "Show me" names the
+  empty post. The player can send someone on a break at a calm moment (☕ Break in the Staff tab).
+- **Holes.** The staff list shows **On now** (who is on the floor, who is on a break and for how long) and the holes:
+  "No desk clerk this evening", "No security today (day off)", "No desk clerk: the post is empty" (after a quit), each
+  with a Hire button that picks that shift. At the start of each half of the day the holes are announced as trouble.
+- **Stress** (0-100, a meter on each staff card). It builds every second on duty; faster past 7 hours in a day, with a
+  busy post (desk line, broken things, litter, mischief, orders, dirty shoes), with angry guests, for every co-worker of
+  the same job who is missing (on a break, or an empty post) and for every other post nobody covers. A walkout at the
+  desk lands on the clerk. It falls on breaks (twice as fast in a **Staff Room**, a new $650 amenity that also slows the
+  build-up for everyone), overnight, on days off and with a raise. **Wear** builds with every day worked and rest cannot
+  take it away; only raises can, and each raise helps less than the last (default, flagged), so even a well-run crew
+  loses someone now and then. Some mornings a worker turns up having had a rough night (7%, +14) (default, flagged).
+- **Slower, warned, gone.** Past 55 stress staff work slower (up to 40% slower). At 65: "Dana the Desk Clerk is stressed
+  and may quit" (trouble toast, Coach Spare). Still at 85 or more at closing time, or at 100 mid-shift, they quit and the
+  post stays a hole (more stress on everyone else) until you hire someone or Close the post. Below 50 they feel better.
+- **Coach Spare** says when the clerk's break leaves the desk to you, who quit (Hire button), who is stressed (Raise
+  button), the next hole, and suggests a Staff Room once a crew is stressed.
+- **Data ready for the calendar.** `st.rota` is a 14-bit week mask (bit dayOfWeek x 2 + half), with `st.shift`,
+  `st.daysOff`; `Sim.setShift`, `Sim.setDaysOff`, `Sim.sendBreak`, `Sim.closePost`, `Sim.staffHoles`. Old saves: staff
+  without a rota work every shift with stress 40. The weekly calendar and the Scheduler hire are the next step.
+- **Goals that must hold (default, flagged), Rust Belt Rescue only.** Staff churn closed every other map; on Rust Belt
+  the walk-away owner still won once, because an alley with no guests keeps its rating. Its rating goal is now "Busy days
+  in a row (20+ served) closing at rating 54+: 3".
+
+**The scripted player** (`src/autoplay.js`) now hires the first handyman, janitor, guard or clerk on a Double and a
+second on the other half of the day (then splits the Double), counts half-shift workers when staffing up, replaces
+whoever quits, gives a raise to anyone warned, sends stressed staff on a break when the post is quiet, builds a Staff
+Room once there is a crew of three, fixes worn attractions by hand while no handyman is on, and still checks parties in
+itself whenever no clerk is at the desk. New actions: `break`, `shift`, `closepost`.
+
+### The autopilot gap (`node tools/walkaway-report.js 3`)
+
+An owner who lets the scripted player run days 1-2 (a more generous start than one good day), hires a Desk Clerk on day 3
+and then touches nothing, 18 maps x 3 seeds:
+
+| | Runs won | Maps won at least once |
+|---|---|---|
+| Before | 16 of 54 | 8 (Rust Belt 2, Lakeview 1, Ticket Town 3, Staff Meeting 2, Cheers & Gutters 1, Inspection Day 3, Roller Revival 1, Penny Pinchers 3) |
+| After | 0 of 54 | 0 |
+
+His clerk works mornings and goes home; evenings and days off the line waits, parties walk out, the rating falls, the
+alley stalls; whoever is left covers, stresses and quits (2-13 quits a run).
+
+### Campaign (scripted player, 3 seeds a map, `npm run campaign`)
+
+| Map | Before (README Dec 7) | After |
+|---|---|---|
+| Pinwheel Lanes | 2/3, S2, day 29 | 2/3, S1 B1, day 34 |
+| Rust Belt Rescue | 1/3, S1, day 25 | 2/3, G1 B1, day 36 |
+| Pizza Panic | 3/3, G1 S1 B1, day 31 | 3/3, G3, day 18 |
+| Birthday Capital | 3/3, G2 S1, day 16 | 3/3, G2 B1, day 17 |
+| Lakeview Resort | 3/3, G1 B2, day 40 | 2/3, B2, day 48 |
+| Ticket Town | 3/3, G3, day 19 | 3/3, G3, day 22 |
+| Championship Town | 3/3, G1 B2, day 42 | 1/3, G1, day 20 |
+| Booked Solid | 2/3, G2, day 18 | 2/3, G1 S1, day 25 |
+| Brought To You By | 2/3, G2, day 17 | 1/3, G1, day 21 |
+| Staff Meeting | 1/3, S1, day 32 | 3/3, G3, day 14 |
+| Cheers & Gutters | 3/3, S1 B2, day 37 | 2/3, S1 B1, day 35 |
+| Across the Street | 3/3, G3, day 19 | 2/3, S2, day 31 |
+| Inspection Day | 3/3, G1 S1 B1, day 30 | 3/3, G3, day 14 |
+| Roller Revival | 3/3, G3, day 9 | 3/3, G2 B1, day 21 |
+| Penny Pinchers | 2/3, S2, day 43 | 3/3, G1 B2, day 47 |
+| Franchise: Location One | 3/3, G3, day 28 | 2/3, G1 S1, day 37 |
+| Franchise: Location Two | 2/3, G2, day 13 | 2/3, G1 S1, day 32 |
+| The MegaBowl Showdown | 1/3, G1, day 36 | 2/3, G1 S1, day 45 |
+
+Wins: 43 of 54 before (15 maps on 2 or 3 seeds), 41 of 54 after (16 maps on 2 or 3 seeds). Short now: Championship
+Town (one seed collapses when cash goes negative and staff quit in a cascade), Brought To You By (sponsor deals break
+early; it was 2/3 before), both 1/3. Some maps are now easy golds after the cuts below (Pizza Panic, Staff Meeting,
+Inspection Day): Andy may want to raise those back a little. Seed-to-seed swings are large, as before.
+
+**Targets changed** (each because the attentive player fell short with shifts, breaks and stress; none lets the
+walk-away owner win):
+| Map | Change | Why |
+|---|---|---|
+| Rust Belt Rescue | rating 56 -> rule "3 busy days in a row closing at 54+"; cash $2,000 -> $1,000 | Ended rating 48-55 and $400-500; the hold rule closes the walk-away win (an empty alley keeps its rating) |
+| Pizza Panic | rating 62 -> 58; cash $5,000 -> $2,000 | Ended $400-1,700 with rating 54-58: half-shift staff and second hires cost |
+| Championship Town | cash $5,000 -> $2,500 | Ended $1,000-3,100 |
+| Brought To You By | rating 56 -> 46 | Ended 40-48 |
+| Staff Meeting | rating 68 -> 56; cash $8,000 -> $6,000 | Ended 49-51 rating: seven staff means many breaks and holes |
+| Inspection Day | rating 72 -> 66; cash $6,000 -> $3,500 | Ended 47-64 and $200-2,800; the rating floor (45) is unchanged |
+| Penny Pinchers | rating 70 -> 66; cash $8,000 -> $7,000 | Ended 53-69 and $6,100-7,100; still above the $6,500 start |
+| The MegaBowl Showdown | cash $26,000 -> $24,000 | A seed ended at $24,681 with everything else met |
+
+**Free play, idle vs attentive** (seed 1, 20 days, `node tools/walkaway-report.js --free 20`; idle makes the same day-1
+build, then touches nothing, with the desk checking parties in by itself):
+
+| Day | Attentive: income / buzz / rating / closed / attractions / staff | Idle: income / buzz / rating / closed |
+|---|---|---|
+| 3 | $231 / 69 / 49 / 0 / 2 / 2 | $231 / 77 / 52 / 0 |
+| 5 | $325 / 50 / 54 / 0 / 2 / 3 | $175 / 73 / 28 / 0 |
+| 10 | $280 / 19 / 53 / 0 / 2 / 5 | $270 / 40 / 20 / 2 |
+| 15 | $310 / 28 / 51 / 0 / 4 / 6 | $0 / 5 / 21 / 3 |
+| 20 | $193 / 31 / 55 / 0 / 5 / 6 | $0 / 5 / 19 / 4 |
+
+Income on days 11 to 20: attentive $4,129 (was $5,054), idle $640; guests served by day 20: 353 against 274.
+
+Tests: `tests/staff.test.js` (10 tests, in `npm test`): breaks empty a post (and theft goes up with security away), shift
+end and days off with the holes listed, stress builds/warns/quits and leaves a hole, stressed staff work slower,
+covering adds stress, a raise/break/day off/Staff Room lowers it, old saves, the walk-away owner fails, the scripted
+player's shift handling. Screenshots: `node tests/shots-staff.js` writes `tests/shots/pw-staff-break`, `pw-staff-shifts`,
+`pw-staff-quit` (desktop and phone). Golden replays re-exported (`unity/golden`).

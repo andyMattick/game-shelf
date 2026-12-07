@@ -672,6 +672,9 @@
   DY.desk = (c, w, h, now, st) => { if (st.n > 0) { c.fillStyle = 'rgba(255,210,63,' + (0.35 + 0.25 * Math.sin(now * 6)) + ')'; c.beginPath(); c.arc(12, 13, 6, 0, 7); c.fill(); } };
   ST.camera = (c, w, h) => { blob(c, 9, 3, 14, 6, 3, '#495057'); blob(c, 4, 9, 22, 13, 5, '#343a40'); dot(c, 22, 15.5, 4.2, '#111'); dot(c, 22, 15.5, 2, '#4cc9f0'); };
   DY.camera = (c, w, h, now) => { if (Math.floor(now * 1.5) % 2) dot(c, 8, 12, 1.8, '#ff2d55'); };
+  // Staff Room (Dec 7 2026): a green door, a little sofa, a kettle and a STAFF sign
+  ST.staffroom = (c, w, h) => { blob(c, 1, 1, w - 2, h - 2, 8, '#a7c957'); bean(c, 4, 4, w - 8, 12, '#386641', 4); txt(c, 'STAFF', w / 2, 12.6, '#f2e8cf', 7); bean(c, 6, h - 26, 30, 14, '#bc4749', 5); bean(c, 8, h - 32, 26, 8, '#9c3a3c', 4); bean(c, w - 22, 22, 14, 30, '#386641', 3); dot(c, w - 11, 38, 1.6, '#ffd23f'); bead(c, 44, h - 20, 4, '#f2e8cf'); };
+  DY.staffroom = (c, w, h, now, st) => { const t = tq(now); for (let i = 0; i < 3; i++) { const k = (t * 0.7 + i * 0.33) % 1; c.globalAlpha = (1 - k) * 0.7; dot(c, 44 + Math.sin(t * 3 + i) * 1.5, h - 26 - k * 10, 1.4 + k, '#fff'); } c.globalAlpha = 1; };
   ST.locker = (c, w, h) => { blob(c, 1, 1, w - 2, h - 2, 5, '#3c5a73'); for (let i = 0; i < 4; i++) { bean(c, 4 + i * 14.5, 4, 12.5, h - 9, '#577590', 3); dot(c, 14 + i * 14.5, h / 2, 1.5, '#ffd23f'); } };
   ST.shoes = (c, w, h) => { blob(c, 2, 0, w - 4, 15, 5, '#6b0f1a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { bean(c, 5 + i * 14.4, 2.4 + j * 6.3, 12.6, 5.4, '#3d0710', 2); bean(c, 7 + i * 14.4, 3.6 + j * 6.3, 8.6, 3.2, (i + j) % 2 ? '#7bd8ff' : '#fff0d2', 1.5); } counter(c, 2, 14, w - 4, 17, '#c1121f'); bean(c, 17, 18, 30, 9, '#2a0a0a', 4); txt(c, 'SHOES', 32, 25, '#ffe8a3', 7.4); };
   ST.sanitizer = (c, w, h) => { blob(c, 5, 4, 22, 24, 7, '#00b4d8'); bean(c, 8, 7, 16, 6, '#caf0f8', 3); bean(c, 9, 16, 14, 8, '#07324a', 3); dot(c, 16, 10, 2, '#0077b6'); bead(c, 23, 26, 1.4, '#ffd23f'); };
