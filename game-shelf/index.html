@@ -68,6 +68,13 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .label span{font-size:13px;opacity:.92}
 .box.later .cover img{filter:grayscale(.75) brightness(.7)}
 .later-tag{position:absolute;top:8px;left:-6px;z-index:2;background:#3b3a36;color:#fff;font-weight:800;font-size:13px;padding:2px 10px 2px 8px;border-radius:0 99px 99px 0;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.upd{position:absolute;left:4px;right:4px;bottom:2px;font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd b{color:var(--lamp)}
+.news{margin:8px 0;border-radius:10px;background:rgba(0,0,0,.05);padding:6px 10px}
+.news summary{cursor:pointer;font-weight:800;min-height:32px;line-height:32px}
+.news ul{margin:4px 0 6px;padding-left:18px;max-height:180px;overflow:auto}
+.news li{margin:4px 0;font-size:14px}.news li span{opacity:.65;font-size:12px;margin-right:4px}
+.news li.fresh{font-weight:700}.news li em{font-style:normal;background:var(--tomato,#e0523a);color:#fff;border-radius:99px;padding:0 7px;font-size:11px;margin-left:4px}
 .new{position:absolute;top:8px;left:-6px;z-index:2;background:var(--tomato);color:#fff;font-weight:800;font-size:13px;padding:2px 10px 2px 8px;border-radius:0 99px 99px 0;box-shadow:0 2px 0 rgba(0,0,0,.25)}
 .soon{aspect-ratio:3/4;border:3px dashed rgba(243,239,228,.25);border-radius:8px;display:grid;place-items:center;text-align:center;color:var(--muted);padding:14px;font-weight:600}
 
@@ -171,6 +178,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 
 <script src="config.js"></script>
 <script src="games.js"></script>
+<script src="updates.js"></script>
 <script src="leaderboard.js"></script>
 <script src="net.js"></script>
 <script src="account.js"></script>
@@ -273,13 +281,30 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   }
 
   // ---------- shelf ----------
+  // ---------- what's new (updates.js, made by tools/whats-new.mjs from git history) ----------
+  const UPD = window.ARCADE_UPDATES || {};
+  const lastPlayed = id => { try { return localStorage.getItem('arcade:lastPlayed:' + id) || ''; } catch (e) { return ''; } };
+  const markPlayed = id => { try { localStorage.setItem('arcade:lastPlayed:' + id, new Date().toISOString().slice(0, 10)); } catch (e) { /* blocked */ } };
+  const niceDate = d => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  const newSince = g => { const lp = lastPlayed(g.id); return lp ? (UPD[g.id] || []).filter(u => u.date >= lp) : []; };
+  function updLine(g) {
+    const u = (UPD[g.id] || [])[0]; if (!u || g.soon) return '';
+    const n = newSince(g).length;
+    return `<div class="upd">Updated ${esc(niceDate(u.date))}${n ? ` · <b>${n} new since you played</b>` : ''}</div>`;
+  }
+  function updList(g) {
+    const list = UPD[g.id] || []; if (!list.length) return '';
+    const lp = lastPlayed(g.id);
+    return `<details class="news"${lp && list[0].date >= lp ? ' open' : ''}><summary>What's new${lp ? '' : ''} (updated ${esc(niceDate(list[0].date))})</summary><ul>${list.map(u => `<li${lp && u.date >= lp ? ' class="fresh"' : ''}><span>${esc(niceDate(u.date))}</span> ${esc(u.text)}${lp && u.date >= lp ? ' <em>New</em>' : ''}</li>`).join('')}</ul>${lp ? `<div class="mini">You last played on ${esc(niceDate(lp))}.</div>` : ''}</details>`;
+  }
+
   function renderShelf() {
     const box = $('#shelf'); box.innerHTML = '';
     const fresh = g => g.added && (Date.now() - new Date(g.added).getTime()) < 14 * 864e5;
     GAMES.slice().sort((a, b) => (!!a.soon - !!b.soon) || (b.added || '').localeCompare(a.added || '')).forEach(g => {
       const slot = document.createElement('div'); slot.className = 'slot';
       slot.innerHTML = `<button class="box${g.soon ? ' later' : ''}" style="--band:${g.band}" aria-label="${esc(g.name)}: ${g.soon ? 'coming soon' : esc(g.players) + ', ' + esc(g.time)}">${g.soon ? '<span class="later-tag">Coming soon</span>' : fresh(g) ? '<span class="new">New</span>' : ''}
-        <div class="cover"><img alt="" src="covers/${g.id}.jpg" loading="lazy"><div class="label"><b>${esc(g.name)}</b><span>${esc(g.players)}, ${esc(g.time)}</span></div></div></button>`;
+        <div class="cover"><img alt="" src="covers/${g.id}.jpg" loading="lazy"><div class="label"><b>${esc(g.name)}</b><span>${esc(g.players)}, ${esc(g.time)}</span></div></div></button>${updLine(g)}`;
       slot.querySelector('.box').onclick = () => openGame(g);
       box.appendChild(slot);
     });
@@ -291,6 +316,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   async function openGame(g) {
     const o = overlay(`<div class="sheet game"><img class="cv" alt="" src="covers/${g.id}.jpg"><div class="body">
       <h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. Play against bots, pass one device around, or share a room code.</p>
+      ${updList(g)}
       <div class="row"><button class="btn play" id="go">Play</button><button class="btn" data-close>Back to the shelf</button></div>
       <div class="mini" id="mini">Checking the score pad</div></div></div>`);
     if (g.soon) { o.querySelector('#go').remove(); o.querySelector('#mini').textContent = 'Coming soon. This one is still being finished.'; return; }
@@ -303,7 +329,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   // ---------- playing a game inside the shelf ----------
   let frame = null, current = null;
   function play(g, query) {
-    current = g;
+    current = g; markPlayed(g.id);
     frame = document.createElement('div'); frame.id = 'frame';
     frame.innerHTML = `<div class="bar"><button id="back">Shelf</button><b>${esc(g.name)}</b></div><div class="view"><iframe title="${esc(g.name)}" src="games/${g.id}/index.html${query || ''}" allow="clipboard-write; autoplay"></iframe></div>`;
     document.body.appendChild(frame); document.body.style.overflow = 'hidden';

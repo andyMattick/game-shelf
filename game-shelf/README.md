@@ -69,3 +69,6 @@ become Pet World's Arcade later. Its score pad would then read from Pet World's 
 
 ## Design
 See `DESIGN.md`. Each game also has its own design plan in its folder.
+
+## What's new on each game
+Every game card shows when it was last updated, and "N new since you played" (the device remembers when you last played each game). The game's sheet lists its recent changes, marking the new ones. The list comes from `updates.js`, made from git history: run `node game-shelf/tools/whats-new.mjs` after committing a game update, then commit `updates.js`. The commit's first line becomes the change note, so write it for players ("Pinwheel: parties bowl together").
