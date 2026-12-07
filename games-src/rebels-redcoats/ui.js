@@ -1,4 +1,4 @@
-/* Rebels & Redcoats: title, turns, the muster screen for stacking armies, skirmish cards, battles, online rooms, bots. */
+/* Patriots’ Road (was Rebels & Redcoats): title, turns, the muster screen for stacking armies, skirmish cards, battles, online rooms, bots. */
 (function () {
   'use strict';
   const RC = window.RC, MAP = RC.MAP, TW = MAP.TOWNS, Snd = window.RCSound, Net = window.GameNet, RND = window.RCRender, Help = window.RCHelp;

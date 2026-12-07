@@ -1,4 +1,4 @@
-/* Rebels & Redcoats: tiny synthesized sound effects (no audio files). */
+/* Patriots’ Road (was Rebels & Redcoats): tiny synthesized sound effects (no audio files). */
 (function (root) {
   'use strict';
   let ac = null, on = true, master = null;

@@ -28,7 +28,7 @@ window.ARCADE_GAMES = [
     added: '2026-11-28'
   },
   {
-    id: 'rebels-redcoats', prefix: 'rc', name: 'Rebels & Redcoats', players: '2 players or vs a bot', time: 'about 45 minutes', band: '#8a2a1c',
+    id: 'rebels-redcoats', prefix: 'rc', name: 'Patriots\u2019 Road', players: '2 players or vs a bot', time: 'about 45 minutes', band: '#8a2a1c',
     blurb: 'The whole Revolution on one 3D map. March stacked armies, sail the Royal Navy, draw skirmish cards, and capture Washington or every British general.',
     added: '2026-11-28'
   },

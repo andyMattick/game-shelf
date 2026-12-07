@@ -1,4 +1,4 @@
-/* Rebels & Redcoats: the map of the colonies. Towns joined by roads, ports joined by the sea lanes.
+/* Patriots’ Road (was Rebels & Redcoats): the map of the colonies. Towns joined by roads, ports joined by the sea lanes.
  * x/z are map coordinates (east is +x, south is +z), from longitude and latitude. */
 (function (root) {
   'use strict';

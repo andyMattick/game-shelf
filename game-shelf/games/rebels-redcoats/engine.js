@@ -1,4 +1,4 @@
-/* Rebels & Redcoats: the rules. The whole War of Independence on one map, with armies as stacks.
+/* Patriots’ Road (was Rebels & Redcoats): the rules. The whole War of Independence on one map, with armies as stacks.
  * Pure: newGame(opts) -> state; check(st, side, act) -> error|null; apply(st, side, act) -> new state.
  * Each turn a side makes two moves (an army marches a road, or a British army sails between ports).
  * Marching into an enemy town starts a battle (dice). Ending a move next to the enemy starts a skirmish: draw a card.

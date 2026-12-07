@@ -1,4 +1,4 @@
-// NODE_PATH=$(npm root -g) node tests/smoke.js [desktop|phone|both]: the smoke test for Rebels & Redcoats.
+// NODE_PATH=$(npm root -g) node tests/smoke.js [desktop|phone|both]: the smoke test for Patriots’ Road.
 // On desktop (1280x800) and phone (390x844): load the game, start a game against bots with the guided tour marked
 // done and Fast bots on, play a few turns (this tab's seat is played by the game's own bot through the UI's commit,
 // like taps; the bots take their own turns at Fast speed), open the ☰ menu, then How to play, and check there are no
