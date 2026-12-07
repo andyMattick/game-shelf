@@ -46,12 +46,12 @@ Andy's decisions, built as asked; our defaults are marked **(default, flagged)**
 - Starts come from the seed each war, **at least 5 steps from every other start, a sea crossing counting as 1**. Seats
   keep their colours (seat 1 purple...) and take the starts in order; turn order follows the seats.
 - **Not possible for 5 or 6 players** on this map: even unmerged, at most 4 provinces are 5 steps apart, because one sea
-  zone puts its whole coast 1 step apart. **Default, flagged: 5 steps for 2 to 4 players, 4 for 5 and 6.**
+  zone puts its whole coast 1 step apart. **5 steps for 2 to 4 players, 4 for 5 and 6 (Andy, Dec 7: approved).**
 
 ### The fairness check (`fairness`), on every map
 - every start at least the gap above from every other;
-- **tribute within 2 steps of each start within 20% of the average (default, flagged); for 6 players 25%**: six starts
-  4 apart leave about 75 possible sets on the whole map, none within 20% (default, flagged);
+- **tribute within 2 steps of each start within 20% of the average (default, flagged); for 6 players 25% (Andy, Dec 7:
+  approved)**: six starts 4 apart leave about 75 possible sets on the whole map, none within 20%;
 - wood and stone land 3 to 5 land steps from each start (the resources rule: at least 2 such provinces per start);
 - every province reachable.
 - A seed whose map fails tries the next variant (merges and starts again from the seed and variant + 1), so the same seed
@@ -68,10 +68,14 @@ Andy's decisions, built as asked; our defaults are marked **(default, flagged)**
   Every province reachable on every map. A map takes about 20 to 80 ms to make.
 
 ### Saves and replays
-- **Kept: the `classic` map (default, flagged)**: the 47 provinces and 17 seas of before, grown inside the old box on the
-  new grid; a check of neighbours and coasts against the old map.js found no difference. A state without `st.map` (every
-  save and room from before) loads on it; `options.map = 'classic'` still makes a classic war (the rules tests that need
-  fixed ground use it). New wars always get a generated map; the classic board is not offered on the title screen.
+- ~~**Kept: the `classic` map (default, flagged)**: the 47 provinces and 17 seas of before; a state without `st.map` loads
+  on it; `options.map = 'classic'` makes a classic war.~~ **Replaced by Andy, Dec 7, 2026: the classic map and old-save
+  support are dropped.** The classic board is gone from `map.js`; before any war is loaded the whole unmerged map (78
+  provinces) is in use (`LRMap.use(null)`, kind `base`). A state without a generated `st.map` (a save or room from
+  before) is refused: every rules call throws `LR.OLD_SAVE`, "This save is from an older version and can't be
+  continued" (`LR.isOldSave`); Continue clears such a save and shows the message, and an online room with one is left
+  with the same message. `options.map` is ignored. The rules tests that need fixed ground use `tests/fixed-map.js`:
+  every base province on its own, with the old classic homes (Egyptus is Aegyptus now), passed as `options.mapSpec`.
 
 ### Not copied from the old board game (Andy: change what matches)
 Compared with what we know of the original 1984 game (from memory: its rulebook isn't here). Changed, old → new:
@@ -113,6 +117,42 @@ Compared with what we know of the original 1984 game (from memory: its rulebook 
   rather than ending its buying (a bot choice only).
 - Olympics (Dec 7, later rules), per Games: 1.33 infantry, 0.86 cavalry, 0.45 catapults and 0.17 generals sent (all
   lost), 115 talents in fees, 152 medal talents won (874 Games in 300 wars).
+
+## How the war ends, Dec 7 (Andy's decisions, Dec 7, 2026)
+
+- **A points ending is fine** in a war of N years. **A "last Caesar standing" war must end by capture** (the setup's "How
+  the war ends" choice). The 60-round safety net stays as a backstop only (default, flagged); the bots are tuned so
+  most last-Caesar wars end by capture well before it. **Target (default, flagged): 80% or more by capture, median under
+  45 rounds.**
+- **Why they didn't**: on the generated maps the bots attacked far less (about 2.5 land attacks a war against 6 on the
+  classic map) and about 5% of last-Caesar wars ended by capture. Three causes, found by playing the stalled wars out:
+  1. each legion (at most 7) judged an attack alone, so armies that could win together never moved;
+  2. the last two empires very often stand on different landmasses (Europe against Asia and Africa: the Bosporus and
+     the straits need a galley), and the bots had no plan to carry the war across the sea;
+  3. big bands of troops sat with no general to lead them (they can't march alone), and treasuries piled up.
+- **What changed (bot choices only: never the dice, the rules or what a bot can see):**
+  - **Joint attacks** (`joinIn`, every war): a legion counts the friendly legions next to the target that can still march
+    this turn (55% of their strength), so armies gather and strike together; the next legions see the first one there
+    and follow.
+  - **War fever** (`fever`, `FEVER_FROM`, `FEVER_SPAN`, `FEVER_MAX`; last-Caesar wars only): from round 8 (year 3) it
+    rises to 1 by round 28 (year 7) and on to 2 by round 48 (year 12). With it: slimmer odds for an attack (down to 0.82 of the
+    enemy's strength, and a little slimmer again on an army with a Caesar in it), a smaller home guard, the joint attack
+    counting more of its neighbours, big armies (from 3 units at full fever) marching on the rival Caesars wherever they
+    stand (an isolated Caesar away from home is a target too), **the weak hunted** (a bonus to attack a rival with far
+    less under arms, `powerOf`), **no peace for a weaker rival** (bots refuse more and more of their envoys, and offer
+    fewer), new troops mustered in a city with a general near the front instead of piling up at home, a smaller
+    garrison kept in a threatened city, **empty-handed generals fetching leaderless bands** of 8 or more, sieges stormed
+    sooner, and with Sieges on up to 3 more catapults kept (walls stand between them and the last Caesars). In
+    simultaneous orders a rich bot buys troops in threes, so one Caesar's revealed buys stay within the 60 effects the
+    queue keeps (the sims caught a reveal of 64).
+  - **Bridges across the sea** (`landmass`, `bridgeSea`, `bridgePull`; fever only): when a bot's legions are stranded on a
+    landmass with no rival Caesar, it keeps 3 to 8 galleys (by fever), launches them where the crossing is, and sails
+    them to the sea that joins its nearest stranded legions to the rival Caesar's coast; a blockade there is attacked by
+    the whole fleet nearby instead of one galley at a time.
+- **Tried and not kept: the squeeze.** A rising-inflation squeeze in last-Caesar wars (one more price step each year from
+  year 10, up to ×6) changed nothing measurable (72% by capture with it, 74% without, the same 100 wars): new troops
+  are not what keeps the last Caesars alive; the sea and the leaderless bands are. So no squeeze ships; the bots do it.
+- Numbers before and after: the README, "Andy's decisions of Dec 7, 2026 (after the new map)".
 
 ## Simultaneous orders (Dec 5, 2026)
 
@@ -755,8 +795,13 @@ chose, **(ours, flagged)**.
   **(default, flagged)**. Bots get it the same way (on their seeded scores). The entry sheet shows it ("General Agrippa,
   level 3: +10% to javelin, chariot race, archery"); the scores sheet marks a lifted score "🎖️ +10%".
 - A Caesar can't be sent; heroes can (they are generals).
-- **Tries** (`olyTries`) **(default, flagged)**: each troop type sent enters its event; 1 unit gives 1 try, 2 give 2, 3 or
-  more give 3; the best try counts. More than 3 only adds to what is sent.
+- ~~**Tries** (`olyTries`) **(default, flagged)**: 1 unit gives 1 try, 2 give 2, 3 or more give 3; the best try counts.~~
+  **Replaced by Andy, Dec 7, 2026: one throw per event** (`olyTries` is 1 for any entry). **Extra units add to that one
+  throw** (`olyExtra`, `OLY_EXTRA`, `OLY_EXTRA_MAX`): each extra unit of the event's type sent (2+ infantry, 2+ catapults,
+  2+ generals...) adds **+10%, at most +30% (default, flagged)**, added to a general's level bonus (`olyLevel`) and
+  applied like it (farther or more points; less time or less miss; within the event's range). The entry sheet and the
+  how-to card say it ("3 catapults: one shot, +20%"); the scores sheet's 🎖️ mark shows the total lift, and each result
+  row keeps `extra` and `lv` beside `bonus`. Bots now send 1 to 3 of a type (the third less readily).
 - If nobody sends anyone, the Games are called off and the round goes on.
 
 ### The events (`olympics.js`; each about 30 seconds)
@@ -772,7 +817,7 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
 
 - For each event: a **3-second how-to card** (it starts by itself, or tap Start), then **one free practice try that
   doesn't count** (ours, flagged: we read "a practice-free first try" as a free practice first; it can be skipped),
-  then the scored tries, then a **result screen** with every try and the best.
+  then the one scored throw (Andy, Dec 7), then a **result screen** with the throw and its lift.
 - **Phones and computers** (hard requirement): touch (tap, hold the aim buttons, swipe to steer, drag on the field to aim)
   and mouse and keyboard (click, Space, the arrow keys). Big on-screen buttons on phones (at least 44 px; 56 px on a
   phone held upright), keyboard hints on computers. Every screen fits phone portrait, phone landscape and desktop
@@ -780,7 +825,7 @@ art made in code. The existing sound module cheers a new best and a near-bullsey
 - **Fair on a slow phone** (ours): every bar and target moves by the clock, a press is judged at the moment it is made,
   and the race runs in fixed 1/120 s steps of race time (a stall in the browser is not race time), so the frame rate
   never changes a score. While the events are on screen the map stops drawing under them.
-- Scores are checked by the engine (`olyScore`): the right number of tries for each event entered, each a number in the
+- Scores are checked by the engine (`olyScore`): one throw for each event entered (Andy, Dec 7), each a number in the
   event's range, kept to ~~one decimal~~ **the hundredth (0.01; Andy, Dec 7, later: `olyPrecision`)**: javelin metres, race
   seconds, distance from the bullseye and archery points (each arrow now scores to the hundredth, the nearer the gold the
   more) are measured and shown to 0.01, so ties are rare; shared medals stay for exact ties. Bots' seeded scores use the
