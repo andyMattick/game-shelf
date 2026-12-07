@@ -87,10 +87,18 @@
       leaders: [], galleys: [], battles: [], battle: null, treaties: [], offers: [], oath: {}, weather: { season: 0, land: {}, sea: {} }, log: [], fx: { seq: 0 }, fxq: [], winner: null };
     st.gid = st.seed;
     // every war its own map (Dec 7, 2026): sized to the players, merged and with starts from the seed (map.js); the seats
-    // keep their colours (seat 1 purple, seat 2 crimson...) and take the starts in order. The classic board is gone (Andy,
+    // keep their colours (seat 1 purple, seat 2 crimson...) and take the starts dealt to them (homeDeal). The classic board is gone (Andy,
     // Dec 7, 2026). mapSpec: the same map again (another war on this board; tests that stage a war on fixed ground)
     const ms = o.mapSpec; delete o.mapSpec; delete o.map;
-    st.map = ms && ms.kind === 'gen' && ms.n === n && Array.isArray(ms.groups) && Array.isArray(ms.homes) && ms.homes.length >= n ? clone(ms) : LRMap.generate(st.gid, n); LRMap.use(st.map);
+    const again = !!(ms && ms.kind === 'gen' && ms.n === n && Array.isArray(ms.groups) && Array.isArray(ms.homes) && ms.homes.length >= n);
+    st.map = again ? clone(ms) : LRMap.generate(st.gid, n); LRMap.use(st.map);
+    // homeDeal (Dec 7, 2026): which seat takes which start is dealt from the seed. map.js picks the starts one after
+    // another, each far from those before, so the later starts lie farther from the rivals (300 maps: at 4 players the 4th
+    // start is 24 land steps from its nearest rival, the others 13 to 18; at 6, 32 rising to 41); in seat order that went to
+    // the last seats. A replayed map (mapSpec) keeps its seats' homes
+    if (!again) { const H = st.map.homes, near = st.map.fair && st.map.fair.near, k = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rh(st, -10 - i) * (i + 1)); [k[i], k[j]] = [k[j], k[i]]; }
+      st.map.homes = k.map(i => H[i]).concat(H.slice(n)); if (Array.isArray(near) && near.length === n) st.map.fair.near = k.map(i => near[i]); }
     const homeIds = st.map.homes.slice(), colOf = i => i;
     st.own = P.map(() => -1); st.city = P.map(() => 0); st.fort = P.map(() => 0); st.army = P.map(() => ({}));
     const S0 = o.richStart ? RICH : START;
@@ -109,6 +117,12 @@
     st.players.forEach(p => { if (p.bot && !p.persona) p.persona = free.shift() || PERSONA_KEYS[p.id % PERSONA_KEYS.length]; });
     if (o.resources) resStart(st); // resources (an option): wood and stone land, mines, workers and craftsmen
     st.players.forEach(p => (p.income = income(st, p.id)));
+    // firstSeat (Andy, Dec 7, 2026): who goes first (normal turns) and holds the 🦅 token first (simultaneous orders) comes
+    // from the war's seed, not always seat 1; the turn order keeps going round the table from there. A hash of the game
+    // id, so the game's dice are untouched and a replay is exact. options.firstSeat: a war staged by hand (tests) names it
+    const fs0 = o.firstSeat; delete o.firstSeat;
+    const first = Number.isInteger(fs0) && fs0 >= 0 && fs0 < n ? fs0 : Math.floor(rh(st, -1) * n) % n;
+    st.order = st.order.slice(first).concat(st.order.slice(0, first));
     st.turn = st.order[0];
     rollWeather(st);
     log(st, `Ave! ${n} Caesars march for the throne. ${st.players[st.turn].name} moves first.`);
@@ -1554,9 +1568,9 @@
     return o;
   }
   // the standings: most points; ties go to more land (by value), then the bigger treasury, then more generals, then the
-  // Caesar later in the turn order (who had one turn fewer)
+  // Caesar later in the turn order (who had one turn fewer); in simultaneous orders, later in 🦅 token order (not by seat)
   function standings(st) {
-    const rows = st.players.map(p => ({ pid: p.id, out: p.out, pts: points(st, p.id), land: income(st, p.id), gold: p.gold, gens: st.leaders.filter(l => l.alive && l.pid === p.id && l.kind === 'general').length, oi: st.order.indexOf(p.id) }));
+    const rows = st.players.map(p => ({ pid: p.id, out: p.out, pts: points(st, p.id), land: income(st, p.id), gold: p.gold, gens: st.leaders.filter(l => l.alive && l.pid === p.id && l.kind === 'general').length, oi: st.sim ? rankOf(st, p.id) : st.order.indexOf(p.id) }));
     return rows.sort((a, b) => (a.out - b.out) || b.pts.total - a.pts.total || b.land - a.land || b.gold - a.gold || b.gens - a.gens || b.oi - a.oi);
   }
   const roundsLeft = st => st.opts.roundLimit ? Math.max(0, st.opts.roundLimit - st.round) : null;
