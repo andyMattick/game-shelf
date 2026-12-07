@@ -117,6 +117,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-07",
+   "text": "Autosave when you leave the tab and every minute of play, so Continue always works"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Send home early on staff cards; tougher goals on Pizza Panic, Staff Meeting and Inspection Day"
   },
   {
@@ -142,10 +146,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-04",
    "text": "3D view (Babylon.js), lanes for up to 4 bowlers, bowlers fetch the ball from the return, Lane Tables and Servers"
-  },
-  {
-   "date": "2026-12-03",
-   "text": "Drag then confirm to build or move, tap twice to spend, Again buttons for recent buys and repairs, music restarts after reload on iPhone"
   }
  ]
 };
