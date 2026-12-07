@@ -44,8 +44,16 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 
 ## Updates (optional, chosen on the title screen)
 - **How the war ends**: *Last Caesar* (the classic fight to the end, with a 60-round safety net scored on points), or a
-  **war of 3, 5 or 8 years** (5 by default; 4 rounds a year) won on victory points. This replaces the old 20-round
-  "short war" switch: an old saved choice or saved game with it becomes a 5-year war.
+  **war of 10 years** (the default) or **5 years** (the short game), 4 rounds a year, won on victory points. This
+  replaces the old 20-round "short war" switch: an old saved choice or saved game with it becomes a 5-year war. Andy,
+  Dec 6, 2026: "Let's make 10 years the default, 5 years the short game." The 3- and 8-year buttons are gone (a saved
+  3 becomes 5, an 8 becomes 10; a game already under way keeps its length), and **Simultaneous orders** are on by
+  default: everyone buys and gives orders at once. The first time an older device opens the game, its saved setup
+  switches to 10 years and simultaneous orders once (Last Caesar stays Last Caesar); after that its choices are kept.
+  Seats (all-bot wars on the Dec 6 engine, 150 each, 2 to 6 players): in a 10-year war one at a time, the first seat
+  wins 19 of 30 six-player wars (a fair share is 5); with simultaneous orders it wins 11 of 30 (seats at 6 players
+  11 / 4 / 2 / 0 / 9 / 4, at 5 players 5 / 8 / 6 / 8 / 3). Still uneven (the third and fourth seats win least), but far
+  closer. A 10-year war runs about 41 rounds (the 5-year war about 21), so it takes roughly twice as long.
 - **Weather** (on): each round is a season. Storms close seas to sailing; snow, mud and sandstorms end a march on
   entering and limit a march that starts in them to 1 province; attackers in snow roll at -1.
 - **Arena battles** (on): land battles move to a battlefield (below). Each player can switch back to the map battle

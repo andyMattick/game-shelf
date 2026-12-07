@@ -5,7 +5,7 @@ need more room than a README line.
 
 ## Simultaneous orders (Dec 5, 2026)
 
-Andy: a setup option, **"Simultaneous orders"**, off by default. With it off the game plays exactly as before (one
+Andy: a setup option, **"Simultaneous orders"**, off by default (on by default since Dec 6, 2026, with a 10-year war: Andy, "Let's make 10 years the default, 5 years the short game"). With it off the game plays exactly as before (one
 Caesar at a time; `tests/sim.js` gives the same numbers to the last digit). With it on, every Caesar acts at once and
 the marches are revealed together. Andy wrote the battle and collision rules himself and revised swaps and long
 marches the same day, then added the token, the timer, a diplomacy round and sealed bids; the versions below are his
