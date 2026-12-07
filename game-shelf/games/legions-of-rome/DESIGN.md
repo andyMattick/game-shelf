@@ -5,7 +5,7 @@ need more room than a README line.
 
 ## Simultaneous orders (Dec 5, 2026)
 
-Andy: a setup option, **"Simultaneous orders"**, off by default (on by default since Dec 6, 2026, with a 10-year war: Andy, "Let's make 10 years the default, 5 years the short game"). With it off the game plays exactly as before (one
+Andy: a setup option, **"Simultaneous orders"**, off by default. With it off the game plays exactly as before (one
 Caesar at a time; `tests/sim.js` gives the same numbers to the last digit). With it on, every Caesar acts at once and
 the marches are revealed together. Andy wrote the battle and collision rules himself and revised swaps and long
 marches the same day, then added the token, the timer, a diplomacy round and sealed bids; the versions below are his
@@ -214,6 +214,7 @@ secret to storm, dig in or leave.
 - **Relief** (`siegeRelief`): replaced on Dec 6, 2026 by the relief attack (see "Sealed cities and relief attacks").
 - **Support** (`siegeSupport`): troops the besieger marches in to help a dug-in siege don't shoot the turn they arrive.
 - **One besieger (default)**: while a siege is on, only the owner and the besieger may march into the province.
+  **Replaced on Dec 7, 2026** (`reliefAny`): anyone may march in, but only to attack the besiegers (see "Dec 7, 2026").
 - **No peace during a siege (default)**: the besieger and the besieged can't sign peace until the siege is lifted.
 - **Ends**: when either side has no troops left there. A besieged province pays tribute but its mine yields nothing
   and nothing can be unloaded there (`siegeStops`).
@@ -300,7 +301,8 @@ player has to attack the besiegers, who then get the defender's first roll. This
     first each exchange **(default, flagged: battles there have no retreat)**. If the besiegers are destroyed the siege
     is over and the owner wins it; if the relief is destroyed (its leaders captured), the siege exchange goes on.
 - **Who may relieve (default, flagged)**: only the city's owner, as before (`siegeOne`: in normal turns only the owner
-  and the besieger march into a besieged province). The besieger may still bring support to his camp
+  and the besieger march into a besieged province). **Replaced on Dec 7, 2026 by Andy** (`reliefAny`): anyone may attack
+  the besiegers; a third Caesar is no longer refused. See "Dec 7, 2026". The besieger may still bring support to his camp
   (`siegeSupport`): those troops don't enter the city.
 - **Recruits (default, flagged)**: troops bought at a besieged home still appear there; they are raised inside, not
   sent in.
@@ -388,7 +390,8 @@ raise prices.
 ### Open questions for Andy (Dec 6, later)
 - The catapult numbers: −1 for each catapult beyond the first and −1 with a sapper or an engineer, never below 2?
 - A destroyed relief column's leaders are captured; in simultaneous orders a relief attack is fought to the end. OK?
-- Only the owner may relieve his city (a third Caesar can't attack the besiegers there). OK?
+- Only the owner may relieve his city (a third Caesar can't attack the besiegers there). OK? **Answered Dec 7: no, anyone
+  may (`reliefAny`).**
 - Promotion offer with the cap full or no winning infantry: no offer and the count restarts. An unanswered offer in
   normal turns promotes at the last win when the turn ends. OK?
 - A siege without catapults only stops the city's mine and unloading. Should a long siege also starve the defenders?
@@ -400,6 +403,121 @@ raise prices.
   wall is the one that needs a siege train), or let a lone catapult hit stone on 5+?
 - Wood and stone: with walls taking only their recipe (2), bots now spend 71% (normal) and 70% (simultaneous) of what
   they dig and keep 37 and 26 a Caesar: inside the 70-90% target, at its lower edge. Leave it, or dig a little less?
+
+## Dec 7, 2026: short rations, siege terms, relief by anyone, desertion, generals' levels
+
+Andy decided these on Dec 7, 2026. Each sentence names its rule in `engine.js` (the "Dec 7, 2026" section;
+`LR.DEC7_RULES` lists them; `tests/rules-dec7.js` checks every one). Defaults Andy hasn't set are marked
+**(default, flagged)**. Dice are the game's seeded dice only. Rations and terms need the Sieges option (there are no
+dug-in sieges without it); desertion and the generals' levels are part of every game, in both modes.
+
+### Short rations (Sieges on)
+- **Short rations** (`rations`): in a dug-in siege, from its **4th siege turn** the trapped defenders roll 1 die, and 1
+  more die each siege turn after (2 on the 5th, 3 on the 6th). The round it was dug in is siege turn 1 (the siege's
+  `since`); normal turns roll at the start of the besieger's battles, simultaneous orders at the start of that siege's
+  battle, once a round either way.
+- **Each 6 loses a unit, infantry first** (`rationsDice`), then cavalry, then catapults. Only the sealed garrison rolls
+  (a relief column outside does not). A banner reads "🍞 Short rations"; the map shows 🍞 and the dice on the city.
+
+### Siege terms (Sieges on)
+- **Terms** (`terms`): the besieged Caesar may offer the besieger talents, wood, stone, prisoners (the besieger's
+  generals he holds) and one of his own generals (with his level) to lift the siege. It is an ordinary offer: envoys on
+  his own turn in normal turns (the 🤝 Deals sheet), the secret diplomacy round in simultaneous orders, answered like any
+  other offer, and checked again when it is answered.
+- **Accepted** (`termsCease`): the goods change hands, the besiegers march out to their own or unowned land next door with
+  no enemy in it, with **no parting shot** (default), and the two keep a **ceasefire for 2 rounds** (default, flagged:
+  the rest of this round and the next 2). With nowhere to go, the besiegers camp where they are, at peace (default,
+  flagged). In simultaneous orders the marching out doesn't use up the round's order (default).
+- **Bots** (`termsBot`): a besieged bot offers terms when the besiegers look stronger than its garrison or short rations
+  are near, more often the peaceful ones, about what lifting the siege is worth (`termsWorth`: from the province's value,
+  a city, a home); a besieging bot accepts terms worth that, asking more when it is winning and less when it is losing,
+  the warlike ones more. Public information only.
+
+### Relief by anyone (changes the Dec 6 seal rule)
+- **Anyone may relieve** (`reliefAny`): any Caesar, not only the city's owner, may march into a besieged province to
+  attack the besiegers; a third Caesar is no longer refused. It is a relief attack: the besiegers fire first, only the
+  column fights, and nobody's troops enter the sealed city while the siege stands. A relief never takes the city.
+  Marching on the besiegers doesn't break a treaty with the city's owner (the column never touches him).
+- **Ceasefire after a broken siege** (`reliefCease`): when a relief destroys the besiegers (the siege is broken), a
+  ceasefire binds every side in that siege, the besiegers, the city's owner and the relievers, for 2 rounds
+  **(default, flagged)**. "Drives them out" can't happen yet: besiegers in a relief battle have no retreat (both modes).
+  The owner's own relief that breaks the siege brings the same ceasefire **(default, flagged)**.
+- **Bots** (`reliefAny`): a third Caesar relieves when it suits his personality: only with a column clearly stronger than
+  the besiegers, more for the just and the peaceful, more against a besieger richer than the city's owner.
+
+### Ceasefire (siege terms and relief attacks)
+- **Ceasefire** (`ceasefire`, the function `makeCease`): for its rounds it works like peace (`atPeace`): no battle between
+  the sides, and they may share a province. Unlike a treaty it can't be broken: a march or a sail into a ceasefire
+  partner is refused, and in simultaneous orders no order may go into his land or armies. It doesn't count as a treaty
+  (they may still sign peace).
+- **When it ends** (`ceaseOut`, default, flagged): armies of the two still sharing a province part: the side that doesn't
+  own it marches to its own or unowned land next door with no enemy in it (where neither owns it, the later in turn
+  order); with nowhere to go its troops disband and its leaders ride home.
+
+### Desertion (every game)
+- **The count** (`desertCount`, the function `desertion`): at the end of each of its Caesar's turns (simultaneous orders:
+  each round), every army more than **2 provinces** from every city of its owner counts one more turn away. Distance is by
+  land, a sea crossing counting as one step (default, flagged).
+- **The dice** (`desertDice`): after 3 such turns it rolls 1 die, and 1 more die each further turn away (the 4th turn 1,
+  the 5th 2). Each 6 loses one unit, infantry first (default). A banner reads "🚶 Desertion"; the map shows 🚶 and the turns.
+- **Reset** (`desertReset`): back in range the count is 0 at once.
+- **Range** (`desertRange`): +1 province for each level of the army's best general above 1 (a level 3 general: 4).
+- **Garrisons** (`desertGarrison`, default): troops in a city of their owner never count or roll.
+- **Leaderless troops** (`desertLeaderless`, default): troops with no leader keep the count on their stack. Leaders carry
+  the count with them; armies that join keep the higher count (default, flagged).
+
+### Generals level up (every game)
+- **Wins** (`genWins`): each general is an individual and counts the land battles won by the army he is in (in the
+  province when the battle is won; sea battles and the road clash of a swap don't count, as for the Caesar's count).
+- **All of them** (`genAllWin`, default): every general in the winning army gets the win.
+- **Levels** (`genLevels`): 1 win to reach level 2, 2 more to level 3, 3 more to level 4, 4 more to level 5 (10 in all).
+  Shown as stars (★☆☆☆☆ to ★★★★★) on the army card and on the map (★n by the army's plate or figures).
+- **Level 3** (`lvFirst`): +1 to the army's first roll in a battle (its first die; with Big battles, its first die only).
+- **Level 4** (`lvReroll`): one reroll of a missed die per battle, for that side. Both use the army's best general. Not on
+  a parting shot, an ambush, a swap's clash or a relief battle in simultaneous orders, which are single rolls (default,
+  flagged); not on the catapults' die at the walls (default, flagged).
+- **Merging** (`genMerge`, the function `genMerge`): when a general marches his legion into a camp where another general of
+  the same Caesar leads troops, they are one army: all of them drop to the lowest level there, and their wins toward the
+  next level go back to 0 (default). Only marches count (not mustering or retreats), only generals who lead troops, and
+  **heroes never drop** (default, flagged).
+- **Heroes** (`hero`): level 5 is a hero; a "🦸 Hero!" banner says so.
+- **Buying a hero** (`heroBuy`): at home, for twice a general's price (120 talents, times inflation), counting toward the
+  cap of 9 generals (default).
+- **Award** (`heroAward`): `LR.awardHero(state, pid, why)` gives a hero at home (for the Olympics, not built yet); none
+  with the cap full.
+- **Never captured** (`heroNoCapture`): a hero is never taken prisoner. When his army is beaten he rides back to his home
+  (or another city of his) **(default, flagged)**; he can only be killed, fighting alone.
+- **Alone** (`heroAlone`): a hero may march and fight with no troops; he fights as 2 infantry (default), so he may march
+  where a legion may, take empty land and fight a battle. When the battles are over the 2 infantry go (they were him).
+  Beaten alone, he is killed.
+- **The Caesar's count stays** (`vetStays`): every 5 victories of a Caesar still offer a new general, as before.
+- **Bots** (`lvBot`): they weigh levels in their battle sums on both sides (public), avoid marching a seasoned general into
+  a camp where he would drop, avoid marching armies already 2 turns away farther from their cities, and the warlike buy a
+  hero now and then when rich (at most 2), the builders and the Wall hardly ever. Public information only.
+
+### Found by the 300-game sims (Dec 7)
+- **A third army after a battle** (default): two sides may now share a province under a ceasefire; a Caesar who attacks
+  there and wins his first battle fights the other army next, in the same battles step (normal turns).
+- **No recruits among enemy troops** (default, flagged): when a besieged home's garrison is gone (it broke out while a
+  relief column fell back), the siege ends but the besiegers are still there; no troops can be bought there until they
+  are gone (they would share the province with no battle). Simultaneous orders fight it out anyway.
+- **Measured** (300 all-bot games each): see the README's table of Dec 7.
+
+### Answered by Andy, Dec 7, 2026
+- Relief: anyone may attack the besiegers (above). A single catapult needs about 6 rounds against a stone wall: keep.
+  Wall prices: keep. The mines' yield (every other round): keep.
+
+### Open questions for Andy (Dec 7)
+- Ceasefire length: 2 rounds after the round it starts in. And the relief ceasefire binds every side, the owner's own
+  relief included. OK?
+- A hero beaten with his army rides home; a hero never drops in a merge. OK?
+- Merging counts only marches into a camp where another general leads troops. Should mustering or a retreat count too?
+- Level bonuses only in full battles and siege exchanges, not single rolls (parting shots, ambushes) nor the catapult die.
+- Distance for desertion: a sea crossing counts as one province. OK?
+- When a ceasefire ends with both in one province, the one who doesn't own it leaves (or disbands). OK?
+- In the sims generals rarely pass level 3 by fighting (about 9 merges a game reset them), so almost every hero is
+  bought. Keep the merge rule as is, or soften it (only when the levels differ, or keep the higher level)?
+- No recruits at a home where enemy troops stand without a siege (found by the sims). OK?
 
 ## Resources (Dec 5, 2026)
 

@@ -42,15 +42,12 @@
   const TIMERS = [0, 30, 60, 90];
   // how the war ends (Andy, Nov 29): the last Caesar standing, or a war of N years scored in victory points.
   // It replaces the old "short war" (20 rounds) switch; a saved choice of that switch becomes a 5-year war.
-  // Andy, Dec 6, 2026: "Let's make 10 years the default, 5 years the short game", with everyone giving orders at once
-  // (Simultaneous orders on by default). A saved 3- or 8-year choice becomes 5 or 10; Last Caesar stays.
-  const WAR_YEARS = [5, 10, 0];
-  const DEFAULTS_DEC6 = o => { if (o.def !== 'dec6') { o.def = 'dec6'; o.years = o.years === 0 ? 0 : 10; o.simul = true; } if (!WAR_YEARS.includes(o.years)) o.years = o.years < 7 ? 5 : 10; return o; };
-  const opts = DEFAULTS_DEC6((() => { const o3 = store.get('lr:opts3', null); if (o3) return Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, years: 10, arena: true, simul: true, sieges: false, timer: 60 }, o3); const o2 = store.get('lr:opts2', {}); const o = Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, arena: true, sieges: false, timer: 60 }, o2); o.years = o2.roundLimit === 0 ? 0 : 10; o.simul = true; delete o.roundLimit; return o; })());
+  const WAR_YEARS = [0, 3, 5, 8];
+  const opts = (() => { const o3 = store.get('lr:opts3', null); if (o3) return Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, years: 5, arena: true, simul: false, sieges: false, timer: 60 }, o3); const o2 = store.get('lr:opts2', {}); const o = Object.assign({ weather: true, bigBattles: false, richStart: false, noInflation: false, arena: true }, o2); o.years = o2.roundLimit === 0 ? 0 : 5; delete o.roundLimit; return o; })();
   const saveOpts = () => store.set('lr:opts3', opts);
   function renderOpts() {
     const box = $('#optPick'); box.innerHTML = '';
-    const war = el('div', 'warLen', `<span class="wl">How the war ends</span><div class="wlb">${WAR_YEARS.map(y => `<button class="btn small" data-y="${y}" aria-pressed="${opts.years === y}">${y ? y + ' years' + (y === 5 ? ' (short)' : '') : 'Last Caesar'}</button>`).join('')}</div><small>${opts.years ? `A war of ${opts.years} years (${opts.years * 4} rounds). Then the most <b>victory points</b> wins: land, cities, walls, roads, generals, home, triumphs. Capturing every rival Caesar still wins at once.` : 'Fight until only one Caesar is left (the classic 1984 rules).'}</small>`);
+    const war = el('div', 'warLen', `<span class="wl">How the war ends</span><div class="wlb">${WAR_YEARS.map(y => `<button class="btn small" data-y="${y}" aria-pressed="${opts.years === y}">${y ? y + ' years' : 'Last Caesar'}</button>`).join('')}</div><small>${opts.years ? `A war of ${opts.years} years (${opts.years * 4} rounds). Then the most <b>victory points</b> wins: land, cities, walls, roads, generals, home, triumphs. Capturing every rival Caesar still wins at once.` : 'Fight until only one Caesar is left (the classic 1984 rules).'}</small>`);
     war.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { opts.years = +b.dataset.y; saveOpts(); renderOpts(); });
     box.appendChild(war);
     for (const [k, name, sub] of OPTS.concat(SIM_OPTS)) {
@@ -420,23 +417,40 @@
       if (f.kind === 'conquer' && (f.pid === me || f.was === me)) S.hold.income++;
       if (f.kind === 'merc' && f.pid === me) flow(`−${f.cost} talents: the ${f.name} (${f.guerrilla ? 'guerrillas in ' : 'in '}${(P[f.at] || {}).name}) (treasury ${st.players[me].gold})`, 'spend');
       if (f.kind === 'merc' && f.pid !== me && st.own[f.at] === me) toast(`⚔️ Guerrillas! The ${f.name} rise in ${(P[f.at] || {}).name} for ${esc(st.players[f.pid].name)}.`);
-      if (f.kind === 'buy' && f.pid === me) { const nb = f.n || 1, nm2 = { i: (nb > 1 ? nb + ' ' : '') + 'infantry', c: (nb > 1 ? nb + ' ' : '') + 'cavalry', k: nb > 1 ? nb + ' catapults' : 'a catapult', galley: 'a galley', city: 'a city in ' + (P[f.at] || {}).name, fort: (LR.resOn(st) ? (LR.deepOn(st) ? 'a palisade for ' : 'a wooden wall for ') : 'walls for ') + (P[f.at] || {}).name, fortR: 'a rampart for ' + (P[f.at] || {}).name, fortS: 'a stone wall for ' + (P[f.at] || {}).name, worker: nb > 1 ? nb + ' workers' : 'a worker', mine: 'a mine in ' + (P[f.at] || {}).name }[f.item]; flow(`−${f.cost != null ? f.cost : LR.price(st, f.item) * nb} talents${f.wood || f.stone ? ` and ${resAmt(f)}` : ''}: ${nm2} (treasury ${st.players[me].gold})`, 'spend'); }
+      if (f.kind === 'buy' && f.pid === me) { const nb = f.n || 1, nm2 = { i: (nb > 1 ? nb + ' ' : '') + 'infantry', c: (nb > 1 ? nb + ' ' : '') + 'cavalry', k: nb > 1 ? nb + ' catapults' : 'a catapult', galley: 'a galley', city: 'a city in ' + (P[f.at] || {}).name, fort: (LR.resOn(st) ? (LR.deepOn(st) ? 'a palisade for ' : 'a wooden wall for ') : 'walls for ') + (P[f.at] || {}).name, fortR: 'a rampart for ' + (P[f.at] || {}).name, fortS: 'a stone wall for ' + (P[f.at] || {}).name, worker: nb > 1 ? nb + ' workers' : 'a worker', mine: 'a mine in ' + (P[f.at] || {}).name, gen: 'a general', hero: 'a hero' }[f.item] || f.item; flow(`−${f.cost != null ? f.cost : LR.price(st, f.item) * nb} talents${f.wood || f.stone ? ` and ${resAmt(f)}` : ''}: ${nm2} (treasury ${st.players[me].gold})`, 'spend'); }
       if (LR.resOn(st)) resFlow(f, st, me);
       if (!st.opts.simul) { // normal turns: banners for sieges, promotions and the table (simultaneous orders has simBanner)
         if (f.kind === 'battle' && f.relief) banner('🛡️ Relief attack: the besiegers fire first', `${P[f.at].name}: ${st.players[f.att].name}'s column attacks the besiegers; the city is sealed`, COLOR(st.players[f.att].color)); // reliefAttack (Dec 6, 2026)
         if (f.kind === 'dig') banner('⛏️ The city is sealed', `${P[f.at].name}: no troops can join the defenders; its mine stops`, COLOR(st.players[f.by[0]].color)); // sealedCity
-        if (f.kind === 'battle' && f.siege) banner(f.rule === 'digIn' ? '🏰 The siege goes on' : '🏰 Siege! Defenders fire first', `${P[f.at].name}: then ${LR.wallsUp(st, f.at) ? 'the catapults at the walls' : 'the attackers'}`, COLOR(st.players[f.att].color));
+        if (f.kind === 'battle' && f.siege && fresh.some(x => x.kind === 'rations' && x.at === f.at)) { const r = fresh.find(x => x.kind === 'rations' && x.at === f.at); banner('🍞 Short rations · the siege goes on', `${P[f.at].name}, siege turn ${r.turn}: ${r.dice} ${r.dice > 1 ? 'dice' : 'die'} (${r.rolls.join(', ')})${LR.count(r.lost) ? `, ${LR.desc(r.lost)} lost` : ', nobody lost'}`, COLOR(st.players[f.att].color)); } // rations (Dec 7, 2026): kept in the title
+        else if (f.kind === 'battle' && f.siege) banner(f.rule === 'digIn' ? '🏰 The siege goes on' : '🏰 Siege! Defenders fire first', `${P[f.at].name}: then ${LR.wallsUp(st, f.at) ? 'the catapults at the walls' : 'the attackers'}`, COLOR(st.players[f.att].color));
         if (f.kind === 'promote') banner('⭐ Veterans: a new general', `${st.players[f.pid].name}: ${f.wins || LR.VET_WINS} victories; promoted in ${P[f.at].name}`, COLOR(st.players[f.pid].color)); // promotion by experience (Dec 6, 2026)
         if (f.kind === 'promoDecline') banner('⭐ Promotion declined', `${st.players[f.pid].name}: the count starts again`, COLOR(st.players[f.pid].color));
         if (f.kind === 'batter' && f.broke) banner(f.walls.length ? '🪨 A wall falls!' : '🪨 The walls are down!', `${P[f.at].name}: ${f.walls.length ? `${f.walls.length} left` : 'now the defenders can be stormed'}`, COLOR(st.players[f.by].color));
       }
       if (f.kind === 'table') { tableBanner(f); tableFlow(f, st, me); }
+      dec7Banner(f, st, me); // Dec 7, 2026: short rations, desertion, levels and heroes, siege terms, ceasefires
       if (f.kind === 'victory' && f.pid === me && f.n < LR.VET_WINS) toast(`⭐ ${f.n}/${LR.VET_WINS} victories. At your ${LR.VET_WINS}th you may promote a soldier who won that turn.`);
       if (f.kind === 'promoOffer' && f.pid === me && f.skip) toast(`⭐ ${LR.VET_WINS} victories, but no promotion: ${esc(f.skip)}. The count starts again.`, null, 6000);
       if (f.kind === 'promoOffer' && f.pid !== me && !f.skip) banner('⭐ A promotion is offered', `${st.players[f.pid].name}: ${f.wins || LR.VET_WINS} victories`, COLOR(st.players[f.pid].color));
       if (f.kind === 'road' && f.pid === me) flow(`🛣️ Free road: ${P[f.a].name} to ${P[f.b].name}`, 'spend');
     }
     trackAway(fresh, st);
+  }
+  // Dec 7, 2026: the banners for short rations, desertion, a general's level, a hero, siege terms and a ceasefire
+  function dec7Banner(f, st, me) {
+    const nm2 = q => st.players[q] ? st.players[q].name : '', col = q => (st.players[q] ? COLOR(st.players[q].color) : undefined), pn = p => (P[p] || {}).name;
+    if (f.kind === 'rations') banner('🍞 Short rations', `${pn(f.at)}, siege turn ${f.turn}: the defenders roll ${f.dice} ${f.dice > 1 ? 'dice' : 'die'} (${f.rolls.join(', ')})${LR.count(f.lost) ? `: ${LR.desc(f.lost)} lost` : ': nobody lost'}`, col(f.owner));
+    else if (f.kind === 'desert') banner('🚶 Desertion', `${nm2(f.pid)}'s army in ${pn(f.at)}, ${f.turns} turns far from its cities: ${f.rolls.join(', ')}${LR.count(f.lost) ? `: ${LR.desc(f.lost)} slip away` : ': nobody leaves'}`, col(f.pid));
+    else if (f.kind === 'levelUp' && f.hero) banner('🦸 Hero!', `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])} ${f.bought ? 'takes the field' : f.award ? 'is won' : 'has won 10 battles'}: ${LR.stars(5)}`, col(f.pid));
+    else if (f.kind === 'levelUp' && f.lv >= 3) banner(`⭐ Level ${f.lv}`, `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])} ${LR.stars(f.lv)}${f.lv === 3 ? ': +1 on the first roll' : ': one reroll a battle'}`, col(f.pid));
+    else if (f.kind === 'levelUp' && f.pid === me && mine(me)) toast(`⭐ General ${esc(LR.genName(st, st.leaders[f.leader]))} reaches level ${f.lv} ${LR.stars(f.lv)}.`);
+    else if (f.kind === 'genMerge' && f.pid === me && mine(me)) toast(`⭐ Two generals joined one army in ${esc(pn(f.at))}: both are level ${f.lv} now, their wins start again.`, null, 5000);
+    else if (f.kind === 'heroFalls') banner('🦸 A hero falls', `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])}, fighting alone in ${pn(f.at)}`, col(f.pid));
+    else if (f.kind === 'heroEscape') banner('🦸 The hero rides away', `${nm2(f.pid)}: General ${LR.genName(st, st.leaders[f.leader])} can't be taken; back to ${pn(f.to)}`, col(f.pid));
+    else if (f.kind === 'terms') banner(f.yes ? '🏳️ Siege terms accepted' : '🏳️ Siege terms refused', `${pn(f.at)}: ${nm2(f.to)} ${f.yes ? 'lifts the siege; the besiegers march out' : f.failed ? 'took them, but ' + f.failed : 'refuses ' + nm2(f.from) + "'s terms; the siege goes on"}`, col(f.from));
+    else if (f.kind === 'cease') banner(f.why === 'terms' ? '🏳️ Siege terms accepted · 🤝 Ceasefire' : '🤝 Ceasefire', `${f.pids.map(nm2).join(', ')}: no attacks until the end of round ${f.until}`, col(f.pids[0]));
+    else if (f.kind === 'ceaseEnd') toast(`🤝 The ceasefire between ${esc(nm2(f.a))} and ${esc(nm2(f.b))} ends.`);
   }
   // ---------- resources (an option): flows, icons, the workers sheet, craftsmen, captives ----------
   const resAmt = u => [u && u.wood && u.wood + ' wood', u && u.stone && u.stone + ' stone'].filter(Boolean).join(' and ') || 'nothing';
@@ -905,7 +919,7 @@
     return d;
   }
   // Andy (Nov 29): "a key on the units": what each thing in the shop does, as a one-line tag on its button and a full key
-  const UNIT_TAG = { gen: 'leads a legion', i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', fortR: 'wood and stone', fortS: '+2 defending', road: 'fast travel', worker: 'mines or hauls', mine: 'digs wood or stone' };
+  const UNIT_TAG = { hero: 'level 5, never captured', gen: 'leads a legion', i: 'cheap, sturdy', c: 'fast, tough', k: '+1 to hit', galley: 'carries a legion', city: '+5 tribute', fort: '+1 defending', fortR: 'wood and stone', fortS: '+2 defending', road: 'fast travel', worker: 'mines or hauls', mine: 'digs wood or stone' };
   function unitKey(weatherFirst) {
     const st = S.game, me = st && st.players[st.turn], col = me ? me.color : LR.COLORS[1].hex;
     const pr = k => { try { return st ? LR.price(st, k) + ' T' : ''; } catch (e) { return ''; } };
@@ -977,7 +991,7 @@
       // the checklist (help.js) says why a button is blocked; it agrees with LR.check (tests/explain.js)
       const chk = key === 'road' ? Help.roadChecklist(vw(), pid) : Help.buyChecklist(vw(), pid, key, undefined, RO ? useR : undefined), ok = chk.ok;
       const deepW = (key === 'fort' || key === 'fortS' || key === 'fortR') && LR.deepOn(st); // deeper sieges: walls are layers, up to 3
-      const short = !ok ? ({ cap: `${LR.GEN_CAP} is the most`, gold: `needs ${cost} T`, home: 'home lost', site: deepW ? `${LR.WALL_MAX} walls everywhere` : key === 'city' ? 'no free site' : key === 'mine' ? 'no wood or stone land' : key === 'fortS' ? 'every city has one' : 'no unwalled city', siege: 'under siege', sea: 'sea blocked', pair: 'needs 2 cities', step: 'not now', turn: 'not now', play: 'war over' })[chk.missing[0]] || 'not now' : ru && (ru.wood || ru.stone) ? `with ${ru.wood ? ru.wood + ' ' + resImg('wood') : ''}${ru.stone ? ru.stone + ' ' + resImg('stone') : ''}` : RO && LR.RES_ITEMS[key] ? `×2 without ${key === 'galley' || key === 'fort' ? 'wood' : key === 'k' || key === 'fortS' ? 'stone' : 'wood and stone'}` : deepW ? `hit on ${LR.batterNeed(key === 'fortS' ? 'stone' : key === 'fortR' ? 'ramp' : RO ? 'wood' : 'wall', 1, 0)}+, +1 layer` : UNIT_TAG[key];
+      const short = !ok ? ({ cap: `${LR.GEN_CAP} is the most`, gold: `needs ${cost} T`, home: 'home lost', site: deepW ? `${LR.WALL_MAX} walls everywhere` : key === 'city' ? 'no free site' : key === 'mine' ? 'no wood or stone land' : key === 'fortS' ? 'every city has one' : 'no unwalled city', siege: 'under siege', sea: 'sea blocked', pair: 'needs 2 cities', muster: 'enemy at home', step: 'not now', turn: 'not now', play: 'war over' })[chk.missing[0]] || 'not now' : ru && (ru.wood || ru.stone) ? `with ${ru.wood ? ru.wood + ' ' + resImg('wood') : ''}${ru.stone ? ru.stone + ' ' + resImg('stone') : ''}` : RO && LR.RES_ITEMS[key] ? `×2 without ${key === 'galley' || key === 'fort' ? 'wood' : key === 'k' || key === 'fortS' ? 'stone' : 'wood and stone'}` : deepW ? `hit on ${LR.batterNeed(key === 'fortS' ? 'stone' : key === 'fortR' ? 'ramp' : RO ? 'wood' : 'wall', 1, 0)}+, +1 layer` : UNIT_TAG[key];
       const ptxt = full !== cost ? `<s>${full}</s>${cost} T` : (key === 'i' || key === 'c' || key === 'k' || key === 'worker') && ok && buyCount(st, pid, key) > 1 ? buyCount(st, pid, key) + ' for ' + cost * buyCount(st, pid, key) + ' T' : cost ? cost + ' T' : 'free';
       const b = el('button', ok ? '' : 'off', `${kind.startsWith('<') ? kind : `<img alt="" src="${icon(kind, me.color, 60)}">`}${name}<span class="t">${short}</span><span class="p">${ptxt}</span>`);
       if (full !== cost) b.title = `${name}: ${full} talents without resources, ${cost} with ${resAmt(ru)}`;
@@ -986,7 +1000,7 @@
         if (!ok) { Snd.bad(); return whyToast(`${name}`, chk); }
         Snd.click();
         if (key === 'i' || key === 'c' || key === 'k' || key === 'worker') { const n = buyCount(st, pid, key), a = { t: 'buy', item: key }; if (n > 1) a.n = n; const to = key === 'worker' ? null : buyTo(st, pid); if (to != null) a.to = to; return commit(pid, withRes(st, pid, a)); }
-        if (key === 'gen') return commit(pid, { t: 'buy', item: 'gen' });
+        if (key === 'gen' || key === 'hero') return commit(pid, { t: 'buy', item: key });
         if (key === 'galley') { const zs = P[me.home].seas.filter(z => LR.isLegal(st, pid, withRes(st, pid, { t: 'buy', item: 'galley', at: z }))); if (zs.length === 1) return commit(pid, withRes(st, pid, { t: 'buy', item: 'galley', at: zs[0] })); }
         if (key === 'mine') { const one = P.filter(p => LR.isLegal(st, pid, { t: 'buy', item: 'mine', at: p.id })); if (one.length === 1) return commit(pid, { t: 'buy', item: 'mine', at: one[0].id }); }
         S.buy = S.buy === key ? null : key; S.roadFrom = null; refresh();
@@ -1009,7 +1023,7 @@
         tr.appendChild(pick); shop.appendChild(tr);
       }
     }
-    item('i', 'Infantry', 'i'); item('c', 'Cavalry', 'c'); item('k', 'Catapult', 'k'); item('gen', 'General', 'general');
+    item('i', 'Infantry', 'i'); item('c', 'Cavalry', 'c'); item('k', 'Catapult', 'k'); item('gen', 'General', 'general'); item('hero', '🦸 Hero', 'general'); // heroBuy (Dec 7, 2026): a level 5 general, twice the price
     { const mk = LR.mercMarket(st), b = el('button', mk.length ? '' : 'off', `<span style="font-size:30px;line-height:1">⚔️</span>Mercenaries<span class="t">${mk.length} band${mk.length === 1 ? '' : 's'} for hire</span><span class="p">see the market</span>`);
       b.dataset.item = 'merc'; if (simP) b.querySelector('.p').textContent = 'sealed bids'; b.onclick = () => { Snd.click(); if (simP) simBidSheet(); else mercSheet(); }; shop.appendChild(b); } item('galley', 'Galley', 'galleyIcon');
     item('city', 'City', 'city');
@@ -1232,7 +1246,9 @@
       for (const q of [...new Set(hs.map(x => x.pid))]) { const mineH = hs.filter(x => x.pid === q), cargo = mineH.reduce((a, x) => ({ wood: a.wood + x.cargo.wood, stone: a.stone + x.cargo.stone }), { wood: 0, stone: 0 }); html += `<div class="mut" style="color:${COLOR(st.players[q].color)}">👷 ${nm(q)}: ${mineH.filter(x => x.capt == null).length} worker${mineH.length > 1 ? 's' : ''}${mineH.some(x => x.capt != null) ? ` (${mineH.filter(x => x.capt != null).length} caught)` : ''}${cargo.wood + cargo.stone ? `, 🧺 carrying ${resAmt(cargo)}` : ''}${mineH.some(x => x.kind === 'craft') ? ` · ${mineH.filter(x => x.kind === 'craft').map(x => esc(x.name) + ' the ' + esc(LR.CRAFT[x.type].name.toLowerCase())).join(', ')}` : ''}</div>`; }
       if (o === me && mine(me) && (kind || hs.some(x => x.pid === me))) html += `<div class="mut">Tap ⛏ Workers (or Wood · Stone at the top) to give them orders.</div>`;
     }
+    { const rl = Help.rationsLine(st, h.id); if (rl) html += `<div class="status ${LR.rationDice(st, LR.siegeOf(st, h.id)) ? 'danger' : 'warn'}">${esc(rl)}</div>`; } // rations (Dec 7, 2026)
     const pids = LR.presentPids(st, h.id);
+    { const cs = (st.cease || []).filter(c => c.until >= st.round && pids.includes(c.a) && pids.includes(c.b)); if (cs.length) html += `<div class="bonus">🤝 Ceasefire here: ${cs.map(c => `${esc(st.players[c.a].name)} and ${esc(st.players[c.b].name)} until round ${c.until}`).join('; ')}</div>`; }
     if (!pids.length) html += '<div class="mut">No armies here.</div>';
     for (const q of pids) {
       const u = LR.units(st, h.id, q), ls = LR.leadersAt(st, h.id, q), n = LR.count(u);
@@ -1244,7 +1260,10 @@
       html += `<div class="army" style="--c:${COLOR(st.players[q].color)}"><div class="who">${nm(q)}${q === me && mine(q) ? ' ★' : ''}</div>`;
       html += `<div class="units">${['i', 'c', 'k'].filter(k => u[k]).map(k => `<span><img alt="" src="${icon(k, st.players[q].color, 44)}">${u[k]} ${({ i: 'infantry', c: 'cavalry', k: u[k] > 1 ? 'catapults' : 'catapult' })[k]}</span>`).join('') || '<span>no troops</span>'}</div>`;
       html += `<div class="mut">Led by ${lead}${moved ? ` (${moved} already moved)` : ''}.${n ? ` ${legions ? `${legions} legion${legions > 1 ? 's' : ''} of up to ${LR.LEGION}` : 'No leader: these troops can\'t march'}${spare ? `; ${spare} more need another leader to march` : ''}.` : ''}</div>`;
-      if (q === me && mine(q) && ls.length) { const pl = LR.pool(st, h.id, q); html += `<div class="legions">${ls.map(l => `<div><img alt="" src="${icon(l.kind, st.players[q].color, 36)}">${l.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, l)}: ${LR.count(l.u || {}) ? LR.desc(l.u) : 'no troops'}${l.moved && q === st.turn ? ' ✓' : ''}</div>`).join('')}${LR.count(pl) ? `<div>🪧 Unattached: ${LR.desc(pl)}</div>` : ''}</div>`; }
+      if (q === me && mine(q) && ls.length) { const pl = LR.pool(st, h.id, q); html += `<div class="legions">${ls.map(l => `<div><img alt="" src="${icon(l.kind, st.players[q].color, 36)}"><span>${l.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, l) + ` <span class="stars" title="${esc(Help.genLine(st, l))}">${LR.isHero(l) ? '🦸' : ''}${LR.stars(LR.lvOf(l))}</span>`}: ${LR.count(l.u || {}) ? LR.desc(l.u) : 'no troops'}${l.moved && q === st.turn ? ' ✓' : ''}</span></div>`).join('')}${LR.count(pl) ? `<div>🪧 Unattached: ${LR.desc(pl)}</div>` : ''}</div>`; }
+      else if (gens.length) html += `<div class="legions">${gens.map(l => `<div>${LR.isHero(l) ? '🦸 ' : ''}General ${esc(LR.genName(st, l))} <span class="stars">${LR.stars(LR.lvOf(l))}</span></div>`).join('')}</div>`; // genLevels: every general's stars
+      if (ls.some(l => LR.lvOf(l) >= 3)) html += `<div class="bonus">⭐ ${LR.bestLv(st, h.id, q) >= 4 ? 'Level 4+ general: +1 on the first roll and one reroll a battle' : 'Level 3 general: +1 on the army\'s first roll in a battle'}</div>`;
+      { const al = Help.awayLine(st, h.id, q); if (al && n) html += `<div class="status ${LR.awayOf(st, h.id, q).turns >= LR.DESERT_AFTER ? 'danger' : 'warn'}">${esc(q === me && mine(q) ? al : al.replace(/your cities/, 'their cities'))}</div>`; } // desertCount
       if (n && LR.unled(st, h.id, q)) html += '<div class="warn">⚠️ No leader here: they fight at −1</div>';
       if (LR.regiment(u)) html += '<div class="bonus">⚔️ Regiment bonus +1: infantry, cavalry and catapults together</div>';
       if (u.k) html += `<div class="bonus">🪨 Catapults +${u.k}</div>`;
@@ -1293,7 +1312,7 @@
     const rows = st.players.filter(p => p.id !== me && !p.out).map(p => {
       const t = st.treaties.find(x => (x.a === me && x.b === p.id) || (x.b === me && x.a === p.id));
       const pend = st.offers.find(o => (o.from === me && o.to === p.id) || (o.to === me && o.from === p.id));
-      const pendTxt = pend ? (pend.kind === 'ransom' ? (pend.from === me ? 'Your ransom offer is waiting' : 'They offer a ransom') : pend.kind === 'buygen' ? (pend.from === me ? 'Your offer for a general is waiting' : 'They want to buy a general') : (pend.from === me ? 'Envoys waiting for an answer' : 'They offer you peace!')) : '';
+      const pendTxt = pend ? pend.kind === 'terms' ? (pend.from === me ? 'Your siege terms are waiting' : '🏳️ They offer siege terms!') : (pend.kind === 'ransom' ? (pend.from === me ? 'Your ransom offer is waiting' : 'They offer a ransom') : pend.kind === 'buygen' ? (pend.from === me ? 'Your offer for a general is waiting' : 'They want to buy a general') : (pend.from === me ? 'Envoys waiting for an answer' : 'They offer you peace!')) : '';
       const pris = LR.prisonersOf(st, p.id, me).length, held = LR.prisonersOf(st, me, p.id).length, cap = (pris ? `<br><small>⛓️ They hold ${pris} of your generals</small>` : '') + (held ? `<br><small>⛓️ You hold ${held} of theirs</small>` : '');
       const status = (t ? `🕊️ At peace until round ${t.until}` : pend ? pendTxt : LR.oathbreaker(st, p.id) ? '🗡️ Oathbreaker: tribute halved, everyone fights them at +1' : 'At war') + cap;
       const pc = Help.proposeChecklist(vw(), me, p.id, 1), canOffer = (myTurn || waitSend) && !t && !pend && pc.ok;
@@ -1321,6 +1340,13 @@
     else h += '<p class="mut">No prisoners on either side.</p>';
     const pc = Help.proposeChecklist(vw(), me, them, 1);
     h += pc.ok ? `<div class="dealRow"><span>Peace for</span><button class="btn small" data-peace="1">1 year</button><button class="btn small" data-peace="2">2 years</button></div>` : `<p class="mut">${esc(pc.first.slice(2))}</p>`;
+    // terms (Dec 7, 2026): a city of mine they besiege: offer talents, wood, stone, prisoners or a general to lift the siege
+    const besieged = P.filter(p => st.own[p.id] === me && LR.siegeOf(st, p.id) && LR.siegeOf(st, p.id).by.includes(them));
+    if (besieged.length) {
+      const sp = besieged[0].id, RO1 = LR.resOn(st), num = (id, max) => `<select id="${id}" aria-label="${id === 'tw' ? 'Wood' : 'Stone'} to give">${Array.from({ length: Math.min(max | 0, 30) + 1 }, (_, i) => `<option>${i}</option>`).join('')}</select>`;
+      h += `<h3>🏳️ Siege terms</h3><p class="mut">${esc(T.name)} besieges ${besieged.map(p => esc(p.name)).join(' and ')}${Help.rationsLine(st, sp) ? ` (${esc(Help.rationsLine(st, sp))})` : ''}. If they accept, the besiegers march out with no parting shot and you both keep a 🤝 ceasefire for ${LR.CEASE_ROUNDS} rounds. Worth about <b>${LR.termsWorth(st, sp)} T</b> to a Caesar now.</p>`;
+      h += `<div class="dealTerms">${besieged.length > 1 ? `<label>City <select id="tAt">${besieged.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>` : ''}<div class="dealRow"><span>🪙 Talents</span>${stepper('tg', start('tg', Math.min(my.gold, LR.termsWorth(st, sp))))}</div>${RO1 ? `<div class="dealRow"><span>${resImg('wood')} Wood ${num('tw', my.wood)}</span><span>${resImg('stone')} Stone ${num('ts', my.stone)}</span></div>` : ''}${theirsHeld.map(l => `<label><input type="checkbox" data-tfree="${l.id}"> Free ${gn(l)} (theirs, held by you)</label>`).join('')}<label>A general goes over to them <select id="tGen"><option value="">none</option>${st.leaders.filter(l => l.alive && l.pid === me && l.kind === 'general').map(l => `<option value="${l.id}">${gn(l)} ${LR.stars(LR.lvOf(l))}</option>`).join('')}</select></label></div><div class="dealRow"><button class="btn small go" data-terms="1">Offer the terms</button></div>`;
+    }
     h += `<h3>🪙 Win over one of their generals</h3>`;
     if (LR.genCount(st, me) >= LR.GEN_CAP) h += `<p class="mut">You already have ${LR.GEN_CAP} generals.</p>`;
     else if (theirGens.length <= 1) h += '<p class="mut">They have only one general left.</p>';
@@ -1345,6 +1371,12 @@
     o.querySelectorAll('[data-peace]').forEach(b => b.onclick = () => {
       const free = [...o.querySelectorAll('[data-free]')].filter(x => x.checked).map(x => +x.dataset.free), back = [...o.querySelectorAll('[data-back]')].filter(x => x.checked).map(x => +x.dataset.back);
       const a = { t: 'propose', to: them, years: +b.dataset.peace }; if (free.length) a.free = free; if (back.length) a.back = back; closeOverlay(o); commit(me, a); });
+    const tb2 = o.querySelector('[data-terms]'); if (tb2) tb2.onclick = () => { // terms
+      const at = o.querySelector('#tAt') ? +o.querySelector('#tAt').value : P.find(p => st.own[p.id] === me && LR.siegeOf(st, p.id) && LR.siegeOf(st, p.id).by.includes(them)).id;
+      const a = { t: 'propose', kind: 'terms', to: them, at, give: { gold: amt.tg || 0, wood: o.querySelector('#tw') ? +o.querySelector('#tw').value : 0, stone: o.querySelector('#ts') ? +o.querySelector('#ts').value : 0 } };
+      const free = [...o.querySelectorAll('[data-tfree]')].filter(x => x.checked).map(x => +x.dataset.tfree); if (free.length) a.free = free;
+      const gv = o.querySelector('#tGen').value; if (gv !== '') a.leader = +gv;
+      const e = st.opts.simul ? null : LR.check(st, me, a); if (e) { Snd.bad(); return toast(e); } closeOverlay(o); commit(me, a); };
     const bg = o.querySelector('[data-buyg]'); if (bg) bg.onclick = () => { const id = +o.querySelector('#buyG').value; closeOverlay(o); commit(me, { t: 'propose', kind: 'buygen', to: them, leader: id, gold: amt.bg }); };
   }
   // offers to you: online, any time; on one device, when it's your turn
@@ -1354,7 +1386,7 @@
     const o = st.offers.find(x => x.to === me && mine(me)); if (!o) return;
     const F = st.players[o.from];
     S.offerOpen = true;
-    const ov = overlay(`<div class="sheet" style="text-align:center"><img src="${icon('standard', F.color, 120)}" alt="" style="width:84px;height:84px"><h2>Envoys from ${esc(F.name)}</h2><p>${o.kind === 'ransom' ? `${esc(F.name)} offers <b>${o.gold} talents</b> for General ${esc(LR.genName(st, st.leaders[o.leader]))}, your prisoner. Accept and he goes home to them; the talents are yours.` : o.kind === 'buygen' ? `${esc(F.name)} offers <b>${o.gold} talents</b> for your General ${esc(LR.genName(st, st.leaders[o.leader]))} to change sides. His troops stay with you.` : `${esc(F.name)} offers peace for ${o.years} year${o.years > 1 ? 's' : ''} (${o.years * 4} rounds)${(o.free || []).length ? `, and frees ${o.free.map(id => 'General ' + esc(LR.genName(st, st.leaders[id]))).join(' and ')}` : ''}${(o.back || []).length ? `, and asks you to free ${o.back.map(id => 'General ' + esc(LR.genName(st, st.leaders[id]))).join(' and ')}` : ''}. Neither of you may attack the other. Whoever breaks it loses their whole treasury to the other and is branded an oathbreaker for two years.`}</p><div class="ends" style="justify-content:center"><button class="btn" id="no">Refuse</button><button class="btn go" id="yes">${o.kind ? 'Accept' : 'Sign the treaty'}</button></div></div>`, true);
+    const ov = overlay(`<div class="sheet" style="text-align:center"><img src="${icon('standard', F.color, 120)}" alt="" style="width:84px;height:84px"><h2>Envoys from ${esc(F.name)}</h2><p>${o.kind === 'terms' ? `🏳️ ${esc(F.name)} offers terms to lift your siege of <b>${esc(P[o.at].name)}</b>: ${esc(LR.termsText(st, o))}. Accept and your besiegers march out (no parting shot), and the two of you keep a ceasefire for ${LR.CEASE_ROUNDS} rounds.` : o.kind === 'ransom' ? `${esc(F.name)} offers <b>${o.gold} talents</b> for General ${esc(LR.genName(st, st.leaders[o.leader]))}, your prisoner. Accept and he goes home to them; the talents are yours.` : o.kind === 'buygen' ? `${esc(F.name)} offers <b>${o.gold} talents</b> for your General ${esc(LR.genName(st, st.leaders[o.leader]))} to change sides. His troops stay with you.` : `${esc(F.name)} offers peace for ${o.years} year${o.years > 1 ? 's' : ''} (${o.years * 4} rounds)${(o.free || []).length ? `, and frees ${o.free.map(id => 'General ' + esc(LR.genName(st, st.leaders[id]))).join(' and ')}` : ''}${(o.back || []).length ? `, and asks you to free ${o.back.map(id => 'General ' + esc(LR.genName(st, st.leaders[id]))).join(' and ')}` : ''}. Neither of you may attack the other. Whoever breaks it loses their whole treasury to the other and is branded an oathbreaker for two years.`}</p><div class="ends" style="justify-content:center"><button class="btn" id="no">Refuse</button><button class="btn go" id="yes">${o.kind ? 'Accept' : 'Sign the treaty'}</button></div></div>`, true);
     ov.querySelector('#yes').onclick = () => { closeOverlay(ov); S.offerOpen = false; answerOffer(o.from, true); };
     ov.querySelector('#no').onclick = () => { closeOverlay(ov); S.offerOpen = false; answerOffer(o.from, false); };
   }
@@ -1373,7 +1405,7 @@
 
   // ---------- banners and sheets ----------
   // ---------- watching someone else's turn: what it picked, where it's going, then the march ----------
-  const ITEM = { i: ['infantry', 'infantry'], c: ['cavalry', 'cavalry'], k: ['catapult', 'catapults'], galley: ['galley', 'galleys'], city: ['city', 'cities'], fort: ['set of walls', 'sets of walls'], fortR: ['rampart', 'ramparts'], fortS: ['stone wall', 'stone walls'], road: ['road', 'roads'] };
+  const ITEM = { i: ['infantry', 'infantry'], c: ['cavalry', 'cavalry'], k: ['catapult', 'catapults'], galley: ['galley', 'galleys'], city: ['city', 'cities'], fort: ['set of walls', 'sets of walls'], fortR: ['rampart', 'ramparts'], fortS: ['stone wall', 'stone walls'], road: ['road', 'roads'], hero: ['hero', 'heroes'] };
   function boughtText(items) { const n = {}; items.forEach(x => (n[x.item] = (n[x.item] || 0) + 1)); return Object.keys(ITEM).filter(k => n[k]).map(k => `${n[k]} ${ITEM[k][n[k] > 1 ? 1 : 0]}`).join(', '); }
   const placeName = (kind, id) => kind === 'sail' ? SEA[id].name : P[id].name;
   function legionText(info) { const st = S.game, L = info.leader != null && st.leaders[info.leader]; const u = info.u ? LR.desc(info.u) : ''; return (L ? (L.kind === 'caesar' ? 'Caesar' : 'General ' + LR.genName(st, L)) : 'a legion') + (u && u !== 'alone' ? ` with ${u}` : ''); }
@@ -1716,7 +1748,8 @@
     if (f.kind === 'nowhere') { const t = RULE_TEXT.nowhere(f); banner(t[0], t[1], '#b8262e'); return; }
     if (f.kind === 'swap' && f.round !== 1) return;
     const r = f.rule && RULE_TEXT[f.rule]; if (!r) return;
-    const t = r(f); banner(t[0], t[1], f.rule === 'holdFirm' || f.rule === 'reinforce' ? col((f.first || [])[0]) : col(f.by != null ? f.by : f.att));
+    const t = r(f); const ra = f.kind === 'battle' && (st.fxq || []).find(x => x.kind === 'rations' && x.at === f.at && x.seq < f.seq && f.seq - x.seq <= 3); // rations (Dec 7, 2026): kept in the title
+    banner((ra ? '🍞 Short rations · ' : '') + t[0], ra ? `${P[f.at].name}, siege turn ${ra.turn}: ${ra.dice} ${ra.dice > 1 ? 'dice' : 'die'} (${ra.rolls.join(', ')})${LR.count(ra.lost) ? `, ${LR.desc(ra.lost)} lost` : ', nobody lost'}. ${t[1]}` : t[1], f.rule === 'holdFirm' || f.rule === 'reinforce' ? col((f.first || [])[0]) : col(f.by != null ? f.by : f.att));
   }
   // a tap in simultaneous mode: your own secret orders and purchases, or a mid-reveal choice
   function simTap(h) {
@@ -1877,7 +1910,7 @@
     const inGame = !!(S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden'));
     const o = overlay(`<div class="sheet"><h2>How to play</h2>
       ${inGame ? `<button class="btn go" id="rTour" style="width:100%;margin-bottom:10px">▶ Take the guided tour (${Help.TOUR.length} steps on the board)</button>` : '<p class="note">Your first war starts with a short guided tour on the real board. Replay it any time from the ☰ menu or here.</p>'}
-      <p>You are a Caesar fighting for the empire, with six generals and a fortified home. <b>Capture every other Caesar</b> to win: take a rival's Caesar and everything they own becomes yours. A war lasts <b>10 years</b> (5 for the short game, picked on the start screen) and is won on victory points if nobody captures every Caesar first.</p>
+      <p>You are a Caesar fighting for the empire, with six generals and a fortified home. <b>Capture every other Caesar</b> to win: take a rival's Caesar and everything they own becomes yours. Or play a <b>war of 3, 5 or 8 years</b> (picked on the start screen), won on victory points.</p>
       <h3>Your turn</h3><ol>
         <li><b>March.</b> Leaders lead legions: each Caesar or general leads one legion of up to 7 units. Troops can be left behind without a leader, but they can't march and they fight at −1 (unless they're in your own walled city). Infantry, cavalry and catapults only move with a Caesar or general. Each leader keeps his own army from turn to turn: tap a camp (or its 🪧 signpost of unattached troops) to muster, using + and − to move troops between the camp and each leader. Drag a camp onto a province to march its leader there. Infantry and catapults march 1 province, a cavalry-only legion or a lone leader 2. Along your own roads a legion goes any distance. With a galley in a sea next to it, a legion can sail up to two seas and land. Galleys also sail alone.</li>
         <li><b>Battle.</b> March into an enemy's army and you fight. Each round each side rolls a die at one enemy unit. You need 4+ to hit infantry, 5+ for cavalry, 6+ for a catapult (3+ for a galley). Every catapult is +1 to your rolls, so are the walls of a defending fortified city, and so is the <b>regiment bonus</b>: infantry, cavalry and catapults fighting together (the two sides' bonuses cancel out). The attacker may retreat after a round. When an army is wiped out, its leaders are captured.</li>
@@ -1886,6 +1919,7 @@
         <li><b>Buy.</b> Infantry 10, cavalry 25, catapults 40, galleys 25, cities 30, walls 25; roads between your neighbouring cities are free. New units muster at home. The <b>❓ Key</b> (in the shop and the ☰ menu) says what each one does.</li>
         <li><b>While you wait.</b> When someone else is on turn you can already get ready (the buttons under the map): <b>🗺️ Plan marches</b> (tap a camp, then where it goes; the dashed numbered arrows are yours alone, and when your turn starts <b>▶ March them</b> sends them one after another, each checked again), <b>⚙️ Muster</b> your camps, and <b>🕊️ Envoys</b>: offer peace to a Caesar who is also waiting. Nothing you do while you wait changes what the Caesar on turn can do.</li></ol>
       <p>${Help.PROMOTE_HOWTO}</p>
+      ${Help.DEC7_HOWTO}
       <p>${Help.TABLE_HOWTO}</p>
       ${Help.SIMUL_HOWTO}
       ${Help.RES_HOWTO}
@@ -1896,7 +1930,7 @@
       <h3>Rival Caesars</h3><p>Every bot secretly has one of eight personalities, picked at random, and you find out who was who when the war ends. Watch how they play to guess: Severus the Conqueror, Hadrian the Builder, Agrippa the Navigator, Cato the Just (keeps every oath, hunts oathbreakers), Brutus the Serpent (signs treaties to break them), Fabius the Wall, Sulla the Vulture (preys on the weakest) and Vercingetorix the Horselord (cavalry raids). Tap a name at the top to see who you're dealing with.</p>
       <h3>A war of N years: victory points</h3><p>Each year is four rounds (spring to winter). When the last round of the last year ends, the Caesar with the most victory points wins. Capturing every rival Caesar still wins at once. Points are counted live: the 🏆 at the top shows yours and your place (tap it for the scoreboard).</p>${vpHelpHTML()}
       <h3>Battles in the arena</h3><p>With <b>arena battles</b> on, a land battle moves to a battlefield that looks like the province: two armies in ranks, each block one unit, their generals and standards behind. Each round the big die rolls, then you see the strike (a cavalry charge, a volley of pila, a catapult stone) and the unit it hits breaks and runs. The plaques show each side's bonuses. Drag to turn the view, 🎯 to reset it, and your Fight and Retreat buttons are at the bottom. Prefer the map? Switch <b>Battle view</b> in the menu (☰).</p>
-      <h3>The updates</h3><p>Pick these before you start: how the war ends (10 years on points, the usual war; 5 years, the short one; or the last Caesar standing), <b>weather</b>, <b>big battles</b> (every unit rolls), <b>rich start</b>, <b>no inflation</b>, <b>arena battles</b>, <b>simultaneous orders</b> (with <b>sieges</b> and a <b>timer</b>) and <b>resources</b> (wood and stone).</p>
+      <h3>The updates</h3><p>Pick these before you start: how the war ends (the last Caesar standing, or 3, 5 or 8 years on points), <b>weather</b>, <b>big battles</b> (every unit rolls), <b>rich start</b>, <b>no inflation</b>, <b>arena battles</b>, <b>simultaneous orders</b> (with <b>sieges</b> and a <b>timer</b>) and <b>resources</b> (wood and stone).</p>
       <h3>Help on the board</h3><ul>
         <li><b>The guided tour</b> walks you through your first turn on the real map. Replay it from the ☰ menu or the button above.</li>
         <li><b>The 💡 line</b> under the map says a good next move and why, with the numbers ("Attack Dalmatia: a general leads 7 against their 2"). Tap it to go there. Turn it off with ✕ or in the ☰ menu.</li>
