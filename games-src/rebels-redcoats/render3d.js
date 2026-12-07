@@ -1,4 +1,4 @@
-/* Rebels & Redcoats: the colonies in 3D (WebGL 1, no libraries).
+/* Patriots’ Road (was Rebels & Redcoats): the colonies in 3D (WebGL 1, no libraries).
  * A carved relief board of the Eastern Seaboard on a campaign table: smooth hills and the Appalachian ridges,
  * patchwork farmland round the towns, forests, marshes and beaches, winding rivers and lakes, draped roads,
  * crafted towns with church spires, star forts and wharves, and a sea with depth, glints and surf. The armies are

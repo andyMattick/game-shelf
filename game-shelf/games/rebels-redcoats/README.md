@@ -1,4 +1,7 @@
-# Rebels & Redcoats
+# Patriots’ Road
+
+Renamed from *Rebels & Redcoats* on Dec 6, 2026 (Andy: "Patriots Road"): that name is already a game on Steam (HexWar, 2019).
+The game's id, `rebels-redcoats`, and its room prefix, `rc`, stay the same, so saves, rooms and links keep working.
 
 The whole War of Independence on one 3D map, in the spirit of the 1975 strategy game *Skirmish*. You march stacked
 armies along the roads of the colonies, sail the Royal Navy between ports, and draw skirmish cards whenever armies
