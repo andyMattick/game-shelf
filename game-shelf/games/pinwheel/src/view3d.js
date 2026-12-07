@@ -180,7 +180,7 @@
       const pos = g.guestPos(gu); if (!pos) continue;
       const walking = gu.state === 'walk' || gu.state === 'leaving', bob = walking ? Math.abs(Math.sin(now * 12 + gu.id)) * 0.05 : 0;
       const sc = gu.kind === 'kid' ? 0.78 : 1;
-      setFig(people.get(i++), pos.x / T, -pos.y / T, bob + (pos.lift || 0), sc, hsl4(gu.hue, 62, 55), col4(g.skinOf(gu.id)));
+      setFig(people.get(i++), pos.x / T, -pos.y / T, bob + (pos.lift || 0), sc, hsl4(gu.hue, 62, 55), gu.marge ? col4('#1d1d1d') : col4(g.skinOf(gu.id))); // Marge: big dark sunglasses-and-scarf head, so you can spot her
     }
     for (const st of s.staff) {
       const sc = st.type === 'mascot' ? 1.3 : 1.08;
@@ -199,7 +199,7 @@
     return (decoMats[hex + (emissive ? 'e' : '')] = m);
   }
   function syncDecos(g) {
-    const list = (g.decos || []).filter(p => p.t !== 'fan'), key = JSON.stringify(list.map(p => [p.t, p.x, p.y, p.col, p.text, p.cake]));
+    const list = (g.decos || []).filter(p => p.t !== 'fan'), key = JSON.stringify(list.map(p => [p.t, p.x, p.y, p.col, p.text, p.cake, p.shut]));
     if (key === decoKey) { const now = g.now; let k = 0; for (const m of decoMeshes) if (m._bal) { m.position.x = m._bx + Math.sin(now * 1.6 + k++) * 0.05; } return; }
     decoKey = key; for (const m of decoMeshes) m.dispose(false, false); decoMeshes = [];
     const add = (m) => { m.isPickable = false; decoMeshes.push(m); shadows.addShadowCaster(m); return m; };
@@ -210,6 +210,16 @@
         for (const dx of [-w / 2, w / 2]) { const pole = add(B.MeshBuilder.CreateCylinder('pole', { height: 1.5, diameter: 0.05 }, scene)); pole.position.set(p.x + dx, 0.75, -p.y); pole.material = dmat('#5a4570'); } }
       else if (p.t === 'trophy') { const base = add(B.MeshBuilder.CreateBox('tb', { width: 0.4, height: 0.3, depth: 0.4 }, scene)); base.position.set(p.x, 0.15, -p.y); base.material = dmat('#5a4570');
         const cup = add(B.MeshBuilder.CreateCylinder('tc', { height: 0.4, diameterTop: 0.34, diameterBottom: 0.1, tessellation: 14 }, scene)); cup.position.set(p.x, 0.6, -p.y); cup.material = dmat('#ffd23f', true); }
+      else if (p.t === 'marge') { // Marge's empire outside the door: a car, then a food truck, then a shop with a sign
+        const hgt = p.stage === 1 ? 0.55 : p.stage === 2 ? 0.95 : 1.6;
+        const bx = add(B.MeshBuilder.CreateBox('mg', { width: p.w * 0.95, height: hgt, depth: p.h * 0.8 }, scene)); bx.position.set(p.x, hgt / 2 + (p.stage < 3 ? 0.12 : 0), -p.y); bx.material = dmat(p.col);
+        if (p.stage < 3) for (const dx of [-0.32, 0.32]) for (const dz of [-0.3, 0.3]) { const wh = add(B.MeshBuilder.CreateCylinder('mw', { height: 0.12, diameter: 0.3, tessellation: 12 }, scene)); wh.rotation.x = Math.PI / 2; wh.position.set(p.x + dx * p.w, 0.15, -p.y + dz * p.h); wh.material = dmat('#222222'); }
+        if (p.stage === 1) { const cab = add(B.MeshBuilder.CreateBox('mgc', { width: p.w * 0.5, height: 0.3, depth: p.h * 0.7 }, scene)); cab.position.set(p.x - p.w * 0.15, 0.82, -p.y); cab.material = dmat('#9d4edd'); }
+        if (p.stage === 3) { const roof = add(B.MeshBuilder.CreateBox('mgr', { width: p.w, height: 0.12, depth: p.h * 0.95 }, scene)); roof.position.set(p.x, hgt + 0.06, -p.y); roof.material = dmat('#ffffff'); }
+        for (let i = 0; i < (p.stage === 3 ? 6 : 3); i++) { const b = add(B.MeshBuilder.CreateSphere('mb', { diameter: 0.2, segments: 6 }, scene)); b.position.set(p.x - p.w * 0.3 + i * 0.22, hgt * (p.stage === 3 ? 0.4 : 1) + 0.25, -p.y - p.h * 0.42); b.material = dmat(['#3b6fd4', '#d4533b', '#3bb36f', '#a35bd4'][i % 4], true); }
+        const w = Math.max(2.4, p.w * 0.9), pl = add(B.MeshBuilder.CreatePlane('mgs', { width: w, height: 0.4, sideOrientation: B.Mesh.DOUBLESIDE }, scene)); pl.position.set(p.x, hgt + 0.55, -p.y + 0.2);
+        const tex = new B.DynamicTexture('mgt', { width: Math.round(w * 96), height: 40 }, scene, true); g.drawBanner(tex.getContext(), Math.round(w * 96), 40, p.shut ? 'SHUT BY THE COUNCIL' : p.text, p.shut ? '#b00020' : '#2a1838'); tex.update(true);
+        const m = new B.StandardMaterial('mgm', scene); m.diffuseTexture = tex; m.emissiveColor = new B.Color3(0.35, 0.35, 0.35); m.specularColor = new B.Color3(0, 0, 0); pl.material = m; }
       else if (p.t === 'table') { const tb = add(B.MeshBuilder.CreateBox('pt', { width: 1.8, height: 0.32, depth: 0.7 }, scene)); tb.position.set(p.x, 0.16, -p.y); tb.material = dmat(p.col);
         if (p.cake) { const ck = add(B.MeshBuilder.CreateCylinder('ck', { height: 0.22, diameter: 0.45, tessellation: 16 }, scene)); ck.position.set(p.x, 0.43, -p.y); ck.material = dmat('#fff0d2'); const tp = add(B.MeshBuilder.CreateCylinder('ct', { height: 0.05, diameter: 0.47, tessellation: 16 }, scene)); tp.position.set(p.x, 0.5, -p.y); tp.material = dmat('#ff4d6d'); for (let i = 0; i < 4; i++) { const cn = add(B.MeshBuilder.CreateCylinder('cn', { height: 0.12, diameter: 0.03 }, scene)); cn.position.set(p.x - 0.12 + i * 0.08, 0.6, -p.y); cn.material = dmat('#ffd23f', true); } } }
     }

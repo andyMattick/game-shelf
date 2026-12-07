@@ -273,5 +273,90 @@ Andy to tune; they are constants at the top of `src/sim.js`.
   down, beams, glowing pins, a disco ball, disco music.
 - **Free play goals**: a rotating goal every couple of days (`ROTATING_GOALS`, FLAG).
 
-Tests: `tests/fixes.test.js` (23 tests, in `npm test`). Screenshots: `node tests/shots-dec7.js` writes
+- **Shoes live at the Front Desk** (Andy: "you should have to have a counter"). Shoes are always needed: the desk is the
+  shoe counter, hands them out at check-in, holds 16 pairs (`SHOES_AT_DESK`, FLAG) and sprays returned pairs clean, slowly
+  (`DESK.spray`, 1 pair every 5 s, FLAG; a Sanitizer or a Shoe Cleaner keeps up with a crowd). The old Shoe Rental is now
+  **Shoe Racks** (same id `shoes`, $300, no star needed): 16 more pairs, by the desk. Coach Spare explains shoes on the
+  first days, and the first time a clerk can be hired says "Tired of checking every party in? Hire a Desk Clerk".
+- **Marge** (Andy's brother's ball thief) and **her empire**, **her crew** and the player's **Pro Shop**: see
+  docs/GAMEPLAY-PLAN.md section 1b. Data > Balls has the "Marge's empire" panel (timeline, crew with catch counts, Report
+  her, Pro Shop stock). Screenshots `pw-marge-car`, `pw-marge-truck`, `pw-marge-shop`, `pw-proshop`.
+- **Rule fixes found while tuning**: repairs (manual and Auto Repair, $75 each) now count in the day report (a map showed
+  +$700 a day while Auto Repair spent it all); booked parties go to the front of the desk line (they missed their slot
+  waiting behind walk-ins).
+
+### Campaign tuning after the Dec 7 rules (scripted player, 3 seeds a map)
+
+**The scripted player** (`src/autoplay.js`) now plays like an attentive person with the new rules:
+- runs the desk itself (`s.humanDesk`, as in the real game), Coach Spare's lane, and hires a Desk Clerk once there is a cushion or a walkout;
+- prices by what it sees: a line or a full building near 1.25x, an idle game back to the usual price, food 1.25x (kid-heavy maps lower);
+- hires only when yesterday's takings carry the wage; handymen instead of Auto Repair once the floor is busy (Auto Repair off with a handyman: $75 call-outs on old equipment were eating ~$500 a day);
+- keeps buzz up with Flyers and Theme Nights, books coupon days when the floor has room;
+- shoe deposit at the first theft, then lockers, cameras and a guard; replaces worn-out equipment when repairs can no longer get it near new;
+- keeps about $250 back for repairs, saves for the next goal build (a war chest on star maps) and, on cash goals, stops spending once only saving will make it;
+- staff where the trouble is (handymen for breakdowns, janitors for mess), one booking at a time on maps that end on failed bookings, a shoe cleaner before shoe-heavy bookings;
+- reports Marge from the food truck on, opens and stocks a Pro Shop priced just under the usual;
+- chases the next star's goals only on maps that ask for stars.
+
+| Map | Before (start of today's tuning): won of 3, medals, median day (what was missing) | After |
+|---|---|---|
+| Pinwheel Lanes | 0/3 (miss: stars 1/2) | 2/3, S2, day 29 (miss: stars 1/2) |
+| Rust Belt Rescue | 0/3 (miss: rating 50/58) | 1/3, S1, day 25 (miss: cash 233/2000) |
+| Pizza Panic | 3/3, S1 B2, day 33 | 3/3, G1 S1 B1, day 31 |
+| Birthday Capital | 3/3, S2 B1, day 22 | 3/3, G2 S1, day 16 |
+| Lakeview Resort | 0/3 (miss: cash 8859/16000) | 3/3, G1 B2, day 40 |
+| Ticket Town | 2/3, G1 S1, day 25 (miss: rating 55/66) | 3/3, G3, day 19 |
+| Championship Town | 0/3 (miss: cash 2752/12000) | 3/3, G1 B2, day 42 |
+| Booked Solid | 0/3 (miss: cdone 1/7) | 2/3, G2, day 18 (miss: cdone 3/6) |
+| Brought To You By | 2/3, G1 B1, day 40 (miss: adpeak 3/4) | 2/3, G2, day 17 (miss: adpeak 2/4) |
+| Staff Meeting | 0/3 (miss: rating 47/68) | 1/3, S1, day 32 (miss: rating 60/68) |
+| Cheers & Gutters | 0/3 (miss: loyal 2/3) | 3/3, S1 B2, day 37 |
+| Across the Street | 1/3, G1, day 18 (miss: rating 55/76) | 3/3, G3, day 19 |
+| Inspection Day | 0/3 (miss: rating 47/78) | 3/3, G1 S1 B1, day 30 |
+| Roller Revival | 3/3, G3, day 29 | 3/3, G3, day 9 |
+| Penny Pinchers | 0/3 (miss: cash 11842/13000) | 2/3, S2, day 43 (miss: cash 3046/8000) |
+| Franchise: Location One | 1/3, B1, day 49 (miss: cash 21315/22000) | 3/3, G3, day 28 |
+| Franchise: Location Two | 1/3, G1, day 14 (miss: stars 4/5) | 2/3, G2, day 13 (miss: stars 4/5) |
+| The MegaBowl Showdown | 0/3 (miss: stars 4/5) | 1/3, G1, day 36 (miss: stars 4/5) |
+
+Wins: 16 of 54 runs before (5 maps won on 2 or 3 seeds), 43 of 54 after (15 maps on 2 or 3 seeds, every map won at least once). Hardest now: Rust Belt Rescue, Staff Meeting and the MegaBowl Showdown (1 of 3). Seeds 1000, 1077, 1154; `npm run campaign`. Results swing a lot between seeds and small changes, so treat one map's 2/3 vs 3/3 as noise.
+
+**Targets changed** (each because the attentive player fell short on the new rules, or an idle owner could win):
+| Map | Change | Why |
+|---|---|---|
+| Free play star 2 | cash on hand $3,000 -> $2,000 | Parties fill a lane each, so a small alley nets $100-300 a day; star 2 also needs a $1,500 bumper arena. |
+| Pinwheel Lanes | start cash $3,000 -> $6,000 | The first map: the starting square needs 3-4 lanes to earn enough for star 2 (bumper + cash) inside 40 days. |
+| Rust Belt Rescue | start $1,500 -> $2,500; days 32 -> 38 (medals 22/30/38); rating 58 -> 56; cash $4,000 -> $2,000 | Three worn lanes net about $0-200 a day; the map is about fixing the rating without going broke. |
+| Pizza Panic | rating 64 -> 62; cash $7,000 -> $5,000 | Cash short on every seed. |
+| Lakeview Resort | start $8,000 -> $10,000; cash $16,000 -> $9,000 | Ended $4-9k with three stars. |
+| Championship Town | cash $12,000 -> $5,000 | Best seeds ended $2.7-7k. |
+| Booked Solid | contracts 7 -> 6; rating 62 -> 60 | Shoe stock and slots sank bookings; one at a time now. |
+| Staff Meeting | cash $9,000 -> $8,000 | Wages x1.25. |
+| Across the Street | rating 76 -> 72 | Rating peaked 55-64 with the rival. |
+| Inspection Day | rating 78 -> 72; cash $9,000 -> $6,000 | Rating peaked 47-74; the rating floor is unchanged. |
+| Roller Revival | rating 74 -> 72 | One seed short on rating. |
+| Penny Pinchers | start $9,000 -> $6,500; cash $13,000 -> $8,000; profit $800 -> $450; rating 74 -> 70 | The target now sits above the starting cash (an owner who spends nothing does not win), and a day's profit counts repairs now. |
+| Franchise: Location One | cash $22,000 -> $16,000 | Cash short. |
+| Franchise: Location Two | failed contracts allowed 2 -> 3 | Lost to two shoe-short bookings by day 6-9. |
+| The MegaBowl Showdown | rating 82 -> 78; cash $40,000 -> $26,000; failed contracts 2 -> 3 | As above; star 5 still needs rating 82 at some point. |
+
+**Idle vs attentive.** Free play, seed 1, 20 days (the scripted player vs an owner who makes the same day-1 build and then
+touches nothing, with the desk checking parties in by itself, which is kinder to him than the real game):
+
+| Day | Attentive: income / buzz / rating / closed / attractions | Idle: income / buzz / rating / closed |
+|---|---|---|
+| 3 | $257 / 60 / 48 / 0 / 2 | $539 / 75 / 47 / 0 |
+| 5 | $402 / 59 / 55 / 0 / 4 | $0 / 66 / 28 / 2 |
+| 10 | $565 / 71 / 61 / 0 / 8 | $0 / 29 / 23 / 2 |
+| 15 | $232 / 37 / 64 / 0 / 8 | $0 / 5 / 22 / 4 |
+| 20 | $309 / 39 / 71 / 0 / 9 | $0 / 5 / 21 / 4 |
+
+Income on days 11 to 20: attentive $5,054, idle $640; guests served by day 20: 443 against 274. In the campaign an owner
+who never runs the desk loses all 18 maps. One gap to know about: an owner who plays a good first day (the scripted
+player's), hires a Desk Clerk on day 3 and then walks away still wins five pre-built, pre-staffed maps (Ticket Town,
+Staff Meeting, Penny Pinchers, Inspection Day, Roller Revival): their goals come before the decline bites. Possible fix
+for Andy to choose: goals that must hold for a few days ("rating 70 three days running"), or goals that need a
+response to trouble.
+
+Tests: `tests/fixes.test.js` (29 tests, in `npm test`). Screenshots: `node tests/shots-dec7.js` writes
 `tests/shots/pw-*.jpg` (desktop and phone, 2D and 3D for the first four). Golden replays re-exported.

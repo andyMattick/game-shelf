@@ -24,7 +24,7 @@
   // Walk-ins arrive as parties: about 15% solo, 35% pairs, 25% threes, 25% fours (FLAG: PARTY_MIX).
   const PARTY_MIX = [{ n: 1, w: 0.15 }, { n: 2, w: 0.35 }, { n: 3, w: 0.25 }, { n: 4, w: 0.25 }];
   const PARTY_SPAWN_SCALE = 1.3;   // parties average ~2.6 people, so they come a little less often than single guests did
-  const DESK = { patience: 60, clerk: 6, auto: 2, booked: 0.4, clerkDay: 3, clerkCheckins: 30 }; // FLAG: desk patience 60 s, clerk 6 s/party, clerk unlocks on day 3 or after 30 check-ins
+  const DESK = { patience: 60, clerk: 6, auto: 2, booked: 0.4, clerkDay: 3, clerkCheckins: 30, spray: 1 / 5 }; // spray: pairs of returned shoes the desk cleans a second, enough for a small alley (FLAG) // FLAG: desk patience 60 s, clerk 6 s/party, clerk unlocks on day 3 or after 30 check-ins
   // Decline and chaos (Andy: "if you just let a bowling alley go, eventually it's going to fall into disrepair"). FLAG: all tunable.
   const DECLINE = {
     buzzStart: 70, buzzDay: 7,         // buzz lost per day with nothing new (more when nothing has happened for days)
@@ -82,8 +82,9 @@
     soda:       { name: 'Soda Machine',    cat: 'amenities',   w: 1, h: 1, cost: 150,  price: 2,  cap: 1, dur: 2,  fun: 1,  wear: 1, kind: 'snack', hunger: 18, unlock: 0, color: '#d00000', glyph: 'SODA', blurb: 'A little hunger relief. Very fizzy.' },
     pizza:      { name: 'Pizza Counter',   cat: 'amenities',   w: 3, h: 1, cost: 900,  price: 10, cap: 3, dur: 6,  fun: 4,  wear: 1, kind: 'snack', hunger: 95, unlock: 1, blurb: 'A real meal. Guests stay longer.' },
     restroom:   { name: 'Restroom',        cat: 'amenities',   w: 2, h: 2, cost: 350,  price: 0,  cap: 2, dur: 4,  fun: 0,  wear: 1, kind: 'restroom', unlock: 0, blurb: 'Because guests gotta go.' },
+    proshop:    { name: 'Pro Shop',        cat: 'amenities',   w: 3, h: 1, cost: 1100, price: 15, cap: 2, dur: 5,  fun: 4,  wear: 0, kind: 'shop', perk: 'proshop', unlock: 1, color: '#1d3557', glyph: 'PRO', blurb: 'Sells balls, shoes, gloves and bags to bowlers on their way out. Stock it in Data > Balls, set the price on it, and keep a Desk Clerk or a Server on staff to mind it. A stocked, fairly priced Pro Shop wins customers back from Marge.' },
     giftshop:   { name: 'Gift Shop',       cat: 'amenities',   w: 3, h: 1, cost: 1200, price: 12, cap: 3, dur: 5,  fun: 5,  wear: 0, kind: 'shop', unlock: 2, blurb: 'Happy guests buy a souvenir on the way out.' },
-    shoes:      { name: 'Shoe Rental',     cat: 'amenities',   w: 2, h: 1, cost: 500,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'shoes', unlock: 1, color: '#c1121f', glyph: 'SHOES', blurb: 'Rents shoes ($3/game). Holds 16 pairs. Worn shoes need a Shoe Cleaner or Sanitizer. Buy sizes in Data (D).' },
+    shoes:      { name: 'Shoe Racks',     cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'shoes', unlock: 0, color: '#c1121f', glyph: 'SHOES', blurb: 'Extra shelves for rental shoes: 16 more pairs. Put them by the Front Desk, where shoes are handed out at check-in (the desk itself holds 16). Buy sizes in Data (D).' },
     sanitizer:  { name: 'Shoe Sanitizer',  cat: 'amenities',   w: 1, h: 1, cost: 450,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'sanitizer', unlock: 1, color: '#00b4d8', glyph: 'CLEAN', blurb: 'Machine that cleans returned rental shoes (about 1 pair every 8 s). Dirty shoes cannot be rented.' },
     ballreturn: { name: 'Ball Return',     cat: 'amenities',   w: 1, h: 1, cost: 120,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'ballreturn', unlock: 0, color: '#495057', glyph: 'RET', blurb: 'Sends balls back. Covers 2 lanes. Without one, games run slow and guests grumble.' },
     ballrack:   { name: 'Ball Rack',       cat: 'amenities',   w: 2, h: 1, cost: 300,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'rack', unlock: 0, color: '#6d597a', glyph: 'BALLS', blurb: 'Holds 12 balls. Buy different weights in the Data screen (D).' },
@@ -115,10 +116,10 @@
   const GOALS = [
     { star: 1, title: 'Opening Weekend', reqs: [
       { id: 'served', label: 'Serve guests', target: 20 },
-      { id: 'lanes', label: 'Own bowling lanes', target: 2 } ], unlocks: 'Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Rental' },
+      { id: 'lanes', label: 'Own bowling lanes', target: 2 } ], unlocks: 'Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Cleaner' },
     { star: 2, title: 'Family Favourite', reqs: [
       { id: 'rating', label: 'Guest rating', target: 60 },
-      { id: 'cash', label: 'Cash on hand', target: 3000 },
+      { id: 'cash', label: 'Cash on hand', target: 2000 }, // Dec 7 2026: was 3,000; parties fill a lane each now, so a small alley nets less
       { id: 'bumper', label: 'Own a bumper arena', target: 1 },
       { id: 'restroom', label: 'Own a restroom', target: 1 } ], unlocks: 'Laser Tag, Mini Golf, Claw Machine, Gift Shop, Security' },
     { star: 3, title: 'Rising Star', reqs: [
@@ -199,7 +200,7 @@
 
   // Stock you manage from the Data screen.
   const SHOE_BUCKETS = [{ id: 'y', label: 'Youth 1-5' }, { id: 's6', label: 'Size 6-7' }, { id: 's8', label: 'Size 8-9' }, { id: 's10', label: 'Size 10-11' }, { id: 's12', label: 'Size 12-14' }];
-  const SHOE_PAIR_COST = 22, SHOE_FEE = 3, SHOES_PER_COUNTER = 16;
+  const SHOE_PAIR_COST = 22, SHOE_FEE = 3, SHOES_PER_COUNTER = 16, SHOES_AT_DESK = 16; // FLAG (Andy, Dec 7 2026: "you should have to have a counter"): the Front Desk is the shoe counter and holds 16 pairs; each Shoe Racks adds 16
   const BALL_WEIGHTS = [6, 8, 10, 12, 14, 16];
   const ballCost = (w) => 25 + w * 2;
   const BALLS_PER_RACK = 12, HOUSE_BALLS = 3;
@@ -323,58 +324,58 @@
   // ------------------------------------------------------------------ state
   // Campaign maps. setup runs with free money so we can pre-build; cash is then reset.
   const SCENARIOS = {
-    pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn two stars before the bank loses patience.', cash: 3000, stars: 0, plot: 0, dayLimit: 40, medals: [22, 30, 40],
+    pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn two stars before the bank loses patience.', cash: 6000, stars: 0, plot: 0, dayLimit: 40, medals: [22, 30, 40],
       reqs: [{ id: 'stars', label: 'Earn stars', target: 2 }], build: [] },
-    rustbelt: { name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 1500, stars: 0, plot: 0, rating: 38, dayLimit: 32, medals: [19, 25, 32], mods: { spawn: 0.85 },
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 58 }, { id: 'cash', label: 'Cash on hand', target: 4000 }],
+    rustbelt: { name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 2500, stars: 0, plot: 0, rating: 38, dayLimit: 38, medals: [22, 30, 38], mods: { spawn: 0.85 },
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 56 }, { id: 'cash', label: 'Cash on hand', target: 2000 }],
       build: [['lane', 19, 16, 25], ['lane', 22, 16, 30], ['lane', 25, 16, 20], ['snack', 20, 26, 40], ['restroom', 27, 26, 35]] },
-    resort: { name: 'Lakeview Resort', town: 'Pine Harbor', blurb: 'Rich tourists, rich prices. Everything costs 30% more.', cash: 8000, stars: 1, plot: 1, dayLimit: 48, medals: [30, 39, 48], mods: { wallet: 1.6, cost: 1.3 },
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 16000 }],
+    resort: { name: 'Lakeview Resort', town: 'Pine Harbor', blurb: 'Rich tourists, rich prices. Everything costs 30% more.', cash: 10000, stars: 1, plot: 1, dayLimit: 48, medals: [30, 39, 48], mods: { wallet: 1.6, cost: 1.3 },
+      reqs: [{ id: 'stars', label: 'Earn stars', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 9000 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['snack', 20, 26], ['restroom', 27, 26]] },
     birthday: { name: 'Birthday Capital', town: 'Cakewood', blurb: 'Kids everywhere and a Party Room waiting. Host birthdays in bulk.', cash: 5000, stars: 3, plot: 1, dayLimit: 35, medals: [18, 26, 35], mods: { kids: 0.25, offerBias: 'birthday' },
       reqs: [{ id: 'parties', label: 'Birthday parties hosted (walk-ins and bookings)', target: 12 }, { id: 'rating', label: 'Guest rating', target: 62 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['party', 26, 18], ['snack', 20, 26], ['restroom', 27, 26], ['arcade', 15, 16]] },
     league: { name: 'Championship Town', town: 'Perfect City', blurb: 'The league is serious. Host tournaments and build out the lanes.', cash: 6000, stars: 2, plot: 1, dayLimit: 45, medals: [30, 38, 45],
-      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 12000 }],
+      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 5000 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['snack', 20, 24], ['restroom', 28, 24]] },
     booked: { name: 'Booked Solid', town: 'Eventville', blurb: 'The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.', cash: 7000, stars: 3, plot: 1, dayLimit: 40, medals: [22, 31, 40], mods: { contracts: true }, maxFailed: 2,
-      reqs: [{ id: 'cdone', label: 'Contracts completed', target: 7 }, { id: 'rating', label: 'Guest rating', target: 62 }],
+      reqs: [{ id: 'cdone', label: 'Contracts completed', target: 6 }, { id: 'rating', label: 'Guest rating', target: 60 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['snack', 20, 24], ['soda', 22, 24], ['restroom', 28, 24], ['party', 28, 14]] },
     sponsors: { name: 'Brought To You By', town: 'Logoville', blurb: 'Every wall has a logo and every logo has a lawyer. See how many sponsors you can juggle at once, and keep every catch, and every clause, straight. Lose more than three deals and the town goes back to billboards.', cash: 9000, stars: 3, plot: 2, dayLimit: 42, medals: [26, 34, 42], mods: { ads: true, adSlots: 5, adRate: 2 }, maxBroke: 3,
       reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 4 }, { id: 'adearned', label: 'Sponsor money earned', target: 5000 }, { id: 'rating', label: 'Guest rating', target: 56 }],
       build: [['lane', 14, 14], ['lane', 17, 14], ['lane', 20, 14], ['lane', 23, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['pizza', 20, 24], ['snack', 24, 24], ['restroom', 28, 24]] },
     pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 38, medals: [26, 32, 38], mods: { kids: 0.1 },
-      reqs: [{ id: 'served', label: 'Serve guests', target: 220 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 64 }, { id: 'cash', label: 'Cash on hand', target: 7000 }],
+      reqs: [{ id: 'served', label: 'Serve guests', target: 220 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 62 }, { id: 'cash', label: 'Cash on hand', target: 5000 }],
       build: [['lane', 19, 15], ['lane', 22, 15], ['arcade', 26, 15], ['arcade', 27, 15], ['snack', 19, 24], ['pizza', 23, 24], ['restroom', 27, 25]] },
     ticket: { name: 'Ticket Town', town: 'Tokenburg', blurb: 'Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.', cash: 5500, stars: 2, plot: 1, dayLimit: 38, medals: [22, 30, 38], mods: { kids: 0.15 },
       reqs: [{ id: 'prizes', label: 'Prizes handed out', target: 400 }, { id: 'attypes', label: 'Different attraction types', target: 5 }, { id: 'rating', label: 'Guest rating', target: 66 }],
       build: [['lane', 16, 13], ['arcade', 20, 14], ['arcade', 21, 14], ['arcade', 22, 14], ['pinball', 24, 14], ['airhockey', 26, 14], ['prizecounter', 20, 18], ['snack', 16, 24], ['soda', 20, 24], ['restroom', 29, 24]] },
     crew: { name: 'Staff Meeting', town: 'Payrollton', blurb: 'Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.', cash: 7000, stars: 3, plot: 1, dayLimit: 44, medals: [26, 35, 44], mods: { wage: 1.25 },
-      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 3 }, { id: 'rating', label: 'Guest rating', target: 68 }, { id: 'cash', label: 'Cash on hand', target: 9000 }],
+      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 3 }, { id: 'rating', label: 'Guest rating', target: 68 }, { id: 'cash', label: 'Cash on hand', target: 8000 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['bumper', 26, 13], ['arcade', 16, 22], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22]] },
     regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 40, medals: [24, 32, 40], mods: { spawn: 0.9 },
       reqs: [{ id: 'regs', label: 'Regulars met', target: 10 }, { id: 'loyal', label: 'Loyal regulars', target: 3 }, { id: 'rating', label: 'Guest rating', target: 70 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['claw', 26, 14], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22], ['ballrack', 16, 22]] },
     acrossstreet: { name: 'Across the Street', town: 'Megaville', blurb: 'MegaBowl Corp just opened across the road. It has 60 lanes, a fog machine and a CEO. Win your customers back one strike at a time.', cash: 8500, stars: 3, plot: 1, dayLimit: 42, medals: [24, 33, 42], mods: { rival: 0.35 },
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 76 }, { id: 'served', label: 'Serve guests', target: 700 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }],
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 700 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['lane', 25, 13], ['laser', 14, 22], ['snack', 21, 24], ['soda', 23, 24], ['restroom', 29, 24]] },
     inspector: { name: 'Inspection Day', town: 'Mildew Heights', blurb: 'Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.', cash: 7500, stars: 3, plot: 1, dayLimit: 36, medals: [24, 30, 36], ratingFloor: 45, rating: 56,
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 78 }, { id: 'restroom', label: 'Own restrooms', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 9000 }],
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 72 }, { id: 'restroom', label: 'Own restrooms', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 6000 }],
       build: [['lane', 16, 13, 45], ['lane', 19, 13, 40], ['lane', 22, 13, 55], ['arcade', 26, 14, 35], ['arcade', 27, 14, 30], ['snack', 20, 24, 40], ['restroom', 29, 24, 30]] },
     revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 48, medals: [30, 39, 48], mods: { teen: 0.12 },
-      reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'records', label: 'Escape Room records', target: 2 }, { id: 'rating', label: 'Guest rating', target: 74 }, { id: 'served', label: 'Serve guests', target: 450 }],
+      reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'records', label: 'Escape Room records', target: 2 }, { id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 450 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['arcade', 22, 12], ['arcade', 23, 12], ['pinball', 25, 12], ['snack', 14, 24], ['soda', 17, 24], ['restroom', 27, 24], ['ballreturn', 14, 20], ['ballreturn', 17, 20]] },
-    recession: { name: 'Penny Pinchers', town: 'Thriftbury', blurb: 'Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.', cash: 9000, stars: 4, plot: 2, dayLimit: 55, medals: [32, 43, 55], mods: { wage: 1.4, cost: 1.3, wallet: 0.7 },
-      reqs: [{ id: 'cash', label: 'Cash on hand', target: 13000 }, { id: 'profit', label: 'Profit in a single day', target: 800 }, { id: 'rating', label: 'Guest rating', target: 74 }],
+    recession: { name: 'Penny Pinchers', town: 'Thriftbury', blurb: 'Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.', cash: 6500, stars: 4, plot: 2, dayLimit: 55, medals: [32, 43, 55], mods: { wage: 1.4, cost: 1.3, wallet: 0.7 },
+      reqs: [{ id: 'cash', label: 'Cash on hand', target: 8000 }, { id: 'profit', label: 'Profit in a single day', target: 450 }, { id: 'rating', label: 'Guest rating', target: 70 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['snack', 14, 24], ['pizza', 18, 24], ['restroom', 24, 24], ['party', 28, 22]] },
     franchise1: { name: 'Franchise: Location One', town: 'Duplicate Springs', blurb: 'Your accountant says you should open a second location. Your accountant has never opened a second location. Grow big, grow fast.', cash: 14000, stars: 3, plot: 2, dayLimit: 50, medals: [34, 42, 50], mods: { contracts: true },
-      reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'cdone', label: 'Contracts completed', target: 4 }, { id: 'cash', label: 'Cash on hand', target: 22000 }],
+      reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'cdone', label: 'Contracts completed', target: 4 }, { id: 'cash', label: 'Cash on hand', target: 16000 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['arcade', 12, 22], ['snack', 16, 24], ['soda', 18, 24], ['restroom', 24, 24], ['party', 28, 22], ['shoes', 21, 22]] },
-    franchise2: { name: 'Franchise: Location Two', town: 'Triplet Bay', blurb: 'Location Two has a rival, a restless staff and a coupon problem. Hold a tournament, beat Big Lou, and keep both feet on the lanes.', cash: 16000, stars: 4, plot: 2, dayLimit: 50, medals: [24, 34, 50], mods: { contracts: true, rival: 0.25, wage: 1.15 }, maxFailed: 2,
+    franchise2: { name: 'Franchise: Location Two', town: 'Triplet Bay', blurb: 'Location Two has a rival, a restless staff and a coupon problem. Hold a tournament, beat Big Lou, and keep both feet on the lanes.', cash: 16000, stars: 4, plot: 2, dayLimit: 50, medals: [24, 34, 50], mods: { contracts: true, rival: 0.25, wage: 1.15 }, maxFailed: 3,
       reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'tourneys', label: 'Tournaments hosted', target: 4 }, { id: 'cgreat', label: 'Five-star contracts', target: 2 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['minigolf', 12, 21], ['snack', 21, 24], ['pizza', 24, 24], ['restroom', 30, 24], ['party', 33, 21], ['prizecounter', 20, 20]] },
-    finale: { name: 'The MegaBowl Showdown', town: 'Megabuck Heights', blurb: 'Chet Megabuck wants your alley, your lanes and your pretzel recipe. Five stars, a packed calendar and a full trophy case. Winner keeps the town.', cash: 20000, stars: 4, plot: 3, dayLimit: 60, medals: [36, 48, 60], mods: { contracts: true, rival: 0.45, wage: 1.2 }, maxFailed: 2, ratingFloor: 40,
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'rating', label: 'Guest rating', target: 82 }, { id: 'cgreat', label: 'Five-star contracts', target: 3 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'cash', label: 'Cash on hand', target: 40000 }],
+    finale: { name: 'The MegaBowl Showdown', town: 'Megabuck Heights', blurb: 'Chet Megabuck wants your alley, your lanes and your pretzel recipe. Five stars, a packed calendar and a full trophy case. Winner keeps the town.', cash: 20000, stars: 4, plot: 3, dayLimit: 60, medals: [36, 48, 60], mods: { contracts: true, rival: 0.45, wage: 1.2 }, maxFailed: 3, ratingFloor: 40,
+      reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'rating', label: 'Guest rating', target: 78 }, { id: 'cgreat', label: 'Five-star contracts', target: 3 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'cash', label: 'Cash on hand', target: 26000 }],
       build: [['lane', 8, 11], ['lane', 11, 11], ['lane', 14, 11], ['lane', 17, 11], ['lane', 20, 11], ['bumper', 25, 11], ['laser', 31, 11], ['arcade', 8, 21], ['snack', 14, 24], ['pizza', 18, 24], ['soda', 22, 24], ['restroom', 26, 24], ['party', 30, 21], ['prizecounter', 12, 20], ['shoes', 22, 21]] },
     sandbox: { name: 'Sandbox', town: 'Anywhere', blurb: 'Big budget, all unlocked, no bankruptcy. Just build.', cash: 60000, stars: 5, plot: 4, noBankrupt: true, reqs: [], build: [] },
   };
@@ -618,7 +619,10 @@
     return g[key] = g[key] || { want: 0, miss: 0, sold: 0, hit: 0, rev: 0, cogs: 0 };
   }
   const ballCapacity = (s) => HOUSE_BALLS + count(s, 'ballrack') * BALLS_PER_RACK;
-  const shoeCapacity = (s) => count(s, 'shoes') * SHOES_PER_COUNTER;
+  // shoes are always needed: every venue has a Front Desk, and the desk is the shoe counter (Dec 7 2026). Shoe Racks
+  // (id 'shoes', kept for saves) add storage. A venue with neither (an old test layout) rents no shoes, as before.
+  const shoesOn = (s) => count(s, 'desk') > 0 || count(s, 'shoes') > 0, shoesOnAt = shoesOn;
+  const shoeCapacity = (s) => count(s, 'desk') * SHOES_AT_DESK + count(s, 'shoes') * SHOES_PER_COUNTER;
   const sumVals = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   // ballReport(s, w): the ONE set of ball numbers the Data screen and Coach Spare both show (playtest Dec 7 2026: the advice
   // kept asking for 6 lb balls because it read lifetime misses, while the Data screen showed 12 owned).
@@ -649,8 +653,8 @@
     }
     if (kind === 'shoe') {
       if (!SHOE_BUCKETS.some(b => b.id === key)) return { ok: false, reason: 'Unknown size.' };
-      if (!count(s, 'shoes')) return { ok: false, reason: 'Build a Shoe Rental counter first.' };
-      if (shoesOwned(s) + n > shoeCapacity(s)) return { ok: false, reason: 'Counter full. Build another Shoe Rental (16 pairs each).' };
+      if (!shoesOn(s)) return { ok: false, reason: 'Shoes are kept at the Front Desk: place a desk first.' };
+      if (shoesOwned(s) + n > shoeCapacity(s)) return { ok: false, reason: 'Shoe shelves full. Build Shoe Racks by the desk (16 pairs each).' };
       const c = SHOE_PAIR_COST * n; if (s.cash < c) return { ok: false, reason: 'Not enough cash.' };
       s.cash -= c; s.inv.shoes[key] = (s.inv.shoes[key] || 0) + n; return { ok: true };
     }
@@ -660,8 +664,8 @@
   const servesItem = (s, id) => s.objects.some(o => o.type === MENU[id].at);
   const dirtyOf = (s, b) => ((s.inv.dirty || (s.inv.dirty = {}))[b]) || 0;
   const cleanShoes = (s, b) => (s.inv.shoes[b] || 0) - dirtyOf(s, b) - gearOut(s, 'shoeOut', b);
-  const shoesBlocked = (s, g) => count(s, 'shoes') > 0 && cleanShoes(s, g.shoeB) <= 0;
-  const cleanRate = (s) => s.staff.filter(q => q.type === 'shoecleaner').reduce((a, q) => a + speedOf(q) / 4, 0) + count(s, 'sanitizer') / 8;
+  const shoesBlocked = (s, g) => shoesOn(s) && cleanShoes(s, g.shoeB) <= 0;
+  const cleanRate = (s) => s.staff.filter(q => q.type === 'shoecleaner').reduce((a, q) => a + speedOf(q) / 4, 0) + count(s, 'sanitizer') / 8 + count(s, 'desk') * DESK.spray; // the desk sprays returned shoes slowly; a Sanitizer or Shoe Cleaner keeps up with a crowd
   function cleanOne(s) {
     let best = null; for (const b of SHOE_BUCKETS) if (dirtyOf(s, b.id) > 0 && (!best || dirtyOf(s, b.id) > dirtyOf(s, best))) best = b.id;
     if (!best) return false; s.inv.dirty[best]--; return true;
@@ -683,9 +687,9 @@
       if (Math.abs(best - want) > 2) { bd.miss++; bd.missDay = (bd.missDay || 0) + 1; g.mood -= 3; think(g, best > want ? 'Ball is too heavy!' : 'Ball is too light!', 3); }
       else if (best === want) g.mood += 1.5;
     }
-    if (count(s, 'shoes') > 0) {
+    if (shoesOn(s)) {
       const sd = dd(s, 'shoes', g.shoeB); sd.want++;
-      if (cleanShoes(s, g.shoeB) > 0) { const fee = SHOE_FEE * couponMult(s); g.shoeOut = g.shoeB; s.cash += fee; s.totalEarned += fee; s.stats.dayProfit += fee; sd.rev += fee; }
+      if (cleanShoes(s, g.shoeB) > 0) { const fee = SHOE_FEE * couponMult(s), keep = fee - margeTake(s, 'rental', fee); g.shoeOut = g.shoeB; s.cash += keep; s.totalEarned += keep; s.stats.dayProfit += keep; sd.rev += keep; }
       else { sd.miss++; g.mood -= 4; think(g, 'No shoes in my size!', 3); }
     }
   }
@@ -804,7 +808,7 @@
     const o = s.objects.find(q => q.id === id); if (!o || DEFS[o.type].kind === 'decor') return { ok: false };
     if (o.closed) return { ok: false, reason: 'It was left too long and is closed: restore it ($' + restoreCost(o) + ').' };
     if (s.cash < 75) return { ok: false, reason: 'Need $75.' };
-    s.cash -= 75; o.cond = maxCond(o); o.broken = false; o.pins = 0; o.neglect = 0; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -75 }); return { ok: true };
+    s.cash -= 75; s.stats.dayProfit -= 75; o.cond = maxCond(o); o.broken = false; o.pins = 0; o.neglect = 0; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -75 }); return { ok: true };
   }
   const TRAITS = { speedy: 'Speedy', sloppy: 'Sloppy', frugal: 'Frugal', steady: 'Steady', charming: 'Charming' };
   const TRAIT_BLURB = { speedy: 'Works 25% faster', sloppy: 'Works 20% slower, repairs only to 85%', frugal: 'Asks 15% less pay', steady: 'Morale rarely drops', charming: 'Cheers up guests nearby' };
@@ -1033,8 +1037,10 @@
     const pr = (g.contract || (o.type === 'lane' && g.prepaid === o.id)) ? 0 : Math.round(o.price * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
     if (o.type === 'lane') g.prepaid = 0;
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
-    g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr;
-    s.stats.dayProfit += pr;
+    const take = d.kind === 'shop' ? margeTake(s, 'shop', pr) : d.kind === 'snack' ? margeTake(s, 'food', pr) : 0; // Marge's business takes its bite (her empire, Dec 7 2026)
+    if (o.type === 'proshop') proSell(s, g);
+    g.wallet -= pr; g.spent += pr; s.cash += pr - take; s.totalEarned += pr - take; o.earned += pr - take;
+    s.stats.dayProfit += pr - take;
     g.ballOut = 0; g.shoeOut = '';
     if (o.type === 'lane') gearUp(s, g);
     if (pr > 0) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: pr });
@@ -1228,6 +1234,7 @@
   }
 
   function leaveStore(s, g) {
+    if (g.marge || g.crewOf) { g.gone = true; return; } // Marge never leaves a review: she was never here
     let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0) - (g.fl && g.fl.pricey ? 12 : 0);
     sat = clamp(sat, 0, 100);
     if (g.kind === 'vip') {
@@ -1259,12 +1266,14 @@
   function cancelCoupon(s, day) { const n = (s.coupons || []).length; s.coupons = (s.coupons || []).filter(c => c.day !== day); return { ok: s.coupons.length < n }; }
   // morning warnings: our coupon day tomorrow / today, the rival's coupon day (MegaBowl), loud like trouble
   function couponMorning(s) {
+    if (!s.clerkTold && clerkUnlocked(s) && s.objects.some(o => o.type === 'desk') && !s.staff.some(q => q.type === 'clerk')) { s.clerkTold = true; emit(s, { type: 'toast', text: '\u{1F6CE} Coach Spare: Tired of checking every party in? Hire a Desk Clerk (Staff). They run the desk for you, and you can still tap the desk to take a check-in over.' }); } // the desk works both ways (Andy, Dec 7 2026)
     s.coupons = (s.coupons || []).filter(c => c.day >= s.day);
     const tm = (s.coupons || []).find(c => c.day === s.day + 1), td = couponToday(s);
     if (tm) emit(s, { type: 'alert', kind: 'coupon', text: '\u{1F39F} Coupon day tomorrow (' + tm.pct + '% off): expect a crowd. Stock shoes and balls, and get a clerk on the desk.' });
     if (td) { emit(s, { type: 'alert', kind: 'coupon', text: '\u{1F39F} COUPON DAY! ' + td.pct + '% off games and shoes. Here they come.' }); bumpBuzz(s, 6); }
     if (s.day >= 5 && !s.scenarioNoRival && (s.rivalCoupon || 0) < s.day && rand(s) < 0.16) s.rivalCoupon = s.day + 1;
     if (s.rivalCoupon === s.day + 1) emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} Chet Megabuck: "MegaBowl coupon day tomorrow. Half price, free fog. Enjoy the quiet, little alley."' });
+    if (margeCouponDay(s)) emit(s, { type: 'alert', kind: 'rival', text: '\u{1F45C} Marge\'s Bowling Surplus has a coupon day: "Two balls for the price of one (they were yours anyway)." Fewer guests today.' });
     if (s.rivalCoupon === s.day) emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} MegaBowl is running a coupon day: fewer guests today. Chet sent a fruit basket. It is mostly lemons.' });
   }
   const rivalCouponMult = (s) => s.rivalCoupon === s.day ? COUPON.rivalCut : 1;
@@ -1274,7 +1283,9 @@
   const valueMult = (s) => clamp(1 + 0.8 * (1 - priceLevel(s) * couponMult(s)), 0.3, 1.3); // cheap: crowds; dear: a trickle
   function valueRating(s) { const p = priceLevel(s); return { level: Math.round(p * 100), word: p <= 0.85 ? 'Bargain' : p <= 1.15 ? 'Fair' : p <= 1.5 ? 'Pricey' : 'Rip-off', mult: valueMult(s) }; }
   function pickShop(s, g) {
-    const shops = s.objects.filter(o => DEFS[o.type].kind === 'shop' && !o.broken && o.price <= g.wallet);
+    const pro = (g.visits && g.visits.lane) ? s.objects.find(o => o.type === 'proshop' && proOpen(s, o) && o.price <= g.wallet) : null;
+    if (pro) return pro; // bowlers stop at a stocked, staffed Pro Shop first
+    const shops = s.objects.filter(o => DEFS[o.type].kind === 'shop' && o.type !== 'proshop' && !o.broken && o.price <= g.wallet);
     return shops.length ? nearestBy(g, shops) : null;
   }
 
@@ -1513,7 +1524,7 @@
     const e = deskEntry(s, g); if (!e) { g.checkin = 0; g.state = 'choose'; return; }
     if (e.state === 'walk') { e.state = 'wait'; e.at = s.time; }
   }
-  const deskLine = (s, deskId) => deskQ(s).filter(e => e.desk === deskId && e.state === 'wait').sort((a, b) => a.at - b.at || a.id - b.id);
+  const deskLine = (s, deskId) => deskQ(s).filter(e => e.desk === deskId && e.state === 'wait').sort((a, b) => (b.booked ? 1 : 0) - (a.booked ? 1 : 0) || a.at - b.at || a.id - b.id); // bookings go to the front (Dec 7 2026: they missed their slot waiting behind walk-ins)
   const clerkUnlocked = (s) => s.day >= DESK.clerkDay || ((s.stats && s.stats.checkins) || 0) >= DESK.clerkCheckins;
   const deskClerk = (s, deskId) => s.staff.find(q => q.type === 'clerk' && q.desk === deskId && q.state === 'desk');
   function laneNo(s, o) { return s.objects.filter(q => q.type === 'lane').sort((a, b) => a.x - b.x || a.y - b.y).indexOf(o) + 1; }
@@ -1533,7 +1544,7 @@
   function decoFor(s, e) { const m = e.ids.map(id => s.guests.find(q => q.id === id)).find(Boolean); if (!m) return null; return (s.decos || []).find(d => (d.grp && d.grp === m.group) || (d.contract && d.contract === m.contract)) || null; }
   // what the check-in card shows: party, shoes needed vs clean stock, lanes, price, patience
   function deskInfo(s, e) {
-    const ms = e.ids.map(id => s.guests.find(q => q.id === id)).filter(Boolean), sh = {}, shoesOn = count(s, 'shoes') > 0;
+    const ms = e.ids.map(id => s.guests.find(q => q.id === id)).filter(Boolean), sh = {}, shoesOn = shoesOnAt(s);
     for (const g of ms) sh[g.shoeB] = (sh[g.shoeB] || 0) + 1;
     const shoes = Object.keys(sh).map(b => ({ b, label: (SHOE_BUCKETS.find(x => x.id === b) || { label: b }).label, need: sh[b], have: shoesOn ? Math.max(0, cleanShoes(s, b)) : sh[b] }));
     const lanes = laneChoices(s, e), price = lanes.length ? (s.objects.find(o => o.id === lanes[0].id) || { price: 0 }).price : 0;
@@ -1558,7 +1569,7 @@
     let lanes = [];
     if (e.booked || (deco && deco.lanes.length)) lanes = info.filter(l => l.deco || e.booked).map(l => l.id);
     if (!lanes.length) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
-    const shoesOn = count(s, 'shoes') > 0, used = {}; let paid = 0, swapped = 0;
+    const shoesOn = shoesOnAt(s), used = {}; let paid = 0, swapped = 0;
     ms.forEach((g, i) => {
       g.checkin = 2; g.state = 'choose'; g.target = null; g.path = [];
       const lane = lanes.length ? s.objects.find(o => o.id === lanes[Math.min(lanes.length - 1, Math.floor(i / 4))]) : null;
@@ -1657,8 +1668,8 @@
   }
   // trouble(s, kind, text, x, y): a visible incident: the UI shows a toast with "Show me", a little scene on the spot,
   // a sound, and keeps it in the "Trouble today" list (s.trouble).
-  function trouble(s, kind, text, x, y) {
-    const t = { day: s.day, t: Math.round(s.time), kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  function trouble(s, kind, text, x, y, who) {
+    const t = { day: s.day, t: Math.round(s.time), kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }; if (who) t.who = who;
     s.trouble = s.trouble || []; s.trouble.unshift(t); if (s.trouble.length > 30) s.trouble.length = 30;
     emit(s, Object.assign({ type: 'trouble' }, t));
   }
@@ -1672,7 +1683,157 @@
     trouble(s, 'theft', what === 'balls' ? 'A guest walked off with a bowling ball!' : what === 'pins' ? 'Pins went missing from ' + (o ? 'lane ' + laneNo(s, o) : 'a lane') + '!' : 'Rental shoes did not come back.', at.x, at.y);
     if (s.stolen.today === 3) pa(s, 'Things keep walking out the door: balls, pins and rental shoes. Somebody should be watching.');
   }
+  // Marge (Andy's brother named her, Dec 7 2026): a recurring regular who keeps trying to walk off with bowling balls in
+  // her big handbag. She drops in every few days from day 3. Security or a camera may catch her: she is walked out and
+  // banned for a few days, then comes back in a new disguise. Not caught, she gets a little bolder (more balls next time).
+  // Harmless otherwise: no mess, no effect on the rating. Her visits are timed from a hash of the seed and day, so she
+  // does not shift the game's own dice until she walks in. s.marge: { next, banned, bold, stolen, caught, visits, look }
+  const MARGE = { first: 3, gap: [2, 4], ban: [3, 4], looks: ['Big Handbag', 'Wig and Pearls', 'Fake Moustache', 'Tennis Visor', 'Trench Coat'] };
+  function mhash(s, k) { let a = (Math.imul((s.seed | 0) ^ 0x5bd1e995, 31) + Math.imul(s.day, 0x9e3779b1) + k * 0x85ebca6b) | 0; a = Math.imul(a ^ (a >>> 15), a | 1); a ^= a + Math.imul(a ^ (a >>> 7), a | 61); return ((a ^ (a >>> 14)) >>> 0) / 4294967296; }
+  function margeS(s) { if (!s.marge) s.marge = { next: MARGE.first + Math.floor(mhash(s, 1) * 3), banned: 0, bold: 0, stolen: 0, caught: 0, visits: 0, look: 0, today: 0 }; return s.marge; }
+  function stepMarge(s) {
+    if (s.mods && s.mods.noEvents) return;
+    const M = margeS(s), g = s.guests.find(q => q.marge && !q.gone);
+    if ((M.crew && M.crew.length) || M.rehireDay) stepCrew(s, M);
+    if (!g) {
+      if (s.day < M.next || s.day <= M.banned || M.today === s.day || s.dayTime < DAY_LENGTH * 0.2 || s.dayTime > DAY_LENGTH * 0.7) return;
+      if (!count(s, 'lane') || ballsOwned(s) < 2 || s.guests.length >= guestCap(s)) return;
+      const m = spawnGuest(s, 'normal', 0);
+      m.marge = true; m.name = 'Marge'; m.hue = [300, 20, 200, 90, 30][M.look % 5]; m.look = M.look; m.wallet += 20; m.trait = null; m.stay = Math.max(m.stay, 200);
+      m.margeAt = s.time + 18 + mhash(s, 2) * 20; M.today = s.day; M.visits++; M.next = s.day + MARGE.gap[0] + Math.floor(mhash(s, 3) * (MARGE.gap[1] - MARGE.gap[0] + 1));
+      think(m, M.visits === 1 ? 'Just browsing. Nice balls you have here.' : 'Never seen me before. Nope.', 3);
+      if (M.visits === 1) pa(s, 'A lady with a very large handbag just walked in. She says her name is Marge.'); else if (M.look) pa(s, 'A "new" guest in a ' + MARGE.looks[M.look % MARGE.looks.length].toLowerCase() + ' just walked in. It is Marge. It is always Marge.');
+      return;
+    }
+    if (g.margeDone || g.state === 'using' || g.state === 'queue' || (s.time < (g.margeAt || 0) && g.state !== 'leaving')) return; // she tries it on her way out at the latest (never mid-game or in a line)
+    g.margeDone = true;
+    const sec = s.staff.filter(q => q.type === 'security').length, cams = Math.min(3, count(s, 'camera'));
+    const pCatch = (sec || cams) ? clamp(0.1 + 0.35 * sec + 0.18 * cams - 0.05 * M.bold, 0.1, 0.9) : 0;
+    const at = { x: g.x, y: g.y };
+    if (rand(s) < pCatch) {
+      M.caught++; M.delay = (M.delay || 0) + EMPIRE.catchDelay; const ban = MARGE.ban[0] + Math.floor(mhash(s, 4) * (MARGE.ban[1] - MARGE.ban[0] + 1)); M.banned = s.day + ban; M.look++; M.bold = Math.max(0, M.bold - 1);
+      think(g, 'I was only admiring it!', 3); g.exiting = true; sendOut(s, g);
+      trouble(s, 'marge', 'Marge is at it again! \u{1F3B3}\u{1F45C} ' + (sec ? 'Security' : 'The camera') + ' caught her with a ball in her handbag. She is banned for ' + ban + ' days. She will be back, probably in a disguise.', at.x, at.y, 'marge');
+      return;
+    }
+    const lockers = count(s, 'locker') > 0, want = lockers ? 1 : Math.min(3, 1 + Math.floor(M.bold / 2));
+    const ps = s.objects.find(o => o.type === 'proshop'), P = proS(s), fromShop = ps ? Math.min(P.stock, Math.ceil(want / 2)) : 0; // the Pro Shop shelves are fair game too
+    if (fromShop) { P.stock -= fromShop; P.robbed = (P.robbed || 0) + fromShop; M.stolen += fromShop; }
+    const n = Math.min(Math.max(0, ballsOwned(s) - 1), want - fromShop);
+    if (!n && !fromShop) return;
+    s.stolen = s.stolen || { balls: 0, shoes: 0, pins: 0, today: 0 };
+    for (let i = 0; i < n; i++) { const ws = BALL_WEIGHTS.filter(w => (s.inv.balls[w] || 0) > 0); if (!ws.length) break; const w = pick(s, ws); s.inv.balls[w]--; s.stolen.w = s.stolen.w || {}; s.stolen.w[w] = (s.stolen.w[w] || 0) + 1; s.stolen.balls++; s.stolen.today++; M.stolen++; }
+    M.bold++; think(g, 'Bye now! Lovely place!', 3); g.exiting = true; sendOut(s, g);
+    emit(s, { type: 'theft', what: 'balls', x: at.x, y: at.y, who: 'marge' });
+    const what = [n ? (n === 1 ? 'a bowling ball' : n + ' bowling balls') : '', fromShop ? fromShop + ' thing' + (fromShop > 1 ? 's' : '') + ' off the Pro Shop shelves' : ''].filter(Boolean).join(' and ');
+    trouble(s, 'theft', 'Marge is at it again! \u{1F3B3}\u{1F45C} She waddled out with ' + what + ' in her handbag.' + (sec || cams ? '' : ' Nobody was watching.'), at.x, at.y, 'marge');
+    margeGrow(s);
+  }
+  // ---- Marge's empire (Andy, Dec 7 2026: "she starts selling out of her car, then a food truck, then a shop... a surplus
+  // bowling store next door that cuts into our profits"). Driven by the balls she has stolen. FLAG: EMPIRE.
+  //   stage 1 the car (10 balls): sells from her trunk in the parking lot, a bite of rental and shop takings
+  //   stage 2 the food truck (25): "Marge's Snacks & Spares", a bigger bite, and some of the food takings
+  //   stage 3 the shop (50): "Marge's Bowling Surplus" next door, the biggest bite, and her own coupon days
+  // The bite is a share of the takings in that line (cut[kind][stage]); a stocked, staffed, fairly priced Pro Shop pulls
+  // customers back (up to 70% of the bite). Her stage never goes backward; catching her (+3) and reporting her (+5) push
+  // the next stage further off, and a report shuts her current stage for a few days.
+  const EMPIRE = { at: [10, 25, 50], cut: { rental: [0, 0.05, 0.10, 0.15], shop: [0, 0.05, 0.10, 0.15], food: [0, 0, 0.05, 0.08] }, catchDelay: 3, reportDelay: 5, reportCost: 150, reportDays: 3, couponEvery: 5, couponCut: 0.88,
+    names: ['', "Marge's Trunk Sale", "Marge's Snacks & Spares", "Marge's Bowling Surplus"],
+    spot: [null, { x: 30, y: 29.4, w: 3, h: 1.8 }, { x: 30, y: 29.2, w: 4.6, h: 2.2 }, { x: 36.5, y: 28.9, w: 8.5, h: 3 }] }; // drawn just outside the lot, by the door
+  const PROSHOP = { item: 8, lot: 10, cap: 40, items: ['ball', 'shoes', 'gloves', 'bag'] };
+  function proS(s) { if (!s.proshop) s.proshop = { stock: 0, sold: 0, earned: 0, robbed: 0, items: { ball: 0, shoes: 0, gloves: 0, bag: 0 } }; return s.proshop; }
+  const proStaffed = (s) => s.staff.some(q => q.type === 'clerk' || q.type === 'server');
+  const proOpen = (s, o) => !o.broken && proS(s).stock > 0 && proStaffed(s);
+  function buyProStock(s, n) {
+    const P = proS(s); n = Math.max(1, Math.floor(+n || PROSHOP.lot)); n = Math.min(n, PROSHOP.cap - P.stock);
+    if (!count(s, 'proshop')) return { ok: false, reason: 'Build a Pro Shop first.' };
+    if (n <= 0) return { ok: false, reason: 'The shelves are full.' };
+    const c = n * PROSHOP.item; if (s.cash < c) return { ok: false, reason: 'Need $' + c + '.' };
+    s.cash -= c; s.stats.dayProfit -= c; P.stock += n; return { ok: true, n, cost: c };
+  }
+  function proSell(s, g) { const P = proS(s); if (P.stock <= 0) return; P.stock--; P.sold++; const it = PROSHOP.items[g.id % 4]; P.items[it] = (P.items[it] || 0) + 1; think(g, 'New ' + (it === 'ball' ? 'bowling ball' : it) + '!', 3); }
+  // how many of Marge's customers the Pro Shop wins back (0 to 0.7): open, stocked, and priced at or under the usual
+  function proPull(s) {
+    const o = s.objects.find(q => q.type === 'proshop'); if (!o || !proOpen(s, o)) return 0;
+    const r = o.price / DEFS.proshop.price, base = r <= 0.9 ? 0.7 : r <= 1.1 ? 0.5 : r <= 1.3 ? 0.3 : 0.1;
+    return base * Math.min(1, proS(s).stock / PROSHOP.lot);
+  }
+  const margeShut = (s) => !!(s.marge && s.marge.shutUntil >= s.day);
+  function margeCut(s, kind) { const M = s.marge; if (!M || !M.stage || margeShut(s)) return 0; return (EMPIRE.cut[kind] || [])[M.stage] * (1 - proPull(s)); }
+  function margeTake(s, kind, amount) { const c = margeCut(s, kind); if (!(c > 0) || !(amount > 0)) return 0; const t = Math.round(amount * c * 100) / 100; s.marge.earned = Math.round(((s.marge.earned || 0) + t) * 100) / 100; s.marge.today = s.marge.today; return t; }
+  function margeGrow(s) {
+    const M = margeS(s); M.delay = M.delay || 0; M.log = M.log || [];
+    while ((M.stage || 0) < 3 && M.stolen >= EMPIRE.at[M.stage || 0] + M.delay) {
+      M.stage = (M.stage || 0) + 1; M.log.push({ day: s.day, stage: M.stage, stolen: M.stolen }); crewHire(s, M);
+      const sp = EMPIRE.spot[M.stage], txt = ['', 'Marge is selling YOUR bowling balls out of her car trunk in the parking lot! A few guests buy from her instead of renting.', 'Marge upgraded to a food truck: "Marge\'s Snacks & Spares". She sells balls, shoes AND pretzels now.', 'Marge opened "Marge\'s Bowling Surplus" right next door. It cuts into your shop and rental takings, and she runs her own coupon days.'][M.stage];
+      trouble(s, 'marge', '\u{1F45C} ' + txt, sp.x + sp.w / 2, sp.y + sp.h / 2, 'marge');
+      pa(s, ['', 'Coach Spare: Marge has a car full of our balls. Catch her, report her, or open a Pro Shop and undercut her.', 'Coach Spare: a FOOD TRUCK now? Report her to the council, and keep the Pro Shop stocked and fair.', 'Coach Spare: Marge has a whole store. A stocked, fairly priced Pro Shop wins customers back. Reporting her shuts it for a few days.'][M.stage]);
+    }
+  }
+  // ---- Marge's crew (Andy: "Marge should be able to hire 'employees' as she grows"). FLAG: CREW.size by stage (none at
+  // the car, 1 at the food truck, 3 at the shop). Each one is an extra thief with a look of their own, visits every few
+  // days, steals one ball for her (which grows her business), and staffs her stand. Security and cameras catch them like
+  // Marge; a caught one is banned for a few days, and one caught CREW.quitAfter times quits and she has to hire again.
+  const CREW = { size: [0, 0, 1, 3], quitAfter: 2, rehire: 2, gap: [2, 4], ban: 3,
+    pool: [{ name: 'Dwayne', rel: 'nephew', look: 'hoodie', hue: 140 }, { name: 'Bev', rel: '"cousin"', look: 'tracksuit', hue: 330 }, { name: 'Gordo', rel: 'brother-in-law', look: 'fanny pack', hue: 45 },
+      { name: 'Tiffani', rel: 'niece', look: 'roller skates', hue: 280 }, { name: 'Lou-Ann', rel: 'bridge partner', look: 'tennis visor', hue: 180 }, { name: 'Earl', rel: 'mailman (allegedly)', look: 'big sunglasses', hue: 0 }] };
+  function crewHire(s, M) {
+    M.crew = M.crew || []; M.hired = M.hired || 0;
+    const want = CREW.size[M.stage || 0] || 0;
+    while (M.crew.length < want && !(M.rehireDay > s.day)) {
+      const P = CREW.pool[M.hired % CREW.pool.length], c = { id: M.hired + 1, name: P.name, rel: P.rel, look: P.look, hue: P.hue, caught: 0, stolen: 0, banned: 0, joined: s.day, next: s.day + 1 + (M.hired % 2) };
+      M.hired++; M.crew.push(c); (M.log = M.log || []).push({ day: s.day, stage: M.stage, hire: c.name });
+      pa(s, 'Marge hired her ' + c.rel + ' ' + c.name + ' (' + c.look + '). The family business is growing. Watch your racks.');
+    }
+  }
+  const crewLabel = (c) => "Marge's " + c.rel + ' ' + c.name;
+  function stepCrew(s, M) {
+    if (M.rehireDay && s.day >= M.rehireDay) { M.rehireDay = 0; crewHire(s, M); }
+    for (const c of M.crew.slice()) {
+      const g = s.guests.find(q => q.crewOf === c.id && !q.gone);
+      if (!g) {
+        if (s.day < c.next || s.day <= c.banned || c.today === s.day || s.dayTime < DAY_LENGTH * 0.25 || s.dayTime > DAY_LENGTH * 0.75) continue;
+        if (!count(s, 'lane') || ballsOwned(s) < 2 || s.guests.length >= guestCap(s)) continue;
+        const m = spawnGuest(s, 'teen', 0); m.crewOf = c.id; m.name = crewLabel(c); m.crewLook = c.look; m.hue = c.hue; m.trait = null; m.stay = Math.max(m.stay, 180);
+        m.margeAt = s.time + 15 + mhash(s, 20 + c.id) * 20; c.today = s.day; c.next = s.day + CREW.gap[0] + Math.floor(mhash(s, 30 + c.id) * (CREW.gap[1] - CREW.gap[0] + 1));
+        think(m, 'Just a regular guest. Nothing to see.', 3);
+        continue;
+      }
+      if (g.margeDone || g.state === 'using' || g.state === 'queue' || (s.time < (g.margeAt || 0) && g.state !== 'leaving')) continue;
+      g.margeDone = true;
+      const sec = s.staff.filter(q => q.type === 'security').length, cams = Math.min(3, count(s, 'camera'));
+      const pCatch = (sec || cams) ? clamp(0.15 + 0.35 * sec + 0.18 * cams, 0.15, 0.9) : 0, at = { x: g.x, y: g.y };
+      g.exiting = true; sendOut(s, g);
+      if (rand(s) < pCatch) {
+        c.caught++; c.banned = s.day + CREW.ban; M.delay = (M.delay || 0) + 1; think(g, 'Aunt Marge said it was fine!', 3);
+        let quit = '';
+        if (c.caught >= CREW.quitAfter) { M.crew = M.crew.filter(x => x !== c); M.lost = (M.lost || 0) + 1; M.rehireDay = s.day + CREW.rehire; M.formerCrew = (M.formerCrew || []).concat([{ name: c.name, rel: c.rel, caught: c.caught, stolen: c.stolen }]).slice(-6); quit = ' ' + c.name + ' has quit the family business. Marge is hiring.'; }
+        trouble(s, 'marge', crewLabel(c) + ' got caught with a ball down a ' + c.look + '. Banned for ' + CREW.ban + ' days.' + quit, at.x, at.y, 'crew');
+        continue;
+      }
+      const ws = BALL_WEIGHTS.filter(w => (s.inv.balls[w] || 0) > 0); if (!ws.length || ballsOwned(s) < 2) continue;
+      const w = pick(s, ws); s.inv.balls[w]--; s.stolen = s.stolen || { balls: 0, shoes: 0, pins: 0, today: 0 }; s.stolen.balls++; s.stolen.today++; s.stolen.w = s.stolen.w || {}; s.stolen.w[w] = (s.stolen.w[w] || 0) + 1;
+      c.stolen++; M.stolen++; think(g, 'For Aunt Marge!', 3);
+      emit(s, { type: 'theft', what: 'balls', x: at.x, y: at.y, who: 'crew' });
+      trouble(s, 'theft', crewLabel(c) + ' grabbed a ' + w + '-pounder! \u{1F3B3}\u{1F45C}', at.x, at.y, 'crew');
+      margeGrow(s);
+    }
+  }
+  // report her to the town: shuts her current stage for a few days (no bite, no coupon days) and pushes the next stage off
+  function reportMarge(s) {
+    const M = margeS(s); if (!M.stage) return { ok: false, reason: 'Marge has nothing to report yet.' };
+    if (margeShut(s)) return { ok: false, reason: 'Already shut until day ' + M.shutUntil + '.' };
+    if (s.cash < EMPIRE.reportCost) return { ok: false, reason: 'Need $' + EMPIRE.reportCost + '.' };
+    s.cash -= EMPIRE.reportCost; s.stats.dayProfit -= EMPIRE.reportCost; M.shutUntil = s.day + EMPIRE.reportDays - 1; M.delay = (M.delay || 0) + EMPIRE.reportDelay; M.reports = (M.reports || 0) + 1;
+    (M.log = M.log || []).push({ day: s.day, stage: M.stage, report: true });
+    const sp = EMPIRE.spot[M.stage]; trouble(s, 'marge', '\u{1F45C} You reported ' + EMPIRE.names[M.stage] + '. The council shut it until day ' + M.shutUntil + '. Marge is furious, in a polite way.', sp.x + sp.w / 2, sp.y + sp.h / 2, 'marge');
+    return { ok: true };
+  }
+  // her shop runs its own coupon days (fewer guests for you), every few days, unless shut
+  const margeCouponDay = (s) => !!(s.marge && s.marge.stage >= 3 && !margeShut(s) && (s.day - (s.marge.log || []).filter(l => l.stage === 3 && !l.report).map(l => l.day)[0]) % EMPIRE.couponEvery === EMPIRE.couponEvery - 1);
+  const margeCouponMult = (s) => margeCouponDay(s) ? EMPIRE.couponCut : 1;
   function stepDecline(s) { // once a second
+    stepMarge(s);
     const m = mischief(s), gn = s.guests.length;
     if (gn && rand(s) < DECLINE.theft / 60 * gn * m * 1.0) {
       const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed);
@@ -1990,7 +2151,7 @@
   const regOf = (s) => s.regs || (s.regs = {});
   const REG_OK = {
     lenny: s => count(s, 'lane') >= 2, wanda: s => count(s, 'claw') > 0, fern: s => s.objects.some(o => DEFS[o.type].kind === 'snack'),
-    pia: s => s.day >= 5, hank: s => count(s, 'lane') >= 1, gus: s => count(s, 'shoes') > 0, tess: s => ballsOwned(s) > 1, moe: s => count(s, 'lane') >= 1, gutters: s => count(s, 'lane') >= 1,
+    pia: s => s.day >= 5, hank: s => count(s, 'lane') >= 1, gus: s => shoesOn(s), tess: s => ballsOwned(s) > 1, moe: s => count(s, 'lane') >= 1, gutters: s => count(s, 'lane') >= 1,
   };
   function spawnRegular(s) {
     if (s.guests.length >= guestCap(s) - 1) return false;
@@ -2120,7 +2281,7 @@
       for (const g of s.guests) if (g.delay <= 0) { g.mood = clamp(g.mood + (g.trait === 'shy' ? -8 : 7), 0, 100); if (!g.thought) think(g, g.trait === 'shy' ? 'Make it stop...' : '♪ La la la ♪', 3); }
       chaos(s, 'Spontaneous karaoke broke out near the lanes. The song was "Total Eclipse of the Pin". Half the building loves it.');
     } },
-    { id: 'lostshoes', w: 2, minDay: 3, ok: s => count(s, 'shoes') > 0 && shoesOwned(s) > 6, run(s) {
+    { id: 'lostshoes', w: 2, minDay: 3, ok: s => shoesOn(s) && shoesOwned(s) > 6, run(s) {
       const bs = SHOE_BUCKETS.filter(b => (s.inv.shoes[b.id] || 0) > 0); const b = pick(s, bs); const n = Math.min(2, s.inv.shoes[b.id]);
       s.inv.shoes[b.id] -= n; chaos(s, 'A guest walked out wearing rental shoes. ' + n + ' pair(s) of ' + b.label + ' are gone. They left their own shoes: they are worse.');
     } },
@@ -2583,10 +2744,10 @@
       for (const w of BALL_WEIGHTS) { const r = ((s.data.balls || {})[w]) || { want: 0, miss: 0 }; if (r.want >= 5 && r.miss / r.want > 0.3) { add('ballw-' + w, 'warn', 'Guests keep missing a ' + w + ' lb ball (' + r.miss + '/' + r.want + ').', 'balls', ['ballrack']); break; } }
       if (lanesCovered(s) < 1) add('cover', 'warn', 'Not every lane has a ball return or runner. Games run slow.', 'gear', ['lane', 'ballreturn']);
     }
-    if (count(s, 'shoes') > 0) {
+    if (shoesOn(s) && count(s, 'lane')) {
       let dirty = 0; for (const b of SHOE_BUCKETS) dirty += dirtyOf(s, b.id);
       const cleaning = cleanRate(s) > 0;
-      if (dirty >= 3 && !cleaning) add('shoes-dirty', 'bad', dirty + ' rental pairs are dirty and nobody is cleaning them! Hire a Shoe Cleaner or build a Sanitizer.', 'shoes', ['shoes']);
+      if (dirty >= 6 && cleanRate(s) <= count(s, 'desk') * DESK.spray + 1e-9) add('shoes-dirty', 'bad', dirty + ' rental pairs are dirty and the desk cannot keep up! Hire a Shoe Cleaner or build a Sanitizer.', 'shoes', ['shoes']);
       for (const b of SHOE_BUCKETS) { const r = ((s.data.shoes || {})[b.id]) || { want: 0 }; if (cleanShoes(s, b.id) <= 0 && (r.want > 0 || s.guests.length)) { add('shoes-out-' + b.id, 'bad', 'Out of clean ' + b.label + ' shoes: those guests cannot bowl!', 'shoes', ['shoes']); break; } }
     }
     for (const t of ['snack', 'pizza', 'soda']) if (count(s, t) && !MENU_IDS.some(id => s.menu[id] && MENU[id].at === t)) add('menu-' + t, 'bad', 'The ' + DEFS[t].name + ' has nothing on the menu! Stock items in Data.', 'snacks', [t]);
@@ -2609,7 +2770,7 @@
   function setAuto(s, key, patch) { if (s.auto[key]) Object.assign(s.auto[key], patch); }
   function runAuto(s) {
     const A = s.auto;
-    if (A.shoes.on && count(s, 'shoes')) for (const b of SHOE_BUCKETS) {
+    if (A.shoes.on && shoesOn(s)) for (const b of SHOE_BUCKETS) {
       const avail = cleanShoes(s, b.id);
       if (avail < A.shoes.min && s.cash > 400 && buyStock(s, 'shoe', b.id, 1).ok) alog(s, 'bought a pair of ' + b.label + ' shoes');
     }
@@ -2626,7 +2787,7 @@
         else if ((o.idleT || 0) >= 60 && o.price > Math.ceil(d.price * 0.5)) { o.price--; o.idleT = 0; }
       }
       if (A.repair.on && !o.closed && (o.broken || o.cond < A.repair.below) && s.cash > 1000 && !s.staff.some(q => q.type === 'handyman' && q.target === o.id)) {
-        s.cash -= 75; o.cond = maxCond(o); o.pins = 0; o.broken = false; o.repairing = false; alog(s, 'repaired a ' + d.name);
+        s.cash -= 75; s.stats.dayProfit -= 75; o.cond = maxCond(o); o.pins = 0; o.broken = false; o.repairing = false; alog(s, 'repaired a ' + d.name); // the day report counts it (Dec 7 2026: it showed +$700 a day while repairs ate it)
       }
     }
   }
@@ -2739,7 +2900,7 @@
         const types = attractionTypes(s).size;
         const neons = Math.min(3, count(s, 'neon'));
         const rate = (0.25 + s.rating / 120) * (0.5 + 0.3 * types + 0.03 * atts.length) * (1 + 0.07 * neons) * (s.rain > 0 ? 1.7 : 1) * (s.boostT > 0 ? s.boostMult : 1) * seasonOf(s).spawn * adBoost(s) * ((s.mods && s.mods.spawn) || 1) * (s.mods && s.mods.rival ? 1 - s.mods.rival * clamp(1 - s.rating / 85, 0, 1) : 1);
-        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
+        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
         const queued = s.objects.reduce((n, o) => n + o.queue.length, 0); // a long line out the door discourages new arrivals
         if (atts.length > 0 && s.guests.length < guestCap(s) && queued <= 6 + 3 * atts.length) { if (s.day >= 3 && rand(s) < 0.12 && spawnRegular(s)) { /* a regular strolled in */ } else spawnParty(s); }
       }
@@ -2906,14 +3067,14 @@
   }
 
   const api = {
-    hooks: HOOKS, makeReqs, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
+    hooks: HOOKS, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,
     newGame, step, canPlace, canMove, move, place, sell, buyPlot, setPrice, repairManual, hire, fire,
     goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
     // Dec 7 2026: parties, front desk, decline and chaos, event decorations, rotating goals
     PARTY_MIX, PARTY_SPAWN_SCALE, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
     deskHead, deskInfo, deskLine, deskClerk, checkIn, clerkUnlocked, laneChoices, laneNo, ensureDesk, stepDesk,
-    buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
+    MARGE, margeS, stepMarge, CREW, crewHire, stepCrew, EMPIRE, PROSHOP, proS, buyProStock, proPull, proOpen, margeCut, margeTake, margeGrow, reportMarge, margeShut, margeCouponDay, buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
     decorate, undecorate, decoOnLane, answerAsk, rgoalProgress, stepRgoal, sameParty,
     FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,

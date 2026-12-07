@@ -395,7 +395,7 @@
       const sb = Sim.SHOE_BUCKETS.slice().sort((a, b) => (((D.shoes || {})[b.id] || {}).miss || 0) - (((D.shoes || {})[a.id] || {}).miss || 0) || (((D.shoes || {})[b.id] || {}).want || 0) - (((D.shoes || {})[a.id] || {}).want || 0));
       for (const b of sb) { const r = (D.shoes || {})[b.id] || { want: 0, miss: 0 }, cl = Sim.cleanShoes(S, b.id);
         h += `<tr><td>${b.label}</td><td>${S.inv.shoes[b.id] || 0}</td><td class="${cl <= 0 ? 'neg' : ''}">${cl <= 0 ? '⛔ ' : ''}${cl}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="shoe:${b.id}" title="Buy one pair of ${b.label} shoes">+1 pair ${money(Sim.SHOE_PAIR_COST)}</button></td></tr>`; }
-      h += `</table><p class="muted">Storage ${Sim.shoesOwned(S)}/${Sim.shoeCapacity(S)} pairs${Sim.shoeCapacity(S) ? '' : ' (build a Shoe Rental counter)'}. Returned shoes are dirty until a Shoe Cleaner (staff) or Shoe Sanitizer (machine) cleans them, and guests cannot bowl without clean shoes in their size. Cleaning speed: ${(Sim.cleanRate(S) * 60).toFixed(1)} pairs/min.</p>`;
+      h += `</table><p class="muted">Storage ${Sim.shoesOwned(S)}/${Sim.shoeCapacity(S)} pairs${Sim.shoeCapacity(S) ? '' : ' (the Front Desk keeps the shoes)'}. Returned shoes are dirty until a Shoe Cleaner (staff) or Shoe Sanitizer (machine) cleans them, and guests cannot bowl without clean shoes in their size. Cleaning speed: ${(Sim.cleanRate(S) * 60).toFixed(1)} pairs/min.</p>`;
     } else if (dataTab === 'balls') {
       const tot = Sim.BALL_WEIGHTS.reduce((a, w) => a + (((D.balls || {})[w] || {}).want || 0), 0);
       h += '<tr><th align="left">Weight</th><th title="Balls you own at this weight">Owned</th><th title="How many guests asked for this weight (share of all guests)">Wanted by</th><th title="Guests who got no ball, or one more than 2 lb off what they wanted">Turned away</th><th></th></tr>';
@@ -403,6 +403,7 @@
       for (const w of bw) { const r = (D.balls || {})[w] || { want: 0, miss: 0 };
         h += `<tr><td>${w} lb</td><td>${S.inv.balls[w] || 0}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="ball:${w}" title="Buy one ${w} lb ball">+1 ball ${money(Math.round(Sim.ballCost(w) * ((S.mods && S.mods.ballCost) || 1)))}</button></td></tr>`; }
       h += `</table><p class="muted">Racks ${Sim.ballsOwned(S)}/${Sim.ballCapacity(S)} balls (3 house balls + 12 per Ball Rack). "Missed" = none free, or more than 2 lb off what the guest wanted.</p>`;
+      h += margePanel(S);
     } else if (dataTab === 'ads') {
       const A = Sim.adsS(S);
       if (!Sim.adsOpen(S)) h += '<p class="muted">Sponsors show up at 2 stars. They pay you to advertise, and there is always a catch.</p>';
@@ -484,6 +485,8 @@
       c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
       c.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { Sim.setMenu(sim, b.dataset.menu, !sim.menu[b.dataset.menu]); Clarity.noteRestock(sim); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-marge]').forEach(b => b.onclick = () => { const r = Sim.reportMarge(sim); sfx(r.ok ? 'star' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-pro]').forEach(b => b.onclick = () => { const r = Sim.buyProStock(sim, +b.dataset.pro); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
       c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
       c.querySelectorAll('[data-atog]').forEach(b => b.onclick = () => { const k = b.dataset.atog; Sim.setAuto(sim, k, { on: !sim.auto[k].on }); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-astep]').forEach(b => b.onclick = () => { const [k, f, d] = b.dataset.astep.split(':'); const big = f === 'below' || k === 'prizes'; const v = sim.auto[k][f] + (+d) * (big ? 5 : 1); Sim.setAuto(sim, k, { [f]: Math.max(f === 'below' ? 10 : 0, Math.min(f === 'below' ? 90 : k === 'prizes' ? 30 : 8, v)) }); sfx('ui'); redraw(); });
@@ -1184,7 +1187,7 @@ body.bigtext #advisor{zoom:1.18}`;
   // Andy (Dec 2026): "confirm if I am hitting/buying anything. Too much of I click and it happens." The first tap on a
   // button that spends or sells only asks; a second tap on the same button within 3 seconds does it. Panels redraw
   // several times a second, so the question lives in its own bubble and the button is matched by its id or data key.
-  const SPEND_SEL = '#i-renew,#i-restore,#i-theme,#i-promo,#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
+  const SPEND_SEL = '[data-marge],[data-pro],#i-renew,#i-restore,#i-theme,#i-promo,#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
   let spendAsk = null, spendBubble = null;
   function spendKey(b) {
     if (b.id) return '#' + b.id;
@@ -1506,6 +1509,8 @@ body.bigtext #advisor{zoom:1.18}`;
     { const P = pal(), hi = g.mood > 60, mid = g.mood > 35; ctx.fillStyle = hi ? P.good : mid ? P.warn : P.bad; const bw = settings.colorblind ? (hi ? 8 : mid ? 5 : 2) : 6; ctx.fillRect(x - bw / 2, y - 14 + bob, bw, 2); }
     if (g.hat === 'party') { ctx.fillStyle = BALLOONS[g.id % 6]; ctx.beginPath(); ctx.moveTo(x - 3.5 * sz, y - 11.5 * sz + bob); ctx.lineTo(x + 3.5 * sz, y - 11.5 * sz + bob); ctx.lineTo(x, y - 20 * sz + bob); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - 20 * sz + bob, 1.6, 0, 7); ctx.fill(); }
     else if (g.hat === 'veil') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - 5, y - 14 + bob, 10, 3); }
+    if (g.marge) drawMarge(ctx, g, x, y + bob, sz);
+    else if (g.crewOf) drawCrew(ctx, g, x, y + bob, sz);
     if (g.team !== undefined) { ctx.fillStyle = '#fff'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(g.team ? 'R' : 'B', x, y + 2 + bob); }
     if (g.group && sel && sel.kind === 'guest' && sel.id !== g.id) { const sg = curS && curS.guests.find(q => q.id === sel.id); if (sg && sg.group === g.group) { ctx.strokeStyle = `hsl(${g.hue},90%,70%)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
     if (g.regular) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); label('\u2605', x, y - 18 + bob, '#ffd23f', 11); }
@@ -1571,7 +1576,7 @@ body.bigtext #advisor{zoom:1.18}`;
     const sorted = s.objects.slice().sort((a, b) => (a.y + a.h) - (b.y + b.h));
     computeDeskSlots(s);
     for (const o of sorted) drawObject(o, now);
-    drawDecos(s, now);
+    drawDecos(s, now); drawMargeStand(s, now);
     for (const o of sorted) {
       if (o.ghostT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; Clay.ghost(ctx, x, y, w, h, now, o.id); label('BOO', x + w / 2, y + 12, '#fff', 11); }
       if (o.wizardT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#ffe66d';
@@ -1674,7 +1679,7 @@ body.bigtext #advisor{zoom:1.18}`;
     deskSig = sig;
     const L = Sim.deskLine(sim, e.desk).length, ck = Sim.deskClerk(sim, e.desk), lanePick = inf.lanes.find(l => l.id === deskPick.lane);
     const dots = inf.kinds.map(k => `<i class="${k === 'kid' ? 'kid' : ''}" style="background:hsl(${inf.hue},62%,55%)"></i>`).join('');
-    const shoes = !inf.shoesOn ? '<span class="chip">Own shoes (no Shoe Rental yet)</span>' : inf.shoes.map(x => `<span class="chip ${x.have >= x.need ? 'ok' : 'no'}">${x.label} x${x.need} ${x.have >= x.need ? '✓' : '✗ ' + x.have + ' left'}</span>`).join('');
+    const shoes = !inf.shoesOn ? '<span class="chip">Own shoes (no Front Desk)</span>' : inf.shoes.map(x => `<span class="chip ${x.have >= x.need ? 'ok' : 'no'}">${x.label} x${x.need} ${x.have >= x.need ? '✓' : '✗ ' + x.have + ' left'}</span>`).join('');
     const lanes = inf.booked ? '<span class="chip ok">Booked: their reserved lanes are ready</span>' : inf.lanes.filter((l, i) => i < 4 || l.id === deskPick.lane).map((l, i) => `<button class="ln ${l.id === deskPick.lane ? 'on' : ''}" data-lane="${l.id}" title="${l.free ? 'Free now' : 'Busy: about ' + l.wait + ' s'}${', condition ' + l.cond + '%'}">Lane ${l.n}${i === 0 ? ' ★' : ''}<small>${l.free ? 'free' : '~' + l.wait + ' s'}</small></button>`).join('') + `<button class="ln ${deskPick.lane === 0 ? 'on' : ''}" data-lane="0" title="No lane: they play the arcade and eat">No lane<small>look around</small></button>`;
     const total = inf.booked ? 0 : lanePick ? sim.objects.find(o => o.id === lanePick.id).price * inf.size : 0;
     el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${L > 1 ? '+' + (L - 1) + ' waiting · ' : ''}${Math.round(left)} s patience</small></div>
@@ -1692,14 +1697,78 @@ body.bigtext #advisor{zoom:1.18}`;
       c.querySelector('#lm-buy').onclick = () => { const r = Sim.buyPlot(sim); closeModal(); if (r.ok) { sfx('star'); toast('Land expanded! New floor to build on.'); confetti(); } else { sfx('bad'); toast(r.reason || 'Not enough cash.'); } };
       c.querySelector('#lm-no').onclick = () => closeModal(); });
   }
+  // Marge (Dec 7 2026): sunglasses, a big handbag, and a new disguise each time she is banned
+  function drawMarge(c, g, x, y, sz) {
+    const lk = (g.look || 0) % 5;
+    c.fillStyle = '#111'; c.fillRect(x - 4 * sz, y - 9.6 * sz, 3.4 * sz, 2.2 * sz); c.fillRect(x + 0.6 * sz, y - 9.6 * sz, 3.4 * sz, 2.2 * sz); c.fillRect(x - 1 * sz, y - 9 * sz, 2 * sz, 0.8 * sz); // sunglasses
+    if (lk === 1) { c.fillStyle = '#e9c46a'; c.beginPath(); c.arc(x, y - 13 * sz, 5.4 * sz, Math.PI, 0); c.fill(); c.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(x + i * 1.8 * sz, y - 4 * sz, 0.9 * sz, 0, 7); c.fill(); } } // wig and pearls
+    else if (lk === 2) { c.fillStyle = '#3b2314'; c.fillRect(x - 3 * sz, y - 6.6 * sz, 6 * sz, 1.4 * sz); } // fake moustache
+    else if (lk === 3) { c.fillStyle = '#2a9d8f'; c.fillRect(x - 5.5 * sz, y - 13 * sz, 11 * sz, 2 * sz); } // tennis visor
+    else if (lk === 4) { c.fillStyle = '#8d6e48'; c.fillRect(x - 6.5 * sz, y - 4 * sz, 13 * sz, 9 * sz); } // trench coat
+    c.fillStyle = '#7b2cbf'; c.strokeStyle = '#2a1838'; c.lineWidth = 1; c.beginPath(); c.roundRect ? c.roundRect(x + 4.5 * sz, y - 1 * sz, 7 * sz, 6 * sz, 1.5 * sz) : c.rect(x + 4.5 * sz, y - 1 * sz, 7 * sz, 6 * sz); c.fill(); c.stroke(); // the handbag
+    c.beginPath(); c.arc(x + 8 * sz, y - 1 * sz, 2.4 * sz, Math.PI, 0); c.stroke();
+    c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#2a1838'; c.lineWidth = 2; c.strokeText('MARGE', x, y + 13 * sz); c.fillText('MARGE', x, y + 13 * sz);
+  }
+  // Data > Balls: "Marge's empire", with a timeline of her stages, her crew and their catch counts, the Report button and
+  // the Pro Shop (Dec 7 2026)
+  function margePanel(S) {
+    const M = S.marge || { stolen: 0, caught: 0, visits: 0 }, E = Sim.EMPIRE, st = M.stage || 0, P = S.proshop || { stock: 0, sold: 0 };
+    let h = `<h3 style="margin:12px 0 4px">\u{1F45C} Marge's empire</h3><p><b>Balls Marge has stolen: ${M.stolen || 0}</b> (visits ${M.visits || 0}, caught ${M.caught || 0} time${M.caught === 1 ? '' : 's'}${M.earned ? ', she has taken ' + money(Math.round(M.earned)) + ' of your takings' : ''}).</p>`;
+    h += '<div class="mtl" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">' + [0, 1, 2, 3].map(i => { const lg = (M.log || []).find(l => l.stage === i && !l.report && !l.hire), on = i <= st;
+      return `<div style="flex:1;min-width:92px;padding:6px;border-radius:10px;border:2px solid ${on ? '#ffd23f' : '#5a4570'};opacity:${on ? 1 : 0.55}"><b>${['\u{1F45C} Handbag', '\u{1F697} The car', '\u{1F69A} Food truck', '\u{1F3EC} The shop'][i]}</b><br><small>${i ? (lg ? 'Day ' + lg.day : 'at ' + (E.at[i - 1] + (M.delay || 0)) + ' balls') : 'from day 3'}${i ? ' · bite ' + Math.round(E.cut.shop[i] * 100) + '%' : ''}</small></div>`; }).join('') + '</div>';
+    if (M.crew && M.crew.length || M.formerCrew) h += '<p><b>Her crew:</b> ' + (M.crew || []).map(c => `${c.name} the ${c.rel} (${c.look}): ${c.stolen} stolen, caught ${c.caught}`).join('; ') + ((M.formerCrew || []).length ? '. <span class="muted">Quit after getting caught: ' + M.formerCrew.map(c => c.name).join(', ') + '.</span>' : '') + '</p>';
+    if (st) h += `<p>${Sim.margeShut(S) ? 'Shut by the council until day ' + M.shutUntil + '.' : 'Open for business.'} Her bite now: ${Math.round(Sim.margeCut(S, 'shop') * 100)}% of shop and shoe takings${Sim.margeCut(S, 'food') ? ', ' + Math.round(Sim.margeCut(S, 'food') * 100) + '% of food' : ''}. <button data-marge="report" ${Sim.margeShut(S) ? 'disabled' : ''}>Report her (${money(E.reportCost)}, shut ${E.reportDays} days)</button></p>`;
+    h += `<p class="muted">Catching her or her crew (Security, Cameras) slows her down; Ball Lockers keep her to one ball. A stocked Pro Shop priced at or under $${Sim.DEFS.proshop.price} wins customers back.</p>`;
+    if (Sim.count(S, 'proshop')) h += `<p>\u{1F3EA} <b>Pro Shop:</b> ${P.stock}/${Sim.PROSHOP.cap} on the shelves, ${P.sold} sold${P.robbed ? ', ' + P.robbed + ' taken by Marge' : ''}. ${S.staff.some(q => q.type === 'clerk' || q.type === 'server') ? '' : '<b>Needs a Desk Clerk or a Server to mind it.</b> '}Winning back ${Math.round(Sim.proPull(S) * 100)}% of her customers. <button data-pro="10">+10 stock ${money(Sim.PROSHOP.item * 10)}</button></p>`;
+    return h;
+  }
+  // Marge's crew: a look each (hoodie, tracksuit, fanny pack...) and a first-name tag
+  function drawCrew(c, g, x, y, sz) {
+    const lk = g.crewLook || '';
+    if (lk === 'hoodie') { c.fillStyle = '#2f3e46'; c.beginPath(); c.arc(x, y - 11 * sz, 5.6 * sz, Math.PI, 0); c.fill(); }
+    else if (lk === 'tracksuit') { c.fillStyle = '#fff'; c.fillRect(x - 5 * sz, y - 4 * sz, 1.4 * sz, 9 * sz); c.fillRect(x + 3.6 * sz, y - 4 * sz, 1.4 * sz, 9 * sz); }
+    else if (lk === 'fanny pack') { c.fillStyle = '#ff9f1c'; c.fillRect(x - 5 * sz, y + 1 * sz, 10 * sz, 3 * sz); }
+    else if (lk === 'roller skates') { c.fillStyle = '#ff70a6'; c.fillRect(x - 5 * sz, y + 5 * sz, 4 * sz, 2.4 * sz); c.fillRect(x + 1 * sz, y + 5 * sz, 4 * sz, 2.4 * sz); }
+    else if (lk === 'tennis visor') { c.fillStyle = '#2a9d8f'; c.fillRect(x - 5.5 * sz, y - 13 * sz, 11 * sz, 2 * sz); }
+    else { c.fillStyle = '#111'; c.fillRect(x - 4 * sz, y - 9.6 * sz, 8 * sz, 2.2 * sz); }
+    const nm = (g.name || '').split(' ').pop().toUpperCase();
+    c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd23f'; c.strokeStyle = '#2a1838'; c.lineWidth = 2; c.strokeText(nm, x, y + 13 * sz); c.fillText(nm, x, y + 13 * sz);
+  }
+  // Marge's empire outside the door (Dec 7 2026): her car with the trunk open, then a food truck, then a whole shop
+  function drawMargeStand(s, now) {
+    const M = s.marge; if (!M || !M.stage) return; const sp = Sim.EMPIRE.spot[M.stage], x = sp.x * T, y = sp.y * T, w = sp.w * T, h = sp.h * T, shut = Sim.margeShut(s);
+    ctx.save();
+    if (M.stage === 1) { // a little purple hatchback, trunk up, balls in the boot
+      Clay.blob(ctx, x, y + h * 0.25, w, h * 0.6, 8, '#7b2cbf', { prints: false }); Clay.blob(ctx, x + w * 0.2, y, w * 0.5, h * 0.45, 6, '#9d4edd', { prints: false });
+      ctx.fillStyle = '#222'; for (const fx of [0.2, 0.8]) { ctx.beginPath(); ctx.arc(x + w * fx, y + h * 0.88, 5, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#5a189a'; ctx.fillRect(x + w * 0.78, y - 6, w * 0.24, 8);
+      BALL_COLS.forEach((c2, i) => { ctx.fillStyle = c2; ctx.beginPath(); ctx.arc(x + w * 0.84 + (i % 2) * 7, y + h * 0.42 - Math.floor(i / 2) * 6, 3.6, 0, 7); ctx.fill(); });
+    } else if (M.stage === 2) { // the food truck: a big box with a serving hatch, an awning and a pretzel on the roof
+      Clay.blob(ctx, x, y, w, h * 0.85, 8, '#ff9f1c', { prints: false }); ctx.fillStyle = '#2a1838'; ctx.fillRect(x + w * 0.15, y + h * 0.2, w * 0.55, h * 0.32);
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#e63946'; ctx.fillRect(x + w * 0.15 + i * w * 0.55 / 6, y + h * 0.12, w * 0.55 / 6, 5); }
+      ctx.fillStyle = '#222'; for (const fx of [0.18, 0.82]) { ctx.beginPath(); ctx.arc(x + w * fx, y + h * 0.9, 5.5, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = '#c68b59'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + w * 0.85, y - 4, 5, 0, 7); ctx.stroke();
+    } else { // the shop next door: a storefront with a striped awning and a "SURPLUS" window full of suspiciously familiar balls
+      Clay.blob(ctx, x, y, w, h, 10, '#6d597a', { prints: false }); ctx.fillStyle = '#cfe8ef'; ctx.fillRect(x + w * 0.08, y + h * 0.35, w * 0.55, h * 0.45); ctx.fillStyle = '#3d405b'; ctx.fillRect(x + w * 0.72, y + h * 0.35, w * 0.18, h * 0.6);
+      for (let i = 0; i < 10; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#7b2cbf'; ctx.fillRect(x + i * w / 10, y + h * 0.18, w / 10, 8); }
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = BALL_COLS[i % 4]; ctx.beginPath(); ctx.arc(x + w * 0.13 + i * w * 0.065, y + h * 0.7, 4, 0, 7); ctx.fill(); }
+      if (Sim.margeCouponDay(s)) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + w * 0.1, y + h * 0.4, w * 0.4, 10); ctx.fillStyle = '#2a1838'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('COUPON DAY!', x + w * 0.12, y + h * 0.4 + 8); }
+    }
+    label(Sim.EMPIRE.names[M.stage].toUpperCase(), x + w / 2, y - 8, '#ffd23f', M.stage === 3 ? 12 : 10);
+    // Marge (and her crew) minding the stand
+    const staff = 1 + Math.min((M.crew || []).length, 3);
+    for (let i = 0; i < staff; i++) { const px = x + w * (0.2 + 0.2 * i), py = y + h + 4 + Math.sin(now * 3 + i) * 1.2; Clay.blob(ctx, px - 5, py - 6, 10, 11, 5, i ? `hsl(${(M.crew[i - 1] || {}).hue || 0},62%,55%)` : '#c77dff', { prints: false, shadow: false }); Clay.blob(ctx, px - 4, py - 15, 8, 8, 4, '#f1c27d', { prints: false, shadow: false }); if (!i) { ctx.fillStyle = '#111'; ctx.fillRect(px - 3.5, py - 12.5, 7, 2); ctx.fillStyle = '#7b2cbf'; ctx.fillRect(px + 4, py - 3, 6, 5); } }
+    if (shut) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x - 4, y + h / 2); ctx.lineTo(x + w + 4, y + h / 2); ctx.stroke(); ctx.setLineDash([]); label('SHUT BY THE COUNCIL', x + w / 2, y + h / 2 + 4, '#fff', 10); }
+    ctx.restore();
+  }
   // trouble you can see: a toast with "Show me", a sound and a little scene on the spot (fix 10)
-  const TROUBLE_ICON = { theft: '\u{1F575}', break: '\u{1F527}', closed: '\u{1F6A7}', walkout: '\u{1F6AA}', spill: '\u{1F9C0}', fight: '\u{1F968}', vandal: '\u{1F58C}' };
+  const TROUBLE_ICON = { crew: '\u{1F9E2}', marge: '\u{1F45C}', theft: '\u{1F575}', break: '\u{1F527}', closed: '\u{1F6A7}', walkout: '\u{1F6AA}', spill: '\u{1F9C0}', fight: '\u{1F968}', vandal: '\u{1F58C}' };
   function troubleMoment(ev) {
     sfx(ev.kind === 'theft' ? 'chaos' : ev.kind === 'break' ? 'break' : 'bad', { x: ev.x, y: ev.y });
-    if (!settings.reduceMotion) skits.push({ kind: ev.kind, x: ev.x, y: ev.y, t: 0, dur: ev.kind === 'theft' ? 3.4 : 2.2, tx: Sim.ENTRANCE.x + 0.5, ty: Sim.H - 1 });
+    if (!settings.reduceMotion) skits.push({ kind: ev.kind, who: ev.who || '', x: ev.x, y: ev.y, t: 0, dur: ev.kind === 'theft' ? 3.4 : 2.2, tx: Sim.ENTRANCE.x + 0.5, ty: Sim.H - 1 });
     const box = $('toasts'); if (!box) return;
     const kids = Array.from(box.children || []); while (kids.length >= 3) { const old = kids.shift(); if (old && old.remove) old.remove(); }
-    const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = (TROUBLE_ICON[ev.kind] || '⚠') + ' ' + ev.text;
+    const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = (TROUBLE_ICON[ev.who === 'marge' || ev.who === 'crew' ? ev.who : ev.kind] || '⚠') + ' ' + ev.text;
     const b = document.createElement('button'); b.className = 'show'; b.textContent = 'Show me'; b.onclick = () => { focusTile(ev.x, ev.y); sfx('ui'); d.remove(); }; d.appendChild(b);
     box.appendChild(d); setTimeout(() => d.remove(), 5200);
   }
@@ -1713,11 +1782,12 @@ body.bigtext #advisor{zoom:1.18}`;
       Clay.blob(c, -6, -6 + bob, 12, 13, 5.5, '#1d1d1d', { shadow: false, prints: false }); c.fillStyle = '#f4f1de'; c.fillRect(-6, -2 + bob, 12, 2); c.fillRect(-6, 2 + bob, 12, 2);
       Clay.blob(c, -4.6, -17 + bob, 9.2, 9.2, 4.6, '#f1c27d', { shadow: false, prints: false }); c.fillStyle = '#111'; c.fillRect(-5, -14 + bob, 10, 2.6);
       c.fillStyle = BALL_COLS[Math.floor(k.x * 7) % 4]; c.beginPath(); c.arc(8, -1 + bob, 4.6, 0, 7); c.fill();
+      if (k.who === 'marge' || k.who === 'crew') { c.fillStyle = '#7b2cbf'; c.fillRect(3, -3 + bob, 11, 8); c.fillStyle = '#111'; c.fillRect(-4.5, -14.5 + bob, 9, 2.4); } // Marge: the ball goes in the handbag, sunglasses on
       c.font = 'bold 18px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ff2d55'; c.fillText('!', 0, -24 + Math.sin(now * 10) * 2);
     } else { // a puff and a shout on the spot
       const r = 10 + f * 26; c.strokeStyle = k.kind === 'break' || k.kind === 'closed' ? '#ff9f1c' : '#ff5d73'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke();
       c.font = 'bold 15px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#2a1838'; c.lineWidth = 3;
-      const w = { break: 'CLUNK!', closed: 'CLOSED', walkout: 'WE QUIT!', spill: 'SPLAT!', fight: 'FOOD FIGHT!', vandal: 'HEY!' }[k.kind] || '!'; c.strokeText(w, 0, -r - 4); c.fillText(w, 0, -r - 4);
+      const w = { marge: 'CAUGHT!', break: 'CLUNK!', closed: 'CLOSED', walkout: 'WE QUIT!', spill: 'SPLAT!', fight: 'FOOD FIGHT!', vandal: 'HEY!' }[k.kind] || '!'; c.strokeText(w, 0, -r - 4); c.fillText(w, 0, -r - 4);
     }
     c.restore();
   }
@@ -1768,8 +1838,11 @@ body.bigtext #advisor{zoom:1.18}`;
       if (d.kind === 'league' || d.kind === 'tournament') out.push({ t: 'trophy', x: x0 - 0.6, y: y0 - 0.4 });
       if (crowdOn(s, d)) for (let i = 0; i < Math.round((x1 - x0) * 2.4); i++) out.push({ t: 'fan', x: x0 + 0.2 + i * 0.42, y: yb + 0.7 + (i % 2) * 0.22, col: i % 2 ? '#2f6fd6' : '#e63946', jump: settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 7 + i * 1.7)) * 0.08 });
     }
+    { const M = s.marge; if (M && M.stage) { const sp = Sim.EMPIRE.spot[M.stage]; out.push({ t: 'marge', stage: M.stage, x: sp.x + sp.w / 2, y: sp.y + sp.h / 2, w: sp.w, h: sp.h, text: Sim.EMPIRE.names[M.stage].toUpperCase(), col: ['', '#7b2cbf', '#ff9f1c', '#6d597a'][M.stage], shut: Sim.margeShut(s) });
+      const n = 1 + Math.min((M.crew || []).length, 3); for (let i = 0; i < n; i++) out.push({ t: 'fan', x: sp.x + sp.w * (0.2 + 0.2 * i), y: sp.y + sp.h + 0.4, col: i ? hslHex((M.crew[i - 1] || {}).hue || 0) : '#c77dff', jump: settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 3 + i)) * 0.04 }); } }
     return out;
   }
+  function hslHex(h) { const f = (n) => { const k = (n + h / 30) % 12, a = 0.62 * Math.min(0.55, 0.45); return Math.round(255 * (0.55 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
   // cosmic bowling at the end of every day (fix 12): lights down, coloured beams sweep the lanes, glowing pins, a disco ball
   function cosmicFrac(s) { return Math.min(1, (s.dayTime / Sim.DAY_LENGTH - Sim.COSMIC.from) / 0.03); }
   function cosmic2d(s, now) {

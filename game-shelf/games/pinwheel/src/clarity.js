@@ -61,7 +61,7 @@
       if (!desks.length) add({ id: 'build-desk', pri: 88, icon: '\u{1F6CE}', title: 'Build a Front Desk near the door (' + money(Sim.costOf(s, 'desk')) + ')', why: 'Every party checks in at the desk: you hand out shoes, give them a lane and take the money. Without one, guests wander to any lane.', act: { k: 'tool', type: 'desk' }, label: 'Pick it up' });
       else if (head && s.humanDesk) { const inf = Sim.deskInfo(s, head), left = Math.max(0, inf.patience - inf.waited);
         add({ id: 'desk-' + head.id, pri: left < 25 ? 96 : 89, icon: '\u{1F6CE}', title: 'A party of ' + inf.size + ' is waiting at the Front Desk' + (left < 25 ? ' (' + Math.round(left) + ' s before they walk out)' : ''), why: (s.stats.checkins || 0) < 3 ? 'Check them in: tap the desk (or here), pick the lane Coach suggests, then Check in. Shoes, lane and payment in one go. Parties that wait too long leave unhappy.' : 'Tap the desk to check them in. Lane ' + ((inf.lanes[0] || {}).n || '?') + ' is the best one now.', act: { k: 'desk', id: head.id }, label: 'Check in', focus: focusOf(desks.find(o => o.id === head.desk)) }); }
-      if (desks.length && !hasStaff(s, 'clerk') && Sim.clerkUnlocked(s) && ((s.desk && s.desk.lost) || 0) + Sim.deskLine(s, desks[0].id).length >= 1) { const bc = bestCandidate(s, 'clerk'); if (bc) add({ id: 'hire-clerk', pri: canPay(bc.c.wage) ? 64 : 30, icon: '\u{1F6CE}', title: 'Hire a Desk Clerk (' + bc.c.name + ', ' + money(bc.c.wage) + '/day) to run check-ins', why: 'The clerk checks parties in by himself (about ' + Sim.DESK.clerk + ' s each, faster with skill) and picks sensible lanes. You can still take over a check-in by tapping the desk.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'clerk', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' }); }
+      if (desks.length && !hasStaff(s, 'clerk') && Sim.clerkUnlocked(s) && ((s.desk && s.desk.lost) || 0) + Sim.deskLine(s, desks[0].id).length >= 1) { const bc = bestCandidate(s, 'clerk'); if (bc) add({ id: 'hire-clerk', pri: canPay(bc.c.wage) ? 64 : 30, icon: '\u{1F6CE}', title: 'Tired of checking every party in? Hire a Desk Clerk (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Until now you check every party in yourself with the check-in card. The clerk checks parties in by himself (about ' + Sim.DESK.clerk + ' s each, faster with skill) and picks sensible lanes. You can still take over a check-in by tapping the desk.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'clerk', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' }); }
     }
 
     // --- events ask something of you (fix 3)
@@ -79,6 +79,9 @@
       const act = !dep ? { k: 'policy', key: 'deposit' } : !Sim.count(s, 'locker') ? { k: 'tool', type: 'locker' } : Sim.count(s, 'camera') < 2 ? { k: 'tool', type: 'camera' } : !sec ? { k: 'staff' } : null;
       add({ id: 'theft', pri: 78, icon: '\u{1F575}', title: 'Things are going missing: ' + ((s.stolen || {}).balls || 0) + ' balls, ' + ((s.stolen || {}).pins || 0) + ' pins and ' + ((s.stolen || {}).shoes || 0) + ' pairs of shoes so far', why: 'Theft grows with unhappy guests, a messy floor and nobody watching. Fixes: a shoe deposit, Ball Lockers, Security Cameras, a Security guard.', act, label: !dep ? 'Take a shoe deposit' : act && act.k === 'tool' ? 'Pick it up' : act ? 'Show me' : '' });
     }
+    { const M = s.marge; if (M && M.stage && !(Sim.margeShut && Sim.margeShut(s))) { // Marge's empire (Dec 7 2026)
+      const pro = Sim.count(s, 'proshop'), act = !pro && Sim.isUnlocked(s, 'proshop') ? { k: 'tool', type: 'proshop' } : null;
+      add({ id: 'marge', pri: 60 + 6 * M.stage, icon: '\u{1F45C}', title: Sim.EMPIRE.names[M.stage] + ' is taking ' + Math.round(Sim.margeCut(s, 'shop') * 100) + '% of your shop and shoe takings', why: 'Marge sells your stolen balls outside the door. Report her (Data > Balls, ' + money(Sim.EMPIRE.reportCost) + ') to shut her down for a few days, catch her with Security and Cameras, or ' + (pro ? 'keep the Pro Shop stocked and fairly priced' : 'open a Pro Shop and undercut her') + '.', act, label: act ? 'Pick it up' : '' }); } }
     for (const o of s.objects) if (!o.closed && Sim.DEFS[o.type].kind === 'attraction' && (o.age || 0) >= 10 && Sim.maxCond(o) <= 85) { add({ id: 'renew-' + o.id, pri: 40, icon: '\u{1F504}', title: nameOf(s, o) + ' is ' + o.age + ' days old: repairs only reach ' + Sim.maxCond(o) + '%. Replace it (' + money(Sim.renewCost(o)) + ')', why: 'Old equipment wears faster and never comes back to full. Replacing it makes it new again, and guests like new.', act: cash >= Sim.renewCost(o) ? { k: 'renew', id: o.id } : null, label: 'Replace ' + money(Sim.renewCost(o)), focus: focusOf(o) }); break; }
 
     // --- the floor is getting full: more land (fix 2)
@@ -100,13 +103,14 @@
       if (bc) add({ id: 'hire-handyman', pri: canPay(bc.c.wage) ? 72 : 40, icon: '\u{1F9F0}', title: 'Hire a Handyman (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Things keep breaking (' + s.stats.breakdowns + ' so far). A Handyman repairs on his own so you never have to.' + (canPay(bc.c.wage) ? '' : ' Wait until a day makes ' + money(bc.c.wage) + ' profit or you have ' + money(bc.c.wage * 10) + '; until then, repair by hand ($75).'), act: canPay(bc.c.wage) ? { k: 'hire', type: 'handyman', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' });
     }
 
-    // --- shoes
-    if (Sim.count(s, 'shoes') > 0) {
+    // --- shoes (Dec 7 2026: always needed; the Front Desk is the shoe counter and hands them out at check-in)
+    if (Sim.shoesOn(s) && lanes.length && s.day <= 2 && !ui(s).shoesTold) add({ id: 'shoes-intro', pri: 58, icon: '\u{1F45F}', title: 'Bowlers need rental shoes: the Front Desk hands them out at check-in', why: 'The desk holds ' + Sim.SHOES_AT_DESK + ' pairs (you start with a few of each size) and sprays returned pairs clean, slowly. No clean pair in their size, no bowling. Buy sizes in Data > Shoes; Shoe Racks by the desk hold 16 more; a Sanitizer or a Shoe Cleaner keeps up with a crowd.', act: { k: 'data', tab: 'shoes' }, label: 'Show me' });
+    if (Sim.shoesOn(s)) {
       const cap = Sim.shoeCapacity(s) - Sim.shoesOwned(s), cost = Sim.SHOE_PAIR_COST;
       let dirty = 0; for (const b of Sim.SHOE_BUCKETS) dirty += dirtyN(s, b.id);
-      if (dirty >= 3 && Sim.cleanRate(s) <= 0) {
+      if (dirty >= 6 && Sim.cleanRate(s) <= Sim.count(s, 'desk') * Sim.DESK.spray + 1e-9) {
         const bc = unlockedStar('sanitizer') ? bestCandidate(s, 'shoecleaner') : null;
-        add({ id: 'clean-shoes', pri: 84, icon: '\u{1F9FC}', title: dirty + ' rental pairs are dirty and nobody is cleaning them', why: 'Dirty shoes cannot be rented, so guests stall at the counter. A Shoe Cleaner (staff) or a Shoe Sanitizer (Amenities) fixes it for good.',
+        add({ id: 'clean-shoes', pri: 84, icon: '\u{1F9FC}', title: dirty + ' rental pairs are dirty and the desk cannot spray them fast enough', why: 'Dirty shoes cannot be rented, so guests stall at the counter. A Shoe Cleaner (staff) or a Shoe Sanitizer (Amenities) fixes it for good.',
           act: bc && cash >= bc.c.wage * 3 ? { k: 'hire', type: 'shoecleaner', idx: bc.idx } : { k: 'tool', type: 'sanitizer' }, label: bc && cash >= bc.c.wage * 3 ? 'Hire cleaner' : 'Pick sanitizer', focus: focusOf(firstOf(s, 'shoes')) });
       }
       let worst = null;
@@ -117,8 +121,8 @@
       }
       if (worst) {
         const n = Math.min(4, cap, Math.floor((cash - 100) / cost));
-        const f = focusOf(firstOf(s, 'shoes'));
-        if (cap <= 0) add({ id: 'shoes-full', pri: 80, icon: '\u{1F45F}', title: 'Guests cannot find ' + shoeLabel(worst.b.id) + ' shoes and the shelf is full: build another Shoe Rental', why: 'Each counter holds 16 pairs. A second counter lets you stock more sizes.', act: { k: 'tool', type: 'shoes' }, label: 'Pick it up', focus: f });
+        const f = focusOf(firstOf(s, 'shoes') || firstOf(s, 'desk'));
+        if (cap <= 0) add({ id: 'shoes-full', pri: 80, icon: '\u{1F45F}', title: 'Guests cannot find ' + shoeLabel(worst.b.id) + ' shoes and the shelf is full: build Shoe Racks by the desk', why: 'The desk holds ' + Sim.SHOES_AT_DESK + ' pairs and each Shoe Racks 16 more, so you can stock more sizes.', act: { k: 'tool', type: 'shoes' }, label: 'Pick it up', focus: f });
         else if (n >= 1) add({ id: 'shoes-' + worst.b.id, pri: worst.r.miss > 0 ? 92 : 82, icon: '\u{1F45F}', title: "Guests can't find shoes in " + shoeLabel(worst.b.id) + ': buy ' + n + ' pair' + (n > 1 ? 's' : ''), why: 'Guests cannot bowl without clean shoes in their size (' + worst.r.miss + ' sent away so far). ' + n + ' pair' + (n > 1 ? 's cost ' : ' costs ') + money(n * cost) + '.', act: { k: 'buy', what: 'shoe', key: worst.b.id, n }, label: 'Buy ' + money(n * cost), focus: f });
       }
     }
@@ -174,7 +178,7 @@
       if (soon) {
         const st = Sim.reqStatus(s, soon), q = st.reqs.find(x => !x.ok), r = q.r, days = soon.day - s.day;
         let act = { k: 'data', tab: 'contracts' }, label = 'Show me';
-        if (r.k === 'shoe') { const n = Math.max(1, Math.min(r.n - q.have, Sim.shoeCapacity(s) - Sim.shoesOwned(s))); if (Sim.count(s, 'shoes') && cash >= n * Sim.SHOE_PAIR_COST + 100 && Sim.shoeCapacity(s) > Sim.shoesOwned(s)) { act = { k: 'buy', what: 'shoe', key: r.b, n }; label = 'Buy ' + money(n * Sim.SHOE_PAIR_COST); } }
+        if (r.k === 'shoe') { const n = Math.max(1, Math.min(r.n - q.have, Sim.shoeCapacity(s) - Sim.shoesOwned(s))); if (Sim.shoesOn(s) && cash >= n * Sim.SHOE_PAIR_COST + 100 && Sim.shoeCapacity(s) > Sim.shoesOwned(s)) { act = { k: 'buy', what: 'shoe', key: r.b, n }; label = 'Buy ' + money(n * Sim.SHOE_PAIR_COST); } }
         else if (r.k === 'ball') { const n = Math.max(1, Math.min(r.n - q.have, Sim.ballCapacity(s) - Sim.ballsOwned(s))); if (cash >= n * Sim.ballCost(r.w) + 100 && Sim.ballCapacity(s) > Sim.ballsOwned(s)) { act = { k: 'ball', key: r.w, n }; label = 'Buy ' + money(n * Sim.ballCost(r.w)); } }
         else if (r.k === 'menu') { act = { k: 'menu', id: r.id }; label = 'Stock it'; }
         else if (r.k === 'obj' && DEFS[r.type]) { act = { k: 'tool', type: r.type }; label = 'Pick it up'; }
@@ -192,7 +196,7 @@
 
     // --- tired of restocking? automate it
     const u = ui(s);
-    if (u.restocked && Sim.count(s, 'shoes') && s.auto && !s.auto.shoes.on && s.stars >= 1) add({ id: 'auto-shoes', pri: 36, icon: '\u{1F916}', title: 'Tired of restocking shoes? Turn on auto-restock', why: 'Auto rules buy a pair whenever a size runs low (and cash is over $400). You can switch them off in Data > Auto.', act: { k: 'auto', key: 'shoes' }, label: 'Turn on' });
+    if (u.restocked && Sim.shoesOn(s) && s.auto && !s.auto.shoes.on && s.stars >= 1) add({ id: 'auto-shoes', pri: 36, icon: '\u{1F916}', title: 'Tired of restocking shoes? Turn on auto-restock', why: 'Auto rules buy a pair whenever a size runs low (and cash is over $400). You can switch them off in Data > Auto.', act: { k: 'auto', key: 'shoes' }, label: 'Turn on' });
     if (u.restocked && s.auto && !s.auto.balls.on && lanes.length >= 2 && s.stars >= 1) add({ id: 'auto-balls', pri: 35, icon: '\u{1F916}', title: 'Auto-restock bowling balls so lanes never go idle', why: 'Keeps at least one ball of each wanted weight. Only spends when cash is over $400.', act: { k: 'auto', key: 'balls' }, label: 'Turn on' });
 
     // --- quiet stretch: a new kind of fun brings more guests (the spawn rate grows with attraction types). Playtest, Dec 2026:
@@ -205,7 +209,7 @@
 
     // --- coupon days (ours and MegaBowl's): get ready
     { const tm = (s.coupons || []).find(c => c.day === s.day + 1), td = Sim.couponToday(s);
-      if (tm || td) { const clerk = hasStaff(s, 'clerk'), shoesLow = Sim.count(s, 'shoes') && Sim.SHOE_BUCKETS.some(b => Sim.cleanShoes(s, b.id) < 3);
+      if (tm || td) { const clerk = hasStaff(s, 'clerk'), shoesLow = Sim.shoesOn(s) && Sim.SHOE_BUCKETS.some(b => Sim.cleanShoes(s, b.id) < 3);
         add({ id: 'coupon', pri: td ? 72 : 60, icon: '\u{1F39F}', title: (td ? 'Coupon day today' : 'Coupon day tomorrow') + ': ' + (!clerk && Sim.clerkUnlocked(s) ? 'get a Desk Clerk on the desk' : shoesLow ? 'stock up on shoes' : 'stock shoes and balls, check the lanes'), why: 'About ' + Math.round((Sim.COUPON.crowd - 1) * 100) + '% more guests come, mostly budget ones who spend less. Long desk lines make parties walk out; empty shoe shelves send bowlers home.', act: !clerk && Sim.clerkUnlocked(s) ? { k: 'staff' } : { k: 'data', tab: shoesLow ? 'shoes' : 'balls' }, label: 'Show me' }); }
       if (s.rivalCoupon === s.day || s.rivalCoupon === s.day + 1) add({ id: 'rivalcoupon', pri: 46, icon: '\u{1F574}', title: 'MegaBowl runs a coupon day ' + (s.rivalCoupon === s.day ? 'today' : 'tomorrow') + ': fewer guests', why: 'Answer it with a coupon day of your own, a Theme Night or flyers, or just keep the regulars happy.', act: Sim.promoStatus(s, 'promo').ok && cash >= Sim.PROMOS.promo.cost ? { k: 'promo', id: 'promo' } : null, label: 'Flyers ' + money(Sim.PROMOS.promo.cost) }); }
 
@@ -354,7 +358,7 @@
     switch (id) {
       case 'summary': return true;
       case 'snacks': return Sim.count(s, 'snack') + Sim.count(s, 'pizza') + Sim.count(s, 'soda') > 0;
-      case 'shoes': return Sim.count(s, 'shoes') > 0;
+      case 'shoes': return Sim.shoesOn(s);
       case 'balls': return Sim.count(s, 'lane') > 0;
       case 'contracts': return Sim.contractsOpen(s);
       case 'ads': return Sim.adsOpen(s);
@@ -480,7 +484,7 @@
 
   // ------------------------------------------------------------------ BUILD TOOLTIPS
   const LIKES = { lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens',
-    snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
+    snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', proshop: 'Bowlers on their way out (and anyone Marge would sell to)', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
   function buildTip(s, type) {
     const d = DEFS[type], lines = [d.name + ' (' + money(Sim.costOf(s, type)) + ')', d.blurb];
     lines.push('Who likes it: ' + (LIKES[type] || (d.kind === 'decor' ? 'Everybody, a little' : 'Most guests')));

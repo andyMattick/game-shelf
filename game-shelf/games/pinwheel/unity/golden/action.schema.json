@@ -37,6 +37,9 @@
       "prizes",
       "repair"
      ]
+    },
+    "on": {
+     "type": "boolean"
     }
    },
    "required": [
@@ -81,8 +84,8 @@
       "handyman",
       "janitor",
       "security",
-      "mascot",
       "shoecleaner",
+      "mascot",
       "lawyer"
      ]
     },
@@ -94,27 +97,6 @@
     "t",
     "type",
     "idx"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
-      "menu"
-     ]
-    },
-    "id": {
-     "type": "string",
-     "enum": [
-      "hotdog"
-     ]
-    }
-   },
-   "required": [
-    "t",
-    "id"
    ]
   },
   {
@@ -216,7 +198,8 @@
     "id": {
      "type": "string",
      "enum": [
-      "theme"
+      "theme",
+      "promo"
      ]
     }
    },
@@ -293,7 +276,9 @@
      "enum": [
       "s12",
       "s10",
-      "s8"
+      "s6",
+      "s8",
+      "y"
      ]
     },
     "n": {

@@ -13,7 +13,6 @@
   "auto",
   "ball",
   "hire",
-  "menu",
   "place",
   "plot",
   "policy",
@@ -49,26 +48,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 622,
+   "steps": 554,
    "over": true,
-   "finalHash": "66efaa34",
-   "kb": 117
+   "finalHash": "8cbb6a6b",
+   "kb": 119
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 530,
+   "steps": 649,
    "over": true,
-   "finalHash": "492ae9e1",
-   "kb": 115
+   "finalHash": "e099cbeb",
+   "kb": 112
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 672,
+   "steps": 516,
    "over": true,
-   "finalHash": "c9f12cfa",
-   "kb": 122
+   "finalHash": "decafd7e",
+   "kb": 112
   }
  ]
 }
