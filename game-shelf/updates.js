@@ -117,6 +117,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-07",
+   "text": "Calm play (no pop-ups, tap things to fix them, flashing alerts), closing report with the day's log and fixes for what wasn't fixed, turn furniture"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Weekly staff calendar (requests, sick days, Scheduler), guest problems that wait for you, calmer first days, desk line clears at closing, smaller cards on phones"
   },
   {
@@ -142,10 +146,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-05",
    "text": "Bowlers gather to share a lane; Coach Spare starts as a chip on phones"
-  },
-  {
-   "date": "2026-12-05",
-   "text": "Lane score monitors show in 3D; Coach Spare's Buy confirms on the second tap"
   }
  ]
 };
