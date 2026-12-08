@@ -64,6 +64,17 @@
       if (desks.length && !hasStaff(s, 'clerk') && Sim.clerkUnlocked(s) && ((s.desk && s.desk.lost) || 0) + Sim.deskLine(s, desks[0].id).length >= 1) { const bc = bestCandidate(s, 'clerk'); if (bc) add({ id: 'hire-clerk', pri: canPay(bc.c.wage) ? 64 : 30, icon: '\u{1F6CE}', title: 'Tired of checking every party in? Hire a Desk Clerk (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Until now you check every party in yourself with the check-in card. The clerk checks parties in by himself (about ' + Sim.DESK.clerk + ' s each, faster with skill) and picks sensible lanes. You can still take over a check-in by tapping the desk.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'clerk', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' }); }
     }
 
+    // --- guest problems that wait for you (Dec 7 2026): the most urgent first, louder once they get worse
+    for (const p of (s.problems || [])) { const D = Sim.PROBLEMS[p.kind], left = Math.max(0, Math.round(p.due - s.time)), txt = (t) => String(t).replace(/\{(\w+)\}/g, (m, k) => (p.v[k] !== undefined ? p.v[k] : m));
+      add({ id: 'prob-' + p.id, pri: p.worse ? 97 : 91, icon: D.icon, title: D.name + ': ' + txt(D.ask) + ' (' + left + ' s)', why: (p.worse ? txt(D.worse) + ' ' : '') + 'It waits for you and gets worse while it waits. If nobody deals with it: ' + txt(D.ignored), act: { k: 'problem', id: p.id }, label: 'Handle it', focus: { x: p.x, y: p.y } }); }
+    // --- the weekly calendar (Dec 7 2026): sick calls, requests, the Scheduler
+    { const sc = Sim.callInOptions(s).find(o => o.sick);
+      if (sc) add({ id: 'callin-' + s.day + '-' + sc.half, pri: 86, icon: '\u{1F912}', title: 'Someone called in sick: call in ' + sc.name.split(' ')[0] + ' for the ' + (sc.half ? 'evening' : 'morning') + ' (' + money(sc.pay) + ')', why: 'A sick call leaves a surprise hole. A called-in worker gets ' + Sim.CAL.callPay + 'x pay and a little more stress. Or run short and cover the post yourself.', act: { k: 'callin', id: sc.id, half: sc.half }, label: 'Call in' });
+      for (const r of (s.requests || []).slice(0, 2)) { const h = Sim.requestHoles(s, r);
+        add({ id: 'req-' + r.id, pri: 69, icon: '\u{1F4C5}', title: r.name + ' asks: "' + r.text + '"', why: (h ? 'A yes leaves ' + h + ' hole' + (h > 1 ? 's' : '') + ' on the calendar unless you cover ' + (h > 1 ? 'them' : 'it') + '. ' : 'Nobody is left short if you say yes. ') + 'Yes lowers their stress a little; no raises it. Unanswered by day ' + r.until + ', it counts as a no.', act: h ? { k: 'cal' } : { k: 'answer', id: r.id, yes: true }, label: h ? 'Calendar' : 'Say yes' }); }
+      const floor = s.staff.filter(q => !Sim.OFFICE[q.type]).length;
+      if (s.day >= Sim.CAL.schedDay && floor >= 5 && !hasStaff(s, 'scheduler')) { const bc = bestCandidate(s, 'scheduler'); if (bc) add({ id: 'hire-scheduler', pri: 38, icon: '\u{1F4CB}', title: 'Tired of the calendar? Hire a Scheduler (' + money(bc.c.wage) + '/day)', why: 'The Scheduler plans the week every morning with the fewest doubles and says yes to requests that leave no hole. Short of staff, it leaves holes rather than overwork anyone. You can still change any cell.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'scheduler', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' }); } }
+
     // --- events ask something of you (fix 3)
     for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed) {
       const left = Math.max(0, Math.round(d.ask.due - s.time)), K = Sim.DECO_KINDS[d.kind] || {};
@@ -81,7 +92,7 @@
       const hq = Sim.sendHomeHint(s);
       if (hq) add({ id: 'sendhome-' + hq.id, pri: 83, icon: '\u{1F3E0}', title: 'It is quiet: send ' + hq.name.split(' ')[0] + ' the ' + Sim.STAFF_DEFS[hq.type].name + ' home early (stress ' + Math.round(hq.stress) + ')', why: 'A quiet spell is the time to let a stressed worker go. They are paid for the half-day, their stress drops more than a break, and the post is empty for the rest of their shift.', act: { k: 'sendhome', id: hq.id }, label: 'Send home', focus: { x: hq.x, y: hq.y } });
       const holes = Sim.staffHoles(s).filter(h => h.half !== 'am' || s.dayTime < 54);
-      if (holes.length && !(s.vacant || []).length) add({ id: 'holes', pri: 63, icon: '\u{1F552}', title: holes[0].text + (holes.length > 1 ? ' (and ' + (holes.length - 1) + ' more hole' + (holes.length > 2 ? 's' : '') + ')' : ''), why: 'Each worker has a shift (morning or evening) and 2 days off a week, so one person cannot cover the whole week. Hire someone for the other shift; holes put stress on everyone else.', act: { k: 'staff' }, label: 'Staff' });
+      if (holes.length && !(s.vacant || []).length) add({ id: 'holes', pri: 63, icon: '\u{1F552}', title: holes[0].text + (holes.length > 1 ? ' (and ' + (holes.length - 1) + ' more hole' + (holes.length > 2 ? 's' : '') + ')' : ''), why: 'Each worker has a shift (morning or evening) and 2 days off a week, so one person cannot cover the whole week. Open the calendar to fill holes from the crew, or hire someone for the other shift; holes put stress on everyone else.', act: { k: 'cal' }, label: 'Calendar' });
       if (s.staff.length >= 3 && !Sim.count(s, 'staffroom') && s.staff.some(q => (q.stress || 0) >= 45)) add({ id: 'staffroom', pri: 44, icon: '\u{1F6CB}', title: 'Build a Staff Room (' + money(Sim.costOf(s, 'staffroom')) + '): breaks there calm staff twice as fast', why: 'Stress builds a little slower for everyone with a Staff Room, and fewer people quit.', act: { k: 'tool', type: 'staffroom' }, label: 'Pick it up' }); }
     for (const o of s.objects) if (o.closed) add({ id: 'restore-' + o.id, pri: 93, icon: '\u{1F6A7}', title: nameOf(s, o) + ' was left too long and is CLOSED: restore it (' + money(Sim.restoreCost(o)) + ')', why: 'Broken, wrecked or filthy for two days, it shut down. A repair will not do now: it needs restoring. Guests notice closed things.', act: cash >= Sim.restoreCost(o) ? { k: 'restore', id: o.id } : null, label: 'Restore ' + money(Sim.restoreCost(o)), focus: focusOf(o) });
     if ((s.buzz || 0) < 50 && s.day >= 2) { const id = Sim.promoStatus(s, 'theme').ok ? 'theme' : Sim.promoStatus(s, 'promo').ok ? 'promo' : null, P = id && Sim.PROMOS[id];
@@ -284,7 +295,9 @@
     if (!act) return { ok: false, msg: 'Nothing to do here.' };
     const res = (r, okMsg) => (r && r.ok) ? { ok: true, msg: okMsg } : { ok: false, msg: (r && r.reason) || 'That did not work.' };
     switch (act.k) {
-      case 'tool': case 'data': case 'staff': return { ok: true, ui: act };
+      case 'tool': case 'data': case 'staff': case 'cal': case 'problem': return { ok: true, ui: act };
+      case 'callin': return res(Sim.callIn(s, act.id, act.half), 'Called in: they are on their way.');
+      case 'answer': return res(Sim.answerRequest(s, act.id, act.yes !== false), act.yes !== false ? 'Said yes.' : 'Said no.');
       case 'buy': { const r = Sim.buyStock(s, 'shoe', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' pair(s) of shoes.'); }
       case 'ball': { const r = Sim.buyStock(s, 'ball', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' x ' + act.key + ' lb ball(s).'); }
       case 'prize': { const r = Sim.buyPrize(s, act.id, Sim.PRIZE_LOT); if (r.ok) noteRestock(s); return res(r, 'Prize shelf restocked.'); }

@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -171,7 +171,7 @@
       const am = mine.some(q => q.shift !== 'pm'), pm = mine.some(q => q.shift !== 'am');
       const net = s.lastReport ? s.lastReport.net : 0, w = mine[0].wage * ((s.mods && s.mods.wage) || 1);
       const offDay = mine.length === 1 && (mine[0].daysOff || []).length; // one worker: nobody on his days off either
-      if ((!(am && pm) || offDay) && s.day >= 3 && (net > w * 0.6 || s.cash > res + w * 8) && s.cash > res + 150 + w * 3) { const h = hire(s, type, true); if (h) return h; }
+      if ((!(am && pm) || offDay) && s.day >= 3 && s.objects.filter(o => DEFS[o.type].kind === 'attraction').length >= 4 && /* a two-lane alley does not need a second shift yet (Dec 7 2026) */ (net > w * 0.6 || s.cash > res + w * 8) && s.cash > res + 150 + w * 3) { const h = hire(s, type, true); if (h) return h; }
     }
     return null;
   }
@@ -224,6 +224,43 @@
     return null;
   }
 
+  // ---------------------------------------------------------------- waiting guest problems and the calendar (Dec 7 2026)
+  // A sensible owner: the choice that keeps guests happy when the till allows it, the free one otherwise; Security for a
+  // suspicious guest when a guard is on, a straight question for Marge (she is always guilty), a watchful eye for a stranger.
+  const PROB_PREF = { lostchild: ['search', 'announce'], manager: ['free', 'refund', 'firm'], dispute: ['comp', 'first'], spill: ['janitor', 'close'], cake: ['rush', 'extend'], suspicious: ['security', 'confront', 'watch'], stuck: ['fix', 'photo'], vip: ['clear', 'wait'] };
+  // saving for a cash goal, the free or cheap choice that still deals with it (a good player watches the target)
+  const PROB_THRIFT = { lostchild: ['search', 'announce'], manager: ['refund', 'firm'], dispute: ['first'], spill: ['janitor', 'close'], cake: ['extend', 'rush'], suspicious: ['security', 'confront', 'watch'], stuck: ['fix', 'photo'], vip: ['clear', 'wait'] };
+  function problemAction(s, res, thrift) {
+    const P = (s.problems || []).slice().sort((a, b) => a.due - b.due); if (!P.length) return null;
+    for (const p of P) {
+      const ch = Sim.probChoices(s, p).filter(c => c.ok), pref = (thrift ? PROB_THRIFT : PROB_PREF)[p.kind] || [];
+      for (const k of pref) { const c = ch.find(x => x.k === k); if (!c) continue;
+        if (c.cost && s.cash < res + c.cost && pref.indexOf(k) < pref.length - 1) continue; // short of money: the cheaper choice
+        if (k === 'confront' && !p.v.marge) continue; // never accuse a stranger
+        return { t: 'handle', id: p.id, k }; }
+    }
+    return null;
+  }
+  function calendarAction(s, res, saving) {
+    // a sick call leaves a hole: call someone in (when the till allows the 1.5x pay)
+    const opts = Sim.callInOptions(s), sickCall = opts.find(o => o.sick); if (sickCall && s.cash > res + sickCall.pay) return { t: 'callin', id: sickCall.id, half: sickCall.half };
+    // nobody to fix things this half while they keep breaking: call a handyman in (cheaper than $75 call-outs); same for the desk with a line
+    const now = s.dayTime / Sim.DAY_LENGTH >= Sim.SHIFTS.pm.from ? 1 : 0, worn = s.objects.filter(o => DEFS[o.type].kind === 'attraction' && !o.closed && (o.broken || o.cond < 35)).length;
+    const hc = opts.find(o => o.type === 'handyman' && o.half === now); if (hc && worn >= 2 && s.cash > res + hc.pay) return { t: 'callin', id: hc.id, half: hc.half };
+    const cc = opts.find(o => o.type === 'clerk' && o.half === now); if (cc && s.humanDesk && s.objects.some(o => o.type === 'desk' && Sim.deskLine(s, o.id).length >= 3) && s.cash > res + cc.pay) return { t: 'callin', id: cc.id, half: cc.half };
+    // requests: yes when nobody else is left short (or the worker badly needs the day off), no otherwise
+    for (const r of (s.requests || [])) { const st = s.staff.find(q => q.id === r.staff); if (!st) continue;
+      const holes = Sim.requestHoles(s, r), stressed = (st.stress || 0) >= 40;
+      // a day off: yes when nobody is left short, or when the worker is stressed (40+); a swap only without a hole; a double while calm
+      const yes = r.kind === 'double' ? (st.stress || 0) < 50 && Sim.halvesOf(st.rota) < 8 : r.kind === 'dayoff' ? !holes || stressed : !holes;
+      return { t: 'answer', id: r.id, yes }; }
+    // holes in the week that the crew can cover without doubles or a 7th shift: fill them
+    // (up to 6 shifts a week each and no doubles: a hole stresses everyone else, which costs more than the wage)
+    const mx = saving ? 5 : 6;
+    if (s.day >= 2 && Sim.calHoles(s).length && Sim.fillHoles(s, { max: mx, doubles: 0, dry: true }).filled) return { t: 'fillholes', max: mx, doubles: 0 };
+    return null;
+  }
+
   // ---------------------------------------------------------------- the decision
   function decide(s) {
     if (s.bankrupt || s.scDone || s.scFailed) return { t: 'run', sec: 10 };
@@ -245,12 +282,14 @@
     // the Front Desk (Dec 7 2026): with a person at the controls (as in the real game), check the next party in at once,
     // on Coach Spare's lane; once a Desk Clerk is hired, still jump in when the line backs up
     const dk = deskAction(s); if (dk) return dk;
+    { const k = problemAction(s, res, savingUp(s, T)); if (k) return k; } // guests' problems wait for the player (Dec 7 2026)
+    { const k = !s.staff.some(q => q.warned) && calendarAction(s, res, savingUp(s, T)); if (k) return k; } // requests, sick calls and holes in the week (Dec 7 2026); a warned worker's raise comes first
     { const k = staffCare(s, res, pendingBig(s, T) && cash < goalBuildCost(s, T) + res); if (k) return k; }
     for (const o of s.objects) if (o.closed && cash >= Sim.restoreCost(o) + 150) return { t: 'restore', id: o.id };
     for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed && cash >= d.ask.cost + 200) return { t: 'ask', id: d.id };
     for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'repair', id: o.id };
     // no handyman on the floor right now (a break, off shift, a day off): fix worn attractions by hand before they break (Dec 7 2026)
-    if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 35 && Sim.maxCond(o) > o.cond + 20) return { t: 'repair', id: o.id };
+    if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 20 && Sim.maxCond(o) > o.cond + 20) return { t: 'repair', id: o.id };
     { const k = troubleStaff(s, res); if (k) return k; } // a mess or a pile of breakdowns costs more than a wage, even while saving
     // saving for a cash goal: once the days left at today's takings only just cover what is missing, stop spending on
     // anything but repairs, reopening and the event asks above (a good player watches the target, not just the floor)
@@ -535,6 +574,14 @@
       case 'checkin': return Sim.checkIn(s, a.id, { lane: a.lane, away: !!a.away });
       case 'coupon': return Sim.scheduleCoupon(s, a.day, a.pct);
       case 'report': return Sim.reportMarge(s);
+      case 'cell': return Sim.setCell(s, a.id, a.day, a.half, a.on);
+      case 'fillholes': return Object.assign({ ok: true }, Sim.fillHoles(s, { max: a.max, doubles: a.doubles }));
+      case 'copyrota': return Sim.copyRota(s, a.from, a.to);
+      case 'swaprota': return Sim.swapRota(s, a.a, a.b);
+      case 'plan': return Sim.planWeek(s);
+      case 'answer': return Sim.answerRequest(s, a.id, !!a.yes);
+      case 'callin': return Sim.callIn(s, a.id, a.half);
+      case 'handle': return Sim.handleProblem(s, a.id, a.k, 'player');
       case 'prostock': return Sim.buyProStock(s, a.n || Sim.PROSHOP.lot);
     }
     return { ok: false, reason: 'unknown action ' + a.t };

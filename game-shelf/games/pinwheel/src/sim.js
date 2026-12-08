@@ -24,6 +24,7 @@
   // Walk-ins arrive as parties: about 15% solo, 35% pairs, 25% threes, 25% fours (FLAG: PARTY_MIX).
   const PARTY_MIX = [{ n: 1, w: 0.15 }, { n: 2, w: 0.35 }, { n: 3, w: 0.25 }, { n: 4, w: 0.25 }];
   const PARTY_SPAWN_SCALE = 1.3;   // parties average ~2.6 people, so they come a little less often than single guests did
+  const PACE = { perLane: 50, ramp: 0.45, floor: 0.08, other: 0.3, clerk: 0.8, calmDays: 2, lastCall: 0.96 };
   const DESK = { patience: 60, clerk: 6, auto: 2, booked: 0.4, clerkDay: 3, clerkCheckins: 30, spray: 1 / 5 }; // spray: pairs of returned shoes the desk cleans a second, enough for a small alley (FLAG) // FLAG: desk patience 60 s, clerk 6 s/party, clerk unlocks on day 3 or after 30 check-ins
   // Decline and chaos (Andy: "if you just let a bowling alley go, eventually it's going to fall into disrepair"). FLAG: all tunable.
   const DECLINE = {
@@ -61,6 +62,24 @@
     rough: [0.07, 14],                                // life happens: some mornings a worker turns up having had a rough night
     warn: 65, quit: 85, calm: 50, slowFrom: 55,       // warning, quitting (end of the day, or at 100 any time once warned), calm again, slower from
   };
+  // The weekly staff calendar (Andy, Dec 7 2026; GAMEPLAY-PLAN item 4, second step). Every number is (default, flagged).
+  // st.rota stays the repeating week (14 bits); one-off changes to a single date (a day off granted, a double asked
+  // for, a sick day, a call-in) live in st.ex = [{ day, half: 0 morning / 1 evening / 2 whole day, on, why }].
+  const CAL = {
+    reqEvery: [3, 5], reqWait: 2,     // each worker asks for something every 3-5 days; a request waits 2 days, then counts as a no
+    grant: 4, deny: 8,                // stress off for a yes, on for a no
+    sick: 0.03, sickStress: 0.05,     // a worker on today's calendar calls in sick (3%, up to 8% when stressed); at most one a day
+    callPay: 1.5, callStress: 12,     // a called-in worker gets 1.5x the shift's pay and +12 stress
+    steady: 2, steadyDays: 7, steadyMax: 6, // a week with no change to someone's calendar (6 shifts or fewer): -2 stress a night
+    noDayOff: 4,                      // a week with no day off: +4 stress a night
+    schedDay: 8, schedMax: 6, schedDoubles: 1, // the Scheduler: hire from day 8; plans at most 6 shifts a week each, 1 double, a day off
+    fillMax: 8,                       // the "Fill holes" helper: up to 8 shifts a week each, a double only when nobody else can
+  };
+  // Guest problems that wait for the player (GAMEPLAY-PLAN item 7, "next"). Every number is (default, flagged).
+  // At most 2 wait at once (3 with 40+ guests in); they come more often with buzz and a crowd; each has a timer, gets
+  // worse at half time and, ignored, costs something visible. Staff on the right post with skill 3+ handle some by
+  // themselves late in the timer, and worse than the player would (no bonus).
+  const PROB = { max: 2, maxBusy: 3, busyAt: 40, rate: 0.0055, firstDay: 2, minGuests: 4, autoSkill: 3, autoAt: 0.6, gap: 12 };
   const PROMOS = {
     theme:  { name: 'Theme Night', cost: 250, buzz: 18, cool: 2, blurb: 'Glow bowling, 80s night, cosmic pins: buzz +18 and every attraction feels new again.' },
     promo:  { name: 'Flyer Promotion', cost: 120, buzz: 10, cool: 1, blurb: 'Coupons around town: buzz +10.' },
@@ -133,6 +152,7 @@
     booker:   { name: 'Booking Assistant', wage: 40, unlock: 1, blurb: 'Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day).' },
     clerk:    { name: 'Desk Clerk', wage: 32, unlock: 0, blurb: 'Runs the Front Desk: checks parties in (about 6 s each, faster with skill), hands out shoes and picks a sensible lane. Unlocks on day 3 or after 30 check-ins.' },
     security: { name: 'Security', wage: 55, unlock: 1, blurb: 'Stops food fights and vandals before they start.' },
+    scheduler: { name: 'Scheduler', wage: 42, unlock: 0, blurb: 'Plans the weekly staff calendar every morning: covers every post with the fewest doubles, answers requests that leave no hole, and never overworks anyone (so when you are short of staff, holes stay). You can still change any cell. Hire from day 8.' },
   };
   const GOALS = [
     { star: 1, title: 'Opening Weekend', reqs: [
@@ -345,7 +365,7 @@
   // ------------------------------------------------------------------ state
   // Campaign maps. setup runs with free money so we can pre-build; cash is then reset.
   const SCENARIOS = {
-    pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn two stars before the bank loses patience.', cash: 6000, stars: 0, plot: 0, dayLimit: 40, medals: [22, 30, 40],
+    pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn two stars before the bank loses patience.', cash: 7500, /* Dec 7 2026: was 6,000; the calm first two days earn less */ stars: 0, plot: 0, dayLimit: 40, medals: [22, 30, 40],
       reqs: [{ id: 'stars', label: 'Earn stars', target: 2 }], build: [] },
     rustbelt: { holdRating: 54, name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 2500, stars: 0, plot: 0, rating: 38, dayLimit: 38, medals: [22, 30, 38], mods: { spawn: 0.85 },
       reqs: [{ id: 'rdays', label: 'Busy days in a row (20+ served) closing at rating 54+', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 1000 }],
@@ -835,6 +855,8 @@
   const TRAIT_BLURB = { speedy: 'Works 25% faster', sloppy: 'Works 20% slower, repairs only to 85%', frugal: 'Asks 15% less pay', steady: 'Morale rarely drops', charming: 'Cheers up guests nearby' };
   const staffWage = (type, skill, trait) => Math.max(15, Math.round(STAFF_DEFS[type].wage * (0.75 + 0.2 * skill) * (trait === 'frugal' ? 0.85 : 1)));
   function makeCandidate(s, type) {
+    if (type === 'scheduler') { const k = (s.nextId || 1) + ((s.cands && s.cands.scheduler) || []).length * 7, h = (n) => mhash(s, 900 + k * 13 + n), sk = 1 + Math.floor(h(1) * 3), tk = [null, 'steady', 'frugal', null][Math.floor(h(2) * 4)]; // no draw from the game's generator (a later unlock must not reshuffle every game)
+      return { name: NAMES_A[Math.floor(h(3) * NAMES_A.length)] + ' ' + NAMES_B[Math.floor(h(4) * NAMES_B.length)], skill: sk, trait: tk, wage: staffWage(type, sk, tk) }; }
     const top = 3 + (s.stars >= 3 ? 1 : 0) + (s.stars >= 5 ? 1 : 0);
     const skill = 1 + Math.floor(rand(s) * rand(s) * top + rand(s) * 0.6 * top / 2);
     const sk = clamp(skill, 1, top), tk = pick(s, ['speedy', 'sloppy', 'frugal', 'steady', 'charming', null, null]);
@@ -852,6 +874,8 @@
     if (shift !== undefined && !SHIFTS[shift]) return { ok: false, reason: 'Pick a shift: morning, evening or double.' };
     if (s.stars < d.unlock) return { ok: false, reason: 'Locked. Earn more stars.' };
     if (type === 'clerk' && !clerkUnlocked(s)) return { ok: false, reason: 'Desk Clerks are hiring from day ' + DESK.clerkDay + ' (or after ' + DESK.clerkCheckins + ' check-ins).' };
+    if (type === 'scheduler' && s.day < CAL.schedDay) return { ok: false, reason: 'A Scheduler is hiring from day ' + CAL.schedDay + '.' };
+    if (type === 'scheduler' && s.staff.some(q => q.type === 'scheduler')) return { ok: false, reason: 'One Scheduler is enough.' };
     if (s.staff.filter(q => q.type === type).length >= 4) return { ok: false, reason: 'Max 4 of each.' };
     refreshCandidates(s);
     const list = s.cands[type], c = list[idx === undefined ? 0 : idx]; if (!c) return { ok: false, reason: 'Candidate gone.' };
@@ -859,15 +883,16 @@
     const st = { id: s.nextId++, type, name: c.name, skill: c.skill, trait: c.trait, xp: 0, mood: 70, x: ENTRANCE.x, y: ENTRANCE.y - 1, path: [], target: null, timer: 0, state: 'idle', wage: c.wage };
     const sh = OFFICE[type] ? 'all' : (shift || STAFF_LIFE.defShift);
     Object.assign(st, { shift: sh, daysOff: OFFICE[type] ? [] : pickDaysOff(s, type, sh), stress: 10, warned: false, off: '', brk: null, brkDue: 0, dutyT: 0, grit: Math.round((0.8 + 0.4 * ((st.id * 0.6180339887) % 1)) * 100) / 100 });
-    st.rota = rotaMask(sh, st.daysOff); st.brkDue = STAFF_LIFE.breakEvery[0] + (st.id * 7) % (STAFF_LIFE.breakEvery[1] - STAFF_LIFE.breakEvery[0]);
+    st.rota = rotaMask(sh, st.daysOff); st.rotaDay = s.day; st.lock = 0; st.ex = []; st.reqNext = s.day + 2 + st.id % 3; st.brkDue = STAFF_LIFE.breakEvery[0] + (st.id * 7) % (STAFF_LIFE.breakEvery[1] - STAFF_LIFE.breakEvery[0]);
     const vi = (s.vacant || []).findIndex(v => v.type === type); if (vi >= 0) s.vacant.splice(vi, 1); // the hole is filled
-    s.staff.push(st); if (!onShiftNow(s, st)) { st.off = (st.rota >> (dowOf(s) * 2) & 3) ? 'shift' : 'dayoff'; st.state = 'off'; }
+    s.staff.push(st); if (type === 'scheduler' || (hasScheduler(s) && !OFFICE[type])) planWeek(s);
+    if (!onShiftNow(s, st)) { st.off = dayBits(s, st, s.day) ? 'shift' : 'dayoff'; st.state = 'off'; }
     return { ok: true, id: st.id };
   }
   function fire(s, id) { const i = s.staff.findIndex(q => q.id === id); if (i >= 0) { dropWork(s, s.staff[i]); s.staff.splice(i, 1); } }
 
   // ---- shifts, breaks, stress and quitting (Dec 7 2026). Wages stay per day; the rota decides when a worker is in.
-  const OFFICE = { lawyer: true, booker: true }; // office jobs (the fine print, the phone) keep office hours: no shifts or breaks, no stress (FLAG)
+  const OFFICE = { lawyer: true, booker: true, scheduler: true }; // office jobs (the fine print, the phone) keep office hours: no shifts or breaks, no stress (FLAG)
   const dowOf = (s, day) => (((day === undefined ? s.day : day) - 1) % 7 + 7) % 7;
   function rotaMask(shift, daysOff) { let m = 0; for (let d = 0; d < 7; d++) { if ((daysOff || []).includes(d)) continue; if (shift === 'am' || shift === 'all') m |= 1 << (d * 2); if (shift === 'pm' || shift === 'all') m |= 1 << (d * 2 + 1); } return m; }
   // two days off in a row, on the days the same job is best covered by others on the same shift (so days off are staggered)
@@ -880,16 +905,24 @@
   }
   const halfNow = (s) => s.dayTime / DAY_LENGTH;
   function onRota(st, dow, half) { return st.rota === undefined ? true : !!(st.rota >> (dow * 2 + half) & 1); }
-  function onShiftNow(s, st) { const t = halfNow(s), d = dowOf(s); return (onRota(st, d, 0) && t < SHIFTS.am.to) || (onRota(st, d, 1) && t >= SHIFTS.pm.from); }
+  function onShiftNow(s, st) { const t = halfNow(s), b = dayBits(s, st, s.day); return (!!(b & 1) && t < SHIFTS.am.to) || (!!(b & 2) && t >= SHIFTS.pm.from); }
+  // a worker's two halves on one date (bit 0 morning, bit 1 evening): the weekly rota with that date's one-off changes
+  function dayBits(s, st, day) {
+    if (st.rota === undefined) return 3;
+    let h = st.rota >> (dowOf(s, day) * 2) & 3;
+    for (const e of (st.ex || [])) if (e.day === day) { const m = e.half === 2 ? 3 : 1 << e.half; h = e.on ? (h | m) : (h & ~m); }
+    return h;
+  }
+  const worksOn = (s, st, day, half) => !!(dayBits(s, st, day) >> half & 1);
   const onDuty = (st) => !st.off;
   const dutyStaff = (s, type) => s.staff.filter(q => !q.off && (!type || q.type === type));
   function setShift(s, id, shift) {
     const st = s.staff.find(q => q.id === id); if (!st || !SHIFTS[shift]) return { ok: false, reason: 'Pick morning, evening or double.' };
-    st.shift = shift; st.rota = rotaMask(shift, st.daysOff || []); return { ok: true };
+    st.shift = shift; const was = st.rota; st.rota = rotaMask(shift, st.daysOff || []); if (st.rota !== was) st.rotaDay = s.day; return { ok: true };
   }
   function setDaysOff(s, id, d0) { // two days in a row from d0 (0 = Monday); the weekly calendar will set any cell later
     const st = s.staff.find(q => q.id === id); if (!st || !(d0 >= 0 && d0 < 7)) return { ok: false };
-    st.daysOff = [d0 | 0, ((d0 | 0) + 1) % 7]; st.rota = rotaMask(st.shift || 'all', st.daysOff); return { ok: true };
+    st.daysOff = [d0 | 0, ((d0 | 0) + 1) % 7]; const was = st.rota; st.rota = rotaMask(st.shift || 'all', st.daysOff); if (st.rota !== was) st.rotaDay = s.day; return { ok: true };
   }
   function dropWork(s, st) { // a worker leaving the floor puts down what he was doing
     if (st.target) { const o = s.objects.find(q => q.id === st.target); if (o && st.type === 'handyman') o.repairing = s.staff.some(q => q !== st && q.target === o.id); }
@@ -957,7 +990,7 @@
   function staffHoles(s, day) {
     day = day || s.day; const d = dowOf(s, day), t = day === s.day ? halfNow(s) : 0, out = [];
     for (const type of posts(s)) {
-      const mine = s.staff.filter(q => q.type === type), am = mine.some(q => onRota(q, d, 0)), pm = mine.some(q => onRota(q, d, 1));
+      const mine = s.staff.filter(q => q.type === type), am = mine.some(q => worksOn(s, q, day, 0)), pm = mine.some(q => worksOn(s, q, day, 1));
       const nm = roleName(type).toLowerCase(), when = day === s.day ? '' : ' on ' + DOW[d];
       if (!am && !pm) out.push({ type, half: 'day', text: (mine.length ? 'No ' + nm + ' today' + when + ' (day off)' : 'No ' + nm + ': the post is empty') });
       else { if (!am && t < SHIFTS.am.to) out.push({ type, half: 'am', text: 'No ' + nm + ' this morning' + when });
@@ -968,7 +1001,7 @@
   const staffShown = (st) => !(st.off === 'shift' || st.off === 'dayoff') || !!(st.path && st.path.length); // off-shift staff have gone home
   function staffStatus(s, st) {
     if (st.off === 'break') return { k: 'break', text: '\u2615 on break', left: Math.max(0, Math.ceil((st.brk && st.brk.left) || 0)) };
-    if (st.off === 'dayoff') return { k: 'dayoff', text: 'Day off' };
+    if (st.off === 'dayoff') return sickOn(st, s.day) ? { k: 'sick', text: '\u{1F912} Off sick' } : { k: 'dayoff', text: 'Day off' };
     if (st.off === 'shift') return sentHomeToday(s, st) ? { k: 'off', text: 'Sent home' } : { k: 'off', text: 'Off shift' };
     return { k: 'on', text: 'On now' };
   }
@@ -980,7 +1013,7 @@
     for (const st of s.staff) {
       if (st.rota === undefined) Object.assign(st, { shift: 'all', rota: 0x3fff, daysOff: [], stress: 40, warned: false, off: '', brk: null, brkDue: 20, dutyT: 0, grit: 1 }); // an old save: everyone worked every shift
       const want = onShiftNow(s, st) && !sentHomeToday(s, st);
-      if (!want) { const why = (st.rota >> (dowOf(s) * 2) & 3) ? 'shift' : 'dayoff';
+      if (!want) { const why = dayBits(s, st, s.day) ? 'shift' : 'dayoff';
         if (st.off !== 'shift' && st.off !== 'dayoff') { dropWork(s, st); st.brk = null; st.off = why; st.state = 'off'; startPath(s, st, ENTRANCE.x, ENTRANCE.y - 1); }
         else st.off = why; }
       else if (want && (st.off === 'shift' || st.off === 'dayoff')) { st.off = ''; st.state = 'idle'; st.path = []; st.x = ENTRANCE.x; st.y = ENTRANCE.y - 1; }
@@ -1003,6 +1036,7 @@
       }
       if (st.off) continue;
       st.dutyT = (st.dutyT || 0) + 1; st.brkDue -= 1;
+      if (!st.wk || st.wk.day !== s.day) st.wk = { day: s.day, m: 0 }; st.wk.m |= (dayBits(s, st, s.day) & 1) && halfNow(s) < SHIFTS.am.to ? 1 : 2; // the halves actually worked today (paid even if the calendar changes later)
       // what weighs on this worker right now
       let load = 0;
       if (st.type === 'clerk') { const n = st.desk ? deskLine(s, st.desk).length : 0; load = Math.max(0, n - 1); }
@@ -1031,9 +1065,181 @@
       if (worked) st.tired = Math.min(90, (st.tired || 0) + L.tire * (staffRoom(s) ? L.roomBuild : 1) * (st.grit || 1) * (st.shift === 'all' ? 1.5 : 1));
       st.stress = clamp(Math.max(st.tired || 0, st.stress - (worked ? L.night : L.dayOff)), 0, 100);
       if (st.warned && st.stress < L.calm) { st.warned = false; emit(s, { type: 'toast', text: st.name + ' the ' + roleName(st.type) + ' feels better.' }); }
-      if ((st.rota >> (tomorrow * 2) & 3) && rand(s) < L.rough[0]) st.stress = clamp(st.stress + L.rough[1], 0, 100);
+      if (dayBits(s, st, s.day + 1) && rand(s) < L.rough[0]) st.stress = clamp(st.stress + L.rough[1], 0, 100);
+      calNight(s, st);
       st.dutyT = 0;
     }
+  }
+
+  // ---- the weekly staff calendar, requests, sick days and the Scheduler (Andy, Dec 7 2026; plan item 4, second step)
+  const hasScheduler = (s) => s.staff.some(q => q.type === 'scheduler');
+  const calStaff = (s) => s.staff.filter(q => !OFFICE[q.type] && q.rota !== undefined);
+  const halvesOf = (r) => { let n = 0; for (let i = 0; i < 14; i++) if (r >> i & 1) n++; return n; };
+  const doublesOf = (r) => { let n = 0; for (let d = 0; d < 7; d++) if ((r >> (d * 2) & 3) === 3) n++; return n; };
+  const daysWorked = (r) => { let n = 0; for (let d = 0; d < 7; d++) if (r >> (d * 2) & 3) n++; return n; };
+  // st.shift and st.daysOff follow the calendar (a Double once 3+ days are doubles)
+  function syncShift(st) {
+    const r = st.rota; let am = 0, pm = 0; const off = [];
+    for (let d = 0; d < 7; d++) { const h = r >> (d * 2) & 3; if (h & 1) am++; if (h & 2) pm++; if (!h) off.push(d); }
+    st.shift = doublesOf(r) >= 3 ? 'all' : !am && pm ? 'pm' : !pm ? 'am' : am >= pm ? 'am' : 'pm'; st.daysOff = off;
+  }
+  function setRota(s, st, r) { r &= 0x3fff; if (st.rota !== r) { st.rota = r; st.rotaDay = s.day; } syncShift(st); }
+  const sickOn = (st, day) => (st.ex || []).some(e => e.day === day && e.why === 'sick');
+  // tap a cell: the date's half on or off. It sets that weekday in the repeating week (and clears a one-off change on
+  // that date); the cell is "set by you", so the Scheduler leaves it alone.
+  function setCell(s, id, day, half, on) {
+    const st = s.staff.find(q => q.id === id); if (!st || OFFICE[st.type] || st.rota === undefined || !(half === 0 || half === 1)) return { ok: false };
+    if (day < s.day || day > s.day + 13) return { ok: false, reason: 'That day is not on the calendar.' };
+    if (sickOn(st, day)) return { ok: false, reason: st.name + ' is off sick that day. Call someone else in.' };
+    if (on === undefined) on = !worksOn(s, st, day, half);
+    const bit = 1 << (dowOf(s, day) * 2 + half);
+    st.ex = (st.ex || []).flatMap(e => { if (e.day !== day) return [e]; if (e.half === half) return []; if (e.half === 2) return [Object.assign({}, e, { half: 1 - half })]; return [e]; });
+    setRota(s, st, on ? st.rota | bit : st.rota & ~bit); st.lock = (st.lock || 0) | bit;
+    return { ok: true, on };
+  }
+  function copyRota(s, fromId, toId) {
+    const a = s.staff.find(q => q.id === fromId), b = s.staff.find(q => q.id === toId);
+    if (!a || !b || a === b || OFFICE[a.type] || OFFICE[b.type] || a.rota === undefined || b.rota === undefined) return { ok: false, reason: 'Pick two different floor staff.' };
+    setRota(s, b, a.rota); b.lock = 0x3fff; return { ok: true };
+  }
+  function swapRota(s, idA, idB) {
+    const a = s.staff.find(q => q.id === idA), b = s.staff.find(q => q.id === idB);
+    if (!a || !b || a === b || OFFICE[a.type] || OFFICE[b.type] || a.rota === undefined || b.rota === undefined) return { ok: false, reason: 'Pick two different floor staff.' };
+    const ra = a.rota, la = a.lock || 0; setRota(s, a, b.rota); a.lock = b.lock || 0; setRota(s, b, ra); b.lock = la; return { ok: true };
+  }
+  // how many of each job work a date's half (one-off changes included); a hole is a post with 0
+  function cover(s, day, half, type) { let n = 0; for (const q of s.staff) if (q.type === type && worksOn(s, q, day, half)) n++; return n; }
+  function calHoles(s, days) {
+    const out = []; days = days || 7;
+    for (let d = s.day; d < s.day + days; d++) for (let h = 0; h < 2; h++) {
+      if (d === s.day && h === 0 && halfNow(s) >= SHIFTS.am.to) continue; // this morning is over
+      for (const type of posts(s)) if (!cover(s, d, h, type)) out.push({ day: d, dow: dowOf(s, d), half: h, type });
+    }
+    return out;
+  }
+  // fill the week's holes from the same job: the person with the fewest shifts, avoiding doubles, never past a limit,
+  // always leaving a day off, never in a cell the player switched off himself. Returns { filled, left }.
+  function fillHoles(s, opt) {
+    opt = opt || {}; const max = opt.max || CAL.fillMax, dbl = opt.doubles === undefined ? 7 : opt.doubles; let filled = 0, left = 0; const touched = new Set(), keep = opt.dry ? s.staff.map(q => q.rota) : null;
+    for (const type of posts(s)) {
+      const mine = s.staff.filter(q => q.type === type && !OFFICE[q.type] && q.rota !== undefined);
+      for (let d = 0; d < 7; d++) for (let h = 0; h < 2; h++) {
+        const bit = 1 << (d * 2 + h); if (mine.some(q => q.rota & bit)) continue;
+        let best = null, bv = 1e9;
+        for (const q of mine) {
+          if ((q.lock || 0) & bit) continue;
+          if (halvesOf(q.rota) >= max) continue;
+          const other = q.rota & (1 << (d * 2 + 1 - h)); if (other && doublesOf(q.rota) >= dbl) continue;
+          if (!(q.rota >> (d * 2) & 3) && 7 - daysWorked(q.rota) <= 1) continue; // keep a day off
+          const v = (other ? 1000 : 0) + halvesOf(q.rota) * 10 + (opt.sched ? 0 : (q.stress || 0) / 20) + q.id * 1e-4;
+          if (v < bv) { bv = v; best = q; }
+        }
+        if (best) { best.rota |= bit; touched.add(best); filled++; } else left++;
+      }
+    }
+    if (keep) { s.staff.forEach((q, i) => { q.rota = keep[i]; }); return { filled, left }; }
+    for (const q of touched) { q.rotaDay = s.day; syncShift(q); }
+    return { filled, left };
+  }
+  // the Scheduler plans the week: every cell the player has not set is planned again from scratch (the same staff
+  // always get the same plan, so a steady crew keeps a steady calendar)
+  function planWeek(s) {
+    if (!hasScheduler(s)) return { ok: false, reason: 'Hire a Scheduler first.' };
+    const was = new Map();
+    for (const q of calStaff(s)) { was.set(q, [q.rota, q.rotaDay]); q.rota = q.rota & (q.lock || 0); }
+    const r = fillHoles(s, { max: CAL.schedMax, doubles: CAL.schedDoubles, sched: true });
+    for (const [q, [r0, d0]] of was) { q.rotaDay = q.rota !== r0 ? s.day : d0; syncShift(q); }
+    return { ok: true, left: r.left };
+  }
+  // ---- requests: "Can I have Friday off?", "Can I swap to evenings?", "I need a double (money)"
+  function makeRequest(s, st) {
+    const opts = { dayoff: [], double: [], swap: [] };
+    for (let d = s.day + 2; d <= s.day + 5; d++) if (dayBits(s, st, d) && !(st.ex || []).some(e => e.day === d)) opts.dayoff.push(d);
+    for (let d = s.day + 3; d <= s.day + 7; d++) { const b = dayBits(s, st, d); if ((b === 1 || b === 2) && !(st.ex || []).some(e => e.day === d)) opts.double.push(d); }
+    if (st.shift === 'am' || st.shift === 'pm') opts.swap.push(0);
+    const r = rand(s), want = r < 0.5 ? 'dayoff' : r < 0.75 ? 'swap' : 'double';
+    const kind = opts[want].length ? want : ['dayoff', 'double', 'swap'].find(k => opts[k].length); if (!kind) return null;
+    const day = opts[kind][Math.floor(rand(s) * opts[kind].length)] || 0, first = st.name.split(' ')[0];
+    const when = (d) => (d - s.day >= 7 ? 'next ' : '') + DOW[dowOf(s, d)];
+    const half = kind === 'double' ? (dayBits(s, st, day) === 1 ? 1 : 0) : 2;
+    const text = kind === 'dayoff' ? 'Can I have ' + when(day) + ' off?' : kind === 'swap' ? 'Can I swap to ' + (st.shift === 'am' ? 'evenings' : 'mornings') + '?' : 'I need a double on ' + when(day) + ' (money). Can I work the ' + (half ? 'evening' : 'morning') + ' too?';
+    s.reqId = (s.reqId || 0) + 1;
+    const q = { id: s.reqId, staff: st.id, kind, day, half, text, name: first, type: st.type, made: s.day, until: s.day + CAL.reqWait };
+    (s.requests = s.requests || []).push(q);
+    emit(s, { type: 'request', id: q.id, text: first + ' the ' + roleName(st.type) + ' asks: "' + text + '"' });
+    return q;
+  }
+  function answerRequest(s, id, yes, by) {
+    const R = s.requests || [], i = R.findIndex(r => r.id === id); if (i < 0) return { ok: false, reason: 'That request is gone.' };
+    const r = R[i], st = s.staff.find(q => q.id === r.staff); R.splice(i, 1); if (!st) return { ok: true };
+    s.stats.reqs = s.stats.reqs || { yes: 0, no: 0 };
+    if (yes) {
+      st.ex = st.ex || [];
+      if (r.kind === 'dayoff') st.ex.push({ day: r.day, half: 2, on: false, why: 'req' });
+      else if (r.kind === 'double') st.ex.push({ day: r.day, half: r.half, on: true, why: 'req' });
+      else { const to = st.shift === 'am' ? 'pm' : 'am'; let m = 0; for (let d = 0; d < 7; d++) if (st.rota >> (d * 2) & 3) m |= 1 << (d * 2 + (to === 'pm' ? 1 : 0)); setRota(s, st, m); }
+      st.stress = clamp((st.stress || 0) - CAL.grant, 0, 100); st.granted = (st.granted || 0) + 1; s.stats.reqs.yes++;
+      if (st.warned && st.stress < STAFF_LIFE.calm) st.warned = false;
+    } else { st.stress = clamp((st.stress || 0) + CAL.deny, 0, 100); s.stats.reqs.no++; }
+    emit(s, { type: 'toast', text: (by === 'sched' ? 'Your Scheduler said yes to ' + r.name + ': "' + r.text + '"' : by === 'late' ? r.name + ' never got an answer and took it as a no (stress +' + CAL.deny + ').' : yes ? r.name + ' is happy: "' + r.text + '" Yes. (stress -' + CAL.grant + ')' : r.name + ' heard no (stress +' + CAL.deny + ').') });
+    return { ok: true };
+  }
+  // would a yes leave a hole? (what the Scheduler, and a sensible player, checks first)
+  function requestHoles(s, r) {
+    const st = s.staff.find(q => q.id === r.staff); if (!st) return 0;
+    if (r.kind === 'double') return 0;
+    if (r.kind === 'dayoff') { let n = 0; for (let h = 0; h < 2; h++) if (worksOn(s, st, r.day, h) && cover(s, r.day, h, st.type) <= 1) n++; return n; }
+    const to = st.shift === 'am' ? 1 : 0; let n = 0; // a swap: each day he leaves a half nobody else works
+    for (let d = s.day; d < s.day + 7; d++) { const from = 1 - to; if (worksOn(s, st, d, from) && cover(s, d, from, st.type) <= 1) n++; }
+    return n;
+  }
+  // ---- sick days and call-ins
+  function callInOptions(s) {
+    const out = [], t = halfNow(s);
+    for (let h = 0; h < 2; h++) {
+      if (h === 0 && t >= SHIFTS.am.to - 0.05) continue; if (h === 1 && t >= 0.95) continue;
+      for (const type of posts(s)) {
+        if (cover(s, s.day, h, type)) continue;
+        const sick = s.staff.some(q => q.type === type && sickOn(q, s.day));
+        for (const q of s.staff) if (q.type === type && !OFFICE[q.type] && q.rota !== undefined && !sickOn(q, s.day) && !worksOn(s, q, s.day, h) && q.sentHome !== s.day)
+          out.push({ id: q.id, name: q.name, type, half: h, sick, pay: Math.round(q.wage * STAFF_LIFE.perShift * CAL.callPay) });
+      }
+    }
+    return out.sort((a, b) => (b.sick - a.sick) || a.half - b.half || ((s.staff.find(q => q.id === a.id).stress || 0) - (s.staff.find(q => q.id === b.id).stress || 0)) || a.id - b.id);
+  }
+  function callIn(s, id, half) {
+    const o = callInOptions(s).find(x => x.id === id && (half === undefined || x.half === half)); if (!o) return { ok: false, reason: 'Nobody to call in for that.' };
+    const st = s.staff.find(q => q.id === id); (st.ex = st.ex || []).push({ day: s.day, half: o.half, on: true, why: 'call' });
+    st.stress = clamp((st.stress || 0) + CAL.callStress, 0, 100); st.calls = (st.calls || 0) + 1; s.stats.callins = (s.stats.callins || 0) + 1;
+    emit(s, { type: 'toast', text: st.name + ' is coming in for the ' + (o.half ? 'evening' : 'morning') + ' (' + CAL.callPay + 'x pay, a little more stress).' });
+    return { ok: true, half: o.half };
+  }
+  // closing time, for each worker: a week with no day off wears on them; a steady calendar calms them
+  function calNight(s, st) {
+    if (daysWorked(st.rota) >= 7) st.stress = clamp(st.stress + CAL.noDayOff, 0, 100);
+    if (s.day - (st.rotaDay || 0) >= CAL.steadyDays && halvesOf(st.rota) <= CAL.steadyMax) st.stress = clamp(Math.max(st.tired || 0, st.stress - CAL.steady), 0, 100);
+  }
+  // each morning: old one-off changes drop off, unanswered requests count as a no, new requests, a sick call now and
+  // then, and the Scheduler plans the week and answers what it safely can
+  function calMorning(s) {
+    for (const st of s.staff) if (st.ex && st.ex.length) st.ex = st.ex.filter(e => e.day >= s.day);
+    s.requests = (s.requests || []).filter(r => s.staff.some(q => q.id === r.staff));
+    for (const r of s.requests.slice()) if (r.until < s.day || (r.day && r.day <= s.day)) answerRequest(s, r.id, false, 'late');
+    const staff = calStaff(s);
+    if (staff.length && s.sickDay !== s.day) for (const st of staff) {
+      if (!dayBits(s, st, s.day) || rand(s) >= CAL.sick + (st.stress || 0) / 100 * CAL.sickStress) continue;
+      const had = dayBits(s, st, s.day); (st.ex = st.ex || []).push({ day: s.day, half: 2, on: false, why: 'sick' }); s.sickDay = s.day; s.stats.sick = (s.stats.sick || 0) + 1; st.sickN = (st.sickN || 0) + 1;
+      const p = postAt(s, st), left = [0, 1].filter(h => (had >> h & 1) && !cover(s, s.day, h, st.type));
+      trouble(s, 'sick', st.name + ' the ' + roleName(st.type) + ' called in sick today.' + (left.length ? ' No ' + roleName(st.type).toLowerCase() + ' ' + (left.length === 2 ? 'all day' : left[0] ? 'this evening' : 'this morning') + ': call someone in?' : ' The others have it covered.'), p.x, p.y, 'staff');
+      break;
+    }
+    for (const st of staff) {
+      if (st.reqNext === undefined) st.reqNext = s.day + 2 + st.id % 3;
+      if (s.day < st.reqNext || s.requests.some(r => r.staff === st.id)) continue;
+      st.reqNext = s.day + CAL.reqEvery[0] + Math.floor(rand(s) * (CAL.reqEvery[1] - CAL.reqEvery[0] + 1));
+      makeRequest(s, st);
+    }
+    if (hasScheduler(s)) { planWeek(s); for (const r of s.requests.slice()) if (!requestHoles(s, r) && !(r.kind === 'double' && halvesOf((s.staff.find(q => q.id === r.staff) || {}).rota || 0) > CAL.schedMax)) answerRequest(s, r.id, true, 'sched'); }
   }
   const trainCost = (st) => 150 * st.skill;
   function trainStaff(s, id) {
@@ -1762,7 +1968,7 @@
     const ms = e.ids.map(i => s.guests.find(q => q.id === i)).filter(g => g && !g.gone);
     Q.splice(Q.indexOf(e), 1);
     const desk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 };
-    if (choice.away) { for (const g of ms) { g.checkin = 2; g.mood -= 12; flag(g, 'slow'); think(g, 'Turned away at the desk!', 3); g.exiting = true; sendOut(s, g); } s.rating = clamp(s.rating - 0.6, 0, 100); s.desk.lost++; return { ok: true, away: true }; }
+    if (choice.away) { for (const g of ms) { g.checkin = 2; g.mood -= 12; flag(g, 'slow'); think(g, 'Turned away at the desk!', 3); g.exiting = true; sendOut(s, g); } s.rating = clamp(s.rating - 0.6 * earlyRating(s), 0, 100); s.desk.lost++; return { ok: true, away: true }; }
     const info = laneChoices(s, e), deco = decoFor(s, e);
     let lanes = [];
     if (e.booked || (deco && deco.lanes.length)) lanes = info.filter(l => l.deco || e.booked).map(l => l.id);
@@ -1791,8 +1997,27 @@
     const Q = deskQ(s); Q.splice(Q.indexOf(e), 1); s.desk.lost++;
     for (const q of s.staff) if (q.type === 'clerk' && !q.off && q.stress !== undefined) q.stress = clamp(q.stress + STAFF_LIFE.walkout, 0, 100); // an angry party walking out lands on whoever is at the desk
     for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.mood = clamp(g.mood - 18, 0, 100); flag(g, 'slow'); think(g, 'We waited forever at the desk!', 3); g.exiting = true; sendOut(s, g); }
-    s.rating = clamp(s.rating - 1, 0, 100);
+    s.rating = clamp(s.rating - 1 * earlyRating(s), 0, 100);
     { const dk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 }; trouble(s, 'walkout', 'A party of ' + e.ids.length + ' gave up waiting at the Front Desk and left.', dk.x + dk.w / 2, dk.y + 1); }
+  }
+  // the first days are for learning the desk (Andy, Dec 7 2026, live play): turned-away and walked-out parties cost
+  // no rating on days 1-2 and half on day 3 (default, flagged: PACE.calmDays)
+  const earlyRating = (s) => (s.day <= PACE.calmDays ? 0 : s.day === PACE.calmDays + 1 ? 0.5 : 1);
+  // closing time: whoever is still in the desk line goes home, no walkout and no rating hit ("came too late")
+  function deskClose(s) {
+    const Q = deskQ(s); if (!Q.length) return 0; let n = 0;
+    for (const e of Q.slice()) { if (e.booked || e.ids.some(id => { const g = s.guests.find(q => q.id === id); return g && (g.tourney || g.contract); })) continue; /* booked groups and tournament bowlers keep their place */ Q.splice(Q.indexOf(e), 1); for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.exiting = true; think(g, 'Too late tonight. Next time!', 3); sendOut(s, g); n++; } }
+    if (n) emit(s, { type: 'toast', text: '\u{1F319} Closing time: ' + n + ' guest' + (n === 1 ? '' : 's') + ' in the desk line came too late and went home (no harm done).' });
+    return n;
+  }
+  // how often walk-in parties may arrive (Andy, Dec 7 2026, live play: "day 1 has far too many parties to check in
+  // by hand"): at most one party per lane every PACE.perLane seconds, faster with each day, buzz, other attractions and
+  // each Desk Clerk on duty; no new walk-ins in the last stretch of the night (PACE.lastCall). All (default, flagged).
+  function partyGap(s) {
+    const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed && !o.broken).length, other = s.objects.filter(o => DEFS[o.type].kind === 'attraction' && o.type !== 'lane' && !o.closed).length;
+    const ramp = Math.max(PACE.floor, 1 - (s.day - 1) * PACE.ramp) * (1.25 - (s.buzz === undefined ? 50 : s.buzz) / 200);
+    const clerks = s.staff.filter(q => q.type === 'clerk' && !q.off).length;
+    return PACE.perLane * ramp / Math.max(1, lanes + other * PACE.other) / (1 + clerks * PACE.clerk);
   }
   function stepDesk(s, dt) {
     const Q = deskQ(s); if (!Q.length) return;
@@ -1867,8 +2092,8 @@
   }
   // trouble(s, kind, text, x, y): a visible incident: the UI shows a toast with "Show me", a little scene on the spot,
   // a sound, and keeps it in the "Trouble today" list (s.trouble).
-  function trouble(s, kind, text, x, y, who) {
-    const t = { day: s.day, t: Math.round(s.time), kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }; if (who) t.who = who;
+  function trouble(s, kind, text, x, y, who, extra) {
+    const t = { day: s.day, t: Math.round(s.time), kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }; if (who) t.who = who; if (extra) Object.assign(t, extra);
     s.trouble = s.trouble || []; s.trouble.unshift(t); if (s.trouble.length > 30) s.trouble.length = 30;
     emit(s, Object.assign({ type: 'trouble' }, t));
   }
@@ -2031,8 +2256,163 @@
   // her shop runs its own coupon days (fewer guests for you), every few days, unless shut
   const margeCouponDay = (s) => !!(s.marge && s.marge.stage >= 3 && !margeShut(s) && (s.day - (s.marge.log || []).filter(l => l.stage === 3 && !l.report).map(l => l.day)[0]) % EMPIRE.couponEvery === EMPIRE.couponEvery - 1);
   const margeCouponMult = (s) => margeCouponDay(s) ? EMPIRE.couponCut : 1;
+  // ---- guest problems that wait for the player (Andy, Dec 7 2026: "more to do than watch people bowl"). Each one sits
+  // on the spot with a timer until it is handled; at half time it gets worse; ignored, it costs something you can see.
+  // Choices are data (PROBLEMS), effects are in probEffect. The examples and numbers are (default, flagged).
+  const PROBLEMS = {
+    lostchild: { name: 'Lost child', icon: '\u{1F9D2}', time: 45, post: 'clerk', auto: 'announce', where: 'desk',
+      ask: 'A lost child is crying at the Front Desk. The parents are somewhere in the building.', worse: 'The lost child is still at the desk. Other guests have noticed.',
+      choices: [{ k: 'announce', label: 'Announce it on the PA', note: 'Free and quick. A little noisy for everyone.' }, { k: 'search', label: 'Send staff to search', note: 'A worker leaves their post for 12 s. The family will love you.', need: 'staff' }],
+      ignored: 'Nobody helped the lost child. The parents left a 1-star review and the whole floor noticed.' },
+    manager: { name: 'Wants a manager', icon: '\u{1F4E2}', time: 40, post: 'clerk', auto: 'refund', where: 'desk',
+      ask: '{who} is at the desk demanding to speak to the manager. That is you.', worse: '{who} is getting louder. People are filming.',
+      choices: [{ k: 'refund', label: 'Refund the game', cost: 25, note: '$25. Calms them down.' }, { k: 'free', label: 'Offer a free game', cost: 12, note: '$12. Usually wins them over.' }, { k: 'firm', label: 'Stand firm', note: 'Free. Some guests respect it, Barb never does.' }],
+      ignored: '{who} gave up on finding a manager and told everyone why. Rating down.' },
+    dispute: { name: 'Lane dispute', icon: '\u{1F94A}', time: 35, post: 'clerk', auto: 'first', where: 'lane',
+      ask: 'Two parties both say lane {lane} is theirs: {a} and {b}.', worse: 'The argument on lane {lane} is spreading to the next lanes.',
+      choices: [{ k: 'first', label: 'Give it to {a}', note: 'Free. {b} go home grumpy.' }, { k: 'second', label: 'Give it to {b}', note: 'Free. {a} go home grumpy.' }, { k: 'comp', label: 'Lane to {a}, a free game for {b}', cost: 16, note: '$16. Everyone is happy.' }],
+      ignored: 'The lane {lane} fight got loud: both parties stormed out. Rating down.' },
+    spill: { name: 'Spilled drink', icon: '\u{1F964}', time: 35, post: 'janitor', auto: 'janitor', where: 'lane',
+      ask: 'A drink spilled on the approach of lane {lane}. Someone could slip.', worse: 'People keep stepping over the spill on lane {lane}.',
+      choices: [{ k: 'janitor', label: 'Call a janitor', note: 'Free with a janitor on the floor, $40 for a cleaning crew otherwise.' }, { k: 'close', label: 'Close the lane until it dries', cost: 24, note: 'About $24 in lost games. Nobody slips.' }],
+      ignored: 'A bowler slipped on the spill on lane {lane}. An injury claim ($150) and a 1-star review.' },
+    cake: { name: 'Party running late', icon: '\u{1F382}', time: 40, post: 'server', auto: 'rush', where: 'lane',
+      ask: 'The birthday party on lane {lane} has no cake yet and their time is nearly up.', worse: 'The birthday kid on lane {lane} is starting to cry.',
+      choices: [{ k: 'extend', label: 'Extend their lane time', cost: 16, note: '$16 in lost walk-ins. The party carries on.' }, { k: 'rush', label: 'Rush a cake over', cost: 45, note: '$45. Candles, singing, a great review.' }],
+      ignored: 'The birthday party on lane {lane} went home without cake. A sad review.' },
+    suspicious: { name: 'Suspicious guest', icon: '\u{1F576}', time: 35, post: 'security', auto: 'security', where: 'rack',
+      ask: '{who} is hanging around the ball racks with a very big bag.', worse: '{who} keeps looking at the 12-pounders.',
+      choices: [{ k: 'watch', label: 'Keep an eye on them', note: 'Free. They might still try.' }, { k: 'confront', label: 'Ask what is in the bag', note: 'Free. Awkward if they are innocent.' }, { k: 'security', label: 'Call security', note: 'Needs a guard on the floor. Safe either way.', need: 'security' }],
+      ignored: 'Nobody watched the ball racks.' },
+    stuck: { name: 'Stuck!', icon: '\u{1F9F8}', time: 40, post: 'handyman', auto: 'fix', where: 'claw',
+      ask: '{stuck}', worse: 'A crowd is gathering. Someone is selling popcorn.',
+      choices: [{ k: 'fix', label: '{fix}', note: 'Free with a handyman on the floor, $40 otherwise.' }, { k: 'photo', label: '{photo}', note: '{photonote}' }],
+      ignored: '{ignored}' },
+    vip: { name: 'VIP walk-in', icon: '\u{1F31F}', time: 30, post: 'clerk', auto: 'wait', where: 'desk',
+      ask: '{who} just walked in unannounced and wants a lane now.', worse: '{who} is checking the time. Loudly.',
+      choices: [{ k: 'clear', label: 'Clear a lane (bump a party)', note: 'The bumped party is upset; the VIP pays $80 and posts about you.' }, { k: 'wait', label: 'Ask them to wait', note: 'Free. They might wait, they might walk.' }],
+      ignored: '{who} left without bowling and told their followers. Buzz and rating down.' },
+  };
+  const PROB_IDS = Object.keys(PROBLEMS);
+  const VIPS = ['Rocco "The Rocket" Diaz (pro bowler)', 'Mayor Pat Gutierrez', 'DJ Lightning', 'Coach Brenda of the Strikers', 'Sir Pinsworth (local TV)'];
+  const PARTIES = ['the Hendersons', 'the Tuesday League', 'the Okafor family', 'Team Gutterballs', 'the Pizza Shop crew', 'the Lopez twins'];
+  const probS = (s) => s.problems || (s.problems = []);
+  const fill = (p, t) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (p.v && p.v[k] !== undefined ? p.v[k] : m));
+  function probCap(s) { return s.guests.length >= PROB.busyAt ? PROB.maxBusy : PROB.max; }
+  function margeAround(s) { const M = s.marge; return !!(M && s.day >= MARGE.first && !(s.day <= (M.banned || 0))); }
+  function spawnProblem(s, kind) {
+    const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed), desk = s.objects.find(o => o.type === 'desk');
+    const ok = { lostchild: !!desk, manager: !!desk, dispute: lanes.length >= 2, spill: lanes.length >= 1, cake: lanes.length >= 1, suspicious: lanes.length >= 1, stuck: !!desk || count(s, 'claw') > 0, vip: !!desk && lanes.length >= 2 && s.day >= 3 };
+    const active = new Set(probS(s).map(p => p.kind));
+    const ids = kind ? [kind] : PROB_IDS.filter(k => ok[k] && !active.has(k)); if (!ids.length || (kind && !ok[kind])) return null;
+    const k = kind || pick(s, ids), D = PROBLEMS[k], v = {};
+    let at = desk ? accessOf(desk) : { x: ENTRANCE.x, y: H - 3 }, lane = null;
+    if (D.where === 'lane' || D.where === 'rack') { lane = pick(s, lanes); v.lane = laneNo(s, lane); at = D.where === 'lane' ? { x: lane.x + lane.w / 2, y: lane.y + lane.h - 1 } : (() => { const r = s.objects.find(o => o.type === 'ballrack') || lane; return { x: r.x + r.w / 2, y: r.y + r.h }; })(); }
+    if (k === 'manager') { const b = s.guests.find(g => g.reg === 'barb' && g.delay <= 0); v.who = b ? 'Barb Demands-A-Manager' : 'An angry guest'; v.barb = b ? 1 : 0; }
+    if (k === 'dispute') { const i = Math.floor(rand(s) * PARTIES.length); v.a = PARTIES[i]; v.b = PARTIES[(i + 1 + Math.floor(rand(s) * (PARTIES.length - 1))) % PARTIES.length]; }
+    if (k === 'suspicious') { const m = margeAround(s); v.who = m ? 'Marge (in a ' + MARGE.looks[(s.marge.look || 0) % 5].toLowerCase() + ')' : 'A guest'; v.guilty = m || rand(s) < 0.5 ? 1 : 0; v.marge = m ? 1 : 0; }
+    if (k === 'vip') v.who = pick(s, VIPS);
+    if (k === 'stuck') { const claw = s.objects.find(o => o.type === 'claw'); v.claw = claw ? 1 : 0;
+      if (claw) { at = { x: claw.x + 0.5, y: claw.y + 1 }; Object.assign(v, { stuck: 'A kid climbed into the claw machine after a plush and is stuck inside.', fix: 'Get him out', photo: 'Take a photo for the wall first', photonote: 'Free. Buzz up, but the parents are not amused (rating down).', ignored: 'The kid was stuck in the claw machine for ages. The parents want $100 for the trauma.' }); }
+      else Object.assign(v, { stuck: 'The shoe dispenser at the desk jammed with three pairs inside.', fix: 'Fix the dispenser', photo: 'Put up an "Out of order" sign', photonote: 'Free. Grumbling at check-in (rating down a little).', ignored: 'The jammed shoe dispenser made every check-in slow. Rating down.' }); }
+    s.probId = (s.probId || 0) + 1;
+    const p = { id: s.probId, kind: k, x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10, t0: Math.round(s.time * 100) / 100, due: Math.round((s.time + D.time) * 100) / 100, worse: false, lane: lane ? lane.id : 0, v, day: s.day };
+    probS(s).push(p); s.probT = s.time; s.stats.problems = (s.stats.problems || 0) + 1;
+    trouble(s, 'problem', D.icon + ' ' + fill(p, D.ask), p.x, p.y, 'problem', { pid: p.id, wait: D.time });
+    return p;
+  }
+  // the choices as the player sees them now (some depend on who is on the floor)
+  function probChoices(s, p) {
+    const D = PROBLEMS[p.kind]; if (!D) return [];
+    const onFloor = (t) => s.staff.some(q => q.type === t && !q.off);
+    return D.choices.map(c => {
+      let cost = c.cost || 0, ok = true, why = '';
+      if (c.k === 'janitor' && !onFloor('janitor')) cost = 40;
+      if (c.k === 'fix' && !onFloor('handyman')) cost = p.v.claw ? 40 : 30;
+      if (c.need === 'staff' && !s.staff.some(q => !q.off && !OFFICE[q.type])) { ok = false; why = 'Nobody is on the floor.'; }
+      if (c.need === 'security' && !onFloor('security')) { ok = false; why = 'No guard on the floor.'; }
+      if (s.cash < cost) { ok = false; why = 'Need $' + cost + '.'; }
+      return { k: c.k, label: fill(p, c.label), note: fill(p, c.note).replace('$40 otherwise', (p.v.claw ? '$40' : '$30') + ' otherwise'), cost, ok, why };
+    });
+  }
+  function review(s, name, stars, text) { const R = s.reviews || (s.reviews = []); R.unshift({ day: s.day, name, stars, text, reg: null, trait: null }); if (R.length > 40) R.length = 40; emit(s, { type: 'review', stars, name, text }); }
+  function near(s, x, y, r, dm) { for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - x) + Math.abs(g.y - y) < r) g.mood = clamp(g.mood + dm, 0, 100); }
+  const rate = (s, n) => { s.rating = clamp(s.rating + n, 0, 100); };
+  const pay = (s, n, x, y) => { if (!n) return; s.cash -= n; s.stats.dayProfit -= n; emit(s, { type: 'cash', x, y, amount: -n }); };
+  const earn = (s, n, x, y) => { s.cash += n; s.totalEarned += n; s.stats.dayProfit += n; emit(s, { type: 'cash', x, y, amount: n }); };
+  // handle a waiting problem with a choice. by: 'player' (full effect and, if it has not got worse yet, a bonus) or
+  // 'staff' (the post handles it late, with no bonus)
+  function handleProblem(s, id, k, by) {
+    const P = probS(s), i = P.findIndex(q => q.id === id); if (i < 0) return { ok: false, reason: 'That has already been dealt with.' };
+    const p = P[i], ch = probChoices(s, p).find(c => c.k === k); if (!ch) return { ok: false, reason: 'Pick one of the choices.' };
+    if (!ch.ok && by !== 'staff') return { ok: false, reason: ch.why };
+    P.splice(i, 1); by = by || 'player';
+    const v = p.v, me = by === 'player', bonus = me && !p.worse, x = p.x, y = p.y, lane = s.objects.find(o => o.id === p.lane);
+    if (ch.cost) pay(s, ch.cost, x, y);
+    let say = '';
+    switch (p.kind + ':' + k) {
+      case 'lostchild:announce': near(s, x, y, 60, -2); if (me) rate(s, 1); if (bonus) review(s, 'A grateful parent', 5, 'Our little one wandered off and the desk had us back together in a minute.'); say = 'The parents heard the announcement and came running.'; break;
+      case 'lostchild:search': { const q = s.staff.filter(z => !z.off && !OFFICE[z.type]).sort((a, b) => (a.type === 'clerk') - (b.type === 'clerk') || a.id - b.id)[0]; if (q) { dropWork(s, q); q.sulkT = 12; } rate(s, me ? 2 : 0); if (bonus) review(s, 'A grateful parent', 5, 'A staff member searched the whole place with us. Heroes.'); say = (q ? q.name.split(' ')[0] : 'Staff') + ' found the parents by the arcade.'; break; }
+      case 'manager:refund': if (me) rate(s, 1); say = v.who + ' took the refund and calmed down.'; break;
+      case 'manager:free': rate(s, me ? 2 : 1); if (bonus) review(s, v.barb ? 'Barb Demands-A-Manager' : 'A guest', v.barb ? 4 : 5, v.barb ? 'The manager offered a free game. Adequate.' : 'Had a bad day, the manager fixed it with a free game. Class.'); say = v.who + ' bowled a free game and left smiling.'; break;
+      case 'manager:firm': if (v.barb || rand(s) < 0.5) { rate(s, v.barb ? -3 : -1); review(s, v.who === 'An angry guest' ? 'An angry guest' : v.who, 1, 'The manager would not budge. Never again.'); say = v.who + ' stormed off.'; } else say = v.who + ' grumbled, then went back to bowling.'; break;
+      case 'dispute:first': case 'dispute:second': rate(s, -1); near(s, x, y, 5, -15); say = (k === 'first' ? v.a : v.b) + ' got lane ' + v.lane + '; ' + (k === 'first' ? v.b : v.a) + ' went home grumpy.'; break;
+      case 'dispute:comp': if (me) rate(s, 1); if (bonus) review(s, v.b, 5, 'Lost our lane in a mix-up and they gave us a free game. Fair play.'); say = 'Both parties are happy.'; break;
+      case 'spill:janitor': { const j = s.staff.find(q => q.type === 'janitor' && !q.off); if (j) { dropWork(s, j); startPath(s, j, Math.round(x), Math.round(y)); } if (me) rate(s, 1); say = j ? j.name.split(' ')[0] + ' mopped up the spill.' : 'A cleaning crew mopped up the spill ($40).'; break; }
+      case 'spill:close': say = 'Lane ' + v.lane + ' is closed until the floor dries.'; if (lane) { lane.neglect = lane.neglect || 0; } break;
+      case 'cake:extend': if (me) rate(s, 1); near(s, x, y, 5, 10); say = 'The party has extra time on lane ' + v.lane + '.'; break;
+      case 'cake:rush': rate(s, me ? 2 : 1); near(s, x, y, 5, 20); if (bonus) review(s, 'A birthday mum', 5, 'They rushed a cake over and the whole alley sang. Best birthday ever.'); say = 'Cake! The whole lane sang.'; break;
+      case 'suspicious:watch': if (v.guilty && rand(s) < 0.5) { theftBy(s, v, lane); say = v.who + ' slipped out with a ball anyway.'; } else say = v.who + ' noticed you watching and gave up.'; break;
+      case 'suspicious:confront': if (v.guilty) { caught(s, v); say = 'A 12-pounder was in the bag. ' + v.who + ' was walked out.'; } else { rate(s, -2); review(s, 'An innocent guest', 1, 'Accused of stealing a ball. It was my lunch.'); say = 'It was their lunch. Awkward.'; } break;
+      case 'suspicious:security': if (v.guilty) { caught(s, v); if (me) rate(s, 1); say = 'Security found a ball in the bag. ' + v.who + ' was walked out.'; } else say = 'Security checked politely: just a lunch box.'; { const g = s.staff.find(q => q.type === 'security' && !q.off); if (g) addXp(s, g, 10); } break;
+      case 'stuck:fix': { const h = s.staff.find(q => q.type === 'handyman' && !q.off); if (h) { dropWork(s, h); startPath(s, h, Math.round(x), Math.round(y)); } if (me) rate(s, 1); if (v.claw) bumpBuzz(s, 2); say = v.claw ? 'The kid is out, holding the plush. Everyone cheered.' : 'The shoe dispenser works again.'; break; }
+      case 'stuck:photo': if (v.claw) { bumpBuzz(s, 6); rate(s, -2); say = 'The photo is on the wall. The kid is out. The parents are not laughing.'; } else { rate(s, -1); say = 'The sign is up. Check-ins are a little slower.'; } break;
+      case 'vip:clear': { rate(s, -1); near(s, x, y, 8, -10); earn(s, 80, x, y); bumpBuzz(s, 6); if (me) review(s, v.who, 5, 'Walked into Pinwheel and they had a lane for me in a minute. Five stars.'); say = v.who + ' got a lane. The bumped party was not pleased.'; break; }
+      case 'vip:wait': if (rand(s) < 0.5) { rate(s, -1); say = v.who + ' did not wait.'; } else { earn(s, 40, x, y); say = v.who + ' waited for a lane and paid $40.'; } break;
+    }
+    s.stats.probDone = (s.stats.probDone || 0) + 1; if (!me) s.stats.probStaff = (s.stats.probStaff || 0) + 1;
+    emit(s, { type: 'problem-done', id: p.id, kind: p.kind, by, text: say });
+    emit(s, { type: 'toast', text: (me ? '' : 'Staff dealt with it: ') + say + (bonus && ['announce', 'search', 'free', 'comp', 'rush', 'clear'].includes(k) ? ' (a good review)' : '') });
+    return { ok: true, text: say };
+  }
+  function theftBy(s, v, lane) { steal(s, 'balls', lane); if (v.marge && s.marge) { s.marge.stolen = (s.marge.stolen || 0) + 1; margeGrow(s); } }
+  function caught(s, v) {
+    s.stats.caught = (s.stats.caught || 0) + 1;
+    if (v.marge && s.marge) { const M = s.marge; M.caught = (M.caught || 0) + 1; M.delay = (M.delay || 0) + EMPIRE.catchDelay; M.banned = s.day + MARGE.ban[0]; M.look = (M.look || 0) + 1; }
+  }
+  // ignored until the timer ran out: the consequence, loud and on the spot
+  function ignoreProblem(s, p) {
+    const P = probS(s), i = P.indexOf(p); if (i >= 0) P.splice(i, 1); const v = p.v, D = PROBLEMS[p.kind], x = p.x, y = p.y, lane = s.objects.find(o => o.id === p.lane);
+    switch (p.kind) {
+      case 'lostchild': rate(s, -4); near(s, x, y, 10, -15); review(s, 'A frightened parent', 1, 'Lost our kid for twenty minutes. Nobody at the desk lifted a finger.'); break;
+      case 'manager': rate(s, -5); near(s, x, y, 8, -10); review(s, v.who, 1, 'Asked for a manager. There was no manager. There was only a pretzel.'); break;
+      case 'dispute': rate(s, -4); near(s, x, y, 7, -15); break;
+      case 'spill': pay(s, 150, x, y); rate(s, -5); review(s, 'A bowler with a sore hip', 1, 'Slipped on a spill on lane ' + v.lane + '. My lawyer will be in touch.'); break;
+      case 'cake': rate(s, -3); near(s, x, y, 5, -25); review(s, 'A birthday mum', 1, 'No cake. On a birthday. At a birthday party.'); break;
+      case 'suspicious': if (v.guilty) theftBy(s, v, lane); break;
+      case 'stuck': if (v.claw) pay(s, 100, x, y); rate(s, -3); break;
+      case 'vip': rate(s, -3); bumpBuzz(s, -4); review(s, v.who, 1, 'Walked in, waited, walked out. Not a VIP kind of place.'); break;
+    }
+    s.stats.probIgnored = (s.stats.probIgnored || 0) + 1;
+    trouble(s, 'ignored', D.icon + ' ' + fill(p, D.ignored) + (p.kind === 'suspicious' && !v.guilty ? ' (This time it was only a lunch box.)' : ''), x, y, 'problem', { pid: p.id });
+  }
+  // once a second: a new problem now and then (more with buzz and a crowd), worse at half time, staff step in late, time runs out
+  function stepProblems(s) {
+    const P = probS(s), gn = s.guests.filter(g => g.delay <= 0).length;
+    if (s.day >= PROB.firstDay && gn >= PROB.minGuests && P.length < probCap(s) && !(s.mods && (s.mods.noEvents || s.mods.noProblems)) && s.time - (s.probT || -99) > PROB.gap && s.dayTime < DAY_LENGTH * 0.92
+      && mhash(s, 7001 + Math.floor(s.time)) < PROB.rate * (0.4 + (s.buzz === undefined ? 50 : s.buzz) / 100) * (1 + gn / 30)) spawnProblem(s); // the roll does not draw from the game's own dice (the rest of the game plays as before until a problem turns up)
+    for (const p of P.slice()) {
+      const D = PROBLEMS[p.kind], f = (s.time - p.t0) / Math.max(1, p.due - p.t0);
+      if (f >= 0.5 && !p.worse) { p.worse = true; trouble(s, 'worse', D.icon + ' ' + fill(p, D.worse), p.x, p.y, 'problem', { pid: p.id }); }
+      if (f >= PROB.autoAt && !p.tried) {
+        const st = s.staff.filter(q => q.type === D.post && !q.off && (q.skill || 1) >= PROB.autoSkill).sort((a, b) => b.skill - a.skill)[0];
+        if (st) { p.tried = true; addXp(s, st, 8); handleProblem(s, p.id, D.auto, 'staff'); continue; }
+      }
+      if (s.time >= p.due) ignoreProblem(s, p);
+    }
+  }
   function stepDecline(s) { // once a second
-    stepMarge(s);
+    stepMarge(s); stepProblems(s);
     const m = mischief(s), gn = s.guests.length;
     if (gn && rand(s) < DECLINE.theft / 60 * gn * m * 1.0) {
       const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed);
@@ -2728,7 +3108,9 @@
   }
   function contractEnd(s, c) {
     const C = ctr(s); release(s, c);
-    const n = c.guestIds.length || c.n, avg = c.sats.length ? c.sats.reduce((a, b) => a + b, 0) / c.sats.length : 0, played = c.played / n;
+    // guests still in the building count by their mood now (Dec 7 2026 fix: a group still bowling at the end scored 0 and graded "poor")
+    const still = s.guests.filter(g => g.contract === c.id && !g.gone).map(g => g.mood), all = c.sats.concat(still);
+    const n = c.guestIds.length || c.n, avg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0, played = c.played / n;
     const grade = (played < 0.5 || avg < 35) ? 'poor' : (avg >= 62 && played >= 0.8) ? 'great' : 'ok';
     const rest = c.pay - c.deposit; let pay = grade === 'poor' ? Math.round(rest * 0.4) : rest; if (grade === 'great') pay += Math.round(c.pay * 0.2);
     s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; C.earned += c.deposit + pay;
@@ -3102,7 +3484,9 @@
         const rate = (0.25 + s.rating / 120) * (0.5 + 0.3 * types + 0.03 * atts.length) * (1 + 0.07 * neons) * (s.rain > 0 ? 1.7 : 1) * (s.boostT > 0 ? s.boostMult : 1) * seasonOf(s).spawn * adBoost(s) * ((s.mods && s.mods.spawn) || 1) * (s.mods && s.mods.rival ? 1 - s.mods.rival * clamp(1 - s.rating / 85, 0, 1) : 1);
         s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
         const queued = s.objects.reduce((n, o) => n + o.queue.length, 0); // a long line out the door discourages new arrivals
-        if (atts.length > 0 && s.guests.length < guestCap(s) && queued <= 6 + 3 * atts.length) { if (s.day >= 3 && rand(s) < 0.12 && spawnRegular(s)) { /* a regular strolled in */ } else spawnParty(s); }
+        const paced = s.time - (s.partyT === undefined ? -1e9 : s.partyT) >= partyGap(s) && s.dayTime < DAY_LENGTH * PACE.lastCall; // the venue's pace (Dec 7 2026)
+        if (!paced) s.spawnT = Math.min(s.spawnT, 1.5);
+        else if (atts.length > 0 && s.guests.length < guestCap(s) && queued <= 6 + 3 * atts.length) { s.partyT = s.time; if (s.day >= 3 && rand(s) < 0.12 && spawnRegular(s)) { /* a regular strolled in */ } else spawnParty(s); }
       }
 
       if (!(s.blackout > 0)) for (const o of s.objects) { // promote queues
@@ -3162,7 +3546,10 @@
   // What closing time costs: staff wages (times the map's wage squeeze) and upkeep (a base, each item, each menu item).
   // pay by the shift (Dec 7 2026, plan item 4): each half of the day worked pays STAFF_LIFE.perShift of the daily wage
   // (a morning-and-evening pair costs a little more than one all-day worker used to); days off are unpaid; office staff get the day rate
-  function payToday(s, q) { if (q.rota === undefined || OFFICE[q.type]) return q.wage; let h = q.rota >> (dowOf(s) * 2) & 3; if (q.sentHome === s.day && q.homeHalf === 0) h &= 1; /* sent home in the morning: no evening pay */ return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1)); }
+  function payToday(s, q) { if (q.rota === undefined || OFFICE[q.type]) return q.wage; let h = dayBits(s, q, s.day); if (q.sentHome === s.day && q.homeHalf === 0) h &= 1; /* sent home in the morning: no evening pay */
+    if (q.wk && q.wk.day === s.day) h |= q.wk.m; // a half worked is paid, even if the calendar changed since
+    let calls = 0; for (const e of (q.ex || [])) if (e.day === s.day && e.on && e.why === 'call') calls++; // called in: CAL.callPay times the shift
+    return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1) + calls * (CAL.callPay - 1)); }
   function dailyCosts(s) {
     const wages = Math.round(s.staff.reduce((a, q) => a + payToday(s, q), 0) * ((s.mods && s.mods.wage) || 1));
     let upkeep = UPKEEP.base;
@@ -3171,7 +3558,7 @@
     return { wages, upkeep, total: wages + upkeep };
   }
   function endDay(s) {
-    adsEndDay(s);
+    adsEndDay(s); deskClose(s);
     if ((s.buzz || 0) > 60) s.buzzRun = (s.buzzRun || 0) + 1; else s.buzzRun = 0;
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
@@ -3197,7 +3584,7 @@
     emit(s, { type: 'dayend', report });
     s.day++; s.dayTime = 0; s.stats.dayProfit = 0;
     refreshOffers(s); autoBook(s); refreshAdOffers(s);
-    campaignDay(s); stepRgoal(s, true); couponMorning(s);
+    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s);
     if (s.day === 29) unlock(s, 'YEAR_ONE');
     if ((s.day - 1) % 7 === 0) pa(s, 'A new season begins: ' + seasonOf(s).name + '. ' + seasonOf(s).blurb);
     if (s.cash < -2000 && !s.noBankrupt) { s.bankrupt = true; emit(s, { type: 'bankrupt' }); }
@@ -3277,12 +3664,14 @@
     newGame, step, canPlace, canMove, move, place, sell, buyPlot, setPrice, repairManual, hire, fire,
     goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
     // Dec 7 2026: parties, front desk, decline and chaos, event decorations, rotating goals
-    PARTY_MIX, PARTY_SPAWN_SCALE, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
+    PARTY_MIX, PARTY_SPAWN_SCALE, PACE, partyGap, deskClose, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
     deskHead, deskInfo, deskLine, deskClerk, checkIn, clerkUnlocked, laneChoices, laneNo, ensureDesk, stepDesk,
     MARGE, margeS, stepMarge, CREW, crewHire, stepCrew, EMPIRE, PROSHOP, proS, buyProStock, proPull, proOpen, margeCut, margeTake, margeGrow, reportMarge, margeShut, margeCouponDay, buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
     decorate, undecorate, decoOnLane, answerAsk, rgoalProgress, stepRgoal, sameParty,
     FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
     SHIFTS, STAFF_LIFE, OFFICE, rotaMask, onRota, onShiftNow, dutyStaff, setShift, setDaysOff, sendBreak, sendHome, sendHomeHint, closePost, staffHoles, staffStatus, staffShown, payToday, stepStaffLife, staffNight, posts, dowOf, staffRoom,
+    CAL, dayBits, worksOn, setCell, copyRota, swapRota, cover, calHoles, fillHoles, planWeek, hasScheduler, makeRequest, answerRequest, requestHoles, callInOptions, callIn, calMorning, calNight, syncShift, halvesOf, doublesOf, sickOn,
+    PROB, PROBLEMS, PROB_IDS, spawnProblem, probChoices, handleProblem, ignoreProblem, stepProblems, probCap,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

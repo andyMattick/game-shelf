@@ -100,13 +100,19 @@ we could have a party room, we could have an arcade room."
   at an edge mask (a small change); the placement "would block another attraction" check works as is.
 - **Job size:** L (about a week): sim and pathing M, drawing walls (2D and 3D) M, the room-type rules and UI M.
 
-## 4. Staff shifts and the weekly rota (first step BUILT, Dec 7 2026)
+## 4. Staff shifts and the weekly rota (shifts and the calendar BUILT, Dec 7 2026)
 
 **Built (Dec 7 2026, see README "Staff shifts, breaks, stress and quitting"):** two shifts a day (Morning, Evening, or a
 Double), 2 days off a week, pay by the shift, breaks that empty a post, stress, a warning, quitting, holes and empty posts,
 a Staff Room, Coach Spare and trouble toasts. The data is ready for the calendar: `st.rota` is a 14-bit week mask
 (bit dayOfWeek x 2 + half), `st.daysOff`, `st.shift`; `Sim.setShift` and `Sim.setDaysOff` set it. **Still to do:** the
 7 x 2 (or 7 x 4) calendar screen, requests and sick calls, event staffing, and the Scheduler hire.
+
+**Built (Dec 7 2026, second step, see README "The weekly staff calendar"):** the 7 x 2 calendar (Staff tab > Weekly
+calendar): tap a cell, holes per day, half and post, Fill holes, Copy a week, Swap two, today's half highlighted;
+requests (a day off, a swap, a double) with Yes / No; sick calls with call-ins at 1.5x pay; a steady week calms, a week
+with no day off stresses; the Scheduler (day 8). **Still to do:** event staffing (a birthday needs a party host), and a
+7 x 4 split if two halves feel too coarse.
 
 
 Andy: "Having a security guard work every day every night doesn't seem right (and would probably make him quit). When you
@@ -163,11 +169,16 @@ Desk Clerk" (you can still tap the desk to take a check-in over).
   the shift from item 4), and a grade after (A to F) shown with what went right and wrong, that feeds the booking's pay.
 - **What goes wrong:** a bad grade costs the bonus and reputation; three Fs and the phone rings less.
 
-## 7. Guest problems that need you (partly BUILT)
+## 7. Guest problems that need you (BUILT: loud trouble and problems that wait)
 
 - **Built:** loud trouble (fix 10): theft, breakdowns, closures, desk walkouts, spills, food fights and vandals each get
   a scene on the spot, a sound, a toast with "Show me", and a running **Trouble today** list in the goals panel.
-- **Next (M):** problems that wait for the player instead of resolving themselves: a lost child at the desk (find the
+- **Built (Dec 7 2026, see README "Guest problems that wait for you"):** eight problems that wait with a timer, get worse
+  at half time, cost something visible when ignored, and give a good review when handled quickly: a lost child, a guest
+  (or Barb) demanding a manager, a lane dispute, a spill on an approach, a party with no cake, a suspicious guest by the
+  ball racks (Marge when she is about), a kid stuck in the claw machine (or a jammed shoe dispenser), a VIP walk-in.
+  Staff on the right post with skill 3+ handle them late, with no bonus. Not yet: a jammed pinsetter on league night.
+- **Was next (M):** problems that wait for the player instead of resolving themselves: a lost child at the desk (find the
   parent within 60 s), a slippery floor (tap to send the janitor first, or someone falls and complains), a jammed
   pinsetter on league night, a complaint at the desk (refund, free game, or stand firm). Ignored, each costs rating or a
   bad review.
