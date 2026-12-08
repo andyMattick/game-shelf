@@ -116,6 +116,10 @@ window.ARCADE_UPDATES = {
  ],
  "pinwheel": [
   {
+   "date": "2026-12-08",
+   "text": "Pinwheel on phones: whole floor visible (pan past the edges, plot fits across, real screen height), Coach's tutorial card folds to one line, phone wording for the first step"
+  },
+  {
    "date": "2026-12-07",
    "text": "Calm play (no pop-ups, tap things to fix them, flashing alerts), closing report with the day's log and fixes for what wasn't fixed, turn furniture"
   },
@@ -142,10 +146,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Parties bowl together, front desk check-in and clerk, birthday and league decorations, cheaper land with EXPAND signs, buzz, wear, theft and closures, prices that matter, one ball report, loud trouble, coupon days, cosmic bowling"
-  },
-  {
-   "date": "2026-12-05",
-   "text": "Bowlers gather to share a lane; Coach Spare starts as a chip on phones"
   }
  ]
 };
