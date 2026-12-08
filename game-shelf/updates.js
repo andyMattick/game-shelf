@@ -19,6 +19,14 @@ window.ARCADE_UPDATES = {
  "iron-fronts": [
   {
    "date": "2026-12-08",
+   "text": "Free units are a pick 3 of 5 that everyone can see coming, border-clash retreat rule, intercept station"
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Keep the shelf entry notes"
+  },
+  {
+   "date": "2026-12-08",
    "text": "Simultaneous rounds with codebreakers, barbed wire, sea mines, plane aces, free troops for battles won"
   }
  ],

@@ -143,7 +143,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #panel{display:flex;flex-direction:column;gap:7px}
 .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .acts .grow{flex:1}
-#panel>.acts:last-child{position:sticky;bottom:calc(-8px - env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(17,26,22,0),#111a16 30%);padding:8px 0 4px;margin-bottom:-4px}
+#panel>.acts:last-child{position:sticky;bottom:calc(-8px - env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(17,26,22,0),#111a16 10px);padding:12px 0 4px;margin-bottom:-4px}
 .steppers{display:flex;gap:6px;flex-wrap:wrap}
 .stp{display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.3);border-radius:9px;padding:3px}
 .stp img{width:38px;height:38px}
@@ -290,6 +290,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rgrid{grid-template-columns:1fr 1fr}.rbtn small{display:none}.rbtn{min-height:44px}.och{font-size:13px}
 }
 /* simultaneous rounds: who is done, the cracked orders, your planned moves; every tap target at least 44 px */
+.pick{flex:none;border-radius:9px;padding:6px 8px;background:rgba(201,162,74,.12);box-shadow:inset 0 0 0 1px rgba(201,162,74,.4)}.pickH{font:600 14px var(--cond);margin-bottom:5px}.pickU{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.pk{border:0;min-width:56px;min-height:56px;border-radius:9px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 12px var(--cond);color:var(--fg);box-shadow:inset 0 0 0 1px rgba(236,227,204,.2)}.pk img{width:34px;height:34px}.pk.on{background:linear-gradient(180deg,#ecd08a,#c39a3c);color:#1d1606}
+.drw p{margin:6px 0 3px}.drwU img{width:40px;height:40px;margin-right:3px}
 .chip.wins .wn{font:800 13px var(--cond);white-space:nowrap;padding:0 3px}
 .chip .dn{font:800 13px var(--cond);color:#7fd38f;margin-left:1px}.chip .dn.thinking{color:var(--brass2);animation:dnb 1.2s ease-in-out infinite}
 @keyframes dnb{50%{opacity:.35}}

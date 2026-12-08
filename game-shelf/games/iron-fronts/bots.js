@@ -117,6 +117,7 @@
     if (st.step === 'react' && st.sig && st.sig.reactor === pw && E.actor(st) === pw) return planReact(st, ctx(st, pw));
     if (st.turn !== pw) return null;
     const c = ctx(st, pw);
+    if (st.step === 'buy' && E.pickFor(st, E.team(st, pw)) === pw) return { t: 'pick', keep: freePick(st, pw) };
     if (st.step === 'buy') { const card = st.ev && st.ev.hand.find(h => E.isLegal(st, pw, { t: 'play', id: h.id })); if (card) return { t: 'play', id: card.id }; return { t: 'buyAll', cart: planBuy(st, c) }; }
     if (st.step === 'orders') return planOrders(st, c);
     if (st.step === 'combat') return withMine(st, c, planCombat(st, c)) || { t: 'next' };
@@ -663,15 +664,28 @@
     simCache.set(key, JSON.stringify(plan)); if (simCache.size > 60) simCache.delete(simCache.keys().next().value);
     return plan;
   }
+  // free units for victories: keep the 3 its front needs most (worth the most; ships only with a naval plan, more
+  // infantry when a factory or the capital is in danger)
+  function freePick(st, pw) {
+    const tm = E.team(st, pw), d = st.draw[tm], P = E.POW(st)[pw], naval = E.B(st).T.id === 'pacific' || P.navy, c = ctx(st, pw);
+    const worry = c.capital >= 0 && st.own[c.capital] === pw ? danger(st, c, c.capital) : 0;
+    const score = k => K[k].cost * (isSea(k) ? (naval ? 1 : 0.15) : 1) * (k === 'tpt' && !naval ? 0 : 1) + (k === 'inf' && worry > 0.35 ? 8 : 0);
+    return d.u.map((k, i) => [score(k), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, E.WINS.keep).map(x => x[1]).sort((a, b) => a - b);
+  }
   function simPlanBuy(st, seat) {
     const plan = { buy: {}, place: [] };
+    for (const tm of ['axis', 'allies']) { const pp = E.pickFor(st, tm); if (pp != null && st.players[seat].powers.includes(pp)) (plan.pick || (plan.pick = {}))[tm] = freePick(st, pp); }
     for (const pw of st.players[seat].powers) {
       if (!E.alive(st, pw)) continue;
       let s = E.simBase(st, seat); s.turn = pw; s.step = 'buy';
-      const cart = planBuy(s, ctx(s, pw));
+      // an intercept station (+1 enemy order cracked a round) early on, when there is money to spare, up to 2 a side
+      const tm = E.team(st, pw), coin = lcg(hash(st.gid, st.round, pw, 29))(), stn = pw === st.players[seat].powers[0] && st.round >= 1 && st.round <= 6 && E.stations(st, tm) < E.CODEBREAK.stn && s.money[pw] >= 34 && coin < 0.35 && !E.specialError(st, pw, 'stn', 1) && E.placeSpots(st, pw, 'stn').length;
+      if (stn) s.money[pw] -= E.XCOST.stn;
+      const cart = planBuy(s, ctx(s, pw)); if (stn) cart.stn = 1;
       for (const k of Object.keys(cart)) if (!cart[k]) delete cart[k];
       if (E.tot(cart)) plan.buy[pw] = cart;
-      s.step = 'place'; const h = s.held[pw]; for (const k in cart) if (k !== 'hut' && k !== 'cipher') h[k] = (h[k] || 0) + cart[k];
+      s.step = 'place'; const h = s.held[pw]; for (const k in cart) if (k !== 'hut' && k !== 'cipher' && k !== 'stn') h[k] = (h[k] || 0) + cart[k];
+      for (const tm in plan.pick || {}) if (E.pickFor(st, tm) === pw) for (const i of plan.pick[tm]) { const k = st.draw[tm].u[i]; h[k] = (h[k] || 0) + 1; }
       for (let i = 0; i < 80 && E.tot(s.held[pw]); i++) {
         const a = planPlace(s, ctx(s, pw)); if (!a || a.t !== 'place' || !E.isLegal(s, pw, a)) break;
         plan.place.push([pw, a.k, a.at, a.n || 1]); E.placeOn(s, pw, a.at, a.k, a.n || 1);
@@ -731,13 +745,28 @@
     const sim = simBattle(kindsOf(me), kindsOf(them), { sea: N[b.at].sea }, hash(st.gid, b.at, b.round, me.length, 5), 30);
     return !(sim.win < 0.32 && sim.aLoss > sim.dLoss * 0.8);
   }
+  // after a border clash: the winner carries on unless what waits at its destination is too strong; the loser falls
+  // back to the place where it has most company
+  function clashChoice(st, seat) {
+    const c = st.sr.cend, N = E.nodes(st), won = c.won.map(id => st.u.find(u => u.id === id)).filter(Boolean);
+    if (st.ctrl[c.win === 'A' ? c.A : c.D] === seat) {
+      if (!won.length) return { go: 'on' };
+      const g = st.sr.go[won[0].id], to = g ? g.to : null; if (to == null) return { go: 'on' };
+      const foes = E.unitsAt(st, to).filter(u => E.isEnemy(st, u.pw, won[0].pw) && u.on == null && (N[to].sea ? !isLand(u.k) : !isSea(u.k)));
+      if (!foes.some(u => fights(u.k))) return { go: 'on' };
+      const sim = simBattle(kindsOf(won), kindsOf(foes), { sea: N[to].sea }, hash(st.gid, to, won.length, 13), 30);
+      return { go: sim.win >= 0.4 ? 'on' : 'stay' };
+    }
+    const mine = st.players[seat].powers, score = y => E.unitsAt(st, y).filter(u => mine.includes(u.pw)).length * 10 - y * 0.001;
+    return { to: c.opts.slice().sort((a, b2) => score(b2) - score(a) || a - b2)[0] };
+  }
   function simThink(st, pw) {
     const sr = st.sr, w = sr.wait, seat = st.ctrl[pw], b = st.battle;
     if (w) {
       if (!w.who.includes(seat)) return null;
       if (w.kind === 'buy' && !w.opening && w.seal[seat] == null && st.ev) for (const p of st.players[seat].powers) { const h = st.ev.hand.find(x => E.isLegal(st, p, { t: 'play', id: x.id, pw: p })); if (h) return { t: 'play', id: h.id, pw: p }; }
       const salt = simSalt(st, seat, w.kind);
-      const plan = w.kind === 'decide' ? { go: simGoOn(st, pw) || !E.simCanRetreat(st, b, st.ctrl[b.A] === seat ? 'A' : 'D') ? 'fight' : 'retreat' } : simPlan(st, seat, w.kind);
+      const plan = w.kind === 'decide' ? { go: simGoOn(st, pw) || !E.simCanRetreat(st, b, st.ctrl[b.A] === seat ? 'A' : 'D') ? 'fight' : 'retreat' } : w.kind === 'clashend' ? clashChoice(st, seat) : simPlan(st, seat, w.kind);
       if (!w.opening && w.seal[seat] == null) { const a = { t: 'seal', h: E.simHash(plan, salt) }; if (w.kind === 'plan') a.leak = E.simLeak(st, seat, plan); return a; }
       if (w.opening && w.open[seat] == null) { const a = { t: 'open', plan, salt }; if (w.kind === 'revise') { a.plan1 = simPlan(st, seat, 'plan'); a.salt1 = simSalt(st, seat, 'plan'); } return a; }
       return null;
@@ -751,13 +780,14 @@
   // ---------- placing ----------
   function planPlace(st, c) {
     const pw = c.pw, h = st.held[pw], N = c.N;
-    for (const k of ['fac', 'bb', 'cv', 'cru', 'dd', 'sub', 'tpt', 'tank', 'art', 'ftr', 'bmb', 'aa', 'inf']) {
+    for (const k of ['fac', 'stn', 'bb', 'cv', 'cru', 'dd', 'sub', 'tpt', 'tank', 'art', 'ftr', 'bmb', 'aa', 'inf']) {
       if (!(h[k] > 0)) continue;
       const spots = E.placeSpots(st, pw, k); if (!spots.length) continue;
       let best = null, bs = -1e9;
       for (const x of spots) {
         let s;
-        if (isSea(k)) { s = c.at[x].filter(q => q.pw === pw && isSea(q.k)).length * 2 - c.threat[x] * 0.3 - c.front[x] * 0.5; }
+        if (k === 'stn') s = c.front[x] * 2 - danger(st, c, x) * 10 - x * 0.001;   // a station goes far from the front
+        else if (isSea(k)) { s = c.at[x].filter(q => q.pw === pw && isSea(q.k)).length * 2 - c.threat[x] * 0.3 - c.front[x] * 0.5; }
         else { s = danger(st, c, x) * c.importance[x] * 0.4 - c.front[x] * 2 + (x === c.capital ? 1 : 0); }
         if (s > bs) { bs = s; best = x; }
       }
