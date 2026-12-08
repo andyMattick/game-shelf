@@ -218,7 +218,8 @@
     order: ['jp', 'us', 'cn', 'uk'],
     seats: { 2: [['jp'], ['us', 'cn', 'uk']], 3: [['jp'], ['us', 'cn'], ['uk']] },
     sides: [{ team: 'axis', name: 'Japan', blurb: 'Seize the islands and the oil before America\'s factories wake up.' }, { team: 'allies', name: 'The Allies', blurb: 'The United States, Britain and China: hold on, then strike back across the ocean.' }],
-    victory: { shortRounds: 8, axisShort: 5, axisFinish: 7, alliesFinish: null, finishCap: 24, capAxis: 3 },
+    // simul: in simultaneous rounds the Axis needs this many cities fewer (see eastern.js and README "Balance")
+    victory: { shortRounds: 8, axisShort: 5, axisFinish: 7, alliesFinish: null, finishCap: 24, capAxis: 3, simul: -1 },
     setup: {
       'Japan': 'inf4 art1 tank1 ftr2 bmb1 aa1', 'Korea': 'inf2', 'Manchuria': 'inf4 art1 tank1 ftr1', 'North China': 'inf4 art1', 'Kiangsu': 'inf4 art1 tank1 ftr1', 'Kwangtung': 'inf3 art1',
       'Formosa': 'inf1 ftr1', 'Okinawa': 'inf1', 'Marianas': 'inf1', 'Caroline Islands': 'inf2', 'Marshall Islands': 'inf1', 'Indochina': 'inf3 art1 ftr1', 'Siam': 'inf1',

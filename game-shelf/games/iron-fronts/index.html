@@ -289,6 +289,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .battle{padding:6px;gap:4px}.battle .bs .u img{width:26px;height:26px}.die{width:26px;height:26px;font-size:15px}#hint{font-size:14px;line-height:1.28}
 .rgrid{grid-template-columns:1fr 1fr}.rbtn small{display:none}.rbtn{min-height:44px}.och{font-size:13px}
 }
+/* simultaneous rounds: who is done, the cracked orders, your planned moves; every tap target at least 44 px */
+.chip.wins .wn{font:800 13px var(--cond);white-space:nowrap;padding:0 3px}
+.chip .dn{font:800 13px var(--cond);color:#7fd38f;margin-left:1px}.chip .dn.thinking{color:var(--brass2);animation:dnb 1.2s ease-in-out infinite}
+@keyframes dnb{50%{opacity:.35}}
+.intel{display:flex;flex-direction:column;gap:4px}
+.intel .ic{border-radius:8px;padding:6px 10px;background:rgba(63,182,224,.12);box-shadow:inset 3px 0 0 #3fb6e0,inset 0 0 0 1px rgba(63,182,224,.35);font:600 14.5px var(--cond);line-height:1.3}
+.intel .ic b{color:#9fdcf2}.intel .ic small{margin-left:6px;color:var(--mut);font:600 12.5px var(--cond)}
+.intel .ic.seen{background:rgba(240,162,58,.1);box-shadow:inset 3px 0 0 #f0a23a,inset 0 0 0 1px rgba(240,162,58,.35)}.intel .ic.seen b{color:#f6c27a}
+.och.mv{background:rgba(201,162,74,.1);box-shadow:inset 3px 0 0 var(--brass),inset 0 0 0 1px rgba(201,162,74,.3)}
+.pdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.held .heldL{align-self:center;font:700 13px var(--cond);color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+#panel.sim44 .btn,#panel.sim44 .chip2,#panel.sim44 .held button,#panel.sim44 .q button,#panel.sim44 .stp button{min-height:44px;min-width:44px}
+#panel.sim44 .och button{width:44px;height:44px;min-width:44px;min-height:44px;flex:none}
+@media (max-width:640px),(max-height:560px){#hint .more{display:none}}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
 /* ---------- the game explains itself: the 💡 line, while you were away, the tour, checklists, choices ---------- */
 #coachLine{display:flex;gap:5px;align-items:stretch}
