@@ -9,10 +9,14 @@
  ],
  "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
  "actionTypes": [
+  "answer",
   "ask",
   "auto",
   "ball",
   "break",
+  "callin",
+  "fillholes",
+  "handle",
   "hire",
   "place",
   "plot",
@@ -23,6 +27,7 @@
   "renew",
   "repair",
   "run",
+  "sendhome",
   "shift",
   "shoe",
   "sign",
@@ -51,26 +56,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 756,
+   "steps": 749,
    "over": true,
-   "finalHash": "d0d56c0a",
-   "kb": 120
+   "finalHash": "e59d931c",
+   "kb": 122
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 618,
+   "steps": 683,
    "over": true,
-   "finalHash": "2d1eeefd",
+   "finalHash": "1d21f6a2",
    "kb": 122
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 841,
+   "steps": 456,
    "over": true,
-   "finalHash": "1efbba90",
-   "kb": 145
+   "finalHash": "5a29c547",
+   "kb": 122
   }
  ]
 }

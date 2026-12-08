@@ -681,6 +681,12 @@
    "wage": 55,
    "unlock": 1,
    "blurb": "Stops food fights and vandals before they start."
+  },
+  "scheduler": {
+   "name": "Scheduler",
+   "wage": 42,
+   "unlock": 0,
+   "blurb": "Plans the weekly staff calendar every morning: covers every post with the fewest doubles, answers requests that leave no hole, and never overworks anyone (so when you are short of staff, holes stay). You can still change any cell. Hire from day 8."
   }
  },
  "GOALS": [
@@ -830,7 +836,7 @@
    "name": "Pinwheel Lanes",
    "town": "Strikeville",
    "blurb": "Your first alley. Earn two stars before the bank loses patience.",
-   "cash": 6000,
+   "cash": 7500,
    "stars": 0,
    "plot": 0,
    "dayLimit": 40,
@@ -2886,6 +2892,14 @@
   "break",
   "shift",
   "closepost",
-  "sendhome"
+  "sendhome",
+  "cell",
+  "fillholes",
+  "copyrota",
+  "swaprota",
+  "plan",
+  "answer",
+  "callin",
+  "handle"
  ]
 }

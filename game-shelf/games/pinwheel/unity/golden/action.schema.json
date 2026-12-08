@@ -8,6 +8,28 @@
     "t": {
      "type": "string",
      "enum": [
+      "answer"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "yes": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "yes"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "ask"
      ]
     },
@@ -93,6 +115,72 @@
     "t": {
      "type": "string",
      "enum": [
+      "callin"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "half": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "half"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fillholes"
+     ]
+    },
+    "max": {
+     "type": "integer"
+    },
+    "doubles": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "max",
+    "doubles"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "handle"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "k"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "hire"
      ]
     },
@@ -102,8 +190,8 @@
       "handyman",
       "janitor",
       "security",
-      "shoecleaner",
       "mascot",
+      "shoecleaner",
       "lawyer"
      ]
     },
@@ -225,7 +313,6 @@
     "id": {
      "type": "string",
      "enum": [
-      "promo",
       "theme"
      ]
     }
@@ -313,6 +400,24 @@
     "t": {
      "type": "string",
      "enum": [
+      "sendhome"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "shift"
      ]
     },
@@ -345,10 +450,10 @@
      "type": "string",
      "enum": [
       "s12",
-      "y",
       "s6",
+      "s8",
       "s10",
-      "s8"
+      "y"
      ]
     },
     "n": {

@@ -729,7 +729,7 @@
   // =====================================================================================
   // STAFF, CRITTERS, LITTER, FLOOR + WALLS, BADGES
   // =====================================================================================
-  const STAFF_COL = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839' };
+  const STAFF_COL = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee' };
   // o: { now, id, working, moving, skin }.  (x,y) = feet.
   function staff(c, x, y, type, o) {
     const now = o.now || 0, id = o.id || 1, t = tq(now), col = STAFF_COL[type] || '#888', skin = o.skin || '#f0b192', work = !!o.working;
