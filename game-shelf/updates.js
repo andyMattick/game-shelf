@@ -117,6 +117,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-07",
+   "text": "Weekly staff calendar (requests, sick days, Scheduler), guest problems that wait for you, calmer first days, desk line clears at closing, smaller cards on phones"
+  },
+  {
+   "date": "2026-12-07",
    "text": "Autosave when you leave the tab and every minute of play, so Continue always works"
   },
   {
@@ -142,10 +146,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-05",
    "text": "Lane score monitors show in 3D; Coach Spare's Buy confirms on the second tap"
-  },
-  {
-   "date": "2026-12-04",
-   "text": "3D view (Babylon.js), lanes for up to 4 bowlers, bowlers fetch the ball from the return, Lane Tables and Servers"
   }
  ]
 };
