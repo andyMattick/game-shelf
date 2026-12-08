@@ -16,6 +16,12 @@ window.ARCADE_UPDATES = {
    "text": "Poker-hand deck and trading counter"
   }
  ],
+ "iron-fronts": [
+  {
+   "date": "2026-12-08",
+   "text": "Simultaneous rounds with codebreakers, barbed wire, sea mines, plane aces, free troops for battles won"
+  }
+ ],
  "rebels-redcoats": [
   {
    "date": "2026-12-06",
