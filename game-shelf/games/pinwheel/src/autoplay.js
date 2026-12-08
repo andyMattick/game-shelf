@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -163,7 +163,7 @@
         if (Sim.dutyStaff(s, q.type).length > 1 || left < 30 || q.warned) return { t: 'sendhome', id: q.id }; } }
     for (const q of s.staff) if (!q.off && !Sim.OFFICE[q.type] && (q.stress || 0) >= 60 && (q.brkDue || 0) > 15) {
       if (q.type === 'clerk' && q.desk && Sim.deskLine(s, q.desk).length >= 2) continue; // not with a line at the desk
-      return { t: 'break', id: q.id };
+      return { t: 'tap', kind: 'staff', id: q.id, opt: 'break' };
     }
     if (s.staff.length >= 3 && !count(s, 'staffroom') && !hold) { const b = build(s, 'staffroom', res); if (b) return b; }
     for (const type of ['handyman', 'janitor', 'security']) {
@@ -193,7 +193,7 @@
     if (!head) for (const o of s.objects) if (o.type === 'desk' && Sim.deskLine(s, o.id).length >= 3) { head = Sim.deskLine(s, o.id)[1] || null; if (head) break; } // the clerk is busy and the line is long: help out
     if (!head) return null;
     const inf = Sim.deskInfo(s, head);
-    return { t: 'checkin', id: head.id, lane: inf.suggest || 0 };
+    return { t: 'tap', kind: 'obj', id: head.desk, opt: { lane: inf.suggest || 0, entry: head.id } }; // the same tap on the desk a player makes
   }
   // A coupon day when the place is quiet and buzz is fading (more guests, budget ones), not while saving for a cash goal.
   function couponAction(s, T, saving) {
@@ -237,7 +237,7 @@
       for (const k of pref) { const c = ch.find(x => x.k === k); if (!c) continue;
         if (c.cost && s.cash < res + c.cost && pref.indexOf(k) < pref.length - 1) continue; // short of money: the cheaper choice
         if (k === 'confront' && !p.v.marge) continue; // never accuse a stranger
-        return { t: 'handle', id: p.id, k }; }
+        return { t: 'tap', kind: 'problem', id: p.id, opt: k }; } // a long-press pick at the problem (tap to fix, Dec 7 2026)
     }
     return null;
   }
@@ -282,14 +282,17 @@
     // the Front Desk (Dec 7 2026): with a person at the controls (as in the real game), check the next party in at once,
     // on Coach Spare's lane; once a Desk Clerk is hired, still jump in when the line backs up
     const dk = deskAction(s); if (dk) return dk;
+    // (Standing orders, Dec 7 2026: the scripted player answers every problem itself as soon as it can. Tried with orders
+    // for lost children and spills it won 39-46 of 54 campaign runs against 50 without them, so it sets none; the
+    // 'standing' action is there for replays and tests.)
     { const k = problemAction(s, res, savingUp(s, T)); if (k) return k; } // guests' problems wait for the player (Dec 7 2026)
     { const k = !s.staff.some(q => q.warned) && calendarAction(s, res, savingUp(s, T)); if (k) return k; } // requests, sick calls and holes in the week (Dec 7 2026); a warned worker's raise comes first
     { const k = staffCare(s, res, pendingBig(s, T) && cash < goalBuildCost(s, T) + res); if (k) return k; }
-    for (const o of s.objects) if (o.closed && cash >= Sim.restoreCost(o) + 150) return { t: 'restore', id: o.id };
+    for (const o of s.objects) if (o.closed && cash >= Sim.restoreCost(o) + 150) return { t: 'tap', kind: 'obj', id: o.id, opt: 'restore' };
     for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed && cash >= d.ask.cost + 200) return { t: 'ask', id: d.id };
-    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'repair', id: o.id };
+    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
     // no handyman on the floor right now (a break, off shift, a day off): fix worn attractions by hand before they break (Dec 7 2026)
-    if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 20 && Sim.maxCond(o) > o.cond + 20) return { t: 'repair', id: o.id };
+    if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 20 && Sim.maxCond(o) > o.cond + 20) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
     { const k = troubleStaff(s, res); if (k) return k; } // a mess or a pile of breakdowns costs more than a wage, even while saving
     // saving for a cash goal: once the days left at today's takings only just cover what is missing, stop spending on
     // anything but repairs, reopening and the event asks above (a good player watches the target, not just the floor)
@@ -581,7 +584,9 @@
       case 'plan': return Sim.planWeek(s);
       case 'answer': return Sim.answerRequest(s, a.id, !!a.yes);
       case 'callin': return Sim.callIn(s, a.id, a.half);
-      case 'handle': return Sim.handleProblem(s, a.id, a.k, 'player');
+      case 'handle': return Sim.handleProblem(s, a.id, a.k, 'player'); // (older replays)
+      case 'tap': return Sim.tap(s, { kind: a.kind, id: a.id, x: a.x, y: a.y }, a.opt); // tap to fix, the player's own action (Dec 7 2026)
+      case 'standing': return Sim.setStanding(s, a.kind, a.k, a.max);
       case 'prostock': return Sim.buyProStock(s, a.n || Sim.PROSHOP.lot);
     }
     return { ok: false, reason: 'unknown action ' + a.t };

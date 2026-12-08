@@ -137,7 +137,7 @@
     const tex = new B.DynamicTexture('tt' + o.id, { width: Math.round(w * T * S), height: Math.round(h * T * S) }, scene, true);
     tex.hasAlpha = false; tex.anisotropicLevel = 4;
     const tm = new B.StandardMaterial('tm' + o.id, scene); tm.diffuseTexture = tex; tm.specularColor = new B.Color3(0.04, 0.04, 0.04); top.material = tm;
-    return { key: o.type + '|' + o.x + ',' + o.y, base, top, tex, ctx: tex.getContext(), S, w, h, hgt, next: 0 };
+    return { key: o.type + '|' + o.x + ',' + o.y + '|' + (o.rot || 0), base, top, tex, ctx: tex.getContext(), S, w, h, hgt, next: 0 };
   }
   function dropPiece(p) { p.base.dispose(false, true); p.top.dispose(false, true); p.tex.dispose(); }
 
@@ -161,7 +161,7 @@
     for (const o of s.objects) {
       const def = g.defs[o.type]; seen.add(o.id);
       let p = pieces.get(o.id);
-      const key = o.type + '|' + o.x + ',' + o.y;
+      const key = o.type + '|' + o.x + ',' + o.y + '|' + (o.rot || 0); // a turned item gets a new plinth (its footprint swapped)
       if (p && p.key !== key) { dropPiece(p); pieces.delete(o.id); p = null; }
       if (!p) { p = makePiece(o, def); p.dirty = true; pieces.set(o.id, p); }
     }
