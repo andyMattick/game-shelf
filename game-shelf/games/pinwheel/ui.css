@@ -391,3 +391,30 @@ body.calm .chip-cash b { animation: none !important; }
    (playtest, Dec 2026: a Ball Return aimed at the top-left corner landed on Coach Spare's card instead) */
 body.tooling #stage #advisor, body.tooling #stage #toasts, body.tooling #hovercard { opacity: .3; pointer-events: none !important; }
 body.tooling #stage #advisor * { pointer-events: none !important; }
+
+/* ------------------------------------------------------------ calm play (Dec 7 2026, Andy: "NO pop-ups ... click on a game object
+   and fix it"). body.quiet-ui is the default; Settings > "Show me everything" turns it off. The top bar is a slim strip
+   (money, day, rating, a mood face, the flashing count of things that want a tap, and ⋯ for every other number). No toasts,
+   no hint bar, no ticker, no floating lane card: what needs you flashes on the floor. */
+#calmstrip { display: none; align-items: center; gap: .35rem; }
+body.quiet-ui #calmstrip { display: flex; }
+body.quiet-ui:not(.hud-more) #topbar .st-more { display: none !important; }
+body.quiet-ui #hint, body.quiet-ui #ticker, body.quiet-ui #toasts, body.quiet-ui #lanecard { display: none !important; }
+body.quiet-ui #app { grid-template-rows: auto minmax(0, 1fr) 0; }
+#calmstrip .moodchip { font-size: 1.25rem; padding: .15rem .45rem; }
+#calmstrip button { min-height: 2.6rem; min-width: 2.6rem; padding: .3rem .6rem; border-radius: .8rem; font-weight: 800; }
+#btn-fix { --c: #c4162f; --e: #5e0a18; color: #fff; animation: pulse 1s infinite; white-space: nowrap; }
+#btn-fix.hidden { display: none; }
+body.hud-more #btn-more { --c: var(--accent); --e: #8f5a00; color: #2b1b00; }
+/* the choices at an object (long-press / right-click): a short stack of big buttons right there, never a card */
+#radial { position: absolute; z-index: 30; width: 14.4rem; display: flex; flex-direction: column; gap: .3rem; pointer-events: auto; }
+#radial.hidden { display: none; }
+#radial button { min-height: 44px; text-align: left; padding: .35rem .7rem; border-radius: 1.1rem; font-weight: 700; font-size: .85rem; box-shadow: 0 .3rem .8rem rgba(0, 0, 0, .45); }
+#radial button.def { --c: #3ddc97; --e: #1c6b48; color: #08321f; }
+#radial button.on { --c: var(--accent); --e: #8f5a00; color: #2b1b00; }
+#radial button[data-rad="x"] { align-self: flex-end; min-width: 44px; text-align: center; }
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
+  #calmstrip .moodchip { font-size: 1rem; padding: .1rem .3rem; }
+  #calmstrip button { min-width: 2.6rem; padding: .2rem .4rem; font-size: .85rem; }
+  body.quiet-ui #btn-contracts { display: none; }
+}

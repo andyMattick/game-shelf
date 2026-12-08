@@ -600,7 +600,27 @@
   }
 
   // ------------------------------------------------------------------ grid helpers
-  function accessOf(o) { return { x: o.x + Math.floor(o.w / 2), y: o.y + o.h }; }
+  // Rotation (Dec 7 2026, Andy: "can we rotate the furniture?"): o.rot is 0-3 quarter turns clockwise (absent = 0, so old
+  // saves and every unrotated layout stay exactly as they were). o.w / o.h are always the footprint ON THE FLOOR (swapped
+  // for a quarter turn). Unturned, an item faces down (+y) and guests use it from the tile below the middle of its bottom
+  // edge; turned, that service point turns with it: 1 = faces left, 2 = up, 3 = right.
+  const rotOf = (o) => ((o && o.rot) | 0) & 3;
+  function dimsOf(type, rot) { const d = DEFS[type]; return (rot & 1) ? { w: d.h, h: d.w } : { w: d.w, h: d.h }; }
+  // a point given in the item's own unturned frame (0..w0 across, 0..h0 down; the front is y = h0) -> floor coordinates
+  function localPt(o, lx, ly) {
+    const r = rotOf(o), w0 = (r & 1) ? o.h : o.w, h0 = (r & 1) ? o.w : o.h;
+    if (r === 0) return { x: o.x + lx, y: o.y + ly };
+    if (r === 1) return { x: o.x + h0 - ly, y: o.y + lx };
+    if (r === 2) return { x: o.x + w0 - lx, y: o.y + h0 - ly };
+    return { x: o.x + ly, y: o.y + w0 - lx };
+  }
+  // the same for a whole tile (cx, cy) of the unturned frame
+  function localCell(o, cx, cy) { const p = localPt(o, cx + 0.5, cy + 0.5); return { x: Math.floor(p.x), y: Math.floor(p.y) }; }
+  const FACING = [{ x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: 0 }];
+  const facingOf = (o) => FACING[rotOf(o)];
+  function accessOf(o) { const r = rotOf(o); if (!r) return { x: o.x + Math.floor(o.w / 2), y: o.y + o.h }; const w0 = (r & 1) ? o.h : o.w, h0 = (r & 1) ? o.w : o.h; return localCell(o, Math.floor(w0 / 2), h0); }
+  // the middle of the front edge (where a clerk faces the line, where a party table's food is handed over)
+  function frontOf(o) { const r = rotOf(o); if (!r) return { x: o.x + o.w / 2, y: o.y + o.h }; const w0 = (r & 1) ? o.h : o.w, h0 = (r & 1) ? o.w : o.h; return localPt(o, w0 / 2, h0); }
   function inPlot(s, x, y) { const p = PLOTS[s.plot]; return x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1; }
   function isEntranceTile(x, y) { return y >= H - 2 && x >= ENTRANCE.x - 2 && x < ENTRANCE.x + ENTRANCE.w + 2; }
 
@@ -748,9 +768,10 @@
 
   // opts.free: skip the unlock + cash checks (used when relocating something you already own)
   function canPlace(s, type, x, y, opts) {
-    const d = DEFS[type];
+    const d0 = DEFS[type];
     const free = !!(opts && opts.free);
-    if (!d) return { ok: false, reason: 'Unknown item.' };
+    if (!d0) return { ok: false, reason: 'Unknown item.' };
+    const rot = ((opts && opts.rot) | 0) & 3, d = rot ? Object.assign({}, d0, dimsOf(type, rot)) : d0;
     if (!free && !isUnlocked(s, type)) return { ok: false, reason: 'Locked. Earn more stars.' };
     if (!free && s.cash < costOf(s, type)) return { ok: false, reason: 'Not enough cash.' };
     for (let yy = y; yy < y + d.h; yy++) for (let xx = x; xx < x + d.w; xx++) {
@@ -761,10 +782,11 @@
     const g = grid(s);
     for (let yy = y; yy < y + d.h; yy++) for (let xx = x; xx < x + d.w; xx++) if (g[yy * W + xx]) return { ok: false, reason: 'Something is in the way.' };
     const probe = { x, y, w: d.w, h: d.h };
-    const ax = x + Math.floor(d.w / 2), ay = y + d.h;
+    if (rot) probe.rot = rot;
+    const acc = accessOf(probe), ax = acc.x, ay = acc.y;
     const needsAccess = d.kind !== 'decor';
     if (needsAccess) {
-      if (ay >= H) return { ok: false, reason: 'No room for guests to stand in front.' };
+      if (ay >= H || ay < 0 || ax < 0 || ax >= W) return { ok: false, reason: 'No room for guests to stand in front.' };
       if (g[ay * W + ax]) return { ok: false, reason: 'Front of it is blocked.' };
     }
     const g2 = blockedGrid(s, probe);
@@ -778,18 +800,21 @@
     return { ok: true, reason: '' };
   }
 
-  function place(s, type, x, y) {
-    const c = canPlace(s, type, x, y);
+  // rot (optional): quarter turns clockwise, 0-3 (see accessOf)
+  function place(s, type, x, y, rot) {
+    rot = (rot | 0) & 3;
+    const c = canPlace(s, type, x, y, rot ? { rot } : undefined);
     if (!c.ok) return c;
-    const d = DEFS[type]; const cost = costOf(s, type);
+    const d = DEFS[type]; const cost = costOf(s, type), dm = dimsOf(type, rot);
     s.cash -= cost;
-    const o = { id: s.nextId++, type, x, y, w: d.w, h: d.h, price: d.price, cond: 100, broken: false, paid: cost,
+    const o = { id: s.nextId++, type, x, y, w: dm.w, h: dm.h, price: d.price, cond: 100, broken: false, paid: cost,
       users: [], queue: [], uses: 0, earned: 0, anim: null, lastScore: null, repairing: false };
+    if (rot) o.rot = rot;
     const newKind = d.kind === 'attraction' && !count(s, type);
     o.age = 0; if (d.kind === 'attraction') o.nov = 100;
     s.objects.push(o); s._grid = null;
     if (d.kind === 'attraction') bumpBuzz(s, newKind ? 10 : 3, newKind ? 'A new ' + d.name : '');
-    emit(s, { type: 'sfx', name: 'build' }); emit(s, { type: 'cash', x: x + d.w / 2, y: y + d.h / 2, amount: -cost });
+    emit(s, { type: 'sfx', name: 'build' }); emit(s, { type: 'cash', x: x + dm.w / 2, y: y + dm.h / 2, amount: -cost });
     if (type === 'prizecounter') starterPrizes(s);
     if (attractionTypes(s).size >= 3) unlock(s, 'VARIETY');
     return { ok: true, id: o.id };
@@ -807,21 +832,23 @@
     return true;
   }
 
-  // Can the placed object `id` be relocated so its top-left corner is (x, y)? Free of charge.
-  function canMove(s, id, x, y) {
+  // Can the placed object `id` be relocated so its top-left corner is (x, y)? Free of charge. rot: the new facing (default:
+  // keep the one it has).
+  function canMove(s, id, x, y, rot) {
     const i = s.objects.findIndex(o => o.id === id);
     if (i < 0) return { ok: false, reason: 'Nothing to move.' };
     const o = s.objects[i];
     s.objects.splice(i, 1); s._grid = null; // judge the new spot as if it were not here
     let r;
-    try { r = canPlace(s, o.type, x, y, { free: true }); }
+    try { r = canPlace(s, o.type, x, y, { free: true, rot: rot === undefined ? rotOf(o) : rot }); }
     finally { s.objects.splice(i, 0, o); s._grid = null; }
     return r;
   }
-  function move(s, id, x, y) {
-    const r = canMove(s, id, x, y);
+  function move(s, id, x, y, rot) {
+    const r = canMove(s, id, x, y, rot);
     if (!r.ok) return r;
     const o = s.objects.find(q => q.id === id);
+    if (rot !== undefined && ((rot | 0) & 3) !== rotOf(o)) { const nr = (rot | 0) & 3, dm = dimsOf(o.type, nr); o.w = dm.w; o.h = dm.h; if (nr) o.rot = nr; else delete o.rot; }
     for (const g of s.guests) {
       if (g.target === id && (g.state === 'walk' || g.state === 'queue' || g.state === 'using')) { g.state = 'choose'; g.target = null; g.path = []; }
     }
@@ -830,6 +857,21 @@
     o.x = x; o.y = y; s._grid = null;
     emit(s, { type: 'sfx', name: 'build' });
     return { ok: true };
+  }
+
+  // Turn a placed item a quarter turn clockwise where it stands (Dec 7 2026). It turns about its middle; if that does not
+  // fit, the nearest spot (up to 2 tiles away) where the turned item fits. Free, like Move.
+  function rotateObj(s, id, dir) {
+    const o = s.objects.find(q => q.id === id); if (!o) return { ok: false, reason: 'Nothing to turn.' };
+    const nr = (rotOf(o) + (dir === -1 ? 3 : 1)) & 3, dm = dimsOf(o.type, nr);
+    const cx = o.x + o.w / 2, cy = o.y + o.h / 2, bx = Math.round(cx - dm.w / 2), by = Math.round(cy - dm.h / 2);
+    let first = null;
+    for (let r = 0; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const c = canMove(s, id, bx + dx, by + dy, nr); if (c.ok) return move(s, id, bx + dx, by + dy, nr);
+      if (!first) first = c;
+    }
+    return { ok: false, reason: 'No room to turn it here (' + ((first && first.reason) || 'blocked').replace(/\.$/, '').toLowerCase() + '). Move it first.' };
   }
 
   function buyPlot(s) {
@@ -932,7 +974,7 @@
   function staffRoom(s) { return s.objects.find(o => o.type === 'staffroom') || null; }
   const roleName = (type) => STAFF_DEFS[type].name;
   function postAt(s, st) { // where a worker's post is (for "Show me")
-    if (st.type === 'clerk') { const d = s.objects.find(o => o.type === 'desk'); if (d) return { x: d.x + d.w / 2, y: d.y + d.h }; }
+    if (st.type === 'clerk') { const d = s.objects.find(o => o.type === 'desk'); if (d) return frontOf(d); }
     return { x: Math.round(st.x * 10) / 10, y: Math.round(st.y * 10) / 10 };
   }
   // send a worker on a break now (the player can, at a calm moment): the post is empty while he is away
@@ -1829,9 +1871,9 @@
     if (st.type === 'clerk') { // the Desk Clerk takes a desk nobody is behind, walks there, and stands behind it
       let d = s.objects.find(o => o.id === st.desk && o.type === 'desk');
       if (!d) { st.desk = 0; st.state = 'idle'; const free = s.objects.filter(o => o.type === 'desk' && !s.staff.some(q => q !== st && q.type === 'clerk' && q.desk === o.id)); d = free.sort((a, b) => deskLine(s, b.id).length - deskLine(s, a.id).length || a.id - b.id)[0]; if (!d) return; st.desk = d.id; }
-      if (st.state === 'desk') { st.x = d.x + d.w / 2; st.y = d.y + 0.15; return; }
+      if (st.state === 'desk') { const bp = rotOf(d) ? localPt(d, (rotOf(d) & 1 ? d.h : d.w) / 2, 0.15) : null; st.x = bp ? bp.x : d.x + d.w / 2; st.y = bp ? bp.y : d.y + 0.15; return; }
       if (st.state !== 'goto') { const a = accessOf(d); if (startPath(s, st, a.x, a.y)) st.state = 'goto'; else { st.state = 'desk'; return; } }
-      walk(st, dt, speed); if (!st.path.length) { st.state = 'desk'; st.x = d.x + d.w / 2; st.y = d.y + 0.15; }
+      walk(st, dt, speed); if (!st.path.length) { st.state = 'desk'; const bp = rotOf(d) ? localPt(d, (rotOf(d) & 1 ? d.h : d.w) / 2, 0.15) : null; st.x = bp ? bp.x : d.x + d.w / 2; st.y = bp ? bp.y : d.y + 0.15; }
       return;
     }
     if (st.trait === 'charming') for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - st.x) + Math.abs(g.y - st.y) < 3) g.mood = clamp(g.mood + dt * 1.2, 0, 100);
@@ -1848,7 +1890,7 @@
         }
         if (st.type === 'server' && st.order) { // picked it up at the counter: now to the table; or delivered
           const ord = st.order;
-          if (st.leg === 'pickup') { const t = s.objects.find(x => x.id === ord.table); if (t && startPath(s, st, t.x + Math.floor(t.w / 2), t.y + t.h)) { st.leg = 'deliver'; st.state = 'goto'; if (!st.path.length) { st.state = 'work'; st.timer = 0.8; } return; } }
+          if (st.leg === 'pickup') { const t = s.objects.find(x => x.id === ord.table); if (t && (() => { const ta = accessOf(t); return startPath(s, st, ta.x, ta.y); })()) { st.leg = 'deliver'; st.state = 'goto'; if (!st.path.length) { st.state = 'work'; st.timer = 0.8; } return; } }
           else deliverOrder(s, st, ord);
           st.order = null; st.leg = null;
         }
@@ -2318,8 +2360,83 @@
     s.probId = (s.probId || 0) + 1;
     const p = { id: s.probId, kind: k, x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10, t0: Math.round(s.time * 100) / 100, due: Math.round((s.time + D.time) * 100) / 100, worse: false, lane: lane ? lane.id : 0, v, day: s.day };
     probS(s).push(p); s.probT = s.time; s.stats.problems = (s.stats.problems || 0) + 1;
+    if (s.standing && standingFor(s, p)) { handleProblem(s, p.id, standingFor(s, p), 'order'); return p; } // a standing order deals with it: no interruption
     trouble(s, 'problem', D.icon + ' ' + fill(p, D.ask), p.x, p.y, 'problem', { pid: p.id, wait: D.time });
     return p;
+  }
+  // Standing orders (Dec 7 2026, Andy: "only make decisions when they have to happen"): a routine problem is answered the
+  // same way every time, set once ("Always do this" on the card, or Settings). s.standing[kind] = { k: choice, max: $ }.
+  // The order only acts when its choice is possible right now and costs no more than max; otherwise the problem waits for
+  // the player as usual. Saved with the game; absent = no orders (every old save and every golden replay).
+  function setStanding(s, kind, k, max) {
+    if (!PROBLEMS[kind]) return { ok: false, reason: 'Unknown problem.' };
+    if (!k) { if (s.standing) { delete s.standing[kind]; if (!Object.keys(s.standing).length) delete s.standing; } return { ok: true }; }
+    const c = PROBLEMS[kind].choices.find(x => x.k === k); if (!c) return { ok: false, reason: 'Pick one of the choices.' };
+    const m = max === undefined || max === null ? Math.max(c.cost || 0, (k === 'janitor' || k === 'fix') ? 40 : 0) : Math.max(0, Math.round(+max) || 0);
+    s.standing = s.standing || {}; s.standing[kind] = { k, max: m }; return { ok: true };
+  }
+  // ---- Tap to fix (Andy, Dec 7 2026: "click on a game object and fix it without opening a card"). One tap on the thing
+  // itself does the obvious fix; a long-press (right-click) offers the other sensible answers right at the object
+  // (tapOptions). The UI and the scripted player (AutoPlay 'tap') both come through here. Every result says what happened
+  // and what it cost, for the little floating text over the object: { ok, text, cost, x, y }.
+  //   target: { kind: 'problem' | 'obj' | 'staff' | 'guest' | 'litter', id, x, y }   opt: a choice key, or for the desk
+  //   { lane, entry } / 'away'; 'pay' (repair now, $75) or 'send' (send the handyman) for a broken attraction.
+  const TAP_PICK = { lostchild: ['announce', 'search'], manager: ['free', 'refund', 'firm'], dispute: ['comp', 'first'], spill: ['janitor', 'close'], cake: ['rush', 'extend'], suspicious: ['security', 'watch'], stuck: ['fix', 'photo'], vip: ['clear', 'wait'] };
+  const freeHand = (s, type) => dutyStaff(s, type).filter(q => !q.target && !(q.path && q.path.length) && q.state !== 'work').sort((a, b) => b.skill - a.skill || a.id - b.id)[0] || dutyStaff(s, type).sort((a, b) => b.skill - a.skill || a.id - b.id)[0] || null;
+  const needsFix = (o) => !!o && DEFS[o.type].kind !== 'decor' && DEFS[o.type].kind !== 'desk' && (o.closed || o.broken || (DEFS[o.type].kind === 'attraction' && o.cond < 55) || (o.pins || 0) > 0);
+  function tapOptions(s, t) {
+    if (!t) return { def: null, list: [] };
+    if (t.kind === 'problem') { const p = probS(s).find(q => q.id === t.id); if (!p) return { def: null, list: [] };
+      const ch = probChoices(s, p), pick = (TAP_PICK[p.kind] || []).map(k => ch.find(c => c.k === k && c.ok)).find(Boolean) || ch.find(c => c.ok);
+      return { def: pick ? pick.k : null, list: ch.map(c => ({ k: c.k, label: c.label, cost: c.cost, ok: c.ok, why: c.why })), standing: (s.standing || {})[p.kind] || null, kind: p.kind }; }
+    if (t.kind === 'obj') { const o = s.objects.find(q => q.id === t.id); if (!o) return { def: null, list: [] };
+      if (o.type === 'desk') { const e = deskHead(s, false) || deskLine(s, o.id)[0]; if (!e) return { def: null, list: [] }; const inf = deskInfo(s, e);
+        return { def: { lane: inf.suggest || 0, entry: e.id }, list: inf.lanes.slice(0, 3).map((l, i) => ({ k: { lane: l.id, entry: e.id }, label: 'Lane ' + l.n + (i === 0 ? ' ★' : '') + (l.free ? '' : ' (~' + l.wait + ' s)'), ok: true }))
+          .concat([{ k: { lane: 0, entry: e.id }, label: 'No lane', ok: true }, { k: { away: true, entry: e.id }, label: 'Turn away', ok: true }]) }; }
+      const ask = (s.decos || []).find(d => d.ask && !d.ask.done && !d.ask.missed && d.lanes.includes(o.id));
+      if (ask) return { def: 'ask', list: [{ k: 'ask', label: ask.ask.label, cost: ask.ask.cost, ok: s.cash >= ask.ask.cost }] };
+      if (!needsFix(o)) return { def: null, list: [] };
+      if (o.closed) return { def: 'restore', list: [{ k: 'restore', label: 'Restore it', cost: restoreCost(o), ok: s.cash >= restoreCost(o) }] };
+      const h = freeHand(s, 'handyman'), busy = s.staff.some(q => q.type === 'handyman' && q.target === o.id);
+      const list = [{ k: 'pay', label: 'Repair it now', cost: 75, ok: s.cash >= 75 }]; if (h && !busy) list.unshift({ k: 'send', label: 'Send ' + h.name.split(' ')[0] + ' (handyman)', cost: 0, ok: true });
+      return { def: busy && !o.broken ? null : (h && !busy ? 'send' : 'pay'), list }; }
+    if (t.kind === 'staff') { const q = s.staff.find(x => x.id === t.id); if (!q) return { def: null, list: [] };
+      const r = (s.requests || []).find(x => x.staff === q.id);
+      if (r) return { def: 'yes', list: [{ k: 'yes', label: 'Yes to "' + r.text + '"', ok: true }, { k: 'no', label: 'No', ok: true }] };
+      if (!OFFICE[q.type] && !q.off && (q.warned || (q.stress || 0) >= 55)) return { def: 'break', list: [{ k: 'break', label: 'Send on a break', ok: true }, { k: 'home', label: 'Send home early', ok: true }] };
+      return { def: null, list: [] }; }
+    if (t.kind === 'guest') { const g = s.guests.find(x => x.id === t.id); if (!g || g.delay > 0 || g.mood >= 35) return { def: null, list: [] };
+      return { def: 'treat', list: [{ k: 'treat', label: 'A free soda', cost: 3, ok: s.cash >= 3 }] }; }
+    if (t.kind === 'litter') { const j = freeHand(s, 'janitor'); return { def: j ? 'send' : 'pay', list: (j ? [{ k: 'send', label: 'Send ' + j.name.split(' ')[0] + ' (janitor)', cost: 0, ok: true }] : []).concat([{ k: 'pay', label: 'Clean it up', cost: 10, ok: s.cash >= 10 }]) }; }
+    return { def: null, list: [] };
+  }
+  function tap(s, t, opt) {
+    const O = tapOptions(s, t), k = opt === undefined || opt === null ? O.def : opt; if (k === null || k === undefined) return { ok: false, nothing: true, reason: 'Nothing to fix here.' };
+    const cash0 = s.cash, res = (r, text, x, y) => Object.assign({ x, y }, r, r.ok ? { text: text || r.text || 'Done', cost: Math.max(0, Math.round(cash0 - s.cash)) } : {});
+    if (t.kind === 'problem') { const p = probS(s).find(q => q.id === t.id); const r = handleProblem(s, t.id, k, 'player'); return res(r, r.text, p && p.x, p && p.y); }
+    if (t.kind === 'obj') { const o = s.objects.find(q => q.id === t.id); if (!o) return { ok: false, reason: 'It is gone.' }; const fx = o.x + o.w / 2, fy = o.y + o.h / 2;
+      if (o.type === 'desk') { const e = k.entry || (deskHead(s, false) || {}).id; const r = checkIn(s, e, k.away ? { away: true } : { lane: k.lane }); return res(r, k.away ? 'Turned away' : r.ok ? 'Checked in' + (r.lanes && r.lanes[0] ? ': lane ' + laneNo(s, s.objects.find(q => q.id === r.lanes[0])) : '') : '', fx, o.y); }
+      if (k === 'ask') { const d = (s.decos || []).find(x => x.ask && !x.ask.done && x.lanes.includes(o.id)); const r = d ? answerAsk(s, d.id) : { ok: false, reason: 'Nothing to answer.' }; return res(r, d ? 'Done: ' + d.ask.label.toLowerCase() : '', fx, fy); }
+      if (k === 'restore') return res(restore(s, o.id), 'Open again', fx, fy);
+      if (k === 'send') { const h = freeHand(s, 'handyman'); if (!h) return { ok: false, reason: 'No handyman on the floor.' };
+        dropWork(s, h); const a = accessOf(o); h.target = o.id; o.repairing = true; h.state = startPath(s, h, a.x, a.y) ? 'goto' : 'idle'; if (h.state === 'goto' && !h.path.length) { h.state = 'work'; h.timer = workTime(h); }
+        return res({ ok: true }, h.name.split(' ')[0] + ' is on the way', fx, fy); }
+      return res(repairManual(s, o.id), 'Repaired', fx, fy); }
+    if (t.kind === 'staff') { const q = s.staff.find(x => x.id === t.id); if (!q) return { ok: false, reason: 'Not here.' }; const r = (s.requests || []).find(x => x.staff === q.id);
+      if ((k === 'yes' || k === 'no') && r) return res(answerRequest(s, r.id, k === 'yes'), k === 'yes' ? 'Said yes' : 'Said no', q.x, q.y);
+      return res(k === 'home' ? sendHome(s, q.id) : sendBreak(s, q.id), k === 'home' ? q.name.split(' ')[0] + ' went home early' : q.name.split(' ')[0] + ' is on a break', q.x, q.y); }
+    if (t.kind === 'guest') { const g = s.guests.find(x => x.id === t.id); if (!g) return { ok: false, reason: 'They left.' }; if (s.cash < 3) return { ok: false, reason: 'Need $3.' };
+      s.cash -= 3; s.stats.dayProfit -= 3; g.mood = clamp(g.mood + 20, 0, 100); think(g, 'Free soda? Thanks!', 3); return res({ ok: true }, 'Free soda', g.x, g.y); }
+    if (t.kind === 'litter') { const x = t.x, y = t.y;
+      if (k === 'send') { const j = freeHand(s, 'janitor'); if (!j) return { ok: false, reason: 'No janitor on the floor.' }; dropWork(s, j); j.state = startPath(s, j, clamp(Math.round(x), 0, W - 1), clamp(Math.round(y), 0, H - 1)) ? 'goto' : 'idle'; return res({ ok: true }, j.name.split(' ')[0] + ' is on the way', x, y); }
+      if (s.cash < 10) return { ok: false, reason: 'Need $10.' };
+      s.cash -= 10; s.stats.dayProfit -= 10; s.litter = s.litter.filter(l => !(Math.abs(l.x - x) < 1.6 && Math.abs(l.y - y) < 1.6)); return res({ ok: true }, 'Cleaned up', x, y); }
+    return { ok: false, reason: 'Nothing to fix here.' };
+  }
+  function standingFor(s, p) {
+    const o = s.standing && s.standing[p.kind]; if (!o) return null;
+    const c = probChoices(s, p).find(x => x.k === o.k); if (!c || !c.ok || c.cost > (o.max || 0)) return null;
+    return o.k;
   }
   // the choices as the player sees them now (some depend on who is on the floor)
   function probChoices(s, p) {
@@ -2347,7 +2464,7 @@
     const p = P[i], ch = probChoices(s, p).find(c => c.k === k); if (!ch) return { ok: false, reason: 'Pick one of the choices.' };
     if (!ch.ok && by !== 'staff') return { ok: false, reason: ch.why };
     P.splice(i, 1); by = by || 'player';
-    const v = p.v, me = by === 'player', bonus = me && !p.worse, x = p.x, y = p.y, lane = s.objects.find(o => o.id === p.lane);
+    const v = p.v, me = by === 'player' || by === 'order', bonus = me && !p.worse, x = p.x, y = p.y, lane = s.objects.find(o => o.id === p.lane);
     if (ch.cost) pay(s, ch.cost, x, y);
     let say = '';
     switch (p.kind + ':' + k) {
@@ -2372,7 +2489,7 @@
     }
     s.stats.probDone = (s.stats.probDone || 0) + 1; if (!me) s.stats.probStaff = (s.stats.probStaff || 0) + 1;
     emit(s, { type: 'problem-done', id: p.id, kind: p.kind, by, text: say });
-    emit(s, { type: 'toast', text: (me ? '' : 'Staff dealt with it: ') + say + (bonus && ['announce', 'search', 'free', 'comp', 'rush', 'clear'].includes(k) ? ' (a good review)' : '') });
+    emit(s, { type: 'toast', order: by === 'order', text: (by === 'order' ? 'Standing order: ' : me ? '' : 'Staff dealt with it: ') + say + (bonus && ['announce', 'search', 'free', 'comp', 'rush', 'clear'].includes(k) ? ' (a good review)' : '') });
     return { ok: true, text: say };
   }
   function theftBy(s, v, lane) { steal(s, 'balls', lane); if (v.marge && s.marge) { s.marge.stolen = (s.marge.stolen || 0) + 1; margeGrow(s); } }
@@ -2403,6 +2520,7 @@
       && mhash(s, 7001 + Math.floor(s.time)) < PROB.rate * (0.4 + (s.buzz === undefined ? 50 : s.buzz) / 100) * (1 + gn / 30)) spawnProblem(s); // the roll does not draw from the game's own dice (the rest of the game plays as before until a problem turns up)
     for (const p of P.slice()) {
       const D = PROBLEMS[p.kind], f = (s.time - p.t0) / Math.max(1, p.due - p.t0);
+      if (s.standing && standingFor(s, p)) { handleProblem(s, p.id, standingFor(s, p), 'order'); continue; } // set after it turned up, or the till can pay now
       if (f >= 0.5 && !p.worse) { p.worse = true; trouble(s, 'worse', D.icon + ' ' + fill(p, D.worse), p.x, p.y, 'problem', { pid: p.id }); }
       if (f >= PROB.autoAt && !p.tried) {
         const st = s.staff.filter(q => q.type === D.post && !q.off && (q.skill || 1) >= PROB.autoSkill).sort((a, b) => b.skill - a.skill)[0];
@@ -3610,13 +3728,14 @@
     for (const k of ['balls', 'shoes']) if (!s.inv[k] || typeof s.inv[k] !== 'object') s.inv[k] = base.inv[k];
     if (s.heat.length !== W * H) s.heat = base.heat;
     s.plot = clamp(Math.floor(s.plot), 0, PLOTS.length - 1); s.rating = clamp(s.rating, 0, 100); s.stars = clamp(Math.floor(s.stars), 0, MAX_STARS);
-    s.objects = s.objects.filter(o => o && DEFS[o.type] && Number.isInteger(o.x) && Number.isInteger(o.y) && o.x >= 0 && o.y >= 0 && o.x + DEFS[o.type].w <= W && o.y + DEFS[o.type].h <= H);
+    for (const o of s.objects) if (o && typeof o === 'object') { const r = (o.rot | 0) & 3; if (r) o.rot = r; else delete o.rot; } // old saves have no rot: they load facing down
+    s.objects = s.objects.filter(o => o && DEFS[o.type] && Number.isInteger(o.x) && Number.isInteger(o.y) && o.x >= 0 && o.y >= 0 && o.x + dimsOf(o.type, rotOf(o)).w <= W && o.y + dimsOf(o.type, rotOf(o)).h <= H);
     s.staff = s.staff.filter(q => q && STAFF_DEFS[q.type]);
     s.guests = s.guests.filter(g => g && typeof g === 'object');
     let maxId = 0; for (const e of s.objects.concat(s.staff, s.guests)) maxId = Math.max(maxId, num(e.id, 0));
     s.nextId = Math.max(num(s.nextId, 1), maxId + 1);
     for (const o of s.objects) {
-      const d = DEFS[o.type]; o.w = d.w; o.h = d.h; o.cond = clamp(num(o.cond, 100), 0, 100); o.price = clamp(num(o.price, d.price), 0, 40);
+      const d = DEFS[o.type], dm = dimsOf(o.type, rotOf(o)); o.w = dm.w; o.h = dm.h; o.cond = clamp(num(o.cond, 100), 0, 100); o.price = clamp(num(o.price, d.price), 0, 40);
       o.users = Array.isArray(o.users) ? o.users : []; o.queue = Array.isArray(o.queue) ? o.queue : []; o.broken = !!o.broken; o.uses = num(o.uses, 0); o.earned = num(o.earned, 0);
     }
     const oIds = new Set(s.objects.map(o => o.id)), cIds = new Set(((s.contracts && s.contracts.booked) || []).map(c => c.id));
@@ -3661,7 +3780,7 @@
   const api = {
     hooks: HOOKS, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,
-    newGame, step, canPlace, canMove, move, place, sell, buyPlot, setPrice, repairManual, hire, fire,
+    newGame, step, canPlace, canMove, move, place, sell, rotate: rotateObj, rotOf, dimsOf, localPt, localCell, facingOf, frontOf, buyPlot, setPrice, repairManual, hire, fire,
     goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
     // Dec 7 2026: parties, front desk, decline and chaos, event decorations, rotating goals
     PARTY_MIX, PARTY_SPAWN_SCALE, PACE, partyGap, deskClose, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
@@ -3671,7 +3790,7 @@
     FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
     SHIFTS, STAFF_LIFE, OFFICE, rotaMask, onRota, onShiftNow, dutyStaff, setShift, setDaysOff, sendBreak, sendHome, sendHomeHint, closePost, staffHoles, staffStatus, staffShown, payToday, stepStaffLife, staffNight, posts, dowOf, staffRoom,
     CAL, dayBits, worksOn, setCell, copyRota, swapRota, cover, calHoles, fillHoles, planWeek, hasScheduler, makeRequest, answerRequest, requestHoles, callInOptions, callIn, calMorning, calNight, syncShift, halvesOf, doublesOf, sickOn,
-    PROB, PROBLEMS, PROB_IDS, spawnProblem, probChoices, handleProblem, ignoreProblem, stepProblems, probCap,
+    PROB, PROBLEMS, PROB_IDS, spawnProblem, probChoices, handleProblem, ignoreProblem, stepProblems, probCap, setStanding, standingFor, tap, tapOptions, needsFix,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

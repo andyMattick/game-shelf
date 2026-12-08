@@ -45,6 +45,67 @@ Andy's brother's favourite ball thief, made real. All numbers are FLAGs at the t
 | **Her crew** | Accomplices: 1 at the food truck, 3 at the shop (Dwayne the nephew in a hoodie, Bev the "cousin" in a tracksuit, Gordo the brother-in-law with a fanny pack...). Each visits every 2 to 4 days, steals a ball for her ("Marge's nephew Dwayne grabbed a 12-pounder!") and stands at her stand. | Security and Cameras catch them: banned 3 days, and her next stage moves a ball further off. Caught twice, a helper quits and she has to hire someone new (2 days). The panel lists each helper with their catch count. |
 | **Pro Shop** (new, 1 star, $1,100) | Bowlers stop on the way out and buy a ball, shoes, gloves or a bag. It needs stock (Data > Balls, $8 an item, up to 40) and a Desk Clerk or a Server on staff. Marge robs its shelves too. | Stocked, staffed and priced at or under the usual $15, it wins back up to 70% of Marge's customers (her bite shrinks to match); dear or empty, little or none. |
 
+## 1c. Calm pass (Dec 7) (BUILT)
+
+Andy: "pinwheel is a lot of fun, but it is also A LOT! it feels like you can never take a breath and that EVERY piece of
+info needs to be read." Then: "let's go with NO pop-ups, but keep the flashing alerts and the coach's cards. also, focus
+on the ability to click on a game object and fix it without opening a card." And: "let's move the log book to the end of
+day report WITH suggestions on how to fix problems that weren't fixed."
+
+**Calm play is the default** (new and old saves alike; it is a device setting). Settings > **Show me everything** brings
+back every toast, card, banner and number exactly as before.
+
+**Audit: everything shown during a normal day, and where it went.** DECIDE = needs the player now; GLANCE = useful at a
+look; LOG = history nobody needs live. (Phone portrait, phone landscape and desktop show the same items; phones put the
+build list and the goals/inspector in drawers.)
+
+| Item | Tag | Calm play now |
+|---|---|---|
+| Waiting guest problems (lost child, manager, dispute, spill, cake, suspicious guest, stuck kid / jammed dispenser, VIP): toast + "Handle it" card | DECIDE | The marker on the floor flashes; **one tap on it** does the sensible fix; long-press (right-click) offers the other answers and "Always do this" right at the spot. No card, no toast. |
+| Front Desk check-in card | DECIDE | Hidden. The desk flashes 🛎; **tap the desk** to check the next party in on Coach's lane; long-press for another lane, no lane, or turn away. |
+| Event requests (order the cake, oil the lanes...) | DECIDE | The lane flashes 🎂; tap the lane to do it. |
+| Broken, worn or closed attractions; missing pins | DECIDE | Flashing 🔧 / 🚧 badge (and a dashed red outline when broken); **tap it**: sends a free handyman, or repairs for $75, or restores. Long-press picks. ⏳ while the handyman is on his way. |
+| Staff requests (day off, swap, double) | DECIDE | The worker flashes 📅; tap them to say yes; long-press for no. Logged. |
+| Stressed worker who may quit | DECIDE | The worker flashes 😵; tap to send them on a break (long-press: send home). |
+| Upset guest | GLANCE | A small flashing 😠 over their head; tap for a free soda ($3). |
+| Litter, spills | GLANCE | On the floor as before; tap litter to send the janitor (or a $10 clean-up). |
+| Sick calls, holes in the rota, hire suggestions | DECIDE | Coach Spare's card (kept exactly as it was) and the closing-time report. |
+| Coach Spare advice card, "on fire" chip, tutorial card | GLANCE | **Kept as they are** (the coach's cards). Their "Do it" for the desk or a problem does the tap fix. The tutorial's check-in step says "tap the desk". |
+| Top bar: cash, day + time bar, rating | GLANCE | Kept: the slim strip. |
+| Top bar: guests, buzz, value, stars | GLANCE | Behind ⋯ (tap it to show every number). |
+| Mood | GLANCE | One face in the strip (😄 🙂 😐 😟). |
+| "Things to fix" | GLANCE | A flashing ⚠ N in the strip; tap it to pan to the most urgent one. |
+| Hint bar under the top bar | GLANCE | Hidden (Coach Spare's card says the same thing). |
+| PA ticker at the bottom | LOG | Hidden. |
+| Toasts: check-ins, staff news, reviews, buzz, decorations, achievements, rival and coupon alerts, contract and sponsor news | LOG | No toast; written to the day's log. |
+| Trouble moments: theft, Marge, her crew | LOG (funny) | The little scene on the floor plus a speech bubble at the spot ("Marge is at it again!"); logged. |
+| Trouble moments: breakdowns, spills, food fights, vandals | LOG | The scene on the floor (no toast); logged. |
+| Walkouts, quits, holes, sick calls, closures | LOG | Logged; listed in "Didn't get fixed today" with a fix. |
+| Star earned, tournament champion, contract graded or failed, sponsor fine print / voided / ended | LOG | Confetti and a sound; logged (no card). |
+| Mid-map story beats | LOG | Logged (the map's opening lines still play first). |
+| Floating "+$8" over every play | GLANCE | Only amounts of $20 and up. Tap results float as a small label: "Bea is on the way", "Repaired · $75". |
+| Lane scoreboard card over the floor | GLANCE | Hidden; the scoreboard is in the Selected panel. |
+| Goals panel: "Waiting for you", "Trouble today" | DECIDE / LOG | Removed (the floor flashes; the report keeps the log). Star goals, scenario goals and the goal of the day stay. |
+| End-of-day report | LOG | **Closing time**, between days (not during play): money made, rating change, **"Didn't get fixed today"** (worst first, top 3, "Show all"), each with a plain suggestion that names the fix and, where it is quick, a one-tap button (hire for that shift, set the standing order, restore, give the raise, fill the calendar holes); then the day's log by Guest problems / Thefts / Marge / Staff news / Events, and the books. |
+| Scenario won or failed, bankrupt, Beat the Owner, menus | DECIDE | Unchanged (the end of a map, or opened by the player). |
+
+**Standing orders.** Set once: long-press "Always do this" at the problem, the report's one-tap fix, or Settings (Ask me
+/ a choice / "up to $X"). A problem with an order is handled the moment it starts and never flashes; if the order cannot
+act (no guard on the floor, over its $ limit) the problem waits and flashes as usual. Saved with the game. The scripted
+player sets none: it answers every problem itself the moment it can, and with orders for lost children and spills it won
+fewer campaign runs (39-46 of 54 against 50), so they are left to the player.
+
+**Tap to fix is one rule** (`Sim.tap`, `Sim.tapOptions` in sim.js): the game and the scripted player (`AutoPlay` action
+`{ t: 'tap' }`) both go through it, so what a tap can do is what the bots test.
+
+**Turning furniture (Job 2).** Everything you build turns in quarter turns: R, right-click while placing, or the ⟳ button
+on the placement bar; a placed item turns where it stands with ⟳ Turn in the Selected panel, R, or long-press > Turn.
+The footprint swaps, and the side guests and staff use turns with it (`o.rot`, `Sim.accessOf`). Saves keep it; old saves
+face down. Repair moved from R to F (old key settings are moved over).
+
+**Floor covered by interface** (HTML panels, cards, chips and toasts over the play area while the mid-size test alley
+plays a normal day; `tests/calm-measure.js`): see README "Calm play".
+
 ## 2. More storeys (fix 7; plan only)
 
 Andy: "When do we get a second floor we can build on? Third floor... a bowling empire, harder to control without paying

@@ -670,3 +670,49 @@ walk-away owner, saves. `tests/sim.test.js`'s tournament test now starts its tou
 cards over the floor (browser). Screenshots: `NODE_PATH=$(npm root -g) node tests/shots-calendar.js` writes
 `tests/shots/pw-calendar`, `pw-request`, `pw-sick`, `pw-problem-lost-child`, `pw-problem-manager`, `pw-problems-list`
 (desktop and phone) and fails on a calendar or choice button under 44 px. Golden replays re-exported (`unity/golden`).
+
+## Dec 7, 2026: calm play, tap to fix, closing time, and turning furniture
+
+Andy: "pinwheel is a lot of fun, but it is also A LOT! ... How can we hide some of the data so we can just enjoy what's
+going on and only making decisions when they have to happen. Also, can we rotate the furniture?" Then: "NO pop-ups, but
+keep the flashing alerts and the coach's cards ... click on a game object and fix it without opening a card", and "move
+the log book to the end of day report WITH suggestions on how to fix problems that weren't fixed". The full audit
+(every item tagged DECIDE / GLANCE / LOG and where it went) is in docs/GAMEPLAY-PLAN.md, "Calm pass (Dec 7)".
+
+- **Calm play is the default.** Nothing pops up while you play: no toasts, no check-in card, no problem cards, no
+  result cards, no hint bar or ticker. Settings > **Show me everything** brings all of it back.
+- **Flashing alerts are how the game asks.** Whatever a tap would fix flashes on the floor (a broken or worn machine
+  🔧, a closed one 🚧, the desk with a line 🛎, a lane with an event request 🎂, a worker with a
+  request 📅 or about to quit 😵, an upset guest 😠, and the problem markers), and a flashing
+  **⚠ N** in the top strip pans to the most urgent one.
+- **Tap to fix.** One tap on the thing does the obvious fix with a small floating note ("Bea is on the way",
+  "Repaired · $75", "Checked in: lane 2"). Long-press (right-click on a desktop) shows the other answers as a short stack
+  of buttons right there, plus "Always do this" for guest problems, plus Turn and Move. `Sim.tap` / `Sim.tapOptions`
+  hold the rules; the scripted player uses the same action (`{ t: 'tap' }`), and its results are unchanged (identical
+  runs).
+- **Standing orders** (Settings, the long-press, or the report): a routine problem is answered the moment it starts and
+  never flashes.
+- **Closing time** (the end-of-day report, between days): money made, rating change, **Didn't get fixed today** (worst
+  first, top 3 with Show all; each with a plain suggestion and, where quick, a one-tap fix: hire for that shift, set the
+  standing order, restore, a raise, fill the calendar holes), then the day's log (guest problems and how each was
+  handled, thefts, Marge, staff news, events) and the books.
+- **The slim top strip:** cash, day and time, rating, one mood face, the ⚠ count; ⋯ shows guests, buzz, value
+  and stars. The Coach Spare cards and the tutorial are unchanged.
+- **Turning furniture:** R, right-click while placing, or ⟳ on the placement bar; for a placed item ⟳ Turn in
+  the Selected panel, R, or long-press > Turn. Footprints swap, the side guests and staff use turns with it, the 3D view
+  follows, saves keep it and old saves face down. Repair moved from R to F.
+
+**Floor covered by interface** (HTML over the play area while the test alley plays a normal day, sampled every second;
+`NODE_PATH=$(npm root -g) node tests/calm-measure.js before|after [gameDir]`):
+
+| Screen | Before | After (calm) |
+|---|---|---|
+| Phone portrait 390x844 | 29.9% (23.2% when nothing waits) | 8.9% |
+| Phone landscape 844x390 | 34.0% (22.1%) | 9.1% |
+| Desktop 1440x900 | 23.5% (11.4%) | 5.4% |
+
+Tests: `tests/calm.test.js` (in `npm test`): every guest problem fixed by one tap, broken things / desk / staff /
+guests / litter / event requests, standing orders, the report's suggestions and one-tap fixes, turning (footprint,
+service point, saves, old saves, a guest using a turned machine), and the real game scripts playing a whole day in calm
+play with no toast, card or modal except closing time. Browser: `tests/calm-measure.js` (calm-*.jpg) and
+`tests/rotate-shots.js` (rotate-*.jpg, 2D and 3D, phone and desktop).

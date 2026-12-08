@@ -97,24 +97,6 @@
     "t": {
      "type": "string",
      "enum": [
-      "break"
-     ]
-    },
-    "id": {
-     "type": "integer"
-    }
-   },
-   "required": [
-    "t",
-    "id"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
       "callin"
      ]
     },
@@ -151,28 +133,6 @@
     "t",
     "max",
     "doubles"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
-      "handle"
-     ]
-    },
-    "id": {
-     "type": "integer"
-    },
-    "k": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "t",
-    "id",
-    "k"
    ]
   },
   {
@@ -364,24 +324,6 @@
     "t": {
      "type": "string",
      "enum": [
-      "repair"
-     ]
-    },
-    "id": {
-     "type": "integer"
-    }
-   },
-   "required": [
-    "t",
-    "id"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
       "run"
      ]
     },
@@ -482,6 +424,37 @@
    "required": [
     "t",
     "offer"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "tap"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "problem",
+      "obj",
+      "staff"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "opt": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "kind",
+    "id",
+    "opt"
    ]
   },
   {
