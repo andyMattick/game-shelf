@@ -51,7 +51,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 button.sq { padding: .4rem; min-width: 2.4rem; min-height: 2.4rem; }
 
 /* ------------------------------------------------------------ app shell */
-#app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; width: 100%; min-width: 0; min-height: 0; background: var(--bg); overflow: hidden; }
+#app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; width: 100%; min-width: 0; min-height: 0; background: var(--bg); overflow: hidden; }
 #topbar { grid-row: 1; display: flex; align-items: center; gap: .55rem; padding: .45rem .8rem .55rem; min-height: 3.5rem; flex-wrap: nowrap; overflow: hidden;
   background: linear-gradient(#5a3f63, #432e4b); background-image: var(--grain), linear-gradient(#5a3f63, #432e4b); background-blend-mode: soft-light, normal;
   border-bottom: 0; box-shadow: 0 .25rem 0 var(--edge), 0 .6rem 1rem var(--shadow); position: relative; z-index: 6; }
@@ -418,3 +418,9 @@ body.hud-more #btn-more { --c: var(--accent); --e: #8f5a00; color: #2b1b00; }
   #calmstrip button { min-width: 2.6rem; padding: .2rem .4rem; font-size: .85rem; }
   body.quiet-ui #btn-contracts { display: none; }
 }
+
+/* Dec 8 2026: tap Coach's tutorial card to fold it to its title line, so it stops covering the floor */
+#tutorial { cursor: pointer; }
+#tutorial.tut-min .tut-x, #tutorial.tut-min .tut-dots { display: none !important; }
+#tutorial.tut-min .tut-t::after { content: ' (tap to open)'; font-weight: 400; opacity: .7; font-size: .85em; }
+#tutorial:not(.tut-min) .tut-dots::after { content: 'Tap to fold'; float: right; font-size: .7rem; opacity: .6; }

@@ -15,8 +15,11 @@
   function clampCam() {
     cam.z = Math.max(VS, Math.min(ZMAX, cam.z));
     const vw = canvas.width / cam.z, vh = canvas.height / cam.z;
-    cam.x = vw >= W * T ? (W * T - vw) / 2 : Math.max(0, Math.min(W * T - vw, cam.x));
-    cam.y = vh >= H * T ? (H * T - vh) / 2 : Math.max(0, Math.min(H * T - vh, cam.y));
+    // room to pan past the edges, so nothing on the floor can stay stuck under the buttons and Coach's card
+    // (Andy, Dec 8 2026: "I can't see the bottom 20 percent of the screen on phone")
+    const px = vw * 0.12, pt = vh * 0.12, pb = vh * 0.35;
+    cam.x = vw >= W * T + 2 * px ? (W * T - vw) / 2 : Math.max(-px, Math.min(W * T - vw + px, cam.x));
+    cam.y = vh >= H * T + pt + pb ? (H * T - vh) / 2 + (pb - pt) / 2 : Math.max(-pt, Math.min(H * T - vh + pb, cam.y));
   }
   function zoomAt(factor, cx, cy) { // cx, cy: canvas px (default centre)
     cx = cx === undefined ? canvas.width / 2 : cx; cy = cy === undefined ? canvas.height / 2 : cy;
@@ -26,8 +29,11 @@
   }
   function homeCam() { // start zoomed in on the first plot
     const p = Sim.PLOTS[sim ? sim.plot : 0]; cam.z = Math.max(1.1, VS * 1.7);
-    cam.x = (p.x0 + p.x1) / 2 * T - canvas.width / cam.z / 2; cam.y = (p.y0 + p.y1) / 2 * T - canvas.height / cam.z / 2 + 3 * T; clampCam();
-    if (sim) { const R = lbRect(sim); if (R.big) { cam.y = R.y - 10; clampCam(); } } // keep the weekly leaderboard in view
+    { const fitW = canvas.width / ((p.x1 - p.x0 + 1.5) * T); if (fitW < cam.z) cam.z = Math.max(VS, fitW); } // narrow phone: the whole plot fits across (Andy's phone, Dec 8 2026: the left side was cut off)
+    cam.x = (p.x0 + p.x1) / 2 * T - canvas.width / cam.z / 2; cam.y = (p.y0 + p.y1) / 2 * T - canvas.height / cam.z / 2 + 3 * T;
+    if (canvas.height > canvas.width) cam.y += canvas.height / cam.z * 0.12; // phone upright: lift the plot clear of the buttons at the bottom
+    clampCam();
+    if (sim && !(canvas.height > canvas.width)) { const R = lbRect(sim); if (R.big) { cam.y = R.y - 10; clampCam(); } } // keep the weekly leaderboard in view (not on an upright phone: the floor comes first)
   }
   function fitView() { cam.z = VS; cam.x = 0; cam.y = 0; clampCam(); }
   // UI lane: ui.js sizes the canvas to its container; this keeps zoom limits and the title-screen camera in step.
@@ -1066,7 +1072,7 @@
 
   // ------------------------------------------------------------------ tutorial: Coach Spare
   const TUT = [
-    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
+    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', xp: 'Tap the glowing Build button, pick "Bowling Lane", drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
     { t: 'Check in your first party', xc: 'Guests come in parties and stop at the Front Desk first. When the desk flashes \u{1F6CE}, tap it: Coach picks the best lane and they get shoes, a lane and pay in one go. (Hold the desk, or right-click it, to pick another lane.)', x: 'Guests come in parties and stop at the Front Desk first. When the check-in card pops up, pick a lane (the ★ one is best), then press Check in: shoes, lane and payment in one go. Do not keep them waiting.', done: S => (S.stats.checkins || 0) >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : calm() ? null : '#deskcard:not(.hidden) .go' },
     { t: 'Watch the first game', x: 'Watch the party walk to its lane and bowl together, turn by turn. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
     { t: 'Feed the people', x: 'Guests get hungry. Build a Snack Bar from the Amenities tab. Pretzels: the great equalizer.', done: S => Sim.count(S, 'snack') > 0, el: () => tool === 'snack' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="snack"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
@@ -1088,8 +1094,14 @@
     if (tutEl && tutEl.classList) tutEl.classList.remove('tut-target');
     tutEl = el; if (el && el.classList) el.classList.add('tut-target');
   }
+  function tutText(st) { // phones have a Build button and drawers, not tabs on the left
+    const small = !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
+    let t = calm() && st.xc ? st.xc : st.x;
+    if (small) t = st.xp || t.replace(/ on the left/g, ' in the Build drawer (tap Build)');
+    return t;
+  }
   function startTutorial() { if (!sim) return; tutActive = true; tutSig = ''; tutDone = {}; refreshTutorial(); }
-  let tutDone = {};
+  let tutDone = {}, tutMin = !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px)').matches); // tap Coach's tutorial card to fold it to one line
   function refreshTutorial() {
     const el = $('tutorial'); if (!el) return;
     if (!tutActive || !sim) { el.classList.add('hidden'); tutPoint(null); return; }
@@ -1101,7 +1113,9 @@
     if (sig === tutSig) return; tutSig = sig;
     const st = TUT[first];
     el.classList.remove('hidden');
-    el.innerHTML = `<div class="tut-h"><b>Coach Spare</b> <span class="muted">step ${first + 1} of ${TUT.length}</span><button id="tut-skip" title="Skip the tutorial">Skip</button></div><div class="tut-t">${st.t}</div><div class="tut-x">${calm() && st.xc ? st.xc : st.x}</div><div class="tut-dots">${TUT.map((_, i) => `<i class="${tutDone[i] ? 'ok' : i === first ? 'now' : ''}"></i>`).join('')}</div>`;
+    el.innerHTML = `<div class="tut-h"><b>Coach Spare</b> <span class="muted">step ${first + 1} of ${TUT.length}</span><button id="tut-skip" title="Skip the tutorial">Skip</button></div><div class="tut-t">${st.t}</div><div class="tut-x">${tutText(st)}</div><div class="tut-dots">${TUT.map((_, i) => `<i class="${tutDone[i] ? 'ok' : i === first ? 'now' : ''}"></i>`).join('')}</div>`;
+    el.classList.toggle('tut-min', tutMin);
+    el.onclick = (ev) => { if (ev.target && ev.target.id === 'tut-skip') return; tutMin = !tutMin; el.classList.toggle('tut-min', tutMin); };
     const sk = $('tut-skip'); if (sk) sk.onclick = () => { tutPoint(null); tutActive = false; settings.tutorialDone = true; Platform.saveSettings(settings); el.classList.add('hidden'); sfx('ui'); toast('Skipped. You can replay the tutorial in Settings.'); };
   }
 
