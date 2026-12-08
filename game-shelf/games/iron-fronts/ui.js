@@ -25,7 +25,9 @@
   const myName = () => (prof.name || 'Commander').slice(0, 14);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
   const TH = () => E.TH.byId[S.th];
-  const icons = {}; const icon = (k, pw, size, th) => { const P = E.TH.byId[th || (S.game ? S.game.th : S.th)].powers[pw]; const key = k + (P ? P.hex : pw) + (size || 60); return icons[key] || (icons[key] = RND.icon(k, P ? P.hex : '#888888', size || 60)); };
+  // the intercept station's picture: a mast with radio rings
+  const stnIcon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="6" y="31" width="28" height="4" rx="1" fill="#4a3d2a"/><path d="M20 8 L14 31 M20 8 L26 31 M16 24 L24 24 M17 18 L23 18" stroke="#c9d2da" stroke-width="2" fill="none"/><circle cx="20" cy="8" r="2.5" fill="#ffd36b"/><path d="M13 5 Q9 9 13 13 M27 5 Q31 9 27 13 M10 2 Q4 9 10 16 M30 2 Q36 9 30 16" stroke="#7fd0f0" stroke-width="1.6" fill="none"/></svg>');
+  const icons = {}; const icon = (k, pw, size, th) => { if (k === 'stn') return stnIcon; const P = E.TH.byId[th || (S.game ? S.game.th : S.th)].powers[pw]; const key = k + (P ? P.hex : pw) + (size || 60); return icons[key] || (icons[key] = RND.icon(k, P ? P.hex : '#888888', size || 60)); };
 
   // ================= TITLE =================
   S.th = store.get('if:th', 'eastern'); if (!E.TH.byId[S.th]) S.th = 'eastern';
@@ -317,7 +319,7 @@
       Rth = th;
       R = RND.Renderer($('#cv'), th, {
         onTap, hover: onHover, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), fastBots: () => S.fastBots,
-        fx: onFx
+        fx: f => { try { onFx(f); } catch (e) { console.warn("fx", f.kind, e); } }   // one bad note never stops the map
       });
     } else R.resize();
     $('#camBar').classList.toggle('flat', R.mode !== '3d');
@@ -505,7 +507,7 @@
     }
     // battles won and the next free troops, for each side
     { const w = st.wins || { axis: 0, allies: 0 }, nx = tm => E.nextWins(st, tm), vt = S.viewer != null && st.players[S.viewer] ? st.players[S.viewer].team : 'axis';
-      const ch = el('button', 'chip wins', `<b class="wn">🎖 ${w[vt]}${nx(vt) ? '/' + nx(vt) : ''}</b>`); ch.title = `Battles won: the Axis ${w.axis}${nx('axis') ? ` (free troops at ${nx('axis')})` : ''}, the Allies ${w.allies}${nx('allies') ? ` (free troops at ${nx('allies')})` : ''}. Each goal reached brings ${E.desc(E.WINS.units)} for free at the next buy.`; ch.onclick = () => toast(ch.title); who.appendChild(ch); }
+      const ch = el('button', 'chip wins', `<b class="wn">🎖 ${w[vt]}${nx(vt) ? '/' + nx(vt) : ''}</b>`); ch.title = drawLine(st, 'axis') + ' ' + drawLine(st, 'allies'); ch.onclick = () => drawsSheet(); who.appendChild(ch); }
     // the situation button: the event deck in play and this round's weather
     const sb = $('#sitBtn'); sb.classList.toggle('hidden', !(st.sig || st.ev || st.opts.weather));
     if (st.ev || st.opts.weather) { $('#sitDeck').textContent = st.ev ? ROMAN[st.ev.era] || 'I' : ''; $('#sitWx').textContent = wxGlyph(st); } else { $('#sitDeck').textContent = ''; $('#sitWx').textContent = '📡'; }
@@ -554,7 +556,24 @@
     for (let x = 0; x < E.board(st.th).NL; x++) if (st.own[x] === pw && st.fac[x]) { land += E.placeLimit(st, x); if (E.board(st.th).coastal[x]) sea += E.placeLimit(st, x); }
     return { land, sea };
   }
+  // ---- free units for victories: the next draw of each side, on show to everyone; pick 3 at the buy ----
+  const drawLine = (st, tm) => { const d = st.draw && st.draw[tm], w = (st.wins || {})[tm] || 0, due = (st.winsDue || {})[tm] || 0, nx = E.nextWins(st, tm); return `${tm === 'axis' ? 'Axis' : 'Allies'}: ${w} battle${w === 1 ? '' : 's'} won.${d ? ` ${due ? `${P()[d.pw].name} picks 3 now from` : nx ? `Next at ${nx} wins:` : 'Next:'} ${d.u.map(k => K[k].one).join(', ')}.` : ''}`; };
+  function drawsSheet() {
+    const st = S.game; if (!st) return;
+    const row1 = tm => { const d = st.draw && st.draw[tm]; return `<div class="drw"><p>${esc(drawLine(st, tm))}</p>${d ? `<div class="drwU">${d.u.map(k => `<img alt="${esc(K[k].one)}" title="${esc(K[k].name)}" src="${icon(k, d.pw, 44)}">`).join('')}</div>` : ''}</div>`; };
+    overlay(`<div class="sheet"><h2>🎖 Free units for victories</h2><p>Every battle won counts. At ${E.WINS.at.slice(0, 5).join(', ')}… wins a side picks ${E.WINS.keep} of its next ${E.WINS.draw} units, which everyone can see coming.</p>${row1('axis')}${row1('allies')}<div class="ends"><button class="btn go" data-close>Back to the map</button></div></div>`);
+  }
+  // the pick: 5 toggles, 3 to keep (cur: the indices kept so far; onDone(keep) when the turn's pick button is pressed)
+  function pickRow(st, tm, cur, onChange, onDone) {
+    const d = st.draw[tm], box = el('div', 'pick');
+    box.appendChild(el('div', 'pickH', `🎖 <b>Free units for your victories:</b> pick ${E.WINS.keep} (${cur.length} of ${E.WINS.keep})`));
+    const r = el('div', 'pickU');
+    d.u.forEach((k, i) => { const on = cur.includes(i), b = el('button', 'pk' + (on ? ' on' : ''), `<img alt="" src="${icon(k, d.pw, 44)}"><span>${esc(K[k].short)}</span>`); b.title = K[k].name; b.setAttribute('aria-pressed', on); b.onclick = () => { const c2 = on ? cur.filter(j => j !== i) : cur.length < E.WINS.keep ? cur.concat([i]) : cur; onChange(c2.sort((a, b2) => a - b2)); }; r.appendChild(b); });
+    if (onDone) r.appendChild(btn('✓ Take these', 'go', () => onDone(cur), cur.length !== E.WINS.keep));
+    box.appendChild(r); return box;
+  }
   function buyDock(st, pw, hint, panel) {
+    if (E.pickFor(st, E.team(st, pw)) === pw) { S.pickCur = S.pickCur || []; panel.appendChild(pickRow(st, E.team(st, pw), S.pickCur, c => { S.pickCur = c; renderDock(); }, keep => { S.pickCur = null; commit(pw, { t: 'pick', keep }); })); }
     const Pw = P()[pw], cap = capacity(st, pw), cart = st.cart, n = tot(cart) + tot(st.held[pw]);
     const inc = E.incomeOf(st, pw);
     hint.innerHTML = `${stepTag(st, pw)}<b>${esc(Pw.name)}:</b> $${st.money[pw]} to spend (income ${inc.total} a turn; A attack, D defence, M moves). ${Pw.noFactory ? 'New infantry joins your armies in Chinese land (2 a territory).' : `Your factories can take <b>${cap.land}</b> new units this turn${cap.sea ? ', ships in the sea next to a coastal factory' : ''}.`}${n > cap.land ? ' <b>More than that waits for later turns.</b>' : ''}`;
@@ -653,7 +672,8 @@
     else if (f.kind === 'mine' && (f.lost || f.dmg) && (E.tot(f.lost || {}) || E.tot(f.dmg || {}))) toast(`💥 Mines in ${N[f.at].name}: ${Pw[f.pw].short} loses ${E.desc(f.lost || {})}${E.tot(f.dmg || {}) ? ' (a battleship damaged)' : ''}.`);
     else if (f.kind === 'mine' && f.swept) toast(`🧹 ${Pw[f.pw].short} destroyers sweep a minefield in ${N[f.at].name}.`);
     else if (f.kind === 'ace') toast(`✈ Ace level ${f.lvl}: a ${Pw[f.pw].short} ${K[f.k].one} at ${N[f.at].name}.`);
-    else if (f.kind === 'victories') banner('Free troops earned', `${f.tm === 'axis' ? 'The Axis' : 'The Allies'} have won ${f.n} battles: ${E.desc(E.WINS.units)} at the next buy.`);
+    else if (f.kind === 'victories') { const d = st.draw && st.draw[f.tm]; banner('Free units earned', `${f.tm === 'axis' ? 'The Axis' : 'The Allies'} have won ${f.n} battles: pick 3 of ${d ? d.u.map(k => K[k].one).join(', ') : 'the next 5'} at the next buy.`); }
+    else if (f.kind === 'freepick') toast(`🎖 ${Pw[f.pw].name} takes ${E.desc(f.u || {})} for its victories.`);
     else if (f.kind === 'wire') toast(`${f.clear ? '✂ Wire cleared' : '🚧 Barbed wire'} in ${N[f.at].name}.`);
     else if (f.kind === 'sealed' && S.game.sr && !mineSeat(f.seat)) toast(`${st.players[f.seat].name} is done.`);
     else if (f.kind === 'reseal') toast(`${Pw[f.by].name} played a card: everyone checks their buy and presses Done again.`);
@@ -939,7 +959,8 @@
     buy: ['Buy & place', 'Round {r}: buy and place', 'Everyone at once. Your buys stay secret until all are done.'],
     plan: ['Plan', 'Plan your moves', 'In secret. Your orders go out in code.'],
     revise: ['Codebreakers', 'Codebreakers', 'Some orders were cracked. Change your plan, then Done.'],
-    decide: ['Press on?', 'Press on or pull back?', 'Both sides decide at once.']
+    decide: ['Press on?', 'Press on or pull back?', 'Both sides decide at once.'],
+    clashend: ['Border clash', 'After the clash', 'The winner chooses; the loser falls back.']
   };
   const simMust = st => E.simActors(st).map(pw => st.ctrl[pw]);
   const seatPw = (st, seat) => { const l = st.players[seat].powers, a = l.find(p => E.alive(st, p)); return a != null ? a : l[0]; };
@@ -952,11 +973,12 @@
   function draftFor(st, seat, kind) {
     const k = st.gid + ':' + st.round + ':' + seat; let D = S.drafts[k];
     if (!D) { for (const q of Object.keys(S.drafts)) if (!q.startsWith(st.gid + ':' + st.round + ':') && !q.startsWith('mines:' + st.gid + ':')) delete S.drafts[q]; D = S.drafts[k] = {}; }
-    const key = kind === 'decide' ? decideKey(st) : kind;
+    const ce = st.sr && st.sr.cend, key = kind === 'decide' ? decideKey(st) : kind === 'clashend' ? 'clashend:' + (ce ? ce.at + ':' + ce.to : '') : kind;
     if (!D[key]) {
       if (kind === 'buy') D.buy = { plan: { buy: {}, place: [] }, salt: newSalt() };
       else if (kind === 'plan') D.plan = { plan: { moves: [] }, salt: newSalt() };
       else if (kind === 'revise') D.revise = { plan: { moves: D.plan ? E.simFilterMoves(st, seat, D.plan.plan.moves) : [] }, salt: newSalt() };
+      else if (kind === 'clashend') D[key] = { plan: {}, salt: newSalt() };
       else D[key] = { plan: { go: 'fight' }, salt: newSalt() };
     }
     return D[key];
@@ -984,7 +1006,7 @@
   }
   // everyone is done: open this seat's plan (it happens by itself)
   function simOpen(seat) {
-    const st = S.game, w = st.sr.wait, D = S.drafts[st.gid + ':' + st.round + ':' + seat] || {}, key = w.kind === 'decide' ? decideKey(st) : w.kind, d = D[key];
+    const st = S.game, w = st.sr.wait, D = S.drafts[st.gid + ':' + st.round + ':' + seat] || {}, ce = st.sr.cend, key = w.kind === 'decide' ? decideKey(st) : w.kind === 'clashend' ? 'clashend:' + (ce ? ce.at + ':' + ce.to : '') : w.kind, d = D[key];
     const mineA = d && Object.assign({ t: 'open', plan: d.plan, salt: d.salt }, w.kind === 'revise' && D.plan ? { plan1: D.plan.plan, salt1: D.plan.salt } : {});
     if (!d || E.check(st, seatPw(st, seat), mineA)) {   // sealed by the game's own planner (the autopilot in tests, or a seat a bot played for you): it opens its own
       const pw = seatPw(st, seat), b = Bots.botAction(st, pw); if (b && b.t === 'open' && !E.check(st, pw, b)) return commit(pw, b, true);
@@ -1021,6 +1043,7 @@
     if (S.bv && R && R.busy()) return battlePanel(st, hint, panel);
     if (!w) { hint.innerHTML = `${stepTag2(st, 'x')}<b>The orders are opened.</b> Every move happens at once, then the battles are fought one by one.`; return; }
     const waiting = w.who.filter(s => (w.opening ? w.open[s] == null : w.seal[s] == null));
+    if (w.kind === 'clashend') return clashEndDock(st, hint, panel, waiting);
     if (S.curtain != null) { hint.innerHTML = `${stepTag2(st, w.kind)}Hand the device to <b>${esc(st.players[S.curtain].name)}</b>.`; return; }
     const me = S.viewer, mine = me != null && mineSeat(me) && w.who.includes(me), pw = mine ? (S.simPw != null && st.players[me].powers.includes(S.simPw) ? S.simPw : seatPw(st, me)) : null;
     if (!mine) { hint.innerHTML = `${stepTag2(st, w.kind)}<b>${SIM_PHASE[w.kind][1].replace('{r}', st.round)}</b>: everyone at once. ${waiting.length ? `Still planning: ${names(st, waiting)}.` : 'Opening the plans…'}`; return; }
@@ -1034,19 +1057,30 @@
     if (w.kind === 'buy') return simBuyDock(st, me, hint, panel);
     return simPlanDock(st, me, hint, panel);
   }
+  // ---- the end of a border clash: the winner carries on or stays; the loser picks a third place to fall back to ----
+  function clashEndDock(st, hint, panel, waiting) {
+    const w = st.sr.wait, c = st.sr.cend, N = E.nodes(st), me = S.viewer, mine = me != null && mineSeat(me) && w.who.includes(me) && S.curtain == null && !w.opening && w.seal[me] == null;
+    const winPw = c.win === 'A' ? c.A : c.D, isWinner = mine && st.ctrl[winPw] === me, won = c.won.map(id => st.u.find(u => u.id === id)).filter(Boolean);
+    hint.innerHTML = `${stepTag2(st, 'clashend', winPw)}<b>${esc(P()[winPw].short)}</b> wins the border clash between <b>${esc(N[c.at].name)}</b> and <b>${esc(N[c.to].name)}</b>. ${mine ? (isWinner ? 'Carry on, or stay where you started?' : 'Fall back to which place?') : `Waiting for ${names(st, waiting)}.`}`;
+    if (!mine) return;
+    const choose = plan => { const d = draftFor(st, me, 'clashend'); d.plan = plan; saveDrafts(); commit(seatPw(st, me), { t: 'seal', h: E.simHash(d.plan, d.salt) }); };
+    if (isWinner) { const g = won.length ? (st.sr.go || {})[won[0].id] : null; panel.appendChild(row([btn(`⏸ Stay in ${esc(N[won.length ? won[0].at : c.at].name)}`, 'ghost', () => choose({ go: 'stay' })), el('span', 'grow'), btn(`➜ Carry on${g ? ' to ' + esc(N[g.to].name) : ''}`, 'war', () => choose({ go: 'on' }))])); }
+    else panel.appendChild(row(c.opts.map(x => btn(`↩ ${esc(N[x].name)}`, '', () => choose({ to: x })))));
+  }
   // ---- 1. buy and place ----
   function simBuyDock(st, seat, hint, panel) {
     const d = draftFor(st, seat, 'buy'), v = simView(st);
     simPwPick(st, panel); const pw = S.simPw, Pw = P()[pw], cart = (d.plan.buy[pw] = d.plan.buy[pw] || {}), left = v.money[pw], cap = capacity(st, pw);
-    const set = fn => { const old = JSON.stringify(d.plan); fn(); cleanPlace(st, seat, d.plan); const e = E.simBuyProject(st, seat, d.plan).err; if (e) { d.plan = JSON.parse(old); toast(e); Snd.bad(); } saveDrafts(); refresh(); };
+    const set = fn => { const old = JSON.stringify(d.plan); fn(); cleanPlace(st, seat, d.plan); const rr = E.simBuyProject(st, seat, d.plan), e = rr.pick ? null : rr.err; if (e) { d.plan = JSON.parse(old); toast(e); Snd.bad(); } saveDrafts(); refresh(); };
     const held = Object.assign({}, v.held[pw] || {}); for (const k of Object.keys(held)) if (!(held[k] > 0)) delete held[k];
-    const okK = KINDS.concat(['fac']).filter(k => held[k] > 0 && E.placeSpots(v, pw, k).length);
+    const okK = KINDS.concat(['fac', 'stn']).filter(k => held[k] > 0 && E.placeSpots(v, pw, k).length);
     if (!S.placeK || !okK.includes(S.placeK)) S.placeK = okK[0] || null;
     hint.innerHTML = `${stepTag2(st, 'buy', pw)}<b>${esc(Pw.name)}:</b> $${left} left. Tap <b>+</b> to buy, then a gold place to put it (${Pw.noFactory ? 'Chinese land, 2 a territory' : `room for ${cap.land}`}). <span class="more">New units defend now and move next round; any you don't place go nearest the front.</span>`;
+    for (const tm of ['axis', 'allies']) { const pp = E.pickFor(st, tm); if (pp == null || !st.players[seat].powers.includes(pp)) continue; const cur = (d.plan.pick || {})[tm] || []; panel.appendChild(pickRow(st, tm, cur, c => set(() => { d.plan.pick = Object.assign({}, d.plan.pick, { [tm]: c }); }))); }
     const hand = st.ev ? st.ev.hand.filter(h => !E.check(st, pw, { t: 'play', id: h.id, pw })) : [];
     if (hand.length) { const r = el('div', 'olist'); for (const h of hand) { const c = E.board(st.th).cards[h.id], b = el('span', 'och card', `<b>🃏 ${esc(c.name)}</b><small>${esc(c.text.replace(/^Keep this card\. [^:]*: /, ''))}</small><button class="play">Play</button>`); b.querySelector('b').onclick = () => showEventCard(h.id, 'view'); b.querySelector('.play').onclick = () => commit(pw, { t: 'play', id: h.id, pw }); r.appendChild(b); } panel.appendChild(r); }
-    const XN = { fac: ['Factory', 'build in land held all turn'], hut: ["Codebreakers' hut", '+1 codebreaking point a round'], cipher: ['New cipher', "enemy's level -2"] };
-    const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(st.sig ? ['hut', 'cipher'] : []);
+    const XN = { fac: ['Factory', 'build in land held all turn'], hut: ["Codebreakers' hut", '+1 codebreaking point a round'], cipher: ['New cipher', "enemy's level -2"], stn: ['Intercept station', `+1 enemy order cracked a round (up to ${E.CODEBREAK.stn} a side)`] };
+    const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(st.sig ? ['hut', 'cipher'] : []).concat(Pw.noFactory ? [] : ['stn']);
     const shop = el('div', 'shop');
     for (const k of kinds) {
       const sp = !K[k], c = sp ? E.XCOST[k] : K[k].cost, have = cart[k] || 0;
@@ -1061,16 +1095,16 @@
     panel.appendChild(shop);
     if (Object.keys(held).length) {
       const wv = el('div', 'held'); wv.appendChild(el('span', 'heldL', 'To place:'));
-      for (const k of KINDS.concat(['fac'])) { if (!(held[k] > 0)) continue; const b = el('button', '', `<img alt="" src="${icon(k, pw, 44)}">${held[k]}`); b.title = k === 'fac' ? 'Factory' : K[k].name; b.setAttribute('aria-pressed', k === S.placeK); b.disabled = !okK.includes(k); b.onclick = () => { S.placeK = k; refresh(); }; wv.appendChild(b); }
+      for (const k of KINDS.concat(['fac', 'stn'])) { if (!(held[k] > 0)) continue; const b = el('button', '', `<img alt="" src="${icon(k, pw, 44)}">${held[k]}`); b.title = k === 'fac' ? 'Factory' : k === 'stn' ? 'Intercept station' : K[k].name; b.setAttribute('aria-pressed', k === S.placeK); b.disabled = !okK.includes(k); b.onclick = () => { S.placeK = k; refresh(); }; wv.appendChild(b); }
       panel.appendChild(wv);
     }
     const n = E.tot(cart);
-    panel.appendChild(row([btn('↶ Undo place', 'ghost small', () => set(() => { d.plan.place.pop(); }), !d.plan.place.length), el('span', 'odds', n ? `Buying ${E.desc(cart)}${cart.hut ? ', a hut' : ''}${cart.cipher ? ', a cipher' : ''}: $${E.worthCart(cart)}` : 'Nothing bought yet.'), el('span', 'grow'), btn(n ? '✓ Done' : '✓ Done: buy nothing', 'go', () => simSeal(seat))]));
+    { const ur = row([btn('↶ Undo place', 'ghost small', () => set(() => { d.plan.place.pop(); }), !d.plan.place.length), el('span', 'odds', n ? `Buying ${E.desc(cart)}${cart.hut ? ', a hut' : ''}${cart.cipher ? ', a cipher' : ''}${cart.stn ? ', a station' : ''}: $${E.worthCart(cart)}` : 'Nothing bought yet.'), el('span', 'grow'), btn(n ? '✓ Done' : '✓ Done: buy nothing', 'go', () => simSeal(seat))]); panel.appendChild(ur); }
   }
   // placements that no longer fit (after taking a unit back) drop out
   function cleanPlace(st, seat, plan) {
     const keep = [];
-    for (const p of plan.place || []) { const r = E.simBuyProject(st, seat, Object.assign({}, plan, { place: keep.concat([p]) })); if (!r.err) keep.push(p); }
+    for (const p of plan.place || []) { const r = E.simBuyProject(st, seat, Object.assign({}, plan, { place: keep.concat([p]) })); if (!r.err || r.pick) keep.push(p); }
     plan.place = keep;
   }
   // ---- 2 and 3. plan and revise ----
@@ -1133,7 +1167,7 @@
     const w = myWait(st); if (!w || w.opening || w.seal[S.viewer] != null) return false;
     const seat = S.viewer, v = simView(st), d = draftFor(st, seat, w.kind);
     if (w.kind === 'buy') {
-      const pw = S.simPw; if (S.placeK && E.placeSpots(v, pw, S.placeK).includes(id)) { const last = d.plan.place[d.plan.place.length - 1]; if (last && last[0] === pw && last[1] === S.placeK && last[2] === id) last[3]++; else d.plan.place.push([pw, S.placeK, id, 1]); if (E.simBuyProject(st, seat, d.plan).err) { if (last && last[2] === id && last[1] === S.placeK) last[3]--; else d.plan.place.pop(); toast('That factory is full this round.'); return true; } saveDrafts(); Snd.pick(); refresh(); return true; }
+      const pw = S.simPw; if (S.placeK && E.placeSpots(v, pw, S.placeK).includes(id)) { const last = d.plan.place[d.plan.place.length - 1]; if (last && last[0] === pw && last[1] === S.placeK && last[2] === id) last[3]++; else d.plan.place.push([pw, S.placeK, id, 1]); if ((r0 => r0.err && !r0.pick)(E.simBuyProject(st, seat, d.plan))) { if (last && last[2] === id && last[1] === S.placeK) last[3]--; else d.plan.place.pop(); toast('That factory is full this round.'); return true; } saveDrafts(); Snd.pick(); refresh(); return true; }
       if (S.placeK) { const c = Help.placeChecklist(Object.assign({}, v, { step: 'place', turn: pw }), pw, S.placeK, id); if (!c.ok) toastChk(`Can't place ${S.placeK === 'fac' ? 'a factory' : K[S.placeK].one} in ${E.nodes(st)[id].name}`, c); }
       return false;
     }

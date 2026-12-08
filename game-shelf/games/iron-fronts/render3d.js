@@ -1380,6 +1380,8 @@
         if (c.length > 4) { const col = tm === 'axis' ? '#c9d2da' : '#f0b8a8'; ctx.beginPath(); c.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.strokeStyle = 'rgba(10,10,10,.75)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
           const q = c[Math.floor(c.length * 0.75)]; if (ppu > 14) { ctx.font = `800 11px ${FONT}`; rr(q[0] - 19, q[1] - 8, 38, 16, 8); ctx.fillStyle = 'rgba(16,16,14,.88)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = col; ctx.fillText('WIRE', q[0], q[1] + 0.5); } } }
       if (ui.mines) for (const m of ui.mines) pin(m.at, m.own ? '#6f7f8f' : '#b8432f', '✷', false);
+      // intercept stations (they go with their territory, like factories)
+      if (st.stn) for (let x = 0; x < NL; x++) if (st.stn[x]) pin(x, '#2f7fa8', '📡', ppu < 14);
       // a territory dug in for this turn: a ring of sandbags and +1
       if (st.sig && st.sig.dig != null && N[st.sig.dig]) { const Pp = ptOf(st.sig.dig), u = UK() * 1.3, c = []; for (let k = 0; k <= 28; k++) { const a = k / 28 * TAU, q = project([Pp[0] + Math.cos(a) * u, Math.max(0, hAt(Pp[0] + Math.cos(a) * u, Pp[2] + Math.sin(a) * u)) + 0.02, Pp[2] + Math.sin(a) * u]); if (q) c.push(q); }
         if (c.length > 4) { ctx.beginPath(); c.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.strokeStyle = 'rgba(20,16,8,.7)'; ctx.lineWidth = 7; ctx.stroke(); ctx.setLineDash([6, 3]); ctx.strokeStyle = '#d8b25a'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.setLineDash([]);
@@ -1485,6 +1487,7 @@
         if (st && st.wx) for (const w of st.wx) for (const x of w.nodes) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = w.kind === 'snow' ? 'rgba(240,246,255,.55)' : 'rgba(30,40,55,.45)'; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(w.kind === 'snow' ? '❄' : w.kind === 'storm' ? '⚡' : '☂', sx, sy - 14); }
         for (const o of (ui.orders || []).concat(ui.intents || [])) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y); ctx.strokeStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent || o.cracked || o.seen ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
         if (st.wire) for (let x = 0; x < N.length; x++) if (st.wire[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#e8e2d0'; ctx.fillText('#WIRE', sx, sy + 22); }
+        if (st.stn) for (let x = 0; x < N.length; x++) if (st.stn[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#7fd0f0'; ctx.fillText('📡', sx - 16, sy - 16); }
         for (const m of ui.mines || []) { const [sx, sy] = toS(N[m.at].x, N[m.at].y); ctx.fillStyle = m.own ? '#9fb0c0' : '#e0603a'; ctx.fillText('✷', sx + 16, sy - 16); }
         for (const it of ui.intel || []) { const [sx, sy] = toS(N[it.x].x, N[it.x].y); ctx.fillStyle = it.kind === 'target' ? '#d93a2b' : '#e2702a'; ctx.fillText(it.kind === 'target' ? '⚔' : '◎', sx, sy - 22); }
       }

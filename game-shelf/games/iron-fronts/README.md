@@ -65,15 +65,27 @@ game is still there: switch on **Take turns** on the start screen. Old saves loa
 each round. With Signals on, the side's best codebreaking level sets it: levels 0-1 crack 1, 2-3 crack 2, 4-5 crack 3
 (so the Soviets, who start at level 2, crack 2 German orders; Germany, at 0, cracks 1). Which orders is fixed by a hash
 of the war, the round and the order, never the dice. Huts, captured codebooks and new ciphers change the levels as
-before; the old sealed orders, decoys and reactions belong to Take turns only. *Suggestion only (not built):* a
-purchasable "radio intercept station" (+1 order cracked while it stands) would fit if Andy wants more to buy.
+before; the old sealed orders, decoys and reactions belong to Take turns only.
+
+**📡 Intercept station** (Andy approved, Dec 8, 16:13): a building bought for $16 (`XCOST.stn`, a real choice against
+5 infantry) and placed like a factory, in a territory the power has held since the start of the round. Each one adds
++1 enemy order cracked a round, up to +2 a side (`CODEBREAK.stn`). It follows the game's rule for factories: it stays
+with its territory, so an enemy that takes the territory gets its use. Shown as a 📡 pin on the map (2D and 3D). Only
+in simultaneous rounds (Take turns has no cracked orders). Bots buy one (up to two a side) in the first six rounds when
+they have $34 or more, and place it far from the front.
 
 **Rules I had to decide (Andy can change any of them)**
 - **Border clash** (units passing each other): enemy groups that cross the *same border in opposite directions*
   (Kiev → Smolensk while Smolensk → Kiev, or two fleets swapping sea zones) meet on it and fight each other alone,
-  before any other battle, both rolling their attack numbers. The winner carries on to where it was going; the loser's
-  survivors stay where they started. After each round of dice both may pull back (both stay home). Planes fly over
-  each other; troops aboard ride with their transport; boarding and landing are not crossings.
+  before any other battle, both rolling their attack numbers. After each round of dice either may pull back, which
+  loses the clash. Andy's rule (Dec 8, 16:13: "let winner choose where they want, loser has to go to a adjacent 3rd
+  location if they can"): the **winner chooses** to carry on to its destination or to stay where it started; the
+  **loser falls back to a third place** next to the one it started from: its own (land) or free of enemy warships
+  (sea), and neither of the two clash places. With several, it picks; both choices are made at once, in secret.
+  *My reading of "if they can":* with no such place, the loser stays where it started. If both pull back in the same
+  round, both stay home. Planes fly over each other; troops aboard ride with their transport; boarding and landing
+  are not crossings. Bots carry on unless their destination is too strong (under 40% to win) and fall back to the
+  place with most of their own units.
 - **Meeting in one place:** on land, whoever holds the territory defends (troops that moved in to help defend too);
   at sea the side that was there before the round defends, and if both fleets sailed in, both attack (both decide at
   once, in secret, whether to pull back).
@@ -97,7 +109,8 @@ purchasable "radio intercept station" (+1 order cracked while it stands) would f
 - **Balance** (see Test results): in simultaneous rounds the bots attack into defenders who move at the same time, and
   the Axis took far fewer cities. At the standard targets the Axis won 16% in the Eastern Front and 36% in the
   Pacific over 360 all-bot wars. So each theater has `victory.simul`, a number of victory cities fewer the Axis needs
-  in simultaneous rounds (Eastern −3: 5 of 14 in a short war; Pacific −1: 4 of 12), on top of easier/standard/harder.
+  in simultaneous rounds (Eastern −3: 5 of 14 in a short war, approved by Andy on Dec 8; Pacific 0 since Andy's
+  border-clash rule, which helps Japan: −1 then gave Japan 77%), on top of easier/standard/harder.
   The start screen shows the numbers for the mode chosen. The bots also learned two things for these rounds: count a
   share of the enemy troops next door as defenders (`REINF`), and keep one unit in a victory city, factory or capital
   the enemy could walk into.
@@ -130,9 +143,21 @@ overall and once you get to certain numbers, you get free recruitment of units".
   Aces hit more easily: +1 at levels 2 and 3, +2 at level 4 (`ACE` in `engine.js`). A plane keeps its level wherever it
   flies; stacks don't merge or share levels (as in Legions). Casualties come from lower levels first. The stack badge
   shows its best ace (★3) and the war diary names aces in battle ("Ace level 3").
-- **🎖 Free troops.** Each side counts battles won (border clashes count; bombing raids don't). At 3, 6, 10, 15, 21,
-  28 and 36 wins the side earns 2 infantry and 1 artillery (`WINS`), given to its richest power at its next buy and
-  placed like bought units. The 🎖 chip in the top bar shows your wins and the next goal.
+- **🎖 Free units: pick 3 of 5** (Andy, Dec 8, 16:12: "randomly pick 5 troops each time and they can choose 3 and
+  everyone sees the next group coming out"). Each side counts battles won (border clashes count; bombing raids
+  don't). Each side's **next draw of 5 units is always rolled and on show to everyone** (the 🎖 chip in the top bar;
+  tap it for both sides: "Next at 6 wins: tank, fighter, infantry, infantry, destroyer"). At 3, 6, 10, 15, 21, 28
+  and 36 wins (`WINS.at`, unchanged) the side picks 3 of its 5 at its next buy: in simultaneous rounds secretly with
+  the rest of the buy, in Take turns in the buy step of the power the draw is for (it must pick before buying). The
+  picked units are placed like bought ones (ships in a sea zone next to a factory), and the next draw is rolled at
+  once. The draw comes from the war's dice. It is for the side's power with the most income when it is rolled; if
+  that power is gone by the pick, the side's next power takes it. Units it may draw: what that power can buy, ships
+  only with a coastal factory (China: infantry and artillery), never AA guns. **The weights** (`DRAW_W`, the one place
+  to tune them): infantry 14, artillery 7, tank 2, fighter 0.6, bomber 0.4, submarine 0.8, destroyer 0.6, transport
+  0.8, cruiser 0.25, carrier 0.15, battleship 0.1. **Worth:** keeping the best 3 of 5, a draw averages about $13 on
+  land and $15 with ships (200,000 simulated draws); the old fixed reward (2 infantry and an artillery) was $10.
+  Old saves get their draws rolled when play goes on. Bots keep the 3 worth the most, ships only with a naval plan,
+  and infantry when their capital is in danger.
 - **Bots:** they wire the fronts they hold (two places at a time, most important first) and clear enemy wire; drop
   mines (once a round) where enemy transports can reach and their own don't sail; remember their own minefields and
   steer transports away from known ones unless a destroyer is there; keep destroyers with their transports (the fleet
@@ -483,7 +508,26 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
-- **Simultaneous rounds, barbed wire, mines, aces and free troops (Dec 8, 2026).** All-bot wars, 100 a theater,
+- **Pick 3 of 5, the new border-clash rule and the intercept station (Dec 8, 2026, evening).** All-bot wars, 100 a
+  theater and mode, mixed options (`tests/simul-sim.js`, `tests/sim.js`), 0 rule errors, 0 peeks:
+
+  | | Axis | Allies | notes |
+  |---|---|---|---|
+  | Eastern, take turns, before (Dec 2) | 59% | 41% | |
+  | Eastern, take turns, now | 48% | 52% | 6.6 free picks a war; wire 13.5 |
+  | Eastern, simultaneous, now | 48% | 52% | Axis target −3; 5.3 picks, 3.3 intercept stations a war |
+  | Pacific, take turns, before (Dec 2) | 52% | 48% | |
+  | Pacific, take turns, now | 53% | 47% | 9.1 picks; 3.5 minefields (2.4 swept) |
+  | Pacific, simultaneous, now | 60% | 40% | Axis target back to standard (−1 gave 77%); 8.0 picks, 0.8 stations, 10.7 minefields (7.4 swept, 2.6 ships struck) |
+
+  Earlier today (fixed free troops, old clash rule): Eastern 56/44 turns and 48/52 simultaneous; Pacific 49/51 turns
+  and 61/39 simultaneous (with −1). Before any shift the simultaneous Axis won 16% (Eastern) and 36% (Pacific).
+  Rules tests: `tests/simul.js` 78/78, `tests/defenses.js` 54/54, `tests/signals.js` 70/70 (one check runs only if a
+  battle lasts two rounds, and the dice now fall differently), `tests/explain.js` 46/46. Browser:
+  `tests/browser-simul.js` at 390x664 and 1440x900 (the 🎖 panel with both sides' next 5, the pick of 3 in the buy,
+  a full round, Save and quit mid-plan and Continue, buttons at least 44 px, the map 42-74% of the height, no page
+  errors).
+- **Simultaneous rounds, barbed wire, mines, aces and free troops (Dec 8, 2026, afternoon).** All-bot wars, 100 a theater,
   mixed options (`tests/simul-sim.js` and `tests/sim.js`), 0 rule errors, 0 peeks:
 
   | | Axis | Allies | rounds (mean) | notes |
