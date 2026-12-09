@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign', 'overtime', 'declinead'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -252,12 +252,16 @@
     for (const r of (s.requests || [])) { const st = s.staff.find(q => q.id === r.staff); if (!st) continue;
       const holes = Sim.requestHoles(s, r), stressed = (st.stress || 0) >= 40;
       // a day off: yes when nobody is left short, or when the worker is stressed (40+); a swap only without a hole; a double while calm
-      const yes = r.kind === 'double' ? (st.stress || 0) < 50 && Sim.halvesOf(st.rota) < 8 : r.kind === 'dayoff' ? !holes || stressed : !holes;
+      // (Dec 9 2026) a double that runs past 40 h is overtime: yes only for someone who wants more than 40 h a week
+      const yes = r.kind === 'double' ? (st.stress || 0) < 50 && Sim.halvesOf(st.rota) < 8 && (!Sim.requestOT(s, r) || Sim.ensureWant(st) > Sim.HOURS.otOver) : r.kind === 'dayoff' ? !holes || stressed : !holes;
       return { t: 'answer', id: r.id, yes }; }
     // holes in the week that the crew can cover without doubles or a 7th shift: fill them
     // (up to 6 shifts a week each and no doubles: a hole stresses everyone else, which costs more than the wage)
     const mx = saving ? 5 : 6;
     if (s.day >= 2 && Sim.calHoles(s).length && Sim.fillHoles(s, { max: mx, doubles: 0, dry: true }).filled) return { t: 'fillholes', max: mx, doubles: 0 };
+    // (Dec 9 2026) a hole today or tomorrow that only overtime covers: ask someone calm, when the till can take 1.5x pay
+    if (s.day >= 2 && !saving) for (const h of Sim.calHoles(s, 2)) { const o = Sim.otOffer(s, h.day, h.half, h.type), q = o && s.staff.find(x => x.id === o.id);
+      if (o && q && (q.stress || 0) < 40 && !Sim.weekPlan(s, q).ot && s.cash > res + o.cost * 3) return { t: 'overtime', id: o.id, day: o.day, half: o.half }; }
     return null;
   }
 
@@ -531,8 +535,8 @@
   }
 
   // ---------------------------------------------------------------- sponsors: hire a Lawyer, then sign deals we can keep
-  const EASY_CATCH = { closeearly: () => true, mascot: (s) => staffN(s, 'mascot') > 0, plants: (s, p) => count(s, 'plant') >= p.n, neon: (s, p) => count(s, 'neon') >= p.n, rating: (s, p) => s.rating >= p.min + 6, clean: (s) => staffN(s, 'janitor') >= 2, security: (s) => staffN(s, 'security') > 0, nosugar: (s) => !s.menu.candy && !s.menu.soda };
-  const SAFE_FINE = { litter: (s) => staffN(s, 'janitor') >= 2, breakage: (s) => staffN(s, 'handyman') >= 2, rating: (s, p) => s.rating > p.min + 8, broke: (s, p) => s.cash > p.n * 3, exclusive: () => false, pigeon: (s) => staffN(s, 'mascot') > 0, queue: () => false, quit: (s) => s.staff.every(q => q.mood > 60), empty: () => false, review1: () => false, prize: (s) => !count(s, 'prizecounter') };
+  const EASY_CATCH = { closeearly: () => true, mascot: (s) => staffN(s, 'mascot') > 0, plants: (s, p) => count(s, 'plant') >= p.n, neon: (s, p) => count(s, 'neon') >= p.n, rating: (s, p) => s.rating >= p.min + 6, clean: (s) => staffN(s, 'janitor') >= 2, security: (s) => staffN(s, 'security') > 0, nosugar: (s) => !s.menu.candy && !s.menu.soda, closedday: () => true }; // (Dec 9 2026) a closed day costs a day's takings, worth it for a sponsor
+  const SAFE_FINE = { litter: (s) => staffN(s, 'janitor') >= 2, breakage: (s) => staffN(s, 'handyman') >= 2, rating: (s, p) => s.rating > p.min + 16, broke: (s, p) => s.cash > p.n * 3, exclusive: () => false, pigeon: (s) => staffN(s, 'mascot') > 0, queue: (s, p) => s.objects.every(o => !o.queue || o.queue.length <= (p.n || 8) / 3), quit: (s) => s.staff.every(q => q.mood > 60), empty: (s, p) => s.guests.length >= (p.n || 6) * 2, review1: () => false, prize: (s) => !count(s, 'prizecounter') };
   function sponsorAction(s, res) {
     if (!Sim.adsOpen(s)) return null;
     if (s.stars >= STAFF_DEFS.lawyer.unlock && !staffN(s, 'lawyer')) { const h = hire(s, 'lawyer'); if (h) return h; }
@@ -541,11 +545,15 @@
     const A = s.ads; if (!A) return null;
     if (A.active.length >= Sim.adSlots(s)) return null;
     const lawyer = Sim.lawyerOn(s);
+    for (const o of A.offers) { // (Dec 9 2026) a catch that only needs some neon signs or plants: put them up first
+      const C = o.main; if ((C.id === 'neon' || C.id === 'plants') && count(s, C.id === 'neon' ? 'neon' : 'plant') < ((C.p || {}).n || 0) && (!lawyer || (SAFE_FINE[o.fine.id] && SAFE_FINE[o.fine.id](s, o.fine.p || {})))) { const b = build(s, C.id === 'neon' ? 'neon' : 'plant'); if (b) return b; } }
     for (const o of A.offers) {
       const C = o.main, ok = EASY_CATCH[C.id]; if (!ok || !ok(s, C.p || {})) continue;
       if (lawyer || o.renewal) { const f = SAFE_FINE[o.fine.id]; if (!f || !f(s, o.fine.p || {})) continue; } // fine print is only read when the player can see it
       return { t: 'sign', offer: o.id };
     }
+    // (Dec 9 2026) a full board of offers we will not take: turn one down so a new sponsor can call, as a player would
+    if (A.offers.length >= 4) { const o = A.offers.find(x => !x.renewal); if (o) return { t: 'declinead', offer: o.id }; }
     return null;
   }
 
@@ -575,6 +583,7 @@
       case 'owner': return Sim.playOwnerMatch(s, a.eff);
       case 'book': return Sim.bookContract(s, a.offer, a.day, a.slot);
       case 'sign': return Sim.signAd(s, a.offer);
+      case 'declinead': return Sim.declineAd(s, a.offer); // turn down a sponsor's offer (Dec 9 2026)
       case 'restore': return Sim.restore(s, a.id);
       case 'renew': return Sim.renew(s, a.id);
       case 'promo': return Sim.runPromo(s, a.id);
@@ -596,6 +605,7 @@
       case 'prostock': return Sim.buyProStock(s, a.n || Sim.PROSHOP.lot);
       case 'movebook': return Sim.moveBooking(s, a.id, a.lane, a.from); // move a lane booking (Dec 8 2026)
       case 'assign': return Sim.assignJob(s, a.staff, a.job); // give a worker a job for his list (Dec 9 2026)
+      case 'overtime': return Sim.askOvertime(s, a.id, { day: a.day, half: a.half }); // ask someone to work overtime (Dec 9 2026); he may say no
     }
     return { ok: false, reason: 'unknown action ' + a.t };
   }

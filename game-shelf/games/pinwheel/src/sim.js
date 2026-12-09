@@ -82,6 +82,19 @@
     schedDay: 8, schedMax: 6, schedDoubles: 1, // the Scheduler: hire from day 8; plans at most 6 shifts a week each, 1 double, a day off
     fillMax: 8,                       // the "Fill holes" helper: up to 8 shifts a week each, a double only when nobody else can
   };
+  // Staff hours (Andy, Dec 9 2026: "how many hours each worker wants and how many hours they are scheduled AS well as when
+  // we are asking them to work overtime"). A morning or an evening is 6.5 in-game hours (10 AM-4:30 PM, 3:30-10 PM); both
+  // on one day is 12 (10 AM-10 PM). A worker's week is the 7 days the calendar shows (today and the next 6). OVERTIME is
+  // every hour above 40 in that week: one rule for everyone, whatever they want (a worker's own wanted hours colour the
+  // calendar and set his mood, not his pay). Overtime hours are paid 1.5x and add stress. The Scheduler, Fill holes and
+  // Copy a week never plan overtime; they ask first, and a worker can say no. Every number is (default, flagged).
+  const HOURS = {
+    half: 6.5, double: 12, otOver: 40,   // shift lengths in in-game hours; overtime above 40 a week
+    otPay: 1.5, otStress: 1.2,           // overtime paid 1.5x; +1.2 stress for each overtime hour in the week, spread over the days worked
+    otAsk: 3,                            // a yes to an overtime ask: +3 stress at once
+    near: 4, underMood: 3,               // within 4 h of what they want: on target; 4+ h short: -3 mood a night (a nightly +2 is normal)
+    part: [12, 20], full: [30, 40], more: [42, 48], mix: [0.2, 0.85], // 20% want part-time, 65% full-time, 15% want more (overtime welcome)
+  };
   // Guest problems that wait for the player (GAMEPLAY-PLAN item 7, "next"). Every number is (default, flagged).
   // At most 2 wait at once (3 with 40+ guests in); they come more often with buzz and a crowd; each has a timer, gets
   // worse at half time and, ignored, costs something visible. Staff on the right post with skill 3+ handle some by
@@ -372,58 +385,58 @@
   // ------------------------------------------------------------------ state
   // Campaign maps. setup runs with free money so we can pre-build; cash is then reset.
   const SCENARIOS = {
-    pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn two stars before the bank loses patience.', cash: 7500, /* Dec 7 2026: was 6,000; the calm first two days earn less */ stars: 0, plot: 0, dayLimit: 40, medals: [22, 30, 40],
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 2 }], build: [] },
-    rustbelt: { holdRating: 54, name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 2500, stars: 0, plot: 0, rating: 38, dayLimit: 38, medals: [22, 30, 38], mods: { spawn: 0.85 },
-      reqs: [{ id: 'rdays', label: 'Busy days in a row (20+ served) closing at rating 54+', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 1000 }],
+    pinwheel: { name: 'Pinwheel Lanes', town: 'Strikeville', blurb: 'Your first alley. Earn your first star and get the till ticking before the bank loses patience.', cash: 7500, /* Dec 7 2026: was 6,000; the calm first two days earn less */ stars: 0, plot: 0, dayLimit: 8, medals: [5, 6, 8],
+      reqs: [{ id: 'stars', label: 'Earn stars', target: 1 }, { id: 'served', label: 'Serve guests', target: 220 }, { id: 'rating', label: 'Guest rating', target: 56 }], build: [] },
+    rustbelt: { holdRating: 54, name: 'Rust Belt Rescue', town: 'Gutter Falls', blurb: 'A run-down alley with tired lanes and a bad reputation. Save it.', cash: 2500, stars: 0, plot: 0, rating: 38, dayLimit: 7, medals: [5, 6, 7], mods: { spawn: 0.85 },
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 58 }, { id: 'served', label: 'Serve guests', target: 225 }, { id: 'cash', label: 'Cash on hand', target: 400 }],
       build: [['lane', 19, 16, 25], ['lane', 22, 16, 30], ['lane', 25, 16, 20], ['snack', 20, 26, 40], ['restroom', 27, 26, 35]] },
-    resort: { name: 'Lakeview Resort', town: 'Pine Harbor', blurb: 'Rich tourists, rich prices. Everything costs 30% more.', cash: 10000, stars: 1, plot: 1, dayLimit: 48, medals: [30, 39, 48], mods: { wallet: 1.6, cost: 1.3 },
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 9000 }],
+    resort: { name: 'Lakeview Resort', town: 'Pine Harbor', blurb: 'Rich tourists, rich prices. Everything costs 30% more.', cash: 10000, stars: 1, plot: 1, dayLimit: 8, medals: [5, 6, 8], mods: { wallet: 1.6, cost: 1.3 },
+      reqs: [{ id: 'served', label: 'Serve guests', target: 290 }, { id: 'cash', label: 'Cash on hand', target: 1500 }, { id: 'rating', label: 'Guest rating', target: 58 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['snack', 20, 26], ['restroom', 27, 26]] },
-    birthday: { name: 'Birthday Capital', town: 'Cakewood', blurb: 'Kids everywhere and a Party Room waiting. Host birthdays in bulk.', cash: 5000, stars: 3, plot: 1, dayLimit: 35, medals: [18, 26, 35], mods: { kids: 0.25, offerBias: 'birthday' },
-      reqs: [{ id: 'parties', label: 'Birthday parties hosted (walk-ins and bookings)', target: 12 }, { id: 'rating', label: 'Guest rating', target: 62 }],
+    birthday: { name: 'Birthday Capital', town: 'Cakewood', blurb: 'Kids everywhere and a Party Room waiting. Host birthdays in bulk.', cash: 5000, stars: 3, plot: 1, dayLimit: 8, medals: [4, 6, 8], mods: { kids: 0.25, offerBias: 'birthday' },
+      reqs: [{ id: 'parties', label: 'Birthday parties hosted (walk-ins and bookings)', target: 3 }, { id: 'rating', label: 'Guest rating', target: 58 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['party', 26, 18], ['snack', 20, 26], ['restroom', 27, 26], ['arcade', 15, 16]] },
-    league: { name: 'Championship Town', town: 'Perfect City', blurb: 'The league is serious. Host tournaments and build out the lanes.', cash: 6000, stars: 2, plot: 1, dayLimit: 45, medals: [30, 38, 45],
-      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 2500 }],
+    league: { name: 'Championship Town', town: 'Perfect City', blurb: 'The league is serious. Host tournaments and build out the lanes.', cash: 6000, stars: 2, plot: 1, dayLimit: 8, medals: [4, 6, 8],
+      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 2 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 500 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['snack', 20, 24], ['restroom', 28, 24]] },
-    booked: { name: 'Booked Solid', town: 'Eventville', blurb: 'The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.', cash: 7000, stars: 3, plot: 1, dayLimit: 40, medals: [22, 31, 40], mods: { contracts: true }, maxFailed: 2,
-      reqs: [{ id: 'cdone', label: 'Contracts completed', target: 6 }, { id: 'rating', label: 'Guest rating', target: 60 }],
+    booked: { name: 'Booked Solid', town: 'Eventville', blurb: 'The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.', cash: 7000, stars: 3, plot: 1, dayLimit: 12, medals: [6, 8, 12], mods: { contracts: true }, maxFailed: 2,
+      reqs: [{ id: 'cdone', label: 'Contracts completed', target: 2 }, { id: 'rating', label: 'Guest rating', target: 52 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['snack', 20, 24], ['soda', 22, 24], ['restroom', 28, 24], ['party', 28, 14]] },
-    sponsors: { name: 'Brought To You By', town: 'Logoville', blurb: 'Every wall has a logo and every logo has a lawyer. See how many sponsors you can juggle at once, and keep every catch, and every clause, straight. Lose more than three deals and the town goes back to billboards.', cash: 9000, stars: 3, plot: 2, dayLimit: 42, medals: [26, 34, 42], mods: { ads: true, adSlots: 5, adRate: 2 }, maxBroke: 3,
-      reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 4 }, { id: 'adearned', label: 'Sponsor money earned', target: 5000 }, { id: 'rating', label: 'Guest rating', target: 46 }],
+    sponsors: { name: 'Brought To You By', town: 'Logoville', blurb: 'Every wall has a logo and every logo has a lawyer. See how many sponsors you can juggle at once, and keep every catch, and every clause, straight. Lose more than three deals and the town goes back to billboards.', cash: 9000, stars: 3, plot: 2, dayLimit: 10, medals: [5, 7, 10], mods: { ads: true, adSlots: 5, adRate: 2, adExpire: 3 }, maxBroke: 3,
+      reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 2 }, { id: 'adearned', label: 'Sponsor money earned', target: 450 }, { id: 'rating', label: 'Guest rating', target: 46 }],
       build: [['lane', 14, 14], ['lane', 17, 14], ['lane', 20, 14], ['lane', 23, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['pizza', 20, 24], ['snack', 24, 24], ['restroom', 28, 24]] },
-    pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 38, medals: [26, 32, 38], mods: { kids: 0.1 },
-      reqs: [{ id: 'served', label: 'Serve guests', target: 700 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 60 }, { id: 'cash', label: 'Cash on hand', target: 2500 }], // raised Dec 7 2026 (served 220, rating 58, cash $2,000 were a gold by day 18)
+    pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 9, medals: [6, 7, 9], mods: { kids: 0.1 },
+      reqs: [{ id: 'served', label: 'Serve guests', target: 245 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 58 }, { id: 'cash', label: 'Cash on hand', target: 900 }],
       build: [['lane', 19, 15], ['lane', 22, 15], ['arcade', 26, 15], ['arcade', 27, 15], ['snack', 19, 24], ['pizza', 23, 24], ['restroom', 27, 25]] },
-    ticket: { name: 'Ticket Town', town: 'Tokenburg', blurb: 'Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.', cash: 5500, stars: 2, plot: 1, dayLimit: 38, medals: [22, 30, 38], mods: { kids: 0.15 },
-      reqs: [{ id: 'prizes', label: 'Prizes handed out', target: 400 }, { id: 'attypes', label: 'Different attraction types', target: 5 }, { id: 'rating', label: 'Guest rating', target: 66 }],
+    ticket: { name: 'Ticket Town', town: 'Tokenburg', blurb: 'Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.', cash: 5500, stars: 2, plot: 1, dayLimit: 8, medals: [5, 6, 8], mods: { kids: 0.15 },
+      reqs: [{ id: 'prizes', label: 'Prizes handed out', target: 70 }, { id: 'attypes', label: 'Different attraction types', target: 5 }, { id: 'served', label: 'Serve guests', target: 360 }, { id: 'rating', label: 'Guest rating', target: 60 }],
       build: [['lane', 16, 13], ['arcade', 20, 14], ['arcade', 21, 14], ['arcade', 22, 14], ['pinball', 24, 14], ['airhockey', 26, 14], ['prizecounter', 20, 18], ['snack', 16, 24], ['soda', 20, 24], ['restroom', 29, 24]] },
-    crew: { name: 'Staff Meeting', town: 'Payrollton', blurb: 'Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.', cash: 7000, stars: 3, plot: 1, dayLimit: 44, medals: [26, 35, 44], mods: { wage: 1.25 },
-      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 7 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 5 }, { id: 'rating', label: 'Guest rating', target: 56 }, { id: 'cash', label: 'Cash on hand', target: 7500 }], // raised Dec 7 2026 (skilled 3, cash $6,000 were a gold by day 14)
+    crew: { name: 'Staff Meeting', town: 'Payrollton', blurb: 'Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.', cash: 7000, stars: 3, plot: 1, dayLimit: 10, medals: [5, 7, 10], mods: { wage: 1.25 },
+      reqs: [{ id: 'staff', label: 'Staff on payroll', target: 8 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 6 }, { id: 'served', label: 'Serve guests', target: 360 }, { id: 'rating', label: 'Guest rating', target: 55 }, { id: 'cash', label: 'Cash on hand', target: 1500 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['bumper', 26, 13], ['arcade', 16, 22], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22]] },
-    regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 40, medals: [24, 32, 40], mods: { spawn: 0.9 },
-      reqs: [{ id: 'regs', label: 'Regulars met', target: 10 }, { id: 'loyal', label: 'Loyal regulars', target: 3 }, { id: 'rating', label: 'Guest rating', target: 70 }],
+    regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 9, medals: [6, 7, 9], mods: { spawn: 0.9 },
+      reqs: [{ id: 'regs', label: 'Regulars met', target: 7 }, { id: 'served', label: 'Serve guests', target: 380 }, { id: 'rating', label: 'Guest rating', target: 60 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['claw', 26, 14], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22], ['ballrack', 16, 22]] },
-    acrossstreet: { name: 'Across the Street', town: 'Megaville', blurb: 'MegaBowl Corp just opened across the road. It has 60 lanes, a fog machine and a CEO. Win your customers back one strike at a time.', cash: 8500, stars: 3, plot: 1, dayLimit: 42, medals: [24, 33, 42], mods: { rival: 0.35 },
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 700 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }],
+    acrossstreet: { name: 'Across the Street', town: 'Megaville', blurb: 'MegaBowl Corp just opened across the road. It has 60 lanes, a fog machine and a CEO. Win your customers back one strike at a time.', cash: 8500, stars: 3, plot: 1, dayLimit: 10, medals: [5, 7, 10], mods: { rival: 0.35 },
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 60 }, { id: 'served', label: 'Serve guests', target: 350 }, { id: 'tourneys', label: 'Tournaments hosted', target: 2 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['lane', 25, 13], ['laser', 14, 22], ['snack', 21, 24], ['soda', 23, 24], ['restroom', 29, 24]] },
-    inspector: { name: 'Inspection Day', town: 'Mildew Heights', blurb: 'Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.', cash: 7500, stars: 3, plot: 1, dayLimit: 36, medals: [24, 30, 36], ratingFloor: 45, rating: 56,
-      reqs: [{ id: 'rating', label: 'Guest rating', target: 66 }, { id: 'restroom', label: 'Own restrooms', target: 4 }, { id: 'cash', label: 'Cash on hand', target: 4000 }], // raised Dec 7 2026 (3 restrooms, cash $3,500 were a gold by day 14)
+    inspector: { name: 'Inspection Day', town: 'Mildew Heights', blurb: 'Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.', cash: 7500, stars: 3, plot: 1, dayLimit: 10, medals: [5, 7, 10], ratingFloor: 45, rating: 56,
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 60 }, { id: 'restroom', label: 'Own restrooms', target: 4 }, { id: 'served', label: 'Serve guests', target: 280 }],
       build: [['lane', 16, 13, 45], ['lane', 19, 13, 40], ['lane', 22, 13, 55], ['arcade', 26, 14, 35], ['arcade', 27, 14, 30], ['snack', 20, 24, 40], ['restroom', 29, 24, 30]] },
-    revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 48, medals: [30, 39, 48], mods: { teen: 0.12 },
-      reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'records', label: 'Escape Room records', target: 2 }, { id: 'rating', label: 'Guest rating', target: 72 }, { id: 'served', label: 'Serve guests', target: 450 }],
+    revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 10, medals: [5, 7, 10], mods: { teen: 0.12 },
+      reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'rating', label: 'Guest rating', target: 62 }, { id: 'served', label: 'Serve guests', target: 440 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['arcade', 22, 12], ['arcade', 23, 12], ['pinball', 25, 12], ['snack', 14, 24], ['soda', 17, 24], ['restroom', 27, 24], ['ballreturn', 14, 20], ['ballreturn', 17, 20]] },
-    recession: { name: 'Penny Pinchers', town: 'Thriftbury', blurb: 'Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.', cash: 6500, stars: 4, plot: 2, dayLimit: 55, medals: [32, 43, 55], mods: { wage: 1.4, cost: 1.3, wallet: 0.7 },
-      reqs: [{ id: 'cash', label: 'Cash on hand', target: 7000 }, { id: 'profit', label: 'Profit in a single day', target: 450 }, { id: 'rating', label: 'Guest rating', target: 66 }],
+    recession: { name: 'Penny Pinchers', town: 'Thriftbury', blurb: 'Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.', cash: 6500, stars: 4, plot: 2, dayLimit: 10, medals: [6, 8, 10], mods: { wage: 1.4, cost: 1.3, wallet: 0.7 },
+      reqs: [{ id: 'served', label: 'Serve guests', target: 500 }, { id: 'profit', label: 'Profit in a single day', target: 450 }, { id: 'rating', label: 'Guest rating', target: 62 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['snack', 14, 24], ['pizza', 18, 24], ['restroom', 24, 24], ['party', 28, 22]] },
-    franchise1: { name: 'Franchise: Location One', town: 'Duplicate Springs', blurb: 'Your accountant says you should open a second location. Your accountant has never opened a second location. Grow big, grow fast.', cash: 14000, stars: 3, plot: 2, dayLimit: 50, medals: [34, 42, 50], mods: { contracts: true },
-      reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'cdone', label: 'Contracts completed', target: 4 }, { id: 'cash', label: 'Cash on hand', target: 16000 }],
+    franchise1: { name: 'Franchise: Location One', town: 'Duplicate Springs', blurb: 'Your accountant says you should open a second location. Your accountant has never opened a second location. Grow big, grow fast.', cash: 14000, stars: 3, plot: 2, dayLimit: 11, medals: [6, 8, 11], mods: { contracts: true },
+      reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'cdone', label: 'Contracts completed', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 5000 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['arcade', 12, 22], ['snack', 16, 24], ['soda', 18, 24], ['restroom', 24, 24], ['party', 28, 22], ['shoes', 21, 22]] },
-    franchise2: { name: 'Franchise: Location Two', town: 'Triplet Bay', blurb: 'Location Two has a rival, a restless staff and a coupon problem. Hold a tournament, beat Big Lou, and keep both feet on the lanes.', cash: 16000, stars: 4, plot: 2, dayLimit: 50, medals: [24, 34, 50], mods: { contracts: true, rival: 0.25, wage: 1.15 }, maxFailed: 3,
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'tourneys', label: 'Tournaments hosted', target: 4 }, { id: 'cgreat', label: 'Five-star contracts', target: 2 }],
+    franchise2: { name: 'Franchise: Location Two', town: 'Triplet Bay', blurb: 'Location Two has a rival, a restless staff and a coupon problem. Hold a tournament, beat Big Lou, and keep both feet on the lanes.', cash: 16000, stars: 4, plot: 2, dayLimit: 12, medals: [7, 9, 12], mods: { contracts: true, rival: 0.25, wage: 1.15 }, maxFailed: 3,
+      reqs: [{ id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'cgreat', label: 'Five-star contracts', target: 2 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['minigolf', 12, 21], ['snack', 21, 24], ['pizza', 24, 24], ['restroom', 30, 24], ['party', 33, 21], ['prizecounter', 20, 20]] },
-    finale: { name: 'The MegaBowl Showdown', town: 'Megabuck Heights', blurb: 'Chet Megabuck wants your alley, your lanes and your pretzel recipe. Five stars, a packed calendar and a full trophy case. Winner keeps the town.', cash: 20000, stars: 4, plot: 3, dayLimit: 60, medals: [36, 48, 60], mods: { contracts: true, rival: 0.45, wage: 1.2 }, maxFailed: 3, ratingFloor: 40,
-      reqs: [{ id: 'stars', label: 'Earn stars', target: 5 }, { id: 'rating', label: 'Guest rating', target: 78 }, { id: 'cgreat', label: 'Five-star contracts', target: 3 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'cash', label: 'Cash on hand', target: 24000 }],
+    finale: { name: 'The MegaBowl Showdown', town: 'Megabuck Heights', blurb: 'Chet Megabuck wants your alley, your lanes and your pretzel recipe. A packed calendar, a full trophy case and a crowd that loves you. Winner keeps the town.', cash: 20000, stars: 4, plot: 3, dayLimit: 14, medals: [9, 11, 14], mods: { contracts: true, rival: 0.45, wage: 1.2 }, maxFailed: 3, ratingFloor: 40,
+      reqs: [{ id: 'rating', label: 'Guest rating', target: 60 }, { id: 'cgreat', label: 'Five-star contracts', target: 3 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'cash', label: 'Cash on hand', target: 10000 }],
       build: [['lane', 8, 11], ['lane', 11, 11], ['lane', 14, 11], ['lane', 17, 11], ['lane', 20, 11], ['bumper', 25, 11], ['laser', 31, 11], ['arcade', 8, 21], ['snack', 14, 24], ['pizza', 18, 24], ['soda', 22, 24], ['restroom', 26, 24], ['party', 30, 21], ['prizecounter', 12, 20], ['shoes', 22, 21]] },
     sandbox: { name: 'Sandbox', town: 'Anywhere', blurb: 'Big budget, all unlocked, no bankruptcy. Just build.', cash: 60000, stars: 5, plot: 4, noBankrupt: true, reqs: [], build: [] },
   };
@@ -444,59 +457,59 @@
   };
   // intro/outro: lines of [speaker, text]. days: beats shown on the morning of that day.
   const STORY = {
-    pinwheel: { intro: [['spare', 'Welcome to Pinwheel Lanes. The roof leaks only on weekdays, which is basically a feature.'], ['spare', 'Earn two stars before the bank loses patience. It already lost its sense of humor.']],
-      days: { 12: [['spare', 'Day 12. Business is not exploding. That is great, explosions are expensive.']] },
-      outro: [['spare', 'Two stars! I am so proud I could cry, or at least squeak.'], ['lou', 'Not bad, kid. The next town has a worse alley and a better pretzel.']] },
+    pinwheel: { intro: [['spare', 'Welcome to Pinwheel Lanes. The roof leaks only on weekdays, which is basically a feature.'], ['spare', 'Earn your first star and get the till ticking before the bank loses patience. It already lost its sense of humor.']],
+      days: { 2: [['spare', 'Day 2. Business is not exploding. That is great, explosions are expensive.']] },
+      outro: [['spare', 'A star and a full till! I am so proud I could cry, or at least squeak.'], ['lou', 'Not bad, kid. The next town has a worse alley and a better pretzel.']] },
     rustbelt: { intro: [['mayor', 'Welcome to Gutter Falls! Population: shrinking. Our alley is the town\'s last pride.'], ['mayor', 'Please fix it. Also the roof. Also the floor. Mostly the smell.']],
-      days: { 10: [['mayor', 'I heard a rumor that you might not leave immediately. That is a good rumor. Please keep it alive.']] },
+      days: { 2: [['mayor', 'I heard a rumor that you might not leave immediately. That is a good rumor. Please keep it alive.']] },
       outro: [['mayor', 'The alley glows! The floor shines! The smell is only mostly gone!'], ['mayor', 'Gutter Falls will never forget you. Or the pretzel.']] },
     pizza: { intro: [['pia', 'Crustville! Population 4,000, pizza consumption 40,000. I checked twice.'], ['pia', 'Keep the menu stocked or the town will riot. Politely. With coupons.']],
-      days: { 8: [['pia', 'Reminder: the pizza counter is not a beanbag chair. Ask me how I know.']], 20: [['pia', 'Fern the Food Critic just booked a table. She has opinions about crust. And sauce. And your face.']] },
+      days: { 2: [['pia', 'Reminder: the pizza counter is not a beanbag chair. Ask me how I know.']], 5: [['pia', 'Fern the Food Critic just booked a table. She has opinions about crust. And sauce. And your face.']] },
       outro: [['pia', 'The town is fed. Spiritually, financially and cheesily.'], ['pia', 'Next stop: families. Many small ones. They have sticky hands.']] },
     birthday: { intro: [['mayor', 'Cakewood! Population: 60% under the age of nine.'], ['mayor', 'Every Saturday is a birthday. Every birthday is a crisis. Good luck.']],
-      days: { 10: [['pia', 'One party brought a pony. We do not have a pony policy. We have one now.']] },
-      outro: [['mayor', 'Twelve parties hosted and only one cake incident.'], ['pia', 'The cake incident is still being investigated.']] },
+      days: { 2: [['pia', 'One party brought a pony. We do not have a pony policy. We have one now.']] },
+      outro: [['mayor', 'Party after party, and only one cake incident.'], ['pia', 'The cake incident is still being investigated.']] },
     resort: { intro: [['mayor', 'Pine Harbor welcomes you! Please note that everything costs 30% more. The lake demands it.'], ['pia', 'Tourists tip well, complain loudly and leave their sunglasses everywhere.']],
-      days: { 14: [['pia', 'A guest asked if the lanes come with a sea view. They do not. Sell it anyway.']] },
+      days: { 2: [['pia', 'A guest asked if the lanes come with a sea view. They do not. Sell it anyway.']] },
       outro: [['pia', 'Your till is heavy, your guests are sunburnt and your pretzels are artisanal.'], ['lou', 'Artisanal pretzels. The kid has gone fancy. I respect it.']] },
     ticket: { intro: [['pia', 'Tokenburg: the one place where a plastic spider is a legitimate form of currency.'], ['pia', 'Run the arcade, keep the prize counter stocked and never, ever run out of the good prizes.']],
-      days: { 10: [['pia', 'Wanda Claw-Queen was seen outside. She is looking at your claw machine like it owes her money.']], 24: [['pia', 'A child traded 4,000 tickets for a plush pin. He cried tears of joy. Let that sink in.']] },
+      days: { 2: [['pia', 'Wanda Claw-Queen was seen outside. She is looking at your claw machine like it owes her money.']], 5: [['pia', 'A child traded 4,000 tickets for a plush pin. He cried tears of joy. Let that sink in.']] },
       outro: [['pia', 'You handed out a shocking number of prizes. The spider supplier sent a fruit basket.'], ['spare', 'In Tokenburg you are a legend, with a little plastic spider for a crown.']] },
     league: { intro: [['lou', 'Perfect City! Where every game is a perfect game, and also a lot of arguing.'], ['lou', 'Lenny runs the league. Do not speak to Lenny unless you are prepared for volume.']],
-      days: { 15: [['lou', 'LENNY HAS REQUESTED ADDITIONAL LANES. HE REQUESTED THEM LOUDLY.']] },
+      days: { 3: [['lou', 'LENNY HAS REQUESTED ADDITIONAL LANES. HE REQUESTED THEM LOUDLY.']] },
       outro: [['lou', 'Tournaments hosted, lanes built, trophies engraved. You have the makings of a real owner.'], ['lou', 'Now go find clients. Real money comes from clients, and real clients have opinions.']] },
     booked: { intro: [['pia', 'Eventville has an entire calendar. And an entire intern who hates the calendar.'], ['pia', 'Book contracts, block off the right attractions, and do NOT fail more than two.']],
-      days: { 15: [['pia', 'A client wants "a classy event but with a pinata". We have said yes to the pinata.']] },
+      days: { 4: [['pia', 'A client wants "a classy event but with a pinata". We have said yes to the pinata.']] },
       outro: [['pia', 'The calendar is full, the clients are happy and the intern has been promoted.'], ['chet', 'Well, well. Someone has been busy. Someone I should watch.']] },
     sponsors: { intro: [['pia', 'Logoville. Every sponsor here wants something. Several of them want things that contradict each other.'], ['spare', 'Juggling is just bowling with more things in the air. Do not drop the pins.']],
-      days: { 10: [['pia', 'A sponsor wants you closed on Tuesdays. Another wants you open on Tuesdays. I have framed both emails.']], 26: [['spare', 'Read the fine print. Then read it again. Then ask the pigeon, it has been here longest.']] },
+      days: { 2: [['pia', 'A sponsor wants you closed on Tuesdays. Another wants you open on Tuesdays. I have framed both emails.']], 6: [['spare', 'Read the fine print. Then read it again. Then ask the pigeon, it has been here longest.']] },
       outro: [['pia', 'A full wall of logos, a full till and, somehow, no lawsuits. I did not think that was possible.'], ['chet', 'Sponsors, eh? Mine are bigger. Mine have yachts.']] },
     crew: { intro: [['pia', 'Payrollton. Wages are up 25%. My spreadsheets have started to hum.'], ['pia', 'Hire good people, train them, and give them raises before they quit. I would call that a pun, but I do not make puns.']],
-      days: { 12: [['pia', 'Staff morale is a thing, apparently. I wrote it down. In red. Twice.']], 28: [['pia', 'The mascot has asked for a stunt double. I told him to ask the pigeon.']] },
+      days: { 3: [['pia', 'Staff morale is a thing, apparently. I wrote it down. In red. Twice.']], 6: [['pia', 'The mascot has asked for a stunt double. I told him to ask the pigeon.']] },
       outro: [['pia', 'Your crew is skilled, rested and mostly unionized. The pigeon is still not an employee.'], ['spare', 'A great team is the best strike you can throw.']] },
     regulars: { intro: [['lou', 'Normstown! Everybody knows everybody and everybody has a bowling ball in the trunk.'], ['lou', 'Meet the regulars. Treat them well. They will tip you in compliments and the occasional casserole.']],
-      days: { 12: [['lou', 'Moe says the lanes are tilted. They are, slightly. He is also right about the pretzels.']], 26: [['lou', 'Barb asked for the manager. You are the manager. She is thrilled and terrified.']] },
+      days: { 3: [['lou', 'Moe says the lanes are tilted. They are, slightly. He is also right about the pretzels.']], 6: [['lou', 'Barb asked for the manager. You are the manager. She is thrilled and terrified.']] },
       outro: [['lou', 'An alley full of regulars is an alley that never closes. I am so proud I might forgive you for the pretzel.'], ['pia', 'Everyone knows your name now. That is both good and a liability.']] },
     acrossstreet: { intro: [['chet', 'Chet Megabuck, CEO of MegaBowl Corp. I just opened across the street. Say hi to my 60 lanes.'], ['chet', 'Your alley is cute. Like a hobby. My lawyers love hobbies.']],
-      days: { 10: [['chet', 'Free fog machines at MegaBowl this weekend. Free fog. The people love fog.']], 25: [['chet', 'I notice you are still in business. I am impressed and mildly annoyed.']] },
+      days: { 2: [['chet', 'Free fog machines at MegaBowl this weekend. Free fog. The people love fog.']], 6: [['chet', 'I notice you are still in business. I am impressed and mildly annoyed.']] },
       outro: [['chet', 'Fine. You win this round. But I own the building next door.'], ['lou', 'Chet is a sore loser. That is a good sign. Everybody likes a rivalry.']] },
     inspector: { intro: [['crumb', 'Inspector Dolores Crumb. I have a clipboard, a flashlight and no sense of humor.'], ['crumb', 'I am watching your rating. Two bad days in a row and I close you down. It is not personal. It is a Tuesday.']],
-      days: { 8: [['crumb', 'I found a sticky substance. It is on the third lane. I have named it Gerald.']], 20: [['crumb', 'The restrooms are... adequate. That is high praise. Do not tell anyone I said it.']] },
+      days: { 2: [['crumb', 'I found a sticky substance. It is on the third lane. I have named it Gerald.']], 6: [['crumb', 'The restrooms are... adequate. That is high praise. Do not tell anyone I said it.']] },
       outro: [['crumb', 'You pass. I would shake your hand but I do not shake hands. Here is a very small smile.'], ['crumb', 'My report says: "Surprisingly clean. Suspicious. Approved."']] },
     revival: { intro: [['mayor', 'Rollerton! We had a roller rink once. 1987. The disco ball still hangs in the town hall. We salute it on Fridays.'], ['spare', 'A rink for the families, an Escape Room for the clever ones. Get the town rolling again and keep the rating high.']],
-      days: { 9: [['pia', 'Someone asked if the Escape Room has a way out. It does. It is the door. Nobody has tried the door.']], 22: [['mayor', 'Grandpa Gus skated backwards for the first time since 1987. He has asked us to stop clapping.']] },
+      days: { 2: [['pia', 'Someone asked if the Escape Room has a way out. It does. It is the door. Nobody has tried the door.']], 5: [['mayor', 'Grandpa Gus skated backwards for the first time since 1987. He has asked us to stop clapping.']] },
       outro: [['mayor', 'The wheels are back! Rollerton is rolling! I have declared a public holiday, which I am not allowed to do.'], ['chet', 'Roller skates. Escape rooms. Is there anything you will not put in a bowling alley? Do not answer that.']] },
     recession: { intro: [['pia', 'Thriftbury. Nobody has any money and everything costs more. Even the coupons are on sale.'], ['pia', 'Wages up 40%, costs up 30%, wallets down 30%. I have been calling this "a challenge". I do not mean it.']],
-      days: { 15: [['pia', 'Guests are splitting one pretzel into twelve pieces. We are calling it a "tasting menu".']], 35: [['pia', 'We have a profit! A small one. I did not cry. It is just allergies.']] },
+      days: { 3: [['pia', 'Guests are splitting one pretzel into twelve pieces. We are calling it a "tasting menu".']], 7: [['pia', 'We have a profit! A small one. I did not cry. It is just allergies.']] },
       outro: [['pia', 'Somehow you made money in a place where money fled. I am running out of ways to be impressed.'], ['chet', 'Cheap alley, cheap thrills, cheap trophy. I am bored of this. Franchise time.']] },
     franchise1: { intro: [['pia', 'Duplicate Springs! The town where everything looks like everything else. It is on purpose.'], ['pia', 'We are expanding. The bank is nervous. The bank is always nervous. It is in the bank\'s nature.']],
-      days: { 15: [['lou', 'A second location means a second set of problems. Congratulations on the second set.']], 35: [['pia', 'We have 8 lanes, a calendar and a pigeon. The pigeon is on the calendar.']] },
+      days: { 3: [['lou', 'A second location means a second set of problems. Congratulations on the second set.']], 8: [['pia', 'We have 8 lanes, a calendar and a pigeon. The pigeon is on the calendar.']] },
       outro: [['pia', 'Location One is open. It has your face on a sign. Your face looks nervous.'], ['lou', 'Keep going, kid. You are a chain now. A small, anxious chain.']] },
     franchise2: { intro: [['pia', 'Triplet Bay. Rival next door, staff on edge, coupons everywhere. Your kind of town.'], ['lou', 'Beat me on the lanes, kid. I have been practicing. Mostly in my head.']],
-      days: { 15: [['chet', 'I bought the fog machine factory. Let us see you compete with FOG.']], 40: [['lou', 'You are good. I mean it. Good enough to worry me. That is a compliment, so say thanks.']] },
+      days: { 4: [['chet', 'I bought the fog machine factory. Let us see you compete with FOG.']], 10: [['lou', 'You are good. I mean it. Good enough to worry me. That is a compliment, so say thanks.']] },
       outro: [['lou', 'You beat me. I am fine. I am totally fine. Here, have a trophy. It is my favorite one.'], ['chet', 'Final round, kid. My place. My rules. My fog.']] },
-    finale: { intro: [['chet', 'Welcome to Megabuck Heights. I have 200 lanes, 12 lawyers and one very large pretzel.'], ['chet', 'Win, and I will leave your town alone. Lose, and your alley becomes a parking lot with a very nice sign.'], ['lou', 'You have got this, kid. Five stars. A packed calendar. A full trophy case. And me in your corner.']],
-      days: { 15: [['chet', 'I notice you are still here. I find that unsettling.']], 30: [['pia', 'We are at the halfway mark and the numbers are weirdly good. I do not trust it.']], 45: [['crumb', 'Inspector Crumb, dropping by. Everything looks clean. I would be suspicious but I am too tired.']] },
+    finale: { intro: [['chet', 'Welcome to Megabuck Heights. I have 200 lanes, 12 lawyers and one very large pretzel.'], ['chet', 'Win, and I will leave your town alone. Lose, and your alley becomes a parking lot with a very nice sign.'], ['lou', 'You have got this, kid. A packed calendar. A full trophy case. A crowd that loves you. And me in your corner.']],
+      days: { 3: [['chet', 'I notice you are still here. I find that unsettling.']], 6: [['pia', 'We are at the halfway mark and the numbers are weirdly good. I do not trust it.']], 10: [['crumb', 'Inspector Crumb, dropping by. Everything looks clean. I would be suspicious but I am too tired.']] },
       outro: [['chet', 'Impossible. You beat me. A bowling alley beat me. I need to sit down.'], ['lou', 'That is my kid. That is my kid.'], ['pia', 'The final audit is in: you are the best fun center in the county. The pigeon would like to say a few words. It will not.'], ['spare', 'The end! Or the beginning. In bowling, they are the same frame.']] },
   };
   // Chapters with lock state. medals: {scenarioId: 'gold'|'silver'|'bronze'}.
@@ -909,8 +922,14 @@
     const top = 3 + (s.stars >= 3 ? 1 : 0) + (s.stars >= 5 ? 1 : 0);
     const skill = 1 + Math.floor(rand(s) * rand(s) * top + rand(s) * 0.6 * top / 2);
     const sk = clamp(skill, 1, top), tk = pick(s, ['speedy', 'sloppy', 'frugal', 'steady', 'charming', null, null]);
-    return { name: pick(s, NAMES_A) + ' ' + pick(s, NAMES_B), skill: sk, trait: tk, wage: staffWage(type, sk, tk) };
+    const name = pick(s, NAMES_A) + ' ' + pick(s, NAMES_B);
+    return { name, skill: sk, trait: tk, wage: staffWage(type, sk, tk), hours: wantFor(type + ':' + name + ':' + (s.seed | 0) + ':' + (s.nextId | 0) + ':' + s.day) };
   }
+  // the hours a worker wants a week (Dec 9 2026): from a hash of who they are, never from the game's dice (so every
+  // game plays the same as before up to the hire)
+  function strHash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+  function wantFor(key) { const a = strHash(key), b = strHash(key + '#h'), r = a < HOURS.mix[0] ? HOURS.part : a < HOURS.mix[1] ? HOURS.full : HOURS.more; return r[0] + Math.floor(b * (r[1] - r[0] + 1)); }
+  const wantKind = (h) => (h <= HOURS.part[1] ? 'part-time' : h > HOURS.otOver ? 'wants overtime' : 'full-time');
   function refreshCandidates(s, force) {
     s.cands = s.cands || {};
     for (const type of Object.keys(STAFF_DEFS)) {
@@ -932,6 +951,7 @@
     const st = { id: s.nextId++, type, name: c.name, skill: c.skill, trait: c.trait, xp: 0, mood: 70, x: ENTRANCE.x, y: ENTRANCE.y - 1, path: [], target: null, timer: 0, state: 'idle', wage: c.wage };
     const sh = OFFICE[type] ? 'all' : (shift || STAFF_LIFE.defShift);
     Object.assign(st, { shift: sh, daysOff: OFFICE[type] ? [] : pickDaysOff(s, type, sh), stress: 10, warned: false, off: '', brk: null, brkDue: 0, dutyT: 0, grit: Math.round((0.8 + 0.4 * ((st.id * 0.6180339887) % 1)) * 100) / 100 });
+    if (!OFFICE[type]) st.hoursWant = c.hours > 0 ? c.hours : wantFor(type + ':' + c.name + ':' + st.id); // the hours a week they want (Dec 9 2026); office staff keep office hours
     st.rota = rotaMask(sh, st.daysOff); st.rotaDay = s.day; st.lock = 0; st.ex = []; st.reqNext = s.day + 2 + st.id % 3; st.brkDue = STAFF_LIFE.breakEvery[0] + (st.id * 7) % (STAFF_LIFE.breakEvery[1] - STAFF_LIFE.breakEvery[0]);
     const vi = (s.vacant || []).findIndex(v => v.type === type); if (vi >= 0) s.vacant.splice(vi, 1); // the hole is filled
     s.staff.push(st); if (type === 'scheduler' || (hasScheduler(s) && !OFFICE[type])) planWeek(s);
@@ -1062,6 +1082,7 @@
     // shift changes
     for (const st of s.staff) {
       if (st.rota === undefined) Object.assign(st, { shift: 'all', rota: 0x3fff, daysOff: [], stress: 40, warned: false, off: '', brk: null, brkDue: 20, dutyT: 0, grit: 1 }); // an old save: everyone worked every shift
+      if (!(st.hoursWant > 0) && !OFFICE[st.type]) ensureWant(st); // a save from before Dec 9 2026: the hours he works now
       const want = onShiftNow(s, st) && !sentHomeToday(s, st);
       if (!want) { const why = dayBits(s, st, s.day) ? 'shift' : 'dayoff';
         if (st.off !== 'shift' && st.off !== 'dayoff') { dropWork(s, st); st.brk = null; st.off = why; st.state = 'off'; startPath(s, st, ENTRANCE.x, ENTRANCE.y - 1); }
@@ -1114,6 +1135,9 @@
       const worked = (st.dutyT || 0) > 0;
       if (worked) st.tired = Math.min(90, (st.tired || 0) + L.tire * (staffRoom(s) ? L.roomBuild : 1) * (st.grit || 1) * (st.shift === 'all' ? 1.5 : 1));
       st.stress = clamp(Math.max(st.tired || 0, st.stress - (worked ? L.night : L.dayOff)), 0, 100);
+      { const p = weekPlan(s, st), want = ensureWant(st); // hours (Dec 9 2026): overtime wears on them; too few hours, when they want more, lowers their mood
+        if (worked && p.ot > 0 && p.hours > 0) st.stress = clamp(st.stress + HOURS.otStress * p.ot * dayHours(dayBits(s, st, s.day)) / p.hours, 0, 100);
+        if (want && p.hours < want - HOURS.near) st.mood = clamp((st.mood === undefined ? 70 : st.mood) - HOURS.underMood, 0, 100); }
       if (st.warned && st.stress < L.calm) { st.warned = false; emit(s, { type: 'toast', text: st.name + ' the ' + roleName(st.type) + ' feels better.' }); }
       if (dayBits(s, st, s.day + 1) && rand(s) < L.rough[0]) st.stress = clamp(st.stress + L.rough[1], 0, 100);
       calNight(s, st);
@@ -1147,14 +1171,18 @@
     setRota(s, st, on ? st.rota | bit : st.rota & ~bit); st.lock = (st.lock || 0) | bit;
     return { ok: true, on };
   }
-  function copyRota(s, fromId, toId) {
+  // a week that would put someone past 40 hours is overtime: not without asking him (Dec 9 2026). force: he said yes.
+  const otFrom = (s, st, r) => { const was = st.rota, h0 = weekPlan(s, st); st.rota = r; const h1 = weekPlan(s, st); st.rota = was; return h1.ot > h0.ot ? { id: st.id, name: st.name, hours: h1.hours, ot: h1.ot } : null; };
+  function copyRota(s, fromId, toId, force) {
     const a = s.staff.find(q => q.id === fromId), b = s.staff.find(q => q.id === toId);
     if (!a || !b || a === b || OFFICE[a.type] || OFFICE[b.type] || a.rota === undefined || b.rota === undefined) return { ok: false, reason: 'Pick two different floor staff.' };
+    const ot = !force && otFrom(s, b, a.rota); if (ot) return { ok: false, ot: Object.assign(ot, { copy: a.id }), reason: 'That week is ' + ot.hours + ' h for ' + b.name.split(' ')[0] + ': ' + ot.ot + ' h of overtime. Ask first.' };
     setRota(s, b, a.rota); b.lock = 0x3fff; return { ok: true };
   }
-  function swapRota(s, idA, idB) {
+  function swapRota(s, idA, idB, force) {
     const a = s.staff.find(q => q.id === idA), b = s.staff.find(q => q.id === idB);
     if (!a || !b || a === b || OFFICE[a.type] || OFFICE[b.type] || a.rota === undefined || b.rota === undefined) return { ok: false, reason: 'Pick two different floor staff.' };
+    const ot = !force && (otFrom(s, b, a.rota) || otFrom(s, a, b.rota)); if (ot) return { ok: false, ot: Object.assign(ot, { swap: ot.id === b.id ? a.id : b.id }), reason: 'The swap gives ' + ot.name.split(' ')[0] + ' ' + ot.hours + ' h: ' + ot.ot + ' h of overtime. Ask first.' };
     const ra = a.rota, la = a.lock || 0; setRota(s, a, b.rota); a.lock = b.lock || 0; setRota(s, b, ra); b.lock = la; return { ok: true };
   }
   // how many of each job work a date's half (one-off changes included); a hole is a post with 0
@@ -1166,6 +1194,83 @@
       for (const type of posts(s)) if (!cover(s, d, h, type)) out.push({ day: d, dow: dowOf(s, d), half: h, type });
     }
     return out;
+  }
+  // ---- staff hours and overtime (Dec 9 2026; see HOURS)
+  const dayHours = (b) => (b & 3) === 3 ? HOURS.double : (b & 3) ? HOURS.half : 0;
+  const r1 = (x) => Math.round(x * 10) / 10;
+  function rotaHours(r) { let n = 0; for (let d = 0; d < 7; d++) n += dayHours(r >> (d * 2)); return n; }
+  // a worker with no wanted hours yet (a save from before Dec 9 2026): what he works now, so his calendar starts on target
+  function ensureWant(st) {
+    if (!st || OFFICE[st.type] || (st.hoursWant > 0)) return st && st.hoursWant;
+    st.hoursWant = st.rota === undefined ? HOURS.otOver : clamp(Math.round(rotaHours(st.rota)), HOURS.part[0], HOURS.otOver);
+    return st.hoursWant;
+  }
+  // the calendar's 7 days for one worker: hours, overtime hours, and the halves that run past 40 (in calendar order)
+  function weekPlan(s, st, from, noCalls) { // noCalls: leave out called-in shifts (already paid CAL.callPay times)
+    from = from === undefined ? s.day : from; let sum = 0; const cells = [];
+    if (!st || OFFICE[st.type] || st.rota === undefined) return { hours: 0, ot: 0, cells };
+    for (let d = from; d < from + 7; d++) { let b = dayBits(s, st, d); if (noCalls) for (const e of (st.ex || [])) if (e.day === d && e.on && e.why === 'call') b &= ~(e.half === 2 ? 3 : 1 << e.half);
+      for (let h = 0; h < 2; h++) { if (!(b >> h & 1)) continue; const add = h === 1 && (b & 1) ? HOURS.double - HOURS.half : HOURS.half, before = sum; sum += add;
+        if (sum > HOURS.otOver + 1e-9) cells.push({ day: d, half: h, hrs: r1(Math.min(add, sum - Math.max(before, HOURS.otOver))) }); } }
+    return { hours: r1(sum), ot: r1(Math.max(0, sum - HOURS.otOver)), cells };
+  }
+  // hours for the screens: { want, hours, ot, diff, k: ok | under | over, kind, cells, text }
+  function hoursInfo(s, st) {
+    if (!st || OFFICE[st.type] || st.rota === undefined) return null;
+    const want = ensureWant(st), p = weekPlan(s, st), diff = r1(p.hours - want);
+    const k = diff > HOURS.near ? 'over' : diff < -HOURS.near ? 'under' : 'ok';
+    return { want, hours: p.hours, ot: p.ot, diff, k, kind: wantKind(want), cells: p.cells, text: p.hours + ' / ' + want + ' h' + (p.ot ? ' · ' + p.ot + ' h OT' : '') };
+  }
+  const hourPay = (s, st) => st.wage * STAFF_LIFE.perShift / HOURS.half * ((s.mods && s.mods.wage) || 1);
+  // what one more half-shift on a date would do to a worker's week: { add (hours), hours, ot (the overtime it adds), cost }
+  function addShiftCost(s, st, day, half) {
+    const b = dayBits(s, st, day), p = weekPlan(s, st), add = dayHours(b | (1 << half)) - dayHours(b), hours = r1(p.hours + add), ot = r1(Math.max(0, hours - HOURS.otOver) - p.ot);
+    return { add, hours, ot, cost: Math.round(st.wage * STAFF_LIFE.perShift * ((s.mods && s.mods.wage) || 1) + hourPay(s, st) * (HOURS.otPay - 1) * ot) };
+  }
+  // would this worker say yes to overtime? Deterministic (never a draw from the game's dice): the same ask on the same day
+  // gets the same answer. More likely no when stressed, unhappy, already at the hours he wants, or on his day off;
+  // more likely yes when he wants more hours than 40.
+  function otWilling(s, st, day, half) {
+    if (!st || OFFICE[st.type]) return { yes: false, why: 'office' };
+    const want = ensureWant(st), p = weekPlan(s, st), str = st.stress || 0, mood = st.mood === undefined ? 70 : st.mood, off = day !== undefined && !dayBits(s, st, day);
+    if (str >= STAFF_LIFE.warn || st.warned) return { yes: false, why: 'stress' };
+    const no = clamp(0.12 + Math.max(0, str - 25) / 80 + Math.max(0, 60 - mood) / 100 + (want > HOURS.otOver ? -0.3 : 0) + (p.hours >= want ? 0.15 : 0) + (off ? 0.15 : 0), 0.03, 0.92);
+    const roll = mhash(s, 7300 + st.id * 29 + ((day || 0) % 97) * 3 + (half || 0));
+    return roll < no ? { yes: false, why: str >= 45 ? 'stress' : off ? 'dayoff' : p.hours >= want ? 'enough' : 'plans' } : { yes: true, why: want > HOURS.otOver ? 'money' : 'ok' };
+  }
+  const OT_SAY = { yes: { money: 'Yes please, I could use the money.', ok: 'Okay, just this once.' },
+    no: { stress: "Sorry, I'm worn out. I can't.", dayoff: "That's my day off. I have plans.", enough: 'I already work all the hours I want.', plans: "Sorry, I can't make it that day.", office: 'Office staff keep office hours.' } };
+  // the best person to ask for overtime to cover one hole on one date (null: nobody on that job could)
+  function otOffer(s, day, half, type) {
+    if (cover(s, day, half, type)) return null; let best = null, bv = 1e9;
+    for (const q of s.staff) {
+      if (q.type !== type || OFFICE[q.type] || q.rota === undefined || worksOn(s, q, day, half) || sickOn(q, day) || (q.ex || []).some(e => e.day === day && !e.on)) continue;
+      if (q.otNo === s.day) continue; // he said no today already
+      const c = addShiftCost(s, q, day, half); if (c.ot <= 0) continue; // no overtime: Fill does it without asking
+      const v = (q.stress || 0) + c.ot * 2 - (ensureWant(q) > HOURS.otOver ? 30 : 0) + q.id * 1e-4;
+      if (v < bv) { bv = v; best = { id: q.id, name: q.name, type, day, half, hours: c.hours, ot: c.ot, cost: c.cost }; }
+    }
+    return best;
+  }
+  // the first hole on the calendar that only overtime would cover, with who to ask
+  function otAskFirst(s) { for (const h of calHoles(s)) { const o = otOffer(s, h.day, h.half, h.type); if (o) return o; } return null; }
+  // ask a worker to work overtime: a shift on one date ({ day, half }, a one-off "this date only" change), or another
+  // worker's week ({ copy: fromId }), or a swap ({ swap: otherId }). He may say no. { ok, yes, text, name }
+  function askOvertime(s, id, what) {
+    const st = s.staff.find(q => q.id === id); what = what || {};
+    if (!st || OFFICE[st.type] || st.rota === undefined) return { ok: false, reason: 'Pick someone from the floor staff.' };
+    const first = st.name.split(' ')[0], day = what.day === undefined ? s.day : what.day;
+    if (what.day !== undefined && worksOn(s, st, what.day, what.half)) return { ok: false, reason: first + ' already works then.' };
+    const w = otWilling(s, st, day, what.half || 0); s.stats.ot = s.stats.ot || { yes: 0, no: 0 };
+    if (!w.yes) { st.otNo = s.day; s.stats.ot.no++; const text = first + ': "' + OT_SAY.no[w.why] + '"'; emit(s, { type: 'toast', text: text + ' (said no to overtime)' }); return { ok: true, yes: false, why: w.why, name: st.name, text }; }
+    if (what.copy !== undefined) { const r = copyRota(s, what.copy, id, true); if (!r.ok) return r; }
+    else if (what.swap !== undefined) { const r = swapRota(s, what.swap, id, true); if (!r.ok) return r; }
+    else { if (!(what.half === 0 || what.half === 1) || what.day < s.day || what.day > s.day + 13) return { ok: false, reason: 'Pick a shift on the calendar.' };
+      st.ex = (st.ex || []).filter(e => !(e.day === what.day && e.half === what.half)); st.ex.push({ day: what.day, half: what.half, on: true, why: 'ot' }); }
+    st.stress = clamp((st.stress || 0) + HOURS.otAsk, 0, 100); s.stats.ot.yes++;
+    const text = first + ': "' + OT_SAY.yes[w.why] + '"';
+    emit(s, { type: 'toast', text: text + ' (overtime: 1.5x pay, a little more stress)' });
+    return { ok: true, yes: true, name: st.name, text };
   }
   // fill the week's holes from the same job: the person with the fewest shifts, avoiding doubles, never past a limit,
   // always leaving a day off, never in a cell the player switched off himself. Returns { filled, left }.
@@ -1181,7 +1286,8 @@
           if (halvesOf(q.rota) >= max) continue;
           const other = q.rota & (1 << (d * 2 + 1 - h)); if (other && doublesOf(q.rota) >= dbl) continue;
           if (!(q.rota >> (d * 2) & 3) && 7 - daysWorked(q.rota) <= 1) continue; // keep a day off
-          const v = (other ? 1000 : 0) + halvesOf(q.rota) * 10 + (opt.sched ? 0 : (q.stress || 0) / 20) + q.id * 1e-4;
+          const hrs = rotaHours(q.rota | bit); if (hrs > HOURS.otOver) continue; // never overtime without asking (Dec 9 2026)
+          const v = (other ? 1000 : 0) + (hrs > ensureWant(q) + HOURS.near ? 500 : 0) + halvesOf(q.rota) * 10 + (opt.sched ? 0 : (q.stress || 0) / 20) + q.id * 1e-4; // more than he wants only when nobody else can
           if (v < bv) { bv = v; best = q; }
         }
         if (best) { best.rota |= bit; touched.add(best); filled++; } else left++;
@@ -1189,7 +1295,7 @@
     }
     if (keep) { s.staff.forEach((q, i) => { q.rota = keep[i]; }); return { filled, left }; }
     for (const q of touched) { q.rotaDay = s.day; syncShift(q); }
-    return { filled, left: calHoles(s).length, weekLeft: left }; // left: the holes the calendar shows (next 7 days, by date), so every message counts the same holes (Dec 8 2026, Andy: "the scheduler often said there were holes, but it wasn't always clear on the schedule when they were")
+    return { filled, left: calHoles(s).length, weekLeft: left, ot: opt.noAsk ? null : otAskFirst(s) }; // ot: who to ask to cover a hole left with overtime (Dec 9 2026). left: the holes the calendar shows (next 7 days, by date), so every message counts the same holes (Dec 8 2026, Andy: "the scheduler often said there were holes, but it wasn't always clear on the schedule when they were")
   }
   // one hole on one date (the calendar's Fill button on a red cell): the least busy person on that job who can take it
   function fillHole(s, day, half, type) {
@@ -1201,10 +1307,12 @@
       if (worksOn(s, q, day, half) || (q.ex || []).some(e => e.day === day && !e.on)) continue; // off sick, or a day off you granted
       if (halvesOf(q.rota) >= CAL.fillMax) continue;
       if (!(q.rota >> (d * 2) & 3) && 7 - daysWorked(q.rota) <= 1) continue; // keep a day off
-      const other = q.rota & (1 << (d * 2 + 1 - half)), v = (other ? 1000 : 0) + halvesOf(q.rota) * 10 + (q.stress || 0) / 20 + q.id * 1e-4;
+      const c = addShiftCost(s, q, day, half); if (c.ot > 0) continue; // never overtime without asking (Dec 9 2026)
+      const other = q.rota & (1 << (d * 2 + 1 - half)), v = (other ? 1000 : 0) + (c.hours > ensureWant(q) + HOURS.near ? 500 : 0) + halvesOf(q.rota) * 10 + (q.stress || 0) / 20 + q.id * 1e-4;
       if (v < bv) { bv = v; best = q; }
     }
-    if (!best) return { ok: false, reason: mine.length ? 'Nobody on that job can take another shift: hire someone.' : 'Nobody does that job: hire someone.' };
+    if (!best) { const ot = otOffer(s, day, half, type); // only overtime would cover it: the calendar asks first
+      return { ok: false, ot, reason: ot ? 'Only overtime covers it: ask ' + ot.name.split(' ')[0] + '? (' + ot.ot + ' h at 1.5x)' : mine.length ? 'Nobody on that job can take another shift: hire someone.' : 'Nobody does that job: hire someone.' }; }
     const r = setCell(s, best.id, day, half, true); if (!r.ok) return r;
     return { ok: true, id: best.id, name: best.name, left: calHoles(s).length };
   }
@@ -1216,7 +1324,7 @@
     if (!hasScheduler(s)) return { ok: false, reason: 'Hire a Scheduler first.' };
     const was = new Map();
     for (const q of calStaff(s)) { was.set(q, [q.rota, q.rotaDay]); q.rota = q.rota & (q.lock || 0); }
-    const r = fillHoles(s, { max: CAL.schedMax, doubles: CAL.schedDoubles, sched: true });
+    const r = fillHoles(s, { max: CAL.schedMax, doubles: CAL.schedDoubles, sched: true, noAsk: true });
     for (const [q, [r0, d0]] of was) { q.rotaDay = q.rota !== r0 ? s.day : d0; syncShift(q); }
     return { ok: true, left: calHoles(s).length, holes: calHoles(s) }; // the same holes the calendar marks (Dec 8 2026)
   }
@@ -1262,6 +1370,8 @@
     for (let d = s.day; d < s.day + 7; d++) { const from = 1 - to; if (worksOn(s, st, d, from) && cover(s, d, from, st.type) <= 1) n++; }
     return n;
   }
+  // the overtime hours a yes would add (a double asked for can run past 40 a week): 0 for none
+  function requestOT(s, r) { const st = s.staff.find(q => q.id === r.staff); if (!st || r.kind !== 'double' || st.rota === undefined) return 0; return addShiftCost(s, st, r.day, r.half).ot; }
   // ---- sick days and call-ins
   function callInOptions(s) {
     const out = [], t = halfNow(s);
@@ -1309,7 +1419,7 @@
       makeRequest(s, st);
     }
     if (anyJobs(s)) jobsMorning(s); // jobs you gave to someone with no shift this week wait for someone else (Dec 9 2026)
-    if (hasScheduler(s)) { planWeek(s); for (const r of s.requests.slice()) if (!requestHoles(s, r) && !(r.kind === 'double' && halvesOf((s.staff.find(q => q.id === r.staff) || {}).rota || 0) > CAL.schedMax)) answerRequest(s, r.id, true, 'sched'); }
+    if (hasScheduler(s)) { planWeek(s); for (const r of s.requests.slice()) if (!requestHoles(s, r) && !(r.kind === 'double' && halvesOf((s.staff.find(q => q.id === r.staff) || {}).rota || 0) > CAL.schedMax) && !requestOT(s, r)) answerRequest(s, r.id, true, 'sched'); } // never says yes to overtime (Dec 9 2026): that is yours to decide
   }
   const trainCost = (st) => 150 * st.skill;
   function trainStaff(s, id) {
@@ -1501,6 +1611,84 @@
   // the queues for the screens: [{ id, name, type, jobs: [{ id, text, x, y }], when, now, note }]
   function jobQueues(s) {
     return s.staff.filter(q => jobsOf(q).length).map(q => { const nx = nextShift(s, q); return { id: q.id, name: q.name, type: q.type, now: !!(nx && nx.now), when: nx ? nx.text : 'no shift this week', jobs: q.jobs.map(j => Object.assign({ id: j.id, k: j.k, text: jobText(s, j), doing: q.job === j.id }, jobAt(s, j) || {})) }; });
+  }
+
+  // ---- the worker panel (Andy, Dec 9 2026: "I don't see the ability to click on a worker to figure out what is on their
+  // list of things to do"). What he is doing now, what he will do next (your jobs first, then his own rounds as far as
+  // the sim can tell), and the jobs he could take right now. Reads only: nothing here changes the game.
+  const OFFICE_NOW = { lawyer: 'Reading sponsor fine print in the office', booker: 'On the phone, filling the calendar', scheduler: 'Planning the staff calendar in the office' };
+  function nowText(s, st) {
+    if (st.off === 'break') return 'On a ' + ((st.brk && st.brk.kind) || 'rest') + ' break';
+    if (st.off === 'dayoff') return sickOn(st, s.day) ? 'Off sick today' : 'Day off';
+    if (st.off === 'shift') return sentHomeToday(s, st) ? 'Sent home for the day' : 'Off shift (at home)';
+    if (OFFICE[st.type]) return OFFICE_NOW[st.type] || 'In the office';
+    const walking = st.state !== 'work' && st.path && st.path.length;
+    const j = st.job && jobsOf(st).find(q => q.id === st.job);
+    if (j) { const o = j.k === 'repair' && s.objects.find(q => q.id === j.target), t = jobText(s, j);
+      if (j.k === 'repair') return (walking ? 'Walking to ' : 'Repairing ') + (o ? objLabel(s, o) : 'it') + ' (your job)';
+      if (j.k === 'clean') return walking ? 'Walking to a mess (your job)' : t + ' (your job)';
+      return (walking ? 'On the way: ' : 'Dealing with: ') + t + ' (your job)'; }
+    if (st.type === 'clerk') { const d = s.objects.find(o => o.id === st.desk && o.type === 'desk'); if (!d) return s.objects.some(o => o.type === 'desk') ? 'Heading for the Front Desk' : 'Waiting for a Front Desk to be built';
+      const n = deskLine(s, d.id).length; return st.state === 'desk' ? 'At the Front Desk' + (n ? ' (' + n + ' part' + (n > 1 ? 'ies' : 'y') + ' waiting)' : '') : 'Walking to the Front Desk'; }
+    if (st.type === 'handyman' && st.target) { const o = s.objects.find(q => q.id === st.target); if (o) return (walking ? 'Walking to ' : (o.broken ? 'Repairing ' : 'Servicing ')) + objLabel(s, o); }
+    if (st.type === 'janitor' && st.litterRef) return walking ? 'Walking to a mess' : 'Sweeping up';
+    if (st.type === 'server' && st.order) { const c = s.objects.find(q => q.id === st.order.counter); return st.leg === 'pickup' ? 'Fetching an order' + (c ? ' from the ' + DEFS[c.type].name : '') : 'Bringing an order to a table'; }
+    if (st.type === 'mascot') return 'Cheering up guests';
+    if (st.type === 'security') return 'On patrol';
+    if (st.type === 'ballrunner') return 'Running balls back to the lanes';
+    if (st.type === 'shoecleaner') return 'Cleaning rental shoes';
+    return walking ? 'Walking the floor' : 'Looking for something to do';
+  }
+  // the things on the floor a handyman would see to next, in the order his own rounds pick them (broken first, nearest)
+  function repairsAhead(s, st, skip) {
+    const out = [];
+    for (const o of s.objects) {
+      if (DEFS[o.type].kind === 'decor' || o.closed || skip.has(o.id) || o.id === st.target) continue;
+      if (s.staff.some(q => q !== st && q.type === 'handyman' && q.target === o.id)) continue;
+      const need = o.broken ? 100 : (o.cond < Math.min(55, maxCond(o) - 8) || (o.pins || 0) > 0 ? 100 - o.cond : 0); if (!need) continue;
+      const a = accessOf(o); out.push({ o, v: Math.abs(a.x - st.x) + Math.abs(a.y - st.y) - need * (o.broken ? 1 : 0.2) });
+    }
+    return out.sort((a, b) => a.v - b.v).map(x => x.o);
+  }
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  function roundsText(s, st) {
+    const t = st.type, out = [];
+    if (t === 'handyman') { const skip = new Set(jobsOf(st).filter(j => j.k === 'repair').map(j => j.target)), L = repairsAhead(s, st, skip);
+      for (const o of L.slice(0, 3)) out.push(o.broken ? 'Repair ' + objLabel(s, o) + ' (broken)' : (o.pins || 0) > 0 && o.cond >= 55 ? 'Fix the pins on ' + objLabel(s, o) : 'Check worn ' + objLabel(s, o) + ' (' + Math.round(o.cond) + '%)');
+      if (L.length > 3) out.push('and ' + plural(L.length - 3, 'more thing', 'more things') + ' that need work');
+      if (!L.length) out.push('Walk the floor checking for wear (nothing needs work now)'); }
+    else if (t === 'janitor') { const n = s.litter.length; out.push(n ? 'Sweep up ' + plural(n, 'mess', 'messes') + ', nearest first' : 'Keep the floor clean (it is clean now)'); }
+    else if (t === 'server') { const n = (s.orders || []).length; out.push(n ? 'Take ' + plural(n, 'table order', 'table orders') : 'Wait for table orders'); }
+    else if (t === 'clerk') { let n = 0; for (const o of s.objects) if (o.type === 'desk') n += deskLine(s, o.id).length; out.push(n ? 'Check in ' + plural(n, 'party', 'parties') : 'Check in the next party'); }
+    else if (t === 'shoecleaner') { let n = 0; for (const b of SHOE_BUCKETS) n += ((s.inv.dirty || {})[b.id] || 0); out.push(n ? 'Clean ' + plural(n, 'pair', 'pairs') + ' of returned shoes' : 'Clean shoes as they come back'); }
+    else if (t === 'security') out.push('Patrol and stop trouble before it starts');
+    else if (t === 'mascot') out.push('Cheer up guests and shoo pigeons');
+    else if (t === 'ballrunner') out.push('Bring balls back to the lanes');
+    return out;
+  }
+  function workerPanel(s, id) {
+    const st = s.staff.find(q => q.id === id); if (!st) return null;
+    const office = !!OFFICE[st.type], nx = office ? null : nextShift(s, st), J = jobsOf(st), first = st.name.split(' ')[0], next = [];
+    const onFloor = !st.off && !office;
+    if (!office && !onFloor) next.push(nx ? 'Next shift: ' + nx.text : 'No shift in the next 7 days');
+    for (const j of J) if (j.id !== st.job) next.push('Your job: ' + jobText(s, j));
+    if (!office) { const r = roundsText(s, st); next.push(...(J.length ? r.map((x, i) => (i ? '' : 'then: ') + lc1(x)) : r)); }
+    if (onFloor) { const b = dayBits(s, st, s.day), ends = (b & 2) ? '10 PM' : '4:30 PM'; if (st.brkDue !== undefined && st.brkDue < 12) next.push('A break soon'); next.push('Goes home at ' + ends + (b === 3 ? ' (a double today)' : '')); }
+    const hrs = hoursInfo(s, st);
+    return { id: st.id, name: st.name, first, type: st.type, role: roleName(st.type), office, status: staffStatus(s, st), now: nowText(s, st), next, hours: hrs, wantsMore: !!(hrs && hrs.k === 'under'),
+      jobs: J.map(j => ({ id: j.id, text: jobText(s, j), doing: st.job === j.id })), when: nx ? nx.text : (office ? 'office hours' : 'no shift this week'), canJobs: !office, stress: Math.round(st.stress || 0) };
+  }
+  // the jobs this worker could be given right now (the panel's "Add a job"): a handyman, everything broken or worn; a
+  // janitor, every mess (nearby bits count as one); anyone, the waiting guest problems that are his job
+  function addableJobs(s, id) {
+    const st = s.staff.find(q => q.id === id); if (!st || OFFICE[st.type]) return []; const out = [], mine = jobsOf(st), has = (j) => mine.some(x => sameJob(x, j));
+    if (st.type === 'handyman') for (const o of s.objects) { if (!needsFix(o) || o.closed) continue; const j = { k: 'repair', target: o.id }; if (has(j)) continue;
+      out.push({ job: j, icon: o.broken ? '\u{1F527}' : '⚠', text: 'Repair ' + objLabel(s, o) + (o.broken ? ' (broken)' : (o.pins || 0) > 0 && o.cond >= 55 ? ' (pins missing)' : ' (worn, ' + Math.round(o.cond) + '%)'), v: o.broken ? 0 : 1 + o.cond / 100, x: o.x + o.w / 2, y: o.y + o.h / 2 }); }
+    if (st.type === 'janitor') { const spots = [];
+      for (const l of s.litter) { const sp = spots.find(p => Math.abs(p.x - l.x) < 2.5 && Math.abs(p.y - l.y) < 2.5); if (sp) { sp.n++; sp.sx += l.x; sp.sy += l.y; } else spots.push({ x: l.x, y: l.y, sx: l.x, sy: l.y, n: 1 }); }
+      for (const p of spots) { const j = { k: 'clean', target: 0, x: r1(p.sx / p.n), y: r1(p.sy / p.n) }; if (has(j)) continue; out.push({ job: j, icon: '\u{1F9F9}', text: jobText(s, j) + (p.n > 1 ? ' (' + p.n + ' bits)' : ''), v: 2 - p.n / 10, x: j.x, y: j.y }); } }
+    for (const p of (s.problems || [])) { if (PROBLEMS[p.kind].post !== st.type) continue; const j = { k: 'problem', target: p.id }; if (has(j)) continue; out.push({ job: j, icon: PROBLEMS[p.kind].icon, text: PROBLEMS[p.kind].name, v: -1, x: p.x, y: p.y }); }
+    return out.sort((a, b) => a.v - b.v).slice(0, 12);
   }
 
   // ------------------------------------------------------------------ guests
@@ -3917,7 +4105,7 @@
       const fid = pick(s, FINE_IDS.filter(id => !FINE[id].avail || FINE[id].avail(s))), fine = { id: fid, p: FINE[fid].mk ? FINE[fid].mk(s) : {} };
       const days = Math.round(rr(s, 4, 8)), base = 70 + 28 * clamp(s.stars, 1, 5), wt = C.w + 0.6 * FINE[fid].w;
       const daily = Math.round(base * wt * rr(s, 0.9, 1.15) / 5) * 5;
-      return { id: A.nextId++, sp: sp.id, name: sp.name, icon: sp.icon, line: sp.line, main, fine, days, daily, bonus: Math.round(daily * 1.5 / 10) * 10, penalty: Math.round(daily * 2 / 10) * 10, expires: s.day + 10, strikes: 0, paid: 0, revealed: false, term: 1 };
+      return { id: A.nextId++, sp: sp.id, name: sp.name, icon: sp.icon, line: sp.line, main, fine, days, daily, bonus: Math.round(daily * 1.5 / 10) * 10, penalty: Math.round(daily * 2 / 10) * 10, expires: s.day + ((s.mods && s.mods.adExpire) || 10) /* (Dec 9 2026) a short map: offers turn over faster */, strikes: 0, paid: 0, revealed: false, term: 1 };
     }
     return null;
   }
@@ -4247,8 +4435,14 @@
   // (a morning-and-evening pair costs a little more than one all-day worker used to); days off are unpaid; office staff get the day rate
   function payToday(s, q) { if (q.rota === undefined || OFFICE[q.type]) return q.wage; let h = dayBits(s, q, s.day); if (q.sentHome === s.day && q.homeHalf === 0) h &= 1; /* sent home in the morning: no evening pay */
     if (q.wk && q.wk.day === s.day) h |= q.wk.m; // a half worked is paid, even if the calendar changed since
-    let calls = 0; for (const e of (q.ex || [])) if (e.day === s.day && e.on && e.why === 'call') calls++; // called in: CAL.callPay times the shift
-    return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1) + calls * (CAL.callPay - 1)); }
+    let calls = 0, cb = 0; for (const e of (q.ex || [])) if (e.day === s.day && e.on && e.why === 'call') { calls++; cb |= e.half === 2 ? 3 : 1 << e.half; } // called in: CAL.callPay times the shift
+    return q.wage * STAFF_LIFE.perShift * ((h & 1) + (h >> 1) + calls * (CAL.callPay - 1)) + otPremium(s, q, h & ~cb); }
+  // overtime (Dec 9 2026): the week's overtime hours are paid HOURS.otPay times. Each day worked carries its share of the
+  // week's overtime (its hours x overtime / the week's hours), so a steady week pays exactly the overtime hours at 1.5x.
+  // A called-in shift is already paid 1.5x, so it is left out.
+  function otPremium(s, q, bits) {
+    if (!(bits & 3) || q.rota === undefined || OFFICE[q.type]) return 0; const p = weekPlan(s, q, undefined, true); if (!(p.ot > 0) || !(p.hours > 0)) return 0;
+    return q.wage * STAFF_LIFE.perShift / HOURS.half * (HOURS.otPay - 1) * dayHours(bits) * p.ot / p.hours; }
   function dailyCosts(s) {
     const wages = Math.round(s.staff.reduce((a, q) => a + payToday(s, q), 0) * ((s.mods && s.mods.wage) || 1));
     let upkeep = UPKEEP.base;
@@ -4370,6 +4564,8 @@
     if (!Array.isArray(s.decos)) s.decos = []; s.buzz = clamp(num(s.buzz, DECLINE.buzzStart), 0, 100);
     // JSON turns object references into copies: re-link the janitors' target litter by identity (else loaded games behave differently from live ones)
     for (const q of s.staff) if (q.litterRef) q.litterRef = s.litter.find(l => l.x === q.litterRef.x && l.y === q.litterRef.y) || null;
+    for (const q of s.staff) { if (OFFICE[q.type]) continue; if (!(Number.isFinite(q.hoursWant) && q.hoursWant > 0)) { delete q.hoursWant; ensureWant(q); } } // staff hours (Dec 9 2026): a save from before gets what each worker works now
+    for (const [ty, L] of Object.entries(s.cands || {})) if (Array.isArray(L) && !OFFICE[ty]) for (const c of L) if (c && !(c.hours > 0)) c.hours = wantFor(c.name + ':' + c.wage);
     return s;
   }
   function deserialize(str) {
@@ -4401,6 +4597,8 @@
     // Dec 8 2026: lane reservations, calendar holes
     LB, lbStats, estGame, bookLen, lenText, clockHM, findLaneSlot, laneFree, laneNextFree, laneBusyTo, moveBooking, bookingFix, stuckBookings, laneTimeline, stepLaneBook, phoneCall, lbS, lbById, lbDay, laneOkFor, laneKeeper, lbClose, ctrLanes, deskBook,
     fillHole, holeText,
+    // Dec 9 2026: staff hours and overtime; the worker panel
+    HOURS, wantFor, wantKind, ensureWant, weekPlan, hoursInfo, rotaHours, dayHours, addShiftCost, otWilling, otOffer, otAskFirst, askOvertime, otPremium, requestOT, workerPanel, addableJobs,
     // Dec 9 2026: jobs you assign to a worker (his queue, ahead of his own rounds; carried to his next shift)
     jobsOf, jobFor, jobDead, jobText, jobAt, jobRole, jobCands, nextShift, assignJob, unassignJob, moveJob, reassignJobs, orphanJobs, stepJobs, jobQueues, objLabel, JOB_MAX,
   };

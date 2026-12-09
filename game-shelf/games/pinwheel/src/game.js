@@ -896,7 +896,12 @@
     mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; curSlot = slot; tutActive = false; $('tutorial').classList.add('hidden');
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     if (sim.bankrupt) bankruptModal(); // a bankrupt autosave would otherwise load as a silent, frozen game
+    if (!settings.news9b) { settings.news9b = 1; try { Platform.saveSettings(settings); } catch (e) { /* fine */ } newsLine = { icon: '\u2728', text: NEWS_9B, until: performance.now() + 60000 }; advSig = ''; } // once, on the first Continue after the update
   }
+  // what's new (Dec 9 2026): one line in Coach Spare's ticker, the first time you continue a game after the update (no pop-up)
+  const NEWS_9B = 'New: \u{1F4DD} Your list, tap a worker to see their jobs, hours on the staff calendar.';
+  let newsLine = null;
+  const newsOn = () => !!(newsLine && performance.now() < newsLine.until);
   function toTitle() {
     mode = 'title'; sim = null; sel = null; tool = null; $('title').classList.remove('hidden');
     Platform.hasSave().then(h => { $('t-continue').style.display = h ? '' : 'none'; });
@@ -948,11 +953,13 @@
   function refreshStaffTab(force) {
     if (!sim || tab !== 'staff') return;
     Sim.refreshCandidates(sim);
-    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10) + ':' + Math.round((s.stress || 0) / 5) + ':' + (s.off || '') + ':' + s.shift + ':' + (s.brk ? Math.ceil(s.brk.left) : '') + ':' + Sim.jobsOf(s).map(j => j.id).join('.') + ':' + (s.job || '') + ':' + (s.jobNote ? s.jobNote.text : '')).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50) + '|' + hireShift + '|' + (sim.vacant || []).length + '|' + (sim.dayTime < 54 ? 0 : 1) + '|' + (sim.requests || []).map(r => r.id).join(',') + '|' + Sim.calHoles(sim).length;
+    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10) + ':' + Math.round((s.stress || 0) / 5) + ':' + (s.off || '') + ':' + s.shift + ':' + (s.brk ? Math.ceil(s.brk.left) : '') + ':' + Sim.jobsOf(s).map(j => j.id).join('.') + ':' + (s.job || '') + ':' + (s.jobNote ? s.jobNote.text : '') + ':' + ((Sim.hoursInfo(sim, s) || {}).text || '')).join(',') + '|' + (sel && sel.kind === 'staff' ? sel.id : 0) + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50) + '|' + hireShift + '|' + (sim.vacant || []).length + '|' + (sim.dayTime < 54 ? 0 : 1) + '|' + (sim.requests || []).map(r => r.id).join(',') + '|' + Sim.calHoles(sim).length;
     if (!force && sig === tabSig) return; tabSig = sig;
     const body = $('tabbody'); let html = '';
     // shifts (Dec 7 2026): who is on now, and the holes ("No desk clerk this evening")
     const holes = Sim.staffHoles(sim), onNow = sim.staff.filter(q => !q.off), nreq = (sim.requests || []).length, wk = Sim.calHoles(sim).length;
+    // your crew (Dec 9 2026): tap a name for the worker panel (Now, Next, the jobs you gave, Add a job); the camera flies to them
+    if (sim.staff.length) html += `<h4 style="margin:2px 0 2px">\u{1F465} Your crew <span class="muted" style="font-weight:600;font-size:11px">tap a name: what they are doing and their jobs</span></h4><div id="crew">${sim.staff.map(q => { const stt = Sim.staffStatus(sim, q), nj = Sim.jobsOf(q).length; return `<button data-wopen="${q.id}" class="${sel && sel.kind === 'staff' && sel.id === q.id ? 'sel' : ''}" title="${q.name}, ${STAFF_DEFS[q.type].name}: ${stt.text}"><i class="${stt.k}"></i>${q.name.split(' ')[0]}${nj ? ' \u{1F4CB}' + nj : ''}<small>${STAFF_DEFS[q.type].name}</small></button>`; }).join('')}</div>`;
     html += `<button id="b-cal" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid ${nreq || wk ? '#ffd23f' : '#ffffff33'}"><span class="nm">\u{1F4C5} Weekly calendar</span><span class="cost">${nreq ? nreq + ' request' + (nreq > 1 ? 's' : '') : ''}</span><span class="bl">${wk ? wk + ' hole' + (wk > 1 ? 's' : '') + ' in the next 7 days' : 'Every post covered for the next 7 days'}${sim.staff.some(q => Sim.sickOn(q, sim.day)) ? ' · \u{1F912} someone is off sick' : ''}</span></button>`;
     html += `<button id="b-lanes" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid #ffffff33"><span class="nm">\u{1F3B3} Lane schedule</span><span class="cost"></span><span class="bl">Who has which lane today, and when. Tap a booking to move it.</span></button>`;
     html += `<div class="goal" id="staff-now" style="margin:4px 0 8px"><h4 style="margin:0 0 4px">\u{1F552} On now (${onNow.length} of ${sim.staff.length})</h4>` +
@@ -960,14 +967,15 @@
       sim.staff.filter(q => q.off === 'break').map(q => `<div style="font-size:12px;color:#ffd23f">\u2615 ${q.name} on break, back in ${Sim.realSecs(q.brk.left)}</div>`).join('') +
       holes.map(h => `<div class="req" style="color:#ff8fa3;font-size:12px"><span>\u26A0 ${h.text}</span><button class="mini" data-hirehole="${h.type}:${h.half === 'pm' ? 'pm' : 'am'}" title="Hire someone for that shift">Hire</button></div>`).join('') +
       (sim.vacant || []).map(v => `<div style="font-size:12px" class="muted">${v.name} quit on day ${v.day}. <button class="mini" data-closepost="${v.type}" title="Stop counting this post as a hole">Close the post</button></div>`).join('') + '</div>';
-    html += `<div class="row" style="font-size:12px;margin:0 0 6px" id="hire-shift"><span>New hires work:</span>${Object.entries(Sim.SHIFTS).map(([k, v]) => `<button data-hshift="${k}" class="${hireShift === k ? 'on' : ''}" title="${v.hours}${k === 'all' ? ' (long hours: stress builds fast)' : ''}" style="padding:2px 6px;font-size:11px;${hireShift === k ? 'outline:2px solid var(--accent)' : ''}">${v.name}</button>`).join('')}</div><p class="muted" style="margin:-2px 0 6px;font-size:11px">${Sim.SHIFTS[hireShift].hours}, 2 days off a week.</p>`;
+    html += `<div class="row" style="font-size:12px;margin:0 0 6px" id="hire-shift"><span>New hires work:</span>${Object.entries(Sim.SHIFTS).map(([k, v]) => `<button data-hshift="${k}" class="${hireShift === k ? 'on' : ''}" title="${v.hours}${k === 'all' ? ' (long hours: stress builds fast)' : ''}" style="padding:2px 6px;font-size:11px;${hireShift === k ? 'outline:2px solid var(--accent)' : ''}">${v.name}</button>`).join('')}</div><p class="muted" style="margin:-2px 0 6px;font-size:11px">${Sim.SHIFTS[hireShift].hours}, 2 days off a week: ${hireShift === 'all' ? '60 h a week, 20 h of it overtime (1.5x pay, more stress)' : '32.5 h a week'}.</p>`;
     for (const [type, d] of Object.entries(STAFF_DEFS)) {
       const n = sim.staff.filter(s => s.type === type).length, lk = sim.stars < d.unlock;
       html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>`;
       if (lk) { html += `<p class="muted">Locked (${d.unlock}★)</p>`; continue; }
       if (type === 'scheduler' && sim.day < Sim.CAL.schedDay) { html += `<p class="muted">Hiring from day ${Sim.CAL.schedDay}.</p>`; continue; }
       (sim.cands[type] || []).forEach((c, i) => {
-        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${Sim.OFFICE[type] ? money(c.wage) + '/day' : money(Math.round(c.wage * Sim.STAFF_LIFE.perShift)) + '/shift'}</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}</span></button>`;
+        const hw = !Sim.OFFICE[type] && c.hours > 0 ? `<span class="hw">⏱ Wants ${c.hours} h a week (${Sim.wantKind(c.hours)})${c.hours > Sim.HOURS.otOver ? ': happy to do overtime' : ''}</span>` : '';
+        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${Sim.OFFICE[type] ? money(c.wage) + '/day' : money(Math.round(c.wage * Sim.STAFF_LIFE.perShift)) + '/shift'}</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}${hw}</span></button>`;
       });
     }
     html += '<h4 class="muted" style="margin:10px 0 2px">Your staff</h4>';
@@ -975,7 +983,8 @@
     for (const s of sim.staff) {
       const stt = Sim.staffStatus(sim, s), off = Sim.OFFICE[s.type], str = Math.round(s.stress || 0), DW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       const shiftTxt = off ? 'Office hours' : `${Sim.SHIFTS[s.shift || 'all'].name} shift${(s.daysOff || []).length ? ', off ' + s.daysOff.map(d => DW[d]).join(' + ') : ''}`;
-      html += `<div class="row staff-card" data-staffcard="${s.id}" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid ${s.warned ? '#ff4d6d' : '#ffffff22'};border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span> <b style="color:${stt.k === 'on' ? '#7ae582' : stt.k === 'break' ? '#ffd23f' : '#adb5bd'}">${stt.text}${stt.k === 'break' ? ' ' + stt.left + ' s' : ''}</b><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; ${off ? money(s.wage) + '/day' : money(Math.round(s.wage * Sim.STAFF_LIFE.perShift)) + ' a shift' + (s.shift === 'all' ? ' (2 a day)' : '')}<br>${shiftTxt}` +
+      const hi = Sim.hoursInfo(sim, s);
+      html += `<div class="row staff-card" data-staffcard="${s.id}" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid ${s.warned ? '#ff4d6d' : '#ffffff22'};border-radius:6px"><button data-wopen="${s.id}" title="Open ${s.name.split(' ')[0]}'s panel: what they are doing, what is next, their jobs" style="padding:2px 8px;font-size:12px;font-weight:800;min-height:32px">${s.name} \u{1F441}</button> <span class="muted">${STAFF_DEFS[s.type].name}</span> <b style="color:${stt.k === 'on' ? '#7ae582' : stt.k === 'break' ? '#ffd23f' : '#adb5bd'}">${stt.text}${stt.k === 'break' ? ' ' + stt.left + ' s' : ''}</b><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; ${off ? money(s.wage) + '/day' : money(Math.round(s.wage * Sim.STAFF_LIFE.perShift)) + ' a shift' + (s.shift === 'all' ? ' (2 a day)' : '')}<br>${shiftTxt}${hi ? ' &middot; ' + hoursChip(hi) + (hi.k === 'under' ? ' <span style="color:#ffb703">wants more hours</span>' : '') : ''}` +
         (off ? '' : `<br>Stress ${str} <div class="meter"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></div>${s.warned ? '<b style="color:#ff4d6d">\u26A0 ' + s.name.split(' ')[0] + ' is stressed and may quit</b>' : str >= 55 ? '<span class="muted">Working slower</span>' : ''}`) + '<br>' +
         (off ? '' : `<button data-break="${s.id}" ${s.off ? 'disabled' : ''} title="Send them on a break now (their post is empty meanwhile)" style="padding:2px 6px;font-size:11px">\u2615 Break</button> <button data-sendhome="${s.id}" ${s.off && s.off !== 'break' ? 'disabled' : ''} title="End their shift now: paid for the half-day, stress drops more than a break, the post is empty for the rest of the shift" style="padding:2px 6px;font-size:11px">\u{1F3E0} Send home</button> <button data-shift="${s.id}" title="Switch shift: Morning, Evening, Double" style="padding:2px 6px;font-size:11px">Shift: ${Sim.SHIFTS[s.shift || 'all'].name}</button> `) +
         `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" title="+$5 a day: mood up, stress down" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button>${jobQueueHTML(s)}</div>`;
@@ -994,6 +1003,7 @@
     body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { Sim.fire(sim, +b.dataset.fire); sfx('ui'); refreshStaffTab(true); });
     wireJobQ(body, () => refreshStaffTab(true));
+    body.querySelectorAll('[data-wopen]').forEach(b => b.onclick = () => { openWorker(+b.dataset.wopen, true); refreshStaffTab(true); });
   }
   // a worker's jobs (Dec 9 2026): the list in your order, ↑ sooner, ↓ later, ✕ off; the next shift they start
   function jobQueueHTML(q) {
@@ -1006,6 +1016,127 @@
     root.querySelectorAll('[data-jobup],[data-jobdn],[data-jobdel]').forEach(b => b.onclick = () => {
       const k = b.dataset.jobup ? 'up' : b.dataset.jobdn ? 'dn' : 'del', [sid, jid] = (b.dataset.jobup || b.dataset.jobdn || b.dataset.jobdel).split(':').map(Number);
       const r = k === 'del' ? Sim.unassignJob(sim, sid, jid) : Sim.moveJob(sim, sid, jid, k === 'up' ? -1 : 1); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? (k === 'del' ? 'Taken off the list.' : k === 'up' ? 'Moved up: sooner.' : 'Moved down: later.') : r.reason); if (after) after(); refreshAll(true); });
+  }
+  // ------------------------------------------------------------------ the worker panel (Andy, Dec 9 2026: "I don't see the
+  // ability to click on a worker to figure out what is on their list of things to do (specifically the handyman)")
+  // Tap a worker on the floor (2D or 3D) or a name in the Staff tab: a card over the floor, on every screen size, with
+  // Now, Next, the jobs you gave (↑ ↓ ✕) and Add a job. Always all of it, even with nothing on the list.
+  let wcard = null, wcSig = '', wcAdd = false, wcHold = false, wcFor = 0;
+  const HOUR_COL = { ok: '#3ddc97', under: '#ffb703', over: '#ff5d73' };
+  function hoursChip(hi) { // "32.5 / 40 h · 4 h OT", coloured: green on target, amber under, red over
+    if (!hi) return ''; const col = HOUR_COL[hi.k] || '#fff';
+    return `<span class="hrs ${hi.k}" style="color:${col}" title="${hi.hours} h scheduled in the next 7 days, ${hi.want} h wanted (${hi.kind})${hi.ot ? ', ' + hi.ot + ' h overtime (1.5x pay, more stress)' : ''}">${hi.hours} / ${hi.want} h${hi.ot ? ' <b class="otb">' + hi.ot + ' h OT</b>' : ''}</span>`;
+  }
+  function hoursLine(hi, first) {
+    if (!hi) return '';
+    const why = hi.k === 'under' ? first + ' wants more hours (' + hi.want + ' a week)' : hi.k === 'over' ? 'more hours than ' + first + ' wants (' + hi.want + ')' : 'about the hours ' + first + ' wants';
+    return `<div class="wc-hours ${hi.k}">⏱ This week: ${hoursChip(hi)} <span class="muted">· ${why}${hi.ot ? '; overtime is 1.5x pay and more stress' : ''}</span></div>`;
+  }
+  function emptyJobsText(P) {
+    const how = P.type === 'handyman' ? 'something broken' : P.type === 'janitor' ? 'a mess' : 'a guest problem';
+    return `None yet. Long-press ${how} and pick <b>Hand to ${P.first}</b>, or tap <b>Add a job</b>.`;
+  }
+  function workerCardHTML(P) {
+    const jobs = P.jobs, add = wcAdd && P.canJobs ? Sim.addableJobs(sim, P.id) : [];
+    let h = `<div class="wc-h"><b>${P.name}</b><span class="muted">${P.role}</span><span class="wc-st ${P.status.k}">${P.status.text}</span><button data-wc="close" aria-label="Close the worker panel" title="Close">✕</button></div>`;
+    h += `<div class="wc-sec"><span class="wc-k">Now</span><b class="wc-now">${P.now}</b></div>`;
+    h += `<div class="wc-sec"><span class="wc-k">Next</span><ol class="wc-next">${P.next.slice(0, 5).map(t => `<li>${t}</li>`).join('') || '<li class="muted">Nothing planned</li>'}</ol></div>`;
+    if (P.hours) h += hoursLine(P.hours, P.first);
+    if (P.canJobs) {
+      h += `<div class="wc-jobs"><div class="wc-k" style="margin-bottom:2px">\u{1F4CB} Jobs you gave (${jobs.length})${jobs.length ? ' <span class="muted" style="font-weight:600">done first, in this order</span>' : ''}</div>`;
+      h += jobs.length ? jobs.map((j, i) => `<div class="jr ${j.doing ? 'doing' : ''}"><span>${i + 1}. ${j.text}${j.doing ? ' (on it)' : ''}</span><button data-jobup="${P.id}:${j.id}" ${i ? '' : 'disabled'} aria-label="Sooner" title="Sooner">↑</button><button data-jobdn="${P.id}:${j.id}" ${i < jobs.length - 1 ? '' : 'disabled'} aria-label="Later" title="Later">↓</button><button data-jobdel="${P.id}:${j.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`).join('') : `<p class="wc-empty">${emptyJobsText(P)}</p>`;
+      h += `<button class="wc-add ${wcAdd ? 'on' : ''}" data-wc="add" aria-expanded="${wcAdd}">${wcAdd ? '▴ Close the list' : '➕ Add a job'}</button>`;
+      if (wcAdd) h += add.length ? `<div class="wc-pick" role="list">${add.map((a, i) => `<button data-wcadd="${i}" role="listitem">${a.icon} ${a.text}</button>`).join('')}</div>` : `<p class="wc-empty">Nothing for a ${P.role.toLowerCase()} to do right now.</p>`;
+      h += '</div>';
+    } else h += '<p class="wc-empty">Office staff keep office hours: no floor jobs.</p>';
+    h += `<div class="wc-foot"><button data-wc="show">\u{1F4CD} Show me</button>${P.hours ? '<button data-wc="cal">\u{1F4C5} Calendar</button>' : ''}</div>`;
+    return h;
+  }
+  function ensureWorkerCard() {
+    if (wcard || !document.createElement) return wcard; const st = $('stage'); if (!st || !st.appendChild) return null;
+    wcard = document.createElement('div'); wcard.id = 'wcard'; wcard.className = 'hidden'; if (wcard.setAttribute) { wcard.setAttribute('role', 'dialog'); wcard.setAttribute('aria-label', 'Worker'); }
+    st.appendChild(wcard);
+    if (wcard.addEventListener) {
+      wcard.addEventListener('pointerdown', () => { wcHold = true; }); window.addEventListener('pointerup', () => setTimeout(() => { wcHold = false; }, 0));
+      wcard.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (b) workerCardClick(b); });
+    }
+    return wcard;
+  }
+  function workerCardClick(b) {
+    if (!sim || !b || b.disabled) return; const d = b.dataset || {}, q = sel && sel.kind === 'staff' && sim.staff.find(x => x.id === sel.id); if (!q) return;
+    if (d.wc === 'close') { sfx('ui'); sel = null; wcAdd = false; refreshInspector(); renderWorkerCard(true); return; }
+    if (d.wc === 'add') { sfx('ui'); wcAdd = !wcAdd; renderWorkerCard(true); return; }
+    if (d.wc === 'show') { sfx('ui'); if (Sim.staffShown(q)) focusTile(q.x, q.y); else say(q.name.split(' ')[0] + ' is not in right now: ' + Sim.workerPanel(sim, q.id).when + '.'); return; }
+    if (d.wc === 'cal') { sfx('ui'); calendarModal({ tab: 'staff' }); return; }
+    if (d.wcadd !== undefined) { const a = Sim.addableJobs(sim, q.id)[+d.wcadd]; if (!a) return; const r = Sim.assignJob(sim, q.id, a.job); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? Sim.jobText(sim, a.job) + ': ' + r.text : r.reason); if (r.ok) wcAdd = false; drainJobs(); renderWorkerCard(true); refreshAll(true); return; }
+    if (d.jobup || d.jobdn || d.jobdel) { const k = d.jobup ? 'up' : d.jobdn ? 'dn' : 'del', [sid, jid] = (d.jobup || d.jobdn || d.jobdel).split(':').map(Number);
+      const r = k === 'del' ? Sim.unassignJob(sim, sid, jid) : Sim.moveJob(sim, sid, jid, k === 'up' ? -1 : 1); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? (k === 'del' ? 'Taken off the list.' : k === 'up' ? 'Moved up: sooner.' : 'Moved down: later.') : r.reason); renderWorkerCard(true); refreshAll(true); }
+  }
+  function drainJobs() { if (!sim) return; sim.events = sim.events.filter(ev => !(ev.type === 'job' && ev.stage === 'assign')); } // the say() line already told you
+  function renderWorkerCard(force) {
+    const el = ensureWorkerCard(); if (!el) return;
+    const q = sim && mode === 'play' && sel && sel.kind === 'staff' ? sim.staff.find(x => x.id === sel.id) : null;
+    if (!q || modalOpen) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); wcSig = ''; return; }
+    if (wcFor !== q.id) { wcFor = q.id; wcAdd = false; }
+    if (wcHold && !force) return; // never rebuild under a finger (it would eat the tap)
+    const P = Sim.workerPanel(sim, q.id), add = wcAdd ? Sim.addableJobs(sim, q.id).map(a => a.text).join('|') : '';
+    const sig = JSON.stringify([P.now, P.next, P.jobs, P.status, P.hours && P.hours.text, P.hours && P.hours.k, wcAdd, add]); if (!force && sig === wcSig && !el.classList.contains('hidden')) return; wcSig = sig;
+    el.innerHTML = workerCardHTML(P); el.classList.remove('hidden');
+  }
+  // open a worker's panel from anywhere (the floor, the Staff tab's crew strip): select him, and fly the camera there
+  function openWorker(id, fly) {
+    if (!sim) return; const q = sim.staff.find(x => x.id === id); if (!q) return;
+    sel = { kind: 'staff', id }; wcAdd = false; sfx('ui'); refreshInspector(); renderWorkerCard(true);
+    if (fly) { if (compactUI()) drawer(''); if (Sim.staffShown(q)) focusTile(q.x, q.y); else say(q.name.split(' ')[0] + ' is not in right now: ' + Sim.workerPanel(sim, q.id).when + '.'); }
+  }
+  // who a tap at floor point (fx, fy) means (Dec 9 2026): staff win over guests when both are close (they are what you
+  // tap people for), and the reach grows when the floor is small on screen, so a phone tap lands. Off-shift staff at
+  // home are not on the floor and cannot be tapped.
+  function personAt(fx, fy, cap) {
+    if (!sim) return null; let ppt = 32;
+    try { const r = canvas.getBoundingClientRect(); ppt = T * cam.z * (r.width / Math.max(1, canvas.width)); } catch (e) { /* fine */ }
+    const reach = Math.min(cap || 2.4, Math.max(v3on() ? 1 : 0.75, (canHover ? 18 : 30) / Math.max(1, ppt))); // 30 px on a touch screen, 18 with a mouse
+    let best = null, bd = 1e9;
+    for (const st of sim.staff) { if (!Sim.staffShown(st)) continue; const d = Math.min(Math.hypot(st.x - fx, st.y - fy), Math.hypot(st.x - fx, st.y - 0.35 - fy)); if (d < reach && d * 0.7 < bd) { bd = d * 0.7; best = { kind: 'staff', id: st.id }; } }
+    for (const g of sim.guests) { if (g.delay > 0) continue; const d = Math.hypot(g.x - fx, g.y - fy); if (d < Math.min(reach, 0.9) && d < bd) { bd = d; best = { kind: 'guest', id: g.id }; } }
+    return best;
+  }
+  // in 3D a figure stands up off the floor, so a tap on his body lands on the floor behind him: match taps against
+  // where each worker is drawn on screen instead (his middle, half a tile up)
+  function personAtScreen(cx, cy) {
+    if (!sim || !v3on()) return null; let r; try { r = canvas.getBoundingClientRect(); } catch (e) { return null; }
+    const reach = canHover ? 22 : 34; let best = null, bd = reach;
+    for (const st of sim.staff) { if (!Sim.staffShown(st)) continue;
+      for (const lift of [0.15, 0.55]) { const q = View3D.project(st.x * T, st.y * T, lift, canvas.width, canvas.height); if (q.behind) continue;
+        const d = Math.hypot(r.left + q.x / canvas.width * r.width - cx, r.top + q.y / canvas.height * r.height - cy); if (d < bd) { bd = d; best = { kind: 'staff', id: st.id }; } } }
+    return best;
+  }
+  function ensureDec9bCss() {
+    try {
+      const h = document.head || document.documentElement; if (!h || document.getElementById('dec9b-css')) return;
+      const st = document.createElement('style'); st.id = 'dec9b-css';
+      st.textContent = `#wcard{position:absolute;left:.6rem;bottom:.6rem;z-index:26;width:min(23rem,calc(100% - 1.2rem));max-height:calc(100% - 1.2rem);overflow-y:auto;background:rgba(32,20,46,.97);border:2px solid #7b6cff;border-radius:1rem;padding:.55rem .7rem .6rem;color:#fff;font-size:13px;box-shadow:0 .5rem 1.2rem #000a;text-align:left}
+#wcard.hidden{display:none}#wcard .wc-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px}#wcard .wc-h b{font-size:16px}#wcard .wc-h button{margin-left:auto;min-width:44px;min-height:44px;border-radius:12px;padding:0}
+#wcard .wc-st{font-size:11px;font-weight:800;border-radius:8px;padding:1px 7px;background:#ffffff1c}#wcard .wc-st.on{background:#3ddc9733;color:#bff5dc}#wcard .wc-st.break{background:#ffd23f33;color:#ffe9a8}
+#wcard .wc-sec{display:flex;gap:8px;align-items:flex-start;margin:4px 0}#wcard .wc-k{flex:0 0 auto;min-width:3.2em;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;color:#cfc7ff;padding-top:2px}
+#wcard .wc-now{font-size:15px}#wcard .wc-next{margin:0;padding-left:1.2em}#wcard .wc-next li{margin:1px 0}
+#wcard .wc-hours{margin:6px 0;padding:4px 8px;border-radius:10px;background:#ffffff10;line-height:1.35}#wcard .wc-hours.under{background:#ffb70322}#wcard .wc-hours.over{background:#ff5d7322}
+#wcard .hrs{font-weight:900}#wcard .otb,#modalcard .otb{display:inline-block;font-size:10px;font-weight:900;background:#ff5d2d;color:#fff;border-radius:6px;padding:0 4px;margin-left:3px}
+#wcard .wc-jobs{margin:6px 0 0;padding:6px 8px;border-radius:10px;background:#7b6cff22;border:1px solid #7b6cff66}#wcard .jr{display:flex;align-items:center;gap:4px;margin:3px 0}#wcard .jr span{flex:1}#wcard .jr.doing span{color:#bff5dc;font-weight:800}
+#wcard .jr button{min-width:44px;min-height:44px;padding:0 6px;border-radius:10px;margin:0}#wcard .wc-empty{margin:3px 0;color:#e6defa;line-height:1.35}
+#wcard .wc-add{width:100%;min-height:44px;margin:4px 0 0;border-radius:12px;font-weight:800;background:#3ddc97;color:#08321f}#wcard .wc-add.on{background:#4b4370;color:#fff}
+#wcard .wc-pick{display:flex;flex-direction:column;gap:4px;margin-top:4px}#wcard .wc-pick button{min-height:44px;text-align:left;border-radius:10px;margin:0;padding:4px 10px;font-weight:700}
+#wcard .wc-foot{display:flex;gap:6px;margin-top:6px}#wcard .wc-foot button{flex:1;min-height:44px;border-radius:12px;margin:0;font-weight:800}
+@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#wcard{left:.4rem;right:.4rem;width:auto;bottom:4.2rem;max-height:56%}}
+@media (max-height:520px){#wcard{bottom:.4rem;left:auto;right:.4rem;width:min(22rem,60%);max-height:calc(100% - .8rem)}}
+body.on-title #wcard{display:none!important}
+#crew{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px}#crew button{min-height:44px;border-radius:12px;padding:3px 9px;margin:0;font-size:12px;font-weight:800;text-align:left;line-height:1.15}#crew button small{display:block;font-weight:600;opacity:.85;font-size:10px}#crew button.sel{outline:3px solid #ffd23f}
+#crew button i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:#adb5bd}#crew button i.on{background:#3ddc97}#crew button i.break{background:#ffd23f}
+#modalcard .cal .nm .hrs{display:block;font-weight:800;font-size:10px}#modalcard .cal .c .otc{position:absolute;left:1px;bottom:1px;font-size:8px;line-height:1;font-style:normal;font-weight:900;background:#ff5d2d;color:#fff;border-radius:4px;padding:1px 2px}
+#modalcard .cal-ask.ot{border:2px solid #ff5d2d;background:#ff5d2d22}#modalcard .cal-ask.otres{border:2px solid #7b6cff}
+.item .hw{display:block;font-size:11px;color:#cfc7ff;font-weight:700}`;
+      h.appendChild(st);
+    } catch (e) { /* styling is optional */ }
   }
   function refreshLand() {
     if (!sim) return;
@@ -1024,15 +1155,18 @@
   // (on a phone the Goals drawer, scrolled to the list; on a desktop the list at the top of the right panel flashes)
   function ensureTodoBtn() {
     if (todoBtn || !document.createElement) return; const tb = $('topbar'), sp = tb && tb.querySelector ? tb.querySelector('.spacer') : null; if (!tb || !sp || !tb.insertBefore) return;
-    todoBtn = document.createElement('button'); todoBtn.id = 'btn-todo'; todoBtn.className = 'hidden'; todoBtn.type = 'button'; todoBtn.title = 'Your list: the things you planned. Tap to open it.';
+    todoBtn = document.createElement('button'); todoBtn.id = 'btn-todo'; todoBtn.className = 'dim'; todoBtn.type = 'button'; todoBtn.title = 'Your list: the things you planned. Tap to open it.';
     if (todoBtn.setAttribute) todoBtn.setAttribute('aria-label', 'Your list'); tb.insertBefore(todoBtn, sp); todoBtn.onclick = () => openTodo();
   }
+  // Dec 9 2026 (Andy: "I didn't see the list of my activities"): the button is always there, "📝 0" dimmed when nothing
+  // is planned, and tapping it with an empty list shows the list with one line on how to add to it
+  let todoOpen = false;
   function openTodo() {
-    if (!sim) return; sfx('ui'); refreshTodo(true); const n = Clarity.todo(sim).length, right = $('right');
+    if (!sim) return; sfx('ui'); todoOpen = true; refreshTodo(true); const n = Clarity.todo(sim).length, right = $('right');
     if (compactUI()) drawer('right');
     if (right && todoEl) { try { right.scrollTop = Math.max(0, (todoEl.offsetTop || 0) - 6); } catch (e) { /* fine */ } }
     if (todoEl && todoEl.classList) { todoEl.classList.remove('flash'); void todoEl.offsetWidth; todoEl.classList.add('flash'); setTimeout(() => { if (todoEl) todoEl.classList.remove('flash'); }, 1500); }
-    if (!compactUI()) say(n ? 'Your list (' + n + ') is at the top right. Tap a thing to go there and do it.' : 'Your list is empty. "Plan it" on Coach\'s card puts things here.');
+    if (!compactUI()) say(n ? 'Your list (' + n + ') is at the top right. Tap a thing to go there and do it.' : 'Your list is at the top right. Nothing planned yet: "Plan it" on Coach\'s card puts things there.');
   }
   // Fly there first (Dec 9 2026, Andy said yes): a thing tied to a spot on the floor glides the camera there and the spot
   // pulses, then the action happens (a one-tap job is done, a build tool opens with the ghost on a free spot near it).
@@ -1064,13 +1198,15 @@
     if (!todoEl) { todoEl = document.createElement('section'); todoEl.id = 'todobox'; if (todoEl.setAttribute) todoEl.setAttribute('aria-label', 'Your list'); const gb = $('goalsbox'); if (gb && gb.parentNode === right && right.insertBefore) right.insertBefore(todoEl, gb); else if (right.appendChild) right.appendChild(todoEl);
       if (todoEl.addEventListener) todoEl.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
         if (b.dataset.tododel) { Clarity.todoRemove(sim, b.dataset.tododel); sfx('ui'); refreshTodo(true); return; }
+        if (b.dataset.todoclose) { todoOpen = false; sfx('ui'); refreshTodo(true); return; }
         if (b.dataset.todo) { const t = Clarity.todo(sim).find(x => x.id === b.dataset.todo); if (!t) return; const pl = actPlace(t); sfx('ui');
           flyThen(pl && pl.at, () => { if (!sim) return; const r = Clarity.todoDo(sim, t.id); // the camera is there: now do it
             if (r.ui) { sfx('ui'); uiAct(r.ui, pl && pl.spot); } else { sfx(r.ok ? 'build' : 'bad'); say(r.msg); } refreshTodo(true); refreshAll(true); }); } }); }
-    const L = Clarity.todo(sim), hot = !!(sim.orphans && sim.orphans.length), sig = L.map(t => t.id + t.title).join('|') + '|' + Math.floor(sim.cash / 25) + '|' + hot; if (!force && sig === todoSig) return; todoSig = sig;
-    if (todoBtn) { todoBtn.textContent = '\u{1F4DD} ' + L.length; if (todoBtn.classList) { todoBtn.classList.toggle('hidden', !L.length); todoBtn.classList.toggle('hot', hot); } if (todoBtn.setAttribute) todoBtn.setAttribute('aria-label', 'Your list: ' + L.length + (L.length === 1 ? ' thing' : ' things') + (hot ? ', a job needs a new worker' : '')); }
-    if (todoEl.classList) todoEl.classList.toggle('hidden', !L.length);
-    todoEl.innerHTML = L.length ? `<h3><span>\u{1F4DD} Your list</span><em>${L.length}</em></h3>` + L.slice(0, 6).map(t => { const pl = Clarity.placeOf(sim, t) || (t.act && t.act.k === 'tool'); return `<div class="todo"><button class="tdo" data-todo="${t.id}" title="${pl ? 'Go there and do it' : 'Do it now'}">${t.icon} ${t.title}<small>${t.label || 'Do it'}${pl ? ' <span class="pin" aria-label="goes there first">\u{1F4CD}</span>' : ''}</small></button><button class="tdel" data-tododel="${t.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`; }).join('') + (L.length > 6 ? `<p class="muted" style="margin:2px 0;font-size:12px">+${L.length - 6} more</p>` : '') : '';
+    const L = Clarity.todo(sim), hot = !!(sim.orphans && sim.orphans.length), sig = L.map(t => t.id + t.title).join('|') + '|' + Math.floor(sim.cash / 25) + '|' + hot + '|' + todoOpen; if (!force && sig === todoSig) return; todoSig = sig;
+    if (todoBtn) { todoBtn.textContent = '\u{1F4DD} ' + L.length; if (todoBtn.classList) { todoBtn.classList.remove('hidden'); todoBtn.classList.toggle('dim', !L.length && !hot); todoBtn.classList.toggle('hot', hot); } if (todoBtn.setAttribute) todoBtn.setAttribute('aria-label', 'Your list: ' + L.length + (L.length === 1 ? ' thing' : ' things') + (hot ? ', a job needs a new worker' : '') + '. Tap to open it.'); } // always in the top bar (Dec 9 2026)
+    if (L.length) todoOpen = false; // the list shows itself once it has something on it
+    if (todoEl.classList) todoEl.classList.toggle('hidden', !L.length && !todoOpen);
+    todoEl.innerHTML = !L.length && todoOpen ? `<h3><span>\u{1F4DD} Your list</span><em>0</em><button class="tdel" data-todoclose="1" aria-label="Close Your list" title="Close" style="min-width:44px;min-height:44px">✕</button></h3><p class="todo-empty">Nothing planned yet. Tap <b>\u{1F4DD} Plan it</b> on a Coach card or in the closing report, or long-press something on the floor.</p>` : L.length ? `<h3><span>\u{1F4DD} Your list</span><em>${L.length}</em></h3>` + L.slice(0, 6).map(t => { const pl = Clarity.placeOf(sim, t) || (t.act && t.act.k === 'tool'); return `<div class="todo"><button class="tdo" data-todo="${t.id}" title="${pl ? 'Go there and do it' : 'Do it now'}">${t.icon} ${t.title}<small>${t.label || 'Do it'}${pl ? ' <span class="pin" aria-label="goes there first">\u{1F4CD}</span>' : ''}</small></button><button class="tdel" data-tododel="${t.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`; }).join('') + (L.length > 6 ? `<p class="muted" style="margin:2px 0;font-size:12px">+${L.length - 6} more</p>` : '') : '';
   }
 
   // ------------------------------------------------------------------ right panel
@@ -1200,9 +1336,8 @@
     } else {
       el.innerHTML = `<h4>${e.name} the ${STAFF_DEFS[e.type].name}</h4><div class="row"><span>Skill</span><span>${stars(e.skill)}</span></div><div class="row"><span>Quirk</span><span>${traitTxt(e.trait)}</span></div>
         <div class="row"><span>Mood</span><span>${Math.round(e.mood)}</span></div>${meter(e.mood)}<div class="row"><span>Wage</span><span>${money(e.wage)}/day</span></div>
-        <div class="row"><span>Doing</span><span>${(() => { const jb = e.job && Sim.jobsOf(e).find(j => j.id === e.job); return jb ? 'your job: ' + Sim.jobText(sim, jb) : e.state; })()}</span></div>${jobQueueHTML(e)}<div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
+        <div class="row"><span>Now</span><span>${Sim.workerPanel(sim, e.id).now}</span></div>${Sim.hoursInfo(sim, e) ? '<div class="row"><span>This week</span><span>' + hoursChip(Sim.hoursInfo(sim, e)) + '</span></div>' : ''}<p class="muted" style="margin:2px 0;font-size:12px">Their jobs and Add a job are on the card over the floor.</p><div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
       wireJobQ(el, () => refreshInspector());
-      if (inspJob !== e.id && Sim.jobsOf(e).length && compactUI()) { inspJob = e.id; const rt = $('right'), sb = $('selbox'); if (rt && sb) setTimeout(() => { try { rt.scrollTop = Math.max(0, (sb.offsetTop || 0) - 6); } catch (er) { /* fine */ } }, 220); } // tapping a worker with jobs on a phone: his list in view
       $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
       $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
       $('i-fire').onclick = () => { Sim.fire(sim, e.id); sel = null; sfx('ui'); };
@@ -1357,7 +1492,7 @@ body.bigtext #advisor{zoom:1.18}`;
     el.classList.toggle('hidden', !!tutActive && !tr.total);
     const adv = showCard ? Clarity.best(sim) : null, min = settings.advisorMin != null ? !!settings.advisorMin : (typeof matchMedia === 'function' && matchMedia('(max-width: 700px), (max-height: 520px)').matches); // on a phone Coach Spare starts as a one-line chip so he doesn't cover the floor (Andy, Dec 5, 2026); tap it to open
     const rec = showCard ? Clarity.recent(sim) : [];
-    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, adv && adv.fire, adv && adv.hand && adv.hand.label, adv && adv.hand && adv.hand.cands && adv.hand.cands.map(c => c.id + c.when).join(), advPick, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive, showCard && (Clarity.ticker(sim) || {}).text, Clarity.onFire(sim).map(f => f.id).join(), adv && adv.fire ? ((Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) || {}).title || '') : '']);
+    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, adv && adv.fire, adv && adv.hand && adv.hand.label, adv && adv.hand && adv.hand.cands && adv.hand.cands.map(c => c.id + c.when).join(), advPick, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive, newsOn(), showCard && (Clarity.ticker(sim) || {}).text, Clarity.onFire(sim).map(f => f.id).join(), adv && adv.fire ? ((Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) || {}).title || '') : '']);
     if (sig === advSig) return; advSig = sig;
     let h = '';
     // Dec 8 2026 (Andy: "less DO THIS NOW and more HERE'S THE NEXT THING ON YOUR LIST and leave ON FIRE for things that
@@ -1372,7 +1507,8 @@ body.bigtext #advisor{zoom:1.18}`;
     // under an ON FIRE card, the calm next thing on your list stays in view (one line, with its own buttons)
     const nxt = adv && adv.fire && !min ? Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) : null;
     if (nxt) h += `<div class="adv-card next small" role="status" aria-label="Then, next on your list"><div class="adv-t" style="margin:0 0 3px;font-size:12px" title="${esc(nxt.why)}"><span class="pill" style="font-size:10px;padding:0 6px;border-radius:9px;background:#7b6cff;color:#fff;font-weight:800">\u{1F4DD} Then, next on your list</span> ${nxt.icon} ${nxt.title}</div><div class="adv-b"><button class="go" data-adv2="do">${nxt.label || 'Do it'}</button><button class="plan" data-adv2="plan">\u{1F4DD} Plan it</button></div></div>`;
-    if (tick && !min) h += `<div class="adv-tick" role="note" title="${esc(tick.text)}">${tick.icon} ${tick.text}</div>`; // words only: a one-line ticker, never a card
+    if (newsOn()) h += `<div class="adv-tick news" role="note" title="${esc(newsLine.text)}" style="border:1px solid #3ddc97;white-space:normal">${newsLine.icon} ${newsLine.text}</div>`; // what's new (Dec 9 2026): shown even when Coach Spare is folded up
+    else if (tick && !min) h += `<div class="adv-tick" role="note" title="${esc(tick.text)}">${tick.icon} ${tick.text}</div>`; // words only: a one-line ticker, never a card
     if (rec.length && !min) h += '<div class="adv-again"><small>Again:</small>' + rec.map(r => `<button data-again="${r.i}" ${r.ok ? '' : 'disabled'} title="Also in ${r.where}">↻ ${r.label}</button>`).join('') + '</div>';
     const listN = tr.total - (tr.fireRows || 0);
     if (tr.total || fireN) h += `<button class="adv-chip ${fireN ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${fireN ? '\u{1F525} ' + fireN + ' costing money' : ''}${fireN && listN > 0 ? ' · ' : ''}${listN > 0 ? '\u{1F4DD} ' + listN + ' to look at' : ''} ${advFire ? '▴' : '▾'}</button>`;
@@ -1419,7 +1555,7 @@ body.bigtext #advisor{zoom:1.18}`;
       refreshAlerts(force);
     }
     $('hint').textContent = hint(); refreshTutorial();
-    if (force || hudT <= 0) { hudT = 0.3; refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); refreshTodo(); if (hoverHit) showHover(); const ms = Clarity.milestone(sim); if (ms) celebrate(ms); }
+    if (force || hudT <= 0) { hudT = 0.3; ensureDec9bCss(); refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); refreshTodo(); renderWorkerCard(); if (hoverHit) showHover(); const ms = Clarity.milestone(sim); if (ms) celebrate(ms); }
   }
 
   // ------------------------------------------------------------------ events from sim
@@ -1629,9 +1765,7 @@ body.bigtext #advisor{zoom:1.18}`;
   // hover card: what is under the mouse, and for guests and staff what they will do next (intents, from clarity.js)
   let hoverEl = null, hoverHit = null;
   function hitAt(px, py) {
-    if (!sim) return null; const fx = px / T, fy = py / T; let hit = null, best = 0.7;
-    for (const g of sim.guests) { if (g.delay > 0) continue; const d = Math.hypot(g.x - fx, g.y - fy); if (d < best) { best = d; hit = { kind: 'guest', id: g.id }; } }
-    for (const s of sim.staff) { const d = Math.hypot(s.x - fx, s.y - fy); if (d < best + 0.1) { best = d; hit = { kind: 'staff', id: s.id }; } }
+    if (!sim) return null; const fx = px / T, fy = py / T; let hit = personAt(fx, fy); // staff first, a bigger reach on a phone (Dec 9 2026)
     if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
     return hit;
   }
@@ -1681,16 +1815,15 @@ body.bigtext #advisor{zoom:1.18}`;
     const fx = mouse.px / T, fy = mouse.py / T;
     if (performance.now() < lpUntil) return; // a long-press just opened the choices: the tap that follows it is not a tap
     if (radialEl && !radialEl.classList.contains('hidden')) closeRadial();
-    if (calm()) { const t = fixTargetAt(fx, fy); if (t) { doTap(t); return; } } // tap to fix: no card in between
+    const near = personAtScreen(e.clientX, e.clientY) || personAt(fx, fy, 1), who = near || personAt(fx, fy), onHim = !!(near && near.kind === 'staff'); // (Dec 9 2026) a tap right on a worker opens his panel, even next to something broken
+    if (calm()) { const t = fixTargetAt(fx, fy); if (t && (t.kind === 'problem' || !onHim || (t.kind === 'staff' && t.id === who.id))) { doTap(t); return; } } // tap to fix: no card in between
     { const p = problemAt(fx, fy); if (p) { sfx('ui'); problemModal(p.id); return; } }
-    let hit = null, best = 0.7;
-    for (const g of sim.guests) { const d = Math.hypot(g.x - fx, g.y - fy); if (d < best) { best = d; hit = { kind: 'guest', id: g.id }; } }
-    for (const s of sim.staff) { const d = Math.hypot(s.x - fx, s.y - fy); if (d < best + 0.1) { best = d; hit = { kind: 'staff', id: s.id }; } }
+    let hit = who; // a worker or a guest; staff first, with a reach that suits a finger on a phone, in 2D and 3D (Dec 9 2026)
     if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
     if (!hit && sim) { const tx = Math.floor(fx), ty = Math.floor(fy), nx = Sim.PLOTS[sim.plot + 1], P = Sim.PLOTS[sim.plot];
       if (nx && !Sim.walkable(sim, tx, ty) && tx >= nx.x0 && tx < nx.x1 && ty >= nx.y0 && ty < nx.y1 && !(tx >= P.x0 && tx < P.x1 && ty >= P.y0 && ty < P.y1)) { sfx('ui'); landModal(); return; } }
     if (!hit) { const now = performance.now(); if (lastEmpty && now - lastEmpty.t < 400 && Math.hypot(e.clientX - lastEmpty.x, e.clientY - lastEmpty.y) < 36) { lastEmpty = null; centerView(); sfx('ui'); return; } lastEmpty = { t: now, x: e.clientX, y: e.clientY }; } // double-tap empty floor: Center (Dec 8 2026)
-    sel = hit; sfx('ui'); refreshInspector();
+    sel = hit; sfx('ui'); refreshInspector(); if (hit && hit.kind === 'staff') { wcAdd = false; renderWorkerCard(true); } // the worker panel (Dec 9 2026)
     if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal();
       if (o && o.type === 'desk') { const L = Sim.deskLine(sim, o.id); if (L.length) { deskTake = L[0].id; refreshDeskCard(true); } else say('Nobody is waiting at the Front Desk.'); } }
   });
@@ -2243,7 +2376,7 @@ body.bigtext #advisor{zoom:1.18}`;
 #modalcard .prob .worse{color:#ffb3c0;font-weight:700}#modalcard .prob .foot{display:flex;gap:8px;margin-top:6px}#modalcard .prob .foot button{flex:1;min-height:44px;border-radius:12px}
 .goal.waiting{border-color:#ffd23f!important}.goal.waiting .req{align-items:center}.goal.waiting .mini{min-height:36px;padding:0 10px;font-weight:800}@media (max-width:760px),(orientation:portrait) and (max-width:1100px){.goal.waiting .mini{min-height:44px}}
 #toasts .toast .show.handle{background:#ffd23f;color:#231a00}
-@media (max-width:520px){#modalcard.wide{padding:.6rem .25rem .8rem;border-radius:1.1rem}#modalcard.wide h2{font-size:1.25rem}#modalcard .cal{grid-template-columns:44px repeat(7,minmax(44px,1fr));gap:1px}#modalcard .cal .nm small,#modalcard .cal .hl{font-size:9px}#modalcard .cal .nm{padding:2px 3px;font-size:10px}#modalcard .cal .dh{font-size:10px}#modalcard .cal-tools button{padding:4px 8px;font-size:12px}#modalcard .cal-sub{font-size:12px}}`;
+@media (max-width:520px){#modalcard.wide{padding:.6rem .25rem .8rem;border-radius:1.1rem}#modalcard.wide h2{font-size:1.25rem}#modalcard .cal{grid-template-columns:52px repeat(7,minmax(42px,1fr));gap:1px}#modalcard .cal .nm small,#modalcard .cal .hl{font-size:9px}#modalcard .cal .nm{padding:2px 3px;font-size:10px}#modalcard .cal .dh{font-size:10px}#modalcard .cal-tools button{padding:4px 8px;font-size:12px}#modalcard .cal-sub{font-size:12px}}`;
       h.appendChild(st);
     } catch (e) { /* styling is optional */ }
   }
@@ -2294,7 +2427,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
 #topbar>#btn-todo{min-height:44px;min-width:44px;padding:.3rem .6rem;border-radius:.8rem;font-weight:800;font-size:.95rem;white-space:nowrap;--c:#7b6cff;--e:#3b2f99;color:#fff}#topbar>#btn-todo::before{display:none}#topbar>#btn-todo.hidden{display:none}#btn-todo.hot{--c:#c4162f;--e:#5e0a18;animation:pulse 1s infinite}body.calm #btn-todo.hot{animation:none}
 #todobox{flex:0 0 auto}@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#right>#todobox,#right>#goalsbox,#right>#selbox{flex:0 0 auto}#right>#selbox{position:static;min-height:0}}
 #todobox.flash{animation:todoflash .45s 3 steps(2)}@keyframes todoflash{50%{border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f88}}body.calm #todobox.flash{animation:none;border-color:#ffd23f}
-#todobox .tdo .pin{font-size:11px;opacity:.85;margin-left:4px}
+#todobox .tdo .pin{font-size:11px;opacity:.85;margin-left:4px}#btn-todo.dim{opacity:.6;--c:#4b4370;--e:#2a2346}#todobox .todo-empty{margin:2px 0 4px;font-size:13px;line-height:1.35;color:#e6defa}#todobox h3 .tdel{margin-left:2px}
 .jobq{margin:4px 0 2px;padding:4px 6px;border-radius:8px;background:#7b6cff22;border:1px solid #7b6cff66;font-size:12px;text-align:left}.jobq b{color:#cfc7ff}.jobq .jr{display:flex;align-items:center;gap:4px;margin:2px 0}.jobq .jr span{flex:1}.jobq .jr.doing span{color:#bff5dc;font-weight:800}
 .jobq button{min-width:44px;min-height:44px;padding:0 6px;font-size:13px;border-radius:9px;margin:0}.jobq .note{color:var(--muted);font-size:11px}
 #modalcard .rpt .jobsum{text-align:left;margin:6px 0;padding:6px 10px;border-radius:12px;background:#7b6cff22;border:2px solid #7b6cff;font-size:14px}#modalcard .rpt .jobsum div{margin:2px 0}
@@ -2307,6 +2440,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
   const POST_COL = { clerk: '#3a86ff', handyman: '#f77f00', janitor: '#2a9d8f', security: '#5a67d8', server: '#e63946', shoecleaner: '#00a896', mascot: '#8d5524', ballrunner: '#6a4c93' };
   const DW3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   let calMode = null, calPick = 0, calTab = 'staff', calHole = null, calOnlyHoles = false, tlSel = 0, tlPtT = 0;
+  let calOT = null, calOTres = null; // overtime (Dec 9 2026): the ask waiting for your answer, and the last answer
   // the shift a time of day belongs to, for a hire from a hole
   const holeKey = (h) => h.day + ':' + h.half + ':' + h.type;
   function calendarHTML(S) {
@@ -2314,18 +2448,24 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     // the holes (Dec 8 2026, Andy: "the scheduler often said there were holes, but it wasn't always clear on the schedule
     // when they were"): one list, Sim.calHoles, used by every count in the game, marked here cell by cell in red
     const holes = Sim.calHoles(S), hk = new Set(holes.map(holeKey)), sel = calHole && hk.has(holeKey(calHole)) ? calHole : null;
-    let h = `<h2 style="margin:0 0 .2rem">\u{1F4C5} Staff calendar</h2><p class="cal-sub">The next 7 days, starting today. Tap a cell to switch a shift on or off: ☀ morning ${Sim.SHIFTS.am.hours}, \u{1F319} evening ${Sim.SHIFTS.pm.hours}. A cell you set repeats every week.${sched ? ' Your Scheduler plans the rest every morning; cells you set stay as you set them.' : ''}</p>`;
+    let h = `<h2 style="margin:0 0 .2rem">\u{1F4C5} Staff calendar</h2><p class="cal-sub">The next 7 days, starting today. Tap a cell to switch a shift on or off: ☀ morning ${Sim.SHIFTS.am.hours}, \u{1F319} evening ${Sim.SHIFTS.pm.hours} (${Sim.HOURS.half} h each, ${Sim.HOURS.double} h for both). A cell you set repeats every week. Next to each name: hours this week / hours they want. Over ${Sim.HOURS.otOver} h is overtime (OT): 1.5x pay and more stress.${sched ? ' Your Scheduler plans the rest every morning; cells you set stay as you set them.' : ''}</p>`;
+    // overtime (Dec 9 2026): Fill holes, the Scheduler and Copy a week never plan it; when only overtime would cover a hole, you are asked
+    if (calOT) { const o = calOT, q = S.staff.find(x => x.id === o.id);
+      if (q) { const what = o.copy !== undefined ? 'take ' + ((S.staff.find(x => x.id === o.copy) || {}).name || 'that').split(' ')[0] + "'s week (" + o.hours + ' h)' : o.swap !== undefined ? 'swap weeks (' + o.hours + ' h for ' + q.name.split(' ')[0] + ')' : 'cover ' + Sim.holeText(S, o).split(':')[0].toLowerCase() + ' (' + o.hours + ' h this week)';
+        h += `<div class="cal-ask ot" role="alertdialog" aria-label="Overtime question"><span class="q">⏱ <b>Ask ${q.name.split(' ')[0]} to work overtime?</b> to ${what}<br><small>${o.ot} h of overtime at 1.5x pay${o.cost ? ' (+' + money(o.cost) + ')' : ''}, and more stress. ${q.name.split(' ')[0]} may say no.</small></span><button class="yes" data-otask="1">Ask ${q.name.split(' ')[0]}</button><button data-otask="0">Not now</button></div>`; }
+      else calOT = null; }
+    if (calOTres) h += `<div class="cal-ask otres" role="status"><span class="q">${calOTres.yes ? '\u{1F44D}' : '\u{1F645}'} ${calOTres.text}</span><button data-otask="ok">OK</button></div>`;
     if (holes.length) h += `<div class="holebar" role="status"><b>⚠ ${holes.length} hole${holes.length > 1 ? 's' : ''} this week</b> <span class="muted">(red ✗ below; tap one)</span>${holes.slice(0, 8).map(x => `<button data-holepick="${holeKey(x)}" class="${sel && holeKey(sel) === holeKey(x) ? 'on' : ''}">${Sim.holeText(S, x).replace(': no ', ' · ')}</button>`).join('')}${holes.length > 8 ? `<span class="muted">+${holes.length - 8} more</span>` : ''}<button data-cal="only" class="${calOnlyHoles ? 'on' : ''}" title="Show only the jobs with holes">${calOnlyHoles ? 'Show everyone' : 'Only the holes'}</button></div>`;
     else h += '<div class="holebar" style="border-color:#3ddc97;background:#3ddc9722"><b style="color:#bff5dc">✓ No holes: every post is covered for the next 7 days.</b></div>';
     if (sel) { Sim.refreshCandidates(S); const nm = STAFF_DEFS[sel.type].name, bc = (S.cands && S.cands[sel.type] || [])[0];
       h += `<div class="hole-act" id="hole-act"><span style="flex:1 1 200px"><b>${Sim.holeText(S, sel)}</b><br><small>Fill it from the crew, hire someone for ${sel.half ? 'evenings' : 'mornings'}, or let the Scheduler plan it.</small></span><button data-holedo="fill">\u{1F9E9} Fill</button>${S.stars >= (STAFF_DEFS[sel.type].unlock || 0) ? `<button data-holedo="hire">\u{1F464} Hire a ${nm}${bc ? ' (' + money(Math.round(bc.wage * Sim.STAFF_LIFE.perShift)) + '/shift)' : ''}</button>` : ''}${sched ? '<button data-holedo="sched">\u{1F916} Ask the Scheduler</button>' : S.day >= Sim.CAL.schedDay ? '<button data-holedo="hiresched">\u{1F916} Hire a Scheduler</button>' : ''}</div>`; }
     for (const r of (S.requests || [])) { const q = S.staff.find(x => x.id === r.staff); if (!q) continue; const hn = Sim.requestHoles(S, r);
-      h += `<div class="cal-ask"><span class="q">\u{1F4AC} <b>${q.name}</b> <span class="muted">(${STAFF_DEFS[q.type].name})</span> asks: "${r.text}"<br><small>${hn ? 'A yes leaves ' + hn + ' hole' + (hn > 1 ? 's' : '') + '.' : 'Nobody is left short by a yes.'} Yes: stress -${Sim.CAL.grant}. No: stress +${Sim.CAL.deny}. Answer by day ${r.until}.</small></span><button class="yes" data-req="${r.id}:1">Yes</button><button data-req="${r.id}:0">No</button></div>`; }
+      h += `<div class="cal-ask"><span class="q">\u{1F4AC} <b>${q.name}</b> <span class="muted">(${STAFF_DEFS[q.type].name})</span> asks: "${r.text}"<br><small>${hn ? 'A yes leaves ' + hn + ' hole' + (hn > 1 ? 's' : '') + '.' : 'Nobody is left short by a yes.'}${Sim.requestOT(S, r) ? ' <b class="otb">OT</b> A yes is ' + Sim.requestOT(S, r) + ' h of overtime (1.5x pay).' : ''} Yes: stress -${Sim.CAL.grant}. No: stress +${Sim.CAL.deny}. Answer by day ${r.until}.</small></span><button class="yes" data-req="${r.id}:1">Yes</button><button data-req="${r.id}:0">No</button></div>`; }
     const calls = Sim.callInOptions(S), sickToday = staff.filter(q => Sim.sickOn(q, S.day));
     for (const q of sickToday) { const opts = calls.filter(o => o.type === q.type).slice(0, 2);
       h += `<div class="cal-ask"><span class="q">\u{1F912} <b>${q.name}</b> called in sick today.${opts.length ? ' Call someone in (' + Sim.CAL.callPay + 'x pay, stress +' + Sim.CAL.callStress + '):' : ' Nobody else on this job can come in.'}</span>${opts.map(o => `<button data-callin="${o.id}:${o.half}">${o.name.split(' ')[0]} for the ${o.half ? 'evening' : 'morning'} ${money(o.pay)}</button>`).join('')}</div>`; }
     { const Q = Sim.jobQueues(S); if (Q.length) h += `<div class="cal-ask" style="display:block"><b>\u{1F4CB} Jobs you gave</b> <span class="muted">(done first on each worker's next shift; ↑ ↓ to reorder, ✕ to take off)</span>${Q.map(q => { const st = S.staff.find(x => x.id === q.id); return `<div style="margin-top:4px"><b>${q.name}</b> <span class="muted">(${STAFF_DEFS[q.type].name})</span>${jobQueueHTML(st)}</div>`; }).join('')}</div>`; } // Dec 9 2026
-    h += `<div class="cal-tools"><button data-cal="fill" title="Give each hole to the least busy person on that job (no 7th day, a double only if nobody else can)">\u{1F9E9} Fill holes</button><button data-cal="copy" class="${calMode === 'copy' ? 'on' : ''}" title="Copy one person's week onto another's">\u{1F4CB} Copy a week</button><button data-cal="swap" class="${calMode === 'swap' ? 'on' : ''}" title="Swap two people's weeks">\u{1F501} Swap two</button>${sched ? '<button data-cal="plan" title="The Scheduler plans every cell you have not set">\u{1F916} Plan the week</button>' : ''}<button data-cal="close" style="margin-left:auto">Done</button></div>`;
+    h += `<div class="cal-tools"><button data-cal="fill" title="Give each hole to the least busy person on that job (no 7th day, a double only if nobody else can, never overtime without asking you)">\u{1F9E9} Fill holes</button><button data-cal="copy" class="${calMode === 'copy' ? 'on' : ''}" title="Copy one person's week onto another's">\u{1F4CB} Copy a week</button><button data-cal="swap" class="${calMode === 'swap' ? 'on' : ''}" title="Swap two people's weeks">\u{1F501} Swap two</button>${sched ? '<button data-cal="plan" title="The Scheduler plans every cell you have not set">\u{1F916} Plan the week</button>' : ''}<button data-cal="close" style="margin-left:auto">Done</button></div>`;
     if (calMode) h += `<p class="cal-sub" style="color:#ffd23f">${calMode === 'copy' ? (calPick ? 'Now tap the person who gets this week.' : 'Tap the person whose week you want to copy.') : (calPick ? 'Now tap the second person.' : 'Tap the first of the two people to swap.')}</p>`;
     if (!staff.length && !holes.length) return h + '<p class="muted">No floor staff yet. Hire someone in the Staff tab.</p>';
     h += '<div class="cal-wrap"><div class="cal"><div></div>';
@@ -2336,14 +2476,15 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       h += `<div class="post"><span style="width:10px;height:10px;border-radius:3px;background:${col}"></span>${STAFF_DEFS[type].name} <i>${mine.length} on the job${ph.length ? ' · <b style="color:#ff8fa3">' + ph.length + ' hole' + (ph.length > 1 ? 's' : '') + '</b>' : ' · covered'}</i></div>`;
       for (const q of mine) {
         const str = Math.round(q.stress || 0), n = Sim.halvesOf(q.rota), nj = Sim.jobsOf(q).length, nx = nj ? Sim.nextShift(S, q) : null, jd = nx ? nx.day : -1, jh = nx ? (nx.now ? half : nx.half) : -1; // the jobs you gave wait on his next shift (Dec 9 2026)
-        h += `<button class="nm ${calPick === q.id ? 'pick' : ''}" data-calname="${q.id}" title="${q.name}: ${n} shifts a week, stress ${str}">${q.name.split(' ')[0]}<small>${n} shifts${nj ? ' · \u{1F4CB}' + nj : ''}</small><span class="sb"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></span></button>`;
+        const hi = Sim.hoursInfo(S, q), otk = new Set(hi ? hi.cells.map(c => c.day + ':' + c.half) : []); // hours this week / wanted, and the shifts past 40 h (Dec 9 2026)
+        h += `<button class="nm ${calPick === q.id ? 'pick' : ''}" data-calname="${q.id}" title="${q.name}: ${n} shifts, ${hi ? hi.hours + ' h this week, wants ' + hi.want + ' h (' + hi.kind + ')' + (hi.ot ? ', ' + hi.ot + ' h overtime' : '') + (hi.k === 'under' ? ': wants more hours' : hi.k === 'over' ? ': more than wanted' : '') : ''}, stress ${str}">${q.name.split(' ')[0]}${nj ? ' \u{1F4CB}' + nj : ''}<span class="hrs" style="color:${hi ? HOUR_COL[hi.k] : '#fff'}">${hi ? hi.hours + '/' + hi.want + ' h' : n + ' shifts'}</span>${hi && hi.ot ? '<small style="color:#ff8a5c;font-weight:800">' + hi.ot + ' h OT</small>' : hi && hi.k === 'under' ? '<small style="color:#ffb703">wants more</small>' : ''}<span class="sb"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></span></button>`;
         for (let i = 0; i < 7; i++) { const d = S.day + i; h += '<div class="day">';
           for (let hh = 0; hh < 2; hh++) {
             const on = Sim.worksOn(S, q, d, hh), ex = (q.ex || []).find(e => e.day === d && (e.half === 2 || e.half === hh)), sick = ex && ex.why === 'sick', call = ex && ex.why === 'call' && on, bit = 1 << (Sim.dowOf(S, d) * 2 + hh);
             const past = i === 0 && hh < half, now = i === 0 && hh === half, lock = (q.lock || 0) & bit && sched, gap = !on && hk.has(d + ':' + hh + ':' + type);
             const cls = ['c', on ? 'on' : '', sick ? 'sick' : '', call ? 'call' : '', ex && !sick && !call ? 'once' : '', past ? 'past' : '', now ? 'now' : '', gap ? 'gap' : '', gap && sel && holeKey(sel) === d + ':' + hh + ':' + type ? 'flash' : ''].join(' ');
-            const tip = (hh ? 'Evening' : 'Morning') + ' ' + (i ? DW3[Sim.dowOf(S, d)] : 'today') + ': ' + (sick ? 'off sick' : call ? 'called in' : on ? 'working' : gap ? 'off: nobody is on this job then (a hole)' : 'off') + (ex && !sick && !call ? ' (this date only)' : '') + (lock ? ', set by you' : '');
-            h += `<button class="${cls}" style="--pc:${col}" data-cell="${q.id}:${d}:${hh}" aria-label="${q.name.split(' ')[0]}, ${tip}" title="${tip}">${sick ? '\u{1F912}' : call ? '\u{1F4DE}' : on ? (hh ? '\u{1F319}' : '☀') : ''}${lock ? '<i class="pin"></i>' : ''}${nj && d === jd && hh === jh ? `<i class="jobb" title="${nj} job${nj > 1 ? 's' : ''} you gave: done first this shift">\u{1F4CB}${nj}</i>` : ''}</button>`;
+            const isOT = on && otk.has(d + ':' + hh), tip = (hh ? 'Evening' : 'Morning') + ' ' + (i ? DW3[Sim.dowOf(S, d)] : 'today') + ': ' + (sick ? 'off sick' : call ? 'called in' : on ? 'working' : gap ? 'off: nobody is on this job then (a hole)' : 'off') + (ex && !sick && !call ? (ex.why === 'ot' ? ' (overtime you asked for, this date only)' : ' (this date only)') : '') + (isOT ? ', OVERTIME: past ' + Sim.HOURS.otOver + ' h this week (1.5x pay, more stress)' : '') + (lock ? ', set by you' : '');
+            h += `<button class="${cls}" style="--pc:${col}" data-cell="${q.id}:${d}:${hh}" aria-label="${q.name.split(' ')[0]}, ${tip}" title="${tip}">${sick ? '\u{1F912}' : call ? '\u{1F4DE}' : on ? (hh ? '\u{1F319}' : '☀') : ''}${lock ? '<i class="pin"></i>' : ''}${isOT ? '<i class="otc">OT</i>' : ''}${nj && d === jd && hh === jh ? `<i class="jobb" title="${nj} job${nj > 1 ? 's' : ''} you gave: done first this shift">\u{1F4CB}${nj}</i>` : ''}</button>`;
           }
           h += '</div>'; }
       }
@@ -2351,7 +2492,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       for (let i = 0; i < 7; i++) { h += '<div class="hole">'; for (let hh = 0; hh < 2; hh++) { const d = S.day + i, n = Sim.cover(S, d, hh, type), k = d + ':' + hh + ':' + type, gone = i === 0 && hh < half;
         h += hk.has(k) ? `<button class="hb ${sel && holeKey(sel) === k ? 'flash' : ''}" data-holepick="${k}" title="A hole: nobody on this job ${hh ? 'this evening' : 'this morning'}. Tap for Fill, Hire or the Scheduler." aria-label="Hole: ${Sim.holeText(S, { day: d, half: hh, type })}">✗</button>` : `<b title="${n} working">${gone ? '·' : n}</b>`; } h += '</div>'; }
     }
-    h += '</div></div><div class="cal-key"><span style="color:#ff8fa3">✗ / dashed red: a hole (tap it)</span><span>☀ \u{1F319} working</span><span>dashed: this date only (a request)</span><span>\u{1F912} sick</span><span>\u{1F4DE} called in</span><span style="color:#ffd23f">▢ now</span>' + (sched ? '<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd23f"></i> set by you</span>' : '') + `<span>${Sim.CAL.steadyDays} days unchanged, ${Sim.CAL.steadyMax} shifts or fewer: calmer. No day off in a week: more stress.</span></div>`;
+    h += '</div></div><div class="cal-key"><span style="color:#ff8fa3">✗ / dashed red: a hole (tap it)</span><span>☀ \u{1F319} working</span><span>dashed: this date only (a request, overtime)</span><span>\u{1F912} sick</span><span>\u{1F4DE} called in</span><span style="color:#ffd23f">▢ now</span><span><b class="otb">OT</b> overtime: past ' + Sim.HOURS.otOver + ' h a week, 1.5x pay, more stress</span><span>hours: <b style="color:' + HOUR_COL.ok + '">on target</b> · <b style="color:' + HOUR_COL.under + '">under (wants more)</b> · <b style="color:' + HOUR_COL.over + '">over what they want</b></span>' + (sched ? '<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd23f"></i> set by you</span>' : '') + `<span>${Sim.CAL.steadyDays} days unchanged, ${Sim.CAL.steadyMax} shifts or fewer: calmer. No day off in a week: more stress.</span></div>`;
     return h;
   }
   // ---- the lane timeline (Dec 8 2026): lanes as rows, 10 AM to 10 PM across, every booking a block coloured by who
@@ -2379,7 +2520,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     return h;
   }
   function calendarModal(opts) {
-    if (!sim) return; opts = opts || {}; ensureCalCss(); ensureDec8Css(); calMode = null; calPick = 0; tutFlags.cal = true;
+    if (!sim) return; opts = opts || {}; ensureCalCss(); ensureDec8Css(); ensureDec9bCss(); calMode = null; calPick = 0; calOT = null; calOTres = null; tutFlags.cal = true;
     calTab = opts.tab || (opts.holes ? 'staff' : calTab || 'staff'); calOnlyHoles = false; calHole = opts.holes ? (Sim.calHoles(sim)[0] || null) : null; tlSel = opts.book || 0;
     const html = () => `<div class="vtabs" role="tablist"><button role="tab" data-vtab="lanes" class="${calTab === 'lanes' ? 'on' : ''}" aria-selected="${calTab === 'lanes'}">\u{1F3B3} Lanes</button><button role="tab" data-vtab="staff" class="${calTab === 'staff' ? 'on' : ''}" aria-selected="${calTab === 'staff'}">\u{1F465} Staff${Sim.calHoles(sim).length ? ' <b style="color:#ff5d73">(' + Sim.calHoles(sim).length + ' holes)</b>' : ''}</button></div>` + (calTab === 'lanes' ? lanesHTML(sim) : calendarHTML(sim));
     const redraw = () => { const c = $('modalcard'); c.innerHTML = html(); wire(c); };
@@ -2394,17 +2535,26 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       c.querySelectorAll('[data-callin]').forEach(b => b.onclick = () => { const [id, hh] = b.dataset.callin.split(':').map(Number); const r = Sim.callIn(sim, id, hh); sfx(r.ok ? 'phone' : 'bad'); say(r.ok ? 'Called in.' : r.reason || 'Nobody to call in.'); drainToasts(); redraw(); });
       c.querySelectorAll('[data-calname]').forEach(b => b.onclick = () => { const id = +b.dataset.calname; if (!calMode) { sfx('ui'); say('Tap Copy a week or Swap two first, then the people.'); return; }
         if (!calPick) { calPick = id; sfx('ui'); redraw(); return; }
-        const r = calMode === 'copy' ? Sim.copyRota(sim, calPick, id) : Sim.swapRota(sim, calPick, id); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? (calMode === 'copy' ? 'Week copied.' : 'Weeks swapped.') : (r.reason || 'Pick two different people.')); calMode = null; calPick = 0; redraw(); });
+        const r = calMode === 'copy' ? Sim.copyRota(sim, calPick, id) : Sim.swapRota(sim, calPick, id); calOTres = null; calOT = !r.ok && r.ot ? r.ot : null; // a week past 40 h: ask first (Dec 9 2026)
+        sfx(r.ok ? 'build' : calOT ? 'ui' : 'bad'); say(r.ok ? (calMode === 'copy' ? 'Week copied.' : 'Weeks swapped.') : (r.reason || 'Pick two different people.')); calMode = null; calPick = 0; redraw(); });
+      c.querySelectorAll('[data-otask]').forEach(b => b.onclick = () => { const k = b.dataset.otask, o = calOT;
+        if (k === 'ok') { calOTres = null; sfx('ui'); redraw(); return; }
+        if (k === '0' || !o) { calOT = null; sfx('ui'); say('Not asked. The hole stays.'); redraw(); return; }
+        const r = Sim.askOvertime(sim, o.id, o.copy !== undefined ? { copy: o.copy } : o.swap !== undefined ? { swap: o.swap } : { day: o.day, half: o.half }); calOT = null;
+        if (!r.ok) { sfx('bad'); say(r.reason || 'That did not work.'); redraw(); return; }
+        calOTres = { yes: r.yes, text: r.text + (r.yes ? '' : ' Try someone else, call someone in on the day, or hire.') }; sfx(r.yes ? 'cash' : 'bad'); drainToasts();
+        if (!r.yes && o.day !== undefined) { const nx = Sim.otOffer(sim, o.day, o.half, o.type); if (nx) calOT = nx; } // someone else could still say yes
+        calHole = Sim.calHoles(sim)[0] || null; redraw(); refreshAll(true); });
       c.querySelectorAll('[data-holepick]').forEach(b => b.onclick = () => { const [d, hh, ...t] = b.dataset.holepick.split(':'); calHole = { day: +d, half: +hh, type: t.join(':') }; sfx('ui'); redraw(); const a = $('modalcard').querySelector('#hole-act'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); });
       c.querySelectorAll('[data-holedo]').forEach(b => b.onclick = () => { const k = b.dataset.holedo, H = calHole; if (!H) return; let msg = '', ok = false;
-        if (k === 'fill') { const r = Sim.fillHole(sim, H.day, H.half, H.type); ok = r.ok; msg = r.ok ? r.name.split(' ')[0] + ' takes ' + Sim.holeText(sim, H).split(':')[0].toLowerCase() + '.' : r.reason; }
+        if (k === 'fill') { const r = Sim.fillHole(sim, H.day, H.half, H.type); ok = r.ok; msg = r.ok ? r.name.split(' ')[0] + ' takes ' + Sim.holeText(sim, H).split(':')[0].toLowerCase() + '.' : r.reason; calOTres = null; if (!r.ok && r.ot) { calOT = r.ot; sfx('ui'); say(msg); redraw(); return; } }
         else if (k === 'hire') { const r = Sim.hire(sim, H.type, 0, H.half ? 'pm' : 'am'); ok = r.ok; msg = r.ok ? 'Hired a ' + STAFF_DEFS[H.type].name + ' for ' + (H.half ? 'evenings' : 'mornings') + '.' : r.reason || 'Could not hire.'; }
         else if (k === 'sched') { const r = Sim.planWeek(sim); ok = r.ok; msg = r.ok ? 'The Scheduler planned the week' + (r.left ? ': ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' left (nobody free without overwork).' : '.') : r.reason; }
         else if (k === 'hiresched') { const r = Sim.hire(sim, 'scheduler', 0); ok = r.ok; msg = r.ok ? 'Hired a Scheduler: it plans the week every morning.' : r.reason || 'Could not hire.'; if (r.ok) Sim.planWeek(sim); }
         sfx(ok ? 'build' : 'bad'); say(msg); if (ok) { const nx = Sim.calHoles(sim); calHole = nx[0] || null; } redraw(); refreshAll(true); });
       c.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => { const k = b.dataset.cal;
         if (k === 'close') { sfx('ui'); $('modal').classList.remove('wide'); c.classList.remove('wide'); closeModal(); refreshAll(true); return; }
-        if (k === 'fill') { const r = Sim.fillHoles(sim); sfx(r.filled ? 'build' : 'bad'); say(r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') : r.left ? 'Nobody can take more shifts. Hire someone for the ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + '.' : 'No holes this week.'); calHole = Sim.calHoles(sim)[0] || null; }
+        if (k === 'fill') { const r = Sim.fillHoles(sim); calOTres = null; calOT = r.ot || null; sfx(r.filled ? 'build' : r.ot ? 'ui' : 'bad'); say((r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left' : '.') : r.left ? 'Nobody can take more shifts without overtime' : 'No holes this week.') + (r.left ? (r.ot ? ': only overtime would cover them. Ask?' : ': hire someone for those.') : '')); calHole = Sim.calHoles(sim)[0] || null; }
         else if (k === 'plan') { const r = Sim.planWeek(sim); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'The Scheduler planned the week' + (r.left ? ', ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' it would not fill without overworking someone (marked in red).' : '.') : r.reason); calHole = Sim.calHoles(sim)[0] || null; }
         else if (k === 'only') { calOnlyHoles = !calOnlyHoles; sfx('ui'); }
         else { calMode = calMode === k ? null : k; calPick = 0; sfx('ui'); }
@@ -2809,7 +2959,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     // UI lane (ui.js) hooks
     resizeView, clampCam, centerView, plotFit, stopGlide, get zmin() { return VS; }, get zmax() { return ZMAX; }, get glide() { return glide; }, say, get lastSay() { return lastSay; }, get sayN() { return sayN; }, closeModal() { closeModal(); }, refreshTodo, celebrate, calendarModal, alertFixDo, uiAct, get dataTab() { return dataTab; }, get celeNow() { return celeNow; },
     get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
-    doTap, fixTargetAt, fixList, openRadialAt, closeRadial, openTodo, flyThen, actPlace, buildSpot, get flyQ() { return flyQ; }, get todoBtn() { return todoBtn; }, get todoEl() { return todoEl; }, jobQueueHTML, get focusPulse() { return focusPulse; }, get advPick() { return advPick; }, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
+    doTap, fixTargetAt, fixList, openRadialAt, closeRadial, openTodo, flyThen, actPlace, buildSpot, get flyQ() { return flyQ; }, get todoBtn() { return todoBtn; }, get todoEl() { return todoEl; }, jobQueueHTML, openWorker, renderWorkerCard, personAt, hitAt, workerCardClick, get wcard() { return wcard; }, get wcAdd() { return wcAdd; }, get newsLine() { return newsOn() ? newsLine : null; }, get calOT() { return calOT; }, get calOTres() { return calOTres; }, get focusPulse() { return focusPulse; }, get advPick() { return advPick; }, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
     setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); say('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
-    cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
+    cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); renderWorkerCard(true); } };
 })();

@@ -468,3 +468,70 @@ Brought To You By 1/3 (unchanged, now silver d30 instead of gold d17), every oth
 (unchanged). Golden replays re-exported: regulars gold d21 (identical, no jobs given), crew gold d16 (was bronze d39: the
 bot gave an evening breakage to the handyman at action 158 instead of paying $75, and the run swung), sponsors failed d25
 (was d21; the first difference is an end-of-day assignment at action 514).
+
+## 14. Staff hours, overtime and the worker panel (BUILT, Dec 9 2026)
+
+Andy (Dec 9, 08:48): "if I continue a game, will I see the changes? I didn't see the list of my activities and I don't
+see the ability to click on a worker to figure out what is on their list of things to do (specifically the handyman)?
+... I'd like to add how many hours each worker wants and how many hours they are scheduled AS well as when we are asking
+them to work overtime."
+
+**Always visible.** The 📝 button is always in the top bar ("📝 0", dimmed, when nothing is planned). Tapping it with an
+empty list opens Your list with one line on how to add to it. A worker's panel is a card over the floor on every screen
+size (tap a worker in 2D or 3D, or a name in the Staff tab's "Your crew" strip, which also flies the camera there):
+**Now** (what he is doing this moment), **Next** (your jobs first, then his own rounds as far as the sim knows them, his
+next shift when he is off, when he goes home), his hours this week, **Jobs you gave** with ↑ ↓ ✕ (or "None yet. Long-press
+something broken and pick Hand to Bob, or tap Add a job"), and **Add a job**: a picker of what he can do now (a handyman:
+everything broken or worn; a janitor: every mess, nearby bits as one; anyone: the waiting guest problems that are his
+post). Taps reach further on a phone (30 px) than with a mouse (18 px), staff win over guests, a tap right on a worker
+opens his panel even beside something broken (tap to fix still works everywhere else), and in 3D a tap is matched to
+where the figure is drawn.
+
+**Hours** (`Sim.HOURS`, every number FLAG). A morning or an evening is 6.5 h, both on one day 12 h; a worker's week is the
+7 days the calendar shows. Every hire wants hours: 20% part-time (12-20 h), 65% full-time (30-40 h), 15% want more
+(42-48 h, overtime welcome), shown on the hire card ("⏱ Wants 36 h a week"). The calendar shows "32.5/40 h" by each name:
+green within 4 h of what they want, amber under ("wants more"), red over. Someone 4+ h short of what he wants loses 3 mood
+a night (a normal night gives +2), and his panel says he wants more hours.
+
+**Overtime: hours past 40 in the week** (one rule for everyone; the wanted hours only colour the calendar and set the
+mood). OT cells carry an "OT" badge and the totals say "60 h · 20 h OT". OT hours are paid 1.5x (each day worked carries
+its share of the week's overtime, so a steady week pays exactly the OT hours at 1.5x; called-in shifts, already 1.5x, are
+left out) and add 1.2 stress per OT hour a week, spread over the days worked. Fill holes, the Scheduler and Copy a week /
+Swap two never plan overtime: when only overtime would cover a hole, the calendar asks "Ask Dot to work overtime? to cover
+today evening (44.5 h this week) ... +$22, and more stress. Dot may say no." The answer is shown in his words. Whether he
+says yes depends on stress, mood, whether he already has the hours he wants, whether it is his day off and whether he
+wants more than 40 (no dice: the same ask on the same day gets the same answer); anyone warned or at 65+ stress says no;
+a refusal is not asked again that day, and the next person is offered. A yes is a one-off shift on that date (+3 stress).
+The Scheduler never says yes to a requested double that runs into overtime. A Double hire is 60 h a week (20 h OT): the
+hire screen says so.
+
+**Old saves.** Every worker in a save from before today gets wanted hours equal to what he works now (12-40), so his
+calendar starts green; old candidates get hours too. The first Continue after the update shows one line in Coach Spare's
+ticker: "New: 📝 Your list, tap a worker to see their jobs, hours on the staff calendar." (no pop-up). Script and CSS tags
+carry `?v=20261209` so browsers load the new files (the shelf's add-game.sh copies the folder as is and adds no version).
+
+**The scripted player** says yes to a double that runs into overtime only for someone who wants more than 40 h, asks a calm
+worker (stress under 40, no overtime yet) to cover a hole today or tomorrow when only overtime would, and otherwise plays as
+before.
+
+## 15. Campaign length for the 24-minute day (BUILT, Dec 9 2026)
+
+Andy (Dec 9, 09:15): shorten the medal day limits; "shoot for the desired time for a full campaign and adjust accordingly."
+
+**Target.** The README's old aim was a 10-15 hour campaign. A day is now 24 real minutes at 1x, 12 at 2x. Aim: 12-18 hours
+at 2x for all 18 maps at gold pace (it comes to 18.0), each map's gold in 40-100 minutes (gold by day 4-9), silver a day or two later and the
+day limit (bronze) a little past that; the finale is the longest. (The coordinator's other estimate, 5-8 days early and
+10-14 late, adds up to about 35 hours at 2x, past the 12-18 hour total, so the total won.) `tests/campaign.test.js` checks
+12-18 hours at gold pace and 30-110 minutes per gold.
+
+**How.** Goals were set from each map's progress day by day (the scripted player, 3 seeds) so a good player gets gold near
+the target. Most maps now ask for guests served at the pace an attentive owner keeps up (about 45-90 a day) and that an
+owner who walks away after day 2 (15-25 a day, rating crashing by day 5) cannot reach before the limit: that is what keeps
+the walk-away owner at 0/54 on short maps. Goals that cannot move in a week went: two stars on the first map (it took 13
+days), stars 3 in Lakeview, stars 5 and $24,000 in the finale, loyal regulars, Escape Room records. Story beats moved to
+the same share of the shorter maps.
+
+**Sponsors ("Brought To You By").** The offer board filled with deals the scripted player would not take and, with
+10-day expiry on a 10-day map, never turned over. On this map offers now expire after 3 days (`mods.adExpire`), and the
+scripted player turns down an offer it will not take when the board is full (as a player would), puts up neon or plants a
+catch asks for, accepts closed days, and reads the "rating" fine print more carefully. 2/3 (was 1/3, then 0/3).
