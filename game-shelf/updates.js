@@ -34,6 +34,12 @@ window.ARCADE_UPDATES = {
    "text": "Simultaneous rounds with codebreakers, barbed wire, sea mines, plane aces, free troops for battles won"
   }
  ],
+ "last-stand": [
+  {
+   "date": "2026-12-09",
+   "text": "Last Stand rework: three cities, three hidden alien races, simultaneous rounds, the Field Guide (rolled traits, Share intel, counters), changing cities, two city networks, combined attacks"
+  }
+ ],
  "rebels-redcoats": [
   {
    "date": "2026-12-06",
