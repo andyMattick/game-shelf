@@ -23,7 +23,8 @@ Nobody can peek. Each side seals its plan as a code that only matches that exact
 
 ## The cities
 
-Three cities are built: **Atlanta**, **Chicago** and **San Francisco**. Each has 15 spaces in six districts; a space
+Five cities are built and each war draws 3 of them: **Atlanta**, **Chicago**, **San Francisco**, **Washington D.C.**
+and **San Antonio**. Each has 15 spaces in six districts; a space
 is named by its district and a letter ("4B"), so a roll card reads straight off the map: one die for the district,
 one for the letter. Every city has big buildings, neighborhoods, strongholds, the underground, a radio tower and two
 gateways (a highway exit and a rail yard), joined by roads, tunnels and, in San Francisco, a ferry to the island
@@ -32,43 +33,89 @@ prison.
 - **Atlanta**: a rail and interstate hub in the hills, ringed by an old armory, an old fort and a bunker.
 - **Chicago**: towers and rail yards on a lake, with lower streets and freight tunnels underneath.
 - **San Francisco**: hills over the bay, an island prison, coastal guns and one long bridge out.
-
-Washington D.C. and San Antonio come in stage 2 (see "Adding content").
+- **Washington D.C.**: white monuments and wide lawns between two rivers (the great domed hall, the museums on the
+  lawn), rowhouses on the hill, an old navy yard, a fort on the bluff, the radio tower on the heights, the grand rail
+  station and the beltway ramp, and long bridges: one out to the airfield across the river.
+- **San Antonio**: built around the old mission chapel. A river walk winds through downtown (a hiding place below the
+  streets), the observation tower carries the radio, an old army post to the north, the stadium dome, the flood
+  tunnel, and the stone missions to the south.
 
 **The city changes for good. Nobody rebuilds.** A space can become rubble (fighters hide and strike first there,
 trucks crawl, nobody can hold it), burn for a round, be gutted to an open shell, be walled into a pen, be overgrown by
 alien growth, or cave in (no more tunnel). Roads can be cratered, which changes the map. The end screen shows each city
 before and after.
 
-## The races (stage 1)
+## The races
 
 Each war deals the races to the cities in secret. You don't know who you are fighting: every alien is a silhouette with
 marks (a signature mark for its species, one for its type), dealt fresh each war.
 
 | Race | What it wants | Units | It takes the city when | It fights by | Its weakness, once mastered |
 |---|---|---|---|---|---|
-| **The Takers** | To capture people and turn them | Snatchers, Cage-haulers, Harvester drones | It holds 10 people | Stunning and capturing (your losses become prisoners; it lets the losers fall back) | Break a pen open: every prisoner joins you, and it costs them twice |
+| **The Takers** | To capture people and turn them | Snatchers, Cage-haulers, Harvester drones | It holds 9 people | Stunning and capturing (your losses become prisoners; it lets the losers fall back) | Break a pen open: every prisoner joins you, and it costs them twice |
 | **The Annihilators** | To wipe out every human stronghold | Shock troops, Siege walkers, Bombers | Every stronghold and safe house is rubble | No quarter (ignores walls, fires on anyone falling back) | Rubble mazes: fighters there hit them on 3 |
 | **The Unseen** | To take the city unseen | Stalkers, Phase tanks, Shade flyers | It holds the radio tower and 3 strongholds | Striking first from hiding | Their signal: scouts see 2 spaces, every node counts twice |
+| **The Architects** | To raise a Spire from salvage | Engineers, Shield crawlers, Builder drones | 6 loads of salvage reach its build site | Shields up, then taking a block apart | Their haulers: an ambush counts twice and arms two fighters |
+| **The Swarm** | To cover the city in nests | Broodlings, Brutes, Wing swarms | 7 spaces are nests | Numbers: every nest breeds one a round | Fire: a burning nest spreads to the nests next to it |
+| **The Chorus** (a machine mind) | To run your network for you | Relay shells, Hub shells, Sky shells (almost no bodies) | It holds the radio tower and 2 more of your units or gateways, at least one your own hijacked gear | Turning your gear against you; listening to your radio | Silence: going dark costs you nothing there |
 
-How each reshapes the city: the Takers wall big buildings into **pens**; the Annihilators turn what they hit into
+How each reshapes the city: the Architects strip spaces into **stripped shells** and haul the parts by road to a build
+site that rises into a **Spire**, stage by stage; the Swarm overgrows spaces into **hive ground** (nests), and a burned
+nest leaves **scorched ground** that never nests again; the Chorus turns blocks into **wired blocks** (nobody hides
+there); the Takers wall big buildings into **pens**; the Annihilators turn what they hit into
 **rubble**, set what they bomb **burning** and **crater** roads (a city they've hit hard becomes a maze of rubble,
 good for ambushes); the Unseen spread **tech-infested ground** from their hidden signal nodes, and a destroyed node
 leaves a **burnt-out shell** and lifts the fog around it for good.
 
+### Fighting the stage-2 races
+
+- **The Architects** lay out a build site once, then strip spaces for parts: a crew that holds a space takes it apart
+  (a stripped shell) and a hauler loads the salvage (big buildings and strongholds give 2 loads, neighborhoods 2, the
+  underground and gateways 1). Haulers drive along the roads, 2 a round, never through tunnels, steering around your
+  troops when they can. **Ambush a hauler**: troops on its space with no aliens there wreck it, its parts make one of
+  your fighters a veteran, and it is a mission. **Wreck the site**: stand on it alone at the end of a round to tear 3
+  salvage off the Spire (a mission). The Spire rises in four stages on the map and in 3D.
+- **The Swarm** grow a nest a round (hive ground) where they stand, on ground they hold or next to a nest. Every nest
+  breeds a Broodling each round (at most 2 a round). **Burn a nest**: hold it alone at the end of a round. It burns
+  (a mission) and becomes scorched ground, which never nests again.
+- **The Chorus** has almost no bodies: a few smooth shells. It wires blocks (nobody can hide on a wired block, and it
+  reaches your gear from there; never a stronghold or the underground). In secret it reaches your Technicals and
+  Scouts (a **sleeper**: sealed as a code, like every other secret), and in a later round it can **spring** one: your
+  truck stops answering you and follows its orders, still in your colours, with a **tell** (a flickering radio light,
+  the wrong radio-light colour, or answering a beat too fast). A sleeper shows its tell now and then too, so watch the
+  radio log. **Free your gear** by cutting every signal that reaches it: destroy the shells next to it, a power cut, or
+  **go dark**. It also listens to your radio and summits in its city, and the round after it overhears you it may
+  whisper a false sighting into your Field Guide.
+- **Going dark** is an order for a whole city (one unit carries the word; the same order lights it up again). While a
+  city is dark nothing there can be hijacked, hijacked gear there is freed at the end of the round and sleepers are
+  lost, but the city shares no intel and its tower carries no radio: no Rally troops and no shared notes. It is not
+  "cut off" (the clock doesn't move for it).
+
 The Unseen's units and orders never reach your device. You see only traces where they struck, and what the fog lifts
 from: spaces next to your scouts, sensor posts (strongholds) you hold, and spaces around signal nodes you destroyed.
 
-### Combined attacks (one for each pair)
+### Combined attacks (one for each of the 15 pairs)
 
-Two races can strike together only while both their link nodes stand, from round 3, once every 3 rounds a pair.
+Two races can strike together only while both their link nodes stand, from round 3, once every 3 rounds a pair. Each
+strikes in one of the two races' cities.
 
-- **Takers + Annihilators: Cage barrage.** Bombers from the other city pound a neighborhood in the Takers' city
-  (hitting hidden fighters too), then the cages sweep up whoever is left.
-- **Takers + Unseen: Veiled snatch.** The invisible ones walk the snatchers past your lines: two people taken from a
-  neighborhood, no fight.
-- **Annihilators + Unseen: Marked targets.** Invisible spotters mark a space in the Annihilators' city; the bombers hit
-  it, hidden or not, and flatten it if it empties.
+| Pair | Name | What happens |
+|---|---|---|
+| Takers + Annihilators | **Cage barrage** | Bombers pound a neighborhood in the Takers' city (hidden fighters too), then the cages take two people. |
+| Takers + Unseen | **Veiled snatch** | The invisible ones walk the snatchers past your lines: two people taken, no fight. |
+| Annihilators + Unseen | **Marked targets** | Spotters mark a space in the Annihilators' city; the bombers hit it, hidden or not, and flatten it if it empties. |
+| Architects + Takers | **Salvage cages** | Builder drones peel the roofs off a neighborhood in the Takers' city; the snatchers take two people. |
+| Architects + Annihilators | **Salvage strike** | Bombers pound a block in the Architects' city; if it empties, it is stripped and the wreck hauled off. |
+| Architects + Unseen | **Ghost haul** | A strip crew walks past your lines in the Architects' city: a block stripped and hauled off, no fight. |
+| Architects + Swarm | **Chewed bare** | Wing swarms chew through a block in the Swarm's city (hidden fighters too); if it empties, it becomes a nest. |
+| Architects + Chorus | **Switched signals** | Every road into a gateway or the tower in the Chorus's city torn up, and no radio there next round. |
+| Swarm + Takers | **Brood pens** | In the Swarm's city: two people taken from a neighborhood, and it becomes a nest. |
+| Swarm + Annihilators | **Flushed out** | Wing swarms drive your fighters out of hiding in the Annihilators' city; the bombers flatten what is left. |
+| Swarm + Unseen | **Hidden brood** | A nest planted under your feet in the Swarm's city, and two hatch at once. |
+| Swarm + Chorus | **Swarm signal** | A block in the Chorus's city lit up like a beacon: wing swarms hit it (hidden or not) and it stays wired. |
+| Chorus + Takers | **Kind voices** | A kind voice calls people out into the street in the Takers' city: two taken, and no radio there next round. |
+| Chorus + Annihilators | **Guided bombs** | The bombers come in on your own radio beacons in the Annihilators' city: they hit on 3 or more. |
+| Chorus + Unseen | **Blind spot** | Your sensors and radio blinded at a stronghold, gateway or the tower in the Unseen's city; they strike in the dark. |
 
 A combined attack is a clue too: how it rolls shows each race's Teamwork.
 
@@ -128,8 +175,9 @@ aftershocks, supply drops.
 ## Winning
 
 A city **falls** when its race reaches its goal; it is **freed** when you drive its race out (missions and won-back
-strongholds loosen their grip). The **survival clock** starts at round 15: each mission (a pen broken open, a gathering
-point routed, a signal node destroyed) brings it a round closer; each city cut off pushes it a round further away.
+strongholds loosen their grip). The **survival clock** starts at round 17: each mission (a pen broken open, a gathering
+point routed, a signal node destroyed, a salvage run ambushed, the build site wrecked, a nest burned) brings it a round
+closer; each city cut off pushes it a round further away. A war runs about 15 rounds.
 
 | Result | What happened |
 |---|---|
@@ -139,15 +187,17 @@ point routed, a signal node destroyed) brings it a round closer; each city cut o
 | Human victory | No more fell than the war mode allows |
 | Complete repudiation | All three races driven out |
 
-**War modes**: Hold the line (the default: you win if no more than 1 city falls), Last city standing (keep 1 of 3),
-Total war (clock 20: the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
+**War modes**: Hold the line (the default: you win if no more than 1 city falls), Last city standing (keep 1 of 3; the
+aliens land 1 more each round and every goal is 30% smaller, so cities fall fast), Total war (clock 20: the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
 looser). **Difficulty** sets how many aliens land each round (1, 2 or 3 a race, plus their first wave) and how firm their
 grip is. Each result is an achievement.
 
 ## Fair play and secrets
 
 - Plans: sealed as a hash with a secret salt; the room and the saves hold only the hash until everyone is done.
-- Races, link nodes, the Unseen's units: kept in each alien seat's **vault** on the device that plays that seat.
+- Races, link nodes, the Unseen's units, the Chorus's sleepers (which gear it has reached) and what it overheard: kept in
+  each alien seat's **vault** on the device that plays that seat. Every alien seat seals a gear tap every round (most
+  seal nothing), so even the number of sleepers gives nothing away.
   The shared game state (and so every save and every online room) holds only hashes, one per race and one per trait.
   A Share intel that is all right opens those traits' seals; the Field Guide is how the human learns everything else.
 - Online, each remote alien player's vault is sealed for their device only (ECDH and AES-GCM in the browser).
@@ -167,7 +217,7 @@ grip is. Each result is an achievement.
 | `index.html` | The page and its styles |
 | `content/core.js` | The content registry: space kinds, terrain, marks, acts, the Field Guide's trait pool, cards, difficulty, war modes, victory levels |
 | `content/cities/*.js` | One file per city |
-| `content/races/*.js` | One file per race (Takers, Annihilators, Unseen; stage 2: Architects, Swarm, Helpers) |
+| `content/races/*.js` | One file per race (Takers, Annihilators, Unseen, Architects, Swarm, the Chorus) |
 | `engine.js` | The rules: pure and deterministic, JSON state, never names a city or a race |
 | `bots.js` | The human bot and one alien bot that plays any race from its data |
 | `help.js` | How to play, the 💡 advice line, the tour, likely targets, checklists |
@@ -179,21 +229,23 @@ grip is. Each result is an achievement.
 | `docs/ADDING-CONTENT.md` | How to add a city, a race, a card, terrain or a combined attack |
 
 Old saves of Last Stand: 1999 can't carry over: the game shows a short note and starts fresh. The content version is in
-every save and online room, so saves keep working as content is added.
+every save and online room (now 5); stage-1 saves and rooms (version 4) load and carry on.
 
 ## Tests
 
 ```
-node tests/engine.js                          # every rule (171 checks)
+node tests/engine.js                          # every rule (the stage-2 races, cities, combined attacks, saves, no leaks)
 node tests/content-open.js                    # a made-up city and race, from data only, play whole wars
 node tests/explain.js                         # advice, intents, checklists, How to play
-node tests/sim.js 120 hold medium             # balance and no-peek (sh tests/balance.sh for all modes)
+node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh tests/balance.sh for all modes)
 NODE_PATH=$(npm root -g) node tests/browser-round.js   # a full round on a phone and a desktop, screenshots, video
 NODE_PATH=$(npm root -g) node tests/smoke.js
 NODE_PATH=$(npm root -g) node tests/save-test.js
 NODE_PATH=$(npm root -g) node tests/online.js
 NODE_PATH=$(npm root -g) node tests/pacing-test.js
+NODE_PATH=$(npm root -g) node tests/stage2-shots.js    # the new races and cities in the browser, screenshots, video
 node /home/claude/shelf-repo/pipeline/checks/run-all.mjs /home/claude/last-stand
 ```
 
-Screenshots and the phone video are in `tests/shots/`. The cover is drawn by `tests/make-cover.js`.
+Screenshots and the phone videos are in `tests/shots/` (`phone-round.webm`: a round; `phone-chorus-round.webm`: a round
+against the Chorus in which it springs a sleeper). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.

@@ -9,7 +9,9 @@
 (function (root) {
   'use strict';
   const R = root.LSContent || (root.LSContent = {});
-  R.CONTENT_VERSION = 4;
+  R.CONTENT_VERSION = 5;
+  // the oldest content version a save or room may carry and still load (stage-1 saves were version 4)
+  R.MIN_LOAD = 4;
   R.cities = R.cities || {};
   R.races = R.races || {};
 
@@ -35,11 +37,14 @@
     rubble: { name: 'Rubble', line: 'Fighters hide and strike first here; trucks crawl; nobody can hold it.', hide: true, cover: 'fighter', first: 'fighter', slow: true, hold: false, enter: true },
     fire: { name: 'Burning', line: 'Nobody can go in this round. Then it falls to rubble.', hide: false, hold: false, enter: false, next: 'rubble' },
     shell: { name: 'Gutted', line: 'Open ground: no hiding, no cover, nothing to hold.', hide: false, hold: false, enter: true },
-    pen: { name: 'Pen', line: 'A walled holding pen: its builders defend better here; prisoners inside.', hide: false, cover: 'owner', hold: true, enter: true },
-    growth: { name: 'Alien growth', line: 'Alien matter grown into the buildings: its growers fight better here, and it spreads.', hide: false, cover: 'owner', hold: true, enter: true },
+    pen: { name: 'Pen', line: 'A walled holding pen: its builders defend better here; prisoners inside.', hide: false, cover: 'owner', owned: true, hold: true, enter: true },
+    growth: { name: 'Alien growth', line: 'Alien matter grown into the buildings: its growers fight better here, and it spreads.', hide: false, cover: 'owner', owned: true, hold: true, enter: true },
     caved: { name: 'Caved in', line: 'The tunnels here have collapsed: no tunnel route and no hiding.', hide: false, hold: true, enter: true },
-    // stage 2 (Architects): a build site that grows into a Spire
-    spire: { name: 'Spire site', line: 'Where salvage is hauled to raise a Spire.', hide: false, cover: 'owner', hold: true, enter: true, stage: 2 }
+    // stage 2. owned: the terrain remembers the race that made it (sp.go); cover 'owner': its makers defend better there
+    spire: { name: 'Spire site', line: 'Where the Architects haul their salvage to raise a Spire. Stand on it alone at the end of a round to wreck what they have built.', hide: false, cover: 'owner', owned: true, hold: true, enter: true },
+    nest: { name: 'Hive ground', line: 'A nest: it breeds one of them every round and its makers fight better here. Hold it alone at the end of a round to burn it.', hide: false, cover: 'owner', owned: true, hold: true, enter: true },
+    scorched: { name: 'Scorched ground', line: 'A burned-out nest: no hiding here, and nothing ever nests here again.', hide: false, hold: true, enter: true },
+    wired: { name: 'Wired block', line: 'Its lights, screens and signals answer to an alien mind: nobody hides here, and it can reach your gear from here.', hide: false, owned: true, hold: true, enter: true }
   };
   // the same terrain looks and reads differently by what made it (a shell can be a ruined pen or a burnt-out shell)
   R.TERRAIN_CAUSE = {
@@ -77,7 +82,7 @@
     ],
     g: [{ id: 'stilt', name: 'Stilt legs' }, { id: 'crawl', name: 'Low crawl' }, { id: 'hop', name: 'Bounding gait' }, { id: 'pair', name: 'Moves in pairs' }, { id: 'tail', name: 'Whip tail' }, { id: 'hunch', name: 'Hunched and slow' }],
     h: [{ id: 'plate', name: 'Armor plates' }, { id: 'dome', name: 'Glass dome' }, { id: 'tusk', name: 'Front tusks' }, { id: 'tread', name: 'Rolling treads' }, { id: 'stack', name: 'Stacked turrets' }, { id: 'legs', name: 'Six thick legs' }],
-    f: [{ id: 'wing', name: 'Bat wings' }, { id: 'sac', name: 'Gas sacs' }, { id: 'disc', name: 'Spinning disc' }, { id: 'kite', name: 'Kite fins' }, { id: 'ring', name: 'Hoop wing' }, { id: 'swarm', name: 'Flies in a cloud' }]
+    f: [{ id: 'wing', name: 'Bat wings' }, { id: 'sac', name: 'Gas sacs' }, { id: 'disc', name: 'Spinning disc' }, { id: 'kite', name: 'Kite fins' }, { id: 'ring', name: 'Hoop wing' }, { id: 'cloud', name: 'Flies in a cloud' }]
   };
 
   // ---------- acts and traits: what the aliens do in public. Each is a clue in the Field Guide ----------
@@ -95,10 +100,11 @@
     cloak: { name: 'Vanishes', line: 'Its units disappear from sight between strikes.', motive: false },
     search: { name: 'Searches hiding places', line: 'Went into a hiding place to find fighters there.', motive: false },
     burn: { name: 'Sets fires', line: 'Its bombers left a building burning.', motive: true },
-    // stage 2 hooks
-    strip: { name: 'Strips salvage', line: 'Stripped a space for parts.', motive: true, stage: 2 },
-    nest: { name: 'Nests', line: 'Grew a nest that breeds more of them.', motive: true, stage: 2 },
-    hijack: { name: 'Hijacks gear', line: 'Took over a human truck or drone.', motive: true, stage: 2 }
+    strip: { name: 'Strips salvage', line: 'Stripped a space for parts and hauled them off.', motive: true },
+    nest: { name: 'Nests', line: 'Grew a nest that breeds more of them.', motive: true },
+    hijack: { name: 'Hijacks gear', line: 'Took over one of your trucks or drones.', motive: true },
+    wire: { name: 'Wires blocks', line: 'Wired a block: its lights and signals answer to it now.', motive: true },
+    listen: { name: 'Listens to your radio', line: 'Overheard your radio and summits.', motive: false }
   };
   // ---------- cards ----------
   // Guerrilla deck (the humans). kind: rally (a pool you place anywhere you hold the tower), city (a named city:
@@ -230,7 +236,7 @@
   // the motive: which goal it is after (fixed for a race; learned from when its progress meter moves, up or down)
   R.GOAL_TYPES = { taken: 'Capture people', flatten: 'Annihilate strongholds', hold: 'Take the city unseen', spire: 'Build a Spire', nests: 'Nest everywhere', control: 'Control your network' };
   // how each goal's meter falls (a drop is a clue too)
-  R.GOAL_DROPS = { taken: 'freed prisoners', flatten: 'strongholds retaken from it', hold: 'its nodes or sensor posts destroyed', spire: 'a build site destroyed', nests: 'a nest burned', control: 'its links cut' };
+  R.GOAL_DROPS = { taken: 'freed prisoners', flatten: 'strongholds retaken from it', hold: 'its nodes or sensor posts destroyed', spire: 'its build site wrecked or a salvage run ambushed', nests: 'a nest burned', control: 'hijacked gear freed, or its shells destroyed' };
   R.FIELDS.motive = { name: 'Motive', kind: 'motive', counter: 'You see its likely targets on the map.', values: Object.keys(R.GOAL_TYPES) };
   // rewarded by: a secondary trigger that gives it a bonus (2 more units next round); never its own motive, and kept
   // apart from the progress meter
@@ -281,11 +287,12 @@
   R.DIFF = {
     easy: { grip: 6, humans: { g: 7, h: 1, f: 1 }, aliens: { g: 4, h: 1, f: 0 } },
     medium: { grip: 7, humans: { g: 6, h: 1, f: 1 }, aliens: { g: 4, h: 1, f: 0 } },
-    hard: { grip: 8, humans: { g: 5, h: 1, f: 1 }, aliens: { g: 4, h: 1, f: 1 } }
+    hard: { grip: 8, humans: { g: 5, h: 2, f: 1 }, aliens: { g: 4, h: 1, f: 1 } }
   };
   R.MODES = {
-    hold: { name: 'Hold the line', clock: 15, line: 'The default war (45 to 60 minutes): you win if no more than 1 city falls.' },
-    last: { name: 'Last city standing', clock: 15, line: 'You only need to keep 1 city of 3.' },
+    hold: { name: 'Hold the line', clock: 17, line: 'The default war (45 to 60 minutes): you win if no more than 1 city falls.' },
+    // Last city standing: you only need 1 city, so the aliens land 1 more each round and every goal is 30% smaller
+    last: { name: 'Last city standing', clock: 17, land: 1, goal: 0.7, line: 'You only need to keep 1 city of 3, but the aliens land more and their goals are smaller: cities fall fast.' },
     total: { name: 'Total war', clock: 20, grip: -4, line: 'A longer war: the aliens win only by taking all 3 cities, and you must free at least 2. Their grip starts looser.' }
   };
   R.LEVELS = {
@@ -348,21 +355,40 @@
     }
     if (!D.weakness || !D.weakness.text) out.push('needs weakness.text');
     for (const a of D.acts || []) if (!R.ACTS[a]) out.push(`unknown act ${a}`);
-    if (D.stage !== 2 && D.playable !== false && !R.GOALS_KNOWN.includes(D.motive && D.motive.goal && D.motive.goal.type)) out.push('goal type the engine doesn\'t know');
+    if (D.playable !== false && !R.GOALS_KNOWN.includes(D.motive && D.motive.goal && D.motive.goal.type)) out.push('goal type the engine doesn\'t know');
+    for (const o in D.combos || {}) { const k = D.combos[o]; if (!k.id || !k.name || !k.line || !k.city) out.push(`combined attack with ${o}: needs an id, a name, a line and a city`); for (const e of Object.keys(k)) if (!R.COMBO_KEYS.includes(e)) out.push(`combined attack ${k.id}: unknown effect ${e}`); }
     return out;
   };
   // goal types the engine can check in public (a race's goal is one of these)
-  R.GOALS_KNOWN = ['taken', 'flatten', 'hold'];
+  R.GOALS_KNOWN = ['taken', 'flatten', 'hold', 'spire', 'nests', 'control'];
   // how many people the capture goal needs (the same for any race with that goal: the engine checks it in public)
-  R.GOAL_N = { taken: 10 };
+  //   taken: people held; spire: salvage delivered to the build site; nests: spaces nested; control: hijacked units
+  //   and gateways it holds at once (besides the radio tower, which it must hold too; at least one a hijacked unit)
+  R.GOAL_N = { taken: 9, spire: 6, nests: 7, control: 2 };
+  // the space kinds each goal goes for (the human's planner shows them as likely targets once the motive is verified)
+  R.GOAL_TARGETS = { taken: ['hood'], flatten: ['strong', 'hood'], hold: ['strong', 'relay'], spire: ['big', 'strong'], nests: ['hood', 'under', 'big'], control: ['relay', 'gate'] };
+  // the act whose public sight names each goal (a fallen city shows it in every city's Field Guide)
+  R.GOAL_ACT = { taken: 'snatch', flatten: 'flatten', hold: 'claim', spire: 'strip', nests: 'nest', control: 'hijack' };
+  // Architects: salvage. strip: what a stripped space gives;
+  // mv: roads a hauler drives a round; wreck: what standing alone on the build site takes off it; kinds and terrain a crew can strip
+  R.SALVAGE = { give: { big: 2, strong: 2, hood: 2, under: 1, gate: 1 }, mv: 2, wreck: 3, kinds: ['big', 'strong', 'hood', 'under', 'gate'], from: ['ok', 'caved', 'rubble'] };
+  // Swarm: each nest breeds a ground unit a round (at most breedMax a race a round); nests grow on these terrains
+  R.NEST = { breedMax: 2, on: ['ok', 'rubble', 'shell', 'caved'] };
+  // the machine mind: hijacks (sleepers planted at the place step, sprung at the plan step), its gear's tells
+  R.HIJACK = { kinds: ['h', 'f'], sleepers: 3 };
+  R.TELLS = [
+    { id: 'flicker', name: 'A flickering radio light', line: 'Its radio light flickers when nobody is talking.' },
+    { id: 'colour', name: 'The wrong radio-light colour', line: 'Its radio light glows a cool white instead of your amber.' },
+    { id: 'polite', name: 'Answers a beat too fast', line: 'It answers its radio a beat too fast, and very politely.' }
+  ];
+  // what a combined attack may do (docs/ADDING-CONTENT.md): the engine knows these effects
+  R.COMBO_KEYS = ['id', 'name', 'city', 'kinds', 'line', 'bomb', 'snatch', 'past', 'rubble', 'strip', 'haul', 'nest', 'wire', 'breed', 'jam', 'cut'];
   // races that can be dealt into a war now (built, playable)
-  R.playableRaces = () => Object.keys(R.races).filter(id => R.races[id].stage === 1 && R.races[id].playable !== false).sort();
+  R.playableRaces = () => Object.keys(R.races).filter(id => R.races[id].playable !== false).sort();
   R.allRaces = () => Object.keys(R.races).sort((a, b) => (R.races[a].order || 99) - (R.races[b].order || 99) || (a < b ? -1 : 1));
-  R.builtCities = () => Object.keys(R.cities).filter(id => R.cities[id].stage === 1 && R.cities[id].spaces.length).sort((a, b) => (R.cities[a].order || 99) - (R.cities[b].order || 99) || (a < b ? -1 : 1));
+  R.builtCities = () => Object.keys(R.cities).filter(id => R.cities[id].playable !== false && R.cities[id].spaces.length).sort((a, b) => (R.cities[a].order || 99) - (R.cities[b].order || 99) || (a < b ? -1 : 1));
   // the combo two races share (each pair is written once, in either race's file)
   R.comboFor = (r1, r2) => { const A = R.races[r1], B = R.races[r2]; return (A && A.combos && A.combos[r2]) || (B && B.combos && B.combos[r1]) || null; };
-  // stage-2 cities, listed so the start screen can say what is coming
-  R.COMING = [{ id: 'dc', name: 'Washington D.C.' }, { id: 'sa', name: 'San Antonio' }];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);

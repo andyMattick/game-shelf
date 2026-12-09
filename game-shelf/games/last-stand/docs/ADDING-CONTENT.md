@@ -39,7 +39,7 @@ were made with; older ones keep working because everything is looked up by its i
    city has a special feature (an island, a bridge everyone fights over), add a check for it in `tests/engine.js`.
 6. Art: the 2D map and the 3D view draw a new city from its data. An artist's map can be added later.
 
-Stage-2 cities (Washington D.C. and San Antonio) are listed in `R.COMING` and drawn once their files exist.
+Five cities are built (Atlanta, Chicago, San Francisco, Washington D.C., San Antonio); each war draws 3.
 
 ## Add a race
 
@@ -51,7 +51,7 @@ Stage-2 cities (Washington D.C. and San Antonio) are listed in `R.COMING` and dr
      numbers by type (fighters 5+, heavy 4+ and two hits, flyers 5+); what makes a race different is what it does.
    - `node`: what its link node is called and looks like.
    - `motive`: `text`, `line`, `targets` (space kinds it goes for) and `goal`: one the engine can check in public:
-     `{ type: 'taken', n: 12 }`, `{ type: 'flatten' }` or `{ type: 'hold', n: 3 }`. (A new goal type needs a few lines
+     `taken`, `flatten`, `hold`, `spire`, `nests` or `control` (the numbers are in `R.GOAL_N`). (A new goal type needs a few lines
      in `goalMet` in `engine.js`; see "Hooks" below.)
    - `weapon`: `text`, how it fights in words (flavour; its Field Guide traits say exactly how, and change each war).
    - `weakness`: `text` and `effect` (what opens up once it is fully known: `pens`, `maze`, `signal`, or a new one;
@@ -62,7 +62,7 @@ Stage-2 cities (Washington D.C. and San Antonio) are listed in `R.COMING` and dr
    - `acts`: what it does in public, from `R.ACTS` (`snatch`, `pen`, `turn`, `flatten`, `crater`, `surge`, `claim`,
      `spread`, `cloak`, ...). The end-of-war audit checks a race only did what is on this list.
    - `hidden: true` if its units live on its own device and only show when they strike (like the Unseen).
-   - `growth`: the terrain cause its spreading growth shows (`tech`, `hive`, `wired`), if it spreads.
+   - `growth`: the terrain cause its spreading growth shows (`tech`, `wired`), if it spreads.
    - `supply`: for a race that lands extra units early and runs out (like the Annihilators).
    - `meanings`: what each space kind means against this race (shown on the info card once identified).
    - `reshape`: one sentence for How to play.
@@ -72,8 +72,8 @@ Stage-2 cities (Washington D.C. and San Antonio) are listed in `R.COMING` and dr
    the motive's goal type must be one the engine measures (its progress meter). `R.raceProblems` refuses a race file
    that breaks these, with plain reasons.
 4. Add the `<script>` line to `index.html` and the `@load` line of `api.js`.
-5. `stage: 2, playable: false` lists a race in the Field Guide (it is "possible") without dealing it. Remove both when
-   it is built.
+5. `playable: false` lists a race in the Field Guide (it is "possible") without dealing it. Remove it when the race is
+   built.
 6. Tests to add: a goal check and a counter-mission check in `tests/engine.js` (copy the Takers' ones), and run
    `tests/sim.js` to see it falls and is freed at rates like the others.
 
@@ -138,9 +138,10 @@ Share intel answer and struck-out value.
 In one of the two races' files: `combos: { <other race id>: { id, name, city: '<race whose city it hits>', kinds,
 line, ... } }`. Effects, all optional: `bomb: { dice, hit, hidden }` (hidden: it hits hidden fighters too), `snatch: n`
 (people taken), `past: true` (taken even past defenders), `rubble: true` (flattens the space if it empties).
-Combined attacks need both races' links standing and are open from round 3, once every 3 rounds a pair. Each pair is
-written once; `R.comboFor(a, b)` finds it either way. Tests: the combined-attacks section of `tests/engine.js` loops
-over the pairs listed there: add yours.
+Stage-2 effects: `strip` (with `haul: n`), `nest`, `wire`, `breed: n`, `jam: rounds`, `cut`. Combined attacks need both
+races' links standing and are open from round 3, once every 3 rounds a pair. Each pair is written once;
+`R.comboFor(a, b)` finds it either way. Tests: the combined-attacks section of `tests/engine.js` loops over every pair
+of the races in the registry, so a new race's pairs are checked as soon as they exist.
 
 ## Hooks: when a race needs code
 
@@ -148,25 +149,39 @@ Most of a race is data. What still needs code sits behind a few named places in 
 
 | Hook | Where | Used for |
 |---|---|---|
-| goal types | `goalMet` | `taken`, `flatten`, `hold`; stage 2 adds `spire`, `nests`, `control` |
+| goal types | `goalMet` | `taken`, `flatten`, `hold`, `spire`, `nests`, `control` |
 | acts | `afterBattleAt`, `resolvePlace` | what an act does to the city (snatch, flatten, claim, pen, spread, turn) |
 | trait effects | `effectsOf`, `hitOf`, `battle` | the 12 battle effects in `R.EFFECTS`; a new one needs a few lines |
-| progress meters | `measure` | `taken`, `flatten`, `hold` measured in public (with their drops); stage 2 adds `R.MEASURES.spire`, `.nests`, `.control` |
+| progress meters | `measure`, `progressOf` | every goal measured in public, with its drops (`R.GOAL_DROPS`) |
 | reward triggers | `finishRound` (the `st.trig` block) | the 8 in `R.REWARDS`; a new trigger is one public fact a round |
-| weakness effects | `hitOf`, `finishRound`, `revealSet` | pens, maze, signal |
+| weakness effects | `hitOf`, `finishRound`, `revealSet`, `radioOn` | pens, maze, signal, haulers, fire, dark |
 | hidden seats | `vaultSync`, `buildPlace`/`buildOrders` (bots.js) | a race whose units live on its own device |
 
-## Stage 2: what is hooked and what each new race still needs
+## Stage 2: how the three new races are built
 
-- **The Architects** (`content/races/architects.js`): in the Field Guide now. Needs: act `strip` (an effect in
-  `afterBattleAt`: a space becomes a stripped shell and adds salvage), goal `spire` (salvage hauled to the build site;
-  terrain `spire` exists), the haulers as a counter-mission, and its weakness effect `haulers`.
-- **The Swarm** (`content/races/swarm.js`): needs act `nest` (growth with cause `hive` that adds a unit each round),
-  goal `nests` (8 spaces), and burning nests (a fighter order) leaving scorched ground.
-- **The Helpers** (`content/races/helpers.js`): needs act `hijack` (control of a human technical or scout for some
-  rounds: a unit's owner changes while its look stays human), goal `control`, terrain cause `wired` (vision there),
-  "going dark" (a human order per city that blocks hijacks and stops that city sharing), and an `onBroadcast` hook so it
-  reads the human radio and Summits in its city.
-- **Progress meters** for `spire`, `nests` and `control` (`R.MEASURES`, with their drops: a destroyed build site, a
-  burned nest, cut links). Until then their meter reads 0 and the Motive dropdown rules those goals out quickly.
-- **Combined attacks** for the new pairs (10 in all with five races, 15 with six).
+Stage 2 is done: six races, five cities, 15 combined attacks. What each new race needed in code, and where it lives:
+
+| Race | Public acts (in its file) | Goal (engine `goalMet`, `measure`) | Engine pieces |
+|---|---|---|---|
+| **The Architects** (`architects.js`) | `strip`, `crater`, `search` | `spire`: `R.GOAL_N.spire` salvage at the build site | the build site (`siteError`, place plan `site`), the `strip` order (`afterBattleAt` → `stripAt`), haulers (`st.hauls`, `haulStep`, moved in `resolvePlan`, ambushed or delivered in `finishRound`), wrecking the site, `spireStage` |
+| **The Swarm** (`swarm.js`) | `nest`, `search` | `nests`: `R.GOAL_N.nests` spaces nested | `nestError`, place plan `nest`, breeding in `resolvePlace` (`R.NEST.breedMax`), burning in `finishRound` (fire that falls to `scorched`) |
+| **The Chorus** (`chorus.js`) | `hijack`, `wire`, `listen`, `search` | `control`: the tower plus `R.GOAL_N.control` hijacked units or gateways (at least one hijacked unit) | `wireError`, place plan `wire`; sleepers (`tap`, sealed by every seat every round), `spring` in the plan, `hijackSource`, `freeGear`, flickers at contact (`flick`, checked by the audit), going dark (human order `dark`, `darkNow`, `signalOn`, `radioOn`), listening (`st.heard`, the place plan's `whisper`) |
+
+Terrain added: `spire`, `nest` (hive ground), `scorched`, `wired`, and the cause `stripped` on a shell. A terrain with
+`owned: true` remembers its makers (`sp.go`); `cover: 'owner'` lets them defend better there.
+
+Combined-attack effects the engine knows (`R.COMBO_KEYS`): `bomb`, `snatch`, `past`, `rubble`, plus `strip` (and
+`haul: n`), `nest`, `wire`, `breed: n`, `jam: rounds` (the radio there goes quiet) and `cut` (every road into the
+space is cratered). The stage-2 effects are done for the race whose city it strikes. `R.raceProblems` refuses a
+combined attack with an unknown effect.
+
+Weakness effects added: `haulers` (an ambush counts twice and arms two fighters), `fire` (a burning nest spreads to the
+nests next to it), `dark` (a dark city keeps its own radio).
+
+Saves: `R.CONTENT_VERSION` is 5 and `R.MIN_LOAD` is 4. `E.migrate(st)` brings a stage-1 state up to date (the new
+state is added, empty; a stage-1 war has no gear taps, `st.taps: false`), and `E.apply` calls it, so stage-1 saves and
+rooms carry on.
+
+Secrets: a sleeper is only a hash in the state (`seat.tp`, one a round from every alien seat); which gear it reached
+and its salt live in the vault (`V.taps`) until it springs or the war ends. What the Chorus overhears is kept in its
+vault (`V.heard`). The audit checks every tap, every flicker (none hidden, none false) and every spring.
