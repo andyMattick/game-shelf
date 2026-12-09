@@ -72,8 +72,24 @@
     takers: c => `<path d="M0 -4 l3 4 l-3 4 l-3-4z" fill="${c}"/><circle r="1.4" fill="#fff"/>`,
     annihilators: c => `<path d="M0 -5 l1.6 5 l-1.6 4 l-1.6-4z" fill="${c}"/>`,
     unseen: c => `<g fill="${c}"><path d="M-2.5 3 l1-6 l1.2 6z"/><path d="M0 3 l1.4-7 l1.2 7z"/><path d="M2 3 l1-4 l1 4z"/></g>`,
+    architects: c => `<path d="M0 -5 v9 M-2.4 -3 h4.8" stroke="${c}" stroke-width="1.1"/><circle cy="-4.2" r="1.2" fill="${c}"/>`,
+    swarm: c => `<g fill="none" stroke="${c}" stroke-width=".9"><path d="M-3 3 q0-5 3-6 q3 1 3 6"/><path d="M-1.5 3 q0-3 1.5-4 q1.5 1 1.5 4"/></g>`,
+    chorus: c => `<rect x="-3" y="-2.4" width="6" height="4.8" rx="1" fill="none" stroke="${c}" stroke-width="1"/><circle cx="-1.3" r=".7" fill="${c}"/><circle cx="1.3" r=".7" fill="${c}"/>`,
     plain: c => `<path d="M0 -3.6 l3.6 3.6 l-3.6 3.6 l-3.6-3.6z" fill="none" stroke="${c}" stroke-width="1.2"/>`
   };
   const node = (race, col) => (NODE[race] || NODE.plain)(col || '#ffd27a');
-  root.LSArt = { unit, human, alien, markOnly, kindIcon, node, HUM };
+  // a salvage hauler (map units, centred): a flatbed with crates, and how many loads it carries
+  const hauler = (col, n) => `<g><rect x="-3.6" y="-1.6" width="7.2" height="2.6" rx=".5" fill="#1b2b2a" stroke="${col}" stroke-width=".5"/><rect x="-3" y="-3.2" width="2" height="1.8" fill="${col}"/><rect x="-.7" y="-3.6" width="2.2" height="2.2" fill="${col}" opacity=".8"/><circle cx="-2.2" cy="1.4" r=".8" fill="#0b111b"/><circle cx="2.2" cy="1.4" r=".8" fill="#0b111b"/><text x="4.4" y="1" font-size="2.6" font-weight="800" fill="${col}" font-family="Barlow Condensed,sans-serif" paint-order="stroke" stroke="#0b111b" stroke-width=".5">${n}</text></g>`;
+  // the Spire at its stage (0-4; map units, standing on the space's centre)
+  function spire(stage, col) {
+    let o = `<path d="M-3.4 2.6 h6.8" stroke="${col}" stroke-width=".7"/>`;
+    for (let i = 0; i < 4; i++) { const w2 = 2.8 - i * 0.6, y = 2.4 - (i + 1) * 2.2; o += i < stage ? `<rect x="${-w2}" y="${y}" width="${w2 * 2}" height="2" fill="${col}" stroke="#0b111b" stroke-width=".25"/>` : `<rect x="${-w2}" y="${y}" width="${w2 * 2}" height="2" fill="none" stroke="${col}" stroke-width=".25" stroke-dasharray=".6 .5" opacity=".7"/>`; }
+    if (stage >= 4) o += `<path d="M0 -6.6 v-2.2" stroke="${col}" stroke-width=".6"/><circle cy="-9" r=".7" fill="#fff"/>`;
+    return `<g>${o}</g>`;
+  }
+  // a hijack's tell on one of your own units: the radio light in the wrong colour, softly pulsing
+  const TELL = '#e6f8ff';
+  const tell = () => `<circle cx="31" cy="9" r="5.2" fill="${TELL}" stroke="#5fd0ff" stroke-width="1.6"><animate attributeName="opacity" values="1;.35;1" dur="1.4s" repeatCount="indefinite"/></circle>`;
+  const hijacked = k => human(k).replace('</svg>', tell() + '</svg>');
+  root.LSArt = { unit, human, alien, markOnly, kindIcon, node, hauler, spire, hijacked, tell, TELL, HUM };
 })(typeof window !== 'undefined' ? window : globalThis);

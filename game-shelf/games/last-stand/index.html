@@ -270,6 +270,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ach.no{opacity:.45}
 @media (max-width:640px){.wideOnly{display:none!important}.phoneOnly{display:inline}.grid th.rh{width:20%}#overlayRoot .overlay{padding:6px}.guide{padding:10px 6px}.grid th.rh,.grid th{font-size:10px}.pcard .more{display:none}.dock{max-height:44vh}.stat b{font-size:17px}.stat small{font-size:9.5px;letter-spacing:.06em}.top{gap:5px}.pcard{width:156px}.ctab{min-width:44px;padding:2px 5px}.guide{padding:12px 8px}.grid{font-size:12px}.grid th{font-size:10.5px}}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+.guide .tells{display:flex;flex-direction:column;gap:4px;margin:12px 0 4px;padding:10px 12px;border:1.5px dashed rgba(29,90,110,.6);border-radius:10px;font-size:13px;line-height:1.35}
+.guide .tells b{color:#1d5a6e}
+.tok.hj{box-shadow:0 0 0 2px #e6f8ff,0 0 10px #5fd0ff}
 </style>
 <script>/* iPhone Safari won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>
@@ -347,12 +350,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="content/cities/atl.js"></script>
 <script src="content/cities/chi.js"></script>
 <script src="content/cities/sf.js"></script>
+<script src="content/cities/dc.js"></script>
+<script src="content/cities/sa.js"></script>
 <script src="content/races/takers.js"></script>
 <script src="content/races/annihilators.js"></script>
 <script src="content/races/unseen.js"></script>
 <script src="content/races/architects.js"></script>
 <script src="content/races/swarm.js"></script>
-<script src="content/races/helpers.js"></script>
+<script src="content/races/chorus.js"></script>
 <script src="engine.js"></script>
 <script src="bots.js"></script>
 <script src="help.js"></script>

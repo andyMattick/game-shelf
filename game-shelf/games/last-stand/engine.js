@@ -51,7 +51,8 @@
   const SP = (st, c, x) => st.cities[c].sp[x];
   const T = (st, c, x) => R.TERRAIN[st.cities[c].sp[x].t] || R.TERRAIN.ok;
   const isAlien = o => o != null && o !== HUMAN;
-  const UT = u => (u.o === HUMAN ? R.UNIT.human : R.UNIT.alien)[u.k];
+  // a hijacked unit is still a human Technical or Scout (it moves and fights as one), whoever gives its orders
+  const UT = u => (u.o === HUMAN || u.hj ? R.UNIT.human : R.UNIT.alien)[u.k];
   const unitsAt = (st, c, x) => st.u.filter(u => u.c === c && u.at === x);
   const humansAt = (st, c, x) => st.u.filter(u => u.c === c && u.at === x && u.o === HUMAN);
   const aliensAt = (st, c, x) => st.u.filter(u => u.c === c && u.at === x && isAlien(u.o));
@@ -120,6 +121,12 @@
     return hideSpace(st, u.c, u.at);
   }
   const towerHeld = (st, c) => st.cities[c].tower !== 'gone' && SP(st, c, CITY(st, c).relay).own === HUMAN && fighting(st, c) !== false && st.cities[c].status !== 'fallen';
+  // the human radio in a city works: its tower held, the city not dark, and not jammed this round. A dark city whose
+  // machine mind is fully known keeps its radio (the mind's weakness): it only cuts the mind off.
+  const darkNow = (st, c) => !!st.cities[c].dark;
+  const radioOn = (st, c) => towerHeld(st, c) && (!darkNow(st, c) || knowledge(st, c, st.cities[c].seat).weak === 'dark') && !((st.jam || {})[c] === st.round);
+  // the signal reaches gear in a city: not dark, no power cut this round
+  const signalOn = (st, c) => !darkNow(st, c) && !(st.blackout && st.blackout[c] === st.round);
   function gateOk(st, c, gw, forLeaving) {
     const g = CITY(st, c).gw[gw]; if (g == null) return false; const s = SP(st, c, g);
     if (st.cities[c].status === 'fallen') return false;
@@ -162,7 +169,7 @@
     return {
       attacking: A.some(u => u.sf && u.sk && u.sk[0] === 's') || A.some(u => !u.sf && u.from !== x), night: st.round % 2 === 0,
       na: ks.length, nh: H.length, rubble: sp.t === 'rubble', stronghold: p.kind === 'strong', hood: p.kind === 'hood',
-      own: ((sp.t === 'pen' || sp.t === 'growth') && sp.go === s) || own0 === s, heavy: ks.includes('h'), flyer: ks.includes('f'),
+      own: (!!(R.TERRAIN[sp.t] || {}).owned && sp.go === s) || own0 === s, heavy: ks.includes('h'), flyer: ks.includes('f'),
       hum: { g: H.some(u => u.k === 'g'), h: H.some(u => u.k === 'h'), f: H.some(u => u.k === 'f') },
       quiet: !!st.seats[s].quiet, afterCombo: (st.comboR || {})[s] === st.round - 1
     };
@@ -199,6 +206,8 @@
     }
     return { eff, countered, press, volley, swap };
   }
+  // how big a goal is in this war: R.GOAL_N, scaled by the war mode (Last city standing: cities fall sooner)
+  function goalN(st, type) { const k = (R.MODES[st.opts.mode] || {}).goal || 1; return Math.max(1, Math.round((type === 'hold' ? 3 : R.GOAL_N[type]) * k)); }
   // the progress meter's measure for each possible motive (all public): the human compares them to when it moves
   function measure(st, s, type) {
     const c = st.seats[s].c, C = CITY(st, c), cs = st.cities[c];
@@ -207,13 +216,21 @@
     if (type === 'taken') return seat.taken;
     if (type === 'flatten') return Math.max(0, C.spaces.filter((p, x) => (p.kind === 'strong' || p.kind === 'hood') && (cs.sp[x].t === 'rubble' || cs.sp[x].t === 'shell')).length - (seat.retaken || 0));
     if (type === 'hold') return Math.max(0, C.spaces.filter((p, x) => (p.kind === 'strong' || p.kind === 'relay') && cs.sp[x].own === s).length - (seat.nd || []).filter(v => v).length);
-    // stage-2 goals (a Spire, nests, the network): measured by the race's own content hook when one is built
-    const D = R.GOAL_TYPES[type]; return D && typeof R.MEASURES === 'object' && R.MEASURES[type] ? R.MEASURES[type](st, s) : 0;
+    // salvage at the build site plus salvage on the road to it (wrecking the site or ambushing a hauler takes it off)
+    if (type === 'spire') return (seat.salv || 0) + (st.hauls || []).filter(h => h.s === s).reduce((n, h) => n + h.n, 0);
+    // spaces nested (a burned nest takes one off)
+    if (type === 'nests') return C.spaces.filter((p, x) => cs.sp[x].t === 'nest' && cs.sp[x].go === s).length;
+    // the tower it holds, plus your gear it controls and your gateways it holds (freeing gear takes them off)
+    if (type === 'control') return (cs.sp[C.relay].own === s ? 1 : 0) + controlled(st, s);
+    return 0;
   }
+  // hijacked units and gateways seat s controls now
+  const controlled = (st, s) => { const c = st.seats[s].c, C = CITY(st, c); return st.u.filter(u => u.hj && u.o === s && u.c === c).length + C.spaces.filter(p => p.kind === 'gate' && st.cities[c].sp[p.i].own === s).length; };
   // a race's progress towards taking its city, as a percentage (worked out on its own device from its goal)
   function progressOf(st, s, type) {
     const c = st.seats[s].c, C = CITY(st, c), m = measure(st, s, type);
-    const total = type === 'taken' ? R.GOAL_N.taken : type === 'flatten' ? C.spaces.filter(p => p.kind === 'strong' || p.kind === 'hood').length : type === 'hold' ? 1 + Math.min(3, C.spaces.filter(p => p.kind === 'strong').length) : 1;
+    const total = type === 'taken' ? goalN(st, 'taken') : type === 'flatten' ? Math.ceil(C.spaces.filter(p => p.kind === 'strong' || p.kind === 'hood').length * ((R.MODES[st.opts.mode] || {}).goal || 1)) : type === 'hold' ? 1 + Math.min(goalN(st, 'hold'), C.spaces.filter(p => p.kind === 'strong').length)
+      : type === 'spire' ? goalN(st, 'spire') : type === 'nests' ? goalN(st, 'nests') : type === 'control' ? 1 + goalN(st, 'control') : 1;
     return Math.max(0, Math.min(100, Math.round(100 * m / Math.max(1, total))));
   }
   function knowledge(st, c, s) {
@@ -223,7 +240,7 @@
     const ver = Object.assign({}, e.ver || {}); if ((e.mk || []).length >= 2) ver.marks = 'seen';
     const count = fields.filter(f => ver[f] != null).length, total = fields.length;
     const unlocked = count >= R.KNOW.counters, full = total > 0 && count >= total;
-    const targets = ver.motive ? ({ taken: ['hood'], flatten: ['strong', 'hood'], hold: ['strong', 'relay'] }[ver.motive] || []) : [];
+    const targets = ver.motive ? (R.GOAL_TARGETS[ver.motive] || []) : [];
     const id = e.id || null;
     return { lvl: count, count, total, ver, unlocked, full, id, targets, weak: full && id ? raceOf(id).weakness.effect : null };
   }
@@ -265,7 +282,7 @@
     } });
   }
   // what each act aims at (for "predicting its targets" once the motive is known)
-  const ACT_TARGETS = { snatch: ['hood'], pen: ['big'], turn: ['big'], flatten: ['strong', 'hood'], crater: ['gate'], claim: ['strong', 'relay'], spread: [], surge: [], cloak: [], strip: ['big', 'strong'], nest: ['hood', 'under'], hijack: ['relay', 'gate'] };
+  const ACT_TARGETS = { snatch: ['hood'], pen: ['big'], turn: ['big'], flatten: ['strong', 'hood'], crater: ['gate'], claim: ['strong', 'relay'], spread: [], surge: [], cloak: [], strip: ['big', 'strong', 'hood'], nest: ['hood', 'under', 'big'], hijack: ['relay', 'gate'], wire: [], listen: [] };
   for (const k in ACT_TARGETS) if (R.ACTS[k]) R.ACTS[k].targets = R.ACTS[k].targets || ACT_TARGETS[k];
   // a combined attack by its id (each is written once, in one of its two races' files)
   function comboDef(id) { for (const r in R.races) { const cs = R.races[r].combos || {}; for (const o in cs) if (cs[o].id === id) return Object.assign({ pair: [r, o] }, cs[o]); } return null; }
@@ -324,10 +341,10 @@
     st.seats = [{ name: (seats[0] && seats[0].name) || 'Resistance', bot: !!(seats[0] && seats[0].bot), side: 'human', c: null }];
     // marks: dealt fresh each war, so an alien can't be named by its looks alone
     const sig = shuffle(st, R.MARKS.sig.map(m => m.id)), mg = shuffle(st, R.MARKS.g.map(m => m.id)), mh = shuffle(st, R.MARKS.h.map(m => m.id)), mf = shuffle(st, R.MARKS.f.map(m => m.id));
-    ids.forEach((id, c) => { const so = seats[c + 1] || {}; st.seats.push({ name: so.name || 'Alien ' + (c + 1), bot: so.bot !== false, side: 'alien', c, mark: { sig: sig[c], g: mg[c % mg.length], h: mh[c % mh.length], f: mf[c % mf.length] }, rh: null, nh: null, nd: [], nk: [], hidden: null, quiet: false, taken: 0, turned: 0, ship: 0, surges: 0, routs: 0, nodeLost: -9 }); });
+    ids.forEach((id, c) => { const so = seats[c + 1] || {}; st.seats.push(Object.assign({ name: so.name || 'Alien ' + (c + 1), bot: so.bot !== false, side: 'alien', c, mark: { sig: sig[c], g: mg[c % mg.length], h: mh[c % mh.length], f: mf[c % mf.length] }, rh: null, nh: null, nd: [], nk: [], hidden: null, quiet: false, taken: 0, turned: 0, ship: 0, surges: 0, routs: 0, nodeLost: -9 }, SEAT2())); });
     st.cities = ids.map((id, c) => {
       const C = R.cities[id];
-      return { id, seat: c + 1, status: 'fight', grip: Math.max(1, R.DIFF[diff].grip + (R.MODES[mode].grip || 0)), tower: 'ok', wasCut: false, bad: -1, fog: [], seen: null,
+      return { id, seat: c + 1, status: 'fight', grip: Math.max(1, R.DIFF[diff].grip + (R.MODES[mode].grip || 0)), tower: 'ok', wasCut: false, bad: -1, fog: [], seen: null, dark: false,
         sp: C.spaces.map(p => ({ t: 'ok', tc: null, own: p.kind === 'big' ? null : HUMAN, civ: p.kind === 'hood' ? 3 : 0, pris: 0, po: null, bar: 0, rig: 0, fire: -1, go: null })),
         cut: C.edges.map(() => null), before: C.spaces.map(() => 'ok') };
     });
@@ -353,6 +370,7 @@
     st.disg = {}; st.scouted = {}; st.storm = {}; st.blackout = {}; st.curfew = {}; st.crash = {};
     st.req = []; st.shares = []; st.plog = []; st.fakes = []; st.bp = {}; st.trig = {}; st.trigNow = {}; st.cadj = {}; st.comboR = {}; st.uh = {}; st.probes = []; st.decl = {}; st.outs = []; st.combo = {}; st.morale = -1; st.summitR = -9; st.ambush = -1;
     st.trace = []; st.result = null; st.audit = {};
+    Object.assign(st, STATE2());
     // the deal: secret, from the deal key (never from the state)
     const dealKey = o.dealKey != null ? String(o.dealKey) : 'deal:' + seed;
     const kr = keyRng(dealKey), pool = (o.races && o.races.length ? o.races.slice() : R.playableRaces());
@@ -397,6 +415,22 @@
     if (vals.strong && vals.weak && vals.strong.replace(/[+-]\d$/, '') === vals.weak.replace(/[+-]\d$/, '')) vals.strong = roll('strong', R.FIELDS.strong.values.filter(v => v.replace(/[+-]\d$/, '') !== vals.weak.replace(/[+-]\d$/, '')));
     return { fields, vals };
   }
+  // stage-2 state (Architects, Swarm, the machine mind), public: haulers on the roads, sleeper seals, who the signal
+  // reached each round (hl), jammed radios, broadcasts the alien seat of a city heard, flickers seen
+  const STATE2 = () => ({ hauls: [], taps: true, hl: {}, jam: {}, heard: {}, flk: [], hid: 1 });
+  const SEAT2 = () => ({ salv: 0, site: null, tp: [], wreck: 0 });
+  // a save or room from stage 1 (content version 4): the new state is added, empty; its war goes on as before
+  function migrate(st) {
+    if (!st || st.game !== 'last-stand' || !st.cities) return st;
+    if ((st.v || 0) >= R.CONTENT_VERSION) return st;
+    st = J(st);
+    const add = STATE2(); add.taps = false;   // a stage-1 war has no machine mind: no sleeper seals to ask for
+    for (const k in add) if (st[k] == null) st[k] = add[k];
+    st.seats.forEach((p, i) => { if (i) { const a = SEAT2(); for (const k in a) if (p[k] == null) p[k] = a[k]; } });
+    for (const cs of st.cities) if (cs.dark == null) cs.dark = false;
+    st.v = R.CONTENT_VERSION; st.from = st.from || 4;
+    return st;
+  }
   function addUnit(st, o, c, at, k, extra) { const u = Object.assign({ id: st.nid++, o, c, at, k, hp: (o === HUMAN ? R.UNIT.human : R.UNIT.alien)[k].hp, from: at }, extra || {}); st.u.push(u); return u; }
 
   // ---------------- vaults: an alien seat's secrets, on its own device ----------------
@@ -408,8 +442,10 @@
   // units that showed themselves last round (they slip back out of sight when the new round's units are placed)
   function vaultSync(st, V) {
     if (!V) return V; V = J(V); const s = V.seat, seat = st.seats[s];
+    if (!V.taps) V.taps = []; if (!V.heard) V.heard = [];
     if (V.pend && st.mark && st.mark[s] === V.pend.tag) {
       if (V.pend.units) V.units = V.pend.units; if (V.pend.nodes) V.nodes = V.pend.nodes; if (V.pend.surf) Object.assign(V.surf, V.pend.surf); if (V.pend.nvid) V.nvid = V.pend.nvid;
+      if (V.pend.tap && !V.taps.some(t => t.r === V.pend.tap.r)) V.taps.push(V.pend.tap);
       V.pend = null;
     }
     if (st.step === 'place' && V.merged < st.round) {
@@ -417,6 +453,8 @@
       V.surf = {}; V.merged = st.round;
     }
     if (st.cities[seat.c].status !== 'fight') V.units = [];
+    // what it overheard: the broadcasts in its city (shared intel, summits, the radio), kept on its own device
+    if (st.heard && st.heard[s] != null && !V.heard.some(h => h.r === st.heard[s])) { const c = seat.c; V.heard.push({ r: st.heard[s], shares: (st.shares || []).filter(k => k.r === st.heard[s] && k.c === c).map(k => J(k.picks)), ver: J(((st.guide[c] || {})[s] || {}).ver || {}) }); if (V.heard.length > 30) V.heard.shift(); }
     return V;
   }
 
@@ -426,7 +464,7 @@
     for (const u of st.u) { u.from = u.at; delete u.dug; delete u.srch; delete u.ord; }
     // burning spaces fall in; barricades wear down
     st.cities.forEach((cs, c) => cs.sp.forEach((s, x) => {
-      if (s.t === 'fire' && s.fire < st.round) setTerrain(st, c, x, R.TERRAIN.fire.next || 'rubble', s.tc || 'bombed');
+      if (s.t === 'fire' && s.fire < st.round) setTerrain(st, c, x, s.fn || R.TERRAIN.fire.next || 'rubble', s.fn ? null : s.tc || 'bombed');
       if (s.bar > 0) s.bar--;
     }));
     // troops on the highway arrive
@@ -462,12 +500,14 @@
     // landings, one per alien seat
     for (let s = 1; s < st.seats.length; s++) {
       const c = st.seats[s].c; if (!fighting(st, c)) continue;
-      const cd = pick(st, R.LANDING.cards), base = R.LANDING.base[diff] + (st.round === 1 ? 0 : 0);
+      const cd = pick(st, R.LANDING.cards), base = R.LANDING.base[diff] + (R.MODES[st.opts.mode].land || 0);   // a war mode can land more each round
       const u = { g: 0, h: 0, f: 0 }; let rest = base;
       for (const k of ['h', 'f']) if (cd.mix[k]) { u[k] += cd.mix[k]; rest -= cd.mix[k]; }
       u.g += Math.max(0, rest);
       if (st.round === 1) { const A = R.DIFF[diff].aliens; u.g += A.g; u.h += A.h; u.f += A.f; }
       if (st.cities[c].wasCut) u.g += 1;   // a city cut off from the human network: the aliens there land more
+      // a war mode can press harder: every fallen city sends its aliens on to the cities still fighting
+      if (R.MODES[st.opts.mode].press) u.g += R.MODES[st.opts.mode].press * st.cities.filter(x => x.status === 'fallen').length;
       if (st.seats[s].extra) { u.g += st.seats[s].extra; st.seats[s].extra = 0; }   // a bonus earned, or a wrong Share intel
       const dis = rnd(st) < R.LANDING.disguise;
       cards.land[s] = { id: cd.id, name: cd.name, u, disguise: dis };
@@ -532,7 +572,7 @@
   }
   function apply(st0, s, a) {
     const err = check(st0, s, a); if (err) throw new Error(err);
-    const st = J(st0); st.fx = [];
+    const st = migrate(J(st0)); st.fx = [];
     const w = st.wait;
     if (a.t === 'seal') { w.seal[s] = a.h; fx(st, 'sealed', { s, step: w.kind }); if (w.who.every(q => w.seal[q] != null)) { w.opening = true; fx(st, 'opening', { step: w.kind }); } return st; }
     if (a.t === 'unseal') { delete w.seal[s]; return st; }
@@ -557,7 +597,7 @@
     return out;
   }
   // the rally pool may go to a city whose radio tower the human holds (a cut-off city only gets cards that name it)
-  const rallyOk = (st, c) => fighting(st, c) && towerHeld(st, c);
+  const rallyOk = (st, c) => fighting(st, c) && radioOn(st, c);
   // the human's pools this round: rally (any city whose tower you hold) and city cards (that city)
   function humanPools(st) {
     const out = [];
@@ -600,6 +640,12 @@
     if (p.pen != null) { const sp = st.cities[c].sp[p.pen]; if (!sp || CITY(st, c).spaces[p.pen].kind !== 'big' || sp.own !== s || sp.t !== 'ok') return 'Wall in a big building you hold.'; }
     if (p.turn != null && (!Array.isArray(p.turn) || p.turn.some(x => !st.cities[c].sp[x] || st.cities[c].sp[x].po !== s || st.cities[c].sp[x].pris < 2))) return 'Turn prisoners in a pen of yours that holds at least 2.';
     if (p.spread != null) { const e = spreadError(st, s, p.spread); if (e) return e; }
+    if (p.site != null) { const e = siteError(st, s, p.site); if (e) return e; }
+    if (p.nest != null) { const e = nestError(st, s, p.nest); if (e) return e; }
+    if (p.wire != null) { const e = wireError(st, s, p.wire); if (e) return e; }
+    // every alien seat seals one gear tap a round (a real sleeper, or nothing), so nobody can tell who has gear to tap
+    if (st.taps) { if (typeof p.tap !== 'string' || !/^[a-z0-9]{4,30}$/.test(p.tap)) return 'Seal this round\'s gear tap.'; } else if (p.tap != null) return 'No gear taps in this war.';
+    if (p.whisper != null) { if (st.heard[s] !== st.round - 1) return 'You overheard nothing last round.'; if (!seat.fields.includes(p.whisper.f) || p.whisper.f === 'marks' || !R.FIELDS[p.whisper.f] || !R.FIELDS[p.whisper.f].values.includes(p.whisper.v)) return 'That isn\'t a whisper.'; }
     const hid = st.round === 1 ? p.hidden : seat.hidden;
     if (hid) {
       if (!p.uh || typeof p.uh !== 'object') return 'Seal where your units are.';
@@ -627,12 +673,77 @@
     const from = adjAll(st, c, x).some(y => (SP(st, c, y).t === 'growth' && SP(st, c, y).go === s) || SP(st, c, y).own === s || (C.spaces[y].kind === 'big' && SP(st, c, y).own !== HUMAN));
     return from ? null : 'Growth spreads from ground you hold or have grown.';
   }
+  // the Architects' build site: laid once, on a space it holds or a big building, where no humans are
+  function siteError(st, s, x) {
+    const seat = st.seats[s], c = seat.c, C = CITY(st, c), p = C.spaces[x]; if (!p) return 'No such space.';
+    if (seat.site != null) return 'Your build site is already laid.';
+    const sp = SP(st, c, x); if (sp.t !== 'ok' || p.kind === 'relay' || humansAt(st, c, x).length) return 'Lay the site on standing ground with no humans on it (not the tower).';
+    return sp.own === s || (p.kind === 'big' && sp.own !== HUMAN) ? null : 'Lay the site on a space you hold, or a big building.';
+  }
+  // a nest: on ground that can still nest, no humans there, where it stands or next to one of its nests
+  function nestError(st, s, x) {
+    const c = st.seats[s].c, C = CITY(st, c), p = C.spaces[x]; if (!p) return 'No such space.';
+    const sp = SP(st, c, x); if (!R.NEST.on.includes(sp.t)) return 'Nests grow on standing ground, rubble or shells (never scorched ground).';
+    if (humansAt(st, c, x).length) return 'Not with humans on it.';
+    const near = sp.own === s || aliensAt(st, c, x).some(u => u.o === s && !u.hj) || (p.kind === 'big' && sp.own !== HUMAN) || adjAll(st, c, x).some(y => SP(st, c, y).t === 'nest' && SP(st, c, y).go === s);
+    return near ? null : 'Nest where your units stand, on ground you hold, or next to a nest.';
+  }
+  // a wired block: standing ground next to what it holds, its wired blocks or its shells; never a stronghold (no
+  // wiring in the old bunkers) or the underground (no signal)
+  function wireError(st, s, x) {
+    const c = st.seats[s].c, C = CITY(st, c), p = C.spaces[x]; if (!p) return 'No such space.';
+    const sp = SP(st, c, x); if (sp.t !== 'ok' || humansAt(st, c, x).length) return 'Wire standing ground with no humans on it.';
+    if (p.kind === 'strong' || p.kind === 'under') return 'Strongholds have no wiring, and the underground has no signal.';
+    const mine = y => SP(st, c, y).own === s || (SP(st, c, y).t === 'wired' && SP(st, c, y).go === s) || aliensAt(st, c, y).some(u => u.o === s && !u.hj) || (C.spaces[y].kind === 'big' && SP(st, c, y).own !== HUMAN && y === x);
+    return [x].concat(adjAll(st, c, x)).some(mine) ? null : 'Wire a block next to ground you hold, a wired block or one of your shells.';
+  }
+  // where the signal of seat s reaches gear: a shell of its own on or next to the space, a wired block of its own on or
+  // next to it, or the tower it holds. Returns the source (a unit id, 'w' + space, 'tower') or null
+  function hijackSource(st, s, c, x) {
+    const near = [x].concat(adjAll(st, c, x));
+    const sh = st.u.filter(u => u.o === s && u.c === c && !u.hj && near.includes(u.at)).sort((a, b) => (a.at === x ? 0 : 1) - (b.at === x ? 0 : 1) || a.id - b.id)[0];
+    if (sh) return sh.id;
+    const w = near.find(y => SP(st, c, y).t === 'wired' && SP(st, c, y).go === s); if (w != null) return 'w' + w;
+    if (SP(st, c, CITY(st, c).relay).own === s && R.TERRAIN[SP(st, c, CITY(st, c).relay).t].hold) return 'tower';
+    return null;
+  }
+  const sourceLive = (st, s, c, src) => typeof src === 'number' ? st.u.some(u => u.id === src && u.o === s && u.c === c) : src === 'tower' ? SP(st, c, CITY(st, c).relay).own === s : typeof src === 'string' && src[0] === 'w' ? SP(st, c, +src.slice(1)).t === 'wired' && SP(st, c, +src.slice(1)).go === s : false;
+  // a sleeper planted at round r0 is still reached (the unit stayed in the city under the signal every step since)
+  function sleeperLive(st, c, id, r0, upto) {
+    const H = st.hl || {}; if (!H[r0] || !H[r0].p || !(H[r0].p[c] || []).includes(id)) return false;
+    for (let r = r0; r < upto; r++) { const h = H[r]; if (!h || !h.a || !(h.a[c] || []).includes(id)) return false; if (r > r0 && !(h.p && (h.p[c] || []).includes(id))) return false; }
+    return true;
+  }
+  // a sleeper's tell shows (it flickers) on about one round in three, by its own seal: honest, and checked at the end
+  const flickers = (salt, r) => ihash(salt, 'flk', r) % 3 === 0;
+  // is a sleeper (planted at round r0 on unit id) still reached at this round's contact step? (as the audit will see it)
+  function sleeperNow(st, s, t) {
+    const c = st.seats[s].c, r = st.round; if (t.id == null || (st.seats[s].sprung || []).some(q => q.i === t.r - 1)) return false;
+    if (!sleeperLive(st, c, t.id, t.r, r) || (r > t.r && !(((st.hl[r] || {}).p || {})[c] || []).includes(t.id))) return false;
+    const u = st.u.find(q => q.id === t.id); return !!u && u.o === HUMAN && u.c === c && signalOn(st, c) && fighting(st, c);
+  }
+  // a spring: a sleeper opened, the gear taken now. i: which round's seal (round i + 1)
+  function springError(st, s, list) {
+    if (!st.taps) return 'No gear taps in this war.';
+    if (!Array.isArray(list) || list.length > R.HIJACK.sleepers) return 'That isn\'t a hijack.';
+    const seat = st.seats[s], c = seat.c, used = new Set();
+    for (const k of list) {
+      if (!k || !(k.i >= 0) || k.i % 1 || k.i >= seat.tp.length || k.i + 1 >= st.round || used.has(k.i) || (seat.sprung || []).some(q => q.i === k.i)) return 'No such sleeper.';
+      used.add(k.i);
+      if (simHash({ tap: k.id }, k.salt) !== seat.tp[k.i]) return 'That sleeper doesn\'t match its seal.';
+      const u = st.u.find(q => q.id === k.id); if (!u || u.o !== HUMAN || u.c !== c || !R.HIJACK.kinds.includes(u.k)) return 'That gear isn\'t in reach.';
+      if (!signalOn(st, c)) return 'No signal: the city is dark or the power is out.';
+      if (!sleeperLive(st, c, u.id, k.i + 1, st.round) || !((st.hl[st.round] || {}).p || {})[c] || !st.hl[st.round].p[c].includes(u.id)) return 'You lost that sleeper.';
+      if (hijackSource(st, s, c, u.at) == null) return 'No signal reaches it: a shell of yours must be on or next to it, or a wired block.';
+    }
+    return null;
+  }
   // spaces in a hidden race's city the humans can see into: fog lifted for good, sensor posts they hold, scouts (with
   // the tower held, so they can report)
   function revealSet(st, c) {
     const out = new Set(st.cities[c].fog), C = CITY(st, c), s = st.cities[c].seat, k = knowledge(st, c, s);
     for (let x = 0; x < C.spaces.length; x++) if (C.spaces[x].kind === 'strong' && SP(st, c, x).own === HUMAN && SP(st, c, x).t === 'ok') for (const y of within(st, c, x, 1)) out.add(y);
-    if (towerHeld(st, c)) for (const u of st.u) if (u.o === HUMAN && u.c === c && u.k === 'f') for (const y of within(st, c, u.at, k.weak === 'signal' ? 2 : 1)) out.add(y);
+    if (radioOn(st, c)) for (const u of st.u) if (u.o === HUMAN && u.c === c && u.k === 'f') for (const y of within(st, c, u.at, k.weak === 'signal' ? 2 : 1)) out.add(y);
     return [...out].sort((a, b) => a - b);
   }
   // the progress meter and the bonus: public ticks, secret reasons (the audit checks both)
@@ -663,8 +774,16 @@
     while (out.length < K && l.length) out.push(l.splice(ihash(st.gid, st.round, tag, out.length) % l.length, 1)[0]);
     return out;
   }
+  // who the signal could reach in each city at a step: the ids of human Technicals and Scouts there (null: dark or a
+  // power cut, so nobody). Public, and what the audit checks sleepers and flickers against.
+  function reachLog(st, key) {
+    const h = st.hl[st.round] || (st.hl[st.round] = {}), m = {};
+    st.cities.forEach((cs, c) => { m[c] = fighting(st, c) && signalOn(st, c) ? st.u.filter(u => u.o === HUMAN && u.c === c && R.HIJACK.kinds.includes(u.k)).map(u => u.id).sort((a, b) => a - b) : null; });
+    h[key] = m;
+  }
   function resolvePlace(st) {
     const w = st.wait; st.mark = st.mark || {};
+    if (st.taps) reachLog(st, 'p');
     // alien seats first: claims (a city falls), nodes, hiding, pens, turning, growth
     for (const s of w.who) {
       if (s === HUMAN) continue;
@@ -678,6 +797,11 @@
       if (p.pen != null) { setTerrain(st, c, p.pen, 'pen', null, s); decl(st, s, 'pen'); observe(st, c, s, 'pen'); log(st, `${cap(alienName(st, c, s))} wall in ${sname(st, c, p.pen)}: a holding pen.`, c, 'alien'); }
       for (const x of p.turn || []) { const sp = SP(st, c, x); if (sp.pris >= 2) { sp.pris--; seat.turned++; addUnit(st, s, c, x, 'g', { turned: 1 }); decl(st, s, 'turn'); observe(st, c, s, 'turn'); log(st, `A prisoner at ${sname(st, c, x)} comes back as one of them.`, c, 'alien'); fx(st, 'turned', { c, at: x, s }); } }
       if (p.spread != null) { setTerrain(st, c, p.spread, 'growth', 'growth', s); decl(st, s, 'spread'); observe(st, c, s, 'spread'); }
+      if (p.site != null) { seat.site = p.site; setTerrain(st, c, p.site, 'spire', null, s); SP(st, c, p.site).own = s; decl(st, s, 'strip'); observe(st, c, s, 'strip'); log(st, `${cap(alienName(st, c, s))} lay out a build site at ${sname(st, c, p.site)}. Something tall is going up there.`, c, 'alien'); fx(st, 'site', { c, at: p.site, s }); }
+      if (p.nest != null) { setTerrain(st, c, p.nest, 'nest', null, s); SP(st, c, p.nest).own = s; decl(st, s, 'nest'); observe(st, c, s, 'nest'); log(st, `${sname(st, c, p.nest)} is overgrown: a nest.`, c, 'alien'); fx(st, 'nest', { c, at: p.nest, s }); watched(st, c, p.nest, s); }
+      if (p.wire != null) { setTerrain(st, c, p.wire, 'wired', null, s); SP(st, c, p.wire).own = s; decl(st, s, 'wire'); observe(st, c, s, 'wire'); log(st, `The lights at ${sname(st, c, p.wire)} blink in a new, polite rhythm: a wired block.`, c, 'alien'); fx(st, 'wire', { c, at: p.wire, s }); watched(st, c, p.wire, s); }
+      if (st.taps) seat.tp.push(p.tap);
+      if (p.whisper) { decl(st, s, 'listen'); st.fakes.push({ r: st.round, s, f: p.whisper.f, v: p.whisper.v, w: 1 }); ruleOut(st, c, s, p.whisper.f, [p.whisper.v], true, 'sighting'); }
       if (seat.hidden) {
         st.u = st.u.filter(u => !(u.o === s && u.sf));   // last round's surfaced units slip back out of sight
         st.uh[s] = Object.assign({}, p.uh);
@@ -711,6 +835,12 @@
       if (ev.id === 'quake') { const C = CITY(st, c); if (C.spaces[x].kind === 'under' && sp.t === 'ok') { setTerrain(st, c, x, 'caved', 'quake'); caveTunnels(st, c, x); log(st, `An aftershock caves in ${sname(st, c, x)}.`, c, 'event'); } else { const ei = C.edges.findIndex((e, i) => (e.a === x || e.b === x) && e.t !== 'tunnel' && !st.cities[c].cut[i]); if (ei >= 0) { st.cities[c].cut[ei] = 'crater'; log(st, `An aftershock cracks the road ${C.spaces[C.edges[ei].a].n}-${C.spaces[C.edges[ei].b].n} wide open.`, c, 'event'); fx(st, 'road', { c, e: ei, cut: 'crater' }); } } }
       if (ev.id === 'airdrop') { if (sp.own === HUMAN && !aliensAt(st, c, x).length && T(st, c, x).enter) { addUnit(st, HUMAN, c, x, 'g'); addUnit(st, HUMAN, c, x, 'g'); log(st, `A supply drop at ${sname(st, c, x)}: two fighters join.`, c, 'event'); fx(st, 'recruit', { c, at: x, k: 'g', n: 2 }); } }
     });
+    // nests breed: a ground unit at each nest with no humans on it (any race's nests; a few a round at most)
+    for (let s = 1; s < st.seats.length; s++) {
+      const c = st.seats[s].c; if (!fighting(st, c)) continue; let n = 0;
+      CITY(st, c).spaces.forEach((p, x) => { const sp = SP(st, c, x); if (n >= R.NEST.breedMax || sp.t !== 'nest' || sp.go !== s || humansAt(st, c, x).length) return; addUnit(st, s, c, x, 'g'); n++; fx(st, 'breed', { c, at: x, s }); });
+      if (n) log(st, `${cap(alienName(st, c, s))}: ${n} more hatch from their nests.`, c, 'alien');
+    }
     if (warDecided(st)) { endWar(st); return; }
     wait(st, 'plan');
   }
@@ -727,8 +857,8 @@
   }
 
   // ---------------- the plan step ----------------
-  const HUMAN_ACTS = ['move', 'dig', 'blow', 'barricade', 'rig', 'collapse', 'hwy', 'summit'];
-  const ALIEN_ACTS = ['move', 'dig', 'blow', 'search', 'snatch', 'flatten', 'crater'];
+  const HUMAN_ACTS = ['move', 'dig', 'blow', 'barricade', 'rig', 'collapse', 'hwy', 'summit', 'dark'];
+  const ALIEN_ACTS = ['move', 'dig', 'blow', 'search', 'snatch', 'flatten', 'crater', 'strip'];
   function planError(st, s, p) {
     if (!p || typeof p !== 'object') return 'No plan.';
     const seat = st.seats[s];
@@ -740,7 +870,11 @@
     }
     if (s === HUMAN) {
       if (p.share != null) { const e = shareError(st, p.share, p.orders); if (e) return e; }
-    } else if (p.combo != null) { const e = comboError(st, s, p.combo); if (e) return e; }
+      const dk = p.orders.filter(o => o.act === 'dark').map(o => st.u.find(u => u.id === o.ids[0]).c); if (new Set(dk).size !== dk.length) return 'One dark order a city.';
+    } else {
+      if (p.combo != null) { const e = comboError(st, s, p.combo); if (e) return e; }
+      if (p.spring != null) { const e = springError(st, s, p.spring); if (e) return e; }
+    }
     return null;
   }
   // Share intel: your picks for at least 5 fields (with those verified); all right, they are verified; any wrong, a penalty.
@@ -753,6 +887,7 @@
       const s = st.cities[sh.c].seat; if (sh.s !== s) return 'Share intel about the aliens in that city.';
       const e = (st.guide[sh.c] || {})[s]; if (!e || !e.seen) return 'You haven\'t met them there yet.';
       const k = knowledge(st, sh.c, s); if (k.full) return 'You already know them fully.';
+      if (darkNow(st, sh.c) && knowledge(st, sh.c, s).weak !== 'dark') return 'That city has gone dark: it can\'t share intel.';
       if (!sh.picks || typeof sh.picks !== 'object') return 'Pick values to share.';
       const fs = Object.keys(sh.picks); if (!fs.length) return 'Pick at least one new value.';
       for (const f of fs) { const v = sh.picks[f]; if (!st.seats[s].fields.includes(f) || f === 'marks') return 'They don\'t have that field.'; if (k.ver[f] != null) return 'That field is already verified.'; if (!R.FIELDS[f].values.includes(v)) return 'That isn\'t a value.'; if (((e.fo || {})[f] || []).includes(v)) return 'Your clues already rule that out.'; }
@@ -770,14 +905,16 @@
     const c = us[0].c, at = us[0].at; if (us.some(u => u.c !== c || u.at !== at)) return 'Give one order to units on one space.';
     if (!fighting(st, c)) return 'That city is out of the war.';
     const p = CITY(st, c).spaces[at], sp = SP(st, c, at);
-    if (o.act === 'move' || o.act === 'search' || o.act === 'snatch' || o.act === 'flatten') {
+    if (o.act === 'move' || o.act === 'search' || o.act === 'snatch' || o.act === 'flatten' || o.act === 'strip') {
       if (!(o.to >= 0) || !CITY(st, c).spaces[o.to]) return 'Where to?';
       for (const u of us) if (!pathFor(st, u, o.to)) return `${UT(u).name} can't get to ${sname(st, c, o.to)} this round.`;
       if (o.act === 'snatch' && CITY(st, c).spaces[o.to].kind !== 'hood') return 'Take civilians from a neighborhood.';
       if (o.act === 'flatten' && !['strong', 'hood'].includes(CITY(st, c).spaces[o.to].kind)) return 'Flatten a stronghold or a neighborhood.';
+      if (o.act === 'strip') { if (st.seats[s].site == null) return 'Lay a build site first: the salvage needs somewhere to go.'; if (!R.SALVAGE.kinds.includes(CITY(st, c).spaces[o.to].kind)) return 'Strip a big building, a stronghold, a neighborhood, the underground or a gateway.'; }
       return null;
     }
     if (o.act === 'dig') return null;
+    if (o.act === 'dark') return us.length === 1 ? null : 'One unit carries the word: the city goes dark (or lights up again).';
     if (o.act === 'blow') { if (p.kind !== 'relay' && p.kind !== 'gate') return 'Blow up a radio tower or a gateway (it cuts the lines through it).'; if (p.kind === 'relay' && st.cities[c].tower === 'gone') return 'The tower is already gone.'; return null; }
     if (o.act === 'barricade' || o.act === 'rig') { if (us.some(u => u.k !== 'g')) return 'Fighters do that.'; if (!T(st, c, at).hold) return 'Nothing to work with here.'; if (o.act === 'barricade' && sp.bar > 0) return 'Already barricaded.'; if (o.act === 'rig' && sp.rig) return 'Already rigged.'; return null; }
     if (o.act === 'collapse') { if (us.some(u => u.k !== 'g')) return 'Fighters do that.'; if (p.kind !== 'under' || sp.t !== 'ok') return 'Collapse a standing tunnel.'; return null; }
@@ -822,6 +959,7 @@
       if (!['strike', 'claim'].includes(k.act)) return 'No such strike.';
     }
     if (p.combo != null) { const e = comboError(st, s, p.combo); if (e) return e; }
+    if (p.spring != null) { const e = springError(st, s, p.spring); if (e) return e; }
     return null;
   }
 
@@ -832,8 +970,23 @@
     st.stay0 = {}; for (const u of st.u) st.stay0[u.id] = u.at;
     // human works that happen before anyone moves: collapses and barricades
     const H = w.open[HUMAN];
+    // going dark (or lighting up again) happens first: a city that goes dark this round can't be reached this round
+    for (const o of (H && H.orders) || []) if (o.act === 'dark') { const u = st.u.find(q => q.id === o.ids[0]); if (!u) continue; const cs = st.cities[u.c]; cs.dark = !cs.dark; cs.dkR = st.round; log(st, cs.dark ? `🌑 ${CITY(st, u.c).name} goes dark: radios off, screens off, every signal cut. No intel shared and no Rally there while it lasts.` : `💡 ${CITY(st, u.c).name} lights up again: radios and the tower back on.`, u.c, 'human'); fx(st, 'dark', { c: u.c, on: cs.dark }); }
+    // springs: sleepers opened, the gear taken (it drops its own orders and answers the alien seat now)
+    for (const s of w.who) {
+      if (!isAlien(s)) continue; const p = w.open[s]; if (!p || !p.spring) continue; const seat = st.seats[s], c = seat.c;
+      for (const k of p.spring) {
+        (seat.sprung || (seat.sprung = [])).push({ i: k.i, r: st.round });
+        const u = st.u.find(q => q.id === k.id), src = u ? hijackSource(st, s, c, u.at) : null;
+        if (!u || u.o !== HUMAN || !signalOn(st, c) || src == null) { log(st, `A signal reaches for your gear in ${CITY(st, c).name} and finds nothing it can hold.`, c, 'event'); fx(st, 'springFail', { c, s }); continue; }
+        u.o = s; u.hj = { s, src, r: st.round, tell: R.TELLS[ihash(u.id, 'tell') % R.TELLS.length].id };
+        decl(st, s, 'hijack'); observe(st, c, s, 'hijack');
+        log(st, `📶 Your ${R.UNIT.human[u.k].one} at ${sname(st, c, u.at)} stops answering you, very politely. It follows other orders now.`, c, 'alien');
+        fx(st, 'spring', { c, at: u.at, id: u.id, s, uk: u.k, src });
+      }
+    }
     const allOrders = [];
-    for (const s of w.who) { if (isAlien(s) && st.seats[s].hidden) continue; const p = w.open[s]; for (const o of (p && p.orders) || []) allOrders.push(Object.assign({ s }, o)); }
+    for (const s of w.who) { if (isAlien(s) && st.seats[s].hidden) continue; const p = w.open[s]; for (const o of (p && p.orders) || []) { const ids = o.ids.filter(id => { const u = st.u.find(q => q.id === id); return u && u.o === s; }); if (ids.length) allOrders.push(Object.assign({ s }, o, { ids })); } }
     for (const o of allOrders) {
       const us = o.ids.map(id => st.u.find(u => u.id === id)).filter(Boolean); if (!us.length) continue; const c = us[0].c, at = us[0].at;
       for (const u of us) u.ord = o.act;
@@ -846,7 +999,7 @@
     // moves: every unit walks its path; a path blocked since the plan stops short
     const moves = [];
     for (const o of allOrders) {
-      if (!['move', 'search', 'snatch', 'flatten'].includes(o.act)) continue;
+      if (!['move', 'search', 'snatch', 'flatten', 'strip'].includes(o.act)) continue;
       for (const id of o.ids) {
         const u = st.u.find(q => q.id === id); if (!u) continue;
         const path = pathFor(st, u, o.to) || walkable(st, u, o.to);
@@ -854,7 +1007,17 @@
         moves.push({ u, to: end, act: o.act, s: o.s });
       }
     }
-    for (const m of moves) { if (m.to !== m.u.at) fx(st, 'move', { c: m.u.c, id: m.u.id, from: m.u.at, to: m.to, o: m.u.o }); m.u.at = m.to; if (m.act === 'search') m.u.srch = st.round; if (m.act === 'snatch' || m.act === 'flatten') m.u.ord = m.act; }
+    for (const m of moves) { if (m.to !== m.u.at) fx(st, 'move', { c: m.u.c, id: m.u.id, from: m.u.at, to: m.to, o: m.u.o }); m.u.at = m.to; if (m.act === 'search') m.u.srch = st.round; if (m.act === 'snatch' || m.act === 'flatten' || m.act === 'strip') m.u.ord = m.act; }
+    // the salvage haulers drive on: up to R.SALVAGE.mv roads a round towards their build site (roads and bridges, never tunnels)
+    for (const h of st.hauls) {
+      const seat = st.seats[h.s], c = h.c; if (!fighting(st, c) || seat.site == null || h.at === seat.site) continue;
+      for (let i = 0; i < (R.SALVAGE.mv || 1) && h.at !== seat.site; i++) {
+        const step = haulStep(st, c, h.at, seat.site, h.s); if (step == null) break;
+        fx(st, 'haul', { c, id: h.id, from: h.at, to: step, s: h.s, n: h.n }); h.at = step;
+        if (humansAt(st, c, step).length && !aliensAt(st, c, step).some(u => u.o === h.s)) break;   // it runs into your people: it stops there
+      }
+      watched(st, c, h.at, h.s);   // a hauler driving past your people: they get a good look
+    }
     // highway departures
     for (const o of allOrders) if (o.act === 'hwy') {
       const us = o.ids.map(id => st.u.find(u => u.id === id)).filter(Boolean); if (!us.length) continue; const c = us[0].c; const L = st.lines.find(l => (l.a === c && l.b === o.to) || (l.b === c && l.a === o.to));
@@ -898,7 +1061,7 @@
       // where the humans look for link nodes
       const look = new Set();
       for (const u of st.u) if (u.o === HUMAN && u.c === c) look.add(u.at);
-      if (towerHeld(st, c)) { const kk = knowledge(st, c, s); for (const u of st.u) if (u.o === HUMAN && u.c === c && u.k === 'f') for (const y of within(st, c, u.at, kk.weak === 'signal' ? 2 : 1)) look.add(y); }
+      if (radioOn(st, c)) { const kk = knowledge(st, c, s); for (const u of st.u) if (u.o === HUMAN && u.c === c && u.k === 'f') for (const y of within(st, c, u.at, kk.weak === 'signal' ? 2 : 1)) look.add(y); }
       if (st.seats[s].hidden) for (const y of revealSet(st, c)) look.add(y);
       q.look = [...look].sort((a, b) => a - b);
       ((H && H.share) || []).forEach((k, i) => { if (k.s === s) q.shares.push(st.shares.length + i); });
@@ -915,15 +1078,28 @@
     // seats with nothing to answer still answer (with nothing): the step is the same for everyone, so nobody can tell
     // from the wait who has something to hide
   }
+  // the next space on a hauler's shortest road to the site (null: no road there now)
+  // (it drives around spaces where your troops stand in the open, when it can; it can't see the hidden ones)
+  function haulStep(st, c, from, to, s) {
+    const seen = y => s != null && humansAt(st, c, y).some(u => !hiddenNow(st, u)) && !aliensAt(st, c, y).some(u => u.o === s);
+    for (const avoid of [true, false]) {
+      const prev = new Map([[from, -1]]), q = [from];
+      while (q.length) { const x = q.shift(); if (x === to) break; for (const y of nbrs(st, c, x, 'wheel')) { if (prev.has(y) || !T(st, c, y).enter || (avoid && y !== to && seen(y))) continue; prev.set(y, x); q.push(y); } }
+      if (!prev.has(to)) continue; let x = to; while (prev.get(x) !== from) x = prev.get(x); return x;
+    }
+    return null;
+  }
+  function newHaul(st, s, c, at, n) { const h = { id: st.hid++, s, c, at, n, r: st.round }; st.hauls.push(h); fx(st, 'load', { c, at, s, n, id: h.id }); return h; }
   // fall back when the planned path is blocked: walk as far as the plan's route goes
   function walkable(st, u, to) { return [u.at]; }
   function caveTunnels(st, c, x) { CITY(st, c).edges.forEach((e, i) => { if (e.t === 'tunnel' && (e.a === x || e.b === x)) st.cities[c].cut[i] = 'caved'; }); }
-  function setTerrain(st, c, x, t, tc, owner) {
+  function setTerrain(st, c, x, t, tc, owner, next) {
     const sp = SP(st, c, x), from = sp.t; if (from === t) return;
     // nobody rebuilds: a space only moves on (standing -> anything; burning -> rubble; growth and pens -> ruin)
     sp.t = t; sp.tc = tc || null;
     if (t === 'fire') sp.fire = st.round;
-    if (t === 'growth' || t === 'pen') sp.go = owner == null ? sp.go : owner; else sp.go = null;
+    if (R.TERRAIN[t].owned) sp.go = owner == null ? sp.go : owner; else sp.go = null;
+    if (t === 'fire' && next) sp.fn = next; else delete sp.fn;
     if (!R.TERRAIN[t].hold) sp.own = null;
     if (t === 'rubble' || t === 'shell') { sp.bar = 0; if (sp.pris) { const C = CITY(st, c), y = adjAll(st, c, x).find(z => C.spaces[z].kind === 'hood') ; const n = sp.pris; if (sp.po != null) st.seats[sp.po].taken = Math.max(0, st.seats[sp.po].taken - n); if (y != null) SP(st, c, y).civ += n; log(st, `${n} prisoners escape the wreck of ${sname(st, c, x)}${y != null ? ` and hide in ${sname(st, c, y)}` : ''}.`, c, 'event'); sp.pris = 0; sp.po = null; } }
     const p = CITY(st, c).spaces[x];
@@ -991,11 +1167,23 @@
     for (const x of o) { const r = st.req[x.i]; if (!r || r.s !== s || !q.outs.includes(x.i)) return 'No such clue.'; if (x.f != null && (!seat.fields.includes(x.f) || x.f === 'marks' || !R.FIELDS[x.f].values.includes(x.v))) return 'No such value.'; }
     // a combined attack: how its teamwork bends the dice
     if (q.combo ? ![-1, 0, 1].includes(ans.cadj) : ans.cadj != null) return 'Say how your teamwork bends the combined attack.';
+    // flickers: every alien seat says which of your Technicals and Scouts in its city flicker (usually none); the audit
+    // checks them against its sleepers
+    if (st.taps) { const fl = ans.flick; if (!Array.isArray(fl) || fl.length > 12 || new Set(fl).size !== fl.length) return 'Say which gear flickers.'; for (const id of fl) { const u = st.u.find(q => q.id === id); if (!u || u.o !== HUMAN || u.c !== c || !R.HIJACK.kinds.includes(u.k)) return 'That isn\'t gear in your city.'; } }
+    else if (ans.flick != null && (!Array.isArray(ans.flick) || ans.flick.length)) return 'No gear taps in this war.';
     return null;
   }
   function resolveContact(st) {
     const w = st.wait;
     st.cadjLog = st.cadjLog || [];
+    if (st.taps) {
+      reachLog(st, 'a');
+      for (const s of w.who) for (const id of (w.open[s] || {}).flick || []) {
+        const u = st.u.find(q => q.id === id); if (!u) continue; const tell = R.TELLS[ihash(u.id, 'tell') % R.TELLS.length];
+        st.flk.push({ r: st.round, c: u.c, id, s });
+        log(st, `📻 ${tell.name} on your ${R.UNIT.human[u.k].one} at ${sname(st, u.c, u.at)}. ${tell.line}`, u.c, 'guide'); fx(st, 'flicker', { c: u.c, at: u.at, id, tell: tell.id, uk: u.k });
+      }
+    }
     for (const s of w.who) {
       const a = w.open[s] || {}, seat = st.seats[s], c = seat.c, q = st.contact[s] || {};
       // the situations are read before anyone surfaces, as the seat's device read them
@@ -1048,7 +1236,7 @@
       if (st.morale === st.round) h--;
     } else {
       if (def && p.kind === 'strong' && sp.t === 'ok' && sp.own === u.o) h--;
-      if ((sp.t === 'pen' || sp.t === 'growth') && sp.go === u.o) h--;
+      if ((R.TERRAIN[sp.t] || {}).cover === 'owner' && sp.go === u.o) h--;
       if (u.dug === st.round) h--;
       if (e.fierce) h--;
       if (e.shaken) h++;
@@ -1172,6 +1360,14 @@
     if (def.bomb) { let hits = 0; const H = humansAt(st, c, x).filter(u => def.bomb.hidden || !hiddenNow(st, u)); for (let i = 0; i < Math.max(1, def.bomb.dice + adj); i++) if (d6(st) >= def.bomb.hit) hits++; let left = H.slice(); for (let i = 0; i < hits && left.length; i++) { const v = casualty(left); v.hp--; if (v.hp <= 0) { left = left.filter(q => q !== v); st.u = st.u.filter(q => q !== v); } } res.hits = hits; }
     if (def.snatch) { const sp = SP(st, c, x), taker = st.cities[c].seat; if (def.past || !humansAt(st, c, x).some(u => !hiddenNow(st, u))) { const n = Math.min(def.snatch, sp.civ); if (n) { sp.civ -= n; takePrisoners(st, c, x, taker, n); res.taken = n; } } }
     if (def.rubble && !humansAt(st, c, x).length && ['strong', 'hood'].includes(CITY(st, c).spaces[x].kind) && SP(st, c, x).t === 'ok') setTerrain(st, c, x, 'rubble', 'bombed');
+    // the stage-2 effects, done for the race whose city it strikes (cs: its seat)
+    const cs = st.cities[c].seat, sp = SP(st, c, x), kind = CITY(st, c).spaces[x].kind, clear = def.past || !humansAt(st, c, x).length;
+    if (def.strip && clear && R.SALVAGE.kinds.includes(kind) && R.SALVAGE.from.includes(sp.t)) { setTerrain(st, c, x, 'shell', 'stripped'); res.stripped = 1; if (st.seats[cs].site != null) newHaul(st, cs, c, x, def.haul || R.SALVAGE.give[kind] || 1); }
+    if (def.nest && clear && R.NEST.on.includes(sp.t)) { setTerrain(st, c, x, 'nest', null, cs); if (!humansAt(st, c, x).length) sp.own = cs; res.nested = 1; }
+    if (def.wire && clear && sp.t === 'ok') { setTerrain(st, c, x, 'wired', null, cs); if (!humansAt(st, c, x).length) sp.own = cs; res.wired = 1; }
+    if (def.breed && !st.seats[cs].hidden) { for (let i = 0; i < def.breed; i++) addUnit(st, cs, c, x, 'g'); res.bred = def.breed; }
+    if (def.jam) { st.jam[c] = st.round + def.jam; res.jam = 1; log(st, `📵 The radio in ${CITY(st, c).name} goes quiet: nothing gets through there next round.`, c, 'event'); }
+    if (def.cut) { CITY(st, c).edges.forEach((e, i) => { if (e.t !== 'tunnel' && (e.a === x || e.b === x) && !st.cities[c].cut[i]) { st.cities[c].cut[i] = 'crater'; fx(st, 'road', { c, e: i, cut: 'crater' }); } }); res.cut = 1; }
     // clues: the two races show themselves in the city struck (and the visitors are sighted there)
     sight(st, c, s); sight(st, c, k.b);
     // the clue a combined attack leaves: those two are the pair of races it belongs to (every other race ruled out)
@@ -1201,7 +1397,19 @@
         if (A.some(u => u.k === 'f')) { setTerrain(st, c, x, 'fire', 'bombed'); decl(st, s, 'burn'); observe(st, c, s, 'burn'); } else setTerrain(st, c, x, 'rubble', 'bombed');
         log(st, `${cap(alienName(st, c, s))} flatten ${sname(st, c, x)}.`, c, 'alien');
       }
+      // strip: a crew that holds the space takes it apart; the salvage is loaded on a hauler
+      const sr = A.filter(u => u.ord === 'strip' && !u.hj);
+      if (sr.length && st.seats[s].site != null && R.SALVAGE.kinds.includes(p.kind) && R.SALVAGE.from.includes(sp.t)) stripAt(st, c, x, s);
     }
+  }
+  // your people watched them work up close (troops on or next to the space): once a round, a clue
+  function watched(st, c, x, s) { const w = st.watch || (st.watch = {}), key = c + ':' + s; if (w[key] === st.round || !within(st, c, x, 1).some(y => humansAt(st, c, y).length)) return; w[key] = st.round; ask(st, c, s, 'out', 1); }
+  function stripAt(st, c, x, s) {
+    const p = CITY(st, c).spaces[x], n = R.SALVAGE.give[p.kind] || 1;
+    setTerrain(st, c, x, 'shell', 'stripped'); decl(st, s, 'strip'); observe(st, c, s, 'strip');
+    log(st, `${cap(alienName(st, c, s))} strip ${sname(st, c, x)} to the bones: ${n} load${n > 1 ? 's' : ''} of salvage on a hauler.`, c, 'alien'); fx(st, 'strip', { c, at: x, s, n });
+    if (st.seats[s].site != null) newHaul(st, s, c, x, n);
+    watched(st, c, x, s);
   }
   const humanWinsAt = (st, c, x) => humansAt(st, c, x).length && !aliensAt(st, c, x).length;
   function mission(st, c, what, n) {
@@ -1221,6 +1429,10 @@
     st.ambushUsed = false;
     const t0 = st.cities.map((cs, c) => towerHeld(st, c));
     for (const [c, x] of order) if (aliensAt(st, c, x).length && humansAt(st, c, x).length) battle(st, c, x);
+    // hijacked gear whose signal is cut answers you again: its source shell gone, its wired block or the tower lost,
+    // the city dark, or a power cut
+    // (a shell destroyed hands the gear to another signal next to it, if there is one: you must cut them all)
+    for (const u of st.u) if (u.hj) { if (fighting(st, u.c) && signalOn(st, u.c) && !sourceLive(st, u.hj.s, u.c, u.hj.src)) { const nx = hijackSource(st, u.hj.s, u.c, u.at); if (nx != null) u.hj.src = nx; } if (!fighting(st, u.c) || !signalOn(st, u.c) || !sourceLive(st, u.hj.s, u.c, u.hj.src)) freeGear(st, u); }
     for (const [c, x] of order) afterBattleAt(st, c, x);
     // missions and works, city by city
     st.cities.forEach((cs, c) => {
@@ -1251,8 +1463,33 @@
         }
         // a crashed ship stripped
         if (st.crash[c] && st.crash[c].r === st.round && st.crash[c].at === x) { addUnit(st, HUMAN, c, x, 'h'); ask(st, c, s, 'out', 1); log(st, `🛸 The crashed ship at ${p.name} is stripped: a technical and a clue.`, c, 'guide'); }
+        // a salvage run ambushed: the hauler is wrecked and its parts arm your fighters
+        for (const h of st.hauls.filter(q => q.c === c && q.at === x)) {
+          const kw = knowledge(st, c, h.s), two = kw.weak === 'haulers';
+          st.hauls = st.hauls.filter(q => q !== h);
+          const fs = humansAt(st, c, x).filter(u => u.k === 'g' && !u.vet).slice(0, two ? 2 : 1); for (const u of fs) u.vet = 1;
+          mission(st, c, `a salvage run ambushed at ${p.name} (${h.n} load${h.n > 1 ? 's' : ''} lost${fs.length ? `; the parts arm ${fs.length} of your fighters` : ''})`, two ? 2 : 1);
+          fx(st, 'ambushHaul', { c, at: x, s: h.s, n: h.n, vets: fs.length }); ask(st, c, h.s, 'out', 1);   // its cargo studied: a clue
+        }
+        // the build site wrecked: standing on it alone takes salvage off the Spire
+        if (sp.t === 'spire' && sp.go != null && st.seats[sp.go].site === x && st.seats[sp.go].salv > 0) {
+          const o = st.seats[sp.go], n = Math.min(o.salv, R.SALVAGE.wreck); o.salv -= n; o.wreck = (o.wreck || 0) + 1;
+          mission(st, c, `the build site at ${p.name} wrecked (${n} salvage torn down)`, 1); fx(st, 'wreck', { c, at: x, s: sp.go, n }); ask(st, c, sp.go, 'out', 1);
+        }
+        // a nest burned: scorched ground once the fire dies down (and, against a fully known Swarm, the nests next to it)
+        if (sp.t === 'nest') {
+          const o = sp.go, kw = o != null ? knowledge(st, c, o) : {}, burn = [x].concat(kw.weak === 'fire' ? adjAll(st, c, x).filter(y => SP(st, c, y).t === 'nest' && SP(st, c, y).go === o) : []);
+          for (const y of burn) setTerrain(st, c, y, 'fire', null, null, 'scorched');
+          mission(st, c, `${burn.length > 1 ? burn.length + ' nests' : 'a nest'} burned at ${p.name}`, burn.length > 1 ? 2 : 1); fx(st, 'nestBurn', { c, at: x, s: o, n: burn.length }); if (o != null) ask(st, c, o, 'out', 1);   // what burned is studied: a clue
+        }
         // rescue: one civilian a round joins you from a neighborhood you hold
         if (p.kind === 'hood' && sp.civ > 0 && sp.t === 'ok') { sp.civ--; addUnit(st, HUMAN, c, x, 'g'); fx(st, 'rescue', { c, at: x }); }
+      }
+      // haulers that reached their site unload: the Spire grows
+      for (const h of st.hauls.filter(q => q.c === c)) {
+        const o = st.seats[h.s]; if (o.site !== h.at || SP(st, c, h.at).t !== 'spire') continue;
+        const before = spireStage(st, h.s); o.salv += h.n; st.hauls = st.hauls.filter(q => q !== h);
+        log(st, `🏗 Salvage reaches the build site at ${sname(st, c, h.at)}: the Spire grows (${o.salv} of ${goalN(st, 'spire')}).`, c, 'alien'); fx(st, 'deliver', { c, at: h.at, s: h.s, n: h.n, stage: spireStage(st, h.s), grew: spireStage(st, h.s) > before });
       }
       // known link nodes where you stand alone are destroyed
       const seat = st.seats[s];
@@ -1270,7 +1507,7 @@
     });
     // scouts watching from close by (with the tower to report it): one clue a city a round
     st.cities.forEach((cs, c) => {
-      if (!fighting(st, c) || !towerHeld(st, c)) return; const s = cs.seat;
+      if (!fighting(st, c) || !radioOn(st, c)) return; const s = cs.seat;
       const sc = st.u.filter(u => u.o === HUMAN && u.c === c && u.k === 'f');
       if (sc.some(u => within(st, c, u.at, 1).some(y => aliensAt(st, c, y).some(a => a.o === s))) && (st.scouted[c] || -9) <= st.round - 2) { st.scouted[c] = st.round; ask(st, c, s, 'out', 1); }
     });
@@ -1286,8 +1523,10 @@
     }
     for (const u of st.u) delete u.blewR;
     // summit: every city with a road out pools its Field Guide; morale for the next round
-    if (st.summitAsk && st.summitAsk.r === st.round && st.u.some(u => u.id === st.summitAsk.id)) {
-      const cs = st.cities.map((x, c) => c).filter(c => fighting(st, c) && !isolated(st, c));
+    const bc = new Set((st.shares || []).filter(k => k.r === st.round).map(k => k.c));   // broadcasts this round, by city
+    if (st.summitAsk && st.summitAsk.r === st.round && st.u.some(u => u.id === st.summitAsk.id && u.o === HUMAN)) {
+      const cs = st.cities.map((x, c) => c).filter(c => fighting(st, c) && !isolated(st, c) && !darkNow(st, c));
+      for (const c of cs) bc.add(c);
       mergeGuides(st, cs, 'summit'); st.summitR = st.round; st.morale = st.round + 1;
       log(st, `🤝 Summit: leaders from ${cs.map(c => CITY(st, c).name).join(', ')} pool what they know. Morale is up next round.`, null, 'guide'); fx(st, 'summit', { cs });
     }
@@ -1295,8 +1534,11 @@
     // what everyone saw this round: every alien unit in sight shows its marks
     for (const u of st.u) if (isAlien(u.o) && fighting(st, u.c)) seeTypes(st, u.c, u.o, [u.k]);
     // the radio: cities whose tower you hold share their Field Guides each round
-    const on = st.cities.map((x, c) => c).filter(c => st.cities[c].status !== 'fallen' && towerHeld(st, c));
-    mergeGuides(st, on, 'radio');
+    const on = st.cities.map((x, c) => c).filter(c => st.cities[c].status !== 'fallen' && radioOn(st, c));
+    if (mergeGuides(st, on, 'radio')) for (const c of on) bc.add(c);
+    // what goes out on the radio or at a summit in a city is heard there, unless it has gone dark (a race that listens
+    // may whisper a false sighting next round; what it heard stays on its own device)
+    for (const c of bc) if (fighting(st, c) && signalOn(st, c)) st.heard[st.cities[c].seat] = st.round;
     checkKnow(st);
     // what fired this round for each race's reward (all public facts; whether it pays off stays secret)
     st.trig = {};
@@ -1323,22 +1565,34 @@
     if (over) { endWar(st); return; }
     startRound(st);
   }
+  // a hijacked unit freed: it answers you again
+  function freeGear(st, u) {
+    const s = u.hj.s; u.o = HUMAN; delete u.hj; delete u.ord;
+    log(st, `🔌 The signal is cut: your ${R.UNIT.human[u.k].one} at ${sname(st, u.c, u.at)} answers you again.`, u.c, 'mission'); fx(st, 'unhijack', { c: u.c, at: u.at, id: u.id, s });
+    if (fighting(st, u.c)) ask(st, u.c, s, 'out', 1);   // its logs tell you something about what held it: a clue
+  }
+  // how far the Spire has grown: 0 to 4 stages (4: finished)
+  const spireStage = (st, s) => Math.max(0, Math.min(4, Math.floor(4 * (st.seats[s].salv || 0) / goalN(st, 'spire'))));
   function cityFalls(st, c, s, goal) {
     const cs = st.cities[c]; if (cs.status !== 'fight') return;
     cs.status = 'fallen';
-    const n = st.u.filter(u => u.o === HUMAN && u.c === c).length;
-    st.u = st.u.filter(u => !(u.o === HUMAN && u.c === c));
+    const n = st.u.filter(u => (u.o === HUMAN || u.hj) && u.c === c).length;
+    st.u = st.u.filter(u => !((u.o === HUMAN || u.hj) && u.c === c));   // your gear it holds goes down with the city
     cs.sp.forEach(sp => { if (sp.own === HUMAN) sp.own = null; });
     cs.tower = 'gone';
     for (const L of st.lines) if (L.a === c || L.b === c) L.blown = true;
     // the goal names the motive: a clue in every city's Field Guide
-    const act = goal === 'taken' ? 'snatch' : goal === 'flatten' ? 'flatten' : goal === 'hold' ? 'claim' : null;
+    const act = R.GOAL_ACT[goal] || null;
+    st.hauls = (st.hauls || []).filter(h => h.s !== s);
     st.cities.forEach((x, k) => { if (act) observe(st, k, s, act); });
-    log(st, `☠ ${CITY(st, c).name} has fallen to ${alienName(st, c, s)} (${goal === 'taken' ? `they hold ${R.GOAL_N.taken} people` : goal === 'flatten' ? 'every stronghold and safe house is rubble' : 'they hold the tower and the strongholds'}). ${n} of your troops there are lost.`, c, 'fall');
+    const why = { taken: `they hold ${goalN(st, 'taken')} people`, flatten: 'every stronghold and safe house is rubble', hold: 'they hold the tower and the strongholds', spire: 'their Spire is finished', nests: `${goalN(st, 'nests')} spaces are nests`, control: 'it runs the tower and your gear' }[goal] || 'their goal is met';
+    log(st, `☠ ${CITY(st, c).name} has fallen to ${alienName(st, c, s)} (${why}). ${n} of your troops there are lost.`, c, 'fall');
     fx(st, 'fallen', { c, s, goal });
   }
   function cityFreed(st, c) {
     const cs = st.cities[c]; cs.status = 'freed'; const s = cs.seat;
+    for (const u of st.u) if (u.hj && u.o === s) { u.o = HUMAN; delete u.hj; }
+    st.hauls = (st.hauls || []).filter(h => h.s !== s);
     st.u = st.u.filter(u => !(u.o === s));
     cs.sp.forEach(sp => { if (isAlien(sp.own)) sp.own = null; });
     log(st, `🕊 ${CITY(st, c).name} is free: ${alienName(st, c, s)} withdraw.`, c, 'freed');
@@ -1347,15 +1601,18 @@
   // public goal checks: the engine verifies a claim, it never needs the race
   function goalMet(st, s, type) {
     const c = st.seats[s].c, C = CITY(st, c), cs = st.cities[c];
-    if (type === 'taken') return st.seats[s].taken >= R.GOAL_N.taken;
-    if (type === 'flatten') return !C.spaces.some((p, x) => (p.kind === 'strong' || p.kind === 'hood') && ['ok', 'fire', 'caved', 'pen', 'growth'].includes(cs.sp[x].t));
+    if (type === 'taken') return st.seats[s].taken >= goalN(st, 'taken');
+    if (type === 'flatten') { const all = C.spaces.filter(p => p.kind === 'strong' || p.kind === 'hood'), left = Math.floor(all.length * (1 - ((R.MODES[st.opts.mode] || {}).goal || 1))); return all.filter(p => !['rubble', 'shell'].includes(cs.sp[p.i].t)).length <= left; }
     if (type === 'hold') {
       const relayOk = R.TERRAIN[cs.sp[C.relay].t].hold;
       const strong = C.spaces.filter(p => p.kind === 'strong' && R.TERRAIN[cs.sp[p.i].t].hold).map(p => p.i);
-      const need = Math.min(3, strong.length), held = strong.filter(x => cs.sp[x].own === s).length;
+      const need = Math.min(goalN(st, 'hold'), strong.length), held = strong.filter(x => cs.sp[x].own === s).length;
       if (!relayOk && !strong.length) return false;   // nothing left to hold: the goal can't be met this way
       return (!relayOk || cs.sp[C.relay].own === s) && held >= need && (relayOk || need > 0);
     }
+    if (type === 'spire') { const seat = st.seats[s]; return seat.site != null && cs.sp[seat.site].t === 'spire' && cs.sp[seat.site].go === s && (seat.salv || 0) >= goalN(st, 'spire'); }
+    if (type === 'nests') return measure(st, s, 'nests') >= goalN(st, 'nests');
+    if (type === 'control') return R.TERRAIN[cs.sp[C.relay].t].hold && cs.sp[C.relay].own === s && controlled(st, s) >= goalN(st, 'control') && st.u.some(u => u.hj && u.o === s && u.c === c);
     return false;
   }
   // the level the war ends at, for a number fallen and freed
@@ -1390,6 +1647,7 @@
     if (!Array.isArray(o.nodes)) return 'Open your nodes.';
     if (!o.vals || typeof o.vals !== 'object' || !o.fsalt) return 'Open your Field Guide values.';
     for (const f of st.seats[s].fields) if (f !== 'marks' && simHash({ f, v: o.vals[f] }, o.fsalt[f]) !== st.seats[s].fh[f]) return 'Those aren\'t the values you were dealt.';
+    if (st.taps) { const tp = st.seats[s].tp || []; if (!Array.isArray(o.taps) || o.taps.length !== tp.length) return 'Open your gear taps.'; for (let i = 0; i < tp.length; i++) if (!o.taps[i] || simHash({ tap: o.taps[i].id == null ? null : o.taps[i].id }, o.taps[i].salt) !== tp[i]) return 'Those aren\'t the taps you sealed.'; }
     return null;
   }
   function doAudit(st, s, o) {
@@ -1422,6 +1680,19 @@
     for (const h of seat.ph || []) if (h.p !== (h.pv[V.motive] || 0)) probs.push(`its progress meter was off in round ${h.r}`);
     for (const h of seat.bh || []) if (h.r > 1 && h.b !== h.fired.includes(V.reward)) probs.push(`${h.b ? 'took' : 'skipped'} a bonus wrongly in round ${h.r}`);
     for (const k of st.cadjLog || []) if (k.s === s && k.adj !== comboAdj(V.team)) probs.push(`bent a combined attack against its teamwork in round ${k.r}`);
+    // gear taps: only a race that hijacks taps anything; a sleeper went on gear its signal could reach; every flicker
+    // reported was a live sleeper's, on its schedule, and no scheduled flicker was hidden
+    if (st.taps) {
+      const real = (o.taps || []).map((t, i) => Object.assign({ i, r: i + 1 }, t)).filter(t => t.id != null);
+      if (real.length && !(D.acts || []).includes('hijack')) probs.push('tapped your gear, which its race can\'t');
+      for (const t of real) if (!((((st.hl || {})[t.r] || {}).p || {})[c] || []).includes(t.id)) probs.push(`tapped gear out of its reach in round ${t.r}`);
+      const sprungAt = i => ((seat.sprung || []).find(q => q.i === i) || {}).r;
+      const liveAt = (t, r) => { const rs = sprungAt(t.i); if (rs != null && rs <= r) return false; if (!sleeperLive(st, c, t.id, t.r, r)) return false; const h = (st.hl || {})[r] || {}; return (r === t.r || ((h.p || {})[c] || []).includes(t.id)) && ((h.a || {})[c] || []).includes(t.id); };
+      const shown = new Set(st.flk.filter(f => f.s === s).map(f => f.r + ':' + f.id));
+      for (const f of st.flk) if (f.s === s && !real.some(t => t.id === f.id && t.r <= f.r && liveAt(t, f.r))) probs.push(`showed a flicker on gear it hadn't reached in round ${f.r}`);
+      for (const t of real) for (let r = t.r; r <= st.round; r++) if (liveAt(t, r) && flickers(t.salt, r) && !shown.has(r + ':' + t.id)) { probs.push(`hid a flicker in round ${r}`); break; }
+      for (const q of seat.sprung || []) { const t = real.find(z => z.i === q.i); if (!t) probs.push(`sprang a sleeper it never planted in round ${q.r}`); }
+    }
     // supply: extra landings within its race's means
     if (seat.surges && !(D.acts || []).includes('surge')) probs.push('landed extra units');
     if (D.supply && seat.surges > D.supply.start[st.opts.diff]) probs.push('landed more than its supplies');
@@ -1441,10 +1712,11 @@
     CITY, SP, T, nbrs, adjAll, within, pathFor, reach, unitsAt, humansAt, aliensAt, hiddenNow, hideSpace, towerHeld, gateOk, lineOpen, isolated, silent, cutOff, rallyOk,
     placeSpots, humanPools, placeError, planError, orderError, comboError, spreadError, revealSet, answerError, willFight, goalMet, levelFor, counts,
     knowledge, candidates, guideEntry, ctxFor, ctxWith, paramsFor, progressOf, measure, fightSpaces, shareError, counterOn, condHolds, comboAdj, predict, NOP, alienName, markWho, summary, spaceHash, vsalt, vUnitsAt, sname, label, isAlien, UT, dist, hitOf,
+    goalN, radioOn, darkNow, signalOn, siteError, nestError, wireError, springError, hijackSource, sourceLive, sleeperNow, sleeperLive, flickers, haulStep, spireStage, controlled, migrate,
     R: () => R
   };
   // the rules' insides, for the engine tests (tests/engine.js); the screens don't use these
-  E.test = { battleClue, ruleOut, placeMeter, checkKnow, seeTypes, setTerrain, battle, afterBattleAt, mission, cityFalls, cityFreed, combo, comboDef, startRound, finishRound, observe, autoFill, mergeGuides, takePrisoners, addUnit, warDecided, endWar, rnd, d6, edgeOpen };
+  E.test = { battleClue, ruleOut, placeMeter, checkKnow, seeTypes, setTerrain, battle, afterBattleAt, mission, cityFalls, cityFreed, combo, comboDef, startRound, finishRound, observe, autoFill, mergeGuides, takePrisoners, addUnit, warDecided, endWar, rnd, d6, edgeOpen, stripAt, freeGear, newHaul, reachLog };
   root.LS = E;
   if (typeof module !== 'undefined' && module.exports) module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);

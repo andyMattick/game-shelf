@@ -37,6 +37,10 @@ window.ARCADE_UPDATES = {
  "last-stand": [
   {
    "date": "2026-12-09",
+   "text": "Last Stand stage 2: the Architects, the Swarm and the Chorus, Washington D.C. and San Antonio, all 15 combined attacks, Last city standing and hard retuned"
+  },
+  {
+   "date": "2026-12-09",
    "text": "Last Stand rework: three cities, three hidden alien races, simultaneous rounds, the Field Guide (rolled traits, Share intel, counters), changing cities, two city networks, combined attacks"
   }
  ],

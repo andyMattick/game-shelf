@@ -1,4 +1,4 @@
-/* @load content/core.js content/cities/atl.js content/cities/chi.js content/cities/sf.js content/races/takers.js content/races/annihilators.js content/races/unseen.js content/races/architects.js content/races/swarm.js content/races/helpers.js engine.js bots.js api.js */
+/* @load content/core.js content/cities/atl.js content/cities/chi.js content/cities/sf.js content/cities/dc.js content/cities/sa.js content/races/takers.js content/races/annihilators.js content/races/unseen.js content/races/architects.js content/races/swarm.js content/races/chorus.js engine.js bots.js api.js */
 /* The standard engine API for the Game Shelf pipeline (an all-bot war from a seed).
  * Last Stand keeps alien secrets in vaults, off the state. For an all-bot war on one machine the vaults ride along
  * under st._v (this harness only; the game itself never puts them in the state, a save or a room). After each action

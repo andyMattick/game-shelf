@@ -64,7 +64,7 @@
       const C = E.CITY(st, c), cs = st.cities[c], b = Builder();
       // the table and the ground
       b.box(0, -0.6, 0, 14.4, 0.6, 14.4, [0.06, 0.08, 0.11]);
-      b.box(0, 0, 0, 12.6, 0.015, 12.6, shade(hex(C.ground || '#55604a'), 0.8));
+      b.box(0, 0, 0, 12.6, 0.015, 12.6, shade(hex(C.ground || '#55604a'), cs.dark ? 0.4 : 0.8));
       for (const poly of C.water || []) for (const t of earcut(poly)) { const P = t.map(q => { const [x, z] = W(q[0], q[1]); return [x, 0.025, z]; }); b.tri(P[0], P[2], P[1], [0.12, 0.25, 0.4]); b.tri(P[0], P[1], P[2], [0.12, 0.25, 0.4]); }
       C.edges.forEach((e, i) => { const a = C.spaces[e.a], bb = C.spaces[e.b], cut = cs.cut[i]; b.seg(W(a.x, a.y), W(bb.x, bb.y), e.t === 'road' ? 0.26 : 0.14, 0.04, cut ? [0.45, 0.16, 0.12] : e.t === 'tunnel' ? [0.35, 0.27, 0.2] : e.t === 'ferry' ? [0.3, 0.55, 0.75] : [0.62, 0.6, 0.55]); });
       spaces = [];
@@ -76,6 +76,17 @@
         const h = (p.h || 0.5) * 1.6;
         if (t === 'rubble') { for (let k = 0; k < 7; k++) b.box(wx + Math.cos(k * 2.1) * 0.3, 0.09, wz + Math.sin(k * 1.7) * 0.3, 0.16 + (k % 3) * 0.05, 0.08 + (k % 2) * 0.08, 0.16, [0.42, 0.36, 0.3]); }
         else if (t === 'fire') { b.box(wx, 0.09, wz, 0.5, h * 0.5, 0.5, [0.95, 0.42, 0.12], 1); b.box(wx + 0.12, 0.09, wz - 0.1, 0.22, h * 0.8, 0.22, [1, 0.7, 0.2], 1); }
+        else if (t === 'shell' && sp.tc === 'stripped') { const tc = [0.25, 0.5, 0.47]; for (const ox of [-0.24, 0.24]) for (const oz of [-0.24, 0.24]) b.box(wx + ox, 0.09, wz + oz, 0.05, h * 0.55, 0.05, tc); b.box(wx, 0.09 + h * 0.55, wz - 0.24, 0.53, 0.04, 0.04, tc); b.box(wx, 0.09 + h * 0.55, wz + 0.24, 0.53, 0.04, 0.04, tc); }
+        else if (t === 'spire') {
+          // the Spire, stage by stage (salvage delivered): a stepped tower of teal plates, a beacon on top when finished
+          const st2 = sp.go != null ? E.spireStage(st, sp.go) : 0, tc = hex('#3fb6a8');
+          b.box(wx, 0.09, wz, 0.9, 0.08, 0.9, shade(tc, 0.5));
+          for (let k = 0; k < 4; k++) { const w2 = 0.62 - k * 0.12, y = 0.17 + k * 0.42; if (k < st2) b.box(wx, y, wz, w2, 0.42, w2, shade(tc, 0.8 + k * 0.1), 0); else { for (const ox of [-1, 1]) for (const oz of [-1, 1]) b.box(wx + ox * w2 / 2, y, wz + oz * w2 / 2, 0.03, 0.42, 0.03, [0.5, 0.55, 0.55]); } }
+          if (st2 >= 4) { b.cyl(wx, 1.85, wz, 0.08, 0.6, [0.8, 1, 0.95], 6, 0, 1); }
+        }
+        else if (t === 'nest') { const gc = [0.5, 0.68, 0.2]; for (let k = 0; k < 5; k++) b.cyl(wx + Math.cos(k * 1.3) * 0.26, 0.09, wz + Math.sin(k * 1.3) * 0.26, 0.17, 0.22 + (k % 2) * 0.1, gc, 7, 0.05); b.cyl(wx, 0.09, wz, 0.22, 0.4, [0.7, 0.9, 0.35], 7, 0.08, 1); }
+        else if (t === 'scorched') { b.disc(wx, 0.095, wz, 0.55, [0.08, 0.06, 0.05]); for (let k = 0; k < 4; k++) b.box(wx + Math.cos(k * 1.9) * 0.3, 0.1, wz + Math.sin(k * 1.9) * 0.3, 0.05, 0.03, 0.05, [0.9, 0.35, 0.1], 1); }
+        else if (t === 'wired') { const wc = [0.37, 0.82, 1]; b.box(wx, 0.09, wz, 0.45, h * 0.6, 0.45, [0.2, 0.3, 0.36]); for (const [ax, az, bx2, bz2] of [[-0.5, -0.5, 0.5, -0.5], [0.5, -0.5, 0.5, 0.5], [-0.5, 0.5, 0.5, 0.5], [-0.5, -0.5, -0.5, 0.5]]) b.seg([wx + ax, wz + az], [wx + bx2, wz + bz2], 0.04, 0.1, wc, 1); b.box(wx, 0.09 + h * 0.6, wz, 0.1, 0.1, 0.1, [0.9, 0.97, 1], 1); }
         else if (t === 'shell') { b.box(wx - 0.22, 0.09, wz, 0.06, h * 0.5, 0.5, [0.35, 0.36, 0.38]); b.box(wx + 0.22, 0.09, wz, 0.06, h * 0.5, 0.5, [0.35, 0.36, 0.38]); b.box(wx, 0.09, wz - 0.22, 0.5, h * 0.4, 0.06, [0.33, 0.34, 0.36]); }
         else if (t === 'caved') { b.disc(wx, 0.1, wz, 0.32, [0.05, 0.05, 0.06]); }
         else if (t === 'growth') { const gc = hex(sp.go != null ? markCol(st, sp.go) : '#8a6cff'); for (let k = 0; k < 6; k++) b.cyl(wx + Math.cos(k) * 0.28, 0.09, wz + Math.sin(k * 1.3) * 0.28, 0.06, 0.25 + (k % 3) * 0.15, gc, 5, 0, 1); }
@@ -91,10 +102,12 @@
         }
         if (sp.bar) b.box(wx - 0.45, 0.09, wz + 0.45, 0.3, 0.12, 0.06, [0.95, 0.75, 0.2]);
       });
+      // salvage haulers: a flatbed with crates, beside the space
+      for (const hh of st.hauls || []) if (hh.c === c) { const p = C.spaces[hh.at], [wx, wz] = W(p.x, p.y); b.box(wx - 0.55, 0.06, wz + 0.6, 0.5, 0.12, 0.28, [0.15, 0.3, 0.3]); for (let k = 0; k < Math.min(3, hh.n); k++) b.box(wx - 0.7 + k * 0.16, 0.18, wz + 0.6, 0.13, 0.13, 0.2, [0.25, 0.71, 0.66]); }
       // units: a small piece per unit, up to 6 a group, around the space
       const groups = new Map();
       const add = (o, k, at, n, col) => { const key = o + ':' + k + ':' + at; const g = groups.get(key) || { o, k, at, n: 0, col }; g.n += n; groups.set(key, g); };
-      for (const u of st.u) if (u.c === c) add(u.o, u.k, u.at, 1, u.o === 0 ? '#4fb3ff' : markCol(st, u.o));
+      for (const u of st.u) if (u.c === c) add(u.hj ? 'j' + u.o : u.o, u.k, u.at, 1, u.o === 0 || u.hj ? '#4fb3ff' : markCol(st, u.o));
       if (view && view.vault && st.seats[view.viewer] && st.seats[view.viewer].hidden && st.seats[view.viewer].c === c) for (const q of view.vault.units) add(view.viewer, q.k, q.at, 1, '#c7b8ff');
       const seen = cs.seen; if (seen && seen.r === st.round && view.viewer !== seen.s) for (const at in seen.at) for (const v of seen.at[at]) add(seen.s, v[0], +at, 1, '#c7b8ff');
       const per = {};
@@ -105,7 +118,8 @@
         for (let j = 0; j < Math.min(6, g.n); j++) { const ox = (j % 3 - 1) * 0.22, oz = (Math.floor(j / 3) - 0.5) * 0.22; const y = g.k === 'f' ? 0.7 : 0.06;
           if (g.k === 'g') { b.cyl(bx + ox, y, bz + oz, 0.09, 0.3, col, 6); b.cyl(bx + ox, y + 0.3, bz + oz, 0.075, 0.08, shade(col, 1.3), 6); }
           else if (g.k === 'h') { b.box(bx + ox, y, bz + oz, 0.22, 0.16, 0.15, col); b.box(bx + ox, y + 0.16, bz + oz, 0.08, 0.05, 0.08, shade(col, 1.2)); }
-          else { b.box(bx + ox, y, bz + oz, 0.28, 0.04, 0.09, col); b.box(bx + ox, y, bz + oz, 0.06, 0.04, 0.28, shade(col, 0.8)); } }
+          else { b.box(bx + ox, y, bz + oz, 0.28, 0.04, 0.09, col); b.box(bx + ox, y, bz + oz, 0.06, 0.04, 0.28, shade(col, 0.8)); }
+          if (String(g.o)[0] === 'j') b.box(bx + ox, y + (g.k === 'h' ? 0.26 : g.k === 'f' ? 0.08 : 0.42), bz + oz, 0.07, 0.07, 0.07, [0.9, 0.97, 1], 1); }
       }
       const arr = new Float32Array(b.data); count = arr.length / 10;
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);

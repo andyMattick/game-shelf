@@ -13,8 +13,8 @@
       f: { name: 'Harvester drones', one: 'Harvester drone', look: 'A ribbed pod trailing grab-lines under its belly.' }
     },
     node: { name: 'Cage beacon', look: 'An amber lantern on a spike, ticking like a clock.' },
-    motive: { text: 'To capture people and turn them into their own.', goal: { type: 'taken', n: 10 }, targets: ['hood', 'big'],
-      line: 'They take the city when they hold 10 people (prisoners and the turned).' },
+    motive: { text: 'To capture people and turn them into their own.', goal: { type: 'taken', n: 9 }, targets: ['hood', 'big'],
+      line: 'They take the city when they hold 9 people (prisoners and the turned).' },
     weapon: { text: 'Stuns and captures instead of killing: your people taken in battle become their prisoners, and they let the losers fall back.' },
     weakness: { text: 'The pens are their heart. Break one open and every prisoner fights for you, and it costs them twice.', effect: 'pens' },
     acts: ['snatch', 'pen', 'turn', 'search'],
