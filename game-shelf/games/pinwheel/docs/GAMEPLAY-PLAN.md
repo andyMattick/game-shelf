@@ -583,3 +583,60 @@ before booking, books tomorrow when a request is ready, uses both slots of a day
 afford to get ready, and on a map of bookings with no cash goal leaves the next star's goals alone (it used to buy land
 and save for the next star's $12,000 there). A request ready now is booked before any build for another one (Booked
 Solid's player used to sit on a build it would not pay for).
+
+## 17. The Fun zone: laser tag you design, pool, the rink, mini golf, long drive, the movie theater (BUILT, Dec 9 2026)
+
+Andy, Dec 9 (12:43): "can we add other fun things like laser tag course (that you design in a big space, but shows up in a
+small room on the side; also a pool table (that you can play on); a skating rink; and lastly a mini golf or long-drive
+course?" And (13:22): "add movie theater with made up sounding movies, snacks, employees".
+
+Code: sim rules in `src/sim.js` ("Fun zone" and "the movie theater" sections), the mini-games and the laser match in
+`src/funzone.js` (pure, seeded), the screens in `src/funzone-ui.js`, art in `src/clay.js`, tests in `tests/funzone.test.js`.
+The old ids (`laser`, `minigolf`, `rink`) are kept; what is new lives on the object (`o.course`, `o.lv`, `o.music`,
+theater `o.screens`, `o.snk`) or in `s.cinema`, `s.drives`, `s.fz`, `s.rinkEv`. An untouched attraction plays exactly as
+before (every multiplier is 1), new chance comes from a hash (`fzHash`), never the game's dice, and new staff draw their
+candidates from their own seed, so old saves, campaign maps and the golden replays are unchanged.
+
+- **Laser tag.** The room on the floor stays 6x5 (a side room with a door, a vest rack and a LASER TAG sign). Tap it, then
+  Design course: a full-screen grid (16x10, 20x12 after one upgrade, 24x14 after two) where you paint walls, ramps,
+  barrels, glow pillars, fog machines, black lights and the two bases, and pick a theme. Pieces cost money ($15-$180, a
+  theme $300); taking one out gives half back. The score (0-100) is cover, flow (dead ends, a twisty path), sightlines,
+  two ways between the bases, the middle not too open, both bases as easy to reach, atmosphere. Words, not numbers:
+  "Great cover · Too open in the middle · Blue base hard to reach". Dead ends show as red crosses. A better course is
+  more fun (+1% a point over the starter's 58), lasts a little longer, is fairly worth more, gets repeat visits and
+  good reviews; a bad one gets "we got stuck in a dead end". Watch shows a live match on your course (players run,
+  duck behind barrels, tag, capture; 90-second matches with a scoreboard). Laser Tag Party is a booking.
+- **Pool.** A 3x2 table (1 star). Guests play it. Tap, then Play a rack: real top-down physics (fixed steps, seeded
+  rack), drag to aim from the cue ball (a ghost ball and the cut line show), a power slider, Shoot. Simple 8-ball:
+  open table after the break, the first legal pot sets the groups, pot yours to shoot again, fouls (scratch, no ball, the
+  wrong group first) pass the turn and respot the cue, the 8 last wins, the 8 early loses, the 8 on the break comes back.
+  Play a guest (a small prize once a day: $15 tip and rating +1) or the house (sharper; buzz +2). On a tall phone the table
+  turns to fill the screen. Upgrades: club felt, tournament table. Pool League Night is a booking (evenings, two tables).
+- **The rink.** Skaters loop it as before; a DJ Booth nearby (pick disco, 80s or pop: each draws its crowd) makes it more
+  fun and calls Couples Skate (pairs and hearts) and Limbo (needs a Rink Guard on shift), once a day each. Skate Rental
+  by the rink: $2 a skater. Skaters fall now and then (more on a worn floor and at limbo); a Rink Guard helps them up, else
+  they grumble and may review it. The rink's wear is its floor: the handyman "resurfaces" it. Skate Night is a booking
+  (the Class of '87 pieces: neon, a DJ booth, soda and pretzels).
+- **Mini golf.** Its own designer: 3 holes (6 and 9 with upgrades) on 12x7 greens with rock walls, water, sand, ramps,
+  windmills and bridges. Each hole gets a par and a difficulty; the course is scored on variety, fun obstacles, the spread
+  of pars, balance and holes. Play a round: pull back from the ball like a slingshot; water costs a stroke, windmill sails
+  open and close, a scorecard against par.
+- **Long-drive bays.** A 6x3 row of three bays facing a net (3 stars). Guests hit drives; the day's longest is on the board
+  and on the bays' screen. Hit a drive: tap to swing, lock the power near the top (past 0.95 is an overswing), lock the
+  accuracy in the middle; wind helps or hurts. Your drive can top the board. Long-Drive Contest is a weekend booking.
+- **The movie theater.** A 5x4 screening room with a marquee (3 stars): 1 screen, 2, then a Mega Screen. 34 invented films
+  (genre, who they appeal to, hype, run, licence); the distributor offers three every 3 days; hype fades 18% a day; a
+  flop is found out after its first day. Showtimes run all day from the film's length (Auto picks the most hyped, or
+  you pick per screen). Guests buy a seat for the next show, vanish inside and come out with an opinion. Popcorn is the
+  real money (most buy some; an empty machine means complaints; a butter machine sells more). Staff: Projectionist (films
+  stop without one: a "The film stopped!" problem you tap), Usher (sweeps between shows, deals with talkers, phone glow,
+  spilled popcorn, a lost kid in the dark), Concession Clerk (restocks). Events: midnight premiere, kids' matinee,
+  date-night double feature, Bad Movie Night (for a flop). Bookings: Theater Party, Birthday Screening. A sold-out show is
+  celebrated, and Coach says "Sold out the 6:42 PM 'Space Llamas II': add a second screen?".
+
+**Rules I decided (FLAG for Andy).** Every number above. New booking kinds are offered only once you own the attraction,
+and only in free play and sandbox, not on campaign maps (Laser Tag Parties on the finale cost it a seed). The scripted
+player tidies up a starter laser course (about $400) once it can spare it, and leaves pool, drive bays, the theater and
+mini golf alone (the golf preset cost Franchise Two a seed). The pool prize is once a day. Limbo needs a Rink Guard. A
+premiere needs a hyped film licensed today or yesterday. The Rink Guard and the theater crew can only be hired once the
+rink or theater exists.

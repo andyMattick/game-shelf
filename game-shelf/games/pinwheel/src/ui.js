@@ -490,7 +490,7 @@
     if (p.tool && p.tool !== lastTool && dockOpen() === 'left') setDock(''); // picked something to build: show the floor
     lastTool = p.tool;
     const sel = p.sel ? p.sel.kind + p.sel.id : null;
-    if (sel && sel !== lastSel && !p.tool && !p.moving && p.sel.kind !== 'staff') setDock('right'); // a worker has his own card over the floor (Dec 9 2026)
+    if (sel && sel !== lastSel && !p.tool && !p.moving && p.sel.kind !== 'staff' && !(root.FunZoneUI && root.FunZoneUI.ownsSel(p.sel))) setDock('right'); // a worker (and a Fun zone attraction) has his own card over the floor (Dec 9 2026)
     lastSel = sel;
   }
   function wireTouch() {

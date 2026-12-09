@@ -123,7 +123,7 @@
     const m = modalQueue.shift();
     if (!m) { modalOpen = false; GA.cue(null); $('modal').classList.add('hidden'); return; }
     const chained = modalOpen; modalOpen = true;
-    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden'); $('modal').classList.remove('wide'); $('modalcard').classList.remove('wide'); $('modalcard').classList.remove('rptc');
+    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden'); $('modal').classList.remove('wide'); $('modalcard').classList.remove('wide'); $('modalcard').classList.remove('rptc'); $('modal').classList.remove('fzfull'); $('modalcard').classList.remove('fzfull'); // (fzfull: the Fun zone's full-screen designers and games, Dec 9 2026)
     // a modal whose wiring throws must not soft-lock the game behind an un-closable card: report it and skip to the next one
     if (m.wire) { try { m.wire($('modalcard')); } catch (e) { if (window.Crash) window.Crash.report(e, 'modal'); else console.error(e); nextModal(); return; } }
     const first = $('modalcard').querySelector('button'); if (first) first.focus();
@@ -361,7 +361,7 @@
         if (a.kind === 'other') { open[key] = !open[key]; sfx('ui'); c.innerHTML = draw(); wire(c); return; }
         if (a.todo) { res = Clarity.planIt(sim, a.todo); if (res.ok) res.msg = 'On your list for tomorrow'; }
         else if (a.fix) res = Clarity.dayFix(sim, a.fix);
-        else if (a.act && ['tool', 'cal', 'data', 'staff', 'lanes'].includes(a.act.k)) { sfx('ui'); c.classList.remove('rptc'); closeModal(); const pl = a.act.k === 'tool' ? actPlace({ act: a.act }) : null; if (pl) flyThen(pl.at, () => uiAct(a.act, pl.spot)); else uiAct(a.act); refreshAll(true); return; }
+        else if (a.act && ['tool', 'cal', 'data', 'staff', 'lanes', 'fz'].includes(a.act.k)) { sfx('ui'); c.classList.remove('rptc'); closeModal(); const pl = a.act.k === 'tool' ? actPlace({ act: a.act }) : null; if (pl) flyThen(pl.at, () => uiAct(a.act, pl.spot)); else uiAct(a.act); refreshAll(true); return; }
         else if (a.act) res = Clarity.perform(sim, a.act);
         sfx(res && res.ok ? 'build' : 'bad'); say(res ? res.msg : 'Nothing to do.'); if (res && res.ok) done[key] = res.msg.replace(/\.$/, '');
         c.innerHTML = draw(); wire(c); refreshAll(true); refreshTodo(true); });
@@ -973,6 +973,8 @@
       html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>`;
       if (lk) { html += `<p class="muted">Locked (${d.unlock}★)</p>`; continue; }
       if (type === 'scheduler' && sim.day < Sim.CAL.schedDay) { html += `<p class="muted">Hiring from day ${Sim.CAL.schedDay}.</p>`; continue; }
+      if (d.needs && !Sim.count(sim, d.needs)) { html += `<p class="muted">Build a ${DEFS[d.needs].name} first.</p>`; continue; } // the Rink Guard (Dec 9 2026)
+      if (d.own && !sim.cands[type]) Sim.refreshCandidates(sim);
       (sim.cands[type] || []).forEach((c, i) => {
         const hw = !Sim.OFFICE[type] && c.hours > 0 ? `<span class="hw">⏱ Wants ${c.hours} h a week (${Sim.wantKind(c.hours)})${c.hours > Sim.HOURS.otOver ? ': happy to do overtime' : ''}</span>` : '';
         html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${Sim.OFFICE[type] ? money(c.wage) + '/day' : money(Math.round(c.wage * Sim.STAFF_LIFE.perShift)) + '/shift'}</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}${hw}</span></button>`;
@@ -1302,6 +1304,7 @@ body.on-title #wcard{display:none!important}
       if (e.closed) h += `<button id="i-restore" ${sim.cash < Sim.restoreCost(e) ? 'disabled' : ''}>Restore ${money(Sim.restoreCost(e))}</button>`;
       else if (d.kind !== 'decor' && d.kind !== 'desk') h += `<button id="i-rep" ${(e.cond > 95 && !e.broken) || sim.cash < 75 ? 'disabled' : ''}>Repair $75</button>`;
       if (d.kind === 'attraction' && (e.age || 0) >= 3) h += `<button id="i-renew" ${sim.cash < Sim.renewCost(e) ? 'disabled' : ''} title="Replace it with a new one: age 0, full condition, feels new">Replace ${money(Sim.renewCost(e))}</button>`;
+      if (window.FunZoneUI) { const fzh = FunZoneUI.inspectorHTML(sim, e); if (fzh) h += '</div>' + fzh + '<div class="btns">'; } // the Fun zone (Dec 9 2026): Design course, Watch, Play a rack...
       h += `<button id="i-move">Move (M)</button><button id="i-rot" title="Turn it a quarter turn where it stands (R)" style="min-height:44px;min-width:44px">\u27F3 Turn</button><button id="i-sell">Sell +${money((e.paid || d.cost) * 0.5)}</button></div>`;
       if (el._h === e.id + '|' + h && el.querySelector('#i-move')) return; // nothing changed (same object, same text): keep the buttons (and their clicks) as they are
       el.innerHTML = h; el._h = e.id + '|' + h;
@@ -1317,6 +1320,7 @@ body.on-title #wcard{display:none!important}
       for (const k of [1, 2, 3]) { const b = $('i-cp' + k); if (b) b.onclick = () => { const r = Sim.scheduleCoupon(sim, sim.day + k); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
       for (const id of ['theme', 'promo']) { const b = $('i-' + id); if (b) b.onclick = () => { const r = Sim.runPromo(sim, id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
       $('i-move').onclick = () => startMove(e.id);
+      if (window.FunZoneUI) FunZoneUI.wire(el, sim, e);
       { const b = $('i-rot'); if (b) b.onclick = () => { rotateSel(); }; }
       $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
     } else if (sel.kind === 'guest') {
@@ -1462,6 +1466,7 @@ body.bigtext #advisor{zoom:1.18}`;
     else if (a.k === 'desk') { if (calm()) { const e = ((sim.desk && sim.desk.q) || []).find(x => x.id === a.id); if (e) doTap({ kind: 'obj', id: e.desk }, { lane: Sim.deskInfo(sim, e).suggest || 0, entry: e.id }); } else { deskTake = a.id; refreshDeskCard(true); } }
     else if (a.k === 'cal') calendarModal(a.holes ? { holes: true } : undefined);
     else if (a.k === 'problem') { if (calm()) doTap({ kind: 'problem', id: a.id }); else problemModal(a.id); }
+    else if (a.k === 'fz' && window.FunZoneUI) FunZoneUI.act(a); // the Fun zone: Design course, hire a Rink Guard... (Dec 9 2026)
   }
   function advisorDo(inModal, advIn, spot) { // the "Do it" button. Returns 'closed' when it closed the Data screen. advIn: the card (after flying there)
     if (!sim) return; const adv = advIn || Clarity.best(sim); if (!adv.act) { say(adv.hand ? 'Hand this one to the staff, or Plan it.' : 'Nothing to do for this one right now.'); return; }
@@ -1566,6 +1571,7 @@ body.bigtext #advisor{zoom:1.18}`;
       { const cel = Clarity.celebrationFor(sim, ev); if (cel) celebrate(cel); } // a first contract, a birthday party, a tournament... (Dec 8 2026)
       if (calm() && calmEvent(ev)) continue;
       switch (ev.type) {
+        case 'fz': if (window.FunZoneUI) FunZoneUI.onEvent(ev); break; // a skater fell, Couples Skate, a new course (Dec 9 2026)
         case 'pa': $('pa').textContent = ev.text; break;
         case 'cash': if (ev.amount < 0) { floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '-' + money(-ev.amount), c: '#ff6b7f' }); break; } // spending shows where the money went
           if (!(calm() && ev.amount < 20)) floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '+' + money(ev.amount), c: pal().cash }); if (Math.random() < 0.5) sfx('cash', { x: ev.x, y: ev.y, vol: 0.8 }); break;
@@ -1824,6 +1830,7 @@ body.bigtext #advisor{zoom:1.18}`;
       if (nx && !Sim.walkable(sim, tx, ty) && tx >= nx.x0 && tx < nx.x1 && ty >= nx.y0 && ty < nx.y1 && !(tx >= P.x0 && tx < P.x1 && ty >= P.y0 && ty < P.y1)) { sfx('ui'); landModal(); return; } }
     if (!hit) { const now = performance.now(); if (lastEmpty && now - lastEmpty.t < 400 && Math.hypot(e.clientX - lastEmpty.x, e.clientY - lastEmpty.y) < 36) { lastEmpty = null; centerView(); sfx('ui'); return; } lastEmpty = { t: now, x: e.clientX, y: e.clientY }; } // double-tap empty floor: Center (Dec 8 2026)
     sel = hit; sfx('ui'); refreshInspector(); if (hit && hit.kind === 'staff') { wcAdd = false; renderWorkerCard(true); } // the worker panel (Dec 9 2026)
+    if (window.FunZoneUI) { const fo = hit && hit.kind === 'obj' ? sim.objects.find(q => q.id === hit.id) : null; if (fo) FunZoneUI.tapped(sim, fo); else FunZoneUI.hideCard(); } // the Fun zone's card over the floor (Dec 9 2026)
     if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal();
       if (o && o.type === 'desk') { const L = Sim.deskLine(sim, o.id); if (L.length) { deskTake = L[0].id; refreshDeskCard(true); } else say('Nobody is waiting at the Front Desk.'); } }
   });
@@ -1974,13 +1981,20 @@ body.bigtext #advisor{zoom:1.18}`;
   }
   function drawLaser(o, now) {
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
-    Clay.item(ctx, 'laser', x, y, w, h, now, { id: o.id, n: o.users.length }); // clay neon arena, fog, laser players (clay.js)
+    Clay.item(ctx, 'laser', x, y, w, h, now, { id: o.id, n: o.users.length, fz: fzDraw(o) }); // the laser room: a side room, its door and sign (clay.js; the arena behind the door is the course, Dec 9 2026)
   }
   function drawSmall(o, now) {
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
     // every other attraction / amenity / decor piece is a clay sprite with live moving parts (clay.js)
     const best = o.type === 'scoreboard' && curS && curS.scores && curS.scores.best[0];
-    Clay.item(ctx, o.type, x, y, w, h, now, { id: o.id, n: o.users.length, text: best ? 'HI ' + best.total : '0-0-0' });
+    Clay.item(ctx, o.type, x, y, w, h, now, { id: o.id, n: o.users.length, text: best ? 'HI ' + best.total : '0-0-0', fz: fzDraw(o) });
+  }
+  // what the Fun zone's clay art needs to know (Dec 9 2026): a rink event, the course's theme, the upgrade level, the day's best drive
+  function fzDraw(o) {
+    const s = curS; if (!s || !(o.type === 'laser' || o.type === 'rink' || o.type === 'drive' || o.type === 'pool' || o.type === 'minigolf' || o.type === 'djbooth' || o.type === 'theater')) return null;
+    if (o.type === 'theater') { const src = o._src || o; let film = '', sold = false; try { const sh = Sim.showsOf(s, src), nx = sh.find(x => s.dayTime < x.end) || sh[sh.length - 1]; if (nx) { film = Sim.FILM[nx.film].title; sold = nx.sold >= nx.cap; } } catch (e) { /* */ } return { film, sold, lv: src.lv | 0, inside: s.guests.filter(g => g.show && g.target === src.id && g.state === 'using').length, reduce: !!settings.reduceMotion }; }
+    const src = o._src || o, ev = s.rinkEv && s.rinkEv.id === src.id && s.time < s.rinkEv.until ? s.rinkEv.kind : null, D = s.drives && s.drives.day === s.day && s.drives.top[0];
+    return { ev, theme: src.course && src.course.theme, lv: src.lv | 0, best: D ? D.yards : 0, music: src.music || 'disco', guard: o.type === 'rink' && Sim.dutyStaff(s, 'rinkguard').length > 0, dj: o.type === 'rink' && !!Sim.djNear(s, src), reduce: !!settings.reduceMotion };
   }
   function drawObject(o, now) {
     const d = DEFS[o.type];
@@ -2152,7 +2166,7 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     { // perf: no per-person closures, and people outside the camera are not drawn (300 guests at 4x on a 60-object venue)
       const cx0 = vc.x - 64, cy0 = vc.y - 64, cx1 = vc.x + canvas.width / vc.z + 64, cy1 = vc.y + canvas.height / vc.z + 64, vis = [];
-      for (const g of s.guests) { if (g.away) continue; const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); } // away: a booked party gone home until its lane time (Dec 8 2026)
+      for (const g of s.guests) { if (g.away || (g.show && g.state === 'using')) continue; /* in the movie theater: inside, watching (Dec 9 2026) */ const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); } // away: a booked party gone home until its lane time (Dec 8 2026)
       for (const st of s.staff) if (Sim.staffShown(st)) vis.push(st);
       vis.sort((a, b) => a.y - b.y);
       for (const p of vis) { if (p.type !== undefined) drawStaff(p, now); else drawGuest(p, now); }
@@ -2437,7 +2451,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       h.appendChild(st);
     } catch (e) { /* styling is optional */ }
   }
-  const POST_COL = { clerk: '#3a86ff', handyman: '#f77f00', janitor: '#2a9d8f', security: '#5a67d8', server: '#e63946', shoecleaner: '#00a896', mascot: '#8d5524', ballrunner: '#6a4c93' };
+  const POST_COL = { clerk: '#3a86ff', handyman: '#f77f00', janitor: '#2a9d8f', security: '#5a67d8', server: '#e63946', shoecleaner: '#00a896', mascot: '#8d5524', ballrunner: '#6a4c93', rinkguard: '#e76f51', projectionist: '#2b2d42', usher: '#a4161a', concession: '#ffb703' };
   const DW3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   let calMode = null, calPick = 0, calTab = 'staff', calHole = null, calOnlyHoles = false, tlSel = 0, tlPtT = 0;
   let calOT = null, calOTres = null; // overtime (Dec 9 2026): the ask waiting for your answer, and the last answer
@@ -2646,6 +2660,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     { const j = t && (t.kind === 'obj' || t.kind === 'problem' || t.kind === 'litter') ? Sim.jobFor(sim, t) : null; // hand it to a worker (Dec 9 2026): his list, ahead of his rounds
       if (j) for (const c of Sim.jobCands(sim, j).filter(c => t.kind !== 'problem' || c.now).slice(0, 4)) items.push({ label: '\u{1F4CB} Hand to ' + c.name.split(' ')[0] + ' (' + (c.now && sim.dayTime >= 2 ? 'on now' : Clarity.whenShort(c.when)) + ')', ok: true, go: () => { const r = Sim.assignJob(sim, c.id, j), pt = tapPoint(t) || { x: 24, y: 20 }; sfx(r.ok ? 'build' : 'bad'); floatText(pt.x, pt.y, r.ok ? r.text : r.reason, r.ok ? pal().cash : '#ff9aa8'); refreshAll(true); } }); }
     if (obj && (obj.type === 'desk' || obj.type === 'lane')) items.push({ label: '\u{1F3B3} Lane schedule', ok: true, go: () => { const b = obj.type === 'lane' && (Sim.lbS(sim).list.find(x => x.lane === obj.id && (x.state === 'wait')) || null); calendarModal({ tab: 'lanes', book: b ? b.id : 0 }); } });
+    if (obj && window.FunZoneUI) for (const it of FunZoneUI.radialItems(sim, obj)) items.push(it); // Design course, Watch, Play a rack... (Dec 9 2026)
     if (obj && !moving && !tool) { items.push({ label: '⟳ Turn', ok: true, go: () => { sel = { kind: 'obj', id: obj.id }; rotateSel(); } }); items.push({ label: '✥ Move', ok: true, go: () => startMove(obj.id) }); }
     if (!items.length) return false;
     if (!radialEl) { radialEl = document.createElement('div'); radialEl.id = 'radial'; radialEl.className = 'hidden'; if (radialEl.setAttribute) { radialEl.setAttribute('role', 'menu'); radialEl.setAttribute('aria-label', 'Choices'); } const st = $('stage'); if (st && st.appendChild) st.appendChild(radialEl);
@@ -2811,7 +2826,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
   // ------------------------------------------------------------------ 3D view (src/view3d.js, Babylon.js), Settings > "3D view"
   // The rules, input and panels are the same; only the floor is drawn by Babylon. The 2D canvas stays on top, clear, and
   // draws what floats over the floor (the ghost, badges, bubbles, floaters) at the spots View3D.project gives it.
-  const STAFF_COL3 = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee' };
+  const STAFF_COL3 = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee', rinkguard: '#e76f51', projectionist: '#2b2d42', usher: '#a4161a', concession: '#ffb703' };
   let v3state = 'off'; // 'off' | 'loading' | 'on' | 'failed'
   function v3on() { return v3state === 'on' && mode === 'play' && typeof View3D !== 'undefined' && View3D.ready; }
   function v3apply() {
@@ -2941,6 +2956,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       if (v3state === 'on' && View3D.on !== v3on()) View3D.show(v3on());
       render(sim, now, dt, true);
       if (bo) { boStep(dt); boDraw(); }
+      if (window.FunZoneUI) FunZoneUI.frame(dt, now); // the Fun zone's designers and mini-games (Dec 9 2026)
     } else if (demo) {
       if (v3state === 'on' && View3D.on) View3D.show(false);
       Sim.step(demo, dt * 2 / Sim.REAL); demo.events = []; render(demo, now, dt, false);
@@ -2955,7 +2971,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
   })();
 
   // test hook (harmless in production; used by the headless smoke test)
-  window.__pinwheel = { get sim() { return sim; }, get settings() { return settings; }, camp, campaignModal, beatModal, settingsModal, controlsModal, slotsModal, applyAccess, startNew, Sim, get bo() { return bo; }, fitView, cam, boLock, ownerModal, setTab(t) { tab = t; tool = null; buildTabs(); },
+  window.__pinwheel = { openModal, floatText, get sim() { return sim; }, get settings() { return settings; }, camp, campaignModal, beatModal, settingsModal, controlsModal, slotsModal, applyAccess, startNew, Sim, get bo() { return bo; }, fitView, cam, boLock, ownerModal, setTab(t) { tab = t; tool = null; buildTabs(); },
     // UI lane (ui.js) hooks
     resizeView, clampCam, centerView, plotFit, stopGlide, get zmin() { return VS; }, get zmax() { return ZMAX; }, get glide() { return glide; }, say, get lastSay() { return lastSay; }, get sayN() { return sayN; }, closeModal() { closeModal(); }, refreshTodo, celebrate, calendarModal, alertFixDo, uiAct, get dataTab() { return dataTab; }, get celeNow() { return celeNow; },
     get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },

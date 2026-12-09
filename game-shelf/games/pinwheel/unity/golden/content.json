@@ -118,7 +118,7 @@
    "unlock": 2,
    "color": "#2f9e44",
    "glyph": "GOLF",
-   "blurb": "Windmill included. Hole 7 is cursed."
+   "blurb": "A course you design: tap it, then Design course for holes, windmills, bridges, water and sand. Tap Play a round to putt it yourself."
   },
   "laser": {
    "name": "Laser Tag Arena",
@@ -135,7 +135,7 @@
    "unlock": 2,
    "color": "#1a0f2e",
    "glyph": "LASER",
-   "blurb": "Six players. Teens and grown-ups only."
+   "blurb": "A small side room with the arena behind its door. Tap it, then Design course: walls, ramps, barrels, glow pillars, fog and black lights. Watch the matches. Teens and grown-ups only."
   },
   "photobooth": {
    "name": "Photo Booth",
@@ -223,6 +223,40 @@
    "color": "#e76f51",
    "glyph": "RINK",
    "blurb": "Eight skaters, one disco ball and a lot of wobbling. Families and teens."
+  },
+  "pool": {
+   "name": "Pool Table",
+   "cat": "attractions",
+   "w": 3,
+   "h": 2,
+   "cost": 900,
+   "price": 3,
+   "cap": 2,
+   "dur": 10,
+   "fun": 18,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 1,
+   "color": "#1b7a43",
+   "glyph": "POOL",
+   "blurb": "Two guests, one rack of 8-ball. Tap it, then Play a rack: beat a guest for a small prize. Upgrade the felt for happier players."
+  },
+  "drive": {
+   "name": "Long-Drive Bays",
+   "cat": "attractions",
+   "w": 6,
+   "h": 3,
+   "cost": 2600,
+   "price": 6,
+   "cap": 3,
+   "dur": 12,
+   "fun": 40,
+   "wear": 3,
+   "kind": "attraction",
+   "unlock": 3,
+   "color": "#3a7d44",
+   "glyph": "DRIVE",
+   "blurb": "Three hitting bays facing a net. The longest drive of the day goes on the board. Tap it, then Hit a drive."
   },
   "snack": {
    "name": "Snack Bar",
@@ -602,6 +636,59 @@
    "glyph": "FOUNT",
    "blurb": "Soothes guests within a few tiles."
   },
+  "theater": {
+   "name": "Movie Theater",
+   "cat": "attractions",
+   "w": 5,
+   "h": 4,
+   "cost": 3400,
+   "price": 9,
+   "cap": 60,
+   "dur": 20,
+   "fun": 46,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 3,
+   "color": "#7a1f2e",
+   "glyph": "MOVIES",
+   "blurb": "A screening room with a marquee. License films from the distributor, set the showtimes (or Auto), sell popcorn. Upgrade to 2 screens, then a Mega Screen."
+  },
+  "djbooth": {
+   "name": "DJ Booth",
+   "cat": "decor",
+   "w": 2,
+   "h": 1,
+   "cost": 600,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "dj",
+   "unlock": 4,
+   "color": "#3c096c",
+   "glyph": "DJ",
+   "blurb": "Put it by the Roller Rink: pick the music (disco, 80s or pop) and call Couples Skate and Limbo. Skaters have more fun."
+  },
+  "skaterental": {
+   "name": "Skate Rental",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 450,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "skates",
+   "unlock": 4,
+   "color": "#e76f51",
+   "glyph": "SKATES",
+   "blurb": "Rental skates by the Roller Rink, like the shoe counter for bowlers: $2 a pair and comfier skating."
+  },
   "neon": {
    "name": "Neon Sign",
    "cat": "decor",
@@ -682,6 +769,38 @@
    "unlock": 1,
    "blurb": "Stops food fights and vandals before they start."
   },
+  "projectionist": {
+   "name": "Projectionist",
+   "wage": 34,
+   "unlock": 3,
+   "own": true,
+   "needs": "theater",
+   "blurb": "Keeps the films running. Without one, a film can stop mid-show and the audience wants its money back."
+  },
+  "usher": {
+   "name": "Usher",
+   "wage": 28,
+   "unlock": 3,
+   "own": true,
+   "needs": "theater",
+   "blurb": "Seats guests, shushes talkers and phone glow, and sweeps the room between shows. A messy room lowers the rating."
+  },
+  "concession": {
+   "name": "Concession Clerk",
+   "wage": 26,
+   "unlock": 3,
+   "own": true,
+   "needs": "theater",
+   "blurb": "Runs the theater's popcorn stand: restocks the popcorn machine before it runs out (popcorn is the theater's real money)."
+  },
+  "rinkguard": {
+   "name": "Rink Guard",
+   "wage": 30,
+   "unlock": 4,
+   "own": true,
+   "needs": "rink",
+   "blurb": "Skates around the Roller Rink, helps fallers up and holds the limbo bar. With one on, a fall is a laugh, not a bad review."
+  },
   "scheduler": {
    "name": "Scheduler",
    "wage": 42,
@@ -705,7 +824,7 @@
      "target": 2
     }
    ],
-   "unlocks": "Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Cleaner"
+   "unlocks": "Bumper Cars, Pinball, Air Hockey, Pool Table, Pizza, Shoe Cleaner"
   },
   {
    "star": 2,
@@ -764,7 +883,7 @@
      "target": 120
     }
    ],
-   "unlocks": "Party Room, Ball Pit, Photo Booth, Fountain, Neon Sign"
+   "unlocks": "Party Room, Ball Pit, Photo Booth, Long-Drive Bays, Movie Theater, Fountain, Neon Sign"
   },
   {
    "star": 4,
@@ -796,7 +915,7 @@
      "target": 3
     }
    ],
-   "unlocks": "VR Arena, Escape Room, Roller Rink"
+   "unlocks": "VR Arena, Escape Room, Roller Rink, DJ Booth, Skate Rental, Rink Guard"
   },
   {
    "star": 5,
@@ -2836,6 +2955,121 @@
    "clients": [
     "Rollerton High, class of 1987"
    ]
+  },
+  "lasernight": {
+   "name": "Laser Tag Party",
+   "icon": "🎯",
+   "stars": 2,
+   "kind": "teen",
+   "n": [
+    8,
+    10
+   ],
+   "pay": 700,
+   "party": true,
+   "needs": "laser",
+   "clients": [
+    "Jaden's 15th",
+    "The robotics club",
+    "Maya & the whole group chat",
+    "Coach Vee's soccer team"
+   ]
+  },
+  "poolleague": {
+   "name": "Pool League Night",
+   "icon": "🎱",
+   "stars": 1,
+   "kind": "normal",
+   "n": [
+    6,
+    8
+   ],
+   "pay": 540,
+   "slots": [
+    1
+   ],
+   "needs": "pool",
+   "clients": [
+    "The Corner Pocket League",
+    "Tuesday Cue Club",
+    "Eight-Ball Eddie's team"
+   ]
+  },
+  "skatenight": {
+   "name": "Skate Night",
+   "icon": "🛼",
+   "stars": 4,
+   "kind": "normal",
+   "n": [
+    10,
+    12
+   ],
+   "pay": 980,
+   "slots": [
+    1
+   ],
+   "needs": "rink",
+   "clients": [
+    "The Roller Derby Moms",
+    "Rollerton Rollers fan club",
+    "A disco-loving book club"
+   ]
+  },
+  "theaterparty": {
+   "name": "Theater Party",
+   "icon": "🎬",
+   "stars": 3,
+   "kind": "normal",
+   "n": [
+    10,
+    12
+   ],
+   "pay": 720,
+   "needs": "theater",
+   "clients": [
+    "The Hendersons (all of them)",
+    "Synergy Dynamics movie club",
+    "The Tuesday knitting circle"
+   ]
+  },
+  "bdayscreening": {
+   "name": "Birthday Screening",
+   "icon": "🍿",
+   "stars": 3,
+   "kind": "kid",
+   "n": [
+    8,
+    12
+   ],
+   "pay": 640,
+   "party": true,
+   "needs": "theater",
+   "clients": [
+    "Ava (age 8)",
+    "The Lopez twins",
+    "Brayden's mom"
+   ]
+  },
+  "longdrive": {
+   "name": "Long-Drive Contest",
+   "icon": "⛳",
+   "stars": 3,
+   "kind": "normal",
+   "n": [
+    8,
+    10
+   ],
+   "pay": 760,
+   "days": [
+    5,
+    6
+   ],
+   "needs": "drive",
+   "clients": [
+    "The Fairway Fathers",
+    "Big Swing Brenda's league",
+    "The Country Club (slumming it)"
+   ]
   }
  },
  "SEASONS": [
@@ -3156,6 +3390,10 @@
   "movebook",
   "assign",
   "overtime",
-  "declinead"
+  "declinead",
+  "course",
+  "upgrade",
+  "rinkevent",
+  "music"
  ]
 }

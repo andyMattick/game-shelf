@@ -125,7 +125,7 @@
 
   // ---------------------------------------------------------------- pieces: a clay plinth with the piece's clay art on top
   const HGT = { attraction: 0.34, snack: 0.42, prize: 0.42, shop: 0.42, restroom: 0.5, party: 0.24, decor: 0.18 };
-  function heightOf(def, type) { if (type === 'lane') return 0.08; if (type === 'bumper' || type === 'laser' || type === 'rink' || type === 'minigolf' || type === 'ballpit' || type === 'vr' || type === 'escape') return 0.2; return HGT[def.kind] || 0.3; }
+  function heightOf(def, type) { if (type === 'lane') return 0.08; if (type === 'bumper' || type === 'rink' || type === 'minigolf' || type === 'ballpit' || type === 'vr' || type === 'escape' || type === 'drive') return 0.2; if (type === 'laser' || type === 'theater') return 0.42; if (type === 'pool') return 0.3; /* the laser room is a room (Dec 9 2026) */ return HGT[def.kind] || 0.3; }
   function makePiece(o, def) {
     const w = o.w, h = o.h, hgt = heightOf(def, o.type), S = o.type === 'lane' ? 1.6 : 2;
     const base = B.MeshBuilder.CreateBox('p' + o.id, { width: w - 0.06, height: hgt, depth: h - 0.06 }, scene);

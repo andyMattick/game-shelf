@@ -258,6 +258,24 @@
     // --- money trouble
     if (cash < 300) add({ id: 'low-cash', pri: 70, icon: '\u{1F4C9}', title: 'Cash is very low (' + money(cash) + '): hold off building and check ticket prices', why: 'Wages and upkeep come out at the end of every day. Raise prices a little on busy attractions, and do not buy anything you do not need.', act: null });
 
+    // --- the Fun zone (Dec 9 2026): a course with problems, skaters falling with nobody to help, a course still on the starter
+    if (Sim.fzInfo) for (const o of s.objects) {
+      if (o.type === 'laser' || o.type === 'minigolf') { const sc = Sim.courseScore(o), nm = o.type === 'laser' ? 'laser tag' : 'mini golf';
+        if (o.course && sc.q < 50 && sc.bad.length) add({ id: 'fz-course-' + o.id, pri: 36, icon: o.type === 'laser' ? '\u{1F3AF}' : '\u26F3', title: 'Your ' + nm + ' course: ' + sc.bad[0].toLowerCase() + ' (' + sc.q + '/100)', why: sc.words.join(' · ') + '. A better course is more fun, fairly worth more and gets better reviews; a bad one gets complaints.', act: { k: 'fz', fz: 'design', id: o.id }, label: 'Design course' });
+        else if (!o.course && s.day >= 2 && (o.uses || 0) >= 6) add({ id: 'fz-start-' + o.id, pri: 18, icon: o.type === 'laser' ? '\u{1F3AF}' : '\u26F3', title: 'Design your own ' + nm + ' course (the starter one scores ' + sc.q + '/100)', why: 'Tap the ' + DEFS[o.type].name + ', then Design course. ' + (o.type === 'laser' ? 'Cover, two ways between the bases, no dead ends, fog and black lights' : 'Water, sand, ramps, windmills and bridges, pars from 2 to 5') + ' make it more fun and worth a higher price.', act: { k: 'fz', fz: 'design', id: o.id }, label: 'Design course' });
+      }
+      if (o.type === 'theater' && Sim.cinemaInfo) { const I = Sim.cinemaInfo(s, o.id), so = I.today.soldout || [];
+        if (so.length && I.screens < 3) { const sh = I.shows.find(x => x.key === so[so.length - 1]), up = Sim.upgradeInfo(s, o); if (sh && up && up.next) add({ id: 'fz-sold-' + o.id, pri: 38, icon: '\u{1F3AC}', title: 'Sold out the ' + sh.time + ' "' + sh.title + '": add ' + (I.screens === 1 ? 'a second screen' : 'the Mega Screen') + '? (' + money(up.cost) + ')', why: 'A sold-out show turns guests away at the door. Another screen plays a second film at the same time.', act: { k: 'fz', fz: 'upgrade', id: o.id }, label: 'Upgrade' }); }
+        if (I.snk < Sim.CINEMA.restockAt && !I.staff.concession) add({ id: 'fz-pop-' + o.id, pri: I.snk ? 42 : 60, icon: '\u{1F37F}', title: I.snk ? 'The popcorn machine is nearly empty (' + I.snk + ' left)' : 'The popcorn machine is EMPTY: moviegoers are complaining', why: 'Popcorn is the theater\'s real money. Restock it, or hire a Concession Clerk to keep it full.', act: { k: 'fz', fz: 'restock', id: o.id }, label: 'Restock' });
+        if (I.today.breaks && !s.staff.some(q => q.type === 'projectionist')) { const bc = bestCandidate(s, 'projectionist'); add({ id: 'fz-proj', pri: 44, icon: '\u{1F39E}', title: 'A film stopped mid-show: hire a Projectionist' + (bc ? ' (' + money(bc.c.wage) + '/day)' : ''), why: 'Without one, films break and the audience wants its money back.', act: bc ? { k: 'hire', type: 'projectionist', idx: bc.idx } : { k: 'staff' }, label: bc ? 'Hire' : 'Staff' }); }
+        if (I.mess >= Sim.CINEMA.messy && !s.staff.some(q => q.type === 'usher')) { const bc = bestCandidate(s, 'usher'); add({ id: 'fz-usher', pri: 36, icon: '\u{1F9F9}', title: 'The theater is a mess between shows: hire an Usher', why: 'A messy room lowers moviegoers\' mood and the rating. An Usher sweeps it after every show.', act: bc ? { k: 'hire', type: 'usher', idx: bc.idx } : { k: 'staff' }, label: bc ? 'Hire' : 'Staff' }); }
+        if (I.offers.length && !I.lib.some(L => L.daysLeft > 1) ) add({ id: 'fz-films-' + o.id, pri: 30, icon: '\u{1F39E}', title: 'Your films are ending: the distributor has ' + I.offers.length + ' new ones', why: 'License a new film in the theater\'s Showtimes board. Blockbusters cost more and draw crowds.', act: { k: 'fz', fz: 'showtimes', id: o.id }, label: 'Showtimes' });
+      }
+      if (o.type === 'rink' && s.fz && s.fz.day === s.day && s.fz.falls - s.fz.helped >= 3 && !s.staff.some(q => q.type === 'rinkguard') && Sim.isUnlocked(s, 'rink')) {
+        const bc = bestCandidate(s, 'rinkguard'); add({ id: 'fz-guard', pri: 40, icon: '\u{1F6FC}', title: (s.fz.falls - s.fz.helped) + ' skaters fell today with nobody to help: hire a Rink Guard' + (bc ? ' (' + money(bc.c.wage) + '/day)' : ''), why: 'Fallers who are helped up laugh it off; the rest grumble and some write about it. A worn floor makes it worse: keep the rink resurfaced (the Handyman does it).', act: bc ? { k: 'hire', type: 'rinkguard', idx: bc.idx } : { k: 'staff' }, label: bc ? 'Hire' : 'Staff' });
+      }
+    }
+
     // --- next star
     const g = Sim.goalProgress(s).find(x => !x.done);
     if (g) {
@@ -316,7 +334,7 @@
     if (!act) return { ok: false, msg: 'Nothing to do here.' };
     const res = (r, okMsg) => (r && r.ok) ? { ok: true, msg: okMsg } : { ok: false, msg: (r && r.reason) || 'That did not work.' };
     switch (act.k) {
-      case 'tool': case 'data': case 'staff': case 'cal': case 'problem': return { ok: true, ui: act };
+      case 'tool': case 'data': case 'staff': case 'cal': case 'problem': case 'fz': return { ok: true, ui: act }; // fz: the Fun zone's designers and games (Dec 9 2026)
       case 'callin': return res(Sim.callIn(s, act.id, act.half), 'Called in: they are on their way.');
       case 'answer': return res(Sim.answerRequest(s, act.id, act.yes !== false), act.yes !== false ? 'Said yes.' : 'Said no.');
       case 'buy': { const r = Sim.buyStock(s, 'shoe', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' pair(s) of shoes.'); }
@@ -656,7 +674,7 @@
   }
 
   // ------------------------------------------------------------------ BUILD TOOLTIPS
-  const LIKES = { lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens',
+  const LIKES = { lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens', pool: 'Teens and grown-ups (and you: tap it, Play a rack)', drive: 'Teens and grown-ups who like to swing big', djbooth: 'Skaters at a rink nearby', theater: 'Everyone, by film: kids\' films for families, horror for teens, romance for grown-ups', skaterental: 'Skaters at a rink nearby',
     snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', proshop: 'Bowlers on their way out (and anyone Marge would sell to)', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
   function buildTip(s, type) {
     const d = DEFS[type], lines = [d.name + ' (' + money(Sim.costOf(s, type)) + ')', d.blurb];
@@ -780,8 +798,8 @@
   // once a frame) and shown at closing time: the money, the rating, "Didn't get fixed today" (worst first, each with a
   // plain suggestion and, where it is quick, a one-tap fix: dayFix) and the day's log. Kept in s.clarity (UI only: the
   // scripted player and the golden replays never touch it).
-  const STAND_DEF = { lostchild: 'announce', manager: 'free', dispute: 'comp', spill: 'janitor', cake: 'rush', suspicious: 'security', stuck: 'fix', vip: 'wait' };
-  const PLURAL = { lostchild: 'lost children', manager: 'guests who want a manager', dispute: 'lane disputes', spill: 'spills', cake: 'parties running late', suspicious: 'suspicious guests', stuck: 'stuck kids and jammed dispensers', vip: 'VIP walk-ins' };
+  const STAND_DEF = { lostchild: 'announce', manager: 'free', dispute: 'comp', spill: 'janitor', cake: 'rush', suspicious: 'security', stuck: 'fix', vip: 'wait', talker: 'usher', phoneglow: 'usher', popspill: 'usher', darkkid: 'usher', filmstop: 'restart' };
+  const PLURAL = { lostchild: 'lost children', manager: 'guests who want a manager', dispute: 'lane disputes', spill: 'spills', cake: 'parties running late', suspicious: 'suspicious guests', stuck: 'stuck kids and jammed dispensers', vip: 'VIP walk-ins', talker: 'talkers in the theater', phoneglow: 'glowing phones', popspill: 'popcorn spills', darkkid: 'lost kids in the dark', filmstop: 'films that stop' };
   const freshJr = (day, r0) => ({ day, rating0: r0, log: [], broken: {}, upset: {}, upsetN: 0, walk: 0, walkN: 0, thefts: 0, ignored: [], late: [], closed: [], quits: [], holes: [], probKind: {}, spills: 0 });
   function jr(s) { const u = ui(s); if (!u.jr) u.jr = freshJr(s.day, Math.round(s.rating)); return u.jr; }
   const LOG_CAT = { orphan: 'staff', theft: 'thefts', marge: 'marge', crew: 'marge', quit: 'staff', stress: 'staff', hole: 'staff', sick: 'staff', onbreak: 'staff', problem: 'problems', worse: 'problems', ignored: 'problems' };
@@ -907,6 +925,12 @@
       else { it.acts.push(Object.assign(t, { label: 'Plan: ' + (c.label || 'do it tomorrow') })); plan.push(it); }
       if (c.hand && c.hand.act.k !== c.act.k) it.acts.push({ kind: 'assign', label: c.hand.label, act: c.hand.act });
     }
+    if (Sim.fzReport) for (const f of Sim.fzReport(s, J.day)) { // the Fun zone (Dec 9 2026)
+      if (f.fix && f.fix.k === 'hire') { const bc = bestCandidate(s, f.fix.type); if (bc && !seen.has('hire:' + f.fix.type)) { seen.add('hire:' + f.fix.type); const a = { k: 'hire', type: f.fix.type, idx: bc.idx }; assign.push({ id: 'fz-h-' + f.fix.type, icon: f.icon, text: f.text, tip: 'With one on, films keep running.', acts: [{ kind: 'assign', label: 'Hire ' + bc.c.name.split(' ')[0] + ' (' + money(bc.c.wage) + '/day)', act: a }] }); } continue; }
+      if (f.fix && f.fix.k === 'restock') { const a = { k: 'fz', fz: 'restock', id: f.fix.id }; doNow.push({ id: 'fz-r-' + f.fix.id, icon: f.icon, text: f.text, tip: 'Popcorn is the theater\'s real money. A Concession Clerk restocks it for you.', acts: [{ kind: 'do', label: 'Restock', act: a }] }); continue; }
+      if (f.fix && !seen.has('fz:' + f.fix.id)) { seen.add('fz:' + f.fix.id); const a = { k: 'fz', fz: 'design', id: f.fix.id }; plan.push({ id: 'fz-' + f.fix.id, icon: f.icon, text: f.text, tip: 'A better course is more fun and earns more.', acts: [{ kind: 'do', label: 'Design course', act: a }, todoAct('fz-' + f.fix.id, f.icon, 'Fix the course: ' + f.text, a, 'Design course')] }); }
+      else if (!f.fix && !(J.wins || []).some(w => w.text === f.text)) win(s, f.icon, f.text);
+    }
     const D = Sim.lbStats(s, J.day), lanes = D.booked ? D.booked + ' part' + (D.booked > 1 ? 'ies' : 'y') + ' booked a lane' + (D.ahead ? ' (' + D.ahead + ' for later' + (D.phone ? ', ' + D.phone + ' by phone' : '') + ')' : '') + ((D.declined || 0) + (D.full || 0) ? '; ' + ((D.declined || 0) + (D.full || 0)) + ' went home with no lane free' : '') : '';
     return { wins: (J.wins || []).slice(), lanes, doNow, plan, assign: jobs.concat(assign), queues: Sim.jobQueues(s) };
   }
@@ -935,6 +959,17 @@
       if (ev.id === 'PERFECT_GAME') return out({ kind: 'perfect', icon: '\u{1F4AF}', title: 'A perfect 300 game!', line: '' });
       if (ev.id === 'VIP_TREATMENT') return out({ kind: 'vip', icon: '\u{1F31F}', title: 'Your first VIP left glowing', line: '+$120 tip' });
       if (ev.id === 'FIRST_STRIKE') { win(s, '\u{1F3B3}', 'Your first strike'); return null; }
+      return null;
+    }
+    if (ev.type === 'fz') { // the Fun zone (Dec 9 2026)
+      const pos = { x: ev.x === undefined ? at.x : ev.x, y: ev.y === undefined ? at.y : ev.y, guests: [] };
+      if (ev.k === 'course' && ev.q >= 65 && ev.q >= (ev.before || 0) + 10) return out(Object.assign({ kind: 'course', icon: ev.t === 'laser' ? '\u{1F3AF}' : '\u26F3', title: (ev.t === 'laser' ? 'New laser tag course: ' : 'New mini golf course: ') + ev.grade + '!', line: ev.q + '/100 · guests will love it', big: ev.q >= 80 }, pos));
+      if (ev.k === 'pool') { win(s, '\u{1F3B1}', 'You won a rack of pool against ' + (ev.vs === 'guest' ? 'a guest' : 'the house')); return null; }
+      if (ev.k === 'drive' && ev.lead) { win(s, '\u26F3', 'Your drive (' + ev.yards + ' yd) topped the board'); return null; }
+      if (ev.k === 'rink') return out(Object.assign({ kind: 'rink', icon: ev.ev === 'couples' ? '\u{1F491}' : '\u{1F938}', title: ev.ev === 'couples' ? 'Couples Skate!' : 'Limbo contest on the rink!', line: 'buzz up', big: false }, pos));
+      if (ev.k === 'upgrade') { win(s, '\u2B06', 'Upgraded: ' + ev.name); return null; }
+      if (ev.k === 'soldout') return ev.ev === 'premiere' || !F.soldout ? (F.soldout = 1, out(Object.assign({ kind: 'cinema', icon: '\u{1F3AC}', title: (ev.ev === 'premiere' ? 'Sold-out premiere! ' : 'Sold out! ') + '"' + ev.title + '"', line: 'every seat taken', big: ev.ev === 'premiere' }, pos))) : (win(s, '\u{1F3AC}', 'Sold out: "' + ev.title + '"'), null);
+      if (ev.k === 'cinema') { win(s, '\u{1F3AC}', ev.name); return null; }
       return null;
     }
     if (ev.type === 'review' && ev.stars === 5 && !F.five) { F.five = 1; return out({ kind: 'five', icon: '⭐', title: 'Your first 5-star guest!', line: ev.name ? ev.name.split(' ')[0] + ' loved it' : '' }); }

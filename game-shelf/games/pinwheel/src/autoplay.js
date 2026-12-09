@@ -19,8 +19,11 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign', 'overtime', 'declinead'];
-  const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music'];
+  // (Dec 9 2026) the Pool Table and the Long-Drive Bays are optional fun for the player: the scripted player keeps to the
+  // attractions the campaign was tuned on, so the campaign numbers do not move because a cheap new toy appeared
+  const FZ_NEW = { pool: 1, drive: 1, theater: 1 }; // (and the Movie Theater, Dec 9 2026)
+  const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && !FZ_NEW[t]);
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
   const sc = (s) => (s.scenario && Sim.SCENARIOS[s.scenario]) || null;
@@ -404,6 +407,13 @@
     // a prize counter pays for itself once there are ticket games
     if (Sim.isUnlocked(s, 'prizecounter') && !count(s, 'prizecounter') && ['arcade', 'pinball', 'airhockey', 'bumper', 'laser'].reduce((a, t) => a + count(s, t), 0) >= 3 && cash > res + 1200) { const b = build(s, 'prizecounter'); if (b) return b; }
     if (count(s, 'prizecounter') && Sim.prizeStockTotal(s) < 20 && cash > 500) { const id = Sim.PRIZE_IDS.find(p => ((s.prizes || {})[p] || { stock: 0 }).stock < 10); if (id) return { t: 'prize', id }; }
+    // (Dec 9 2026) a laser arena or mini golf still on the starter course: once the till can spare it, the player opens the
+    // designer and builds a decent course (the starter tidied up, about $400); the whole course goes in the action, so it replays
+    // (mini golf stays on its starter course: its $745 preset cost Franchise Two a seed in the campaign soak)
+    for (const o of s.objects) if (o.type === 'laser' && !o.course && s.day >= 2) {
+      const course = Sim.laserTidy(o.lv), c = Sim.courseCost(o.type, Sim.courseOf(o), course);
+      if (cash > res + c + 600) return { t: 'course', id: o.id, course };
+    }
     return null;
   }
 
@@ -545,6 +555,7 @@
       const Tt = Sim.CTYPES[o.type], soon = (o.map || only || bookGoal(s)) && st.ready ? 1 : 2, last = o.by ? Math.min(o.by, s.day + 6) : s.day + 6;
       for (let d = s.day + soon; d <= last; d++) for (let sl = 0; sl < Sim.CSLOTS.length; sl++) {
         if (Tt.slots && !Tt.slots.includes(sl)) continue;
+        if (Tt.days && !Tt.days.includes(Sim.dowOf(s, d))) continue; // weekends only (a Long-Drive Contest, Dec 9 2026)
         if (C.booked.some(c => c.day === d && (c.slot === sl || (!o.map && !mapBooks(s) && c.phase !== 'done' && C.booked.filter(x => x.day === d).length >= 1)))) continue;
         return { t: 'book', offer: o.id, day: d, slot: sl };
       }
@@ -647,6 +658,11 @@
       case 'movebook': return Sim.moveBooking(s, a.id, a.lane, a.from); // move a lane booking (Dec 8 2026)
       case 'assign': return Sim.assignJob(s, a.staff, a.job); // give a worker a job for his list (Dec 9 2026)
       case 'overtime': return Sim.askOvertime(s, a.id, { day: a.day, half: a.half }); // ask someone to work overtime (Dec 9 2026); he may say no
+      // the Fun zone (Dec 9 2026): a course from the designer, an upgrade, a rink event, the DJ's music
+      case 'course': return Sim.setCourse(s, a.id, a.course);
+      case 'upgrade': return Sim.upgrade(s, a.id);
+      case 'rinkevent': return Sim.rinkEvent(s, a.id, a.kind);
+      case 'music': return Sim.setMusic(s, a.id, a.theme);
     }
     return { ok: false, reason: 'unknown action ' + a.t };
   }
