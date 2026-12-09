@@ -678,8 +678,10 @@
     for (const pw of st.players[seat].powers) {
       if (!E.alive(st, pw)) continue;
       let s = E.simBase(st, seat); s.turn = pw; s.step = 'buy';
-      // an intercept station (+1 enemy order cracked a round) early on, when there is money to spare, up to 2 a side
-      const tm = E.team(st, pw), coin = lcg(hash(st.gid, st.round, pw, 29))(), stn = pw === st.players[seat].powers[0] && st.round >= 1 && st.round <= 6 && E.stations(st, tm) < E.CODEBREAK.stn && s.money[pw] >= 34 && coin < 0.35 && !E.specialError(st, pw, 'stn', 1) && E.placeSpots(st, pw, 'stn').length;
+      // intercept stations (the only codebreaking): one early, a second soon, more when rich (more dice: more pairs, read
+      // deeper), never past 5
+      const tm = E.team(st, pw), have = E.stations(st, tm), want = st.round <= 1 ? 1 : st.round <= 4 ? 2 : s.money[pw] >= 70 ? 5 : s.money[pw] >= 50 ? 4 : 3, coin = lcg(hash(st.gid, st.round, pw, 29))();
+      const stn = pw === st.players[seat].powers[0] && have < Math.min(E.CODEBREAK.stn, want) && s.money[pw] >= E.XCOST.stn + 24 && (have === 0 || coin < 0.5) && !E.specialError(st, pw, 'stn', 1) && E.placeSpots(st, pw, 'stn').length;
       if (stn) s.money[pw] -= E.XCOST.stn;
       const cart = planBuy(s, ctx(s, pw)); if (stn) cart.stn = 1;
       for (const k of Object.keys(cart)) if (!cart[k]) delete cart[k];
@@ -697,9 +699,16 @@
     let s = E.simBase(st, seat);
     if (intel && intel.length) {
       const extra = {};
+      // a cracked order read at its level: at 5 the exact units (they leave where they are); lower, a guess from the
+      // size and the kinds of troops; with no target known (levels 1-2), only where it starts
+      const GUESS = { arm: 'tank', air: 'ftr', sea: 'dd', inf: 'inf' };
       for (const o of intel) {
-        for (const k in o.u) { let n = o.u[k]; for (const u of s.u.slice()) { if (!n) break; if (u.pw === o.pw && u.at === o.from && u.k === k && u.on == null) { s.u.splice(s.u.indexOf(u), 1); n--; } } }
-        const l = extra[o.to] || (extra[o.to] = []); for (const k in o.u) for (let i = 0; i < o.u[k]; i++) l.push(k);
+        if (o.u) for (const k in o.u) { let n = o.u[k]; for (const u of s.u.slice()) { if (!n) break; if (u.pw === o.pw && u.at === o.from && u.k === k && u.on == null) { s.u.splice(s.u.indexOf(u), 1); n--; } } }
+        if (o.to == null) continue;
+        const l = extra[o.to] || (extra[o.to] = []);
+        if (o.u) { for (const k in o.u) for (let i = 0; i < o.u[k]; i++) l.push(k); continue; }
+        const n = E.SIZE_N[o.size] || 3, cats = o.cats && o.cats.length ? o.cats : ['inf'];
+        for (let i = 0; i < n; i++) l.push(GUESS[cats[i % cats.length]] || 'inf');
       }
       s.u = s.u.filter(u => u.on == null || s.u.some(t => t.id === u.on));
       s.intelThreat = extra; s.v++;
@@ -767,7 +776,8 @@
       if (w.kind === 'buy' && !w.opening && w.seal[seat] == null && st.ev) for (const p of st.players[seat].powers) { const h = st.ev.hand.find(x => E.isLegal(st, p, { t: 'play', id: x.id, pw: p })); if (h) return { t: 'play', id: h.id, pw: p }; }
       const salt = simSalt(st, seat, w.kind);
       const plan = w.kind === 'decide' ? { go: simGoOn(st, pw) || !E.simCanRetreat(st, b, st.ctrl[b.A] === seat ? 'A' : 'D') ? 'fight' : 'retreat' } : w.kind === 'clashend' ? clashChoice(st, seat) : simPlan(st, seat, w.kind);
-      if (!w.opening && w.seal[seat] == null) { const a = { t: 'seal', h: E.simHash(plan, salt) }; if (w.kind === 'plan') a.leak = E.simLeak(st, seat, plan); return a; }
+      if (w.leaking) return st.sr.leak[seat] == null ? { t: 'leak', leak: E.simLeak(st, seat, simPlan(st, seat, 'plan')) } : null;
+      if (!w.opening && w.seal[seat] == null) return { t: 'seal', h: E.simHash(plan, salt) };
       if (w.opening && w.open[seat] == null) { const a = { t: 'open', plan, salt }; if (w.kind === 'revise') { a.plan1 = simPlan(st, seat, 'plan'); a.salt1 = simSalt(st, seat, 'plan'); } return a; }
       return null;
     }

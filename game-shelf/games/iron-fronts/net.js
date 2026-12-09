@@ -99,7 +99,9 @@
         if (busy) return doc;
         let d = null; try { d = await adapter.get(key); } catch (e) { self.offline = true; return doc; }
         self.offline = false;
-        if (d && (!doc || d.rev > doc.rev)) { const prev = doc; doc = d; onChange && onChange(doc, prev); }
+        // a newer doc, or the same rev written by someone else (two writes raced and theirs is the one stored: ours was
+        // lost, so take theirs; the lost action is simply made again)
+        if (d && (!doc || d.rev > doc.rev || (d.rev === doc.rev && d.writer && d.writer !== doc.writer))) { const prev = doc; doc = d; onChange && onChange(doc, prev); }
         return doc;
       },
       // edit(fn): fn(draft) mutates a copy; returns false to cancel. Retries on conflicts.
