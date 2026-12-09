@@ -31,7 +31,7 @@
   // Walk-ins arrive as parties: about 15% solo, 35% pairs, 25% threes, 25% fours (FLAG: PARTY_MIX).
   const PARTY_MIX = [{ n: 1, w: 0.15 }, { n: 2, w: 0.35 }, { n: 3, w: 0.25 }, { n: 4, w: 0.25 }];
   const PARTY_SPAWN_SCALE = 1.3;   // parties average ~2.6 people, so they come a little less often than single guests did. Dec 8 2026: was 1.3; lane games are about a quarter as long in sim time (REAL, BOWL), so lanes no longer turn parties away and the same crowd served about 1.6x the guests a day: fewer arrive, to keep a day's guests and takings where they were (FLAG)
-  const PACE = { perLane: 50, ramp: 0.45, floor: 0.08, other: 0.3, clerk: 0.8, calmDays: 2, lastCall: 0.96 };
+  const PACE = { perLane: 50, ramp: 0.45, floor: 0.08, other: 0.3, clerk: 0.8, calmDays: 2, lastCall: 0.96, day1: 0.8 }; // day1 (Dec 8 2026, Andy: "the first day was really slow"): a little more walk-ins on day 1 (gap x0.8), plus the phone bookings (LB)
   const DESK = { patience: 60, clerk: 6, auto: 2, booked: 0.4, clerkDay: 3, clerkCheckins: 30, spray: 1 / 5 }; // spray: pairs of returned shoes the desk cleans a second, enough for a small alley (FLAG) // FLAG: desk patience 60 s, clerk 6 s/party, clerk unlocks on day 3 or after 30 check-ins
   // Decline and chaos (Andy: "if you just let a bowling alley go, eventually it's going to fall into disrepair"). FLAG: all tunable.
   const DECLINE = {
@@ -1188,8 +1188,27 @@
     }
     if (keep) { s.staff.forEach((q, i) => { q.rota = keep[i]; }); return { filled, left }; }
     for (const q of touched) { q.rotaDay = s.day; syncShift(q); }
-    return { filled, left };
+    return { filled, left: calHoles(s).length, weekLeft: left }; // left: the holes the calendar shows (next 7 days, by date), so every message counts the same holes (Dec 8 2026, Andy: "the scheduler often said there were holes, but it wasn't always clear on the schedule when they were")
   }
+  // one hole on one date (the calendar's Fill button on a red cell): the least busy person on that job who can take it
+  function fillHole(s, day, half, type) {
+    if (!(half === 0 || half === 1) || !STAFF_DEFS[type]) return { ok: false, reason: 'Pick a hole.' };
+    if (cover(s, day, half, type)) return { ok: false, reason: 'That shift is covered.' };
+    const d = dowOf(s, day), mine = s.staff.filter(q => q.type === type && !OFFICE[q.type] && q.rota !== undefined);
+    let best = null, bv = 1e9;
+    for (const q of mine) {
+      if (worksOn(s, q, day, half) || (q.ex || []).some(e => e.day === day && !e.on)) continue; // off sick, or a day off you granted
+      if (halvesOf(q.rota) >= CAL.fillMax) continue;
+      if (!(q.rota >> (d * 2) & 3) && 7 - daysWorked(q.rota) <= 1) continue; // keep a day off
+      const other = q.rota & (1 << (d * 2 + 1 - half)), v = (other ? 1000 : 0) + halvesOf(q.rota) * 10 + (q.stress || 0) / 20 + q.id * 1e-4;
+      if (v < bv) { bv = v; best = q; }
+    }
+    if (!best) return { ok: false, reason: mine.length ? 'Nobody on that job can take another shift: hire someone.' : 'Nobody does that job: hire someone.' };
+    const r = setCell(s, best.id, day, half, true); if (!r.ok) return r;
+    return { ok: true, id: best.id, name: best.name, left: calHoles(s).length };
+  }
+  // a hole in words: "Tuesday evening: no Desk Clerk"
+  const holeText = (s, h) => (h.day === s.day ? 'Today' : h.day === s.day + 1 ? 'Tomorrow' : DOW[h.dow === undefined ? dowOf(s, h.day) : h.dow]) + (h.half ? ' evening' : ' morning') + ': no ' + roleName(h.type);
   // the Scheduler plans the week: every cell the player has not set is planned again from scratch (the same staff
   // always get the same plan, so a steady crew keeps a steady calendar)
   function planWeek(s) {
@@ -1198,7 +1217,7 @@
     for (const q of calStaff(s)) { was.set(q, [q.rota, q.rotaDay]); q.rota = q.rota & (q.lock || 0); }
     const r = fillHoles(s, { max: CAL.schedMax, doubles: CAL.schedDoubles, sched: true });
     for (const [q, [r0, d0]] of was) { q.rotaDay = q.rota !== r0 ? s.day : d0; syncShift(q); }
-    return { ok: true, left: r.left };
+    return { ok: true, left: calHoles(s).length, holes: calHoles(s) }; // the same holes the calendar marks (Dec 8 2026)
   }
   // ---- requests: "Can I have Friday off?", "Can I swap to evenings?", "I need a double (money)"
   function makeRequest(s, st) {
@@ -1414,6 +1433,12 @@
   function choose(s, g) {
     if (g.exiting) { sendOut(s, g); return; }
     if (g.checkin === 1) { if (goDesk(s, g)) return; g.checkin = 0; } // fix 5: the party checks in at the Front Desk first
+    const myBook = g.lbook ? lbById(s, g.lbook) : null; // the lane schedule (Dec 8 2026): a party with a booking goes to its lane at its time
+    if (myBook && !lbLive(myBook, s)) g.lbook = 0;
+    else if (myBook && myBook.state === 'wait' && s.dayTime >= myBook.from - LB.lead && g.bladder >= 22) {
+      const o = s.objects.find(q => q.id === myBook.lane);
+      if (o && !o.broken && !o.closed) { g.laneAssigned = o.id; g.target = o.id; const a = accessOf(o); if (startPath(s, g, a.x, a.y)) { g.state = 'walk'; g.idle = 0; think(g, 'Our lane is ready!', 2); return; } g.target = null; }
+    }
     if (g.partyRoom && !g.partied) {
       const room = s.objects.find(q => q.id === g.partyRoom && !q.broken);
       if (!room) g.partyRoom = 0;
@@ -1449,6 +1474,7 @@
         if (o.type === 'lane' && s.tourney && s.tourney.state === 'running' && g.tourney !== s.tourney.id) continue; // lanes reserved
         if (o.type === 'lane' && lastLaneCall(s)) continue; // last lane call: no new games tonight
         if (o.type === 'lane' && g.checkin === 2 && !g.tourney && o.id !== g.laneAssigned && !(g.visits.lane && !o.anim && !o.users.length && !o.queue.length && !claimedByOthers(s, o, g))) continue; // checked in: the party bowls on the lane the desk gave it (after a game, any free lane for the next one)
+        if (o.type === 'lane' && !laneOkFor(s, o, g)) continue; // the lane schedule: booked by someone else now or before this game would end, or not our time yet (Dec 8 2026)
         if (o.type === 'lane' && ((g.noLane || 0) > s.time || shoesBlocked(s, g))) { if (!(g.noLane > s.time)) { const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 3; g.noLane = s.time + 25; flag(g, 'noshoes'); think(g, 'No clean shoes!', 3); } continue; }
         const pf = prefFor(g.kind, o.type); if (pf <= -900) continue;
         const d = DEFS[o.type]; const a = accessOf(o);
@@ -1467,6 +1493,7 @@
       if (target) think(g, ({ lane: "Let's bowl!", arcade: 'Arcade time!', bumper: 'Bumper cars!', laser: 'Laser tag!', minigolf: 'Fore!', ballpit: 'Ball pit!', vr: 'Whoa, VR!', claw: 'I will win that bear!' })[target.type] || 'Fun time!', 3);
     }
     if (!target && g.contract && !g.exiting) { g.idle = 0; g.state = 'wait'; g.timer = rr(s, 2, 4); think(g, 'Waiting our turn...', 2); return; } // contract guests never wander off
+    if (!target && g.lbook && !g.exiting && lbLive(lbById(s, g.lbook) || {}, s)) { const b = lbById(s, g.lbook); g.idle = 0; g.state = 'wait'; g.timer = rr(s, 1, 2); think(g, 'Lane ' + laneNo(s, s.objects.find(o => o.id === b.lane)) + ' at ' + clockHM(b.from), 2); return; } // booked: they wait for their time (Dec 8 2026)
     if (!target) {
       g.idle += 1;
       if (g.idle > 4 || g.wallet < 3) { think(g, g.wallet < 3 ? 'Broke!' : 'Nothing to do...', 4); g.mood -= 3; sendOut(s, g); }
@@ -1586,6 +1613,7 @@
     // every turn played out in order (bowlPlan): the game lasts exactly as long as its turns
     const plan = bowlPlan(s, players, fast), T = plan.length ? plan[plan.length - 1][0] : 1, P0 = players[0];
     o.anim = { players, plan, T, i: 0, rolls: P0.rolls, guest: P0.guest, name: P0.name, total: P0.total, idx: 0, sub: 0, ph: 'up', pt: 0, k: 0, checked: 0, streak: 0, fast };
+    { const b = g.lbook ? lbById(s, g.lbook) : null; if (b && lbLive(b, s) && b.lane === o.id) { b.state = 'on'; b.start = Math.round(s.dayTime * 100) / 100; b.stuck = 0; } } // the booking is under way (Dec 8 2026)
     for (const p of players) { p.done = 0; const q = s.guests.find(x => x.id === p.guest); if (!q) continue; q.timer = q.useTotal = T; q.laneN = players.length;
       if (fast) q.mood = clamp(q.mood + 1.5, 0, 100); else q.mood -= 2.5; }
     if (!fast && rand(s) < 0.4) think(g, 'Where is my ball?', 3);
@@ -1717,6 +1745,7 @@
         if (sc === 300) { unlock(s, 'PERFECT_GAME'); pa(s, g.name + ' just bowled a PERFECT 300! Somebody check the lane for wizardry.'); }
         if (!(o.anim && o.anim.players && o.anim.players.some(p => o.users.includes(p.guest)))) o.anim = null; // the game ends when its last bowler is done
         g.bowlScore = 0;
+        if (g.lbook) { const b = lbById(s, g.lbook); if (b && b.state === 'on' && b.lane === o.id) { b.state = 'done'; b.end = Math.round(s.dayTime * 100) / 100; b.to = Math.max(b.from + 0.5, Math.min(b.to, b.end)); for (const q of partyOf(s, b)) q.lbook = 0; } g.lbook = 0; } // the booking is over: the rest of its time is free again (Dec 8 2026)
       }
       if (d.gamble) {
         if (g.reg === 'wanda' || rand(s) < 0.3) { gain += 20; think(g, 'Won a prize!', 3); g.mood += 5; if (g.reg === 'wanda') { o.cond = clamp(o.cond - 12, 0, 100); if (rand(s) < 0.3) pa(s, 'Wanda cleaned out the claw machine again. The bear went willingly.'); } }
@@ -1759,6 +1788,7 @@
     if (g.marge && !g.margeDone) { g.margeAt = 0; stepMarge(s); }
     else if (g.crewOf && !g.margeDone) { const M = margeS(s); if (M.crew && M.crew.length) { g.margeAt = 0; stepCrew(s, M); } } // her crew too // she tries it on her way out at the latest (walking out is quick now: REAL)
     if (g.marge || g.crewOf) { g.gone = true; return; } // Marge never leaves a review: she was never here
+    if (g.noReview) { g.gone = true; return; } // a party that would not wait for the next free lane: no visit, no review (Dec 8 2026)
     let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0) - (g.fl && g.fl.pricey ? 12 : 0);
     sat = clamp(sat, 0, 100);
     if (g.kind === 'vip') {
@@ -1815,6 +1845,7 @@
 
   function stepGuest(s, g, dt) {
     if (g.delay > 0) { g.delay -= dt; return; }
+    if (g.away) g.away = false; // back for their booked lane (Dec 8 2026)
     g.age += dt;
     const hungerRate = (g.kind === 'kid' ? 0.8 : 0.55) * (g.trait === 'foodie' ? 1.4 : 1);
     g.hunger = clamp(g.hunger - dt * hungerRate * NEED_RATE, 0, 100);
@@ -1862,8 +1893,10 @@
           if (!o || o.broken) { think(g, 'Out of order!', 2); g.mood -= 2; g.state = 'choose'; break; }
           if (o.type === 'desk') { deskArrive(s, g, o); break; }
           if (DEFS[o.type].kind !== 'snack' && DEFS[o.type].kind !== 'restroom' && ((o.resv && o.resv !== g.contract) || (g.contract && o.resv !== g.contract))) { think(g, 'Reserved! Of course.', 2); g.state = 'choose'; g.target = null; break; }
-          if (canStart(o, s) && !(o.type === 'lane' && matesComing(s, o, g))) beginUse(s, g, o);
-          else { o.queue.push(g.id); g.state = 'queue'; g.qT = s.time; g.patience = rr(s, 18, 30) * (o.type === 'lane' && g.laneAssigned === o.id ? 3 : 1); }
+          const okL = o.type !== 'lane' || laneOkFor(s, o, g, false), mineL = o.type === 'lane' && g.lbook ? lbById(s, g.lbook) : null, ownL = !!(mineL && lbLive(mineL, s) && mineL.lane === o.id);
+          if (!okL && !ownL) { think(g, 'That lane is booked.', 2); g.state = 'choose'; g.target = null; break; } // the lane schedule (Dec 8 2026): someone else has it
+          if (okL && (canStart(o, s) || (ownL && !o.anim && !o.users.length)) && !(o.type === 'lane' && matesComing(s, o, g))) beginUse(s, g, o);
+          else { o.queue.push(g.id); g.state = 'queue'; g.qT = s.time; g.patience = rr(s, 18, 30) * (o.type === 'lane' && g.laneAssigned === o.id ? 3 : 1); if (ownL) g.patience = Math.max(g.patience, mineL.from - s.dayTime + LB.grace * 2); }
         }
         break;
       }
@@ -2047,6 +2080,7 @@
       const load = (o) => deskQ(s).filter(x => x.desk === o.id).length * 5 + Math.abs(accessOf(o).x - g.x) + Math.abs(accessOf(o).y - g.y);
       const desk = desks.slice().sort((a, b) => load(a) - load(b) || a.id - b.id)[0];
       e = { id: s.desk.nextId++, key: partyKey(g), ids: mates.map(q => q.id), desk: desk.id, state: 'walk', t: s.time, at: 0, waited: 0, work: 0, by: 0, booked: g.contract || 0, kind: mates.length === 1 ? 'solo' : (g.groupKind || 'group') };
+      if (g.lbook) e.lbook = g.lbook; // booked by phone: quick, and their lane is waiting (Dec 8 2026)
       deskQ(s).push(e);
     }
     const o = s.objects.find(q => q.id === e.desk); if (!o) return false;
@@ -2060,7 +2094,7 @@
     const e = deskEntry(s, g); if (!e) { g.checkin = 0; g.state = 'choose'; return; }
     if (e.state === 'walk') { e.state = 'wait'; e.at = s.time; }
   }
-  const deskLine = (s, deskId) => deskQ(s).filter(e => e.desk === deskId && e.state === 'wait').sort((a, b) => (b.booked ? 1 : 0) - (a.booked ? 1 : 0) || a.at - b.at || a.id - b.id); // bookings go to the front (Dec 7 2026: they missed their slot waiting behind walk-ins)
+  const deskLine = (s, deskId) => deskQ(s).filter(e => e.desk === deskId && e.state === 'wait').sort((a, b) => (b.booked || b.lbook ? 1 : 0) - (a.booked || a.lbook ? 1 : 0) || a.at - b.at || a.id - b.id); // bookings go to the front (Dec 7 2026: they missed their slot waiting behind walk-ins; Dec 8: phone bookings too)
   const clerkUnlocked = (s) => s.day >= DESK.clerkDay || ((s.stats && s.stats.checkins) || 0) >= DESK.clerkCheckins;
   const deskClerk = (s, deskId) => s.staff.find(q => q.type === 'clerk' && q.desk === deskId && q.state === 'desk');
   function laneNo(s, o) { return s.objects.filter(q => q.type === 'lane').sort((a, b) => a.x - b.x || a.y - b.y).indexOf(o) + 1; }
@@ -2068,11 +2102,16 @@
   function laneChoices(s, e) {
     const c = e.booked ? contractById(s, e.booked) : null, deco = decoFor(s, e);
     const lanes = s.objects.filter(o => o.type === 'lane' && !o.broken && (c ? o.resv === c.id : !o.resv) && !(s.tourney && s.tourney.state === 'running' && o.id && false));
+    const size = e.ids.filter(id => s.guests.some(q => q.id === id && !q.gone)).length || 1, sched = !c && !(deco && deco.lanes.length);
+    const pre = e.lbook ? lbById(s, e.lbook) : null;
     const out = lanes.map(o => {
       const waiting = s.guests.filter(q => q.laneAssigned === o.id && q.checkin === 2 && !q.gone && q.state !== 'using' && q.state !== 'leaving' && !(q.visits && q.visits.lane)).length;
-      const busy = !!o.anim || o.users.length > 0, free = !busy && !o.queue.length && !waiting;
+      const busy = !!o.anim || o.users.length > 0;
+      // the lane schedule (Dec 8 2026): when this lane is next free for the whole party's game
+      const at = !sched ? null : pre && lbLive(pre, s) ? (pre.lane === o.id ? pre.from : null) : laneNextFree(s, o, size, e.key);
+      const free = sched ? at !== null && at <= s.dayTime + 0.01 : !busy && !o.queue.length && !waiting;
       const left = o.anim && o.users.length ? Math.max(0, ...o.users.map(id => { const q = s.guests.find(x => x.id === id); return q ? q.timer : 0; })) : 0;
-      return { id: o.id, n: laneNo(s, o), free, busy, wait: Math.round(left + waiting * 25 + o.queue.length * 20), cond: Math.round(o.cond), deco: !!(deco && deco.lanes.includes(o.id)) };
+      return { id: o.id, n: laneNo(s, o), free, busy, wait: sched ? (at === null ? 999 : Math.round(Math.max(0, at - s.dayTime) * 10) / 10) : Math.round(left + waiting * 25 + o.queue.length * 20), at, atText: at === null ? 'full tonight' : at <= s.dayTime + 0.01 ? 'free now' : clockHM(at), cond: Math.round(o.cond), deco: !!(deco && deco.lanes.includes(o.id)) };
     });
     out.sort((a, b) => (b.deco - a.deco) || (b.free - a.free) || (a.wait - b.wait) || (b.cond - a.cond) || (a.n - b.n));
     return out;
@@ -2084,8 +2123,10 @@
     for (const g of ms) sh[g.shoeB] = (sh[g.shoeB] || 0) + 1;
     const shoes = Object.keys(sh).map(b => ({ b, label: (SHOE_BUCKETS.find(x => x.id === b) || { label: b }).label, need: sh[b], have: shoesOn ? Math.max(0, cleanShoes(s, b)) : sh[b] }));
     const lanes = laneChoices(s, e), price = lanes.length ? (s.objects.find(o => o.id === lanes[0].id) || { price: 0 }).price : 0;
-    return { id: e.id, size: ms.length, kinds: ms.map(g => g.kind), names: ms.map(g => g.name), shoes, short: shoes.filter(x => x.have < x.need), shoesOn, lanes, suggest: lanes.length ? lanes[0].id : 0,
-      price, total: e.booked ? 0 : price * ms.length, booked: !!e.booked, waited: Math.round(e.waited), patience: e.booked ? DESK.patience * 2 : DESK.patience, by: e.by, desk: e.desk, hue: ms[0] ? ms[0].hue : 0 };
+    const len = bookLen(s, ms.length || 1, true), pre = e.lbook ? lbById(s, e.lbook) : null;
+    return { id: e.id, size: ms.length, kinds: ms.map(g => g.kind), names: ms.map(g => g.name), shoes, short: shoes.filter(x => x.have < x.need), shoesOn, lanes, suggest: lanes.length && lanes[0].wait < 999 ? lanes[0].id : 0,
+      price, total: e.booked ? 0 : price * ms.length, booked: !!e.booked || !!(pre && lbLive(pre, s)), phone: !!(pre && lbLive(pre, s)), waited: Math.round(e.waited), patience: e.booked || e.lbook ? DESK.patience * 2 : DESK.patience, by: e.by, desk: e.desk, hue: ms[0] ? ms[0].hue : 0,
+      len, want: ms.length + (ms.length === 1 ? ' person, ' : ' people, ') + lenText(len) }; // "4 people, 2 hours": what the party asks for (Dec 8 2026)
   }
   // the next party waiting for the player (not one a clerk is already serving, unless take = true)
   function deskHead(s, take) {
@@ -2102,9 +2143,18 @@
     const desk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 };
     if (choice.away) { for (const g of ms) { g.checkin = 2; g.mood -= 12; flag(g, 'slow'); think(g, 'Turned away at the desk!', 3); g.exiting = true; sendOut(s, g); } s.rating = clamp(s.rating - 0.6 * earlyRating(s), 0, 100); s.desk.lost++; return { ok: true, away: true }; }
     const info = laneChoices(s, e), deco = decoFor(s, e);
-    let lanes = [];
+    let lanes = [], bk = null;
     if (e.booked || (deco && deco.lanes.length)) lanes = info.filter(l => l.deco || e.booked).map(l => l.id);
-    if (!lanes.length) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
+    else if (ms.length && ms.length <= DEFS.lane.cap && choice.lane !== 0 && s.objects.some(o => o.type === 'lane')) { // the lane schedule (Dec 8 2026): a lane for the party's game, now or at the next free time
+      bk = deskBook(s, e, ms, choice.lane || undefined);
+      if (bk.declined) { // the next free time is too long a wait for them: they go home, no harm done ("we'll come another day")
+        for (const g of ms) { g.checkin = 2; g.mood = clamp(g.mood - 6, 0, 100); think(g, 'No lane until ' + clockHM(bk.at) + '? Another day!', 3); g.exiting = true; g.noReview = true; sendOut(s, g); }
+        s.desk.done++; emit(s, { type: 'checkin', id: e.id, size: ms.length, lane: 0, declined: true, at: bk.at, by: choice.by || 'you' });
+        return { ok: true, declined: true, at: bk.at, lanes: [], paid: 0, swapped: 0, text: bk.text };
+      }
+      lanes = bk.lanes;
+    }
+    if (!lanes.length && !bk && choice.lane !== 0) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
     const shoesOn = shoesOnAt(s), used = {}; let paid = 0, swapped = 0;
     ms.forEach((g, i) => {
       g.checkin = 2; g.state = 'choose'; g.target = null; g.path = [];
@@ -2118,17 +2168,23 @@
       else if (lane && !g.contract && g.wallet >= lane.price) { const lp = Math.round(lane.price * couponMult(s) * 100) / 100; g.wallet -= lp; g.spent += lp; s.cash += lp; s.totalEarned += lp; lane.earned += lp; s.stats.dayProfit += lp; paid += lp; g.prepaid = lane.id; }
       else if (lane && !g.contract) g.laneAssigned = 0;
       g.mood = clamp(g.mood + (e.waited < 15 ? 2 : 0), 0, 100);
+      if (bk && bk.booking && g.laneAssigned) g.lbook = bk.booking.id;
     });
+    const B = bk && bk.booking, wait = B ? Math.max(0, B.from - s.dayTime) : 0;
+    if (B && wait >= 1) { const ms2 = ms.filter(g => g.lbook === B.id);
+      if (wait > LB.stay && !B.away) sendAway(s, B, ms2); // a long wait: they come back at their time
+      else for (const g of ms2) { g.stay = Math.max(g.stay, g.age + (B.to - s.dayTime) + 15); think(g, 'Lane ' + laneNo(s, s.objects.find(o => o.id === B.lane)) + ' at ' + clockHM(B.from) + '!', 3); } } // a short one: they stay and play
     if (paid) emit(s, { type: 'cash', x: desk.x + desk.w / 2, y: desk.y + desk.h, amount: paid });
     emit(s, { type: 'sfx', name: 'coin', x: desk.x + 1, y: desk.y });
     s.desk.done++; s.stats.checkins = (s.stats.checkins || 0) + 1;
-    emit(s, { type: 'checkin', id: e.id, size: ms.length, lane: lanes[0] || 0, swapped, by: choice.by || 'you' });
-    return { ok: true, lanes, paid, swapped };
+    emit(s, { type: 'checkin', id: e.id, size: ms.length, lane: lanes[0] || 0, swapped, by: choice.by || 'you', at: B ? B.from : null, wait, full: !!(bk && bk.full) });
+    return { ok: true, lanes, paid, swapped, booking: B ? B.id : 0, at: B ? B.from : null, wait, away: !!(B && B.away), full: !!(bk && bk.full) };
   }
   function deskLeave(s, e) {
     const Q = deskQ(s); Q.splice(Q.indexOf(e), 1); s.desk.lost++;
     for (const q of s.staff) if (q.type === 'clerk' && !q.off && q.stress !== undefined) q.stress = clamp(q.stress + STAFF_LIFE.walkout, 0, 100); // an angry party walking out lands on whoever is at the desk
-    for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.mood = clamp(g.mood - 18, 0, 100); flag(g, 'slow'); think(g, 'We waited forever at the desk!', 3); g.exiting = true; sendOut(s, g); }
+    for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.mood = clamp(g.mood - 18, 0, 100); flag(g, 'slow'); think(g, 'We waited forever at the desk!', 3); g.exiting = true; sendOut(s, g);
+      if (g.lbook) { const b = lbById(s, g.lbook); if (b && lbLive(b, s)) { b.state = 'gone'; lbDay(s).gone++; } g.lbook = 0; } } // a phone booking that walked out frees its lane
     s.rating = clamp(s.rating - 1 * earlyRating(s), 0, 100);
     { const dk = s.objects.find(o => o.id === e.desk) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 }; trouble(s, 'walkout', 'A party of ' + e.ids.length + ' gave up waiting at the Front Desk and left.', dk.x + dk.w / 2, dk.y + 1); }
   }
@@ -2149,7 +2205,7 @@
     const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed && !o.broken).length, other = s.objects.filter(o => DEFS[o.type].kind === 'attraction' && o.type !== 'lane' && !o.closed).length;
     const ramp = Math.max(PACE.floor, 1 - (s.day - 1) * PACE.ramp) * (1.25 - (s.buzz === undefined ? 50 : s.buzz) / 200);
     const clerks = s.staff.filter(q => q.type === 'clerk' && !q.off).length;
-    return PACE.perLane * ramp / Math.max(1, lanes + other * PACE.other) / (1 + clerks * PACE.clerk);
+    return PACE.perLane * ramp / Math.max(1, lanes + other * PACE.other) / (1 + clerks * PACE.clerk) * (s.day === 1 ? PACE.day1 : 1);
   }
   function stepDesk(s, dt) {
     const Q = deskQ(s); if (!Q.length) return;
@@ -2162,10 +2218,10 @@
     for (const o of s.objects) {
       if (o.type !== 'desk') continue;
       const L = deskLine(s, o.id); if (!L.length) continue;
-      const head = L[0], clerk = deskClerk(s, o.id), need = head.booked ? DESK.booked * DESK.clerk : DESK.clerk;
+      const head = L[0], clerk = deskClerk(s, o.id), fast = head.booked || head.lbook, need = fast ? DESK.booked * DESK.clerk : DESK.clerk;
       if (clerk) { head.by = clerk.id; head.work += dt * speedOf(clerk); if (head.work >= need) { checkIn(s, head.id, { by: clerk.name }); addXp(s, clerk, 3); } }
-      else if (!s.humanDesk) { head.by = -1; head.work += dt; if (head.work >= (head.booked ? DESK.auto / 2 : DESK.auto)) checkIn(s, head.id, { by: 'auto' }); }
-      for (const e of L) if (!(clerk && e === head)) { e.waited += dt; if (e.waited > (e.booked ? DESK.patience * 2 : DESK.patience)) deskLeave(s, e); }
+      else if (!s.humanDesk) { head.by = -1; head.work += dt; if (head.work >= (fast ? DESK.auto / 2 : DESK.auto)) checkIn(s, head.id, { by: 'auto' }); }
+      for (const e of L) if (!(clerk && e === head)) { e.waited += dt; if (e.waited > (e.booked || e.lbook ? DESK.patience * 2 : DESK.patience)) deskLeave(s, e); }
     }
   }
   // a free Front Desk near the door for new games (and old saves): the venue always has one
@@ -2182,6 +2238,258 @@
     }
     return null;
   }
+
+  // ------------------------------------------------------------------ lane reservations (Andy, Dec 8 2026)
+  // "instead of just saying later because we're full, developing a scheduling system for the lanes too, so guests come in
+  // and reserve a lane for X hours. If I have the lanes and the time slot, then they can bowl, otherwise I find the next
+  // time available." Every party that bowls books a lane for the length of its game (about an hour for 2, two for 4).
+  // The desk books it at check-in: a free lane now, or else the next free time; the party books that and waits (a short
+  // wait: they play the arcade or eat), or comes back at its time (a long wait), or goes home. The phone books ahead.
+  // Bookings, booked events (contracts, planned onto lanes in the morning) and a running tournament share one timeline
+  // (laneTimeline): no two parties ever have the same lane at the same time. A booking runs no later than closing, and
+  // none starts after last lane call.
+  //   s.lbook = { list: [booking], next, day: { booked, ahead, back, declined, full, phone, gone, moved } }
+  //   booking = { id, lane, day, from, to, n, src: 'desk' | 'phone', key, name, hue, state: 'wait' | 'on' | 'done' |
+  //   'gone', stuck (when its lane broke under it), by }
+  // Times are sim seconds of the day (dayTime: 0 = 10 AM, 120 = 10 PM, 10 an hour). Every number is (default, flagged).
+  const LB = {
+    step: 2.5,                      // bookings start on the quarter hour (a free lane right now: at once)
+    buffer: 1.1,                    // a booking is the game's length plus 10%, rounded up to the quarter hour
+    stay: 15,                       // a wait up to an hour and a half: the party stays and plays; longer: it comes back at its time
+    accept: [[5, 0.97], [10, 0.9], [20, 0.75], [35, 0.5], [999, 0.25]], // how many take the next free time, by the wait (sim s)
+    grace: 8,                       // a party due on a lane that broke waits this long for a move, then goes home
+    lead: 1.5,                      // a party that went away comes back this long before its time
+    phone: 0.012, phoneFrom: 1,     // phone bookings: calls a second (x lanes^0.6, buzz, value), from day 1
+    phoneAhead: [6, 40],            // how far ahead a caller wants to bowl
+    lastStart: 2,                   // the last booking starts this long before last lane call, so the party is on its lane in time
+  };
+  const lbLast = () => DAY_LENGTH - LAST_GAME - LB.lastStart; // the latest a booking may start (about 8:50 PM)
+  const lbS = (s) => s.lbook || (s.lbook = { list: [], next: 1, day: {} });
+  const lbDay = (s) => { const B = lbS(s); if (!B.day || B.day.d !== s.day) { if (B.day && B.day.d === s.day - 1) B.prev = B.day; B.day = { d: s.day, booked: 0, ahead: 0, back: 0, declined: 0, full: 0, phone: 0, gone: 0, moved: 0 }; } return B.day; };
+  // the lane booking numbers of a given day (today, or yesterday for the closing report shown just after midnight)
+  const lbStats = (s, d) => { const B = lbS(s); if (d === undefined || d === s.day) return lbDay(s); lbDay(s); return B.prev && B.prev.d === d ? B.prev : { d, booked: 0, ahead: 0, back: 0, declined: 0, full: 0, phone: 0, gone: 0, moved: 0 }; };
+  const lanesSorted = (s) => s.objects.filter(q => q.type === 'lane').sort((a, b) => a.x - b.x || a.y - b.y);
+  // a lane's balls come back on their own (a Ball Return or a Runner covers it: startLaneGame's rule)
+  const laneFast = (s, o) => { const L = lanesSorted(s); return L.indexOf(o) < Math.round(lanesCovered(s) * L.length); };
+  // how long a game takes (sim s) for n bowlers, from the bowling rhythm (BOWL): about 4.5 s a bowler at the watchable pace
+  function estGame(s, n, fast) {
+    const w = fast === false ? BOWL.wait : 0, turn = BOWL.up + BOWL.pick + w + BOWL.aim + BOWL.ball + BOWL.react + BOWL.back + BOWL.beat, second = BOWL.fetch + w + BOWL.ball;
+    return Math.max(1, n) * (10 * turn + 7.5 * second) * bowlTempo(s) / REAL;
+  }
+  const bookLen = (s, n, fast) => Math.ceil(estGame(s, n, fast) * LB.buffer / LB.step - 1e-9) * LB.step;
+  // "4 people, about 2 hours": the length the desk asks for, in words
+  function lenText(sec) { const h = Math.round(sec / 5) / 2; return h <= 0.5 ? 'half an hour' : h === 1 ? 'an hour' : (h % 1 ? Math.floor(h) + ' and a half hours' : h + ' hours'); }
+  // the clock with minutes: 10:00 AM to 10:00 PM over the 120 s day
+  function clockHM(t) { const m = Math.round(clamp(t, 0, DAY_LENGTH) * 6), h = 10 + Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 || h >= 24 ? ' AM' : ' PM'); }
+  const lbById = (s, id) => lbS(s).list.find(b => b.id === id) || null;
+  const lbLive = (b, s) => b.day === s.day && (b.state === 'wait' || b.state === 'on');
+  const partyOf = (s, b) => s.guests.filter(g => g.lbook === b.id && !g.gone);
+  // when the game now on lane o ends (dayTime), counting parties already walking to it or waiting in its line
+  function laneBusyTo(s, o, key) {
+    let t = s.dayTime;
+    for (const id of o.users) { const q = s.guests.find(x => x.id === id); if (q && (!key || partyKey(q) !== key)) t = Math.max(t, s.dayTime + Math.max(0, q.timer)); }
+    if (o.anim && !o.users.length) t = Math.max(t, s.dayTime + 0.5);
+    const walkers = s.guests.filter(q => q.target === o.id && (q.state === 'walk' || q.state === 'queue') && !q.tourney && !q.contract && (!key || partyKey(q) !== key) && !(q.lbook && lbLive(lbById(s, q.lbook) || {}, s)));
+    if (walkers.length) t = Math.max(t, s.dayTime + estGame(s, Math.min(DEFS.lane.cap, walkers.length), laneFast(s, o)));
+    return t;
+  }
+  // today's booked events and the lanes they hold (or will hold: planned in the morning, reserve() takes those first)
+  function ctrLanes(s, c) {
+    const need = (c.reqs.find(r => r.k === 'obj' && r.type === 'lane') || { n: 0 }).n; if (!need) return [];
+    const ok = (id) => s.objects.some(o => o.id === id && o.type === 'lane' && !o.closed);
+    if (c.lanes && c.lanes.length >= need && c.lanes.every(ok)) return c.lanes;
+    const sl = CSLOTS[c.slot], taken = new Set(); // lanes another event that day already holds or planned (no planning of the others from here: they plan themselves, in order)
+    for (const c2 of s.contracts.booked) { if (c2 === c || c2.day !== s.day || c2.phase === 'done') continue; const s2 = CSLOTS[c2.slot]; if (!(s2.start - CPREP < sl.end + 2 && sl.start - CPREP < s2.end + 2)) continue;
+      for (const o of s.objects) if (o.type === 'lane' && o.resv === c2.id) taken.add(o.id); for (const id of (c2.lanes || [])) taken.add(id); }
+    const clash = (o) => lbS(s).list.filter(b => b.lane === o.id && lbLive(b, s) && b.from < sl.end && sl.start - CPREP < b.to).length;
+    c.lanes = lanesSorted(s).filter(o => !o.closed && !taken.has(o.id)).sort((a, b) => (a.broken ? 1 : 0) - (b.broken ? 1 : 0) || clash(a) - clash(b) || laneNo(s, b) - laneNo(s, a)).slice(0, need).map(o => o.id);
+    return c.lanes;
+  }
+  function ctrWindows(s, except) {
+    const out = []; if (!s.contracts) return out;
+    for (const c of s.contracts.booked) { if (c === except || c.phase === 'done') continue; const sl = CSLOTS[c.slot];
+      const held = s.objects.filter(o => o.type === 'lane' && o.resv === c.id).map(o => o.id);
+      if (c.day !== s.day) { if (held.length && c.day < s.day) out.push({ c, lanes: held, from: s.dayTime - 1, to: s.dayTime + Math.max(2, ((c.endAt || s.time) - s.time) + 1) }); continue; } // an evening event still ending after midnight holds its lanes a little longer
+      const plan = c.phase === 'booked' || c.phase === 'prep' ? ctrLanes(s, c) : [], lanes = held.concat(plan.filter(id => !held.includes(id)));
+      out.push({ c, lanes, from: sl.start - CPREP, to: c.phase === 'ending' ? Math.max(s.dayTime + 2, sl.end, s.dayTime + ((c.endAt || s.time) - s.time) + 1) : sl.end + 2 }); } // ending: its guests are on their way out (up to c.endAt)
+    return out;
+  }
+  // a running tournament holds every lane until its bowlers are done (an estimate: the games still to play, spread over the lanes)
+  function tourneyWindow(s) {
+    const t = s.tourney; if (!t || t.state !== 'running') return null;
+    let left = 0; for (const id of t.members) if (s.guests.some(q => q.id === id)) left += Math.max(0, t.games - ((t.scores[id] || []).length));
+    const lanes = Math.max(1, Math.min(4, s.objects.filter(o => o.type === 'lane' && !o.broken).length));
+    return { from: s.dayTime - 1, to: Math.min(DAY_LENGTH, s.dayTime + Math.max(3, left * estGame(s, 1) / lanes)) };
+  }
+  // is lane o free for a party from..to? opt: { skip: a booking that does not count (its own), key: a party whose own walking
+  // and playing does not count, live: false to ignore what is on the lane right now (the moment a game starts) }
+  function laneFree(s, o, from, to, opt) {
+    opt = opt || {};
+    if (!o || o.type !== 'lane' || o.broken || o.closed) return false;
+    if (from > lbLast() + 1e-6) return false; // the closing cut-off: no booking starts after it
+    if (opt.live !== false && from < laneBusyTo(s, o, opt.key) - 1e-6) return false;
+    if (o.resv && from < s.dayTime + 1) return false;
+    for (const b of lbS(s).list) if (b.id !== opt.skip && b.lane === o.id && lbLive(b, s) && b.key !== opt.key && b.from < to - 1e-6 && from < b.to - 1e-6) return false;
+    for (const w of ctrWindows(s)) if (w.lanes.includes(o.id) && w.from < to - 1e-6 && from < w.to - 1e-6) return false;
+    const T = tourneyWindow(s); if (T && T.from < to && from < T.to) return false;
+    return true;
+  }
+  // the first lane free for n bowlers from now on (prefer one lane: opt.lane), or null when nothing is free before last call
+  function findLaneSlot(s, n, opt) {
+    opt = opt || {}; const now = s.dayTime, lanes = lanesSorted(s).filter(o => !o.broken && !o.closed);
+    if (!lanes.length) return null;
+    const order = opt.lane ? lanes.filter(o => o.id === opt.lane).concat(lanes.filter(o => o.id !== opt.lane)) : lanes;
+    const at = (t) => { for (const o of order) { const len = opt.len || bookLen(s, n, laneFast(s, o)); if (laneFree(s, o, t, Math.min(DAY_LENGTH, t + len), opt)) return { lane: o.id, from: t, to: Math.min(DAY_LENGTH, t + len), len }; } return null; };
+    const r0 = at(now); if (r0) return r0;
+    const times = new Set();
+    for (const o of lanes) times.add(Math.round(laneBusyTo(s, o, opt.key) * 100) / 100);
+    for (const b of lbS(s).list) if (lbLive(b, s)) times.add(b.to);
+    for (const w of ctrWindows(s)) times.add(w.to);
+    { const T = tourneyWindow(s); if (T) times.add(T.to); }
+    for (let t = Math.ceil((now + 0.01) / LB.step) * LB.step; t <= lbLast(); t += LB.step) times.add(t);
+    for (const t of [...times].filter(t => t > now && t <= lbLast()).sort((a, b) => a - b)) { const r = at(t); if (r) return r; }
+    return null;
+  }
+  // the next time lane o itself is free for n bowlers (the check-in card's lane buttons): dayTime, or null
+  function laneNextFree(s, o, n, key) {
+    if (!o || o.broken || o.closed) return null; const len = bookLen(s, n, laneFast(s, o));
+    const times = [s.dayTime, laneBusyTo(s, o, key)]; for (const b of lbS(s).list) if (lbLive(b, s) && b.lane === o.id) times.push(b.to);
+    for (const w of ctrWindows(s)) if (w.lanes.includes(o.id)) times.push(w.to);
+    for (const t of times.filter(t => t >= s.dayTime - 1e-9).sort((a, b) => a - b)) if (laneFree(s, o, t, Math.min(DAY_LENGTH, t + len), { key })) return t;
+    return null;
+  }
+  function makeBooking(s, lane, from, to, n, src, key, name, hue) {
+    const B = lbS(s), b = { id: B.next++, lane, day: s.day, from: Math.round(from * 100) / 100, to: Math.round(to * 100) / 100, n, src, key, name, hue: hue || 0, state: 'wait', made: Math.round(s.dayTime * 100) / 100 };
+    B.list.push(b); const D = lbDay(s); D.booked++; if (from - s.dayTime >= 1) D.ahead++; if (src === 'phone') D.phone++;
+    return b;
+  }
+  // a party that will come back at its time: out of the building until then (the same guests walk back in; g.delay)
+  function sendAway(s, b, ms) {
+    const back = Math.max(0.5, b.from - s.dayTime - LB.lead);
+    for (const g of ms) { leaveQueue(s, g); g.state = 'choose'; g.target = null; g.path = []; g.x = ENTRANCE.x + (g.id % 2) * 0.8; g.y = ENTRANCE.y; g.delay = back; g.away = true; g.stay = Math.max(g.stay, g.age + (b.to - b.from) + LB.lead + 20); think(g, 'Back at ' + clockHM(b.from) + '!', 3); }
+    b.away = 1; lbDay(s).back++;
+  }
+  // the desk books a lane for a party at check-in. Returns { lanes, booking, wait, declined, full, text }
+  function deskBook(s, e, ms, want) {
+    const key = e.key, n = ms.length, nm = ms.length === 1 ? ms[0].name.split(' ')[0] : 'Party of ' + n, hue = ms[0] ? ms[0].hue : 0;
+    const pre = ms.map(g => g.lbook && lbById(s, g.lbook)).find(b => b && lbLive(b, s));
+    if (pre) return { lanes: [pre.lane], booking: pre, wait: Math.max(0, pre.from - s.dayTime) };
+    const slot = findLaneSlot(s, n, { lane: want, key });
+    if (!slot) { lbDay(s).full++; return { lanes: [], full: true, text: 'No lane free before last call' }; }
+    const wait = slot.from - s.dayTime;
+    if (wait >= 1 && !ms.some(g => g.kind === 'vip')) { // the next free time: they book it, or go home
+      let p = LB.accept[LB.accept.length - 1][1]; for (const [w, q] of LB.accept) if (wait <= w) { p = q; break; }
+      if (rand(s) >= p) { lbDay(s).declined++; return { lanes: [], declined: true, wait, at: slot.from, text: 'Next lane free at ' + clockHM(slot.from) }; }
+    }
+    const b = makeBooking(s, slot.lane, slot.from, slot.to, n, 'desk', key, nm, hue);
+    return { lanes: [slot.lane], booking: b, wait };
+  }
+  // the player (or the desk) moves a booking to another lane or time. Party already bowling: it cannot move.
+  function moveBooking(s, id, laneId, from) {
+    const b = lbById(s, id); if (!b || !lbLive(b, s)) return { ok: false, reason: 'That booking is over.' };
+    if (b.state === 'on') return { ok: false, reason: 'They are bowling now.' };
+    const o = s.objects.find(q => q.id === laneId && q.type === 'lane'); if (!o) return { ok: false, reason: 'Pick a lane.' };
+    if (o.broken || o.closed) return { ok: false, reason: 'Lane ' + laneNo(s, o) + ' is out of order.' };
+    from = from === undefined || from === null ? b.from : +from;
+    const len = b.len || (b.to - b.from), want = from <= s.dayTime + 0.5 ? s.dayTime : from;
+    // on the quarter hour where it fits (the nearest, else the next), else at the exact time asked (a lane that frees at 3:42)
+    const tries = want === s.dayTime ? [want] : [Math.round(want / LB.step) * LB.step, Math.ceil(want / LB.step - 1e-9) * LB.step, Math.round(want * 100) / 100].filter(t => t >= s.dayTime);
+    from = tries.find(t => t <= lbLast() && laneFree(s, o, t, Math.min(DAY_LENGTH, t + len), { skip: b.id, key: b.key }));
+    if (from === undefined) return { ok: false, reason: want > lbLast() ? 'Too late: the last booking starts at ' + clockHM(lbLast()) + '.' : 'Lane ' + laneNo(s, o) + ' is taken then.' };
+    const to = Math.min(DAY_LENGTH, from + len);
+    const old = b.lane; b.len = len; b.lane = o.id; b.from = Math.round(from * 100) / 100; b.to = Math.round(to * 100) / 100; b.stuck = 0; lbDay(s).moved++;
+    for (const g of partyOf(s, b)) {
+      if (g.laneAssigned === old) g.laneAssigned = o.id; if (g.prepaid === old) g.prepaid = o.id;
+      if (g.state === 'queue' || (g.state === 'walk' && g.target === old)) { leaveQueue(s, g); g.state = 'choose'; g.target = null; g.path = []; }
+      if (g.away && g.delay > 0) g.delay = Math.max(0.5, b.from - s.dayTime - LB.lead);
+    }
+    return { ok: true, lane: o.id, from: b.from };
+  }
+  // where a booking stuck on a broken lane could go now (the desk's one-tap fix): { lane, from } or null
+  function bookingFix(s, b) { const r = findLaneSlot(s, b.n, { key: b.key, len: b.len || (b.to - b.from) }); return r ? { lane: r.lane, from: r.from } : null; }
+  // bookings due now (or soon) whose lane is broken, closed or taken: a party waiting on a lane it cannot use
+  function stuckBookings(s) {
+    const out = [];
+    for (const b of lbS(s).list) { if (!lbLive(b, s) || b.state !== 'wait' || b.from > s.dayTime + 3) continue; const o = s.objects.find(q => q.id === b.lane);
+      if (!o || o.broken || o.closed || (o.resv && !s.guests.some(g => g.lbook === b.id && g.contract))) out.push(b); }
+    return out;
+  }
+  // who keeps the lane schedule tidy without you: a Desk Clerk on duty or a Scheduler (and the desk itself when nobody
+  // plays it: bots, tests, the title demo)
+  const laneKeeper = (s) => !s.humanDesk || s.staff.some(q => q.type === 'scheduler') || s.staff.some(q => q.type === 'clerk' && !q.off);
+  // can guest g start (or head for) a game on lane o now? The lane schedule's rule.
+  function laneOkFor(s, o, g, live) {
+    if (o.type !== 'lane' || g.tourney || g.contract) return true;
+    const mine = g.lbook ? lbById(s, g.lbook) : null;
+    if (mine && lbLive(mine, s)) return mine.lane === o.id && s.dayTime >= mine.from - LB.lead; // our booking: that lane, at our time
+    const key = partyKey(g), n = Math.max(1, Math.min(DEFS.lane.cap, g.group ? s.guests.filter(q => q.group === g.group && !q.gone && !q.exiting).length : 1));
+    return laneFree(s, o, s.dayTime, Math.min(DAY_LENGTH, s.dayTime + estGame(s, n, laneFast(s, o))), { key, live });
+  }
+  // once a second: bookings start, end, move off broken lanes, or are given up; the phone rings
+  function stepLaneBook(s) {
+    const B = lbS(s), now = s.dayTime;
+    for (const b of B.list) {
+      if (!lbLive(b, s)) continue;
+      const ms = partyOf(s, b);
+      if (!ms.length) { b.state = 'gone'; lbDay(s).gone++; continue; }
+      if (b.state === 'on') { if (now > b.to + 6 && !ms.some(g => g.state === 'using' && g.target === b.lane)) { b.state = 'done'; for (const g of ms) g.lbook = 0; } continue; }
+      if (stuckBookings(s).includes(b)) {
+        const fix = laneKeeper(s) ? bookingFix(s, b) : null;
+        if (fix && moveBooking(s, b.id, fix.lane, fix.from).ok) { b.by = 'desk'; continue; }
+        if (!b.stuck) b.stuck = Math.max(now, b.from);
+        if (now - b.stuck > LB.grace && now >= b.from) { // they waited for a lane that never came: they go home
+          b.state = 'gone'; lbDay(s).gone++;
+          for (const g of ms) { g.lbook = 0; g.laneAssigned = 0; g.mood = clamp(g.mood - 15, 0, 100); flag(g, 'broke'); think(g, 'Our lane is broken. We are going home.', 3); g.exiting = true; if (g.state !== 'using' && g.delay <= 0) { leaveQueue(s, g); sendOut(s, g); } }
+          s.rating = clamp(s.rating - 1 * earlyRating(s), 0, 100);
+          const o = s.objects.find(q => q.id === b.lane) || { x: ENTRANCE.x, y: H - 3, w: 1, h: 1 }; trouble(s, 'walkout', b.name + ' gave up on their booking: lane ' + (laneNo(s, o) || '?') + ' was out of order.', o.x + o.w / 2, o.y + o.h / 2);
+        }
+        continue;
+      }
+      b.stuck = 0;
+      if (now > b.from + LB.grace * 2 && ms.every(g => g.delay > 0 || g.exiting)) { b.state = 'gone'; lbDay(s).gone++; for (const g of ms) g.lbook = 0; } // a no-show
+    }
+    if (B.list.length > 60) B.list = B.list.filter(b => lbLive(b, s) || b.day === s.day).slice(-60);
+    phoneCall(s);
+  }
+  // the phone rings: a party wants a lane later today. Booked if a lane is free then (or the next free time, if they
+  // take it). They walk in at their time, check in at the desk (quickly: they are booked) and bowl.
+  function phoneCall(s) {
+    const lanes = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.closed).length;
+    if (!lanes || s.day < LB.phoneFrom || !s.objects.some(o => o.type === 'desk') || adClosed(s) || s.dayTime > lbLast() - LB.phoneAhead[0]) return null;
+    if (rand(s) >= LB.phone * Math.pow(lanes, 0.6) * buzzMult(s) * valueMult(s) * rivalCouponMult(s)) return null;
+    const n0 = partySize(s), n = room(s, Math.max(2, n0)); if (n < 2) return null;
+    const want = Math.min(Math.floor(lbLast() / LB.step) * LB.step, Math.ceil((s.dayTime + rr(s, LB.phoneAhead[0], LB.phoneAhead[1])) / LB.step) * LB.step);
+    const grp = s.groupId++, hue = Math.floor(rand(s) * 12) * 30, kid = kidRate(s), r = rand(s);
+    const type = r < 0.4 + kid * 0.5 ? 'family' : r < 0.75 ? 'friends' : 'pals', key = 'g' + grp;
+    // the lane at the time they asked for, or the next free one after it
+    let slot = null; for (const o of lanesSorted(s)) { const len = bookLen(s, n, laneFast(s, o)); if (laneFree(s, o, want, Math.min(DAY_LENGTH, want + len), { key })) { slot = { lane: o.id, from: want, to: Math.min(DAY_LENGTH, want + len) }; break; } }
+    if (!slot) { const r2 = findLaneSlot(s, n, { key }); if (r2 && r2.from > want) slot = r2; }
+    if (!slot || (slot.from > want + 2 && rand(s) > 0.5)) { lbDay(s).declined++; return null; }
+    const names = { family: 'The ' + pick(s, NAMES_B) + ' family', friends: pick(s, NAMES_A) + ' and friends', pals: pick(s, NAMES_A) + "'s group" };
+    const b = makeBooking(s, slot.lane, slot.from, slot.to, n, 'phone', key, names[type], hue);
+    for (let i = 0; i < n; i++) { const k = type === 'family' ? (i < 2 ? 'normal' : 'kid') : type === 'friends' ? 'teen' : 'normal';
+      const g = spawnGuest(s, k, Math.max(0.5, slot.from - s.dayTime - LB.lead) + i * 0.4, grp); g.groupKind = type === 'pals' ? 'friends' : type; g.hue = (hue + [0, 40, 320, 80][i % 4]) % 360; g.pSize = n; g.lbook = b.id; g.away = true; g.stay = Math.max(g.stay, (slot.to - slot.from) + LB.lead + 25); }
+    if (n >= 3) s.stats.groups++;
+    emit(s, { type: 'phonebook', id: b.id, lane: slot.lane, from: slot.from, n, name: b.name });
+    return b;
+  }
+  // the lane timeline (Andy: "a lane timeline view: lanes as rows, hours from open to close as columns, booked blocks
+  // coloured by party type, and now as a line"). Pure data for the UI and the tests.
+  function laneTimeline(s) {
+    const rows = lanesSorted(s).map(o => ({ id: o.id, n: laneNo(s, o), broken: !!o.broken, closed: !!o.closed, blocks: [] })), row = (id) => rows.find(r => r.id === id);
+    const stuck = new Set(stuckBookings(s).map(b => b.id));
+    for (const b of lbS(s).list) { if (b.day !== s.day || b.state === 'gone') continue; const r = row(b.lane); if (!r) continue;
+      r.blocks.push({ id: b.id, kind: b.src === 'phone' ? 'phone' : 'walkin', from: b.from, to: b.state === 'done' ? Math.min(b.to, Math.max(b.from + 0.5, b.end || b.to)) : b.to, label: b.name, n: b.n, state: b.state, stuck: stuck.has(b.id), away: !!b.away, hue: b.hue, movable: b.state === 'wait' }); }
+    for (const w of ctrWindows(s)) { const T = CTYPES[w.c.type] || {}; for (const id of w.lanes) { const r = row(id); if (r) r.blocks.push({ id: 'c' + w.c.id, kind: w.c.type, from: w.from + CPREP, to: CSLOTS[w.c.slot].end, prep: w.from, label: (T.icon || '') + ' ' + (T.name || 'Booking') + ': ' + w.c.client, n: w.c.n, state: w.c.phase, movable: false }); } }
+    { const T = tourneyWindow(s); if (T) for (const r of rows) r.blocks.push({ id: 't', kind: 'tourney', from: Math.max(0, T.from), to: T.to, label: '\u{1F3C6} Tournament', state: 'on', movable: false }); }
+    for (const o of s.objects) { if (o.type !== 'lane' || !o.anim || !o.users.length) continue; const r = row(o.id); if (!r) continue;
+      const p = o.anim.players && o.anim.players.map(P => s.guests.find(g => g.id === P.guest)).find(Boolean); if (p && (p.lbook || p.contract || p.tourney)) continue;
+      const left = laneBusyTo(s, o) - s.dayTime, el = o.anim.T ? Math.max(0, o.anim.T - left) : 0; r.blocks.push({ id: 'g' + o.id, kind: 'live', from: s.dayTime - el, to: s.dayTime + left, label: p ? (p.group ? 'Party of ' + o.anim.players.length : p.name.split(' ')[0]) : 'Game', n: o.anim.players ? o.anim.players.length : 1, state: 'on', movable: false }); }
+    for (const r of rows) r.blocks.sort((a, b) => a.from - b.from);
+    return { day: s.day, now: s.dayTime, close: DAY_LENGTH, lastCall: DAY_LENGTH - LAST_GAME, lastStart: lbLast(), step: LB.step, rows, stats: Object.assign({}, lbDay(s)) };
+  }
+  // closing time: today's bookings are over
+  function lbClose(s) { const B = lbS(s); for (const b of B.list) if (b.day <= s.day && lbLive(b, s)) b.state = b.state === 'on' ? 'done' : 'gone'; B.list = B.list.filter(b => b.day > s.day); for (const g of s.guests) { g.lbook = 0; g.away = false; } }
 
   // ------------------------------------------------------------------ decline and chaos (fix 6)
   // Buzz: how fresh the place feels. It drops every day nothing new happens; events, new attractions, theme nights and
@@ -2481,7 +2789,7 @@
       return { def: pick ? pick.k : null, list: ch.map(c => ({ k: c.k, label: c.label, cost: c.cost, ok: c.ok, why: c.why })), standing: (s.standing || {})[p.kind] || null, kind: p.kind }; }
     if (t.kind === 'obj') { const o = s.objects.find(q => q.id === t.id); if (!o) return { def: null, list: [] };
       if (o.type === 'desk') { const e = deskHead(s, false) || deskLine(s, o.id)[0]; if (!e) return { def: null, list: [] }; const inf = deskInfo(s, e);
-        return { def: { lane: inf.suggest || 0, entry: e.id }, list: inf.lanes.slice(0, 3).map((l, i) => ({ k: { lane: l.id, entry: e.id }, label: 'Lane ' + l.n + (i === 0 ? ' ★' : '') + (l.free ? '' : ' (~' + l.wait + ' s)'), ok: true }))
+        return { def: { lane: inf.suggest || 0, entry: e.id }, list: inf.lanes.slice(0, 3).map((l, i) => ({ k: { lane: l.id, entry: e.id }, label: 'Lane ' + l.n + (i === 0 && l.wait < 999 ? ' ★' : '') + (l.free ? '' : l.atText ? ' at ' + l.atText : ' (~' + l.wait + ' s)'), ok: l.wait < 999 }))
           .concat([{ k: { lane: 0, entry: e.id }, label: 'No lane', ok: true }, { k: { away: true, entry: e.id }, label: 'Turn away', ok: true }]) }; }
       const ask = (s.decos || []).find(d => d.ask && !d.ask.done && !d.ask.missed && d.lanes.includes(o.id));
       if (ask) return { def: 'ask', list: [{ k: 'ask', label: ask.ask.label, cost: ask.ask.cost, ok: s.cash >= ask.ask.cost }] };
@@ -2505,7 +2813,8 @@
     const cash0 = s.cash, res = (r, text, x, y) => Object.assign({ x, y }, r, r.ok ? { text: text || r.text || 'Done', cost: Math.max(0, Math.round(cash0 - s.cash)) } : {});
     if (t.kind === 'problem') { const p = probS(s).find(q => q.id === t.id); const r = handleProblem(s, t.id, k, 'player'); return res(r, r.text, p && p.x, p && p.y); }
     if (t.kind === 'obj') { const o = s.objects.find(q => q.id === t.id); if (!o) return { ok: false, reason: 'It is gone.' }; const fx = o.x + o.w / 2, fy = o.y + o.h / 2;
-      if (o.type === 'desk') { const e = k.entry || (deskHead(s, false) || {}).id; const r = checkIn(s, e, k.away ? { away: true } : { lane: k.lane }); return res(r, k.away ? 'Turned away' : r.ok ? 'Checked in' + (r.lanes && r.lanes[0] ? ': lane ' + laneNo(s, s.objects.find(q => q.id === r.lanes[0])) : '') : '', fx, o.y); }
+      if (o.type === 'desk') { const e = k.entry || (deskHead(s, false) || {}).id; const r = checkIn(s, e, k.away ? { away: true } : { lane: k.lane }); const ln = r.lanes && r.lanes[0] ? laneNo(s, s.objects.find(q => q.id === r.lanes[0])) : 0;
+        return res(r, k.away ? 'Turned away' : r.declined ? 'Next lane at ' + clockHM(r.at) + ': they went home' : r.ok ? 'Checked in' + (ln ? ': lane ' + ln + (r.wait >= 1 ? ' at ' + clockHM(r.at) + (r.away ? ' (back then)' : '') : '') : r.full ? ': lanes full tonight' : ', no lane') : '', fx, o.y); }
       if (k === 'ask') { const d = (s.decos || []).find(x => x.ask && !x.ask.done && x.lanes.includes(o.id)); const r = d ? answerAsk(s, d.id) : { ok: false, reason: 'Nothing to answer.' }; return res(r, d ? 'Done: ' + d.ask.label.toLowerCase() : '', fx, fy); }
       if (k === 'restore') return res(restore(s, o.id), 'Open again', fx, fy);
       if (k === 'send') { const h = freeHand(s, 'handyman'); if (!h) return { ok: false, reason: 'No handyman on the floor.' };
@@ -2869,7 +3178,7 @@
       if (s.rating >= 62) { s.rating = clamp(s.rating + 4, 0, 100); s.boostT = 80; s.boostMult = 1.5; chaos(s, 'Local news ran a glowing story about your fun center! Expect crowds.'); }
       else { s.rating = clamp(s.rating - 3, 0, 100); chaos(s, 'Local news ran a story called "Is This The Worst Alley In Town?" Ouch.'); }
     } },
-    { id: 'fire', w: 1, minDay: 6, ok: s => s.guests.length >= 10, run(s) {
+    { id: 'fire', w: 1, minDay: 6, ok: s => s.guests.length >= 10, run(s) { s.alarmT = s.time; // for "on fire" (clarity.js onFire)
       const calm = secStops(s); let n = 0;
       for (const g of s.guests) if (g.delay <= 0 && g.state !== 'leaving' && !g.exiting && (!calm || rand(s) < 0.3)) { if (g.state === 'queue') { const o = s.objects.find(q => q.id === g.target); if (o) o.queue = o.queue.filter(id => id !== g.id); } if (g.state === 'using') { const o = s.objects.find(q => q.id === g.target); if (o) { o.users = o.users.filter(id => id !== g.id); o.anim = null; } } g.exiting = true; sendOut(s, g); think(g, 'Fire alarm!', 3); n++; }
       chaos(s, calm ? 'A fire alarm went off. Security calmed the crowd; only ' + n + ' guests left.' : 'FIRE ALARM! ' + n + ' guests evacuated. (It was a burnt pretzel.)');
@@ -3163,14 +3472,14 @@
     const left = t.members.filter(id => s.guests.some(q => q.id === id)).length;
     const over = left === 0 && s.time - t.start > 20, timeout = s.time - t.start > 500;
     if (!over && !timeout) return;
-    const st = tourneyStandings(s).filter(r => r.games >= 1);
+    const st = tourneyStandings(s).filter(r => r.games >= 1), td = (s.decos || []).find(d => d.src === 'T' + t.id), tl = td && s.objects.find(o => o.id === td.lanes[0]);
     t.state = 'done'; undecorate(s, 'T' + t.id);
     if (!st.length) { chaos(s, 'The tournament was cancelled: nobody got to bowl.'); return; }
     const w = st[0]; s.stats.tourneys++;
     s.trophies.unshift({ day: s.day, name: w.name, total: w.total, games: w.games }); s.trophies.length = Math.min(s.trophies.length, 8);
     s.rating = clamp(s.rating + 3, 0, 100); s.boostT = 90; s.boostMult = 1.4;
     unlock(s, 'CHAMPIONSHIP');
-    emit(s, { type: 'tourney', champion: w.name, total: w.total, standings: st.slice(0, 5), prize: t.prize });
+    emit(s, { type: 'tourney', champion: w.name, total: w.total, standings: st.slice(0, 5), prize: t.prize, first: s.stats.tourneys === 1, x: tl ? tl.x + tl.w / 2 : ENTRANCE.x, y: tl ? tl.y + tl.h / 2 : H - 4, guests: t.members.slice() });
     chaos(s, w.name + ' wins the tournament with ' + w.total + ' pins and takes the $' + t.prize + ' prize!');
   }
 
@@ -3278,7 +3587,7 @@
     for (const r of c.reqs) {
       if (r.k !== 'obj') continue;
       const have = s.objects.filter(o => o.type === r.type && o.resv === c.id).length; let need = r.n - have;
-      const cands = s.objects.filter(o => o.type === r.type && !o.broken && !o.resv).sort((a, b) => b.cond - a.cond);
+      const plan = r.type === 'lane' && s.day === c.day ? ctrLanes(s, c) : [], cands = s.objects.filter(o => o.type === r.type && !o.broken && !o.resv).sort((a, b) => (plan.includes(a.id) ? 0 : 1) - (plan.includes(b.id) ? 0 : 1) || b.cond - a.cond); // the lanes planned for it on the lane schedule first (Dec 8 2026)
       for (const o of cands) { if (need <= 0) break; o.resv = c.id; need--;
         // a group game already on the lane wraps up by the start (games of 2 to 4 run long: Dec 2026)
         for (const id of o.users) { const q = s.guests.find(x => x.id === id); if (q && q.state === 'using' && q.contract !== c.id && q.timer > CPREP - 1) { q.timer = CPREP - 1; think(q, 'Last frame: the booking is here!', 2); } } for (const id of o.queue) { const q = s.guests.find(x => x.id === id); if (q) { q.state = 'choose'; q.target = null; q.path = []; think(q, 'Reserved! Of course.', 2); } } o.queue = []; }
@@ -3315,7 +3624,7 @@
     pa(s, 'Welcome ' + c.client + '! Your ' + CTYPES[c.type].name + ' begins now. Please ignore the pigeon.');
   }
   function contractEnd(s, c) {
-    const C = ctr(s); release(s, c);
+    const C = ctr(s), at0 = s.objects.find(o => o.type === 'lane' && o.resv === c.id) || s.objects.find(o => o.resv === c.id) || s.objects.find(o => o.type === 'desk'); release(s, c);
     // guests still in the building count by their mood now (Dec 7 2026 fix: a group still bowling at the end scored 0 and graded "poor")
     const still = s.guests.filter(g => g.contract === c.id && !g.gone).map(g => g.mood), all = c.sats.concat(still);
     const n = c.guestIds.length || c.n, avg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0, played = c.played / n;
@@ -3328,7 +3637,8 @@
     C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: grade, net: pay }); C.log.length = Math.min(C.log.length, 12);
     if (C.done >= 1) unlock(s, 'FIRST_CONTRACT'); if (C.great >= 5) unlock(s, 'CONTRACT_ACE');
     if (HOOKS.contractEnd) HOOKS.contractEnd(s, c, grade);
-    emit(s, { type: 'contract', stage: 'result', id: c.id, title: CTYPES[c.type].name, client: c.client, grade, avg: Math.round(avg), played: Math.round(played * 100), pay, bonus: grade === 'great' ? Math.round(c.pay * 0.2) : 0 });
+    emit(s, { type: 'contract', stage: 'result', id: c.id, title: CTYPES[c.type].name, client: c.client, grade, avg: Math.round(avg), played: Math.round(played * 100), pay, bonus: grade === 'great' ? Math.round(c.pay * 0.2) : 0,
+      ctype: c.type, first: grade !== 'poor' && C.done === 1, rating: grade === 'poor' ? -3 : grade === 'great' ? 4 : 1, x: at0 ? at0.x + at0.w / 2 : ENTRANCE.x, y: at0 ? at0.y + at0.h / 2 : H - 4, guests: c.guestIds.slice() }); // for the celebration (Dec 8 2026)
     emit(s, { type: 'sfx', name: grade === 'poor' ? 'bad' : 'star' }); if (grade !== 'poor') emit(s, { type: 'confetti' });
   }
   function stepContracts(s) {
@@ -3704,6 +4014,13 @@
           const tid = s.tourney.id, isT = (id) => { const q = s.guests.find(x => x.id === id); return q && q.tourney === tid ? 0 : 1; };
           o.queue.sort((x, y) => isT(x) - isT(y));
         }
+        if (o.type === 'lane' && o.queue.length && !o.anim && !o.users.length) { // the lane schedule decides who plays next (Dec 8 2026): a party whose time has not come waits, a stranger to a booked lane gives up
+          for (const id of o.queue.slice()) { const q = s.guests.find(x => x.id === id); const own = q && q.lbook && (lbById(s, q.lbook) || {}).lane === o.id && lbLive(lbById(s, q.lbook), s);
+            if (q && q.state === 'queue' && !own && !laneOkFor(s, o, q, false)) { o.queue = o.queue.filter(x => x !== id); q.state = 'choose'; q.target = null; q.path = []; think(q, 'That lane is booked.', 2); } }
+          const h0 = o.queue.map(id => s.guests.find(x => x.id === id)).find(q => q && q.state === 'queue' && laneOkFor(s, o, q, false));
+          if (!h0) continue; if (o.queue[0] !== h0.id) o.queue = [h0.id].concat(o.queue.filter(x => x !== h0.id));
+          const b0 = h0.lbook && lbById(s, h0.lbook); if (lastLaneCall(s) && b0 && lbLive(b0, s) && b0.lane === o.id && !(s.time < (h0.qT || 0) + 12 && matesComing(s, o, h0))) { o.queue.shift(); beginUse(s, h0, o); continue; } // a booked party plays its game, last lane call or not
+        }
         if (o.type === 'lane' && o.queue.length && !o.anim && !o.users.length) { const h = s.guests.find(q => q.id === o.queue[0]); if (h && s.time < (h.qT || 0) + 12 && matesComing(s, o, h)) continue; } // the party's first bowler waits a moment for the rest of the party
         while (o.queue.length && canStart(o, s)) {
           const gid = o.queue.shift(); const g = s.guests.find(q => q.id === gid);
@@ -3731,7 +4048,7 @@
       if (s.tourney && Math.floor(s.time) !== Math.floor(s.time - dt)) stepTourney(s);
       if (s.contracts && s.contracts.booked.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepContracts(s);
       if (s.ads && s.ads.active.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepAds(s);
-      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); }
+      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); }
 
       // chaos
       s.eventT -= dt;
@@ -3784,6 +4101,7 @@
     s.orders = [];
     if (s.inv && s.inv.dirty) for (const k of Object.keys(s.inv.dirty)) { s.inv.shoes[k] = s.inv.shoes[k] || 0; s.inv.dirty[k] = 0; } // the shoes handed back at closing are sprayed overnight (they all come back at once now)
     for (const st of s.staff) if (st.order) { st.order = null; st.leg = null; st.state = 'idle'; st.target = null; }
+    lbClose(s); // today's lane bookings are over (Dec 8 2026)
     return n;
   }
   function endDay(s) {
@@ -3903,6 +4221,9 @@
     CAL, dayBits, worksOn, setCell, copyRota, swapRota, cover, calHoles, fillHoles, planWeek, hasScheduler, makeRequest, answerRequest, requestHoles, callInOptions, callIn, calMorning, calNight, syncShift, halvesOf, doublesOf, sickOn,
     PROB, PROBLEMS, PROB_IDS, spawnProblem, probChoices, handleProblem, ignoreProblem, stepProblems, probCap, setStanding, standingFor, tap, tapOptions, needsFix,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
+    // Dec 8 2026: lane reservations, calendar holes
+    LB, lbStats, estGame, bookLen, lenText, clockHM, findLaneSlot, laneFree, laneNextFree, laneBusyTo, moveBooking, bookingFix, stuckBookings, laneTimeline, stepLaneBook, phoneCall, lbS, lbById, lbDay, laneOkFor, laneKeeper, lbClose, ctrLanes, deskBook,
+    fillHole, holeText,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sim = api;

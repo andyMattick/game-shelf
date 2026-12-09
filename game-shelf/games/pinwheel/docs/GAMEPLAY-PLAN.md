@@ -347,3 +347,64 @@ quicker on most maps (Pinwheel Lanes 26 -> 11, Rust Belt 30 -> 11, Championship 
 Franchise 2 29 -> 13, Franchise 1 33 -> 28), slower on The MegaBowl Showdown (17 -> 30). Lanes no longer hold a small alley
 back, so it meets its goals sooner. Medal day limits were not changed: FLAG for Andy (shorten them, or keep the early
 maps gentle).
+
+## 12. Lane bookings, clear cards, celebrations and the camera (BUILT, Dec 9 2026)
+
+Andy, Dec 8: "having more guests come in and instead of just saying later because we're full, developing a scheduling
+system for the lanes too ... The scheduler often said there were holes, but it wasn't always clear on the schedule when
+they were ... a lot of the fix it, grab it show it buttons ... don't do anything ... a successful playdate or birthday party
+should be a big deal ... organize the plans into do now, do tomorrow, or assign to one of the staff ... sometimes the
+controls go a little crazy ... leave ON FIRE for things that are costing me money now."
+
+**Lane bookings** (`LB` in sim.js, `s.lbook`). A party at the desk asks for a lane for a length (`bookLen`: about one
+game per person, "4 people, 2 hours"). Free lane now: they get it. No lane free: the desk finds the next free time on any
+lane (`findLaneSlot`, never across a contract's or tournament's hours, never past the last start, `lbLast` = 8:48 PM) and
+offers it. They take it by how long the wait is (`LB.accept`: 97% under half an hour ... 25% past 3.5 hours); a party
+that takes it waits in the lobby when the wait is short, or goes home and comes back (`LB.stay` = 15 sim s, 1.5 hours).
+A party that says no leaves without a review (it never bowled). A booked party that does not show up within `LB.grace`
+(8 sim s, about 50 minutes) after its time loses the booking. A few parties phone ahead in the afternoon (`LB.phone`) and
+come in at their time. When a lane breaks or a game runs long, the keeper (desk clerk, a Scheduler, or you when no one is
+on the desk) moves the booking to the next free slot; if nothing fits it is cancelled and that party leaves unhappy.
+Day 1 has a bit more arrivals than before, but kept calm: walk-ins x0.8 of the normal day (`PACE.day1`), so 2 lanes stay
+busy without a crowd (tested: day 1 has at most 10 walk-ins and 4 phone bookings).
+**Lane schedule** (desk inspector, Staff calendar's Lanes tab, Staff tab, radial menu): rows are lanes, columns hours,
+blocks coloured by party (walk-in, phoned, birthday, playdate, league, tournament), a red line for now. Tap a booking
+then tap a lane/time, or drag it; "Next free time" moves it to the first gap. The scripted player moves stuck bookings
+the same way (`movebook`).
+
+**Calendar holes** are drawn on the grid (red dashed cells) with a chip per hole; each chip has Fill (a staff member who
+is free), Hire, or Ask Scheduler. The Coach's "N holes" count is `Sim.calHoles(s).length`, the same list the grid draws.
+
+**Cards** (clarity.js). Every card has an action: Do (one tap), Plan it (goes on "Your list"), or Hand to staff. A note with
+no action is a one-line ticker. "On fire: costing money" is defined once, `Clarity.onFire`: a broken lane with a party
+waiting or booked, a desk party about to give up, a guest about to leave over a problem, a fire, a thief at work, a staff
+walk-out. Everything else is "Next on your list". When something is on fire, the next card shows small under it.
+
+**Closing report**: money and rating on top, Today's wins, a lane line ("7 parties booked a lane, 3 went home with no lane
+free"), then Do now / Do tomorrow / Assign to staff (about 6, then Show more), and the whole day's log folded under "See
+the whole day's log". Items with no action are gone except wins.
+
+**Celebrations** (`Clarity.celebrationFor`, game.js `celebrate`): first contract, first tournament run and first won,
+every birthday or playdate that goes well, first turkey, first 5-star guest, stars and milestones. Confetti and fireworks
+over the lane or desk, guests cheering, a banner ("Birthday party: smash hit! +$620, rating +4"), a cheer, disco lights;
+under 3 s at 1x, tap to skip, play goes on underneath. They are listed under Today's wins.
+
+**Buttons**: what was broken and why. `toast()` is silent in calm play, so many buttons' answers ("not enough money",
+"done") went nowhere: they now show a short note (`say`). Data-screen Do buttons opened their tool or panel behind the
+Data screen; now they close it first. An alert's Fix only changed tab; now "Fix it" does the job (buy, stock, repair,
+hire) or says "Open <tab>". On a phone, Show me / staff tips did nothing visible (the drawer stayed shut). A locked tool
+ignored the tap; now it says why. Renamed or removed: the Coach's "Later" (now Plan it), alerts' "Snooze" (now Later),
+alerts' "On fire" level (now "Next up"), the Fit button (now Center). tests/buttons.js clicks every button (about 500)
+and checks something happened.
+
+**Camera** causes: a pinch measured the pan from the first finger's start, so lifting one finger jumped; pinch zoom had
+its own limits (0.35-3) unlike the camera's, so the anchor drifted at the ends; a right or middle drag whose button came
+up outside the window kept panning ("momentum"); jumping to an alert reset the zoom to 1.1x; a trackpad zoomed 15% per
+tiny wheel event. Center (the button, the 0 key, a double-tap on empty floor) now glides to fit the floor you own; again
+fits the whole lot. In 3D the fit allows for the wider near edge. tests/camera.js checks it on phone, landscape and
+desktop, 2D and 3D. Edge panning (on by default on Steam) is unchanged.
+
+**Results** (3 seeds x 18 maps). Campaign: 50/54 won (was 50/54). Walk-away owner: 0/54 (unchanged). Brought To You By
+(sponsors) 1/3 (was 0/3 after Dec 8; 1/3 before): bookings bring more ad money (about 3,500 of 5,000 by day 31 on a
+failed seed) but the rating floor still sinks it. Revival 2/3, Franchise 2 2/3, every other map 3/3. Golden replays
+re-exported (regulars gold d21, was d24; crew bronze d39, was gold d11, a seed swing; sponsors failed d21, was d19).

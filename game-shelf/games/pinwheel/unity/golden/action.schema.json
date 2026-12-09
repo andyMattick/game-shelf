@@ -180,6 +180,32 @@
     "t": {
      "type": "string",
      "enum": [
+      "movebook"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "lane": {
+     "type": "integer"
+    },
+    "from": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "lane",
+    "from"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "place"
      ]
     },
@@ -259,6 +285,27 @@
     "t",
     "id",
     "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "promo"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "enum": [
+      "theme"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id"
    ]
   },
   {
@@ -417,9 +464,9 @@
     "kind": {
      "type": "string",
      "enum": [
+      "obj",
       "problem",
-      "staff",
-      "obj"
+      "staff"
      ]
     },
     "id": {
