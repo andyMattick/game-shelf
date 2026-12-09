@@ -254,6 +254,9 @@ body.bigtext .card { zoom: 1; }
 .tmenu { display: flex; flex-direction: column; gap: .15rem; width: min(22rem, 100%); padding: .9rem 1rem 1rem; border-radius: 1.7rem; background: var(--panel); background-image: var(--thumb), var(--grain); background-blend-mode: normal, soft-light;
   box-shadow: inset 0 .22rem 0 rgba(255, 255, 255, .2), inset 0 -.28rem 0 rgba(0, 0, 0, .25), 0 .4rem 0 var(--edge), 0 1rem 1.6rem rgba(0, 0, 0, .5); }
 .tmenu button { width: 100%; margin: .38rem 0; }
+.tmenu .gs-row button { width: auto; margin: 0; flex: none; } /* Dec 8 2026: the Continue card's buttons sat in a row and each took the full menu width */
+.tmenu .gs-row .btn.go { padding: .55rem 1.2rem; }
+.tmenu .gs-row .btn.ghost { min-width: 44px; padding: .55rem .7rem; }
 .tmenu button.big { font-size: 1.3rem; padding: .75rem; }
 .tmenu .trow { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; margin-top: .3rem; }
 .tmenu .trow button { margin: 0; padding: .5rem .3rem; font-size: .88rem; }
