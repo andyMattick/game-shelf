@@ -141,6 +141,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-09",
+   "text": "Losing at pool comps a free bowling game, attractions reserved as party add-ons, seven contracts for the new attractions"
+  },
+  {
+   "date": "2026-12-09",
    "text": "Laser tag course designer with Watch, playable pool, roller rink DJ and events, mini golf designer and putting, long-drive bays, movie theater with invented films"
   },
   {
@@ -166,10 +170,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-08",
    "text": "Fix the Continue card on the start screen (buttons took the full menu width and squeezed the text)"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Pinwheel on phones: whole floor visible (pan past the edges, plot fits across, real screen height), Coach's tutorial card folds to one line, phone wording for the first step"
   }
  ]
 };
