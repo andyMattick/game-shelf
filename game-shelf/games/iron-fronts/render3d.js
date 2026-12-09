@@ -1002,7 +1002,7 @@
       updateCam(dt);
       // draw every frame while anything moves; when idle and frames are expensive (software rendering, old phones),
       // the waves, flags and pulsing rings tick over a few times a second instead
-      const active = dirty || moving || cur || queue.length || parts.length || tracers.length || labels.length || flags.length || tokens.length || (!reduced && st && st.wx && st.wx.length && drawCost < 45 && now - lastDraw > 40);
+      const active = dirty || moving || cur || queue.length || (ui.cb && performance.now() - ui.cb.t0 < ui.cb.dur * 1000) || (ui.orders && ui.orders.some(o => o.grow && performance.now() - o.grow < 900)) || parts.length || tracers.length || labels.length || flags.length || tokens.length || (!reduced && st && st.wx && st.wx.length && drawCost < 45 && now - lastDraw > 40);
       if (root.IF_TEST_SPEED && drawCost > 40 ? now - lastDraw > 400 : (active || drawCost < 18 || now - lastDraw > (drawCost < 60 ? 120 : 450))) {
         const t0 = performance.now();
         if (hlDirty || aim || ui.dests || ui.marks || ui.intelX || ui.battleAt != null || fighting != null || wasFight) { wasFight = fighting != null; updatePal(); }
@@ -1217,6 +1217,19 @@
       }
     }
     // the attacker's own orders, as chinagraph arrows on the map (decoys dashed in brass)
+    // the codebreakers' reveal: every intercept station pulses and sends radio waves toward the enemy (ui.cb, set by
+    // the dock for a few seconds; only transforms of a few arcs a frame)
+    function drawCodebreak() {
+      const cb = ui.cb; if (!cb) return; const age = (performance.now() - cb.t0) / 1000; if (age > cb.dur) return;
+      const fade = Math.min(1, age * 3, (cb.dur - age) * 2);
+      for (const s of cb.st) {
+        const a = project(ptOf(s.x)); if (!a) continue; const b = s.aim != null ? project(ptOf(s.aim)) : null;
+        const ang = b ? Math.atan2(b[1] - a[1], b[0] - a[0]) : -Math.PI / 2, col = s.mine ? '127,208,240' : '240,162,58';
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 3; i++) { const k = (age * 0.9 + i / 3) % 1, r = 10 + k * 60; ctx.strokeStyle = `rgba(${col},${(1 - k) * 0.9 * fade})`; ctx.beginPath(); ctx.arc(a[0], a[1] - 8, r, ang - 0.6, ang + 0.6); ctx.stroke(); }
+        const p = 0.5 + 0.5 * Math.sin(age * 9); ctx.fillStyle = `rgba(${col},${0.35 + 0.4 * p * fade})`; ctx.beginPath(); ctx.arc(a[0], a[1] - 8, 7 + 4 * p, 0, TAU); ctx.fill();
+      }
+    }
     function drawOrders() {
       const list = (ui.orders || []).concat(ui.intents || []);
       if (!list.length) return;
@@ -1224,7 +1237,10 @@
       for (const o of list) {
         const A = ptOf(o.from), B = ptOf(o.to), L = Math.hypot(B[0] - A[0], B[2] - A[2]), lift = Math.min(1.3, 0.2 + L * 0.22), sp = [];
         for (let i = 0; i <= 28; i++) { const u = 0.06 + 0.86 * i / 28, pp = project([A[0] + (B[0] - A[0]) * u, Math.max(A[1], 0) + (Math.max(B[1], 0) - Math.max(A[1], 0)) * u + Math.sin(u * Math.PI) * lift + 0.06, A[2] + (B[2] - A[2]) * u]); if (pp) sp.push(pp); }
-        if (sp.length < 3) continue;
+        if (sp.length < 4) continue;
+        // a cracked order's arrow draws itself across the map (the codebreakers' reveal); its tag waits for the end
+        const grow = o.grow ? Math.max(0, Math.min(1, (performance.now() - o.grow) / 750)) : 1;
+        if (grow < 1) { if (grow <= 0) continue; sp.length = Math.min(sp.length, Math.max(4, Math.ceil(sp.length * grow))); }
         // simultaneous rounds: your own plan (your colour), enemy orders your codebreakers cracked (blue, dashed) and
         // yours the enemy cracked (SEEN)
         const col = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : o.loose ? '#a77cff' : '#d9483a';
@@ -1234,7 +1250,7 @@
         const a = sp[sp.length - 1], b0 = sp[sp.length - 4], ang = Math.atan2(a[1] - b0[1], a[0] - b0[0]);
         ctx.beginPath(); ctx.moveTo(a[0] + Math.cos(ang) * 10, a[1] + Math.sin(ang) * 10); ctx.lineTo(a[0] + Math.cos(ang + 2.5) * 14, a[1] + Math.sin(ang + 2.5) * 14); ctx.lineTo(a[0] + Math.cos(ang - 2.5) * 14, a[1] + Math.sin(ang - 2.5) * 14); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
         // its tag (DECOY, or how many units) is placed later, once the stack badges have taken their places
-        const txt = o.cracked ? `INTERCEPTED ${o.n || ''}`.trim() : o.seen ? `SEEN ${o.n || ''}`.trim() : o.decoy ? 'DECOY' : o.intent ? `NEXT ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!(o.decoy || o.cracked || o.seen), far: o.cracked ? 'I' : o.seen ? 'S' : 'D' });
+        const txt = grow < 1 ? '' : o.cracked ? `INTERCEPTED ${o.n || ''}`.trim() : o.seen ? `SEEN ${o.n || ''}`.trim() : o.decoy ? 'DECOY' : o.intent ? `NEXT ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!(o.decoy || o.cracked || o.seen), far: o.cracked ? 'I' : o.seen ? 'S' : 'D' });
       }
     }
     // the orders' tags: on the arrow if that spot is free, else pushed off to one side with a leader line to the arrow,
@@ -1272,7 +1288,7 @@
       if (!st || !vis) return;
       ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const pulse = 0.5 + 0.5 * Math.sin(t * 5), ppu = 1 / uPx;
-      drawWeather(); drawOrders(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      drawWeather(); drawOrders(); drawCodebreak(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       // 1. stack badges first (they are what you tap)
       const badges = [];
       // every stack's foot is kept clear: a badge never sits on another stack's models, so a tap there is unambiguous
@@ -1485,9 +1501,10 @@
         if (ui.sel != null) { const [sx, sy] = toS(N[ui.sel].x, N[ui.sel].y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 20, 0, TAU); ctx.stroke(); }
         // weather, orders and intercepts, flat
         if (st && st.wx) for (const w of st.wx) for (const x of w.nodes) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = w.kind === 'snow' ? 'rgba(240,246,255,.55)' : 'rgba(30,40,55,.45)'; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(w.kind === 'snow' ? '❄' : w.kind === 'storm' ? '⚡' : '☂', sx, sy - 14); }
-        for (const o of (ui.orders || []).concat(ui.intents || [])) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y); ctx.strokeStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent || o.cracked || o.seen ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
+        for (const o of (ui.orders || []).concat(ui.intents || [])) { const g = o.grow ? Math.max(0, Math.min(1, (performance.now() - o.grow) / 750)) : 1; if (g <= 0) continue; const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx0, by0] = toS(N[o.to].x, N[o.to].y), bx = ax + (bx0 - ax) * g, by = ay + (by0 - ay) * g; ctx.strokeStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent || o.cracked || o.seen ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
         if (st.wire) for (let x = 0; x < N.length; x++) if (st.wire[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#e8e2d0'; ctx.fillText('#WIRE', sx, sy + 22); }
         if (st.stn) for (let x = 0; x < N.length; x++) if (st.stn[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#7fd0f0'; ctx.fillText('📡', sx - 16, sy - 16); }
+        if (ui.cb) { const age = (performance.now() - ui.cb.t0) / 1000; if (age < ui.cb.dur) for (const c of ui.cb.st) { const [sx, sy] = toS(N[c.x].x, N[c.x].y); ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const k = (age * 0.9 + i / 3) % 1; ctx.strokeStyle = `rgba(${c.mine ? '127,208,240' : '240,162,58'},${(1 - k) * 0.9})`; ctx.beginPath(); ctx.arc(sx - 16, sy - 16, 8 + k * 46, 0, TAU); ctx.stroke(); } } }
         for (const m of ui.mines || []) { const [sx, sy] = toS(N[m.at].x, N[m.at].y); ctx.fillStyle = m.own ? '#9fb0c0' : '#e0603a'; ctx.fillText('✷', sx + 16, sy - 16); }
         for (const it of ui.intel || []) { const [sx, sy] = toS(N[it.x].x, N[it.x].y); ctx.fillStyle = it.kind === 'target' ? '#d93a2b' : '#e2702a'; ctx.fillText(it.kind === 'target' ? '⚔' : '◎', sx, sy - 22); }
       }

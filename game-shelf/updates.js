@@ -19,6 +19,10 @@ window.ARCADE_UPDATES = {
  "iron-fronts": [
   {
    "date": "2026-12-08",
+   "text": "Codebreaking by intercept-station dice (pairs read deeper), animated codebreakers reveal, online save-race fix"
+  },
+  {
+   "date": "2026-12-08",
    "text": "Free units are a pick 3 of 5 that everyone can see coming, border-clash retreat rule, intercept station"
   },
   {
@@ -131,6 +135,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-08",
+   "text": "Fix the Continue card on the start screen (buttons took the full menu width and squeezed the text)"
+  },
+  {
+   "date": "2026-12-08",
    "text": "Pinwheel on phones: whole floor visible (pan past the edges, plot fits across, real screen height), Coach's tutorial card folds to one line, phone wording for the first step"
   },
   {
@@ -156,10 +164,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Marge the ball thief and her empire (car, food truck, shop, crew), Pro Shop, shoes at the Front Desk and Shoe Racks, campaign retuned (repair costs counted, booked parties first)"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Parties bowl together, front desk check-in and clerk, birthday and league decorations, cheaper land with EXPAND signs, buzz, wear, theft and closures, prices that matter, one ball report, loud trouble, coupon days, cosmic bowling"
   }
  ]
 };

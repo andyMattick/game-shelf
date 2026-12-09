@@ -52,8 +52,8 @@ game is still there: switch on **Take turns** on the start screen. Old saves loa
    once and move from the next round (as in Take turns, where they arrive at the end of the turn).
 2. **Plan** (in secret). Tap a stack, then where it goes: red to attack, gold to move. Land, sea and air, attacks and
    ordinary moves, all in one plan; your arrows show on the map. Press **Done**.
-3. **Codebreakers.** The plans go out "in code". When everyone is done, each side's codebreakers crack a few enemy
-   orders: they show as "🔓 Intercepted: 4 infantry Kiev → Smolensk" in the dock and as blue dashed arrows tagged
+3. **Codebreakers.** The plans go out "in code". When everyone is done, each side's intercept stations roll a die each
+   and crack the enemy orders the dice point at: they show as "🔓 Intercepted: 4 infantry Kiev → Smolensk" in the dock and as blue dashed arrows tagged
    INTERCEPTED on the map; your own orders the enemy cracked are tagged SEEN. Change your plan if you like, Done again.
 4. **Every move at once**, then the **battles one at a time**, in a fixed order shown in the dock and the war diary:
    border clashes, sea battles, troops landing from the sea, land battles and bombing raids.
@@ -61,18 +61,38 @@ game is still there: switch on **Take turns** on the start screen. Old saves loa
 6. **Income:** planes fly home, battleships are repaired, everyone collects money. The top bar shows ✓ (done) or …
    (still planning) by every power all round long.
 
-**How many orders are cracked** (`CODEBREAK` in `engine.js`, the one place to tune it): with Signals off, 2 a side
-each round. With Signals on, the side's best codebreaking level sets it: levels 0-1 crack 1, 2-3 crack 2, 4-5 crack 3
-(so the Soviets, who start at level 2, crack 2 German orders; Germany, at 0, cracks 1). Which orders is fixed by a hash
-of the war, the round and the order, never the dice. Huts, captured codebooks and new ciphers change the levels as
-before; the old sealed orders, decoys and reactions belong to Take turns only.
+**How many orders are cracked: intercept stations and dice** (Andy, Dec 8, 19:02 and 19:17; `CODEBREAK` in
+`engine.js`, the one place to tune it). In simultaneous rounds only stations break codes: no stations, nothing cracked.
+When every plan is sealed, each side rolls one die per 📡 station it holds (up to 5, `CODEBREAK.stn`), from the war's
+dice, so a replay rolls the same. The enemy side's orders are numbered 1 to 5 (`CODEBREAK.slots`) in a fixed order
+(sorted by a hash of the war, round and order, so nobody can choose which of theirs is "order 1"). A die of 1-5 cracks
+that order if it exists; a 6 cracks nothing. **Two enemy players** (I decided): one list for the whole enemy side,
+taking turns: with two players, 1, 3 and 5 are the first player's orders (in seat order) and 2 and 4 the second's.
 
-**📡 Intercept station** (Andy approved, Dec 8, 16:13): a building bought for $16 (`XCOST.stn`, a real choice against
-5 infantry) and placed like a factory, in a territory the power has held since the start of the round. Each one adds
-+1 enemy order cracked a round, up to +2 a side (`CODEBREAK.stn`). It follows the game's rule for factories: it stays
-with its territory, so an enemy that takes the territory gets its use. Shown as a 📡 pin on the map (2D and 3D). Only
-in simultaneous rounds (Take turns has no cracked orders). Bots buy one (up to two a side) in the first six rounds when
-they have $34 or more, and place it far from the front.
+**How deep a crack reads** (Andy, 19:17: "if you roll 2 on the same line, you get code breaker next level on that
+line"): each cracked order is read on the Signals ladder, like the Take-turns telegram: **1** where it starts; **2** +
+its target (the plan's main blow, its biggest order, stays blacked out █████); **3** + its size (small, medium, large);
+**4** + the kinds of troops (and a bombing raid); **5** every unit (and mines dropped), which reads like "Intercepted:
+4 infantry Kiev → Smolensk". A single die reads at the side's own codebreaking level with Signals on (points, huts,
+captured codebooks, ciphers and head starts all count, as in Take turns), or at level 3 with Signals off
+(`CODEBREAK.plain`); never below 1 (`CODEBREAK.floor`). Each matching die after the first adds a level to that order: a
+pair +1, a triple +2, up to 5. (The floor comes first, so a pair at level 0 reads at 2.) Only what the level allows is
+ever sent to the other side: the cracked seat's screen works it out from its plan, and the open checks it.
+
+**The codebreakers' reveal** (Andy, 19:20: "this will be a highlight"): every 📡 station on the map pulses and sends
+radio waves toward the enemy; the dice tumble in and land (a 6 fizzles: static, NO SIGNAL; matching dice snap together
+with a chime and a PAIR / TRIPLE badge); each cracked order appears as a scrambled telegram strip that decodes letter by
+letter, split-flap style, to its level (the lines above stay blacked out, and a pair visibly unscrambles one more line);
+then its arrow draws itself across the map with its INTERCEPTED tag; then, briefly, what the enemy cracked of yours.
+About 4-8 seconds; a tap skips to the end; ▶ Replay stays in the dock. Only your own side's cracks, never behind a
+pass-the-device curtain; with reduced motion it shows the end at once. It is only a show: the game state has already
+moved on, so bots and tests never wait for it. DOM and CSS transforms for the box; a few arcs a frame on the map.
+
+**📡 Intercept station**: a building bought for $10 each (`XCOST.stn`; 1-2 are a normal buy, all 5 = $50 a big one)
+and placed like a factory, in a territory the power has held since the start of the round. Several can be bought in one
+round, up to 5 a side. It stays with its territory, so an enemy that takes it gets its die. Shown as a 📡 pin on the map
+(2D and 3D). Only in simultaneous rounds (with Signals on, huts and ciphers can be bought there too: they set the level cracks read at). Bots buy one at a time, about every other round when they can spare it,
+aiming at 1 in round 1, 2 by round 4, then 3 (4 from $50, 5 from $70: more dice, more pairs). In the revise, bots read a crack at its level: exact units at 5, a guess from its size and kinds at 3-4, only where it starts below that, and place them far from the front.
 
 **Rules I had to decide (Andy can change any of them)**
 - **Border clash** (units passing each other): enemy groups that cross the *same border in opposite directions*
@@ -508,6 +528,27 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
+- **Station dice, cracks read on the ladder, and the codebreakers' reveal (Dec 8, 2026, night).** All-bot wars in
+  simultaneous rounds, 100 a theater, mixed options (`tests/simul-sim.js`), 0 rule errors, 0 peeks, no cracked order
+  ever showing more than its level:
+
+  | simultaneous | Axis | Allies | notes |
+  |---|---|---|---|
+  | Eastern, before (free cracks) | 48% | 52% | |
+  | Eastern, now | 42% | 58% | 28 cracks a war (levels 1-5: 663, 1150, 771, 172, 64); 6.6 stations a war |
+  | Pacific, before | 60% | 40% | |
+  | Pacific, now | 59% | 41% | 12 cracks a war (319, 398, 348, 55, 61); 2.4 stations a war |
+
+  Eastern moved toward the Allies: with Signals on (the default) the Soviets start at codebreaking level 2 and Germany
+  at 0, so Soviet cracks read deeper. Still inside 35-65; the victory shift (`victory.simul`, now −3) can move it back.
+  Rules tests: `tests/simul.js` 92/92 (no stations, die-to-order, a 5 with fewer than 5 orders, a 6, pairs and
+  triples, the cap of 5 dice and 5 stations, the same war rolls the same dice, two enemy players' numbering, Signals on
+  and off, the level floor), `tests/defenses.js` 54/54, `tests/signals.js` 70/70, `tests/explain.js` 46/46.
+  Browser: `tests/browser-simul.js` phone and desktop (the reveal starts by itself, ends by itself, Replay, a tap skips,
+  "See the map"; screenshots `tests/shots/codebreak-<phone|desktop>-1-start … 5-map.jpg`, and with `VIDEO=1` a clip,
+  `tests/shots/codebreak-phone.webm`); `tests/online.js` (two tabs to the end of a war). The two-tab run found a race
+  in the local rooms (two screens writing the same version at once, one write lost): `net.js` and `onDoc` now take
+  the stored copy and the lost move is made again.
 - **Pick 3 of 5, the new border-clash rule and the intercept station (Dec 8, 2026, evening).** All-bot wars, 100 a
   theater and mode, mixed options (`tests/simul-sim.js`, `tests/sim.js`), 0 rule errors, 0 peeks:
 

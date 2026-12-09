@@ -30,8 +30,8 @@
   const LANDK = KINDS.filter(k => K[k].cls === 'land'), AIRK = KINDS.filter(k => K[k].cls === 'air'), SEAK = KINDS.filter(k => K[k].cls === 'sea');
   const FAC_COST = 15;
   // Signals: special purchases (a codebreakers' hut, a new cipher) and the price of every decoy order after the first
-  // stn: an intercept station (simultaneous rounds): +1 enemy order cracked a round, up to CODEBREAK.stn a side
-  const XCOST = { fac: FAC_COST, hut: 12, cipher: 10, stn: 16 }, XKEYS = ['fac', 'hut', 'cipher', 'stn'], DECOY_COST = 2, MAX_LVL = 5;
+  // stn: an intercept station (simultaneous rounds): one codebreaking die a round, up to CODEBREAK.stn a side
+  const XCOST = { fac: FAC_COST, hut: 12, cipher: 10, stn: 10 }, XKEYS = ['fac', 'hut', 'cipher', 'stn'], DECOY_COST = 2, MAX_LVL = 5;
   const isLand = k => K[k].cls === 'land', isAir = k => K[k].cls === 'air', isSea = k => K[k].cls === 'sea';
   const fights = k => K[k].att > 0 || K[k].def > 0;   // AA guns and transports don't
 
@@ -912,7 +912,7 @@
     fx(st, 'leak', { pw, where, lvl: st.sig.lvl.slice() });
   }
   function specialError(st, pw, k, n) {
-    if (k === 'stn') { if (!st.sr && !(st.opts && st.opts.simul)) return 'Intercept stations work in simultaneous rounds (codebreakers crack orders there).'; if (n > 1) return 'One intercept station a round.'; return null; }
+    if (k === 'stn') { if (!st.sr && !st.simRound && !(st.opts && st.opts.simul)) return 'Intercept stations work in simultaneous rounds (codebreakers crack orders there).'; if (stations(st, team(st, pw)) + n > CODEBREAK.stn) return `Up to ${CODEBREAK.stn} intercept stations a side (one die each).`; return null; }
     if (k === 'hut' || k === 'cipher') {
       if (!st.sig) return 'There is no codebreaking in this game (Signals is off).';
       if (n > 1) return k === 'hut' ? 'One codebreakers\' hut a side.' : 'One new cipher a turn.';
@@ -1402,15 +1402,38 @@
    * itself on its own screen; when everyone is sealed each side opens its plan, and check() refuses a plan that doesn't
    * match its seal (or cracked orders that don't match the first plan). So a saved game or an online room holds only
    * hashes, "done" marks and, once published, the cracked orders. */
-  const CODEBREAK = { base: 2, min: 1, max: 3, stn: 2 };   // orders cracked each round, per side: the one place to tune it (stn: the most intercept stations add)
-  // with Signals on the side's best codebreaking level sets it (levels 0-1: 1, 2-3: 2, 4-5: 3); off: CODEBREAK.base
+  const CODEBREAK = { stn: 5, slots: 5, plain: 3, floor: 1 };   // the one place to tune it: the most stations (dice) a side uses; how many orders are numbered; the level a single crack reads at with Signals off; the lowest level a cracked order shows
+  /* Codebreaking in simultaneous rounds (Andy, Dec 8, 19:02: "you have to buy the stations in order to break any
+   * codes. 1 cracks 1 of the codes (roll a dice to see which one), 2 cracks 2, etc with a 6 meaning you don't crack any
+   * ...up to 5 stations"; 19:17: "if you roll 2 on the same line, you get code breaker next level on that line"): no
+   * stations, nothing cracked. When every plan is sealed, each side rolls one die per station it holds (up to 5), from
+   * the war's dice. The enemy side's orders are numbered 1-5 in a fixed order (a hash of the war, the round and the
+   * order): one list for the whole enemy side; with two enemy players, numbers 1, 3, 5 are the first player's 1st, 2nd
+   * and 3rd orders and 2, 4 the second's. A die cracks the order with its number, if there is one; a 6 cracks nothing.
+   * The order is read on the Signals ladder (0-5, as the Take-turns telegram): with Signals on at the side's own
+   * codebreaking level, with Signals off at level 3; each matching die after the first (a pair, a triple) reads that
+   * order one level deeper, up to 5, and a cracked order never shows below level 1. */
   // intercept stations a side holds now (a station goes with its territory, like a factory)
   const stations = (st, tm) => st.stn ? st.stn.reduce((n, v, x) => n + (v && st.own[x] >= 0 && team(st, st.own[x]) === tm ? 1 : 0), 0) : 0;
-  function crackCount(st, tm) {
-    const bonus = Math.min(CODEBREAK.stn, stations(st, tm));
-    if (!st.sig) return CODEBREAK.base + bonus;
-    const L = Math.max(0, ...POW(st).filter(p => p.team === tm).map(p => st.sig.lvl[p.id]));
-    return Math.max(CODEBREAK.min, Math.min(CODEBREAK.max, 1 + Math.floor(L / 2))) + bonus;
+  const stationDice = (st, tm) => Math.min(CODEBREAK.stn, stations(st, tm));
+  function crackCount(st, tm) { return stationDice(st, tm); }
+  // the numbers that crack (1-5) and how many dice showed each: [{ v, n }]
+  const diceCracks = d => { const out = []; for (let v = 1; v <= CODEBREAK.slots; v++) { const n = (d || []).filter(x => x === v).length; if (n) out.push({ v, n }); } return out; };
+  const diceHits = d => diceCracks(d).map(c => c.v);
+  // the level a side reads a crack at: its codebreaking level (Signals on) or 3, +1 for each matching die, 1 to 5
+  function crackBase(st, tm) { if (!st.sig) return CODEBREAK.plain; let L = 0; for (const p of POW(st)) if (p.team === tm && alive(st, p.id)) L = Math.max(L, st.sig.lvl[p.id] || 0); return L; }
+  const crackLevel = (st, tm, n) => Math.min(MAX_LVL, Math.max(CODEBREAK.floor, crackBase(st, tm)) + (n || 1) - 1);   // the floor is for a single crack, so a pair at level 0 reads at 2
+  // one cracked order, read at level L (the telegram's ladder): 1 where it starts; 2 + its target, unless it is the
+  // plan's main blow (blacked out); 3 every target and its size; 4 + the kinds of troops (and a bombing raid);
+  // 5 everything (the units, and mines dropped)
+  function crackRead(o, L, main) {
+    const q = { pw: o.pw, from: o.from, lvl: L };
+    if (L >= 3 || (L === 2 && !main)) q.to = o.to; else if (L === 2) q.gar = 1;
+    if (L >= 2 && main) q.big = 1;
+    if (L >= 3) q.size = sizeOf(tot(o.u));
+    if (L >= 4) { q.cats = [...new Set(Object.keys(o.u).map(CAT))].sort(); if (o.raid) q.raid = 1; }
+    if (L >= 5) { q.u = Object.assign({}, o.u); if (o.mine) q.mine = 1; }
+    return q;
   }
   const SIM_STEPS = ['sbuy', 'splan', 'srevise'];
   const canon = x => Array.isArray(x) ? '[' + x.map(canon).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}' : JSON.stringify(x === undefined ? null : x);
@@ -1444,6 +1467,7 @@
     if (st.phase !== 'play' || !st.sr) return [];
     if (st.mc) return st.mc.who.filter(s => !st.mc.done[s]).map(s => seatPw(st, s));
     const w = st.sr.wait, b = st.battle;
+    if (w && w.leaking) return w.who.filter(s => st.sr.leak[s] == null).map(s => seatPw(st, s));
     if (w) return w.who.filter(s => (w.opening ? w.open[s] == null : w.seal[s] == null)).map(s => seatPw(st, s));
     if (b) { if (b.stage === 'need' && b.need.length) return [b.need[0].side === 'A' ? b.A : b.D]; return [b.stage === 'decide' && b.dec === 'D' ? b.D : b.A]; }
     return [];
@@ -1563,13 +1587,19 @@
   // the orders of this plan that the enemy cracks: a few of its moves, picked by a hash of the game, the round and the
   // order (never the dice), as many as the enemy side's codebreakers manage (crackCount). Public once sealed.
   function simLeak(st, seat, plan) {
-    const tm = st.players[seat].team, foe = tm === 'axis' ? 'allies' : 'axis', n = crackCount(st, foe);
+    const tm = st.players[seat].team, foe = tm === 'axis' ? 'allies' : 'axis';
+    const cracks = diceCracks(((st.sr && st.sr.dice) || {})[foe]), side = st.players.map((p, i) => i).filter(i => st.players[i].team === tm && seatAlive(st, i)), k = Math.max(1, side.length), me = side.indexOf(seat);
     const list = ((plan && plan.moves) || []).map((m, i) => {
       const u = {}; for (const id of m.ids || []) { const q = byId(st, id); if (q) u[q.k] = (u[q.k] || 0) + 1; }
       return { pw: m.pw, from: m.from, to: m.to, u, raid: m.raid ? 1 : 0, mine: m.mine ? 1 : 0, key: hsh(st.gid, st.round, seat, m.from, m.to, (m.ids || [])[0] | 0, i, 97) };
     }).filter(o => tot(o.u));   // a move that drops mines is cracked like any other (and gives the minefield away)
     list.sort((a, b) => a.key - b.key);
-    return list.slice(0, n).map(o => { const q = { pw: o.pw, from: o.from, to: o.to, u: o.u, raid: o.raid || 0 }; if (o.mine) q.mine = 1; return q; });
+    // the main blow: the biggest order (level 2 blacks out its target)
+    let big = null; for (const o of list) if (!big || tot(o.u) > tot(big.u)) big = o;
+    // this seat's orders numbered within its side's list; the dice that point at them, each read at its level
+    const out = [];
+    for (const c of cracks) { if ((c.v - 1) % k !== me) continue; const o = list[Math.floor((c.v - 1) / k)]; if (!o) continue; const q = crackRead(o, crackLevel(st, foe, c.n), o === big); q.v = c.v; q.n = c.n; out.push(q); }
+    return out;
   }
 
   // ---------- the secret phases: seal, take back, open ----------
@@ -1584,16 +1614,19 @@
         return playError(st, p, a.id);
       }
       if (a.t === 'seal') {
-        if (w.opening) return 'Everyone is done: the plans are being opened.';
+        if (w.opening || w.leaking) return 'Everyone is done: the plans are being opened.';
         if (w.seal[seat] != null) return 'You are already done.';
         if (typeof a.h !== 'string' || !/^[a-z0-9]{4,30}$/.test(a.h)) return 'That seal is broken.';
-        if (w.kind === 'plan') {
-          if (!Array.isArray(a.leak) || a.leak.length > CODEBREAK.max + CODEBREAK.stn) return 'That intercept is broken.';
-          for (const o of a.leak) if (!o || !st.players[seat].powers.includes(o.pw) || !nodes(st)[o.from] || !nodes(st)[o.to] || !o.u || typeof o.u !== 'object' || Object.keys(o.u).some(k => !K[k] || !(o.u[k] >= 1))) return 'That intercept is broken.';
-        } else if (a.leak != null) return 'That seal is broken.';
+        if (a.leak != null) return 'That seal is broken.';
         return null;
       }
-      if (a.t === 'unseal') return !w.opening && w.seal[seat] != null ? null : 'Nothing to take back.';
+      if (a.t === 'leak') {
+        if (!w.leaking || sr.leak[seat] != null) return 'Nothing to send now.';
+        if (!Array.isArray(a.leak) || a.leak.length > CODEBREAK.slots) return 'That intercept is broken.';
+        for (const o of a.leak) if (!o || !st.players[seat].powers.includes(o.pw) || !nodes(st)[o.from] || (o.to != null && !nodes(st)[o.to]) || !(o.lvl >= 1 && o.lvl <= MAX_LVL) || (o.u != null && (typeof o.u !== 'object' || Object.keys(o.u).some(k => !K[k] || !(o.u[k] >= 1))))) return 'That intercept is broken.';
+        return null;
+      }
+      if (a.t === 'unseal') return !w.opening && !w.leaking && w.seal[seat] != null ? null : 'Nothing to take back.';
       if (a.t === 'open') {
         if (!w.opening) return 'Not everyone is done yet.';
         if (w.open[seat] != null) return 'Already opened.';
@@ -1622,12 +1655,13 @@
       fx(st, 'reseal', { by: p }); return;
     }
     if (w && a.t === 'seal') {
-      w.seal[seat] = a.h; if (w.kind === 'plan') sr.leak[seat] = a.leak.map(o => { const q = { pw: o.pw, from: o.from, to: o.to, u: Object.assign({}, o.u), raid: o.raid ? 1 : 0 }; if (o.mine) q.mine = 1; return q; });
+      w.seal[seat] = a.h;
       fx(st, 'sealed', { seat, ph: w.kind });
       if (w.who.every(s => w.seal[s] != null)) simAllSealed(st);
       return;
     }
-    if (w && a.t === 'unseal') { delete w.seal[seat]; if (w.kind === 'plan') delete sr.leak[seat]; fx(st, 'unsealed', { seat, ph: w.kind }); return; }
+    if (w && a.t === 'leak') { sr.leak[seat] = a.leak.map(o => JSON.parse(JSON.stringify(o))); if (w.who.every(s => sr.leak[s] != null)) simIntel(st); return; }
+    if (w && a.t === 'unseal') { delete w.seal[seat]; fx(st, 'unsealed', { seat, ph: w.kind }); return; }
     if (w && a.t === 'open') { w.open[seat] = { plan: stripPlan(a.plan) }; if (w.who.every(s => w.open[s] != null)) simAllOpen(st); return; }
     const b = st.battle;
     if (a.t === 'fight') { fightRound(st); if (a.all) while (st.battle === b && b.stage === 'decide' && actor(st) === pw) fightRound(st); return; }
@@ -1637,17 +1671,40 @@
   function simAllSealed(st) {
     const sr = st.sr, w = sr.wait, P = POW(st), N = nodes(st);
     if (w.kind === 'plan') {
-      sr.s1 = Object.assign({}, w.seal); sr.intel = [];
+      // the stations' dice, from the war's dice; each seat then sends the orders they point at (seats no die points
+      // at have nothing to send)
+      sr.s1 = Object.assign({}, w.seal); sr.leak = {}; sr.dice = {};
+      for (const tm of ['axis', 'allies']) { const n = stationDice(st, tm); sr.dice[tm] = []; for (let i = 0; i < n; i++) sr.dice[tm].push(d6(st)); }
+      for (const tm of ['axis', 'allies']) if (P.some(p => p.team === tm) && sr.dice[tm].length) { const d = sr.dice[tm], c = diceCracks(d), six = d.filter(v => v === 6).length; log(st, `📡 ${tm === 'axis' ? 'Axis' : 'Allied'} intercept stations roll ${d.join(', ')}${c.length ? ': ' + c.map(x => `order ${x.v} at level ${crackLevel(st, tm, x.n)}${x.n === 2 ? ' (a pair)' : x.n === 3 ? ' (a triple)' : x.n > 3 ? ` (${x.n} of a kind)` : ''}`).join(', ') : ''}${six ? `; ${six === 1 ? 'a 6' : six + ' sixes'} missed` : ''}.`, null); }
+      fx(st, 'dice', { round: st.round, dice: JSON.parse(JSON.stringify(sr.dice)) });
+      const side = tm => st.players.map((p, i) => i).filter(i => st.players[i].team === tm && seatAlive(st, i));
+      for (const s of w.who) { const tm = st.players[s].team, foe = tm === 'axis' ? 'allies' : 'axis', k = Math.max(1, side(tm).length), me = side(tm).indexOf(s); if (!diceHits(sr.dice[foe]).some(v => (v - 1) % k === me)) sr.leak[s] = []; }
+      w.leaking = true;
+      if (w.who.every(s => sr.leak[s] != null)) simIntel(st);
+      return;
+    }
+    w.opening = true; fx(st, 'opening', { ph: w.kind });
+    if (!w.who.length) simAllOpen(st);
+  }
+  // a cracked order in words, at its level ("4 infantry Kiev → Smolensk" at level 5)
+  function crackText(st, o) {
+    const N = nodes(st), W = { S: 'small', M: 'medium', L: 'large' };
+    if (o.to == null && !o.gar) return `an attack from ${N[o.from].name} (target unreadable) [level ${o.lvl}]`;
+    const what = o.u ? desc(o.u) : o.size ? `a ${W[o.size]} force${o.cats ? ' (' + o.cats.map(c => CAT_NAME[c]).join(' and ') + ')' : ''}` : 'an attack';
+    return `${what} ${N[o.from].name} → ${o.to != null ? N[o.to].name : '█████ (the main blow)'}${o.raid ? ' (bombing raid)' : ''} [level ${o.lvl}]`;
+  }
+  function simIntel(st) {
+    const sr = st.sr, w = sr.wait, P = POW(st), N = nodes(st);
+    {
+      sr.intel = []; w.leaking = false;
       for (const s of w.who) for (const o of sr.leak[s] || []) sr.intel.push(Object.assign({ seat: s }, o));
       for (const tm of ['allies', 'axis']) {
         const got = sr.intel.filter(o => team(st, o.pw) !== tm); if (!P.some(p => p.team === tm)) continue;
-        log(st, `📡 ${tm === 'axis' ? 'Axis' : 'Allied'} codebreakers crack ${got.length} enemy order${got.length === 1 ? '' : 's'}${got.length ? ': ' + got.map(o => `${desc(o.u)} ${N[o.from].name} → ${N[o.to].name}`).join('; ') : ''}.`, null, got.length > 0);
+        log(st, `📡 ${tm === 'axis' ? 'Axis' : 'Allied'} codebreakers crack ${got.length} enemy order${got.length === 1 ? '' : 's'}${got.length ? ': ' + got.map(o => crackText(st, o)).join('; ') : ''}.`, null, got.length > 0);
       }
       fx(st, 'intel', { round: st.round, intel: sr.intel.map(o => Object.assign({}, o)) });
       simWait(st, 'revise'); return;
     }
-    w.opening = true; fx(st, 'opening', { ph: w.kind });
-    if (!w.who.length) simAllOpen(st);
   }
   function simAllOpen(st) {
     const w = st.sr.wait;
@@ -1991,6 +2048,6 @@
     CODEBREAK, SIM_STEPS, crackCount, simHash, simActors, simBase, simProject, simAddMove, simFilterMoves, simBuyProject, simPlanError, simLeak, simCanRetreat, simRetreatTo, planHostile, canon, placeOn: doPlace,
     // barbed wire and mines
     MINE, mineHash, wireOf, wireError, stayers, mineZones, mineMoveError, surface, ACE, WINS, aceLevel, aceBonus, nextWins,
-    DRAW_W, drawKinds, ensureDraws, pickFor, freePickError, clashThird, stations };
+    DRAW_W, drawKinds, ensureDraws, pickFor, freePickError, clashThird, stations, diceHits, diceCracks, crackBase, crackLevel, crackRead, crackText };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.IFE = E;
 })(typeof window !== 'undefined' ? window : globalThis);

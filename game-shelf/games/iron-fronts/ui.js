@@ -80,7 +80,7 @@
     if (len === 'short') return `<b>Short war:</b> after ${V.shortRounds} rounds, ${esc(ax)} ${wx} by holding <b>${V.axisShort} of the ${all}</b> victory cities (${nAx > 1 ? 'they start' : 'it starts'} with ${axStart}); otherwise ${esc(al)} ${wl}.${capText}`;
     return `<b>To the finish:</b> ${esc(ax)} ${wx} by holding <b>${V.axisFinish} of the ${all}</b> victory cities at the end of a round.${capText} If nobody has won after ${V.finishCap} rounds, ${esc(ax)} ${wx} if ${nAx > 1 ? 'they' : 'it'} still ${nAx > 1 ? 'hold' : 'holds'} ${V.capAxis} victory cities; otherwise ${esc(al)} ${wl}.`;
   }
-  const OPTS = [['turns', 'Take turns', 'The old way: one power at a time buys, attacks, fights, moves and places. Off (the default): every side plans at once, the codebreakers crack a few enemy orders, then all moves happen together.'],
+  const OPTS = [['turns', 'Take turns', 'The old way: one power at a time buys, attacks, fights, moves and places. Off (the default): every side plans at once, intercept stations roll dice to crack enemy orders, then all moves happen together.'],
     ['signals', 'Signals: codebreaking', 'Seal your attack orders first; the enemy intercepts them, decoded to its codebreaking level, and may react.'],
     ['events', 'Event cards', 'A card from real history each round: the early deck favours the Axis, the middle is even, the late deck favours the Allies.'],
     ['weather', 'Weather', 'Mud, snow, typhoons and monsoon: a region under weather is cut off for the round.'],
@@ -90,7 +90,7 @@
     const T = TH(), ex = T.extras.filter(x => x.opt === 'aid');
     for (const [k, name0, sub0] of OPTS) {
       let name = name0, sub = sub0;
-      if (k === 'signals' && !opts.turns) sub = 'Codebreaking levels: the better your codebreakers, the more enemy orders they crack each round (1 to 3). Huts, ciphers and captured codebooks change the levels.';
+      if (k === 'signals' && !opts.turns) sub = 'Codebreaking levels (0 to 5), huts and new ciphers. When you Take turns: sealed orders and decoys too. In simultaneous rounds intercept stations roll the dice, and your level sets how much of each cracked order you read (without this option: level 3).';
       if (k === 'aid') { if (!ex.length) continue; name = ex.map(x => x.name).join(' and '); sub = ex.map(x => x.text).join(' '); }
       const b = el('button', 'opt', `<i></i><span>${esc(name)}<small>${esc(sub)}</small></span>`); b.setAttribute('aria-pressed', !!opts[k]);
       b.onclick = () => { opts[k] = !opts[k]; store.set('if:opts', opts); renderOpts(); if (k === 'turns') renderLen(); if (S.room && S.doc && S.doc.status === 'lobby') renderLobby(S.doc); };
@@ -236,7 +236,10 @@
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame(doc.game.th);
-      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (!S.game || doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; S.fxPlayed = doc.game.fx.seq; S.awayBuf = []; S.away = null; } S.game = doc.game; onState(); }
+      // (the same v from another writer: two screens' moves raced and only theirs was stored, so take it; ours is made again)
+      const raced = S.game && doc.game.v === S.game.v && doc.game.gid === S.game.gid && S.gameFrom && doc.writer && doc.writer !== S.gameFrom && JSON.stringify(doc.game) !== JSON.stringify(S.game);
+      S.gameFrom = doc.writer;
+      if (!S.game || raced || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (!S.game || doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; S.fxPlayed = doc.game.fx.seq; S.awayBuf = []; S.away = null; } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war: ' + E.TH.byId[doc.game.th].short, detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
       onlinePause(doc);
     }
@@ -325,7 +328,7 @@
     $('#camBar').classList.toggle('flat', R.mode !== '3d');
     setTimeout(() => R && !(S.game && S.game.battle) && R.overview(), 30);
   }
-  function showTitle() { clearTimeout(S.botT); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
+  function showTitle() { clearTimeout(S.botT); cbStop(); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
   // the camera rail: 🎯 snaps back to the whole board; turn, tilt and zoom
   $('#zoomIn').onclick = () => R && R.zoom(1.3); $('#zoomOut').onclick = () => R && R.zoom(1 / 1.3); $('#fitBtn').onclick = () => R && R.overview();
   $('#rotL').onclick = () => R && R.rotate(Math.PI / 4); $('#rotR').onclick = () => R && R.rotate(-Math.PI / 4);
@@ -470,6 +473,7 @@
   }
   function refresh() {
     const st = S.game; if (!st || !R) return;
+    if ((cbRun || S.cb || S.cbGrow) && (st.step !== 'srevise' || S.curtain != null)) cbStop();
     S.viewer = viewerSeat();
     // simultaneous rounds: while you plan, the map shows your own plan played out (the real board stays behind it)
     const view = st.sr ? simView(st) : st, ui = uiFor(st);
@@ -958,7 +962,7 @@
   const SIM_PHASE = {
     buy: ['Buy & place', 'Round {r}: buy and place', 'Everyone at once. Your buys stay secret until all are done.'],
     plan: ['Plan', 'Plan your moves', 'In secret. Your orders go out in code.'],
-    revise: ['Codebreakers', 'Codebreakers', 'Some orders were cracked. Change your plan, then Done.'],
+    revise: ['Codebreakers', 'Codebreakers', 'The intercept stations rolled. Change your plan, then Done.'],
     decide: ['Press on?', 'Press on or pull back?', 'Both sides decide at once.'],
     clashend: ['Border clash', 'After the clash', 'The winner chooses; the loser falls back.']
   };
@@ -1001,7 +1005,7 @@
     const st = S.game, w = st.sr.wait, d = draftFor(st, seat, w.kind), pw = seatPw(st, seat);
     const e = E.simPlanError(st, seat, w.kind, d.plan); if (e) { toast(e); Snd.bad(); return; }
     saveDrafts(); clearSel();
-    const a = { t: 'seal', h: E.simHash(d.plan, d.salt) }; if (w.kind === 'plan') a.leak = E.simLeak(st, seat, d.plan);
+    const a = { t: 'seal', h: E.simHash(d.plan, d.salt) };   // the cracked orders follow, after the stations' dice
     commit(pw, a);
   }
   // everyone is done: open this seat's plan (it happens by itself)
@@ -1019,6 +1023,8 @@
   function simSchedule(st) {
     if (pausedNow()) return;
     const w = st.sr.wait, pws = E.simActors(st);
+    // the stations' dice are rolled: send the orders of mine they point at (worked out on this screen, from my plan)
+    if (w && w.leaking) for (const pw of pws) { const seat = st.ctrl[pw]; if (!st.players[seat].bot && mineSeat(seat)) { S.botT = setTimeout(() => { if (S.game !== st || pausedNow() || S.acting) return scheduleBot(); const D = S.drafts[st.gid + ':' + st.round + ':' + seat] || {}, d = D.plan; const ok = d && E.simHash(d.plan, d.salt) === st.sr.s1[seat]; const a = ok ? { t: 'leak', leak: E.simLeak(st, seat, d.plan) } : Bots.botAction(st, pw); if (a && a.t === 'leak') commit(pw, a, true); }, 120); return; } }
     if (w && w.opening) for (const pw of pws) { const seat = st.ctrl[pw]; if (!st.players[seat].bot && mineSeat(seat)) { S.botT = setTimeout(() => { if (S.game === st && !pausedNow() && !S.acting) simOpen(seat); else scheduleBot(); }, 120); return; } }
     let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
     if (!driver) return;
@@ -1079,8 +1085,8 @@
     for (const tm of ['axis', 'allies']) { const pp = E.pickFor(st, tm); if (pp == null || !st.players[seat].powers.includes(pp)) continue; const cur = (d.plan.pick || {})[tm] || []; panel.appendChild(pickRow(st, tm, cur, c => set(() => { d.plan.pick = Object.assign({}, d.plan.pick, { [tm]: c }); }))); }
     const hand = st.ev ? st.ev.hand.filter(h => !E.check(st, pw, { t: 'play', id: h.id, pw })) : [];
     if (hand.length) { const r = el('div', 'olist'); for (const h of hand) { const c = E.board(st.th).cards[h.id], b = el('span', 'och card', `<b>🃏 ${esc(c.name)}</b><small>${esc(c.text.replace(/^Keep this card\. [^:]*: /, ''))}</small><button class="play">Play</button>`); b.querySelector('b').onclick = () => showEventCard(h.id, 'view'); b.querySelector('.play').onclick = () => commit(pw, { t: 'play', id: h.id, pw }); r.appendChild(b); } panel.appendChild(r); }
-    const XN = { fac: ['Factory', 'build in land held all turn'], hut: ["Codebreakers' hut", '+1 codebreaking point a round'], cipher: ['New cipher', "enemy's level -2"], stn: ['Intercept station', `+1 enemy order cracked a round (up to ${E.CODEBREAK.stn} a side)`] };
-    const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(st.sig ? ['hut', 'cipher'] : []).concat(Pw.noFactory ? [] : ['stn']);
+    const XN = { fac: ['Factory', 'build in land held all turn'], hut: ["Codebreakers' hut", '+1 codebreaking point a round (cracks read deeper)'], cipher: ['New cipher', "enemy's level -2 (they read your orders less)"], stn: ['Intercept station', `a codebreaking die each round (up to ${E.CODEBREAK.stn})`] };
+    const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(Pw.noFactory ? [] : ['stn']).concat(st.sig ? ['hut', 'cipher'] : []);   // simultaneous rounds: stations roll the dice; with Signals on, huts and ciphers set the level they read at
     const shop = el('div', 'shop');
     for (const k of kinds) {
       const sp = !K[k], c = sp ? E.XCOST[k] : K[k].cost, have = cart[k] || 0;
@@ -1099,7 +1105,7 @@
       panel.appendChild(wv);
     }
     const n = E.tot(cart);
-    { const ur = row([btn('↶ Undo place', 'ghost small', () => set(() => { d.plan.place.pop(); }), !d.plan.place.length), el('span', 'odds', n ? `Buying ${E.desc(cart)}${cart.hut ? ', a hut' : ''}${cart.cipher ? ', a cipher' : ''}${cart.stn ? ', a station' : ''}: $${E.worthCart(cart)}` : 'Nothing bought yet.'), el('span', 'grow'), btn(n ? '✓ Done' : '✓ Done: buy nothing', 'go', () => simSeal(seat))]); panel.appendChild(ur); }
+    { const ur = row([btn('↶ Undo place', 'ghost small', () => set(() => { d.plan.place.pop(); }), !d.plan.place.length), el('span', 'odds', n ? `Buying ${E.desc(cart)}${cart.hut ? ', a hut' : ''}${cart.cipher ? ', a cipher' : ''}${cart.stn ? (cart.stn > 1 ? `, ${cart.stn} stations` : ', a station') : ''}: $${E.worthCart(cart)}` : 'Nothing bought yet.'), el('span', 'grow'), btn(n ? '✓ Done' : '✓ Done: buy nothing', 'go', () => simSeal(seat))]); panel.appendChild(ur); }
   }
   // placements that no longer fit (after taking a unit back) drop out
   function cleanPlace(st, seat, plan) {
@@ -1108,18 +1114,165 @@
     plan.place = keep;
   }
   // ---- 2 and 3. plan and revise ----
+  // ---- the codebreakers: the stations' dice and the orders they cracked, each read at its level ----
+  const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'], SIZE_WD = { S: 'small', M: 'medium', L: 'large' };
+  const cbKind = n => n === 2 ? 'a pair' : n === 3 ? 'a triple' : n > 3 ? n + ' of a kind' : '';
+  // a cracked order in words, at its level (level 5 reads like "4 infantry Kiev → Smolensk")
+  function crackWords(st, o) {
+    const N = E.nodes(st), nm = x => esc(N[x].name), to = o.to != null ? nm(o.to) : '█████';
+    if (o.u) return `${esc(E.desc(o.u))} ${nm(o.from)} → ${to}`;
+    const what = o.size ? `a ${SIZE_WD[o.size]} force${o.cats ? ' (' + o.cats.map(c => E.CAT_NAME[c]).join(' and ') + ')' : ''}` : 'an attack';
+    return o.to == null && !o.gar ? `${what} from ${nm(o.from)} (target unreadable)` : `${what} ${nm(o.from)} → ${to}${o.gar ? ' (the main blow)' : ''}`;
+  }
+  // the telegram's five lines for one order (the Signals ladder); the lines above its level stay blacked out
+  function crackLadder(st, o) {
+    const N = E.nodes(st), U = x => (N[x].vc || N[x].name).toUpperCase();
+    return [['FROM', U(o.from)], ['TARGET', o.to != null ? U(o.to) + (o.big ? ' · MAIN BLOW' : '') : o.gar ? '█████ · MAIN BLOW' : null],
+      ['SIZE', o.size ? SIZE_WD[o.size].toUpperCase() + ' FORCE' : null], ['TROOPS', o.cats ? o.cats.map(c => E.CAT_NAME[c].toUpperCase()).join(' + ') + (o.raid ? ' · BOMBING RAID' : '') : null],
+      ['UNITS', o.u ? E.desc(o.u).toUpperCase() + (o.mine ? ' · DROPS MINES' : '') : null]].map((r, i) => ({ k: r[0], v: i < o.lvl ? r[1] : null }));
+  }
+  // what a side's dice did: "order 3 cracked at level 4 (a pair); the 6 missed"
+  function diceResult(st, tm) {
+    const d = ((st.sr.dice || {})[tm]) || [], c = E.diceCracks(d), six = d.filter(v => v === 6).length;
+    const hit = c.map(x => st.sr.intel.some(o => E.team(st, o.pw) !== tm && o.v === x.v) ? `order ${x.v} cracked at level ${E.crackLevel(st, tm, x.n)}${x.n > 1 ? ` (${cbKind(x.n)})` : ''}` : `no order ${x.v}`);
+    return { d, c, six, text: (hit.length ? hit.join(', ') : 'nothing') + (six ? `; ${six === 1 ? 'the 6' : six + ' sixes'} missed` : '') };
+  }
+  function diceLine(st, tm, who) {
+    const r = diceResult(st, tm);
+    if (!r.d.length) return `<div class="ic dice"><b>📡 ${who}: no stations</b> (nothing cracked)</div>`;
+    return `<div class="ic dice"><b>📡 ${who}: ${r.d.length} station${r.d.length === 1 ? '' : 's'}</b> <span class="faces">${r.d.map(v => FACE[v]).join(' ')}</span> → ${r.text}</div>`;
+  }
   function simIntelBox(st, panel) {
-    const sr = st.sr, vt = st.players[S.viewer].team, N = E.nodes(st); if (!sr.intel || !sr.intel.length || st.step !== 'srevise') return;
-    const mineI = sr.intel.filter(o => E.team(st, o.pw) === vt), theirs = sr.intel.filter(o => E.team(st, o.pw) !== vt);
+    const sr = st.sr, vt = st.players[S.viewer].team; if (st.step !== 'srevise') return;
+    const foeT = vt === 'axis' ? 'allies' : 'axis', Pw = P();
+    const mineI = sr.intel.filter(o => E.team(st, o.pw) === vt), theirs = sr.intel.filter(o => E.team(st, o.pw) !== vt).sort((a, b) => a.v - b.v);
     const box = el('div', 'intel');
-    box.innerHTML = (theirs.length ? theirs.map(o => `<div class="ic"><b>🔓 Intercepted:</b> ${esc(E.desc(o.u))} ${esc(N[o.from].name)} → ${esc(N[o.to].name)}<small>${esc(P()[o.pw].short)}${o.raid ? ' · bombing raid' : ''}${o.mine ? ` · 💣 drops mines in ${esc(N[o.from].name)}` : ''}</small></div>`).join('') : '<div class="ic"><b>🔓 Intercepted:</b> nothing this round.</div>') +
-      (mineI.length ? `<div class="ic seen"><b>⚠ The enemy cracked:</b> ${mineI.map(o => `${esc(E.desc(o.u))} ${esc(N[o.from].name)} → ${esc(N[o.to].name)}`).join('; ')}</div>` : '');
+    box.innerHTML = diceLine(st, vt, 'You') + diceLine(st, foeT, 'The enemy') + (theirs.length ? theirs.map(o => `<div class="ic lv${o.lvl}"><b>🔓 ${o.lvl >= 5 ? 'Intercepted:' : `Intercepted (level ${o.lvl}):`}</b> ${crackWords(st, o)}<small>${esc(Pw[o.pw].short)} · order ${o.v} · level ${o.lvl} of 5${o.n > 1 ? ` (${cbKind(o.n)})` : ''}${o.raid ? ' · bombing raid' : ''}${o.mine ? ` · 💣 drops mines in ${esc(E.nodes(st)[o.from].name)}` : ''}</small></div>`).join('') : '<div class="ic"><b>🔓 Intercepted:</b> nothing this round.</div>') +
+      (mineI.length ? `<div class="ic seen"><b>⚠ The enemy cracked:</b> ${mineI.map(o => `${crackWords(st, o)} <small>(level ${o.lvl})</small>`).join('; ')}</div>` : '');
+    if ((sr.dice[vt] || []).length + (sr.dice[foeT] || []).length) { const rb = btn('▶ Replay the codebreakers', 'ghost small', () => cbPlay(S.game)); rb.classList.add('cbReplay'); box.appendChild(rb); }
     panel.appendChild(box);
+    cbAuto(st);
+  }
+
+  // ---- the codebreakers' reveal (Andy, Dec 8, 19:20: "make sure the codebreaking phase has good animations, this
+  // will be a highlight"): the stations pulse and send radio waves; the dice tumble and land (a 6 fizzles, matching
+  // dice snap together); each cracked order decodes line by line, split-flap style, to its level, then its arrow
+  // draws itself across the map; then, briefly, what the enemy cracked of yours. About 4-8 seconds; a tap skips to the
+  // end; Replay in the dock. Only this screen's own side, never behind a pass-the-device curtain, and none with reduced
+  // motion. Purely a show: the game had already moved on, so bots and tests never wait for it.
+  const cbReduced = () => !!((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || window.IF_NO_ANIM);
+  var cbRun = null;   // var: refresh() may ask before this line has run
+  function cbAuto(st) {
+    const key = st.gid + ':' + st.round + ':' + S.viewer;
+    if (S.cbSeen === key || S.curtain != null || S.viewer == null || !mineSeat(S.viewer)) return;
+    S.cbSeen = key;
+    if (cbReduced() || !((st.sr.dice.axis || []).length + (st.sr.dice.allies || []).length)) return;
+    setTimeout(() => cbPlay(st), 30);
+  }
+  function cbMap() { const st = S.game; if (st && R) R.setState(st.sr ? simView(st) : st, viewPowers(), uiFor(st)); }
+  function cbStop() {
+    if (cbRun) { cbRun.timers.forEach(clearTimeout); cancelAnimationFrame(cbRun.raf); document.removeEventListener('pointerdown', cbRun.skip, true); if (cbRun.away) document.removeEventListener('pointerdown', cbRun.away, true); cbRun = null; }
+    const b = $('#cbShow'); if (b) b.remove(); const had = S.cb || S.cbGrow; S.cb = null; S.cbGrow = null; if (had) cbMap();
+  }
+  function cbPlay(st) {
+    cbStop();
+    if (!st || !st.sr || st.step !== 'srevise' || S.viewer == null || S.curtain != null || !st.players[S.viewer]) return;
+    const sr = st.sr, vt = st.players[S.viewer].team, foeT = vt === 'axis' ? 'allies' : 'axis', N = E.nodes(st), Pw = P();
+    const sp = window.IF_TEST_SPEED || 1, ms = v => Math.round(v * sp), G = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const mine = sr.intel.map((o, i) => Object.assign({ i }, o)).filter(o => E.team(st, o.pw) !== vt).sort((a, b) => a.v - b.v);
+    const seen = sr.intel.map((o, i) => Object.assign({ i }, o)).filter(o => E.team(st, o.pw) === vt).sort((a, b) => a.v - b.v);
+    const myR = diceResult(st, vt), foeR = diceResult(st, foeT);
+    // the stations on the map: each aims its waves at the nearest place the other side holds
+    const stl = []; (st.stn || []).forEach((v, x) => { if (!v || st.own[x] < 0) return; const own = E.team(st, st.own[x]); let aim = null, bd = 1e9; N.forEach((n, y) => { if (n.sea || st.own[y] < 0 || E.team(st, st.own[y]) === own) return; const d = Math.hypot(n.x - N[x].x, n.y - N[x].y); if (d < bd) { bd = d; aim = y; } }); stl.push({ x, mine: own === vt, aim }); });
+    const run = cbRun = { timers: [], raf: 0, dec: [], done: false, skip: null };
+    const at = (t, f) => run.timers.push(setTimeout(() => { if (cbRun === run) f(); }, ms(t)));
+    // the box: a telegram form over the map
+    const box = el('div', 'tele cb', `<div class="teleHead"><div><small>Intercept stations · round ${st.round}</small><b>Codebreakers</b><span>${myR.d.length ? `Your ${myR.d.length} station${myR.d.length === 1 ? '' : 's'} roll: one die each. 1-5 cracks that enemy order; a pair or triple reads it deeper; a 6 misses.` : 'You have no intercept stations: nothing to crack.'}</span></div></div>
+      <div class="cbDice"></div><div class="cbOut"></div><div class="cbStrips"></div><div class="cbSeen"></div>
+      <div class="teleEnds"><span class="cbSkip">Tap to skip</span><button class="btn ghost small cbAgain" type="button">▶ Replay</button><button class="btn go small cbClose" type="button">See the map</button></div>`);
+    box.id = 'cbShow'; $('#stage').appendChild(box);
+    box.querySelector('.cbAgain').onclick = e => { e.stopPropagation(); cbPlay(S.game); };
+    box.querySelector('.cbClose').onclick = e => { e.stopPropagation(); if (run.goAway) { run.away({ target: document.body }); } else cbStop(); };
+    const diceEl = box.querySelector('.cbDice'), out = box.querySelector('.cbOut'), strips = box.querySelector('.cbStrips'), seenEl = box.querySelector('.cbSeen');
+    // the map: waves now, arrows hidden until their crack has decoded
+    S.cb = { t0: performance.now(), dur: 3 * sp + 0.6 * sp * (mine.length + 2), st: stl }; S.cbGrow = {}; for (const o of sr.intel) S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = performance.now() + 1e9; cbMap();
+    Snd.rotor && Snd.rotor();
+    // the dice: one per station, tumbling in and landing in turn
+    const dice = myR.d.map((v, i) => { const d = el('span', 'cbDie', `<i>${FACE[1 + ((i * 3 + 2) % 6)]}</i>`); d.style.setProperty('--i', i); diceEl.appendChild(d); return d; });
+    const LAND = 900, STEP = 170, landed = LAND + STEP * Math.max(0, dice.length - 1);
+    at(150, () => { dice.forEach(d => d.classList.add('roll')); Snd.dice && Snd.dice(); });
+    // while tumbling, the faces flicker
+    myR.d.forEach((v, i) => { for (let k = 1; k < 5; k++) at(150 + k * 120 + i * STEP * 0.5, () => { if (!dice[i].classList.contains('land')) dice[i].firstChild.textContent = FACE[1 + ((k + i * 2) % 6)]; }); at(LAND + STEP * i, () => { dice[i].classList.add('land'); dice[i].firstChild.textContent = FACE[v]; if (v === 6) { dice[i].classList.add('six'); dice[i].insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); Snd.static && Snd.static(); } }); });
+    // matching dice snap together, with a flash and a badge
+    at(landed + 200, () => {
+      for (const c of myR.c) if (c.n > 1) { myR.d.forEach((v, i) => { if (v === c.v) dice[i].classList.add('match'); }); const badge = el('b', 'cbBadge', c.n === 2 ? `PAIR of ${c.v}s: deeper` : c.n === 3 ? `TRIPLE ${c.v}s: two deeper` : `${c.n} × ${c.v}: deeper`); diceEl.appendChild(badge); }
+      if (myR.c.some(c => c.n > 1)) Snd.chime && Snd.chime();
+      out.textContent = myR.d.length ? '→ ' + myR.text : '';
+    });
+    // each crack: a scrambled strip that decodes line by line to its level; a deeper crack unscrambles one more line;
+    // then its arrow draws itself on the map
+    const c0 = landed + 600, per = Math.max(900, Math.min(1600, 4200 / Math.max(1, mine.length)));
+    const strip = (o, cls, fast) => {
+      const L = crackLadder(st, o), s = el('div', 'cbStrip ' + cls, `<div class="cbTop"><b>ORDER ${o.v}</b> · ${esc(Pw[o.pw].short.toUpperCase())}<span class="cbLv">LEVEL <i>${Math.max(1, o.lvl - (o.n || 1) + 1)}</i> / 5</span></div><div class="cbSum">${crackWords(st, o)}</div>` + L.map(r => `<div class="cbRow"><span>${r.k}</span><code>${'█'.repeat(r.v ? Math.min(14, r.v.length) : 10)}</code></div>`).join(''));
+      return { s, L, rows: [...s.querySelectorAll('.cbRow code')], lv: s.querySelector('.cbLv i') };
+    };
+    const decode = (code, text, dur) => run.dec.push({ code, text, t0: performance.now(), dur: ms(dur) });
+    const scramble = code => { code.classList.add('scr'); };
+    mine.forEach((o, j) => {
+      const t = c0 + j * per;
+      at(t, () => {
+        strips.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini'));   // the ones before fold to one line
+        const S1 = strip(o, 'theirs'); strips.appendChild(S1.s); box.scrollTop = box.scrollHeight;
+        const base = Math.max(1, o.lvl - (o.n || 1) + 1), D = per * 0.5 / base;
+        S1.rows.forEach((c, i) => { if (i < base) { scramble(c); at(t + 80 + i * D, () => { decode(c, S1.L[i].v, D * 1.4); Snd.tick && Snd.tick(); }); } });
+        if (o.lvl > base) at(t + per * 0.55, () => { S1.s.classList.add('deeper'); const bd = el('b', 'cbBadge', o.n === 2 ? 'PAIR: deeper' : 'TRIPLE: deeper'); S1.s.querySelector('.cbTop').appendChild(bd); Snd.chime && Snd.chime();
+          for (let i = base; i < o.lvl; i++) { const c = S1.rows[i]; scramble(c); at(t + per * 0.6 + (i - base) * 160, () => { decode(c, S1.L[i].v, per * 0.25); S1.lv.textContent = i + 1; }); } });
+        at(t + per * 0.8, () => { S1.s.classList.add('cracked'); S1.lv.textContent = o.lvl; if (o.to != null) { S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = performance.now(); cbMap(); } });
+      });
+    });
+    // then, briefly, what the enemy cracked of yours, from their side
+    const e0 = c0 + mine.length * per + (mine.length ? 200 : 0), per2 = Math.max(450, Math.min(800, 1800 / Math.max(1, seen.length)));
+    if (foeR.d.length) at(e0, () => {
+      seenEl.innerHTML = `<div class="cbSeenHead">⚠ The enemy's ${foeR.d.length} station${foeR.d.length === 1 ? '' : 's'}: <span class="faces">${foeR.d.map(v => FACE[v]).join(' ')}</span> → ${seen.length ? `cracked ${seen.length} of your orders` : 'nothing of yours'}</div>`;
+      strips.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini')); box.scrollTop = box.scrollHeight;
+      seen.forEach((o, j) => at(e0 + 150 + j * per2, () => { seenEl.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini')); const S2 = strip(o, 'seen'); seenEl.appendChild(S2.s); box.scrollTop = box.scrollHeight; S2.lv.textContent = o.lvl; S2.rows.forEach((c, i) => { if (i < o.lvl) { scramble(c); decode(c, S2.L[i].v, per2 * 0.8); } }); at(e0 + 150 + j * per2 + per2 * 0.8, () => { if (o.to != null) { S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = performance.now(); cbMap(); } }); }));
+    });
+    const end = (foeR.d.length ? e0 + 150 + seen.length * per2 : e0) + 300;
+    // the split-flap decoder: one loop for every line that is decoding (text only, no layout work)
+    const loop = () => {
+      const now = performance.now();
+      for (const c of box.querySelectorAll('code.scr')) if (!run.dec.some(d => d.code === c)) c.textContent = [...c.textContent].map(ch => ch === ' ' ? ' ' : G[(Math.random() * G.length) | 0]).join('');
+      run.dec = run.dec.filter(d => { const k = Math.min(1, (now - d.t0) / d.dur), n = Math.floor(d.text.length * k); d.code.textContent = d.text.slice(0, n) + [...d.text.slice(n)].map(ch => ch === ' ' || ch === '·' ? ch : G[(Math.random() * G.length) | 0]).join(''); if (k >= 1) { d.code.textContent = d.text; d.code.classList.remove('scr'); d.code.classList.add('ok'); return false; } return true; });
+      if (cbRun === run && !run.done) run.raf = requestAnimationFrame(loop);
+    };
+    run.raf = requestAnimationFrame(loop);
+    // the end (or a tap: straight to it): every die landed, every line at its level, every arrow drawn
+    const finish = () => {
+      if (cbRun !== run || run.done) return; run.done = true; run.timers.forEach(clearTimeout); run.timers = []; cancelAnimationFrame(run.raf); document.removeEventListener('pointerdown', run.skip, true);
+      dice.forEach((d, i) => { d.classList.add('roll', 'land'); d.firstChild.textContent = FACE[myR.d[i]]; if (myR.d[i] === 6 && !d.classList.contains('six')) { d.classList.add('six'); d.insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); } if (myR.c.some(c => c.n > 1 && c.v === myR.d[i])) d.classList.add('match'); });
+      if (!diceEl.querySelector('.cbBadge')) for (const c of myR.c) if (c.n > 1) diceEl.appendChild(el('b', 'cbBadge', c.n === 2 ? `PAIR of ${c.v}s: deeper` : c.n === 3 ? `TRIPLE ${c.v}s: two deeper` : `${c.n} × ${c.v}: deeper`));
+      out.textContent = myR.d.length ? '→ ' + myR.text : '';
+      strips.innerHTML = ''; seenEl.innerHTML = '';
+      for (const o of mine) { const S1 = strip(o, 'theirs cracked mini' + (o.n > 1 ? ' deeper' : '')); S1.lv.textContent = o.lvl; S1.rows.forEach((c, i) => { if (S1.L[i].v) { c.textContent = S1.L[i].v; c.classList.add('ok'); } }); if (o.n > 1) S1.s.querySelector('.cbTop').appendChild(el('b', 'cbBadge', o.n === 2 ? 'PAIR: deeper' : 'TRIPLE: deeper')); strips.appendChild(S1.s); }
+      if (!mine.length && myR.d.length) strips.innerHTML = '<div class="cbNone">No enemy order cracked this round.</div>';
+      if (foeR.d.length) { seenEl.innerHTML = `<div class="cbSeenHead">⚠ The enemy's ${foeR.d.length} station${foeR.d.length === 1 ? '' : 's'}: <span class="faces">${foeR.d.map(v => FACE[v]).join(' ')}</span> → ${seen.length ? `cracked ${seen.length} of your orders` : 'nothing of yours'}</div>`; for (const o of seen) { const S2 = strip(o, 'seen cracked mini'); S2.lv.textContent = o.lvl; S2.rows.forEach((c, i) => { if (S2.L[i].v) { c.textContent = S2.L[i].v; c.classList.add('ok'); } }); seenEl.appendChild(S2.s); } }
+      // on a phone the box covers the map: it goes away by itself, and then the arrows draw themselves
+      const stg = $('#stage').getBoundingClientRect(), bb = box.getBoundingClientRect(), tall = bb.width * bb.height > stg.width * stg.height * 0.45;
+      const past = performance.now() - 5000; for (const k in S.cbGrow || {}) S.cbGrow[k] = tall ? performance.now() + 1e9 : past; if (S.cb) S.cb.dur = Math.min(S.cb.dur, (performance.now() - S.cb.t0) / 1000 + 1.2); cbMap();
+      box.classList.add('done'); box.scrollTop = 0;
+      // done: a tap outside the box puts it away (the arrows stay on the map; Replay is in the dock)
+      run.away = e => { if (!box.isConnected) return document.removeEventListener('pointerdown', run.away, true); if (!box.contains(e.target)) { document.removeEventListener('pointerdown', run.away, true); box.classList.add('away'); if (run.goAway) run.goAway(); setTimeout(() => { if (cbRun === run) { const b = $('#cbShow'); if (b) b.remove(); } }, 260); } };
+      setTimeout(() => document.addEventListener('pointerdown', run.away, true), 350);
+      if (tall) { run.goAway = () => { const now = performance.now(); let k = 0; for (const o of mine.concat(seen)) if (o.to != null) S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = now + 350 * k++; cbMap(); }; setTimeout(() => { if (cbRun === run && box.isConnected && !box.classList.contains('away')) run.away({ target: document.body }); }, ms(2600)); }
+    };
+    run.skip = e => { if (box.contains(e.target) && e.target.closest('button')) return; finish(); };
+    document.addEventListener('pointerdown', run.skip, true);   // (the tap that started it has already gone down)
+    at(end, finish);
   }
   function simPlanDock(st, seat, hint, panel) {
     const w = st.sr.wait, d = draftFor(st, seat, w.kind), v = simView(st), N = E.nodes(st);
     simPwPick(st, panel); const pw = S.simPw; v.turn = pw;
-    const foe = st.players[seat].team === 'axis' ? 'allies' : 'axis', nC = E.crackCount(st, foe), nm = x => esc(N[x].vc || N[x].name);
+    const foe = st.players[seat].team === 'axis' ? 'allies' : 'axis', nC = E.crackCount(st, foe), myC = E.crackCount(st, st.players[seat].team), nm = x => esc(N[x].vc || N[x].name);
     const done = btn('✓ Done', 'go', () => simSeal(seat));
     if (S.sel != null) {
       const x = S.sel; if (!S.selU) S.selU = defaultSel(v, x);
@@ -1145,7 +1298,7 @@
       panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; S.dropMine = false; refresh(); })].concat(extra, [el('span', 'grow'), done])));
       return;
     }
-    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). Then Done. <span class="more">The enemy's codebreakers will crack <b>${nC}</b> of your orders. Planes that attack fly home after the battle.</span>` : `<b>Blue:</b> enemy orders you cracked. <b>SEEN:</b> yours they read. Change your plan, then Done.`}`;
+    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). Then Done. <span class="more">Intercept stations: the enemy rolls <b>${nC}</b> ${nC === 1 ? 'die' : 'dice'} against your orders, you roll <b>${myC}</b>. Planes that attack fly home after the battle.</span>` : `<b>Blue:</b> enemy orders you cracked. <b>SEEN:</b> yours they read. Change your plan, then Done.`}`;
     if (w.kind === 'revise') simIntelBox(st, panel);
     if (d.plan.moves.length) {
       const list = el('div', 'olist');
@@ -1189,7 +1342,11 @@
   // the map's extra marks in a simultaneous round: your plan's arrows, the cracked orders, where to tap
   function simUi(st, ui) {
     const sr = st.sr, w = sr.wait, me = S.viewer, vt = me != null && st.players[me] ? st.players[me].team : null, orders = [];
-    if (vt && st.step === 'srevise' && S.curtain == null) for (const o of sr.intel || []) { const theirs = E.team(st, o.pw) !== vt; orders.push({ from: o.from, to: o.to, n: tot(o.u), cracked: theirs, seen: !theirs, col: P()[o.pw].hex }); }
+    if (vt && st.step === 'srevise' && S.curtain == null) for (const o of sr.intel || []) { if (o.to == null) continue; const theirs = E.team(st, o.pw) !== vt, g = S.cbGrow && S.cbGrow[o.v + ':' + o.pw + ':' + o.from];
+      // the arrow's tag at its level: the units (5), the size and kinds (3-4), nothing more below
+      const n = o.u ? tot(o.u) : o.size ? ({ S: 'SMALL', M: 'MEDIUM', L: 'LARGE' })[o.size] + (o.cats ? ' ' + o.cats.map(c => ({ inf: 'INF', arm: 'ARM', air: 'AIR', sea: 'SEA' })[c]).join('+') : '') : 'L' + o.lvl;
+      orders.push({ from: o.from, to: o.to, n, cracked: theirs, seen: !theirs, col: P()[o.pw].hex, grow: g || 0 }); }
+    if (S.cb && vt && st.step === 'srevise' && S.curtain == null) ui.cb = S.cb;
     const mw = myWait(st);
     if (mw && (mw.kind === 'plan' || mw.kind === 'revise') && S.curtain == null) for (const m of draftFor(st, me, mw.kind).plan.moves) orders.push({ from: m.from, to: m.to, n: m.ids.length, mine: true, col: P()[m.pw].light });
     if (orders.length) ui.orders = orders;
