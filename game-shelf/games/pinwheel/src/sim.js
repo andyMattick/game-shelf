@@ -127,14 +127,17 @@
     airhockey:  { name: 'Air Hockey',      cat: 'attractions', w: 2, h: 1, cost: 420,  price: 2,  cap: 2, dur: 10, fun: 16, wear: 2, kind: 'attraction', unlock: 1, color: '#2a9d8f', glyph: 'AIR',  blurb: 'Two players, one puck, zero mercy.' },
     bumper:     { name: 'Bumper Cars',     cat: 'attractions', w: 5, h: 4, cost: 1500, price: 7,  cap: 4, dur: 14, fun: 40, wear: 5, kind: 'attraction', unlock: 1, color: '#25396b', glyph: 'BUMP', blurb: 'Four cars at a time. Chaos guaranteed.' },
     claw:       { name: 'Claw Machine',    cat: 'attractions', w: 1, h: 1, cost: 380,  price: 2,  cap: 1, dur: 8,  fun: 12, wear: 3, kind: 'attraction', unlock: 2, gamble: true, color: '#ff9f1c', glyph: 'CLAW', blurb: 'Win a prize, or almost. Mostly almost.' },
-    minigolf:   { name: 'Mini Golf',       cat: 'attractions', w: 7, h: 4, cost: 2200, price: 7,  cap: 4, dur: 20, fun: 38, wear: 2, kind: 'attraction', unlock: 2, color: '#2f9e44', glyph: 'GOLF', blurb: 'Windmill included. Hole 7 is cursed.' },
-    laser:      { name: 'Laser Tag Arena', cat: 'attractions', w: 6, h: 5, cost: 3200, price: 10, cap: 6, dur: 18, fun: 55, wear: 6, kind: 'attraction', unlock: 2, color: '#1a0f2e', glyph: 'LASER', blurb: 'Six players. Teens and grown-ups only.' },
+    minigolf:   { name: 'Mini Golf',       cat: 'attractions', w: 7, h: 4, cost: 2200, price: 7,  cap: 4, dur: 20, fun: 38, wear: 2, kind: 'attraction', unlock: 2, color: '#2f9e44', glyph: 'GOLF', blurb: 'A course you design: tap it, then Design course for holes, windmills, bridges, water and sand. Tap Play a round to putt it yourself.' },
+    laser:      { name: 'Laser Tag Arena', cat: 'attractions', w: 6, h: 5, cost: 3200, price: 10, cap: 6, dur: 18, fun: 55, wear: 6, kind: 'attraction', unlock: 2, color: '#1a0f2e', glyph: 'LASER', blurb: 'A small side room with the arena behind its door. Tap it, then Design course: walls, ramps, barrels, glow pillars, fog and black lights. Watch the matches. Teens and grown-ups only.' },
     photobooth: { name: 'Photo Booth',     cat: 'attractions', w: 1, h: 1, cost: 450,  price: 3,  cap: 1, dur: 6,  fun: 8,  wear: 2, kind: 'attraction', unlock: 3, souvenir: true, color: '#8338ec', glyph: 'PHOTO', blurb: 'Four silly pictures. Guests leave happier.' },
     ballpit:    { name: 'Ball Pit',        cat: 'attractions', w: 4, h: 4, cost: 1800, price: 5,  cap: 6, dur: 16, fun: 34, wear: 3, kind: 'attraction', unlock: 3, color: '#f72585', glyph: 'PIT',  blurb: 'Kids only. Contains one lost shoe.' },
     vr:         { name: 'VR Arena',        cat: 'attractions', w: 4, h: 4, cost: 5200, price: 14, cap: 4, dur: 14, fun: 70, wear: 7, kind: 'attraction', unlock: 4, color: '#00b4d8', glyph: 'VR',   blurb: 'The future of fun. Pricey to keep running.' },
     // Dec 2026: two late attractions so 4 stars opens more than one new toy (chapters 4 and 5, Roller Revival)
     escape:     { name: 'Escape Room',     cat: 'attractions', w: 4, h: 3, cost: 3600, price: 12, cap: 5, dur: 24, fun: 50, wear: 2, kind: 'attraction', unlock: 4, group: true, color: '#3d405b', glyph: 'ESCAPE', blurb: 'Five friends, one locked room, a lot of clay clues. Groups love it; little kids are too scared.' },
     rink:       { name: 'Roller Rink',     cat: 'attractions', w: 6, h: 4, cost: 4800, price: 8,  cap: 8, dur: 18, fun: 58, wear: 4, kind: 'attraction', unlock: 4, color: '#e76f51', glyph: 'RINK', blurb: 'Eight skaters, one disco ball and a lot of wobbling. Families and teens.' },
+    // Dec 9 2026 (Andy: "a pool table (that you can play on) ... a mini golf or long-drive course"): see "Fun zone" below
+    pool:       { name: 'Pool Table',      cat: 'attractions', w: 3, h: 2, cost: 900,  price: 3,  cap: 2, dur: 10, fun: 18, wear: 2, kind: 'attraction', unlock: 1, color: '#1b7a43', glyph: 'POOL', blurb: 'Two guests, one rack of 8-ball. Tap it, then Play a rack: beat a guest for a small prize. Upgrade the felt for happier players.' },
+    drive:      { name: 'Long-Drive Bays', cat: 'attractions', w: 6, h: 3, cost: 2600, price: 6,  cap: 3, dur: 12, fun: 40, wear: 3, kind: 'attraction', unlock: 3, color: '#3a7d44', glyph: 'DRIVE', blurb: 'Three hitting bays facing a net. The longest drive of the day goes on the board. Tap it, then Hit a drive.' },
     // ---- amenities
     snack:      { name: 'Snack Bar',       cat: 'amenities',   w: 2, h: 1, cost: 400,  price: 5,  cap: 2, dur: 4,  fun: 3,  wear: 1, kind: 'snack', hunger: 70, unlock: 0, blurb: 'Restores hunger. Pretzels, mostly.' },
     prizecounter: { name: 'Prize Counter', cat: 'amenities', w: 3, h: 1, cost: 800, price: 0, cap: 2, dur: 5, fun: 6, wear: 0, kind: 'prize', unlock: 1, color: '#ff70a6', glyph: 'PRIZES', blurb: 'Guests trade arcade and bowling tickets for cheap prizes. You stock the prizes (Data > Prizes).' },
@@ -159,6 +162,9 @@
     plant:      { name: 'Potted Plant',    cat: 'decor',       w: 1, h: 1, cost: 30,   price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'plant', unlock: 0, blurb: 'Makes the place feel fancy.' },
     scoreboard: { name: 'Scoreboard',     cat: 'decor',       w: 2, h: 1, cost: 450,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'scoreboard', unlock: 1, color: '#0b132b', glyph: 'SCORES', blurb: 'Click it to see every lane, the Hall of Fame and recent games. Guests like it.' },
     fountain:   { name: 'Fountain',        cat: 'decor',       w: 2, h: 2, cost: 600,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'fountain', unlock: 3, color: '#4cc9f0', glyph: 'FOUNT', blurb: 'Soothes guests within a few tiles.' },
+    theater:    { name: 'Movie Theater',   cat: 'attractions', w: 5, h: 4, cost: 3400, price: 9,  cap: 60, dur: 20, fun: 46, wear: 2, kind: 'attraction', unlock: 3, color: '#7a1f2e', glyph: 'MOVIES', blurb: 'A screening room with a marquee. License films from the distributor, set the showtimes (or Auto), sell popcorn. Upgrade to 2 screens, then a Mega Screen.' },
+    djbooth:    { name: 'DJ Booth',        cat: 'decor',       w: 2, h: 1, cost: 600,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'dj', unlock: 4, color: '#3c096c', glyph: 'DJ', blurb: 'Put it by the Roller Rink: pick the music (disco, 80s or pop) and call Couples Skate and Limbo. Skaters have more fun.' },
+    skaterental:{ name: 'Skate Rental',    cat: 'amenities',   w: 2, h: 1, cost: 450,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'skates', unlock: 4, color: '#e76f51', glyph: 'SKATES', blurb: 'Rental skates by the Roller Rink, like the shoe counter for bowlers: $2 a pair and comfier skating.' },
     neon:       { name: 'Neon Sign',       cat: 'decor',       w: 1, h: 1, cost: 350,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'neon', unlock: 3, color: '#ff006e', glyph: 'OPEN', blurb: 'Draws more guests in. Up to 3 count.' },
   };
   const STAFF_DEFS = {
@@ -172,12 +178,16 @@
     booker:   { name: 'Booking Assistant', wage: 40, unlock: 1, blurb: 'Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day).' },
     clerk:    { name: 'Desk Clerk', wage: 32, unlock: 0, blurb: 'Runs the Front Desk: checks parties in (about 6 s each, faster with skill), hands out shoes and picks a sensible lane. Unlocks on day 3 or after 30 check-ins.' },
     security: { name: 'Security', wage: 55, unlock: 1, blurb: 'Stops food fights and vandals before they start.' },
+    projectionist: { name: 'Projectionist', wage: 34, unlock: 3, own: true, needs: 'theater', blurb: 'Keeps the films running. Without one, a film can stop mid-show and the audience wants its money back.' },
+    usher:     { name: 'Usher', wage: 28, unlock: 3, own: true, needs: 'theater', blurb: 'Seats guests, shushes talkers and phone glow, and sweeps the room between shows. A messy room lowers the rating.' },
+    concession: { name: 'Concession Clerk', wage: 26, unlock: 3, own: true, needs: 'theater', blurb: 'Runs the theater\'s popcorn stand: restocks the popcorn machine before it runs out (popcorn is the theater\'s real money).' },
+    rinkguard: { name: 'Rink Guard', wage: 30, unlock: 4, own: true, needs: 'rink', blurb: 'Skates around the Roller Rink, helps fallers up and holds the limbo bar. With one on, a fall is a laugh, not a bad review.' },
     scheduler: { name: 'Scheduler', wage: 42, unlock: 0, blurb: 'Plans the weekly staff calendar every morning: covers every post with the fewest doubles, answers requests that leave no hole, and never overworks anyone (so when you are short of staff, holes stay). You can still change any cell. Hire from day 8.' },
   };
   const GOALS = [
     { star: 1, title: 'Opening Weekend', reqs: [
       { id: 'served', label: 'Serve guests', target: 20 },
-      { id: 'lanes', label: 'Own bowling lanes', target: 2 } ], unlocks: 'Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Cleaner' },
+      { id: 'lanes', label: 'Own bowling lanes', target: 2 } ], unlocks: 'Bumper Cars, Pinball, Air Hockey, Pool Table, Pizza, Shoe Cleaner' },
     { star: 2, title: 'Family Favourite', reqs: [
       { id: 'rating', label: 'Guest rating', target: 60 },
       { id: 'cash', label: 'Cash on hand', target: 2000 }, // Dec 7 2026: was 3,000; parties fill a lane each now, so a small alley nets less
@@ -188,13 +198,13 @@
       { id: 'lanes', label: 'Own bowling lanes', target: 4 },
       { id: 'laser', label: 'Own a laser tag arena', target: 1 },
       { id: 'attypes', label: 'Different attraction types', target: 4 },
-      { id: 'served', label: 'Serve guests', target: 120 } ], unlocks: 'Party Room, Ball Pit, Photo Booth, Fountain, Neon Sign' },
+      { id: 'served', label: 'Serve guests', target: 120 } ], unlocks: 'Party Room, Ball Pit, Photo Booth, Long-Drive Bays, Movie Theater, Fountain, Neon Sign' },
     { star: 4, title: 'Destination Attraction', reqs: [
       { id: 'rating', label: 'Guest rating', target: 75 },
       { id: 'cash', label: 'Cash on hand', target: 12000 },
       { id: 'served', label: 'Serve guests', target: 350 },
       { id: 'attypes', label: 'Different attraction types', target: 6 },
-      { id: 'plot', label: 'Land size (1-5)', target: 3 } ], unlocks: 'VR Arena, Escape Room, Roller Rink' },
+      { id: 'plot', label: 'Land size (1-5)', target: 3 } ], unlocks: 'VR Arena, Escape Room, Roller Rink, DJ Booth, Skate Rental, Rink Guard' },
     { star: 5, title: 'Fun Center of the Year', reqs: [
       { id: 'rating', label: 'Guest rating', target: 82 },
       { id: 'served', label: 'Serve guests', target: 800 },
@@ -251,8 +261,8 @@
   ];
   // What each kind of guest likes (added to an attraction's score; <= -900 means never).
   const KIND_PREF = {
-    kid:  { arcade: 14, ballpit: 30, claw: 16, bumper: 8, minigolf: 6, airhockey: 6, pinball: 8, photobooth: 6, laser: -999, vr: -999, escape: -999, rink: 10 },
-    teen: { arcade: 8, bumper: 12, laser: 16, vr: 16, pinball: 12, airhockey: 10, claw: 4, lane: 2, ballpit: -999, escape: 12, rink: 14 },
+    kid:  { arcade: 14, ballpit: 30, claw: 16, bumper: 8, minigolf: 6, airhockey: 6, pinball: 8, photobooth: 6, laser: -999, vr: -999, escape: -999, rink: 10, pool: -999, drive: -999 },
+    teen: { arcade: 8, bumper: 12, laser: 16, vr: 16, pinball: 12, airhockey: 10, claw: 4, lane: 2, ballpit: -999, escape: 12, rink: 14, pool: 12, drive: 8 },
   };
   function prefFor(kind, type) {
     if (kind === 'league') return type === 'lane' ? 100 : -999;
@@ -331,6 +341,14 @@
     bargain: ['Great value! We bowled all night for pocket change.', 'Cheap and cheerful. We will be back.'],
     shop: ['Bought a souvenir. It is a tiny bowling ball. We are best friends.'],
     partied: ['The cake was incredible. The kids were unhinged. Perfect.'],
+    lasergood: ['The laser tag course was AMAZING. Fog, black lights, a ramp. I ducked behind a barrel like a movie star.', 'Best laser arena in the state. Two ways to the base. We are going again.'],
+    golfgood: ['That mini golf course! A windmill, a bridge, a sand trap. I got a hole in one (do not check).', 'Every hole was different. Hole 4 made me cry, in a good way.'],
+    deadend: ['We got stuck in a dead end in laser tag. Tagged eleven times. I live there now.', 'The laser course has dead ends. I hid in one for the whole match. Not by choice.'],
+    filmgood: ['Saw a film between games. Popcorn, a comfy seat and a talking pizza. Perfect.', 'The movie was GREAT. I cried at the bowling pin part.'],
+    filmbad: ['The film was... a film. The popcorn was the star.', 'Two hours I will never get back. The nachos were good though.'],
+    messy: ['The cinema floor was sticky. My shoe is still there.', 'Popcorn everywhere in the theater. Like a snowstorm of regret.'],
+    nopop: ['A cinema with NO POPCORN. I watched the film hungry, like an animal.'],
+    fell: ['I fell on the rink and nobody came. The disco ball saw everything.', 'Fell on my bottom at the rink. Need a rink guard, or a cushion.'],
   };
   const REVIEW_TRAIT = {
     foodie: 'Rating: 4 pretzels.', cheapskate: 'I have complaints about the price of air.', germaphobe: 'I did not touch anything. That is my review.',
@@ -846,6 +864,7 @@
     if (d.kind === 'attraction') bumpBuzz(s, newKind ? 10 : 3, newKind ? 'A new ' + d.name : '');
     emit(s, { type: 'sfx', name: 'build' }); emit(s, { type: 'cash', x: x + dm.w / 2, y: y + dm.h / 2, amount: -cost });
     if (type === 'prizecounter') starterPrizes(s);
+    if (type === 'theater') cin(s); // the first theater: two starter films and the distributor's first call (Dec 9 2026)
     if (attractionTypes(s).size >= 3) unlock(s, 'VARIETY');
     return { ok: true, id: o.id };
   }
@@ -943,14 +962,23 @@
   function refreshCandidates(s, force) {
     s.cands = s.cands || {};
     for (const type of Object.keys(STAFF_DEFS)) {
+      const SD = STAFF_DEFS[type]; if (SD.own && !(s.stars >= SD.unlock && (!SD.needs || count(s, SD.needs) > 0))) { if (s.cands[type]) delete s.cands[type]; continue; } // a Rink Guard only once there is a rink to guard
       const list = s.cands[type] = force ? [] : (s.cands[type] || []);
-      while (list.length < 3) list.push(makeCandidate(s, type));
+      while (list.length < 3) {
+        if (!STAFF_DEFS[type].own) { list.push(makeCandidate(s, type)); continue; }
+        // a job added later (the Rink Guard, Dec 9 2026) draws its candidates from its own seed, so the game's dice (and every
+        // game, save and golden replay from before) roll exactly as they did
+        const keep = s.rngState; s.rngState = (strHash('cand:' + type + ':' + (s.seed | 0) + ':' + s.day + ':' + list.length + ':' + (s.nextId | 0)) * 4294967296) | 0;
+        try { list.push(makeCandidate(s, type)); } finally { s.rngState = keep; }
+      }
     }
   }
   function hire(s, type, idx, shift) {
     const d = STAFF_DEFS[type]; if (!d) return { ok: false };
     if (shift !== undefined && !SHIFTS[shift]) return { ok: false, reason: 'Pick a shift: morning, evening or double.' };
     if (s.stars < d.unlock) return { ok: false, reason: 'Locked. Earn more stars.' };
+    if (d.needs && !count(s, d.needs)) return { ok: false, reason: 'Build a ' + DEFS[d.needs].name + ' first.' }; // the Rink Guard (Dec 9 2026)
+    if (d.own && !(s.cands && s.cands[type])) refreshCandidates(s);
     if (type === 'clerk' && !clerkUnlocked(s)) return { ok: false, reason: 'Desk Clerks are hiring from day ' + DESK.clerkDay + ' (or after ' + DESK.clerkCheckins + ' check-ins).' };
     if (type === 'scheduler' && s.day < CAL.schedDay) return { ok: false, reason: 'A Scheduler is hiring from day ' + CAL.schedDay + '.' };
     if (type === 'scheduler' && s.staff.some(q => q.type === 'scheduler')) return { ok: false, reason: 'One Scheduler is enough.' };
@@ -1055,7 +1083,7 @@
     }
   }
   const POST_EMPTY = { clerk: 'Nobody is at the desk: check parties in yourself.', security: 'Nobody is watching: theft goes up.', handyman: 'Repairs wait until they are back.', janitor: 'The mess piles up meanwhile.',
-    server: 'Table orders wait.', shoecleaner: 'Dirty shoes pile up.', mascot: 'Sir Strikealot is off the floor.', ballrunner: 'Balls come back slowly.', lawyer: 'The fine print waits.', booker: 'The phone rings out.' };
+    server: 'Table orders wait.', shoecleaner: 'Dirty shoes pile up.', mascot: 'Sir Strikealot is off the floor.', ballrunner: 'Balls come back slowly.', rinkguard: 'Skaters who fall get up on their own (and grumble).', projectionist: 'Films can stop mid-show.', usher: 'The theater stays messy between shows.', concession: 'The popcorn machine is not restocked.', lawyer: 'The fine print waits.', booker: 'The phone rings out.' };
   function quitStaff(s, st, why) {
     const i = s.staff.indexOf(st); if (i < 0) return; const p = postAt(s, st);
     dropWork(s, st); orphanJobs(s, st, 'quit'); s.staff.splice(i, 1); s.vacant = s.vacant || []; s.vacant.push({ type: st.type, name: st.name, day: s.day });
@@ -1490,7 +1518,7 @@
   }
   // what a job is about, in words, and where it is on the floor
   function jobText(s, j) {
-    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); return 'Repair ' + (o ? objLabel(s, o) : 'it'); }
+    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); return (o && o.type === 'rink' && !o.broken ? 'Resurface ' : 'Repair ') + (o ? objLabel(s, o) : 'it'); } // the rink's wear is its floor (Dec 9 2026)
     if (j.k === 'clean') { const near = s.objects.filter(o => DEFS[o.type].kind !== 'decor').sort((a, b) => Math.hypot(a.x + a.w / 2 - j.x, a.y + a.h / 2 - j.y) - Math.hypot(b.x + b.w / 2 - j.x, b.y + b.h / 2 - j.y))[0]; return 'Sweep up' + (near ? ' by ' + objLabel(s, near) : ''); }
     if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); return p ? PROBLEMS[p.kind].name : 'A guest problem'; }
     return 'A job';
@@ -1640,7 +1668,9 @@
       return (walking ? 'On the way: ' : 'Dealing with: ') + t + ' (your job)'; }
     if (st.type === 'clerk') { const d = s.objects.find(o => o.id === st.desk && o.type === 'desk'); if (!d) return s.objects.some(o => o.type === 'desk') ? 'Heading for the Front Desk' : 'Waiting for a Front Desk to be built';
       const n = deskLine(s, d.id).length; return st.state === 'desk' ? 'At the Front Desk' + (n ? ' (' + n + ' part' + (n > 1 ? 'ies' : 'y') + ' waiting)' : '') : 'Walking to the Front Desk'; }
-    if (st.type === 'handyman' && st.target) { const o = s.objects.find(q => q.id === st.target); if (o) return (walking ? 'Walking to ' : (o.broken ? 'Repairing ' : 'Servicing ')) + objLabel(s, o); }
+    if (st.type === 'handyman' && st.target) { const o = s.objects.find(q => q.id === st.target); if (o) return (walking ? 'Walking to ' : (o.broken ? 'Repairing ' : o.type === 'rink' ? 'Resurfacing ' : 'Servicing ')) + objLabel(s, o) + (o.type === 'rink' && !walking && !o.broken ? ' floor' : ''); }
+    if (st.type === 'projectionist' || st.type === 'usher' || st.type === 'concession') return s.objects.some(o => o.type === 'theater') ? ({ projectionist: 'Running the projector', usher: 'Ushering at the theater', concession: 'Popping popcorn at the theater' })[st.type] : 'Waiting for a Movie Theater to be built';
+    if (st.type === 'rinkguard') return s.objects.some(o => o.type === 'rink') ? 'Watching the rink, ready to help fallers up' : 'Waiting for a Roller Rink to be built';
     if (st.type === 'janitor' && st.litterRef) return walking ? 'Walking to a mess' : 'Sweeping up';
     if (st.type === 'server' && st.order) { const c = s.objects.find(q => q.id === st.order.counter); return st.leg === 'pickup' ? 'Fetching an order' + (c ? ' from the ' + DEFS[c.type].name : '') : 'Bringing an order to a table'; }
     if (st.type === 'mascot') return 'Cheering up guests';
@@ -1664,7 +1694,7 @@
   function roundsText(s, st) {
     const t = st.type, out = [];
     if (t === 'handyman') { const skip = new Set(jobsOf(st).filter(j => j.k === 'repair').map(j => j.target)), L = repairsAhead(s, st, skip);
-      for (const o of L.slice(0, 3)) out.push(o.broken ? 'Repair ' + objLabel(s, o) + ' (broken)' : (o.pins || 0) > 0 && o.cond >= 55 ? 'Fix the pins on ' + objLabel(s, o) : 'Check worn ' + objLabel(s, o) + ' (' + Math.round(o.cond) + '%)');
+      for (const o of L.slice(0, 3)) out.push(o.broken ? 'Repair ' + objLabel(s, o) + ' (broken)' : (o.pins || 0) > 0 && o.cond >= 55 ? 'Fix the pins on ' + objLabel(s, o) : o.type === 'rink' ? 'Resurface the ' + objLabel(s, o) + ' floor (' + Math.round(o.cond) + '%)' : 'Check worn ' + objLabel(s, o) + ' (' + Math.round(o.cond) + '%)');
       if (L.length > 3) out.push('and ' + plural(L.length - 3, 'more thing', 'more things') + ' that need work');
       if (!L.length) out.push('Walk the floor checking for wear (nothing needs work now)'); }
     else if (t === 'janitor') { const n = s.litter.length; out.push(n ? 'Sweep up ' + plural(n, 'mess', 'messes') + ', nearest first' : 'Keep the floor clean (it is clean now)'); }
@@ -1674,6 +1704,10 @@
     else if (t === 'security') out.push('Patrol and stop trouble before it starts');
     else if (t === 'mascot') out.push('Cheer up guests and shoo pigeons');
     else if (t === 'ballrunner') out.push('Bring balls back to the lanes');
+    else if (t === 'rinkguard') out.push('Skate the rink, help fallers up, hold the limbo bar');
+    else if (t === 'projectionist') out.push('Keep every film running (a film that stops is fixed at once)');
+    else if (t === 'usher') out.push('Seat guests, shush talkers, sweep the room after each show');
+    else if (t === 'concession') out.push('Restock the popcorn machine before it runs out');
     return out;
   }
   function workerPanel(s, id) {
@@ -1836,6 +1870,7 @@
       if (g.contract) for (const q of s.guests) if (q !== g && q.contract === g.contract && q.target && (q.state === 'walk' || q.state === 'queue' || q.state === 'using')) { const k = q.target.id || q.target; mt[k] = (mt[k] || 0) + 1; }
       for (const o of atts) {
         if (o.price > g.wallet) continue;
+        if (o.type === 'theater' && !boarding(s, o, true)) continue; // the movie theater (Dec 9 2026): only when a show is about to start
         if (o.type === 'lane' && s.tourney && s.tourney.state === 'running' && g.tourney !== s.tourney.id) continue; // lanes reserved
         if (o.type === 'lane' && lastLaneCall(s)) continue; // last lane call: no new games tonight
         if (o.type === 'lane' && g.checkin === 2 && !g.tourney && o.id !== g.laneAssigned && !(g.visits.lane && !o.anim && !o.users.length && !o.queue.length && !claimedByOthers(s, o, g))) continue; // checked in: the party bowls on the lane the desk gave it (after a game, any free lane for the next one)
@@ -1845,8 +1880,8 @@
         const d = DEFS[o.type]; const a = accessOf(o);
         const pr = priceRatio(o), fair = fairOf(g);
         if (pr > fair * 1.6 && g.kind !== 'vip') { if (!g.fl.pricey) { flag(g, 'pricey'); g.mood -= 4; think(g, 'Too expensive!', 3); s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; } continue; } // way over what they think is fair: not even considered
-        let sc = (pr > fair ? -(pr - fair) * 45 : 0) + d.fun * (0.5 + o.cond / 200) - (Math.abs(a.x - g.x) + Math.abs(a.y - g.y)) * 0.6 - o.queue.length * (g.trait === 'shy' ? 14 : 7)
-          - (g.kind === 'vip' ? 0 : o.price * (g.trait === 'cheapskate' ? 1.8 : 0.9)) - (g.visits[o.type] || 0) * 14 + rr(s, 0, 14) + pf + (g.contract ? -(mt[o.id] || 0) * 9 : (mateT && mateT.has(o.id) ? 18 : 0));
+        let sc = (pr > fair ? -(pr - fair) * 45 : 0) + d.fun * fzMult(s, o) * (0.5 + o.cond / 200) - (Math.abs(a.x - g.x) + Math.abs(a.y - g.y)) * 0.6 - o.queue.length * (g.trait === 'shy' ? 14 : 7)
+          - (g.kind === 'vip' ? 0 : o.price * (g.trait === 'cheapskate' ? 1.8 : 0.9)) - (g.visits[o.type] || 0) * 14 / fzRepeat(o) + rr(s, 0, 14) + pf + (g.contract ? -(mt[o.id] || 0) * 9 : (mateT && mateT.has(o.id) ? 18 : 0)) + fzPref(s, g, o); // Fun zone (Dec 9 2026): a better course or table is more tempting and worth another go
         if (o.type === 'lane' && g.kind !== 'kid') sc += 6;
         if (o.type === 'lane' && g.laneAssigned === o.id) sc += 25; // our lane
         else if (o.type === 'lane' && !g.tourney && claimedByOthers(s, o, g)) sc -= 30; // strangers do not join another party's game (Dec 7 2026)
@@ -1855,7 +1890,7 @@
         if (sc > bs) { bs = sc; best = o; }
       }
       target = best;
-      if (target) think(g, ({ lane: "Let's bowl!", arcade: 'Arcade time!', bumper: 'Bumper cars!', laser: 'Laser tag!', minigolf: 'Fore!', ballpit: 'Ball pit!', vr: 'Whoa, VR!', claw: 'I will win that bear!' })[target.type] || 'Fun time!', 3);
+      if (target) think(g, ({ lane: "Let's bowl!", arcade: 'Arcade time!', bumper: 'Bumper cars!', laser: 'Laser tag!', minigolf: 'Fore!', ballpit: 'Ball pit!', vr: 'Whoa, VR!', claw: 'I will win that bear!', pool: 'Rack \'em up!', drive: 'Grip it and rip it!', rink: 'Let\'s skate!' })[target.type] || 'Fun time!', 3);
     }
     if (!target && g.contract && !g.exiting) { g.idle = 0; g.state = 'wait'; g.timer = rr(s, 2, 4); think(g, 'Waiting our turn...', 2); return; } // contract guests never wander off
     if (!target && g.lbook && !g.exiting && lbLive(lbById(s, g.lbook) || {}, s)) { const b = lbById(s, g.lbook); g.idle = 0; g.state = 'wait'; g.timer = rr(s, 1, 2); think(g, 'Lane ' + laneNo(s, s.objects.find(o => o.id === b.lane)) + ' at ' + clockHM(b.from), 2); return; } // booked: they wait for their time (Dec 8 2026)
@@ -1885,23 +1920,26 @@
 
   function beginUse(s, g, o) {
     const d = DEFS[o.type];
+    const show = o.type === 'theater' ? boarding(s, o, false) : null; if (o.type === 'theater' && !show) { g.state = 'choose'; g.target = null; g.path = []; return false; } // the movie theater (Dec 9 2026)
+    const tmul = show ? theaterTicket(s, g, o, show) : 1;
     if (o.type === 'lane' && shoesBlocked(s, g)) { // no clean rental shoes in their size: they cannot bowl
       const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 4; g.noLane = s.time + 25; g.state = 'choose'; g.target = null; g.path = [];
       flag(g, 'noshoes'); think(g, dirtyOf(s, g.shoeB) > 0 ? 'No clean shoes!' : 'No shoes in my size!', 3); return false;
     }
-    const pr = (g.contract || (o.type === 'lane' && g.prepaid === o.id)) ? 0 : Math.round(o.price * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
+    const pr = (g.contract || (o.type === 'lane' && g.prepaid === o.id)) ? 0 : Math.round(o.price * tmul * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
     if (o.type === 'lane') g.prepaid = 0;
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
     const take = d.kind === 'shop' ? margeTake(s, 'shop', pr) : d.kind === 'snack' ? margeTake(s, 'food', pr) : 0; // Marge's business takes its bite (her empire, Dec 7 2026)
     if (o.type === 'proshop') proSell(s, g);
     g.wallet -= pr; g.spent += pr; s.cash += pr - take; s.totalEarned += pr - take; o.earned += pr - take;
     s.stats.dayProfit += pr - take;
+    if (o.type === 'rink' && !g.contract && count(s, 'skaterental') && skatesNear(s, o) && g.wallet >= RINK.fee) { g.wallet -= RINK.fee; g.spent += RINK.fee; s.cash += RINK.fee; s.totalEarned += RINK.fee; o.earned += RINK.fee; s.stats.dayProfit += RINK.fee; g.mood += 2; } // rental skates (Dec 9 2026), like the shoe counter
     g.ballOut = 0; g.shoeOut = '';
     if (o.type === 'lane') gearUp(s, g);
     if (pr > 0) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: pr });
     if (o.type !== 'lane') emit(s, { type: 'sfx', name: 'use:' + o.type, x: o.x + o.w / 2, y: o.y + o.h / 2 });
     o.users.push(g.id);
-    g.state = 'using'; g.timer = d.dur * rr(s, 0.85, 1.15); g.useTotal = g.timer;
+    g.state = 'using'; g.timer = show ? Math.max(1, g.showEnd - s.dayTime) : d.dur * fzDur(o) * rr(s, 0.85, 1.15); g.useTotal = g.timer;
     if (d.kind === 'attraction' && g.kind !== 'vip' && priceRatio(o) > fairOf(g)) { g.mood -= 3 + 6 * (priceRatio(o) - fairOf(g)); flag(g, 'pricey'); g.stay -= 15; think(g, 'Pricey...', 2); } // paid more than felt fair: grumpier, leaves sooner
     else if (d.kind === 'attraction' && priceRatio(o) < 0.85) { g.mood += 2; flag(g, 'bargain'); }
     if (o.type === 'lane') startLaneGame(s, o, g);
@@ -2023,7 +2061,7 @@
   const sameParty = (q, g) => q !== g && ((g.group && q.group === g.group) || (g.contract && q.contract === g.contract)) && (q.laneAssigned || 0) === (g.laneAssigned || 0);
   const matesComing = (s, o, g) => s.guests.some(q => q.target === o.id && q.state === 'walk' && sameParty(q, g));
   const claimedByOthers = (s, o, g) => s.guests.some(q => q !== g && q.target === o.id && (q.state === 'walk' || q.state === 'queue') && !sameParty(q, g) && !(g.group && q.group === g.group)) || s.guests.some(q => q.laneAssigned === o.id && q.checkin === 2 && q.state !== 'using' && q.state !== 'leaving' && !q.exiting && !q.gone && q.group !== g.group && !(q.visits && q.visits.lane));
-  const canStart = (o, s) => o.type === 'lane' ? !o.anim && o.users.length === 0 && !(s && lastLaneCall(s)) : o.users.length < DEFS[o.type].cap;
+  const canStart = (o, s) => o.type === 'lane' ? !o.anim && o.users.length === 0 && !(s && lastLaneCall(s)) : o.type === 'theater' ? !!(s && boarding(s, o, false)) : o.users.length < DEFS[o.type].cap; // a theater seats you when your show is boarding
   // last lane call (Dec 8 2026): no new lane game in the last LAST_GAME sim seconds of the day (about 9:10 PM), so games
   // finish before closing; whatever is still going at closing time is wrapped up then (closeUp)
   // a countdown in sim seconds as the player sees it at 1x: "40 s" or "6 min" (short: "40s", "6m")
@@ -2075,7 +2113,9 @@
     else if (d.kind === 'prize') { redeemPrize(s, g); }
     else if (d.kind === 'shop') { g.mood = clamp(g.mood + 8, 0, 100); g.fun = clamp(g.fun + d.fun, 0, 100); g.shopped = true; flag(g, 'shop'); think(g, 'Souvenir!', 3); }
     else {
-      let gain = d.fun * (0.6 + 0.4 * o.cond / 100);
+      let gain = d.fun * fzMult(s, o) * (0.6 + 0.4 * o.cond / 100);
+      if (FZ_TYPES[o.type]) fzEndUse(s, g, o); // Fun zone (Dec 9 2026): falls, drives, what the course was like
+      if (o.type === 'theater') { gain *= theaterOut(s, g, o); g.show = ''; } // out of the film, with an opinion
       if (o.type === 'lane') {
         const sc = g.bowlScore || 0;
         gain += clamp(sc / 200, 0, 1) * 25;
@@ -2170,7 +2210,7 @@
     g.gone = true;
   }
 
-  const priceRatio = (o) => { const d = DEFS[o.type]; return d.price > 0 ? o.price / d.price : 1; };
+  const priceRatio = (o) => { const d = DEFS[o.type]; return d.price > 0 ? o.price / (d.price * fzMultO(o)) : 1; }; // Fun zone (Dec 9 2026): a better course or table is fairly worth more
   // coupon days and cosmic bowling
   const couponToday = (s) => (s.coupons || []).find(c => c.day === s.day) || null;
   const couponMult = (s) => { const c = couponToday(s); return c ? 1 - c.pct / 100 : 1; };
@@ -2393,7 +2433,7 @@
       st.state = 'work'; st.timer = jobTime(st, jobsOf(st).find(q => q.id === st.job) || { k: '' }); return;
     }
     if (st.jobs && st.jobs.length && !st.order && startJob(s, st)) return; // jobs you gave come before his own rounds, in your order
-    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
+    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner', 'rinkguard', 'usher', 'projectionist', 'concession'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
     if (st.state === 'goto') { st.state = 'work'; st.timer = workTime(st); return; }
 
     if (st.type === 'handyman') {
@@ -2425,6 +2465,17 @@
       const ord = s.orders.find(o2 => !s.staff.some(q => q !== st && q.order === o2));
       if (ord) { const c = s.objects.find(x => x.id === ord.counter); if (c) { const a = accessOf(c); st.order = ord; st.leg = 'pickup'; s.orders.splice(s.orders.indexOf(ord), 1);
         st.state = startPath(s, st, a.x, a.y) ? 'goto' : 'idle'; if (st.state === 'goto' && !st.path.length) { st.state = 'work'; st.timer = 1.2; } if (st.state === 'idle') { st.order = null; } } }
+    } else if (st.type === 'usher' || st.type === 'projectionist' || st.type === 'concession') { // the movie theater's crew stand at their posts by its door (Dec 9 2026)
+      const th = s.objects.filter(o => o.type === 'theater'); if (!th.length) return; const o = th[st.id % th.length];
+      if (st.path && st.path.length) { walk(st, dt, speed); return; }
+      const a = accessOf(o), tx = clamp(a.x + (st.type === 'usher' ? -1 : st.type === 'concession' ? 1 : 0), 0, W - 1), ty = a.y;
+      if (Math.abs(st.x - tx - 0.5) + Math.abs(st.y - ty - 0.5) > 1.2 && !grid(s)[ty * W + tx]) startPath(s, st, tx, ty);
+    } else if (st.type === 'rinkguard') { // Dec 9 2026: skates slow laps round the rink's edge (a hash, not the dice)
+      const rk = s.objects.filter(o => o.type === 'rink'); if (!rk.length) return;
+      if (st.path && st.path.length) { walk(st, dt, 1.2 / 4); return; }
+      st.timer -= dt; if (st.timer > 0) return; st.timer = 4;
+      const o = rk[st.id % rk.length], k = Math.floor(s.time / 4 + st.id) % 4, a = accessOf(o), spots = [[a.x, a.y], [o.x - 1, o.y + (o.h >> 1)], [o.x + (o.w >> 1), o.y - 1], [o.x + o.w, o.y + (o.h >> 1)]];
+      for (let t = 0; t < 4; t++) { const [tx, ty] = spots[(k + t) % 4]; if (tx >= 0 && ty >= 0 && tx < W && ty < H && !grid(s)[ty * W + tx] && startPath(s, st, tx, ty)) break; }
     } else { // mascot, security: patrol
       st.timer -= dt;
       if (st.timer <= 0) {
@@ -3105,6 +3156,29 @@
       choices: [{ k: 'clear', label: 'Clear a lane (bump a party)', note: 'The bumped party is upset; the VIP pays $80 and posts about you.' }, { k: 'wait', label: 'Ask them to wait', note: 'Free. They might wait, they might walk.' }],
       ignored: '{who} left without bowling and told their followers. Buzz and rating down.' },
   };
+  // the movie theater's problems (Dec 9 2026): only once a theater is showing films; the Usher or Projectionist is the post
+  Object.assign(PROBLEMS, {
+    talker: { name: 'Talking in the film', icon: '\u{1F5E3}\u{FE0F}', time: 30, post: 'usher', auto: 'usher', where: 'theater',
+      ask: 'Someone in the theater is talking all through {film}. The row behind is glaring.', worse: 'The talker is now explaining the plot. Loudly. People are leaving.',
+      choices: [{ k: 'usher', label: 'Send the usher', note: 'A polite word with a torch.', need: 'usher' }, { k: 'shush', label: 'Shush them yourself', note: 'Free. It works, mostly.' }],
+      ignored: 'The talker talked through the whole film. The audience walked out grumbling.' },
+    phoneglow: { name: 'Phone glow', icon: '\u{1F4F1}', time: 30, post: 'usher', auto: 'usher', where: 'theater',
+      ask: 'A phone is glowing like a lighthouse in row C during {film}.', worse: 'Now it is a video call. On speaker.',
+      choices: [{ k: 'usher', label: 'Send the usher', note: 'Phones away, please.', need: 'usher' }, { k: 'shush', label: 'Ask them yourself', note: 'Free.' }],
+      ignored: 'The phone glowed through the whole film. Several 2-star reviews mention "the lighthouse".' },
+    popspill: { name: 'Spilled popcorn', icon: '\u{1F37F}', time: 35, post: 'usher', auto: 'usher', where: 'theater',
+      ask: 'A whole bucket of popcorn went down the aisle in the theater.', worse: 'People are crunching their way to their seats.',
+      choices: [{ k: 'usher', label: 'The usher sweeps it', note: 'Quick and quiet.', need: 'usher' }, { k: 'mop', label: 'Get it cleaned', cost: 20, note: '$20 for a cleaner.' }],
+      ignored: 'The popcorn stayed. The theater floor is now officially sticky.' },
+    darkkid: { name: 'Lost kid in the dark', icon: '\u{1F9D2}', time: 35, post: 'usher', auto: 'usher', where: 'theater',
+      ask: 'A little one went to the restroom and cannot find their seat in the dark.', worse: 'The kid is crying in the aisle during the quiet part.',
+      choices: [{ k: 'usher', label: 'The usher walks them back', note: 'With a torch and a smile.', need: 'usher' }, { k: 'lights', label: 'Raise the lights', note: 'Free. The audience groans.' }],
+      ignored: 'Nobody helped the kid in the dark. The parents told everyone.' },
+    filmstop: { name: 'The film stopped!', icon: '\u{1F39E}\u{FE0F}', time: 30, post: 'projectionist', auto: 'restart', where: 'theater',
+      ask: 'The film stopped halfway through {film}. The audience is booing.', worse: 'People are asking for their money back.',
+      choices: [{ k: 'restart', label: 'Restart the film', note: 'Free with a Projectionist on, $30 for a technician otherwise.' }, { k: 'refund', label: 'Refund the tickets', note: 'Everyone gets their money back. They leave happy-ish.' }],
+      ignored: 'The film never came back. Everyone wanted a refund, and got one.' },
+  });
   const PROB_IDS = Object.keys(PROBLEMS);
   const VIPS = ['Rocco "The Rocket" Diaz (pro bowler)', 'Mayor Pat Gutierrez', 'DJ Lightning', 'Coach Brenda of the Strikers', 'Sir Pinsworth (local TV)'];
   const PARTIES = ['the Hendersons', 'the Tuesday League', 'the Okafor family', 'Team Gutterballs', 'the Pizza Shop crew', 'the Lopez twins'];
@@ -3115,6 +3189,7 @@
   function spawnProblem(s, kind) {
     const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed), desk = s.objects.find(o => o.type === 'desk');
     const ok = { lostchild: !!desk, manager: !!desk, dispute: lanes.length >= 2, spill: lanes.length >= 1, cake: lanes.length >= 1, suspicious: lanes.length >= 1, stuck: !!desk || count(s, 'claw') > 0, vip: !!desk && lanes.length >= 2 && s.day >= 3 };
+    if (count(s, 'theater')) { const sh = s.guests.some(g => g.show && g.state === 'using'); ok.talker = ok.phoneglow = ok.popspill = ok.darkkid = sh; ok.filmstop = kind === 'filmstop'; } // the movie theater (Dec 9 2026)
     const active = new Set(probS(s).map(p => p.kind));
     const ids = kind ? [kind] : PROB_IDS.filter(k => ok[k] && !active.has(k)); if (!ids.length || (kind && !ok[kind])) return null;
     const k = kind || pick(s, ids), D = PROBLEMS[k], v = {};
@@ -3124,6 +3199,7 @@
     if (k === 'dispute') { const i = Math.floor(rand(s) * PARTIES.length); v.a = PARTIES[i]; v.b = PARTIES[(i + 1 + Math.floor(rand(s) * (PARTIES.length - 1))) % PARTIES.length]; }
     if (k === 'suspicious') { const m = margeAround(s); v.who = m ? 'Marge (in a ' + MARGE.looks[(s.marge.look || 0) % 5].toLowerCase() + ')' : 'A guest'; v.guilty = m || rand(s) < 0.5 ? 1 : 0; v.marge = m ? 1 : 0; }
     if (k === 'vip') v.who = pick(s, VIPS);
+    if (D.where === 'theater') { const th = s.objects.find(o => o.id === s._fzWhere) || s.objects.find(o => o.type === 'theater'); if (th) { at = accessOf(th); at = { x: at.x + 0.5, y: at.y }; v.th = th.id; const g = s.guests.find(q => q.show && q.target === th.id && q.state === 'using'); v.film = g && FILM[g.film] ? '"' + FILM[g.film].title + '"' : 'the film'; } }
     if (k === 'stuck') { const claw = s.objects.find(o => o.type === 'claw'); v.claw = claw ? 1 : 0;
       if (claw) { at = { x: claw.x + 0.5, y: claw.y + 1 }; Object.assign(v, { stuck: 'A kid climbed into the claw machine after a plush and is stuck inside.', fix: 'Get him out', photo: 'Take a photo for the wall first', photonote: 'Free. Buzz up, but the parents are not amused (rating down).', ignored: 'The kid was stuck in the claw machine for ages. The parents want $100 for the trauma.' }); }
       else Object.assign(v, { stuck: 'The shoe dispenser at the desk jammed with three pairs inside.', fix: 'Fix the dispenser', photo: 'Put up an "Out of order" sign', photonote: 'Free. Grumbling at check-in (rating down a little).', ignored: 'The jammed shoe dispenser made every check-in slow. Rating down.' }); }
@@ -3151,7 +3227,7 @@
   // and what it cost, for the little floating text over the object: { ok, text, cost, x, y }.
   //   target: { kind: 'problem' | 'obj' | 'staff' | 'guest' | 'litter', id, x, y }   opt: a choice key, or for the desk
   //   { lane, entry } / 'away'; 'pay' (repair now, $75) or 'send' (send the handyman) for a broken attraction.
-  const TAP_PICK = { lostchild: ['announce', 'search'], manager: ['free', 'refund', 'firm'], dispute: ['comp', 'first'], spill: ['janitor', 'close'], cake: ['rush', 'extend'], suspicious: ['security', 'watch'], stuck: ['fix', 'photo'], vip: ['clear', 'wait'] };
+  const TAP_PICK = { lostchild: ['announce', 'search'], manager: ['free', 'refund', 'firm'], dispute: ['comp', 'first'], spill: ['janitor', 'close'], cake: ['rush', 'extend'], suspicious: ['security', 'watch'], stuck: ['fix', 'photo'], vip: ['clear', 'wait'], talker: ['usher', 'shush'], phoneglow: ['usher', 'shush'], popspill: ['usher', 'mop'], darkkid: ['usher', 'lights'], filmstop: ['restart', 'refund'] };
   const freeHand = (s, type) => dutyStaff(s, type).filter(q => !q.target && !(q.path && q.path.length) && q.state !== 'work').sort((a, b) => b.skill - a.skill || a.id - b.id)[0] || dutyStaff(s, type).sort((a, b) => b.skill - a.skill || a.id - b.id)[0] || null;
   const needsFix = (o) => !!o && DEFS[o.type].kind !== 'decor' && DEFS[o.type].kind !== 'desk' && (o.closed || o.broken || (DEFS[o.type].kind === 'attraction' && o.cond < 55) || (o.pins || 0) > 0);
   function tapOptions(s, t) {
@@ -3219,6 +3295,9 @@
       if (c.k === 'fix' && !onFloor('handyman')) cost = p.v.claw ? 40 : 30;
       if (c.need === 'staff' && !s.staff.some(q => !q.off && !OFFICE[q.type])) { ok = false; why = 'Nobody is on the floor.'; }
       if (c.need === 'security' && !onFloor('security')) { ok = false; why = 'No guard on the floor.'; }
+      if (c.need && c.need !== 'staff' && c.need !== 'security' && STAFF_DEFS[c.need] && !onFloor(c.need)) { ok = false; why = 'No ' + STAFF_DEFS[c.need].name + ' on the floor.'; }
+      if (c.k === 'restart' && !onFloor('projectionist')) cost = 30;
+      if (c.k === 'refund' && p.kind === 'filmstop') { const th = s.objects.find(o => o.id === p.v.th); cost = th ? s.guests.filter(g => g.show && g.target === th.id && g.state === 'using').length * th.price : 0; }
       if (s.cash < cost) { ok = false; why = 'Need $' + cost + '.'; }
       return { k: c.k, label: fill(p, c.label), note: fill(p, c.note).replace('$40 otherwise', (p.v.claw ? '$40' : '$30') + ' otherwise'), cost, ok, why };
     });
@@ -3256,6 +3335,12 @@
       case 'stuck:fix': { const h = s.staff.find(q => q.type === 'handyman' && !q.off); if (h) { dropWork(s, h); startPath(s, h, Math.round(x), Math.round(y)); } if (me) rate(s, 1); if (v.claw) bumpBuzz(s, 2); say = v.claw ? 'The kid is out, holding the plush. Everyone cheered.' : 'The shoe dispenser works again.'; break; }
       case 'stuck:photo': if (v.claw) { bumpBuzz(s, 6); rate(s, -2); say = 'The photo is on the wall. The kid is out. The parents are not laughing.'; } else { rate(s, -1); say = 'The sign is up. Check-ins are a little slower.'; } break;
       case 'vip:clear': { rate(s, -1); near(s, x, y, 8, -10); earn(s, 80, x, y); bumpBuzz(s, 6); if (me) review(s, v.who, 5, 'Walked into Pinwheel and they had a lane for me in a minute. Five stars.'); say = v.who + ' got a lane. The bumped party was not pleased.'; break; }
+      case 'talker:usher': case 'phoneglow:usher': case 'popspill:usher': case 'darkkid:usher': { const u = s.staff.find(q => q.type === 'usher' && !q.off); if (u) addXp(s, u, 4); theaterMood(s, p, 3); if (p.kind === 'popspill') { const th = s.objects.find(o => o.id === v.th); if (th) th.mess = Math.max(0, (th.mess || 0) - 4); } if (me) rate(s, 1); say = 'The usher sorted it out quietly.'; break; }
+      case 'talker:shush': case 'phoneglow:shush': theaterMood(s, p, 1); say = 'A firm "shhh". The film goes on.'; break;
+      case 'popspill:mop': { const th = s.objects.find(o => o.id === v.th); if (th) th.mess = Math.max(0, (th.mess || 0) - 4); say = 'The aisle is clean again.'; break; }
+      case 'darkkid:lights': theaterMood(s, p, -2); say = 'Lights up, kid found, audience groaning.'; break;
+      case 'filmstop:restart': theaterMood(s, p, 2); if (me) rate(s, 1); say = 'The film is rolling again. Applause!'; break;
+      case 'filmstop:refund': theaterMood(s, p, 4); say = 'Everyone got their money back and stayed for the rest.'; break;
       case 'vip:wait': if (rand(s) < 0.5) { rate(s, -1); say = v.who + ' did not wait.'; } else { earn(s, 40, x, y); say = v.who + ' waited for a lane and paid $40.'; } break;
     }
     s.stats.probDone = (s.stats.probDone || 0) + 1; if (!me) s.stats.probStaff = (s.stats.probStaff || 0) + 1;
@@ -3263,6 +3348,7 @@
     emit(s, { type: 'toast', order: by === 'order', text: (by === 'order' ? 'Standing order: ' : me ? '' : 'Staff dealt with it: ') + say + (bonus && ['announce', 'search', 'free', 'comp', 'rush', 'clear'].includes(k) ? ' (a good review)' : '') });
     return { ok: true, text: say };
   }
+  function theaterMood(s, p, dm) { for (const g of s.guests) if (g.show && g.state === 'using' && g.target === p.v.th) g.mood = clamp(g.mood + dm, 0, 100); }
   function theftBy(s, v, lane) { steal(s, 'balls', lane); if (v.marge && s.marge) { s.marge.stolen = (s.marge.stolen || 0) + 1; margeGrow(s); } }
   function caught(s, v) {
     s.stats.caught = (s.stats.caught || 0) + 1;
@@ -3279,6 +3365,10 @@
       case 'cake': rate(s, -3); near(s, x, y, 5, -25); review(s, 'A birthday mum', 1, 'No cake. On a birthday. At a birthday party.'); break;
       case 'suspicious': if (v.guilty) theftBy(s, v, lane); break;
       case 'stuck': if (v.claw) pay(s, 100, x, y); rate(s, -3); break;
+      case 'talker': case 'phoneglow': theaterMood(s, p, -6); rate(s, -2); review(s, 'A cinema-goer', 2, p.kind === 'talker' ? 'Someone narrated the whole film. Nobody stopped them.' : 'A phone glowed through the whole film like a tiny sun.'); break;
+      case 'popspill': { const th = s.objects.find(o => o.id === v.th); if (th) th.mess = (th.mess || 0) + 5; rate(s, -1); break; }
+      case 'darkkid': rate(s, -4); review(s, 'A worried parent', 1, 'Our kid was lost in the dark theater and nobody helped.'); break;
+      case 'filmstop': { const th = s.objects.find(o => o.id === v.th); const n = th ? s.guests.filter(g => g.show && g.target === th.id && g.state === 'using').length : 0; if (th) pay(s, n * th.price, x, y); theaterMood(s, p, -6); rate(s, -3); review(s, 'A film fan', 1, 'The film stopped and never came back. Refund, please. (They did.)'); break; }
       case 'vip': rate(s, -3); bumpBuzz(s, -4); review(s, v.who, 1, 'Walked in, waited, walked out. Not a VIP kind of place.'); break;
     }
     s.stats.probIgnored = (s.stats.probIgnored || 0) + 1;
@@ -3352,7 +3442,7 @@
     skate:     { name: 'Skate Night', table: true, ask: { label: 'A disco ball and an 80s playlist', cost: 90, tip: 'The class of 1987 will skate to it. Slowly.' } },
     theme:     { name: 'Theme Night', ask: null },
   };
-  const CDECO = { opening: 'corporate', tourbus: 'corporate', birthday: 'birthday', playdate: 'birthday', league: 'league', corporate: 'corporate', fieldtrip: 'school', wedding: 'wedding', reserve: 'reserve', teen: 'theme', superparty: 'birthday', bqual: 'tournament', bsemi: 'tournament', bfinal: 'final', tasting: 'corporate', reunion: 'skate' };
+  const CDECO = { opening: 'corporate', tourbus: 'corporate', birthday: 'birthday', playdate: 'birthday', league: 'league', corporate: 'corporate', fieldtrip: 'school', wedding: 'wedding', reserve: 'reserve', teen: 'theme', superparty: 'birthday', bqual: 'tournament', bsemi: 'tournament', bfinal: 'final', tasting: 'corporate', reunion: 'skate', lasernight: 'theme', poolleague: 'league', skatenight: 'skate', longdrive: 'corporate', theaterparty: 'corporate', bdayscreening: 'birthday' };
   const BRIGHT = [0, 45, 120, 190, 280, 320];
   function decorate(s, src, kind, laneIds, opt) {
     s.decos = s.decos || []; let d = s.decos.find(x => x.src === src); if (d) return d;
@@ -3660,7 +3750,7 @@
   // ------------------------------------------------------------------ reviews
   REVIEW_FLAG.prize = ['Traded my tickets for a prize. Best currency ever invented.', 'The prize counter is the real attraction. I said it.'];
   REVIEW_FLAG.noprize = ['Saved up ALL those tickets and the prize counter was empty. Betrayal.', 'Tickets: many. Prizes: none. Sad.'];
-  const NEG_FLAGS = ['noball', 'noshoes', 'slow', 'broke', 'nomenu', 'noprize', 'hungry', 'bladder', 'gutter', 'pricey'], POS_FLAGS = ['favhit', 'ace', 'partied', 'shop', 'prize', 'served', 'bargain'];
+  const NEG_FLAGS = ['noball', 'noshoes', 'slow', 'broke', 'nomenu', 'noprize', 'hungry', 'bladder', 'gutter', 'pricey', 'deadend', 'fell', 'filmbad', 'messy', 'nopop'], POS_FLAGS = ['favhit', 'ace', 'partied', 'shop', 'prize', 'served', 'bargain', 'lasergood', 'golfgood', 'filmgood'];
   function maybeReview(s, g, sat) {
     const sure = g.regular || g.kind === 'vip';
     if (!sure && (g.delay > 0 || rand(s) > 0.3)) return;
@@ -3879,6 +3969,13 @@
     opening:  { name: 'Grand Opening', icon: '\u{1F380}', stars: 3, kind: 'normal', n: [12, 14], pay: 1600, mapOnly: true, clients: ['The Duplicate Springs town council'] },
     tourbus:  { name: 'Tour Bus Afternoon', icon: '\u{1F68C}', stars: 1, kind: 'normal', n: [10, 12], pay: 1100, mapOnly: true, slots: [0], clients: ['Lakeview Lake Tours (with sunglasses)'] },
     reunion:  { name: 'Class of \'87 Skate Night', icon: '\u{1F6FC}', stars: 4, kind: 'normal', n: [12, 14], pay: 1400, mapOnly: true, slots: [1], clients: ['Rollerton High, class of 1987'] },
+    // Dec 9 2026, the Fun zone: offered only once you own the attraction (needs), in free play and sandbox; not on campaign maps (they were tuned without them: FLAG)
+    lasernight: { name: 'Laser Tag Party', icon: '\u{1F3AF}', stars: 2, kind: 'teen', n: [8, 10], pay: 700, party: true, needs: 'laser', clients: ['Jaden\'s 15th', 'The robotics club', 'Maya & the whole group chat', 'Coach Vee\'s soccer team'] },
+    poolleague: { name: 'Pool League Night', icon: '\u{1F3B1}', stars: 1, kind: 'normal', n: [6, 8], pay: 540, slots: [1], needs: 'pool', clients: ['The Corner Pocket League', 'Tuesday Cue Club', 'Eight-Ball Eddie\'s team'] },
+    skatenight: { name: 'Skate Night', icon: '\u{1F6FC}', stars: 4, kind: 'normal', n: [10, 12], pay: 980, slots: [1], needs: 'rink', clients: ['The Roller Derby Moms', 'Rollerton Rollers fan club', 'A disco-loving book club'] },
+    theaterparty: { name: 'Theater Party', icon: '\u{1F3AC}', stars: 3, kind: 'normal', n: [10, 12], pay: 720, needs: 'theater', clients: ['The Hendersons (all of them)', 'Synergy Dynamics movie club', 'The Tuesday knitting circle'] },
+    bdayscreening: { name: 'Birthday Screening', icon: '\u{1F37F}', stars: 3, kind: 'kid', n: [8, 12], pay: 640, party: true, needs: 'theater', clients: ['Ava (age 8)', 'The Lopez twins', 'Brayden\'s mom'] },
+    longdrive:  { name: 'Long-Drive Contest', icon: '\u{26F3}', stars: 3, kind: 'normal', n: [8, 10], pay: 760, days: [5, 6], needs: 'drive', clients: ['The Fairway Fathers', 'Big Swing Brenda\'s league', 'The Country Club (slumming it)'] },
   };
   const CTYPE_IDS = Object.keys(CTYPES);
   const ctr = (s) => s.contracts || (s.contracts = { offers: [], booked: [], done: 0, failed: 0, earned: 0, great: 0, log: [], nextId: 1, offerDay: 0 });
@@ -3923,11 +4020,17 @@
     else if (type === 'opening') { O('lane', 6); O('laser', 1); O('party', 1); O('scoreboard', 1); M('slice'); M('soda'); M('pretzel'); B(12, 3); B(14, 3); H('s8', 5); H('s10', 5); S('mascot', 1); } // the council cuts the ribbon: Sir Strikealot, a scoreboard with the town's name
     else if (type === 'tourbus') { O('lane', 2); O('lanetable', 1); M('hotdog'); M('soda'); B(10, 2); B(12, 2); H('s8', 4); H('s10', 4); S('server', 1); } // tourists want lunch brought to the lane
     else if (type === 'reunion') { O('rink', 1); O('lane', 2); O('neon', 1); M('soda'); M('pretzel'); M('hotdog'); B(12, 2); B(14, 2); H('s8', 4); H('s10', 4); }
+    else if (type === 'lasernight') { O('laser', 1); O('arcade', 1); M('nachos'); M('soda'); } // the Fun zone (Dec 9 2026)
+    else if (type === 'poolleague') { O('pool', 2); M('soda'); M('pretzel'); }
+    else if (type === 'skatenight') { O('rink', 1); O('neon', 1); O('djbooth', 1); M('soda'); M('pretzel'); } // the Class of '87 Skate Night's pieces, any night
+    else if (type === 'longdrive') { O('drive', 1); M('soda'); M('hotdog'); }
+    else if (type === 'theaterparty') { O('theater', 1); M('soda'); M('nachos'); }
+    else if (type === 'bdayscreening') { O('theater', 1); O('party', 1); M('soda'); M('candy'); }
     return R;
   }
   function makeOffer(s, force) {
     const sc = s.scenario && SCENARIOS[s.scenario], C = ctr(s);
-    const pool = sc && sc.pool ? sc.pool.slice() : CTYPE_IDS.filter(t => !CTYPES[t].mapOnly && (s.stars >= CTYPES[t].stars || (s.mods && s.mods.contracts && s.stars >= CTYPES[t].stars - 1))); // a map can list its own kinds of booking (Dec 9 2026)
+    const pool = sc && sc.pool ? sc.pool.slice() : CTYPE_IDS.filter(t => !CTYPES[t].mapOnly && (!CTYPES[t].needs || (count(s, CTYPES[t].needs) > 0 && !sc)) && (s.stars >= CTYPES[t].stars || (s.mods && s.mods.contracts && s.stars >= CTYPES[t].stars - 1))); // a map can list its own kinds of booking (Dec 9 2026); Fun zone kinds need their attraction
     if (!pool.length && !force) return null;
     if (sc && sc.pool && !force) { const fresh = pool.filter(t => !C.offers.some(o => o.type === t)); if (fresh.length) pool.splice(0, pool.length, ...fresh); } // a map's own list: a kind not already on the board
     const bias = s.mods && s.mods.offerBias, bl = Array.isArray(bias) ? bias.filter(b => pool.includes(b)) : (bias && pool.includes(bias) ? [bias] : []);
@@ -3987,7 +4090,8 @@
     if (!CSLOTS[slot]) return { ok: false, reason: 'Pick Afternoon or Evening.' };
     if (slotTaken(s, day, slot)) return { ok: false, reason: 'That slot is already booked.' };
     { const o = C.offers[i], T = CTYPES[o.type]; if (T.slots && !T.slots.includes(slot)) return { ok: false, reason: T.name + ' is ' + T.slots.map(k => CSLOTS[k].name.toLowerCase()).join(' or ') + ' only.' };
-      if (o.by && day > o.by) return { ok: false, reason: o.client + ' need it by day ' + o.by + '.' }; }
+      if (o.by && day > o.by) return { ok: false, reason: o.client + ' need it by day ' + o.by + '.' };
+      if (T.days && !T.days.includes(dowOf(s, day))) return { ok: false, reason: T.name + ' is weekends only (Saturday or Sunday).' }; }
     const o = C.offers.splice(i, 1)[0];
     const c = Object.assign({}, o, { day, slot, phase: 'booked', sats: [], played: 0, left: 0, guestIds: [], bookedDay: s.day });
     C.booked.push(c); C.booked.sort((a, b) => a.day - b.day || a.slot - b.slot);
@@ -4489,7 +4593,7 @@
       if (s.tourney && Math.floor(s.time) !== Math.floor(s.time - dt)) stepTourney(s);
       if (s.contracts && s.contracts.booked.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepContracts(s);
       if (s.ads && s.ads.active.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepAds(s);
-      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); if (anyJobs(s)) stepJobs(s); }
+      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { if (s.rinkEv) stepFun(s); if (s.cinema) stepCinema(s); stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); if (anyJobs(s)) stepJobs(s); }
 
       // chaos
       s.eventT -= dt;
@@ -4578,12 +4682,547 @@
     emit(s, { type: 'dayend', report });
     s.day++; s.dayTime = 0; s.stats.dayProfit = 0;
     refreshOffers(s); autoBook(s); refreshAdOffers(s);
-    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s);
+    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s); if (s.cinema) cinemaMorning(s);
     if (s.day === 29) unlock(s, 'YEAR_ONE');
     if ((s.day - 1) % 7 === 0) pa(s, 'A new season begins: ' + seasonOf(s).name + '. ' + seasonOf(s).blurb);
     if (s.cash < -2000 && !s.noBankrupt) { s.bankrupt = true; emit(s, { type: 'bankrupt' }); }
     else if (s.cash < 0) pa(s, 'Notice: the bank has sent a very polite, very firm letter.');
     if (HOOKS.endDay) HOOKS.endDay(s);
+  }
+
+  // ------------------------------------------------------------------ Fun zone (Dec 9 2026)
+  // Andy (Dec 9, 12:43): "can we add other fun things like laser tag course (that you design in a big space, but shows up
+  // in a small room on the side; also a pool table (that you can play on); a skating rink; and lastly a mini golf or
+  // long-drive course?" The attractions keep their ids ('laser', 'minigolf', 'rink'); what is new lives on the object:
+  //   o.course  laser tag: { w, h, cells, theme } (the arena behind the door); mini golf: { holes: [{ cells }] }
+  //   o.lv      upgrades: the laser arena's size, the number of golf holes, the pool table's felt, the drive bays' screens
+  // An object with no o.course plays the starter course and an object with no o.lv is level 0, and both give exactly the
+  // old numbers (every multiplier is 1), so old saves, campaign maps that pre-build these and the golden replays are
+  // unchanged until the player designs, upgrades or hires something new. New chance (falls, a guest's drive) comes from a
+  // hash of the state, never from s.rngState, so it does not move anything else. Every number here is FLAG for Andy.
+  const LASER = {
+    sizes: [[16, 10], [20, 12], [24, 14]], grow: [0, 1800, 3600], // the arena behind the door, by upgrade (the room on the floor stays 6x5)
+    pieces: { // block: players cannot walk through it; sight: it blocks a laser; low: cover you duck behind
+      W: { name: 'Wall', icon: '\u{1F9F1}', cost: 20, block: 1, sight: 1 },
+      R: { name: 'Ramp / level', icon: '\u{1F53C}', cost: 80, level: 1 },
+      B: { name: 'Barrels', icon: '\u{1F6E2}\u{FE0F}', cost: 15, block: 1, sight: 1, low: 1 },
+      P: { name: 'Glow pillar', icon: '\u{1F4A1}', cost: 45, block: 1, sight: 1, glow: 1 },
+      F: { name: 'Fog machine', icon: '\u{1F32B}\u{FE0F}', cost: 180, block: 1, fog: 1 },
+      L: { name: 'Black light', icon: '\u{1F7E3}', cost: 120, light: 1 },
+      b: { name: 'Blue base', icon: '\u{1F535}', cost: 0, base: 'blue' },
+      r: { name: 'Red base', icon: '\u{1F534}', cost: 0, base: 'red' },
+    },
+    themes: { space: { name: 'Space station', col: '#1a1f4d' }, jungle: { name: 'Jungle temple', col: '#1d3b22' }, neon: { name: 'Neon city', col: '#2a0f3d' } },
+    themeCost: 300, refund: 0.5, // a piece taken out gives back half its price
+  };
+  const GOLF = {
+    hw: 12, hh: 7, holes: [3, 6, 9], grow: [0, 1500, 3000], // each hole is a 12x7 green; upgrades add holes
+    pieces: {
+      W: { name: 'Rock wall', icon: '\u{1FAA8}', cost: 10, block: 1 },
+      '~': { name: 'Water', icon: '\u{1F30A}', cost: 40, water: 1 },
+      s: { name: 'Sand trap', icon: '\u{1F3D6}\u{FE0F}', cost: 20, sand: 1 },
+      R: { name: 'Ramp', icon: '\u{1F53C}', cost: 60, ramp: 1, fun: 1 },
+      M: { name: 'Windmill', icon: '\u{1F3A1}', cost: 250, mill: 1, fun: 1 },
+      B: { name: 'Bridge', icon: '\u{1F309}', cost: 80, bridge: 1, fun: 1 },
+      T: { name: 'Tee', icon: '\u{1F7E2}', cost: 0, tee: 1 },
+      C: { name: 'Cup', icon: '\u{26F3}', cost: 0, cup: 1 },
+    },
+    refund: 0.5,
+  };
+  const POOLT = { grow: [0, 500, 1100], names: ['Bar table', 'Club felt', 'Tournament table'], mult: [1, 1.15, 1.3], tip: 15, rating: 1, buzz: 3 };
+  const DRIVE = { grow: [0, 900, 1800], names: ['Nets and mats', 'Ball-tracer screens', 'Heated bays'], mult: [1, 1.15, 1.3], board: 5, recordBuzz: 2 };
+  const RINK = { fee: 2, near: 9, fall: 0.05, worn: 0.15, limbo: 0.05, guard: 1, hurt: 4, evLen: 14, evFun: 1.25, evBuzz: 4, djFun: 1.1, music: { disco: { name: 'Disco', kind: 'kid' }, '80s': { name: '80s night', kind: 'normal' }, pop: { name: 'Pop hits', kind: 'teen' } } };
+  const FZ_TYPES = { laser: 1, minigolf: 1, pool: 1, drive: 1, rink: 1 };
+  // a number in [0, 1) from the state and two keys, without touching s.rngState (Fun zone chance: falls, guest drives)
+  function fzHash(s, a, b) { return strHash(((s.seed | 0) >>> 0) + ':' + a + ':' + b); }
+
+  // ---- laser tag: the course
+  function lzCells(w, h, fill) { return new Array(w * h + 1).join(fill || '.'); }
+  function laserDefault(lv) { // the starter course: a fair little arena with room to improve (FLAG: the layout)
+    lv = clamp(lv | 0, 0, 2); const [w, h] = LASER.sizes[lv], c = lzCells(w, h).split(''), put = (x, y, k) => { if (x >= 0 && y >= 0 && x < w && y < h) c[y * w + x] = k; };
+    const my = h >> 1, mx = w >> 1;
+    put(1, my, 'b'); put(w - 2, my, 'r');
+    for (let y = my - 2; y <= my + 1; y++) { put(mx - 1, y, 'W'); } // a wall in the middle, with a way round each end
+    put(4, my - 2, 'B'); put(w - 5, my + 1, 'B'); put(mx + 2, 2, 'P'); put(mx - 4, h - 3, 'B');
+    if (lv >= 1) { put(mx - 5, my + 2, 'R'); put(mx + 5, my - 2, 'R'); put(mx, h - 2, 'F'); put(mx + 3, my + 2, 'B'); }
+    if (lv >= 2) { put(2, 1, 'P'); put(w - 3, h - 2, 'P'); put(mx + 1, my + 3, 'W'); put(mx + 1, my + 4, 'W'); put(mx - 6, my - 3, 'B'); }
+    return { w, h, cells: c.join(''), theme: 'neon' };
+  }
+  // a strong course (Great, no dead ends) the scripted player builds, and the designer's "Try an idea" button (FLAG)
+  const LZ_IDEA = ['.....B....B.....', '..B..P....P..B..', '.W..W..BB..W..W.', '.W.L..........W.', '.b..R.WFFW.R..r.', '.W....W..W....W.', '.W..W..BB..W..W.', '..B..P..L.P..B..', '...W........W...', '.......B........'].join('');
+  function laserPreset(lv) {
+    lv = clamp(lv | 0, 0, 2); const [w, h] = LASER.sizes[lv], c = lzCells(w, h).split(''), ox = (w - 16) >> 1, oy = (h - 10) >> 1;
+    for (let y = 0; y < 10; y++) for (let x = 0; x < 16; x++) c[(y + oy) * w + x + ox] = LZ_IDEA[y * 16 + x];
+    if (lv) for (let y = 1; y < h - 1; y += 3) { c[y * w + 1] = c[y * w + 1] === '.' ? 'B' : c[y * w + 1]; c[y * w + w - 2] = c[y * w + w - 2] === '.' ? 'B' : c[y * w + w - 2]; }
+    return { w, h, cells: c.join(''), theme: 'space' };
+  }
+  // a cheap, decent tidy-up of the starter course (about $400: barrels break the long lines, two pillars and a black light):
+  // what the scripted player builds once it can spare the money, and the designer's "Quick fix" (FLAG)
+  const LZ_TIDY = [[3, 0, 'B'], [11, 0, 'B'], [7, 1, 'B'], [3, 8, 'B'], [12, 8, 'B'], [5, 9, 'B'], [5, 5, 'B'], [10, 4, 'B'], [1, 2, 'B'], [14, 7, 'B'], [13, 2, 'B'], [10, 6, 'P'], [5, 3, 'P'], [8, 7, 'L']];
+  function laserTidy(lv) {
+    const d = laserDefault(lv), c = d.cells.split(''), ox = (d.w - 16) >> 1, oy = (d.h - 10) >> 1;
+    for (const [x, y, k] of LZ_TIDY) { const i = (y + oy) * d.w + x + ox; if (c[i] === '.') c[i] = k; }
+    return { w: d.w, h: d.h, cells: c.join(''), theme: d.theme };
+  }
+  function okLaser(c) { return !!(c && typeof c === 'object' && Number.isInteger(c.w) && Number.isInteger(c.h) && c.w >= 8 && c.h >= 6 && c.w <= 40 && c.h <= 30 && typeof c.cells === 'string' && c.cells.length === c.w * c.h && /^[.WRBPFLbr]*$/.test(c.cells)); }
+  function grid4(w, h, open, from) { // distances over open cells (4 ways) from one cell; -1 = cannot get there
+    const d = new Int16Array(w * h).fill(-1); if (from < 0 || !open(from)) return d; const q = [from]; d[from] = 0;
+    for (let i = 0; i < q.length; i++) { const c = q[i], x = c % w, y = (c / w) | 0;
+      for (const n of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]) if (n >= 0 && d[n] < 0 && open(n)) { d[n] = d[c] + 1; q.push(n); } }
+    return d;
+  }
+  const lzMemo = new Map();
+  function laserScore(course) {
+    if (!okLaser(course)) return { q: 0, grade: 'Poor', words: ['No course yet'], good: [], bad: ['No course yet'], deadEnds: 0, ok: false };
+    const key = course.w + 'x' + course.h + ':' + (course.theme || '') + ':' + course.cells; if (lzMemo.has(key)) return lzMemo.get(key);
+    const { w, h, cells } = course, P = LASER.pieces, at = (i) => cells[i], blk = (i) => !!(P[at(i)] && P[at(i)].block), sgt = (i) => !!(P[at(i)] && P[at(i)].sight);
+    const door = (h - 1) * w + (w >> 1), blue = cells.indexOf('b'), red = cells.indexOf('r'), open = (i) => !blk(i);
+    const fromDoor = grid4(w, h, open, door), fromBlue = grid4(w, h, open, blue);
+    const reachB = blue >= 0 && fromDoor[blue] >= 0, reachR = red >= 0 && fromDoor[red] >= 0, linked = blue >= 0 && red >= 0 && fromBlue[red] >= 0;
+    let walk = 0, covered = 0, dead = 0, n = { W: 0, R: 0, B: 0, P: 0, F: 0, L: 0 }; const deadCells = [];
+    for (let i = 0; i < w * h; i++) {
+      const k = at(i); if (n[k] !== undefined) n[k]++;
+      if (blk(i) || fromDoor[i] < 0) continue; walk++;
+      const x = i % w, y = (i / w) | 0; let cov = false, nb = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (blk(j)) cov = true; if (!blk(j) && (dx === 0 || dy === 0)) nb++; }
+      if (cov) covered++;
+      if (nb <= 1 && i !== door && i !== blue && i !== red) { dead++; deadCells.push(i); }
+    }
+    const cr = walk ? covered / walk : 0, cover = cr < 0.55 ? cr / 0.55 * 100 : cr <= 0.82 ? 100 : Math.max(0, 100 - (cr - 0.82) * 400);
+    let midB = 0, midN = 0; for (let y = Math.floor(h / 4); y < Math.ceil(h * 3 / 4); y++) for (let x = Math.floor(w / 3); x < Math.ceil(w * 2 / 3); x++) { midN++; if (blk(y * w + x)) midB++; }
+    const midF = midN ? midB / midN : 0, middle = clamp(midF / 0.1 * 100, 0, 100);
+    let run = 0, longest = 0; // the longest straight line a laser can travel (rows and columns)
+    for (let y = 0; y < h; y++) { run = 0; for (let x = 0; x < w; x++) { run = sgt(y * w + x) ? 0 : run + 1; longest = Math.max(longest, run); } }
+    for (let x = 0; x < w; x++) { run = 0; for (let y = 0; y < h; y++) { run = sgt(y * w + x) ? 0 : run + 1; longest = Math.max(longest, run); } }
+    const limit = Math.round(0.5 * Math.max(w, h)), sight = clamp(100 - (longest - limit) * 10, 0, 100);
+    let routes = 0, twist = 1, routeN = 0;
+    if (linked) { // a second way between the bases: block the first way's inside and look again
+      const dB = fromBlue, path = new Set(); let c = red; while (c !== blue) { path.add(c); const x = c % w, y = (c / w) | 0; let nx = -1; for (const m of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]) if (m >= 0 && dB[m] === dB[c] - 1) { nx = m; break; } if (nx < 0) break; c = nx; }
+      path.delete(red); const again = grid4(w, h, (i) => open(i) && !path.has(i), blue); routeN = again[red] >= 0 ? 2 : 1; routes = routeN === 2 ? 100 : 35;
+      const man = Math.abs(blue % w - red % w) + Math.abs(((blue / w) | 0) - ((red / w) | 0)); twist = man ? dB[red] / man : 1;
+    }
+    const flow = 0.55 * clamp(100 - dead * 15, 0, 100) + 0.45 * (twist <= 1.6 ? 100 : clamp(100 - (twist - 1.6) * 80, 0, 100));
+    const dDB = reachB ? fromDoor[blue] : 99, dDR = reachR ? fromDoor[red] : 99, far = Math.max(dDB, dDR) / Math.max(1, Math.min(dDB, dDR)), balance = far <= 1.5 ? 100 : clamp(100 - (far - 1.5) * 90, 0, 100);
+    const atmos = clamp(Math.min(2, n.F) * 20 + Math.min(3, n.L) * 12 + Math.min(4, n.P) * 6 + Math.min(4, n.R) * 7 + (course.theme && course.theme !== 'neon' ? 8 : 0), 0, 100);
+    let q = 0.25 * cover + 0.15 * flow + 0.17 * sight + 0.1 * routes + 0.08 * middle + 0.07 * balance + 0.18 * atmos;
+    const good = [], bad = [];
+    if (blue < 0 || red < 0) bad.push(blue < 0 ? 'No blue base' : 'No red base');
+    else if (!reachB || !reachR) bad.push((!reachB ? 'Blue' : 'Red') + ' base can\'t be reached');
+    else if (!linked) bad.push('The bases are walled off from each other');
+    if (fromDoor.length && blk(door)) bad.push('The door is blocked');
+    if (!(reachB && reachR && linked) || blk(door)) q = Math.min(q, 20);
+    if (dead >= 2) bad.push(dead + ' dead ends'); else if (dead === 1) bad.push('A dead end');
+    if (midF < 0.06) bad.push('Too open in the middle');
+    if (sight < 50) bad.push('Long sightlines: easy sniping');
+    if (cr < 0.35) bad.push('Not enough cover'); else if (cr > 0.9) bad.push('Too cramped');
+    if (far > 1.5 && reachB && reachR) bad.push((dDB > dDR ? 'Blue' : 'Red') + ' base hard to reach');
+    if (twist > 2.3) bad.push('A twisty maze');
+    if (linked && routeN === 1) bad.push('Only one way between bases');
+    if (cover >= 85) good.push('Great cover'); else if (cover >= 65) good.push('Good cover');
+    if (flow >= 85 && dead === 0 && cr >= 0.3) good.push('Smooth flow');
+    if (routeN === 2 && cr >= 0.3) good.push('Two ways between bases');
+    if (sight >= 90) good.push('No easy sniping');
+    if (atmos >= 60) good.push(n.F && n.L ? 'Spooky fog and black lights' : 'Great atmosphere'); else if (atmos < 25) bad.push('Plain: add fog, lights or pillars');
+    q = Math.round(clamp(q, 0, 100));
+    const r = { q, grade: q >= 80 ? 'Great' : q >= 65 ? 'Good' : q >= 45 ? 'OK' : 'Poor', words: q < 55 ? bad.slice(0, 3).concat(good.slice(0, 1)) : good.slice(0, 2).concat(bad.slice(0, 2)), good, bad, ok: q > 20,
+      cover: Math.round(cover), flow: Math.round(flow), sight: Math.round(sight), routes: routeN, middle: Math.round(middle), balance: Math.round(balance), atmos: Math.round(atmos), deadEnds: dead, deadCells, longest, reach: { blue: reachB, red: reachR, linked }, door, blue, red, pieces: n };
+    if (!r.words.length) r.words = ['A fair arena'];
+    if (lzMemo.size > 200) lzMemo.clear(); lzMemo.set(key, r); return r;
+  }
+
+  // ---- mini golf: the course
+  const golfHole = (rows) => rows.join('');
+  function golfDefault(lv) { // three starter holes (the windmill the blurb promised is on hole 3); upgrades add more (FLAG)
+    const H = [
+      golfHole(['WWWWWWWWWWWW', 'W..........W', 'W.T......C.W', 'W..........W', 'W..ss......W', 'W..........W', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W.T..W.....W', 'W....W.....W', 'W....W..~~.W', 'W.......~~.W', 'W.......C..W', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W....W.....W', 'W.T..W..C..W', 'W....M.....W', 'W..........W', 'W..s....s..W', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W.T........W', 'W.....~~~..W', 'W..R..~B~..W', 'W.....~~~..W', 'W.........CW', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W.....W..C.W', 'W.WWW.W....W', 'W.W...W.WWWW', 'W.W.WWW....W', 'W.T........W', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W...ss.....W', 'W.T.ss..M..W', 'W.......WC.W', 'W..~~...W..W', 'W..~~......W', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'WC........TW', 'W.WWWWWWWW.W', 'W..R.......W', 'W..........W', 'W...ss.....W', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W.T..~~....W', 'W....BB....W', 'W....~~..M.W', 'W....~~....W', 'W....~~...CW', 'WWWWWWWWWWWW']),
+      golfHole(['WWWWWWWWWWWW', 'W.......s..W', 'W.T.R...s..W', 'W....M.....W', 'W.~~...R...W', 'W.~~.....C.W', 'WWWWWWWWWWWW']),
+    ];
+    return { holes: H.slice(0, GOLF.holes[clamp(lv | 0, 0, 2)]).map(c => ({ cells: c })) };
+  }
+  function golfPreset(lv) { const all = golfDefault(2).holes, pick3 = [2, 3, 5, 7, 4, 8, 0, 1, 6]; return { holes: pick3.slice(0, GOLF.holes[clamp(lv | 0, 0, 2)]).map(i => ({ cells: all[i].cells })) }; }
+  const okHole = (c) => typeof c === 'string' && c.length === GOLF.hw * GOLF.hh && /^[.W~sRMBTC]*$/.test(c);
+  function okGolf(c) { return !!(c && typeof c === 'object' && Array.isArray(c.holes) && c.holes.length >= 1 && c.holes.length <= 9 && c.holes.every(hh => hh && okHole(hh.cells))); }
+  function golfHoleInfo(cells) {
+    const w = GOLF.hw, h = GOLF.hh, P = GOLF.pieces, tee = cells.indexOf('T'), cup = cells.indexOf('C');
+    const open = (i) => { const k = cells[i]; return k !== 'W' && k !== '~'; }; // a ball rolls over sand, ramps, the windmill gap and bridges
+    if (tee < 0 || cup < 0) return { ok: false, why: tee < 0 ? 'No tee' : 'No cup', par: 0, diff: 0, dist: 0, fun: 0 };
+    const d = grid4(w, h, open, tee); if (d[cup] < 0) return { ok: false, why: 'The cup can\'t be reached', par: 0, diff: 0, dist: 0, fun: 0 };
+    const path = []; let c = cup, bends = 0, lastDir = -1; while (c !== tee) { path.push(c); const x = c % w, y = (c / w) | 0; let nx = -1, dir = -1;
+      const nbs = [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]; for (let k = 0; k < 4; k++) { const m = nbs[k]; if (m >= 0 && d[m] === d[c] - 1) { nx = m; dir = k; break; } } if (nx < 0) break; if (lastDir >= 0 && dir !== lastDir) bends++; lastDir = dir; c = nx; }
+    const near = new Set(); for (const p of path) { const x = p % w, y = (p / w) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) near.add(yy * w + xx); } }
+    let haz = 0, mill = 0, fun = 0; for (const i of near) { const k = cells[i]; if (k === '~' || k === 's' || k === 'M') haz++; if (k === 'M') mill = 1; }
+    for (const k of cells) if (P[k] && P[k].fun) fun++;
+    const dist = d[cup], par = clamp(2 + Math.floor((dist - 1) / 6) + (haz >= 4 || bends >= 4 ? 1 : 0), 2, 5);
+    const diff = Math.round(clamp(1 + haz / 3 + mill + bends / 4, 1, 5) * 10) / 10;
+    return { ok: true, par, diff, dist, fun, bends, haz, tee, cup };
+  }
+  const golfMemo = new Map();
+  function golfScore(course) {
+    if (!okGolf(course)) return { q: 0, grade: 'Poor', words: ['No course yet'], good: [], bad: ['No course yet'], holes: [], par: 0, ok: false };
+    const key = course.holes.map(x => x.cells).join('|'); if (golfMemo.has(key)) return golfMemo.get(key);
+    const info = course.holes.map(x => golfHoleInfo(x.cells)), playable = info.filter(i => i.ok), n = info.length;
+    const kinds = new Set(); for (const x of course.holes) for (const k of x.cells) if ('~sRMB'.includes(k)) kinds.add(k);
+    const variety = kinds.size / 5 * 100, funObs = clamp(playable.reduce((a, i) => a + Math.min(3, i.fun), 0) / Math.max(1, n) / 2 * 100, 0, 100);
+    const pars = new Set(playable.map(i => i.par)), parSpread = clamp((pars.size - 1) / 2 * 100, 0, 100);
+    const avgD = playable.length ? playable.reduce((a, i) => a + i.diff, 0) / playable.length : 0, balance = avgD >= 2 && avgD <= 3.5 ? 100 : clamp(100 - Math.min(Math.abs(avgD - 2), Math.abs(avgD - 3.5)) * 70, 0, 100);
+    const same = n - new Set(course.holes.map(x => x.cells)).size, size = clamp(n / 9 * 100, 0, 100);
+    let q = 0.25 * variety + 0.22 * funObs + 0.15 * parSpread + 0.2 * balance + 0.18 * size - same * 12;
+    const good = [], bad = [];
+    info.forEach((i, k) => { if (!i.ok) bad.push('Hole ' + (k + 1) + ': ' + i.why.toLowerCase()); });
+    if (playable.length < n) q = Math.min(q, 25);
+    if (same) bad.push(same === 1 ? 'Two holes are the same' : same + ' holes are copies');
+    if (variety >= 80) good.push('Lots of variety'); else if (variety < 40) bad.push('Every hole looks alike: add water, sand, ramps');
+    if (funObs >= 70) good.push('Fun obstacles'); else if (funObs < 30) bad.push('Needs windmills, bridges or ramps');
+    if (pars.size >= 3) good.push('Pars from ' + Math.min(...pars) + ' to ' + Math.max(...pars));
+    if (avgD > 3.5) bad.push('Too hard for families'); else if (avgD < 2 && playable.length) bad.push('A bit too easy');
+    else if (playable.length) good.push('Just the right challenge');
+    q = Math.round(clamp(q, 0, 100));
+    const r = { q, grade: q >= 80 ? 'Great' : q >= 65 ? 'Good' : q >= 45 ? 'OK' : 'Poor', words: good.slice(0, 2).concat(bad.slice(0, 2)), good, bad, ok: playable.length === n, holes: info, par: playable.reduce((a, i) => a + i.par, 0), avgDiff: Math.round(avgD * 10) / 10, variety: Math.round(variety) };
+    if (!r.words.length) r.words = ['A fair little course'];
+    if (golfMemo.size > 200) golfMemo.clear(); golfMemo.set(key, r); return r;
+  }
+  const LZ_REF = laserScore(laserDefault(0)).q, GOLF_REF = golfScore(golfDefault(0)).q; // the starter courses play exactly as before (multiplier 1)
+  function courseOf(o) { if (!o) return null; if (o.type === 'laser') return okLaser(o.course) ? o.course : laserDefault(o.lv); if (o.type === 'minigolf') return okGolf(o.course) ? o.course : golfDefault(o.lv); return null; }
+  function courseScore(o) { const c = courseOf(o); return !c ? null : o.type === 'laser' ? laserScore(c) : golfScore(c); }
+  // how much better (or worse) than the old attraction this one plays: 1 for an untouched one (FLAG: the slopes)
+  function courseMult(type, q, lv) { return clamp(1 + (q - (type === 'laser' ? LZ_REF : GOLF_REF)) * 0.01 + 0.04 * (lv | 0), 0.6, 1.5); } // +1% fun per point over the starter course, +4% a size up
+  function fzMultO(o) {
+    if (!o || !FZ_TYPES[o.type]) return 1;
+    if (o.type === 'laser' || o.type === 'minigolf') { if (!o.course && !o.lv) return 1; return courseMult(o.type, courseScore(o).q, o.lv); }
+    if (o.type === 'pool') return POOLT.mult[clamp(o.lv | 0, 0, 2)];
+    if (o.type === 'drive') return DRIVE.mult[clamp(o.lv | 0, 0, 2)];
+    return 1;
+  }
+  function fzMult(s, o) { // the whole multiplier on fun: the course or upgrade, plus the rink's DJ and events
+    let m = fzMultO(o);
+    if (o && o.type === 'rink' && s) { if (djNear(s, o)) m *= RINK.djFun; if (s.rinkEv && s.rinkEv.id === o.id && s.time < s.rinkEv.until) m *= RINK.evFun; }
+    return m;
+  }
+  const fzDur = (o) => { const m = fzMultO(o); return m === 1 ? 1 : 0.8 + 0.2 * m; }; // a better course: longer sessions
+  const fzRepeat = (o) => fzMultO(o); // ...and people want to go round again
+  function nearObj(s, o, type, r) { for (const q of s.objects) if (q.type === type && Math.abs(q.x + q.w / 2 - (o.x + o.w / 2)) + Math.abs(q.y + q.h / 2 - (o.y + o.h / 2)) <= r) return q; return null; }
+  const djNear = (s, o) => count(s, 'djbooth') ? nearObj(s, o, 'djbooth', RINK.near) : null;
+  const skatesNear = (s, o) => count(s, 'skaterental') ? nearObj(s, o, 'skaterental', RINK.near) : null;
+  function fzPref(s, g, o) { // the DJ's music draws its crowd (disco: kids, 80s: grown-ups, pop: teens)
+    if (o.type === 'theater') return filmPref(s, g, o); // what is on, and who it is for
+    if (o.type !== 'rink' || !count(s, 'djbooth')) return 0; const dj = djNear(s, o); if (!dj) return 0; const M = RINK.music[dj.music || 'disco'];
+    return M && M.kind === g.kind ? 8 : 0;
+  }
+  function courseCost(type, from, to) { // what changing the course costs: new pieces at full price, pieces taken out give half back
+    const P = type === 'laser' ? LASER.pieces : GOLF.pieces, fr = type === 'laser' ? LASER.refund : GOLF.refund, tally = (str) => { const n = {}; for (const k of str) if (P[k]) n[k] = (n[k] || 0) + 1; return n; };
+    const a = tally(type === 'laser' ? from.cells : from.holes.map(x => x.cells).join('')), b = tally(type === 'laser' ? to.cells : to.holes.map(x => x.cells).join(''));
+    let cost = 0; for (const k of Object.keys(P)) { const d = (b[k] || 0) - (a[k] || 0); cost += d > 0 ? d * P[k].cost : d * P[k].cost * fr; }
+    if (type === 'laser' && (to.theme || 'neon') !== (from.theme || 'neon')) cost += LASER.themeCost;
+    return Math.round(cost);
+  }
+  // Save a course from the designer: it is checked, priced and paid for. Returns { ok, cost, score }.
+  function setCourse(s, id, course) {
+    const o = s.objects.find(q => q.id === id); if (!o || (o.type !== 'laser' && o.type !== 'minigolf')) return { ok: false, reason: 'Only laser tag and mini golf have a course.' };
+    course = JSON.parse(JSON.stringify(course || null));
+    if (o.type === 'laser') { const [w, h] = LASER.sizes[clamp(o.lv | 0, 0, 2)]; if (!okLaser(course) || course.w !== w || course.h !== h) return { ok: false, reason: 'That course does not fit this arena.' }; if (!LASER.themes[course.theme]) course.theme = 'neon'; }
+    else { if (!okGolf(course) || course.holes.length > GOLF.holes[clamp(o.lv | 0, 0, 2)]) return { ok: false, reason: 'Too many holes for this course: upgrade it first.' }; course = { holes: course.holes.map(x => ({ cells: x.cells })) }; }
+    const cost = courseCost(o.type, courseOf(o), course);
+    if (cost > 0 && s.cash < cost) return { ok: false, reason: 'Need ' + '$' + cost + ' for the new pieces.' };
+    const before = courseScore(o).q;
+    s.cash -= cost; s.stats.dayProfit -= Math.max(0, cost); o.course = course; o.nov = Math.max(o.nov === undefined ? 100 : o.nov, 90);
+    const sc = courseScore(o); if (sc.q >= before + 10) bumpBuzz(s, 6, 'A new ' + (o.type === 'laser' ? 'laser tag course' : 'mini golf course'));
+    emit(s, { type: 'fz', k: 'course', id: o.id, t: o.type, q: sc.q, grade: sc.grade, before, x: o.x + o.w / 2, y: o.y + o.h / 2 });
+    emit(s, { type: 'sfx', name: 'build' }); if (cost) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -cost });
+    return { ok: true, cost, score: sc };
+  }
+  const UPGRADES = { laser: { grow: LASER.grow, names: ['Small arena', 'Big arena', 'Huge arena'] }, minigolf: { grow: GOLF.grow, names: ['3 holes', '6 holes', '9 holes'] }, pool: { grow: POOLT.grow, names: POOLT.names }, drive: { grow: DRIVE.grow, names: DRIVE.names } };
+  function upgradeInfo(s, o) { const U = o && UPGRADES[o.type]; if (!U) return null; const lv = clamp(o.lv | 0, 0, 2); return { lv, name: U.names[lv], next: lv < 2 ? U.names[lv + 1] : null, cost: lv < 2 ? Math.round(U.grow[lv + 1] * ((s.mods && s.mods.cost) || 1) / 5) * 5 : 0 }; }
+  function upgrade(s, id) {
+    const o = s.objects.find(q => q.id === id), U = upgradeInfo(s, o); if (!U) return { ok: false, reason: 'Nothing to upgrade.' };
+    if (!U.next) return { ok: false, reason: 'Already the best.' }; if (s.cash < U.cost) return { ok: false, reason: 'Need $' + U.cost + '.' };
+    const old = o.type === 'laser' ? courseOf(o) : null;
+    s.cash -= U.cost; s.stats.dayProfit -= U.cost; o.lv = U.lv + 1; o.paid = (o.paid || 0) + U.cost;
+    if (o.type === 'laser') { // a bigger arena: the course you built stays, centred, with the new space round it
+      const [w, h] = LASER.sizes[o.lv], c = lzCells(w, h).split(''), ox = Math.floor((w - old.w) / 2), oy = Math.floor((h - old.h) / 2);
+      if (o.course) { for (let y = 0; y < old.h; y++) for (let x = 0; x < old.w; x++) c[(y + oy) * w + x + ox] = old.cells[y * old.w + x]; o.course = { w, h, cells: c.join(''), theme: old.theme || 'neon' }; }
+    }
+    if (o.type === 'minigolf' && o.course) { const more = golfDefault(o.lv).holes; o.course = { holes: o.course.holes.concat(more.slice(o.course.holes.length)) }; }
+    bumpBuzz(s, 5, U.next); emit(s, { type: 'fz', k: 'upgrade', id: o.id, t: o.type, name: U.next, x: o.x + o.w / 2, y: o.y + o.h / 2 }); emit(s, { type: 'sfx', name: 'build' });
+    return { ok: true, cost: U.cost };
+  }
+
+  // ---- the roller rink: DJ, events, rental skates, falls and the rink guard
+  const fzDay = (s) => { if (!s.fz || s.fz.day !== s.day) s.fz = Object.assign({ day: s.day, falls: 0, helped: 0, pool: 0, ev: {}, drive: 0 }, s.fz && s.fz.keep ? { keep: s.fz.keep } : {}); return s.fz; };
+  function setMusic(s, id, theme) { const o = s.objects.find(q => q.id === id && q.type === 'djbooth'); if (!o || !RINK.music[theme]) return { ok: false, reason: 'Pick disco, 80s or pop.' }; o.music = theme; return { ok: true }; }
+  function rinkEventStatus(s, id, kind) {
+    const o = s.objects.find(q => q.id === id && q.type === 'rink'); if (!o) return { ok: false, reason: 'No rink.' };
+    if (kind !== 'couples' && kind !== 'limbo') return { ok: false, reason: 'Unknown event.' };
+    if (!djNear(s, o)) return { ok: false, reason: 'Build a DJ Booth by the rink to call it.' };
+    if (kind === 'limbo' && !dutyStaff(s, 'rinkguard').length) return { ok: false, reason: 'Limbo needs a Rink Guard on shift to hold the bar.' };
+    if (o.broken || o.closed) return { ok: false, reason: 'The rink is out of order.' };
+    if (s.rinkEv && s.time < s.rinkEv.until) return { ok: false, reason: 'Something is on already.' };
+    if (fzDay(s).ev[kind]) return { ok: false, reason: 'Once a day: tomorrow again.' };
+    return { ok: true };
+  }
+  function rinkEvent(s, id, kind) {
+    const st = rinkEventStatus(s, id, kind); if (!st.ok) return st; const o = s.objects.find(q => q.id === id);
+    s.rinkEv = { id, kind, until: s.time + RINK.evLen, t0: s.time }; fzDay(s).ev[kind] = 1; bumpBuzz(s, RINK.evBuzz, kind === 'couples' ? 'Couples Skate' : 'The limbo contest');
+    for (const g of s.guests) if (g.target === id && g.state === 'using') { g.mood = clamp(g.mood + 5, 0, 100); think(g, kind === 'couples' ? 'Couples skate!' : 'How low can you go?', 3); }
+    emit(s, { type: 'fz', k: 'rink', ev: kind, id, x: o.x + o.w / 2, y: o.y + o.h / 2 }); pa(s, kind === 'couples' ? 'Couples Skate! Grab a partner, grab a hand, try not to grab the rail.' : 'Limbo time on the rink! How low can you go? (Not lower than the Rink Guard, please.)');
+    return { ok: true };
+  }
+  function rinkFall(s, g, o) { // a skater goes down: the Rink Guard helps them up, or they limp off grumbling (hash chance, no dice)
+    const F = fzDay(s), lim = s.rinkEv && s.rinkEv.id === o.id && s.rinkEv.kind === 'limbo' && s.time < s.rinkEv.until;
+    const p = RINK.fall + Math.max(0, 50 - o.cond) / 50 * RINK.worn + (lim ? RINK.limbo : 0) - (skatesNear(s, o) ? 0.02 : 0);
+    if (fzHash(s, 'fall' + o.id, o.uses + ':' + g.id) >= p) return;
+    const guard = dutyStaff(s, 'rinkguard')[0]; F.falls++; o.falls = (o.falls || 0) + 1;
+    if (guard) { F.helped++; g.mood = clamp(g.mood - RINK.guard, 0, 100); think(g, 'Whoops! The guard helped me up.', 3); addXp(s, guard, 3); }
+    else { g.mood = clamp(g.mood - RINK.hurt, 0, 100); flag(g, 'fell'); think(g, o.cond < 50 ? 'Ow! This floor is a mess!' : 'Ow! I fell!', 3); }
+    emit(s, { type: 'fz', k: 'fall', id: o.id, helped: !!guard, x: o.x + o.w / 2, y: o.y + o.h / 2 });
+  }
+
+  // ---- pool: the rack you play (src/funzone.js runs the table; the sim only hands out the prize, once a day)
+  function poolPrize(s, id, result, vs) {
+    const o = s.objects.find(q => q.id === id && q.type === 'pool'); if (!o) return { ok: false, reason: 'No pool table.' };
+    const F = fzDay(s), won = result === 'win';
+    if (!won) return { ok: true, prize: null, text: 'Good game! Rack them again any time.' };
+    if (F.pool) return { ok: true, prize: null, text: 'You won! (The prize is once a day: this one is for the glory.)' };
+    F.pool = 1; let text;
+    if (vs === 'guest') { s.cash += POOLT.tip; s.totalEarned += POOLT.tip; s.stats.dayProfit += POOLT.tip; s.rating = clamp(s.rating + POOLT.rating, 0, 100); bumpBuzz(s, POOLT.buzz); text = 'You beat the guest! They tipped $' + POOLT.tip + ' and told their friends (rating +' + POOLT.rating + ').'; }
+    else { bumpBuzz(s, 2); text = 'You beat the house! Word gets round (buzz +2).'; }
+    emit(s, { type: 'fz', k: 'pool', id, vs, x: o.x + o.w / 2, y: o.y + o.h / 2 });
+    return { ok: true, prize: vs === 'guest' ? 'tip' : 'buzz', text };
+  }
+
+  // ---- long-drive bays: every drive of the day on the board, the longest at the top
+  function driveBoard(s) { const D = s.drives; return D && D.day === s.day ? D.top : []; }
+  function recordDrive(s, name, yards, you, id) {
+    yards = Math.round(clamp(+yards || 0, 0, 450)); const D = s.drives && s.drives.day === s.day ? s.drives : (s.drives = { day: s.day, top: [], best: (s.drives && s.drives.best) || null });
+    const was = D.top.length ? D.top[0].yards : 0, rec = { name: String(name || 'Guest').slice(0, 24), yards }; if (you) rec.you = 1;
+    D.top.push(rec); D.top.sort((a, b) => b.yards - a.yards); D.top.length = Math.min(D.top.length, DRIVE.board);
+    let record = false; if (!D.best || yards > D.best.yards) { D.best = { name: rec.name, yards, day: s.day }; record = true; }
+    const lead = yards > was && D.top[0] === rec;
+    if (you && lead && !fzDay(s).drive) { fzDay(s).drive = 1; bumpBuzz(s, DRIVE.recordBuzz); }
+    const o = you && s.objects.find(q => q.id === id); if (o) emit(s, { type: 'fz', k: 'drive', id, yards, lead, record, x: o.x + o.w / 2, y: o.y + o.h / 2 });
+    return { ok: true, lead, record, place: D.top.indexOf(rec) + 1 };
+  }
+  function guestDrive(s, g, o) { const lv = clamp(o.lv | 0, 0, 2), r = fzHash(s, 'drive' + o.id, o.uses + ':' + g.id); return Math.round(130 + 175 * g.skill + 55 * r + 8 * lv - (g.kind === 'teen' ? 10 : 0)); }
+  // what a fun-zone attraction adds when a guest finishes it (endUse)
+  function fzEndUse(s, g, o) {
+    if (o.type === 'rink') rinkFall(s, g, o);
+    else if (o.type === 'drive') { const y = guestDrive(s, g, o), r = recordDrive(s, g.name, y); if (r.lead && y >= 260) think(g, y + ' yards! Top of the board!', 3); else think(g, y + ' yards!', 2); }
+    else if ((o.type === 'laser' || o.type === 'minigolf') && o.course) {
+      const sc = courseScore(o);
+      if (sc.q >= 75) { flag(g, o.type === 'laser' ? 'lasergood' : 'golfgood'); g.stay += 10; }
+      if (o.type === 'laser' && sc.deadEnds >= 3 && fzHash(s, 'dead' + o.id, o.uses) < 0.5) { flag(g, 'deadend'); g.mood -= 3; think(g, 'We got stuck in a dead end!', 3); }
+      if (o.type === 'laser' && !sc.ok) { flag(g, 'deadend'); g.mood -= 5; think(g, 'We couldn\'t even find the base!', 3); }
+    }
+  }
+  // the day's fun-zone line for the closing report
+  function fzReport(s, day) { // day: the day the closing report is about (the clock has already moved on to the next)
+    day = day || s.day; const out = [], F = s.fz && s.fz.day === day ? s.fz : null, D = s.drives && s.drives.day === day ? s.drives.top : [];
+    const C = s.cinema, CT = C ? (C.today && C.today.day === day ? C.today : C.yday && C.yday.day === day ? C.yday : null) : null;
+    if (CT && CT.sold) { const top = Object.entries(CT.films || {}).sort((a, b) => b[1] - a[1])[0]; out.push({ icon: '\u{1F3AC}', text: 'Movies: ' + CT.sold + ' tickets, ' + CT.snacks + ' popcorns' + (top ? '; most seen: ' + FILM[top[0]].title : '') + (CT.soldout.length ? '; ' + CT.soldout.length + ' sold out' : '') }); }
+    if (CT && CT.breaks && !s.staff.some(q => q.type === 'projectionist')) out.push({ icon: '\u{1F39E}', text: CT.breaks + ' film' + (CT.breaks > 1 ? 's' : '') + ' stopped mid-show: hire a Projectionist', fix: { k: 'hire', type: 'projectionist' } });
+    if (D.length) out.push({ icon: '\u{26F3}', text: 'Longest drive today: ' + D[0].name + ', ' + D[0].yards + ' yards' + (D[0].you ? ' (you!)' : '') });
+    if (F && F.falls) out.push({ icon: '\u{1F6FC}', text: F.falls + ' fall' + (F.falls > 1 ? 's' : '') + ' on the rink' + (F.helped ? ', ' + F.helped + ' helped up by the Rink Guard' : ': no Rink Guard to help') });
+    for (const o of s.objects) if ((o.type === 'laser' || o.type === 'minigolf') && o.course) { const sc = courseScore(o); if (sc.bad.length && sc.q < 60) out.push({ icon: o.type === 'laser' ? '\u{1F3AF}' : '\u{26F3}', text: DEFS[o.type].name + ' course: ' + sc.bad[0].toLowerCase(), fix: { k: 'course', id: o.id } }); }
+    for (const o of s.objects) if (o.type === 'theater' && (o.snk || 0) < CINEMA.restockAt && !s.staff.some(q => q.type === 'concession')) out.push({ icon: '\u{1F37F}', text: 'The popcorn machine is nearly empty (' + (o.snk || 0) + ' left)', fix: { k: 'restock', id: o.id } });
+    return out;
+  }
+  function stepFun(s) { if (s.rinkEv && s.time >= s.rinkEv.until) { const o = s.objects.find(q => q.id === s.rinkEv.id); if (o) emit(s, { type: 'fz', k: 'rinkend', ev: s.rinkEv.kind, id: o.id }); s.rinkEv = null; } }
+  function fzInfo(s, id) { // everything the panel shows about a fun-zone attraction
+    const o = s.objects.find(q => q.id === id); if (!o || !(FZ_TYPES[o.type] || o.type === 'djbooth')) return null;
+    const r = { id, type: o.type, up: upgradeInfo(s, o), mult: Math.round(fzMult(s, o) * 100) / 100 };
+    if (o.type === 'laser' || o.type === 'minigolf') { r.score = courseScore(o); r.custom = !!o.course; r.size = o.type === 'laser' ? LASER.sizes[clamp(o.lv | 0, 0, 2)] : null; r.holes = o.type === 'minigolf' ? courseOf(o).holes.length : null; }
+    if (o.type === 'rink') { const dj = djNear(s, o); r.dj = dj ? { id: dj.id, music: dj.music || 'disco' } : null; r.skates = !!skatesNear(s, o); r.guard = dutyStaff(s, 'rinkguard').length; r.guards = s.staff.filter(q => q.type === 'rinkguard').length; r.floor = Math.round(o.cond); r.falls = (s.fz && s.fz.day === s.day) ? s.fz.falls : 0; r.ev = s.rinkEv && s.rinkEv.id === o.id && s.time < s.rinkEv.until ? s.rinkEv.kind : null; r.couples = rinkEventStatus(s, o.id, 'couples'); r.limbo = rinkEventStatus(s, o.id, 'limbo'); }
+    if (o.type === 'drive') { r.board = driveBoard(s); r.best = s.drives && s.drives.best; }
+    if (o.type === 'pool') r.prized = !!(s.fz && s.fz.day === s.day && s.fz.pool);
+    return r;
+  }
+
+  // ------------------------------------------------------------------ the movie theater (Dec 9 2026)
+  // Andy (Dec 9, 13:22): "add movie theater with made up sounding movies, snacks, employees". A small screening room on
+  // the floor (1 screen, then 2, then a Mega Screen). Films are licensed from a distributor (s.cinema), each has a genre,
+  // who it appeals to, a hype that fades over its run, and a hidden quality (a flop now and then). Each screen plays its
+  // film on a showtime schedule (auto, or the film you pick); guests buy a ticket for the next show, go in and come out
+  // when the film ends with an opinion, and most buy snacks on the way in (the theater's real money). Staff: a
+  // Projectionist (films break without one), an Usher (cleans between shows, deals with talkers), a Concession Clerk
+  // (restocks the popcorn). Everything here is chance from fzHash (never s.rngState) and only exists once a theater is
+  // built, so every old game and golden replay plays as before. Every number is FLAG for Andy.
+  const FILMS = [ // [id, title, genre, appeal, hype, run days, licence $, quality 0-1, blurb]
+    ['pin50', 'Attack of the 50-Foot Bowling Pin', 'action', 'teens', 82, 5, 900, 0.8, 'It was knocked down once. Never again.'],
+    ['gutter3', 'Gutter Ball 3: The Revenge', 'action', 'teens', 70, 4, 650, 0.55, 'This time, the gutter is personal.'],
+    ['pizzanb', 'My Neighbor the Pizza', 'kids', 'kids', 66, 6, 520, 0.85, 'He is warm, cheesy and lives next door.'],
+    ['llamas2', 'Space Llamas II', 'comedy', 'families', 88, 6, 1100, 0.75, 'They spit. In zero gravity. On purpose.'],
+    ['lanetime', 'The Lane That Time Forgot', 'kids', 'families', 60, 5, 450, 0.7, 'A dinosaur learns to bowl. Badly.'],
+    ['furter', 'Frank Furter, Private Eye', 'comedy', 'adults', 55, 4, 380, 0.6, 'A hot dog detective with a relish for justice.'],
+    ['ballret', 'Love in the Ball Return', 'romance', 'adults', 58, 5, 420, 0.65, 'Two balls. One return. A lot of feelings.'],
+    ['mildstorm', 'Mildly Windy Afternoon', 'horror', 'teens', 40, 3, 220, 0.3, 'A weather event of modest concern.'],
+    ['sockmon', 'The Sock Monster Under Lane 9', 'horror', 'teens', 64, 4, 560, 0.7, 'It only eats left socks. For now.'],
+    ['grandmax', 'Grandma Turbo', 'action', 'families', 72, 5, 700, 0.8, 'She is 84 and she has a rocket scooter.'],
+    ['pretzelk', 'The Pretzel King', 'kids', 'kids', 62, 5, 480, 0.75, 'A twisty tale of salt and destiny.'],
+    ['moonbowl', 'Moon Bowl', 'comedy', 'teens', 68, 4, 600, 0.5, 'Low gravity. High scores. Lunar league night.'],
+    ['umbrella', 'The Umbrella That Knew Too Much', 'comedy', 'adults', 50, 4, 330, 0.6, 'It saw everything. It was open the whole time.'],
+    ['robodad', 'RoboDad: Firmware Update', 'action', 'families', 76, 5, 780, 0.45, 'He loves you. He will now reboot.'],
+    ['catcaptain', 'Captain Whiskers and the Laser Dot', 'kids', 'kids', 70, 6, 600, 0.8, 'The red dot is out there. He will catch it.'],
+    ['fogcastle', 'The Fog Machine of Castle Gloom', 'horror', 'teens', 61, 4, 470, 0.6, 'Something is in the fog. It is mostly more fog.'],
+    ['sundae', 'Sundae Bloody Sundae', 'horror', 'adults', 52, 3, 360, 0.4, 'The sprinkles are watching.'],
+    ['vanlove', 'Two Vans in Love', 'romance', 'adults', 48, 4, 300, 0.55, 'Parked side by side. Destined for the open road.'],
+    ['kazoo', 'The Last Kazoo', 'comedy', 'families', 57, 5, 400, 0.7, 'One note to save the town talent show.'],
+    ['shoesize', 'Size 14: A Shoe Story', 'romance', 'adults', 45, 4, 280, 0.75, 'Rented once. Remembered forever.'],
+    ['ducks', 'Ducks of the Deep', 'kids', 'families', 64, 5, 500, 0.65, 'They can hold their breath for a very long time.'],
+    ['nachohe', 'Nacho Average Hero', 'action', 'teens', 74, 5, 720, 0.7, 'Cheesy powers. Extra cheesy jokes.'],
+    ['ghostpin', 'The Ghost Pin of Lane 7', 'horror', 'families', 59, 4, 430, 0.75, 'It always stands back up. Spooky.'],
+    ['plantmom', 'My Plant Is Too Loud', 'comedy', 'adults', 47, 4, 300, 0.5, 'A fern with opinions moves in.'],
+    ['galaxyg', 'Galaxy Goats', 'action', 'kids', 69, 5, 560, 0.6, 'Horns, helmets, hyperdrive.'],
+    ['tuesday', 'Tuesday Forever', 'romance', 'teens', 53, 4, 350, 0.65, 'A love story stuck on the second day of the week.'],
+    ['bigsneeze', 'The Big Sneeze', 'comedy', 'kids', 56, 4, 360, 0.55, 'Bless you. Bless everyone.'],
+    ['snowpal', 'Snowpal Summer', 'kids', 'kids', 58, 5, 420, 0.7, 'A snowman takes a beach holiday. Briefly.'],
+    ['mallcop9', 'Mall Robot 9', 'action', 'teens', 60, 4, 470, 0.35, 'Escalators. Explosions. Mild escalator explosions.'],
+    ['lighthouse', 'The Lighthouse Knitting Club', 'romance', 'adults', 44, 5, 260, 0.8, 'Yarn, waves and second chances.'],
+    ['cosmicl', 'Cosmic Lanes: The Musical', 'comedy', 'families', 80, 6, 980, 0.7, 'Eleven songs about spares. Twelve about strikes.'],
+    ['wormhole', 'Wormhole in the Snack Bar', 'action', 'families', 78, 5, 850, 0.6, 'Order a pretzel, get a different dimension.'],
+    ['owlnight', 'Owl Be There', 'romance', 'families', 54, 4, 340, 0.6, 'Two owls, one very late date.'],
+    ['cardboard', 'Return of the Cardboard Knight', 'kids', 'kids', 65, 5, 470, 0.5, 'Armour by recycling. Courage by mum.'],
+  ].map(([id, title, genre, appeal, hype, days, cost, q, blurb]) => ({ id, title, genre, appeal, hype, days, cost, q, blurb }));
+  const FILM = {}; for (const f of FILMS) FILM[f.id] = f;
+  const CINEMA = { seats: [12, 12, 20], screens: [1, 2, 3], gap: 6, first: 9, last: 104, board: 8, start: ['lanetime', 'umbrella'], every: 3, offers: 3,
+    fade: 0.82, flopCut: 0.3, stock: 40, cap: [80, 120], lot: 40, unit: 1.2, butter: 400, snack: 5, buy: { kid: 0.85, teen: 0.75, normal: 0.65, league: 0.4, vip: 0.9 },
+    brk: 0.012, brkPro: 0.0015, mess: 1, messy: 12, events: { premiere: 'Midnight premiere', matinee: 'Kids\' matinee', datenight: 'Date-night double feature', badmovie: 'Bad Movie Night' },
+    grow: [0, 2200, 4400], names: ['1 screen', '2 screens', 'Mega Screen'], restockAt: 15 };
+  const APPEAL = { kids: { kid: 14, normal: 2 }, teens: { teen: 14 }, adults: { normal: 12, vip: 6 }, families: { kid: 9, normal: 7 } };
+  UPGRADES.theater = { grow: CINEMA.grow, names: CINEMA.names };
+  function cin(s) { // the film library, made the first time a theater is on the floor (two cheap films to start)
+    if (s.cinema) return s.cinema;
+    s.cinema = { lib: CINEMA.start.map(id => ({ id, from: s.day, until: s.day + FILM[id].days - 1, hype: FILM[id].hype })), offers: [], next: s.day, ev: {}, day: s.day, today: { day: s.day, sold: 0, snacks: 0, soldout: [], best: null, breaks: 0 }, licensed: 0 };
+    cinemaOffers(s); return s.cinema;
+  }
+  function cinemaOffers(s) { // the distributor calls every few days with three films you do not have (FLAG: every 3 days)
+    const C = s.cinema; if (s.day < C.next) return; C.next = s.day + CINEMA.every;
+    const have = new Set(C.lib.map(f => f.id).concat(C.offers.map(o => o.id))), pool = FILMS.filter(f => !have.has(f.id)), out = [];
+    for (let k = 0; k < CINEMA.offers && pool.length; k++) { const i = Math.floor(fzHash(s, 'film' + s.day, k) * pool.length) % pool.length; out.push(pool.splice(i, 1)[0]); }
+    C.offers = out.map(f => ({ id: f.id, cost: Math.round(f.cost * ((s.mods && s.mods.cost) || 1) / 10) * 10, until: s.day + CINEMA.every })); if (out.length && s.day > 1) emit(s, { type: 'fz', k: 'films', n: out.length });
+  }
+  function licenseFilm(s, id) {
+    const C = cin(s), i = C.offers.findIndex(o => o.id === id); if (i < 0) return { ok: false, reason: 'That film is no longer on offer.' };
+    const o = C.offers[i], f = FILM[id]; if (s.cash < o.cost) return { ok: false, reason: 'Need $' + o.cost + ' for the licence.' };
+    s.cash -= o.cost; s.stats.dayProfit -= o.cost; C.offers.splice(i, 1); C.licensed++;
+    const flop = fzHash(s, 'flop' + id, s.day) > f.q + 0.25; // a flop: the audience decides after the first day (FLAG)
+    C.lib.push({ id, from: s.day, until: s.day + f.days - 1, hype: Math.round(f.hype * (0.9 + 0.2 * fzHash(s, 'hype' + id, s.day))), flop });
+    bumpBuzz(s, f.hype >= 80 ? 6 : 3, f.hype >= 80 ? 'A blockbuster: ' + f.title : ''); return { ok: true, cost: o.cost };
+  }
+  function cinemaMorning(s) { // a day of each film's run: hype fades, a flop is found out, films end, new offers
+    const C = s.cinema; if (!C) return; if (!count(s, 'theater')) return;
+    for (const L of C.lib) { L.hype = Math.max(5, Math.round(L.hype * CINEMA.fade)); if (L.flop && !L.found && s.day > L.from) { L.found = 1; L.hype = Math.round(L.hype * CINEMA.flopCut); emit(s, { type: 'fz', k: 'flop', title: FILM[L.id].title }); } }
+    const gone = C.lib.filter(L => L.until < s.day).map(L => L.id); C.lib = C.lib.filter(L => L.until >= s.day);
+    for (const o of s.objects) if (o.type === 'theater' && o.screens) o.screens = o.screens.map(id => (gone.includes(id) ? null : id));
+    C.offers = C.offers.filter(o => o.until >= s.day); cinemaOffers(s);
+    C.ev = {}; C.day = s.day; C.yday = C.today; C.today = { day: s.day, sold: 0, snacks: 0, soldout: [], best: null, breaks: 0 };
+    for (const o of s.objects) if (o.type === 'theater') { o.seats = {}; o.mess = o.mess || 0; }
+  }
+  const screensOf = (o) => CINEMA.screens[clamp(o.lv | 0, 0, 2)];
+  const seatsOf = (o, k) => k === 2 ? CINEMA.seats[2] : CINEMA.seats[0];
+  function nowShowing(s, o) { // the film on each screen: yours, or (auto) the most hyped films you have
+    const C = cin(s), n = screensOf(o), have = C.lib.filter(L => L.from <= s.day).slice().sort((a, b) => b.hype - a.hype || (a.id < b.id ? -1 : 1)), out = [];
+    for (let k = 0; k < n; k++) { let id = null; if (o.screens && o.screens[k] && have.some(L => L.id === o.screens[k])) id = o.screens[k]; else { const free = have.find(L => !out.includes(L.id)); id = free ? free.id : have.length ? have[k % have.length].id : null; } out.push(id); }
+    return out;
+  }
+  function showsOf(s, o) { // today's showtimes on every screen [{ key, screen, film, at, end, cap, sold, ev }]
+    const out = [], films = nowShowing(s, o), C = cin(s), ev = C.ev || {};
+    films.forEach((id, k) => { if (!id) return; const len = 14 + Math.round(FILM[id].hype % 9); let t = CINEMA.first + k * 3;
+      if (ev.matinee && k === 0) t = CINEMA.first; while (t + len <= DAY_LENGTH - 2 && t <= CINEMA.last) { const key = k + ':' + t; out.push({ key, screen: k, film: id, at: t, end: t + len, cap: seatsOf(o, k), sold: (o.seats && o.seats[key]) || 0, ev: ev.matinee && k === 0 && t === CINEMA.first ? 'matinee' : '' }); t += len + CINEMA.gap; } });
+    if (ev.premiere) { const id = ev.premiere, len = 16; out.push({ key: 'p:' + 104, screen: 0, film: id, at: 103, end: Math.min(DAY_LENGTH - 0.5, 103 + len), cap: seatsOf(o, 0) + 4, sold: (o.seats && o.seats['p:104']) || 0, ev: 'premiere' }); }
+    return out.sort((a, b) => a.at - b.at || a.screen - b.screen);
+  }
+  function boarding(s, o, soon) { // the show a guest can buy a ticket for now (soon: within a few minutes)
+    if (o.broken || o.closed) return null; const t = s.dayTime;
+    for (const sh of showsOf(s, o)) if (t >= sh.at - (soon ? 10 : 7) && t <= sh.at + 1.5 && sh.sold < sh.cap) return sh;
+    return null;
+  }
+  function filmPref(s, g, o) { // a guest's interest in what is on now
+    const sh = boarding(s, o, true); if (!sh) return -999; const f = FILM[sh.film], L = cin(s).lib.find(x => x.id === sh.film), ev = cin(s).ev || {};
+    let p = ((APPEAL[f.appeal] || {})[g.kind] || 0) + ((L ? L.hype : f.hype) - 50) * 0.35;
+    if (sh.ev === 'matinee' && g.kind === 'kid') p += 15; if (ev.datenight && s.dayTime > 60 && (g.groupKind === 'couple' || g.kind === 'normal')) p += 12; if (sh.ev === 'premiere') p += 10;
+    if (ev.badmovie && L && L.flop) p += 14;
+    return p;
+  }
+  function theaterTicket(s, g, o, sh) { // buy the ticket (and the snacks): returns the price of the ticket
+    if (!o.seats) o.seats = {}; o.seats[sh.key] = (o.seats[sh.key] || 0) + 1; const C = cin(s); C.today.sold++;
+    g.show = sh.key; g.showEnd = sh.end; g.film = sh.film;
+    if (o.seats[sh.key] >= sh.cap && !C.today.soldout.includes(sh.key)) { C.today.soldout.push(sh.key); emit(s, { type: 'fz', k: 'soldout', id: o.id, at: sh.at, title: FILM[sh.film].title, ev: sh.ev, x: o.x + o.w / 2, y: o.y + o.h / 2 }); if (sh.ev === 'premiere') bumpBuzz(s, 8, 'A sold-out premiere'); }
+    // snacks: most moviegoers buy some on the way in (FLAG: CINEMA.buy by guest kind)
+    const pr = o.snkPrice || CINEMA.snack, fair = 7 * (o.butter ? 1.2 : 1), want = (CINEMA.buy[g.kind] || 0.6) * (pr > fair ? Math.max(0.2, 1 - (pr - fair) * 0.15) : 1) + (o.butter ? 0.08 : 0);
+    if (fzHash(s, 'snk' + o.id, g.id + ':' + sh.key) < want && g.wallet >= pr) {
+      if ((o.snk === undefined ? CINEMA.stock : o.snk) > 0) { o.snk = (o.snk === undefined ? CINEMA.stock : o.snk) - 1; g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; s.stats.dayProfit += pr; o.earned += pr; C.today.snacks++; g.hunger = clamp(g.hunger + 35, 0, 100); g.mood += o.butter ? 3 : 1; if (o.butter && fzHash(s, 'b', g.id) < 0.3) think(g, 'Real butter!', 2); }
+      else { g.mood -= 4; flag(g, 'nopop'); think(g, 'The popcorn machine is EMPTY?!', 3); }
+    }
+    const ev = sh.ev === 'premiere' ? 1.5 : sh.ev === 'matinee' ? 0.7 : 1; return ev;
+  }
+  function theaterOut(s, g, o) { // the film is over: out they come with an opinion
+    const f = FILM[g.film], L = f && cin(s).lib.find(x => x.id === g.film); if (!f) return 1;
+    const liked = (L && L.flop ? (cin(s).ev.badmovie ? 0.75 : 0.25) : f.q) + ((APPEAL[f.appeal] || {})[g.kind] ? 0.15 : -0.1), mess = (o.mess || 0) >= CINEMA.messy;
+    o.mess = (o.mess || 0) + CINEMA.mess * (fzHash(s, 'mess' + o.id, g.id) < 0.4 ? 1 : 0);
+    if (mess) { g.mood -= 3; flag(g, 'messy'); }
+    const C = cin(s), T = C.today; T.films = T.films || {}; T.films[g.film] = (T.films[g.film] || 0) + 1;
+    if (fzHash(s, 'like' + g.id, g.film) < liked) { flag(g, 'filmgood'); g.mood += 4; think(g, f.title + ': loved it!', 3); return 1.15; }
+    flag(g, 'filmbad'); g.mood -= 2; think(g, f.title + '... meh.', 3); return 0.8;
+  }
+  function stepCinema(s) { // once a second: shows end (the usher cleans), films break without a projectionist, the clerk restocks
+    const C = s.cinema; if (!C) return; if (C.day !== s.day) cinemaMorning(s);
+    for (const o of s.objects) {
+      if (o.type !== 'theater') continue; if (o.snk === undefined) o.snk = CINEMA.stock;
+      const shows = showsOf(s, o), t = s.dayTime;
+      for (const sh of shows) { // a show just ended: the usher sweeps the room
+        if (t >= sh.end && t < sh.end + 1 && (o.cleanAt || '') !== sh.key) { o.cleanAt = sh.key; if (dutyStaff(s, 'usher').length) o.mess = 0; }
+        if (t >= sh.at && t < sh.end && sh.sold > 0 && !(o.stops || {})[sh.key]) { // the film breaks: a guest problem you tap
+          const pro = dutyStaff(s, 'projectionist').length > 0, p = pro ? CINEMA.brkPro : CINEMA.brk;
+          if (fzHash(s, 'brk' + o.id + ':' + sh.key, Math.floor(s.time)) < p && !probS(s).some(q => q.kind === 'filmstop')) { (o.stops = o.stops || {})[sh.key] = 1; C.today.breaks++; for (const g of s.guests) if (g.show === sh.key && g.target === o.id && g.state === 'using') { g.mood -= 5; g.timer += 4; think(g, 'The film stopped!', 3); } s._fzWhere = o.id; spawnProblem(s, 'filmstop'); s._fzWhere = 0; }
+        }
+      }
+      const cap = CINEMA.cap[o.butter ? 1 : 0];
+      if (o.snk < CINEMA.restockAt && dutyStaff(s, 'concession').length && s.cash >= CINEMA.lot * CINEMA.unit) theaterRestock(s, o.id, true);
+      if (o.snk > cap) o.snk = cap;
+    }
+  }
+  function theaterRestock(s, id, staff) {
+    const o = s.objects.find(q => q.id === id && q.type === 'theater'); if (!o) return { ok: false, reason: 'No theater.' };
+    const cap = CINEMA.cap[o.butter ? 1 : 0], n = Math.min(CINEMA.lot, cap - (o.snk === undefined ? CINEMA.stock : o.snk)), c = Math.round(n * CINEMA.unit);
+    if (n <= 0) return { ok: false, reason: 'The popcorn machine is full.' }; if (s.cash < c) return { ok: false, reason: 'Need $' + c + '.' };
+    s.cash -= c; s.stats.dayProfit -= c; o.snk = (o.snk === undefined ? CINEMA.stock : o.snk) + n; if (!staff) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -c });
+    return { ok: true, cost: c, n };
+  }
+  function theaterSet(s, id, what, v) { // the player's settings: a film on a screen (or auto), the snack price, the butter machine
+    const o = s.objects.find(q => q.id === id && q.type === 'theater'); if (!o) return { ok: false, reason: 'No theater.' };
+    if (what === 'screen') { const k = v.screen | 0; if (k < 0 || k >= screensOf(o)) return { ok: false, reason: 'No such screen.' }; if (v.film && !cin(s).lib.some(L => L.id === v.film)) return { ok: false, reason: 'You have not licensed that film.' }; o.screens = (o.screens || []).slice(0, screensOf(o)); while (o.screens.length < screensOf(o)) o.screens.push(null); o.screens[k] = v.film || null; return { ok: true }; }
+    if (what === 'price') { o.snkPrice = clamp(Math.round(+v || CINEMA.snack), 1, 15); return { ok: true }; }
+    if (what === 'butter') { if (o.butter) return { ok: false, reason: 'Already buttered.' }; if (s.cash < CINEMA.butter) return { ok: false, reason: 'Need $' + CINEMA.butter + '.' }; s.cash -= CINEMA.butter; s.stats.dayProfit -= CINEMA.butter; o.butter = 1; bumpBuzz(s, 3, 'Real butter on the popcorn'); return { ok: true }; }
+    return { ok: false, reason: 'Unknown setting.' };
+  }
+  function cinemaEventStatus(s, id, kind) {
+    const o = s.objects.find(q => q.id === id && q.type === 'theater'); if (!o) return { ok: false, reason: 'No theater.' }; const C = cin(s);
+    if (!CINEMA.events[kind]) return { ok: false, reason: 'Unknown event.' }; if (C.ev[kind]) return { ok: false, reason: 'Already on today.' };
+    if (kind === 'premiere') { const L = C.lib.find(x => x.from >= s.day - 1 && x.hype >= 55); if (!L) return { ok: false, reason: 'Needs a hyped new film (licensed today or yesterday).' }; if (s.dayTime > 98) return { ok: false, reason: 'Too late for tonight.' }; }
+    if (kind === 'matinee') { if (s.dayTime > CINEMA.first - 2) return { ok: false, reason: 'Matinees are set up before opening: tomorrow morning.' }; if (!C.lib.some(L => FILM[L.id].appeal === 'kids' || FILM[L.id].appeal === 'families')) return { ok: false, reason: 'Needs a kids\' or family film.' }; }
+    if (kind === 'badmovie' && !C.lib.some(L => L.flop && L.found)) return { ok: false, reason: 'Needs a flop. (Every theater gets one eventually.)' };
+    return { ok: true };
+  }
+  function cinemaEvent(s, id, kind) {
+    const st = cinemaEventStatus(s, id, kind); if (!st.ok) return st; const C = cin(s), o = s.objects.find(q => q.id === id);
+    if (kind === 'premiere') { const L = C.lib.filter(x => x.from >= s.day - 1).sort((a, b) => b.hype - a.hype)[0]; C.ev.premiere = L.id; }
+    else if (kind === 'matinee') { const L = C.lib.find(x => FILM[x.id].appeal === 'kids') || C.lib.find(x => FILM[x.id].appeal === 'families'); o.screens = o.screens || []; o.screens[0] = L.id; C.ev.matinee = 1; }
+    else C.ev[kind] = 1;
+    bumpBuzz(s, kind === 'premiere' ? 6 : 4, CINEMA.events[kind]); emit(s, { type: 'fz', k: 'cinema', ev: kind, name: CINEMA.events[kind], id, x: o.x + o.w / 2, y: o.y + o.h / 2 });
+    pa(s, kind === 'premiere' ? 'Tonight: a midnight premiere! Red carpet, real popcorn, and a cardboard cut-out of the star.' : kind === 'matinee' ? 'Kids\' matinee this morning! Booster seats are by the door.' : kind === 'datenight' ? 'Date night: bowl a game, catch a film. Hold hands responsibly.' : 'Bad Movie Night! The worse it is, the louder we cheer.');
+    return { ok: true };
+  }
+  function cinemaInfo(s, id) {
+    const o = s.objects.find(q => q.id === id && q.type === 'theater'); if (!o) return null; const C = cin(s), shows = showsOf(s, o), t = s.dayTime;
+    return { id, screens: screensOf(o), showing: nowShowing(s, o).map(fid => fid && Object.assign({}, FILM[fid], C.lib.find(L => L.id === fid))), mine: (o.screens || []).slice(), shows: shows.map(x => Object.assign({ title: FILM[x.film].title, time: clockHM(x.at), state: t >= x.end ? 'over' : t >= x.at ? 'playing' : t >= x.at - 7 ? 'boarding' : 'later' }, x)),
+      lib: C.lib.map(L => Object.assign({}, FILM[L.id], L, { daysLeft: L.until - s.day + 1 })), offers: C.offers.map(x => Object.assign({}, FILM[x.id], x)), snk: o.snk === undefined ? CINEMA.stock : o.snk, cap: CINEMA.cap[o.butter ? 1 : 0], price: o.snkPrice || CINEMA.snack, butter: !!o.butter, mess: o.mess || 0,
+      today: C.today, ev: C.ev, events: Object.keys(CINEMA.events).map(k => ({ k, name: CINEMA.events[k], st: cinemaEventStatus(s, id, k) })), staff: { projectionist: dutyStaff(s, 'projectionist').length, usher: dutyStaff(s, 'usher').length, concession: dutyStaff(s, 'concession').length } };
   }
 
   // ------------------------------------------------------------------ save / load
@@ -4605,6 +5244,15 @@
     if (s.heat.length !== W * H) s.heat = base.heat;
     s.plot = clamp(Math.floor(s.plot), 0, PLOTS.length - 1); s.rating = clamp(s.rating, 0, 100); s.stars = clamp(Math.floor(s.stars), 0, MAX_STARS);
     for (const o of s.objects) if (o && typeof o === 'object') { const r = (o.rot | 0) & 3; if (r) o.rot = r; else delete o.rot; } // old saves have no rot: they load facing down
+    for (const o of s.objects) if (o && typeof o === 'object') { // the Fun zone (Dec 9 2026): a damaged course or level is dropped (the starter course plays)
+      if (o.lv !== undefined) { const lv = clamp(Math.floor(+o.lv) || 0, 0, 2); if (lv) o.lv = lv; else delete o.lv; }
+      if (o.course !== undefined && !(o.type === 'laser' ? okLaser(o.course) && o.course.w === LASER.sizes[o.lv | 0][0] && o.course.h === LASER.sizes[o.lv | 0][1] : o.type === 'minigolf' ? okGolf(o.course) : false)) delete o.course;
+      if (o.music !== undefined && !RINK.music[o.music]) delete o.music;
+    }
+    for (const o of s.objects) if (o && o.type === 'theater') { if (o.screens !== undefined && !Array.isArray(o.screens)) delete o.screens; if (o.seats !== undefined && (!o.seats || typeof o.seats !== 'object')) o.seats = {}; if (o.snk !== undefined) o.snk = clamp(Math.floor(+o.snk) || 0, 0, 200); }
+    if (s.cinema !== undefined && !(s.cinema && Array.isArray(s.cinema.lib) && Array.isArray(s.cinema.offers))) delete s.cinema; else if (s.cinema) { s.cinema.lib = s.cinema.lib.filter(L => L && FILM[L.id]); s.cinema.offers = s.cinema.offers.filter(x => x && FILM[x.id]); s.cinema.ev = s.cinema.ev || {}; s.cinema.today = s.cinema.today || { sold: 0, snacks: 0, soldout: [], best: null, breaks: 0 }; }
+    if (s.drives !== undefined && !(s.drives && typeof s.drives === 'object' && Array.isArray(s.drives.top))) delete s.drives;
+    if (s.rinkEv !== undefined && !(s.rinkEv && Number.isFinite(s.rinkEv.until))) delete s.rinkEv;
     s.objects = s.objects.filter(o => o && DEFS[o.type] && Number.isInteger(o.x) && Number.isInteger(o.y) && o.x >= 0 && o.y >= 0 && o.x + dimsOf(o.type, rotOf(o)).w <= W && o.y + dimsOf(o.type, rotOf(o)).h <= H);
     s.staff = s.staff.filter(q => q && STAFF_DEFS[q.type]);
     s.guests = s.guests.filter(g => g && typeof g === 'object');
@@ -4680,6 +5328,10 @@
     HOURS, wantFor, wantKind, ensureWant, weekPlan, hoursInfo, rotaHours, dayHours, addShiftCost, otWilling, otOffer, otAskFirst, askOvertime, otPremium, requestOT, workerPanel, addableJobs,
     // Dec 9 2026: jobs you assign to a worker (his queue, ahead of his own rounds; carried to his next shift)
     jobsOf, jobFor, jobDead, jobText, jobAt, jobRole, jobCands, nextShift, assignJob, unassignJob, moveJob, reassignJobs, orphanJobs, stepJobs, jobQueues, objLabel, JOB_MAX,
+    // Dec 9 2026: the Fun zone (laser tag and mini golf courses you design, pool, long-drive bays, the roller rink)
+    LASER, GOLF, POOLT, DRIVE, RINK, UPGRADES, laserDefault, golfDefault, laserPreset, golfPreset, laserTidy, laserScore, golfScore, golfHoleInfo, okLaser, okGolf, courseOf, courseScore, courseCost, setCourse, upgrade, upgradeInfo,
+    FILMS, FILM, CINEMA, cinemaInfo, licenseFilm, cinemaEvent, cinemaEventStatus, theaterSet, theaterRestock, showsOf, nowShowing, boarding, cinemaMorning, stepCinema, cin,
+    fzMult, fzMultO, courseMult, fzInfo, fzReport, setMusic, rinkEvent, rinkEventStatus, poolPrize, recordDrive, driveBoard, djNear, skatesNear, fzHash, LZ_REF, GOLF_REF,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sim = api;

@@ -717,6 +717,109 @@
   ST.neon = (c, w, h) => { bean(c, 12, 20, 8, 10, '#4a3a5c', 3); blob(c, 3, 3, 26, 18, 6, '#2a1838'); };
   DY.neon = (c, w, h, now) => { const t = tq(now), fl = Math.floor(t * 4 + 3) % 11 === 0 ? 0.55 : 1; for (const [lw, a] of [[8, 0.12], [5, 0.25]]) { c.strokeStyle = `rgba(255,0,110,${a * fl})`; c.lineWidth = lw; rr(c, 4, 4, 24, 16, 6); c.stroke(); } c.strokeStyle = `rgba(255,120,180,${fl})`; c.lineWidth = 1.6; rr(c, 4, 4, 24, 16, 6); c.stroke(); c.save(); c.globalAlpha = fl; txt(c, 'OPEN', 16, 15, '#ff7bb5', 9); c.restore(); };
 
+  // ---- the Fun zone (Dec 9 2026): the laser room on the floor is a small side room (the arena is behind its door, in the
+  // course designer); a pool table; long-drive bays facing a net; a DJ booth and a skate rental for the rink. st.fz (from
+  // game.js): { ev: rink event, theme, lv, best: today's best drive, music, guard, dj }
+  const LZ_THEME = { neon: ['#ff4fd8', '#7b2cbf'], space: ['#7bd8ff', '#3a5a9f'], jungle: ['#a7e36b', '#3f7a2a'] };
+  ST.laser = (c, w, h) => {
+    blob(c, 2, 2, w - 4, h - 4, 12, '#2b1a46');                                            // the room's walls
+    blob(c, 12, 28, w - 24, h - 78, 8, '#0d0719', { shadow: false, prints: false });        // the window onto the arena
+    c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo(12 + i * (w - 24) / 6, 30); c.lineTo(12 + i * (w - 24) / 6, h - 52); c.stroke(); }
+    bean(c, 10, h - 46, w - 20, 34, '#3a2a5c', 6);                                          // the lobby corridor
+    for (let i = 0; i < 5; i++) { bean(c, 16 + i * 12, h - 42, 9, 14, ['#ff4d6d', '#4ea8ff'][i % 2], 3); }  // vests on the rack
+    bean(c, w - 52, h - 40, 36, 10, '#5a3a8a', 4);                                          // a bench
+    bean(c, w / 2 - 17, h - 30, 34, 28, '#6b4a9a', 5); bean(c, w / 2 - 13, h - 26, 26, 22, '#8a64c0', 4); dot(c, w / 2 + 8, h - 15, 2, '#ffd23f'); // the door
+    bean(c, w / 2 - 56, 5, 112, 20, '#14091f', 7);                                          // the sign
+  };
+  DY.laser = (c, w, h, now, st) => {
+    const t = tq(now), F = st.fz || {}, th = LZ_THEME[F.theme] || LZ_THEME.neon, fl = Math.floor(t * 4 + st.id) % 13 === 0 ? 0.5 : 1;
+    for (const [lw, a] of [[6, 0.15], [3, 0.35]]) { c.strokeStyle = th[0]; c.globalAlpha = a * fl; c.lineWidth = lw; rr(c, w / 2 - 54, 6, 108, 18, 7); c.stroke(); } c.globalAlpha = 1;
+    txt(c, 'LASER TAG', w / 2, 20, th[0], 12);
+    c.save(); rr(c, 12, 28, w - 24, h - 78, 8); c.clip(); c.fillStyle = th[1]; c.globalAlpha = 0.25; c.fillRect(12, 28, w - 24, h - 78); c.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) { c.globalAlpha = 0.18; dot(c, 30 + ((t * 9 * (0.5 + i * 0.3) + i * 60) % (w - 50)), 46 + i * 18, 18, '#b48cff'); } c.globalAlpha = 1; // fog drifting past the window
+    const n = Math.min(st.n || 0, 8); const ps = [];
+    for (let i = 0; i < n; i++) ps.push({ x: 22 + hash(i * 7 + Math.floor(t * 1.2) + st.id) * (w - 44), y: 40 + hash(i * 13 + Math.floor(t * 1.2) + st.id) * (h - 100), col: i % 2 ? '#ff4d6d' : '#4ea8ff' });
+    for (let i = 0; i < ps.length; i++) { const p = ps[i], q = ps[(i + 1) % ps.length]; if (ps.length > 1 && p.col !== q.col && Math.floor(t * 3 + i) % 3 === 0) { c.strokeStyle = p.col; c.lineWidth = 2; c.globalAlpha = 0.85; c.beginPath(); c.moveTo(p.x, p.y - 6); c.lineTo(q.x, q.y - 6); c.stroke(); c.globalAlpha = 1; sparkle(c, q.x, q.y - 6, 4, t * 3 + i, '#fff'); } }
+    for (const p of ps) { dot(c, p.x, p.y - 4, 4.5, p.col); dot(c, p.x, p.y - 10, 3, '#f3c09f'); }
+    c.restore();
+    if (n) { bean(c, w - 66, h - 64, 58, 13, '#c1121f', 5); txt(c, 'MATCH ON · ' + n, w - 37, h - 54.5, '#fff', 7.5); }
+    else { bean(c, w - 58, h - 64, 50, 13, '#2a1838', 5); txt(c, 'NEXT GAME', w - 33, h - 54.5, '#c9b3e8', 7); }
+  };
+  // Pool Table (3x2): a wooden rail, the felt (green, blue club felt, red tournament cloth), six pockets, a rack waiting
+  const FELT_COL = ['#1b7a43', '#1f5fa8', '#8a1f2e'];
+  ST.pool = (c, w, h) => {
+    blob(c, 4, 6, w - 8, h - 12, 9, '#6b3d1f');
+    for (const [px, py] of [[6, 8], [w / 2, 7], [w - 6, 8], [6, h - 8], [w / 2, h - 7], [w - 6, h - 8]]) dot(c, px, py, 4, '#0b0b0b');
+  };
+  DY.pool = (c, w, h, now, st) => {
+    const t = tq(now), F = st.fz || {}, fx = 12, fy = 13, fw = w - 24, fh = h - 26; c.fillStyle = FELT_COL[F.lv || 0]; rr(c, fx, fy, fw, fh, 3); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(fx + fw * 0.25, fy, 1, fh);
+    const cols = ['#f2c12e', '#2a5fd4', '#d93a2f', '#7b3fb0', '#f07b22', '#2a9d4b', '#8a2b1f', '#1a1a1a'];
+    if (!st.n) { let k = 0; for (let r = 0; r < 4; r++) for (let j = 0; j <= r; j++) dot(c, fx + fw * 0.7 + r * 4.4, fy + fh / 2 + (j - r / 2) * 5, 2.3, cols[(k++) % 8]); dot(c, fx + fw * 0.25, fy + fh / 2, 2.4, '#f8f4e8'); return; }
+    for (let i = 0; i < 9; i++) { const a = hash(i + st.id) * TAU + t * 0.6 * (i % 3), r = 6 + hash(i + 9) * 14; dot(c, fx + fw / 2 + Math.cos(a) * r * 1.6, fy + fh / 2 + Math.sin(a) * r * 0.7, 2.3, i ? cols[i % 8] : '#f8f4e8'); }
+    for (let i = 0; i < Math.min(st.n, 2); i++) { const f = fig(st.id, i), px = i ? w - 4 : 4, py = h / 2 + 10, sw = Math.sin(t * 3 + i * 2); mini(c, px, py, { col: f.col, skin: f.skin, arm: 0.6 + sw * 0.2, s: 1.0 }); c.strokeStyle = '#d9b26b'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px + (i ? -2 : 2), py - 8); c.lineTo(px + (i ? -22 : 22) + sw * 3, py - 14); c.stroke(); }
+  };
+  // Long-Drive Bays (6x3): three mats facing a big net, a screen with the day's longest drive
+  ST.drive = (c, w, h) => {
+    blob(c, 2, 2, w - 4, h - 4, 10, '#2f5d36');
+    blob(c, 8, 8, w - 16, 26, 5, '#1e3a24', { shadow: false, prints: false }); c.strokeStyle = 'rgba(220,255,220,.28)'; c.lineWidth = 1;
+    for (let x = 10; x < w - 10; x += 6) { c.beginPath(); c.moveTo(x, 9); c.lineTo(x, 33); c.stroke(); } for (let y = 12; y < 33; y += 6) { c.beginPath(); c.moveTo(9, y); c.lineTo(w - 9, y); c.stroke(); }
+    for (let i = 0; i < 3; i++) { const bx = 10 + i * (w - 20) / 3; bean(c, bx + 6, h - 30, (w - 20) / 3 - 12, 22, '#3f9a4c', 4); bean(c, bx + (w - 20) / 6 - 5, h - 22, 10, 6, '#7a5a3a', 2); if (i) { c.fillStyle = '#20402a'; c.fillRect(bx - 1, h - 36, 3, 30); } }
+    bean(c, w / 2 - 34, 38, 68, 18, '#0b132b', 4);
+  };
+  DY.drive = (c, w, h, now, st) => {
+    const t = tq(now), F = st.fz || {}; txt(c, F.best ? 'BEST ' + F.best + ' YD' : 'LONG DRIVE', w / 2, 51, F.best ? '#ffd23f' : '#7dffb0', 9);
+    if (F.lv) for (let i = 0; i < 3; i++) dot(c, 18 + i * (w - 20) / 3, 44, 2, ['#7bd8ff', '#ff9f1c'][F.lv - 1] || '#fff');
+    for (let i = 0; i < Math.min(st.n || 0, 3); i++) {
+      const f = fig(st.id, i), bx = 10 + i * (w - 20) / 3 + (w - 20) / 6, k = (t * 0.7 + i * 0.37) % 1, sw = k < 0.3 ? -0.8 + k * 6 : 1;
+      mini(c, bx - 9, h - 12, { col: f.col, skin: f.skin, arm: 0.2 + Math.max(0, sw) * 0.6, s: 1.1, hat: i % 2 ? '#2f5fb8' : null });
+      c.strokeStyle = '#ddd'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bx - 7, h - 20); c.lineTo(bx - 7 + Math.cos(-1.6 + sw * 1.6) * 12, h - 20 + Math.sin(-1.6 + sw * 1.6) * 12); c.stroke();
+      if (k > 0.3) { const f2 = (k - 0.3) / 0.7; dot(c, lerp(bx, bx + (hash(i + Math.floor(t)) - 0.5) * 30, f2), lerp(h - 20, 20, f2) - Math.sin(f2 * Math.PI) * 10, 1.8, '#fff'); } else dot(c, bx, h - 19, 1.8, '#fff');
+    }
+  };
+  // DJ Booth (2x1): two turntables, a laptop, lights in the colours of the music
+  const DJ_COL = { disco: ['#ff4fd8', '#ffd23f', '#7bd8ff'], '80s': ['#00f5d4', '#f15bb5', '#fee440'], pop: ['#ffd23f', '#ff6b6b', '#4ecdc4'] };
+  ST.djbooth = (c, w, h) => { counter(c, 2, 10, w - 4, 21, '#3c096c'); for (const x of [14, w - 14]) { dot(c, x, 18, 7, '#111'); dot(c, x, 18, 2.2, '#888'); } bean(c, w / 2 - 8, 12, 16, 10, '#c9d6df', 2); bean(c, w / 2 - 14, 2, 28, 8, '#240046', 3); };
+  DY.djbooth = (c, w, h, now, st) => { const t = tq(now), cols = DJ_COL[(st.fz && st.fz.music) || 'disco']; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6 + i * 2); dot(c, w / 2 - 10 + i * 10, 6, 2.6, cols[i]); } c.globalAlpha = 1; for (const x of [14, w - 14]) { c.strokeStyle = '#ddd'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 18); c.lineTo(x + Math.cos(t * 4) * 6, 18 + Math.sin(t * 4) * 6); c.stroke(); } };
+  // Skate Rental (2x1): a counter with pairs of skates on the shelf
+  ST.skaterental = (c, w, h) => { blob(c, 2, 0, w - 4, 15, 5, '#7a2e14'); for (let i = 0; i < 4; i++) { bean(c, 6 + i * 14, 3, 11, 7, ['#f4a261', '#e9c46a', '#2a9d8f', '#e76f51'][i], 3); dot(c, 8 + i * 14, 11, 1.6, '#222'); dot(c, 14 + i * 14, 11, 1.6, '#222'); } counter(c, 2, 14, w - 4, 17, '#e76f51'); bean(c, 12, 18, 40, 9, '#3a1408', 4); txt(c, 'SKATES', 32, 25, '#ffe8a3', 7.2); };
+  // the Roller Rink's events: Couples Skate (pairs and hearts), Limbo (a bar and a line), the Rink Guard on the edge
+  const rinkBase = DY.rink;
+  DY.rink = (c, w, h, now, st) => {
+    const F = st.fz || {}, t = tq(now), cx = w / 2, cy = h / 2, rx = w / 2 - 30, ry = h / 2 - 26;
+    if (F.dj) { const cols = DJ_COL[F.music] || DJ_COL.disco; for (let i = 0; i < 4; i++) { const a = t * 1.3 + i * 1.6; c.globalAlpha = 0.16; dot(c, cx + Math.cos(a) * rx * 0.6, cy + Math.sin(a) * ry * 0.6, 22, cols[i % 3]); } c.globalAlpha = 1; }
+    if (F.ev === 'couples') {
+      for (let i = 0; i < Math.max(2, Math.ceil(Math.min(st.n || 0, 8) / 2)); i++) { const ang = t * 0.9 + i * (TAU / 4), f1 = fig(st.id, i * 2), f2 = fig(st.id, i * 2 + 1), x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry + 8;
+        mini(c, x - 4, y, { col: f1.col, skin: f1.skin, arm: 0.5, arm2: 1.4, s: 1.1 }); mini(c, x + 4, y, { col: f2.col, skin: f2.skin, arm: 1.4, arm2: 0.5, s: 1.1 }); }
+      for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i * 0.2) % 1; c.globalAlpha = 1 - k; txt(c, '♥', 20 + hash(i + 3) * (w - 40), h - 14 - k * (h - 30), '#ff70a6', 10); } c.globalAlpha = 1;
+      txt(c, 'COUPLES SKATE', cx, cy + 4, '#ffd6ff', 10);
+    } else if (F.ev === 'limbo') {
+      const by = cy + 2; c.fillStyle = '#5a3412'; c.fillRect(cx - 26, by - 14, 3, 22); c.fillRect(cx + 23, by - 14, 3, 22); c.fillStyle = '#ffd23f'; c.fillRect(cx - 26, by - 2 + Math.sin(t) * 2, 52, 3);
+      for (let i = 0; i < Math.min(Math.max(st.n || 0, 3), 6); i++) { const f = fig(st.id, i), k = (t * 0.35 + i / 6) % 1, x = lerp(cx - 70, cx + 70, k), low = Math.abs(x - cx) < 18; mini(c, x, by + 8, { col: f.col, skin: f.skin, arm: low ? 1.6 : 0.8, arm2: low ? 1.6 : 0.8, s: low ? 0.8 : 1.1 }); }
+      txt(c, 'LIMBO!', cx, cy - 14, '#ffe96b', 11);
+    } else rinkBase(c, w, h, now, st);
+    if (F.guard) { const a = -t * 0.7 + 1, x = cx + Math.cos(a) * (rx + 12), y = cy + Math.sin(a) * (ry + 10) + 8; mini(c, x, y, { col: '#e76f51', skin: '#f1c27d', arm: 0.9, arm2: 0.3, s: 1.2, hat: '#ffd23f' }); }
+  };
+
+  // Movie Theater (5x4): a red-brick screening room, a marquee with tonight's film, poster frames and the doors
+  ST.theater = (c, w, h) => {
+    blob(c, 2, 2, w - 4, h - 4, 10, '#7a1f2e');
+    c.fillStyle = 'rgba(0,0,0,.12)'; for (let y = 34; y < h - 8; y += 8) for (let x = 6 + ((y / 8) % 2) * 6; x < w - 8; x += 12) c.fillRect(x, y, 10, 1.4);
+    bean(c, 8, 6, w - 16, 26, '#1d0b12', 6);                                                  // the marquee board
+    for (const px of [12, w - 38]) { bean(c, px, 40, 26, 36, '#f2e3c6', 3); bean(c, px + 3, 43, 20, 30, '#3a2a5c', 2); } // poster frames
+    bean(c, w / 2 - 24, h - 34, 48, 32, '#3b0d17', 5); for (const dx of [-21, 1]) bean(c, w / 2 + dx, h - 31, 20, 28, '#a4161a', 4); dot(c, w / 2 - 3, h - 17, 1.8, '#ffd23f'); dot(c, w / 2 + 3, h - 17, 1.8, '#ffd23f');
+    bean(c, w / 2 - 32, h - 40, 64, 6, '#ffd23f', 3);                                          // the awning over the doors
+  };
+  DY.theater = (c, w, h, now, st) => {
+    const t = tq(now), F = st.fz || {}, title = (F.film || 'COMING SOON').toUpperCase();
+    for (let i = 0; i < 22; i++) { const on = F.reduce ? true : (Math.floor(t * 6) + i) % 3 !== 0, x = 10 + i * (w - 20) / 21; dot(c, x, 8, 1.6, on ? '#ffe96b' : '#7a5a10'); dot(c, x, 30, 1.6, on ? '#ffe96b' : '#7a5a10'); }
+    const fs = Math.max(6, Math.min(10, (w - 24) / Math.max(8, title.length) * 1.7)); txt(c, title.length > 30 ? title.slice(0, 29) + '…' : title, w / 2, 23, '#fff3c4', fs); txt(c, 'NOW SHOWING', w / 2, 15, '#ffb3c1', 5.5);
+    const pc = ['#ff6a45', '#4ecdc4', '#ffd23f', '#c792ff']; for (const [i, px] of [[0, 12], [1, w - 38]]) { c.fillStyle = pc[(i + Math.floor(hash(st.id) * 4)) % 4]; c.fillRect(px + 5, 47, 16, 10); c.fillStyle = '#fff6'; c.fillRect(px + 5, 60, 16, 2); c.fillRect(px + 5, 64, 12, 2); }
+    if (F.sold) { bean(c, w / 2 - 26, 36, 52, 12, '#c1121f', 4); txt(c, 'SOLD OUT', w / 2, 45, '#fff', 7.5); }
+    if (F.inside) { c.fillStyle = 'rgba(160,200,255,' + (0.18 + 0.12 * Math.sin(t * 5)) + ')'; c.fillRect(w / 2 - 20, h - 30, 40, 4); bean(c, w - 30, h - 46, 22, 10, '#2a1838', 4); txt(c, F.inside + ' in', w - 19, h - 38.5, '#ffe9b8', 6); }
+    if (F.lv) txt(c, F.lv === 2 ? 'MEGA' : '2 SCREENS', w / 2, 40 + (F.sold ? 14 : 0), '#ffd23f', 6);
+  };
+
   const itemCache = {};
   function itemSprite(type, w, h, v) {
     const key = type + '|' + w + 'x' + h + '|' + v; if (itemCache[key]) return itemCache[key];
@@ -736,7 +839,7 @@
   // =====================================================================================
   // STAFF, CRITTERS, LITTER, FLOOR + WALLS, BADGES
   // =====================================================================================
-  const STAFF_COL = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee' };
+  const STAFF_COL = { rinkguard: '#e76f51', projectionist: '#2b2d42', usher: '#a4161a', concession: '#ffb703', server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee' };
   // o: { now, id, working, moving, skin }.  (x,y) = feet.
   function staff(c, x, y, type, o) {
     const now = o.now || 0, id = o.id || 1, t = tq(now), col = STAFF_COL[type] || '#888', skin = o.skin || '#f0b192', work = !!o.working;
