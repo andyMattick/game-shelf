@@ -284,3 +284,66 @@ Desk Clerk" (you can still tap the desk to take a check-in over).
   sponsors drive the maps that need them. These were showing; the problem was the free-play loop, not the campaign UI.
 - **Now:** buzz, a goal of the day, the desk queue, trouble moments, event asks, coupon days and cosmic bowling all show
   from day 1 in both modes; the first plot is $1,500 with a sign on the locked floor and a Coach tip when the floor fills.
+
+## 11. A 24-minute day, the bowling rhythm and closing time (BUILT, Dec 8 2026)
+
+Andy, Dec 8: "I played a campaign, got a party of 2, it looks like they were trying to change places, but the same person
+played both. I want to see more of a bowl, pause, get the ball, bowl, celebrate/complain, then switch places, but not
+instantly ... it took all day to bowl 1 game. day 2 came and it didn't reset." Then: "Let's shoot for 10-15 games in our
+video game day."
+
+**The clock.** The economy keeps its clock: a day is still `DAY_LENGTH` = 120 sim seconds, so every per-day number is
+untouched (income, wages, upkeep, rent, goals, day limits and medals, Marge's progression, the staff calendar and its
+shifts, events, parties, contracts and their slots, coupons, cosmic bowling). What changed is how long a sim second lasts
+on screen: `Sim.REAL` = 12 real seconds at 1x. A day is 1,440 s = **24 minutes at 1x** (12 at 2x, 6 at the fastest
+button), and an in-game hour is 2 minutes. game.js turns real time into sim time (`Sim.step(sim, realDt / Sim.REAL)`);
+tests, the scripted player and the golden replays still step in sim seconds. Choices, one by one:
+
+| Thing | Choice | Why |
+|---|---|---|
+| Arrivals, patience, wear and breakdowns per hour, litter per hour, stress, guest problems and their timers, decay, Marge, contracts, shifts, events | unchanged (sim seconds) | they are per in-game hour already, so they scale with the longer day by themselves |
+| Walking (guests, staff), the pigeon | `walk()` speeds are tiles per **real** second (x `REAL`) | people must walk at a normal pace on screen; the pigeon glides at about 0.8 tiles/s |
+| Staff jobs | the time a trip no longer takes is added to the job (`st.travT`) | a handyman, janitor or server gets through the same work in an in-game hour |
+| Security and mascot patrols | stroll at a quarter of the new pace | about 3x the ground an hour, not 12x |
+| Litter dropped while walking | chance x `REAL` while walking | the same litter per trip |
+| Thought bubbles | last real seconds | they are for reading |
+| Countdowns shown to the player (problems, breaks, the desk) | shown in real time at 1x (`Sim.realSecs`: "40 s", "6 min") | a problem with 40 sim s left has 8 real minutes at 1x |
+| Lane wear and breakdown chance | per game x (game length / old game length)^0.5 (`laneWear`, `LANE_WEAR_POW`) | games are about a quarter as long but a lane hosts about 2.5x as many a day; at ^1 (wear per hour of play) an untended alley stayed healthy for days, at ^0.5 it falls apart about as fast as it did |
+| Fun from a game | x (that ratio)^0.25 (`LANE_FUN_POW`) | a short game is a little less of a day out, so some parties bowl again; at ^0.5 too few left happy enough to stop at the shop |
+| Hunger and restroom need | x2 (`NEED_RATE`) | guests used to stay overnight (the reset bug) and ate the next morning; with everyone home at closing, snack takings fell to a quarter. x2 (hungry after about 6 in-game hours) brings them back to about where they were |
+| Rust Belt Rescue's held-rating day | needs 40 guests served (was 20) (`HOLD_SERVED`) | a day serves about twice as many; a hands-off owner won it on day 4 |
+| Free-play daily goals | check in 30 parties (was 20), roll 60 strikes (was 25) | about 2.5x the games a day |
+| Rental shoes handed back at closing | sprayed overnight | they all come back at once now; a morning tournament found every pair dirty |
+| Rating pull per guest leaving | 0.07 (was 0.1) (`RATING_W`) | more guests a day now that lanes do not hold parties up; keeps the day's swing where it was and a hands-off owner from winning on a lucky swing |
+| Arrivals (`PARTY_SPAWN_SCALE`) | unchanged, 1.3 | tried 1.6 and 1.9: fewer guests starved the big maps (Franchise 1 lost its cash goal) |
+| quickSave interval, the 15 s autosave | real time, unchanged | they protect the player's real time |
+
+**The bowling rhythm** (`BOWL`, `bowlPlan`, `animLane`). Every turn (one bowler, one frame) plays out in real seconds at
+1x: up 0.5 (stands up from the seat and walks to the ball return), pick 0.25 (picks up the ball; +0.6 waiting when no
+Ball Return or Runner covers the lane), aim 0.4 (steps onto the approach, pauses, lines up), ball 1.0 (release, roll, pins,
+sweep), fetch 0.55 before a second ball, react 0.55 (strike or spare: a jump with both arms or a fist pump, the mates
+bounce on their stools and a high five on the way back; a gutter or a poor frame: a slump or a rain cloud and a grumble;
+otherwise a shrug), back 0.5 (walks back and sits) and a beat of 1.0 before the next bowler stands. About 5.7 s a turn on
+average. A game for 2 is about 114 s at 1x = **57 in-game minutes**; 3: 85 minutes; 4: 114 minutes; solo: 28. A lane
+busy all day hosts about 10-13 games of typical parties. The game lasts exactly as long as its turns (no other timer),
+and no new game starts in the last `LAST_GAME` = 10 sim seconds (about 9:10 PM). Settings > Bowling pace: Watchable
+(default) or Quick (every phase halved).
+
+**Turn-taking.** Each bowler's own frames, in party order, frame by frame; the scoreboard (lane card, Selected panel,
+Data > Lanes) has one row per bowler counting only their own balls, and the last game keeps every bowler. Party members
+now wear their own shirts in the party's colour family (matching shirts made two bowlers look like one person), and after
+a game the free members of a party go to their next lane together (before, the one who picked the lane went alone and
+bowled a solo game while the other stood in line).
+
+**Closing time** (`closeUp`). From about 9:10 PM guests start heading home (shopping on the way out); no new lane game
+starts after last lane call. At the end of the day every guest still inside goes home: a lane game still going is wrapped up (the
+party is credited the game it paid for), queues and table orders are cleared, Marge and her crew try their luck on the
+way out, and every lane starts the next day empty. Parties turned away at the desk at closing leave without a review.
+
+**Results** (3 seeds x 18 maps, tools/campaign-report.js and tools/walkaway-report.js). Campaign: 50/54 won (was 50/54).
+Walk-away owner: 0/54 (unchanged). By map: Rust Belt Rescue and Booked Solid went to 3/3 (were 2/3); Brought To You By (sponsors) dropped
+to 0/3 (was 1/3) and The MegaBowl Showdown to 2/3 (was 3/3). Days to win moved:
+quicker on most maps (Pinwheel Lanes 26 -> 11, Rust Belt 30 -> 11, Championship Town 20 -> 9, Penny Pinchers 38 -> 19,
+Franchise 2 29 -> 13, Franchise 1 33 -> 28), slower on The MegaBowl Showdown (17 -> 30). Lanes no longer hold a small alley
+back, so it meets its goals sooner. Medal day limits were not changed: FLAG for Andy (shorten them, or keep the early
+maps gentle).

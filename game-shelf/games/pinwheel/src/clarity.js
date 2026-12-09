@@ -66,7 +66,7 @@
 
     // --- guest problems that wait for you (Dec 7 2026): the most urgent first, louder once they get worse
     for (const p of (s.problems || [])) { const D = Sim.PROBLEMS[p.kind], left = Math.max(0, Math.round(p.due - s.time)), txt = (t) => String(t).replace(/\{(\w+)\}/g, (m, k) => (p.v[k] !== undefined ? p.v[k] : m));
-      add({ id: 'prob-' + p.id, pri: p.worse ? 97 : 91, icon: D.icon, title: D.name + ': ' + txt(D.ask) + ' (' + left + ' s)', why: (p.worse ? txt(D.worse) + ' ' : '') + 'It waits for you and gets worse while it waits. If nobody deals with it: ' + txt(D.ignored), act: { k: 'problem', id: p.id }, label: 'Handle it', focus: { x: p.x, y: p.y } }); }
+      add({ id: 'prob-' + p.id, pri: p.worse ? 97 : 91, icon: D.icon, title: D.name + ': ' + txt(D.ask) + ' (' + Sim.realSecs(left) + ')', why: (p.worse ? txt(D.worse) + ' ' : '') + 'It waits for you and gets worse while it waits. If nobody deals with it: ' + txt(D.ignored), act: { k: 'problem', id: p.id }, label: 'Handle it', focus: { x: p.x, y: p.y } }); }
     // --- the weekly calendar (Dec 7 2026): sick calls, requests, the Scheduler
     { const sc = Sim.callInOptions(s).find(o => o.sick);
       if (sc) add({ id: 'callin-' + s.day + '-' + sc.half, pri: 86, icon: '\u{1F912}', title: 'Someone called in sick: call in ' + sc.name.split(' ')[0] + ' for the ' + (sc.half ? 'evening' : 'morning') + ' (' + money(sc.pay) + ')', why: 'A sick call leaves a surprise hole. A called-in worker gets ' + Sim.CAL.callPay + 'x pay and a little more stress. Or run short and cover the post yourself.', act: { k: 'callin', id: sc.id, half: sc.half }, label: 'Call in' });
@@ -78,13 +78,13 @@
     // --- events ask something of you (fix 3)
     for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed) {
       const left = Math.max(0, Math.round(d.ask.due - s.time)), K = Sim.DECO_KINDS[d.kind] || {};
-      add({ id: 'ask-' + d.id, pri: 90, icon: d.kind === 'birthday' ? '\u{1F382}' : d.kind === 'league' || d.kind === 'tournament' ? '\u{1F3C6}' : '\u{1F389}', title: (K.name || 'Event') + ': ' + d.ask.label + ' (' + money(d.ask.cost) + ', ' + left + ' s left)', why: d.ask.tip, act: cash >= d.ask.cost ? { k: 'ask', id: d.id } : null, label: 'Do it ' + money(d.ask.cost), focus: focusOf(s.objects.find(o => o.id === d.lanes[0])) });
+      add({ id: 'ask-' + d.id, pri: 90, icon: d.kind === 'birthday' ? '\u{1F382}' : d.kind === 'league' || d.kind === 'tournament' ? '\u{1F3C6}' : '\u{1F389}', title: (K.name || 'Event') + ': ' + d.ask.label + ' (' + money(d.ask.cost) + ', ' + Sim.realSecs(left) + ' left)', why: d.ask.tip, act: cash >= d.ask.cost ? { k: 'ask', id: d.id } : null, label: 'Do it ' + money(d.ask.cost), focus: focusOf(s.objects.find(o => o.id === d.lanes[0])) });
     }
 
     // --- decline and chaos (fix 6): closed attractions, stale buzz, theft, worn-out equipment
     // staff shifts, breaks, stress and quitting (Dec 7 2026): loud, with Show me
     { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'), desk0 = s.objects.find(o => o.type === 'desk');
-      if (away && desk0 && !Sim.dutyStaff(s, 'clerk').length) add({ id: 'clerk-break', pri: 87, icon: '\u2615', title: away.name + ' is on a break (' + Math.max(0, Math.ceil(away.brk.left)) + ' s): the desk is yours', why: 'Staff take meal, rest and restroom breaks. While the clerk is away nobody checks parties in, so tap the desk and do it yourself, or hire a second clerk.', act: { k: 'staff' }, label: 'Staff', focus: focusOf(desk0) });
+      if (away && desk0 && !Sim.dutyStaff(s, 'clerk').length) add({ id: 'clerk-break', pri: 87, icon: '\u2615', title: away.name + ' is on a break (' + Sim.realSecs(away.brk.left) + '): the desk is yours', why: 'Staff take meal, rest and restroom breaks. While the clerk is away nobody checks parties in, so tap the desk and do it yourself, or hire a second clerk.', act: { k: 'staff' }, label: 'Staff', focus: focusOf(desk0) });
       for (const v of (s.vacant || []).slice(0, 1)) { const bc = bestCandidate(s, v.type); add({ id: 'vacant-' + v.type, pri: 85, icon: '\u{1F6AA}', title: v.name + ' quit: hire a new ' + Sim.STAFF_DEFS[v.type].name, why: 'An empty post puts more on everyone else, and their stress climbs. Hire a replacement (pick the shift in the Staff tab), or close the post if you do not need it.', act: bc && canPay(bc.c.wage) ? { k: 'hire', type: v.type, idx: bc.idx } : { k: 'staff' }, label: bc && canPay(bc.c.wage) ? 'Hire ' + bc.c.name.split(' ')[0] : 'Staff' }); }
       const sq = s.staff.filter(q => q.warned).sort((a, b) => b.stress - a.stress)[0];
       if (sq) add({ id: 'stress-' + sq.id, pri: 84, icon: '\u{1F635}', title: sq.name + ' is stressed (' + Math.round(sq.stress) + ') and may quit', why: 'Long hours, a busy post, angry guests and covering for missing co-workers wear staff down. A raise (+$5 a day) helps at once; so do a break, a day off, a Staff Room and fewer holes.', act: { k: 'raise', id: sq.id }, label: 'Raise +$5', focus: { x: sq.x, y: sq.y } });
@@ -134,7 +134,7 @@
       if (dirty >= 6 && Sim.cleanRate(s) <= Sim.count(s, 'desk') * Sim.DESK.spray + 1e-9) {
         const bc = unlockedStar('sanitizer') ? bestCandidate(s, 'shoecleaner') : null;
         add({ id: 'clean-shoes', pri: 84, icon: '\u{1F9FC}', title: dirty + ' rental pairs are dirty and the desk cannot spray them fast enough', why: 'Dirty shoes cannot be rented, so guests stall at the counter. A Shoe Cleaner (staff) or a Shoe Sanitizer (Amenities) fixes it for good.',
-          act: bc && cash >= bc.c.wage * 3 ? { k: 'hire', type: 'shoecleaner', idx: bc.idx } : { k: 'tool', type: 'sanitizer' }, label: bc && cash >= bc.c.wage * 3 ? 'Hire cleaner' : 'Pick sanitizer', focus: focusOf(firstOf(s, 'shoes')) });
+          act: bc && cash >= bc.c.wage * 3 ? { k: 'hire', type: 'shoecleaner', idx: bc.idx } : { k: 'tool', type: 'sanitizer' }, label: bc && cash >= bc.c.wage * 3 ? 'Hire cleaner' : 'Pick sanitizer', focus: focusOf(firstOf(s, 'shoes') || firstOf(s, 'desk')) }); // no Shoe Rack: the shoes are at the desk
       }
       let worst = null;
       for (const b of Sim.SHOE_BUCKETS) {
