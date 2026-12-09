@@ -135,6 +135,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-09",
+   "text": "More to do on each campaign map (Championship bracket, Birthday party days, tasting table, tour bus, skate night, grand opening), gold days never drop"
+  },
+  {
+   "date": "2026-12-09",
    "text": "📝 always visible, tap a worker to see Now/Next/jobs and add a job, hours and overtime on the staff calendar, campaign retimed to 12-18 h"
   },
   {
@@ -160,10 +164,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Calm play (no pop-ups, tap things to fix them, flashing alerts), closing report with the day's log and fixes for what wasn't fixed, turn furniture"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Weekly staff calendar (requests, sick days, Scheduler), guest problems that wait for you, calmer first days, desk line clears at closing, smaller cards on phones"
   }
  ]
 };
