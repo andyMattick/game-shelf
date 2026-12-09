@@ -326,33 +326,42 @@
   // Assign to staff. At most 6 items show before "Show more". The whole log (and the books) is folded away below.
   function journalReport(r) {
     GA.cue('calm'); ensureDec8Css();
-    const J = Clarity.dayJournal(sim, r), P = Clarity.reportPlan(sim, r), done = {}; let showAll = false;
+    const J = Clarity.dayJournal(sim, r), P = Clarity.reportPlan(sim, r), done = {}, open = {}; let showAll = false;
     const groups = [['doNow', '✅ Do now', 'One tap, right now.'], ['plan', '\u{1F4C5} Do tomorrow', 'Builds your plan: they go on Your list or the calendar.'], ['assign', '\u{1F477} Assign to staff', 'Someone else handles it from now on.']];
     const draw = () => {
       const rc = J.ratingChange; let shown = 0, hidden = 0, body = '';
       for (const [k, title, sub] of groups) { const items = P[k]; if (!items.length) continue; let g = '';
-        items.forEach((it, i) => { if (!showAll && shown >= 6) { hidden++; return; } shown++; const key = k + i;
-          g += `<div class="ritem"><b>${it.icon} ${it.text}</b>${it.tip ? `<div class="tip">${it.tip}</div>` : ''}<div class="acts">${done[key] ? `<span class="pos" style="font-weight:800">✓ ${done[key]}</span>` : it.acts.map((a, j) => `<button class="${a.kind === 'open' ? '' : a.kind}" data-ra="${key}:${j}">${a.label}</button>`).join('')}</div></div>`; });
+        items.forEach((it, i) => { if (!showAll && shown >= 6 && !it.job) { hidden++; return; } shown++; const key = k + i; // (a job for a worker's next shift always shows: Dec 9 2026)
+          const ok = done[key] || it.done; // Dec 9 2026: "Someone else" opens the others on that job; a job already on someone's list says so
+          g += `<div class="ritem"><b>${it.icon} ${it.text}</b>${it.tip ? `<div class="tip">${it.tip}</div>` : ''}<div class="acts">${ok ? `<span class="pos" style="font-weight:800;align-self:center">✓ ${ok}</span>` : ''}${done[key] ? '' : it.acts.map((a, j) => (it.done && a.kind !== 'other') ? '' : `<button class="${a.kind === 'open' ? '' : a.kind}" data-ra="${key}:${j}"${a.kind === 'other' ? ` aria-expanded="${!!open[key]}"` : ''}>${a.kind === 'other' ? (open[key] ? '▴ ' : '▾ ') : a.kind === 'assign' && a.act && a.act.k === 'assign' ? '\u{1F4CB} ' : ''}${a.label}</button>` + (a.kind === 'other' && open[key] ? `<div class="others">${a.others.map((o, m) => `<button class="assign" data-rao="${key}:${j}:${m}">\u{1F4CB} Assign to ${o.label}</button>`).join('')}</div>` : '')).join('')}</div></div>`; });
         if (g) body += `<h3>${title}</h3><div class="rsub">${sub}</div>` + g; }
       const cats = {}; for (const e of J.log) (cats[e.cat] = cats[e.cat] || []).push(e);
       const logHtml = Object.keys(LOG_NAMES).filter(k => cats[k]).map(k => `<details style="text-align:left;margin:3px 0"><summary style="cursor:pointer"><b>${LOG_NAMES[k]}</b> <span class="muted">(${cats[k].length})</span></summary>${cats[k].slice(-40).map(e => `<div class="review"><span class="muted">${Sim.clockOf ? Sim.clockOf(e.t) : ''}</span> ${e.icon} ${e.text}</div>`).join('')}</details>`).join('');
       return `<div class="rpt"><h2>Day ${r.day}: closing time</h2><p style="margin:2px 0 8px;font-size:17px"><b>${J.headline}</b></p>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px"><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Money made</div><div class="${r.net >= 0 ? 'pos' : 'neg'}" style="font-size:26px;font-weight:800">${money(r.net)}</div></div><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Guest rating</div><div style="font-size:26px;font-weight:800">${J.rating} <span class="${rc >= 0 ? 'pos' : 'neg'}" style="font-size:16px">${rc >= 0 ? '+' : ''}${rc}</span></div></div></div>
         ${P.wins.length ? `<div class="wins"><div style="font-size:16px;font-weight:900">\u{1F389} Today's wins</div>${P.wins.map(w => `<div>${w.icon} ${w.text}</div>`).join('')}</div>` : ''}
+        ${jobSumHTML()}
         ${P.lanes ? `<div class="lanes">\u{1F3B3} ${P.lanes} <button class="small" data-rlanes="1" style="width:auto;display:inline-block;min-height:32px;padding:2px 10px;margin:0 0 0 4px">Lane schedule</button></div>` : ''}
         ${body || '<h3>Nothing to fix tonight. Enjoy it.</h3>'}
         ${hidden ? `<button id="m-daymore" class="small" style="width:auto;display:inline-block;min-height:44px">Show ${hidden} more</button>` : showAll && shown > 6 ? '<button id="m-daymore" class="small" style="width:auto;display:inline-block;min-height:44px">Show fewer</button>' : ''}
         <details style="text-align:left;margin:10px 0 6px"><summary class="muted" style="cursor:pointer;font-size:15px">See the whole day's log</summary>${logHtml || '<p class="muted">A quiet day.</p>'}<h4 style="margin:8px 0 2px">The books</h4><table><tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Cash</td><td>${money(r.cash)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr></table></details>
         <button id="m-ok" class="big">Open for Day ${r.day + 1}</button></div>`;
     };
+    // who has jobs for the next shift (Dec 9 2026, Andy: "we give the handyman his order for the next time he's in")
+    const jobSumHTML = () => { const Q = Sim.jobQueues(sim); return Q.length ? `<div class="jobsum">${Q.map(q => `<div>\u{1F4CB} <b>${STAFF_DEFS[q.type].name} ${q.name.split(' ')[0]}</b>: ${q.jobs.length} job${q.jobs.length > 1 ? 's' : ''} ${q.now && sim.dayTime >= 2 ? 'now' : 'for the next shift (' + Clarity.whenShort(q.when) + ')'}: ${q.jobs.map(j => j.text).join(', ')}</div>`).join('')}</div>` : ''; };
     const wire = (c) => {
       c.classList.add('rptc');
+      c.querySelectorAll('[data-rao]').forEach(b => b.onclick = () => {
+        const [key, j, m] = b.dataset.rao.split(':'), k = key.replace(/\d+$/, ''), it = P[k][+key.slice(k.length)], a = it && it.acts[+j], o = a && a.others && a.others[+m]; if (!o) return;
+        const res = Clarity.perform(sim, o.act); sfx(res.ok ? 'build' : 'bad'); say(res.msg); if (res.ok) { done[key] = res.msg.replace(/\.$/, ''); open[key] = false; }
+        c.innerHTML = draw(); wire(c); refreshAll(true); refreshTodo(true); });
       c.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => {
         const [key, j] = b.dataset.ra.split(':'), k = key.replace(/\d+$/, ''), it = P[k][+key.slice(k.length)], a = it && it.acts[+j]; if (!a) return;
         let res;
+        if (a.kind === 'other') { open[key] = !open[key]; sfx('ui'); c.innerHTML = draw(); wire(c); return; }
         if (a.todo) { res = Clarity.planIt(sim, a.todo); if (res.ok) res.msg = 'On your list for tomorrow'; }
         else if (a.fix) res = Clarity.dayFix(sim, a.fix);
-        else if (a.act && ['tool', 'cal', 'data', 'staff', 'lanes'].includes(a.act.k)) { sfx('ui'); c.classList.remove('rptc'); closeModal(); uiAct(a.act); refreshAll(true); return; }
+        else if (a.act && ['tool', 'cal', 'data', 'staff', 'lanes'].includes(a.act.k)) { sfx('ui'); c.classList.remove('rptc'); closeModal(); const pl = a.act.k === 'tool' ? actPlace({ act: a.act }) : null; if (pl) flyThen(pl.at, () => uiAct(a.act, pl.spot)); else uiAct(a.act); refreshAll(true); return; }
         else if (a.act) res = Clarity.perform(sim, a.act);
         sfx(res && res.ok ? 'build' : 'bad'); say(res ? res.msg : 'Nothing to do.'); if (res && res.ok) done[key] = res.msg.replace(/\.$/, '');
         c.innerHTML = draw(); wire(c); refreshAll(true); refreshTodo(true); });
@@ -873,7 +882,7 @@
 
   // ------------------------------------------------------------------ flow
   function startNew(scenarioId, opts) {
-    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); sim.humanDesk = true; deskTake = 0; deskPick = { id: 0, lane: 0 }; mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
+    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); sim.humanDesk = true; deskTake = 0; flyQ = null; deskPick = { id: 0, lane: 0 }; mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     Platform.setRichPresence('Building a fun center'); curSlot = 'auto';
     for (const k of Object.keys(tutFlags)) delete tutFlags[k];
@@ -883,7 +892,7 @@
     slot = slot || 'auto'; const str = await Platform.loadGame(slot);
     if (!str) { toast('No saved game'); return; }
     let loaded; try { loaded = Sim.deserialize(str); } catch (e) { toast('That save cannot be read (damaged, or from a different version of the game).'); return; }
-    sim = loaded; sim.humanDesk = true; deskTake = 0;
+    sim = loaded; sim.humanDesk = true; deskTake = 0; flyQ = null;
     mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; curSlot = slot; tutActive = false; $('tutorial').classList.add('hidden');
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     if (sim.bankrupt) bankruptModal(); // a bankrupt autosave would otherwise load as a silent, frozen game
@@ -939,7 +948,7 @@
   function refreshStaffTab(force) {
     if (!sim || tab !== 'staff') return;
     Sim.refreshCandidates(sim);
-    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10) + ':' + Math.round((s.stress || 0) / 5) + ':' + (s.off || '') + ':' + s.shift + ':' + (s.brk ? Math.ceil(s.brk.left) : '')).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50) + '|' + hireShift + '|' + (sim.vacant || []).length + '|' + (sim.dayTime < 54 ? 0 : 1) + '|' + (sim.requests || []).map(r => r.id).join(',') + '|' + Sim.calHoles(sim).length;
+    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10) + ':' + Math.round((s.stress || 0) / 5) + ':' + (s.off || '') + ':' + s.shift + ':' + (s.brk ? Math.ceil(s.brk.left) : '') + ':' + Sim.jobsOf(s).map(j => j.id).join('.') + ':' + (s.job || '') + ':' + (s.jobNote ? s.jobNote.text : '')).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50) + '|' + hireShift + '|' + (sim.vacant || []).length + '|' + (sim.dayTime < 54 ? 0 : 1) + '|' + (sim.requests || []).map(r => r.id).join(',') + '|' + Sim.calHoles(sim).length;
     if (!force && sig === tabSig) return; tabSig = sig;
     const body = $('tabbody'); let html = '';
     // shifts (Dec 7 2026): who is on now, and the holes ("No desk clerk this evening")
@@ -969,7 +978,7 @@
       html += `<div class="row staff-card" data-staffcard="${s.id}" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid ${s.warned ? '#ff4d6d' : '#ffffff22'};border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span> <b style="color:${stt.k === 'on' ? '#7ae582' : stt.k === 'break' ? '#ffd23f' : '#adb5bd'}">${stt.text}${stt.k === 'break' ? ' ' + stt.left + ' s' : ''}</b><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; ${off ? money(s.wage) + '/day' : money(Math.round(s.wage * Sim.STAFF_LIFE.perShift)) + ' a shift' + (s.shift === 'all' ? ' (2 a day)' : '')}<br>${shiftTxt}` +
         (off ? '' : `<br>Stress ${str} <div class="meter"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></div>${s.warned ? '<b style="color:#ff4d6d">\u26A0 ' + s.name.split(' ')[0] + ' is stressed and may quit</b>' : str >= 55 ? '<span class="muted">Working slower</span>' : ''}`) + '<br>' +
         (off ? '' : `<button data-break="${s.id}" ${s.off ? 'disabled' : ''} title="Send them on a break now (their post is empty meanwhile)" style="padding:2px 6px;font-size:11px">\u2615 Break</button> <button data-sendhome="${s.id}" ${s.off && s.off !== 'break' ? 'disabled' : ''} title="End their shift now: paid for the half-day, stress drops more than a break, the post is empty for the rest of the shift" style="padding:2px 6px;font-size:11px">\u{1F3E0} Send home</button> <button data-shift="${s.id}" title="Switch shift: Morning, Evening, Double" style="padding:2px 6px;font-size:11px">Shift: ${Sim.SHIFTS[s.shift || 'all'].name}</button> `) +
-        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" title="+$5 a day: mood up, stress down" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
+        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" title="+$5 a day: mood up, stress down" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button>${jobQueueHTML(s)}</div>`;
     }
     body.innerHTML = html;
     { const bc = body.querySelector('#b-cal'); if (bc) bc.onclick = () => { sfx('ui'); calendarModal({ tab: 'staff', holes: Sim.calHoles(sim).length > 0 }); }; }
@@ -984,6 +993,19 @@
     body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { Sim.fire(sim, +b.dataset.fire); sfx('ui'); refreshStaffTab(true); });
+    wireJobQ(body, () => refreshStaffTab(true));
+  }
+  // a worker's jobs (Dec 9 2026): the list in your order, ↑ sooner, ↓ later, ✕ off; the next shift they start
+  function jobQueueHTML(q) {
+    const J = Sim.jobsOf(q), note = q.jobNote && q.jobNote.day >= sim.day - 1 ? q.jobNote.text : ''; if (!J.length && !note) return '';
+    const nx = Sim.nextShift(sim, q), when = !J.length ? '' : !nx ? 'no shift this week: hand them to someone else' : nx.now && sim.dayTime >= 2 ? 'now, before the rounds' : nx.at === 0.5 ? 'when back from the break' : 'first thing ' + Clarity.whenShort(nx.text).replace(/^first thing /, '');
+    return `<div class="jobq"><b>\u{1F4CB} Jobs you gave (${J.length})</b>${when ? ' <span class="muted">' + when + '</span>' : ''}` + J.map((j, i) => `<div class="jr ${q.job === j.id ? 'doing' : ''}"><span>${i + 1}. ${Sim.jobText(sim, j)}${q.job === j.id ? ' (on it)' : ''}</span><button data-jobup="${q.id}:${j.id}" ${i ? '' : 'disabled'} aria-label="Sooner" title="Sooner">↑</button><button data-jobdn="${q.id}:${j.id}" ${i < J.length - 1 ? '' : 'disabled'} aria-label="Later" title="Later">↓</button><button data-jobdel="${q.id}:${j.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`).join('') + (note ? `<div class="note">${note}</div>` : '') + '</div>';
+  }
+  function wireJobQ(root, after) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('[data-jobup],[data-jobdn],[data-jobdel]').forEach(b => b.onclick = () => {
+      const k = b.dataset.jobup ? 'up' : b.dataset.jobdn ? 'dn' : 'del', [sid, jid] = (b.dataset.jobup || b.dataset.jobdn || b.dataset.jobdel).split(':').map(Number);
+      const r = k === 'del' ? Sim.unassignJob(sim, sid, jid) : Sim.moveJob(sim, sid, jid, k === 'up' ? -1 : 1); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? (k === 'del' ? 'Taken off the list.' : k === 'up' ? 'Moved up: sooner.' : 'Moved down: later.') : r.reason); if (after) after(); refreshAll(true); });
   }
   function refreshLand() {
     if (!sim) return;
@@ -997,17 +1019,58 @@
   // ------------------------------------------------------------------ Your list (Dec 8 2026: "Plan it" puts a card here)
   // One tidy place, at the top of the right panel (the Goals drawer on a phone): what you planned, oldest first. Tap an
   // item to do it; ✕ takes it off. Things that stopped being true drop off by themselves (Clarity.todo).
-  let todoEl = null, todoSig = '';
+  let todoEl = null, todoSig = '', todoBtn = null;
+  // the 📝 button in the top bar (Dec 9 2026, Andy said yes): the count of things on Your list; tap it to open the list
+  // (on a phone the Goals drawer, scrolled to the list; on a desktop the list at the top of the right panel flashes)
+  function ensureTodoBtn() {
+    if (todoBtn || !document.createElement) return; const tb = $('topbar'), sp = tb && tb.querySelector ? tb.querySelector('.spacer') : null; if (!tb || !sp || !tb.insertBefore) return;
+    todoBtn = document.createElement('button'); todoBtn.id = 'btn-todo'; todoBtn.className = 'hidden'; todoBtn.type = 'button'; todoBtn.title = 'Your list: the things you planned. Tap to open it.';
+    if (todoBtn.setAttribute) todoBtn.setAttribute('aria-label', 'Your list'); tb.insertBefore(todoBtn, sp); todoBtn.onclick = () => openTodo();
+  }
+  function openTodo() {
+    if (!sim) return; sfx('ui'); refreshTodo(true); const n = Clarity.todo(sim).length, right = $('right');
+    if (compactUI()) drawer('right');
+    if (right && todoEl) { try { right.scrollTop = Math.max(0, (todoEl.offsetTop || 0) - 6); } catch (e) { /* fine */ } }
+    if (todoEl && todoEl.classList) { todoEl.classList.remove('flash'); void todoEl.offsetWidth; todoEl.classList.add('flash'); setTimeout(() => { if (todoEl) todoEl.classList.remove('flash'); }, 1500); }
+    if (!compactUI()) say(n ? 'Your list (' + n + ') is at the top right. Tap a thing to go there and do it.' : 'Your list is empty. "Plan it" on Coach\'s card puts things here.');
+  }
+  // Fly there first (Dec 9 2026, Andy said yes): a thing tied to a spot on the floor glides the camera there and the spot
+  // pulses, then the action happens (a one-tap job is done, a build tool opens with the ghost on a free spot near it).
+  let flyQ = null;
+  function flyThen(p, fn) {
+    if (!p || !sim) { fn(); return; }
+    if (compactUI()) drawer(''); // the drawer would hide the floor
+    focusTile(p.x, p.y, p.kind === 'obj' ? p.id : 0);
+    if (settings.reduceMotion) { flyQ = null; fn(); return; }
+    flyQ = { fn, t: 0, d: 0.8, x: p.x, y: p.y };
+  }
+  // a free spot for a build near (x, y) (or near the others of its kind, or the middle of the floor): the ghost's top-left
+  function buildSpot(type, near) {
+    if (!sim || !DEFS[type]) return null; const d = Sim.dimsOf(type, placeRot), P = Sim.PLOTS[sim.plot]; let c = near;
+    if (!c) { const same = sim.objects.filter(o => o.type === type); c = same.length ? { x: same.reduce((a, o) => a + o.x + o.w / 2, 0) / same.length, y: same.reduce((a, o) => a + o.y + o.h / 2, 0) / same.length } : { x: (P.x0 + P.x1) / 2, y: (P.y0 + P.y1) / 2 }; }
+    const tiles = []; for (let y = P.y0; y + d.h <= P.y1; y++) for (let x = P.x0; x + d.w <= P.x1; x++) tiles.push({ x, y, d: Math.hypot(x + d.w / 2 - c.x, y + d.h / 2 - c.y) });
+    tiles.sort((a, b) => a.d - b.d); let n = 0;
+    for (const t of tiles) { if (++n > 400) break; if (Sim.canPlace(sim, type, t.x, t.y, { rot: placeRot }).ok) return { x: t.x, y: t.y }; }
+    return null;
+  }
+  // where a card, a list item or a report button points on the floor: { at, spot } (spot: where a build tool's ghost goes)
+  function actPlace(t) {
+    if (!sim || !t || !t.act) return null;
+    if (t.act.k === 'tool') { if (!DEFS[t.act.type] || !Sim.isUnlocked(sim, t.act.type)) return null; const f = Clarity.placeOf(sim, t), sp = buildSpot(t.act.type, f); if (!sp) return f ? { at: f } : null; const d = Sim.dimsOf(t.act.type, placeRot); return { at: { x: sp.x + d.w / 2, y: sp.y + d.h / 2, kind: 'spot' }, spot: sp }; }
+    const p = Clarity.placeOf(sim, t); return p ? { at: p } : null;
+  }
   function refreshTodo(force) {
-    if (!sim) return; const right = $('right'); if (!right || !document.createElement) return;
+    if (!sim) return; const right = $('right'); if (!right || !document.createElement) return; ensureTodoBtn();
     if (!todoEl) { todoEl = document.createElement('section'); todoEl.id = 'todobox'; if (todoEl.setAttribute) todoEl.setAttribute('aria-label', 'Your list'); const gb = $('goalsbox'); if (gb && gb.parentNode === right && right.insertBefore) right.insertBefore(todoEl, gb); else if (right.appendChild) right.appendChild(todoEl);
       if (todoEl.addEventListener) todoEl.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
         if (b.dataset.tododel) { Clarity.todoRemove(sim, b.dataset.tododel); sfx('ui'); refreshTodo(true); return; }
-        if (b.dataset.todo) { const t = Clarity.todo(sim).find(x => x.id === b.dataset.todo); if (!t) return; const r = Clarity.todoDo(sim, t.id);
-          if (r.ui) { sfx('ui'); uiAct(r.ui); } else { sfx(r.ok ? 'build' : 'bad'); say(r.msg); } refreshTodo(true); refreshAll(true); } }); }
-    const L = Clarity.todo(sim), sig = L.map(t => t.id + t.title).join('|') + '|' + Math.floor(sim.cash / 25); if (!force && sig === todoSig) return; todoSig = sig;
+        if (b.dataset.todo) { const t = Clarity.todo(sim).find(x => x.id === b.dataset.todo); if (!t) return; const pl = actPlace(t); sfx('ui');
+          flyThen(pl && pl.at, () => { if (!sim) return; const r = Clarity.todoDo(sim, t.id); // the camera is there: now do it
+            if (r.ui) { sfx('ui'); uiAct(r.ui, pl && pl.spot); } else { sfx(r.ok ? 'build' : 'bad'); say(r.msg); } refreshTodo(true); refreshAll(true); }); } }); }
+    const L = Clarity.todo(sim), hot = !!(sim.orphans && sim.orphans.length), sig = L.map(t => t.id + t.title).join('|') + '|' + Math.floor(sim.cash / 25) + '|' + hot; if (!force && sig === todoSig) return; todoSig = sig;
+    if (todoBtn) { todoBtn.textContent = '\u{1F4DD} ' + L.length; if (todoBtn.classList) { todoBtn.classList.toggle('hidden', !L.length); todoBtn.classList.toggle('hot', hot); } if (todoBtn.setAttribute) todoBtn.setAttribute('aria-label', 'Your list: ' + L.length + (L.length === 1 ? ' thing' : ' things') + (hot ? ', a job needs a new worker' : '')); }
     if (todoEl.classList) todoEl.classList.toggle('hidden', !L.length);
-    todoEl.innerHTML = L.length ? `<h3><span>\u{1F4DD} Your list</span><em>${L.length}</em></h3>` + L.slice(0, 6).map(t => `<div class="todo"><button class="tdo" data-todo="${t.id}" title="Do it now">${t.icon} ${t.title}<small>${t.label || 'Do it'}</small></button><button class="tdel" data-tododel="${t.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`).join('') + (L.length > 6 ? `<p class="muted" style="margin:2px 0;font-size:12px">+${L.length - 6} more</p>` : '') : '';
+    todoEl.innerHTML = L.length ? `<h3><span>\u{1F4DD} Your list</span><em>${L.length}</em></h3>` + L.slice(0, 6).map(t => { const pl = Clarity.placeOf(sim, t) || (t.act && t.act.k === 'tool'); return `<div class="todo"><button class="tdo" data-todo="${t.id}" title="${pl ? 'Go there and do it' : 'Do it now'}">${t.icon} ${t.title}<small>${t.label || 'Do it'}${pl ? ' <span class="pin" aria-label="goes there first">\u{1F4CD}</span>' : ''}</small></button><button class="tdel" data-tododel="${t.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`; }).join('') + (L.length > 6 ? `<p class="muted" style="margin:2px 0;font-size:12px">+${L.length - 6} more</p>` : '') : '';
   }
 
   // ------------------------------------------------------------------ right panel
@@ -1067,7 +1130,7 @@
     h += laneScoresHTML(e) || '<p class="muted">Nobody has bowled here yet.</p>';
     lc.innerHTML = h; lc.classList.remove('hidden');
   }
-  let inspHold = false;
+  let inspHold = false, inspJob = 0;
   { const ie = $('inspector'); if (ie && ie.addEventListener) { ie.addEventListener('mousedown', () => { inspHold = true; }); ie.addEventListener('touchstart', () => { inspHold = true; }, { passive: true }); }
     window.addEventListener('mouseup', () => setTimeout(() => { inspHold = false; }, 0)); window.addEventListener('touchend', () => setTimeout(() => { inspHold = false; }, 0)); }
   function refreshInspector() {
@@ -1137,7 +1200,9 @@
     } else {
       el.innerHTML = `<h4>${e.name} the ${STAFF_DEFS[e.type].name}</h4><div class="row"><span>Skill</span><span>${stars(e.skill)}</span></div><div class="row"><span>Quirk</span><span>${traitTxt(e.trait)}</span></div>
         <div class="row"><span>Mood</span><span>${Math.round(e.mood)}</span></div>${meter(e.mood)}<div class="row"><span>Wage</span><span>${money(e.wage)}/day</span></div>
-        <div class="row"><span>Doing</span><span>${e.state}</span></div><div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
+        <div class="row"><span>Doing</span><span>${(() => { const jb = e.job && Sim.jobsOf(e).find(j => j.id === e.job); return jb ? 'your job: ' + Sim.jobText(sim, jb) : e.state; })()}</span></div>${jobQueueHTML(e)}<div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
+      wireJobQ(el, () => refreshInspector());
+      if (inspJob !== e.id && Sim.jobsOf(e).length && compactUI()) { inspJob = e.id; const rt = $('right'), sb = $('selbox'); if (rt && sb) setTimeout(() => { try { rt.scrollTop = Math.max(0, (sb.offsetTop || 0) - 6); } catch (er) { /* fine */ } }, 220); } // tapping a worker with jobs on a phone: his list in view
       $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
       $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
       $('i-fire').onclick = () => { Sim.fire(sim, e.id); sel = null; sfx('ui'); };
@@ -1217,7 +1282,7 @@
   // ------------------------------------------------------------------ HUD refresh
   let hudT = 0, curAlerts = [], seenBad = new Set();
   // ---- Coach Spare advisor + alert triage widget (#advisor, created here so it works with any index.html). Content: clarity.js
-  let advEl = null, advSig = '', advWhy = false, advFire = false, curTri = null, focusPulse = null;
+  let advEl = null, advSig = '', advWhy = false, advFire = false, advPick = false, curTri = null, focusPulse = null;
   function ensureAdvisor() {
     if (advEl) return advEl;
     try {
@@ -1244,18 +1309,18 @@ body.bigtext #advisor{zoom:1.18}`;
     if (!advEl) { advEl = document.createElement('div'); advEl.id = 'advisor'; const stg = $('stage'); if (stg && stg.appendChild) stg.appendChild(advEl); }
     return advEl;
   }
-  function focusTile(x, y) { // pan the camera to a tile and ping it
+  function focusTile(x, y, objId) { // pan the camera to a tile and ping it (and pulse the object there, Dec 9 2026)
     // Dec 8 2026 ("controls go crazy"): it used to jump straight to 1.1x (4x closer than the whole floor on a phone) from
     // wherever you were. Now it keeps your zoom unless you are far out (then a little closer than Center), and glides there.
     const f = sim ? plotFit() : { z: 1.1 }, z = Math.max(VS, Math.min(ZMAX, cam.z < f.z * 0.95 ? f.z * 1.25 : cam.z)), keep = { x: cam.x, y: cam.y, z: cam.z };
     cam.z = z; cam.x = x * T - canvas.width / z / 2; cam.y = y * T - canvas.height / z / 2; clampCam(); const to = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); camGo(to, 0.35);
-    focusPulse = { x, y, t: 0 };
+    focusPulse = { x, y, t: 0, obj: objId || 0 };
   }
   const compactUI = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
   function drawer(which) { const b = document.body; if (!b || !b.classList || !compactUI()) return; b.classList.toggle('dock-left', which === 'left'); b.classList.toggle('dock-right', which === 'right'); }
-  function uiAct(a) { // actions the advisor cannot do for you (it can only point)
+  function uiAct(a, spot) { // actions the advisor cannot do for you (it can only point). spot: where a build tool's ghost starts (Dec 9 2026)
     if (a.k === 'tool') { if (!DEFS[a.type]) return; if (!Sim.isUnlocked(sim, a.type)) { sfx('bad'); say('Locked: ' + DEFS[a.type].name + ' needs ' + DEFS[a.type].unlock + ' star' + (DEFS[a.type].unlock > 1 ? 's' : '') + '.'); return; }
-      tab = DEFS[a.type].cat; tool = a.type; placeRot = 0; moving = null; sel = null; buildTabs(); drawer(''); updateGhost(); say(sim.cash < Sim.costOf(sim, a.type) ? 'Need ' + money(Sim.costOf(sim, a.type)) + ' for the ' + DEFS[a.type].name + ' (you have ' + money(sim.cash) + ').' : 'Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
+      tab = DEFS[a.type].cat; tool = a.type; placeRot = 0; moving = null; sel = null; buildTabs(); drawer(''); if (spot) { pendKey = curKey(); pend = { x: spot.x, y: spot.y }; } updateGhost(); say(sim.cash < Sim.costOf(sim, a.type) ? 'Need ' + money(Sim.costOf(sim, a.type)) + ' for the ' + DEFS[a.type].name + ' (you have ' + money(sim.cash) + ').' : 'Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
     else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); drawer('left'); say('The Staff tab: hire, shifts and the weekly calendar.'); } // Dec 8 2026: on a phone the drawer opens (before, nothing seemed to happen)
     else if (a.k === 'data') dataModal(a.tab);
     else if (a.k === 'lanes') calendarModal({ tab: 'lanes' });
@@ -1263,13 +1328,13 @@ body.bigtext #advisor{zoom:1.18}`;
     else if (a.k === 'cal') calendarModal(a.holes ? { holes: true } : undefined);
     else if (a.k === 'problem') { if (calm()) doTap({ kind: 'problem', id: a.id }); else problemModal(a.id); }
   }
-  function advisorDo(inModal) { // the "Do it" button. Returns 'closed' when it closed the Data screen.
-    if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) { say(adv.hand ? 'Hand this one to the staff, or Plan it.' : 'Nothing to do for this one right now.'); return; }
+  function advisorDo(inModal, advIn, spot) { // the "Do it" button. Returns 'closed' when it closed the Data screen. advIn: the card (after flying there)
+    if (!sim) return; const adv = advIn || Clarity.best(sim); if (!adv.act) { say(adv.hand ? 'Hand this one to the staff, or Plan it.' : 'Nothing to do for this one right now.'); return; }
     const r = Clarity.doIt(sim, adv);
     if (r.ui) {
       sfx('ui'); let closed = false;
       if (modalOpen) { if (inModal && r.ui.k === 'data') { dataTab = r.ui.tab; return; } closeModal(); closed = true; }
-      uiAct(r.ui); refreshAll(true); return closed ? 'closed' : undefined;
+      uiAct(r.ui, spot); refreshAll(true); return closed ? 'closed' : undefined;
     }
     sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); refreshAlerts(true); refreshAll(true);
   }
@@ -1292,7 +1357,7 @@ body.bigtext #advisor{zoom:1.18}`;
     el.classList.toggle('hidden', !!tutActive && !tr.total);
     const adv = showCard ? Clarity.best(sim) : null, min = settings.advisorMin != null ? !!settings.advisorMin : (typeof matchMedia === 'function' && matchMedia('(max-width: 700px), (max-height: 520px)').matches); // on a phone Coach Spare starts as a one-line chip so he doesn't cover the floor (Andy, Dec 5, 2026); tap it to open
     const rec = showCard ? Clarity.recent(sim) : [];
-    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, adv && adv.fire, adv && adv.hand && adv.hand.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive, showCard && (Clarity.ticker(sim) || {}).text, Clarity.onFire(sim).map(f => f.id).join(), adv && adv.fire ? ((Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) || {}).title || '') : '']);
+    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, adv && adv.fire, adv && adv.hand && adv.hand.label, adv && adv.hand && adv.hand.cands && adv.hand.cands.map(c => c.id + c.when).join(), advPick, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive, showCard && (Clarity.ticker(sim) || {}).text, Clarity.onFire(sim).map(f => f.id).join(), adv && adv.fire ? ((Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) || {}).title || '') : '']);
     if (sig === advSig) return; advSig = sig;
     let h = '';
     // Dec 8 2026 (Andy: "less DO THIS NOW and more HERE'S THE NEXT THING ON YOUR LIST and leave ON FIRE for things that
@@ -1302,7 +1367,7 @@ body.bigtext #advisor{zoom:1.18}`;
     if (adv && adv.id !== 'all-good') {
       const fire = !!adv.fire, pill = fire ? '\u{1F525} On fire: costing money' : '\u{1F4DD} Next on your list';
       if (min) h += `<button class="adv-mini ${fire ? 'fire' : 'next'}" data-adv="min" title="${esc(adv.why)}">${fire ? '\u{1F525}' : '\u{1F4DD}'} ${adv.icon} ${fire ? '' : 'Next: '}${adv.title}</button>`;
-      else h += `<div class="adv-card ${fire ? 'fire' : 'next'}" role="status" aria-label="Coach Spare's advice: ${fire ? 'on fire' : 'next on your list'}"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${pill}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${esc(adv.why)}">${adv.icon} ${adv.title}</div>${fire && adv.fireText ? `<div class="adv-why" style="color:#ffb08f;font-weight:700">\u{1F525} ${adv.fireText}</div>` : ''}${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${esc(adv.why)}">${adv.label || 'Do it'}</button><button class="plan" data-adv="plan" title="Put it on Your list (on the right) and show the next thing">\u{1F4DD} Plan it</button>` : ''}${adv.hand ? `<button class="hand" data-adv="hand" title="Hand it to the staff">\u{1F477} ${adv.hand.label}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
+      else h += `<div class="adv-card ${fire ? 'fire' : 'next'}" role="status" aria-label="Coach Spare's advice: ${fire ? 'on fire' : 'next on your list'}"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${pill}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${esc(adv.why)}">${adv.icon} ${adv.title}</div>${fire && adv.fireText ? `<div class="adv-why" style="color:#ffb08f;font-weight:700">\u{1F525} ${adv.fireText}</div>` : ''}${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${esc(adv.why)}">${adv.label || 'Do it'}</button><button class="plan" data-adv="plan" title="Put it on Your list (on the right) and show the next thing">\u{1F4DD} Plan it</button>` : ''}${adv.hand ? `<button class="hand" data-adv="hand" title="Hand it to the staff">\u{1F477} ${adv.hand.label}</button>` : ''}${adv.hand && adv.hand.cands && adv.hand.cands.length > 1 ? `<button data-adv="handpick" aria-expanded="${advPick}" title="Give it to someone else on that job">${advPick ? '▴' : '▾'} Someone else</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div>${advPick && adv.hand && adv.hand.cands && adv.hand.cands.length > 1 ? '<div class="adv-picks">' + adv.hand.cands.slice(1).map(c => `<button class="hand" data-advpick="${c.id}">\u{1F4CB} ${c.name.split(' ')[0]} (${c.now ? 'on now' : Clarity.whenShort(c.when)}${c.jobs ? ', ' + c.jobs + ' job' + (c.jobs > 1 ? 's' : '') + ' already' : ''})</button>`).join('') + '</div>' : ''}</div>`;
     }
     // under an ON FIRE card, the calm next thing on your list stays in view (one line, with its own buttons)
     const nxt = adv && adv.fire && !min ? Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) : null;
@@ -1315,17 +1380,20 @@ body.bigtext #advisor{zoom:1.18}`;
     el.innerHTML = h;
     el.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => {
       const a = b.dataset.adv; sfx('ui');
-      if (a === 'do') advisorDo(); else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); else say('Nothing to show on the floor for this one.'); }
+      if (a === 'do') { const c = Clarity.best(sim), pl = c.act ? actPlace(c) : null; if (pl) flyThen(pl.at, () => advisorDo(false, c, pl.spot)); else advisorDo(); } // fly there first (Dec 9 2026)
+      else if (a === 'handpick') { advPick = !advPick; advSig = ''; renderAdvisor(); }
+      else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); else say('Nothing to show on the floor for this one.'); }
       else if (a === 'plan') { const c = Clarity.best(sim), r = Clarity.planIt(sim, c); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); advSig = ''; refreshAlerts(true); refreshTodo(true); }
-      else if (a === 'hand') { const c = Clarity.best(sim); if (c.hand) { const r = Clarity.perform(sim, c.hand.act); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); } }
+      else if (a === 'hand') { const c = Clarity.best(sim); if (c.hand) { const r = Clarity.perform(sim, c.hand.act); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); advSig = ''; advPick = false; refreshAlerts(true); refreshAll(true); } }
       else if (a === 'why') { advWhy = !advWhy; advSig = ''; renderAdvisor(); } else if (a === 'fire') { advFire = !advFire; advSig = ''; renderAdvisor(); }
       else if (a === 'min') { settings.advisorMin = !settings.advisorMin; Platform.saveSettings(settings); advSig = ''; renderAdvisor(); }
       else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); say('Tip hidden for two days. Turn tips back on in Settings.'); }
     });
     el.querySelectorAll('[data-afix]').forEach(b => b.onclick = () => alertFixDo(b.dataset.afix));
+    el.querySelectorAll('[data-advpick]').forEach(b => b.onclick = () => { const c = Clarity.best(sim); if (!c.hand || !c.hand.job) return; const r = Clarity.perform(sim, { k: 'assign', job: c.hand.job, staff: +b.dataset.advpick }); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); advPick = false; advSig = ''; refreshAlerts(true); refreshAll(true); });
     el.querySelectorAll('[data-adv2]').forEach(b => b.onclick = () => { const a = Clarity.best(sim), c = a.fire ? Clarity.advise(sim).find(x => !x.fire && x.id !== a.id && x.act) : null; if (!c) return; sfx('ui');
       if (b.dataset.adv2 === 'plan') { const r = Clarity.planIt(sim, c); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); refreshTodo(true); }
-      else { const r = Clarity.perform(sim, c.act); if (r.ui) uiAct(r.ui); else { sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); } }
+      else { const pl = actPlace(c), go = () => { const r = Clarity.perform(sim, c.act); if (r.ui) uiAct(r.ui, pl && pl.spot); else { sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); } advSig = ''; refreshAlerts(true); refreshAll(true); }; if (pl) flyThen(pl.at, go); else go(); } // fly there first (Dec 9 2026)
       advSig = ''; refreshAlerts(true); refreshAll(true); });
     el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const r = Clarity.again(sim, +b.dataset.again); sfx(r.ok ? 'build' : 'bad'); say(r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); });
     el.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { sfx('ui'); const [fx, fy] = b.dataset.focus.split(',').map(Number); focusTile(fx, fy); });
@@ -1385,6 +1453,7 @@ body.bigtext #advisor{zoom:1.18}`;
         case 'strikefx': if (!settings.reduceMotion) { const cols = ev.kind === 'league' || ev.kind === 'tournament' ? ['#2f6fd6', '#e63946', '#ffd23f'] : null; for (let i = 0; i < 26; i++) bits.push({ x: ev.x * T + (Math.random() - 0.5) * 30, y: ev.y * T, vx: (Math.random() - .5) * 170, vy: -60 - Math.random() * 140, t: 0, c: cols ? cols[i % 3] : `hsl(${Math.random() * 360},90%,60%)` }); } sfx('pop', { x: ev.x, y: ev.y }); break;
         case 'buzz': toast('\u{1F4E3} Buzz +' + ev.n + ': ' + ev.why); break;
         case 'checkin': sfx('cash', { vol: 0.6 }); break;
+        case 'job': if (ev.stage !== 'assign') toast('\u{1F4CB} ' + ev.text); break;
         case 'deco': if (ev.on) toast((ev.kind === 'birthday' ? '\u{1F388} Birthday decorations are up on the party lanes!' : ev.kind === 'league' ? '\u{1F3C6} League night: team banners are up and the monitors show the standings.' : ev.kind === 'tournament' ? '\u{1F3C6} Tournament lanes are dressed and the trophy is out.' : ev.kind === 'theme' ? '\u{1F31F} Theme night: the lanes glow.' : '\u{1F389} The lanes are dressed for the event.')); break;
       }
     }
@@ -1400,6 +1469,7 @@ body.bigtext #advisor{zoom:1.18}`;
       case 'ad': if (ev.stage === 'paid') return false; return true;
       case 'beat': return ev.stage !== 'intro'; // the map's opening lines still play before the doors open
       case 'request': sfx('phone'); return true; // the worker who asks flashes: tap them to say yes
+      case 'job': if (ev.stage === 'drop') floorSay(ev.x, ev.y, shortLine(ev.text), 4); else if (ev.stage === 'done') floatText(ev.x, ev.y, '✓ ' + (ev.name || '').split(' ')[0] + ': job done', pal().cash); return true; // a job you gave (Dec 9 2026)
       case 'toast': case 'review': case 'buzz': case 'deco': case 'alert': case 'checkin': return ev.type !== 'checkin';
       case 'trouble': {
         const funny = ev.kind === 'theft' || ev.who === 'marge' || ev.who === 'crew';
@@ -1884,7 +1954,21 @@ body.bigtext #advisor{zoom:1.18}`;
     Clay.staff(ctx, x, y, st.type, { now, id: st.id, working: st.state === 'work', skin: skin(st.id) }); // clay handyman / janitor / bear mascot / guard / runner / shoe cleaner
     if (sel && sel.kind === 'staff' && sel.id === st.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2, 14, 0, 7); ctx.stroke(); }
     staffBubble(st, x, y - 26, 1);
+    if (st.jobs && st.jobs.length) jobChip(x - 14, y - 30, '\u{1F4CB}' + st.jobs.length, 1, false, now); // the jobs you gave him (Dec 9 2026)
     if (calm() && curS) { const r = (curS.requests || []).some(q => q.staff === st.id); if (r || (!st.off && !Sim.OFFICE[st.type] && (st.warned || (st.stress || 0) >= 55))) drawFixFlash(ctx, x + 11, y - 22, 0.9, r ? '\u{1F4C5}' : '\u{1F635}', now, !!st.warned); }
+  }
+  // Assigned jobs on the floor (Dec 9 2026): a small clipboard chip over a worker with his count, and over each job's spot
+  // the first name of who is coming ("📋 Rex"); a job whose worker left flashes red ("📋 needs someone")
+  function jobChip(x, y, text, k, hot, now) {
+    k = k || 1; ctx.save(); ctx.font = `bold ${Math.round(11 * k)}px "Trebuchet MS", sans-serif`; const tw = (ctx.measureText(text).width || 30) + 10 * k, h = 16 * k;
+    ctx.globalAlpha = hot && !flashOn(now) ? 0.6 : 1; ctx.fillStyle = hot ? '#d0103a' : 'rgba(102,86,240,.94)'; rrect(x - tw / 2, y - h / 2, tw, h, 7 * k); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 * k; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 0.5); ctx.textBaseline = 'alphabetic'; ctx.restore();
+  }
+  function drawJobMarks(s, at, k, now) {
+    const seen = {};
+    for (const st of s.staff) for (const j of Sim.jobsOf(st)) { const p = Sim.jobAt(s, j); if (!p) continue; const key = Math.round(p.x) + ',' + Math.round(p.y), n = seen[key] = (seen[key] || 0) + 1, q = at(p.x * T, p.y * T - 10);
+      jobChip(q.x, q.y - (n - 1) * 18 * k, '\u{1F4CB} ' + st.name.split(' ')[0] + (st.job === j.id ? ' \u{1F6B6}' : ''), k, false, now); }
+    for (const j of (s.orphans || [])) { const p = Sim.jobAt(s, j); if (!p) continue; const q = at(p.x * T, p.y * T - 10); jobChip(q.x, q.y - 18 * k, '\u{1F4CB} needs someone', k, true, now); }
   }
   // shifts (Dec 7 2026): "☕ on break 8" over a worker on a break; "⚠" over one who may quit
   function staffBubble(st, x, y, k) {
@@ -1942,6 +2026,7 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     if (s.pigeon) Clay.pigeon(ctx, s.pigeon.x * T, s.pigeon.y * T, now);
     if (withUI) for (const p of (s.problems || [])) drawProblemMarker(ctx, p, p.x * T, p.y * T, 1, now);
+    if (withUI) drawJobMarks(s, (x, y) => ({ x, y }), 1, now);
     if (withUI) { for (const k of skits) { k.t += dt; const p = skitPos(k.kind === 'theft' ? k : { x: k.x, y: k.y, tx: k.x, ty: k.y, t: k.t, dur: k.dur }); drawSkit(ctx, k, p.x * T, p.y * T, 1.35, now); } skits = skits.filter(k => k.t < k.dur); }
     bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (vc.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
     for (const g of s.guests) drawThought(g);
@@ -1974,6 +2059,7 @@ body.bigtext #advisor{zoom:1.18}`;
     bits = bits.filter(b => b.t < 2);
     if (focusPulse) { // "look here" ring after clicking Show on an alert or advice
       focusPulse.t += dt; const a = 1 - focusPulse.t / 2.6;
+      if (a > 0 && focusPulse.obj) { const o = s.objects.find(q => q.id === focusPulse.obj); if (o) { const pz = settings.reduceMotion ? 0 : (Math.sin(focusPulse.t * 9) + 1) * 3; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3 + pz / 2; ctx.strokeRect(o.x * T - pz, o.y * T - pz, o.w * T + 2 * pz, o.h * T + 2 * pz); ctx.fillStyle = 'rgba(255,210,63,' + (0.10 + pz * 0.02) + ')'; ctx.fillRect(o.x * T, o.y * T, o.w * T, o.h * T); ctx.restore(); } } // the thing itself pulses (Dec 9 2026)
       if (a <= 0) focusPulse = null; else { const r = 22 + (settings.reduceMotion ? 6 : (focusPulse.t * 46) % 34); ctx.globalAlpha = a; ctx.strokeStyle = pal().warn; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(focusPulse.x * T, focusPulse.y * T, r, 0, 7); ctx.stroke(); ctx.strokeStyle = '#14102a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(focusPulse.x * T, focusPulse.y * T, r + 3, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
     }
     ctx.restore();
@@ -2178,7 +2264,7 @@ body.bigtext #advisor{zoom:1.18}`;
 #advisor .adv-mini.fire{border-color:#ff5d2d;background:#4a1210f2}#advisor .adv-mini.next{border-color:#7b6cff}
 @media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#advisor .adv-b button{min-height:44px}}
 #todobox{background:#241638;border:2px solid #7b6cff;border-radius:12px;padding:6px 8px;margin-bottom:6px}#todobox.hidden{display:none}#todobox h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:14px}#todobox h3 em{margin-left:auto;font-style:normal;background:#7b6cff;border-radius:9px;padding:0 7px;font-size:12px}
-#todobox .todo{display:flex;gap:4px;margin:3px 0}#todobox .tdo{flex:1;text-align:left;min-height:44px;font-size:13px;line-height:1.25;padding:4px 8px;border-radius:10px}#todobox .tdo small{display:block;color:#bff5dc;font-weight:800}#todobox .tdel{min-width:40px;min-height:44px;border-radius:10px;padding:0}
+#todobox .todo{display:flex;gap:4px;margin:3px 0}#todobox .tdo{flex:1;text-align:left;min-height:44px;font-size:13px;line-height:1.25;padding:4px 8px;border-radius:10px}#todobox .tdo small{display:block;color:#bff5dc;font-weight:800}#todobox .tdel{min-width:44px;min-height:44px;border-radius:10px;padding:0}
 #celebrate{position:absolute;left:50%;top:14%;transform:translateX(-50%) scale(.6);z-index:28;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:min(36rem,94%);padding:12px 22px 14px;border-radius:22px;border:3px solid #fff;background:linear-gradient(135deg,#ffb703,#ff5d8f 55%,#7b6cff);color:#fff;text-shadow:0 2px 0 #0006;box-shadow:0 10px 30px #000a,0 0 0 6px #ffffff33;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,1.6,.4,1)}
 #celebrate.on{opacity:1;transform:translateX(-50%) scale(1);pointer-events:auto}#celebrate.gone{opacity:0}#celebrate .ce-i{font-size:44px;line-height:1}#celebrate .ce-t{font-size:clamp(18px,3.4vw,28px);font-weight:900;text-align:center;line-height:1.15}#celebrate .ce-l{font-size:clamp(14px,2.4vw,18px);font-weight:800;opacity:.95}
 body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portrait) and (max-width:1100px){#celebrate{top:36%}}@media (max-height:520px){#celebrate{top:22%;padding:8px 16px 10px}#celebrate .ce-i{font-size:32px}}
@@ -2204,7 +2290,17 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
 #modalcard .rpt .ritem{text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;background:var(--panel2,#2a1d40)}#modalcard .rpt .ritem b{font-size:16px;line-height:1.3;display:block}#modalcard .rpt .ritem .tip{font-size:13px;color:var(--muted);margin:2px 0 4px;line-height:1.3}
 #modalcard .rpt .acts{display:flex;flex-wrap:wrap;gap:6px}#modalcard .rpt .acts button{min-height:44px;width:auto;margin:0;padding:4px 12px;border-radius:12px;font-weight:800;font-size:14px}#modalcard .rpt .acts button.do{background:#3ddc97;color:#08321f}#modalcard .rpt .acts button.assign{background:#123c33;border-color:#3ddc97;color:#fff}#modalcard .rpt .acts button.plan{background:#2b2350;border-color:#7b6cff;color:#fff}
 #modalcard .rpt .wins{text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;background:linear-gradient(135deg,#ffb70333,#ff5d8f33);border:2px solid #ffb703}#modalcard .rpt .wins div{font-size:15px;font-weight:700;margin:2px 0}
-#modalcard .rpt .lanes{font-size:13px;color:var(--muted);text-align:left;margin:4px 0}`;
+#modalcard .rpt .lanes{font-size:13px;color:var(--muted);text-align:left;margin:4px 0}
+#topbar>#btn-todo{min-height:44px;min-width:44px;padding:.3rem .6rem;border-radius:.8rem;font-weight:800;font-size:.95rem;white-space:nowrap;--c:#7b6cff;--e:#3b2f99;color:#fff}#topbar>#btn-todo::before{display:none}#topbar>#btn-todo.hidden{display:none}#btn-todo.hot{--c:#c4162f;--e:#5e0a18;animation:pulse 1s infinite}body.calm #btn-todo.hot{animation:none}
+#todobox{flex:0 0 auto}@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#right>#todobox,#right>#goalsbox,#right>#selbox{flex:0 0 auto}#right>#selbox{position:static;min-height:0}}
+#todobox.flash{animation:todoflash .45s 3 steps(2)}@keyframes todoflash{50%{border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f88}}body.calm #todobox.flash{animation:none;border-color:#ffd23f}
+#todobox .tdo .pin{font-size:11px;opacity:.85;margin-left:4px}
+.jobq{margin:4px 0 2px;padding:4px 6px;border-radius:8px;background:#7b6cff22;border:1px solid #7b6cff66;font-size:12px;text-align:left}.jobq b{color:#cfc7ff}.jobq .jr{display:flex;align-items:center;gap:4px;margin:2px 0}.jobq .jr span{flex:1}.jobq .jr.doing span{color:#bff5dc;font-weight:800}
+.jobq button{min-width:44px;min-height:44px;padding:0 6px;font-size:13px;border-radius:9px;margin:0}.jobq .note{color:var(--muted);font-size:11px}
+#modalcard .rpt .jobsum{text-align:left;margin:6px 0;padding:6px 10px;border-radius:12px;background:#7b6cff22;border:2px solid #7b6cff;font-size:14px}#modalcard .rpt .jobsum div{margin:2px 0}
+#modalcard .rpt .acts button.other{background:#3a3155;color:#fff}#modalcard .rpt .acts .others{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+#modalcard .cal .c .jobb{position:absolute;right:1px;top:1px;font-size:10px;line-height:1;background:#7b6cff;color:#fff;border-radius:6px;padding:1px 3px;font-style:normal;font-weight:800}#modalcard .cal .c{position:relative}
+#advisor .adv-picks{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}#advisor .adv-picks button{min-height:36px;padding:3px 9px;font-size:12px}`;
       h.appendChild(st);
     } catch (e) { /* styling is optional */ }
   }
@@ -2228,6 +2324,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     const calls = Sim.callInOptions(S), sickToday = staff.filter(q => Sim.sickOn(q, S.day));
     for (const q of sickToday) { const opts = calls.filter(o => o.type === q.type).slice(0, 2);
       h += `<div class="cal-ask"><span class="q">\u{1F912} <b>${q.name}</b> called in sick today.${opts.length ? ' Call someone in (' + Sim.CAL.callPay + 'x pay, stress +' + Sim.CAL.callStress + '):' : ' Nobody else on this job can come in.'}</span>${opts.map(o => `<button data-callin="${o.id}:${o.half}">${o.name.split(' ')[0]} for the ${o.half ? 'evening' : 'morning'} ${money(o.pay)}</button>`).join('')}</div>`; }
+    { const Q = Sim.jobQueues(S); if (Q.length) h += `<div class="cal-ask" style="display:block"><b>\u{1F4CB} Jobs you gave</b> <span class="muted">(done first on each worker's next shift; ↑ ↓ to reorder, ✕ to take off)</span>${Q.map(q => { const st = S.staff.find(x => x.id === q.id); return `<div style="margin-top:4px"><b>${q.name}</b> <span class="muted">(${STAFF_DEFS[q.type].name})</span>${jobQueueHTML(st)}</div>`; }).join('')}</div>`; } // Dec 9 2026
     h += `<div class="cal-tools"><button data-cal="fill" title="Give each hole to the least busy person on that job (no 7th day, a double only if nobody else can)">\u{1F9E9} Fill holes</button><button data-cal="copy" class="${calMode === 'copy' ? 'on' : ''}" title="Copy one person's week onto another's">\u{1F4CB} Copy a week</button><button data-cal="swap" class="${calMode === 'swap' ? 'on' : ''}" title="Swap two people's weeks">\u{1F501} Swap two</button>${sched ? '<button data-cal="plan" title="The Scheduler plans every cell you have not set">\u{1F916} Plan the week</button>' : ''}<button data-cal="close" style="margin-left:auto">Done</button></div>`;
     if (calMode) h += `<p class="cal-sub" style="color:#ffd23f">${calMode === 'copy' ? (calPick ? 'Now tap the person who gets this week.' : 'Tap the person whose week you want to copy.') : (calPick ? 'Now tap the second person.' : 'Tap the first of the two people to swap.')}</p>`;
     if (!staff.length && !holes.length) return h + '<p class="muted">No floor staff yet. Hire someone in the Staff tab.</p>';
@@ -2238,15 +2335,15 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       if (calOnlyHoles && !ph.length) continue;
       h += `<div class="post"><span style="width:10px;height:10px;border-radius:3px;background:${col}"></span>${STAFF_DEFS[type].name} <i>${mine.length} on the job${ph.length ? ' · <b style="color:#ff8fa3">' + ph.length + ' hole' + (ph.length > 1 ? 's' : '') + '</b>' : ' · covered'}</i></div>`;
       for (const q of mine) {
-        const str = Math.round(q.stress || 0), n = Sim.halvesOf(q.rota);
-        h += `<button class="nm ${calPick === q.id ? 'pick' : ''}" data-calname="${q.id}" title="${q.name}: ${n} shifts a week, stress ${str}">${q.name.split(' ')[0]}<small>${n} shifts</small><span class="sb"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></span></button>`;
+        const str = Math.round(q.stress || 0), n = Sim.halvesOf(q.rota), nj = Sim.jobsOf(q).length, nx = nj ? Sim.nextShift(S, q) : null, jd = nx ? nx.day : -1, jh = nx ? (nx.now ? half : nx.half) : -1; // the jobs you gave wait on his next shift (Dec 9 2026)
+        h += `<button class="nm ${calPick === q.id ? 'pick' : ''}" data-calname="${q.id}" title="${q.name}: ${n} shifts a week, stress ${str}">${q.name.split(' ')[0]}<small>${n} shifts${nj ? ' · \u{1F4CB}' + nj : ''}</small><span class="sb"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></span></button>`;
         for (let i = 0; i < 7; i++) { const d = S.day + i; h += '<div class="day">';
           for (let hh = 0; hh < 2; hh++) {
             const on = Sim.worksOn(S, q, d, hh), ex = (q.ex || []).find(e => e.day === d && (e.half === 2 || e.half === hh)), sick = ex && ex.why === 'sick', call = ex && ex.why === 'call' && on, bit = 1 << (Sim.dowOf(S, d) * 2 + hh);
             const past = i === 0 && hh < half, now = i === 0 && hh === half, lock = (q.lock || 0) & bit && sched, gap = !on && hk.has(d + ':' + hh + ':' + type);
             const cls = ['c', on ? 'on' : '', sick ? 'sick' : '', call ? 'call' : '', ex && !sick && !call ? 'once' : '', past ? 'past' : '', now ? 'now' : '', gap ? 'gap' : '', gap && sel && holeKey(sel) === d + ':' + hh + ':' + type ? 'flash' : ''].join(' ');
             const tip = (hh ? 'Evening' : 'Morning') + ' ' + (i ? DW3[Sim.dowOf(S, d)] : 'today') + ': ' + (sick ? 'off sick' : call ? 'called in' : on ? 'working' : gap ? 'off: nobody is on this job then (a hole)' : 'off') + (ex && !sick && !call ? ' (this date only)' : '') + (lock ? ', set by you' : '');
-            h += `<button class="${cls}" style="--pc:${col}" data-cell="${q.id}:${d}:${hh}" aria-label="${q.name.split(' ')[0]}, ${tip}" title="${tip}">${sick ? '\u{1F912}' : call ? '\u{1F4DE}' : on ? (hh ? '\u{1F319}' : '☀') : ''}${lock ? '<i class="pin"></i>' : ''}</button>`;
+            h += `<button class="${cls}" style="--pc:${col}" data-cell="${q.id}:${d}:${hh}" aria-label="${q.name.split(' ')[0]}, ${tip}" title="${tip}">${sick ? '\u{1F912}' : call ? '\u{1F4DE}' : on ? (hh ? '\u{1F319}' : '☀') : ''}${lock ? '<i class="pin"></i>' : ''}${nj && d === jd && hh === jh ? `<i class="jobb" title="${nj} job${nj > 1 ? 's' : ''} you gave: done first this shift">\u{1F4CB}${nj}</i>` : ''}</button>`;
           }
           h += '</div>'; }
       }
@@ -2291,6 +2388,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     const wire = (c) => {
       $('modal').classList.add('wide'); c.classList.add('wide');
       c.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { calTab = b.dataset.vtab; sfx('ui'); redraw(); });
+      wireJobQ(c, redraw);
       c.querySelectorAll('[data-cell]').forEach(b => b.onclick = () => { const [id, d, hh] = b.dataset.cell.split(':').map(Number); const r = Sim.setCell(sim, id, d, hh); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); redraw(); });
       c.querySelectorAll('[data-req]').forEach(b => b.onclick = () => { const [id, y] = b.dataset.req.split(':').map(Number); Sim.answerRequest(sim, id, !!y); sfx(y ? 'cash' : 'bad'); say(y ? 'Said yes.' : 'Said no.'); drainToasts(); redraw(); });
       c.querySelectorAll('[data-callin]').forEach(b => b.onclick = () => { const [id, hh] = b.dataset.callin.split(':').map(Number); const r = Sim.callIn(sim, id, hh); sfx(r.ok ? 'phone' : 'bad'); say(r.ok ? 'Called in.' : r.reason || 'Nobody to call in.'); drainToasts(); redraw(); });
@@ -2395,6 +2493,8 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     let t = fixTargetAt(fx, fy); const hit = hitAt(mouse.px, mouse.py), obj = hit && hit.kind === 'obj' ? sim.objects.find(o => o.id === hit.id) : (t && t.kind === 'obj' ? sim.objects.find(o => o.id === t.id) : null);
     const O = t ? Sim.tapOptions(sim, t) : { list: [] }, items = [];
     O.list.forEach((c, i) => items.push({ i, label: c.label + (c.cost ? ' $' + c.cost : ''), ok: c.ok !== false, def: JSON.stringify(c.k) === JSON.stringify(O.def), go: (always) => doTap(t, c.k, always) }));
+    { const j = t && (t.kind === 'obj' || t.kind === 'problem' || t.kind === 'litter') ? Sim.jobFor(sim, t) : null; // hand it to a worker (Dec 9 2026): his list, ahead of his rounds
+      if (j) for (const c of Sim.jobCands(sim, j).filter(c => t.kind !== 'problem' || c.now).slice(0, 4)) items.push({ label: '\u{1F4CB} Hand to ' + c.name.split(' ')[0] + ' (' + (c.now && sim.dayTime >= 2 ? 'on now' : Clarity.whenShort(c.when)) + ')', ok: true, go: () => { const r = Sim.assignJob(sim, c.id, j), pt = tapPoint(t) || { x: 24, y: 20 }; sfx(r.ok ? 'build' : 'bad'); floatText(pt.x, pt.y, r.ok ? r.text : r.reason, r.ok ? pal().cash : '#ff9aa8'); refreshAll(true); } }); }
     if (obj && (obj.type === 'desk' || obj.type === 'lane')) items.push({ label: '\u{1F3B3} Lane schedule', ok: true, go: () => { const b = obj.type === 'lane' && (Sim.lbS(sim).list.find(x => x.lane === obj.id && (x.state === 'wait')) || null); calendarModal({ tab: 'lanes', book: b ? b.id : 0 }); } });
     if (obj && !moving && !tool) { items.push({ label: '⟳ Turn', ok: true, go: () => { sel = { kind: 'obj', id: obj.id }; rotateSel(); } }); items.push({ label: '✥ Move', ok: true, go: () => startMove(obj.id) }); }
     if (!items.length) return false;
@@ -2419,6 +2519,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     for (const p of (sim.problems || [])) out.push({ pri: p.worse ? 100 : 90, x: p.x, y: p.y });
     for (const o of sim.objects) if (!(o.type === 'desk' && Sim.deskClerk(sim, o.id)) && has({ kind: 'obj', id: o.id })) out.push({ pri: o.closed ? 80 : o.broken ? 75 : o.type === 'desk' ? 70 : 40, x: o.x + o.w / 2, y: o.y + o.h / 2 });
     for (const st of sim.staff) if (Sim.staffShown(st) && has({ kind: 'staff', id: st.id })) out.push({ pri: 60, x: st.x, y: st.y });
+    for (const j of (sim.orphans || [])) { const p = Sim.jobAt(sim, j); if (p) out.push({ pri: 66, x: p.x, y: p.y }); } // a job whose worker left (Dec 9 2026)
     return out.sort((a, b) => b.pri - a.pri);
   }
   const flashOn = (now) => settings.reduceMotion ? true : Math.floor(now * 2.5) % 2 === 0;
@@ -2620,7 +2721,8 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g); if (!p) continue; const q = at(p.x, p.y, 1.05);
       if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
-    for (const st of s.staff) if (Sim.staffShown(st)) { const q = at(st.x * T, st.y * T, 1.6); staffBubble(st, q.x, q.y - 8, k); }
+    for (const st of s.staff) if (Sim.staffShown(st)) { const q = at(st.x * T, st.y * T, 1.6); staffBubble(st, q.x, q.y - 8, k); if (st.jobs && st.jobs.length) jobChip(q.x - 14 * k, q.y - 14 * k, '\u{1F4CB}' + st.jobs.length, Math.max(0.8, k), false, now); }
+    drawJobMarks(s, (x, y) => at(x, y, 1.2), Math.max(0.8, k), now);
     for (const st of s.staff) if (sel && sel.kind === 'staff' && sel.id === st.id) { const q = at(st.x * T, st.y * T, 1.1); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 14 * k + 4, 0, 7); ctx.stroke(); }
     if (s.pigeon) { const q = at(s.pigeon.x * T, s.pigeon.y * T, 0.6); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.pigeon(ctx, 0, 0, now); ctx.restore(); }
     for (const kk of skits) { kk.t += dt; const p = skitPos(kk.kind === 'theft' ? kk : { x: kk.x, y: kk.y, tx: kk.x, ty: kk.y, t: kk.t, dur: kk.dur }), q = at(p.x * T, p.y * T, 0.4); drawSkit(ctx, kk, q.x, q.y, k, now); } skits = skits.filter(kk => kk.t < kk.dur);
@@ -2663,6 +2765,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     for (const b of bits) { b.t += dt; b.vy += 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const q = at(b.x, b.y, 0.5); Clay.bit(ctx, q.x, q.y, b.c, b.t); }
     bits = bits.filter(b => b.t < 2);
     if (focusPulse) { focusPulse.t += dt; const a = 1 - focusPulse.t / 2.6;
+      if (a > 0 && focusPulse.obj) { const o = s.objects.find(q2 => q2.id === focusPulse.obj); if (o) { const pz = settings.reduceMotion ? 0 : (Math.sin(focusPulse.t * 9) + 1) * 3; ctx.save(); ctx.globalAlpha = a; poly(o.x * T - pz, o.y * T - pz, o.w * T + 2 * pz, o.h * T + 2 * pz, 0.3); ctx.fillStyle = 'rgba(255,210,63,0.16)'; ctx.fill(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3 + pz / 2; ctx.stroke(); ctx.restore(); } }
       if (a <= 0) focusPulse = null; else { const q = at(focusPulse.x * T, focusPulse.y * T), r = (22 + (settings.reduceMotion ? 6 : (focusPulse.t * 46) % 34)) * k; ctx.globalAlpha = a; ctx.strokeStyle = pal().warn; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * 0.68, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
   }
 
@@ -2680,6 +2783,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       GA.tick({ dt, mode, sim: mode === 'play' ? sim : null, settings, speed: modalOpen ? 0 : speed, dayLen: Sim.DAY_LENGTH, listener: { x: cam.x / T + hw, y: cam.y / T + hh, hw, hh } }); }
     if (mode === 'play' && sim) {
       stepGlide(dt);
+      if (flyQ) { flyQ.t += dt; if (flyQ.t >= flyQ.d) { const f = flyQ.fn; flyQ = null; f(); } } // flew there: now do it (Dec 9 2026)
       if (!modalOpen && keysDown.size) { glide = null; const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
       const eff = modalOpen ? 0 : speed;
       if (eff > 0) { sim.bowlTempo = settings.bowlPace === 'quick' ? 'quick' : undefined; const sd = dt * eff / Sim.REAL; Sim.step(sim, sd); Clarity.trackDay(sim, sd); } // real seconds -> sim seconds (Sim.REAL: a day is 24 minutes at 1x)
@@ -2705,7 +2809,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     // UI lane (ui.js) hooks
     resizeView, clampCam, centerView, plotFit, stopGlide, get zmin() { return VS; }, get zmax() { return ZMAX; }, get glide() { return glide; }, say, get lastSay() { return lastSay; }, get sayN() { return sayN; }, closeModal() { closeModal(); }, refreshTodo, celebrate, calendarModal, alertFixDo, uiAct, get dataTab() { return dataTab; }, get celeNow() { return celeNow; },
     get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
-    doTap, fixTargetAt, fixList, openRadialAt, closeRadial, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
+    doTap, fixTargetAt, fixList, openRadialAt, closeRadial, openTodo, flyThen, actPlace, buildSpot, get flyQ() { return flyQ; }, get todoBtn() { return todoBtn; }, get todoEl() { return todoEl; }, jobQueueHTML, get focusPulse() { return focusPulse; }, get advPick() { return advPick; }, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
     setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); say('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
     cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
 })();

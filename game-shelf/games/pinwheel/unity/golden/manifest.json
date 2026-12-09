@@ -11,6 +11,7 @@
  "actionTypes": [
   "answer",
   "ask",
+  "assign",
   "auto",
   "ball",
   "callin",
@@ -21,7 +22,6 @@
   "plot",
   "policy",
   "price",
-  "promo",
   "raise",
   "renew",
   "run",
@@ -63,18 +63,18 @@
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 1003,
+   "steps": 444,
    "over": true,
-   "finalHash": "ff5611a9",
-   "kb": 105
+   "finalHash": "a13e7b70",
+   "kb": 113
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 543,
+   "steps": 629,
    "over": true,
-   "finalHash": "abac82b2",
-   "kb": 77
+   "finalHash": "f3ae0b1c",
+   "kb": 86
   }
  ]
 }

@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -292,7 +292,11 @@
     { const k = staffCare(s, res, pendingBig(s, T) && cash < goalBuildCost(s, T) + res); if (k) return k; }
     for (const o of s.objects) if (o.closed && cash >= Sim.restoreCost(o) + 150) return { t: 'tap', kind: 'obj', id: o.id, opt: 'restore' };
     for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed && cash >= d.ask.cost + 200) return { t: 'ask', id: d.id };
-    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && cash >= 75) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
+    // assigned jobs (Dec 9 2026): what breaks near closing with no handyman on the floor goes on a handyman's list for his
+    // next shift (he does it first thing, before his rounds) instead of a $75 call-out for the last minutes of the day
+    const queued = (id) => s.staff.some(q => Sim.jobsOf(q).some(j => j.k === 'repair' && j.target === id));
+    if (handy && s.dayTime >= Sim.DAY_LENGTH * 0.85 && !Sim.dutyStaff(s, 'handyman').length) for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !queued(o.id)) { const j = Sim.jobFor(s, { kind: 'obj', id: o.id }), c = j && Sim.jobCands(s, j)[0]; if (c) return { t: 'assign', staff: c.id, job: j }; }
+    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && !queued(o.id) && cash >= 75) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
     // no handyman on the floor right now (a break, off shift, a day off): fix worn attractions by hand before they break (Dec 7 2026)
     if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 20 && Sim.maxCond(o) > o.cond + 20) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
     { const k = troubleStaff(s, res); if (k) return k; } // a mess or a pile of breakdowns costs more than a wage, even while saving
@@ -591,6 +595,7 @@
       case 'standing': return Sim.setStanding(s, a.kind, a.k, a.max);
       case 'prostock': return Sim.buyProStock(s, a.n || Sim.PROSHOP.lot);
       case 'movebook': return Sim.moveBooking(s, a.id, a.lane, a.from); // move a lane booking (Dec 8 2026)
+      case 'assign': return Sim.assignJob(s, a.staff, a.job); // give a worker a job for his list (Dec 9 2026)
     }
     return { ok: false, reason: 'unknown action ' + a.t };
   }
