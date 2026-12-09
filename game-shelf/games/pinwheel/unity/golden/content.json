@@ -835,21 +835,31 @@
   "pinwheel": {
    "name": "Pinwheel Lanes",
    "town": "Strikeville",
-   "blurb": "Your first alley. Earn two stars before the bank loses patience.",
+   "blurb": "Your first alley. Earn your first star and get the till ticking before the bank loses patience.",
    "cash": 7500,
    "stars": 0,
    "plot": 0,
-   "dayLimit": 40,
+   "dayLimit": 8,
    "medals": [
-    22,
-    30,
-    40
+    5,
+    6,
+    8
    ],
    "reqs": [
     {
      "id": "stars",
      "label": "Earn stars",
-     "target": 2
+     "target": 1
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 220
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 56
     }
    ],
    "build": []
@@ -863,25 +873,30 @@
    "stars": 0,
    "plot": 0,
    "rating": 38,
-   "dayLimit": 38,
+   "dayLimit": 7,
    "medals": [
-    22,
-    30,
-    38
+    5,
+    6,
+    7
    ],
    "mods": {
     "spawn": 0.85
    },
    "reqs": [
     {
-     "id": "rdays",
-     "label": "Busy days in a row (20+ served) closing at rating 54+",
-     "target": 3
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 58
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 225
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 1000
+     "target": 400
     }
    ],
    "build": [
@@ -924,11 +939,11 @@
    "cash": 10000,
    "stars": 1,
    "plot": 1,
-   "dayLimit": 48,
+   "dayLimit": 8,
    "medals": [
-    30,
-    39,
-    48
+    5,
+    6,
+    8
    ],
    "mods": {
     "wallet": 1.6,
@@ -936,14 +951,19 @@
    },
    "reqs": [
     {
-     "id": "stars",
-     "label": "Earn stars",
-     "target": 3
+     "id": "served",
+     "label": "Serve guests",
+     "target": 290
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 9000
+     "target": 1500
+    },
+    {
+     "id": "rating",
+     "label": "Guest rating",
+     "target": 58
     }
    ],
    "build": [
@@ -976,11 +996,11 @@
    "cash": 5000,
    "stars": 3,
    "plot": 1,
-   "dayLimit": 35,
+   "dayLimit": 8,
    "medals": [
-    18,
-    26,
-    35
+    4,
+    6,
+    8
    ],
    "mods": {
     "kids": 0.25,
@@ -990,12 +1010,12 @@
     {
      "id": "parties",
      "label": "Birthday parties hosted (walk-ins and bookings)",
-     "target": 12
+     "target": 3
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 62
+     "target": 58
     }
    ],
    "build": [
@@ -1038,17 +1058,17 @@
    "cash": 6000,
    "stars": 2,
    "plot": 1,
-   "dayLimit": 45,
+   "dayLimit": 8,
    "medals": [
-    30,
-    38,
-    45
+    4,
+    6,
+    8
    ],
    "reqs": [
     {
      "id": "tourneys",
      "label": "Tournaments hosted",
-     "target": 3
+     "target": 2
     },
     {
      "id": "lanes",
@@ -1058,7 +1078,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 2500
+     "target": 500
     }
    ],
    "build": [
@@ -1101,11 +1121,11 @@
    "cash": 7000,
    "stars": 3,
    "plot": 1,
-   "dayLimit": 40,
+   "dayLimit": 12,
    "medals": [
-    22,
-    31,
-    40
+    6,
+    8,
+    12
    ],
    "mods": {
     "contracts": true
@@ -1115,12 +1135,12 @@
     {
      "id": "cdone",
      "label": "Contracts completed",
-     "target": 6
+     "target": 2
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 60
+     "target": 52
     }
    ],
    "build": [
@@ -1183,28 +1203,29 @@
    "cash": 9000,
    "stars": 3,
    "plot": 2,
-   "dayLimit": 42,
+   "dayLimit": 10,
    "medals": [
-    26,
-    34,
-    42
+    5,
+    7,
+    10
    ],
    "mods": {
     "ads": true,
     "adSlots": 5,
-    "adRate": 2
+    "adRate": 2,
+    "adExpire": 3
    },
    "maxBroke": 3,
    "reqs": [
     {
      "id": "adpeak",
      "label": "Sponsors held at once",
-     "target": 4
+     "target": 2
     },
     {
      "id": "adearned",
      "label": "Sponsor money earned",
-     "target": 5000
+     "target": 450
     },
     {
      "id": "rating",
@@ -1267,11 +1288,11 @@
    "cash": 3500,
    "stars": 1,
    "plot": 0,
-   "dayLimit": 38,
+   "dayLimit": 9,
    "medals": [
-    26,
-    32,
-    38
+    6,
+    7,
+    9
    ],
    "mods": {
     "kids": 0.1
@@ -1280,7 +1301,7 @@
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 700
+     "target": 245
     },
     {
      "id": "menu",
@@ -1290,12 +1311,12 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 60
+     "target": 58
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 2500
+     "target": 900
     }
    ],
    "build": [
@@ -1343,11 +1364,11 @@
    "cash": 5500,
    "stars": 2,
    "plot": 1,
-   "dayLimit": 38,
+   "dayLimit": 8,
    "medals": [
-    22,
-    30,
-    38
+    5,
+    6,
+    8
    ],
    "mods": {
     "kids": 0.15
@@ -1356,7 +1377,7 @@
     {
      "id": "prizes",
      "label": "Prizes handed out",
-     "target": 400
+     "target": 70
     },
     {
      "id": "attypes",
@@ -1364,9 +1385,14 @@
      "target": 5
     },
     {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 360
+    },
+    {
      "id": "rating",
      "label": "Guest rating",
-     "target": 66
+     "target": 60
     }
    ],
    "build": [
@@ -1429,11 +1455,11 @@
    "cash": 7000,
    "stars": 3,
    "plot": 1,
-   "dayLimit": 44,
+   "dayLimit": 10,
    "medals": [
-    26,
-    35,
-    44
+    5,
+    7,
+    10
    ],
    "mods": {
     "wage": 1.25
@@ -1442,22 +1468,27 @@
     {
      "id": "staff",
      "label": "Staff on payroll",
-     "target": 7
+     "target": 8
     },
     {
      "id": "skilled",
      "label": "Staff at skill 3 or more",
-     "target": 5
+     "target": 6
+    },
+    {
+     "id": "served",
+     "label": "Serve guests",
+     "target": 360
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 56
+     "target": 55
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 7500
+     "target": 1500
     }
    ],
    "build": [
@@ -1510,11 +1541,11 @@
    "cash": 5000,
    "stars": 2,
    "plot": 1,
-   "dayLimit": 40,
+   "dayLimit": 9,
    "medals": [
-    24,
-    32,
-    40
+    6,
+    7,
+    9
    ],
    "mods": {
     "spawn": 0.9
@@ -1523,17 +1554,17 @@
     {
      "id": "regs",
      "label": "Regulars met",
-     "target": 10
+     "target": 7
     },
     {
-     "id": "loyal",
-     "label": "Loyal regulars",
-     "target": 3
+     "id": "served",
+     "label": "Serve guests",
+     "target": 380
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 70
+     "target": 60
     }
    ],
    "build": [
@@ -1586,11 +1617,11 @@
    "cash": 8500,
    "stars": 3,
    "plot": 1,
-   "dayLimit": 42,
+   "dayLimit": 10,
    "medals": [
-    24,
-    33,
-    42
+    5,
+    7,
+    10
    ],
    "mods": {
     "rival": 0.35
@@ -1599,17 +1630,17 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 72
+     "target": 60
     },
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 700
+     "target": 350
     },
     {
      "id": "tourneys",
      "label": "Tournaments hosted",
-     "target": 3
+     "target": 2
     }
    ],
    "build": [
@@ -1662,11 +1693,11 @@
    "cash": 7500,
    "stars": 3,
    "plot": 1,
-   "dayLimit": 36,
+   "dayLimit": 10,
    "medals": [
-    24,
-    30,
-    36
+    5,
+    7,
+    10
    ],
    "ratingFloor": 45,
    "rating": 56,
@@ -1674,7 +1705,7 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 66
+     "target": 60
     },
     {
      "id": "restroom",
@@ -1682,9 +1713,9 @@
      "target": 4
     },
     {
-     "id": "cash",
-     "label": "Cash on hand",
-     "target": 4000
+     "id": "served",
+     "label": "Serve guests",
+     "target": 280
     }
    ],
    "build": [
@@ -1739,11 +1770,11 @@
    "cash": 11000,
    "stars": 4,
    "plot": 2,
-   "dayLimit": 48,
+   "dayLimit": 10,
    "medals": [
-    30,
-    39,
-    48
+    5,
+    7,
+    10
    ],
    "mods": {
     "teen": 0.12
@@ -1760,19 +1791,14 @@
      "target": 1
     },
     {
-     "id": "records",
-     "label": "Escape Room records",
-     "target": 2
-    },
-    {
      "id": "rating",
      "label": "Guest rating",
-     "target": 72
+     "target": 62
     },
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 450
+     "target": 440
     }
    ],
    "build": [
@@ -1840,11 +1866,11 @@
    "cash": 6500,
    "stars": 4,
    "plot": 2,
-   "dayLimit": 55,
+   "dayLimit": 10,
    "medals": [
-    32,
-    43,
-    55
+    6,
+    8,
+    10
    ],
    "mods": {
     "wage": 1.4,
@@ -1853,9 +1879,9 @@
    },
    "reqs": [
     {
-     "id": "cash",
-     "label": "Cash on hand",
-     "target": 7000
+     "id": "served",
+     "label": "Serve guests",
+     "target": 500
     },
     {
      "id": "profit",
@@ -1865,7 +1891,7 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 66
+     "target": 62
     }
    ],
    "build": [
@@ -1928,11 +1954,11 @@
    "cash": 14000,
    "stars": 3,
    "plot": 2,
-   "dayLimit": 50,
+   "dayLimit": 11,
    "medals": [
-    34,
-    42,
-    50
+    6,
+    8,
+    11
    ],
    "mods": {
     "contracts": true
@@ -1951,12 +1977,12 @@
     {
      "id": "cdone",
      "label": "Contracts completed",
-     "target": 4
+     "target": 3
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 16000
+     "target": 5000
     }
    ],
    "build": [
@@ -2029,11 +2055,11 @@
    "cash": 16000,
    "stars": 4,
    "plot": 2,
-   "dayLimit": 50,
+   "dayLimit": 12,
    "medals": [
-    24,
-    34,
-    50
+    7,
+    9,
+    12
    ],
    "mods": {
     "contracts": true,
@@ -2043,11 +2069,6 @@
    "maxFailed": 3,
    "reqs": [
     {
-     "id": "stars",
-     "label": "Earn stars",
-     "target": 5
-    },
-    {
      "id": "owner",
      "label": "Beat Big Lou",
      "target": 2
@@ -2055,7 +2076,7 @@
     {
      "id": "tourneys",
      "label": "Tournaments hosted",
-     "target": 4
+     "target": 3
     },
     {
      "id": "cgreat",
@@ -2129,15 +2150,15 @@
   "finale": {
    "name": "The MegaBowl Showdown",
    "town": "Megabuck Heights",
-   "blurb": "Chet Megabuck wants your alley, your lanes and your pretzel recipe. Five stars, a packed calendar and a full trophy case. Winner keeps the town.",
+   "blurb": "Chet Megabuck wants your alley, your lanes and your pretzel recipe. A packed calendar, a full trophy case and a crowd that loves you. Winner keeps the town.",
    "cash": 20000,
    "stars": 4,
    "plot": 3,
-   "dayLimit": 60,
+   "dayLimit": 14,
    "medals": [
-    36,
-    48,
-    60
+    9,
+    11,
+    14
    ],
    "mods": {
     "contracts": true,
@@ -2148,14 +2169,9 @@
    "ratingFloor": 40,
    "reqs": [
     {
-     "id": "stars",
-     "label": "Earn stars",
-     "target": 5
-    },
-    {
      "id": "rating",
      "label": "Guest rating",
-     "target": 78
+     "target": 60
     },
     {
      "id": "cgreat",
@@ -2175,7 +2191,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 24000
+     "target": 10000
     }
    ],
    "build": [
@@ -2904,6 +2920,8 @@
   "tap",
   "standing",
   "movebook",
-  "assign"
+  "assign",
+  "overtime",
+  "declinead"
  ]
 }

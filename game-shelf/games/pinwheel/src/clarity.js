@@ -346,7 +346,7 @@
       case 'assign': { const r = Sim.assignJob(s, act.staff, act.job); return r.ok ? { ok: true, msg: r.text + '.', staff: r.staff } : { ok: false, msg: r.reason }; }
       case 'reassign': { const r = Sim.reassignJobs(s, act.staff, act.role); return r.ok ? { ok: true, msg: r.text + '.' } : { ok: false, msg: r.reason }; }
       case 'unassign': return res(Sim.unassignJob(s, act.staff, act.id), 'Taken off the list.');
-      case 'fillholes': { const r = Sim.fillHoles(s); return r.filled ? { ok: true, msg: 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') } : { ok: false, msg: r.left ? 'Nobody can take more shifts: hire someone.' : 'No holes this week.' }; }
+      case 'fillholes': { const r = Sim.fillHoles(s), ot = r.ot ? ' Only overtime covers the rest: ask ' + r.ot.name.split(' ')[0] + ' on the calendar.' : ''; return r.filled ? { ok: true, msg: 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left' + (ot ? '.' + ot : ': hire someone for those.') : '.') } : { ok: false, msg: r.left ? (ot ? 'Nobody can take more shifts without overtime.' + ot : 'Nobody can take more shifts: hire someone.') : 'No holes this week.' }; }
       case 'fillhole': { const r = Sim.fillHole(s, act.day, act.half, act.type); return r.ok ? { ok: true, msg: r.name.split(' ')[0] + ' takes it.' } : { ok: false, msg: r.reason }; }
     }
     return { ok: false, msg: 'Unknown action.' };
@@ -958,7 +958,7 @@
       case 'standing': r = Sim.setStanding(s, f.kind, f.choice); return { ok: !!r.ok, msg: r.ok ? 'Standing order set: ' + PLURAL[f.kind] + ' are handled on their own (Settings lists it).' : r.reason };
       case 'restore': r = Sim.restore(s, f.id); return { ok: !!r.ok, msg: r.ok ? 'Restored.' : r.reason };
       case 'raise': r = Sim.raiseStaff(s, f.id); return { ok: !!r.ok, msg: r.ok ? 'Raise given.' : r.reason || 'Could not.' };
-      case 'fillholes': r = Sim.fillHoles(s); return { ok: r.filled > 0, msg: r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') : 'Nobody can take more shifts: hire someone.' };
+      case 'fillholes': r = Sim.fillHoles(s); return { ok: r.filled > 0, msg: (r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left' : '.') : 'Nobody can take more shifts without overtime') + (r.left || !r.filled ? (r.ot ? ': only overtime covers the rest. The calendar asks ' + r.ot.name.split(' ')[0] + ' if you want.' : ': hire someone for those.') : '') }; // never overtime without asking (Dec 9 2026)
     }
     return { ok: false, msg: 'Nothing to do.' };
   }

@@ -48,43 +48,6 @@
     "t": {
      "type": "string",
      "enum": [
-      "assign"
-     ]
-    },
-    "staff": {
-     "type": "integer"
-    },
-    "job": {
-     "type": "object",
-     "properties": {
-      "k": {
-       "type": "string",
-       "enum": [
-        "repair"
-       ]
-      },
-      "target": {
-       "type": "integer"
-      }
-     },
-     "required": [
-      "k",
-      "target"
-     ]
-    }
-   },
-   "required": [
-    "t",
-    "staff",
-    "job"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
       "auto"
      ]
     },
@@ -156,6 +119,24 @@
     "t": {
      "type": "string",
      "enum": [
+      "declinead"
+     ]
+    },
+    "offer": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "offer"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "fillholes"
      ]
     },
@@ -217,24 +198,24 @@
     "t": {
      "type": "string",
      "enum": [
-      "movebook"
+      "overtime"
      ]
     },
     "id": {
      "type": "integer"
     },
-    "lane": {
+    "day": {
      "type": "integer"
     },
-    "from": {
-     "type": "number"
+    "half": {
+     "type": "integer"
     }
    },
    "required": [
     "t",
     "id",
-    "lane",
-    "from"
+    "day",
+    "half"
    ]
   },
   {
@@ -331,24 +312,6 @@
      "type": "string",
      "enum": [
       "raise"
-     ]
-    },
-    "id": {
-     "type": "integer"
-    }
-   },
-   "required": [
-    "t",
-    "id"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
-      "renew"
      ]
     },
     "id": {

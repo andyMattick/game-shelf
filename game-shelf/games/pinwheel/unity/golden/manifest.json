@@ -11,19 +11,18 @@
  "actionTypes": [
   "answer",
   "ask",
-  "assign",
   "auto",
   "ball",
   "callin",
+  "declinead",
   "fillholes",
   "hire",
-  "movebook",
+  "overtime",
   "place",
   "plot",
   "policy",
   "price",
   "raise",
-  "renew",
   "run",
   "sendhome",
   "shift",
@@ -55,26 +54,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 579,
+   "steps": 228,
    "over": true,
-   "finalHash": "b51be594",
-   "kb": 120
+   "finalHash": "0aecc398",
+   "kb": 88
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 444,
+   "steps": 159,
    "over": true,
-   "finalHash": "a13e7b70",
-   "kb": 113
+   "finalHash": "6a326d1f",
+   "kb": 84
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 629,
+   "steps": 130,
    "over": true,
-   "finalHash": "f3ae0b1c",
-   "kb": 86
+   "finalHash": "3156971b",
+   "kb": 87
   }
  ]
 }
