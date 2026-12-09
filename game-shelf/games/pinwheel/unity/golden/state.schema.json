@@ -1108,7 +1108,6 @@
         "g34",
         "g47",
         "g102",
-        "g123",
         "g114",
         "g42",
         "g75",
@@ -2170,6 +2169,9 @@
    "PARTY_ANIMAL": {
     "type": "boolean"
    },
+   "SCENARIO_WIN": {
+    "type": "boolean"
+   },
    "cakes": {
     "type": "integer"
    },
@@ -2235,43 +2237,6 @@
      "spent"
     ]
    },
-   "callins": {
-    "type": "integer"
-   },
-   "tess": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "SCENARIO_WIN": {
-    "type": "boolean"
-   },
    "EXPANDER": {
     "type": "boolean"
    },
@@ -2280,6 +2245,9 @@
    },
    "BEAR_ESCAPE": {
     "type": "boolean"
+   },
+   "callins": {
+    "type": "integer"
    },
    "moe": {
     "type": "object",
@@ -2348,6 +2316,37 @@
     "type": "boolean"
    },
    "wanda": {
+    "type": "object",
+    "properties": {
+     "visits": {
+      "type": "integer"
+     },
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
+    ]
+   },
+   "tess": {
     "type": "object",
     "properties": {
      "visits": {
@@ -2663,12 +2662,6 @@
       "type": "integer"
      },
      "ace": {
-      "type": "integer"
-     },
-     "who": {
-      "type": "string"
-     },
-     "barb": {
       "type": "integer"
      },
      "bumper": {

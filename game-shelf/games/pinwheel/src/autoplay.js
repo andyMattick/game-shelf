@@ -33,7 +33,8 @@
     // the next star's goals too (they grow the place), except a payroll target on a map that does not ask for stars
     // (Dec 7 2026: six staff for star 5 on Penny Pinchers, at 1.4x wages, cost the map its own goals)
     const optional = m && m.reqs.length && !m.reqs.some(r => r.id === 'stars');
-    const g = Sim.GOALS[s.stars]; if (g) for (const r of g.reqs) if (!(optional && r.id === 'staff')) put(r.id, r.target);
+    const books = mapBooks(s); // (Dec 9 2026) a map of bookings: its own requests are the plan, the next star waits
+    const g = Sim.GOALS[s.stars]; if (g && !(optional && books)) for (const r of g.reqs) if (!(optional && r.id === 'staff')) put(r.id, r.target);
     if (out.stars) { const g2 = Sim.GOALS[s.stars]; if (g2 && out.stars > s.stars) for (const r of g2.reqs) put(r.id, r.target); }
     return out;
   }
@@ -46,21 +47,24 @@
   const dailyCost = (s) => Sim.dailyCosts(s).total;
   // A cash goal turns the player thrifty: after the first third of the map (or once only money is missing),
   // growth stops and only upkeep and goal builds are bought.
+  const mapBooks = (s) => { const m = sc(s); return !!(m && (m.chain || m.special || m.pool || (m.reqs.some(r => ['cdone', 'cgreat', 'ckinds'].includes(r.id)) && !m.reqs.some(r => r.id === 'cash')))); };
   function savingUp(s, T) {
     if (!need(s, T, 'cash')) return false;
+    if (mapBooks(s) && !sc(s).reqs.some(r => r.id === 'cash' || r.id === 'stars')) return false;
     const m = sc(s), lim = (m && m.dayLimit) || 40;
     const other = Object.keys(T).filter(id => id !== 'cash' && need(s, T, id));
-    const onlyMoney = other.every(id => ['rating', 'rdays', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled'].includes(id));
+    const onlyMoney = other.every(id => ['rating', 'rdays', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled', 'bracket', 'pkinds', 'ckinds', 'pstreak', 'special'].includes(id));
     return onlyMoney || s.day > lim * 0.4;
   }
 
   // Cash goal in reach only by saving? (net takings over the last 3 days, times the days left, against what is missing)
   function frugal(s, T) {
     if (!need(s, T, 'cash')) return false;
+    if (mapBooks(s) && !sc(s).reqs.some(r => r.id === 'cash' || r.id === 'stars')) return false; // (Dec 9 2026) a map of bookings and no cash goal: the next star's cash pile is optional, its bookings are not
     const m = sc(s), left = Math.max(1, ((m && m.dayLimit) || 40) - s.day), h = (s.hist || []).slice(-3);
     const net = h.length ? h.reduce((a, x) => a + x.net, 0) / h.length : 0, gap = T.cash - s.cash;
     const mine = m ? m.reqs.map(r => r.id) : Object.keys(T); // the map's own goals; the next star's are optional on a map that does not ask for stars
-    const other = mine.filter(id => id !== 'cash' && need(s, T, id) && !['rating', 'rdays', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled', 'records'].includes(id));
+    const other = mine.filter(id => id !== 'cash' && need(s, T, id) && !['rating', 'rdays', 'served', 'regs', 'loyal', 'prizes', 'parties', 'profit', 'stars', 'tourneys', 'owner', 'cdone', 'cgreat', 'adpeak', 'adearned', 'skilled', 'records', 'bracket', 'pkinds', 'ckinds', 'pstreak', 'special'].includes(id));
     if (other.length || (mine.includes('stars') && need(s, T, 'stars'))) return false; // a goal build (or a star) is still missing: get it first
     return net <= 0 ? s.day > ((m && m.dayLimit) || 40) * 0.5 : net * left < gap * 1.4;
   }
@@ -307,7 +311,7 @@
     // saving for a cash goal: once the days left at today's takings only just cover what is missing, stop spending on
     // anything but repairs, reopening and the event asks above (a good player watches the target, not just the floor)
     if (frugal(s, T)) {
-      const g = goalAction(s, T, res, true); if (g && g.t !== 'place' && g.t !== 'plot') return g; // tournaments, bookings, Big Lou, training still go ahead
+      const g = goalAction(s, T, res, true); if (g && ((g.t !== 'place' && g.t !== 'plot') || g.forMap)) return g; /* (Dec 9 2026) a build a map request needs still goes ahead */ // tournaments, bookings, Big Lou, training still go ahead
       if ((s.buzz || 0) < 45 && s.day >= 2) for (const id of ['promo', 'theme']) if ((id === 'promo' || (s.buzz || 0) < 25) && Sim.promoStatus(s, id).ok && cash >= Sim.PROMOS[id].cost + res) return { t: 'promo', id }; // the buzz still brings the takings
       if (lanes && Sim.ballsOwned(s) < lanes + 2 && cash > res) { const w = [10, 12, 8, 14].find(x => !(s.inv.balls[x] > 0)) || 12; return { t: 'ball', w, n: 1 }; }
       return { t: 'run', sec: 10 };
@@ -475,13 +479,27 @@
       if (count(s, 'arcade') < 6 && spend(Sim.costOf(s, 'arcade'))) { const b = build(s, 'arcade'); if (b) return b; }
     }
     if (need(s, T, 'cdone') || need(s, T, 'cgreat')) { const c = contractAction(s, res); if (c) return c; }
+    { const w = mapWants(s, T); if (w) { const c = contractAction(s, res, w); if (c) return c; } } // the map's own bookings (Dec 9 2026)
     if (need(s, T, 'parties')) { const c = contractAction(s, res, 'birthday'); if (c) return c; }
     if (need(s, T, 'adpeak') || need(s, T, 'adearned')) { const a = sponsorAction(s, res); if (a) return a; }
     return null;
   }
 
   // ---------------------------------------------------------------- contracts: book only what we can host, then deliver
+  // (Dec 9 2026) the kinds of booking the map's goals still ask for: the next bracket round, the special, kinds of party not
+  // yet delivered, any party for the streak, any kind not yet delivered
+  function mapWants(s, T) {
+    const m = sc(s); if (!m) return null; const C = s.contracts || {}, K = C.kinds || {}, w = new Set();
+    if (need(s, T, 'bracket') && m.chain) w.add(m.chain[C.chainAt || 0]);
+    if (need(s, T, 'special')) for (const p of m.special || []) if (!K[p.type]) w.add(p.type);
+    if (need(s, T, 'pkinds')) for (const t of ['playdate', 'teen', 'birthday']) if (!K[t]) w.add(t);
+    if (need(s, T, 'pstreak')) for (const t of Sim.CTYPE_IDS) if (Sim.CTYPES[t].party || t === 'playdate' || t === 'birthday') w.add(t);
+    if (need(s, T, 'ckinds')) for (const t of Sim.CTYPE_IDS) if (!K[t]) w.add(t);
+    return w.size ? Array.from(w) : null;
+  }
+  const bookGoal = (s) => { const m = sc(s); return !!(m && m.reqs.some(r => ['cdone', 'cgreat', 'ckinds'].includes(r.id))); };
   function contractAction(s, res, only) {
+    const want = (t) => !only || (Array.isArray(only) ? only.includes(t) : t === only);
     if (!Sim.contractsOpen(s)) return null;
     const C = Sim.ensureContracts ? (s.contracts || null) : null; if (!C) return null;
     // get what booked events still miss
@@ -501,9 +519,45 @@
     const strict = !!(sc(s) && sc(s).maxFailed !== undefined); // a map that ends on failed bookings: only book what is ready today
     // dirty and stolen shoes sink bookings (Dec 7 2026): keep a shoe cleaner going before taking more
     if (C.booked.some(c => c.phase !== 'done' && c.reqs.some(r => r.k === 'shoe')) && Sim.shoesOn(s) && Sim.cleanRate(s) <= deskSpray(s) + 0.03) { const h = build(s, 'sanitizer', 100) || hire(s, 'shoecleaner', true); if (h) return h; }
-    if (C.booked.filter(c => c.phase !== 'done').length >= (strict ? 1 : 3)) return null; // a map that ends on failed bookings: one at a time
+    const full = C.booked.filter(c => c.phase !== 'done').length >= (strict ? 1 : s.cash < 1500 ? 2 : 3); // (Dec 9 2026) two at a time on a thin till // a map that ends on failed bookings: one at a time (the map's own requests still go in)
     // book the best-paying request whose attractions we already own
-    const offers = (C.offers || []).filter(o => !only || o.type === only).sort((a, b) => b.pay - a.pay);
+    const K = C.kinds || {}, live = (t) => C.booked.some(c => c.type === t && c.phase !== 'done'), fresh = (o) => !K[o.type] && !live(o.type) ? 1 : 0;
+    const offers = (C.offers || []).filter(o => want(o.type)).sort((a, b) => (b.map ? 1 : 0) - (a.map ? 1 : 0) || fresh(b) - fresh(a) || b.pay - a.pay); // the map's own bookings first, then a kind not delivered or booked yet
+    const kindsWanted = Array.isArray(only) && sc(s) && sc(s).reqs.some(r => (r.id === 'pkinds' || r.id === 'ckinds') && Sim.goalValue(s, r.id) < r.target);
+    const tryBook = () => {
+    const needKinds = kindsWanted;
+    for (const o of offers) {
+      if (full && !o.map) continue;
+      if (needKinds && !o.map && !fresh(o) && offers.some(x => fresh(x) && x !== o)) continue; // (Dec 9 2026) a kind still missing is on the board: get that one ready instead of a second of the same
+      const st = Sim.reqStatus(s, o); if (st.reqs.some(q => q.r.k === 'obj' && !q.ok)) continue;
+      if (!strict && !st.ready && (o.map || only)) { // (Dec 9 2026) a request the map asks for: only with the cash to get it ready (a counter for the menu, balls, shoes)
+        let cost = 0; for (const q of st.reqs) { if (q.ok) continue; const m = q.need - q.have; if (q.r.k === 'ball') cost += m * Sim.ballCost(q.r.w); else if (q.r.k === 'shoe') cost += m * Sim.SHOE_PAIR_COST; else if (q.r.k === 'menu' && !Sim.servesItem(s, q.r.id)) cost += Sim.costOf(s, MENU[q.r.id].at); }
+        if (s.cash < cost + Math.min(res, 400)) continue;
+      }
+      if (strict && !st.ready) { // only what can be made ready now: free rack and shoe space, and the cash to fill it
+        let cost = 0, okk = true; const ballRoom = Sim.ballCapacity(s) - Sim.ballsOwned(s), shoeRoom = Sim.shoeCapacity(s) - Sim.shoesOwned(s); let bNeed = 0, sNeed = 0;
+        for (const q of st.reqs) { if (q.ok) continue; const m = q.need - q.have; if (q.r.k === 'ball') { bNeed += m; cost += m * Sim.ballCost(q.r.w); } else if (q.r.k === 'shoe') { sNeed += m; cost += m * Sim.SHOE_PAIR_COST; } else if (q.r.k === 'menu') { if (!Sim.servesItem(s, q.r.id)) okk = false; } else okk = false; }
+        if (!okk || bNeed > ballRoom || sNeed > shoeRoom || s.cash < cost + Math.min(res, 400)) continue;
+      }
+      if (st.reqs.some(q => q.r.k === 'staff' && !q.ok)) continue;
+      // (Dec 9 2026) a map booking, or one the map's goals ask for, goes in tomorrow when it is ready now; the rest two days out.
+      // Evening-only kinds take the evening; a request with a deadline is booked inside it.
+      const Tt = Sim.CTYPES[o.type], soon = (o.map || only || bookGoal(s)) && st.ready ? 1 : 2, last = o.by ? Math.min(o.by, s.day + 6) : s.day + 6;
+      for (let d = s.day + soon; d <= last; d++) for (let sl = 0; sl < Sim.CSLOTS.length; sl++) {
+        if (Tt.slots && !Tt.slots.includes(sl)) continue;
+        if (C.booked.some(c => c.day === d && (c.slot === sl || (!o.map && !mapBooks(s) && c.phase !== 'done' && C.booked.filter(x => x.day === d).length >= 1)))) continue;
+        return { t: 'book', offer: o.id, day: d, slot: sl };
+      }
+    }
+      return null;
+    };
+    { const b = tryBook(); if (b) return b; } // (Dec 9 2026) a request ready now is booked before any build for another one
+    // (Dec 9 2026) a map booking: get what it asks for before booking it (the builds, the hires), as a player reads the request
+    for (const o of offers) { if (!o.map && !(kindsWanted && fresh(o))) continue; // a map request, or a kind of booking the goals still miss
+      for (const q of Sim.reqStatus(s, o).reqs) { if (q.ok) continue; const r = q.r;
+        if (r.k === 'obj' && Sim.isUnlocked(s, r.type)) { if (!fits(s, r.type)) { const nx = PLOTS[s.plot + 1]; if (nx && s.cash > nx.cost + res) return { t: 'plot' }; continue; } const b = build(s, r.type, Math.min(res, 300)); if (b) return Object.assign(b, { forMap: true }); }
+        if (r.k === 'staff') { const h = hire(s, r.type, true); if (h) return h; }
+        if (r.k === 'menu' && !Sim.servesItem(s, r.id) && Sim.isUnlocked(s, MENU[r.id].at)) { const b = build(s, MENU[r.id].at, Math.min(res, 300)); if (b) return Object.assign(b, { forMap: true }); } } }
     // requests want rental shoes and racks of balls: Shoe Racks and a Ball Rack make most of them possible
     for (const o of offers) for (const r of o.reqs) if (r.k === 'menu' && !Sim.servesItem(s, r.id) && Sim.isUnlocked(s, MENU[r.id].at)) { const b = build(s, MENU[r.id].at, res); if (b) return b; } // a soda machine for "Soda on the menu"
     const shoeGap = (o) => Sim.reqStatus(s, o).reqs.reduce((a, q) => a + (q.r.k === 'shoe' && !q.ok ? q.need - q.have : 0), 0);
@@ -518,20 +572,7 @@
         if (cost + res < s.cash) { const b = build(s, miss[0].r.type); if (b) return b; }
       }
     }
-    for (const o of offers) {
-      const st = Sim.reqStatus(s, o); if (st.reqs.some(q => q.r.k === 'obj' && !q.ok)) continue;
-      if (strict && !st.ready) { // only what can be made ready now: free rack and shoe space, and the cash to fill it
-        let cost = 0, okk = true; const ballRoom = Sim.ballCapacity(s) - Sim.ballsOwned(s), shoeRoom = Sim.shoeCapacity(s) - Sim.shoesOwned(s); let bNeed = 0, sNeed = 0;
-        for (const q of st.reqs) { if (q.ok) continue; const m = q.need - q.have; if (q.r.k === 'ball') { bNeed += m; cost += m * Sim.ballCost(q.r.w); } else if (q.r.k === 'shoe') { sNeed += m; cost += m * Sim.SHOE_PAIR_COST; } else if (q.r.k === 'menu') { if (!Sim.servesItem(s, q.r.id)) okk = false; } else okk = false; }
-        if (!okk || bNeed > ballRoom || sNeed > shoeRoom || s.cash < cost + Math.min(res, 400)) continue;
-      }
-      if (st.reqs.some(q => q.r.k === 'staff' && !q.ok)) continue;
-      for (let d = s.day + 2; d <= s.day + 6; d++) for (let sl = 0; sl < Sim.CSLOTS.length; sl++) {
-        if (C.booked.some(c => c.day === d && (c.slot === sl || c.phase !== 'done' && C.booked.filter(x => x.day === d).length >= 1))) continue;
-        return { t: 'book', offer: o.id, day: d, slot: sl };
-      }
-    }
-    return null;
+    return tryBook();
   }
 
   // ---------------------------------------------------------------- sponsors: hire a Lawyer, then sign deals we can keep

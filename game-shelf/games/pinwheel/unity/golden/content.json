@@ -949,16 +949,29 @@
     "wallet": 1.6,
     "cost": 1.3
    },
+   "special": [
+    {
+     "type": "tourbus",
+     "day": 3,
+     "window": 2,
+     "by": 5
+    }
+   ],
    "reqs": [
     {
-     "id": "served",
-     "label": "Serve guests",
-     "target": 290
+     "id": "attypes",
+     "label": "Different attraction types (tourists want choice)",
+     "target": 4
+    },
+    {
+     "id": "special",
+     "label": "The Lakeview tour bus hosted",
+     "target": 1
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 1500
+     "target": 1000
     },
     {
      "id": "rating",
@@ -992,25 +1005,53 @@
   "birthday": {
    "name": "Birthday Capital",
    "town": "Cakewood",
-   "blurb": "Kids everywhere and a Party Room waiting. Host birthdays in bulk.",
-   "cash": 5000,
+   "blurb": "Kids everywhere and a Party Room waiting. Book every kind of party Cakewood throws at you, toddlers to teens, and land the Mayor's superhero party.",
+   "cash": 6500,
    "stars": 3,
    "plot": 1,
    "dayLimit": 8,
    "medals": [
-    4,
+    5,
     6,
     8
    ],
    "mods": {
     "kids": 0.25,
-    "offerBias": "birthday"
+    "offerBias": [
+     "birthday",
+     "playdate",
+     "teen"
+    ]
    },
+   "pool": [
+    "playdate",
+    "teen",
+    "birthday",
+    "reserve"
+   ],
+   "special": [
+    {
+     "type": "superparty",
+     "day": 3,
+     "window": 2,
+     "by": 5
+    }
+   ],
    "reqs": [
     {
-     "id": "parties",
-     "label": "Birthday parties hosted (walk-ins and bookings)",
+     "id": "pkinds",
+     "label": "Kinds of party delivered (Playdate, Teen Night, Birthday)",
      "target": 3
+    },
+    {
+     "id": "special",
+     "label": "The Mayor's superhero party",
+     "target": 1
+    },
+    {
+     "id": "pstreak",
+     "label": "Perfect parties in a row",
+     "target": 2
     },
     {
      "id": "rating",
@@ -1054,21 +1095,26 @@
   "league": {
    "name": "Championship Town",
    "town": "Perfect City",
-   "blurb": "The league is serious. Host tournaments and build out the lanes.",
+   "blurb": "The Perfect City Open comes to your lanes: qualifiers, a semi-final and a televised final. Book each round, staff up for the crowds and keep the lanes in tournament shape.",
    "cash": 6000,
    "stars": 2,
    "plot": 1,
    "dayLimit": 8,
    "medals": [
-    4,
+    5,
     6,
     8
    ],
+   "chain": [
+    "bqual",
+    "bsemi",
+    "bfinal"
+   ],
    "reqs": [
     {
-     "id": "tourneys",
-     "label": "Tournaments hosted",
-     "target": 2
+     "id": "bracket",
+     "label": "Perfect City Open rounds (qualifiers, semi-final, final)",
+     "target": 3
     },
     {
      "id": "lanes",
@@ -1076,9 +1122,9 @@
      "target": 6
     },
     {
-     "id": "cash",
-     "label": "Cash on hand",
-     "target": 500
+     "id": "skilled",
+     "label": "Crew trained to skill 3",
+     "target": 3
     }
    ],
    "build": [
@@ -1123,7 +1169,7 @@
    "plot": 1,
    "dayLimit": 12,
    "medals": [
-    6,
+    5,
     8,
     12
    ],
@@ -1290,18 +1336,26 @@
    "plot": 0,
    "dayLimit": 9,
    "medals": [
-    6,
+    5,
     7,
     9
    ],
    "mods": {
     "kids": 0.1
    },
+   "special": [
+    {
+     "type": "tasting",
+     "day": 3,
+     "window": 2,
+     "by": 4
+    }
+   ],
    "reqs": [
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 245
+     "target": 215
     },
     {
      "id": "menu",
@@ -1309,14 +1363,14 @@
      "target": 5
     },
     {
+     "id": "special",
+     "label": "Fern's Tasting Table delivered",
+     "target": 1
+    },
+    {
      "id": "rating",
      "label": "Guest rating",
      "target": 58
-    },
-    {
-     "id": "cash",
-     "label": "Cash on hand",
-     "target": 900
     }
    ],
    "build": [
@@ -1543,7 +1597,7 @@
    "plot": 1,
    "dayLimit": 9,
    "medals": [
-    6,
+    5,
     7,
     9
    ],
@@ -1559,7 +1613,7 @@
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 380
+     "target": 330
     },
     {
      "id": "rating",
@@ -1772,13 +1826,21 @@
    "plot": 2,
    "dayLimit": 10,
    "medals": [
-    5,
-    7,
+    6,
+    8,
     10
    ],
    "mods": {
     "teen": 0.12
    },
+   "special": [
+    {
+     "type": "reunion",
+     "day": 3,
+     "window": 2,
+     "by": 5
+    }
+   ],
    "reqs": [
     {
      "id": "rink",
@@ -1788,6 +1850,11 @@
     {
      "id": "escape",
      "label": "Own an Escape Room",
+     "target": 1
+    },
+    {
+     "id": "special",
+     "label": "Class of '87 Skate Night delivered",
      "target": 1
     },
     {
@@ -1975,14 +2042,27 @@
      "target": 7
     },
     {
-     "id": "cdone",
-     "label": "Contracts completed",
+     "id": "ckinds",
+     "label": "Different kinds of booking delivered",
      "target": 3
+    },
+    {
+     "id": "special",
+     "label": "The grand opening for the town council",
+     "target": 1
     },
     {
      "id": "cash",
      "label": "Cash on hand",
      "target": 5000
+    }
+   ],
+   "special": [
+    {
+     "type": "opening",
+     "day": 4,
+     "window": 2,
+     "by": 6
     }
    ],
    "build": [
@@ -2495,6 +2575,7 @@
     8
    ],
    "pay": 260,
+   "party": true,
    "clients": [
     "The Okafor twins",
     "Mrs. Lindqvist",
@@ -2512,6 +2593,7 @@
     12
    ],
    "pay": 560,
+   "party": true,
    "clients": [
     "Brayden's mom",
     "The Hendersons",
@@ -2601,6 +2683,158 @@
     "Chloe & Dmitri",
     "The Okonkwo-Bell wedding",
     "Sam & Sam"
+   ]
+  },
+  "teen": {
+   "name": "Teen Night",
+   "icon": "🎧",
+   "stars": 3,
+   "kind": "teen",
+   "n": [
+    8,
+    10
+   ],
+   "pay": 620,
+   "mapOnly": true,
+   "party": true,
+   "slots": [
+    1
+   ],
+   "clients": [
+    "Cakewood High drama club",
+    "Jaden's 15th",
+    "The robotics team",
+    "Maya & the whole group chat"
+   ]
+  },
+  "superparty": {
+   "name": "Superhero Party",
+   "icon": "🦸",
+   "stars": 3,
+   "kind": "kid",
+   "n": [
+    14,
+    16
+   ],
+   "pay": 1500,
+   "mapOnly": true,
+   "party": true,
+   "clients": [
+    "The Mayor's grandson Theo (age 6)"
+   ]
+  },
+  "bqual": {
+   "name": "Open: Qualifiers",
+   "icon": "🏆",
+   "stars": 1,
+   "kind": "league",
+   "n": [
+    10,
+    10
+   ],
+   "pay": 520,
+   "mapOnly": true,
+   "round": 1,
+   "clients": [
+    "Perfect City Open"
+   ]
+  },
+  "bsemi": {
+   "name": "Open: Semi-final",
+   "icon": "🏆",
+   "stars": 1,
+   "kind": "league",
+   "n": [
+    8,
+    8
+   ],
+   "pay": 760,
+   "mapOnly": true,
+   "round": 2,
+   "clients": [
+    "Perfect City Open"
+   ]
+  },
+  "bfinal": {
+   "name": "Open: The Final",
+   "icon": "🏆",
+   "stars": 1,
+   "kind": "league",
+   "n": [
+    6,
+    6
+   ],
+   "pay": 1200,
+   "mapOnly": true,
+   "round": 3,
+   "clients": [
+    "Perfect City Open (on Channel 6)"
+   ]
+  },
+  "tasting": {
+   "name": "Fern's Tasting Table",
+   "icon": "🍽",
+   "stars": 1,
+   "kind": "normal",
+   "n": [
+    4,
+    5
+   ],
+   "pay": 420,
+   "mapOnly": true,
+   "clients": [
+    "Fern the Food Critic and friends"
+   ]
+  },
+  "opening": {
+   "name": "Grand Opening",
+   "icon": "🎀",
+   "stars": 3,
+   "kind": "normal",
+   "n": [
+    12,
+    14
+   ],
+   "pay": 1600,
+   "mapOnly": true,
+   "clients": [
+    "The Duplicate Springs town council"
+   ]
+  },
+  "tourbus": {
+   "name": "Tour Bus Afternoon",
+   "icon": "🚌",
+   "stars": 1,
+   "kind": "normal",
+   "n": [
+    10,
+    12
+   ],
+   "pay": 1100,
+   "mapOnly": true,
+   "slots": [
+    0
+   ],
+   "clients": [
+    "Lakeview Lake Tours (with sunglasses)"
+   ]
+  },
+  "reunion": {
+   "name": "Class of '87 Skate Night",
+   "icon": "🛼",
+   "stars": 4,
+   "kind": "normal",
+   "n": [
+    12,
+    14
+   ],
+   "pay": 1400,
+   "mapOnly": true,
+   "slots": [
+    1
+   ],
+   "clients": [
+    "Rollerton High, class of 1987"
    ]
   }
  },

@@ -391,22 +391,26 @@
       reqs: [{ id: 'rating', label: 'Guest rating', target: 58 }, { id: 'served', label: 'Serve guests', target: 225 }, { id: 'cash', label: 'Cash on hand', target: 400 }],
       build: [['lane', 19, 16, 25], ['lane', 22, 16, 30], ['lane', 25, 16, 20], ['snack', 20, 26, 40], ['restroom', 27, 26, 35]] },
     resort: { name: 'Lakeview Resort', town: 'Pine Harbor', blurb: 'Rich tourists, rich prices. Everything costs 30% more.', cash: 10000, stars: 1, plot: 1, dayLimit: 8, medals: [5, 6, 8], mods: { wallet: 1.6, cost: 1.3 },
-      reqs: [{ id: 'served', label: 'Serve guests', target: 290 }, { id: 'cash', label: 'Cash on hand', target: 1500 }, { id: 'rating', label: 'Guest rating', target: 58 }],
+      special: [{ type: 'tourbus', day: 3, window: 2, by: 5 }], // Dec 9 2026: guests served (waiting) became choice for the tourists and a tour bus to host
+      reqs: [{ id: 'attypes', label: 'Different attraction types (tourists want choice)', target: 4 }, { id: 'special', label: 'The Lakeview tour bus hosted', target: 1 }, { id: 'cash', label: 'Cash on hand', target: 1000 }, { id: 'rating', label: 'Guest rating', target: 58 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['snack', 20, 26], ['restroom', 27, 26]] },
-    birthday: { name: 'Birthday Capital', town: 'Cakewood', blurb: 'Kids everywhere and a Party Room waiting. Host birthdays in bulk.', cash: 5000, stars: 3, plot: 1, dayLimit: 8, medals: [4, 6, 8], mods: { kids: 0.25, offerBias: 'birthday' },
-      reqs: [{ id: 'parties', label: 'Birthday parties hosted (walk-ins and bookings)', target: 3 }, { id: 'rating', label: 'Guest rating', target: 58 }],
+    birthday: { name: 'Birthday Capital', town: 'Cakewood', blurb: 'Kids everywhere and a Party Room waiting. Book every kind of party Cakewood throws at you, toddlers to teens, and land the Mayor\'s superhero party.', cash: 6500, stars: 3, plot: 1, dayLimit: 8, medals: [5, 6, 8], mods: { kids: 0.25, offerBias: ['birthday', 'playdate', 'teen'] },
+      pool: ['playdate', 'teen', 'birthday', 'reserve'], special: [{ type: 'superparty', day: 3, window: 2, by: 5 }], // Dec 9 2026 (Andy: "give them more to do"): kinds of party, a booking deadline, a streak
+      reqs: [{ id: 'pkinds', label: 'Kinds of party delivered (Playdate, Teen Night, Birthday)', target: 3 }, { id: 'special', label: 'The Mayor\'s superhero party', target: 1 }, { id: 'pstreak', label: 'Perfect parties in a row', target: 2 }, { id: 'rating', label: 'Guest rating', target: 58 }],
       build: [['lane', 19, 16], ['lane', 22, 16], ['party', 26, 18], ['snack', 20, 26], ['restroom', 27, 26], ['arcade', 15, 16]] },
-    league: { name: 'Championship Town', town: 'Perfect City', blurb: 'The league is serious. Host tournaments and build out the lanes.', cash: 6000, stars: 2, plot: 1, dayLimit: 8, medals: [4, 6, 8],
-      reqs: [{ id: 'tourneys', label: 'Tournaments hosted', target: 2 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'cash', label: 'Cash on hand', target: 500 }],
+    league: { name: 'Championship Town', town: 'Perfect City', blurb: 'The Perfect City Open comes to your lanes: qualifiers, a semi-final and a televised final. Book each round, staff up for the crowds and keep the lanes in tournament shape.', cash: 6000, stars: 2, plot: 1, dayLimit: 8, medals: [5, 6, 8],
+      chain: ['bqual', 'bsemi', 'bfinal'], // Dec 9 2026: a bracket over several days, each round booked on the calendar
+      reqs: [{ id: 'bracket', label: 'Perfect City Open rounds (qualifiers, semi-final, final)', target: 3 }, { id: 'lanes', label: 'Own bowling lanes', target: 6 }, { id: 'skilled', label: 'Crew trained to skill 3', target: 3 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['snack', 20, 24], ['restroom', 28, 24]] },
-    booked: { name: 'Booked Solid', town: 'Eventville', blurb: 'The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.', cash: 7000, stars: 3, plot: 1, dayLimit: 12, medals: [6, 8, 12], mods: { contracts: true }, maxFailed: 2,
+    booked: { name: 'Booked Solid', town: 'Eventville', blurb: 'The calendar is full of clients with strong opinions. Book contracts, block off attractions and deliver. Fail three and the mission is over.', cash: 7000, stars: 3, plot: 1, dayLimit: 12, medals: [5, 8, 12], mods: { contracts: true }, maxFailed: 2,
       reqs: [{ id: 'cdone', label: 'Contracts completed', target: 2 }, { id: 'rating', label: 'Guest rating', target: 52 }],
       build: [['lane', 16, 14], ['lane', 19, 14], ['lane', 22, 14], ['lane', 25, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['snack', 20, 24], ['soda', 22, 24], ['restroom', 28, 24], ['party', 28, 14]] },
     sponsors: { name: 'Brought To You By', town: 'Logoville', blurb: 'Every wall has a logo and every logo has a lawyer. See how many sponsors you can juggle at once, and keep every catch, and every clause, straight. Lose more than three deals and the town goes back to billboards.', cash: 9000, stars: 3, plot: 2, dayLimit: 10, medals: [5, 7, 10], mods: { ads: true, adSlots: 5, adRate: 2, adExpire: 3 }, maxBroke: 3,
       reqs: [{ id: 'adpeak', label: 'Sponsors held at once', target: 2 }, { id: 'adearned', label: 'Sponsor money earned', target: 450 }, { id: 'rating', label: 'Guest rating', target: 46 }],
       build: [['lane', 14, 14], ['lane', 17, 14], ['lane', 20, 14], ['lane', 23, 14], ['arcade', 14, 22], ['arcade', 15, 22], ['pizza', 20, 24], ['snack', 24, 24], ['restroom', 28, 24]] },
-    pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 9, medals: [6, 7, 9], mods: { kids: 0.1 },
-      reqs: [{ id: 'served', label: 'Serve guests', target: 245 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'rating', label: 'Guest rating', target: 58 }, { id: 'cash', label: 'Cash on hand', target: 900 }],
+    pizza: { name: 'Pizza Panic', town: 'Crustville', blurb: 'The whole town runs on pizza, and the pizza runs on you. Stock the menu, keep the cheese flowing and do not let the snack bar run dry.', cash: 3500, stars: 1, plot: 0, dayLimit: 9, medals: [5, 7, 9], mods: { kids: 0.1 },
+      special: [{ type: 'tasting', day: 3, window: 2, by: 4 }], // Dec 9 2026: Fern the Food Critic books a table (was: $900 cash on hand)
+      reqs: [{ id: 'served', label: 'Serve guests', target: 215 }, { id: 'menu', label: 'Menu items on offer', target: 5 }, { id: 'special', label: 'Fern\'s Tasting Table delivered', target: 1 }, { id: 'rating', label: 'Guest rating', target: 58 }],
       build: [['lane', 19, 15], ['lane', 22, 15], ['arcade', 26, 15], ['arcade', 27, 15], ['snack', 19, 24], ['pizza', 23, 24], ['restroom', 27, 25]] },
     ticket: { name: 'Ticket Town', town: 'Tokenburg', blurb: 'Tokens, tickets and tiny plastic spiders. Run the prize counter like a bank, with better prizes.', cash: 5500, stars: 2, plot: 1, dayLimit: 8, medals: [5, 6, 8], mods: { kids: 0.15 },
       reqs: [{ id: 'prizes', label: 'Prizes handed out', target: 70 }, { id: 'attypes', label: 'Different attraction types', target: 5 }, { id: 'served', label: 'Serve guests', target: 360 }, { id: 'rating', label: 'Guest rating', target: 60 }],
@@ -414,8 +418,8 @@
     crew: { name: 'Staff Meeting', town: 'Payrollton', blurb: 'Wages are up 25% and everybody wants a raise and a nap. Build a crew that is actually good at things.', cash: 7000, stars: 3, plot: 1, dayLimit: 10, medals: [5, 7, 10], mods: { wage: 1.25 },
       reqs: [{ id: 'staff', label: 'Staff on payroll', target: 8 }, { id: 'skilled', label: 'Staff at skill 3 or more', target: 6 }, { id: 'served', label: 'Serve guests', target: 360 }, { id: 'rating', label: 'Guest rating', target: 55 }, { id: 'cash', label: 'Cash on hand', target: 1500 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['bumper', 26, 13], ['arcade', 16, 22], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22]] },
-    regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 9, medals: [6, 7, 9], mods: { spawn: 0.9 },
-      reqs: [{ id: 'regs', label: 'Regulars met', target: 7 }, { id: 'served', label: 'Serve guests', target: 380 }, { id: 'rating', label: 'Guest rating', target: 60 }],
+    regulars: { name: 'Cheers & Gutters', town: 'Normstown', blurb: 'Everybody knows your name, mostly because Barb has been shouting it. Make friends with the regulars and keep them coming back.', cash: 5000, stars: 2, plot: 1, dayLimit: 9, medals: [5, 7, 9], mods: { spawn: 0.9 },
+      reqs: [{ id: 'regs', label: 'Regulars met', target: 7 }, { id: 'served', label: 'Serve guests', target: 330 }, { id: 'rating', label: 'Guest rating', target: 60 }],
       build: [['lane', 16, 13], ['lane', 19, 13], ['lane', 22, 13], ['claw', 26, 14], ['snack', 20, 24], ['restroom', 29, 24], ['shoes', 24, 22], ['ballrack', 16, 22]] },
     acrossstreet: { name: 'Across the Street', town: 'Megaville', blurb: 'MegaBowl Corp just opened across the road. It has 60 lanes, a fog machine and a CEO. Win your customers back one strike at a time.', cash: 8500, stars: 3, plot: 1, dayLimit: 10, medals: [5, 7, 10], mods: { rival: 0.35 },
       reqs: [{ id: 'rating', label: 'Guest rating', target: 60 }, { id: 'served', label: 'Serve guests', target: 350 }, { id: 'tourneys', label: 'Tournaments hosted', target: 2 }],
@@ -423,14 +427,16 @@
     inspector: { name: 'Inspection Day', town: 'Mildew Heights', blurb: 'Inspector Crumb has a clipboard and a flashlight. Keep your rating up, fix what is broken and build restrooms. Two bad days in a row and she shuts you down.', cash: 7500, stars: 3, plot: 1, dayLimit: 10, medals: [5, 7, 10], ratingFloor: 45, rating: 56,
       reqs: [{ id: 'rating', label: 'Guest rating', target: 60 }, { id: 'restroom', label: 'Own restrooms', target: 4 }, { id: 'served', label: 'Serve guests', target: 280 }],
       build: [['lane', 16, 13, 45], ['lane', 19, 13, 40], ['lane', 22, 13, 55], ['arcade', 26, 14, 35], ['arcade', 27, 14, 30], ['snack', 20, 24, 40], ['restroom', 29, 24, 30]] },
-    revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 10, medals: [5, 7, 10], mods: { teen: 0.12 },
-      reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'rating', label: 'Guest rating', target: 62 }, { id: 'served', label: 'Serve guests', target: 440 }],
+    revival: { name: 'Roller Revival', town: 'Rollerton', blurb: 'Rollerton lost its roller rink in 1987 and has talked about nothing else since. Bring the wheels back, add an Escape Room for the grown-ups, and make the place the talk of the county again.', cash: 11000, stars: 4, plot: 2, dayLimit: 10, medals: [6, 8, 10], mods: { teen: 0.12 },
+      special: [{ type: 'reunion', day: 3, window: 2, by: 5 }], // Dec 9 2026: the class of 1987 wants one more skate night
+      reqs: [{ id: 'rink', label: 'Own a Roller Rink', target: 1 }, { id: 'escape', label: 'Own an Escape Room', target: 1 }, { id: 'special', label: 'Class of \'87 Skate Night delivered', target: 1 }, { id: 'rating', label: 'Guest rating', target: 62 }, { id: 'served', label: 'Serve guests', target: 440 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['arcade', 22, 12], ['arcade', 23, 12], ['pinball', 25, 12], ['snack', 14, 24], ['soda', 17, 24], ['restroom', 27, 24], ['ballreturn', 14, 20], ['ballreturn', 17, 20]] },
     recession: { name: 'Penny Pinchers', town: 'Thriftbury', blurb: 'Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.', cash: 6500, stars: 4, plot: 2, dayLimit: 10, medals: [6, 8, 10], mods: { wage: 1.4, cost: 1.3, wallet: 0.7 },
       reqs: [{ id: 'served', label: 'Serve guests', target: 500 }, { id: 'profit', label: 'Profit in a single day', target: 450 }, { id: 'rating', label: 'Guest rating', target: 62 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['snack', 14, 24], ['pizza', 18, 24], ['restroom', 24, 24], ['party', 28, 22]] },
     franchise1: { name: 'Franchise: Location One', town: 'Duplicate Springs', blurb: 'Your accountant says you should open a second location. Your accountant has never opened a second location. Grow big, grow fast.', cash: 14000, stars: 3, plot: 2, dayLimit: 11, medals: [6, 8, 11], mods: { contracts: true },
-      reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'cdone', label: 'Contracts completed', target: 3 }, { id: 'cash', label: 'Cash on hand', target: 5000 }],
+      reqs: [{ id: 'lanes', label: 'Own bowling lanes', target: 8 }, { id: 'attypes', label: 'Different attraction types', target: 7 }, { id: 'ckinds', label: 'Different kinds of booking delivered', target: 3 }, { id: 'special', label: 'The grand opening for the town council', target: 1 }, { id: 'cash', label: 'Cash on hand', target: 5000 }], // Dec 9 2026: was 3 contracts of any kind
+      special: [{ type: 'opening', day: 4, window: 2, by: 6 }],
       build: [['lane', 12, 12], ['lane', 15, 12], ['lane', 18, 12], ['lane', 21, 12], ['bumper', 26, 12], ['laser', 31, 12], ['arcade', 12, 22], ['snack', 16, 24], ['soda', 18, 24], ['restroom', 24, 24], ['party', 28, 22], ['shoes', 21, 22]] },
     franchise2: { name: 'Franchise: Location Two', town: 'Triplet Bay', blurb: 'Location Two has a rival, a restless staff and a coupon problem. Hold a tournament, beat Big Lou, and keep both feet on the lanes.', cash: 16000, stars: 4, plot: 2, dayLimit: 12, medals: [7, 9, 12], mods: { contracts: true, rival: 0.25, wage: 1.15 }, maxFailed: 3,
       reqs: [{ id: 'owner', label: 'Beat Big Lou', target: 2 }, { id: 'tourneys', label: 'Tournaments hosted', target: 3 }, { id: 'cgreat', label: 'Five-star contracts', target: 2 }],
@@ -464,20 +470,24 @@
       days: { 2: [['mayor', 'I heard a rumor that you might not leave immediately. That is a good rumor. Please keep it alive.']] },
       outro: [['mayor', 'The alley glows! The floor shines! The smell is only mostly gone!'], ['mayor', 'Gutter Falls will never forget you. Or the pretzel.']] },
     pizza: { intro: [['pia', 'Crustville! Population 4,000, pizza consumption 40,000. I checked twice.'], ['pia', 'Keep the menu stocked or the town will riot. Politely. With coupons.']],
-      days: { 2: [['pia', 'Reminder: the pizza counter is not a beanbag chair. Ask me how I know.']], 5: [['pia', 'Fern the Food Critic just booked a table. She has opinions about crust. And sauce. And your face.']] },
+      days: { 2: [['pia', 'Reminder: the pizza counter is not a beanbag chair. Ask me how I know.']], 3: [['pia', 'Fern the Food Critic wants a tasting table: five dishes, Lane Tables and a Server bringing it all over. She has opinions about crust. And sauce. And your face.']] },
       outro: [['pia', 'The town is fed. Spiritually, financially and cheesily.'], ['pia', 'Next stop: families. Many small ones. They have sticky hands.']] },
     birthday: { intro: [['mayor', 'Cakewood! Population: 60% under the age of nine.'], ['mayor', 'Every Saturday is a birthday. Every birthday is a crisis. Good luck.']],
-      days: { 2: [['pia', 'One party brought a pony. We do not have a pony policy. We have one now.']] },
-      outro: [['mayor', 'Party after party, and only one cake incident.'], ['pia', 'The cake incident is still being investigated.']] },
+      days: { 2: [['pia', 'One party brought a pony. We do not have a pony policy. We have one now.'], ['pia', 'Toddlers book playdates, teens book Teen Nights (evenings only, and they want air hockey and pinball). Deliver one of each kind.']],
+        3: [['mayor', 'My grandson Theo turns six. He wants a SUPERHERO party: sixteen kids, a photo booth, neon, ice cream and Sir Strikealot himself.'], ['mayor', 'Book it by tomorrow night. Please. His mother is very organized.']],
+        4: [['pia', 'Two perfect parties in a row and Cakewood will name a cake after you. Order the cake, stock the shoes, keep the lanes working.']] },
+      outro: [['mayor', 'Party after party, a superhero in every lane, and only one cake incident.'], ['pia', 'The cake incident is still being investigated.']] },
     resort: { intro: [['mayor', 'Pine Harbor welcomes you! Please note that everything costs 30% more. The lake demands it.'], ['pia', 'Tourists tip well, complain loudly and leave their sunglasses everywhere.']],
-      days: { 2: [['pia', 'A guest asked if the lanes come with a sea view. They do not. Sell it anyway.']] },
+      days: { 2: [['pia', 'A guest asked if the lanes come with a sea view. They do not. Sell it anyway.']], 3: [['mayor', 'A tour bus wants a Lakeview afternoon: two lanes, hot dogs brought to a Lane Table by a Server. Tourists do not walk to food. Book it by tomorrow.']] },
       outro: [['pia', 'Your till is heavy, your guests are sunburnt and your pretzels are artisanal.'], ['lou', 'Artisanal pretzels. The kid has gone fancy. I respect it.']] },
     ticket: { intro: [['pia', 'Tokenburg: the one place where a plastic spider is a legitimate form of currency.'], ['pia', 'Run the arcade, keep the prize counter stocked and never, ever run out of the good prizes.']],
       days: { 2: [['pia', 'Wanda Claw-Queen was seen outside. She is looking at your claw machine like it owes her money.']], 5: [['pia', 'A child traded 4,000 tickets for a plush pin. He cried tears of joy. Let that sink in.']] },
       outro: [['pia', 'You handed out a shocking number of prizes. The spider supplier sent a fruit basket.'], ['spare', 'In Tokenburg you are a legend, with a little plastic spider for a crown.']] },
     league: { intro: [['lou', 'Perfect City! Where every game is a perfect game, and also a lot of arguing.'], ['lou', 'Lenny runs the league. Do not speak to Lenny unless you are prepared for volume.']],
-      days: { 3: [['lou', 'LENNY HAS REQUESTED ADDITIONAL LANES. HE REQUESTED THEM LOUDLY.']] },
-      outro: [['lou', 'Tournaments hosted, lanes built, trophies engraved. You have the makings of a real owner.'], ['lou', 'Now go find clients. Real money comes from clients, and real clients have opinions.']] },
+      days: { 2: [['lou', 'The Perfect City Open: qualifiers first, then the semi-final, then the final. One round at a time, and each one booked ahead.'], ['lou', 'Get the heavy balls and the big shoes in. These bowlers have feet like canoes.']],
+        3: [['lou', 'LENNY HAS REQUESTED ADDITIONAL LANES. HE REQUESTED THEM LOUDLY. The semi-final draws a crowd: hire some Security.']],
+        4: [['lou', 'Channel 6 wants the final. TV means a scoreboard, two handymen keeping the lanes perfect, and somebody on your crew who knows what they are doing. Train them up.']] },
+      outro: [['lou', 'Qualifiers, semi-final and a final on TV. Lenny cried. Loudly. You have the makings of a real owner.'], ['lou', 'Now go find clients. Real money comes from clients, and real clients have opinions.']] },
     booked: { intro: [['pia', 'Eventville has an entire calendar. And an entire intern who hates the calendar.'], ['pia', 'Book contracts, block off the right attractions, and do NOT fail more than two.']],
       days: { 4: [['pia', 'A client wants "a classy event but with a pinata". We have said yes to the pinata.']] },
       outro: [['pia', 'The calendar is full, the clients are happy and the intern has been promoted.'], ['chet', 'Well, well. Someone has been busy. Someone I should watch.']] },
@@ -497,13 +507,13 @@
       days: { 2: [['crumb', 'I found a sticky substance. It is on the third lane. I have named it Gerald.']], 6: [['crumb', 'The restrooms are... adequate. That is high praise. Do not tell anyone I said it.']] },
       outro: [['crumb', 'You pass. I would shake your hand but I do not shake hands. Here is a very small smile.'], ['crumb', 'My report says: "Surprisingly clean. Suspicious. Approved."']] },
     revival: { intro: [['mayor', 'Rollerton! We had a roller rink once. 1987. The disco ball still hangs in the town hall. We salute it on Fridays.'], ['spare', 'A rink for the families, an Escape Room for the clever ones. Get the town rolling again and keep the rating high.']],
-      days: { 2: [['pia', 'Someone asked if the Escape Room has a way out. It does. It is the door. Nobody has tried the door.']], 5: [['mayor', 'Grandpa Gus skated backwards for the first time since 1987. He has asked us to stop clapping.']] },
+      days: { 2: [['pia', 'Someone asked if the Escape Room has a way out. It does. It is the door. Nobody has tried the door.']], 3: [['mayor', 'The class of 1987 wants one more skate night, on the new rink, with neon and a snack bar. Evenings only. They need an answer by tomorrow.']], 5: [['mayor', 'Grandpa Gus skated backwards for the first time since 1987. He has asked us to stop clapping.']] },
       outro: [['mayor', 'The wheels are back! Rollerton is rolling! I have declared a public holiday, which I am not allowed to do.'], ['chet', 'Roller skates. Escape rooms. Is there anything you will not put in a bowling alley? Do not answer that.']] },
     recession: { intro: [['pia', 'Thriftbury. Nobody has any money and everything costs more. Even the coupons are on sale.'], ['pia', 'Wages up 40%, costs up 30%, wallets down 30%. I have been calling this "a challenge". I do not mean it.']],
       days: { 3: [['pia', 'Guests are splitting one pretzel into twelve pieces. We are calling it a "tasting menu".']], 7: [['pia', 'We have a profit! A small one. I did not cry. It is just allergies.']] },
       outro: [['pia', 'Somehow you made money in a place where money fled. I am running out of ways to be impressed.'], ['chet', 'Cheap alley, cheap thrills, cheap trophy. I am bored of this. Franchise time.']] },
     franchise1: { intro: [['pia', 'Duplicate Springs! The town where everything looks like everything else. It is on purpose.'], ['pia', 'We are expanding. The bank is nervous. The bank is always nervous. It is in the bank\'s nature.']],
-      days: { 3: [['lou', 'A second location means a second set of problems. Congratulations on the second set.']], 8: [['pia', 'We have 8 lanes, a calendar and a pigeon. The pigeon is on the calendar.']] },
+      days: { 3: [['lou', 'A second location means a second set of problems. Congratulations on the second set.']], 4: [['pia', 'The town council wants a grand opening: six lanes, laser tag, the party room, a scoreboard with the town\'s name on it and Sir Strikealot to cut the ribbon. Book it by tomorrow.']], 8: [['pia', 'We have 8 lanes, a calendar and a pigeon. The pigeon is on the calendar.']] },
       outro: [['pia', 'Location One is open. It has your face on a sign. Your face looks nervous.'], ['lou', 'Keep going, kid. You are a chain now. A small, anxious chain.']] },
     franchise2: { intro: [['pia', 'Triplet Bay. Rival next door, staff on edge, coupons everywhere. Your kind of town.'], ['lou', 'Beat me on the lanes, kid. I have been practicing. Mostly in my head.']],
       days: { 4: [['chet', 'I bought the fog machine factory. Let us see you compete with FOG.']], 10: [['lou', 'You are good. I mean it. Good enough to worry me. That is a compliment, so say thanks.']] },
@@ -3338,9 +3348,11 @@
     school:    { name: 'School Field Trip', bumpers: true, ask: { label: 'Hand out snack packs', cost: 40, tip: 'Thirty hungry kids, fed. Fewer meltdowns.' } },
     wedding:   { name: 'Wedding Reception', table: true, ask: { label: 'Flowers and fairy lights', cost: 80, tip: 'The couple will remember it.' } },
     reserve:   { name: 'Reserved', ask: null },
+    final:     { name: 'The Final', trophy: true, ask: { label: 'Channel 6: TV lights and fresh oil', cost: 40, perLane: true, tip: 'The final goes out on TV: lanes in top shape and a buzz boost.' } },
+    skate:     { name: 'Skate Night', table: true, ask: { label: 'A disco ball and an 80s playlist', cost: 90, tip: 'The class of 1987 will skate to it. Slowly.' } },
     theme:     { name: 'Theme Night', ask: null },
   };
-  const CDECO = { birthday: 'birthday', playdate: 'birthday', league: 'league', corporate: 'corporate', fieldtrip: 'school', wedding: 'wedding', reserve: 'reserve' };
+  const CDECO = { opening: 'corporate', tourbus: 'corporate', birthday: 'birthday', playdate: 'birthday', league: 'league', corporate: 'corporate', fieldtrip: 'school', wedding: 'wedding', reserve: 'reserve', teen: 'theme', superparty: 'birthday', bqual: 'tournament', bsemi: 'tournament', bfinal: 'final', tasting: 'corporate', reunion: 'skate' };
   const BRIGHT = [0, 45, 120, 190, 280, 320];
   function decorate(s, src, kind, laneIds, opt) {
     s.decos = s.decos || []; let d = s.decos.find(x => x.src === src); if (d) return d;
@@ -3360,7 +3372,8 @@
     if (s.cash < d.ask.cost) return { ok: false, reason: 'Need $' + d.ask.cost + '.' };
     s.cash -= d.ask.cost; s.stats.dayProfit -= d.ask.cost; d.ask.done = true;
     for (const g of decoGuests(s, d)) { g.mood = clamp(g.mood + 10, 0, 100); g.fun = clamp(g.fun + 6, 0, 100); }
-    if (d.kind === 'league' || d.kind === 'tournament') for (const id of d.lanes) { const o = s.objects.find(q => q.id === id); if (o && !o.broken) o.cond = Math.max(o.cond, maxCond(o)); }
+    if (d.kind === 'final') bumpBuzz(s, 10, 'The final on TV');
+    if (d.kind === 'league' || d.kind === 'tournament' || d.kind === 'final') for (const id of d.lanes) { const o = s.objects.find(q => q.id === id); if (o && !o.broken) o.cond = Math.max(o.cond, maxCond(o)); }
     if (d.kind === 'birthday') { d.cake = true; s.stats.cakes = (s.stats.cakes || 0) + 1; }
     emit(s, { type: 'sfx', name: 'star' }); emit(s, { type: 'cash', x: ENTRANCE.x, y: H - 3, amount: -d.ask.cost });
     return { ok: true };
@@ -3849,13 +3862,23 @@
   const CSLOTS = [{ name: 'Afternoon', start: 12, end: 62 }, { name: 'Evening', start: 68, end: 118 }];
   const CPREP = 12;            // seconds before the start that the attractions are blocked off
   const CTYPES = {
-    playdate: { name: 'Playdate', icon: '\u{1F9F8}', stars: 1, kind: 'kid', n: [6, 8], pay: 260, clients: ['The Okafor twins', 'Mrs. Lindqvist', 'Tiny Tim\'s dad', 'The Park-Reyes family'] },
-    birthday: { name: 'Birthday Party', icon: '\u{1F382}', stars: 3, kind: 'kid', n: [8, 12], pay: 560, clients: ['Brayden\'s mom', 'The Hendersons', 'Ms. Abernathy (age 7)', 'Grandma Pearl'] },
+    playdate: { name: 'Playdate', icon: '\u{1F9F8}', stars: 1, kind: 'kid', n: [6, 8], pay: 260, party: true, clients: ['The Okafor twins', 'Mrs. Lindqvist', 'Tiny Tim\'s dad', 'The Park-Reyes family'] },
+    birthday: { name: 'Birthday Party', icon: '\u{1F382}', stars: 3, kind: 'kid', n: [8, 12], pay: 560, party: true, clients: ['Brayden\'s mom', 'The Hendersons', 'Ms. Abernathy (age 7)', 'Grandma Pearl'] },
     reserve:  { name: 'Lane Reservation', icon: '\u{260E}\u{FE0F}', stars: 1, kind: 'normal', n: [4, 6], pay: 150, clients: ['Dave (called twice)', 'The Hendersons', 'Priya & friends', 'Coach Mulligan', 'A very polite stranger'] },
     league:   { name: 'League Night', icon: '\u{1F3B3}', stars: 1, kind: 'league', n: [8, 10], pay: 760, clients: ['Tri-County Bowling League', 'The Wednesday Wreckers', 'Lenny\'s Lunatics', 'Perfect City Pinheads'] },
     corporate:{ name: 'Corporate Outing', icon: '\u{1F454}', stars: 2, kind: 'normal', n: [8, 12], pay: 980, clients: ['Synergy Dynamics', 'Acme Paperclip Co.', 'Dunder-Spare Paper', 'Totally Legit Financial'] },
     fieldtrip:{ name: 'School Field Trip', icon: '\u{1F68C}', stars: 3, kind: 'kid', n: [14, 18], pay: 900, clients: ['Maple Elementary', 'Mrs. Tibbs\'s class 4B', 'Lakeview Middle School'] },
     wedding:  { name: 'Wedding Reception', icon: '\u{1F492}', stars: 4, kind: 'normal', n: [16, 20], pay: 1900, clients: ['Chloe & Dmitri', 'The Okonkwo-Bell wedding', 'Sam & Sam'] },
+    // Dec 9 2026: bookings only some campaign maps offer (mapOnly: never in the usual pool; a map lists them in pool, chain or special)
+    teen:     { name: 'Teen Night', icon: '\u{1F3A7}', stars: 3, kind: 'teen', n: [8, 10], pay: 620, mapOnly: true, party: true, slots: [1], clients: ['Cakewood High drama club', 'Jaden\'s 15th', 'The robotics team', 'Maya & the whole group chat'] },
+    superparty: { name: 'Superhero Party', icon: '\u{1F9B8}', stars: 3, kind: 'kid', n: [14, 16], pay: 1500, mapOnly: true, party: true, clients: ['The Mayor\'s grandson Theo (age 6)'] },
+    bqual:    { name: 'Open: Qualifiers', icon: '\u{1F3C6}', stars: 1, kind: 'league', n: [10, 10], pay: 520, mapOnly: true, round: 1, clients: ['Perfect City Open'] },
+    bsemi:    { name: 'Open: Semi-final', icon: '\u{1F3C6}', stars: 1, kind: 'league', n: [8, 8], pay: 760, mapOnly: true, round: 2, clients: ['Perfect City Open'] },
+    bfinal:   { name: 'Open: The Final', icon: '\u{1F3C6}', stars: 1, kind: 'league', n: [6, 6], pay: 1200, mapOnly: true, round: 3, clients: ['Perfect City Open (on Channel 6)'] },
+    tasting:  { name: 'Fern\'s Tasting Table', icon: '\u{1F37D}', stars: 1, kind: 'normal', n: [4, 5], pay: 420, mapOnly: true, clients: ['Fern the Food Critic and friends'] },
+    opening:  { name: 'Grand Opening', icon: '\u{1F380}', stars: 3, kind: 'normal', n: [12, 14], pay: 1600, mapOnly: true, clients: ['The Duplicate Springs town council'] },
+    tourbus:  { name: 'Tour Bus Afternoon', icon: '\u{1F68C}', stars: 1, kind: 'normal', n: [10, 12], pay: 1100, mapOnly: true, slots: [0], clients: ['Lakeview Lake Tours (with sunglasses)'] },
+    reunion:  { name: 'Class of \'87 Skate Night', icon: '\u{1F6FC}', stars: 4, kind: 'normal', n: [12, 14], pay: 1400, mapOnly: true, slots: [1], clients: ['Rollerton High, class of 1987'] },
   };
   const CTYPE_IDS = Object.keys(CTYPES);
   const ctr = (s) => s.contracts || (s.contracts = { offers: [], booked: [], done: 0, failed: 0, earned: 0, great: 0, log: [], nextId: 1, offerDay: 0 });
@@ -3882,7 +3905,7 @@
     return { reqs, ready: reqs.every(q => q.ok), missing: reqs.filter(q => !q.ok).length };
   }
   function makeReqs(s, type, n) {
-    const lv = clamp(s.stars, 1, 5), R = [], O = (t, k) => { if (isUnlocked(s, t)) R.push({ k: 'obj', type: t, n: k }); }, B = (w, k) => R.push({ k: 'ball', w, n: k }), H = (b, k) => R.push({ k: 'shoe', b, n: k }), M = (id) => { if (isUnlocked(s, MENU[id].at)) R.push({ k: 'menu', id }); };
+    const lv = clamp(s.stars, 1, 5), R = [], O = (t, k) => { if (isUnlocked(s, t)) R.push({ k: 'obj', type: t, n: k }); }, B = (w, k) => R.push({ k: 'ball', w, n: k }), H = (b, k) => R.push({ k: 'shoe', b, n: k }), M = (id) => { if (isUnlocked(s, MENU[id].at)) R.push({ k: 'menu', id }); }, S = (t, k) => { if (s.stars >= STAFF_DEFS[t].unlock) R.push({ k: 'staff', type: t, n: k }); };
     if (type === 'reserve') { O('lane', n > 4 ? 2 : 1); B(10, 2); B(12, 2); H('s8', 2); H('s10', 2); }
     else if (type === 'playdate') { O('lane', 2); O('arcade', 2); M('soda'); B(6, 2); B(8, 2); H('y', n); }
     else if (type === 'birthday') { O('party', 1); O('lane', 2); O('arcade', lv >= 4 ? 3 : 2); M('slice'); M('soda'); B(6, 3); B(8, 3); H('y', n); }
@@ -3890,12 +3913,25 @@
     else if (type === 'corporate') { O('lane', 3); O('minigolf', 1); O('restroom', 2); M('slice'); M('soda'); B(10, 3); B(12, 3); H('s8', 3); H('s10', 3); H('s12', 2); }
     else if (type === 'fieldtrip') { O('ballpit', 1); O('arcade', 3); O('lane', 2); M('candy'); M('soda'); B(6, 4); B(8, 4); H('y', Math.min(10, n)); H('s6', 4); }
     else if (type === 'wedding') { O('party', 1); O('lane', 4); O('laser', 1); M('slice'); M('soda'); M('pretzel'); B(10, 3); B(12, 3); H('s8', 4); H('s10', 4); }
+    // Dec 9 2026, map bookings: each asks for something the map's usual play does not (FLAG: every list here)
+    else if (type === 'teen') { O('lane', 2); O('airhockey', 1); O('pinball', 1); M('nachos'); M('soda'); B(10, 2); B(12, 2); H('s6', 4); H('s8', 4); }
+    else if (type === 'superparty') { O('party', 1); O('lane', 2); O('arcade', 2); O('photobooth', 1); O('neon', 1); M('slice'); M('soda'); M('icecream'); B(6, 3); B(8, 3); H('y', 10); S('mascot', 1); } // Sir Strikealot hosts; a photo booth and neon for the theme
+    else if (type === 'bqual') { O('lane', 3); B(14, 3); B(16, 3); H('s10', 3); H('s12', 3); M('soda'); }
+    else if (type === 'bsemi') { O('lane', 4); B(14, 4); B(16, 4); H('s10', 4); H('s12', 4); M('soda'); M('pretzel'); S('security', 1); } // a crowd comes to watch
+    else if (type === 'bfinal') { O('lane', 5); O('scoreboard', 1); B(14, 4); B(16, 4); H('s10', 4); H('s12', 4); M('soda'); M('pretzel'); S('security', 1); S('handyman', 2); } // TV: a scoreboard, and lanes in tournament shape
+    else if (type === 'tasting') { O('pizza', 1); O('lane', 1); O('lanetable', 2); M('slice'); M('nachos'); M('hotdog'); M('icecream'); M('soda'); S('server', 1); } // table service for a critic
+    else if (type === 'opening') { O('lane', 6); O('laser', 1); O('party', 1); O('scoreboard', 1); M('slice'); M('soda'); M('pretzel'); B(12, 3); B(14, 3); H('s8', 5); H('s10', 5); S('mascot', 1); } // the council cuts the ribbon: Sir Strikealot, a scoreboard with the town's name
+    else if (type === 'tourbus') { O('lane', 2); O('lanetable', 1); M('hotdog'); M('soda'); B(10, 2); B(12, 2); H('s8', 4); H('s10', 4); S('server', 1); } // tourists want lunch brought to the lane
+    else if (type === 'reunion') { O('rink', 1); O('lane', 2); O('neon', 1); M('soda'); M('pretzel'); M('hotdog'); B(12, 2); B(14, 2); H('s8', 4); H('s10', 4); }
     return R;
   }
-  function makeOffer(s) {
-    const C = ctr(s), pool = CTYPE_IDS.filter(t => s.stars >= CTYPES[t].stars || (s.mods && s.mods.contracts && s.stars >= CTYPES[t].stars - 1));
-    if (!pool.length) return null;
-    const bias = s.mods && s.mods.offerBias, type = bias && pool.includes(bias) && rand(s) < 0.5 ? bias : pick(s, pool), T = CTYPES[type], n = Math.round(rr(s, T.n[0], T.n[1])); // a map can favour one kind of booking (Birthday Capital: birthdays)
+  function makeOffer(s, force) {
+    const sc = s.scenario && SCENARIOS[s.scenario], C = ctr(s);
+    const pool = sc && sc.pool ? sc.pool.slice() : CTYPE_IDS.filter(t => !CTYPES[t].mapOnly && (s.stars >= CTYPES[t].stars || (s.mods && s.mods.contracts && s.stars >= CTYPES[t].stars - 1))); // a map can list its own kinds of booking (Dec 9 2026)
+    if (!pool.length && !force) return null;
+    if (sc && sc.pool && !force) { const fresh = pool.filter(t => !C.offers.some(o => o.type === t)); if (fresh.length) pool.splice(0, pool.length, ...fresh); } // a map's own list: a kind not already on the board
+    const bias = s.mods && s.mods.offerBias, bl = Array.isArray(bias) ? bias.filter(b => pool.includes(b)) : (bias && pool.includes(bias) ? [bias] : []);
+    const type = force || (bl.length && rand(s) < (Array.isArray(bias) ? 0.75 : 0.5) ? pick(s, bl) : pick(s, pool)), T = CTYPES[type], n = Math.round(rr(s, T.n[0], T.n[1])); // a map can favour some kinds of booking (Birthday Capital: parties)
     const pay = Math.round(T.pay * (0.8 + 0.12 * clamp(s.stars, 1, 5)) * rr(s, 0.9, 1.15) / 10) * 10;
     const reqs = makeReqs(s, type, n);
     const offer = { id: C.nextId++, type, client: pick(s, T.clients), n, kind: T.kind, pay, deposit: Math.round(pay * 0.3 / 10) * 10, penalty: Math.round(pay * 0.25 / 10) * 10, reqs, expires: s.day + 5, from: s.day + 1 };
@@ -3905,8 +3941,27 @@
   function refreshOffers(s) {
     if (!contractsOpen(s)) return; const C = ctr(s);
     C.offers = C.offers.filter(o => o.expires >= s.day);
-    let guard = 0, added = 0; while (C.offers.length < (HOOKS.offerCap ? HOOKS.offerCap(s) : 3) && guard++ < 10) { const o = makeOffer(s); if (o) { C.offers.push(o); added++; } else break; }
+    mapOffers(s);
+    let guard = 0, added = 0; while (C.offers.filter(o => !o.map).length < (HOOKS.offerCap ? HOOKS.offerCap(s) : 3) && guard++ < 10) { const o = makeOffer(s); if (o) { C.offers.push(o); added++; } else break; }
     if (added && s.day > 1 && !s.staff.some(q => q.type === 'booker')) emit(s, { type: 'toast', text: '\u{260E}\u{FE0F} The phone is ringing: ' + added + ' new booking request' + (added > 1 ? 's' : '') + '. Open Contracts to schedule (or hire a Booking Assistant).' });
+  }
+  // Map bookings (Dec 9 2026, Andy: "don't just make it longer, give them more to do"). A map's chain is a run of bookings
+  // in order (Championship Town's bracket: qualifiers, semi-final, final): the next one waits on the board until the one
+  // before it is delivered, and a round that fails or goes badly comes back to be played again. A map's special is a big
+  // one-off request that arrives on a set morning, must be booked within its window and held by its day; missed, the
+  // client calls back the next morning with less time. Map bookings never take a slot from the usual requests.
+  function mapOffers(s) {
+    const sc = s.scenario && SCENARIOS[s.scenario]; if (!sc || s.scDone || !contractsOpen(s)) return;
+    const C = ctr(s), live = (t) => C.offers.some(o => o.type === t) || C.booked.some(c => c.type === t && c.phase !== 'done');
+    if (sc.chain) { const t = sc.chain[C.chainAt || 0];
+      if (t && !live(t)) { const o = makeOffer(s, t); o.map = true; o.expires = s.day + 30; o.from = s.day + 1; C.offers.unshift(o); /* the map's own request at the top of the board */
+        emit(s, { type: 'toast', text: CTYPES[t].icon + ' ' + CTYPES[t].name + ' is on the board: book it in Contracts (tomorrow or later), then make every requirement green.' }); } }
+    for (const sp of sc.special || []) {
+      const K = C.kinds || {}, nx = (C.spNext || (C.spNext = {}))[sp.type] || sp.day; if (K[sp.type] || live(sp.type) || s.day < nx) continue;
+      const late = s.day > sp.day, o = makeOffer(s, sp.type); o.map = true; o.expires = s.day + sp.window - 1; o.by = Math.max(sp.by, s.day + 2) + (late ? 1 : 0); o.from = s.day + 1; C.offers.unshift(o);
+      C.spNext[sp.type] = o.expires + 1;
+      emit(s, { type: 'toast', text: CTYPES[sp.type].icon + ' ' + (late ? 'They called back: ' : 'Big request: ') + CTYPES[sp.type].name + ' for ' + o.client + '. Book it by day ' + o.expires + ', for day ' + o.by + ' at the latest.' });
+    }
   }
   // The phone rings: new offers arrive. A Booking Assistant fills the calendar for you.
   function autoBook(s) {
@@ -3931,6 +3986,8 @@
     if (day > s.day + 14) return { ok: false, reason: 'Too far ahead.' };
     if (!CSLOTS[slot]) return { ok: false, reason: 'Pick Afternoon or Evening.' };
     if (slotTaken(s, day, slot)) return { ok: false, reason: 'That slot is already booked.' };
+    { const o = C.offers[i], T = CTYPES[o.type]; if (T.slots && !T.slots.includes(slot)) return { ok: false, reason: T.name + ' is ' + T.slots.map(k => CSLOTS[k].name.toLowerCase()).join(' or ') + ' only.' };
+      if (o.by && day > o.by) return { ok: false, reason: o.client + ' need it by day ' + o.by + '.' }; }
     const o = C.offers.splice(i, 1)[0];
     const c = Object.assign({}, o, { day, slot, phase: 'booked', sats: [], played: 0, left: 0, guestIds: [], bookedDay: s.day });
     C.booked.push(c); C.booked.sort((a, b) => a.day - b.day || a.slot - b.slot);
@@ -3942,7 +3999,7 @@
     const C = ctr(s), c = contractById(s, id); if (!c) return { ok: false };
     if (c.phase !== 'booked') return { ok: false, reason: 'Too late to cancel: the event is under way.' };
     const fee = Math.round(c.pay * 0.1); s.cash -= c.deposit + fee; s.stats.dayProfit -= c.deposit + fee; s.rating = clamp(s.rating - 1, 0, 100);
-    C.booked = C.booked.filter(q => q !== c); pa(s, c.client + ' were told their ' + CTYPES[c.type].name + ' is off. They have a lot of feelings about it.'); return { ok: true, fee };
+    C.booked = C.booked.filter(q => q !== c); pa(s, c.client + ' were told their ' + CTYPES[c.type].name + ' is off. They have a lot of feelings about it.'); mapResult(s, c, 'cancel'); return { ok: true, fee };
   }
   function reserve(s, c) {
     if (c.phase === 'prep' || c.phase === 'active') { const sl = CSLOTS[c.slot], kind = CDECO[c.type]; if (kind) setTimeout0(s, c, kind, sl); }
@@ -3969,6 +4026,18 @@
     C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: 'failed', net: -c.penalty }); C.log.length = Math.min(C.log.length, 12);
     emit(s, { type: 'contract', stage: 'fail', id: c.id, title: CTYPES[c.type].name, client: c.client, why, loss }); emit(s, { type: 'sfx', name: 'bad' }); s.stats.events++;
     pa(s, c.client + ' showed up for their ' + CTYPES[c.type].name + ' and left disappointed. Refund plus a $' + c.penalty + ' apology fee. Ouch.');
+    mapResult(s, c, 'failed');
+  }
+  // what a finished booking means for the map's goals (Dec 9 2026): kinds delivered, the perfect-party streak, the bracket
+  function mapResult(s, c, grade) {
+    const C = ctr(s), T = CTYPES[c.type] || {}, ok = grade === 'great' || grade === 'ok';
+    if (ok) { C.kinds = C.kinds || {}; C.kinds[c.type] = (C.kinds[c.type] || 0) + 1; }
+    if (T.party && grade !== 'cancel') { C.streak = grade === 'great' ? (C.streak || 0) + 1 : 0; C.bestStreak = Math.max(C.bestStreak || 0, C.streak); }
+    const sc = s.scenario && SCENARIOS[s.scenario];
+    if (sc && sc.chain && sc.chain[C.chainAt || 0] === c.type) {
+      if (ok) { C.chainAt = (C.chainAt || 0) + 1; const nx = sc.chain[C.chainAt]; if (nx) mapOffers(s); emit(s, { type: 'toast', text: nx ? '\u{1F3C6} Round ' + C.chainAt + ' of ' + sc.chain.length + ' done! Next: ' + CTYPES[nx].name + '. Book it for tomorrow or later.' : '\u{1F3C6} The final is over. Perfect City has a champion, and so do you.' }); }
+      else if (grade !== 'cancel') emit(s, { type: 'toast', text: '\u{1F3C6} The ' + T.name + ' went badly: the league asks you to run it again. It is back on the board.' });
+    }
   }
   function contractStart(s, c) {
     const st = reqStatus(s, c);
@@ -3986,7 +4055,7 @@
     pa(s, 'Welcome ' + c.client + '! Your ' + CTYPES[c.type].name + ' begins now. Please ignore the pigeon.');
   }
   function contractEnd(s, c) {
-    const C = ctr(s), at0 = s.objects.find(o => o.type === 'lane' && o.resv === c.id) || s.objects.find(o => o.resv === c.id) || s.objects.find(o => o.type === 'desk'); release(s, c);
+    const C = ctr(s), at1 = s.objects.find(o => o.type === 'lane' && o.resv === c.id) || s.objects.find(o => o.resv === c.id) || s.objects.find(o => o.type === 'desk'), at0 = c.at0 ? { x: c.at0.x, y: c.at0.y, w: 0, h: 0 } : at1; release(s, c);
     // guests still in the building count by their mood now (Dec 7 2026 fix: a group still bowling at the end scored 0 and graded "poor")
     const still = s.guests.filter(g => g.contract === c.id && !g.gone).map(g => g.mood), all = c.sats.concat(still);
     const n = c.guestIds.length || c.n, avg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0, played = c.played / n;
@@ -3998,6 +4067,7 @@
     c.phase = 'done'; C.booked = C.booked.filter(q => q !== c);
     C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: grade, net: pay }); C.log.length = Math.min(C.log.length, 12);
     if (C.done >= 1) unlock(s, 'FIRST_CONTRACT'); if (C.great >= 5) unlock(s, 'CONTRACT_ACE');
+    mapResult(s, c, grade);
     if (HOOKS.contractEnd) HOOKS.contractEnd(s, c, grade);
     emit(s, { type: 'contract', stage: 'result', id: c.id, title: CTYPES[c.type].name, client: c.client, grade, avg: Math.round(avg), played: Math.round(played * 100), pay, bonus: grade === 'great' ? Math.round(c.pay * 0.2) : 0,
       ctype: c.type, first: grade !== 'poor' && C.done === 1, rating: grade === 'poor' ? -3 : grade === 'great' ? 4 : 1, x: at0 ? at0.x + at0.w / 2 : ENTRANCE.x, y: at0 ? at0.y + at0.h / 2 : H - 4, guests: c.guestIds.slice() }); // for the celebration (Dec 8 2026)
@@ -4016,6 +4086,9 @@
       } else if (c.phase === 'active') {
         if (s.day > c.day || s.dayTime >= sl.end) {
           c.phase = 'ending'; c.endAt = s.time + 22;
+          // (Dec 9 2026) the slot is over: its attractions are free for the next booking now (an evening booking that starts
+          // while the afternoon's guests are still walking out failed with "Party Room (have 0)")
+          { const o = s.objects.find(q => q.type === 'lane' && q.resv === c.id) || s.objects.find(q => q.resv === c.id); if (o) c.at0 = { x: o.x + o.w / 2, y: o.y + o.h / 2 }; for (const q of s.objects) if (q.resv === c.id) q.resv = 0; }
           for (const g of s.guests) if (g.contract === c.id && !g.exiting && g.state !== 'leaving') { g.exiting = true; if (g.state === 'queue') leaveQueue(s, g); if (g.state !== 'using') sendOut(s, g); }
         }
       } else if (c.phase === 'ending') {
@@ -4323,6 +4396,12 @@
       case 'rink': return count(s, 'rink');
       case 'escape': return count(s, 'escape');
       case 'records': return (s.stats && s.stats.records) || 0;
+      // Dec 9 2026: map bookings
+      case 'bracket': return (s.contracts && s.contracts.chainAt) || 0;
+      case 'pkinds': { const K = (s.contracts && s.contracts.kinds) || {}; return ['playdate', 'teen', 'birthday'].filter(t => K[t]).length; }
+      case 'ckinds': return Object.keys((s.contracts && s.contracts.kinds) || {}).length;
+      case 'pstreak': return (s.contracts && s.contracts.bestStreak) || 0;
+      case 'special': { const sc = SCENARIOS[s.scenario], K = (s.contracts && s.contracts.kinds) || {}; return sc && sc.special ? sc.special.filter(p => K[p.type]).length : 0; }
     }
     return 0;
   }
