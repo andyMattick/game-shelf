@@ -113,6 +113,9 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .cork .none{font-family:var(--hand);font-size:20px;color:#fff5e0;margin:4px 6px;line-height:1.25}
 
 /* ---------- sheets + play frame ---------- */
+.overlay.top{z-index:50}
+#sgText{width:100%;box-sizing:border-box;border-radius:10px;border:2px solid rgba(0,0,0,.25);padding:10px;font:inherit;font-size:16px;resize:vertical;min-height:110px}
+#frame .bar .idea{margin-left:auto}
 .overlay{position:fixed;inset:0;z-index:30;background:rgba(10,20,18,.6);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;animation:fade .2s}
 @keyframes fade{from{opacity:0}}
 .sheet{width:min(560px,100%);max-height:92vh;overflow:auto;background:var(--wall2);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:grid;grid-template-columns:minmax(0,1fr);animation:rise .3s cubic-bezier(.2,1.2,.4,1)}
@@ -182,6 +185,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 <script src="leaderboard.js"></script>
 <script src="net.js"></script>
 <script src="account.js"></script>
+<script src="suggest.js"></script>
 <script src="games/midnight-manor/art.js"></script>
 <script>
 {
@@ -317,8 +321,9 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
     const o = overlay(`<div class="sheet game"><img class="cv" alt="" src="covers/${g.id}.jpg"><div class="body">
       <h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. Play against bots, pass one device around, or share a room code.</p>
       ${updList(g)}
-      <div class="row"><button class="btn play" id="go">Play</button><button class="btn" data-close>Back to the shelf</button></div>
+      <div class="row"><button class="btn play" id="go">Play</button><button class="btn" data-close>Back to the shelf</button><button class="btn" id="idea">💡 Suggest</button></div>
       <div class="mini" id="mini">Checking the score pad</div></div></div>`);
+    o.querySelector('#idea').onclick = () => suggestSheet(g);
     if (g.soon) { o.querySelector('#go').remove(); o.querySelector('#mini').textContent = 'Coming soon. This one is still being finished.'; return; }
     o.querySelector('#go').onclick = () => { close(o); play(g); };
     const top = await Board.top(g.id, true, 5);
@@ -331,9 +336,10 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   function play(g, query) {
     current = g; markPlayed(g.id);
     frame = document.createElement('div'); frame.id = 'frame';
-    frame.innerHTML = `<div class="bar"><button id="back">Shelf</button><b>${esc(g.name)}</b></div><div class="view"><iframe title="${esc(g.name)}" src="games/${g.id}/index.html${query || ''}" allow="clipboard-write; autoplay"></iframe></div>`;
+    frame.innerHTML = `<div class="bar"><button id="back">Shelf</button><b>${esc(g.name)}</b><button id="idea" class="idea" aria-label="Suggest an idea for this game">💡 Idea</button></div><div class="view"><iframe title="${esc(g.name)}" src="games/${g.id}/index.html${query || ''}" allow="clipboard-write; autoplay"></iframe></div>`;
     document.body.appendChild(frame); document.body.style.overflow = 'hidden';
     frame.querySelector('#back').onclick = closeFrame;
+    frame.querySelector('#idea').onclick = () => suggestSheet(g);
     const ifr = frame.querySelector('iframe');
     ifr.addEventListener('load', () => { try { const p = ifr.contentWindow.location.pathname; if (!p.includes('/games/')) closeFrame(); } catch (e) { /* other origin */ } });
     history.replaceState(null, '', '#' + g.id);
@@ -432,13 +438,26 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   document.addEventListener('visibilitychange', renderCork);
 
   // ---------- helpers ----------
+  // ---------- suggestion box (read every week; see SETUP-ONLINE.md, "7. Suggestion box") ----------
+  function suggestSheet(g) {
+    const o = overlay(`<div class="sheet"><div class="body"><h2>💡 Got an idea?</h2>
+      <p>Tell us what would make <b>${esc(g ? g.name : 'Game Shelf')}</b> better: a new rule, something confusing, a bug, anything. We read every idea each week. Please don't put your name or any personal details in it.</p>
+      <textarea id="sgText" maxlength="500" rows="5" placeholder="My idea is…" aria-label="Your idea"></textarea>
+      <div class="mini" id="sgCount">0 / 500</div>
+      <div class="row"><button class="btn play" id="sgSend" disabled>Send</button><button class="btn" data-close>Cancel</button></div></div></div>`);
+    o.classList.add('top');
+    const t = o.querySelector('#sgText'), b = o.querySelector('#sgSend'), c = o.querySelector('#sgCount');
+    t.addEventListener('input', () => { c.textContent = t.value.length + ' / 500'; b.disabled = t.value.trim().length < 3; });
+    b.onclick = async () => { b.disabled = true; try { const r = await Suggest.send(g ? g.id : 'shelf', t.value); close(o); toast(r === 'sent' ? 'Thanks! Your idea is in the box.' : 'Thanks! It will send when you are back online.'); } catch (e) { b.disabled = false; toast('Write a few more words first.'); } };
+    setTimeout(() => t.focus(), 50);
+  }
   function overlay(html) { const o = document.createElement('div'); o.className = 'overlay'; o.innerHTML = html; o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) close(o); }); $('#overlayRoot').appendChild(o); const f = o.querySelector('button,input'); if (f) f.focus(); return o; }
   function close(o) { o.remove(); }
   function toast(t) { const n = document.createElement('div'); n.className = 'toast'; n.textContent = t; document.body.appendChild(n); setTimeout(() => n.remove(), 2600); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = document.querySelector('.overlay'); if (o) close(o); } });
 
   const cameFromLink = Acct.fromLink();
-  renderMe(); renderShelf(); renderPad(); renderCork(); renderResume();
+  renderMe(); renderShelf(); renderPad(); renderCork(); renderResume(); try { Suggest.flush(); } catch (e) { /* later */ }
   if (Acct.ready) { Acct.registration(); if (Acct.session()) Acct.sync().then(() => { if (cameFromLink) toast('Signed in.'); Acct.alertsRefresh(); }); checkTurns(); }
   // deep links: index.html#rust-runners opens a game; ?play=<id>&room=CODE joins a room
   const q = new URLSearchParams(location.search), want = q.get('play') || location.hash.slice(1);

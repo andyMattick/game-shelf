@@ -94,3 +94,19 @@ board, a number in the tab title, and a chime). For notifications on your phone 
 
 An alert goes out when an online game has waited on you for 20 seconds, so you don't get pinged while you're already
 looking. Tapping it opens that game. Paused games don't alert. To check it: **You → Test it** shows a sample alert.
+
+## 7. Suggestion box
+Every game's card and the bar above a game you're playing have a **💡 Suggest** button. Players type an idea (no
+name, no sign-in). Ideas wait on the device until the database below is set up, then they send.
+
+To turn it on (about 5 minutes, once):
+1. In Supabase, open **SQL editor**, paste all of `supabase/suggestions.sql`, and run it.
+2. In a new query, run `select public.arcade_suggest_setup();` and copy the key it shows. This is the **reader key**:
+   only you and the weekly reader can read the ideas with it. (Running it again makes a new key and retires the old one.)
+3. On GitHub, open the game-shelf repo, then **Settings → Secrets and variables → Actions → New repository secret**.
+   Name it `SUGGEST_READER_KEY` and paste the key.
+
+Every Monday morning the **Weekly suggestions** action posts the week's ideas as one issue labelled `suggestions`
+(you can also run it by hand from the Actions tab). The weekly review then reads that issue, makes the small fixes
+through pull requests the usual way, and lists the bigger ideas for you to decide.
+
