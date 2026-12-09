@@ -135,6 +135,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-09",
+   "text": "📝 always visible, tap a worker to see Now/Next/jobs and add a job, hours and overtime on the staff calendar, campaign retimed to 12-18 h"
+  },
+  {
+   "date": "2026-12-09",
    "text": "📝 Your list button, camera flies to each job, jobs assigned to workers go first on their next shift"
   },
   {
@@ -160,10 +164,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Weekly staff calendar (requests, sick days, Scheduler), guest problems that wait for you, calmer first days, desk line clears at closing, smaller cards on phones"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Autosave when you leave the tab and every minute of play, so Continue always works"
   }
  ]
 };
