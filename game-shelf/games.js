@@ -23,8 +23,8 @@ window.ARCADE_GAMES = [
     added: '2026-11-29'
   },
   {
-    id: 'last-stand', prefix: 'ls', name: 'Last Stand: 1999', players: '2 to 4 players', time: 'about 45 minutes', band: '#2f6fd6',
-    blurb: 'America invaded on three fronts. Hold 30 cities with laser towers and partisans, or lead the invasion and take 18.',
+    id: 'last-stand', prefix: 'ls', name: 'Last Stand', players: '1 to 4 players, or vs bots', time: '45 to 60 minutes', band: '#2f6fd6',
+    blurb: 'Good news: you discovered alien life three times. Bad news: they all want you dead. Lead the resistance across three cities, work out what you are fighting in the Field Guide, and turn the tide.',
     added: '2026-11-28'
   },
   {
