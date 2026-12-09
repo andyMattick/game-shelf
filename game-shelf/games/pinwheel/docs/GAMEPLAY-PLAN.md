@@ -535,3 +535,51 @@ the same share of the shorter maps.
 10-day expiry on a 10-day map, never turned over. On this map offers now expire after 3 days (`mods.adExpire`), and the
 scripted player turns down an offer it will not take when the board is full (as a player would), puts up neon or plants a
 catch asks for, accepts closed days, and reads the "rating" fine print more carefully. 2/3 (was 1/3, then 0/3).
+
+## 16. More to do on each map, and a smooth climb (BUILT, Dec 9 2026)
+
+Andy (Dec 9, 10:05): "yes. stretch would be good. don't just make it longer, give them more to do."
+
+**Gold days.** The 12-18 hour total at 2x (section 15) holds: 18 maps at an average gold day of 5.5 is all the room
+there is (90 day-lengths of 12 minutes = 18.0 h). So the climb is: chapters 1-3 gold on day 5, chapter 4 on 5, 5, 6, 6,
+chapter 5 on 6, 7 and the finale 9. No map is quicker than one before it (`tests/campaign.test.js` checks the order).
+FLAG for Andy: the coordinator's targets (chapter 2 on 6-7, later chapters 7-9) add up to about 24-26 hours at 2x;
+raising the total is one number per map if he wants it.
+
+**Map bookings** (sim.js `mapOffers`, `mapResult`; `CTYPES` with `mapOnly`). A map can list its own kinds of request:
+- `chain`: bookings in order. Championship Town's Perfect City Open: Qualifiers (3 lanes, heavy balls, big shoes, soda),
+  Semi-final (4 lanes, Security for the crowd, pretzels), The Final (5 lanes, a scoreboard, two handymen, Security, and a
+  Channel 6 ask for TV lights and fresh oil that lifts the buzz). The next round goes on the board when the one before is
+  delivered; a round that goes badly comes back to be played again. They stay on the board and never take a usual slot.
+- `special`: a one-off request on a set morning with a booking window and a last day (Birthday Capital's Superhero Party
+  on day 3: book by day 4, for day 5 at the latest; missed, they call back the next morning with less time).
+  Pizza Panic: Fern's Tasting Table (day 3: five dishes, two Lane Tables, a Server). Lakeview Resort: a tour bus (day 3:
+  hot dogs brought to a Lane Table by a Server). Roller Revival: the Class of '87 Skate Night (day 3, evenings, neon).
+  Franchise One: the town council's Grand Opening (day 4: six lanes, laser tag, party room, scoreboard, Sir Strikealot).
+  Every special arrives on day 3 or later, so an owner who walks away after day 2 never sees it.
+- `pool`: the only usual requests on that map (Cakewood: playdates, Teen Nights, birthdays, lane reservations), each a
+  kind not already on the board.
+- Teen Night (evenings only: air hockey, pinball, nachos and soda) is new.
+
+**New goals.** `bracket` (rounds of the Open played), `pkinds` (Playdate, Teen Night and Birthday each delivered),
+`pstreak` (booked parties graded great in a row; an ok or a failed party breaks it, the best run counts), `special`,
+`ckinds` (different kinds of booking delivered). Map by map:
+- Championship Town (gold 4 -> 5): the Open's three rounds, own 6 lanes, 3 crew trained to skill 3 (was: 2 tournaments, 6 lanes, $500).
+- Birthday Capital (gold 4 -> 5, cash 5,000 -> 6,500): three kinds of party, the superhero party, 2 perfect parties in a row, rating 58 (was: 3 parties, rating 58).
+- Pizza Panic (gold 6 -> 5): $900 cash became Fern's Tasting Table; guests 245 -> 215.
+- Lakeview Resort: guests served (waiting) became 4 attraction types and the tour bus; cash 1,500 -> 1,000.
+- Roller Revival (gold 5 -> 6): adds the Skate Night.
+- Franchise One: 3 contracts of any kind became 3 different kinds, plus the Grand Opening.
+- Booked Solid and Cheers & Gutters (gold 6 -> 5): Cheers' guests 380 -> 330.
+
+**Engine fix.** A booking whose slot has ended lets go of its attractions at once (it used to hold them while its guests
+walked out, so an evening booking on the same day failed with "Party Room (have 0)").
+
+**Contracts card** says "book by day N, for day M at the latest", "evenings only", or "stays on the board until you play
+it", and the map's own request is at the top.
+
+**The scripted player** books a map's requests and the kinds its goals still miss first, builds and hires what they ask
+before booking, books tomorrow when a request is ready, uses both slots of a day on a booking map, only books what it can
+afford to get ready, and on a map of bookings with no cash goal leaves the next star's goals alone (it used to buy land
+and save for the next star's $12,000 there). A request ready now is booked before any build for another one (Booked
+Solid's player used to sit on a build it would not pay for).

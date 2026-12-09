@@ -54,10 +54,10 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 228,
+   "steps": 194,
    "over": true,
-   "finalHash": "0aecc398",
-   "kb": 88
+   "finalHash": "e76b5acb",
+   "kb": 96
   },
   {
    "file": "golden-8919.json",
