@@ -177,6 +177,7 @@
       ${sim ? standingRows() : ''}
       <div class="row"><label for="s-adv" title="Coach Spare suggests the single most useful next step, with a button to do it">Show Coach Spare tips</label><input id="s-adv" type="checkbox" ${settings.advisor !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv2" title="Show every Data tab and every goal from the start, instead of revealing them as they become relevant">Advanced view (show every screen from the start)</label><input id="s-adv2" type="checkbox" ${settings.advancedView ? 'checked' : ''}></div>
+      <div class="row"><label for="s-bowl" title="Watchable: every bowler stands up, gets the ball, lines up, bowls, reacts and sits down (a game for 2 is about an in-game hour). Quick: the same, twice as fast, so lanes turn over faster.">Bowling pace</label><select id="s-bowl" data-ui-setting="bowlPace" data-kind="text"><option value="watch">Watchable</option><option value="quick">Quick</option></select></div>
       <div class="row"><label for="s-edge">Scroll the view when the mouse touches the screen edge</label><input id="s-edge" type="checkbox" data-ui-setting="edgePan" data-kind="bool"></div>
       <div class="row"><label for="s-wasd">WASD moves the camera (D then pans right; Data moves to Shift+D)</label><input id="s-wasd" type="checkbox" data-ui-setting="wasd" data-kind="bool"></div></section>
       <section class="set-sec" data-sec="access"><h4>Accessibility</h4>
@@ -343,7 +344,7 @@
   function scoreboardModal() {
     const sc = sim.scores || { best: [], recent: [] };
     const lanes = sim.objects.filter(o => o.type === 'lane');
-    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? `<div class="row"><span>Now bowling</span><b>${o.anim.name}</b></div>${o.anim.players && o.anim.players.length > 1 ? `<div class="row"><span>Up next</span><b>${o.anim.players.filter(p => p.guest !== o.anim.guest).map(p => p.name).join(', ')}</b></div>` : ''}${scoreboardHTML(o.anim.rolls.slice(0, o.anim.idx || 0))}` : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
+    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? laneScoresHTML(o) : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
     openModal(`<h2>Scoreboard</h2><h4>Top 10 this week</h4>` + (Sim.weekTop(sim).length ? Sim.weekTop(sim).map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No rounds yet this week.</p>') + `<h4>Hall of Fame</h4>` + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
       (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : '') +
       '<h4>Lanes right now</h4><div style="max-height:260px;overflow:auto">' + (live || '<p class="muted">No lanes.</p>') + '</div><button id="m-ok" class="big">Close</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
@@ -880,7 +881,7 @@
     html += `<button id="b-cal" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid ${nreq || wk ? '#ffd23f' : '#ffffff33'}"><span class="nm">\u{1F4C5} Weekly calendar</span><span class="cost">${nreq ? nreq + ' request' + (nreq > 1 ? 's' : '') : ''}</span><span class="bl">${wk ? wk + ' hole' + (wk > 1 ? 's' : '') + ' in the next 7 days' : 'Every post covered for the next 7 days'}${sim.staff.some(q => Sim.sickOn(q, sim.day)) ? ' · \u{1F912} someone is off sick' : ''}</span></button>`;
     html += `<div class="goal" id="staff-now" style="margin:4px 0 8px"><h4 style="margin:0 0 4px">\u{1F552} On now (${onNow.length} of ${sim.staff.length})</h4>` +
       (onNow.length ? `<div style="font-size:12px">${onNow.map(q => `${q.name.split(' ')[0]} <span class="muted">${STAFF_DEFS[q.type].name}</span>`).join(' · ')}</div>` : '<div class="muted" style="font-size:12px">Nobody is on the floor right now.</div>') +
-      sim.staff.filter(q => q.off === 'break').map(q => `<div style="font-size:12px;color:#ffd23f">\u2615 ${q.name} on break, back in ${Math.max(0, Math.ceil(q.brk.left))} s</div>`).join('') +
+      sim.staff.filter(q => q.off === 'break').map(q => `<div style="font-size:12px;color:#ffd23f">\u2615 ${q.name} on break, back in ${Sim.realSecs(q.brk.left)}</div>`).join('') +
       holes.map(h => `<div class="req" style="color:#ff8fa3;font-size:12px"><span>\u26A0 ${h.text}</span><button class="mini" data-hirehole="${h.type}:${h.half === 'pm' ? 'pm' : 'am'}" title="Hire someone for that shift">Hire</button></div>`).join('') +
       (sim.vacant || []).map(v => `<div style="font-size:12px" class="muted">${v.name} quit on day ${v.day}. <button class="mini" data-closepost="${v.type}" title="Stop counting this post as a hole">Close the post</button></div>`).join('') + '</div>';
     html += `<div class="row" style="font-size:12px;margin:0 0 6px" id="hire-shift"><span>New hires work:</span>${Object.entries(Sim.SHIFTS).map(([k, v]) => `<button data-hshift="${k}" class="${hireShift === k ? 'on' : ''}" title="${v.hours}${k === 'all' ? ' (long hours: stress builds fast)' : ''}" style="padding:2px 6px;font-size:11px;${hireShift === k ? 'outline:2px solid var(--accent)' : ''}">${v.name}</button>`).join('')}</div><p class="muted" style="margin:-2px 0 6px;font-size:11px">${Sim.SHIFTS[hireShift].hours}, 2 days off a week.</p>`;
@@ -932,7 +933,7 @@
     const rg = Sim.rgoalProgress(sim), tr = (sim.trouble || []).filter(t => t.day === sim.day).slice(0, 6), wp = (sim.problems || []).slice().sort((a, b) => a.due - b.due);
     const sig = JSON.stringify([calm(), gp, sc, !!settings.advancedView, rg, tr.length, tr[0] && tr[0].t, Math.round(sim.buzz || 0), wp.map(p => p.id + (p.worse ? 'w' : '') + Math.ceil((p.due - sim.time) / 5))]); if (sig === goalSig) return; goalSig = sig;
     if (wp.length) ensureCalCss();
-    const wpHtml = wp.length ? `<div class="goal waiting"><h4>\u23F3 Waiting for you (${wp.length})</h4>` + wp.map(p => { const D = Sim.PROBLEMS[p.kind]; return `<div class="req"><span>${D.icon} <b>${D.name}</b>${p.worse ? ' <b style="color:#ff8fa3">worse</b>' : ''} <span class="muted">${Math.max(0, Math.ceil(p.due - sim.time))} s</span></span><button class="mini" data-prob="${p.id}" title="Handle it">Handle it</button></div>`; }).join('') + '</div>' : '';
+    const wpHtml = wp.length ? `<div class="goal waiting"><h4>\u23F3 Waiting for you (${wp.length})</h4>` + wp.map(p => { const D = Sim.PROBLEMS[p.kind]; return `<div class="req"><span>${D.icon} <b>${D.name}</b>${p.worse ? ' <b style="color:#ff8fa3">worse</b>' : ''} <span class="muted">${Sim.realSecs(p.due - sim.time)}</span></span><button class="mini" data-prob="${p.id}" title="Handle it">Handle it</button></div>`; }).join('') + '</div>' : '';
     const rgHtml = rg ? `<div class="goal ${rg.done ? 'done' : ''}"><h4>\u{1F3AF} ${rg.done ? 'Goal met!' : 'Goal of the day'}</h4><div class="req ${rg.done ? 'met' : ''}"><span>${rg.label}</span><span>${rg.value}/${rg.target}</span></div>${rg.done ? '' : hbar(Math.min(1, rg.value / rg.target), 'var(--accent)', '')}<div class="unl">${rg.done ? 'A new one comes tomorrow.' : 'By day ' + rg.until + ' · pays ' + money(rg.reward) + ' and buzz'}</div></div>` : '';
     const trHtml = tr.length ? `<div class="goal trouble"><h4>⚠ Trouble today (${(sim.trouble || []).filter(t => t.day === sim.day).length})</h4>` + tr.map(t => `<div class="req"><span>${t.text}</span><button class="mini" data-show="${t.x},${t.y}" title="Show me">Show</button></div>`).join('') + '</div>' : '';
     const scHtml = sc ? `<div class="goal ${sc.done ? 'done' : ''}"><h4>\u{1F3AF} ${sc.name}${sc.done ? ' \u2713 ' + sc.medal : ''}</h4>` + sc.reqs.map(r => `<div class="req ${r.met ? 'met' : ''}"><span>${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>`).join('') + (sc.dayLimit ? `<div class="unl">Day ${sc.day} of ${sc.dayLimit}</div>` : '') + '</div>' : '';
@@ -943,6 +944,17 @@
     $('goals').innerHTML = (calm() ? '' : wpHtml + trHtml) + scHtml + rgHtml + (adv ? gp.map(full).join('') : (cur >= 0 ? `<div class="muted" style="font-size:12px;margin:0 0 3px">Next star</div>` + full(gp[cur]) : '<div class="goal done"><h4>★★★★★ Every goal complete!</h4></div>') +
       (doneG.length ? `<div class="goal done" style="opacity:.8" title="${doneG.map(g => g.title).join(', ')}"><span class="muted">✓ ${doneG.length} star${doneG.length > 1 ? 's' : ''} earned: ${doneG.map(g => g.title).join(', ')}</span></div>` : '') +
       gp.slice(cur + 1).filter(() => cur >= 0).map(g => `<div class="goal" style="opacity:.6"><span class="muted">\u{1F512} ${'★'.repeat(g.star)} ${g.title}</span></div>`).join(''));
+  }
+  // every bowler's own scoreboard (Dec 8 2026): the bowler who is up is marked, each row only counts that bowler's own balls
+  const curDone = (a) => { const P = a.players && a.players.find(p => p.guest === a.guest); return P ? (P.done || 0) : (a.idx || 0); };
+  function laneScoresHTML(o) {
+    const a = o.anim;
+    if (a && a.players && a.players.length) return a.players.map(P => { const rl = P.rolls.slice(0, P.done || 0), up = P.guest === a.guest;
+      return `<div class="row"><span>${up ? '\u25B6 <b>' + P.name + '</b> <span class="muted">bowling</span>' : P.name}</span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }).join('');
+    if (a) { const rl = a.rolls.slice(0, a.idx || 0); return `<div class="row"><span>Now bowling: <b>${a.name}</b></span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }
+    if (o.lastGame && o.lastGame.length) return '<div class="row"><span class="muted">Last game</span></div>' + o.lastGame.map(P => `<div class="row"><span>${P.name}</span><b>${P.total}</b></div>${scoreboardHTML(P.rolls)}`).join('');
+    if (o.lastScore) return `<div class="row"><span>Last game: <b>${o.lastScore.name}</b></span><b>${o.lastScore.total}</b></div>${scoreboardHTML(o.lastScore.rolls)}`;
+    return '';
   }
   function scoreboardHTML(rolls) {
     const r = Bowling.scoreGame(rolls || []);
@@ -968,9 +980,7 @@
     if (!e || sel.kind !== 'obj' || e.type !== 'lane' || calm()) { lc.classList.add('hidden'); return; } // calm play: the scoreboard is in the Selected panel
     const n = sim.objects.filter(q => q.type === 'lane').indexOf(e) + 1;
     let h = `<h4>Lane ${n}${e.broken ? ' (out of order)' : ''}</h4>`;
-    if (e.anim) { const a = e.anim, rl = a.rolls.slice(0, a.idx || 0); h += `<div class="row"><span>Now bowling: <b>${a.name}</b></span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }
-    else if (e.lastScore) h += `<div class="row"><span>Last game: <b>${e.lastScore.name}</b></span><b>${e.lastScore.total}</b></div>${scoreboardHTML(e.lastScore.rolls)}`;
-    else h += '<p class="muted">Nobody has bowled here yet.</p>';
+    h += laneScoresHTML(e) || '<p class="muted">Nobody has bowled here yet.</p>';
     lc.innerHTML = h; lc.classList.remove('hidden');
   }
   let inspHold = false;
@@ -994,9 +1004,9 @@
         if (d.price > 0) h += `<div class="row"><span>Price</span><b id="i-pv">${money(e.price)}</b></div><input id="i-price" type="range" min="0" max="${Math.max(12, d.price * 3)}" value="${e.price}" aria-label="Ticket price">`;
       }
       if (e.type === 'lane') {
-        if (e.anim) { const a = e.anim; h += `<div class="row"><span>Now bowling</span><span>${a.name}</span></div>${scoreboardHTML(a.rolls.slice(0, (a.idx || 0)))}`; }
+        if (e.anim) h += laneScoresHTML(e);
         if (e.history && e.history.length) h += '<div class="row"><span>Recent scores</span><span>' + e.history.map(r => r.total).join(', ') + '</span></div>';
-        if (!e.anim && e.lastScore) h += `<div class="row"><span>Last game</span><span>${e.lastScore.name} &middot; ${e.lastScore.total}</span></div>${scoreboardHTML(e.lastScore.rolls)}`;
+        if (!e.anim) h += laneScoresHTML(e);
       }
       if (e.type === 'prizecounter') h += `<div class="row"><span>Prizes in stock</span><b class="${Sim.prizeStockTotal(sim) <= 0 ? 'neg' : ''}">${Sim.prizeStockTotal(sim)}</b></div><div class="btns"><button id="i-prizes">Restock (Data)</button></div>`;
       if (e.type === 'desk') { const L = Sim.deskLine(sim, e.id), ck = Sim.deskClerk(sim, e.id), dep = sim.policy && sim.policy.deposit;
@@ -1553,7 +1563,7 @@ body.bigtext #advisor{zoom:1.18}`;
           else { const st = Sim.tourneyStandings(curS); ctx.fillStyle = '#ffd23f'; ctx.fillText('1. ' + (st[0] ? st[0].name.split(' ')[0] + ' ' + st[0].total : '---'), mx + 4, my + 8); ctx.fillStyle = '#fff0d2'; ctx.fillText('2. ' + (st[1] ? st[1].name.split(' ')[0] + ' ' + st[1].total : '---'), mx + 4, my + 15); }
           return; } } let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o._src || o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
       const fr = (rolls) => Bowling.scoreGame(rolls).frames;
-      if (o.anim) { const rl = o.anim.rolls.slice(0, o.anim.idx || 0), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
+      if (o.anim) { const rl = o.anim.rolls.slice(0, curDone(o.anim)), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
       else if (o.lastScore) { nm = o.lastScore.name; sc2 = String(o.lastScore.total); done = 10; }
       Clay.tablet(ctx, mx, my, mw, mh, '#2f1d45');
       ctx.font = 'bold 7px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = o.anim || o.lastScore ? '#fff0d2' : '#8d76a8'; ctx.fillText(nm.length > 9 ? nm.slice(0, 8) + '.' : nm, mx + 5, my + 8);
@@ -1567,20 +1577,38 @@ body.bigtext #advisor{zoom:1.18}`;
     const px = x + info.sx + info.sw / 2, py0 = y + 8 + 17, ballCol = BALL_COLS[o.id % 4], hoodP = { x: x + w - 13, y: y + h - 15 }, gw = Math.max(5, w * 0.13);
     // score plate (bottom-left of the approach), then the ball-return hood
     let txt = 'LANE', col = '#b99ad0';
-    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, o.anim.idx || 0)).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
+    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, curDone(o.anim))).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
     else if (o.lastScore) { txt = String(o.lastScore.total); col = '#ffd23f'; }
     Clay.tablet(ctx, x + 5, y + h - 15, 25, 11, '#4a2d5e'); label(txt, x + 17.5, y + h - 6.4, col, txt === 'LANE' ? 6.5 : 8.5);
     if (!(typeof View3D !== 'undefined' && View3D.on)) laneMonitor(o, x, y, w);
     Clay.hood(ctx, hoodP.x, hoodP.y, 0.7);
     // the whole throw: bowler walks up, swings, ball curves down the lane, pins scatter, sweep bar, respot, ball return
     const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 36, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
-    if (o.anim) {
-      const a = o.anim, n = a.rolls.length, idx = a.idx || 0, tl = Clay.sliceTimeline(a.sub || 0, idx === 0, a.seq ? !!a.next : idx + 1 < n, a.fast !== false, !!(a.seq && a.next && a.players[a.next[0]].guest !== a.guest));
-      const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), knocked = a.rolls[idx], gst = curS && curS.guests.find(q => q.id === a.guest);
-      g.key = o.id + ':' + a.guest + ':' + idx; g.before = before; g.after = Math.max(0, before - knocked); g.respotTo = idx + 1 < n ? Bowling.pinsStanding(a.rolls.slice(0, idx + 1)) : 10;
-      g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph; g.walk = tl.walk; g.carry = tl.carry; g.hoodBall = tl.hoodBall; g.hoodT = ((a.sub || 0) - (a.fast !== false ? 0.52 : 0.72)) * 5; g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
-      const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
-      g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid };
+    if (o.anim && o.anim.plan) { // the bowling rhythm (Dec 8 2026): Sim.animLane says whose turn, which phase and how far
+      const a = o.anim, n = a.rolls.length, idx = Math.min(a.idx || 0, n - 1), ph = a.ph, pt = a.pt || 0, gst = curS && curS.guests.find(q => q.id === a.guest);
+      const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), sm = (k) => k * k * (3 - 2 * k), seg = (lo, hi) => Math.max(0, Math.min(1, (pt - lo) / (hi - lo)));
+      g.key = o.id + ':' + a.guest + ':' + idx; g.noIdleBall = true; g.hoodT = 0;
+      if (ph === 'ball') {
+        const tl = Clay.sliceTimeline(pt, true, false, true, false), knocked = a.rolls[idx];
+        g.before = before; g.after = Math.max(0, before - knocked); g.respotTo = 10; g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph;
+        g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
+      } else {
+        const after = (ph === 'react' || ph === 'back' || ph === 'beat') ? 10 : before; g.before = g.after = g.respotTo = after; g.vt = -1; g.ballP = null; g.ph = null;
+        if (ph === 'pick') { g.walk = 1; g.carry = pt > 0.6; g.hoodBall = !g.carry; }                                   // at the ball return: the ball pops up, they lift it
+        else if (ph === 'aim') { g.walk = 1 - sm(seg(0, 0.55)); g.carry = true; if (pt > 0.55) g.ph = 0.3 * seg(0.55, 1); } // step up, pause, line up
+        else if (ph === 'fetch') { const out = seg(0, 0.3), back = seg(0.55, 0.85); g.walk = sm(out) * (1 - sm(back)); g.carry = pt > 0.45; g.hoodBall = pt > 0.15 && pt <= 0.45; if (pt > 0.85) g.ph = 0.3 * seg(0.85, 1); }
+        else if (ph === 'react') { g.walk = 0; const v = Math.floor(hash(a.guest * 7 + idx) * 2), r = a.res;
+          g.mood = r === 'strike' ? (v ? 'cheer' : 'pump') : r === 'spare' ? (v ? 'pump' : 'cheer') : r === 'good' ? 'pump' : r === 'bad' ? (v ? 'sad' : 'slump') : 'shrug'; g.mt = pt * 0.6;
+          if ((r === 'strike' || r === 'spare') && pt < 0.85) label(r === 'strike' ? 'STRIKE!' : 'SPARE!', cx, y + h * 0.45 - pt * 10, r === 'strike' ? '#ffd23f' : '#7bd88f', 11);
+          else if (r === 'bad' && pt < 0.8) label(['Ugh!', 'Nooo!', 'Rigged!', 'Gutter...'][Math.floor(hash(a.guest + idx) * 4)], cx, y + h - 46, '#ff9aa8', 9); }
+      }
+      if (ph !== 'up' && ph !== 'back' && ph !== 'beat') { // on the approach: the clay bowler (walking up and back is the guest's own figure: seatAtTable)
+        const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
+        g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid, mood: g.mood || null, mt: g.mt || 0 };
+      }
+    } else if (o.anim) { // a game from an older save: no rhythm, just the throw
+      const a = o.anim, n = a.rolls.length, idx = Math.min(a.idx || 0, n - 1), tl = Clay.sliceTimeline(a.sub || 0, idx === 0, idx + 1 < n, a.fast !== false, false);
+      g.before = Bowling.pinsStanding(a.rolls.slice(0, idx)); g.after = Math.max(0, g.before - a.rolls[idx]); g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph;
     }
     Clay.bowlScene(ctx, g);
     const dl = curS && Sim.decoOnLane(curS, o.id);
@@ -1613,7 +1641,7 @@ body.bigtext #advisor{zoom:1.18}`;
     if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
     if (o.broken) Clay.broken(ctx, x, y, w, h, now);
     if (o.closed) { ctx.save(); ctx.fillStyle = 'rgba(30,20,40,.45)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke(); ctx.setLineDash([]); Clay.tablet(ctx, x + w / 2 - 34, y + h / 2 - 10, 68, 20, '#a4161a'); label('CLOSED', x + w / 2, y + h / 2 + 5, '#fff', 12); ctx.restore(); }
-    if (o.type === 'desk') { const away = curS.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(curS, o.id)) label('\u2615 CLERK ON BREAK ' + Math.max(0, Math.ceil(away.brk.left)) + 's', x + w / 2, y + h + 12, '#ffd23f', 10); }
+    if (o.type === 'desk') { const away = curS.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(curS, o.id)) label('\u2615 CLERK ON BREAK ' + Sim.realSecs(away.brk.left, true), x + w / 2, y + h + 12, '#ffd23f', 10); }
     if (o.type === 'desk') { drawDeskRope(o); const n = Sim.deskLine(curS, o.id).length; if (n) Clay.badge(ctx, x + w - 4, y - 4, 10, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 12); if (!Sim.deskClerk(curS, o.id) && curS.humanDesk && n) label('TAP TO CHECK IN', x + w / 2, y - 6, '#ffd23f', 10); }
     if (o.pins) label(o.pins + ' pins missing', x + w / 2, y + 22, '#ff9aa8', 9);
     if (o.resv) { ctx.save(); ctx.fillStyle = 'rgba(255,210,63,0.22)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); ctx.setLineDash([]); ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; const tw = Math.min(w, 58); ctx.fillRect(x + w / 2 - tw / 2, y + 2, tw, 13); ctx.fillStyle = '#2b1a00'; ctx.fillText('RESERVED', x + w / 2, y + 12); ctx.restore(); }
@@ -1646,11 +1674,12 @@ body.bigtext #advisor{zoom:1.18}`;
     if (g.state === 'using' && curS) { const ro = curS.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4) + Math.sin(now * 5 + g.id) * 0.05; } else seatAtTable(curS, g); }
     else g._px = undefined;
     if (g.state === 'using' && curS) { // a guest bowling on a lane is shown as the clay bowler on the approach instead (drawLane)
-      const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && q.anim.guest === g.id);
+      const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && (q.anim.plan ? Sim.bowlerOnLane(q, g.id) : q.anim.guest === g.id));
       if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lo.x * T + lo.w * T / 2, lo.y * T + lo.h * T - 24, 14, 0, 7); ctx.stroke(); } return; }
     }
-    const { x, y } = guestXY(g);
-    const bob = (g.state === 'walk' || g.state === 'leaving') ? Math.sin(now * 12 + g.id) * 1.5 : 0;
+    const gp = guestXY(g), x = gp.x, y = gp.y - (gp.lift || 0) * T;
+    const bob = (g.state === 'walk' || g.state === 'leaving' || g._walkB) ? Math.sin(now * 12 + g.id) * 1.5 : 0;
+    if (g._five && g.state === 'using') label('\u270B', x + 7, y - 20, '#ffe08a', 11); // high five
     const sz = g.kind === 'kid' ? 0.8 : 1, jx = Clay.jit(g.id, now, 0.5), jy = Clay.jit(g.id + 3, now, 0.5);
     ctx.fillStyle = 'rgba(25,8,35,.28)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 8, 7 * sz, 3, 0, 0, 7); ctx.fill();
     const bw = 12 * sz, bh = 13 * sz;
@@ -1674,17 +1703,28 @@ body.bigtext #advisor{zoom:1.18}`;
   // bowlers waiting their turn sit on the stools of the lane's table (Lane Table), if it has one
   const STOOLS = [[0.28, 0.2], [1.72, 0.2], [0.28, 0.82], [1.72, 0.82]];
   function seatAtTable(s, g) {
-    g._px = undefined;
-    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players || a.guest === g.id) return;
+    g._px = undefined; g._lift = 0; g._walkB = false; g._five = false;
+    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players) return;
     const k = a.players.findIndex(p => p.guest === g.id); if (k < 0) return;
-    if (a.table == null) { if (Sim.rotOf(lo)) { const q = Sim.localPt(lo, 0.3 + (k % 4) * 0.47, (Sim.rotOf(lo) & 1 ? lo.w : lo.h) + 0.38); g._px = q.x; g._py = q.y; return; } g._px = lo.x + 0.3 + (k % 4) * 0.47; g._py = lo.y + lo.h + 0.38; return; } // no Lane Table: the party waits its turn in a row behind the approach // no Lane Table: the party waits its turn in a row behind the approach
-    const t = s.objects.find(q => q.id === a.table); if (!t) return;
-    g._px = t.x + STOOLS[k][0]; g._py = t.y + STOOLS[k][1];
+    if (Sim.bowlerOnLane(lo, g.id)) return; // up on the approach: drawn in the lane's art
+    const r = Sim.rotOf(lo), h0 = r & 1 ? lo.w : lo.h, w0 = r & 1 ? lo.h : lo.w, lp = (lx, ly) => r ? Sim.localPt(lo, lx, ly) : { x: lo.x + lx, y: lo.y + ly };
+    let seat;
+    if (a.table == null) seat = lp(0.3 + (k % 4) * 0.47, h0 + 0.38); // no Lane Table: the party waits its turn in a row behind the approach
+    else { const t = s.objects.find(q => q.id === a.table); if (!t) return; seat = { x: t.x + STOOLS[k % 4][0], y: t.y + STOOLS[k % 4][1] }; }
+    g._px = seat.x; g._py = seat.y;
+    const pt = a.pt || 0, good = a.res === 'strike' || a.res === 'spare';
+    if (a.guest === g.id && (a.ph === 'up' || a.ph === 'back')) { // the bowler stands up and walks to the ball return, or walks back and sits
+      const hood = lp(w0 - 13 / T, h0 - 15 / T + 0.15), f = a.ph === 'up' ? pt : 1 - pt, e = f * f * (3 - 2 * f);
+      g._px = seat.x + (hood.x - seat.x) * e; g._py = seat.y + (hood.y - seat.y) * e; g._walkB = pt > 0.05 && pt < 0.95;
+      if (a.ph === 'back' && good && pt > 0.6) g._five = true; // a high five as they get back to the seats
+    } else if (a.guest !== g.id && good && (a.ph === 'react' || (a.ph === 'back' && pt < 0.7))) { // mates cheer a strike or a spare
+      g._lift = Math.abs(Math.sin((typeof performance !== 'undefined' ? performance.now() / 1000 : 0) * 9 + k)) * 0.18; if (a.ph === 'back' && pt > 0.45) g._five = true;
+    }
   }
   function guestXY(g) { // where a guest stands, in world pixels (a party guest wanders their room; idle guests spread out a little)
     if (g.state === 'deskwait') { const p = deskSlots.get(g.id); if (p) return { x: p.x * T, y: p.y * T }; }
     const inRoom = g._px !== undefined, still = !(g.state === 'walk' || g.state === 'leaving');
-    return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0) };
+    return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0), lift: inRoom ? g._lift || 0 : 0 };
   }
   let bubbleOK = new Set();
   function drawThought(g) {
@@ -1700,7 +1740,7 @@ body.bigtext #advisor{zoom:1.18}`;
   }
   // shifts (Dec 7 2026): "☕ on break 8" over a worker on a break; "⚠" over one who may quit
   function staffBubble(st, x, y, k) {
-    if (st.off === 'break' && st.brk) Clay.bubble(ctx, '\u2615 on break ' + Math.max(0, Math.ceil(st.brk.left)), x, y);
+    if (st.off === 'break' && st.brk) Clay.bubble(ctx, '\u2615 on break ' + Sim.realSecs(st.brk.left, true), x, y);
     else if (st.warned && !st.off) label('\u26A0 stressed', x, y + 6 * (k || 1), '#ff8fa3', 11);
   }
 
@@ -2057,7 +2097,7 @@ body.bigtext #advisor{zoom:1.18}`;
     c.strokeStyle = f < 0.35 ? '#ff5d73' : '#3ddc97'; c.beginPath(); c.arc(x, cy, r + 4 * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); c.stroke();
     c.fillStyle = '#fff8'; c.beginPath(); c.arc(x, cy, r - 3 * k, 0, 7); c.fill();
     c.font = `${Math.round(19 * k)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(Sim.PROBLEMS[p.kind].icon, x, cy + 1); c.textBaseline = 'alphabetic';
-    c.restore(); label(Math.ceil(left) + 's', x, cy + r + 15 * k, p.worse ? '#ff9aa8' : '#ffe9b8', Math.round(11 * k));
+    c.restore(); label(Sim.realSecs(left, true), x, cy + r + 15 * k, p.worse ? '#ff9aa8' : '#ffe9b8', Math.round(11 * k));
   }
   // ------------------------------------------------------------------ tap to fix (Dec 7 2026)
   // What a tap at floor point (fx, fy) would fix: a problem's marker, a worker who needs you, an upset guest, something
@@ -2293,7 +2333,7 @@ body.bigtext #advisor{zoom:1.18}`;
   function render3d(s, now, dt) {
     curS = s;
     const plot = Sim.PLOTS[s.plot], R = lbRect(s), top = Sim.weekTop(s), bowlers = new Set();
-    for (const o of s.objects) if (o.type === 'lane' && o.anim) bowlers.add(o.anim.guest);
+    for (const o of s.objects) if (o.type === 'lane' && o.anim && (o.anim.plan ? Sim.bowlerOnLane(o, o.anim.guest) : true)) bowlers.add(o.anim.guest); // walking up and back, the bowler is a figure
     computeDeskSlots(s);
     for (const g of s.guests) { if (g.state === 'using') { const ro = s.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4); continue; } seatAtTable(s, g); continue; } g._px = undefined; }
     View3D.sync(s, {
@@ -2333,7 +2373,7 @@ body.bigtext #advisor{zoom:1.18}`;
     if (calm()) { for (const o of s.objects) { const fi = fixIcon(o); if (fi) { const q = at((o.x + 0.3) * T, (o.y + 0.3) * T, 1); drawFixFlash(ctx, q.x, q.y, Math.max(0.9, k), fi.icon, now, fi.hot); } }
       for (const st of s.staff) if (Sim.staffShown(st) && ((s.requests || []).some(r => r.staff === st.id) || (!st.off && !Sim.OFFICE[st.type] && (st.warned || (st.stress || 0) >= 55)))) { const q = at(st.x * T, st.y * T, 2); drawFixFlash(ctx, q.x + 10, q.y, Math.max(0.8, k), (s.requests || []).some(r => r.staff === st.id) ? '\u{1F4C5}' : '\u{1F635}', now, !!st.warned); }
       for (const g of s.guests) if (g.mood < 35 && g.delay <= 0) { const p = guestXY(g), q = at(p.x, p.y, 1.5); drawFixFlash(ctx, q.x + 6, q.y, Math.max(0.6, k * 0.7), '\u{1F620}', now, false); } }
-    for (const o of s.objects) if (o.type === 'desk') { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(s, o.id)) { const q = at((o.x + o.w / 2) * T, (o.y + o.h) * T + 14, 1); label('\u2615 CLERK ON BREAK ' + Math.max(0, Math.ceil(away.brk.left)) + 's', q.x, q.y, '#ffd23f', 12); } }
+    for (const o of s.objects) if (o.type === 'desk') { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(s, o.id)) { const q = at((o.x + o.w / 2) * T, (o.y + o.h) * T + 14, 1); label('\u2615 CLERK ON BREAK ' + Sim.realSecs(away.brk.left, true), q.x, q.y, '#ffd23f', 12); } }
     for (const o of s.objects) { if (o.type === 'desk') { const n = Sim.deskLine(s, o.id).length; if (n) { const q = at((o.x + o.w) * T - 4, o.y * T - 4, 1); Clay.badge(ctx, q.x, q.y, 11, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 13); if (!Sim.deskClerk(s, o.id) && s.humanDesk) { const q2 = at((o.x + o.w / 2) * T, o.y * T, 1.2); label('TAP TO CHECK IN', q2.x, q2.y, '#ffd23f', 12); } } }
       if (o.closed) { const q = at((o.x + o.w / 2) * T, (o.y + o.h / 2) * T, 0.8); Clay.tablet(ctx, q.x - 36, q.y - 11, 72, 22, '#a4161a'); label('CLOSED', q.x, q.y + 5, '#fff', 13); } }
     { const nx = Sim.PLOTS[s.plot + 1]; if (nx) { const afford = s.cash >= nx.cost, txt = (afford ? '\u{1F3D7} EXPAND: ' : '\u{1F512} MORE FLOOR: ') + money(nx.cost);
@@ -2385,14 +2425,14 @@ body.bigtext #advisor{zoom:1.18}`;
     if (mode === 'play' && sim) {
       if (!modalOpen && keysDown.size) { const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
       const eff = modalOpen ? 0 : speed;
-      if (eff > 0) { Sim.step(sim, dt * eff); Clarity.trackDay(sim, dt * eff); }
+      if (eff > 0) { sim.bowlTempo = settings.bowlPace === 'quick' ? 'quick' : undefined; const sd = dt * eff / Sim.REAL; Sim.step(sim, sd); Clarity.trackDay(sim, sd); } // real seconds -> sim seconds (Sim.REAL: a day is 24 minutes at 1x)
       drainEvents(); hudT -= dt; refreshAll(false);
       if (v3state === 'on' && View3D.on !== v3on()) View3D.show(v3on());
       render(sim, now, dt, true);
       if (bo) { boStep(dt); boDraw(); }
     } else if (demo) {
       if (v3state === 'on' && View3D.on) View3D.show(false);
-      Sim.step(demo, dt * 2); demo.events = []; render(demo, now, dt, false);
+      Sim.step(demo, dt * 2 / Sim.REAL); demo.events = []; render(demo, now, dt, false);
     }
   }
 

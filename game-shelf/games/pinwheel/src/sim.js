@@ -15,6 +15,13 @@
   const W = 48, H = 32;                       // grid size in tiles
   const ENTRANCE = { x: 23, y: H - 1, w: 2 }; // door tiles (23,24) on the bottom row
   const DAY_LENGTH = 120;                     // seconds of sim time per day
+  // Real time (Andy, Dec 8 2026: "Let's shoot for 10-15 games in our video game day"). The economy keeps its old clock:
+  // a day is still DAY_LENGTH = 120 sim seconds, and every per-day number (income, wages, arrivals, patience, wear, stress,
+  // problems, contracts, shifts) is unchanged. What changed is how long a sim second lasts on screen: REAL real seconds at
+  // 1x, so a day is 120 x 12 = 1440 s = 24 minutes at 1x (12 at 2x, 6 at the fastest speed), and an in-game hour is 2
+  // minutes. Things people watch happen in real seconds: walking (walk), thought bubbles and the bowling rhythm (BOWL).
+  // game.js turns real seconds into sim seconds (Sim.step(sim, realDt / REAL)). See docs/GAMEPLAY-PLAN.md, section 12.
+  const REAL = 12;
   const GUEST_CAP = [32, 52, 76, 104, 130];             // max guests in the building, by land size (tuned Dec 2026: the first lot was a poverty trap)
   const UPKEEP = { base: 40, item: 6, decor: 2 };      // daily running costs (tuned Dec 2026, was 50 / 8 / 2)
   const START_CASH = 3000; // was 2500: the tutorial's build (2 lanes, snack bar, restroom, ball return) left $160 (playtest, Dec 2026)
@@ -23,7 +30,7 @@
   // ---- parties, the front desk and decline (Andy, Dec 7 2026). Defaults are FLAGGED for Andy to tune.
   // Walk-ins arrive as parties: about 15% solo, 35% pairs, 25% threes, 25% fours (FLAG: PARTY_MIX).
   const PARTY_MIX = [{ n: 1, w: 0.15 }, { n: 2, w: 0.35 }, { n: 3, w: 0.25 }, { n: 4, w: 0.25 }];
-  const PARTY_SPAWN_SCALE = 1.3;   // parties average ~2.6 people, so they come a little less often than single guests did
+  const PARTY_SPAWN_SCALE = 1.3;   // parties average ~2.6 people, so they come a little less often than single guests did. Dec 8 2026: was 1.3; lane games are about a quarter as long in sim time (REAL, BOWL), so lanes no longer turn parties away and the same crowd served about 1.6x the guests a day: fewer arrive, to keep a day's guests and takings where they were (FLAG)
   const PACE = { perLane: 50, ramp: 0.45, floor: 0.08, other: 0.3, clerk: 0.8, calmDays: 2, lastCall: 0.96 };
   const DESK = { patience: 60, clerk: 6, auto: 2, booked: 0.4, clerkDay: 3, clerkCheckins: 30, spray: 1 / 5 }; // spray: pairs of returned shoes the desk cleans a second, enough for a small alley (FLAG) // FLAG: desk patience 60 s, clerk 6 s/party, clerk unlocks on day 3 or after 30 check-ins
   // Decline and chaos (Andy: "if you just let a bowling alley go, eventually it's going to fall into disrepair"). FLAG: all tunable.
@@ -1361,7 +1368,7 @@
     if (n === 2) { type = r < teen ? 'friends' : r < teen + kid ? 'family' : 'couple'; kinds = type === 'friends' ? ['teen', 'teen'] : type === 'family' ? ['normal', 'kid'] : ['normal', 'normal']; }
     else { type = r < 0.45 + kid * 0.5 ? 'family' : r < 0.75 + kid * 0.25 ? 'friends' : 'pals'; kinds = []; for (let i = 0; i < n; i++) kinds.push(type === 'family' ? (i < 2 ? 'normal' : 'kid') : type === 'friends' ? 'teen' : 'normal'); }
     const hue = Math.floor(rand(s) * 12) * 30;
-    kinds.forEach((k, i) => { const g = spawnGuest(s, k, i * 0.45, grp); g.groupKind = type === 'pals' ? 'friends' : type; g.hue = hue; g.pSize = n; });
+    kinds.forEach((k, i) => { const g = spawnGuest(s, k, i * 0.45, grp); g.groupKind = type === 'pals' ? 'friends' : type; g.hue = (hue + [0, 40, 320, 80][i % 4]) % 360; g.pSize = n; }); // shirts in the party's colour family, but each their own (Dec 8 2026: at the lane two matching shirts looked like one person bowling for both)
     if (n >= 3) s.stats.groups++;
     return n;
   }
@@ -1440,6 +1447,7 @@
       for (const o of atts) {
         if (o.price > g.wallet) continue;
         if (o.type === 'lane' && s.tourney && s.tourney.state === 'running' && g.tourney !== s.tourney.id) continue; // lanes reserved
+        if (o.type === 'lane' && lastLaneCall(s)) continue; // last lane call: no new games tonight
         if (o.type === 'lane' && g.checkin === 2 && !g.tourney && o.id !== g.laneAssigned && !(g.visits.lane && !o.anim && !o.users.length && !o.queue.length && !claimedByOthers(s, o, g))) continue; // checked in: the party bowls on the lane the desk gave it (after a game, any free lane for the next one)
         if (o.type === 'lane' && ((g.noLane || 0) > s.time || shoesBlocked(s, g))) { if (!(g.noLane > s.time)) { const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 3; g.noLane = s.time + 25; flag(g, 'noshoes'); think(g, 'No clean shoes!', 3); } continue; }
         const pf = prefFor(g.kind, o.type); if (pf <= -900) continue;
@@ -1470,7 +1478,17 @@
     g.target = target.id;
     const a = accessOf(target);
     if (startPath(s, g, a.x, a.y)) g.state = 'walk';
-    else { g.state = 'wait'; g.timer = 2; g.target = null; think(g, 'Lost!', 2); g.mood -= 2; }
+    else { g.state = 'wait'; g.timer = 2; g.target = null; think(g, 'Lost!', 2); g.mood -= 2; return; }
+    // Another game: the party goes together (Dec 8 2026, Andy: a party of 2 where "the same person played both"). Before,
+    // whoever picked the next lane went alone and their mate, still assigned to the old lane, could not join, so one
+    // bowled a solo game while the other stood in line. Mates who are free (not hungry, not off to the restroom, not
+    // leaving) come along to the same lane.
+    if (target.type === 'lane' && g.group && !g.tourney && !g.contract) for (const q of s.guests) {
+      if (q === g || q.group !== g.group || q.gone || q.exiting || q.delay > 0 || !(q.state === 'choose' || q.state === 'wait') || q.tourney || q.contract) continue;
+      if (q.bladder < 22 || q.hunger < 28 || q.age > q.stay - 12 || q.mood < 8 || q.fun >= 92 || target.price > q.wallet || (q.noLane || 0) > s.time || shoesBlocked(s, q)) continue;
+      q.laneAssigned = g.laneAssigned || 0; q.target = target.id; q.idle = 0;
+      if (startPath(s, q, a.x, a.y)) { q.state = 'walk'; think(q, 'Another game!', 2); } else { q.target = null; q.state = 'wait'; q.timer = 1; }
+    }
   }
 
   function beginUse(s, g, o) {
@@ -1514,6 +1532,39 @@
     for (const t of s.objects) if (t.type === 'lanetable' && !t.broken) { const dx = Math.max(t.x - a.x, 0, a.x - (t.x + t.w - 1)), dy = Math.max(t.y - a.y, 0, a.y - (t.y + t.h - 1)), d = dx + dy; if (d <= 2 && d < bd) { bd = d; best = t; } }
     return best;
   }
+  // ---- the bowling rhythm (Andy, Dec 8 2026: "I want to see more of a bowl, pause, get the ball, bowl, celebrate/complain,
+  // then switch places, but not instantly. I want to enjoy watching the people bowl."). Each turn (one bowler, one frame):
+  //   up     stands up from the seat and walks to the ball return     pick   picks up the ball
+  //   aim    steps onto the approach, pauses and lines up             ball   release, roll, pins fall, sweep, respot
+  //   fetch  (second ball) back to the return, picks up, lines up     react  celebrates a strike or spare, slumps on a bad frame
+  //   back   walks back and sits down                                 beat   a pause before the next bowler stands; mates cheer
+  // Times are REAL seconds at 1x (about 5 s a turn: a game for 2 is about 100 s, 50 in-game minutes; for 4 about 100
+  // in-game minutes, so one lane busy all day hosts about 10-15 games). wait: extra at the return when the lane has no
+  // Ball Return or Ball Runner. Tempo 'quick' (Settings > Bowling pace) halves every phase. All FLAG.
+  const BOWL = { up: 0.5, pick: 0.25, aim: 0.4, ball: 1.0, fetch: 0.55, react: 0.55, back: 0.5, beat: 1.0, wait: 0.6 };
+  const BOWL_TEMPO = { watch: 1, quick: 0.5 };
+  const BOWL_PH = ['up', 'pick', 'aim', 'ball', 'fetch', 'react', 'back', 'beat'];
+  const bowlTempo = (s) => BOWL_TEMPO[s.bowlTempo] || 1;
+  // frame f of a bowler's rolls: [first roll index, end index)
+  function frameSpans(rolls) { const out = []; let i = 0; for (let f = 0; f < 10 && i < rolls.length; f++) { const st0 = i; if (f < 9) i += rolls[i] === 10 ? 1 : 2; else i = rolls.length; out.push([st0, Math.min(i, rolls.length)]); } return out; }
+  // the whole game as segments [end time (sim s), player, phase, roll], in playing order: frame 1 for everyone, then frame 2...
+  function bowlPlan(s, players, fast) {
+    const k = bowlTempo(s) / REAL, w = fast ? 0 : BOWL.wait, plan = [], spans = players.map(p => frameSpans(p.rolls));
+    let t = 0; const add = (ph, p, d, r) => { t += d * k; plan.push([Math.round(t * 1e4) / 1e4, p, ph, r]); };
+    for (let f = 0; f < 10; f++) players.forEach((P, p) => { const fr = spans[p][f]; if (!fr) return;
+      add(0, p, BOWL.up, fr[0]); add(1, p, BOWL.pick + w, fr[0]); add(2, p, BOWL.aim, fr[0]);
+      for (let r = fr[0]; r < fr[1]; r++) { if (r > fr[0]) add(4, p, BOWL.fetch + w, r); add(3, p, BOWL.ball, r); }
+      add(5, p, BOWL.react, fr[1] - 1); add(6, p, BOWL.back, fr[1] - 1); add(7, p, BOWL.beat, fr[1] - 1); });
+    return plan;
+  }
+  // how a turn went, for the reaction: strike, spare, good, meh, bad (gutter or a poor frame)
+  function turnResult(rolls, a, b) {
+    const before = Bowling.pinsStanding(rolls.slice(0, a)), fr = rolls.slice(a, b), tot = fr.reduce((x, y) => x + y, 0);
+    if (fr[0] === 10 && before === 10) return 'strike';
+    if (fr.length > 1 && fr[0] + fr[1] === 10 && fr[0] < 10) return 'spare';
+    if (fr.some(x => x === 0) && tot <= 4 || tot <= 3) return 'bad';
+    return tot >= 8 ? 'good' : 'meh';
+  }
   function startLaneGame(s, o, g) {
     const players = [laneGameFor(s, o, g)];
     // friends waiting in this lane's queue join the same game (they pay and gear up as usual)
@@ -1527,22 +1578,17 @@
       if (!joinLaneGame(s, q, o)) { q.state = 'choose'; q.target = null; q.path = []; q.noLane = s.time + 25; flag(q, 'noshoes'); think(q, 'No shoes in my size!', 3); continue; }
       players.push(laneGameFor(s, o, q));
     }
-    // the throws in playing order: frame 1 for everyone, then frame 2, and so on (the 10th frame's extra balls included)
-    const seq = [];
-    const frameRolls = players.map(p => { const out = []; let i = 0; for (let f = 0; f < 10 && i < p.rolls.length; f++) { const st0 = i; if (f < 9) i += p.rolls[i] === 10 ? 1 : 2; else i = p.rolls.length; out.push([st0, Math.min(i, p.rolls.length)]); } return out; });
-    for (let f = 0; f < 10; f++) players.forEach((p, k) => { const fr = frameRolls[k][f]; if (fr) for (let r = fr[0]; r < fr[1]; r++) seq.push([k, r]); });
-    const P0 = players[0];
-    o.anim = { players, seq, rolls: P0.rolls, guest: P0.guest, name: P0.name, total: P0.total, lastIdx: -1, streak: 0, k: 0, checked: 0, next: null };
     // Ball returns and Ball Runners (Andy, Dec 2026: "make the ball return more useful"). Each Ball Return brings the
     // balls back for 2 lanes, a runner for 3 or more; a covered lane's ball is waiting at the hood when the bowler walks
-    // over (a quicker, happier game), an uncovered lane's bowler stands at the hood waiting for it.
+    // over (a quicker, happier game), an uncovered lane's bowler stands at the hood waiting for it (BOWL.wait).
     const lanes = s.objects.filter(q => q.type === 'lane').sort((p, q) => p.x - q.x || p.y - q.y), slots = lanesCovered(s) * lanes.length;
-    o.anim.fast = lanes.indexOf(o) < Math.round(slots);
-    let dur = g.timer * (1 + 0.6 * (players.length - 1));
-    dur *= o.anim.fast ? 0.88 : 1.45;
-    for (const p of players) { const q = s.guests.find(x => x.id === p.guest); if (!q) continue; q.timer = q.useTotal = dur;
-      if (o.anim.fast) q.mood = clamp(q.mood + 1.5, 0, 100); else q.mood -= 2.5; }
-    if (!o.anim.fast && rand(s) < 0.4) think(g, 'Where is my ball?', 3);
+    const fast = lanes.indexOf(o) < Math.round(slots);
+    // every turn played out in order (bowlPlan): the game lasts exactly as long as its turns
+    const plan = bowlPlan(s, players, fast), T = plan.length ? plan[plan.length - 1][0] : 1, P0 = players[0];
+    o.anim = { players, plan, T, i: 0, rolls: P0.rolls, guest: P0.guest, name: P0.name, total: P0.total, idx: 0, sub: 0, ph: 'up', pt: 0, k: 0, checked: 0, streak: 0, fast };
+    for (const p of players) { p.done = 0; const q = s.guests.find(x => x.id === p.guest); if (!q) continue; q.timer = q.useTotal = T; q.laneN = players.length;
+      if (fast) q.mood = clamp(q.mood + 1.5, 0, 100); else q.mood -= 2.5; }
+    if (!fast && rand(s) < 0.4) think(g, 'Where is my ball?', 3);
     if (players.length > 1) think(g, players.length === 4 ? 'Full lane!' : 'Bowling with friends!', 2);
     // seats: a Lane Table by the lane makes the wait between turns comfy, and with a Server they order from it
     const tb = tableFor(s, o); o.anim.table = tb ? tb.id : null;
@@ -1584,7 +1630,29 @@
   const sameParty = (q, g) => q !== g && ((g.group && q.group === g.group) || (g.contract && q.contract === g.contract)) && (q.laneAssigned || 0) === (g.laneAssigned || 0);
   const matesComing = (s, o, g) => s.guests.some(q => q.target === o.id && q.state === 'walk' && sameParty(q, g));
   const claimedByOthers = (s, o, g) => s.guests.some(q => q !== g && q.target === o.id && (q.state === 'walk' || q.state === 'queue') && !sameParty(q, g) && !(g.group && q.group === g.group)) || s.guests.some(q => q.laneAssigned === o.id && q.checkin === 2 && q.state !== 'using' && q.state !== 'leaving' && !q.exiting && !q.gone && q.group !== g.group && !(q.visits && q.visits.lane));
-  const canStart = (o) => o.type === 'lane' ? !o.anim && o.users.length === 0 : o.users.length < DEFS[o.type].cap;
+  const canStart = (o, s) => o.type === 'lane' ? !o.anim && o.users.length === 0 && !(s && lastLaneCall(s)) : o.users.length < DEFS[o.type].cap;
+  // last lane call (Dec 8 2026): no new lane game in the last LAST_GAME sim seconds of the day (about 9:10 PM), so games
+  // finish before closing; whatever is still going at closing time is wrapped up then (closeUp)
+  // a countdown in sim seconds as the player sees it at 1x: "40 s" or "6 min" (short: "40s", "6m")
+  function realSecs(sec, short) { const r = Math.max(0, Math.ceil((+sec || 0) * REAL)); if (r < 90) return r + (short ? 's' : ' s'); const m = Math.ceil(r / 60); return m + (short ? 'm' : ' min'); }
+  const LAST_GAME = 10;
+  // each guest who leaves pulls the rating toward how they felt. Dec 8 2026: was 0.1; lanes no longer hold parties up, so
+  // a day serves more guests and the rating swung further in a day than it used to (a hands-off owner could catch a
+  // good swing and win). 0.07 keeps the swing per day about where it was (FLAG)
+  const RATING_W = 0.07;
+  // how fast guests get hungry and need the restroom. Dec 8 2026: x2. Guests used to stay overnight (the day-reset bug)
+  // and got hungry the next morning; now everyone goes home at closing, so at the old rate (about 13 in-game hours to get
+  // hungry) almost nobody ate: snack takings fell to a quarter. x2 is about 6 hours (FLAG)
+  const NEED_RATE = 2;
+  const HOLD_SERVED = 40; // Rust Belt Rescue: a day holds the rating only with this many guests served (was 20; a day serves about twice as many now) (FLAG)
+  const LANE_WEAR_REF = 24; // sim seconds a solo game used to take (lane dur 22 x about 1.1)
+  const LANE_WEAR_POW = 0.5; // a game wears the lane by (length ratio)^this: lanes are used for more games a day now, so wear per
+  // hour of play alone (1) left a neglected alley healthy for days; 0.5 keeps an untended alley falling apart about as fast
+  // as it did (FLAG)
+  const LANE_FUN_POW = 0.25; // how much of the fun of an old (4x longer) game a new one gives: (length ratio)^this
+  // this bowler's game against the length an old game used to have (about 0.25 for the watchable pace)
+  const laneWear = (g) => g.useTotal > 0 ? clamp(g.useTotal / (LANE_WEAR_REF * (1 + 0.6 * (Math.max(1, g.laneN || 1) - 1))), 0.1, 1.5) : 1;
+  const lastLaneCall = (s) => s.dayTime > DAY_LENGTH - LAST_GAME;
 
   function endUse(s, g, o) {
     const d = DEFS[o.type];
@@ -1625,7 +1693,10 @@
         if (g.reg === 'gutters') { g.mood += 10; think(g, 'Beautiful gutter!', 3); }
         if (g.reg === 'hank') { s.cash += 10; s.totalEarned += 10; s.stats.dayProfit += 10; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: 10 }); think(g, 'House cut!', 3); }
         if (g.reg === 'moe' && sc < 170) { g.mood -= 8; s.rating = clamp(s.rating - 0.4, 0, 100); think(g, 'RIGGED!', 3); pa(s, 'Moe has discovered that the lane is, in his words, "tilted by exactly 4 degrees toward betrayal".'); }
-        o.lastScore = { name: g.name, total: sc, rolls: o.anim ? o.anim.rolls : [] };
+        const mine = o.anim && o.anim.players ? o.anim.players.find(p => p.guest === g.id) : null; // each bowler's own game (Dec 8 2026)
+        o.lastScore = { name: g.name, total: sc, rolls: mine ? mine.rolls : o.anim ? o.anim.rolls : [] };
+        if (o.anim && o.anim.players && o.anim.players.length > 1) o.lastGame = o.anim.players.map(p => ({ name: p.name, total: p.total, rolls: p.rolls }));
+        else if (o.anim) o.lastGame = null;
         if (g.kind === 'league') { // score pressure: league bowlers notice the lane and the ball (fix 3)
           if (o.cond < 70) { g.mood -= (70 - o.cond) / 6; think(g, 'This lane needs oil!', 3); }
           if (g.ballOut && Math.abs(g.ballOut - g.ballW) > 0) { g.mood -= 3; think(g, 'Not my ball weight. Unacceptable.', 3); }
@@ -1644,7 +1715,8 @@
         s.scores.best.push(rec); s.scores.best.sort((x, y) => y.total - x.total); s.scores.best.length = Math.min(s.scores.best.length, 5);
         s.stats.lanesPlayed++; s.stats.bestScore = Math.max(s.stats.bestScore, sc);
         if (sc === 300) { unlock(s, 'PERFECT_GAME'); pa(s, g.name + ' just bowled a PERFECT 300! Somebody check the lane for wizardry.'); }
-        o.anim = null; g.bowlScore = 0;
+        if (!(o.anim && o.anim.players && o.anim.players.some(p => o.users.includes(p.guest)))) o.anim = null; // the game ends when its last bowler is done
+        g.bowlScore = 0;
       }
       if (d.gamble) {
         if (g.reg === 'wanda' || rand(s) < 0.3) { gain += 20; think(g, 'Won a prize!', 3); g.mood += 5; if (g.reg === 'wanda') { o.cond = clamp(o.cond - 12, 0, 100); if (rand(s) < 0.3) pa(s, 'Wanda cleaned out the claw machine again. The bear went willingly.'); } }
@@ -1652,13 +1724,18 @@
       }
       if (d.souvenir) g.mood += 6;
       g.tickets += (TICKETS[o.type] || 0);
+      if (o.type === 'lane') gain *= Math.pow(laneWear(g), LANE_FUN_POW); // a shorter game is a little less of a day out: parties bowl again more often (FLAG)
       g.fun = clamp(g.fun + gain, 0, 100);
       g.mood += 4;
     }
     if (d.wear) { // old equipment wears faster (fix 6: a full crew cannot hold everything forever)
-      o.cond = clamp(o.cond - d.wear * rr(s, 0.7, 1.4) * (1 + Math.min(DECLINE.ageCap, (o.age || 0) / 12)), 0, 100);
+      // a lane wears by the hour, not by the game (Dec 8 2026): games are about a quarter as long as they were, so each
+      // bowler's game wears it (and risks a breakdown) in proportion to its length against the old game (LANE_WEAR_REF s)
+      const wf = o.type === 'lane' ? Math.pow(laneWear(g), LANE_WEAR_POW) : 1;
+      o.cond = clamp(o.cond - wf * d.wear * rr(s, 0.7, 1.4) * (1 + Math.min(DECLINE.ageCap, (o.age || 0) / 12)), 0, 100);
       let p = 0.004;
       if (o.cond < 40) p += (40 - o.cond) / 40 * 0.30;
+      p *= wf;
       if (rand(s) < p) breakDown(s, o);
     }
     g.target = null;
@@ -1679,6 +1756,8 @@
   }
 
   function leaveStore(s, g) {
+    if (g.marge && !g.margeDone) { g.margeAt = 0; stepMarge(s); }
+    else if (g.crewOf && !g.margeDone) { const M = margeS(s); if (M.crew && M.crew.length) { g.margeAt = 0; stepCrew(s, M); } } // her crew too // she tries it on her way out at the latest (walking out is quick now: REAL)
     if (g.marge || g.crewOf) { g.gone = true; return; } // Marge never leaves a review: she was never here
     let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0) - (g.fl && g.fl.pricey ? 12 : 0);
     sat = clamp(sat, 0, 100);
@@ -1691,7 +1770,7 @@
     if (g.regular) regularLeave(s, g, sat);
     maybeReview(s, g, sat);
     if (sat < 30 && g.group && !g.tourney) for (const q of s.guests) if (q !== g && q.group === g.group) q.mood = clamp(q.mood - 8, 0, 100);
-    s.rating = clamp(s.rating * 0.9 + sat * 0.1, 0, 100);
+    s.rating = clamp(s.rating * (1 - RATING_W) + sat * RATING_W, 0, 100);
     s.served++;
     g.gone = true;
   }
@@ -1738,15 +1817,15 @@
     if (g.delay > 0) { g.delay -= dt; return; }
     g.age += dt;
     const hungerRate = (g.kind === 'kid' ? 0.8 : 0.55) * (g.trait === 'foodie' ? 1.4 : 1);
-    g.hunger = clamp(g.hunger - dt * hungerRate, 0, 100);
-    g.bladder = clamp(g.bladder - dt * 0.4, 0, 100);
-    g.thoughtT -= dt; if (g.thoughtT <= 0) g.thought = '';
+    g.hunger = clamp(g.hunger - dt * hungerRate * NEED_RATE, 0, 100);
+    g.bladder = clamp(g.bladder - dt * 0.4 * NEED_RATE, 0, 100);
+    g.thoughtT -= dt * REAL; if (g.thoughtT <= 0) g.thought = ''; // bubbles last real seconds
     const funScaled = clamp(g.fun * 1.1 + 15, 0, 100);
     const target = 0.30 * g.hunger + 0.2 * g.bladder + 0.35 * funScaled + 0.15 * envScore(s, g) - (s.blackout > 0 ? 8 : 0) + (g.trait === 'optimist' ? 6 : g.trait === 'grump' ? -6 : 0);
     g.mood += (target - g.mood) * Math.min(1, dt * 0.25);
     g.mood = clamp(g.mood, 0, 100);
 
-    if ((g.state === 'walk' || g.state === 'wait') && s.litter.length < 70 && rand(s) < dt * (g.kind === 'teen' || g.kind === 'kid' ? 0.024 : 0.012) * (g.trait === 'clumsy' ? 2 : 1) * (g.fast ? 1.5 : 1) * (g.mood < 35 ? 2.5 : 1)) { // unhappy guests make more mess (fix 6)
+    if ((g.state === 'walk' || g.state === 'wait') && s.litter.length < 70 && rand(s) < dt * (g.state === 'walk' ? REAL : 1) * (g.kind === 'teen' || g.kind === 'kid' ? 0.024 : 0.012) * (g.trait === 'clumsy' ? 2 : 1) * (g.fast ? 1.5 : 1) * (g.mood < 35 ? 2.5 : 1)) { // unhappy guests make more mess (fix 6)
       let binNear = false;
       for (const o of s.objects) if (o.type === 'bin' && Math.abs(o.x - g.x) + Math.abs(o.y - g.y) < 6) { binNear = true; break; }
       if (!binNear || rand(s) < 0.2) s.litter.push({ x: g.x, y: g.y });
@@ -1755,7 +1834,8 @@
     const cLock = g.contract && !g.exiting;
     const tLock = cLock || g.tourney && s.tourney && s.tourney.state === 'running' && s.tourney.id === g.tourney && g.mood >= 8;
     if (g.group && !g.tourney && g.state !== 'leaving' && g.age < g.stay - 12 && s.guests.some(q => q !== g && q.group === g.group && q.state === 'leaving')) g.stay = g.age + 12;
-    if (!tLock && g.state !== 'leaving' && g.state !== 'using' && !g.exiting && (g.fun >= 92 || g.age > g.stay || g.mood < 8)) {
+    const windDown = g.state !== 'deskwait' && s.dayTime > DAY_LENGTH - 8 + (g.id % 6); // the evening winds down: from about 9:10 PM guests start heading home (shop on the way out), not all at once at closing (Dec 8 2026)
+    if (!tLock && g.state !== 'leaving' && g.state !== 'using' && !g.exiting && (g.fun >= 92 || g.age > g.stay || g.mood < 8 || windDown)) {
       if (g.state === 'queue') leaveQueue(s, g);
       const happy = g.fun >= 50 && g.mood >= 40;
       const pz = (g.tickets >= PRIZE_MIN && !g.prizedExit) ? pickPrize(s, g) : null; g.prizedExit = true;
@@ -1782,7 +1862,7 @@
           if (!o || o.broken) { think(g, 'Out of order!', 2); g.mood -= 2; g.state = 'choose'; break; }
           if (o.type === 'desk') { deskArrive(s, g, o); break; }
           if (DEFS[o.type].kind !== 'snack' && DEFS[o.type].kind !== 'restroom' && ((o.resv && o.resv !== g.contract) || (g.contract && o.resv !== g.contract))) { think(g, 'Reserved! Of course.', 2); g.state = 'choose'; g.target = null; break; }
-          if (canStart(o) && !(o.type === 'lane' && matesComing(s, o, g))) beginUse(s, g, o);
+          if (canStart(o, s) && !(o.type === 'lane' && matesComing(s, o, g))) beginUse(s, g, o);
           else { o.queue.push(g.id); g.state = 'queue'; g.qT = s.time; g.patience = rr(s, 18, 30) * (o.type === 'lane' && g.laneAssigned === o.id ? 3 : 1); }
         }
         break;
@@ -1798,7 +1878,7 @@
         if (!(s.blackout > 0)) g.timer -= dt;
         const o = s.objects.find(q => q.id === g.target);
         if (!o) { g.state = 'choose'; break; }
-        if (o.type === 'lane' && o.anim && (o.anim.players ? o.anim.players[0].guest === g.id || !o.users.includes(o.anim.players[0].guest) : o.anim.guest === g.id)) animLane(s, o, 1 - clamp(g.timer / g.useTotal, 0, 1), g.useTotal / (o.anim.seq ? o.anim.seq.length : o.anim.rolls.length));
+        if (o.type === 'lane' && o.anim && o.anim.players && (o.anim.players[0].guest === g.id || !o.users.includes(o.anim.players[0].guest))) animLane(s, o, g.useTotal - Math.max(0, g.timer));
         if (g.timer <= 0) endUse(s, g, o);
         break;
       }
@@ -1818,8 +1898,8 @@
     if (o) o.queue = o.queue.filter(id => id !== g.id);
   }
 
-  function walk(e, dt, speed) {
-    let move = speed * dt;
+  function walk(e, dt, speed) { // speed is in tiles per REAL second (dt is sim seconds)
+    let move = speed * dt * REAL;
     while (move > 0 && e.path.length) {
       const n = e.path[0];
       const dx = n.x + 0.5 - e.x, dy = n.y + 0.5 - e.y;
@@ -1829,44 +1909,52 @@
     }
   }
 
-  function animLane(s, o, frac, sliceSec) {
-    const a = o.anim; if (!a) return;
-    if (a.seq) { // a shared game: whose throw it is now, and which of their balls
-      const N = a.seq.length, pos2 = frac * N, k = Math.min(N - 1, Math.floor(pos2)), [pk, r] = a.seq[k], P = a.players[pk];
-      if (a.guest !== P.guest) { a.guest = P.guest; a.name = P.name; a.rolls = P.rolls; a.total = P.total; delete a.rs; delete a.ph; a.checked = P.checked || 0; a.streak = P.streak || 0; }
-      a.k = k; a.next = k + 1 < N ? a.seq[k + 1] : null;
-      const sub = pos2 - k; frac = (r + sub) / a.rolls.length;
-    }
-    const n = a.rolls.length;
-    const pos = frac * n;
-    const idx = Math.min(n - 1, Math.floor(pos));
-    a.idx = idx; a.sub = pos - idx;
-    // audio cues only (no rules): ball released at sub .06, pins hit at sub .40 (same timeline the renderer uses)
-    if (a.sub >= 0.06 && (a.rs === undefined ? -1 : a.rs) < idx) { a.rs = idx; emit(s, { type: 'sfx', name: 'roll', x: o.x + o.w / 2, y: o.y + o.h / 2, dur: (sliceSec || 2) * 0.34 }); }
-    if (a.sub >= 0.40 && (a.ph === undefined ? -1 : a.ph) < idx) {
-      a.ph = idx; const stand = Bowling.pinsStanding(a.rolls.slice(0, idx)), pins = a.rolls[idx];
+  // Where a lane game is now (el: sim seconds since it started): whose turn, which phase and how far into it (pt 0-1),
+  // which roll is on the lane (idx, with sub 0-1 through the ball), and how many of each bowler's rolls are done (P.done,
+  // what the scoreboard shows). Sounds and strike notices fire as the balls land. The renderer only reads this.
+  function animLane(s, o, el) {
+    const a = o.anim; if (!a || !a.plan || !a.plan.length) return;
+    const plan = a.plan; let i = Math.min(a.i || 0, plan.length - 1);
+    while (i < plan.length - 1 && plan[i][0] <= el) i++;
+    a.i = i;
+    const [t1, pk, phc, r] = plan[i], t0 = i ? plan[i - 1][0] : 0, P = a.players[pk];
+    if (a.guest !== P.guest) { a.guest = P.guest; a.name = P.name; a.rolls = P.rolls; a.total = P.total; a.checked = P.checked || 0; a.streak = P.streak || 0; }
+    a.k = pk; a.ph = BOWL_PH[phc]; a.pt = clamp((el - t0) / Math.max(1e-6, t1 - t0), 0, 1); a.idx = r;
+    a.sub = a.ph === 'ball' ? a.pt : (a.ph === 'react' || a.ph === 'back' || a.ph === 'beat') ? 1 : 0;
+    { let nx = null; for (let j = i + 1; j < plan.length; j++) if (plan[j][1] !== pk) { nx = plan[j][1]; break; } a.next = nx; } // who is up after this turn
+    const done = a.ph === 'ball' ? r + (a.pt >= 0.45 ? 1 : 0) : (a.ph === 'react' || a.ph === 'back' || a.ph === 'beat') ? r + 1 : r;
+    P.done = Math.max(P.done || 0, done);
+    if (a.ph === 'react') { const sp = frameSpans(P.rolls).find(f => r >= f[0] && r < f[1]); a.res = sp ? turnResult(P.rolls, sp[0], sp[1]) : 'meh'; }
+    else if (a.ph === 'up') a.res = null;
+    // audio cues only (no rules): the ball is released at sub .06 and hits the pins at sub .40 (the renderer's timeline)
+    const key = pk * 100 + r;
+    if (a.ph === 'ball' && a.sub >= 0.06 && a.rs !== key) { a.rs = key; emit(s, { type: 'sfx', name: 'roll', x: o.x + o.w / 2, y: o.y + o.h / 2, dur: (t1 - t0) * REAL * 0.34 }); }
+    if (a.ph === 'ball' && a.sub >= 0.40 && a.pk !== key) {
+      a.pk = key; const stand = Bowling.pinsStanding(a.rolls.slice(0, r)), pins = a.rolls[r];
       emit(s, { type: 'sfx', name: 'pins', x: o.x + o.w / 2, y: o.y + 1, pins, stand, strike: pins === 10 && stand === 10, spare: pins === stand && stand < 10 && stand > 0, gutter: pins === 0 });
     }
-    const done = Math.floor(pos);
-    for (let i = (a.checked || 0); i < Math.min(done, n); i++) {
-      const stand = Bowling.pinsStanding(a.rolls.slice(0, i));
-      if (a.rolls[i] === 10 && stand === 10) {
+    for (let j = (a.checked || 0); j < Math.min(done, a.rolls.length); j++) {
+      const stand = Bowling.pinsStanding(a.rolls.slice(0, j));
+      if (a.rolls[j] === 10 && stand === 10) {
         s.stats.strikes++; a.streak++;
         emit(s, { type: 'sfx', name: 'strike', x: o.x + o.w / 2, y: o.y + o.h / 2, streak: a.streak });
         { const dl = decoOnLane(s, o.id); if (dl) emit(s, { type: 'strikefx', kind: dl.kind, lane: o.id, x: o.x + o.w / 2, y: o.y + 1.5 }); }
         unlock(s, 'FIRST_STRIKE');
         if (a.streak === 3) { unlock(s, 'TURKEY'); pa(s, a.name + ' just bowled a turkey! Three strikes in a row!'); }
         else if (s.stats.strikes === 1) pa(s, 'STRIKE! ' + a.name + ' knocked them all down. Somewhere, a pin is filing a complaint.');
-      } else if (a.rolls[i] < stand) a.streak = 0;
-      a.checked = i + 1;
+      } else if (a.rolls[j] < stand) a.streak = 0;
+      a.checked = j + 1;
     }
-    if (a.players) { const P = a.players.find(p => p.guest === a.guest); if (P) { P.streak = a.streak || 0; P.checked = a.checked || 0; } }
+    P.streak = a.streak || 0; P.checked = a.checked || 0;
   }
+  // whether a guest in a lane game is up on the approach now (drawn in the lane's art) or at the seats / walking between
+  // (drawn as a guest): the bowler stands up and walks over in 'up' and walks back in 'back'
+  function bowlerOnLane(o, gid) { const a = o && o.anim; return !!(a && a.plan && a.guest === gid && a.ph !== 'up' && a.ph !== 'back' && a.ph !== 'beat'); }
 
   // ------------------------------------------------------------------ staff
   function stepStaff(s, st, dt) {
     const speed = 3.0 * (0.9 + 0.05 * (st.skill || 1)) * (st.type === 'server' ? 1.15 : 1);
-    if (st.off) { if (st.path && st.path.length) walk(st, dt, speed); return; } // on a break, off shift or a day off (stepStaffLife)
+    if (st.off) { st.travT = 0; if (st.path && st.path.length) walk(st, dt, speed); return; } // on a break, off shift or a day off (stepStaffLife)
     if (st.sulkT > 0) { st.sulkT -= dt; return; }
     if (st.type === 'clerk') { // the Desk Clerk takes a desk nobody is behind, walks there, and stands behind it
       let d = s.objects.find(o => o.id === st.desk && o.type === 'desk');
@@ -1898,7 +1986,9 @@
       }
       return;
     }
-    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner'].includes(st.type)) { walk(st, dt, speed); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st); } return; }
+    // Staff walk at a real pace now (REAL), so a trip takes a twelfth of the sim time it did. The time saved is added to the
+    // job they walked to (travT), so a handyman, janitor or server still gets through the same work in an in-game hour.
+    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
     if (st.state === 'goto') { st.state = 'work'; st.timer = workTime(st); return; }
 
     if (st.type === 'handyman') {
@@ -1938,7 +2028,7 @@
           const sp = openSpot(s), tx = Math.floor(sp.x), ty = Math.floor(sp.y);
           if (!grid(s)[ty * W + tx] && startPath(s, st, tx, ty)) break;
         }
-      } else if (st.path && st.path.length) walk(st, dt, st.type === 'security' ? 2.2 : 1.8);
+      } else if (st.path && st.path.length) walk(st, dt, (st.type === 'security' ? 2.2 : 1.8) / 4); // a patrol strolls (REAL): about 3x the ground an hour it used to cover, not 12x
     }
   }
 
@@ -2048,7 +2138,7 @@
   // closing time: whoever is still in the desk line goes home, no walkout and no rating hit ("came too late")
   function deskClose(s) {
     const Q = deskQ(s); if (!Q.length) return 0; let n = 0;
-    for (const e of Q.slice()) { if (e.booked || e.ids.some(id => { const g = s.guests.find(q => q.id === id); return g && (g.tourney || g.contract); })) continue; /* booked groups and tournament bowlers keep their place */ Q.splice(Q.indexOf(e), 1); for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.exiting = true; think(g, 'Too late tonight. Next time!', 3); sendOut(s, g); n++; } }
+    for (const e of Q.slice()) { if (e.booked || e.ids.some(id => { const g = s.guests.find(q => q.id === id); return g && (g.tourney || g.contract); })) continue; /* booked groups and tournament bowlers keep their place */ Q.splice(Q.indexOf(e), 1); for (const id of e.ids) { const g = s.guests.find(q => q.id === id); if (!g || g.gone) continue; g.checkin = 2; g.exiting = true; g.closedOut = true; think(g, 'Too late tonight. Next time!', 3); sendOut(s, g); n++; } }
     if (n) emit(s, { type: 'toast', text: '\u{1F319} Closing time: ' + n + ' guest' + (n === 1 ? '' : 's') + ' in the desk line came too late and went home (no harm done).' });
     return n;
   }
@@ -2624,8 +2714,8 @@
     { id: 'cake', label: 'Host a birthday party and order the cake', target: 1, days: 3, stat: s => (s.stats.cakes || 0) },
     { id: 'buzz', label: 'Close 3 days in a row with buzz above 60', target: 3, days: 4, stat: s => (s.buzzRun || 0), abs: true },
     { id: 'tidy', label: 'Close a day with nothing broken or closed', target: 1, days: 2, stat: s => (s.tidyDays || 0) },
-    { id: 'checkins', label: 'Check in 20 parties at the desk', target: 20, days: 2, stat: s => (s.stats.checkins || 0) },
-    { id: 'strikes', label: 'Your bowlers roll 25 strikes', target: 25, days: 2, stat: s => s.stats.strikes },
+    { id: 'checkins', label: 'Check in 30 parties at the desk', target: 30, days: 2, stat: s => (s.stats.checkins || 0) }, // Dec 8 2026: was 20 and 25; lanes host about 2.5x the games a day now
+    { id: 'strikes', label: 'Your bowlers roll 60 strikes', target: 60, days: 2, stat: s => s.stats.strikes },
     { id: 'nothief', label: 'Close a day with nothing stolen', target: 1, days: 2, stat: s => (s.cleanDays || 0) },
   ];
   function rgoalProgress(s) {
@@ -3030,7 +3120,7 @@
     const p = s.pigeon; if (!p) return;
     p.t -= dt; p.drop -= dt;
     const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
-    if (d < 0.4) { p.tx = rr(s, 3, W - 3); p.ty = rr(s, 3, H - 3); } else { p.x += dx / d * 3.2 * dt; p.y += dy / d * 3.2 * dt; }
+    if (d < 0.4) { p.tx = rr(s, 3, W - 3); p.ty = rr(s, 3, H - 3); } else { p.x += dx / d * 9.6 * dt; p.y += dy / d * 9.6 * dt; } // about 0.8 tiles a real second (REAL)
     if (p.drop <= 0) { p.drop = 1.6; if (s.litter.length < 70) s.litter.push({ x: p.x, y: p.y }); }
     for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - p.x) + Math.abs(g.y - p.y) < 3) { g.mood = clamp(g.mood - dt * 3, 0, 100); if (!g.thought) think(g, 'Shoo!', 2); }
     for (const st of s.staff) {
@@ -3615,7 +3705,7 @@
           o.queue.sort((x, y) => isT(x) - isT(y));
         }
         if (o.type === 'lane' && o.queue.length && !o.anim && !o.users.length) { const h = s.guests.find(q => q.id === o.queue[0]); if (h && s.time < (h.qT || 0) + 12 && matesComing(s, o, h)) continue; } // the party's first bowler waits a moment for the rest of the party
-        while (o.queue.length && canStart(o)) {
+        while (o.queue.length && canStart(o, s)) {
           const gid = o.queue.shift(); const g = s.guests.find(q => q.id === gid);
           if (g && g.state === 'queue') beginUse(s, g, o);
         }
@@ -3675,13 +3765,34 @@
     for (const id of MENU_IDS) if (s.menu[id] && servesItem(s, id)) upkeep += MENU[id].fee;
     return { wages, upkeep, total: wages + upkeep };
   }
+  // Closing time (Dec 8 2026, Andy: "day 2 came and it didn't reset"). Before, guests, lane games, scores and lines
+  // carried straight on into the next morning. Now everyone goes home at closing: a lane game still going is wrapped up
+  // (the party is credited the game it paid for), lines empty, and every lane starts the next day empty and idle.
+  function closeUp(s) {
+    let n = 0;
+    for (const g of s.guests.slice()) {
+      if (g.gone) continue;
+      if (g.state === 'using') { const o = s.objects.find(q => q.id === g.target); if (o) { g.exiting = false; endUse(s, g, o); } }
+      if (g.state === 'queue') leaveQueue(s, g);
+      if (!g.gone && !g.closedOut && g.delay <= 0 && !g.shopped && !g.marge && !g.crewOf && g.fun >= 50 && g.mood >= 40 && g.kind !== 'league' && g.state !== 'using') { // a happy guest still stops at the shop on the way out, as they did when they left on their own
+        g.shopped = true; const sh = pickShop(s, g); if (sh && beginUse(s, g, sh) !== false && g.state === 'using') endUse(s, g, sh); }
+      if (!g.gone) { if (g.delay > 0 || g.closedOut) g.gone = true; /* never got in: no review (deskClose: no harm done) */ else { leaveStore(s, g); n++; } }
+    }
+    s.guests = s.guests.filter(g => !g.gone);
+    if (s.desk) s.desk.q = s.desk.q.filter(e => e.ids.some(id => s.guests.some(q => q.id === id)));
+    for (const o of s.objects) { o.users = []; o.queue = []; if (o.type === 'lane') o.anim = null; }
+    s.orders = [];
+    if (s.inv && s.inv.dirty) for (const k of Object.keys(s.inv.dirty)) { s.inv.shoes[k] = s.inv.shoes[k] || 0; s.inv.dirty[k] = 0; } // the shoes handed back at closing are sprayed overnight (they all come back at once now)
+    for (const st of s.staff) if (st.order) { st.order = null; st.leg = null; st.state = 'idle'; st.target = null; }
+    return n;
+  }
   function endDay(s) {
-    adsEndDay(s); deskClose(s);
+    adsEndDay(s); deskClose(s); closeUp(s);
     if ((s.buzz || 0) > 60) s.buzzRun = (s.buzzRun || 0) + 1; else s.buzzRun = 0;
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
     declineDay(s);
-    { const sc = s.scenario && SCENARIOS[s.scenario]; if (sc && sc.holdRating) { const today = s.served - (s.servedDawn || 0); s.rateRun = Math.round(s.rating) >= sc.holdRating && today >= 20 ? (s.rateRun || 0) + 1 : 0; } s.servedDawn = s.served; } // a day counts only with 20+ guests served (an empty alley's rating does not move)
+    { const sc = s.scenario && SCENARIOS[s.scenario]; if (sc && sc.holdRating) { const today = s.served - (s.servedDawn || 0); s.rateRun = Math.round(s.rating) >= sc.holdRating && today >= HOLD_SERVED ? (s.rateRun || 0) + 1 : 0; } s.servedDawn = s.served; } // a day counts only with HOLD_SERVED+ guests served (an empty alley's rating does not move)
     const { wages, upkeep } = dailyCosts(s);
     const total = wages + upkeep;
     s.cash -= total;
@@ -3778,7 +3889,7 @@
   }
 
   const api = {
-    hooks: HOOKS, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
+    hooks: HOOKS, REAL, realSecs, BOWL, BOWL_TEMPO, bowlPlan, frameSpans, turnResult, bowlerOnLane, closeUp, LAST_GAME, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,
     newGame, step, canPlace, canMove, move, place, sell, rotate: rotateObj, rotOf, dimsOf, localPt, localCell, facingOf, frontOf, buyPlot, setPrice, repairManual, hire, fire,
     goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,

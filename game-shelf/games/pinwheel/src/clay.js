@@ -344,8 +344,12 @@
       if (ph >= 0.65) hold = false; sway = 0;
     }
     const mt = o.mt || 0; let cheer = false, sad = false;
+    let pump = false, slump = false, shrug = false;
     if (mood === 'cheer') { cheer = true; up = calm ? 0 : Math.abs(Math.sin(t * 7)) * 10; hold = false; dy = 0; }
     else if (mood === 'sad') { sad = true; crouch = 5; sway = calm ? 0 : Math.sin(mt * 18) * 3 * Math.max(0, 1 - mt * 0.7); th = 0.05; hold = false; }
+    else if (mood === 'pump') { pump = true; hold = false; crouch = 3; up = calm ? 0 : Math.max(0, Math.sin(t * 9)) * 3; } // fist pump: one arm punches up
+    else if (mood === 'slump') { slump = true; hold = false; crouch = 9; lean = 0.22; th = -0.1; sway = 0; }      // shoulders down, head down
+    else if (mood === 'shrug') { shrug = true; hold = false; th = 0.9; }
     const hy = -94 + crouch * 0.6;
     c.save(); c.translate(x + jit(seed, now, 0.6) + sway * s, y + jit(seed + 5, now, 0.6)); c.scale(s, s);
     c.fillStyle = 'rgba(25,8,35,.3)'; ell(c, 1, 2, 30, 7); c.fill();
@@ -384,6 +388,9 @@
     // throwing (right) arm + ball
     let rhx, rhy;
     if (cheer) { rhx = 30; rhy = -100 - (calm ? 0 : Math.abs(Math.sin(t * 7)) * 6); }
+    else if (pump) { rhx = 22; rhy = -104 - (calm ? 0 : Math.max(0, Math.sin(t * 9)) * 8); }
+    else if (slump) { rhx = 17; rhy = sy0 + 34; }
+    else if (shrug) { rhx = 30; rhy = sy0 - 6; }
     else if (sad) { rhx = 22; rhy = sy0 + 30; }
     else { rhx = 19 + Math.sin(th) * L * 0.6; rhy = sy0 + Math.cos(th) * L; }
     arm(19, rhx, rhy, skin);
@@ -474,12 +481,12 @@
     // ---- the bowler
     const bw = g.bowler;
     if (bw) {
-      let mood = null, mt = 0;
-      if (!bw.noMood && (g.ph === null || g.ph === undefined) && vt >= 0.45 && vt < 2.3 && cel) { mood = (cel === 'strike' || cel === 'spare') ? 'cheer' : cel === 'gutter' ? 'sad' : null; mt = vt - 0.45; }
+      let mood = bw.mood || null, mt = bw.mt || 0; // a reaction the game asks for (the bowling rhythm's react beat)
+      if (!mood && !bw.noMood && (g.ph === null || g.ph === undefined) && vt >= 0.45 && vt < 2.3 && cel) { mood = (cel === 'strike' || cel === 'spare') ? 'cheer' : cel === 'gutter' ? 'sad' : null; mt = vt - 0.45; }
       const ph = g.ph === undefined ? null : g.ph, wk = g.walk || 0;
       // walking to the ball return and back: slide toward the hood with a little bob
       const bx = bw.x + (g.hood ? (g.hood.x - 9 - bw.x) * wk : 0), by = bw.y + (g.hood ? (g.hood.y + 4 - bw.y) * wk * 0.6 : 0) - (wk > 0 && wk < 1 ? Math.abs(Math.sin(now * 14)) * 1.2 : 0);
-      bowler(c, bx, by, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null) ? g.ballCol : null }));
+      bowler(c, bx, by, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null && !g.noIdleBall) ? g.ballCol : null }));
     }
   }
 
