@@ -132,6 +132,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 #wxBox span{background:rgba(20,14,10,.72);color:var(--marble);font:700 12px var(--body);padding:3px 8px;border-radius:99px}
 .dock{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#3a251a,#2a1a12);border-top:3px solid var(--gold);display:flex;flex-direction:column;gap:7px;z-index:2;max-height:50vh;overflow:auto}
 #hint{font-size:15.5px;line-height:1.3}
+/* Hide / Show the bottom panel so it never covers the map (Andy's dad, Dec 6, 2026). The 💡 line stays, two lines at most. */
+.dock{position:relative}
+#dockMin{position:absolute;left:8px;top:-38px;min-width:76px;height:36px;padding:0 12px;border-radius:10px 10px 0 0;border:2px solid var(--gold);border-bottom:0;background:#3a251a;color:var(--gold2);font:800 13px var(--body);cursor:pointer;z-index:3}
+#dockMin::before{content:"";position:absolute;inset:-10px -6px 0}
+.dock{overflow:visible}.dock>#panel{overflow:auto;max-height:calc(50vh - 70px)}
+.dock.min>#panel,.dock.min>#coachLine,.dock.min>#away{display:none}
+.dock.min>#hint{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
 #seqSkip{min-height:40px;min-width:64px}
 #hint b{color:var(--gold2)}
 #panel{display:flex;flex-direction:column;gap:7px}
@@ -226,6 +233,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:640px){.vpChip small{font-size:8.5px}.vpChip .vpl{display:none}.vpChip{padding:2px 5px}.vpChip b i{display:block;margin:0;font-size:9px;line-height:1}.stat small{white-space:nowrap}.top>.stat,.top>.vpChip{flex:none}.ptab:not(.few) .cn{display:none}.ptab{font-size:13px}}
 /* ---------- the game explains itself: the tour, the 💡 line, "while you were away", checklists, flows ---------- */
 .statBtn{border:0;background:transparent;padding:0;text-align:left;color:inherit;cursor:pointer}
+#vetStat.due b{color:#b8860b;animation:vetPulse 1.2s ease-in-out infinite}@keyframes vetPulse{50%{opacity:.55}}
 .stat.bump b{animation:bump .5s ease 2;color:#2f7a2a}.stat.bumpDown b{animation:bump .5s ease 1;color:#a2221e}
 @keyframes bump{50%{transform:scale(1.18)}}
 #coachLine{display:flex;gap:4px;align-items:stretch}
@@ -257,6 +265,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mopts button{flex:none;max-width:260px;min-height:44px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 13px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
 .mopts button.attack{box-shadow:inset 3px 0 0 #e0473a,inset 0 0 0 1px rgba(224,71,58,.5)}.mopts button.take,.mopts button.claim{box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line)}.mopts button.breach{box-shadow:inset 3px 0 0 #9a5ad0,inset 0 0 0 1px rgba(154,90,208,.5)}
 .mhead2{font:700 12px var(--display);letter-spacing:.08em;color:var(--mut)}
+/* less waiting (Dec 4, 2026): what you can do while someone else is on turn, and your planned marches */
+.waitActs .waitLbl{font:700 13px var(--body);color:var(--gold2)}
+.waitActs .btn.small,.waitActs #seqSkip{min-height:44px}
+.tableActs{margin-top:6px}.tableActs .btn.small{min-height:44px}.tableActs .btn.glow{box-shadow:inset 0 0 0 2px var(--gold2),0 2px 0 rgba(0,0,0,.4)}.tableRowI .btn{min-height:44px;min-width:88px}.tableSheet select,.tableSheet input{border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--fg);padding:0 8px}.tableSheet input{padding:0;font:700 16px var(--body)}.siegeRow .btn{min-height:48px}
+.planList{display:flex;gap:6px;flex-wrap:wrap}
+.planItem{display:flex;align-items:center;gap:6px;border-radius:8px;padding:2px 2px 2px 8px;background:rgba(255,255,255,.06);box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line);font:700 13px var(--body)}
+.planItem b{color:var(--gold2)}.planItem.stale{opacity:.6}.planItem small{font-weight:500;color:var(--mut)}
+.planItem button{border:0;background:none;color:var(--fg);font-size:15px;min-width:44px;min-height:44px;cursor:pointer}
 #card .status{margin:3px 0;font-weight:700;font-size:13px;color:#e8d6b8}#card .status.warn,#card .status.danger{color:#ffb4a0}
 #card .intent{margin-top:4px;padding:4px 6px;border-radius:6px;background:rgba(184,38,46,.16);font-size:13px}#card .intent b{color:#ffcf9a}
 #card .intent .lk{display:block;font-size:11.5px;color:var(--mut);font-weight:600}
@@ -267,7 +283,29 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:640px){#game.arena #panel .acts .btn{flex:1 1 40%}#game.arena #panel .acts .grow{display:none}}
 #game.arena #stage{transition:background .6s}
 @media (max-width:640px){.stat b{font-size:15px}.stat small{font-size:8.5px;letter-spacing:.04em}#inflBox.calm{display:none}#seasonLbl{max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who .chip span,#who .chip small{display:none}.chip{padding:4px}.chip img{width:32px;height:32px}.opts{grid-template-columns:1fr}.top{gap:7px}}
+@media (max-width:640px){#vetStat small{display:none}#vetStat b{font-size:14px}.top{gap:4px;padding-left:6px;padding-right:6px}.top .ic{flex-shrink:0}#who{min-width:0;flex-shrink:1}} /* the ⭐ count stays compact so ⏸️ and ☰ always fit */
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+/* simultaneous orders (DESIGN.md): who is done, the token, the timer, secret lists, choices, the cover screen */
+.simTag{display:inline-block;font:700 12px var(--display);letter-spacing:.06em;color:#1d120a;background:linear-gradient(180deg,#e2c06a,#b98f34);border-radius:6px;padding:2px 7px;margin-right:4px;vertical-align:1px}
+.simStatus{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font:700 13px var(--body)}.simStatus span{padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}.simStatus .ok{color:#bfe3a8}.simStatus .dec{color:var(--gold2)}.simStatus .tmr{background:#5a1d17;color:#ffd9c9;box-shadow:inset 0 0 0 1px #b8262e}
+.chip .tok{font-size:14px;margin-left:2px}.chip .dn{font:800 12px var(--body);color:#2f8a4c;margin-left:2px}.chip .dn.thinking{color:#9b7a2c}
+.simList{margin:6px 0;font:600 13px/1.3 var(--body);color:#f0dfb8}
+.answers{display:flex;flex-direction:column;gap:6px;margin:6px 0}.ansRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ansRow span{flex:1 1 220px;font:600 14px/1.3 var(--body)}.ansRow .btn{min-height:44px}
+.choiceRow .btn{min-height:48px}.ruleTag{display:inline-block;margin-left:6px;font:700 12px var(--display);color:#ffd9c9;background:#5a1d17;border-radius:6px;padding:2px 7px}
+.overlay.cover{background:#1c110b}
+#game.simul #panel .acts .btn.small{min-height:44px}
+@media (max-width:640px){.choiceRow .btn{flex:1 1 45%}.simStatus{font-size:12px}}
+
+/* resources (an option): wood and stone icons, the shop's discount prices, the workers sheet, craftsmen and captives */
+.ri{width:18px;height:18px;vertical-align:-4px;margin:0 1px}#resStat b{display:flex;align-items:center;gap:3px;font-size:17px}#resStat b .ri{width:20px;height:20px}
+.shop button .p s{opacity:.6;font-weight:600;margin-right:3px}.shop button .t .ri{width:13px;height:13px;vertical-align:-2px}
+#game.res #panel .acts .btn.small{min-height:44px}
+.resKeep{grid-column:1/-1;display:flex;align-items:center;gap:8px;font:600 13px var(--body);min-height:44px}.resKeep input{width:22px;height:22px}
+.wkGroup{border-top:1px solid var(--line);padding:8px 0}.wkGroup h4{margin:0 0 6px;font:700 15px var(--display);display:flex;align-items:center;gap:6px;flex-wrap:wrap}.wkGroup h4 small{font:600 12px var(--body);color:var(--mut)}
+.wkRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0;font:600 14px/1.25 var(--body)}.wkRow .nm{flex:1 1 150px}.wkRow .nm small{display:block;color:var(--mut);font-weight:500}
+.wkRow .btn{min-height:44px;min-width:44px;padding:6px 10px}.wkRow .btn[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}
+.craftRow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.craftRow .who{flex:1 1 200px}.craftRow .btn{min-height:44px}.craftRow .stepper .btn,.wkRow .btn{min-width:44px}.craftRow .sk{display:block;font:600 13px var(--body);color:#e8d6b8}
+.tradeGrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;margin:6px 0}.tradeGrid .stepper .btn{min-width:44px;min-height:44px}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>
@@ -321,6 +359,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="stat"><small id="seasonLbl">Spring · Year 1</small><b id="season">🌱</b></div>
     <div class="stat" id="goldStat"><small>Treasury</small><b id="gold"><span class="coin">T</span>0</b></div>
     <button class="stat statBtn" id="incomeStat" aria-label="Tribute: what your land pays"><small>Tribute</small><b id="income">+0</b></button>
+    <button class="stat statBtn" id="vetStat" aria-label="Victories toward a promotion"><small>Victories</small><b id="vetv">⭐ 0/5</b></button>
+    <button class="stat statBtn hidden" id="resStat" aria-label="Wood and stone: your mines and workers"><small>Wood · Stone</small><b id="resv">0 0</b></button>
     <div class="stat" id="inflBox"><small>Prices</small><b id="infl">×1</b></div>
     <button class="stat vpChip hidden" id="vpBox" aria-label="Victory points: the scoreboard"><small>🏆<span class="vpl"> Points</span></small><b id="vp">0</b></button>
     <div id="who"></div>
@@ -338,6 +378,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="panPad" role="group" aria-label="Move the map"><button data-pan="0,1" aria-label="Move the map up" title="Up">▲</button><button data-pan="1,0" aria-label="Move the map left" title="Left">◀</button><button data-pan="-1,0" aria-label="Move the map right" title="Right">▶</button><button data-pan="0,-1" aria-label="Move the map down" title="Down">▼</button></div>
   </div>
   <div class="dock">
+    <button id="dockMin" type="button" aria-expanded="true" aria-label="Hide the panel to see more of the map">▾ Hide</button>
     <div id="away" class="hidden"></div>
     <div id="coachLine" class="hidden"></div>
     <div id="hint" aria-live="polite"></div>
@@ -356,6 +397,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="render.js"></script>
 <script src="render3d.js"></script>
 <script src="arena3d.js"></script>
+<script src="view3d.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>

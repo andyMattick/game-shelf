@@ -188,9 +188,9 @@
 
   // ---------- the Hive ----------
   const HW = {
-    swarm: { spread: 0.1, wall: 1.6, mech: -0.2, big: 0, move: 1.1, evo: ['swift', 'mind', 'regrow', 'burrow', 'gnaw', 'acid', 'chitin', 'venom'] },
+    swarm: { spread: 0.1, wall: 1.6, mech: -0.2, big: 0, move: 1.1, evo: ['acid', 'chitin', 'swift', 'mind', 'regrow', 'burrow', 'gnaw', 'venom'] },
     siege: { spread: -0.4, wall: 1.6, mech: -1, big: 0.6, move: 1, evo: ['gnaw', 'chitin', 'burrow', 'mind', 'swift', 'regrow', 'venom', 'acid'] },
-    hunter: { spread: 0.3, wall: 1, mech: 0.2, big: 0.3, move: 0.8, evo: ['acid', 'chitin', 'venom', 'regrow', 'mind', 'burrow', 'swift', 'gnaw'] },
+    hunter: { spread: 0.3, wall: 1, mech: 0, big: 0.3, move: 0.8, evo: ['mind', 'acid', 'venom', 'regrow', 'chitin', 'burrow', 'swift', 'gnaw'] },
     tide: { spread: 0, wall: 1.5, mech: -0.3, big: 0.3, move: 1.6, evo: ['swift', 'burrow', 'mind', 'gnaw', 'regrow', 'chitin', 'venom', 'acid'] },
     brood: { spread: 0.8, wall: 1, mech: -0.4, big: -0.2, move: 0.9, evo: ['mind', 'chitin', 'regrow', 'acid', 'venom', 'swift', 'burrow', 'gnaw'] }
   };
@@ -222,7 +222,7 @@
     if (T.step === 'raidHive') {
       const R = v.raid, mc = v.mechs[R.mech], M = v.mother, fury = M.phase >= 3 ? 1 : 0, claw = 2 + fury + (H.evo.includes('venom') ? 1 : 0);
       const sc = {
-        claw: 2 + (mc.armor <= claw ? 6 : 0) + (p.persona === 'hunter' ? 0.6 : 0) - (mc.gear.includes('shield') ? 0.8 : 0),
+        claw: 2 + (mc.armor <= claw ? 6 : 0) + (p.persona === 'hunter' ? 0.2 : 0) - (mc.gear.includes('shield') ? 0.8 : 0),
         seal: 1.2 + (R.way >= 1 ? 1.5 : 0) + (mc.armor <= claw + 2 ? 1 : 0),
         harden: (M.phase === 1 ? 1.2 + (M.wp.some(w => w.hp > 0 && w.plates === 0) ? 1.2 : 0) : M.phase === 2 ? 1.5 : 2.2 + (M.core <= 2 ? 2 : 0)),
         brood: M.phase === 2 ? 2.4 + (M.guards === 0 ? 1.5 : 0) : 1.4 + fury

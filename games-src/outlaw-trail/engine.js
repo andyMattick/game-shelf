@@ -93,7 +93,7 @@
 
   const GANGS = {
     quiet: { name: 'The Quiet Ones', roles: ['scout', 'brains', 'hands'], gear: [['bandages', 'lantern'], [], ['rope']], text: 'Look first, touch nothing, leave before anyone knows.' },
-    hard:  { name: 'The Hard Cases', roles: ['bulk', 'sniper', 'demo'], gear: [['horse', 'medkit'], ['horse'], ['dynamite', 'dynamite']], text: 'In the front door, out the back wall.' },
+    hard:  { name: 'The Hard Cases', roles: ['bulk', 'talker', 'demo'], gear: [['horse', 'medkit'], ['horse'], ['dynamite', 'dynamite']], text: 'In the front door, out the back wall.' },
     charm: { name: 'The Charmers',   roles: ['talker', 'hands', 'doc'], gear: [['disguise'], ['horse'], ['horse']], text: 'Smile at the teller, ride the fastest horses in the county.' }
   };
 

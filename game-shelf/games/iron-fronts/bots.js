@@ -91,6 +91,8 @@
         if (k === 'tpt') { const cargo = st.u.filter(q => q.on === u.id); for (let y = 0; y < NL; y++) if (N[y].adj.some(z => N[z].sea && b.DS[u.at] && b.DS[u.at][z] <= 2)) for (const q of cargo) { c.threat[y] += K[q.k].att; c.threatU[y].push(q.k); } }
       }
     }
+    // simultaneous rounds: enemy orders the codebreakers cracked count in full against the place they go to
+    if (st.intelThreat) for (const x in st.intelThreat) for (const k of st.intelThreat[x]) { c.threat[+x] += K[k].att; c.threatU[+x].push(k); }
     c.defOf = x => c.at[x].filter(u => E.friendly(st, u.pw, pw) && u.on == null && (N[x].sea ? !isLand(u.k) : !isSea(u.k)));
     c.capital = E.capitalOf(st, pw);
     c.importance = N.map((n, x) => n.sea ? 0 : (x === c.capital ? 40 : 0) + (st.fac[x] ? 8 : 0) + (n.vc ? 10 : 0) + n.value * 2 + 1);
@@ -108,16 +110,19 @@
   // ======================= the decision =======================
   function botAction(real, pw) { return think(E.fog(real, pw), pw); }
   function think(st, pw) {
+    if (st.mc) return st.mc.who.includes(st.ctrl[pw]) ? mineReply(st, pw) : null;   // a mine check
+    if (st.sr) return simThink(st, pw);   // simultaneous rounds
     const b = st.battle;
     if (b && b.stage === 'need' && E.actor(st) === pw) return { t: 'cas', pick: E.autoPick(st, b, b.need[0]) };
     if (st.step === 'react' && st.sig && st.sig.reactor === pw && E.actor(st) === pw) return planReact(st, ctx(st, pw));
     if (st.turn !== pw) return null;
     const c = ctx(st, pw);
+    if (st.step === 'buy' && E.pickFor(st, E.team(st, pw)) === pw) return { t: 'pick', keep: freePick(st, pw) };
     if (st.step === 'buy') { const card = st.ev && st.ev.hand.find(h => E.isLegal(st, pw, { t: 'play', id: h.id })); if (card) return { t: 'play', id: card.id }; return { t: 'buyAll', cart: planBuy(st, c) }; }
     if (st.step === 'orders') return planOrders(st, c);
-    if (st.step === 'combat') return planCombat(st, c) || { t: 'next' };
+    if (st.step === 'combat') return withMine(st, c, planCombat(st, c)) || { t: 'next' };
     if (st.step === 'battle') return planBattle(st, c);
-    if (st.step === 'noncombat') return planNonCombat(st, c) || { t: 'next' };
+    if (st.step === 'noncombat') return withMine(st, c, planNonCombat(st, c)) || turnWire(st, c) || { t: 'next' };
     if (st.step === 'place') return planPlace(st, c) || { t: 'next' };
     return { t: 'next' };
   }
@@ -239,7 +244,7 @@
       }
       const cand = attackersFor(st, c, x);
       if (!cand.length && !here.length) continue;
-      const def = kindsOf(foes.filter(u => !(N[x].sea && isLand(u.k))));
+      const def = kindsOf(foes.filter(u => !(N[x].sea && isLand(u.k)))).concat(N[x].sea ? [] : reinforcements(st, c, x));
       const aa = N[x].sea ? 0 : foes.filter(u => u.k === 'aa').length;
       // add attackers cheapest-to-risk first until the odds are good
       cand.sort((a, b) => order(a, c, st) - order(b, c, st));
@@ -251,6 +256,7 @@
         if (sim.win >= Math.min(0.97, per.need + 0.18)) break;
         if (st.step === 'combat' && isAir(u.k) && !E.canLandWithin(st, pw, x, u.k, E.mvLeft(u) - c.b.DA[u.at][x])) continue;
         if (spare(st, c, u) > 0.85 && u.at === c.capital) continue;
+        if (isLand(u.k) && lastGuard(st, c, u.at, chosen)) continue;
         chosen.push(u); sim = trySim();
       }
       if (!N[x].sea && !chosen.some(u => isLand(u.k))) { if (!(sim.dLoss > 6 && sim.aLoss < sim.dLoss * 0.6)) continue; }
@@ -287,6 +293,30 @@
     }
     return null;
   }
+  // simultaneous rounds: the defenders move while we do, and they reinforce the places they think we will attack.
+  // A share of the enemy troops that could step into x this round (the strongest defenders first) is counted with
+  // the defenders, so an attack is planned big enough to win against what will most likely be there.
+  const REINF = { share: 0.4 };
+  function reinforcements(st, c, x) {
+    if (!st.simRound) return [];
+    if (!c.reinf) c.reinf = {};
+    if (c.reinf[x]) return c.reinf[x];
+    const b = c.b, cand = [];
+    for (const u of st.u) {
+      if (!E.isEnemy(st, u.pw, c.pw) || u.on == null && false || u.on != null || u.at === x || u.k === 'aa' || u.cm) continue;
+      if (isLand(u.k)) { if (b.DL[u.at] && b.DL[u.at][x] <= K[u.k].mv && !c.N[u.at].sea) cand.push(u.k); }
+      else if (u.k === 'ftr' && b.DA[u.at][x] <= 2) cand.push(u.k);
+    }
+    cand.sort((a, b2) => K[b2].def - K[a].def);
+    return (c.reinf[x] = cand.slice(0, Math.ceil(cand.length * REINF.share)));
+  }
+  // simultaneous rounds: a victory city, factory or capital the enemy could walk into keeps at least one land unit
+  // (while we march out, the enemy marches in)
+  const guarded = (st, c, x) => !!st.simRound && !c.N[x].sea && st.own[x] === c.pw && (c.N[x].vc || st.fac[x] || x === c.capital) && c.threatU[x].some(k => isLand(k));
+  function lastGuard(st, c, x, chosen) {
+    if (!guarded(st, c, x)) return false;
+    return c.at[x].filter(q => q.pw === c.pw && isLand(q.k) && q.k !== 'aa' && q.on == null && !chosen.includes(q)).length <= 1;
+  }
   // how much a unit is needed where it stands (0: free to go, 1: holding something that could fall)
   function spare(st, c, u) { if (c.N[u.at].sea) return 0; const d = c.threatU[u.at].length ? 1 : 0; return d * Math.min(1, c.importance[u.at] / 20); }
   function order(u, c, st) { const base = { inf: 0, art: 1, tank: 3, ftr: 4, bmb: 5, sub: 1, dd: 2, cru: 4, cv: 6, bb: 5 }[u.k] || 3; return base + spare(st, c, u) * 4 + (u.at === c.capital ? 3 : 0); }
@@ -309,6 +339,7 @@
         if (b.DS[t.at][z] > E.mvLeft(t)) continue;
         if (z !== t.at && !E.findPath(st, pw, t.at, z, 'sea', E.mvLeft(t), {})) continue;
         if (c.at[z].some(q => E.isEnemy(st, q.pw, pw) && isSea(q.k) && q.k !== 'tpt' && q.k !== 'sub')) continue;
+        if (z !== t.at && minedFor(st, c, z)) continue;
         for (const x of N[z].adj) {
           if (N[x].sea || !c.enemyLand[x] || E.restricted(st, pw, x) || (allow && !allow.has(x))) continue;
           const load = cargo.slice(); const extra = [];
@@ -398,7 +429,8 @@
         const gain = (need[y] - myNeed) + (c.frontL[x] - c.frontL[y]) * 3 + (c.front[x] - c.front[y]) * 1.5;
         if (gain <= 0.5) continue;
         // keep enough here if this place is in danger itself
-        const keepN = myNeed > 5 ? Math.ceil(mov.length * 0.5) : (c.frontL[x] <= 1 ? Math.ceil(mov.length * 0.3) : 0);
+        let keepN = myNeed > 5 ? Math.ceil(mov.length * 0.5) : (c.frontL[x] <= 1 ? Math.ceil(mov.length * 0.3) : 0);
+        if (guarded(st, c, x) && !c.at[x].some(u => u.pw === pw && isLand(u.k) && u.k !== 'aa' && !mov.includes(u))) keepN = Math.max(keepN, 1);
         const reach = mov.filter(u => b.DL[x][y] <= E.mvLeft(u));
         const send = reach.slice(keepN); if (!send.length) continue;
         const sc = gain * send.length;
@@ -435,6 +467,7 @@
         if (cargo.length) { let tg = 0; for (const x of N[z].adj) if (!N[x].sea && c.enemyLand[x] && !E.restricted(st, pw, x)) tg = Math.max(tg, scoreTarget(st, c, x) / (1 + c.at[x].filter(q => E.isEnemy(st, q.pw, pw) && fights(q.k)).length)); s += tg; s -= c.front[z] * 2; }
         else { let tr = 0; for (const x of N[z].adj) if (!N[x].sea && st.own[x] === pw) tr = Math.max(tr, c.at[x].filter(q => q.pw === pw && isLand(q.k) && q.k !== 'aa').length - (x === c.capital ? 4 : 1)); s += tr * 2 - c.front[z] * 0.5; }
         if (z === t.at) s += 0.5;
+        if (z !== t.at && minedFor(st, c, z)) s -= 30;   // a minefield we know of, with no destroyer there
         if (s > bs) { bs = s; bestZ = z; }
       }
       if (bestZ != null && bestZ !== t.at) { const a = { t: 'move', from: t.at, to: bestZ, ids: [t.id] }; if (E.isLegal(st, pw, a)) return a; }
@@ -553,16 +586,218 @@
     return { t: 'next' };
   }
 
+  // ===================== Barbed wire, mines and aces (engine: "Barbed wire and sea mines", "Aces and victories") =====================
+  /* Wire: on fronts it holds (next to enemy land) with troops staying put, the bot wires its most important places
+   * (two at a time), and clears enemy wire in places it holds. Mines: a warship leaving a sea zone that enemy
+   * transports can reach (and that isn't a lane of its own) drops mines there, once a round. The bot remembers its own
+   * minefields by trying its own salts (never another side's), avoids sailing transports and big ships into a
+   * minefield it knows of (its own, or one that was found) unless destroyers sail first, and keeps destroyers with its
+   * transports (the fleet rallies on them). Aces: casualties come from lower levels first. */
+  const mineSalt = (st, seat, r, z) => 'bm' + hash(st.gid, seat, r, z, 61).toString(36);
+  const mineCache = new Map();
+  // this seat's own minefields: [{ i, at, salt }]
+  function ownMines(st, seat) {
+    const hs = ((st.mf || {})[seat]) || [], b = E.B(st), out = [];
+    hs.forEach((h, i) => {
+      const key = st.gid + ':' + seat + ':' + h; let f = mineCache.get(key);
+      if (f === undefined) { f = null; for (let r = st.round; r >= 1 && !f; r--) for (let z = b.NL; z < b.N.length; z++) { const sl = mineSalt(st, seat, r, z); if (E.mineHash(z, sl) === h) { f = { at: z, salt: sl }; break; } } mineCache.set(key, f); if (mineCache.size > 4000) mineCache.delete(mineCache.keys().next().value); }
+      if (f) out.push({ i, at: f.at, salt: f.salt });
+    });
+    return out;
+  }
+  // minefields this power knows of: its side's own (this seat) and every one that was found
+  function knownMines(st, pw) { const s = new Set((st.mexp || []).map(e => e.at)); for (const m of ownMines(st, st.ctrl[pw])) s.add(m.at); return s; }
+  const minedFor = (st, c, z) => { if (!c.mined) c.mined = knownMines(st, c.pw); return c.mined.has(z) && !c.at[z].some(u => u.k === 'dd' && E.friendly(st, u.pw, c.pw)); };
+  // should ships leaving z drop mines there?
+  function mineSpot(st, c, z, units) {
+    if (!c.N[z] || !c.N[z].sea || E.mineMoveError(st, { from: z }, units)) return false;
+    if (minedFor(st, c, z) || knownMines(st, c.pw).has(z)) return false;
+    if (st.u.some(u => u.pw === c.pw && u.k === 'tpt')) { /* our own lanes: keep the zones next to our transports clear */ if (c.N[z].adj.concat([z]).some(y => c.at[y] && c.at[y].some(u => u.pw === c.pw && u.k === 'tpt'))) return false; }
+    let foe = 0; for (const u of st.u) if (E.isEnemy(st, u.pw, c.pw) && (u.k === 'tpt' || u.k === 'bb') && c.b.DS[u.at] && c.b.DS[u.at][z] <= 2) foe++;
+    return foe > 0;
+  }
+  function wireOrders(st, c, stay) {
+    const out = { build: [], clear: [] }, pw = c.pw, cand = [];
+    for (let x = 0; x < c.NL; x++) {
+      if (!E.friendly(st, st.own[x], pw) || !stay(x)) continue;
+      const w = E.wireOf(st, x);
+      if (w && w !== E.team(st, pw)) { if (out.clear.length < 2) out.clear.push(x); continue; }
+      if (w || c.frontL[x] > 1 || st.own[x] !== pw) continue;
+      cand.push([c.importance[x] + c.threat[x] * 0.2, x]);
+    }
+    cand.sort((a, b2) => b2[0] - a[0] || a[1] - b2[1]);
+    out.build = cand.slice(0, 2).map(q => q[1]);
+    return out;
+  }
+  // the answer to a mine check: open this seat's minefields in the zones asked about
+  function mineReply(st, pw) { const z = new Set(st.mc.zones); return { t: 'mines', reveal: ownMines(st, st.ctrl[pw]).filter(m => z.has(m.at)) }; }
+  // turns: the non-combat move's last work (wire), and mines on a ship move
+  function turnWire(st, c) {
+    const pw = c.pw, o = wireOrders(st, c, x => E.stayers(st, pw, x).length >= (E.wireOf(st, x) ? 1 : 2));
+    for (const x of o.clear) { const a = { t: 'wire', at: x, clear: true }; if (E.isLegal(st, pw, a)) return a; }
+    for (const x of o.build) { const a = { t: 'wire', at: x }; if (E.isLegal(st, pw, a)) return a; }
+    return null;
+  }
+  function withMine(st, c, a) {
+    if (!a || a.t !== 'move' || st.sr || !c.N[a.from] || !c.N[a.from].sea) return a;
+    const info = E.moveInfo(st, c.pw, a); if (typeof info === 'string') return a;
+    if ((st.mf && st.mf[st.ctrl[c.pw]] || []).length >= 8 || !mineSpot(st, c, a.from, info.units)) return a;
+    const seat = st.ctrl[c.pw], laid = st.log.some(l => l.r === st.round && l.who != null && st.ctrl[l.who] === seat && /drops mines/.test(l.t)); if (laid) return a;
+    return Object.assign({}, a, { mine: E.mineHash(a.from, mineSalt(st, seat, st.round, a.from)) });
+  }
+
+  // ===================== Simultaneous rounds (engine: "Simultaneous rounds") =====================
+  /* A bot plans on its own copy of the board (E.simBase: public information only), with the same planners it uses in
+   * a normal turn: buy (planBuy) and place (planPlace) for the buy; attacks (planCombat) then moves (planNonCombat)
+   * for the plan. In the revise step it reads the enemy orders its codebreakers cracked: the units in them are taken
+   * out of the places they leave (so what they leave behind looks as weak as it will be), and they count in full
+   * against the place they go to (so that place gets reinforced). It seals a hash of its plan and opens the same plan
+   * later: every plan is worked out again from the same public board, so it comes out the same. */
+  const simCache = new Map();
+  const simKey = (st, seat, kind) => [st.gid, st.round, kind, seat, st.nid, st.money.join('.'), st.u.length, kind === 'revise' ? E.canon(st.sr.intel) : ''].join(':');
+  const simSalt = (st, seat, kind) => 'b' + hash(st.gid, st.round, seat, kind.length, kind.charCodeAt(0), 41).toString(36);
+  function simPlan(st, seat, kind) {
+    const key = simKey(st, seat, kind); if (simCache.has(key)) return JSON.parse(simCache.get(key));
+    let plan;
+    if (kind === 'buy') plan = simPlanBuy(st, seat);
+    else { const moves = simPlanMoves(st, seat, kind === 'revise' ? st.sr.intel.filter(o => E.isEnemy(st, o.pw, st.players[seat].powers[0])) : null); plan = Object.assign({ moves }, simWire(st, seat, moves)); if (E.simPlanError(st, seat, kind, plan)) plan = { moves }; }
+    simCache.set(key, JSON.stringify(plan)); if (simCache.size > 60) simCache.delete(simCache.keys().next().value);
+    return plan;
+  }
+  // free units for victories: keep the 3 its front needs most (worth the most; ships only with a naval plan, more
+  // infantry when a factory or the capital is in danger)
+  function freePick(st, pw) {
+    const tm = E.team(st, pw), d = st.draw[tm], P = E.POW(st)[pw], naval = E.B(st).T.id === 'pacific' || P.navy, c = ctx(st, pw);
+    const worry = c.capital >= 0 && st.own[c.capital] === pw ? danger(st, c, c.capital) : 0;
+    const score = k => K[k].cost * (isSea(k) ? (naval ? 1 : 0.15) : 1) * (k === 'tpt' && !naval ? 0 : 1) + (k === 'inf' && worry > 0.35 ? 8 : 0);
+    return d.u.map((k, i) => [score(k), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, E.WINS.keep).map(x => x[1]).sort((a, b) => a - b);
+  }
+  function simPlanBuy(st, seat) {
+    const plan = { buy: {}, place: [] };
+    for (const tm of ['axis', 'allies']) { const pp = E.pickFor(st, tm); if (pp != null && st.players[seat].powers.includes(pp)) (plan.pick || (plan.pick = {}))[tm] = freePick(st, pp); }
+    for (const pw of st.players[seat].powers) {
+      if (!E.alive(st, pw)) continue;
+      let s = E.simBase(st, seat); s.turn = pw; s.step = 'buy';
+      // intercept stations (the only codebreaking): one early, a second soon, more when rich (more dice: more pairs, read
+      // deeper), never past 5
+      const tm = E.team(st, pw), have = E.stations(st, tm), want = st.round <= 1 ? 1 : st.round <= 4 ? 2 : s.money[pw] >= 70 ? 5 : s.money[pw] >= 50 ? 4 : 3, coin = lcg(hash(st.gid, st.round, pw, 29))();
+      const stn = pw === st.players[seat].powers[0] && have < Math.min(E.CODEBREAK.stn, want) && s.money[pw] >= E.XCOST.stn + 24 && (have === 0 || coin < 0.5) && !E.specialError(st, pw, 'stn', 1) && E.placeSpots(st, pw, 'stn').length;
+      if (stn) s.money[pw] -= E.XCOST.stn;
+      const cart = planBuy(s, ctx(s, pw)); if (stn) cart.stn = 1;
+      for (const k of Object.keys(cart)) if (!cart[k]) delete cart[k];
+      if (E.tot(cart)) plan.buy[pw] = cart;
+      s.step = 'place'; const h = s.held[pw]; for (const k in cart) if (k !== 'hut' && k !== 'cipher' && k !== 'stn') h[k] = (h[k] || 0) + cart[k];
+      for (const tm in plan.pick || {}) if (E.pickFor(st, tm) === pw) for (const i of plan.pick[tm]) { const k = st.draw[tm].u[i]; h[k] = (h[k] || 0) + 1; }
+      for (let i = 0; i < 80 && E.tot(s.held[pw]); i++) {
+        const a = planPlace(s, ctx(s, pw)); if (!a || a.t !== 'place' || !E.isLegal(s, pw, a)) break;
+        plan.place.push([pw, a.k, a.at, a.n || 1]); E.placeOn(s, pw, a.at, a.k, a.n || 1);
+      }
+    }
+    return plan;
+  }
+  function simPlanMoves(st, seat, intel) {
+    let s = E.simBase(st, seat);
+    if (intel && intel.length) {
+      const extra = {};
+      // a cracked order read at its level: at 5 the exact units (they leave where they are); lower, a guess from the
+      // size and the kinds of troops; with no target known (levels 1-2), only where it starts
+      const GUESS = { arm: 'tank', air: 'ftr', sea: 'dd', inf: 'inf' };
+      for (const o of intel) {
+        if (o.u) for (const k in o.u) { let n = o.u[k]; for (const u of s.u.slice()) { if (!n) break; if (u.pw === o.pw && u.at === o.from && u.k === k && u.on == null) { s.u.splice(s.u.indexOf(u), 1); n--; } } }
+        if (o.to == null) continue;
+        const l = extra[o.to] || (extra[o.to] = []);
+        if (o.u) { for (const k in o.u) for (let i = 0; i < o.u[k]; i++) l.push(k); continue; }
+        const n = E.SIZE_N[o.size] || 3, cats = o.cats && o.cats.length ? o.cats : ['inf'];
+        for (let i = 0; i < n; i++) l.push(GUESS[cats[i % cats.length]] || 'inf');
+      }
+      s.u = s.u.filter(u => u.on == null || s.u.some(t => t.id === u.on));
+      s.intelThreat = extra; s.v++;
+    }
+    const moves = [];
+    for (const pw of st.players[seat].powers) {
+      if (!E.alive(s, pw)) continue;
+      s.turn = pw; s.battle = null; s.battles = [];
+      for (const step of ['combat', 'noncombat']) {
+        s.step = step;
+        for (let i = 0; i < (step === 'combat' ? 40 : 60); i++) {
+          const a = step === 'combat' ? planCombat(s, ctx(s, pw)) : planNonCombat(s, ctx(s, pw));
+          if (!a || a.t !== 'move') break;
+          const info = E.moveInfo(s, pw, a); if (typeof info === 'string') break;
+          const m = { pw, from: a.from, to: a.to, ids: info.units.map(u => u.id) }; if (a.raid) m.raid = 1;
+          moves.push(m);
+          try { s = E.apply(s, pw, a); } catch (e) { break; }
+        }
+      }
+    }
+    // drop mines from one ship move a round, where enemy transports can reach and our own lanes aren't
+    const c0 = ctx(E.simBase(st, seat), st.players[seat].powers[0]);
+    for (const m of moves) { const units = m.ids.map(i => st.u.find(u => u.id === i)).filter(Boolean); if (units.length && mineSpot(st, c0, m.from, units)) { m.mine = { salt: mineSalt(st, seat, st.round, m.from) }; break; } }
+    return E.simFilterMoves(st, seat, moves);
+  }
+  // wire orders for a simultaneous plan: where this seat's land units all stay put
+  function simWire(st, seat, moves) {
+    const moved = new Set(); for (const m of moves) for (const i of m.ids) moved.add(i);
+    const mine = st.players[seat].powers, out = { build: [], clear: [] };
+    for (const pw of mine) {
+      if (!E.alive(st, pw)) continue;
+      const c = ctx(E.simBase(st, seat), pw);
+      const o = wireOrders(st, c, x => { const l = E.unitsAt(st, x).filter(u => mine.includes(u.pw) && E.isLand(u.k) && u.k !== 'aa' && u.on == null && !moved.has(u.id)); return l.length >= (E.wireOf(st, x) ? 1 : 2); });
+      for (const x of o.build) if (!out.build.includes(x) && out.build.length < 2) out.build.push(x);
+      for (const x of o.clear) if (!out.clear.includes(x) && out.clear.length < 2) out.clear.push(x);
+    }
+    return out;
+  }
+  // press on or pull back, from this side's point of view
+  function simGoOn(st, pw) {
+    const b = st.battle, N = E.nodes(st), side = E.team(st, b.A) === E.team(st, pw) ? 'A' : 'D', other = side === 'A' ? 'D' : 'A';
+    const me = E.sideUnits(st, b, side).filter(u => u.k !== 'aa'), them = E.sideUnits(st, b, other).filter(u => u.k !== 'aa');
+    const sim = simBattle(kindsOf(me), kindsOf(them), { sea: N[b.at].sea }, hash(st.gid, b.at, b.round, me.length, 5), 30);
+    return !(sim.win < 0.32 && sim.aLoss > sim.dLoss * 0.8);
+  }
+  // after a border clash: the winner carries on unless what waits at its destination is too strong; the loser falls
+  // back to the place where it has most company
+  function clashChoice(st, seat) {
+    const c = st.sr.cend, N = E.nodes(st), won = c.won.map(id => st.u.find(u => u.id === id)).filter(Boolean);
+    if (st.ctrl[c.win === 'A' ? c.A : c.D] === seat) {
+      if (!won.length) return { go: 'on' };
+      const g = st.sr.go[won[0].id], to = g ? g.to : null; if (to == null) return { go: 'on' };
+      const foes = E.unitsAt(st, to).filter(u => E.isEnemy(st, u.pw, won[0].pw) && u.on == null && (N[to].sea ? !isLand(u.k) : !isSea(u.k)));
+      if (!foes.some(u => fights(u.k))) return { go: 'on' };
+      const sim = simBattle(kindsOf(won), kindsOf(foes), { sea: N[to].sea }, hash(st.gid, to, won.length, 13), 30);
+      return { go: sim.win >= 0.4 ? 'on' : 'stay' };
+    }
+    const mine = st.players[seat].powers, score = y => E.unitsAt(st, y).filter(u => mine.includes(u.pw)).length * 10 - y * 0.001;
+    return { to: c.opts.slice().sort((a, b2) => score(b2) - score(a) || a - b2)[0] };
+  }
+  function simThink(st, pw) {
+    const sr = st.sr, w = sr.wait, seat = st.ctrl[pw], b = st.battle;
+    if (w) {
+      if (!w.who.includes(seat)) return null;
+      if (w.kind === 'buy' && !w.opening && w.seal[seat] == null && st.ev) for (const p of st.players[seat].powers) { const h = st.ev.hand.find(x => E.isLegal(st, p, { t: 'play', id: x.id, pw: p })); if (h) return { t: 'play', id: h.id, pw: p }; }
+      const salt = simSalt(st, seat, w.kind);
+      const plan = w.kind === 'decide' ? { go: simGoOn(st, pw) || !E.simCanRetreat(st, b, st.ctrl[b.A] === seat ? 'A' : 'D') ? 'fight' : 'retreat' } : w.kind === 'clashend' ? clashChoice(st, seat) : simPlan(st, seat, w.kind);
+      if (w.leaking) return st.sr.leak[seat] == null ? { t: 'leak', leak: E.simLeak(st, seat, simPlan(st, seat, 'plan')) } : null;
+      if (!w.opening && w.seal[seat] == null) return { t: 'seal', h: E.simHash(plan, salt) };
+      if (w.opening && w.open[seat] == null) { const a = { t: 'open', plan, salt }; if (w.kind === 'revise') { a.plan1 = simPlan(st, seat, 'plan'); a.salt1 = simSalt(st, seat, 'plan'); } return a; }
+      return null;
+    }
+    if (!b) return null;
+    if (b.stage === 'need' && E.actor(st) === pw) return { t: 'cas', pick: E.autoPick(st, b, b.need[0]) };
+    if (b.stage === 'decide' && E.isLegal(st, pw, { t: 'retreat' }) && !simGoOn(st, pw)) return { t: 'retreat' };
+    return { t: 'fight' };
+  }
+
   // ---------- placing ----------
   function planPlace(st, c) {
     const pw = c.pw, h = st.held[pw], N = c.N;
-    for (const k of ['fac', 'bb', 'cv', 'cru', 'dd', 'sub', 'tpt', 'tank', 'art', 'ftr', 'bmb', 'aa', 'inf']) {
+    for (const k of ['fac', 'stn', 'bb', 'cv', 'cru', 'dd', 'sub', 'tpt', 'tank', 'art', 'ftr', 'bmb', 'aa', 'inf']) {
       if (!(h[k] > 0)) continue;
       const spots = E.placeSpots(st, pw, k); if (!spots.length) continue;
       let best = null, bs = -1e9;
       for (const x of spots) {
         let s;
-        if (isSea(k)) { s = c.at[x].filter(q => q.pw === pw && isSea(q.k)).length * 2 - c.threat[x] * 0.3 - c.front[x] * 0.5; }
+        if (k === 'stn') s = c.front[x] * 2 - danger(st, c, x) * 10 - x * 0.001;   // a station goes far from the front
+        else if (isSea(k)) { s = c.at[x].filter(q => q.pw === pw && isSea(q.k)).length * 2 - c.threat[x] * 0.3 - c.front[x] * 0.5; }
         else { s = danger(st, c, x) * c.importance[x] * 0.4 - c.front[x] * 2 + (x === c.capital ? 1 : 0); }
         if (s > bs) { bs = s; best = x; }
       }
@@ -572,7 +807,7 @@
     return { t: 'next' };
   }
 
-  const IFBots = { PERSONAS, botAction, think, simBattle, ctx, danger, makePlan, planReact };
+  const IFBots = { PERSONAS, botAction, think, simBattle, ctx, danger, makePlan, planReact, simPlan, simSalt, REINF, ownMines, mineSalt };
   if (typeof module !== 'undefined' && module.exports) module.exports = IFBots;
   root.IFBots = IFBots;
 })(typeof window !== 'undefined' ? window : globalThis);

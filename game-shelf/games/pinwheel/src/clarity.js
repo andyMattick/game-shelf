@@ -55,6 +55,70 @@
       return finish(out);
     }
 
+    // --- the Front Desk (fix 5): parties waiting to check in, the first time, and the clerk
+    {
+      const desks = s.objects.filter(o => o.type === 'desk'), head = desks.length ? Sim.deskHead(s) : null;
+      if (!desks.length) add({ id: 'build-desk', pri: 88, icon: '\u{1F6CE}', title: 'Build a Front Desk near the door (' + money(Sim.costOf(s, 'desk')) + ')', why: 'Every party checks in at the desk: you hand out shoes, give them a lane and take the money. Without one, guests wander to any lane.', act: { k: 'tool', type: 'desk' }, label: 'Pick it up' });
+      else if (head && s.humanDesk) { const inf = Sim.deskInfo(s, head), left = Math.max(0, inf.patience - inf.waited);
+        add({ id: 'desk-' + head.id, pri: left < 25 ? 96 : 89, icon: '\u{1F6CE}', title: 'A party of ' + inf.size + ' is waiting at the Front Desk' + (left < 25 ? ' (' + Math.round(left) + ' s before they walk out)' : ''), why: (s.stats.checkins || 0) < 3 ? 'Check them in: tap the desk (or here), pick the lane Coach suggests, then Check in. Shoes, lane and payment in one go. Parties that wait too long leave unhappy.' : 'Tap the desk to check them in. Lane ' + ((inf.lanes[0] || {}).n || '?') + ' is the best one now.', act: { k: 'desk', id: head.id }, label: 'Check in', focus: focusOf(desks.find(o => o.id === head.desk)) }); }
+      if (desks.length && !hasStaff(s, 'clerk') && Sim.clerkUnlocked(s) && ((s.desk && s.desk.lost) || 0) + Sim.deskLine(s, desks[0].id).length >= 1) { const bc = bestCandidate(s, 'clerk'); if (bc) add({ id: 'hire-clerk', pri: canPay(bc.c.wage) ? 64 : 30, icon: '\u{1F6CE}', title: 'Tired of checking every party in? Hire a Desk Clerk (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Until now you check every party in yourself with the check-in card. The clerk checks parties in by himself (about ' + Sim.DESK.clerk + ' s each, faster with skill) and picks sensible lanes. You can still take over a check-in by tapping the desk.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'clerk', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' }); }
+    }
+
+    // --- the lane schedule (Dec 8 2026): a booked party due on a lane that broke; parties sent home with no lane free
+    for (const b of Sim.stuckBookings(s).slice(0, 2)) { const f = Sim.bookingFix(s, b), o = s.objects.find(q => q.id === b.lane), to = f && s.objects.find(q => q.id === f.lane);
+      add({ id: 'lbook-' + b.id, pri: 95, icon: '\u{1F3B3}', title: (o ? nameOf(s, o) : 'Their lane') + ' is out of order and ' + b.name + ' are booked on it now' + (f ? ': move them to ' + nameOf(s, to) + (f.from > s.dayTime + 0.5 ? ' at ' + Sim.clockHM(f.from) : '') : ''), why: 'A party booked on a lane that broke stands and waits, then goes home. Move them to a free lane, or repair the lane.', act: f ? { k: 'movebook', id: b.id, lane: f.lane, from: f.from } : (o && s.cash >= 75 ? { k: 'repair', id: o.id } : null), label: f ? 'Move to ' + nameOf(s, to) : 'Repair $75', focus: o ? focusOf(o) : null }); }
+    { const D = Sim.lbDay(s), gone = (D.declined || 0) + (D.full || 0); if (gone >= 3 && lanes.length < 12) { const c = Sim.costOf(s, 'lane');
+      add({ id: 'lanes-full', pri: 45, icon: '\u{1F3B3}', title: gone + ' parties went home today: no lane was free when they wanted one. Another lane (' + money(c) + ') takes them', why: 'Every party books a lane for its game. When all lanes are booked, the desk offers the next free time; some take it, some go home. More lanes, or a faster game (Ball Returns), fit more parties in.', act: { k: 'tool', type: 'lane' }, label: 'Pick it up' }); } }
+    { const M = s.marge, inNow = s.guests.find(g => (g.marge || g.crewOf) && g.delay <= 0 && !g.margeDone && !g.gone), guard = s.staff.some(q => q.type === 'security' && !q.off);
+      if (inNow && !guard && s.stars >= (Sim.STAFF_DEFS.security.unlock || 0)) { const bc = bestCandidate(s, 'security'); add({ id: 'thief-now', pri: 82, icon: '\u{1F45C}', title: (inNow.marge ? 'Marge' : 'One of Marge\'s crew') + ' is in the building right now, and nobody is watching', why: 'She walks off with a ball on her way out unless a guard or the cameras see her. ' + (M && M.stage ? 'Her empire grows with every ball.' : ''), act: bc && cash >= bc.c.wage * 2 ? { k: 'hire', type: 'security', idx: bc.idx, shift: s.dayTime / Sim.DAY_LENGTH >= Sim.SHIFTS.pm.from ? 'pm' : 'am' } : null, label: 'Hire a guard', focus: { x: inNow.x, y: inNow.y } }); } }
+    // --- guest problems that wait for you (Dec 7 2026): the most urgent first, louder once they get worse
+    for (const p of (s.problems || [])) { const D = Sim.PROBLEMS[p.kind], left = Math.max(0, Math.round(p.due - s.time)), txt = (t) => String(t).replace(/\{(\w+)\}/g, (m, k) => (p.v[k] !== undefined ? p.v[k] : m));
+      add({ id: 'prob-' + p.id, pri: p.worse ? 97 : 91, icon: D.icon, title: D.name + ': ' + txt(D.ask) + ' (' + Sim.realSecs(left) + ')', why: (p.worse ? txt(D.worse) + ' ' : '') + 'It waits for you and gets worse while it waits. If nobody deals with it: ' + txt(D.ignored), act: { k: 'problem', id: p.id }, label: 'Handle it', focus: { x: p.x, y: p.y } }); }
+    // --- the weekly calendar (Dec 7 2026): sick calls, requests, the Scheduler
+    { const sc = Sim.callInOptions(s).find(o => o.sick);
+      if (sc) add({ id: 'callin-' + s.day + '-' + sc.half, pri: 86, icon: '\u{1F912}', title: 'Someone called in sick: call in ' + sc.name.split(' ')[0] + ' for the ' + (sc.half ? 'evening' : 'morning') + ' (' + money(sc.pay) + ')', why: 'A sick call leaves a surprise hole. A called-in worker gets ' + Sim.CAL.callPay + 'x pay and a little more stress. Or run short and cover the post yourself.', act: { k: 'callin', id: sc.id, half: sc.half }, label: 'Call in' });
+      for (const r of (s.requests || []).slice(0, 2)) { const h = Sim.requestHoles(s, r);
+        add({ id: 'req-' + r.id, pri: 69, icon: '\u{1F4C5}', title: r.name + ' asks: "' + r.text + '"', why: (h ? 'A yes leaves ' + h + ' hole' + (h > 1 ? 's' : '') + ' on the calendar unless you cover ' + (h > 1 ? 'them' : 'it') + '. ' : 'Nobody is left short if you say yes. ') + 'Yes lowers their stress a little; no raises it. Unanswered by day ' + r.until + ', it counts as a no.', act: h ? { k: 'cal' } : { k: 'answer', id: r.id, yes: true }, label: h ? 'Calendar' : 'Say yes' }); }
+      const floor = s.staff.filter(q => !Sim.OFFICE[q.type]).length;
+      if (s.day >= Sim.CAL.schedDay && floor >= 5 && !hasStaff(s, 'scheduler')) { const bc = bestCandidate(s, 'scheduler'); if (bc) add({ id: 'hire-scheduler', pri: 38, icon: '\u{1F4CB}', title: 'Tired of the calendar? Hire a Scheduler (' + money(bc.c.wage) + '/day)', why: 'The Scheduler plans the week every morning with the fewest doubles and says yes to requests that leave no hole. Short of staff, it leaves holes rather than overwork anyone. You can still change any cell.', act: canPay(bc.c.wage) ? { k: 'hire', type: 'scheduler', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' }); } }
+
+    // --- events ask something of you (fix 3)
+    for (const d of (s.decos || [])) if (d.ask && !d.ask.done && !d.ask.missed) {
+      const left = Math.max(0, Math.round(d.ask.due - s.time)), K = Sim.DECO_KINDS[d.kind] || {};
+      add({ id: 'ask-' + d.id, pri: 90, icon: d.kind === 'birthday' ? '\u{1F382}' : d.kind === 'league' || d.kind === 'tournament' ? '\u{1F3C6}' : '\u{1F389}', title: (K.name || 'Event') + ': ' + d.ask.label + ' (' + money(d.ask.cost) + ', ' + Sim.realSecs(left) + ' left)', why: d.ask.tip, act: cash >= d.ask.cost ? { k: 'ask', id: d.id } : null, label: 'Do it ' + money(d.ask.cost), focus: focusOf(s.objects.find(o => o.id === d.lanes[0])) });
+    }
+
+    // --- decline and chaos (fix 6): closed attractions, stale buzz, theft, worn-out equipment
+    // staff shifts, breaks, stress and quitting (Dec 7 2026): loud, with Show me
+    { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'), desk0 = s.objects.find(o => o.type === 'desk');
+      if (away && desk0 && !Sim.dutyStaff(s, 'clerk').length) add({ id: 'clerk-break', pri: 87, icon: '\u2615', title: away.name + ' is on a break (' + Sim.realSecs(away.brk.left) + '): the desk is yours', why: 'Staff take meal, rest and restroom breaks. While the clerk is away nobody checks parties in, so tap the desk and do it yourself, or hire a second clerk.', act: { k: 'staff' }, label: 'Staff', focus: focusOf(desk0) });
+      for (const v of (s.vacant || []).slice(0, 1)) { const bc = bestCandidate(s, v.type); add({ id: 'vacant-' + v.type, pri: 85, icon: '\u{1F6AA}', title: v.name + ' quit: hire a new ' + Sim.STAFF_DEFS[v.type].name, why: 'An empty post puts more on everyone else, and their stress climbs. Hire a replacement (pick the shift in the Staff tab), or close the post if you do not need it.', act: bc && canPay(bc.c.wage) ? { k: 'hire', type: v.type, idx: bc.idx } : { k: 'staff' }, label: bc && canPay(bc.c.wage) ? 'Hire ' + bc.c.name.split(' ')[0] : 'Staff' }); }
+      const sq = s.staff.filter(q => q.warned).sort((a, b) => b.stress - a.stress)[0];
+      if (sq) add({ id: 'stress-' + sq.id, pri: 84, icon: '\u{1F635}', title: sq.name + ' is stressed (' + Math.round(sq.stress) + ') and may quit', why: 'Long hours, a busy post, angry guests and covering for missing co-workers wear staff down. A raise (+$5 a day) helps at once; so do a break, a day off, a Staff Room and fewer holes.', act: { k: 'raise', id: sq.id }, label: 'Raise +$5', focus: { x: sq.x, y: sq.y } });
+      // send someone home early when the alley is quiet and he is near the warning level (Andy, Dec 7 2026)
+      const hq = Sim.sendHomeHint(s);
+      if (hq) add({ id: 'sendhome-' + hq.id, pri: 83, icon: '\u{1F3E0}', title: 'It is quiet: send ' + hq.name.split(' ')[0] + ' the ' + Sim.STAFF_DEFS[hq.type].name + ' home early (stress ' + Math.round(hq.stress) + ')', why: 'A quiet spell is the time to let a stressed worker go. They are paid for the half-day, their stress drops more than a break, and the post is empty for the rest of their shift.', act: { k: 'sendhome', id: hq.id }, label: 'Send home', focus: { x: hq.x, y: hq.y } });
+      const holes = Sim.staffHoles(s).filter(h => h.half !== 'am' || s.dayTime < 54), wk = Sim.calHoles(s); // the count is the calendar's own (Dec 8 2026: "it wasn't always clear on the schedule when they were")
+      if (holes.length && wk.length && !(s.vacant || []).length) add({ id: 'holes', pri: 63, icon: '\u{1F552}', title: holes[0].text + ' · ' + wk.length + ' hole' + (wk.length > 1 ? 's' : '') + ' on the calendar this week (first: ' + Sim.holeText(s, wk[0]) + ')', holes: wk.length, why: 'Each worker has a shift (morning or evening) and 2 days off a week, so one person cannot cover the whole week. The calendar marks every hole in red: tap one to fill it from the crew, hire for that shift, or ask the Scheduler. Holes put stress on everyone else.', act: { k: 'cal', holes: true }, label: 'Show the holes' });
+      if (s.staff.length >= 3 && !Sim.count(s, 'staffroom') && s.staff.some(q => (q.stress || 0) >= 45)) add({ id: 'staffroom', pri: 44, icon: '\u{1F6CB}', title: 'Build a Staff Room (' + money(Sim.costOf(s, 'staffroom')) + '): breaks there calm staff twice as fast', why: 'Stress builds a little slower for everyone with a Staff Room, and fewer people quit.', act: { k: 'tool', type: 'staffroom' }, label: 'Pick it up' }); }
+    for (const o of s.objects) if (o.closed) add({ id: 'restore-' + o.id, pri: 93, icon: '\u{1F6A7}', title: nameOf(s, o) + ' was left too long and is CLOSED: restore it (' + money(Sim.restoreCost(o)) + ')', why: 'Broken, wrecked or filthy for two days, it shut down. A repair will not do now: it needs restoring. Guests notice closed things.', act: cash >= Sim.restoreCost(o) ? { k: 'restore', id: o.id } : null, label: 'Restore ' + money(Sim.restoreCost(o)), focus: focusOf(o) });
+    if ((s.buzz || 0) < 50 && s.day >= 2) { const id = Sim.promoStatus(s, 'theme').ok ? 'theme' : Sim.promoStatus(s, 'promo').ok ? 'promo' : null, P = id && Sim.PROMOS[id];
+      add({ id: 'buzz', pri: s.buzz < 30 ? 86 : 66, icon: '\u{1F4E3}', title: 'Buzz is fading (' + Math.round(s.buzz) + '): fewer guests come to a stale place' + (P ? '. Run a ' + P.name + ' (' + money(P.cost) + ')' : ''), why: 'Buzz drops every day nothing new happens. New attractions, events, bookings, theme nights and promotions bring it back. At ' + Math.round(s.buzz) + ' buzz, arrivals are at ' + Math.round(Sim.buzzMult(s) * 100) + '%.', act: P && cash >= P.cost ? { k: 'promo', id } : null, label: P ? 'Run it ' + money(P.cost) : '' }); }
+    if ((s.lastTheft || 0) >= 2 || ((s.stolen && s.stolen.today) || 0) >= 2) {
+      const sec = hasStaff(s, 'security'), dep = s.policy && s.policy.deposit;
+      const act = !dep ? { k: 'policy', key: 'deposit' } : !Sim.count(s, 'locker') ? { k: 'tool', type: 'locker' } : Sim.count(s, 'camera') < 2 ? { k: 'tool', type: 'camera' } : !sec ? { k: 'staff' } : null;
+      add({ id: 'theft', pri: 78, icon: '\u{1F575}', title: 'Things are going missing: ' + ((s.stolen || {}).balls || 0) + ' balls, ' + ((s.stolen || {}).pins || 0) + ' pins and ' + ((s.stolen || {}).shoes || 0) + ' pairs of shoes so far', why: 'Theft grows with unhappy guests, a messy floor and nobody watching. Fixes: a shoe deposit, Ball Lockers, Security Cameras, a Security guard.', act, label: !dep ? 'Take a shoe deposit' : act && act.k === 'tool' ? 'Pick it up' : act ? 'Show me' : '' });
+    }
+    { const M = s.marge; if (M && M.stage && !(Sim.margeShut && Sim.margeShut(s))) { // Marge's empire (Dec 7 2026)
+      const pro = Sim.count(s, 'proshop'), act = !pro && Sim.isUnlocked(s, 'proshop') ? { k: 'tool', type: 'proshop' } : null;
+      add({ id: 'marge', pri: 60 + 6 * M.stage, icon: '\u{1F45C}', title: Sim.EMPIRE.names[M.stage] + ' is taking ' + Math.round(Sim.margeCut(s, 'shop') * 100) + '% of your shop and shoe takings', why: 'Marge sells your stolen balls outside the door. Report her (Data > Balls, ' + money(Sim.EMPIRE.reportCost) + ') to shut her down for a few days, catch her with Security and Cameras, or ' + (pro ? 'keep the Pro Shop stocked and fairly priced' : 'open a Pro Shop and undercut her') + '.', act, label: act ? 'Pick it up' : '' }); } }
+    for (const o of s.objects) if (!o.closed && Sim.DEFS[o.type].kind === 'attraction' && (o.age || 0) >= 10 && Sim.maxCond(o) <= 85) { add({ id: 'renew-' + o.id, pri: 40, icon: '\u{1F504}', title: nameOf(s, o) + ' is ' + o.age + ' days old: repairs only reach ' + Sim.maxCond(o) + '%. Replace it (' + money(Sim.renewCost(o)) + ')', why: 'Old equipment wears faster and never comes back to full. Replacing it makes it new again, and guests like new.', act: cash >= Sim.renewCost(o) ? { k: 'renew', id: o.id } : null, label: 'Replace ' + money(Sim.renewCost(o)), focus: focusOf(o) }); break; }
+
+    // --- the floor is getting full: more land (fix 2)
+    { const nx = Sim.PLOTS[s.plot + 1]; if (nx) { const P = Sim.PLOTS[s.plot], area = (P.x1 - P.x0) * (P.y1 - P.y0); let used = 0; for (const o of s.objects) used += o.w * o.h;
+        const full = used / area > 0.3 || s.guests.length > Sim.GUEST_CAP[s.plot] * 0.7;
+        if (full) add({ id: 'expand', pri: cash >= nx.cost ? 70 : 38, icon: '\u{1F3D7}', title: (cash >= nx.cost ? 'The floor is filling up: buy more land (' + money(nx.cost) + ')' : 'The floor is filling up: save ' + money(nx.cost) + ' for more land (' + money(nx.cost - cash) + ' to go)'), why: 'More land means room for more lanes and attractions, and room for ' + (Sim.GUEST_CAP[s.plot + 1] - Sim.GUEST_CAP[s.plot]) + ' more guests at once. Tap the grey floor or the Expand sign on it.', act: cash >= nx.cost ? { k: 'plot' } : null, label: 'Buy land ' + money(nx.cost) }); } }
+
     // --- broken things nobody is fixing
     const handy = hasStaff(s, 'handyman');
     for (const o of s.objects) {
@@ -69,14 +133,15 @@
       if (bc) add({ id: 'hire-handyman', pri: canPay(bc.c.wage) ? 72 : 40, icon: '\u{1F9F0}', title: 'Hire a Handyman (' + bc.c.name + ', ' + money(bc.c.wage) + '/day)', why: 'Things keep breaking (' + s.stats.breakdowns + ' so far). A Handyman repairs on his own so you never have to.' + (canPay(bc.c.wage) ? '' : ' Wait until a day makes ' + money(bc.c.wage) + ' profit or you have ' + money(bc.c.wage * 10) + '; until then, repair by hand ($75).'), act: canPay(bc.c.wage) ? { k: 'hire', type: 'handyman', idx: bc.idx } : { k: 'staff' }, label: canPay(bc.c.wage) ? 'Hire' : 'Show me' });
     }
 
-    // --- shoes
-    if (Sim.count(s, 'shoes') > 0) {
+    // --- shoes (Dec 7 2026: always needed; the Front Desk is the shoe counter and hands them out at check-in)
+    if (Sim.shoesOn(s) && lanes.length && s.day <= 2 && !ui(s).shoesTold) add({ id: 'shoes-intro', pri: 58, icon: '\u{1F45F}', title: 'Bowlers need rental shoes: the Front Desk hands them out at check-in', why: 'The desk holds ' + Sim.SHOES_AT_DESK + ' pairs (you start with a few of each size) and sprays returned pairs clean, slowly. No clean pair in their size, no bowling. Buy sizes in Data > Shoes; Shoe Racks by the desk hold 16 more; a Sanitizer or a Shoe Cleaner keeps up with a crowd.', act: { k: 'data', tab: 'shoes' }, label: 'Show me' });
+    if (Sim.shoesOn(s)) {
       const cap = Sim.shoeCapacity(s) - Sim.shoesOwned(s), cost = Sim.SHOE_PAIR_COST;
       let dirty = 0; for (const b of Sim.SHOE_BUCKETS) dirty += dirtyN(s, b.id);
-      if (dirty >= 3 && Sim.cleanRate(s) <= 0) {
+      if (dirty >= 6 && Sim.cleanRate(s) <= Sim.count(s, 'desk') * Sim.DESK.spray + 1e-9) {
         const bc = unlockedStar('sanitizer') ? bestCandidate(s, 'shoecleaner') : null;
-        add({ id: 'clean-shoes', pri: 84, icon: '\u{1F9FC}', title: dirty + ' rental pairs are dirty and nobody is cleaning them', why: 'Dirty shoes cannot be rented, so guests stall at the counter. A Shoe Cleaner (staff) or a Shoe Sanitizer (Amenities) fixes it for good.',
-          act: bc && cash >= bc.c.wage * 3 ? { k: 'hire', type: 'shoecleaner', idx: bc.idx } : { k: 'tool', type: 'sanitizer' }, label: bc && cash >= bc.c.wage * 3 ? 'Hire cleaner' : 'Pick sanitizer', focus: focusOf(firstOf(s, 'shoes')) });
+        add({ id: 'clean-shoes', pri: 84, icon: '\u{1F9FC}', title: dirty + ' rental pairs are dirty and the desk cannot spray them fast enough', why: 'Dirty shoes cannot be rented, so guests stall at the counter. A Shoe Cleaner (staff) or a Shoe Sanitizer (Amenities) fixes it for good.',
+          act: bc && cash >= bc.c.wage * 3 ? { k: 'hire', type: 'shoecleaner', idx: bc.idx } : { k: 'tool', type: 'sanitizer' }, label: bc && cash >= bc.c.wage * 3 ? 'Hire cleaner' : 'Pick sanitizer', focus: focusOf(firstOf(s, 'shoes') || firstOf(s, 'desk')) }); // no Shoe Rack: the shoes are at the desk
       }
       let worst = null;
       for (const b of Sim.SHOE_BUCKETS) {
@@ -86,8 +151,8 @@
       }
       if (worst) {
         const n = Math.min(4, cap, Math.floor((cash - 100) / cost));
-        const f = focusOf(firstOf(s, 'shoes'));
-        if (cap <= 0) add({ id: 'shoes-full', pri: 80, icon: '\u{1F45F}', title: 'Guests cannot find ' + shoeLabel(worst.b.id) + ' shoes and the shelf is full: build another Shoe Rental', why: 'Each counter holds 16 pairs. A second counter lets you stock more sizes.', act: { k: 'tool', type: 'shoes' }, label: 'Pick it up', focus: f });
+        const f = focusOf(firstOf(s, 'shoes') || firstOf(s, 'desk'));
+        if (cap <= 0) add({ id: 'shoes-full', pri: 80, icon: '\u{1F45F}', title: 'Guests cannot find ' + shoeLabel(worst.b.id) + ' shoes and the shelf is full: build Shoe Racks by the desk', why: 'The desk holds ' + Sim.SHOES_AT_DESK + ' pairs and each Shoe Racks 16 more, so you can stock more sizes.', act: { k: 'tool', type: 'shoes' }, label: 'Pick it up', focus: f });
         else if (n >= 1) add({ id: 'shoes-' + worst.b.id, pri: worst.r.miss > 0 ? 92 : 82, icon: '\u{1F45F}', title: "Guests can't find shoes in " + shoeLabel(worst.b.id) + ': buy ' + n + ' pair' + (n > 1 ? 's' : ''), why: 'Guests cannot bowl without clean shoes in their size (' + worst.r.miss + ' sent away so far). ' + n + ' pair' + (n > 1 ? 's cost ' : ' costs ') + money(n * cost) + '.', act: { k: 'buy', what: 'shoe', key: worst.b.id, n }, label: 'Buy ' + money(n * cost), focus: f });
       }
     }
@@ -96,12 +161,13 @@
     {
       const owned = Sim.ballsOwned(s), inUse = s.guests.filter(q => q.state === 'using' && q.ballOut).length, free = owned - inUse;
       const room = Sim.ballCapacity(s) - owned;
-      let wanted = null; for (const w of Sim.BALL_WEIGHTS) { const r = (D.balls || {})[w] || { want: 0, miss: 0 }; if (r.want >= 3 && r.miss / r.want > 0.3 && (!wanted || r.miss > wanted.r.miss)) wanted = { w, r }; }
+      // one source of numbers with the Data screen (Sim.ballReport): recent misses, not lifetime ones (playtest Dec 7 2026)
+      let wanted = null; for (const w of Sim.BALL_WEIGHTS) { const r = Sim.ballReport(s, w); if ((r.buy > 0 || r.full) && (!wanted || r.missed > wanted.r.missed)) wanted = { w, r }; }
       const ballCost = (w) => Sim.ballCost(w);
       if ((free <= 0 || owned < lanes.length || wanted) && room <= 0) add({ id: 'racks-full', pri: 78, icon: '\u{1F3B3}', title: 'Ball racks are full: build another Ball Rack', why: 'You need more balls (' + owned + ' for ' + lanes.length + ' lane' + (lanes.length > 1 ? 's' : '') + ') but each rack holds only 12.', act: { k: 'tool', type: 'ballrack' }, label: 'Pick it up', focus: focusOf(lanes[0]) });
       else if (free <= 0 || owned < lanes.length || wanted) {
-        const w = wanted ? wanted.w : 12, c = ballCost(w), n = Math.min(2, room);
-        if (cash >= c * n + 100) add({ id: 'balls-' + w, pri: free <= 0 ? 88 : 66, icon: '\u{1F3B3}', title: wanted ? 'Guests keep missing a ' + w + ' lb ball: buy ' + n : (free <= 0 ? 'No free bowling balls right now: buy ' + n : 'Only ' + owned + ' balls for ' + lanes.length + ' lanes: buy ' + n), why: 'A lane with no ball sits idle. ' + n + ' x ' + w + ' lb ball' + (n > 1 ? 's' : '') + ' costs ' + money(c * n) + '.', act: { k: 'ball', key: w, n }, label: 'Buy ' + money(c * n), focus: focusOf(lanes[0]) });
+        const w = wanted ? wanted.w : 12, c = ballCost(w), n = Math.max(1, Math.min(wanted ? wanted.r.buy || 2 : 2, room));
+        if (cash >= c * n + 100) add({ id: 'balls-' + w, pri: free <= 0 ? 88 : 66, icon: '\u{1F3B3}', title: wanted ? 'Guests keep missing a ' + w + ' lb ball: buy ' + n : (free <= 0 ? 'No free bowling balls right now: buy ' + n : 'Only ' + owned + ' balls for ' + lanes.length + ' lanes: buy ' + n), why: (wanted ? ballLine(s, w) + ' ' : '') + 'A lane with no ball sits idle. ' + n + ' x ' + w + ' lb ball' + (n > 1 ? 's' : '') + ' costs ' + money(c * n) + '.', act: { k: 'ball', key: w, n }, label: 'Buy ' + money(c * n), focus: focusOf(lanes[0]) });
       }
     }
 
@@ -142,7 +208,7 @@
       if (soon) {
         const st = Sim.reqStatus(s, soon), q = st.reqs.find(x => !x.ok), r = q.r, days = soon.day - s.day;
         let act = { k: 'data', tab: 'contracts' }, label = 'Show me';
-        if (r.k === 'shoe') { const n = Math.max(1, Math.min(r.n - q.have, Sim.shoeCapacity(s) - Sim.shoesOwned(s))); if (Sim.count(s, 'shoes') && cash >= n * Sim.SHOE_PAIR_COST + 100 && Sim.shoeCapacity(s) > Sim.shoesOwned(s)) { act = { k: 'buy', what: 'shoe', key: r.b, n }; label = 'Buy ' + money(n * Sim.SHOE_PAIR_COST); } }
+        if (r.k === 'shoe') { const n = Math.max(1, Math.min(r.n - q.have, Sim.shoeCapacity(s) - Sim.shoesOwned(s))); if (Sim.shoesOn(s) && cash >= n * Sim.SHOE_PAIR_COST + 100 && Sim.shoeCapacity(s) > Sim.shoesOwned(s)) { act = { k: 'buy', what: 'shoe', key: r.b, n }; label = 'Buy ' + money(n * Sim.SHOE_PAIR_COST); } }
         else if (r.k === 'ball') { const n = Math.max(1, Math.min(r.n - q.have, Sim.ballCapacity(s) - Sim.ballsOwned(s))); if (cash >= n * Sim.ballCost(r.w) + 100 && Sim.ballCapacity(s) > Sim.ballsOwned(s)) { act = { k: 'ball', key: r.w, n }; label = 'Buy ' + money(n * Sim.ballCost(r.w)); } }
         else if (r.k === 'menu') { act = { k: 'menu', id: r.id }; label = 'Stock it'; }
         else if (r.k === 'obj' && DEFS[r.type]) { act = { k: 'tool', type: r.type }; label = 'Pick it up'; }
@@ -154,13 +220,13 @@
     for (const o of s.objects) {
       const d = DEFS[o.type]; if (d.kind !== 'attraction' || o.broken || !(d.price > 0)) continue;
       // one click to a sensible price, not a dollar at a time (playtest, Dec 2026: fifteen "Raise $1" clicks in two days)
-      const to = Math.round(d.price * 1.5);
-      if (o.queue.length >= 4 && o.price < to) add({ id: 'price-' + o.id, pri: 32, icon: '\u{1F4B0}', title: nameOf(s, o) + ' has ' + o.queue.length + ' guests waiting: raise the price to ' + money(to), why: 'A queue means demand beats supply. Up to about one and a half times the usual price, guests barely notice; past about twice, they call it pricey. Or build another one.', act: { k: 'price', id: o.id, to }, label: 'Raise to ' + money(to), focus: focusOf(o) });
+      const to = Math.round(d.price * 1.25);
+      if (o.queue.length >= 4 && o.price < to) add({ id: 'price-' + o.id, pri: 32, icon: '\u{1F4B0}', title: nameOf(s, o) + ' has ' + o.queue.length + ' guests waiting: raise the price to ' + money(to), why: 'A queue means demand beats supply. A little over the usual price is fine; past about 1.3x adults (and sooner kids and teens) start walking away and calling it too expensive. Or build another one.', act: { k: 'price', id: o.id, to }, label: 'Raise to ' + money(to), focus: focusOf(o) });
     }
 
     // --- tired of restocking? automate it
     const u = ui(s);
-    if (u.restocked && Sim.count(s, 'shoes') && s.auto && !s.auto.shoes.on && s.stars >= 1) add({ id: 'auto-shoes', pri: 36, icon: '\u{1F916}', title: 'Tired of restocking shoes? Turn on auto-restock', why: 'Auto rules buy a pair whenever a size runs low (and cash is over $400). You can switch them off in Data > Auto.', act: { k: 'auto', key: 'shoes' }, label: 'Turn on' });
+    if (u.restocked && Sim.shoesOn(s) && s.auto && !s.auto.shoes.on && s.stars >= 1) add({ id: 'auto-shoes', pri: 36, icon: '\u{1F916}', title: 'Tired of restocking shoes? Turn on auto-restock', why: 'Auto rules buy a pair whenever a size runs low (and cash is over $400). You can switch them off in Data > Auto.', act: { k: 'auto', key: 'shoes' }, label: 'Turn on' });
     if (u.restocked && s.auto && !s.auto.balls.on && lanes.length >= 2 && s.stars >= 1) add({ id: 'auto-balls', pri: 35, icon: '\u{1F916}', title: 'Auto-restock bowling balls so lanes never go idle', why: 'Keeps at least one ball of each wanted weight. Only spends when cash is over $400.', act: { k: 'auto', key: 'balls' }, label: 'Turn on' });
 
     // --- quiet stretch: a new kind of fun brings more guests (the spawn rate grows with attraction types). Playtest, Dec 2026:
@@ -170,6 +236,17 @@
       const pickT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && unlockedStar(t) && !have.has(t) && cash >= Sim.costOf(s, t) + 400).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
       if (pickT && have.size < 4) add({ id: 'grow-' + pickT, pri: 34, icon: '\u{1F3A0}', title: 'Add ' + (/^[AEIOU]/.test(DEFS[pickT].name) ? 'an ' : 'a ') + DEFS[pickT].name + ' (' + money(Sim.costOf(s, pickT)) + '): a new kind of fun brings more guests', why: 'More kinds of attractions mean more guests walk in every day, and each one pays for itself. ' + DEFS[pickT].blurb, act: { k: 'tool', type: pickT }, label: 'Pick it up' });
     }
+
+    // --- coupon days (ours and MegaBowl's): get ready
+    { const tm = (s.coupons || []).find(c => c.day === s.day + 1), td = Sim.couponToday(s);
+      if (tm || td) { const clerk = hasStaff(s, 'clerk'), shoesLow = Sim.shoesOn(s) && Sim.SHOE_BUCKETS.some(b => Sim.cleanShoes(s, b.id) < 3);
+        add({ id: 'coupon', pri: td ? 72 : 60, icon: '\u{1F39F}', title: (td ? 'Coupon day today' : 'Coupon day tomorrow') + ': ' + (!clerk && Sim.clerkUnlocked(s) ? 'get a Desk Clerk on the desk' : shoesLow ? 'stock up on shoes' : 'stock shoes and balls, check the lanes'), why: 'About ' + Math.round((Sim.COUPON.crowd - 1) * 100) + '% more guests come, mostly budget ones who spend less. Long desk lines make parties walk out; empty shoe shelves send bowlers home.', act: !clerk && Sim.clerkUnlocked(s) ? { k: 'staff' } : { k: 'data', tab: shoesLow ? 'shoes' : 'balls' }, label: 'Show me' }); }
+      if (s.rivalCoupon === s.day || s.rivalCoupon === s.day + 1) add({ id: 'rivalcoupon', pri: 46, icon: '\u{1F574}', title: 'MegaBowl runs a coupon day ' + (s.rivalCoupon === s.day ? 'today' : 'tomorrow') + ': fewer guests', why: 'Answer it with a coupon day of your own, a Theme Night or flyers, or just keep the regulars happy.', act: Sim.promoStatus(s, 'promo').ok && cash >= Sim.PROMOS.promo.cost ? { k: 'promo', id: 'promo' } : null, label: 'Flyers ' + money(Sim.PROMOS.promo.cost) }); }
+
+    // --- prices scaring people off (fix 8)
+    { const v = Sim.valueRating(s), sk = s.stats.priceySkips || 0;
+      if (v.level >= 140 || (v.level >= 120 && sk >= 5)) { const top = s.objects.filter(o => Sim.DEFS[o.type].price > 0 && Sim.DEFS[o.type].kind === 'attraction').sort((a, b) => b.price / Sim.DEFS[b.type].price - a.price / Sim.DEFS[a.type].price)[0];
+        add({ id: 'prices', pri: v.level >= 170 ? 84 : 62, icon: '\u{1F4B8}', title: 'Prices are scaring guests off (value: ' + v.word + ', ' + v.level + '% of usual)' + (top ? ': lower the ' + nameOf(s, top) + ' to ' + money(Sim.DEFS[top.type].price) : ''), why: sk + ' times a guest walked away from something because of the price. High prices mean fewer guests (' + Math.round(v.mult * 100) + '% of arrivals), shorter visits and "Too expensive" reviews.', act: top ? { k: 'price', id: top.id, to: Sim.DEFS[top.type].price } : null, label: top ? 'Lower to ' + money(Sim.DEFS[top.type].price) : '', focus: focusOf(top) }); } }
 
     // --- money trouble
     if (cash < 300) add({ id: 'low-cash', pri: 70, icon: '\u{1F4C9}', title: 'Cash is very low (' + money(cash) + '): hold off building and check ticket prices', why: 'Wages and upkeep come out at the end of every day. Raise prices a little on busy attractions, and do not buy anything you do not need.', act: null });
@@ -204,6 +281,11 @@
       for (const c of list) if (c.act && c.act.k === 'tool' && DEFS[c.act.type] && s.cash < Sim.costOf(s, c.act.type)) {
         const cost = Sim.costOf(s, c.act.type); c.pri -= 30; c.act = null; c.label = ''; c.why += ' It costs ' + money(cost) + ': you need ' + money(cost - s.cash) + ' more.';
       }
+      // Dec 8 2026 (Andy: "less DO THIS NOW and more HERE'S THE NEXT THING ON YOUR LIST and leave ON FIRE for things that
+      // are costing me money now"): only what onFire() names is on fire; every other card is the next thing on your list.
+      // Each card also says who on the staff could take it off your hands (hand), and can go on Your list (Plan it).
+      const F = onFire(s), fire = new Set(F.map(f => f.cand));
+      for (const c of list) { c.fire = fire.has(c.id); c.hand = handFor(s, c); if (c.fire) { c.pri = Math.max(c.pri, 96); c.fireText = F.find(f => f.cand === c.id).text; } else if (c.pri >= 96) c.pri = 94; }
       return list.sort((a, b) => b.pri - a.pri || (a.id < b.id ? -1 : 1));
     }
   }
@@ -213,8 +295,10 @@
   // advise(s): visible candidates (dismissed / snoozed / just-done ones removed), best first.
   function advise(s) {
     const u = ui(s);
-    return candidates(s).filter(c => !(u.dis[c.id] >= s.day) && !(u.snz[c.id] > s.time) && !(u.cool[c.id] > s.time));
+    return candidates(s).filter(c => (c.act || c.hand) && !(u.dis[c.id] >= s.day) && !(u.snz[c.id] > s.time) && !(u.cool[c.id] > s.time)); // a card always has something to do (Dec 8 2026): words only go to the ticker
   }
+  // the one-line ticker (Dec 8 2026: "If it's purely information, make it a one-line ticker item, not a card")
+  function ticker(s) { const u = ui(s); const c = candidates(s).find(x => !x.act && !x.hand && x.pri >= 12 && !(u.dis[x.id] >= s.day) && !(u.snz[x.id] > s.time)); return c ? { id: c.id, icon: c.icon, text: c.title } : null; }
   const best = (s) => advise(s)[0] || FALLBACK;
   const dismiss = (s, id) => { ui(s).dis[id] = s.day + 2; };       // hidden for 2 more days
   const snooze = (s, id, secs) => { ui(s).snz[id] = s.time + (secs || 60); };
@@ -225,18 +309,116 @@
     if (!act) return { ok: false, msg: 'Nothing to do here.' };
     const res = (r, okMsg) => (r && r.ok) ? { ok: true, msg: okMsg } : { ok: false, msg: (r && r.reason) || 'That did not work.' };
     switch (act.k) {
-      case 'tool': case 'data': case 'staff': return { ok: true, ui: act };
+      case 'tool': case 'data': case 'staff': case 'cal': case 'problem': return { ok: true, ui: act };
+      case 'callin': return res(Sim.callIn(s, act.id, act.half), 'Called in: they are on their way.');
+      case 'answer': return res(Sim.answerRequest(s, act.id, act.yes !== false), act.yes !== false ? 'Said yes.' : 'Said no.');
       case 'buy': { const r = Sim.buyStock(s, 'shoe', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' pair(s) of shoes.'); }
       case 'ball': { const r = Sim.buyStock(s, 'ball', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' x ' + act.key + ' lb ball(s).'); }
       case 'prize': { const r = Sim.buyPrize(s, act.id, Sim.PRIZE_LOT); if (r.ok) noteRestock(s); return res(r, 'Prize shelf restocked.'); }
       case 'repair': return res(Sim.repairManual(s, act.id), 'Repaired for $75.');
       case 'menu': Sim.setMenu(s, act.id, true); noteRestock(s); return { ok: true, msg: 'Added to the menu.' };
-      case 'hire': return res(Sim.hire(s, act.type, act.idx), 'Hired!');
+      case 'hire': return res(Sim.hire(s, act.type, act.idx, act.shift), 'Hired!');
+      case 'raise': return res(Sim.raiseStaff(s, act.id), 'Raise given: stress is down.');
+      case 'sendhome': return res(Sim.sendHome(s, act.id), 'Sent home early: stress is down.');
       case 'plot': return res(Sim.buyPlot(s), 'Land expanded!');
       case 'auto': Sim.setAuto(s, act.key, { on: true }); return { ok: true, msg: 'Auto-restock is on.' };
       case 'price': Sim.setPrice(s, act.id, act.to); return { ok: true, msg: 'Price raised.' };
+      case 'desk': return { ok: true, ui: act };
+      case 'restore': return res(Sim.restore(s, act.id), 'Open again!');
+      case 'renew': return res(Sim.renew(s, act.id), 'Replaced: good as new.');
+      case 'promo': return res(Sim.runPromo(s, act.id), 'Buzz is up!');
+      case 'ask': return res(Sim.answerAsk(s, act.id), 'Done: the guests noticed.');
+      case 'policy': return res(Sim.setPolicy(s, act.key, true), 'Shoe deposit on: shoes come back now.');
+      // Dec 8 2026: the lane schedule, hand-offs to staff, standing orders, the calendar's holes
+      case 'movebook': { const r = Sim.moveBooking(s, act.id, act.lane, act.from), o = s.objects.find(q => q.id === act.lane); return res(r, 'Moved to ' + (o ? nameOf(s, o) : 'a free lane') + (r.ok && r.from > s.dayTime + 0.5 ? ' at ' + Sim.clockHM(r.from) : '') + '.'); }
+      case 'send': { const r = Sim.tap(s, { kind: 'obj', id: act.id }, 'send'); return res(r, r.text || 'On the way.'); }
+      case 'standing': { const r = Sim.setStanding(s, act.kind, act.choice); return res(r, 'Standing order set: ' + (PLURAL[act.kind] || 'these') + ' are handled the moment they start.'); }
+      case 'plan': { const r = Sim.planWeek(s); return r.ok ? { ok: true, msg: 'The Scheduler planned the week' + (r.left ? ': ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' left (nobody to fill them without overwork).' : '.') } : { ok: false, msg: r.reason }; }
+      case 'break': return res(Sim.sendBreak(s, act.id), 'Sent on a break.');
+      case 'fillholes': { const r = Sim.fillHoles(s); return r.filled ? { ok: true, msg: 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') } : { ok: false, msg: r.left ? 'Nobody can take more shifts: hire someone.' : 'No holes this week.' }; }
+      case 'fillhole': { const r = Sim.fillHole(s, act.day, act.half, act.type); return r.ok ? { ok: true, msg: r.name.split(' ')[0] + ' takes it.' } : { ok: false, msg: r.reason }; }
     }
     return { ok: false, msg: 'Unknown action.' };
+  }
+
+  // ------------------------------------------------------------------ ON FIRE: costing money right now (Andy, Dec 8 2026)
+  // THE definition of "costing money right now" (everything else is "next on your list"):
+  //   1. a broken lane with a party waiting for it (in its line, booked on it now, or sent to it by the desk)
+  //   2. guests leaving: a party about to give up at the desk, or a guest problem that has got worse
+  //   3. a fire (the fire alarm emptying the building)
+  //   4. theft in progress: Marge or her crew inside with nobody watching, or a suspicious guest who really is a thief
+  //   5. a staff walkout: a stressed worker about to walk out mid-shift
+  // Each item names the card it lights up (cand) and where it is.
+  function onFire(s) {
+    const out = [], add = (id, kind, icon, text, cand, focus) => out.push({ id, kind, icon, text, cand, focus: focus || null });
+    for (const o of s.objects) { if (o.type !== 'lane' || !(o.broken || o.closed)) continue;
+      const booked = Sim.stuckBookings(s).find(b => b.lane === o.id), waiting = o.queue.length || s.guests.some(g => g.laneAssigned === o.id && g.checkin === 2 && !g.gone && !g.exiting && g.delay <= 0 && g.state !== 'using' && g.state !== 'leaving' && !(g.visits && g.visits.lane));
+      if (booked) add('lane-' + o.id, 'lane', '\u{1F3B3}', nameOf(s, o) + ' is out of order and ' + booked.name + ' are booked on it now', 'lbook-' + booked.id, focusOf(o));
+      else if (waiting) add('lane-' + o.id, 'lane', '\u{1F527}', nameOf(s, o) + ' is out of order with a party waiting for it', o.closed ? 'restore-' + o.id : 'repair-' + o.id, focusOf(o)); }
+    const head = s.objects.some(o => o.type === 'desk') ? Sim.deskHead(s) : null;
+    if (head && s.humanDesk) { const inf = Sim.deskInfo(s, head); if (inf.patience - inf.waited < inf.patience * 0.3) add('desk-' + head.id, 'leaving', '\u{1F6CE}', 'A party of ' + inf.size + ' is about to give up at the Front Desk', 'desk-' + head.id, null); }
+    for (const p of (s.problems || [])) if (p.worse) add('prob-' + p.id, p.kind === 'suspicious' && p.v && p.v.guilty ? 'theft' : 'leaving', Sim.PROBLEMS[p.kind].icon, Sim.PROBLEMS[p.kind].name + ' has got worse', 'prob-' + p.id, { x: p.x, y: p.y });
+    for (const p of (s.problems || [])) if (!p.worse && p.kind === 'suspicious' && p.v && p.v.guilty) add('prob-' + p.id, 'theft', '\u{1F575}', 'A thief is at the ball racks', 'prob-' + p.id, { x: p.x, y: p.y });
+    if (s.alarmT !== undefined && s.time - s.alarmT < 4) add('alarm', 'fire', '\u{1F525}', 'The fire alarm is emptying the building', 'alarm', null);
+    { const t = s.guests.find(g => (g.marge || g.crewOf) && g.delay <= 0 && !g.margeDone && !g.gone); if (t && !s.staff.some(q => q.type === 'security' && !q.off)) add('thief', 'theft', '\u{1F45C}', (t.marge ? 'Marge' : 'Her crew') + ' is inside with nobody watching', 'thief-now', { x: t.x, y: t.y }); }
+    for (const q of s.staff) if (q.warned && !q.off && (q.stress || 0) >= 90) add('walkout-' + q.id, 'walkout', '\u{1F635}', q.name + ' is about to walk out', 'stress-' + q.id, { x: q.x, y: q.y });
+    return out;
+  }
+  // who on the staff could take this card off your hands (Andy: "assign to one of the staff"): { label, act } or null
+  function handFor(s, c) {
+    const a = c.act || {}, id = c.id || '', onDuty = (t) => s.staff.filter(q => q.type === t && !q.off), bc = (t) => { const b = bestCandidate(s, t); return b && s.stars >= ((Sim.STAFF_DEFS[t] || {}).unlock || 0) && s.cash >= b.c.wage * 2 ? b : null; };
+    const hire = (t, why) => { const b = bc(t); return b ? { label: 'Hire a ' + Sim.STAFF_DEFS[t].name + ' (' + money(b.c.wage) + '/day)' + (why ? ' ' + why : ''), act: { k: 'hire', type: t, idx: b.idx, shift: s.dayTime / Sim.DAY_LENGTH >= Sim.SHIFTS.pm.from ? 'pm' : 'am' } } : null; };
+    if (a.k === 'repair' || /^repair-/.test(id)) { const oid = a.id || +id.split('-')[1], h = onDuty('handyman').find(q => !q.target); if (h) return { label: 'Send ' + h.name.split(' ')[0] + ' (handyman)', act: { k: 'send', id: oid } }; return s.staff.some(q => q.type === 'handyman') ? null : hire('handyman'); }
+    if (/^prob-/.test(id)) { const p = (s.problems || []).find(q => 'prob-' + q.id === id); if (!p) return null; const ch = STAND_DEF[p.kind], D = Sim.PROBLEMS[p.kind]; return { label: 'Always: ' + ((D.choices.find(x => x.k === ch) || {}).label || ch), act: { k: 'standing', kind: p.kind, choice: ch } }; }
+    if (/^desk-/.test(id) || /^lbook-/.test(id)) return !s.staff.some(q => q.type === 'clerk') && Sim.clerkUnlocked(s) ? hire('clerk', 'to run the desk and the lane bookings') : null;
+    if (id === 'holes') return s.staff.some(q => q.type === 'scheduler') ? { label: 'Ask the Scheduler', act: { k: 'plan' } } : s.day >= Sim.CAL.schedDay ? hire('scheduler') : null;
+    if (/^stress-/.test(id)) { const q = s.staff.find(x => 'stress-' + x.id === id); return q && !q.off ? { label: 'Send ' + q.name.split(' ')[0] + ' on a break', act: { k: 'break', id: q.id } } : null; }
+    if (/^balls-/.test(id) && s.auto && s.auto.balls && !s.auto.balls.on) return { label: 'Auto-restock balls from now on', act: { k: 'auto', key: 'balls' } };
+    if (/^shoes-/.test(id) && s.auto && s.auto.shoes && !s.auto.shoes.on && Sim.shoesOn(s)) return { label: 'Auto-restock shoes from now on', act: { k: 'auto', key: 'shoes' } };
+    if (id === 'prizes-empty' && s.auto && s.auto.prizes && !s.auto.prizes.on) return { label: 'Auto-restock prizes from now on', act: { k: 'auto', key: 'prizes' } };
+    if (id === 'clean-shoes' && a.k !== 'hire') return hire('shoecleaner');
+    if (id === 'thief-now' && a.k !== 'hire') return hire('security');
+    if (id === 'theft' && !s.staff.some(q => q.type === 'security')) return hire('security');
+    if (id === 'alarm') return s.staff.some(q => q.type === 'security') ? null : hire('security', 'to calm the crowd next time');
+    return null;
+  }
+  // ------------------------------------------------------------------ YOUR LIST (Andy, Dec 8 2026: "Plan it" adds to a to-do list)
+  // s.clarity.todo = [{ id, icon, title, act, label, day }]: what you planned; tap one to do it. Things that stopped
+  // being true drop off by themselves (a lane already repaired, a problem already gone).
+  const SITUATIONAL = { repair: 1, restore: 1, movebook: 1, desk: 1, problem: 1, callin: 1, answer: 1, ask: 1, raise: 1, sendhome: 1, send: 1, break: 1 };
+  const short = (t) => { t = String(t || ''); return t.length > 90 ? t.slice(0, 88) + '…' : t; };
+  function todo(s) {
+    const u = ui(s), L = u.todo || (u.todo = []);
+    if (L.length) { const live = new Set(candidates(s).map(c => c.id)); u.todo = L.filter(t => !(t.act && SITUATIONAL[t.act.k] && !live.has(t.id))); }
+    return u.todo;
+  }
+  function planIt(s, c) {
+    if (!c || !c.act) return { ok: false, msg: 'Nothing to plan there.' };
+    const L = todo(s); ui(s).dis[c.id] = s.day; // the card makes room for the next thing on your list
+    if (L.some(t => t.id === c.id)) return { ok: true, msg: 'Already on your list.' };
+    L.push({ id: c.id, icon: c.icon || '\u{1F4DD}', title: short(c.title), act: c.act, label: c.label || 'Do it', day: s.day }); if (L.length > 12) L.shift();
+    return { ok: true, msg: 'On your list.' };
+  }
+  function todoDo(s, id) {
+    const L = todo(s), i = L.findIndex(t => t.id === id); if (i < 0) return { ok: false, msg: 'That is no longer on your list.' };
+    const r = perform(s, L[i].act), j = L.findIndex(t => t.id === id); if (r.ok && j >= 0) L.splice(j, 1); return r;
+  }
+  function todoRemove(s, id) { const u = ui(s); u.todo = (u.todo || []).filter(t => t.id !== id); return { ok: true }; }
+  // the Data screen's alert rows: "Fix it" does the fix where one tap can (buy, stock, restock, repair, hire), else it
+  // opens the screen that has it ("Open Balls"). Andy: "a lot of the fix it ... buttons on the data screen ... don't do anything"
+  function alertFix(s, a) {
+    const id = a.id || '', cash = s.cash, lanes = lanesOf(s);
+    if (/^balls-|^ballw-/.test(id)) { const w = /^ballw-(\d+)/.test(id) ? +id.split('-')[1] : 12, n = Math.max(1, Math.min(2, Sim.ballCapacity(s) - Sim.ballsOwned(s))), c = Sim.ballCost(w) * n; if (Sim.ballCapacity(s) > Sim.ballsOwned(s) && cash >= c) return { act: { k: 'ball', key: w, n }, label: 'Buy ' + n + ' × ' + w + ' lb ' + money(c) }; }
+    if (id === 'racks-full' && Sim.isUnlocked(s, 'ballrack')) return { act: { k: 'tool', type: 'ballrack' }, label: 'Build a Ball Rack' };
+    if (id === 'cover' && lanes.length) return { act: { k: 'tool', type: 'ballreturn' }, label: 'Build a Ball Return' };
+    if (/^shoes-out-/.test(id)) { const b = id.slice(10), n = Math.min(2, Sim.shoeCapacity(s) - Sim.shoesOwned(s)); if (n > 0 && cash >= n * Sim.SHOE_PAIR_COST) return { act: { k: 'buy', what: 'shoe', key: b, n }, label: 'Buy ' + n + ' pair' + (n > 1 ? 's ' : ' ') + money(n * Sim.SHOE_PAIR_COST) }; return { act: { k: 'tool', type: 'shoes' }, label: 'Build Shoe Racks' }; }
+    if (id === 'shoes-dirty') { const b = bestCandidate(s, 'shoecleaner'); if (b && s.stars >= ((Sim.STAFF_DEFS.shoecleaner || {}).unlock || 0) && cash >= b.c.wage * 2) return { act: { k: 'hire', type: 'shoecleaner', idx: b.idx }, label: 'Hire a Shoe Cleaner' }; return { act: { k: 'tool', type: 'sanitizer' }, label: 'Build a Sanitizer' }; }
+    if (/^menu-/.test(id)) { const t = id.slice(5), item = Sim.MENU_IDS.filter(m => Sim.MENU[m].at === t).sort((x, y) => Sim.MENU[x].fee - Sim.MENU[y].fee)[0]; if (item) return { act: { k: 'menu', id: item }, label: 'Stock ' + Sim.MENU[item].name }; }
+    if (/^prizes-none|^prize-/.test(id)) { const pid = /^prize-/.test(id) ? id.slice(6) : Sim.PRIZE_IDS.slice().sort((x, y) => Sim.PRIZES[x].cost - Sim.PRIZES[y].cost)[0], c = Sim.PRIZES[pid].cost * Sim.PRIZE_LOT; if (cash >= c) return { act: { k: 'prize', id: pid }, label: 'Buy ' + Sim.PRIZE_LOT + ' ' + Sim.PRIZES[pid].name + 's ' + money(c) }; }
+    if (id === 'broken') { const o = s.objects.find(q => q.broken && DEFS[q.type].kind !== 'decor'); if (o) { const h = s.staff.find(q => q.type === 'handyman' && !q.off && !q.target); if (h) return { act: { k: 'send', id: o.id }, label: 'Send ' + h.name.split(' ')[0] }; if (cash >= 75) return { act: { k: 'repair', id: o.id }, label: 'Repair $75' }; } }
+    if (id === 'litter') { const b = bestCandidate(s, 'janitor'); if (b && cash >= b.c.wage * 2) return { act: { k: 'hire', type: 'janitor', idx: b.idx }, label: 'Hire a Janitor' }; }
+    if (a.tab) return { act: { k: 'data', tab: a.tab }, label: 'Open ' + ((DTABS.find(d => d[0] === a.tab) || [0, a.tab])[1]) };
+    return null;
   }
   // run the advisor's best action (what the "Do it" button calls). Cooldown stops it repeating before the effect shows.
   function doIt(s, adv) {
@@ -305,7 +487,7 @@
     switch (id) {
       case 'summary': return true;
       case 'snacks': return Sim.count(s, 'snack') + Sim.count(s, 'pizza') + Sim.count(s, 'soda') > 0;
-      case 'shoes': return Sim.count(s, 'shoes') > 0;
+      case 'shoes': return Sim.shoesOn(s);
       case 'balls': return Sim.count(s, 'lane') > 0;
       case 'contracts': return Sim.contractsOpen(s);
       case 'ads': return Sim.adsOpen(s);
@@ -399,7 +581,7 @@
     return out.slice(0, 3);
   }
   function problems(s, al) { // top 3 problems: alerts first, then complaints
-    const rows = triage(s, al, { cap: 3 }).allRows, out = rows.map(r => ({ icon: r.icon, level: r.level, text: r.text + (r.more ? ' (+' + r.more + ' more)' : ''), tab: r.tab, focus: r.focus }));
+    const rows = triage(s, al, { cap: 3 }).allRows, out = rows.map(r => ({ id: r.id, icon: r.icon, level: r.level, text: r.text + (r.more ? ' (+' + r.more + ' more)' : ''), tab: r.tab, focus: r.focus }));
     for (const c of complaints(s)) { if (out.length >= 3) break; out.push({ icon: ICON.warn, level: 'warn', text: c.label + ' (' + c.n + '). ' + c.hint, tab: null, focus: null }); }
     return out.slice(0, 3);
   }
@@ -431,7 +613,7 @@
 
   // ------------------------------------------------------------------ BUILD TOOLTIPS
   const LIKES = { lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens',
-    snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
+    snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', proshop: 'Bowlers on their way out (and anyone Marge would sell to)', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
   function buildTip(s, type) {
     const d = DEFS[type], lines = [d.name + ' (' + money(Sim.costOf(s, type)) + ')', d.blurb];
     lines.push('Who likes it: ' + (LIKES[type] || (d.kind === 'decor' ? 'Everybody, a little' : 'Most guests')));
@@ -473,6 +655,7 @@
     else if (g.state === 'using') now = 'Playing ' + objName(s, g.target);
     else if (g.state === 'queue') { const o = s.objects.find(q => q.id === g.target); now = 'In line for ' + objName(s, g.target) + (o ? ' (' + (o.queue.indexOf(g.id) + 1) + ' of ' + o.queue.length + ')' : ''); }
     else if (g.state === 'walk') now = 'Walking to ' + objName(s, g.target);
+    else if (g.state === 'deskwait' || (g.checkin === 1 && g.state === 'walk')) now = 'Checking in at the Front Desk';
     else if (g.state === 'leaving') now = g.wallet < 3 ? 'Going home: out of money' : g.mood < 25 ? 'Going home unhappy' : 'Going home';
     else now = 'Deciding what to do';
     const next = [];
@@ -487,12 +670,20 @@
     return { now, next, line: 'Next: ' + (next.length ? next.map(n => n.text).join(', ') : 'nothing, on the way out') };
   }
   // hoverCard(s, hit): the small card under the mouse. hit = { kind: 'obj'|'guest'|'staff', id }.
+  // the plain ball line both the Data screen and Coach Spare show
+  function ballLine(s, w) {
+    const r = Sim.ballReport(s, w);
+    return w + ' lb: ' + r.owned + ' owned, ' + r.out + ' out on lanes' + (r.stolen ? ', ' + r.stolen + ' stolen so far' : '') + ', ' + r.wanted + ' wanted and ' + r.missed + ' missed (today and yesterday). ' + (r.buy ? 'Buy ' + r.buy + ' more.' : r.full ? 'Racks are full: build a Ball Rack.' : 'Enough for now.');
+  }
   function hoverCard(s, hit) {
     if (!hit) return null;
     if (hit.kind === 'guest') {
       const g = s.guests.find(q => q.id === hit.id); if (!g) return null; const it = intents(s, g);
       const mood = g.mood > 60 ? 'happy' : g.mood > 35 ? 'okay' : 'unhappy';
-      return { title: (g.name || 'Guest') + ' · ' + (KIND[g.kind] || 'Guest'), lines: [it.now, it.line, 'Feeling ' + mood + ', $' + Math.max(0, Math.floor(g.wallet)) + ' left to spend'] };
+      const mates = g.group ? s.guests.filter(q => q.group === g.group && !q.gone).length : 1, PK = { family: 'family', couple: 'couple', friends: 'friends' };
+      const ln = g.laneAssigned ? ', lane ' + Sim.laneNo(s, s.objects.find(o => o.id === g.laneAssigned)) : '';
+      const party = mates > 1 ? 'Party of ' + mates + (PK[g.groupKind] ? ' (' + PK[g.groupKind] + ')' : '') + ln : 'Bowling solo' + ln;
+      return { title: (g.name || 'Guest') + ' · ' + (KIND[g.kind] || 'Guest'), lines: [party, it.now, it.line, 'Feeling ' + mood + ', $' + Math.max(0, Math.floor(g.wallet)) + ' left to spend'] };
     }
     if (hit.kind === 'staff') {
       const q = s.staff.find(x => x.id === hit.id); if (!q) return null; const T = Sim.STAFF_DEFS[q.type];
@@ -500,7 +691,11 @@
       return { title: q.name + ' · ' + T.name, lines: [doing, T.blurb, 'Skill ' + q.skill + ' of 5, paid ' + money(q.wage) + ' a day'] };
     }
     const o = s.objects.find(x => x.id === hit.id); if (!o) return null; const d = DEFS[o.type], lines = [];
-    if (o.broken) lines.push('Out of order: a Handyman fixes it, or repair it for $75');
+    if (o.closed) lines.push('CLOSED from neglect: restore it for ' + money(Sim.restoreCost(o)));
+    else if (o.broken) lines.push('Out of order: a Handyman fixes it, or repair it for $75');
+    if (o.type === 'desk') { const L = Sim.deskLine(s, o.id), ck = Sim.deskClerk(s, o.id); lines.push((L.length ? L.length + ' part' + (L.length > 1 ? 'ies' : 'y') + ' waiting' : 'Nobody waiting') + ' · ' + (ck ? ck.name + ' is on the desk' : 'You run this desk: tap it to check in')); }
+    { const dc = Sim.decoOnLane(s, o.id); if (dc) lines.push((Sim.DECO_KINDS[dc.kind] || {}).name + (dc.client ? ' for ' + dc.client : '') + (dc.teams ? ' · Team Blue ' + dc.teams[0] + ', Team Red ' + dc.teams[1] : '')); }
+    if (Sim.DEFS[o.type].kind === 'attraction') lines.push('Age ' + (o.age || 0) + ' days · appeal ' + Math.round(o.nov === undefined ? 100 : o.nov) + '%' + (o.pins ? ' · ' + o.pins + ' pins missing' : ''));
     if (d.kind === 'attraction' || d.kind === 'snack') {
       lines.push(money(o.price) + ' a ' + (d.kind === 'snack' ? 'snack' : 'play') + ' · ' + o.users.length + ' of ' + d.cap + ' busy' + (o.queue.length ? ', ' + o.queue.length + ' waiting' : ''));
       lines.push('Earned ' + money(o.earned) + ' so far' + (o.resv ? ' · reserved for a booking' : ''));
@@ -534,11 +729,188 @@
   const mapChecklist = (item) => (item && item.checks) || [];
   const checklistText = (list) => list.map(c => (c.ok ? '✓ ' : '✗ ') + c.text).join('\n');
 
+  // ------------------------------------------------------------------ THE DAY'S JOURNAL (the end-of-day report)
+  // Andy, Dec 7 2026: "move the log book to the end of day report WITH suggestions on how to fix problems that weren't
+  // fixed". During play nothing pops up; what happened is written down here (logEvent, from the sim's events; trackDay,
+  // once a frame) and shown at closing time: the money, the rating, "Didn't get fixed today" (worst first, each with a
+  // plain suggestion and, where it is quick, a one-tap fix: dayFix) and the day's log. Kept in s.clarity (UI only: the
+  // scripted player and the golden replays never touch it).
+  const STAND_DEF = { lostchild: 'announce', manager: 'free', dispute: 'comp', spill: 'janitor', cake: 'rush', suspicious: 'security', stuck: 'fix', vip: 'wait' };
+  const PLURAL = { lostchild: 'lost children', manager: 'guests who want a manager', dispute: 'lane disputes', spill: 'spills', cake: 'parties running late', suspicious: 'suspicious guests', stuck: 'stuck kids and jammed dispensers', vip: 'VIP walk-ins' };
+  const freshJr = (day, r0) => ({ day, rating0: r0, log: [], broken: {}, upset: {}, upsetN: 0, walk: 0, walkN: 0, thefts: 0, ignored: [], late: [], closed: [], quits: [], holes: [], probKind: {}, spills: 0 });
+  function jr(s) { const u = ui(s); if (!u.jr) u.jr = freshJr(s.day, Math.round(s.rating)); return u.jr; }
+  const LOG_CAT = { theft: 'thefts', marge: 'marge', crew: 'marge', quit: 'staff', stress: 'staff', hole: 'staff', sick: 'staff', onbreak: 'staff', problem: 'problems', worse: 'problems', ignored: 'problems' };
+  function note(s, cat, icon, text, x, y) { const J = jr(s); J.log.push({ t: Math.round(s.dayTime || 0), cat, icon, text: String(text || ''), x, y }); if (J.log.length > 200) J.log.shift(); }
+  function logEvent(s, ev) {
+    if (!ev || !s) return; const J = jr(s);
+    switch (ev.type) {
+      case 'trouble': {
+        const cat = ev.who === 'marge' || ev.who === 'crew' ? 'marge' : LOG_CAT[ev.kind] || 'events';
+        if (ev.kind === 'problem' && ev.pid) { const p = (s.problems || []).find(q => q.id === ev.pid); if (p) J.probKind[ev.pid] = p.kind; }
+        if (ev.kind === 'ignored') J.ignored.push({ kind: J.probKind[ev.pid] || '', text: ev.text, x: ev.x, y: ev.y });
+        if (ev.kind === 'walkout') { J.walk++; const m = /party of (\d+)/.exec(ev.text); J.walkN += m ? +m[1] : 1; }
+        if (ev.kind === 'theft') J.thefts++;
+        if (ev.kind === 'closed') J.closed.push({ text: ev.text, x: ev.x, y: ev.y });
+        if (ev.kind === 'quit') J.quits.push(ev.text);
+        if (ev.kind === 'hole') J.holes.push(ev.text);
+        if (ev.kind === 'spill') J.spills++;
+        if (ev.kind === 'worse') return; // the card got louder: one line for the problem is enough
+        note(s, cat, ev.kind === 'theft' ? '\u{1F575}' : ev.kind === 'break' ? '\u{1F527}' : '⚠', ev.text, ev.x, ev.y); return; }
+      case 'problem-done': if (ev.by === 'staff') J.late.push({ kind: ev.kind, text: ev.text }); note(s, 'problems', ev.by === 'order' ? '\u{1F4CB}' : ev.by === 'staff' ? '⏳' : '✔', (ev.by === 'order' ? 'Standing order: ' : ev.by === 'staff' ? 'Staff, late: ' : 'You: ') + ev.text); return;
+      case 'toast': if (ev.order || /^Staff dealt with it/.test(ev.text || '')) return; note(s, 'events', '•', ev.text); return;
+      case 'review': if (ev.stars === 5 || ev.stars === 1) note(s, 'events', ev.stars === 5 ? '★' : '☆', ev.name + ': ' + ev.text); return;
+      case 'ach': note(s, 'events', '\u{1F3C6}', 'Achievement: ' + ev.name); return;
+      case 'buzz': note(s, 'events', '\u{1F4E3}', 'Buzz +' + ev.n + ': ' + ev.why); return;
+      case 'alert': note(s, 'events', '\u{1F4E2}', ev.text); return;
+      case 'request': note(s, 'staff', '\u{1F4C5}', ev.text); return;
+      case 'star': note(s, 'events', '⭐', 'Star ' + ev.n + ' earned: ' + ev.title + (ev.unlocks ? '. Unlocked: ' + ev.unlocks : '')); return;
+      case 'tourney': note(s, 'events', '\u{1F3C6}', ev.champion + ' won the tournament (' + ev.total + ' pins, ' + money(ev.prize) + ' prize).'); return;
+      case 'contract': note(s, 'events', '\u{1F4DE}', ev.stage === 'fail' ? 'Contract failed: ' + ev.title + ' for ' + ev.client + ' (' + money(ev.loss || 0) + ')' : ev.title + ' for ' + ev.client + ': ' + String(ev.grade || '').toUpperCase() + ', paid ' + money(ev.pay || 0)); return;
+      case 'ad': if (ev.stage !== 'paid') note(s, 'events', ev.icon || '\u{1F4C4}', ev.name + ': ' + ({ signed: 'signed', cancel: 'cancelled', clause: 'fine print: ' + ev.text, voided: 'contract voided (' + ev.reason + ')', breach: 'unhappy (strike ' + ev.strikes + ')', terminated: 'pulled out', end: 'deal complete, ' + money(ev.paid || 0) }[ev.stage] || ev.stage)); return;
+      case 'beat': if (ev.stage !== 'intro') (ev.lines || []).forEach(l => note(s, 'events', '\u{1F4AC}', ((Sim.SPEAKERS[l[0]] || {}).name || '') + ': ' + l[1])); return;
+      case 'deco': if (ev.on) note(s, 'events', '\u{1F389}', 'The lanes are dressed for ' + (ev.kind === 'birthday' ? 'a birthday' : ev.kind === 'league' ? 'league night' : 'an event') + '.'); return;
+    }
+  }
+  // once a frame with the sim time that passed: how long things stayed broken, who walked out unhappy
+  function trackDay(s, dt) {
+    if (!s || !(dt > 0)) return; const J = jr(s);
+    for (const o of s.objects) if ((o.broken || o.closed) && DEFS[o.type].kind !== 'decor' && DEFS[o.type].kind !== 'desk') J.broken[o.id] = (J.broken[o.id] || 0) + dt;
+    for (const g of s.guests) if (g.state === 'leaving' && g.mood < 35 && !J.upset[g.id]) { J.upset[g.id] = 1; J.upsetN++; }
+  }
+  const hours = (sec) => { const h = sec / (Sim.DAY_LENGTH / 12); return h >= 1.5 ? Math.round(h) + ' hours' : h >= 0.75 ? 'an hour' : Math.max(5, Math.round(h * 60 / 5) * 5) + ' minutes'; };
+  const onFloor = (s, type) => s.staff.filter(q => q.type === type).length;
+  // the "Didn't get fixed today" list, worst first: { sev, icon, text, tip, fix?: { k, label, ... }, plan?: an act to put on Your list }
+  function unfixed(s) {
+    const J = jr(s), out = [], add = (sev, icon, text, tip, fix, plan) => out.push({ sev, icon, text, tip, fix: fix || null, plan: plan || null });
+    const tool = (type) => DEFS[type] && Sim.isUnlocked(s, type) ? { k: 'tool', type, label: 'Build ' + (/^[AEIOU]/.test(DEFS[type].name) ? 'an ' : 'a ') + DEFS[type].name + ' (' + money(Sim.costOf(s, type)) + ')' } : null;
+    // the lane schedule (Dec 8 2026): parties that went home because no lane was free when they wanted one
+    { const D = Sim.lbStats(s, J.day), n = (D.declined || 0) + (D.full || 0); if (n) add(30 + 8 * n, '\u{1F3B3}', n + ' part' + (n > 1 ? 'ies' : 'y') + ' went home: no lane was free when they wanted one.', (D.ahead ? D.ahead + ' others booked a later time and came back. ' : '') + 'Another lane fits more games in a day; Ball Returns make games quicker.', null, tool('lane')); }
+    const hireFix = (type, shift) => { if (s.stars < (Sim.STAFF_DEFS[type] || {}).unlock) return null; const bc = bestCandidate(s, type); return bc ? { k: 'hire', type, idx: bc.idx, shift: shift || 'am', label: 'Hire ' + bc.c.name.split(' ')[0] + ' (' + Sim.STAFF_DEFS[type].name + ', ' + money(bc.c.wage) + '/day)' } : null; };
+    // things that stayed broken or closed
+    const brk = Object.keys(J.broken).map(id => ({ o: s.objects.find(q => q.id === +id), sec: J.broken[id] })).filter(x => x.o && x.sec >= Sim.DAY_LENGTH / 24).sort((a, b) => b.sec - a.sec);
+    for (const { o, sec } of brk) {
+      const nm = nameOf(s, o), hm = onFloor(s, 'handyman');
+      if (o.closed) { add(70 + sec / 4, '\u{1F6A7}', nm + ' is closed: it was left broken too long.', 'Tap it to restore it (' + money(Sim.restoreCost(o)) + '). Broken things close after two days.', { k: 'restore', id: o.id, label: 'Restore it ' + money(Sim.restoreCost(o)) }); continue; }
+      add(40 + sec / 3, '\u{1F527}', nm + ' was broken for ' + hours(sec) + '.', hm ? 'Tap a broken ' + (o.type === 'lane' ? 'lane' : 'machine') + ' to send the handyman, or hire a second handyman for ' + (s.dayTime / Sim.DAY_LENGTH > 0.5 ? 'evenings' : 'mornings') + '.' : 'Tap it to repair it ($75), or hire a Handyman who fixes things on his own.', hm ? hireFix('handyman', 'pm') : hireFix('handyman', 'am'));
+    }
+    // guest problems nobody handled, and the ones staff only got to late
+    const ign = {}; for (const x of J.ignored) { const k = x.kind || 'other'; (ign[k] = ign[k] || []).push(x); }
+    for (const k of Object.keys(ign)) { const n = ign[k].length, D = Sim.PROBLEMS[k], has = s.standing && s.standing[k];
+      add(65 + 10 * n, D ? D.icon : '⏳', n > 1 ? n + ' ' + (PLURAL[k] || 'problems') + ' were never dealt with.' : ign[k][0].text.replace(/^\S+\s/, ''), D && !has ? 'Tap the flashing marker to deal with it, or set "Always do this" for ' + (PLURAL[k] || 'these') + ' so ' + (k === 'spill' ? 'the janitor goes on their own.' : 'it is handled on its own.') : 'Tap the flashing marker as soon as it shows.', D && !has ? { k: 'standing', kind: k, choice: STAND_DEF[k], label: 'Always: ' + (D.choices.find(c => c.k === STAND_DEF[k]) || {}).label } : null); }
+    const late = {}; for (const x of J.late) late[x.kind] = (late[x.kind] || 0) + 1;
+    for (const k of Object.keys(late)) { const D = Sim.PROBLEMS[k]; if (!D || (s.standing && s.standing[k])) continue;
+      add(20 + 5 * late[k], D.icon, (late[k] > 1 ? late[k] + ' ' + PLURAL[k] : 'A ' + D.name.toLowerCase()) + ' waited until staff got to ' + (late[k] > 1 ? 'them' : 'it') + ' late (no good review).', 'Set "Always do this" so it is handled the moment it starts.', { k: 'standing', kind: k, choice: STAND_DEF[k], label: 'Always: ' + (D.choices.find(c => c.k === STAND_DEF[k]) || {}).label }); }
+    // the desk
+    if (J.walk) add(45 + 12 * J.walk, '\u{1F6AA}', J.walk + ' part' + (J.walk > 1 ? 'ies' : 'y') + ' (' + J.walkN + ' guests) gave up waiting at the Front Desk.', onFloor(s, 'clerk') ? 'Hire a second Desk Clerk for the busy half of the day, or tap the desk to check parties in yourself.' : 'Tap the Front Desk to check the next party in, or hire a Desk Clerk.', Sim.clerkUnlocked(s) ? hireFix('clerk', onFloor(s, 'clerk') ? 'pm' : 'am') : null);
+    // staff
+    for (const t of J.quits) add(70, '\u{1F6AA}', t.split('!')[0] + '.', 'Watch for ⚠ over a worker and tap them to send them on a break. A Staff Room and a day off each week help.', (s.vacant || []).length ? hireFix(s.vacant[0].type, 'am') : null);
+    for (const q of s.staff.filter(x => x.warned)) add(50, '\u{1F635}', q.name + ' the ' + Sim.STAFF_DEFS[q.type].name + ' is stressed and may quit.', 'Tap ' + q.name.split(' ')[0] + ' on the floor to send them on a break, or give a raise.', { k: 'raise', id: q.id, label: 'Raise +$5 for ' + q.name.split(' ')[0] });
+    const tomorrow = Sim.calHoles(s).filter(h => h.day === s.day + 1);
+    if (J.holes.length || tomorrow.length) add(35 + 5 * tomorrow.length, '\u{1F552}', (J.holes.length ? J.holes[0].split('.')[0] + (J.holes.length > 1 ? ' (and ' + (J.holes.length - 1) + ' more)' : '') : tomorrow.length + ' shift' + (tomorrow.length > 1 ? 's' : '') + ' tomorrow with nobody on a post') + '.', 'Fill the holes on the weekly calendar (Staff tab), or hire for that shift.', { k: 'fillholes', label: 'Fill the holes' });
+    // guests, theft, mess
+    if (J.upsetN >= 3) { const c = complaints(s)[0]; add(10 + 3 * J.upsetN, '\u{1F620}', J.upsetN + ' guests left upset.', (c ? c.label + ' was the top complaint: ' + c.hint + ' ' : '') + 'Tap a guest with \u{1F620} over them for a free soda.', null, !Sim.count(s, 'snack') ? tool('snack') : !Sim.count(s, 'restroom') ? tool('restroom') : Sim.lanesCovered(s) < 1 ? tool('ballreturn') : tool('bench') || tool('plant')); }
+    if (J.thefts >= 2) { const sec = onFloor(s, 'security'); add(15 + 6 * J.thefts, '\u{1F575}', J.thefts + ' things were stolen today.', sec ? 'Ball Lockers and Security Cameras (Amenities) catch more.' : 'Hire Security, or build Security Cameras and Ball Lockers (Amenities).', sec ? null : hireFix('security', 'pm'), sec ? (Sim.count(s, 'camera') < 2 ? tool('camera') : tool('locker')) : null); }
+    if (s.litter.length > 10 || J.spills) add(15 + Math.min(30, s.litter.length), '\u{1F9F9}', 'The floor ended the day messy (' + s.litter.length + ' bits of litter' + (J.spills ? ', ' + J.spills + ' spill' + (J.spills > 1 ? 's' : '') : '') + ').', onFloor(s, 'janitor') ? 'Tap litter to send the janitor there, and add Trash Bins near the food.' : 'Tap litter to clean it ($10), or hire a Janitor.', onFloor(s, 'janitor') ? null : hireFix('janitor', 'am'), onFloor(s, 'janitor') ? tool('bin') : null);
+    return out.sort((a, b) => b.sev - a.sev);
+  }
+  // the report shown at closing time
+  function dayJournal(s, r) {
+    const J = jr(s), rating = Math.round(r ? r.rating : s.rating);
+    return { day: s.day, net: r ? r.net : 0, income: r ? r.income : 0, rating, ratingChange: rating - J.rating0, headline: r ? dayHeadline(r) : '', unfixed: unfixed(s), log: J.log.slice() };
+  }
+  // ------------------------------------------------------------------ CLOSING TIME, SORTED (Andy, Dec 8 2026)
+  // "the end of day reports are amazing, but its hard to read them or know what to do ... focus only on things I can do ...
+  // organize the plans into do now (if you can), do tomorrow (to build a plan), or assign to one of the staff".
+  // reportPlan(s, r) -> { wins, lanes, doNow, plan, assign }. Every item has at least one button; items with nothing to
+  // do are left out (the whole log is still behind "See the whole day's log"). Each item: { id, icon, text, tip, acts:
+  // [{ kind: 'do' | 'plan' | 'assign' | 'open', label, fix?, act?, todo? }] }
+  const IMMEDIATE = { buy: 1, ball: 1, prize: 1, menu: 1, promo: 1, renew: 1, price: 1, auto: 1, plot: 1, restore: 1, raise: 1, policy: 1 };
+  const firstLine = (t) => { t = String(t || ''); const m = /^[^.!?]*[.!?]/.exec(t); return m ? m[0] : t; };
+  function reportPlan(s, r) {
+    const J = jr(s), doNow = [], plan = [], assign = [], seen = new Set();
+    const sig = (a) => a ? a.k + ':' + (a.type || a.id || a.key || '') : '';
+    const todoAct = (id, icon, title, act, label) => ({ kind: 'plan', label: 'Plan it', todo: { id, icon, title, act, label } });
+    unfixed(s).forEach((u, i) => {
+      const id = 'u' + i + '-' + (u.fix ? sig(u.fix) : u.plan ? sig(u.plan) : u.icon), it = { id, icon: u.icon, text: u.text, tip: firstLine(u.tip), acts: [] }, f = u.fix;
+      if (f && (f.k === 'hire' || f.k === 'standing')) { it.acts.push({ kind: 'assign', label: f.label, fix: f }); it.acts.push(todoAct(id, u.icon, f.label, f, f.label)); assign.push(it); }
+      else if (f && f.k === 'fillholes') { it.acts.push({ kind: 'do', label: 'Fill the holes', fix: f }); it.acts.push({ kind: 'open', label: 'Open the calendar', act: { k: 'cal', holes: true } }); if (s.staff.some(q => q.type === 'scheduler')) it.acts.push({ kind: 'assign', label: 'Ask the Scheduler', act: { k: 'plan' } }); plan.push(it); }
+      else if (f && (f.k === 'restore' || f.k === 'raise')) { it.acts.push({ kind: 'do', label: f.label, fix: f }); it.acts.push(todoAct(id, u.icon, f.label, f, f.label)); doNow.push(it); }
+      else if (u.plan) { const p = u.plan; it.acts.push({ kind: 'plan', label: 'Plan: ' + (p.label || 'do it tomorrow'), todo: { id, icon: u.icon, title: p.label || u.text, act: p, label: p.label } }); if (IMMEDIATE[p.k]) it.acts.unshift({ kind: 'do', label: p.label, act: p }); plan.push(it); }
+      else return; // nothing to do about it: only in the log
+      for (const a of it.acts) seen.add(sig(a.fix || a.act || (a.todo && a.todo.act)));
+    });
+    // Coach Spare's next steps the day's list did not cover (one tap each), at most three
+    for (const c of advise(s)) {
+      if (doNow.length + plan.length + assign.length >= 9) break; if (!c.act || c.pri < 40 || seen.has(sig(c.act)) || c.act.k === 'desk' || c.act.k === 'problem' || c.act.k === 'data') continue;
+      seen.add(sig(c.act)); const it = { id: 'c-' + c.id, icon: c.icon, text: c.title, tip: firstLine(c.why), acts: [] }, t = todoAct('c-' + c.id, c.icon, c.title, c.act, c.label);
+      if (c.act.k === 'hire') { it.acts.push({ kind: 'assign', label: c.label === 'Hire' ? 'Hire' : c.label, act: c.act }, t); assign.push(it); }
+      else if (IMMEDIATE[c.act.k]) { it.acts.push({ kind: 'do', label: c.label || 'Do it', act: c.act }, t); doNow.push(it); }
+      else { it.acts.push(Object.assign(t, { label: 'Plan: ' + (c.label || 'do it tomorrow') })); plan.push(it); }
+      if (c.hand && c.hand.act.k !== c.act.k) it.acts.push({ kind: 'assign', label: c.hand.label, act: c.hand.act });
+    }
+    const D = Sim.lbStats(s, J.day), lanes = D.booked ? D.booked + ' part' + (D.booked > 1 ? 'ies' : 'y') + ' booked a lane' + (D.ahead ? ' (' + D.ahead + ' for later' + (D.phone ? ', ' + D.phone + ' by phone' : '') + ')' : '') + ((D.declined || 0) + (D.full || 0) ? '; ' + ((D.declined || 0) + (D.full || 0)) + ' went home with no lane free' : '') : '';
+    return { wins: (J.wins || []).slice(), lanes, doNow, plan, assign };
+  }
+  // ------------------------------------------------------------------ CELEBRATIONS (Andy, Dec 8 2026: "the feeling of fulfilling
+  // my first contract and tournament are exhilarating, let's highlight those celebrations more. a successful playdate or
+  // birthday party should be a big deal"). celebrationFor(s, ev) -> { kind, icon, title, line, x, y, guests, big } or
+  // null, and writes the win into the day's report ("Today's wins"). Firsts are remembered in s.clarity.firsts.
+  const MILESTONES = [50, 100, 250, 500, 1000, 2500, 5000];
+  function win(s, icon, text) { const J = jr(s); (J.wins = J.wins || []).push({ icon, text }); if (J.wins.length > 12) J.wins.shift(); }
+  function celebrationFor(s, ev) {
+    if (!s || !ev) return null; const F = ui(s).firsts || (ui(s).firsts = {}), desk = s.objects.find(o => o.type === 'desk'), at = desk ? { x: desk.x + desk.w / 2, y: desk.y } : { x: Sim.ENTRANCE.x, y: Sim.H - 4 };
+    const out = (o) => { win(s, o.icon, o.title + (o.line ? ' (' + o.line + ')' : '')); return Object.assign({ x: at.x, y: at.y, guests: [], big: true }, o); };
+    if (ev.type === 'contract' && ev.stage === 'result' && ev.grade !== 'poor') {
+      const great = ev.grade === 'great', line = '+' + money(ev.pay) + (ev.rating ? ' · rating +' + ev.rating : ''), first = ev.first && !F.contract; if (ev.first) F.contract = 1;
+      const pos = { x: ev.x === undefined ? at.x : ev.x, y: ev.y === undefined ? at.y : ev.y, guests: ev.guests || [] };
+      if (ev.ctype === 'birthday') return out(Object.assign({ kind: 'birthday', icon: '\u{1F382}', title: (first ? 'First contract! ' : '') + 'Birthday party: ' + (great ? 'smash hit!' : 'a success!'), line }, pos));
+      if (ev.ctype === 'playdate') return out(Object.assign({ kind: 'playdate', icon: '\u{1F9F8}', title: (first ? 'First contract! ' : '') + 'Playdate: ' + (great ? 'the kids loved it!' : 'a success!'), line }, pos));
+      if (first) return out(Object.assign({ kind: 'contract', icon: '\u{1F91D}', title: 'First contract fulfilled! ' + ev.title + ' for ' + ev.client, line }, pos));
+      win(s, '\u{1F4DE}', ev.title + ' for ' + ev.client + ': ' + (great ? 'great' : 'done') + ' (' + line + ')'); return null;
+    }
+    if (ev.type === 'tourney') { const first = !F.tourney; F.tourney = 1;
+      return out({ kind: 'tourney', icon: '\u{1F3C6}', title: (first ? 'Your first tournament is complete!' : 'Tournament complete!') + ' ' + ev.champion + ' wins', line: ev.total + ' pins · buzz up', x: ev.x === undefined ? at.x : ev.x, y: ev.y === undefined ? at.y : ev.y, guests: ev.guests || [] }); }
+    if (ev.type === 'star') return out({ kind: 'star', icon: '⭐', title: 'Star ' + ev.n + ' earned!', line: ev.unlocks ? 'unlocked: ' + ev.unlocks : '' });
+    if (ev.type === 'ach') {
+      if (ev.id === 'TURKEY') return out({ kind: 'turkey', icon: '\u{1F983}', title: 'First turkey! Three strikes in a row', line: '' });
+      if (ev.id === 'PERFECT_GAME') return out({ kind: 'perfect', icon: '\u{1F4AF}', title: 'A perfect 300 game!', line: '' });
+      if (ev.id === 'VIP_TREATMENT') return out({ kind: 'vip', icon: '\u{1F31F}', title: 'Your first VIP left glowing', line: '+$120 tip' });
+      if (ev.id === 'FIRST_STRIKE') { win(s, '\u{1F3B3}', 'Your first strike'); return null; }
+      return null;
+    }
+    if (ev.type === 'review' && ev.stars === 5 && !F.five) { F.five = 1; return out({ kind: 'five', icon: '⭐', title: 'Your first 5-star guest!', line: ev.name ? ev.name.split(' ')[0] + ' loved it' : '' }); }
+    return null;
+  }
+  // a new milestone of guests served (checked by the UI now and then): a celebration, once each
+  function milestone(s) {
+    const F = ui(s).firsts || (ui(s).firsts = {}), m = MILESTONES.filter(n => s.served >= n).pop(); if (!m || (F.served || 0) >= m) return null;
+    const first = F.served === undefined; F.served = m; if (first && s.served > m * 1.5) return null; // an old save: start counting from here, quietly
+    win(s, '\u{1F465}', m + ' guests served');
+    return { kind: 'served', icon: '\u{1F465}', title: m + ' guests served!', line: 'and counting', x: Sim.ENTRANCE.x + 0.5, y: Sim.H - 4, guests: [], big: m >= 100 };
+  }
+  // closing time is over: start a fresh page (the rating the next day is judged from)
+  function newDay(s) { ui(s).jr = freshJr(s.day, Math.round(s.rating)); }
+  // the one-tap fixes in the report
+  function dayFix(s, f) {
+    if (!f) return { ok: false, msg: 'Nothing to do.' };
+    let r;
+    switch (f.k) {
+      case 'hire': r = Sim.hire(s, f.type, f.idx, f.shift); return { ok: !!r.ok, msg: r.ok ? 'Hired a ' + Sim.STAFF_DEFS[f.type].name + '.' : r.reason || 'Could not hire.' };
+      case 'standing': r = Sim.setStanding(s, f.kind, f.choice); return { ok: !!r.ok, msg: r.ok ? 'Standing order set: ' + PLURAL[f.kind] + ' are handled on their own (Settings lists it).' : r.reason };
+      case 'restore': r = Sim.restore(s, f.id); return { ok: !!r.ok, msg: r.ok ? 'Restored.' : r.reason };
+      case 'raise': r = Sim.raiseStaff(s, f.id); return { ok: !!r.ok, msg: r.ok ? 'Raise given.' : r.reason || 'Could not.' };
+      case 'fillholes': r = Sim.fillHoles(s); return { ok: r.filled > 0, msg: r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') : 'Nobody can take more shifts: hire someone.' };
+    }
+    return { ok: false, msg: 'Nothing to do.' };
+  }
+
   const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK, remember, recent, again,
     DTABS, tabVisible, visibleTabs, markSeen, checkUnlocks, showContractsButton,
     ICON, SEVWORD, triage, snoozeAlert, dismissAlert, groupOf,
     guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, buildTip, compactBubble, pickBubbles, money,
-    intents, hoverCard, starChecklist, tourneyChecklist, ownerChecklist, plotChecklist, mapChecklist, checklistText };
+    intents, hoverCard, ballLine, logEvent, trackDay, unfixed, dayJournal, newDay, dayFix, STAND_DEF, journal: jr, starChecklist, tourneyChecklist, ownerChecklist, plotChecklist, mapChecklist, checklistText,
+    // Dec 8 2026: on fire vs next on your list, staff hand-offs, Your list, the Data screen's Fix it, the sorted closing report, celebrations
+    onFire, handFor, ticker, todo, planIt, todoDo, todoRemove, alertFix, reportPlan, celebrationFor, milestone, MILESTONES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Clarity = api;
 })(typeof window !== 'undefined' ? window : globalThis);

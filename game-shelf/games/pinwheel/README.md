@@ -230,3 +230,489 @@ on. Test: `tests/view3d.js` (desktop, phone portrait and landscape).
 Campaign after these changes (scripted player, 3 seeds per map): 47 of 54 runs won, as before. Weak spots to playtest:
 Booked Solid 1/3 and The MegaBowl Showdown 2/3 (better than before), Franchise Two 1/3 (worse: its two failures came on day 8
 and 9, before its goals were in reach). Busier lanes also dirty rental shoes faster, so a Shoe Cleaner matters sooner.
+
+## Dec 7, 2026: parties, the Front Desk, decline and chaos (Andy's brother's day-17 playtest)
+
+"All it is is just money rolling in." This pass makes the player manage decline and chaos. The plan for what comes next
+(more storeys, walls and rooms, staff shifts and more) is in **docs/GAMEPLAY-PLAN.md**. Defaults marked FLAG are for
+Andy to tune; they are constants at the top of `src/sim.js`.
+
+- **Parties.** Walk-ins arrive as parties (`PARTY_MIX`, FLAG: 15% solo, 35% pairs, 25% threes, 25% fours) in matching
+  shirts; hovering a guest says "Party of 4 (family), lane 2" and selecting one rings the rest. A party checks in, takes
+  one lane and bowls one game together, turn by turn; waiting members stand in a row behind the approach (or sit at a Lane
+  Table). Strangers never join another party's game (the Dec 6 "gather and merge" is gone). After a game a party may move
+  to any lane that is completely free.
+- **The floor.** Only the owned plot (and the lobby from the door) is walkable: pathing, wandering, staff patrols and
+  litter all stay on it. Land is cheaper (FLAG: $1,500 / $4,000 / $7,000 / $11,000, was $5,000 / $10,000 / $18,000 /
+  $30,000), the next plot is outlined on the floor with EXPAND signs you can tap, and Coach Spare says when the floor is
+  filling up. Why day 17 was still the first square: ~$200-400 net a day against $5,000, and no nudge unless a star goal
+  named land.
+- **The Front Desk** (`desk`, placed by the door in every game): every party checks in first. The check-in card (party,
+  shoe sizes against stock, lanes with Coach Spare's ★ pick, Check in / Turn away / Later) takes about 3 seconds; out of a
+  size means nearest size (a bit unhappy) or turn them away; parties queue at a velvet rope and leave after 60 s (FLAG).
+  A **Desk Clerk** (from day 3 or 30 check-ins, FLAG; 6 s a party, FLAG) runs it; tap the desk to take over. Bookings
+  check in quicker. With no human (bots, tests) the desk checks in by itself. The tour's second step is the first check-in.
+- **Events change the place** (2D and 3D): birthday balloons, banner, bumpers (kids score better), cake table, kids in
+  party hats, party music, confetti on strikes; league team banners and shirts, standings on the lane monitors, a trophy,
+  a crowd for the last frames, and league bowlers who mind lane condition and ball weight; tournament, corporate, school,
+  wedding and theme-night looks. Each event asks one thing (order the cake, oil the lanes...) with a 40 s deadline.
+- **Decline and chaos** (`DECLINE`): buzz and novelty fade, old equipment wears faster and repairs stop short of new
+  (Replace it), theft (balls, pins, shoes; shoe deposit, Ball Lockers, Security Cameras, Security now at 1 star),
+  attractions left broken or filthy for two days CLOSE until restored, unhappy guests make more mess. Theme Night and
+  Flyers at the desk lift buzz.
+- **Prices matter** (`FAIR_PRICE`): past a guest's fair price they skip, leave sooner and review "Too expensive"; the
+  price level moves arrivals; a Value chip sits in the top bar.
+- **One set of ball numbers** (`Sim.ballReport`, `Clarity.ballLine`): Coach Spare and the Data screen show the same
+  owned / out / stolen / wanted / missed numbers; misses count today and yesterday only. The old advice read lifetime
+  misses, so it kept asking for 6 lb balls the racks already held.
+- **Loud trouble**: thefts, breakdowns, closures, walkouts, spills, food fights and vandals each get a scene on the spot
+  (a thief sneaks off with a ball), a sound, a toast with "Show me", and a "Trouble today" list in the goals panel.
+- **Coupon days** (FLAG: 25% off games and shoes): scheduled at the desk; warned the day before and on the day; more,
+  budget guests. MegaBowl (Chet Megabuck) runs its own and taunts you; he also gloats when you miss a goal.
+- **Cosmic bowling** for the last part of every day (FLAG: from 86% of the day, +35% arrivals, +$1 a game): lights
+  down, beams, glowing pins, a disco ball, disco music.
+- **Free play goals**: a rotating goal every couple of days (`ROTATING_GOALS`, FLAG).
+
+- **Shoes live at the Front Desk** (Andy: "you should have to have a counter"). Shoes are always needed: the desk is the
+  shoe counter, hands them out at check-in, holds 16 pairs (`SHOES_AT_DESK`, FLAG) and sprays returned pairs clean, slowly
+  (`DESK.spray`, 1 pair every 5 s, FLAG; a Sanitizer or a Shoe Cleaner keeps up with a crowd). The old Shoe Rental is now
+  **Shoe Racks** (same id `shoes`, $300, no star needed): 16 more pairs, by the desk. Coach Spare explains shoes on the
+  first days, and the first time a clerk can be hired says "Tired of checking every party in? Hire a Desk Clerk".
+- **Marge** (Andy's brother's ball thief) and **her empire**, **her crew** and the player's **Pro Shop**: see
+  docs/GAMEPLAY-PLAN.md section 1b. Data > Balls has the "Marge's empire" panel (timeline, crew with catch counts, Report
+  her, Pro Shop stock). Screenshots `pw-marge-car`, `pw-marge-truck`, `pw-marge-shop`, `pw-proshop`.
+- **Rule fixes found while tuning**: repairs (manual and Auto Repair, $75 each) now count in the day report (a map showed
+  +$700 a day while Auto Repair spent it all); booked parties go to the front of the desk line (they missed their slot
+  waiting behind walk-ins).
+
+### Campaign tuning after the Dec 7 rules (scripted player, 3 seeds a map)
+
+**The scripted player** (`src/autoplay.js`) now plays like an attentive person with the new rules:
+- runs the desk itself (`s.humanDesk`, as in the real game), Coach Spare's lane, and hires a Desk Clerk once there is a cushion or a walkout;
+- prices by what it sees: a line or a full building near 1.25x, an idle game back to the usual price, food 1.25x (kid-heavy maps lower);
+- hires only when yesterday's takings carry the wage; handymen instead of Auto Repair once the floor is busy (Auto Repair off with a handyman: $75 call-outs on old equipment were eating ~$500 a day);
+- keeps buzz up with Flyers and Theme Nights, books coupon days when the floor has room;
+- shoe deposit at the first theft, then lockers, cameras and a guard; replaces worn-out equipment when repairs can no longer get it near new;
+- keeps about $250 back for repairs, saves for the next goal build (a war chest on star maps) and, on cash goals, stops spending once only saving will make it;
+- staff where the trouble is (handymen for breakdowns, janitors for mess), one booking at a time on maps that end on failed bookings, a shoe cleaner before shoe-heavy bookings;
+- reports Marge from the food truck on, opens and stocks a Pro Shop priced just under the usual;
+- chases the next star's goals only on maps that ask for stars.
+
+| Map | Before (start of today's tuning): won of 3, medals, median day (what was missing) | After |
+|---|---|---|
+| Pinwheel Lanes | 0/3 (miss: stars 1/2) | 2/3, S2, day 29 (miss: stars 1/2) |
+| Rust Belt Rescue | 0/3 (miss: rating 50/58) | 1/3, S1, day 25 (miss: cash 233/2000) |
+| Pizza Panic | 3/3, S1 B2, day 33 | 3/3, G1 S1 B1, day 31 |
+| Birthday Capital | 3/3, S2 B1, day 22 | 3/3, G2 S1, day 16 |
+| Lakeview Resort | 0/3 (miss: cash 8859/16000) | 3/3, G1 B2, day 40 |
+| Ticket Town | 2/3, G1 S1, day 25 (miss: rating 55/66) | 3/3, G3, day 19 |
+| Championship Town | 0/3 (miss: cash 2752/12000) | 3/3, G1 B2, day 42 |
+| Booked Solid | 0/3 (miss: cdone 1/7) | 2/3, G2, day 18 (miss: cdone 3/6) |
+| Brought To You By | 2/3, G1 B1, day 40 (miss: adpeak 3/4) | 2/3, G2, day 17 (miss: adpeak 2/4) |
+| Staff Meeting | 0/3 (miss: rating 47/68) | 1/3, S1, day 32 (miss: rating 60/68) |
+| Cheers & Gutters | 0/3 (miss: loyal 2/3) | 3/3, S1 B2, day 37 |
+| Across the Street | 1/3, G1, day 18 (miss: rating 55/76) | 3/3, G3, day 19 |
+| Inspection Day | 0/3 (miss: rating 47/78) | 3/3, G1 S1 B1, day 30 |
+| Roller Revival | 3/3, G3, day 29 | 3/3, G3, day 9 |
+| Penny Pinchers | 0/3 (miss: cash 11842/13000) | 2/3, S2, day 43 (miss: cash 3046/8000) |
+| Franchise: Location One | 1/3, B1, day 49 (miss: cash 21315/22000) | 3/3, G3, day 28 |
+| Franchise: Location Two | 1/3, G1, day 14 (miss: stars 4/5) | 2/3, G2, day 13 (miss: stars 4/5) |
+| The MegaBowl Showdown | 0/3 (miss: stars 4/5) | 1/3, G1, day 36 (miss: stars 4/5) |
+
+Wins: 16 of 54 runs before (5 maps won on 2 or 3 seeds), 43 of 54 after (15 maps on 2 or 3 seeds, every map won at least once). Hardest now: Rust Belt Rescue, Staff Meeting and the MegaBowl Showdown (1 of 3). Seeds 1000, 1077, 1154; `npm run campaign`. Results swing a lot between seeds and small changes, so treat one map's 2/3 vs 3/3 as noise.
+
+**Targets changed** (each because the attentive player fell short on the new rules, or an idle owner could win):
+| Map | Change | Why |
+|---|---|---|
+| Free play star 2 | cash on hand $3,000 -> $2,000 | Parties fill a lane each, so a small alley nets $100-300 a day; star 2 also needs a $1,500 bumper arena. |
+| Pinwheel Lanes | start cash $3,000 -> $6,000 | The first map: the starting square needs 3-4 lanes to earn enough for star 2 (bumper + cash) inside 40 days. |
+| Rust Belt Rescue | start $1,500 -> $2,500; days 32 -> 38 (medals 22/30/38); rating 58 -> 56; cash $4,000 -> $2,000 | Three worn lanes net about $0-200 a day; the map is about fixing the rating without going broke. |
+| Pizza Panic | rating 64 -> 62; cash $7,000 -> $5,000 | Cash short on every seed. |
+| Lakeview Resort | start $8,000 -> $10,000; cash $16,000 -> $9,000 | Ended $4-9k with three stars. |
+| Championship Town | cash $12,000 -> $5,000 | Best seeds ended $2.7-7k. |
+| Booked Solid | contracts 7 -> 6; rating 62 -> 60 | Shoe stock and slots sank bookings; one at a time now. |
+| Staff Meeting | cash $9,000 -> $8,000 | Wages x1.25. |
+| Across the Street | rating 76 -> 72 | Rating peaked 55-64 with the rival. |
+| Inspection Day | rating 78 -> 72; cash $9,000 -> $6,000 | Rating peaked 47-74; the rating floor is unchanged. |
+| Roller Revival | rating 74 -> 72 | One seed short on rating. |
+| Penny Pinchers | start $9,000 -> $6,500; cash $13,000 -> $8,000; profit $800 -> $450; rating 74 -> 70 | The target now sits above the starting cash (an owner who spends nothing does not win), and a day's profit counts repairs now. |
+| Franchise: Location One | cash $22,000 -> $16,000 | Cash short. |
+| Franchise: Location Two | failed contracts allowed 2 -> 3 | Lost to two shoe-short bookings by day 6-9. |
+| The MegaBowl Showdown | rating 82 -> 78; cash $40,000 -> $26,000; failed contracts 2 -> 3 | As above; star 5 still needs rating 82 at some point. |
+
+**Idle vs attentive.** Free play, seed 1, 20 days (the scripted player vs an owner who makes the same day-1 build and then
+touches nothing, with the desk checking parties in by itself, which is kinder to him than the real game):
+
+| Day | Attentive: income / buzz / rating / closed / attractions | Idle: income / buzz / rating / closed |
+|---|---|---|
+| 3 | $257 / 60 / 48 / 0 / 2 | $539 / 75 / 47 / 0 |
+| 5 | $402 / 59 / 55 / 0 / 4 | $0 / 66 / 28 / 2 |
+| 10 | $565 / 71 / 61 / 0 / 8 | $0 / 29 / 23 / 2 |
+| 15 | $232 / 37 / 64 / 0 / 8 | $0 / 5 / 22 / 4 |
+| 20 | $309 / 39 / 71 / 0 / 9 | $0 / 5 / 21 / 4 |
+
+Income on days 11 to 20: attentive $5,054, idle $640; guests served by day 20: 443 against 274. In the campaign an owner
+who never runs the desk loses all 18 maps. One gap to know about: an owner who plays a good first day (the scripted
+player's), hires a Desk Clerk on day 3 and then walks away still wins five pre-built, pre-staffed maps (Ticket Town,
+Staff Meeting, Penny Pinchers, Inspection Day, Roller Revival): their goals come before the decline bites. Possible fix
+for Andy to choose: goals that must hold for a few days ("rating 70 three days running"), or goals that need a
+response to trouble.
+
+Tests: `tests/fixes.test.js` (29 tests, in `npm test`). Screenshots: `node tests/shots-dec7.js` writes
+`tests/shots/pw-*.jpg` (desktop and phone, 2D and 3D for the first four). Golden replays re-exported.
+
+## Dec 7, 2026: staff shifts, breaks, stress and quitting (GAMEPLAY-PLAN item 4, first step)
+
+Andy: "Theoretically you could hire enough to cover shifts, but let stress levels build so they quit periodically, and
+unless we hire somebody, the holes will get to be too much, which adds stress on others." Defaults marked
+**(default, flagged)** are constants at the top of `src/sim.js` (`SHIFTS`, `STAFF_LIFE`).
+
+- **Shifts.** Each worker has a shift: **Morning** 10 AM-4:30 PM or **Evening** 3:30-10 PM (about half the opening day, an
+  hour of overlap), or a **Double** (all day; stress builds fast) (default, flagged). Everyone gets **2 days off a week**, two
+  in a row, picked on the days the same job is best covered by others (default, flagged). Off-shift staff go home through
+  the door. The hire screen asks which shift (Morning / Evening / Double buttons above the candidates); a hire with no
+  shift (old code paths, bots) works mornings (default, flagged). Office jobs (Lawyer, Booking Assistant) keep office
+  hours: no shifts, breaks or stress (default, flagged).
+- **Pay by the shift.** Each half-day worked pays 55% of the day wage; days off are unpaid (Andy, Dec 7: approved; the
+  55% is `STAFF_LIFE.perShift`). A morning-and-evening pair costs a little more than one all-day worker used to. The Staff tab
+  shows "$X/shift".
+- **Breaks.** On shift, every 35-50 s each worker takes a meal (9 s), rest (6 s) or restroom (4 s) break (default,
+  flagged). They walk to the Staff Room, or out the door. The post is empty meanwhile: the desk line waits for the player,
+  security stops watching (theft up), repairs, sweeping, shoe cleaning and table orders wait. A "☕ on break 6" bubble with
+  a countdown sits over the worker, "☕ CLERK ON BREAK 6s" under the desk, and a loud trouble toast with "Show me" names the
+  empty post. The player can send someone on a break at a calm moment (☕ Break in the Staff tab).
+- **Holes.** The staff list shows **On now** (who is on the floor, who is on a break and for how long) and the holes:
+  "No desk clerk this evening", "No security today (day off)", "No desk clerk: the post is empty" (after a quit), each
+  with a Hire button that picks that shift. At the start of each half of the day the holes are announced as trouble.
+- **Stress** (0-100, a meter on each staff card). It builds every second on duty; faster past 7 hours in a day, with a
+  busy post (desk line, broken things, litter, mischief, orders, dirty shoes), with angry guests, for every co-worker of
+  the same job who is missing (on a break, or an empty post) and for every other post nobody covers. A walkout at the
+  desk lands on the clerk. It falls on breaks (twice as fast in a **Staff Room**, a new $650 amenity that also slows the
+  build-up for everyone), overnight, on days off and with a raise. **Wear** builds with every day worked and rest cannot
+  take it away; only raises can, and each raise helps less than the last (default, flagged), so even a well-run crew
+  loses someone now and then. Some mornings a worker turns up having had a rough night (7%, +14) (default, flagged).
+- **Slower, warned, gone.** Past 55 stress staff work slower (up to 40% slower). At 65: "Dana the Desk Clerk is stressed
+  and may quit" (trouble toast, Coach Spare). Still at 85 or more at closing time, or at 100 mid-shift, they quit and the
+  post stays a hole (more stress on everyone else) until you hire someone or Close the post. Below 50 they feel better.
+- **Coach Spare** says when the clerk's break leaves the desk to you, who quit (Hire button), who is stressed (Raise
+  button), the next hole, and suggests a Staff Room once a crew is stressed.
+- **Data ready for the calendar.** `st.rota` is a 14-bit week mask (bit dayOfWeek x 2 + half), with `st.shift`,
+  `st.daysOff`; `Sim.setShift`, `Sim.setDaysOff`, `Sim.sendBreak`, `Sim.closePost`, `Sim.staffHoles`. Old saves: staff
+  without a rota work every shift with stress 40. The weekly calendar and the Scheduler hire are the next step.
+- **Goals that must hold (default, flagged), Rust Belt Rescue only.** Staff churn closed every other map; on Rust Belt
+  the walk-away owner still won once, because an alley with no guests keeps its rating. Its rating goal is now "Busy days
+  in a row (20+ served) closing at rating 54+: 3".
+
+**The scripted player** (`src/autoplay.js`) now hires the first handyman, janitor, guard or clerk on a Double and a
+second on the other half of the day (then splits the Double), counts half-shift workers when staffing up, replaces
+whoever quits, gives a raise to anyone warned, sends stressed staff on a break when the post is quiet, builds a Staff
+Room once there is a crew of three, fixes worn attractions by hand while no handyman is on, and still checks parties in
+itself whenever no clerk is at the desk. New actions: `break`, `shift`, `closepost`.
+
+### The autopilot gap (`node tools/walkaway-report.js 3`)
+
+An owner who lets the scripted player run days 1-2 (a more generous start than one good day), hires a Desk Clerk on day 3
+and then touches nothing, 18 maps x 3 seeds:
+
+| | Runs won | Maps won at least once |
+|---|---|---|
+| Before | 16 of 54 | 8 (Rust Belt 2, Lakeview 1, Ticket Town 3, Staff Meeting 2, Cheers & Gutters 1, Inspection Day 3, Roller Revival 1, Penny Pinchers 3) |
+| After | 0 of 54 | 0 |
+
+His clerk works mornings and goes home; evenings and days off the line waits, parties walk out, the rating falls, the
+alley stalls; whoever is left covers, stresses and quits (2-13 quits a run).
+
+### Campaign (scripted player, 3 seeds a map, `npm run campaign`)
+
+| Map | Before (README Dec 7) | After |
+|---|---|---|
+| Pinwheel Lanes | 2/3, S2, day 29 | 2/3, S1 B1, day 34 |
+| Rust Belt Rescue | 1/3, S1, day 25 | 2/3, G1 B1, day 36 |
+| Pizza Panic | 3/3, G1 S1 B1, day 31 | 3/3, G3, day 18 |
+| Birthday Capital | 3/3, G2 S1, day 16 | 3/3, G2 B1, day 17 |
+| Lakeview Resort | 3/3, G1 B2, day 40 | 2/3, B2, day 48 |
+| Ticket Town | 3/3, G3, day 19 | 3/3, G3, day 22 |
+| Championship Town | 3/3, G1 B2, day 42 | 1/3, G1, day 20 |
+| Booked Solid | 2/3, G2, day 18 | 2/3, G1 S1, day 25 |
+| Brought To You By | 2/3, G2, day 17 | 1/3, G1, day 21 |
+| Staff Meeting | 1/3, S1, day 32 | 3/3, G3, day 14 |
+| Cheers & Gutters | 3/3, S1 B2, day 37 | 2/3, S1 B1, day 35 |
+| Across the Street | 3/3, G3, day 19 | 2/3, S2, day 31 |
+| Inspection Day | 3/3, G1 S1 B1, day 30 | 3/3, G3, day 14 |
+| Roller Revival | 3/3, G3, day 9 | 3/3, G2 B1, day 21 |
+| Penny Pinchers | 2/3, S2, day 43 | 3/3, G1 B2, day 47 |
+| Franchise: Location One | 3/3, G3, day 28 | 2/3, G1 S1, day 37 |
+| Franchise: Location Two | 2/3, G2, day 13 | 2/3, G1 S1, day 32 |
+| The MegaBowl Showdown | 1/3, G1, day 36 | 2/3, G1 S1, day 45 |
+
+Wins: 43 of 54 before (15 maps on 2 or 3 seeds), 41 of 54 after (16 maps on 2 or 3 seeds). Short now: Championship
+Town (one seed collapses when cash goes negative and staff quit in a cascade), Brought To You By (sponsor deals break
+early; it was 2/3 before), both 1/3. Some maps are now easy golds after the cuts below (Pizza Panic, Staff Meeting,
+Inspection Day): Andy may want to raise those back a little. Seed-to-seed swings are large, as before.
+
+**Targets changed** (each because the attentive player fell short with shifts, breaks and stress; none lets the
+walk-away owner win):
+| Map | Change | Why |
+|---|---|---|
+| Rust Belt Rescue | rating 56 -> rule "3 busy days in a row closing at 54+"; cash $2,000 -> $1,000 | Ended rating 48-55 and $400-500; the hold rule closes the walk-away win (an empty alley keeps its rating) |
+| Pizza Panic | rating 62 -> 58; cash $5,000 -> $2,000 | Ended $400-1,700 with rating 54-58: half-shift staff and second hires cost |
+| Championship Town | cash $5,000 -> $2,500 | Ended $1,000-3,100 |
+| Brought To You By | rating 56 -> 46 | Ended 40-48 |
+| Staff Meeting | rating 68 -> 56; cash $8,000 -> $6,000 | Ended 49-51 rating: seven staff means many breaks and holes |
+| Inspection Day | rating 72 -> 66; cash $6,000 -> $3,500 | Ended 47-64 and $200-2,800; the rating floor (45) is unchanged |
+| Penny Pinchers | rating 70 -> 66; cash $8,000 -> $7,000 | Ended 53-69 and $6,100-7,100; still above the $6,500 start |
+| The MegaBowl Showdown | cash $26,000 -> $24,000 | A seed ended at $24,681 with everything else met |
+
+**Free play, idle vs attentive** (seed 1, 20 days, `node tools/walkaway-report.js --free 20`; idle makes the same day-1
+build, then touches nothing, with the desk checking parties in by itself):
+
+| Day | Attentive: income / buzz / rating / closed / attractions / staff | Idle: income / buzz / rating / closed |
+|---|---|---|
+| 3 | $231 / 69 / 49 / 0 / 2 / 2 | $231 / 77 / 52 / 0 |
+| 5 | $325 / 50 / 54 / 0 / 2 / 3 | $175 / 73 / 28 / 0 |
+| 10 | $280 / 19 / 53 / 0 / 2 / 5 | $270 / 40 / 20 / 2 |
+| 15 | $310 / 28 / 51 / 0 / 4 / 6 | $0 / 5 / 21 / 3 |
+| 20 | $193 / 31 / 55 / 0 / 5 / 6 | $0 / 5 / 19 / 4 |
+
+Income on days 11 to 20: attentive $4,129 (was $5,054), idle $640; guests served by day 20: 353 against 274.
+
+Tests: `tests/staff.test.js` (10 tests, in `npm test`): breaks empty a post (and theft goes up with security away), shift
+end and days off with the holes listed, stress builds/warns/quits and leaves a hole, stressed staff work slower,
+covering adds stress, a raise/break/day off/Staff Room lowers it, old saves, the walk-away owner fails, the scripted
+player's shift handling. Screenshots: `node tests/shots-staff.js` writes `tests/shots/pw-staff-break`, `pw-staff-shifts`,
+`pw-staff-quit` (desktop and phone). Golden replays re-exported (`unity/golden`).
+
+### Andy's follow-up (Dec 7, 2026): Send home, and harder goals on three easy maps
+
+- **Pay by the shift** with days off unpaid: approved (Andy, Dec 7).
+- **Quits stay low in a well-run alley** (Andy: "good managers can figure out how to destress (send people home, pay
+  raises, etc)"). The player's tools: a raise, a break, a Staff Room, shifts and days off, and now **🏠 Send home** on
+  each staff card (`Sim.sendHome`): the shift ends now, they are paid for the half-day they started (a Double sent home
+  in the morning gets one shift's pay), stress drops 25 at once (a break takes off 2-5, or 5-11 in a Staff Room),
+  and the post is empty for the rest of the shift (a Double: the rest of the day). They are back on their next shift.
+  The card says "Sent home". Defaults flagged: `STAFF_LIFE.home` 25, `STAFF_LIFE.homeHint` 55.
+- **Coach Spare** suggests it ("It is quiet: send Dana the Janitor home early") for the most stressed worker at 55+ on
+  the floor while the alley is quiet: no line at the desk and none at any attraction (`Sim.sendHomeHint`).
+- **The scripted player** sends that worker home when someone else covers the post, the shift has under 30 s left, or
+  they are already warned (after a raise). New action: `sendhome`.
+
+**Targets raised** (they were easy golds after the shift cuts):
+| Map | Old | New | Scripted player, 3 seeds: before -> after |
+|---|---|---|---|
+| Pizza Panic | serve 220, rating 58, cash $2,000 (menu 5) | serve 700, rating 60, cash $2,500 | 3/3 G3, days 14-19 -> 3/3 G2 B1, days 23/25/35 (gold by 26) |
+| Staff Meeting | 3 staff at skill 3+, cash $6,000 (7 staff, rating 56) | 5 at skill 3+, cash $7,500 | 3/3 G3, days 11-26 -> 3/3 G1 S1 B1, days 14/31/42 |
+| Inspection Day | 3 restrooms, cash $3,500 (rating 66) | 4 restrooms, cash $4,000 | 3/3 G3, days 11-17 -> 3/3 G3, days 17/21/22 (gold by 24) |
+
+Tried and dropped: a higher rating alone (68-72) still gave golds by day 11-17, because the rating swings day to day and
+the goal counts any moment it is met; cash past $8,000 (Staff Meeting) or $5,000 (Inspection Day) lost seeds, because
+the alley's takings peak mid-run and then decline.
+
+**Campaign** (`npm run campaign`, 3 seeds): 40 of 54 runs won, 16 of 18 maps on 2 or more seeds (was 41 of 54, 16 of 18).
+On 1 of 3: Brought To You By (as before) and Across the Street (was 2/3); Championship Town is up to 2/3 (was 1/3).
+Seed-to-seed swings are large, as before. **Walk-away owner** (`node tools/walkaway-report.js 3`): 0 of 54, 0 maps.
+
+Tests: `tests/staff.test.js` has an 11th test for Send home (stress drops more than a break, the post stays empty for the
+rest of a Double's day, one shift's pay, back the next day, office staff cannot be sent home, Coach Spare's tip and its
+button, the scripted player's choice). Golden replays re-exported (`unity/golden`).
+
+## Dec 7, 2026: the weekly staff calendar, and guest problems that wait for you
+
+Andy: "more to do than watch people bowl". Every new number is a constant at the top of `src/sim.js` (`CAL`, `PROB`,
+`PROBLEMS`, `PACE`) and is **(default, flagged)** for Andy to tune.
+
+### The weekly staff calendar (GAMEPLAY-PLAN item 4, second step)
+
+- **Staff tab > 📅 Weekly calendar** (the button also shows open requests and holes). A grid for the next 7 days,
+  starting today: one row per worker, grouped by post, each day split into a ☀ morning and a 🌙 evening cell. Tap a cell
+  to switch that shift on or off; it repeats every week (the calendar is built on the existing 14-bit `st.rota`). Today
+  and its current half are highlighted, past halves are dimmed. Under each post a **holes** row shows how many work each
+  half, with a red ✗ for a hole (desk, handyman, janitor, security, server and so on). 44 px cells; on a phone the 7 days
+  fit portrait (days are columns, the two halves stack), with a sideways scroll as a fallback.
+- **Fill holes**: each hole goes to the least busy person on that job, never past 8 shifts a week (`CAL.fillMax`), always
+  leaving a day off, a double only if nobody else can, and never into a cell you switched off yourself.
+  **Copy a week** (tap a person, then who gets the same week) and **Swap two** (tap two people).
+- **One-off changes** to a single date (`st.ex`): a day off granted, a double asked for, a sick day, a call-in. They show
+  dashed (or 🤒 / 📞) and drop off when the day has passed.
+- **Pay follows the calendar**: each half worked is paid (55% of the day wage, as before); a half already worked is still
+  paid if you switch it off afterwards; a sick day is unpaid.
+- **Requests** (default, flagged: each worker every 3-5 days, `CAL.reqEvery`): "Can I have Friday off?", "Can I swap to
+  evenings?", "I need a double on Tuesday (money). Can I work the evening too?". A toast with **Answer**, Yes / No on the
+  calendar, and a Coach Spare line that says whether a yes leaves a hole (with **Say yes** when it does not). Yes changes
+  the calendar and takes 4 stress off; no adds 8; no answer in 2 days counts as a no.
+- **Sick days** (default, flagged: 3% a worker a morning, up to 8% when stressed, at most one a day, `CAL.sick`): a
+  surprise hole with a loud trouble toast. Coach Spare offers to **call someone in** from the same job: 1.5x the shift's
+  pay and +12 stress (`CAL.callPay`, `CAL.callStress`). The calendar shows the call-in buttons too.
+- **Fair schedules**: too many doubles and long days still build stress as before; now a week with no day off adds 4 a
+  night, and a calendar left unchanged for 7 days (6 shifts or fewer) takes 2 off a night. A granted request calms a little.
+- **The Scheduler** (a new office hire, $42 a day, from day 8: `CAL.schedDay`). Every morning it plans each cell you have
+  not set yourself: every post covered with the fewest doubles, at most 6 shifts a week each and 1 double, a day off
+  always (`CAL.schedMax`, `CAL.schedDoubles`). Short of staff, it **leaves holes rather than overwork anyone** (its
+  "mistake"). The same crew always gets the same plan, so a steady crew keeps a steady week. It says yes to requests that
+  leave no hole and leaves the rest for you. Cells you tap stay as you set them (a gold dot); **Plan the week** re-plans
+  now. Coach Spare suggests it once there are 5 floor staff.
+- **The scripted player** calls someone in after a sick call (and calls a handyman in when things keep breaking with
+  none on: cheaper than $75 hand repairs), says yes to requests that leave no hole or come from someone at 40+ stress, no
+  otherwise, and fills the week's holes up to 6 shifts each with no doubles (5 while saving for a cash goal). It does not
+  hire a Scheduler. New actions: `cell`, `fillholes`, `copyrota`, `swaprota`, `plan`, `answer`, `callin`.
+
+### Guest problems that wait for you (GAMEPLAY-PLAN item 7)
+
+Some trouble now **waits for the player**: a toast with **Show me** and **Handle it**, a marker on the spot (the problem's
+icon on a post, with a ring that runs down and turns red when it gets worse; tap it), a **⏳ Waiting for you** list at the
+top of the goals panel, and a Coach Spare line (the most urgent first). The card pauses the game while you choose. Each
+has a timer (30-45 s), gets worse at half time (no bonus after that), and costs something visible if ignored. Handled
+before it gets worse, the good choices earn a 5-star review and a little rating.
+
+| Problem (default, flagged) | Choices | Ignored |
+|---|---|---|
+| 🧒 Lost child at the desk (45 s) | Announce on the PA (free, a little noise; +1) · Send staff to search (a worker leaves the post 12 s; +2) | rating -4, guests nearby upset, 1-star review |
+| 📢 Wants a manager (Barb Demands-A-Manager when she is in) (40 s) | Refund $25 (+1) · Free game $12 (+2, Barb says "Adequate.") · Stand firm (free; Barb always, others half the time: -1 to -3 and a bad review) | rating -5, bad review |
+| 🥊 Lane dispute (35 s) | Give it to one party (free; the other goes home grumpy, -1) · Lane to one, a free game for the other $16 (+1) | rating -4, both parties leave |
+| 🥤 Spill on an approach (35 s) | Call a janitor (free with one on the floor, else a $40 crew; +1) · Close the lane until it dries (~$24 in lost games) | someone slips: a $150 claim, rating -5, 1-star review |
+| 🎂 Party running late, no cake (40 s) | Extend their lane time ($16, +1) · Rush a cake ($45, +2, review) | rating -3, sad review |
+| 🕶 Suspicious guest by the ball racks (Marge when she is about) (35 s) | Keep an eye on them (free; a guilty one may still try) · Ask what is in the bag (free; catches Marge, awkward if innocent: -2) · Call security (needs a guard on the floor; safe) | a guilty one steals a ball (Marge's empire grows) |
+| 🧸 Kid stuck in the claw machine, or the shoe dispenser jammed (40 s) | Get him out / fix it (free with a handyman on the floor, else $40 / $30) · A photo for the wall (buzz +6, rating -2) / an Out of order sign (-1) | rating -3 (claw: a $100 claim) |
+| 🌟 VIP walk-in (30 s) | Clear a lane, bumping a party ($80, buzz +6, review, but -1) · Ask them to wait (free; half walk out) | rating -3, buzz -4, bad review |
+
+- **How often** (`PROB`): from day 2 with 4+ guests in, about one or two a day at middling buzz and a modest crowd,
+  more with buzz and guests; at most 2 waiting at once (3 with 40+ guests in); at least 12 s apart.
+- **Staff can step in**: someone on the right post (desk clerk, janitor, server, security, handyman) with skill 3+
+  handles it once 60% of the time has gone, with the plain choice and no bonus: you are still better at it.
+- **The scripted player** handles each one at once with the choice that keeps guests happy when the till allows it
+  (search, a free game, a comp, the janitor, rush the cake, security, fix it, clear a lane), the cheaper one when short
+  or saving for a cash goal, and never accuses a stranger without a guard. New action: `handle`.
+- **The walk-away owner** suffers from them: ignored problems pile up (rating, claims, thefts).
+
+### Andy's live-play fixes (same day)
+
+- **Closing time clears the desk line.** Walk-ins still waiting at closing go home with a "Too late tonight" bubble and one
+  quiet toast: no walkout, no rating hit (booked groups and tournament bowlers keep their place). No new walk-ins in the last 4% of the night
+  (`PACE.lastCall`, about 5 s before closing; an earlier last call cut the cosmic crowd and cost small maps their goals).
+- **A calm first two days.** Walk-in parties are paced to the venue (`partyGap`): at most one party per lane every 50 s
+  on day 1 (`PACE.perLane`), about half that on day 2, then close to the old pace (`PACE.ramp`, `PACE.floor`); faster with
+  other attractions, buzz and each Desk Clerk on duty. Turned-away and walked-out parties cost no rating on days 1-2 and
+  half on day 3 (`PACE.calmDays`). A new 2-lane alley sees 6 parties on day 1 (was 8) and 8 on day 2 (was 15). A
+  slower ramp (days 1-5) cost the small maps their goals, so it stops after day 2.
+- **Cards leave the floor visible.** The Front Desk check-in card is compact on phones (one row each for shoes and lanes,
+  sideways scroll, no notes) and has a **▾** button that folds it to one line ("Party of 4, 43 s, Lane 2, free, [Later]
+  [Check in]"). On a phone the tour card moves to the top edge and shortens while the check-in card is up; in landscape
+  it is narrower. Measured by `tests/cards.js` (the first game, tour on, a party at the desk):
+
+| Size | Before | After |
+|---|---|---|
+| Desktop 1280x800 | tour 9%, check-in 20%, together 32% | tour 9%, check-in 21%, together 33% |
+| Phone portrait 390x844 | tour 19%, check-in 42%, together 64% | tour 12%, check-in 21%, together 36% |
+| Phone landscape 844x390 | tour 30%, check-in 40%, together 72% | tour 13%, check-in 24%, together 39% |
+
+  Screenshots: `tests/shots/pw-cards-before-*.jpg` and `pw-cards-after-*.jpg`.
+- **A contract bug found while tuning**: a booked group still bowling when its slot ended was graded on an empty list
+  (average 0) and failed as "poor". Guests still in the building now count by their mood. This had been costing the
+  MegaBowl Showdown a failed booking or two a run.
+
+### The numbers
+
+**Campaign** (`node tools/campaign-report.js 3`, the scripted player, seeds 1000, 1077, 1154; deterministic: two runs gave
+identical results):
+
+| Map | Before (README's last tables, per map) | After |
+|---|---|---|
+| Pinwheel Lanes | 2/3 | 3/3, S3, day 26 |
+| Rust Belt Rescue | 2/3 | 2/3, G1 S1, day 30 |
+| Pizza Panic | 3/3 | 3/3, G3, day 20 |
+| Birthday Capital | 3/3 | 3/3, G3, day 14 |
+| Lakeview Resort | 2/3 | 3/3, B3, day 45 |
+| Ticket Town | 3/3 | 3/3, G3, day 22 |
+| Championship Town | 2/3 | 3/3, G3, day 20 |
+| Booked Solid | 2/3 | 2/3, G2, day 21 |
+| Brought To You By | 1/3 | 1/3, B1, day 41 |
+| Staff Meeting | 3/3 | 3/3, G3, day 16 |
+| Cheers & Gutters | 2/3 | 3/3, S2 B1, day 31 |
+| Across the Street | 1/3 | 3/3, G3, day 24 |
+| Inspection Day | 3/3 | 3/3, G3, day 15 |
+| Roller Revival | 3/3 | 3/3, G2 S1, day 15 |
+| Penny Pinchers | 3/3 | 3/3, G1 S1 B1, day 38 |
+| Franchise: Location One | 2/3 | 3/3, G3, day 33 |
+| Franchise: Location Two | 2/3 | 3/3, G1 S1 B1, day 29 |
+| The MegaBowl Showdown | 2/3 | 3/3, G2 S1, day 17 |
+
+Wins: 40 of 54 before (16 maps on 2 or 3 seeds), 51 of 54 after (17 maps; only Brought To You By is on 1/3, as before).
+The "before" column is read from the README's last tables (the follow-up only listed three maps), not a rerun. Along the way the numbers swung from 30 to 51 of 54 with
+small changes; the two causes found were (1) the scripted player paying $75 hand repairs (up to 245 a run) whenever sick
+days and days off left no handyman on, fixed by calling a handyman in and hand-fixing only near-broken things, and (2) an
+early last call (93% of the night) that cut the cosmic crowd. Seed-to-seed swings are still large.
+
+**Targets changed:**
+| Map | Change | Why |
+|---|---|---|
+| Pinwheel Lanes | start cash $6,000 -> $7,500 | The calm first two days earn less; the scripted player was 0/3 with $6,000 (never afforded the bumper arena), 3/3 with $7,500 |
+
+**Walk-away owner** (`node tools/walkaway-report.js 3`): 0 of 54 runs, 0 maps (as before). Ignored problems pile up on
+him: 2 or more a run in the test maps, with their claims, reviews and thefts.
+
+**Free play, idle vs attentive** (`node tools/walkaway-report.js --free 20`, seed 1):
+
+| Day | Attentive: income / buzz / rating / closed / attractions / staff / quits | Idle: income / buzz / rating / closed |
+|---|---|---|
+| 3 | $475 / 82 / 57 / 0 / 2 / 1 / 0 | $477 / 74 / 46 / 0 |
+| 5 | $1,014 / 100 / 56 / 0 / 4 / 4 / 0 | $0 / 58 / 30 / 1 |
+| 10 | $376 / 75 / 59 / 0 / 7 / 4 / 0 | $175 / 6 / 20 / 3 |
+| 15 | $399 / 64 / 60 / 0 / 7 / 4 / 0 | $750 / 6 / 24 / 3 |
+| 20 | $1,475 / 69 / 82 / 0 / 8 / 4 / 0 | $0 / 5 / 24 / 3 |
+
+Income on days 11 to 20: attentive $7,491 (was $4,129), idle $1,500 (was $640); guests served by day 20: 464 against 212.
+
+**Tests**: `tests/calendar.test.js` (15 tests, in `npm test`): cell edits and holes, copy/swap/Fill holes, pay and fair
+schedules, requests yes/no/unanswered, sick calls and call-ins, the Scheduler (fill, limits, holes when short, override,
+a stable plan, safe answers), each problem (appears, worse, ignored costs), every choice's effect, staff auto-handling,
+the cap and Coach Spare, the scripted player, the closing-time desk clear and last call, pacing and early rating, the
+walk-away owner, saves. `tests/sim.test.js`'s tournament test now starts its tournament in the morning with free lanes
+(tournament lanes are not held for the bowlers, so it used to hang on the walk-ins' dice). `tests/cards.js` measures the
+cards over the floor (browser). Screenshots: `NODE_PATH=$(npm root -g) node tests/shots-calendar.js` writes
+`tests/shots/pw-calendar`, `pw-request`, `pw-sick`, `pw-problem-lost-child`, `pw-problem-manager`, `pw-problems-list`
+(desktop and phone) and fails on a calendar or choice button under 44 px. Golden replays re-exported (`unity/golden`).
+
+## Dec 7, 2026: calm play, tap to fix, closing time, and turning furniture
+
+Andy: "pinwheel is a lot of fun, but it is also A LOT! ... How can we hide some of the data so we can just enjoy what's
+going on and only making decisions when they have to happen. Also, can we rotate the furniture?" Then: "NO pop-ups, but
+keep the flashing alerts and the coach's cards ... click on a game object and fix it without opening a card", and "move
+the log book to the end of day report WITH suggestions on how to fix problems that weren't fixed". The full audit
+(every item tagged DECIDE / GLANCE / LOG and where it went) is in docs/GAMEPLAY-PLAN.md, "Calm pass (Dec 7)".
+
+- **Calm play is the default.** Nothing pops up while you play: no toasts, no check-in card, no problem cards, no
+  result cards, no hint bar or ticker. Settings > **Show me everything** brings all of it back.
+- **Flashing alerts are how the game asks.** Whatever a tap would fix flashes on the floor (a broken or worn machine
+  🔧, a closed one 🚧, the desk with a line 🛎, a lane with an event request 🎂, a worker with a
+  request 📅 or about to quit 😵, an upset guest 😠, and the problem markers), and a flashing
+  **⚠ N** in the top strip pans to the most urgent one.
+- **Tap to fix.** One tap on the thing does the obvious fix with a small floating note ("Bea is on the way",
+  "Repaired · $75", "Checked in: lane 2"). Long-press (right-click on a desktop) shows the other answers as a short stack
+  of buttons right there, plus "Always do this" for guest problems, plus Turn and Move. `Sim.tap` / `Sim.tapOptions`
+  hold the rules; the scripted player uses the same action (`{ t: 'tap' }`), and its results are unchanged (identical
+  runs).
+- **Standing orders** (Settings, the long-press, or the report): a routine problem is answered the moment it starts and
+  never flashes.
+- **Closing time** (the end-of-day report, between days): money made, rating change, **Didn't get fixed today** (worst
+  first, top 3 with Show all; each with a plain suggestion and, where quick, a one-tap fix: hire for that shift, set the
+  standing order, restore, a raise, fill the calendar holes), then the day's log (guest problems and how each was
+  handled, thefts, Marge, staff news, events) and the books.
+- **The slim top strip:** cash, day and time, rating, one mood face, the ⚠ count; ⋯ shows guests, buzz, value
+  and stars. The Coach Spare cards and the tutorial are unchanged.
+- **Turning furniture:** R, right-click while placing, or ⟳ on the placement bar; for a placed item ⟳ Turn in
+  the Selected panel, R, or long-press > Turn. Footprints swap, the side guests and staff use turns with it, the 3D view
+  follows, saves keep it and old saves face down. Repair moved from R to F.
+
+**Floor covered by interface** (HTML over the play area while the test alley plays a normal day, sampled every second;
+`NODE_PATH=$(npm root -g) node tests/calm-measure.js before|after [gameDir]`):
+
+| Screen | Before | After (calm) |
+|---|---|---|
+| Phone portrait 390x844 | 29.9% (23.2% when nothing waits) | 8.9% |
+| Phone landscape 844x390 | 34.0% (22.1%) | 9.1% |
+| Desktop 1440x900 | 23.5% (11.4%) | 5.4% |
+
+Tests: `tests/calm.test.js` (in `npm test`): every guest problem fixed by one tap, broken things / desk / staff /
+guests / litter / event requests, standing orders, the report's suggestions and one-tap fixes, turning (footprint,
+service point, saves, old saves, a guest using a turned machine), and the real game scripts playing a whole day in calm
+play with no toast, card or modal except closing time. Browser: `tests/calm-measure.js` (calm-*.jpg) and
+`tests/rotate-shots.js` (rotate-*.jpg, 2D and 3D, phone and desktop).

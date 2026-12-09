@@ -28,7 +28,7 @@ window.ARCADE_GAMES = [
     added: '2026-11-28'
   },
   {
-    id: 'rebels-redcoats', prefix: 'rc', name: 'Rebels & Redcoats', players: '2 players or vs a bot', time: 'about 45 minutes', band: '#8a2a1c',
+    id: 'rebels-redcoats', prefix: 'rc', name: 'Patriots\u2019 Road', players: '2 players or vs a bot', time: 'about 45 minutes', band: '#8a2a1c',
     blurb: 'The whole Revolution on one 3D map. March stacked armies, sail the Royal Navy, draw skirmish cards, and capture Washington or every British general.',
     added: '2026-11-28'
   },
@@ -43,7 +43,7 @@ window.ARCADE_GAMES = [
     added: '2026-11-28'
   },
   {
-    id: 'legions-of-rome', prefix: 'lr', name: 'Legions of Rome', players: '2 to 6 players', time: 'about 45 minutes', band: '#6b2a8a',
+    id: 'legions-of-rome', prefix: 'lr', name: 'Legions of Rome', players: '2 to 6 players', time: 'about 60 to 90 minutes', band: '#6b2a8a',
     blurb: 'Six Caesars fight for the empire. March legions, build cities, sign treaties, and capture every rival Caesar.',
     added: '2026-11-27'
   },

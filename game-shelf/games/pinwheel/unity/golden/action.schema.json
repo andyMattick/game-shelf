@@ -8,6 +8,46 @@
     "t": {
      "type": "string",
      "enum": [
+      "answer"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "yes": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "yes"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "ask"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "auto"
      ]
     },
@@ -19,6 +59,9 @@
       "prizes",
       "repair"
      ]
+    },
+    "on": {
+     "type": "boolean"
     }
    },
    "required": [
@@ -54,6 +97,50 @@
     "t": {
      "type": "string",
      "enum": [
+      "callin"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "half": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "half"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fillholes"
+     ]
+    },
+    "max": {
+     "type": "integer"
+    },
+    "doubles": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "max",
+    "doubles"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "hire"
      ]
     },
@@ -70,12 +157,21 @@
     },
     "idx": {
      "type": "integer"
+    },
+    "shift": {
+     "type": "string",
+     "enum": [
+      "all",
+      "pm",
+      "am"
+     ]
     }
    },
    "required": [
     "t",
     "type",
-    "idx"
+    "idx",
+    "shift"
    ]
   },
   {
@@ -84,19 +180,24 @@
     "t": {
      "type": "string",
      "enum": [
-      "menu"
+      "movebook"
      ]
     },
     "id": {
-     "type": "string",
-     "enum": [
-      "hotdog"
-     ]
+     "type": "integer"
+    },
+    "lane": {
+     "type": "integer"
+    },
+    "from": {
+     "type": "number"
     }
    },
    "required": [
     "t",
-    "id"
+    "id",
+    "lane",
+    "from"
    ]
   },
   {
@@ -145,6 +246,31 @@
     "t": {
      "type": "string",
      "enum": [
+      "policy"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "enum": [
+      "deposit"
+     ]
+    },
+    "on": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "key",
+    "on"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "price"
      ]
     },
@@ -167,7 +293,46 @@
     "t": {
      "type": "string",
      "enum": [
-      "repair"
+      "promo"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "enum": [
+      "theme"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "raise"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "renew"
      ]
     },
     "id": {
@@ -203,6 +368,49 @@
     "t": {
      "type": "string",
      "enum": [
+      "sendhome"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "shift"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "string",
+     "enum": [
+      "am"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "id",
+    "to"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "shoe"
      ]
     },
@@ -210,8 +418,10 @@
      "type": "string",
      "enum": [
       "s10",
+      "s8",
       "s12",
-      "s8"
+      "s6",
+      "y"
      ]
     },
     "n": {
@@ -240,6 +450,37 @@
    "required": [
     "t",
     "offer"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "tap"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "obj",
+      "problem",
+      "staff"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    },
+    "opt": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "kind",
+    "id",
+    "opt"
    ]
   },
   {

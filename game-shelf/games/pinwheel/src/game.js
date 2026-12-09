@@ -15,8 +15,11 @@
   function clampCam() {
     cam.z = Math.max(VS, Math.min(ZMAX, cam.z));
     const vw = canvas.width / cam.z, vh = canvas.height / cam.z;
-    cam.x = vw >= W * T ? (W * T - vw) / 2 : Math.max(0, Math.min(W * T - vw, cam.x));
-    cam.y = vh >= H * T ? (H * T - vh) / 2 : Math.max(0, Math.min(H * T - vh, cam.y));
+    // room to pan past the edges, so nothing on the floor can stay stuck under the buttons and Coach's card
+    // (Andy, Dec 8 2026: "I can't see the bottom 20 percent of the screen on phone")
+    const px = vw * 0.12, pt = vh * 0.12, pb = vh * 0.35;
+    cam.x = vw >= W * T + 2 * px ? (W * T - vw) / 2 : Math.max(-px, Math.min(W * T - vw + px, cam.x));
+    cam.y = vh >= H * T + pt + pb ? (H * T - vh) / 2 + (pb - pt) / 2 : Math.max(-pt, Math.min(H * T - vh + pb, cam.y));
   }
   function zoomAt(factor, cx, cy) { // cx, cy: canvas px (default centre)
     cx = cx === undefined ? canvas.width / 2 : cx; cy = cy === undefined ? canvas.height / 2 : cy;
@@ -26,10 +29,34 @@
   }
   function homeCam() { // start zoomed in on the first plot
     const p = Sim.PLOTS[sim ? sim.plot : 0]; cam.z = Math.max(1.1, VS * 1.7);
-    cam.x = (p.x0 + p.x1) / 2 * T - canvas.width / cam.z / 2; cam.y = (p.y0 + p.y1) / 2 * T - canvas.height / cam.z / 2 + 3 * T; clampCam();
-    if (sim) { const R = lbRect(sim); if (R.big) { cam.y = R.y - 10; clampCam(); } } // keep the weekly leaderboard in view
+    { const fitW = canvas.width / ((p.x1 - p.x0 + 1.5) * T); if (fitW < cam.z) cam.z = Math.max(VS, fitW); } // narrow phone: the whole plot fits across (Andy's phone, Dec 8 2026: the left side was cut off)
+    cam.x = (p.x0 + p.x1) / 2 * T - canvas.width / cam.z / 2; cam.y = (p.y0 + p.y1) / 2 * T - canvas.height / cam.z / 2 + 3 * T;
+    if (canvas.height > canvas.width) cam.y += canvas.height / cam.z * 0.12; // phone upright: lift the plot clear of the buttons at the bottom
+    clampCam();
+    if (sim && !(canvas.height > canvas.width)) { const R = lbRect(sim); if (R.big) { cam.y = R.y - 10; clampCam(); } } // keep the weekly leaderboard in view (not on an upright phone: the floor comes first)
   }
   function fitView() { cam.z = VS; cam.x = 0; cam.y = 0; clampCam(); }
+  // Center (Dec 8 2026, Andy: "sometimes the controls go a little crazy and I can't get the game centered"): fit the floor
+  // you own on screen, clear of the buttons along the bottom on a phone. A short glide gets there (any drag, pinch or
+  // wheel stops it). Pressed again while already centered: the whole lot (all 48 x 32 tiles).
+  let glide = null;
+  const phoneUI = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
+  function plotFit() {
+    const p = Sim.PLOTS[sim ? sim.plot : 0], top = phoneUI() ? 0.04 : 0.05, bot = phoneUI() ? Math.min(0.22, 90 / Math.max(1, canvas.height)) : 0.07, side = 0.05;
+    const pw = (p.x1 - p.x0) * T, ph = (p.y1 - p.y0) * T, wide = v3on() ? 1.32 : 1; /* in 3D the near edge of the floor shows about a third wider than the far edge */
+    const z = Math.max(VS, Math.min(ZMAX, canvas.width * (1 - 2 * side) / (pw * wide), canvas.height * (1 - top - bot) / ph));
+    const vw = canvas.width / z, vh = canvas.height / z, keep = { x: cam.x, y: cam.y, z: cam.z };
+    cam.z = z; cam.x = (p.x0 + p.x1) / 2 * T - vw / 2; cam.y = (p.y0 + p.y1) / 2 * T - vh / 2 + (bot - top) / 2 * vh; clampCam();
+    const out = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); return out;
+  }
+  function camGo(t, sec) { if (settings.reduceMotion || !(sec > 0)) { glide = null; Object.assign(cam, { x: t.x, y: t.y, z: t.z }); clampCam(); return; } glide = { x0: cam.x, y0: cam.y, z0: cam.z, x: t.x, y: t.y, z: t.z, t: 0, d: sec }; }
+  function stepGlide(dt) { if (!glide) return; glide.t += dt; const f = Math.min(1, glide.t / glide.d), e = f * f * (3 - 2 * f); cam.z = glide.z0 + (glide.z - glide.z0) * e; cam.x = glide.x0 + (glide.x - glide.x0) * e; cam.y = glide.y0 + (glide.y - glide.y0) * e; clampCam(); if (f >= 1) glide = null; }
+  const stopGlide = () => { glide = null; };
+  function centerView(now) {
+    if (!sim) { fitView(); return; } const f = plotFit(), near = Math.abs(cam.z - f.z) < 0.02 * f.z && Math.abs(cam.x - f.x) < 8 && Math.abs(cam.y - f.y) < 8;
+    if (near && !now) { const keep = { x: cam.x, y: cam.y, z: cam.z }; fitView(); const all = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); camGo(all, 0.35); return 'all'; }
+    camGo(f, now ? 0 : 0.35); return 'plot';
+  }
   // UI lane: ui.js sizes the canvas to its container; this keeps zoom limits and the title-screen camera in step.
   function resizeView(w, h) {
     w = Math.max(320, Math.floor(w)); h = Math.max(240, Math.floor(h));
@@ -59,7 +86,7 @@
   let curSlot = 'auto';        // the slot "Save Game" writes to (autosave still runs every day)
   const tutFlags = {};         // things only the UI can know (e.g. the Data screen was opened)
   let tutActive = false, tutSig = '';
-  const KEY_ACTIONS = [['pause', 'Pause / resume'], ['speed1', 'Normal speed'], ['speed2', 'Fast speed'], ['speed3', 'Fastest speed'], ['data', 'Data screen'], ['move', 'Move selected'], ['repair', 'Repair selected'], ['sell', 'Sell selected'], ['fit', 'Fit whole floor'], ['zoomIn', 'Zoom in'], ['zoomOut', 'Zoom out']];
+  const KEY_ACTIONS = [['pause', 'Pause / resume'], ['speed1', 'Normal speed'], ['speed2', 'Fast speed'], ['speed3', 'Fastest speed'], ['data', 'Data screen'], ['move', 'Move selected'], ['rotate', 'Turn (rotate) the item being placed, or the selected one'], ['repair', 'Repair selected'], ['sell', 'Sell selected'], ['fit', 'Fit whole floor'], ['zoomIn', 'Zoom in'], ['zoomOut', 'Zoom out']];
   const keyLabel = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
   function keyIs(e, action) {
     const k = (settings.keys && settings.keys[action]) || Platform.DEFAULT_KEYS[action];
@@ -70,7 +97,7 @@
   const root_Clay = () => typeof Clay !== 'undefined';
   function applyAccess() {
     const b = document.body; if (!b || !b.classList) return;
-    b.classList.toggle('bigtext', !!settings.bigText); b.classList.toggle('cb', !!settings.colorblind); b.classList.toggle('calm', !!settings.reduceMotion);
+    b.classList.toggle('bigtext', !!settings.bigText); b.classList.toggle('cb', !!settings.colorblind); b.classList.toggle('calm', !!settings.reduceMotion); b.classList.toggle('quiet-ui', calm());
     if (root_Clay()) Clay.setCalm(!!settings.reduceMotion);
   }
   const modalQueue = [];
@@ -96,7 +123,7 @@
     const m = modalQueue.shift();
     if (!m) { modalOpen = false; GA.cue(null); $('modal').classList.add('hidden'); return; }
     const chained = modalOpen; modalOpen = true;
-    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden');
+    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden'); $('modal').classList.remove('wide'); $('modalcard').classList.remove('wide'); $('modalcard').classList.remove('rptc');
     // a modal whose wiring throws must not soft-lock the game behind an un-closable card: report it and skip to the next one
     if (m.wire) { try { m.wire($('modalcard')); } catch (e) { if (window.Crash) window.Crash.report(e, 'modal'); else console.error(e); nextModal(); return; } }
     const first = $('modalcard').querySelector('button'); if (first) first.focus();
@@ -104,13 +131,31 @@
     if (chained && $('modalcard').style) { const c = $('modalcard'); c.style.pointerEvents = 'none'; setTimeout(() => { c.style.pointerEvents = ''; }, 280); }
   }
   function closeModal() { rebinding = null; nextModal(); } // (a key-rebind left half-finished must not swallow the next key press)
+  // Calm play (Andy, Dec 7 2026: "NO pop-ups ... click on a game object and fix it without opening a card"). The default:
+  // nothing pops up while you play; what needs you flashes on the floor and is fixed by tapping it; what happened goes in
+  // the end-of-day report (Clarity.dayJournal). Settings > "Show me everything" brings back every toast, card and number.
+  const calm = () => !settings.showAll;
   function toast(text) {
+    if (calm() && mode === 'play' && sim) { Clarity.logEvent(sim, { type: 'toast', text }); return; } // written down for the day's report, not shown
     const box = $('toasts'); if (!box) return;
     const kids = Array.from(box.children || []);
     if (kids.some(k => k.textContent === text)) return; // no stacked duplicates
     while (kids.length >= 3) { const old = kids.shift(); if (old && old.remove) old.remove(); } // at most 3 on screen
     const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; box.appendChild(d);
     setTimeout(() => d.remove(), 3600);
+  }
+  // The answer to a button you pressed (Dec 8 2026, Andy: "a lot of the fix it, grab it, show it buttons on the data
+  // screen and coach's suggestions don't do anything"). In calm play toast() only writes the day's log, so a refused
+  // purchase or a "Hired!" vanished without a word and the button looked dead. say() always answers, in a short line at
+  // the top of the screen (over an open card too), and still writes the log.
+  let sayEl = null, sayT = 0, lastSay = '', sayN = 0;
+  function say(text) {
+    if (!text) return; text = String(text); lastSay = text; sayN++;
+    if (sim && calm() && mode === 'play') Clarity.logEvent(sim, { type: 'toast', text });
+    if (!document.createElement || !document.body || !document.body.appendChild) return;
+    if (!sayEl) { sayEl = document.createElement('div'); sayEl.id = 'saynote'; if (sayEl.setAttribute) sayEl.setAttribute('role', 'status'); document.body.appendChild(sayEl); }
+    sayEl.textContent = text; sayEl.className = /^(Need|Not |No |Nobody|Cannot|Can't|Too |That |Pick|Locked|Already|Wait|Hire a|Lane \d+ is)/.test(text) ? 'no' : 'yes';
+    clearTimeout(sayT); sayT = setTimeout(() => { if (sayEl) sayEl.className = 'gone'; }, 2800);
   }
   const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.floor(n)).toLocaleString('en-US');
 
@@ -130,6 +175,17 @@
       <li><b>View:</b> mouse wheel or +/- to zoom, arrow keys or right-drag to pan, 0 or Fit to see the whole floor.</li>
       <li><b>Keys:</b> D data &amp; automation &middot; Space pause &middot; 1/2/3 speed &middot; Esc menu &middot; M move selected &middot; Delete sell selected &middot; R repair selected. Every key can be rebound in Settings &gt; Controls.</li></ul>
       <button id="m-ok">Got it</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+  }
+  // Standing orders (Settings): one row per guest problem, "Ask me" or the answer given every time (and the most it may cost)
+  function standingRows() {
+    const S0 = (sim && sim.standing) || {};
+    return '<div class="set-standing"><h4 style="margin:8px 0 2px">Standing orders</h4><p class="muted" style="margin:0 0 4px;font-size:12px">Routine problems with an order are handled the moment they start and never flash. Set one here, or hold a problem on the floor (right-click) and pick "Always do this".</p>' +
+      Sim.PROB_IDS.map(k => { const D = Sim.PROBLEMS[k], o = S0[k]; return `<div class="row"><label for="so-${k}">${D.icon} ${D.name}</label><select id="so-${k}" data-standing="${k}"><option value="">Ask me (it flashes)</option>${D.choices.map(c => `<option value="${c.k}" ${o && o.k === c.k ? 'selected' : ''}>${c.label.replace(/\{(\w+)\}/g, '...')}${c.cost ? ' ($' + c.cost + ')' : ''}</option>`).join('')}</select><select data-standmax="${k}" title="The most the order may spend" ${o ? '' : 'disabled'}>${[0, 15, 25, 50, 100].map(m => `<option value="${m}" ${o && o.max === m ? 'selected' : ''}>up to $${m}</option>`).join('')}${o && ![0, 15, 25, 50, 100].includes(o.max) ? `<option value="${o.max}" selected>up to $${o.max}</option>` : ''}</select></div>`; }).join('') + '</div>';
+  }
+  function wireStanding(c) {
+    if (!sim || !c.querySelectorAll) return;
+    c.querySelectorAll('[data-standing]').forEach(el => el.onchange = () => { const k = el.dataset.standing, mx = c.querySelector('[data-standmax="' + k + '"]'); Sim.setStanding(sim, k, el.value || null); if (mx) { mx.disabled = !el.value; if (el.value) mx.value = String(sim.standing[k].max); } sfx('ui'); });
+    c.querySelectorAll('[data-standmax]').forEach(el => el.onchange = () => { const k = el.dataset.standmax, o = sim.standing && sim.standing[k]; if (o) Sim.setStanding(sim, k, o.k, +el.value); sfx('ui'); });
   }
   function settingsModal(after) {
     // Sections are <section class="set-sec" data-sec="..."> so other lanes can add rows. Rows marked data-ui-setting="key" are wired by ui.js.
@@ -151,8 +207,11 @@
       <div class="row"><label for="s-cbub" title="Thought bubbles become a single emoji instead of a sentence">Compact thought bubbles (icons only)</label><input id="s-cbub" type="checkbox" ${settings.compactBubbles ? 'checked' : ''}></div>
       <div class="row"><label for="s-conf" title="Buttons that spend or sell (repair, buy, hire, fire, sell, land) need a second tap within 3 seconds">Tap twice to spend money</label><input id="s-conf" type="checkbox" ${settings.confirmSpend !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-3d" title="The same game drawn in 3D (Babylon.js). Needs a newer phone or computer; you can switch back any time.">3D view (try it)</label><input id="s-3d" type="checkbox" ${settings.view3d ? 'checked' : ''}></div>
+      <div class="row"><label for="s-all" title="Every number, toast, banner and card while you play, the way the game used to be. Off: calm play, where you tap things on the floor to fix them and read about the day at closing time.">Show me everything (all toasts, cards and numbers)</label><input id="s-all" type="checkbox" ${settings.showAll ? 'checked' : ''}></div>
+      ${sim ? standingRows() : ''}
       <div class="row"><label for="s-adv" title="Coach Spare suggests the single most useful next step, with a button to do it">Show Coach Spare tips</label><input id="s-adv" type="checkbox" ${settings.advisor !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv2" title="Show every Data tab and every goal from the start, instead of revealing them as they become relevant">Advanced view (show every screen from the start)</label><input id="s-adv2" type="checkbox" ${settings.advancedView ? 'checked' : ''}></div>
+      <div class="row"><label for="s-bowl" title="Watchable: every bowler stands up, gets the ball, lines up, bowls, reacts and sits down (a game for 2 is about an in-game hour). Quick: the same, twice as fast, so lanes turn over faster.">Bowling pace</label><select id="s-bowl" data-ui-setting="bowlPace" data-kind="text"><option value="watch">Watchable</option><option value="quick">Quick</option></select></div>
       <div class="row"><label for="s-edge">Scroll the view when the mouse touches the screen edge</label><input id="s-edge" type="checkbox" data-ui-setting="edgePan" data-kind="bool"></div>
       <div class="row"><label for="s-wasd">WASD moves the camera (D then pans right; Data moves to Shift+D)</label><input id="s-wasd" type="checkbox" data-ui-setting="wasd" data-kind="bool"></div></section>
       <section class="set-sec" data-sec="access"><h4>Accessibility</h4>
@@ -172,6 +231,8 @@
       c.querySelector('#s-cbub').onchange = (e) => { settings.compactBubbles = e.target.checked; Platform.saveSettings(settings); };
       { const cf = c.querySelector('#s-conf'); if (cf) cf.onchange = (e) => { settings.confirmSpend = e.target.checked; Platform.saveSettings(settings); }; }
       { const v3 = c.querySelector('#s-3d'); if (v3) v3.onchange = (e) => setView3d(e.target.checked); }
+      { const sa = c.querySelector('#s-all'); if (sa) sa.onchange = (e) => { settings.showAll = e.target.checked; Platform.saveSettings(settings); applyAccess(); advSig = ''; goalSig = ''; deskSig = ''; if (sim) refreshAll(true); }; }
+      wireStanding(c);
       c.querySelector('#s-adv').onchange = (e) => { settings.advisor = e.target.checked; Platform.saveSettings(settings); advSig = ''; if (sim && curTri) renderAdvisor(); };
       c.querySelector('#s-adv2').onchange = (e) => { settings.advancedView = e.target.checked; Platform.saveSettings(settings); goalSig = ''; advSig = ''; if (sim) { refreshAlerts(true); refreshGoals(); } };
       c.querySelector('#s-fs').onchange = (e) => { settings.fullscreen = e.target.checked; Platform.setFullscreen(settings.fullscreen); Platform.saveSettings(settings); };
@@ -179,7 +240,7 @@
       c.querySelector('#s-bt').onchange = (e) => { settings.bigText = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
       c.querySelector('#s-rm').onchange = (e) => { settings.reduceMotion = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
       c.querySelector('#s-keys').onclick = () => { sfx('ui'); closeModal(); controlsModal(() => settingsModal(after)); };
-      c.querySelector('#s-tut').onclick = () => { sfx('ui'); if (!sim) { settings.tutorialDone = false; Platform.saveSettings(settings); toast('Coach Spare will greet you in your next new game.'); return; } closeModal(); if (TUT.every(st => st.done(sim))) toast('Coach Spare: You have already done everything I know. Show-off.'); else { settings.tutorialDone = false; Platform.saveSettings(settings); startTutorial(); } if (after) after(); };
+      c.querySelector('#s-tut').onclick = () => { sfx('ui'); if (!sim) { settings.tutorialDone = false; Platform.saveSettings(settings); say('Coach Spare will greet you in your next new game.'); return; } closeModal(); if (TUT.every(st => st.done(sim))) say('Coach Spare: You have already done everything I know. Show-off.'); else { settings.tutorialDone = false; Platform.saveSettings(settings); startTutorial(); } if (after) after(); };
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); if (after) after(); };
     });
   }
@@ -234,7 +295,7 @@
       c.querySelectorAll('[data-slot]').forEach(b => b.onclick = async () => {
         const id = b.dataset.slot; sfx('ui');
         if (kind === 'load') { closeModal(); await startContinue(id); }
-        else { const ok = await Platform.saveGame(Sim.serialize(sim), id); if (ok) curSlot = id; toast(ok ? 'Saved to slot ' + id : 'Save failed'); closeModal(); if (after) after(); }
+        else { const ok = await Platform.saveGame(Sim.serialize(sim), id); if (ok) curSlot = id; say(ok ? 'Saved to slot ' + id : 'Save failed'); closeModal(); if (after) after(); }
       });
     });
   }
@@ -247,16 +308,64 @@
       <button id="m-set">Settings</button><button id="m-how">How to Play</button>
       <button id="m-main">Save &amp; Main Menu</button><button id="m-quit">Quit to Desktop</button>`, (c) => {
       c.querySelector('#m-res').onclick = () => { sfx('ui'); closeModal(); };
-      c.querySelector('#m-save').onclick = async () => { const ok = await saveNow(); toast(ok ? 'Game saved' : 'Save failed'); sfx('ui'); };
+      c.querySelector('#m-save').onclick = async () => { const ok = await saveNow(); say(ok ? 'Game saved' : 'Save failed'); sfx('ui'); };
       c.querySelector('#m-saveas').onclick = () => { closeModal(); slotsModal('save', pauseMenu); };
       c.querySelector('#m-load').onclick = () => { closeModal(); slotsModal('load', pauseMenu); };
       c.querySelector('#m-set').onclick = () => { closeModal(); settingsModal(pauseMenu); };
       c.querySelector('#m-how').onclick = () => { closeModal(); howToPlay(); };
-      c.querySelector('#m-main').onclick = async () => { const ok = await saveNow(); if (!ok) { toast('Could not save (' + (Platform.lastError || 'unknown problem') + '). Staying here so you do not lose your fun center. Try Save As, or free some disk space.'); return; } closeModal(); toTitle(); };
+      c.querySelector('#m-main').onclick = async () => { const ok = await saveNow(); if (!ok) { say('Could not save (' + (Platform.lastError || 'unknown problem') + '). Staying here so you do not lose your fun center. Try Save As, or free some disk space.'); return; } closeModal(); toTitle(); };
       c.querySelector('#m-quit').onclick = async () => { await saveNow(); Platform.quit(); };
     });
   }
+  // Closing time in calm play: the day's report is the logbook (Andy, Dec 7 2026). Top: money and rating. Then "Didn't
+  // get fixed today", worst first, each with a plain suggestion and, where it is quick, a one-tap fix. Then the day's log.
+  const LOG_NAMES = { problems: 'Guest problems', thefts: 'Thefts', marge: 'Marge', staff: 'Staff news', events: 'Events' };
+  // Dec 8 2026 (Andy: "the end of day reports are amazing, but its hard to read them or know what to do ... focus only on
+  // things I can do ... organize the plans into do now, do tomorrow, or assign to one of the staff"): money and rating at
+  // the top, then Today's wins, then three groups of one-tap actions (Clarity.reportPlan): Do now, Do tomorrow / plan,
+  // Assign to staff. At most 6 items show before "Show more". The whole log (and the books) is folded away below.
+  function journalReport(r) {
+    GA.cue('calm'); ensureDec8Css();
+    const J = Clarity.dayJournal(sim, r), P = Clarity.reportPlan(sim, r), done = {}; let showAll = false;
+    const groups = [['doNow', '✅ Do now', 'One tap, right now.'], ['plan', '\u{1F4C5} Do tomorrow', 'Builds your plan: they go on Your list or the calendar.'], ['assign', '\u{1F477} Assign to staff', 'Someone else handles it from now on.']];
+    const draw = () => {
+      const rc = J.ratingChange; let shown = 0, hidden = 0, body = '';
+      for (const [k, title, sub] of groups) { const items = P[k]; if (!items.length) continue; let g = '';
+        items.forEach((it, i) => { if (!showAll && shown >= 6) { hidden++; return; } shown++; const key = k + i;
+          g += `<div class="ritem"><b>${it.icon} ${it.text}</b>${it.tip ? `<div class="tip">${it.tip}</div>` : ''}<div class="acts">${done[key] ? `<span class="pos" style="font-weight:800">✓ ${done[key]}</span>` : it.acts.map((a, j) => `<button class="${a.kind === 'open' ? '' : a.kind}" data-ra="${key}:${j}">${a.label}</button>`).join('')}</div></div>`; });
+        if (g) body += `<h3>${title}</h3><div class="rsub">${sub}</div>` + g; }
+      const cats = {}; for (const e of J.log) (cats[e.cat] = cats[e.cat] || []).push(e);
+      const logHtml = Object.keys(LOG_NAMES).filter(k => cats[k]).map(k => `<details style="text-align:left;margin:3px 0"><summary style="cursor:pointer"><b>${LOG_NAMES[k]}</b> <span class="muted">(${cats[k].length})</span></summary>${cats[k].slice(-40).map(e => `<div class="review"><span class="muted">${Sim.clockOf ? Sim.clockOf(e.t) : ''}</span> ${e.icon} ${e.text}</div>`).join('')}</details>`).join('');
+      return `<div class="rpt"><h2>Day ${r.day}: closing time</h2><p style="margin:2px 0 8px;font-size:17px"><b>${J.headline}</b></p>
+        <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px"><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Money made</div><div class="${r.net >= 0 ? 'pos' : 'neg'}" style="font-size:26px;font-weight:800">${money(r.net)}</div></div><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Guest rating</div><div style="font-size:26px;font-weight:800">${J.rating} <span class="${rc >= 0 ? 'pos' : 'neg'}" style="font-size:16px">${rc >= 0 ? '+' : ''}${rc}</span></div></div></div>
+        ${P.wins.length ? `<div class="wins"><div style="font-size:16px;font-weight:900">\u{1F389} Today's wins</div>${P.wins.map(w => `<div>${w.icon} ${w.text}</div>`).join('')}</div>` : ''}
+        ${P.lanes ? `<div class="lanes">\u{1F3B3} ${P.lanes} <button class="small" data-rlanes="1" style="width:auto;display:inline-block;min-height:32px;padding:2px 10px;margin:0 0 0 4px">Lane schedule</button></div>` : ''}
+        ${body || '<h3>Nothing to fix tonight. Enjoy it.</h3>'}
+        ${hidden ? `<button id="m-daymore" class="small" style="width:auto;display:inline-block;min-height:44px">Show ${hidden} more</button>` : showAll && shown > 6 ? '<button id="m-daymore" class="small" style="width:auto;display:inline-block;min-height:44px">Show fewer</button>' : ''}
+        <details style="text-align:left;margin:10px 0 6px"><summary class="muted" style="cursor:pointer;font-size:15px">See the whole day's log</summary>${logHtml || '<p class="muted">A quiet day.</p>'}<h4 style="margin:8px 0 2px">The books</h4><table><tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Cash</td><td>${money(r.cash)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr></table></details>
+        <button id="m-ok" class="big">Open for Day ${r.day + 1}</button></div>`;
+    };
+    const wire = (c) => {
+      c.classList.add('rptc');
+      c.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => {
+        const [key, j] = b.dataset.ra.split(':'), k = key.replace(/\d+$/, ''), it = P[k][+key.slice(k.length)], a = it && it.acts[+j]; if (!a) return;
+        let res;
+        if (a.todo) { res = Clarity.planIt(sim, a.todo); if (res.ok) res.msg = 'On your list for tomorrow'; }
+        else if (a.fix) res = Clarity.dayFix(sim, a.fix);
+        else if (a.act && ['tool', 'cal', 'data', 'staff', 'lanes'].includes(a.act.k)) { sfx('ui'); c.classList.remove('rptc'); closeModal(); uiAct(a.act); refreshAll(true); return; }
+        else if (a.act) res = Clarity.perform(sim, a.act);
+        sfx(res && res.ok ? 'build' : 'bad'); say(res ? res.msg : 'Nothing to do.'); if (res && res.ok) done[key] = res.msg.replace(/\.$/, '');
+        c.innerHTML = draw(); wire(c); refreshAll(true); refreshTodo(true); });
+      const more = c.querySelector('#m-daymore'); if (more) more.onclick = () => { showAll = !showAll; sfx('ui'); c.innerHTML = draw(); wire(c); };
+      const ln = c.querySelector('[data-rlanes]'); if (ln) ln.onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); calendarModal({ tab: 'lanes' }); };
+      c.querySelector('#m-ok').onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); };
+    };
+    Clarity.newDay(sim);
+    openModal(draw(), wire);
+  }
   function dayReport(r) {
+    if (calm() && sim) { journalReport(r); return; }
+    if (sim) Clarity.newDay(sim);
     GA.cue('calm');
     const cls =r.net >= 0 ? 'pos' : 'neg', R = sim ? Clarity.dayReport(sim, r) : null;
     if (R) { // simplified: headline, three key numbers, tomorrow's tip; the full books are one click away
@@ -288,7 +397,7 @@
   function scoreboardModal() {
     const sc = sim.scores || { best: [], recent: [] };
     const lanes = sim.objects.filter(o => o.type === 'lane');
-    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? `<div class="row"><span>Now bowling</span><b>${o.anim.name}</b></div>${o.anim.players && o.anim.players.length > 1 ? `<div class="row"><span>Up next</span><b>${o.anim.players.filter(p => p.guest !== o.anim.guest).map(p => p.name).join(', ')}</b></div>` : ''}${scoreboardHTML(o.anim.rolls.slice(0, o.anim.idx || 0))}` : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
+    const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? laneScoresHTML(o) : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
     openModal(`<h2>Scoreboard</h2><h4>Top 10 this week</h4>` + (Sim.weekTop(sim).length ? Sim.weekTop(sim).map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No rounds yet this week.</p>') + `<h4>Hall of Fame</h4>` + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
       (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : '') +
       '<h4>Lanes right now</h4><div style="max-height:260px;overflow:auto">' + (live || '<p class="muted">No lanes.</p>') + '</div><button id="m-ok" class="big">Close</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
@@ -303,15 +412,26 @@
     const f = Math.max(0, Math.min(1, frac || 0));
     return `<span style="display:inline-flex;align-items:center;gap:5px;min-width:90px"><span style="flex:1;min-width:46px;height:8px;background:#ffffff18;border-radius:4px;overflow:hidden"><i style="display:block;height:8px;width:${Math.round(f * 100)}%;background:${color || 'var(--accent)'}"></i></span><small>${label === undefined ? Math.round(f * 100) + '%' : label}</small></span>`;
   }
+  // an alert row: "Fix it" does the fix in one tap where it can (buy, stock, restock, repair, hire), or opens the screen
+  // that has it and says so ("Open Balls"); "Show" pans to it; "Later" hides it until tomorrow (Dec 8 2026: before, "Fix"
+  // only switched tab, and on a phone nothing seemed to happen)
   function alertRowHTML(r) {
-    const col = r.level === 'bad' ? 'var(--bad)' : 'var(--accent)';
-    return `<div class="arow" data-sev="${r.level}" style="display:flex;gap:6px;align-items:flex-start;margin:4px 0;text-align:left"><span aria-hidden="true" style="color:${col};font-size:15px;line-height:18px">${r.icon}</span><span style="flex:1"><b style="color:${col}">${r.sevWord}:</b> ${r.text}${r.more ? ` <small class="muted">(+${r.more} more ${r.groupName.toLowerCase()} issue${r.more > 1 ? 's' : ''})</small>` : ''}</span>` +
-      (r.focus ? `<button data-focus="${r.focus.x.toFixed(1)},${r.focus.y.toFixed(1)}" title="Move the camera to the problem" style="${sbtn}">Show</button>` : '') + (r.tab ? `<button data-dtab="${r.tab}" title="Open the screen that fixes this" style="${sbtn}">Fix</button>` : '') + `<button data-asnooze="${r.id}" title="Hide this until tomorrow" style="${sbtn}">Snooze</button></div>`;
+    const col = r.level === 'bad' ? 'var(--bad)' : 'var(--accent)', fx = sim ? Clarity.alertFix(sim, r) : null;
+    return `<div class="arow" data-sev="${r.level}" style="display:flex;gap:6px;align-items:flex-start;margin:4px 0;text-align:left"><span aria-hidden="true" style="color:${col};font-size:15px;line-height:18px">${r.icon}</span><span style="flex:1"><b style="color:${col}">${r.level === 'bad' ? 'Next up' : 'Heads-up'}:</b> ${r.text}${r.more ? ` <small class="muted">(+${r.more} more ${r.groupName.toLowerCase()} issue${r.more > 1 ? 's' : ''})</small>` : ''}</span>` +
+      (fx ? `<button data-afix="${r.id}" title="${fx.act.k === 'data' ? 'Open the screen that fixes this' : 'Do it now'}" style="${sbtn}">${fx.label}</button>` : '') + (r.focus ? `<button data-focus="${r.focus.x.toFixed(1)},${r.focus.y.toFixed(1)}" title="Move the camera to the problem" style="${sbtn}">Show</button>` : '') + `<button data-asnooze="${r.id}" title="Hide this until tomorrow" style="${sbtn}">Later</button></div>`;
+  }
+  // run an alert row's fix (from the Data screen or Coach Spare's list). inData: the Data screen is open (redraw it).
+  function alertFixDo(id, inData) {
+    if (!sim) return; const a = Sim.alerts(sim).find(x => x.id === id), fx = a && Clarity.alertFix(sim, a);
+    if (!fx) { sfx('bad'); say('That is already sorted.'); return; }
+    if (fx.act.k === 'data') { sfx('ui'); if (inData) { dataTab = fx.act.tab; return 'redraw'; } dataModal(fx.act.tab); return; }
+    if (fx.act.k === 'tool' || fx.act.k === 'staff' || fx.act.k === 'cal') { sfx('ui'); if (modalOpen) closeModal(); uiAct(fx.act); return 'closed'; }
+    const r = Clarity.perform(sim, fx.act); sfx(r.ok ? 'build' : 'bad'); say(r.msg); refreshAlerts(true); refreshAll(true); return 'redraw';
   }
   function adviceCardHTML(adv, withWhy) {
     if (!adv || adv.id === 'all-good') return `<div class="goal" style="text-align:left"><b>\u{1F44D} Coach Spare:</b> ${adv ? adv.title : ''}</div>`;
-    return `<div class="goal" style="text-align:left;border:2px solid var(--accent)"><div><b>${adv.icon} Coach Spare suggests</b></div><div style="margin:3px 0">${adv.title}</div>${withWhy ? `<div class="muted" style="margin-bottom:4px">${adv.why}</div>` : ''}` +
-      (adv.act ? `<button data-advdo="1" class="big" style="padding:4px 10px;font-size:13px" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : '') + (adv.focus ? `<button data-focus="${adv.focus.x.toFixed(1)},${adv.focus.y.toFixed(1)}" style="${sbtn}">Show me</button>` : '') + `<button data-advlater="1" style="${sbtn}" title="Ask again in a minute">Later</button></div>`;
+    return `<div class="goal" style="text-align:left;border:2px solid ${adv.fire ? '#ff5d2d' : '#7b6cff'}"><div><b>${adv.fire ? '\u{1F525} On fire: ' : '\u{1F4DD} Next on your list: '}${adv.icon}</b></div><div style="margin:3px 0">${adv.title}</div>${withWhy ? `<div class="muted" style="margin-bottom:4px">${adv.why}</div>` : ''}` +
+      (adv.act ? `<button data-advdo="1" class="big" style="padding:4px 10px;font-size:13px" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button><button data-advplan="1" style="${sbtn}" title="Put it on Your list">\u{1F4DD} Plan it</button>` : '') + (adv.hand ? `<button data-advhand="1" style="${sbtn}" title="Hand it to the staff">\u{1F477} ${adv.hand.label}</button>` : '') + (adv.focus ? `<button data-focus="${adv.focus.x.toFixed(1)},${adv.focus.y.toFixed(1)}" style="${sbtn}">Show me</button>` : '') + `</div>`;
   }
   function summaryHTML(S, al) {
     const Y = Clarity.summary(S, al), c = Y.cash, m = Y.mood, P = pal();
@@ -320,7 +440,7 @@
     const net = c.netSoFar, pace = c.frac > 0.15 ? Math.round(c.income / c.frac - c.fixed) : null;
     h += `<h4 title="Money in minus wages and upkeep, which are charged at the end of the day">Cash flow today</h4><div class="row"><span>Money in so far</span><b class="pos">${money(c.income)}</b></div><div class="row"><span title="Wages ${money(c.wages)} + upkeep ${money(c.upkeep)}, charged tonight">Costs due tonight</span><b class="neg">-${money(c.fixed)}</b></div><div class="row"><span><b>Net if the day ended now</b></span><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '▲ ' : '▼ '}${money(net)}</b></div>` + (pace !== null ? `<div class="row"><span>On pace for</span><span class="${pace >= 0 ? 'pos' : 'neg'}">${money(pace)}</span></div>` : '') + `<div style="margin:4px 0">${hbar(c.fixed ? c.income / c.fixed : 0, c.income >= c.fixed ? P.good : P.warn, c.income >= c.fixed ? 'covered the bills' : Math.round(c.income / Math.max(1, c.fixed) * 100) + '% of the bills')}</div>` + (c.hist.length > 1 ? lineSvg(c.hist, P.cash, 460, 54, 'Profit per day') : '<p class="muted">The graph appears after your first day closes.</p>');
     // problems and wins
-    h += '<h4>Top problems</h4>' + (Y.problems.length ? Y.problems.map(p => `<div class="arow" style="display:flex;gap:6px;margin:3px 0;text-align:left"><span aria-hidden="true" style="color:${p.level === 'bad' ? 'var(--bad)' : 'var(--accent)'}">${p.icon}</span><span style="flex:1">${p.text}</span>${p.focus ? `<button data-focus="${p.focus.x.toFixed(1)},${p.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}${p.tab ? `<button data-dtab="${p.tab}" style="${sbtn}">Fix</button>` : ''}</div>`).join('') : '<p class="muted">✔ Nothing is on fire. Lovely.</p>');
+    h += '<h4>Top problems</h4>' + (Y.problems.length ? Y.problems.map(p => `<div class="arow" style="display:flex;gap:6px;margin:3px 0;text-align:left"><span aria-hidden="true" style="color:${p.level === 'bad' ? 'var(--bad)' : 'var(--accent)'}">${p.icon}</span><span style="flex:1">${p.text}</span>${(() => { const fx = p.id && Clarity.alertFix(S, p); return fx ? `<button data-afix="${p.id}" style="${sbtn}">${fx.label}</button>` : ''; })()}${p.focus ? `<button data-focus="${p.focus.x.toFixed(1)},${p.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}</div>`).join('') : '<p class="muted">✔ Nothing is on fire. Lovely.</p>');
     const snz = Clarity.triage(S, al).snoozed; if (snz) h += `<p class="muted"><small>${snz} snoozed alert${snz > 1 ? 's' : ''} hidden. <button data-unsnooze="1" style="${sbtn}">Show them again</button></small></p>`;
     h += '<h4>Top wins</h4>' + (Y.wins.length ? Y.wins.map(w => `<div class="row" style="text-align:left"><span><span aria-hidden="true">${w.icon}</span> ${w.text}</span></div>`).join('') : '<p class="muted">Wins show up here as your fun center grows.</p>');
     // satisfaction
@@ -374,7 +494,7 @@
         h += '<h4>Requests (phone is ringing)</h4>' + (offers.length ? offers.map((o, i) => { const T = Sim.CTYPES[o.type], st = Sim.reqStatus(S, o);
           return `<div class="goal" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)</span><button data-ctsel="${i}" style="padding:3px 8px">${i === ctSel ? 'Selected' : 'Select'}</button></div><div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · expires day ${o.expires}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
         const days = []; for (let d = S.day + 1 + ctOff; d <= S.day + 7 + ctOff; d++) days.push(d);
-        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px">◀</button> <button data-ctpage="1" style="padding:1px 7px">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
+        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px" ${ctOff <= 0 ? 'disabled' : ''} aria-label="Earlier days">◀</button> <button data-ctpage="1" style="padding:1px 7px" ${ctOff >= 7 ? 'disabled' : ''} aria-label="Later days">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
           if (c) return `<td style="background:#3a2f6b;font-size:11px" title="${c.client}">${Sim.CTYPES[c.type].icon}<br>${c.client.slice(0, 9)}</td>`;
           return `<td><button data-ctbook="${d}:${si}" style="padding:3px 6px;font-size:11px" ${offers.length ? '' : 'disabled'}>Book</button></td>`; }).join('') + '</tr>').join('') + '</table>';
         h += '<h4>Booked</h4>' + (booked.length ? booked.map(c => { const T = Sim.CTYPES[c.type], st = Sim.reqStatus(S, c), when = c.day === S.day ? 'TODAY' : 'Day ' + c.day;
@@ -395,7 +515,7 @@
       const sb = Sim.SHOE_BUCKETS.slice().sort((a, b) => (((D.shoes || {})[b.id] || {}).miss || 0) - (((D.shoes || {})[a.id] || {}).miss || 0) || (((D.shoes || {})[b.id] || {}).want || 0) - (((D.shoes || {})[a.id] || {}).want || 0));
       for (const b of sb) { const r = (D.shoes || {})[b.id] || { want: 0, miss: 0 }, cl = Sim.cleanShoes(S, b.id);
         h += `<tr><td>${b.label}</td><td>${S.inv.shoes[b.id] || 0}</td><td class="${cl <= 0 ? 'neg' : ''}">${cl <= 0 ? '⛔ ' : ''}${cl}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="shoe:${b.id}" title="Buy one pair of ${b.label} shoes">+1 pair ${money(Sim.SHOE_PAIR_COST)}</button></td></tr>`; }
-      h += `</table><p class="muted">Storage ${Sim.shoesOwned(S)}/${Sim.shoeCapacity(S)} pairs${Sim.shoeCapacity(S) ? '' : ' (build a Shoe Rental counter)'}. Returned shoes are dirty until a Shoe Cleaner (staff) or Shoe Sanitizer (machine) cleans them, and guests cannot bowl without clean shoes in their size. Cleaning speed: ${(Sim.cleanRate(S) * 60).toFixed(1)} pairs/min.</p>`;
+      h += `</table><p class="muted">Storage ${Sim.shoesOwned(S)}/${Sim.shoeCapacity(S)} pairs${Sim.shoeCapacity(S) ? '' : ' (the Front Desk keeps the shoes)'}. Returned shoes are dirty until a Shoe Cleaner (staff) or Shoe Sanitizer (machine) cleans them, and guests cannot bowl without clean shoes in their size. Cleaning speed: ${(Sim.cleanRate(S) * 60).toFixed(1)} pairs/min.</p>`;
     } else if (dataTab === 'balls') {
       const tot = Sim.BALL_WEIGHTS.reduce((a, w) => a + (((D.balls || {})[w] || {}).want || 0), 0);
       h += '<tr><th align="left">Weight</th><th title="Balls you own at this weight">Owned</th><th title="How many guests asked for this weight (share of all guests)">Wanted by</th><th title="Guests who got no ball, or one more than 2 lb off what they wanted">Turned away</th><th></th></tr>';
@@ -403,6 +523,7 @@
       for (const w of bw) { const r = (D.balls || {})[w] || { want: 0, miss: 0 };
         h += `<tr><td>${w} lb</td><td>${S.inv.balls[w] || 0}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="ball:${w}" title="Buy one ${w} lb ball">+1 ball ${money(Math.round(Sim.ballCost(w) * ((S.mods && S.mods.ballCost) || 1)))}</button></td></tr>`; }
       h += `</table><p class="muted">Racks ${Sim.ballsOwned(S)}/${Sim.ballCapacity(S)} balls (3 house balls + 12 per Ball Rack). "Missed" = none free, or more than 2 lb off what the guest wanted.</p>`;
+      h += margePanel(S);
     } else if (dataTab === 'ads') {
       const A = Sim.adsS(S);
       if (!Sim.adsOpen(S)) h += '<p class="muted">Sponsors show up at 2 stars. They pay you to advertise, and there is always a catch.</p>';
@@ -471,25 +592,29 @@
       c.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const [fx, fy] = b.dataset.focus.split(',').map(Number); sfx('ui'); closeModal(); focusTile(fx, fy); });
       c.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { Clarity.snoozeAlert(sim, b.dataset.asnooze); sfx('ui'); refreshAlerts(true); redraw(); });
       c.querySelectorAll('[data-unsnooze]').forEach(b => b.onclick = () => { Clarity.unsnoozeAll(sim); sfx('ui'); refreshAlerts(true); redraw(); });
-      c.querySelectorAll('[data-advdo]').forEach(b => b.onclick = () => { advisorDo(); redraw(); });
-      c.querySelectorAll('[data-advlater]').forEach(b => b.onclick = () => { Clarity.snooze(sim, Clarity.best(sim).id, 60); sfx('ui'); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-advdo]').forEach(b => b.onclick = () => { if (advisorDo(true) !== 'closed' && modalOpen) redraw(); }); // Dec 8 2026: in the Data screen "Do it" used to open its panel behind the card, or not at all
+      c.querySelectorAll('[data-advplan]').forEach(b => b.onclick = () => { const r = Clarity.planIt(sim, Clarity.best(sim)); sfx('ui'); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); refreshTodo(true); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-advhand]').forEach(b => b.onclick = () => { const a = Clarity.best(sim); if (!a.hand) return; const r = Clarity.perform(sim, a.hand.act); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-afix]').forEach(b => b.onclick = () => { const r = alertFixDo(b.dataset.afix, true); if (r === 'redraw' && modalOpen) redraw(); });
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
       c.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { dataTab = b.dataset.dtab; sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
       c.querySelectorAll('[data-addecl]').forEach(b => b.onclick = () => { Sim.declineAd(sim, +b.dataset.addecl); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
       c.querySelectorAll('[data-ctsel]').forEach(b => b.onclick = () => { ctSel = +b.dataset.ctsel; sfx('ui'); redraw(); });
       c.querySelectorAll('[data-ctpage]').forEach(b => b.onclick = () => { ctOff = Math.max(0, Math.min(7, ctOff + 7 * (+b.dataset.ctpage))); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
-      c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
+      c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
       c.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { Sim.setMenu(sim, b.dataset.menu, !sim.menu[b.dataset.menu]); Clarity.noteRestock(sim); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
-      c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-marge]').forEach(b => b.onclick = () => { const r = Sim.reportMarge(sim); sfx(r.ok ? 'star' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-pro]').forEach(b => b.onclick = () => { const r = Sim.buyProStock(sim, +b.dataset.pro); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
       c.querySelectorAll('[data-atog]').forEach(b => b.onclick = () => { const k = b.dataset.atog; Sim.setAuto(sim, k, { on: !sim.auto[k].on }); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-astep]').forEach(b => b.onclick = () => { const [k, f, d] = b.dataset.astep.split(':'); const big = f === 'below' || k === 'prizes'; const v = sim.auto[k][f] + (+d) * (big ? 5 : 1); Sim.setAuto(sim, k, { [f]: Math.max(f === 'below' ? 10 : 0, Math.min(f === 'below' ? 90 : k === 'prizes' ? 30 : 8, v)) }); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-        if (b.dataset.act === 'owner') { const r = Sim.startOwnerMatch(sim); if (!r.ok) { sfx('bad'); toast(r.reason); redraw(); return; } closeModal(); ownerModal(r); return; }
-        const r = Sim.startTournament(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+        if (b.dataset.act === 'owner') { const r = Sim.startOwnerMatch(sim); if (!r.ok) { sfx('bad'); say(r.reason); redraw(); return; } closeModal(); ownerModal(r); return; }
+        const r = Sim.startTournament(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
     };
     const redraw = () => { const c = $('modalcard'); c.innerHTML = dataHTML(); wire(c); };
     openModal(dataHTML(), wire);
@@ -748,7 +873,7 @@
 
   // ------------------------------------------------------------------ flow
   function startNew(scenarioId, opts) {
-    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
+    sim = (opts && opts.sim) || Sim.newGame(undefined, scenarioId); sim.humanDesk = true; deskTake = 0; deskPick = { id: 0, lane: 0 }; mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     Platform.setRichPresence('Building a fun center'); curSlot = 'auto';
     for (const k of Object.keys(tutFlags)) delete tutFlags[k];
@@ -758,7 +883,7 @@
     slot = slot || 'auto'; const str = await Platform.loadGame(slot);
     if (!str) { toast('No saved game'); return; }
     let loaded; try { loaded = Sim.deserialize(str); } catch (e) { toast('That save cannot be read (damaged, or from a different version of the game).'); return; }
-    sim = loaded;
+    sim = loaded; sim.humanDesk = true; deskTake = 0;
     mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; curSlot = slot; tutActive = false; $('tutorial').classList.add('hidden');
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     if (sim.bankrupt) bankruptModal(); // a bankrupt autosave would otherwise load as a silent, frozen game
@@ -791,7 +916,7 @@
       if (d.cat !== tab) continue;
       const b = document.createElement('button'); b.className = 'item'; b.dataset.type = type;
       b.innerHTML = `<span class="nm">${d.name}</span><span class="cost"></span><span class="bl">${d.blurb}</span>`;
-      b.onclick = () => { if (!sim) return; if (!Sim.isUnlocked(sim, type)) { sfx('bad'); toast('Locked: earn more stars'); return; } tool = (tool === type ? null : type); moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); }; // a new tool re-checks the spot under the mouse
+      b.onclick = () => { if (!sim) return; if (!Sim.isUnlocked(sim, type)) { sfx('bad'); say('Locked: earn more stars'); return; } tool = (tool === type ? null : type); placeRot = 0; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); }; // a new tool re-checks the spot under the mouse
       body.appendChild(b);
     }
     refreshItems();
@@ -809,31 +934,55 @@
     });
   }
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  let hireShift = 'am'; // the hire screen asks which shift (Dec 7 2026)
   function traitTxt(t) { return t ? Sim.TRAITS[t] : 'No quirks'; }
   function refreshStaffTab(force) {
     if (!sim || tab !== 'staff') return;
     Sim.refreshCandidates(sim);
-    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10)).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50);
+    const sig = sim.staff.map(s => s.id + ':' + s.skill + ':' + s.wage + ':' + Math.round(s.mood / 10) + ':' + Math.round((s.stress || 0) / 5) + ':' + (s.off || '') + ':' + s.shift + ':' + (s.brk ? Math.ceil(s.brk.left) : '')).join(',') + '|' + sim.stars + '|' + sim.day + '|' + Math.floor(sim.cash / 50) + '|' + hireShift + '|' + (sim.vacant || []).length + '|' + (sim.dayTime < 54 ? 0 : 1) + '|' + (sim.requests || []).map(r => r.id).join(',') + '|' + Sim.calHoles(sim).length;
     if (!force && sig === tabSig) return; tabSig = sig;
     const body = $('tabbody'); let html = '';
+    // shifts (Dec 7 2026): who is on now, and the holes ("No desk clerk this evening")
+    const holes = Sim.staffHoles(sim), onNow = sim.staff.filter(q => !q.off), nreq = (sim.requests || []).length, wk = Sim.calHoles(sim).length;
+    html += `<button id="b-cal" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid ${nreq || wk ? '#ffd23f' : '#ffffff33'}"><span class="nm">\u{1F4C5} Weekly calendar</span><span class="cost">${nreq ? nreq + ' request' + (nreq > 1 ? 's' : '') : ''}</span><span class="bl">${wk ? wk + ' hole' + (wk > 1 ? 's' : '') + ' in the next 7 days' : 'Every post covered for the next 7 days'}${sim.staff.some(q => Sim.sickOn(q, sim.day)) ? ' · \u{1F912} someone is off sick' : ''}</span></button>`;
+    html += `<button id="b-lanes" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid #ffffff33"><span class="nm">\u{1F3B3} Lane schedule</span><span class="cost"></span><span class="bl">Who has which lane today, and when. Tap a booking to move it.</span></button>`;
+    html += `<div class="goal" id="staff-now" style="margin:4px 0 8px"><h4 style="margin:0 0 4px">\u{1F552} On now (${onNow.length} of ${sim.staff.length})</h4>` +
+      (onNow.length ? `<div style="font-size:12px">${onNow.map(q => `${q.name.split(' ')[0]} <span class="muted">${STAFF_DEFS[q.type].name}</span>`).join(' · ')}</div>` : '<div class="muted" style="font-size:12px">Nobody is on the floor right now.</div>') +
+      sim.staff.filter(q => q.off === 'break').map(q => `<div style="font-size:12px;color:#ffd23f">\u2615 ${q.name} on break, back in ${Sim.realSecs(q.brk.left)}</div>`).join('') +
+      holes.map(h => `<div class="req" style="color:#ff8fa3;font-size:12px"><span>\u26A0 ${h.text}</span><button class="mini" data-hirehole="${h.type}:${h.half === 'pm' ? 'pm' : 'am'}" title="Hire someone for that shift">Hire</button></div>`).join('') +
+      (sim.vacant || []).map(v => `<div style="font-size:12px" class="muted">${v.name} quit on day ${v.day}. <button class="mini" data-closepost="${v.type}" title="Stop counting this post as a hole">Close the post</button></div>`).join('') + '</div>';
+    html += `<div class="row" style="font-size:12px;margin:0 0 6px" id="hire-shift"><span>New hires work:</span>${Object.entries(Sim.SHIFTS).map(([k, v]) => `<button data-hshift="${k}" class="${hireShift === k ? 'on' : ''}" title="${v.hours}${k === 'all' ? ' (long hours: stress builds fast)' : ''}" style="padding:2px 6px;font-size:11px;${hireShift === k ? 'outline:2px solid var(--accent)' : ''}">${v.name}</button>`).join('')}</div><p class="muted" style="margin:-2px 0 6px;font-size:11px">${Sim.SHIFTS[hireShift].hours}, 2 days off a week.</p>`;
     for (const [type, d] of Object.entries(STAFF_DEFS)) {
       const n = sim.staff.filter(s => s.type === type).length, lk = sim.stars < d.unlock;
       html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>`;
       if (lk) { html += `<p class="muted">Locked (${d.unlock}★)</p>`; continue; }
+      if (type === 'scheduler' && sim.day < Sim.CAL.schedDay) { html += `<p class="muted">Hiring from day ${Sim.CAL.schedDay}.</p>`; continue; }
       (sim.cands[type] || []).forEach((c, i) => {
-        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${money(c.wage)}/day</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}</span></button>`;
+        html += `<button class="item" data-hire="${type}:${i}" title="${c.trait ? Sim.TRAIT_BLURB[c.trait] : ''}"><span class="nm">${c.name}</span><span class="cost">${Sim.OFFICE[type] ? money(c.wage) + '/day' : money(Math.round(c.wage * Sim.STAFF_LIFE.perShift)) + '/shift'}</span><span class="bl">${stars(c.skill)} &middot; ${traitTxt(c.trait)}</span></button>`;
       });
     }
     html += '<h4 class="muted" style="margin:10px 0 2px">Your staff</h4>';
     if (!sim.staff.length) html += '<p class="muted">Nobody yet.</p>';
     for (const s of sim.staff) {
-      html += `<div class="row" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid #ffffff22;border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; mood ${Math.round(s.mood)} &middot; ${money(s.wage)}/day<br>` +
-        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
+      const stt = Sim.staffStatus(sim, s), off = Sim.OFFICE[s.type], str = Math.round(s.stress || 0), DW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const shiftTxt = off ? 'Office hours' : `${Sim.SHIFTS[s.shift || 'all'].name} shift${(s.daysOff || []).length ? ', off ' + s.daysOff.map(d => DW[d]).join(' + ') : ''}`;
+      html += `<div class="row staff-card" data-staffcard="${s.id}" style="font-size:12px;margin:4px 0;padding:4px;border:1px solid ${s.warned ? '#ff4d6d' : '#ffffff22'};border-radius:6px"><b>${s.name}</b> <span class="muted">${STAFF_DEFS[s.type].name}</span> <b style="color:${stt.k === 'on' ? '#7ae582' : stt.k === 'break' ? '#ffd23f' : '#adb5bd'}">${stt.text}${stt.k === 'break' ? ' ' + stt.left + ' s' : ''}</b><br>${stars(s.skill)} &middot; ${traitTxt(s.trait)} &middot; ${off ? money(s.wage) + '/day' : money(Math.round(s.wage * Sim.STAFF_LIFE.perShift)) + ' a shift' + (s.shift === 'all' ? ' (2 a day)' : '')}<br>${shiftTxt}` +
+        (off ? '' : `<br>Stress ${str} <div class="meter"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></div>${s.warned ? '<b style="color:#ff4d6d">\u26A0 ' + s.name.split(' ')[0] + ' is stressed and may quit</b>' : str >= 55 ? '<span class="muted">Working slower</span>' : ''}`) + '<br>' +
+        (off ? '' : `<button data-break="${s.id}" ${s.off ? 'disabled' : ''} title="Send them on a break now (their post is empty meanwhile)" style="padding:2px 6px;font-size:11px">\u2615 Break</button> <button data-sendhome="${s.id}" ${s.off && s.off !== 'break' ? 'disabled' : ''} title="End their shift now: paid for the half-day, stress drops more than a break, the post is empty for the rest of the shift" style="padding:2px 6px;font-size:11px">\u{1F3E0} Send home</button> <button data-shift="${s.id}" title="Switch shift: Morning, Evening, Double" style="padding:2px 6px;font-size:11px">Shift: ${Sim.SHIFTS[s.shift || 'all'].name}</button> `) +
+        `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" title="+$5 a day: mood up, stress down" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
     }
     body.innerHTML = html;
-    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
-    body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
-    body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    { const bc = body.querySelector('#b-cal'); if (bc) bc.onclick = () => { sfx('ui'); calendarModal({ tab: 'staff', holes: Sim.calHoles(sim).length > 0 }); }; }
+    { const bl = body.querySelector('#b-lanes'); if (bl) bl.onclick = () => { sfx('ui'); calendarModal({ tab: 'lanes' }); }; }
+    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i, hireShift); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) say(r.reason); else if (r.ok) say('Hired for the ' + Sim.SHIFTS[hireShift].name.toLowerCase() + ' shift (' + Sim.SHIFTS[hireShift].hours + ').'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-hshift]').forEach(b => b.onclick = () => { hireShift = b.dataset.hshift; sfx('ui'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-hirehole]').forEach(b => b.onclick = () => { const [t, h] = b.dataset.hirehole.split(':'); hireShift = h; sfx('ui'); refreshStaffTab(true); const e = body.querySelector(`[data-hire="${t}:0"]`); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); });
+    body.querySelectorAll('[data-closepost]').forEach(b => b.onclick = () => { Sim.closePost(sim, b.dataset.closepost); sfx('ui'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-break]').forEach(b => b.onclick = () => { const r = Sim.sendBreak(sim, +b.dataset.break); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-sendhome]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.sendhome), r = Sim.sendHome(sim, +b.dataset.sendhome); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); else if (r.ok && q) say(q.name + ' went home early. Stress is down; the post is empty until the next shift.'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.shift); if (!q) return; const ks = Object.keys(Sim.SHIFTS), nx = ks[(ks.indexOf(q.shift || 'all') + 1) % ks.length]; Sim.setShift(sim, q.id, nx); sfx('ui'); say(q.name + ' now works the ' + Sim.SHIFTS[nx].name.toLowerCase() + ' shift.'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { Sim.fire(sim, +b.dataset.fire); sfx('ui'); refreshStaffTab(true); });
   }
   function refreshLand() {
@@ -842,22 +991,54 @@
     const el = $('land');
     if (!next) { el.innerHTML = '<button disabled>Land fully expanded</button>'; return; }
     el.innerHTML = `<button id="b-land" ${sim.cash < next.cost ? 'disabled' : ''}>Expand land ${money(next.cost)}</button>`;
-    $('b-land').onclick = () => { const r = Sim.buyPlot(sim); if (r.ok) { sfx('star'); toast('Land expanded!'); } else sfx('bad'); };
+    $('b-land').onclick = () => { const r = Sim.buyPlot(sim); if (r.ok) { sfx('star'); say('Land expanded!'); } else sfx('bad'); };
+  }
+
+  // ------------------------------------------------------------------ Your list (Dec 8 2026: "Plan it" puts a card here)
+  // One tidy place, at the top of the right panel (the Goals drawer on a phone): what you planned, oldest first. Tap an
+  // item to do it; ✕ takes it off. Things that stopped being true drop off by themselves (Clarity.todo).
+  let todoEl = null, todoSig = '';
+  function refreshTodo(force) {
+    if (!sim) return; const right = $('right'); if (!right || !document.createElement) return;
+    if (!todoEl) { todoEl = document.createElement('section'); todoEl.id = 'todobox'; if (todoEl.setAttribute) todoEl.setAttribute('aria-label', 'Your list'); const gb = $('goalsbox'); if (gb && gb.parentNode === right && right.insertBefore) right.insertBefore(todoEl, gb); else if (right.appendChild) right.appendChild(todoEl);
+      if (todoEl.addEventListener) todoEl.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
+        if (b.dataset.tododel) { Clarity.todoRemove(sim, b.dataset.tododel); sfx('ui'); refreshTodo(true); return; }
+        if (b.dataset.todo) { const t = Clarity.todo(sim).find(x => x.id === b.dataset.todo); if (!t) return; const r = Clarity.todoDo(sim, t.id);
+          if (r.ui) { sfx('ui'); uiAct(r.ui); } else { sfx(r.ok ? 'build' : 'bad'); say(r.msg); } refreshTodo(true); refreshAll(true); } }); }
+    const L = Clarity.todo(sim), sig = L.map(t => t.id + t.title).join('|') + '|' + Math.floor(sim.cash / 25); if (!force && sig === todoSig) return; todoSig = sig;
+    if (todoEl.classList) todoEl.classList.toggle('hidden', !L.length);
+    todoEl.innerHTML = L.length ? `<h3><span>\u{1F4DD} Your list</span><em>${L.length}</em></h3>` + L.slice(0, 6).map(t => `<div class="todo"><button class="tdo" data-todo="${t.id}" title="Do it now">${t.icon} ${t.title}<small>${t.label || 'Do it'}</small></button><button class="tdel" data-tododel="${t.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`).join('') + (L.length > 6 ? `<p class="muted" style="margin:2px 0;font-size:12px">+${L.length - 6} more</p>` : '') : '';
   }
 
   // ------------------------------------------------------------------ right panel
   let goalSig = '';
   function refreshGoals() {
     const gp = Sim.goalProgress(sim), sc = Sim.scenarioProgress(sim);
-    const sig = JSON.stringify([gp, sc, !!settings.advancedView]); if (sig === goalSig) return; goalSig = sig;
+    const rg = Sim.rgoalProgress(sim), tr = (sim.trouble || []).filter(t => t.day === sim.day).slice(0, 6), wp = (sim.problems || []).slice().sort((a, b) => a.due - b.due);
+    const sig = JSON.stringify([calm(), gp, sc, !!settings.advancedView, rg, tr.length, tr[0] && tr[0].t, Math.round(sim.buzz || 0), wp.map(p => p.id + (p.worse ? 'w' : '') + Math.ceil((p.due - sim.time) / 5))]); if (sig === goalSig) return; goalSig = sig;
+    if (wp.length) ensureCalCss();
+    const wpHtml = wp.length ? `<div class="goal waiting"><h4>\u23F3 Waiting for you (${wp.length})</h4>` + wp.map(p => { const D = Sim.PROBLEMS[p.kind]; return `<div class="req"><span>${D.icon} <b>${D.name}</b>${p.worse ? ' <b style="color:#ff8fa3">worse</b>' : ''} <span class="muted">${Sim.realSecs(p.due - sim.time)}</span></span><button class="mini" data-prob="${p.id}" title="Handle it">Handle it</button></div>`; }).join('') + '</div>' : '';
+    const rgHtml = rg ? `<div class="goal ${rg.done ? 'done' : ''}"><h4>\u{1F3AF} ${rg.done ? 'Goal met!' : 'Goal of the day'}</h4><div class="req ${rg.done ? 'met' : ''}"><span>${rg.label}</span><span>${rg.value}/${rg.target}</span></div>${rg.done ? '' : hbar(Math.min(1, rg.value / rg.target), 'var(--accent)', '')}<div class="unl">${rg.done ? 'A new one comes tomorrow.' : 'By day ' + rg.until + ' · pays ' + money(rg.reward) + ' and buzz'}</div></div>` : '';
+    const trHtml = tr.length ? `<div class="goal trouble"><h4>⚠ Trouble today (${(sim.trouble || []).filter(t => t.day === sim.day).length})</h4>` + tr.map(t => `<div class="req"><span>${t.text}</span><button class="mini" data-show="${t.x},${t.y}" title="Show me">Show</button></div>`).join('') + '</div>' : '';
     const scHtml = sc ? `<div class="goal ${sc.done ? 'done' : ''}"><h4>\u{1F3AF} ${sc.name}${sc.done ? ' \u2713 ' + sc.medal : ''}</h4>` + sc.reqs.map(r => `<div class="req ${r.met ? 'met' : ''}"><span>${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>`).join('') + (sc.dayLimit ? `<div class="unl">Day ${sc.day} of ${sc.dayLimit}</div>` : '') + '</div>' : '';
     // progressive disclosure: only the NEXT star is shown in full. Finished stars fold into one line, later ones are teasers.
     const cur = gp.findIndex(g => !g.done), adv = !!settings.advancedView, doneG = gp.filter(g => g.done);
     const reqHtml = (r) => `<div class="req ${r.met ? 'met' : ''}" title="${r.met ? 'Done' : 'Still to do'}"><span>${r.met ? '✓ ' : ''}${r.label}</span><span>${Math.min(r.value, 99999).toLocaleString('en-US')}/${r.target.toLocaleString('en-US')}</span></div>${r.met ? '' : `<div style="margin:-1px 0 3px">${hbar(Math.min(1, r.value / r.target), 'var(--accent)', '')}</div>`}`;
     const full = (g) => `<div class="goal ${g.done ? 'done' : ''}"><h4>${'★'.repeat(g.star)} ${g.title}${g.done ? ' ✓' : ''}</h4>` + g.reqs.map(reqHtml).join('') + (g.unlocks ? `<div class="unl">Unlocks: ${g.unlocks}</div>` : '') + '</div>';
-    $('goals').innerHTML = scHtml + (adv ? gp.map(full).join('') : (cur >= 0 ? `<div class="muted" style="font-size:12px;margin:0 0 3px">Next star</div>` + full(gp[cur]) : '<div class="goal done"><h4>★★★★★ Every goal complete!</h4></div>') +
+    $('goals').innerHTML = (calm() ? '' : wpHtml + trHtml) + scHtml + rgHtml + (adv ? gp.map(full).join('') : (cur >= 0 ? `<div class="muted" style="font-size:12px;margin:0 0 3px">Next star</div>` + full(gp[cur]) : '<div class="goal done"><h4>★★★★★ Every goal complete!</h4></div>') +
       (doneG.length ? `<div class="goal done" style="opacity:.8" title="${doneG.map(g => g.title).join(', ')}"><span class="muted">✓ ${doneG.length} star${doneG.length > 1 ? 's' : ''} earned: ${doneG.map(g => g.title).join(', ')}</span></div>` : '') +
       gp.slice(cur + 1).filter(() => cur >= 0).map(g => `<div class="goal" style="opacity:.6"><span class="muted">\u{1F512} ${'★'.repeat(g.star)} ${g.title}</span></div>`).join(''));
+  }
+  // every bowler's own scoreboard (Dec 8 2026): the bowler who is up is marked, each row only counts that bowler's own balls
+  const curDone = (a) => { const P = a.players && a.players.find(p => p.guest === a.guest); return P ? (P.done || 0) : (a.idx || 0); };
+  function laneScoresHTML(o) {
+    const a = o.anim;
+    if (a && a.players && a.players.length) return a.players.map(P => { const rl = P.rolls.slice(0, P.done || 0), up = P.guest === a.guest;
+      return `<div class="row"><span>${up ? '\u25B6 <b>' + P.name + '</b> <span class="muted">bowling</span>' : P.name}</span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }).join('');
+    if (a) { const rl = a.rolls.slice(0, a.idx || 0); return `<div class="row"><span>Now bowling: <b>${a.name}</b></span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }
+    if (o.lastGame && o.lastGame.length) return '<div class="row"><span class="muted">Last game</span></div>' + o.lastGame.map(P => `<div class="row"><span>${P.name}</span><b>${P.total}</b></div>${scoreboardHTML(P.rolls)}`).join('');
+    if (o.lastScore) return `<div class="row"><span>Last game: <b>${o.lastScore.name}</b></span><b>${o.lastScore.total}</b></div>${scoreboardHTML(o.lastScore.rolls)}`;
+    return '';
   }
   function scoreboardHTML(rolls) {
     const r = Bowling.scoreGame(rolls || []);
@@ -880,12 +1061,10 @@
   const meter = (v) => `<div class="meter"><i style="width:${Math.round(v)}%;background:${v < 30 ? 'var(--bad)' : v < 60 ? 'var(--accent)' : 'var(--good)'}"></i></div>`;
   function laneCard(e) { // live scoreboard floats over the floor whenever a lane is selected
     const lc = $('lanecard'); if (!lc) return;
-    if (!e || sel.kind !== 'obj' || e.type !== 'lane') { lc.classList.add('hidden'); return; }
+    if (!e || sel.kind !== 'obj' || e.type !== 'lane' || calm()) { lc.classList.add('hidden'); return; } // calm play: the scoreboard is in the Selected panel
     const n = sim.objects.filter(q => q.type === 'lane').indexOf(e) + 1;
     let h = `<h4>Lane ${n}${e.broken ? ' (out of order)' : ''}</h4>`;
-    if (e.anim) { const a = e.anim, rl = a.rolls.slice(0, a.idx || 0); h += `<div class="row"><span>Now bowling: <b>${a.name}</b></span><b>${Bowling.scoreGame(rl).total}</b></div>${scoreboardHTML(rl)}`; }
-    else if (e.lastScore) h += `<div class="row"><span>Last game: <b>${e.lastScore.name}</b></span><b>${e.lastScore.total}</b></div>${scoreboardHTML(e.lastScore.rolls)}`;
-    else h += '<p class="muted">Nobody has bowled here yet.</p>';
+    h += laneScoresHTML(e) || '<p class="muted">Nobody has bowled here yet.</p>';
     lc.innerHTML = h; lc.classList.remove('hidden');
   }
   let inspHold = false;
@@ -909,21 +1088,37 @@
         if (d.price > 0) h += `<div class="row"><span>Price</span><b id="i-pv">${money(e.price)}</b></div><input id="i-price" type="range" min="0" max="${Math.max(12, d.price * 3)}" value="${e.price}" aria-label="Ticket price">`;
       }
       if (e.type === 'lane') {
-        if (e.anim) { const a = e.anim; h += `<div class="row"><span>Now bowling</span><span>${a.name}</span></div>${scoreboardHTML(a.rolls.slice(0, (a.idx || 0)))}`; }
+        if (e.anim) h += laneScoresHTML(e);
         if (e.history && e.history.length) h += '<div class="row"><span>Recent scores</span><span>' + e.history.map(r => r.total).join(', ') + '</span></div>';
-        if (!e.anim && e.lastScore) h += `<div class="row"><span>Last game</span><span>${e.lastScore.name} &middot; ${e.lastScore.total}</span></div>${scoreboardHTML(e.lastScore.rolls)}`;
+        if (!e.anim) h += laneScoresHTML(e);
       }
       if (e.type === 'prizecounter') h += `<div class="row"><span>Prizes in stock</span><b class="${Sim.prizeStockTotal(sim) <= 0 ? 'neg' : ''}">${Sim.prizeStockTotal(sim)}</b></div><div class="btns"><button id="i-prizes">Restock (Data)</button></div>`;
+      if (e.type === 'desk') { const L = Sim.deskLine(sim, e.id), ck = Sim.deskClerk(sim, e.id), dep = sim.policy && sim.policy.deposit;
+        h += `<div class="row"><span>Waiting</span><b>${L.length} part${L.length === 1 ? 'y' : 'ies'}</b></div><div class="row"><span>Checked in so far</span><span>${(sim.stats.checkins || 0)}${(sim.desk && sim.desk.lost) ? ' · ' + sim.desk.lost + ' walked out' : ''}</span></div><div class="row"><span>Clerk</span><span>${ck ? ck.name : Sim.clerkUnlocked(sim) ? 'None: hire one (Staff tab)' : 'From day ' + Sim.DESK.clerk + ' (or 30 check-ins)'}</span></div>`;
+        h += `<div class="row"><span>Buzz</span><b>${Math.round(sim.buzz || 0)}</b></div>${meter(sim.buzz || 0)}<div class="btns"><button id="i-lanes">\u{1F3B3} Lane schedule</button>${L.length ? '<button id="i-checkin">Check in next party</button>' : ''}<button id="i-deposit">${dep ? 'Shoe deposit: ON' : 'Shoe deposit: off'}</button><button id="i-theme" ${Sim.promoStatus(sim, 'theme').ok ? '' : 'disabled'} title="${Sim.PROMOS.theme.blurb}">Theme Night ${money(Sim.PROMOS.theme.cost)}</button><button id="i-promo" ${Sim.promoStatus(sim, 'promo').ok ? '' : 'disabled'} title="${Sim.PROMOS.promo.blurb}">Flyers ${money(Sim.PROMOS.promo.cost)}</button></div>`;
+        const cps = (sim.coupons || []).filter(c => c.day >= sim.day);
+        h += `<h4>\u{1F39F} Coupon days</h4><p class="muted" style="margin:0 0 3px">${Sim.COUPON.pct}% off games and shoes: a crowd of budget guests, less from each.</p>${cps.map(c => `<div class="row"><span>Day ${c.day}${c.day === sim.day ? ' (today!)' : ''}</span><span>${c.pct}% off</span></div>`).join('')}<div class="btns"><button id="i-cp1">Tomorrow</button><button id="i-cp2">Day ${sim.day + 2}</button><button id="i-cp3">Day ${sim.day + 3}</button></div>`; }
+      if (d.kind === 'attraction') h += `<div class="row"><span>Age · appeal</span><span>${e.age || 0} days · ${Math.round(e.nov === undefined ? 100 : e.nov)}%</span></div><div class="row"><span>Best repair now</span><span>${Sim.maxCond(e)}%</span></div>`;
       h += '<div class="btns">';
-      if (d.kind !== 'decor') h += `<button id="i-rep" ${(e.cond > 95 && !e.broken) || sim.cash < 75 ? 'disabled' : ''}>Repair $75</button>`;
-      h += `<button id="i-move">Move (M)</button><button id="i-sell">Sell +${money((e.paid || d.cost) * 0.5)}</button></div>`;
+      if (e.closed) h += `<button id="i-restore" ${sim.cash < Sim.restoreCost(e) ? 'disabled' : ''}>Restore ${money(Sim.restoreCost(e))}</button>`;
+      else if (d.kind !== 'decor' && d.kind !== 'desk') h += `<button id="i-rep" ${(e.cond > 95 && !e.broken) || sim.cash < 75 ? 'disabled' : ''}>Repair $75</button>`;
+      if (d.kind === 'attraction' && (e.age || 0) >= 3) h += `<button id="i-renew" ${sim.cash < Sim.renewCost(e) ? 'disabled' : ''} title="Replace it with a new one: age 0, full condition, feels new">Replace ${money(Sim.renewCost(e))}</button>`;
+      h += `<button id="i-move">Move (M)</button><button id="i-rot" title="Turn it a quarter turn where it stands (R)" style="min-height:44px;min-width:44px">\u27F3 Turn</button><button id="i-sell">Sell +${money((e.paid || d.cost) * 0.5)}</button></div>`;
       if (el._h === e.id + '|' + h && el.querySelector('#i-move')) return; // nothing changed (same object, same text): keep the buttons (and their clicks) as they are
       el.innerHTML = h; el._h = e.id + '|' + h;
       { const mo = el.querySelector('#i-more'); if (mo) mo.ontoggle = () => { inspMore = !!mo.open; }; }
       const pr = $('i-price'); if (pr) pr.oninput = () => { Sim.setPrice(sim, e.id, +pr.value); $('i-pv').textContent = money(e.price); };
       const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) { Clarity.remember(sim, { k: 'repair', id: e.id }); advSig = ''; renderAdvisor(); } };
       const ip = $('i-prizes'); if (ip) ip.onclick = () => { sfx('ui'); dataModal('prizes'); };
+      { const b = $('i-restore'); if (b) b.onclick = () => { const r = Sim.restore(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
+      { const b = $('i-renew'); if (b) b.onclick = () => { const r = Sim.renew(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) say('Replaced: good as new.'); else if (r.reason) say(r.reason); el._h = ''; }; }
+      { const b = $('i-lanes'); if (b) b.onclick = () => { sfx('ui'); calendarModal({ tab: 'lanes' }); }; }
+      { const b = $('i-checkin'); if (b) b.onclick = () => { const L = Sim.deskLine(sim, e.id); if (L.length) { deskTake = L[0].id; deskHide = 0; refreshDeskCard(true); } }; }
+      { const b = $('i-deposit'); if (b) b.onclick = () => { Sim.setPolicy(sim, 'deposit', !(sim.policy && sim.policy.deposit)); sfx('ui'); say(sim.policy.deposit ? 'Shoe deposit on: rental shoes come back (guests grumble a little).' : 'Shoe deposit off.'); el._h = ''; }; }
+      for (const k of [1, 2, 3]) { const b = $('i-cp' + k); if (b) b.onclick = () => { const r = Sim.scheduleCoupon(sim, sim.day + k); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
+      for (const id of ['theme', 'promo']) { const b = $('i-' + id); if (b) b.onclick = () => { const r = Sim.runPromo(sim, id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
       $('i-move').onclick = () => startMove(e.id);
+      { const b = $('i-rot'); if (b) b.onclick = () => { rotateSel(); }; }
       $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
     } else if (sel.kind === 'guest') {
       const GT = e.trait ? Sim.GTRAITS[e.trait] : null, FS = Sim.MENU[e.favSnack], SB = Sim.SHOE_BUCKETS.find(b => b.id === e.shoeB), RG = e.reg ? Sim.REGULARS[e.reg] : null, rr0 = e.reg && sim.regs ? sim.regs[e.reg] : null;
@@ -943,8 +1138,8 @@
       el.innerHTML = `<h4>${e.name} the ${STAFF_DEFS[e.type].name}</h4><div class="row"><span>Skill</span><span>${stars(e.skill)}</span></div><div class="row"><span>Quirk</span><span>${traitTxt(e.trait)}</span></div>
         <div class="row"><span>Mood</span><span>${Math.round(e.mood)}</span></div>${meter(e.mood)}<div class="row"><span>Wage</span><span>${money(e.wage)}/day</span></div>
         <div class="row"><span>Doing</span><span>${e.state}</span></div><div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
-      $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); };
-      $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); };
+      $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
+      $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
       $('i-fire').onclick = () => { Sim.fire(sim, e.id); sel = null; sfx('ui'); };
     }
   }
@@ -972,8 +1167,9 @@
 
   // ------------------------------------------------------------------ tutorial: Coach Spare
   const TUT = [
-    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
-    { t: 'Watch the first game', x: 'Press play (or Space) and wait for a guest to bowl. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
+    { t: 'Build a Bowling Lane', x: 'Pick "Bowling Lane" in the Fun tab on the left, drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', xp: 'Tap the glowing Build button, pick "Bowling Lane", drag it onto the floor, then press ✓ Buy. No lane, no guests. It is the whole business model.', done: S => Sim.count(S, 'lane') > 0, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
+    { t: 'Check in your first party', xc: 'Guests come in parties and stop at the Front Desk first. When the desk flashes \u{1F6CE}, tap it: Coach picks the best lane and they get shoes, a lane and pay in one go. (Hold the desk, or right-click it, to pick another lane.)', x: 'Guests come in parties and stop at the Front Desk first. When the check-in card pops up, pick a lane (the ★ one is best), then press Check in: shoes, lane and payment in one go. Do not keep them waiting.', done: S => (S.stats.checkins || 0) >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : calm() ? null : '#deskcard:not(.hidden) .go' },
+    { t: 'Watch the first game', x: 'Watch the party walk to its lane and bowl together, turn by turn. Click the lane to see the live scoreboard. Yes, that is a real score.', done: S => S.stats.lanesPlayed >= 1, el: () => speed === 0 ? '#speeds [data-speed="1"]' : null },
     { t: 'Feed the people', x: 'Guests get hungry. Build a Snack Bar from the Amenities tab. Pretzels: the great equalizer.', done: S => Sim.count(S, 'snack') > 0, el: () => tool === 'snack' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="snack"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
     { t: 'Build a restroom', x: 'Everyone, eventually, needs one. Amenities tab. Do not skip this. I learned the hard way. Twice.', done: S => Sim.count(S, 'restroom') > 0, el: () => tool === 'restroom' ? null : (tab === 'amenities' ? '#tabbody .item[data-type="restroom"]' : '#tabs [data-tab="amenities"]'), dock: 'left' },
     { t: 'Build a second lane', x: 'Your first star needs 2 lanes and 20 guests served (see Goals on the right). A second lane doubles the bowling. Staff can wait: I will tell you when you need a Handyman.', done: S => Sim.count(S, 'lane') >= 2, el: () => tool === 'lane' ? null : (tab === 'attractions' ? '#tabbody .item[data-type="lane"]' : '#tabs [data-tab="attractions"]'), dock: 'left' },
@@ -993,8 +1189,14 @@
     if (tutEl && tutEl.classList) tutEl.classList.remove('tut-target');
     tutEl = el; if (el && el.classList) el.classList.add('tut-target');
   }
+  function tutText(st) { // phones have a Build button and drawers, not tabs on the left
+    const small = !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
+    let t = calm() && st.xc ? st.xc : st.x;
+    if (small) t = st.xp || t.replace(/ on the left/g, ' in the Build drawer (tap Build)');
+    return t;
+  }
   function startTutorial() { if (!sim) return; tutActive = true; tutSig = ''; tutDone = {}; refreshTutorial(); }
-  let tutDone = {};
+  let tutDone = {}, tutMin = !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px)').matches); // tap Coach's tutorial card to fold it to one line
   function refreshTutorial() {
     const el = $('tutorial'); if (!el) return;
     if (!tutActive || !sim) { el.classList.add('hidden'); tutPoint(null); return; }
@@ -1006,7 +1208,9 @@
     if (sig === tutSig) return; tutSig = sig;
     const st = TUT[first];
     el.classList.remove('hidden');
-    el.innerHTML = `<div class="tut-h"><b>Coach Spare</b> <span class="muted">step ${first + 1} of ${TUT.length}</span><button id="tut-skip" title="Skip the tutorial">Skip</button></div><div class="tut-t">${st.t}</div><div class="tut-x">${st.x}</div><div class="tut-dots">${TUT.map((_, i) => `<i class="${tutDone[i] ? 'ok' : i === first ? 'now' : ''}"></i>`).join('')}</div>`;
+    el.innerHTML = `<div class="tut-h"><b>Coach Spare</b> <span class="muted">step ${first + 1} of ${TUT.length}</span><button id="tut-skip" title="Skip the tutorial">Skip</button></div><div class="tut-t">${st.t}</div><div class="tut-x">${tutText(st)}</div><div class="tut-dots">${TUT.map((_, i) => `<i class="${tutDone[i] ? 'ok' : i === first ? 'now' : ''}"></i>`).join('')}</div>`;
+    el.classList.toggle('tut-min', tutMin);
+    el.onclick = (ev) => { if (ev.target && ev.target.id === 'tut-skip') return; tutMin = !tutMin; el.classList.toggle('tut-min', tutMin); };
     const sk = $('tut-skip'); if (sk) sk.onclick = () => { tutPoint(null); tutActive = false; settings.tutorialDone = true; Platform.saveSettings(settings); el.classList.add('hidden'); sfx('ui'); toast('Skipped. You can replay the tutorial in Settings.'); };
   }
 
@@ -1041,30 +1245,40 @@ body.bigtext #advisor{zoom:1.18}`;
     return advEl;
   }
   function focusTile(x, y) { // pan the camera to a tile and ping it
-    cam.z = Math.max(cam.z, 1.1); cam.x = x * T - canvas.width / cam.z / 2; cam.y = y * T - canvas.height / cam.z / 2; clampCam();
+    // Dec 8 2026 ("controls go crazy"): it used to jump straight to 1.1x (4x closer than the whole floor on a phone) from
+    // wherever you were. Now it keeps your zoom unless you are far out (then a little closer than Center), and glides there.
+    const f = sim ? plotFit() : { z: 1.1 }, z = Math.max(VS, Math.min(ZMAX, cam.z < f.z * 0.95 ? f.z * 1.25 : cam.z)), keep = { x: cam.x, y: cam.y, z: cam.z };
+    cam.z = z; cam.x = x * T - canvas.width / z / 2; cam.y = y * T - canvas.height / z / 2; clampCam(); const to = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); camGo(to, 0.35);
     focusPulse = { x, y, t: 0 };
   }
+  const compactUI = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
+  function drawer(which) { const b = document.body; if (!b || !b.classList || !compactUI()) return; b.classList.toggle('dock-left', which === 'left'); b.classList.toggle('dock-right', which === 'right'); }
   function uiAct(a) { // actions the advisor cannot do for you (it can only point)
-    if (a.k === 'tool') { if (!Sim.isUnlocked(sim, a.type)) return; tab = DEFS[a.type].cat; tool = a.type; moving = null; sel = null; buildTabs(); updateGhost(); toast('Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
-    else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); }
+    if (a.k === 'tool') { if (!DEFS[a.type]) return; if (!Sim.isUnlocked(sim, a.type)) { sfx('bad'); say('Locked: ' + DEFS[a.type].name + ' needs ' + DEFS[a.type].unlock + ' star' + (DEFS[a.type].unlock > 1 ? 's' : '') + '.'); return; }
+      tab = DEFS[a.type].cat; tool = a.type; placeRot = 0; moving = null; sel = null; buildTabs(); drawer(''); updateGhost(); say(sim.cash < Sim.costOf(sim, a.type) ? 'Need ' + money(Sim.costOf(sim, a.type)) + ' for the ' + DEFS[a.type].name + ' (you have ' + money(sim.cash) + ').' : 'Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
+    else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); drawer('left'); say('The Staff tab: hire, shifts and the weekly calendar.'); } // Dec 8 2026: on a phone the drawer opens (before, nothing seemed to happen)
     else if (a.k === 'data') dataModal(a.tab);
+    else if (a.k === 'lanes') calendarModal({ tab: 'lanes' });
+    else if (a.k === 'desk') { if (calm()) { const e = ((sim.desk && sim.desk.q) || []).find(x => x.id === a.id); if (e) doTap({ kind: 'obj', id: e.desk }, { lane: Sim.deskInfo(sim, e).suggest || 0, entry: e.id }); } else { deskTake = a.id; refreshDeskCard(true); } }
+    else if (a.k === 'cal') calendarModal(a.holes ? { holes: true } : undefined);
+    else if (a.k === 'problem') { if (calm()) doTap({ kind: 'problem', id: a.id }); else problemModal(a.id); }
   }
   function advisorDo(inModal) { // the "Do it" button. Returns 'closed' when it closed the Data screen.
-    if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) return;
+    if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) { say(adv.hand ? 'Hand this one to the staff, or Plan it.' : 'Nothing to do for this one right now.'); return; }
     const r = Clarity.doIt(sim, adv);
     if (r.ui) {
       sfx('ui'); let closed = false;
-      if (inModal && modalOpen) { if (r.ui.k === 'data') { dataTab = r.ui.tab; return; } closeModal(); closed = true; }
+      if (modalOpen) { if (inModal && r.ui.k === 'data') { dataTab = r.ui.tab; return; } closeModal(); closed = true; }
       uiAct(r.ui); refreshAll(true); return closed ? 'closed' : undefined;
     }
-    sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Coach Spare: ' + r.msg : r.msg); refreshAlerts(true); refreshAll(true);
+    sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); refreshAlerts(true); refreshAll(true);
   }
   function refreshAlerts(force) {
     curAlerts = Sim.alerts(sim);
     const tr = curTri = Clarity.triage(sim, curAlerts, { cap: 4 });
     const bad = tr.allRows.filter(r => r.level === 'bad'), ids = new Set(bad.map(a => a.id));
     const fresh = bad.filter(a => !seenBad.has(a.id));
-    if (fresh.length && !force && sim.time - (Clarity.ui(sim).lastToast === undefined || Clarity.ui(sim).lastToast > sim.time ? -99 : Clarity.ui(sim).lastToast) > 20) { Clarity.ui(sim).lastToast = sim.time; toast(fresh[0].icon + ' ' + fresh[0].text + (fresh.length > 1 ? '  (+' + (fresh.length - 1) + ' more on fire)' : '')); sfx('bad'); }
+    if (fresh.length && !force && !calm() && sim.time - (Clarity.ui(sim).lastToast === undefined || Clarity.ui(sim).lastToast > sim.time ? -99 : Clarity.ui(sim).lastToast) > 20) { Clarity.ui(sim).lastToast = sim.time; toast(fresh[0].icon + ' ' + fresh[0].text + (fresh.length > 1 ? '  (+' + (fresh.length - 1) + ' more on fire)' : '')); sfx('bad'); }
     seenBad = ids;
     const nu = Clarity.checkUnlocks(sim); if (nu.length) { toast('New in Data: ' + nu.map(x => x.label).join(', ') + '!'); sfx('star'); }
     const fresh2 = Clarity.visibleTabs(sim, !!settings.advancedView).some(t => t.isNew);
@@ -1078,27 +1292,42 @@ body.bigtext #advisor{zoom:1.18}`;
     el.classList.toggle('hidden', !!tutActive && !tr.total);
     const adv = showCard ? Clarity.best(sim) : null, min = settings.advisorMin != null ? !!settings.advisorMin : (typeof matchMedia === 'function' && matchMedia('(max-width: 700px), (max-height: 520px)').matches); // on a phone Coach Spare starts as a one-line chip so he doesn't cover the floor (Andy, Dec 5, 2026); tap it to open
     const rec = showCard ? Clarity.recent(sim) : [];
-    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive]);
+    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, adv && adv.fire, adv && adv.hand && adv.hand.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive, showCard && (Clarity.ticker(sim) || {}).text, Clarity.onFire(sim).map(f => f.id).join(), adv && adv.fire ? ((Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) || {}).title || '') : '']);
     if (sig === advSig) return; advSig = sig;
     let h = '';
+    // Dec 8 2026 (Andy: "less DO THIS NOW and more HERE'S THE NEXT THING ON YOUR LIST and leave ON FIRE for things that
+    // are costing me money now"): a calm "Next on your list" card, the red ON FIRE one only for Clarity.onFire. Every card
+    // has something to press: Do it now, Plan it (Your list), and where it fits, hand it to staff.
+    const fireN = Clarity.onFire(sim).length, tick = showCard ? Clarity.ticker(sim) : null, esc = (t) => String(t || '').replace(/"/g, '&quot;');
     if (adv && adv.id !== 'all-good') {
-      const urgent = adv.pri >= 80;
-      if (min) h += `<button class="adv-mini" data-adv="min" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} Coach Spare: ${adv.title}</button>`;
-      else h += `<div class="adv-card ${urgent ? 'urgent' : ''}" role="status" aria-label="Coach Spare's advice"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${urgent ? '⚠ Urgent' : adv.pri >= 50 ? 'Soon' : 'Tip'}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} ${adv.title}</div>${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="later" title="Ask again in a minute">Later</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
+      const fire = !!adv.fire, pill = fire ? '\u{1F525} On fire: costing money' : '\u{1F4DD} Next on your list';
+      if (min) h += `<button class="adv-mini ${fire ? 'fire' : 'next'}" data-adv="min" title="${esc(adv.why)}">${fire ? '\u{1F525}' : '\u{1F4DD}'} ${adv.icon} ${fire ? '' : 'Next: '}${adv.title}</button>`;
+      else h += `<div class="adv-card ${fire ? 'fire' : 'next'}" role="status" aria-label="Coach Spare's advice: ${fire ? 'on fire' : 'next on your list'}"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${pill}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${esc(adv.why)}">${adv.icon} ${adv.title}</div>${fire && adv.fireText ? `<div class="adv-why" style="color:#ffb08f;font-weight:700">\u{1F525} ${adv.fireText}</div>` : ''}${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${esc(adv.why)}">${adv.label || 'Do it'}</button><button class="plan" data-adv="plan" title="Put it on Your list (on the right) and show the next thing">\u{1F4DD} Plan it</button>` : ''}${adv.hand ? `<button class="hand" data-adv="hand" title="Hand it to the staff">\u{1F477} ${adv.hand.label}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
     }
+    // under an ON FIRE card, the calm next thing on your list stays in view (one line, with its own buttons)
+    const nxt = adv && adv.fire && !min ? Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) : null;
+    if (nxt) h += `<div class="adv-card next small" role="status" aria-label="Then, next on your list"><div class="adv-t" style="margin:0 0 3px;font-size:12px" title="${esc(nxt.why)}"><span class="pill" style="font-size:10px;padding:0 6px;border-radius:9px;background:#7b6cff;color:#fff;font-weight:800">\u{1F4DD} Then, next on your list</span> ${nxt.icon} ${nxt.title}</div><div class="adv-b"><button class="go" data-adv2="do">${nxt.label || 'Do it'}</button><button class="plan" data-adv2="plan">\u{1F4DD} Plan it</button></div></div>`;
+    if (tick && !min) h += `<div class="adv-tick" role="note" title="${esc(tick.text)}">${tick.icon} ${tick.text}</div>`; // words only: a one-line ticker, never a card
     if (rec.length && !min) h += '<div class="adv-again"><small>Again:</small>' + rec.map(r => `<button data-again="${r.i}" ${r.ok ? '' : 'disabled'} title="Also in ${r.where}">↻ ${r.label}</button>`).join('') + '</div>';
-    if (tr.total) h += `<button class="adv-chip ${tr.onFire ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${tr.onFire ? '⛔ ' + tr.onFire + ' on fire' : ''}${tr.onFire && tr.headsUp ? ' · ' : ''}${tr.headsUp ? '⚠ ' + tr.headsUp + ' heads-up' : ''} ${advFire ? '▴' : '▾'}</button>`;
-    if (tr.total && advFire) h += '<div class="adv-list">' + tr.rows.map(alertRowHTML).join('') + (tr.hiddenRows ? `<div class="muted"><small>+${tr.hiddenRows} more problem group${tr.hiddenRows > 1 ? 's' : ''} in Data &gt; Summary</small></div>` : '') + '</div>';
+    const listN = tr.total - (tr.fireRows || 0);
+    if (tr.total || fireN) h += `<button class="adv-chip ${fireN ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${fireN ? '\u{1F525} ' + fireN + ' costing money' : ''}${fireN && listN > 0 ? ' · ' : ''}${listN > 0 ? '\u{1F4DD} ' + listN + ' to look at' : ''} ${advFire ? '▴' : '▾'}</button>`;
+    if ((tr.total || fireN) && advFire) h += '<div class="adv-list">' + Clarity.onFire(sim).map(f => `<div class="arow" data-sev="fire" style="display:flex;gap:6px;align-items:center;margin:4px 0;text-align:left"><span aria-hidden="true">\u{1F525}</span><span style="flex:1"><b style="color:#ff8a5c">On fire:</b> ${f.text}</span>${f.focus ? `<button data-focus="${f.focus.x.toFixed(1)},${f.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}</div>`).join('') + tr.rows.map(alertRowHTML).join('') + (tr.hiddenRows ? `<div class="muted"><small>+${tr.hiddenRows} more in Data &gt; Summary <button data-dtab="summary" style="${sbtn}">Open</button></small></div>` : '') + '</div>';
     el.innerHTML = h;
     el.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => {
       const a = b.dataset.adv; sfx('ui');
-      if (a === 'do') advisorDo(); else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); }
+      if (a === 'do') advisorDo(); else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); else say('Nothing to show on the floor for this one.'); }
+      else if (a === 'plan') { const c = Clarity.best(sim), r = Clarity.planIt(sim, c); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); advSig = ''; refreshAlerts(true); refreshTodo(true); }
+      else if (a === 'hand') { const c = Clarity.best(sim); if (c.hand) { const r = Clarity.perform(sim, c.hand.act); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); } }
       else if (a === 'why') { advWhy = !advWhy; advSig = ''; renderAdvisor(); } else if (a === 'fire') { advFire = !advFire; advSig = ''; renderAdvisor(); }
       else if (a === 'min') { settings.advisorMin = !settings.advisorMin; Platform.saveSettings(settings); advSig = ''; renderAdvisor(); }
-      else if (a === 'later') { Clarity.snooze(sim, Clarity.best(sim).id, 60); advSig = ''; refreshAlerts(true); }
-      else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); toast('Tip hidden for two days. Turn tips back on in Settings.'); }
+      else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); say('Tip hidden for two days. Turn tips back on in Settings.'); }
     });
-    el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const r = Clarity.again(sim, +b.dataset.again); sfx(r.ok ? 'build' : 'bad'); toast(r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); });
+    el.querySelectorAll('[data-afix]').forEach(b => b.onclick = () => alertFixDo(b.dataset.afix));
+    el.querySelectorAll('[data-adv2]').forEach(b => b.onclick = () => { const a = Clarity.best(sim), c = a.fire ? Clarity.advise(sim).find(x => !x.fire && x.id !== a.id && x.act) : null; if (!c) return; sfx('ui');
+      if (b.dataset.adv2 === 'plan') { const r = Clarity.planIt(sim, c); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); refreshTodo(true); }
+      else { const r = Clarity.perform(sim, c.act); if (r.ui) uiAct(r.ui); else { sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); } }
+      advSig = ''; refreshAlerts(true); refreshAll(true); });
+    el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const r = Clarity.again(sim, +b.dataset.again); sfx(r.ok ? 'build' : 'bad'); say(r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); });
     el.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { sfx('ui'); const [fx, fy] = b.dataset.focus.split(',').map(Number); focusTile(fx, fy); });
     el.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { sfx('ui'); Clarity.snoozeAlert(sim, b.dataset.asnooze); advSig = ''; refreshAlerts(true); });
     el.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { sfx('ui'); dataModal(b.dataset.dtab); });
@@ -1114,22 +1343,28 @@ body.bigtext #advisor{zoom:1.18}`;
     $('guests').textContent = sim.guests.length; $('rating').textContent = Math.round(sim.rating);
     const rs = Math.round(sim.rating / 20); $('ratingstars').textContent = '★'.repeat(rs) + '☆'.repeat(5 - rs);
     $('stars').textContent = sim.stars + '/' + Sim.MAX_STARS;
+    if ($('buzz')) { const bz = Math.round(sim.buzz === undefined ? 70 : sim.buzz); $('buzz').textContent = bz; $('buzzbar').style.width = bz + '%'; $('buzzbar').style.background = bz < 30 ? 'var(--bad)' : bz < 55 ? 'var(--accent)' : 'var(--good)'; }
+    if ($('value')) { const v = Sim.valueRating(sim), ve = $('value'); ve.textContent = v.word; if (ve.style) ve.style.color = v.level > 150 ? 'var(--bad)' : v.level > 115 ? 'var(--accent)' : ''; if (ve.parentNode && ve.parentNode.parentNode) ve.parentNode.parentNode.title = 'Value for money: prices at ' + v.level + '% of usual. Arrivals x' + v.mult.toFixed(2) + '. High prices scare guests off; low prices bring crowds.'; }
+    refreshDeskCard(); refreshStrip();
     document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === speed));
     if (force || hudT <= 0 || !curAlerts) {
       refreshAlerts(force);
     }
     $('hint').textContent = hint(); refreshTutorial();
-    if (force || hudT <= 0) { hudT = 0.3; refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); if (hoverHit) showHover(); }
+    if (force || hudT <= 0) { hudT = 0.3; refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); refreshTodo(); if (hoverHit) showHover(); const ms = Clarity.milestone(sim); if (ms) celebrate(ms); }
   }
 
   // ------------------------------------------------------------------ events from sim
   function drainEvents() {
     const evs = sim.events; sim.events = [];
     for (const ev of evs) {
+      Clarity.logEvent(sim, ev); // the day's log, read at closing time
+      { const cel = Clarity.celebrationFor(sim, ev); if (cel) celebrate(cel); } // a first contract, a birthday party, a tournament... (Dec 8 2026)
+      if (calm() && calmEvent(ev)) continue;
       switch (ev.type) {
         case 'pa': $('pa').textContent = ev.text; break;
         case 'cash': if (ev.amount < 0) { floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '-' + money(-ev.amount), c: '#ff6b7f' }); break; } // spending shows where the money went
-          floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '+' + money(ev.amount), c: pal().cash }); if (Math.random() < 0.5) sfx('cash', { x: ev.x, y: ev.y, vol: 0.8 }); break;
+          if (!(calm() && ev.amount < 20)) floaters.push({ x: ev.x * T, y: ev.y * T, t: 0, text: '+' + money(ev.amount), c: pal().cash }); if (Math.random() < 0.5) sfx('cash', { x: ev.x, y: ev.y, vol: 0.8 }); break;
         case 'sfx': sfx(ev.name, ev); if (ev.name === 'strike') confetti(); break;
         case 'ach': toast('Achievement: ' + ev.name); Platform.unlockAchievement(ev.id); break;
         case 'star': starModal(ev); break;
@@ -1141,12 +1376,78 @@ body.bigtext #advisor{zoom:1.18}`;
         case 'scenario': scenarioModal(ev); break;
         case 'run': if (window.Modes) Modes.runModal(ev); break;
         case 'beat': beatModal(ev); break;
+        case 'request': { sfx('phone'); const box = $('toasts'); if (box) { const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = '\u{1F4C5} ' + ev.text; const b = document.createElement('button'); b.className = 'show handle'; b.textContent = 'Answer'; b.onclick = () => { sfx('ui'); d.remove(); calendarModal(); }; d.appendChild(b); box.appendChild(d); setTimeout(() => d.remove(), 7000); } break; }
         case 'toast': toast(ev.text); if (ev.text && ev.text.indexOf('☎') === 0) sfx('phone'); break;
         case 'review': if ((ev.stars === 5 || ev.stars === 1) && Math.random() < 0.6) toast((ev.stars === 5 ? '\u2605\u2605\u2605\u2605\u2605 ' : '\u2605\u2606\u2606\u2606\u2606 ') + ev.name + ': ' + (ev.text.length > 90 ? ev.text.slice(0, 88) + '...' : ev.text)); break;
         case 'confetti': confetti(); sfx('pop'); break;
+        case 'trouble': troubleMoment(ev); break;
+        case 'alert': { sfx(ev.kind === 'rival' ? 'bad' : 'phone'); const box = $('toasts'); if (box) { const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = ev.text; box.appendChild(d); setTimeout(() => d.remove(), 6500); } break; }
+        case 'strikefx': if (!settings.reduceMotion) { const cols = ev.kind === 'league' || ev.kind === 'tournament' ? ['#2f6fd6', '#e63946', '#ffd23f'] : null; for (let i = 0; i < 26; i++) bits.push({ x: ev.x * T + (Math.random() - 0.5) * 30, y: ev.y * T, vx: (Math.random() - .5) * 170, vy: -60 - Math.random() * 140, t: 0, c: cols ? cols[i % 3] : `hsl(${Math.random() * 360},90%,60%)` }); } sfx('pop', { x: ev.x, y: ev.y }); break;
+        case 'buzz': toast('\u{1F4E3} Buzz +' + ev.n + ': ' + ev.why); break;
+        case 'checkin': sfx('cash', { vol: 0.6 }); break;
+        case 'deco': if (ev.on) toast((ev.kind === 'birthday' ? '\u{1F388} Birthday decorations are up on the party lanes!' : ev.kind === 'league' ? '\u{1F3C6} League night: team banners are up and the monitors show the standings.' : ev.kind === 'tournament' ? '\u{1F3C6} Tournament lanes are dressed and the trophy is out.' : ev.kind === 'theme' ? '\u{1F31F} Theme night: the lanes glow.' : '\u{1F389} The lanes are dressed for the event.')); break;
       }
     }
   }
+  // calm play: what a pushed event becomes instead of a toast, banner or card. Returns true when handled here.
+  // Funny and dramatic moments (thefts, Marge, her crew) still get a short bubble on the floor where they happened.
+  function calmEvent(ev) {
+    switch (ev.type) {
+      case 'ach': Platform.unlockAchievement(ev.id); return true;
+      case 'star': sfx('star'); confetti(); return true;
+      case 'tourney': sfx('star'); confetti(); return true;
+      case 'contract': sfx(ev.stage === 'fail' || ev.grade === 'poor' ? 'bad' : 'star'); return true;
+      case 'ad': if (ev.stage === 'paid') return false; return true;
+      case 'beat': return ev.stage !== 'intro'; // the map's opening lines still play before the doors open
+      case 'request': sfx('phone'); return true; // the worker who asks flashes: tap them to say yes
+      case 'toast': case 'review': case 'buzz': case 'deco': case 'alert': case 'checkin': return ev.type !== 'checkin';
+      case 'trouble': {
+        const funny = ev.kind === 'theft' || ev.who === 'marge' || ev.who === 'crew';
+        if (ev.kind === 'problem' || ev.kind === 'worse') { sfx('phone', { x: ev.x, y: ev.y, vol: 0.6 }); return true; } // the marker on the floor flashes
+        if (!settings.reduceMotion && (funny || ev.kind === 'break' || ev.kind === 'spill' || ev.kind === 'fight' || ev.kind === 'vandal')) skits.push({ kind: ev.kind, who: ev.who || '', x: ev.x, y: ev.y, t: 0, dur: ev.kind === 'theft' ? 3.4 : 2.2, tx: Sim.ENTRANCE.x + 0.5, ty: Sim.H - 1 });
+        if (funny) { sfx('chaos', { x: ev.x, y: ev.y }); floorSay(ev.x, ev.y, shortLine(ev.text), 4.5); }
+        else if (ev.kind === 'break') sfx('break', { x: ev.x, y: ev.y });
+        return true; }
+    }
+    return false;
+  }
+  // ------------------------------------------------------------------ celebrations (Dec 8 2026)
+  // Andy: "the feeling of fulfilling my first contract and tournament are exhilarating, let's highlight those
+  // celebrations more. a successful playdate or birthday party should be a big deal." A short joyful moment, never a
+  // card to dismiss: a big banner, fireworks and confetti over the party's lane (or the desk), the guests there jumping
+  // and cheering, disco lights on the spot, a cheer. About 3 s in REAL time (so it reads the same at the fastest speed);
+  // tap the banner to skip it. One at a time; the game never pauses. What it is about comes from Clarity.celebrationFor.
+  let celeQ = [], celeNow = null, celeEl = null; const cheers = new Map();
+  function celebrate(c) { if (!c || mode !== 'play') return; celeQ.push(c); if (celeQ.length > 4) celeQ.shift(); if (!celeNow) nextCele(); }
+  function nextCele() {
+    celeNow = celeQ.shift() || null;
+    if (!celeNow) { if (celeEl) celeEl.className = 'gone'; return; }
+    const c = celeNow; c.t0 = performance.now(); c.dur = (c.big ? 3 : 2.4) * 1000; c.fx = 0;
+    if (!celeEl && document.createElement) { celeEl = document.createElement('button'); celeEl.id = 'celebrate'; celeEl.type = 'button'; celeEl.title = 'Tap to skip'; celeEl.onclick = () => { sfx('ui'); nextCele(); }; const st = $('stage'); if (st && st.appendChild) st.appendChild(celeEl); }
+    if (celeEl) { celeEl.innerHTML = `<span class="ce-i" aria-hidden="true">${c.icon}</span><span class="ce-t">${c.title}</span>${c.line ? `<span class="ce-l">${c.line}</span>` : ''}`; celeEl.className = 'on ' + (c.kind || ''); if (celeEl.setAttribute) celeEl.setAttribute('aria-label', c.title + (c.line ? ', ' + c.line : '') + '. Tap to skip.'); }
+    sfx('star'); sfx('cheer', { crowd: 1 }); setTimeout(() => sfx('pop'), 260);
+    const until = c.t0 + c.dur; if (sim) { for (const id of (c.guests || [])) cheers.set(id, until); for (const g of sim.guests) if (g.delay <= 0 && Math.hypot(g.x - c.x, g.y - c.y) < 6) cheers.set(g.id, until); }
+    burst(c.x, c.y, c.big ? 70 : 40);
+  }
+  // confetti over a spot (world tiles) and a firework now and then while the moment lasts
+  function burst(x, y, n) { if (settings.reduceMotion) return; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 170; bits.push({ x: x * T, y: y * T - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: 0, c: `hsl(${Math.random() * 360},95%,62%)` }); } }
+  function stepCele() {
+    if (!celeNow) return; const c = celeNow, el = performance.now() - c.t0;
+    if (el >= c.dur) { nextCele(); return; }
+    if (!settings.reduceMotion && el > c.fx * 420 + 300) { c.fx++; const ox = (Math.random() - 0.5) * 5, oy = -2 - Math.random() * 3; burst(c.x + ox, c.y + oy, 26); sfx('pop', { x: c.x, y: c.y }); }
+  }
+  // disco lights on the spot while it lasts (2D world space; render3d draws them projected)
+  function celeLights(c2, at, k, now) {
+    const c = celeNow; if (!c || settings.reduceMotion) return; const f = 1 - (performance.now() - c.t0) / c.dur; if (f <= 0) return;
+    const p = at(c.x * T, c.y * T); c2.save(); c2.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) { const a = now * 2.2 + i * 1.05, r = (34 + 20 * Math.sin(now * 3 + i)) * k; c2.fillStyle = `hsla(${(now * 160 + i * 60) % 360},95%,60%,${0.22 * Math.min(1, f * 2)})`; c2.beginPath(); c2.arc(p.x + Math.cos(a) * 30 * k, p.y + Math.sin(a) * 18 * k, r, 0, 7); c2.fill(); }
+    c2.restore();
+  }
+  const cheering = (g) => { const u = cheers.get(g.id); if (u === undefined) return 0; if (u < performance.now()) { cheers.delete(g.id); return 0; } return 1; };
+  function shortLine(t) { t = String(t || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(); const m = /^[^.!?]*[.!?]/.exec(t); t = m ? m[0] : t; return t.length > 46 ? t.slice(0, 44) + '…' : t; }
+  // a speech bubble on the floor (world tiles), drawn by the renderer and gone after a few seconds
+  let says = [];
+  function floorSay(x, y, text, dur) { says = says.filter(q => !(Math.abs(q.x - x) < 1 && Math.abs(q.y - y) < 1)); says.push({ x, y, text, t: 0, dur: dur || 3 }); if (says.length > 5) says.shift(); }
   function confetti() {
     if (settings.reduceMotion) return;
     for (let i = 0; i < 24; i++) bits.push({ x: cam.x + (0.2 + Math.random() * 0.6) * canvas.width / cam.z, y: cam.y + 60 / cam.z, vx: (Math.random() - .5) * 160, vy: -Math.random() * 120, t: 0, c: `hsl(${Math.random() * 360},90%,60%)` });
@@ -1156,7 +1457,7 @@ body.bigtext #advisor{zoom:1.18}`;
   // Andy (Dec 2026): "confirm if I am hitting/buying anything. Too much of I click and it happens." The first tap on a
   // button that spends or sells only asks; a second tap on the same button within 3 seconds does it. Panels redraw
   // several times a second, so the question lives in its own bubble and the button is matched by its id or data key.
-  const SPEND_SEL = '#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
+  const SPEND_SEL = '[data-marge],[data-pro],#i-renew,#i-restore,#i-theme,#i-promo,#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
   let spendAsk = null, spendBubble = null;
   function spendKey(b) {
     if (b.id) return '#' + b.id;
@@ -1195,46 +1496,57 @@ body.bigtext #advisor{zoom:1.18}`;
   // Place-then-confirm (Andy, Dec 2026: "drag an item when I buy it and confirm... too much of I click and it happens").
   // Picking something to build (or Move) shows a ghost; pressing or touching the floor puts it there and dragging moves
   // it; nothing is bought or moved until ✓ in the bar (or Enter). Shift-click still places at once on a desktop.
-  let pend = null, pendKey = '', pendDrag = false;
+  let pend = null, pendKey = '', pendDrag = false, placeRot = 0; // placeRot: quarter turns of what is being placed or moved (R, right-click, ⟳)
   const curKey = () => (moving ? 'm' + moving : tool ? 't' + tool : '');
-  function mouseGhost() { const d = DEFS[activeType()]; return { x: mouse.tx - Math.floor(d.w / 2), y: mouse.ty - Math.floor(d.h / 2) }; }
+  const ghostDims = () => Sim.dimsOf(activeType(), placeRot);
+  function mouseGhost() { const d = ghostDims(); return { x: mouse.tx - Math.floor(d.w / 2), y: mouse.ty - Math.floor(d.h / 2) }; }
   function ghostPos() { if (pendKey !== curKey()) { pend = null; pendKey = curKey(); } return pend ? { x: pend.x, y: pend.y } : mouseGhost(); }
   function setPend() { if (!activeType()) return; pendKey = curKey(); pend = mouseGhost(); updateGhost(); }
   function pendAtCentre() { // touch screens have no hover, so the ghost starts in the middle of the view
-    if (!activeType() || pend) return; const d = DEFS[activeType()];
+    if (!activeType() || pend) return; const d = ghostDims();
     const cx = Math.floor((cam.x + canvas.width / cam.z / 2) / T), cy = Math.floor((cam.y + canvas.height / cam.z / 2) / T);
     pendKey = curKey(); pend = { x: Math.max(0, Math.min(W - d.w, cx - Math.floor(d.w / 2))), y: Math.max(0, Math.min(H - d.h, cy - Math.floor(d.h / 2))) }; updateGhost();
   }
   function confirmPlace(keepTool) {
     if (!sim || !activeType()) return false; const p = ghostPos();
-    if (moving) { const r = Sim.move(sim, moving, p.x, p.y); if (r.ok) { moving = null; pend = null; sfx('build'); refreshAll(true); return true; } sfx('bad'); toast(r.reason); return false; }
-    const placed = tool, r = Sim.place(sim, tool, p.x, p.y);
-    if (!r.ok) { sfx('bad'); toast(r.reason); return false; }
+    if (moving) { const r = Sim.move(sim, moving, p.x, p.y, placeRot); if (r.ok) { moving = null; pend = null; sfx('build'); refreshAll(true); return true; } sfx('bad'); say(r.reason); return false; }
+    const placed = tool, r = Sim.place(sim, tool, p.x, p.y, placeRot);
+    if (!r.ok) { sfx('bad'); say(r.reason); return false; }
     sfx('build'); pend = null;
     // attractions and amenities drop the tool after one (a first-timer built three lanes by clicking on); decor keeps it for rows. Shift keeps any tool.
     if (!keepTool && DEFS[placed].cat !== 'decor') { tool = null; refreshItems(); if (DEFS[placed].kind !== 'decor') toast(DEFS[placed].name + ' built. Click it to see its numbers, or pick the next thing.'); }
     refreshAll(true); updateGhost(); return true;
   }
-  function cancelPlace() { moving = null; tool = null; pend = null; refreshItems(); }
+  function cancelPlace() { moving = null; tool = null; pend = null; placeRot = 0; refreshItems(); }
+  // turn what is in hand a quarter turn (it turns about its middle, so it stays where you put it)
+  function rotateGhost() {
+    if (!activeType()) return; const d0 = ghostDims(), p = ghostPos(); placeRot = (placeRot + 1) & 3; const d1 = ghostDims();
+    pendKey = curKey(); pend = { x: Math.max(0, Math.min(W - d1.w, Math.round(p.x + d0.w / 2 - d1.w / 2))), y: Math.max(0, Math.min(H - d1.h, Math.round(p.y + d0.h / 2 - d1.h / 2))) };
+    sfx('ui'); placeSig = ''; updateGhost();
+  }
+  function rotateSel() {
+    if (!sim || !sel || sel.kind !== 'obj') return false; const o = sim.objects.find(q => q.id === sel.id); if (!o) return false;
+    const r = Sim.rotate(sim, o.id); sfx(r.ok ? 'build' : 'bad'); floatText(o.x + o.w / 2, o.y, r.ok ? '\u27F3 Turned' : r.reason, r.ok ? '#fff' : '#ff9aa8'); const ie = $('inspector'); if (ie) ie._h = ''; refreshAll(true); return r.ok;
+  }
   let placeBar = null, placeSig = '';
   function renderPlaceBar() {
     if (!placeBar) {
       const st = $('stage'); if (!document.createElement || !st || !st.appendChild) return;
       const el = document.createElement('div'); if (!el || !el.classList) return; el.id = 'placebar';
       if (el.setAttribute) { el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Confirm placement'); }
-      el.onclick = (e) => { const b = e && e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled) return; if (b.dataset.pb === 'ok') confirmPlace(false); else { sfx('ui'); cancelPlace(); } };
+      el.onclick = (e) => { const b = e && e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled) return; if (b.dataset.pb === 'ok') confirmPlace(false); else if (b.dataset.pb === 'rot') rotateGhost(); else { sfx('ui'); cancelPlace(); } };
       st.appendChild(el); placeBar = el;
     }
     const t = mode === 'play' && !modalOpen ? activeType() : null;
     if (!t) { if (placeSig !== 'off') { placeSig = 'off'; placeBar.classList.add('hidden'); } return; }
     const d = DEFS[t], have = !!pend, cost = moving ? 0 : Sim.costOf(sim, t), poor = !moving && sim.cash < cost;
-    const sig = [t, moving, have, ghostOk.ok, ghostOk.reason, cost, poor].join('|'); if (sig === placeSig) return; placeSig = sig;
+    const sig = [t, moving, have, ghostOk.ok, ghostOk.reason, cost, poor, placeRot].join('|'); if (sig === placeSig) return; placeSig = sig;
     const msg = !have ? (canHover ? 'Click the floor where it should go. You can drag it, then confirm.' : 'Drag it where it should go, then confirm.') : poor ? 'Not enough cash (' + money(cost) + ').' : ghostOk.ok ? 'Drag to adjust, or confirm.' : (ghostOk.reason || "It doesn't fit here.");
     const okTxt = moving ? '✓ Move here' : '✓ Buy ' + money(cost);
-    placeBar.innerHTML = `<div class="pb-t"><b>${moving ? 'Move: ' : ''}${d.name}</b><small>${msg}</small></div><button data-pb="ok" class="go" ${have && ghostOk.ok && !poor ? '' : 'disabled'}>${okTxt}</button><button data-pb="no">✕ Cancel</button>`;
+    placeBar.innerHTML = `<div class="pb-t"><b>${moving ? 'Move: ' : ''}${d.name}</b><small>${msg}</small></div><button data-pb="rot" title="Turn it a quarter turn (R, or right-click)" aria-label="Turn it" style="min-width:44px;min-height:44px">\u27F3</button><button data-pb="ok" class="go" ${have && ghostOk.ok && !poor ? '' : 'disabled'}>${okTxt}</button><button data-pb="no">✕ Cancel</button>`;
     placeBar.classList.remove('hidden');
   }
-  function updateGhost() { if (activeType() && sim) { const p = ghostPos(); ghostOk = moving ? Sim.canMove(sim, moving, p.x, p.y) : Sim.canPlace(sim, tool, p.x, p.y); } }
+  function updateGhost() { if (activeType() && sim) { const p = ghostPos(); ghostOk = moving ? Sim.canMove(sim, moving, p.x, p.y, placeRot) : Sim.canPlace(sim, tool, p.x, p.y, { rot: placeRot }); } }
 
   canvas.addEventListener('mousemove', setMouse);
   canvas.addEventListener('mousemove', (e) => { if (pendDrag && (e.buttons & 1) && activeType()) setPend(); });
@@ -1264,23 +1576,28 @@ body.bigtext #advisor{zoom:1.18}`;
   const canHover = !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
   canvas.addEventListener('mousemove', (e) => { if (!canHover || !sim) return; hoverHit = hitAt(mouse.px, mouse.py); showHover(e.clientX, e.clientY); });
   canvas.addEventListener('mouseleave', () => { hoverHit = null; if (hoverEl) hoverEl.classList.add('hidden'); });
-  let pan = null; const keysDown = new Set();
+  let pan = null, lastEmpty = null; const keysDown = new Set();
   canvas.addEventListener('wheel', (e) => {
     if (mode !== 'play' || modalOpen) return; if (e.preventDefault) e.preventDefault();
-    const r = canvas.getBoundingClientRect();
-    zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, (e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height); updateGhost();
+    const r = canvas.getBoundingClientRect(); glide = null;
+    // proportional to how far the wheel turned (Dec 8 2026: a trackpad sends dozens of small events, each used to zoom 15%)
+    const dy = (e.deltaY || 0) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), f = Math.max(1 / 1.15, Math.min(1.15, Math.exp(-dy * 0.0015)));
+    zoomAt(f, (e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height); updateGhost();
   }, { passive: false });
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 1 || e.button === 2) { if (e.preventDefault) e.preventDefault(); pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false }; } });
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 1 || e.button === 2) { if (e.preventDefault) e.preventDefault(); glide = null; pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false }; } });
   canvas.addEventListener('mousemove', (e) => {
-    if (!pan) return; const r = canvas.getBoundingClientRect(), k = canvas.width / r.width / cam.z;
+    if (!pan) return; if (e.buttons !== undefined && !(e.buttons & 6)) { pan = null; return; } // the button came up outside the window: the drag is over (Dec 8 2026: the view kept sliding with the mouse, "controls go crazy")
+    const r = canvas.getBoundingClientRect(), k = canvas.width / r.width / cam.z;
     const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 5) pan.moved = true;
     if (pan.moved) { cam.x = pan.cx - dx * k; cam.y = pan.cy - dy * k; clampCam(); }
   });
   window.addEventListener('mouseup', () => { if (pan && pan.moved) pan.justPanned = true; setTimeout(() => { pan = null; }, 0); });
-  $('z-in').onclick = () => { zoomAt(1.25); sfx('ui'); }; $('z-out').onclick = () => { zoomAt(1 / 1.25); sfx('ui'); }; $('z-fit').onclick = () => { fitView(); sfx('ui'); };
+  $('z-in').onclick = () => { glide = null; zoomAt(1.25); sfx('ui'); }; $('z-out').onclick = () => { glide = null; zoomAt(1 / 1.25); sfx('ui'); }; $('z-fit').onclick = () => { centerView(); sfx('ui'); };
+  { const zf = $('z-fit'); if (zf && zf.setAttribute) { zf.setAttribute('title', 'Center: fit your floor on screen (0). Again: the whole lot.'); zf.setAttribute('aria-label', 'Center the view on your floor'); } }
   if ($('z-3d')) $('z-3d').onclick = () => { sfx('ui'); setView3d(!settings.view3d); };
   canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
-  canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (pan && (pan.moved || pan.justPanned)) return; if (moving) { moving = null; } else if (tool) { tool = null; refreshItems(); } });
+  // right-click: while placing it turns the item (Esc or ✕ cancels); otherwise, in calm play, the choices at the object
+  canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (pan && (pan.moved || pan.justPanned)) return; if (activeType()) { rotateGhost(); return; } if (mode === 'play' && !modalOpen && sim) { setMouse(e); openRadialAt(e.clientX, e.clientY); } });
   canvas.addEventListener('mousedown', (e) => {
     if (mode !== 'play' || modalOpen || e.button !== 0) return;
     audio(); setMouse(e);
@@ -1290,35 +1607,44 @@ body.bigtext #advisor{zoom:1.18}`;
       pendDrag = true; sfx('ui'); return;
     }
     { const R = lbRect(sim); if (mouse.px >= R.x && mouse.px <= R.x + R.w && mouse.py >= R.y && mouse.py <= R.y + R.h) { sfx('ui'); scoreboardModal(); return; } }
-    // selection: guests, staff, then objects
+    // selection: a waiting problem's marker first, then guests, staff, then objects
     const fx = mouse.px / T, fy = mouse.py / T;
+    if (performance.now() < lpUntil) return; // a long-press just opened the choices: the tap that follows it is not a tap
+    if (radialEl && !radialEl.classList.contains('hidden')) closeRadial();
+    if (calm()) { const t = fixTargetAt(fx, fy); if (t) { doTap(t); return; } } // tap to fix: no card in between
+    { const p = problemAt(fx, fy); if (p) { sfx('ui'); problemModal(p.id); return; } }
     let hit = null, best = 0.7;
     for (const g of sim.guests) { const d = Math.hypot(g.x - fx, g.y - fy); if (d < best) { best = d; hit = { kind: 'guest', id: g.id }; } }
     for (const s of sim.staff) { const d = Math.hypot(s.x - fx, s.y - fy); if (d < best + 0.1) { best = d; hit = { kind: 'staff', id: s.id }; } }
     if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
+    if (!hit && sim) { const tx = Math.floor(fx), ty = Math.floor(fy), nx = Sim.PLOTS[sim.plot + 1], P = Sim.PLOTS[sim.plot];
+      if (nx && !Sim.walkable(sim, tx, ty) && tx >= nx.x0 && tx < nx.x1 && ty >= nx.y0 && ty < nx.y1 && !(tx >= P.x0 && tx < P.x1 && ty >= P.y0 && ty < P.y1)) { sfx('ui'); landModal(); return; } }
+    if (!hit) { const now = performance.now(); if (lastEmpty && now - lastEmpty.t < 400 && Math.hypot(e.clientX - lastEmpty.x, e.clientY - lastEmpty.y) < 36) { lastEmpty = null; centerView(); sfx('ui'); return; } lastEmpty = { t: now, x: e.clientX, y: e.clientY }; } // double-tap empty floor: Center (Dec 8 2026)
     sel = hit; sfx('ui'); refreshInspector();
-    if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal(); }
+    if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal();
+      if (o && o.type === 'desk') { const L = Sim.deskLine(sim, o.id); if (L.length) { deskTake = L[0].id; refreshDeskCard(true); } else say('Nobody is waiting at the Front Desk.'); } }
   });
 
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; tool = null; sfx('ui'); buildTabs(); });
   document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { setSpeed(+b.dataset.speed); });
   $('btn-data').onclick = () => { if (mode === 'play') dataModal(); };
-  $('btn-contracts').onclick = () => { if (mode === 'play') { if (!Sim.contractsOpen(sim)) { toast('Contracts unlock at 1 star.'); return; } dataModal('contracts'); } };
+  $('btn-contracts').onclick = () => { if (mode === 'play') { if (!Sim.contractsOpen(sim)) { say('Contracts unlock at 1 star.'); return; } dataModal('contracts'); } };
   $('btn-menu').onclick = () => { if (mode === 'play') pauseMenu(); };
-  function startMove(id) { if (!sim || !sim.objects.some(o => o.id === id)) return; moving = id; tool = null; sfx('ui'); refreshItems(); updateGhost(); }
+  function startMove(id) { if (!sim || !sim.objects.some(o => o.id === id)) return; moving = id; placeRot = Sim.rotOf(sim.objects.find(o => o.id === id)); tool = null; sfx('ui'); refreshItems(); updateGhost(); }
   function setSpeed(s) { if (mode !== 'play') return; speed = s; if (s) lastSpeed = s; sfx('ui'); }
   window.addEventListener('keyup', (e) => { keysDown.delete(e.key); });
   window.addEventListener('keydown', (e) => {
-    if (mode === 'play' && !modalOpen) { if (keyIs(e, 'zoomIn')) { zoomAt(1.25); return; } if (keyIs(e, 'zoomOut')) { zoomAt(1 / 1.25); return; } if (keyIs(e, 'fit')) { fitView(); return; } if (e.key.startsWith('Arrow')) { keysDown.add(e.key); if (e.preventDefault) e.preventDefault(); return; } }
+    if (mode === 'play' && !modalOpen) { if (keyIs(e, 'zoomIn')) { zoomAt(1.25); return; } if (keyIs(e, 'zoomOut')) { zoomAt(1 / 1.25); return; } if (keyIs(e, 'fit')) { centerView(); return; } if (e.key.startsWith('Arrow')) { keysDown.add(e.key); if (e.preventDefault) e.preventDefault(); return; } }
     if (bo && (e.key === ' ' || e.key === 'Enter')) { if (e.preventDefault) e.preventDefault(); boLock(); return; }
     if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
     if (e.key === 'Escape') {
       if (modalOpen) { return; }
-      if (mode === 'play') { if (moving || tool) { cancelPlace(); } else if (sel) { sel = null; } else pauseMenu(); }
+      if (mode === 'play') { if (radialEl && !radialEl.classList.contains('hidden')) { closeRadial(); } else if (moving || tool) { cancelPlace(); } else if (sel) { sel = null; } else pauseMenu(); }
       return;
     }
     if (mode !== 'play' || modalOpen) return;
     if (e.key === 'Enter' && activeType()) { if (e.preventDefault) e.preventDefault(); confirmPlace(false); return; }
+    if (keyIs(e, 'rotate') && !e.ctrlKey && !e.metaKey) { if (activeType()) { rotateGhost(); return; } if (sel && sel.kind === 'obj') { rotateSel(); return; } }
     if (keyIs(e, 'pause')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
     else if (keyIs(e, 'speed1')) setSpeed(1); else if (keyIs(e, 'speed2')) setSpeed(2); else if (keyIs(e, 'speed3')) setSpeed(4);
     else if (keyIs(e, 'sell') && sel && sel.kind === 'obj') { Sim.sell(sim, sel.id); sel = null; sfx('build'); }
@@ -1363,14 +1689,27 @@ body.bigtext #advisor{zoom:1.18}`;
   function drawFloor(s, now) {
     const plot = Sim.PLOTS[s.plot];
     Clay.floor(ctx, { W, H, T, plot, ent: Sim.ENTRANCE, last: plot === Sim.PLOTS[Sim.PLOTS.length - 1] }); // clay tiles, rope, brick walls, welcome mat (clay.js)
+    { const E = Sim.ENTRANCE; ctx.fillStyle = 'rgba(216,207,168,.85)'; ctx.fillRect((E.x - 2) * T, plot.y1 * T, (E.w + 4) * T, (H - plot.y1) * T - 12); } // the lobby from the door to the floor
+    const nx = Sim.PLOTS[s.plot + 1];
+    if (nx) { // the next piece of land: dashed outline and a sign you can tap (fix 2: make expansion a visible goal)
+      ctx.save(); ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255,210,63,.55)'; ctx.lineWidth = 3; ctx.strokeRect(nx.x0 * T + 2, nx.y0 * T + 2, (nx.x1 - nx.x0) * T - 4, (nx.y1 - nx.y0) * T - 4); ctx.restore();
+      const afford = s.cash >= nx.cost, col = afford ? '#2f7d4f' : '#5a4570', sy = (plot.y0 + plot.y1) / 2 * T;
+      for (const [a, b] of [[nx.x0, plot.x0], [plot.x1, nx.x1]]) { if (b - a < 2) continue; const sx = (a + b) / 2 * T, w = Math.min((b - a) * T - 10, 150); // a sign on each new strip of land
+        Clay.tablet(ctx, sx - w / 2, sy - 46, w, 92, col); label(afford ? '\u{1F3D7}' : '\u{1F512}', sx, sy - 18, '#fff', 22); label(afford ? 'EXPAND' : 'MORE FLOOR', sx, sy + 6, '#ffe9b8', 13); label(money(nx.cost), sx, sy + 24, afford ? '#b9ffd2' : '#ffe9b8', 15); label(afford ? 'tap here' : 'save up', sx, sy + 39, '#ffffffb0', 10); }
+    }
   }
 
   const BALL_COLS = ['#3b6fd4', '#d4533b', '#3bb36f', '#a35bd4'];
   // overhead score monitor: bowler, running score and a 10-frame strip (2D draws it above the lane; 3D floats it over the lane's head)
   function laneMonitor(o, x, y, w) {
-      const mx = x + 2, my = y - 17, mw = w - 4, mh = 17; let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
+      const mx = x + 2, my = y - 17, mw = w - 4, mh = 17;
+      { const dl = curS && Sim.decoOnLane(curS, o.id); // league night: the monitors switch to the standings
+        if (dl && (dl.kind === 'league' || dl.kind === 'tournament')) { Clay.tablet(ctx, mx, my, mw, mh, '#0b2a5a'); ctx.font = 'bold 7px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left';
+          if (dl.kind === 'league' && dl.teams) { ctx.fillStyle = '#7bb4ff'; ctx.fillText('BLUE ' + dl.teams[0], mx + 4, my + 8); ctx.fillStyle = '#ff8a95'; ctx.fillText('RED ' + dl.teams[1], mx + 4, my + 15); }
+          else { const st = Sim.tourneyStandings(curS); ctx.fillStyle = '#ffd23f'; ctx.fillText('1. ' + (st[0] ? st[0].name.split(' ')[0] + ' ' + st[0].total : '---'), mx + 4, my + 8); ctx.fillStyle = '#fff0d2'; ctx.fillText('2. ' + (st[1] ? st[1].name.split(' ')[0] + ' ' + st[1].total : '---'), mx + 4, my + 15); }
+          return; } } let nm = 'LANE ' + (curS.objects.filter(q => q.type === 'lane').indexOf(o._src || o) + 1), sc2 = '', done = 0, cur = -1, marks = [];
       const fr = (rolls) => Bowling.scoreGame(rolls).frames;
-      if (o.anim) { const rl = o.anim.rolls.slice(0, o.anim.idx || 0), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
+      if (o.anim) { const rl = o.anim.rolls.slice(0, curDone(o.anim)), F = fr(rl); nm = o.anim.name; done = F.filter(f => f.score !== null).length; sc2 = String(done ? F.filter(f => f.score !== null).slice(-1)[0].score : 0); cur = Math.min(9, F.filter(f => f.complete !== false && f.rolls && f.rolls.length && (f.rolls[0] === 10 || f.rolls.length > 1)).length); marks = F.map(f => f.rolls && f.rolls[0] === 10 ? 'X' : f.rolls && f.rolls.length > 1 && f.rolls[0] + f.rolls[1] === 10 ? '/' : ''); }
       else if (o.lastScore) { nm = o.lastScore.name; sc2 = String(o.lastScore.total); done = 10; }
       Clay.tablet(ctx, mx, my, mw, mh, '#2f1d45');
       ctx.font = 'bold 7px "Trebuchet MS", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = o.anim || o.lastScore ? '#fff0d2' : '#8d76a8'; ctx.fillText(nm.length > 9 ? nm.slice(0, 8) + '.' : nm, mx + 5, my + 8);
@@ -1384,22 +1723,48 @@ body.bigtext #advisor{zoom:1.18}`;
     const px = x + info.sx + info.sw / 2, py0 = y + 8 + 17, ballCol = BALL_COLS[o.id % 4], hoodP = { x: x + w - 13, y: y + h - 15 }, gw = Math.max(5, w * 0.13);
     // score plate (bottom-left of the approach), then the ball-return hood
     let txt = 'LANE', col = '#b99ad0';
-    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, o.anim.idx || 0)).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
+    if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, curDone(o.anim))).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
     else if (o.lastScore) { txt = String(o.lastScore.total); col = '#ffd23f'; }
     Clay.tablet(ctx, x + 5, y + h - 15, 25, 11, '#4a2d5e'); label(txt, x + 17.5, y + h - 6.4, col, txt === 'LANE' ? 6.5 : 8.5);
     if (!(typeof View3D !== 'undefined' && View3D.on)) laneMonitor(o, x, y, w);
     Clay.hood(ctx, hoodP.x, hoodP.y, 0.7);
     // the whole throw: bowler walks up, swings, ball curves down the lane, pins scatter, sweep bar, respot, ball return
     const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 36, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
-    if (o.anim) {
-      const a = o.anim, n = a.rolls.length, idx = a.idx || 0, tl = Clay.sliceTimeline(a.sub || 0, idx === 0, a.seq ? !!a.next : idx + 1 < n, a.fast !== false, !!(a.seq && a.next && a.players[a.next[0]].guest !== a.guest));
-      const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), knocked = a.rolls[idx], gst = curS && curS.guests.find(q => q.id === a.guest);
-      g.key = o.id + ':' + a.guest + ':' + idx; g.before = before; g.after = Math.max(0, before - knocked); g.respotTo = idx + 1 < n ? Bowling.pinsStanding(a.rolls.slice(0, idx + 1)) : 10;
-      g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph; g.walk = tl.walk; g.carry = tl.carry; g.hoodBall = tl.hoodBall; g.hoodT = ((a.sub || 0) - (a.fast !== false ? 0.52 : 0.72)) * 5; g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
-      const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
-      g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid };
+    if (o.anim && o.anim.plan) { // the bowling rhythm (Dec 8 2026): Sim.animLane says whose turn, which phase and how far
+      const a = o.anim, n = a.rolls.length, idx = Math.min(a.idx || 0, n - 1), ph = a.ph, pt = a.pt || 0, gst = curS && curS.guests.find(q => q.id === a.guest);
+      const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), sm = (k) => k * k * (3 - 2 * k), seg = (lo, hi) => Math.max(0, Math.min(1, (pt - lo) / (hi - lo)));
+      g.key = o.id + ':' + a.guest + ':' + idx; g.noIdleBall = true; g.hoodT = 0;
+      if (ph === 'ball') {
+        const tl = Clay.sliceTimeline(pt, true, false, true, false), knocked = a.rolls[idx];
+        g.before = before; g.after = Math.max(0, before - knocked); g.respotTo = 10; g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph;
+        g.cel = knocked === 0 && before > 0 ? 'gutter' : knocked === before ? (before === 10 ? 'strike' : 'spare') : null;
+      } else {
+        const after = (ph === 'react' || ph === 'back' || ph === 'beat') ? 10 : before; g.before = g.after = g.respotTo = after; g.vt = -1; g.ballP = null; g.ph = null;
+        if (ph === 'pick') { g.walk = 1; g.carry = pt > 0.6; g.hoodBall = !g.carry; }                                   // at the ball return: the ball pops up, they lift it
+        else if (ph === 'aim') { g.walk = 1 - sm(seg(0, 0.55)); g.carry = true; if (pt > 0.55) g.ph = 0.3 * seg(0.55, 1); } // step up, pause, line up
+        else if (ph === 'fetch') { const out = seg(0, 0.3), back = seg(0.55, 0.85); g.walk = sm(out) * (1 - sm(back)); g.carry = pt > 0.45; g.hoodBall = pt > 0.15 && pt <= 0.45; if (pt > 0.85) g.ph = 0.3 * seg(0.85, 1); }
+        else if (ph === 'react') { g.walk = 0; const v = Math.floor(hash(a.guest * 7 + idx) * 2), r = a.res;
+          g.mood = r === 'strike' ? (v ? 'cheer' : 'pump') : r === 'spare' ? (v ? 'pump' : 'cheer') : r === 'good' ? 'pump' : r === 'bad' ? (v ? 'sad' : 'slump') : 'shrug'; g.mt = pt * 0.6;
+          if ((r === 'strike' || r === 'spare') && pt < 0.85) label(r === 'strike' ? 'STRIKE!' : 'SPARE!', cx, y + h * 0.45 - pt * 10, r === 'strike' ? '#ffd23f' : '#7bd88f', 11);
+          else if (r === 'bad' && pt < 0.8) label(['Ugh!', 'Nooo!', 'Rigged!', 'Gutter...'][Math.floor(hash(a.guest + idx) * 4)], cx, y + h - 46, '#ff9aa8', 9); }
+      }
+      if (ph !== 'up' && ph !== 'back' && ph !== 'beat') { // on the approach: the clay bowler (walking up and back is the guest's own figure: seatAtTable)
+        const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
+        g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid, mood: g.mood || null, mt: g.mt || 0 };
+      }
+    } else if (o.anim) { // a game from an older save: no rhythm, just the throw
+      const a = o.anim, n = a.rolls.length, idx = Math.min(a.idx || 0, n - 1), tl = Clay.sliceTimeline(a.sub || 0, idx === 0, idx + 1 < n, a.fast !== false, false);
+      g.before = Bowling.pinsStanding(a.rolls.slice(0, idx)); g.after = Math.max(0, g.before - a.rolls[idx]); g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph;
     }
     Clay.bowlScene(ctx, g);
+    const dl = curS && Sim.decoOnLane(curS, o.id);
+    if (dl) {
+      const K = Sim.DECO_KINDS[dl.kind] || {};
+      if (K.bumpers) for (const bx of [x + 3.5, x + w - 8.5]) { ctx.fillStyle = '#ffd23f'; rrect(bx, y + 18, 5, h - 50, 2.5); ctx.fill(); ctx.fillStyle = '#ff70a6'; for (let yy = y + 26; yy < y + h - 34; yy += 22) ctx.fillRect(bx, yy, 5, 4); } // bumper rails over the gutters
+      if (dl.kind === 'theme') { const a = 0.35 + (settings.reduceMotion ? 0 : 0.2 * Math.sin(now * 4 + o.id)); ctx.strokeStyle = `rgba(157,78,221,${a})`; ctx.lineWidth = 4; ctx.strokeRect(x + 3, y + 3, w - 6, h - 6); ctx.strokeStyle = `rgba(76,201,240,${a})`; ctx.lineWidth = 2; ctx.strokeRect(x + 7, y + 7, w - 14, h - 14); }
+      if (dl.kind === 'birthday') { ctx.fillStyle = 'rgba(255,112,166,.10)'; ctx.fillRect(x, y, w, h); }
+      if (dl.kind === 'wedding') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, w - 4, h - 4); }
+    }
   }
   function drawBumper(o, now) {
     Clay.item(ctx, 'bumper', o.x * T, o.y * T, o.w * T, o.h * T, now, { id: o.id, n: o.users.length }); // clay arena + bumper cars (clay.js)
@@ -1417,15 +1782,36 @@ body.bigtext #advisor{zoom:1.18}`;
   function drawObject(o, now) {
     const d = DEFS[o.type];
     if (d.kind !== 'decor') { const a = Sim.accessOf(o); ctx.fillStyle = 'rgba(255,210,63,.22)'; ctx.fillRect(a.x * T, a.y * T, T, T); }
-    if (o.type === 'lane') drawLane(o, now); else if (o.type === 'bumper') drawBumper(o, now); else if (o.type === 'laser') drawLaser(o, now); else drawSmall(o, now);
+    drawTurned(o, now);
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
     if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
     if (o.broken) Clay.broken(ctx, x, y, w, h, now);
+    if (o.closed) { ctx.save(); ctx.fillStyle = 'rgba(30,20,40,.45)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke(); ctx.setLineDash([]); Clay.tablet(ctx, x + w / 2 - 34, y + h / 2 - 10, 68, 20, '#a4161a'); label('CLOSED', x + w / 2, y + h / 2 + 5, '#fff', 12); ctx.restore(); }
+    if (o.type === 'desk') { const away = curS.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(curS, o.id)) label('\u2615 CLERK ON BREAK ' + Sim.realSecs(away.brk.left, true), x + w / 2, y + h + 12, '#ffd23f', 10); }
+    if (o.type === 'desk') { drawDeskRope(o); const n = Sim.deskLine(curS, o.id).length; if (n) Clay.badge(ctx, x + w - 4, y - 4, 10, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 12); if (!Sim.deskClerk(curS, o.id) && curS.humanDesk && n) label('TAP TO CHECK IN', x + w / 2, y - 6, '#ffd23f', 10); }
+    if (o.pins) label(o.pins + ' pins missing', x + w / 2, y + 22, '#ff9aa8', 9);
     if (o.resv) { ctx.save(); ctx.fillStyle = 'rgba(255,210,63,0.22)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); ctx.setLineDash([]); ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; const tw = Math.min(w, 58); ctx.fillRect(x + w / 2 - tw / 2, y + 2, tw, 13); ctx.fillStyle = '#2b1a00'; ctx.fillText('RESERVED', x + w / 2, y + 12); ctx.restore(); }
     { const al = (curAlerts || []).find(a => a.level === 'bad' && a.types.includes(o.type)); if (al) Clay.badge(ctx, x + w - 6, y + 6, 9, Math.floor(now * 3) % 2 ? '#ff2d55' : '#b00020', '!', '#fff', 13); }
-    if (o.queue.length) { const a = Sim.accessOf(o); Clay.badge(ctx, a.x * T + 26, a.y * T + 8, 8, '#2a1838', String(o.queue.length), '#ffd23f', 11); }
+    if (o.queue.length && o.type !== 'desk') { const a = Sim.accessOf(o); Clay.badge(ctx, a.x * T + 26, a.y * T + 8, 8, '#2a1838', String(o.queue.length), '#ffd23f', 11); }
     if (moving === o.id) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y, w, h); }
     if (sel && sel.kind === 'obj' && sel.id === o.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 + Math.sin(now * 6); ctx.strokeRect(x - 2, y - 2, w + 4, h + 4); }
+    if (calm() && moving !== o.id) { const fi = fixIcon(o); if (fi) { if (fi.hot && flashOn(now)) { ctx.save(); ctx.strokeStyle = 'rgba(255,45,85,.85)'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore(); } drawFixFlash(ctx, x + 8, y + 8, 1, fi.icon, now, fi.hot); } }
+  }
+  // which flashing badge an object wears in calm play (null: nothing for a tap to fix)
+  function fixIcon(o) {
+    if (o.type === 'desk') return curS.humanDesk && Sim.deskLine(curS, o.id).length && !Sim.deskClerk(curS, o.id) ? { icon: '\u{1F6CE}', hot: Sim.deskLine(curS, o.id).length >= 3 } : null;
+    if ((curS.decos || []).some(d => d.ask && !d.ask.done && !d.ask.missed && d.lanes[0] === o.id)) return { icon: '\u{1F382}', hot: false };
+    if (!Sim.needsFix(o)) return null;
+    if (curS.staff.some(q => q.type === 'handyman' && q.target === o.id)) return o.broken ? { icon: '\u23F3', hot: false } : null; // help is on the way
+    return { icon: o.closed ? '\u{1F6A7}' : '\u{1F527}', hot: o.broken || o.closed };
+  }
+  // an item drawn turned: its art is drawn in its own unturned frame and turned about its middle (Dec 7 2026)
+  function drawTurned(o, now) {
+    const fn = o.type === 'lane' ? drawLane : o.type === 'bumper' ? drawBumper : o.type === 'laser' ? drawLaser : drawSmall, r = Sim.rotOf(o);
+    if (!r) { fn(o, now); return; }
+    const w0 = r & 1 ? o.h : o.w, h0 = r & 1 ? o.w : o.h, cx = (o.x + o.w / 2) * T, cy = (o.y + o.h / 2) * T;
+    const p = Object.create(o); p.x = o.x + o.w / 2 - w0 / 2; p.y = o.y + o.h / 2 - h0 / 2; p.w = w0; p.h = h0; p._src = o;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(r * Math.PI / 2); ctx.translate(-cx, -cy); try { fn(p, now); } finally { ctx.restore(); }
   }
 
   let curS = null;
@@ -1434,11 +1820,13 @@ body.bigtext #advisor{zoom:1.18}`;
     if (g.state === 'using' && curS) { const ro = curS.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4) + Math.sin(now * 5 + g.id) * 0.05; } else seatAtTable(curS, g); }
     else g._px = undefined;
     if (g.state === 'using' && curS) { // a guest bowling on a lane is shown as the clay bowler on the approach instead (drawLane)
-      const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && q.anim.guest === g.id);
+      const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && (q.anim.plan ? Sim.bowlerOnLane(q, g.id) : q.anim.guest === g.id));
       if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lo.x * T + lo.w * T / 2, lo.y * T + lo.h * T - 24, 14, 0, 7); ctx.stroke(); } return; }
     }
-    const { x, y } = guestXY(g);
-    const bob = (g.state === 'walk' || g.state === 'leaving') ? Math.sin(now * 12 + g.id) * 1.5 : 0;
+    const ch = cheering(g), gp = guestXY(g), x = gp.x, y = gp.y - (gp.lift || 0) * T - (ch && !settings.reduceMotion ? Math.abs(Math.sin(now * 9 + g.id)) * 7 : 0);
+    const bob = (g.state === 'walk' || g.state === 'leaving' || g._walkB) ? Math.sin(now * 12 + g.id) * 1.5 : 0;
+    if (ch) label('\u{1F64C}', x, y - 21, '#ffe08a', 12); // celebrating (Dec 8 2026)
+    if (g._five && g.state === 'using') label('\u270B', x + 7, y - 20, '#ffe08a', 11); // high five
     const sz = g.kind === 'kid' ? 0.8 : 1, jx = Clay.jit(g.id, now, 0.5), jy = Clay.jit(g.id + 3, now, 0.5);
     ctx.fillStyle = 'rgba(25,8,35,.28)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 8, 7 * sz, 3, 0, 0, 7); ctx.fill();
     const bw = 12 * sz, bh = 13 * sz;
@@ -1449,20 +1837,42 @@ body.bigtext #advisor{zoom:1.18}`;
     Clay.blob(ctx, x - 4.6 * sz + jx, y - 12 * sz + bob + jy, 9.2 * sz, 9.2 * sz, 4.6 * sz, skin(g.id), { shadow: false, prints: false });
     ctx.fillStyle = '#2a1830'; ctx.fillRect(x - 2.4 * sz + jx, y - 8.4 * sz + bob + jy, 1.5, 1.8); ctx.fillRect(x + 1.2 * sz + jx, y - 8.4 * sz + bob + jy, 1.5, 1.8);
     { const P = pal(), hi = g.mood > 60, mid = g.mood > 35; ctx.fillStyle = hi ? P.good : mid ? P.warn : P.bad; const bw = settings.colorblind ? (hi ? 8 : mid ? 5 : 2) : 6; ctx.fillRect(x - bw / 2, y - 14 + bob, bw, 2); }
+    if (g.hat === 'party') { ctx.fillStyle = BALLOONS[g.id % 6]; ctx.beginPath(); ctx.moveTo(x - 3.5 * sz, y - 11.5 * sz + bob); ctx.lineTo(x + 3.5 * sz, y - 11.5 * sz + bob); ctx.lineTo(x, y - 20 * sz + bob); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - 20 * sz + bob, 1.6, 0, 7); ctx.fill(); }
+    else if (g.hat === 'veil') { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - 5, y - 14 + bob, 10, 3); }
+    if (g.marge) drawMarge(ctx, g, x, y + bob, sz);
+    else if (g.crewOf) drawCrew(ctx, g, x, y + bob, sz);
+    if (g.team !== undefined) { ctx.fillStyle = '#fff'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(g.team ? 'R' : 'B', x, y + 2 + bob); }
+    if (g.group && sel && sel.kind === 'guest' && sel.id !== g.id) { const sg = curS && curS.guests.find(q => q.id === sel.id); if (sg && sg.group === g.group) { ctx.strokeStyle = `hsl(${g.hue},90%,70%)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
     if (g.regular) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 10, 0, 7); ctx.stroke(); label('\u2605', x, y - 18 + bob, '#ffd23f', 11); }
     if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2 + bob, 11, 0, 7); ctx.stroke(); }
+    if (calm() && g.mood < 35 && g.delay <= 0) drawFixFlash(ctx, x + 8, y - 16 + bob, 0.7, '\u{1F620}', now, false);
   }
   // bowlers waiting their turn sit on the stools of the lane's table (Lane Table), if it has one
   const STOOLS = [[0.28, 0.2], [1.72, 0.2], [0.28, 0.82], [1.72, 0.82]];
   function seatAtTable(s, g) {
-    g._px = undefined;
-    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players || a.table == null || a.guest === g.id) return;
-    const t = s.objects.find(q => q.id === a.table); if (!t) return; const k = a.players.findIndex(p => p.guest === g.id); if (k < 0) return;
-    g._px = t.x + STOOLS[k][0]; g._py = t.y + STOOLS[k][1];
+    g._px = undefined; g._lift = 0; g._walkB = false; g._five = false;
+    const lo = s.objects.find(q => q.id === g.target && q.type === 'lane'), a = lo && lo.anim; if (!a || !a.players) return;
+    const k = a.players.findIndex(p => p.guest === g.id); if (k < 0) return;
+    if (Sim.bowlerOnLane(lo, g.id)) return; // up on the approach: drawn in the lane's art
+    const r = Sim.rotOf(lo), h0 = r & 1 ? lo.w : lo.h, w0 = r & 1 ? lo.h : lo.w, lp = (lx, ly) => r ? Sim.localPt(lo, lx, ly) : { x: lo.x + lx, y: lo.y + ly };
+    let seat;
+    if (a.table == null) seat = lp(0.3 + (k % 4) * 0.47, h0 + 0.38); // no Lane Table: the party waits its turn in a row behind the approach
+    else { const t = s.objects.find(q => q.id === a.table); if (!t) return; seat = { x: t.x + STOOLS[k % 4][0], y: t.y + STOOLS[k % 4][1] }; }
+    g._px = seat.x; g._py = seat.y;
+    const pt = a.pt || 0, good = a.res === 'strike' || a.res === 'spare';
+    if (a.guest === g.id && (a.ph === 'up' || a.ph === 'back')) { // the bowler stands up and walks to the ball return, or walks back and sits
+      const hood = lp(w0 - 13 / T, h0 - 15 / T + 0.15), f = a.ph === 'up' ? pt : 1 - pt, e = f * f * (3 - 2 * f);
+      g._px = seat.x + (hood.x - seat.x) * e; g._py = seat.y + (hood.y - seat.y) * e; g._walkB = pt > 0.05 && pt < 0.95;
+      if (a.ph === 'back' && good && pt > 0.6) g._five = true; // a high five as they get back to the seats
+    } else if (a.guest !== g.id && good && (a.ph === 'react' || (a.ph === 'back' && pt < 0.7))) { // mates cheer a strike or a spare
+      g._lift = Math.abs(Math.sin((typeof performance !== 'undefined' ? performance.now() / 1000 : 0) * 9 + k)) * 0.18; if (a.ph === 'back' && pt > 0.45) g._five = true;
+    }
   }
   function guestXY(g) { // where a guest stands, in world pixels (a party guest wanders their room; idle guests spread out a little)
+    if (g.away) return null; // gone home until their booked lane time (Dec 8 2026)
+    if (g.state === 'deskwait') { const p = deskSlots.get(g.id); if (p) return { x: p.x * T, y: p.y * T }; }
     const inRoom = g._px !== undefined, still = !(g.state === 'walk' || g.state === 'leaving');
-    return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0) };
+    return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0), lift: inRoom ? g._lift || 0 : 0 };
   }
   let bubbleOK = new Set();
   function drawThought(g) {
@@ -1473,6 +1883,13 @@ body.bigtext #advisor{zoom:1.18}`;
     const x = st.x * T, y = st.y * T;
     Clay.staff(ctx, x, y, st.type, { now, id: st.id, working: st.state === 'work', skin: skin(st.id) }); // clay handyman / janitor / bear mascot / guard / runner / shoe cleaner
     if (sel && sel.kind === 'staff' && sel.id === st.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 2, 14, 0, 7); ctx.stroke(); }
+    staffBubble(st, x, y - 26, 1);
+    if (calm() && curS) { const r = (curS.requests || []).some(q => q.staff === st.id); if (r || (!st.off && !Sim.OFFICE[st.type] && (st.warned || (st.stress || 0) >= 55))) drawFixFlash(ctx, x + 11, y - 22, 0.9, r ? '\u{1F4C5}' : '\u{1F635}', now, !!st.warned); }
+  }
+  // shifts (Dec 7 2026): "☕ on break 8" over a worker on a break; "⚠" over one who may quit
+  function staffBubble(st, x, y, k) {
+    if (st.off === 'break' && st.brk) Clay.bubble(ctx, '\u2615 on break ' + Sim.realSecs(st.brk.left, true), x, y);
+    else if (st.warned && !st.off) label('\u26A0 stressed', x, y + 6 * (k || 1), '#ff8fa3', 11);
   }
 
   // wall leaderboard: top 10 rounds of the week (above the plot, or tucked into the top corner when the plot reaches the wall)
@@ -1507,7 +1924,10 @@ body.bigtext #advisor{zoom:1.18}`;
     if (Sim.adClosed(s)) { const pl = Sim.PLOTS[s.plot], cx = (pl.x0 + pl.x1) * T / 2, cy = (pl.y1 - 1.6) * T; Clay.tablet(ctx, cx - 150, cy - 18, 300, 30, '#7a1f2e'); label("CLOSED: sponsor's orders", cx, cy + 2, '#ffe9b8', 14); }
     for (const l of s.litter) Clay.litter(ctx, l.x * T, l.y * T, Math.floor(l.x * 50 + l.y * 900));
     const sorted = s.objects.slice().sort((a, b) => (a.y + a.h) - (b.y + b.h));
+    computeDeskSlots(s);
     for (const o of sorted) drawObject(o, now);
+    drawDecos(s, now); drawMargeStand(s, now);
+    if (withUI) celeLights(ctx, (x, y) => ({ x, y }), 1, now);
     for (const o of sorted) {
       if (o.ghostT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; Clay.ghost(ctx, x, y, w, h, now, o.id); label('BOO', x + w / 2, y + 12, '#fff', 11); }
       if (o.wizardT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#ffe66d';
@@ -1515,14 +1935,18 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     { // perf: no per-person closures, and people outside the camera are not drawn (300 guests at 4x on a 60-object venue)
       const cx0 = vc.x - 64, cy0 = vc.y - 64, cx1 = vc.x + canvas.width / vc.z + 64, cy1 = vc.y + canvas.height / vc.z + 64, vis = [];
-      for (const g of s.guests) { const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); }
-      for (const st of s.staff) vis.push(st);
+      for (const g of s.guests) { if (g.away) continue; const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); } // away: a booked party gone home until its lane time (Dec 8 2026)
+      for (const st of s.staff) if (Sim.staffShown(st)) vis.push(st);
       vis.sort((a, b) => a.y - b.y);
       for (const p of vis) { if (p.type !== undefined) drawStaff(p, now); else drawGuest(p, now); }
     }
     if (s.pigeon) Clay.pigeon(ctx, s.pigeon.x * T, s.pigeon.y * T, now);
+    if (withUI) for (const p of (s.problems || [])) drawProblemMarker(ctx, p, p.x * T, p.y * T, 1, now);
+    if (withUI) { for (const k of skits) { k.t += dt; const p = skitPos(k.kind === 'theft' ? k : { x: k.x, y: k.y, tx: k.x, ty: k.y, t: k.t, dur: k.dur }); drawSkit(ctx, k, p.x * T, p.y * T, 1.35, now); } skits = skits.filter(k => k.t < k.dur); }
     bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (vc.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
     for (const g of s.guests) drawThought(g);
+    if (Sim.isCosmic(s) && !(s.blackout > 0)) cosmic2d(s, now);
+    if (Sim.couponToday(s)) { const pl = Sim.PLOTS[s.plot], cx = (pl.x0 + pl.x1) * T / 2, cy = pl.y0 * T + 26; Clay.tablet(ctx, cx - 120, cy - 14, 240, 26, '#c1121f'); label('\u{1F39F} COUPON DAY: ' + Sim.couponToday(s).pct + '% OFF', cx, cy + 4, '#ffe9b8', 14); }
     if (s.discoT > 0) { if (settings.reduceMotion) { ctx.fillStyle = 'rgba(190,90,255,.10)'; ctx.fillRect(0, 0, W * T, H * T); } else for (let i = 0; i < 7; i++) { const cx2 = (hash(i) * 0.5 + 0.5 * Math.sin(now * 0.7 + i * 1.3) * 0.5 + 0.25) * W * T, cy2 = (hash(i + 20) * 0.6 + 0.2 + 0.1 * Math.sin(now * 0.9 + i)) * H * T; const hue = (now * 90 + i * 50) % 360; ctx.fillStyle = `hsla(${hue},95%,60%,.14)`; ctx.beginPath(); ctx.arc(cx2, cy2, 110, 0, 7); ctx.fill(); ctx.fillStyle = `hsla(${hue},95%,65%,.12)`; ctx.beginPath(); ctx.arc(cx2, cy2, 55, 0, 7); ctx.fill(); } label('DISCO FEVER', W * T / 2, 60, '#ffd6ff', 20); }
     if (s.rain > 0) { ctx.strokeStyle = 'rgba(160,200,255,.45)'; ctx.lineWidth = 1; for (let i = 0; i < 60; i++) { const rx = hash(i) * W * T, ry = ((now * 380 + hash(i + 70) * 900) % (H * T)); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 10); ctx.stroke(); } ctx.fillStyle = 'rgba(40,60,100,.12)'; ctx.fillRect(0, 0, W * T, H * T); }
     if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, W * T, H * T); label('POWER OUTAGE', W * T / 2, 60, '#ffd23f', 22); }
@@ -1530,10 +1954,10 @@ body.bigtext #advisor{zoom:1.18}`;
     // ghost
     if (activeType() && !canHover) pendAtCentre();
     if (activeType() && (mouse.inside || pend)) {
-      const d = DEFS[activeType()], p = ghostPos();
+      const d = Object.assign({}, DEFS[activeType()], ghostDims()), p = ghostPos();
       ctx.fillStyle = ghostOk.ok ? (settings.colorblind ? 'rgba(76,201,240,.45)' : 'rgba(61,220,151,.45)') : (settings.colorblind ? 'rgba(255,159,28,.5)' : 'rgba(255,93,115,.5)'); ctx.fillRect(p.x * T, p.y * T, d.w * T, d.h * T);
       ctx.strokeStyle = ghostOk.ok ? pal().good : pal().bad; if (!ghostOk.ok && settings.colorblind) ctx.setLineDash([6, 4]); ctx.lineWidth = 2; ctx.strokeRect(p.x * T, p.y * T, d.w * T, d.h * T); ctx.setLineDash([]);
-      if (d.kind !== 'decor') { const ax = p.x + Math.floor(d.w / 2), ay = p.y + d.h; ctx.fillStyle = 'rgba(255,210,63,.4)'; ctx.fillRect(ax * T, ay * T, T, T); label('door', ax * T + T / 2, ay * T + T / 2 + 3, '#4a3300', 9); }
+      if (d.kind !== 'decor') { const A = Sim.accessOf({ x: p.x, y: p.y, w: d.w, h: d.h, rot: placeRot }), ax = A.x, ay = A.y; ctx.fillStyle = 'rgba(255,210,63,.4)'; ctx.fillRect(ax * T, ay * T, T, T); label('door', ax * T + T / 2, ay * T + T / 2 + 3, '#4a3300', 9); }
       { // UI lane: name + price tag (and the reason when it cannot go here) floats above the ghost so the cost is never a surprise
         const fs = Math.max(9, Math.min(18, 12 / cam.z)), txt = d.name + (moving ? ' (move: free)' : ' ' + money(Sim.costOf(sim, activeType()))) + (ghostOk.ok ? '' : ' - ' + (ghostOk.reason || 'blocked'));
         ctx.font = `bold ${fs}px "Trebuchet MS", sans-serif`; const tw = (ctx.measureText(txt).width || 60) + fs * 1.2, tx = Math.max(tw / 2 + 2, Math.min(W * T - tw / 2 - 2, (p.x + d.w / 2) * T)), ty = Math.max(fs * 2, p.y * T - fs * 0.6);
@@ -1543,8 +1967,9 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     // floaters + confetti
     renderPlaceBar();
-    for (const f of floaters) { f.t += dt; f.y -= 22 * dt; ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2); label(f.text, f.x, f.y, f.c, 13); ctx.globalAlpha = 1; }
-    floaters = floaters.filter(f => f.t < 1.2);
+    for (const f of floaters) { const L = f.life || 1.2; f.t += dt; f.y -= (f.life ? 10 : 22) * dt; ctx.globalAlpha = Math.max(0, Math.min(1, (L - f.t) / 0.5)); if (f.life) { ctx.font = 'bold 12px "Trebuchet MS", sans-serif'; const tw = (ctx.measureText(f.text).width || 60) + 12; ctx.fillStyle = 'rgba(26,18,40,.82)'; rrect(f.x - tw / 2, f.y - 12, tw, 17, 7); ctx.fill(); label(f.text, f.x, f.y, f.c, 12); } else label(f.text, f.x, f.y, f.c, 13); ctx.globalAlpha = 1; }
+    floaters = floaters.filter(f => f.t < (f.life || 1.2));
+    for (const q of says) { q.t += dt; ctx.globalAlpha = Math.max(0, Math.min(1, (q.dur - q.t) / 0.6)); Clay.bubble(ctx, q.text, q.x * T, q.y * T - 26); ctx.globalAlpha = 1; } says = says.filter(q => q.t < q.dur);
     for (const b of bits) { b.t += dt; b.vy += 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; Clay.bit(ctx, b.x, b.y, b.c, b.t); }
     bits = bits.filter(b => b.t < 2);
     if (focusPulse) { // "look here" ring after clicking Show on an alert or advice
@@ -1554,10 +1979,588 @@ body.bigtext #advisor{zoom:1.18}`;
     ctx.restore();
   }
 
+  // ------------------------------------------------------------------ Dec 7 2026: the Front Desk card, trouble moments, land, event decorations
+  let deskTake = 0, deskPick = { id: 0, lane: 0 }, deskSig = '', deskEl = null, skits = [];
+  function ensureDeskCard() {
+    if (deskEl) return deskEl;
+    try {
+      const h = document.head || document.documentElement;
+      if (h && !document.getElementById('desk-css')) { const st = document.createElement('style'); st.id = 'desk-css';
+        st.textContent = `#deskcard{position:absolute;left:12px;bottom:14px;z-index:25;width:min(460px,calc(100% - 20px));background:#14102af5;border:2px solid #ffd23f;border-radius:14px;padding:9px 11px;box-shadow:0 8px 22px #000a;color:#fff;font-size:13px}
+#deskcard.hidden{display:none}#deskcard .dk-h{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px}#deskcard .dk-h small{font-weight:600;color:var(--muted);font-size:12px;margin-left:auto}
+#deskcard .dots{display:inline-flex;gap:3px}#deskcard .dots i{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid #fff8}#deskcard .dots i.kid{width:10px;height:10px;margin-top:3px}
+#deskcard .pbar{height:6px;border-radius:4px;background:#ffffff22;margin:5px 0 6px;overflow:hidden}#deskcard .pbar i{display:block;height:100%;background:var(--good)}
+#deskcard .row2{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}#deskcard .row2>b{font-size:12px;color:var(--muted);min-width:44px}
+#deskcard .chip{font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;background:#ffffff18}#deskcard .chip.no{background:#ff5d7340;color:#ffc2cb}#deskcard .chip.ok{background:#3ddc9730}
+#deskcard button.ln{min-height:40px;min-width:62px;padding:4px 10px;border-radius:11px;font-weight:800;font-size:13px;line-height:1.15}#deskcard button.ln small{display:block;font-weight:600;font-size:11px;opacity:.85}
+#deskcard button.ln.on{background:#ffd23f;color:#231a00;border-color:#ffd23f}#deskcard .dk-b{display:flex;gap:8px;margin-top:7px}#deskcard .dk-b button{min-height:44px;border-radius:12px;font-weight:800;flex:1}
+#deskcard .dk-b button.go{background:#3ddc97;color:#08321f;flex:2}#deskcard .note{font-size:12px;color:var(--muted);margin-top:3px}
+#deskcard .dk-h button.mini{margin-left:6px;min-width:44px;min-height:34px;padding:0 8px;border-radius:10px;font-size:14px}#deskcard.mini .pbar{margin:4px 0 0}
+#deskcard .mrow{display:flex;align-items:center;gap:8px;margin-top:5px}#deskcard .mrow span{flex:1;font-size:12px;color:var(--muted)}#deskcard .mrow button{min-height:44px;border-radius:12px;font-weight:800;padding:4px 12px}#deskcard .mrow button.go{background:#3ddc97;color:#08321f}
+@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#deskcard{bottom:62px;left:8px;right:56px;width:auto;transform:none;padding:6px 8px;font-size:12px;border-radius:12px}
+#deskcard .note{display:none}#deskcard .dk-h{font-size:13px}#deskcard .row2{flex-wrap:nowrap;overflow-x:auto;margin:3px 0;scrollbar-width:none}#deskcard .row2>b{min-width:36px;font-size:11px}#deskcard .chip{white-space:nowrap;font-size:11px;padding:2px 7px}
+#deskcard button.ln{min-height:44px;min-width:58px;flex:0 0 auto;font-size:12px}#deskcard .dk-b{margin-top:4px}#deskcard .dk-b button{min-height:44px;font-size:12px;padding:2px 6px}}
+@media (max-height:520px) and (min-width:600px){#deskcard{left:auto;right:58px;width:min(430px,56%);bottom:8px}#deskcard .row2.shoes{display:none}}
+@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){body.desk-up #tutorial{bottom:auto!important;top:6.2rem!important}}
+@media (max-height:520px) and (min-width:600px){#tutorial{right:auto!important;width:min(18rem,36%)!important;bottom:4rem!important}body.desk-up #tutorial{top:4.4rem!important;bottom:auto!important}#tutorial .tut-x{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}}
+@media (max-width:760px),(orientation:portrait) and (max-width:1100px){#tutorial .tut-x{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}body.desk-up #tutorial{padding:.45rem .7rem}body.desk-up #tutorial .tut-x{-webkit-line-clamp:2}}
+#toasts .toast .show{margin-left:8px;padding:1px 9px;border-radius:9px;font-weight:800;font-size:12px;pointer-events:auto}#toasts .toast.trouble{border-color:var(--bad);pointer-events:auto}
+.goal.trouble{border-color:var(--bad)!important}.goal.trouble .req span{font-size:12px}.goal .mini{padding:0 7px;font-size:11px;min-height:22px}`;
+        h.appendChild(st); }
+    } catch (e) { /* styling is optional */ }
+    deskEl = document.createElement('div'); deskEl.id = 'deskcard'; deskEl.className = 'hidden'; if (deskEl.setAttribute) { deskEl.setAttribute('role', 'dialog'); deskEl.setAttribute('aria-label', 'Front Desk check-in'); }
+    const stg = $('stage'); if (stg && stg.appendChild) stg.appendChild(deskEl);
+    if (deskEl.addEventListener) deskEl.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
+      const e = deskShown(); if (!e) return;
+      if (b.dataset.lane !== undefined) { deskPick = { id: e.id, lane: +b.dataset.lane }; deskSig = ''; sfx('ui'); refreshDeskCard(true); return; }
+      if (b.dataset.dk === 'in') { const r = Sim.checkIn(sim, e.id, { lane: deskPick.id === e.id ? deskPick.lane : undefined }); sfx(r.ok ? 'cash' : 'bad'); if (r.ok) { const o = sim.objects.find(q => q.id === r.lanes[0]); say('\u{1F6CE} Checked in' + (o ? ': lane ' + Sim.laneNo(sim, o) : ': no lane, they will look around') + (r.paid ? ', paid ' + money(r.paid) : '') + (r.swapped ? '. ' + r.swapped + ' got the nearest shoe size.' : '.')); } else if (r.reason) say(r.reason); deskTake = 0; deskSig = ''; refreshDeskCard(true); refreshAll(true); }
+      else if (b.dataset.dk === 'away') { Sim.checkIn(sim, e.id, { away: true }); sfx('bad'); say('Turned the party away.'); deskTake = 0; deskSig = ''; refreshDeskCard(true); }
+      else if (b.dataset.dk === 'later') { deskTake = 0; deskHide = e.id; deskSig = ''; refreshDeskCard(true); }
+      else if (b.dataset.dk === 'mini') { deskMini = !deskMini; deskSig = ''; sfx('ui'); refreshDeskCard(true); }
+    });
+    return deskEl;
+  }
+  // body.desk-up moves the tour card out of the check-in card's way on phones. Only touch the class when it changes:
+  // ui.js re-fits the canvas on every body class mutation (which clears it), even a no-op add
+  let deskUpNow = false; function deskUp(on) { if (on === deskUpNow || !document.body || !document.body.classList) return; deskUpNow = on; document.body.classList.toggle('desk-up', on); }
+  let deskHide = 0, deskMini = false; // the check-in card folds to one line (Andy, Dec 7 2026: cards must leave the floor visible)
+  function deskShown() {
+    if (!sim || mode !== 'play' || !sim.humanDesk) return null;
+    const Q = (sim.desk && sim.desk.q) || [];
+    if (deskTake) { const e = Q.find(x => x.id === deskTake && x.state === 'wait'); if (e) return e; deskTake = 0; }
+    const h = Sim.deskHead(sim, false); return h && h.id !== deskHide ? h : null;
+  }
+  function refreshDeskCard(force) {
+    const el = ensureDeskCard(), e = deskShown();
+    if (!e || modalOpen || tool || moving || calm()) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); deskSig = ''; deskUp(false); return; }
+    deskUp(true);
+    const inf = Sim.deskInfo(sim, e);
+    if (deskPick.id !== e.id) deskPick = { id: e.id, lane: inf.suggest };
+    if (deskPick.lane && !inf.lanes.some(l => l.id === deskPick.lane)) deskPick.lane = inf.suggest;
+    const left = Math.max(0, inf.patience - inf.waited), frac = left / inf.patience;
+    const sig = [deskMini, e.id, deskPick.lane, inf.lanes.map(l => l.id + (l.free ? 'f' : 'b') + Math.round(l.wait / 15)).join(','), inf.short.length, inf.size, !!inf.by, Math.floor(left / 10)].join('|');
+    const bar = el.querySelector && el.querySelector('.pbar i');
+    if (!force && sig === deskSig && bar) { bar.style.width = Math.round(frac * 100) + '%'; bar.style.background = frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'; return; }
+    deskSig = sig;
+    const L = Sim.deskLine(sim, e.desk).length, ck = Sim.deskClerk(sim, e.desk), lanePick = inf.lanes.find(l => l.id === deskPick.lane);
+    const dots = inf.kinds.map(k => `<i class="${k === 'kid' ? 'kid' : ''}" style="background:hsl(${inf.hue},62%,55%)"></i>`).join('');
+    const shoes = !inf.shoesOn ? '<span class="chip">Own shoes (no Front Desk)</span>' : inf.shoes.map(x => `<span class="chip ${x.have >= x.need ? 'ok' : 'no'}">${x.label} x${x.need} ${x.have >= x.need ? '✓' : '✗ ' + x.have + ' left'}</span>`).join('');
+    const lanes = inf.booked ? '<span class="chip ok">Booked: their reserved lanes are ready</span>' : inf.lanes.filter((l, i) => i < 4 || l.id === deskPick.lane).map((l, i) => `<button class="ln ${l.id === deskPick.lane ? 'on' : ''}" data-lane="${l.id}" title="${l.free ? 'Free now' : l.at === null ? 'Booked up tonight' : 'Free at ' + l.atText}${', condition ' + l.cond + '%'}" ${l.at === null && l.wait >= 999 ? 'disabled' : ''}>Lane ${l.n}${i === 0 ? ' ★' : ''}<small>${l.free ? 'free now' : l.atText || '~' + l.wait + ' s'}</small></button>`).join('') + `<button class="ln ${deskPick.lane === 0 ? 'on' : ''}" data-lane="0" title="No lane: they play the arcade and eat">No lane<small>look around</small></button>`;
+    const total = inf.booked ? 0 : lanePick ? sim.objects.find(o => o.id === lanePick.id).price * inf.size : 0;
+    el.classList.toggle('mini', deskMini);
+    if (deskMini) { el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${L > 1 ? '+' + (L - 1) + ' · ' : ''}${Math.round(left)} s</small><button class="mini" data-dk="mini" title="Show the whole check-in card" aria-label="Show the whole check-in card">\u25B4</button></div><div class="pbar"><i style="width:${Math.round(frac * 100)}%;background:${frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div><div class="mrow"><span>${inf.booked ? 'Reserved lanes ready' : lanePick ? 'Lane ' + lanePick.n + (lanePick.free ? ', free now' : ', ' + (lanePick.atText || '~' + lanePick.wait + ' s')) : 'No lane'}${inf.short.length ? ', nearest shoes' : ''}</span><button data-dk="later">Later</button><button class="go" data-dk="in">Check in${total ? ' ' + money(total) : ''}</button></div>`; el.classList.remove('hidden'); return; }
+    el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${inf.want ? inf.want + ' · ' : ''}${L > 1 ? '+' + (L - 1) + ' waiting · ' : ''}${Math.round(left)} s patience</small><button class="mini" data-dk="mini" title="Fold the card to one line" aria-label="Fold the check-in card">\u25BE</button></div>
+      <div class="pbar"><i style="width:${Math.round(frac * 100)}%;background:${frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div>
+      <div class="row2 shoes"><b>Shoes</b>${shoes}</div>
+      <div class="row2"><b>Lane</b>${lanes}</div>
+      ${inf.short.length ? '<div class="note">Out of a size: Check in gives them the nearest size (a bit unhappy), or turn them away.</div>' : ''}
+      ${ck ? `<div class="note">${ck.name} the clerk is on it. Your tap takes over.</div>` : (sim.stats.checkins || 0) < 3 ? '<div class="note">Coach Spare: the ★ lane is the best free one. Tap Check in: shoes, lane and payment in one go.</div>' : ''}
+      <div class="dk-b"><button data-dk="away" title="Send them home">Turn away</button><button data-dk="later" title="Hide this card (they keep waiting)">Later</button><button class="go" data-dk="in">Check in${total ? ' ' + money(total) : ''}${inf.short.length ? ' (nearest shoes)' : ''}</button></div>`;
+    el.classList.remove('hidden');
+  }
+  function landModal() {
+    const nx = Sim.PLOTS[sim.plot + 1]; if (!nx) return; const P = Sim.PLOTS[sim.plot], add = (nx.x1 - nx.x0) * (nx.y1 - nx.y0) - (P.x1 - P.x0) * (P.y1 - P.y0);
+    openModal(`<h2>\u{1F3D7} More floor</h2><p>Buy land size ${sim.plot + 2} for <b>${money(nx.cost)}</b>: ${add} more tiles to build on, and room for ${Sim.GUEST_CAP[sim.plot + 1] - Sim.GUEST_CAP[sim.plot]} more guests at once.</p><p class="muted">You have ${money(sim.cash)}.</p><div class="btns"><button id="lm-buy" ${sim.cash < nx.cost ? 'disabled' : ''}>Buy ${money(nx.cost)}</button><button id="lm-no">Not now</button></div>`, (c) => {
+      c.querySelector('#lm-buy').onclick = () => { const r = Sim.buyPlot(sim); closeModal(); if (r.ok) { sfx('star'); say('Land expanded! New floor to build on.'); confetti(); } else { sfx('bad'); say(r.reason || 'Not enough cash.'); } };
+      c.querySelector('#lm-no').onclick = () => closeModal(); });
+  }
+  // Marge (Dec 7 2026): sunglasses, a big handbag, and a new disguise each time she is banned
+  function drawMarge(c, g, x, y, sz) {
+    const lk = (g.look || 0) % 5;
+    c.fillStyle = '#111'; c.fillRect(x - 4 * sz, y - 9.6 * sz, 3.4 * sz, 2.2 * sz); c.fillRect(x + 0.6 * sz, y - 9.6 * sz, 3.4 * sz, 2.2 * sz); c.fillRect(x - 1 * sz, y - 9 * sz, 2 * sz, 0.8 * sz); // sunglasses
+    if (lk === 1) { c.fillStyle = '#e9c46a'; c.beginPath(); c.arc(x, y - 13 * sz, 5.4 * sz, Math.PI, 0); c.fill(); c.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(x + i * 1.8 * sz, y - 4 * sz, 0.9 * sz, 0, 7); c.fill(); } } // wig and pearls
+    else if (lk === 2) { c.fillStyle = '#3b2314'; c.fillRect(x - 3 * sz, y - 6.6 * sz, 6 * sz, 1.4 * sz); } // fake moustache
+    else if (lk === 3) { c.fillStyle = '#2a9d8f'; c.fillRect(x - 5.5 * sz, y - 13 * sz, 11 * sz, 2 * sz); } // tennis visor
+    else if (lk === 4) { c.fillStyle = '#8d6e48'; c.fillRect(x - 6.5 * sz, y - 4 * sz, 13 * sz, 9 * sz); } // trench coat
+    c.fillStyle = '#7b2cbf'; c.strokeStyle = '#2a1838'; c.lineWidth = 1; c.beginPath(); c.roundRect ? c.roundRect(x + 4.5 * sz, y - 1 * sz, 7 * sz, 6 * sz, 1.5 * sz) : c.rect(x + 4.5 * sz, y - 1 * sz, 7 * sz, 6 * sz); c.fill(); c.stroke(); // the handbag
+    c.beginPath(); c.arc(x + 8 * sz, y - 1 * sz, 2.4 * sz, Math.PI, 0); c.stroke();
+    c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#2a1838'; c.lineWidth = 2; c.strokeText('MARGE', x, y + 13 * sz); c.fillText('MARGE', x, y + 13 * sz);
+  }
+  // Data > Balls: "Marge's empire", with a timeline of her stages, her crew and their catch counts, the Report button and
+  // the Pro Shop (Dec 7 2026)
+  function margePanel(S) {
+    const M = S.marge || { stolen: 0, caught: 0, visits: 0 }, E = Sim.EMPIRE, st = M.stage || 0, P = S.proshop || { stock: 0, sold: 0 };
+    let h = `<h3 style="margin:12px 0 4px">\u{1F45C} Marge's empire</h3><p><b>Balls Marge has stolen: ${M.stolen || 0}</b> (visits ${M.visits || 0}, caught ${M.caught || 0} time${M.caught === 1 ? '' : 's'}${M.earned ? ', she has taken ' + money(Math.round(M.earned)) + ' of your takings' : ''}).</p>`;
+    h += '<div class="mtl" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">' + [0, 1, 2, 3].map(i => { const lg = (M.log || []).find(l => l.stage === i && !l.report && !l.hire), on = i <= st;
+      return `<div style="flex:1;min-width:92px;padding:6px;border-radius:10px;border:2px solid ${on ? '#ffd23f' : '#5a4570'};opacity:${on ? 1 : 0.55}"><b>${['\u{1F45C} Handbag', '\u{1F697} The car', '\u{1F69A} Food truck', '\u{1F3EC} The shop'][i]}</b><br><small>${i ? (lg ? 'Day ' + lg.day : 'at ' + (E.at[i - 1] + (M.delay || 0)) + ' balls') : 'from day 3'}${i ? ' · bite ' + Math.round(E.cut.shop[i] * 100) + '%' : ''}</small></div>`; }).join('') + '</div>';
+    if (M.crew && M.crew.length || M.formerCrew) h += '<p><b>Her crew:</b> ' + (M.crew || []).map(c => `${c.name} the ${c.rel} (${c.look}): ${c.stolen} stolen, caught ${c.caught}`).join('; ') + ((M.formerCrew || []).length ? '. <span class="muted">Quit after getting caught: ' + M.formerCrew.map(c => c.name).join(', ') + '.</span>' : '') + '</p>';
+    if (st) h += `<p>${Sim.margeShut(S) ? 'Shut by the council until day ' + M.shutUntil + '.' : 'Open for business.'} Her bite now: ${Math.round(Sim.margeCut(S, 'shop') * 100)}% of shop and shoe takings${Sim.margeCut(S, 'food') ? ', ' + Math.round(Sim.margeCut(S, 'food') * 100) + '% of food' : ''}. <button data-marge="report" ${Sim.margeShut(S) ? 'disabled' : ''}>Report her (${money(E.reportCost)}, shut ${E.reportDays} days)</button></p>`;
+    h += `<p class="muted">Catching her or her crew (Security, Cameras) slows her down; Ball Lockers keep her to one ball. A stocked Pro Shop priced at or under $${Sim.DEFS.proshop.price} wins customers back.</p>`;
+    if (Sim.count(S, 'proshop')) h += `<p>\u{1F3EA} <b>Pro Shop:</b> ${P.stock}/${Sim.PROSHOP.cap} on the shelves, ${P.sold} sold${P.robbed ? ', ' + P.robbed + ' taken by Marge' : ''}. ${S.staff.some(q => q.type === 'clerk' || q.type === 'server') ? '' : '<b>Needs a Desk Clerk or a Server to mind it.</b> '}Winning back ${Math.round(Sim.proPull(S) * 100)}% of her customers. <button data-pro="10">+10 stock ${money(Sim.PROSHOP.item * 10)}</button></p>`;
+    return h;
+  }
+  // Marge's crew: a look each (hoodie, tracksuit, fanny pack...) and a first-name tag
+  function drawCrew(c, g, x, y, sz) {
+    const lk = g.crewLook || '';
+    if (lk === 'hoodie') { c.fillStyle = '#2f3e46'; c.beginPath(); c.arc(x, y - 11 * sz, 5.6 * sz, Math.PI, 0); c.fill(); }
+    else if (lk === 'tracksuit') { c.fillStyle = '#fff'; c.fillRect(x - 5 * sz, y - 4 * sz, 1.4 * sz, 9 * sz); c.fillRect(x + 3.6 * sz, y - 4 * sz, 1.4 * sz, 9 * sz); }
+    else if (lk === 'fanny pack') { c.fillStyle = '#ff9f1c'; c.fillRect(x - 5 * sz, y + 1 * sz, 10 * sz, 3 * sz); }
+    else if (lk === 'roller skates') { c.fillStyle = '#ff70a6'; c.fillRect(x - 5 * sz, y + 5 * sz, 4 * sz, 2.4 * sz); c.fillRect(x + 1 * sz, y + 5 * sz, 4 * sz, 2.4 * sz); }
+    else if (lk === 'tennis visor') { c.fillStyle = '#2a9d8f'; c.fillRect(x - 5.5 * sz, y - 13 * sz, 11 * sz, 2 * sz); }
+    else { c.fillStyle = '#111'; c.fillRect(x - 4 * sz, y - 9.6 * sz, 8 * sz, 2.2 * sz); }
+    const nm = (g.name || '').split(' ').pop().toUpperCase();
+    c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd23f'; c.strokeStyle = '#2a1838'; c.lineWidth = 2; c.strokeText(nm, x, y + 13 * sz); c.fillText(nm, x, y + 13 * sz);
+  }
+  // Marge's empire outside the door (Dec 7 2026): her car with the trunk open, then a food truck, then a whole shop
+  function drawMargeStand(s, now) {
+    const M = s.marge; if (!M || !M.stage) return; const sp = Sim.EMPIRE.spot[M.stage], x = sp.x * T, y = sp.y * T, w = sp.w * T, h = sp.h * T, shut = Sim.margeShut(s);
+    ctx.save();
+    if (M.stage === 1) { // a little purple hatchback, trunk up, balls in the boot
+      Clay.blob(ctx, x, y + h * 0.25, w, h * 0.6, 8, '#7b2cbf', { prints: false }); Clay.blob(ctx, x + w * 0.2, y, w * 0.5, h * 0.45, 6, '#9d4edd', { prints: false });
+      ctx.fillStyle = '#222'; for (const fx of [0.2, 0.8]) { ctx.beginPath(); ctx.arc(x + w * fx, y + h * 0.88, 5, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#5a189a'; ctx.fillRect(x + w * 0.78, y - 6, w * 0.24, 8);
+      BALL_COLS.forEach((c2, i) => { ctx.fillStyle = c2; ctx.beginPath(); ctx.arc(x + w * 0.84 + (i % 2) * 7, y + h * 0.42 - Math.floor(i / 2) * 6, 3.6, 0, 7); ctx.fill(); });
+    } else if (M.stage === 2) { // the food truck: a big box with a serving hatch, an awning and a pretzel on the roof
+      Clay.blob(ctx, x, y, w, h * 0.85, 8, '#ff9f1c', { prints: false }); ctx.fillStyle = '#2a1838'; ctx.fillRect(x + w * 0.15, y + h * 0.2, w * 0.55, h * 0.32);
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#e63946'; ctx.fillRect(x + w * 0.15 + i * w * 0.55 / 6, y + h * 0.12, w * 0.55 / 6, 5); }
+      ctx.fillStyle = '#222'; for (const fx of [0.18, 0.82]) { ctx.beginPath(); ctx.arc(x + w * fx, y + h * 0.9, 5.5, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = '#c68b59'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + w * 0.85, y - 4, 5, 0, 7); ctx.stroke();
+    } else { // the shop next door: a storefront with a striped awning and a "SURPLUS" window full of suspiciously familiar balls
+      Clay.blob(ctx, x, y, w, h, 10, '#6d597a', { prints: false }); ctx.fillStyle = '#cfe8ef'; ctx.fillRect(x + w * 0.08, y + h * 0.35, w * 0.55, h * 0.45); ctx.fillStyle = '#3d405b'; ctx.fillRect(x + w * 0.72, y + h * 0.35, w * 0.18, h * 0.6);
+      for (let i = 0; i < 10; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#7b2cbf'; ctx.fillRect(x + i * w / 10, y + h * 0.18, w / 10, 8); }
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = BALL_COLS[i % 4]; ctx.beginPath(); ctx.arc(x + w * 0.13 + i * w * 0.065, y + h * 0.7, 4, 0, 7); ctx.fill(); }
+      if (Sim.margeCouponDay(s)) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + w * 0.1, y + h * 0.4, w * 0.4, 10); ctx.fillStyle = '#2a1838'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('COUPON DAY!', x + w * 0.12, y + h * 0.4 + 8); }
+    }
+    label(Sim.EMPIRE.names[M.stage].toUpperCase(), x + w / 2, y - 8, '#ffd23f', M.stage === 3 ? 12 : 10);
+    // Marge (and her crew) minding the stand
+    const staff = 1 + Math.min((M.crew || []).length, 3);
+    for (let i = 0; i < staff; i++) { const px = x + w * (0.2 + 0.2 * i), py = y + h + 4 + Math.sin(now * 3 + i) * 1.2; Clay.blob(ctx, px - 5, py - 6, 10, 11, 5, i ? `hsl(${(M.crew[i - 1] || {}).hue || 0},62%,55%)` : '#c77dff', { prints: false, shadow: false }); Clay.blob(ctx, px - 4, py - 15, 8, 8, 4, '#f1c27d', { prints: false, shadow: false }); if (!i) { ctx.fillStyle = '#111'; ctx.fillRect(px - 3.5, py - 12.5, 7, 2); ctx.fillStyle = '#7b2cbf'; ctx.fillRect(px + 4, py - 3, 6, 5); } }
+    if (shut) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(x - 4, y + h / 2); ctx.lineTo(x + w + 4, y + h / 2); ctx.stroke(); ctx.setLineDash([]); label('SHUT BY THE COUNCIL', x + w / 2, y + h / 2 + 4, '#fff', 10); }
+    ctx.restore();
+  }
+  // ------------------------------------------------------------------ Dec 7 2026: the weekly staff calendar and guest problems that wait
+  function ensureCalCss() {
+    try {
+      const h = document.head || document.documentElement; if (!h || document.getElementById('cal-css')) return;
+      const st = document.createElement('style'); st.id = 'cal-css';
+      st.textContent = `#modal.wide{padding:6px}#modalcard.wide{width:min(64rem,99vw);padding:.9rem 1rem 1rem;text-align:left}
+#modalcard .cal-sub{font-size:13px;color:var(--muted);margin:.1rem 0 .5rem}#modalcard .cal-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#modalcard .cal-tools button,#modalcard .cal-ask button{min-height:44px;padding:4px 12px;border-radius:12px;font-weight:800;font-size:13px}#modalcard .cal-tools button.on{background:#ffd23f;color:#231a00}
+#modalcard .cal-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;margin:4px 0;border-radius:12px;background:#ffffff12;font-size:13px}#modalcard .cal-ask .q{flex:1 1 220px}#modalcard .cal-ask .yes{background:#3ddc97;color:#08321f}#modalcard .cal-ask small{color:var(--muted)}
+#modalcard .cal button,#modalcard .cal-tools button,#modalcard .cal-ask button{margin:0;width:auto;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}#modalcard .cal button{width:100%}
+#modalcard .cal .nm{display:block;text-align:left}#modalcard .cal-tools button{min-width:44px}#modalcard .cal-ask button{min-width:60px}#modalcard .cal-tools button[data-cal=close]{background:#3ddc97;color:#08321f;padding:4px 18px}
+#modalcard .prob .ch{display:block!important;width:100%!important;margin:6px 0!important}#modalcard .prob .foot button{margin:0;width:auto}
+#modalcard .cal-wrap{overflow-x:auto;margin-top:4px;-webkit-overflow-scrolling:touch}
+#modalcard .cal{display:grid;grid-template-columns:minmax(50px,128px) repeat(7,minmax(44px,1fr));gap:2px;min-width:0}
+#modalcard .cal .dh{font-size:11px;font-weight:800;text-align:center;padding:3px 0;border-radius:8px;color:var(--muted)}#modalcard .cal .dh.today{background:#ffd23f;color:#231a00}
+#modalcard .cal .post{grid-column:1/-1;font-size:12px;font-weight:800;margin-top:6px;display:flex;gap:6px;align-items:center}#modalcard .cal .post i{font-style:normal;font-weight:600;color:var(--muted)}
+#modalcard .cal .nm{min-height:44px;font-size:11px;line-height:1.15;text-align:left;padding:3px 5px;border-radius:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#modalcard .cal .nm.pick{outline:3px solid #ffd23f}
+#modalcard .cal .nm small{display:block;color:var(--muted);font-weight:600}#modalcard .cal .nm .sb{display:block;height:4px;border-radius:3px;background:#ffffff22;margin-top:2px}#modalcard .cal .nm .sb i{display:block;height:100%;border-radius:3px}
+#modalcard .cal .day{display:flex;flex-direction:column;gap:2px}#modalcard .cal .c{min-height:44px;min-width:44px;padding:0;border-radius:9px;font-size:15px;line-height:1;background:#ffffff10;border:2px solid transparent;color:#fff;position:relative}
+#modalcard .cal .c.on{background:var(--pc,#3a86ff);box-shadow:inset 0 -3px 0 #0004}#modalcard .cal .c.now{border-color:#ffd23f;box-shadow:0 0 0 2px #ffd23f88}#modalcard .cal .c.past{opacity:.38}
+#modalcard .cal .c.once{border-style:dashed;border-color:#fff9}#modalcard .cal .c.sick{background:#7d1d2e}#modalcard .cal .c.call{background:#b5651d}#modalcard .cal .c .pin{position:absolute;right:3px;top:2px;width:6px;height:6px;border-radius:50%;background:#ffd23f}
+#modalcard .cal .hole{display:flex;flex-direction:column;gap:2px}#modalcard .cal .hole b{font-size:10px;text-align:center;border-radius:6px;padding:2px 0;background:#3ddc9726;color:#bff5dc}#modalcard .cal .hole b.no{background:#ff5d73;color:#fff}
+#modalcard .cal .hl{font-size:11px;color:var(--muted);align-self:center}#modalcard .cal-key{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted);margin-top:8px}
+#modalcard .prob .ch{display:block;width:100%;text-align:left;min-height:52px;margin:6px 0;padding:8px 12px;border-radius:14px;font-weight:800;font-size:15px}#modalcard .prob .ch small{display:block;font-weight:600;font-size:12px;opacity:.85;margin-top:2px}
+#modalcard .prob .ch:disabled{opacity:.45}#modalcard .prob .pbar{height:8px;border-radius:5px;background:#ffffff22;overflow:hidden;margin:6px 0 4px}#modalcard .prob .pbar i{display:block;height:100%}
+#modalcard .prob .worse{color:#ffb3c0;font-weight:700}#modalcard .prob .foot{display:flex;gap:8px;margin-top:6px}#modalcard .prob .foot button{flex:1;min-height:44px;border-radius:12px}
+.goal.waiting{border-color:#ffd23f!important}.goal.waiting .req{align-items:center}.goal.waiting .mini{min-height:36px;padding:0 10px;font-weight:800}@media (max-width:760px),(orientation:portrait) and (max-width:1100px){.goal.waiting .mini{min-height:44px}}
+#toasts .toast .show.handle{background:#ffd23f;color:#231a00}
+@media (max-width:520px){#modalcard.wide{padding:.6rem .25rem .8rem;border-radius:1.1rem}#modalcard.wide h2{font-size:1.25rem}#modalcard .cal{grid-template-columns:44px repeat(7,minmax(44px,1fr));gap:1px}#modalcard .cal .nm small,#modalcard .cal .hl{font-size:9px}#modalcard .cal .nm{padding:2px 3px;font-size:10px}#modalcard .cal .dh{font-size:10px}#modalcard .cal-tools button{padding:4px 8px;font-size:12px}#modalcard .cal-sub{font-size:12px}}`;
+      h.appendChild(st);
+    } catch (e) { /* styling is optional */ }
+  }
+  // ---- Dec 8 2026: styles for the say() note, the Coach cards (next / on fire), Your list, the lane timeline, the holes,
+  // the sorted closing report and the celebration banner. Injected once (works with any index.html).
+  function ensureDec8Css() {
+    try {
+      const h = document.head || document.documentElement; if (!h || document.getElementById('dec8-css')) return;
+      const st = document.createElement('style'); st.id = 'dec8-css';
+      st.textContent = `#saynote{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:220;max-width:min(32rem,92vw);background:#14102af7;color:#fff;border:2px solid #3ddc97;border-radius:14px;padding:8px 14px;font-weight:800;font-size:15px;line-height:1.3;box-shadow:0 6px 18px #000a;pointer-events:none;text-align:center;transition:opacity .3s}
+#saynote.no{border-color:#ffb703}#saynote.gone{opacity:0}
+#advisor .adv-card.next .pill,#advisor .adv-card.fire .pill{white-space:nowrap;text-transform:none;letter-spacing:0;font-size:11px}#advisor .adv-card.next .pill{background:#7b6cff;color:#fff}#advisor .adv-card.fire .pill{background:#ff5d2d;color:#fff}
+#stage #advisor .adv-card.next{box-shadow:inset 0 .12rem 0 rgba(255,255,255,.2),0 .18rem 0 var(--edge),0 0 0 .14rem #7b6cff,0 .5rem .9rem var(--shadow)}
+#stage #advisor .adv-card.fire{background:linear-gradient(135deg,rgba(110,22,18,.96),rgba(40,24,48,.96) 70%);box-shadow:inset 0 .12rem 0 rgba(255,255,255,.2),0 .18rem 0 var(--edge),0 0 0 .2rem #ff5d2d,0 0 1rem rgba(255,93,45,.55),0 .5rem .9rem var(--shadow)}
+#stage #advisor .adv-card.small{padding:.4rem .6rem}@media (max-height:520px){#stage #advisor .adv-card.small{display:none}}
+#advisor .adv-b button{min-height:40px;min-width:40px}#advisor .adv-b button.plan{background:#2b2350;border-color:#7b6cff;color:#fff}#advisor .adv-b button.hand{background:#123c33;border-color:#3ddc97;color:#fff}
+#advisor .adv-tick{align-self:flex-start;max-width:100%;font-size:12px;color:#e6defa;background:#14102acc;border-radius:10px;padding:3px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#advisor .adv-mini.fire{border-color:#ff5d2d;background:#4a1210f2}#advisor .adv-mini.next{border-color:#7b6cff}
+@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#advisor .adv-b button{min-height:44px}}
+#todobox{background:#241638;border:2px solid #7b6cff;border-radius:12px;padding:6px 8px;margin-bottom:6px}#todobox.hidden{display:none}#todobox h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:14px}#todobox h3 em{margin-left:auto;font-style:normal;background:#7b6cff;border-radius:9px;padding:0 7px;font-size:12px}
+#todobox .todo{display:flex;gap:4px;margin:3px 0}#todobox .tdo{flex:1;text-align:left;min-height:44px;font-size:13px;line-height:1.25;padding:4px 8px;border-radius:10px}#todobox .tdo small{display:block;color:#bff5dc;font-weight:800}#todobox .tdel{min-width:40px;min-height:44px;border-radius:10px;padding:0}
+#celebrate{position:absolute;left:50%;top:14%;transform:translateX(-50%) scale(.6);z-index:28;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:min(36rem,94%);padding:12px 22px 14px;border-radius:22px;border:3px solid #fff;background:linear-gradient(135deg,#ffb703,#ff5d8f 55%,#7b6cff);color:#fff;text-shadow:0 2px 0 #0006;box-shadow:0 10px 30px #000a,0 0 0 6px #ffffff33;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,1.6,.4,1)}
+#celebrate.on{opacity:1;transform:translateX(-50%) scale(1);pointer-events:auto}#celebrate.gone{opacity:0}#celebrate .ce-i{font-size:44px;line-height:1}#celebrate .ce-t{font-size:clamp(18px,3.4vw,28px);font-weight:900;text-align:center;line-height:1.15}#celebrate .ce-l{font-size:clamp(14px,2.4vw,18px);font-weight:800;opacity:.95}
+body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portrait) and (max-width:1100px){#celebrate{top:36%}}@media (max-height:520px){#celebrate{top:22%;padding:8px 16px 10px}#celebrate .ce-i{font-size:32px}}
+#modalcard .vtabs{display:flex;gap:6px;margin:0 0 8px}#modalcard .vtabs button{min-height:44px;flex:1;border-radius:12px;font-weight:800;font-size:15px;margin:0}#modalcard .vtabs button.on{background:#ffd23f;color:#231a00;border-color:#ffd23f}
+#modalcard .tl-key{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);margin:6px 0}#modalcard .tl-key i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:3px}
+#modalcard .tl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0}#modalcard .tl{position:relative;min-width:560px;user-select:none;-webkit-user-select:none;touch-action:pan-x}
+#modalcard .tl-hrs{position:relative;height:18px;margin-left:58px;font-size:10px;color:var(--muted)}#modalcard .tl-hrs span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#modalcard .tl-row{display:flex;align-items:stretch;height:48px;margin:3px 0}#modalcard .tl-ln{width:54px;flex:none;font-weight:800;font-size:13px;display:flex;align-items:center;gap:3px;padding-right:4px}#modalcard .tl-ln.bad{color:#ff8fa3}
+#modalcard .tl-tr{position:relative;flex:1;border-radius:10px;background:repeating-linear-gradient(90deg,#ffffff10 0,#ffffff10 1px,transparent 1px,transparent calc(100% / 24));background-color:#ffffff08;cursor:pointer}
+#modalcard .tl-tr.drop{outline:3px dashed #ffd23f}#modalcard .tl-tr.out{background-color:#7d1d2e55}
+#modalcard .tl-b{position:absolute;top:3px;bottom:3px;border-radius:9px;padding:2px 5px!important;font-size:11px;font-weight:800;line-height:1.25;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:2px solid #0004;text-align:left!important;display:block!important;min-height:0!important;min-width:0!important;margin:0!important;box-shadow:inset 0 -3px 0 #0003;justify-content:flex-start}
+#modalcard .tl-b small{display:block;font-weight:600;opacity:.9}#modalcard .tl-b.done{opacity:.45}#modalcard .tl-b.sel{outline:3px solid #ffd23f;outline-offset:1px;z-index:3}#modalcard .tl-b.stuck{border-color:#ff5d2d;animation:tlstuck .8s steps(2) infinite}
+@keyframes tlstuck{50%{border-color:#fff}}body.calm #modalcard .tl-b.stuck{animation:none}
+#modalcard .tl-now{position:absolute;top:-18px;bottom:0;width:2px;background:#ffd23f;box-shadow:0 0 6px #ffd23f;pointer-events:none;z-index:4}#modalcard .tl-now::before{content:'now';position:absolute;top:0;left:3px;font-size:10px;font-weight:800;color:#ffd23f}
+#modalcard .tl-late{position:absolute;top:0;bottom:0;right:0;background:#00000040;pointer-events:none;border-left:2px dashed #ff8fa3}
+#modalcard .tl-sel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;margin:6px 0;border-radius:12px;background:#ffffff12;font-size:13px}#modalcard .tl-sel button{min-height:44px;border-radius:12px;margin:0;width:auto;padding:4px 12px;font-weight:800}
+#modalcard .holebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;margin:6px 0;border-radius:12px;background:#4a121433;border:2px solid #ff5d73;font-size:13px}#modalcard .holebar b{color:#ff8fa3}
+#modalcard .holebar button{min-height:40px;margin:0;width:auto;padding:3px 10px;border-radius:10px;font-size:12px;font-weight:800}
+#modalcard .cal .c.gap{border:2px dashed #ff5d73}#modalcard .cal .hole b.no{cursor:pointer;outline:2px solid #ff5d73;outline-offset:1px}#modalcard .cal .hole button.hb{min-height:30px;padding:0;margin:0;font-size:10px;font-weight:800;border-radius:6px;background:#ff5d73;color:#fff;border:0;outline:2px solid #fff;width:100%}
+#modalcard .cal .flash{animation:holeflash .5s steps(2) 4}@keyframes holeflash{50%{box-shadow:0 0 0 4px #ffd23f}}
+#modalcard .hole-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;margin:6px 0;border-radius:12px;background:#ffd23f22;border:2px solid #ffd23f;font-size:13px}#modalcard .hole-act button{min-height:44px;margin:0;width:auto;border-radius:12px;padding:4px 12px;font-weight:800}
+#modalcard.rptc{font-size:16px}#modalcard .rpt h3{font-size:18px;margin:12px 0 4px;text-align:left}#modalcard .rpt .rsub{font-size:13px;color:var(--muted);text-align:left;margin:-2px 0 4px}
+#modalcard .rpt .ritem{text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;background:var(--panel2,#2a1d40)}#modalcard .rpt .ritem b{font-size:16px;line-height:1.3;display:block}#modalcard .rpt .ritem .tip{font-size:13px;color:var(--muted);margin:2px 0 4px;line-height:1.3}
+#modalcard .rpt .acts{display:flex;flex-wrap:wrap;gap:6px}#modalcard .rpt .acts button{min-height:44px;width:auto;margin:0;padding:4px 12px;border-radius:12px;font-weight:800;font-size:14px}#modalcard .rpt .acts button.do{background:#3ddc97;color:#08321f}#modalcard .rpt .acts button.assign{background:#123c33;border-color:#3ddc97;color:#fff}#modalcard .rpt .acts button.plan{background:#2b2350;border-color:#7b6cff;color:#fff}
+#modalcard .rpt .wins{text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;background:linear-gradient(135deg,#ffb70333,#ff5d8f33);border:2px solid #ffb703}#modalcard .rpt .wins div{font-size:15px;font-weight:700;margin:2px 0}
+#modalcard .rpt .lanes{font-size:13px;color:var(--muted);text-align:left;margin:4px 0}`;
+      h.appendChild(st);
+    } catch (e) { /* styling is optional */ }
+  }
+  const POST_COL = { clerk: '#3a86ff', handyman: '#f77f00', janitor: '#2a9d8f', security: '#5a67d8', server: '#e63946', shoecleaner: '#00a896', mascot: '#8d5524', ballrunner: '#6a4c93' };
+  const DW3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  let calMode = null, calPick = 0, calTab = 'staff', calHole = null, calOnlyHoles = false, tlSel = 0, tlPtT = 0;
+  // the shift a time of day belongs to, for a hire from a hole
+  const holeKey = (h) => h.day + ':' + h.half + ':' + h.type;
+  function calendarHTML(S) {
+    const half = S.dayTime / Sim.DAY_LENGTH >= Sim.SHIFTS.am.to ? 1 : 0, staff = S.staff.filter(q => !Sim.OFFICE[q.type] && q.rota !== undefined), sched = Sim.hasScheduler(S);
+    // the holes (Dec 8 2026, Andy: "the scheduler often said there were holes, but it wasn't always clear on the schedule
+    // when they were"): one list, Sim.calHoles, used by every count in the game, marked here cell by cell in red
+    const holes = Sim.calHoles(S), hk = new Set(holes.map(holeKey)), sel = calHole && hk.has(holeKey(calHole)) ? calHole : null;
+    let h = `<h2 style="margin:0 0 .2rem">\u{1F4C5} Staff calendar</h2><p class="cal-sub">The next 7 days, starting today. Tap a cell to switch a shift on or off: ☀ morning ${Sim.SHIFTS.am.hours}, \u{1F319} evening ${Sim.SHIFTS.pm.hours}. A cell you set repeats every week.${sched ? ' Your Scheduler plans the rest every morning; cells you set stay as you set them.' : ''}</p>`;
+    if (holes.length) h += `<div class="holebar" role="status"><b>⚠ ${holes.length} hole${holes.length > 1 ? 's' : ''} this week</b> <span class="muted">(red ✗ below; tap one)</span>${holes.slice(0, 8).map(x => `<button data-holepick="${holeKey(x)}" class="${sel && holeKey(sel) === holeKey(x) ? 'on' : ''}">${Sim.holeText(S, x).replace(': no ', ' · ')}</button>`).join('')}${holes.length > 8 ? `<span class="muted">+${holes.length - 8} more</span>` : ''}<button data-cal="only" class="${calOnlyHoles ? 'on' : ''}" title="Show only the jobs with holes">${calOnlyHoles ? 'Show everyone' : 'Only the holes'}</button></div>`;
+    else h += '<div class="holebar" style="border-color:#3ddc97;background:#3ddc9722"><b style="color:#bff5dc">✓ No holes: every post is covered for the next 7 days.</b></div>';
+    if (sel) { Sim.refreshCandidates(S); const nm = STAFF_DEFS[sel.type].name, bc = (S.cands && S.cands[sel.type] || [])[0];
+      h += `<div class="hole-act" id="hole-act"><span style="flex:1 1 200px"><b>${Sim.holeText(S, sel)}</b><br><small>Fill it from the crew, hire someone for ${sel.half ? 'evenings' : 'mornings'}, or let the Scheduler plan it.</small></span><button data-holedo="fill">\u{1F9E9} Fill</button>${S.stars >= (STAFF_DEFS[sel.type].unlock || 0) ? `<button data-holedo="hire">\u{1F464} Hire a ${nm}${bc ? ' (' + money(Math.round(bc.wage * Sim.STAFF_LIFE.perShift)) + '/shift)' : ''}</button>` : ''}${sched ? '<button data-holedo="sched">\u{1F916} Ask the Scheduler</button>' : S.day >= Sim.CAL.schedDay ? '<button data-holedo="hiresched">\u{1F916} Hire a Scheduler</button>' : ''}</div>`; }
+    for (const r of (S.requests || [])) { const q = S.staff.find(x => x.id === r.staff); if (!q) continue; const hn = Sim.requestHoles(S, r);
+      h += `<div class="cal-ask"><span class="q">\u{1F4AC} <b>${q.name}</b> <span class="muted">(${STAFF_DEFS[q.type].name})</span> asks: "${r.text}"<br><small>${hn ? 'A yes leaves ' + hn + ' hole' + (hn > 1 ? 's' : '') + '.' : 'Nobody is left short by a yes.'} Yes: stress -${Sim.CAL.grant}. No: stress +${Sim.CAL.deny}. Answer by day ${r.until}.</small></span><button class="yes" data-req="${r.id}:1">Yes</button><button data-req="${r.id}:0">No</button></div>`; }
+    const calls = Sim.callInOptions(S), sickToday = staff.filter(q => Sim.sickOn(q, S.day));
+    for (const q of sickToday) { const opts = calls.filter(o => o.type === q.type).slice(0, 2);
+      h += `<div class="cal-ask"><span class="q">\u{1F912} <b>${q.name}</b> called in sick today.${opts.length ? ' Call someone in (' + Sim.CAL.callPay + 'x pay, stress +' + Sim.CAL.callStress + '):' : ' Nobody else on this job can come in.'}</span>${opts.map(o => `<button data-callin="${o.id}:${o.half}">${o.name.split(' ')[0]} for the ${o.half ? 'evening' : 'morning'} ${money(o.pay)}</button>`).join('')}</div>`; }
+    h += `<div class="cal-tools"><button data-cal="fill" title="Give each hole to the least busy person on that job (no 7th day, a double only if nobody else can)">\u{1F9E9} Fill holes</button><button data-cal="copy" class="${calMode === 'copy' ? 'on' : ''}" title="Copy one person's week onto another's">\u{1F4CB} Copy a week</button><button data-cal="swap" class="${calMode === 'swap' ? 'on' : ''}" title="Swap two people's weeks">\u{1F501} Swap two</button>${sched ? '<button data-cal="plan" title="The Scheduler plans every cell you have not set">\u{1F916} Plan the week</button>' : ''}<button data-cal="close" style="margin-left:auto">Done</button></div>`;
+    if (calMode) h += `<p class="cal-sub" style="color:#ffd23f">${calMode === 'copy' ? (calPick ? 'Now tap the person who gets this week.' : 'Tap the person whose week you want to copy.') : (calPick ? 'Now tap the second person.' : 'Tap the first of the two people to swap.')}</p>`;
+    if (!staff.length && !holes.length) return h + '<p class="muted">No floor staff yet. Hire someone in the Staff tab.</p>';
+    h += '<div class="cal-wrap"><div class="cal"><div></div>';
+    for (let i = 0; i < 7; i++) { const d = S.day + i; h += `<div class="dh ${i ? '' : 'today'}">${i ? DW3[Sim.dowOf(S, d)] : 'Today'}<br>${i ? 'day ' + d : DW3[Sim.dowOf(S, d)]}</div>`; }
+    for (const type of Sim.posts(S)) {
+      const mine = staff.filter(q => q.type === type), col = POST_COL[type] || '#3a86ff', ph = holes.filter(x => x.type === type);
+      if (calOnlyHoles && !ph.length) continue;
+      h += `<div class="post"><span style="width:10px;height:10px;border-radius:3px;background:${col}"></span>${STAFF_DEFS[type].name} <i>${mine.length} on the job${ph.length ? ' · <b style="color:#ff8fa3">' + ph.length + ' hole' + (ph.length > 1 ? 's' : '') + '</b>' : ' · covered'}</i></div>`;
+      for (const q of mine) {
+        const str = Math.round(q.stress || 0), n = Sim.halvesOf(q.rota);
+        h += `<button class="nm ${calPick === q.id ? 'pick' : ''}" data-calname="${q.id}" title="${q.name}: ${n} shifts a week, stress ${str}">${q.name.split(' ')[0]}<small>${n} shifts</small><span class="sb"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></span></button>`;
+        for (let i = 0; i < 7; i++) { const d = S.day + i; h += '<div class="day">';
+          for (let hh = 0; hh < 2; hh++) {
+            const on = Sim.worksOn(S, q, d, hh), ex = (q.ex || []).find(e => e.day === d && (e.half === 2 || e.half === hh)), sick = ex && ex.why === 'sick', call = ex && ex.why === 'call' && on, bit = 1 << (Sim.dowOf(S, d) * 2 + hh);
+            const past = i === 0 && hh < half, now = i === 0 && hh === half, lock = (q.lock || 0) & bit && sched, gap = !on && hk.has(d + ':' + hh + ':' + type);
+            const cls = ['c', on ? 'on' : '', sick ? 'sick' : '', call ? 'call' : '', ex && !sick && !call ? 'once' : '', past ? 'past' : '', now ? 'now' : '', gap ? 'gap' : '', gap && sel && holeKey(sel) === d + ':' + hh + ':' + type ? 'flash' : ''].join(' ');
+            const tip = (hh ? 'Evening' : 'Morning') + ' ' + (i ? DW3[Sim.dowOf(S, d)] : 'today') + ': ' + (sick ? 'off sick' : call ? 'called in' : on ? 'working' : gap ? 'off: nobody is on this job then (a hole)' : 'off') + (ex && !sick && !call ? ' (this date only)' : '') + (lock ? ', set by you' : '');
+            h += `<button class="${cls}" style="--pc:${col}" data-cell="${q.id}:${d}:${hh}" aria-label="${q.name.split(' ')[0]}, ${tip}" title="${tip}">${sick ? '\u{1F912}' : call ? '\u{1F4DE}' : on ? (hh ? '\u{1F319}' : '☀') : ''}${lock ? '<i class="pin"></i>' : ''}</button>`;
+          }
+          h += '</div>'; }
+      }
+      h += '<div class="hl">holes</div>';
+      for (let i = 0; i < 7; i++) { h += '<div class="hole">'; for (let hh = 0; hh < 2; hh++) { const d = S.day + i, n = Sim.cover(S, d, hh, type), k = d + ':' + hh + ':' + type, gone = i === 0 && hh < half;
+        h += hk.has(k) ? `<button class="hb ${sel && holeKey(sel) === k ? 'flash' : ''}" data-holepick="${k}" title="A hole: nobody on this job ${hh ? 'this evening' : 'this morning'}. Tap for Fill, Hire or the Scheduler." aria-label="Hole: ${Sim.holeText(S, { day: d, half: hh, type })}">✗</button>` : `<b title="${n} working">${gone ? '·' : n}</b>`; } h += '</div>'; }
+    }
+    h += '</div></div><div class="cal-key"><span style="color:#ff8fa3">✗ / dashed red: a hole (tap it)</span><span>☀ \u{1F319} working</span><span>dashed: this date only (a request)</span><span>\u{1F912} sick</span><span>\u{1F4DE} called in</span><span style="color:#ffd23f">▢ now</span>' + (sched ? '<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd23f"></i> set by you</span>' : '') + `<span>${Sim.CAL.steadyDays} days unchanged, ${Sim.CAL.steadyMax} shifts or fewer: calmer. No day off in a week: more stress.</span></div>`;
+    return h;
+  }
+  // ---- the lane timeline (Dec 8 2026): lanes as rows, 10 AM to 10 PM across, every booking a block coloured by who
+  // booked it, now as a line. Tap a booking, then a lane and a time, to move it (or drag it there).
+  const TL_COL = { walkin: '#3a86ff', phone: '#2a9d8f', live: '#8d99ae', birthday: '#ff5d8f', playdate: '#f77f00', league: '#5a67d8', corporate: '#6c757d', fieldtrip: '#d4a017', wedding: '#c77dff', reserve: '#4361ee', tourney: '#e0a100' };
+  const TL_NAME = { walkin: 'Walk-in', phone: 'Phone booking', live: 'Playing (no booking)', birthday: 'Birthday', playdate: 'Playdate', league: 'League', corporate: 'Corporate', fieldtrip: 'Field trip', wedding: 'Wedding', reserve: 'Reservation', tourney: 'Tournament' };
+  function lanesHTML(S) {
+    const L = Sim.laneTimeline(S), pct = (t) => (Math.max(0, Math.min(L.close, t)) / L.close * 100).toFixed(2) + '%', st = L.stats, keeper = Sim.laneKeeper(S);
+    let h = `<h2 style="margin:0 0 .2rem">\u{1F3B3} Lane schedule · day ${L.day}</h2><p class="cal-sub">Each party books a lane for its game (about an hour for 2, two for 4). No lane free: the desk offers the next free time. Tap a booking, then a lane and a time, to move it. ${keeper ? 'The desk moves bookings off a broken lane for you.' : 'A Desk Clerk or a Scheduler would move bookings off a broken lane for you.'}</p>`;
+    h += `<p class="cal-sub"><b>Today:</b> ${st.booked || 0} booked · ${st.ahead || 0} for later · ${st.phone || 0} by phone · ${(st.declined || 0) + (st.full || 0)} went home with no lane free${st.moved ? ' · ' + st.moved + ' moved' : ''}</p>`;
+    const b = tlSel && L.rows.map(r => r.blocks.find(x => x.id === tlSel)).find(Boolean);
+    if (b) { const r = L.rows.find(x => x.blocks.includes(b)); h += `<div class="tl-sel"><span style="flex:1 1 200px"><b>${b.label}</b> (${b.n}) · Lane ${r.n} · ${Sim.clockHM(b.from)} to ${Sim.clockHM(b.to)}<br><small>Now tap a lane and a time below to move them${b.stuck ? '. Their lane is out of order!' : ''}.</small></span><button data-tl="next">Next free time</button><button data-tl="unsel">Cancel</button></div>`; }
+    if (!L.rows.length) return h + '<p class="muted">No lanes yet. Build a Bowling Lane (Fun tab).</p>';
+    h += '<div class="tl-wrap"><div class="tl" id="tl">';
+    h += '<div class="tl-hrs">' + Array.from({ length: 13 }, (_, i) => `<span style="left:${(i / 12 * 100).toFixed(2)}%">${((9 + i) % 12) + 1}${i < 2 ? 'am' : 'pm'}</span>`).join('') + '</div>';
+    for (const r of L.rows) {
+      h += `<div class="tl-row"><div class="tl-ln ${r.broken || r.closed ? 'bad' : ''}">Lane ${r.n}${r.broken || r.closed ? ' \u{1F527}' : ''}</div><div class="tl-tr ${r.broken || r.closed ? 'out' : ''}" data-tllane="${r.id}" title="Lane ${r.n}${r.broken || r.closed ? ' (out of order)' : ''}">`;
+      for (const x of r.blocks) { const col = x.kind === 'walkin' || x.kind === 'phone' ? `hsl(${x.hue || 210},55%,42%)` : (TL_COL[x.kind] || '#666');
+        h += `<button class="tl-b ${x.state === 'done' ? 'done' : ''} ${x.stuck ? 'stuck' : ''} ${tlSel === x.id ? 'sel' : ''}" ${x.movable ? `data-tlb="${x.id}"` : 'tabindex="-1"'} style="left:${pct(x.from)};width:calc(${((Math.max(0.4, x.to - x.from)) / L.close * 100).toFixed(2)}% - 2px);background:${col};border-left:5px solid ${TL_COL[x.kind] || '#fff'}" title="${TL_NAME[x.kind] || x.kind}: ${x.label}${x.n ? ' (' + x.n + ')' : ''}, ${Sim.clockHM(x.from)} to ${Sim.clockHM(x.to)}${x.away ? ', coming back at their time' : ''}${x.stuck ? ', LANE OUT OF ORDER' : ''}${x.movable ? '. Tap to move.' : ''}">${x.label}<small>${x.n ? x.n + ' · ' : ''}${Sim.clockHM(x.from)}${x.state === 'on' ? ' · bowling' : x.away ? ' · back then' : ''}</small></button>`; }
+      h += '</div></div>';
+    }
+    h += `<div class="tl-now" style="left:calc(58px + (100% - 58px) * ${(L.now / L.close).toFixed(4)})"></div><div class="tl-late" style="left:calc(58px + (100% - 58px) * ${(L.lastStart / L.close).toFixed(4)})" title="No booking starts after ${Sim.clockHM(L.lastStart)} (last lane call)"></div></div></div>`;
+    h += '<div class="tl-key">' + ['walkin', 'phone', 'live', 'birthday', 'playdate', 'league', 'tourney'].map(k => `<span><i style="background:${TL_COL[k]}"></i>${TL_NAME[k]}</span>`).join('') + '<span>dimmed: played · red flashing: lane out of order · grey strip: after the last booking</span></div>';
+    h += `<div class="cal-tools"><button data-cal="close" style="margin-left:auto">Done</button></div>`;
+    return h;
+  }
+  function calendarModal(opts) {
+    if (!sim) return; opts = opts || {}; ensureCalCss(); ensureDec8Css(); calMode = null; calPick = 0; tutFlags.cal = true;
+    calTab = opts.tab || (opts.holes ? 'staff' : calTab || 'staff'); calOnlyHoles = false; calHole = opts.holes ? (Sim.calHoles(sim)[0] || null) : null; tlSel = opts.book || 0;
+    const html = () => `<div class="vtabs" role="tablist"><button role="tab" data-vtab="lanes" class="${calTab === 'lanes' ? 'on' : ''}" aria-selected="${calTab === 'lanes'}">\u{1F3B3} Lanes</button><button role="tab" data-vtab="staff" class="${calTab === 'staff' ? 'on' : ''}" aria-selected="${calTab === 'staff'}">\u{1F465} Staff${Sim.calHoles(sim).length ? ' <b style="color:#ff5d73">(' + Sim.calHoles(sim).length + ' holes)</b>' : ''}</button></div>` + (calTab === 'lanes' ? lanesHTML(sim) : calendarHTML(sim));
+    const redraw = () => { const c = $('modalcard'); c.innerHTML = html(); wire(c); };
+    const tlAt = (tr, clientX) => { const r = tr.getBoundingClientRect(); return Math.max(0, Math.min(Sim.DAY_LENGTH, (clientX - r.left) / Math.max(1, r.width) * Sim.DAY_LENGTH)); };
+    const moveTo = (id, lane, t) => { const r = Sim.moveBooking(sim, id, lane, t), o = sim.objects.find(q => q.id === lane); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Moved to lane ' + Sim.laneNo(sim, o) + ' at ' + Sim.clockHM(r.from) + '.' : r.reason); if (r.ok) tlSel = 0; redraw(); };
+    const wire = (c) => {
+      $('modal').classList.add('wide'); c.classList.add('wide');
+      c.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { calTab = b.dataset.vtab; sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-cell]').forEach(b => b.onclick = () => { const [id, d, hh] = b.dataset.cell.split(':').map(Number); const r = Sim.setCell(sim, id, d, hh); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-req]').forEach(b => b.onclick = () => { const [id, y] = b.dataset.req.split(':').map(Number); Sim.answerRequest(sim, id, !!y); sfx(y ? 'cash' : 'bad'); say(y ? 'Said yes.' : 'Said no.'); drainToasts(); redraw(); });
+      c.querySelectorAll('[data-callin]').forEach(b => b.onclick = () => { const [id, hh] = b.dataset.callin.split(':').map(Number); const r = Sim.callIn(sim, id, hh); sfx(r.ok ? 'phone' : 'bad'); say(r.ok ? 'Called in.' : r.reason || 'Nobody to call in.'); drainToasts(); redraw(); });
+      c.querySelectorAll('[data-calname]').forEach(b => b.onclick = () => { const id = +b.dataset.calname; if (!calMode) { sfx('ui'); say('Tap Copy a week or Swap two first, then the people.'); return; }
+        if (!calPick) { calPick = id; sfx('ui'); redraw(); return; }
+        const r = calMode === 'copy' ? Sim.copyRota(sim, calPick, id) : Sim.swapRota(sim, calPick, id); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? (calMode === 'copy' ? 'Week copied.' : 'Weeks swapped.') : (r.reason || 'Pick two different people.')); calMode = null; calPick = 0; redraw(); });
+      c.querySelectorAll('[data-holepick]').forEach(b => b.onclick = () => { const [d, hh, ...t] = b.dataset.holepick.split(':'); calHole = { day: +d, half: +hh, type: t.join(':') }; sfx('ui'); redraw(); const a = $('modalcard').querySelector('#hole-act'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); });
+      c.querySelectorAll('[data-holedo]').forEach(b => b.onclick = () => { const k = b.dataset.holedo, H = calHole; if (!H) return; let msg = '', ok = false;
+        if (k === 'fill') { const r = Sim.fillHole(sim, H.day, H.half, H.type); ok = r.ok; msg = r.ok ? r.name.split(' ')[0] + ' takes ' + Sim.holeText(sim, H).split(':')[0].toLowerCase() + '.' : r.reason; }
+        else if (k === 'hire') { const r = Sim.hire(sim, H.type, 0, H.half ? 'pm' : 'am'); ok = r.ok; msg = r.ok ? 'Hired a ' + STAFF_DEFS[H.type].name + ' for ' + (H.half ? 'evenings' : 'mornings') + '.' : r.reason || 'Could not hire.'; }
+        else if (k === 'sched') { const r = Sim.planWeek(sim); ok = r.ok; msg = r.ok ? 'The Scheduler planned the week' + (r.left ? ': ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' left (nobody free without overwork).' : '.') : r.reason; }
+        else if (k === 'hiresched') { const r = Sim.hire(sim, 'scheduler', 0); ok = r.ok; msg = r.ok ? 'Hired a Scheduler: it plans the week every morning.' : r.reason || 'Could not hire.'; if (r.ok) Sim.planWeek(sim); }
+        sfx(ok ? 'build' : 'bad'); say(msg); if (ok) { const nx = Sim.calHoles(sim); calHole = nx[0] || null; } redraw(); refreshAll(true); });
+      c.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => { const k = b.dataset.cal;
+        if (k === 'close') { sfx('ui'); $('modal').classList.remove('wide'); c.classList.remove('wide'); closeModal(); refreshAll(true); return; }
+        if (k === 'fill') { const r = Sim.fillHoles(sim); sfx(r.filled ? 'build' : 'bad'); say(r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') : r.left ? 'Nobody can take more shifts. Hire someone for the ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + '.' : 'No holes this week.'); calHole = Sim.calHoles(sim)[0] || null; }
+        else if (k === 'plan') { const r = Sim.planWeek(sim); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'The Scheduler planned the week' + (r.left ? ', ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' it would not fill without overworking someone (marked in red).' : '.') : r.reason); calHole = Sim.calHoles(sim)[0] || null; }
+        else if (k === 'only') { calOnlyHoles = !calOnlyHoles; sfx('ui'); }
+        else { calMode = calMode === k ? null : k; calPick = 0; sfx('ui'); }
+        redraw(); });
+      // the lane timeline: tap a booking, then a spot; or drag it there
+      c.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => { if (b.dataset.tl === 'unsel') { tlSel = 0; sfx('ui'); redraw(); return; }
+        const bk = Sim.lbById(sim, tlSel), f = bk && Sim.bookingFix(sim, bk); if (!f) { sfx('bad'); say('No free lane for them before the last booking time.'); return; } moveTo(tlSel, f.lane, f.from); });
+      const tl = c.querySelector('#tl'); let drag = null;
+      c.querySelectorAll('[data-tlb]').forEach(b => b.onclick = () => { if (performance.now() - tlPtT < 500) return; const id = +b.dataset.tlb; tlSel = tlSel === id ? 0 : id; sfx('ui'); redraw(); }); // a keyboard (or a plain click): pick it
+      c.querySelectorAll('[data-tlb]').forEach(b => { b.onpointerdown = (e) => { drag = { id: +b.dataset.tlb, x: e.clientX, y: e.clientY, moved: false }; if (b.setPointerCapture && e.pointerId !== undefined) { try { b.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } } };
+        b.onpointermove = (e) => { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { drag.moved = true; if (tl) tl.querySelectorAll('.tl-tr').forEach(t => t.classList.remove('drop')); const el = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('tl-tr')) : null; if (el) el.classList.add('drop'); } };
+        b.onpointerup = (e) => { const d = drag; drag = null; if (!d) return; tlPtT = performance.now(); if (!d.moved) { tlSel = tlSel === d.id ? 0 : d.id; sfx('ui'); redraw(); return; }
+          const el = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('tl-tr')) : null; if (!el) { redraw(); return; } moveTo(d.id, +el.dataset.tllane, tlAt(el, e.clientX)); }; });
+      c.querySelectorAll('[data-tllane]').forEach(tr => tr.onclick = (e) => { if (e.target !== tr) return; if (!tlSel) { sfx('ui'); say('Tap a booking first, then the spot to move it to.'); return; } moveTo(tlSel, +tr.dataset.tllane, tlAt(tr, e.clientX)); });
+      if (calHole) { const f = c.querySelector('.cal .flash'); if (f && f.scrollIntoView) setTimeout(() => { try { f.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (er) { /* fine */ } }, 30); }
+    };
+    openModal(html(), wire);
+  }
+  // a problem's card: what happened, the timer, and the real choices (the game is paused while it is open)
+  function probText(p, t) { return String(t || '').replace(/\{(\w+)\}/g, (m, k) => (p.v && p.v[k] !== undefined ? p.v[k] : m)); }
+  function problemModal(id) {
+    if (!sim) return; ensureCalCss(); const p = (sim.problems || []).find(q => q.id === id); if (!p) { say('That has already been dealt with.'); return; }
+    const D = Sim.PROBLEMS[p.kind], left = Math.max(0, p.due - sim.time), f = left / Math.max(1, p.due - p.t0), ch = Sim.probChoices(sim, p);
+    openModal(`<div class="prob" style="text-align:left"><h2 style="margin:0 0 .3rem">${D.icon} ${D.name}</h2><p style="margin:.2rem 0">${probText(p, D.ask)}</p>${p.worse ? `<p class="worse">⚠ ${probText(p, D.worse)}</p>` : ''}
+      <div class="pbar"><i style="width:${Math.round(f * 100)}%;background:${f < 0.35 ? 'var(--bad)' : f < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div><small class="muted">${Math.round(left)} s left (the game waits while this card is open). If nobody deals with it: ${probText(p, D.ignored)}</small>
+      ${ch.map(c => `<button class="ch" data-pk="${c.k}" ${c.ok ? '' : 'disabled'}>${c.label}${c.cost ? ' <span style="color:#ffd23f">' + money(c.cost) + '</span>' : ''}<small>${c.ok ? c.note : c.why + ' ' + c.note}</small></button>`).join('')}
+      <div class="foot"><button data-pk="show">Show me</button><button data-pk="later">Later</button></div></div>`, (c) => {
+      c.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const k = b.dataset.pk;
+        if (k === 'later') { sfx('ui'); closeModal(); return; }
+        if (k === 'show') { sfx('ui'); closeModal(); focusTile(p.x, p.y); return; }
+        const r = Sim.handleProblem(sim, p.id, k, 'player'); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok) { say(r.reason || 'That did not work.'); return; } closeModal(); drainToasts(); refreshAll(true); });
+    });
+  }
+  function drainToasts() { if (!sim) return; const keep = []; for (const ev of sim.events) { if (ev.type === 'toast') toast(ev.text); else keep.push(ev); } sim.events = keep; }
+  // the marker on the spot: a badge with the problem's icon and a ring that runs down; red once it gets worse
+  function drawProblemMarker(c, p, x, y, k, now) {
+    const left = Math.max(0, p.due - sim.time), f = left / Math.max(1, p.due - p.t0), bob = settings.reduceMotion ? 0 : Math.sin(now * 4 + p.id) * 2.5, r = 15 * k, cy = y - 26 * k + bob;
+    c.save(); c.fillStyle = 'rgba(20,10,30,.35)'; c.beginPath(); c.ellipse(x, y, 10 * k, 3.5 * k, 0, 0, 7); c.fill();
+    c.strokeStyle = '#2a1838'; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(x, y); c.lineTo(x, cy + r); c.stroke();
+    c.fillStyle = p.worse ? (Math.floor(now * 3) % 2 ? '#ff2d55' : '#b00020') : '#ffd23f'; c.beginPath(); c.arc(x, cy, r, 0, 7); c.fill();
+    c.strokeStyle = '#ffffff55'; c.lineWidth = 4 * k; c.beginPath(); c.arc(x, cy, r + 4 * k, 0, 7); c.stroke();
+    c.strokeStyle = f < 0.35 ? '#ff5d73' : '#3ddc97'; c.beginPath(); c.arc(x, cy, r + 4 * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); c.stroke();
+    c.fillStyle = '#fff8'; c.beginPath(); c.arc(x, cy, r - 3 * k, 0, 7); c.fill();
+    c.font = `${Math.round(19 * k)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(Sim.PROBLEMS[p.kind].icon, x, cy + 1); c.textBaseline = 'alphabetic';
+    c.restore(); label(Sim.realSecs(left, true), x, cy + r + 15 * k, p.worse ? '#ff9aa8' : '#ffe9b8', Math.round(11 * k));
+  }
+  // ------------------------------------------------------------------ tap to fix (Dec 7 2026)
+  // What a tap at floor point (fx, fy) would fix: a problem's marker, a worker who needs you, an upset guest, something
+  // broken or worn, the desk line, an event's request on a lane, litter. null: nothing to fix there (the tap selects).
+  function fixTargetAt(fx, fy) {
+    if (!sim) return null; const has = (t) => { const o = Sim.tapOptions(sim, t); return o.def !== null && o.def !== undefined; };
+    const p = problemAt(fx, fy); if (p) return { kind: 'problem', id: p.id };
+    let best = null, bd = 0.8;
+    for (const st of sim.staff) { if (!Sim.staffShown(st)) continue; const d = Math.hypot(st.x - fx, st.y - 0.3 - fy); if (d < bd && has({ kind: 'staff', id: st.id })) { bd = d; best = { kind: 'staff', id: st.id }; } }
+    if (best) return best; bd = 0.7;
+    for (const g of sim.guests) { if (g.delay > 0 || g.mood >= 35) continue; const q = guestXY(g), d = Math.hypot(q.x / T - fx, q.y / T - 0.2 - fy); if (d < bd) { bd = d; best = { kind: 'guest', id: g.id }; } }
+    if (best) return best;
+    const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h);
+    if (o && has({ kind: 'obj', id: o.id })) return { kind: 'obj', id: o.id };
+    if (!o) for (const l of sim.litter) if (Math.hypot(l.x - fx, l.y - fy) < 0.75) return { kind: 'litter', x: l.x, y: l.y };
+    return null;
+  }
+  // a small label that floats up from the spot (world tiles): what happened and what it cost
+  function floatText(x, y, text, c) { floaters = floaters.filter(f => !(f.life && Math.abs(f.x - x * T) < 20 && Math.abs(f.y - y * T) < 40)); floaters.push({ x: x * T, y: y * T - 8, t: 0, text, c: c || '#fff', life: 2.4 }); }
+  function tapPoint(t) {
+    if (t.kind === 'problem') { const p = (sim.problems || []).find(q => q.id === t.id); return p ? { x: p.x, y: p.y - 1.2 } : null; }
+    if (t.kind === 'obj') { const o = sim.objects.find(q => q.id === t.id); return o ? { x: o.x + o.w / 2, y: o.y + 0.4 } : null; }
+    if (t.kind === 'staff') { const q = sim.staff.find(x => x.id === t.id); return q ? { x: q.x, y: q.y - 0.8 } : null; }
+    if (t.kind === 'guest') { const g = sim.guests.find(x => x.id === t.id); return g ? { x: g.x, y: g.y - 0.8 } : null; }
+    return { x: t.x, y: t.y - 0.4 };
+  }
+  function doTap(t, opt, always) {
+    if (!sim || !t) return null;
+    const at = tapPoint(t) || { x: 24, y: 20 }, kind = t.kind === 'problem' ? ((sim.problems || []).find(q => q.id === t.id) || {}).kind : null;
+    const r = Sim.tap(sim, t, opt);
+    if (r.ok && always && kind) { const k = opt === undefined ? Sim.tapOptions(sim, t).def : opt; Sim.setStanding(sim, kind, k || (Clarity.STAND_DEF || {})[kind]); }
+    if (r.ok) { sfx(t.kind === 'problem' ? 'cash' : 'build', { x: at.x, y: at.y }); floatText(at.x, at.y, (r.text || 'Done') + (r.cost ? ' · ' + money(r.cost) : '') + (always && kind ? ' · always' : ''), r.cost ? '#ffe08a' : pal().cash); }
+    else { sfx('bad'); floatText(at.x, at.y, r.reason || 'That did not work.', '#ff9aa8'); }
+    tutFlags.tapped = true; refreshAll(true); return r;
+  }
+  // ---- the choices right at the object: long-press (touch) or right-click. Never a card: a small ring of buttons there.
+  let radialEl = null, lpUntil = 0, lpTimer = null;
+  function closeRadial() { if (radialEl) { radialEl.classList.add('hidden'); radialEl.innerHTML = ''; } }
+  function openRadialAt(cx, cy) {
+    if (!sim) return false; const fx = mouse.px / T, fy = mouse.py / T;
+    let t = fixTargetAt(fx, fy); const hit = hitAt(mouse.px, mouse.py), obj = hit && hit.kind === 'obj' ? sim.objects.find(o => o.id === hit.id) : (t && t.kind === 'obj' ? sim.objects.find(o => o.id === t.id) : null);
+    const O = t ? Sim.tapOptions(sim, t) : { list: [] }, items = [];
+    O.list.forEach((c, i) => items.push({ i, label: c.label + (c.cost ? ' $' + c.cost : ''), ok: c.ok !== false, def: JSON.stringify(c.k) === JSON.stringify(O.def), go: (always) => doTap(t, c.k, always) }));
+    if (obj && (obj.type === 'desk' || obj.type === 'lane')) items.push({ label: '\u{1F3B3} Lane schedule', ok: true, go: () => { const b = obj.type === 'lane' && (Sim.lbS(sim).list.find(x => x.lane === obj.id && (x.state === 'wait')) || null); calendarModal({ tab: 'lanes', book: b ? b.id : 0 }); } });
+    if (obj && !moving && !tool) { items.push({ label: '⟳ Turn', ok: true, go: () => { sel = { kind: 'obj', id: obj.id }; rotateSel(); } }); items.push({ label: '✥ Move', ok: true, go: () => startMove(obj.id) }); }
+    if (!items.length) return false;
+    if (!radialEl) { radialEl = document.createElement('div'); radialEl.id = 'radial'; radialEl.className = 'hidden'; if (radialEl.setAttribute) { radialEl.setAttribute('role', 'menu'); radialEl.setAttribute('aria-label', 'Choices'); } const st = $('stage'); if (st && st.appendChild) st.appendChild(radialEl);
+      if (radialEl.addEventListener) radialEl.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || b.disabled || !radialEl._items) return; if (b.dataset.rad === 'x') { sfx('ui'); closeRadial(); return; } if (b.dataset.rad === 'always') { radialEl._always = !radialEl._always; b.classList.toggle('on', radialEl._always); b.setAttribute('aria-pressed', String(radialEl._always)); sfx('ui'); return; } const it = radialEl._items[+b.dataset.rad]; const al = radialEl._always; closeRadial(); if (it) it.go(al); }); }
+    const kind = t && t.kind === 'problem' ? ((sim.problems || []).find(q => q.id === t.id) || {}).kind : null;
+    radialEl._items = items; radialEl._always = false;
+    radialEl.innerHTML = items.map((it, i) => `<button data-rad="${i}" class="${it.def ? 'def' : ''}" ${it.ok ? '' : 'disabled'} role="menuitem">${it.label}</button>`).join('') + (kind ? `<button data-rad="always" aria-pressed="false" title="Answer every ${Sim.PROBLEMS[kind].name.toLowerCase()} this way from now on (Settings lists it)">★ Always do this</button>` : '') + '<button data-rad="x" aria-label="Close">✕</button>';
+    const st = $('stage'), r = st && st.getBoundingClientRect ? st.getBoundingClientRect() : { left: 0, top: 0, width: 800, height: 600 };
+    radialEl.classList.remove('hidden');
+    if (radialEl.style) { const w = 230, h = 50 * (items.length + (kind ? 2 : 1)); radialEl.style.left = Math.max(6, Math.min(r.width - w - 6, cx - r.left - w / 2)) + 'px'; radialEl.style.top = Math.max(6, Math.min(r.height - h - 6, cy - r.top - h / 2)) + 'px'; }
+    sfx('ui'); return true;
+  }
+  // long-press on a touch screen opens the same choices
+  let lpAt = null;
+  canvas.addEventListener('touchstart', (e) => { clearTimeout(lpTimer); lpAt = null; glide = null; if (mode !== 'play' || modalOpen || activeType() || !e.touches || e.touches.length !== 1) return; /* a second finger (a pinch) cancels the long-press */ const t0 = touchAt(e.touches[0]); lpAt = t0; lpTimer = setTimeout(() => { lpAt = null; setMouse(t0); if (openRadialAt(t0.clientX, t0.clientY)) lpUntil = performance.now() + 900; }, 520); }, { passive: true });
+  canvas.addEventListener('touchmove', (e) => { if (lpAt && e.touches && e.touches[0] && Math.hypot(e.touches[0].clientX - lpAt.clientX, e.touches[0].clientY - lpAt.clientY) > 10) { clearTimeout(lpTimer); lpAt = null; } }, { passive: true });
+  canvas.addEventListener('touchend', () => clearTimeout(lpTimer), { passive: true });
+  // the flashing alerts: what a tap would fix flashes on the floor, and a count of them flashes in the top strip
+  function fixList() {
+    if (!sim) return []; const out = [], has = (t) => { const o = Sim.tapOptions(sim, t); return o.def !== null && o.def !== undefined; };
+    for (const p of (sim.problems || [])) out.push({ pri: p.worse ? 100 : 90, x: p.x, y: p.y });
+    for (const o of sim.objects) if (!(o.type === 'desk' && Sim.deskClerk(sim, o.id)) && has({ kind: 'obj', id: o.id })) out.push({ pri: o.closed ? 80 : o.broken ? 75 : o.type === 'desk' ? 70 : 40, x: o.x + o.w / 2, y: o.y + o.h / 2 });
+    for (const st of sim.staff) if (Sim.staffShown(st) && has({ kind: 'staff', id: st.id })) out.push({ pri: 60, x: st.x, y: st.y });
+    return out.sort((a, b) => b.pri - a.pri);
+  }
+  const flashOn = (now) => settings.reduceMotion ? true : Math.floor(now * 2.5) % 2 === 0;
+  function drawFixFlash(c, x, y, k, icon, now, hot) { // a flashing badge over something that wants a tap
+    const on = flashOn(now), r = 10 * k; c.save(); c.globalAlpha = on ? 1 : 0.55; c.fillStyle = hot ? (on ? '#ff2d55' : '#b00020') : (on ? '#ffb703' : '#a86a00'); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 1.6 * k; c.stroke(); c.font = `${Math.round(12 * k)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(icon, x, y + 0.5); c.textBaseline = 'alphabetic'; c.restore();
+  }
+  // the slim top strip (calm play): money, day, rating, one mood face, the flashing "needs a tap" count, and ⋯ for the rest
+  let stripEl = null, fixSig = '';
+  function ensureStrip() {
+    if (stripEl || !document.createElement) return; const tb = $('topbar'), sp = tb && tb.querySelector ? tb.querySelector('.spacer') : null; if (!tb || !sp || !tb.insertBefore) return;
+    stripEl = document.createElement('div'); stripEl.id = 'calmstrip';
+    stripEl.innerHTML = '<span class="stat moodchip" title="How the guests feel right now"><span id="moodface">\u{1F642}</span></span><button id="btn-fix" class="hidden" title="Things that need a tap. Tap here to look at the most urgent one, then tap it on the floor." aria-label="Things to fix"></button><button id="btn-more" title="Show every number in the top bar" aria-label="More numbers" aria-pressed="false">⋯</button>';
+    tb.insertBefore(stripEl, sp);
+    const fb = stripEl.querySelector('#btn-fix'); if (fb) fb.onclick = () => { const L = fixList(); if (L.length) { sfx('ui'); focusTile(L[0].x, L[0].y); } };
+    const mb = stripEl.querySelector('#btn-more'); if (mb) mb.onclick = () => { const b = document.body; b.classList.toggle('hud-more'); mb.setAttribute('aria-pressed', String(b.classList.contains('hud-more'))); sfx('ui'); };
+  }
+  function refreshStrip() {
+    ensureStrip(); if (!stripEl || !sim) return;
+    const m = Clarity.guestMood(sim), face = !m.n ? '\u{1F642}' : m.mood > 65 ? '\u{1F604}' : m.mood > 50 ? '\u{1F642}' : m.mood > 35 ? '\u{1F610}' : '\u{1F61F}';
+    const mf = $('moodface'); if (mf && mf.textContent !== face) mf.textContent = face;
+    const n = calm() ? fixList().length : 0, fb = $('btn-fix'), sig = n + '|' + calm();
+    if (fb && sig !== fixSig) { fixSig = sig; fb.textContent = '⚠ ' + n; fb.classList.toggle('hidden', !n); }
+  }
+  function problemAt(fx, fy) { for (const p of (sim && sim.problems) || []) if (Math.hypot(p.x - fx, p.y - 0.8 - fy) < 1.1) return p; return null; }
+  // trouble you can see: a toast with "Show me", a sound and a little scene on the spot (fix 10)
+  const TROUBLE_ICON = { problem: '', sick: '\u{1F912}', crew: '\u{1F9E2}', marge: '\u{1F45C}', theft: '\u{1F575}', break: '\u{1F527}', closed: '\u{1F6A7}', walkout: '\u{1F6AA}', spill: '\u{1F9C0}', fight: '\u{1F968}', vandal: '\u{1F58C}', onbreak: '\u2615', quit: '\u{1F6AA}', stress: '\u{1F635}', hole: '\u{1F552}' };
+  function troubleMoment(ev) {
+    sfx(ev.kind === 'theft' ? 'chaos' : ev.kind === 'break' ? 'break' : 'bad', { x: ev.x, y: ev.y });
+    if (!settings.reduceMotion) skits.push({ kind: ev.kind, who: ev.who || '', x: ev.x, y: ev.y, t: 0, dur: ev.kind === 'theft' ? 3.4 : 2.2, tx: Sim.ENTRANCE.x + 0.5, ty: Sim.H - 1 });
+    const box = $('toasts'); if (!box) return;
+    const kids = Array.from(box.children || []); while (kids.length >= 3) { const old = kids.shift(); if (old && old.remove) old.remove(); }
+    const d = document.createElement('div'); d.className = 'toast trouble'; d.textContent = (ev.who === 'problem' ? '' : (TROUBLE_ICON[ev.who === 'marge' || ev.who === 'crew' ? ev.who : ev.kind] || '⚠') + ' ') + ev.text;
+    const b = document.createElement('button'); b.className = 'show'; b.textContent = 'Show me'; b.onclick = () => { focusTile(ev.x, ev.y); sfx('ui'); d.remove(); }; d.appendChild(b);
+    if (ev.pid && sim && (sim.problems || []).some(p => p.id === ev.pid)) { const hb = document.createElement('button'); hb.className = 'show handle'; hb.textContent = 'Handle it'; hb.onclick = () => { sfx('ui'); d.remove(); problemModal(ev.pid); }; d.appendChild(hb); }
+    box.appendChild(d); setTimeout(() => d.remove(), ev.pid ? 7000 : 5200);
+  }
+  { const gl = $('goals'); if (gl && gl.addEventListener) gl.addEventListener('click', (ev) => { const pb = ev.target && ev.target.closest ? ev.target.closest('[data-prob]') : null; if (pb) { sfx('ui'); problemModal(+pb.dataset.prob); return; } const b = ev.target && ev.target.closest ? ev.target.closest('[data-show]') : null; if (!b) return; const [x, y] = b.dataset.show.split(',').map(Number); focusTile(x, y); sfx('ui'); }); }
+  function skitPos(k) { const f = Math.min(1, k.t / k.dur), e = f * f * (3 - 2 * f); return { x: k.x + (k.tx - k.x) * e, y: k.y + (k.ty - k.y) * e, f }; }
+  function drawSkit(c, k, x, y, sc, now) { // drawn at screen/world point x,y, scale sc
+    const f = Math.min(1, k.t / k.dur);
+    c.save(); c.translate(x, y); c.scale(sc, sc); c.globalAlpha = f > 0.85 ? (1 - f) / 0.15 : 1;
+    if (k.kind === 'theft') { // a sneaky clay thief in a striped shirt carrying a ball to the door, with a big "!"
+      const bob = Math.sin(now * 16) * 1.5; c.fillStyle = 'rgba(25,8,35,.3)'; c.beginPath(); c.ellipse(1, 9, 8, 3, 0, 0, 7); c.fill();
+      Clay.blob(c, -6, -6 + bob, 12, 13, 5.5, '#1d1d1d', { shadow: false, prints: false }); c.fillStyle = '#f4f1de'; c.fillRect(-6, -2 + bob, 12, 2); c.fillRect(-6, 2 + bob, 12, 2);
+      Clay.blob(c, -4.6, -17 + bob, 9.2, 9.2, 4.6, '#f1c27d', { shadow: false, prints: false }); c.fillStyle = '#111'; c.fillRect(-5, -14 + bob, 10, 2.6);
+      c.fillStyle = BALL_COLS[Math.floor(k.x * 7) % 4]; c.beginPath(); c.arc(8, -1 + bob, 4.6, 0, 7); c.fill();
+      if (k.who === 'marge' || k.who === 'crew') { c.fillStyle = '#7b2cbf'; c.fillRect(3, -3 + bob, 11, 8); c.fillStyle = '#111'; c.fillRect(-4.5, -14.5 + bob, 9, 2.4); } // Marge: the ball goes in the handbag, sunglasses on
+      c.font = 'bold 18px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ff2d55'; c.fillText('!', 0, -24 + Math.sin(now * 10) * 2);
+    } else { // a puff and a shout on the spot
+      const r = 10 + f * 26; c.strokeStyle = k.kind === 'break' || k.kind === 'closed' ? '#ff9f1c' : '#ff5d73'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke();
+      c.font = 'bold 15px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#2a1838'; c.lineWidth = 3;
+      const w = { marge: 'CAUGHT!', break: 'CLUNK!', closed: 'CLOSED', walkout: 'WE QUIT!', spill: 'SPLAT!', fight: 'FOOD FIGHT!', vandal: 'HEY!' }[k.kind] || '!'; c.strokeText(w, 0, -r - 4); c.fillText(w, 0, -r - 4);
+    }
+    c.restore();
+  }
+  // decorations that dress the place for an event (fix 3): drawn by drawDecos (2D) and listed for the 3D view by decoPrims
+  const DECO_TEXT = { birthday: 'HAPPY BIRTHDAY!', league: 'LEAGUE NIGHT', tournament: 'TOURNAMENT', corporate: '', school: 'FIELD TRIP!', wedding: 'JUST MARRIED', reserve: '', theme: 'GLOW NIGHT' };
+  const DECO_COL = { birthday: '#ff70a6', league: '#2f6fd6', tournament: '#c99a1a', corporate: '#1d3557', school: '#2a9d8f', wedding: '#f4f1de', reserve: '#6d597a', theme: '#9d4edd' };
+  const BALLOONS = ['#ff4d6d', '#ffd23f', '#4cc9f0', '#7bd88f', '#c77dff', '#ff9f1c'];
+  function decoLanes(s, d) { return d.lanes.map(id => s.objects.find(o => o.id === id)).filter(Boolean); }
+  function decoBanner(d) { return d.kind === 'corporate' ? (d.client || 'TEAM OUTING').toUpperCase() : d.kind === 'reserve' ? 'RESERVED: ' + (d.client || '').toUpperCase() : DECO_TEXT[d.kind] || ''; }
+  function crowdOn(s, d) { return (d.kind === 'league' || d.kind === 'tournament') && (s.time - d.t0) / Math.max(1, d.until - d.t0) > 0.45; }
+  function drawDecos(s, now) {
+    for (const d of (s.decos || [])) {
+      const ls = decoLanes(s, d); if (!ls.length) continue; const col = DECO_COL[d.kind] || '#ffd23f';
+      const x0 = Math.min(...ls.map(o => o.x)) * T, x1 = Math.max(...ls.map(o => o.x + o.w)) * T, y0 = Math.min(...ls.map(o => o.y)) * T, yb = Math.max(...ls.map(o => o.y + o.h)) * T;
+      // banner strung across the top of the lanes
+      const txt = decoBanner(d);
+      if (txt) { const bw = Math.max(x1 - x0 - 6, 70), by = y0 - 34; ctx.strokeStyle = '#5a4570'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 - 4, by + 6); ctx.lineTo(x1 + 4, by + 6); ctx.stroke();
+        Clay.tablet(ctx, (x0 + x1) / 2 - bw / 2, by, bw, 15, col); label(txt, (x0 + x1) / 2, by + 11, d.kind === 'wedding' ? '#6d597a' : '#fff', 10);
+        if (d.kind === 'league' || d.kind === 'tournament') for (let i = 0; i < 6; i++) { const fx = x0 + (i + 0.5) * (x1 - x0) / 6; ctx.fillStyle = d.kind === 'tournament' ? (i % 2 ? '#ffd23f' : '#c99a1a') : (i % 2 ? '#e63946' : '#2f6fd6'); ctx.beginPath(); ctx.moveTo(fx - 6, by + 16); ctx.lineTo(fx + 6, by + 16); ctx.lineTo(fx, by + 27); ctx.closePath(); ctx.fill(); } }
+      if (d.kind === 'birthday' || d.kind === 'school' || d.kind === 'wedding') for (const o of ls) for (const side of [0, 1]) { // balloon bunches at both top corners of each lane
+        const bx = (o.x + (side ? o.w : 0)) * T + (side ? 4 : -4), by = o.y * T + 6;
+        for (let i = 0; i < 3; i++) { const sway = settings.reduceMotion ? 0 : Math.sin(now * 1.6 + i + o.id) * 2.2, cx = bx + (i - 1) * 6 + sway, cy = by - 20 - (i % 2) * 7;
+          ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(cx, cy + 6); ctx.stroke();
+          ctx.fillStyle = d.kind === 'wedding' ? (i % 2 ? '#ffffff' : '#ffd6e0') : BALLOONS[(i + side * 3 + o.id) % 6]; ctx.beginPath(); ctx.ellipse(cx, cy, 5.2, 6.4, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff88'; ctx.beginPath(); ctx.arc(cx - 1.6, cy - 2.4, 1.5, 0, 7); ctx.fill(); } }
+      if (d.table) { const tx = d.table.x * T, ty = d.table.y * T; // party table: tablecloth, plates, and the cake once it is ordered
+        Clay.blob(ctx, tx + 2, ty + 6, 2 * T - 4, T - 6, 6, d.kind === 'wedding' ? '#f4f1de' : '#ff9fbd', { shadow: true, prints: false });
+        for (let i = 0; i < 4; i++) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tx + 9 + i * 15, ty + 22, 3.4, 0, 7); ctx.fill(); }
+        if (d.cake || (d.ask && d.ask.done) || !d.ask) { Clay.blob(ctx, tx + T - 11, ty - 4, 22, 14, 5, '#fff0d2', { shadow: false, prints: false }); ctx.fillStyle = '#ff4d6d'; ctx.fillRect(tx + T - 11, ty + 2, 22, 3); for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(tx + T - 8 + i * 5, ty - 10, 2, 6); if (!settings.reduceMotion || true) { ctx.fillStyle = '#ff9f1c'; ctx.beginPath(); ctx.arc(tx + T - 7 + i * 5, ty - 12 + Math.sin(now * 12 + i) * 0.6, 1.8, 0, 7); ctx.fill(); } } }
+        else label('cake?', tx + T, ty + 4, '#ffe9b8', 9); }
+      if (d.kind === 'league' || d.kind === 'tournament') { // the trophy on a little plinth by the first lane
+        const px = x0 - 22, py = y0 - 18; Clay.blob(ctx, px - 9, py + 6, 18, 10, 3, '#5a4570', { shadow: true, prints: false });
+        ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(px - 7, py - 12); ctx.lineTo(px + 7, py - 12); ctx.lineTo(px + 4, py - 2); ctx.lineTo(px - 4, py - 2); ctx.closePath(); ctx.fill(); ctx.fillRect(px - 1.5, py - 2, 3, 6); ctx.fillRect(px - 5, py + 3, 10, 3);
+        ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px - 8, py - 8, 3, 1.2, 4.6); ctx.stroke(); ctx.beginPath(); ctx.arc(px + 8, py - 8, 3, -1.5, 1.9); ctx.stroke(); }
+      if (crowdOn(s, d)) for (let i = 0; i < Math.round((x1 - x0) / 13); i++) { // the crowd gathers behind the approach for the final frames
+        const cx = x0 + 6 + i * 13, cy = yb + 22 + (i % 2) * 7, h = hash(i * 13 + d.id), jump = settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 7 + i * 1.7)) * 3;
+        Clay.blob(ctx, cx - 5, cy - 6 - jump, 10, 11, 4.5, i % 2 ? '#2f6fd6' : '#e63946', { shadow: false, prints: false }); Clay.blob(ctx, cx - 4, cy - 15 - jump, 8, 8, 4, ['#f1c27d', '#c68642', '#8d5524', '#ffdbac'][Math.floor(h * 4)], { shadow: false, prints: false }); }
+    }
+  }
+  // 3D: the same decorations as simple primitives (balloons, banners, trophy, cake, crowd figures)
+  function decoPrims(s, now) {
+    const out = [];
+    for (const d of (s.decos || [])) {
+      const ls = decoLanes(s, d); if (!ls.length) continue; const col = DECO_COL[d.kind] || '#ffd23f';
+      const x0 = Math.min(...ls.map(o => o.x)), x1 = Math.max(...ls.map(o => o.x + o.w)), y0 = Math.min(...ls.map(o => o.y)), yb = Math.max(...ls.map(o => o.y + o.h));
+      const txt = decoBanner(d); if (txt) out.push({ t: 'banner', x: (x0 + x1) / 2, y: y0 - 0.15, w: Math.max(x1 - x0, 2.6), col, text: txt, key: d.id + txt });
+      if (d.kind === 'birthday' || d.kind === 'school' || d.kind === 'wedding') ls.forEach((o, j) => [0, 1].forEach(side => { for (let i = 0; i < 3; i++) out.push({ t: 'balloon', x: o.x + (side ? o.w : 0) + (i - 1) * 0.2, y: o.y + 0.2, h: 1.5 + (i % 2) * 0.25, col: d.kind === 'wedding' ? (i % 2 ? '#ffffff' : '#ffd6e0') : BALLOONS[(i + side * 3 + o.id) % 6] }); }));
+      if (d.table) out.push({ t: 'table', x: d.table.x + 1, y: d.table.y + 0.5, cake: !!(d.cake || (d.ask && d.ask.done) || !d.ask), col: d.kind === 'wedding' ? '#f4f1de' : '#ff9fbd' });
+      if (d.kind === 'league' || d.kind === 'tournament') out.push({ t: 'trophy', x: x0 - 0.6, y: y0 - 0.4 });
+      if (crowdOn(s, d)) for (let i = 0; i < Math.round((x1 - x0) * 2.4); i++) out.push({ t: 'fan', x: x0 + 0.2 + i * 0.42, y: yb + 0.7 + (i % 2) * 0.22, col: i % 2 ? '#2f6fd6' : '#e63946', jump: settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 7 + i * 1.7)) * 0.08 });
+    }
+    { const M = s.marge; if (M && M.stage) { const sp = Sim.EMPIRE.spot[M.stage]; out.push({ t: 'marge', stage: M.stage, x: sp.x + sp.w / 2, y: sp.y + sp.h / 2, w: sp.w, h: sp.h, text: Sim.EMPIRE.names[M.stage].toUpperCase(), col: ['', '#7b2cbf', '#ff9f1c', '#6d597a'][M.stage], shut: Sim.margeShut(s) });
+      const n = 1 + Math.min((M.crew || []).length, 3); for (let i = 0; i < n; i++) out.push({ t: 'fan', x: sp.x + sp.w * (0.2 + 0.2 * i), y: sp.y + sp.h + 0.4, col: i ? hslHex((M.crew[i - 1] || {}).hue || 0) : '#c77dff', jump: settings.reduceMotion ? 0 : Math.max(0, Math.sin(now * 3 + i)) * 0.04 }); } }
+    return out;
+  }
+  function hslHex(h) { const f = (n) => { const k = (n + h / 30) % 12, a = 0.62 * Math.min(0.55, 0.45); return Math.round(255 * (0.55 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
+  // cosmic bowling at the end of every day (fix 12): lights down, coloured beams sweep the lanes, glowing pins, a disco ball
+  function cosmicFrac(s) { return Math.min(1, (s.dayTime / Sim.DAY_LENGTH - Sim.COSMIC.from) / 0.03); }
+  function cosmic2d(s, now) {
+    const f = cosmicFrac(s), pl = Sim.PLOTS[s.plot];
+    ctx.fillStyle = `rgba(10,4,30,${0.42 * f})`; ctx.fillRect(0, 0, W * T, H * T);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const o of s.objects) { if (o.type !== 'lane') continue; const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
+      const hue = (settings.reduceMotion ? o.id * 70 : now * 60 + o.id * 70) % 360; ctx.fillStyle = `hsla(${hue},95%,60%,${0.16 * f})`; ctx.fillRect(x, y, w, h);
+      for (let i = 0; i < 10; i++) { const p = Clay.PIN_POS ? Clay.PIN_POS[i] : null; const px = x + w / 2 + (p ? p[0] * 0.95 : 0), py = y + 12 + (p ? p[1] * 0.95 : 0); ctx.fillStyle = `rgba(190,255,250,${0.55 * f})`; ctx.beginPath(); ctx.arc(px, py, 3.2, 0, 7); ctx.fill(); } }
+    const cx = (pl.x0 + pl.x1) * T / 2, cy = pl.y0 * T + 8;
+    for (let i = 0; i < 5; i++) { const a = (settings.reduceMotion ? i : now * 0.7 + i * 1.26) % (Math.PI * 2), len = (pl.y1 - pl.y0) * T * 1.1; ctx.fillStyle = `hsla(${(i * 72 + now * 40) % 360},95%,60%,${0.1 * f})`; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a - 0.12) * len, cy + Math.abs(Math.sin(a - 0.12)) * len); ctx.lineTo(cx + Math.cos(a + 0.12) * len, cy + Math.abs(Math.sin(a + 0.12)) * len); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    const g = ctx.createRadialGradient && ctx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 14); if (g && g.addColorStop) { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8a8fa8'); } ctx.fillStyle = g || '#c9cbd8'; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, 7); ctx.fill();
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = `hsl(${(i * 45 + now * 90) % 360},90%,75%)`; ctx.fillRect(cx - 10 + (i % 4) * 5, cy - 6 + Math.floor(i / 4) * 6, 3, 3); }
+    label('✨ COSMIC BOWLING ✨', cx, cy + 32, `hsl(${(now * 80) % 360},95%,75%)`, 16);
+  }
+  // the desk line: each waiting party stands in its own row in front of the desk
+  let deskSlots = new Map();
+  function computeDeskSlots(s) {
+    deskSlots = new Map();
+    for (const o of s.objects) { if (o.type !== 'desk') continue; const a = Sim.accessOf(o), P = Sim.PLOTS[s.plot];
+      const F = Sim.facingOf(o); if (F.y !== 1) { Sim.deskLine(s, o.id).forEach((e, row) => { e.ids.forEach((id, k) => { const along = 0.45 + row * 0.62, across = -0.75 + k * 0.5; deskSlots.set(id, { x: a.x + 0.5 + F.x * along - F.y * across, y: a.y + 0.5 + F.y * along + F.x * across }); }); }); continue; } // a turned desk: the line runs out from its front
+      Sim.deskLine(s, o.id).forEach((e, row) => { e.ids.forEach((id, k) => { let x = a.x + 0.5 - 0.75 + k * 0.5, y = a.y + 0.45 + row * 0.62; if (y > Sim.H - 1.4) { y = a.y + 0.45 + (row % 4) * 0.62; x += 2.2 * Math.floor(row / 4); } deskSlots.set(id, { x, y }); }); }); }
+  }
+  function drawDeskRope(o) { // queue posts and a velvet rope in front of the desk
+    const a = Sim.accessOf(o), x = a.x * T - 10, y = a.y * T + 4;
+    for (const px of [x, x + T + 20]) { Clay.blob(ctx, px - 3, y - 4, 6, 14, 3, '#c99a1a', { shadow: true, prints: false }); }
+    ctx.strokeStyle = '#a4161a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + (T + 20) / 2, y + 8, x + T + 20, y); ctx.stroke();
+  }
+
   // ------------------------------------------------------------------ 3D view (src/view3d.js, Babylon.js), Settings > "3D view"
   // The rules, input and panels are the same; only the floor is drawn by Babylon. The 2D canvas stays on top, clear, and
   // draws what floats over the floor (the ghost, badges, bubbles, floaters) at the spots View3D.project gives it.
-  const STAFF_COL3 = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839' };
+  const STAFF_COL3 = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee' };
   let v3state = 'off'; // 'off' | 'loading' | 'on' | 'failed'
   function v3on() { return v3state === 'on' && mode === 'play' && typeof View3D !== 'undefined' && View3D.ready; }
   function v3apply() {
@@ -1576,7 +2579,7 @@ body.bigtext #advisor{zoom:1.18}`;
   function setView3d(on) { settings.view3d = !!on; Platform.saveSettings(settings); v3apply(); }
   function piece3d(c, o, now) {
     withCtx(c, () => {
-      if (o.type === 'lane') drawLane(o, now); else if (o.type === 'bumper') drawBumper(o, now); else if (o.type === 'laser') drawLaser(o, now); else drawSmall(o, now);
+      drawTurned(o, now);
       const d = DEFS[o.type], x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
       if (d.kind !== 'decor' && !o.broken && o.cond < 55) Clay.wear(ctx, x, y, w, h, (55 - o.cond) / 110);
       if (o.broken) Clay.broken(ctx, x, y, w, h, now);
@@ -1585,11 +2588,13 @@ body.bigtext #advisor{zoom:1.18}`;
   function render3d(s, now, dt) {
     curS = s;
     const plot = Sim.PLOTS[s.plot], R = lbRect(s), top = Sim.weekTop(s), bowlers = new Set();
-    for (const o of s.objects) if (o.type === 'lane' && o.anim) bowlers.add(o.anim.guest);
+    for (const o of s.objects) if (o.type === 'lane' && o.anim && (o.anim.plan ? Sim.bowlerOnLane(o, o.anim.guest) : true)) bowlers.add(o.anim.guest); // walking up and back, the bowler is a figure
+    computeDeskSlots(s);
     for (const g of s.guests) { if (g.state === 'using') { const ro = s.objects.find(q => q.id === g.target && q.type === 'party'); if (ro) { g._px = ro.x + 0.6 + hash(g.id) * (ro.w - 1.2); g._py = ro.y + 0.8 + hash(g.id + 7) * (ro.h - 1.4); continue; } seatAtTable(s, g); continue; } g._px = undefined; }
     View3D.sync(s, {
       now, cam2d: cam, view: { w: canvas.width, h: canvas.height }, defs: DEFS, bowlers, skinOf: skin, staffCol: t => STAFF_COL3[t] || '#888',
-      guestPos: guestXY, drawPiece: piece3d, drawFloor: c => withCtx(c, () => drawFloor(s, now)), floorKey: s.plot,
+      guestPos: guestXY, drawPiece: piece3d, drawFloor: c => withCtx(c, () => drawFloor(s, now)), floorKey: s.plot + '|' + (s.cash >= ((Sim.PLOTS[s.plot + 1] || {}).cost || 1e12) ? 1 : 0),
+      decos: decoPrims(s, now), drawBanner: (c, w, h, text, col) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.font = 'bold ' + Math.round(h * 0.62) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = col === '#f4f1de' ? '#6d597a' : '#fff'; c.fillText(text, w / 2, h * 0.74); },
       board: { cx: (plot.x0 + plot.x1) / 2, w: R.w, h: R.h }, boardKey: Math.floor((s.day - 1) / 7) + '|' + top.map(r => r.name + r.total).join(','),
       drawBoard: (c, bw, bh) => withCtx(c, () => { c.setTransform(bw / R.w, 0, 0, bh / R.h, -R.x * bw / R.w, -R.y * bh / R.h); drawLeaderboard(s); }),
     });
@@ -1611,32 +2616,50 @@ body.bigtext #advisor{zoom:1.18}`;
       if (o.wizardT > 0) { poly(x, y, w, h, lift); ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fill(); const q = at(x + w / 2, y + h / 2, 1.2); label('WIZARD', q.x, q.y, '#f3e1ff', 12); }
     }
     for (const o of s.objects) { if (o.type !== 'lane') continue; // the lane's overhead score monitor, standing over the head of the lane
-      const x = o.x * T, y = o.y * T, w = o.w * T, q = at(x + w / 2, y, 0.3); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); ctx.translate(-(x + w / 2), -y); laneMonitor(o, x, y, w); ctx.restore(); }
-    for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g), q = at(p.x, p.y, 1.05);
+      const r0 = Sim.rotOf(o), hp = r0 ? Sim.localPt(o, (r0 & 1 ? o.h : o.w) / 2, 0) : null, w = (r0 & 1 ? o.h : o.w) * T, x = hp ? hp.x * T - w / 2 : o.x * T, y = hp ? hp.y * T : o.y * T, q = at(x + w / 2, y, 0.3); /* a turned lane: the monitor stands at its head, as wide as the lane */ ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); ctx.translate(-(x + w / 2), -y); laneMonitor(o, x, y, w); ctx.restore(); }
+    for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g); if (!p) continue; const q = at(p.x, p.y, 1.05);
       if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
+    for (const st of s.staff) if (Sim.staffShown(st)) { const q = at(st.x * T, st.y * T, 1.6); staffBubble(st, q.x, q.y - 8, k); }
     for (const st of s.staff) if (sel && sel.kind === 'staff' && sel.id === st.id) { const q = at(st.x * T, st.y * T, 1.1); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 14 * k + 4, 0, 7); ctx.stroke(); }
     if (s.pigeon) { const q = at(s.pigeon.x * T, s.pigeon.y * T, 0.6); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.pigeon(ctx, 0, 0, now); ctx.restore(); }
+    for (const kk of skits) { kk.t += dt; const p = skitPos(kk.kind === 'theft' ? kk : { x: kk.x, y: kk.y, tx: kk.x, ty: kk.y, t: kk.t, dur: kk.dur }), q = at(p.x * T, p.y * T, 0.4); drawSkit(ctx, kk, q.x, q.y, k, now); } skits = skits.filter(kk => kk.t < kk.dur);
+    for (const p of (s.problems || [])) { const q = at(p.x * T, p.y * T, 0.2); drawProblemMarker(ctx, p, q.x, q.y, Math.max(0.8, k), now); }
+    celeLights(ctx, (x, y) => at(x, y, 0.2), k, now); for (const g of s.guests) if (cheering(g) && g.delay <= 0 && !g.away) { const p = guestXY(g), q = at(p.x, p.y, 1.6 + (settings.reduceMotion ? 0 : Math.abs(Math.sin(now * 9 + g.id)) * 0.4)); label('\u{1F64C}', q.x, q.y, '#ffe08a', 15); } // celebrating (Dec 8 2026)
+    if (calm()) { for (const o of s.objects) { const fi = fixIcon(o); if (fi) { const q = at((o.x + 0.3) * T, (o.y + 0.3) * T, 1); drawFixFlash(ctx, q.x, q.y, Math.max(0.9, k), fi.icon, now, fi.hot); } }
+      for (const st of s.staff) if (Sim.staffShown(st) && ((s.requests || []).some(r => r.staff === st.id) || (!st.off && !Sim.OFFICE[st.type] && (st.warned || (st.stress || 0) >= 55)))) { const q = at(st.x * T, st.y * T, 2); drawFixFlash(ctx, q.x + 10, q.y, Math.max(0.8, k), (s.requests || []).some(r => r.staff === st.id) ? '\u{1F4C5}' : '\u{1F635}', now, !!st.warned); }
+      for (const g of s.guests) if (g.mood < 35 && g.delay <= 0) { const p = guestXY(g), q = at(p.x, p.y, 1.5); drawFixFlash(ctx, q.x + 6, q.y, Math.max(0.6, k * 0.7), '\u{1F620}', now, false); } }
+    for (const o of s.objects) if (o.type === 'desk') { const away = s.staff.find(q => q.type === 'clerk' && q.off === 'break'); if (away && !Sim.deskClerk(s, o.id)) { const q = at((o.x + o.w / 2) * T, (o.y + o.h) * T + 14, 1); label('\u2615 CLERK ON BREAK ' + Sim.realSecs(away.brk.left, true), q.x, q.y, '#ffd23f', 12); } }
+    for (const o of s.objects) { if (o.type === 'desk') { const n = Sim.deskLine(s, o.id).length; if (n) { const q = at((o.x + o.w) * T - 4, o.y * T - 4, 1); Clay.badge(ctx, q.x, q.y, 11, n >= 3 ? '#b00020' : '#2a1838', String(n), '#ffd23f', 13); if (!Sim.deskClerk(s, o.id) && s.humanDesk) { const q2 = at((o.x + o.w / 2) * T, o.y * T, 1.2); label('TAP TO CHECK IN', q2.x, q2.y, '#ffd23f', 12); } } }
+      if (o.closed) { const q = at((o.x + o.w / 2) * T, (o.y + o.h / 2) * T, 0.8); Clay.tablet(ctx, q.x - 36, q.y - 11, 72, 22, '#a4161a'); label('CLOSED', q.x, q.y + 5, '#fff', 13); } }
+    { const nx = Sim.PLOTS[s.plot + 1]; if (nx) { const afford = s.cash >= nx.cost, txt = (afford ? '\u{1F3D7} EXPAND: ' : '\u{1F512} MORE FLOOR: ') + money(nx.cost);
+      for (const [a, b] of [[nx.x0, plot.x0], [plot.x1, nx.x1]]) { if (b - a < 2) continue; const q = at((a + b) / 2 * T, (plot.y0 + plot.y1) / 2 * T, 0.3); if (q.x < 0 || q.x > cw) continue; const w = Math.max(150, txt.length * 7.4); Clay.tablet(ctx, q.x - w / 2, q.y - 13, w, 26, afford ? '#2f7d4f' : '#5a4570'); label(txt, q.x, q.y + 5, '#ffe9b8', 13); } } }
     bubbleOK = Clarity.pickBubbles(s.guests, Math.round((settings.compactBubbles ? 8 : 4) * (cam.z < 0.9 ? 0.5 : 1)), sel && sel.kind === 'guest' ? sel.id : -1);
     if (settings.thoughts) for (const g of s.guests) { if (!g.thought || !bubbleOK.has(g.id)) continue; const q = at(g.x * T, g.y * T, 1.3); Clay.bubble(ctx, settings.compactBubbles ? Clarity.compactBubble(g.thought) : g.thought, q.x, q.y); }
     if (s.discoT > 0) { ctx.fillStyle = settings.reduceMotion ? 'rgba(190,90,255,.10)' : `hsla(${(now * 90) % 360},95%,60%,.13)`; ctx.fillRect(0, 0, cw, ch); label('DISCO FEVER', cw / 2, 60, '#ffd6ff', 20); }
+    if (Sim.isCosmic(s) && !(s.blackout > 0)) { const f = cosmicFrac(s); ctx.fillStyle = `rgba(10,4,30,${0.38 * f})`; ctx.fillRect(0, 0, cw, ch); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const o of s.objects) if (o.type === 'lane') { poly(o.x * T, o.y * T, o.w * T, o.h * T, 0.12); ctx.fillStyle = `hsla(${((settings.reduceMotion ? 0 : now * 60) + o.id * 70) % 360},95%,60%,${0.2 * f})`; ctx.fill(); }
+      const q0 = at((plot.x0 + plot.x1) / 2 * T, plot.y0 * T, 2.2); for (let i = 0; i < 5; i++) { const a = (settings.reduceMotion ? i : now * 0.7 + i * 1.26) % (Math.PI * 2); ctx.fillStyle = `hsla(${(i * 72 + now * 40) % 360},95%,60%,${0.09 * f})`; ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q0.x + Math.cos(a - 0.15) * ch, q0.y + Math.abs(Math.sin(a - 0.15)) * ch); ctx.lineTo(q0.x + Math.cos(a + 0.15) * ch, q0.y + Math.abs(Math.sin(a + 0.15)) * ch); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); const g2 = ctx.createRadialGradient && ctx.createRadialGradient(q0.x - 5, q0.y - 5, 2, q0.x, q0.y, 18); if (g2 && g2.addColorStop) { g2.addColorStop(0, '#fff'); g2.addColorStop(1, '#8a8fa8'); } ctx.fillStyle = g2 || '#c9cbd8'; ctx.beginPath(); ctx.arc(q0.x, q0.y, 17, 0, 7); ctx.fill(); label('✨ COSMIC BOWLING ✨', cw / 2, 92, `hsl(${(now * 80) % 360},95%,75%)`, 18); }
+    if (Sim.couponToday(s)) { Clay.tablet(ctx, cw / 2 - 125, 104, 250, 26, '#c1121f'); label('\u{1F39F} COUPON DAY: ' + Sim.couponToday(s).pct + '% OFF', cw / 2, 122, '#ffe9b8', 14); }
     if (s.rain > 0) { ctx.strokeStyle = 'rgba(160,200,255,.45)'; ctx.lineWidth = 1; for (let i = 0; i < 70; i++) { const rx = hash(i) * cw, ry = ((now * 380 + hash(i + 70) * 900) % ch); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 10); ctx.stroke(); } ctx.fillStyle = 'rgba(40,60,100,.12)'; ctx.fillRect(0, 0, cw, ch); }
     if (s.blackout > 0) { ctx.fillStyle = 'rgba(0,0,10,.72)'; ctx.fillRect(0, 0, cw, ch); label('POWER OUTAGE', cw / 2, 60, '#ffd23f', 22); }
     // the ghost of what is being placed, its door and its price
     if (activeType() && !canHover) pendAtCentre();
     if (activeType() && (mouse.inside || pend)) {
-      const d = DEFS[activeType()], p = ghostPos(), gx = p.x * T, gy = p.y * T;
+      const d = Object.assign({}, DEFS[activeType()], ghostDims()), p = ghostPos(), gx = p.x * T, gy = p.y * T;
       poly(gx, gy, d.w * T, d.h * T, 0.02); ctx.fillStyle = ghostOk.ok ? (settings.colorblind ? 'rgba(76,201,240,.45)' : 'rgba(61,220,151,.45)') : (settings.colorblind ? 'rgba(255,159,28,.5)' : 'rgba(255,93,115,.5)'); ctx.fill();
       ctx.strokeStyle = ghostOk.ok ? pal().good : pal().bad; if (!ghostOk.ok && settings.colorblind) ctx.setLineDash([6, 4]); ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
       poly(gx, gy, d.w * T, d.h * T, 0.45); ctx.strokeStyle = ghostOk.ok ? 'rgba(61,220,151,.9)' : 'rgba(255,93,115,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
-      if (d.kind !== 'decor') { const ax = p.x + Math.floor(d.w / 2), ay = p.y + d.h; poly(ax * T, ay * T, T, T, 0.02); ctx.fillStyle = 'rgba(255,210,63,.45)'; ctx.fill(); const q = at((ax + 0.5) * T, (ay + 0.5) * T); label('door', q.x, q.y + 3, '#4a3300', 10); }
+      if (d.kind !== 'decor') { const A = Sim.accessOf({ x: p.x, y: p.y, w: d.w, h: d.h, rot: placeRot }), ax = A.x, ay = A.y; poly(ax * T, ay * T, T, T, 0.02); ctx.fillStyle = 'rgba(255,210,63,.45)'; ctx.fill(); const q = at((ax + 0.5) * T, (ay + 0.5) * T); label('door', q.x, q.y + 3, '#4a3300', 10); }
       const fs = 13, txt = d.name + (moving ? ' (move: free)' : ' ' + money(Sim.costOf(sim, activeType()))) + (ghostOk.ok ? '' : ' - ' + (ghostOk.reason || 'blocked'));
       const q = at((p.x + d.w / 2) * T, p.y * T, 0.9); ctx.font = `bold ${fs}px "Trebuchet MS", sans-serif`; const tw = (ctx.measureText(txt).width || 60) + fs * 1.2, tx = Math.max(tw / 2 + 2, Math.min(cw - tw / 2 - 2, q.x)), ty = Math.max(fs * 2, q.y);
       ctx.fillStyle = 'rgba(26,18,40,.86)'; rrect(tx - tw / 2, ty - fs * 1.15, tw, fs * 1.6, fs * 0.5); ctx.fill(); label(txt, tx, ty, ghostOk.ok ? '#fff' : (settings.colorblind ? '#ffc46b' : '#ff9aa8'), fs);
     }
     renderPlaceBar();
-    for (const f of floaters) { f.t += dt; f.y -= 22 * dt; const q = at(f.x, f.y, 0.8); ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2); label(f.text, q.x, q.y, f.c, 14); ctx.globalAlpha = 1; }
-    floaters = floaters.filter(f => f.t < 1.2);
+    for (const f of floaters) { const L = f.life || 1.2; f.t += dt; f.y -= (f.life ? 10 : 22) * dt; const q = at(f.x, f.y, 0.8); ctx.globalAlpha = Math.max(0, Math.min(1, (L - f.t) / 0.5)); if (f.life) { ctx.font = 'bold 13px "Trebuchet MS", sans-serif'; const tw = (ctx.measureText(f.text).width || 60) + 12; ctx.fillStyle = 'rgba(26,18,40,.82)'; rrect(q.x - tw / 2, q.y - 13, tw, 18, 7); ctx.fill(); } label(f.text, q.x, q.y, f.c, 14); ctx.globalAlpha = 1; }
+    floaters = floaters.filter(f => f.t < (f.life || 1.2));
+    for (const s2 of says) { s2.t += dt; const q = at(s2.x * T, s2.y * T, 1.4); ctx.globalAlpha = Math.max(0, Math.min(1, (s2.dur - s2.t) / 0.6)); Clay.bubble(ctx, s2.text, q.x, q.y); ctx.globalAlpha = 1; } says = says.filter(q => q.t < q.dur);
     for (const b of bits) { b.t += dt; b.vy += 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const q = at(b.x, b.y, 0.5); Clay.bit(ctx, q.x, q.y, b.c, b.t); }
     bits = bits.filter(b => b.t < 2);
     if (focusPulse) { focusPulse.t += dt; const a = 1 - focusPulse.t / 2.6;
@@ -1656,22 +2679,23 @@ body.bigtext #advisor{zoom:1.18}`;
     { const hw = canvas.width / cam.z / 2 / T, hh = canvas.height / cam.z / 2 / T; // camera centre + half extent in tiles, for pan/distance
       GA.tick({ dt, mode, sim: mode === 'play' ? sim : null, settings, speed: modalOpen ? 0 : speed, dayLen: Sim.DAY_LENGTH, listener: { x: cam.x / T + hw, y: cam.y / T + hh, hw, hh } }); }
     if (mode === 'play' && sim) {
-      if (!modalOpen && keysDown.size) { const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
+      stepGlide(dt);
+      if (!modalOpen && keysDown.size) { glide = null; const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
       const eff = modalOpen ? 0 : speed;
-      if (eff > 0) Sim.step(sim, dt * eff);
-      drainEvents(); hudT -= dt; refreshAll(false);
+      if (eff > 0) { sim.bowlTempo = settings.bowlPace === 'quick' ? 'quick' : undefined; const sd = dt * eff / Sim.REAL; Sim.step(sim, sd); Clarity.trackDay(sim, sd); } // real seconds -> sim seconds (Sim.REAL: a day is 24 minutes at 1x)
+      drainEvents(); stepCele(); hudT -= dt; refreshAll(false);
       if (v3state === 'on' && View3D.on !== v3on()) View3D.show(v3on());
       render(sim, now, dt, true);
       if (bo) { boStep(dt); boDraw(); }
     } else if (demo) {
       if (v3state === 'on' && View3D.on) View3D.show(false);
-      Sim.step(demo, dt * 2); demo.events = []; render(demo, now, dt, false);
+      Sim.step(demo, dt * 2 / Sim.REAL); demo.events = []; render(demo, now, dt, false);
     }
   }
 
   // ------------------------------------------------------------------ boot
   (async function boot() {
-    applyAccess(); toTitle(); if (settings.view3d) v3apply(); else refreshV3Btn();
+    applyAccess(); ensureDec8Css(); toTitle(); if (settings.view3d) v3apply(); else refreshV3Btn();
     requestAnimationFrame(frame);
     if (settings.fullscreen) Platform.setFullscreen(true);
   })();
@@ -1679,7 +2703,9 @@ body.bigtext #advisor{zoom:1.18}`;
   // test hook (harmless in production; used by the headless smoke test)
   window.__pinwheel = { get sim() { return sim; }, get settings() { return settings; }, camp, campaignModal, beatModal, settingsModal, controlsModal, slotsModal, applyAccess, startNew, Sim, get bo() { return bo; }, fitView, cam, boLock, ownerModal, setTab(t) { tab = t; tool = null; buildTabs(); },
     // UI lane (ui.js) hooks
-    resizeView, clampCam, get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
-    setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); toast('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
+    resizeView, clampCam, centerView, plotFit, stopGlide, get zmin() { return VS; }, get zmax() { return ZMAX; }, get glide() { return glide; }, say, get lastSay() { return lastSay; }, get sayN() { return sayN; }, closeModal() { closeModal(); }, refreshTodo, celebrate, calendarModal, alertFixDo, uiAct, get dataTab() { return dataTab; }, get celeNow() { return celeNow; },
+    get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
+    doTap, fixTargetAt, fixList, openRadialAt, closeRadial, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
+    setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); say('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
     cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
 })();

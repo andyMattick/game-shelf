@@ -1,4 +1,4 @@
-// NODE_PATH=$(npm root -g) node tests/save-test.js: pause, save and come back, for Rebels & Redcoats (GAME-CONTRACT rule 8).
+// NODE_PATH=$(npm root -g) node tests/save-test.js: pause, save and come back, for Patriots’ Road (GAME-CONTRACT rule 8).
 // A game against bots (tour done, Fast bots): play a few moves (this tab's seat is played by the game's own bot through
 // the UI's commit, like taps), pause (the bots wait), Save and quit to the start screen, reload, Continue from the
 // card: the very same game comes back, and it carries on. No page errors. It serves the game folder itself on a free

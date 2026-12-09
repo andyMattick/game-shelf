@@ -1,4 +1,4 @@
-/* Rebels & Redcoats: the game explains itself. Pure functions over one side's view (RCHelp.view), shared by the UI and
+/* Patriots’ Road (was Rebels & Redcoats): the game explains itself. Pure functions over one side's view (RCHelp.view), shared by the UI and
  * the tests. Nothing here changes the state it is given, and nothing reads what that side can't see: the bots' secret
  * personalities, the dice seed (the rolls to come) and the order of the skirmish deck are taken out by view() (the
  * same no-peek rule as the bots). The map, every army and every garrison are open to both sides.

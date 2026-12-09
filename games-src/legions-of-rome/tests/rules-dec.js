@@ -152,7 +152,8 @@ function withPrisoner(seed) { // player 1 holds one of player 0's generals; it's
   ok(LR.check(st, other, { t: 'buy', item: 'i' }) !== null, 'but they may not buy out of turn');
   ok(LR.check(st, other, { t: 'endTurn' }) !== null, 'or end the turn');
   const mv = JSON.parse(JSON.stringify(st)); mv.step = 'move';
-  ok(LR.check(mv, other, act) !== null, 'and not while the player on turn is still marching');
+  // Dec 4, 2026 (less waiting, PR #8): a waiting player may muster at any step, the march included
+  ok(LR.check(mv, other, act) === null, 'and also while the player on turn is still marching (less waiting, Dec 4)');
 }
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

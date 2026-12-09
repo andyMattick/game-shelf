@@ -15,7 +15,7 @@
   const KEY_CAMPAIGN = 'pinwheel_campaign_v1';
   const SLOTS = ['1', '2', '3'];
   const slotKey = (slot) => (!slot || slot === 'auto') ? KEY_SAVE : 'pinwheel_save_slot_' + slot;
-  const DEFAULT_KEYS = { pause: ' ', speed1: '1', speed2: '2', speed3: '3', data: 'd', move: 'm', repair: 'r', sell: 'Delete', fit: '0', zoomIn: '+', zoomOut: '-' };
+  const DEFAULT_KEYS = { pause: ' ', speed1: '1', speed2: '2', speed3: '3', data: 'd', move: 'm', repair: 'f', rotate: 'r', sell: 'Delete', fit: '0', zoomIn: '+', zoomOut: '-' };
 
   const Platform = {
     isSteam: !!(native && native.isSteam),
@@ -74,6 +74,7 @@
       const d = { volume: 70, musicVolume: 60, sfxVolume: 85, muted: false, thoughts: true, fullscreen: false, colorblind: false, bigText: false, reduceMotion: false, tutorialDone: false };
       let r; try { r = Object.assign(d, JSON.parse(root.localStorage.getItem(KEY_SET) || '{}')); } catch (e) { r = d; }
       if (!r || typeof r !== 'object') r = d;
+      if (r.keys && typeof r.keys === 'object' && !r.keys.rotate && r.keys.repair === 'r') r.keys.repair = 'f'; // Dec 7 2026: R turns things now; Repair moved to F
       const keys = Object.assign({}, DEFAULT_KEYS, (r.keys && typeof r.keys === 'object') ? r.keys : {});
       for (const k of Object.keys(DEFAULT_KEYS)) if (typeof keys[k] !== 'string' || !keys[k] || keys[k].length > 12) keys[k] = DEFAULT_KEYS[k];
       r.keys = keys; if (typeof r.volume !== 'number' || !Number.isFinite(r.volume)) r.volume = 70; return r;

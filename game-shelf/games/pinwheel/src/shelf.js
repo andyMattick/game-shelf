@@ -59,11 +59,22 @@
     const q = doc.getElementById('t-quit'); if (q) { q.textContent = 'Shelf'; q.title = 'Back to the Game Shelf'; q.onclick = () => { root.location.href = '../../index.html'; }; }
   }
 
+  // ---- autosave whenever you leave (tab hidden, app switched, page closed) and every minute of play, so a phone that
+  // drops the page never loses more than a minute (Andy, Dec 7 2026: "I left the game and when I came back, I couldn't continue")
+  let lastQuick = 0;
+  function quickSave(force) {
+    const p = P(); if (!p || p.mode !== 'play' || !p.sim || p.sim.bankrupt) return;
+    const now = Date.now(); if (!force && now - lastQuick < 60000) return; lastQuick = now;
+    try { Plat.saveGame(root.Sim.serialize(p.sim), 'auto').then(() => syncContinue()).catch(() => {}); } catch (e) { /* storage blocked */ }
+  }
+  root.addEventListener('pagehide', () => quickSave(true));
+  root.setInterval(() => { if (!doc.hidden) quickSave(false); }, 15000);
+
   // ---- leaving the tab pauses; coming back shows the pause sheet
   let wasSpeed = 0, hiddenAt = 0;
   doc.addEventListener('visibilitychange', () => {
     const p = P(); if (!p || p.mode !== 'play') return;
-    if (doc.hidden) { if (p.speed > 0 && !p.modalOpen) { wasSpeed = p.speed; hiddenAt = Date.now(); p.setSpeed(0); } return; }
+    if (doc.hidden) { quickSave(true); if (p.speed > 0 && !p.modalOpen) { wasSpeed = p.speed; hiddenAt = Date.now(); p.setSpeed(0); } return; }
     if (!hiddenAt || GS.isPausedOpen()) return;
     hiddenAt = 0; syncContinue();
     GS.pauseSheet({

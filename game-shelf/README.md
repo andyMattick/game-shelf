@@ -19,7 +19,7 @@ one device passed around, or online with a room code.
 | Chasing Jesse James | `games/jesse-james` | Our hidden-movement chase (the Scotland Yard idea, Old West): Jesse vs a posse of 2 to 5 lawmen on 200 stops of the Missouri-Kansas border, on foot, horse, stagecoach, train and riverboat, bank robberies with a posse reward, "recognized" errands, sealed travel log checked at the end, fog-honest bots with secret personalities |
 | Iron Fronts | `games/iron-fronts` | Our Axis & Allies-style world war, first two theaters (Eastern Front 1941, Pacific 1941): buy, move, battle dice with casualty choice, transports and landings, carriers, strategic bombing, short or to-the-finish wars, fog-honest bots with secret personalities |
 | Last Stand: 1999 | `games/last-stand` | America invaded from the Pacific, Mexico and the Atlantic (the 1986 Fortress America remake): laser towers, secret partisan cards, supply lines, ten rounds, fog-honest bots with secret personalities |
-| Rebels & Redcoats | `games/rebels-redcoats` | The whole War of Independence on a 3D relief map: stacked armies, the Royal Navy, skirmish cards and dice battles (a Skirmish-style strategy game) |
+| Patriots’ Road (was Rebels & Redcoats) | `games/rebels-redcoats` | The whole War of Independence on a 3D relief map: stacked armies, the Royal Navy, skirmish cards and dice battles (a Skirmish-style strategy game) |
 | Spirit of '76 | `games/spirit-76` | Hex battles of the American Revolution: a 10-battle campaign (Lexington to Yorktown) where wins carry rewards forward, vs a bot, on one device or online |
 | Iron Veil | `games/iron-veil` | Hidden-rank flag capture for 2 or 4 (2 vs 2 teams), with crawling bombs, powers, short memory, fog-honest bots, and fill-the-rest setup |
 | Legions of Rome | `games/legions-of-rome` | The 1984 Roman civil war for 2 to 6: legions, galleys, cities, treaties with a harsh price for treachery, weather, and eight bot personalities |
@@ -69,3 +69,6 @@ become Pet World's Arcade later. Its score pad would then read from Pet World's 
 
 ## Design
 See `DESIGN.md`. Each game also has its own design plan in its folder.
+
+## What's new on each game
+Every game card shows when it was last updated, and "N new since you played" (the device remembers when you last played each game). The game's sheet lists its recent changes, marking the new ones. The list comes from `updates.js`, made from git history: run `node game-shelf/tools/whats-new.mjs` after committing a game update, then commit `updates.js`. The commit's first line becomes the change note, so write it for players ("Pinwheel: parties bowl together").

@@ -14,9 +14,11 @@
     <div class="brand" aria-label="Pinwheel"><i class="ic" data-ic="pinwheel"></i><span>Pinwheel</span></div>
     <div class="stat chip-cash" title="Cash"><i class="ic" data-ic="cash"></i><span class="txt"><span class="lbl">Cash</span><b id="cash">$0</b></span></div>
     <div class="stat day" title="Day progress"><i class="ic" data-ic="sun"></i><span class="txt"><span class="lbl">Day <b id="day">1</b> <span id="season"></span></span><div class="bar"><i id="daybar"></i></div></span></div>
-    <div class="stat" title="Guests in the building"><i class="ic" data-ic="guests"></i><span class="txt"><span class="lbl">Guests</span><b id="guests">0</b></span></div>
+    <div class="stat st-more" title="Guests in the building"><i class="ic" data-ic="guests"></i><span class="txt"><span class="lbl">Guests</span><b id="guests">0</b></span></div>
     <div class="stat" title="Guest rating"><i class="ic" data-ic="heart"></i><span class="txt"><span class="lbl">Rating</span><b id="rating">50</b><span id="ratingstars" class="rstars"></span></span></div>
-    <div class="stat" title="Stars earned"><i class="ic" data-ic="star"></i><span class="txt"><span class="lbl">Stars</span><b id="stars">0/5</b></span></div>
+    <div class="stat st-more buzzchip" title="Buzz: how fresh the place feels. It drops every day nothing new happens; events, new attractions, theme nights and promotions lift it. Fewer guests come to a stale place."><i class="ic" data-ic="star"></i><span class="txt"><span class="lbl">Buzz</span><b id="buzz">70</b><div class="bar"><i id="buzzbar"></i></div></span></div>
+    <div class="stat st-more valuechip" title="Value for money"><i class="ic" data-ic="cash"></i><span class="txt"><span class="lbl">Value</span><b id="value">Fair</b></span></div>
+    <div class="stat st-more" title="Stars earned"><i class="ic" data-ic="star"></i><span class="txt"><span class="lbl">Stars</span><b id="stars">0/5</b></span></div>
     <div class="spacer"></div>
     <div id="speeds" role="group" aria-label="Game speed">
       <button data-speed="0" data-ic="pause" title="Pause (Space)" aria-label="Pause"></button>
@@ -52,7 +54,7 @@
       <div id="toasts" aria-live="polite"></div>
       <div id="lanecard" class="hidden" role="status" aria-live="off"></div>
       <div id="tutorial" class="hidden" role="status"></div>
-      <div id="toolbanner" class="hidden" role="status"><i class="ic" data-ic="fun"></i><span class="tb-txt"></span><button id="tb-cancel" data-ic="close" title="Cancel tool (Esc or right-click)">Cancel</button></div>
+      <div id="toolbanner" class="hidden" role="status"><i class="ic" data-ic="fun"></i><span class="tb-txt"></span><button id="tb-cancel" data-ic="close" title="Cancel (Esc). Right-click or R turns it.">Cancel</button></div>
       <div id="zoom" role="group" aria-label="Zoom"><button id="z-in" data-ic="plus" title="Zoom in (+ or mouse wheel)" aria-label="Zoom in"></button><button id="z-out" data-ic="minus" title="Zoom out (-)" aria-label="Zoom out"></button><button id="z-fit" data-ic="fit" title="Fit whole floor (0)" aria-label="Fit whole floor"></button><button id="z-3d" aria-pressed="false" title="Try the 3D view" aria-label="3D view">3D</button></div>
       <div id="padcursor" class="hidden" aria-hidden="true"></div>
       <div id="prompts" class="hidden" aria-hidden="true"></div>

@@ -11,6 +11,33 @@
    "null"
   ],
   "properties": {
+   "0": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
+   "1": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
+   "2": {
+    "type": [
+     "integer",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
    "bigBattles": {
     "type": "boolean"
    },
@@ -67,31 +94,56 @@
    "kind": {
     "type": "string",
     "enum": [
+     "tribute",
      "buy",
      "move",
-     "tribute",
-     "battle",
+     "sail",
      "turn",
+     "ransom",
+     "treaty",
+     "table",
+     "merc",
      "weather",
      "over",
-     "sail"
+     "battle"
     ]
    },
    "pid": {
+    "type": "integer"
+   },
+   "amount": {
     "type": "integer"
    },
    "item": {
     "type": "string",
     "enum": [
      "i",
-     "galley",
-     "k",
      "c",
-     "city"
+     "k"
     ]
    },
    "at": {
     "type": "integer"
+   },
+   "taken": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "arab",
+      "baleari",
+      "rhodes",
+      "syrian",
+      "numid",
+      "dacian",
+      "german",
+      "gaul",
+      "thrace",
+      "armen",
+      "cretan",
+      "brit"
+     ]
+    }
    },
    "leader": {
     "type": "integer"
@@ -142,32 +194,58 @@
     "type": "string",
     "enum": [
      "land",
-     "sea",
-     "road"
+     "sea"
     ]
    },
-   "amount": {
+   "2:0:ransom": {
     "type": "integer"
    },
-   "att": {
+   "galley": {
     "type": "integer"
    },
-   "def": {
+   "0:2:ransom": {
     "type": "integer"
    },
-   "rounds": {
+   "2:1:ransom": {
     "type": "integer"
    },
-   "fired": {
+   "yes": {
     "type": "boolean"
    },
-   "1:2": {
+   "0:1:ransom": {
     "type": "integer"
    },
-   "2:0": {
+   "2:1": {
     "type": "integer"
    },
-   "0:2": {
+   "op": {
+    "type": "string",
+    "enum": [
+     "post"
+    ]
+   },
+   "text": {
+    "type": "string"
+   },
+   "band": {
+    "type": "string",
+    "enum": [
+     "armen",
+     "thrace",
+     "cretan",
+     "arab"
+    ]
+   },
+   "guerrilla": {
+    "type": "boolean"
+   },
+   "cost": {
+    "type": "integer"
+   },
+   "name": {
+    "type": "string"
+   },
+   "0:1": {
     "type": "integer"
    },
    "why": {
@@ -205,6 +283,9 @@
         "gen": {
          "type": "integer"
         },
+        "pris": {
+         "type": "integer"
+        },
         "home": {
          "type": "integer"
         },
@@ -233,6 +314,7 @@
         "fort",
         "road",
         "gen",
+        "pris",
         "home",
         "caesar",
         "win",
@@ -253,7 +335,31 @@
    "tie": {
     "type": "null"
    },
-   "galley": {
+   "1:0:ransom": {
+    "type": "integer"
+   },
+   "1:2:ransom": {
+    "type": "integer"
+   },
+   "att": {
+    "type": "integer"
+   },
+   "def": {
+    "type": "integer"
+   },
+   "rounds": {
+    "type": "integer"
+   },
+   "fired": {
+    "type": "boolean"
+   },
+   "1:0": {
+    "type": "integer"
+   },
+   "0:2": {
+    "type": "integer"
+   },
+   "1:2": {
     "type": "integer"
    }
   },
@@ -360,12 +466,7 @@
      "type": "integer"
     },
     "name": {
-     "type": "string",
-     "enum": [
-      "B0",
-      "B1",
-      "B2"
-     ]
+     "type": "string"
     },
     "cid": {
      "type": "null"
@@ -516,7 +617,44 @@
       "fort"
      ]
     },
+    "op": {
+     "type": "string",
+     "enum": [
+      "post",
+      "lapse",
+      "accept"
+     ]
+    },
+    "text": {
+     "type": "string"
+    },
+    "n": {
+     "type": "integer"
+    },
     "galley": {
+     "type": "integer"
+    },
+    "band": {
+     "type": "string",
+     "enum": [
+      "arab",
+      "baleari",
+      "rhodes",
+      "syrian",
+      "numid",
+      "dacian",
+      "german",
+      "gaul",
+      "thrace",
+      "armen",
+      "cretan",
+      "brit"
+     ]
+    },
+    "guerrilla": {
+     "type": "boolean"
+    },
+    "cost": {
      "type": "integer"
     },
     "a": {
@@ -529,6 +667,12 @@
      "type": "integer"
     },
     "wins": {
+     "type": "integer"
+    },
+    "vw": {
+     "type": "integer"
+    },
+    "held": {
      "type": "integer"
     },
     "att": {
@@ -553,8 +697,8 @@
         "type": "string",
         "enum": [
          "c",
-         "k",
-         "i"
+         "i",
+         "k"
         ]
        },
        "need": {
@@ -640,11 +784,38 @@
     "by": {
      "type": "integer"
     },
+    "yes": {
+     "type": "boolean"
+    },
     "until": {
      "type": "integer"
     },
-    "yes": {
+    "later": {
      "type": "boolean"
+    },
+    "years": {
+     "type": "integer"
+    },
+    "hired": {
+     "type": "boolean"
+    },
+    "promoted": {
+     "type": "boolean"
+    },
+    "opts": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "free": {
+     "type": "boolean"
+    },
+    "caught": {
+     "type": "integer"
+    },
+    "skip": {
+     "type": "string"
     }
    }
   }

@@ -344,8 +344,12 @@
       if (ph >= 0.65) hold = false; sway = 0;
     }
     const mt = o.mt || 0; let cheer = false, sad = false;
+    let pump = false, slump = false, shrug = false;
     if (mood === 'cheer') { cheer = true; up = calm ? 0 : Math.abs(Math.sin(t * 7)) * 10; hold = false; dy = 0; }
     else if (mood === 'sad') { sad = true; crouch = 5; sway = calm ? 0 : Math.sin(mt * 18) * 3 * Math.max(0, 1 - mt * 0.7); th = 0.05; hold = false; }
+    else if (mood === 'pump') { pump = true; hold = false; crouch = 3; up = calm ? 0 : Math.max(0, Math.sin(t * 9)) * 3; } // fist pump: one arm punches up
+    else if (mood === 'slump') { slump = true; hold = false; crouch = 9; lean = 0.22; th = -0.1; sway = 0; }      // shoulders down, head down
+    else if (mood === 'shrug') { shrug = true; hold = false; th = 0.9; }
     const hy = -94 + crouch * 0.6;
     c.save(); c.translate(x + jit(seed, now, 0.6) + sway * s, y + jit(seed + 5, now, 0.6)); c.scale(s, s);
     c.fillStyle = 'rgba(25,8,35,.3)'; ell(c, 1, 2, 30, 7); c.fill();
@@ -384,6 +388,9 @@
     // throwing (right) arm + ball
     let rhx, rhy;
     if (cheer) { rhx = 30; rhy = -100 - (calm ? 0 : Math.abs(Math.sin(t * 7)) * 6); }
+    else if (pump) { rhx = 22; rhy = -104 - (calm ? 0 : Math.max(0, Math.sin(t * 9)) * 8); }
+    else if (slump) { rhx = 17; rhy = sy0 + 34; }
+    else if (shrug) { rhx = 30; rhy = sy0 - 6; }
     else if (sad) { rhx = 22; rhy = sy0 + 30; }
     else { rhx = 19 + Math.sin(th) * L * 0.6; rhy = sy0 + Math.cos(th) * L; }
     arm(19, rhx, rhy, skin);
@@ -474,12 +481,12 @@
     // ---- the bowler
     const bw = g.bowler;
     if (bw) {
-      let mood = null, mt = 0;
-      if (!bw.noMood && (g.ph === null || g.ph === undefined) && vt >= 0.45 && vt < 2.3 && cel) { mood = (cel === 'strike' || cel === 'spare') ? 'cheer' : cel === 'gutter' ? 'sad' : null; mt = vt - 0.45; }
+      let mood = bw.mood || null, mt = bw.mt || 0; // a reaction the game asks for (the bowling rhythm's react beat)
+      if (!mood && !bw.noMood && (g.ph === null || g.ph === undefined) && vt >= 0.45 && vt < 2.3 && cel) { mood = (cel === 'strike' || cel === 'spare') ? 'cheer' : cel === 'gutter' ? 'sad' : null; mt = vt - 0.45; }
       const ph = g.ph === undefined ? null : g.ph, wk = g.walk || 0;
       // walking to the ball return and back: slide toward the hood with a little bob
       const bx = bw.x + (g.hood ? (g.hood.x - 9 - bw.x) * wk : 0), by = bw.y + (g.hood ? (g.hood.y + 4 - bw.y) * wk * 0.6 : 0) - (wk > 0 && wk < 1 ? Math.abs(Math.sin(now * 14)) * 1.2 : 0);
-      bowler(c, bx, by, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null) ? g.ballCol : null }));
+      bowler(c, bx, by, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null && !g.noIdleBall) ? g.ballCol : null }));
     }
   }
 
@@ -665,7 +672,17 @@
   ST.restroom = (c, w, h) => { blob(c, 2, 2, w - 4, h - 4, 10, '#bfe3f2'); bean(c, 2, 2, w - 4, 14, '#6aa9c9', 8); bean(c, 20, 3, 24, 11, '#fff0d2', 4); txt(c, 'WC', 32, 12.4, '#2a6a8a', 8.4); bean(c, 9, 20, 20, 38, '#8ec5dd', 5); bean(c, 35, 20, 20, 38, '#f2b6c8', 5); dot(c, 19, 28, 3.2, '#2a6a8a'); bean(c, 16, 32, 6, 9, '#2a6a8a', 2.6); dot(c, 45, 28, 3.2, '#a2385d'); c.fillStyle = '#a2385d'; c.beginPath(); c.moveTo(45, 31); c.lineTo(41, 41); c.lineTo(49, 41); c.closePath(); c.fill(); bead(c, 26, 40, 1.4, '#ffd23f'); bead(c, 38, 40, 1.4, '#ffd23f'); };
   DY.restroom = (c, w, h, now, st) => { const t = tq(now); if (st.n > 0) { const sw = 0.55 + 0.25 * Math.sin(t * 6); c.fillStyle = '#2a4a5a'; rr(c, 9, 20, 20 * (1 - sw * 0.0), 38, 5); c.fill(); bean(c, 9, 20, 20 * sw, 38, '#8ec5dd', 5); } };
   ST.giftshop = (c, w, h) => { counter(c, 2, 12, w - 4, 19, '#2a9d8f'); awning(c, 0, 0, w, 14, '#2a9d8f', '#ffe08a'); bean(c, 33, 16, 30, 11, '#1f4f4a', 4); txt(c, 'GIFTS', 48, 24.2, '#ffe8a3', 8); plush(c, 12, 22, 4.2, '#ff9ff3'); bean(c, 70, 17, 8, 9, '#fff', 3); bean(c, 80, 18, 9, 9, '#ffd166', 3); bead(c, 20, 25, 2.6, '#7bd8ff'); };
+  ST.proshop = (c, w, h) => { counter(c, 2, 12, w - 4, 19, '#1d3557'); awning(c, 0, 0, w, 14, '#1d3557', '#ffd23f'); bean(c, 33, 16, 30, 11, '#0b132b', 4); txt(c, 'PRO SHOP', 48, 24.2, '#ffd23f', 7); bead(c, 12, 22, 4.4, '#3b6fd4'); bead(c, 22, 23, 4, '#d4533b'); bean(c, 68, 17, 9, 9, '#e9c27c', 3); bean(c, 80, 18, 10, 8, '#7b2cbf', 3); };
   DY.giftshop = (c, w, h, now, st) => { const t = tq(now); sparkle(c, 70 + Math.sin(t * 2) * 14, 8, 4, t * 3, '#fff'); if (st.n > 0) { c.save(); c.translate(84, 14); c.rotate(Math.sin(t * 6) * 0.3); bean(c, -4, 0, 9, 10, '#ff6b6b', 3); c.restore(); } };
+  // Front Desk (Dec 7 2026): a long check-in counter with a bell, a shoe cubby and a CHECK-IN sign
+  ST.desk = (c, w, h) => { blob(c, 1, 0, w - 2, 14, 5, '#1d3a44'); for (let i = 0; i < 6; i++) bean(c, 6 + i * 14.5, 2.5, 11.5, 4.6, i % 2 ? '#e9c27c' : '#7bd8ff', 2); counter(c, 1, 12, w - 2, 19, '#264653'); bean(c, w / 2 - 22, 17, 44, 9, '#10262d', 4); txt(c, 'CHECK-IN', w / 2, 24, '#ffd23f', 7.2); dot(c, 12, 15, 3.2, '#ffd23f'); dot(c, 12, 13.6, 1.2, '#fff6cf'); bean(c, w - 22, 14, 14, 5, '#f4f1de', 2); };
+  DY.desk = (c, w, h, now, st) => { if (st.n > 0) { c.fillStyle = 'rgba(255,210,63,' + (0.35 + 0.25 * Math.sin(now * 6)) + ')'; c.beginPath(); c.arc(12, 13, 6, 0, 7); c.fill(); } };
+  ST.camera = (c, w, h) => { blob(c, 9, 3, 14, 6, 3, '#495057'); blob(c, 4, 9, 22, 13, 5, '#343a40'); dot(c, 22, 15.5, 4.2, '#111'); dot(c, 22, 15.5, 2, '#4cc9f0'); };
+  DY.camera = (c, w, h, now) => { if (Math.floor(now * 1.5) % 2) dot(c, 8, 12, 1.8, '#ff2d55'); };
+  // Staff Room (Dec 7 2026): a green door, a little sofa, a kettle and a STAFF sign
+  ST.staffroom = (c, w, h) => { blob(c, 1, 1, w - 2, h - 2, 8, '#a7c957'); bean(c, 4, 4, w - 8, 12, '#386641', 4); txt(c, 'STAFF', w / 2, 12.6, '#f2e8cf', 7); bean(c, 6, h - 26, 30, 14, '#bc4749', 5); bean(c, 8, h - 32, 26, 8, '#9c3a3c', 4); bean(c, w - 22, 22, 14, 30, '#386641', 3); dot(c, w - 11, 38, 1.6, '#ffd23f'); bead(c, 44, h - 20, 4, '#f2e8cf'); };
+  DY.staffroom = (c, w, h, now, st) => { const t = tq(now); for (let i = 0; i < 3; i++) { const k = (t * 0.7 + i * 0.33) % 1; c.globalAlpha = (1 - k) * 0.7; dot(c, 44 + Math.sin(t * 3 + i) * 1.5, h - 26 - k * 10, 1.4 + k, '#fff'); } c.globalAlpha = 1; };
+  ST.locker = (c, w, h) => { blob(c, 1, 1, w - 2, h - 2, 5, '#3c5a73'); for (let i = 0; i < 4; i++) { bean(c, 4 + i * 14.5, 4, 12.5, h - 9, '#577590', 3); dot(c, 14 + i * 14.5, h / 2, 1.5, '#ffd23f'); } };
   ST.shoes = (c, w, h) => { blob(c, 2, 0, w - 4, 15, 5, '#6b0f1a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { bean(c, 5 + i * 14.4, 2.4 + j * 6.3, 12.6, 5.4, '#3d0710', 2); bean(c, 7 + i * 14.4, 3.6 + j * 6.3, 8.6, 3.2, (i + j) % 2 ? '#7bd8ff' : '#fff0d2', 1.5); } counter(c, 2, 14, w - 4, 17, '#c1121f'); bean(c, 17, 18, 30, 9, '#2a0a0a', 4); txt(c, 'SHOES', 32, 25, '#ffe8a3', 7.4); };
   ST.sanitizer = (c, w, h) => { blob(c, 5, 4, 22, 24, 7, '#00b4d8'); bean(c, 8, 7, 16, 6, '#caf0f8', 3); bean(c, 9, 16, 14, 8, '#07324a', 3); dot(c, 16, 10, 2, '#0077b6'); bead(c, 23, 26, 1.4, '#ffd23f'); };
   DY.sanitizer = (c, w, h, now, st) => { const t = tq(now), act = st.n > 0 || true; for (let i = 0; i < 4; i++) { const k = (t * 0.9 + i * 0.25) % 1; c.globalAlpha = (1 - k) * 0.9; dot(c, 12 + hash(i + Math.floor(t)) * 8, 22 - k * 9, 1.2 + (1 - k), '#d8f6ff'); } c.globalAlpha = 1; sparkle(c, 12 + Math.sin(t * 3) * 6, 18, 3.4, t * 5, '#fff'); if (Math.floor(t * 2) % 2) dot(c, 16, 10, 2.2, '#ff7b9c'); };
@@ -719,7 +736,7 @@
   // =====================================================================================
   // STAFF, CRITTERS, LITTER, FLOOR + WALLS, BADGES
   // =====================================================================================
-  const STAFF_COL = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839' };
+  const STAFF_COL = { server: '#e63946', handyman: '#f77f00', janitor: '#2ec4b6', mascot: '#8d5524', security: '#1d3557', ballrunner: '#6a4c93', shoecleaner: '#00a896', lawyer: '#2b2d42', booker: '#d62839', scheduler: '#4361ee' };
   // o: { now, id, working, moving, skin }.  (x,y) = feet.
   function staff(c, x, y, type, o) {
     const now = o.now || 0, id = o.id || 1, t = tq(now), col = STAFF_COL[type] || '#888', skin = o.skin || '#f0b192', work = !!o.working;

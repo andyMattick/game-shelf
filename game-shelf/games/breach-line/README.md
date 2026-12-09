@@ -166,3 +166,11 @@ dragged out wrecked, 12 damage to the Mother a game, 5 bosses killed, 4 cities l
 evolutions; half the games end with the Mother dead, half with the coast lost. Hive personalities (the Hive's win rate
 at Normal): The Hunter 74%, The Siege 54%, The Brood 54%, The Tide 36%, The Swarm 29%. The per-count numbers swing a
 few points between runs of this size.
+
+**Dec 6, 2026: the Hunter and the Swarm evened out** (Andy: "weaken the hunter, strengthen swarm"). What decides a Hive
+personality most is the order it evolves in: Acid and Chitin early are strong, Swift first is weak. The Swarm now evolves
+Acid and Chitin first, then its swift, clever brood (`swarm.evo` in `bots.js`). The Hunter evolves Mind first, then Acid
+and Venom, and leans on the mechs less (`mech` 0.2 → 0, its claw-target bonus 0.6 → 0.2). The Hive's win rate at Normal,
+800 games: the Hunter **50%** (was 71% in that week's run), the Swarm **54%** (was 24%), the Brood 58%, the Siege 55%,
+the Tide 32%; defenders 50.5% overall. Easy (300): defenders 77%. Hard (300): defenders 23% (the unchanged game: 28% in
+250 games that day), because the Swarm is no longer the easy Hive there (45% → 82%). The Tide is now the weakest Hive.

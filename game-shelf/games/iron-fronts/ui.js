@@ -10,20 +10,24 @@
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
-  const STEP_NAME = { buy: 'Buy', orders: 'Orders', react: 'Intercept', combat: 'Combat move', battle: 'Battles', noncombat: 'Non-combat', place: 'Place' };
+  const STEP_NAME = { buy: 'Buy', orders: 'Orders', react: 'Intercept', combat: 'Combat move', battle: 'Battles', noncombat: 'Non-combat', place: 'Place', sbuy: 'Buy & place', splan: 'Plan', srevise: 'Codebreakers', sbattle: 'Battles' };
 
   const adapter = Net.detect();
   const ME = Net.clientId(adapter.kind === 'local');
   const S = { mode: null, game: null, room: null, doc: null, viewer: null, sel: null, selU: null, placeK: null, bv: null, acting: false, botT: null, overShown: false, reported: false,
     lastTurnKey: null, hover: -1, paused: false, pauseShown: false, lastPlayers: null, fastBots: store.get('if:fast', false), casU: null, autoBattle: false,
     ord: null, rx: null, telSeen: null, cardSeen: null, curtain: null, handSeat: null,
+    // simultaneous rounds: this device's own plans (drafts), the power in hand, the real state behind the planning view
+    drafts: {}, simPw: null, projBase: null, lostDraft: false,
     // the game explains itself: the tour, "while you were away", the money counter's beat and the flows seen
     tour: null, tourAsked: null, away: null, awayBuf: [], awayClosed: false, lastTurnPw: null, fxPlayed: 0, bank: { pw: null, shown: null, raf: 0 }, flowLog: [] };
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
   const myName = () => (prof.name || 'Commander').slice(0, 14);
   if (location.pathname.includes('/games/')) $('#arcadeLink').classList.remove('hidden');
   const TH = () => E.TH.byId[S.th];
-  const icons = {}; const icon = (k, pw, size, th) => { const P = E.TH.byId[th || (S.game ? S.game.th : S.th)].powers[pw]; const key = k + (P ? P.hex : pw) + (size || 60); return icons[key] || (icons[key] = RND.icon(k, P ? P.hex : '#888888', size || 60)); };
+  // the intercept station's picture: a mast with radio rings
+  const stnIcon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="6" y="31" width="28" height="4" rx="1" fill="#4a3d2a"/><path d="M20 8 L14 31 M20 8 L26 31 M16 24 L24 24 M17 18 L23 18" stroke="#c9d2da" stroke-width="2" fill="none"/><circle cx="20" cy="8" r="2.5" fill="#ffd36b"/><path d="M13 5 Q9 9 13 13 M27 5 Q31 9 27 13 M10 2 Q4 9 10 16 M30 2 Q36 9 30 16" stroke="#7fd0f0" stroke-width="1.6" fill="none"/></svg>');
+  const icons = {}; const icon = (k, pw, size, th) => { if (k === 'stn') return stnIcon; const P = E.TH.byId[th || (S.game ? S.game.th : S.th)].powers[pw]; const key = k + (P ? P.hex : pw) + (size || 60); return icons[key] || (icons[key] = RND.icon(k, P ? P.hex : '#888888', size || 60)); };
 
   // ================= TITLE =================
   S.th = store.get('if:th', 'eastern'); if (!E.TH.byId[S.th]) S.th = 'eastern';
@@ -31,7 +35,9 @@
   $('#myName').addEventListener('input', e => { prof.name = e.target.value.trim(); store.set('arcade:profile', Object.assign(store.get('arcade:profile', {}), { name: prof.name })); renderBots(); });
   $('#myName').addEventListener('change', () => { if (S.room && S.doc && S.doc.status === 'lobby') S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); }); });
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'pass', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
-  const opts = Object.assign({ length: 'short', bombing: true, aid: true, factories: false, rounds: 8, target: 'standard', signals: true, events: true, weather: true }, store.get('if:opts', {}));
+  const opts = Object.assign({ length: 'short', bombing: true, aid: true, factories: false, rounds: 8, target: 'standard', signals: true, events: true, weather: true, turns: false }, store.get('if:opts', {}));
+  // what a new game is given: simultaneous rounds unless "Take turns" is on
+  const gameOpts = o => Object.assign({}, o, { simul: !o.turns });
   let choose = store.get('if:choose', false);
   const dotsOf = (th, pws) => `<span class="dots">${pws.map(pw => `<i style="--c:${E.TH.byId[th].powers[pw].hex}"></i>`).join('')}</span>`;
   const pwIdx = (th, key) => E.TH.byId[th].powers.findIndex(p => p.key === key);
@@ -49,7 +55,7 @@
   const maxSeats = th => Math.max(...Object.keys(E.TH.byId[th].seats).map(Number));
   const minSeats = th => Math.min(...Object.keys(E.TH.byId[th].seats).map(Number));
   function renderLen() {
-    const T = TH(), V = E.vic(T.id, opts), box = $('#lenPick'); box.innerHTML = '';
+    const T = TH(), V = E.vic(T.id, gameOpts(opts)), box = $('#lenPick'); box.innerHTML = '';
     for (const [k, t, sub] of [['short', `Short: ${V.shortRounds} rounds`, `About ${Math.round(V.shortRounds * 6.5 / 5) * 5} minutes. Victory cities decide it.`], ['finish', 'To the finish', 'A capital, or enough victory cities.']]) {
       const b = el('button', 'side', `<b>${t}</b><small>${sub}</small>`); b.setAttribute('aria-pressed', opts.length === k); b.onclick = () => { opts.length = k; store.set('if:opts', opts); renderAll(); }; box.appendChild(b);
     }
@@ -61,10 +67,10 @@
       return r;
     };
     if (opts.length === 'short') tune.appendChild(row('Rounds', [[6, '6'], [8, '8'], [10, '10'], [12, '12']], 'rounds'));
-    const std = E.vic(T.id, Object.assign({}, opts, { target: 'standard' })), need = opts.length === 'short' ? 'axisShort' : 'axisFinish';
-    tune.appendChild(row('Axis cities', [['easier', String(E.vic(T.id, Object.assign({}, opts, { target: 'easier' }))[need])], ['standard', `${std[need]} · standard`], ['harder', String(E.vic(T.id, Object.assign({}, opts, { target: 'harder' }))[need])]], 'target'));
+    const go = gameOpts(opts), std = E.vic(T.id, Object.assign({}, go, { target: 'standard' })), need = opts.length === 'short' ? 'axisShort' : 'axisFinish';
+    tune.appendChild(row('Axis cities', [['easier', String(E.vic(T.id, Object.assign({}, go, { target: 'easier' }))[need])], ['standard', `${std[need]} · standard`], ['harder', String(E.vic(T.id, Object.assign({}, go, { target: 'harder' }))[need])]], 'target'));
     box.appendChild(tune);
-    $('#vicText').innerHTML = victoryText(T, opts.length, opts);
+    $('#vicText').innerHTML = victoryText(T, opts.length, go);
   }
   function victoryText(T, len, o) {
     const b = E.board(T.id), V = E.vic(T.id, o), all = b.vcs.length, nAx = T.powers.filter(p => p.team === 'axis').length, nAl = T.powers.filter(p => p.team === 'allies').length, wx = nAx > 1 ? 'win' : 'wins', wl = nAl > 1 ? 'win' : 'wins', ax = T.powers.filter(p => p.team === 'axis').map(p => p.name).join(' and '), al = T.powers.filter(p => p.team === 'allies').map(p => p.name).join(', ');
@@ -74,7 +80,8 @@
     if (len === 'short') return `<b>Short war:</b> after ${V.shortRounds} rounds, ${esc(ax)} ${wx} by holding <b>${V.axisShort} of the ${all}</b> victory cities (${nAx > 1 ? 'they start' : 'it starts'} with ${axStart}); otherwise ${esc(al)} ${wl}.${capText}`;
     return `<b>To the finish:</b> ${esc(ax)} ${wx} by holding <b>${V.axisFinish} of the ${all}</b> victory cities at the end of a round.${capText} If nobody has won after ${V.finishCap} rounds, ${esc(ax)} ${wx} if ${nAx > 1 ? 'they' : 'it'} still ${nAx > 1 ? 'hold' : 'holds'} ${V.capAxis} victory cities; otherwise ${esc(al)} ${wl}.`;
   }
-  const OPTS = [['signals', 'Signals: codebreaking', 'Seal your attack orders first; the enemy intercepts them, decoded to its codebreaking level, and may react.'],
+  const OPTS = [['turns', 'Take turns', 'The old way: one power at a time buys, attacks, fights, moves and places. Off (the default): every side plans at once, intercept stations roll dice to crack enemy orders, then all moves happen together.'],
+    ['signals', 'Signals: codebreaking', 'Seal your attack orders first; the enemy intercepts them, decoded to its codebreaking level, and may react.'],
     ['events', 'Event cards', 'A card from real history each round: the early deck favours the Axis, the middle is even, the late deck favours the Allies.'],
     ['weather', 'Weather', 'Mud, snow, typhoons and monsoon: a region under weather is cut off for the round.'],
     ['bombing', 'Strategic bombing', 'Bombers can raid enemy factories to cut their production.'], ['aid', null, null], ['factories', 'New factories', 'Factories can be bought (15) and built in land you held all turn.']];
@@ -83,9 +90,10 @@
     const T = TH(), ex = T.extras.filter(x => x.opt === 'aid');
     for (const [k, name0, sub0] of OPTS) {
       let name = name0, sub = sub0;
+      if (k === 'signals' && !opts.turns) sub = 'Codebreaking levels (0 to 5), huts and new ciphers. When you Take turns: sealed orders and decoys too. In simultaneous rounds intercept stations roll the dice, and your level sets how much of each cracked order you read (without this option: level 3).';
       if (k === 'aid') { if (!ex.length) continue; name = ex.map(x => x.name).join(' and '); sub = ex.map(x => x.text).join(' '); }
       const b = el('button', 'opt', `<i></i><span>${esc(name)}<small>${esc(sub)}</small></span>`); b.setAttribute('aria-pressed', !!opts[k]);
-      b.onclick = () => { opts[k] = !opts[k]; store.set('if:opts', opts); renderOpts(); };
+      b.onclick = () => { opts[k] = !opts[k]; store.set('if:opts', opts); renderOpts(); if (k === 'turns') renderLen(); if (S.room && S.doc && S.doc.status === 'lobby') renderLobby(S.doc); };
       box.appendChild(b);
     }
     const c = el('button', 'opt', `<i></i><span>I choose my casualties<small>Off: the game takes your cheapest units first (you can change this in the menu).</small></span>`); c.setAttribute('aria-pressed', choose);
@@ -153,7 +161,7 @@
 
   // ---- saved games and rooms to come back to (save.js) ----
   // who an online game is waiting on: the people who must act now (the turn's commander, or a side choosing casualties)
-  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase !== 'play') return []; const pw = E.actor(st); if (pw < 0) return []; const p = st.players[st.ctrl[pw]]; return p && !p.bot ? [p.cid] : []; };
+  Saves.whoMoves = d => { const st = d.game; if (!st || st.phase !== 'play') return []; if (st.sr) return [...new Set(E.simActors(st).map(q => st.players[st.ctrl[q]]).filter(p => p && !p.bot && p.cid).map(p => p.cid))]; const pw = E.actor(st); if (pw < 0) return []; const p = st.players[st.ctrl[pw]]; return p && !p.bot ? [p.cid] : []; };
   const cont = Saves.mountContinue(document.querySelector('#title .panel'), { local: s => resumeLocal(s.payload), room: code => { document.querySelector('.tabs [data-mode=online]').click(); joinRoom(code); } });
   if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
   const qs = new URLSearchParams(location.search).get('room');
@@ -187,7 +195,7 @@
     }
     enterRoom(room);
   }
-  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(1000); onDoc(room.doc); }
+  function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; S.simPw = null; S.lostDraft = false; loadDrafts(); room.start(1000); onDoc(room.doc); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= maxSeats(d.theater) || d.status !== 'lobby') return false; d.seats.push({ cid: 'bot-' + d.seats.length + '-' + Math.random().toString(36).slice(2, 5), name: genNames(1, d.seats.map(q => q.name))[0], bot: true }); });
   $('#rotateRoles').onclick = () => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.seats.push(d.seats.shift()); });
   $('#leaveRoom').onclick = () => leaveRoom();
@@ -200,7 +208,7 @@
   $('#copyLink').onclick = async () => { const url = location.origin + location.pathname + '?room=' + S.room.code; try { await navigator.clipboard.writeText(url); toast('Invite link copied.'); } catch (e) { toast(url); } };
   $('#startOnline').onclick = () => S.room.edit(d => {
     if (d.status !== 'lobby' || d.host !== ME || !E.TH.byId[d.theater].seats[d.seats.length]) return false;
-    d.status = 'play'; d.open = false; d.options = Object.assign({}, opts);
+    d.status = 'play'; d.open = false; d.options = gameOpts(opts);
     d.game = E.newGame({ theater: d.theater, players: d.seats.map(s => ({ name: s.name, bot: s.bot, cid: s.cid, choose: !!s.choose })), options: d.options });
   });
   function renderLobby(doc) {
@@ -228,7 +236,10 @@
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame(doc.game.th);
-      if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (!S.game || doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; S.fxPlayed = doc.game.fx.seq; S.awayBuf = []; S.away = null; } S.game = doc.game; onState(); }
+      // (the same v from another writer: two screens' moves raced and only theirs was stored, so take it; ours is made again)
+      const raced = S.game && doc.game.v === S.game.v && doc.game.gid === S.game.gid && S.gameFrom && doc.writer && doc.writer !== S.gameFrom && JSON.stringify(doc.game) !== JSON.stringify(S.game);
+      S.gameFrom = doc.writer;
+      if (!S.game || raced || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (!S.game || doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; S.fxPlayed = doc.game.fx.seq; S.awayBuf = []; S.away = null; } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online war: ' + E.TH.byId[doc.game.th].short, detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
       onlinePause(doc);
     }
@@ -244,7 +255,7 @@
       quit: () => { S.pauseShown = false; if (R) R.freeze(false); const room = S.room; if (room) room.stop(); S.room = null; S.game = null; S.doc = null; showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); }, quitLabel: 'Leave for now' });
   }
   const pausedNow = () => S.paused || (S.mode === 'online' && S.doc && S.doc.paused);
-  const saveDetail = st => `round ${st.round}${st.opts.length === 'short' ? ' of ' + E.vic(st.th, st.opts).shortRounds : ''} · ${E.POW(st)[st.turn].name}`;
+  const saveDetail = st => `round ${st.round}${st.opts.length === 'short' ? ' of ' + E.vic(st.th, st.opts).shortRounds : ''} · ${st.sr ? STEP_NAME[st.step] || 'everyone at once' : E.POW(st)[st.turn].name}`;
   function pause() {
     const st = S.game; if (!st || st.phase === 'over') return;
     if (S.mode === 'online') { S.room.edit(d => { if (d.status !== 'play' || d.paused || !d.game || d.game.phase === 'over') return false; d.paused = { by: myName(), cid: ME, at: Date.now() }; }); return; }
@@ -258,13 +269,13 @@
     const st = S.game; if (S.mode !== 'local' || !st) return;
     if (st.phase === 'over') return Saves.clearLocal();
     const bots = st.players.filter(p => p.bot).length, T = E.TH.byId[st.th];
-    Saves.saveLocal({ v: 1, game: st, lastPlayers: S.lastPlayers }, { label: (humansHere(st).length > 1 ? 'One-device war' : 'War vs ' + (bots === 1 ? 'a bot' : bots + ' bots')) + ': ' + T.short, detail: saveDetail(st) });
+    Saves.saveLocal({ v: 1, game: st, lastPlayers: S.lastPlayers, drafts: S.drafts }, { label: (humansHere(st).length > 1 ? 'One-device war' : 'War vs ' + (bots === 1 ? 'a bot' : bots + ' bots')) + ': ' + T.short, detail: saveDetail(st) });
   }
   function resumeLocal(p) {
     if (!p || !p.game || !E.TH.byId[p.game.th]) return;
     Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; } Saves.closePause(); closeOverlay();
     S.mode = 'local'; S.doc = null; S.paused = false; S.pauseShown = false; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.viewer = null; S.bv = null; clearSel();
-    S.lastPlayers = p.lastPlayers; S.game = p.game; S.handSeat = -1; S.curtain = null; S.telSeen = null; S.cardSeen = p.game.gid + ':' + p.game.round;
+    S.lastPlayers = p.lastPlayers; S.game = p.game; S.drafts = p.drafts || {}; S.simPw = null; S.lostDraft = false; S.handSeat = -1; S.curtain = null; S.telSeen = null; S.cardSeen = p.game.gid + ':' + p.game.round;
     showGame(p.game.th);
     if (R) { R.freeze(false); R.setState(Object.assign({}, p.game, { gid: -1 }), [], {}); } // a fresh start for the renderer: nothing old replays
     onState(); toast('Welcome back. Your war is just as you left it.');
@@ -301,7 +312,7 @@
   let R = null, Rth = null;
   function startLocal(players) {
     Snd.unlock(); S.mode = 'local'; S.room = null; S.overShown = false; S.reported = false; S.lastTurnKey = null; S.viewer = null; S.lastPlayers = players; S.bv = null;
-    S.paused = false; S.handSeat = null; S.curtain = null; S.telSeen = null; S.cardSeen = null; S.game = E.newGame({ theater: S.th, players, options: Object.assign({}, opts) }); saveLocal(); showGame(S.game.th); onState();
+    S.paused = false; S.handSeat = null; S.curtain = null; S.telSeen = null; S.cardSeen = null; S.drafts = {}; S.simPw = null; S.lostDraft = false; S.game = E.newGame({ theater: S.th, players, options: gameOpts(opts) }); saveLocal(); showGame(S.game.th); onState();
   }
   function showGame(th) {
     S.fxPlayed = S.game ? S.game.fx.seq : 0; S.awayBuf = []; S.away = null; S.lastTurnPw = S.game ? S.game.turn : null; S.bank = { pw: null, shown: null, raf: 0 }; S.flowLog = []; S.tour = null; $('#coach').classList.add('hidden');
@@ -311,13 +322,13 @@
       Rth = th;
       R = RND.Renderer($('#cv'), th, {
         onTap, hover: onHover, idle: () => { refresh(); scheduleBot(); }, sound: k => Snd[k] && Snd[k](), fastBots: () => S.fastBots,
-        fx: onFx
+        fx: f => { try { onFx(f); } catch (e) { console.warn("fx", f.kind, e); } }   // one bad note never stops the map
       });
     } else R.resize();
     $('#camBar').classList.toggle('flat', R.mode !== '3d');
     setTimeout(() => R && !(S.game && S.game.battle) && R.overview(), 30);
   }
-  function showTitle() { clearTimeout(S.botT); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
+  function showTitle() { clearTimeout(S.botT); cbStop(); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
   // the camera rail: 🎯 snaps back to the whole board; turn, tilt and zoom
   $('#zoomIn').onclick = () => R && R.zoom(1.3); $('#zoomOut').onclick = () => R && R.zoom(1 / 1.3); $('#fitBtn').onclick = () => R && R.overview();
   $('#rotL').onclick = () => R && R.rotate(Math.PI / 4); $('#rotR').onclick = () => R && R.rotate(-Math.PI / 4);
@@ -334,15 +345,23 @@
   function viewerSeat() {
     const st = S.game; if (!st) return null;
     if (S.mode === 'online') { const i = st.players.findIndex(p => p.cid === ME); return i < 0 ? null : i; }
+    if (st.sr) { const must = E.simActors(st).map(q => st.ctrl[q]).filter(i => !st.players[i].bot); if (must.length) return must.includes(S.viewer) ? S.viewer : must[0]; }
     const a = actorSeat(); if (a != null && !st.players[a].bot) return a;
     if (S.viewer != null && st.players[S.viewer] && !st.players[S.viewer].bot) return S.viewer;
     const h = humansHere(st)[0]; return h ? h.id : null;
   }
   const viewPowers = () => { const v = S.viewer; return v == null ? [] : S.game.players[v].powers; };
-  const canAct = () => { const st = S.game; return st && st.phase === 'play' && !pausedNow() && actorSeat() === S.viewer && mineSeat(S.viewer) && !S.acting && R && !R.busy() && S.curtain == null; };
+  const canAct = () => {
+    const st = S.game; if (!st || st.phase !== 'play' || pausedNow() || S.acting || !R || S.curtain != null || S.viewer == null || !mineSeat(S.viewer)) return false;
+    // simultaneous rounds: every side plans at once (battles still go one at a time)
+    if (st.sr && st.sr.wait) return E.simActors(st).some(q => st.ctrl[q] === S.viewer) && !st.sr.wait.opening;
+    return actorSeat() === S.viewer && !R.busy();
+  };
 
   function scheduleBot() {
     clearTimeout(S.botT); const st = S.game; if (!st || st.phase !== 'play') return;
+    if (st.mc) return mineSchedule(st);
+    if (st.sr) return simSchedule(st);
     const pw = E.actor(st); if (pw < 0) return;
     const p = st.players[st.ctrl[pw]];
     let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
@@ -367,10 +386,10 @@
     const st = S.game, prev = S.viewer;
     S.viewer = viewerSeat();
     if (prev !== S.viewer) clearSel();
-    const tk = st.gid + ':' + st.round + ':' + st.turn + ':' + st.step;
-    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle') S.autoBattle = false; if (st.step !== 'react') closeTelegram(); }
+    const tk = st.gid + ':' + st.round + ':' + st.turn + ':' + st.step + (st.sr && st.sr.wait ? ':' + st.sr.wait.kind + ':' + (S.viewer != null && st.sr.wait.seal[S.viewer] != null) : '');
+    if (tk !== S.lastTurnKey) { S.lastTurnKey = tk; clearSel(); if (st.step !== 'battle' && st.step !== 'sbattle') S.autoBattle = false; if (st.step !== 'react') closeTelegram(); }
     curtainCheck();
-    if (S.sel != null && !selectable(st, S.sel)) { S.sel = null; S.selU = null; }
+    if (S.sel != null && !selectable(st.sr ? simView(st) : st, S.sel)) { S.sel = null; S.selU = null; }
     if (!st.battle || st.battle.stage !== 'need') S.casU = null;
     refresh(); scheduleBot();
   }
@@ -378,9 +397,9 @@
 
   // ---------- selection and highlights ----------
   const myUnits = (st, x) => E.unitsAt(st, x).filter(u => u.pw === st.turn);
-  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.step === 'combat' && u.k === 'aa') && !(st.step === 'noncombat' && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
+  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.step === 'combat' && u.k === 'aa') && !((st.step === 'noncombat' || st.step === 'plan') && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
   const cargoHere = (st, x) => myUnits(st, x).filter(u => u.on != null && (() => { const t = st.u.find(q => q.id === u.on); return t && !t.ul; })());
-  const selectable = (st, x) => (st.step === 'combat' || st.step === 'noncombat') && (movable(st, x).length > 0 || cargoHere(st, x).length > 0);
+  const selectable = (st, x) => (st.step === 'combat' || st.step === 'noncombat' || st.step === 'plan') && (movable(st, x).length > 0 || cargoHere(st, x).length > 0);
   function defaultSel(st, x) {
     const u = {}; for (const q of movable(st, x)) u[q.k] = (u[q.k] || 0) + 1;
     const c = {}; return { u, c };
@@ -398,10 +417,10 @@
       if (typeof info === 'string' && N[x].sea && !N[y].sea && tot(cargo)) { info = E.moveInfo(st, pw, { t: 'move', from: x, to: y, u: cargo }); a = { t: 'move', from: x, to: y, u: Object.assign({}, cargo) }; }
       // bombers alone next to an enemy factory may also raid it
       let raid = null;
-      if (st.step === 'combat' && st.opts.bombing && tot(u) && Object.keys(u).every(k => k === 'bmb' || !u[k]) && !N[y].sea && st.fac[y] && E.isEnemy(st, st.own[y], pw)) { const ri = E.moveInfo(st, pw, { t: 'move', from: x, to: y, u, raid: true }); if (typeof ri !== 'string') raid = { t: 'move', from: x, to: y, u: Object.assign({}, u), raid: true }; }
+      if ((st.step === 'combat' || st.step === 'plan') && st.opts.bombing && tot(u) && Object.keys(u).every(k => k === 'bmb' || !u[k]) && !N[y].sea && st.fac[y] && E.isEnemy(st, st.own[y], pw)) { const ri = E.moveInfo(st, pw, { t: 'move', from: x, to: y, u, raid: true }); if (typeof ri !== 'string') raid = { t: 'move', from: x, to: y, u: Object.assign({}, u), raid: true }; }
       if (typeof info === 'string') { if (raid) out.push({ to: y, type: 'raid', a: raid }); continue; }
       const foe = E.unitsAt(st, y).some(q => E.isEnemy(st, q.pw, pw));
-      let type = info.kind === 'load' ? 'load' : info.kind === 'unload' ? (foe ? 'attack' : st.step === 'combat' ? 'take' : 'unload') : info.kind === 'raid' ? 'raid' : foe ? 'attack' : (!N[y].sea && E.isEnemy(st, st.own[y], pw)) ? 'take' : 'move';
+      let type = info.kind === 'load' ? 'load' : info.kind === 'unload' ? (foe ? 'attack' : st.step === 'combat' || (st.step === 'plan' && E.isEnemy(st, st.own[y], pw)) ? 'take' : 'unload') : info.kind === 'raid' ? 'raid' : foe ? 'attack' : (!N[y].sea && E.isEnemy(st, st.own[y], pw)) ? 'take' : 'move';
       if (st.sig && st.step === 'combat' && E.offOrders(st, pw, a, info)) type = 'loose';   // not in the sealed orders: costs a level
       out.push({ to: y, type, a, raid });
     }
@@ -410,6 +429,7 @@
   function sources(st) { const out = []; for (let x = 0; x < E.nodes(st).length; x++) if (selectable(st, x)) out.push(x); return out; }
   function uiFor(st) {
     const ui = { hover: S.hover >= 0 ? S.hover : null };
+    if (st.sr) return simUi(st, ui);
     if (st.battle) ui.battleAt = st.battle.at;
     // Signals: your own side's orders as arrows; the intercept's marks for the side that read it
     const vt = S.viewer != null && st.players[S.viewer] ? st.players[S.viewer].team : null, sg = st.sig;
@@ -417,6 +437,7 @@
       if (sg.orders && vt === E.team(st, st.turn) && ['orders', 'react', 'combat'].includes(st.step)) ui.orders = sg.orders.map(o => ({ from: o.from, to: o.to, n: tot(o.u) })).concat((sg.decoys || []).map(d => ({ from: d.from, to: d.to, decoy: true })));
       if (sg.tel && vt !== E.team(st, st.turn) && ['react', 'combat'].includes(st.step)) { ui.intel = intelOf(st, sg.tel); ui.intelX = ui.intel.filter(i => i.kind === 'target').map(i => i.x); }
     }
+    { const km = S.curtain == null ? knownMines(st) : []; if (km.length) ui.mines = km; }
     const me = myPw();
     if (me != null && st.phase === 'play' && S.curtain == null && E.friendly(st, st.turn, me)) {
       const early = ['buy', 'orders', 'place'].includes(st.step) && intentsOn(), hov = S.hover >= 0 ? S.hover : null;
@@ -452,8 +473,12 @@
   }
   function refresh() {
     const st = S.game; if (!st || !R) return;
+    if ((cbRun || S.cb || S.cbGrow) && (st.step !== 'srevise' || S.curtain != null)) cbStop();
     S.viewer = viewerSeat();
-    R.setState(st, viewPowers(), uiFor(st));
+    // simultaneous rounds: while you plan, the map shows your own plan played out (the real board stays behind it)
+    const view = st.sr ? simView(st) : st, ui = uiFor(st);
+    if (view !== st) { R.setState(view, viewPowers(), ui); if (R.sync && !R.busy()) R.sync(); S.projBase = st; }
+    else { const pb = S.projBase; S.projBase = null; if (pb && pb !== st && pb.gid === st.gid && R.sync && !R.busy()) { R.setState(pb, viewPowers(), ui); R.sync(); } R.setState(st, viewPowers(), ui); }
     renderHUD(); renderDock(); renderLog(); maybeTour();
     if (st.ev && st.ev.card && st.ev.cardRound === st.round && st.phase === 'play' && S.cardSeen !== st.gid + ':' + st.round && !R.busy() && S.curtain == null) { S.cardSeen = st.gid + ':' + st.round; showEventCard(st.ev.card, 'drawn'); }
     if (st.phase === 'over' && !S.overShown && !R.busy()) { S.overShown = true; setTimeout(gameOver, 900); }
@@ -475,13 +500,18 @@
       const p = st.players[st.ctrl[pw2]], Pw = P()[pw2];
       // with Signals on, each power's dot is a cipher wheel: its codebreaking level against the enemy
       const dot = st.sig ? `<i class="dialI">${dialSVG(st.sig.lvl[pw2], Pw.hex, 24, st.sig.pts[pw2])}</i>` : '<i></i>';
-      const ch = el('button', 'chip' + (pw2 === st.turn && st.phase === 'play' ? ' turn' : '') + (!E.alive(st, pw2) ? ' out' : '') + (st.sig ? ' sig' : ''), `${dot}<span>${esc(Pw.short)}</span><small>$${st.money[pw2]}</small>`);
+      // simultaneous rounds: ✓ done or … still planning, for every side at once
+      const w = st.sr && st.sr.wait, sd = w && w.who.includes(st.ctrl[pw2]) && st.phase === 'play' ? ((w.opening ? w.open : w.seal)[st.ctrl[pw2]] != null ? '<b class="dn" title="Done">✓</b>' : '<b class="dn thinking" title="Still planning">…</b>') : '';
+      const ch = el('button', 'chip' + (pw2 === st.turn && st.phase === 'play' ? ' turn' : '') + (!E.alive(st, pw2) ? ' out' : '') + (st.sig ? ' sig' : ''), `${dot}<span>${esc(Pw.short)}</span><small>$${st.money[pw2]}</small>${sd}`);
       ch.style.setProperty('--c', Pw.hex);
       const inc = E.incomeOf(st, pw2);
       ch.title = `${Pw.name}, commanded by ${p.name}${mineSeat(p.id) && S.mode === 'online' ? ' (you)' : ''}: $${st.money[pw2]} in the treasury, income ${inc.total} a turn${inc.capLost ? ' (capital lost: no income)' : ''}.${st.sig ? ` Codebreakers at level ${st.sig.lvl[pw2]} of 5 (${st.sig.pts[pw2]} of 3 points toward the next).` : ''}`;
       ch.onclick = () => st.sig || st.ev ? situation() : toast(ch.title);
       who.appendChild(ch);
     }
+    // battles won and the next free troops, for each side
+    { const w = st.wins || { axis: 0, allies: 0 }, nx = tm => E.nextWins(st, tm), vt = S.viewer != null && st.players[S.viewer] ? st.players[S.viewer].team : 'axis';
+      const ch = el('button', 'chip wins', `<b class="wn">🎖 ${w[vt]}${nx(vt) ? '/' + nx(vt) : ''}</b>`); ch.title = drawLine(st, 'axis') + ' ' + drawLine(st, 'allies'); ch.onclick = () => drawsSheet(); who.appendChild(ch); }
     // the situation button: the event deck in play and this round's weather
     const sb = $('#sitBtn'); sb.classList.toggle('hidden', !(st.sig || st.ev || st.opts.weather));
     if (st.ev || st.opts.weather) { $('#sitDeck').textContent = st.ev ? ROMAN[st.ev.era] || 'I' : ''; $('#sitWx').textContent = wxGlyph(st); } else { $('#sitDeck').textContent = ''; $('#sitWx').textContent = '📡'; }
@@ -502,7 +532,9 @@
   function renderDock0() {
     const st = S.game; if (!st) return;
     const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
+    panel.classList.toggle('sim44', !!st.sr);
     if (st.phase === 'over') { hint.innerHTML = `<b>${st.winner === 'axis' ? 'The Axis wins.' : 'The Allies win.'}</b> ${esc(st.reason)}`; panel.appendChild(row([el('span', 'grow'), btn('Results', 'go small', gameOver)])); return; }
+    if (st.sr) return simDock(st, hint, panel);
     if ((st.step === 'battle' && (st.battle || S.bv)) || (S.bv && R && R.busy())) return battlePanel(st, hint, panel);
     const pw = st.turn, p = st.players[st.ctrl[pw]];
     if (!canAct()) {
@@ -528,7 +560,24 @@
     for (let x = 0; x < E.board(st.th).NL; x++) if (st.own[x] === pw && st.fac[x]) { land += E.placeLimit(st, x); if (E.board(st.th).coastal[x]) sea += E.placeLimit(st, x); }
     return { land, sea };
   }
+  // ---- free units for victories: the next draw of each side, on show to everyone; pick 3 at the buy ----
+  const drawLine = (st, tm) => { const d = st.draw && st.draw[tm], w = (st.wins || {})[tm] || 0, due = (st.winsDue || {})[tm] || 0, nx = E.nextWins(st, tm); return `${tm === 'axis' ? 'Axis' : 'Allies'}: ${w} battle${w === 1 ? '' : 's'} won.${d ? ` ${due ? `${P()[d.pw].name} picks 3 now from` : nx ? `Next at ${nx} wins:` : 'Next:'} ${d.u.map(k => K[k].one).join(', ')}.` : ''}`; };
+  function drawsSheet() {
+    const st = S.game; if (!st) return;
+    const row1 = tm => { const d = st.draw && st.draw[tm]; return `<div class="drw"><p>${esc(drawLine(st, tm))}</p>${d ? `<div class="drwU">${d.u.map(k => `<img alt="${esc(K[k].one)}" title="${esc(K[k].name)}" src="${icon(k, d.pw, 44)}">`).join('')}</div>` : ''}</div>`; };
+    overlay(`<div class="sheet"><h2>🎖 Free units for victories</h2><p>Every battle won counts. At ${E.WINS.at.slice(0, 5).join(', ')}… wins a side picks ${E.WINS.keep} of its next ${E.WINS.draw} units, which everyone can see coming.</p>${row1('axis')}${row1('allies')}<div class="ends"><button class="btn go" data-close>Back to the map</button></div></div>`);
+  }
+  // the pick: 5 toggles, 3 to keep (cur: the indices kept so far; onDone(keep) when the turn's pick button is pressed)
+  function pickRow(st, tm, cur, onChange, onDone) {
+    const d = st.draw[tm], box = el('div', 'pick');
+    box.appendChild(el('div', 'pickH', `🎖 <b>Free units for your victories:</b> pick ${E.WINS.keep} (${cur.length} of ${E.WINS.keep})`));
+    const r = el('div', 'pickU');
+    d.u.forEach((k, i) => { const on = cur.includes(i), b = el('button', 'pk' + (on ? ' on' : ''), `<img alt="" src="${icon(k, d.pw, 44)}"><span>${esc(K[k].short)}</span>`); b.title = K[k].name; b.setAttribute('aria-pressed', on); b.onclick = () => { const c2 = on ? cur.filter(j => j !== i) : cur.length < E.WINS.keep ? cur.concat([i]) : cur; onChange(c2.sort((a, b2) => a - b2)); }; r.appendChild(b); });
+    if (onDone) r.appendChild(btn('✓ Take these', 'go', () => onDone(cur), cur.length !== E.WINS.keep));
+    box.appendChild(r); return box;
+  }
   function buyDock(st, pw, hint, panel) {
+    if (E.pickFor(st, E.team(st, pw)) === pw) { S.pickCur = S.pickCur || []; panel.appendChild(pickRow(st, E.team(st, pw), S.pickCur, c => { S.pickCur = c; renderDock(); }, keep => { S.pickCur = null; commit(pw, { t: 'pick', keep }); })); }
     const Pw = P()[pw], cap = capacity(st, pw), cart = st.cart, n = tot(cart) + tot(st.held[pw]);
     const inc = E.incomeOf(st, pw);
     hint.innerHTML = `${stepTag(st, pw)}<b>${esc(Pw.name)}:</b> $${st.money[pw]} to spend (income ${inc.total} a turn; A attack, D defence, M moves). ${Pw.noFactory ? 'New infantry joins your armies in Chinese land (2 a territory).' : `Your factories can take <b>${cap.land}</b> new units this turn${cap.sea ? ', ships in the sea next to a coastal factory' : ''}.`}${n > cap.land ? ' <b>More than that waits for later turns.</b>' : ''}`;
@@ -581,7 +630,10 @@
         const opts2 = Help.attackOptions(E.fog(st, pw), pw, x, S.selU.u).slice(0, 4);
         if (opts2.length) { const box = el('div', 'aopts'); box.appendChild(el('div', 'aoH', `${opts2.length > 1 ? 'Your choices' : 'Your choice'}: the odds with these units${opts2.some(o => o.loose) ? ' (purple: not in your orders)' : ''}`)); for (const o of opts2) { const b = el('button', 'aopt' + (o.loose ? ' loose' : '') + (o.empty ? ' take' : ''), `<b>${esc(E.nodes(st)[o.to].name)}${o.vc ? ' ★' : ''}</b><span>${o.empty ? (E.nodes(st)[o.to].sea ? 'sink the transports' : 'empty: take it at once') : `<i>${Math.round(o.win * 100)}%</i> to win`}</span><small>${o.empty ? (o.value ? `+$${o.value} a turn` : '') : `you lose ~$${Math.round(o.aLoss)} · they lose ~$${Math.round(o.dLoss)}`}${!o.empty && o.value ? ` · +$${o.value} a turn` : ''}</small>`); b.dataset.to = o.to; b.title = o.text; b.onclick = () => actTap(S.game, o.to); box.appendChild(b); } panel.appendChild(box); }
       }
-      panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; refresh(); }), el('span', 'grow'), next]));
+      const extra = [];
+      if (N[x].sea && movable(st, x).some(u => E.isSea(u.k) && u.k !== 'tpt')) extra.push(btn(S.dropMine ? '💣 Drop mines: on' : '💣 Drop mines as they leave', S.dropMine ? 'go' : '', () => { S.dropMine = !S.dropMine; renderDock(); }));
+      if (!combat && !N[x].sea) for (const clear of [false, true]) if (!E.check(st, pw, { t: 'wire', at: x, clear })) extra.push(btn(clear ? '✂ Clear enemy wire' : '🚧 Wire here', '', () => commit(pw, { t: 'wire', at: x, clear })));
+      panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; S.dropMine = false; refresh(); })].concat(extra, [el('span', 'grow'), next])));
       return;
     }
     const src = sources(st);
@@ -620,6 +672,16 @@
     else if (f.kind === 'battleEnd' && S.bv && S.bv.at === f.at) { S.bv.end = f; setTimeout(() => { if (S.bv && S.bv.end === f && !(S.game.battle)) { S.bv = null; renderDock(); } }, 1600); }
     else if (f.kind === 'raid' && S.bv && S.bv.at === f.at) { S.bv.end = Object.assign({ raid: f.dmg }, f); }
     else if (f.kind === 'turn') turnBanner(f);
+    else if (f.kind === 'sphase') simBanner(f);
+    else if (f.kind === 'mine' && (f.lost || f.dmg) && (E.tot(f.lost || {}) || E.tot(f.dmg || {}))) toast(`💥 Mines in ${N[f.at].name}: ${Pw[f.pw].short} loses ${E.desc(f.lost || {})}${E.tot(f.dmg || {}) ? ' (a battleship damaged)' : ''}.`);
+    else if (f.kind === 'mine' && f.swept) toast(`🧹 ${Pw[f.pw].short} destroyers sweep a minefield in ${N[f.at].name}.`);
+    else if (f.kind === 'ace') toast(`✈ Ace level ${f.lvl}: a ${Pw[f.pw].short} ${K[f.k].one} at ${N[f.at].name}.`);
+    else if (f.kind === 'victories') { const d = st.draw && st.draw[f.tm]; banner('Free units earned', `${f.tm === 'axis' ? 'The Axis' : 'The Allies'} have won ${f.n} battles: pick 3 of ${d ? d.u.map(k => K[k].one).join(', ') : 'the next 5'} at the next buy.`); }
+    else if (f.kind === 'freepick') toast(`🎖 ${Pw[f.pw].name} takes ${E.desc(f.u || {})} for its victories.`);
+    else if (f.kind === 'wire') toast(`${f.clear ? '✂ Wire cleared' : '🚧 Barbed wire'} in ${N[f.at].name}.`);
+    else if (f.kind === 'sealed' && S.game.sr && !mineSeat(f.seat)) toast(`${st.players[f.seat].name} is done.`);
+    else if (f.kind === 'reseal') toast(`${Pw[f.by].name} played a card: everyone checks their buy and presses Done again.`);
+    else if (f.kind === 'reveal') { banner('The orders are opened', 'Every move at once, then the battles one by one.'); Snd.alarm && Snd.alarm(); }
     else if (f.kind === 'round') banner(`Round ${f.round}`, st.opts.length === 'short' ? `${E.vic(st.th, st.opts).shortRounds - f.round + 1} round${E.vic(st.th, st.opts).shortRounds - f.round ? 's' : ''} left.` : 'The war goes on.');
     else if (f.kind === 'capture' && N[f.at].vc) banner(`${N[f.at].vc} ${f.pw !== f.by ? 'is liberated' : 'falls'}`, `${Pw[f.by].name} ${f.pw !== f.by ? 'frees' : 'takes'} ${N[f.at].name}${f.plunder ? ` and seizes $${f.plunder}` : ''}.`, Pw[f.by].hex);
     else if (f.kind === 'buy' && !mineSeat(st.ctrl[f.pw])) toast(`${Pw[f.pw].name} buys ${E.desc(f.cart)}${f.cart.fac ? ' and a factory' : ''}.`);
@@ -642,7 +704,8 @@
     const at = b ? b.at : bv.at, A = b ? b.A : bv.A, D = b ? b.D : bv.D;
     const showing = bv && bv.at === at ? bv : null;
     const kind = b ? b.kind : bv.type;
-    hint.innerHTML = `<span class="step" style="--c:${P()[A].hex}">Battle</span><b>${esc(P()[A].short)}</b> ${kind === 'raid' ? 'bombers raid' : 'attacks'} <b>${esc(N[at].name)}</b>${st.battles.length && st.battle ? ` · ${st.battles.length} more battle${st.battles.length > 1 ? 's' : ''} after this` : ''}`;
+    const more = st.sr ? st.sr.q.length : st.battles.length, clash = b ? b.clash : bv.clash, meet = b ? b.meet : bv.meet;
+    hint.innerHTML = `<span class="step" style="--c:${P()[A].hex}">Battle</span>${clash ? `<b>Border clash</b> between <b>${esc(N[at].name)}</b> and <b>${esc(N[b ? b.to : bv.to].name)}</b>: both sides crossed the same border` : meet ? `<b>${esc(P()[A].short)}</b> and <b>${esc(P()[D].short)}</b> both sail into <b>${esc(N[at].name)}</b>` : `<b>${esc(P()[A].short)}</b> ${kind === 'raid' ? 'bombers raid' : 'attacks'} <b>${esc(N[at].name)}</b>`}${more && st.battle ? ` · ${more} more battle${more > 1 ? 's' : ''} after this` : ''}`;
     // the two sides: what is there now (or what was there when the battle was shown)
     const sideU = side => { if (b && (!R.busy() || !showing)) return E.count(E.sideUnits(st, b, side).filter(u => side === 'A' || u.k !== 'aa' || true)); const base = side === 'A' ? showing.a : showing.d, lost = side === 'A' ? showing.aLost : showing.dLost, o = {}; for (const k in base) { const n = base[k] - (lost[k] || 0); if (n > 0) o[k] = n; } return o; };
     const last = showing && showing.rolls.length ? showing.rolls[showing.rolls.length - 1] : null;
@@ -652,15 +715,15 @@
     const hits = l => (l || []).filter(s => s.h).length;
     const aDice = last ? last.a.concat(last.bomb || []) : [], dDice = last ? last.d : [];
     const B = el('div', 'battle', `
-      <div class="bs" style="--c:${P()[A].hex}"><h4>${esc(P()[A].short)} · attacking</h4><div class="u">${unitsHTML(sideU('A'), A, 30)}</div>${diceHTML(aDice, 'A')}<small>${last ? (aDice.length ? `${hits(aDice)} hit${hits(aDice) === 1 ? '' : 's'}${last.bomb && last.bomb.length ? ' (with shore bombardment)' : ''}` : '') : ''}</small></div>
+      <div class="bs" style="--c:${P()[A].hex}"><h4>${esc(P()[A].short)} · ${clash ? 'crossing' : 'attacking'}</h4><div class="u">${unitsHTML(sideU('A'), A, 30)}</div>${diceHTML(aDice, 'A')}<small>${last ? (aDice.length ? `${hits(aDice)} hit${hits(aDice) === 1 ? '' : 's'}${last.bomb && last.bomb.length ? ' (with shore bombardment)' : ''}${last.wire ? ' · 🚧 the wire stopped one' : ''}` : '') : ''}</small></div>
       <div class="mid">VS<small>${esc(phaseName(last))}</small></div>
-      <div class="bs" style="--c:${P()[D].hex}"><h4>${esc(P()[D].short)} · defending</h4><div class="u">${unitsHTML(sideU('D'), D, 30)}</div>${diceHTML(dDice, 'D')}<small>${last && dDice.length ? `${hits(dDice)} hit${hits(dDice) === 1 ? '' : 's'}` : ''}</small></div>`);
+      <div class="bs" style="--c:${P()[D].hex}"><h4>${esc(P()[D].short)} · ${clash ? 'crossing' : meet ? 'attacking' : 'defending'}</h4><div class="u">${unitsHTML(sideU('D'), D, 30)}</div>${diceHTML(dDice, 'D')}<small>${last && dDice.length ? `${hits(dDice)} hit${hits(dDice) === 1 ? '' : 's'}` : ''}</small></div>`);
     panel.appendChild(B);
     if (showing && showing.end) {
       const f = showing.end;
       panel.appendChild(el('div', 'odds', f.raid != null ? `The raid costs ${esc(P()[f.def].short)} <b>$${f.dmg}</b>.` : `${f.win === 'A' ? `<b>${esc(P()[A].short)} wins</b>${f.cap ? ` and takes ${esc(N[at].name)}` : ''}` : f.win === 'D' ? `<b>${esc(P()[D].short)} holds</b>` : '<b>Neither side can finish it.</b>'} · ${esc(P()[A].short)} lost ${esc(E.desc(f.aLost))}; ${esc(P()[D].short)} lost ${esc(E.desc(f.dLost))}.`));
     }
-    if (!b) { if (canAct() && st.step === 'battle') panel.appendChild(row([el('span', 'grow'), btn('On to non-combat moves', 'go', () => { S.bv = null; commit(st.turn, { t: 'next' }); })])); return; }
+    if (!b) { if (!st.sr && canAct() && st.step === 'battle') panel.appendChild(row([el('span', 'grow'), btn('On to non-combat moves', 'go', () => { S.bv = null; commit(st.turn, { t: 'next' }); })])); return; }
     if (R.busy() || pausedNow()) return;
     // casualties to choose
     if (b.stage === 'need') {
@@ -675,15 +738,28 @@
       panel.appendChild(row([btn('Cheapest first', 'ghost small', () => { S.casU = E.autoPick(st, b, need); renderDock(); }), el('span', 'grow'), btn(`Remove ${n === want ? 'them' : n + ' of ' + want}`, 'war', () => { const pick = Object.assign({}, S.casU); S.casU = null; commit(pw, { t: 'cas', pick }); }, n !== want)]));
       return;
     }
-    if (!canAct()) { const p = st.players[st.ctrl[b.A]]; panel.appendChild(el('div', 'odds', p.bot ? `${esc(p.name)} is fighting.` : `Waiting for <b>${esc(p.name)}</b>.`)); return; }
-    const odds = Bots.simBattle(E.sideUnits(st, b, 'A').filter(u => u.k !== 'aa').map(u => u.k), E.sideUnits(st, b, 'D').map(u => u.k), { sea: N[at].sea, aa: b.round === 0 ? E.sideUnits(st, b, 'D').filter(u => u.k === 'aa').length : 0 }, (st.v * 977 + at) | 0, 120);
+    // simultaneous rounds: both sides moved in, so both decide at once, in secret, whether to press on or pull back
+    const w = st.sr && st.sr.wait;
+    if (w && w.kind === 'decide') {
+      const me = S.viewer, mine = me != null && mineSeat(me) && w.who.includes(me) && S.curtain == null, side = mine && st.ctrl[b.A] === me ? 'A' : 'D';
+      if (!mine || w.opening || w.seal[me] != null) { const waiting = w.who.filter(q => (w.opening ? w.open : w.seal)[q] == null); panel.appendChild(el('div', 'odds', waiting.length ? `Both commanders decide at once: press on or pull back. Waiting for ${waiting.map(q => '<b>' + esc(st.players[q].name) + '</b>').join(' and ')}.` : 'Both have decided…')); return; }
+      const mineU = E.sideUnits(st, b, side).filter(u => u.k !== 'aa').map(u => u.k), theirU = E.sideUnits(st, b, side === 'A' ? 'D' : 'A').filter(u => u.k !== 'aa').map(u => u.k);
+      const o2 = Bots.simBattle(mineU, theirU, { sea: N[at].sea }, (st.v * 977 + at) | 0, 120);
+      panel.appendChild(el('div', 'odds', `Press on: <b>${Math.round(o2.win * 100)}%</b> to win from here. ${b.clash ? 'Pull back: your units stay where they started.' : 'Pull back: your units go back where they came from.'} The other side decides at the same time.`));
+      const choose = go => { const d = draftFor(st, me, 'decide'); d.plan = { go }; saveDrafts(); commit(seatPw(st, me), { t: 'seal', h: E.simHash(d.plan, d.salt) }); };
+      panel.appendChild(row([btn('↩ Pull back', 'ghost', () => choose('retreat'), !E.simCanRetreat(st, b, side)), el('span', 'grow'), btn('⚔ Press on', 'war', () => choose('fight'))]));
+      return;
+    }
+    const dp = st.sr && b.dec === 'D' ? b.D : b.A, dSide = dp === b.A ? 'A' : 'D';
+    if (!canAct()) { const p = st.players[st.ctrl[dp]]; panel.appendChild(el('div', 'odds', p.bot ? `${esc(p.name)} is fighting.` : `Waiting for <b>${esc(p.name)}</b>.`)); return; }
+    const odds = Bots.simBattle(E.sideUnits(st, b, dSide).filter(u => u.k !== 'aa').map(u => u.k), E.sideUnits(st, b, dSide === 'A' ? 'D' : 'A').filter(u => dSide === 'A' || u.k !== 'aa').map(u => u.k), { sea: N[at].sea, aa: b.round === 0 && dSide === 'A' ? E.sideUnits(st, b, 'D').filter(u => u.k === 'aa').length : 0 }, (st.v * 977 + at) | 0, 120);
     panel.appendChild(el('div', 'odds', kind === 'raid' ? 'Anti-aircraft guns fire first; each bomber that gets through rolls a die of damage.' : `Chance to win from here: <b>${Math.round(odds.win * 100)}%</b> · expected losses $${Math.round(odds.aLoss)} against $${Math.round(odds.dLoss)}`));
     const items = [];
-    if (b.stage === 'decide' && E.isLegal(st, b.A, { t: 'retreat' })) items.push(btn('Retreat', 'ghost', () => commit(b.A, { t: 'retreat' })));
-    else if (kind !== 'raid') { const rb = btn('Retreat', 'ghost off', () => toastChk('Can\'t retreat now', Help.retreatChecklist(E.fog(st, b.A), b.A))); rb.setAttribute('aria-disabled', 'true'); rb.id = 'retreatBtn'; items.push(rb); }
+    if (b.stage === 'decide' && E.isLegal(st, dp, { t: 'retreat' })) items.push(btn(st.sr ? '↩ Pull back' : 'Retreat', 'ghost', () => commit(dp, { t: 'retreat' })));
+    else if (kind !== 'raid') { const rb = btn(st.sr ? '↩ Pull back' : 'Retreat', 'ghost off', () => st.sr ? toast(b.stage !== 'decide' ? 'You can pull back after a round of dice.' : 'These units can\'t pull back: troops that landed from the sea, or nowhere safe to go.') : toastChk('Can\'t retreat now', Help.retreatChecklist(E.fog(st, b.A), b.A))); rb.setAttribute('aria-disabled', 'true'); rb.id = 'retreatBtn'; items.push(rb); }
     items.push(el('span', 'grow'));
-    if (kind !== 'raid') items.push(btn('Fight it out', '', () => { S.autoBattle = true; commit(b.A, { t: 'fight' }); }));
-    items.push(btn(b.stage === 'start' ? (kind === 'raid' ? 'Drop the bombs' : 'Roll the dice') : 'Next round', 'war', () => { S.autoBattle = false; commit(b.A, { t: 'fight' }); }));
+    if (kind !== 'raid') items.push(btn('Fight it out', '', () => { S.autoBattle = true; commit(dp, { t: 'fight' }); }));
+    items.push(btn(b.stage === 'start' ? (kind === 'raid' ? 'Drop the bombs' : 'Roll the dice') : 'Next round', 'war', () => { S.autoBattle = false; commit(dp, { t: 'fight' }); }));
     panel.appendChild(row(items));
   }
 
@@ -793,17 +869,17 @@
 
   // ---- the pass-and-play curtain: orders and intercepts are secret ----
   function curtainCheck() {
-    const st = S.game; if (S.mode !== 'local' || !st || st.phase !== 'play' || !st.sig || S.curtain != null) return S.curtain != null;
+    const st = S.game; if (S.mode !== 'local' || !st || st.phase !== 'play' || !(st.sig || st.sr) || S.curtain != null) return S.curtain != null;
     if (humansHere(st).length < 2) return false;
-    const a = actorSeat(); if (a == null || st.players[a].bot) return false;
+    const a = st.sr ? (E.simActors(st).map(q => st.ctrl[q]).find(i => !st.players[i].bot)) : actorSeat(); if (a == null || st.players[a].bot) return false;
     if (S.handSeat === a) return false;
     if (S.handSeat == null) { S.handSeat = a; return false; }
     S.curtain = a; closeTelegram(); hideEventCard();
-    const p = st.players[a], o = overlay(`<div class="sheet curtain"><div class="curtainMark">${dialSVG(st.sig.lvl[p.powers[0]], P()[p.powers[0]].hex, 64)}</div><h2>Pass the device</h2><p>To <b>${esc(p.name)}</b> (${esc(roleName(st.th, p.powers))}).${st.step === 'react' ? ' An intercepted signal is waiting: it is for their eyes only.' : st.step === 'orders' || st.step === 'buy' ? ' Orders are secret: everyone else, look away.' : ''}</p><div class="ends"><button class="btn go" id="cOk">I'm ${esc(p.name)}: show me</button></div></div>`, true);
+    const p = st.players[a], o = overlay(`<div class="sheet curtain"><div class="curtainMark">${st.sig ? dialSVG(st.sig.lvl[p.powers[0]], P()[p.powers[0]].hex, 64) : '<span style="font-size:48px">🎖️</span>'}</div><h2>Pass the device</h2><p>To <b>${esc(p.name)}</b> (${esc(roleName(st.th, p.powers))}).${st.step === 'react' ? ' An intercepted signal is waiting: it is for their eyes only.' : st.sr ? ' Plans are secret: everyone else, look away.' : st.step === 'orders' || st.step === 'buy' ? ' Orders are secret: everyone else, look away.' : ''}</p><div class="ends"><button class="btn go" id="cOk">I'm ${esc(p.name)}: show me</button></div></div>`, true);
     o.classList.add('curtainO');
     // the top bar (public: round, cities, money, codebreaking levels) stays usable: pause, menu, save and quit
     const top = document.querySelector('#game .top'); if (top && !$('#game').classList.contains('hidden')) o.style.top = Math.round(top.getBoundingClientRect().bottom) + 'px';
-    o.querySelector('#cOk').onclick = () => { S.handSeat = a; S.curtain = null; closeOverlay(o); refresh(); };
+    o.querySelector('#cOk').onclick = () => { S.handSeat = a; S.viewer = a; S.curtain = null; closeOverlay(o); refresh(); };
     return true;
   }
 
@@ -855,6 +931,446 @@
     panel.appendChild(row([btn('📨 Telegram', 'ghost small', openTelegram), rx ? btn('Back', 'ghost small', () => { S.rx = null; refresh(); }) : el('span', ''), el('span', 'grow'), btn('Done: let them come', 'go', () => { S.rx = null; closeTelegram(); commit(pw, { t: 'next' }); })]));
   }
 
+  // ================= Simultaneous rounds (the default since Dec 8, 2026) =================
+  /* Every side plans at once. While a side plans, its plan (the draft) lives only on its own screen: in the local save
+   * for a game on this device, in this browser's storage for an online room. The game (and the room) only ever gets a
+   * hash of it (the seal) and, after the first plan, the orders the enemy's codebreakers cracked. When everyone is done
+   * each screen opens its own plan by itself, and the engine checks it against its seal. */
+  // ---- mines and wire on this screen ----
+  // the zones of this seat's own minefields stay on this device (never in the game or the room): { at, salt }
+  const mineKey = (st, seat) => 'mines:' + st.gid + ':' + seat;
+  function addMineSecret(st, seat, at, salt) { const k = mineKey(st, seat); (S.drafts[k] || (S.drafts[k] = [])).push({ at, salt }); saveDrafts(); }
+  // what this seat knows of its own minefields (and any found): [{ at, own }]
+  function knownMines(st) {
+    const out = [], seen = new Set(), me = S.viewer; if (me == null || !mineSeat(me)) return out;
+    const hs = (st.mf || {})[me] || [], sec = S.drafts[mineKey(st, me)] || [];
+    for (const m of sec) if (hs.includes(E.mineHash(m.at, m.salt)) && !seen.has(m.at)) { seen.add(m.at); out.push({ at: m.at, own: true }); }
+    for (const e of st.mexp || []) if (!seen.has(e.at)) { seen.add(e.at); out.push({ at: e.at, own: false }); }
+    return out;
+  }
+  // a mine check: open this device's minefields in the zones asked about (bots' are worked out by the bot)
+  function mineReveal(st, seat) {
+    const hs = (st.mf || {})[seat] || [], z = new Set(st.mc.zones), out = [], used = new Set();
+    for (const m of (S.drafts[mineKey(st, seat)] || []).concat(Bots.ownMines(st, seat))) { const i = hs.indexOf(E.mineHash(m.at, m.salt)); if (i >= 0 && !used.has(i) && z.has(m.at)) { used.add(i); out.push({ i, at: m.at, salt: m.salt }); } }
+    return out;
+  }
+  function mineSchedule(st) {
+    if (pausedNow()) return;
+    const mc = st.mc; let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
+    for (const s of mc.who) { if (mc.done[s]) continue; const p = st.players[s]; if ((!p.bot && mineSeat(s)) || (p.bot && driver)) { const pw = seatPw(st, s), a = p.bot ? Bots.botAction(st, pw) : { t: 'mines', reveal: mineReveal(st, s) }; S.botT = setTimeout(() => { if (S.game === st && !pausedNow() && !S.acting) commit(pw, a, true); else scheduleBot(); }, 120); return; } }
+  }
+  const SIM_PHASE = {
+    buy: ['Buy & place', 'Round {r}: buy and place', 'Everyone at once. Your buys stay secret until all are done.'],
+    plan: ['Plan', 'Plan your moves', 'In secret. Your orders go out in code.'],
+    revise: ['Codebreakers', 'Codebreakers', 'The intercept stations rolled. Change your plan, then Done.'],
+    decide: ['Press on?', 'Press on or pull back?', 'Both sides decide at once.'],
+    clashend: ['Border clash', 'After the clash', 'The winner chooses; the loser falls back.']
+  };
+  const simMust = st => E.simActors(st).map(pw => st.ctrl[pw]);
+  const seatPw = (st, seat) => { const l = st.players[seat].powers, a = l.find(p => E.alive(st, p)); return a != null ? a : l[0]; };
+  const draftStoreKey = () => 'if:drafts:' + (S.mode === 'online' && S.room ? S.room.code : 'local');
+  function newSalt() { try { return Array.from(crypto.getRandomValues(new Uint32Array(3))).map(x => x.toString(36)).join(''); } catch (e) { return Math.random().toString(36).slice(2) + Date.now().toString(36); } }
+  function saveDrafts() { if (S.mode === 'online') store.set(draftStoreKey(), S.drafts); else saveLocal(); }
+  function loadDrafts() { if (S.mode === 'online') S.drafts = store.get(draftStoreKey(), {}) || {}; else S.drafts = S.drafts || {}; }
+  const decideKey = st => 'decide:' + (st.battle ? st.battle.at + ':' + st.battle.round : '');
+  // this seat's draft for the phase in progress (a fresh one at the start of each phase; the revise starts from the plan)
+  function draftFor(st, seat, kind) {
+    const k = st.gid + ':' + st.round + ':' + seat; let D = S.drafts[k];
+    if (!D) { for (const q of Object.keys(S.drafts)) if (!q.startsWith(st.gid + ':' + st.round + ':') && !q.startsWith('mines:' + st.gid + ':')) delete S.drafts[q]; D = S.drafts[k] = {}; }
+    const ce = st.sr && st.sr.cend, key = kind === 'decide' ? decideKey(st) : kind === 'clashend' ? 'clashend:' + (ce ? ce.at + ':' + ce.to : '') : kind;
+    if (!D[key]) {
+      if (kind === 'buy') D.buy = { plan: { buy: {}, place: [] }, salt: newSalt() };
+      else if (kind === 'plan') D.plan = { plan: { moves: [] }, salt: newSalt() };
+      else if (kind === 'revise') D.revise = { plan: { moves: D.plan ? E.simFilterMoves(st, seat, D.plan.plan.moves) : [] }, salt: newSalt() };
+      else if (kind === 'clashend') D[key] = { plan: {}, salt: newSalt() };
+      else D[key] = { plan: { go: 'fight' }, salt: newSalt() };
+    }
+    return D[key];
+  }
+  const myWait = st => { const w = st && st.sr && st.sr.wait; return w && S.viewer != null && mineSeat(S.viewer) && w.who.includes(S.viewer) ? w : null; };
+  // what this screen shows while you plan: the board with your own draft played on it
+  let simViewC = { key: null, v: null };
+  function simView(st) {
+    const w = myWait(st); if (!w || w.kind === 'decide' || w.opening || S.curtain != null) return st;
+    const d = draftFor(st, S.viewer, w.kind), key = st.gid + ':' + st.v + ':' + S.viewer + ':' + w.kind + ':' + E.canon(d.plan);
+    if (simViewC.key !== key) {
+      const r = w.kind === 'buy' ? E.simBuyProject(st, S.viewer, d.plan) : E.simProject(st, S.viewer, d.plan);
+      const v = r.proj; v.fx = st.fx; v.fxq = st.fxq; v.log = st.log; simViewC = { key, v };
+    }
+    const v = simViewC.v, mine = st.players[S.viewer].powers;
+    v.turn = S.simPw != null && mine.includes(S.simPw) ? S.simPw : seatPw(st, S.viewer);
+    return v;
+  }
+  function simSeal(seat) {
+    const st = S.game, w = st.sr.wait, d = draftFor(st, seat, w.kind), pw = seatPw(st, seat);
+    const e = E.simPlanError(st, seat, w.kind, d.plan); if (e) { toast(e); Snd.bad(); return; }
+    saveDrafts(); clearSel();
+    const a = { t: 'seal', h: E.simHash(d.plan, d.salt) };   // the cracked orders follow, after the stations' dice
+    commit(pw, a);
+  }
+  // everyone is done: open this seat's plan (it happens by itself)
+  function simOpen(seat) {
+    const st = S.game, w = st.sr.wait, D = S.drafts[st.gid + ':' + st.round + ':' + seat] || {}, ce = st.sr.cend, key = w.kind === 'decide' ? decideKey(st) : w.kind === 'clashend' ? 'clashend:' + (ce ? ce.at + ':' + ce.to : '') : w.kind, d = D[key];
+    const mineA = d && Object.assign({ t: 'open', plan: d.plan, salt: d.salt }, w.kind === 'revise' && D.plan ? { plan1: D.plan.plan, salt1: D.plan.salt } : {});
+    if (!d || E.check(st, seatPw(st, seat), mineA)) {   // sealed by the game's own planner (the autopilot in tests, or a seat a bot played for you): it opens its own
+      const pw = seatPw(st, seat), b = Bots.botAction(st, pw); if (b && b.t === 'open' && !E.check(st, pw, b)) return commit(pw, b, true);
+      if (!S.lostDraft) { S.lostDraft = true; toast('Your plan was written on another device or browser: open the war there to carry on.'); } return;
+    }
+    const a = { t: 'open', plan: d.plan, salt: d.salt };
+    if (w.kind === 'revise') { if (!D.plan) return; a.plan1 = D.plan.plan; a.salt1 = D.plan.salt; }
+    commit(seatPw(st, seat), a, true);
+  }
+  function simSchedule(st) {
+    if (pausedNow()) return;
+    const w = st.sr.wait, pws = E.simActors(st);
+    // the stations' dice are rolled: send the orders of mine they point at (worked out on this screen, from my plan)
+    if (w && w.leaking) for (const pw of pws) { const seat = st.ctrl[pw]; if (!st.players[seat].bot && mineSeat(seat)) { S.botT = setTimeout(() => { if (S.game !== st || pausedNow() || S.acting) return scheduleBot(); const D = S.drafts[st.gid + ':' + st.round + ':' + seat] || {}, d = D.plan; const ok = d && E.simHash(d.plan, d.salt) === st.sr.s1[seat]; const a = ok ? { t: 'leak', leak: E.simLeak(st, seat, d.plan) } : Bots.botAction(st, pw); if (a && a.t === 'leak') commit(pw, a, true); }, 120); return; } }
+    if (w && w.opening) for (const pw of pws) { const seat = st.ctrl[pw]; if (!st.players[seat].bot && mineSeat(seat)) { S.botT = setTimeout(() => { if (S.game === st && !pausedNow() && !S.acting) simOpen(seat); else scheduleBot(); }, 120); return; } }
+    let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
+    if (!driver) return;
+    const bp = pws.find(pw => st.players[st.ctrl[pw]].bot);
+    if (bp != null) { S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if ((!w || w.kind === 'decide') && R.busy()) return scheduleBot(); const a = Bots.botAction(st, bp); if (a) commit(bp, a, true); }, S.mode === 'local' ? (S.fastBots ? 40 : 140) : 420); return; }
+    const pw = pws[0], b = st.battle;
+    if (pw != null && !w && b && S.autoBattle && mineSeat(st.ctrl[pw]) && (b.stage === 'decide' || b.stage === 'start')) S.botT = setTimeout(() => { if (S.game === st && !R.busy() && !pausedNow()) commit(pw, { t: 'fight' }, true); else scheduleBot(); }, 250);
+  }
+  // the powers this seat can plan for, and the one in hand
+  const simPws = st => S.viewer == null ? [] : st.players[S.viewer].powers.filter(p => E.alive(st, p) || E.tot(st.held[p] || {}));
+  function simPwPick(st, panel) {
+    const list = simPws(st); if (S.simPw == null || !list.includes(S.simPw)) S.simPw = list[0];
+    if (list.length < 2) return;
+    const seg = el('div', 'seg2'); for (const p of list) { const b = el('button', 'chip2', `<i class="pdot" style="--c:${P()[p].hex}"></i>${esc(P()[p].short)}`); b.setAttribute('aria-pressed', p === S.simPw); b.onclick = () => { S.simPw = p; S.sel = null; S.selU = null; S.placeK = null; refresh(); }; seg.appendChild(b); }
+    panel.appendChild(seg);
+  }
+  const names = (st, seats) => seats.map(s => `<b>${esc(st.players[s].name)}</b>`).join(', ');
+  const stepTag2 = (st, kind, pw) => `<span class="step" style="--c:${pw != null && pw >= 0 ? P()[pw].hex : '#c9a24a'}">${SIM_PHASE[kind] ? SIM_PHASE[kind][0] : 'Battles'}</span>`;
+  function simDock(st, hint, panel) {
+    const w = st.sr.wait;
+    if (st.battle && (!w || w.kind === 'decide')) return battlePanel(st, hint, panel);
+    if (S.bv && R && R.busy()) return battlePanel(st, hint, panel);
+    if (!w) { hint.innerHTML = `${stepTag2(st, 'x')}<b>The orders are opened.</b> Every move happens at once, then the battles are fought one by one.`; return; }
+    const waiting = w.who.filter(s => (w.opening ? w.open[s] == null : w.seal[s] == null));
+    if (w.kind === 'clashend') return clashEndDock(st, hint, panel, waiting);
+    if (S.curtain != null) { hint.innerHTML = `${stepTag2(st, w.kind)}Hand the device to <b>${esc(st.players[S.curtain].name)}</b>.`; return; }
+    const me = S.viewer, mine = me != null && mineSeat(me) && w.who.includes(me), pw = mine ? (S.simPw != null && st.players[me].powers.includes(S.simPw) ? S.simPw : seatPw(st, me)) : null;
+    if (!mine) { hint.innerHTML = `${stepTag2(st, w.kind)}<b>${SIM_PHASE[w.kind][1].replace('{r}', st.round)}</b>: everyone at once. ${waiting.length ? `Still planning: ${names(st, waiting)}.` : 'Opening the plans…'}`; return; }
+    if (w.opening) { hint.innerHTML = `${stepTag2(st, w.kind, pw)}<b>Everyone is done.</b> The plans are opened${w.kind === 'buy' ? ' and the new units placed' : ''}…`; return; }
+    if (w.seal[me] != null) {
+      hint.innerHTML = `${stepTag2(st, w.kind, pw)}<b>✓ Done.</b> ${waiting.length ? `Waiting for ${names(st, waiting)}.` : ''} Your ${w.kind === 'buy' ? 'buy' : 'plan'} is sealed: nobody sees it until everyone is done.`;
+      panel.appendChild(row([btn('↶ Change my ' + (w.kind === 'buy' ? 'buy' : 'plan'), 'ghost', () => commit(seatPw(st, me), { t: 'unseal' })), el('span', 'grow')]));
+      if (w.kind !== 'buy') simIntelBox(st, panel);
+      return;
+    }
+    if (w.kind === 'buy') return simBuyDock(st, me, hint, panel);
+    return simPlanDock(st, me, hint, panel);
+  }
+  // ---- the end of a border clash: the winner carries on or stays; the loser picks a third place to fall back to ----
+  function clashEndDock(st, hint, panel, waiting) {
+    const w = st.sr.wait, c = st.sr.cend, N = E.nodes(st), me = S.viewer, mine = me != null && mineSeat(me) && w.who.includes(me) && S.curtain == null && !w.opening && w.seal[me] == null;
+    const winPw = c.win === 'A' ? c.A : c.D, isWinner = mine && st.ctrl[winPw] === me, won = c.won.map(id => st.u.find(u => u.id === id)).filter(Boolean);
+    hint.innerHTML = `${stepTag2(st, 'clashend', winPw)}<b>${esc(P()[winPw].short)}</b> wins the border clash between <b>${esc(N[c.at].name)}</b> and <b>${esc(N[c.to].name)}</b>. ${mine ? (isWinner ? 'Carry on, or stay where you started?' : 'Fall back to which place?') : `Waiting for ${names(st, waiting)}.`}`;
+    if (!mine) return;
+    const choose = plan => { const d = draftFor(st, me, 'clashend'); d.plan = plan; saveDrafts(); commit(seatPw(st, me), { t: 'seal', h: E.simHash(d.plan, d.salt) }); };
+    if (isWinner) { const g = won.length ? (st.sr.go || {})[won[0].id] : null; panel.appendChild(row([btn(`⏸ Stay in ${esc(N[won.length ? won[0].at : c.at].name)}`, 'ghost', () => choose({ go: 'stay' })), el('span', 'grow'), btn(`➜ Carry on${g ? ' to ' + esc(N[g.to].name) : ''}`, 'war', () => choose({ go: 'on' }))])); }
+    else panel.appendChild(row(c.opts.map(x => btn(`↩ ${esc(N[x].name)}`, '', () => choose({ to: x })))));
+  }
+  // ---- 1. buy and place ----
+  function simBuyDock(st, seat, hint, panel) {
+    const d = draftFor(st, seat, 'buy'), v = simView(st);
+    simPwPick(st, panel); const pw = S.simPw, Pw = P()[pw], cart = (d.plan.buy[pw] = d.plan.buy[pw] || {}), left = v.money[pw], cap = capacity(st, pw);
+    const set = fn => { const old = JSON.stringify(d.plan); fn(); cleanPlace(st, seat, d.plan); const rr = E.simBuyProject(st, seat, d.plan), e = rr.pick ? null : rr.err; if (e) { d.plan = JSON.parse(old); toast(e); Snd.bad(); } saveDrafts(); refresh(); };
+    const held = Object.assign({}, v.held[pw] || {}); for (const k of Object.keys(held)) if (!(held[k] > 0)) delete held[k];
+    const okK = KINDS.concat(['fac', 'stn']).filter(k => held[k] > 0 && E.placeSpots(v, pw, k).length);
+    if (!S.placeK || !okK.includes(S.placeK)) S.placeK = okK[0] || null;
+    hint.innerHTML = `${stepTag2(st, 'buy', pw)}<b>${esc(Pw.name)}:</b> $${left} left. Tap <b>+</b> to buy, then a gold place to put it (${Pw.noFactory ? 'Chinese land, 2 a territory' : `room for ${cap.land}`}). <span class="more">New units defend now and move next round; any you don't place go nearest the front.</span>`;
+    for (const tm of ['axis', 'allies']) { const pp = E.pickFor(st, tm); if (pp == null || !st.players[seat].powers.includes(pp)) continue; const cur = (d.plan.pick || {})[tm] || []; panel.appendChild(pickRow(st, tm, cur, c => set(() => { d.plan.pick = Object.assign({}, d.plan.pick, { [tm]: c }); }))); }
+    const hand = st.ev ? st.ev.hand.filter(h => !E.check(st, pw, { t: 'play', id: h.id, pw })) : [];
+    if (hand.length) { const r = el('div', 'olist'); for (const h of hand) { const c = E.board(st.th).cards[h.id], b = el('span', 'och card', `<b>🃏 ${esc(c.name)}</b><small>${esc(c.text.replace(/^Keep this card\. [^:]*: /, ''))}</small><button class="play">Play</button>`); b.querySelector('b').onclick = () => showEventCard(h.id, 'view'); b.querySelector('.play').onclick = () => commit(pw, { t: 'play', id: h.id, pw }); r.appendChild(b); } panel.appendChild(r); }
+    const XN = { fac: ['Factory', 'build in land held all turn'], hut: ["Codebreakers' hut", '+1 codebreaking point a round (cracks read deeper)'], cipher: ['New cipher', "enemy's level -2 (they read your orders less)"], stn: ['Intercept station', `a codebreaking die each round (up to ${E.CODEBREAK.stn})`] };
+    const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(Pw.noFactory ? [] : ['stn']).concat(st.sig ? ['hut', 'cipher'] : []);   // simultaneous rounds: stations roll the dice; with Signals on, huts and ciphers set the level they read at
+    const shop = el('div', 'shop');
+    for (const k of kinds) {
+      const sp = !K[k], c = sp ? E.XCOST[k] : K[k].cost, have = cart[k] || 0;
+      const b = el('div', 'buy' + (have ? ' has' : '') + (sp ? ' sp' : ''), `<img alt="" src="${k === 'hut' ? hutIcon : k === 'cipher' ? cipherIcon : icon(k, pw, 88)}"><b>${sp ? XN[k][0] : esc(K[k].name)}</b><small>${sp ? `$${c} · ${XN[k][1]}` : `$${c} · A${K[k].att} D${K[k].def} M${K[k].mv}`}</small><span class="q"><button aria-label="One fewer">−</button><span>${have}</span><button aria-label="One more">+</button></span>`);
+      const [minus, plus] = b.querySelectorAll('button'), plusOff = c > left || !!E.specialError(st, pw, k, have + 1);
+      minus.disabled = !have; plus.classList.toggle('off', plusOff); plus.setAttribute('aria-disabled', plusOff ? 'true' : 'false');
+      minus.onclick = () => set(() => { cart[k] = have - 1; if (!cart[k]) delete cart[k]; });
+      plus.onclick = () => { if (plusOff) return toastChk(`Can't buy ${sp ? XN[k][0].toLowerCase() : K[k].one}`, { items: [{ ok: c <= left, text: (c <= left ? '✓ ' : '✗ ') + `$${left} of $${c}` }].concat(E.specialError(st, pw, k, have + 1) ? [{ ok: false, text: '✗ ' + E.specialError(st, pw, k, have + 1) }] : []) }); set(() => { cart[k] = have + 1; }); };
+      b.title = k === 'fac' ? 'A new factory' : sp ? XN[k][1] : `${K[k].name}: ${K[k].note || ''}`;
+      shop.appendChild(b);
+    }
+    panel.appendChild(shop);
+    if (Object.keys(held).length) {
+      const wv = el('div', 'held'); wv.appendChild(el('span', 'heldL', 'To place:'));
+      for (const k of KINDS.concat(['fac', 'stn'])) { if (!(held[k] > 0)) continue; const b = el('button', '', `<img alt="" src="${icon(k, pw, 44)}">${held[k]}`); b.title = k === 'fac' ? 'Factory' : k === 'stn' ? 'Intercept station' : K[k].name; b.setAttribute('aria-pressed', k === S.placeK); b.disabled = !okK.includes(k); b.onclick = () => { S.placeK = k; refresh(); }; wv.appendChild(b); }
+      panel.appendChild(wv);
+    }
+    const n = E.tot(cart);
+    { const ur = row([btn('↶ Undo place', 'ghost small', () => set(() => { d.plan.place.pop(); }), !d.plan.place.length), el('span', 'odds', n ? `Buying ${E.desc(cart)}${cart.hut ? ', a hut' : ''}${cart.cipher ? ', a cipher' : ''}${cart.stn ? (cart.stn > 1 ? `, ${cart.stn} stations` : ', a station') : ''}: $${E.worthCart(cart)}` : 'Nothing bought yet.'), el('span', 'grow'), btn(n ? '✓ Done' : '✓ Done: buy nothing', 'go', () => simSeal(seat))]); panel.appendChild(ur); }
+  }
+  // placements that no longer fit (after taking a unit back) drop out
+  function cleanPlace(st, seat, plan) {
+    const keep = [];
+    for (const p of plan.place || []) { const r = E.simBuyProject(st, seat, Object.assign({}, plan, { place: keep.concat([p]) })); if (!r.err || r.pick) keep.push(p); }
+    plan.place = keep;
+  }
+  // ---- 2 and 3. plan and revise ----
+  // ---- the codebreakers: the stations' dice and the orders they cracked, each read at its level ----
+  const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'], SIZE_WD = { S: 'small', M: 'medium', L: 'large' };
+  const cbKind = n => n === 2 ? 'a pair' : n === 3 ? 'a triple' : n > 3 ? n + ' of a kind' : '';
+  // a cracked order in words, at its level (level 5 reads like "4 infantry Kiev → Smolensk")
+  function crackWords(st, o) {
+    const N = E.nodes(st), nm = x => esc(N[x].name), to = o.to != null ? nm(o.to) : '█████';
+    if (o.u) return `${esc(E.desc(o.u))} ${nm(o.from)} → ${to}`;
+    const what = o.size ? `a ${SIZE_WD[o.size]} force${o.cats ? ' (' + o.cats.map(c => E.CAT_NAME[c]).join(' and ') + ')' : ''}` : 'an attack';
+    return o.to == null && !o.gar ? `${what} from ${nm(o.from)} (target unreadable)` : `${what} ${nm(o.from)} → ${to}${o.gar ? ' (the main blow)' : ''}`;
+  }
+  // the telegram's five lines for one order (the Signals ladder); the lines above its level stay blacked out
+  function crackLadder(st, o) {
+    const N = E.nodes(st), U = x => (N[x].vc || N[x].name).toUpperCase();
+    return [['FROM', U(o.from)], ['TARGET', o.to != null ? U(o.to) + (o.big ? ' · MAIN BLOW' : '') : o.gar ? '█████ · MAIN BLOW' : null],
+      ['SIZE', o.size ? SIZE_WD[o.size].toUpperCase() + ' FORCE' : null], ['TROOPS', o.cats ? o.cats.map(c => E.CAT_NAME[c].toUpperCase()).join(' + ') + (o.raid ? ' · BOMBING RAID' : '') : null],
+      ['UNITS', o.u ? E.desc(o.u).toUpperCase() + (o.mine ? ' · DROPS MINES' : '') : null]].map((r, i) => ({ k: r[0], v: i < o.lvl ? r[1] : null }));
+  }
+  // what a side's dice did: "order 3 cracked at level 4 (a pair); the 6 missed"
+  function diceResult(st, tm) {
+    const d = ((st.sr.dice || {})[tm]) || [], c = E.diceCracks(d), six = d.filter(v => v === 6).length;
+    const hit = c.map(x => st.sr.intel.some(o => E.team(st, o.pw) !== tm && o.v === x.v) ? `order ${x.v} cracked at level ${E.crackLevel(st, tm, x.n)}${x.n > 1 ? ` (${cbKind(x.n)})` : ''}` : `no order ${x.v}`);
+    return { d, c, six, text: (hit.length ? hit.join(', ') : 'nothing') + (six ? `; ${six === 1 ? 'the 6' : six + ' sixes'} missed` : '') };
+  }
+  function diceLine(st, tm, who) {
+    const r = diceResult(st, tm);
+    if (!r.d.length) return `<div class="ic dice"><b>📡 ${who}: no stations</b> (nothing cracked)</div>`;
+    return `<div class="ic dice"><b>📡 ${who}: ${r.d.length} station${r.d.length === 1 ? '' : 's'}</b> <span class="faces">${r.d.map(v => FACE[v]).join(' ')}</span> → ${r.text}</div>`;
+  }
+  function simIntelBox(st, panel) {
+    const sr = st.sr, vt = st.players[S.viewer].team; if (st.step !== 'srevise') return;
+    const foeT = vt === 'axis' ? 'allies' : 'axis', Pw = P();
+    const mineI = sr.intel.filter(o => E.team(st, o.pw) === vt), theirs = sr.intel.filter(o => E.team(st, o.pw) !== vt).sort((a, b) => a.v - b.v);
+    const box = el('div', 'intel');
+    box.innerHTML = diceLine(st, vt, 'You') + diceLine(st, foeT, 'The enemy') + (theirs.length ? theirs.map(o => `<div class="ic lv${o.lvl}"><b>🔓 ${o.lvl >= 5 ? 'Intercepted:' : `Intercepted (level ${o.lvl}):`}</b> ${crackWords(st, o)}<small>${esc(Pw[o.pw].short)} · order ${o.v} · level ${o.lvl} of 5${o.n > 1 ? ` (${cbKind(o.n)})` : ''}${o.raid ? ' · bombing raid' : ''}${o.mine ? ` · 💣 drops mines in ${esc(E.nodes(st)[o.from].name)}` : ''}</small></div>`).join('') : '<div class="ic"><b>🔓 Intercepted:</b> nothing this round.</div>') +
+      (mineI.length ? `<div class="ic seen"><b>⚠ The enemy cracked:</b> ${mineI.map(o => `${crackWords(st, o)} <small>(level ${o.lvl})</small>`).join('; ')}</div>` : '');
+    if ((sr.dice[vt] || []).length + (sr.dice[foeT] || []).length) { const rb = btn('▶ Replay the codebreakers', 'ghost small', () => cbPlay(S.game)); rb.classList.add('cbReplay'); box.appendChild(rb); }
+    panel.appendChild(box);
+    cbAuto(st);
+  }
+
+  // ---- the codebreakers' reveal (Andy, Dec 8, 19:20: "make sure the codebreaking phase has good animations, this
+  // will be a highlight"): the stations pulse and send radio waves; the dice tumble and land (a 6 fizzles, matching
+  // dice snap together); each cracked order decodes line by line, split-flap style, to its level, then its arrow
+  // draws itself across the map; then, briefly, what the enemy cracked of yours. About 4-8 seconds; a tap skips to the
+  // end; Replay in the dock. Only this screen's own side, never behind a pass-the-device curtain, and none with reduced
+  // motion. Purely a show: the game had already moved on, so bots and tests never wait for it.
+  const cbReduced = () => !!((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || window.IF_NO_ANIM);
+  var cbRun = null;   // var: refresh() may ask before this line has run
+  function cbAuto(st) {
+    const key = st.gid + ':' + st.round + ':' + S.viewer;
+    if (S.cbSeen === key || S.curtain != null || S.viewer == null || !mineSeat(S.viewer)) return;
+    S.cbSeen = key;
+    if (cbReduced() || !((st.sr.dice.axis || []).length + (st.sr.dice.allies || []).length)) return;
+    setTimeout(() => cbPlay(st), 30);
+  }
+  function cbMap() { const st = S.game; if (st && R) R.setState(st.sr ? simView(st) : st, viewPowers(), uiFor(st)); }
+  function cbStop() {
+    if (cbRun) { cbRun.timers.forEach(clearTimeout); cancelAnimationFrame(cbRun.raf); document.removeEventListener('pointerdown', cbRun.skip, true); if (cbRun.away) document.removeEventListener('pointerdown', cbRun.away, true); cbRun = null; }
+    const b = $('#cbShow'); if (b) b.remove(); const had = S.cb || S.cbGrow; S.cb = null; S.cbGrow = null; if (had) cbMap();
+  }
+  function cbPlay(st) {
+    cbStop();
+    if (!st || !st.sr || st.step !== 'srevise' || S.viewer == null || S.curtain != null || !st.players[S.viewer]) return;
+    const sr = st.sr, vt = st.players[S.viewer].team, foeT = vt === 'axis' ? 'allies' : 'axis', N = E.nodes(st), Pw = P();
+    const sp = window.IF_TEST_SPEED || 1, ms = v => Math.round(v * sp), G = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const mine = sr.intel.map((o, i) => Object.assign({ i }, o)).filter(o => E.team(st, o.pw) !== vt).sort((a, b) => a.v - b.v);
+    const seen = sr.intel.map((o, i) => Object.assign({ i }, o)).filter(o => E.team(st, o.pw) === vt).sort((a, b) => a.v - b.v);
+    const myR = diceResult(st, vt), foeR = diceResult(st, foeT);
+    // the stations on the map: each aims its waves at the nearest place the other side holds
+    const stl = []; (st.stn || []).forEach((v, x) => { if (!v || st.own[x] < 0) return; const own = E.team(st, st.own[x]); let aim = null, bd = 1e9; N.forEach((n, y) => { if (n.sea || st.own[y] < 0 || E.team(st, st.own[y]) === own) return; const d = Math.hypot(n.x - N[x].x, n.y - N[x].y); if (d < bd) { bd = d; aim = y; } }); stl.push({ x, mine: own === vt, aim }); });
+    const run = cbRun = { timers: [], raf: 0, dec: [], done: false, skip: null };
+    const at = (t, f) => run.timers.push(setTimeout(() => { if (cbRun === run) f(); }, ms(t)));
+    // the box: a telegram form over the map
+    const box = el('div', 'tele cb', `<div class="teleHead"><div><small>Intercept stations · round ${st.round}</small><b>Codebreakers</b><span>${myR.d.length ? `Your ${myR.d.length} station${myR.d.length === 1 ? '' : 's'} roll: one die each. 1-5 cracks that enemy order; a pair or triple reads it deeper; a 6 misses.` : 'You have no intercept stations: nothing to crack.'}</span></div></div>
+      <div class="cbDice"></div><div class="cbOut"></div><div class="cbStrips"></div><div class="cbSeen"></div>
+      <div class="teleEnds"><span class="cbSkip">Tap to skip</span><button class="btn ghost small cbAgain" type="button">▶ Replay</button><button class="btn go small cbClose" type="button">See the map</button></div>`);
+    box.id = 'cbShow'; $('#stage').appendChild(box);
+    box.querySelector('.cbAgain').onclick = e => { e.stopPropagation(); cbPlay(S.game); };
+    box.querySelector('.cbClose').onclick = e => { e.stopPropagation(); if (run.goAway) { run.away({ target: document.body }); } else cbStop(); };
+    const diceEl = box.querySelector('.cbDice'), out = box.querySelector('.cbOut'), strips = box.querySelector('.cbStrips'), seenEl = box.querySelector('.cbSeen');
+    // the map: waves now, arrows hidden until their crack has decoded
+    S.cb = { t0: performance.now(), dur: 3 * sp + 0.6 * sp * (mine.length + 2), st: stl }; S.cbGrow = {}; for (const o of sr.intel) S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = performance.now() + 1e9; cbMap();
+    Snd.rotor && Snd.rotor();
+    // the dice: one per station, tumbling in and landing in turn
+    const dice = myR.d.map((v, i) => { const d = el('span', 'cbDie', `<i>${FACE[1 + ((i * 3 + 2) % 6)]}</i>`); d.style.setProperty('--i', i); diceEl.appendChild(d); return d; });
+    const LAND = 900, STEP = 170, landed = LAND + STEP * Math.max(0, dice.length - 1);
+    at(150, () => { dice.forEach(d => d.classList.add('roll')); Snd.dice && Snd.dice(); });
+    // while tumbling, the faces flicker
+    myR.d.forEach((v, i) => { for (let k = 1; k < 5; k++) at(150 + k * 120 + i * STEP * 0.5, () => { if (!dice[i].classList.contains('land')) dice[i].firstChild.textContent = FACE[1 + ((k + i * 2) % 6)]; }); at(LAND + STEP * i, () => { dice[i].classList.add('land'); dice[i].firstChild.textContent = FACE[v]; if (v === 6) { dice[i].classList.add('six'); dice[i].insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); Snd.static && Snd.static(); } }); });
+    // matching dice snap together, with a flash and a badge
+    at(landed + 200, () => {
+      for (const c of myR.c) if (c.n > 1) { myR.d.forEach((v, i) => { if (v === c.v) dice[i].classList.add('match'); }); const badge = el('b', 'cbBadge', c.n === 2 ? `PAIR of ${c.v}s: deeper` : c.n === 3 ? `TRIPLE ${c.v}s: two deeper` : `${c.n} × ${c.v}: deeper`); diceEl.appendChild(badge); }
+      if (myR.c.some(c => c.n > 1)) Snd.chime && Snd.chime();
+      out.textContent = myR.d.length ? '→ ' + myR.text : '';
+    });
+    // each crack: a scrambled strip that decodes line by line to its level; a deeper crack unscrambles one more line;
+    // then its arrow draws itself on the map
+    const c0 = landed + 600, per = Math.max(900, Math.min(1600, 4200 / Math.max(1, mine.length)));
+    const strip = (o, cls, fast) => {
+      const L = crackLadder(st, o), s = el('div', 'cbStrip ' + cls, `<div class="cbTop"><b>ORDER ${o.v}</b> · ${esc(Pw[o.pw].short.toUpperCase())}<span class="cbLv">LEVEL <i>${Math.max(1, o.lvl - (o.n || 1) + 1)}</i> / 5</span></div><div class="cbSum">${crackWords(st, o)}</div>` + L.map(r => `<div class="cbRow"><span>${r.k}</span><code>${'█'.repeat(r.v ? Math.min(14, r.v.length) : 10)}</code></div>`).join(''));
+      return { s, L, rows: [...s.querySelectorAll('.cbRow code')], lv: s.querySelector('.cbLv i') };
+    };
+    const decode = (code, text, dur) => run.dec.push({ code, text, t0: performance.now(), dur: ms(dur) });
+    const scramble = code => { code.classList.add('scr'); };
+    mine.forEach((o, j) => {
+      const t = c0 + j * per;
+      at(t, () => {
+        strips.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini'));   // the ones before fold to one line
+        const S1 = strip(o, 'theirs'); strips.appendChild(S1.s); box.scrollTop = box.scrollHeight;
+        const base = Math.max(1, o.lvl - (o.n || 1) + 1), D = per * 0.5 / base;
+        S1.rows.forEach((c, i) => { if (i < base) { scramble(c); at(t + 80 + i * D, () => { decode(c, S1.L[i].v, D * 1.4); Snd.tick && Snd.tick(); }); } });
+        if (o.lvl > base) at(t + per * 0.55, () => { S1.s.classList.add('deeper'); const bd = el('b', 'cbBadge', o.n === 2 ? 'PAIR: deeper' : 'TRIPLE: deeper'); S1.s.querySelector('.cbTop').appendChild(bd); Snd.chime && Snd.chime();
+          for (let i = base; i < o.lvl; i++) { const c = S1.rows[i]; scramble(c); at(t + per * 0.6 + (i - base) * 160, () => { decode(c, S1.L[i].v, per * 0.25); S1.lv.textContent = i + 1; }); } });
+        at(t + per * 0.8, () => { S1.s.classList.add('cracked'); S1.lv.textContent = o.lvl; if (o.to != null) { S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = performance.now(); cbMap(); } });
+      });
+    });
+    // then, briefly, what the enemy cracked of yours, from their side
+    const e0 = c0 + mine.length * per + (mine.length ? 200 : 0), per2 = Math.max(450, Math.min(800, 1800 / Math.max(1, seen.length)));
+    if (foeR.d.length) at(e0, () => {
+      seenEl.innerHTML = `<div class="cbSeenHead">⚠ The enemy's ${foeR.d.length} station${foeR.d.length === 1 ? '' : 's'}: <span class="faces">${foeR.d.map(v => FACE[v]).join(' ')}</span> → ${seen.length ? `cracked ${seen.length} of your orders` : 'nothing of yours'}</div>`;
+      strips.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini')); box.scrollTop = box.scrollHeight;
+      seen.forEach((o, j) => at(e0 + 150 + j * per2, () => { seenEl.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini')); const S2 = strip(o, 'seen'); seenEl.appendChild(S2.s); box.scrollTop = box.scrollHeight; S2.lv.textContent = o.lvl; S2.rows.forEach((c, i) => { if (i < o.lvl) { scramble(c); decode(c, S2.L[i].v, per2 * 0.8); } }); at(e0 + 150 + j * per2 + per2 * 0.8, () => { if (o.to != null) { S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = performance.now(); cbMap(); } }); }));
+    });
+    const end = (foeR.d.length ? e0 + 150 + seen.length * per2 : e0) + 300;
+    // the split-flap decoder: one loop for every line that is decoding (text only, no layout work)
+    const loop = () => {
+      const now = performance.now();
+      for (const c of box.querySelectorAll('code.scr')) if (!run.dec.some(d => d.code === c)) c.textContent = [...c.textContent].map(ch => ch === ' ' ? ' ' : G[(Math.random() * G.length) | 0]).join('');
+      run.dec = run.dec.filter(d => { const k = Math.min(1, (now - d.t0) / d.dur), n = Math.floor(d.text.length * k); d.code.textContent = d.text.slice(0, n) + [...d.text.slice(n)].map(ch => ch === ' ' || ch === '·' ? ch : G[(Math.random() * G.length) | 0]).join(''); if (k >= 1) { d.code.textContent = d.text; d.code.classList.remove('scr'); d.code.classList.add('ok'); return false; } return true; });
+      if (cbRun === run && !run.done) run.raf = requestAnimationFrame(loop);
+    };
+    run.raf = requestAnimationFrame(loop);
+    // the end (or a tap: straight to it): every die landed, every line at its level, every arrow drawn
+    const finish = () => {
+      if (cbRun !== run || run.done) return; run.done = true; run.timers.forEach(clearTimeout); run.timers = []; cancelAnimationFrame(run.raf); document.removeEventListener('pointerdown', run.skip, true);
+      dice.forEach((d, i) => { d.classList.add('roll', 'land'); d.firstChild.textContent = FACE[myR.d[i]]; if (myR.d[i] === 6 && !d.classList.contains('six')) { d.classList.add('six'); d.insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); } if (myR.c.some(c => c.n > 1 && c.v === myR.d[i])) d.classList.add('match'); });
+      if (!diceEl.querySelector('.cbBadge')) for (const c of myR.c) if (c.n > 1) diceEl.appendChild(el('b', 'cbBadge', c.n === 2 ? `PAIR of ${c.v}s: deeper` : c.n === 3 ? `TRIPLE ${c.v}s: two deeper` : `${c.n} × ${c.v}: deeper`));
+      out.textContent = myR.d.length ? '→ ' + myR.text : '';
+      strips.innerHTML = ''; seenEl.innerHTML = '';
+      for (const o of mine) { const S1 = strip(o, 'theirs cracked mini' + (o.n > 1 ? ' deeper' : '')); S1.lv.textContent = o.lvl; S1.rows.forEach((c, i) => { if (S1.L[i].v) { c.textContent = S1.L[i].v; c.classList.add('ok'); } }); if (o.n > 1) S1.s.querySelector('.cbTop').appendChild(el('b', 'cbBadge', o.n === 2 ? 'PAIR: deeper' : 'TRIPLE: deeper')); strips.appendChild(S1.s); }
+      if (!mine.length && myR.d.length) strips.innerHTML = '<div class="cbNone">No enemy order cracked this round.</div>';
+      if (foeR.d.length) { seenEl.innerHTML = `<div class="cbSeenHead">⚠ The enemy's ${foeR.d.length} station${foeR.d.length === 1 ? '' : 's'}: <span class="faces">${foeR.d.map(v => FACE[v]).join(' ')}</span> → ${seen.length ? `cracked ${seen.length} of your orders` : 'nothing of yours'}</div>`; for (const o of seen) { const S2 = strip(o, 'seen cracked mini'); S2.lv.textContent = o.lvl; S2.rows.forEach((c, i) => { if (S2.L[i].v) { c.textContent = S2.L[i].v; c.classList.add('ok'); } }); seenEl.appendChild(S2.s); } }
+      // on a phone the box covers the map: it goes away by itself, and then the arrows draw themselves
+      const stg = $('#stage').getBoundingClientRect(), bb = box.getBoundingClientRect(), tall = bb.width * bb.height > stg.width * stg.height * 0.45;
+      const past = performance.now() - 5000; for (const k in S.cbGrow || {}) S.cbGrow[k] = tall ? performance.now() + 1e9 : past; if (S.cb) S.cb.dur = Math.min(S.cb.dur, (performance.now() - S.cb.t0) / 1000 + 1.2); cbMap();
+      box.classList.add('done'); box.scrollTop = 0;
+      // done: a tap outside the box puts it away (the arrows stay on the map; Replay is in the dock)
+      run.away = e => { if (!box.isConnected) return document.removeEventListener('pointerdown', run.away, true); if (!box.contains(e.target)) { document.removeEventListener('pointerdown', run.away, true); box.classList.add('away'); if (run.goAway) run.goAway(); setTimeout(() => { if (cbRun === run) { const b = $('#cbShow'); if (b) b.remove(); } }, 260); } };
+      setTimeout(() => document.addEventListener('pointerdown', run.away, true), 350);
+      if (tall) { run.goAway = () => { const now = performance.now(); let k = 0; for (const o of mine.concat(seen)) if (o.to != null) S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = now + 350 * k++; cbMap(); }; setTimeout(() => { if (cbRun === run && box.isConnected && !box.classList.contains('away')) run.away({ target: document.body }); }, ms(2600)); }
+    };
+    run.skip = e => { if (box.contains(e.target) && e.target.closest('button')) return; finish(); };
+    document.addEventListener('pointerdown', run.skip, true);   // (the tap that started it has already gone down)
+    at(end, finish);
+  }
+  function simPlanDock(st, seat, hint, panel) {
+    const w = st.sr.wait, d = draftFor(st, seat, w.kind), v = simView(st), N = E.nodes(st);
+    simPwPick(st, panel); const pw = S.simPw; v.turn = pw;
+    const foe = st.players[seat].team === 'axis' ? 'allies' : 'axis', nC = E.crackCount(st, foe), myC = E.crackCount(st, st.players[seat].team), nm = x => esc(N[x].vc || N[x].name);
+    const done = btn('✓ Done', 'go', () => simSeal(seat));
+    if (S.sel != null) {
+      const x = S.sel; if (!S.selU) S.selU = defaultSel(v, x);
+      const mv = {}; for (const q of movable(v, x)) mv[q.k] = (mv[q.k] || 0) + 1;
+      const cg = {}; for (const q of cargoHere(v, x)) cg[q.k] = (cg[q.k] || 0) + 1;
+      const ds = dests(v), att = ds.filter(q => q.type === 'attack').length, take = ds.filter(q => q.type === 'take').length;
+      hint.innerHTML = `${stepTag2(st, w.kind, pw)}From <b>${esc(N[x].name)}</b>: ${tot(S.selU.u) || tot(S.selU.c) ? esc(E.desc(Object.assign({}, S.selU.u, S.selU.c))) + '.' : 'pick units.'} ${ds.length ? `Tap where they go${att ? ' (red: attack)' : ''}${take ? ' (orange: take empty land)' : ''}.` : 'Nowhere to go with these.'}`;
+      const ch = () => { renderDock(); R.setState(simView(S.game), viewPowers(), uiFor(S.game)); };
+      if (tot(mv)) panel.appendChild(steppers(v, pw, mv, S.selU.u, ch));
+      if (tot(cg)) panel.appendChild(steppers(v, pw, cg, S.selU.c, ch, 'cargo'));
+      if (tot(S.selU.u)) {
+        const v2 = Object.assign({}, v, { step: 'combat' }), opts2 = Help.attackOptions(v2, pw, x, S.selU.u).slice(0, 4);
+        if (opts2.length) { const box = el('div', 'aopts'); box.appendChild(el('div', 'aoH', 'The odds against what is there now (the enemy moves too)')); for (const o of opts2) { const b = el('button', 'aopt' + (o.empty ? ' take' : ''), `<b>${esc(N[o.to].name)}${o.vc ? ' ★' : ''}</b><span>${o.empty ? (N[o.to].sea ? 'sink the transports' : 'empty now') : `<i>${Math.round(o.win * 100)}%</i> to win`}</span><small>${o.empty ? (o.value ? `+$${o.value} a round` : '') : `you lose ~$${Math.round(o.aLoss)} · they lose ~$${Math.round(o.dLoss)}`}</small>`); b.dataset.to = o.to; b.onclick = () => actTap(S.game, o.to); box.appendChild(b); } panel.appendChild(box); }
+      }
+      const extra = [];
+      // barbed wire: troops that stay put here build it (or clear the enemy's)
+      if (!N[x].sea && E.friendly(st, st.own[x], pw)) {
+        const wt = E.wireOf(st, x), mineT = st.players[seat].team, k = wt && wt !== mineT ? 'clear' : !wt ? 'build' : null, on = k && (d.plan[k] || []).includes(x);
+        if (k) extra.push(btn(on ? (k === 'build' ? '🚧 Wire ordered ✓' : '✂ Clearing ✓') : (k === 'build' ? '🚧 Wire here' : '✂ Clear enemy wire'), on ? 'go' : '', () => { const p2 = JSON.parse(JSON.stringify(d.plan)); p2[k] = (p2[k] || []).filter(q => q !== x); if (!on) p2[k].push(x); const e = E.simPlanError(st, seat, w.kind, p2); if (e && !on) { toast(e); Snd.bad(); return; } d.plan = p2; saveDrafts(); refresh(); }));
+      }
+      // mines: ships moving out of a sea zone may drop them there
+      if (N[x].sea && movable(v, x).some(u => E.isSea(u.k) && u.k !== 'tpt')) extra.push(btn(S.dropMine ? '💣 Drop mines: on' : '💣 Drop mines as they leave', S.dropMine ? 'go' : '', () => { S.dropMine = !S.dropMine; renderDock(); }));
+      panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; S.dropMine = false; refresh(); })].concat(extra, [el('span', 'grow'), done])));
+      return;
+    }
+    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). Then Done. <span class="more">Intercept stations: the enemy rolls <b>${nC}</b> ${nC === 1 ? 'die' : 'dice'} against your orders, you roll <b>${myC}</b>. Planes that attack fly home after the battle.</span>` : `<b>Blue:</b> enemy orders you cracked. <b>SEEN:</b> yours they read. Change your plan, then Done.`}`;
+    if (w.kind === 'revise') simIntelBox(st, panel);
+    if (d.plan.moves.length) {
+      const list = el('div', 'olist');
+      d.plan.moves.forEach((m, i) => { const u = {}; for (const id of m.ids) { const q = st.u.find(z => z.id === id); if (q) u[q.k] = (u[q.k] || 0) + 1; } const hostile = E.planHostile(st, m.pw, m); const b = el('span', 'och' + (hostile ? '' : ' mv'), `<b>${nm(m.from)} → ${nm(m.to)}</b><small>${esc(E.desc(u))}${m.raid ? ' · raid' : ''}${m.mine ? ' · 💣 mines' : ''}</small><button aria-label="Take this move back">✕</button>`); b.querySelector('button').onclick = () => { d.plan.moves = E.simFilterMoves(st, seat, d.plan.moves.filter((_, j) => j !== i)); saveDrafts(); refresh(); }; list.appendChild(b); });
+      panel.appendChild(list);
+    }
+    const works = (d.plan.build || []).map(x => ['build', x]).concat((d.plan.clear || []).map(x => ['clear', x]));
+    if (works.length) { const list = el('div', 'olist'); for (const [k, x] of works) { const b = el('span', 'och mv', `<b>${k === 'build' ? '🚧 Wire' : '✂ Clear wire'}: ${nm(x)}</b><small>troops stay put</small><button aria-label="Take this order back">✕</button>`); b.querySelector('button').onclick = () => { d.plan[k] = d.plan[k].filter(q => q !== x); saveDrafts(); refresh(); }; list.appendChild(b); } panel.appendChild(list); }
+    const src = simSources(v);
+    panel.appendChild(row([btn('Clear all', 'ghost small', () => { d.plan.moves = []; saveDrafts(); refresh(); }, !d.plan.moves.length), el('span', 'odds', `${d.plan.moves.length} move${d.plan.moves.length === 1 ? '' : 's'} planned${src.length ? '' : ' · nothing else can move'}`), el('span', 'grow'), done]));
+  }
+  // the places with units this seat can still move (any of its powers)
+  function simSources(v) {
+    const keep = v.turn, out = new Set();
+    for (const p of simPws(S.game)) { v.turn = p; for (const x of sources(v)) out.add(x); }
+    v.turn = keep; return [...out];
+  }
+  function simTap(st, id) {
+    const w = myWait(st); if (!w || w.opening || w.seal[S.viewer] != null) return false;
+    const seat = S.viewer, v = simView(st), d = draftFor(st, seat, w.kind);
+    if (w.kind === 'buy') {
+      const pw = S.simPw; if (S.placeK && E.placeSpots(v, pw, S.placeK).includes(id)) { const last = d.plan.place[d.plan.place.length - 1]; if (last && last[0] === pw && last[1] === S.placeK && last[2] === id) last[3]++; else d.plan.place.push([pw, S.placeK, id, 1]); if ((r0 => r0.err && !r0.pick)(E.simBuyProject(st, seat, d.plan))) { if (last && last[2] === id && last[1] === S.placeK) last[3]--; else d.plan.place.pop(); toast('That factory is full this round.'); return true; } saveDrafts(); Snd.pick(); refresh(); return true; }
+      if (S.placeK) { const c = Help.placeChecklist(Object.assign({}, v, { step: 'place', turn: pw }), pw, S.placeK, id); if (!c.ok) toastChk(`Can't place ${S.placeK === 'fac' ? 'a factory' : K[S.placeK].one} in ${E.nodes(st)[id].name}`, c); }
+      return false;
+    }
+    if (S.sel != null) {
+      v.turn = S.simPw; const dd = dests(v).find(q => q.to === id);
+      if (dd) {
+        const add = a => { const mi = S.dropMine && E.nodes(st)[a.from].sea ? { salt: newSalt() } : null; const r = E.simAddMove(st, seat, d.plan, S.simPw, Object.assign({ from: a.from, to: a.to, u: a.u, raid: a.raid }, mi ? { mine: mi } : {}));
+          if (mi && typeof r !== 'string') { if (E.simPlanError(st, seat, w.kind, r.plan)) { toast('Only warships drop mines (not transports).'); delete r.plan.moves[r.plan.moves.length - 1].mine; } else addMineSecret(st, seat, a.from, mi.salt); } S.dropMine = false; if (typeof r === 'string') { toast(r); Snd.bad(); return; } d.plan = r.plan; draftFor(st, seat, w.kind).plan = r.plan; S.sel = null; S.selU = null; saveDrafts(); Snd.pick(); refresh(); };
+        if (dd.raid && dd.a !== dd.raid) { const o = overlay(`<div class="sheet"><h2>Attack or bomb?</h2><p>Your bombers can join the battle for ${esc(E.nodes(st)[id].name)}, or bomb its factory.</p><div class="ends"><button class="btn" id="bAtt">Attack</button><button class="btn war" id="bRaid">Bomb the factory</button></div></div>`); o.querySelector('#bAtt').onclick = () => { closeOverlay(o); add(dd.a); }; o.querySelector('#bRaid').onclick = () => { closeOverlay(o); add(dd.raid); }; return true; }
+        add(dd.a); return true;
+      }
+    }
+    // a stack: pick the power whose units are there
+    const mineHere = simPws(st).filter(p => { v.turn = p; return selectable(v, id); });
+    if (mineHere.length) { if (S.sel === id && mineHere.includes(S.simPw)) { S.sel = null; S.selU = null; } else { if (!mineHere.includes(S.simPw)) S.simPw = mineHere[0]; v.turn = S.simPw; S.sel = id; S.selU = defaultSel(v, id); } refresh(); return true; }
+    if (S.sel != null && S.selU && tot(S.selU.u)) { v.turn = S.simPw; const c = Help.moveChecklist(Object.assign({}, v, { step: 'combat' }), S.simPw, S.sel, id, S.selU.u); if (!c.ok) { toastChk(`Can't go to ${E.nodes(st)[id].name}`, c); return false; } }
+    return false;
+  }
+  // the map's extra marks in a simultaneous round: your plan's arrows, the cracked orders, where to tap
+  function simUi(st, ui) {
+    const sr = st.sr, w = sr.wait, me = S.viewer, vt = me != null && st.players[me] ? st.players[me].team : null, orders = [];
+    if (vt && st.step === 'srevise' && S.curtain == null) for (const o of sr.intel || []) { if (o.to == null) continue; const theirs = E.team(st, o.pw) !== vt, g = S.cbGrow && S.cbGrow[o.v + ':' + o.pw + ':' + o.from];
+      // the arrow's tag at its level: the units (5), the size and kinds (3-4), nothing more below
+      const n = o.u ? tot(o.u) : o.size ? ({ S: 'SMALL', M: 'MEDIUM', L: 'LARGE' })[o.size] + (o.cats ? ' ' + o.cats.map(c => ({ inf: 'INF', arm: 'ARM', air: 'AIR', sea: 'SEA' })[c]).join('+') : '') : 'L' + o.lvl;
+      orders.push({ from: o.from, to: o.to, n, cracked: theirs, seen: !theirs, col: P()[o.pw].hex, grow: g || 0 }); }
+    if (S.cb && vt && st.step === 'srevise' && S.curtain == null) ui.cb = S.cb;
+    const mw = myWait(st);
+    if (mw && (mw.kind === 'plan' || mw.kind === 'revise') && S.curtain == null) for (const m of draftFor(st, me, mw.kind).plan.moves) orders.push({ from: m.from, to: m.to, n: m.ids.length, mine: true, col: P()[m.pw].light });
+    if (orders.length) ui.orders = orders;
+    const km = knownMines(st); if (km.length) ui.mines = km;
+    if (st.battle) ui.battleAt = st.battle.at;
+    if (!canAct() || !mw || mw.opening || mw.seal[me] != null || mw.kind === 'decide') return ui;
+    const v = simView(st);
+    if (mw.kind === 'buy') { if (S.placeK && S.simPw != null) { ui.marks = E.placeSpots(v, S.simPw, S.placeK); ui.markRGB = '255,214,120'; } return ui; }
+    v.turn = S.simPw != null ? S.simPw : v.turn;
+    if (S.sel != null) { ui.sel = S.sel; ui.dests = dests(v).map(q => ({ to: q.to, type: q.type })); } else ui.sources = simSources(v);
+    // what the enemy will most likely attack this round (the bots' own planner on what you can see)
+    if (intentsOn() && mw.kind === 'plan') { try { const iv = Object.assign(E.fog(st, v.turn), { turn: v.turn, step: 'combat', sr: null }); const list = Help.intents(iv, v.turn).slice(0, 5), out = []; for (const g of list) for (const x of g.from.slice(0, 2)) out.push({ from: x, to: g.to, n: g.n, col: P()[g.pw].hex, intent: true }); if (out.length) ui.intents = out; } catch (e) { /* the hint is optional */ } }
+    return ui;
+  }
+  function simBanner(f) {
+    const st = S.game, k = f.ph, ph = SIM_PHASE[k]; if (!ph || !st) return;
+    if (k === 'decide') return;
+    const me = S.viewer, mine = me != null && mineSeat(me) && st.sr && st.sr.wait && st.sr.wait.who.includes(me);
+    let sub = ph[2];
+    if (k === 'revise' && st.sr && me != null) { const vt = st.players[me].team, n = (st.sr.intel || []).filter(o => E.team(st, o.pw) !== vt).length; sub = `Your codebreakers cracked ${n} enemy order${n === 1 ? '' : 's'}. Change your plan if you like, then Done.`; }
+    banner(ph[1].replace('{r}', f.round), sub, me != null ? P()[seatPw(st, me)].hex : null);
+    if (mine) Snd.turn();
+  }
+
   // ---------- taps ----------
   function onTap(id, sx, sy, look) {
     const st = S.game; if (!st) return;
@@ -864,6 +1380,7 @@
     showCard(id, sx, sy, true);
   }
   function actTap(st, id) {
+    if (st.sr) return simTap(st, id);
     const pw = st.turn, sp = st.step;
     if (sp === 'orders') {
       const o = S.ord || (S.ord = { mode: 'order', size: 'M', kind: 'inf' });
@@ -888,6 +1405,7 @@
         S.sel = null; S.selU = null;
         if (d.raid && d.a !== d.raid) { const o = overlay(`<div class="sheet"><h2>Attack or bomb?</h2><p>Your bombers can join the battle for ${esc(E.nodes(st)[id].name)}, or bomb its factory: each bomber that gets past the anti-aircraft guns rolls a die, and ${esc(P()[st.own[id]].name)} loses that much money (up to what the territory is worth).</p><div class="ends"><button class="btn" id="bAtt">Attack</button><button class="btn war" id="bRaid">Bomb the factory</button></div></div>`); o.querySelector('#bAtt').onclick = () => { closeOverlay(o); commit(pw, d.a); }; o.querySelector('#bRaid').onclick = () => { closeOverlay(o); commit(pw, d.raid); }; refresh(); return true; }
         if (d.type === 'loose') { const nm = E.nodes(st)[id].vc || E.nodes(st)[id].name; confirmSheet('Loose orders', `${nm} wasn't in your sealed orders. Attacking it gives the enemy's codebreakers a level (once this turn). Calling off an attack is always free.`, 'Attack anyway', () => commit(pw, d.a)); refresh(); return true; }
+        if (S.dropMine && E.nodes(st)[d.a.from].sea) { const salt = newSalt(), a2 = Object.assign({}, d.a, { mine: E.mineHash(d.a.from, salt) }); S.dropMine = false; if (!E.check(st, pw, a2)) { addMineSecret(st, st.ctrl[pw], d.a.from, salt); commit(pw, a2); return true; } toast('Only warships drop mines (not transports).'); }
         commit(pw, d.a); return true; } }
       if (selectable(st, id)) { if (S.sel === id) { S.sel = null; S.selU = null; } else { S.sel = id; S.selU = defaultSel(st, id); } refresh(); return true; }
       // a place the selection can't go: say why, with a checklist
@@ -927,14 +1445,19 @@
 
   // ================= the game explains itself =================
   // the power the help is for: the one acting, if it is yours, else your first
-  function myPw() { const st = S.game, vp = viewPowers(); if (!st || !vp.length) return null; const a = actorPw(); if (vp.includes(a)) return a; if (vp.includes(st.turn)) return st.turn; return vp[0]; }
+  function myPw() { const st = S.game, vp = viewPowers(); if (!st || !vp.length) return null; if (st.sr && S.simPw != null && vp.includes(S.simPw)) return S.simPw; const a = actorPw(); if (vp.includes(a)) return a; if (vp.includes(st.turn)) return st.turn; return vp[0]; }
   const coachOn = () => store.get('if:coach', true) !== false;
   const intentsOn = () => store.get('if:intents', true) !== false;
   // the 💡 line: the most useful next move and why, from what your seat can see
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, pw = myPw();
     if (!box || !coachOn() || !st || pw == null || st.phase !== 'play' || S.curtain != null || (st.step === 'battle' && st.battle && R && R.busy())) { if (box) box.classList.add('hidden'); return; }
-    const a = Help.advice(E.fog(st, pw), pw)[0];
+    let a;
+    if (st.sr) {   // simultaneous rounds: the advice for your own plan, as if it were your turn
+      const w = myWait(st); if (!w || w.opening || w.seal[S.viewer] != null || w.kind === 'decide' || w.kind === 'revise') { box.classList.add('hidden'); return; }
+      const v = simView(st), v0 = Object.assign({}, v, { step: w.kind === 'buy' ? 'buy' : 'combat', turn: pw, sr: null });
+      try { a = Help.advice(E.fog(v0, pw), pw).filter(x => !/battles|non-combat|end the turn|End turn/i.test(x.text))[0]; } catch (e) { a = null; }
+    } else a = Help.advice(E.fog(st, pw), pw)[0];
     if (!a) { box.classList.add('hidden'); return; }
     if (box.dataset.text !== a.text || box.classList.contains('hidden')) {
       box.innerHTML = `<button class="go2">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn the advice line off" title="Turn the advice line off">✕</button>`;
@@ -1009,10 +1532,10 @@
     return n;
   }
   // ---------- the guided first game: coach cards on the real board ----------
-  const tourList = () => Help.tourSteps(S.game ? S.game.opts : opts);
+  const tourList = () => Help.tourSteps(S.game ? S.game.opts : gameOpts(opts));
   function maybeTour() {
     const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('if:tour', '') === 'done') return;
-    if (!canAct() || st.step !== 'buy') return;
+    if (!canAct() || (st.step !== 'buy' && st.step !== 'sbuy')) return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct()) startTour(); }, 900 * Math.max(0.05, window.IF_TEST_SPEED || 1));
   }
   function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
@@ -1022,7 +1545,7 @@
     box.innerHTML = `<p><b class="tt">${esc(step.title)}.</b> ${step.text}</p><div class="cb"><em>${t.i + 1}/${T.length}</em><button class="sk" data-skip>Skip tour</button><span class="dots">${T.map((_, i) => `<i class="${i === t.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn small" data-back${t.i ? '' : ' disabled'} aria-label="Back">◂ Back</button><button class="btn small go" data-next>${t.i === T.length - 1 ? 'Done ✓' : 'Next ▸'}</button></div>`;
     box.dataset.step = step.id; box.classList.remove('hidden', 'low');
     // "Try it now": the step moves on by itself once you buy something (only while it is showing in your buy step)
-    t.armed = step.wait === 'act' && !!S.game && canAct() && S.game.step === 'buy';
+    t.armed = step.wait === 'act' && !!S.game && canAct() && (S.game.step === 'buy' || S.game.step === 'sbuy');
     box.querySelector('[data-skip]').onclick = () => { endTour(); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
     box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
     box.querySelector('[data-next]').onclick = () => { if (t.i >= T.length - 1) { endTour(); toast('Tour done. The 💡 line keeps suggesting moves.'); } else { t.i++; renderTour(); } };
@@ -1033,7 +1556,8 @@
   function tourHi() {
     document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
     const t = S.tour; if (!t) return; const T = tourList(), step = T[t.i], st = S.game; if (!step) return;
-    if (step.wait === 'act' && t.armed && st && tot(st.cart) > 0) { t.armed = false; if (t.i < T.length - 1) { t.i++; return renderTour(); } }
+    const bought = st && (st.sr ? (() => { const w = myWait(st); if (!w || w.kind !== 'buy') return 0; const c = draftFor(st, S.viewer, 'buy').plan.buy; return Object.values(c).reduce((n, q) => n + tot(q), 0); })() : tot(st.cart));
+    if (step.wait === 'act' && t.armed && bought > 0) { t.armed = false; if (t.i < T.length - 1) { t.i++; return renderTour(); } }
     if (!step.target) return; const e = [...document.querySelectorAll(step.target)].find(x => x.offsetWidth > 0); if (!e) return; e.classList.add('coachHi');
     const box = $('#coach'), r = e.getBoundingClientRect();
     box.classList.remove('low'); const a = box.getBoundingClientRect();
@@ -1138,10 +1662,12 @@
     const o = overlay(`<div class="sheet"><h2>How to play</h2>
       <p><b>${esc(T.name)}.</b> ${esc(T.blurb)}</p>
       <h3>Winning</h3><p>${victoryText(T, len, vo)}</p>
-      <h3>A turn</h3><ul><li><b>Buy</b> units with your treasury. They arrive at the end of the turn.</li><li><b>Combat move:</b> move into enemy territory or sea zones with enemy ships. Moving into <b>empty</b> enemy land takes it at once; tanks can drive through empty enemy land and keep going.</li><li><b>Battles</b> are fought in rounds of dice (see below).</li><li><b>Non-combat move:</b> move units that didn't fight into friendly land, and <b>land your planes</b> in land you held all turn (or 2 fighters on a carrier). Planes left with nowhere to land are lost.</li><li><b>Place</b> new units at your factories (as many a turn as the territory is worth); ships go in a sea zone next to a coastal factory.</li><li><b>Collect income:</b> the value of every territory you hold${T.extras.length ? ', plus ' + T.extras.map(x => x.name).join(', ').toLowerCase() : ''}. A power whose capital is taken collects nothing and its treasury goes to the captor.</li></ul>
+      ${vo.simul || (!S.game && !opts.turns) ? Help.simRules(vo) + '<p class="mutp">Everything below (units, battles, transports) works the same in both modes. "Take turns" (a setup option) plays one power at a time instead:</p>' : ''}
+      <h3>${vo.simul || (!S.game && !opts.turns) ? 'Take turns: a turn' : 'A turn'}</h3><ul><li><b>Buy</b> units with your treasury. They arrive at the end of the turn.</li><li><b>Combat move:</b> move into enemy territory or sea zones with enemy ships. Moving into <b>empty</b> enemy land takes it at once; tanks can drive through empty enemy land and keep going.</li><li><b>Battles</b> are fought in rounds of dice (see below).</li><li><b>Non-combat move:</b> move units that didn't fight into friendly land, and <b>land your planes</b> in land you held all turn (or 2 fighters on a carrier). Planes left with nowhere to land are lost.</li><li><b>Place</b> new units at your factories (as many a turn as the territory is worth); ships go in a sea zone next to a coastal factory.</li><li><b>Collect income:</b> the value of every territory you hold${T.extras.length ? ', plus ' + T.extras.map(x => x.name).join(', ').toLowerCase() : ''}. A power whose capital is taken collects nothing and its treasury goes to the captor.</li></ul>
       <h3>Battles</h3><ul><li>Each round, every attacking unit rolls one die and hits on its attack number or less; every defender hits on its defence number or less. Both sides fire at once.</li><li>Each hit removes one unit, chosen by the side that loses it: <b>cheapest first</b> by default, or choose yourself (menu). A battleship takes 2 hits; it is repaired at the end of its turn.</li><li>After each round the attacker may <b>retreat</b> to where the units came from (troops that landed from the sea can't).</li><li>Anti-aircraft guns fire once at up to 3 attacking planes each, hitting on a 1. Submarines fire first unless the enemy has a destroyer, can't hit planes, and can only be hit by planes when a destroyer is with them.</li><li>Cruisers and battleships bombard the shore once when troops land from their sea zone.</li><li>Land is only taken by land units. Planes alone can't take it.</li></ul>
       <h3>Transports</h3><ul><li>A transport carries 2 land units (at most one that isn't infantry). Troops board by moving from the shore into its sea zone; the transport sails; troops land by moving from the sea zone onto a shore.</li><li>Clear enemy warships out of a sea zone before landing troops from it. Transports can't fight: left alone with enemy warships, they are sunk.</li></ul>
       ${T.extras.length ? `<h3>Special rules</h3><ul>${T.extras.map(x => `<li><b>${esc(x.name)}${x.opt ? ' (optional)' : ''}:</b> ${esc(x.text)}</li>`).join('')}${T.powers.filter(p => p.stay).map(p => `<li><b>${esc(p.name)}</b> buys only ${p.buys.map(k => K[k].many).join(' and ')}, places them in any Chinese land it holds (2 a territory) and never leaves China.</li>`).join('')}</ul>` : ''}
+      ${Help.defenceRules(vo)}
       ${newRules(T, vo, th)}
       <h3>Help on screen</h3><ul><li>The <b>💡 line</b> under the map suggests a next move and says why, with numbers ("Kiev is outnumbered 3 to 1: infantry holds it cheapest"). Tap it to fly there. Turn it off in the ☰ menu.</li><li><b>Before you attack</b>, pick a stack in the combat move: the dock lists every target in reach with your chance to win and the losses to expect.</li><li><b>Enemy plans:</b> dashed arrows in the enemy's colour show what it will most likely attack next turn (worked out by the bots' own planner from what you can see). Hover or tap an enemy stack for its "Next ... turn:" line.</li><li><b>Can't do something?</b> Tap the greyed button or the place anyway: a checklist says what is missing ("✗ $4 of $6", "✗ no land of yours within 1 move after the battle").</li><li><b>Money:</b> income rises from your capital, a note gives the sum and the treasury ticks up. At the start of your turn, <b>While you were away</b> sums up the others' turns.</li><li>Hover or tap any place for its card; press and hold to look without acting.</li></ul>
       <div class="ends" style="justify-content:flex-start"><button class="btn small" id="rTour">Replay the guided tour</button></div>
@@ -1151,5 +1677,6 @@
     if (focus) { const h = o.querySelector('#r-' + focus); if (h) setTimeout(() => h.scrollIntoView({ block: 'start' }), 30); }
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.querySelector('.overlay')) { const os = document.querySelectorAll('.overlay'); closeOverlay(os[os.length - 1]); } else if (S.sel != null) { clearSel(); refresh(); } } });
-  window.__if = { S, E, Help, ME, commit, refresh, onTap, onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw };
+  window.__if = { S, E, Help, ME, commit, refresh, onTap, onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game.sr ? simView(S.game) : S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw,
+    simView: () => S.game ? (S.game.sr ? simView(S.game) : S.game) : null, uiFor: () => S.game ? uiFor(S.game) : null };
 })();

@@ -184,10 +184,12 @@
         const seen = watch(f.pid); for (let q = 0; q < (f.n || 1); q++) addBought(f.pid, { item: f.item, at: f.at });
         step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
           const pl = vis.players[f.pid];
-          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: 'Walls', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
+          if (seen) { const [x, y] = f.item === 'galley' ? [SEA[f.at].x, SEA[f.at].y] : [P[f.at].x, P[f.at].y]; focus(x, y); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: vis.res ? (LR.deepOn(st) ? 'Palisade' : 'Wooden wall') : 'Walls', fortR: 'Rampart', fortS: 'Stone wall', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], x, y - 30, COL(pl.color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
           if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(P[f.at].x, P[f.at].y - 10, 8); }
           else if (f.item === 'galley') { const g = st.galleys[st.galleys.length - 1]; if (!vis.galleys[g.id]) vis.galleys[g.id] = clone(g); splash(SEA[f.at].x, SEA[f.at].y); }
+          else if ((f.item === 'fort' || f.item === 'fortS' || f.item === 'fortR') && f.layers) { const ls = LR.wallLayers(st, f.at).slice(0, f.layers).map(l => ({ m: l.m, d: l.d | 0 })); vis.walls = vis.walls || {}; vis.walls[f.at] = ls; vis.fort[f.at] = ls.some(l => l.m === 'stone') ? 2 : 1; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); } // deeper sieges: one more layer
+          else if (f.item === 'fortS') { vis.fort[f.at] = 2; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); }
           else if (f.item === 'city' || f.item === 'fort') { vis[f.item][f.at] = 1; const [x, y] = citySpot(f.at); built.push({ p: f.at, t0: t }); dust(x, y); dust(x + 10, y); }
           hooks.sound && hooks.sound('build'); void pl;
         });
@@ -198,9 +200,37 @@
       if (f.kind === 'treachery') { const h = st.players[f.victim].home; step(1.6, () => { hooks.treachery && hooks.treachery(f); label('🗡️ Treachery!', P[h].x, P[h].y - 30, '#ff8a7a', 2, true); cam.shake = 10; }); return; }
       if (f.kind === 'treaty') { step(0.6, () => { hooks.treaty && hooks.treaty(f); if (f.yes) { const a = P[st.players[f.from].home], b = P[st.players[f.to].home]; label('🕊️ Peace', (a.x + b.x) / 2, (a.y + b.y) / 2, '#e8f4ff', 1.6, true); } }); return; }
       if (f.kind === 'offer') { step(0.1, () => {}); return; }
+      // deeper sieges (Dec 6, 2026): the catapults pound the walls; a broken wall comes off the city
+      if (f.kind === 'batter') {
+        const [x, y] = citySpot(f.at), hits = f.shots.filter(s2 => s2.hit).length;
+        step(reduced ? 0.4 : 0.95, () => {
+          focus(P[f.at].x, P[f.at].y); for (let i = 0; i < hits; i++) boom(x + (i - (hits - 1) / 2) * 12, y - 6, 0.5); dust(x, y);
+          vis.walls = vis.walls || {}; if (f.walls.length) vis.walls[f.at] = clone(f.walls); else delete vis.walls[f.at]; vis.fort[f.at] = !f.walls.length ? 0 : f.walls.some(l => l.m === 'stone') ? 2 : 1;
+          label(`🪨 ${hits} hit${hits === 1 ? '' : 's'} on the walls${f.broke ? (f.walls.length ? ' · a wall falls!' : ' · the walls are down!') : ''}`, P[f.at].x, P[f.at].y - 34, f.broke ? '#ffd36b' : '#f0e6d0', 1.4, !!f.broke);
+          hooks.sound && hooks.sound(f.broke ? 'build' : 'clash');
+        });
+        return;
+      }
+      // promotion by experience (Dec 6, 2026): an army with 5 victories raises a soldier to general
+      if (f.kind === 'promote') {
+        step(fast() ? 0.3 : 1.0, () => { const L = st.leaders[f.leader]; if (L && !vis.leaders[f.leader]) vis.leaders[f.leader] = clone(L); const a = army(f.at, f.pid); a.i = Math.max(0, a.i - 1); focus(P[f.at].x, P[f.at].y); sparks(P[f.at].x, P[f.at].y - 10, 14); label('⭐ Veterans: a new general!', P[f.at].x, P[f.at].y - 34, COL(vis.players[f.pid].color), 1.6, true); hooks.sound && hooks.sound('fanfare'); });
+        return;
+      }
       if (f.kind === 'inflation') { step(0.2, () => { hooks.inflation && hooks.inflation(f); }); return; }
       if (f.kind === 'turn') { boughtSummary(); step(0.1, () => { hooks.turn && hooks.turn(f); }); return; }
       if (f.kind === 'over') { step(0.5, () => { hooks.over && hooks.over(f); }); return; }
+    }
+    // deeper sieges (Dec 6, 2026): the walls of a city as bars under it, innermost on top: brown wood, grey stone, each
+    // filled by the catapult hits it can still take (LR.WALL_HP less its damage), so a battered wall shows it
+    function wallPips(x, y, p, k) {
+      const ls = LR.wallLayers(vis, p); if (!ls.length) return;
+      const w = 40 * k, h = Math.max(5, 7 * k), gap = Math.max(1.5, 2 * k);
+      ls.forEach((l, i) => {
+        const yy = y - (ls.length - i) * (h + gap), full = LR.WALL_HP[l.m], left = full - (l.d | 0); // the outermost wall at the bottom
+        ctx.fillStyle = 'rgba(20,16,10,0.55)'; ctx.fillRect(x - w / 2 - 1, yy - 1, w + 2, h + 2);
+        ctx.fillStyle = l.m === 'stone' || l.m === 'wall' ? '#b7bcc4' : l.m === 'ramp' ? '#c9a46a' : '#a0702e'; // palisade brown, rampart earth, stone grey
+        for (let j = 0; j < full; j++) { const cw = (w - (full - 1) * gap) / full; if (j < left) ctx.fillRect(x - w / 2 + j * (cw + gap), yy, cw, h); }
+      });
     }
     const built = [];
     // bots only hurry when the player turned on Fast bots (menu); otherwise every move is shown step by step
@@ -326,6 +356,7 @@
         const o = vis.own[p], col = o >= 0 ? COL(vis.players[o].color) : '#9a8a70';
         const b = built.find(x => x.p === p), grow = b ? easeOut(Math.min(1, (t - b.t0) / 0.7)) : 1;
         list.push({ y: s[1], d: () => { const sp = ART.sprite(vis.fort[p] ? 'fort' : 'city', col), k = scaleAt(s[1]) * 0.95; ctx.save(); ctx.translate(s[0], s[1]); ctx.scale(k, k * grow); ctx.drawImage(sp.cv, -sp.ax, -sp.ay, sp.w, sp.h); ctx.restore(); } });
+        if (vis.opts && vis.opts.sieges && vis.fort[p]) list.push({ y: s[1] + 1e5, d: () => wallPips(s[0] - 30 * scaleAt(s[1]), s[1] - 4 * scaleAt(s[1]), p, scaleAt(s[1]) * 1.1) }); // deeper sieges: drawn over the camps
       }
       // legions in provinces
       for (let p = 0; p < P.length; p++) {
@@ -350,6 +381,9 @@
       drawNames();
       drawRes();
     }
+    // Dec 7, 2026: the 🍞 / 🚶 badges, worked out at most four times a second
+    let bAt = 0, bList = [];
+    function badgesNow() { const n = performance.now(); if (n - bAt > 250 || !bList) { bAt = n; bList = LR.badgesOf ? LR.badgesOf(vis) : []; } return bList; }
     function badge(x, y, text, k, col) {
       ctx.font = `700 ${Math.max(9, 12 * k)}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(text).width + 8 * k, h = 15 * k;
@@ -389,6 +423,10 @@
         if (n > 1 || kind === 'i' || kind === 'c' || kind === 'k') badge(x + 12 * k, y + 7 * k, String(n), k * 1.15, mineHere ? '#ffd75e' : col);
       });
       hitBoxes.push({ kind: 'prov', id: p, pid, x0: x0 - gap * 1.2, x1: x0 + items.length * gap, y0: sy - 80 * k, y1: sy + 16 * k });
+      // Dec 7, 2026: the best general's level (★n, 🦸 a hero) over the general, and 🚶 turns away / 🍞 short rations by the camp
+      { const gl = ls.filter(l => l.kind === 'general'), lv = gl.reduce((m, l) => Math.max(m, LR.lvOf(l)), 1), gi = items.findIndex(x => x[0] === 'general');
+        if (gl.length && lv > 1 && gi >= 0) badge(x0 + gi * gap, sy - 30 * k, lv >= LR.LV_MAX ? '🦸★5' : '★' + lv, k * 1.05, '#f2c850');
+        const bs = badgesNow().filter(b => b.p === p && b.pid === pid); bs.forEach((b, j) => badge(x0 + items.length * gap + 4 * k, sy - 10 * k + j * 17 * k, b.text, k * 1.1, b.kind === 'rations' ? '#ff8a5a' : '#c9a0ff')); }
       // a signpost for troops with no leader of their own (only your own camps)
       if (mineHere) {
         const free = poolOf(p, pid);
@@ -448,7 +486,7 @@
         const [sx, sy] = proj(P[p].x, P[p].y + 36); if (sx < -60 || sx > vw + 60 || sy < -20 || sy > vh + 20) continue;
         const k = Math.max(0.75, Math.min(1.3, cam.z / 0.55));
         ctx.font = `600 ${11 * k}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const name = P[p].name.toUpperCase(), v = P[p].value;
+        const name = (P[p].short || P[p].name).toUpperCase(), v = P[p].value;
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,10,.75)'; ctx.strokeText(name, sx, sy);
         ctx.fillStyle = P[p].home ? '#ffd0c0' : '#f8efd8'; ctx.fillText(name, sx, sy);
         // tribute value in a little coin

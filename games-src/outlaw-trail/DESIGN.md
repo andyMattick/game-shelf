@@ -741,3 +741,13 @@ Solo Marshal (`node tests/sim-vs.js 24 all`, the Marshal bot's win rate): by the
 42%, **wild 13%** (was 55%: a loud bot gang with cards is now hard for the Marshal bot), ghostly 79%; by lawman 42% to 63%.
 1-v-1 (`node tests/vs-rules.js`): card plays re-run identically on the Marshal's device, and no check found a hand,
 nerve, draw pile or poker hand in the live view or the room.
+
+## The Hard Cases ride with a Smooth Talker (Dec 6, 2026)
+
+Andy, Dec 6, 2026: "strength gang" (the weekly report found the Hard Cases won 22% of smart runs against the Charmers' 76%).
+The Hard Cases' Sniper is now a **Smooth Talker**: Bulk, Smooth Talker, Demolitions, with the same kit (two horses, a
+medical kit, 4 sticks of dynamite). The sims showed the Talker is what wins jobs (with / without one: 68% / 39% of smart
+runs), and a Sniper lowered a gang's chances (43% / 70%); extra starting money alone only lifted them to 36%.
+`node tests/sim.js 200 all`, starting gangs (smart / clean / loud): the Hard Cases **64% / 26% / 46%** (were 22% / 8% /
+12%), the Quiet Ones 62% / 26% / 30%, the Charmers 76% / 36% / 38%, random 60% / 20% / 34%. They are now the best start
+for loud play. All smart runs: 66% (were 55%).

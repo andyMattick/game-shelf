@@ -306,6 +306,24 @@
    "unlock": 0,
    "blurb": "Because guests gotta go."
   },
+  "proshop": {
+   "name": "Pro Shop",
+   "cat": "amenities",
+   "w": 3,
+   "h": 1,
+   "cost": 1100,
+   "price": 15,
+   "cap": 2,
+   "dur": 5,
+   "fun": 4,
+   "wear": 0,
+   "kind": "shop",
+   "perk": "proshop",
+   "unlock": 1,
+   "color": "#1d3557",
+   "glyph": "PRO",
+   "blurb": "Sells balls, shoes, gloves and bags to bowlers on their way out. Stock it in Data > Balls, set the price on it, and keep a Desk Clerk or a Server on staff to mind it. A stocked, fairly priced Pro Shop wins customers back from Marge."
+  },
   "giftshop": {
    "name": "Gift Shop",
    "cat": "amenities",
@@ -321,12 +339,30 @@
    "unlock": 2,
    "blurb": "Happy guests buy a souvenir on the way out."
   },
+  "staffroom": {
+   "name": "Staff Room",
+   "cat": "amenities",
+   "w": 2,
+   "h": 2,
+   "cost": 650,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "staffroom",
+   "unlock": 0,
+   "color": "#6a994e",
+   "glyph": "STAFF",
+   "blurb": "A sofa, a kettle and a door that shuts. Staff on break rest here twice as fast, and stress builds a little slower for everyone."
+  },
   "shoes": {
-   "name": "Shoe Rental",
+   "name": "Shoe Racks",
    "cat": "amenities",
    "w": 2,
    "h": 1,
-   "cost": 500,
+   "cost": 300,
    "price": 0,
    "cap": 0,
    "dur": 0,
@@ -334,10 +370,10 @@
    "wear": 0,
    "kind": "decor",
    "perk": "shoes",
-   "unlock": 1,
+   "unlock": 0,
    "color": "#c1121f",
    "glyph": "SHOES",
-   "blurb": "Rents shoes ($3/game). Holds 16 pairs. Worn shoes need a Shoe Cleaner or Sanitizer. Buy sizes in Data (D)."
+   "blurb": "Extra shelves for rental shoes: 16 more pairs. Put them by the Front Desk, where shoes are handed out at check-in (the desk itself holds 16). Buy sizes in Data (D)."
   },
   "sanitizer": {
    "name": "Shoe Sanitizer",
@@ -410,6 +446,59 @@
    "color": "#ff70a6",
    "glyph": "PARTY",
    "blurb": "Birthday kids are herded in here for cake. Parties pay far more with one."
+  },
+  "desk": {
+   "name": "Front Desk",
+   "cat": "amenities",
+   "w": 3,
+   "h": 1,
+   "cost": 600,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "desk",
+   "unlock": 0,
+   "color": "#264653",
+   "glyph": "DESK",
+   "blurb": "Every party checks in here first: shoes, a lane and payment. Check them in yourself, or hire a Desk Clerk. A second desk helps at rush hour."
+  },
+  "camera": {
+   "name": "Security Camera",
+   "cat": "amenities",
+   "w": 1,
+   "h": 1,
+   "cost": 260,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "camera",
+   "unlock": 0,
+   "color": "#343a40",
+   "glyph": "CAM",
+   "blurb": "Guests behave when they are watched: less theft of balls, pins and shoes (up to 3 count)."
+  },
+  "locker": {
+   "name": "Ball Lockers",
+   "cat": "amenities",
+   "w": 2,
+   "h": 1,
+   "cost": 340,
+   "price": 0,
+   "cap": 0,
+   "dur": 0,
+   "fun": 0,
+   "wear": 0,
+   "kind": "decor",
+   "perk": "locker",
+   "unlock": 0,
+   "color": "#577590",
+   "glyph": "LOCK",
+   "blurb": "Balls are locked away between games: far fewer go missing."
   },
   "lanetable": {
    "name": "Lane Table",
@@ -581,11 +670,23 @@
    "unlock": 1,
    "blurb": "Answers the phone and fills your calendar. Auto-books contracts and lane reservations you can already host (skill = bookings per day)."
   },
+  "clerk": {
+   "name": "Desk Clerk",
+   "wage": 32,
+   "unlock": 0,
+   "blurb": "Runs the Front Desk: checks parties in (about 6 s each, faster with skill), hands out shoes and picks a sensible lane. Unlocks on day 3 or after 30 check-ins."
+  },
   "security": {
    "name": "Security",
    "wage": 55,
-   "unlock": 2,
+   "unlock": 1,
    "blurb": "Stops food fights and vandals before they start."
+  },
+  "scheduler": {
+   "name": "Scheduler",
+   "wage": 42,
+   "unlock": 0,
+   "blurb": "Plans the weekly staff calendar every morning: covers every post with the fewest doubles, answers requests that leave no hole, and never overworks anyone (so when you are short of staff, holes stay). You can still change any cell. Hire from day 8."
   }
  },
  "GOALS": [
@@ -604,7 +705,7 @@
      "target": 2
     }
    ],
-   "unlocks": "Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Rental"
+   "unlocks": "Bumper Cars, Pinball, Air Hockey, Pizza, Shoe Cleaner"
   },
   {
    "star": 2,
@@ -618,7 +719,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 3000
+     "target": 2000
     },
     {
      "id": "bumper",
@@ -735,7 +836,7 @@
    "name": "Pinwheel Lanes",
    "town": "Strikeville",
    "blurb": "Your first alley. Earn two stars before the bank loses patience.",
-   "cash": 3000,
+   "cash": 7500,
    "stars": 0,
    "plot": 0,
    "dayLimit": 40,
@@ -754,32 +855,33 @@
    "build": []
   },
   "rustbelt": {
+   "holdRating": 54,
    "name": "Rust Belt Rescue",
    "town": "Gutter Falls",
    "blurb": "A run-down alley with tired lanes and a bad reputation. Save it.",
-   "cash": 1500,
+   "cash": 2500,
    "stars": 0,
    "plot": 0,
    "rating": 38,
-   "dayLimit": 32,
+   "dayLimit": 38,
    "medals": [
-    19,
-    25,
-    32
+    22,
+    30,
+    38
    ],
    "mods": {
     "spawn": 0.85
    },
    "reqs": [
     {
-     "id": "rating",
-     "label": "Guest rating",
-     "target": 58
+     "id": "rdays",
+     "label": "Busy days in a row (20+ served) closing at rating 54+",
+     "target": 3
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 4000
+     "target": 1000
     }
    ],
    "build": [
@@ -819,7 +921,7 @@
    "name": "Lakeview Resort",
    "town": "Pine Harbor",
    "blurb": "Rich tourists, rich prices. Everything costs 30% more.",
-   "cash": 8000,
+   "cash": 10000,
    "stars": 1,
    "plot": 1,
    "dayLimit": 48,
@@ -841,7 +943,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 16000
+     "target": 9000
     }
    ],
    "build": [
@@ -956,7 +1058,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 12000
+     "target": 2500
     }
    ],
    "build": [
@@ -1013,12 +1115,12 @@
     {
      "id": "cdone",
      "label": "Contracts completed",
-     "target": 7
+     "target": 6
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 62
+     "target": 60
     }
    ],
    "build": [
@@ -1107,7 +1209,7 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 56
+     "target": 46
     }
    ],
    "build": [
@@ -1178,7 +1280,7 @@
     {
      "id": "served",
      "label": "Serve guests",
-     "target": 220
+     "target": 700
     },
     {
      "id": "menu",
@@ -1188,12 +1290,12 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 64
+     "target": 60
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 7000
+     "target": 2500
     }
    ],
    "build": [
@@ -1345,17 +1447,17 @@
     {
      "id": "skilled",
      "label": "Staff at skill 3 or more",
-     "target": 3
+     "target": 5
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 68
+     "target": 56
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 9000
+     "target": 7500
     }
    ],
    "build": [
@@ -1497,7 +1599,7 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 76
+     "target": 72
     },
     {
      "id": "served",
@@ -1572,17 +1674,17 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 78
+     "target": 66
     },
     {
      "id": "restroom",
      "label": "Own restrooms",
-     "target": 3
+     "target": 4
     },
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 9000
+     "target": 4000
     }
    ],
    "build": [
@@ -1665,7 +1767,7 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 74
+     "target": 72
     },
     {
      "id": "served",
@@ -1735,7 +1837,7 @@
    "name": "Penny Pinchers",
    "town": "Thriftbury",
    "blurb": "Nobody has any money and everything is more expensive. Be generous with fun, stingy with everything else.",
-   "cash": 9000,
+   "cash": 6500,
    "stars": 4,
    "plot": 2,
    "dayLimit": 55,
@@ -1753,17 +1855,17 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 13000
+     "target": 7000
     },
     {
      "id": "profit",
      "label": "Profit in a single day",
-     "target": 800
+     "target": 450
     },
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 74
+     "target": 66
     }
    ],
    "build": [
@@ -1854,7 +1956,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 22000
+     "target": 16000
     }
    ],
    "build": [
@@ -1938,7 +2040,7 @@
     "rival": 0.25,
     "wage": 1.15
    },
-   "maxFailed": 2,
+   "maxFailed": 3,
    "reqs": [
     {
      "id": "stars",
@@ -2042,7 +2144,7 @@
     "rival": 0.45,
     "wage": 1.2
    },
-   "maxFailed": 2,
+   "maxFailed": 3,
    "ratingFloor": 40,
    "reqs": [
     {
@@ -2053,7 +2155,7 @@
     {
      "id": "rating",
      "label": "Guest rating",
-     "target": 82
+     "target": 78
     },
     {
      "id": "cgreat",
@@ -2073,7 +2175,7 @@
     {
      "id": "cash",
      "label": "Cash on hand",
-     "target": 40000
+     "target": 24000
     }
    ],
    "build": [
@@ -2239,28 +2341,28 @@
    "y0": 12,
    "x1": 34,
    "y1": 29,
-   "cost": 5000
+   "cost": 1500
   },
   {
    "x0": 9,
    "y0": 10,
    "x1": 39,
    "y1": 29,
-   "cost": 10000
+   "cost": 4000
   },
   {
    "x0": 4,
    "y0": 6,
    "x1": 44,
    "y1": 29,
-   "cost": 18000
+   "cost": 7000
   },
   {
    "x0": 2,
    "y0": 2,
    "x1": 46,
    "y1": 29,
-   "cost": 30000
+   "cost": 11000
   }
  ],
  "MENU": {
@@ -2777,6 +2879,30 @@
   "owner",
   "book",
   "sign",
-  "sell"
+  "sell",
+  "restore",
+  "renew",
+  "promo",
+  "ask",
+  "policy",
+  "checkin",
+  "coupon",
+  "report",
+  "prostock",
+  "break",
+  "shift",
+  "closepost",
+  "sendhome",
+  "cell",
+  "fillholes",
+  "copyrota",
+  "swaprota",
+  "plan",
+  "answer",
+  "callin",
+  "handle",
+  "tap",
+  "standing",
+  "movebook"
  ]
 }

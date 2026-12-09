@@ -22,6 +22,7 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **Real 3D you can rotate, tilt and zoom, with pieces that read from every angle.** Andy: "make sure I can rotate the board, and make sure its more like a 3D game...those graphics are terrible" (the graphics brief).
 - **A graphics pass before shipping, by someone who didn't build it.** Andy: "we really should have a graphics expert look at our games before you finalize them...no more crap". Pipeline stage 5.
 - **Labels never sit on top of a piece; phone tap targets are at least 40 to 44 px; check the phone size every time.** Breach Line's label rules and the graphics brief.
+- **Panels never cover the board: a big bottom panel gets a ▾ Hide / ▴ Show tab, and hint cards start as a one-line chip on phones.** Legions of Rome, Dec 5, 2026: the panel "covered the map"; Pinwheel, Dec 5: "the hint box covered half of the bowling floor". (Could be a check: at phone size, no panel or card covers more than a set share of the board at the start.)
 
 ## Hidden information and bots
 
@@ -51,6 +52,7 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **Outlaw Trail is "more of a video game than a board game":** real time with pause, squad controls, keyboard and mouse first. Andy also: "make it easier to control my people" (the heist controls).
 - **Game length is a player option** where a game can run long (Iron Fronts, Legions of Rome's "X-years" war on victory points, End of Track and Last Fleet's short, standard and long).
 - **Start small but keep the standards for the full version.** Iron Fronts: two theaters first, "as long as we keep the 3D rules we have developed and use it to work towards the full version".
+- **When the game simulates people, they act like people: friends share a lane, groups gather.** Pinwheel, Dec 5, 2026: bowling was "still 1 person at a time".
 
 ## Names, people and rights
 
@@ -69,6 +71,10 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **Edit in place; never regenerate or simplify a game.** Every brief since the first shelf games.
 - **Plain words for a family audience:** short sentences, no jargon without a one-line explanation, never negative about the player. The shelf's design guide (the audience is a kid and her family).
 - **Avoid generic AI-design tells** (near-black with neon, tracked all-caps labels, middle-dot meta lines). The shelf's design guide; Andy's standing rule for every game's look.
+- **Big new rule sets arrive as options, off by default, so the classic game and its balance stay as they were.** Legions of Rome, Dec 5, 2026 (Resources, Simultaneous orders, Sieges).
+- **Re-export a game's goldens in the same pull request as any rule change.** Weekly report, Dec 6, 2026: 10 of 48 goldens no longer matched (Breach Line, Rebels & Redcoats and Outlaw Trail after the Dec 2 cleanup; Legions of Rome after the Dec 4–6 rules). (Could be a check: run-all replays `golden/<game>` and WARNs on a mismatch.)
+- **A change to a game goes into `games-src/<game>/` with its tests, then onto the shelf with `tools/add-game.sh`; never into `game-shelf/games/` alone.** Weekly report, Dec 6, 2026: this week's Legions of Rome and Last Fleet work went only into the shelf copies, so the weekly sims and gates tested an older game, and the new tests (simul, resources, tempo) aren't in the repo. (Could be a check: run-all compares each game's `games-src` files with its shelf copy and FAILs when the shelf copy is newer.)
+- **Check seat balance at every player count, not only overall.** Weekly report, Dec 6, 2026: Legions of Rome looks fine summed over counts, but at 6 players seat 1 wins about half the wars and seats 3 and 4 almost none. (Could be a check: sims print wins by seat per player count; flag any seat more than 10 points from a fair share.)
 
 ## Found by the checks (Dec 1, 2026 first run)
 
@@ -91,3 +97,5 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **A waiting action never moves the bots' dice or knocks out the mover:** hash bot choices and compare-and-set online on a "turn version" (state version minus waiting edits), and rebase waiting writes onto the latest room state. Last Fleet, Dec 4: planning out of turn otherwise reshuffled a bot's move. [tempo-version]
 - **Measure waiting by decisions moved, not just "no legal action":** once any waiting action exists that share drops to 0%. Report decisions on your own turn plus average and 95% waits. When the wait is mostly others' battles (Last Fleet), the win is moving your own choices into that time. [tempo-measure]
 - **Private plans stay on the device, never in shared state:** queue a waiting player's plans locally and send them as ordinary in-turn actions, each checked again. Count out-of-turn actions apart (`st.ov`) so bot randomness and online compare-and-set read the turn's own version. Legions of Rome, Dec 4: about 40% of a seat's own decisions (every march) moved into the wait. [tempo-plans]
+- **A tap-twice confirm is keyed by the button's job, never by its label:** a label with a live price changes between taps, so the second tap looks like a new button. Pinwheel, Dec 5, 2026 (Coach Spare's Buy never confirmed). (Could be a check: a browser test that taps twice while the label changes.)
+- **A check that keys on a file name must also check what the file is:** four games (Last Stand, Legions of Rome, Midnight Manor, Rust Runners) have their own code-drawn `art.js`, and the kit check took it for the picture hook and asked for a manifest; recopying the kit file, as it suggested, would have wiped their art. Weekly report follow-up, Dec 6, 2026. [kit: art hook marker]

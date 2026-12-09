@@ -1002,7 +1002,7 @@
       updateCam(dt);
       // draw every frame while anything moves; when idle and frames are expensive (software rendering, old phones),
       // the waves, flags and pulsing rings tick over a few times a second instead
-      const active = dirty || moving || cur || queue.length || parts.length || tracers.length || labels.length || flags.length || tokens.length || (!reduced && st && st.wx && st.wx.length && drawCost < 45 && now - lastDraw > 40);
+      const active = dirty || moving || cur || queue.length || (ui.cb && performance.now() - ui.cb.t0 < ui.cb.dur * 1000) || (ui.orders && ui.orders.some(o => o.grow && performance.now() - o.grow < 900)) || parts.length || tracers.length || labels.length || flags.length || tokens.length || (!reduced && st && st.wx && st.wx.length && drawCost < 45 && now - lastDraw > 40);
       if (root.IF_TEST_SPEED && drawCost > 40 ? now - lastDraw > 400 : (active || drawCost < 18 || now - lastDraw > (drawCost < 60 ? 120 : 450))) {
         const t0 = performance.now();
         if (hlDirty || aim || ui.dests || ui.marks || ui.intelX || ui.battleAt != null || fighting != null || wasFight) { wasFight = fighting != null; updatePal(); }
@@ -1217,6 +1217,19 @@
       }
     }
     // the attacker's own orders, as chinagraph arrows on the map (decoys dashed in brass)
+    // the codebreakers' reveal: every intercept station pulses and sends radio waves toward the enemy (ui.cb, set by
+    // the dock for a few seconds; only transforms of a few arcs a frame)
+    function drawCodebreak() {
+      const cb = ui.cb; if (!cb) return; const age = (performance.now() - cb.t0) / 1000; if (age > cb.dur) return;
+      const fade = Math.min(1, age * 3, (cb.dur - age) * 2);
+      for (const s of cb.st) {
+        const a = project(ptOf(s.x)); if (!a) continue; const b = s.aim != null ? project(ptOf(s.aim)) : null;
+        const ang = b ? Math.atan2(b[1] - a[1], b[0] - a[0]) : -Math.PI / 2, col = s.mine ? '127,208,240' : '240,162,58';
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 3; i++) { const k = (age * 0.9 + i / 3) % 1, r = 10 + k * 60; ctx.strokeStyle = `rgba(${col},${(1 - k) * 0.9 * fade})`; ctx.beginPath(); ctx.arc(a[0], a[1] - 8, r, ang - 0.6, ang + 0.6); ctx.stroke(); }
+        const p = 0.5 + 0.5 * Math.sin(age * 9); ctx.fillStyle = `rgba(${col},${0.35 + 0.4 * p * fade})`; ctx.beginPath(); ctx.arc(a[0], a[1] - 8, 7 + 4 * p, 0, TAU); ctx.fill();
+      }
+    }
     function drawOrders() {
       const list = (ui.orders || []).concat(ui.intents || []);
       if (!list.length) return;
@@ -1224,15 +1237,20 @@
       for (const o of list) {
         const A = ptOf(o.from), B = ptOf(o.to), L = Math.hypot(B[0] - A[0], B[2] - A[2]), lift = Math.min(1.3, 0.2 + L * 0.22), sp = [];
         for (let i = 0; i <= 28; i++) { const u = 0.06 + 0.86 * i / 28, pp = project([A[0] + (B[0] - A[0]) * u, Math.max(A[1], 0) + (Math.max(B[1], 0) - Math.max(A[1], 0)) * u + Math.sin(u * Math.PI) * lift + 0.06, A[2] + (B[2] - A[2]) * u]); if (pp) sp.push(pp); }
-        if (sp.length < 3) continue;
-        const col = o.intent ? o.col : o.decoy ? '#e8c878' : o.loose ? '#a77cff' : '#d9483a';
+        if (sp.length < 4) continue;
+        // a cracked order's arrow draws itself across the map (the codebreakers' reveal); its tag waits for the end
+        const grow = o.grow ? Math.max(0, Math.min(1, (performance.now() - o.grow) / 750)) : 1;
+        if (grow < 1) { if (grow <= 0) continue; sp.length = Math.min(sp.length, Math.max(4, Math.ceil(sp.length * grow))); }
+        // simultaneous rounds: your own plan (your colour), enemy orders your codebreakers cracked (blue, dashed) and
+        // yours the enemy cracked (SEEN)
+        const col = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : o.loose ? '#a77cff' : '#d9483a';
         ctx.beginPath(); sp.forEach((pp, i) => i ? ctx.lineTo(pp[0], pp[1]) : ctx.moveTo(pp[0], pp[1])); ctx.strokeStyle = 'rgba(10,12,12,.72)'; ctx.lineWidth = o.decoy || o.intent ? 6 : 8; ctx.stroke();
-        if (o.decoy || o.intent) { ctx.setLineDash(o.intent ? [14, 7] : [9, 8]); ctx.lineDashOffset = -t * 18; }
+        if (o.decoy || o.intent || o.cracked || o.seen) { ctx.setLineDash(o.intent ? [14, 7] : o.cracked || o.seen ? [12, 6] : [9, 8]); ctx.lineDashOffset = -t * 18; }
         ctx.strokeStyle = col; ctx.lineWidth = o.decoy ? 3 : 4.5; ctx.stroke(); ctx.setLineDash([]);
         const a = sp[sp.length - 1], b0 = sp[sp.length - 4], ang = Math.atan2(a[1] - b0[1], a[0] - b0[0]);
         ctx.beginPath(); ctx.moveTo(a[0] + Math.cos(ang) * 10, a[1] + Math.sin(ang) * 10); ctx.lineTo(a[0] + Math.cos(ang + 2.5) * 14, a[1] + Math.sin(ang + 2.5) * 14); ctx.lineTo(a[0] + Math.cos(ang - 2.5) * 14, a[1] + Math.sin(ang - 2.5) * 14); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
         // its tag (DECOY, or how many units) is placed later, once the stack badges have taken their places
-        const txt = o.decoy ? 'DECOY' : o.intent ? `NEXT ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!o.decoy });
+        const txt = grow < 1 ? '' : o.cracked ? `INTERCEPTED ${o.n || ''}`.trim() : o.seen ? `SEEN ${o.n || ''}`.trim() : o.decoy ? 'DECOY' : o.intent ? `NEXT ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!(o.decoy || o.cracked || o.seen), far: o.cracked ? 'I' : o.seen ? 'S' : 'D' });
       }
     }
     // the orders' tags: on the arrow if that spot is free, else pushed off to one side with a leader line to the arrow,
@@ -1243,7 +1261,7 @@
       const far = uPx > 1 / 12 && !(vw >= 700 && vh >= 380);
       for (const g of orderTags) {
         if (far && !g.decoy) continue;
-        const txt = far && g.decoy ? 'D' : g.txt, fs = far ? 11 : 12; ctx.font = `800 ${fs}px ${FONT}`;
+        const txt = far && g.decoy ? g.far || 'D' : g.txt, fs = far ? 11 : 12; ctx.font = `800 ${fs}px ${FONT}`;
         const w2 = ctx.measureText(txt).width + (far ? 9 : 12), h2 = far ? 17 : 20, L = g.sp.length;
         let best = null;
         for (const u of [0.5, 0.36, 0.64, 0.22, 0.78]) {
@@ -1270,7 +1288,7 @@
       if (!st || !vis) return;
       ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const pulse = 0.5 + 0.5 * Math.sin(t * 5), ppu = 1 / uPx;
-      drawWeather(); drawOrders(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      drawWeather(); drawOrders(); drawCodebreak(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       // 1. stack badges first (they are what you tap)
       const badges = [];
       // every stack's foot is kept clear: a badge never sits on another stack's models, so a tap there is unambiguous
@@ -1281,7 +1299,7 @@
       for (const d of drawn) {
         if (d.tok) continue; const x = d.x, n = E.tot(d.g.u); if (!n) continue;
         const top = project([d.P[0], d.sp.top + 0.03, d.P[2]]), foot = project(d.P); if (!top || !foot) continue;
-        const mine = viewer.includes(d.pw), fs = clamp(ppu * 0.13, 11, 15), txt = String(n) + (E.tot(d.g.c) ? '+' + E.tot(d.g.c) : ''), w = Math.max(fs * 1.5, fs * 0.6 * txt.length + fs * 0.9) + (mine ? fs * 0.85 : 0), h = fs * 1.35;
+        const mine = viewer.includes(d.pw), fs = clamp(ppu * 0.13, 11, 15), txt = String(n) + (E.tot(d.g.c) ? '+' + E.tot(d.g.c) : '') + (d.g.a ? ' ★' + d.g.a : ''), w = Math.max(fs * 1.5, fs * 0.6 * txt.length + fs * 0.9) + (mine ? fs * 0.85 : 0), h = fs * 1.35;
         let bx = top[0], by = top[1] - h * 0.55 - 3; let box = [bx - w / 2, by - h / 2, bx + w / 2, by + h / 2];
         if (overlaps(box, 1) || onFoot(box, d)) { for (const [dx, dy] of [[0, -h - 2], [w * 0.6, -h * 0.6], [-w * 0.6, -h * 0.6], [w * 0.85, 0], [-w * 0.85, 0], [0, -2 * h - 4], [w, -h], [-w, -h], [w * 1.3, 0], [-w * 1.3, 0], [w * 1.2, -2 * h], [-w * 1.2, -2 * h], [0, -3 * h - 6]]) { const b2 = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy]; if (!overlaps(b2, 1) && !onFoot(b2, d)) { box = b2; bx += dx; by += dy; break; } } }
         placed.push(box); badges.push({ d, x, n, txt, mine, bx, by, w, h, fs, foot, moved: bx !== top[0] || by !== top[1] - h * 0.55 - 3 });
@@ -1373,6 +1391,13 @@
           if (!at && ppu >= 26) at = [pn.x, pn.y - pn.r - 11, null];
           if (at) { if (at[2]) pinBoxes.push(at[2]); const y = at[1] - pulse * 3; rr(at[0] - w2 / 2, y - 8, w2, 16, 8); ctx.fillStyle = 'rgba(12,14,12,.88)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.stroke(); ctx.fillStyle = '#fff1d6'; ctx.fillText(it.text, at[0], y + 0.5); } }
       }
+      // barbed wire (stays for the game, works for the side that built it) and the minefields this side knows of
+      if (st.wire) for (let x = 0; x < NL; x++) { const tm = st.wire[x]; if (!tm) continue; const Pp = ptOf(x), u = UK() * 1.05, c = []; for (let k = 0; k <= 36; k++) { const a = k / 36 * TAU, rr2 = u * (k % 2 ? 0.92 : 1.08), q = project([Pp[0] + Math.cos(a) * rr2, Math.max(0, hAt(Pp[0] + Math.cos(a) * rr2, Pp[2] + Math.sin(a) * rr2)) + 0.02, Pp[2] + Math.sin(a) * rr2]); if (q) c.push(q); }
+        if (c.length > 4) { const col = tm === 'axis' ? '#c9d2da' : '#f0b8a8'; ctx.beginPath(); c.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.strokeStyle = 'rgba(10,10,10,.75)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+          const q = c[Math.floor(c.length * 0.75)]; if (ppu > 14) { ctx.font = `800 11px ${FONT}`; rr(q[0] - 19, q[1] - 8, 38, 16, 8); ctx.fillStyle = 'rgba(16,16,14,.88)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = col; ctx.fillText('WIRE', q[0], q[1] + 0.5); } } }
+      if (ui.mines) for (const m of ui.mines) pin(m.at, m.own ? '#6f7f8f' : '#b8432f', '✷', false);
+      // intercept stations (they go with their territory, like factories)
+      if (st.stn) for (let x = 0; x < NL; x++) if (st.stn[x]) pin(x, '#2f7fa8', '📡', ppu < 14);
       // a territory dug in for this turn: a ring of sandbags and +1
       if (st.sig && st.sig.dig != null && N[st.sig.dig]) { const Pp = ptOf(st.sig.dig), u = UK() * 1.3, c = []; for (let k = 0; k <= 28; k++) { const a = k / 28 * TAU, q = project([Pp[0] + Math.cos(a) * u, Math.max(0, hAt(Pp[0] + Math.cos(a) * u, Pp[2] + Math.sin(a) * u)) + 0.02, Pp[2] + Math.sin(a) * u]); if (q) c.push(q); }
         if (c.length > 4) { ctx.beginPath(); c.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.strokeStyle = 'rgba(20,16,8,.7)'; ctx.lineWidth = 7; ctx.stroke(); ctx.setLineDash([6, 3]); ctx.strokeStyle = '#d8b25a'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.setLineDash([]);
@@ -1472,11 +1497,15 @@
       if (vis) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 12px sans-serif';
         for (const x of (ui.dests || []).map(d => d.to).concat(ui.marks || [])) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 16, 0, TAU); ctx.stroke(); }
-        for (let x = 0; x < N.length; x++) { const gs = vis[x].s.filter(g => E.tot(g.u)); gs.forEach((g, i) => { const [sx, sy] = toS(N[x].x, N[x].y); const bx = sx + (i - (gs.length - 1) / 2) * 26; ctx.fillStyle = P[g.pw].hex; ctx.beginPath(); ctx.arc(bx, sy, 11, 0, TAU); ctx.fill(); ctx.strokeStyle = viewer.includes(g.pw) ? '#ffd75e' : '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(String(E.tot(g.u)), bx, sy + 0.5); }); if (N[x].vc) { const [sx, sy] = toS(N[x].cx, N[x].cy); ctx.fillStyle = '#ffe9a8'; ctx.fillText('★ ' + N[x].vc, sx, sy + 18); } }
+        for (let x = 0; x < N.length; x++) { const gs = vis[x].s.filter(g => E.tot(g.u)); gs.forEach((g, i) => { const [sx, sy] = toS(N[x].x, N[x].y); const bx = sx + (i - (gs.length - 1) / 2) * 26; ctx.fillStyle = P[g.pw].hex; ctx.beginPath(); ctx.arc(bx, sy, 11, 0, TAU); ctx.fill(); ctx.strokeStyle = viewer.includes(g.pw) ? '#ffd75e' : '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(String(E.tot(g.u)), bx, sy + 0.5); if (g.a) { ctx.fillStyle = '#ffe27a'; ctx.fillText('★' + g.a, bx, sy - 17); } }); if (N[x].vc) { const [sx, sy] = toS(N[x].cx, N[x].cy); ctx.fillStyle = '#ffe9a8'; ctx.fillText('★ ' + N[x].vc, sx, sy + 18); } }
         if (ui.sel != null) { const [sx, sy] = toS(N[ui.sel].x, N[ui.sel].y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 20, 0, TAU); ctx.stroke(); }
         // weather, orders and intercepts, flat
         if (st && st.wx) for (const w of st.wx) for (const x of w.nodes) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = w.kind === 'snow' ? 'rgba(240,246,255,.55)' : 'rgba(30,40,55,.45)'; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(w.kind === 'snow' ? '❄' : w.kind === 'storm' ? '⚡' : '☂', sx, sy - 14); }
-        for (const o of (ui.orders || []).concat(ui.intents || [])) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y); ctx.strokeStyle = o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
+        for (const o of (ui.orders || []).concat(ui.intents || [])) { const g = o.grow ? Math.max(0, Math.min(1, (performance.now() - o.grow) / 750)) : 1; if (g <= 0) continue; const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx0, by0] = toS(N[o.to].x, N[o.to].y), bx = ax + (bx0 - ax) * g, by = ay + (by0 - ay) * g; ctx.strokeStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent || o.cracked || o.seen ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
+        if (st.wire) for (let x = 0; x < N.length; x++) if (st.wire[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#e8e2d0'; ctx.fillText('#WIRE', sx, sy + 22); }
+        if (st.stn) for (let x = 0; x < N.length; x++) if (st.stn[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#7fd0f0'; ctx.fillText('📡', sx - 16, sy - 16); }
+        if (ui.cb) { const age = (performance.now() - ui.cb.t0) / 1000; if (age < ui.cb.dur) for (const c of ui.cb.st) { const [sx, sy] = toS(N[c.x].x, N[c.x].y); ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const k = (age * 0.9 + i / 3) % 1; ctx.strokeStyle = `rgba(${c.mine ? '127,208,240' : '240,162,58'},${(1 - k) * 0.9})`; ctx.beginPath(); ctx.arc(sx - 16, sy - 16, 8 + k * 46, 0, TAU); ctx.stroke(); } } }
+        for (const m of ui.mines || []) { const [sx, sy] = toS(N[m.at].x, N[m.at].y); ctx.fillStyle = m.own ? '#9fb0c0' : '#e0603a'; ctx.fillText('✷', sx + 16, sy - 16); }
         for (const it of ui.intel || []) { const [sx, sy] = toS(N[it.x].x, N[it.x].y); ctx.fillStyle = it.kind === 'target' ? '#d93a2b' : '#e2702a'; ctx.fillText(it.kind === 'target' ? '⚔' : '◎', sx, sy - 22); }
       }
       if (queue && performance.now() > until && !frozen) { queue = 0; if (st) { vis = N.map((_, x) => E.look(st, x)); paintBase(); } hooks.idle && hooks.idle(); }
