@@ -135,6 +135,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-08",
+   "text": "Watchable bowling turns (each guest bowls their own frames), a 24-minute day with 10-15 games per lane, lanes and guests clear at closing"
+  },
+  {
+   "date": "2026-12-08",
    "text": "Fix the Continue card on the start screen (buttons took the full menu width and squeezed the text)"
   },
   {
@@ -160,10 +164,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Staff shifts, breaks, stress and quitting, Staff Room; walking away no longer wins"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Marge the ball thief and her empire (car, food truck, shop, crew), Pro Shop, shoes at the Front Desk and Shoe Racks, campaign retuned (repair costs counted, booked parties first)"
   }
  ]
 };
