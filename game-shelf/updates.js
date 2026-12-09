@@ -135,6 +135,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-09",
+   "text": "📝 Your list button, camera flies to each job, jobs assigned to workers go first on their next shift"
+  },
+  {
+   "date": "2026-12-09",
    "text": "Lane bookings and lane schedule, every button works, Your list and on-fire cards, sorted closing report, celebrations, camera Center"
   },
   {
@@ -160,10 +164,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Autosave when you leave the tab and every minute of play, so Continue always works"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Send home early on staff cards; tougher goals on Pizza Panic, Staff Meeting and Inspection Day"
   }
  ]
 };
