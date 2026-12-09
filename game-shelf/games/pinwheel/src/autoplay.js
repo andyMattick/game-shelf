@@ -539,7 +539,7 @@
     for (const o of offers) {
       if (full && !o.map) continue;
       if (needKinds && !o.map && !fresh(o) && offers.some(x => fresh(x) && x !== o)) continue; // (Dec 9 2026) a kind still missing is on the board: get that one ready instead of a second of the same
-      const st = Sim.reqStatus(s, o); if (st.reqs.some(q => q.r.k === 'obj' && !q.ok)) continue;
+      const st = Sim.reqStatus(s, o); if (st.reqs.some(q => (q.r.k === 'obj' || q.r.k === 'lzq' || q.r.k === 'golfpar' || q.r.k === 'film' || q.r.k === 'kidsfilm') && !q.ok)) continue; // (Dec 9 2026) a course score, a par or a film it cannot get ready: leave it
       if (!strict && !st.ready && (o.map || only)) { // (Dec 9 2026) a request the map asks for: only with the cash to get it ready (a counter for the menu, balls, shoes)
         let cost = 0; for (const q of st.reqs) { if (q.ok) continue; const m = q.need - q.have; if (q.r.k === 'ball') cost += m * Sim.ballCost(q.r.w); else if (q.r.k === 'shoe') cost += m * Sim.SHOE_PAIR_COST; else if (q.r.k === 'menu' && !Sim.servesItem(s, q.r.id)) cost += Sim.costOf(s, MENU[q.r.id].at); }
         if (s.cash < cost + Math.min(res, 400)) continue;

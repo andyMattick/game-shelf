@@ -109,7 +109,7 @@
     if (o.type === 'theater') { const I = Sim.cinemaInfo(s, o.id), nx = I.shows.find(x => x.state !== 'over'); return (nx ? 'Next: ' + nx.time + ' "' + nx.title + '" (' + nx.sold + '/' + nx.cap + ')' : 'No more shows today') + ' · popcorn ' + I.snk + '/' + I.cap + ' · ' + I.today.sold + ' tickets today'; }
     const I = Sim.fzInfo(s, o.id); if (!I) return '';
     if (I.score) return (o.type === 'laser' ? 'Course ' : 'Course (' + I.holes + ' holes, par ' + I.score.par + ') ') + I.score.q + '/100 ' + I.score.grade + ': ' + I.score.words.join(' · ') + (I.custom ? '' : ' (starter course)');
-    if (o.type === 'pool') return I.up.name + (I.prized ? ' · today\'s prize is won' : ' · beat a guest for a small prize (once a day)');
+    if (o.type === 'pool') return I.up.name + ' · ' + (I.prized ? 'today\'s tip is won' : 'Win: $' + Sim.POOLT.tip + ' tip') + ' · Lose: they bowl a free game';
     if (o.type === 'drive') return I.board.length ? 'Longest today: ' + I.board[0].name + ', ' + I.board[0].yards + ' yd' : 'No drives yet today. ' + I.up.name + '.';
     if (o.type === 'rink') return 'Floor ' + I.floor + '%' + (I.dj ? ' · DJ: ' + Sim.RINK.music[I.dj.music].name : ' · no DJ Booth nearby') + (I.skates ? ' · rental skates' : '') + ' · ' + (I.guards ? (I.guard ? 'Rink Guard on' : 'Rink Guard off shift') : 'no Rink Guard') + (I.falls ? ' · ' + I.falls + ' falls today' : '') + (I.ev ? ' · ' + (I.ev === 'couples' ? 'COUPLES SKATE' : 'LIMBO') + ' now!' : '');
     return '';
@@ -304,9 +304,10 @@
 
   // ================================================================== Play a rack (8-ball)
   function pool(id) {
-    const s = S(), o = s.objects.find(q => q.id === id); if (!o) return; const prized = !!(s.fz && s.fz.day === s.day && s.fz.pool);
-    const scr = { kind: 'pool', id, g: null, phase: 'pick', aim: 0, power: 0.7, ev: null, t: 0, lv: o.lv | 0 };
-    openScreen('Pool: play a rack of 8-ball', `<div class="fz-body"><div class="fz-stage"><canvas aria-label="Pool table: drag to aim from the cue ball"></canvas><div class="fz-over" data-pick><h3 style="margin:0;color:#ffc23d">Who do you want to play?</h3><button class="go" data-vs="guest">\u{1F9D1} A guest${prized ? '' : ' (win a small prize)'}</button><button data-vs="house">\u{1F3E0} The house (a sharper player)</button><p class="muted" style="max-width:420px">Drag on the table to aim from the white ball, pick the power, then Shoot. Sink your group (solids or stripes), then the 8. Prize once a day.</p></div></div></div><div class="fz-bot"><span class="fz-msg" data-msg></span><div class="fz-power"><label for="fz-pw">Power</label><input id="fz-pw" type="range" min="5" max="100" value="70" data-pw><b data-pwv>70%</b></div><button class="go" data-shoot>Shoot (Space)</button></div>`, scr, (c) => {
+    const s = S(), o = s.objects.find(q => q.id === id); if (!o) return; const prized = !!(s.fz && s.fz.day === s.day && s.fz.pool), opp = Sim.poolOpponent(s, id);
+    const scr = { kind: 'pool', id, g: null, phase: 'pick', aim: 0, power: 0.7, ev: null, t: 0, lv: o.lv | 0, opp };
+    const stakes = (prized ? 'Win: bragging rights (today\'s tip is won)' : 'Win: $' + Sim.POOLT.tip + ' tip') + ' · Lose: ' + (opp && opp.comped ? 'a rematch (their free game is already won)' : 'they bowl a free game');
+    openScreen('Pool: play a rack of 8-ball', `<div class="fz-body"><div class="fz-stage"><canvas aria-label="Pool table: drag to aim from the cue ball"></canvas><div class="fz-over" data-pick><h3 style="margin:0;color:#ffc23d">Who do you want to play?</h3><button class="go" data-vs="guest" ${opp ? '' : 'disabled'}>\u{1F9D1} ${opp ? opp.name : 'No guest around'}${opp && opp.party > 1 ? ' (party of ' + opp.party + ')' : ''}</button><p style="margin:0;font-weight:800;color:#ffe9b8" data-stakes>${opp ? stakes : 'Nobody to play right now.'}</p><button data-vs="house">\u{1F3E0} The house (a sharper player; nothing to lose)</button><p class="muted" style="max-width:420px">Drag on the table to aim from the white ball, pick the power, then Shoot. Sink your group (solids or stripes), then the 8. Prize once a day.</p></div></div></div><div class="fz-bot"><span class="fz-msg" data-msg></span><div class="fz-power"><label for="fz-pw">Power</label><input id="fz-pw" type="range" min="5" max="100" value="70" data-pw><b data-pwv>70%</b></div><button class="go" data-shoot>Shoot (Space)</button></div>`, scr, (c) => {
       c.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { sfx('ui'); const S0 = S(); scr.g = FZ.Pool.newGame((S0.day * 101 + Math.floor(S0.time * 7) + id * 13) | 0, b.dataset.vs); scr.phase = 'aim'; scr.aim = 0; c.querySelector('[data-pick]').remove(); msg(scr, scr.g.msg); });
       const pw = c.querySelector('[data-pw]'); pw.oninput = () => { scr.power = +pw.value / 100; c.querySelector('[data-pwv]').textContent = pw.value + '%'; };
       c.querySelector('[data-shoot]').onclick = () => poolShoot(scr);
@@ -336,7 +337,7 @@
   }
   const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
   function poolOver(scr) {
-    scr.phase = 'over'; const g = scr.g, won = g.winner === 0, r = Sim.poolPrize(S(), scr.id, won ? 'win' : 'lose', g.vs); sfx(won ? 'star' : 'bad');
+    scr.phase = 'over'; const g = scr.g, won = g.winner === 0, r = Sim.poolPrize(S(), scr.id, won ? 'win' : 'lose', g.vs, g.vs === 'guest' && scr.opp ? scr.opp.id : 0); sfx(won ? 'star' : r && r.comp && r.comp.comped ? 'cheer' : 'bad');
     const st = scr.el.querySelector('.fz-stage'), d = doc.createElement('div'); d.className = 'fz-over'; d.innerHTML = `<h3 style="margin:0;font-size:26px;color:${won ? '#62dba3' : '#ffc23d'}">${won ? 'You win!' : 'They win this one.'}</h3><p>${g.msg}</p><p>${r && r.text ? r.text : ''}</p><button class="go" data-again>Rack again</button><button data-done>Back to the floor</button>`;
     st.appendChild(d); d.querySelector('[data-again]').onclick = () => { sfx('ui'); const vs = g.vs, S0 = S(); d.remove(); scr.g = FZ.Pool.newGame((S0.day * 101 + Math.floor(S0.time * 7) + scr.id * 13 + g.shots) | 0, vs); scr.phase = 'aim'; msg(scr, scr.g.msg); };
     d.querySelector('[data-done]').onclick = () => { sfx('ui'); closeScreen(); };
@@ -528,6 +529,7 @@
     else if (ev.k === 'course') ft('Course: ' + ev.grade + ' (' + ev.q + ')', '#ffe08a');
     else if (ev.k === 'upgrade') ft('⬆ ' + ev.name, '#ffe08a');
     else if (ev.k === 'soldout') ft('SOLD OUT: ' + ev.title, '#ffd23f');
+    else if (ev.k === 'comp') ft('\u{1F3B3} ' + (ev.name || 'They').split(' ')[0] + ' won a free game!', '#9fffc2');
     else if (ev.k === 'flop') ft('"' + ev.title + '" is a flop!', '#ff9aa8');
     else if (ev.k === 'cinema') ft('\u{1F3AC} ' + ev.name + '!', '#ffe08a');
   }
