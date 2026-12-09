@@ -496,20 +496,28 @@
   function wireTouch() {
     const cv = $('view'); if (!cv || !has(cv, 'addEventListener')) return;
     if (cv.style) cv.style.touchAction = 'none';
+    // Dec 8 2026 (Andy: "sometimes the controls go a little crazy and I can't get the game centered"). Two causes fixed
+    // here: (1) lifting one finger of a pinch carried on as a one-finger drag measured from where the OTHER finger
+    // started, so the view jumped; now the gesture starts again from the fingers still down whenever their number
+    // changes. (2) The pinch zoomed between 0.35x and 3x but the camera only allows its own limits, so past them the
+    // point under the fingers slid away; now the zoom is held to the camera's limits before the view is anchored.
     let t0 = null;
     const pts = (e) => Array.from(e.touches || []).map(q => ({ x: q.clientX, y: q.clientY }));
+    const anchor = (e, moved) => { const p = P(), a = pts(e); t0 = a.length ? { a, n: a.length, cx: p.cam.x, cy: p.cam.y, z: p.cam.z, moved: !!moved, d: a.length > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0 } : null; };
     cv.addEventListener('touchstart', (e) => {
       const p = P(); if (!p || p.mode !== 'play') return;
       if (dockOpen() && compact()) setDock('');
-      const a = pts(e); t0 = { a, cx: p.cam.x, cy: p.cam.y, z: p.cam.z, moved: false, d: a.length > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0 };
+      if (p.stopGlide) p.stopGlide();
+      anchor(e, t0 && t0.moved);
     }, { passive: true });
     cv.addEventListener('touchmove', (e) => {
       const p = P(); if (!p || !t0 || p.mode !== 'play') return;
       const a = pts(e), r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+      if (a.length !== t0.n) { anchor(e, true); return; } // a finger landed or lifted: carry on from here, no jump
       if (a.length >= 2 && t0.d) {
         const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx = (a[0].x + a[1].x) / 2 - r.left, my = (a[0].y + a[1].y) / 2 - r.top;
-        const z = Math.max(0.35, Math.min(3, t0.z * d / t0.d)), wx = t0.cx + mx * k / t0.z, wy = t0.cy + my * k / t0.z;
-        p.cam.z = z; p.cam.x = wx - mx * k / z; p.cam.y = wy - my * k / z; t0.moved = true;
+        const lo = p.zmin || 0.35, hi = p.zmax || 3, z = Math.max(lo, Math.min(hi, t0.z * d / Math.max(1, t0.d))), wx = t0.cx + (t0.a[0].x + t0.a[1].x - 2 * r.left) / 2 * k / t0.z, wy = t0.cy + (t0.a[0].y + t0.a[1].y - 2 * r.top) / 2 * k / t0.z;
+        p.cam.z = z; p.cam.x = wx - mx * k / z; p.cam.y = wy - my * k / z; t0.moved = true; // the point between the fingers stays under them (and the pinch also pans)
       } else if (a.length === 1 && !p.tool && !p.moving) {
         const dx = a[0].x - t0.a[0].x, dy = a[0].y - t0.a[0].y;
         if (Math.abs(dx) + Math.abs(dy) > 10) t0.moved = true;
@@ -517,7 +525,8 @@
       }
       if (t0.moved) { if (e.cancelable) e.preventDefault(); if (p.clampCam) p.clampCam(); } // a drag is not a tap
     }, { passive: false });
-    cv.addEventListener('touchend', () => { t0 = null; }, { passive: true });
+    const lift = (e) => { if (e.touches && e.touches.length) anchor(e, true); else t0 = null; };
+    cv.addEventListener('touchend', lift, { passive: true }); cv.addEventListener('touchcancel', lift, { passive: true });
   }
 
   // ------------------------------------------------------------------ main UI loop

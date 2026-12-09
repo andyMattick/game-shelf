@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook'];
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction');
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -282,6 +282,8 @@
     // the Front Desk (Dec 7 2026): with a person at the controls (as in the real game), check the next party in at once,
     // on Coach Spare's lane; once a Desk Clerk is hired, still jump in when the line backs up
     const dk = deskAction(s); if (dk) return dk;
+    // the lane schedule (Dec 8 2026): a booked party due on a lane that broke goes to the next free lane at once
+    for (const b of Sim.stuckBookings(s)) { const f = Sim.bookingFix(s, b); if (f && (f.lane !== b.lane || Math.abs(f.from - b.from) > 0.01)) return { t: 'movebook', id: b.id, lane: f.lane, from: f.from }; }
     // (Standing orders, Dec 7 2026: the scripted player answers every problem itself as soon as it can. Tried with orders
     // for lost children and spills it won 39-46 of 54 campaign runs against 50 without them, so it sets none; the
     // 'standing' action is there for replays and tests.)
@@ -588,6 +590,7 @@
       case 'tap': return Sim.tap(s, { kind: a.kind, id: a.id, x: a.x, y: a.y }, a.opt); // tap to fix, the player's own action (Dec 7 2026)
       case 'standing': return Sim.setStanding(s, a.kind, a.k, a.max);
       case 'prostock': return Sim.buyProStock(s, a.n || Sim.PROSHOP.lot);
+      case 'movebook': return Sim.moveBooking(s, a.id, a.lane, a.from); // move a lane booking (Dec 8 2026)
     }
     return { ok: false, reason: 'unknown action ' + a.t };
   }

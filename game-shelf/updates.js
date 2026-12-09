@@ -134,6 +134,10 @@ window.ARCADE_UPDATES = {
  ],
  "pinwheel": [
   {
+   "date": "2026-12-09",
+   "text": "Lane bookings and lane schedule, every button works, Your list and on-fire cards, sorted closing report, celebrations, camera Center"
+  },
+  {
    "date": "2026-12-08",
    "text": "Watchable bowling turns (each guest bowls their own frames), a 24-minute day with 10-15 games per lane, lanes and guests clear at closing"
   },
@@ -160,10 +164,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-07",
    "text": "Send home early on staff cards; tougher goals on Pizza Panic, Staff Meeting and Inspection Day"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Staff shifts, breaks, stress and quitting, Staff Room; walking away no longer wins"
   }
  ]
 };

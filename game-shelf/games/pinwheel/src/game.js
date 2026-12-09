@@ -36,6 +36,27 @@
     if (sim && !(canvas.height > canvas.width)) { const R = lbRect(sim); if (R.big) { cam.y = R.y - 10; clampCam(); } } // keep the weekly leaderboard in view (not on an upright phone: the floor comes first)
   }
   function fitView() { cam.z = VS; cam.x = 0; cam.y = 0; clampCam(); }
+  // Center (Dec 8 2026, Andy: "sometimes the controls go a little crazy and I can't get the game centered"): fit the floor
+  // you own on screen, clear of the buttons along the bottom on a phone. A short glide gets there (any drag, pinch or
+  // wheel stops it). Pressed again while already centered: the whole lot (all 48 x 32 tiles).
+  let glide = null;
+  const phoneUI = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
+  function plotFit() {
+    const p = Sim.PLOTS[sim ? sim.plot : 0], top = phoneUI() ? 0.04 : 0.05, bot = phoneUI() ? Math.min(0.22, 90 / Math.max(1, canvas.height)) : 0.07, side = 0.05;
+    const pw = (p.x1 - p.x0) * T, ph = (p.y1 - p.y0) * T, wide = v3on() ? 1.32 : 1; /* in 3D the near edge of the floor shows about a third wider than the far edge */
+    const z = Math.max(VS, Math.min(ZMAX, canvas.width * (1 - 2 * side) / (pw * wide), canvas.height * (1 - top - bot) / ph));
+    const vw = canvas.width / z, vh = canvas.height / z, keep = { x: cam.x, y: cam.y, z: cam.z };
+    cam.z = z; cam.x = (p.x0 + p.x1) / 2 * T - vw / 2; cam.y = (p.y0 + p.y1) / 2 * T - vh / 2 + (bot - top) / 2 * vh; clampCam();
+    const out = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); return out;
+  }
+  function camGo(t, sec) { if (settings.reduceMotion || !(sec > 0)) { glide = null; Object.assign(cam, { x: t.x, y: t.y, z: t.z }); clampCam(); return; } glide = { x0: cam.x, y0: cam.y, z0: cam.z, x: t.x, y: t.y, z: t.z, t: 0, d: sec }; }
+  function stepGlide(dt) { if (!glide) return; glide.t += dt; const f = Math.min(1, glide.t / glide.d), e = f * f * (3 - 2 * f); cam.z = glide.z0 + (glide.z - glide.z0) * e; cam.x = glide.x0 + (glide.x - glide.x0) * e; cam.y = glide.y0 + (glide.y - glide.y0) * e; clampCam(); if (f >= 1) glide = null; }
+  const stopGlide = () => { glide = null; };
+  function centerView(now) {
+    if (!sim) { fitView(); return; } const f = plotFit(), near = Math.abs(cam.z - f.z) < 0.02 * f.z && Math.abs(cam.x - f.x) < 8 && Math.abs(cam.y - f.y) < 8;
+    if (near && !now) { const keep = { x: cam.x, y: cam.y, z: cam.z }; fitView(); const all = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); camGo(all, 0.35); return 'all'; }
+    camGo(f, now ? 0 : 0.35); return 'plot';
+  }
   // UI lane: ui.js sizes the canvas to its container; this keeps zoom limits and the title-screen camera in step.
   function resizeView(w, h) {
     w = Math.max(320, Math.floor(w)); h = Math.max(240, Math.floor(h));
@@ -102,7 +123,7 @@
     const m = modalQueue.shift();
     if (!m) { modalOpen = false; GA.cue(null); $('modal').classList.add('hidden'); return; }
     const chained = modalOpen; modalOpen = true;
-    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden'); $('modal').classList.remove('wide'); $('modalcard').classList.remove('wide');
+    $('modalcard').innerHTML = m.html; $('modal').classList.remove('hidden'); $('modal').classList.remove('wide'); $('modalcard').classList.remove('wide'); $('modalcard').classList.remove('rptc');
     // a modal whose wiring throws must not soft-lock the game behind an un-closable card: report it and skip to the next one
     if (m.wire) { try { m.wire($('modalcard')); } catch (e) { if (window.Crash) window.Crash.report(e, 'modal'); else console.error(e); nextModal(); return; } }
     const first = $('modalcard').querySelector('button'); if (first) first.focus();
@@ -122,6 +143,19 @@
     while (kids.length >= 3) { const old = kids.shift(); if (old && old.remove) old.remove(); } // at most 3 on screen
     const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; box.appendChild(d);
     setTimeout(() => d.remove(), 3600);
+  }
+  // The answer to a button you pressed (Dec 8 2026, Andy: "a lot of the fix it, grab it, show it buttons on the data
+  // screen and coach's suggestions don't do anything"). In calm play toast() only writes the day's log, so a refused
+  // purchase or a "Hired!" vanished without a word and the button looked dead. say() always answers, in a short line at
+  // the top of the screen (over an open card too), and still writes the log.
+  let sayEl = null, sayT = 0, lastSay = '', sayN = 0;
+  function say(text) {
+    if (!text) return; text = String(text); lastSay = text; sayN++;
+    if (sim && calm() && mode === 'play') Clarity.logEvent(sim, { type: 'toast', text });
+    if (!document.createElement || !document.body || !document.body.appendChild) return;
+    if (!sayEl) { sayEl = document.createElement('div'); sayEl.id = 'saynote'; if (sayEl.setAttribute) sayEl.setAttribute('role', 'status'); document.body.appendChild(sayEl); }
+    sayEl.textContent = text; sayEl.className = /^(Need|Not |No |Nobody|Cannot|Can't|Too |That |Pick|Locked|Already|Wait|Hire a|Lane \d+ is)/.test(text) ? 'no' : 'yes';
+    clearTimeout(sayT); sayT = setTimeout(() => { if (sayEl) sayEl.className = 'gone'; }, 2800);
   }
   const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.floor(n)).toLocaleString('en-US');
 
@@ -206,7 +240,7 @@
       c.querySelector('#s-bt').onchange = (e) => { settings.bigText = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
       c.querySelector('#s-rm').onchange = (e) => { settings.reduceMotion = e.target.checked; Platform.saveSettings(settings); applyAccess(); };
       c.querySelector('#s-keys').onclick = () => { sfx('ui'); closeModal(); controlsModal(() => settingsModal(after)); };
-      c.querySelector('#s-tut').onclick = () => { sfx('ui'); if (!sim) { settings.tutorialDone = false; Platform.saveSettings(settings); toast('Coach Spare will greet you in your next new game.'); return; } closeModal(); if (TUT.every(st => st.done(sim))) toast('Coach Spare: You have already done everything I know. Show-off.'); else { settings.tutorialDone = false; Platform.saveSettings(settings); startTutorial(); } if (after) after(); };
+      c.querySelector('#s-tut').onclick = () => { sfx('ui'); if (!sim) { settings.tutorialDone = false; Platform.saveSettings(settings); say('Coach Spare will greet you in your next new game.'); return; } closeModal(); if (TUT.every(st => st.done(sim))) say('Coach Spare: You have already done everything I know. Show-off.'); else { settings.tutorialDone = false; Platform.saveSettings(settings); startTutorial(); } if (after) after(); };
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); if (after) after(); };
     });
   }
@@ -261,7 +295,7 @@
       c.querySelectorAll('[data-slot]').forEach(b => b.onclick = async () => {
         const id = b.dataset.slot; sfx('ui');
         if (kind === 'load') { closeModal(); await startContinue(id); }
-        else { const ok = await Platform.saveGame(Sim.serialize(sim), id); if (ok) curSlot = id; toast(ok ? 'Saved to slot ' + id : 'Save failed'); closeModal(); if (after) after(); }
+        else { const ok = await Platform.saveGame(Sim.serialize(sim), id); if (ok) curSlot = id; say(ok ? 'Saved to slot ' + id : 'Save failed'); closeModal(); if (after) after(); }
       });
     });
   }
@@ -274,38 +308,57 @@
       <button id="m-set">Settings</button><button id="m-how">How to Play</button>
       <button id="m-main">Save &amp; Main Menu</button><button id="m-quit">Quit to Desktop</button>`, (c) => {
       c.querySelector('#m-res').onclick = () => { sfx('ui'); closeModal(); };
-      c.querySelector('#m-save').onclick = async () => { const ok = await saveNow(); toast(ok ? 'Game saved' : 'Save failed'); sfx('ui'); };
+      c.querySelector('#m-save').onclick = async () => { const ok = await saveNow(); say(ok ? 'Game saved' : 'Save failed'); sfx('ui'); };
       c.querySelector('#m-saveas').onclick = () => { closeModal(); slotsModal('save', pauseMenu); };
       c.querySelector('#m-load').onclick = () => { closeModal(); slotsModal('load', pauseMenu); };
       c.querySelector('#m-set').onclick = () => { closeModal(); settingsModal(pauseMenu); };
       c.querySelector('#m-how').onclick = () => { closeModal(); howToPlay(); };
-      c.querySelector('#m-main').onclick = async () => { const ok = await saveNow(); if (!ok) { toast('Could not save (' + (Platform.lastError || 'unknown problem') + '). Staying here so you do not lose your fun center. Try Save As, or free some disk space.'); return; } closeModal(); toTitle(); };
+      c.querySelector('#m-main').onclick = async () => { const ok = await saveNow(); if (!ok) { say('Could not save (' + (Platform.lastError || 'unknown problem') + '). Staying here so you do not lose your fun center. Try Save As, or free some disk space.'); return; } closeModal(); toTitle(); };
       c.querySelector('#m-quit').onclick = async () => { await saveNow(); Platform.quit(); };
     });
   }
   // Closing time in calm play: the day's report is the logbook (Andy, Dec 7 2026). Top: money and rating. Then "Didn't
   // get fixed today", worst first, each with a plain suggestion and, where it is quick, a one-tap fix. Then the day's log.
   const LOG_NAMES = { problems: 'Guest problems', thefts: 'Thefts', marge: 'Marge', staff: 'Staff news', events: 'Events' };
+  // Dec 8 2026 (Andy: "the end of day reports are amazing, but its hard to read them or know what to do ... focus only on
+  // things I can do ... organize the plans into do now, do tomorrow, or assign to one of the staff"): money and rating at
+  // the top, then Today's wins, then three groups of one-tap actions (Clarity.reportPlan): Do now, Do tomorrow / plan,
+  // Assign to staff. At most 6 items show before "Show more". The whole log (and the books) is folded away below.
   function journalReport(r) {
-    GA.cue('calm');
-    const J = Clarity.dayJournal(sim, r); let showAll = false; const done = {};
+    GA.cue('calm'); ensureDec8Css();
+    const J = Clarity.dayJournal(sim, r), P = Clarity.reportPlan(sim, r), done = {}; let showAll = false;
+    const groups = [['doNow', '✅ Do now', 'One tap, right now.'], ['plan', '\u{1F4C5} Do tomorrow', 'Builds your plan: they go on Your list or the calendar.'], ['assign', '\u{1F477} Assign to staff', 'Someone else handles it from now on.']];
     const draw = () => {
-      const U = J.unfixed, list = showAll ? U : U.slice(0, 3), rc = J.ratingChange;
-      const row = (u, i) => `<div class="goal" style="text-align:left;margin:4px 0"><div><b>${u.icon} ${u.text}</b></div><div class="muted" style="font-size:13px;margin:2px 0">${u.tip}</div>${u.fix ? `<button class="mini" data-dayfix="${i}" ${done[i] ? 'disabled' : ''} style="min-height:40px;width:auto;display:inline-block;margin:4px 0 0;padding:4px 12px;font-size:14px">${done[i] ? '✓ ' + done[i] : u.fix.label}</button>` : ''}</div>`;
+      const rc = J.ratingChange; let shown = 0, hidden = 0, body = '';
+      for (const [k, title, sub] of groups) { const items = P[k]; if (!items.length) continue; let g = '';
+        items.forEach((it, i) => { if (!showAll && shown >= 6) { hidden++; return; } shown++; const key = k + i;
+          g += `<div class="ritem"><b>${it.icon} ${it.text}</b>${it.tip ? `<div class="tip">${it.tip}</div>` : ''}<div class="acts">${done[key] ? `<span class="pos" style="font-weight:800">✓ ${done[key]}</span>` : it.acts.map((a, j) => `<button class="${a.kind === 'open' ? '' : a.kind}" data-ra="${key}:${j}">${a.label}</button>`).join('')}</div></div>`; });
+        if (g) body += `<h3>${title}</h3><div class="rsub">${sub}</div>` + g; }
       const cats = {}; for (const e of J.log) (cats[e.cat] = cats[e.cat] || []).push(e);
       const logHtml = Object.keys(LOG_NAMES).filter(k => cats[k]).map(k => `<details style="text-align:left;margin:3px 0"><summary style="cursor:pointer"><b>${LOG_NAMES[k]}</b> <span class="muted">(${cats[k].length})</span></summary>${cats[k].slice(-40).map(e => `<div class="review"><span class="muted">${Sim.clockOf ? Sim.clockOf(e.t) : ''}</span> ${e.icon} ${e.text}</div>`).join('')}</details>`).join('');
-      return `<h2>Day ${r.day}: closing time</h2><p style="margin:2px 0 8px"><b>${J.headline}</b></p>
-        <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px"><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:12px">Money made</div><div class="${r.net >= 0 ? 'pos' : 'neg'}" style="font-size:24px;font-weight:800">${money(r.net)}</div></div><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:12px">Guest rating</div><div style="font-size:24px;font-weight:800">${J.rating} <span class="${rc >= 0 ? 'pos' : 'neg'}" style="font-size:15px">${rc >= 0 ? '+' : ''}${rc}</span></div></div></div>
-        <h3 style="margin:6px 0 2px;text-align:left">${U.length ? "Didn't get fixed today" : 'Everything got fixed today. Nice.'}</h3>${list.map(row).join('')}
-        ${U.length > 3 ? `<button id="m-dayall" class="small" style="width:auto;display:inline-block">${showAll ? 'Show the top 3' : 'Show all ' + U.length}</button>` : ''}
-        ${logHtml ? '<h3 style="margin:10px 0 2px;text-align:left">The day\'s log</h3>' + logHtml : ''}
-        <details style="text-align:left;margin:6px 0"><summary class="muted" style="cursor:pointer">The books</summary><table><tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Cash</td><td>${money(r.cash)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr></table></details>
-        <button id="m-ok" class="big">Open for Day ${r.day + 1}</button>`;
+      return `<div class="rpt"><h2>Day ${r.day}: closing time</h2><p style="margin:2px 0 8px;font-size:17px"><b>${J.headline}</b></p>
+        <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px"><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Money made</div><div class="${r.net >= 0 ? 'pos' : 'neg'}" style="font-size:26px;font-weight:800">${money(r.net)}</div></div><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Guest rating</div><div style="font-size:26px;font-weight:800">${J.rating} <span class="${rc >= 0 ? 'pos' : 'neg'}" style="font-size:16px">${rc >= 0 ? '+' : ''}${rc}</span></div></div></div>
+        ${P.wins.length ? `<div class="wins"><div style="font-size:16px;font-weight:900">\u{1F389} Today's wins</div>${P.wins.map(w => `<div>${w.icon} ${w.text}</div>`).join('')}</div>` : ''}
+        ${P.lanes ? `<div class="lanes">\u{1F3B3} ${P.lanes} <button class="small" data-rlanes="1" style="width:auto;display:inline-block;min-height:32px;padding:2px 10px;margin:0 0 0 4px">Lane schedule</button></div>` : ''}
+        ${body || '<h3>Nothing to fix tonight. Enjoy it.</h3>'}
+        ${hidden ? `<button id="m-daymore" class="small" style="width:auto;display:inline-block;min-height:44px">Show ${hidden} more</button>` : showAll && shown > 6 ? '<button id="m-daymore" class="small" style="width:auto;display:inline-block;min-height:44px">Show fewer</button>' : ''}
+        <details style="text-align:left;margin:10px 0 6px"><summary class="muted" style="cursor:pointer;font-size:15px">See the whole day's log</summary>${logHtml || '<p class="muted">A quiet day.</p>'}<h4 style="margin:8px 0 2px">The books</h4><table><tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Cash</td><td>${money(r.cash)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr></table></details>
+        <button id="m-ok" class="big">Open for Day ${r.day + 1}</button></div>`;
     };
     const wire = (c) => {
-      c.querySelectorAll('[data-dayfix]').forEach(b => b.onclick = () => { const i = +b.dataset.dayfix, u = J.unfixed[i]; const res = Clarity.dayFix(sim, u.fix); sfx(res.ok ? 'build' : 'bad'); done[i] = res.ok ? res.msg : ''; if (!res.ok) { b.textContent = res.msg; return; } c.innerHTML = draw(); wire(c); refreshAll(true); });
-      const sa = c.querySelector('#m-dayall'); if (sa) sa.onclick = () => { showAll = !showAll; sfx('ui'); c.innerHTML = draw(); wire(c); };
-      c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
+      c.classList.add('rptc');
+      c.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => {
+        const [key, j] = b.dataset.ra.split(':'), k = key.replace(/\d+$/, ''), it = P[k][+key.slice(k.length)], a = it && it.acts[+j]; if (!a) return;
+        let res;
+        if (a.todo) { res = Clarity.planIt(sim, a.todo); if (res.ok) res.msg = 'On your list for tomorrow'; }
+        else if (a.fix) res = Clarity.dayFix(sim, a.fix);
+        else if (a.act && ['tool', 'cal', 'data', 'staff', 'lanes'].includes(a.act.k)) { sfx('ui'); c.classList.remove('rptc'); closeModal(); uiAct(a.act); refreshAll(true); return; }
+        else if (a.act) res = Clarity.perform(sim, a.act);
+        sfx(res && res.ok ? 'build' : 'bad'); say(res ? res.msg : 'Nothing to do.'); if (res && res.ok) done[key] = res.msg.replace(/\.$/, '');
+        c.innerHTML = draw(); wire(c); refreshAll(true); refreshTodo(true); });
+      const more = c.querySelector('#m-daymore'); if (more) more.onclick = () => { showAll = !showAll; sfx('ui'); c.innerHTML = draw(); wire(c); };
+      const ln = c.querySelector('[data-rlanes]'); if (ln) ln.onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); calendarModal({ tab: 'lanes' }); };
+      c.querySelector('#m-ok').onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); };
     };
     Clarity.newDay(sim);
     openModal(draw(), wire);
@@ -359,15 +412,26 @@
     const f = Math.max(0, Math.min(1, frac || 0));
     return `<span style="display:inline-flex;align-items:center;gap:5px;min-width:90px"><span style="flex:1;min-width:46px;height:8px;background:#ffffff18;border-radius:4px;overflow:hidden"><i style="display:block;height:8px;width:${Math.round(f * 100)}%;background:${color || 'var(--accent)'}"></i></span><small>${label === undefined ? Math.round(f * 100) + '%' : label}</small></span>`;
   }
+  // an alert row: "Fix it" does the fix in one tap where it can (buy, stock, restock, repair, hire), or opens the screen
+  // that has it and says so ("Open Balls"); "Show" pans to it; "Later" hides it until tomorrow (Dec 8 2026: before, "Fix"
+  // only switched tab, and on a phone nothing seemed to happen)
   function alertRowHTML(r) {
-    const col = r.level === 'bad' ? 'var(--bad)' : 'var(--accent)';
-    return `<div class="arow" data-sev="${r.level}" style="display:flex;gap:6px;align-items:flex-start;margin:4px 0;text-align:left"><span aria-hidden="true" style="color:${col};font-size:15px;line-height:18px">${r.icon}</span><span style="flex:1"><b style="color:${col}">${r.sevWord}:</b> ${r.text}${r.more ? ` <small class="muted">(+${r.more} more ${r.groupName.toLowerCase()} issue${r.more > 1 ? 's' : ''})</small>` : ''}</span>` +
-      (r.focus ? `<button data-focus="${r.focus.x.toFixed(1)},${r.focus.y.toFixed(1)}" title="Move the camera to the problem" style="${sbtn}">Show</button>` : '') + (r.tab ? `<button data-dtab="${r.tab}" title="Open the screen that fixes this" style="${sbtn}">Fix</button>` : '') + `<button data-asnooze="${r.id}" title="Hide this until tomorrow" style="${sbtn}">Snooze</button></div>`;
+    const col = r.level === 'bad' ? 'var(--bad)' : 'var(--accent)', fx = sim ? Clarity.alertFix(sim, r) : null;
+    return `<div class="arow" data-sev="${r.level}" style="display:flex;gap:6px;align-items:flex-start;margin:4px 0;text-align:left"><span aria-hidden="true" style="color:${col};font-size:15px;line-height:18px">${r.icon}</span><span style="flex:1"><b style="color:${col}">${r.level === 'bad' ? 'Next up' : 'Heads-up'}:</b> ${r.text}${r.more ? ` <small class="muted">(+${r.more} more ${r.groupName.toLowerCase()} issue${r.more > 1 ? 's' : ''})</small>` : ''}</span>` +
+      (fx ? `<button data-afix="${r.id}" title="${fx.act.k === 'data' ? 'Open the screen that fixes this' : 'Do it now'}" style="${sbtn}">${fx.label}</button>` : '') + (r.focus ? `<button data-focus="${r.focus.x.toFixed(1)},${r.focus.y.toFixed(1)}" title="Move the camera to the problem" style="${sbtn}">Show</button>` : '') + `<button data-asnooze="${r.id}" title="Hide this until tomorrow" style="${sbtn}">Later</button></div>`;
+  }
+  // run an alert row's fix (from the Data screen or Coach Spare's list). inData: the Data screen is open (redraw it).
+  function alertFixDo(id, inData) {
+    if (!sim) return; const a = Sim.alerts(sim).find(x => x.id === id), fx = a && Clarity.alertFix(sim, a);
+    if (!fx) { sfx('bad'); say('That is already sorted.'); return; }
+    if (fx.act.k === 'data') { sfx('ui'); if (inData) { dataTab = fx.act.tab; return 'redraw'; } dataModal(fx.act.tab); return; }
+    if (fx.act.k === 'tool' || fx.act.k === 'staff' || fx.act.k === 'cal') { sfx('ui'); if (modalOpen) closeModal(); uiAct(fx.act); return 'closed'; }
+    const r = Clarity.perform(sim, fx.act); sfx(r.ok ? 'build' : 'bad'); say(r.msg); refreshAlerts(true); refreshAll(true); return 'redraw';
   }
   function adviceCardHTML(adv, withWhy) {
     if (!adv || adv.id === 'all-good') return `<div class="goal" style="text-align:left"><b>\u{1F44D} Coach Spare:</b> ${adv ? adv.title : ''}</div>`;
-    return `<div class="goal" style="text-align:left;border:2px solid var(--accent)"><div><b>${adv.icon} Coach Spare suggests</b></div><div style="margin:3px 0">${adv.title}</div>${withWhy ? `<div class="muted" style="margin-bottom:4px">${adv.why}</div>` : ''}` +
-      (adv.act ? `<button data-advdo="1" class="big" style="padding:4px 10px;font-size:13px" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : '') + (adv.focus ? `<button data-focus="${adv.focus.x.toFixed(1)},${adv.focus.y.toFixed(1)}" style="${sbtn}">Show me</button>` : '') + `<button data-advlater="1" style="${sbtn}" title="Ask again in a minute">Later</button></div>`;
+    return `<div class="goal" style="text-align:left;border:2px solid ${adv.fire ? '#ff5d2d' : '#7b6cff'}"><div><b>${adv.fire ? '\u{1F525} On fire: ' : '\u{1F4DD} Next on your list: '}${adv.icon}</b></div><div style="margin:3px 0">${adv.title}</div>${withWhy ? `<div class="muted" style="margin-bottom:4px">${adv.why}</div>` : ''}` +
+      (adv.act ? `<button data-advdo="1" class="big" style="padding:4px 10px;font-size:13px" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button><button data-advplan="1" style="${sbtn}" title="Put it on Your list">\u{1F4DD} Plan it</button>` : '') + (adv.hand ? `<button data-advhand="1" style="${sbtn}" title="Hand it to the staff">\u{1F477} ${adv.hand.label}</button>` : '') + (adv.focus ? `<button data-focus="${adv.focus.x.toFixed(1)},${adv.focus.y.toFixed(1)}" style="${sbtn}">Show me</button>` : '') + `</div>`;
   }
   function summaryHTML(S, al) {
     const Y = Clarity.summary(S, al), c = Y.cash, m = Y.mood, P = pal();
@@ -376,7 +440,7 @@
     const net = c.netSoFar, pace = c.frac > 0.15 ? Math.round(c.income / c.frac - c.fixed) : null;
     h += `<h4 title="Money in minus wages and upkeep, which are charged at the end of the day">Cash flow today</h4><div class="row"><span>Money in so far</span><b class="pos">${money(c.income)}</b></div><div class="row"><span title="Wages ${money(c.wages)} + upkeep ${money(c.upkeep)}, charged tonight">Costs due tonight</span><b class="neg">-${money(c.fixed)}</b></div><div class="row"><span><b>Net if the day ended now</b></span><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '▲ ' : '▼ '}${money(net)}</b></div>` + (pace !== null ? `<div class="row"><span>On pace for</span><span class="${pace >= 0 ? 'pos' : 'neg'}">${money(pace)}</span></div>` : '') + `<div style="margin:4px 0">${hbar(c.fixed ? c.income / c.fixed : 0, c.income >= c.fixed ? P.good : P.warn, c.income >= c.fixed ? 'covered the bills' : Math.round(c.income / Math.max(1, c.fixed) * 100) + '% of the bills')}</div>` + (c.hist.length > 1 ? lineSvg(c.hist, P.cash, 460, 54, 'Profit per day') : '<p class="muted">The graph appears after your first day closes.</p>');
     // problems and wins
-    h += '<h4>Top problems</h4>' + (Y.problems.length ? Y.problems.map(p => `<div class="arow" style="display:flex;gap:6px;margin:3px 0;text-align:left"><span aria-hidden="true" style="color:${p.level === 'bad' ? 'var(--bad)' : 'var(--accent)'}">${p.icon}</span><span style="flex:1">${p.text}</span>${p.focus ? `<button data-focus="${p.focus.x.toFixed(1)},${p.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}${p.tab ? `<button data-dtab="${p.tab}" style="${sbtn}">Fix</button>` : ''}</div>`).join('') : '<p class="muted">✔ Nothing is on fire. Lovely.</p>');
+    h += '<h4>Top problems</h4>' + (Y.problems.length ? Y.problems.map(p => `<div class="arow" style="display:flex;gap:6px;margin:3px 0;text-align:left"><span aria-hidden="true" style="color:${p.level === 'bad' ? 'var(--bad)' : 'var(--accent)'}">${p.icon}</span><span style="flex:1">${p.text}</span>${(() => { const fx = p.id && Clarity.alertFix(S, p); return fx ? `<button data-afix="${p.id}" style="${sbtn}">${fx.label}</button>` : ''; })()}${p.focus ? `<button data-focus="${p.focus.x.toFixed(1)},${p.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}</div>`).join('') : '<p class="muted">✔ Nothing is on fire. Lovely.</p>');
     const snz = Clarity.triage(S, al).snoozed; if (snz) h += `<p class="muted"><small>${snz} snoozed alert${snz > 1 ? 's' : ''} hidden. <button data-unsnooze="1" style="${sbtn}">Show them again</button></small></p>`;
     h += '<h4>Top wins</h4>' + (Y.wins.length ? Y.wins.map(w => `<div class="row" style="text-align:left"><span><span aria-hidden="true">${w.icon}</span> ${w.text}</span></div>`).join('') : '<p class="muted">Wins show up here as your fun center grows.</p>');
     // satisfaction
@@ -430,7 +494,7 @@
         h += '<h4>Requests (phone is ringing)</h4>' + (offers.length ? offers.map((o, i) => { const T = Sim.CTYPES[o.type], st = Sim.reqStatus(S, o);
           return `<div class="goal" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)</span><button data-ctsel="${i}" style="padding:3px 8px">${i === ctSel ? 'Selected' : 'Select'}</button></div><div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · expires day ${o.expires}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
         const days = []; for (let d = S.day + 1 + ctOff; d <= S.day + 7 + ctOff; d++) days.push(d);
-        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px">◀</button> <button data-ctpage="1" style="padding:1px 7px">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
+        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px" ${ctOff <= 0 ? 'disabled' : ''} aria-label="Earlier days">◀</button> <button data-ctpage="1" style="padding:1px 7px" ${ctOff >= 7 ? 'disabled' : ''} aria-label="Later days">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
           if (c) return `<td style="background:#3a2f6b;font-size:11px" title="${c.client}">${Sim.CTYPES[c.type].icon}<br>${c.client.slice(0, 9)}</td>`;
           return `<td><button data-ctbook="${d}:${si}" style="padding:3px 6px;font-size:11px" ${offers.length ? '' : 'disabled'}>Book</button></td>`; }).join('') + '</tr>').join('') + '</table>';
         h += '<h4>Booked</h4>' + (booked.length ? booked.map(c => { const T = Sim.CTYPES[c.type], st = Sim.reqStatus(S, c), when = c.day === S.day ? 'TODAY' : 'Day ' + c.day;
@@ -528,27 +592,29 @@
       c.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const [fx, fy] = b.dataset.focus.split(',').map(Number); sfx('ui'); closeModal(); focusTile(fx, fy); });
       c.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { Clarity.snoozeAlert(sim, b.dataset.asnooze); sfx('ui'); refreshAlerts(true); redraw(); });
       c.querySelectorAll('[data-unsnooze]').forEach(b => b.onclick = () => { Clarity.unsnoozeAll(sim); sfx('ui'); refreshAlerts(true); redraw(); });
-      c.querySelectorAll('[data-advdo]').forEach(b => b.onclick = () => { advisorDo(); redraw(); });
-      c.querySelectorAll('[data-advlater]').forEach(b => b.onclick = () => { Clarity.snooze(sim, Clarity.best(sim).id, 60); sfx('ui'); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-advdo]').forEach(b => b.onclick = () => { if (advisorDo(true) !== 'closed' && modalOpen) redraw(); }); // Dec 8 2026: in the Data screen "Do it" used to open its panel behind the card, or not at all
+      c.querySelectorAll('[data-advplan]').forEach(b => b.onclick = () => { const r = Clarity.planIt(sim, Clarity.best(sim)); sfx('ui'); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); refreshTodo(true); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-advhand]').forEach(b => b.onclick = () => { const a = Clarity.best(sim); if (!a.hand) return; const r = Clarity.perform(sim, a.hand.act); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); refreshAlerts(true); redraw(); });
+      c.querySelectorAll('[data-afix]').forEach(b => b.onclick = () => { const r = alertFixDo(b.dataset.afix, true); if (r === 'redraw' && modalOpen) redraw(); });
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
       c.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { dataTab = b.dataset.dtab; sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
       c.querySelectorAll('[data-addecl]').forEach(b => b.onclick = () => { Sim.declineAd(sim, +b.dataset.addecl); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
       c.querySelectorAll('[data-ctsel]').forEach(b => b.onclick = () => { ctSel = +b.dataset.ctsel; sfx('ui'); redraw(); });
       c.querySelectorAll('[data-ctpage]').forEach(b => b.onclick = () => { ctOff = Math.max(0, Math.min(7, ctOff + 7 * (+b.dataset.ctpage))); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
-      c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); toast(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
+      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
+      c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
       c.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { Sim.setMenu(sim, b.dataset.menu, !sim.menu[b.dataset.menu]); Clarity.noteRestock(sim); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
-      c.querySelectorAll('[data-marge]').forEach(b => b.onclick = () => { const r = Sim.reportMarge(sim); sfx(r.ok ? 'star' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
-      c.querySelectorAll('[data-pro]').forEach(b => b.onclick = () => { const r = Sim.buyProStock(sim, +b.dataset.pro); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
-      c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+      c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-marge]').forEach(b => b.onclick = () => { const r = Sim.reportMarge(sim); sfx(r.ok ? 'star' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-pro]').forEach(b => b.onclick = () => { const r = Sim.buyProStock(sim, +b.dataset.pro); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const r = Sim.buyPrize(sim, b.dataset.buyp, Sim.PRIZE_LOT); if (r.ok) Clarity.noteRestock(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
       c.querySelectorAll('[data-atog]').forEach(b => b.onclick = () => { const k = b.dataset.atog; Sim.setAuto(sim, k, { on: !sim.auto[k].on }); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-astep]').forEach(b => b.onclick = () => { const [k, f, d] = b.dataset.astep.split(':'); const big = f === 'below' || k === 'prizes'; const v = sim.auto[k][f] + (+d) * (big ? 5 : 1); Sim.setAuto(sim, k, { [f]: Math.max(f === 'below' ? 10 : 0, Math.min(f === 'below' ? 90 : k === 'prizes' ? 30 : 8, v)) }); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-        if (b.dataset.act === 'owner') { const r = Sim.startOwnerMatch(sim); if (!r.ok) { sfx('bad'); toast(r.reason); redraw(); return; } closeModal(); ownerModal(r); return; }
-        const r = Sim.startTournament(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) toast(r.reason); redraw(); });
+        if (b.dataset.act === 'owner') { const r = Sim.startOwnerMatch(sim); if (!r.ok) { sfx('bad'); say(r.reason); redraw(); return; } closeModal(); ownerModal(r); return; }
+        const r = Sim.startTournament(sim); sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
     };
     const redraw = () => { const c = $('modalcard'); c.innerHTML = dataHTML(); wire(c); };
     openModal(dataHTML(), wire);
@@ -850,7 +916,7 @@
       if (d.cat !== tab) continue;
       const b = document.createElement('button'); b.className = 'item'; b.dataset.type = type;
       b.innerHTML = `<span class="nm">${d.name}</span><span class="cost"></span><span class="bl">${d.blurb}</span>`;
-      b.onclick = () => { if (!sim) return; if (!Sim.isUnlocked(sim, type)) { sfx('bad'); toast('Locked: earn more stars'); return; } tool = (tool === type ? null : type); placeRot = 0; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); }; // a new tool re-checks the spot under the mouse
+      b.onclick = () => { if (!sim) return; if (!Sim.isUnlocked(sim, type)) { sfx('bad'); say('Locked: earn more stars'); return; } tool = (tool === type ? null : type); placeRot = 0; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); }; // a new tool re-checks the spot under the mouse
       body.appendChild(b);
     }
     refreshItems();
@@ -879,6 +945,7 @@
     // shifts (Dec 7 2026): who is on now, and the holes ("No desk clerk this evening")
     const holes = Sim.staffHoles(sim), onNow = sim.staff.filter(q => !q.off), nreq = (sim.requests || []).length, wk = Sim.calHoles(sim).length;
     html += `<button id="b-cal" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid ${nreq || wk ? '#ffd23f' : '#ffffff33'}"><span class="nm">\u{1F4C5} Weekly calendar</span><span class="cost">${nreq ? nreq + ' request' + (nreq > 1 ? 's' : '') : ''}</span><span class="bl">${wk ? wk + ' hole' + (wk > 1 ? 's' : '') + ' in the next 7 days' : 'Every post covered for the next 7 days'}${sim.staff.some(q => Sim.sickOn(q, sim.day)) ? ' · \u{1F912} someone is off sick' : ''}</span></button>`;
+    html += `<button id="b-lanes" class="item" style="min-height:48px;margin:2px 0 6px;border:2px solid #ffffff33"><span class="nm">\u{1F3B3} Lane schedule</span><span class="cost"></span><span class="bl">Who has which lane today, and when. Tap a booking to move it.</span></button>`;
     html += `<div class="goal" id="staff-now" style="margin:4px 0 8px"><h4 style="margin:0 0 4px">\u{1F552} On now (${onNow.length} of ${sim.staff.length})</h4>` +
       (onNow.length ? `<div style="font-size:12px">${onNow.map(q => `${q.name.split(' ')[0]} <span class="muted">${STAFF_DEFS[q.type].name}</span>`).join(' · ')}</div>` : '<div class="muted" style="font-size:12px">Nobody is on the floor right now.</div>') +
       sim.staff.filter(q => q.off === 'break').map(q => `<div style="font-size:12px;color:#ffd23f">\u2615 ${q.name} on break, back in ${Sim.realSecs(q.brk.left)}</div>`).join('') +
@@ -905,16 +972,17 @@
         `<button data-train="${s.id}" ${s.skill >= 5 || sim.cash < Sim.trainCost(s) ? 'disabled' : ''} style="padding:2px 6px;font-size:11px">Train ${s.skill >= 5 ? '(max)' : money(Sim.trainCost(s))}</button> <button data-raise="${s.id}" title="+$5 a day: mood up, stress down" style="padding:2px 6px;font-size:11px">Raise +$5</button> <button data-fire="${s.id}" style="padding:2px 6px;font-size:11px">Fire</button></div>`;
     }
     body.innerHTML = html;
-    { const bc = body.querySelector('#b-cal'); if (bc) bc.onclick = () => { sfx('ui'); calendarModal(); }; }
-    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i, hireShift); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); else if (r.ok) toast('Hired for the ' + Sim.SHIFTS[hireShift].name.toLowerCase() + ' shift (' + Sim.SHIFTS[hireShift].hours + ').'); refreshStaffTab(true); });
+    { const bc = body.querySelector('#b-cal'); if (bc) bc.onclick = () => { sfx('ui'); calendarModal({ tab: 'staff', holes: Sim.calHoles(sim).length > 0 }); }; }
+    { const bl = body.querySelector('#b-lanes'); if (bl) bl.onclick = () => { sfx('ui'); calendarModal({ tab: 'lanes' }); }; }
+    body.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.hire.split(':'); const r = Sim.hire(sim, t, +i, hireShift); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) say(r.reason); else if (r.ok) say('Hired for the ' + Sim.SHIFTS[hireShift].name.toLowerCase() + ' shift (' + Sim.SHIFTS[hireShift].hours + ').'); refreshStaffTab(true); });
     body.querySelectorAll('[data-hshift]').forEach(b => b.onclick = () => { hireShift = b.dataset.hshift; sfx('ui'); refreshStaffTab(true); });
     body.querySelectorAll('[data-hirehole]').forEach(b => b.onclick = () => { const [t, h] = b.dataset.hirehole.split(':'); hireShift = h; sfx('ui'); refreshStaffTab(true); const e = body.querySelector(`[data-hire="${t}:0"]`); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); });
     body.querySelectorAll('[data-closepost]').forEach(b => b.onclick = () => { Sim.closePost(sim, b.dataset.closepost); sfx('ui'); refreshStaffTab(true); });
-    body.querySelectorAll('[data-break]').forEach(b => b.onclick = () => { const r = Sim.sendBreak(sim, +b.dataset.break); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
-    body.querySelectorAll('[data-sendhome]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.sendhome), r = Sim.sendHome(sim, +b.dataset.sendhome); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) toast(r.reason); else if (r.ok && q) toast(q.name + ' went home early. Stress is down; the post is empty until the next shift.'); refreshStaffTab(true); });
-    body.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.shift); if (!q) return; const ks = Object.keys(Sim.SHIFTS), nx = ks[(ks.indexOf(q.shift || 'all') + 1) % ks.length]; Sim.setShift(sim, q.id, nx); sfx('ui'); toast(q.name + ' now works the ' + Sim.SHIFTS[nx].name.toLowerCase() + ' shift.'); refreshStaffTab(true); });
-    body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
-    body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-break]').forEach(b => b.onclick = () => { const r = Sim.sendBreak(sim, +b.dataset.break); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-sendhome]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.sendhome), r = Sim.sendHome(sim, +b.dataset.sendhome); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); else if (r.ok && q) say(q.name + ' went home early. Stress is down; the post is empty until the next shift.'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => { const q = sim.staff.find(x => x.id === +b.dataset.shift); if (!q) return; const ks = Object.keys(Sim.SHIFTS), nx = ks[(ks.indexOf(q.shift || 'all') + 1) % ks.length]; Sim.setShift(sim, q.id, nx); sfx('ui'); say(q.name + ' now works the ' + Sim.SHIFTS[nx].name.toLowerCase() + ' shift.'); refreshStaffTab(true); });
+    body.querySelectorAll('[data-train]').forEach(b => b.onclick = () => { const r = Sim.trainStaff(sim, +b.dataset.train); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
+    body.querySelectorAll('[data-raise]').forEach(b => b.onclick = () => { const r = Sim.raiseStaff(sim, +b.dataset.raise); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); refreshStaffTab(true); });
     body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { Sim.fire(sim, +b.dataset.fire); sfx('ui'); refreshStaffTab(true); });
   }
   function refreshLand() {
@@ -923,7 +991,23 @@
     const el = $('land');
     if (!next) { el.innerHTML = '<button disabled>Land fully expanded</button>'; return; }
     el.innerHTML = `<button id="b-land" ${sim.cash < next.cost ? 'disabled' : ''}>Expand land ${money(next.cost)}</button>`;
-    $('b-land').onclick = () => { const r = Sim.buyPlot(sim); if (r.ok) { sfx('star'); toast('Land expanded!'); } else sfx('bad'); };
+    $('b-land').onclick = () => { const r = Sim.buyPlot(sim); if (r.ok) { sfx('star'); say('Land expanded!'); } else sfx('bad'); };
+  }
+
+  // ------------------------------------------------------------------ Your list (Dec 8 2026: "Plan it" puts a card here)
+  // One tidy place, at the top of the right panel (the Goals drawer on a phone): what you planned, oldest first. Tap an
+  // item to do it; ✕ takes it off. Things that stopped being true drop off by themselves (Clarity.todo).
+  let todoEl = null, todoSig = '';
+  function refreshTodo(force) {
+    if (!sim) return; const right = $('right'); if (!right || !document.createElement) return;
+    if (!todoEl) { todoEl = document.createElement('section'); todoEl.id = 'todobox'; if (todoEl.setAttribute) todoEl.setAttribute('aria-label', 'Your list'); const gb = $('goalsbox'); if (gb && gb.parentNode === right && right.insertBefore) right.insertBefore(todoEl, gb); else if (right.appendChild) right.appendChild(todoEl);
+      if (todoEl.addEventListener) todoEl.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
+        if (b.dataset.tododel) { Clarity.todoRemove(sim, b.dataset.tododel); sfx('ui'); refreshTodo(true); return; }
+        if (b.dataset.todo) { const t = Clarity.todo(sim).find(x => x.id === b.dataset.todo); if (!t) return; const r = Clarity.todoDo(sim, t.id);
+          if (r.ui) { sfx('ui'); uiAct(r.ui); } else { sfx(r.ok ? 'build' : 'bad'); say(r.msg); } refreshTodo(true); refreshAll(true); } }); }
+    const L = Clarity.todo(sim), sig = L.map(t => t.id + t.title).join('|') + '|' + Math.floor(sim.cash / 25); if (!force && sig === todoSig) return; todoSig = sig;
+    if (todoEl.classList) todoEl.classList.toggle('hidden', !L.length);
+    todoEl.innerHTML = L.length ? `<h3><span>\u{1F4DD} Your list</span><em>${L.length}</em></h3>` + L.slice(0, 6).map(t => `<div class="todo"><button class="tdo" data-todo="${t.id}" title="Do it now">${t.icon} ${t.title}<small>${t.label || 'Do it'}</small></button><button class="tdel" data-tododel="${t.id}" aria-label="Take it off the list" title="Take it off the list">✕</button></div>`).join('') + (L.length > 6 ? `<p class="muted" style="margin:2px 0;font-size:12px">+${L.length - 6} more</p>` : '') : '';
   }
 
   // ------------------------------------------------------------------ right panel
@@ -1011,7 +1095,7 @@
       if (e.type === 'prizecounter') h += `<div class="row"><span>Prizes in stock</span><b class="${Sim.prizeStockTotal(sim) <= 0 ? 'neg' : ''}">${Sim.prizeStockTotal(sim)}</b></div><div class="btns"><button id="i-prizes">Restock (Data)</button></div>`;
       if (e.type === 'desk') { const L = Sim.deskLine(sim, e.id), ck = Sim.deskClerk(sim, e.id), dep = sim.policy && sim.policy.deposit;
         h += `<div class="row"><span>Waiting</span><b>${L.length} part${L.length === 1 ? 'y' : 'ies'}</b></div><div class="row"><span>Checked in so far</span><span>${(sim.stats.checkins || 0)}${(sim.desk && sim.desk.lost) ? ' · ' + sim.desk.lost + ' walked out' : ''}</span></div><div class="row"><span>Clerk</span><span>${ck ? ck.name : Sim.clerkUnlocked(sim) ? 'None: hire one (Staff tab)' : 'From day ' + Sim.DESK.clerk + ' (or 30 check-ins)'}</span></div>`;
-        h += `<div class="row"><span>Buzz</span><b>${Math.round(sim.buzz || 0)}</b></div>${meter(sim.buzz || 0)}<div class="btns">${L.length ? '<button id="i-checkin">Check in next party</button>' : ''}<button id="i-deposit">${dep ? 'Shoe deposit: ON' : 'Shoe deposit: off'}</button><button id="i-theme" ${Sim.promoStatus(sim, 'theme').ok ? '' : 'disabled'} title="${Sim.PROMOS.theme.blurb}">Theme Night ${money(Sim.PROMOS.theme.cost)}</button><button id="i-promo" ${Sim.promoStatus(sim, 'promo').ok ? '' : 'disabled'} title="${Sim.PROMOS.promo.blurb}">Flyers ${money(Sim.PROMOS.promo.cost)}</button></div>`;
+        h += `<div class="row"><span>Buzz</span><b>${Math.round(sim.buzz || 0)}</b></div>${meter(sim.buzz || 0)}<div class="btns"><button id="i-lanes">\u{1F3B3} Lane schedule</button>${L.length ? '<button id="i-checkin">Check in next party</button>' : ''}<button id="i-deposit">${dep ? 'Shoe deposit: ON' : 'Shoe deposit: off'}</button><button id="i-theme" ${Sim.promoStatus(sim, 'theme').ok ? '' : 'disabled'} title="${Sim.PROMOS.theme.blurb}">Theme Night ${money(Sim.PROMOS.theme.cost)}</button><button id="i-promo" ${Sim.promoStatus(sim, 'promo').ok ? '' : 'disabled'} title="${Sim.PROMOS.promo.blurb}">Flyers ${money(Sim.PROMOS.promo.cost)}</button></div>`;
         const cps = (sim.coupons || []).filter(c => c.day >= sim.day);
         h += `<h4>\u{1F39F} Coupon days</h4><p class="muted" style="margin:0 0 3px">${Sim.COUPON.pct}% off games and shoes: a crowd of budget guests, less from each.</p>${cps.map(c => `<div class="row"><span>Day ${c.day}${c.day === sim.day ? ' (today!)' : ''}</span><span>${c.pct}% off</span></div>`).join('')}<div class="btns"><button id="i-cp1">Tomorrow</button><button id="i-cp2">Day ${sim.day + 2}</button><button id="i-cp3">Day ${sim.day + 3}</button></div>`; }
       if (d.kind === 'attraction') h += `<div class="row"><span>Age · appeal</span><span>${e.age || 0} days · ${Math.round(e.nov === undefined ? 100 : e.nov)}%</span></div><div class="row"><span>Best repair now</span><span>${Sim.maxCond(e)}%</span></div>`;
@@ -1026,12 +1110,13 @@
       const pr = $('i-price'); if (pr) pr.oninput = () => { Sim.setPrice(sim, e.id, +pr.value); $('i-pv').textContent = money(e.price); };
       const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) { Clarity.remember(sim, { k: 'repair', id: e.id }); advSig = ''; renderAdvisor(); } };
       const ip = $('i-prizes'); if (ip) ip.onclick = () => { sfx('ui'); dataModal('prizes'); };
-      { const b = $('i-restore'); if (b) b.onclick = () => { const r = Sim.restore(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) toast(r.reason); el._h = ''; }; }
-      { const b = $('i-renew'); if (b) b.onclick = () => { const r = Sim.renew(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) toast('Replaced: good as new.'); else if (r.reason) toast(r.reason); el._h = ''; }; }
+      { const b = $('i-restore'); if (b) b.onclick = () => { const r = Sim.restore(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
+      { const b = $('i-renew'); if (b) b.onclick = () => { const r = Sim.renew(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) say('Replaced: good as new.'); else if (r.reason) say(r.reason); el._h = ''; }; }
+      { const b = $('i-lanes'); if (b) b.onclick = () => { sfx('ui'); calendarModal({ tab: 'lanes' }); }; }
       { const b = $('i-checkin'); if (b) b.onclick = () => { const L = Sim.deskLine(sim, e.id); if (L.length) { deskTake = L[0].id; deskHide = 0; refreshDeskCard(true); } }; }
-      { const b = $('i-deposit'); if (b) b.onclick = () => { Sim.setPolicy(sim, 'deposit', !(sim.policy && sim.policy.deposit)); sfx('ui'); toast(sim.policy.deposit ? 'Shoe deposit on: rental shoes come back (guests grumble a little).' : 'Shoe deposit off.'); el._h = ''; }; }
-      for (const k of [1, 2, 3]) { const b = $('i-cp' + k); if (b) b.onclick = () => { const r = Sim.scheduleCoupon(sim, sim.day + k); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) toast(r.reason); el._h = ''; }; }
-      for (const id of ['theme', 'promo']) { const b = $('i-' + id); if (b) b.onclick = () => { const r = Sim.runPromo(sim, id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); el._h = ''; }; }
+      { const b = $('i-deposit'); if (b) b.onclick = () => { Sim.setPolicy(sim, 'deposit', !(sim.policy && sim.policy.deposit)); sfx('ui'); say(sim.policy.deposit ? 'Shoe deposit on: rental shoes come back (guests grumble a little).' : 'Shoe deposit off.'); el._h = ''; }; }
+      for (const k of [1, 2, 3]) { const b = $('i-cp' + k); if (b) b.onclick = () => { const r = Sim.scheduleCoupon(sim, sim.day + k); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
+      for (const id of ['theme', 'promo']) { const b = $('i-' + id); if (b) b.onclick = () => { const r = Sim.runPromo(sim, id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
       $('i-move').onclick = () => startMove(e.id);
       { const b = $('i-rot'); if (b) b.onclick = () => { rotateSel(); }; }
       $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
@@ -1053,8 +1138,8 @@
       el.innerHTML = `<h4>${e.name} the ${STAFF_DEFS[e.type].name}</h4><div class="row"><span>Skill</span><span>${stars(e.skill)}</span></div><div class="row"><span>Quirk</span><span>${traitTxt(e.trait)}</span></div>
         <div class="row"><span>Mood</span><span>${Math.round(e.mood)}</span></div>${meter(e.mood)}<div class="row"><span>Wage</span><span>${money(e.wage)}/day</span></div>
         <div class="row"><span>Doing</span><span>${e.state}</span></div><div class="btns"><button id="i-train" ${e.skill >= 5 ? 'disabled' : ''}>Train ${e.skill >= 5 ? '' : money(Sim.trainCost(e))}</button><button id="i-raise">Raise</button><button id="i-fire">Fire</button></div>`;
-      $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) toast(r.reason); };
-      $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) toast(r.reason); };
+      $('i-train').onclick = () => { const r = Sim.trainStaff(sim, e.id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
+      $('i-raise').onclick = () => { const r = Sim.raiseStaff(sim, e.id); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok && r.reason) say(r.reason); };
       $('i-fire').onclick = () => { Sim.fire(sim, e.id); sel = null; sfx('ui'); };
     }
   }
@@ -1160,26 +1245,33 @@ body.bigtext #advisor{zoom:1.18}`;
     return advEl;
   }
   function focusTile(x, y) { // pan the camera to a tile and ping it
-    cam.z = Math.max(cam.z, 1.1); cam.x = x * T - canvas.width / cam.z / 2; cam.y = y * T - canvas.height / cam.z / 2; clampCam();
+    // Dec 8 2026 ("controls go crazy"): it used to jump straight to 1.1x (4x closer than the whole floor on a phone) from
+    // wherever you were. Now it keeps your zoom unless you are far out (then a little closer than Center), and glides there.
+    const f = sim ? plotFit() : { z: 1.1 }, z = Math.max(VS, Math.min(ZMAX, cam.z < f.z * 0.95 ? f.z * 1.25 : cam.z)), keep = { x: cam.x, y: cam.y, z: cam.z };
+    cam.z = z; cam.x = x * T - canvas.width / z / 2; cam.y = y * T - canvas.height / z / 2; clampCam(); const to = { x: cam.x, y: cam.y, z: cam.z }; Object.assign(cam, keep); camGo(to, 0.35);
     focusPulse = { x, y, t: 0 };
   }
+  const compactUI = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)').matches);
+  function drawer(which) { const b = document.body; if (!b || !b.classList || !compactUI()) return; b.classList.toggle('dock-left', which === 'left'); b.classList.toggle('dock-right', which === 'right'); }
   function uiAct(a) { // actions the advisor cannot do for you (it can only point)
-    if (a.k === 'tool') { if (!Sim.isUnlocked(sim, a.type)) return; tab = DEFS[a.type].cat; tool = a.type; moving = null; sel = null; buildTabs(); updateGhost(); toast('Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
-    else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); }
+    if (a.k === 'tool') { if (!DEFS[a.type]) return; if (!Sim.isUnlocked(sim, a.type)) { sfx('bad'); say('Locked: ' + DEFS[a.type].name + ' needs ' + DEFS[a.type].unlock + ' star' + (DEFS[a.type].unlock > 1 ? 's' : '') + '.'); return; }
+      tab = DEFS[a.type].cat; tool = a.type; placeRot = 0; moving = null; sel = null; buildTabs(); drawer(''); updateGhost(); say(sim.cash < Sim.costOf(sim, a.type) ? 'Need ' + money(Sim.costOf(sim, a.type)) + ' for the ' + DEFS[a.type].name + ' (you have ' + money(sim.cash) + ').' : 'Drag the ' + DEFS[a.type].name + ' where it should go, then press ✓ Buy.'); }
+    else if (a.k === 'staff') { tab = 'staff'; tool = null; buildTabs(); drawer('left'); say('The Staff tab: hire, shifts and the weekly calendar.'); } // Dec 8 2026: on a phone the drawer opens (before, nothing seemed to happen)
     else if (a.k === 'data') dataModal(a.tab);
+    else if (a.k === 'lanes') calendarModal({ tab: 'lanes' });
     else if (a.k === 'desk') { if (calm()) { const e = ((sim.desk && sim.desk.q) || []).find(x => x.id === a.id); if (e) doTap({ kind: 'obj', id: e.desk }, { lane: Sim.deskInfo(sim, e).suggest || 0, entry: e.id }); } else { deskTake = a.id; refreshDeskCard(true); } }
-    else if (a.k === 'cal') calendarModal();
+    else if (a.k === 'cal') calendarModal(a.holes ? { holes: true } : undefined);
     else if (a.k === 'problem') { if (calm()) doTap({ kind: 'problem', id: a.id }); else problemModal(a.id); }
   }
   function advisorDo(inModal) { // the "Do it" button. Returns 'closed' when it closed the Data screen.
-    if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) return;
+    if (!sim) return; const adv = Clarity.best(sim); if (!adv.act) { say(adv.hand ? 'Hand this one to the staff, or Plan it.' : 'Nothing to do for this one right now.'); return; }
     const r = Clarity.doIt(sim, adv);
     if (r.ui) {
       sfx('ui'); let closed = false;
-      if (inModal && modalOpen) { if (r.ui.k === 'data') { dataTab = r.ui.tab; return; } closeModal(); closed = true; }
+      if (modalOpen) { if (inModal && r.ui.k === 'data') { dataTab = r.ui.tab; return; } closeModal(); closed = true; }
       uiAct(r.ui); refreshAll(true); return closed ? 'closed' : undefined;
     }
-    sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'Coach Spare: ' + r.msg : r.msg); refreshAlerts(true); refreshAll(true);
+    sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); refreshAlerts(true); refreshAll(true);
   }
   function refreshAlerts(force) {
     curAlerts = Sim.alerts(sim);
@@ -1200,27 +1292,42 @@ body.bigtext #advisor{zoom:1.18}`;
     el.classList.toggle('hidden', !!tutActive && !tr.total);
     const adv = showCard ? Clarity.best(sim) : null, min = settings.advisorMin != null ? !!settings.advisorMin : (typeof matchMedia === 'function' && matchMedia('(max-width: 700px), (max-height: 520px)').matches); // on a phone Coach Spare starts as a one-line chip so he doesn't cover the floor (Andy, Dec 5, 2026); tap it to open
     const rec = showCard ? Clarity.recent(sim) : [];
-    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive]);
+    const sig = JSON.stringify([adv && adv.id, adv && adv.title, adv && adv.label, adv && adv.fire, adv && adv.hand && adv.hand.label, advWhy, min, advFire, rec, tr.rows.map(r => r.id + r.n + r.text), tr.onFire, tr.headsUp, !!tutActive, showCard && (Clarity.ticker(sim) || {}).text, Clarity.onFire(sim).map(f => f.id).join(), adv && adv.fire ? ((Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) || {}).title || '') : '']);
     if (sig === advSig) return; advSig = sig;
     let h = '';
+    // Dec 8 2026 (Andy: "less DO THIS NOW and more HERE'S THE NEXT THING ON YOUR LIST and leave ON FIRE for things that
+    // are costing me money now"): a calm "Next on your list" card, the red ON FIRE one only for Clarity.onFire. Every card
+    // has something to press: Do it now, Plan it (Your list), and where it fits, hand it to staff.
+    const fireN = Clarity.onFire(sim).length, tick = showCard ? Clarity.ticker(sim) : null, esc = (t) => String(t || '').replace(/"/g, '&quot;');
     if (adv && adv.id !== 'all-good') {
-      const urgent = adv.pri >= 80;
-      if (min) h += `<button class="adv-mini" data-adv="min" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} Coach Spare: ${adv.title}</button>`;
-      else h += `<div class="adv-card ${urgent ? 'urgent' : ''}" role="status" aria-label="Coach Spare's advice"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${urgent ? '⚠ Urgent' : adv.pri >= 50 ? 'Soon' : 'Tip'}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${adv.why.replace(/"/g, '&quot;')}">${adv.icon} ${adv.title}</div>${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${adv.why.replace(/"/g, '&quot;')}">${adv.label || 'Do it'}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="later" title="Ask again in a minute">Later</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
+      const fire = !!adv.fire, pill = fire ? '\u{1F525} On fire: costing money' : '\u{1F4DD} Next on your list';
+      if (min) h += `<button class="adv-mini ${fire ? 'fire' : 'next'}" data-adv="min" title="${esc(adv.why)}">${fire ? '\u{1F525}' : '\u{1F4DD}'} ${adv.icon} ${fire ? '' : 'Next: '}${adv.title}</button>`;
+      else h += `<div class="adv-card ${fire ? 'fire' : 'next'}" role="status" aria-label="Coach Spare's advice: ${fire ? 'on fire' : 'next on your list'}"><div class="adv-h"><b>💡 Coach Spare</b><span class="pill">${pill}</span><button data-adv="min" title="Minimise" aria-label="Minimise Coach Spare">–</button></div><div class="adv-t" title="${esc(adv.why)}">${adv.icon} ${adv.title}</div>${fire && adv.fireText ? `<div class="adv-why" style="color:#ffb08f;font-weight:700">\u{1F525} ${adv.fireText}</div>` : ''}${advWhy ? `<div class="adv-why">${adv.why}</div>` : ''}<div class="adv-b">${adv.act ? `<button class="go" data-adv="do" title="${esc(adv.why)}">${adv.label || 'Do it'}</button><button class="plan" data-adv="plan" title="Put it on Your list (on the right) and show the next thing">\u{1F4DD} Plan it</button>` : ''}${adv.hand ? `<button class="hand" data-adv="hand" title="Hand it to the staff">\u{1F477} ${adv.hand.label}</button>` : ''}${adv.focus ? '<button data-adv="show" title="Move the camera there">Show me</button>' : ''}<button data-adv="why" title="Why is this the top tip?">${advWhy ? 'Hide why' : 'Why?'}</button><button data-adv="dismiss" title="Hide this tip for two days" aria-label="Dismiss this tip">✕</button></div></div>`;
     }
+    // under an ON FIRE card, the calm next thing on your list stays in view (one line, with its own buttons)
+    const nxt = adv && adv.fire && !min ? Clarity.advise(sim).find(c => !c.fire && c.id !== adv.id && c.act) : null;
+    if (nxt) h += `<div class="adv-card next small" role="status" aria-label="Then, next on your list"><div class="adv-t" style="margin:0 0 3px;font-size:12px" title="${esc(nxt.why)}"><span class="pill" style="font-size:10px;padding:0 6px;border-radius:9px;background:#7b6cff;color:#fff;font-weight:800">\u{1F4DD} Then, next on your list</span> ${nxt.icon} ${nxt.title}</div><div class="adv-b"><button class="go" data-adv2="do">${nxt.label || 'Do it'}</button><button class="plan" data-adv2="plan">\u{1F4DD} Plan it</button></div></div>`;
+    if (tick && !min) h += `<div class="adv-tick" role="note" title="${esc(tick.text)}">${tick.icon} ${tick.text}</div>`; // words only: a one-line ticker, never a card
     if (rec.length && !min) h += '<div class="adv-again"><small>Again:</small>' + rec.map(r => `<button data-again="${r.i}" ${r.ok ? '' : 'disabled'} title="Also in ${r.where}">↻ ${r.label}</button>`).join('') + '</div>';
-    if (tr.total) h += `<button class="adv-chip ${tr.onFire ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${tr.onFire ? '⛔ ' + tr.onFire + ' on fire' : ''}${tr.onFire && tr.headsUp ? ' · ' : ''}${tr.headsUp ? '⚠ ' + tr.headsUp + ' heads-up' : ''} ${advFire ? '▴' : '▾'}</button>`;
-    if (tr.total && advFire) h += '<div class="adv-list">' + tr.rows.map(alertRowHTML).join('') + (tr.hiddenRows ? `<div class="muted"><small>+${tr.hiddenRows} more problem group${tr.hiddenRows > 1 ? 's' : ''} in Data &gt; Summary</small></div>` : '') + '</div>';
+    const listN = tr.total - (tr.fireRows || 0);
+    if (tr.total || fireN) h += `<button class="adv-chip ${fireN ? 'bad' : 'warn'}" data-adv="fire" aria-expanded="${advFire}" title="Click to ${advFire ? 'hide' : 'see'} the list">${fireN ? '\u{1F525} ' + fireN + ' costing money' : ''}${fireN && listN > 0 ? ' · ' : ''}${listN > 0 ? '\u{1F4DD} ' + listN + ' to look at' : ''} ${advFire ? '▴' : '▾'}</button>`;
+    if ((tr.total || fireN) && advFire) h += '<div class="adv-list">' + Clarity.onFire(sim).map(f => `<div class="arow" data-sev="fire" style="display:flex;gap:6px;align-items:center;margin:4px 0;text-align:left"><span aria-hidden="true">\u{1F525}</span><span style="flex:1"><b style="color:#ff8a5c">On fire:</b> ${f.text}</span>${f.focus ? `<button data-focus="${f.focus.x.toFixed(1)},${f.focus.y.toFixed(1)}" style="${sbtn}">Show</button>` : ''}</div>`).join('') + tr.rows.map(alertRowHTML).join('') + (tr.hiddenRows ? `<div class="muted"><small>+${tr.hiddenRows} more in Data &gt; Summary <button data-dtab="summary" style="${sbtn}">Open</button></small></div>` : '') + '</div>';
     el.innerHTML = h;
     el.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => {
       const a = b.dataset.adv; sfx('ui');
-      if (a === 'do') advisorDo(); else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); }
+      if (a === 'do') advisorDo(); else if (a === 'show') { const c = Clarity.best(sim); if (c.focus) focusTile(c.focus.x, c.focus.y); else say('Nothing to show on the floor for this one.'); }
+      else if (a === 'plan') { const c = Clarity.best(sim), r = Clarity.planIt(sim, c); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); advSig = ''; refreshAlerts(true); refreshTodo(true); }
+      else if (a === 'hand') { const c = Clarity.best(sim); if (c.hand) { const r = Clarity.perform(sim, c.hand.act); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Handed over: ' + r.msg : r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); } }
       else if (a === 'why') { advWhy = !advWhy; advSig = ''; renderAdvisor(); } else if (a === 'fire') { advFire = !advFire; advSig = ''; renderAdvisor(); }
       else if (a === 'min') { settings.advisorMin = !settings.advisorMin; Platform.saveSettings(settings); advSig = ''; renderAdvisor(); }
-      else if (a === 'later') { Clarity.snooze(sim, Clarity.best(sim).id, 60); advSig = ''; refreshAlerts(true); }
-      else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); toast('Tip hidden for two days. Turn tips back on in Settings.'); }
+      else if (a === 'dismiss') { Clarity.dismiss(sim, Clarity.best(sim).id); advSig = ''; refreshAlerts(true); say('Tip hidden for two days. Turn tips back on in Settings.'); }
     });
-    el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const r = Clarity.again(sim, +b.dataset.again); sfx(r.ok ? 'build' : 'bad'); toast(r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); });
+    el.querySelectorAll('[data-afix]').forEach(b => b.onclick = () => alertFixDo(b.dataset.afix));
+    el.querySelectorAll('[data-adv2]').forEach(b => b.onclick = () => { const a = Clarity.best(sim), c = a.fire ? Clarity.advise(sim).find(x => !x.fire && x.id !== a.id && x.act) : null; if (!c) return; sfx('ui');
+      if (b.dataset.adv2 === 'plan') { const r = Clarity.planIt(sim, c); say(r.msg + (r.ok ? ' (Your list, on the right)' : '')); refreshTodo(true); }
+      else { const r = Clarity.perform(sim, c.act); if (r.ui) uiAct(r.ui); else { sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Coach Spare: ' + r.msg : r.msg); } }
+      advSig = ''; refreshAlerts(true); refreshAll(true); });
+    el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => { const r = Clarity.again(sim, +b.dataset.again); sfx(r.ok ? 'build' : 'bad'); say(r.msg); advSig = ''; refreshAlerts(true); refreshAll(true); });
     el.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { sfx('ui'); const [fx, fy] = b.dataset.focus.split(',').map(Number); focusTile(fx, fy); });
     el.querySelectorAll('[data-asnooze]').forEach(b => b.onclick = () => { sfx('ui'); Clarity.snoozeAlert(sim, b.dataset.asnooze); advSig = ''; refreshAlerts(true); });
     el.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { sfx('ui'); dataModal(b.dataset.dtab); });
@@ -1244,7 +1351,7 @@ body.bigtext #advisor{zoom:1.18}`;
       refreshAlerts(force);
     }
     $('hint').textContent = hint(); refreshTutorial();
-    if (force || hudT <= 0) { hudT = 0.3; refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); if (hoverHit) showHover(); }
+    if (force || hudT <= 0) { hudT = 0.3; refreshItems(); refreshStaffTab(); refreshLand(); refreshGoals(); refreshInspector(); refreshTodo(); if (hoverHit) showHover(); const ms = Clarity.milestone(sim); if (ms) celebrate(ms); }
   }
 
   // ------------------------------------------------------------------ events from sim
@@ -1252,6 +1359,7 @@ body.bigtext #advisor{zoom:1.18}`;
     const evs = sim.events; sim.events = [];
     for (const ev of evs) {
       Clarity.logEvent(sim, ev); // the day's log, read at closing time
+      { const cel = Clarity.celebrationFor(sim, ev); if (cel) celebrate(cel); } // a first contract, a birthday party, a tournament... (Dec 8 2026)
       if (calm() && calmEvent(ev)) continue;
       switch (ev.type) {
         case 'pa': $('pa').textContent = ev.text; break;
@@ -1303,6 +1411,39 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     return false;
   }
+  // ------------------------------------------------------------------ celebrations (Dec 8 2026)
+  // Andy: "the feeling of fulfilling my first contract and tournament are exhilarating, let's highlight those
+  // celebrations more. a successful playdate or birthday party should be a big deal." A short joyful moment, never a
+  // card to dismiss: a big banner, fireworks and confetti over the party's lane (or the desk), the guests there jumping
+  // and cheering, disco lights on the spot, a cheer. About 3 s in REAL time (so it reads the same at the fastest speed);
+  // tap the banner to skip it. One at a time; the game never pauses. What it is about comes from Clarity.celebrationFor.
+  let celeQ = [], celeNow = null, celeEl = null; const cheers = new Map();
+  function celebrate(c) { if (!c || mode !== 'play') return; celeQ.push(c); if (celeQ.length > 4) celeQ.shift(); if (!celeNow) nextCele(); }
+  function nextCele() {
+    celeNow = celeQ.shift() || null;
+    if (!celeNow) { if (celeEl) celeEl.className = 'gone'; return; }
+    const c = celeNow; c.t0 = performance.now(); c.dur = (c.big ? 3 : 2.4) * 1000; c.fx = 0;
+    if (!celeEl && document.createElement) { celeEl = document.createElement('button'); celeEl.id = 'celebrate'; celeEl.type = 'button'; celeEl.title = 'Tap to skip'; celeEl.onclick = () => { sfx('ui'); nextCele(); }; const st = $('stage'); if (st && st.appendChild) st.appendChild(celeEl); }
+    if (celeEl) { celeEl.innerHTML = `<span class="ce-i" aria-hidden="true">${c.icon}</span><span class="ce-t">${c.title}</span>${c.line ? `<span class="ce-l">${c.line}</span>` : ''}`; celeEl.className = 'on ' + (c.kind || ''); if (celeEl.setAttribute) celeEl.setAttribute('aria-label', c.title + (c.line ? ', ' + c.line : '') + '. Tap to skip.'); }
+    sfx('star'); sfx('cheer', { crowd: 1 }); setTimeout(() => sfx('pop'), 260);
+    const until = c.t0 + c.dur; if (sim) { for (const id of (c.guests || [])) cheers.set(id, until); for (const g of sim.guests) if (g.delay <= 0 && Math.hypot(g.x - c.x, g.y - c.y) < 6) cheers.set(g.id, until); }
+    burst(c.x, c.y, c.big ? 70 : 40);
+  }
+  // confetti over a spot (world tiles) and a firework now and then while the moment lasts
+  function burst(x, y, n) { if (settings.reduceMotion) return; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 170; bits.push({ x: x * T, y: y * T - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: 0, c: `hsl(${Math.random() * 360},95%,62%)` }); } }
+  function stepCele() {
+    if (!celeNow) return; const c = celeNow, el = performance.now() - c.t0;
+    if (el >= c.dur) { nextCele(); return; }
+    if (!settings.reduceMotion && el > c.fx * 420 + 300) { c.fx++; const ox = (Math.random() - 0.5) * 5, oy = -2 - Math.random() * 3; burst(c.x + ox, c.y + oy, 26); sfx('pop', { x: c.x, y: c.y }); }
+  }
+  // disco lights on the spot while it lasts (2D world space; render3d draws them projected)
+  function celeLights(c2, at, k, now) {
+    const c = celeNow; if (!c || settings.reduceMotion) return; const f = 1 - (performance.now() - c.t0) / c.dur; if (f <= 0) return;
+    const p = at(c.x * T, c.y * T); c2.save(); c2.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) { const a = now * 2.2 + i * 1.05, r = (34 + 20 * Math.sin(now * 3 + i)) * k; c2.fillStyle = `hsla(${(now * 160 + i * 60) % 360},95%,60%,${0.22 * Math.min(1, f * 2)})`; c2.beginPath(); c2.arc(p.x + Math.cos(a) * 30 * k, p.y + Math.sin(a) * 18 * k, r, 0, 7); c2.fill(); }
+    c2.restore();
+  }
+  const cheering = (g) => { const u = cheers.get(g.id); if (u === undefined) return 0; if (u < performance.now()) { cheers.delete(g.id); return 0; } return 1; };
   function shortLine(t) { t = String(t || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(); const m = /^[^.!?]*[.!?]/.exec(t); t = m ? m[0] : t; return t.length > 46 ? t.slice(0, 44) + '…' : t; }
   // a speech bubble on the floor (world tiles), drawn by the renderer and gone after a few seconds
   let says = [];
@@ -1368,9 +1509,9 @@ body.bigtext #advisor{zoom:1.18}`;
   }
   function confirmPlace(keepTool) {
     if (!sim || !activeType()) return false; const p = ghostPos();
-    if (moving) { const r = Sim.move(sim, moving, p.x, p.y, placeRot); if (r.ok) { moving = null; pend = null; sfx('build'); refreshAll(true); return true; } sfx('bad'); toast(r.reason); return false; }
+    if (moving) { const r = Sim.move(sim, moving, p.x, p.y, placeRot); if (r.ok) { moving = null; pend = null; sfx('build'); refreshAll(true); return true; } sfx('bad'); say(r.reason); return false; }
     const placed = tool, r = Sim.place(sim, tool, p.x, p.y, placeRot);
-    if (!r.ok) { sfx('bad'); toast(r.reason); return false; }
+    if (!r.ok) { sfx('bad'); say(r.reason); return false; }
     sfx('build'); pend = null;
     // attractions and amenities drop the tool after one (a first-timer built three lanes by clicking on); decor keeps it for rows. Shift keeps any tool.
     if (!keepTool && DEFS[placed].cat !== 'decor') { tool = null; refreshItems(); if (DEFS[placed].kind !== 'decor') toast(DEFS[placed].name + ' built. Click it to see its numbers, or pick the next thing.'); }
@@ -1435,20 +1576,24 @@ body.bigtext #advisor{zoom:1.18}`;
   const canHover = !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
   canvas.addEventListener('mousemove', (e) => { if (!canHover || !sim) return; hoverHit = hitAt(mouse.px, mouse.py); showHover(e.clientX, e.clientY); });
   canvas.addEventListener('mouseleave', () => { hoverHit = null; if (hoverEl) hoverEl.classList.add('hidden'); });
-  let pan = null; const keysDown = new Set();
+  let pan = null, lastEmpty = null; const keysDown = new Set();
   canvas.addEventListener('wheel', (e) => {
     if (mode !== 'play' || modalOpen) return; if (e.preventDefault) e.preventDefault();
-    const r = canvas.getBoundingClientRect();
-    zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, (e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height); updateGhost();
+    const r = canvas.getBoundingClientRect(); glide = null;
+    // proportional to how far the wheel turned (Dec 8 2026: a trackpad sends dozens of small events, each used to zoom 15%)
+    const dy = (e.deltaY || 0) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), f = Math.max(1 / 1.15, Math.min(1.15, Math.exp(-dy * 0.0015)));
+    zoomAt(f, (e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height); updateGhost();
   }, { passive: false });
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 1 || e.button === 2) { if (e.preventDefault) e.preventDefault(); pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false }; } });
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 1 || e.button === 2) { if (e.preventDefault) e.preventDefault(); glide = null; pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false }; } });
   canvas.addEventListener('mousemove', (e) => {
-    if (!pan) return; const r = canvas.getBoundingClientRect(), k = canvas.width / r.width / cam.z;
+    if (!pan) return; if (e.buttons !== undefined && !(e.buttons & 6)) { pan = null; return; } // the button came up outside the window: the drag is over (Dec 8 2026: the view kept sliding with the mouse, "controls go crazy")
+    const r = canvas.getBoundingClientRect(), k = canvas.width / r.width / cam.z;
     const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 5) pan.moved = true;
     if (pan.moved) { cam.x = pan.cx - dx * k; cam.y = pan.cy - dy * k; clampCam(); }
   });
   window.addEventListener('mouseup', () => { if (pan && pan.moved) pan.justPanned = true; setTimeout(() => { pan = null; }, 0); });
-  $('z-in').onclick = () => { zoomAt(1.25); sfx('ui'); }; $('z-out').onclick = () => { zoomAt(1 / 1.25); sfx('ui'); }; $('z-fit').onclick = () => { fitView(); sfx('ui'); };
+  $('z-in').onclick = () => { glide = null; zoomAt(1.25); sfx('ui'); }; $('z-out').onclick = () => { glide = null; zoomAt(1 / 1.25); sfx('ui'); }; $('z-fit').onclick = () => { centerView(); sfx('ui'); };
+  { const zf = $('z-fit'); if (zf && zf.setAttribute) { zf.setAttribute('title', 'Center: fit your floor on screen (0). Again: the whole lot.'); zf.setAttribute('aria-label', 'Center the view on your floor'); } }
   if ($('z-3d')) $('z-3d').onclick = () => { sfx('ui'); setView3d(!settings.view3d); };
   canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
   // right-click: while placing it turns the item (Esc or ✕ cancels); otherwise, in calm play, the choices at the object
@@ -1474,21 +1619,22 @@ body.bigtext #advisor{zoom:1.18}`;
     if (!hit) { const o = sim.objects.find(q => fx >= q.x && fx < q.x + q.w && fy >= q.y - (q.type === 'lane' ? 0.55 : 0) && fy < q.y + q.h); if (o) hit = { kind: 'obj', id: o.id }; }
     if (!hit && sim) { const tx = Math.floor(fx), ty = Math.floor(fy), nx = Sim.PLOTS[sim.plot + 1], P = Sim.PLOTS[sim.plot];
       if (nx && !Sim.walkable(sim, tx, ty) && tx >= nx.x0 && tx < nx.x1 && ty >= nx.y0 && ty < nx.y1 && !(tx >= P.x0 && tx < P.x1 && ty >= P.y0 && ty < P.y1)) { sfx('ui'); landModal(); return; } }
+    if (!hit) { const now = performance.now(); if (lastEmpty && now - lastEmpty.t < 400 && Math.hypot(e.clientX - lastEmpty.x, e.clientY - lastEmpty.y) < 36) { lastEmpty = null; centerView(); sfx('ui'); return; } lastEmpty = { t: now, x: e.clientX, y: e.clientY }; } // double-tap empty floor: Center (Dec 8 2026)
     sel = hit; sfx('ui'); refreshInspector();
     if (hit && hit.kind === 'obj') { const o = sim.objects.find(q => q.id === hit.id); if (o && o.type === 'scoreboard') scoreboardModal();
-      if (o && o.type === 'desk') { const L = Sim.deskLine(sim, o.id); if (L.length) { deskTake = L[0].id; refreshDeskCard(true); } else toast('Nobody is waiting at the Front Desk.'); } }
+      if (o && o.type === 'desk') { const L = Sim.deskLine(sim, o.id); if (L.length) { deskTake = L[0].id; refreshDeskCard(true); } else say('Nobody is waiting at the Front Desk.'); } }
   });
 
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; tool = null; sfx('ui'); buildTabs(); });
   document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { setSpeed(+b.dataset.speed); });
   $('btn-data').onclick = () => { if (mode === 'play') dataModal(); };
-  $('btn-contracts').onclick = () => { if (mode === 'play') { if (!Sim.contractsOpen(sim)) { toast('Contracts unlock at 1 star.'); return; } dataModal('contracts'); } };
+  $('btn-contracts').onclick = () => { if (mode === 'play') { if (!Sim.contractsOpen(sim)) { say('Contracts unlock at 1 star.'); return; } dataModal('contracts'); } };
   $('btn-menu').onclick = () => { if (mode === 'play') pauseMenu(); };
   function startMove(id) { if (!sim || !sim.objects.some(o => o.id === id)) return; moving = id; placeRot = Sim.rotOf(sim.objects.find(o => o.id === id)); tool = null; sfx('ui'); refreshItems(); updateGhost(); }
   function setSpeed(s) { if (mode !== 'play') return; speed = s; if (s) lastSpeed = s; sfx('ui'); }
   window.addEventListener('keyup', (e) => { keysDown.delete(e.key); });
   window.addEventListener('keydown', (e) => {
-    if (mode === 'play' && !modalOpen) { if (keyIs(e, 'zoomIn')) { zoomAt(1.25); return; } if (keyIs(e, 'zoomOut')) { zoomAt(1 / 1.25); return; } if (keyIs(e, 'fit')) { fitView(); return; } if (e.key.startsWith('Arrow')) { keysDown.add(e.key); if (e.preventDefault) e.preventDefault(); return; } }
+    if (mode === 'play' && !modalOpen) { if (keyIs(e, 'zoomIn')) { zoomAt(1.25); return; } if (keyIs(e, 'zoomOut')) { zoomAt(1 / 1.25); return; } if (keyIs(e, 'fit')) { centerView(); return; } if (e.key.startsWith('Arrow')) { keysDown.add(e.key); if (e.preventDefault) e.preventDefault(); return; } }
     if (bo && (e.key === ' ' || e.key === 'Enter')) { if (e.preventDefault) e.preventDefault(); boLock(); return; }
     if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
     if (e.key === 'Escape') {
@@ -1677,8 +1823,9 @@ body.bigtext #advisor{zoom:1.18}`;
       const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && (q.anim.plan ? Sim.bowlerOnLane(q, g.id) : q.anim.guest === g.id));
       if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lo.x * T + lo.w * T / 2, lo.y * T + lo.h * T - 24, 14, 0, 7); ctx.stroke(); } return; }
     }
-    const gp = guestXY(g), x = gp.x, y = gp.y - (gp.lift || 0) * T;
+    const ch = cheering(g), gp = guestXY(g), x = gp.x, y = gp.y - (gp.lift || 0) * T - (ch && !settings.reduceMotion ? Math.abs(Math.sin(now * 9 + g.id)) * 7 : 0);
     const bob = (g.state === 'walk' || g.state === 'leaving' || g._walkB) ? Math.sin(now * 12 + g.id) * 1.5 : 0;
+    if (ch) label('\u{1F64C}', x, y - 21, '#ffe08a', 12); // celebrating (Dec 8 2026)
     if (g._five && g.state === 'using') label('\u270B', x + 7, y - 20, '#ffe08a', 11); // high five
     const sz = g.kind === 'kid' ? 0.8 : 1, jx = Clay.jit(g.id, now, 0.5), jy = Clay.jit(g.id + 3, now, 0.5);
     ctx.fillStyle = 'rgba(25,8,35,.28)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 8, 7 * sz, 3, 0, 0, 7); ctx.fill();
@@ -1722,6 +1869,7 @@ body.bigtext #advisor{zoom:1.18}`;
     }
   }
   function guestXY(g) { // where a guest stands, in world pixels (a party guest wanders their room; idle guests spread out a little)
+    if (g.away) return null; // gone home until their booked lane time (Dec 8 2026)
     if (g.state === 'deskwait') { const p = deskSlots.get(g.id); if (p) return { x: p.x * T, y: p.y * T }; }
     const inRoom = g._px !== undefined, still = !(g.state === 'walk' || g.state === 'leaving');
     return { x: inRoom ? g._px * T : g.x * T + (still ? (hash(g.id) - 0.5) * 12 : 0), y: inRoom ? g._py * T : g.y * T + (still ? (hash(g.id + 99) - 0.5) * 8 : 0), lift: inRoom ? g._lift || 0 : 0 };
@@ -1779,6 +1927,7 @@ body.bigtext #advisor{zoom:1.18}`;
     computeDeskSlots(s);
     for (const o of sorted) drawObject(o, now);
     drawDecos(s, now); drawMargeStand(s, now);
+    if (withUI) celeLights(ctx, (x, y) => ({ x, y }), 1, now);
     for (const o of sorted) {
       if (o.ghostT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; Clay.ghost(ctx, x, y, w, h, now, o.id); label('BOO', x + w / 2, y + 12, '#fff', 11); }
       if (o.wizardT > 0) { const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T; ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#ffe66d';
@@ -1786,7 +1935,7 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     { // perf: no per-person closures, and people outside the camera are not drawn (300 guests at 4x on a 60-object venue)
       const cx0 = vc.x - 64, cy0 = vc.y - 64, cx1 = vc.x + canvas.width / vc.z + 64, cy1 = vc.y + canvas.height / vc.z + 64, vis = [];
-      for (const g of s.guests) { const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); }
+      for (const g of s.guests) { if (g.away) continue; const px = g.x * T, py = g.y * T; if (px >= cx0 && px <= cx1 && py >= cy0 && py <= cy1) vis.push(g); } // away: a booked party gone home until its lane time (Dec 8 2026)
       for (const st of s.staff) if (Sim.staffShown(st)) vis.push(st);
       vis.sort((a, b) => a.y - b.y);
       for (const p of vis) { if (p.type !== undefined) drawStaff(p, now); else drawGuest(p, now); }
@@ -1865,8 +2014,8 @@ body.bigtext #advisor{zoom:1.18}`;
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null; if (!b || !sim) return;
       const e = deskShown(); if (!e) return;
       if (b.dataset.lane !== undefined) { deskPick = { id: e.id, lane: +b.dataset.lane }; deskSig = ''; sfx('ui'); refreshDeskCard(true); return; }
-      if (b.dataset.dk === 'in') { const r = Sim.checkIn(sim, e.id, { lane: deskPick.id === e.id ? deskPick.lane : undefined }); sfx(r.ok ? 'cash' : 'bad'); if (r.ok) { const o = sim.objects.find(q => q.id === r.lanes[0]); toast('\u{1F6CE} Checked in' + (o ? ': lane ' + Sim.laneNo(sim, o) : ': no lane, they will look around') + (r.paid ? ', paid ' + money(r.paid) : '') + (r.swapped ? '. ' + r.swapped + ' got the nearest shoe size.' : '.')); } else if (r.reason) toast(r.reason); deskTake = 0; deskSig = ''; refreshDeskCard(true); refreshAll(true); }
-      else if (b.dataset.dk === 'away') { Sim.checkIn(sim, e.id, { away: true }); sfx('bad'); toast('Turned the party away.'); deskTake = 0; deskSig = ''; refreshDeskCard(true); }
+      if (b.dataset.dk === 'in') { const r = Sim.checkIn(sim, e.id, { lane: deskPick.id === e.id ? deskPick.lane : undefined }); sfx(r.ok ? 'cash' : 'bad'); if (r.ok) { const o = sim.objects.find(q => q.id === r.lanes[0]); say('\u{1F6CE} Checked in' + (o ? ': lane ' + Sim.laneNo(sim, o) : ': no lane, they will look around') + (r.paid ? ', paid ' + money(r.paid) : '') + (r.swapped ? '. ' + r.swapped + ' got the nearest shoe size.' : '.')); } else if (r.reason) say(r.reason); deskTake = 0; deskSig = ''; refreshDeskCard(true); refreshAll(true); }
+      else if (b.dataset.dk === 'away') { Sim.checkIn(sim, e.id, { away: true }); sfx('bad'); say('Turned the party away.'); deskTake = 0; deskSig = ''; refreshDeskCard(true); }
       else if (b.dataset.dk === 'later') { deskTake = 0; deskHide = e.id; deskSig = ''; refreshDeskCard(true); }
       else if (b.dataset.dk === 'mini') { deskMini = !deskMini; deskSig = ''; sfx('ui'); refreshDeskCard(true); }
     });
@@ -1897,11 +2046,11 @@ body.bigtext #advisor{zoom:1.18}`;
     const L = Sim.deskLine(sim, e.desk).length, ck = Sim.deskClerk(sim, e.desk), lanePick = inf.lanes.find(l => l.id === deskPick.lane);
     const dots = inf.kinds.map(k => `<i class="${k === 'kid' ? 'kid' : ''}" style="background:hsl(${inf.hue},62%,55%)"></i>`).join('');
     const shoes = !inf.shoesOn ? '<span class="chip">Own shoes (no Front Desk)</span>' : inf.shoes.map(x => `<span class="chip ${x.have >= x.need ? 'ok' : 'no'}">${x.label} x${x.need} ${x.have >= x.need ? '✓' : '✗ ' + x.have + ' left'}</span>`).join('');
-    const lanes = inf.booked ? '<span class="chip ok">Booked: their reserved lanes are ready</span>' : inf.lanes.filter((l, i) => i < 4 || l.id === deskPick.lane).map((l, i) => `<button class="ln ${l.id === deskPick.lane ? 'on' : ''}" data-lane="${l.id}" title="${l.free ? 'Free now' : 'Busy: about ' + l.wait + ' s'}${', condition ' + l.cond + '%'}">Lane ${l.n}${i === 0 ? ' ★' : ''}<small>${l.free ? 'free' : '~' + l.wait + ' s'}</small></button>`).join('') + `<button class="ln ${deskPick.lane === 0 ? 'on' : ''}" data-lane="0" title="No lane: they play the arcade and eat">No lane<small>look around</small></button>`;
+    const lanes = inf.booked ? '<span class="chip ok">Booked: their reserved lanes are ready</span>' : inf.lanes.filter((l, i) => i < 4 || l.id === deskPick.lane).map((l, i) => `<button class="ln ${l.id === deskPick.lane ? 'on' : ''}" data-lane="${l.id}" title="${l.free ? 'Free now' : l.at === null ? 'Booked up tonight' : 'Free at ' + l.atText}${', condition ' + l.cond + '%'}" ${l.at === null && l.wait >= 999 ? 'disabled' : ''}>Lane ${l.n}${i === 0 ? ' ★' : ''}<small>${l.free ? 'free now' : l.atText || '~' + l.wait + ' s'}</small></button>`).join('') + `<button class="ln ${deskPick.lane === 0 ? 'on' : ''}" data-lane="0" title="No lane: they play the arcade and eat">No lane<small>look around</small></button>`;
     const total = inf.booked ? 0 : lanePick ? sim.objects.find(o => o.id === lanePick.id).price * inf.size : 0;
     el.classList.toggle('mini', deskMini);
-    if (deskMini) { el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${L > 1 ? '+' + (L - 1) + ' · ' : ''}${Math.round(left)} s</small><button class="mini" data-dk="mini" title="Show the whole check-in card" aria-label="Show the whole check-in card">\u25B4</button></div><div class="pbar"><i style="width:${Math.round(frac * 100)}%;background:${frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div><div class="mrow"><span>${inf.booked ? 'Reserved lanes ready' : lanePick ? 'Lane ' + lanePick.n + (lanePick.free ? ', free' : ', ~' + lanePick.wait + ' s') : 'No lane'}${inf.short.length ? ', nearest shoes' : ''}</span><button data-dk="later">Later</button><button class="go" data-dk="in">Check in${total ? ' ' + money(total) : ''}</button></div>`; el.classList.remove('hidden'); return; }
-    el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${L > 1 ? '+' + (L - 1) + ' waiting · ' : ''}${Math.round(left)} s patience</small><button class="mini" data-dk="mini" title="Fold the card to one line" aria-label="Fold the check-in card">\u25BE</button></div>
+    if (deskMini) { el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${L > 1 ? '+' + (L - 1) + ' · ' : ''}${Math.round(left)} s</small><button class="mini" data-dk="mini" title="Show the whole check-in card" aria-label="Show the whole check-in card">\u25B4</button></div><div class="pbar"><i style="width:${Math.round(frac * 100)}%;background:${frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div><div class="mrow"><span>${inf.booked ? 'Reserved lanes ready' : lanePick ? 'Lane ' + lanePick.n + (lanePick.free ? ', free now' : ', ' + (lanePick.atText || '~' + lanePick.wait + ' s')) : 'No lane'}${inf.short.length ? ', nearest shoes' : ''}</span><button data-dk="later">Later</button><button class="go" data-dk="in">Check in${total ? ' ' + money(total) : ''}</button></div>`; el.classList.remove('hidden'); return; }
+    el.innerHTML = `<div class="dk-h">\u{1F6CE} ${inf.booked ? 'Booked group' : 'Party of ' + inf.size} <span class="dots">${dots}</span><small>${inf.want ? inf.want + ' · ' : ''}${L > 1 ? '+' + (L - 1) + ' waiting · ' : ''}${Math.round(left)} s patience</small><button class="mini" data-dk="mini" title="Fold the card to one line" aria-label="Fold the check-in card">\u25BE</button></div>
       <div class="pbar"><i style="width:${Math.round(frac * 100)}%;background:${frac < 0.35 ? 'var(--bad)' : frac < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div>
       <div class="row2 shoes"><b>Shoes</b>${shoes}</div>
       <div class="row2"><b>Lane</b>${lanes}</div>
@@ -1913,7 +2062,7 @@ body.bigtext #advisor{zoom:1.18}`;
   function landModal() {
     const nx = Sim.PLOTS[sim.plot + 1]; if (!nx) return; const P = Sim.PLOTS[sim.plot], add = (nx.x1 - nx.x0) * (nx.y1 - nx.y0) - (P.x1 - P.x0) * (P.y1 - P.y0);
     openModal(`<h2>\u{1F3D7} More floor</h2><p>Buy land size ${sim.plot + 2} for <b>${money(nx.cost)}</b>: ${add} more tiles to build on, and room for ${Sim.GUEST_CAP[sim.plot + 1] - Sim.GUEST_CAP[sim.plot]} more guests at once.</p><p class="muted">You have ${money(sim.cash)}.</p><div class="btns"><button id="lm-buy" ${sim.cash < nx.cost ? 'disabled' : ''}>Buy ${money(nx.cost)}</button><button id="lm-no">Not now</button></div>`, (c) => {
-      c.querySelector('#lm-buy').onclick = () => { const r = Sim.buyPlot(sim); closeModal(); if (r.ok) { sfx('star'); toast('Land expanded! New floor to build on.'); confetti(); } else { sfx('bad'); toast(r.reason || 'Not enough cash.'); } };
+      c.querySelector('#lm-buy').onclick = () => { const r = Sim.buyPlot(sim); closeModal(); if (r.ok) { sfx('star'); say('Land expanded! New floor to build on.'); confetti(); } else { sfx('bad'); say(r.reason || 'Not enough cash.'); } };
       c.querySelector('#lm-no').onclick = () => closeModal(); });
   }
   // Marge (Dec 7 2026): sunglasses, a big handbag, and a new disguise each time she is banned
@@ -2012,12 +2161,68 @@ body.bigtext #advisor{zoom:1.18}`;
       h.appendChild(st);
     } catch (e) { /* styling is optional */ }
   }
+  // ---- Dec 8 2026: styles for the say() note, the Coach cards (next / on fire), Your list, the lane timeline, the holes,
+  // the sorted closing report and the celebration banner. Injected once (works with any index.html).
+  function ensureDec8Css() {
+    try {
+      const h = document.head || document.documentElement; if (!h || document.getElementById('dec8-css')) return;
+      const st = document.createElement('style'); st.id = 'dec8-css';
+      st.textContent = `#saynote{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:220;max-width:min(32rem,92vw);background:#14102af7;color:#fff;border:2px solid #3ddc97;border-radius:14px;padding:8px 14px;font-weight:800;font-size:15px;line-height:1.3;box-shadow:0 6px 18px #000a;pointer-events:none;text-align:center;transition:opacity .3s}
+#saynote.no{border-color:#ffb703}#saynote.gone{opacity:0}
+#advisor .adv-card.next .pill,#advisor .adv-card.fire .pill{white-space:nowrap;text-transform:none;letter-spacing:0;font-size:11px}#advisor .adv-card.next .pill{background:#7b6cff;color:#fff}#advisor .adv-card.fire .pill{background:#ff5d2d;color:#fff}
+#stage #advisor .adv-card.next{box-shadow:inset 0 .12rem 0 rgba(255,255,255,.2),0 .18rem 0 var(--edge),0 0 0 .14rem #7b6cff,0 .5rem .9rem var(--shadow)}
+#stage #advisor .adv-card.fire{background:linear-gradient(135deg,rgba(110,22,18,.96),rgba(40,24,48,.96) 70%);box-shadow:inset 0 .12rem 0 rgba(255,255,255,.2),0 .18rem 0 var(--edge),0 0 0 .2rem #ff5d2d,0 0 1rem rgba(255,93,45,.55),0 .5rem .9rem var(--shadow)}
+#stage #advisor .adv-card.small{padding:.4rem .6rem}@media (max-height:520px){#stage #advisor .adv-card.small{display:none}}
+#advisor .adv-b button{min-height:40px;min-width:40px}#advisor .adv-b button.plan{background:#2b2350;border-color:#7b6cff;color:#fff}#advisor .adv-b button.hand{background:#123c33;border-color:#3ddc97;color:#fff}
+#advisor .adv-tick{align-self:flex-start;max-width:100%;font-size:12px;color:#e6defa;background:#14102acc;border-radius:10px;padding:3px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#advisor .adv-mini.fire{border-color:#ff5d2d;background:#4a1210f2}#advisor .adv-mini.next{border-color:#7b6cff}
+@media (max-width:760px),(max-height:520px),(orientation:portrait) and (max-width:1100px){#advisor .adv-b button{min-height:44px}}
+#todobox{background:#241638;border:2px solid #7b6cff;border-radius:12px;padding:6px 8px;margin-bottom:6px}#todobox.hidden{display:none}#todobox h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:14px}#todobox h3 em{margin-left:auto;font-style:normal;background:#7b6cff;border-radius:9px;padding:0 7px;font-size:12px}
+#todobox .todo{display:flex;gap:4px;margin:3px 0}#todobox .tdo{flex:1;text-align:left;min-height:44px;font-size:13px;line-height:1.25;padding:4px 8px;border-radius:10px}#todobox .tdo small{display:block;color:#bff5dc;font-weight:800}#todobox .tdel{min-width:40px;min-height:44px;border-radius:10px;padding:0}
+#celebrate{position:absolute;left:50%;top:14%;transform:translateX(-50%) scale(.6);z-index:28;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:min(36rem,94%);padding:12px 22px 14px;border-radius:22px;border:3px solid #fff;background:linear-gradient(135deg,#ffb703,#ff5d8f 55%,#7b6cff);color:#fff;text-shadow:0 2px 0 #0006;box-shadow:0 10px 30px #000a,0 0 0 6px #ffffff33;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,1.6,.4,1)}
+#celebrate.on{opacity:1;transform:translateX(-50%) scale(1);pointer-events:auto}#celebrate.gone{opacity:0}#celebrate .ce-i{font-size:44px;line-height:1}#celebrate .ce-t{font-size:clamp(18px,3.4vw,28px);font-weight:900;text-align:center;line-height:1.15}#celebrate .ce-l{font-size:clamp(14px,2.4vw,18px);font-weight:800;opacity:.95}
+body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portrait) and (max-width:1100px){#celebrate{top:36%}}@media (max-height:520px){#celebrate{top:22%;padding:8px 16px 10px}#celebrate .ce-i{font-size:32px}}
+#modalcard .vtabs{display:flex;gap:6px;margin:0 0 8px}#modalcard .vtabs button{min-height:44px;flex:1;border-radius:12px;font-weight:800;font-size:15px;margin:0}#modalcard .vtabs button.on{background:#ffd23f;color:#231a00;border-color:#ffd23f}
+#modalcard .tl-key{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);margin:6px 0}#modalcard .tl-key i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:3px}
+#modalcard .tl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0}#modalcard .tl{position:relative;min-width:560px;user-select:none;-webkit-user-select:none;touch-action:pan-x}
+#modalcard .tl-hrs{position:relative;height:18px;margin-left:58px;font-size:10px;color:var(--muted)}#modalcard .tl-hrs span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#modalcard .tl-row{display:flex;align-items:stretch;height:48px;margin:3px 0}#modalcard .tl-ln{width:54px;flex:none;font-weight:800;font-size:13px;display:flex;align-items:center;gap:3px;padding-right:4px}#modalcard .tl-ln.bad{color:#ff8fa3}
+#modalcard .tl-tr{position:relative;flex:1;border-radius:10px;background:repeating-linear-gradient(90deg,#ffffff10 0,#ffffff10 1px,transparent 1px,transparent calc(100% / 24));background-color:#ffffff08;cursor:pointer}
+#modalcard .tl-tr.drop{outline:3px dashed #ffd23f}#modalcard .tl-tr.out{background-color:#7d1d2e55}
+#modalcard .tl-b{position:absolute;top:3px;bottom:3px;border-radius:9px;padding:2px 5px!important;font-size:11px;font-weight:800;line-height:1.25;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:2px solid #0004;text-align:left!important;display:block!important;min-height:0!important;min-width:0!important;margin:0!important;box-shadow:inset 0 -3px 0 #0003;justify-content:flex-start}
+#modalcard .tl-b small{display:block;font-weight:600;opacity:.9}#modalcard .tl-b.done{opacity:.45}#modalcard .tl-b.sel{outline:3px solid #ffd23f;outline-offset:1px;z-index:3}#modalcard .tl-b.stuck{border-color:#ff5d2d;animation:tlstuck .8s steps(2) infinite}
+@keyframes tlstuck{50%{border-color:#fff}}body.calm #modalcard .tl-b.stuck{animation:none}
+#modalcard .tl-now{position:absolute;top:-18px;bottom:0;width:2px;background:#ffd23f;box-shadow:0 0 6px #ffd23f;pointer-events:none;z-index:4}#modalcard .tl-now::before{content:'now';position:absolute;top:0;left:3px;font-size:10px;font-weight:800;color:#ffd23f}
+#modalcard .tl-late{position:absolute;top:0;bottom:0;right:0;background:#00000040;pointer-events:none;border-left:2px dashed #ff8fa3}
+#modalcard .tl-sel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;margin:6px 0;border-radius:12px;background:#ffffff12;font-size:13px}#modalcard .tl-sel button{min-height:44px;border-radius:12px;margin:0;width:auto;padding:4px 12px;font-weight:800}
+#modalcard .holebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;margin:6px 0;border-radius:12px;background:#4a121433;border:2px solid #ff5d73;font-size:13px}#modalcard .holebar b{color:#ff8fa3}
+#modalcard .holebar button{min-height:40px;margin:0;width:auto;padding:3px 10px;border-radius:10px;font-size:12px;font-weight:800}
+#modalcard .cal .c.gap{border:2px dashed #ff5d73}#modalcard .cal .hole b.no{cursor:pointer;outline:2px solid #ff5d73;outline-offset:1px}#modalcard .cal .hole button.hb{min-height:30px;padding:0;margin:0;font-size:10px;font-weight:800;border-radius:6px;background:#ff5d73;color:#fff;border:0;outline:2px solid #fff;width:100%}
+#modalcard .cal .flash{animation:holeflash .5s steps(2) 4}@keyframes holeflash{50%{box-shadow:0 0 0 4px #ffd23f}}
+#modalcard .hole-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;margin:6px 0;border-radius:12px;background:#ffd23f22;border:2px solid #ffd23f;font-size:13px}#modalcard .hole-act button{min-height:44px;margin:0;width:auto;border-radius:12px;padding:4px 12px;font-weight:800}
+#modalcard.rptc{font-size:16px}#modalcard .rpt h3{font-size:18px;margin:12px 0 4px;text-align:left}#modalcard .rpt .rsub{font-size:13px;color:var(--muted);text-align:left;margin:-2px 0 4px}
+#modalcard .rpt .ritem{text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;background:var(--panel2,#2a1d40)}#modalcard .rpt .ritem b{font-size:16px;line-height:1.3;display:block}#modalcard .rpt .ritem .tip{font-size:13px;color:var(--muted);margin:2px 0 4px;line-height:1.3}
+#modalcard .rpt .acts{display:flex;flex-wrap:wrap;gap:6px}#modalcard .rpt .acts button{min-height:44px;width:auto;margin:0;padding:4px 12px;border-radius:12px;font-weight:800;font-size:14px}#modalcard .rpt .acts button.do{background:#3ddc97;color:#08321f}#modalcard .rpt .acts button.assign{background:#123c33;border-color:#3ddc97;color:#fff}#modalcard .rpt .acts button.plan{background:#2b2350;border-color:#7b6cff;color:#fff}
+#modalcard .rpt .wins{text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;background:linear-gradient(135deg,#ffb70333,#ff5d8f33);border:2px solid #ffb703}#modalcard .rpt .wins div{font-size:15px;font-weight:700;margin:2px 0}
+#modalcard .rpt .lanes{font-size:13px;color:var(--muted);text-align:left;margin:4px 0}`;
+      h.appendChild(st);
+    } catch (e) { /* styling is optional */ }
+  }
   const POST_COL = { clerk: '#3a86ff', handyman: '#f77f00', janitor: '#2a9d8f', security: '#5a67d8', server: '#e63946', shoecleaner: '#00a896', mascot: '#8d5524', ballrunner: '#6a4c93' };
   const DW3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  let calMode = null, calPick = 0;
+  let calMode = null, calPick = 0, calTab = 'staff', calHole = null, calOnlyHoles = false, tlSel = 0, tlPtT = 0;
+  // the shift a time of day belongs to, for a hire from a hole
+  const holeKey = (h) => h.day + ':' + h.half + ':' + h.type;
   function calendarHTML(S) {
-    const half = S.dayTime / Sim.DAY_LENGTH >= Sim.SHIFTS.pm.from ? 1 : 0, staff = S.staff.filter(q => !Sim.OFFICE[q.type] && q.rota !== undefined), sched = Sim.hasScheduler(S);
+    const half = S.dayTime / Sim.DAY_LENGTH >= Sim.SHIFTS.am.to ? 1 : 0, staff = S.staff.filter(q => !Sim.OFFICE[q.type] && q.rota !== undefined), sched = Sim.hasScheduler(S);
+    // the holes (Dec 8 2026, Andy: "the scheduler often said there were holes, but it wasn't always clear on the schedule
+    // when they were"): one list, Sim.calHoles, used by every count in the game, marked here cell by cell in red
+    const holes = Sim.calHoles(S), hk = new Set(holes.map(holeKey)), sel = calHole && hk.has(holeKey(calHole)) ? calHole : null;
     let h = `<h2 style="margin:0 0 .2rem">\u{1F4C5} Staff calendar</h2><p class="cal-sub">The next 7 days, starting today. Tap a cell to switch a shift on or off: ☀ morning ${Sim.SHIFTS.am.hours}, \u{1F319} evening ${Sim.SHIFTS.pm.hours}. A cell you set repeats every week.${sched ? ' Your Scheduler plans the rest every morning; cells you set stay as you set them.' : ''}</p>`;
+    if (holes.length) h += `<div class="holebar" role="status"><b>⚠ ${holes.length} hole${holes.length > 1 ? 's' : ''} this week</b> <span class="muted">(red ✗ below; tap one)</span>${holes.slice(0, 8).map(x => `<button data-holepick="${holeKey(x)}" class="${sel && holeKey(sel) === holeKey(x) ? 'on' : ''}">${Sim.holeText(S, x).replace(': no ', ' · ')}</button>`).join('')}${holes.length > 8 ? `<span class="muted">+${holes.length - 8} more</span>` : ''}<button data-cal="only" class="${calOnlyHoles ? 'on' : ''}" title="Show only the jobs with holes">${calOnlyHoles ? 'Show everyone' : 'Only the holes'}</button></div>`;
+    else h += '<div class="holebar" style="border-color:#3ddc97;background:#3ddc9722"><b style="color:#bff5dc">✓ No holes: every post is covered for the next 7 days.</b></div>';
+    if (sel) { Sim.refreshCandidates(S); const nm = STAFF_DEFS[sel.type].name, bc = (S.cands && S.cands[sel.type] || [])[0];
+      h += `<div class="hole-act" id="hole-act"><span style="flex:1 1 200px"><b>${Sim.holeText(S, sel)}</b><br><small>Fill it from the crew, hire someone for ${sel.half ? 'evenings' : 'mornings'}, or let the Scheduler plan it.</small></span><button data-holedo="fill">\u{1F9E9} Fill</button>${S.stars >= (STAFF_DEFS[sel.type].unlock || 0) ? `<button data-holedo="hire">\u{1F464} Hire a ${nm}${bc ? ' (' + money(Math.round(bc.wage * Sim.STAFF_LIFE.perShift)) + '/shift)' : ''}</button>` : ''}${sched ? '<button data-holedo="sched">\u{1F916} Ask the Scheduler</button>' : S.day >= Sim.CAL.schedDay ? '<button data-holedo="hiresched">\u{1F916} Hire a Scheduler</button>' : ''}</div>`; }
     for (const r of (S.requests || [])) { const q = S.staff.find(x => x.id === r.staff); if (!q) continue; const hn = Sim.requestHoles(S, r);
       h += `<div class="cal-ask"><span class="q">\u{1F4AC} <b>${q.name}</b> <span class="muted">(${STAFF_DEFS[q.type].name})</span> asks: "${r.text}"<br><small>${hn ? 'A yes leaves ' + hn + ' hole' + (hn > 1 ? 's' : '') + '.' : 'Nobody is left short by a yes.'} Yes: stress -${Sim.CAL.grant}. No: stress +${Sim.CAL.deny}. Answer by day ${r.until}.</small></span><button class="yes" data-req="${r.id}:1">Yes</button><button data-req="${r.id}:0">No</button></div>`; }
     const calls = Sim.callInOptions(S), sickToday = staff.filter(q => Sim.sickOn(q, S.day));
@@ -2025,56 +2230,105 @@ body.bigtext #advisor{zoom:1.18}`;
       h += `<div class="cal-ask"><span class="q">\u{1F912} <b>${q.name}</b> called in sick today.${opts.length ? ' Call someone in (' + Sim.CAL.callPay + 'x pay, stress +' + Sim.CAL.callStress + '):' : ' Nobody else on this job can come in.'}</span>${opts.map(o => `<button data-callin="${o.id}:${o.half}">${o.name.split(' ')[0]} for the ${o.half ? 'evening' : 'morning'} ${money(o.pay)}</button>`).join('')}</div>`; }
     h += `<div class="cal-tools"><button data-cal="fill" title="Give each hole to the least busy person on that job (no 7th day, a double only if nobody else can)">\u{1F9E9} Fill holes</button><button data-cal="copy" class="${calMode === 'copy' ? 'on' : ''}" title="Copy one person's week onto another's">\u{1F4CB} Copy a week</button><button data-cal="swap" class="${calMode === 'swap' ? 'on' : ''}" title="Swap two people's weeks">\u{1F501} Swap two</button>${sched ? '<button data-cal="plan" title="The Scheduler plans every cell you have not set">\u{1F916} Plan the week</button>' : ''}<button data-cal="close" style="margin-left:auto">Done</button></div>`;
     if (calMode) h += `<p class="cal-sub" style="color:#ffd23f">${calMode === 'copy' ? (calPick ? 'Now tap the person who gets this week.' : 'Tap the person whose week you want to copy.') : (calPick ? 'Now tap the second person.' : 'Tap the first of the two people to swap.')}</p>`;
-    if (!staff.length) return h + '<p class="muted">No floor staff yet. Hire someone in the Staff tab.</p>';
+    if (!staff.length && !holes.length) return h + '<p class="muted">No floor staff yet. Hire someone in the Staff tab.</p>';
     h += '<div class="cal-wrap"><div class="cal"><div></div>';
     for (let i = 0; i < 7; i++) { const d = S.day + i; h += `<div class="dh ${i ? '' : 'today'}">${i ? DW3[Sim.dowOf(S, d)] : 'Today'}<br>${i ? 'day ' + d : DW3[Sim.dowOf(S, d)]}</div>`; }
     for (const type of Sim.posts(S)) {
-      const mine = staff.filter(q => q.type === type), col = POST_COL[type] || '#3a86ff';
-      let holes = 0; for (let i = 0; i < 7; i++) for (let hh = 0; hh < 2; hh++) if (!(i === 0 && hh === 0 && half === 1) && !Sim.cover(S, S.day + i, hh, type)) holes++;
-      h += `<div class="post"><span style="width:10px;height:10px;border-radius:3px;background:${col}"></span>${STAFF_DEFS[type].name} <i>${mine.length} on the job${holes ? ' · <b style="color:#ff8fa3">' + holes + ' hole' + (holes > 1 ? 's' : '') + '</b>' : ' · covered'}</i></div>`;
+      const mine = staff.filter(q => q.type === type), col = POST_COL[type] || '#3a86ff', ph = holes.filter(x => x.type === type);
+      if (calOnlyHoles && !ph.length) continue;
+      h += `<div class="post"><span style="width:10px;height:10px;border-radius:3px;background:${col}"></span>${STAFF_DEFS[type].name} <i>${mine.length} on the job${ph.length ? ' · <b style="color:#ff8fa3">' + ph.length + ' hole' + (ph.length > 1 ? 's' : '') + '</b>' : ' · covered'}</i></div>`;
       for (const q of mine) {
         const str = Math.round(q.stress || 0), n = Sim.halvesOf(q.rota);
         h += `<button class="nm ${calPick === q.id ? 'pick' : ''}" data-calname="${q.id}" title="${q.name}: ${n} shifts a week, stress ${str}">${q.name.split(' ')[0]}<small>${n} shifts</small><span class="sb"><i style="width:${str}%;background:${str >= 65 ? 'var(--bad)' : str >= 40 ? 'var(--accent)' : 'var(--good)'}"></i></span></button>`;
         for (let i = 0; i < 7; i++) { const d = S.day + i; h += '<div class="day">';
           for (let hh = 0; hh < 2; hh++) {
             const on = Sim.worksOn(S, q, d, hh), ex = (q.ex || []).find(e => e.day === d && (e.half === 2 || e.half === hh)), sick = ex && ex.why === 'sick', call = ex && ex.why === 'call' && on, bit = 1 << (Sim.dowOf(S, d) * 2 + hh);
-            const past = i === 0 && hh < half, now = i === 0 && hh === half, lock = (q.lock || 0) & bit && sched;
-            const cls = ['c', on ? 'on' : '', sick ? 'sick' : '', call ? 'call' : '', ex && !sick && !call ? 'once' : '', past ? 'past' : '', now ? 'now' : ''].join(' ');
-            const tip = (hh ? 'Evening' : 'Morning') + ' ' + (i ? DW3[Sim.dowOf(S, d)] : 'today') + ': ' + (sick ? 'off sick' : call ? 'called in' : on ? 'working' : 'off') + (ex && !sick && !call ? ' (this date only)' : '') + (lock ? ', set by you' : '');
+            const past = i === 0 && hh < half, now = i === 0 && hh === half, lock = (q.lock || 0) & bit && sched, gap = !on && hk.has(d + ':' + hh + ':' + type);
+            const cls = ['c', on ? 'on' : '', sick ? 'sick' : '', call ? 'call' : '', ex && !sick && !call ? 'once' : '', past ? 'past' : '', now ? 'now' : '', gap ? 'gap' : '', gap && sel && holeKey(sel) === d + ':' + hh + ':' + type ? 'flash' : ''].join(' ');
+            const tip = (hh ? 'Evening' : 'Morning') + ' ' + (i ? DW3[Sim.dowOf(S, d)] : 'today') + ': ' + (sick ? 'off sick' : call ? 'called in' : on ? 'working' : gap ? 'off: nobody is on this job then (a hole)' : 'off') + (ex && !sick && !call ? ' (this date only)' : '') + (lock ? ', set by you' : '');
             h += `<button class="${cls}" style="--pc:${col}" data-cell="${q.id}:${d}:${hh}" aria-label="${q.name.split(' ')[0]}, ${tip}" title="${tip}">${sick ? '\u{1F912}' : call ? '\u{1F4DE}' : on ? (hh ? '\u{1F319}' : '☀') : ''}${lock ? '<i class="pin"></i>' : ''}</button>`;
           }
           h += '</div>'; }
       }
       h += '<div class="hl">holes</div>';
-      for (let i = 0; i < 7; i++) { h += '<div class="hole">'; for (let hh = 0; hh < 2; hh++) { const n = Sim.cover(S, S.day + i, hh, type), gone = i === 0 && hh < half; h += `<b class="${!n && !gone ? 'no' : ''}" title="${n} working">${gone ? '·' : n ? n : '✗'}</b>`; } h += '</div>'; }
+      for (let i = 0; i < 7; i++) { h += '<div class="hole">'; for (let hh = 0; hh < 2; hh++) { const d = S.day + i, n = Sim.cover(S, d, hh, type), k = d + ':' + hh + ':' + type, gone = i === 0 && hh < half;
+        h += hk.has(k) ? `<button class="hb ${sel && holeKey(sel) === k ? 'flash' : ''}" data-holepick="${k}" title="A hole: nobody on this job ${hh ? 'this evening' : 'this morning'}. Tap for Fill, Hire or the Scheduler." aria-label="Hole: ${Sim.holeText(S, { day: d, half: hh, type })}">✗</button>` : `<b title="${n} working">${gone ? '·' : n}</b>`; } h += '</div>'; }
     }
-    h += '</div></div><div class="cal-key"><span>☀ \u{1F319} working</span><span>dashed: this date only (a request)</span><span>\u{1F912} sick</span><span>\u{1F4DE} called in</span><span style="color:#ffd23f">▢ now</span>' + (sched ? '<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd23f"></i> set by you</span>' : '') + `<span>${Sim.CAL.steadyDays} days unchanged, ${Sim.CAL.steadyMax} shifts or fewer: calmer. No day off in a week: more stress.</span></div>`;
+    h += '</div></div><div class="cal-key"><span style="color:#ff8fa3">✗ / dashed red: a hole (tap it)</span><span>☀ \u{1F319} working</span><span>dashed: this date only (a request)</span><span>\u{1F912} sick</span><span>\u{1F4DE} called in</span><span style="color:#ffd23f">▢ now</span>' + (sched ? '<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd23f"></i> set by you</span>' : '') + `<span>${Sim.CAL.steadyDays} days unchanged, ${Sim.CAL.steadyMax} shifts or fewer: calmer. No day off in a week: more stress.</span></div>`;
     return h;
   }
-  function calendarModal() {
-    if (!sim) return; ensureCalCss(); calMode = null; calPick = 0; tutFlags.cal = true;
-    const redraw = () => { const c = $('modalcard'); c.innerHTML = calendarHTML(sim); wire(c); };
+  // ---- the lane timeline (Dec 8 2026): lanes as rows, 10 AM to 10 PM across, every booking a block coloured by who
+  // booked it, now as a line. Tap a booking, then a lane and a time, to move it (or drag it there).
+  const TL_COL = { walkin: '#3a86ff', phone: '#2a9d8f', live: '#8d99ae', birthday: '#ff5d8f', playdate: '#f77f00', league: '#5a67d8', corporate: '#6c757d', fieldtrip: '#d4a017', wedding: '#c77dff', reserve: '#4361ee', tourney: '#e0a100' };
+  const TL_NAME = { walkin: 'Walk-in', phone: 'Phone booking', live: 'Playing (no booking)', birthday: 'Birthday', playdate: 'Playdate', league: 'League', corporate: 'Corporate', fieldtrip: 'Field trip', wedding: 'Wedding', reserve: 'Reservation', tourney: 'Tournament' };
+  function lanesHTML(S) {
+    const L = Sim.laneTimeline(S), pct = (t) => (Math.max(0, Math.min(L.close, t)) / L.close * 100).toFixed(2) + '%', st = L.stats, keeper = Sim.laneKeeper(S);
+    let h = `<h2 style="margin:0 0 .2rem">\u{1F3B3} Lane schedule · day ${L.day}</h2><p class="cal-sub">Each party books a lane for its game (about an hour for 2, two for 4). No lane free: the desk offers the next free time. Tap a booking, then a lane and a time, to move it. ${keeper ? 'The desk moves bookings off a broken lane for you.' : 'A Desk Clerk or a Scheduler would move bookings off a broken lane for you.'}</p>`;
+    h += `<p class="cal-sub"><b>Today:</b> ${st.booked || 0} booked · ${st.ahead || 0} for later · ${st.phone || 0} by phone · ${(st.declined || 0) + (st.full || 0)} went home with no lane free${st.moved ? ' · ' + st.moved + ' moved' : ''}</p>`;
+    const b = tlSel && L.rows.map(r => r.blocks.find(x => x.id === tlSel)).find(Boolean);
+    if (b) { const r = L.rows.find(x => x.blocks.includes(b)); h += `<div class="tl-sel"><span style="flex:1 1 200px"><b>${b.label}</b> (${b.n}) · Lane ${r.n} · ${Sim.clockHM(b.from)} to ${Sim.clockHM(b.to)}<br><small>Now tap a lane and a time below to move them${b.stuck ? '. Their lane is out of order!' : ''}.</small></span><button data-tl="next">Next free time</button><button data-tl="unsel">Cancel</button></div>`; }
+    if (!L.rows.length) return h + '<p class="muted">No lanes yet. Build a Bowling Lane (Fun tab).</p>';
+    h += '<div class="tl-wrap"><div class="tl" id="tl">';
+    h += '<div class="tl-hrs">' + Array.from({ length: 13 }, (_, i) => `<span style="left:${(i / 12 * 100).toFixed(2)}%">${((9 + i) % 12) + 1}${i < 2 ? 'am' : 'pm'}</span>`).join('') + '</div>';
+    for (const r of L.rows) {
+      h += `<div class="tl-row"><div class="tl-ln ${r.broken || r.closed ? 'bad' : ''}">Lane ${r.n}${r.broken || r.closed ? ' \u{1F527}' : ''}</div><div class="tl-tr ${r.broken || r.closed ? 'out' : ''}" data-tllane="${r.id}" title="Lane ${r.n}${r.broken || r.closed ? ' (out of order)' : ''}">`;
+      for (const x of r.blocks) { const col = x.kind === 'walkin' || x.kind === 'phone' ? `hsl(${x.hue || 210},55%,42%)` : (TL_COL[x.kind] || '#666');
+        h += `<button class="tl-b ${x.state === 'done' ? 'done' : ''} ${x.stuck ? 'stuck' : ''} ${tlSel === x.id ? 'sel' : ''}" ${x.movable ? `data-tlb="${x.id}"` : 'tabindex="-1"'} style="left:${pct(x.from)};width:calc(${((Math.max(0.4, x.to - x.from)) / L.close * 100).toFixed(2)}% - 2px);background:${col};border-left:5px solid ${TL_COL[x.kind] || '#fff'}" title="${TL_NAME[x.kind] || x.kind}: ${x.label}${x.n ? ' (' + x.n + ')' : ''}, ${Sim.clockHM(x.from)} to ${Sim.clockHM(x.to)}${x.away ? ', coming back at their time' : ''}${x.stuck ? ', LANE OUT OF ORDER' : ''}${x.movable ? '. Tap to move.' : ''}">${x.label}<small>${x.n ? x.n + ' · ' : ''}${Sim.clockHM(x.from)}${x.state === 'on' ? ' · bowling' : x.away ? ' · back then' : ''}</small></button>`; }
+      h += '</div></div>';
+    }
+    h += `<div class="tl-now" style="left:calc(58px + (100% - 58px) * ${(L.now / L.close).toFixed(4)})"></div><div class="tl-late" style="left:calc(58px + (100% - 58px) * ${(L.lastStart / L.close).toFixed(4)})" title="No booking starts after ${Sim.clockHM(L.lastStart)} (last lane call)"></div></div></div>`;
+    h += '<div class="tl-key">' + ['walkin', 'phone', 'live', 'birthday', 'playdate', 'league', 'tourney'].map(k => `<span><i style="background:${TL_COL[k]}"></i>${TL_NAME[k]}</span>`).join('') + '<span>dimmed: played · red flashing: lane out of order · grey strip: after the last booking</span></div>';
+    h += `<div class="cal-tools"><button data-cal="close" style="margin-left:auto">Done</button></div>`;
+    return h;
+  }
+  function calendarModal(opts) {
+    if (!sim) return; opts = opts || {}; ensureCalCss(); ensureDec8Css(); calMode = null; calPick = 0; tutFlags.cal = true;
+    calTab = opts.tab || (opts.holes ? 'staff' : calTab || 'staff'); calOnlyHoles = false; calHole = opts.holes ? (Sim.calHoles(sim)[0] || null) : null; tlSel = opts.book || 0;
+    const html = () => `<div class="vtabs" role="tablist"><button role="tab" data-vtab="lanes" class="${calTab === 'lanes' ? 'on' : ''}" aria-selected="${calTab === 'lanes'}">\u{1F3B3} Lanes</button><button role="tab" data-vtab="staff" class="${calTab === 'staff' ? 'on' : ''}" aria-selected="${calTab === 'staff'}">\u{1F465} Staff${Sim.calHoles(sim).length ? ' <b style="color:#ff5d73">(' + Sim.calHoles(sim).length + ' holes)</b>' : ''}</button></div>` + (calTab === 'lanes' ? lanesHTML(sim) : calendarHTML(sim));
+    const redraw = () => { const c = $('modalcard'); c.innerHTML = html(); wire(c); };
+    const tlAt = (tr, clientX) => { const r = tr.getBoundingClientRect(); return Math.max(0, Math.min(Sim.DAY_LENGTH, (clientX - r.left) / Math.max(1, r.width) * Sim.DAY_LENGTH)); };
+    const moveTo = (id, lane, t) => { const r = Sim.moveBooking(sim, id, lane, t), o = sim.objects.find(q => q.id === lane); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Moved to lane ' + Sim.laneNo(sim, o) + ' at ' + Sim.clockHM(r.from) + '.' : r.reason); if (r.ok) tlSel = 0; redraw(); };
     const wire = (c) => {
       $('modal').classList.add('wide'); c.classList.add('wide');
-      c.querySelectorAll('[data-cell]').forEach(b => b.onclick = () => { const [id, d, hh] = b.dataset.cell.split(':').map(Number); const r = Sim.setCell(sim, id, d, hh); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) toast(r.reason); redraw(); });
-      c.querySelectorAll('[data-req]').forEach(b => b.onclick = () => { const [id, y] = b.dataset.req.split(':').map(Number); Sim.answerRequest(sim, id, !!y); sfx(y ? 'cash' : 'bad'); drainToasts(); redraw(); });
-      c.querySelectorAll('[data-callin]').forEach(b => b.onclick = () => { const [id, hh] = b.dataset.callin.split(':').map(Number); const r = Sim.callIn(sim, id, hh); sfx(r.ok ? 'phone' : 'bad'); if (!r.ok && r.reason) toast(r.reason); drainToasts(); redraw(); });
-      c.querySelectorAll('[data-calname]').forEach(b => b.onclick = () => { const id = +b.dataset.calname; if (!calMode) { sfx('ui'); return; }
+      c.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { calTab = b.dataset.vtab; sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-cell]').forEach(b => b.onclick = () => { const [id, d, hh] = b.dataset.cell.split(':').map(Number); const r = Sim.setCell(sim, id, d, hh); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); redraw(); });
+      c.querySelectorAll('[data-req]').forEach(b => b.onclick = () => { const [id, y] = b.dataset.req.split(':').map(Number); Sim.answerRequest(sim, id, !!y); sfx(y ? 'cash' : 'bad'); say(y ? 'Said yes.' : 'Said no.'); drainToasts(); redraw(); });
+      c.querySelectorAll('[data-callin]').forEach(b => b.onclick = () => { const [id, hh] = b.dataset.callin.split(':').map(Number); const r = Sim.callIn(sim, id, hh); sfx(r.ok ? 'phone' : 'bad'); say(r.ok ? 'Called in.' : r.reason || 'Nobody to call in.'); drainToasts(); redraw(); });
+      c.querySelectorAll('[data-calname]').forEach(b => b.onclick = () => { const id = +b.dataset.calname; if (!calMode) { sfx('ui'); say('Tap Copy a week or Swap two first, then the people.'); return; }
         if (!calPick) { calPick = id; sfx('ui'); redraw(); return; }
-        const r = calMode === 'copy' ? Sim.copyRota(sim, calPick, id) : Sim.swapRota(sim, calPick, id); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? (calMode === 'copy' ? 'Week copied.' : 'Weeks swapped.') : (r.reason || 'Pick two different people.')); calMode = null; calPick = 0; redraw(); });
+        const r = calMode === 'copy' ? Sim.copyRota(sim, calPick, id) : Sim.swapRota(sim, calPick, id); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? (calMode === 'copy' ? 'Week copied.' : 'Weeks swapped.') : (r.reason || 'Pick two different people.')); calMode = null; calPick = 0; redraw(); });
+      c.querySelectorAll('[data-holepick]').forEach(b => b.onclick = () => { const [d, hh, ...t] = b.dataset.holepick.split(':'); calHole = { day: +d, half: +hh, type: t.join(':') }; sfx('ui'); redraw(); const a = $('modalcard').querySelector('#hole-act'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); });
+      c.querySelectorAll('[data-holedo]').forEach(b => b.onclick = () => { const k = b.dataset.holedo, H = calHole; if (!H) return; let msg = '', ok = false;
+        if (k === 'fill') { const r = Sim.fillHole(sim, H.day, H.half, H.type); ok = r.ok; msg = r.ok ? r.name.split(' ')[0] + ' takes ' + Sim.holeText(sim, H).split(':')[0].toLowerCase() + '.' : r.reason; }
+        else if (k === 'hire') { const r = Sim.hire(sim, H.type, 0, H.half ? 'pm' : 'am'); ok = r.ok; msg = r.ok ? 'Hired a ' + STAFF_DEFS[H.type].name + ' for ' + (H.half ? 'evenings' : 'mornings') + '.' : r.reason || 'Could not hire.'; }
+        else if (k === 'sched') { const r = Sim.planWeek(sim); ok = r.ok; msg = r.ok ? 'The Scheduler planned the week' + (r.left ? ': ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' left (nobody free without overwork).' : '.') : r.reason; }
+        else if (k === 'hiresched') { const r = Sim.hire(sim, 'scheduler', 0); ok = r.ok; msg = r.ok ? 'Hired a Scheduler: it plans the week every morning.' : r.reason || 'Could not hire.'; if (r.ok) Sim.planWeek(sim); }
+        sfx(ok ? 'build' : 'bad'); say(msg); if (ok) { const nx = Sim.calHoles(sim); calHole = nx[0] || null; } redraw(); refreshAll(true); });
       c.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => { const k = b.dataset.cal;
         if (k === 'close') { sfx('ui'); $('modal').classList.remove('wide'); c.classList.remove('wide'); closeModal(); refreshAll(true); return; }
-        if (k === 'fill') { const r = Sim.fillHoles(sim); sfx(r.filled ? 'build' : 'bad'); toast(r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') : r.left ? 'Nobody can take more shifts. Hire someone for the ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + '.' : 'No holes this week.'); }
-        else if (k === 'plan') { const r = Sim.planWeek(sim); sfx(r.ok ? 'build' : 'bad'); toast(r.ok ? 'The Scheduler planned the week' + (r.left ? ', ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' it would not fill without overworking someone.' : '.') : r.reason); }
+        if (k === 'fill') { const r = Sim.fillHoles(sim); sfx(r.filled ? 'build' : 'bad'); say(r.filled ? 'Filled ' + r.filled + ' hole' + (r.filled > 1 ? 's' : '') + (r.left ? '; ' + r.left + ' left: hire someone for those.' : '.') : r.left ? 'Nobody can take more shifts. Hire someone for the ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + '.' : 'No holes this week.'); calHole = Sim.calHoles(sim)[0] || null; }
+        else if (k === 'plan') { const r = Sim.planWeek(sim); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'The Scheduler planned the week' + (r.left ? ', ' + r.left + ' hole' + (r.left > 1 ? 's' : '') + ' it would not fill without overworking someone (marked in red).' : '.') : r.reason); calHole = Sim.calHoles(sim)[0] || null; }
+        else if (k === 'only') { calOnlyHoles = !calOnlyHoles; sfx('ui'); }
         else { calMode = calMode === k ? null : k; calPick = 0; sfx('ui'); }
         redraw(); });
+      // the lane timeline: tap a booking, then a spot; or drag it there
+      c.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => { if (b.dataset.tl === 'unsel') { tlSel = 0; sfx('ui'); redraw(); return; }
+        const bk = Sim.lbById(sim, tlSel), f = bk && Sim.bookingFix(sim, bk); if (!f) { sfx('bad'); say('No free lane for them before the last booking time.'); return; } moveTo(tlSel, f.lane, f.from); });
+      const tl = c.querySelector('#tl'); let drag = null;
+      c.querySelectorAll('[data-tlb]').forEach(b => b.onclick = () => { if (performance.now() - tlPtT < 500) return; const id = +b.dataset.tlb; tlSel = tlSel === id ? 0 : id; sfx('ui'); redraw(); }); // a keyboard (or a plain click): pick it
+      c.querySelectorAll('[data-tlb]').forEach(b => { b.onpointerdown = (e) => { drag = { id: +b.dataset.tlb, x: e.clientX, y: e.clientY, moved: false }; if (b.setPointerCapture && e.pointerId !== undefined) { try { b.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } } };
+        b.onpointermove = (e) => { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { drag.moved = true; if (tl) tl.querySelectorAll('.tl-tr').forEach(t => t.classList.remove('drop')); const el = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('tl-tr')) : null; if (el) el.classList.add('drop'); } };
+        b.onpointerup = (e) => { const d = drag; drag = null; if (!d) return; tlPtT = performance.now(); if (!d.moved) { tlSel = tlSel === d.id ? 0 : d.id; sfx('ui'); redraw(); return; }
+          const el = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('tl-tr')) : null; if (!el) { redraw(); return; } moveTo(d.id, +el.dataset.tllane, tlAt(el, e.clientX)); }; });
+      c.querySelectorAll('[data-tllane]').forEach(tr => tr.onclick = (e) => { if (e.target !== tr) return; if (!tlSel) { sfx('ui'); say('Tap a booking first, then the spot to move it to.'); return; } moveTo(tlSel, +tr.dataset.tllane, tlAt(tr, e.clientX)); });
+      if (calHole) { const f = c.querySelector('.cal .flash'); if (f && f.scrollIntoView) setTimeout(() => { try { f.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (er) { /* fine */ } }, 30); }
     };
-    openModal(calendarHTML(sim), wire);
+    openModal(html(), wire);
   }
   // a problem's card: what happened, the timer, and the real choices (the game is paused while it is open)
   function probText(p, t) { return String(t || '').replace(/\{(\w+)\}/g, (m, k) => (p.v && p.v[k] !== undefined ? p.v[k] : m)); }
   function problemModal(id) {
-    if (!sim) return; ensureCalCss(); const p = (sim.problems || []).find(q => q.id === id); if (!p) { toast('That has already been dealt with.'); return; }
+    if (!sim) return; ensureCalCss(); const p = (sim.problems || []).find(q => q.id === id); if (!p) { say('That has already been dealt with.'); return; }
     const D = Sim.PROBLEMS[p.kind], left = Math.max(0, p.due - sim.time), f = left / Math.max(1, p.due - p.t0), ch = Sim.probChoices(sim, p);
     openModal(`<div class="prob" style="text-align:left"><h2 style="margin:0 0 .3rem">${D.icon} ${D.name}</h2><p style="margin:.2rem 0">${probText(p, D.ask)}</p>${p.worse ? `<p class="worse">⚠ ${probText(p, D.worse)}</p>` : ''}
       <div class="pbar"><i style="width:${Math.round(f * 100)}%;background:${f < 0.35 ? 'var(--bad)' : f < 0.6 ? 'var(--accent)' : 'var(--good)'}"></i></div><small class="muted">${Math.round(left)} s left (the game waits while this card is open). If nobody deals with it: ${probText(p, D.ignored)}</small>
@@ -2083,7 +2337,7 @@ body.bigtext #advisor{zoom:1.18}`;
       c.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const k = b.dataset.pk;
         if (k === 'later') { sfx('ui'); closeModal(); return; }
         if (k === 'show') { sfx('ui'); closeModal(); focusTile(p.x, p.y); return; }
-        const r = Sim.handleProblem(sim, p.id, k, 'player'); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok) { toast(r.reason || 'That did not work.'); return; } closeModal(); drainToasts(); refreshAll(true); });
+        const r = Sim.handleProblem(sim, p.id, k, 'player'); sfx(r.ok ? 'cash' : 'bad'); if (!r.ok) { say(r.reason || 'That did not work.'); return; } closeModal(); drainToasts(); refreshAll(true); });
     });
   }
   function drainToasts() { if (!sim) return; const keep = []; for (const ev of sim.events) { if (ev.type === 'toast') toast(ev.text); else keep.push(ev); } sim.events = keep; }
@@ -2141,6 +2395,7 @@ body.bigtext #advisor{zoom:1.18}`;
     let t = fixTargetAt(fx, fy); const hit = hitAt(mouse.px, mouse.py), obj = hit && hit.kind === 'obj' ? sim.objects.find(o => o.id === hit.id) : (t && t.kind === 'obj' ? sim.objects.find(o => o.id === t.id) : null);
     const O = t ? Sim.tapOptions(sim, t) : { list: [] }, items = [];
     O.list.forEach((c, i) => items.push({ i, label: c.label + (c.cost ? ' $' + c.cost : ''), ok: c.ok !== false, def: JSON.stringify(c.k) === JSON.stringify(O.def), go: (always) => doTap(t, c.k, always) }));
+    if (obj && (obj.type === 'desk' || obj.type === 'lane')) items.push({ label: '\u{1F3B3} Lane schedule', ok: true, go: () => { const b = obj.type === 'lane' && (Sim.lbS(sim).list.find(x => x.lane === obj.id && (x.state === 'wait')) || null); calendarModal({ tab: 'lanes', book: b ? b.id : 0 }); } });
     if (obj && !moving && !tool) { items.push({ label: '⟳ Turn', ok: true, go: () => { sel = { kind: 'obj', id: obj.id }; rotateSel(); } }); items.push({ label: '✥ Move', ok: true, go: () => startMove(obj.id) }); }
     if (!items.length) return false;
     if (!radialEl) { radialEl = document.createElement('div'); radialEl.id = 'radial'; radialEl.className = 'hidden'; if (radialEl.setAttribute) { radialEl.setAttribute('role', 'menu'); radialEl.setAttribute('aria-label', 'Choices'); } const st = $('stage'); if (st && st.appendChild) st.appendChild(radialEl);
@@ -2155,7 +2410,7 @@ body.bigtext #advisor{zoom:1.18}`;
   }
   // long-press on a touch screen opens the same choices
   let lpAt = null;
-  canvas.addEventListener('touchstart', (e) => { clearTimeout(lpTimer); lpAt = null; if (mode !== 'play' || modalOpen || activeType() || !e.touches || e.touches.length !== 1) return; const t0 = touchAt(e.touches[0]); lpAt = t0; lpTimer = setTimeout(() => { lpAt = null; setMouse(t0); if (openRadialAt(t0.clientX, t0.clientY)) lpUntil = performance.now() + 900; }, 520); }, { passive: true });
+  canvas.addEventListener('touchstart', (e) => { clearTimeout(lpTimer); lpAt = null; glide = null; if (mode !== 'play' || modalOpen || activeType() || !e.touches || e.touches.length !== 1) return; /* a second finger (a pinch) cancels the long-press */ const t0 = touchAt(e.touches[0]); lpAt = t0; lpTimer = setTimeout(() => { lpAt = null; setMouse(t0); if (openRadialAt(t0.clientX, t0.clientY)) lpUntil = performance.now() + 900; }, 520); }, { passive: true });
   canvas.addEventListener('touchmove', (e) => { if (lpAt && e.touches && e.touches[0] && Math.hypot(e.touches[0].clientX - lpAt.clientX, e.touches[0].clientY - lpAt.clientY) > 10) { clearTimeout(lpTimer); lpAt = null; } }, { passive: true });
   canvas.addEventListener('touchend', () => clearTimeout(lpTimer), { passive: true });
   // the flashing alerts: what a tap would fix flashes on the floor, and a count of them flashes in the top strip
@@ -2362,7 +2617,7 @@ body.bigtext #advisor{zoom:1.18}`;
     }
     for (const o of s.objects) { if (o.type !== 'lane') continue; // the lane's overhead score monitor, standing over the head of the lane
       const r0 = Sim.rotOf(o), hp = r0 ? Sim.localPt(o, (r0 & 1 ? o.h : o.w) / 2, 0) : null, w = (r0 & 1 ? o.h : o.w) * T, x = hp ? hp.x * T - w / 2 : o.x * T, y = hp ? hp.y * T : o.y * T, q = at(x + w / 2, y, 0.3); /* a turned lane: the monitor stands at its head, as wide as the lane */ ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); ctx.translate(-(x + w / 2), -y); laneMonitor(o, x, y, w); ctx.restore(); }
-    for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g), q = at(p.x, p.y, 1.05);
+    for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g); if (!p) continue; const q = at(p.x, p.y, 1.05);
       if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
     for (const st of s.staff) if (Sim.staffShown(st)) { const q = at(st.x * T, st.y * T, 1.6); staffBubble(st, q.x, q.y - 8, k); }
@@ -2370,6 +2625,7 @@ body.bigtext #advisor{zoom:1.18}`;
     if (s.pigeon) { const q = at(s.pigeon.x * T, s.pigeon.y * T, 0.6); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); Clay.pigeon(ctx, 0, 0, now); ctx.restore(); }
     for (const kk of skits) { kk.t += dt; const p = skitPos(kk.kind === 'theft' ? kk : { x: kk.x, y: kk.y, tx: kk.x, ty: kk.y, t: kk.t, dur: kk.dur }), q = at(p.x * T, p.y * T, 0.4); drawSkit(ctx, kk, q.x, q.y, k, now); } skits = skits.filter(kk => kk.t < kk.dur);
     for (const p of (s.problems || [])) { const q = at(p.x * T, p.y * T, 0.2); drawProblemMarker(ctx, p, q.x, q.y, Math.max(0.8, k), now); }
+    celeLights(ctx, (x, y) => at(x, y, 0.2), k, now); for (const g of s.guests) if (cheering(g) && g.delay <= 0 && !g.away) { const p = guestXY(g), q = at(p.x, p.y, 1.6 + (settings.reduceMotion ? 0 : Math.abs(Math.sin(now * 9 + g.id)) * 0.4)); label('\u{1F64C}', q.x, q.y, '#ffe08a', 15); } // celebrating (Dec 8 2026)
     if (calm()) { for (const o of s.objects) { const fi = fixIcon(o); if (fi) { const q = at((o.x + 0.3) * T, (o.y + 0.3) * T, 1); drawFixFlash(ctx, q.x, q.y, Math.max(0.9, k), fi.icon, now, fi.hot); } }
       for (const st of s.staff) if (Sim.staffShown(st) && ((s.requests || []).some(r => r.staff === st.id) || (!st.off && !Sim.OFFICE[st.type] && (st.warned || (st.stress || 0) >= 55)))) { const q = at(st.x * T, st.y * T, 2); drawFixFlash(ctx, q.x + 10, q.y, Math.max(0.8, k), (s.requests || []).some(r => r.staff === st.id) ? '\u{1F4C5}' : '\u{1F635}', now, !!st.warned); }
       for (const g of s.guests) if (g.mood < 35 && g.delay <= 0) { const p = guestXY(g), q = at(p.x, p.y, 1.5); drawFixFlash(ctx, q.x + 6, q.y, Math.max(0.6, k * 0.7), '\u{1F620}', now, false); } }
@@ -2423,10 +2679,11 @@ body.bigtext #advisor{zoom:1.18}`;
     { const hw = canvas.width / cam.z / 2 / T, hh = canvas.height / cam.z / 2 / T; // camera centre + half extent in tiles, for pan/distance
       GA.tick({ dt, mode, sim: mode === 'play' ? sim : null, settings, speed: modalOpen ? 0 : speed, dayLen: Sim.DAY_LENGTH, listener: { x: cam.x / T + hw, y: cam.y / T + hh, hw, hh } }); }
     if (mode === 'play' && sim) {
-      if (!modalOpen && keysDown.size) { const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
+      stepGlide(dt);
+      if (!modalOpen && keysDown.size) { glide = null; const v = 700 * dt / cam.z; if (keysDown.has('ArrowLeft')) cam.x -= v; if (keysDown.has('ArrowRight')) cam.x += v; if (keysDown.has('ArrowUp')) cam.y -= v; if (keysDown.has('ArrowDown')) cam.y += v; clampCam(); }
       const eff = modalOpen ? 0 : speed;
       if (eff > 0) { sim.bowlTempo = settings.bowlPace === 'quick' ? 'quick' : undefined; const sd = dt * eff / Sim.REAL; Sim.step(sim, sd); Clarity.trackDay(sim, sd); } // real seconds -> sim seconds (Sim.REAL: a day is 24 minutes at 1x)
-      drainEvents(); hudT -= dt; refreshAll(false);
+      drainEvents(); stepCele(); hudT -= dt; refreshAll(false);
       if (v3state === 'on' && View3D.on !== v3on()) View3D.show(v3on());
       render(sim, now, dt, true);
       if (bo) { boStep(dt); boDraw(); }
@@ -2438,7 +2695,7 @@ body.bigtext #advisor{zoom:1.18}`;
 
   // ------------------------------------------------------------------ boot
   (async function boot() {
-    applyAccess(); toTitle(); if (settings.view3d) v3apply(); else refreshV3Btn();
+    applyAccess(); ensureDec8Css(); toTitle(); if (settings.view3d) v3apply(); else refreshV3Btn();
     requestAnimationFrame(frame);
     if (settings.fullscreen) Platform.setFullscreen(true);
   })();
@@ -2446,8 +2703,9 @@ body.bigtext #advisor{zoom:1.18}`;
   // test hook (harmless in production; used by the headless smoke test)
   window.__pinwheel = { get sim() { return sim; }, get settings() { return settings; }, camp, campaignModal, beatModal, settingsModal, controlsModal, slotsModal, applyAccess, startNew, Sim, get bo() { return bo; }, fitView, cam, boLock, ownerModal, setTab(t) { tab = t; tool = null; buildTabs(); },
     // UI lane (ui.js) hooks
-    resizeView, clampCam, get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
+    resizeView, clampCam, centerView, plotFit, stopGlide, get zmin() { return VS; }, get zmax() { return ZMAX; }, get glide() { return glide; }, say, get lastSay() { return lastSay; }, get sayN() { return sayN; }, closeModal() { closeModal(); }, refreshTodo, celebrate, calendarModal, alertFixDo, uiAct, get dataTab() { return dataTab; }, get celeNow() { return celeNow; },
+    get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
     doTap, fixTargetAt, fixList, openRadialAt, closeRadial, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
-    setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); toast('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
+    setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); say('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
     cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); } };
 })();

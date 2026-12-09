@@ -16,10 +16,12 @@
   "callin",
   "fillholes",
   "hire",
+  "movebook",
   "place",
   "plot",
   "policy",
   "price",
+  "promo",
   "raise",
   "renew",
   "run",
@@ -53,26 +55,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 716,
+   "steps": 579,
    "over": true,
-   "finalHash": "929aaf80",
-   "kb": 109
+   "finalHash": "b51be594",
+   "kb": 120
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 340,
+   "steps": 1003,
    "over": true,
-   "finalHash": "f2bebaa5",
-   "kb": 88
+   "finalHash": "ff5611a9",
+   "kb": 105
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 633,
+   "steps": 543,
    "over": true,
-   "finalHash": "b9ae769f",
-   "kb": 83
+   "finalHash": "abac82b2",
+   "kb": 77
   }
  ]
 }
