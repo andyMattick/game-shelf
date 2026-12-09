@@ -141,6 +141,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-09",
+   "text": "Laser tag course designer with Watch, playable pool, roller rink DJ and events, mini golf designer and putting, long-drive bays, movie theater with invented films"
+  },
+  {
+   "date": "2026-12-09",
    "text": "More to do on each campaign map (Championship bracket, Birthday party days, tasting table, tour bus, skate night, grand opening), gold days never drop"
   },
   {
@@ -166,10 +170,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-08",
    "text": "Pinwheel on phones: whole floor visible (pan past the edges, plot fits across, real screen height), Coach's tutorial card folds to one line, phone wording for the first step"
-  },
-  {
-   "date": "2026-12-07",
-   "text": "Calm play (no pop-ups, tap things to fix them, flashing alerts), closing report with the day's log and fixes for what wasn't fixed, turn furniture"
   }
  ]
 };
