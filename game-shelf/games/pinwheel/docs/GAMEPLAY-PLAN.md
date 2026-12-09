@@ -640,3 +640,27 @@ player tidies up a starter laser course (about $400) once it can spare it, and l
 mini golf alone (the golf preset cost Franchise Two a seed). The pool prize is once a day. Limbo needs a Rink Guard. A
 premiere needs a hyped film licensed today or yesterday. The Rink Guard and the theater crew can only be hired once the
 rink or theater exists.
+
+### 17b. Andy's follow-ups (Dec 9, 14:05 and 14:08): a free game for beating you at pool, party add-ons, Fun zone contracts
+
+- **"If they beat me, they get a free game of bowling."** Play a rack now names the guest you play ("Bea Oilworth, party
+  of 3") and the stakes ("Win: $15 tip · Lose: they bowl a free game"). Lose to a guest and their party gets one comped lane
+  game: a lane booking at the next free time (now if a lane is free), marked free, that they bowl without paying (the alley
+  loses one game's takings). They cheer, stay longer, the rating ticks up (+0.5), word spreads (buzz +1) and their reviews
+  can mention it. One free game per party a day; losing to them again is a "Rematch!". Losing to the house costs nothing.
+  The closing report says "Comped: 2 pool games lost". Winning still pays the $15 tip and +1 rating once a day.
+- **No room bookings.** Laser Tag Party, Pool League Night, Skate Night, Long-Drive Contest, Theater Party and Birthday
+  Screening are gone (an old save that had one booked drops it on load). Instead a party's request (birthday, playdate,
+  teen night, corporate, wedding, field trip, reservation...) can come with up to two add-ons for what you own: the laser
+  arena, a pool table, rink time, a mini golf round, the drive bays, a screening (kids' parties never get laser tag, pool or
+  the bays). Add-ons are held for the party's slot, raise the price ($60-$180 each, scaled by stars), and show on the
+  booking card ("Playdate for 8 · Lanes x2 · + Mini golf round 11:12 AM-4:12 PM · + Screening of 'Ducks of the Deep'").
+  Delivered well they lift the party's mood (course score, a clean theater with a projectionist, a rink guard); broken or
+  missing at party time is a problem you tap (Fix it now $75, or Drop it and refund), and left alone it costs the grade.
+  The Class of '87 Skate Night on Roller Revival is unchanged.
+- **Contracts that use the new activities:** Team-Building Day (laser tag, a course score of 60-75+), Pool League Week,
+  Skate-Night Fundraiser (rink, DJ booth, neon), Mini Golf Tournament (a course of par 9-15+), Long-Drive Charity Contest
+  (weekends), Film Premiere Sponsorship (a named film licensed; a sold-out premiere lifts the grade), School Day Out
+  (bowling, mini golf and a kids' film). Pay scales with stars like the rest. In free play and sandbox they are offered
+  when you own or can build what they need; on a campaign map only for what the map builds itself. Coach Spare suggests
+  building the attraction when a big one is on the board.

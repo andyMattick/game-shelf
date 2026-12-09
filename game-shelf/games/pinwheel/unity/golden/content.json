@@ -2956,27 +2956,28 @@
     "Rollerton High, class of 1987"
    ]
   },
-  "lasernight": {
-   "name": "Laser Tag Party",
+  "teambuild": {
+   "name": "Team-Building Day",
    "icon": "🎯",
    "stars": 2,
-   "kind": "teen",
+   "kind": "normal",
    "n": [
-    8,
-    10
+    10,
+    12
    ],
-   "pay": 700,
-   "party": true,
-   "needs": "laser",
+   "pay": 1150,
+   "fz": true,
+   "needs": [
+    "laser"
+   ],
    "clients": [
-    "Jaden's 15th",
-    "The robotics club",
-    "Maya & the whole group chat",
-    "Coach Vee's soccer team"
+    "Synergy Dynamics",
+    "Acme Paperclip Co.",
+    "Totally Legit Financial"
    ]
   },
-  "poolleague": {
-   "name": "Pool League Night",
+  "poolweek": {
+   "name": "Pool League Week",
    "icon": "🎱",
    "stars": 1,
    "kind": "normal",
@@ -2984,19 +2985,22 @@
     6,
     8
    ],
-   "pay": 540,
+   "pay": 620,
+   "fz": true,
+   "needs": [
+    "pool"
+   ],
    "slots": [
     1
    ],
-   "needs": "pool",
    "clients": [
     "The Corner Pocket League",
     "Tuesday Cue Club",
     "Eight-Ball Eddie's team"
    ]
   },
-  "skatenight": {
-   "name": "Skate Night",
+  "skatefund": {
+   "name": "Skate-Night Fundraiser",
    "icon": "🛼",
    "stars": 4,
    "kind": "normal",
@@ -3004,71 +3008,109 @@
     10,
     12
    ],
-   "pay": 980,
+   "pay": 1050,
+   "fz": true,
+   "needs": [
+    "rink"
+   ],
    "slots": [
     1
    ],
-   "needs": "rink",
    "clients": [
+    "Rollerton PTA",
     "The Roller Derby Moms",
-    "Rollerton Rollers fan club",
-    "A disco-loving book club"
+    "Friends of the Town Library"
    ]
   },
-  "theaterparty": {
-   "name": "Theater Party",
-   "icon": "🎬",
-   "stars": 3,
+  "golftourney": {
+   "name": "Mini Golf Tournament",
+   "icon": "⛳",
+   "stars": 2,
    "kind": "normal",
    "n": [
-    10,
-    12
-   ],
-   "pay": 720,
-   "needs": "theater",
-   "clients": [
-    "The Hendersons (all of them)",
-    "Synergy Dynamics movie club",
-    "The Tuesday knitting circle"
-   ]
-  },
-  "bdayscreening": {
-   "name": "Birthday Screening",
-   "icon": "🍿",
-   "stars": 3,
-   "kind": "kid",
-   "n": [
     8,
-    12
+    10
    ],
-   "pay": 640,
-   "party": true,
-   "needs": "theater",
+   "pay": 880,
+   "fz": true,
+   "needs": [
+    "minigolf"
+   ],
    "clients": [
-    "Ava (age 8)",
-    "The Lopez twins",
-    "Brayden's mom"
+    "The Putt-Putt Society",
+    "Windmill Wizards",
+    "Grandpa Gus's golf club"
    ]
   },
-  "longdrive": {
-   "name": "Long-Drive Contest",
-   "icon": "⛳",
+  "drivecharity": {
+   "name": "Long-Drive Charity Contest",
+   "icon": "🏌",
    "stars": 3,
    "kind": "normal",
    "n": [
     8,
     10
    ],
-   "pay": 760,
+   "pay": 840,
+   "fz": true,
+   "needs": [
+    "drive"
+   ],
    "days": [
     5,
     6
    ],
-   "needs": "drive",
    "clients": [
+    "Swing for Kids",
     "The Fairway Fathers",
-    "Big Swing Brenda's league",
-    "The Country Club (slumming it)"
+    "Big Swing Brenda's league"
+   ]
+  },
+  "premiere": {
+   "name": "Film Premiere Sponsorship",
+   "icon": "🎬",
+   "stars": 3,
+   "kind": "normal",
+   "n": [
+    12,
+    14
+   ],
+   "pay": 1300,
+   "fz": true,
+   "needs": [
+    "theater"
+   ],
+   "slots": [
+    1
+   ],
+   "clients": [
+    "NeoGlo Energy Drink",
+    "Big Crust Pizza",
+    "Channel 6 Movie Club"
+   ]
+  },
+  "schoolday": {
+   "name": "School Day Out",
+   "icon": "🚌",
+   "stars": 3,
+   "kind": "kid",
+   "n": [
+    12,
+    16
+   ],
+   "pay": 1150,
+   "fz": true,
+   "needs": [
+    "minigolf",
+    "theater"
+   ],
+   "slots": [
+    0
+   ],
+   "clients": [
+    "Maple Elementary",
+    "Mrs. Tibbs's class 4B",
+    "Lakeview Middle School"
    ]
   }
  },
