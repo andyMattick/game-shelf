@@ -938,7 +938,7 @@
     if (!onShiftNow(s, st)) { st.off = dayBits(s, st, s.day) ? 'shift' : 'dayoff'; st.state = 'off'; }
     return { ok: true, id: st.id };
   }
-  function fire(s, id) { const i = s.staff.findIndex(q => q.id === id); if (i >= 0) { dropWork(s, s.staff[i]); s.staff.splice(i, 1); } }
+  function fire(s, id) { const i = s.staff.findIndex(q => q.id === id); if (i >= 0) { dropWork(s, s.staff[i]); orphanJobs(s, s.staff[i], 'was let go'); s.staff.splice(i, 1); } }
 
   // ---- shifts, breaks, stress and quitting (Dec 7 2026). Wages stay per day; the rota decides when a worker is in.
   const OFFICE = { lawyer: true, booker: true, scheduler: true }; // office jobs (the fine print, the phone) keep office hours: no shifts or breaks, no stress (FLAG)
@@ -977,6 +977,7 @@
     if (st.target) { const o = s.objects.find(q => q.id === st.target); if (o && st.type === 'handyman') o.repairing = s.staff.some(q => q !== st && q.target === o.id); }
     if (st.order) { s.orders = s.orders || []; s.orders.unshift(st.order); }
     st.order = null; st.leg = null; st.target = null; st.litterRef = null; st.path = []; st.timer = 0; if (st.type === 'clerk') st.desk = 0;
+    if (st.job) st.job = 0; // an assigned job in hand goes back on his list (Dec 9 2026): he starts it again when he is back
   }
   function staffRoom(s) { return s.objects.find(o => o.type === 'staffroom') || null; }
   const roleName = (type) => STAFF_DEFS[type].name;
@@ -1027,7 +1028,7 @@
     server: 'Table orders wait.', shoecleaner: 'Dirty shoes pile up.', mascot: 'Sir Strikealot is off the floor.', ballrunner: 'Balls come back slowly.', lawyer: 'The fine print waits.', booker: 'The phone rings out.' };
   function quitStaff(s, st, why) {
     const i = s.staff.indexOf(st); if (i < 0) return; const p = postAt(s, st);
-    dropWork(s, st); s.staff.splice(i, 1); s.vacant = s.vacant || []; s.vacant.push({ type: st.type, name: st.name, day: s.day });
+    dropWork(s, st); orphanJobs(s, st, 'quit'); s.staff.splice(i, 1); s.vacant = s.vacant || []; s.vacant.push({ type: st.type, name: st.name, day: s.day });
     s.stats.quits = (s.stats.quits || 0) + 1; adsEvent(s, 'quit');
     trouble(s, 'quit', st.name + ' the ' + roleName(st.type) + ' quit! ' + why + ' Their post is empty until you hire someone.', p.x, p.y, 'staff');
     emit(s, { type: 'sfx', name: 'chaos' });
@@ -1307,6 +1308,7 @@
       st.reqNext = s.day + CAL.reqEvery[0] + Math.floor(rand(s) * (CAL.reqEvery[1] - CAL.reqEvery[0] + 1));
       makeRequest(s, st);
     }
+    if (anyJobs(s)) jobsMorning(s); // jobs you gave to someone with no shift this week wait for someone else (Dec 9 2026)
     if (hasScheduler(s)) { planWeek(s); for (const r of s.requests.slice()) if (!requestHoles(s, r) && !(r.kind === 'double' && halvesOf((s.staff.find(q => q.id === r.staff) || {}).rota || 0) > CAL.schedMax)) answerRequest(s, r.id, true, 'sched'); }
   }
   const trainCost = (st) => 150 * st.skill;
@@ -1335,6 +1337,171 @@
     return ok;
   }
   const hasStaff = (s, type) => s.staff.some(q => q.type === type && !q.off); // on the floor now (not on a break, off shift or a day off)
+
+  // ---- Assigned jobs (Andy, Dec 9 2026: "make the things I assign go to that worker and that changes their priorities.
+  // For instance, we end the night with 2 broken things, we give the handyman his order for the next time he's in.")
+  // Every worker has a small queue, st.jobs = [{ id, k, target, x, y, role, day }]. Assigned jobs come before the
+  // worker's own rounds, in the order given (the player can reorder or remove them); a job waits for the worker's next
+  // shift when he is not in. A job nobody needs any more (fixed by someone else, sold, already clean, already dealt with)
+  // drops off with a note. A job whose worker quit, was fired or has no shift in the next week goes to s.orphans until it
+  // is handed to someone else on that job (Clarity's alert, Your list). Kinds: repair (handyman), clean (janitor: a spot
+  // on the floor), problem (the problem's post: the desk clerk for a lost child, the janitor for a spill...). Nothing here
+  // runs, draws from the dice or changes anything until a job is assigned (old saves and the golden replays are untouched).
+  const JOB_ROLE = { repair: 'handyman', clean: 'janitor' };
+  const JOB_MAX = 8;
+  const jobsOf = (st) => (st && Array.isArray(st.jobs)) ? st.jobs : [];
+  const anyJobs = (s) => (s.orphans && s.orphans.length) || s.staff.some(q => q.jobs && q.jobs.length);
+  function objLabel(s, o) { const same = s.objects.filter(q => q.type === o.type); return same.length > 1 ? (o.type === 'lane' ? 'Lane ' : DEFS[o.type].name + ' #') + (same.indexOf(o) + 1) : DEFS[o.type].name; }
+  function jobRole(s, j) { if (!j) return null; if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); return p ? PROBLEMS[p.kind].post : (j.role || null); } return JOB_ROLE[j.k] || j.role || null; }
+  // the job made from something on the floor (a card, a long-press, the closing report): { k, target, x, y } or null
+  function jobFor(s, t) {
+    if (!t) return null;
+    if (t.kind === 'obj') { const o = s.objects.find(q => q.id === t.id); return o && needsFix(o) && !o.closed ? { k: 'repair', target: o.id } : null; }
+    if (t.kind === 'problem') { const p = (s.problems || []).find(q => q.id === t.id); return p && s.staff.some(q => q.type === PROBLEMS[p.kind].post) ? { k: 'problem', target: p.id } : null; }
+    if (t.kind === 'litter') return { k: 'clean', target: 0, x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 10) / 10 };
+    return null;
+  }
+  // why a job is no longer needed ('' while it still is)
+  function jobDead(s, j) {
+    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); if (!o) return 'it was sold'; if (o.closed) return 'it closed: it needs restoring now, not a repair'; return needsFix(o) ? '' : 'it was already fixed'; }
+    if (j.k === 'clean') return s.litter.some(l => Math.abs(l.x - j.x) < 2.5 && Math.abs(l.y - j.y) < 2.5) ? '' : 'it was already clean';
+    if (j.k === 'problem') return (s.problems || []).some(p => p.id === j.target) ? '' : 'it was already dealt with';
+    return 'nobody knows that job';
+  }
+  // what a job is about, in words, and where it is on the floor
+  function jobText(s, j) {
+    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); return 'Repair ' + (o ? objLabel(s, o) : 'it'); }
+    if (j.k === 'clean') { const near = s.objects.filter(o => DEFS[o.type].kind !== 'decor').sort((a, b) => Math.hypot(a.x + a.w / 2 - j.x, a.y + a.h / 2 - j.y) - Math.hypot(b.x + b.w / 2 - j.x, b.y + b.h / 2 - j.y))[0]; return 'Sweep up' + (near ? ' by ' + objLabel(s, near) : ''); }
+    if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); return p ? PROBLEMS[p.kind].name : 'A guest problem'; }
+    return 'A job';
+  }
+  function jobAt(s, j) {
+    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); return o ? { x: o.x + o.w / 2, y: o.y + o.h / 2 } : null; }
+    if (j.k === 'clean') return { x: j.x, y: j.y };
+    if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); return p ? { x: p.x, y: p.y } : null; }
+    return null;
+  }
+  const lc1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+  const sameJob = (a, b) => a.k === b.k && (a.k === 'clean' ? Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2 : a.target === b.target);
+  // the nearest floor tile people can stand on, next to (x, y)
+  function freeNear(s, x, y) {
+    const g = grid(s), cx = clamp(Math.round(x - 0.5), 0, W - 1), cy = clamp(Math.round(y - 0.5), 0, H - 1);
+    for (let r = 0; r <= 4; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < W && ty < H && !g[ty * W + tx] && inPlot(s, tx, ty)) return { x: tx, y: ty }; }
+    return null;
+  }
+  // when a worker is next in: { now, at (sort key), day, half, text } or null (no shift in the next 7 days)
+  function nextShift(s, st) {
+    if (!st || OFFICE[st.type]) return null;
+    const t = halfNow(s), home = sentHomeToday(s, st);
+    if (onShiftNow(s, st) && !home && !sickOn(st, s.day)) return st.off === 'break' ? { now: false, at: 0.5, day: s.day, text: 'back from a break soon' } : { now: true, at: 0, day: s.day, text: s.dayTime < 2 ? 'first thing this morning' : 'now' };
+    for (let i = 0; i <= 7; i++) { const d = s.day + i, b = dayBits(s, st, d);
+      for (let h = 0; h < 2; h++) { if (!(b >> h & 1)) continue; const start = h ? SHIFTS.pm.from : 0; if (i === 0 && (start <= t || home)) continue;
+        return { now: false, at: 1 + i * 2 + h, day: d, half: h, text: (i === 0 ? 'this evening' : (i === 1 ? 'tomorrow' : DOW[dowOf(s, d)]) + (h ? ' evening' : ' morning')) + ' (' + (h ? '3:30 PM' : '10 AM') + ')' }; } }
+    return null;
+  }
+  // who could take a job, best first: on now, then the soonest next shift, then the fewest jobs, then skill
+  function jobCands(s, j) {
+    const role = jobRole(s, j); if (!role) return [];
+    return s.staff.filter(q => q.type === role).map(q => ({ q, nx: nextShift(s, q) })).filter(x => x.nx)
+      .sort((a, b) => a.nx.at - b.nx.at || jobsOf(a.q).length - jobsOf(b.q).length || b.q.skill - a.q.skill || a.q.id - b.q.id)
+      .map(x => ({ id: x.q.id, name: x.q.name, type: role, now: x.nx.now, when: x.nx.text, jobs: jobsOf(x.q).length }));
+  }
+  function assignJob(s, id, job) {
+    if (!job || !job.k) return { ok: false, reason: 'Nothing to hand over.' };
+    const role = jobRole(s, job); if (!role || !STAFF_DEFS[role]) return { ok: false, reason: 'Nobody on the staff does that.' };
+    const why = jobDead(s, job); if (why) return { ok: false, reason: 'No need: ' + why + '.' };
+    let st = id ? s.staff.find(q => q.id === id) : null;
+    if (!st) { const c = jobCands(s, job)[0]; st = c ? s.staff.find(q => q.id === c.id) : null; }
+    if (!st) return { ok: false, reason: s.staff.some(q => q.type === role) ? 'No ' + roleName(role).toLowerCase() + ' has a shift this week.' : 'Hire a ' + roleName(role) + ' first.' };
+    if (st.type !== role) return { ok: false, reason: st.name.split(' ')[0] + ' is not a ' + roleName(role).toLowerCase() + '.' };
+    const nx = nextShift(s, st); if (!nx) return { ok: false, reason: st.name.split(' ')[0] + ' has no shift this week.' };
+    for (const q of s.staff) { const i = jobsOf(q).findIndex(x => sameJob(x, job)); if (i < 0) continue; // already with someone: it moves to this worker
+      if (q === st) return { ok: true, already: true, id: q.jobs[i].id, staff: st.id, now: nx.now, when: nx.text, text: st.name.split(' ')[0] + ' already has it (job ' + (i + 1) + ')' };
+      const x = q.jobs.splice(i, 1)[0]; if (q.job === x.id) dropWork(s, q); }
+    if (s.orphans) { s.orphans = s.orphans.filter(x => !sameJob(x, job)); if (!s.orphans.length) delete s.orphans; }
+    if (!Array.isArray(st.jobs)) st.jobs = [];
+    if (st.jobs.length >= JOB_MAX) return { ok: false, reason: st.name.split(' ')[0] + ' already has ' + JOB_MAX + ' jobs.' };
+    s.jobId = (s.jobId || 0) + 1;
+    const j = { id: s.jobId, k: job.k, target: job.target || 0, role, day: s.day }; if (job.k === 'clean') { j.x = job.x; j.y = job.y; }
+    st.jobs.push(j);
+    if (nx.now && !st.job && st.state !== 'work' && !st.order && st.type !== 'clerk') dropWork(s, st); // he puts down his own rounds and starts on it
+    const p = jobAt(s, j) || postAt(s, st), first = st.name.split(' ')[0], n = st.jobs.length;
+    const text = nx.now && s.dayTime >= 2 ? first + ' is on it' + (n > 1 ? ' (job ' + n + ' in line)' : '') : first + ' will do it ' + nx.text.replace(/ \(.*\)$/, '') + (n > 1 ? ' (job ' + n + ' on the list)' : '');
+    emit(s, { type: 'job', stage: 'assign', staff: st.id, name: st.name, text: jobText(s, j) + ': ' + text, x: p.x, y: p.y });
+    return { ok: true, id: j.id, staff: st.id, now: nx.now, when: nx.text, text };
+  }
+  function unassignJob(s, staffId, jobId) {
+    const st = s.staff.find(q => q.id === staffId), i = jobsOf(st).findIndex(j => j.id === jobId); if (i < 0) return { ok: false, reason: 'That job is gone.' };
+    st.jobs.splice(i, 1); if (st.job === jobId) dropWork(s, st); return { ok: true };
+  }
+  function moveJob(s, staffId, jobId, dir) { // dir -1: sooner, +1: later
+    const st = s.staff.find(q => q.id === staffId), L = jobsOf(st), i = L.findIndex(j => j.id === jobId), k = i + (dir < 0 ? -1 : 1); if (i < 0 || k < 0 || k >= L.length) return { ok: false, reason: i < 0 ? 'That job is gone.' : dir < 0 ? 'It is already first.' : 'It is already last.' };
+    const t = L[i]; L[i] = L[k]; L[k] = t; if (st.job && st.job !== L[0].id && st.state !== 'work') dropWork(s, st); return { ok: true };
+  }
+  // a job off the list: done, or no longer needed (with a note where it was)
+  function endJob(s, st, j, why) {
+    const i = jobsOf(st).indexOf(j); if (i >= 0) st.jobs.splice(i, 1); if (st.job === j.id) st.job = 0;
+    const p = jobAt(s, j) || postAt(s, st), first = st.name.split(' ')[0];
+    if (why) { st.jobNote = { day: s.day, text: jobText(s, j) + ': dropped, ' + why + '.' }; emit(s, { type: 'job', stage: 'drop', staff: st.id, name: st.name, text: first + "'s job dropped off: " + lc1(jobText(s, j)) + ' (' + why + ')', x: p.x, y: p.y }); }
+    else { s.stats.jobsDone = (s.stats.jobsDone || 0) + 1; emit(s, { type: 'job', stage: 'done', staff: st.id, name: st.name, text: first + ' did the job you gave: ' + lc1(jobText(s, j)), x: p.x, y: p.y }); }
+  }
+  // a worker who can no longer do his jobs (quit, fired, no shift in the next week): they wait for someone else on that job
+  function orphanJobs(s, st, why) {
+    if (!jobsOf(st).length) return 0; const n = st.jobs.length; s.orphans = s.orphans || [];
+    for (const j of st.jobs) s.orphans.push(Object.assign({}, j, { role: jobRole(s, j) || st.type, from: st.name, why }));
+    st.jobs = []; st.job = 0;
+    const p = postAt(s, st); trouble(s, 'orphan', st.name + ' the ' + roleName(st.type) + ' ' + why + ' with ' + n + ' job' + (n > 1 ? 's' : '') + ' you gave. Hand ' + (n > 1 ? 'them' : 'it') + ' to someone else on the job.', p.x, p.y, 'staff');
+    return n;
+  }
+  // hand the orphaned jobs of one job type to a worker (the best fit when no id)
+  function reassignJobs(s, toId, role) {
+    const O = (s.orphans || []).filter(j => !role || j.role === role); if (!O.length) return { ok: false, reason: 'Nothing is waiting for a new worker.' };
+    let n = 0, name = ''; for (const j of O) { const r = assignJob(s, toId, j); if (r.ok) { n++; name = (s.staff.find(q => q.id === r.staff) || {}).name || name; } }
+    if (s.orphans) { s.orphans = s.orphans.filter(j => !jobDead(s, j)); if (!s.orphans.length) delete s.orphans; } // (assignJob took the ones it handed over off the list)
+    return n ? { ok: true, n, text: n + ' job' + (n > 1 ? 's' : '') + ' handed to ' + name.split(' ')[0] } : { ok: false, reason: 'Nobody on that job can take them: hire someone.' };
+  }
+  // the worker starts the first job he can (his own rounds wait); false when there is none
+  function startJob(s, st) {
+    for (const j of jobsOf(st).slice()) {
+      const why = jobDead(s, j); if (why) { endJob(s, st, j, why); continue; }
+      if (j.wait > s.time) continue; // could not get there a moment ago: the next job meanwhile
+      if (j.k === 'repair' && s.staff.some(q => q !== st && q.target === j.target && q.state === 'work')) continue; // someone is fixing it right now: the next job meanwhile
+      let at = null;
+      if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); at = accessOf(o); }
+      else if (j.k === 'clean') { const l = s.litter.filter(q => Math.abs(q.x - j.x) < 2.5 && Math.abs(q.y - j.y) < 2.5).sort((a, b) => Math.hypot(a.x - st.x, a.y - st.y) - Math.hypot(b.x - st.x, b.y - st.y))[0]; at = l ? freeNear(s, l.x, l.y) : null; }
+      else if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); at = st.type === 'clerk' ? { here: true } : freeNear(s, p.x, p.y) || { here: true }; } // the desk clerk deals with it from the desk
+      if (!at) { endJob(s, st, j, 'nobody can reach it'); continue; }
+      if (st.type !== 'clerk') dropWork(s, st);
+      st.job = j.id;
+      if (j.k === 'repair') { st.target = j.target; const o = s.objects.find(q => q.id === j.target); if (o) o.repairing = true; }
+      if (at.here || !startPath(s, st, at.x, at.y)) { if (!at.here) { st.job = 0; st.target = null; const o = j.k === 'repair' && s.objects.find(q => q.id === j.target); if (o) o.repairing = s.staff.some(q => q !== st && q.target === o.id);
+          j.fails = (j.fails || 0) + 1; if (j.fails >= 20) endJob(s, st, j, 'nobody can reach it'); else j.wait = Math.round((s.time + 3) * 100) / 100; continue; } st.path = []; } // no way there right now: try again in a moment, give up after a while
+      st.state = st.path.length ? 'goto' : 'work'; if (st.state === 'work') st.timer = jobTime(st, j); st.travT = 0;
+      return true;
+    }
+    return false;
+  }
+  const jobTime = (st, j) => j.k === 'repair' ? workTime(st) : j.k === 'problem' ? 1.2 / speedOf(st) : 1.5 / speedOf(st);
+  // the job in hand is done (the worker's work timer ran out)
+  function finishJob(s, st) {
+    const j = jobsOf(st).find(q => q.id === st.job); st.job = 0; if (!j) return;
+    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : 100, maxCond(o)); o.broken = false; o.repairing = s.staff.some(q => q !== st && q.target === o.id && q.state === 'work'); o.pins = 0; o.neglect = 0; addXp(s, st, 10); } }
+    else if (j.k === 'clean') { const rad = 1.2 + 0.25 * (st.skill || 1) + 0.6, before = s.litter.length; s.litter = s.litter.filter(l => !(Math.abs(l.x - st.x) < rad && Math.abs(l.y - st.y) < rad) && !(Math.abs(l.x - j.x) < 1.2 && Math.abs(l.y - j.y) < 1.2)); addXp(s, st, 2 * Math.max(1, before - s.litter.length));
+      if (s.litter.some(l => Math.abs(l.x - j.x) < 2.5 && Math.abs(l.y - j.y) < 2.5)) return; } // more mess there: the job stays first, he sweeps the next bit
+    else if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); if (p) { const ch = probChoices(s, p), pick = (TAP_PICK[p.kind] || []).map(k => ch.find(c => c.k === k && c.ok)).find(Boolean) || ch.find(c => c.k === PROBLEMS[p.kind].auto) || ch.find(c => c.ok); if (pick) handleProblem(s, p.id, pick.k, 'job'); addXp(s, st, 8); } }
+    endJob(s, st, j, '');
+  }
+  // once a second while any job exists: jobs nobody needs drop off; orphans that sorted themselves out go quietly
+  function stepJobs(s) {
+    for (const st of s.staff) for (const j of jobsOf(st).slice()) if (j.id !== st.job) { const why = jobDead(s, j); if (why) endJob(s, st, j, why); }
+    if (s.orphans) { s.orphans = s.orphans.filter(j => !jobDead(s, j)); if (!s.orphans.length) delete s.orphans; }
+  }
+  // each morning: a worker with jobs and no shift in the next week cannot do them
+  function jobsMorning(s) { for (const st of s.staff) if (jobsOf(st).length && !nextShift(s, st)) orphanJobs(s, st, 'has no shift this week'); }
+  // the queues for the screens: [{ id, name, type, jobs: [{ id, text, x, y }], when, now, note }]
+  function jobQueues(s) {
+    return s.staff.filter(q => jobsOf(q).length).map(q => { const nx = nextShift(s, q); return { id: q.id, name: q.name, type: q.type, now: !!(nx && nx.now), when: nx ? nx.text : 'no shift this week', jobs: q.jobs.map(j => Object.assign({ id: j.id, k: j.k, text: jobText(s, j), doing: q.job === j.id }, jobAt(s, j) || {})) }; });
+  }
 
   // ------------------------------------------------------------------ guests
   function guestCap(s) { return Math.floor(GUEST_CAP[s.plot] * (s.rivalT > 0 ? 0.7 : 1)); }
@@ -1990,6 +2157,7 @@
     if (st.off) { st.travT = 0; if (st.path && st.path.length) walk(st, dt, speed); return; } // on a break, off shift or a day off (stepStaffLife)
     if (st.sulkT > 0) { st.sulkT -= dt; return; }
     if (st.type === 'clerk') { // the Desk Clerk takes a desk nobody is behind, walks there, and stands behind it
+      if (st.jobs && st.jobs.length) for (const j of st.jobs.slice()) { const why = jobDead(s, j); if (why) { endJob(s, st, j, why); continue; } st.job = j.id; finishJob(s, st); break; } // jobs you gave (a lost child, a guest who wants a manager...): dealt with from the desk, one at a time
       let d = s.objects.find(o => o.id === st.desk && o.type === 'desk');
       if (!d) { st.desk = 0; st.state = 'idle'; const free = s.objects.filter(o => o.type === 'desk' && !s.staff.some(q => q !== st && q.type === 'clerk' && q.desk === o.id)); d = free.sort((a, b) => deskLine(s, b.id).length - deskLine(s, a.id).length || a.id - b.id)[0]; if (!d) return; st.desk = d.id; }
       if (st.state === 'desk') { const bp = rotOf(d) ? localPt(d, (rotOf(d) & 1 ? d.h : d.w) / 2, 0.15) : null; st.x = bp ? bp.x : d.x + d.w / 2; st.y = bp ? bp.y : d.y + 0.15; return; }
@@ -2001,6 +2169,7 @@
     if (st.state === 'work') {
       st.timer -= dt;
       if (st.timer <= 0) {
+        if (st.job) { finishJob(s, st); st.target = null; st.state = 'idle'; st.litterRef = null; st.path = []; return; } // a job you gave (Dec 9 2026)
         if (st.type === 'handyman') {
           const o = s.objects.find(q => q.id === st.target);
           if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : 100, maxCond(o)); o.broken = false; o.repairing = false; o.pins = 0; o.neglect = 0; addXp(s, st, 10); }
@@ -2021,6 +2190,11 @@
     }
     // Staff walk at a real pace now (REAL), so a trip takes a twelfth of the sim time it did. The time saved is added to the
     // job they walked to (travT), so a handyman, janitor or server still gets through the same work in an in-game hour.
+    if (st.job) { // on the way to a job you gave: walk there (any worker, a guard too), then do it
+      if (st.path && st.path.length) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { const j = jobsOf(st).find(q => q.id === st.job); st.state = 'work'; st.timer = (j ? jobTime(st, j) : 1) + st.travT; st.travT = 0; } return; }
+      st.state = 'work'; st.timer = jobTime(st, jobsOf(st).find(q => q.id === st.job) || { k: '' }); return;
+    }
+    if (st.jobs && st.jobs.length && !st.order && startJob(s, st)) return; // jobs you gave come before his own rounds, in your order
     if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
     if (st.state === 'goto') { st.state = 'work'; st.timer = workTime(st); return; }
 
@@ -2863,7 +3037,7 @@
     const p = P[i], ch = probChoices(s, p).find(c => c.k === k); if (!ch) return { ok: false, reason: 'Pick one of the choices.' };
     if (!ch.ok && by !== 'staff') return { ok: false, reason: ch.why };
     P.splice(i, 1); by = by || 'player';
-    const v = p.v, me = by === 'player' || by === 'order', bonus = me && !p.worse, x = p.x, y = p.y, lane = s.objects.find(o => o.id === p.lane);
+    const v = p.v, me = by === 'player' || by === 'order' || by === 'job', bonus = me && !p.worse, x = p.x, y = p.y, lane = s.objects.find(o => o.id === p.lane);
     if (ch.cost) pay(s, ch.cost, x, y);
     let say = '';
     switch (p.kind + ':' + k) {
@@ -4048,7 +4222,7 @@
       if (s.tourney && Math.floor(s.time) !== Math.floor(s.time - dt)) stepTourney(s);
       if (s.contracts && s.contracts.booked.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepContracts(s);
       if (s.ads && s.ads.active.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepAds(s);
-      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); }
+      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); if (anyJobs(s)) stepJobs(s); }
 
       // chaos
       s.eventT -= dt;
@@ -4169,6 +4343,9 @@
     }
     const oIds = new Set(s.objects.map(o => o.id)), cIds = new Set(((s.contracts && s.contracts.booked) || []).map(c => c.id));
     for (const o of s.objects) if (o.resv && !cIds.has(o.resv)) o.resv = 0;
+    const JK = { repair: 1, clean: 1, problem: 1 }, okJob = (j) => j && typeof j === 'object' && JK[j.k] && Number.isFinite(j.id); // assigned jobs (Dec 9 2026): old saves have none
+    for (const q of s.staff) { if (q.jobs !== undefined) { q.jobs = Array.isArray(q.jobs) ? q.jobs.filter(okJob) : []; if (!q.jobs.length) delete q.jobs; } if (q.job && !jobsOf(q).some(j => j.id === q.job)) q.job = 0; }
+    if (s.orphans !== undefined) { s.orphans = Array.isArray(s.orphans) ? s.orphans.filter(okJob) : []; if (!s.orphans.length) delete s.orphans; }
     for (const q of s.staff) { q.x = num(q.x, ENTRANCE.x); q.y = num(q.y, ENTRANCE.y - 1); q.path = Array.isArray(q.path) ? q.path : []; q.mood = clamp(num(q.mood, 70), 0, 100); q.skill = num(q.skill, 1); q.wage = num(q.wage, STAFF_DEFS[q.type].wage); if (q.target && !oIds.has(q.target)) { q.target = null; q.state = 'idle'; q.path = []; } }
     for (const g of s.guests) {
       g.x = clamp(num(g.x, ENTRANCE.x), 0, W); g.y = clamp(num(g.y, ENTRANCE.y), 0, H); g.path = Array.isArray(g.path) ? g.path : [];
@@ -4224,6 +4401,8 @@
     // Dec 8 2026: lane reservations, calendar holes
     LB, lbStats, estGame, bookLen, lenText, clockHM, findLaneSlot, laneFree, laneNextFree, laneBusyTo, moveBooking, bookingFix, stuckBookings, laneTimeline, stepLaneBook, phoneCall, lbS, lbById, lbDay, laneOkFor, laneKeeper, lbClose, ctrLanes, deskBook,
     fillHole, holeText,
+    // Dec 9 2026: jobs you assign to a worker (his queue, ahead of his own rounds; carried to his next shift)
+    jobsOf, jobFor, jobDead, jobText, jobAt, jobRole, jobCands, nextShift, assignJob, unassignJob, moveJob, reassignJobs, orphanJobs, stepJobs, jobQueues, objLabel, JOB_MAX,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sim = api;

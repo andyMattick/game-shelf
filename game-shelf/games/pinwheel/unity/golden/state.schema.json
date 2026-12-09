@@ -1108,9 +1108,6 @@
         "couple",
         "group"
        ]
-      },
-      "lbook": {
-       "type": "integer"
       }
      },
      "required": [
@@ -1263,10 +1260,10 @@
         "crust",
         "anti",
         "snack",
-        "pyr",
         "neo",
-        "zen",
-        "cheap"
+        "pyr",
+        "cheap",
+        "zen"
        ]
       },
       "name": {
@@ -1287,6 +1284,9 @@
         "p": {
          "type": "object",
          "properties": {
+          "n": {
+           "type": "integer"
+          },
           "max": {
            "type": "integer"
           },
@@ -1297,9 +1297,6 @@
            "type": "integer"
           },
           "at": {
-           "type": "integer"
-          },
-          "n": {
            "type": "integer"
           }
          }
@@ -1321,11 +1318,10 @@
           "broke",
           "empty",
           "pigeon",
-          "exclusive",
-          "breakage",
-          "litter",
+          "queue",
           "quit",
-          "queue"
+          "litter",
+          "breakage"
          ]
         },
         "p": {
@@ -1675,7 +1671,7 @@
        "type": "number"
       },
       "len": {
-       "type": "number"
+       "type": "integer"
       },
       "by": {
        "type": "string",
@@ -1751,8 +1747,16 @@
    },
    "w": {
     "type": "object",
-    "additionalProperties": {
-     "type": "integer"
+    "properties": {
+     "6": {
+      "type": "integer"
+     },
+     "8": {
+      "type": "integer"
+     },
+     "10": {
+      "type": "integer"
+     }
     }
    },
    "prev": {
@@ -2482,12 +2486,6 @@
    "CELEBRITY": {
     "type": "boolean"
    },
-   "theme": {
-    "type": "integer"
-   },
-   "YEAR_ONE": {
-    "type": "boolean"
-   },
    "ads": {
     "type": "boolean"
    },
@@ -2505,6 +2503,9 @@
    },
    "RICH": {
     "type": "boolean"
+   },
+   "jobsDone": {
+    "type": "integer"
    }
   },
   "items": {
@@ -2756,10 +2757,7 @@
      "bumper": {
       "type": "integer"
      },
-     "a": {
-      "type": "string"
-     },
-     "b": {
+     "text": {
       "type": "string"
      },
      "photobooth": {
@@ -2773,6 +2771,21 @@
      },
      "marge": {
       "type": "integer"
+     },
+     "stuck": {
+      "type": "string"
+     },
+     "fix": {
+      "type": "string"
+     },
+     "photo": {
+      "type": "string"
+     },
+     "photonote": {
+      "type": "string"
+     },
+     "ignored": {
+      "type": "string"
      }
     },
     "items": {
@@ -2814,6 +2827,24 @@
         "req",
         "sick",
         "call"
+       ]
+      },
+      "id": {
+       "type": "integer"
+      },
+      "k": {
+       "type": "string",
+       "enum": [
+        "repair"
+       ]
+      },
+      "target": {
+       "type": "integer"
+      },
+      "role": {
+       "type": "string",
+       "enum": [
+        "handyman"
        ]
       }
      }

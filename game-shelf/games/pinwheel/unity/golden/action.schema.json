@@ -48,6 +48,43 @@
     "t": {
      "type": "string",
      "enum": [
+      "assign"
+     ]
+    },
+    "staff": {
+     "type": "integer"
+    },
+    "job": {
+     "type": "object",
+     "properties": {
+      "k": {
+       "type": "string",
+       "enum": [
+        "repair"
+       ]
+      },
+      "target": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "k",
+      "target"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "staff",
+    "job"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "auto"
      ]
     },
@@ -285,27 +322,6 @@
     "t",
     "id",
     "to"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
-      "promo"
-     ]
-    },
-    "id": {
-     "type": "string",
-     "enum": [
-      "theme"
-     ]
-    }
-   },
-   "required": [
-    "t",
-    "id"
    ]
   },
   {

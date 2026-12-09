@@ -408,3 +408,63 @@ desktop, 2D and 3D. Edge panning (on by default on Steam) is unchanged.
 (sponsors) 1/3 (was 0/3 after Dec 8; 1/3 before): bookings bring more ad money (about 3,500 of 5,000 by day 31 on a
 failed seed) but the rating floor still sinks it. Revival 2/3, Franchise 2 2/3, every other map 3/3. Golden replays
 re-exported (regulars gold d21, was d24; crew bronze d39, was gold d11, a seed swing; sponsors failed d21, was d19).
+
+## 13. Jobs you give a worker, the 📝 button and "fly there first" (BUILT, Dec 9 2026)
+
+Andy, Dec 9 (06:45): "Yes to both. Also, make the things I assign go to that worker and that changes their priorities.
+For instance, we end the night with 2 broken things, we give the handyman his order for the next time he's in."
+
+**The 📝 button** (game.js `ensureTodoBtn`, `openTodo`). In the top bar on phone and desktop: "📝 3", the count of Your list
+(`Clarity.todo`). Hidden while the list is empty; it flashes red when a job you gave is waiting for a new worker. Tapping it
+opens Your list: on a phone the Goals drawer opens with the list at the top; on a desktop the list at the top right flashes.
+At least 44 px. On a 390 px phone it sits at the start of the top bar's second row, beside the speed buttons.
+
+**Fly there first** (game.js `flyThen`, `actPlace`, `buildSpot`; `Clarity.placeOf`). Tapping a list item that belongs to a
+spot on the floor (a broken lane or machine, the shoe counter, the ball rack, the desk, a problem, a worker, a job's spot)
+closes the drawer, glides the camera there (the Center glide) and pulses the thing for a moment, then does it: a one-tap
+job is done, a build opens its tool with the ghost on the nearest free spot (near where the card meant, or near the others
+of its kind). Items with no place (a hire, a standing order, the calendar) just happen. The same for Coach Spare's "Do" when
+his card points at something, and the closing report's build buttons. Reduce motion: no glide, it is done at once.
+
+**Jobs you give a worker** (sim.js "Assigned jobs": `st.jobs`, `assignJob`, `startJob`, `finishJob`, `jobCands`,
+`nextShift`, `s.orphans`).
+- Kinds: a repair (handyman), a patch of mess (janitor), a guest problem (the worker on that post: the desk clerk for a lost
+  child or a guest who wants a manager, the janitor for a spill, security for a suspicious guest, the server for a late
+  cake). The desk clerk deals with his from the desk.
+- Who: the best fit by job: someone on now, else the soonest next shift, then the fewest jobs, then skill. "Someone else"
+  lists the others on that job with when they are next in. A guest problem only goes to someone on now (it will not wait).
+- Where: Coach Spare's "Hand to Bob (handyman)" (and "▾ Someone else"), the closing report's "Assign to Bob (first thing
+  this morning)" (and "▾ Someone else"), and a long-press on the thing ("📋 Hand to Gus (tomorrow morning)").
+- Priorities: each worker has a list (at most 8). Jobs come before his own rounds, in the order given. A worker on the floor
+  puts down his own rounds and starts at once (a job already in his hands is finished first). One who is not in does them
+  first thing his next shift. Reorder (↑ ↓) or take off (✕) in his panel (tap him on the floor), the Staff tab and the
+  staff calendar.
+- Closing time: the report's Assign to staff lists every thing still broken ("Lane 1 was broken for an hour and still
+  is", or "Lane 3 is broken" if it only just broke) with "Assign to Bob", and the worst patch of litter for the janitor.
+  Assigned, it says "✓ Bob will do it first thing this morning" and a box at the top says "Handyman Bob: 2 jobs for the
+  next shift (first thing this morning): Repair Lane 1, Repair Lane 3". These items always show (they are never behind
+  "Show more").
+- Not needed any more (someone else fixed it, it was sold, it closed and needs restoring, the mess is gone, the problem
+  was dealt with): it drops off with a note over the spot and in his panel ("Repair Lane 1: dropped, it was already fixed").
+- Cannot do it (quit, let go, or no shift in the next 7 days, checked every morning): the jobs wait in `s.orphans`. A
+  flashing alert, never a pop-up: the trouble line in the log, Coach's card "Bob quit: 2 jobs you gave need a new handyman:
+  hand them to Gus", the item on Your list (it puts itself there), the 📝 button flashing red, and a red "📋 needs someone"
+  over each spot. One tap hands them over; with nobody else on that job, the card offers a hire.
+- On the floor: a worker with jobs shows "📋2"; each job's spot shows who is coming ("📋 Bob", with 🚶 while he is on the
+  way). The staff calendar shows "📋2" on the worker's next shift cell and a "Jobs you gave" box with ↑ ↓ ✕.
+- Saves: the lists are plain JSON on each worker; old saves load with empty lists; a damaged list is cleaned on load.
+  Nothing in the sim changes (no dice, no state) until a job is given, so the golden replays without jobs are exact.
+
+**The scripted player** gives what breaks in the last part of the day (after about 8:10 PM) to the handyman for his next
+shift when no handyman is on the floor, instead of a $75 call-out, and never pays $75 for something already on a list.
+
+**Rules I decided** (FLAG for Andy): a worker on the floor drops his own rounds at once for a new job, but not the job in
+his hands; a problem job only goes to someone on now; at most 8 jobs a worker; a job nobody can walk to is tried again
+every few seconds and dropped after 20 tries; "no shift this week" counts as cannot do it; Coach stops nagging about a
+broken thing once it is on someone's list (On fire still lights up if a party is waiting for that lane).
+
+**Results** (3 seeds x 18 maps). Campaign: 52/54 won (was 50/54): Revival 3/3 (was 2/3), Franchise 2 3/3 (was 2/3),
+Brought To You By 1/3 (unchanged, now silver d30 instead of gold d17), every other map 3/3. Walk-away owner: 0/54
+(unchanged). Golden replays re-exported: regulars gold d21 (identical, no jobs given), crew gold d16 (was bronze d39: the
+bot gave an evening breakage to the handyman at action 158 instead of paying $75, and the run swung), sponsors failed d25
+(was d21; the first difference is an end-of-day assignment at action 514).
