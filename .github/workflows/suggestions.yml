@@ -6,6 +6,7 @@ on:
     - cron: '17 10 * * 1'   # Mondays, about 5:17 am Eastern
   workflow_dispatch:
 permissions:
+  contents: read   # actions/checkout needs this on a private repo
   issues: write
 jobs:
   collect:
