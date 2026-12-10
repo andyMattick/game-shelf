@@ -242,3 +242,30 @@ and rooms carry on.
 
 Secrets: "Provoked by" is a sealed trait like any other (only its hash is in the state); the trigger counts and each
 race's rage are public, the reason isn't. Captives are counts, never which of your units; their countdown is public.
+
+## Witnesses: people you recover tell you what they saw
+
+`R.WITNESS` in `content/core.js` is all data:
+
+- `fields`: the traits a witness speaks to (the ones a battle rarely shows: Senses, Night, Lure, Morale break,
+  Teamwork, Rewarded by, Provoked by). A new trait that battles rarely show can be added here.
+- `from`: which recoveries bring a witness: `pod` (captives freed from a pod), `escape` (prisoners escaping a wreck or a
+  pod), `pen` (a pen broken open), `gear` (gear freed from a hijack), `retreat` (fighters falling back from a lost
+  battle), `refugees` (the Refugees event), `search` (the human order **Search for survivors**). Set one to `0` to turn
+  it off.
+- `perRound`: at most this many witnesses a city a round (1). `muddled`: how many in 6 are muddled (1). `node`: 1 in
+  this many witnesses also glimpsed where a link node is (4).
+- `search`: where Search for survivors works (`on`: terrain), who can search (`kinds`), and how often someone is found
+  (`find` in 6). Each space can be searched once.
+- `names`, `how` (how the witness came to you), `quote` (one line a trait, `{v}` is the value ruled out) and
+  `muddledQuote`: the words in the Field Guide.
+
+How it works (engine.js, `witness()`): a witness is asked like any other clue: the race answers a value its trait is
+*not*, the audit checks it at the end, and the request names the witness fields (`req.fields`), which the race must
+use while one of them still has room. A muddled witness is decided by a hash of the war's id (public, the same on every
+device): its tip goes into the Field Guide as an unconfirmed tip (`fs`), which crosses nothing out and may even be the
+truth. Everything about a witness is public (who, where from, muddled or not, the tip once answered): `st.wit`.
+Tests: `tests/witness.js`.
+
+To add a new way of recovering people, call `witness(st, c, seat, 'yourKind', space)` where it happens and add
+`yourKind` to `R.WITNESS.from` and `R.WITNESS.how`.

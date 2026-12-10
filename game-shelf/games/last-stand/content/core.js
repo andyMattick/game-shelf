@@ -9,8 +9,8 @@
 (function (root) {
   'use strict';
   const R = root.LSContent || (root.LSContent = {});
-  R.CONTENT_VERSION = 6;
-  // the oldest content version a save or room may carry and still load (stage-1 saves were version 4, stage 2 version 5)
+  R.CONTENT_VERSION = 7;
+  // the oldest content version a save or room may carry and still load (stage-1 saves were version 4, stage 2 version 5, stage 3 version 6)
   R.MIN_LOAD = 4;
   R.cities = R.cities || {};
   R.races = R.races || {};
@@ -303,6 +303,36 @@
   // a wrong Share intel: one of these, by a die (1-3 the first, 4-6 the second)
   R.INTEL_PENALTY = [{ id: 'wave', name: 'They reinforce', line: 'Your guesses gave you away: 3 more of them land there next round.' },
     { id: 'shaken', name: 'Wrong-footed', line: 'You prepared for the wrong enemy: your people there fight at −1 for 2 rounds.' }];
+
+  // ---------- witnesses: people you recover can tell you what they saw ----------
+  // Whenever the humans recover people (captives freed from a pod or a pen, prisoners escaping a wreck, gear freed from
+  // a hijack, fighters falling back from a lost battle, refugees, survivors found in rubble) one of them may be a
+  // witness: a clue about the race that held or chased them, on the traits a battle rarely shows. A witness is asked
+  // like any clue (the race answers a value its trait is not, and the end-of-war audit checks it), but `muddled` in 6
+  // are muddled: their tip goes down as unconfirmed (it may even be the truth) and crosses nothing out.
+  // from: which recoveries bring a witness; perRound: at most this many a city a round; node: 1 in `node` witnesses
+  // also glimpsed where a link node is; search: where "Search for survivors" works (and each space only once)
+  R.WITNESS = {
+    fields: ['senses', 'night', 'lure', 'shaken', 'team', 'reward', 'provoked'],
+    muddled: 1, perRound: 1, node: 4,
+    from: { pod: 1, escape: 1, pen: 1, gear: 1, retreat: 1, refugees: 1, search: 1 },
+    search: { on: ['rubble', 'shell'], kinds: ['g', 'f'], find: 4 },
+    names: ['Maria', 'Dev', 'Mrs. Alvarez', 'Tomas', 'Old Pete', 'Keisha', 'Jun', 'Ruth', 'Marcus', 'Lena', 'Big Sal', 'Priya', 'Hank', 'Rosa', 'Theo', 'Amara', 'Gus', 'Nadia'],
+    // how each witness came to you (shown before the quote)
+    how: { pod: 'freed from a pod', escape: 'got away from them', pen: 'freed from a pen', gear: 'rode in the hijacked truck', retreat: 'fell back from the fight', refugees: 'came in with the refugees', search: 'found in the rubble' },
+    // what they say: {v} is the value they rule out (in plain words)
+    quote: {
+      senses: 'They could not see us when it was "{v}". I hid right under them.',
+      night: 'After dark? Not "{v}". I watched them all night.',
+      lure: 'They never set a trap "{v}". Not once.',
+      shaken: 'They never lost their nerve "{v}". I wish they had.',
+      team: '"{v}"? No. Not the way they talked to the other ones.',
+      reward: 'What makes them happy? Not "{v}", I can tell you that.',
+      provoked: 'What makes them angry? Not "{v}".',
+      other: 'Whatever they are, it isn\'t "{v}". I was close enough to know.'
+    },
+    muddledQuote: 'It wasn\'t "{v}"... I think. It all happened so fast.'
+  };
 
   // ---------- the alien network: link nodes ("the Hum") ----------
   R.NET = { name: 'the Hum', node: 'Hum node', min: 1, max: 3 };

@@ -429,7 +429,7 @@
   // stage-3 state (the Grapes, the Reef, walls and rage), public: captives held in pods with their countdowns (caps),
   // the trigger facts of each round for "Provoked by" (ptrig), the human crews that broke walls (brk); per seat: its
   // provoked meter (prov), its rage declarations (rg), walls it built a round (wb), people shipped off, pods grown
-  const STATE3 = () => ({ caps: [], cid: 1, ptrig: {}, ptrigNow: {}, brk: [] });
+  const STATE3 = () => ({ caps: [], cid: 1, ptrig: {}, ptrigNow: {}, brk: [], wit: [], witN: {} });
   const SEAT3 = () => ({ prov: 0, rg: [], wb: [], shipped: 0, pods: 0 });
   // a save or room from stage 1 (content version 4) or stage 2 (5): the new state is added, empty; its war goes on
   // as before (its races never drew "Provoked by", so nothing enrages them)
@@ -896,7 +896,7 @@
     st.cards.ev.forEach(ev => {
       if (!ev || !fighting(st, ev.c) || ev.at == null) return;
       const c = ev.c, x = ev.at, sp = SP(st, c, x);
-      if (ev.id === 'refugees' && sp.t === 'ok') { sp.civ += 2; log(st, `Refugees shelter at ${sname(st, c, x)} (+2 civilians).`, c, 'event'); }
+      if (ev.id === 'refugees' && sp.t === 'ok') { sp.civ += 2; log(st, `Refugees shelter at ${sname(st, c, x)} (+2 civilians).`, c, 'event'); if (fighting(st, c)) witness(st, c, st.cities[c].seat, 'refugees', x); }
       if (ev.id === 'crash') { st.crash[c] = { r: st.round, at: x }; log(st, `An alien ship comes down at ${sname(st, c, x)}. Hold it at the end of the round to strip its tech.`, c, 'event'); fx(st, 'crash', { c, at: x }); }
       if (ev.id === 'gas' || ev.id === 'fire') { if (sp.t !== 'rubble' && sp.t !== 'shell' && sp.t !== 'fire') { setTerrain(st, c, x, 'fire', 'burnt'); log(st, `${sname(st, c, x)} catches fire${ev.dice ? ` (rolled ${ev.dice.join(' and ')})` : ''}.`, c, 'event'); } }
       if (ev.id === 'quake') { const C = CITY(st, c); if (C.spaces[x].kind === 'under' && sp.t === 'ok') { setTerrain(st, c, x, 'caved', 'quake'); caveTunnels(st, c, x); log(st, `An aftershock caves in ${sname(st, c, x)}.`, c, 'event'); } else { const ei = C.edges.findIndex((e, i) => (e.a === x || e.b === x) && e.t !== 'tunnel' && !st.cities[c].cut[i]); if (ei >= 0) { st.cities[c].cut[ei] = 'crater'; log(st, `An aftershock cracks the road ${C.spaces[C.edges[ei].a].n}-${C.spaces[C.edges[ei].b].n} wide open.`, c, 'event'); fx(st, 'road', { c, e: ei, cut: 'crater' }); } } }
@@ -924,7 +924,7 @@
   }
 
   // ---------------- the plan step ----------------
-  const HUMAN_ACTS = ['move', 'dig', 'blow', 'barricade', 'rig', 'collapse', 'hwy', 'summit', 'dark', 'breach'];
+  const HUMAN_ACTS = ['move', 'dig', 'blow', 'barricade', 'rig', 'collapse', 'hwy', 'summit', 'dark', 'breach', 'survivors'];
   const ALIEN_ACTS = ['move', 'dig', 'blow', 'search', 'snatch', 'flatten', 'crater', 'strip'];
   function planError(st, s, p) {
     if (!p || typeof p !== 'object') return 'No plan.';
@@ -981,6 +981,7 @@
       return null;
     }
     if (o.act === 'dig') return null;
+    if (o.act === 'survivors') return survivorsError(st, s, us, c, at);
     if (o.act === 'dark') return us.length === 1 ? null : 'One unit carries the word: the city goes dark (or lights up again).';
     if (o.act === 'blow') { if (p.kind !== 'relay' && p.kind !== 'gate') return 'Blow up a radio tower or a gateway (it cuts the lines through it).'; if (p.kind === 'relay' && st.cities[c].tower === 'gone') return 'The tower is already gone.'; return null; }
     if (o.act === 'barricade' || o.act === 'rig') { if (us.some(u => u.k !== 'g')) return 'Fighters do that.'; if (!T(st, c, at).hold) return 'Nothing to work with here.'; if (o.act === 'barricade' && sp.bar > 0) return 'Already barricaded.'; if (o.act === 'rig' && sp.rig) return 'Already rigged.'; return null; }
@@ -1177,7 +1178,7 @@
     if (R.TERRAIN[t].owned) sp.go = owner == null ? sp.go : owner; else sp.go = null;
     if (t === 'fire' && next) sp.fn = next; else delete sp.fn;
     if (!R.TERRAIN[t].hold) sp.own = null;
-    if (t === 'rubble' || t === 'shell') { sp.bar = 0; if (sp.pris) { const C = CITY(st, c), y = adjAll(st, c, x).find(z => C.spaces[z].kind === 'hood') ; const n = sp.pris; if (sp.po != null) st.seats[sp.po].taken = Math.max(0, st.seats[sp.po].taken - n); if (y != null) SP(st, c, y).civ += n; log(st, `${n} prisoners escape the wreck of ${sname(st, c, x)}${y != null ? ` and hide in ${sname(st, c, y)}` : ''}.`, c, 'event'); sp.pris = 0; sp.po = null; } }
+    if (t === 'rubble' || t === 'shell') { sp.bar = 0; if (sp.pris) { const C = CITY(st, c), y = adjAll(st, c, x).find(z => C.spaces[z].kind === 'hood') ; const n = sp.pris; if (sp.po != null) st.seats[sp.po].taken = Math.max(0, st.seats[sp.po].taken - n); if (y != null) SP(st, c, y).civ += n; log(st, `${n} prisoners escape the wreck of ${sname(st, c, x)}${y != null ? ` and hide in ${sname(st, c, y)}` : ''}.`, c, 'event'); const po = sp.po; sp.pris = 0; sp.po = null; if (po != null) witness(st, c, po, 'escape', x); } }
     if (from === 'pod' && st.caps) freeCaptives(st, c, x, st.caps.filter(q => q.c === c && q.at === x), 'escape');   // a wrecked pod: its captives get away
     const p = CITY(st, c).spaces[x];
     if (p.kind === 'relay' && (t === 'rubble' || t === 'shell') && st.cities[c].tower !== 'gone') { st.cities[c].tower = 'gone'; log(st, `📡 The radio tower in ${CITY(st, c).name} comes down.`, c, 'event'); }
@@ -1241,7 +1242,7 @@
     }
     // clues owed: one value ruled out per request (never the truth: the audit checks)
     const o = ans.outs || []; if (!Array.isArray(o) || o.length !== q.outs.length) return 'Answer every clue you owe.';
-    for (const x of o) { const r = st.req[x.i]; if (!r || r.s !== s || !q.outs.includes(x.i)) return 'No such clue.'; if (x.f != null && (!seat.fields.includes(x.f) || x.f === 'marks' || !R.FIELDS[x.f].values.includes(x.v))) return 'No such value.'; }
+    for (const x of o) { const r = st.req[x.i]; if (!r || r.s !== s || !q.outs.includes(x.i)) return 'No such clue.'; if (x.f != null && (!seat.fields.includes(x.f) || x.f === 'marks' || !R.FIELDS[x.f].values.includes(x.v))) return 'No such value.'; if (r.fields && !witnessFieldOk(st, r, x.f, o.length)) return 'A witness speaks to the traits a battle rarely shows.'; }
     // a combined attack: how its teamwork bends the dice
     if (q.combo ? ![-1, 0, 1].includes(ans.cadj) : ans.cadj != null) return 'Say how your teamwork bends the combined attack.';
     // flickers: every alien seat says which of your Technicals and Scouts in its city flicker (usually none); the audit
@@ -1283,7 +1284,7 @@
           fx(st, 'intel', { c: k.c, s, ok: false, wrong: x.wrong, num: n, pen: pen.id, fields: Object.keys(k.picks) });
         }
       });
-      (a.outs || []).forEach(x => { const r = st.req[x.i]; r.done = true; if (x.f != null) { st.outs.push({ s, f: x.f, v: x.v, r: st.round }); ruleOut(st, r.c, s, x.f, [x.v], false, 'study'); } });
+      (a.outs || []).forEach(x => { const r = st.req[x.i]; r.done = true; if (x.f != null) { st.outs.push({ s, f: x.f, v: x.v, r: st.round }); ruleOut(st, r.c, s, x.f, [x.v], false, r.wit ? 'witness' : 'study'); } if (r.wit) { const w = (st.wit || []).find(q => q.id === r.wit); if (w) { w.f = x.f; w.v = x.v; } } });
       if (q.combo) { st.cadj[s] = a.cadj; st.cadjLog.push({ r: st.round, s, adj: a.cadj }); }
       st.req.forEach(r => { if (r.s === s && r.kind === 'node' && !r.done) r.done = true; });
     }
@@ -1404,6 +1405,7 @@
       // pursuit: those who fall back are fired on (unless you know when it gives chase)
       if (e.chase && fell.length) { let k = 0; for (const u of A) if (d6(st) >= 5) k++; for (let i = 0; i < k && fell.length; i++) { const v = casualty(fell); v.hp--; if (v.hp <= 0) { fell = fell.filter(q => q !== v); st.u = st.u.filter(q => q !== v); hLoss++; } } if (k) rounds.push({ chase: k }); }
     }
+    if (fell.length) witness(st, c, s, 'retreat', fell[0].at);   // the ones who fell back saw them up close: a witness
     // salvage: a race that salvages its wrecks rebuilds one where it still stands
     let salv = 0; if (e.salvage && aLoss && A.length) { addUnit(st, s, c, A[0].at, 'g', A[0].sf ? { sf: 1, sk: `v${st.round}:${x}` } : null); salv = 1; }
     const res = { c, at: x, s, rounds, hLoss, aLoss, captured: cap.length, win, defender, p: P0, countered: [...new Set(countered)], full: kw.full, salv };
@@ -1452,7 +1454,7 @@
     const s = list[0].s;
     log(st, how === 'rescue' ? `🔓 ${n} ${n > 1 ? 'captives' : 'captive'} freed at ${sname(st, c, x)} in time${f ? ` (${f} of your fighters join you again)` : ''}.` : `${n} ${n > 1 ? 'captives escape' : 'captive escapes'} the wreck of ${sname(st, c, x)}.`, c, 'mission');
     fx(st, 'podFree', { c, at: x, s, num: n, f, how });
-    if (fighting(st, c)) ask(st, c, s, 'out', 1);   // what they saw in there is a clue
+    witness(st, c, s, how === 'rescue' ? 'pod' : 'escape', x);   // what they saw in there: a witness
     return n;
   }
   function dist(st, c, a, b) { const seen = new Map([[a, 0]]), q = [a]; while (q.length) { const x = q.shift(); if (x === b) return seen.get(x); for (const y of adjAll(st, c, x)) if (!seen.has(y)) { seen.set(y, seen.get(x) + 1); q.push(y); } } return 99; }
@@ -1570,6 +1572,7 @@
           for (let i = 0; i < joins; i++) addUnit(st, HUMAN, c, x, 'g');
           setTerrain(st, c, x, 'shell', 'ruinedPen');
           mission(st, c, `the pen at ${p.name} broken open (${n} freed, ${joins} join you)`, k.weak === 'pens' ? 2 : 1);
+          if (n && owner != null) witness(st, c, owner, 'pen', x);
         }
         // a gathering point routed: a big building the aliens held
         else if (p.kind === 'big' && isAlien(st.own0 ? st.own0[c][x] : null) && sp.t !== 'shell' && (st.won[c + ':' + x] || 0) >= 2) {
@@ -1713,16 +1716,74 @@
       if (cut && !cs.wasCut && fighting(st, c)) { st.cutoffs++; st.clock++; log(st, `✂ ${CITY(st, c).name} is cut off (${isolated(st, c) ? 'no line out' : ''}${isolated(st, c) && silent(st, c) ? ' and ' : ''}${silent(st, c) ? 'no radio tower' : ''}). The survival clock moves 1 further away (round ${st.clock}).`, c, 'event'); fx(st, 'cutoff', { c }); }
       cs.wasCut = cut;
     });
+    // survivors searched for in rubble and gutted shells: people who got away from the aliens there
+    searchSurvivors(st);
     // the war ends?
     const over = warDecided(st) || st.round >= st.clock;
     if (over) { endWar(st); return; }
     startRound(st);
   }
+  // ---------------- witnesses: people you recover tell you what they saw (R.WITNESS) ----------------
+  // A witness is a clue about the race that held or chased them, on the traits a battle rarely shows. It is asked like
+  // any clue (the race answers, the audit checks); 1 in 6 are muddled: their tip is unconfirmed and crosses nothing out.
+  // Everything here is public: who the witness is, where they came from, whether they were muddled (the dice are a hash
+  // of the war's id, so the shared state stays the same on every device).
+  function witness(st, c, s, from, at) {
+    const W = R.WITNESS; if (!W || c == null || !isAlien(s) || !fighting(st, c) || !(W.from || {})[from]) return null;
+    st.wit = st.wit || []; st.witN = st.witN || {};
+    const key = c + ':' + st.round; if ((st.witN[key] || 0) >= W.perRound) return null;
+    const seat = st.seats[s], e = guideEntry(st, c, s), k = knowledge(st, c, s);
+    const fields = seat.fields.filter(f => W.fields.includes(f) && k.ver[f] == null);
+    const open = seat.fields.filter(f => f !== 'marks' && k.ver[f] == null);
+    if (!open.length) return null;
+    st.witN[key] = (st.witN[key] || 0) + 1; e.seen = 1;
+    const id = (st.wid = (st.wid || 0) + 1), name = W.names[ihash(st.gid, id, 'wn') % W.names.length];
+    const muddled = ihash(st.gid, id, c, 'mud') % 6 < W.muddled;
+    const w = { id, r: st.round, c, s, at, from, name, muddled, f: null, v: null }; st.wit.push(w);
+    if (muddled) {
+      // a muddled witness names a value at random: put down as unconfirmed (it may even be the truth)
+      const pool = (fields.length ? fields : open), f = pool[ihash(st.gid, id, 'mf') % pool.length], left = R.FIELDS[f].values.filter(v => !((e.fo || {})[f] || []).includes(v));
+      if (left.length > 1) { const v = left[ihash(st.gid, id, 'mv') % left.length]; w.f = f; w.v = v; ruleOut(st, c, s, f, [v], true, 'witness'); }
+    } else {
+      st.req.push({ r: st.round, c, s, kind: 'out', done: false, fields: fields.length ? fields : null, wit: id });
+      if (W.node && ihash(st.gid, id, 'wnode') % W.node === 0) { ask(st, c, s, 'node', 1); w.node = 1; }
+    }
+    log(st, `🗣 A witness: ${name}, who ${(W.how || {})[from] || 'got away'}, saw the ${markWho(st, s)} up close${muddled ? ' (but seems shaken and muddled)' : ''}. The Field Guide has it.`, c, 'guide');
+    fx(st, 'witness', { c, s, at, from, name, id, muddled });
+    return w;
+  }
+  // a witness's answer: one of its fields, unless none of them can surely still be ruled out (enough values left there
+  // for the truth, every clue owed in the same answer, and one more for the witness)
+  function witnessFieldOk(st, r, f, owed) {
+    if (!r.fields || r.fields.includes(f)) return true;
+    const e = (st.guide[r.c] || {})[r.s] || {}, k = knowledge(st, r.c, r.s);
+    return !r.fields.some(g => st.seats[r.s].fields.includes(g) && k.ver[g] == null && R.FIELDS[g].values.filter(v => !((e.fo || {})[g] || []).includes(v)).length >= 2 + (owed || 1));
+  }
+  // "Search for survivors": fighters or a scout standing in rubble or a gutted shell, with no aliens there
+  function survivorsError(st, s, us, c, at) {
+    const W = R.WITNESS, sp = SP(st, c, at); if (s !== HUMAN || !W) return 'No such order.';
+    if (us.some(u => !W.search.kinds.includes(u.k))) return 'Fighters or a scout search for survivors.';
+    if (!W.search.on.includes(sp.t)) return 'Search for survivors in rubble or a gutted shell.';
+    if (sp.wsr) return 'Already searched: nobody else is here.';
+    if (aliensAt(st, c, at).length) return 'Not with aliens here.';
+    return null;
+  }
+  function searchSurvivors(st) {
+    const W = R.WITNESS; if (!W) return; const done = new Set();
+    for (const u of st.u) {
+      if (u.o !== HUMAN || u.ord !== 'survivors') continue; const key = u.c + ':' + u.at; if (done.has(key)) continue; done.add(key);
+      const c = u.c, x = u.at, sp = SP(st, c, x); if (!fighting(st, c) || sp.wsr || !W.search.on.includes(sp.t) || aliensAt(st, c, x).length) continue;
+      sp.wsr = st.round;
+      const found = ihash(st.gid, st.round, c, x, 'sv') % 6 < W.search.find;
+      if (found && witness(st, c, st.cities[c].seat, 'search', x)) continue;
+      log(st, `🔎 Your people search ${sname(st, c, x)}: ${found ? 'someone, but they saw nothing new' : 'nobody left alive here'}.`, c, 'human');
+    }
+  }
   // a hijacked unit freed: it answers you again
   function freeGear(st, u) {
     const s = u.hj.s; u.o = HUMAN; delete u.hj; delete u.ord;
     log(st, `🔌 The signal is cut: your ${R.UNIT.human[u.k].one} at ${sname(st, u.c, u.at)} answers you again.`, u.c, 'mission'); fx(st, 'unhijack', { c: u.c, at: u.at, id: u.id, s });
-    if (fighting(st, u.c)) ask(st, u.c, s, 'out', 1);   // its logs tell you something about what held it: a clue
+    witness(st, u.c, s, 'gear', u.at);   // its crew tells you something about what held it: a witness
   }
   // how far the Spire has grown: 0 to 4 stages (4: finished)
   const spireStage = (st, s) => Math.max(0, Math.min(4, Math.floor(4 * (st.seats[s].salv || 0) / goalN(st, 'spire'))));
@@ -1881,7 +1942,7 @@
     R: () => R
   };
   // the rules' insides, for the engine tests (tests/engine.js); the screens don't use these
-  E.test = { battleClue, ruleOut, placeMeter, checkKnow, seeTypes, setTerrain, battle, afterBattleAt, mission, cityFalls, cityFreed, combo, comboDef, startRound, finishRound, observe, autoFill, mergeGuides, takePrisoners, addUnit, warDecided, endWar, rnd, d6, edgeOpen, stripAt, freeGear, newHaul, reachLog, takePrisoners, holdCaptives, freeCaptives, buildWall, placeRage };
+  E.test = { battleClue, ruleOut, placeMeter, checkKnow, seeTypes, setTerrain, battle, afterBattleAt, mission, cityFalls, cityFreed, combo, comboDef, startRound, finishRound, observe, autoFill, mergeGuides, takePrisoners, addUnit, warDecided, endWar, rnd, d6, edgeOpen, stripAt, freeGear, newHaul, reachLog, takePrisoners, holdCaptives, freeCaptives, buildWall, placeRage, witness, searchSurvivors, witnessFieldOk };
   root.LS = E;
   if (typeof module !== 'undefined' && module.exports) module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);
