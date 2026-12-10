@@ -1,6 +1,7 @@
 /* The shelf. To add a game: put its folder in games/<id>/, add a cover in covers/<id>.jpg, and add one entry here.
  * prefix: the room prefix passed to tools/add-game.sh (it ties open rooms to their game).
- * See README.md, "Add a game". */
+ * See README.md, "Add a game".
+ * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
     id: 'breach-line', prefix: 'bl', name: 'Breach Line', players: '1 to 4 players, co-op or as the Hive', time: 'about 40 to 60 minutes', band: '#ff8a2a',
