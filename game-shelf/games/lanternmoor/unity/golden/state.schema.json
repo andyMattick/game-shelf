@@ -1,0 +1,275 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "neon-asphalt state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "properties": {
+  "seed": {
+   "type": "integer"
+  },
+  "rs": {
+   "type": "integer"
+  },
+  "S": {
+   "type": "object",
+   "properties": {
+    "v": {
+     "type": "integer"
+    },
+    "city": {
+     "type": "integer"
+    },
+    "pts": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "mult": {
+     "type": "integer"
+    },
+    "lives": {
+     "type": "integer"
+    },
+    "mis": {
+     "type": "object",
+     "properties": {
+      "velvet": {
+       "type": "integer"
+      },
+      "kings": {
+       "type": "integer"
+      },
+      "rats": {
+       "type": "integer"
+      },
+      "sharks": {
+       "type": "integer"
+      },
+      "board": {
+       "type": "integer"
+      },
+      "royals": {
+       "type": "integer"
+      },
+      "union": {
+       "type": "integer"
+      },
+      "rust": {
+       "type": "integer"
+      },
+      "foundry": {
+       "type": "integer"
+      },
+      "jackpot": {
+       "type": "integer"
+      },
+      "dust": {
+       "type": "integer"
+      },
+      "mirage": {
+       "type": "integer"
+      },
+      "wolves": {
+       "type": "integer"
+      }
+     }
+    },
+    "done": {
+     "type": "integer"
+    },
+    "doneCity": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "respect": {
+     "type": "object",
+     "properties": {
+      "folk": {
+       "type": "integer"
+      },
+      "goblin": {
+       "type": "integer"
+      },
+      "skeleton": {
+       "type": "integer"
+      },
+      "crown": {
+       "type": "integer"
+      },
+      "troll": {
+       "type": "integer"
+      },
+      "kobold": {
+       "type": "integer"
+      },
+      "thieves": {
+       "type": "integer"
+      },
+      "vampire": {
+       "type": "integer"
+      },
+      "orc": {
+       "type": "integer"
+      },
+      "wolf": {
+       "type": "integer"
+      }
+     }
+    },
+    "cleared": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "unlocked": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "heists": {
+     "type": "object",
+     "properties": {
+      "bay": {
+       "type": "integer"
+      },
+      "sun": {
+       "type": "integer"
+      },
+      "iron": {
+       "type": "integer"
+      },
+      "desert": {
+       "type": "integer"
+      },
+      "snow": {
+       "type": "integer"
+      }
+     }
+    },
+    "fdone": {
+     "type": "object",
+     "properties": {
+      "vampire": {
+       "type": "integer"
+      },
+      "orc": {
+       "type": "integer"
+      },
+      "troll": {
+       "type": "integer"
+      }
+     }
+    },
+    "fnext": {
+     "type": "object",
+     "properties": {
+      "vampire": {
+       "type": "integer"
+      },
+      "orc": {
+       "type": "integer"
+      },
+      "troll": {
+       "type": "integer"
+      }
+     }
+    },
+    "lastShift": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "g": {
+        "type": "string",
+        "enum": [
+         "thieves",
+         "skeleton",
+         "folk",
+         "wolf",
+         "goblin",
+         "crown",
+         "vampire"
+        ]
+       },
+       "d": {
+        "type": "integer"
+       },
+       "from": {
+        "type": "string",
+        "enum": [
+         "Friendly",
+         "Hostile",
+         "Champion",
+         "Neutral",
+         "Hated",
+         "Wary"
+        ]
+       },
+       "to": {
+        "type": "string",
+        "enum": [
+         "Trusted",
+         "Hated",
+         "Champion",
+         "Wary",
+         "Hostile"
+        ]
+       }
+      },
+      "required": [
+       "g",
+       "d",
+       "from",
+       "to"
+      ]
+     }
+    }
+   },
+   "required": [
+    "v",
+    "city",
+    "pts",
+    "mult",
+    "lives",
+    "mis",
+    "done",
+    "doneCity",
+    "respect",
+    "cleared",
+    "unlocked",
+    "heists",
+    "fdone",
+    "fnext"
+   ]
+  },
+  "steps": {
+   "type": "integer"
+  },
+  "last": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "style": {
+   "type": "string",
+   "enum": [
+    "vampire",
+    "orc",
+    "troll"
+   ]
+  }
+ },
+ "required": [
+  "seed",
+  "rs",
+  "S",
+  "steps",
+  "last",
+  "style"
+ ]
+}
