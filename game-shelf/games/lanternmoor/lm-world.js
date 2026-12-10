@@ -167,10 +167,18 @@ if(touch){const st=document.createElement('style');st.textContent=`
   btn('tcA',()=>{V.fire=1;V.hb=1},()=>{V.fire=0;V.hb=0});btn('tcE',()=>{V.use=1});btn('tcF',()=>{V.act=1});btn('tcJ',()=>{G.onKey&&G.onKey('KeyJ',{preventDefault(){}})});
   setInterval(()=>{const show=G.mode==='play'&&!ui.isOpen()&&G.P[0]&&!G.P[0].dead&&!G.two;tc.style.display=show?'block':'none';const p=G.P[0];if(show&&p){$('tcA').firstChild.textContent=p.veh?'🛑':'⚔️';$('tcA').querySelector('small').textContent=p.veh?'REIN IN':'ATTACK';$('tcE').querySelector('small').textContent=p.veh?'GET OFF':p.room?'USE':'MOUNT / USE'}},150);
   G.touchUI=1;
-  const _uh=ui.hud;ui.hud=()=>{_uh();const pr=$('prompt');if(pr&&pr.style.display!=='none'&&/<b>E<\/b>/.test(pr.innerHTML))pr.innerHTML=pr.innerHTML.replace(/<b>E<\/b>/g,'<b>✋</b>')}}
+  /* every canvas label shows the touch control, not a keyboard letter (G.keysToTouch) */
+  const C2=CanvasRenderingContext2D.prototype;if(G.c)for(const f of['fillText','strokeText','measureText']){const o=C2[f];G.c[f]=function(t,...a){return o.call(this,G.keysToTouch(t),...a)}}
+  /* the ✋/★/📜 pill: short and close to the rider. Portrait: just under the rider (the space above is for the quest
+     line and one message). Landscape: under the top bar, above the rider; messages go in the left column */
+  G.placePrompt=()=>{const pr=$('prompt');if(!pr||!G.touchUI||G.two)return;pr.style.bottom='auto';const port=innerHeight>innerWidth,vp=G.views&&G.views()[0];
+    if(port){const ry=vp?vp.y+vp.h/2-G.camLift(vp):innerHeight/2;pr.style.top=Math.round(ry+34)+'px';pr.style.maxWidth='calc(100vw - 48px)';G.promptB=0}
+    else{pr.style.top=((G.stackB||G.hudB||60)+6)+'px';pr.style.maxWidth='56vw';G.promptB=pr.style.display!=='none'&&pr.innerHTML?pr.getBoundingClientRect().bottom:0}};
+  /* last word on the pill (after every other prompt hook has run): touch icons, and hide it if nothing is left */
+  addEventListener('load',()=>{const _uh=ui.hud;ui.hud=()=>{_uh();const pr=$('prompt');if(!pr||!G.touchUI||G.two)return;if(pr.style.display!=='none'){const h=pr.innerHTML,k=G.keysToTouch(h);if(k!==h)pr.innerHTML=k;if(!pr.textContent.trim())pr.style.display='none'}G.placePrompt()}})}
 /* keep the objective bar, banners and prompts below the top bar on every screen size */
 setInterval(()=>{const h=$('hud');if(!h||h.style.display==='none')return;const b=h.getBoundingClientRect().bottom;G.hudB=b;const ban=$('distBanner');if(ban){if(G.touchUI&&!G.two){ban.style.visibility='hidden';if(ban.style.opacity==='1'&&ban.innerHTML!==G._lastBan){G._lastBan=ban.innerHTML;const d=ban.children;if(d[0])G.msg('📍 '+d[0].textContent+(d[1]&&d[1].textContent?' · '+d[1].textContent:''),'#f6e7b8',2.6)}}else{ban.style.visibility='';ban.style.left='';if(ban.style.transform==='none')ban.style.transform='translate(-50%,0)';ban.style.top=((G.objB||b+46)+8)+'px'}}
-  const pr=$('prompt');if(pr&&G.touchUI){pr.style.bottom='auto';pr.style.top=((G.stackB||b+46)+6)+'px';pr.style.maxWidth='calc(100vw - 24px)';pr.style.whiteSpace='nowrap';pr.style.overflow='hidden';pr.style.textOverflow='ellipsis';pr.style.fontSize='14px';pr.style.padding='7px 14px';pr.style.textAlign='center'}},200);
+  const pr=$('prompt');if(pr&&G.touchUI){G.placePrompt();pr.style.whiteSpace='nowrap';pr.style.overflow='hidden';pr.style.textOverflow='ellipsis';pr.style.fontSize='14px';pr.style.padding='7px 14px';pr.style.textAlign='center'}},200);
 })();
 G.startTour=()=>G.offerTutorial&&G.offerTutorial(); /* the first-game guided tour is the 3-step tutorial */
 /* ---------- riding: land mounts go where you point (Andy, Dec 10, 2026: "Riding the horses is really weird") ----------

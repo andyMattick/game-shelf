@@ -82,6 +82,13 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
   siege engine, river watch boat) raises notoriety; a monster clan's mount lowers standing with that clan. The Watch
   griffin lands by the Watch House when it gives up a chase, and can be taken there. Not rideable, with a message:
   dragons, camp objects, and the carriage you are escorting (its coachman keeps the reins).
+- Phone text (Dec 10, 2026): nothing covers the rider. Big banners queue like messages (one at a time); a toast that
+  only repeats the banner is dropped. On phones one item shows at a time in a dark card: portrait under the quest line,
+  above the rider; landscape in a left column under the top bar. The ✋/★/📜 pill sits just under the rider in portrait
+  and above it in landscape. Word pop-ups over your own rider are skipped on phones. Touch screens never show keyboard
+  letters: `G.keysToTouch` turns E/F/J/H/M/I/Tab/Space into ✋ ★ 📜 🐴 🗺 🎒 ⚔️ in every prompt, toast, banner, card and
+  canvas label; hints for keys with no touch control (G pickpocket, X pop honey bombs, R next bard) are left out. The
+  smoke test fails if a touch screenshot shows a keyboard letter.
 - A boat quest step no longer fails with "No boats here" when the pier boats are stored away (far off): it ties up a
   rowboat at the nearest water.
 
