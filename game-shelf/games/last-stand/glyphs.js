@@ -75,6 +75,8 @@
     architects: c => `<path d="M0 -5 v9 M-2.4 -3 h4.8" stroke="${c}" stroke-width="1.1"/><circle cy="-4.2" r="1.2" fill="${c}"/>`,
     swarm: c => `<g fill="none" stroke="${c}" stroke-width=".9"><path d="M-3 3 q0-5 3-6 q3 1 3 6"/><path d="M-1.5 3 q0-3 1.5-4 q1.5 1 1.5 4"/></g>`,
     chorus: c => `<rect x="-3" y="-2.4" width="6" height="4.8" rx="1" fill="none" stroke="${c}" stroke-width="1"/><circle cx="-1.3" r=".7" fill="${c}"/><circle cx="1.3" r=".7" fill="${c}"/>`,
+    grapes: c => `<path d="M0 -4.6 v2" stroke="${c}" stroke-width=".8"/><g fill="${c}"><circle cx="-1.3" cy="-1.4" r="1.3"/><circle cx="1.3" cy="-1.4" r="1.3"/><circle cy=".9" r="1.3"/><circle cx="-1.2" cy="3" r="1"/><circle cx="1.2" cy="3" r="1"/></g>`,
+    reef: c => `<path d="M-3.6 3.4 v-3 h1.8 v-2 h3.6 v2 h1.8 v3z" fill="none" stroke="${c}" stroke-width=".9"/><circle cy="-.2" r=".9" fill="${c}"/>`,
     plain: c => `<path d="M0 -3.6 l3.6 3.6 l-3.6 3.6 l-3.6-3.6z" fill="none" stroke="${c}" stroke-width="1.2"/>`
   };
   const node = (race, col) => (NODE[race] || NODE.plain)(col || '#ffd27a');

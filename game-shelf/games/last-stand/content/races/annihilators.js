@@ -18,7 +18,7 @@
     acts: ['flatten', 'crater', 'surge', 'burn', 'search'],
     // their supplies (kept secret on their own device): extra landings early, thinning as the war goes on
     supply: { start: { easy: 10, medium: 14, hard: 18 }, surge: [[3, 2], [7, 1]], rout: 3 },
-    fields: { need: ['walls'], likely: { fierce: 2, chase: 2, formation: 2, salvage: 1.5 },
+    fields: { need: ['walls'], likely: { fierce: 2, chase: 2, formation: 2, salvage: 1.5, provoked: 0.3 },   // they rarely rattle: "Provoked by" seldom drawn
       only: { prisoners: ['never'], walls: ['always', 'withHeavy', 'withFlyer', 'night', 'outnumbering', 'attacking'] },
       weights: { chase: { always: 3 }, fierce: { day: 2, attacking: 2 } }, rewardNot: [] },
     meanings: { big: 'Gathering point (their army masses here)', hood: 'Safe house where your fighters hide', strong: 'Human stronghold they try to flatten', under: 'Shelter from bombardment', relay: 'Your link to the other cities', gate: 'Your road out' },

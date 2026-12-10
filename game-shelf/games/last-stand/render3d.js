@@ -67,6 +67,8 @@
       b.box(0, 0, 0, 12.6, 0.015, 12.6, shade(hex(C.ground || '#55604a'), cs.dark ? 0.4 : 0.8));
       for (const poly of C.water || []) for (const t of earcut(poly)) { const P = t.map(q => { const [x, z] = W(q[0], q[1]); return [x, 0.025, z]; }); b.tri(P[0], P[2], P[1], [0.12, 0.25, 0.4]); b.tri(P[0], P[1], P[2], [0.12, 0.25, 0.4]); }
       C.edges.forEach((e, i) => { const a = C.spaces[e.a], bb = C.spaces[e.b], cut = cs.cut[i]; b.seg(W(a.x, a.y), W(bb.x, bb.y), e.t === 'road' ? 0.26 : 0.14, 0.04, cut ? [0.45, 0.16, 0.12] : e.t === 'tunnel' ? [0.35, 0.27, 0.2] : e.t === 'ferry' ? [0.3, 0.55, 0.75] : [0.62, 0.6, 0.55]); });
+      // walls across roads: a pale ridged wall over the middle of the road, edged in its builder's mark colour
+      (cs.wall || []).forEach((o, i) => { if (o == null) return; const e = C.edges[i], a = C.spaces[e.a], bb = C.spaces[e.b], lerp = t => [a.x + (bb.x - a.x) * t, a.y + (bb.y - a.y) * t]; const p0 = W(...lerp(0.34)), p1 = W(...lerp(0.66)); b.seg(p0, p1, 0.3, 0.42, [0.86, 0.81, 0.68]); b.seg(p0, p1, 0.34, 0.05, hex(markCol(st, o)), 1); });
       spaces = [];
       C.spaces.forEach((p, x) => {
         const [wx, wz] = W(p.x, p.y), sp = cs.sp[x], t = sp.t;
@@ -89,6 +91,12 @@
         else if (t === 'wired') { const wc = [0.37, 0.82, 1]; b.box(wx, 0.09, wz, 0.45, h * 0.6, 0.45, [0.2, 0.3, 0.36]); for (const [ax, az, bx2, bz2] of [[-0.5, -0.5, 0.5, -0.5], [0.5, -0.5, 0.5, 0.5], [-0.5, 0.5, 0.5, 0.5], [-0.5, -0.5, -0.5, 0.5]]) b.seg([wx + ax, wz + az], [wx + bx2, wz + bz2], 0.04, 0.1, wc, 1); b.box(wx, 0.09 + h * 0.6, wz, 0.1, 0.1, 0.1, [0.9, 0.97, 1], 1); }
         else if (t === 'shell') { b.box(wx - 0.22, 0.09, wz, 0.06, h * 0.5, 0.5, [0.35, 0.36, 0.38]); b.box(wx + 0.22, 0.09, wz, 0.06, h * 0.5, 0.5, [0.35, 0.36, 0.38]); b.box(wx, 0.09, wz - 0.22, 0.5, h * 0.4, 0.06, [0.33, 0.34, 0.36]); }
         else if (t === 'caved') { b.disc(wx, 0.1, wz, 0.32, [0.05, 0.05, 0.06]); }
+        else if (t === 'pod') {
+          // a cluster pod: glossy orbs grown onto the building, glowing faintly while someone is held inside
+          const full = (st.caps || []).some(k => k.c === c && k.at === x), pc = [0.66, 0.2, 0.43];
+          b.box(wx, 0.09, wz, 0.42, h * 0.45, 0.42, [0.35, 0.33, 0.38]);
+          for (let k = 0; k < 7; k++) { const a = k * 0.9, r = k < 6 ? 0.3 : 0, ox = Math.cos(a) * r, oz = Math.sin(a) * r, y = 0.09 + h * 0.45 + (k === 6 ? 0.18 : (k % 2) * 0.1); b.cyl(wx + ox, y, wz + oz, 0.13, 0.12, shade(pc, 1.1), 8, 0.16, full ? 1 : 0); b.cyl(wx + ox, y + 0.12, wz + oz, 0.16, 0.12, shade(pc, 1.3), 8, 0.02, full ? 1 : 0); }
+        }
         else if (t === 'growth') { const gc = hex(sp.go != null ? markCol(st, sp.go) : '#8a6cff'); for (let k = 0; k < 6; k++) b.cyl(wx + Math.cos(k) * 0.28, 0.09, wz + Math.sin(k * 1.3) * 0.28, 0.06, 0.25 + (k % 3) * 0.15, gc, 5, 0, 1); }
         else {
           const kind = p.kind;

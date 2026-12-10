@@ -13,7 +13,8 @@ Online by room code, on one device (pass it between seats), or against bots. Pho
 1. **Cards**, face up: an alien landing for each race, two guerrilla cards for you, an event in each city.
 2. **Place**, in secret: everyone places new units at once. Rally troops go to any city whose radio tower you hold.
 3. **Plan**, in secret: every unit gets its orders: move, attack, dig in, barricade, rig a space to blow, collapse a
-   tunnel, blow a tower or a gateway, take the highway or the rail line to another city, call a summit.
+   tunnel, knock down a wall, blow a tower or a gateway, take the highway or the rail line to another city, call a
+   summit.
 4. **Reveal**: every order shows at once (arrows on the map) and everything moves together.
 5. **Contact**: where your troops walked in or looked, the aliens must show what is there.
 6. **Fight**: battles one at a time with dice, in an order everyone sees. Then missions, the city check and the win
@@ -42,7 +43,7 @@ prison.
 
 **The city changes for good. Nobody rebuilds.** A space can become rubble (fighters hide and strike first there,
 trucks crawl, nobody can hold it), burn for a round, be gutted to an open shell, be walled into a pen, be overgrown by
-alien growth, or cave in (no more tunnel). Roads can be cratered, which changes the map. The end screen shows each city
+alien growth, grow a cluster pod, or cave in (no more tunnel). Roads can be walled shut. Roads can be cratered, which changes the map. The end screen shows each city
 before and after.
 
 ## The races
@@ -58,6 +59,8 @@ marks (a signature mark for its species, one for its type), dealt fresh each war
 | **The Architects** | To raise a Spire from salvage | Engineers, Shield crawlers, Builder drones | 6 loads of salvage reach its build site | Shields up, then taking a block apart | Their haulers: an ambush counts twice and arms two fighters |
 | **The Swarm** | To cover the city in nests | Broodlings, Brutes, Wing swarms | 7 spaces are nests | Numbers: every nest breeds one a round | Fire: a burning nest spreads to the nests next to it |
 | **The Chorus** (a machine mind) | To run your network for you | Relay shells, Hub shells, Sky shells (almost no bodies) | It holds the radio tower and 2 more of your units or gateways, at least one your own hijacked gear | Turning your gear against you; listening to your radio | Silence: going dark costs you nothing there |
+| **The Grapes** | To take people away, for good (never to turn them) | Pickers, Vat walkers, Drift bunches | 8 people have been shipped off | Taking people alive and sealing them into pods | Their pods: every countdown runs a round longer, and a burst pod counts twice |
+| **The Reef** (a colony) | To wall your city in | Tenders, Bulwarks, Lantern drifters | Every road into the radio tower and both gateways is walled | Calm until provoked: break their walls and they come for you | Their walls: one breach brings down all their walls on that space's roads, and never hurts your crew |
 
 How each reshapes the city: the Architects strip spaces into **stripped shells** and haul the parts by road to a build
 site that rises into a **Spire**, stage by stage; the Swarm overgrows spaces into **hive ground** (nests), and a burned
@@ -65,7 +68,8 @@ nest leaves **scorched ground** that never nests again; the Chorus turns blocks 
 there); the Takers wall big buildings into **pens**; the Annihilators turn what they hit into
 **rubble**, set what they bomb **burning** and **crater** roads (a city they've hit hard becomes a maze of rubble,
 good for ambushes); the Unseen spread **tech-infested ground** from their hidden signal nodes, and a destroyed node
-leaves a **burnt-out shell** and lifts the fog around it for good.
+leaves a **burnt-out shell** and lifts the fog around it for good; the Grapes grow glossy **cluster pods** onto buildings
+(a burst pod is an empty husk); the Reef builds pale ridged **walls** across roads.
 
 ### Fighting the stage-2 races
 
@@ -91,10 +95,39 @@ leaves a **burnt-out shell** and lifts the fog around it for good.
   lost, but the city shares no intel and its tower carries no radio: no Rally troops and no shared notes. It is not
   "cut off" (the clock doesn't move for it).
 
+### Fighting the stage-3 races
+
+- **The Grapes** take people from neighborhoods (and your fighters alive in battle) and seal them into their nearest
+  **cluster pod** with a **countdown** (3 rounds) that everyone sees on the map (⏳). Hold that space alone at the end of
+  a round before it runs out and the pod bursts open: everyone comes back (your fighters rejoin you, civilians go home),
+  it is a mission and their meter falls. When the countdown runs out the captives are **shipped off: gone for good**.
+  That is their goal (8 people). Their meter counts a person held once and a person shipped twice. Their bot keeps up
+  to 3 pods spread out, near the neighborhoods, and guards the full ones. Triage: which pod to hit first.
+- **Walls** are a skill **every** alien race has: a wall shuts its road for everyone but the race that built it (your
+  scouts too). Most races build one now and then (at most 1 a round and 3 a war), to shield a node, a nest or a pod from
+  your troops right next to it. **The Reef** builds them all war long, up to 2 a round, across the roads into your
+  radio tower and both gateways. The map shows "🧱 walls up: 5 / 9 needed" (the roads into the tower and the
+  gateways; fewer in Last city standing). **Knock a wall down** with the 🔨 Breach order: 2 fighters, or a Technical, at
+  one end of the walled road; it comes down at the end of the round if they still stand there and no aliens do (the
+  rubble takes one of them about one time in six).
+- **Calm until provoked.** The Reef avoids fights while it builds. Every wall you knock down raises its **provoked
+  meter**: while it is up the Reef is **enraged** (it hits one better, lands one more a round, and its bot goes after
+  the crews that broke the walls). It cools a point a round when no more walls fall. Tear walls down and face its fury,
+  or let it build and lose the city.
+
+### "Provoked by" (a trait any race can draw)
+
+A new Field Guide trait in the shared pool, rolled per war like the others: **Provoked by**, one of walls broken, its
+works attacked (a nest, a pod, a pen, a wired block, a build site), a heavy unit killed, losing the tower, night
+raids, its link cut, people rescued, or never. Each time its trigger happens (a public fact) its provoked meter rises;
+while it is up the race is enraged. You see the rage ("😠 The aliens in Chicago are enraged!"), never the reason, until
+the trait is verified; then your planner warns you ("careful: breaking walls will enrage them"). The Reef always has it,
+always "walls broken": that is its signature. Every race says each round whether it was provoked; the audit checks it.
+
 The Unseen's units and orders never reach your device. You see only traces where they struck, and what the fog lifts
 from: spaces next to your scouts, sensor posts (strongholds) you hold, and spaces around signal nodes you destroyed.
 
-### Combined attacks (one for each of the 15 pairs)
+### Combined attacks (one for each of the 28 pairs)
 
 Two races can strike together only while both their link nodes stand, from round 3, once every 3 rounds a pair. Each
 strikes in one of the two races' cities.
@@ -116,6 +149,19 @@ strikes in one of the two races' cities.
 | Chorus + Takers | **Kind voices** | A kind voice calls people out into the street in the Takers' city: two taken, and no radio there next round. |
 | Chorus + Annihilators | **Guided bombs** | The bombers come in on your own radio beacons in the Annihilators' city: they hit on 3 or more. |
 | Chorus + Unseen | **Blind spot** | Your sensors and radio blinded at a stronghold, gateway or the tower in the Unseen's city; they strike in the dark. |
+| Grapes + Takers | **Two harvests** | Cages and tendrils work the same street in the Grapes' city: three people sealed into a pod. |
+| Grapes + Annihilators | **Shaken loose** | Bombers shake a block in the Grapes' city (hidden fighters too); two caught on the way out. |
+| Grapes + Unseen | **Quiet picking** | Two people led out past your lines and into a pod, in the Grapes' city. No fight. |
+| Grapes + Architects | **Pod scaffold** | A fresh pod grows on a building in the Grapes' city, with someone already inside. |
+| Grapes + Swarm | **Tangle and brood** | Tendrils hold your people still while a block in the Swarm's city becomes a nest. |
+| Grapes + Chorus | **Lullaby** | A sleepy hum on your radio walks two people into a pod; no radio there next round. |
+| Reef + Takers | **Walled street** | Two walls close a neighborhood in the Takers' city; two people taken. |
+| Reef + Annihilators | **Killing ground** | Two walls around a stronghold in the Annihilators' city, then the bombers. |
+| Reef + Unseen | **Night masons** | Three walls go up around a space in the Reef's city, right past your lines. |
+| Reef + Architects | **Quarry wall** | A block in the Reef's city stripped for stone and walled around. |
+| Reef + Swarm | **Hive wall** | A block in the Swarm's city walled in and overgrown into a nest. |
+| Reef + Chorus | **Closed circuit** | Two walls around the tower or a gateway in the Reef's city; no radio there next round. |
+| Reef + Grapes | **Pod garden** | Two walls ring a block in the Grapes' city, and a tendril takes one person. |
 
 A combined attack is a clue too: how it rolls shows each race's Teamwork.
 
@@ -136,7 +182,7 @@ as dotted guesses.
 ## The Field Guide
 
 A case file, one per city, with one card per alien race met there. Every war, each race draws **10 traits** from a
-shared pool of 19 (Marks and Motive always; the other 8 drawn, weighted by race) and rolls a secret value for each.
+shared pool of 20 (Marks and Motive always; the other 8 drawn, weighted by race) and rolls a secret value for each.
 The card shows the 10 trait names from the start; the values are what you work out, and they change every war, so
 knowing the Takers from last game doesn't tell you how they fight in this one.
 
@@ -144,7 +190,7 @@ Each trait is a dropdown (a list of big dropdowns on a phone, a compact grid on 
 out, 1 to 3 at a time: how they fought in each battle (did they strike first, take prisoners, fall back, hit harder?),
 their **progress meter** (a visible bar per city whose reason stays hidden: it rises as they near their goal and
 falls when you undo it, such as freeing prisoners, retaking a stronghold or destroying a node), their bonuses
-("gained a bonus", never why), combined attacks, studied wrecks, captives, scouts and intel. A disguised race can plant
+("gained a bonus", never why), their rage ("enraged!", never why), combined attacks, studied wrecks, captives, scouts and intel. A disguised race can plant
 a false clue, marked *single sighting*. Your picks are kept on your device.
 
 **Share intel** checks your picks. It needs at least 5 traits filled in (picks plus those already verified) and costs
@@ -177,7 +223,7 @@ aftershocks, supply drops.
 A city **falls** when its race reaches its goal; it is **freed** when you drive its race out (missions and won-back
 strongholds loosen their grip). The **survival clock** starts at round 17: each mission (a pen broken open, a gathering
 point routed, a signal node destroyed, a salvage run ambushed, the build site wrecked, a nest burned) brings it a round
-closer; each city cut off pushes it a round further away. A war runs about 15 rounds.
+closer (a pod burst open counts too); each city cut off pushes it a round further away. A war runs about 15 rounds.
 
 | Result | What happened |
 |---|---|
@@ -188,7 +234,7 @@ closer; each city cut off pushes it a round further away. A war runs about 15 ro
 | Complete repudiation | All three races driven out |
 
 **War modes**: Hold the line (the default: you win if no more than 1 city falls), Last city standing (keep 1 of 3; the
-aliens land 1 more each round and every goal is 30% smaller, so cities fall fast), Total war (clock 20: the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
+aliens land 1 more each round and every goal is 25% smaller, so cities fall fast), Total war (clock 20: the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
 looser). **Difficulty** sets how many aliens land each round (1, 2 or 3 a race, plus their first wave) and how firm their
 grip is. Each result is an achievement.
 
@@ -217,7 +263,7 @@ grip is. Each result is an achievement.
 | `index.html` | The page and its styles |
 | `content/core.js` | The content registry: space kinds, terrain, marks, acts, the Field Guide's trait pool, cards, difficulty, war modes, victory levels |
 | `content/cities/*.js` | One file per city |
-| `content/races/*.js` | One file per race (Takers, Annihilators, Unseen, Architects, Swarm, the Chorus) |
+| `content/races/*.js` | One file per race (Takers, Annihilators, Unseen, Architects, Swarm, the Chorus, the Grapes, the Reef) |
 | `engine.js` | The rules: pure and deterministic, JSON state, never names a city or a race |
 | `bots.js` | The human bot and one alien bot that plays any race from its data |
 | `help.js` | How to play, the 💡 advice line, the tour, likely targets, checklists |
@@ -229,12 +275,12 @@ grip is. Each result is an achievement.
 | `docs/ADDING-CONTENT.md` | How to add a city, a race, a card, terrain or a combined attack |
 
 Old saves of Last Stand: 1999 can't carry over: the game shows a short note and starts fresh. The content version is in
-every save and online room (now 5); stage-1 saves and rooms (version 4) load and carry on.
+every save and online room (now 6); stage-1 (version 4) and stage-2 (version 5) saves and rooms load and carry on.
 
 ## Tests
 
 ```
-node tests/engine.js                          # every rule (the stage-2 races, cities, combined attacks, saves, no leaks)
+node tests/engine.js                          # every rule (stage-2 and stage-3 races, walls, rage, cities, 28 combined attacks, saves, no leaks)
 node tests/content-open.js                    # a made-up city and race, from data only, play whole wars
 node tests/explain.js                         # advice, intents, checklists, How to play
 node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh tests/balance.sh for all modes)
@@ -243,9 +289,11 @@ NODE_PATH=$(npm root -g) node tests/smoke.js
 NODE_PATH=$(npm root -g) node tests/save-test.js
 NODE_PATH=$(npm root -g) node tests/online.js
 NODE_PATH=$(npm root -g) node tests/pacing-test.js
-NODE_PATH=$(npm root -g) node tests/stage2-shots.js    # the new races and cities in the browser, screenshots, video
+NODE_PATH=$(npm root -g) node tests/stage2-shots.js    # the stage-2 races and cities in the browser, screenshots, video
+NODE_PATH=$(npm root -g) node tests/stage3-shots.js    # the Grapes, the Reef, walls and rage in the browser, screenshots, video
 node /home/claude/shelf-repo/pipeline/checks/run-all.mjs /home/claude/last-stand
 ```
 
 Screenshots and the phone videos are in `tests/shots/` (`phone-round.webm`: a round; `phone-chorus-round.webm`: a round
-against the Chorus in which it springs a sleeper). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.
+against the Chorus in which it springs a sleeper; `phone-reef-round.webm`: a round against the Reef in which you knock
+a wall down and it gets angry). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.

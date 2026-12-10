@@ -67,8 +67,10 @@
   function fx(st, k, o) { const e = Object.assign({ k, r: st.round }, o || {}); st.fxn = (st.fxn || 0) + 1; e.n = st.fxn; st.fx.push(e); const l = st.fxl || (st.fxl = []); l.push(e); if (l.length > 160) l.splice(0, l.length - 160); }
 
   // ---------------- the map as it is now: roads, terrain, cuts ----------------
-  function edgeOpen(st, c, ei, mode) {
-    const C = CITY(st, c), e = C.edges[ei], cut = st.cities[c].cut[ei];
+  // who: the side moving (a wall shuts its road for everyone but the seat that built it; undefined: walls shut)
+  function edgeOpen(st, c, ei, mode, who) {
+    const C = CITY(st, c), e = C.edges[ei], cut = st.cities[c].cut[ei], wl = (st.cities[c].wall || [])[ei];
+    if (wl != null && wl !== who) return false;
     if (mode === 'fly') return e.t !== 'tunnel';
     if (cut === 'crater' && mode === 'climb' && e.t !== 'tunnel') return true;
     if (cut) return false;
@@ -76,9 +78,9 @@
     return true;
   }
   // neighbours of x for a way of moving: 'foot' (ground units: roads and tunnels), 'wheel' (heavy: roads), 'fly'
-  function nbrs(st, c, x, mode) {
+  function nbrs(st, c, x, mode, who) {
     const C = CITY(st, c), out = [];
-    C.edges.forEach((e, i) => { if (e.a !== x && e.b !== x) return; if (!edgeOpen(st, c, i, mode)) return; out.push(e.a === x ? e.b : e.a); });
+    C.edges.forEach((e, i) => { if (e.a !== x && e.b !== x) return; if (!edgeOpen(st, c, i, mode, who)) return; out.push(e.a === x ? e.b : e.a); });
     return out;
   }
   const adjAll = (st, c, x) => { const C = CITY(st, c), out = new Set(); for (const e of C.edges) { if (e.a === x) out.add(e.b); if (e.b === x) out.add(e.a); } return [...out]; };
@@ -98,7 +100,7 @@
       const nx = [];
       for (const x of fr) {
         if (x !== from) { if (foe(x)) continue; if (u.o !== HUMAN && SP(st, c, x).bar > 0) continue; if (UT(u).slow && SP(st, c, x).t === 'rubble' && mode !== 'fly') continue; }
-        for (const y of nbrs(st, c, x, mode)) { if (prev.has(y)) continue; if (!T(st, c, y).enter) continue; prev.set(y, x); nx.push(y); }
+        for (const y of nbrs(st, c, x, mode, u.o)) { if (prev.has(y)) continue; if (!T(st, c, y).enter) continue; prev.set(y, x); nx.push(y); }
       }
       fr = nx; if (prev.has(to)) break;
     }
@@ -222,6 +224,11 @@
     if (type === 'nests') return C.spaces.filter((p, x) => cs.sp[x].t === 'nest' && cs.sp[x].go === s).length;
     // the tower it holds, plus your gear it controls and your gateways it holds (freeing gear takes them off)
     if (type === 'control') return (cs.sp[C.relay].own === s ? 1 : 0) + controlled(st, s);
+    // shipped off counts double, held in a pod once (so the meter rises as people are taken and again as they are
+    // shipped, and falls when a pod is burst open)
+    if (type === 'shipped') return 2 * (seat.shipped || 0) + (st.caps || []).filter(k => k.s === s).reduce((n, k) => n + k.n, 0);
+    // its walls across the roads into the tower and the gateways
+    if (type === 'enclose') return ringWalls(st, s);
     return 0;
   }
   // hijacked units and gateways seat s controls now
@@ -230,7 +237,7 @@
   function progressOf(st, s, type) {
     const c = st.seats[s].c, C = CITY(st, c), m = measure(st, s, type);
     const total = type === 'taken' ? goalN(st, 'taken') : type === 'flatten' ? Math.ceil(C.spaces.filter(p => p.kind === 'strong' || p.kind === 'hood').length * ((R.MODES[st.opts.mode] || {}).goal || 1)) : type === 'hold' ? 1 + Math.min(goalN(st, 'hold'), C.spaces.filter(p => p.kind === 'strong').length)
-      : type === 'spire' ? goalN(st, 'spire') : type === 'nests' ? goalN(st, 'nests') : type === 'control' ? 1 + goalN(st, 'control') : 1;
+      : type === 'spire' ? goalN(st, 'spire') : type === 'nests' ? goalN(st, 'nests') : type === 'control' ? 1 + goalN(st, 'control') : type === 'shipped' ? 2 * goalN(st, 'shipped') : type === 'enclose' ? wallNeed(st, c) : 1;
     return Math.max(0, Math.min(100, Math.round(100 * m / Math.max(1, total))));
   }
   function knowledge(st, c, s) {
@@ -282,7 +289,7 @@
     } });
   }
   // what each act aims at (for "predicting its targets" once the motive is known)
-  const ACT_TARGETS = { snatch: ['hood'], pen: ['big'], turn: ['big'], flatten: ['strong', 'hood'], crater: ['gate'], claim: ['strong', 'relay'], spread: [], surge: [], cloak: [], strip: ['big', 'strong', 'hood'], nest: ['hood', 'under', 'big'], hijack: ['relay', 'gate'], wire: [], listen: [] };
+  const ACT_TARGETS = { snatch: ['hood'], pen: ['big'], turn: ['big'], flatten: ['strong', 'hood'], crater: ['gate'], claim: ['strong', 'relay'], spread: [], surge: [], cloak: [], strip: ['big', 'strong', 'hood'], nest: ['hood', 'under', 'big'], hijack: ['relay', 'gate'], wire: [], listen: [], pod: ['big', 'hood'], ship: ['hood'], wall: ['relay', 'gate'] };
   for (const k in ACT_TARGETS) if (R.ACTS[k]) R.ACTS[k].targets = R.ACTS[k].targets || ACT_TARGETS[k];
   // a combined attack by its id (each is written once, in one of its two races' files)
   function comboDef(id) { for (const r in R.races) { const cs = R.races[r].combos || {}; for (const o in cs) if (cs[o].id === id) return Object.assign({ pair: [r, o] }, cs[o]); } return null; }
@@ -341,12 +348,12 @@
     st.seats = [{ name: (seats[0] && seats[0].name) || 'Resistance', bot: !!(seats[0] && seats[0].bot), side: 'human', c: null }];
     // marks: dealt fresh each war, so an alien can't be named by its looks alone
     const sig = shuffle(st, R.MARKS.sig.map(m => m.id)), mg = shuffle(st, R.MARKS.g.map(m => m.id)), mh = shuffle(st, R.MARKS.h.map(m => m.id)), mf = shuffle(st, R.MARKS.f.map(m => m.id));
-    ids.forEach((id, c) => { const so = seats[c + 1] || {}; st.seats.push(Object.assign({ name: so.name || 'Alien ' + (c + 1), bot: so.bot !== false, side: 'alien', c, mark: { sig: sig[c], g: mg[c % mg.length], h: mh[c % mh.length], f: mf[c % mf.length] }, rh: null, nh: null, nd: [], nk: [], hidden: null, quiet: false, taken: 0, turned: 0, ship: 0, surges: 0, routs: 0, nodeLost: -9 }, SEAT2())); });
+    ids.forEach((id, c) => { const so = seats[c + 1] || {}; st.seats.push(Object.assign({ name: so.name || 'Alien ' + (c + 1), bot: so.bot !== false, side: 'alien', c, mark: { sig: sig[c], g: mg[c % mg.length], h: mh[c % mh.length], f: mf[c % mf.length] }, rh: null, nh: null, nd: [], nk: [], hidden: null, quiet: false, taken: 0, turned: 0, ship: 0, surges: 0, routs: 0, nodeLost: -9 }, SEAT2(), SEAT3())); });
     st.cities = ids.map((id, c) => {
       const C = R.cities[id];
       return { id, seat: c + 1, status: 'fight', grip: Math.max(1, R.DIFF[diff].grip + (R.MODES[mode].grip || 0)), tower: 'ok', wasCut: false, bad: -1, fog: [], seen: null, dark: false,
         sp: C.spaces.map(p => ({ t: 'ok', tc: null, own: p.kind === 'big' ? null : HUMAN, civ: p.kind === 'hood' ? 3 : 0, pris: 0, po: null, bar: 0, rig: 0, fire: -1, go: null })),
-        cut: C.edges.map(() => null), before: C.spaces.map(() => 'ok') };
+        cut: C.edges.map(() => null), wall: C.edges.map(() => null), before: C.spaces.map(() => 'ok') };
     });
     // the human lines: one between each pair of cities, alternating highway and rail by what both cities have
     st.lines = [];
@@ -370,7 +377,7 @@
     st.disg = {}; st.scouted = {}; st.storm = {}; st.blackout = {}; st.curfew = {}; st.crash = {};
     st.req = []; st.shares = []; st.plog = []; st.fakes = []; st.bp = {}; st.trig = {}; st.trigNow = {}; st.cadj = {}; st.comboR = {}; st.uh = {}; st.probes = []; st.decl = {}; st.outs = []; st.combo = {}; st.morale = -1; st.summitR = -9; st.ambush = -1;
     st.trace = []; st.result = null; st.audit = {};
-    Object.assign(st, STATE2());
+    Object.assign(st, STATE2(), STATE3());
     // the deal: secret, from the deal key (never from the state)
     const dealKey = o.dealKey != null ? String(o.dealKey) : 'deal:' + seed;
     const kr = keyRng(dealKey), pool = (o.races && o.races.length ? o.races.slice() : R.playableRaces());
@@ -419,16 +426,23 @@
   // reached each round (hl), jammed radios, broadcasts the alien seat of a city heard, flickers seen
   const STATE2 = () => ({ hauls: [], taps: true, hl: {}, jam: {}, heard: {}, flk: [], hid: 1 });
   const SEAT2 = () => ({ salv: 0, site: null, tp: [], wreck: 0 });
-  // a save or room from stage 1 (content version 4): the new state is added, empty; its war goes on as before
+  // stage-3 state (the Grapes, the Reef, walls and rage), public: captives held in pods with their countdowns (caps),
+  // the trigger facts of each round for "Provoked by" (ptrig), the human crews that broke walls (brk); per seat: its
+  // provoked meter (prov), its rage declarations (rg), walls it built a round (wb), people shipped off, pods grown
+  const STATE3 = () => ({ caps: [], cid: 1, ptrig: {}, ptrigNow: {}, brk: [] });
+  const SEAT3 = () => ({ prov: 0, rg: [], wb: [], shipped: 0, pods: 0 });
+  // a save or room from stage 1 (content version 4) or stage 2 (5): the new state is added, empty; its war goes on
+  // as before (its races never drew "Provoked by", so nothing enrages them)
   function migrate(st) {
     if (!st || st.game !== 'last-stand' || !st.cities) return st;
     if ((st.v || 0) >= R.CONTENT_VERSION) return st;
     st = J(st);
-    const add = STATE2(); add.taps = false;   // a stage-1 war has no machine mind: no sleeper seals to ask for
+    const add = STATE2(); if ((st.v || 0) < 5) add.taps = false;   // a stage-1 war has no machine mind: no sleeper seals to ask for
+    Object.assign(add, STATE3());
     for (const k in add) if (st[k] == null) st[k] = add[k];
-    st.seats.forEach((p, i) => { if (i) { const a = SEAT2(); for (const k in a) if (p[k] == null) p[k] = a[k]; } });
-    for (const cs of st.cities) if (cs.dark == null) cs.dark = false;
-    st.v = R.CONTENT_VERSION; st.from = st.from || 4;
+    st.seats.forEach((p, i) => { if (i) { const a = Object.assign(SEAT2(), SEAT3()); for (const k in a) if (p[k] == null) p[k] = a[k]; } });
+    st.cities.forEach(cs => { if (cs.dark == null) cs.dark = false; if (!cs.wall) cs.wall = CITY(st, st.cities.indexOf(cs)).edges.map(() => null); });
+    st.from = st.from || st.v || 4; st.v = R.CONTENT_VERSION;
     return st;
   }
   function addUnit(st, o, c, at, k, extra) { const u = Object.assign({ id: st.nid++, o, c, at, k, hp: (o === HUMAN ? R.UNIT.human : R.UNIT.alien)[k].hp, from: at }, extra || {}); st.u.push(u); return u; }
@@ -461,7 +475,7 @@
   // ---------------- a round ----------------
   function startRound(st) {
     st.round++; st.trace = []; st.fx = st.fx || []; st.won = {}; st.studied = st.studied || {};
-    for (const u of st.u) { u.from = u.at; delete u.dug; delete u.srch; delete u.ord; }
+    for (const u of st.u) { u.from = u.at; delete u.dug; delete u.srch; delete u.ord; delete u.brTo; }
     // burning spaces fall in; barricades wear down
     st.cities.forEach((cs, c) => cs.sp.forEach((s, x) => {
       if (s.t === 'fire' && s.fire < st.round) setTerrain(st, c, x, s.fn || R.TERRAIN.fire.next || 'rubble', s.fn ? null : s.tc || 'bombed');
@@ -506,6 +520,7 @@
       u.g += Math.max(0, rest);
       if (st.round === 1) { const A = R.DIFF[diff].aliens; u.g += A.g; u.h += A.h; u.f += A.f; }
       if (st.cities[c].wasCut) u.g += 1;   // a city cut off from the human network: the aliens there land more
+      if (enraged(st, s)) u.g += R.PROVOKE.land;   // an enraged race lands more while its rage lasts
       // a war mode can press harder: every fallen city sends its aliens on to the cities still fighting
       if (R.MODES[st.opts.mode].press) u.g += R.MODES[st.opts.mode].press * st.cities.filter(x => x.status === 'fallen').length;
       if (st.seats[s].extra) { u.g += st.seats[s].extra; st.seats[s].extra = 0; }   // a bonus earned, or a wrong Share intel
@@ -643,6 +658,13 @@
     if (p.site != null) { const e = siteError(st, s, p.site); if (e) return e; }
     if (p.nest != null) { const e = nestError(st, s, p.nest); if (e) return e; }
     if (p.wire != null) { const e = wireError(st, s, p.wire); if (e) return e; }
+    if (p.pod != null) { const e = podError(st, s, p.pod); if (e) return e; }
+    if (p.walls != null) {
+      if (!Array.isArray(p.walls) || !p.walls.length || p.walls.length > R.WALL.perRound || new Set(p.walls).size !== p.walls.length) return `Up to ${R.WALL.perRound} walls a round.`;
+      for (const ei of p.walls) { const e = wallError(st, s, ei); if (e) return e; }
+    }
+    // rage: how many times its "Provoked by" trigger fired last round (left out: none). The audit checks it.
+    if (p.rage != null) { if (!(p.rage >= 1) || p.rage % 1 || p.rage > 12) return 'Say how often you were provoked.'; if (st.round === 1) return 'Nothing has provoked you yet.'; }
     // every alien seat seals one gear tap a round (a real sleeper, or nothing), so nobody can tell who has gear to tap
     if (st.taps) { if (typeof p.tap !== 'string' || !/^[a-z0-9]{4,30}$/.test(p.tap)) return 'Seal this round\'s gear tap.'; } else if (p.tap != null) return 'No gear taps in this war.';
     if (p.whisper != null) { if (st.heard[s] !== st.round - 1) return 'You overheard nothing last round.'; if (!seat.fields.includes(p.whisper.f) || p.whisper.f === 'marks' || !R.FIELDS[p.whisper.f] || !R.FIELDS[p.whisper.f].values.includes(p.whisper.v)) return 'That isn\'t a whisper.'; }
@@ -697,6 +719,27 @@
     const mine = y => SP(st, c, y).own === s || (SP(st, c, y).t === 'wired' && SP(st, c, y).go === s) || aliensAt(st, c, y).some(u => u.o === s && !u.hj) || (C.spaces[y].kind === 'big' && SP(st, c, y).own !== HUMAN && y === x);
     return [x].concat(adjAll(st, c, x)).some(mine) ? null : 'Wire a block next to ground you hold, a wired block or one of your shells.';
   }
+  // a cluster pod: grown onto a building it holds (or a big building no human holds), standing ground, no humans on it
+  const podsOf = (st, s) => { const c = st.seats[s].c; return CITY(st, c).spaces.map(p => p.i).filter(x => SP(st, c, x).t === 'pod' && SP(st, c, x).go === s); };
+  function podError(st, s, x) {
+    const c = st.seats[s].c, C = CITY(st, c), p = C.spaces[x]; if (!p) return 'No such space.';
+    if (!R.POD.kinds.includes(p.kind)) return 'Pods grow on buildings: a big building, a neighborhood or a stronghold.';
+    const sp = SP(st, c, x); if (!R.POD.on.includes(sp.t) || humansAt(st, c, x).length) return 'Grow a pod on standing ground with no humans on it.';
+    if (podsOf(st, s).length >= R.POD.max) return `At most ${R.POD.max} pods at once.`;
+    return sp.own === s || (p.kind === 'big' && sp.own !== HUMAN) || aliensAt(st, c, x).some(u => u.o === s && !u.hj) ? null : 'Grow a pod on a space you hold, or a big building.';
+  }
+  // a wall: on a road that is still open, from a space it holds, stands on or made its own, with no humans on that end
+  function wallError(st, s, ei) {
+    const c = st.seats[s].c, C = CITY(st, c), e = C.edges[ei], cs = st.cities[c]; if (!e || !(ei >= 0) || ei % 1) return 'No such road.';
+    if (cs.wall[ei] != null) return 'That road is already walled.';
+    if (cs.cut[ei]) return 'That road is already cut.';
+    const mine = x => !humansAt(st, c, x).length && (SP(st, c, x).own === s || (R.TERRAIN[SP(st, c, x).t].owned && SP(st, c, x).go === s) || aliensAt(st, c, x).some(u => u.o === s && !u.hj));
+    return mine(e.a) || mine(e.b) ? null : 'Wall a road from a space you hold or stand on, with no humans on that end.';
+  }
+  // the ring: the roads into the radio tower and the gateways. How many are walled by seat s, and how many a race that
+  // walls the city in needs (all of them; fewer in Last city standing)
+  const ringWalls = (st, s) => { const c = st.seats[s].c; return CITY(st, c).ring.filter(i => st.cities[c].wall[i] === s).length; };
+  const wallNeed = (st, c) => Math.max(1, Math.ceil(CITY(st, c).ring.length * R.GOAL_N.enclose * ((R.MODES[st.opts.mode] || {}).goal || 1)));
   // where the signal of seat s reaches gear: a shell of its own on or next to the space, a wired block of its own on or
   // next to it, or the tower it holds. Returns the source (a unit id, 'w' + space, 'tower') or null
   function hijackSource(st, s, c, x) {
@@ -768,6 +811,27 @@
       if (left.length && (bonus || ihash(st.gid, st.round, s, 'rw') % 3 === 0)) ruleOut(st, c, s, 'reward', pickOut(st, left, 'reward'), false, 'bonus');
     }
   }
+  // rage: each round an alien seat says how often its "Provoked by" trigger fired last round (public trigger facts, a
+  // secret reason; the audit checks it). The provoked meter rises by R.PROVOKE.add a time and cools 1 a round otherwise;
+  // while it is above 0 the race is enraged. The timing is the clue.
+  function placeRage(st, s, n) {
+    const seat = st.seats[s], c = seat.c, fired = st.ptrig[s] || {}, was = seat.prov || 0;
+    seat.rg = seat.rg || []; seat.rg.push({ r: st.round, n, fired: Object.assign({}, fired) });
+    seat.prov = n ? Math.min(R.PROVOKE.max, was + R.PROVOKE.add * n) : Math.max(0, was - 1);
+    if (seat.prov > was) { log(st, `😠 ${cap(alienName(st, c, s))} in ${CITY(st, c).name} are ${was ? 'angrier still' : 'enraged'}! They hit harder and land more while it lasts.`, c, 'alien'); fx(st, 'enraged', { c, s, prov: seat.prov, more: was > 0 }); }
+    else if (was && !seat.prov) { log(st, `${cap(alienName(st, c, s))} in ${CITY(st, c).name} calm down.`, c, 'guide'); fx(st, 'calm', { c, s }); }
+    if (st.round > 1 && st.disg[s] !== st.round && (seat.fields || []).includes('provoked')) {
+      const wrong = R.FIELDS.provoked.values.filter(v => (fired[v] || 0) !== n), gone = (guideEntry(st, c, s).fo || {}).provoked || [], left = wrong.filter(v => !gone.includes(v));
+      if (left.length && (n || ihash(st.gid, st.round, s, 'pv') % 3 === 0)) ruleOut(st, c, s, 'provoked', pickOut(st, left, 'provoked'), false, 'rage');
+    }
+  }
+  const enraged = (st, s) => isAlien(s) && (st.seats[s].prov || 0) > 0;
+  // a wall goes up across a road (for everyone but its builder)
+  function buildWall(st, c, ei, s) {
+    const C = CITY(st, c), e = C.edges[ei]; st.cities[c].wall[ei] = s;
+    log(st, `🧱 A wall goes up across the road ${C.spaces[e.a].n}-${C.spaces[e.b].n}${C.ring.includes(ei) ? ` (into ${C.spaces[C.keys.includes(e.a) ? e.a : e.b].name})` : ''}.`, c, 'alien');
+    fx(st, 'wall', { c, e: ei, s, ring: C.ring.includes(ei) }); watched(st, c, e.a, s);
+  }
   // 1 or 2 of the values a clue could rule out (deterministic, so a replay gives the same Field Guide)
   function pickOut(st, list, tag) {
     const K = R.KNOW.clue[0] + ihash(st.gid, st.round, tag, 'k') % (R.KNOW.clue[1] - R.KNOW.clue[0] + 1), out = [], l = list.slice();
@@ -800,6 +864,9 @@
       if (p.site != null) { seat.site = p.site; setTerrain(st, c, p.site, 'spire', null, s); SP(st, c, p.site).own = s; decl(st, s, 'strip'); observe(st, c, s, 'strip'); log(st, `${cap(alienName(st, c, s))} lay out a build site at ${sname(st, c, p.site)}. Something tall is going up there.`, c, 'alien'); fx(st, 'site', { c, at: p.site, s }); }
       if (p.nest != null) { setTerrain(st, c, p.nest, 'nest', null, s); SP(st, c, p.nest).own = s; decl(st, s, 'nest'); observe(st, c, s, 'nest'); log(st, `${sname(st, c, p.nest)} is overgrown: a nest.`, c, 'alien'); fx(st, 'nest', { c, at: p.nest, s }); watched(st, c, p.nest, s); }
       if (p.wire != null) { setTerrain(st, c, p.wire, 'wired', null, s); SP(st, c, p.wire).own = s; decl(st, s, 'wire'); observe(st, c, s, 'wire'); log(st, `The lights at ${sname(st, c, p.wire)} blink in a new, polite rhythm: a wired block.`, c, 'alien'); fx(st, 'wire', { c, at: p.wire, s }); watched(st, c, p.wire, s); }
+      if (p.pod != null) { setTerrain(st, c, p.pod, 'pod', null, s); SP(st, c, p.pod).own = s; seat.pods = (seat.pods || 0) + 1; decl(st, s, 'pod'); observe(st, c, s, 'pod'); log(st, `Glossy pods swell out of ${sname(st, c, p.pod)}: a cluster pod, for holding people.`, c, 'alien'); fx(st, 'pod', { c, at: p.pod, s }); watched(st, c, p.pod, s); }
+      if (p.walls && p.walls.length) { for (const ei of p.walls) buildWall(st, c, ei, s); seat.wb.push({ r: st.round, n: p.walls.length }); decl(st, s, 'wall'); observe(st, c, s, 'wall'); }
+      placeRage(st, s, p.rage || 0);
       if (st.taps) seat.tp.push(p.tap);
       if (p.whisper) { decl(st, s, 'listen'); st.fakes.push({ r: st.round, s, f: p.whisper.f, v: p.whisper.v, w: 1 }); ruleOut(st, c, s, p.whisper.f, [p.whisper.v], true, 'sighting'); }
       if (seat.hidden) {
@@ -857,7 +924,7 @@
   }
 
   // ---------------- the plan step ----------------
-  const HUMAN_ACTS = ['move', 'dig', 'blow', 'barricade', 'rig', 'collapse', 'hwy', 'summit', 'dark'];
+  const HUMAN_ACTS = ['move', 'dig', 'blow', 'barricade', 'rig', 'collapse', 'hwy', 'summit', 'dark', 'breach'];
   const ALIEN_ACTS = ['move', 'dig', 'blow', 'search', 'snatch', 'flatten', 'crater', 'strip'];
   function planError(st, s, p) {
     if (!p || typeof p !== 'object') return 'No plan.';
@@ -920,6 +987,15 @@
     if (o.act === 'collapse') { if (us.some(u => u.k !== 'g')) return 'Fighters do that.'; if (p.kind !== 'under' || sp.t !== 'ok') return 'Collapse a standing tunnel.'; return null; }
     if (o.act === 'summit') { if (us.length !== 1 || us[0].k !== 'g') return 'One fighter leads the summit.'; if (st.summitR > st.round - 3) return 'A summit can be held every 3 rounds.'; if (isolated(st, c)) return 'This city has no road out: its leaders can\'t travel.'; return null; }
     if (o.act === 'crater') { if (!adjAll(st, c, at).includes(o.to)) return 'Crater a road from where the unit stands.'; return null; }
+    // breach: knock down an alien wall on a road from where the crew stands (2 units, or a Technical; scouts can't)
+    if (o.act === 'breach') {
+      const ei = CITY(st, c).edges.findIndex(e => (e.a === at && e.b === o.to) || (e.b === at && e.a === o.to));
+      if (ei < 0) return 'Breach a wall on a road from where they stand.';
+      if (!isAlien(st.cities[c].wall[ei])) return 'There is no wall on that road.';
+      if (us.some(u => u.k === 'f')) return 'Scouts can\'t knock a wall down.';
+      if (us.length < R.WALL.crew && !us.some(u => u.k === 'h')) return `It takes ${R.WALL.crew} fighters, or a Technical, to knock a wall down.`;
+      return null;
+    }
     if (o.act === 'hwy') {
       if (!st.cities[o.to] || o.to === c) return 'Which city?';
       if (st.curfew[c] === st.round) return 'Patrols everywhere: nobody leaves this city this round.';
@@ -989,7 +1065,7 @@
     for (const s of w.who) { if (isAlien(s) && st.seats[s].hidden) continue; const p = w.open[s]; for (const o of (p && p.orders) || []) { const ids = o.ids.filter(id => { const u = st.u.find(q => q.id === id); return u && u.o === s; }); if (ids.length) allOrders.push(Object.assign({ s }, o, { ids })); } }
     for (const o of allOrders) {
       const us = o.ids.map(id => st.u.find(u => u.id === id)).filter(Boolean); if (!us.length) continue; const c = us[0].c, at = us[0].at;
-      for (const u of us) u.ord = o.act;
+      for (const u of us) { u.ord = o.act; if (o.act === 'breach') u.brTo = o.to; }
       if (o.act === 'collapse') { setTerrain(st, c, at, 'caved', 'quake'); caveTunnels(st, c, at); log(st, `Fighters bring down the tunnels at ${sname(st, c, at)}.`, c, 'human'); }
       if (o.act === 'barricade') { SP(st, c, at).bar = 3; log(st, `Fighters barricade ${sname(st, c, at)}.`, c, 'human'); fx(st, 'barricade', { c, at }); }
       if (o.act === 'rig') { SP(st, c, at).rig = 1; log(st, `Fighters rig ${sname(st, c, at)} to blow.`, c, 'human'); fx(st, 'rig', { c, at }); }
@@ -1013,7 +1089,7 @@
       const seat = st.seats[h.s], c = h.c; if (!fighting(st, c) || seat.site == null || h.at === seat.site) continue;
       for (let i = 0; i < (R.SALVAGE.mv || 1) && h.at !== seat.site; i++) {
         const step = haulStep(st, c, h.at, seat.site, h.s); if (step == null) break;
-        fx(st, 'haul', { c, id: h.id, from: h.at, to: step, s: h.s, n: h.n }); h.at = step;
+        fx(st, 'haul', { c, id: h.id, from: h.at, to: step, s: h.s, num: h.n }); h.at = step;
         if (humansAt(st, c, step).length && !aliensAt(st, c, step).some(u => u.o === h.s)) break;   // it runs into your people: it stops there
       }
       watched(st, c, h.at, h.s);   // a hauler driving past your people: they get a good look
@@ -1084,7 +1160,7 @@
     const seen = y => s != null && humansAt(st, c, y).some(u => !hiddenNow(st, u)) && !aliensAt(st, c, y).some(u => u.o === s);
     for (const avoid of [true, false]) {
       const prev = new Map([[from, -1]]), q = [from];
-      while (q.length) { const x = q.shift(); if (x === to) break; for (const y of nbrs(st, c, x, 'wheel')) { if (prev.has(y) || !T(st, c, y).enter || (avoid && y !== to && seen(y))) continue; prev.set(y, x); q.push(y); } }
+      while (q.length) { const x = q.shift(); if (x === to) break; for (const y of nbrs(st, c, x, 'wheel', s)) { if (prev.has(y) || !T(st, c, y).enter || (avoid && y !== to && seen(y))) continue; prev.set(y, x); q.push(y); } }
       if (!prev.has(to)) continue; let x = to; while (prev.get(x) !== from) x = prev.get(x); return x;
     }
     return null;
@@ -1102,6 +1178,7 @@
     if (t === 'fire' && next) sp.fn = next; else delete sp.fn;
     if (!R.TERRAIN[t].hold) sp.own = null;
     if (t === 'rubble' || t === 'shell') { sp.bar = 0; if (sp.pris) { const C = CITY(st, c), y = adjAll(st, c, x).find(z => C.spaces[z].kind === 'hood') ; const n = sp.pris; if (sp.po != null) st.seats[sp.po].taken = Math.max(0, st.seats[sp.po].taken - n); if (y != null) SP(st, c, y).civ += n; log(st, `${n} prisoners escape the wreck of ${sname(st, c, x)}${y != null ? ` and hide in ${sname(st, c, y)}` : ''}.`, c, 'event'); sp.pris = 0; sp.po = null; } }
+    if (from === 'pod' && st.caps) freeCaptives(st, c, x, st.caps.filter(q => q.c === c && q.at === x), 'escape');   // a wrecked pod: its captives get away
     const p = CITY(st, c).spaces[x];
     if (p.kind === 'relay' && (t === 'rubble' || t === 'shell') && st.cities[c].tower !== 'gone') { st.cities[c].tower = 'gone'; log(st, `📡 The radio tower in ${CITY(st, c).name} comes down.`, c, 'event'); }
     fx(st, 'terrain', { c, at: x, from, to: t, tc: sp.tc });
@@ -1203,7 +1280,7 @@
           const pen = d6(st) <= 3 ? R.INTEL_PENALTY[0] : R.INTEL_PENALTY[1]; k.pen = pen.id;
           if (pen.id === 'wave') seat.extra = (seat.extra || 0) + 3; else st.cities[k.c].badUntil = st.round + 1;
           log(st, `❌ Intel wrong in ${CITY(st, k.c).name}: ${x.wrong} of your ${n} picks ${x.wrong > 1 ? 'are' : 'is'} wrong (not which). ${pen.name}: ${pen.line}`, k.c, 'guide');
-          fx(st, 'intel', { c: k.c, s, ok: false, wrong: x.wrong, n, pen: pen.id, fields: Object.keys(k.picks) });
+          fx(st, 'intel', { c: k.c, s, ok: false, wrong: x.wrong, num: n, pen: pen.id, fields: Object.keys(k.picks) });
         }
       });
       (a.outs || []).forEach(x => { const r = st.req[x.i]; r.done = true; if (x.f != null) { st.outs.push({ s, f: x.f, v: x.v, r: st.round }); ruleOut(st, r.c, s, x.f, [x.v], false, 'study'); } });
@@ -1241,6 +1318,7 @@
       if (e.fierce) h--;
       if (e.shaken) h++;
       h -= (P.sv || 0) + (P.wv || 0) + (P.tm || 0);
+      if (enraged(st, u.o)) h -= R.PROVOKE.hit;   // enraged: it fights harder while its rage lasts
     }
     return Math.max(2, Math.min(6, h));
   }
@@ -1267,6 +1345,10 @@
     // what it does here, after your counters (a countered first strike swaps to you)
     const ef = effectsOf(P0, kw, bx), e = ef.eff, countered = ef.countered;
     const ctx = { s, defender, p: P0, k: kw, x: bx, e: ef, came: !hStay };
+    // what this battle can set off for "Provoked by" (public facts): its own works attacked, a night raid
+    const pt = st.ptrigNow[s] || (st.ptrigNow[s] = {});
+    if ((R.TERRAIN[SP(st, c, x).t] || {}).owned && SP(st, c, x).go === s) pt.homeHit = 1;
+    if (st.round % 2 === 0 && (opts.popup || !hStay)) pt.nightRaid = 1;
     const hadH = H.some(u => u.k === 'h');
     // first strike: yours from an ambush, from rubble, or once they are fully known; theirs from its timing
     let hFirst = !!opts.ambush || (st.ambush === st.round && !st.ambushUsed) || (SP(st, c, x).t === 'rubble' && H.some(u => u.k === 'g')) || kw.full || ef.swap;
@@ -1282,7 +1364,7 @@
       for (let i = 0; i < hits; i++) {
         const list = side === 'h' ? H : A; if (!list.length) break; const v = casualty(list); v.hp--;
         if (v.hp <= 0) {
-          if (side === 'h') { H = H.filter(u => u !== v); hLoss++; if (v.k === 'f') hfLoss++; if (capOn && v.k === 'g' && d6(st) >= (R.KNOW.capture || 3)) cap.push(v); } else { A = A.filter(u => u !== v); aLoss++; }
+          if (side === 'h') { H = H.filter(u => u !== v); hLoss++; if (v.k === 'f') hfLoss++; if (capOn && v.k === 'g' && d6(st) >= (R.KNOW.capture || 3)) cap.push(v); } else { A = A.filter(u => u !== v); aLoss++; if (v.k === 'h' && !v.hj) pt.leaderKilled = 1; }
           st.u = st.u.filter(u => u !== v);
         }
       }
@@ -1309,7 +1391,7 @@
       }
     }
     // prisoners: people taken alive go to their nearest pen (or their ship)
-    if (cap.length) { const n = cap.length; takePrisoners(st, c, x, s, n); log(st, `${n} of your people are taken alive.`, c, 'battle'); }
+    if (cap.length) { const n = cap.length; takePrisoners(st, c, x, s, n, 'f'); log(st, `${n} of your people are taken alive.`, c, 'battle'); }
     let win = !H.length && A.length ? 'a' : !A.length && H.length ? 'h' : !A.length && !H.length ? 'none' : 'both';
     // both still standing: the side that came in falls back to where it started
     const fallBack = (list) => { const out = []; for (const u of list) { const back = u.from != null && u.from >= 0 && u.from !== x ? u.from : null; if (back != null) { u.at = back; out.push(u); } } return out; };
@@ -1339,11 +1421,39 @@
     if (win === 'h' && aLoss >= 2 && d6(st) >= 6) { ask(st, c, s, 'out', 1); ask(st, c, s, 'node', 1); guideEntry(st, c, s).weak = 1; log(st, `🧪 An alien is taken alive at ${sname(st, c, x)}: it will talk (strong clue).`, c, 'guide'); fx(st, 'captive', { c, at: x, s }); }
     return res;
   }
-  function takePrisoners(st, c, x, s, n) {
+  // people taken alive (kind 'f': your fighters; else civilians): to its nearest pen; a race that grows pods holds them
+  // in its nearest pod (or where they were taken, if it has none standing) on a countdown; else on its ship
+  function takePrisoners(st, c, x, s, n, kind) {
     const C = CITY(st, c); let best = null, bd = 99;
-    for (let y = 0; y < C.spaces.length; y++) { const sp = SP(st, c, y); if (sp.t === 'pen' && sp.go === s) { const d = dist(st, c, x, y); if (d < bd) { bd = d; best = y; } } }
-    if (best != null) { const sp = SP(st, c, best); sp.pris += n; sp.po = s; } else st.seats[s].ship += n;
-    st.seats[s].taken += n;
+    const near = t => { best = null; bd = 99; for (let y = 0; y < C.spaces.length; y++) { const sp = SP(st, c, y); if (sp.t === t && sp.go === s) { const d = dist(st, c, x, y); if (d < bd) { bd = d; best = y; } } } return best; };
+    if (near('pen') != null) { const sp = SP(st, c, best); sp.pris += n; sp.po = s; st.seats[s].taken += n; return; }
+    if (st.seats[s].pods) { const y = near('pod'); holdCaptives(st, c, y != null ? y : x, s, n, kind === 'f' ? n : 0); return; }
+    st.seats[s].ship += n; st.seats[s].taken += n;
+  }
+  // captives sealed into a pod: shipped off for good at the end of round `due` unless the humans hold that space alone
+  // first (public: the countdown is pressure everyone sees)
+  function holdCaptives(st, c, at, s, n, f) {
+    if (!n) return; const k = { id: st.cid++, s, c, at, n, f: f || 0, r: st.round, due: st.round + R.POD.timer }; st.caps.push(k);
+    log(st, `🍇 ${n} ${n > 1 ? 'people are' : 'person is'} sealed into ${SP(st, c, at).t === 'pod' ? 'the pod at' : 'a cluster at'} ${sname(st, c, at)}. Get them out within ${R.POD.timer} rounds, or they are gone.`, c, 'alien');
+    fx(st, 'held', { c, at, s, num: n, f: k.f, due: k.due, id: k.id });
+  }
+  // captives freed (a rescue, or a pod wrecked): your fighters join you again, civilians go back to a neighborhood
+  function freeCaptives(st, c, x, list, how) {
+    let n = 0, f = 0; const C = CITY(st, c);
+    for (const k of list) {
+      st.caps = st.caps.filter(q => q !== k); n += k.n;
+      const join = how === 'rescue' && T(st, c, x).enter ? k.f : 0; f += join;
+      for (let i = 0; i < join; i++) addUnit(st, HUMAN, c, x, 'g');
+      const civ = k.n - join, y = C.spaces[x].kind === 'hood' && SP(st, c, x).t === 'ok' ? x : adjAll(st, c, x).concat(C.spaces.map(p => p.i)).find(z => C.spaces[z].kind === 'hood' && SP(st, c, z).t === 'ok');
+      if (civ && y != null) SP(st, c, y).civ += civ;
+      if (how === 'rescue') { const pt = st.ptrigNow[k.s] || (st.ptrigNow[k.s] = {}); pt.rescue = 1; }
+    }
+    if (!n) return 0;
+    const s = list[0].s;
+    log(st, how === 'rescue' ? `🔓 ${n} ${n > 1 ? 'captives' : 'captive'} freed at ${sname(st, c, x)} in time${f ? ` (${f} of your fighters join you again)` : ''}.` : `${n} ${n > 1 ? 'captives escape' : 'captive escapes'} the wreck of ${sname(st, c, x)}.`, c, 'mission');
+    fx(st, 'podFree', { c, at: x, s, num: n, f, how });
+    if (fighting(st, c)) ask(st, c, s, 'out', 1);   // what they saw in there is a clue
+    return n;
   }
   function dist(st, c, a, b) { const seen = new Map([[a, 0]]), q = [a]; while (q.length) { const x = q.shift(); if (x === b) return seen.get(x); for (const y of adjAll(st, c, x)) if (!seen.has(y)) { seen.set(y, seen.get(x) + 1); q.push(y); } } return 99; }
 
@@ -1358,6 +1468,8 @@
       // teamwork shows in a combined attack: values that would have bent the dice otherwise are ruled out
       if (st.disg[who] !== st.round && st.cadj[who] != null) { const gone = (guideEntry(st, c, who).fo || {}).team || [], left = R.FIELDS.team.values.filter(v => comboAdj(v) !== st.cadj[who] && !gone.includes(v)); if (left.length) ruleOut(st, c, who, 'team', pickOut(st, left, 'team' + who), false, 'combo'); } }
     if (def.bomb) { let hits = 0; const H = humansAt(st, c, x).filter(u => def.bomb.hidden || !hiddenNow(st, u)); for (let i = 0; i < Math.max(1, def.bomb.dice + adj); i++) if (d6(st) >= def.bomb.hit) hits++; let left = H.slice(); for (let i = 0; i < hits && left.length; i++) { const v = casualty(left); v.hp--; if (v.hp <= 0) { left = left.filter(q => q !== v); st.u = st.u.filter(q => q !== v); } } res.hits = hits; }
+    // a pod grown on the space for the race whose city it strikes (before the snatch, so the people taken go into it)
+    if (def.pod) { const cs0 = st.cities[c].seat, sp0 = SP(st, c, x); if (R.POD.kinds.includes(CITY(st, c).spaces[x].kind) && R.POD.on.includes(sp0.t) && (def.past || !humansAt(st, c, x).length)) { setTerrain(st, c, x, 'pod', null, cs0); if (!humansAt(st, c, x).length) sp0.own = cs0; st.seats[cs0].pods = (st.seats[cs0].pods || 0) + 1; res.pod = 1; fx(st, 'pod', { c, at: x, s: cs0 }); } }
     if (def.snatch) { const sp = SP(st, c, x), taker = st.cities[c].seat; if (def.past || !humansAt(st, c, x).some(u => !hiddenNow(st, u))) { const n = Math.min(def.snatch, sp.civ); if (n) { sp.civ -= n; takePrisoners(st, c, x, taker, n); res.taken = n; } } }
     if (def.rubble && !humansAt(st, c, x).length && ['strong', 'hood'].includes(CITY(st, c).spaces[x].kind) && SP(st, c, x).t === 'ok') setTerrain(st, c, x, 'rubble', 'bombed');
     // the stage-2 effects, done for the race whose city it strikes (cs: its seat)
@@ -1368,6 +1480,9 @@
     if (def.breed && !st.seats[cs].hidden) { for (let i = 0; i < def.breed; i++) addUnit(st, cs, c, x, 'g'); res.bred = def.breed; }
     if (def.jam) { st.jam[c] = st.round + def.jam; res.jam = 1; log(st, `📵 The radio in ${CITY(st, c).name} goes quiet: nothing gets through there next round.`, c, 'event'); }
     if (def.cut) { CITY(st, c).edges.forEach((e, i) => { if (e.t !== 'tunnel' && (e.a === x || e.b === x) && !st.cities[c].cut[i]) { st.cities[c].cut[i] = 'crater'; fx(st, 'road', { c, e: i, cut: 'crater' }); } }); res.cut = 1; }
+    // walls go up on the roads into the space, for the race whose city it strikes (the roads into the tower and the
+    // gateways first)
+    if (def.wall) { const C = CITY(st, c), wl = st.cities[c].wall; const es = C.edges.map((e, i) => i).filter(i => (C.edges[i].a === x || C.edges[i].b === x) && wl[i] == null && !st.cities[c].cut[i]).sort((a, b) => (C.ring.includes(b) ? 1 : 0) - (C.ring.includes(a) ? 1 : 0) || a - b).slice(0, def.wall); for (const i of es) buildWall(st, c, i, cs); res.walls = es.length; }
     // clues: the two races show themselves in the city struck (and the visitors are sighted there)
     sight(st, c, s); sight(st, c, k.b);
     // the clue a combined attack leaves: those two are the pair of races it belongs to (every other race ruled out)
@@ -1387,7 +1502,7 @@
       // snatch: carried off from a neighborhood
       if (A.some(u => u.ord === 'snatch') && p.kind === 'hood' && sp.civ > 0) {
         let n = 0; for (const u of A) if (u.ord === 'snatch') n += u.k === 'h' ? 2 : 1; n = Math.max(0, Math.min(n, sp.civ));
-        if (n) { sp.civ -= n; takePrisoners(st, c, x, s, n); decl(st, s, 'snatch'); observe(st, c, s, 'snatch'); log(st, `${cap(alienName(st, c, s))} carry off ${n} civilians from ${sname(st, c, x)}.`, c, 'alien'); fx(st, 'snatch', { c, at: x, s, n }); }
+        if (n) { sp.civ -= n; takePrisoners(st, c, x, s, n); decl(st, s, 'snatch'); observe(st, c, s, 'snatch'); log(st, `${cap(alienName(st, c, s))} carry off ${n} civilians from ${sname(st, c, x)}.`, c, 'alien'); fx(st, 'snatch', { c, at: x, s, num: n }); }
       }
       // flatten: strongholds and safe houses to rubble (bombers set them burning first)
       // (it takes a heavy unit, a flyer or three ground units to bring a building down)
@@ -1441,6 +1556,12 @@
       for (let x = 0; x < C.spaces.length; x++) {
         const sp = SP(st, c, x), p = C.spaces[x];
         if (!humanWinsAt(st, c, x)) continue;
+        // a pod burst open (or captives held here freed): in time, they are yours again
+        const held = st.caps.filter(q => q.c === c && q.at === x);
+        if (sp.t === 'pod' || held.length) {
+          const o = sp.t === 'pod' ? sp.go : held[0].s, kw = o != null ? knowledge(st, c, o) : {}, n = freeCaptives(st, c, x, held, 'rescue');
+          if (sp.t === 'pod') { setTerrain(st, c, x, 'shell', 'burstPod'); mission(st, c, `the pod at ${p.name} burst open${n ? ` (${n} freed in time)` : ''}`, kw.weak === 'pods' ? 2 : 1); fx(st, 'podBurst', { c, at: x, s: o, num: n }); }
+        }
         // a pen broken open: prisoners walk free and join you
         if (sp.t === 'pen') {
           const n = sp.pris, owner = sp.go; const joins = k.weak === 'pens' ? n : Math.ceil(n / 2);
@@ -1474,16 +1595,16 @@
         // the build site wrecked: standing on it alone takes salvage off the Spire
         if (sp.t === 'spire' && sp.go != null && st.seats[sp.go].site === x && st.seats[sp.go].salv > 0) {
           const o = st.seats[sp.go], n = Math.min(o.salv, R.SALVAGE.wreck); o.salv -= n; o.wreck = (o.wreck || 0) + 1;
-          mission(st, c, `the build site at ${p.name} wrecked (${n} salvage torn down)`, 1); fx(st, 'wreck', { c, at: x, s: sp.go, n }); ask(st, c, sp.go, 'out', 1);
+          mission(st, c, `the build site at ${p.name} wrecked (${n} salvage torn down)`, 1); fx(st, 'wreck', { c, at: x, s: sp.go, num: n }); ask(st, c, sp.go, 'out', 1);
         }
         // a nest burned: scorched ground once the fire dies down (and, against a fully known Swarm, the nests next to it)
         if (sp.t === 'nest') {
           const o = sp.go, kw = o != null ? knowledge(st, c, o) : {}, burn = [x].concat(kw.weak === 'fire' ? adjAll(st, c, x).filter(y => SP(st, c, y).t === 'nest' && SP(st, c, y).go === o) : []);
           for (const y of burn) setTerrain(st, c, y, 'fire', null, null, 'scorched');
-          mission(st, c, `${burn.length > 1 ? burn.length + ' nests' : 'a nest'} burned at ${p.name}`, burn.length > 1 ? 2 : 1); fx(st, 'nestBurn', { c, at: x, s: o, n: burn.length }); if (o != null) ask(st, c, o, 'out', 1);   // what burned is studied: a clue
+          mission(st, c, `${burn.length > 1 ? burn.length + ' nests' : 'a nest'} burned at ${p.name}`, burn.length > 1 ? 2 : 1); fx(st, 'nestBurn', { c, at: x, s: o, num: burn.length }); if (o != null) ask(st, c, o, 'out', 1);   // what burned is studied: a clue
         }
         // rescue: one civilian a round joins you from a neighborhood you hold
-        if (p.kind === 'hood' && sp.civ > 0 && sp.t === 'ok') { sp.civ--; addUnit(st, HUMAN, c, x, 'g'); fx(st, 'rescue', { c, at: x }); }
+        if (p.kind === 'hood' && sp.civ > 0 && sp.t === 'ok') { sp.civ--; addUnit(st, HUMAN, c, x, 'g'); fx(st, 'rescue', { c, at: x }); if (within(st, c, x, 1).some(y => aliensAt(st, c, y).some(u => u.o === s))) { const pt = st.ptrigNow[s] || (st.ptrigNow[s] = {}); pt.rescue = 1; } }
       }
       // haulers that reached their site unload: the Spire grows
       for (const h of st.hauls.filter(q => q.c === c)) {
@@ -1496,7 +1617,7 @@
       for (const n of seat.nk) {
         if (seat.nd[n.i]) continue;
         if (!humanWinsAt(st, c, n.at)) continue;
-        seat.nd[n.i] = 1; seat.nodeLost = st.round;
+        seat.nd[n.i] = 1; seat.nodeLost = st.round; (st.ptrigNow[s] || (st.ptrigNow[s] = {})).linkCut = 1;
         const big = seat.hidden;
         log(st, `💥 Link node destroyed at ${sname(st, c, n.at)}.`, c, 'mission'); fx(st, 'nodeDown', { c, at: n.at, s });
         if (big) { setTerrain(st, c, n.at, 'shell', 'burnt'); const lift = within(st, c, n.at, 1).filter(y => !st.cities[c].fog.includes(y)); st.cities[c].fog.push(...lift); fx(st, 'fog', { c, at: n.at, spaces: lift }); ask(st, c, s, 'out', 1); }
@@ -1505,6 +1626,15 @@
         if (seat.nd.every(v => v)) { seat.quiet = true; const msg = `The ${alienName(st, c, s).replace(/^the /i, '')} in ${C.name} have gone quiet: they can no longer reach the other aliens.`; log(st, `🔕 ${cap(msg)}`, c, 'guide'); fx(st, 'quiet', { c, s, text: cap(msg) }); }
       }
     });
+    // captives whose countdown ran out are shipped off: gone for good (a fully known race's pods run a round longer)
+    for (const k of st.caps.slice()) {
+      if (!fighting(st, k.c)) continue;
+      const due = k.due + (knowledge(st, k.c, k.s).weak === 'pods' ? 1 : 0); if (st.round < due) continue;
+      st.caps = st.caps.filter(q => q !== k); st.seats[k.s].shipped = (st.seats[k.s].shipped || 0) + k.n;
+      decl(st, k.s, 'ship'); observe(st, k.c, k.s, 'ship');
+      log(st, `☁ ${k.n} ${k.n > 1 ? 'people' : 'person'} in ${SP(st, k.c, k.at).t === 'pod' ? 'the pod' : 'the cluster'} at ${sname(st, k.c, k.at)} ${k.n > 1 ? 'are' : 'is'} shipped off. Gone for good.`, k.c, 'alien');
+      fx(st, 'shipOff', { c: k.c, at: k.at, s: k.s, num: k.n });
+    }
     // scouts watching from close by (with the tower to report it): one clue a city a round
     st.cities.forEach((cs, c) => {
       if (!fighting(st, c) || !radioOn(st, c)) return; const s = cs.seat;
@@ -1522,6 +1652,21 @@
       for (const v of st.u) if (v.c === c && v.at === x && v.ord === 'blow') v.blewR = 1;
     }
     for (const u of st.u) delete u.blewR;
+    // breaches: a crew still on its space with no aliens there knocks the wall down (and the rubble may hurt one of them)
+    const crews = new Map();
+    for (const u of st.u) if (u.o === HUMAN && u.ord === 'breach' && u.brTo != null) { const key = u.c + ':' + u.at + ':' + u.brTo; if (!crews.has(key)) crews.set(key, []); crews.get(key).push(u); }
+    for (const crew of crews.values()) {
+      const c = crew[0].c, x = crew[0].at, y = crew[0].brTo, C = CITY(st, c), cs = st.cities[c];
+      if (!fighting(st, c) || aliensAt(st, c, x).length) continue;
+      const ei = C.edges.findIndex(e => (e.a === x && e.b === y) || (e.b === x && e.a === y)), o = cs.wall[ei]; if (ei < 0 || !isAlien(o)) continue;
+      const kw = knowledge(st, c, o), down = [ei].concat(kw.weak === 'breach' ? C.edges.map((e, i) => i).filter(i => i !== ei && cs.wall[i] === o && (C.edges[i].a === x || C.edges[i].b === x)) : []);
+      for (const i of down) cs.wall[i] = null;
+      let lost = 0; if (kw.weak !== 'breach' && d6(st) <= R.WALL.risk) { const v = casualty(crew); v.hp--; if (v.hp <= 0) { st.u = st.u.filter(q => q !== v); lost = 1; } }
+      const pt = st.ptrigNow[o] || (st.ptrigNow[o] = {}); pt.wallsBroken = (pt.wallsBroken || 0) + down.length;
+      st.brk.push({ r: st.round, c, s: o, at: x, ids: crew.map(u => u.id) }); if (st.brk.length > 24) st.brk.shift();
+      log(st, `🔨 Your crew knocks down the wall ${C.spaces[x].n}-${C.spaces[y].n}${down.length > 1 ? ` and ${down.length - 1} more` : ''}${lost ? ', but the rubble takes one of them' : ''}.`, c, 'human');
+      fx(st, 'breach', { c, e: ei, at: x, to: y, s: o, num: down.length, lost });
+    }
     // summit: every city with a road out pools its Field Guide; morale for the next round
     const bc = new Set((st.shares || []).filter(k => k.r === st.round).map(k => k.c));   // broadcasts this round, by city
     if (st.summitAsk && st.summitAsk.r === st.round && st.u.some(u => u.id === st.summitAsk.id && u.o === HUMAN)) {
@@ -1548,6 +1693,14 @@
         beatTrucks: tn.beatTrucks || 0, scoutKill: tn.scoutKill || 0, cleanRound: tn.fought && !tn.lost ? 1 : 0, comboLands: tn.comboLands || 0, intelFails: tn.intelFails || 0,
         holdLeft: C.spaces.some((p, x) => own0[x] === HUMAN && SP(st, c, x).own === s && st.won[c + ':' + x] == null && !st.plog.some(b => b.r === st.round && b.s === s && b.at === x)) ? 1 : 0 };
     }
+    // what fired this round for each race's "Provoked by" (public facts, counted; whether it enrages it stays secret)
+    st.ptrig = {};
+    for (let s = 1; s < st.seats.length; s++) {
+      const c = st.seats[s].c; if (!fighting(st, c)) continue; const C = CITY(st, c), pn = st.ptrigNow[s] || {}, own0 = st.own0 ? st.own0[c] : [];
+      st.ptrig[s] = { wallsBroken: pn.wallsBroken || 0, homeHit: pn.homeHit || 0, leaderKilled: pn.leaderKilled || 0, towerLost: own0[C.relay] === s && SP(st, c, C.relay).own !== s ? 1 : 0, nightRaid: pn.nightRaid || 0, linkCut: pn.linkCut || 0, rescue: pn.rescue || 0 };
+      for (const k in st.ptrig[s]) if (!st.ptrig[s][k]) delete st.ptrig[s][k];
+    }
+    st.ptrigNow = {};
     st.trigNow = {}; st.bp = {}; st.cadj = {};
     // the city check: freed cities, cut-off cities, the clock
     st.cities.forEach((cs, c) => {
@@ -1585,7 +1738,8 @@
     const act = R.GOAL_ACT[goal] || null;
     st.hauls = (st.hauls || []).filter(h => h.s !== s);
     st.cities.forEach((x, k) => { if (act) observe(st, k, s, act); });
-    const why = { taken: `they hold ${goalN(st, 'taken')} people`, flatten: 'every stronghold and safe house is rubble', hold: 'they hold the tower and the strongholds', spire: 'their Spire is finished', nests: `${goalN(st, 'nests')} spaces are nests`, control: 'it runs the tower and your gear' }[goal] || 'their goal is met';
+    const why = { taken: `they hold ${goalN(st, 'taken')} people`, flatten: 'every stronghold and safe house is rubble', hold: 'they hold the tower and the strongholds', spire: 'their Spire is finished', nests: `${goalN(st, 'nests')} spaces are nests`, control: 'it runs the tower and your gear', shipped: `${goalN(st, 'shipped')} people have been shipped off`, enclose: 'the tower and the gateways are walled in' }[goal] || 'their goal is met';
+    st.caps = (st.caps || []).filter(k => k.c !== c);
     log(st, `☠ ${CITY(st, c).name} has fallen to ${alienName(st, c, s)} (${why}). ${n} of your troops there are lost.`, c, 'fall');
     fx(st, 'fallen', { c, s, goal });
   }
@@ -1593,6 +1747,8 @@
     const cs = st.cities[c]; cs.status = 'freed'; const s = cs.seat;
     for (const u of st.u) if (u.hj && u.o === s) { u.o = HUMAN; delete u.hj; }
     st.hauls = (st.hauls || []).filter(h => h.s !== s);
+    freeCaptives(st, c, CITY(st, c).relay, (st.caps || []).filter(k => k.c === c), 'escape');
+    if (cs.wall) cs.wall = cs.wall.map(w => (w === s ? null : w));   // their walls come down as they go
     st.u = st.u.filter(u => !(u.o === s));
     cs.sp.forEach(sp => { if (isAlien(sp.own)) sp.own = null; });
     log(st, `🕊 ${CITY(st, c).name} is free: ${alienName(st, c, s)} withdraw.`, c, 'freed');
@@ -1613,6 +1769,8 @@
     if (type === 'spire') { const seat = st.seats[s]; return seat.site != null && cs.sp[seat.site].t === 'spire' && cs.sp[seat.site].go === s && (seat.salv || 0) >= goalN(st, 'spire'); }
     if (type === 'nests') return measure(st, s, 'nests') >= goalN(st, 'nests');
     if (type === 'control') return R.TERRAIN[cs.sp[C.relay].t].hold && cs.sp[C.relay].own === s && controlled(st, s) >= goalN(st, 'control') && st.u.some(u => u.hj && u.o === s && u.c === c);
+    if (type === 'shipped') return (st.seats[s].shipped || 0) >= goalN(st, 'shipped');
+    if (type === 'enclose') return ringWalls(st, s) >= wallNeed(st, c);
     return false;
   }
   // the level the war ends at, for a number fallen and freed
@@ -1693,6 +1851,12 @@
       for (const t of real) for (let r = t.r; r <= st.round; r++) if (liveAt(t, r) && flickers(t.salt, r) && !shown.has(r + ':' + t.id)) { probs.push(`hid a flicker in round ${r}`); break; }
       for (const q of seat.sprung || []) { const t = real.find(z => z.i === q.i); if (!t) probs.push(`sprang a sleeper it never planted in round ${q.r}`); }
     }
+    // walls: within its race's means, a round and a war (combined attacks' walls aside)
+    const WL = D.walls || R.WALL.race; let wtot = 0;
+    for (const w of seat.wb || []) { wtot += w.n; if (w.n > WL.round) probs.push(`built ${w.n} walls in round ${w.r}, more than its race can`); }
+    if (wtot > WL.war) probs.push(`built ${wtot} walls, more than its race can in a war`);
+    // rage: declared exactly as often as its "Provoked by" trigger fired (never, if it has no such trait)
+    for (const h of seat.rg || []) { const want = seat.fields.includes('provoked') ? ((h.fired || {})[V.provoked] || 0) : 0; if (h.n !== want) probs.push(`${h.n > want ? 'raged' : 'hid its rage'} wrongly in round ${h.r}`); }
     // supply: extra landings within its race's means
     if (seat.surges && !(D.acts || []).includes('surge')) probs.push('landed extra units');
     if (D.supply && seat.surges > D.supply.start[st.opts.diff]) probs.push('landed more than its supplies');
@@ -1703,7 +1867,7 @@
   // ---------------- views for the screens ----------------
   // what the human's screen may show about the state (never vault data, which isn't here anyway)
   function summary(st) {
-    return st.cities.map((cs, c) => ({ c, id: cs.id, name: CITY(st, c).name, status: cs.status, grip: cs.grip, tower: towerHeld(st, c) ? 'held' : cs.tower === 'gone' ? 'gone' : 'lost', isolated: isolated(st, c), silent: silent(st, c), cut: cutOff(st, c), seat: cs.seat, quiet: st.seats[cs.seat].quiet, nodes: (st.seats[cs.seat].nh || []).length, found: st.seats[cs.seat].nk.length, down: (st.seats[cs.seat].nd || []).filter(v => v).length, know: knowledge(st, c, cs.seat).count, total: (st.seats[cs.seat].fields || []).length, prog: (st.seats[cs.seat].ph || []).map(h => h.p) }));
+    return st.cities.map((cs, c) => ({ c, id: cs.id, name: CITY(st, c).name, status: cs.status, grip: cs.grip, tower: towerHeld(st, c) ? 'held' : cs.tower === 'gone' ? 'gone' : 'lost', isolated: isolated(st, c), silent: silent(st, c), cut: cutOff(st, c), seat: cs.seat, quiet: st.seats[cs.seat].quiet, nodes: (st.seats[cs.seat].nh || []).length, found: st.seats[cs.seat].nk.length, down: (st.seats[cs.seat].nd || []).filter(v => v).length, know: knowledge(st, c, cs.seat).count, total: (st.seats[cs.seat].fields || []).length, prog: (st.seats[cs.seat].ph || []).map(h => h.p), walls: (cs.wall || []).filter(w => w != null).length, ring: ringWalls(st, cs.seat), need: wallNeed(st, c), prov: st.seats[cs.seat].prov || 0, held: (st.caps || []).filter(k => k.c === c).reduce((n, k) => n + k.n, 0) }));
   }
 
   const E = {
@@ -1713,10 +1877,11 @@
     placeSpots, humanPools, placeError, planError, orderError, comboError, spreadError, revealSet, answerError, willFight, goalMet, levelFor, counts,
     knowledge, candidates, guideEntry, ctxFor, ctxWith, paramsFor, progressOf, measure, fightSpaces, shareError, counterOn, condHolds, comboAdj, predict, NOP, alienName, markWho, summary, spaceHash, vsalt, vUnitsAt, sname, label, isAlien, UT, dist, hitOf,
     goalN, radioOn, darkNow, signalOn, siteError, nestError, wireError, springError, hijackSource, sourceLive, sleeperNow, sleeperLive, flickers, haulStep, spireStage, controlled, migrate,
+    podError, podsOf, wallError, ringWalls, wallNeed, enraged, edgeOpen,
     R: () => R
   };
   // the rules' insides, for the engine tests (tests/engine.js); the screens don't use these
-  E.test = { battleClue, ruleOut, placeMeter, checkKnow, seeTypes, setTerrain, battle, afterBattleAt, mission, cityFalls, cityFreed, combo, comboDef, startRound, finishRound, observe, autoFill, mergeGuides, takePrisoners, addUnit, warDecided, endWar, rnd, d6, edgeOpen, stripAt, freeGear, newHaul, reachLog };
+  E.test = { battleClue, ruleOut, placeMeter, checkKnow, seeTypes, setTerrain, battle, afterBattleAt, mission, cityFalls, cityFreed, combo, comboDef, startRound, finishRound, observe, autoFill, mergeGuides, takePrisoners, addUnit, warDecided, endWar, rnd, d6, edgeOpen, stripAt, freeGear, newHaul, reachLog, takePrisoners, holdCaptives, freeCaptives, buildWall, placeRage };
   root.LS = E;
   if (typeof module !== 'undefined' && module.exports) module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);
