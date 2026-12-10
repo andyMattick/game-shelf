@@ -1,5 +1,11 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
+ "lanternmoor": [
+  {
+   "date": "2026-12-10",
+   "text": "Added to the shelf: Justin Mattick's Neon Asphalt as a medieval adventure with monsters, dragons, quests from every group, save and continue, phone controls and the shelf's tests"
+  }
+ ],
  "castle-siege": [
   {
    "date": "2026-12-10",
