@@ -38,6 +38,7 @@
 <li><b>Fighters</b> (2 moves): cheap and quick. In a safe house (a neighborhood you hold), underground, or in rubble they hide: aliens can't hit them unless they search that space. They barricade, rig spaces to blow, collapse tunnels and lead summits.</li>
 <li><b>Technicals</b> (armed trucks, 2 moves): hit hard, easy to spot, slow in rubble.</li>
 <li><b>Scouts</b> (drones, 3 moves, flying): they look into the spaces next to them, for link nodes and, against hidden aliens, for the aliens themselves.</li>
+<li><b>Breaching</b> a wall (2 fighters, or a Technical, at one end of the walled road): it comes down at the end of the round if they still stand there and no aliens do. The rubble may hurt one of the crew. A wall shuts its road for everyone but the aliens who built it.</li>
 <li><b>Going dark</b> (any unit carries the word, for its whole city): radios, screens and signals off. Nothing in that city can be hijacked and hijacked gear there is freed, but while it lasts the city shares no intel, gets no Rally troops and its tower doesn't work. Light it up again with the same order.</li>
 </ul>
 <p>Every unit rolls one die a round of fire and hits on its number or more (fighters 5, technicals 4, scouts 6; alien ground 5, heavy 4, flyer 5). Holding a stronghold, digging in, a barricade, rubble cover and what your Field Guide knows each make your number one lower. Battles last up to three rounds of fire; if both sides still stand, the side that came in falls back.</p>
@@ -45,7 +46,7 @@
 <ul>${R.KINDS.map(k => `<li><b>${R.KIND_NAME[k]}</b>: ${R.KIND_LINE[k]}</li>`).join('')}</ul>
 <p>The city changes for good as the war goes on. Nobody rebuilds:</p>
 <ul>${Object.keys(R.TERRAIN).filter(k => k !== 'ok' && R.TERRAIN[k].stage !== 2).map(k => `<li><b>${R.TERRAIN[k].name}</b>: ${R.TERRAIN[k].line}</li>`).join('')}<li><b>Cratered road</b>: the road is cut (flyers still pass). A cut road changes the map.</li></ul>
-<p>What the stage-2 races leave behind: a <b>stripped shell</b> (a gutted shell the Architects took apart for parts), the <b>Spire site</b>, <b>hive ground</b> (a nest), <b>scorched ground</b> (a burned nest: nothing nests there again) and the <b>wired block</b> (nobody hides there).</p>
+<p>What the newer races leave behind: a <b>cluster pod</b> (glossy pods grown onto a building, where captives wait on a countdown), a <b>burst pod</b> (an empty husk), <b>walls</b> across roads, a <b>stripped shell</b> (a gutted shell the Architects took apart for parts), the <b>Spire site</b>, <b>hive ground</b> (a nest), <b>scorched ground</b> (a burned nest: nothing nests there again) and the <b>wired block</b> (nobody hides there).</p>
 <p>Your own small changes: a <b>barricade</b> (3 rounds: you defend better and aliens must stop there), <b>rigging</b> a space to blow (it turns to rubble and hurts the aliens who walk in), and <b>collapsing</b> a tunnel to stop pursuit.</p>
 <h3>Between the cities: two networks</h3>
 <p><b>Yours</b>, which everyone sees: highways and rail lines between the cities, each starting at a gateway space (a highway exit or a rail yard). Troops cross by an intact line from a gateway you hold; the trip takes a round. Each city's <b>radio tower</b> carries your radio: shared Field Guide notes, and Rally troops. A city is <b>cut off</b> when its lines are cut (no troop movement) and/or its tower is lost (no shared intel and no Rally there). The aliens there land more each round, and the survival clock moves 1 round further away.</p>
@@ -62,6 +63,9 @@
 <p><b>Against the Architects</b>: their haulers drive the salvage along the roads, ${R.SALVAGE.mv} roads a round, to the build site. Catch a hauler with your troops on its space and no aliens there: the salvage is lost and its parts make one of your fighters a veteran (a mission). Stand alone on the build site at the end of a round to tear ${R.SALVAGE.wreck} salvage off the Spire.</p>
 <p><b>Against the Swarm</b>: each nest breeds one of them every round. Hold a nest alone at the end of a round and it burns (a mission), leaving scorched ground.</p>
 <p><b>Against a mind that reaches your gear</b>: it can quietly reach a Technical or a Scout (a sleeper) and later take it over. Hijacked gear keeps your colours but follows its orders, with a tell: ${R.TELLS.map(t => t.name.toLowerCase()).join('; ')}. A sleeper shows its tell now and then too, so watch your radio log. Cut the signal to free it: destroy the shell that holds it, a power cut, or go dark. It also listens to your radio and summits in its city, and may answer with a false sighting.</p>
+<p><b>Against a race that takes people away</b>: the people it takes are sealed into its nearest pod with a countdown (${R.POD.timer} rounds). Hold that space alone at the end of a round before it runs out and they come back (your fighters rejoin you, civilians go home). When it runs out they are shipped off: gone for good. The countdown shows on the map (⏳).</p>
+<p><b>Walls</b>: every alien race can wall a road shut (a road shuts for everyone but its builder), so a wall alone doesn't tell you who built it. One race builds them all war long: it wants every road into your radio tower and both gateways walled (the map shows "walls up: 3 / 9 needed"). Knock walls down with the 🔨 Breach order.</p>
+<p><b>Provoked</b>: an alien race may be provoked by something you do (a trait called "Provoked by", one of: ${Object.values(R.PROVOKES).map(p => p.name.toLowerCase()).join(', ')}). Each time it happens its provoked meter rises; while it is up the race is <b>enraged</b>: it hits one better and ${R.PROVOKE.land} more land each round, and it goes after whoever set it off. It cools down a round at a time when nothing sets it off. You see the rage, not the reason, until the trait is verified; then your planner warns you.</p>
 <p><b>Combined attacks</b>: two races whose links both hold can strike together from round 3, once every 3 rounds a pair. Each pair has its own: ${(() => { const out = []; const ids = R.allRaces(); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const k = R.comboFor(ids[i], ids[j]); if (k) out.push(k.name); } return out.join(', '); })()}.</p>
 <h3>Winning</h3>
 <p>A city <b>falls</b> when its race reaches its goal. A city is <b>freed</b> when you drive its race out: every mission in that city loosens their grip (${R.DIFF.medium.grip} missions on medium). The <b>survival clock</b> starts at round ${R.MODES.hold.clock}: each mission (a pen broken open, a gathering point routed, a node destroyed) brings it a round closer; each city cut off pushes it a round further away. When it runs out, the war is scored:</p>
@@ -82,8 +86,11 @@
         return { text: '💡 Nothing to place but your cards. Check the events, then press Done.' };
       }
       if (w.kind === 'plan') {
+        // captives on a countdown come first: the soonest to be shipped off
+        { let best = null; st.cities.forEach((cs, c) => { if (cs.status !== 'fight') return; for (const k of (st.caps || []).filter(q => q.c === c)) { const left = k.due - st.round + 1; if (!best || left < best.left) best = { c, at: k.at, n: k.n, left }; } }); if (best) return { text: `💡 ${best.n} ${best.n > 1 ? 'people are' : 'person is'} held at ${E.sname(st, best.c, best.at)}: shipped off for good ${best.left <= 1 ? 'at the end of this round' : `in ${best.left} rounds`}. Win that space to get them out.`, c: best.c, at: best.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const seat2 = st.seats[cs.seat]; const n = seat2.nk.find(k => !seat2.nd[k.i]); if (n) return { text: `💡 A link node is known at ${E.sname(st, c, n.at)}: stand there alone at the end of the round to destroy it.`, c, at: n.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const C = E.CITY(st, c); for (let x = 0; x < C.spaces.length; x++) if (cs.sp[x].t === 'pen' && cs.sp[x].pris) return { text: `💡 ${cs.sp[x].pris} prisoners in the pen at ${E.sname(st, c, x)}. Break it open: they join you.`, c, at: x }; }
+        for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const rw = E.ringWalls(st, cs.seat), need = E.wallNeed(st, c); if (rw && rw >= need - 3) return { text: `💡 ${E.CITY(st, c).name}: ${rw} of ${need} roads into your tower and gateways are walled. Breach some (🔨) before they close the last ones, but it may enrage them.`, c }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const u = st.u.find(q => q.hj && q.c === c); if (u) return { text: `💡 Your ${R.UNIT.human[u.k].one} at ${E.sname(st, c, u.at)} is hijacked. Destroy the shell holding it, or go dark in ${E.CITY(st, c).name}.`, c, at: u.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const h = (st.hauls || []).find(q => q.c === c); if (h) return { text: `💡 A salvage hauler is on the road at ${E.sname(st, c, h.at)}. Get troops onto its space to ambush it.`, c, at: h.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const x = E.CITY(st, c).spaces.findIndex((p, i) => cs.sp[i].t === 'nest'); if (x >= 0) return { text: `💡 A nest at ${E.sname(st, c, x)} breeds more of them every round. Hold it alone at the end of a round to burn it.`, c, at: x }; }
@@ -97,7 +104,7 @@
     // an alien seat
     const D = V && R.races[V.race]; if (!D) return null;
     const c = st.seats[seat].c;
-    if (w.kind === 'place') { const more = (D.acts || []).includes('strip') && st.seats[seat].site == null ? ' Lay your build site first.' : (D.acts || []).includes('nest') ? ' Grow a nest each round.' : (D.acts || []).includes('wire') ? ' Wire a block, and reach their gear.' : ''; return { text: `💡 ${D.motive.line || D.motive.text}${more || ' Land near your targets.'}`.slice(0, 168) }; }
+    if (w.kind === 'place') { const more = (D.acts || []).includes('strip') && st.seats[seat].site == null ? ' Lay your build site first.' : (D.acts || []).includes('nest') ? ' Grow a nest each round.' : (D.acts || []).includes('wire') ? ' Wire a block, and reach their gear.' : (D.acts || []).includes('pod') ? ' Keep a pod near the people you take.' : D.motive.goal.type === 'enclose' ? ' Wall the roads into their tower and gateways (🧱).' : ''; return { text: `💡 ${D.motive.line || D.motive.text}${more || ' Land near your targets.'}`.slice(0, 168) }; }
     if (w.kind === 'plan') { const k = E.knowledge(st, c, seat); return { text: `💡 The humans here have verified ${k.count} of your ${k.total} traits${k.full ? ': you are fully known' : k.unlocked ? ': their counters work' : ''}.${(st.cards.land[seat] || {}).disguise ? ' You have a disguise this round.' : ''}` }; }
     return null;
   }
@@ -126,7 +133,7 @@
     if (F.kind === 'when') return R.CONDITIONS[v] ? R.CONDITIONS[v].name : v;
     if (F.kind === 'mode') return F.names[v] || v;
     if (F.kind === 'vs') { const m = /^([a-z]+)([+-]\d)$/.exec(v); return m ? `${R.VS[m[1]]} ${m[2].replace('-', '−')}` : v; }
-    if (f === 'team') return R.TEAMWORK[v].name; if (f === 'motive') return R.GOAL_TYPES[v]; if (f === 'reward') return R.REWARDS[v].name;
+    if (f === 'team') return R.TEAMWORK[v].name; if (f === 'motive') return R.GOAL_TYPES[v]; if (f === 'reward') return R.REWARDS[v].name; if (F.kind === 'provoke') return (R.PROVOKES[v] || {}).name || v;
     return v;
   }
   // what the trait is about, in one line
@@ -134,17 +141,21 @@
     const F = R.FIELDS[f]; if (!F) return '';
     if (F.kind === 'when') return `When it ${R.EFFECTS[F.effect].line}.`;
     if (F.kind === 'mode') return `What it does ${R.CONDITIONS[F.when].name.toLowerCase()}.`;
-    return { strong: 'The troops it fights best against.', weak: 'The troops it fights worst against.', team: 'How it fares with the other races.', motive: 'What it is after (its progress meter measures it).', reward: 'What gives it a bonus (2 more land).', marks: 'How to recognise its units.' }[f] || '';
+    return { strong: 'The troops it fights best against.', weak: 'The troops it fights worst against.', team: 'How it fares with the other races.', motive: 'What it is after (its progress meter measures it).', reward: 'What gives it a bonus (2 more land).', marks: 'How to recognise its units.', provoked: 'What enrages it (it hits harder and lands more for a while).' }[f] || '';
   }
   // planner warnings for a human plan: matchups (strongest / weakest against) and feeding its reward, once verified
   function planWarnings(st, plan) {
     const out = [], seen = new Set();
     for (const o of (plan && plan.orders) || []) {
+      // breaking a wall: a verified "Provoked by: walls broken" warns you first
+      if (o.act === 'breach') { const u = st.u.find(q => q.id === o.ids[0]); if (!u) continue; const c = u.c, s = st.cities[c].seat, k = E.knowledge(st, c, s); if (k.ver.provoked === 'wallsBroken' && !seen.has('pw' + c)) { seen.add('pw' + c); out.push({ bad: true, text: `⚠ ${E.CITY(st, c).name}: careful, breaking walls will enrage them (provoked by ${R.PROVOKES.wallsBroken.name.toLowerCase()}).` }); } continue; }
       if (o.act !== 'move') continue;
       const us = o.ids.map(id => st.u.find(u => u.id === id)).filter(Boolean); if (!us.length) continue;
       const c = us[0].c, s = st.cities[c].seat, k = E.knowledge(st, c, s), into = E.aliensAt(st, c, o.to).some(a => a.o === s);
       if (!into) { if (k.ver.reward === 'holdLeft' && !seen.has('hl' + c) && E.SP(st, c, us[0].at).own === 0 && st.u.filter(u => u.o === 0 && u.c === c && u.at === us[0].at).length === us.length) { seen.add('hl' + c); out.push({ bad: true, text: `⚠ ${E.CITY(st, c).name}: leaving ${E.sname(st, c, us[0].at)} empty feeds them (they are rewarded by ${R.REWARDS.holdLeft.name.toLowerCase()}).` }); } continue; }
       for (const [f, bad] of [['strong', true], ['weak', false]]) { const v = k.ver[f]; if (!v) continue; const kk = v.replace(/[+-]\d$/, ''); if (us.some(u => u.k === kk) && !seen.has(f + c)) { seen.add(f + c); out.push({ bad, text: `${bad ? '⚠' : '✓'} ${E.CITY(st, c).name}: they are ${bad ? 'strongest' : 'weakest'} against ${valueName(f, v)}.` }); } }
+      const pv = k.ver.provoked, sp0 = E.SP(st, c, o.to), rage = { nightRaid: st.round % 2 === 0, homeHit: !!(R.TERRAIN[sp0.t] || {}).owned && sp0.go === s, leaderKilled: E.aliensAt(st, c, o.to).some(a => a.o === s && a.k === 'h') }[pv];
+      if (rage && !seen.has('pv' + c)) { seen.add('pv' + c); out.push({ bad: true, text: `⚠ ${E.CITY(st, c).name}: this attack may enrage them (provoked by ${R.PROVOKES[pv].name.toLowerCase()}).` }); }
       const rw = k.ver.reward, feed = { beatTrucks: us.some(u => u.k === 'h'), scoutKill: us.some(u => u.k === 'f') }[rw];
       if (feed && !seen.has('rw' + c)) { seen.add('rw' + c); out.push({ bad: true, text: `⚠ ${E.CITY(st, c).name}: this could feed them (rewarded by ${R.REWARDS[rw].name.toLowerCase()}).` }); }
     }

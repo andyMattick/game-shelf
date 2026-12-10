@@ -9,8 +9,8 @@
 (function (root) {
   'use strict';
   const R = root.LSContent || (root.LSContent = {});
-  R.CONTENT_VERSION = 5;
-  // the oldest content version a save or room may carry and still load (stage-1 saves were version 4)
+  R.CONTENT_VERSION = 6;
+  // the oldest content version a save or room may carry and still load (stage-1 saves were version 4, stage 2 version 5)
   R.MIN_LOAD = 4;
   R.cities = R.cities || {};
   R.races = R.races || {};
@@ -44,12 +44,14 @@
     spire: { name: 'Spire site', line: 'Where the Architects haul their salvage to raise a Spire. Stand on it alone at the end of a round to wreck what they have built.', hide: false, cover: 'owner', owned: true, hold: true, enter: true },
     nest: { name: 'Hive ground', line: 'A nest: it breeds one of them every round and its makers fight better here. Hold it alone at the end of a round to burn it.', hide: false, cover: 'owner', owned: true, hold: true, enter: true },
     scorched: { name: 'Scorched ground', line: 'A burned-out nest: no hiding here, and nothing ever nests here again.', hide: false, hold: true, enter: true },
-    wired: { name: 'Wired block', line: 'Its lights, screens and signals answer to an alien mind: nobody hides here, and it can reach your gear from here.', hide: false, owned: true, hold: true, enter: true }
+    wired: { name: 'Wired block', line: 'Its lights, screens and signals answer to an alien mind: nobody hides here, and it can reach your gear from here.', hide: false, owned: true, hold: true, enter: true },
+    // stage 3
+    pod: { name: 'Cluster pod', line: 'Glossy pods grown onto the building: captives are held here until they are shipped off. Its growers defend better here. Hold it alone at the end of a round to burst it open.', hide: false, cover: 'owner', owned: true, hold: true, enter: true }
   };
   // the same terrain looks and reads differently by what made it (a shell can be a ruined pen or a burnt-out shell)
   R.TERRAIN_CAUSE = {
     ruinedPen: 'Ruined pen', burnt: 'Burnt-out shell', scorched: 'Scorched ground', stripped: 'Stripped shell',
-    tech: 'Tech-infested ground', hive: 'Hive ground', wired: 'Wired block', bombed: 'Bombed out', blast: 'Blown up', quake: 'Caved in'
+    tech: 'Tech-infested ground', hive: 'Hive ground', wired: 'Wired block', bombed: 'Bombed out', blast: 'Blown up', quake: 'Caved in', burstPod: 'Burst pod'
   };
   R.ROAD_CUT = { crater: 'Cratered road', caved: 'Tunnel gone', flood: 'Flooded road' };
 
@@ -104,7 +106,12 @@
     nest: { name: 'Nests', line: 'Grew a nest that breeds more of them.', motive: true },
     hijack: { name: 'Hijacks gear', line: 'Took over one of your trucks or drones.', motive: true },
     wire: { name: 'Wires blocks', line: 'Wired a block: its lights and signals answer to it now.', motive: true },
-    listen: { name: 'Listens to your radio', line: 'Overheard your radio and summits.', motive: false }
+    listen: { name: 'Listens to your radio', line: 'Overheard your radio and summits.', motive: false },
+    // stage 3
+    pod: { name: 'Grows cluster pods', line: 'Grew a glossy pod onto a building to hold captives.', motive: true },
+    ship: { name: 'Ships captives off', line: 'Captives held in a pod were shipped off, gone for good.', motive: true },
+    // every race can build walls (a shared skill: seeing walls doesn't tell you who built them; how many does)
+    wall: { name: 'Builds walls', line: 'Walled a road shut.', motive: false, shared: true }
   };
   // ---------- cards ----------
   // Guerrilla deck (the humans). kind: rally (a pool you place anywhere you hold the tower), city (a named city:
@@ -234,9 +241,9 @@
   };
   R.FIELDS.team = { name: 'Teamwork', kind: 'team', counter: 'You know whether cutting its links is worth it (shown on the overview).', values: Object.keys(R.TEAMWORK) };
   // the motive: which goal it is after (fixed for a race; learned from when its progress meter moves, up or down)
-  R.GOAL_TYPES = { taken: 'Capture people', flatten: 'Annihilate strongholds', hold: 'Take the city unseen', spire: 'Build a Spire', nests: 'Nest everywhere', control: 'Control your network' };
+  R.GOAL_TYPES = { taken: 'Capture people', flatten: 'Annihilate strongholds', hold: 'Take the city unseen', spire: 'Build a Spire', nests: 'Nest everywhere', control: 'Control your network', shipped: 'Ship people away', enclose: 'Wall the city in' };
   // how each goal's meter falls (a drop is a clue too)
-  R.GOAL_DROPS = { taken: 'freed prisoners', flatten: 'strongholds retaken from it', hold: 'its nodes or sensor posts destroyed', spire: 'its build site wrecked or a salvage run ambushed', nests: 'a nest burned', control: 'hijacked gear freed, or its shells destroyed' };
+  R.GOAL_DROPS = { taken: 'freed prisoners', flatten: 'strongholds retaken from it', hold: 'its nodes or sensor posts destroyed', spire: 'its build site wrecked or a salvage run ambushed', nests: 'a nest burned', control: 'hijacked gear freed, or its shells destroyed', shipped: 'a pod burst open and its captives freed', enclose: 'its walls broken down' };
   R.FIELDS.motive = { name: 'Motive', kind: 'motive', counter: 'You see its likely targets on the map.', values: Object.keys(R.GOAL_TYPES) };
   // rewarded by: a secondary trigger that gives it a bonus (2 more units next round); never its own motive, and kept
   // apart from the progress meter
@@ -252,6 +259,23 @@
   };
   R.FIELDS.reward = { name: 'Rewarded by', kind: 'reward', counter: 'Your planner warns you when a plan would feed it.', values: Object.keys(R.REWARDS) };
   R.FIELDS.marks = { name: 'Marks', kind: 'marks', counter: 'You know them on sight.', values: [] };
+  // provoked by (stage 3): what enrages it. Each time its trigger happens, its provoked meter rises; while the meter is
+  // up it is enraged (it hits one better and lands more), and the meter cools a point a round when nothing sets it off.
+  // The human sees the rage ("enraged!"), never the reason, until the trait is verified. Trigger counts are public facts.
+  R.PROVOKES = {
+    wallsBroken: { name: 'Walls broken', line: 'You break down one of its walls.' },
+    homeHit: { name: 'Its works attacked', line: 'You fight it on ground it made its own (a nest, a pod, a pen, a wired block, a build site).' },
+    leaderKilled: { name: 'A heavy unit killed', line: 'One of its heavy units dies in battle.' },
+    towerLost: { name: 'Losing the tower', line: 'It loses the radio tower it held.' },
+    nightRaid: { name: 'Night raids', line: 'You attack it at night (even rounds).' },
+    linkCut: { name: 'Its link cut', line: 'One of its link nodes is destroyed.' },
+    rescue: { name: 'People rescued', line: 'You free people it took, or rescue civilians in its city.' },
+    never: { name: 'Never provoked', line: 'Nothing enrages it.' }
+  };
+  R.FIELDS.provoked = { name: 'Provoked by', kind: 'provoke', counter: 'Your planner warns you when a plan would enrage them.', values: Object.keys(R.PROVOKES) };
+  // how rage works: each trigger adds `add` to the meter (at most `max`); it cools 1 a round with no trigger; while it
+  // is above 0 the race is enraged: its units hit `hit` better and `land` more ground units land each round
+  R.PROVOKE = { add: 2, max: 6, hit: 1, land: 1 };
   // always active; the pool the other 8 are drawn from
   R.ALWAYS_FIELDS = ['marks', 'motive'];
   R.WHEN_FIELDS = Object.keys(R.FIELDS).filter(f => R.FIELDS[f].kind === 'when');
@@ -291,8 +315,8 @@
   };
   R.MODES = {
     hold: { name: 'Hold the line', clock: 17, line: 'The default war (45 to 60 minutes): you win if no more than 1 city falls.' },
-    // Last city standing: you only need 1 city, so the aliens land 1 more each round and every goal is 30% smaller
-    last: { name: 'Last city standing', clock: 17, land: 1, goal: 0.7, line: 'You only need to keep 1 city of 3, but the aliens land more and their goals are smaller: cities fall fast.' },
+    // Last city standing: you only need 1 city, so the aliens land 1 more each round and every goal is 25% smaller
+    last: { name: 'Last city standing', clock: 17, land: 1, goal: 0.75, line: 'You only need to keep 1 city of 3, but the aliens land more and their goals are a quarter smaller: cities fall fast.' },
     total: { name: 'Total war', clock: 20, grip: -4, line: 'A longer war: the aliens win only by taking all 3 cities, and you must free at least 2. Their grip starts looser.' }
   };
   R.LEVELS = {
@@ -318,6 +342,9 @@
     C.relay = C.spaces.findIndex(p => p.kind === 'relay');
     C.gw = {}; for (const p of C.spaces) if (p.gw) C.gw[p.gw] = p.i;
     C.byDistrict = [1, 2, 3, 4, 5, 6].map(d => C.spaces.filter(p => p.d === d).map(p => p.i));
+    // the ring: every road into the radio tower or a gateway (what a race that walls the city in must close)
+    C.keys = C.spaces.filter(p => p.kind === 'relay' || p.kind === 'gate').map(p => p.i);
+    C.ring = C.edges.map((e, i) => i).filter(i => C.keys.includes(C.edges[i].a) || C.keys.includes(C.edges[i].b));
     const bad = R.cityProblems(C); if (bad.length) throw new Error(`City ${C.id}: ${bad.join('; ')}`);
     R.cities[C.id] = C; return C;
   };
@@ -340,7 +367,7 @@
     D.stage = D.stage || 1; D.features = R.featuresOf(D); R.races[D.id] = D; return D;
   };
   // the facts the Field Guide can observe of a race: its acts, plus its battle trait
-  R.featuresOf = D => [...new Set((D.acts || []).concat((D.acts || []).includes('flatten') ? ['burn'] : []))];   // flattening with a flyer sets it burning
+  R.featuresOf = D => [...new Set((D.acts || []).concat((D.acts || []).includes('flatten') ? ['burn'] : []).concat(['wall']))];   // flattening with a flyer sets it burning; every race can build walls
   R.raceProblems = function (D) {
     const out = [];
     if (!D.id || !D.name) out.push('needs an id and a name');
@@ -354,21 +381,24 @@
       for (const f in D.fields.only || {}) for (const v of D.fields.only[f]) if (!R.FIELDS[f] || !R.FIELDS[f].values.includes(v)) out.push(`${f}: unknown value ${v}`);
     }
     if (!D.weakness || !D.weakness.text) out.push('needs weakness.text');
+    if (D.walls != null && (!(D.walls.round >= 0) || D.walls.round > R.WALL.perRound || !(D.walls.war >= 0))) out.push(`walls: { round: 0 to ${R.WALL.perRound}, war: a number }`);
     for (const a of D.acts || []) if (!R.ACTS[a]) out.push(`unknown act ${a}`);
     if (D.playable !== false && !R.GOALS_KNOWN.includes(D.motive && D.motive.goal && D.motive.goal.type)) out.push('goal type the engine doesn\'t know');
     for (const o in D.combos || {}) { const k = D.combos[o]; if (!k.id || !k.name || !k.line || !k.city) out.push(`combined attack with ${o}: needs an id, a name, a line and a city`); for (const e of Object.keys(k)) if (!R.COMBO_KEYS.includes(e)) out.push(`combined attack ${k.id}: unknown effect ${e}`); }
     return out;
   };
   // goal types the engine can check in public (a race's goal is one of these)
-  R.GOALS_KNOWN = ['taken', 'flatten', 'hold', 'spire', 'nests', 'control'];
+  R.GOALS_KNOWN = ['taken', 'flatten', 'hold', 'spire', 'nests', 'control', 'shipped', 'enclose'];
   // how many people the capture goal needs (the same for any race with that goal: the engine checks it in public)
   //   taken: people held; spire: salvage delivered to the build site; nests: spaces nested; control: hijacked units
   //   and gateways it holds at once (besides the radio tower, which it must hold too; at least one a hijacked unit)
-  R.GOAL_N = { taken: 9, spire: 6, nests: 7, control: 2 };
+  //   shipped: people shipped off for good; enclose: the share of the roads into the radio tower and the gateways that
+  //   must be walled (1 = every one of them)
+  R.GOAL_N = { taken: 9, spire: 6, nests: 7, control: 2, shipped: 8, enclose: 1 };
   // the space kinds each goal goes for (the human's planner shows them as likely targets once the motive is verified)
-  R.GOAL_TARGETS = { taken: ['hood'], flatten: ['strong', 'hood'], hold: ['strong', 'relay'], spire: ['big', 'strong'], nests: ['hood', 'under', 'big'], control: ['relay', 'gate'] };
+  R.GOAL_TARGETS = { taken: ['hood'], flatten: ['strong', 'hood'], hold: ['strong', 'relay'], spire: ['big', 'strong'], nests: ['hood', 'under', 'big'], control: ['relay', 'gate'], shipped: ['hood', 'big'], enclose: ['relay', 'gate'] };
   // the act whose public sight names each goal (a fallen city shows it in every city's Field Guide)
-  R.GOAL_ACT = { taken: 'snatch', flatten: 'flatten', hold: 'claim', spire: 'strip', nests: 'nest', control: 'hijack' };
+  R.GOAL_ACT = { taken: 'snatch', flatten: 'flatten', hold: 'claim', spire: 'strip', nests: 'nest', control: 'hijack', shipped: 'ship', enclose: 'wall' };
   // Architects: salvage. strip: what a stripped space gives;
   // mv: roads a hauler drives a round; wreck: what standing alone on the build site takes off it; kinds and terrain a crew can strip
   R.SALVAGE = { give: { big: 2, strong: 2, hood: 2, under: 1, gate: 1 }, mv: 2, wreck: 3, kinds: ['big', 'strong', 'hood', 'under', 'gate'], from: ['ok', 'caved', 'rubble'] };
@@ -381,8 +411,16 @@
     { id: 'colour', name: 'The wrong radio-light colour', line: 'Its radio light glows a cool white instead of your amber.' },
     { id: 'polite', name: 'Answers a beat too fast', line: 'It answers its radio a beat too fast, and very politely.' }
   ];
+  // stage 3. The Grapes' pods: captives wait `timer` rounds in a pod, then they are shipped off for good; a race keeps
+  // at most `max` pods; pods grow on these kinds of space, on these terrains
+  R.POD = { timer: 3, max: 3, kinds: ['big', 'hood', 'strong'], on: ['ok'] };
+  // walls, a skill every race has: a wall shuts one road for everyone but its builder. Any seat may build up to
+  // `perRound` a round; a race's own limits (race file `walls: { round, war }`, else `race`) are checked by the audit.
+  // breach: what it takes the humans to knock one down (crew: units, or one Technical; risk: a die roll of `risk` or
+  // less costs one of the crew)
+  R.WALL = { perRound: 2, race: { round: 1, war: 3 }, crew: 2, risk: 1 };
   // what a combined attack may do (docs/ADDING-CONTENT.md): the engine knows these effects
-  R.COMBO_KEYS = ['id', 'name', 'city', 'kinds', 'line', 'bomb', 'snatch', 'past', 'rubble', 'strip', 'haul', 'nest', 'wire', 'breed', 'jam', 'cut'];
+  R.COMBO_KEYS = ['id', 'name', 'city', 'kinds', 'line', 'bomb', 'snatch', 'past', 'rubble', 'strip', 'haul', 'nest', 'wire', 'breed', 'jam', 'cut', 'wall', 'pod'];
   // races that can be dealt into a war now (built, playable)
   R.playableRaces = () => Object.keys(R.races).filter(id => R.races[id].playable !== false).sort();
   R.allRaces = () => Object.keys(R.races).sort((a, b) => (R.races[a].order || 99) - (R.races[b].order || 99) || (a < b ? -1 : 1));

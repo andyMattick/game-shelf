@@ -39,7 +39,8 @@ were made with; older ones keep working because everything is looked up by its i
    city has a special feature (an island, a bridge everyone fights over), add a check for it in `tests/engine.js`.
 6. Art: the 2D map and the 3D view draw a new city from its data. An artist's map can be added later.
 
-Five cities are built (Atlanta, Chicago, San Francisco, Washington D.C., San Antonio); each war draws 3.
+Five cities are built (Atlanta, Chicago, San Francisco, Washington D.C., San Antonio); each war draws 3. Eight races
+are built; each war deals 3 of them.
 
 ## Add a race
 
@@ -51,7 +52,7 @@ Five cities are built (Atlanta, Chicago, San Francisco, Washington D.C., San Ant
      numbers by type (fighters 5+, heavy 4+ and two hits, flyers 5+); what makes a race different is what it does.
    - `node`: what its link node is called and looks like.
    - `motive`: `text`, `line`, `targets` (space kinds it goes for) and `goal`: one the engine can check in public:
-     `taken`, `flatten`, `hold`, `spire`, `nests` or `control` (the numbers are in `R.GOAL_N`). (A new goal type needs a few lines
+     `taken`, `flatten`, `hold`, `spire`, `nests`, `control`, `shipped` or `enclose` (the numbers are in `R.GOAL_N`). (A new goal type needs a few lines
      in `goalMet` in `engine.js`; see "Hooks" below.)
    - `weapon`: `text`, how it fights in words (flavour; its Field Guide traits say exactly how, and change each war).
    - `weakness`: `text` and `effect` (what opens up once it is fully known: `pens`, `maze`, `signal`, or a new one;
@@ -60,13 +61,17 @@ Five cities are built (Atlanta, Chicago, San Francisco, Washington D.C., San Ant
      `need` (traits always in, besides Marks and Motive), `likely` (draw weights, default 1), `only` (the values a
      trait may take for this race), `weights` (value weights), `rewardNot` ("Rewarded by" values it never has).
    - `acts`: what it does in public, from `R.ACTS` (`snatch`, `pen`, `turn`, `flatten`, `crater`, `surge`, `claim`,
-     `spread`, `cloak`, ...). The end-of-war audit checks a race only did what is on this list.
+     `spread`, `cloak`, `pod`, `ship`, ...). The end-of-war audit checks a race only did what is on this list.
+     `wall` is a shared skill: every race has it without listing it (see "Walls" below).
+   - `walls` (optional): `{ round, war }`, how many walls it may build a round and a war. Leave it out for the usual
+     few (`R.WALL.race`: 1 a round, 3 a war). The Reef has `{ round: 2, war: 60 }`. The audit checks it.
    - `hidden: true` if its units live on its own device and only show when they strike (like the Unseen).
    - `growth`: the terrain cause its spreading growth shows (`tech`, `wired`), if it spreads.
    - `supply`: for a race that lands extra units early and runs out (like the Annihilators).
    - `meanings`: what each space kind means against this race (shown on the info card once identified).
    - `reshape`: one sentence for How to play.
-   - `bot`: weights for the alien bot (`snatch`, `flatten`, `claim`, `guard`, `lines`, `nodes`, `crater`, `rubbleShy`).
+   - `bot`: weights for the alien bot (`snatch`, `flatten`, `claim`, `guard`, `lines`, `nodes`, `crater`, `rubbleShy`,
+     `wall`: how readily it puts a wall up to shield its works).
    - `combos`: its combined attacks, keyed by the other race's id (see below).
 3. Check its traits: `need` must leave room (at most 8), every `only` value must be one of the trait's values, and
    the motive's goal type must be one the engine measures (its progress meter). `R.raceProblems` refuses a race file
@@ -95,6 +100,7 @@ Kinds of trait (in `content/core.js`, `R.FIELDS`):
 | `team` | from `R.TEAMWORK` | its dice while linked / gone quiet, after a combined attack, and combined-attack dice | battles and combined attacks |
 | `motive` | the race's goal | its progress meter (up, and down when you undo it: `R.GOAL_DROPS`) | each tick: goals whose measure didn't move the same way are struck out |
 | `reward` | from `R.REWARDS` | +2 landing the round after its trigger fires | each round: triggers whose firing doesn't match the bonus |
+| `provoke` ("Provoked by") | from `R.PROVOKES` | its provoked meter rises each time its trigger fires; while it is up the race is enraged (`R.PROVOKE`) | each round: triggers whose count doesn't match the rage it declared |
 
 **Add a trait** with data alone, when it uses an effect the engine knows (`first`, `capture`, `fallBack`, `chase`,
 `fierce`, `shaken`, `walls`, `lure`, `cover`, `senses`, `formation`, `salvage`):
@@ -110,6 +116,21 @@ A **new effect** needs a line in `effectsOf` / `hitOf` / `battle` in `engine.js`
 and in `ctxFor` (what the battle looks like as everyone saw it). Values read in words through `H.valueName`
 (`help.js`). Tests: `tests/engine.js`, section "the Field Guide: fields drawn and rolled each war", adds a made-up
 trait to the pool and checks a war still deals 10 and the engine follows it.
+
+**"Provoked by" and the provoked meter.** `R.FIELDS.provoked` (kind `provoke`) is in the shared pool like any trait.
+Its values are the triggers in `R.PROVOKES` (`wallsBroken`, `homeHit`, `leaderKilled`, `towerLost`, `nightRaid`,
+`linkCut`, `rescue`, `never`). Every round the engine counts each trigger for each race, in public (`st.ptrig[seat]`,
+built in `finishRound` from `st.ptrigNow`, which battles, breaches, node kills and rescues fill in). At the next place
+step every alien seat says how many times its own trigger fired (`rage` in its place plan; left out when 0). The seat's
+provoked meter (`seat.prov`) rises by `R.PROVOKE.add` a time, up to `R.PROVOKE.max`, and cools 1 a round otherwise.
+While it is above 0 the race is **enraged**: it hits `R.PROVOKE.hit` better (`hitOf`) and lands `R.PROVOKE.land` more
+ground units a round (`drawCards`). A race that didn't draw the trait never rages. The clue is the timing
+(`placeRage`), the audit checks every declaration against the trigger facts (`seat.rg`). A race that must always have it
+puts it in `need`, and can fix its value with `only` (the Reef: `only: { provoked: ['wallsBroken'] }`).
+
+**Add a trigger**: a line in `R.PROVOKES` (content/core.js), and one public fact a round in `finishRound` (the
+`st.ptrig` block) or where it happens (`st.ptrigNow[seat].yourTrigger = 1`). The planner warning for it goes in
+`planWarnings` (help.js).
 
 **Secret and honest:** the values live only in the race's vault. The state holds which traits each race has and a
 hash per trait. In a battle the race declares what it does there (worked out on its own device from its values and
@@ -138,7 +159,9 @@ Share intel answer and struck-out value.
 In one of the two races' files: `combos: { <other race id>: { id, name, city: '<race whose city it hits>', kinds,
 line, ... } }`. Effects, all optional: `bomb: { dice, hit, hidden }` (hidden: it hits hidden fighters too), `snatch: n`
 (people taken), `past: true` (taken even past defenders), `rubble: true` (flattens the space if it empties).
-Stage-2 effects: `strip` (with `haul: n`), `nest`, `wire`, `breed: n`, `jam: rounds`, `cut`. Combined attacks need both
+Stage-2 effects: `strip` (with `haul: n`), `nest`, `wire`, `breed: n`, `jam: rounds`, `cut`. Stage-3 effects:
+`wall: n` (n walls go up on the roads into the space, the roads into the tower and the gateways first, for the race
+whose city it is) and `pod` (a pod grows there for that race, before any `snatch`, so the people taken go into it). Combined attacks need both
 races' links standing and are open from round 3, once every 3 rounds a pair. Each pair is written once;
 `R.comboFor(a, b)` finds it either way. Tests: the combined-attacks section of `tests/engine.js` loops over every pair
 of the races in the registry, so a new race's pairs are checked as soon as they exist.
@@ -149,13 +172,16 @@ Most of a race is data. What still needs code sits behind a few named places in 
 
 | Hook | Where | Used for |
 |---|---|---|
-| goal types | `goalMet` | `taken`, `flatten`, `hold`, `spire`, `nests`, `control` |
+| goal types | `goalMet` | `taken`, `flatten`, `hold`, `spire`, `nests`, `control`, `shipped`, `enclose` |
 | acts | `afterBattleAt`, `resolvePlace` | what an act does to the city (snatch, flatten, claim, pen, spread, turn) |
 | trait effects | `effectsOf`, `hitOf`, `battle` | the 12 battle effects in `R.EFFECTS`; a new one needs a few lines |
 | progress meters | `measure`, `progressOf` | every goal measured in public, with its drops (`R.GOAL_DROPS`) |
 | reward triggers | `finishRound` (the `st.trig` block) | the 8 in `R.REWARDS`; a new trigger is one public fact a round |
 | weakness effects | `hitOf`, `finishRound`, `revealSet`, `radioOn` | pens, maze, signal, haulers, fire, dark |
 | hidden seats | `vaultSync`, `buildPlace`/`buildOrders` (bots.js) | a race whose units live on its own device |
+| walls | `edgeOpen` (who may pass), `wallError`, `buildWall`, the breach in `finishRound` | every race (shared skill) |
+| captives on a countdown | `takePrisoners`, `holdCaptives`, `freeCaptives`, the ship-off in `finishRound` | a race that grows pods |
+| rage | `placeRage`, `st.ptrig`, `enraged` (in `hitOf` and `drawCards`) | "Provoked by" |
 
 ## Stage 2: how the three new races are built
 
@@ -178,10 +204,41 @@ combined attack with an unknown effect.
 Weakness effects added: `haulers` (an ambush counts twice and arms two fighters), `fire` (a burning nest spreads to the
 nests next to it), `dark` (a dark city keeps its own radio).
 
-Saves: `R.CONTENT_VERSION` is 5 and `R.MIN_LOAD` is 4. `E.migrate(st)` brings a stage-1 state up to date (the new
+Saves (stage 2): `R.CONTENT_VERSION` was 5 and `R.MIN_LOAD` 4. `E.migrate(st)` brings a stage-1 state up to date (the new
 state is added, empty; a stage-1 war has no gear taps, `st.taps: false`), and `E.apply` calls it, so stage-1 saves and
 rooms carry on.
 
 Secrets: a sleeper is only a hash in the state (`seat.tp`, one a round from every alien seat); which gear it reached
 and its salt live in the vault (`V.taps`) until it springs or the war ends. What the Chorus overhears is kept in its
 vault (`V.heard`). The audit checks every tap, every flicker (none hidden, none false) and every spring.
+
+## Walls: a skill every race has
+
+A wall shuts one road (`st.cities[c].wall[edge]` holds the seat that built it) for everyone but its builder: foot,
+wheels and wings (`edgeOpen(st, c, edge, mode, who)`; `pathFor` passes the mover's seat, a hauler its race's). A race
+builds them in its place plan (`walls: [edge, ...]`, up to `R.WALL.perRound`) from a space it holds, stands on or made
+its own, with no humans on that end (`wallError`). Every race can; its own limits (`walls` in its file, else
+`R.WALL.race`) are checked by the audit, so the engine never needs the race. The humans knock one down with the
+`breach` order (2 units or a Technical at one end; it falls at the end of the round if they still stand there and no
+aliens do; `R.WALL.risk`: a die of 1 costs one of the crew). A breach is a public trigger (`wallsBroken`) and the crew is
+remembered (`st.brk`) so an enraged race can go after it. Walls on the **ring** (`C.ring`: every road into the radio
+tower or a gateway, worked out when the city loads) are what the `enclose` goal counts (`ringWalls`, `wallNeed`). A
+freed city's walls come down.
+
+## Stage 3: how the two new races are built
+
+| Race | Public acts (in its file) | Goal (engine `goalMet`, `measure`) | Engine pieces |
+|---|---|---|---|
+| **The Grapes** (`grapes.js`) | `snatch`, `pod`, `ship`, `search` | `shipped`: `R.GOAL_N.shipped` people shipped off for good | `podError`, place plan `pod` (terrain `pod`), captives held in the nearest pod on a countdown (`st.caps`, `R.POD.timer`), rescued when the humans hold that space alone (`freeCaptives`, the pod bursts: `burstPod`), shipped off when it runs out (`finishRound`). Measure: 2 a person shipped, 1 a person held. Weakness `pods`: every countdown a round longer, a burst pod counts twice |
+| **The Reef** (`reef.js`) | `search` (and walls, like everyone) | `enclose`: every road into the tower and the gateways walled (`wallNeed`; a quarter fewer in Last city standing) | walls (above), "Provoked by" fixed to `wallsBroken`, `walls: { round: 2, war: 60 }`. Its bot builds the ring when calm, avoids fights, and goes after the crews that broke its walls when enraged. Weakness `breach`: one breach brings down all its walls on that space's roads, and never hurts the crew |
+
+Terrain added: `pod` (owned, its growers defend better), and the cause `burstPod` on a shell. New state: `st.caps` (captive
+groups: seat, city, space, count, how many were your fighters, the round they are due), `st.ptrig` / `st.ptrigNow`,
+`st.brk`, each city's `wall`, and per seat `prov`, `rg`, `wb`, `shipped`, `pods`.
+
+Saves: `R.CONTENT_VERSION` is 6 and `R.MIN_LOAD` is 4. `E.migrate(st)` brings a stage-1 or stage-2 state up to date
+(the new state is added, empty: no walls, no pods, nobody provoked; its races never drew "Provoked by"), so older saves
+and rooms carry on.
+
+Secrets: "Provoked by" is a sealed trait like any other (only its hash is in the state); the trigger counts and each
+race's rage are public, the reason isn't. Captives are counts, never which of your units; their countdown is public.

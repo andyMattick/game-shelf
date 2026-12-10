@@ -99,7 +99,7 @@
     newGameReset();
     showGame(); saveLocal(); pump();
   }
-  function newGameReset() { S.fxSeen = S.game.fxn || 0; S.fxq = []; S.playing = false; S.overShown = false; S.reported = false; S.sel = null; S.selIds = null; S.placeK = null; S.aMode = null; S.picks = store.get('ls:picks:' + S.game.gid, {}); S.curtainOK = null; S.fogLift = {}; S.arrows = null; }
+  function newGameReset() { const cd = document.querySelector("#card"); if (cd) cd.classList.add("hidden"); S.hover = -1; S.wallFrom = null; S.flashE = {}; S.fxSeen = S.game.fxn || 0; S.fxq = []; S.playing = false; S.overShown = false; S.reported = false; S.sel = null; S.selIds = null; S.placeK = null; S.aMode = null; S.picks = store.get('ls:picks:' + S.game.gid, {}); S.curtainOK = null; S.fogLift = {}; S.arrows = null; }
   // scrambled (not encrypted): a one-device save holds the bots' secrets because this device runs those bots
   const scr = (txt, key) => { let o = ''; for (let i = 0; i < txt.length; i++) o += String.fromCharCode(txt.charCodeAt(i) ^ key.charCodeAt(i % key.length)); return o; };
   const seal = (obj, key) => btoa(unescape(encodeURIComponent(scr(JSON.stringify(obj), 'ls~' + key))));
@@ -352,7 +352,7 @@
   // turn a built alien plan back into choices (for the Auto button)
   function fromPlacePlan(st, s, V, pl) {
     const ch = { place: [], nodeAt: [] }, p = pl.plan;
-    for (const k of ['surge', 'disguise', 'pen', 'turn', 'spread', 'site', 'nest', 'wire', 'whisper']) if (p[k] != null) ch[k] = p[k];
+    for (const k of ['surge', 'disguise', 'pen', 'turn', 'spread', 'site', 'nest', 'wire', 'whisper', 'pod', 'walls']) if (p[k] != null) ch[k] = JSON.parse(JSON.stringify(p[k]));
     if (pl.pend && pl.pend.tap && pl.pend.tap.id != null) ch.tap = pl.pend.tap.id;
     if (pl.pend && pl.pend.nodes) ch.nodeAt = pl.pend.nodes.map(n => n.at);
     if (p.place) ch.place = p.place.map(q => q.slice());
@@ -387,7 +387,7 @@
     const clk = $('#clock'), was = clk.textContent; clk.textContent = st.clock; if (was && was !== String(st.clock)) { const b = $('#clockBox'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     const box = $('#cityTabs'); box.innerHTML = '';
     st.cities.forEach((cs, c) => {
-      const C = E.CITY(st, c), b = el('button', 'ctab ' + (cs.status !== 'fight' ? cs.status : ''), `${C.short}<small>${cs.status === 'fallen' ? 'fallen' : cs.status === 'freed' ? 'free' : 'grip ' + cs.grip}</small>${E.cutOff(st, c) && cs.status === 'fight' ? '<span class="cut" title="Cut off">✂</span>' : ''}${cs.dark && cs.status === 'fight' ? '<span class="cut" title="Dark">🌑</span>' : ''}`);
+      const C = E.CITY(st, c), b = el('button', 'ctab ' + (cs.status !== 'fight' ? cs.status : ''), `${C.short}<small>${cs.status === 'fallen' ? 'fallen' : cs.status === 'freed' ? 'free' : 'grip ' + cs.grip}</small>${E.cutOff(st, c) && cs.status === 'fight' ? '<span class="cut" title="Cut off">✂</span>' : ''}${cs.dark && cs.status === 'fight' ? '<span class="cut" title="Dark">🌑</span>' : ''}${E.enraged(st, cs.seat) && cs.status === 'fight' ? '<span class="cut" title="Enraged">😠</span>' : ''}`);
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', !S.overview && S.city === c); b.setAttribute('aria-label', `${C.name}${cs.status !== 'fight' ? ' (' + cs.status + ')' : ''}${E.cutOff(st, c) ? ', cut off' : ''}${cs.dark ? ', dark' : ''}`);
       b.onclick = () => { S.city = c; S.overview = false; S.sel = null; hideCard(); closeOverlay(); refresh(); };
       box.appendChild(b);
@@ -423,7 +423,7 @@
     const st = S.game, c = S.city, C = E.CITY(st, c), cs = st.cities[c], ui = mapUI(st, c);
     const seat = cs.seat, hiddenRace = st.seats[seat].hidden && S.viewer !== seat;
     let svg = `<svg viewBox="${VB.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(C.name)}">`;
-    svg += `<defs><pattern id="rub" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#5a4a3a"/><circle cx="1" cy="1" r=".6" fill="#8a7458"/><circle cx="2.3" cy="2.2" r=".45" fill="#3a2e24"/></pattern><pattern id="shl" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="2.4" fill="#3a3d44"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#55585f" stroke-width=".7"/></pattern><pattern id="pen" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#4a3418"/><line x1="1" y1="0" x2="1" y2="2" stroke="#e0913a" stroke-width=".55"/></pattern><pattern id="nst" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#3d4a1c"/><circle cx="1" cy="1.1" r=".9" fill="#9bc23a" opacity=".75"/><circle cx="2.4" cy="2.4" r=".55" fill="#d9ff8a" opacity=".6"/></pattern><pattern id="sco" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><rect width="2.6" height="2.6" fill="#1c1714"/><circle cx="1.3" cy="1.3" r=".35" fill="#ff7a2a" opacity=".55"/></pattern><pattern id="wir" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#15303d"/><path d="M0 2 h1.5 v-1.5 h2.5 M2 4 v-1 h2" stroke="#5fd0ff" stroke-width=".35" fill="none"/><circle cx="1.5" cy="2" r=".35" fill="#e6f8ff"/></pattern><pattern id="stp" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.4" height="2.4" fill="#2e3a3c"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#3fb6a8" stroke-width=".5" opacity=".7"/></pattern><radialGradient id="fireg"><stop offset="0" stop-color="#ffd27a"/><stop offset=".6" stop-color="#ff6a2a"/><stop offset="1" stop-color="#7a1a0a"/></radialGradient><radialGradient id="fogg"><stop offset="0" stop-color="#1c1530" stop-opacity=".96"/><stop offset=".65" stop-color="#2a2140" stop-opacity=".75"/><stop offset="1" stop-color="#2a2140" stop-opacity="0"/></radialGradient></defs>`;
+    svg += `<defs><pattern id="rub" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#5a4a3a"/><circle cx="1" cy="1" r=".6" fill="#8a7458"/><circle cx="2.3" cy="2.2" r=".45" fill="#3a2e24"/></pattern><pattern id="shl" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="2.4" fill="#3a3d44"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#55585f" stroke-width=".7"/></pattern><pattern id="pen" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#4a3418"/><line x1="1" y1="0" x2="1" y2="2" stroke="#e0913a" stroke-width=".55"/></pattern><pattern id="nst" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#3d4a1c"/><circle cx="1" cy="1.1" r=".9" fill="#9bc23a" opacity=".75"/><circle cx="2.4" cy="2.4" r=".55" fill="#d9ff8a" opacity=".6"/></pattern><pattern id="sco" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><rect width="2.6" height="2.6" fill="#1c1714"/><circle cx="1.3" cy="1.3" r=".35" fill="#ff7a2a" opacity=".55"/></pattern><pattern id="wir" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#15303d"/><path d="M0 2 h1.5 v-1.5 h2.5 M2 4 v-1 h2" stroke="#5fd0ff" stroke-width=".35" fill="none"/><circle cx="1.5" cy="2" r=".35" fill="#e6f8ff"/></pattern><pattern id="stp" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.4" height="2.4" fill="#2e3a3c"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#3fb6a8" stroke-width=".5" opacity=".7"/></pattern><pattern id="pod" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#3a1430"/><circle cx="1.1" cy="1.2" r=".95" fill="#a8326e"/><circle cx="2.9" cy="1.5" r=".85" fill="#c2457f"/><circle cx="2" cy="3" r=".95" fill="#a8326e"/><circle cx=".8" cy=".9" r=".3" fill="#ffd6ea" opacity=".8"/><circle cx="2.6" cy="1.2" r=".25" fill="#ffd6ea" opacity=".8"/><circle cx="1.7" cy="2.7" r=".3" fill="#ffd6ea" opacity=".8"/></pattern><radialGradient id="fireg"><stop offset="0" stop-color="#ffd27a"/><stop offset=".6" stop-color="#ff6a2a"/><stop offset="1" stop-color="#7a1a0a"/></radialGradient><radialGradient id="fogg"><stop offset="0" stop-color="#1c1530" stop-opacity=".96"/><stop offset=".65" stop-color="#2a2140" stop-opacity=".75"/><stop offset="1" stop-color="#2a2140" stop-opacity="0"/></radialGradient></defs>`;
     svg += `<rect x="-4" y="-4" width="108" height="108" fill="${C.ground || '#55604a'}" opacity=".55"/>`;
     for (const poly of C.water || []) svg += `<polygon points="${poly.map(p => p.join(',')).join(' ')}" fill="#1a3a5a" opacity=".85"/>`;
     // districts
@@ -435,6 +435,15 @@
       svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${cut ? '#7a3a30' : col}" stroke-width="${e.t === 'road' ? 1.3 : 0.9}" stroke-dasharray="${cut ? '2 1.6' : dash}" opacity="${cut ? 0.7 : 0.8}"/>`;
       if (cut) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; svg += `<g transform="translate(${mx} ${my})"><circle r="2" fill="#2a1a14" stroke="#d8433a" stroke-width=".5"/><path d="M-1 -1 L1 1 M1 -1 L-1 1" stroke="#d8433a" stroke-width=".5"/></g>`; }
     });
+    // walls across roads (pale ridged stone, edged in its builder's colour); once a race has started walling the roads
+    // into the tower and the gateways, the ones still open show as slots
+    const ringOn = C.ring.some(i => (cs.wall || [])[i] != null);
+    C.edges.forEach((e, i) => {
+      const a = C.spaces[e.a], b = C.spaces[e.b], o = (cs.wall || [])[i], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, half = Math.max(1.2, Math.min(3.4, d / 2 - 6.4)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+      const x1 = mx - ux * half, y1 = my - uy * half, x2 = mx + ux * half, y2 = my + uy * half;
+      if (o != null) { const L = looks(st, c, o), hot = S.flashE && S.flashE[c + ':' + i]; svg += `<g pointer-events="none" class="wall${hot ? ' fx-ring' : ''}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0b111b" stroke-width="3.6" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e9dfc4" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1.5 .45"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${L.col || '#b9b0a2'}" stroke-width=".55"/>${hot ? `<circle cx="${mx}" cy="${my}" r="3.6" fill="none" stroke="#ffd27a" stroke-width=".7"/>` : ''}</g>`; }
+      else if (ringOn && C.ring.includes(i) && !cs.cut[i]) svg += `<line x1="${mx - uy * 1.8}" y1="${my + ux * 1.8}" x2="${mx + uy * 1.8}" y2="${my - ux * 1.8}" stroke="#e9dfc4" stroke-width=".55" stroke-dasharray=".6 .5" opacity=".75" pointer-events="none"/>`;
+    });
     // gateway arrows to the other cities
     for (const L of st.lines) { if (L.a !== c && L.b !== c) continue; const g = C.gw[L.t]; if (g == null) continue; const p = C.spaces[g], other = L.a === c ? L.b : L.a, dx = p.x > 50 ? 1 : -1, open = E.lineOpen(st, L, c); svg += `<g opacity=".85"><path d="M${p.x + dx * 6.5} ${p.y} l${dx * 4} 0" stroke="${L.blown ? '#d8433a' : open ? '#ffd27a' : '#8d9bb0'}" stroke-width="1" marker-end=""/><text x="${p.x + dx * 7}" y="${p.y - 2.2}" font-size="2.3" fill="${open ? '#ffd27a' : '#8d9bb0'}" text-anchor="${dx > 0 ? 'start' : 'end'}" font-family="Barlow Condensed,sans-serif">${L.blown ? '✕ ' : ''}${L.t === 'hwy' ? 'hwy' : 'rail'} to ${esc(E.CITY(st, other).short)}</text></g>`; }
     // spaces
@@ -442,7 +451,7 @@
       const p = C.spaces[x], sp = cs.sp[x], t = sp.t;
       const own = sp.own === HUMAN ? '#1d4f7a' : E.isAlien(sp.own) ? shade(looks(st, c, sp.own).col || '#888', 0.45) : '#2a3140';
       const ring = sp.own === HUMAN ? A.HUM : E.isAlien(sp.own) ? looks(st, c, sp.own).col : '#8d9bb0';
-      const fill = t === 'rubble' ? 'url(#rub)' : t === 'shell' ? (sp.tc === 'stripped' ? 'url(#stp)' : 'url(#shl)') : t === 'pen' ? 'url(#pen)' : t === 'fire' ? 'url(#fireg)' : t === 'nest' ? 'url(#nst)' : t === 'scorched' ? 'url(#sco)' : t === 'wired' ? 'url(#wir)' : t === 'spire' ? shade('#3fb6a8', 0.4) : own;
+      const fill = t === 'rubble' ? 'url(#rub)' : t === 'shell' ? (sp.tc === 'stripped' ? 'url(#stp)' : 'url(#shl)') : t === 'pen' ? 'url(#pen)' : t === 'fire' ? 'url(#fireg)' : t === 'nest' ? 'url(#nst)' : t === 'scorched' ? 'url(#sco)' : t === 'wired' ? 'url(#wir)' : t === 'spire' ? shade('#3fb6a8', 0.4) : t === 'pod' ? 'url(#pod)' : own;
       const flash = S.flash[c + ':' + x];
       svg += `<g data-x="${x}" style="cursor:pointer" role="button" aria-label="${esc(p.n + ' ' + p.name)}">`;
       svg += `<circle cx="${p.x}" cy="${p.y}" r="6.6" fill="rgba(0,0,0,.001)"/>`;
@@ -471,6 +480,13 @@
     for (let s2 = 1; s2 < st.seats.length; s2++) { const o = st.seats[s2]; if (o.c !== c || o.site == null) continue; const p = C.spaces[o.site]; if (cs.sp[o.site].t !== 'spire') continue; svg += `<g transform="translate(${p.x} ${p.y - 0.6}) scale(.72)" pointer-events="none">${A.spire(E.spireStage(st, s2), '#9ff2e4')}</g>`; }
     const hn = {}; for (const h of st.hauls || []) if (h.c === c) { const p = C.spaces[h.at], i = hn[h.at] = (hn[h.at] || 0) + 1; svg += `<g transform="translate(${p.x - 5.4} ${p.y - 6.8 - (i - 1) * 3.2}) scale(.8)" pointer-events="none" class="haul">${A.hauler('#9ff2e4', h.n)}</g>`; }
     for (const u of st.u) if (u.hj && u.c === c) { const p = C.spaces[u.at], src = u.hj.src, q = typeof src === 'number' ? (st.u.find(v => v.id === src) || {}).at : src === 'tower' ? C.relay : typeof src === 'string' ? +src.slice(1) : null; if (q != null && C.spaces[q]) { const a2 = C.spaces[q]; svg += `<line x1="${a2.x}" y1="${a2.y}" x2="${p.x}" y2="${p.y}" stroke="${A.TELL}" stroke-width=".55" stroke-dasharray=".8 1" opacity=".8" pointer-events="none"/>`; } }
+    // captives held on a countdown (the countdown is public pressure; who is inside shows only where you can see)
+    { const by = {}, seeSet = hiddenRace ? new Set(E.revealSet(st, c)) : null; for (const k of st.caps || []) if (k.c === c) (by[k.at] = by[k.at] || []).push(k);
+      // one badge a space: everyone held there, and the soonest countdown (the info card lists each group)
+      for (const at in by) { const p = C.spaces[at], n = by[at].reduce((m, k) => m + k.n, 0), left = Math.min(...by[at].map(k => capLeft(st, k))), fog = seeSet && !seeSet.has(+at); svg += `<g transform="translate(${p.x} ${p.y - 9.4})" pointer-events="none" class="cap${left <= 1 ? ' last' : ''}"><rect x="-6.4" y="-2.5" width="12.8" height="3.7" rx="1.2" fill="${left <= 1 ? '#5a0f1c' : '#2a0f22'}" stroke="${left <= 1 ? '#ff5a4a' : '#ff9ccf'}" stroke-width=".4"/><text x="0" y=".35" font-size="2.6" text-anchor="middle" fill="#ffe0f0" font-weight="800" font-family="Barlow Condensed,sans-serif">${fog ? '' : `${n}👤 `}⏳${left}</text></g>`; } }
+    // the city's alien race: enraged, and how far its walls around your tower and gateways have got
+    { const rw = E.ringWalls(st, seat), foot = []; if (E.enraged(st, seat)) foot.push('😠 ENRAGED'); if (rw) foot.push(`🧱 WALLS UP: ${rw} / ${E.wallNeed(st, c)} NEEDED`);
+      if (foot.length && cs.status === 'fight') svg += `<text x="50" y="102.6" font-size="3.2" text-anchor="middle" fill="${E.enraged(st, seat) ? '#ff8a7a' : '#e9dfc4'}" font-family="Barlow Condensed,sans-serif" font-weight="700" letter-spacing=".25" paint-order="stroke" stroke="#0b111b" stroke-width=".8" pointer-events="none">${foot.join('  ·  ')}</text>`; }
     if (cs.dark) svg += `<rect x="-4" y="-4" width="108" height="108" fill="#05070d" opacity=".38" pointer-events="none"/><text x="50" y="3" font-size="3.6" text-anchor="middle" fill="#c9d3df" font-family="Barlow Condensed,sans-serif" letter-spacing=".3">🌑 DARK: NO RADIO, NO SIGNAL</text>`;
     // traces: where the hidden ones struck this round
     for (const t of st.trace) if (t.c === c) { const p = C.spaces[t.at]; svg += `<circle cx="${p.x}" cy="${p.y}" r="7" fill="none" stroke="#c7b8ff" stroke-width=".7" class="trace"/>`; }
@@ -494,6 +510,8 @@
     });
     renderTokens(st, c);
   }
+  // rounds left before captives are shipped off (counting this one: 1 means at the end of this round)
+  const capLeft = (st, k) => k.due + (E.knowledge(st, k.c, k.s).weak === 'pods' ? 1 : 0) - st.round + 1;
   function terrainName(st, c, x) {
     const sp = st.cities[c].sp[x];
     if (sp.t === 'growth' && sp.go != null) { const L = looks(st, c, sp.go); return L.race && R.races[L.race].growth ? R.TERRAIN_CAUSE[R.races[L.race].growth] || 'Alien growth' : 'Alien growth'; }
@@ -544,7 +562,7 @@
     if (!w || !w.who.includes(me) || w.seal[me] != null || w.opening || S.playing || !seatIsMine(me)) { return addOrders(st, c, ui); }
     if (w.kind === 'place') {
       if (me === HUMAN && S.placeK) { const pool = E.humanPools(st).find(p => p.i === S.placePool); if (pool && (pool.kind !== 'rally' || E.rallyOk(st, c)) && (pool.kind !== 'city' || pool.c === c)) for (const x of E.placeSpots(st, HUMAN, c, pool.kind)) ui.hi[x] = '#7dff9a'; }
-      if (me > 0 && st.seats[me].c === c) { const d = draftOf(me, 'place'); if (S.aMode === 'node') E.CITY(st, c).spaces.forEach((p, x) => { if (st.cities[c].sp[x].own !== HUMAN && !E.humansAt(st, c, x).length) ui.hi[x] = '#c7b8ff'; }); else if (S.aMode === 'pen') E.CITY(st, c).spaces.forEach((p, x) => { if (p.kind === 'big' && st.cities[c].sp[x].own === me && st.cities[c].sp[x].t === 'ok') ui.hi[x] = '#e0913a'; }); else if (S.aMode === 'spread') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.spreadError(st, me, x)) ui.hi[x] = '#c7b8ff'; }); else if (S.aMode === 'site') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.siteError(st, me, x)) ui.hi[x] = '#9ff2e4'; }); else if (S.aMode === 'nest') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.nestError(st, me, x)) ui.hi[x] = '#d9ff8a'; }); else if (S.aMode === 'wire') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.wireError(st, me, x)) ui.hi[x] = '#5fd0ff'; }); else if (S.aMode === 'tap') E.CITY(st, c).spaces.forEach((p, x) => { if (E.humansAt(st, c, x).some(u => R.HIJACK.kinds.includes(u.k))) ui.hi[x] = E.hijackSource(st, me, c, x) != null ? '#e6f8ff' : '#6a7686'; }); else if (S.placeK) for (const x of E.placeSpots(st, me, c)) ui.hi[x] = '#7dff9a'; }
+      if (me > 0 && st.seats[me].c === c) { const d = draftOf(me, 'place'); if (S.aMode === 'node') E.CITY(st, c).spaces.forEach((p, x) => { if (st.cities[c].sp[x].own !== HUMAN && !E.humansAt(st, c, x).length) ui.hi[x] = '#c7b8ff'; }); else if (S.aMode === 'pen') E.CITY(st, c).spaces.forEach((p, x) => { if (p.kind === 'big' && st.cities[c].sp[x].own === me && st.cities[c].sp[x].t === 'ok') ui.hi[x] = '#e0913a'; }); else if (S.aMode === 'spread') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.spreadError(st, me, x)) ui.hi[x] = '#c7b8ff'; }); else if (S.aMode === 'site') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.siteError(st, me, x)) ui.hi[x] = '#9ff2e4'; }); else if (S.aMode === 'nest') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.nestError(st, me, x)) ui.hi[x] = '#d9ff8a'; }); else if (S.aMode === 'wire') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.wireError(st, me, x)) ui.hi[x] = '#5fd0ff'; }); else if (S.aMode === 'tap') E.CITY(st, c).spaces.forEach((p, x) => { if (E.humansAt(st, c, x).some(u => R.HIJACK.kinds.includes(u.k))) ui.hi[x] = E.hijackSource(st, me, c, x) != null ? '#e6f8ff' : '#6a7686'; }); else if (S.aMode === 'pod') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.podError(st, me, x)) ui.hi[x] = '#ff9ccf'; }); else if (S.aMode === 'wall') { const C = E.CITY(st, c); if (S.wallFrom == null) C.edges.forEach((e, i) => { if (!E.wallError(st, me, i)) { ui.hi[e.a] = '#e9dfc4'; ui.hi[e.b] = '#e9dfc4'; } }); else { ui.hi[S.wallFrom] = '#ffd27a'; C.edges.forEach((e, i) => { if ((e.a === S.wallFrom || e.b === S.wallFrom) && !E.wallError(st, me, i)) ui.hi[e.a === S.wallFrom ? e.b : e.a] = '#e9dfc4'; }); } } else if (S.placeK) for (const x of E.placeSpots(st, me, c)) ui.hi[x] = '#7dff9a'; }
     }
     if (w.kind === 'plan' && S.sel && S.sel.c === c) {
       for (const x of reachFor(st, me, S.sel)) ui.hi[x] = isFoe(st, me, c, x) ? '#ff5a4a' : '#ffffff';
@@ -599,6 +617,18 @@
     if (S.aMode === 'nest') { const e = E.nestError(st, me, x); if (e) return toast(e, 'bad'); d.ch.nest = x; S.aMode = null; return refresh(); }
     if (S.aMode === 'wire') { const e = E.wireError(st, me, x); if (e) return toast(e, 'bad'); d.ch.wire = x; S.aMode = null; return refresh(); }
     if (S.aMode === 'tap') { const g = E.humansAt(st, c, x).filter(u => R.HIJACK.kinds.includes(u.k)); if (!g.length) return toast('Tap a space with one of their Technicals or Scouts.', 'bad'); if (!E.signalOn(st, c)) return toast('The city is dark: no signal reaches anything.', 'bad'); d.ch.tap = g.sort((a, b) => (b.k === 'h') - (a.k === 'h') || a.id - b.id)[0].id; S.aMode = null; toast('A sleeper: their gear will listen to you. Spring it in a later round, while a shell or a wired block is next to it.'); return refresh(); }
+    if (S.aMode === 'pod') { const e = E.podError(st, me, x); if (e) return toast(e, 'bad'); d.ch.pod = x; S.aMode = null; toast('A pod grows there this round: the people you take are held in your nearest pod.'); return refresh(); }
+    if (S.aMode === 'wall') {
+      // two taps: one end of the road, then the other
+      const C = E.CITY(st, c), D = R.races[vaultOf(me).race], room = wallRoom(st, me, D); d.ch.walls = d.ch.walls || [];
+      if (S.wallFrom == null || S.wallFrom === x) { if (S.wallFrom === x) { S.wallFrom = null; return refresh(); } if (!C.edges.some((e, i) => (e.a === x || e.b === x) && !E.wallError(st, me, i))) return toast('No road from there can be walled (you must hold the space or stand on it, with no humans there).', 'bad'); S.wallFrom = x; return refresh(); }
+      const ei = C.edges.findIndex(e => (e.a === S.wallFrom && e.b === x) || (e.b === S.wallFrom && e.a === x)); S.wallFrom = null;
+      if (ei < 0) { toast('Pick a space next to the first one: the wall goes across the road between them.', 'bad'); return refresh(); }
+      const j = d.ch.walls.indexOf(ei); if (j >= 0) { d.ch.walls.splice(j, 1); return refresh(); }
+      const e = E.wallError(st, me, ei); if (e) { toast(e, 'bad'); return refresh(); }
+      if (d.ch.walls.length >= room) { toast(`Your race can build ${room} more wall${room === 1 ? '' : 's'} this round.`, 'bad'); return refresh(); }
+      d.ch.walls.push(ei); Snd.build(); if (d.ch.walls.length >= room) S.aMode = null; return refresh();
+    }
     if (!S.placeK) return showCard(x);
     if (!E.placeSpots(st, me, c).includes(x)) return toast('Land at a big building or a space you hold, where no humans are.', 'bad');
     const want = landWant(st, me, d), have = d.ch.place.filter(q => q[0] === S.placeK).reduce((n, q) => n + q[2], 0);
@@ -606,6 +636,8 @@
     const q = d.ch.place.find(q => q[0] === S.placeK && q[1] === x); if (q) q[2]++; else d.ch.place.push([S.placeK, x, 1]);
     Snd.place(); if (have + 1 >= (want[S.placeK] || 0)) S.placeK = null; refresh();
   }
+  // how many walls this race may still build this round (its own limits; the audit checks them)
+  function wallRoom(st, me, D) { const WL = D.walls || R.WALL.race, built = (st.seats[me].wb || []).reduce((n, w) => n + w.n, 0); return Math.max(0, Math.min(WL.round, R.WALL.perRound, WL.war - built)); }
   function landWant(st, me, d) { const card = st.cards.land[me], w = Object.assign({ g: 0, h: 0, f: 0 }, card ? card.u : {}); w.g += d.ch.surge || 0; return w; }
   function tapPlan(st, me, c, x) {
     const mineHere = me === HUMAN ? E.humansAt(st, c, x).filter(u => !planned(st, me, u.id)) : st.seats[me].hidden ? ((vaultOf(me) || { units: [] }).units.filter(q => q.at === x && !planned(st, me, q.vid))) : E.aliensAt(st, c, x).filter(u => u.o === me && !planned(st, me, u.id));
@@ -708,6 +740,8 @@
       order('Rig to blow', 'rig', null, 'Fighters: the space blows when aliens walk in');
       if (P(st, S.sel.c, S.sel.at).kind === 'under') order('Collapse', 'collapse', null, 'Fighters: bring the tunnels down');
       if (['relay', 'gate'].includes(P(st, S.sel.c, S.sel.at).kind)) order('Blow up', 'blow', null, 'Nobody uses it again');
+      // a wall on a road from here: knock it down (2 fighters or a Technical; it may enrage them)
+      { const Cw = E.CITY(st, S.sel.c); Cw.edges.forEach((e, i) => { if ((e.a !== S.sel.at && e.b !== S.sel.at) || !E.isAlien(st.cities[S.sel.c].wall[i])) return; const y = e.a === S.sel.at ? e.b : e.a; order(`🔨 Breach to ${P(st, S.sel.c, y).n}`, 'breach', { to: y }, `Knock down the wall on the road to ${P(st, S.sel.c, y).name}: 2 fighters or a Technical; the rubble may hurt one. It may enrage them.`); }); }
       for (const L of st.lines) { if (L.a !== S.sel.c && L.b !== S.sel.c) continue; if (E.CITY(st, S.sel.c).gw[L.t] !== S.sel.at) continue; const to = L.a === S.sel.c ? L.b : L.a; order(`${L.t === 'hwy' ? '🛣' : '🚆'} To ${E.CITY(st, to).short}`, 'hwy', { to }, 'Arrive next round'); }
       if (us.length === 1 && us[0].k === 'g') order('Summit', 'summit', null, 'Pool every connected city\'s Field Guide');
       const x = el('button', 'btn small ghost', 'Cancel'); x.onclick = () => { S.sel = null; S.selIds = null; refresh(); }; acts.appendChild(x);
@@ -715,7 +749,7 @@
     }
     if (d.plan.orders.length || (d.plan.share || []).length) {
       const l = el('div', 'olist');
-      d.plan.orders.forEach((o, i) => { const u = st.u.find(q => q.id === o.ids[0]); const what = `${o.ids.length} ${R.UNIT.human[u ? u.k : 'g'][o.ids.length > 1 ? 'name' : 'one'].toLowerCase()} at ${u ? P(st, u.c, u.at).n : '?'}`; const txt = o.act === 'move' ? `${what} → ${P(st, u.c, o.to).n} ${P(st, u.c, o.to).name}` : o.act === 'hwy' ? `${what} → ${cityName(o.to)} (next round)` : o.act === 'dark' ? `${E.CITY(st, u.c).name} ${st.cities[u.c].dark ? 'lights up again' : 'goes dark'}` : `${what}: ${({ dig: 'dig in', barricade: 'barricade', rig: 'rig to blow', collapse: 'collapse the tunnels', blow: 'blow it up', summit: 'lead a summit' })[o.act]}`; const r = el('div', '', `<span>${esc(txt)}${u && u.c !== c ? ` <small>(${esc(E.CITY(st, u.c).short)})</small>` : ''}</span>`); const xb = el('button', '', '✕'); xb.setAttribute('aria-label', 'Remove order'); xb.onclick = () => { d.plan.orders.splice(i, 1); refresh(); }; r.appendChild(xb); l.appendChild(r); });
+      d.plan.orders.forEach((o, i) => { const u = st.u.find(q => q.id === o.ids[0]); const what = `${o.ids.length} ${R.UNIT.human[u ? u.k : 'g'][o.ids.length > 1 ? 'name' : 'one'].toLowerCase()} at ${u ? P(st, u.c, u.at).n : '?'}`; const txt = o.act === 'move' ? `${what} → ${P(st, u.c, o.to).n} ${P(st, u.c, o.to).name}` : o.act === 'hwy' ? `${what} → ${cityName(o.to)} (next round)` : o.act === 'dark' ? `${E.CITY(st, u.c).name} ${st.cities[u.c].dark ? 'lights up again' : 'goes dark'}` : o.act === 'breach' ? `${what}: knock down the wall to ${P(st, u.c, o.to).n}` : `${what}: ${({ dig: 'dig in', barricade: 'barricade', rig: 'rig to blow', collapse: 'collapse the tunnels', blow: 'blow it up', summit: 'lead a summit' })[o.act]}`; const r = el('div', '', `<span>${esc(txt)}${u && u.c !== c ? ` <small>(${esc(E.CITY(st, u.c).short)})</small>` : ''}</span>`); const xb = el('button', '', '✕'); xb.setAttribute('aria-label', 'Remove order'); xb.onclick = () => { d.plan.orders.splice(i, 1); refresh(); }; r.appendChild(xb); l.appendChild(r); });
       (d.plan.share || []).forEach((k, i) => { const r = el('div', '', `<span>📡 Share intel about the ${esc(E.markWho(st, k.s))} in ${esc(cityName(k.c))}: ${Object.keys(k.picks).length} pick${Object.keys(k.picks).length > 1 ? 's' : ''} (troops there hold still)</span>`); const xb = el('button', '', '✕'); xb.setAttribute('aria-label', 'Cancel Share intel'); xb.onclick = () => { d.plan.share.splice(i, 1); if (!d.plan.share.length) delete d.plan.share; keepDrafts(); refresh(); }; r.appendChild(xb); l.appendChild(r); });
       panel.appendChild(l);
     }
@@ -743,20 +777,22 @@
     for (const k of ['g', 'h', 'f']) { const n = want[k] || 0; if (!n) continue; const used = d.ch.place.filter(q => q[0] === k).reduce((m, q) => m + q[2], 0); const L = looks(st, c, me); const b = el('button', 'uchip', A.alien(k, { sig: L.sig, mk: L.mk[k], col: L.col, race: L.race, raceCol: L.raceCol, glow: L.glow }) + `${n - used}`); b.setAttribute('aria-pressed', S.placeK === k); b.setAttribute('aria-label', `${D.units[k].name}: ${n - used} left`); b.disabled = used >= n; b.onclick = () => { S.placeK = S.placeK === k ? null : k; S.aMode = null; refresh(); }; row.appendChild(b); }
     panel.appendChild(row);
     const acts = el('div', 'acts');
-    const mode = (label, m) => { const b = el('button', 'btn small', label); b.setAttribute('aria-pressed', S.aMode === m); b.onclick = () => { S.aMode = S.aMode === m ? null : m; S.placeK = null; refresh(); }; acts.appendChild(b); };
+    const mode = (label, m) => { const b = el('button', 'btn small', label); b.setAttribute('aria-pressed', S.aMode === m); b.onclick = () => { S.aMode = S.aMode === m ? null : m; S.wallFrom = null; S.placeK = null; refresh(); }; acts.appendChild(b); };
     if (st.round === 1) mode(`Nodes ${d.ch.nodeAt.length}/${R.NET.max}`, 'node');
     if (D.acts.includes('pen')) mode(d.ch.pen != null ? `Pen: ${P(st, c, d.ch.pen).n}` : 'Build a pen', 'pen');
     if (D.acts.includes('spread')) mode(d.ch.spread != null ? `Spread: ${P(st, c, d.ch.spread).n}` : 'Spread growth', 'spread');
     if (D.acts.includes('strip') && st.seats[me].site == null) mode(d.ch.site != null ? `Build site: ${P(st, c, d.ch.site).n}` : 'Lay the build site', 'site');
     if (D.acts.includes('nest')) mode(d.ch.nest != null ? `Nest: ${P(st, c, d.ch.nest).n}` : 'Grow a nest', 'nest');
     if (D.acts.includes('wire')) mode(d.ch.wire != null ? `Wire: ${P(st, c, d.ch.wire).n}` : 'Wire a block', 'wire');
+    if (D.acts.includes('pod')) mode(d.ch.pod != null ? `Pod: ${P(st, c, d.ch.pod).n}` : `Grow a pod (${E.podsOf(st, me).length}/${R.POD.max})`, 'pod');
+    { const room = wallRoom(st, me, D); if (room) mode(`🧱 Walls ${(d.ch.walls || []).length}/${room}${S.aMode === 'wall' && S.wallFrom != null ? ': tap the other end' : ''}`, 'wall'); }
     if (D.acts.includes('hijack') && st.taps) { const u = d.ch.tap != null ? st.u.find(q => q.id === d.ch.tap) : null; mode(u ? `Sleeper: ${R.UNIT.human[u.k].one} at ${P(st, c, u.at).n}` : 'Reach their gear', 'tap'); }
     if (D.acts.includes('listen') && st.heard[me] === st.round - 1) { const b = el('button', 'btn small', '🎧 Whisper'); b.setAttribute('aria-pressed', !!d.ch.whisper); b.title = 'You overheard their radio: plant one false sighting in their Field Guide'; b.onclick = () => { if (d.ch.whisper) delete d.ch.whisper; else { const k2 = E.knowledge(st, c, me), fs = st.seats[me].fields.filter(f => f !== 'marks' && f !== 'motive' && k2.ver[f] == null); if (fs.length) { const f = fs[0]; d.ch.whisper = { f, v: V.vals[f] }; } } refresh(); }; acts.appendChild(b); }
     if (D.acts.includes('turn')) { const t = st.cities[c].sp.map((s, x) => x).filter(x => st.cities[c].sp[x].po === me && st.cities[c].sp[x].pris >= 2); if (t.length) { const b = el('button', 'btn small', `Turn prisoners (${t.length})`); b.setAttribute('aria-pressed', !!(d.ch.turn && d.ch.turn.length)); b.onclick = () => { d.ch.turn = d.ch.turn && d.ch.turn.length ? [] : t; refresh(); }; acts.appendChild(b); } }
     const sMax = B.surgeNow(st, me, D); if (sMax) { const b = el('button', 'btn small', `Extra landings: ${d.ch.surge || 0}/${sMax}`); b.title = `Supplies left: ${B.supplyLeft(st, me, D)}`; b.onclick = () => { d.ch.surge = ((d.ch.surge || 0) + 1) % (sMax + 1); d.ch.place = []; refresh(); }; acts.appendChild(b); }
     if ((st.cards.land[me] || {}).disguise) { const b = el('button', 'btn small', '🎭 Disguise'); b.setAttribute('aria-pressed', !!d.ch.disguise); b.title = 'Your units show no marks this round'; b.onclick = () => { d.ch.disguise = !d.ch.disguise; refresh(); }; acts.appendChild(b); }
     panel.appendChild(acts);
-    const k = E.knowledge(st, c, me); panel.appendChild(el('div', 'waitline', `The humans here have verified <b>${k.count} of your ${k.total}</b> traits${k.full ? ': you are fully known' : k.unlocked ? ': their counters work' : ''}. Your meter: <b>${E.progressOf(st, me, vaultOf(me).vals.motive)}%</b>.${(st.trig[me] || {})[vaultOf(me).vals.reward] ? ' ⭐ Your reward fired last round: you gain a bonus.' : ''}`));
+    const k = E.knowledge(st, c, me); panel.appendChild(el('div', 'waitline', `The humans here have verified <b>${k.count} of your ${k.total}</b> traits${k.full ? ': you are fully known' : k.unlocked ? ': their counters work' : ''}. Your meter: <b>${E.progressOf(st, me, vaultOf(me).vals.motive)}%</b>.${(st.trig[me] || {})[vaultOf(me).vals.reward] ? ' ⭐ Your reward fired last round: you gain a bonus.' : ''}${V.vals.provoked && ((st.ptrig || {})[me] || {})[V.vals.provoked] ? ' 😠 You were provoked last round: you are enraged.' : E.enraged(st, me) ? ' 😠 Still enraged.' : ''}${D.motive.goal.type === 'enclose' ? ` 🧱 Walls around their tower and gateways: ${E.ringWalls(st, me)} / ${E.wallNeed(st, c)}.` : ''}${(st.caps || []).some(k => k.s === me) ? ` 🍇 Held: ${(st.caps || []).filter(k => k.s === me).reduce((n, k) => n + k.n, 0)}; shipped off: ${st.seats[me].shipped || 0} / ${E.goalN(st, 'shipped')}.` : ''}`));
     const placed = Object.keys(want).every(k2 => d.ch.place.filter(q => q[0] === k2).reduce((m, q) => m + q[2], 0) === (want[k2] || 0));
     doneRow(panel, me, placed && (st.round > 1 || d.ch.nodeAt.length >= 1));
   }
@@ -815,6 +851,13 @@
     if (sp.t === 'spire' && sp.go != null) { const o = st.seats[sp.go]; html += `<div class="st danger">🏗 The Spire: ${o.salv || 0} of ${E.goalN(st, 'spire')} salvage (stage ${E.spireStage(st, sp.go)} of 4). Stand here alone at the end of a round to tear ${R.SALVAGE.wreck} down.</div>`; }
     const hs = (st.hauls || []).filter(h => h.c === c && h.at === x); if (hs.length) html += `<div class="st warn">🚚 A salvage hauler (${hs.reduce((n, h) => n + h.n, 0)} load${hs.reduce((n, h) => n + h.n, 0) > 1 ? 's' : ''}) heading for their build site. Catch it here with no aliens around: the parts arm your fighters.</div>`;
     if (sp.t === 'nest') html += `<div class="st danger">A nest: it breeds one of them each round. Hold it alone at the end of a round to burn it.</div>`;
+    { const caps = (st.caps || []).filter(k => k.c === c && k.at === x), fog = st.seats[s].hidden && S.viewer !== s && !E.revealSet(st, c).includes(x);
+      if (sp.t === 'pod') html += `<div class="st danger">🍇 A cluster pod: ${caps.length ? 'people are held inside' : 'empty for now'}. Hold it alone at the end of a round to burst it open.</div>`;
+      for (const k of caps) { const left = capLeft(st, k); html += `<div class="st danger">⏳ ${fog ? 'Captives' : `${k.n} ${k.n > 1 ? 'people' : 'person'}${k.f ? ` (${k.f} of your fighters)` : ''}`} held here: shipped off for good ${left <= 1 ? 'at the end of this round' : `in ${left} rounds`}. Win this space to get them out.</div>`; } }
+    { const ws = C.edges.map((e, i) => i).filter(i => (C.edges[i].a === x || C.edges[i].b === x) && (st.cities[c].wall || [])[i] != null);
+      if (ws.length) html += `<div class="st warn">🧱 Walled road${ws.length > 1 ? 's' : ''} to ${ws.map(i => esc(C.spaces[C.edges[i].a === x ? C.edges[i].b : C.edges[i].a].n)).join(', ')}: shut for everyone but their builders. Knock one down with 2 fighters or a Technical (🔨 Breach).</div>`;
+      if (C.keys.includes(x) && E.ringWalls(st, s)) html += `<div class="mut">Walls around your tower and gateways in ${esc(C.name)}: ${E.ringWalls(st, s)} of ${E.wallNeed(st, c)}.</div>`; }
+    if (E.enraged(st, s)) html += `<div class="st danger">😠 They are enraged in ${esc(C.name)}: they hit harder and land more until they calm down.</div>`;
     for (const u of units.filter(q => q.hj)) { const tl = R.TELLS.find(t => t.id === u.hj.tell) || R.TELLS[0]; html += `<div class="st danger">📶 Your ${esc(R.UNIT.human[u.k].one)} here is hijacked (${esc(tl.name.toLowerCase())}). Cut its signal: destroy the shell that holds it, cut the power, or go dark.</div>`; }
     if (st.cities[c].dark) html += `<div class="mut">🌑 This city has gone dark: no radio, no signal.</div>`;
     if (intents.length) html += `<div class="st danger">Likely target: ${esc(intents[0].why)}</div>`;
@@ -845,7 +888,7 @@
     S.fxq.push(...list);
     if (!S.playing) play();
   }
-  const BEAT = { site: 1, strip: 1, haul: 1, deliver: 1, ambushHaul: 1, wreck: 1, nest: 1, breed: 1, nestBurn: 1, wire: 1, flicker: 1, spring: 1, unhijack: 1, springFail: 1, dark: 1, battle: 1, terrain: 1, fog: 1, combo: 1, quiet: 1, intel: 1, unlocked: 1, tideTurns: 1, bonus: 1, prog: 1, popup: 1, fallen: 1, freed: 1, cutoff: 1, mission: 1, opening: 1, cards: 1, move: 1, identified: 1, nodeDown: 1, towerDown: 1, lineDown: 1, snatch: 1, strike: 1, surface: 1, warEnd: 1, captive: 1, node: 1, turned: 1, vanish: 1, blast: 1 };
+  const BEAT = { pod: 1, held: 1, shipOff: 1, podBurst: 1, podFree: 1, wall: 1, breach: 1, enraged: 1, calm: 1, site: 1, strip: 1, haul: 1, deliver: 1, ambushHaul: 1, wreck: 1, nest: 1, breed: 1, nestBurn: 1, wire: 1, flicker: 1, spring: 1, unhijack: 1, springFail: 1, dark: 1, battle: 1, terrain: 1, fog: 1, combo: 1, quiet: 1, intel: 1, unlocked: 1, tideTurns: 1, bonus: 1, prog: 1, popup: 1, fallen: 1, freed: 1, cutoff: 1, mission: 1, opening: 1, cards: 1, move: 1, identified: 1, nodeDown: 1, towerDown: 1, lineDown: 1, snatch: 1, strike: 1, surface: 1, warEnd: 1, captive: 1, node: 1, turned: 1, vanish: 1, blast: 1 };
   async function play() {
     S.playing = true; S.skip = false;
     try {
@@ -857,6 +900,7 @@
     S.playing = false; S.beat = null; S.arrows = null; S.skip = false; refresh(); pump();
   }
   const T = ms => S.skip ? Promise.resolve() : sleep(S.fast ? ms * 0.35 : ms);
+  const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
   function follow(c) { if (c != null && c !== S.city && !S.sel) { S.city = c; hideCard(); } }
   async function beat(f) {
     const st = S.game;
@@ -883,7 +927,7 @@
       refresh(); if (f.win === 'h') Snd.capture(); else if (f.win === 'a') Snd.bad(); await T(800); S.beat = null; return;
     }
     if (f.k === 'terrain') {
-      if (['spire', 'nest', 'wired'].includes(f.to) || (f.to === 'shell' && f.tc === 'stripped')) return;   // their own beats show these
+      if (['spire', 'nest', 'wired', 'pod'].includes(f.to) || (f.to === 'shell' && (f.tc === 'stripped' || f.tc === 'burstPod'))) return;   // their own beats show these
       const cls = f.to === 'rubble' ? 'fx-dust' : f.to === 'fire' ? 'fx-fire' : f.to === 'growth' ? 'fx-grow' : 'fx-ring', col = f.to === 'fire' ? '#ff7a2a' : f.to === 'growth' ? '#8a6cff' : f.to === 'pen' ? '#e0913a' : f.to === 'scorched' ? '#5a3a2a' : '#b9a58a';
       if (f.c !== S.city && !S.fast) follow(f.c);
       S.flash[f.c + ':' + f.at] = { cls, col }; refresh(); if (f.to === 'rubble' || f.to === 'fire') Snd.boom(); else Snd.build();
@@ -911,7 +955,7 @@
     if (f.k === 'nodeDown') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#c7b8ff' }; refresh(); Snd.boom(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'node') { toast(`📍 Link node found in ${cityName(f.c)}.`, 'guide'); return T(400); }
     if (f.k === 'towerDown' || f.k === 'lineDown') { Snd.boom(); return T(600); }
-    if (f.k === 'snatch') { toast(`${cityName(f.c)}: ${f.n} civilians taken from ${P(st, f.c, f.at).name}.`, 'bad'); return T(500); }
+    if (f.k === 'snatch') { toast(`${cityName(f.c)}: ${f.num} civilians taken from ${P(st, f.c, f.at).name}.`, 'bad'); return T(500); }
     if (f.k === 'strike' || f.k === 'surface') { if (f.c === S.city) { S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#c7b8ff' }; refresh(); await T(500); delete S.flash[f.c + ':' + f.at]; } return; }
     if (f.k === 'captive') { toast('🧪 An alien is taken alive: a strong clue.', 'guide'); return T(500); }
     if (f.k === 'vanish') { toast(`${cityName(f.c)}: the aliens landed and vanished.`); return T(500); }
@@ -921,16 +965,33 @@
     if (f.k === 'haul') { const moves = [f]; while (S.fxq.length && S.fxq[0].k === 'haul') moves.push(S.fxq.shift()); const c = moves.some(m => m.c === S.city) ? S.city : moves[0].c; follow(c); S.arrows = { c, list: moves.filter(m => m.c === c).map(m => ({ from: m.from, to: m.to, o: -1 })) }; refresh(); Snd.engine(); await T(900); S.arrows = null; return; }
     if (f.k === 'deliver') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#9ff2e4' }; refresh(); if (f.grew) banner('The Spire grows', `${cityName(f.c)}: stage ${f.stage} of 4`, '#3fb6a8'); else toast(`${cityName(f.c)}: salvage reaches the build site.`, 'bad'); Snd.build(); await T(f.grew ? 1500 : 700); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'ambushHaul') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ffb347' }; refresh(); banner('Salvage run ambushed', `${cityName(f.c)}: ${f.vets ? `the parts arm ${f.vets} of your fighters` : 'the hauler is wrecked'}`, '#7dff9a'); Snd.boom(); await T(1300); delete S.flash[f.c + ':' + f.at]; return; }
-    if (f.k === 'wreck') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ffb347' }; refresh(); toast(`🏗 ${cityName(f.c)}: you tear ${f.n} salvage off their Spire.`, 'good'); Snd.boom(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'wreck') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ffb347' }; refresh(); toast(`🏗 ${cityName(f.c)}: you tear ${f.num} salvage off their Spire.`, 'good'); Snd.boom(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'nest') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#9bc23a' }; refresh(); toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} is overgrown. A nest.`, 'bad'); Snd.build(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'breed') { if (f.c === S.city) { S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#d9ff8a' }; refresh(); await T(260); delete S.flash[f.c + ':' + f.at]; } return; }
-    if (f.k === 'nestBurn') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-fire', col: '#ff7a2a' }; refresh(); banner(f.n > 1 ? `${f.n} nests burn` : 'A nest burns', `${cityName(f.c)}: scorched ground, never to nest again`, '#ff9a4a'); Snd.boom(); await T(1300); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'nestBurn') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-fire', col: '#ff7a2a' }; refresh(); banner(f.num > 1 ? `${f.num} nests burn` : 'A nest burns', `${cityName(f.c)}: scorched ground, never to nest again`, '#ff9a4a'); Snd.boom(); await T(1300); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'wire') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#5fd0ff' }; refresh(); toast(`${cityName(f.c)}: the lights at ${P(st, f.c, f.at).name} blink in a new, polite rhythm. A wired block.`, 'bad'); Snd.radio(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'flicker') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: A.TELL }; refresh(); const tl = R.TELLS.find(t => t.id === f.tell) || R.TELLS[0]; toast(`📻 ${cityName(f.c)}: ${tl.name.toLowerCase()} on your ${R.UNIT.human[f.uk].one} at ${P(st, f.c, f.at).n}.`, 'guide'); Snd.radio(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'spring') { follow(f.c); S.beat = { c: f.c, at: f.at }; S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: A.TELL }; refresh(); banner('Your gear turns', `${cityName(f.c)}: your ${R.UNIT.human[f.uk].one} at ${P(st, f.c, f.at).name} follows other orders now`, '#5fd0ff'); Snd.alarm(); await T(1600); S.beat = null; delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'unhijack') { follow(f.c); toast(`🔌 ${cityName(f.c)}: the signal is cut. Your gear at ${P(st, f.c, f.at).name} answers you again.`, 'good'); Snd.flag(); return T(700); }
     if (f.k === 'springFail') { toast(`${cityName(f.c)}: a signal reached for your gear and found nothing to hold.`, 'good'); return T(500); }
     if (f.k === 'dark') { follow(f.c); refresh(); banner(f.on ? `${cityName(f.c)} goes dark` : `${cityName(f.c)} lights up`, f.on ? 'Every signal cut: no hijacks, but no Rally and no sharing intel' : 'Radios and the tower back on', f.on ? '#8d9bb0' : '#ffd27a'); Snd.radio(); return T(1300); }
+    // stage 3: pods and captives, walls, rage
+    if (f.k === 'pod') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#ff9ccf' }; refresh(); toast(`${cityName(f.c)}: glossy pods swell out of ${P(st, f.c, f.at).name}. A cluster pod.`, 'bad'); Snd.build(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'held') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#ff9ccf' }; refresh(); toast(`🍇 ${cityName(f.c)}: ${f.num} sealed into ${P(st, f.c, f.at).name}. ${R.POD.timer} rounds to get them out.`, 'bad'); Snd.bad(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'shipOff') { follow(f.c); S.beat = { c: f.c, at: f.at }; S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#a8326e' }; refresh(); banner(`${f.num} shipped off`, `${cityName(f.c)}: from ${P(st, f.c, f.at).name}, gone for good`, '#c2457f'); Snd.lose(); await T(1700); S.beat = null; delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'podBurst') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ff9ccf' }; refresh(); banner(f.num ? 'Rescued in time' : 'Pod burst open', `${cityName(f.c)}: ${f.num ? `${f.num} freed from the pod at ${P(st, f.c, f.at).name}` : `the pod at ${P(st, f.c, f.at).name} is an empty husk`}`, '#7dff9a'); Snd.win(); await T(1500); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'podFree') { if (f.how !== 'rescue') toast(`${cityName(f.c)}: ${f.num} captive${f.num > 1 ? 's' : ''} get away from the wreck of ${P(st, f.c, f.at).name}.`, 'good'); else if (!S.fxq.some(q => q.k === 'podBurst' && q.c === f.c && q.at === f.at)) { follow(f.c); banner('Rescued in time', `${cityName(f.c)}: ${f.num} freed at ${P(st, f.c, f.at).name}`, '#7dff9a'); Snd.win(); return T(1300); } return T(400); }
+    if (f.k === 'wall') {
+      // the walls that go up together, shown together
+      const ws = [f]; while (S.fxq.length && S.fxq[0].k === 'wall') ws.push(S.fxq.shift());
+      const c = ws.some(w => w.c === S.city) ? S.city : ws[0].c; follow(c); const mine = ws.filter(w => w.c === c), C = E.CITY(st, c);
+      S.flashE = {}; for (const w of mine) S.flashE[c + ':' + w.e] = 1; refresh(); Snd.build();
+      const ring = mine.filter(w => w.ring).length; toast(`🧱 ${cityName(c)}: ${mine.length > 1 ? `${mine.length} walls go up` : `a wall goes up across ${C.spaces[C.edges[mine[0].e].a].n}-${C.spaces[C.edges[mine[0].e].b].n}`}${ring ? ` (${ring > 1 ? ring + ' of them' : ''} into your tower or a gateway)` : ''}.`, ring ? 'bad' : '');
+      await T(1000); S.flashE = {}; return;
+    }
+    if (f.k === 'breach') { follow(f.c); S.flashE = { [f.c + ':' + f.e]: 1 }; S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#e9dfc4' }; refresh(); toast(`🔨 ${cityName(f.c)}: your crew knocks down the wall ${P(st, f.c, f.at).n}-${P(st, f.c, f.to).n}${f.num > 1 ? ` and ${f.num - 1} more` : ''}${f.lost ? '. The rubble takes one of them.' : '.'}`, 'good'); Snd.boom(); await T(900); S.flashE = {}; delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'enraged') { follow(f.c); refresh(); banner(`${cap1(E.alienName(st, f.c, f.s))} in ${cityName(f.c)} are ${f.more ? 'angrier still' : 'enraged'}!`, 'They hit harder and land more while it lasts. Why? The Field Guide\'s "Provoked by".', '#ff5a4a'); Snd.alarm(); return T(1900); }
+    if (f.k === 'calm') { toast(`${cityName(f.c)}: ${E.alienName(st, f.c, f.s)} calm down.`, 'good'); return T(500); }
     if (f.k === 'warEnd') return T(300);
   }
 
@@ -946,6 +1007,11 @@
     const ph = st.seats[s].ph || []; if (!ph.length) return '';
     const last = ph[ph.length - 1].p;
     return `<div class="meter" aria-label="Their progress meter: ${last} percent"><div class="mbar"><i style="width:${last}%"></i><span>${last}%</span></div><div class="mhist">${ph.slice(-12).map(h => `<span class="${h.d > 0 ? 'up' : h.d < 0 ? 'down' : ''}" title="Round ${h.r}: ${h.p}%">${h.d > 0 ? '▲' : h.d < 0 ? '▼' : '·'}<small>R${h.r}</small></span>`).join('')}</div></div>`;
+  }
+  // the provoked meter's history: when it was enraged (the reason is a trait you work out)
+  function rageHTML(st, s) {
+    const rg = (st.seats[s].rg || []).slice(-12), on = E.enraged(st, s);
+    return `<div class="rage ${on ? 'on' : ''}" aria-label="${on ? 'Enraged' : 'Calm'}"><b>${on ? `😠 Enraged (${st.seats[s].prov})` : '😐 Calm'}</b>${rg.map(h => `<span class="${h.n ? 'up' : ''}" title="Round ${h.r}${h.n ? ': provoked' : ''}">${h.n ? '😠' : '·'}<small>R${h.r}</small></span>`).join('')}</div>`;
   }
   function knowBar(k) {
     return `<div class="kbar" aria-label="${k.count} of ${k.total} traits verified">${Array.from({ length: k.total }, (x, i) => `<i class="${i < k.count ? 'on' : ''}${i === R.KNOW.counters - 1 ? ' five' : ''}"></i>`).join('')}<span>${k.count} / ${k.total} verified${k.full ? ' · FULLY KNOWN' : k.unlocked ? ' · counters work' : ` · counters at ${R.KNOW.counters}`}</span></div>`;
@@ -971,7 +1037,7 @@
       if (me === HUMAN) for (const s of species) {
         const e = g[s], k = E.knowledge(st, c, s), L = looks(st, c, s), mk = st.seats[s].mark, pk = picksOf(c, s);
         const mname = (t, id) => (R.MARKS[t].find(m => m.id === id) || {}).name || id;
-        h += `<div class="gsp"><div class="sil">${A.alien('g', { sig: L.sig, mk: mk.g, col: L.col })}</div><div><h3>The ${esc(L.who)}</h3><div class="marks">Signature: ${esc(mname('sig', mk.sig))}.</div>${knowBar(k)}${s === seat ? meterHTML(st, s) : ''}</div></div>`;
+        h += `<div class="gsp"><div class="sil">${A.alien('g', { sig: L.sig, mk: mk.g, col: L.col })}</div><div><h3>The ${esc(L.who)}</h3><div class="marks">Signature: ${esc(mname('sig', mk.sig))}.</div>${knowBar(k)}${s === seat ? meterHTML(st, s) + rageHTML(st, s) : ''}</div></div>`;
         h += `<div class="fields">`;
         for (const f of st.seats[s].fields) {
           const F = R.FIELDS[f], ver = k.ver[f];
@@ -1021,7 +1087,7 @@
     for (const li of lis) { await T(S.fast ? 60 : 380); li.classList.add('chk'); li.querySelector('b').textContent = f.ok ? '✓' : '?'; Snd.pick(); }
     await T(S.fast ? 80 : 300);
     const box = o.querySelector('.guide'), sEl = el('div', 'stamp' + (f.ok ? ' ok' : ''), f.ok ? 'VERIFIED' : `INTEL WRONG: ${f.wrong}`); box.appendChild(sEl);
-    if (!f.ok) { const pen = R.INTEL_PENALTY.find(p => p.id === f.pen); box.appendChild(el('p', 'penl', `${f.wrong} of your ${f.n} picks ${f.wrong > 1 ? 'are' : 'is'} wrong, not which. ${pen ? esc(pen.name + ': ' + pen.line) : ''}`)); Snd.bad(); }
+    if (!f.ok) { const pen = R.INTEL_PENALTY.find(p => p.id === f.pen); box.appendChild(el('p', 'penl', `${f.wrong} of your ${f.num} picks ${f.wrong > 1 ? 'are' : 'is'} wrong, not which. ${pen ? esc(pen.name + ': ' + pen.line) : ''}`)); Snd.bad(); }
     else { lis.forEach(li => li.classList.add('ok')); Snd.win(); }
     // a wrong share: forget those picks, so the player thinks again
     if (!f.ok) { const pk = picksOf(f.c, f.s); for (const q of f.fields || []) delete pk[q]; savePicks(); }
@@ -1057,7 +1123,7 @@
       const s = cs.seat, seat = st.seats[s], k = E.knowledge(st, c, s), L = looks(st, c, s);
       const who = me === s && V ? R.races[V.race].name + ' (you)' : k.id || L.race ? R.races[k.id || L.race].name : 'The ' + L.who;
       const nodes = me === s && V ? `${V.nodes.length - seat.nd.filter(Boolean).length} of your ${V.nodes.length} nodes live` : `${seat.nk.length} link node${seat.nk.length === 1 ? '' : 's'} found, ${seat.nd.filter(Boolean).length} destroyed`;
-      return `<div class="who" style="--c:${L.col}" data-c="${c}" role="button"><div style="flex:1"><b>${esc(cityName(c))}</b> · ${cs.status === 'fallen' ? '☠ fallen' : cs.status === 'freed' ? '🕊 free' : 'grip ' + cs.grip}<br><small>📡 Tower: ${E.towerHeld(st, c) ? 'yours' : cs.tower === 'gone' ? 'destroyed' : 'lost'} · Lines: ${E.isolated(st, c) ? 'cut (no troop moves)' : 'open'}${E.silent(st, c) && cs.status === 'fight' ? ' · no radio: no shared notes, no Rally' : ''}${cs.dark && cs.status === 'fight' ? ' · 🌑 dark' : ''}<br>${esc(who)} · ${esc(nodes)}${seat.quiet ? ' · gone quiet' : ''} · Field Guide: ${k.count}/${k.total} verified${(seat.ph || []).length ? ` · meter ${seat.ph[seat.ph.length - 1].p}%` : ''}${me === HUMAN && k.ver.team ? (['thrives', 'leans', 'leader'].includes(k.ver.team) ? ' · cut this link: they\'re weaker alone' : k.ver.team === 'lone' ? ' · they fight better cut off' : '') : ''}</small></div></div>`;
+      return `<div class="who" style="--c:${L.col}" data-c="${c}" role="button"><div style="flex:1"><b>${esc(cityName(c))}</b> · ${cs.status === 'fallen' ? '☠ fallen' : cs.status === 'freed' ? '🕊 free' : 'grip ' + cs.grip}<br><small>📡 Tower: ${E.towerHeld(st, c) ? 'yours' : cs.tower === 'gone' ? 'destroyed' : 'lost'} · Lines: ${E.isolated(st, c) ? 'cut (no troop moves)' : 'open'}${E.silent(st, c) && cs.status === 'fight' ? ' · no radio: no shared notes, no Rally' : ''}${cs.dark && cs.status === 'fight' ? ' · 🌑 dark' : ''}<br>${esc(who)} · ${esc(nodes)}${seat.quiet ? ' · gone quiet' : ''}${E.enraged(st, s) && cs.status === 'fight' ? ' · 😠 enraged' : ''}${(cs.wall || []).some(w => w != null) ? ` · 🧱 ${(cs.wall || []).filter(w => w != null).length} walls` : ''}${(st.caps || []).some(q => q.c === c) ? ` · 🍇 ${(st.caps || []).filter(q => q.c === c).reduce((n, q) => n + q.n, 0)} held` : ''} · Field Guide: ${k.count}/${k.total} verified${(seat.ph || []).length ? ` · meter ${seat.ph[seat.ph.length - 1].p}%` : ''}${me === HUMAN && k.ver.team ? (['thrives', 'leans', 'leader'].includes(k.ver.team) ? ' · cut this link: they\'re weaker alone' : k.ver.team === 'lone' ? ' · they fight better cut off' : '') : ''}</small></div></div>`;
     }).join('');
     const o = overlay(`<div class="sheet ovw"><h2>The three cities</h2>${svg}<div class="ovkey"><span>🛣 highway</span><span>🚆 rail</span><span style="color:#c59cff">┄ alien link: a guess until a city goes quiet</span></div>${cards}<div class="ends"><button class="btn go" data-close>Back</button></div></div>`);
     o.querySelectorAll('[data-c]').forEach(g => g.addEventListener('click', () => { S.city = +g.dataset.c; closeOverlay(o); refresh(); }));
@@ -1083,8 +1149,8 @@
   function miniMap(st, c, before) {
     const C = E.CITY(st, c), cs = st.cities[c];
     let s = `<svg viewBox="-4 -4 108 108" style="width:100%;height:auto;display:block">`;
-    for (const e of C.edges) { const a = C.spaces[e.a], b = C.spaces[e.b]; s += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8d9bb0" stroke-width="1" opacity=".5"/>`; }
-    C.spaces.forEach((p, x) => { const t = before ? 'ok' : cs.sp[x].t; const col = { ok: '#3a5a7a', rubble: '#7a6450', fire: '#ff6a2a', shell: before || cs.sp[x].tc !== 'stripped' ? '#55585f' : '#2e5a56', pen: '#e0913a', growth: '#8a6cff', caved: '#222', spire: '#3fb6a8', nest: '#9bc23a', scorched: '#1c1714', wired: '#5fd0ff' }[t] || '#3a5a7a'; s += `<circle cx="${p.x}" cy="${p.y}" r="5" fill="${col}"/>`; });
+    C.edges.forEach((e, i) => { const a = C.spaces[e.a], b = C.spaces[e.b], w = !before && (cs.wall || [])[i] != null; s += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${w ? '#e9dfc4' : '#8d9bb0'}" stroke-width="${w ? 2.4 : 1}" opacity="${w ? 0.95 : 0.5}"/>`; });
+    C.spaces.forEach((p, x) => { const t = before ? 'ok' : cs.sp[x].t; const col = { ok: '#3a5a7a', rubble: '#7a6450', fire: '#ff6a2a', shell: before || cs.sp[x].tc !== 'stripped' ? '#55585f' : '#2e5a56', pen: '#e0913a', growth: '#8a6cff', caved: '#222', spire: '#3fb6a8', nest: '#9bc23a', scorched: '#1c1714', wired: '#5fd0ff', pod: '#a8326e' }[t] || '#3a5a7a'; s += `<circle cx="${p.x}" cy="${p.y}" r="5" fill="${col}"/>`; });
     return s + '</svg>';
   }
   function report(st) {
