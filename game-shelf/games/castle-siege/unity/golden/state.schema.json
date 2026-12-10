@@ -1,0 +1,529 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "shelf state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "number",
+   "object",
+   "string",
+   "array",
+   "null",
+   "boolean"
+  ],
+  "properties": {
+   "id": {
+    "type": [
+     "integer",
+     "string"
+    ]
+   },
+   "name": {
+    "type": "string",
+    "enum": [
+     "Stormcrag",
+     "Greymoor",
+     "Ironhold"
+    ]
+   },
+   "ter": {
+    "type": "string",
+    "enum": [
+     "cliff",
+     "marsh",
+     "rocks"
+    ]
+   },
+   "pal": {
+    "type": "string",
+    "enum": [
+     "grass",
+     "moor"
+    ]
+   },
+   "ring": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   },
+   "inner": {
+    "type": [
+     "null",
+     "array"
+    ],
+    "items": {
+     "type": "integer"
+    }
+   },
+   "dragon": {
+    "type": "number"
+   },
+   "traitor": {
+    "type": "integer"
+   },
+   "design": {
+    "type": "null"
+   },
+   "atk": {
+    "type": [
+     "string",
+     "object",
+     "number"
+    ],
+    "properties": {
+     "f": {
+      "type": "number"
+     },
+     "w": {
+      "type": "number"
+     },
+     "s": {
+      "type": "number"
+     },
+     "g": {
+      "type": "number"
+     },
+     "m": {
+      "type": "integer"
+     },
+     "r": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "z": {
+      "type": "integer"
+     },
+     "t": {
+      "type": "number"
+     },
+     "wave": {
+      "type": "integer"
+     },
+     "launched": {
+      "type": "integer"
+     },
+     "next": {
+      "type": "number"
+     },
+     "age": {
+      "type": "integer"
+     },
+     "warned": {
+      "type": "integer"
+     },
+     "due": {
+      "type": "number"
+     },
+     "last": {
+      "type": "number"
+     },
+     "log": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "t": {
+         "type": "integer"
+        },
+        "k": {
+         "type": "string",
+         "enum": [
+          "raid",
+          "wave"
+         ]
+        },
+        "n": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "t",
+        "k",
+        "n"
+       ]
+      }
+     }
+    }
+   },
+   "def": {
+    "type": [
+     "string",
+     "object",
+     "number"
+    ],
+    "properties": {
+     "f": {
+      "type": "number"
+     },
+     "w": {
+      "type": "number"
+     },
+     "s": {
+      "type": "number"
+     },
+     "g": {
+      "type": "number"
+     },
+     "m": {
+      "type": "integer"
+     },
+     "r": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "z": {
+      "type": "integer"
+     },
+     "t": {
+      "type": "number"
+     },
+     "sortie": {
+      "type": "integer"
+     },
+     "next": {
+      "type": "number"
+     },
+     "warned": {
+      "type": "integer"
+     },
+     "log": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "t": {
+         "type": "integer"
+        },
+        "k": {
+         "type": "string",
+         "enum": [
+          "raid",
+          "sortie"
+         ]
+        },
+        "n": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "t",
+        "k",
+        "n"
+       ]
+      }
+     }
+    }
+   },
+   "kills": {
+    "type": "object",
+    "properties": {
+     "atk": {
+      "type": "integer"
+     },
+     "def": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "atk",
+     "def"
+    ]
+   },
+   "lost": {
+    "type": "object",
+    "properties": {
+     "atk": {
+      "type": "integer"
+     },
+     "def": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "atk",
+     "def"
+    ]
+   },
+   "gathered": {
+    "type": "object",
+    "properties": {
+     "atk": {
+      "type": "number"
+     },
+     "def": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "atk",
+     "def"
+    ]
+   },
+   "k": {
+    "type": "string",
+    "enum": [
+     "dragon"
+    ]
+   },
+   "hp": {
+    "type": "integer"
+   },
+   "max": {
+    "type": "integer"
+   },
+   "x": {
+    "type": "number"
+   },
+   "z": {
+    "type": "number"
+   },
+   "y": {
+    "type": "integer"
+   },
+   "a": {
+    "type": "number"
+   },
+   "t": {
+    "type": "number"
+   },
+   "hit": {
+    "type": "string",
+    "enum": [
+     "atk"
+    ]
+   },
+   "cd": {
+    "type": "number"
+   },
+   "leave": {
+    "type": "number"
+   },
+   "tags": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "siege"
+     ]
+    }
+   },
+   "c": {
+    "type": [
+     "null",
+     "string"
+    ]
+   },
+   "side": {
+    "type": [
+     "null",
+     "string"
+    ]
+   },
+   "since": {
+    "type": "number"
+   },
+   "at": {
+    "type": "integer"
+   },
+   "banner": {
+    "type": "integer"
+   }
+  },
+  "items": {
+   "type": "object",
+   "additionalProperties": {
+    "type": [
+     "string",
+     "number",
+     "boolean",
+     "object",
+     "null",
+     "array"
+    ],
+    "properties": {
+     "k": {
+      "type": "string",
+      "enum": [
+       "gather",
+       "w",
+       "f",
+       "g",
+       "hold",
+       "idle",
+       "s",
+       "advance",
+       "build",
+       "attack",
+       "repair",
+       "move"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "r": {
+      "type": "string",
+      "enum": [
+       "w",
+       "g",
+       "s",
+       "f"
+      ]
+     },
+     "n": {
+      "type": "number"
+     },
+     "farm": {
+      "type": "integer"
+     },
+     "f": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "g": {
+      "type": "integer"
+     },
+     "then": {
+      "type": [
+       "object",
+       "string"
+      ],
+      "properties": {
+       "k": {
+        "type": "string",
+        "enum": [
+         "gather",
+         "idle"
+        ]
+       },
+       "id": {
+        "type": "string",
+        "enum": [
+         "u75",
+         "u189",
+         "u210",
+         "u154",
+         "u115",
+         "u67"
+        ]
+       },
+       "r": {
+        "type": "string",
+        "enum": [
+         "w"
+        ]
+       },
+       "farm": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "k"
+      ]
+     },
+     "auto": {
+      "type": "integer"
+     },
+     "raid": {
+      "type": "integer"
+     },
+     "s": {
+      "type": "integer"
+     },
+     "dmg": {
+      "type": "number"
+     },
+     "spd": {
+      "type": "number"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "range",
+       "tent",
+       "mining",
+       "keep"
+      ]
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "atk",
+       "def"
+      ]
+     },
+     "cx": {
+      "type": "integer"
+     },
+     "cz": {
+      "type": "integer"
+     },
+     "sz": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "number"
+     },
+     "z": {
+      "type": "number"
+     },
+     "hp": {
+      "type": "number"
+     },
+     "max": {
+      "type": "integer"
+     },
+     "bp": {
+      "type": "integer"
+     },
+     "cd": {
+      "type": "number"
+     },
+     "uses": {
+      "type": "integer"
+     },
+     "fire": {
+      "type": "integer"
+     },
+     "open": {
+      "type": "integer"
+     },
+     "bridged": {
+      "type": "integer"
+     },
+     "broken": {
+      "type": "integer"
+     },
+     "q": {
+      "type": "array"
+     },
+     "tq": {
+      "type": "integer"
+     },
+     "paid": {
+      "type": "integer"
+     }
+    },
+    "items": {
+     "type": [
+      "number",
+      "string"
+     ]
+    }
+   }
+  }
+ }
+}

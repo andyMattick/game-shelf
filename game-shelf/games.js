@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'castle-siege', prefix: 'cs', name: 'Castle Siege', by: 'Justin Mattick', players: '1 player vs the computer, or 2 on one device', time: 'about 15 to 30 minutes a battle', band: '#9e2b25',
+    blurb: 'Storm a castle or hold it. Send peasants for food, wood, stone and gold, raise an army, and break the walls with rams, ladders and trebuchets. Twelve castles to take, twelve to hold, and a designer to build your own.',
+    how: 'Play against the computer, or two players on one device.',
+    added: '2026-12-10'
+  },
+  {
     id: 'breach-line', prefix: 'bl', name: 'Breach Line', players: '1 to 4 players, co-op or as the Hive', time: 'about 40 to 60 minutes', band: '#ff8a2a',
     blurb: 'Giant bugs crawl out of an ocean rift toward the sea wall. Hold the line with cards and three giant mechs, beat the bosses, then dive into the rift to kill the Hive Mother. Or play the Hive.',
     added: '2026-11-30'

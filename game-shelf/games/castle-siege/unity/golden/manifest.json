@@ -1,0 +1,54 @@
+{
+ "game": "castle-siege",
+ "made": "2026-12-10",
+ "api": "api.js",
+ "load": [
+  "headless.js",
+  "rules.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "run"
+ ],
+ "effectKinds": [],
+ "content": [
+  "U",
+  "H",
+  "ST",
+  "CASTLES",
+  "UP",
+  "AGES",
+  "AGE_C",
+  "TECH",
+  "TECH_C",
+  "WIN",
+  "TERRAINS",
+  "BUILD_LIST"
+ ],
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 264,
+   "over": true,
+   "finalHash": "5d1b7207",
+   "kb": 88
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 330,
+   "over": true,
+   "finalHash": "27cae8ca",
+   "kb": 103
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 106,
+   "over": true,
+   "finalHash": "6c146378",
+   "kb": 79
+  }
+ ]
+}

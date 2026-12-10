@@ -1,0 +1,24 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "shelf actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "run"
+     ]
+    },
+    "sec": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "sec"
+   ]
+  }
+ ]
+}
