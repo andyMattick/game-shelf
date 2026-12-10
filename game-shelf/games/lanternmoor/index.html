@@ -536,18 +536,42 @@ G.sfx={shot:()=>{G.tone('triangle',190,0,.12,.06,90);G.noise(.05,.08,2500)},smg:
   bad:()=>{G.tone('square',200,0,.15,.05);G.tone('square',140,.15,.25,.05)},good:()=>[523,659,784,1046].forEach((f,i)=>G.tone('triangle',f,i*.08,.18,.06)),crash:()=>{G.noise(.22,.28,700);G.tone('square',110,0,.08,.04,70)},ring:()=>{G.tone('sine',1320,0,.5,.05);G.tone('sine',1980,0,.35,.02);G.tone('sine',1320,.42,.5,.04)},door:()=>G.tone('sine',300,0,.15,.05,500),
   horn:()=>{G.tone('sawtooth',620,0,.28,.025,900);G.tone('sawtooth',880,.12,.3,.02,520);G.noise(.12,.04,1800)},flame:()=>G.noise(.06,.06,700),siren:k=>G.tone('sine',k?1046:784,0,.32,.02),spray:()=>G.noise(.12,.05,6000)};
 /* ---------------- helpers ---------------- */
-G.text=(o,t,col)=>G.texts.push({x:o.x,y:o.y-20,t,life:1.3,col:col||'#fff'});
+G.text=(o,t,col)=>{if(G.touchUI&&!G.two&&!/^[+-]?\d/.test(t)&&G.P.some(p=>!p.dead&&hyp(p.x-o.x,p.y-o.y)<44))return;/* phones: no word pop-ups over your own rider (the message card says it) */G.texts.push({x:o.x,y:o.y-20,t,life:1.3,col:col||'#fff'})};
 G.puff=(o,col,n,sp,sz,life)=>{for(let k=0;k<n;k++)G.parts.push({x:o.x+(R()-.5)*10,y:o.y+(R()-.5)*10,vx:(R()-.5)*(sp||60),vy:(R()-.5)*(sp||60),life:(life||.7)+R()*.4,max:(life||.7)+.4,col,sz:(sz||5)+R()*4})};
 G.mult=()=>G.S.mult*(G.ev.double>0?2:1);
 G.award=(p,at,label)=>{const pts=Math.round(p*G.mult());G.S.pts[G.S.city]+=pts;if(at)G.text(at,'+'+pts.toLocaleString(),'#f0c040');if(label)G.msg(label+'  +'+pts.toLocaleString(),'#f0c040');G.checkTarget&&G.checkTarget();return pts};
 G.camLift=vp=>G.touchUI&&!G.two&&vp.h>vp.w?Math.round(Math.min(44,vp.h*.07)):0;
 /* messages wait in a queue: on phones one shows at a time (no pile-up), on big screens up to three */
 G.dragonUp=()=>!!(G.vehs&&G.vehs.some(v=>v.t==='dragon'));
-G.msg=(t,col,dur)=>{G.msgs=G.msgs||[];G.mq=G.mq||[];const m={t,col:col||'#fff',life:dur||3.2,age:0};if(G.msgs.some(o=>o.t===t&&o.life>.5)||G.mq.some(o=>o.t===t))return;
+G.msg=(t,col,dur)=>{G.msgs=G.msgs||[];G.mq=G.mq||[];const m={t,col:col||'#fff',life:dur||3.2,age:0};if(G.msgs.some(o=>o.t===t&&o.life>.5)||G.mq.some(o=>o.t===t))return;if(G.repeatsBig&&G.repeatsBig(t))return;
   if(/^Tip:/.test(t)&&G.dragonUp())return;
   if((dur||3.2)<=1.5){G.msgs=G.msgs.filter(o=>o.life>1.5);G.msgs.unshift(m);return}/* quick notes (weapon names) jump the queue */
   G.mq.push(m);if(G.mq.length>4)G.mq.splice(0,G.mq.length-4)};
-G.big=(t,sub,col,dur)=>{G.bigT={t,sub,col:col||'#f0c040',life:dur||2.6}};
+/* touch screens show the touch control instead of a keyboard letter (✋ ★ 📜 ⚔️ 🎒 🗺 🐴); desktop keeps the letters.
+   Keys with no touch control (G pickpocket, X pop, R bard) drop out of the hint. Used for every prompt, toast, banner,
+   quest line, card and canvas label */
+const KICON={E:'✋',F:'★',J:'📜',H:'🐴',M:'🗺',I:'🎒',Tab:'🎒',Space:'⚔️'},KT=new Map();
+G.keysToTouch=t=>{if(t==null||!(G.touchUI&&!G.two))return t;const s=String(t);if(s.length<2||/touch:/.test(s))return s;const hit=KT.get(s);if(hit!=null)return hit;
+  let o=s.replace(/\s*(·\s*)?<b>(G|X|R)<\/b>[^·<]*/g,'').replace(/^\s*·\s*/,'')
+    .replace(/<b>(E|F|J|H|M|I|Tab|Space)<\/b>/g,(m,k)=>'<b>'+KICON[k]+'</b>')
+    .replace(/\s*G = pickpocket[^.]*\.?/g,'').replace(/[,.]?\s*press [GXR]\b[^.,·]*/gi,'')
+    .replace(/\bI or Tab\b/g,'🎒').replace(/\(I or Tab\)/g,'(🎒)').replace(/☰, I or M/g,'☰, 🎒 or 🗺').replace(/🗺 \(M\)/g,'🗺').replace(/\(Q to switch\)/g,'(tap the weapon panel to switch)').replace(/\bQ to\b/g,'the weapon panel to')
+    .replace(/\b(Press|press) (E|F|J|H|M)\/(E|F|J)\b/g,(m,p,a,b)=>(p==='Press'?'Tap ':'tap ')+KICON[a]+'/'+KICON[b])
+    .replace(/\b(Press|press) (E|F|J|H|M|Space)\b/g,(m,p,k)=>(p==='Press'?'Tap ':'tap ')+KICON[k])
+    .replace(/\((E|F|J|H|M|I)\)/g,(m,k)=>'('+KICON[k]+')').replace(/\bSpace\b/g,'⚔️').replace(/\bTab\b/g,'🎒')
+    .replace(/(^|[^\w'’\-])(E|F|J)(?=$|[^\w'’\-])/g,(m,a,k)=>a+KICON[k])
+    .replace(/(✋|★|📜|🐴|🗺|🎒|⚔️): /g,'$1 ').replace(/(<b>[^<]+<\/b>) or \1/g,'$1').replace(/(🎒) or \1/g,'$1').replace(/\s*·\s*$/,'');
+  if(KT.size>2000)KT.clear();KT.set(s,o);return o};
+/* big banners queue like the messages: one at a time, never drawn over each other. A toast that only repeats the
+   banner (its title or its subtitle) is dropped: the banner says it already */
+G.bq=[];
+const lc=t=>String(t||'').toLowerCase();
+G.repeatsBig=t=>{const L=lc(t);return[G.bigT].concat(G.bq||[]).some(b=>b&&(L===lc(b.sub)||b.t.length>=5&&L.includes(lc(b.t).replace(/[!.…]+$/,''))))};
+G.big=(t,sub,col,dur)=>{const b={t,sub,col:col||'#f0c040',life:dur||2.6,age:0};G.bq=G.bq||[];
+  if(G.bigT&&G.bigT.t===t){Object.assign(G.bigT,{sub,col:b.col,life:Math.max(G.bigT.life,b.life)});return}
+  const q=G.bq.findIndex(o=>o.t===t);if(q>=0){G.bq[q]=b;return}
+  if(G.bigT){G.bq.push(b);if(G.bq.length>3)G.bq.shift()}else G.bigT=b;
+  G.msgs=(G.msgs||[]).filter(m=>!G.repeatsBig(m.t));G.mq=(G.mq||[]).filter(m=>!G.repeatsBig(m.t))};
 /* tiles + collision incl. the drawbridge */
 G.tile=(x,y)=>TC.tileAt(G.M,x,y);
 G.dbAt=(x,y)=>{const d=G.db;if(!d||d.lift<.25)return false;const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return tx>=d.x0&&tx<=d.x1&&ty>=d.y0&&ty<=d.y1};
@@ -668,16 +692,16 @@ G.enterVeh=(p,v)=>{if(v.wreck)return;const drv=G.P.find(q=>q.veh===v);if(drv)ret
      a monster clan's mount lowers standing with that clan */
   const watch=v.wasCop||['cop','block','copwait','cg','heli'].includes(v.ai)||v.t==='polboat';
   const gang=!watch&&v.gang&&D.GANGS[v.gang]?v.gang:null;
-  if(['lane','race','chase','derby','escAtk','river'].includes(v.ai)||v.ai==='knock'&&v.driver!==0){/* pull the rider off */const V=VT[v.t];let d={x:v.x+Math.cos(v.ang-Math.PI/2)*(V.wid/2+10),y:v.y+Math.sin(v.ang-Math.PI/2)*(V.wid/2+10)};if(V.water||G.solid(d.x,d.y,'foot'))d=G.free(d.x,d.y,'foot');const ped=G.mkCiv(d.x,d.y,gang?{gang}:undefined);ped.hop=ped.hopT=.5;ped.vx=Math.cos(v.ang-Math.PI/2)*120;ped.vy=Math.sin(v.ang-Math.PI/2)*120;ped.say=gang?pick(['Oi! That\'s our mount!','Thief! Get back here!','The clan will hear of this!']):pick(['HEY! My horse!','Not cool!','Horse thief!','I just brushed her!']);ped.sayT=1.6;
+  if(['lane','race','chase','derby','escAtk','river'].includes(v.ai)||v.ai==='knock'&&v.driver!==0){/* pull the rider off */const V=VT[v.t];let d={x:v.x+Math.cos(v.ang-Math.PI/2)*(V.wid/2+10),y:v.y+Math.sin(v.ang-Math.PI/2)*(V.wid/2+10)};if(V.water||G.solid(d.x,d.y,'foot'))d=G.free(d.x,d.y,'foot');const ped=G.mkCiv(d.x,d.y,gang?{gang}:undefined);ped.pulled=1;ped.hop=ped.hopT=.5;ped.vx=Math.cos(v.ang-Math.PI/2)*120;ped.vy=Math.sin(v.ang-Math.PI/2)*120;ped.say=gang?pick(['Oi! That\'s our mount!','Thief! Get back here!','The clan will hear of this!']):pick(['HEY! My horse!','Not cool!','Horse thief!','I just brushed her!']);ped.sayT=1.6;
     G.text(v,'COMMANDEERED!','#f08a24');if(!watch)G.addHeat(G.copsNear(v,350)?1:.15);G.panic(v.x,v.y,120);v.spd*=.3}
-  if(watch){G.addHeat(1);v.crew=0;G.msg('You took a Town Watch mount. Notoriety up!','#e0533d',2.4)}
+  if(watch){G.addHeat(1);v.crew=0}
   else if(G.copsNear(v,300)&&v.ai==='park'&&!v.owned)G.addHeat(.4);
   if(gang&&!v.owned){G.respect(gang,-6);G.msg('You took a mount from the '+D.GANGS[gang].n+'. Their standing drops','#f08a24',2.6)}
   v.leave=0;v.landing=0;if(VT[v.t].air&&v.ai==='heli')v.z=0;
   v.ai='player';v.cruise=0;v.noLights=0;p.veh=v;p.x=v.x;p.y=v.y;G.S.stats.stolen++;G.sfx.door();G.msg(VT[v.t].n+(VT[v.t].actN?'  -  F: '+VT[v.t].actN:''),'#fff',2);G.onEnter&&G.onEnter(p,v)};
 G.tryUse=p=>{if(p.veh){G.exitVeh(p);return}
   if(G.useWorld&&G.useWorld(p))return;
-  let best=null,bd=1e9;for(const v of G.vehs){if(v.wreck||VT[v.t].prop||VT[v.t].boss||G.P.some(q=>q.veh===v))continue;const V=VT[v.t],d=hyp(v.x-p.x,v.y-p.y)-V.len/2;const lim=V.water?60:V.air?(v.ai==='heli'?60:40):(v.ai==='lane'||hyp(v.vx||0,v.vy||0)>30?36:28);if(d<lim&&d<bd){bd=d;best=v}}
+  let best=null,bd=1e9;for(const v of G.vehs){if(v.wreck||VT[v.t].prop||VT[v.t].boss||G.P.some(q=>q.veh===v))continue;const V=VT[v.t],d=hyp(v.x-p.x,v.y-p.y)-V.len/2;const mv=hyp(v.vx||0,v.vy||0)>30,lim=V.water?60:V.air?(v.ai==='heli'?60:40):(v.ai==='lane'||mv?36:28),sc=d-(v.mark?24:0)+(mv?10:0);/* the marked quest mount wins over a cart passing by */if(d<lim&&sc<bd){bd=sc;best=v}}
   if(best)G.enterVeh(p,best)};
 /* ---------------- vehicle-vehicle collisions (mass based) ---------------- */
 G.collide=dt=>{const L=G.vehs.filter(v=>!(VT[v.t].air&&v.ai!=='park')&&v.z<.25&&!v.sunk&&!v.tow);
@@ -825,7 +849,7 @@ G.stepFx=dt=>{for(const v of G.vehs){if(v.burn>0){v.burn-=dt;G.dmgVeh(v,dt*6,nul
   for(const d of G.decals){d.life-=dt}G.decals=G.decals.filter(d=>d.life>0);if(G.decals.length>400)G.decals.splice(0,G.decals.length-400);
   if(G.msgs){for(const m of G.msgs){m.life-=dt;m.age=(m.age||0)+dt}G.msgs=G.msgs.filter(m=>m.life>0)}
   {G.mq=G.mq||[];const lim=G.touchUI?1:3;if(G.mq.length&&G.msgs){const m0=G.msgs[0];if(G.touchUI&&m0&&m0.age>1.8&&m0.life>.4)m0.life=.4;/* something is waiting: let the current note fade sooner */
-    if(G.dragonUp())G.mq=G.mq.filter(m=>!/^Tip:/.test(m.t));if(!(G.touchUI&&G.bigT))while(G.mq.length&&G.msgs.length<lim)G.msgs.push(G.mq.shift())}}if(G.bigT){G.bigT.life-=dt;if(G.bigT.life<=0)G.bigT=null}if(G.shake>0)G.shake-=dt};
+    if(G.dragonUp())G.mq=G.mq.filter(m=>!/^Tip:/.test(m.t));if(!(G.touchUI&&G.bigT))while(G.mq.length&&G.msgs.length<lim)G.msgs.push(G.mq.shift())}}if(G.bigT){const b=G.bigT;b.life-=dt;b.age=(b.age||0)+dt;if(G.bq&&G.bq.length&&b.age>.8&&b.life>.3)b.life=.3;/* another banner waits: this one fades sooner */if(b.life<=0)G.bigT=G.bq&&G.bq.length?G.bq.shift():null}else if(G.bq&&G.bq.length)G.bigT=G.bq.shift();if(G.shake>0)G.shake-=dt};
 /* peds vs vehicles */
 G.pedHits=dt=>{for(const v of G.vehs){const sp=hyp(v.vx||0,v.vy||0);if(sp<40||v.z>.3||VT[v.t].air||VT[v.t].water)continue;const V=VT[v.t],c=Math.cos(v.ang),s=Math.sin(v.ang),drv=G.P.find(p=>p.veh===v);
     for(const p of G.crit.slice()){if(p.hop>0)continue;const rx=p.x-v.x,ry=p.y-v.y;if(Math.abs(rx)>60||Math.abs(ry)>60)continue;const a=rx*c+ry*s,b=-rx*s+ry*c;if(Math.abs(a)<V.len/2+6&&Math.abs(b)<V.wid/2+9){if(sp>(drv&&G.vmode(v)==='car'?Math.max(120,V.top*.6):40))G.killPed(p,drv?'p'+drv.id:null,'car',Math.atan2(ry,rx));else{p.hop=p.hopT=.5;p.vx=v.vx*1.1+(b>0?-s:s)*100;p.vy=v.vy*1.1+(b>0?c:-c)*100;p.say=pick(['HEY!','Watch it!','Rude!']);p.sayT=1.2}}}
@@ -1448,15 +1472,25 @@ G.drawMsgs=()=>{const ms=G.msgs||[];c.save();c.textAlign='center';c.lineJoin='ro
   /* phones: one column under the top bar: quest line, (dragon bar), prompt, then a single toast or the big banner */
   const top=(G.stackB||G.hudB||60);const ty=tu?(ls_?top+64:Math.max(top+58,SH-300)):SH*.68,by=tu?top+(ls_?72:66):SH*.36;
   const fit=(t,px,fam,wt)=>{let f=px;c.font=`${wt||'bold'} ${f}px ${fam}`;while(f>11&&c.measureText(t).width>SW-36){f--;c.font=`${wt||'bold'} ${f}px ${fam}`}};
-  const tt=t=>G.touchUI?String(t).replace(/\(E\)/g,'(✋)').replace(/press E\b/g,'tap ✋').replace(/\bE to /g,'✋ to ').replace(/\bF: /g,'★ '):t;
+  const tt=t=>G.keysToTouch(t);
   const split=t=>{c.font='600 14px Inter,system-ui,sans-serif';if(c.measureText(t).width<=SW-44)return[t];const ws=t.split(' ');let best=1,bd=1e9;for(let k=1;k<ws.length;k++){const d=Math.abs(ws.slice(0,k).join(' ').length-ws.slice(k).join(' ').length);if(d<bd){bd=d;best=k}}return[ws.slice(0,best).join(' '),ws.slice(best).join(' ')]};
-  if(tu){/* a toast: dark pill, plain text, never over the rider */
-    if(!G.bigT)for(const m of ms.slice(0,1)){const ls=split(tt(m.t)),lh=19;c.globalAlpha=Math.min(1,m.life*2.5);c.font='600 14px Inter,system-ui,sans-serif';const wd=Math.min(SW-20,Math.max(...ls.map(l=>c.measureText(l).width))+28),hh=ls.length*lh+14,x=SW/2-wd/2,y=ty-17;
-      c.fillStyle='rgba(16,11,6,.86)';c.beginPath();c.roundRect(x,y,wd,hh,12);c.fill();c.strokeStyle=m.col;c.globalAlpha*=.7;c.lineWidth=1.5;c.stroke();c.globalAlpha=Math.min(1,m.life*2.5);
-      c.fillStyle=m.col==='#fff'?'#f6e7b8':m.col;ls.forEach((ln,k)=>{fit(ln,14,'Inter,system-ui,sans-serif','600');c.fillText(ln,SW/2,ty+k*lh)})}}
+  if(tu){/* phones: one text item at a time (a banner, else a toast), in a dark card, never over the rider.
+       Portrait: under the top bar and quest line, above the rider. Landscape: a column on the left, under the top bar. */
+    const vp=G.views()[0],ry=vp.y+vp.h/2-G.camLift(vp),y0=Math.max(top,G.promptB||0)+8;
+    const bx=ls_?{cx:12+Math.min(250,SW/2-80)/2,w:Math.min(250,SW/2-80),y1:SH-142}:{cx:SW/2,w:SW-24,y1:ry-32};
+    const wrap=(t,font,w,n)=>{c.font=font;const ws=String(t).split(' '),L=[];let cur='';for(const x of ws){const tr=cur?cur+' '+x:x;if(c.measureText(tr).width<=w||!cur)cur=tr;else{L.push(cur);cur=x}}if(cur)L.push(cur);
+      if(L.length>n){L.length=n;let l=L[n-1]+'…';while(l.length>2&&c.measureText(l).width>w)l=l.slice(0,-2)+'…';L[n-1]=l}return L};
+    const card=(h,col,a)=>{c.globalAlpha=a;c.fillStyle='rgba(16,11,6,.88)';c.beginPath();c.roundRect(bx.cx-bx.w/2,y0,bx.w,h,12);c.fill();c.strokeStyle=col;c.globalAlpha=a*.75;c.lineWidth=1.5;c.stroke();c.globalAlpha=a};
+    const room=Math.max(30,bx.y1-y0),b=G.bigT;
+    if(b){const a=Math.min(1,b.life*2.5),sub=b.sub?tt(b.sub):'';let f=ls_?24:28,sl=[],h=0;
+      for(let k=0;k<12;k++){c.font=`${f}px Cinzel,Georgia,serif`;const fits=c.measureText(b.t).width<=bx.w-20;sl=sub?wrap(sub,'600 13px Inter,system-ui,sans-serif',bx.w-22,f>20&&room>f+60?2:1):[];h=f+12+sl.length*17+(sl.length?6:0);if(fits&&h<=room||f<=15)break;f-=2}
+      card(h,b.col,a);c.textBaseline='top';c.font=`${f}px Cinzel,Georgia,serif`;while(f>12&&c.measureText(b.t).width>bx.w-16){f--;c.font=`${f}px Cinzel,Georgia,serif`}c.fillStyle=b.col;c.fillText(b.t,bx.cx,y0+7);
+      c.font='600 13px Inter,system-ui,sans-serif';c.fillStyle='#f6eedc';sl.forEach((ln,k)=>c.fillText(ln,bx.cx,y0+f+12+k*17));c.textBaseline='alphabetic'}
+    else for(const m of ms.slice(0,1)){const a=Math.min(1,m.life*2.5),ls=wrap(tt(m.t),'600 14px Inter,system-ui,sans-serif',bx.w-24,room>52?2:1),h=ls.length*19+14;
+      card(h,m.col,a);c.textBaseline='top';c.font='600 14px Inter,system-ui,sans-serif';c.fillStyle=m.col==='#fff'?'#f6e7b8':m.col;ls.forEach((ln,k)=>c.fillText(ln,bx.cx,y0+8+k*19));c.textBaseline='alphabetic'}}
   else{let y=ty;for(const m of ms.slice(-3)){const mt=tt(m.t);c.globalAlpha=Math.min(1,m.life*2);fit(mt,17,'Inter,system-ui,sans-serif');c.lineWidth=4;c.strokeStyle='#000';c.strokeText(mt,SW/2,y);c.fillStyle=m.col;c.fillText(mt,SW/2,y);y+=26}}
   c.globalAlpha=1;
-  const b=G.bigT;if(b){const a=Math.min(1,b.life*2);c.globalAlpha=a;let f=tu?Math.min(34,SW/11,SH/10):Math.min(72,SW/12,SH/9);c.font=`${f}px Cinzel,Georgia,serif`;while(f>14&&c.measureText(b.t).width>SW-28){f--;c.font=`${f}px Cinzel,Georgia,serif`}
+  const b=tu?null:G.bigT;if(b){const a=Math.min(1,b.life*2);c.globalAlpha=a;let f=tu?Math.min(34,SW/11,SH/10):Math.min(72,SW/12,SH/9);c.font=`${f}px Cinzel,Georgia,serif`;while(f>14&&c.measureText(b.t).width>SW-28){f--;c.font=`${f}px Cinzel,Georgia,serif`}
     c.lineWidth=tu?6:8;c.strokeStyle='#1a0f05';c.strokeText(b.t,SW/2,by);c.fillStyle=b.col;c.fillText(b.t,SW/2,by);
     if(b.sub){const sl=tu?split(tt(b.sub)):[tt(b.sub)];sl.forEach((st,k)=>{fit(st,tu?15:18,'Inter,system-ui,sans-serif');c.lineWidth=4;c.strokeText(st,SW/2,by+(tu?26:36)+k*19);c.fillStyle='#fff';c.fillText(st,SW/2,by+(tu?26:36)+k*19)})}c.globalAlpha=1}
   c.restore()};
@@ -1498,7 +1532,7 @@ ui.title=()=>{G.mode='title';$('title').style.display='flex';$('hud').style.disp
   m.innerHTML=(sv?`<button class="b p" id="tC">Continue  ·  ${esc(D.CITIES[sv.city].n)}  ·  ${fmt(sv.pts[sv.city])} gold</button>`:'')+`<button class="b ${sv?'':'p'}" id="tN">New Game</button><button class="b" id="t2">2-Player Split Screen</button><button class="b" id="tS">Settings</button><button class="b" id="tH">How to Play</button>`;
   const go=(S,two)=>{G.audio();G.S=S;G.two=two;G.P=[];G.msgs=[];G.mq=[];G.enterCity(S.city,'new');G.P.forEach(p=>p.doorCD=2);G.mode='play';$('title').style.display='none';$('hud').style.display='flex';if(G.set.hints&&!S.done)setTimeout(()=>G.msg(G.touchUI?'Tip: ☰ shows everything you can do. 🎒 is your pack. Gold bells = story quests, teal = side jobs.':'Tip: ☰ shows everything you can do. I = your pack. Gold bells = story quests, teal = side jobs.','#7ec4e0',7),1500)};
   if(sv)$('tC').onclick=()=>go(sv,false);$('tN').onclick=()=>{if(sv&&!confirm('Start over? Your saved game will be replaced when you next save.'))return;go(G.newSave(),false)};$('t2').onclick=()=>go(sv||G.newSave(),true);$('tS').onclick=()=>ui.settings();$('tH').onclick=()=>ui.help()};
-ui.help=()=>{ui.dismissable=1;ui.open(`<h2>How to play</h2><div class="list">
+ui.help=()=>{ui.dismissable=1;ui.open(`<h2>How to play</h2><div class="list" data-keys>
  ${[['Walk / ride','WASD or arrow keys (touch: the stick, bottom left)'],['Borrow a mount, climb on or off, doors, quest bells','E (or Enter) · touch: the ✋ button'],['Attack on foot','Space, F or Ctrl · touch: ⚔️'],['Rein in (brake hard)','Space'],['Mount action (gallop, bell, catapult, pump, leap...)','F · touch: ★'],['Switch arms','Q next · Shift+Q previous · 1-9 pick a slot · hold Q = arms wheel'],['Your pack (body, outfit, arms, items, mount)','I or Tab (or the 🎒 button)'],['Gadgets: pop Honey Bombs, scatter caltrops while riding','X'],['Ox Train: unhitch / hitch the wagon','F'],['Start a mount job or odd job (coach, rope, muck, mason, hay, ram, sweets, griffin, owl, broom...) / race','J'],['Whistle for a coach','H'],['Next bard','R'],['What can I do?','Tab or ☰'],['Pause','Esc or P'],['Camera','Hold left mouse + drag = rotate · Wheel / + − = zoom · Right-drag = pan · C = recenter'],['Touch camera','Drag the view = rotate · Pinch = zoom · Two-finger drag = pan'],['2-Player','P1: WASD, F/Space attack, E mount, Q arms · P2: arrows, / attack, . action, Enter mount, , arms']].map(([a,b])=>`<div class="it"><span>${a}</span><small>${b}</small></div>`).join('')}</div>
  <p>Earn gold to free each realm (goal at the top). Quests raise your multiplier; getting knocked out resets it. Ringing quest bells give story quests; the hideout has your stable, saddler\'s bench, Grand Quest Map and bed (save).</p><div class="row"><button class="b p" id="ok">Got it</button></div>`);bind('#ok',()=>ui.close())};
 ui.settings=()=>{const s=G.set;ui.dismissable=1;ui.open(`<h2>Settings</h2>
@@ -1599,7 +1633,7 @@ let last=performance.now();
 const attract=dt=>{G.time+=dt;const lane=G.vehs.filter(v=>v.ai==='lane');for(const q of lane)TC.stepCar(G.M,q,dt,G.time,lane,[]);TC.stepCritters(G.M,G.crit,dt,[]);const p=G.P[0];if(p){G.at=(G.at||0)+dt*.06;p.cam.x=W/2+Math.cos(G.at)*700;p.cam.y=W/2+Math.sin(G.at)*600;p.cam.z=.8;p.x=p.cam.x;p.y=p.cam.y;p.room=null}};
 const loop=now=>{let dt=Math.min(.05,(now-last)/1000);last=now;try{if(G.mode==='play'&&!G.paused){const n=dt>.034?2:1;for(let i=0;i<n;i++){G.update(dt/n);G.clearKP()}}else if(G.mode==='title'){attract(dt);G.clearKP()}else G.clearKP();
   G.render();hudT-=dt;if(G.mode==='play'&&hudT<=0){hudT=.1;ui.hud()}}catch(err){console.error(err);G.lastErr=String(err&&err.stack||err)}requestAnimationFrame(loop)};
-G.enterCity(0,'new');G.P[0].dead=0;G.bigT=null;G.msgs=[];G.mq=[];ui.title();requestAnimationFrame(loop);
+G.enterCity(0,'new');G.P[0].dead=0;G.bigT=null;G.bq=[];G.msgs=[];G.mq=[];ui.title();requestAnimationFrame(loop);
 window.addEventListener('beforeunload',()=>{});
 })();
 
@@ -2670,7 +2704,7 @@ G.openInv=()=>{const p=G.P[0];if(!p||G.mode!=='play')return;const S=G.S,ui=G.ui;
   const v=p.veh||p.lastVeh;let carH='<div class="sub" style="font-size:12px">No mount yet. Borrow one (E).</div>';
   if(v&&G.vehs.includes(v)){const f=Math.max(0,v.hp)/v.maxhp;carH=row(VT[v.t].n+(p.veh?' (riding)':' (last mount)'),Math.round(f*100)+'%',f>.6?'#7fbf5a':f>.3?'#f0c040':'#e0533d')+row('Condition',(G.carStage&&G.carStage(v))||'Fine')+row('Shoes',v.spiked?'Lame (caltrops)':v.up&&v.up.tires?'Iron shoes':'OK',v.spiked?'#e0533d':null)+row('Grooming',v.cleanT>0?'Groomed · '+Math.ceil(v.cleanT/60)+' min left (witnesses notice you less)':'Muddy')+row('Upgrades',Object.keys(v.up||{}).filter(k=>v.up[k]&&D.UPG[k]).map(k=>D.UPG[k].n).join(', ')||'None')+row('Weight',VT[v.t].m+' t'+(v.trailer?' + wagon':''))}
   const car=sec('MOUNT',carH);
-  ui.open(`<h2>Your pack</h2><p class="sub" style="margin:0 0 10px">Paused. <b>I</b> or <b>Tab</b> to close.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">${you}${weap}${wearing}${carry}${cash}${car}</div><div class="row"><button class="b p" id="ivC">Close</button><button class="b" id="ivD">☰ What can I do?</button><button class="b" id="ivM">🗺 Map</button></div>`,()=>{invOpen=false});
+  ui.open(`<h2>Your pack</h2><p class="sub" style="margin:0 0 10px">Paused. ${G.touchUI&&!G.two?'Tap 🎒 to close.':'<b>I</b> or <b>Tab</b> to close.'}</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">${you}${weap}${wearing}${carry}${cash}${car}</div><div class="row"><button class="b p" id="ivC">Close</button><button class="b" id="ivD">☰ What can I do?</button><button class="b" id="ivM">🗺 Map</button></div>`,()=>{invOpen=false});
   const bind=(s,f)=>card.querySelectorAll(s).forEach(el=>el.onclick=e=>{e.stopPropagation();f(el)});
   bind('[data-w]',el=>{p.cur=el.dataset.w;G.msg(D.WEAP[p.cur].n,'#fff',1);G.openInv()});bind('[data-i]',el=>{useItem(p,+el.dataset.i);G.openInv()});
   bind('[data-j]',el=>{p.jacket=el.dataset.j;wear.jacket=p.jacket;G.openInv()});bind('#ivC',()=>ui.close());bind('#ivD',()=>{ui.close();ui.drawer()});bind('#ivM',()=>{ui.close();ui.bigMap&&ui.bigMap()})};
@@ -3304,12 +3338,12 @@ ui.title=()=>{_title();patchTitle()};
 /* ---------- pause menu: save to any slot ---------- */
 const _pause=ui.pause;ui.pause=()=>{_pause();const g=$('mcard').querySelector('.grid');if(!g)return;const b=document.createElement('button');b.className='tile';b.innerHTML='<span class="t">Save slots</span><span class="d">Save into Slot 1, 2 or 3 (playing: Slot '+(G.slot+1)+')</span>';b.onclick=e=>{e.stopPropagation();G.audio();slotsMenu('save')};g.insertBefore(b,g.children[2]||null)};
 /* ---------- the title screen was drawn before this file; redraw it, and rebuild the title map with districts ---------- */
-if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.msgs=[];G.mq=[];ui.title()}
+if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.bq=[];G.msgs=[];G.mq=[];ui.title()}
 })();
 
 </script>
-<script src="lm-world.js?v=2"></script>
-<script src="lm-factions.js"></script>
+<script src="lm-world.js?v=3"></script>
+<script src="lm-factions.js?v=3"></script>
 <script src="shelf.js"></script>
 <script src="lobby.js"></script>
 <script>(function(){if(/\/games\//.test(location.pathname)){var s=document.createElement("script");s.src="../../arcade-report.js";document.head.appendChild(s)}})();</script>

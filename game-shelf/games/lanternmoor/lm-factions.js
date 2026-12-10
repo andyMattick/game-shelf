@@ -66,7 +66,10 @@ body.touch .keyhint{display:none}
 if (G.touchUI) document.body.classList.add('touch');
 /* phones: card text says tap ✋ instead of press E */
 const _open = ui.open; ui.open = (...a) => { const r = _open(...a); if (!G.touchUI) return r; const card = $("mcard"); if (!card) return r;
-  const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const t = n.nodeValue, u = t.replace(/\b[Pp]ress E\b/g, m => (m[0] === 'P' ? 'Tap' : 'tap') + ' ✋').replace(/\(E\)/g, '(✋)'); if (u !== t) n.nodeValue = u; } return r; };
+  /* every keyboard letter becomes its touch control (G.keysToTouch); the controls list on the help page keeps its keys */
+  const K1 = { E: '✋', F: '★', J: '📜', H: '🐴', M: '🗺', I: '🎒', Tab: '🎒', Space: '⚔️' };
+  const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest('[data-keys]')) continue; const t = n.nodeValue, pe = n.parentElement && n.parentElement.tagName;
+    const u = (pe === 'B' || pe === 'KBD') && K1[t.trim()] ? K1[t.trim()] : G.keysToTouch(t); if (u !== t) n.nodeValue = u; } return r; };
 document.head.appendChild(css);
 
 const openPost = (p, post) => {
