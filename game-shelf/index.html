@@ -320,7 +320,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 
   async function openGame(g) {
     const o = overlay(`<div class="sheet game"><img class="cv" alt="" src="covers/${g.id}.jpg"><div class="body">
-      <h2>${esc(g.name)}</h2><p class="by">By ${esc(g.by || 'Andy Mattick')}</p><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. Play against bots, pass one device around, or share a room code.</p>
+      <h2>${esc(g.name)}</h2><p class="by">By ${esc(g.by || 'Andy Mattick')}</p><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. ${esc(g.how || 'Play against bots, pass one device around, or share a room code.')}</p>
       ${updList(g)}
       <div class="row"><button class="btn play" id="go">Play</button><button class="btn" data-close>Back to the shelf</button><button class="btn" id="idea">💡 Suggest</button></div>
       <div class="mini" id="mini">Checking the score pad</div></div></div>`);

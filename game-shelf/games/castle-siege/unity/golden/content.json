@@ -1,0 +1,1801 @@
+{
+ "U": {
+  "worker": {
+   "rate": 1.2,
+   "rng": 1.5,
+   "spd": 3.4,
+   "tt": 5,
+   "age": 1,
+   "c": {
+    "f": 50
+   },
+   "tags": [
+    "foot",
+    "worker"
+   ],
+   "n": "Peasant",
+   "e": "🧑‍🌾",
+   "side": "both",
+   "hp": 28,
+   "dmg": 3,
+   "at": "hq",
+   "desc": "Gathers food, wood, stone and gold. Builds and repairs.",
+   "cnt": "Your economy · easy prey for scouts"
+  },
+  "eng": {
+   "rate": 1,
+   "rng": 1.5,
+   "spd": 3.3,
+   "tt": 7,
+   "age": 2,
+   "c": {
+    "f": 40,
+    "g": 40
+   },
+   "tags": [
+    "foot",
+    "worker",
+    "eng"
+   ],
+   "n": "Engineer",
+   "e": "👷",
+   "side": "both",
+   "hp": 45,
+   "dmg": 3,
+   "at": "hq",
+   "desc": "Builds twice as fast and repairs walls, gates and engines.",
+   "cnt": "Keeps walls up · weak in a fight"
+  },
+  "militia": {
+   "rate": 1,
+   "rng": 1.7,
+   "spd": 3.2,
+   "tt": 5,
+   "age": 1,
+   "c": {
+    "f": 40
+   },
+   "tags": [
+    "foot"
+   ],
+   "n": "Militia",
+   "e": "🗡️",
+   "side": "both",
+   "hp": 40,
+   "dmg": 5,
+   "at": "barracks",
+   "desc": "Cheap levy with spear and shield.",
+   "cnt": "Cheap filler · loses to swordsmen and archers"
+  },
+  "sword": {
+   "rate": 1,
+   "rng": 1.7,
+   "spd": 3.1,
+   "tt": 6,
+   "age": 2,
+   "c": {
+    "f": 60,
+    "g": 20
+   },
+   "tags": [
+    "foot",
+    "sword"
+   ],
+   "n": "Swordsman",
+   "e": "⚔️",
+   "side": "both",
+   "hp": 75,
+   "dmg": 10,
+   "at": "barracks",
+   "desc": "Armored infantry with sword and shield.",
+   "cnt": "Beats pikemen and militia · weak to archers, knights"
+  },
+  "pike": {
+   "rate": 1,
+   "rng": 2.3,
+   "spd": 3,
+   "tt": 6,
+   "age": 1,
+   "c": {
+    "f": 35,
+    "w": 25
+   },
+   "tags": [
+    "foot",
+    "anti"
+   ],
+   "n": "Pikeman",
+   "e": "🔱",
+   "side": "both",
+   "hp": 62,
+   "dmg": 8,
+   "at": "barracks",
+   "desc": "Long pike. Stops horses cold.",
+   "cnt": "Beats all cavalry (x2.5) · weak to swordsmen, archers"
+  },
+  "inf": {
+   "rate": 1,
+   "rng": 1.7,
+   "spd": 3.3,
+   "tt": 6,
+   "age": 1,
+   "c": {
+    "f": 40,
+    "w": 20
+   },
+   "tags": [
+    "foot",
+    "climb"
+   ],
+   "n": "Ladder Squad",
+   "e": "🪜",
+   "side": "atk",
+   "hp": 42,
+   "dmg": 6,
+   "at": "barracks",
+   "desc": "Carries a ladder. Climbs walls.",
+   "cnt": "Gets over walls · weak to archers, ladder pushers, oil"
+  },
+  "pusher": {
+   "rate": 1,
+   "rng": 1.7,
+   "spd": 3.4,
+   "tt": 6,
+   "age": 1,
+   "c": {
+    "f": 30,
+    "w": 15
+   },
+   "tags": [
+    "foot"
+   ],
+   "n": "Ladder Pusher",
+   "e": "🪝",
+   "side": "def",
+   "hp": 40,
+   "dmg": 5,
+   "at": "barracks",
+   "desc": "Shoves ladders off the wall within 4 steps.",
+   "cnt": "Beats ladder squads · weak to everything else"
+  },
+  "dig": {
+   "rate": 1,
+   "rng": 1.7,
+   "spd": 1.9,
+   "tt": 6,
+   "age": 2,
+   "c": {
+    "f": 50,
+    "g": 30
+   },
+   "tags": [
+    "foot",
+    "tunnel"
+   ],
+   "n": "Tunnel Digger",
+   "e": "⛏️",
+   "side": "atk",
+   "hp": 36,
+   "dmg": 6,
+   "at": "barracks",
+   "desc": "Digs under the walls and pops up in the courtyard.",
+   "cnt": "Arrows can't hit it underground · pikemen dig it out"
+  },
+  "archer": {
+   "rate": 1.2,
+   "rng": 14,
+   "spd": 3,
+   "tt": 6,
+   "age": 1,
+   "c": {
+    "w": 25,
+    "g": 25
+   },
+   "tags": [
+    "foot",
+    "ranged"
+   ],
+   "n": "Archer",
+   "e": "🏹",
+   "side": "both",
+   "hp": 32,
+   "dmg": 6,
+   "at": "range",
+   "desc": "Shoots anything in range. Longer range on walls and towers.",
+   "cnt": "Beats foot troops · weak to cavalry"
+  },
+  "xbow": {
+   "rate": 1.6,
+   "rng": 13,
+   "spd": 3,
+   "tt": 6,
+   "age": 2,
+   "c": {
+    "w": 30,
+    "g": 35
+   },
+   "tags": [
+    "foot",
+    "ranged"
+   ],
+   "n": "Crossbowman",
+   "e": "🎯",
+   "side": "both",
+   "hp": 34,
+   "dmg": 8,
+   "at": "range",
+   "desc": "Heavy bolts. Clears troops off walls.",
+   "cnt": "Beats foot and wall troops · weak to cavalry"
+  },
+  "longbow": {
+   "rate": 1.5,
+   "rng": 18,
+   "spd": 3,
+   "tt": 6,
+   "age": 3,
+   "c": {
+    "w": 40,
+    "g": 50
+   },
+   "tags": [
+    "foot",
+    "ranged"
+   ],
+   "n": "Longbowman",
+   "e": "🪶",
+   "side": "both",
+   "hp": 34,
+   "dmg": 8,
+   "at": "range",
+   "desc": "The longest-ranged archer.",
+   "cnt": "Outshoots archers · weak to cavalry"
+  },
+  "scout": {
+   "rate": 1,
+   "rng": 1.8,
+   "spd": 7,
+   "tt": 6,
+   "age": 1,
+   "c": {
+    "f": 70
+   },
+   "tags": [
+    "horse",
+    "raid"
+   ],
+   "n": "Scout Rider",
+   "e": "🏇",
+   "side": "both",
+   "hp": 60,
+   "dmg": 6,
+   "at": "stable",
+   "desc": "Fast light horse. Raids peasants and engines.",
+   "cnt": "Beats peasants, healers, siege · weak to pikemen"
+  },
+  "knight": {
+   "rate": 1.1,
+   "rng": 1.9,
+   "spd": 5.6,
+   "tt": 6,
+   "age": 2,
+   "c": {
+    "f": 70,
+    "g": 60
+   },
+   "tags": [
+    "horse"
+   ],
+   "n": "Knight",
+   "e": "🐴",
+   "side": "atk",
+   "hp": 95,
+   "dmg": 12,
+   "at": "stable",
+   "desc": "Heavy cavalry. Smashes archers and engines.",
+   "cnt": "Beats archers and siege · weak to pikemen"
+  },
+  "guard": {
+   "rate": 1.1,
+   "rng": 1.9,
+   "spd": 4.8,
+   "tt": 6,
+   "age": 2,
+   "c": {
+    "f": 70,
+    "g": 60
+   },
+   "tags": [
+    "horse"
+   ],
+   "n": "Guard Knight",
+   "e": "🛡️",
+   "side": "def",
+   "hp": 95,
+   "dmg": 12,
+   "at": "stable",
+   "desc": "Castle cavalry. Rides out to hit engines and diggers.",
+   "cnt": "Beats archers, siege, diggers · weak to pikemen"
+  },
+  "harcher": {
+   "rate": 1.6,
+   "rng": 11,
+   "spd": 6,
+   "tt": 6,
+   "age": 2,
+   "c": {
+    "w": 40,
+    "g": 60
+   },
+   "tags": [
+    "horse",
+    "ranged"
+   ],
+   "n": "Horse Archer",
+   "e": "🐎",
+   "side": "both",
+   "hp": 55,
+   "dmg": 6,
+   "at": "stable",
+   "desc": "Shoots from the saddle. Fast and hard to catch.",
+   "cnt": "Beats slow foot troops · weak to pikemen and crossbows"
+  },
+  "ram": {
+   "rate": 2,
+   "rng": 2,
+   "spd": 1.7,
+   "tt": 10,
+   "age": 2,
+   "c": {
+    "w": 120,
+    "g": 30
+   },
+   "tags": [
+    "siege"
+   ],
+   "n": "Battering Ram",
+   "e": "🐏",
+   "side": "atk",
+   "hp": 170,
+   "dmg": 34,
+   "at": "workshop",
+   "desc": "Roofed ram. Breaks gates fast; arrows barely scratch it.",
+   "cnt": "Beats gates · weak to oil, fire pots, swordsmen"
+  },
+  "cata": {
+   "rate": 4.5,
+   "rng": 27,
+   "spd": 1.6,
+   "tt": 10,
+   "age": 2,
+   "c": {
+    "w": 120,
+    "g": 50
+   },
+   "tags": [
+    "siege"
+   ],
+   "n": "Catapult",
+   "e": "🪨",
+   "side": "atk",
+   "hp": 70,
+   "dmg": 34,
+   "at": "workshop",
+   "desc": "Throws boulders at walls, towers and buildings.",
+   "cnt": "Beats walls and towers · weak to cavalry and fire"
+  },
+  "mangonel": {
+   "rate": 4,
+   "rng": 20,
+   "spd": 1.6,
+   "tt": 10,
+   "age": 2,
+   "c": {
+    "w": 140,
+    "g": 70
+   },
+   "tags": [
+    "siege",
+    "splash"
+   ],
+   "n": "Mangonel",
+   "e": "💥",
+   "side": "both",
+   "hp": 80,
+   "dmg": 18,
+   "at": "workshop",
+   "desc": "Flings scattershot at packed troops.",
+   "cnt": "Beats massed foot troops · weak to cavalry"
+  },
+  "tower": {
+   "rate": 1,
+   "rng": 1.5,
+   "spd": 1.4,
+   "tt": 12,
+   "age": 2,
+   "c": {
+    "w": 160,
+    "g": 40
+   },
+   "tags": [
+    "siege",
+    "bridge"
+   ],
+   "n": "Siege Tower",
+   "e": "🗼",
+   "side": "atk",
+   "hp": 200,
+   "dmg": 0,
+   "at": "workshop",
+   "desc": "Rolls up to a wall and makes a bridge onto it for everyone.",
+   "cnt": "Can't be pushed · weak to oil and fire"
+  },
+  "treb": {
+   "rate": 7,
+   "rng": 34,
+   "spd": 1.1,
+   "tt": 14,
+   "age": 3,
+   "c": {
+    "w": 200,
+    "g": 150
+   },
+   "tags": [
+    "siege"
+   ],
+   "n": "Trebuchet",
+   "e": "🏗️",
+   "side": "atk",
+   "hp": 120,
+   "dmg": 80,
+   "at": "workshop",
+   "min": 8,
+   "desc": "Huge counterweight engine. Outranges every tower.",
+   "cnt": "Wrecks walls from far away · helpless up close"
+  },
+  "ballista": {
+   "rate": 3,
+   "rng": 22,
+   "spd": 1.5,
+   "tt": 10,
+   "age": 2,
+   "c": {
+    "w": 120,
+    "g": 60
+   },
+   "tags": [
+    "siege",
+    "ranged",
+    "bolt"
+   ],
+   "n": "Ballista",
+   "e": "🔩",
+   "side": "def",
+   "hp": 70,
+   "dmg": 28,
+   "at": "workshop",
+   "desc": "A giant crossbow on a frame.",
+   "cnt": "Beats siege engines and cavalry · weak to foot troops"
+  },
+  "healer": {
+   "rate": 1,
+   "rng": 6,
+   "spd": 3,
+   "tt": 7,
+   "age": 2,
+   "c": {
+    "g": 80
+   },
+   "tags": [
+    "foot",
+    "healer"
+   ],
+   "n": "Healer",
+   "e": "⚕️",
+   "side": "both",
+   "hp": 32,
+   "dmg": 0,
+   "at": "temple",
+   "desc": "Bandages hurt troops nearby. Does not fight.",
+   "cnt": "Keeps an army going · weak to scouts and archers"
+  },
+  "king": {
+   "rate": 1,
+   "rng": 1.8,
+   "spd": 3,
+   "tt": 6,
+   "age": 9,
+   "c": {},
+   "tags": [
+    "foot",
+    "king"
+   ],
+   "n": "King",
+   "e": "🤴",
+   "side": "both",
+   "hp": 420,
+   "dmg": 10,
+   "desc": "Regicide: if he falls, his side loses.",
+   "cnt": "Guard him"
+  }
+ },
+ "H": {
+  "warlord": {
+   "n": "Lord Varric",
+   "role": "Knight Captain",
+   "e": "👑",
+   "side": "atk",
+   "hp": 300,
+   "dmg": 18,
+   "rate": 1,
+   "rng": 2,
+   "spd": 5,
+   "tags": [
+    "horse",
+    "hero"
+   ],
+   "ab": [
+    [
+     "warcry",
+     "📯 War Cry",
+     25,
+     "Allies near him: +40% damage and +30% speed for 8 s.",
+     0
+    ],
+    [
+     "charge",
+     "🐎 Charge",
+     18,
+     "Dash to a spot (tap). Hits and stuns enemies there.",
+     1
+    ]
+   ]
+  },
+  "sapper": {
+   "n": "Brissa Flint",
+   "role": "Siege Engineer",
+   "e": "🧨",
+   "side": "atk",
+   "hp": 190,
+   "dmg": 8,
+   "rate": 1.4,
+   "rng": 10,
+   "spd": 3.6,
+   "tags": [
+    "foot",
+    "ranged",
+    "hero"
+   ],
+   "ab": [
+    [
+     "blast",
+     "💥 Blast Charge",
+     30,
+     "Plant a charge (tap a wall/gate). 3 s later: huge wall damage.",
+     1
+    ],
+    [
+     "smoke",
+     "🌫️ Smoke Screen",
+     24,
+     "Smoke cloud (tap): enemy archers inside can't shoot, your troops inside are shielded. 8 s.",
+     1
+    ]
+   ]
+  },
+  "kael": {
+   "n": "Kael the Siegemaster",
+   "role": "Siege Master",
+   "e": "☄️",
+   "side": "atk",
+   "hp": 230,
+   "dmg": 10,
+   "rate": 1.2,
+   "rng": 9,
+   "spd": 3.6,
+   "tags": [
+    "foot",
+    "ranged",
+    "hero"
+   ],
+   "ab": [
+    [
+     "barrage",
+     "☄️ Barrage",
+     30,
+     "Tap a spot: 6 boulders crash down there 2 s later. Huge damage to walls.",
+     1
+    ],
+    [
+     "siegecraft",
+     "🔧 Siegecraft",
+     25,
+     "Siege engines near him repair 30% and hit 50% harder for 10 s.",
+     0
+    ]
+   ]
+  },
+  "wren": {
+   "n": "Wren the Ranger",
+   "role": "Ranger",
+   "e": "🍃",
+   "side": "atk",
+   "hp": 200,
+   "dmg": 12,
+   "rate": 1.1,
+   "rng": 15,
+   "spd": 4.2,
+   "tags": [
+    "foot",
+    "ranged",
+    "hero"
+   ],
+   "ab": [
+    [
+     "volley",
+     "🏹 Volley",
+     22,
+     "Tap a spot: a storm of arrows hits every enemy there.",
+     1
+    ],
+    [
+     "camo",
+     "🌿 Camouflage",
+     28,
+     "Wren and archers near her can't be targeted for 8 s.",
+     0
+    ]
+   ]
+  },
+  "captain": {
+   "n": "Dame Elsa",
+   "role": "Knight Captain",
+   "e": "⚜️",
+   "side": "def",
+   "hp": 300,
+   "dmg": 18,
+   "rate": 1,
+   "rng": 2,
+   "spd": 5,
+   "tags": [
+    "horse",
+    "hero"
+   ],
+   "ab": [
+    [
+     "rally",
+     "📣 Rally",
+     25,
+     "Allies near her heal 35% and hit 40% harder for 8 s.",
+     0
+    ],
+    [
+     "charge",
+     "🐎 Charge",
+     18,
+     "Dash to a spot (tap). Hits and stuns enemies there.",
+     1
+    ]
+   ]
+  },
+  "engineer": {
+   "n": "Master Odo",
+   "role": "Castle Engineer",
+   "e": "🔧",
+   "side": "def",
+   "hp": 180,
+   "dmg": 8,
+   "rate": 1.4,
+   "rng": 10,
+   "spd": 3.6,
+   "tags": [
+    "foot",
+    "ranged",
+    "hero"
+   ],
+   "ab": [
+    [
+     "repair",
+     "🧱 Quick Repair",
+     25,
+     "Fix walls, gates and towers near a spot (tap); rebuilds broken walls; puts out fires.",
+     1
+    ],
+    [
+     "firepot",
+     "🔥 Fire Pot",
+     16,
+     "Throw fire (tap). Triple damage to rams, towers and catapults.",
+     1
+    ]
+   ]
+  },
+  "holt": {
+   "n": "Captain Holt",
+   "role": "Shield Captain",
+   "e": "🛡️",
+   "side": "def",
+   "hp": 320,
+   "dmg": 14,
+   "rate": 1,
+   "rng": 1.9,
+   "spd": 3.4,
+   "tags": [
+    "foot",
+    "hero"
+   ],
+   "ab": [
+    [
+     "shieldwall",
+     "🛡️ Shield Wall",
+     26,
+     "Allies near him take half damage for 8 s.",
+     0
+    ],
+    [
+     "inspire",
+     "🎺 Inspire",
+     24,
+     "Allies near him attack 50% faster and move 20% faster for 8 s.",
+     0
+    ]
+   ]
+  },
+  "maren": {
+   "n": "Sister Maren",
+   "role": "Battle Healer",
+   "e": "💠",
+   "side": "def",
+   "hp": 200,
+   "dmg": 6,
+   "rate": 1.2,
+   "rng": 8,
+   "spd": 3.4,
+   "tags": [
+    "foot",
+    "ranged",
+    "hero"
+   ],
+   "ab": [
+    [
+     "massheal",
+     "💚 Mass Heal",
+     30,
+     "Heals every ally within 12 steps by half their health.",
+     0
+    ],
+    [
+     "bless",
+     "🔰 Bless Walls",
+     30,
+     "Tap a spot: walls, gates and towers there take 70% less damage for 12 s.",
+     1
+    ]
+   ]
+  }
+ },
+ "ST": {
+  "wall": {
+   "sz": 1,
+   "bt": 4,
+   "age": 1,
+   "c": {
+    "s": 8
+   },
+   "side": "def",
+   "n": "Wall",
+   "e": "🧱",
+   "hp": 130,
+   "desc": "Blocks attackers. Your troops can stand on it (+30% range, harder to hit)."
+  },
+  "tower": {
+   "sz": 1,
+   "bt": 12,
+   "age": 1,
+   "c": {
+    "s": 50,
+    "w": 20
+   },
+   "side": "both",
+   "n": "Tower",
+   "e": "🏯",
+   "hp": 230,
+   "desc": "Tall stone tower with its own archer. Troops on it shoot further."
+  },
+  "gate": {
+   "sz": 1,
+   "bt": 8,
+   "age": 1,
+   "c": {
+    "s": 25,
+    "w": 20
+   },
+   "side": "def",
+   "n": "Gate",
+   "e": "🚪",
+   "hp": 260,
+   "desc": "Your troops walk through it; attackers must break it."
+  },
+  "oil": {
+   "sz": 1,
+   "bt": 5,
+   "age": 1,
+   "c": {
+    "s": 15,
+    "g": 20
+   },
+   "side": "def",
+   "n": "Oil Cauldron",
+   "e": "🫕",
+   "hp": 130,
+   "desc": "Goes ON a wall piece. Pours hot oil on attackers right below it."
+  },
+  "spikes": {
+   "sz": 1,
+   "bt": 3,
+   "age": 1,
+   "c": {
+    "w": 20
+   },
+   "side": "def",
+   "n": "Spike Pit",
+   "e": "📌",
+   "hp": 1,
+   "desc": "Hidden stakes outside the wall: hurt and slow the first attackers (5 uses)."
+  },
+  "bar": {
+   "sz": 1,
+   "bt": 3,
+   "age": 1,
+   "c": {
+    "w": 10
+   },
+   "side": "both",
+   "n": "Barricade",
+   "e": "🪵",
+   "hp": 60,
+   "desc": "Cheap wooden block that slows the enemy down."
+  },
+  "keep": {
+   "sz": 1,
+   "bt": 8,
+   "age": 1,
+   "c": {},
+   "side": "def",
+   "n": "Keep",
+   "e": "🏰",
+   "hp": 120,
+   "hq": 1,
+   "solid": 1,
+   "drop": "fwsg"
+  },
+  "tent": {
+   "sz": 2,
+   "bt": 8,
+   "age": 1,
+   "c": {},
+   "side": "atk",
+   "n": "Command Tent",
+   "e": "⛺",
+   "hp": 1100,
+   "hq": 1,
+   "solid": 1,
+   "drop": "fwsg"
+  },
+  "well": {
+   "sz": 1,
+   "bt": 8,
+   "age": 1,
+   "c": {},
+   "side": "def",
+   "n": "Well",
+   "e": "🪣",
+   "hp": 1
+  },
+  "lumber": {
+   "sz": 1,
+   "bt": 10,
+   "age": 1,
+   "c": {
+    "w": 60
+   },
+   "side": "both",
+   "n": "Lumber Camp",
+   "e": "🪓",
+   "hp": 260,
+   "solid": 1,
+   "drop": "w",
+   "desc": "Peasants drop off wood here. Build it next to a forest."
+  },
+  "mining": {
+   "sz": 1,
+   "bt": 10,
+   "age": 1,
+   "c": {
+    "w": 60
+   },
+   "side": "both",
+   "n": "Mining Camp",
+   "e": "⛏️",
+   "hp": 260,
+   "solid": 1,
+   "drop": "sg",
+   "desc": "Peasants drop off stone and gold here. Build it next to a quarry or mine."
+  },
+  "farm": {
+   "sz": 2,
+   "bt": 8,
+   "age": 1,
+   "c": {
+    "w": 50
+   },
+   "side": "both",
+   "n": "Farm",
+   "e": "🌾",
+   "hp": 120,
+   "desc": "A field. One peasant farms endless food."
+  },
+  "barracks": {
+   "sz": 2,
+   "bt": 16,
+   "age": 1,
+   "c": {
+    "w": 120
+   },
+   "side": "both",
+   "n": "Barracks",
+   "e": "🛡️",
+   "hp": 450,
+   "solid": 1,
+   "desc": "Trains foot soldiers."
+  },
+  "range": {
+   "sz": 2,
+   "bt": 16,
+   "age": 1,
+   "c": {
+    "w": 120
+   },
+   "side": "both",
+   "n": "Archery Range",
+   "e": "🏹",
+   "hp": 400,
+   "solid": 1,
+   "desc": "Trains archers and crossbowmen."
+  },
+  "stable": {
+   "sz": 2,
+   "bt": 16,
+   "age": 1,
+   "c": {
+    "w": 140
+   },
+   "side": "both",
+   "n": "Stable",
+   "e": "🐎",
+   "hp": 420,
+   "solid": 1,
+   "desc": "Trains scouts, knights and horse archers."
+  },
+  "workshop": {
+   "sz": 2,
+   "bt": 20,
+   "age": 2,
+   "c": {
+    "w": 180,
+    "g": 40
+   },
+   "side": "both",
+   "n": "Siege Workshop",
+   "e": "⚙️",
+   "hp": 420,
+   "solid": 1,
+   "desc": "Builds rams, catapults, siege towers and more."
+  },
+  "smith": {
+   "sz": 2,
+   "bt": 16,
+   "age": 2,
+   "c": {
+    "w": 120
+   },
+   "side": "both",
+   "n": "Blacksmith",
+   "e": "⚒️",
+   "hp": 380,
+   "solid": 1,
+   "desc": "Researches better weapons and armor."
+  },
+  "market": {
+   "sz": 2,
+   "bt": 18,
+   "age": 2,
+   "c": {
+    "w": 150
+   },
+   "side": "both",
+   "n": "Market",
+   "e": "⚖️",
+   "hp": 380,
+   "solid": 1,
+   "desc": "Trade 100 of a resource for gold, or gold for it."
+  },
+  "temple": {
+   "sz": 2,
+   "bt": 18,
+   "age": 2,
+   "c": {
+    "w": 100,
+    "s": 80
+   },
+   "side": "both",
+   "n": "Temple",
+   "e": "🕯️",
+   "hp": 400,
+   "solid": 1,
+   "desc": "Trains healers."
+  },
+  "wonder": {
+   "sz": 2,
+   "bt": 45,
+   "age": 3,
+   "c": {
+    "f": 300,
+    "w": 300,
+    "s": 300,
+    "g": 300
+   },
+   "side": "both",
+   "n": "Wonder",
+   "e": "🏛️",
+   "hp": 2400,
+   "solid": 1,
+   "desc": "A huge monument. In Wonder games, keep it standing 2 minutes to win."
+  }
+ },
+ "CASTLES": [
+  {
+   "id": 1,
+   "name": "Thornwall Keep",
+   "blurb": "A small border fort on open plains. Learn the ropes.",
+   "ter": "plains",
+   "pal": "grass",
+   "ring": [
+    14,
+    26,
+    4,
+    13
+   ],
+   "tw": [],
+   "oil": 0,
+   "spk": 0,
+   "bar": 0,
+   "gate": 1,
+   "garrison": {
+    "archer": 3,
+    "pusher": 2,
+    "pike": 1
+   },
+   "dragon": 0,
+   "heroes": []
+  },
+  {
+   "id": 2,
+   "name": "Ravenford",
+   "blurb": "Guards a river crossing: one bridge and two shallow fords.",
+   "ter": "river",
+   "pal": "grass",
+   "ring": [
+    13,
+    27,
+    3,
+    14
+   ],
+   "tw": [
+    [
+     17,
+     14
+    ],
+    [
+     23,
+     14
+    ]
+   ],
+   "oil": 1,
+   "spk": 2,
+   "bar": 0,
+   "gate": 1,
+   "garrison": {
+    "archer": 4,
+    "pusher": 2,
+    "pike": 1
+   },
+   "dragon": 0,
+   "heroes": [
+    "captain"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Ironhold",
+   "blurb": "Rocky hills, an iron-bound gate and boiling oil.",
+   "ter": "rocks",
+   "pal": "grass",
+   "ring": [
+    13,
+    27,
+    3,
+    14
+   ],
+   "tw": [
+    [
+     17,
+     14
+    ],
+    [
+     23,
+     14
+    ]
+   ],
+   "oil": 2,
+   "spk": 3,
+   "bar": 3,
+   "gate": 1.6,
+   "garrison": {
+    "archer": 5,
+    "pusher": 2,
+    "pike": 2,
+    "guard": 1
+   },
+   "dragon": 0,
+   "heroes": [
+    "captain"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 4,
+   "name": "Greymoor",
+   "blurb": "Two rings of walls above a sucking marsh.",
+   "ter": "marsh",
+   "pal": "moor",
+   "ring": [
+    11,
+    29,
+    2,
+    16
+   ],
+   "inner": [
+    15,
+    25,
+    4,
+    11
+   ],
+   "tw": [
+    [
+     16,
+     16
+    ],
+    [
+     24,
+     16
+    ]
+   ],
+   "oil": 2,
+   "spk": 3,
+   "bar": 2,
+   "gate": 1.3,
+   "garrison": {
+    "archer": 7,
+    "pusher": 3,
+    "pike": 3,
+    "guard": 1
+   },
+   "dragon": 0,
+   "heroes": [
+    "captain",
+    "engineer"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 5,
+   "name": "Stormcrag",
+   "blurb": "A cliff fort. Only the front can be attacked. A dragon nests nearby...",
+   "ter": "cliff",
+   "pal": "grass",
+   "ring": [
+    12,
+    28,
+    3,
+    15
+   ],
+   "tw": [
+    [
+     16,
+     15
+    ],
+    [
+     24,
+     15
+    ]
+   ],
+   "oil": 3,
+   "spk": 4,
+   "bar": 3,
+   "gate": 1.5,
+   "garrison": {
+    "archer": 8,
+    "pusher": 3,
+    "pike": 3,
+    "guard": 2
+   },
+   "dragon": 0.5,
+   "heroes": [
+    "captain",
+    "engineer"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 6,
+   "name": "Highspire Citadel",
+   "blurb": "The royal citadel. The dragon WILL come.",
+   "ter": "plains",
+   "pal": "grass",
+   "ring": [
+    10,
+    30,
+    2,
+    17
+   ],
+   "inner": [
+    15,
+    25,
+    4,
+    12
+   ],
+   "tw": [
+    [
+     14,
+     17
+    ],
+    [
+     18,
+     17
+    ],
+    [
+     22,
+     17
+    ],
+    [
+     26,
+     17
+    ]
+   ],
+   "oil": 4,
+   "spk": 5,
+   "bar": 3,
+   "gate": 1.8,
+   "garrison": {
+    "archer": 9,
+    "pusher": 4,
+    "pike": 4,
+    "guard": 2
+   },
+   "dragon": 1,
+   "heroes": [
+    "captain",
+    "engineer"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 7,
+   "name": "Saltmere",
+   "blurb": "An island castle in a cold lake. One causeway bridge.",
+   "ter": "island",
+   "pal": "grass",
+   "ring": [
+    14,
+    26,
+    3,
+    13
+   ],
+   "tw": [
+    [
+     17,
+     13
+    ],
+    [
+     23,
+     13
+    ]
+   ],
+   "oil": 2,
+   "spk": 0,
+   "bar": 2,
+   "gate": 1.6,
+   "garrison": {
+    "archer": 9,
+    "pusher": 3,
+    "pike": 3,
+    "guard": 2
+   },
+   "dragon": 0,
+   "heroes": [
+    "holt",
+    "engineer"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 8,
+   "name": "Sunspire",
+   "blurb": "A desert fort beside an oasis. Sand, rock and heat.",
+   "ter": "desert",
+   "pal": "sand",
+   "ring": [
+    12,
+    28,
+    3,
+    15
+   ],
+   "tw": [
+    [
+     16,
+     15
+    ],
+    [
+     24,
+     15
+    ],
+    [
+     12,
+     9
+    ],
+    [
+     28,
+     9
+    ]
+   ],
+   "oil": 3,
+   "spk": 4,
+   "bar": 3,
+   "gate": 1.6,
+   "garrison": {
+    "archer": 10,
+    "pusher": 3,
+    "pike": 4,
+    "guard": 2
+   },
+   "dragon": 0,
+   "heroes": [
+    "captain",
+    "maren"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 9,
+   "name": "Frostholm",
+   "blurb": "A snow keep over a frozen lake. The ice slows everyone.",
+   "ter": "snow",
+   "pal": "snow",
+   "ring": [
+    12,
+    28,
+    2,
+    15
+   ],
+   "inner": [
+    16,
+    24,
+    4,
+    11
+   ],
+   "tw": [
+    [
+     16,
+     15
+    ],
+    [
+     24,
+     15
+    ]
+   ],
+   "oil": 3,
+   "spk": 4,
+   "bar": 3,
+   "gate": 1.7,
+   "garrison": {
+    "archer": 10,
+    "pusher": 4,
+    "pike": 4,
+    "guard": 2
+   },
+   "dragon": 0.5,
+   "heroes": [
+    "holt",
+    "engineer"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 10,
+   "name": "Deepwood",
+   "blurb": "A forest fort. Thickets split the field into narrow lanes.",
+   "ter": "forest",
+   "pal": "forest",
+   "ring": [
+    12,
+    28,
+    3,
+    15
+   ],
+   "tw": [
+    [
+     16,
+     15
+    ],
+    [
+     24,
+     15
+    ],
+    [
+     12,
+     9
+    ],
+    [
+     28,
+     9
+    ]
+   ],
+   "oil": 4,
+   "spk": 5,
+   "bar": 4,
+   "gate": 1.8,
+   "garrison": {
+    "archer": 11,
+    "pusher": 4,
+    "pike": 5,
+    "guard": 2
+   },
+   "dragon": 0,
+   "heroes": [
+    "captain",
+    "maren"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 11,
+   "name": "Blackcliff Pass",
+   "blurb": "A canyon fortress. Everything must squeeze through the pass.",
+   "ter": "canyon",
+   "pal": "rock",
+   "ring": [
+    11,
+    29,
+    2,
+    16
+   ],
+   "inner": [
+    15,
+    25,
+    4,
+    11
+   ],
+   "tw": [
+    [
+     15,
+     16
+    ],
+    [
+     19,
+     16
+    ],
+    [
+     21,
+     16
+    ],
+    [
+     25,
+     16
+    ]
+   ],
+   "oil": 4,
+   "spk": 6,
+   "bar": 4,
+   "gate": 1.9,
+   "garrison": {
+    "archer": 12,
+    "pusher": 4,
+    "pike": 5,
+    "guard": 3
+   },
+   "dragon": 0,
+   "heroes": [
+    "holt",
+    "engineer"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 12,
+   "name": "Gullhaven",
+   "blurb": "A sea fortress on the cliffs. The dragon WILL come.",
+   "ter": "coast",
+   "pal": "grass",
+   "ring": [
+    10,
+    30,
+    2,
+    17
+   ],
+   "inner": [
+    15,
+    25,
+    4,
+    12
+   ],
+   "tw": [
+    [
+     14,
+     17
+    ],
+    [
+     18,
+     17
+    ],
+    [
+     22,
+     17
+    ],
+    [
+     26,
+     17
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     30,
+     10
+    ]
+   ],
+   "oil": 5,
+   "spk": 6,
+   "bar": 4,
+   "gate": 2,
+   "garrison": {
+    "archer": 13,
+    "pusher": 4,
+    "pike": 5,
+    "guard": 3
+   },
+   "dragon": 1,
+   "heroes": [
+    "captain",
+    "maren"
+   ],
+   "traitor": 1
+  },
+  {
+   "id": 13,
+   "name": "Ember Peak",
+   "blurb": "SECRET: the dragon's own fortress among rivers of lava.",
+   "secret": 1,
+   "ter": "volcano",
+   "pal": "ash",
+   "ring": [
+    10,
+    30,
+    2,
+    17
+   ],
+   "inner": [
+    15,
+    25,
+    4,
+    12
+   ],
+   "tw": [
+    [
+     14,
+     17
+    ],
+    [
+     18,
+     17
+    ],
+    [
+     22,
+     17
+    ],
+    [
+     26,
+     17
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     30,
+     10
+    ]
+   ],
+   "oil": 5,
+   "spk": 6,
+   "bar": 4,
+   "gate": 2,
+   "garrison": {
+    "archer": 13,
+    "pusher": 4,
+    "pike": 6,
+    "guard": 3
+   },
+   "dragon": 1,
+   "heroes": [
+    "holt",
+    "maren"
+   ],
+   "traitor": 1
+  }
+ ],
+ "UP": {
+  "fletch": [
+   "🏹",
+   "Fletching",
+   "Ranged troops +15% damage",
+   0.15
+  ],
+  "mason": [
+   "🧱",
+   "Masonry",
+   "Walls, gates, towers, keep +20% health",
+   0.2
+  ],
+  "armor": [
+   "🛡️",
+   "Armor",
+   "All troops +12% health",
+   0.12
+  ],
+  "siege": [
+   "🪨",
+   "Siegecraft",
+   "Catapults, rams, blast charges +20% damage",
+   0.2
+  ],
+  "muster": [
+   "💰",
+   "War Chest",
+   "+15% starting resources",
+   0.15
+  ],
+  "hero": [
+   "⭐",
+   "Hero Gear",
+   "Heroes +20% health, abilities 10% faster",
+   0.2
+  ]
+ },
+ "AGES": [
+  "",
+  "Outpost",
+  "Stronghold",
+  "Fortress"
+ ],
+ "AGE_C": {
+  "2": {
+   "f": 300,
+   "g": 100
+  },
+  "3": {
+   "f": 500,
+   "s": 100,
+   "g": 300
+  }
+ },
+ "TECH": {
+  "m": [
+   "⚔️",
+   "Forged Blades",
+   "Melee troops +15% damage per level"
+  ],
+  "r": [
+   "🏹",
+   "Bodkin Arrows",
+   "Ranged troops +15% damage per level"
+  ],
+  "a": [
+   "🛡️",
+   "Mail Armor",
+   "All troops take 10% less damage per level"
+  ]
+ },
+ "TECH_C": [
+  {
+   "f": 100,
+   "g": 60
+  },
+  {
+   "f": 200,
+   "g": 150
+  }
+ ],
+ "WIN": {
+  "conquest": [
+   "⚔️",
+   "Conquest",
+   "Topple the enemy keep, or burn the attackers' Command Tent."
+  ],
+  "regicide": [
+   "🤴",
+   "Regicide",
+   "Each side has a King. If he falls, his side loses."
+  ],
+  "relic": [
+   "👑",
+   "Crown Relic",
+   "Carry the Crown Relic into your own territory and hold it for 2 minutes."
+  ],
+  "wonder": [
+   "🏛️",
+   "Wonder",
+   "Reach the Fortress age, build a Wonder and keep it standing for 2 minutes."
+  ]
+ },
+ "TERRAINS": {
+  "plains": "🌿 Plains",
+  "river": "🌊 River crossing",
+  "rocks": "🪨 Rocky hills",
+  "marsh": "🌫️ Marsh",
+  "cliff": "⛰️ Cliff fort",
+  "island": "🏝️ Island",
+  "desert": "🏜️ Desert",
+  "snow": "❄️ Snow",
+  "forest": "🌲 Deep forest",
+  "canyon": "🏔️ Canyon",
+  "coast": "🌊 Sea coast",
+  "volcano": "🌋 Volcano"
+ },
+ "BUILD_LIST": {
+  "def": [
+   "wall",
+   "tower",
+   "gate",
+   "oil",
+   "spikes",
+   "bar",
+   "lumber",
+   "mining",
+   "farm",
+   "barracks",
+   "range",
+   "stable",
+   "workshop",
+   "smith",
+   "market",
+   "temple",
+   "wonder"
+  ],
+  "atk": [
+   "tower",
+   "bar",
+   "lumber",
+   "mining",
+   "farm",
+   "barracks",
+   "range",
+   "stable",
+   "workshop",
+   "smith",
+   "market",
+   "temple",
+   "wonder"
+  ]
+ }
+}

@@ -5,6 +5,7 @@ one device passed around, or online with a room code.
 
 | Game | Folder | What it is |
 |---|---|---|
+| Castle Siege | `games/castle-siege` | Justin Mattick's real-time siege in 3D (Babylon.js): attack or defend 12 campaign castles against the computer, or two players on one device (Turns or Live); peasants gather four resources, three ages, heroes with abilities, siege engines, four ways to win, a Castle Designer, a Sandbox and two guided tutorials. No online play. |
 | Midnight Manor | `games/midnight-manor` | Build a haunted mansion door by door, find the right chest, get the gold out |
 | Rust Runners | `games/rust-runners` | Three rigs, a desert highway, a storm behind you: ram, shoot, reach Haven |
 | Strata Strike | `games/strata-strike` | Subs, hovercraft, choppers and satellites on four layers; knock out every HQ |
