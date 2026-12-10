@@ -145,6 +145,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 #frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--paper);color:var(--pencil);font-family:var(--hand);font-size:22px;padding:8px 18px;border-radius:6px;box-shadow:0 10px 26px rgba(0,0,0,.4);animation:rise .3s}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
+.by{opacity:.75;font-style:italic}.label .by{display:block;font-size:.82em}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 
@@ -308,7 +309,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
     GAMES.slice().sort((a, b) => (!!a.soon - !!b.soon) || (b.added || '').localeCompare(a.added || '')).forEach(g => {
       const slot = document.createElement('div'); slot.className = 'slot';
       slot.innerHTML = `<button class="box${g.soon ? ' later' : ''}" style="--band:${g.band}" aria-label="${esc(g.name)}: ${g.soon ? 'coming soon' : esc(g.players) + ', ' + esc(g.time)}">${g.soon ? '<span class="later-tag">Coming soon</span>' : fresh(g) ? '<span class="new">New</span>' : ''}
-        <div class="cover"><img alt="" src="covers/${g.id}.jpg" loading="lazy"><div class="label"><b>${esc(g.name)}</b><span>${esc(g.players)}, ${esc(g.time)}</span></div></div></button>${updLine(g)}`;
+        <div class="cover"><img alt="" src="covers/${g.id}.jpg" loading="lazy"><div class="label"><b>${esc(g.name)}</b><span>${esc(g.players)}, ${esc(g.time)}</span><span class="by">by ${esc(g.by || 'Andy Mattick')}</span></div></div></button>${updLine(g)}`;
       slot.querySelector('.box').onclick = () => openGame(g);
       box.appendChild(slot);
     });
@@ -319,7 +320,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 
   async function openGame(g) {
     const o = overlay(`<div class="sheet game"><img class="cv" alt="" src="covers/${g.id}.jpg"><div class="body">
-      <h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. Play against bots, pass one device around, or share a room code.</p>
+      <h2>${esc(g.name)}</h2><p class="by">By ${esc(g.by || 'Andy Mattick')}</p><p>${esc(g.blurb)}</p><p>${esc(g.players)}, ${esc(g.time)}. Play against bots, pass one device around, or share a room code.</p>
       ${updList(g)}
       <div class="row"><button class="btn play" id="go">Play</button><button class="btn" data-close>Back to the shelf</button><button class="btn" id="idea">💡 Suggest</button></div>
       <div class="mini" id="mini">Checking the score pad</div></div></div>`);
