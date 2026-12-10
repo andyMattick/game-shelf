@@ -1,5 +1,11 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
+ "castle-siege": [
+  {
+   "date": "2026-12-10",
+   "text": "Added to the shelf: Justin Mattick's castle battle game, with save and continue, phone fixes and the shelf's tests"
+  }
+ ],
  "breach-line": [
   {
    "date": "2026-12-06",
