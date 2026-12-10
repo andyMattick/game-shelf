@@ -100,6 +100,27 @@
     return out;
   };
 
+  // ---- a phone held upright: a friendly hint to turn it sideways (the game still plays in portrait). It sits above
+  // the page, not over it, so it never covers a button; "Got it" hides it for good, and CSS hides it in landscape
+  (function rotateHint() {
+    const KEY = 'castleSiege.rotateHint';
+    try { if (root.localStorage.getItem(KEY) === 'off') return; } catch (e) { /* storage blocked: show it */ }
+    const st = doc.createElement('style');
+    st.textContent = '#csRotate{display:none}' +
+      '@media (orientation:portrait) and (max-width:600px) and (pointer:coarse){#csRotate{display:flex;align-items:center;gap:10px;margin:0 0 8px;' +
+      'padding:6px 6px 6px 12px;background:#2a1f17;border:2px solid #d9a441;border-radius:10px;color:#f3ecdf;font:500 14px/1.3 Lexend,system-ui,sans-serif}}' +
+      '#csRotate svg{flex:none;color:#ffe08a}#csRotate p{margin:0;flex:1}#csRotate b{color:#ffe08a}' +
+      '#csRotate button{flex:none;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:2px solid #d9a441;background:#d9a441;color:#140f0c;font-weight:700}';
+    doc.head.appendChild(st);
+    const box = doc.createElement('div'); box.id = 'csRotate'; box.setAttribute('role', 'note');
+    box.innerHTML = '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="10" y="3" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<rect x="4" y="18" width="22" height="11" rx="2.5" fill="currentColor" opacity=".35"/><path d="M26 8a8 8 0 0 1 2 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M29.5 12.5l-1.6 2.9-2.7-1.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '<p><b>Tip:</b> turn your phone sideways for the best view of the battle.</p><button type="button">Got it</button>';
+    box.querySelector('button').onclick = () => { box.remove(); try { root.localStorage.setItem(KEY, 'off'); } catch (e) { /* storage blocked */ } };
+    const put = () => { const panel = doc.getElementById('panel'), pin = doc.getElementById('pin'); if (panel && pin) panel.insertBefore(box, pin); };
+    if (doc.getElementById('panel')) put(); else doc.addEventListener('DOMContentLoaded', put);
+  })();
+
   // ---- leaving the tab saves and pauses a battle; coming back shows the pause sheet
   let held = false;
   doc.addEventListener('visibilitychange', () => {

@@ -92,9 +92,15 @@ body .qg .cs2grid>*{min-width:0}
 /* touch screens: every button at least 44 px, the smallest target a finger hits reliably */
 @media (pointer:coarse){
   body button,body .btn,body .cs2b{min-height:44px;min-width:44px}
-  /* except Menu and Full screen over a battle in phone landscape: they sit on the board's top edge, and making them
-     taller would mean shrinking the board (the view stays exactly as made) */
-  @media (max-height:520px){body .pin:has(.qg.cs2on) .phead .btn{min-height:0}}}
+  /* Menu and Full screen over a battle in phone landscape share the row above the board with the coin pills: the row
+     grows to 44 px (the pills move right to make room), so the buttons never sit on the battlefield. On a phone the board
+     is limited by its width, not its height, so it keeps its size; the cap below only matters on very wide phones */
+  @media (max-height:520px){
+    body .pin:has(.qg.cs2on) .phead{top:4px}
+    body .pin:has(.qg.cs2on) .phead .btn{font-size:14px;padding:0 12px}
+    body .qg.cs2on>#qgHud{min-height:44px;align-items:center;padding-left:146px}
+    body .pin:has(#fsBtn2[hidden]) .qg.cs2on>#qgHud{padding-left:98px}
+    body #panel .qg.cs2on>#qgCv{width:min(100%,calc((100dvh - 62px)*1.8))!important}}}
 </style>
 </head>
 <body>
@@ -166,7 +172,9 @@ function openPanel(title,html){const p=$('#pin');
   p.innerHTML=`<div class="phead"><h2>${title}</h2><div class="phbtns"><button class="btn" id="closeBtn" hidden title="Back to the Castle Siege menu (a battle is saved)">🏰 Menu</button><button class="btn" id="fsBtn2" title="Full screen">⛶<span class="lb"> Full screen</span></button></div></div>${html}`;
   $('#panel').hidden=false;
   $('#closeBtn').onclick=()=>{if(activeGame&&activeGame.toMenu)activeGame.toMenu()};
-  $('#fsBtn2').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}
+  $('#fsBtn2').onclick=()=>{try{const d=document,e=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const p=(e.requestFullscreen||e.webkitRequestFullscreen).call(e);if(p&&p.catch)p.catch(()=>{})}}catch(e){}};
+  /* Game Shelf: no Fullscreen API here (iPhone Safari has none), so no button. Full screen is never faked */
+  if(!(document.fullscreenEnabled||document.webkitFullscreenEnabled))$('#fsBtn2').hidden=true}
 /* the arcade hides its close button during quizzes; here the Menu button is shown whenever you are not already on the menu */
 function setClosable(){}
 
@@ -466,7 +474,7 @@ TOY.ALL=['bookcase','armchair','sofa','table','chair','bed','rug','lamp','candle
 })();
 
 </script>
-<script src="rules.js"></script>
+<script src="rules.js?v=20261210b"></script>
 <script>
 /* ================= 🏰 CASTLE SIEGE 2: THREE.JS VIEW (drawing only) =================
    A thin renderer for the CS2.Sim state. It reads sim.st and never changes it. Swap it for a Babylon view by
@@ -901,7 +909,9 @@ class CastleSiege2 extends QuestGame{
   home(){if(this.view){if(this.view.home)this.view.home();else this.view.cam(0,0,0,0)}tone('triangle',500,0,.05,.03)}
   /* the top bar of the command column: always visible, also when collapsed */
   bar(extra){const col=!!SV().ui.col;return`<div class="cs2bar"><button class="cs2b" id="csCol" title="${col?'Show':'Hide'} the command panel">${col?'⇤':'⇥'}<span class="lb">${col?'':'Hide'}</span></button><button class="cs2b" id="csHome" title="Recenter the camera (R)">⌖<span class="lb">Center</span></button>${extra||''}<button class="cs2b" id="csHelp" title="How to play (?)">${ICO.help}<span class="lb">Help</span></button></div>`}
-  wireBar(){const q=s=>$('#qgCtl').querySelector(s);if(q('#csCol'))q('#csCol').onclick=()=>{this.toggleCol();this.redraw()};if(q('#csHome'))q('#csHome').onclick=()=>this.home();if(q('#csHelp'))q('#csHelp').onclick=()=>{if(this.showCards)this.showCards()}}
+  /* Game Shelf (Dec 2026): 2x speed in campaign and 2-player battles (the sandbox has its own speed row; not in the tutorials) */
+  spdBtn(){return this.kind==='camp'||this.kind==='pnp'?`<button class="cs2b ${this.speed===2?'on':''}" id="csSpd" title="${this.speed===2?'Back to normal speed':'Play at double speed'}" aria-pressed="${this.speed===2}">⏩<span class="lb">2x</span></button>`:''}
+  wireBar(){const q=s=>$('#qgCtl').querySelector(s);if(q('#csSpd'))q('#csSpd').onclick=()=>{this.speed=this.speed===2?1:2;this.panel()};if(q('#csCol'))q('#csCol').onclick=()=>{this.toggleCol();this.redraw()};if(q('#csHome'))q('#csHome').onclick=()=>this.home();if(q('#csHelp'))q('#csHelp').onclick=()=>{if(this.showCards)this.showCards()}}
   redraw(){if(this.ph==='battle')this.panel();else if(this.ph==='build')this.builderUI();else if(this.ph==='muster')this.musterUI();else if(this.ph==='design')this.designUI()}
   /* canvas extras the base class doesn't give: wheel zoom, no context menu, multi-touch, pointer capture */
   wireCanvas(){const cv=this.cv;if(!cv)return;this._wired=1;
@@ -953,11 +963,11 @@ class CastleSiege2 extends QuestGame{
   selSide(){const u=this.selUnits()[0];return u&&u.side}
   /* the battle control panel: built on change, refreshed (text/disabled only) 4x a second */
   panel(){if(this.ph!=='battle')return;const sim=this.sim,st=sim.st,sides=this.ctrlSides();
-    if(this.kind==='pnp'&&this.pmode==='turns'&&!this.turn){$('#qgCtl').innerHTML=`${this.bar()}<div class="phase"><h3>⚔️ Battle! <span id="csTurnT"></span></h3></div><p class="cs2hint">Watch the next ${TURN} seconds. Then the ATTACKER team gives orders.</p>`;this.wireBar();return}
+    if(this.kind==='pnp'&&this.pmode==='turns'&&!this.turn){$('#qgCtl').innerHTML=`${this.bar(this.spdBtn())}<div class="phase"><h3>⚔️ Battle! <span id="csTurnT"></span></h3></div><p class="cs2hint">Watch the next ${TURN} seconds. Then the ATTACKER team gives orders.</p>`;this.wireBar();return}
     const us=this.selUnits(),heroes=st.units.filter(u=>u.hero&&sides.includes(u.side)),act=this.actSide();const selS=this.selS&&st.structs.find(x=>x.id===this.selS&&!x.broken);if(!selS)this.selS=null;
     const cnt={};us.forEach(u=>cnt[u.type]=(cnt[u.type]||0)+1);const atkSel=us.some(u=>u.side==='atk'),anyAtk=sides.includes('atk'),wk=us.some(u=>sim.isW(u));
     const hasForm=us.length?us[0].form:'line',ui=SV().ui;const sb=this.kind==='sandbox';
-    $('#qgCtl').innerHTML=`${this.bar(`<button class="cs2b" id="csAll" title="Select all your troops (A)">👥<span class="lb">All</span></button><button class="cs2b ${this.boxMode?'on':''}" id="csBox" title="Box select: the next drag draws a selection box (B). Shift-drag also works.">▭<span class="lb">Box</span></button>${anyAtk||sides.includes('def')?`<button class="cs2b go" id="csAdv" title="Advance on the enemy base (F)" ${us.length&&!wk?'':'disabled'}>⚔️<span class="lb">Advance</span></button>`:''}<button class="cs2b" id="csHold" title="Hold position (H)" ${us.length?'':'disabled'}>✋<span class="lb">Hold</span></button>${sb||(this.kind==='camp'&&funOn())?`<button class="cs2b ${this.paused?'on':''}" id="csPause" title="Pause (Space)">${this.paused?ICO.play:ICO.pause}<span class="lb">${this.paused?'Play':'Pause'}</span></button>`:''}${this.kind==='pnp'&&this.pmode==='turns'?'<button class="cs2b go" id="csEnd" title="End your turn">➡️<span class="lb">End turn</span></button>':''}`)}
+    $('#qgCtl').innerHTML=`${this.bar(`<button class="cs2b" id="csAll" title="Select all your troops (A)">👥<span class="lb">All</span></button><button class="cs2b ${this.boxMode?'on':''}" id="csBox" title="Box select: the next drag draws a selection box (B). Shift-drag also works.">▭<span class="lb">Box</span></button>${anyAtk||sides.includes('def')?`<button class="cs2b go" id="csAdv" title="Advance on the enemy base (F)" ${us.length&&!wk?'':'disabled'}>⚔️<span class="lb">Advance</span></button>`:''}<button class="cs2b" id="csHold" title="Hold position (H)" ${us.length?'':'disabled'}>✋<span class="lb">Hold</span></button>${sb||(this.kind==='camp'&&funOn())?`<button class="cs2b ${this.paused?'on':''}" id="csPause" title="Pause (Space)">${this.paused?ICO.play:ICO.pause}<span class="lb">${this.paused?'Play':'Pause'}</span></button>`:''}${this.spdBtn()}${this.kind==='pnp'&&this.pmode==='turns'?'<button class="cs2b go" id="csEnd" title="End your turn">➡️<span class="lb">End turn</span></button>':''}`)}
       <div class="phase"><h3 id="csObj"></h3></div>
       ${sides.map(s=>this.resLine(s)).join('')}
       ${sides.length>1?`<div class="cs2row"><span class="cs2lbl">Build and train for</span>${sides.map(s=>`<button class="cs2b ${act===s?'on':''}" data-act="${s}">${SIDE_N[s]}</button>`).join('')}</div>`:''}
@@ -1144,7 +1154,7 @@ class CastleSiege2 extends QuestGame{
     if(st.pending&&!this.cardQ)this.showChoice();
     const turnsPause=this.kind==='pnp'&&this.pmode==='turns'&&this.turn;
     if(!this.cardQ&&!turnsPause&&!this.pmOpen&&!this.paused){let left=dt*(this.speed||1);while(left>1e-4){const h=Math.min(.05,left);sim.step(h);left-=h}
-      if(this.turnT!=null&&this.kind==='pnp'&&this.pmode==='turns'&&!this.turn){this.turnT-=dt;if(this.turnT<=0&&!st.over){this.turn='atk';this.orders()}}}
+      if(this.turnT!=null&&this.kind==='pnp'&&this.pmode==='turns'&&!this.turn){this.turnT-=dt*(this.speed||1);if(this.turnT<=0&&!st.over){this.turn='atk';this.orders()}}}
     const fx=sim.drain();this._fx=(this._fx||[]).concat(fx);
     for(const f of fx){if(f.k==='say'){if(!f.side||this.ctrlSides().includes(f.side)||this.kind!=='camp')this.say(f.t)}else if(f.k==='card'){this.card={...f,b:performance.now()};tone('triangle',f.icon==='🐉'?160:520,0,.25,.05)}
       else if(f.k==='wave'&&f.n>1){if(this.kind!=='sandbox')['atk','def'].forEach(s=>{if(st.ctrl[s]==='human')this.pm.push({k:'wave',side:s,n:f.n})});if(!(this.card&&this.card.warn&&performance.now()-this.card.b<6000))this.card={icon:'🥁',title:`War bell: wave ${f.n}`,text:'Both armies regroup. Reinforcements are on offer.',b:performance.now()}}
@@ -1172,7 +1182,7 @@ class CastleSiege2 extends QuestGame{
     const go=y=>{this.sim.resolve(p.k,y);this.cardQ=null;this.lastT=performance.now();if(this.kind==='pnp'&&this.pmode==='turns'&&this.turn)this.orders();else this.panel()};$('#csYes').onclick=()=>go(true);$('#csNo').onclick=()=>go(false)}
   /* ---------- end of a battle ---------- */
   result(f){const sim=this.sim,st=sim.st,s=SV(),cs=st.cs;this.ph='result';this.mode='between';s.resume=null;s.stats.battles++;this.phases++;this.placing=null;this.spawnTool=null;this.paused=false;
-    let coins=0,head,sub='';const atkWon=f.w==='atk';const why={keep:'The keep has fallen.',tent:'The Command Tent burned down.',king:'The King has fallen.',relic:'The Crown Relic was held for 2 minutes.',wonder:'The Wonder stood for 2 minutes.',army:'The attacking army is broken.'}[f.why]||'';
+    let coins=0,head,sub='';const atkWon=f.w==='atk';const why={keep:'The keep has fallen.',tent:'The Command Tent burned down.',king:'The King has fallen.',relic:'The Crown Relic was held for 2 minutes.',wonder:'The Wonder stood for 2 minutes.',army:'The attacking army is broken.',retreat:'The attackers ran out of supplies and gave up the siege.'}[f.why]||'';
     if(this.kind==='camp'){const won=(this.me==='atk')===atkWon,custom=!!(this.o2&&this.o2.custom);coins=won?(custom?20:30+10*cs.id):10;s.coins+=coins;if(won){s.stats.wins++;if(!custom&&!cs.design)s.camp[this.me]=Math.max(s.camp[this.me],cs.id)}if(st.secrets.dragon===this.me){s.secrets.dragon=1;sub+=' 🐉 Dragon slain: the secret castle Ember Peak is open on the map!'}
       this.bonus+=won?60:25;head=won?(f.why==='relic'||f.why==='wonder'||f.why==='king'?`🏆 Victory at ${cs.name}!`:this.me==='atk'?`🏆 ${cs.name} has fallen! Your banner flies over the keep.`:`🏆 ${cs.name} holds! The attackers are beaten.`):(this.me==='atk'||f.why==='relic'||f.why==='wonder'||f.why==='king'?`💀 Defeat at ${cs.name}.`:`💀 ${cs.name} has fallen.`);
       if(!won)sub+=this.me==='atk'?' Tip: keep peasants working, advance your age, then send rams at the gate with crossbows behind them. Pikemen stop their cavalry.':' Tip: oil next to the gate wrecks rams, pikemen stop knights, pushers stop ladders, and scouts can raid their peasants.'}
@@ -2070,7 +2080,7 @@ function pages(){const C=['militia','sword','pike','inf','dig','archer','xbow','
   const row=k=>{const u=U[k],p=String(u.cnt||'').split('·').map(x=>x.trim());return`<tr><td class="u">${u.e} ${esc(u.n)}</td><td class="g">${esc(p[0]||'')}</td><td class="r">${esc(p[1]||'')}</td><td>${u.side==='atk'?'⚔️':u.side==='def'?'🛡️':'⚔️🛡️'}</td></tr>`};
   const heroTile=k=>{const h=H[k];return`<div class="tile"><h5>${h.e} ${esc(h.n)} <small style="color:#9ab0e0;font-weight:400">${esc(h.role)}</small></h5><p>${h.ab.map(a=>`<b>${esc(a[1])}</b>: ${esc(a[3])}`).join('<br>')}</p></div>`};
   return[
-  ['goal','🎯 Goal',ART.goal,`<h4>Two armies, one castle</h4><p><b>⚔️ Attackers</b> build a war camp around the <b>Command Tent</b>, raise an army and topple the <b>keep</b>.</p><p><b>🛡️ Defenders</b> hold the walls, then ride out and burn the attackers' <b>Command Tent</b>.</p><p>There is no battle clock: you win by beating the other side. An attacker who is broke and has no army left also loses.</p><p>The war bell rings every 100 seconds: a new wave, and a chance at a free squad.</p>`],
+  ['goal','🎯 Goal',ART.goal,`<h4>Two armies, one castle</h4><p><b>⚔️ Attackers</b> build a war camp around the <b>Command Tent</b>, raise an army and topple the <b>keep</b>.</p><p><b>🛡️ Defenders</b> hold the walls, then ride out and burn the attackers' <b>Command Tent</b>.</p><p>There is no battle clock: you win by beating the other side. An attacker who is broke and has no army left also loses, and computer attackers give up the siege after 40 minutes.</p><p>The war bell rings every 100 seconds: a new wave, and a chance at a free squad.</p>`],
   ['controls','🖱️ Controls',ART.controls,`<h4>Command your troops</h4><div class="ctl"><div><h5>🖱️ Mouse</h5>Click a soldier to select · double-click: all of that kind · drag from your troops for a box · click ground to move · click an enemy, wall or gate to attack · right-click also orders · wheel zooms · right-drag turns</div><div><h5>👆 Touch</h5>Tap to select · double-tap: all of that kind · <b>Box</b> button, then drag · tap ground to move · tap an enemy to attack · drag to pan · pinch to zoom · two-finger twist to turn</div><div><h5>⌨️ Keys</h5><span class="kbd">A</span> whole army · <span class="kbd">F</span> advance · <span class="kbd">H</span> hold · <span class="kbd">Tab</span> next hero · <span class="kbd">1</span><span class="kbd">2</span> abilities · <span class="kbd">Q</span><span class="kbd">E</span> turn · <span class="kbd">R</span> recenter · <span class="kbd">Esc</span> cancel · <span class="kbd">?</span> these cards</div></div><div class="ctl" style="margin-top:8px"><div><h5>🎯 Who am I targeting?</h5>Point at anything: it gets a ring and a tag, e.g. <b style="color:#ff8a78">Enemy Knight</b> · 80/120 HP, <i>click to attack</i>. The cursor shows what a click does: ⚔️ sword = attack · ➤ arrow = move · ⛏️ pick = gather · 🔨 hammer = build or repair.</div><div><h5>🔴 Attack orders</h5>Your selected troops draw a <b style="color:#ff6a5a">dashed red line</b> to their target, which gets a pulsing red ring and a <b>TARGET</b> label. When it falls you see <b style="color:#9cff8a">✔ Target down</b>. A faint line means a soldier is fighting on its own.</div><div><h5>🎨 Friend or foe</h5><b style="color:#ff8a78">Red</b> rings, bars and tags = attackers. <b style="color:#8cc0ff">Blue</b> = defenders. A green ring = selected. The side panel lists what you selected and its order, e.g. <i>Attacking: Enemy Gate</i>.</div></div><p style="margin-top:8px">Formations: <b>Line</b> +10% range · <b>Wedge</b> +25% melee · <b>Loose</b> half damage from boulders and oil.</p>`],
   ['economy','🌾 Economy',ART.economy,`<h4>Gather, build, train, advance</h4><ul><li><b>Peasants</b> gather 🌾 food (farms, berries), 🪵 wood, 🪨 stone and 🪙 gold and carry it home. Select them and tap a tree, rock, ore or farm. Idle peasants find work on their own.</li><li><b>Build</b>: open <b>Build</b> in the side panel, pick a building, tap your area. A Lumber Camp or Mining Camp next to the resource saves long walks.</li><li><b>Train</b>: tap the Barracks, Archery Range, Stable or Siege Workshop, then a troop. Train more peasants at your base.</li><li><b>Ages</b>: tap your keep or tent to advance: ${AGES.slice(1).join(' → ')}. Each age unlocks stronger troops; the Blacksmith upgrades weapons and armor.</li></ul>`],
   ['units','⚔️ Units & counters',ART.counters,`<h4>Every troop has a counter</h4><p>Archers beat foot troops · cavalry beats archers and siege · pikemen beat cavalry · swordsmen beat pikemen. Troops on walls and towers shoot farther and take less arrow damage.</p></div><div class="wide" style="max-height:260px;overflow:auto"><table><tr><th>Unit</th><th>Strong against</th><th>Weak against</th><th>Side</th></tr>${C.filter(k=>U[k]).map(row).join('')}</table>`],
@@ -2470,7 +2480,7 @@ const key0=GP.onKey;GP.onKey=function(k){if(k==='escape'&&this.kind==='tut'&&thi
 })();
 
 </script>
-<script src="shelf.js"></script>
+<script src="shelf.js?v=20261210b"></script>
 <script>
 /* ================= 🏰 CASTLE SIEGE STANDALONE: FINAL TOUCHES + BOOT =================
    Loaded after js/190-198. Wraps a few arcade-only bits without editing the game files:
