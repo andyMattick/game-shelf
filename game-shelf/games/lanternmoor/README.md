@@ -89,6 +89,16 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
   letters: `G.keysToTouch` turns E/F/J/H/M/I/Tab/Space into ✋ ★ 📜 🐴 🗺 🎒 ⚔️ in every prompt, toast, banner, card and
   canvas label; hints for keys with no touch control (G pickpocket, X pop honey bombs, R next bard) are left out. The
   smoke test fails if a touch screenshot shows a keyboard letter.
+- Sound on phones (Dec 10, 2026, Andy: "I didn't hear sound on the phone"): `G.audio()` runs on the first touch,
+  pointer, click or key and on later taps until the AudioContext is running (also after the phone locks). On iPhone it
+  sets `navigator.audioSession.type='playback'` and plays a silent looping `<audio>` (a tiny generated WAV) so the
+  silent switch doesn't mute the game. A "🔊 Sound on" note the first time; ☰ → Sound turns it off and on.
+- Where to go (Dec 10, 2026, Andy: "I can't see where to go"): the quest target's colour is gold for story quests, teal
+  for side and mount jobs, a group's colour for its jobs. Minimap: a pulsing marker, or an arrow on its edge with the
+  distance, and a dotted line along the roads (the same flow field the computer riders use). Big map: the same line.
+  Game screen: a big head-and-shaft arrow just in front of the rider, placed where the controls, the pill and the
+  message card don't cover it (the pill moves aside for it), and a chevron at the screen edge when the target is far
+  off screen. No quest: the minimap points at the nearest ringing bell. Code: the last block of `lm-world.js`.
 - A boat quest step no longer fails with "No boats here" when the pier boats are stored away (far off): it ties up a
   rowboat at the nearest water.
 
@@ -97,5 +107,5 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 `NODE_PATH=$(npm root -g) node tests/<file>`: `smoke.js` (phone, landscape, desktop: start, ride, fight, rescue quest,
 notoriety, save, reload, continue), `save.js`, `quests.js` (all 45 story quests, 5 Grand Quests and 40 group jobs play to the end; group jobs in every realm where the group lives, and standing moves the way the card says),
 `terms.js` (no city-crime words left in anything a player can read), `sim.js` and `pacing-test.js` (1,000 campaigns, split between a story-first player and players who side with each group; every kind must finish),
-`borrow.js` (walk up to one of every kind of mount and take it; ridden, Watch and clan mounts; the landed Watch griffin; the exceptions and their messages),
+`sound.js` (iPhone: sound unlocks on the first tap, silent-switch loop, hooves reach the audio graph, ☰ → Sound), `nav.js` (quest target colours, road route, arrow, steps, idle bell), `borrow.js` (walk up to one of every kind of mount and take it; ridden, Watch and clan mounts; the landed Watch griffin; the exceptions and their messages),
 `engine.js`, `video.js` (phone video), `make-cover.js`. Plus `node shelf-repo/pipeline/checks/run-all.mjs <folder>`.
