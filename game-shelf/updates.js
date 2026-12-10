@@ -37,6 +37,10 @@ window.ARCADE_UPDATES = {
  "last-stand": [
   {
    "date": "2026-12-09",
+   "text": "The Grapes and the Reef, walls for every race, Provoked by trait, 13 new combined attacks"
+  },
+  {
+   "date": "2026-12-09",
    "text": "Last Stand stage 2: the Architects, the Swarm and the Chorus, Washington D.C. and San Antonio, all 15 combined attacks, Last city standing and hard retuned"
   },
   {
