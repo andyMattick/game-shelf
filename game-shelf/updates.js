@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "lanternmoor": [
   {
    "date": "2026-12-10",
+   "text": "One message at a time on phones, nothing over the rider, touch icons instead of keyboard letters"
+  },
+  {
+   "date": "2026-12-10",
    "text": "Horses ride like horses (point the stick to go), and every mount can be borrowed"
   },
   {
