@@ -9,6 +9,10 @@ window.ARCADE_UPDATES = {
  "castle-siege": [
   {
    "date": "2026-12-10",
+   "text": "Sideways tip, fairer Conquest, battles always end, 2x speed, iPhone full screen, bigger buttons, new cover"
+  },
+  {
+   "date": "2026-12-10",
    "text": "Added to the shelf: Justin Mattick's castle battle game, with save and continue, phone fixes and the shelf's tests"
   }
  ],
