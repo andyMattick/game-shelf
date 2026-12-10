@@ -1,5 +1,5 @@
 {
- "game": "castle-siege",
+ "game": "shelf",
  "made": "2026-12-10",
  "api": "api.js",
  "load": [
@@ -29,10 +29,10 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 264,
+   "steps": 412,
    "over": true,
-   "finalHash": "5d1b7207",
-   "kb": 88
+   "finalHash": "405d156e",
+   "kb": 99
   },
   {
    "file": "golden-8919.json",

@@ -29,13 +29,14 @@ wheel to zoom, right-drag or Q/E to turn; Space pauses, A selects all, H holds, 
 | File | What it is |
 |---|---|
 | `index.html` | Justin's game as uploaded (all its scripts inline), with the changes below |
-| `rules.js` | The rules engine (CS2.Sim), moved out of `index.html` unchanged so the shelf's checks and a Unity port can load it on its own |
+| `rules.js` | The rules engine (CS2.Sim), moved out of `index.html` so the shelf's checks and a Unity port can load it on its own (changed only by items 6 and 7 below) |
 | `shelf.js` | The Game Shelf bridge (Continue card, pause sheet, score pad, back link, credit). It wraps the game's methods; no game code is edited |
 | `config.js`, `net.js`, `save.js`, `lobby.js` | The shelf kit (copied unchanged from `arcade-kit/`) |
 | `api.js`, `headless.js` | The engine API for the pipeline checks, golden replays and a Unity port. The browser never loads them |
 | `unity/golden/` | Golden replays: whole all-AI battles a port must reproduce exactly |
 | `cover.jpg` | The shelf cover (made by `tests/make-cover.js` from a real battle) |
-| `licenses/` | The licences of the two bundled 3D libraries |
+| `fonts/` | Cardo Bold and Italic (SIL OFL 1.1), the cover's lettering, used by `tests/make-cover.js` |
+| `licenses/` | The licences of the two bundled 3D libraries and the Cardo font |
 | `tests/` | Browser and engine tests (below); not copied to the shelf |
 
 ## What changed for the shelf, and why
@@ -51,9 +52,52 @@ wheel to zoom, right-drag or Q/E to turn; Space pauses, A selects all, H holds, 
 3. **Credit:** "A game by Justin Mattick" on the menu (the game's title screen), on the cover and in the shelf entry.
 4. **Phone fixes** (CSS only, in one marked block at the end of the page's `<style>`; the board, camera and view are untouched):
    the two-column command cards ran off the right edge of the panel on phones (now they shorten with "…" as intended);
-   in phone portrait the header now fits one row; on touch screens every button is at least 44 px. One exception:
-   Menu and Full screen over a battle in phone landscape stay at the game's size, because making them taller would
-   mean shrinking the board.
+   in phone portrait the header now fits one row; on touch screens every button is at least 44 px, Menu and Full
+   screen over a battle in phone landscape too (second round, below).
+
+### Second round (Dec 10, 2026: Andy's notes from the first build, "fix them as you see fit")
+
+5. **Phone held upright:** a friendly "Tip: turn your phone sideways for the best view of the battle" bar with a
+   "Got it" button (`shelf.js`). It sits above the page, so it never covers a button; it shows only on a phone in
+   portrait, and "Got it" hides it for good (`localStorage castleSiege.rotateHint`). Portrait still plays as before.
+6. **Conquest balance** (`rules.js`, Conquest only): attackers won about 11% of all-computer Conquest battles. Now
+   every load of food, wood, stone or gold the attackers' peasants bring to camp, and every farm's food, counts
+   1.4 times (`CONQ_SUPPLY`, "supply lines"); fields and mines don't run out faster. The other three ways to win
+   multiply by exactly 1, so they play exactly as before (the relic and wonder golden replays are unchanged).
+   This applies to a person attacking in Conquest too. Measured: see "Conquest win rates" below.
+7. **Every battle ends** (`rules.js` checkOver): healers can't fight, so an attacker down to heroes and healers with no
+   money now loses ("The attacking army is broken"), where before the battle sat still; and a computer attacker that
+   hasn't taken the keep after 40 minutes (`SIEGE_MAX`) gives up the siege, after a one-minute warning card for a
+   person defending ("The attackers ran out of supplies and gave up the siege"). A person attacking is never timed
+   out, nor is the sandbox with free resources. Before, about 1 all-computer Conquest battle in 7 never ended.
+   `tests/stall-test.js` covers both.
+8. **2x speed** in campaign battles and both 2-player modes (Turns and Live), a ⏩ 2x button in the command bar
+   (`index.html`, `spdBtn`). It only runs the same rules faster (the same 0.05 s steps), and in Turns the 20 seconds
+   of battle are game seconds, so they pass twice as fast at 2x too. Not in the tutorials (they teach step by step);
+   the sandbox keeps its own 0.5x to 3x row. Castle Siege has no online play, so there is nothing to keep in sync.
+9. **Full screen** is feature-detected: where the browser has no Fullscreen API (iPhone Safari), the button is hidden;
+   full screen is never faked. Safari on iPad uses its `webkit` version.
+10. **44 px in phone landscape:** Menu and Full screen over a battle are 44 px tall; the row above the board that holds
+    them and the coin pills grows to 44 px and the pills move right. On phones the board is limited by its width, so it
+    keeps its size and nothing sits on the battlefield.
+11. **Cover:** remade with Cardo (SIL Open Font License 1.1), bundled in `fonts/` (no font service), with "by Justin
+    Mattick" under the title. The picture is still a real battle in the game's own camera.
+
+
+#### Conquest win rates (all-computer battles, Dec 10, 2026)
+
+Conquest battles from the engine API (the seed picks the castle, so all 12 campaign castles), the same seeds before and after:
+
+| | battles | attackers win | defenders win | never ended |
+|---|---|---|---|---|
+| before | 100 | 11 (11%) | 75 | 14 |
+| after (`CONQ_SUPPLY` 1.4, and every battle ends) | 120 | 51 (42.5%) | 69 (22 of them at the 40-minute limit) | 0 |
+
+On the 100 seeds both runs share: 11 attacker wins before, 40 after. Battles are chaotic, so the rate jumps a lot near
+this setting: on the same 34 seeds 1.40, 1.43 and 1.45 gave 24%, 56% and 41% (over 72 to 75 battles, 1.43 gave 56% and
+1.45 gave 49%). 1.4 over 120 battles is in the 35 to 45% target. The other modes play the same battles step for step
+(checked on 12 Regicide, Relic and Wonder seeds), except two that used to run past 40 minutes: one never ended, and
+one Regicide battle the attackers won at 45:09 now ends at 40:00 with the defenders' win.
 
 Nothing else changed. No claude.ai leftovers were found (no `window.storage`, `window.claude.complete` or Anthropic API
 calls). The game needs no network: everything is in the folder. Google Fonts (Cinzel, Lexend, Russo One) load when
@@ -67,6 +111,7 @@ online and fall back to Georgia and the system sans-serif offline, as on the oth
 | three.js r128 (the fallback view) | MIT | inline in `index.html` (its notice kept); `licenses/three.js-MIT.txt` |
 | Manifold (manifold-3d) | not included | only a URL inside Babylon's optional CSG2 feature, which the game never calls: nothing is fetched (the browser tests block every off-machine request) |
 | Cinzel, Lexend, Russo One | SIL Open Font License 1.1 | loaded from Google Fonts, not bundled |
+| Cardo (cover lettering) | SIL Open Font License 1.1 | `fonts/Cardo-Bold.ttf`, `fonts/Cardo-Italic.ttf`; `licenses/Cardo-OFL-1.1.txt` |
 | Everything else (rules, AI, toy kit, screens, art drawn in code, sound) | Justin Mattick's own | |
 
 ## Tests
@@ -75,8 +120,9 @@ online and fall back to Georgia and the system sans-serif offline, as on the oth
 node tests/sim.js                     # all-AI battles on all 12 campaign castles, invariants, replay + save checks (about 4 min)
 node tests/sim.js full 1000           # the 1,000-battle soak (hours; run in the background)
 node tests/pacing-test.js             # the AI's troops walk, they never jump across the field
+node tests/stall-test.js              # every battle ends: heroes and healers alone lose; a computer attacker gives up at 40:00 (about 1.5 min)
 NODE_PATH=$(npm root -g) node tests/smoke.js       # phone portrait, phone landscape, desktop: play, save, reload, continue, win
-NODE_PATH=$(npm root -g) node tests/save-test.js   # pause sheet, ?resume=1, the replace question, the ✕
+NODE_PATH=$(npm root -g) node tests/save-test.js   # pause sheet, ?resume=1, the replace question, the ✕ (waits for 3 s of game time, not wall time)
 NODE_PATH=$(npm root -g) node tests/explain.js     # How to play cards, tutorial, Help
 NODE_PATH=$(npm root -g) node tests/make-cover.js  # remakes cover.jpg
 node ../../pipeline/checks/run-all.mjs .           # from shelf-repo: the shelf's checks

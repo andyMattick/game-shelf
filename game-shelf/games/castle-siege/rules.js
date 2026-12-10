@@ -20,6 +20,11 @@ const RES=['f','w','s','g'],RN={f:'Food',w:'Wood',s:'Stone',g:'Gold'},RE={f:'�
 const AGES=['','Outpost','Stronghold','Fortress'],AGE_C={2:{f:300,g:100},3:{f:500,s:100,g:300}},AGE_T={2:20,3:30};
 const TECH={m:['⚔️','Forged Blades','Melee troops +15% damage per level'],r:['🏹','Bodkin Arrows','Ranged troops +15% damage per level'],a:['🛡️','Mail Armor','All troops take 10% less damage per level']};
 const TECH_C=[{f:100,g:60},{f:200,g:150}],TECH_T=15,CARRY=10,RATE=1.1,FARM=.7,CAP=90,HOLD=120;
+const SIEGE_MAX=2400;/* Game Shelf: a computer attacker gives up after 40 minutes (see checkOver) */
+/* Game Shelf (Dec 2026): in Conquest the attackers' only way to win is to topple the keep, and the defenders won most
+   computer-vs-computer battles, so in Conquest (only) every load the attackers' peasants bring in (and every farm's food) counts CONQ_SUPPLY times.
+   The fields and mines don't run out any faster */
+const CONQ_SUPPLY=1.4,supply=(st,side)=>st.win==='conquest'&&side==='atk'?CONQ_SUPPLY:1;
 const WIN={conquest:['⚔️','Conquest','Topple the enemy keep, or burn the attackers\' Command Tent.'],regicide:['🤴','Regicide','Each side has a King. If he falls, his side loses.'],relic:['👑','Crown Relic','Carry the Crown Relic into your own territory and hold it for 2 minutes.'],wonder:['🏛️','Wonder','Reach the Fortress age, build a Wonder and keep it standing for 2 minutes.']};
 /* tags: foot / horse / ranged / siege / anti (anti-horse) / sword / raid / bolt / splash / climb / tunnel / bridge / worker / eng / healer / king / hero */
 const u_=o=>Object.assign({rate:1,rng:1.7,spd:3.2,tt:6,age:1,c:{},tags:['foot']},o);
@@ -118,7 +123,7 @@ const UP={
   hero:['⭐','Hero Gear','Heroes +20% health, abilities 10% faster',.2],
 };
 const UP_COST=[40,80,140];
-CS2.DATA={U,H,ST,CASTLES,UP,UP_COST,WOOD,RES,RN,RE,AGES,AGE_C,AGE_T,TECH,TECH_C,WIN,TERRAINS,BUILD_LIST,POOL,HOLD};
+CS2.DATA={U,H,ST,CASTLES,UP,UP_COST,WOOD,RES,RN,RE,AGES,AGE_C,AGE_T,TECH,TECH_C,WIN,TERRAINS,BUILD_LIST,POOL,HOLD,SIEGE_MAX};
 /* build zones: defender north half, attacker camp south. The strip between them is no-man's land. */
 CS2.BUILD={x0:2,x1:37,z0:1,z1:21};CS2.BUILD_ATK={x0:2,x1:37,z0:31,z1:46};
 /* ---------------- helpers ---------------- */
@@ -509,7 +514,11 @@ class Sim{
     if(st.win==='wonder'){for(const s of st.structs){if(s.type==='wonder'&&!s.broken&&s.bp>=1){if(!s.wt)s.wt=t;if(t-s.wt>=HOLD)return end(s.side,'wonder')}}}
     if(st.win==='relic'&&st.relic&&st.relic.side&&t-st.relic.since>=HOLD)return end(st.relic.side,'relic');
     /* an attacker with no troops, no peasants and no way to pay for more is beaten */
-    if(t>20&&!st.inf.atk){const any=live.some(u=>u.side==='atk'&&!u.hero&&!u.king);if(!any&&!st.queue.some(q=>q.side==='atk')&&!this.can('atk',U.worker.c)&&!st.structs.some(s=>s.side==='atk'&&s.q.length))return end('def','army')}}
+    /* Game Shelf (Dec 2026): a siege always ends. Two computer armies could grind on forever, so a computer attacker that
+       has not taken the keep after 40 minutes runs out of supplies and marches home: the defenders win (warned a minute ahead) */
+    if(t>=SIEGE_MAX&&st.ctrl.atk==='ai'&&st.aiMode.atk!=='off'&&!st.inf.atk)return end('def','retreat');
+    /* healers can't fight, so heroes and healers alone are no army (Game Shelf, Dec 2026: that left battles stuck) */
+    if(t>20&&!st.inf.atk){const any=live.some(u=>u.side==='atk'&&!u.hero&&!u.king&&!(U[u.type]&&U[u.type].tags.includes('healer')));if(!any&&!st.queue.some(q=>q.side==='atk')&&!this.can('atk',U.worker.c)&&!st.structs.some(s=>s.side==='atk'&&s.q.length))return end('def','army')}}
   relicStep(dt){const r=this.st.relic;if(!r)return;const t=this.st.t;if(r.at&&t<r.at)return;if(r.at){r.at=0;this.say('👑 The Crown Relic is unsealed! Grab it and carry it home.');this.emit({k:'relic',side:null})}
     if(r.c){const u=this.st.units.find(v=>v.id===r.c);if(!u||!this.alive(u)){r.c=null}else{r.x=u.x;r.z=u.z}}
     if(!r.c){const u=this.st.units.find(v=>this.alive(v)&&!v.king&&!SIEGE[v.type]&&v.state==='ok'&&!this.isW(v)&&!(U[v.type]&&U[v.type].tags.includes('healer'))&&Math.hypot(v.x-r.x,v.z-r.z)<1.6);if(u){r.c=u.id;this.say(`👑 The ${u.side==='atk'?'attackers':'defenders'} have the Crown Relic!`);this.emit({k:'relic',side:u.side})}}
@@ -526,15 +535,15 @@ class Sim{
     if(o.k==='drop'){let s=this.find(o.id);const c=u.carry;if(!s||s.cx==null||s.broken||s.bp<1||!c||c.n<1){u.order=o.then&&o.then.k?o.then:{k:'idle'};return true}
       if(!ST[s.type].drop||!ST[s.type].drop.includes(c.k)){s=this.dropFor(u.side,c.k,u);if(!s){u.order={k:'idle'};this.say('🧺 Peasants need a camp or base to drop off at.',u.side);return true}o.id=s.id}
       if(this.dS(u,s)>2.2){this.walkTo(u,s,spd,dt);return true}
-      st.res[u.side][c.k]+=c.n;st.stats.gathered[u.side]+=c.n;this.emit({k:'drop',id:u.id,r:c.k,n:Math.round(c.n),side:u.side,x:u.x,z:u.z});u.carry=null;u.order=o.then&&o.then.k?o.then:{k:'idle'};return true}
+      const got=c.n*supply(st,u.side);st.res[u.side][c.k]+=got;st.stats.gathered[u.side]+=got;this.emit({k:'drop',id:u.id,r:c.k,n:Math.round(got),side:u.side,x:u.x,z:u.z});u.carry=null;u.order=o.then&&o.then.k?o.then:{k:'idle'};return true}
     if(o.k==='gather'){u.lastG={k:'gather',id:o.id,r:o.r,farm:o.farm};
       if(o.farm){const f=st.structs.find(x=>x.id===o.id);if(!f||f.broken||f.side!==u.side){u.order={k:'idle'};return true}if(f.bp<1){u.order={k:'build',id:f.id,then:o};return true}
         if(Math.hypot(f.x-u.x,f.z-u.z)>1.8){this.walkPath(u,f.x+R(-.5,.5),f.z+R(-.5,.5),spd,dt);return true}
-        const g=FARM*dt*st.eco[u.side];st.res[u.side].f+=g;st.stats.gathered[u.side]+=g;u.work=t;u.carry={k:'f',n:3};u.face+=dt*.4;return true}
+        const g=FARM*dt*st.eco[u.side]*supply(st,u.side);st.res[u.side].f+=g;st.stats.gathered[u.side]+=g;u.work=t;u.carry={k:'f',n:3};u.face+=dt*.4;return true}
       const n=st.nodes.find(x=>x.id===o.id),c=u.carry;
       if(c&&c.n>0&&(c.n>=CARRY||!n||n.amt<=0||c.k!==n.k)){const dp=this.dropFor(u.side,c.k,u);if(!dp){u.order={k:'idle'};this.say('🧺 Peasants need a camp or base to drop off at.',u.side);return true}
         if(this.dS(u,dp)>2.2){this.walkTo(u,dp,spd,dt);return true}
-        st.res[u.side][c.k]+=c.n;st.stats.gathered[u.side]+=c.n;this.emit({k:'drop',id:u.id,r:c.k,n:Math.round(c.n),side:u.side,x:u.x,z:u.z});u.carry=null;return true}
+        const got=c.n*supply(st,u.side);st.res[u.side][c.k]+=got;st.stats.gathered[u.side]+=got;this.emit({k:'drop',id:u.id,r:c.k,n:Math.round(got),side:u.side,x:u.x,z:u.z});u.carry=null;return true}
       if(!n||n.amt<=0){const nn=this.nearNode(u,o.r||(n&&n.k));if(nn)u.order={k:'gather',id:nn.id,r:nn.k};else u.order={k:'idle'};return true}
       if(Math.hypot(n.x-u.x,n.z-u.z)>1.4){this.walkPath(u,n.x,n.z,spd,dt);return true}
       u.face=Math.atan2(n.x-u.x,n.z-u.z);u.work=t;const g=Math.min(n.amt,RATE*dt*st.eco[u.side]);n.amt-=g;if(!u.carry||u.carry.k!==n.k)u.carry={k:n.k,n:0};u.carry.n+=g;
@@ -628,6 +637,8 @@ class Sim{
       st.structs.forEach(s=>{if(s.side===p.hit&&!s.broken&&!ST[s.type].hq&&Math.hypot(s.x-p.x1,s.z-p.z1)<3.5){this.hurtS(s,20);if(WOOD[s.type])s.fire=st.t+10}})}}
   /* ===================== AI ===================== */
   ai(dt){const st=this.st,t=st.t;
+    /* Game Shelf: a person defending against the computer hears a minute before the attackers give up (checkOver) */
+    if(t>=SIEGE_MAX-60&&t-dt<SIEGE_MAX-60&&st.ctrl.atk==='ai'&&st.aiMode.atk!=='off'&&!st.inf.atk&&st.ctrl.def!=='ai'){this.emit({k:'card',icon:'🏳️',title:'The attackers are running out of supplies',text:'Hold the keep one more minute and they will give up the siege!'});this.say('🏳️ Hold one more minute: the attackers are giving up!','def')}
     /* the war bell: every 100 s a new wave (power moments for humans, AI attackers march) */
     if(t>=st.nextWave){st.wave++;st.nextWave=t+100;this.emit({k:'wave',n:st.wave})}
     st.queue=st.queue.filter(q=>{if(t<q.at)return true;const f=this.front(q.side),p=this.openNear(q.x!=null?q.x:f.x+R(-4,4),f.z,q.side);const u=this.spawn(q.k,q.side,p.x,p.z);
