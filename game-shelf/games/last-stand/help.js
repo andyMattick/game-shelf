@@ -23,13 +23,14 @@
 <li><b>Contact</b>: where you walked in or looked, the aliens must show what is there.</li>
 <li><b>Fight</b>: battles one at a time, in an order everyone sees. Then missions, the city check and the win check.</li>
 </ol>
+<p><b>Your goal: survive.</b> You can't win every fight early. Look for soft targets, supplies, rescues and cheap wins; hold out until help arrives (the count at the top). Once your Field Guide unlocks your counter-moves, push back.</p>
 <p>Nobody can peek. Each side seals its plan (a code that only matches that exact plan) before anyone opens theirs. Online, the room only ever holds those codes until the plans open.</p>
 <h3>Cards: control and surprise</h3>
 <ul>
-<li><b>Rally</b> (and Battle cry): a pool of new troops you place anywhere you hold the tower. Send them all to the city that is going badly.</li>
-<li><b>City cards</b> name a city: you pick the space there, even in a cut-off city.</li>
-<li><b>Zone cards</b> name an exact space.</li>
-<li><b>Roll cards</b> name a city and roll two dice: the first die picks the district (the number on the map), the second the letter (1-2 A, 3-4 B, 5-6 C; with two spaces, 1-3 A and 4-6 B). If aliens hold that space, your guerrillas ambush them at once.</li>
+<li><b>Reinforcements</b> (the Rally and Battle cry cards): new troops you place in any city whose radio tower you hold. Send them to the city that is going badly.</li>
+<li><b>Pop-ups where you pick the spot</b> name a city: you pick the space there, even in a cut-off city.</li>
+<li><b>Pop-ups at a set spot</b> name an exact space.</li>
+<li><b>Dice cards</b> name a city and roll two dice to pick the spot. If aliens hold it, your guerrillas ambush them at once.</li>
 <li>City events come the same three ways, good and bad: storms, power cuts, refugees, a crashed ship, fires, aftershocks, supply drops.</li>
 </ul>
 <p>Deck: ${R.GUERRILLA.reduce((n, c) => n + c.n, 0)} guerrilla cards, ${R.GUERRILLA.filter(c => c.kind === 'rally').reduce((n, c) => n + c.n, 0)} Rally (control), ${R.GUERRILLA.filter(c => ['city', 'zone', 'roll'].includes(c.kind)).reduce((n, c) => n + c.n, 0)} pop-ups (city, zone and roll: surprise), ${R.GUERRILLA.filter(c => c.kind === 'tactic').reduce((n, c) => n + c.n, 0)} tactics. Rally gives at most ${R.RALLY_CAP.medium} troops a round on medium (${R.RALLY_CAP.easy} on easy, ${R.RALLY_CAP.hard} on hard).</p>
@@ -48,6 +49,7 @@
 <ul>${Object.keys(R.TERRAIN).filter(k => k !== 'ok' && R.TERRAIN[k].stage !== 2).map(k => `<li><b>${R.TERRAIN[k].name}</b>: ${R.TERRAIN[k].line}</li>`).join('')}<li><b>Cratered road</b>: the road is cut (flyers still pass). A cut road changes the map.</li></ul>
 <p>What the newer races leave behind: a <b>cluster pod</b> (glossy pods grown onto a building, where captives wait on a countdown), a <b>burst pod</b> (an empty husk), <b>walls</b> across roads, a <b>stripped shell</b> (a gutted shell the Architects took apart for parts), the <b>Spire site</b>, <b>hive ground</b> (a nest), <b>scorched ground</b> (a burned nest: nothing nests there again) and the <b>wired block</b> (nobody hides there).</p>
 <p>Your own small changes: a <b>barricade</b> (3 rounds: you defend better and aliens must stop there), <b>rigging</b> a space to blow (it turns to rubble and hurts the aliens who walk in), and <b>collapsing</b> a tunnel to stop pursuit.</p>
+<p><b>Witnesses</b>: people you recover may have seen the aliens up close: captives freed from a pod or a pen, prisoners who escape, the crew of gear freed from a hijack, fighters who fall back from a lost battle, refugees. A witness gives a clue on the traits battles rarely show (Senses, Night, Lure, Morale break, Teamwork, Rewarded by, Provoked by), and sometimes a glimpse of an alien beacon. About 1 in 6 are muddled: their tip is marked unconfirmed and crosses nothing out. <b>Search for survivors</b>: fighters or a scout standing in rubble or a gutted shell can search it (once a space) for people who got away. Rescues pay twice.</p>
 <h3>Between the cities: two networks</h3>
 <p><b>Yours</b>, which everyone sees: highways and rail lines between the cities, each starting at a gateway space (a highway exit or a rail yard). Troops cross by an intact line from a gateway you hold; the trip takes a round. Each city's <b>radio tower</b> carries your radio: shared Field Guide notes, and Rally troops. A city is <b>cut off</b> when its lines are cut (no troop movement) and/or its tower is lost (no shared intel and no Rally there). The aliens there land more each round, and the survival clock moves 1 round further away.</p>
 <p><b>Theirs</b>, which you can't see: <b>${R.NET.name}</b>. Each alien race plants 1 to 3 link nodes in its city in secret. Two races can join in a combined attack only while both their links hold. You find nodes with your troops and scouts, intel cards and live captives; destroy every node in a city and its race goes quiet: no more combined attacks with it. On the overview, links you haven't confirmed are dotted.</p>
@@ -170,13 +172,17 @@
 
   // ---------- the guided tour (first game as the resistance) ----------
   const TOUR = [
-    { t: 'Three cities', x: 'Each tab up top is a city. Tap one to look at it; ◎ shows all three and the lines between them.', at: '#cityTabs' },
-    { t: 'The cards', x: 'Every round starts with cards, face up: the aliens\' landings, your guerrilla cards and an event in each city.', at: '#panel' },
-    { t: 'Place', x: 'Rally troops go to any city whose radio tower you hold. Tap a unit, then a space you hold. Then Done.', at: '#panel' },
-    { t: 'Plan', x: 'Tap your troops, then where they go. Red rings are attacks. Buttons below give the other orders. Then Done.', at: '#map' },
-    { t: 'Everyone at once', x: 'Nobody sees your plan until everyone is done. Then it all happens together, battles one at a time.', at: '#hint' },
-    { t: 'The Field Guide', x: 'Each alien race has 10 traits, new every war. 📖 strikes out values as clues come in. Share intel when 5 are filled: all right, they are verified; any wrong, it costs you.', at: '#guideBtn' },
-    { t: 'The clock', x: 'Hold out until this round. Missions bring it closer; losing a city\'s lines or tower pushes it away.', at: '#clockBox' }
+    { t: 'Survive', x: 'Aliens have landed in three cities. You can\'t win every fight. Hold out until help arrives, and push back once you know how they fight.', at: '#stage' },
+    { t: 'Hold out', x: 'This is how many rounds until help arrives. Missions (burn a nest, burst a pod, free prisoners) bring it sooner.', at: '#clockBox' },
+    { t: 'Your cities', x: 'Each tab is a city. Tap one to look at it; tap it again for its status in plain words. ◎ shows all three.', at: '#cityTabs' },
+    { t: 'Alerts', x: 'The badge counts what needs you now: people about to be shipped off, a city at risk. Tap it to jump there.', at: '#alertBtn' },
+    { t: 'One step at a time', x: 'This line says what to do now. First you place new troops, then you give orders. Press Done when you are happy.', at: '#hint' },
+    { t: 'This round\'s cards', x: 'New troops, pop-ups and city events. Tap the stack to read them one at a time.', at: '#cardStack' },
+    { t: 'Your advisors', x: 'Four advisors suggest moves with a reason. Do it sets the move up for you, Show me jumps the map there. They can be wrong.', at: '#advisors' },
+    { t: 'The map', x: 'Your troops are blue figures, aliens wear their own colours. Tap a block to see what it is. Tap your troops, then where they go.', at: '#map' },
+    { t: 'Everyone at once', x: 'Nobody sees your orders until everyone is done. Then it all happens together, battles one at a time.', at: '#hint' },
+    { t: 'The Field Guide', x: 'Your case file on each alien race. Clues and witnesses cross out what they can\'t be. Share intel to confirm 5 guesses at once.', at: '#guideBtn' },
+    { t: 'Radio and words', x: 'The last radio message is here; tap for the full log. Any dotted word explains itself when you tap it. The Glossary is in the menu.', at: '#ticker' }
   ];
   // achievements: one per victory level
   const ACH = Object.keys(R.LEVELS).map(k => ({ id: 'lvl-' + k, name: R.LEVELS[k].name, line: R.LEVELS[k].line }));

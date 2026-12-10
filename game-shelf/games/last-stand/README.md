@@ -115,6 +115,16 @@ leaves a **burnt-out shell** and lifts the fog around it for good; the Grapes gr
   the crews that broke the walls). It cools a point a round when no more walls fall. Tear walls down and face its fury,
   or let it build and lose the city.
 
+### Witnesses: rescues pay twice
+
+People you recover may have seen the aliens up close: captives freed from a pod or a pen, prisoners escaping a wreck,
+the crew of gear freed from a hijack, fighters falling back from a lost battle, refugees, and survivors found with the
+new **Search for survivors** order (fighters or a scout in rubble or a gutted shell, once a space). A witness gives a
+clue on the traits a battle rarely shows (Senses, Night, Lure, Morale break, Teamwork, Rewarded by, Provoked by), and 1
+in 4 also glimpsed a link node. About 1 in 6 are muddled: their tip is an unconfirmed tip that crosses nothing out. The
+Field Guide lists them: *Witness: Maria (freed from a pod): "After dark? Not 'Fights better'. I watched them all
+night."* At most one witness a city a round. Data: `R.WITNESS` (docs/ADDING-CONTENT.md).
+
 ### "Provoked by" (a trait any race can draw)
 
 A new Field Guide trait in the shared pool, rolled per war like the others: **Provoked by**, one of walls broken, its
@@ -256,6 +266,18 @@ grip is. Each result is an achievement.
   The Unseen's secret moves are checked where they matter (every space the humans walk into is sealed and opened), but
   their route between spaces isn't replayed by the audit.
 
+## The screen: plain words, one step at a time (docs/CLARITY.md)
+
+- **First game? Start here**: an easy war in which you lead one city and a partner runs the other two.
+- The top bar: the round, **Hold out N rounds**, one alert badge, the cities and the menu. Tap a city again for its
+  panel; tap any dotted word for its meaning (Menu → Glossary for all of them).
+- The map is an illustrated city (Menu → Simple map for the old view; Menu → 3D view).
+- One instruction and one main button a step; this round's cards as a small stack; the radio log as a one-line ticker.
+- **Four advisors** (alien expert, military, supply chief, communications) suggest moves with a reason: Do it, Show me,
+  Not now. They read only the public game state.
+- After each round, a short summary per city with what to do next. **Learn as you go** tips the first time things
+  happen.
+
 ## Files
 
 | File | What it is |
@@ -266,7 +288,10 @@ grip is. Each result is an achievement.
 | `content/races/*.js` | One file per race (Takers, Annihilators, Unseen, Architects, Swarm, the Chorus, the Grapes, the Reef) |
 | `engine.js` | The rules: pure and deterministic, JSON state, never names a city or a race |
 | `bots.js` | The human bot and one alien bot that plays any race from its data |
-| `help.js` | How to play, the 💡 advice line, the tour, likely targets, checklists |
+| `help.js` | How to play, the 💡 advice line (alien seats), the tour, likely targets, checklists |
+| `words.js` | Plain words: the glossary, the engine's text in plain words, short map labels, the end-of-round summary, Learn-as-you-go tips |
+| `advisors.js` | The four advisors and their portraits; suggestions from the public game state only |
+| `mapart.js` | The illustrated city map: blocks, streets, water, the city's fabric, terrain on the blocks |
 | `ui.js` | The screens |
 | `render3d.js` | The 3D city view (WebGL, no libraries) |
 | `glyphs.js` | Units, marks, space icons and nodes, drawn in code (the game's own; named so the shelf kit's `art.js` can never overwrite it) |
@@ -275,7 +300,8 @@ grip is. Each result is an achievement.
 | `docs/ADDING-CONTENT.md` | How to add a city, a race, a card, terrain or a combined attack |
 
 Old saves of Last Stand: 1999 can't carry over: the game shows a short note and starts fresh. The content version is in
-every save and online room (now 6); stage-1 (version 4) and stage-2 (version 5) saves and rooms load and carry on.
+every save and online room (now 7, for witnesses); stage-1 (4), stage-2 (5) and stage-3 (6) saves and rooms load and
+carry on.
 
 ## Tests
 
@@ -284,6 +310,11 @@ node tests/engine.js                          # every rule (stage-2 and stage-3 
 node tests/content-open.js                    # a made-up city and race, from data only, play whole wars
 node tests/explain.js                         # advice, intents, checklists, How to play
 node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh tests/balance.sh for all modes)
+node tests/witness.js 60                      # witnesses: honest unless muddled, the muddled rate, sources, no leaks
+node tests/advisors.js 60                     # the advisors: no leaks, valid advice, taking it wins at a fair rate
+node tests/words.js                           # plain words, summaries for every event, tips, Easy start, version-6 saves
+NODE_PATH=$(npm root -g) node tests/clarity.js          # a first game on a phone, landscape and desktop: overlaps, 44 px, no codes
+NODE_PATH=$(npm root -g) node tests/clarity-shots.js after p664,p844,land,desk   # before/after screenshots
 NODE_PATH=$(npm root -g) node tests/browser-round.js   # a full round on a phone and a desktop, screenshots, video
 NODE_PATH=$(npm root -g) node tests/smoke.js
 NODE_PATH=$(npm root -g) node tests/save-test.js

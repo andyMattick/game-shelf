@@ -511,7 +511,9 @@
       const r = st.req[i], e = (st.guide[r.c] || {})[s] || {}, ver = e.ver || {}, fo = e.fo || {};
       const opts = [];
       for (const f of seat.fields) { if (f === 'marks' || ver[f] != null) continue; for (const v of R.FIELDS[f].values) if (v !== V.vals[f] && !(fo[f] || []).includes(v) && !ans.outs.some(o => o.f === f && o.v === v)) opts.push([f, v]); }
-      ans.outs.push(opts.length ? (([f, v]) => ({ i, f, v }))(opts[ihash(V.key, st.round, i, r.c) % opts.length]) : { i, f: null, v: null });
+      // a witness speaks to the traits a battle rarely shows (R.WITNESS.fields), while one of those is still open
+      const wo = r.fields ? opts.filter(([f]) => r.fields.includes(f)) : [], use = wo.length ? wo : opts;
+      ans.outs.push(use.length ? (([f, v]) => ({ i, f, v }))(use[ihash(V.key, st.round, i, r.c) % use.length]) : { i, f: null, v: null });
     }
     if (q.combo) ans.cadj = E.comboAdj(V.vals.team);
     // the tells: each live sleeper flickers on its own schedule (honest: the audit checks it)
