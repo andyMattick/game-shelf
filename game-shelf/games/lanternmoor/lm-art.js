@@ -213,7 +213,8 @@ TC.drawVeh=(c,v,time,o)=>{const V=VT[v.t];if(!V)return;o=o||{};const z=v.z||0,ai
   const s=sprite(v.t,v.col,f);c.save();c.translate(v.x,v.y);
   /* shadow: the sprite's own silhouette, offset by height */const so=dragon?70:air?26:2.5+z*30;c.save();c.translate(so,so*1.3);c.rotate(v.ang);c.globalAlpha=air||dragon?.22:.32;c.drawImage(s.sh,-(V.len/2+s.P),-s.h/2,V.len+s.P*2,s.h);c.restore();
   if(air||dragon)c.translate(-6,-8);const sc=1+z*.55+(air?.08:0);c.scale(sc,sc);c.rotate(v.ang);
-  if(!air&&!dragon&&sp>30){const b=Math.sin(time*(8+sp/20)+(v.id||0))*.6;c.translate(0,b*.3)}
+  if(!air&&!dragon&&!V.water&&sp>12&&!v.wreck&&!(v.hp<=0)){/* gait: a walk barely rocks, a trot bobs, a gallop surges forward; the body leans into turns */
+    const ph=time*(5+sp/16)+(v.id||0),amp=sp<70?.35:sp<150?.8:1.4,ln=v.lean||0;c.rotate(ln*.14);c.translate(Math.sin(ph)*amp,ln*1.6);const k=1+Math.abs(Math.sin(ph))*.022*amp;c.scale(k,1+(k-1)*.5)}
   if(v.wheelie){c.translate(-3,0);c.scale(.92,1)}
   if(v.wreck||v.hp<=0&&!air&&!dragon){c.rotate(.25);c.globalAlpha=.9}
   c.drawImage(s.cv,-(V.len/2+s.P),-s.h/2,V.len+s.P*2,s.h);

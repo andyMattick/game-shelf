@@ -128,8 +128,21 @@ const _ov=G.drawOver;G.drawOver=(c,vis,t,cam,night)=>{_ov&&_ov(c,vis,t,cam,night
   const g=G.gate&&G.M?G.gate():null;if(g&&vis(g,200)){const vert=Math.abs(Math.sin(g.ang))>.5;for(const s of[-1,1]){const x=g.x+(vert?s*58:0),y=g.y+(vert?0:s*58);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(x+8,y+10,22,0,7);c.fill();c.beginPath();c.arc(x,y,20,0,7);c.fillStyle=LM.shadeFill(c,x,y,20,'#b4ad9f');c.fill();c.strokeStyle='rgba(30,22,14,.6)';c.lineWidth=1.5;c.stroke();c.fillStyle='#5a6a8a';c.beginPath();for(let k=0;k<8;k++)c.lineTo(x+Math.cos(k/8*6.283)*13,y+Math.sin(k/8*6.283)*13);c.closePath();c.fill();c.stroke()}}};
 /* fireballs: the dragon's rockets look like fire */
 const _ds=TC.drawShot;TC.drawShot=(c,s)=>{if(s.fb){_ds(c,Object.assign({},s,{k:'fireball'}));return}_ds(c,s)};
-/* camp objects: never mounted, never steered */
-const _en=G.enterVeh;G.enterVeh=(p,v)=>{if(v&&(VT[v.t].prop||VT[v.t].boss))return;return _en(p,v)};
+/* camp objects and dragons: never mounted, and the player is told why */
+const _en=G.enterVeh;G.enterVeh=(p,v)=>{if(v&&(VT[v.t].prop||VT[v.t].boss)){G.msg(VT[v.t].boss?'Nobody rides a dragon. Fight it!':VT[v.t].n+' is a camp object, not a mount. Smash it!','#f08a24',2);return}
+  /* the carriage you are escorting: your client's coachman keeps the reins */
+  if(v&&v.ai==='escort'){G.msg('That is your client\'s carriage. Its coachman keeps the reins: ride beside it and guard it','#4cc4b4',2.6);return}
+  /* someone else's hired coach */
+  if(v&&v.ai==='cab'&&G.cab&&G.cab.v===v&&G.cab.p!==p){G.msg('That coach is hired by the other player','#aaa',2);return}
+  return _en(p,v)};
+/* camp objects and dragons: say why ✋ did nothing when one is right there */
+const _tu=G.tryUse;G.tryUse=p=>{const n0=p.veh;_tu(p);if(p.veh||n0||p.room)return;for(const v of G.vehs){const V=VT[v.t];if(!(V.prop||V.boss)||v.wreck)continue;if(hyp(v.x-p.x,v.y-p.y)-V.len/2<(V.boss?50:30)){G.enterVeh(p,v);return}}};
+/* the Watch griffin lands at the Watch House when it gives up the chase, so it can be borrowed */
+const _upd=G.update;G.update=dt=>{_upd(dt);if(G.mode!=='play')return;
+  for(const v of G.vehs){if(v.t!=='heli')continue;
+    if(v.ai==='heli'&&v.leave&&!v.landing&&!G.vehs.some(o=>o.t==='heli'&&o.wasCop&&o.ai==='park')){const pl=(G.places||[]).find(q=>q.k==='police'),P=G.P[0];if(pl||P){const f=pl?G.free(pl.out.x+130,pl.out.y+30,"foot"):G.walkSpot(P.x,P.y,400,700);v.ai='heliLand';v.landing={x:f.x,y:f.y};v.wasCop=1;v.leave=0}}
+    if(v.ai==='heliLand'){const L=v.landing,d=hyp(L.x-v.x,L.y-v.y),a=Math.atan2(L.y-v.y,L.x-v.x);v.ang+=angD(v.ang,a)*Math.min(1,dt*2);const sp=Math.min(240,d*1.6);v.x+=Math.cos(a)*sp*dt;v.y+=Math.sin(a)*sp*dt;v.spd=sp;v.vx=v.vy=0;
+      if(d<6){v.ai='park';v.landed=1;v.spd=0;v.landing=0;v.x=L.x;v.y=L.y}}}};
 /* fists can crack camp objects too */
 const _fire=G.fire;G.fire=(p,dt)=>{if(p.cur==='fist'&&!p.veh&&p.cd<=0){const hx=p.x+Math.cos(p.ang)*20,hy=p.y+Math.sin(p.ang)*20;for(const v of G.vehs)if(VT[v.t].prop&&!v.wreck&&hyp(v.x-hx,v.y-hy)<VT[v.t].len/2+8){G.dmgVeh(v,12,'p');G.text(v,'THUMP','#fff')}}_fire(p,dt)};
 
@@ -146,7 +159,7 @@ if(touch){const st=document.createElement('style');st.textContent=`
 @media (orientation:landscape) and (max-height:500px){#tcStick{bottom:16px;left:258px}#tcA{bottom:28px;right:196px}#tcE{bottom:22px;right:276px}#tcF{bottom:110px;right:202px}#tcJ{bottom:104px;right:282px}}`;document.head.appendChild(st);
   const tc=document.createElement('div');tc.id='tc';tc.innerHTML='<div id="tcStick"><div id="tcKnob"></div></div><div class="tcb" id="tcA">⚔️<small>ATTACK</small></div><div class="tcb" id="tcE">✋<small>MOUNT / USE</small></div><div class="tcb" id="tcF">★<small>ACTION</small></div><div class="tcb" id="tcJ">📜<small>JOBS</small></div>';document.body.appendChild(tc);
   const V=G.virt[0],stick=$('tcStick'),knob=$('tcKnob');let sid=null;
-  const setStick=(dx,dy)=>{const m=Math.hypot(dx,dy),r=46,k=m>r?r/m:1;knob.style.transform=`translate(${dx*k}px,${dy*k}px)`;const nx=dx/r,ny=dy/r;V.lf=nx<-.32;V.rt=nx>.32;V.up=ny<-.32;V.dn=ny>.36};
+  const setStick=(dx,dy)=>{const m=Math.hypot(dx,dy),r=46,k=m>r?r/m:1;knob.style.transform=`translate(${dx*k}px,${dy*k}px)`;const nx=dx/r,ny=dy/r;V.lf=nx<-.32;V.rt=nx>.32;V.up=ny<-.32;V.dn=ny>.36;V.ax=dx*k/r;V.ay=dy*k/r;V.stick=m>0?1:0};
   stick.addEventListener('pointerdown',e=>{e.preventDefault();G.audio();sid=e.pointerId;stick.setPointerCapture(sid);const r=stick.getBoundingClientRect();setStick(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)});
   stick.addEventListener('pointermove',e=>{if(e.pointerId!==sid)return;const r=stick.getBoundingClientRect();setStick(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)});
   const off=e=>{if(e.pointerId!==sid)return;sid=null;setStick(0,0)};stick.addEventListener('pointerup',off);stick.addEventListener('pointercancel',off);
@@ -160,3 +173,47 @@ setInterval(()=>{const h=$('hud');if(!h||h.style.display==='none')return;const b
   const pr=$('prompt');if(pr&&G.touchUI){pr.style.bottom='auto';pr.style.top=((G.stackB||b+46)+6)+'px';pr.style.maxWidth='calc(100vw - 24px)';pr.style.whiteSpace='nowrap';pr.style.overflow='hidden';pr.style.textOverflow='ellipsis';pr.style.fontSize='14px';pr.style.padding='7px 14px';pr.style.textAlign='center'}},200);
 })();
 G.startTour=()=>G.offerTutorial&&G.offerTutorial(); /* the first-game guided tour is the 3-step tutorial */
+/* ---------- riding: land mounts go where you point (Andy, Dec 10, 2026: "Riding the horses is really weird") ----------
+   Justin's car physics (tank steering, reversing, drift, spin-outs, bouncing off walls) stays for the computer riders and
+   for jumps; the player's land mounts use this instead. Push the stick (or WASD / arrows) toward where you want to go on
+   the screen, allowing for the camera's turn: the mount turns smoothly to face it and goes. How far you push sets walk,
+   trot or canter; a full push reaches the same top speed as before, so races and timers stay fair (★ is still the gallop
+   burst on mounts that have one). Let go and it slows to a stop. Point behind it and it wheels round at a walk; carts and
+   coaches swing round in a wider arc. It never backs up more than a step, never slides sideways and stops at walls. */
+(()=>{
+const G=window.G,TC=G.TC,{VT}=TC,{R,clamp,hyp,angD}=G;
+const CART=new Set(['taxi','kart','van','truck','bus','ice','fire','ambulance','tow','garbage','sweeper','mixer','dump','tractor','swat','armored','tank','limo','pickup','hauler','bulldog','siege']);
+G.isCart=v=>CART.has(v.t);
+G.ride=(v,I,dt,top,acc)=>{const V=VT[v.t],p=G.P.find(q=>q.veh===v),cart=CART.has(v.t);
+  let ax=I.ax,ay=I.ay;if(ax==null){ax=(I.rt?1:0)-(I.lf?1:0);ay=(I.dn?1:0)-(I.up?1:0);const m=hyp(ax,ay);if(m){ax/=m;ay/=m}}
+  const mag=Math.min(1,hyp(ax,ay));v.spin=0;
+  /* a bump never sends it backwards: drop any backward push left by a collision */
+  if(!(v.jamT%1.6<.6&&v.jamT>0)){if(v.spd<0)v.spd=0;const fv=v.vx*Math.cos(v.ang)+v.vy*Math.sin(v.ang);if(fv<0){v.vx-=fv*Math.cos(v.ang);v.vy-=fv*Math.sin(v.ang)}}
+  /* where to go and how fast: the stick's screen direction turned by the camera, and how far it is pushed */
+  let want=v.ang,target=0;
+  if(mag>.18&&!(v.cut>0)){want=Math.atan2(ay,ax)-(p&&p.cam&&p.cam.rot||0);const f=clamp((mag-.18)/.72,0,1);target=top*(.2+.8*Math.pow(f,1.3))}
+  /* horse sense: if a wall, a prop or another mount is right ahead, step round it on the freer side */
+  if(target>0){const L=V.len/2+8+Math.min(Math.abs(v.spd),250)*.22,hit=a=>{const x=v.x+Math.cos(a)*L,y=v.y+Math.sin(a)*L;if(G.solid(x,y,'car'))return 1;for(const o of G.vehs){if(o===v||o.z>.3||VT[o.t].air||VT[o.t].water||Math.abs(o.x-x)>40||Math.abs(o.y-y)>40)continue;if(hyp(o.x-x,o.y-y)<VT[o.t].wid*.5+VT[o.t].len*.25+V.wid*.3)return 1}return 0};
+    const h0=angD(v.ang,want);if(Math.abs(h0)<.5&&hit(v.ang))for(const s of[.55,1.1]){const l=hit(v.ang-s),r=hit(v.ang+s);if(!(l&&r)){want=v.ang+(l?1:r?-1:h0>=0?1:-1)*(s+.15);break}}}
+  const err=angD(v.ang,want),ae=Math.abs(err);
+  if(ae>1.9)target=Math.min(target,top*(cart?.2:.1));else if(ae>.6)target*=1-.55*(ae-.6);/* wheel round at a walk; ease off into sharp turns */
+  if(I.hb)target=0;
+  /* turning: a horse pivots on its haunches even when standing; a cart has to roll to turn */
+  const sp=Math.abs(v.spd),r=Math.min(1,sp/(top||1));let rate=V.turn*(cart?1.1-.3*r:1.75-.6*r);if(cart&&sp<14)rate*=.3+.7*sp/14;
+  const w=clamp(err*6,-rate,rate),na=v.ang+w*dt;
+  let jam=0;if(G.fitsVeh(v,v.x,v.y,na))v.ang=na;else if(G.fitsVeh(v,v.x,v.y,v.ang+w*dt*.3))v.ang+=w*dt*.3;
+  else{/* near a wall: shuffle a hoof's width while pivoting (a horse turns on its haunches, not round its middle) */let done=0;for(let k=0;k<8&&!done;k++){const a2=k*Math.PI/4;for(const d of[3,6]){const x=v.x+Math.cos(a2)*d,y=v.y+Math.sin(a2)*d;if(G.fitsVeh(v,x,y,na)){v.x=x;v.y=y;v.ang=na;done=1;break}}}if(!done)jam=ae>.4}
+  if(jam){v.jamT=(v.jamT||0)+dt;target=v.jamT%1.6<.6?-top*.08:Math.max(target*.5,top*.12)}else if(v.jamT)v.jamT=Math.max(0,v.jamT-dt*.5);/* wedged with no room to turn: a step back, then try again */
+  v.lean=(v.lean||0)+(clamp(w/(V.turn*1.75),-1,1)*Math.min(1,sp/60)-(v.lean||0))*Math.min(1,dt*8);
+  /* speed toward the gait */
+  const a=acc*(.6+.4*G.grip(v));
+  if(v.spd<target)v.spd=Math.min(target,v.spd+a*dt*(v.spd<0?3:1));else v.spd=Math.max(target,v.spd-a*(I.hb?3.2:target>0?1:.75)*dt);
+  v.spd=clamp(v.spd,-top*.08,top);
+  /* no drift: it goes the way it faces (a bump from a cart fades in a moment) */
+  const k=Math.min(1,dt*20);v.vx+=(Math.cos(v.ang)*v.spd-v.vx)*k;v.vy+=(Math.sin(v.ang)*v.spd-v.vy)*k;
+  const s0=v.spd,x0=v.x,y0=v.y;G.moveVeh(v,dt);if(s0>15&&v.spd<0){v.spd=0;v.vx=v.vy=0}/* a wall stops it: no ricochet */
+  else if(v.spd>20&&dt>0){const fw=((v.x-x0)*Math.cos(v.ang)+(v.y-y0)*Math.sin(v.ang))/dt;if(fw<v.spd*.5)v.spd=Math.max(0,fw)}/* pressed against a wall: no running on the spot */
+  /* hooves: clip-clop in time with the gait, and dust at a canter or gallop */
+  if(sp>8&&!v.wreck&&v.hp>0){v.hoof=(v.hoof||0)-dt*(1.6+sp/38);if(v.hoof<=0){v.hoof=1;if(p&&p.id===0||G.two){const pit=cart?260:420;G.tone('triangle',pit+R()*60,0,.035,.022,pit*.6);G.noise(.025,.025,1500);if(r>.55)G.tone('triangle',pit*.9+R()*40,.06,.03,.018,pit*.5)}}
+    if(r>.6&&R()<dt*(cart?8:16)){const bx=v.x-Math.cos(v.ang)*V.len*.45,by=v.y-Math.sin(v.ang)*V.len*.45;G.parts.push({x:bx+(R()-.5)*V.wid*.6,y:by+(R()-.5)*V.wid*.6,vx:-Math.cos(v.ang)*30+(R()-.5)*20,vy:-Math.sin(v.ang)*30+(R()-.5)*20,life:.55,max:.55,col:'rgba(196,172,128,.55)',sz:4+R()*3,smoke:1})}}};
+})();
