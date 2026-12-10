@@ -496,7 +496,7 @@ VT.gold.secret=1;VT.hover.secret=1;VT.jetpack.secret=1;
 })();
 
 </script>
-<script src="lm-art.js?v=2"></script>
+<script src="lm-art.js?v=3"></script>
 <script>
 /* ===== Neon Asphalt: core (state, input, sound, players, vehicles, physics, combat, police) ===== */
 (()=>{
@@ -529,7 +529,32 @@ G.inp=pid=>{const two=G.two,v=G.virt[pid]||{};
   return anaIn({up:K.ArrowUp||v.up,dn:K.ArrowDown||v.dn,lf:K.ArrowLeft||v.lf,rt:K.ArrowRight||v.rt,fire:K.Slash||K.ControlRight||K.Numpad0||v.fire,hb:K.Slash||K.ControlRight||v.hb,act:KP.Period||v.act,use:KP.Enter||KP.ShiftRight||v.use,wp:KP.Comma||v.wp,horn:0},v)};
 G.clearKP=()=>{for(const k in KP)delete KP[k];for(const v of G.virt){v.use=0;v.act=0;v.wp=0}};
 /* ---------------- sound ---------------- */
-let AC=null;G.audio=()=>{if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state==='suspended')AC.resume()};
+/* ---- sound unlock (Andy, Dec 10, 2026: "I didn't hear sound on the phone") ----
+   Phones only let a page start Web Audio inside a tap, so G.audio() runs on the first touch/pointer/key and on every
+   later tap until the context is 'running' (it can be 'suspended' or 'interrupted' again after the phone locks or a
+   call). On iPhone, Web Audio plays on the ringer channel, so the silent switch mutes the whole game. Two fixes, both
+   started inside that first tap: navigator.audioSession.type='playback' (Safari 16.4+), and for older iOS a silent
+   looping <audio> element made from a tiny generated WAV, which moves the page to the playback channel. Every sound
+   (G.tone, G.noise and everything built on them) goes through this one AudioContext. */
+let AC=null,silentEl=null,sndToast=0;
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const silentWav=()=>{const n=4000,b=new Uint8Array(44+n),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');dv.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,8000,true);dv.setUint32(28,8000,true);dv.setUint16(32,1,true);dv.setUint16(34,8,true);w(36,'data');dv.setUint32(40,n,true);b.fill(128,44);
+  let s='';for(const x of b)s+=String.fromCharCode(x);return'data:audio/wav;base64,'+btoa(s)};
+G.audioState=()=>AC?AC.state:'none';G.audioInfo=()=>({state:G.audioState(),ios:IOS,silentLoop:silentEl?!silentEl.paused:null,session:navigator.audioSession?navigator.audioSession.type:null,toast:sndToast});
+G.audio=()=>{if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();AC.onstatechange=()=>{if(AC.state==='running'&&!sndToast)sndToast=1}}catch(e){}
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
+  if(IOS&&!silentEl)try{silentEl=document.createElement('audio');silentEl.setAttribute('playsinline','');silentEl.setAttribute('x-webkit-airplay','deny');silentEl.loop=true;silentEl.preload='auto';silentEl.src=silentWav()}catch(e){silentEl=null}
+  if(silentEl&&silentEl.paused&&!document.hidden){const pr=silentEl.play();if(pr&&pr.catch)pr.catch(()=>{})}
+  if(!AC)return;if(AC.state!=='running'){try{const pr=AC.resume();if(pr&&pr.then)pr.then(()=>{if(AC.state==='running'&&!sndToast)sndToast=1}).catch(()=>{})}catch(e){}
+    /* older iOS also wants a sound started inside the tap: one silent sample */
+    try{const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0)}catch(e){}}
+  else if(!sndToast)sndToast=1};
+['touchstart','touchend','pointerdown','pointerup','mousedown','click','keydown'].forEach(ev=>addEventListener(ev,()=>{if(!AC||AC.state!=='running'||silentEl&&silentEl.paused)G.audio()},{capture:true,passive:true}));
+/* locking the phone or switching apps: let go of the session, then pick it up again on return (or the next tap) */
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(silentEl)silentEl.pause()}else if(AC){G.audio()}});
+/* the first time sound is on, say so (once the game is being played, so the title screen doesn't eat the note) */
+setInterval(()=>{if(sndToast===1&&G.mode==='play'&&G.msg&&!(G.ui&&G.ui.isOpen&&G.ui.isOpen())){sndToast=2;G.msg(G.set.vol>0?'🔊 Sound on · ☰ → Sound to turn it off':'🔇 Sound is off · ☰ → Sound to turn it on','#7ec4e0',2.6)}},400);
 G.tone=(type,f,del,dur,vol,f2)=>{if(!AC||!G.set.vol)return;try{const t=AC.currentTime+(del||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime((vol||.05)*G.set.vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}};
 G.noise=(dur,vol,lp)=>{if(!AC||!G.set.vol)return;try{const n=AC.sampleRate*dur|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(R()*2-1)*(1-i/n);const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=lp||1200;const g=AC.createGain();g.gain.value=(vol||.2)*G.set.vol;s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}catch(e){}};
 G.sfx={shot:()=>{G.tone('triangle',190,0,.12,.06,90);G.noise(.05,.08,2500)},smg:()=>{G.tone('triangle',240,0,.07,.04,120);G.noise(.04,.05,4000)},boom:()=>{G.noise(.7,.5,500);G.tone('sine',90,0,.5,.12,30)},punch:()=>G.noise(.06,.15,800),coin:()=>{G.tone('square',988,0,.07,.04);G.tone('square',1319,.07,.1,.04)},
@@ -1468,7 +1493,7 @@ G.drawHud=(vp,p)=>{const x0=vp.x,y0=vp.y,w=vp.w,h=vp.h,t=G.time;c.save();c.begin
   c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=3;c.beginPath();c.arc(mx,my,mr,0,7);c.stroke();c.fillStyle='#fff';c.font='bold 11px sans-serif';c.textAlign='center';const na=-p.cam.rot-Math.PI/2;c.fillText('N',mx+Math.cos(na)*(mr-9),my+Math.sin(na)*(mr-9)+4);
   if(p.dead){c.fillStyle='rgba(120,0,0,.25)';c.fillRect(x0,y0,w,h)}if(p.hurt>0){c.fillStyle=`rgba(255,0,0,${p.hurt*.6})`;c.fillRect(x0,y0,w,h)}
   c.restore()};
-G.drawMsgs=()=>{const ms=G.msgs||[];c.save();c.textAlign='center';c.lineJoin='round';c.miterLimit=2;const tu=G.touchUI&&!G.two,ls_=tu&&SW>SH;
+G.drawMsgs=()=>{const ms=G.msgs||[];G.cardRect=null;c.save();c.textAlign='center';c.lineJoin='round';c.miterLimit=2;const tu=G.touchUI&&!G.two,ls_=tu&&SW>SH;
   /* phones: one column under the top bar: quest line, (dragon bar), prompt, then a single toast or the big banner */
   const top=(G.stackB||G.hudB||60);const ty=tu?(ls_?top+64:Math.max(top+58,SH-300)):SH*.68,by=tu?top+(ls_?72:66):SH*.36;
   const fit=(t,px,fam,wt)=>{let f=px;c.font=`${wt||'bold'} ${f}px ${fam}`;while(f>11&&c.measureText(t).width>SW-36){f--;c.font=`${wt||'bold'} ${f}px ${fam}`}};
@@ -1477,10 +1502,10 @@ G.drawMsgs=()=>{const ms=G.msgs||[];c.save();c.textAlign='center';c.lineJoin='ro
   if(tu){/* phones: one text item at a time (a banner, else a toast), in a dark card, never over the rider.
        Portrait: under the top bar and quest line, above the rider. Landscape: a column on the left, under the top bar. */
     const vp=G.views()[0],ry=vp.y+vp.h/2-G.camLift(vp),y0=Math.max(top,G.promptB||0)+8;
-    const bx=ls_?{cx:12+Math.min(250,SW/2-80)/2,w:Math.min(250,SW/2-80),y1:SH-142}:{cx:SW/2,w:SW-24,y1:ry-32};
+    const bx=ls_?{cx:12+Math.min(250,SW/2-80)/2,w:Math.min(250,SW/2-80),y1:SH-142}:{cx:SW/2,w:SW-24,y1:G.pillTop?Math.min(ry-32,G.pillTop-6):ry-32};
     const wrap=(t,font,w,n)=>{c.font=font;const ws=String(t).split(' '),L=[];let cur='';for(const x of ws){const tr=cur?cur+' '+x:x;if(c.measureText(tr).width<=w||!cur)cur=tr;else{L.push(cur);cur=x}}if(cur)L.push(cur);
       if(L.length>n){L.length=n;let l=L[n-1]+'…';while(l.length>2&&c.measureText(l).width>w)l=l.slice(0,-2)+'…';L[n-1]=l}return L};
-    const card=(h,col,a)=>{c.globalAlpha=a;c.fillStyle='rgba(16,11,6,.88)';c.beginPath();c.roundRect(bx.cx-bx.w/2,y0,bx.w,h,12);c.fill();c.strokeStyle=col;c.globalAlpha=a*.75;c.lineWidth=1.5;c.stroke();c.globalAlpha=a};
+    const card=(h,col,a)=>{G.cardRect={x:bx.cx-bx.w/2,y:y0,w:bx.w,h};c.globalAlpha=a;c.fillStyle='rgba(16,11,6,.88)';c.beginPath();c.roundRect(bx.cx-bx.w/2,y0,bx.w,h,12);c.fill();c.strokeStyle=col;c.globalAlpha=a*.75;c.lineWidth=1.5;c.stroke();c.globalAlpha=a};
     const room=Math.max(30,bx.y1-y0),b=G.bigT;
     if(b){const a=Math.min(1,b.life*2.5),sub=b.sub?tt(b.sub):'';let f=ls_?24:28,sl=[],h=0;
       for(let k=0;k<12;k++){c.font=`${f}px Cinzel,Georgia,serif`;const fits=c.measureText(b.t).width<=bx.w-20;sl=sub?wrap(sub,'600 13px Inter,system-ui,sans-serif',bx.w-22,f>20&&room>f+60?2:1):[];h=f+12+sl.length*17+(sl.length?6:0);if(fits&&h<=room||f<=15)break;f-=2}
@@ -1576,6 +1601,7 @@ const nearestV=types=>{const p=G.P[0];let b=null,bd=1e9;for(const v of G.vehs){i
 const setGps=(o,label)=>{G.gps={x:o.x,y:o.y,label,v:o.t&&VT[o.t]?o:null};G.gpsDock=0;G.msg('Arrow: '+label,'#7ec4e0',2);ui.close()};
 ui.drawer=(page)=>{const S=G.S,p=G.P[0],C=D.CITIES[S.city];ui.dismissable=1;let tiles=[],title='What can I do?';const T2=(t,d,k,fn,off)=>tiles.push({t,d,k,fn,off});
   if(!page){const m=G.mission;T2(m?'Current quest':'No quest running',m?m.def.title+' - '+(m.step?m.step.txt:''):'Find a ringing quest bell',m?'Tap: the arrow is already pointing':'',()=>{ui.close()});
+    T2(G.set.vol>0?'🔊 Sound: on':'🔇 Sound: off',G.set.vol>0?'Tap to turn all sound off':'Tap to turn sound back on','Volume: Pause → Settings',()=>{G.set.vol=G.set.vol>0?0:.6;G.saveSettings();G.audio();if(G.set.vol>0)G.sfx.coin();ui.drawer()});
     const ring=G.M.phones.filter((ph,i)=>G.ringing(i)).length;T2('Quest bells',ring+' ringing in '+C.n,'Story quests',()=>ui.drawer('phones'));
     T2('Mount jobs','Coach, healer, bucket brigade, bounty patrol','Steady gold',()=>ui.drawer('jobs'));T2('Activities','Races, cart smash, river runs, Grand Quest, melees, treasure coaches','Side adventures',()=>ui.drawer('acts'));
     T2('Shops','Tack shop, stables, horse market, hideout, blacksmith, tavern, apothecary','Where things are',()=>ui.drawer('places'));T2('Travel','Stagecoach, griffin, ferry or the King\'s Road',S.unlocked.length+'/5 realms open',()=>ui.drawer('travel'));
@@ -1745,7 +1771,7 @@ G.drawObjective=(c,vp,x0,y0,w,h,p)=>{const t=G.time,o=G.objInfo(p);if(o&&o.txt&&
   if(o&&!(G.two&&p.id&&o.idle)){const pw=Math.min(w-24,660),px=x0+w/2-pw/2,py=y0+Math.max(62,(G.hudB||0)+6),nar=pw<520;if(nar&&o.head)o.head=String(o.head).replace(/^.*?(\d+\/\d+)$/,'$1').replace(/^💡 /,'');
     c.font='bold 12px Cinzel,Georgia,serif';const hw0=c.measureText(o.head).width+16,rw0=o.g&&!o.idle?86:0;c.font=(o.idle?'600 14px':'bold 16px')+' Inter,sans-serif';const two=nar&&c.measureText(o.txt).width>pw-hw0-24-rw0;const ph=two?(o.idle?50:56):(o.idle?36:46);c.save();c.globalAlpha=o.idle?.88:1;c.fillStyle='rgba(10,11,16,.9)';rr(c,px,py,pw,ph,10);c.fill();c.strokeStyle=o.col;c.lineWidth=o.idle?1:2;c.stroke();
     c.font='bold 12px Cinzel,Georgia,serif';const hw=c.measureText(o.head).width+16;c.fillStyle=o.col;rr(c,px+6,py+6,hw,ph-12,7);c.fill();c.fillStyle='#000';c.textAlign='center';c.textBaseline='middle';c.fillText(o.head,px+6+hw/2,py+ph/2+1);
-    let rw=0;if(o.g&&!o.idle){rw=86;const dd=hyp(o.g.x-p.x,o.g.y-p.y),a=Math.atan2(o.g.y-p.y,o.g.x-p.x)+p.cam.rot;c.save();c.translate(px+pw-rw+16,py+ph/2);c.rotate(a);c.fillStyle=o.col;c.beginPath();c.moveTo(11,0);c.lineTo(-7,-8);c.lineTo(-3,0);c.lineTo(-7,8);c.closePath();c.fill();c.restore();
+    let rw=0;if(o.g&&!o.idle){rw=86;const dd=hyp(o.g.x-p.x,o.g.y-p.y),a=Math.atan2(o.g.y-p.y,o.g.x-p.x)+p.cam.rot;c.save();c.translate(px+pw-rw+16,py+ph/2);c.rotate(a);c.fillStyle=o.col;c.beginPath();c.moveTo(12,0);c.lineTo(2,-8);c.lineTo(2,-3);c.lineTo(-10,-3);c.lineTo(-10,3);c.lineTo(2,3);c.lineTo(2,8);c.closePath();c.fill();c.restore();
       c.font='bold 15px Cinzel,Georgia,serif';c.fillStyle='#fff';c.textAlign='left';c.fillText(dd<60?'HERE':M(dd)+' m',px+pw-rw+32,py+ph/2+1)}
     c.font=(o.idle?'600 14px':'bold 16px')+' Inter,sans-serif';c.fillStyle='#fff';c.textAlign='left';const av=pw-hw-24-rw;const cut=(s,f)=>{c.font=f;if(c.measureText(s).width>av){while(s.length>4&&c.measureText(s+'…').width>av)s=s.slice(0,-1);s+='…'}return s};
     if(two){const f=(o.idle?'600 13px':'bold 14px')+' Inter,sans-serif';c.font=f;const ws=String(o.txt).split(' ');let k=ws.length;while(k>1&&c.measureText(ws.slice(0,k).join(' ')).width>av)k--;const l1=ws.slice(0,k).join(' '),l2=cut(ws.slice(k).join(' '),f);c.fillText(l1,px+hw+16,py+ph/2-8);c.fillText(l2,px+hw+16,py+ph/2+10)}
@@ -1754,7 +1780,7 @@ G.drawObjective=(c,vp,x0,y0,w,h,p)=>{const t=G.time,o=G.objInfo(p);if(o&&o.txt&&
       c.font='bold 13px Cinzel,Georgia,serif';c.textAlign='center';c.fillStyle='rgba(10,11,16,.9)';rr(c,x0+w/2-38,py+ph+4,76,22,6);c.fill();c.fillStyle=low?'#e0533d':'#fff';c.fillText('⏱ '+Math.ceil(o.timer)+'s',x0+w/2,py+ph+16)}
     c.restore();if(!p.id)G.objB=G.stackB=py+ph+(o.timer>0?26:0)}
   /* big GPS arrow around the player */
-  const g=G.gpsTarget();if(g&&!p.room&&!p.cut&&!p.dead){const Z=G.zoomOf(vp),cam=p.cam,dx=g.x-p.x,dy=g.y-p.y,d=hyp(dx,dy);if(d>110){const a=Math.atan2(dy,dx)+cam.rot,sx=x0+w/2+(p.x-cam.x)*Z,sy=y0+h/2-G.camLift(vp)+(p.y-cam.y)*Z,r=84,pul=1+Math.sin(t*6)*.08;
+  const g=G.navArrow?null:G.gpsTarget();if(g&&!p.room&&!p.cut&&!p.dead){const Z=G.zoomOf(vp),cam=p.cam,dx=g.x-p.x,dy=g.y-p.y,d=hyp(dx,dy);if(d>110){const a=Math.atan2(dy,dx)+cam.rot,sx=x0+w/2+(p.x-cam.x)*Z,sy=y0+h/2-G.camLift(vp)+(p.y-cam.y)*Z,r=84,pul=1+Math.sin(t*6)*.08;
       c.save();c.translate(sx+Math.cos(a)*r,sy+Math.sin(a)*r);c.rotate(a);c.scale(pul,pul);c.shadowColor=g.col;c.shadowBlur=12;c.fillStyle=g.col;c.strokeStyle='#000';c.lineWidth=3;c.beginPath();c.moveTo(26,0);c.lineTo(-12,-18);c.lineTo(-4,0);c.lineTo(-12,18);c.closePath();c.fill();c.shadowBlur=0;c.stroke();c.restore();
       const lx=sx+Math.cos(a)*(r+40),ly=sy+Math.sin(a)*(r+40);c.font='bold 13px Cinzel,Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.strokeStyle='#000';c.strokeText(M(d)+' m',lx,ly);c.fillStyle='#fff';c.fillText(M(d)+' m',lx,ly)}}
   /* car health label under the speed bar */
@@ -2006,6 +2032,7 @@ ui.bigMap=()=>{ui.dismissable=1;const legend=Object.keys(CATS).map(k=>`<label st
   const draw=()=>{const c=cv.getContext('2d'),t=performance.now()/1000;c.drawImage(G.M.mini,0,0,cv.width,cv.height);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(0,0,cv.width,cv.height);icons=G.mapIcons().filter(i=>on(i.cat));
     for(const i of icons){const x=i.x*sc,y=i.y*sc;if(i.big){const k=(t*1.3)%1;c.strokeStyle=i.col||'#f0c040';c.lineWidth=5;c.globalAlpha=1-k;c.beginPath();c.arc(x,y,26+k*50,0,7);c.stroke();c.globalAlpha=1}
       c.globalAlpha=i.dim?.45:1;c.fillStyle=i.col?i.col:'rgba(10,11,16,.85)';c.strokeStyle=i===sel?'#fff':'rgba(255,255,255,.35)';c.lineWidth=i===sel?4:2;c.beginPath();c.arc(x,y,i.big?30:22,0,7);c.fill();c.stroke();c.font=(i.big?32:25)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.fillText(i.ic,x,y+1);c.globalAlpha=1}
+    G.drawRouteBig&&G.drawRouteBig(c,sc);/* the line from you to the target, over the icons */
     const p=G.P[0];c.save();c.translate(p.x*sc,p.y*sc);c.rotate(p.ang);c.fillStyle='#fff';c.strokeStyle='#000';c.lineWidth=3;c.beginPath();c.moveTo(26,0);c.lineTo(-16,-16);c.lineTo(-16,16);c.closePath();c.stroke();c.fill();c.restore();
     c.font='bold 22px Inter,sans-serif';c.fillStyle='#fff';c.textAlign='left';c.fillText('N ↑',12,28);if(ui.isOpen()&&$('bm')===cv)requestAnimationFrame(draw)};draw();
   cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*cv.width/r.width,my=(e.clientY-r.top)*cv.height/r.height;let b=null,bd=44;for(const i of icons){const d=hyp(i.x*sc-mx,i.y*sc-my);if(d<bd){bd=d;b=i}}sel=b;const inf=$('bmInfo');
@@ -3342,8 +3369,8 @@ if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.
 })();
 
 </script>
-<script src="lm-world.js?v=3"></script>
-<script src="lm-factions.js?v=3"></script>
+<script src="lm-world.js?v=4"></script>
+<script src="lm-factions.js?v=4"></script>
 <script src="shelf.js"></script>
 <script src="lobby.js"></script>
 <script>(function(){if(/\/games\//.test(location.pathname)){var s=document.createElement("script");s.src="../../arcade-report.js";document.head.appendChild(s)}})();</script>

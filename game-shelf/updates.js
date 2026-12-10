@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "lanternmoor": [
   {
    "date": "2026-12-10",
+   "text": "Sound works on phones (even with the iPhone silent switch on), and the minimap and screen always point to the quest target"
+  },
+  {
+   "date": "2026-12-10",
    "text": "One message at a time on phones, nothing over the rider, touch icons instead of keyboard letters"
   },
   {

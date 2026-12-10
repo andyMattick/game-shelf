@@ -172,8 +172,13 @@ if(touch){const st=document.createElement('style');st.textContent=`
   /* the ✋/★/📜 pill: short and close to the rider. Portrait: just under the rider (the space above is for the quest
      line and one message). Landscape: under the top bar, above the rider; messages go in the left column */
   G.placePrompt=()=>{const pr=$('prompt');if(!pr||!G.touchUI||G.two)return;pr.style.bottom='auto';const port=innerHeight>innerWidth,vp=G.views&&G.views()[0];
-    if(port){const ry=vp?vp.y+vp.h/2-G.camLift(vp):innerHeight/2;pr.style.top=Math.round(ry+34)+'px';pr.style.maxWidth='calc(100vw - 48px)';G.promptB=0}
-    else{pr.style.top=((G.stackB||G.hudB||60)+6)+'px';pr.style.maxWidth='56vw';G.promptB=pr.style.display!=='none'&&pr.innerHTML?pr.getBoundingClientRect().bottom:0}};
+    /* the quest arrow has right of way: if it points down (portrait) the pill goes just above the rider; if it points
+       up (landscape) the pill goes to the left column, above the message card */
+    const nd=G.navDir,shown=pr.style.display!=='none'&&pr.innerHTML;G.pillTop=0;
+    if(port){const ry=vp?vp.y+vp.h/2-G.camLift(vp):innerHeight/2,down=nd!=null&&Math.sin(nd)>.45;pr.style.left='50%';pr.style.transform='translateX(-50%)';pr.style.maxWidth='calc(100vw - 48px)';G.promptB=0;
+      if(down){const ph=shown?pr.offsetHeight||32:32;pr.style.top=Math.round(ry-36-ph)+'px';if(shown)G.pillTop=ry-36-ph}else pr.style.top=Math.round(ry+34)+'px'}
+    else{const up=nd!=null&&Math.sin(nd)<-.45;pr.style.top=((G.stackB||G.hudB||60)+6)+'px';if(up){pr.style.left='12px';pr.style.transform='none';pr.style.maxWidth=Math.min(250,innerWidth/2-80)+'px'}else{pr.style.left='50%';pr.style.transform='translateX(-50%)';pr.style.maxWidth='56vw'}
+      G.promptB=shown?pr.getBoundingClientRect().bottom:0}};
   /* last word on the pill (after every other prompt hook has run): touch icons, and hide it if nothing is left */
   addEventListener('load',()=>{const _uh=ui.hud;ui.hud=()=>{_uh();const pr=$('prompt');if(!pr||!G.touchUI||G.two)return;if(pr.style.display!=='none'){const h=pr.innerHTML,k=G.keysToTouch(h);if(k!==h)pr.innerHTML=k;if(!pr.textContent.trim())pr.style.display='none'}G.placePrompt()}})}
 /* keep the objective bar, banners and prompts below the top bar on every screen size */
@@ -224,4 +229,73 @@ G.ride=(v,I,dt,top,acc)=>{const V=VT[v.t],p=G.P.find(q=>q.veh===v),cart=CART.has
   /* hooves: clip-clop in time with the gait, and dust at a canter or gallop */
   if(sp>8&&!v.wreck&&v.hp>0){v.hoof=(v.hoof||0)-dt*(1.6+sp/38);if(v.hoof<=0){v.hoof=1;if(p&&p.id===0||G.two){const pit=cart?260:420;G.tone('triangle',pit+R()*60,0,.035,.022,pit*.6);G.noise(.025,.025,1500);if(r>.55)G.tone('triangle',pit*.9+R()*40,.06,.03,.018,pit*.5)}}
     if(r>.6&&R()<dt*(cart?8:16)){const bx=v.x-Math.cos(v.ang)*V.len*.45,by=v.y-Math.sin(v.ang)*V.len*.45;G.parts.push({x:bx+(R()-.5)*V.wid*.6,y:by+(R()-.5)*V.wid*.6,vx:-Math.cos(v.ang)*30+(R()-.5)*20,vy:-Math.sin(v.ang)*30+(R()-.5)*20,life:.55,max:.55,col:'rgba(196,172,128,.55)',sz:4+R()*3,smoke:1})}}};
+})();
+/* ---------- where to go (Andy, Dec 10, 2026: "I can't see where to go in the missions. Maybe put the arrow on the mini map")
+   - the quest target's colour: gold = story quest, teal = side job or mount job, a group's colour = that group's job
+   - minimap: a bright pulsing marker when the target is on it, else an arrow pinned to its edge with the distance;
+     a dotted line along the roads from you to the target. No quest: a smaller arrow to the nearest ringing bell
+   - big map: the same line
+   - game screen: a big arrow just in front of the rider, kept clear of the controls, the pill and the message card,
+     and a chevron at the screen edge when the target is off screen ---------- */
+(()=>{
+const G=window.G,TC=G.TC,D=G.D,{TS,N,W,VT}=TC,{clamp,hyp}=G;
+const TEALC='#4cc4b4',GOLDC='#f0c040';
+const _gt=G.gpsTarget;G.gpsTarget=()=>{const g=_gt();if(!g)return g;const m=G.mission;
+  if(m&&m.at&&g.x===m.at.x&&g.y===m.at.y){const f=m.g==='fac'&&m.def.fac&&D.FACTIONS[m.def.fac];g.col=f?f.col:m.g==='side'?TEALC:GOLDC;g.kind=m.g==='fac'?'group':m.g==='side'?'side':'story'}
+  else if(G.job&&G.job.at&&g.x===G.job.at.x)g.col=TEALC;return g};
+/* the target to show: the quest's, else (minimap only) the nearest ringing bell or teal side-job bell */
+G.navTarget=p=>{p=p||G.P[0];const g=G.gpsTarget();if(g)return Object.assign({hint:0},g);const o=G.objInfo&&G.objInfo(p);if(o&&o.g)return{x:o.g.x,y:o.g.y,col:o.col||TEALC,hint:1,label:o.txt};return null};
+/* road route: the flow field toward the target (the same one the computer riders use), walked from the player */
+let RC={k:'',f:null,t:-9,pts:null,pt:-9};
+G.navRoute=(p,g)=>{if(!g||!G.field)return null;const tx=Math.floor(g.x/TS),ty=Math.floor(g.y/TS),k=G.S.city+':'+tx+','+ty;
+  if(RC.k!==k||G.time-RC.t>3){RC.k=k;RC.t=G.time;try{RC.f=G.field(g.x,g.y)}catch(e){RC.f=null}RC.pt=-9}
+  if(!RC.f)return null;if(G.time-RC.pt<.25&&RC.pts)return RC.pts;RC.pt=G.time;
+  let x=p.x,y=p.y;const pts=[{x,y}];const i0=clamp(Math.floor(y/TS),0,N-1)*N+clamp(Math.floor(x/TS),0,N-1);if(RC.f[i0]<0){RC.pts=null;return null}
+  for(let s=0;s<400;s++){const q=G.flowStep(RC.f,x,y,1);if(Math.abs(q.x-x)<1&&Math.abs(q.y-y)<1)break;x=q.x;y=q.y;pts.push({x,y});if(hyp(x-g.x,y-g.y)<TS*1.5)break}
+  pts.push({x:g.x,y:g.y});RC.pts=pts;return pts};
+const M5=d=>Math.round(d/TS*5);
+/* minimap, inside its own clip and transform (world tiles x2) */
+const _mini=G.miniExtra;G.miniExtra=(c,dot,t,sc,p)=>{_mini&&_mini(c,dot,t,sc,p);p=p||G.P[0];const g=G.navTarget(p);if(!g)return;const k=sc/2;
+  if(!g.hint){const r=G.navRoute(p,g)||[{x:p.x,y:p.y},g];c.save();c.strokeStyle=g.col;c.globalAlpha=.85;c.lineWidth=2.2/k;c.setLineDash([3/k,3/k]);c.lineDashOffset=-(t*12)/k;c.beginPath();r.forEach((q,i)=>i?c.lineTo(q.x/TS*2,q.y/TS*2):c.moveTo(q.x/TS*2,q.y/TS*2));c.stroke();c.restore()}
+  const x=g.x/TS*2,y=g.y/TS*2,pu=(t*1.6)%1;c.save();c.translate(x,y);c.scale(1/k,1/k);
+  if(!g.hint){c.globalAlpha=1-pu;c.strokeStyle=g.col;c.lineWidth=3;c.beginPath();c.arc(0,0,6+pu*12,0,7);c.stroke();c.globalAlpha=1;c.fillStyle=g.col;c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(0,0,5.5,0,7);c.fill();c.stroke()}
+  else{c.globalAlpha=.9-pu*.6;c.strokeStyle=g.col;c.lineWidth=2;c.beginPath();c.arc(0,0,4+pu*7,0,7);c.stroke();c.globalAlpha=1;c.fillStyle=g.col;c.strokeStyle='#111';c.lineWidth=1.2;c.beginPath();c.arc(0,0,3.6,0,7);c.fill();c.stroke()}
+  c.restore()};
+/* minimap edge arrow + distance, in screen space after the HUD */
+const _hud=G.drawHud;G.drawHud=(vp,p)=>{_hud(vp,p);if(!G.M||p.room||p.cut||G.mode!=='play')return;const g=G.navTarget(p);if(!g)return;const c=G.c,x0=vp.x,y0=vp.y,w=vp.w,h=vp.h;
+  const mr=Math.min(86,w*.11),mx=x0+w-mr-18,my=y0+h-mr-18,sc=G.miniScale?(p.mmz?2.6/p.mmz:2.6):2.6,k=sc/2,r=p.cam.rot||0,dx=(g.x-p.x)/TS*2*k,dy=(g.y-p.y)/TS*2*k,ox=dx*Math.cos(r)-dy*Math.sin(r),oy=dx*Math.sin(r)+dy*Math.cos(r),od=hyp(ox,oy),d=hyp(g.x-p.x,g.y-p.y);
+  if(od<mr-9)return;/* on the minimap: the marker shows it */
+  const a=Math.atan2(oy,ox),big=!g.hint,R=mr-(big?11:9),ax=mx+Math.cos(a)*R,ay=my+Math.sin(a)*R,pul=big?1+Math.sin(G.time*6)*.12:1;
+  c.save();c.translate(ax,ay);c.rotate(a);c.scale(pul,pul);const s=big?1:.7;c.fillStyle=g.col;c.strokeStyle='#111';c.lineWidth=2.2;c.translate(-3*s,0);c.beginPath();c.moveTo(12*s,0);c.lineTo(3*s,-7.5*s);c.lineTo(3*s,-2.8*s);c.lineTo(-8*s,-2.8*s);c.lineTo(-8*s,2.8*s);c.lineTo(3*s,2.8*s);c.lineTo(3*s,7.5*s);c.closePath();c.fill();c.stroke();c.restore();
+  if(big){/* the distance sits just outside the rim by the arrow, or inside when that would leave the screen */let lx=mx+Math.cos(a)*(mr+16),ly=my+Math.sin(a)*(mr+12);if(lx<x0+24||lx>x0+w-24||ly<y0+10||ly>y0+h-10){lx=mx+Math.cos(a)*(R-22);ly=my+Math.sin(a)*(R-22)+1}c.save();c.font='bold 10px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';const tx=M5(d)+' m',tw=c.measureText(tx).width+8;c.fillStyle='rgba(10,11,16,.85)';c.beginPath();c.roundRect(lx-tw/2,ly-7,tw,14,6);c.fill();c.fillStyle='#fff';c.fillText(tx,lx,ly);c.restore()}};
+/* big map: the line from you to the target */
+G.drawRouteBig=(c,sc)=>{const p=G.P[0],g=G.gpsTarget();if(!p||!g)return;const r=G.navRoute(p,g)||[{x:p.x,y:p.y},g];c.save();c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=13;c.lineCap='round';c.lineJoin='round';c.beginPath();r.forEach((q,i)=>i?c.lineTo(q.x*sc,q.y*sc):c.moveTo(q.x*sc,q.y*sc));c.stroke();
+  c.strokeStyle=g.col||GOLDC;c.lineWidth=7;c.setLineDash([16,10]);c.stroke();c.restore()};
+/* rects the arrow must not sit under: the touch controls, the pill, the message card, the top bar, the minimap */
+let RECTS=[],rT=0;const ids=['tcStick','tcA','tcE','tcF','tcJ','prompt','bWpn','hud'];
+const rects=vp=>{if(performance.now()-rT>30){rT=performance.now();RECTS=[];for(const id of ids){const e=document.getElementById(id);if(!e||e.offsetParent===null&&getComputedStyle(e).position!=='fixed')continue;if(getComputedStyle(e).display==='none'||e.closest('#tc')&&getComputedStyle(document.getElementById('tc')).display==='none')continue;const b=e.getBoundingClientRect();if(b.width&&b.height)RECTS.push({x:b.left,y:b.top,w:b.width,h:b.height})}}
+  const L=RECTS.slice();if(G.cardRect)L.push(G.cardRect);const mr=Math.min(86,vp.w*.11);L.push({x:vp.x+vp.w-2*mr-18,y:vp.y+vp.h-2*mr-18,w:2*mr,h:2*mr});L.push({x:vp.x,y:vp.y,w:vp.w,h:(G.stackB||G.hudB||60)-vp.y});return L};
+const hits=(L,x,y,r)=>L.some(q=>x+r>q.x&&x-r<q.x+q.w&&y+r>q.y&&y-r<q.y+q.h);
+G.navArrow=1;
+const drawNav=(vp,p)=>{if(!p.id)G.navDir=null;if(!G.M||p.room||p.cut||p.dead||G.mode!=='play'||G.ui&&G.ui.isOpen&&G.ui.isOpen())return;const g=G.gpsTarget();if(!g)return;const c=G.c,t=G.time,Z=G.zoomOf(vp),cam=p.cam,r=cam.rot||0;
+  const scr=(wx,wy)=>{const dx=wx-cam.x,dy=wy-cam.y;return{x:vp.x+vp.w/2+(dx*Math.cos(r)-dy*Math.sin(r))*Z,y:vp.y+vp.h/2-G.camLift(vp)+(dx*Math.sin(r)+dy*Math.cos(r))*Z}};
+  const P0=scr(p.x,p.y),T=scr(g.x,g.y),d=hyp(g.x-p.x,g.y-p.y);if(d<110)return;const a=Math.atan2(T.y-P0.y,T.x-P0.x),touch=G.touchUI&&!G.two;if(!p.id){G.navDir=a;G.placePrompt&&G.placePrompt()}const L=rects(vp);
+  /* the big arrow in front of the rider */
+  /* the first distance from the rider where nothing covers it; if every spot is covered, the least covered one */
+  const ov=(x,y,r)=>L.reduce((s,q)=>s+Math.max(0,Math.min(x+r,q.x+q.w)-Math.max(x-r,q.x))*Math.max(0,Math.min(y+r,q.y+q.h)-Math.max(y-r,q.y)),0);
+  let best=null,bo=1e9;for(const R of[76,62,92,48,108,126,146]){const x=P0.x+Math.cos(a)*R,y=P0.y+Math.sin(a)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;const o=ov(x,y,touch?24:20);if(o===0){best={x,y};break}if(o<bo){bo=o;best={x,y}}}
+  if(!best)best={x:P0.x+Math.cos(a)*76,y:P0.y+Math.sin(a)*76};
+  const sz=touch?1.25:1,pul=1+Math.sin(t*6)*.07;c.save();c.translate(best.x,best.y);c.rotate(a);c.scale(sz*pul,sz*pul);
+  c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=6;c.fillStyle=g.col||GOLDC;c.strokeStyle='#120c06';c.lineWidth=4;c.lineJoin='round';/* a plain arrow (head and shaft) reads the right way at any angle; a dart shape looked like it pointed sideways */c.beginPath();c.moveTo(27,0);c.lineTo(4,-17);c.lineTo(4,-6.5);c.lineTo(-20,-6.5);c.lineTo(-20,6.5);c.lineTo(4,6.5);c.lineTo(4,17);c.closePath();c.stroke();c.shadowBlur=0;c.fill();
+  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=1.6;c.stroke();c.restore();
+  /* distance under the arrow, in a small dark pill */
+  {const lx=best.x-Math.cos(a)*0+0,ly=best.y+(Math.sin(a)>.3?-30:30)*sz,tx=M5(d)+' m';c.save();c.font='bold 12px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';const tw=c.measureText(tx).width+12;c.fillStyle='rgba(10,11,16,.85)';c.beginPath();c.roundRect(lx-tw/2,ly-9,tw,18,8);c.fill();c.fillStyle='#fff';c.fillText(tx,lx,ly+.5);c.restore()}
+  /* off screen: a chevron at the edge where it lies, clear of the top bar and the controls */
+  const top=(G.stackB||G.hudB||60)+(touch?14:10),port=vp.h>vp.w,bot=vp.y+vp.h-(touch?(port?286:150):40),lft=vp.x+18,rgt=vp.x+vp.w-18;
+  if(T.x>lft&&T.x<rgt&&T.y>top&&T.y<bot)return;
+  let s=1e9;const ux=Math.cos(a),uy=Math.sin(a);if(ux>0)s=Math.min(s,(rgt-22-P0.x)/ux);if(ux<0)s=Math.min(s,(lft+22-P0.x)/ux);if(uy>0)s=Math.min(s,(bot-22-P0.y)/uy);if(uy<0)s=Math.min(s,(top+22-P0.y)/uy);if(s<150||hyp(T.x-P0.x,T.y-P0.y)<s*1.4)return;/* just past the edge or close to the rider: the big arrow says it */
+  let cx=P0.x+ux*s,cy=P0.y+uy*s;if(G.cardRect&&hits([G.cardRect],cx,cy,22))cy=G.cardRect.y+G.cardRect.h+26;
+  c.save();c.translate(cx,cy);c.fillStyle='rgba(16,11,6,.88)';c.strokeStyle=g.col||GOLDC;c.lineWidth=2.5;c.beginPath();c.arc(0,0,19,0,7);c.fill();c.stroke();c.rotate(a);c.fillStyle=g.col||GOLDC;c.beginPath();c.moveTo(12,0);c.lineTo(1,-9);c.lineTo(1,-3.5);c.lineTo(-10,-3.5);c.lineTo(-10,3.5);c.lineTo(1,3.5);c.lineTo(1,9);c.closePath();c.fill();c.restore();
+  c.save();c.font='bold 11px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';const tx=M5(d)+' m',ty=cy+(uy<-.5?30:-30);c.lineWidth=3;c.strokeStyle='#000';c.strokeText(tx,cx,ty);c.fillStyle='#fff';c.fillText(tx,cx,ty);c.restore()};
+const _dm=G.drawMsgs;G.drawMsgs=()=>{_dm();if(!G.views)return;for(const vp of G.views())if(vp.p)drawNav(vp,vp.p)};
 })();
