@@ -1,0 +1,3236 @@
+{
+ "FACTIONS": {
+  "crown": {
+   "n": "The Crown and the Watch",
+   "short": "the Watch",
+   "crest": "👑",
+   "col": "#d8b040",
+   "human": 1,
+   "who": "Sergeant Hale of the Watch"
+  },
+  "folk": {
+   "n": "Townsfolk and Guilds",
+   "short": "the townsfolk",
+   "crest": "🧺",
+   "col": "#7fbf5a",
+   "human": 1,
+   "who": "Guildmaster Pell"
+  },
+  "thieves": {
+   "n": "The Lantern Thieves' Guild",
+   "short": "the thieves",
+   "crest": "🗝️",
+   "col": "#9a7ac8",
+   "human": 1,
+   "who": "Quick Mags"
+  },
+  "goblin": {
+   "n": "Goblin clans",
+   "short": "the goblins",
+   "crest": "👺",
+   "col": "#b8323a",
+   "who": "a goblin boss in a red cap"
+  },
+  "kobold": {
+   "n": "Kobold tribes",
+   "short": "the kobolds",
+   "crest": "🦎",
+   "col": "#2f8a8a",
+   "who": "a kobold wreck-chief"
+  },
+  "skeleton": {
+   "n": "Skeleton crews",
+   "short": "the skeletons",
+   "crest": "💀",
+   "col": "#8a7aa8",
+   "who": "a very polite skeleton"
+  },
+  "wolf": {
+   "n": "Wolf-folk packs",
+   "short": "the wolf-folk",
+   "crest": "🐺",
+   "col": "#a0623a",
+   "who": "a grey wolf-folk elder"
+  },
+  "troll": {
+   "n": "Troll clans",
+   "short": "the trolls",
+   "crest": "🪨",
+   "col": "#5f7f8c",
+   "who": "a troll toll-keeper"
+  },
+  "orc": {
+   "n": "Orc warbands",
+   "short": "the orcs",
+   "crest": "🪓",
+   "col": "#8a3a1e",
+   "who": "an orc war-captain"
+  },
+  "vampire": {
+   "n": "Vampire courts",
+   "short": "the vampires",
+   "crest": "🦇",
+   "col": "#7a1f3a",
+   "who": "a pale steward in a cape",
+   "night": 1
+  }
+ },
+ "RIVALS": [
+  [
+   "crown",
+   "vampire"
+  ],
+  [
+   "crown",
+   "orc"
+  ],
+  [
+   "crown",
+   "thieves"
+  ],
+  [
+   "folk",
+   "troll"
+  ],
+  [
+   "folk",
+   "goblin"
+  ],
+  [
+   "folk",
+   "skeleton"
+  ],
+  [
+   "goblin",
+   "kobold"
+  ],
+  [
+   "wolf",
+   "vampire"
+  ],
+  [
+   "troll",
+   "orc"
+  ],
+  [
+   "skeleton",
+   "vampire"
+  ],
+  [
+   "kobold",
+   "thieves"
+  ]
+ ],
+ "RANKS": [
+  [
+   -100,
+   "Hated"
+  ],
+  [
+   -59,
+   "Hostile"
+  ],
+  [
+   -29,
+   "Wary"
+  ],
+  [
+   -9,
+   "Neutral"
+  ],
+  [
+   10,
+   "Friendly"
+  ],
+  [
+   30,
+   "Trusted"
+  ],
+  [
+   60,
+   "Champion"
+  ]
+ ],
+ "FJOBS": [
+  {
+   "fac": "crown",
+   "title": "Clear the King's Road",
+   "intro": "The {foe} pitched tents across the King's Road. Flatten their camp.",
+   "type": "Smash",
+   "steps": [
+    {
+     "k": "wreck",
+     "n": 3,
+     "vt": "tent",
+     "camp": "@foe",
+     "txt": "Smash the 3 {foe} tents"
+    }
+   ],
+   "pts": 5000,
+   "target": "@foe",
+   "foe": [
+    "orc",
+    "vampire",
+    "troll",
+    "goblin",
+    "skeleton"
+   ]
+  },
+  {
+   "fac": "crown",
+   "title": "Catch the Cutpurse",
+   "intro": "A guild cutpurse snatched the tax purse and fled on a pony. Bring it back.",
+   "type": "Chase",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "moto",
+     "txt": "Catch the cutpurse (knock him off his pony)"
+    },
+    {
+     "k": "collect",
+     "n": 1,
+     "txt": "Grab the tax purse"
+    }
+   ],
+   "pts": 4500,
+   "target": "thieves"
+  },
+  {
+   "fac": "crown",
+   "title": "Night Watch at the Gate",
+   "intro": "The {foe} are testing the town gate tonight. Stand with the Watch.",
+   "type": "Defend",
+   "steps": [
+    {
+     "k": "go",
+     "to": "gate",
+     "txt": "Get to the town gate"
+    },
+    {
+     "k": "ambush",
+     "n": 4,
+     "gang": "@foe",
+     "txt": "Hold the gate against the {foe}"
+    }
+   ],
+   "pts": 6000,
+   "target": "@foe",
+   "foe": [
+    "vampire",
+    "orc",
+    "troll",
+    "skeleton",
+    "goblin",
+    "kobold",
+    "wolf"
+   ]
+  },
+  {
+   "fac": "crown",
+   "title": "The King's Courier",
+   "intro": "Royal letters, four towers, no time. The Captain trusts you with this one.",
+   "type": "Race",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "txt": "Get a mount and reach the first tower"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 30,
+     "txt": "Courier: second tower"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 30,
+     "txt": "Courier: third tower"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 30,
+     "txt": "Courier: the castle"
+    }
+   ],
+   "pts": 9000,
+   "best": 1
+  },
+  {
+   "fac": "folk",
+   "title": "The Miller's Cart",
+   "intro": "The miller's flour cart has to cross {foe} country. Ride with it.",
+   "type": "Escort",
+   "steps": [
+    {
+     "k": "escort",
+     "to": "far",
+     "txt": "Escort the miller's cart (stay close)"
+    }
+   ],
+   "pts": 5500,
+   "target": "@foe",
+   "foe": [
+    "troll",
+    "goblin",
+    "skeleton",
+    "wolf",
+    "orc"
+   ]
+  },
+  {
+   "fac": "folk",
+   "title": "Stolen Lambs",
+   "intro": "The {foe} penned up the spring lambs. Let them out and bring them home.",
+   "type": "Rescue",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "txt": "Open the {foe} pen and free the lambs"
+    },
+    {
+     "k": "ambush",
+     "n": 3,
+     "gang": "@foe",
+     "txt": "The {foe} want their lambs back! Drive them off"
+    },
+    {
+     "k": "go",
+     "to": "pizza",
+     "txt": "Lead the lambs to the tavern yard"
+    }
+   ],
+   "pts": 6500,
+   "target": "@foe",
+   "foe": [
+    "goblin",
+    "troll",
+    "wolf",
+    "skeleton",
+    "orc",
+    "kobold"
+   ]
+  },
+  {
+   "fac": "folk",
+   "title": "The Orchard Boar",
+   "intro": "A boar the size of a cart is eating the orchards. The guild will pay.",
+   "type": "Hunt",
+   "steps": [
+    {
+     "k": "kill",
+     "n": 1,
+     "beast": "boar",
+     "hp": 360,
+     "txt": "Hunt the orchard boar"
+    }
+   ],
+   "pts": 5000
+  },
+  {
+   "fac": "folk",
+   "title": "The Harvest Fair Takings",
+   "intro": "The {foe} stole the harvest fair's takings on a wagon. Smash it, grab the coin.",
+   "type": "Smash and grab",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "armored",
+     "txt": "Smash the {foe} loot wagon"
+    },
+    {
+     "k": "collect",
+     "n": 3,
+     "txt": "Grab the coin sacks"
+    }
+   ],
+   "pts": 10000,
+   "best": 1,
+   "target": "@foe",
+   "foe": [
+    "goblin",
+    "troll",
+    "skeleton",
+    "orc",
+    "kobold",
+    "wolf",
+    "vampire"
+   ]
+  },
+  {
+   "fac": "thieves",
+   "title": "The Watch Ledger",
+   "intro": "The Watch keeps a ledger of everyone they want. Lift it from the watch house. Quietly.",
+   "type": "Quiet grab",
+   "steps": [
+    {
+     "k": "go",
+     "to": "police",
+     "quiet": 1,
+     "txt": "Sneak to the watch house and lift the ledger (stay out of sight)"
+    },
+    {
+     "k": "go",
+     "to": "tow",
+     "txt": "Bring the ledger to the horse market fence"
+    }
+   ],
+   "pts": 6000,
+   "target": "crown"
+  },
+  {
+   "fac": "thieves",
+   "title": "The Captain's Horse",
+   "intro": "The Watch captain's horse is the fastest in town. Borrow it, repaint it, lose the Watch.",
+   "type": "Race",
+   "steps": [
+    {
+     "k": "steal",
+     "vt": "police",
+     "txt": "Borrow the marked Watch horse"
+    },
+    {
+     "k": "deliver",
+     "to": "paint",
+     "txt": "Ride it to the tack shop for new colours"
+    },
+    {
+     "k": "lose",
+     "txt": "Shake off the Watch"
+    }
+   ],
+   "pts": 6500,
+   "target": "crown"
+  },
+  {
+   "fac": "thieves",
+   "title": "Spring Little Fen",
+   "intro": "Our lockpick Little Fen is stuck in the watch house cell. Get her out.",
+   "type": "Rescue",
+   "steps": [
+    {
+     "k": "go",
+     "to": "police",
+     "txt": "Get to the watch house"
+    },
+    {
+     "k": "wait",
+     "t": 5,
+     "txt": "Pick the cell lock (stay in the zone)"
+    },
+    {
+     "k": "lose",
+     "txt": "Lose the Watch with Little Fen"
+    }
+   ],
+   "pts": 7000,
+   "target": "crown"
+  },
+  {
+   "fac": "thieves",
+   "title": "The Counting House Coach",
+   "intro": "The treasure coach rolls tonight. Stop it, grab the coin, vanish.",
+   "type": "Smash and grab",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "armored",
+     "txt": "Stop the treasure coach"
+    },
+    {
+     "k": "collect",
+     "n": 4,
+     "txt": "Grab the coin sacks"
+    },
+    {
+     "k": "lose",
+     "txt": "Vanish: lose the Watch"
+    }
+   ],
+   "pts": 12000,
+   "best": 1,
+   "target": "crown"
+  },
+  {
+   "fac": "goblin",
+   "title": "Kobold Trap-Stones",
+   "intro": "Kobold trap-stones keep tripping our goats. Smash them!",
+   "type": "Smash",
+   "steps": [
+    {
+     "k": "wreck",
+     "n": 3,
+     "vt": "obelisk",
+     "txt": "Smash the 3 kobold trap-stones"
+    }
+   ],
+   "pts": 4500,
+   "target": "kobold"
+  },
+  {
+   "fac": "goblin",
+   "title": "Shiny Candlesticks",
+   "intro": "The chapel has shiny candlesticks. We want them. Don't get seen, big one.",
+   "type": "Quiet grab",
+   "steps": [
+    {
+     "k": "go",
+     "to": "cathedral",
+     "quiet": 1,
+     "txt": "Sneak in and snatch the candlesticks (stay out of sight)"
+    },
+    {
+     "k": "go",
+     "to": "far",
+     "txt": "Run them to the goblin drop"
+    }
+   ],
+   "pts": 5500,
+   "target": "folk"
+  },
+  {
+   "fac": "goblin",
+   "title": "The Goat Derby",
+   "intro": "Goblin goat derby! Four flags, no rules, one prize.",
+   "type": "Race",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "txt": "Get a mount and reach the start flag"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 28,
+     "txt": "Derby: flag two"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 28,
+     "txt": "Derby: flag three"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 28,
+     "txt": "Derby: the finish"
+    }
+   ],
+   "pts": 5000
+  },
+  {
+   "fac": "goblin",
+   "title": "The Big Market Raid",
+   "intro": "The boss wants the market wagon. Smash it, grab the pies and the coin, then run.",
+   "type": "Smash and grab",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "van",
+     "txt": "Smash the market wagon"
+    },
+    {
+     "k": "collect",
+     "n": 3,
+     "txt": "Grab the coin and the pies"
+    },
+    {
+     "k": "lose",
+     "txt": "Lose the Watch"
+    }
+   ],
+   "pts": 9000,
+   "best": 1,
+   "target": "folk"
+  },
+  {
+   "fac": "kobold",
+   "title": "The Goblin Loot Cart",
+   "intro": "Goblins stole our shiny rocks. They are on that cart. Smash it, get them back.",
+   "type": "Smash and grab",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "pickup",
+     "txt": "Smash the goblin loot cart"
+    },
+    {
+     "k": "collect",
+     "n": 2,
+     "txt": "Grab the shiny rocks"
+    }
+   ],
+   "pts": 5000,
+   "target": "goblin"
+  },
+  {
+   "fac": "kobold",
+   "title": "Lantern Oil Run",
+   "intro": "Our lantern-oil cart must reach the far side of town. Ride with it.",
+   "type": "Escort",
+   "steps": [
+    {
+     "k": "escort",
+     "to": "far",
+     "txt": "Escort the lantern-oil cart (stay close)"
+    }
+   ],
+   "pts": 5500
+  },
+  {
+   "fac": "kobold",
+   "title": "The Tunnel Boar",
+   "intro": "A boar got into our tunnels and will not leave. Chase it out for good.",
+   "type": "Hunt",
+   "steps": [
+    {
+     "k": "kill",
+     "n": 1,
+     "beast": "boar",
+     "hp": 320,
+     "txt": "Hunt the tunnel boar"
+    }
+   ],
+   "pts": 4500
+  },
+  {
+   "fac": "kobold",
+   "title": "Wreckers' Night",
+   "intro": "The {foe} want our caves. Stand with the tribe tonight.",
+   "type": "Defend",
+   "steps": [
+    {
+     "k": "go",
+     "to": "gate",
+     "txt": "Get to the old gate"
+    },
+    {
+     "k": "ambush",
+     "n": 5,
+     "gang": "@foe",
+     "txt": "Hold off the {foe}"
+    }
+   ],
+   "pts": 9000,
+   "best": 1,
+   "target": "@foe",
+   "foe": [
+    "goblin",
+    "skeleton",
+    "orc",
+    "troll",
+    "vampire",
+    "wolf"
+   ]
+  },
+  {
+   "fac": "skeleton",
+   "title": "Grave Goods",
+   "intro": "The chapel took back our captain's hat. We would like it again, please. Quietly.",
+   "type": "Quiet grab",
+   "steps": [
+    {
+     "k": "go",
+     "to": "cathedral",
+     "quiet": 1,
+     "txt": "Sneak in and lift the captain's hat (stay out of sight)"
+    },
+    {
+     "k": "go",
+     "to": "far",
+     "txt": "Bring it to the old graveyard"
+    }
+   ],
+   "pts": 5500,
+   "target": "folk"
+  },
+  {
+   "fac": "skeleton",
+   "title": "The Bone Post",
+   "intro": "Three bone letters, three tombs, one fast rider. You will do.",
+   "type": "Race",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "txt": "Get a mount and reach the first tomb"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 30,
+     "txt": "Bone post: second tomb"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 30,
+     "txt": "Bone post: last tomb"
+    }
+   ],
+   "pts": 4500
+  },
+  {
+   "fac": "skeleton",
+   "title": "Vampire Altars",
+   "intro": "The vampires put up night altars on our graveyard. Rude. Smash them.",
+   "type": "Smash",
+   "steps": [
+    {
+     "k": "wreck",
+     "n": 3,
+     "vt": "altar",
+     "txt": "Smash the 3 vampire altars"
+    }
+   ],
+   "pts": 5000,
+   "target": "vampire"
+  },
+  {
+   "fac": "skeleton",
+   "title": "The Abbot's Carriage",
+   "intro": "The Bone Abbot travels tonight. Ride beside his carriage. He tips well.",
+   "type": "Escort",
+   "steps": [
+    {
+     "k": "escort",
+     "to": "far",
+     "txt": "Escort the Bone Abbot's carriage (stay close)"
+    }
+   ],
+   "pts": 8500,
+   "best": 1
+  },
+  {
+   "fac": "wolf",
+   "title": "Thin the Thralls",
+   "intro": "The {foe} crept into our hunting grounds. Help us push them out.",
+   "type": "Defend",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "txt": "Meet the pack at the hunting ground"
+    },
+    {
+     "k": "ambush",
+     "n": 4,
+     "gang": "@foe",
+     "txt": "Drive off the {foe}"
+    }
+   ],
+   "pts": 6000,
+   "target": "@foe",
+   "foe": [
+    "vampire",
+    "orc",
+    "goblin",
+    "troll",
+    "skeleton",
+    "kobold"
+   ]
+  },
+  {
+   "fac": "wolf",
+   "title": "The Mutton Cart",
+   "intro": "The town feeds its dogs better than us. That cart is full of mutton. Smash it.",
+   "type": "Smash and grab",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "van",
+     "txt": "Smash the mutton cart"
+    },
+    {
+     "k": "collect",
+     "n": 2,
+     "txt": "Grab the sacks for the pack"
+    }
+   ],
+   "pts": 5000,
+   "target": "folk"
+  },
+  {
+   "fac": "wolf",
+   "title": "The Moon Run",
+   "intro": "Run with the pack under the moon. Keep up, two-legs.",
+   "type": "Race",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "txt": "Get a mount and reach the first stone"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 28,
+     "txt": "Moon run: second stone"
+    },
+    {
+     "k": "go",
+     "to": "rand",
+     "veh": 1,
+     "t": 28,
+     "txt": "Moon run: the howling rock"
+    }
+   ],
+   "pts": 4500
+  },
+  {
+   "fac": "wolf",
+   "title": "The Ridge Bear",
+   "intro": "A great bear took our den. Only a Trusted friend may hunt it with us.",
+   "type": "Hunt",
+   "steps": [
+    {
+     "k": "kill",
+     "n": 1,
+     "beast": "bear",
+     "hp": 500,
+     "txt": "Hunt the ridge bear"
+    }
+   ],
+   "pts": 9000,
+   "best": 1
+  },
+  {
+   "fac": "troll",
+   "title": "Orc Catapults",
+   "intro": "Orcs keep throwing rocks at our bridges. Our rocks. Smash their catapults.",
+   "type": "Smash",
+   "steps": [
+    {
+     "k": "wreck",
+     "n": 2,
+     "vt": "catapult",
+     "txt": "Smash the 2 orc catapults"
+    }
+   ],
+   "pts": 5000,
+   "target": "orc"
+  },
+  {
+   "fac": "troll",
+   "title": "The Toll-Dodger",
+   "intro": "Someone galloped over our bridge without paying. Catch him. Get the toll.",
+   "type": "Chase",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "moto",
+     "txt": "Catch the toll-dodger"
+    },
+    {
+     "k": "collect",
+     "n": 1,
+     "txt": "Grab the toll money"
+    }
+   ],
+   "pts": 4500,
+   "target": "folk"
+  },
+  {
+   "fac": "troll",
+   "title": "Big Rock Delivery",
+   "intro": "Big rock. Needs to go far. Ride with the cart so nobody steals big rock.",
+   "type": "Escort",
+   "steps": [
+    {
+     "k": "escort",
+     "to": "far",
+     "txt": "Escort the rock cart (stay close)"
+    }
+   ],
+   "pts": 5000
+  },
+  {
+   "fac": "troll",
+   "title": "The Mayor's Weathervane",
+   "intro": "The mayor's golden weathervane would look nice under our bridge. Fetch it. No one sees.",
+   "type": "Quiet grab",
+   "steps": [
+    {
+     "k": "go",
+     "to": "cathedral",
+     "quiet": 1,
+     "txt": "Sneak up and lift the weathervane (stay out of sight)"
+    },
+    {
+     "k": "go",
+     "to": "far",
+     "txt": "Bring it under the bridge"
+    }
+   ],
+   "pts": 8500,
+   "best": 1,
+   "target": "folk"
+  },
+  {
+   "fac": "orc",
+   "title": "Break the Barricades",
+   "intro": "The Watch blocked our road with barricades. Smash them, then outrun the Watch.",
+   "type": "Smash",
+   "steps": [
+    {
+     "k": "wreck",
+     "n": 3,
+     "vt": "barricade",
+     "txt": "Smash the 3 Watch barricades"
+    },
+    {
+     "k": "lose",
+     "txt": "Lose the Watch"
+    }
+   ],
+   "pts": 5500,
+   "target": "crown"
+  },
+  {
+   "fac": "orc",
+   "title": "Troll Trouble",
+   "intro": "The {foe} block our war road. Stand with the warband.",
+   "type": "Defend",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "txt": "Meet the warband"
+    },
+    {
+     "k": "ambush",
+     "n": 5,
+     "gang": "@foe",
+     "txt": "Beat back the {foe}"
+    }
+   ],
+   "pts": 7000,
+   "target": "@foe",
+   "foe": [
+    "troll",
+    "goblin",
+    "kobold",
+    "wolf",
+    "skeleton",
+    "vampire"
+   ]
+  },
+  {
+   "fac": "orc",
+   "title": "The War Boar Hunt",
+   "intro": "A wild war boar. Bring it down and the warband will sing about you. Loudly.",
+   "type": "Hunt",
+   "steps": [
+    {
+     "k": "kill",
+     "n": 1,
+     "beast": "boar",
+     "hp": 450,
+     "txt": "Hunt the war boar"
+    }
+   ],
+   "pts": 6000
+  },
+  {
+   "fac": "orc",
+   "title": "Out of the Watch House",
+   "intro": "The Watch locked up our scout. Break him out. Orcs never leave one behind.",
+   "type": "Rescue",
+   "steps": [
+    {
+     "k": "go",
+     "to": "police",
+     "txt": "Get to the watch house"
+    },
+    {
+     "k": "wait",
+     "t": 5,
+     "txt": "Bend the cell bars (stay in the zone)"
+    },
+    {
+     "k": "lose",
+     "txt": "Lose the Watch with the scout"
+    }
+   ],
+   "pts": 9000,
+   "best": 1,
+   "target": "crown"
+  },
+  {
+   "fac": "vampire",
+   "title": "The Silver Mirror",
+   "intro": "The chapel keeps a silver mirror. My lady cannot bear it. Take it away. Unseen.",
+   "type": "Quiet grab",
+   "steps": [
+    {
+     "k": "go",
+     "to": "cathedral",
+     "quiet": 1,
+     "txt": "Sneak in and take the silver mirror (stay out of sight)"
+    },
+    {
+     "k": "go",
+     "to": "far",
+     "txt": "Drop it in the river, far away"
+    }
+   ],
+   "pts": 6000,
+   "target": "folk"
+  },
+  {
+   "fac": "vampire",
+   "title": "The Grey Wolf",
+   "intro": "A wolf-folk hunter's great grey wolf prowls our gardens. Hunt it.",
+   "type": "Hunt",
+   "steps": [
+    {
+     "k": "kill",
+     "n": 1,
+     "beast": "wolf",
+     "hp": 340,
+     "txt": "Hunt the great grey wolf"
+    }
+   ],
+   "pts": 5000,
+   "target": "wolf"
+  },
+  {
+   "fac": "vampire",
+   "title": "The Midnight Carriage",
+   "intro": "My lady travels at midnight. Ride beside her carriage and keep it safe.",
+   "type": "Escort",
+   "steps": [
+    {
+     "k": "escort",
+     "to": "far",
+     "txt": "Escort the midnight carriage (stay close)"
+    }
+   ],
+   "pts": 6000
+  },
+  {
+   "fac": "vampire",
+   "title": "Out of the Cage",
+   "intro": "The Watch caged one of the court's servants. Free him before dawn.",
+   "type": "Rescue",
+   "steps": [
+    {
+     "k": "go",
+     "to": "rand",
+     "txt": "Find the Watch cage"
+    },
+    {
+     "k": "wait",
+     "t": 5,
+     "txt": "Break the cage open (stay in the zone)"
+    },
+    {
+     "k": "lose",
+     "txt": "Lose the Watch"
+    }
+   ],
+   "pts": 9500,
+   "best": 1,
+   "target": "crown"
+  }
+ ],
+ "CITIES": [
+  {
+   "id": "bay",
+   "n": "Thornwick",
+   "tag": "A castle on the river and a drawbridge that never stops",
+   "target": 200000,
+   "open": 1,
+   "D": {
+    "seed": 4711,
+    "water": [
+     {
+      "row": 3
+     },
+     {
+      "sea": 1
+     }
+    ],
+    "pal": {
+     "road": "#a89a84",
+     "walk": "#d0c2a2",
+     "plaza": "#c4aa84"
+    },
+    "mix": {
+     "shops": 3,
+     "tower": 2,
+     "houses": 3,
+     "warehouse": 1,
+     "park": 1
+    },
+    "roofs": [
+     "#a8503a",
+     "#c9a24a",
+     "#8a4a32",
+     "#6a6e78",
+     "#b8963e"
+    ],
+    "walls": [
+     "#e8dcc0",
+     "#d8c8a8",
+     "#efe4cc",
+     "#cdbb98",
+     "#e2d2b0"
+    ],
+    "traffic": [
+     "car",
+     "car",
+     "car",
+     "taxi",
+     "van",
+     "van",
+     "truck",
+     "bus",
+     "sports",
+     "pickup",
+     "pickup",
+     "limo"
+    ],
+    "cars": [
+     "car",
+     "car",
+     "sports",
+     "muscle",
+     "pickup",
+     "van",
+     "super"
+    ],
+    "hgt": [
+     1,
+     1.1
+    ],
+    "parked": 44,
+    "specials": [
+     "paint",
+     "wash",
+     "garage",
+     "police",
+     "hospital",
+     "tow",
+     "depot",
+     "news",
+     "pizza",
+     "stunt",
+     "fire",
+     "build"
+    ]
+   },
+   "gangs": [
+    "rats",
+    "velvet",
+    "kings"
+   ],
+   "radio": [
+    "wave",
+    "kbay",
+    "talk"
+   ],
+   "drawbridge": 1,
+   "ferry": 1,
+   "weather": [
+    "clear",
+    "clear",
+    "rain",
+    "fog"
+   ],
+   "road": "The King's Road",
+   "dragon": "ashgrin"
+  },
+  {
+   "id": "sun",
+   "n": "Saltmere",
+   "tag": "Sea cliffs, fishing boats and a manor nobody visits at night",
+   "target": 300000,
+   "open": 1,
+   "D": {
+    "seed": 9091,
+    "water": [
+     {
+      "sea": 1
+     },
+     {
+      "col": 1
+     }
+    ],
+    "pal": {
+     "grass": "#7aa452",
+     "grass2": "#74a04e",
+     "park": "#66984a",
+     "sand": "#e6d29a",
+     "walk": "#d2c4a6",
+     "plaza": "#c8b490",
+     "water": "#3a8aa8",
+     "water2": "#86c4d6",
+     "road": "#b4a890"
+    },
+    "mix": {
+     "houses": 3,
+     "shops": 3,
+     "tower": 2,
+     "park": 2
+    },
+    "roofs": [
+     "#b8603e",
+     "#d8a050",
+     "#e8e0c8",
+     "#a8503a",
+     "#8aa0a8"
+    ],
+    "walls": [
+     "#f2e6c8",
+     "#ecd8b8",
+     "#e6ecea",
+     "#e8d4c8"
+    ],
+    "trees": [
+     "#4a9a48",
+     "#5aac52",
+     "#3e8a4a"
+    ],
+    "traffic": [
+     "car",
+     "taxi",
+     "sports",
+     "super",
+     "muscle",
+     "moto",
+     "van",
+     "ice",
+     "pickup",
+     "limo"
+    ],
+    "cars": [
+     "sports",
+     "super",
+     "moto",
+     "muscle",
+     "car"
+    ],
+    "hgt": [
+     1,
+     1.2
+    ],
+    "specials": [
+     "paint",
+     "wash",
+     "garage",
+     "police",
+     "hospital",
+     "tow",
+     "depot",
+     "news",
+     "pizza",
+     "stunt",
+     "fire",
+     "build"
+    ]
+   },
+   "gangs": [
+    "sharks",
+    "royals",
+    "board"
+   ],
+   "radio": [
+    "wave",
+    "sunfm",
+    "talk"
+   ],
+   "ferry": 1,
+   "weather": [
+    "clear",
+    "clear",
+    "clear",
+    "rain"
+   ],
+   "road": "The King's Road",
+   "dragon": "brinescale"
+  },
+  {
+   "id": "iron",
+   "n": "Emberforge",
+   "tag": "Forges, mines and an orc stronghold up the valley",
+   "target": 400000,
+   "D": {
+    "seed": 3131,
+    "water": [
+     {
+      "col": 3
+     }
+    ],
+    "pal": {
+     "grass": "#6e8248",
+     "grass2": "#697c44",
+     "park": "#5a7340",
+     "walk": "#a89c88",
+     "plaza": "#9a8e7a",
+     "road": "#9a9080",
+     "water": "#456e7e",
+     "water2": "#7096a4",
+     "dirt": "#7c6650"
+    },
+    "mix": {
+     "warehouse": 4,
+     "shops": 2,
+     "houses": 2,
+     "tower": 1,
+     "park": 1
+    },
+    "roofs": [
+     "#5e626a",
+     "#7d6e5c",
+     "#4b4f55",
+     "#866b4f"
+    ],
+    "walls": [
+     "#a89a88",
+     "#b8a890",
+     "#9a8a78",
+     "#c0b098"
+    ],
+    "trees": [
+     "#4f7a3a",
+     "#5d6e3a"
+    ],
+    "traffic": [
+     "truck",
+     "truck",
+     "pickup",
+     "car",
+     "car",
+     "van",
+     "bus",
+     "garbage",
+     "mixer",
+     "muscle"
+    ],
+    "cars": [
+     "pickup",
+     "muscle",
+     "car",
+     "truck",
+     "moto"
+    ],
+    "specials": [
+     "paint",
+     "wash",
+     "garage",
+     "police",
+     "hospital",
+     "tow",
+     "depot",
+     "news",
+     "pizza",
+     "stunt",
+     "fire",
+     "build"
+    ]
+   },
+   "gangs": [
+    "foundry",
+    "union",
+    "rust"
+   ],
+   "radio": [
+    "rust",
+    "kbay",
+    "talk"
+   ],
+   "weather": [
+    "clear",
+    "fog",
+    "rain",
+    "clear"
+   ],
+   "road": "The King's Road",
+   "dragon": "cinderjaw"
+  },
+  {
+   "id": "desert",
+   "n": "Sandreach",
+   "tag": "A caravan town of domes and dunes at the edge of the map",
+   "target": 500000,
+   "D": {
+    "seed": 6262,
+    "water": [],
+    "pal": {
+     "grass": "#c8b07a",
+     "grass2": "#c2aa73",
+     "park": "#a8a05e",
+     "yard": "#bfa66e",
+     "walk": "#ddcca8",
+     "plaza": "#cdb890",
+     "road": "#c0ac88",
+     "dirt": "#b48a55",
+     "sand": "#e2c98d",
+     "lot": "#a89070"
+    },
+    "mix": {
+     "tower": 3,
+     "shops": 4,
+     "houses": 1,
+     "park": 1
+    },
+    "roofs": [
+     "#d8b880",
+     "#c09058",
+     "#ece0c0",
+     "#a8603a"
+    ],
+    "walls": [
+     "#ecdcb4",
+     "#e0c898",
+     "#f2e2c6"
+    ],
+    "trees": [
+     "#7a9a3a",
+     "#8aa64a"
+    ],
+    "traffic": [
+     "car",
+     "taxi",
+     "limo",
+     "limo",
+     "super",
+     "muscle",
+     "pickup",
+     "bus",
+     "moto",
+     "jeep"
+    ],
+    "cars": [
+     "super",
+     "muscle",
+     "pickup",
+     "jeep",
+     "monster"
+    ],
+    "hgt": [
+     1,
+     1.3
+    ],
+    "specials": [
+     "paint",
+     "wash",
+     "garage",
+     "police",
+     "hospital",
+     "tow",
+     "depot",
+     "news",
+     "pizza",
+     "stunt",
+     "fire",
+     "build"
+    ]
+   },
+   "gangs": [
+    "jackpot",
+    "dust",
+    "mirage"
+   ],
+   "radio": [
+    "sunfm",
+    "rust",
+    "talk"
+   ],
+   "weather": [
+    "clear",
+    "clear",
+    "dust"
+   ],
+   "road": "The King's Road",
+   "dragon": "sunscorch"
+  },
+  {
+   "id": "snow",
+   "n": "Frosthollow",
+   "tag": "Snowy harbour, pine woods and the Pale Keep on the hill",
+   "target": 700000,
+   "D": {
+    "seed": 8484,
+    "snow": 1,
+    "water": [
+     {
+      "sea": 1
+     },
+     {
+      "row": 2
+     }
+    ],
+    "pal": {
+     "grass": "#e6ecf0",
+     "grass2": "#dfe6ec",
+     "park": "#d2dce2",
+     "yard": "#dbe3e8",
+     "walk": "#c6c8c8",
+     "plaza": "#bcbcb8",
+     "road": "#a8a49c",
+     "water": "#335f78",
+     "water2": "#8fbcd0",
+     "sand": "#d9dfe3",
+     "line": "#f2f2f2"
+    },
+    "mix": {
+     "houses": 3,
+     "warehouse": 2,
+     "shops": 2,
+     "tower": 2,
+     "park": 1
+    },
+    "roofs": [
+     "#f2f4f6",
+     "#e6eaee",
+     "#dde2e8",
+     "#c8d0d8"
+    ],
+    "walls": [
+     "#8a5a44",
+     "#6a5a4a",
+     "#9a8a72",
+     "#7a6a5a"
+    ],
+    "trees": [
+     "#2f5a44",
+     "#3a6a50",
+     "#24503a"
+    ],
+    "traffic": [
+     "car",
+     "pickup",
+     "pickup",
+     "van",
+     "truck",
+     "bus",
+     "jeep",
+     "taxi",
+     "muscle"
+    ],
+    "cars": [
+     "pickup",
+     "jeep",
+     "monster",
+     "car",
+     "muscle"
+    ],
+    "specials": [
+     "paint",
+     "wash",
+     "garage",
+     "police",
+     "hospital",
+     "tow",
+     "depot",
+     "news",
+     "pizza",
+     "stunt",
+     "fire",
+     "build"
+    ]
+   },
+   "gangs": [
+    "wolves",
+    "light",
+    "white"
+   ],
+   "radio": [
+    "north",
+    "kbay",
+    "talk"
+   ],
+   "ferry": 1,
+   "weather": [
+    "snow",
+    "snow",
+    "clear",
+    "fog"
+   ],
+   "road": "The King's Road",
+   "dragon": "nightglass"
+  }
+ ],
+ "GANGS": {
+  "rats": {
+   "n": "Underbridge Trolls",
+   "kind": "troll",
+   "tier": 3,
+   "boss": "Old Gristle",
+   "patron": "Captain Bram of the Bridge Guard",
+   "col": "#5f7f8c",
+   "turf": [
+    0,
+    0
+   ],
+   "units": [
+    "troll brute",
+    "troll chief"
+   ]
+  },
+  "velvet": {
+   "n": "Red Cap Goblins",
+   "kind": "goblin",
+   "tier": 1,
+   "boss": "Snagtooth Grib",
+   "patron": "Mistress Hollis, the baker",
+   "col": "#b8323a",
+   "turf": [
+    1,
+    0
+   ],
+   "units": [
+    "goblin sneak",
+    "goblin slinger"
+   ]
+  },
+  "kings": {
+   "n": "Rattlebone Skeletons",
+   "kind": "skeleton",
+   "tier": 2,
+   "boss": "the Bone Abbot",
+   "patron": "Abbess Wren of the cathedral",
+   "col": "#8a7aa8",
+   "turf": [
+    0,
+    1
+   ],
+   "units": [
+    "skeleton archer",
+    "skeleton guard"
+   ]
+  },
+  "sharks": {
+   "n": "Saltscale Kobolds",
+   "kind": "kobold",
+   "tier": 1,
+   "boss": "Wreckmaster Skitch",
+   "patron": "Harbormaster Nessa",
+   "col": "#2f8a8a",
+   "turf": [
+    0,
+    0
+   ],
+   "units": [
+    "kobold wrecker",
+    "kobold spear"
+   ]
+  },
+  "royals": {
+   "n": "Court of Countess Morvane",
+   "kind": "vampire",
+   "tier": 4,
+   "boss": "Countess Morvane",
+   "patron": "Brother Tobin, the lamplighter",
+   "col": "#7a1f3a",
+   "turf": [
+    1,
+    0
+   ],
+   "night": 1,
+   "units": [
+    "thrall",
+    "vampire knight",
+    "bat swarm"
+   ]
+  },
+  "board": {
+   "n": "The Drowned Crew",
+   "kind": "skeleton",
+   "tier": 2,
+   "boss": "Captain Saltbones",
+   "patron": "Old Skipper Moll",
+   "col": "#3a6a8a",
+   "turf": [
+    0,
+    1
+   ],
+   "units": [
+    "skeleton deckhand",
+    "skeleton bosun"
+   ]
+  },
+  "foundry": {
+   "n": "Ironjaw Orc Warband",
+   "kind": "orc",
+   "tier": 4,
+   "boss": "Warlord Grukk Ironjaw",
+   "patron": "Forgemistress Ingrid",
+   "col": "#8a3a1e",
+   "turf": [
+    0,
+    0
+   ],
+   "units": [
+    "orc raider",
+    "orc ironclad"
+   ]
+  },
+  "union": {
+   "n": "Cinder Kobolds",
+   "kind": "kobold",
+   "tier": 1,
+   "boss": "Ember-Priest Kix",
+   "patron": "Old Tamsin the smith",
+   "col": "#c8642a",
+   "turf": [
+    1,
+    0
+   ],
+   "units": [
+    "kobold miner",
+    "kobold firethrower"
+   ]
+  },
+  "rust": {
+   "n": "Ash Trolls",
+   "kind": "troll",
+   "tier": 3,
+   "boss": "Mother Slag",
+   "patron": "Ranger Dunstan",
+   "col": "#6a6058",
+   "turf": [
+    0,
+    1
+   ],
+   "units": [
+    "ash troll",
+    "troll elder"
+   ]
+  },
+  "jackpot": {
+   "n": "Dune Goblins",
+   "kind": "goblin",
+   "tier": 1,
+   "boss": "Queen Zizzik",
+   "patron": "Caravan-mistress Zara",
+   "col": "#d8a03a",
+   "turf": [
+    0,
+    0
+   ],
+   "units": [
+    "dune sneak",
+    "goblin slinger"
+   ]
+  },
+  "dust": {
+   "n": "Dustfang Pack",
+   "kind": "wolf",
+   "tier": 3,
+   "boss": "Alpha Rask",
+   "patron": "Shepherd Odo",
+   "col": "#a0623a",
+   "turf": [
+    1,
+    0
+   ],
+   "units": [
+    "wolf-folk hunter",
+    "wolf-folk howler"
+   ]
+  },
+  "mirage": {
+   "n": "Sandtusk Orcs",
+   "kind": "orc",
+   "tier": 4,
+   "boss": "Warlord Dagmar Sandtusk",
+   "patron": "Vizier Rahim",
+   "col": "#c8862a",
+   "turf": [
+    0,
+    1
+   ],
+   "units": [
+    "orc raider",
+    "orc ironclad"
+   ]
+  },
+  "wolves": {
+   "n": "Frostfang Pack",
+   "kind": "wolf",
+   "tier": 3,
+   "boss": "Alpha Skadi",
+   "patron": "Huntress Kaija",
+   "col": "#6a8aa8",
+   "turf": [
+    0,
+    0
+   ],
+   "units": [
+    "wolf-folk hunter",
+    "wolf-folk howler"
+   ]
+  },
+  "light": {
+   "n": "Night Court of Count Silvane",
+   "kind": "vampire",
+   "tier": 4,
+   "boss": "Count Silvane",
+   "patron": "Sister Agnes",
+   "col": "#4a2a6a",
+   "turf": [
+    1,
+    0
+   ],
+   "night": 1,
+   "units": [
+    "thrall",
+    "vampire knight",
+    "bat swarm"
+   ]
+  },
+  "white": {
+   "n": "Grimhold Orcs",
+   "kind": "orc",
+   "tier": 4,
+   "boss": "Warchief Brakka",
+   "patron": "Jarl Brenna",
+   "col": "#5a6a3a",
+   "turf": [
+    0,
+    1
+   ],
+   "units": [
+    "orc raider",
+    "orc ironclad"
+   ]
+  }
+ },
+ "DRAGONS": {
+  "ashgrin": {
+   "n": "Ashgrin the Ember Dragon",
+   "col": "#b8452a",
+   "belly": "#f0b060",
+   "horn": "#efe2c0",
+   "hp": 1000,
+   "realm": "bay"
+  },
+  "brinescale": {
+   "n": "Brinescale the Sea Wyrm",
+   "col": "#2f8a7a",
+   "belly": "#bfe8c8",
+   "horn": "#e8f0e0",
+   "hp": 1150,
+   "realm": "sun"
+  },
+  "cinderjaw": {
+   "n": "Cinderjaw the Cave-Drake",
+   "col": "#3a3236",
+   "belly": "#f08a2a",
+   "horn": "#d8c8a8",
+   "hp": 1300,
+   "realm": "iron"
+  },
+  "sunscorch": {
+   "n": "Sunscorch the Golden",
+   "col": "#d8a02a",
+   "belly": "#fff0b0",
+   "horn": "#fff8e0",
+   "hp": 1450,
+   "realm": "desert"
+  },
+  "nightglass": {
+   "n": "Nightglass the Lantern-Eater",
+   "col": "#4a4a8a",
+   "belly": "#b8c8ff",
+   "horn": "#e0e8ff",
+   "hp": 1700,
+   "realm": "snow"
+  }
+ },
+ "STORY": {
+  "rats": [
+   {
+    "title": "Toll Bridge Trouble",
+    "intro": "The trolls built toll barricades on the river road. Knock them flat, then lie low.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 3,
+      "vt": "barricade",
+      "txt": "Smash the 3 troll toll barricades"
+     },
+     {
+      "k": "lose",
+      "txt": "Lie low until the Watch stops looking"
+     }
+    ],
+    "pts": 5000,
+    "out": "",
+    "type": "Smash",
+    "giver": "crown",
+    "target": "troll"
+   },
+   {
+    "title": "The Grain Convoy",
+    "intro": "The miller's grain cart must cross troll country. Ride beside it and keep it in one piece.",
+    "steps": [
+     {
+      "k": "escort",
+      "to": "far",
+      "txt": "Escort the grain cart to the far market (stay close)"
+     }
+    ],
+    "pts": 7000,
+    "out": "",
+    "type": "Escort",
+    "giver": "crown",
+    "target": "troll"
+   },
+   {
+    "title": "The Bridge Keep",
+    "intro": "The trolls hold Princess Elowen in their keep under the bridge. Row out and bring her home.",
+    "steps": [
+     {
+      "k": "boat",
+      "txt": "Get in the rowboat at the pier"
+     },
+     {
+      "k": "go",
+      "to": "buoy",
+      "txt": "Row to the bridge keep and free Princess Elowen",
+      "veh": 1
+     },
+     {
+      "k": "go",
+      "to": "dock",
+      "txt": "Row her back to the pier",
+      "veh": 1
+     },
+     {
+      "k": "ambush",
+      "n": 4,
+      "gang": "rats",
+      "txt": "The trolls charge the pier! Hold them off"
+     }
+    ],
+    "pts": 12000,
+    "out": "Princess Elowen is safe. She says the trolls took orders from a masked rider with a dragon-scale cloak. The Red Cap Goblins are suddenly very interested in you.",
+    "type": "Rescue",
+    "giver": "crown",
+    "target": "troll"
+   }
+  ],
+  "velvet": [
+   {
+    "title": "Pie Thief",
+    "intro": "A goblin grabbed the Midsummer pie and fled on a stolen pony. Run him down!",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "moto",
+      "txt": "Catch the goblin pie thief (knock him off his pony)"
+     },
+     {
+      "k": "collect",
+      "n": 1,
+      "txt": "Grab the pie before it gets cold"
+     }
+    ],
+    "pts": 6000,
+    "out": "",
+    "type": "Chase",
+    "giver": "folk",
+    "target": "goblin"
+   },
+   {
+    "title": "The Goblin Loot Wagon",
+    "intro": "The Red Caps loaded the market's takings onto a wagon. Smash it, grab the coin, get out.",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "armored",
+      "txt": "Smash the goblin loot wagon"
+     },
+     {
+      "k": "collect",
+      "n": 4,
+      "txt": "Grab the coin sacks"
+     },
+     {
+      "k": "lose",
+      "txt": "Shake off the Watch"
+     }
+    ],
+    "pts": 9000,
+    "out": "",
+    "type": "Smash and grab",
+    "giver": "folk",
+    "target": "goblin"
+   },
+   {
+    "title": "Pip's Last Delivery",
+    "intro": "Pip, the baker's apprentice, is in the merchant's carriage with a goblin curse-candle under the seat. Keep moving!",
+    "steps": [
+     {
+      "k": "steal",
+      "vt": "limo",
+      "txt": "Get in the marked merchant's carriage"
+     },
+     {
+      "k": "bomb",
+      "min": 90,
+      "t": 40,
+      "txt": "Curse-candle! Keep up a fast gallop for 40 s"
+     },
+     {
+      "k": "deliver",
+      "to": "cathedral",
+      "txt": "Reach the cathedral steps so the Abbess can snuff it"
+     }
+    ],
+    "pts": 15000,
+    "out": "Pip is safe and the candle fizzled out on the cathedral steps. Snagtooth Grib was working for someone. The Rattlebones are stirring in their crypt.",
+    "type": "Rescue",
+    "giver": "folk",
+    "target": "goblin"
+   }
+  ],
+  "kings": [
+   {
+    "title": "The Bell of Saint Wren",
+    "intro": "The skeletons stole the cathedral bell into their crypt. Sneak in at night and take it back. Don't be seen.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "crypt",
+      "quiet": 1,
+      "txt": "Sneak into the crypt yard and grab the bell (stay out of the guards' sight)"
+     },
+     {
+      "k": "go",
+      "to": "cathedral",
+      "txt": "Bring the bell to the cathedral"
+     }
+    ],
+    "pts": 7000,
+    "out": "",
+    "type": "Quiet grab",
+    "giver": "folk",
+    "target": "skeleton"
+   },
+   {
+    "title": "Rattle and Roll",
+    "intro": "Three bone obelisks keep the Rattlebones walking. Topple them all.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 3,
+      "vt": "obelisk",
+      "txt": "Topple the 3 bone obelisks"
+     },
+     {
+      "k": "ambush",
+      "n": 4,
+      "gang": "kings",
+      "txt": "The skeletons rise! Fight them off"
+     }
+    ],
+    "pts": 9000,
+    "out": "",
+    "type": "Smash",
+    "giver": "folk",
+    "target": "skeleton"
+   },
+   {
+    "title": "Sir Orla in the Crypt",
+    "intro": "The skeletons locked Sir Orla, the bravest knight in town, behind the crypt door. Borrow the Iron Tortoise and break it.",
+    "steps": [
+     {
+      "k": "steal",
+      "vt": "tank",
+      "txt": "Borrow the Iron Tortoise at the quarry"
+     },
+     {
+      "k": "go",
+      "to": "crypt",
+      "txt": "Roll it to the crypt",
+      "veh": 1
+     },
+     {
+      "k": "wait",
+      "t": 6,
+      "txt": "Batter down the crypt door (stay in the zone)"
+     }
+    ],
+    "pts": 18000,
+    "out": "Sir Orla is free, and the Rattlebones are finished in Thornwick. Orla saw the dragon-scale cloak too: it belongs to Ashgrin's rider. Your Grand Quest Map is ready in the hideout.",
+    "type": "Rescue",
+    "giver": "folk",
+    "target": "skeleton"
+   }
+  ],
+  "sharks": [
+   {
+    "title": "Wreckers' Lanterns",
+    "intro": "The kobolds hang false lanterns on the cliffs to lure ships onto the rocks. Smash them.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 3,
+      "vt": "obelisk",
+      "txt": "Smash the 3 false wrecker lanterns"
+     },
+     {
+      "k": "lose",
+      "txt": "Slip away from the Watch"
+     }
+    ],
+    "pts": 6000,
+    "out": "",
+    "type": "Smash",
+    "giver": "crown",
+    "target": "kobold"
+   },
+   {
+    "title": "The Cliff Road Race",
+    "intro": "A kobold courier is racing to warn the wreckers. Beat him along the cliff road.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "rand",
+      "txt": "Get a mount and reach the start stone",
+      "veh": 1
+     },
+     {
+      "k": "go",
+      "to": "rand",
+      "veh": 1,
+      "t": 30,
+      "txt": "Race: first marker"
+     },
+     {
+      "k": "go",
+      "to": "rand",
+      "veh": 1,
+      "t": 30,
+      "txt": "Race: second marker"
+     },
+     {
+      "k": "go",
+      "to": "rand",
+      "veh": 1,
+      "t": 30,
+      "txt": "Race: the finish"
+     }
+    ],
+    "pts": 9000,
+    "out": "",
+    "type": "Race",
+    "giver": "crown",
+    "target": "kobold"
+   },
+   {
+    "title": "Salvage Rights",
+    "intro": "The kobolds stripped a wreck and floated the loot on a raft. Row out, smash it, grab the chest.",
+    "steps": [
+     {
+      "k": "boat",
+      "txt": "Get in a boat at the pier"
+     },
+     {
+      "k": "go",
+      "to": "buoy",
+      "veh": 1,
+      "txt": "Smash the kobold raft and grab the chest"
+     },
+     {
+      "k": "go",
+      "to": "dock",
+      "veh": 1,
+      "txt": "Row the chest back to the pier"
+     },
+     {
+      "k": "lose",
+      "txt": "Shake off the Watch"
+     }
+    ],
+    "pts": 14000,
+    "out": "The chest holds a map of Saltmere with the Countess's manor circled in red ink.",
+    "type": "Smash and grab",
+    "giver": "crown",
+    "target": "kobold"
+   }
+  ],
+  "royals": [
+   {
+    "title": "The Moonlit Ball",
+    "intro": "Slip into the Countess's midnight ball and lift the Moon Locket. Nobody may see you.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "manor",
+      "quiet": 1,
+      "txt": "Sneak into the manor garden and lift the Moon Locket (stay unseen)"
+     },
+     {
+      "k": "go",
+      "to": "garage",
+      "txt": "Bring the locket to your hideout"
+     }
+    ],
+    "pts": 7000,
+    "out": "",
+    "type": "Quiet grab",
+    "giver": "crown",
+    "target": "vampire"
+   },
+   {
+    "title": "Blood-Moon Altars",
+    "intro": "Three blood-moon altars glow on the hill. Smash them before the moon is full.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 3,
+      "vt": "altar",
+      "txt": "Smash the 3 blood-moon altars"
+     },
+     {
+      "k": "ambush",
+      "n": 4,
+      "gang": "royals",
+      "txt": "Thralls and bats swarm out! Drive them off"
+     }
+    ],
+    "pts": 10000,
+    "out": "",
+    "type": "Smash",
+    "giver": "crown",
+    "target": "vampire"
+   },
+   {
+    "title": "The Charmed Mayor",
+    "intro": "Countess Morvane has charmed Mayor Pell into waltzing in her garden. Break the charm.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 4,
+      "gang": "royals",
+      "txt": "Drive off the vampire knights around the mayor"
+     },
+     {
+      "k": "steal",
+      "vt": "ambulance",
+      "txt": "Get the healer's cart"
+     },
+     {
+      "k": "deliver",
+      "to": "hospital",
+      "txt": "Rush Mayor Pell to the apothecary to break the charm"
+     }
+    ],
+    "pts": 15000,
+    "out": "The mayor wakes up asking why he is wearing a cape. Morvane flees to the sea cliffs, calling a dragon's name: Brinescale.",
+    "type": "Rescue",
+    "giver": "crown",
+    "target": "vampire"
+   }
+  ],
+  "board": [
+   {
+    "title": "The Net Thief",
+    "intro": "A skeleton smuggler is rattling out of town on a cart full of stolen nets. Catch him!",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "pickup",
+      "txt": "Chase down the skeleton's cart"
+     },
+     {
+      "k": "collect",
+      "n": 3,
+      "txt": "Grab the stolen nets"
+     }
+    ],
+    "pts": 7000,
+    "out": "",
+    "type": "Chase",
+    "giver": "thieves",
+    "target": "skeleton"
+   },
+   {
+    "title": "Hold the Harbor Gate",
+    "intro": "The Drowned Crew is marching out of the sea. Hold the harbor gate.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "gate",
+      "txt": "Get to the town gate"
+     },
+     {
+      "k": "ambush",
+      "n": 6,
+      "gang": "board",
+      "txt": "Hold the gate! Beat back the Drowned Crew"
+     }
+    ],
+    "pts": 10000,
+    "out": "",
+    "type": "Defend",
+    "giver": "thieves",
+    "target": "skeleton"
+   },
+   {
+    "title": "The Lighthouse Keeper",
+    "intro": "Skeletons took over the old lighthouse and Keeper Ada is stuck at the top.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 3,
+      "gang": "board",
+      "txt": "Clear the skeletons from the lighthouse"
+     },
+     {
+      "k": "go",
+      "to": "dock",
+      "txt": "Walk Keeper Ada down to the pier"
+     },
+     {
+      "k": "ambush",
+      "n": 3,
+      "gang": "board",
+      "txt": "More bones climb out of the water! Protect Ada"
+     }
+    ],
+    "pts": 14000,
+    "out": "Ada lights the lamp again. Out at sea, something huge and green swims under the boats.",
+    "type": "Rescue",
+    "giver": "thieves",
+    "target": "skeleton"
+   }
+  ],
+  "foundry": [
+   {
+    "title": "Burn the War Camp",
+    "intro": "The Ironjaw warband pitched its war tents outside the forges. Flatten the camp.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 4,
+      "vt": "tent",
+      "txt": "Flatten the 4 orc war tents"
+     },
+     {
+      "k": "lose",
+      "txt": "Get clear before the Watch arrives"
+     }
+    ],
+    "pts": 7000,
+    "out": "",
+    "type": "Smash",
+    "giver": "folk",
+    "target": "orc"
+   },
+   {
+    "title": "Stolen Steel",
+    "intro": "The orcs are hauling the forge's steel away in an ore wagon. Smash it and grab the ingots.",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "armored",
+      "txt": "Smash the orc ore wagon"
+     },
+     {
+      "k": "collect",
+      "n": 4,
+      "txt": "Grab the steel ingots"
+     },
+     {
+      "k": "lose",
+      "txt": "Shake off the Watch"
+     }
+    ],
+    "pts": 10000,
+    "out": "",
+    "type": "Smash and grab",
+    "giver": "folk",
+    "target": "orc"
+   },
+   {
+    "title": "Siege of the Forge",
+    "intro": "Grukk Ironjaw has catapults aimed at the forge. Wreck them, then hold the gate.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 2,
+      "vt": "catapult",
+      "txt": "Wreck the 2 orc catapults"
+     },
+     {
+      "k": "ambush",
+      "n": 5,
+      "gang": "foundry",
+      "txt": "The warband charges! Hold the forge"
+     }
+    ],
+    "pts": 15000,
+    "out": "The warband breaks. Grukk shouts that Cinderjaw will melt the whole valley.",
+    "type": "Defend",
+    "giver": "folk",
+    "target": "orc"
+   }
+  ],
+  "union": [
+   {
+    "title": "Ember Run",
+    "intro": "A glowing ember-stone must reach the forge before it cools and cracks. Ride fast!",
+    "steps": [
+     {
+      "k": "go",
+      "to": "rand",
+      "t": 50,
+      "txt": "Pick up the ember-stone"
+     },
+     {
+      "k": "go",
+      "to": "rand",
+      "t": 50,
+      "veh": 1,
+      "txt": "Rush it to the forge"
+     }
+    ],
+    "pts": 7000,
+    "out": "",
+    "type": "Race",
+    "giver": "folk",
+    "target": "kobold"
+   },
+   {
+    "title": "The Drake's Map",
+    "intro": "The kobolds keep a map of the cave-drake's tunnels. Sneak in after dark and take it.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "crypt",
+      "quiet": 1,
+      "txt": "Sneak into the kobold tunnels and take the map (stay unseen)"
+     },
+     {
+      "k": "go",
+      "to": "garage",
+      "txt": "Bring the map to your hideout"
+     }
+    ],
+    "pts": 9000,
+    "out": "",
+    "type": "Quiet grab",
+    "giver": "folk",
+    "target": "kobold"
+   },
+   {
+    "title": "The Ore Cages",
+    "intro": "The kobolds put twelve miners in ore cages. Beat the jailers and let them out.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 4,
+      "gang": "union",
+      "txt": "Beat the kobold jailers"
+     },
+     {
+      "k": "wait",
+      "t": 5,
+      "txt": "Unlock the ore cages and free the miners (stay in the zone)"
+     },
+     {
+      "k": "lose",
+      "txt": "Lead the miners away from the Watch"
+     }
+    ],
+    "pts": 14000,
+    "out": "The miners say the cave-drake sleeps under the forge. You can feel it snoring.",
+    "type": "Rescue",
+    "giver": "folk",
+    "target": "kobold"
+   }
+  ],
+  "rust": [
+   {
+    "title": "The Cinder Boar",
+    "intro": "A huge boar with an ember on its back is trampling the orchards. Track it down.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 1,
+      "beast": "boar",
+      "hp": 420,
+      "txt": "Hunt the Cinder Boar"
+     }
+    ],
+    "pts": 8000,
+    "out": "",
+    "type": "Hunt",
+    "giver": "crown",
+    "target": "troll"
+   },
+   {
+    "title": "The Troll Toll Wagon",
+    "intro": "The Ash Trolls roll a toll wagon full of stolen coin through the valley. Smash it.",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "truck",
+      "txt": "Smash the trolls' toll wagon"
+     },
+     {
+      "k": "collect",
+      "n": 4,
+      "txt": "Grab the coin"
+     },
+     {
+      "k": "lose",
+      "txt": "Lose the Watch"
+     }
+    ],
+    "pts": 10000,
+    "out": "",
+    "type": "Smash and grab",
+    "giver": "crown",
+    "target": "troll"
+   },
+   {
+    "title": "Ore Carts Through Troll Country",
+    "intro": "The ore carts must pass the Ash Troll bridges. Ride beside them all the way.",
+    "steps": [
+     {
+      "k": "escort",
+      "to": "far",
+      "txt": "Escort the ore cart (stay close)"
+     }
+    ],
+    "pts": 14000,
+    "out": "The ore is through. Ranger Dunstan says the dragon fight is coming, and gives you his best net.",
+    "type": "Escort",
+    "giver": "crown",
+    "target": "troll"
+   }
+  ],
+  "jackpot": [
+   {
+    "title": "The Oasis Race",
+    "intro": "Queen Zizzik bets nobody can beat her riders to the oasis. Prove her wrong.",
+    "steps": [
+     {
+      "k": "steal",
+      "vt": "sports",
+      "txt": "Borrow the swift courser"
+     },
+     {
+      "k": "go",
+      "to": "rand",
+      "veh": 1,
+      "t": 28,
+      "txt": "Race: the first dune marker"
+     },
+     {
+      "k": "go",
+      "to": "rand",
+      "veh": 1,
+      "t": 28,
+      "txt": "Race: the oasis"
+     }
+    ],
+    "pts": 8000,
+    "out": "",
+    "type": "Race",
+    "giver": "folk",
+    "target": "goblin"
+   },
+   {
+    "title": "The Goblin Market",
+    "intro": "The Dune Goblins sell stolen spice from tents behind the bazaar. Wreck them, grab the spice, go.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 2,
+      "vt": "tent",
+      "txt": "Wreck the 2 black-market tents"
+     },
+     {
+      "k": "collect",
+      "n": 4,
+      "txt": "Grab the stolen spice"
+     },
+     {
+      "k": "lose",
+      "txt": "Shake off the Watch"
+     }
+    ],
+    "pts": 10000,
+    "out": "",
+    "type": "Smash and grab",
+    "giver": "folk",
+    "target": "goblin"
+   },
+   {
+    "title": "The Lost Caravan",
+    "intro": "A spice caravan is lost in goblin country. Lead it safely to town.",
+    "steps": [
+     {
+      "k": "escort",
+      "to": "far",
+      "txt": "Escort the caravan wagon (stay close)"
+     }
+    ],
+    "pts": 14000,
+    "out": "The caravan master gives you a golden scale as thanks. It is warm. It is a dragon's.",
+    "type": "Escort",
+    "giver": "folk",
+    "target": "goblin"
+   }
+  ],
+  "dust": [
+   {
+    "title": "The Dustfang Alpha",
+    "intro": "A giant dust-wolf raids the flocks every night. Track it down.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 1,
+      "beast": "wolf",
+      "hp": 380,
+      "txt": "Hunt the great dust-wolf"
+     }
+    ],
+    "pts": 8000,
+    "out": "",
+    "type": "Hunt",
+    "giver": "folk",
+    "target": "wolf"
+   },
+   {
+    "title": "Howl at the Gate",
+    "intro": "The Dustfang Pack is howling at the town gate. Hold it until dawn.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "gate",
+      "txt": "Get to the town gate"
+     },
+     {
+      "k": "ambush",
+      "n": 6,
+      "gang": "dust",
+      "txt": "Hold the gate! Drive the pack back"
+     }
+    ],
+    "pts": 11000,
+    "out": "",
+    "type": "Defend",
+    "giver": "folk",
+    "target": "wolf"
+   },
+   {
+    "title": "The Shepherd's Daughter",
+    "intro": "Lila's donkey cart is surrounded by the pack. Get her out.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 4,
+      "gang": "dust",
+      "txt": "Chase off the wolf-folk around Lila's cart"
+     },
+     {
+      "k": "steal",
+      "vt": "van",
+      "txt": "Take the reins of Lila's donkey cart"
+     },
+     {
+      "k": "deliver",
+      "to": "pizza",
+      "txt": "Bring Lila to the tavern, safe and sound"
+     }
+    ],
+    "pts": 15000,
+    "out": "Lila's father hugs you so hard your hat falls off.",
+    "type": "Rescue",
+    "giver": "folk",
+    "target": "wolf"
+   }
+  ],
+  "mirage": [
+   {
+    "title": "Sandtusk Siege Engines",
+    "intro": "The Sandtusk orcs built two catapults on the dunes. Wreck them.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 2,
+      "vt": "catapult",
+      "txt": "Wreck the 2 orc catapults"
+     },
+     {
+      "k": "lose",
+      "txt": "Get away from the Watch"
+     }
+    ],
+    "pts": 9000,
+    "out": "",
+    "type": "Smash",
+    "giver": "crown",
+    "target": "orc"
+   },
+   {
+    "title": "The Sunstone",
+    "intro": "Warlord Dagmar keeps the Sunstone in his tower. Take it after dark without waking the guards.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "manor",
+      "quiet": 1,
+      "txt": "Sneak to the warlord's tower and lift the Sunstone (stay unseen)"
+     },
+     {
+      "k": "go",
+      "to": "garage",
+      "txt": "Bring the Sunstone to your hideout"
+     }
+    ],
+    "pts": 11000,
+    "out": "",
+    "type": "Quiet grab",
+    "giver": "crown",
+    "target": "orc"
+   },
+   {
+    "title": "The Warlord's Charge",
+    "intro": "Dagmar Sandtusk is charging the town with his whole warband. Hold the gate.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "gate",
+      "txt": "Get to the town gate"
+     },
+     {
+      "k": "ambush",
+      "n": 7,
+      "gang": "mirage",
+      "txt": "The Sandtusk charge! Hold the gate"
+     }
+    ],
+    "pts": 16000,
+    "out": "Dagmar retreats, shouting that Sunscorch the Golden will burn the bazaar.",
+    "type": "Defend",
+    "giver": "crown",
+    "target": "orc"
+   }
+  ],
+  "wolves": [
+   {
+    "title": "The Frost Bear",
+    "intro": "A bear the size of a cart broke every fishing hut on the shore. Track it down.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 1,
+      "beast": "bear",
+      "hp": 520,
+      "txt": "Hunt the frost bear"
+     }
+    ],
+    "pts": 9000,
+    "out": "",
+    "type": "Hunt",
+    "giver": "folk",
+    "target": "wolf"
+   },
+   {
+    "title": "The Medicine Thief",
+    "intro": "A wolf-rider snatched the healer's medicine chest. Catch him on the snow road.",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "moto",
+      "txt": "Chase down the wolf-rider"
+     },
+     {
+      "k": "collect",
+      "n": 1,
+      "txt": "Grab the medicine chest"
+     }
+    ],
+    "pts": 11000,
+    "out": "",
+    "type": "Chase",
+    "giver": "folk",
+    "target": "wolf"
+   },
+   {
+    "title": "Snowed In",
+    "intro": "The woodcutters are snowed in up the pine road and the pack is circling.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "rand",
+      "veh": 1,
+      "txt": "Ride out to the woodcutters' camp"
+     },
+     {
+      "k": "ambush",
+      "n": 4,
+      "gang": "wolves",
+      "txt": "The pack attacks! Fight them off"
+     },
+     {
+      "k": "go",
+      "to": "garage",
+      "veh": 1,
+      "txt": "Lead the woodcutters home"
+     }
+    ],
+    "pts": 16000,
+    "out": "The woodcutters saw a pale-blue dragon land on the Pale Keep.",
+    "type": "Rescue",
+    "giver": "folk",
+    "target": "wolf"
+   }
+  ],
+  "light": [
+   {
+    "title": "The Silver Mirror",
+    "intro": "Count Silvane hides from the silver mirror in his crypt. Steal it after dark, unseen.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "crypt",
+      "quiet": 1,
+      "txt": "Sneak into the Count's crypt and take the silver mirror (stay unseen)"
+     },
+     {
+      "k": "go",
+      "to": "cathedral",
+      "txt": "Bring the mirror to the cathedral"
+     }
+    ],
+    "pts": 10000,
+    "out": "",
+    "type": "Quiet grab",
+    "giver": "folk",
+    "target": "vampire"
+   },
+   {
+    "title": "The Bat Belfry",
+    "intro": "The Count's bats roost in three cursed bell-cages. Smash them and the bats go home.",
+    "steps": [
+     {
+      "k": "wreck",
+      "n": 3,
+      "vt": "altar",
+      "txt": "Smash the 3 cursed bat roosts"
+     },
+     {
+      "k": "lose",
+      "txt": "Slip away from the Watch"
+     }
+    ],
+    "pts": 12000,
+    "out": "",
+    "type": "Smash",
+    "giver": "folk",
+    "target": "vampire"
+   },
+   {
+    "title": "The Charmed Choir",
+    "intro": "The Count charmed the whole choir into singing for him. Wake them up.",
+    "steps": [
+     {
+      "k": "kill",
+      "n": 5,
+      "gang": "light",
+      "txt": "Drive off the Count's vampire knights"
+     },
+     {
+      "k": "wait",
+      "t": 5,
+      "txt": "Ring the chapel bell to wake the choir (stay in the zone)"
+     }
+    ],
+    "pts": 17000,
+    "out": "The choir wakes up singing the wrong song. The Count flies to the Pale Keep, where Nightglass waits.",
+    "type": "Rescue",
+    "giver": "folk",
+    "target": "vampire"
+   }
+  ],
+  "white": [
+   {
+    "title": "Frozen Supply Wagons",
+    "intro": "The Grimhold orcs are hauling the town's winter food away. Smash the wagon, grab the food.",
+    "steps": [
+     {
+      "k": "destroy",
+      "vt": "armored",
+      "txt": "Smash the orc supply wagon"
+     },
+     {
+      "k": "collect",
+      "n": 5,
+      "txt": "Grab the food sacks"
+     },
+     {
+      "k": "lose",
+      "txt": "Shake off the Watch"
+     }
+    ],
+    "pts": 11000,
+    "out": "",
+    "type": "Smash and grab",
+    "giver": "crown",
+    "target": "orc"
+   },
+   {
+    "title": "The Ice Wall",
+    "intro": "Warchief Brakka is coming over the ice wall. Hold the gate.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "gate",
+      "txt": "Get to the town gate"
+     },
+     {
+      "k": "ambush",
+      "n": 7,
+      "gang": "white",
+      "txt": "Hold the gate! Beat back the Grimhold warband"
+     }
+    ],
+    "pts": 13000,
+    "out": "",
+    "type": "Defend",
+    "giver": "crown",
+    "target": "orc"
+   },
+   {
+    "title": "The Warchief's Banner",
+    "intro": "Steal Brakka's war banner from his camp at night and the warband will lose heart.",
+    "steps": [
+     {
+      "k": "go",
+      "to": "manor",
+      "quiet": 1,
+      "txt": "Sneak into the orc camp and take the war banner (stay unseen)"
+     },
+     {
+      "k": "go",
+      "to": "garage",
+      "txt": "Bring the banner home"
+     }
+    ],
+    "pts": 17000,
+    "out": "Without their banner the Grimhold orcs go home to sulk. Only Nightglass is left.",
+    "type": "Quiet grab",
+    "giver": "crown",
+    "target": "orc"
+   }
+  ]
+ },
+ "HEISTS": {
+  "bay": {
+   "title": "Ashgrin's Tower",
+   "intro": "Ashgrin the Ember Dragon guards the first Lantern Shard in the old watchtower. Bring a net.",
+   "steps": [
+    {
+     "k": "steal",
+     "vt": "swat",
+     "txt": "1/4 Borrow the Knights' Wagon for cover"
+    },
+    {
+     "k": "go",
+     "to": "build",
+     "txt": "2/4 Pick up the dragon-net at the quarry",
+     "veh": 1
+    },
+    {
+     "k": "go",
+     "to": "tower",
+     "txt": "3/4 Ride to Ashgrin's tower",
+     "veh": 1
+    },
+    {
+     "k": "destroy",
+     "vt": "dragon",
+     "txt": "4/4 Defeat Ashgrin the Ember Dragon!"
+    },
+    {
+     "k": "collect",
+     "n": 3,
+     "txt": "Grab the Lantern Shard and the hoard"
+    }
+   ],
+   "pts": 40000,
+   "out": "The first Lantern Shard glows in your hand. Four dragons are left.",
+   "type": "Dragon",
+   "giver": "crown",
+   "target": null
+  },
+  "sun": {
+   "title": "Brinescale's Wreck",
+   "intro": "Brinescale the Sea Wyrm sleeps on a sunken galleon with the second shard.",
+   "steps": [
+    {
+     "k": "boat",
+     "txt": "1/3 Get a boat"
+    },
+    {
+     "k": "go",
+     "to": "buoy",
+     "txt": "2/3 Row to the wreck",
+     "veh": 1
+    },
+    {
+     "k": "destroy",
+     "vt": "dragon",
+     "txt": "3/3 Defeat Brinescale the Sea Wyrm!"
+    },
+    {
+     "k": "go",
+     "to": "dock",
+     "txt": "Row the shard to the pier",
+     "veh": 1
+    }
+   ],
+   "pts": 50000,
+   "out": "Two shards. The Lantern hums when you hold them together.",
+   "type": "Dragon",
+   "giver": "crown",
+   "target": null
+  },
+  "iron": {
+   "title": "Cinderjaw's Forge",
+   "intro": "Cinderjaw the Cave-Drake woke up under the forge. Lure it into the open and fight.",
+   "steps": [
+    {
+     "k": "steal",
+     "vt": "pickup",
+     "txt": "1/3 Borrow a farmer's cart of bait (smoked hams)"
+    },
+    {
+     "k": "go",
+     "to": "depot",
+     "txt": "2/3 Drive the bait to the coaching yard",
+     "veh": 1
+    },
+    {
+     "k": "destroy",
+     "vt": "dragon",
+     "txt": "3/3 Defeat Cinderjaw the Cave-Drake!"
+    },
+    {
+     "k": "lose",
+     "txt": "Lose the Watch with the third shard"
+    }
+   ],
+   "pts": 55000,
+   "out": "Three shards. The forge fires burn blue for a whole day.",
+   "type": "Dragon",
+   "giver": "crown",
+   "target": null
+  },
+  "desert": {
+   "title": "Sunscorch's Mirage",
+   "intro": "Sunscorch the Golden hides in a palace made of mirage. Ride in like a merchant.",
+   "steps": [
+    {
+     "k": "steal",
+     "vt": "limo",
+     "txt": "1/4 Arrive in style: borrow a merchant's carriage"
+    },
+    {
+     "k": "go",
+     "to": "tower",
+     "txt": "2/4 Pull up at the mirage palace",
+     "veh": 1
+    },
+    {
+     "k": "destroy",
+     "vt": "dragon",
+     "txt": "3/4 Defeat Sunscorch the Golden!"
+    },
+    {
+     "k": "lose",
+     "txt": "4/4 Shake off the Watch"
+    }
+   ],
+   "pts": 70000,
+   "out": "Four shards. Only Nightglass, the Lantern-Eater, is left.",
+   "type": "Dragon",
+   "giver": "crown",
+   "target": null
+  },
+  "snow": {
+   "title": "Nightglass, the Lantern-Eater",
+   "intro": "Nightglass swallowed the Great Lantern's flame. Stop its sled-coach, then face it.",
+   "steps": [
+    {
+     "k": "destroy",
+     "vt": "armored",
+     "txt": "1/3 Smash Nightglass's sled-coach"
+    },
+    {
+     "k": "collect",
+     "n": 5,
+     "txt": "2/3 Gather the scattered Lantern Shards"
+    },
+    {
+     "k": "destroy",
+     "vt": "dragon",
+     "txt": "3/3 Defeat Nightglass the Lantern-Eater!"
+    },
+    {
+     "k": "go",
+     "to": "garage",
+     "txt": "Carry the Great Lantern home",
+     "veh": 1
+    }
+   ],
+   "pts": 80000,
+   "out": "The Great Lantern shines again over all five realms. The monsters go quiet, the dragons fly home, and the bards have a new song: yours.",
+   "type": "Dragon",
+   "giver": "crown",
+   "target": null
+  }
+ },
+ "EVENTS": [
+  {
+   "k": "crackdown",
+   "n": "Watch Crackdown",
+   "d": "Watchmen everywhere for 90 s. Notoriety sticks longer.",
+   "col": "#4a74c9"
+  },
+  {
+   "k": "gangwar",
+   "n": "Monster Brawl",
+   "d": "Two monster clans are fighting in the street. Stay out, or join in.",
+   "col": "#c8402e"
+  },
+  {
+   "k": "armored",
+   "n": "Treasure Coach Rumor",
+   "d": "A treasure coach is on the road. Stop it for coin sacks.",
+   "col": "#d4af37"
+  },
+  {
+   "k": "blackout",
+   "n": "Lanterns Out",
+   "d": "A gust blew out the town's lanterns. Crossing lanterns blink.",
+   "col": "#555"
+  },
+  {
+   "k": "festival",
+   "n": "Harvest Fair",
+   "d": "Crowds in the square. Jumps pay x3 for 90 s.",
+   "col": "#d9669b"
+  },
+  {
+   "k": "double",
+   "n": "Lucky Day",
+   "d": "Everything pays x2 for 60 s.",
+   "col": "#6cc24a"
+  },
+  {
+   "k": "storm",
+   "n": "Storm Front",
+   "d": "Heavy rain rolls in. Muddy roads.",
+   "col": "#7ec4e0"
+  }
+ ],
+ "WEAP": {
+  "fist": {
+   "n": "Fists",
+   "dmg": 12,
+   "rate": 0.35,
+   "range": 22
+  },
+  "pistol": {
+   "n": "Light Crossbow",
+   "dmg": 34,
+   "rate": 0.32,
+   "spd": 900,
+   "range": 420,
+   "cost": 600,
+   "ammo": 24
+  },
+  "smg": {
+   "n": "Shortbow",
+   "dmg": 22,
+   "rate": 0.09,
+   "spd": 950,
+   "range": 380,
+   "cost": 1500,
+   "ammo": 90
+  },
+  "rocket": {
+   "n": "Thunder Wand",
+   "dmg": 200,
+   "rate": 1.1,
+   "spd": 520,
+   "range": 600,
+   "cost": 5000,
+   "ammo": 6,
+   "boom": 90
+  },
+  "flame": {
+   "n": "Fire Staff",
+   "dmg": 9,
+   "rate": 0.05,
+   "spd": 260,
+   "range": 150,
+   "cost": 3000,
+   "ammo": 200
+  },
+  "grenade": {
+   "n": "Fizz Bombs",
+   "dmg": 180,
+   "rate": 0.8,
+   "spd": 300,
+   "range": 300,
+   "cost": 2000,
+   "ammo": 6,
+   "boom": 80
+  }
+ },
+ "UPG": {
+  "armor": {
+   "n": "Barding",
+   "d": "Your mount takes half damage",
+   "cost": 4000
+  },
+  "nitro": {
+   "n": "Spurs of Haste",
+   "d": "F for a gallop burst on any mount",
+   "cost": 3000
+  },
+  "tires": {
+   "n": "Iron Horseshoes",
+   "d": "Caltrops and arrows can't lame it",
+   "cost": 2500
+  },
+  "engine": {
+   "n": "Golden Oats",
+   "d": "+15% top speed",
+   "cost": 3500
+  }
+ }
+}

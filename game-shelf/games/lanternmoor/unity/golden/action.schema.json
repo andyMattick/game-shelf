@@ -1,0 +1,79 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "neon-asphalt actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "fac"
+     ]
+    },
+    "f": {
+     "type": "string",
+     "enum": [
+      "vampire",
+      "orc",
+      "troll"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "f"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "heist"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "quest"
+     ]
+    },
+    "g": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "t",
+    "g"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "travel"
+     ]
+    },
+    "city": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "city"
+   ]
+  }
+ ]
+}

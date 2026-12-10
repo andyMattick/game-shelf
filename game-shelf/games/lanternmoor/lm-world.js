@@ -1,0 +1,162 @@
+/* ================= LANTERNMOOR WORLD: what the reskin adds on top of the old systems =================
+   - landmarks: the castle, the cathedral and its crypt, the manor, orc strongholds, the town gate
+   - quest steps built on the old mission engine: camp objects to smash (wreck + vt), quiet grabs (guards with sight cones,
+     night, "don't be seen"), hunts (a beast with big health), dragon fights (destroy + vt:'dragon')
+   - monster factions: unit types, melee fighters close in and swing, vampires mostly come out at night
+   - dragons: boss fights in phases (orbit, fire breath, fireball volleys, minions), and a fly-over at 6 shields
+   - drawing hooks: monsters, the Watch, beasts, knocked-down folk, quest bells, the gatehouse
+   - touch controls for phones: a stick and four buttons */
+(()=>{
+const G=window.G,TC=G.TC,D=G.D,{TS,N,W,T,VT,PER}=TC,{R,clamp,hyp,pick,angD}=G,ui=G.ui,LM=TC.LM;
+const $=id=>document.getElementById(id);
+/* ---------- landmarks ---------- */
+const area=b=>b.w*b.h;
+function markMap(M){if(!M||M.lmMarked)return;M.lmMarked=1;const DZ=M.DZ||[];const inZ=(b,z)=>TC.zoneOf(Math.floor(b.cx/TS),Math.floor(b.cy/TS))===z;
+  const zc=z=>({x:((z%3)+.5)*W/3,y:((z/3|0)+.5)*W/2});
+  DZ.forEach((d,z)=>{if(!d)return;
+    if(d.castle){const L=M.bld.filter(b=>inZ(b,z)&&(b.kind==='tower'||b.kind==='shop')).sort((a,b)=>area(b)-area(a)||hyp(a.cx-zc(z).x,a.cy-zc(z).y)-hyp(b.cx-zc(z).x,b.cy-zc(z).y));if(L[0]){L[0].castle=1;M.castle=L[0]}}
+    if(d.cathedral){const c0=zc(z);const L=M.bld.filter(b=>inZ(b,z)&&!b.castle&&(b.kind==='tower'||b.kind==='shop')&&b.w>=TS*3).sort((a,b)=>hyp(a.cx-c0.x,a.cy-c0.y)-hyp(b.cx-c0.x,b.cy-c0.y));if(L[0]){L[0].cathedral=1;M.cathedral=L[0]}}
+    if(d.stronghold)for(const b of M.bld)if(inZ(b,z)&&b.kind!=='special'){b.roof=['#5a4630','#4a3a28','#6a4a2a'][(b.seed*3)|0];b.wall='#6a5038';b.orc=1}});
+  if(!M.cathedral){const L=M.bld.filter(b=>!b.castle&&b.kind==='tower').sort((a,b)=>hyp(a.cx-W/2,a.cy-W/2)-hyp(b.cx-W/2,b.cy-W/2));if(L[0]){L[0].cathedral=1;M.cathedral=L[0]}}
+  const cat=M.cathedral;if(cat){const L=M.bld.filter(b=>!b.castle&&!b.cathedral&&b.kind!=='special'&&hyp(b.cx-cat.cx,b.cy-cat.cy)>150).sort((a,b)=>hyp(a.cx-cat.cx,a.cy-cat.cy)-hyp(b.cx-cat.cx,b.cy-cat.cy));if(L[0]){L[0].crypt=1;L[0].roof='#4a4a58';M.crypt=L[0]}}
+  const mz=1,L2=M.bld.filter(b=>inZ(b,mz)&&!b.castle&&!b.cathedral&&!b.crypt&&b.kind!=='special').sort((a,b)=>area(b)-area(a));if(L2[0]){L2[0].manor=1;L2[0].roof='#4a3050';M.manor=L2[0]}}
+const _ec=G.enterCity;G.enterCity=(...a)=>{_ec(...a);markMap(G.M);G.gateAt=null;G.dragonT=0;lastDragonPass=0};
+if(G.M)markMap(G.M);
+const front=b=>G.free(b.cx,b.y+b.h+30,'car');
+G.gate=()=>{if(G.gateAt)return G.gateAt;const r=G.nearestRoad(W/2,TS*4,0,500);G.gateAt={x:r.x,y:r.y,ang:r.ang};return G.gateAt};
+const _res=G.resolve;G.resolve=to=>{const M=G.M,p=G.P[0];
+  if(to==='crypt'&&M.crypt)return front(M.crypt);if(to==='manor'&&(M.manor||M.castle))return front(M.manor||M.castle);if(to==='cathedral'&&M.cathedral)return front(M.cathedral);
+  if(to==='gate'){const g=G.gate();return{x:g.x,y:g.y}}if(to==='far')return G.nearestRoad(p.x,p.y,1300,1900);
+  if(to==='crypt'||to==='manor')return _res('warehouse');if(to==='cathedral')return _res('tower');return _res(to)};
+
+/* ---------- monster factions ---------- */
+const kindOf=g=>D.GANGS[g]&&D.GANGS[g].kind;
+G.unitOf=g=>{const u=(D.GANGS[g]||{}).units||[0,1];const k=kindOf(g);if(k==='vampire'){const r=R();return r<.45?0:r<.8?1:2}return R()<.55?0:1};
+const MELEE={troll:1,wolf:1,orc:1};
+const isMelee=a=>a.beast||a.gang&&(MELEE[kindOf(a.gang)]||kindOf(a.gang)==='vampire'||(kindOf(a.gang)==='goblin'&&a.uv===0)||(kindOf(a.gang)==='skeleton'&&a.uv===1));
+const HP={goblin:.8,kobold:.8,skeleton:1,wolf:1.2,troll:2,orc:1.6,vampire:1.4};
+const _mka=G.mkActor;G.mkActor=(role,x,y,o)=>{const a=_mka(role,x,y,o);if(a.gang){a.uv=G.unitOf(a.gang);a.hp=Math.round(a.hp*(HP[kindOf(a.gang)]||1)*(kindOf(a.gang)==='vampire'&&a.uv===2?.6:1));a.maxhp=a.hp}return a};
+const _mkc=G.mkCiv;G.mkCiv=(x,y,o)=>{const q=_mkc(x,y,o);if(q.gang&&q.uv==null)q.uv=G.unitOf(q.gang);return q};
+/* vampires keep mostly to the night */
+const _sg=G.spawnGang;G.spawnGang=(g,n,near)=>{if(D.GANGS[g]&&D.GANGS[g].night&&G.night()<.5&&R()<.75)return;return _sg(g,n,near)};
+/* melee monsters and beasts close in and swing instead of keeping their distance */
+const hostileTo=(a,p,d)=>a.role==='target'||a.role==='ambush'||a.role==='rampage'||a.aggro||a.beast||G.clanHostile(a,d);
+const _sa=G.stepActors;G.stepActors=dt=>{for(const a of G.actors)if(!a.dead&&isMelee(a))a.cd=Math.max(a.cd,.6);_sa(dt);
+  for(const a of G.actors){if(a.dead||a.stun>0||!isMelee(a))continue;const p=G.nearestP(a);if(!p)continue;const tg=p.veh||p,d=hyp(tg.x-a.x,tg.y-a.y);if(!hostileTo(a,p,d)||d>520)continue;
+    a.mcd=(a.mcd||0)-dt;a.swing=Math.max(0,(a.swing||0)-dt);const reach=p.veh?VT[p.veh.t].len/2+10:22;
+    if(d>reach){const sp=(a.beast?150:kindOf(a.gang)==='wolf'?140:kindOf(a.gang)==='troll'?95:115)*dt,an=Math.atan2(tg.y-a.y,tg.x-a.x),nx=a.x+Math.cos(an)*sp,ny=a.y+Math.sin(an)*sp;a.ang=an;a.step+=dt*12;if(!G.solid(nx,ny,'foot')){a.x=nx;a.y=ny}else if(!G.solid(nx,a.y,'foot'))a.x=nx;else if(!G.solid(a.x,ny,'foot'))a.y=ny}
+    else if(a.mcd<=0){a.mcd=a.beast?1.1:.95;a.swing=.25;const dmg=a.beast?16:kindOf(a.gang)==='troll'?14:9;if(p.veh)G.dmgVeh(p.veh,dmg*.8,null);else G.hurtPlayer(p,dmg,'fist');G.sfx.punch();G.text(p.veh||p,pick(['WHACK!','THUD!','OOF!']),'#e0533d')}}};
+
+/* ---------- quest steps: camps to smash, quiet grabs, hunts, dragons ---------- */
+const PROPCOL={barricade:'#8a5d34',obelisk:'#3d3a48',altar:'#7a7468',tent:'#8a3a1e',catapult:'#5a3a1e'};
+const _ns=G.nextStep;G.nextStep=()=>{const m0=G.mission;if(m0&&m0.st&&m0.st.guards){for(const a of m0.st.guards)a.dead=2}_ns();const m=G.mission;if(!m||!m.step||m!==m0)return;const s=m.step,p=G.P[0],st=m.st;
+  if(s.k==='wreck'&&s.vt&&VT[s.vt]){for(const v of st.list){const i=G.vehs.indexOf(v);if(i>=0)G.vehs.splice(i,1)}st.list=[];const c=G.walkSpot(p.x,p.y,450,800);
+    for(let i=0;i<s.n;i++){let o=null;for(let k=0;k<30&&!o;k++){const a=i/s.n*Math.PI*2+k*.7,r=60+k*6,q=G.free(c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,'car');const v0={t:s.vt};if(G.fitsVeh(v0,q.x,q.y,a))o={x:q.x,y:q.y,a}}if(!o)o=G.free(c.x,c.y,'car');
+      const v=G.mkVeh(s.vt,o.x,o.y,o.a||0,{col:s.vt==='tent'&&D.GANGS[m.def.camp||m.g]?D.GANGS[m.def.camp||m.g].col:PROPCOL[s.vt],mark:1,ai:'park'});st.list.push(v)}
+    {const cg=m.def.camp||m.g;if(cg&&D.GANGS[cg])for(let i=0;i<3;i++)G.mkActor('target',c.x+(R()-.5)*120,c.y+(R()-.5)*120,{gang:cg})}m.at=st.list[0];G.msg('The camp is marked. Smash every '+VT[s.vt].n.toLowerCase()+'!','#f0c040',3)}
+  if(s.k==='kill'&&s.beast){for(const a of st.list){a.beast=s.beast;a.gang=null;a.hp=a.maxhp=s.hp||400;a.wpn='claws'}G.big('THE HUNT',s.txt,'#c9a24a',2.6)}
+  if(s.k==='destroy'&&s.vt==='dragon'){const old=m.mv;if(old){const i=G.vehs.indexOf(old);if(i>=0)G.vehs.splice(i,1)}m.mv=G.spawnDragon(D.CITIES[G.S.city].dragon,'boss');m.at=m.mv}
+  if((s.k==='go'||s.k==='wait')&&s.quiet)startQuiet(m)};
+const _sm=G.stepMission;G.stepMission=dt=>{_sm(dt);const m=G.mission;if(m&&m.step&&m.step.quiet&&m.st.guards)stepQuiet(m,dt)};
+const _fm=G.failMission;G.failMission=why=>{const m=G.mission;if(m&&m.st&&m.st.guards)for(const a of m.st.guards)a.dead=2;for(const v of G.vehs)if(v.t==='dragon'&&v.ai==='dragon'){v.ai='dragonFlee'}_fm(why)};
+const _cm=G.completeMission;G.completeMission=()=>{const m=G.mission;if(m&&m.st&&m.st.guards)for(const a of m.st.guards)a.dead=2;_cm()};
+/* quiet grab: night falls, four guards with lanterns watch the spot. Seen, hurt or noisy = the alarm */
+function startQuiet(m){const s=m.step,c=m.at,g=m.g&&D.GANGS[m.g]?m.g:pick(G.gangsHere());G.S.tod=22.5;m.st.guards=[];m.st.quiet=1;
+  for(let i=0;i<4;i++){const a=i/4*Math.PI*2+.4,r=95+(i%2)*45,q=G.free(c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,'foot');const gd=G.mkActor('guard',q.x,q.y,{gang:g,aggro:0});gd.post={x:gd.x,y:gd.y};gd.ang0=a;gd.ang=gd.ang0;gd.sweep=R()*6;gd.guard=1;m.st.guards.push(gd)}
+  G.big('QUIET GRAB','Night. Stay out of the lantern light. If a guard sees you, it\'s over.','#a77bd8',3.2)}
+function stepQuiet(m,dt){const p=G.P[0];if(!p||p.dead)return;const tg=p.veh||p;
+  for(const a of m.st.guards){if(a.dead)continue;a.sweep+=dt*.7;a.ang=a.ang0+Math.sin(a.sweep)*1.15;a.x=a.post.x;a.y=a.post.y;
+    const d=hyp(tg.x-a.x,tg.y-a.y),da=Math.abs(angD(a.ang,Math.atan2(tg.y-a.y,tg.x-a.x)));const seen=d<40||d<125&&da<.62&&G.los(a,tg);
+    if(seen||a.hit>0||a.aggro){a.aggro=1;G.failMission('A guard spotted you! The alarm is up');return}}
+  if(G.heat>=1){G.failMission('Too much noise: the alarm is up');return}}
+/* ---------- dragons ---------- */
+let lastDragonPass=0;
+G.spawnDragon=(key,mode)=>{const DR=D.DRAGONS[key]||D.DRAGONS.ashgrin,p=G.P[0],a=R()*Math.PI*2;const v=G.mkVeh('dragon',p.x+Math.cos(a)*700,p.y+Math.sin(a)*700,a+Math.PI,{ai:mode==='pass'?'dragonPass':'dragon',col:DR.col,dk:key,keep:1,mark:mode!=='pass'?1:0,z:0});
+  v.hp=v.maxhp=DR.hp;v.atk=2.5;v.phase=1;v.orb=a;G.tone('sawtooth',70,0,1.2,.08,40);G.noise(1.2,.25,400);
+  if(mode!=='pass'){G.big(DR.n.toUpperCase(),'Use bows, bolts, wands and bombs. Fight it on foot!','#e0533d',3.6);const P0=p;if(!(P0.w.pistol>0)&&!(P0.w.smg>0)&&!(P0.w.revolver>0)&&!(P0.w.rifle>0)){P0.w.pistol=(P0.w.pistol||0)+40;G.msg('Sir Orla tosses you a light crossbow (+40 bolts)','#f0c040',3.5)}else if((P0.w.pistol||0)<30){P0.w.pistol=(P0.w.pistol||0)+30;G.msg('Sir Orla tosses you 30 more bolts','#f0c040',3)}P0.w.grenade=Math.max(P0.w.grenade||0,3)}
+  else G.big(DR.n.toUpperCase()+' FLIES OVER!','Too much notoriety woke a dragon. Take cover!','#e0533d',3);return v};
+const breath=(v,ang,n)=>{for(let k=0;k<n;k++){const j=(R()-.5)*.5,sp=330+R()*120,x=v.x+Math.cos(v.ang)*60,y=v.y+Math.sin(v.ang)*60;G.shots.push({x,y,vx:Math.cos(ang+j)*sp,vy:Math.sin(ang+j)*sp,life:.7,dmg:5,by:'e',k:'flame'});G.parts.push({x,y,vx:Math.cos(ang+j)*sp*.8,vy:Math.sin(ang+j)*sp*.8,life:.6,max:.6,col:pick(['#ffcf6a','#ff8a2a','#e0533d']),sz:10+R()*8,glow:1})}};
+const fireball=(v,tx,ty)=>{const a=Math.atan2(ty-v.y,tx-v.x);G.shots.push({x:v.x+Math.cos(a)*50,y:v.y+Math.sin(a)*50,vx:Math.cos(a)*320,vy:Math.sin(a)*320,life:Math.min(1.6,hyp(tx-v.x,ty-v.y)/320),dmg:38,by:'e',k:'rocket',fb:1});G.noise(.4,.15,700)};
+function stepDragon(v,dt){const p=G.nearestP(v)||G.P[0];if(!p)return;const tg=p.veh||p,DR=D.DRAGONS[v.dk]||{};
+  if(v.ai==='dragonFlee'||v.ai==='dragonPass'&&v.passT>14){const a=v.fleeA!=null?v.fleeA:(v.fleeA=Math.atan2(v.y-p.y,v.x-p.x));v.ang+=angD(v.ang,a)*Math.min(1,dt*2);v.x+=Math.cos(v.ang)*320*dt;v.y+=Math.sin(v.ang)*320*dt;v.vx=Math.cos(v.ang)*320;v.vy=Math.sin(v.ang)*320;if(G.P.every(q=>hyp(q.x-v.x,q.y-v.y)>2200))v.gone=1;return}
+  if(v.ai==='dragonPass'){v.passT=(v.passT||0)+dt;const a=Math.atan2(tg.y-v.y,tg.x-v.x);v.ang+=angD(v.ang,a)*Math.min(1,dt*.9);v.x+=Math.cos(v.ang)*240*dt;v.y+=Math.sin(v.ang)*240*dt;v.vx=Math.cos(v.ang)*240;v.vy=Math.sin(v.ang)*240;v.atk-=dt;
+    if(v.atk<=0&&hyp(tg.x-v.x,tg.y-v.y)<380){v.atk=.12;breath(v,v.ang+Math.PI/2*.0,2);for(const a2 of G.actors)if(!a2.dead&&(a2.role==='cop'||a2.role==='swat'||a2.role==='army')&&hyp(a2.x-v.x,a2.y-v.y)<160)a2.stun=Math.max(a2.stun||0,2)}if(v.passT>10&&R()<.01)G.msg(DR.n+' climbs away into the clouds','#f0c040',2);return}
+  /* boss: phases at 50% and 25% */const f=v.hp/v.maxhp;if(v.phase===1&&f<.5){v.phase=2;G.big((DR.n||'The dragon').split(' ')[0].toUpperCase()+' IS FURIOUS!','Faster, and fireballs rain down','#e0533d',2.6);G.noise(1,.3,300)}
+  if(v.phase===2&&f<.25){v.phase=3;G.big('MINIONS!','The dragon calls its servants','#e0533d',2.4);const g=G.gangsHere()[0];for(let i=0;i<3;i++){const a=R()*7;G.mkActor('ambush',tg.x+Math.cos(a)*260,tg.y+Math.sin(a)*260,{gang:g,aggro:1})}}
+  v.orb+=dt*(v.phase>1?.75:.5);const r=v.phase>1?200:240,ox=tg.x+Math.cos(v.orb)*r,oy=tg.y+Math.sin(v.orb)*r,a=Math.atan2(oy-v.y,ox-v.x),d=hyp(ox-v.x,oy-v.y),sp=Math.min(v.phase>1?300:240,d*2.2);
+  v.x+=Math.cos(a)*sp*dt;v.y+=Math.sin(a)*sp*dt;v.vx=Math.cos(a)*sp;v.vy=Math.sin(a)*sp;const face=Math.atan2(tg.y-v.y,tg.x-v.x);v.ang+=angD(v.ang,v.breathT>0?face:a)*Math.min(1,dt*3);
+  if(v.breathT>0){v.breathT-=dt;v.bt=(v.bt||0)-dt;if(v.bt<=0){v.bt=.05;breath(v,v.ang,2)}if(R()<.3)G.noise(.08,.05,600);return}
+  v.atk-=dt;if(v.atk<=0){v.atk=v.phase>1?2.2:3.2;v.n=(v.n||0)+1;if(v.n%2||v.phase===1&&v.n%3){v.breathT=1.1;G.text(v,'ROAR!','#f0c040');G.tone('sawtooth',90,0,.6,.06,50)}else{const k=v.phase>1?3:1;for(let i=0;i<k;i++)fireball(v,tg.x+(R()-.5)*90*i,tg.y+(R()-.5)*90*i)}}}
+const _dv=G.dmgVeh;G.dmgVeh=(v,d,by)=>{if(v.t==='dragon'&&(v.ai!=='dragon'||v.out))return;_dv(v,d,by);if(v.t==='dragon'&&v.hp<=0&&!v.defeated){v.defeated=1;v.out=1;v.fire=0;v.ai='dragonFlee';v.mark=0;const DR=D.DRAGONS[v.dk]||{n:'The dragon'};
+    G.big('DRAGON DEFEATED!',DR.n+' flees, roaring, and drops part of its hoard','#f0c040',4.5);G.sfx.good();for(let i=0;i<6;i++){const f=G.free(v.x+(R()-.5)*220,v.y+(R()-.5)*220,'foot');G.addPick('cash',f.x,f.y,{v:1500})}G.S.dragons=(G.S.dragons||0)+1}};
+/* a dragon flies over the town after 40 s at 6 shields */
+const _up=G.update;G.update=dt=>{_up(dt);for(const v of G.vehs)if(v.t==='dragon')stepDragon(v,dt);for(let i=G.vehs.length-1;i>=0;i--)if(G.vehs[i].gone&&G.vehs[i].t==='dragon')G.vehs.splice(i,1);
+  if(Math.floor(G.heat)>=6&&!G.vehs.some(v=>v.t==='dragon')){G.dragonT=(G.dragonT||0)+dt;if(G.dragonT>40&&G.time-lastDragonPass>90){lastDragonPass=G.time;G.dragonT=0;G.spawnDragon(D.CITIES[G.S.city].dragon,'pass')}}else if(G.heat<6)G.dragonT=0};
+/* the dragon's health bar */
+const _hud=G.drawHud;G.drawHud=(vp,p)=>{_hud(vp,p);const v=G.vehs.find(v=>v.t==='dragon'&&v.ai==='dragon');if(!v||p.id)return;const c=G.c,w=Math.min(vp.w-40,420),x=vp.x+vp.w/2-w/2,y=G.touchUI&&!G.two?(G.stackB=(G.objB||G.hudB||60)+44)-18:vp.y+vp.h-(vp.w<500?150:118),DR=D.DRAGONS[v.dk]||{n:'Dragon'};
+  c.save();c.fillStyle='rgba(30,16,10,.88)';c.beginPath();c.roundRect(x-8,y-20,w+16,36,8);c.fill();c.strokeStyle='#8a3a1e';c.lineWidth=2;c.stroke();c.font='bold 12px Cinzel,Georgia,serif';c.fillStyle='#f6e7b8';c.textAlign='center';c.fillText('🐉 '+DR.n+(v.phase>1?'  ·  phase '+v.phase:''),x+w/2,y-5);
+  c.fillStyle='#3a2014';c.fillRect(x,y+2,w,8);const g=c.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#e0533d');g.addColorStop(1,'#f0c040');c.fillStyle=g;c.fillRect(x,y+2,w*Math.max(0,v.hp)/v.maxhp,8);c.restore()};
+
+/* phones: when a dragon is behind the buttons or off screen, an arrow at the edge of the open view points to it */
+const _dm2=G.drawMsgs;G.drawMsgs=()=>{_dm2();const vp=G.views&&G.views()[0],p=G.P[0];if(!vp||!p||!G.touchUI||G.two||p.room||p.cut||G.mode!=='play')return;const v=G.vehs.find(v=>v.t==='dragon');if(!v)return;
+  const c=G.c;c.save();const Z=G.zoomOf(vp),cam=p.cam,cr=Math.cos(cam.rot||0),sr=Math.sin(cam.rot||0),wx=(v.x-cam.x),wy=(v.y-cam.y),cx=vp.x+vp.w/2,cy=vp.y+vp.h/2-G.camLift(vp);
+  const sx=cx+(wx*cr-wy*sr)*Z,sy=cy+(wx*sr+wy*cr)*Z,port=vp.h>vp.w,top=(G.stackB||G.hudB||60)+(port?48:96),bot=port?vp.h-290:vp.h-150,lft=14,rgt=vp.w-14;
+  if(sx>lft+30&&sx<rgt-30&&sy>top+30&&sy<bot-30){c.restore();return}
+  const px=cx+((p.x-cam.x)*cr-(p.y-cam.y)*sr)*Z,py=cy+((p.x-cam.x)*sr+(p.y-cam.y)*cr)*Z,a=Math.atan2(sy-py,sx-px);
+  let t=1e9;const dx=Math.cos(a),dy=Math.sin(a);if(dx>0)t=Math.min(t,(rgt-28-px)/dx);if(dx<0)t=Math.min(t,(lft+28-px)/dx);if(dy>0)t=Math.min(t,(bot-28-py)/dy);if(dy<0)t=Math.min(t,(top+28-py)/dy);t=Math.max(40,t);
+  const ax=px+dx*t,ay=py+dy*t,pul=1+Math.sin(G.time*7)*.1;c.save();c.translate(ax,ay);c.fillStyle='rgba(30,16,10,.85)';c.beginPath();c.arc(0,0,20,0,7);c.fill();c.strokeStyle='#e0533d';c.lineWidth=2.5;c.stroke();
+  c.font='18px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('🐉',0,1);c.rotate(a);c.scale(pul,pul);c.fillStyle='#e0533d';c.beginPath();c.moveTo(34,0);c.lineTo(22,-9);c.lineTo(22,9);c.closePath();c.fill();c.restore();c.restore()};
+
+/* ---------- drawing hooks ---------- */
+const LAW={cop:{shirt:'#2f4a8a',tabard:'#2f4a8a',hat:'helm'},swat:{shirt:'#9aa2ad',hat:'helm',plume:'#c83a3a',cape:'#2f4a8a'},army:{shirt:'#a8323a',tabard:'#a8323a',hat:'helm',plume:'#f0c040',cape:'#7a1f24'}};
+G.drawActor=(c,a,t)=>{if(a.beast){TC.drawBeast(c,a.x,a.y,a.ang,a.step,a.beast,{sc:1.45});hitFlash(c,a,26);return true}
+  if(a.gang&&D.GANGS[a.gang]){const g=D.GANGS[a.gang];TC.drawMonster(c,a.x,a.y,a.ang,a.step,g.kind,g.col,{v:a.uv||0,sc:1.05});if(a.swing>0)swingArc(c,a);hitFlash(c,a,g.kind==='troll'?20:13);
+    if(a.guard&&!a.dead){c.save();c.globalAlpha=.7;c.fillStyle='#ffcf6a';c.beginPath();c.arc(a.x+Math.cos(a.ang+1.2)*9,a.y+Math.sin(a.ang+1.2)*9,3,0,7);c.fill();c.restore()}return true}
+  const L=LAW[a.role];if(L){TC.drawPerson(c,a.x,a.y,a.ang,a.step,Object.assign({skin:a.skin,sc:1.18},L,{shirt:a.hit>0?'#fff':L.shirt}));TC.drawHeld(c,a.x,a.y,a.ang,a.wpn==='smg'||a.wpn==='rifle'?'smg':'pistol');return true}
+  return false};
+const hitFlash=(c,a,r)=>{if(a.hit>0){c.save();c.globalAlpha=.55;c.fillStyle='#fff';c.beginPath();c.arc(a.x,a.y,r,0,7);c.fill();c.restore()}};
+const swingArc=(c,a)=>{c.save();c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2.5;c.beginPath();c.arc(a.x,a.y,20,a.ang-.7,a.ang+.7);c.stroke();c.restore()};
+TC.drawBody=(c,b)=>{c.save();c.globalAlpha=Math.min(1,b.life/2);c.translate(b.x,b.y);c.rotate(b.ang);c.scale(1.15,.92);
+  if(b.beast)TC.drawBeast(c,0,0,0,0,b.beast,{sc:1.3});else if(b.gang&&D.GANGS[b.gang])TC.drawMonster(c,0,0,0,0,D.GANGS[b.gang].kind,D.GANGS[b.gang].col,{v:b.uv||0});
+  else{const L=LAW[b.role];TC.drawPerson(c,0,0,0,0,L?Object.assign({},L,{skin:b.skin}):{shirt:b.burnt?'#4a4a4a':b.shirt,hair:b.hair,skin:b.skin})}c.restore()};
+/* quest bells: a carved post with a bell under a little roof */
+G.drawBellPost=(c,x,y,col,t,ring)=>{const sw=ring?Math.sin(t*14)*.45:0;c.save();c.translate(x,y);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(4,6,10,6,0,0,7);c.fill();
+  c.fillStyle='#5a3a1e';c.fillRect(-2,-4,4,14);c.fillStyle='#7a5232';c.fillRect(-11,-14,22,5);c.strokeStyle='#2a1a0c';c.lineWidth=1;c.strokeRect(-11,-14,22,5);c.fillStyle=col;c.beginPath();c.moveTo(-13,-14);c.lineTo(0,-21);c.lineTo(13,-14);c.closePath();c.fill();c.stroke();
+  c.save();c.translate(0,-9);c.rotate(sw);c.fillStyle='#d8a83a';c.beginPath();c.moveTo(-5,6);c.quadraticCurveTo(-5,-2,0,-2);c.quadraticCurveTo(5,-2,5,6);c.closePath();c.fill();c.strokeStyle='#6a4a10';c.stroke();c.fillStyle='#6a4a10';c.beginPath();c.arc(0,7,1.6,0,7);c.fill();c.restore();c.restore()};
+/* sight cones of quiet-grab guards, the gatehouse */
+const _ov=G.drawOver;G.drawOver=(c,vis,t,cam,night)=>{_ov&&_ov(c,vis,t,cam,night);const m=G.mission;if(m&&m.st&&m.st.guards)for(const a of m.st.guards){if(a.dead||!vis(a,140))continue;const g=c.createRadialGradient(a.x,a.y,4,a.x,a.y,125);g.addColorStop(0,'rgba(255,214,120,.38)');g.addColorStop(1,'rgba(255,214,120,0)');c.fillStyle=g;c.beginPath();c.moveTo(a.x,a.y);c.arc(a.x,a.y,125,a.ang-.62,a.ang+.62);c.closePath();c.fill();c.strokeStyle='rgba(255,214,120,.5)';c.lineWidth=1.2;c.stroke();c.beginPath();c.arc(a.x,a.y,40,0,7);c.stroke()}
+  const g=G.gate&&G.M?G.gate():null;if(g&&vis(g,200)){const vert=Math.abs(Math.sin(g.ang))>.5;for(const s of[-1,1]){const x=g.x+(vert?s*58:0),y=g.y+(vert?0:s*58);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(x+8,y+10,22,0,7);c.fill();c.beginPath();c.arc(x,y,20,0,7);c.fillStyle=LM.shadeFill(c,x,y,20,'#b4ad9f');c.fill();c.strokeStyle='rgba(30,22,14,.6)';c.lineWidth=1.5;c.stroke();c.fillStyle='#5a6a8a';c.beginPath();for(let k=0;k<8;k++)c.lineTo(x+Math.cos(k/8*6.283)*13,y+Math.sin(k/8*6.283)*13);c.closePath();c.fill();c.stroke()}}};
+/* fireballs: the dragon's rockets look like fire */
+const _ds=TC.drawShot;TC.drawShot=(c,s)=>{if(s.fb){_ds(c,Object.assign({},s,{k:'fireball'}));return}_ds(c,s)};
+/* camp objects: never mounted, never steered */
+const _en=G.enterVeh;G.enterVeh=(p,v)=>{if(v&&(VT[v.t].prop||VT[v.t].boss))return;return _en(p,v)};
+/* fists can crack camp objects too */
+const _fire=G.fire;G.fire=(p,dt)=>{if(p.cur==='fist'&&!p.veh&&p.cd<=0){const hx=p.x+Math.cos(p.ang)*20,hy=p.y+Math.sin(p.ang)*20;for(const v of G.vehs)if(VT[v.t].prop&&!v.wreck&&hyp(v.x-hx,v.y-hy)<VT[v.t].len/2+8){G.dmgVeh(v,12,'p');G.text(v,'THUMP','#fff')}}_fire(p,dt)};
+
+/* ---------- touch controls (phones and tablets) ---------- */
+const touch=('ontouchstart' in window)||(navigator.maxTouchPoints>0)||matchMedia('(pointer:coarse)').matches;
+if(touch){const st=document.createElement('style');st.textContent=`
+#tc{position:fixed;inset:0;pointer-events:none;z-index:7;display:none}
+#tcStick{position:absolute;left:18px;bottom:146px;width:128px;height:128px;border-radius:50%;background:radial-gradient(circle,rgba(60,44,28,.35),rgba(30,22,14,.55));border:2px solid rgba(240,192,64,.55);pointer-events:auto;touch-action:none}
+#tcKnob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f6dc8a,#b8782a);border:2px solid #3a2410;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.tcb{position:absolute;width:62px;height:62px;border-radius:50%;pointer-events:auto;touch-action:none;display:grid;place-items:center;font-size:26px;background:radial-gradient(circle at 35% 30%,rgba(90,66,40,.92),rgba(34,25,17,.92));border:2px solid rgba(240,192,64,.7);color:#f6eedc;box-shadow:0 3px 10px rgba(0,0,0,.45);user-select:none;-webkit-user-select:none}
+.tcb small{position:absolute;bottom:-15px;font:800 10px Inter,sans-serif;color:#f6e7b8;text-shadow:0 1px 2px #000;white-space:nowrap}
+.tcb.on{filter:brightness(1.5);transform:scale(.94)}
+#tcA{right:16px;bottom:118px;width:68px;height:68px;font-size:28px}#tcE{right:96px;bottom:100px;width:58px;height:58px}#tcF{right:24px;bottom:206px;width:54px;height:54px;font-size:22px}#tcJ{right:96px;bottom:178px;width:46px;height:46px;font-size:18px}
+@media (orientation:landscape) and (max-height:500px){#tcStick{bottom:16px;left:258px}#tcA{bottom:28px;right:196px}#tcE{bottom:22px;right:276px}#tcF{bottom:110px;right:202px}#tcJ{bottom:104px;right:282px}}`;document.head.appendChild(st);
+  const tc=document.createElement('div');tc.id='tc';tc.innerHTML='<div id="tcStick"><div id="tcKnob"></div></div><div class="tcb" id="tcA">⚔️<small>ATTACK</small></div><div class="tcb" id="tcE">✋<small>MOUNT / USE</small></div><div class="tcb" id="tcF">★<small>ACTION</small></div><div class="tcb" id="tcJ">📜<small>JOBS</small></div>';document.body.appendChild(tc);
+  const V=G.virt[0],stick=$('tcStick'),knob=$('tcKnob');let sid=null;
+  const setStick=(dx,dy)=>{const m=Math.hypot(dx,dy),r=46,k=m>r?r/m:1;knob.style.transform=`translate(${dx*k}px,${dy*k}px)`;const nx=dx/r,ny=dy/r;V.lf=nx<-.32;V.rt=nx>.32;V.up=ny<-.32;V.dn=ny>.36};
+  stick.addEventListener('pointerdown',e=>{e.preventDefault();G.audio();sid=e.pointerId;stick.setPointerCapture(sid);const r=stick.getBoundingClientRect();setStick(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)});
+  stick.addEventListener('pointermove',e=>{if(e.pointerId!==sid)return;const r=stick.getBoundingClientRect();setStick(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)});
+  const off=e=>{if(e.pointerId!==sid)return;sid=null;setStick(0,0)};stick.addEventListener('pointerup',off);stick.addEventListener('pointercancel',off);
+  const btn=(id,down,up)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.audio();b.classList.add('on');down()});const u=e=>{b.classList.remove('on');up&&up()};b.addEventListener('pointerup',u);b.addEventListener('pointercancel',u);b.addEventListener('pointerleave',u)};
+  btn('tcA',()=>{V.fire=1;V.hb=1},()=>{V.fire=0;V.hb=0});btn('tcE',()=>{V.use=1});btn('tcF',()=>{V.act=1});btn('tcJ',()=>{G.onKey&&G.onKey('KeyJ',{preventDefault(){}})});
+  setInterval(()=>{const show=G.mode==='play'&&!ui.isOpen()&&G.P[0]&&!G.P[0].dead&&!G.two;tc.style.display=show?'block':'none';const p=G.P[0];if(show&&p){$('tcA').firstChild.textContent=p.veh?'🛑':'⚔️';$('tcA').querySelector('small').textContent=p.veh?'REIN IN':'ATTACK';$('tcE').querySelector('small').textContent=p.veh?'GET OFF':p.room?'USE':'MOUNT / USE'}},150);
+  G.touchUI=1;
+  const _uh=ui.hud;ui.hud=()=>{_uh();const pr=$('prompt');if(pr&&pr.style.display!=='none'&&/<b>E<\/b>/.test(pr.innerHTML))pr.innerHTML=pr.innerHTML.replace(/<b>E<\/b>/g,'<b>✋</b>')}}
+/* keep the objective bar, banners and prompts below the top bar on every screen size */
+setInterval(()=>{const h=$('hud');if(!h||h.style.display==='none')return;const b=h.getBoundingClientRect().bottom;G.hudB=b;const ban=$('distBanner');if(ban){if(G.touchUI&&!G.two){ban.style.visibility='hidden';if(ban.style.opacity==='1'&&ban.innerHTML!==G._lastBan){G._lastBan=ban.innerHTML;const d=ban.children;if(d[0])G.msg('📍 '+d[0].textContent+(d[1]&&d[1].textContent?' · '+d[1].textContent:''),'#f6e7b8',2.6)}}else{ban.style.visibility='';ban.style.left='';if(ban.style.transform==='none')ban.style.transform='translate(-50%,0)';ban.style.top=((G.objB||b+46)+8)+'px'}}
+  const pr=$('prompt');if(pr&&G.touchUI){pr.style.bottom='auto';pr.style.top=((G.stackB||b+46)+6)+'px';pr.style.maxWidth='calc(100vw - 24px)';pr.style.whiteSpace='nowrap';pr.style.overflow='hidden';pr.style.textOverflow='ellipsis';pr.style.fontSize='14px';pr.style.padding='7px 14px';pr.style.textAlign='center'}},200);
+})();
+G.startTour=()=>G.offerTutorial&&G.offerTutorial(); /* the first-game guided tour is the 3-step tutorial */

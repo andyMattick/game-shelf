@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'lanternmoor', prefix: 'lm', name: 'Lanternmoor', by: 'Justin Mattick', players: '1 player, or 2 on one screen', time: 'about 20 to 40 minutes a realm', band: '#c98a2b',
+    blurb: 'A dragon stole the Great Lantern. Borrow a horse, cart or rowboat, ride five walled realms, rescue a princess from the trolls, sneak past vampire guards, and beat goblins, skeletons, wolf-folk, orcs and five dragons. Every group, monsters and people, has jobs for you: help one and its rivals remember.',
+    how: 'Play alone, or two players on one screen (split screen).',
+    added: '2026-12-10'
+  },
+  {
     id: 'castle-siege', prefix: 'cs', name: 'Castle Siege', by: 'Justin Mattick', players: '1 player vs the computer, or 2 on one device', time: 'about 15 to 30 minutes a battle', band: '#9e2b25',
     blurb: 'Storm a castle or hold it. Send peasants for food, wood, stone and gold, raise an army, and break the walls with rams, ladders and trebuchets. Twelve castles to take, twelve to hold, and a designer to build your own.',
     how: 'Play against the computer, or two players on one device.',
