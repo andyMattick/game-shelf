@@ -36,6 +36,10 @@ window.ARCADE_UPDATES = {
  ],
  "last-stand": [
   {
+   "date": "2026-12-10",
+   "text": "Plain words, illustrated city map, four advisors, witnesses, round summaries, First game start, calmer phone screen"
+  },
+  {
    "date": "2026-12-09",
    "text": "The Grapes and the Reef, walls for every race, Provoked by trait, 13 new combined attacks"
   },
