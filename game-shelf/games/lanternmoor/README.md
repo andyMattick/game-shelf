@@ -69,10 +69,26 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 - Two bugs from the original fixed: "wait" and "bomb" quest steps always failed "Out of time", and on a slow frame one
   E press could mount and dismount at once.
 - Phone layout: touch controls, top bar that fits 390 px, messages and banners that fit the screen.
+- Riding (Dec 10, 2026, Andy: "Riding the horses is really weird"): the player's land mounts no longer use Justin's car
+  steering. Point the stick (now analog) or WASD / arrows where you want to go on screen, allowing for the camera's turn;
+  the mount turns to face it and goes. A small push walks, more trots or canters, a full push reaches the old top speed
+  (★ is still the gallop burst). Let go to stop; point behind to wheel round. No reversing beyond a step, no drift,
+  skids or spin-outs, no bouncing off walls; it steps round a cart or wall corner right ahead. Gait bob, a lean into
+  turns, hoof clip-clop and dust at a canter. Folk are nudged aside at a walk or trot and knocked down only at a canter
+  or gallop. Code: `G.ride` in `lm-world.js`, hooked at the top of Justin's `G.drive`; the computer riders, boats and
+  flyers keep his physics. Roping a cart and hitching a wagon no longer need backing up (stop beside it, F).
+- Borrow anything (Dec 10, 2026, Andy: "Make sure I can steal any vehicle"): every mount, cart, coach, boat and flyer
+  can be taken with ✋. Riders are pulled off; a Watch mount (patrol, barricade, knights, cavalry, Captain Thorne, the
+  siege engine, river watch boat) raises notoriety; a monster clan's mount lowers standing with that clan. The Watch
+  griffin lands by the Watch House when it gives up a chase, and can be taken there. Not rideable, with a message:
+  dragons, camp objects, and the carriage you are escorting (its coachman keeps the reins).
+- A boat quest step no longer fails with "No boats here" when the pier boats are stored away (far off): it ties up a
+  rowboat at the nearest water.
 
 ## Tests
 
 `NODE_PATH=$(npm root -g) node tests/<file>`: `smoke.js` (phone, landscape, desktop: start, ride, fight, rescue quest,
 notoriety, save, reload, continue), `save.js`, `quests.js` (all 45 story quests, 5 Grand Quests and 40 group jobs play to the end; group jobs in every realm where the group lives, and standing moves the way the card says),
 `terms.js` (no city-crime words left in anything a player can read), `sim.js` and `pacing-test.js` (1,000 campaigns, split between a story-first player and players who side with each group; every kind must finish),
+`borrow.js` (walk up to one of every kind of mount and take it; ridden, Watch and clan mounts; the landed Watch griffin; the exceptions and their messages),
 `engine.js`, `video.js` (phone video), `make-cover.js`. Plus `node shelf-repo/pipeline/checks/run-all.mjs <folder>`.
