@@ -353,5 +353,15 @@ const CREW = { crown: ['Watchwoman Tess', 'Sergeant Pim'], folk: ['Hob the mille
   troll: ['Boulder', 'Moss'], orc: ['Ugga', 'Thrak'], vampire: ['Lady Vesper', 'Nox'] };
 const CREW_FEE = 600;
 
-root.NA_DATA = { HIDEOUTS, CREW, CREW_FEE, FACTIONS, RIVALS, RANKS, PERKS, FJOBS, STORY_GIVER, groupsIn, CITIES, GANGS, DRAGONS, RADIO, ADS, STORY, TPL: [], HEISTS, EVENTS, WEAP, WORDER, UPG, DECOR, PAINTS, DIST, WATER, SPEC, MAIN, HALLS, GEAR, SHOPS };
+/* ---------- Stage 3 (Dec 11, 2026): travel between realms (Andy and Justin's idea (c)) ----------
+   leg = one stretch of the King's Road between two realms. road: ride your own mount, free, slowest, a road event on the
+   way. coach: the mail coach, stops in each realm on the way. ferry: only between harbour realms. griffin: straight
+   there, fastest, dearest. hours pass on the clock. Notoriety is left at the border (a new realm's Watch doesn't know you) */
+const TRAVEL = {
+ road: { n: 'The King\'s Road', ic: '🐴', anim: 'highway', from: 'gate', cost: 0, perLeg: 0, hours: 3, d: 'Ride your own mount. Free, but the slowest, and anything can happen on the road.' },
+ coach: { n: 'Mail coach', ic: '🐎', anim: 'train', from: 'inn', cost: 60, perLeg: 90, hours: 2, d: 'Sit back. It stops in every realm on the way.' },
+ ferry: { n: 'Coastal ferry', ic: '⛵', anim: 'ferry', from: 'pier', cost: 300, perLeg: 0, hours: 3, d: 'Harbour to harbour along the coast.' },
+ griffin: { n: 'Griffin flight', ic: '🦅', anim: 'plane', from: 'inn', cost: 800, perLeg: 0, hours: 1, d: 'Straight there over the mountains. Fastest, and the dearest.' } };
+
+root.NA_DATA = { TRAVEL, HIDEOUTS, CREW, CREW_FEE, FACTIONS, RIVALS, RANKS, PERKS, FJOBS, STORY_GIVER, groupsIn, CITIES, GANGS, DRAGONS, RADIO, ADS, STORY, TPL: [], HEISTS, EVENTS, WEAP, WORDER, UPG, DECOR, PAINTS, DIST, WATER, SPEC, MAIN, HALLS, GEAR, SHOPS };
 })(typeof window !== 'undefined' ? window : globalThis);

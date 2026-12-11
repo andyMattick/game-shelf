@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "lanternmoor": [
   {
    "date": "2026-12-11",
+   "text": "Lanternmoor stage 3 and an illustrated kingdom map: the King's Road, island ferry, travel by road, coach, ferry or griffin, road events"
+  },
+  {
+   "date": "2026-12-11",
    "text": "Lanternmoor stage 2: jail and escapes, impound yards, secret hideouts, stable and crew, and a zoomable kingdom map"
   },
   {

@@ -128,7 +128,7 @@ const _xr = G.exitRoom; G.exitRoom = p => { const r = p.room; if (r && r.k === '
 /* paid, bribed, waited, sprung: leave through the front */
 const _fc = freeFromCell;
 /* drawing inside: guards, lantern cones, the lock timer and the wait timer */
-const roomXf = (vp, r) => { const sh = G.touchUI && !G.two ? Math.max(0, (G.hudB || 0) - 80) : 0, y = vp.y + sh, h = vp.h - sh, s = Math.min((vp.w - 40) / r.w, (h - 190) / r.h, 1.8); return { s, x: vp.x + vp.w / 2 - r.w * s / 2, y: y + 110 + (h - 190 - r.h * s) / 2, top: y }; };
+const roomXf = (vp, r) => { const V = G.roomView ? G.roomView(vp, r) : vp, s = Math.min((V.w - 40) / r.w, (V.h - 190) / r.h, 1.8); return { s, x: V.x + V.w / 2 - r.w * s / 2, y: V.y + 110 + (V.h - 190 - r.h * s) / 2, top: V.y }; };
 const _drm = G.drawRoom; G.drawRoom = (vp, p) => { _drm(vp, p); const r = p.room; if (!r || r.k !== 'cell') return; const c = G.c, X = roomXf(vp, r);
   c.save(); c.beginPath(); c.rect(vp.x, vp.y, vp.w, vp.h); c.clip(); c.translate(X.x, X.y); c.scale(X.s, X.s);
   /* way-out arrow */ c.fillStyle = r.locked ? 'rgba(240,192,64,.18)' : 'rgba(127,191,90,.35)'; c.fillRect(r.door.x, r.h - 40, r.door.w, 40);

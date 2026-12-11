@@ -145,7 +145,11 @@ const _or = G.onRoom; G.onRoom = (p, k) => { _or && _or(p, k); if (p.id || G.two
 /* phones: the room title sits under the top bar, not behind it */
 const _drm0 = G.drawRoom, _drm = (vp, p) => { const r = p.room, t = r && r.title; if (r && ui.isOpen()) r.title = ''; try { _drm0(vp, p); } finally { if (r) r.title = t; } };
 /* the room's name sign is hidden while a menu card is open over it (it showed faintly through the card's title) */
-G.drawRoom = (vp, p) => { if (G.touchUI && !G.two) { const y = vp.y, h = vp.h, sh = Math.max(0, (G.hudB || 0) - 80); vp.y = y + sh; vp.h = h - sh; try { _drm(vp, p); } finally { vp.y = y; vp.h = h; } } else _drm(vp, p); };
+/* the room's view on a phone: below the top bar, and on an upright phone just tall enough for the room, so it sits right
+   under its title instead of floating in an empty band (lm-jail.js draws its guards with the same view) */
+G.roomView = (vp, r) => { if (!(G.touchUI && !G.two)) return vp; const sh = Math.max(0, (G.hudB || 0) - 80), o = { x: vp.x, y: vp.y + sh, w: vp.w, h: vp.h - sh, p: vp.p };
+  if (r && o.h > o.w) { const s = Math.min((o.w - 40) / r.w, 1.8); o.h = Math.min(o.h, r.h * s + 190 + 24); } return o; };
+G.drawRoom = (vp, p) => { if (G.touchUI && !G.two) { const o = G.roomView(vp, p.room), y = vp.y, h = vp.h; vp.y = o.y; vp.h = o.h; try { _drm(vp, p); } finally { vp.y = y; vp.h = h; } } else _drm(vp, p); };
 
 /* ---------- the wagon painter: pick colours, pay a fee that grows with notoriety, and the Watch loses you ---------- */
 G.paintFee = () => { const s = Math.ceil(G.heat || 0); return s ? 300 + 250 * s : 150; };
