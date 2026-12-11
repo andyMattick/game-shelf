@@ -693,13 +693,15 @@
     blob(c, 2, 2, w - 4, h - 4, 14, '#ff9bc2'); blob(c, 8, 8, w - 16, h - 16, 10, '#ffd6e8', { shadow: false, prints: true });
     for (let i = 0; i < 26; i++) { c.fillStyle = PALETTE[i % 7]; rr(c, 12 + hash(i) * (w - 28), 12 + hash(i + 9) * (h - 28), 4, 2.4, 1.2); c.fill(); }
     blob(c, 34, 36, 60, 28, 11, '#fff0d2'); c.fillStyle = '#ff70a6'; for (let i = 0; i < 6; i++) rr(c, 40 + i * 9, 38, 4.5, 24, 2), c.fill();
-    bean(c, 54, 26, 20, 12, '#ffb3d1', 5); bean(c, 58, 18, 12, 10, '#fff', 4); for (let i = 0; i < 3; i++) bean(c, 60 + i * 3.4, 12, 1.8, 6, ['#7bd8ff', '#ffd23f', '#8ce36f'][i], 0.9);
+    for (const [px, py] of [[44, 46], [84, 46], [52, 56], [76, 56]]) { dot(c, px, py, 4.2, '#ffffff'); dot(c, px, py, 2.6, '#f1e4ec'); } // clean plates: the cake comes out only for a party (DY.party, st.cake)
     for (const [gx, gy, gc] of [[100, 60, '#7b8cff'], [108, 68, '#ffd23f'], [96, 72, '#4ecdc4']]) { bean(c, gx, gy, 12, 11, gc, 3); c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, gx + 5, gy, 2.4, 11, 1); c.fill(); }
   };
   DY.party = (c, w, h, now, st) => {
     const t = tq(now); lights(c, w, 4, now);
     for (let i = 0; i < 3; i++) { const bx = 16 + i * 11, by = 56 - Math.sin(t * 2 + i * 1.7) * 4; c.strokeStyle = 'rgba(40,20,50,.5)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(bx, by + 8); c.lineTo(bx + Math.sin(t + i) * 2, by + 24); c.stroke(); ell(c, bx, by, 7, 8.4); c.fillStyle = shade(['#ff6b6b', '#7bd8ff', '#ffd23f'][i], -0.25); c.fill(); ell(c, bx - 0.8, by - 0.8, 6.2, 7.6); c.fillStyle = ['#ff6b6b', '#7bd8ff', '#ffd23f'][i]; c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; ell(c, bx - 2.4, by - 3, 1.8, 2.6, -0.4); c.fill(); }
-    for (let i = 0; i < 3; i++) { const fl = 1 + (Math.floor(t * 8 + i) % 2) * 0.5; c.fillStyle = '#ffb703'; ell(c, 60 + i * 3.4, 10, 1.4, 2.2 * fl); c.fill(); }
+    if (st.cake) { // Dec 10 2026 (Andy: "the cake is never going away"): the cake and its lit candles only while a party is on
+      bean(c, 54, 26, 20, 12, '#ffb3d1', 5); bean(c, 58, 18, 12, 10, '#fff', 4); for (let i = 0; i < 3; i++) bean(c, 60 + i * 3.4, 12, 1.8, 6, ['#7bd8ff', '#ffd23f', '#8ce36f'][i], 0.9);
+      for (let i = 0; i < 3; i++) { const fl = 1 + (Math.floor(t * 8 + i) % 2) * 0.5; c.fillStyle = '#ffb703'; ell(c, 60 + i * 3.4, 10, 1.4, 2.2 * fl); c.fill(); } }
     if (st.n > 0) { sparkle(c, 30 + Math.sin(t * 3) * 20, 40, 5, t * 4, '#fff6b0'); sparkle(c, 98 + Math.sin(t * 2) * 10, 30, 4, t * 5, '#ffd0f0'); }
   };
   // Lane Table (2x1): a round clay table with four stools, where bowlers wait their turn (and Servers bring orders)

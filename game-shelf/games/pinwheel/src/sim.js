@@ -3466,6 +3466,17 @@
   }
   function undecorate(s, src) { if (!s.decos) return; const d = s.decos.find(x => x.src === src); if (!d) return; s.decos = s.decos.filter(x => x !== d); emit(s, { type: 'deco', on: false, kind: d.kind, id: d.id }); }
   const decoOnLane = (s, id) => (s.decos || []).find(d => d.lanes.includes(id));
+  // Dec 10 2026 (Andy: "we had a birthday party and the cake is never going away"). A decoration only stays up while its
+  // event is on: at closing everything comes down with the guests, unless it belongs to a booking still in prep or under
+  // way (none runs past closing today, so this is a guard), and a save loads without yesterday's or an ended booking's.
+  const decoLive = (s, d) => { const c = d.contract && ((s.contracts && s.contracts.booked) || []).find(q => q.id === d.contract); return !!c && (c.phase === 'prep' || c.phase === 'active'); };
+  function decosAtClose(s) { for (const d of (s.decos || []).slice()) if (!decoLive(s, d)) undecorate(s, d.src); }
+  function decosOnLoad(s) {
+    const open = s.time - s.dayTime - 0.5, booked = new Set(((s.contracts && s.contracts.booked) || []).map(c => c.id));
+    s.decos = s.decos.filter(d => d && typeof d === 'object' && Array.isArray(d.lanes) && Number.isFinite(d.t0) && Number.isFinite(d.until) && (d.t0 >= open || decoLive(s, d)) && (!d.contract || booked.has(d.contract)));
+  }
+  // the Party Room's cake is out only while a party is on: kids in the room, or a party on its way to it
+  const partyCake = (s, o) => !!o && o.type === 'party' && (o.users.length > 0 || s.guests.some(g => g.partyRoom === o.id && !g.gone));
   const decoGuests = (s, d) => s.guests.filter(g => !g.gone && ((d.grp && g.group === d.grp) || (d.contract && g.contract === d.contract)));
   function answerAsk(s, decoId) {
     const d = (s.decos || []).find(x => x.id === decoId); if (!d || !d.ask) return { ok: false, reason: 'Nothing to answer.' };
@@ -4021,6 +4032,27 @@
     if (r.k === 'kidsfilm') return s.cinema && s.cinema.lib.some(L => FILM[L.id].appeal === 'kids' || FILM[L.id].appeal === 'families') ? 1 : 0;
     return HOOKS.reqHave ? HOOKS.reqHave(s, c, r) : 0;
   }
+  // What the bookings still need, item by item (Dec 10 2026, Andy: "when we go to the items screen (balls, shoes, etc),
+  // can we highlight what we need to fulfill it?"). Every booking not yet under way, soonest first, then the offer being
+  // looked at (offerId). { 'ball:12': { key, where, k, id, short, list: [{ id, client, title, icon, day, slot, offer, need, have, short }] } }
+  // where is the screen that sells it: 'balls', 'shoes', 'snacks' (the menu) or 'build'; staff, a course or a film have
+  // no item to buy, so they stay on the booking card only. short is the most any one booking is still missing (stock is
+  // not used up by a party, so two bookings on different days need the larger of the two, not the sum).
+  const NEED_WHERE = { ball: 'balls', shoe: 'shoes', menu: 'snacks', obj: 'build', addon: 'build' };
+  const needKey = (r) => r.k === 'ball' ? 'ball:' + r.w : r.k === 'shoe' ? 'shoe:' + r.b : r.k === 'menu' ? 'menu:' + r.id : (r.k === 'obj' || r.k === 'addon') ? 'obj:' + r.type : '';
+  function bookingNeeds(s, offerId) {
+    const C = s.contracts, out = {}; if (!C) return out;
+    const list = (C.booked || []).filter(c => c.phase === 'booked' || c.phase === 'prep').sort((a, b) => a.day - b.day || a.slot - b.slot);
+    const o = offerId ? (C.offers || []).find(q => q.id === offerId) : null; if (o) list.push(o);
+    for (const c of list) for (const r of c.reqs || []) {
+      const key = needKey(r); if (!key || (r.k === 'menu' && !MENU[r.id]) || ((r.k === 'obj' || r.k === 'addon') && !DEFS[r.type])) continue;
+      const have = reqHave(s, c, r), need = r.k === 'menu' ? 1 : r.n, short = Math.max(0, need - have), T = CTYPES[c.type] || {};
+      const N = out[key] || (out[key] = { key, where: NEED_WHERE[r.k], k: r.k === 'addon' ? 'obj' : r.k, id: r.k === 'ball' ? r.w : r.k === 'shoe' ? r.b : r.k === 'menu' ? r.id : r.type, short: 0, list: [] });
+      N.list.push({ id: c.id, client: c.client, title: T.name || '', icon: T.icon || '', day: c === o ? 0 : c.day, slot: c.slot, offer: c === o, need, have, short });
+      N.short = Math.max(N.short, short);
+    }
+    return out;
+  }
   function reqStatus(s, c) {
     const reqs = c.reqs.map(r => { const have = reqHave(s, c, r), need = r.k === 'menu' || r.k === 'film' ? 1 : r.n; return { label: reqLabel(r), have: Math.min(have, 999), need, ok: have >= need, r, addon: r.k === 'addon' }; });
     const must = reqs.filter(q => !q.addon); // an add-on that is broken or missing at party time is a problem to tap, not a failed booking
@@ -4154,6 +4186,8 @@
   function release(s, c) { for (const o of s.objects) if (o.resv === c.id) o.resv = 0; undecorate(s, 'c' + c.id); }
   // the booking's decorations go up in the prep window, on its reserved lanes, until the slot ends
   function setTimeout0(s, c, kind, sl) {
+    if (c.phase !== 'prep' && c.phase !== 'active') return; // never again once the party is over (Dec 10 2026)
+    if (c.phase === 'active' && c.guestIds.length && !s.guests.some(g => g.contract === c.id && !g.gone)) return; // nor after its guests have all gone home
     if ((s.decos || []).some(d => d.src === 'c' + c.id)) return;
     const lanes = s.objects.filter(o => o.type === 'lane' && o.resv === c.id).map(o => o.id); if (!lanes.length) return;
     decorate(s, 'c' + c.id, kind, lanes, { until: s.time + Math.max(30, sl.end - s.dayTime) + 25, contract: c.id, client: c.client });
@@ -4693,7 +4727,7 @@
     return n;
   }
   function endDay(s) {
-    adsEndDay(s); deskClose(s); closeUp(s);
+    adsEndDay(s); deskClose(s); closeUp(s); decosAtClose(s);
     if ((s.buzz || 0) > 60) s.buzzRun = (s.buzzRun || 0) + 1; else s.buzzRun = 0;
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
@@ -5408,7 +5442,7 @@
     s.litter = s.litter.filter(l => l && Number.isFinite(l.x) && Number.isFinite(l.y)).slice(0, 120);
     if (!Array.isArray(s.desk.q)) s.desk.q = []; s.desk.q = s.desk.q.filter(e => e && Array.isArray(e.ids) && oIds.has(e.desk));
     for (const g of s.guests) if (g.state === 'deskwait' && !s.desk.q.some(e => e.ids.includes(g.id))) { g.state = 'choose'; g.checkin = 0; g.target = null; }
-    if (!Array.isArray(s.decos)) s.decos = []; s.buzz = clamp(num(s.buzz, DECLINE.buzzStart), 0, 100);
+    if (!Array.isArray(s.decos)) s.decos = []; decosOnLoad(s); s.buzz = clamp(num(s.buzz, DECLINE.buzzStart), 0, 100);
     // JSON turns object references into copies: re-link the janitors' target litter by identity (else loaded games behave differently from live ones)
     for (const q of s.staff) if (q.litterRef) q.litterRef = s.litter.find(l => l.x === q.litterRef.x && l.y === q.litterRef.y) || null;
     for (const q of s.staff) { if (OFFICE[q.type]) continue; if (!(Number.isFinite(q.hoursWant) && q.hoursWant > 0)) { delete q.hoursWant; ensureWant(q); } } // staff hours (Dec 9 2026): a save from before gets what each worker works now
@@ -5435,7 +5469,7 @@
     PARTY_MIX, PARTY_SPAWN_SCALE, PACE, partyGap, deskClose, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
     deskHead, deskInfo, deskLine, deskClerk, checkIn, clerkUnlocked, laneChoices, laneNo, ensureDesk, stepDesk,
     MARGE, margeS, stepMarge, CREW, crewHire, stepCrew, EMPIRE, PROSHOP, proS, buyProStock, proPull, proOpen, margeCut, margeTake, margeGrow, reportMarge, margeShut, margeCouponDay, buzzMult, bumpBuzz, maxCond, runPromo, promoStatus, renew, renewCost, restore, restoreCost, setPolicy, mischief, stepDecline, declineDay,
-    decorate, undecorate, decoOnLane, answerAsk, rgoalProgress, stepRgoal, sameParty,
+    decorate, undecorate, decoOnLane, partyCake, bookingNeeds, needKey, answerAsk, rgoalProgress, stepRgoal, sameParty,
     FAIR_PRICE, priceLevel, valueMult, valueRating, ballReport, trouble,
     SHIFTS, STAFF_LIFE, OFFICE, rotaMask, onRota, onShiftNow, dutyStaff, setShift, setDaysOff, sendBreak, sendHome, sendHomeHint, closePost, staffHoles, staffStatus, staffShown, payToday, stepStaffLife, staffNight, posts, dowOf, staffRoom,
     CAL, dayBits, worksOn, setCell, copyRota, swapRota, cover, calHoles, fillHoles, planWeek, hasScheduler, makeRequest, answerRequest, requestHoles, callInOptions, callIn, calMorning, calNight, syncShift, halvesOf, doublesOf, sickOn,
