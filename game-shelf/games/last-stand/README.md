@@ -272,6 +272,10 @@ grip is. Each result is an achievement.
 - The top bar: the round, **Hold out N rounds**, one alert badge, the cities and the menu. Tap a city again for its
   panel; tap any dotted word for its meaning (Menu → Glossary for all of them).
 - The map is an illustrated city (Menu → Simple map for the old view; Menu → 3D view).
+- The map zooms on its own (the page never does): pinch around your fingers, drag with one finger, double-tap to zoom in,
+  or the + / − / fit buttons at its edge (the mouse wheel on a computer). Your own units are round blue badges with a
+  white rim (aliens stay dark shapes in their colours), one per space with a count when zoomed out; **Mine** jumps to
+  your units one stack at a time (and picks them while you give orders).
 - One instruction and one main button a step; this round's cards as a small stack; the radio log as a one-line ticker.
 - **Four advisors** (alien expert, military, supply chief, communications) suggest moves with a reason: Do it, Show me,
   Not now. They read only the public game state.

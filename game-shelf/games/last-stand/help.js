@@ -179,7 +179,7 @@
     { t: 'One step at a time', x: 'This line says what to do now. First you place new troops, then you give orders. Press Done when you are happy.', at: '#hint' },
     { t: 'This round\'s cards', x: 'New troops, pop-ups and city events. Tap the stack to read them one at a time.', at: '#cardStack' },
     { t: 'Your advisors', x: 'Four advisors suggest moves with a reason. Do it sets the move up for you, Show me jumps the map there. They can be wrong.', at: '#advisors' },
-    { t: 'The map', x: 'Your troops are blue figures, aliens wear their own colours. Tap a block to see what it is. Tap your troops, then where they go.', at: '#map' },
+    { t: 'The map', x: 'Your troops are round blue badges; aliens are dark shapes in their own colours. Tap a block to see what it is. Tap your troops, then where they go. Pinch, double-tap or use + and − to zoom; the blue button finds your troops.', at: '#map' },
     { t: 'Everyone at once', x: 'Nobody sees your orders until everyone is done. Then it all happens together, battles one at a time.', at: '#hint' },
     { t: 'The Field Guide', x: 'Your case file on each alien race. Clues and witnesses cross out what they can\'t be. Share intel to confirm 5 guesses at once.', at: '#guideBtn' },
     { t: 'Radio and words', x: 'The last radio message is here; tap for the full log. Any dotted word explains itself when you tap it. The Glossary is in the menu.', at: '#ticker' }

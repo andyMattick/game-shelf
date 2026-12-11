@@ -88,12 +88,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .top .ic{display:flex;gap:4px}
 .top .ic button{border:0;background:rgba(15,23,36,.12);border-radius:8px;min-width:44px;min-height:44px;font-weight:800;color:#0f1724;font-size:18px}
 #stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse 85% 75% at 50% 46%,#1a2738 0%,#0e1622 55%,#060a11 100%)}
-#mapWrap{position:absolute;inset:0;display:grid;place-items:center}
-#map{position:relative;aspect-ratio:1/1;width:min(100%,100cqh);height:auto;max-height:100%;container-type:size}
+#mapWrap{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#map{position:relative;aspect-ratio:1/1;width:min(100%,100cqh);height:auto;max-height:100%;container-type:size;transform-origin:0 0;will-change:transform}
+#map.zanim{transition:transform .28s cubic-bezier(.3,.1,.2,1)}
+#map.zanim .tok{transition:left .7s cubic-bezier(.4,.1,.2,1),top .7s cubic-bezier(.4,.1,.2,1),opacity .5s,transform .28s cubic-bezier(.3,.1,.2,1)}
 #stage{container-type:size}
 #svgBox,#svgBox>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #tokens{position:absolute;inset:0;pointer-events:none}
-.tok{position:absolute;transform:translate(-50%,-50%);transition:left .7s cubic-bezier(.4,.1,.2,1),top .7s cubic-bezier(.4,.1,.2,1),opacity .5s;display:flex;align-items:center;gap:1px;padding:1px 4px 1px 1px;border-radius:99px;background:rgba(8,12,20,.86);box-shadow:0 0 0 1.5px var(--c),0 2px 6px rgba(0,0,0,.6);font:800 12px/1 var(--cond);color:#fff;white-space:nowrap;z-index:2}
+.tok{position:absolute;transform:translate(-50%,-50%) scale(var(--ts,1));transition:left .7s cubic-bezier(.4,.1,.2,1),top .7s cubic-bezier(.4,.1,.2,1),opacity .5s;display:flex;align-items:center;gap:1px;padding:1px 4px 1px 1px;border-radius:99px;background:rgba(8,12,20,.86);box-shadow:0 0 0 1.5px var(--c),0 2px 6px rgba(0,0,0,.6);font:800 12px/1 var(--cond);color:#fff;white-space:nowrap;z-index:2}
 .tok svg{width:22px;height:22px;flex:none}
 @media (min-width:1100px){.tok svg{width:30px;height:30px}.tok{font-size:14px}}
 .tok.hid{opacity:.72;box-shadow:0 0 0 1.5px var(--c),0 0 0 3px rgba(255,255,255,.08)}
@@ -108,7 +110,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #toasts{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:82%;z-index:6}
 .toast{background:#e8edf3;color:#0f1724;padding:6px 10px;border-radius:8px;font-weight:600;font-size:13.5px;line-height:1.3;box-shadow:0 6px 16px rgba(0,0,0,.4);border-left:4px solid var(--amber)}
 .toast.good{background:#e3f4ff;border-left-color:#2f6fd6}.toast.bad{background:#ffe9e4;border-left-color:#c8323a}.toast.guide{background:var(--paper);color:var(--inkp);font-family:var(--type);font-weight:400;border-left-color:#7a2a1a}
-#card{position:absolute;z-index:7;width:min(300px,88vw);background:linear-gradient(180deg,#1b2738,#0f1724);border:2px solid var(--c,var(--amber));border-radius:10px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.55);font-size:14px;line-height:1.3;max-height:calc(100% - 12px);overflow:auto}
+#card{position:absolute;z-index:7;touch-action:pan-y;width:min(300px,88vw);background:linear-gradient(180deg,#1b2738,#0f1724);border:2px solid var(--c,var(--amber));border-radius:10px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.55);font-size:14px;line-height:1.3;max-height:calc(100% - 12px);overflow:auto}
 #card h4{margin:0 0 2px;font:800 19px var(--cond);letter-spacing:.04em;text-transform:uppercase;color:#fff;display:flex;align-items:center;gap:6px}
 #card .mut{color:var(--mut);margin:2px 0;font-size:13px}
 #card .st{font-weight:700;font-size:13px;margin-top:4px;color:#e8eef6}#card .st.warn{color:#ffd27a}#card .st.danger{color:#ffb4a0}#card .st.ok{color:#a9e6b8}
@@ -356,6 +358,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 #tokens.illus .tok .n{position:absolute;right:-6px;top:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#0b111b;color:#fff;font:800 11px/15px var(--cond);text-align:center;box-shadow:0 0 0 1.5px var(--c)}
 #tokens.illus .tok.hid svg{opacity:.6}
 #tokens.illus .tok.seen{border:0}
+/* your own units: a bright blue round badge with a white rim and a halo, bigger than the aliens, so they read at a glance on a phone */
+#tokens .tok.disc{background:#1769d8;box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(79,179,255,.55),0 2px 6px rgba(0,0,0,.6);z-index:3}
+#tokens.illus .tok.disc{background:transparent;box-shadow:none;border-radius:50%;filter:drop-shadow(0 0 2.5px rgba(79,179,255,.95)) drop-shadow(0 0 6px rgba(79,179,255,.55)) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.9))}
+#tokens.illus .tok.disc svg{width:30px;height:30px}
+#tokens.illus .tok.disc .n{right:-7px;top:-6px;min-width:17px;height:17px;font-size:12.5px;line-height:17px;background:#ffd27a;color:#1c1204;box-shadow:0 0 0 1.5px #0b111b}
+#tokens.illus .tok.disc.hid svg{opacity:.78}
+#tokens.illus .tok.disc.hid::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px dashed #e8f4ff;pointer-events:none}
+#tokens.illus .tok.me:not(.disc){filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px var(--c)) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.85))}
+#tokens.illus .tok.me:not(.disc) svg{width:28px;height:28px}
+/* zoom: + / − / fit and "find my units", in a slim column at the map's right edge */
+#zoomBar{position:absolute;right:max(4px,env(safe-area-inset-right,0px));top:6px;display:flex;flex-direction:column;gap:5px;z-index:5}
+#zoomBar button{width:44px;height:44px;border:0;border-radius:11px;background:rgba(11,17,27,.78);box-shadow:inset 0 0 0 1px rgba(201,211,223,.28),0 2px 8px rgba(0,0,0,.45);color:#f1f4f8;font:800 26px/1 var(--cond);display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
+#zoomBar button:active{background:rgba(40,56,80,.92)}
+#zoomBar button:disabled{color:rgba(241,244,248,.32);box-shadow:inset 0 0 0 1px rgba(201,211,223,.14)}
+#zoomBar .zme{margin-top:7px;position:relative;height:56px;align-content:center;gap:1px;box-shadow:inset 0 0 0 2px #4fb3ff,0 2px 8px rgba(0,0,0,.45)}
+#zoomBar .zme .zic svg{width:26px;height:26px;display:block}
+#zoomBar .zme small{font:800 11px/1 var(--cond);letter-spacing:.06em;text-transform:uppercase;color:#bfe3ff}
+#zoomBar.row{flex-direction:row;top:auto;bottom:6px;align-items:flex-end}
+#zoomBar.row{bottom:5px}
+#zoomBar.row .zme{margin-top:0;margin-left:7px;height:48px}
+#zoomBar.row .zme .zic svg{width:22px;height:22px}
+#zoomBar .zme .zn{position:absolute;right:-5px;top:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ffd27a;color:#1c1204;font:800 12.5px/18px var(--cond);box-shadow:0 0 0 1.5px #0b111b}
+#zoomBar .zme .zn:empty{display:none}
+#zoomBar .zme.none{opacity:.5}
+@media (min-width:1100px){#tokens.illus .tok.disc svg{width:36px;height:36px}#zoomBar{right:10px;top:10px}}
 #tokens.illus .tok.seen svg{opacity:.55}
 @media (min-width:1100px){#tokens.illus .tok svg{width:32px;height:32px}}
 #svgBox .mlbl{font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:.01em}
@@ -363,7 +390,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-height:500px) and (min-width:600px) and (max-width:1099px){#game{grid-template-columns:minmax(0,1fr) min(360px,44vw);grid-template-rows:auto minmax(0,1fr)}#game>.top{grid-column:1/-1}#stage{grid-row:2;grid-column:1}#game>.dock{grid-row:2;grid-column:2;max-height:none;border-top:0;border-left:3px solid var(--amber)}}
 
 </style>
-<script>/* iPhone Safari won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
+<script>/* iPhone Safari won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement;if(v&&v.scale>1.02)return;var h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>
 <body>
 <section id="title">
@@ -457,7 +484,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="content/races/reef.js"></script>
 <script src="engine.js"></script>
 <script src="bots.js"></script>
-<script src="help.js"></script>
+<script src="help.js?v=20261210a"></script>
 <script src="words.js"></script>
 <script src="advisors.js"></script>
 <script src="mapart.js"></script>
@@ -466,8 +493,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
-<script src="ui.js"></script>
-<script src="../../arcade-report.js"></script>
+<script src="ui.js?v=20261211a"></script>
 <script src="lobby.js"></script>
 </body>
 </html>

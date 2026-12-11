@@ -26,7 +26,7 @@
     picks: {}, guideCity: null, tour: null, hover: -1, lastRender: 0, R3: null, fogLift: {}, flash: {},
     advI: 0, advKey: '', advDone: new Set(), advSkip: new Set(), cardsSeen: {}, sumFx: [], sumShown: 0, simple: store.get('ls:simpleMap', false), tipsSeen: store.get('ls:tips', {}), tipQ: []
   };
-  window.__ls = { S, E, B, R, H, W, ADV, get advise() { return advisorList; }, get doIt() { return doAdvice; }, get summary() { return showSummary; }, get easyMerge() { return easyMerge; }, get commit() { return commit; }, get act() { return actFor; }, get refresh() { return refresh; }, get auto() { return autoDraft; }, get seal() { return sealDraft; }, get guide() { return fieldGuide; }, get overview() { return overview; }, get play() { return play; }, load: loadWar };
+  window.__ls = { S, E, B, R, H, W, ADV, get zoom() { return Z; }, get advise() { return advisorList; }, get doIt() { return doAdvice; }, get summary() { return showSummary; }, get easyMerge() { return easyMerge; }, get commit() { return commit; }, get act() { return actFor; }, get refresh() { return refresh; }, get auto() { return autoDraft; }, get seal() { return sealDraft; }, get guide() { return fieldGuide; }, get overview() { return overview; }, get play() { return play; }, load: loadWar };
   // tests and screenshots: open a given war (its state and the vaults this device would hold) as a one-device game
   function loadWar(st, vaults, viewer, setupX) { Snd.unlock(); S.paused = false; S.mode = 'bots'; S.setup = setupX || { easy: null }; S.game = E.migrate(st); S.vaults = vaults || {}; S.drafts = {}; S.room = null; S.doc = null; S.viewer = viewer || 0; S.game.seats.forEach((p, i) => { p.bot = i !== S.viewer; }); for (const k in S.vaults) S.vaults[k] = E.vaultSync(S.game, S.vaults[k]); S.city = S.viewer ? S.game.seats[S.viewer].c : 0; newGameReset(); showGame(); saveLocal(); pump(); }
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
@@ -379,14 +379,26 @@
   }
 
   // ================= the game screen =================
-  function showGame() { $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); fitMap(); refresh(); maybeTour(); }
-  function showTitle() { clearTimeout(S.botT); Saves.closePause(); closeOverlay(); if (S.room && S.mode === 'online') { S.room.stop(); S.room = null; } S.game = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); cont.render(); }
+  // during a war the page itself never zooms (the map has its own zoom); the title screen and its pages zoom as usual
+  const VP = document.querySelector('meta[name=viewport]'), VP0 = VP ? VP.content : '';
+  const lockPageZoom = on => { if (VP) VP.content = on ? VP0 + ', maximum-scale=1, user-scalable=no' : VP0; };
+  function showGame() { $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); lockPageZoom(true); fitMap(); Z.reset(); refresh(); maybeTour(); }
+  function showTitle() { clearTimeout(S.botT); Saves.closePause(); closeOverlay(); if (S.room && S.mode === 'online') { S.room.stop(); S.room = null; } S.game = null; $('#game').classList.add('hidden'); lockPageZoom(false); $('#title').classList.remove('hidden'); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); cont.render(); }
   addEventListener('resize', () => { fitMap(); if (S.R3) S.R3.resize(); });
   if (window.ResizeObserver) new ResizeObserver(() => { fitMap(); if (S.R3) S.R3.resize(); }).observe($('#stage'));
-  function fitMap() { const st = $('#stage').getBoundingClientRect(), m = $('#map'); const sz = Math.max(120, Math.min(st.width, st.height) - 4); m.style.width = sz + 'px'; m.style.height = sz + 'px'; }
+  function fitMap() {
+    // the zoom buttons get their own strip beside the map (wide stage) or under it (tall stage); the map, zoomed or not,
+    // stays inside the rest, so the buttons never cover it
+    const st = $('#stage').getBoundingClientRect(), w = $('#mapWrap'), m = $('#map'), row = st.height - st.width > 0, G = row ? 58 : 56;
+    const bar = $('#zoomBar'); if (bar) bar.classList.toggle('row', row);
+    const r = row ? 0 : G, b = row ? G : 0, sz = Math.max(120, Math.min(st.width - r, st.height - b) - 4);
+    if (m.style.width === sz + 'px' && w.style.right === r + 'px' && w.style.bottom === b + 'px') return;
+    w.style.right = r + 'px'; w.style.bottom = b + 'px'; m.style.width = sz + 'px'; m.style.height = sz + 'px'; Z.apply(false);
+  }
+
   function refresh() {
     if (!S.game) return;
-    renderTop(); renderMap(); renderDock(); renderLog(); fitMap();
+    renderTop(); renderMap(); renderDock(); renderLog(); fitMap(); Z.badge();
     if (S.view === '3d' && S.R3) S.R3.set(S.game, S.city, viewInfo());
   }
   const cityName = c => E.CITY(S.game, c).name;
@@ -441,7 +453,7 @@
   // jump the map to a place (and pulse it)
   function jumpTo(c, at, card) {
     if (c == null) return; S.city = c; S.overview = false; hideCard(); refresh();
-    if (at != null) { S.flash[c + ':' + at] = { cls: 'fx-ring', col: '#ffd27a' }; refresh(); setTimeout(() => { delete S.flash[c + ':' + at]; refresh(); if (card !== false && S.city === c && !S.playing) showCard(at); }, 900); }
+    if (at != null) { S.flash[c + ':' + at] = { cls: 'fx-ring', col: '#ffd27a' }; refresh(); Z.ensure(at); setTimeout(() => { delete S.flash[c + ':' + at]; refresh(); if (card !== false && S.city === c && !S.playing) showCard(at); }, 900); }
   }
   // the city panel: everything about one city, in plain words (tap the city's tab again)
   function cityPanel(c) {
@@ -491,6 +503,7 @@
   const VB = [-4, -4, 108, 108], toPct = (v, i) => ((v - VB[i]) / VB[2]) * 100;
   function renderMap() {
     const st = S.game, c = S.city, C = E.CITY(st, c), cs = st.cities[c], ui = mapUI(st, c);
+    Z.sync();
     const seat = cs.seat, hiddenRace = st.seats[seat].hidden && S.viewer !== seat;
     let svg = `<svg viewBox="${VB.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(C.name)}">`;
     svg += `<defs><pattern id="rub" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#5a4a3a"/><circle cx="1" cy="1" r=".6" fill="#8a7458"/><circle cx="2.3" cy="2.2" r=".45" fill="#3a2e24"/></pattern><pattern id="shl" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="2.4" fill="#3a3d44"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#55585f" stroke-width=".7"/></pattern><pattern id="pen" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#4a3418"/><line x1="1" y1="0" x2="1" y2="2" stroke="#e0913a" stroke-width=".55"/></pattern><pattern id="nst" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#3d4a1c"/><circle cx="1" cy="1.1" r=".9" fill="#9bc23a" opacity=".75"/><circle cx="2.4" cy="2.4" r=".55" fill="#d9ff8a" opacity=".6"/></pattern><pattern id="sco" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><rect width="2.6" height="2.6" fill="#1c1714"/><circle cx="1.3" cy="1.3" r=".35" fill="#ff7a2a" opacity=".55"/></pattern><pattern id="wir" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#15303d"/><path d="M0 2 h1.5 v-1.5 h2.5 M2 4 v-1 h2" stroke="#5fd0ff" stroke-width=".35" fill="none"/><circle cx="1.5" cy="2" r=".35" fill="#e6f8ff"/></pattern><pattern id="stp" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.4" height="2.4" fill="#2e3a3c"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#3fb6a8" stroke-width=".5" opacity=".7"/></pattern><pattern id="pod" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#3a1430"/><circle cx="1.1" cy="1.2" r=".95" fill="#a8326e"/><circle cx="2.9" cy="1.5" r=".85" fill="#c2457f"/><circle cx="2" cy="3" r=".95" fill="#a8326e"/><circle cx=".8" cy=".9" r=".3" fill="#ffd6ea" opacity=".8"/><circle cx="2.6" cy="1.2" r=".25" fill="#ffd6ea" opacity=".8"/><circle cx="1.7" cy="2.7" r=".3" fill="#ffd6ea" opacity=".8"/></pattern><radialGradient id="fireg"><stop offset="0" stop-color="#ffd27a"/><stop offset=".6" stop-color="#ff6a2a"/><stop offset="1" stop-color="#7a1a0a"/></radialGradient><radialGradient id="fogg"><stop offset="0" stop-color="#1c1530" stop-opacity=".96"/><stop offset=".65" stop-color="#2a2140" stop-opacity=".75"/><stop offset="1" stop-color="#2a2140" stop-opacity="0"/></radialGradient></defs>`;
@@ -519,7 +532,7 @@
     // gateway arrows to the other cities
     for (const L of st.lines) { if (L.a !== c && L.b !== c) continue; const g = C.gw[L.t]; if (g == null) continue; const p = C.spaces[g], dx = p.x > 50 ? 1 : -1, open = E.lineOpen(st, L, c); svg += `<path d="M${p.x + dx * 7.6} ${p.y + 1} l${dx * 3} 0 m${-dx * 1.2} -1.2 l${dx * 1.2} 1.2 l${-dx * 1.2} 1.2" stroke="${L.blown ? '#d8433a' : open ? '#ffd27a' : '#8d9bb0'}" stroke-width=".8" fill="none" stroke-linecap="round" pointer-events="none"/>`; }
     // spaces: a city block each (illustrated), or a disc (the simple map)
-    const labels = placeLabels(C, illus);
+    const labels = placeLabels(C, illus); let lbls = '';
     for (let x = 0; x < C.spaces.length; x++) {
       const p = C.spaces[x], sp = cs.sp[x], t = sp.t;
       const ring = sp.own === HUMAN ? A.HUM : E.isAlien(sp.own) ? looks(st, c, sp.own).col : null;
@@ -535,7 +548,7 @@
         if (t === 'caved') svg += `<path d="M${p.x - 3} ${p.y - 2} l2 2 l-1 2 l3 1" stroke="#0b111b" stroke-width=".8" fill="none"/>`;
         svg += `<g transform="translate(${p.x} ${p.y}) scale(.62)" color="#f4efe2" opacity="${t === 'rubble' || t === 'shell' ? 0.55 : 0.95}">${A.kindIcon(p.kind)}</g>`;
       }
-      svg += `<text class="mlbl" x="${lb.x}" y="${lb.y}" font-size="${lb.fs}" text-anchor="middle" fill="#f1f4f8" paint-order="stroke" stroke="#0b111b" stroke-width=".75" pointer-events="none">${esc(lb.t)}</text>`;
+      lbls += `<text class="mlbl" x="${lb.x}" y="${lb.y}" font-size="${lb.fs}" style="font-size:calc(${lb.fs}px * var(--lz, 1))" text-anchor="middle" fill="#f1f4f8" paint-order="stroke" stroke="#0b111b" stroke-width=".75" pointer-events="none">${esc(lb.t)}</text>`;
       // people: civilians (👥) and prisoners (⛓), small badges at the block's front corners
       if (sp.civ) svg += `<g transform="translate(${p.x + 6.2} ${p.y + 3.2})" pointer-events="none"><rect x="-2.3" y="-1.8" width="4.6" height="3.2" rx="1.6" fill="#0b111b" opacity=".85"/><text class="badge" x="0" y=".6" font-size="2.3" text-anchor="middle" fill="#fff" font-weight="800" font-family="Barlow Condensed,sans-serif">👥${sp.civ}</text></g>`;
       if (sp.pris) svg += `<g transform="translate(${p.x - 6.2} ${p.y + 3.2})" pointer-events="none"><rect x="-2.3" y="-1.8" width="4.6" height="3.2" rx="1.6" fill="#3a1a0a" opacity=".9"/><text class="badge" x="0" y=".6" font-size="2.3" text-anchor="middle" fill="#ffd08a" font-weight="800" font-family="Barlow Condensed,sans-serif">⛓${sp.pris}</text></g>`;
@@ -548,6 +561,8 @@
       if (S.beat && S.beat.c === c && S.beat.at === x) svg += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="none" stroke="#ff5a4a" stroke-width="1.2" class="fx-ring" pointer-events="none"/>`;
       svg += `</g>`;
     }
+    // the names go on top of every block (a later block's art must not cut a name off)
+    svg += `<g class="mlbls">${lbls}</g>`;
 
     // link nodes the viewer knows: found ones (everyone), and its own (an alien viewer)
     const sseat = st.seats[seat];
@@ -579,22 +594,27 @@
       const x = +g.dataset.x;
       g.addEventListener('click', () => onTap(x));
       g.addEventListener('contextmenu', e => { e.preventDefault(); showCard(x); });
-      let lp = null; g.addEventListener('touchstart', () => { lp = setTimeout(() => { lp = 'done'; showCard(x); }, 520); }, { passive: true }); g.addEventListener('touchend', e => { if (lp === 'done') e.preventDefault(); clearTimeout(lp); lp = null; });
+      let lp = null; g.addEventListener('touchstart', e => { clearTimeout(lp); if (e.touches.length > 1) return; lp = setTimeout(() => { if (Z.busy()) return; lp = 'done'; showCard(x); }, 520); }, { passive: true }); g.addEventListener('touchmove', e => { if (lp !== 'done' && (e.touches.length > 1 || Z.busy())) { clearTimeout(lp); lp = null; } }, { passive: true }); g.addEventListener('touchend', e => { if (lp === 'done') e.preventDefault(); clearTimeout(lp); lp = null; });
       g.addEventListener('mouseenter', () => { if (matchMedia('(hover:hover)').matches) showCard(x, true); }); g.addEventListener('mouseleave', () => { if (S.hover === x) hideCard(); });
     });
     renderTokens(st, c);
+    if (S.beat && S.beat.c === c) Z.ensure(S.beat.at);
   }
   // map labels: short names (the card has the full name) placed so no two overlap: under the block, else above it,
   // else nudged sideways; a gateway's label says where its line goes
   function placeLabels(C, illus) {
-    const st = S.game, c = S.city, out = [], boxes = [], mw = ($('#map').getBoundingClientRect().width || 390) / 108, fs = +(Math.max(illus ? 2 : 1.9, Math.min(illus ? 2.6 : 2.5, 13.5 / mw))).toFixed(2);
+    const st = S.game, c = S.city, out = [], boxes = [], mw = ($('#map').offsetWidth || 390) / 108, fs = +(Math.max(illus ? 2 : 1.9, Math.min(illus ? 2.6 : 2.5, 13.5 / mw))).toFixed(2);
     const plates = C.spaces.map(p => ({ x1: p.x - 7.4, x2: p.x + 7.4, y1: p.y - 3.4, y2: p.y + 5.2 }));
     // the art standing on each block (illustrated map): keep other blocks' labels off it
     if (illus) C.spaces.forEach(p => { const tall = { big: 13, relay: 12.5, strong: 8, gate: p.gw === 'hwy' ? 9.5 : 5, under: 6.5, hood: 5 }[p.kind] || 8; plates.push({ x1: p.x - 6, x2: p.x + 6, y1: p.y - tall, y2: p.y - 3.4, art: p.i }); });
     // the people badges at a block's front corners (👥 civilians, ⛓ prisoners)
     C.spaces.forEach((p, x) => { const sp = st.cities[c].sp[x]; if (sp.civ) boxes.push({ tok: 1, x1: p.x + 3.7, x2: p.x + 8.7, y1: p.y + 1.2, y2: p.y + 5.2 }); if (sp.pris) boxes.push({ tok: 1, x1: p.x - 8.7, x2: p.x - 3.7, y1: p.y + 1.2, y2: p.y + 5.2 }); });
     // unit figures stand on the blocks: keep labels off them (the same layout as renderTokens)
-    if (illus) { const px = innerWidth >= 1100 ? 32 : 24, u = px / mw, side = new Map();
+    if (illus && !Z.split()) { const big = innerWidth >= 1100, side = new Map();
+      // one figure per side and kind of stack (hijacked gear stands apart), with its count badge at the top right
+      for (const q of st.u) { if (q.c !== c) continue; const key = q.at + (q.o === HUMAN ? 'h' : 'a'); if (!side.has(key)) side.set(key, new Set()); side.get(key).add(q.hj ? 'j' : q.o === S.viewer ? 'm' : 'o'); }
+      for (const [key, set] of side) { const at = parseInt(key, 10), hum = key.endsWith('h'), p = C.spaces[at]; [...set].forEach((k, i) => { const u = (k === 'm' && hum ? (big ? 36 : 30) : (big ? 32 : 28)) / mw, gx = p.x + (hum ? -1 : 1) * ((hum ? 5 : 4.4) + i * 6.2), gy = p.y + 1.4; boxes.push({ tok: 1, x1: gx - u / 2, x2: gx + u / 2 + 8 / mw, y1: gy - u / 2 - 7 / mw, y2: gy + u / 2 }); }); } }
+    else if (illus) { const px = innerWidth >= 1100 ? 32 : 24, u = px / mw, side = new Map();
       for (const q of st.u) { if (q.c !== c) continue; const key = q.at + (q.o === HUMAN ? 'h' : 'a'), g = `${q.o}:${q.k}:${q.vet ? 'v' : ''}${q.turned ? 't' : ''}${q.hj ? 'j' : ''}`; if (!side.has(key)) side.set(key, new Set()); side.get(key).add(g); }
       for (const [key, set] of side) { const at = parseInt(key, 10), hum = key.endsWith('h'), p = C.spaces[at]; for (let i = 0; i < set.size; i++) { const col = i < 2 ? i : i - 2, row = i < 2 ? 0 : 1, gx = p.x + (hum ? -1 : 1) * (3.2 + col * 5.4), gy = p.y + 1.4 - row * 5.4; boxes.push({ tok: 1, x1: gx - u / 2, x2: gx + u / 2 + u * 0.3, y1: gy - u / 2 - u * 0.25, y2: gy + u / 2 }); } } }
     const hit = (b, own) => boxes.some(q => !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2)) || plates.some((q, i) => i !== own && !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2));
@@ -605,8 +625,8 @@
       const cost = (b, own) => boxes.reduce((n, q) => n + (!(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2) ? (q.tok ? 10 : 3) : 0), 0) + plates.reduce((n, q, i) => n + ((q.art != null ? q.art !== own : i !== own) && !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2) ? 2 : 0), 0);
       for (const tt of texts) {
         const w = tt.length * fs * 0.52 + 1;
-        const cands = [[0, below], [0, above], [w * 0.35, below], [-w * 0.35, below], [w * 0.35, above], [-w * 0.35, above], [w * 0.65, below], [-w * 0.65, below], [0, below + 3], [0, above - 3], [w * 0.5, below + 3], [-w * 0.5, below + 3]];
-        for (const [dx, dy] of cands) { const cx = Math.max(-3 + w / 2, Math.min(103 - w / 2, p.x + dx)), b = { x1: cx - w / 2, x2: cx + w / 2, y1: p.y + dy - h * 0.8, y2: p.y + dy + h * 0.25 }, k = cost(b, x); if (!k) { pick = { x: cx, y: p.y + dy, b }; break; } if (!best || k < best.k) best = { k, x: cx, y: p.y + dy, b, t: tt }; }
+        const cands = [[0, below], [0, above], [w * 0.35, below], [-w * 0.35, below], [w * 0.35, above], [-w * 0.35, above], [w * 0.65, below], [-w * 0.65, below], [0, below + 3], [0, above - 3], [w * 0.5, below + 3], [-w * 0.5, below + 3], [w * 0.5, above - 3], [-w * 0.5, above - 3], [0, below + 6], [0, above - 6], [w * 0.5 + 8, 2], [-w * 0.5 - 8, 2], [w * 0.65, below + 6], [-w * 0.65, below + 6]];
+        for (const [dx, dy] of cands) { const cx = Math.max(-3 + w / 2, Math.min(103 - w / 2, p.x + dx)), cy = Math.max(-3.4 + h * 0.8, Math.min(103.4 - h * 0.25, p.y + dy)), b = { x1: cx - w / 2, x2: cx + w / 2, y1: cy - h * 0.8, y2: cy + h * 0.25 }, k = cost(b, x); if (!k) { pick = { x: cx, y: cy, b }; break; } if (!best || k < best.k) best = { k, x: cx, y: cy, b, t: tt }; }
         if (pick) { t = tt; break; }
       }
       if (!pick) { pick = best; t = best.t; }
@@ -633,11 +653,24 @@
     // the viewer's own hidden units (only on its own device)
     const sv = st.cities[c].seat; if (S.viewer === sv && vaultOf(sv) && st.seats[sv].hidden) for (const q of vaultOf(sv).units) add(`v:${q.k}:${q.at}`, q.at, sv, q.k, 1, 'vault');
     const typ = g => g.cls.includes('seen') ? 's' : g.cls.includes('vault') ? 'v' : g.cls.includes('hj') ? 'j' : '';
+    const illus = !S.simple && MA; layer.classList.toggle('illus', !!illus);
+    // zoomed out: one figure per side on each space, with a count (fighters, trucks and drones
+    // spread out into their own figures once there is room, when zoomed in)
+    const stacked = !Z.split();
+    if (stacked) {
+      const m = new Map();
+      for (const g of groups.values()) {
+        const mk = `${g.o}:${typ(g)}:${g.at}`, q = m.get(mk), vet = !!(g.look && g.look.vet), turned = !!(g.look && g.look.turned);
+        if (!q) { m.set(mk, Object.assign({}, g, { parts: { [g.k]: g.n }, allHid: g.cls.includes('hid'), vet, turned })); continue; }
+        q.n += g.n; q.parts[g.k] = (q.parts[g.k] || 0) + g.n; q.allHid = q.allHid && g.cls.includes('hid'); q.vet = q.vet || vet; q.turned = q.turned || turned;
+      }
+      groups.clear();
+      for (const q of m.values()) { q.k = ['g', 'h', 'f'].filter(k => q.parts[k]).sort((a, b) => q.parts[b] - q.parts[a])[0] || q.k; if (!q.allHid) q.cls = q.cls.replace('hid', ''); q.look = { vet: q.vet, turned: q.turned }; groups.set(q.key, q); }
+    }
     const per = new Map();
     // beside the space: humans on the left, aliens on the right, stacked; the name stays readable underneath
     const sideN = new Map(); for (const g of groups.values()) { const k = g.at + (g.o === HUMAN ? 'h' : 'a'); sideN.set(k, (sideN.get(k) || 0) + 1); }
-    const illus = !S.simple && MA; layer.classList.toggle('illus', !!illus);
-    for (const g of groups.values()) { const p = C.spaces[g.at], k = g.at + (g.o === HUMAN ? 'h' : 'a'); const i = per.get(k) || 0; per.set(k, i + 1); const n = sideN.get(k); if (illus) { const col = i < 2 ? i : i - 2, row = i < 2 ? 0 : 1; g.x = p.x + (g.o === HUMAN ? -1 : 1) * (3.2 + col * 5.4); g.y = p.y + 1.4 - row * 5.4; } else { g.x = p.x + (g.o === HUMAN ? -1 : 1) * (9.6 + (i >= 3 ? 7.5 : 0)); g.y = p.y + ((i % 3) - (Math.min(n, 3) - 1) / 2) * 7.2 - 0.6; } }
+    for (const g of groups.values()) { const p = C.spaces[g.at], k = g.at + (g.o === HUMAN ? 'h' : 'a'); const i = per.get(k) || 0; per.set(k, i + 1); const n = sideN.get(k); if (stacked && illus) { g.x = p.x + (g.o === HUMAN ? -1 : 1) * ((g.o === HUMAN ? 5 : 4.4) + i * 6.2); g.y = p.y + 1.4; } else if (stacked) { g.x = p.x + (g.o === HUMAN ? -1 : 1) * (9.6 + i * 7.5); g.y = p.y - 0.6; } else if (illus) { const col = i < 2 ? i : i - 2, row = i < 2 ? 0 : 1; g.x = p.x + (g.o === HUMAN ? -1 : 1) * (3.2 + col * 5.4); g.y = p.y + 1.4 - row * 5.4; } else { g.x = p.x + (g.o === HUMAN ? -1 : 1) * (9.6 + (i >= 3 ? 7.5 : 0)); g.y = p.y + ((i % 3) - (Math.min(n, 3) - 1) / 2) * 7.2 - 0.6; } }
     // stable keys: the same side and type moving from one space to another keeps its element
     const old = new Map([...layer.children].map(e => [e.dataset.k, e]));
     for (const g of groups.values()) {
@@ -650,17 +683,146 @@
       } else old.delete(sk);
       e.dataset.k = sk; keep.add(sk);
       const L = g.o === HUMAN ? null : looks(st, c, g.o);
-      e.className = 'tok ' + g.cls;
+      // the viewer's own units: a bright round badge with a white rim and a halo (aliens stay dark silhouettes)
+      const mine = g.o === S.viewer && !g.cls.includes('hj') && !g.cls.includes('seen'), disc = mine && g.o === HUMAN;
+      e.className = 'tok ' + g.cls + (mine ? ' me' : '') + (disc ? ' disc' : '');
       e.style.setProperty('--c', g.o === HUMAN ? A.HUM : g.cls.includes('hj') ? A.TELL : L.col);
-      const art = g.o === HUMAN ? A.human(g.k) : g.cls.includes('hj') ? A.hijacked(g.k) : A.alien(g.k, { sig: L.sig, mk: L.mk[g.k], col: L.col, race: L.race, raceCol: L.raceCol, glow: L.glow, disguised: L.disguised && !g.cls.includes('vault') });
+      const art = disc ? A.human(g.k, '#ffffff').replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<circle cx="20" cy="20" r="18.3" fill="#1769d8" stroke="#ffffff" stroke-width="2.6"/>') : g.o === HUMAN ? A.human(g.k) : g.cls.includes('hj') ? A.hijacked(g.k) : A.alien(g.k, { sig: L.sig, mk: L.mk[g.k], col: L.col, race: L.race, raceCol: L.raceCol, glow: L.glow, disguised: L.disguised && !g.cls.includes('vault') });
       const extra = (g.look && g.look.vet ? '★' : '') + (g.look && g.look.turned ? '↺' : '');
-      e.innerHTML = illus ? art.replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<ellipse cx="20" cy="37" rx="10" ry="2.6" fill="#000" opacity=".5"/>') + (g.n > 1 || extra ? `<span class="n">${g.n > 1 ? g.n : ''}${extra}</span>` : '') : art + (g.n > 1 ? g.n : '') + extra;
-      e.title = (g.o === HUMAN ? R.UNIT.human[g.k][g.n > 1 ? 'name' : 'one'] : g.cls.includes('hj') ? `Your ${R.UNIT.human[g.k].one}, hijacked: it follows other orders` : (L.race ? R.races[L.race].units[g.k].name : `${L.who}: ${R.UNIT.alien[g.k].one}`)) + (g.cls.includes('hid') ? ' (hidden)' : '') + (g.cls.includes('seen') ? ' (seen this round)' : '');
+      e.innerHTML = illus ? (disc ? art : art.replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<ellipse cx="20" cy="37" rx="10" ry="2.6" fill="#000" opacity=".5"/>')) + (g.n > 1 || extra ? `<span class="n">${g.n > 1 ? g.n : ''}${extra}</span>` : '') : art + (g.n > 1 ? g.n : '') + extra;
+      const nameOf = (k, n) => g.o === HUMAN ? R.UNIT.human[k][n > 1 ? 'name' : 'one'] : g.cls.includes('hj') ? `Your ${R.UNIT.human[k].one}, hijacked: it follows other orders` : (L.race ? R.races[L.race].units[k][n > 1 ? 'name' : 'one'] : `${L.who}: ${R.UNIT.alien[k].one}`);
+      e.title = (g.parts && Object.keys(g.parts).length > 1 ? ['g', 'h', 'f'].filter(k => g.parts[k]).map(k => `${g.parts[k]} ${nameOf(k, g.parts[k])}`).join(', ') : (g.n > 1 ? g.n + ' ' : '') + nameOf(g.k, g.n)) + (mine && g.o === HUMAN ? ' (yours)' : '') + (g.cls.includes('hid') ? ' (hidden)' : '') + (g.cls.includes('seen') ? ' (seen this round)' : '');
       e.setAttribute('aria-label', e.title);
       requestAnimationFrame(() => { e.style.left = toPct(g.x, 0) + '%'; e.style.top = toPct(g.y, 1) + '%'; });
     }
     for (const [k, e] of old) { e.classList.add('dying'); setTimeout(() => e.remove(), 520); }
   }
+
+  // ---------- zoom and pan (phone first) ----------
+  // Pinch zooms the map around the point between the fingers, one finger drags it, a double-tap zooms in (again at the
+  // closest zoom: back to the whole city), and + / − / fit buttons do the same. The wheel zooms on a computer. The page
+  // itself never zooms (touch-action on the map, the viewport while a war is on). Taps still land on the block under
+  // the finger at any zoom: the browser hit-tests the zoomed map. Units keep a finger-sized look at every zoom.
+  const Z = (() => {
+    const wrap = $('#mapWrap'), map = $('#map'), by = {}, pts = new Map();
+    let z = 1, tx = 0, ty = 0, city = null, pan = null, pinch = null, moved = false, quiet = 0, lastTap = null, bar = null, wasSplit = null;
+    const box = () => ({ W: wrap.clientWidth, H: wrap.clientHeight, L: map.offsetLeft, T: map.offsetTop, n: map.offsetWidth || 1 });
+    const maxZ = () => Math.max(2.5, Math.min(4, 1250 / box().n));
+    const local = (x, y) => { const r = wrap.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+    function clamp() {
+      const b = box(); z = Math.max(1, Math.min(maxZ(), z));
+      const fix = (t, L, W) => { const w = b.n * z; if (w <= W + 0.5) return (W - w) / 2 - L; if (L + t > 0) return -L; if (L + t + w < W) return W - w - L; return t; };
+      tx = fix(tx, b.L, b.W); ty = fix(ty, b.T, b.H);
+    }
+    // the tokens shrink back part of the way (a unit grows a little when zoomed in, never below its finger size)
+    const split = () => { const u = (map.offsetWidth || 390) / 108 * z; return u * 5.4 >= (innerWidth >= 1100 ? 36 : 31); };
+    function apply(animate) {
+      clamp(); if (z <= 1.0001) { z = 1; tx = 0; ty = 0; }
+      if (animate) { map.classList.add('zanim'); clearTimeout(apply.t); apply.t = setTimeout(() => map.classList.remove('zanim'), 320); }
+      map.style.transform = z === 1 && !tx && !ty ? '' : `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${z.toFixed(4)})`;
+      map.style.setProperty('--ts', Math.pow(z, -0.6).toFixed(4)); map.style.setProperty('--lz', Math.pow(z, -0.5).toFixed(4));
+      if (city != null) by[city] = { z, tx, ty };
+      if (bar) { bar.querySelector('[data-z="out"]').disabled = z <= 1.001; bar.querySelector('[data-z="fit"]').disabled = z <= 1.001; bar.querySelector('[data-z="in"]').disabled = z >= maxZ() - 0.001; }
+      const sp = split(); if (wasSplit !== null && sp !== wasSplit && S.game && S.view === '2d') renderTokens(S.game, S.city); wasSplit = sp;
+    }
+    function zoomAt(sx, sy, nz, animate) { const b = box(), mx = (sx - b.L - tx) / z, my = (sy - b.T - ty) / z; z = Math.max(1, Math.min(maxZ(), nz)); tx = sx - b.L - mx * z; ty = sy - b.T - my * z; apply(animate); }
+    const center = () => { const b = box(); return [b.W / 2, b.H / 2]; };
+    // where a space is on the stage right now
+    function spot(at) { const p = P(S.game, S.city, at), b = box(); return [b.L + tx + toPct(p.x, 0) / 100 * b.n * z, b.T + ty + toPct(p.y, 1) / 100 * b.n * z]; }
+    function focus(at, minZ) { const p = P(S.game, S.city, at), b = box(); z = Math.max(z, minZ || 1); z = Math.min(maxZ(), z); tx = b.W / 2 - b.L - toPct(p.x, 0) / 100 * b.n * z; ty = b.H / 2 - b.T - toPct(p.y, 1) / 100 * b.n * z; apply(true); }
+    // keep a space in view when something happens there (a battle) while zoomed in
+    function ensure(at) { if (z <= 1.001 || at == null) return; const [x, y] = spot(at), b = box(), m = 50; if (x < m || y < m || x > b.W - m || y > b.H - m) focus(at); }
+    // the city changed: each city keeps its own zoom
+    function sync() { if (S.city === city) return; city = S.city; const o = by[city]; z = o ? o.z : 1; tx = o ? o.tx : 0; ty = o ? o.ty : 0; wasSplit = null; apply(false); wasSplit = split(); }
+    // ----- gestures -----
+    // fingers on the map, or on the info card over it (a pinch there still zooms the map; one finger scrolls the card)
+    $('#stage').addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const t = e.target, onCard = !!(t.closest && t.closest('#card'));
+      if (!onCard && !(t.closest && t.closest('#mapWrap'))) return; if (t.closest && t.closest('button, a, input, select')) return;
+      const [x, y] = local(e.clientX, e.clientY); pts.set(e.pointerId, { x, y, type: e.pointerType });
+      map.classList.remove('zanim');
+      if (pts.size === 1) { moved = false; pan = onCard ? null : { x, y, tx, ty }; pinch = null; }
+      else if (pts.size === 2) { const [a, c] = [...pts.values()]; pinch = { d: Math.hypot(a.x - c.x, a.y - c.y) || 1, mx: (a.x + c.x) / 2, my: (a.y + c.y) / 2, z, tx, ty }; moved = true; pan = null; hideCard(); }
+    });
+    addEventListener('pointermove', e => {
+      const q = pts.get(e.pointerId); if (!q) return;
+      const [x, y] = local(e.clientX, e.clientY); q.x = x; q.y = y;
+      if (pts.size >= 2 && pinch) {
+        const [a, c] = [...pts.values()], d = Math.hypot(a.x - c.x, a.y - c.y) || 1, mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2, b = box();
+        const cx = (pinch.mx - b.L - pinch.tx) / pinch.z, cy = (pinch.my - b.T - pinch.ty) / pinch.z;
+        z = Math.max(1, Math.min(maxZ(), pinch.z * d / pinch.d)); tx = mx - b.L - cx * z; ty = my - b.T - cy * z; apply(false);
+      } else if (pan) {
+        const dx = x - pan.x, dy = y - pan.y;
+        if (!moved && Math.hypot(dx, dy) > (q.type === 'mouse' ? 4 : 9)) { moved = true; hideCard(); }
+        if (moved) { tx = pan.tx + dx; ty = pan.ty + dy; apply(false); }
+      }
+    });
+    const up = e => {
+      const q = pts.get(e.pointerId); if (!q) return; pts.delete(e.pointerId);
+      const now = e.timeStamp || performance.now();
+      if (moved) { quiet = performance.now() + 380; lastTap = null; }
+      // one finger left after a pinch: it carries on dragging from here
+      if (pts.size === 1) { const r = [...pts.values()][0]; pan = { x: r.x, y: r.y, tx, ty }; pinch = null; return; }
+      if (pts.size) return;
+      pan = null; pinch = null;
+      if (moved || e.type === 'pointercancel') return;
+      // a double-tap zooms in where it landed (not while placing troops or marking spaces: there a second tap means "one more")
+      if (lastTap && now - lastTap.t < 400 && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < 34 && !S.placeK && !S.aMode && S.wallFrom == null) {
+        lastTap = null; quiet = performance.now() + 380;
+        if (z >= maxZ() - 0.01) { z = 1; tx = 0; ty = 0; apply(true); } else zoomAt(q.x, q.y, Math.min(maxZ(), z * 2), true);
+      } else lastTap = { t: now, x: q.x, y: q.y };
+    };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    // a drag, a pinch or a double-tap's second tap is not a tap on a block
+    wrap.addEventListener('click', e => { if (performance.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
+    wrap.addEventListener('contextmenu', e => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+    wrap.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = local(e.clientX, e.clientY); zoomAt(x, y, z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022)), false); }, { passive: false });
+    // iPhone Safari: its own pinch gesture would zoom the whole page
+    ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => { if (!$('#game').classList.contains('hidden')) e.preventDefault(); }, { passive: false }));
+    // ----- the buttons: + / − / fit, and "my units" -----
+    const fitIc = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    bar = el('div', '', `<button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="fit" aria-label="Show the whole city">${fitIc}</button><button data-z="me" class="zme" aria-label="Find my units"><span class="zic"></span><small>Mine</small><b class="zn"></b></button>`);
+    bar.id = 'zoomBar'; $('#stage').appendChild(bar);
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !S.game) return; const k = b.dataset.z; hideCard();
+      if (k === 'in') zoomAt(...center(), z * 1.6, true);
+      else if (k === 'out') zoomAt(...center(), z / 1.6, true);
+      else if (k === 'fit') { z = 1; tx = 0; ty = 0; apply(true); }
+      else if (k === 'me') nextMine();
+    });
+    // my units: every space where the viewer has units, this city first; while giving orders, the ones still waiting first
+    function mineList() {
+      const st = S.game, me = S.viewer, w = st.wait, by2 = new Map();
+      const units = me > 0 && st.seats[me].hidden ? ((vaultOf(me) || { units: [] }).units.map(q => ({ c: st.seats[me].c, at: q.at, id: q.vid }))) : st.u.filter(u => u.o === me && !u.hj).map(u => ({ c: u.c, at: u.at, id: u.id }));
+      const ordering = w && w.kind === 'plan' && seatIsMine(me) && w.who.includes(me) && w.seal[me] == null;
+      for (const u of units) { if (u.at == null || !E.CITY(st, u.c).spaces[u.at]) continue; const k = u.c + ':' + u.at; const o = by2.get(k) || { c: u.c, at: u.at, n: 0, wait: 0 }; o.n++; if (ordering && !planned(st, me, u.id)) o.wait++; by2.set(k, o); }
+      return [...by2.values()].sort((a, b) => (a.c !== S.city) - (b.c !== S.city) || a.c - b.c || (ordering ? (b.wait > 0) - (a.wait > 0) : 0) || a.at - b.at);
+    }
+    function nextMine() {
+      const st = S.game, list = mineList(); if (!list.length) return toast('You have no units on the map right now.');
+      const last = S.mineAt, i = last ? list.findIndex(o => o.c + ':' + o.at === last) : -1;
+      // start again from the top when the city changed under us, else take the next one
+      const it = list[(i + 1) % list.length] || list[0]; S.mineAt = it.c + ':' + it.at;
+      if (it.c !== S.city) { S.city = it.c; S.overview = false; if (S.sel && S.sel.c !== it.c) S.sel = null; }
+      const w = st.wait, me = S.viewer;
+      if (it.wait && w && w.kind === 'plan' && seatIsMine(me) && w.who.includes(me) && w.seal[me] == null && !S.playing) { S.sel = { c: it.c, at: it.at }; S.selIds = null; Snd.pick(); }
+      S.flash[it.c + ':' + it.at] = { cls: 'fx-ring', col: '#7fd0ff' }; refresh(); sync();
+      focus(it.at, Math.max(z, Math.min(maxZ(), 2.2)));
+      const here = list.filter(o => o.c === it.c), j = here.indexOf(it) + 1, name = W.label(P(st, it.c, it.at).name);
+      toast(`${S.viewer === HUMAN ? 'Your troops' : 'Your units'} at ${esc(name)}${here.length > 1 ? ` (${j} of ${here.length})` : ''}`, 'good');
+      setTimeout(() => { delete S.flash[it.c + ':' + it.at]; if (S.game) refresh(); }, 900);
+    }
+    // the count on the "my units" button: units the viewer has in this city
+    function badge() {
+      if (!bar || !S.game) return; const list = mineList().filter(o => o.c === S.city), n = list.reduce((m, o) => m + o.n, 0);
+      const ic = bar.querySelector('.zic'), want = S.viewer === HUMAN ? 'h' : 'a'; if (ic.dataset.k !== want) { ic.dataset.k = want; ic.innerHTML = S.viewer === HUMAN ? A.human('g', '#ffffff').replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<circle cx="20" cy="20" r="18.3" fill="#1769d8" stroke="#ffffff" stroke-width="2.6"/>') : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>'; }
+      bar.querySelector('.zn').textContent = n || ''; bar.querySelector('.zme').classList.toggle('none', !n);
+      bar.classList.toggle('hidden', S.view !== '2d');
+    }
+    addEventListener('resize', () => apply(false));
+    return { split, sync, ensure, busy: () => moved || pts.size > 1, focus, badge, apply, get z() { return z; }, reset() { for (const k in by) delete by[k]; city = null; z = 1; tx = 0; ty = 0; apply(false); } };
+  })();
 
   // ---------- the map's highlights for the step at hand ----------
   function mapUI(st, c) {
