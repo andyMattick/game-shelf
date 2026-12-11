@@ -34,6 +34,9 @@ Then run `node game-shelf/tools/whats-new.mjs` and commit `updates.js`.
 Stage 1 (Dec 10, 2026), suggested line: `Lanternmoor: a main quest through all five realms, a Done card that always shows
 what is next, a Quest log, group halls and gear, town shops with jobs and the wagon painter`
 
+Stage 2 (Dec 11, 2026), suggested line: `Lanternmoor: escape the Watch House cells, the impound yard, a secret hideout in
+every realm, camels, reindeer and mules, hired companions, and a zoomable map of the whole kingdom`
+
 ## Notes
 
 Room prefix: `lm`. There is no online play, so no rooms are made; the prefix only names the saved-game marker
@@ -43,7 +46,8 @@ The game reports `arcade:result` with `game: 'lanternmoor'` and `mode: 'bots'` w
 The game keeps its own saves in `localStorage['lanternmoor.save2']` (three slots; `lanternmoor.save1` is the old
 one-slot save, read once and upgraded) and settings in `['lanternmoor.settings']`. Standing with each group is part of the save (`respect`, `fnext`, `fdone`); the shelf's Continue card only
 labels the slot. Stage 1 adds only `shopNext` (which shop job is next); the main quest's progress is read from the
-quest counters already in the save, so older saves load unchanged.
+quest counters already in the save, so older saves load unchanged. Stage 2 adds `impound`, `hideFound`, `rumour`,
+`crew`, `jailed`, `visited` and `seenZ`, all optional.
 `index.html` adds `../../arcade-report.js` itself when it runs under `/games/`, so add-game.sh's insert is skipped.
 Fonts: Cinzel and Inter from Google Fonts, with Georgia / system fallbacks, like the other games; nothing else is
 fetched, and the game plays with no network.

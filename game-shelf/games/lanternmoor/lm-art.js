@@ -24,13 +24,13 @@ TC.LM={ell,circ,fillE,hash,shadeFill};
 
 /* ---------------- animals ---------------- */
 const COATS={bay:['#7b4a2b','#2c1d14'],chestnut:['#9c5a2e','#5e2f15'],black:['#2e2621','#141010'],grey:['#9c978f','#5d5852'],white:['#e9e3d6','#b9ad98'],palomino:['#d6aa5c','#f1e2c0'],dun:['#ab8a5c','#3b2a1c'],gold:['#e9b93a','#fff1b8'],
-  donkey:['#8d8378','#4a423b'],ox:['#7a5236','#e8dccb'],goat:['#e7e0d2','#8a7a66'],ram:['#d9cdb6','#6b5a44'],pony:['#a5703f','#e6d2a8']};
+  donkey:['#8d8378','#4a423b'],camel:['#c9a26a','#8a6a3c'],reindeer:['#8a6a4a','#efe6d2'],mule:['#6e5a48','#2e241c'],ox:['#7a5236','#e8dccb'],goat:['#e7e0d2','#8a7a66'],ram:['#d9cdb6','#6b5a44'],pony:['#a5703f','#e6d2a8']};
 /* gait: 4 frames; legs swing in diagonal pairs (trot) */
 const GAIT=[[1,-1],[.35,-.35],[-1,1],[-.35,.35]];
 /* a four-legged animal seen from above, centred at (x,0), nose toward +x. len = nose to rump; wid caps the width.
    Built from overlapping shaded masses (rump, barrel, shoulders, neck, head) so it reads as an animal at 30 px. */
 function animal(c,x,len,wid,kind,f,o){o=o||{};const coat=o.coat||COATS.bay,col=coat[0],mane=coat[1],L=len;
-  const K={horse:[1,.165,.09,1],pony:[1,.2,.1,.9],donkey:[1,.17,.1,.9],ox:[1,.23,.11,.85],goat:[1,.17,.09,.85],ram:[1,.25,.11,.9]}[kind]||[1,.13,.085,1];
+  const K={horse:[1,.165,.09,1],pony:[1,.2,.1,.9],donkey:[1,.17,.1,.9],ox:[1,.23,.11,.85],goat:[1,.17,.09,.85],ram:[1,.25,.11,.9],camel:[1,.16,.08,1],reindeer:[1,.15,.085,.95],mule:[1,.17,.1,.9]}[kind]||[1,.13,.085,1];
   const bw=Math.min(L*K[1],wid*.62),hr=L*K[2],g=GAIT[f%4],dk=shade(col,.62),legc=shade(col,.72),lt=shade(col,1.22);
   const X=v=>x+v*L;c.lineCap='round';
   /* legs (only the parts reaching past the body show) */
@@ -47,6 +47,9 @@ function animal(c,x,len,wid,kind,f,o){o=o||{};const coat=o.coat||COATS.bay,col=c
   mass(-.22,.15,bw*.98);mass(-.03,.2,bw*.9);mass(.13,.12,bw*.86);
   ell(c,X(-.05),0,L*.33,bw);c.strokeStyle=OUT;c.lineWidth=1;c.stroke();
   /* spine highlight */c.strokeStyle='rgba(255,250,230,.22)';c.lineWidth=Math.max(1,bw*.25);c.lineCap='round';c.beginPath();c.moveTo(X(-.3),-bw*.12);c.lineTo(X(.12),-bw*.12);c.stroke();c.lineCap='butt';
+  /* Stage 2 animals: a camel's humps, a reindeer's pale rump */
+  if(kind==='camel'){for(const hx0 of[-.2,.04]){ell(c,X(hx0),0,L*.085,bw*.7);c.fillStyle=shadeFill(c,X(hx0),0,L*.075,shade(col,1.12));c.fill();stroke(c,.9)}}
+  if(kind==='reindeer'){fillE(c,X(-.3),0,L*.06,bw*.55,'rgba(245,238,224,.8)')}
   if(kind==='ram'){c.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<10;i++){circ(c,X(-.3+(i%5)*.11),(i<5?-1:1)*bw*.42,bw*.3);c.fill()}}
   if(kind==='ox'){fillE(c,X(-.12),-bw*.2,L*.08,bw*.35,mane,.4);fillE(c,X(.06),bw*.3,L*.06,bw*.25,mane,-.3)}
   if(o.spots){for(let i=0;i<4;i++)fillE(c,X(-.25+i*.12),((i*37)%3-1)*bw*.4,L*.035,bw*.22,'rgba(255,255,255,.55)')}
@@ -59,14 +62,15 @@ function animal(c,x,len,wid,kind,f,o){o=o||{};const coat=o.coat||COATS.bay,col=c
   if(o.saddle!==false){ell(c,X(-.01),0,L*.085,bw*.62);c.fillStyle=shadeFill(c,X(-.01),0,L*.085,'#6a3c1c');c.fill();stroke(c,.8,'#2a160a');fillE(c,X(.05),0,L*.025,bw*.32,'#8a5228')}
   /* neck: tapered, mane along the top */
   const nx0=X(.16),nx1=X(.37),nw0=bw*.62,nw1=bw*.4;c.beginPath();c.moveTo(nx0,-nw0);c.quadraticCurveTo(X(.28),-nw0*.85,nx1,-nw1);c.lineTo(nx1,nw1);c.quadraticCurveTo(X(.28),nw0*.85,nx0,nw0);c.closePath();c.fillStyle=shadeFill(c,X(.27),0,L*.12,col);c.fill();stroke(c,1);
-  if(kind==='horse'||kind==='pony'||kind==='donkey'){c.strokeStyle=kind==='donkey'?shade(col,.55):mane;c.lineWidth=Math.max(1.4,bw*(kind==='pony'?.5:.36));c.lineCap='round';c.beginPath();c.moveTo(X(.12),0);c.lineTo(X(.38),0);c.stroke();c.lineCap='butt'}
+  if(kind==='horse'||kind==='pony'||kind==='donkey'||kind==='mule'){c.strokeStyle=kind==='donkey'||kind==='mule'?shade(col,.55):mane;c.lineWidth=Math.max(1.4,bw*(kind==='pony'?.5:.36));c.lineCap='round';c.beginPath();c.moveTo(X(.12),0);c.lineTo(X(.38),0);c.stroke();c.lineCap='butt'}
   /* head */
   const hx=X(.45),hy=bw*(kind==='ox'?.62:.5);ell(c,hx,0,hr*1.15,hy);c.fillStyle=shadeFill(c,hx,0,hr*1.1,col);c.fill();stroke(c,1);
   fillE(c,hx+hr*.85,0,hr*.5,hy*.78,kind==='donkey'||kind==='pony'||kind==='goat'?'#e6dcc8':shade(col,.7));fillE(c,hx+hr*1.15,-hy*.32,.7,.7,'#1a100a');fillE(c,hx+hr*1.15,hy*.32,.7,.7,'#1a100a');
   if(o.blaze)fillE(c,hx+hr*.2,0,hr*.75,hy*.17,'#f4efe6');
   if(kind==='horse'||kind==='pony'){fillE(c,hx-hr*.7,0,hr*.45,hy*.42,mane)}/* forelock */
   /* ears / horns */
-  if(kind==='donkey'){for(const s of[-1,1])fillE(c,hx-hr*1.05,s*hy*.75,hr*1.05,hr*.26,shade(col,.85),s*.5)}
+  if(kind==='donkey'||kind==='mule'){for(const s of[-1,1])fillE(c,hx-hr*1.05,s*hy*.75,hr*(kind==='mule'?.9:1.05),hr*.26,shade(col,.85),s*.5)}
+  else if(kind==='reindeer'){c.strokeStyle='#d8c8a4';c.lineWidth=Math.max(1.3,L*.03);c.lineCap='round';for(const s of[-1,1]){c.beginPath();c.moveTo(hx-hr*.5,s*hy*.5);c.quadraticCurveTo(hx-hr*1.4,s*hy*1.9,hx-hr*2.3,s*hy*1.5);c.moveTo(hx-hr*1.1,s*hy*1.45);c.lineTo(hx-hr*.7,s*hy*2.2);c.moveTo(hx-hr*1.8,s*hy*1.75);c.lineTo(hx-hr*1.7,s*hy*2.4);c.stroke()}c.lineCap='butt'}
   else if(kind==='ox'){c.strokeStyle='#efe6d2';c.lineWidth=Math.max(1.6,L*.035);c.lineCap='round';for(const s of[-1,1]){c.beginPath();c.moveTo(hx-hr*.5,s*hy*.6);c.quadraticCurveTo(hx-hr*.2,s*hy*1.8,hx+hr*.6,s*hy*1.7);c.stroke()}c.lineCap='butt'}
   else if(kind==='ram'||kind==='goat'){c.strokeStyle=kind==='ram'?'#8a7556':'#6d5f4c';c.lineWidth=kind==='ram'?Math.max(2,L*.06):1.6;for(const s of[-1,1]){c.beginPath();c.arc(hx-hr*.5,s*hy*1.05,hr*(kind==='ram'?.7:.4),s>0?-1.2:1.2,s>0?2.2:-2.2,s<0);c.stroke()}}
   else{c.fillStyle=shade(col,.8);for(const s of[-1,1]){c.beginPath();c.moveTo(hx-hr*.55,s*hy*.35);c.lineTo(hx-hr*1.25,s*hy*.75);c.lineTo(hx-hr*.45,s*hy*.8);c.closePath();c.fill();stroke(c,.6)}}
@@ -99,6 +103,10 @@ P.muscle=mount('horse',{coats:['black','bay'],armor:1,trim:'#d8b04a'});P.super=m
 P.gold=mount('horse',{coat:'gold',trim:'#fff6c8',crest:'#fff'});P.police=mount('horse',{coats:['grey','bay','black'],trim:'#f0c84a',crest:'#f0c84a'});
 P.moto=mount('pony',{coat:'pony'});P.scooter=(c,h)=>animal(c,0,h.L,h.Wd*1.1,'donkey',h.f,{coat:COATS.donkey,blanket:null,bags:1,saddle:false});
 P.monster=mount('ram',{coat:'ram',noBlanket:1,saddle:true});
+/* Stage 2: each realm's own mounts (camels in Sandreach, reindeer and sleds in Frosthollow, mules in Emberforge and Saltmere) */
+P.camel=(c,h)=>{animal(c,0,h.L,h.Wd*1.2,'camel',h.f,{coat:COATS.camel,blanket:null,saddle:false});const L=h.L,w=Math.min(L*.16,h.Wd*1.2*.62);rr(c,-L*.105,-w*.75,L*.08,w*1.5,2);c.fillStyle=h.col;c.fill();stroke(c,.8,'#2a160a');c.fillStyle='#e8c35a';c.fillRect(-L*.105,-w*.75,L*.08,1.2);c.fillRect(-L*.105,w*.75-1.2,L*.08,1.2)};
+P.reindeer=(c,h)=>animal(c,0,h.L,h.Wd*1.25,'reindeer',h.f,{coat:COATS.reindeer,blanket:h.col,trim:'#f2f2f2'});
+P.mule=(c,h)=>animal(c,0,h.L,h.Wd*1.15,'mule',h.f,{coat:COATS.mule,blanket:h.col,bags:1});
 /* carts */
 const cart=(kind,n,body)=>(c,h)=>{const{L,Wd,f,col}=h,aL=n>=2?L*.34:L*.42,cx=-L*.18;
   const ax=L/2-aL*.5;traces(c,cx+L*.18,ax-aL*.18,Wd*.28);team(c,ax,aL,Wd*(n>=2?1:.9),kind,f,{coat:kind==='horse'?coatOf(col):COATS[kind],blanket:null,saddle:false},n);
@@ -128,6 +136,8 @@ P.mixer=cart('ox',1,(c,h,cx)=>{const{L,Wd}=h;wheels(c,h,cx,L*.2);planks(c,cx-L*.
 P.dump=cart('horse',1,(c,h,cx)=>{const{L,Wd}=h;wheels(c,h,cx,L*.2);planks(c,cx-L*.24,-Wd*.46,L*.48,Wd*.92,'#8a5d34',4,'x');ell(c,cx,0,L*.22,Wd*.42);c.fillStyle=shadeFill(c,cx,0,L*.22,'#e0bf5a');c.fill();stroke(c,1,'#8a6a20');c.strokeStyle='rgba(140,100,30,.6)';c.lineWidth=.7;for(let i=0;i<14;i++){const a=i*2.4,r=(i%5)/5*L*.18;c.beginPath();c.moveTo(cx+Math.cos(a)*r,Math.sin(a)*r*.6);c.lineTo(cx+Math.cos(a)*r+4,Math.sin(a)*r*.6+1);c.stroke()}});
 P.tractor=cart('ox',1,(c,h,cx)=>{const{L,Wd}=h;wheels(c,h,cx-L*.06,L*.14);wheels(c,h,cx+L*.12,L*.14);rr(c,cx-L*.26,-Wd*.44,L*.48,Wd*.88,4);c.fillStyle=shadeFill(c,cx,0,L*.25,'#6a4a2a');c.fill();stroke(c,1.2);c.strokeStyle='#4a3018';for(let i=1;i<5;i++){c.beginPath();c.moveTo(cx-L*.26+i*L*.096,-Wd*.44);c.lineTo(cx-L*.26+i*L*.096,Wd*.44);c.stroke()}
   rr(c,cx-L*.3,-Wd*.1,L*.66,Wd*.2,3);c.fillStyle='#8a6038';c.fill();stroke(c,1);rr(c,cx+L*.3,-Wd*.16,L*.07,Wd*.32,2);c.fillStyle='#6b7078';c.fill();stroke(c,1)});
+P.sled=cart('reindeer',2,(c,h,cx)=>{const{L,Wd,col}=h;c.strokeStyle='#5a3a1e';c.lineWidth=2;for(const s of[-1,1]){c.beginPath();c.moveTo(cx-L*.3,s*Wd*.44);c.lineTo(cx+L*.16,s*Wd*.44);c.quadraticCurveTo(cx+L*.24,s*Wd*.44,cx+L*.24,s*Wd*.3);c.stroke()}
+  planks(c,cx-L*.28,-Wd*.38,L*.42,Wd*.76,col,3,'x');fillE(c,cx-L*.12,0,L*.09,Wd*.24,'#efe6d2');fillE(c,cx+L*.02,0,L*.05,Wd*.2,'#c83a3a')});
 P.kart=cart('goat',1,(c,h,cx)=>{const{L,Wd,col}=h;wheels(c,h,cx,L*.24,3);planks(c,cx-L*.2,-Wd*.4,L*.4,Wd*.8,col,3,'x')});
 /* the ox train: cab of two oxen + a small front cart, trailer = the long freight wagon behind */
 P.hauler=cart('ox',2,(c,h,cx)=>{const{L,Wd,col}=h;wheels(c,h,cx,L*.18);planks(c,cx-L*.22,-Wd*.44,L*.4,Wd*.88,col,3,'x');fillE(c,cx-L*.02,0,L*.06,Wd*.2,'#3a2414')});
@@ -196,7 +206,7 @@ const sprite=(t,col,f)=>{const k=t+col+'#'+f;let s=VS.get(k);if(s)return s;const
 TC.vehSprite=(t,col)=>sprite(t,col,0);
 /* riders, live on top of the sprite */
 const RIDER={police:'watch',helper:'captain',jeep:'cav',swat:'knight',bulldog:'knight',siege:'knight',polboat:'watch'};
-const SEAT={car:.02,sports:.02,muscle:.02,super:.02,gold:.02,police:.02,helper:.02,jeep:.02,moto:.02,scooter:.02,monster:-.04,
+const SEAT={camel:.04,reindeer:.02,mule:.02,sled:-.08,car:.02,sports:.02,muscle:.02,super:.02,gold:.02,police:.02,helper:.02,jeep:.02,moto:.02,scooter:.02,monster:-.04,
   van:-.02,pickup:0,truck:-.02,bus:.1,taxi:.12,limo:.14,armored:.1,swat:.1,ambulance:.04,fire:.1,ice:.04,tow:-.04,garbage:.02,sweeper:.02,mixer:.02,dump:.02,tractor:0,kart:0,hauler:.04,bulldog:.1,siege:-.3,tank:0,
   boat:-.18,jetski:-.05,polboat:-.12,trawler:-.3,yacht:-.32,hover:-.12,heli:-.04,drone:-.06,plane:-.04,jetpack:0};
 function drawRider(c,v,L,time){const role=RIDER[v.t]||(v.ai==='player'?'hero':'folk'),seat=SEAT[v.t];if(seat==null)return;const x=L*seat,sc=VT[v.t].wid<12?.8:1;c.save();c.translate(x,0);c.scale(sc,sc);
@@ -437,5 +447,11 @@ TC.drawGround=(c,M,v,time)=>{const off=M.off;M.off=1;drawGround0(c,M,v,time);M.o
   for(const[ix,iy]of M.ints){const X=ix*B,Y=iy*B;if(X<v.x0-80||X>v.x1+10||Y<v.y0-80||Y>v.y1+10)continue;if(M.t[(iy*PER)*N+ix*PER]===T.BRIDGE)continue;const L=TC.light(ix,iy,time);
     [[-8,-8,'EW'],[2*TS+8,2*TS+8,'EW'],[2*TS+8,-8,'NS'],[-8,2*TS+8,'NS']].forEach(([dx,dy,ax])=>{const g=L===ax,yl=L===ax.toLowerCase(),x=X+dx,y=Y+dy;fillE(c,x+2,y+3,4,3,'rgba(0,0,0,.3)');circ(c,x,y,3.4);c.fillStyle='#3a2a1e';c.fill();
       rr(c,x-3.6,y-3.6,7.2,7.2,2);c.fillStyle=g?'#8ad06a':yl?'#f0c040':'#d0583a';c.fill();c.strokeStyle='#2a1a0c';c.lineWidth=1.2;c.stroke();c.globalAlpha=.25;c.fillStyle=g?'#8ad06a':yl?'#f0c040':'#d0583a';circ(c,x,y,8);c.fill();c.globalAlpha=1})}};
+/* Stage 2 mounts: numbers in line with the horses they stand beside */
+Object.assign(VT,{camel:{n:'Camel',emo:'🐪',len:38,wid:18,top:240,acc:200,turn:2.5,cols:['#a8323a','#2f5a8a','#d8a83a','#3f7a3a'],act:'horn',m:1.6},
+  reindeer:{n:'Reindeer',emo:'🦌',len:34,wid:17,top:265,acc:250,turn:2.9,cols:['#a8323a','#2f5a8a','#3f7a3a','#efe6d2'],act:'horn',m:1.3},
+  mule:{n:'Mule',emo:'🫏',len:30,wid:15,top:225,acc:260,turn:3.1,cols:['#8a5d34','#2f5a8a','#a8323a'],act:'horn',m:1.2},
+  sled:{n:'Reindeer Sled',emo:'🛷',len:52,wid:22,top:240,acc:190,turn:2.2,cols:['#a8323a','#2f5a8a','#3f7a3a'],act:'horn',m:3}});
+for(const k of['camel','reindeer','mule','sled'])VT[k].hp=Math.round(80+Math.sqrt(VT[k].m)*55);
 if(VS&&VS.clear)VS.clear();
 })();

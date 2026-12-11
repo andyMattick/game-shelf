@@ -53,6 +53,8 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 | `lm-factions.js` | Standing: group posts, their jobs and cards, perks and penalties by rank, the Standing page |
 | `lm-world.js` | New medieval pieces: landmarks, camp objects, quiet grabs, hunts, dragons, monster melee, vampires at night, touch controls |
 | `lm-quests.js` | Stage 1: the main quest's givers, the Done → next card, the next goal between quests, the chapter tab, ☰ → Quest log |
+| `lm-jail.js` | Stage 2: the cells and the ways out, the impound yard, secret hideouts, towing, calling mounts, crew |
+| `lm-map.js` | Stage 2: the full-screen kingdom map |
 | `lm-town.js` | Stage 1: the bakery and chandler, shop menus and shop jobs, the wagon painter's card, passers-by and cart drivers with quick jobs |
 | `shelf.js` | Shelf bridge: Continue card, pause sheet, back link, score pad result |
 | `config.js`, `net.js`, `save.js`, `lobby.js` | The shelf kit, unchanged |
@@ -149,6 +151,42 @@ should see where the next things are."
   realms are free *and* the main quest is done. `tests/sim.js` checks every kind of player finishes the main quest in at
   least 85% of runs. The goldens were regenerated.
 
+## Stage 2 (Dec 11, 2026): jail, impound, hideouts, stable and crew, and the kingdom map
+
+From the suggestion box, idea (b), plus Andy's "Can we also get an expandable map of the whole kingdom?"
+
+- **Caught by the Watch** (lm-jail.js): you land in the Watch House cells instead of losing progress. No gold is taken
+  any more (`NAP.caught` only drops the multiplier); your arms, armour and the mount you were on go to the impound yard.
+  A "How do I get out?" card offers: pick the lock (stand still at the cell door, then sneak past two guards whose
+  lantern cones you can see; seen = back in the cell, try again), pay the fine (400, rising a little each time),
+  bribe a guard (200; not if the Watch hates you), wait it out (20 s), or the Thieves' Guild springs you (free from
+  Friendly with them). Sneaking out costs one shield. Afterwards the arrow points at the impound yard.
+- **The impound yard**: a fenced lot by a warehouse near the Watch House in every realm. Pay Keeper Dunmore (200 a
+  mount, 300 for your arms), or take a mount or break your arms chest open yourself (two shields). Your own mounts
+  left on a road for 45 s while you are far away get towed there too.
+- **Secret hideouts** (data.js `HIDEOUTS`): one per realm behind a well, a bookcase or a hay cart. You hear the rumour
+  after your first quest in a realm, or from the tavern keeper (🗝 Rumours, which also pins the arrow). Until then it is
+  just a well and stays off the map. Inside: bed (save, rest, heal), your stable, and notoriety drains while you hide.
+  Ride up on a mount and it is stabled on the way in.
+- **Stable and crew** (☰ → Stable & crew): call any stabled mount and it trots over. Each realm has its own mounts:
+  camels in Sandreach, reindeer and reindeer sleds in Frosthollow, mules in Emberforge and Saltmere (drawn in
+  lm-art.js). Groups that trust you (Trusted) lend a companion at their post and halls (600 gold, at most two); they
+  follow you, catch up when you ride, and fight monsters beside you. Pickpocketing skips companions and quest givers.
+- **The kingdom map** (lm-map.js, 🗺 or M): full screen. All five realms on one map (Thornwick by the western sea,
+  Saltmere on the south coast, Emberforge in the forge peaks, Sandreach in the dune wastes, Frosthollow in the frost
+  wilds), the King's Road between them, rivers and sea. Each realm shows its walls, districts, gold or ✓ freed or 🔒
+  with the gold to go, its main quest chapter and 🐉✓ when its dragon is beaten. Realms and districts you haven't been
+  to are fogged with "?". Pinch or wheel to zoom, drag to pan, + − Fit 👑 Kingdom 📍 Me buttons (48 px), smooth zoom.
+  Tap a realm to zoom in; your realm shows every marker, your quest line and you; tap a marker for a card with Show me,
+  or empty ground for a waypoint. Filters and Legend are drawers. The map has two layouts of the same kingdom: tall for phones held upright and
+  wide for landscape, so the land fills the space between the title and the buttons; the zoom controls are one compact
+  bar (+ − / Fit / Kingdom / Me, 44 px each) that the map keeps clear of; zoomed into a realm, its gold and status sit
+  in the title card. For Stage 3: `G.KINGDOM` (layout, `routes`, rivers),
+  `G.kingdomLayers` (extra drawing) and `G.onKingdomPlace(ci)` (a realm was tapped: fast travel can start there).
+- The shop menu now hides the room's name sign behind it; lamp oil is not sold to someone with no fire staff.
+- **Rules**: `NAP.caught` no longer takes gold; `NAP.jailFine`, `NAP.bribe`, `NAP.thievesFree`, `NAP.impoundFee` added.
+  Sim and pacing still pass; goldens regenerated.
+
 ## Tests
 
 `NODE_PATH=$(npm root -g) node tests/<file>`: `smoke.js` (phone, landscape, desktop: start, ride, fight, rescue quest,
@@ -160,4 +198,8 @@ giver of the main objective, the Done card with the next step and distance in th
 realm; in every realm three job places per group inside its turf, five notices in five districts, the new shops;
 gear unlocking, every shop's menu, all 14 shop jobs and the quick jobs played to the end and paid, the wagon painter;
 an old save without Stage 1 fields loads at the right chapter),
+`stage2.js` (phone and landscape: every way out of the cells, being seen, the impound yard paid and sneaked, towing,
+the hideout hidden until the rumour, stabling and hiding, calling a mount, the new mounts drawn, crew limits, following
+and fighting; the kingdom map: full screen, realm and kingdom zoom, smooth, realm status, marker card and Show me,
+filters, legend, 44 px buttons, wheel, pinch and pan; an old save loads),
 `engine.js`, `video.js` (phone video), `make-cover.js`. Plus `node shelf-repo/pipeline/checks/run-all.mjs <folder>`.

@@ -45,20 +45,6 @@
     "t": {
      "type": "string",
      "enum": [
-      "job"
-     ]
-    }
-   },
-   "required": [
-    "t"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
       "quest"
      ]
     },

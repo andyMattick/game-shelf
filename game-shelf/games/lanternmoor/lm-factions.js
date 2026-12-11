@@ -87,13 +87,14 @@ const gearLine = g => { const r = GR[g]; if (!r) return ''; return 'Gear: ' + ['
 G.gearLine = gearLine;
 const gearHtml = g => { const r = GR[g]; if (!r) return '';
   return `<div class="stand gearbox"><small>${F[g].crest} THEIR GEAR · YOU ARE ${esc(G.rankOf(g).toUpperCase())}</small>` + ['friendly', 'trusted'].map(l => { const it = r[l], on = gearOpen(g, l);
-    return `<div class="gear${on ? '' : ' off'}"><span>${on ? '🔓' : '🔒'} ${esc(gearName(it))}</span>${on ? `<button class="b p" data-gear="${g}:${l}">Buy · ${it.price.toLocaleString()}</button>` : `<em>opens at ${l === 'trusted' ? 'Trusted' : 'Friendly'}</em>`}</div>`; }).join('') + '</div>'; };
+    return `<div class="gear${on ? '' : ' off'}"><span>${on ? '🔓' : '🔒'} ${esc(gearName(it))}</span>${on ? `<button class="b p" data-gear="${g}:${l}">Buy · ${it.price.toLocaleString()}</button>` : `<em>opens at ${l === 'trusted' ? 'Trusted' : 'Friendly'}</em>`}</div>`; }).join('') + (G.crewRow ? G.crewRow(g) : '') + '</div>'; };
 G.buyGear = (g, l, at) => { const it = (GR[g] || {})[l], S = G.S, p = G.P[0]; if (!it || !gearOpen(g, l)) return false;
   if (it.w) return G.buyW(p, it.w, it.price);
   if (S.pts[S.city] < it.price) { G.msg('Not enough gold (' + it.price.toLocaleString() + ')', '#e0533d', 2); G.sfx.bad(); return false; }
   S.pts[S.city] -= it.price; const o = at || p, f = G.free(o.x + 44, o.y + 26, 'car'); const v = G.mkVeh(it.t, f.x, f.y, 0, { ai: 'park', col: it.col, owned: 1 }); v.gear = g;
   G.sfx.coin(); G.msg(it.n + ' is yours. It waits right by the door. Ride it into your hideout to keep it', '#7fbf5a', 4); if (G.set.autosave) G.save(true); return v; };
-const bindGear = at => { document.querySelectorAll('#mcard [data-gear]').forEach(b => b.onclick = e => { e.stopPropagation(); G.audio(); const [g, l] = b.dataset.gear.split(':'); if (G.buyGear(g, l, at)) { b.textContent = '✓ Bought'; b.disabled = true; } }); };
+const bindGear = at => { document.querySelectorAll('#mcard [data-gear]').forEach(b => b.onclick = e => { e.stopPropagation(); G.audio(); const [g, l] = b.dataset.gear.split(':'); if (G.buyGear(g, l, at)) { b.textContent = '✓ Bought'; b.disabled = true; } });
+  document.querySelectorAll('#mcard [data-crew]').forEach(b => b.onclick = e => { e.stopPropagation(); G.audio(); if (G.hireCrew && G.hireCrew(b.dataset.crew)) { b.textContent = '✓ Hired'; b.disabled = true; } }); };
 G.bindGear = bindGear; G.gearHtml = gearHtml;
 
 /* ---------- the job card ---------- */

@@ -76,8 +76,17 @@ const NAP = {
   },
   heistNeed: 2,
   heistReady: S => !S.heists[D().CITIES[S.city].id] && (S.doneCity[S.city] || 0) >= NAP.heistNeed,
-  /* caught by the Watch: multiplier down one, a fine of up to 1,500 gold */
-  caught(S) { S.mult = Math.max(1, S.mult - 1); const fine = Math.min(S.pts[S.city], 1500); S.pts[S.city] -= fine; return fine; },
+  /* caught by the Watch (Stage 2): multiplier down one and a night in the Watch House cell. No gold is taken: you
+     choose how to get out (pay the fine, bribe a guard, wait, pick the lock, or the thieves spring you), and your arms
+     and mount wait in the impound yard */
+  caught(S) { S.mult = Math.max(1, S.mult - 1); S.jailed = (S.jailed || 0) + 1; return 0; },
+  /* the ways out of the cell and what they cost: fine (always works), bribe (not if the Watch hates you), the
+     thieves (free from Friendly with them) */
+  jailFine: S => 400 + 100 * Math.min(6, (S.jailed || 1) - 1),
+  bribe: S => (NAP.std(S, 'crown') <= -30 ? null : 200),
+  thievesFree: S => NAP.std(S, 'thieves') >= 10,
+  /* getting your things back from the impound yard: per mount, and for your arms */
+  impoundFee: (kind) => (kind === 'arms' ? 300 : 200),
   /* knocked out: a life and the multiplier */
   knockedOut(S) { S.lives--; S.mult = 1; return S.lives >= 0; },
   /* the main quest (data.js MAIN), read from the save: an objective is done when its clan's chain has passed it, or
