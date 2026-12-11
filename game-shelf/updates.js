@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "lanternmoor": [
   {
    "date": "2026-12-11",
+   "text": "Lanternmoor map: towns drawn as walled illustrated plans, a clear next-step star and You marker, unexplored locked realms with a way back"
+  },
+  {
+   "date": "2026-12-11",
    "text": "Lanternmoor stage 3 and an illustrated kingdom map: the King's Road, island ferry, travel by road, coach, ferry or griffin, road events"
   },
   {
