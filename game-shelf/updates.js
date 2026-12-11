@@ -180,6 +180,10 @@ window.ARCADE_UPDATES = {
  ],
  "pinwheel": [
   {
+   "date": "2026-12-10",
+   "text": "The party cake goes away when the party ends, and the shop highlights what your bookings need"
+  },
+  {
    "date": "2026-12-09",
    "text": "Losing at pool comps a free bowling game, attractions reserved as party add-ons, seven contracts for the new attractions"
   },
@@ -206,10 +210,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-08",
    "text": "Watchable bowling turns (each guest bowls their own frames), a 24-minute day with 10-15 games per lane, lanes and guests clear at closing"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Fix the Continue card on the start screen (buttons took the full menu width and squeezed the text)"
   }
  ]
 };
