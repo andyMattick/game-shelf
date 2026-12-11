@@ -2,6 +2,10 @@
 window.ARCADE_UPDATES = {
  "lanternmoor": [
   {
+   "date": "2026-12-11",
+   "text": "Lanternmoor stage 1: clear next steps and a quest log, one main quest through five realms, group halls with gear, walk-in shops with side jobs, and a wagon painter"
+  },
+  {
    "date": "2026-12-10",
    "text": "Sound works on phones (even with the iPhone silent switch on), and the minimap and screen always point to the quest target"
   },
