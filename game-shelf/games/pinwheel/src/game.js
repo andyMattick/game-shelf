@@ -413,6 +413,32 @@
   }
   // Stock & data screen: what guests want vs what you stock, trends, league, automation.
   let dataTab = 'snacks', ctSel = 0, ctOff = 0;
+  // ---- Needed for bookings (Dec 10 2026, Andy: "When I have contracts selected (or scheduled) that require items, when we
+  // go to the items screen (balls, shoes, etc), can we highlight what we need to fulfill it?"). Sim.bookingNeeds lists what
+  // every booking not yet under way still needs, plus the offer you picked (lookOffer); the Balls, Shoes and Snacks tables
+  // and the Build list pin those items to the top with a gold outline and a tag ("📋 Needed: ... · 6 more"), and the tag
+  // turns to "✓ Enough" once you have enough. "Get what's missing" on a booking or an offer opens the right place.
+  let lookOffer = 0, needFlash = '';
+  const needsNow = () => (sim ? Sim.bookingNeeds(sim, lookOffer) : {});
+  function needWho(b) { return b.client + (b.offer ? ' (the offer)' : ' · ' + b.title + ', ' + (b.day === sim.day ? 'today' : b.day === sim.day + 1 ? 'tomorrow' : DW3[Sim.dowOf(sim, b.day)])); }
+  function needTagHTML(N) {
+    if (!N) return '';
+    const first = (N.short > 0 && N.list.find(b => b.short > 0)) || N.list[0], more = N.list.length - 1, rest = more > 0 ? ` <i>+${more} more</i>` : '';
+    return N.short > 0 ? `<span class="needtag" data-needtag="${N.key}">\u{1F4CB} Needed: ${needWho(first)}${rest} · <b>${N.short} more</b></span>`
+      : `<span class="needtag ok" data-needtag="${N.key}">✓ Enough for ${needWho(first)}${rest}</span>`;
+  }
+  const needSubRow = (N, cols) => N ? `<tr class="needsub${N.short > 0 ? '' : ' ok'}" data-needsub="${N.key}"><td colspan="${cols}">${needTagHTML(N)}</td></tr>` : ''; // the tag on its own full-width line under the item (readable on a phone)
+  const needRowAttr = (N) => N ? ` class="needrow${N.short > 0 ? '' : ' ok'}${needFlash === N.key ? ' flash' : ''}" data-need="${N.key}"` : '';
+  const needFirst = (NS, keyOf) => (a, b) => { const A = NS[keyOf(a)], B = NS[keyOf(b)]; return (A ? (A.short > 0 ? 0 : 1) : 2) - (B ? (B.short > 0 ? 0 : 1) : 2); };
+  // the "Get what's missing" link on a booking or an offer: only for things you get on a screen (not staff, a course, a film)
+  function getLinkHTML(q) { const k = Sim.needKey(q.r); return !q.ok && k ? ` <button class="mini getmiss" data-getmiss="${k}" title="Open the screen where you get it">Get what's missing</button>` : ''; }
+  function getMissing(key, inData) {
+    const [k, id] = key.split(':'); needFlash = key; sfx('ui');
+    if (k === 'obj') { if (modalOpen) closeModal(); const d = DEFS[id]; if (!d) return; tab = d.cat; tool = null; buildTabs(); drawer('left');
+      setTimeout(() => { const b = document.querySelector('#tabbody .item[data-type="' + id + '"]'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'center' }); }, 60); say('Tap ' + d.name + ' (outlined in gold), then place it on the floor.'); return; }
+    dataTab = k === 'ball' ? 'balls' : k === 'shoe' ? 'shoes' : 'snacks';
+    if (inData) return 'redraw'; dataModal(dataTab);
+  }
   const DTABS = [['snacks', 'Snacks'], ['shoes', 'Shoes'], ['balls', 'Balls'], ['contracts', 'Contracts'], ['ads', 'Sponsors'], ['prizes', 'Prizes'], ['gear', 'Gear'], ['league', 'League'], ['reviews', 'Reviews'], ['regulars', 'Regulars'], ['trends', 'Trends'], ['auto', 'Auto']];
   function pct(a, b) { return b ? Math.round(a / b * 100) + '%' : '-'; }
   // ---- information design helpers (content from Clarity; markup here). Inline styles so they work in any layout.
@@ -489,6 +515,7 @@
     const tabs = Clarity.visibleTabs(S, !!settings.advancedView, dataTab).map(t => `<button data-dtab="${t.id}" class="${t.id === dataTab ? 'big' : ''}${t.locked ? ' dlocked' : ''}" title="${t.tip}${t.locked ? ' (not unlocked yet; shown because Advanced view is on)' : ''}" style="padding:4px 9px;font-size:12px${t.locked ? ';opacity:.6' : ''}">${t.label}${t.isNew ? ' <span class="newtag" style="background:#ffb703;color:#231a00;border-radius:8px;padding:0 5px;font-size:10px;font-weight:800">new!</span>' : ''}</button>`).join('');
     const al = Sim.alerts(S), tr = Clarity.triage(S, al, { cap: dataTab === 'summary' ? 0 : 2 });
     const alHtml = (dataTab !== 'summary' && tr.rows.length) ? '<div class="dalerts" style="background:#2c1830;border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin:8px 0;font-size:12px;text-align:left">' + tr.rows.map(alertRowHTML).join('') + (tr.total > tr.rows.length || tr.hiddenRows ? `<div class="muted"><button data-dtab="summary" style="padding:1px 6px;font-size:11px">See all ${tr.total} on the Summary</button></div>` : '') + '</div>' : '';
+    ensureNeedCss();
     let h = `<h2>Stock &amp; Data</h2><div class="dtabs">${tabs}</div>${alHtml}<div style="max-height:420px;overflow:auto;margin:8px 0"><table>`;
     if (dataTab === 'summary') {
       h += '</table>' + summaryHTML(S, al) + '<table>';
@@ -496,41 +523,42 @@
       const C = Sim.ensureContracts(S);
       if (!Sim.contractsOpen(S)) h += '<p class="muted">Contracts unlock at 1 star. Parties, leagues, field trips and weddings book ahead, and you must schedule them and stock up.</p>';
       else {
-        const sl = Sim.CSLOTS, reqRow = (st) => st.reqs.map(q => `<span style="display:inline-block;margin:1px 6px 1px 0;color:${q.ok ? '#7bd88f' : '#ff8b9a'}">${q.ok ? '✓' : '✗'} ${q.label}${q.ok ? '' : ' (have ' + q.have + ')'}</span>`).join('');
+        const sl = Sim.CSLOTS, reqRow = (st) => st.reqs.map(q => `<span style="display:inline-block;margin:1px 6px 1px 0;color:${q.ok ? '#7bd88f' : '#ff8b9a'}">${q.ok ? '✓' : '✗'} ${q.label}${q.ok ? '' : ' (have ' + q.have + ')'}${getLinkHTML(q)}</span>`).join('');
         const offers = C.offers; if (ctSel >= offers.length) ctSel = 0;
         const booked = Sim.contractsBooked(S).slice().sort((a, b) => a.day - b.day || a.slot - b.slot);
         h += `<p class="muted">${window.Modes ? Modes.repLine(S) : ''}Done ${C.done} (great ${C.great}) · Failed ${C.failed} · Earned ${money(C.earned)}. Pick a request, then click a free slot on the calendar. Attractions are blocked off ${Sim.CPREP}s before it starts; walk-ins can't use them. Miss a requirement and the booking fails.${S.staff.some(q => q.type === 'booker') ? ' Your Booking Assistant also books for you.' : ' Hire a Booking Assistant (Staff tab) to fill the calendar automatically.'}</p>`;
         h += '<h4>Requests (phone is ringing)</h4>' + (offers.length ? offers.map((o, i) => { const T = Sim.CTYPES[o.type], st = Sim.reqStatus(S, o);
-          return `<div class="goal" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)</span><button data-ctsel="${i}" style="padding:3px 8px">${i === ctSel ? 'Selected' : 'Select'}</button></div>${Sim.addonText && Sim.addonText(S, o) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, o)}</span></div>` : ''}<div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · ${o.map && !o.by ? 'stays on the board until you play it' : 'book by day ' + o.expires}${o.by ? ', for day ' + o.by + ' at the latest' : ''}${T.slots ? ' · ' + T.slots.map(k => sl[k].name.toLowerCase()).join(' or ') + ' only' : ''}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
+          return `<div class="goal" data-offer="${o.id}" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)</span><button data-ctsel="${i}" style="padding:3px 8px">${i === ctSel ? 'Selected' : 'Select'}</button></div>${Sim.addonText && Sim.addonText(S, o) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, o)}</span></div>` : ''}<div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · ${o.map && !o.by ? 'stays on the board until you play it' : 'book by day ' + o.expires}${o.by ? ', for day ' + o.by + ' at the latest' : ''}${T.slots ? ' · ' + T.slots.map(k => sl[k].name.toLowerCase()).join(' or ') + ' only' : ''}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
         const days = []; for (let d = S.day + 1 + ctOff; d <= S.day + 7 + ctOff; d++) days.push(d);
         h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px" ${ctOff <= 0 ? 'disabled' : ''} aria-label="Earlier days">◀</button> <button data-ctpage="1" style="padding:1px 7px" ${ctOff >= 7 ? 'disabled' : ''} aria-label="Later days">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
           if (c) return `<td style="background:#3a2f6b;font-size:11px" title="${c.client}">${Sim.CTYPES[c.type].icon}<br>${c.client.slice(0, 9)}</td>`;
           return `<td><button data-ctbook="${d}:${si}" style="padding:3px 6px;font-size:11px" ${offers.length ? '' : 'disabled'}>Book</button></td>`; }).join('') + '</tr>').join('') + '</table>';
         h += '<h4>Booked</h4>' + (booked.length ? booked.map(c => { const T = Sim.CTYPES[c.type], st = Sim.reqStatus(S, c), when = c.day === S.day ? 'TODAY' : 'Day ' + c.day;
-          return `<div class="goal"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${c.client} · ${when}, ${sl[c.slot].name} · ${c.phase === 'active' ? 'IN PROGRESS' : c.phase === 'prep' ? 'prep' : st.ready ? 'ready' : st.missing + ' missing'}</span>${c.phase === 'booked' ? `<button data-ctcancel="${c.id}" style="padding:3px 8px">Cancel</button>` : ''}</div>${Sim.addonText && Sim.addonText(S, c) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, c)}</span></div>` : ''}<div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">Nothing booked.</p>');
+          return `<div class="goal" data-booking="${c.id}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${c.client} · ${when}, ${sl[c.slot].name} · ${c.phase === 'active' ? 'IN PROGRESS' : c.phase === 'prep' ? 'prep' : st.ready ? 'ready' : st.missing + ' missing'}</span>${c.phase === 'booked' ? `<button data-ctcancel="${c.id}" style="padding:3px 8px">Cancel</button>` : ''}</div>${Sim.addonText && Sim.addonText(S, c) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, c)}</span></div>` : ''}<div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">Nothing booked.</p>');
         h += '<h4>History</h4>' + (C.log.length ? C.log.map(l => `<div class="row"><span>Day ${l.day}: ${l.title} – ${l.client}</span><b class="${l.result === 'poor' ? 'neg' : ''}">${l.result} ${money(l.net)}</b></div>`).join('') : '<p class="muted">No events yet.</p>');
       }
     } else if (dataTab === 'snacks') {
       h += '<tr><th align="left">Item</th><th title="How many have been sold">Sold</th><th title="Of the guests who wanted this, how many got their favourite">Got their pick</th><th title="Sales minus what the food cost you">Profit so far</th><th title="Charged every day it is on the menu, whether or not it sells">Costs/day</th><th></th></tr>';
-      const sp = (id) => { const q = (D.snacks || {})[id]; return q ? q.rev - q.cogs : 0; }, sids = Sim.MENU_IDS.slice().sort((a, b) => (Sim.servesItem(S, b) ? 1 : 0) - (Sim.servesItem(S, a) ? 1 : 0) || sp(b) - sp(a)), maxP = Math.max(1, ...sids.map(sp));
+      const sp = (id) => { const q = (D.snacks || {})[id]; return q ? q.rev - q.cogs : 0; }, sids = Sim.MENU_IDS.slice().sort((a, b) => (Sim.servesItem(S, b) ? 1 : 0) - (Sim.servesItem(S, a) ? 1 : 0) || sp(b) - sp(a)), NS = needsNow(), maxP = Math.max(1, ...sids.map(sp));
+      sids.sort(needFirst(NS, x => 'menu:' + x)); // needed for a booking: pinned to the top (a stable sort keeps the rest in order)
       for (const id of sids) {
-        const m = Sim.MENU[id], r = (D.snacks || {})[id] || { want: 0, hit: 0, sold: 0, rev: 0, cogs: 0 }, on = !!S.menu[id], has = Sim.servesItem(S, id);
-        h += `<tr style="${has ? '' : 'opacity:.55'}"><td>${m.name}<br><small class="muted">${m.at === 'snack' ? 'Snack Bar' : m.at === 'pizza' ? 'Pizza Counter' : 'Soda Machine'}${has ? '' : ' (not built)'}</small></td><td>${r.sold}</td><td>${r.want ? hbar(r.hit / r.want, r.hit / r.want < 0.5 ? 'var(--bad)' : 'var(--good)', pct(r.hit, r.want) + ' of ' + r.want) : '-'}</td><td>${hbar(Math.max(0, sp(id)) / maxP, sp(id) < 0 ? 'var(--bad)' : 'var(--good)', money(sp(id)))}</td><td>${money(m.fee)}</td><td><button data-menu="${id}">${on ? 'Drop' : 'Stock'}</button></td></tr>`;
+        const m = Sim.MENU[id], r = (D.snacks || {})[id] || { want: 0, hit: 0, sold: 0, rev: 0, cogs: 0 }, on = !!S.menu[id], has = Sim.servesItem(S, id), N = NS['menu:' + id];
+        h += `<tr${needRowAttr(N)} style="${has || N ? '' : 'opacity:.55'}"><td>${m.name}<br><small class="muted">${m.at === 'snack' ? 'Snack Bar' : m.at === 'pizza' ? 'Pizza Counter' : 'Soda Machine'}${has ? '' : ' (not built' + (N && N.short ? ': build one first, Build list' : '') + ')'}</small></td><td>${r.sold}</td><td>${r.want ? hbar(r.hit / r.want, r.hit / r.want < 0.5 ? 'var(--bad)' : 'var(--good)', pct(r.hit, r.want) + ' of ' + r.want) : '-'}</td><td>${hbar(Math.max(0, sp(id)) / maxP, sp(id) < 0 ? 'var(--bad)' : 'var(--good)', money(sp(id)))}</td><td>${money(m.fee)}</td><td><button data-menu="${id}">${on ? 'Drop' : 'Stock'}</button></td></tr>` + needSubRow(N, 6);
       }
       h += '</table><p class="muted">"Fav hit" = guests at that counter who got the item they wanted. Every stocked item costs its fee each day, so stock what guests ask for.</p>';
     } else if (dataTab === 'shoes') {
       const tot = Sim.SHOE_BUCKETS.reduce((a, b) => a + (((D.shoes || {})[b.id] || {}).want || 0), 0);
       h += '<tr><th align="left">Size</th><th title="Pairs you own in this size">Owned</th><th title="Clean and ready to rent right now. 0 means guests of this size cannot bowl.">Ready now</th><th title="How many guests asked for this size (share of all guests)">Wanted by</th><th title="Guests turned away because no clean pair was free">Turned away</th><th></th></tr>';
-      const sb = Sim.SHOE_BUCKETS.slice().sort((a, b) => (((D.shoes || {})[b.id] || {}).miss || 0) - (((D.shoes || {})[a.id] || {}).miss || 0) || (((D.shoes || {})[b.id] || {}).want || 0) - (((D.shoes || {})[a.id] || {}).want || 0));
-      for (const b of sb) { const r = (D.shoes || {})[b.id] || { want: 0, miss: 0 }, cl = Sim.cleanShoes(S, b.id);
-        h += `<tr><td>${b.label}</td><td>${S.inv.shoes[b.id] || 0}</td><td class="${cl <= 0 ? 'neg' : ''}">${cl <= 0 ? '⛔ ' : ''}${cl}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="shoe:${b.id}" title="Buy one pair of ${b.label} shoes">+1 pair ${money(Sim.SHOE_PAIR_COST)}</button></td></tr>`; }
+      const NS = needsNow(), sb = Sim.SHOE_BUCKETS.slice().sort((a, b) => needFirst(NS, x => 'shoe:' + x.id)(a, b) || (((D.shoes || {})[b.id] || {}).miss || 0) - (((D.shoes || {})[a.id] || {}).miss || 0) || (((D.shoes || {})[b.id] || {}).want || 0) - (((D.shoes || {})[a.id] || {}).want || 0));
+      for (const b of sb) { const r = (D.shoes || {})[b.id] || { want: 0, miss: 0 }, cl = Sim.cleanShoes(S, b.id), N = NS['shoe:' + b.id];
+        h += `<tr${needRowAttr(N)}><td>${b.label}</td><td>${S.inv.shoes[b.id] || 0}</td><td class="${cl <= 0 ? 'neg' : ''}">${cl <= 0 ? '⛔ ' : ''}${cl}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="shoe:${b.id}" title="Buy one pair of ${b.label} shoes">+1 pair ${money(Sim.SHOE_PAIR_COST)}</button></td></tr>` + needSubRow(N, 6); }
       h += `</table><p class="muted">Storage ${Sim.shoesOwned(S)}/${Sim.shoeCapacity(S)} pairs${Sim.shoeCapacity(S) ? '' : ' (the Front Desk keeps the shoes)'}. Returned shoes are dirty until a Shoe Cleaner (staff) or Shoe Sanitizer (machine) cleans them, and guests cannot bowl without clean shoes in their size. Cleaning speed: ${(Sim.cleanRate(S) * 60).toFixed(1)} pairs/min.</p>`;
     } else if (dataTab === 'balls') {
       const tot = Sim.BALL_WEIGHTS.reduce((a, w) => a + (((D.balls || {})[w] || {}).want || 0), 0);
       h += '<tr><th align="left">Weight</th><th title="Balls you own at this weight">Owned</th><th title="How many guests asked for this weight (share of all guests)">Wanted by</th><th title="Guests who got no ball, or one more than 2 lb off what they wanted">Turned away</th><th></th></tr>';
-      const bw = Sim.BALL_WEIGHTS.slice().sort((a, b) => (((D.balls || {})[b] || {}).miss || 0) - (((D.balls || {})[a] || {}).miss || 0) || (((D.balls || {})[b] || {}).want || 0) - (((D.balls || {})[a] || {}).want || 0));
-      for (const w of bw) { const r = (D.balls || {})[w] || { want: 0, miss: 0 };
-        h += `<tr><td>${w} lb</td><td>${S.inv.balls[w] || 0}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="ball:${w}" title="Buy one ${w} lb ball">+1 ball ${money(Math.round(Sim.ballCost(w) * ((S.mods && S.mods.ballCost) || 1)))}</button></td></tr>`; }
+      const NS = needsNow(), bw = Sim.BALL_WEIGHTS.slice().sort((a, b) => needFirst(NS, x => 'ball:' + x)(a, b) || (((D.balls || {})[b] || {}).miss || 0) - (((D.balls || {})[a] || {}).miss || 0) || (((D.balls || {})[b] || {}).want || 0) - (((D.balls || {})[a] || {}).want || 0));
+      for (const w of bw) { const r = (D.balls || {})[w] || { want: 0, miss: 0 }, N = NS['ball:' + w];
+        h += `<tr${needRowAttr(N)}><td>${w} lb</td><td>${S.inv.balls[w] || 0}</td><td>${hbar(tot ? r.want / tot : 0, 'var(--accent)', r.want + ' (' + pct(r.want, tot) + ')')}</td><td class="${r.miss ? 'neg' : ''}">${r.miss}</td><td><button data-buy="ball:${w}" title="Buy one ${w} lb ball">+1 ball ${money(Math.round(Sim.ballCost(w) * ((S.mods && S.mods.ballCost) || 1)))}</button></td></tr>` + needSubRow(N, 5); }
       h += `</table><p class="muted">Racks ${Sim.ballsOwned(S)}/${Sim.ballCapacity(S)} balls (3 house balls + 12 per Ball Rack). "Missed" = none free, or more than 2 lb off what the guest wanted.</p>`;
       h += margePanel(S);
     } else if (dataTab === 'ads') {
@@ -610,7 +638,8 @@
       c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
       c.querySelectorAll('[data-addecl]').forEach(b => b.onclick = () => { Sim.declineAd(sim, +b.dataset.addecl); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
-      c.querySelectorAll('[data-ctsel]').forEach(b => b.onclick = () => { ctSel = +b.dataset.ctsel; sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-ctsel]').forEach(b => b.onclick = () => { ctSel = +b.dataset.ctsel; const o = Sim.ensureContracts(sim).offers[ctSel]; lookOffer = o ? o.id : 0; sfx('ui'); redraw(); });
+      c.querySelectorAll('[data-getmiss]').forEach(b => b.onclick = () => { const gd = b.closest && b.closest('[data-offer]'); if (gd) lookOffer = +gd.dataset.offer; if (getMissing(b.dataset.getmiss, true) === 'redraw') { redraw(); const r = $('modalcard').querySelector('[data-need="' + b.dataset.getmiss + '"]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); } });
       c.querySelectorAll('[data-ctpage]').forEach(b => b.onclick = () => { ctOff = Math.max(0, Math.min(7, ctOff + 7 * (+b.dataset.ctpage))); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
       c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
@@ -935,10 +964,28 @@
     }
     refreshItems();
   }
+  function ensureNeedCss() { // the gold "Needed for a booking" mark (Dec 10 2026)
+    try {
+      const h = document.head || document.documentElement; if (!h || document.getElementById('need-css')) return;
+      const st = document.createElement('style'); st.id = 'need-css';
+      st.textContent = `.needtag{display:block;margin-top:2px;font-size:12px;line-height:1.3;font-weight:700;color:#ffd23f;white-space:normal;text-align:left}.needtag i{font-style:normal;opacity:.85}.needtag.ok{color:#7bd88f;font-weight:600}
+tr.needrow:not(.ok) td,tr.needsub:not(.ok) td{background:rgba(255,210,63,.14)}tr.needrow:not(.ok) td{border-top:2px solid #ffd23f!important}tr.needsub:not(.ok) td{border-bottom:2px solid #ffd23f!important}tr.needrow:not(.ok) td:first-child,tr.needsub:not(.ok) td:first-child{box-shadow:inset 4px 0 0 #ffd23f}tr.needrow:not(.ok) td:last-child{box-shadow:inset -4px 0 0 #ffd23f}tr.needsub td{padding:0 6px 6px!important;border-top:0!important}tr.needsub:not(.ok) td{box-shadow:inset 4px 0 0 #ffd23f,inset -4px 0 0 #ffd23f!important}tr.needrow.ok td{border-bottom:0!important}
+#tabbody .item .needwrap{grid-column:1/-1;grid-row:3}
+#tabbody .item.needed{outline:3px solid #ffd23f;outline-offset:-2px;box-shadow:0 0 12px rgba(255,210,63,.5)}#tabbody .item .needwrap:empty{display:none}
+.needrow.flash td,#tabbody .item.flash{animation:needflash .9s ease-in-out 3}@keyframes needflash{50%{box-shadow:0 0 0 4px #ffd23f,0 0 18px #ffd23f}}
+@media (prefers-reduced-motion: reduce){.needrow.flash td,#tabbody .item.flash{animation:none}}
+.getmiss{font-size:11px!important;padding:1px 8px!important;min-height:24px;margin:2px 0 2px 4px;background:#ffd23f!important;color:#2a1838!important;border-radius:8px;font-weight:800;vertical-align:middle}`;
+      h.appendChild(st);
+    } catch (e) { /* the mark is a nicety */ }
+  }
   function refreshItems() {
     if (!sim || tab === 'staff') return;
+    ensureNeedCss(); const NS = needsNow();
     document.querySelectorAll('#tabbody .item').forEach(b => {
       const type = b.dataset.type, d = DEFS[type], unlocked = Sim.isUnlocked(sim, type);
+      { const N = NS['obj:' + type]; let wr = b.querySelector('.needwrap'); if (!wr && N && b.appendChild) { wr = document.createElement('span'); wr.className = 'needwrap'; b.appendChild(wr); } // needed for a booking: outlined, a tag, first in the list
+        const html = N ? needTagHTML(N) : ''; if (wr && wr.innerHTML !== html) wr.innerHTML = html;
+        b.classList.toggle('needed', !!N && N.short > 0); b.classList.toggle('flash', !!N && N.short > 0 && needFlash === N.key); if (b.style) b.style.order = N ? (N.short > 0 ? '-2' : '-1') : ''; }
       const c = b.querySelector('.cost');
       const cost = Sim.costOf(sim, type);
       c.textContent = unlocked ? money(cost) : '\u{1F512} ' + d.unlock + '★'; // the hover card lists what the star still needs
@@ -1987,7 +2034,7 @@ body.bigtext #advisor{zoom:1.18}`;
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
     // every other attraction / amenity / decor piece is a clay sprite with live moving parts (clay.js)
     const best = o.type === 'scoreboard' && curS && curS.scores && curS.scores.best[0];
-    Clay.item(ctx, o.type, x, y, w, h, now, { id: o.id, n: o.users.length, text: best ? 'HI ' + best.total : '0-0-0', fz: fzDraw(o) });
+    Clay.item(ctx, o.type, x, y, w, h, now, { id: o.id, n: o.users.length, text: best ? 'HI ' + best.total : '0-0-0', fz: fzDraw(o), cake: o.type === 'party' && !!curS && Sim.partyCake(curS, o) });
   }
   // what the Fun zone's clay art needs to know (Dec 9 2026): a rink event, the course's theme, the upgrade level, the day's best drive
   function fzDraw(o) {
