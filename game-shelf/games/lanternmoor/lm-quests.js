@@ -90,8 +90,8 @@ G.nextGoal = p => {
   const mm = NAP.main(S), C = D.CITIES[S.city];
   if (!mm.complete) {
     const nx = mm.chapters.find(ch => !ch.complete);
-    if (nx && nx.ci !== S.city && S.unlocked.includes(nx.ci) && G.hwy) return { x: G.hwy.x, y: G.hwy.y, col: GOLD, main: 1, k: nx.next.k, head: 'MAIN', label: 'The King\'s Road',
-      txt: '★ Ride the King\'s Road to ' + D.CITIES[nx.ci].n + ' (chapter ' + (nx.ci + 1) + ')', travel: nx.ci };
+    if (nx && nx.ci !== S.city && S.unlocked.includes(nx.ci) && G.hwy) { const gt = (G.nearestGate && G.nearestGate(p)) || G.hwy; return { x: gt.x, y: gt.y, col: GOLD, main: 1, k: nx.next.k, head: 'MAIN', label: 'The King\'s Road',
+      txt: '★ Ride the King\'s Road to ' + D.CITIES[nx.ci].n + ' (chapter ' + (nx.ci + 1) + '): stop at a road gate', travel: nx.ci }; }
     if (nx && !S.unlocked.includes(nx.ci)) { const left = C.target - S.pts[S.city], J = jobGivers(p)[0];
       const why = left > 0 ? 'Earn ' + fmt(left) + ' more gold to free ' + C.n + ' and open ' + D.CITIES[nx.ci].n : 'Free a realm to open ' + D.CITIES[nx.ci].n;
       if (J) return { x: J.x, y: J.y, col: J.col, head: 'GOLD', label: J.label, txt: why + '. Nearest work: ' + strip(J.label), job: 1 };

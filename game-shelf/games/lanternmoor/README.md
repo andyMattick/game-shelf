@@ -55,6 +55,8 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 | `lm-quests.js` | Stage 1: the main quest's givers, the Done → next card, the next goal between quests, the chapter tab, ☰ → Quest log |
 | `lm-jail.js` | Stage 2: the cells and the ways out, the impound yard, secret hideouts, towing, calling mounts, crew |
 | `lm-map.js` | Stage 2: the full-screen kingdom map |
+| `lm-mapart.js` | The kingdom map's illustrated art (painted once, cached) |
+| `lm-roads.js` | Stage 3: the King's Road and its gates, the island ferry and barges, travel between realms, road events |
 | `lm-town.js` | Stage 1: the bakery and chandler, shop menus and shop jobs, the wagon painter's card, passers-by and cart drivers with quick jobs |
 | `shelf.js` | Shelf bridge: Continue card, pause sheet, back link, score pad result |
 | `config.js`, `net.js`, `save.js`, `lobby.js` | The shelf kit, unchanged |
@@ -183,9 +185,76 @@ From the suggestion box, idea (b), plus Andy's "Can we also get an expandable ma
   bar (+ − / Fit / Kingdom / Me, 44 px each) that the map keeps clear of; zoomed into a realm, its gold and status sit
   in the title card. For Stage 3: `G.KINGDOM` (layout, `routes`, rivers),
   `G.kingdomLayers` (extra drawing) and `G.onKingdomPlace(ci)` (a realm was tapped: fast travel can start there).
+- **The map's art** (lm-mapart.js, Dec 11, Andy: "5 squares on an island is bad... I expect more"): an illustrated
+  ink-and-watercolour sheet, painted once per layout into a cached canvas while the game is quiet (about 0.2 to 0.3 s
+  on the test machine, so the map then opens in ~20 ms; a map frame is 10 to 20 ms): aged paper with grain, worn edges
+  and folds; a noise coastline with capes, bays, islands and lakes, inked, with ripple lines; washed greens, ochre and
+  grey-blue; tapering rivers; forests of inked trees (pines in the north), the Forge Peaks with smoking vents, the snowy
+  Frost Wilds, stippled dunes, an oasis and mesas, hills, patchwork farms, Reedmere marsh; the King's Road as a double
+  line with milestones and bridges; spaced italic region names; compass rose, cartouche, scale bar, sea serpent, ships,
+  border. The realms are walled-city vignettes drawn live from their state (freed: banners and lantern glow; current: a
+  pulse; locked: grey with a wax seal; not visited: pencil and "?"; dragon beaten: a crossed-out dragon; Nightglass
+  circles Frosthollow until beaten). Zooming in crossfades to the realm's own street map in a paper frame on the same
+  sheet. Buttons, title and cards are parchment and ink. Grey states are cached small images (a canvas filter was ~0.5 s
+  a frame without a GPU).
+- **Map art, round 2** (Dec 11, after a fresh review said "not yet"): the sheet is worked out once per layout and then
+  drawn at any scale, so once a zoom settles the view is redrawn sharp at that zoom (no blown-up blur); the paper folds
+  (read as seams) are gone and the watercolour washes no longer go muddy. Region and sea names and the cartouche are drawn
+  live at a fixed screen size and fade out as you zoom into a realm. A mini key (King's Road, sea route, griffin, scale)
+  sits in the corner. Realm tags are small inked banners beside the city (dark ink, a coin for gold), placed where
+  nothing else is. A zoomed realm is a town plan (`planDraw` in lm-mapart.js): the realm's real streets, blocks,
+  buildings, water, trees, the King's Road ring with a town wall and gate towers, district names; districts not visited
+  get a light wash and a small "?" (never over a marker), and the edge fades into the sheet. Markers are inked pins,
+  grouped with a red number where they overlap (tap to spread them out), kept inside the realm and clear of the buttons;
+  bells say "quest" or "job". Locked realms show the grey city with its wax seal, and the unlock line wraps instead of
+  being cut. In landscape the buttons share the top row, so the map fills the screen.
+- **Map art, round 3** (Dec 11, second review): the zoomed realm is drawn as a town plan from a novel. Each city
+  block is one hand-inked mass (wobbly outline, roof tone, pattern hatching, roof ridges, courtyards when there is room),
+  streets are the cream gaps, the river is a watercolour band with an inked bank and stone bridges, and the town wall
+  with towers and gatehouses is the edge. Landmarks are small ink pictures from the game's own map (castle, cathedral,
+  market with stalls and fountain, wharf with boats, mill, Watch House, tavern). The plan's paths are built once per
+  realm, a few rows at a time while the game is quiet. Markers are parchment medallions with ink-drawn glyphs
+  (`inkGlyph`) and a thin colour ring; close ones become one token with a small ink number. By default only the target,
+  main-quest steps and bells show; the rest appear when zoomed in or turned on in Filters. One placer keeps the player,
+  tokens, landmarks and district names apart and on screen. On the kingdom view, banners sit under their towns, and the
+  names, dragon, compass and key give way to each other (a name with no clear place is left out). Mesas became ruins;
+  the desert has an oasis, ruins and caravan tracks. Fields stay in farmland. Zoomed in, the sheet's symbols are drawn
+  smaller with thinner lines and extra fine detail near the towns. Locked realms carry a red wax seal with a stamped
+  lantern, smoke is inked wisps, roads end at milestones. The zoom rail has Kingdom and Me captions.
 - The shop menu now hides the room's name sign behind it; lamp oil is not sold to someone with no fire staff.
 - **Rules**: `NAP.caught` no longer takes gold; `NAP.jailFine`, `NAP.bribe`, `NAP.thievesFree`, `NAP.impoundFee` added.
   Sim and pacing still pass; goldens regenerated.
+
+## Stage 3 (Dec 11, 2026): roads, ferries and flying
+
+Andy and Justin's idea (c). All in `lm-roads.js`, plus the ferry and barge art in `lm-art.js` and the travel table in
+`data.js` (`TRAVEL`). No rule in `progress.js` changed, so the goldens are the same (checked by exporting them again).
+
+- **The King's Road**: a ring road round every realm (a wider cobbled band with a gold dashed centre line and
+  milestones, also on the minimap and on the zoomed kingdom map). Mounts are about a third faster on it (the gait line
+  says "· King's Road"); a tip says so the first time. Every district has a **road gate** on the ring. Stop at a gate
+  and its card offers the other realms by the road.
+- **Islands**: an island ferry runs from the harbour pier to Gull Rock and back (10 s at each dock); walk on, ride
+  along, step off, or tap "get off the ferry". Two sea barges go up and down the coast. Both are on the minimap.
+- **Travel between realms**, from a gate, the Mail coach (Coaching Inn), the ferry pier, the griffin roost, or the map:
+  | Way | Cost | Time | Notes |
+  |---|---|---|---|
+  | King's Road | free | 3 h a leg | keep your own mount; one road event on the way |
+  | Mail coach | 60 + 90 a leg | 2 h a leg | shows its stops |
+  | Coastal ferry | 300 | 3 h | harbour realms only |
+  | Griffin flight | 800 | 1 h | fastest and dearest |
+  Locked realms stay locked (the card says how much gold is still to go). Legs follow the realm routes on the map.
+- **Notoriety is reset**: it is left at the border, and the arrival card says so ("🛡🛡🛡 left at the border").
+  Chosen because the old fast travel already reset it and a chase across realms would be confusing on a phone.
+- **Arrival card**: realm, hours on the way (and the mount you kept), notoriety, main quest in that realm, gold there,
+  and the next step. Then, on the road only, one road event: **bandits** (three to fight, 600 gold when they are
+  beaten), a **stranded traveller** (help for 400 gold and folk standing), or a **merchant** (smoke, grenades and nets
+  at a discount).
+- **The kingdom map**: ferry routes are dashed lines that keep to the sea (pushed off the drawn coast) with anchors at
+  the harbours; griffin flights are dotted arcs from where you are; a realm's card has "✈ Travel here", which lists
+  the ways that work and their cost, then Go (if you are at a departure place) or Show me (pins the nearest one).
+- The chapter goal "go to the next realm" now points at the nearest road gate.
+- The empty band in rooms (hideouts, tavern) on an upright phone is gone: the room sits right under its title.
 
 ## Tests
 
@@ -202,4 +271,9 @@ an old save without Stage 1 fields loads at the right chapter),
 the hideout hidden until the rumour, stabling and hiding, calling a mount, the new mounts drawn, crew limits, following
 and fighting; the kingdom map: full screen, realm and kingdom zoom, smooth, realm status, marker card and Show me,
 filters, legend, 44 px buttons, wheel, pinch and pan; an old save loads),
+`stage3.js` (phone and landscape: the ring and its speed, every gate, the gate card, the island ferry ride and the
+barges, travel rules and costs, a road trip keeping the camel, each road event, ferry, griffin and coach arrivals,
+notoriety reset, the map's Travel here → plan → departure card, rooms under their title),
+`map-art.js` (phone and landscape: the zoomed realm redrawn sharp, markers inside the realm and clear of the buttons,
+grouped markers and tap to spread, the whole unlock line, the landscape map filling the screen, frame time),
 `engine.js`, `video.js` (phone video), `make-cover.js`. Plus `node shelf-repo/pipeline/checks/run-all.mjs <folder>`.

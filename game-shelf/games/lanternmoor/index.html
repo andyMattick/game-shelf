@@ -80,7 +80,7 @@ label.set{display:flex;justify-content:space-between;align-items:center;padding:
 <script src="config.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
-<script src="data.js?v=3"></script>
+<script src="data.js?v=4"></script>
 <script src="progress.js?v=3"></script>
 <div class="hud" id="hud" style="display:none">
   <div class="box cityb"><div class="city" id="hCity">Thornwick</div><div class="sub" id="hClock">10:00</div></div>
@@ -455,7 +455,7 @@ const TOY=window.TOYCITY={PX,paintVeh,VS,TS,N,W,B,PER,NB,SEA,CH,NCH,zoneOf,groun
 (()=>{
 const TC=window.TOYCITY,VT=TC.VT;
 /* ---- signs for the special buildings ---- */
-Object.assign(TC.SIGN,{paint:['🎨','TACK SHOP'],wash:['🐴','STABLES'],garage:['🏠','HIDEOUT'],tow:['🪙','HORSE MARKET'],depot:['🐎','COACHING INN'],news:['⚒️','BLACKSMITH'],pizza:['🍲','TAVERN'],fire:['🪣','BUCKET BRIGADE'],police:['🛡️','WATCH HOUSE'],hospital:['🧪','APOTHECARY'],build:['⛏️','QUARRY'],stunt:['🏇','JOUSTING FIELD']});
+Object.assign(TC.SIGN,{paint:['🎨','WAGON PAINTER'],wash:['🐴','STABLES'],garage:['🏠','HIDEOUT'],tow:['🪙','HORSE MARKET'],depot:['🐎','COACHING INN'],news:['⚒️','BLACKSMITH'],pizza:['🍲','TAVERN'],fire:['🪣','BUCKET BRIGADE'],police:['🛡️','WATCH HOUSE'],hospital:['🧪','APOTHECARY'],build:['⛏️','QUARRY'],stunt:['🏇','JOUSTING FIELD']});
 /* ---- extra mounts (old: muscle car, supercar, SWAT van, armored truck, tank, jeep, limo, pickup, patrol boat) ---- */
 Object.assign(VT,{
   muscle:{n:'War Charger',len:37,wid:19,top:300,acc:290,turn:2.55,cols:['#a8323a','#2f5a8a','#2a2420','#c9a24a','#3f7a3a','#6a3a7a'],act:'nitro',actN:'Gallop'},
@@ -496,7 +496,7 @@ VT.gold.secret=1;VT.hover.secret=1;VT.jetpack.secret=1;
 })();
 
 </script>
-<script src="lm-art.js?v=4"></script>
+<script src="lm-art.js?v=5"></script>
 <script>
 /* ===== Neon Asphalt: core (state, input, sound, players, vehicles, physics, combat, police) ===== */
 (()=>{
@@ -1040,7 +1040,7 @@ G.mkRoom=(k,pl)=>{const S=G.S,r={k,place:pl,solids:[],spots:[],deco:[]};
   else if(k==='police'){r.w=540;r.h=360;r.floor='#8f99a6';r.title='The Watch House';r.solids.push(box(120,60,300,36,'#33415c',{name:'desk'}));
     r.spots.push({x:270,y:140,r:40,label:'Pay your fines',sub:'Clears your notoriety / 1500 per shield',act:p=>{const s=Math.ceil(G.heat);if(!s){G.msg('Nobody is looking for you. Yet.','#aaa');return}buy('Fines paid',1500*s,()=>{G.heat=0;G.clearLaw()})()}});r.door={x:220,y:r.h-14,w:90,h:14}}
   else if(k==='station'){r.w=600;r.h=380;r.floor='#b8b0a0';r.title='The Coaching Inn';r.solids.push(box(40,40,520,30,'#5a4a3a',{name:'windows'}),box(80,200,140,26,'#6b4f35',{name:'bench'}),box(380,200,140,26,'#6b4f35',{name:'bench'}));
-    r.spots.push({x:140,y:110,r:40,label:'Stagecoach',sub:'200 gold',act:p=>G.travelMenu('train',p)},{x:300,y:110,r:40,label:'Griffin flight',sub:'800 gold, any open realm',act:p=>G.travelMenu('plane',p)},{x:460,y:110,r:40,label:'Caravan yard',sub:'Ride along and raid the dragon cult\'s supply caravan',act:p=>G.travelMenu('freight',p)});r.door={x:255,y:r.h-14,w:90,h:14}}
+    r.spots.push({x:140,y:110,r:40,label:'Mail coach',sub:'Stops on the way · from 150 gold',act:p=>G.travelMenu('train',p)},{x:300,y:110,r:40,label:'Griffin flight',sub:'800 gold, any open realm',act:p=>G.travelMenu('plane',p)},{x:460,y:110,r:40,label:'Caravan yard',sub:'Ride along and raid the dragon cult\'s supply caravan',act:p=>G.travelMenu('freight',p)});r.door={x:255,y:r.h-14,w:90,h:14}}
   r.solids.push(box(-20,-20,r.w+40,20),box(-20,r.h,r.door.x+20,20),box(r.door.x+r.door.w,r.h,r.w-r.door.x-r.door.w+20,20),box(-20,0,20,r.h),box(r.w,0,20,r.h));return r};
 G.takeOut=(p,i)=>{const S=G.S,car=S.garage[i];if(!car)return;const pl=p.room.place;const o=G.free(pl.out.x,pl.out.y+16,'car');S.garage.splice(i,1);const v=G.mkVeh(car.t,o.x,o.y,Math.PI/2,{col:car.col,up:car.up||{},owned:1});if(car.up&&car.up.armor){v.hp=v.maxhp=v.hp*1.5}
   p.room=null;p.doorCD=3;G.enterVeh(p,v);v.spd=40;v.vy=40;p.cam.x=v.x;p.cam.y=v.y;G.msg(VT[car.t].n+' out of the stable','#7fbf5a')};
@@ -1459,7 +1459,7 @@ G.drawCut=(vp,p)=>{const cu=p.cut,v=cu.v,k=Math.min(1,cu.t/cu.dur),t=G.time;c.sa
   const car=(col,clipY)=>{c.save();if(clipY!=null){c.beginPath();c.rect(cx-200*S,cy-200*S,400*S,clipY);c.clip()}c.translate(cx,cy-(cu.k==='crush'?Math.max(0,k-.35)*260*S:0));c.scale(S*1.6,S*1.6);TC.drawVeh(c,{t:v.t,col,x:0,y:0,ang:-Math.PI/2,z:0},t,{});c.restore()};
   if(cu.k==='spray'){const sweep=-70*S+k*150*S;car(cu.from);car(cu.to,sweep+200*S);
     c.fillStyle='#8a8f99';c.fillRect(cx-80*S,cy+sweep-4,160*S,8);for(let i=0;i<5;i++){c.fillStyle='#555';c.beginPath();c.arc(cx-64*S+i*32*S,cy+sweep,5,0,7);c.fill()}
-    for(const m of cu.mist){c.globalAlpha=m.life*.5;c.fillStyle=m.col;c.beginPath();c.arc(cx+m.x*S*.7,cy+m.y*S*.7,8+ (1-m.life)*14,0,7);c.fill()}c.globalAlpha=1;label('TACK SHOP  -  new colors, new look',cx,vp.y+50,'#d9669b','rgba(10,10,14,.9)',18)}
+    for(const m of cu.mist){c.globalAlpha=m.life*.5;c.fillStyle=m.col;c.beginPath();c.arc(cx+m.x*S*.7,cy+m.y*S*.7,8+ (1-m.life)*14,0,7);c.fill()}c.globalAlpha=1;label('WAGON PAINTER  -  new colors, new look',cx,vp.y+50,'#d9669b','rgba(10,10,14,.9)',18)}
   if(cu.k==='wash'){car(v.col);c.fillStyle=`rgba(90,60,30,${.5*(1-k)})`;c.fillRect(cx-20*S,cy-40*S,40*S,80*S);const by=cy-70*S+k*140*S;for(const sx of[-1,1]){c.save();c.translate(cx+sx*34*S,by);c.rotate(t*12*sx);c.strokeStyle='#4aa8b8';c.lineWidth=3;for(let a=0;a<10;a++){c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a*.63)*16*S/1.5,Math.sin(a*.63)*16*S/1.5);c.stroke()}c.restore()}
     for(const m of cu.mist){c.globalAlpha=Math.min(1,m.life);c.strokeStyle=m.col;c.lineWidth=1.5;c.beginPath();c.arc(cx+m.x*S*.7,cy+m.y*S*.7,4+(1-m.life)*6,0,7);c.stroke()}c.globalAlpha=1;label('STABLES  -  groomed and rested',cx,vp.y+50,'#4aa8b8','rgba(10,10,14,.9)',18)}
   if(cu.k==='crush'){car(v.col);for(const m of cu.mist){c.fillStyle='#f0c040';c.strokeStyle='#8a6a10';c.lineWidth=1;c.beginPath();c.arc(cx+m.x*S,cy+m.y*S,4,0,7);c.fill();c.stroke()}label('HORSE MARKET  -  +'+cu.val+' gold',cx,vp.y+50,'#f08a24','rgba(10,10,14,.9)',18)}
@@ -1588,7 +1588,7 @@ ui.decor=p=>{const S=G.S;const draw=()=>{ui.dismissable=1;ui.open(`<h2>Hideout f
     bind('[data-k]',el=>{const k=el.dataset.k;if(S.decor.includes(k)){S.decor.splice(S.decor.indexOf(k),1)}else{const c=D.DECOR[k].cost;if(S.pts[S.city]<c){G.sfx.bad();return}S.pts[S.city]-=c;S.decor.push(k);G.sfx.coin()}draw()});bind('#ok',()=>ui.close())};draw()};
 /* ---------- travel animation ---------- */
 const CPOS=[[.18,.42],[.34,.8],[.55,.3],[.72,.72],[.86,.16]];
-ui.travelAnim=(from,to,how,done)=>{ui.dismissable=0;ui.open(`<h2>${esc({train:'🐎 Stagecoach',plane:'🦅 Griffin flight',ferry:'⛵ Ferry',highway:'🐴 The King\'s Road'}[how]||'Travel')} to ${esc(D.CITIES[to].n)}</h2><canvas id="tc" width="680" height="300" style="width:100%;border-radius:12px;background:#10202e"></canvas><p class="sub">${esc(D.CITIES[to].tag)}</p>`);
+ui.travelAnim=(from,to,how,done)=>{ui.dismissable=0;ui.open(`<h2>${esc({train:'🐎 Mail coach',plane:'🦅 Griffin flight',ferry:'⛵ Coastal ferry',highway:'🐴 The King\'s Road'}[how]||'Travel')} to ${esc(D.CITIES[to].n)}</h2><canvas id="tc" width="680" height="300" style="width:100%;border-radius:12px;background:#10202e"></canvas><p class="sub">${esc(D.CITIES[to].tag)}</p>`);
   const cv=$('tc'),c=cv.getContext('2d');let t0=performance.now();const icon={train:'🐎',plane:'🦅',ferry:'⛵',highway:'🐴'}[how]||'🐎';
   const fr=()=>{const k=Math.min(1,(performance.now()-t0)/2600);c.fillStyle='#10202e';c.fillRect(0,0,680,300);c.fillStyle='#1d3b2a';c.beginPath();c.moveTo(40,40);c.bezierCurveTo(260,0,520,60,650,30);c.lineTo(640,270);c.bezierCurveTo(420,300,180,250,30,280);c.fill();
     const P=i=>[CPOS[i][0]*680,CPOS[i][1]*300];c.strokeStyle='rgba(255,255,255,.25)';c.setLineDash([6,6]);c.lineWidth=2;c.beginPath();CPOS.forEach((_,i)=>{const[x,y]=P(i);i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();c.setLineDash([]);
@@ -3307,7 +3307,7 @@ const _pr=G.drawProps;G.drawProps=(c,vis,t)=>{_pr&&_pr(c,vis,t);if(!G.M||!G.M.li
     if(p&&hyp(p.x-s.x,p.y-s.y)<260)G.label((ok?'':'🔒 ')+Ln.n.toUpperCase()+' · '+s.name.toUpperCase(),s.x,s.y-36,ok?Ln.col:'#aaa','rgba(10,10,14,.85)',10)}};
 const _mx=G.miniExtra;G.miniExtra=(c,dot,t,sc,p)=>{_mx&&_mx(c,dot,t,sc,p);if(!G.M||!G.M.lineStops)return;const Ln=line(),u=unlocked();for(const s of G.M.lineStops)dot(s,u.includes(s.z)?Ln.col:'#888',3)};
 const _mi=G.mapIcons;G.mapIcons=()=>{const L=_mi();if(G.M&&G.M.lineStops){const Ln=line(),u=unlocked();for(const s of G.M.lineStops){const ok=u.includes(s.z);L.push({cat:'travel',x:s.x,y:s.y,ic:Ln.ic,label:Ln.n+' · '+s.name+(ok?'':' (not found yet)'),desc:ok?'Post stop. E to ride to any stop you have found for '+FARE+' gold.':'Walk into this stop once to open it.',dim:!ok&&false,col:ok?Ln.col:null})}}return L};
-const _dme=G.drawMapExtra;G.drawMapExtra=(c,S)=>{_dme&&_dme(c,S);if(!G.M||!G.M.lineStops)return;const Ln=line(),st=G.lineStops(),order=[0,1,2,5,4,3].filter(z=>st[z]);c.strokeStyle=Ln.col;c.globalAlpha=.6;c.lineWidth=6;c.setLineDash([]);c.beginPath();order.forEach((z,i)=>{const s=st[z],x=s.x/W*S,y=s.y/W*S;i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.stroke();c.globalAlpha=1};
+const _dme=G.drawMapExtra;G.drawMapExtra=(c,S)=>{_dme&&_dme(c,S);if(!G.M||!G.M.lineStops)return;const Ln=line(),st=G.lineStops(),order=[0,1,2,5,4,3].filter(z=>st[z]);c.strokeStyle=Ln.col;c.globalAlpha=.75;c.lineWidth=2.5;c.setLineDash([9,6]);c.beginPath();order.forEach((z,i)=>{const s=st[z],x=s.x/W*S,y=s.y/W*S;i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.stroke();c.setLineDash([]);c.globalAlpha=1};
 const _uh=ui.hud;ui.hud=()=>{_uh();const p=G.P[0],pr=$('prompt');if(!p||p.dead||p.room||p.veh||p.ride)return;const s=nearStop(p);if(!s)return;const t='<b>E</b> '+line().n+' · '+s.name+(Math.floor(G.heat)>=2?' (closed: 2+ shields)':'');if(t!==pr._t){pr._t=t;pr.innerHTML=t;pr.style.display='block'}};
 })();
 /* ---------- How to play: the new Session 1 controls ---------- */
@@ -3371,10 +3371,12 @@ if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.
 </script>
 <script src="lm-world.js?v=6"></script>
 <script src="lm-factions.js?v=6"></script>
-<script src="lm-quests.js?v=1"></script>
-<script src="lm-town.js?v=2"></script>
-<script src="lm-jail.js?v=1"></script>
-<script src="lm-map.js?v=2"></script>
+<script src="lm-quests.js?v=2"></script>
+<script src="lm-town.js?v=3"></script>
+<script src="lm-jail.js?v=2"></script>
+<script src="lm-mapart.js?v=4"></script>
+<script src="lm-map.js?v=6"></script>
+<script src="lm-roads.js?v=3"></script>
 <script src="shelf.js"></script>
 <script src="lobby.js"></script>
 <script>(function(){if(/\/games\//.test(location.pathname)){var s=document.createElement("script");s.src="../../arcade-report.js";document.head.appendChild(s)}})();</script>

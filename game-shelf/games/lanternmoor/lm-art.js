@@ -159,6 +159,9 @@ P.jetski=(c,h)=>{const{L,Wd,f,col}=h;const a=[.6,0,-.6,0][f%4];c.strokeStyle='#c
   c.beginPath();c.moveTo(L/2,0);c.quadraticCurveTo(0,-Wd*.6,-L/2,0);c.quadraticCurveTo(0,Wd*.6,L/2,0);c.fillStyle=shadeFill(c,0,0,L*.4,col);c.fill();stroke(c,1.2);fillE(c,0,0,L*.3,Wd*.2,'#5a3a1e')};
 P.polboat=(c,h)=>{const{L,Wd,f,col}=h;oars(c,L,Wd,f,2);hull(c,L,Wd,'#5a6a7a',1);c.fillStyle=col;c.fillRect(-L*.35,-Wd*.3,L*.6,Wd*.6);c.fillStyle='#e8c35a';c.fillRect(-L*.35,-1.5,L*.6,3);fillE(c,L*.32,0,3,3,'#ffd57a')};
 P.trawler=(c,h)=>{const{L,Wd,col}=h;hull(c,L,Wd,'#7a5232',1);c.fillStyle='#4a3018';circ(c,0,0,3);c.fill();c.save();c.translate(0,0);c.beginPath();c.moveTo(-3,-Wd*.85);c.quadraticCurveTo(7,0,-3,Wd*.85);c.lineTo(-6,Wd*.85);c.quadraticCurveTo(3,0,-6,-Wd*.85);c.closePath();c.fillStyle='#efe4c8';c.fill();stroke(c,1);c.fillStyle=col;c.fillRect(-5.5,-Wd*.2,3,Wd*.4);c.restore();c.strokeStyle='#d8cdb8';c.lineWidth=.7;c.beginPath();c.moveTo(-L*.4,0);c.lineTo(-L*.6,-Wd*.4);c.moveTo(-L*.4,0);c.lineTo(-L*.6,Wd*.4);c.stroke()};
+/* Stage 3: the island ferry (benches, a cabin, a pennant) and the sea barge (crates under a canvas) */
+P.ferry=(c,h)=>{const{L,Wd,col}=h;hull(c,L,Wd,'#7a5232',1);rr(c,-L*.36,-Wd*.32,L*.62,Wd*.64,3);c.fillStyle='#c9a46a';c.fill();stroke(c,1);c.fillStyle='#6a4426';for(let i=0;i<4;i++)c.fillRect(-L*.32+i*L*.15,-Wd*.27,L*.04,Wd*.54);rr(c,L*.08,-Wd*.22,L*.16,Wd*.44,2);c.fillStyle=col;c.fill();stroke(c,1);c.fillStyle='#f2ead6';c.beginPath();c.moveTo(-L*.44,0);c.lineTo(-L*.56,-Wd*.12);c.lineTo(-L*.56,Wd*.12);c.closePath();c.fill()};
+P.barge=(c,h)=>{const{L,Wd,col}=h;rr(c,-L/2,-Wd/2,L,Wd,Wd*.35);c.fillStyle=shadeFill(c,0,0,L*.4,'#6a4426');c.fill();stroke(c,1.3);const cr=['#b8945a','#8a5d34','#c9a46a',col];for(let i=0;i<5;i++){rr(c,-L*.4+i*L*.16,-Wd*.32,L*.13,Wd*.64,2);c.fillStyle=cr[i%4];c.fill();stroke(c,.8)}canvasTop(c,-L*.1,-Wd*.3,L*.3,Wd*.6,'#e8dcc0',3)};
 P.yacht=(c,h)=>{const{L,Wd,col}=h;hull(c,L,Wd,'#6a4426',1);rr(c,-L*.46,-Wd*.38,L*.2,Wd*.76,3);c.fillStyle='#8a5d34';c.fill();stroke(c,1);for(const x of[L*.15,-L*.1]){c.beginPath();c.moveTo(x-2,-Wd*.9);c.quadraticCurveTo(x+9,0,x-2,Wd*.9);c.lineTo(x-5,Wd*.9);c.quadraticCurveTo(x+5,0,x-5,-Wd*.9);c.closePath();c.fillStyle='#f2ead6';c.fill();stroke(c,1);c.fillStyle=col;circ(c,x+1,0,Wd*.14);c.fill()}};
 P.hover=(c,h)=>{const{L,Wd,col}=h;hull(c,L,Wd,'#f4f1ea',0);c.fillStyle='#ffffff';for(const s of[-1,1])fillE(c,-L*.08,s*Wd*.3,L*.28,Wd*.2,'#f8f6f0',s*.2);c.strokeStyle='#cfc8b8';c.lineWidth=.6;for(const s of[-1,1])for(let i=0;i<4;i++){c.beginPath();c.moveTo(-L*.3+i*L*.09,s*Wd*.18);c.lineTo(-L*.36+i*L*.09,s*Wd*.42);c.stroke()}
   c.strokeStyle='#f4f1ea';c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(L*.2,0);c.quadraticCurveTo(L*.42,-Wd*.15,L*.36,-Wd*.02);c.stroke();c.lineWidth=1;c.strokeStyle=OUT;c.stroke();c.lineCap='butt';fillE(c,L*.4,-Wd*.02,3,2.4,'#f4f1ea');fillE(c,L*.46,-Wd*.02,2.6,1.4,'#e8902a');fillE(c,-L*.05,0,L*.12,Wd*.12,col)};
@@ -206,7 +209,7 @@ const sprite=(t,col,f)=>{const k=t+col+'#'+f;let s=VS.get(k);if(s)return s;const
 TC.vehSprite=(t,col)=>sprite(t,col,0);
 /* riders, live on top of the sprite */
 const RIDER={police:'watch',helper:'captain',jeep:'cav',swat:'knight',bulldog:'knight',siege:'knight',polboat:'watch'};
-const SEAT={camel:.04,reindeer:.02,mule:.02,sled:-.08,car:.02,sports:.02,muscle:.02,super:.02,gold:.02,police:.02,helper:.02,jeep:.02,moto:.02,scooter:.02,monster:-.04,
+const SEAT={ferry:.12,barge:.3,camel:.04,reindeer:.02,mule:.02,sled:-.08,car:.02,sports:.02,muscle:.02,super:.02,gold:.02,police:.02,helper:.02,jeep:.02,moto:.02,scooter:.02,monster:-.04,
   van:-.02,pickup:0,truck:-.02,bus:.1,taxi:.12,limo:.14,armored:.1,swat:.1,ambulance:.04,fire:.1,ice:.04,tow:-.04,garbage:.02,sweeper:.02,mixer:.02,dump:.02,tractor:0,kart:0,hauler:.04,bulldog:.1,siege:-.3,tank:0,
   boat:-.18,jetski:-.05,polboat:-.12,trawler:-.3,yacht:-.32,hover:-.12,heli:-.04,drone:-.06,plane:-.04,jetpack:0};
 function drawRider(c,v,L,time){const role=RIDER[v.t]||(v.ai==='player'?'hero':'folk'),seat=SEAT[v.t];if(seat==null)return;const x=L*seat,sc=VT[v.t].wid<12?.8:1;c.save();c.translate(x,0);c.scale(sc,sc);
@@ -452,6 +455,8 @@ Object.assign(VT,{camel:{n:'Camel',emo:'🐪',len:38,wid:18,top:240,acc:200,turn
   reindeer:{n:'Reindeer',emo:'🦌',len:34,wid:17,top:265,acc:250,turn:2.9,cols:['#a8323a','#2f5a8a','#3f7a3a','#efe6d2'],act:'horn',m:1.3},
   mule:{n:'Mule',emo:'🫏',len:30,wid:15,top:225,acc:260,turn:3.1,cols:['#8a5d34','#2f5a8a','#a8323a'],act:'horn',m:1.2},
   sled:{n:'Reindeer Sled',emo:'🛷',len:52,wid:22,top:240,acc:190,turn:2.2,cols:['#a8323a','#2f5a8a','#3f7a3a'],act:'horn',m:3}});
-for(const k of['camel','reindeer','mule','sled'])VT[k].hp=Math.round(80+Math.sqrt(VT[k].m)*55);
+Object.assign(VT,{ferry:{n:'Island Ferry',emo:'⛴️',len:72,wid:26,top:150,acc:90,turn:1.4,cols:['#a8323a','#2f5a8a'],act:'horn',water:1,m:8},
+  barge:{n:'Sea Barge',emo:'🛶',len:80,wid:22,top:120,acc:80,turn:1.2,cols:['#a8323a','#2f5a8a','#3f7a3a'],act:'horn',water:1,m:9}});
+for(const k of['camel','reindeer','mule','sled','ferry','barge'])VT[k].hp=Math.round(80+Math.sqrt(VT[k].m)*55);
 if(VS&&VS.clear)VS.clear();
 })();
