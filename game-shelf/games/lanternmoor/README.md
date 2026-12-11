@@ -235,6 +235,17 @@ From the suggestion box, idea (b), plus Andy's "Can we also get an expandable ma
   of the town view. A locked realm, zoomed in, is an "Unexplored" parchment patch with the wax seal and a
   "Go to <your realm>" button. Kingdom view: no on-map key on phones, sea names only on open water, banners prefer the
   spot under their town and avoid roads and sea names, Saltmere's "?" is gone.
+- **Map art, round 5** (Dec 11, last round before Andy judges): every block is filled with drawn rooftops (`buildRoofs`:
+  small inked roofs with a sunlit and a shadow side and a ridge, in varied muted tile colours, laid out per block as
+  terraces, pairs or fours, with courtyards, gardens and wells), over a light district wash; two tiers (town level and
+  close up, close up with chimneys), built once and cached. Market Square has striped stalls; Castle Hill has a walled
+  bailey round the keep. Markers: "next" is a filled, glowing gold star token tagged "next" (the step itself is in the
+  header line, so no tooltip covers anything); quests and jobs are bells; grey tokens get a one-word name when zoomed
+  in (Shop, Hall, Leap, Page, Shoe, Boat...); groups say "N here" and a tap lists them with names. "You" is never hidden:
+  it is pinned inside the view with an arrow ("You →") when it would be under the rail, buttons or off screen.
+  Landmarks never sit half off screen. The key strip is gone (the Legend explains the rings). One gold format:
+  "0 / 200k gold". Kingdom region names get a soft parchment halo. A locked realm shows a faint sketch of the town under
+  inked clouds, with the seal, and "Go to <your realm>" sits on that parchment, off the roads.
 - The shop menu now hides the room's name sign behind it; lamp oil is not sold to someone with no fire staff.
 - **Rules**: `NAP.caught` no longer takes gold; `NAP.jailFine`, `NAP.bribe`, `NAP.thievesFree`, `NAP.impoundFee` added.
   Sim and pacing still pass; goldens regenerated.
