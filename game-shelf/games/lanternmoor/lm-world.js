@@ -195,7 +195,7 @@ G.startTour=()=>G.offerTutorial&&G.offerTutorial(); /* the first-game guided tou
    coaches swing round in a wider arc. It never backs up more than a step, never slides sideways and stops at walls. */
 (()=>{
 const G=window.G,TC=G.TC,{VT}=TC,{R,clamp,hyp,angD}=G;
-const CART=new Set(['taxi','kart','van','truck','bus','ice','fire','ambulance','tow','garbage','sweeper','mixer','dump','tractor','swat','armored','tank','limo','pickup','hauler','bulldog','siege']);
+const CART=new Set(['sled','taxi','kart','van','truck','bus','ice','fire','ambulance','tow','garbage','sweeper','mixer','dump','tractor','swat','armored','tank','limo','pickup','hauler','bulldog','siege']);
 G.isCart=v=>CART.has(v.t);
 G.ride=(v,I,dt,top,acc)=>{const V=VT[v.t],p=G.P.find(q=>q.veh===v),cart=CART.has(v.t);
   let ax=I.ax,ay=I.ay;if(ax==null){ax=(I.rt?1:0)-(I.lf?1:0);ay=(I.dn?1:0)-(I.up?1:0);const m=hyp(ax,ay);if(m){ax/=m;ay/=m}}

@@ -102,13 +102,13 @@ G.offerShopJob = offerShopJob;
 const box = (x, y, w, h, col, o) => Object.assign({ x, y, w, h, col }, o || {});
 const walls = r => r.solids.push(box(-20, -20, r.w + 40, 20), box(-20, r.h, r.door.x + 20, 20), box(r.door.x + r.door.w, r.h, r.w - r.door.x - r.door.w + 20, 20), box(-20, 0, 20, r.h), box(r.w, 0, 20, r.h));
 const money = () => G.S.pts[G.S.city];
-const buy = (name, cost, fn) => p => { const c = Math.round(cost * (G.priceMul && G.priceMul() || 1)); if (G.priceMul && G.priceMul() == null) { G.msg('🧺 The shopkeeper won\'t serve you. (Townsfolk: Hated)', '#e0533d', 2.5); return; }
+const buy = (name, cost, fn, need) => p => { const why = need && need(p); if (why) { G.msg(why, '#aaa', 2.5); return; } const c = Math.round(cost * (G.priceMul && G.priceMul() || 1)); if (G.priceMul && G.priceMul() == null) { G.msg('🧺 The shopkeeper won\'t serve you. (Townsfolk: Hated)', '#e0533d', 2.5); return; }
   if (money() < c) { G.msg('Not enough gold (' + c + ')', '#e0533d'); G.sfx.bad(); return; } G.S.pts[G.S.city] -= c; fn(p); G.sfx.coin(); G.msg(name + '  -' + c, '#7fbf5a'); };
 const heal = n => p => { p.hp = Math.min(100, p.hp + n); };
 const workSpot = (k, x, y) => ({ x, y, r: 36, work: 1, label: '📜 Ask for work', get sub() { return 'Paid job: ' + JT[nextKind(k)]; }, act: p => offerShopJob(k, p) });
 const SHOPROOM = {
   bakery: { title: 'The Warm Loaf Bakery', floor: '#d8c4a0', items: [['🍯 Honey bun', '+15 health · 20 gold', 20, heal(15)], ['🥧 Meat pie', '+45 health · 80 gold', 80, heal(45)], ['🍞 Travel loaf', 'For your pack: +50 health later · 60 gold', 60, p => G.addItem && G.addItem('medkit', '🍞 Travel loaf')]] },
-  chandler: { title: 'Wick & Wax Chandlery', floor: '#b8a48a', items: [['🛢️ Lamp oil', 'Fire Staff: +100 flame · 150 gold', 150, p => { if (!(p.w.flame > 0)) { G.msg('You need a Fire Staff for lamp oil (the orcs sell one)', '#aaa', 2.5); p.w.flame = p.w.flame || 0; } p.w.flame = (p.w.flame || 0) + (p.w.flame > 0 ? 100 : 0); }],
+  chandler: { title: 'Wick & Wax Chandlery', floor: '#b8a48a', items: [['🛢️ Lamp oil', 'Fire Staff: +100 flame · 150 gold', 150, p => { p.w.flame += 100; }, p => (p.w.flame > 0 ? '' : 'Lamp oil is for a Fire Staff (the orcs sell one, the hooded peddler too)')],
     ['💣 Fizz bombs ×3', 'Black-powder bombs · 700 gold', 700, p => { p.w.grenade = (p.w.grenade || 0) + 3; }], ['🕯️ Beeswax candle', 'A cosy light. +10 health · 15 gold', 15, heal(10)]] },
   stables: { title: 'The Stables', floor: '#a88a5a', items: [['🐎 Rent a riding horse', 'It waits at the door · 120 gold', 120, p => { const pl = p.room.place, f = G.free(pl.out.x + 30, pl.out.y + 10, 'car'); G.mkVeh('car', f.x, f.y, Math.PI / 2, { ai: 'park', owned: 1 }); G.msg('Your horse waits at the stable door', '#7fbf5a', 2.5); }],
     ['🪮 Grooming', 'Ride a mount in through the door: rest it for 150 gold', 0, null]] },
@@ -119,7 +119,7 @@ const _mk = G.mkRoom; G.mkRoom = (k, pl) => {
   const D2 = SHOPROOM[k]; let r;
   if (D2) { r = { k, place: pl, solids: [], spots: [], deco: [], w: 560, h: 380, floor: D2.floor, title: D2.title };
     r.solids.push(box(30, 40, 500, 34, k === 'stables' ? '#6b4f35' : '#7a5232', { name: 'counter' }), box(24, 170, 52, 140, '#5a4a3a', { name: 'shelf' }), box(484, 170, 52, 140, '#5a4a3a', { name: 'shelf' }));
-    D2.items.forEach(([label, sub, cost, fn], i) => r.spots.push({ x: 140 + i * 140, y: 130, r: 36, label, sub, act: fn ? buy(label.replace(/^\S+ /, ''), cost, fn) : p => G.msg(sub, '#f6e7b8', 3) }));
+    D2.items.forEach(([label, sub, cost, fn, need], i) => r.spots.push({ x: 140 + i * 140, y: 130, r: 36, label, sub, act: fn ? buy(label.replace(/^\S+ /, ''), cost, fn, need) : p => G.msg(sub, '#f6e7b8', 3) }));
     r.door = { x: 235, y: r.h - 14, w: 90, h: 14 }; walls(r); }
   else r = _mk(k, pl);
   const sk = JOBSHOP[k]; if (sk && SH[sk]) { const sp = k === 'diner' ? [300, 250] : k === 'guns' ? [500, 362] : k === 'hospital' ? [100, 290] : [150, 270]; r.spots.push(workSpot(sk, sp[0], sp[1])); }
@@ -127,7 +127,7 @@ const _mk = G.mkRoom; G.mkRoom = (k, pl) => {
 };
 /* walking in opens the shop's menu: what it sells and its work (the room is still there to walk around) */
 const shopMenu = p => {
-  const r = p.room; if (!r || r.k === 'hideout') return;
+  const r = p.room; if (!r || r.k === 'hideout' || r.noMenu) return;
   const spots = r.spots.filter(s => s.act), work = spots.filter(s => s.work || /★/.test(s.label)), rest = spots.filter(s => !work.includes(s));
   const tile = (s, i, cls) => `<button class="tile ${cls || ''}" data-sp="${i}"><span class="t">${esc(s.label)}</span><span class="d">${esc(G.keysToTouch(s.sub || ''))}</span></button>`;
   ui.dismissable = 1;
@@ -143,7 +143,9 @@ const shopMenu = p => {
 G.shopMenu = shopMenu;
 const _or = G.onRoom; G.onRoom = (p, k) => { _or && _or(p, k); if (p.id || G.two) return; setTimeout(() => { if (p.room && !ui.isOpen() && G.mode === 'play') shopMenu(p); }, 30); };
 /* phones: the room title sits under the top bar, not behind it */
-const _drm = G.drawRoom; G.drawRoom = (vp, p) => { if (G.touchUI && !G.two) { const y = vp.y, h = vp.h, sh = Math.max(0, (G.hudB || 0) - 80); vp.y = y + sh; vp.h = h - sh; try { _drm(vp, p); } finally { vp.y = y; vp.h = h; } } else _drm(vp, p); };
+const _drm0 = G.drawRoom, _drm = (vp, p) => { const r = p.room, t = r && r.title; if (r && ui.isOpen()) r.title = ''; try { _drm0(vp, p); } finally { if (r) r.title = t; } };
+/* the room's name sign is hidden while a menu card is open over it (it showed faintly through the card's title) */
+G.drawRoom = (vp, p) => { if (G.touchUI && !G.two) { const y = vp.y, h = vp.h, sh = Math.max(0, (G.hudB || 0) - 80); vp.y = y + sh; vp.h = h - sh; try { _drm(vp, p); } finally { vp.y = y; vp.h = h; } } else _drm(vp, p); };
 
 /* ---------- the wagon painter: pick colours, pay a fee that grows with notoriety, and the Watch loses you ---------- */
 G.paintFee = () => { const s = Math.ceil(G.heat || 0); return s ? 300 + 250 * s : 150; };

@@ -1437,7 +1437,7 @@
      "taxi",
      "sports",
      "super",
-     "muscle",
+     "mule",
      "moto",
      "van",
      "ice",
@@ -1448,7 +1448,7 @@
      "sports",
      "super",
      "moto",
-     "muscle",
+     "mule",
      "car"
     ],
     "hgt": [
@@ -1541,7 +1541,7 @@
      "truck",
      "pickup",
      "car",
-     "car",
+     "mule",
      "van",
      "bus",
      "garbage",
@@ -1551,7 +1551,8 @@
     "cars": [
      "pickup",
      "muscle",
-     "car",
+     "mule",
+     "mule",
      "truck",
      "moto"
     ],
@@ -1631,7 +1632,8 @@
      "#8aa64a"
     ],
     "traffic": [
-     "car",
+     "camel",
+     "camel",
      "taxi",
      "limo",
      "limo",
@@ -1644,7 +1646,8 @@
     ],
     "cars": [
      "super",
-     "muscle",
+     "camel",
+     "camel",
      "pickup",
      "jeep",
      "monster"
@@ -1740,22 +1743,24 @@
      "#24503a"
     ],
     "traffic": [
-     "car",
-     "pickup",
+     "reindeer",
+     "sled",
+     "sled",
      "pickup",
      "van",
      "truck",
      "bus",
      "jeep",
      "taxi",
-     "muscle"
+     "reindeer"
     ],
     "cars": [
-     "pickup",
+     "reindeer",
+     "sled",
+     "reindeer",
      "jeep",
      "monster",
-     "car",
-     "muscle"
+     "car"
     ],
     "specials": [
      "paint",

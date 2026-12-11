@@ -10,7 +10,6 @@
  "actionTypes": [
   "fac",
   "heist",
-  "job",
   "quest",
   "travel"
  ],
@@ -36,15 +35,15 @@
    "seed": 1000,
    "steps": 69,
    "over": true,
-   "finalHash": "f4480a2e",
+   "finalHash": "b8a722c9",
    "kb": 4
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 89,
+   "steps": 88,
    "over": true,
-   "finalHash": "315caad4",
+   "finalHash": "f6684b8b",
    "kb": 5
   },
   {
@@ -52,7 +51,7 @@
    "seed": 16838,
    "steps": 70,
    "over": true,
-   "finalHash": "c65a5c95",
+   "finalHash": "044d3d7c",
    "kb": 4
   }
  ]

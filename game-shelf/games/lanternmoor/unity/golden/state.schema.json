@@ -234,6 +234,9 @@
        "to"
       ]
      }
+    },
+    "jailed": {
+     "type": "integer"
     }
    },
    "required": [

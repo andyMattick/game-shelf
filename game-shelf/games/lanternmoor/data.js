@@ -15,22 +15,22 @@ const CITIES = [
  { id: 'sun', n: 'Saltmere', tag: 'Sea cliffs, fishing boats and a manor nobody visits at night', target: 300000, open: 1,
    D: { seed: 9091, water: [{ sea: 1 }, { col: 1 }], pal: { grass: '#7aa452', grass2: '#74a04e', park: '#66984a', sand: '#e6d29a', walk: '#d2c4a6', plaza: '#c8b490', water: '#3a8aa8', water2: '#86c4d6', road: '#b4a890' }, mix: { houses: 3, shops: 3, tower: 2, park: 2 },
      roofs: ['#b8603e', '#d8a050', '#e8e0c8', '#a8503a', '#8aa0a8'], walls: ['#f2e6c8', '#ecd8b8', '#e6ecea', '#e8d4c8'], trees: ['#4a9a48', '#5aac52', '#3e8a4a'],
-     traffic: ['car', 'taxi', 'sports', 'super', 'muscle', 'moto', 'van', 'ice', 'pickup', 'limo'], cars: ['sports', 'super', 'moto', 'muscle', 'car'], hgt: [1, 1.2] },
+     traffic: ['car', 'taxi', 'sports', 'super', 'mule', 'moto', 'van', 'ice', 'pickup', 'limo'], cars: ['sports', 'super', 'moto', 'mule', 'car'], hgt: [1, 1.2] },
    gangs: ['sharks', 'royals', 'board'], radio: ['wave', 'sunfm', 'talk'], ferry: 1, weather: ['clear', 'clear', 'clear', 'rain'], road: "The King's Road", dragon: 'brinescale' },
  { id: 'iron', n: 'Emberforge', tag: 'Forges, mines and an orc stronghold up the valley', target: 400000,
    D: { seed: 3131, water: [{ col: 3 }], pal: { grass: '#6e8248', grass2: '#697c44', park: '#5a7340', walk: '#a89c88', plaza: '#9a8e7a', road: '#9a9080', water: '#456e7e', water2: '#7096a4', dirt: '#7c6650' }, mix: { warehouse: 4, shops: 2, houses: 2, tower: 1, park: 1 },
      roofs: ['#5e626a', '#7d6e5c', '#4b4f55', '#866b4f'], walls: ['#a89a88', '#b8a890', '#9a8a78', '#c0b098'], trees: ['#4f7a3a', '#5d6e3a'],
-     traffic: ['truck', 'truck', 'pickup', 'car', 'car', 'van', 'bus', 'garbage', 'mixer', 'muscle'], cars: ['pickup', 'muscle', 'car', 'truck', 'moto'] },
+     traffic: ['truck', 'truck', 'pickup', 'car', 'mule', 'van', 'bus', 'garbage', 'mixer', 'muscle'], cars: ['pickup', 'muscle', 'mule', 'mule', 'truck', 'moto'] },
    gangs: ['foundry', 'union', 'rust'], radio: ['rust', 'kbay', 'talk'], weather: ['clear', 'fog', 'rain', 'clear'], road: "The King's Road", dragon: 'cinderjaw' },
  { id: 'desert', n: 'Sandreach', tag: 'A caravan town of domes and dunes at the edge of the map', target: 500000,
    D: { seed: 6262, water: [], pal: { grass: '#c8b07a', grass2: '#c2aa73', park: '#a8a05e', yard: '#bfa66e', walk: '#ddcca8', plaza: '#cdb890', road: '#c0ac88', dirt: '#b48a55', sand: '#e2c98d', lot: '#a89070' }, mix: { tower: 3, shops: 4, houses: 1, park: 1 },
      roofs: ['#d8b880', '#c09058', '#ece0c0', '#a8603a'], walls: ['#ecdcb4', '#e0c898', '#f2e2c6'], trees: ['#7a9a3a', '#8aa64a'],
-     traffic: ['car', 'taxi', 'limo', 'limo', 'super', 'muscle', 'pickup', 'bus', 'moto', 'jeep'], cars: ['super', 'muscle', 'pickup', 'jeep', 'monster'], hgt: [1, 1.3] },
+     traffic: ['camel', 'camel', 'taxi', 'limo', 'limo', 'super', 'muscle', 'pickup', 'bus', 'moto', 'jeep'], cars: ['super', 'camel', 'camel', 'pickup', 'jeep', 'monster'], hgt: [1, 1.3] },
    gangs: ['jackpot', 'dust', 'mirage'], radio: ['sunfm', 'rust', 'talk'], weather: ['clear', 'clear', 'dust'], road: "The King's Road", dragon: 'sunscorch' },
  { id: 'snow', n: 'Frosthollow', tag: 'Snowy harbour, pine woods and the Pale Keep on the hill', target: 700000,
    D: { seed: 8484, snow: 1, water: [{ sea: 1 }, { row: 2 }], pal: { grass: '#e6ecf0', grass2: '#dfe6ec', park: '#d2dce2', yard: '#dbe3e8', walk: '#c6c8c8', plaza: '#bcbcb8', road: '#a8a49c', water: '#335f78', water2: '#8fbcd0', sand: '#d9dfe3', line: '#f2f2f2' }, mix: { houses: 3, warehouse: 2, shops: 2, tower: 2, park: 1 },
      roofs: ['#f2f4f6', '#e6eaee', '#dde2e8', '#c8d0d8'], walls: ['#8a5a44', '#6a5a4a', '#9a8a72', '#7a6a5a'], trees: ['#2f5a44', '#3a6a50', '#24503a'],
-     traffic: ['car', 'pickup', 'pickup', 'van', 'truck', 'bus', 'jeep', 'taxi', 'muscle'], cars: ['pickup', 'jeep', 'monster', 'car', 'muscle'] },
+     traffic: ['reindeer', 'sled', 'sled', 'pickup', 'van', 'truck', 'bus', 'jeep', 'taxi', 'reindeer'], cars: ['reindeer', 'sled', 'reindeer', 'jeep', 'monster', 'car'] },
    gangs: ['wolves', 'light', 'white'], radio: ['north', 'kbay', 'talk'], ferry: 1, weather: ['snow', 'snow', 'clear', 'fog'], road: "The King's Road", dragon: 'nightglass' }];
 const SPEC = ['paint', 'wash', 'garage', 'police', 'hospital', 'tow', 'depot', 'news', 'pizza', 'stunt', 'fire', 'build'];
 CITIES.forEach(C => C.D.specials = SPEC);
@@ -339,5 +339,19 @@ const SHOPS = {
  wash: { n: 'The Stables', who: 'Groom Tobias', jobs: ['runaway', 'exercise'] },
  paint: { n: 'The Wagon Painter', who: 'Rosa the painter', jobs: ['signs', 'paintcart'] } };
 
-root.NA_DATA = { FACTIONS, RIVALS, RANKS, PERKS, FJOBS, STORY_GIVER, groupsIn, CITIES, GANGS, DRAGONS, RADIO, ADS, STORY, TPL: [], HEISTS, EVENTS, WEAP, WORDER, UPG, DECOR, PAINTS, DIST, WATER, SPEC, MAIN, HALLS, GEAR, SHOPS };
+/* ---------- Stage 2 (Dec 11, 2026): a secret hideout in every realm, behind a hidden way in (Andy: "Secret hideouts
+   with a secret entrance"). z = the district; door = what it looks like from outside; rumour = how you hear of it ---------- */
+const HIDEOUTS = [
+ { n: 'The Old Well', door: 'well', z: 3, look: 'an old dry well', rumour: 'Bess at the tavern swears the dry well in Millfields isn\'t dry, and isn\'t really a well.' },
+ { n: 'The Chapel Library', door: 'bookcase', z: 4, look: 'a bookseller\'s bookcase', rumour: 'A sailor says the bookcase by the chapel in Harbor Town swings open if you pull the red book.' },
+ { n: 'Under the Hay', door: 'haycart', z: 2, look: 'a hay cart that never moves', rumour: 'The millers laugh about a hay cart on the Mill Race that hasn\'t moved in ten years. Look under the hay.' },
+ { n: 'The Cistern', door: 'well', z: 1, look: 'a covered cistern', rumour: 'A water-seller whispers that the old cistern at the Oasis has stairs going down, and no water at all.' },
+ { n: 'The Smugglers\' Shelf', door: 'bookcase', z: 0, look: 'a bookcase by the fish stalls', rumour: 'An old fishwife says the bookcase by the Fish Market hides the smugglers\' cellar. Pull the blue book.' }];
+/* companions you can hire from a group that trusts you (Trusted and up): they follow you and help in fights */
+const CREW = { crown: ['Watchwoman Tess', 'Sergeant Pim'], folk: ['Hob the miller', 'Bryn the smith\'s boy'], thieves: ['Little Fen', 'Silent Ott'],
+  goblin: ['Grib the Lesser', 'Nettle'], kobold: ['Skitter', 'Pebble'], skeleton: ['Sir Rattles', 'Bonnie'], wolf: ['Greymane', 'Ash'],
+  troll: ['Boulder', 'Moss'], orc: ['Ugga', 'Thrak'], vampire: ['Lady Vesper', 'Nox'] };
+const CREW_FEE = 600;
+
+root.NA_DATA = { HIDEOUTS, CREW, CREW_FEE, FACTIONS, RIVALS, RANKS, PERKS, FJOBS, STORY_GIVER, groupsIn, CITIES, GANGS, DRAGONS, RADIO, ADS, STORY, TPL: [], HEISTS, EVENTS, WEAP, WORDER, UPG, DECOR, PAINTS, DIST, WATER, SPEC, MAIN, HALLS, GEAR, SHOPS };
 })(typeof window !== 'undefined' ? window : globalThis);

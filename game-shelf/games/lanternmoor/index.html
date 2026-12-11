@@ -80,8 +80,8 @@ label.set{display:flex;justify-content:space-between;align-items:center;padding:
 <script src="config.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
-<script src="data.js?v=2"></script>
-<script src="progress.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="progress.js?v=3"></script>
 <div class="hud" id="hud" style="display:none">
   <div class="box cityb"><div class="city" id="hCity">Thornwick</div><div class="sub" id="hClock">10:00</div></div>
   <div class="score"><div class="box"><span class="pts" id="hPts">0</span><span class="sub" id="hTarget"> / 200,000</span><span class="mult" id="hMult">x1</span><span class="sub" id="hLives" style="margin-left:10px"></span><div class="bar"><i id="hBar" style="width:0"></i></div></div><div class="box wanted" id="hWanted" title="Notoriety"><div class="wtop"><span class="wl">NOTORIETY</span><span class="wstars" id="wStars"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="wbar"><i id="wHeat"></i></div><div class="wst" id="wSt">NOT WANTED</div></div></div>
@@ -496,7 +496,7 @@ VT.gold.secret=1;VT.hover.secret=1;VT.jetpack.secret=1;
 })();
 
 </script>
-<script src="lm-art.js?v=3"></script>
+<script src="lm-art.js?v=4"></script>
 <script>
 /* ===== Neon Asphalt: core (state, input, sound, players, vehicles, physics, combat, police) ===== */
 (()=>{
@@ -1450,7 +1450,7 @@ G.drawRoom=(vp,p)=>{const r=p.room,t=G.time,s=Math.min((vp.w-40)/r.w,(vp.h-190)/
   for(const sp of r.spots){const near=p.near===sp;c.strokeStyle=near?'#f0c040':'rgba(255,214,10,.45)';c.lineWidth=near?4:2;c.beginPath();c.arc(sp.x,sp.y,18+Math.sin(t*4)*2,0,7);c.stroke();c.fillStyle='#fff';c.font='bold 11px sans-serif';c.fillText(sp.label,sp.x,sp.y-26)}
   c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(p.ix+2,p.iy+4,9,6,0,0,7);c.fill();TC.drawHero(c,{x:p.ix,y:p.iy,ang:p.ang,moving:p.moving,step:p.step,jacket:p.jacket,cap:p.cap,id:p.id},{sc:1.4});
   c.restore();
-  label(r.title,vp.x+vp.w/2,vp.y+(G.two?40:92),'#f0c040','rgba(10,10,14,.9)',18);
+  if(r.title)label(r.title,vp.x+vp.w/2,vp.y+(G.two?40:92),'#f0c040','rgba(10,10,14,.9)',18);
   const n=p.near;const hint=G.touchUI&&!G.two?(n?'✋ '+n.label:'✋ at a glowing ring · the door to leave'):n?'E: '+n.label+'  -  '+n.sub:'Walk to a glowing ring and press E  ·  Walk out the door to leave';label(hint,vp.x+vp.w/2,vp.y+vp.h-28,n?'#fff':'#bbb','rgba(10,10,14,.9)',15)};
 /* ---------------- cutscenes ---------------- */
 G.drawCut=(vp,p)=>{const cu=p.cut,v=cu.v,k=Math.min(1,cu.t/cu.dur),t=G.time;c.save();c.beginPath();c.rect(vp.x,vp.y,vp.w,vp.h);c.clip();c.fillStyle='#14161c';c.fillRect(vp.x,vp.y,vp.w,vp.h);
@@ -2092,7 +2092,7 @@ const _fire=G.fire;G.fire=(p,dt)=>{if(p.cur!=='fist'||p.veh)return _fire(p,dt);i
   for(const q of G.actors)if(!q.dead&&hyp(q.x-hx,q.y-hy)<20){G.hurtActor(q,D.WEAP.fist.dmg,by,a);impact(q.x,q.y,0);if(q.role==='cop'||q.role==='swat')G.addHeat(.6);return}
   G.tone('sine',600,0,.08,.03,200)/* whoosh */};
 /* ---------- rob ---------- */
-const nearPed=(p,r,civ)=>{let best=null,bd=r;for(const q of G.crit){if(q.patient||q.fare||civ&&q.gang)continue;const d=hyp(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q}}return best};
+const nearPed=(p,r,civ)=>{let best=null,bd=r;for(const q of G.crit){if(q.patient||q.fare||q.crew||q.offer||q.mainWave||civ&&q.gang)continue;const d=hyp(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q}}return best};
 const flee=(q,p,t)=>{const a=Math.atan2(q.y-p.y,q.x-p.x);q.goto=G.walkSpot(q.x+Math.cos(a)*220,q.y+Math.sin(a)*220,0,80);q.run=1;q.pt=t||4};
 G.rob=p=>{p=p||P0();if(!p||p.dead||p.veh||p.room||p.cut)return;const q=nearPed(p,38,true)||nearPed(p,38);
   if(!q){G.msg('Walk right up to someone, then press G to pick their pocket','#aaa',1.8);return}
@@ -3369,10 +3369,12 @@ if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.
 })();
 
 </script>
-<script src="lm-world.js?v=5"></script>
-<script src="lm-factions.js?v=5"></script>
+<script src="lm-world.js?v=6"></script>
+<script src="lm-factions.js?v=6"></script>
 <script src="lm-quests.js?v=1"></script>
-<script src="lm-town.js?v=1"></script>
+<script src="lm-town.js?v=2"></script>
+<script src="lm-jail.js?v=1"></script>
+<script src="lm-map.js?v=2"></script>
 <script src="shelf.js"></script>
 <script src="lobby.js"></script>
 <script>(function(){if(/\/games\//.test(location.pathname)){var s=document.createElement("script");s.src="../../arcade-report.js";document.head.appendChild(s)}})();</script>
