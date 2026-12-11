@@ -33,13 +33,13 @@
     "mis": {
      "type": "object",
      "properties": {
-      "velvet": {
-       "type": "integer"
-      },
       "kings": {
        "type": "integer"
       },
       "rats": {
+       "type": "integer"
+      },
+      "velvet": {
        "type": "integer"
       },
       "sharks": {
@@ -71,6 +71,12 @@
       },
       "wolves": {
        "type": "integer"
+      },
+      "white": {
+       "type": "integer"
+      },
+      "light": {
+       "type": "integer"
       }
      }
     },
@@ -89,9 +95,6 @@
       "folk": {
        "type": "integer"
       },
-      "goblin": {
-       "type": "integer"
-      },
       "skeleton": {
        "type": "integer"
       },
@@ -101,19 +104,22 @@
       "troll": {
        "type": "integer"
       },
-      "kobold": {
+      "goblin": {
        "type": "integer"
       },
-      "thieves": {
+      "kobold": {
        "type": "integer"
       },
       "vampire": {
        "type": "integer"
       },
-      "orc": {
+      "wolf": {
        "type": "integer"
       },
-      "wolf": {
+      "thieves": {
+       "type": "integer"
+      },
+      "orc": {
        "type": "integer"
       }
      }
@@ -186,13 +192,13 @@
        "g": {
         "type": "string",
         "enum": [
-         "thieves",
-         "skeleton",
-         "folk",
-         "wolf",
-         "goblin",
          "crown",
-         "vampire"
+         "kobold",
+         "folk",
+         "goblin",
+         "wolf",
+         "vampire",
+         "orc"
         ]
        },
        "d": {
@@ -201,22 +207,23 @@
        "from": {
         "type": "string",
         "enum": [
-         "Friendly",
-         "Hostile",
+         "Trusted",
+         "Wary",
          "Champion",
-         "Neutral",
+         "Hostile",
          "Hated",
-         "Wary"
+         "Neutral",
+         "Friendly"
         ]
        },
        "to": {
         "type": "string",
         "enum": [
          "Trusted",
-         "Hated",
+         "Hostile",
          "Champion",
-         "Wary",
-         "Hostile"
+         "Hated",
+         "Wary"
         ]
        }
       },

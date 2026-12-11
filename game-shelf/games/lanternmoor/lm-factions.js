@@ -39,10 +39,62 @@ const placePosts = () => {
     for (let k = 0; k < 8 && L.some(q => hyp(q.x - s.x, q.y - s.y) < 90); k++) s = spotNear(o.x + 60 * (k + 1), o.y + 30 * k);
     L.push({ g, x: s.x, y: s.y });
   }
+  /* Stage 1 (Andy: "you'd find these quests in taverns and halls scattered around the faction's territory"): two more
+     places per group, a hall or tavern door in its own part of the realm (data.js HALLS). The post stays the first */
+  try { addHalls(L); } catch (e) { }
   G.posts = L; G.postMounts = 0;
+};
+/* a building door inside rect r, clear of the other places: the front (south side) of a shop, house or hall */
+const used = b => b.castle || b.cathedral || b.crypt || b.manor || b.sign || b.kind === 'special' || b.hall;
+const doorIn = (r, L) => {
+  const M = G.M; let best = null, bs = -1;
+  for (const b of M.bld) {
+    if (used(b) || b.cx < r.x0 + 60 || b.cx > r.x1 - 60 || b.cy < r.y0 + 60 || b.cy > r.y1 - 60) continue;
+    const d0 = { x: b.cx, y: b.y + b.h + 16 }, f = G.free(d0.x, d0.y, 'foot'); if (hyp(f.x - d0.x, f.y - d0.y) > 30) continue;
+    const near = Math.min(1e4, ...L.map(q => hyp(q.x - f.x, q.y - f.y)), ...(G.places || []).map(q => hyp(q.door.x - f.x, q.door.y - f.y) * 1.6));
+    const sc = Math.min(near, 900) + (b.kind === 'shop' ? 120 : 0) + (b.cx * 7 + b.cy * 3) % 40;
+    if (near > 150 && sc > bs) { bs = sc; best = { b, x: f.x, y: f.y }; }
+  }
+  return best;
+};
+const zoneR = z => { const q = G.zoneRect(z); return { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1 }; };
+const zoneOfP = o => G.zoneAt(o.x, o.y);
+const addHalls = L => {
+  const S = G.S, C = D.CITIES[S.city], W = TC.W, dz = C.districts || [];
+  for (const g of D.groupsIn(S.city)) {
+    let rects = [];
+    if (g === 'crown') { const c = G.M.castle, gt = G.gate(); rects = [c ? zoneR(G.zoneAt(c.cx, c.cy)) : zoneR(1), zoneR(G.zoneAt(gt.x, gt.y + 300))]; }
+    else if (g === 'folk') { const t = G.placeOf('pizza'), fz = dz.findIndex(d => d && d.farm); rects = [t ? zoneR(zoneOfP(t.door)) : zoneR(5), zoneR(fz >= 0 ? fz : 3)]; }
+    else if (g === 'thieves') { const a = G.placeOf('paint'), b = G.placeOf('tow') || G.placeOf('depot'); rects = [a ? zoneR(zoneOfP(a.door)) : zoneR(2), b ? zoneR(zoneOfP(b.door)) : zoneR(4)]; }
+    else { const gids = C.gangs.filter(k => D.GANGS[k].kind === g); const q = G.quad(gids[0]); const mx = (q.x0 + q.x1) / 2, my = (q.y0 + q.y1) / 2;
+      rects = [{ x0: q.x0, y0: q.y0, x1: q.x1, y1: my }, { x0: q.x0, y0: my, x1: q.x1, y1: q.y1 }];
+      if (gids[1]) { const q2 = G.quad(gids[1]); rects[1] = q2; } }
+    (D.HALLS[g] || []).forEach((name, i) => {
+      const r = rects[i % rects.length] || { x0: 0, y0: 0, x1: W, y1: W };
+      let d = doorIn(r, L); if (!d) d = doorIn({ x0: 0, y0: 0, x1: W, y1: W }, L); if (!d) return;
+      d.b.hall = 1; L.push({ g, x: d.x, y: d.y, hall: 1, name, b: d.b });
+    });
+  }
 };
 const _ec = G.enterCity; G.enterCity = (...a) => { _ec(...a); try { placePosts(); } catch (e) { G.posts = []; } G.raidT = 60; };
 const nearPost = p => (G.posts || []).find(q => hyp(q.x - p.x, q.y - p.y) < 38);
+
+/* ---------- each group's gear: arms at Friendly, a mount at Trusted (data.js GEAR), sold at its post and halls ---------- */
+const GR = D.GEAR || {};
+const gearName = it => it.w ? ((D.WEAP[it.w] || {}).ic || '') + ' ' + (D.WEAP[it.w] || {}).n : ((VT[it.t] || {}).emo || '🐎') + ' ' + it.n;
+const gearOpen = (g, lvl) => G.std(g) >= (lvl === 'trusted' ? 30 : 10);
+const gearLine = g => { const r = GR[g]; if (!r) return ''; return 'Gear: ' + ['friendly', 'trusted'].map(l => (gearOpen(g, l) ? '🔓 ' : '🔒 ') + gearName(r[l]).trim() + ' (' + (l === 'trusted' ? 'Trusted' : 'Friendly') + ')').join(' · ') + '.'; };
+G.gearLine = gearLine;
+const gearHtml = g => { const r = GR[g]; if (!r) return '';
+  return `<div class="stand gearbox"><small>${F[g].crest} THEIR GEAR · YOU ARE ${esc(G.rankOf(g).toUpperCase())}</small>` + ['friendly', 'trusted'].map(l => { const it = r[l], on = gearOpen(g, l);
+    return `<div class="gear${on ? '' : ' off'}"><span>${on ? '🔓' : '🔒'} ${esc(gearName(it))}</span>${on ? `<button class="b p" data-gear="${g}:${l}">Buy · ${it.price.toLocaleString()}</button>` : `<em>opens at ${l === 'trusted' ? 'Trusted' : 'Friendly'}</em>`}</div>`; }).join('') + '</div>'; };
+G.buyGear = (g, l, at) => { const it = (GR[g] || {})[l], S = G.S, p = G.P[0]; if (!it || !gearOpen(g, l)) return false;
+  if (it.w) return G.buyW(p, it.w, it.price);
+  if (S.pts[S.city] < it.price) { G.msg('Not enough gold (' + it.price.toLocaleString() + ')', '#e0533d', 2); G.sfx.bad(); return false; }
+  S.pts[S.city] -= it.price; const o = at || p, f = G.free(o.x + 44, o.y + 26, 'car'); const v = G.mkVeh(it.t, f.x, f.y, 0, { ai: 'park', col: it.col, owned: 1 }); v.gear = g;
+  G.sfx.coin(); G.msg(it.n + ' is yours. It waits right by the door. Ride it into your hideout to keep it', '#7fbf5a', 4); if (G.set.autosave) G.save(true); return v; };
+const bindGear = at => { document.querySelectorAll('#mcard [data-gear]').forEach(b => b.onclick = e => { e.stopPropagation(); G.audio(); const [g, l] = b.dataset.gear.split(':'); if (G.buyGear(g, l, at)) { b.textContent = '✓ Bought'; b.disabled = true; } }); };
+G.bindGear = bindGear; G.gearHtml = gearHtml;
 
 /* ---------- the job card ---------- */
 const chip = (g, d) => { const f = F[g]; if (!f) return ''; return `<span class="stc ${d > 0 ? 'up' : 'dn'}" style="--c:${f.col}">${d > 0 ? '+' : '−'} ${f.crest} ${esc(f.n)}</span>`; };
@@ -56,9 +108,11 @@ css.textContent = `.stand{margin:10px 0 2px}.stand small{display:block;font-size
 .stc{display:inline-flex;align-items:center;gap:4px;margin:0 6px 6px 0;padding:4px 9px;border-radius:999px;font-size:13px;font-weight:700;border:1.5px solid var(--c);background:rgba(0,0,0,.25)}
 .stc.up{color:#bfe8a0}.stc.dn{color:#f3a08e}
 .strow{display:grid;grid-template-columns:34px 1fr;gap:4px 10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}
-.strow .cr{font-size:24px;text-align:center;grid-row:span 3}.strow .nm{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.strow .cr{font-size:24px;text-align:center;grid-row:span 4}.strow .nm{display:flex;justify-content:space-between;gap:8px;font-weight:700}
 .strow .nm b{white-space:nowrap}.strow .bar{position:relative;height:8px;border-radius:4px;background:#2a2118}.strow .bar i{position:absolute;top:0;bottom:0;border-radius:4px}
 .strow .bar u{position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#8a7a60}.strow .pk{font-size:12.5px;color:var(--dim)}
+.gearbox .gear{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;font-weight:700}.gearbox .gear .b{padding:6px 12px;font-size:13px;min-height:0}
+.gearbox .gear.off{color:var(--dim);font-weight:600}.gearbox .gear em{font-size:12px;font-style:normal;white-space:nowrap}.strow .gr{font-size:12px;color:#c9b98a}
 .strow .cr small{display:block;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--acc);margin-top:-2px}
 body.touch .keyhint{display:none}
 /* the card's buttons stay in reach when the card scrolls (phones, landscape) */
@@ -80,15 +134,17 @@ const openPost = (p, post) => {
   const def = NAP.resolveJob(job, S.city);
   def.camp = def.steps.reduce((a, s) => a || s.camp, null);
   const rk = G.rankOf(g);
-  ui.brief({ def, icon: f.crest, kicker: (job.best ? 'BEST JOB · ' : '') + (def.type || 'JOB').toUpperCase(), title: def.title, from: f.who + ' · ' + f.n, col: f.col, text: def.intro, pts: def.pts, step: 'you are ' + rk },
+  ui.brief({ def, icon: f.crest, kicker: (job.best ? 'BEST JOB · ' : '') + (def.type || 'JOB').toUpperCase(), title: def.title, from: f.who + ' · ' + (post.hall ? post.name : f.n), col: f.col, text: def.intro, pts: def.pts, step: 'you are ' + rk },
     () => { NAP.tookJob(S, g); G.startMission(def, 'fac'); }, () => { NAP.tookJob(S, g); });
+  /* their gear, under the job */
+  const card = $('mcard'), st = card && card.querySelector('.stand'); if (st) { st.insertAdjacentHTML('afterend', gearHtml(g)); bindGear(post); }
 };
 const _tu = G.tryUse; G.tryUse = p => { if (!p.veh && !p.room && G.mode === 'play') { const q = nearPost(p); if (q) { openPost(p, q); return; } } return _tu(p); };
 G.openPost = g => { const q = (G.posts || []).find(o => o.g === g); if (q) openPost(G.P[0], q); };
 
 /* the prompt by a post */
 const _hud = ui.hud; ui.hud = () => { _hud(); const p = G.P[0], pr = $('prompt'); if (!p || !pr || p.veh || G.mission || G.mode !== 'play') return; const q = nearPost(p); if (!q) return;
-  pr.style.display = 'block'; pr.innerHTML = (G.touchUI ? '<b>✋</b> ' : '<b>E</b> ') + 'jobs from ' + esc(F[q.g].short); };
+  const t = (G.touchUI ? '<b>✋</b> ' : '<b>E</b> ') + 'jobs and gear' + (q.hall ? ': ' + esc(q.name) : ' from ' + esc(F[q.g].short)); pr._t = t; pr.style.display = 'block'; pr.innerHTML = t; };
 
 /* ---------- after a quest: one short note ---------- */
 const _cm = G.completeMission; G.completeMission = () => {
@@ -149,7 +205,21 @@ const stepPerks = dt => {
 const _up = G.update; G.update = dt => { _up(dt); stepPerks(dt); };
 
 /* ---------- drawing: posts in the world, on the minimap and on the big map ---------- */
+/* a hall or tavern: a hanging sign in the group's colour on an arm by the door, and a lit doorstep */
+const drawHall = (c, q, t) => {
+  const f = F[q.g], sw = Math.sin(t * 1.7 + q.y) * .12;
+  if (!G.mission) { const k = (t * .8 + q.y * .001) % 1; c.save(); c.strokeStyle = f.col; c.globalAlpha = (1 - k) * .7; c.lineWidth = 2.5; c.beginPath(); c.arc(q.x, q.y, 12 + k * 24, 0, 7); c.stroke(); c.restore(); }
+  c.save(); c.translate(q.x, q.y);
+  c.fillStyle = 'rgba(255,210,120,.35)'; c.beginPath(); c.ellipse(0, -2, 16, 7, 0, 0, 7); c.fill();
+  c.translate(18, 0); c.scale(1.3, 1.3);
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(3, 4, 8, 4, 0, 0, 7); c.fill();
+  c.fillStyle = '#5a3a1e'; c.strokeStyle = '#2a1a0c'; c.lineWidth = 1.2; c.fillRect(-1.8, -30, 3.6, 32); c.strokeRect(-1.8, -30, 3.6, 32); c.fillRect(-1.8, -30, 16, 3); c.strokeRect(-1.8, -30, 16, 3);
+  c.save(); c.translate(9, -27); c.rotate(sw); c.strokeStyle = '#2a1a0c'; c.beginPath(); c.moveTo(-4, 0); c.lineTo(-4, 4); c.moveTo(4, 0); c.lineTo(4, 4); c.stroke();
+  c.fillStyle = f.col; c.beginPath(); c.roundRect(-9, 4, 18, 15, 3); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(-8, 5, 16, 3);
+  c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(f.crest, 0, 12); c.restore(); c.restore();
+};
 const drawPost = (c, q, t) => {
+  if (q.hall) return drawHall(c, q, t);
   const f = F[q.g], sw = Math.sin(t * 2 + q.x) * .08;
   if (!G.mission) { const k = (t * .8 + q.x * .001) % 1; c.save(); c.strokeStyle = f.col; c.globalAlpha = (1 - k) * .8; c.lineWidth = 3; c.beginPath(); c.arc(q.x, q.y, 14 + k * 30, 0, 7); c.stroke(); c.restore(); }
   c.save(); c.translate(q.x, q.y); c.scale(1.5, 1.5);
@@ -160,17 +230,17 @@ const drawPost = (c, q, t) => {
   c.fillStyle = '#d8b040'; c.beginPath(); c.arc(0, -31, 3, 0, 7); c.fill(); c.restore();
 };
 const _pr = G.drawProps; G.drawProps = (c, vis, t) => { _pr && _pr(c, vis, t); const p = G.P[0]; for (const q of G.posts || []) { if (!vis(q)) continue; drawPost(c, q, t);
-  if (p && !G.mission && hyp(q.x - p.x, q.y - p.y) < 220) G.label(F[q.g].crest + ' ' + F[q.g].n.toUpperCase() + ' · JOBS', q.x, q.y - 62, F[q.g].col, 'rgba(10,10,14,.88)', 10); } };
+  if (p && !G.mission && hyp(q.x - p.x, q.y - p.y) < 220) G.label(F[q.g].crest + ' ' + (q.hall ? q.name.toUpperCase() : F[q.g].n.toUpperCase()) + ' · JOBS', q.x, q.y - (q.hall ? 54 : 62), F[q.g].col, 'rgba(10,10,14,.88)', 10); } };
 const _mx = G.miniExtra; G.miniExtra = (c, dot, t, sc, p) => { _mx && _mx(c, dot, t, sc, p); p = p || G.P[0]; if (!p) return; const k = sc / 2;
-  for (const q of G.posts || []) { c.save(); c.translate(q.x / TS * 2, q.y / TS * 2); c.rotate(-p.cam.rot); c.scale(1 / k, 1 / k); c.fillStyle = F[q.g].col; c.strokeStyle = '#111'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); c.stroke(); c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(F[q.g].crest, 0, 1); c.restore(); } };
-const _mi = G.mapIcons; G.mapIcons = () => { const L = _mi(); for (const q of G.posts || []) L.push({ cat: 'story', x: q.x, y: q.y, ic: F[q.g].crest, label: F[q.g].n + ' · jobs', desc: 'You are ' + G.rankOf(q.g) + '. ' + perk(q.g) + '. Walk up, press E (or tap ✋).', col: F[q.g].col, imp: 1 }); return L; };
+  for (const q of G.posts || []) { if (q.hall) continue; c.save(); c.translate(q.x / TS * 2, q.y / TS * 2); c.rotate(-p.cam.rot); c.scale(1 / k, 1 / k); c.fillStyle = F[q.g].col; c.strokeStyle = '#111'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); c.stroke(); c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(F[q.g].crest, 0, 1); c.restore(); } };
+const _mi = G.mapIcons; G.mapIcons = () => { const L = _mi(); for (const q of G.posts || []) L.push({ cat: 'story', x: q.x, y: q.y, ic: F[q.g].crest, label: (q.hall ? q.name + ' (' + F[q.g].short + ')' : F[q.g].n) + ' · jobs', desc: 'You are ' + G.rankOf(q.g) + '. ' + perk(q.g) + '. ' + gearLine(q.g) + ' Walk up, press E (or tap ✋).', col: F[q.g].col, imp: q.hall ? 0 : 1 }); return L; };
 
 /* ---------- the Standing page ---------- */
 ui.standing = back => {
   const S = G.S, here = D.groupsIn(S.city);
   const rows = Object.keys(F).sort((a, b) => here.includes(b) - here.includes(a)).map(g => { const f = F[g], v = NAP.std(S, g), rk = NAP.rank(v), col = v < -9 ? '#e0533d' : v > 9 ? '#7fbf5a' : '#b8a890';
     return `<div class="strow"><div class="cr">${f.crest}${here.includes(g) ? '<small>HERE</small>' : ''}</div><div class="nm"><span>${esc(f.n)}</span><b style="color:${col}">${rk}</b></div>
-      <div class="bar"><u></u><i style="left:${v < 0 ? 50 + v / 2 : 50}%;width:${Math.abs(v) / 2}%;background:${col}"></i></div><div class="pk">${esc((D.PERKS[g] || {})[rk] || '')}</div></div>`; }).join('');
+      <div class="bar"><u></u><i style="left:${v < 0 ? 50 + v / 2 : 50}%;width:${Math.abs(v) / 2}%;background:${col}"></i></div><div class="pk">${esc((D.PERKS[g] || {})[rk] || '')}</div>${GR[g] ? `<div class="gr">${esc(gearLine(g))} Sold at their post and halls.</div>` : ''}</div>`; }).join('');
   ui.dismissable = 1;
   ui.open(`<h2>Standing</h2><p class="sub">Every job raises the group that gives it and lowers its rivals. Story quests and the dragons stay open whatever your standing.</p><div>${rows}</div>
     <p class="sub" style="margin-top:10px">Rivals: ${D.RIVALS.map(([a, b]) => F[a].crest + ' vs ' + F[b].crest).join(' · ')}</p><div class="row">${back ? '<button class="b" id="bk">◀ Back</button>' : ''}<button class="b p" id="cl">Close</button></div>`);

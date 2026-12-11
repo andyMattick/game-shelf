@@ -45,12 +45,21 @@
       }
       return st;
     },
-    isOver: st => st.S.cleared.length >= 5 || st.S.lives < 0 || st.steps >= 700,
+    /* the campaign ends when the five realms are free and the main quest is done (Nightglass beaten, the Lantern lit),
+       or when the lives run out */
+    isOver: st => st.S.cleared.length >= 5 && NAP.main(st.S).complete || st.S.lives < 0 || st.steps >= 700,
     /* the autoplayer: Grand Quest when open, else the easiest quest left, else move on, else a job shift */
     bot(st) {
       const S = st.S;
-      if (NAP.heistReady(S) && S.lives > 0) return { t: 'heist' };
+      /* once the realm is free there is nothing left to lose by trying: the main quest goes on even on the last life */
+      const free = S.cleared.includes(S.city);
+      if (NAP.heistReady(S) && (S.lives > 0 || free)) return { t: 'heist' };
       if (st.style !== 'none' && S.lives >= 2 && D().groupsIn(S.city).includes(st.style) && S.done % 2 === 1 && !S.cleared.includes(S.city)) return { t: 'fac', f: st.style };
+      /* story quests: the main quest's objective in this realm first (data.js MAIN), then the easiest one left */
+      const mo = NAP.mainHere(S);
+      /* a player on a clan's side does a job for that clan before a main quest against it */
+      if (mo && mo.o.q !== 'dragon' && st.style !== 'none' && S.lives >= 2 && D().GANGS[mo.o.q[0]].kind === st.style && NAP.std(S, st.style) < 10 && D().groupsIn(S.city).includes(st.style)) return { t: 'fac', f: st.style };
+      if (mo && mo.o.q !== 'dragon' && (S.mis[mo.o.q[0]] || 0) === mo.o.q[1] && !(S.lives <= 0 && tierOf(mo.o.q[0]) > 2 && !free)) return { t: 'quest', g: mo.o.q[0] };
       const left = NAP.questsLeft(S).sort((a, b) => tierOf(a.g) - tierOf(b.g) || a.n - b.n);
       if (left.length && !(S.lives <= 0 && tierOf(left[0].g) > 2)) return { t: 'quest', g: left[0].g };
       if (S.cleared.includes(S.city)) { const nx = S.unlocked.find(i => !S.cleared.includes(i)); if (nx != null) return { t: 'travel', city: nx }; }
@@ -70,7 +79,7 @@
     botAction: (st, pid) => E.bot(JSON.parse(JSON.stringify(st))),
     apply: (st, pid, a) => E.apply(st, a),
     isOver: st => E.isOver(st),
-    result: st => ({ style: st.style, standing: JSON.parse(JSON.stringify(st.S.respect)), won: st.S.cleared.length >= 5, realms: st.S.cleared.length, gold: st.S.pts.reduce((a, b) => a + b, 0), quests: st.S.done, lives: st.S.lives }),
-    content: () => JSON.parse(JSON.stringify({ FACTIONS: D().FACTIONS, RIVALS: D().RIVALS, RANKS: D().RANKS, FJOBS: D().FJOBS, CITIES: D().CITIES, GANGS: D().GANGS, DRAGONS: D().DRAGONS, STORY: D().STORY, HEISTS: D().HEISTS, EVENTS: D().EVENTS, WEAP: D().WEAP, UPG: D().UPG }))
+    result: st => ({ style: st.style, standing: JSON.parse(JSON.stringify(st.S.respect)), won: st.S.cleared.length >= 5, realms: st.S.cleared.length, gold: st.S.pts.reduce((a, b) => a + b, 0), quests: st.S.done, lives: st.S.lives, main: NAP.main(st.S).done }),
+    content: () => JSON.parse(JSON.stringify({ MAIN: D().MAIN, FACTIONS: D().FACTIONS, RIVALS: D().RIVALS, RANKS: D().RANKS, FJOBS: D().FJOBS, CITIES: D().CITIES, GANGS: D().GANGS, DRAGONS: D().DRAGONS, STORY: D().STORY, HEISTS: D().HEISTS, EVENTS: D().EVENTS, WEAP: D().WEAP, UPG: D().UPG }))
   };
 })(globalThis);

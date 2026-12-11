@@ -13,7 +13,7 @@ Folder: copy this folder to `games/lanternmoor/` (`sh tools/add-game.sh <this fo
 ```js
   {
     id: 'lanternmoor', prefix: 'lm', name: 'Lanternmoor', by: 'Justin Mattick', players: '1 player, or 2 on one screen', time: 'about 20 to 40 minutes a realm', band: '#c98a2b',
-    blurb: 'A dragon stole the Great Lantern. Borrow a horse, cart or rowboat, ride five walled realms, rescue a princess from the trolls, sneak past vampire guards, and beat goblins, skeletons, wolf-folk, orcs and five dragons. Every group, monsters and people, has jobs for you: help one and its rivals remember.',
+    blurb: 'A dragon stole the Great Lantern. Follow the main quest through five walled realms on a borrowed horse, cart or rowboat, rescue a princess from the trolls, sneak past vampire guards, and beat goblins, skeletons, wolf-folk, orcs and five dragons. Every group, monsters and people, has jobs and gear for you in its halls: help one and its rivals remember.',
     how: 'Play alone, or two players on one screen (split screen).',
     added: '2026-12-10'
   },
@@ -31,6 +31,9 @@ Folder: copy this folder to `games/lanternmoor/` (`sh tools/add-game.sh <this fo
 `Add Lanternmoor: Justin Mattick's Neon Asphalt as a medieval adventure with monsters, dragons and quests, with save and continue, phone controls and the shelf's tests`
 Then run `node game-shelf/tools/whats-new.mjs` and commit `updates.js`.
 
+Stage 1 (Dec 10, 2026), suggested line: `Lanternmoor: a main quest through all five realms, a Done card that always shows
+what is next, a Quest log, group halls and gear, town shops with jobs and the wagon painter`
+
 ## Notes
 
 Room prefix: `lm`. There is no online play, so no rooms are made; the prefix only names the saved-game marker
@@ -39,7 +42,8 @@ The game reports `arcade:result` with `game: 'lanternmoor'` and `mode: 'bots'` w
 (Nightglass) is won and on game over.
 The game keeps its own saves in `localStorage['lanternmoor.save2']` (three slots; `lanternmoor.save1` is the old
 one-slot save, read once and upgraded) and settings in `['lanternmoor.settings']`. Standing with each group is part of the save (`respect`, `fnext`, `fdone`); the shelf's Continue card only
-labels the slot.
+labels the slot. Stage 1 adds only `shopNext` (which shop job is next); the main quest's progress is read from the
+quest counters already in the save, so older saves load unchanged.
 `index.html` adds `../../arcade-report.js` itself when it runs under `/games/`, so add-game.sh's insert is skipped.
 Fonts: Cinzel and Inter from Google Fonts, with Georgia / system fallbacks, like the other games; nothing else is
 fetched, and the game plays with no network.

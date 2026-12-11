@@ -238,7 +238,7 @@ const FJOBS = [
  J('folk', 'The Orchard Boar', 'A boar the size of a cart is eating the orchards. The guild will pay.', 'Hunt', [{ k: 'kill', n: 1, beast: 'boar', hp: 360, txt: 'Hunt the orchard boar' }], 5000),
  J('folk', 'The Harvest Fair Takings', 'The {foe} stole the harvest fair\'s takings on a wagon. Smash it, grab the coin.', 'Smash and grab', [{ k: 'destroy', vt: 'armored', txt: 'Smash the {foe} loot wagon' }, { k: 'collect', n: 3, txt: 'Grab the coin sacks' }], 10000, { best: 1, target: '@foe', foe: ['goblin', 'troll', 'skeleton', 'orc', 'kobold', 'wolf', 'vampire'] }),
  J('thieves', 'The Watch Ledger', 'The Watch keeps a ledger of everyone they want. Lift it from the watch house. Quietly.', 'Quiet grab', [{ k: 'go', to: 'police', quiet: 1, txt: 'Sneak to the watch house and lift the ledger (stay out of sight)' }, { k: 'go', to: 'tow', txt: 'Bring the ledger to the horse market fence' }], 6000, { target: 'crown' }),
- J('thieves', 'The Captain\'s Horse', 'The Watch captain\'s horse is the fastest in town. Borrow it, repaint it, lose the Watch.', 'Race', [{ k: 'steal', vt: 'police', txt: 'Borrow the marked Watch horse' }, { k: 'deliver', to: 'paint', txt: 'Ride it to the tack shop for new colours' }, { k: 'lose', txt: 'Shake off the Watch' }], 6500, { target: 'crown' }),
+ J('thieves', 'The Captain\'s Horse', 'The Watch captain\'s horse is the fastest in town. Borrow it, repaint it, lose the Watch.', 'Race', [{ k: 'steal', vt: 'police', txt: 'Borrow the marked Watch horse' }, { k: 'deliver', to: 'paint', txt: 'Ride it to the wagon painter for new colours' }, { k: 'lose', txt: 'Shake off the Watch' }], 6500, { target: 'crown' }),
  J('thieves', 'Spring Little Fen', 'Our lockpick Little Fen is stuck in the watch house cell. Get her out.', 'Rescue', [{ k: 'go', to: 'police', txt: 'Get to the watch house' }, { k: 'wait', t: 5, txt: 'Pick the cell lock (stay in the zone)' }, { k: 'lose', txt: 'Lose the Watch with Little Fen' }], 7000, { target: 'crown' }),
  J('thieves', 'The Counting House Coach', 'The treasure coach rolls tonight. Stop it, grab the coin, vanish.', 'Smash and grab', [{ k: 'destroy', vt: 'armored', txt: 'Stop the treasure coach' }, { k: 'collect', n: 4, txt: 'Grab the coin sacks' }, { k: 'lose', txt: 'Vanish: lose the Watch' }], 12000, { best: 1, target: 'crown' }),
  J('goblin', 'Kobold Trap-Stones', 'Kobold trap-stones keep tripping our goats. Smash them!', 'Smash', [{ k: 'wreck', n: 3, vt: 'obelisk', txt: 'Smash the 3 kobold trap-stones' }], 4500, { target: 'kobold' }),
@@ -272,5 +272,72 @@ const FJOBS = [
 /* which groups have a post in each realm: the three people's groups everywhere, plus the kinds of the realm's clans */
 const groupsIn = city => { const L = ['crown', 'folk', 'thieves']; for (const g of CITIES[city].gangs) { const k = GANGS[g].kind; if (!L.includes(k)) L.push(k); } return L; };
 
-root.NA_DATA = { FACTIONS, RIVALS, RANKS, PERKS, FJOBS, STORY_GIVER, groupsIn, CITIES, GANGS, DRAGONS, RADIO, ADS, STORY, TPL: [], HEISTS, EVENTS, WEAP, WORDER, UPG, DECOR, PAINTS, DIST, WATER, SPEC };
+/* ---------- the main quest: The Great Lantern (Andy, Dec 10, 2026: "a main objective that travels through all five
+   kingdoms, and in each city you have to do like 5 objectives ... that stretch all over the city") ----------
+   One chapter per realm, five objectives each. An objective is a story quest (q: [clan, place in its chain]) or the
+   realm's dragon Grand Quest (q: 'dragon'); z = the district (0 1 2 north row, 3 4 5 south row) where its notice is
+   posted, so a chapter moves you round the whole realm. Each clan's chain is used from its start and in order, so the
+   quests a chapter needs are always the next ones in their chains. Progress is read from the save (S.mis, S.heists): old
+   saves show the right chapter with no migration. lead = what the notice board, the crier or a passer-by tells you. */
+const MAIN = { title: 'The Great Lantern', end: 'The Great Lantern burns again. Its light runs down the King\'s Road from Frosthollow to Thornwick, and every bell in five realms rings at once.',
+ chapters: [
+ { n: 'The Night the Lantern Went Out', intro: 'Nightglass stole the Great Lantern and broke it into shards. Find out where the first one went.', obj: [
+   { q: ['kings', 0], z: 4, lead: 'The night the Lantern went dark, the skeletons stole the cathedral bell. Abbess Wren says the bell rang when the thief flew past.' },
+   { q: ['rats', 0], z: 0, lead: 'The bell rang toward the river, but the trolls have shut the river road with toll barricades. Open it.' },
+   { q: ['rats', 1], z: 3, lead: 'The road is open. The miller\'s grain cart can reach the far market, where a trader saw the thief. Keep it safe.' },
+   { q: ['rats', 2], z: 2, lead: 'The trader says Princess Elowen saw the thief\'s face, and the trolls hold her in the bridge keep. Row out and free her.' },
+   { q: 'dragon', z: 1, lead: 'Princess Elowen saw it: Ashgrin the Ember Dragon carried the first Lantern Shard to the old tower.' }] },
+ { n: 'False Lights', intro: 'Ships off Saltmere keep seeing a lantern glow. One of those lights might be the second shard.', obj: [
+   { q: ['sharks', 0], z: 5, lead: 'A lantern glows on the cliffs every night. Is it a shard of the Great Lantern, or kobold wreckers?' },
+   { q: ['board', 0], z: 2, lead: 'Only false lanterns. But a skeleton smuggler fled the cliffs with a cart of nets, and something in them glows.' },
+   { q: ['board', 1], z: 4, lead: 'The glowing thing was a sea-shell from the Drowned Crew\'s cove, and the Crew is marching on the harbor to get it back.' },
+   { q: ['royals', 0], z: 1, lead: 'The Drowned Crew serves Countess Morvane. Her Moon Locket holds a sliver of Lantern light. Lift it at her ball.' },
+   { q: 'dragon', z: 3, lead: 'The locket\'s light points out to sea: Brinescale the Sea Wyrm sleeps on the second shard.' }] },
+ { n: 'Under the Forge', intro: 'Since the Lantern went out, the forges of Emberforge are going cold. Something under them is drinking the heat.', obj: [
+   { q: ['union', 0], z: 4, lead: 'The forges are going cold. Rush a glowing ember-stone to the forge before it cracks.' },
+   { q: ['rust', 0], z: 5, lead: 'The ember-stone came off the Cinder Boar\'s back, and its ember burns like Lantern fire. Hunt the boar.' },
+   { q: ['union', 1], z: 0, lead: 'The boar\'s ember smells of drake. The kobolds keep a map of the cave-drake\'s tunnels. Take it, unseen.' },
+   { q: ['foundry', 0], z: 3, lead: 'The map shows the tunnels open under the Ironjaw war camp. Flatten the camp to get in.' },
+   { q: 'dragon', z: 2, lead: 'Cinderjaw the Cave-Drake sleeps under the forge with the third shard. Lure it into the open.' }] },
+ { n: 'The Golden Scale', intro: 'A star fell on the dunes of Sandreach the night the Lantern broke. Everybody wants it.', obj: [
+   { q: ['jackpot', 0], z: 1, lead: 'Queen Zizzik says her riders saw a falling star land in the dunes. Beat them to the oasis and she will tell you where.' },
+   { q: ['dust', 0], z: 4, lead: 'The star fell where the Dustfang alpha hunts. It carried the glowing thing to its den. Hunt it.' },
+   { q: ['jackpot', 1], z: 0, lead: 'No star in the den, only a torn spice sack. The Dune Goblins sell that spice behind the bazaar.' },
+   { q: ['jackpot', 2], z: 2, lead: 'The goblins sold the "star" to a spice caravan, and now the caravan is lost in goblin country. Lead it home.' },
+   { q: 'dragon', z: 3, lead: 'The caravan\'s prize is a golden dragon scale, still warm. Sunscorch the Golden hides the fourth shard in a mirage.' }] },
+ { n: 'Nightglass', intro: 'Four shards found. Nightglass and the Lantern\'s flame wait somewhere in the snow of Frosthollow.', obj: [
+   { q: ['wolves', 0], z: 2, lead: 'The fishers can\'t row out to look for Nightglass while a frost bear wrecks their huts. Hunt it.' },
+   { q: ['white', 0], z: 0, lead: 'From the boats the fishers saw Grimhold orcs hauling the town\'s winter food toward the Pale Keep. Stop them.' },
+   { q: ['wolves', 1], z: 5, lead: 'The orcs\' wagon held the healer\'s medicine chest too, and a wolf-rider snatched it into the pines.' },
+   { q: ['wolves', 2], z: 3, lead: 'The healer says the woodcutters up the pine road saw the dragon land. They are snowed in. Bring them home.' },
+   { q: 'dragon', z: 1, lead: 'Nightglass waits on the Pale Keep with the Great Lantern\'s flame. Light the Lantern again.' }] }] };
+/* where else each group gives jobs: halls and taverns in its own part of the realm (the banner post is the first) */
+const HALLS = { crown: ['Barracks Hall', 'Gatehouse Hall'], folk: ['Guild Hall', 'The Mill Tavern'], thieves: ['The Crooked Lantern', 'The Rat Cellar'],
+  goblin: ['The Grinning Goat', 'Red Cap Moot-Hall'], kobold: ['The Shiny Rock', 'Tunnel Hall'], skeleton: ['The Quiet Crypt Inn', 'Bone Hall'],
+  wolf: ['The Howling Den', 'Moon Lodge'], troll: ['Under-Bridge Hall', 'The Stone Mug'], orc: ['War Hall', 'The Broken Tusk'], vampire: ['The Velvet Coffin', 'Night Hall'] };
+/* each group's own gear, sold at its post and halls: arms from Friendly, a mount from Trusted (Andy: "favor points and
+   use of their better weapons and vehicles"). w = an arm (WEAP key); t = a mount type, col its colours */
+const GEAR = {
+ crown: { friendly: { w: 'revolver', price: 1300 }, trusted: { t: 'jeep', n: 'Cavalry Horse', col: '#2f4a8a', price: 2600 } },
+ folk: { friendly: { w: 'net', price: 2200 }, trusted: { t: 'sports', n: 'Swift Courser', col: '#7fbf5a', price: 2800 } },
+ thieves: { friendly: { w: 'smoke', price: 800 }, trusted: { t: 'sports', n: 'Shadow Courser', col: '#1c1a24', price: 2800 } },
+ goblin: { friendly: { w: 'gum', price: 3600 }, trusted: { t: 'kart', n: 'Goat Cart', col: '#b8323a', price: 1500 } },
+ kobold: { friendly: { w: 'emp', price: 3000 }, trusted: { t: 'moto', n: 'Cave Pony', col: '#2f8a8a', price: 1800 } },
+ skeleton: { friendly: { w: 'rifle', price: 5200 }, trusted: { t: 'muscle', n: 'Bone-White Charger', col: '#e8e2d0', price: 3000 } },
+ wolf: { friendly: { w: 'drum', price: 4000 }, trusted: { t: 'monster', n: 'Great Ram', col: '#a0623a', price: 3400 } },
+ troll: { friendly: { w: 'rocket', price: 4800 }, trusted: { t: 'tractor', n: 'Battering Ram', col: '#6a6058', price: 2600 } },
+ orc: { friendly: { w: 'flame', price: 2600 }, trusted: { t: 'muscle', n: 'War Charger', col: '#8a3a1e', price: 3000 } },
+ vampire: { friendly: { w: 'taser', price: 1000 }, trusted: { t: 'super', n: 'Night Courser', col: '#2a0f1e', price: 4200 } } };
+/* town shops you can walk into: each has its own counter and one or two small paid jobs (Andy: "side missions made
+   available from the various stores and shops"). The jobs are built in lm-town.js from these kinds. */
+const SHOPS = {
+ bakery: { n: 'The Warm Loaf Bakery', sign: ['🥖', 'BAKERY'], who: 'Mistress Hollis, the baker', jobs: ['bread', 'flour'] },
+ chandler: { n: 'Wick & Wax Chandlery', sign: ['🕯️', 'CHANDLER'], who: 'Old Pim, the candle-maker', jobs: ['lamps', 'wax'] },
+ pizza: { n: 'The Gilded Goose Tavern', who: 'Bess, the tavern keeper', jobs: ['barrels', 'brawl'] },
+ hospital: { n: 'Mother Moss\'s Apothecary', who: 'Mother Moss', jobs: ['herbs', 'fever'] },
+ news: { n: 'Grenda\'s Blacksmith', who: 'Smith Grenda', jobs: ['ore', 'swords'] },
+ wash: { n: 'The Stables', who: 'Groom Tobias', jobs: ['runaway', 'exercise'] },
+ paint: { n: 'The Wagon Painter', who: 'Rosa the painter', jobs: ['signs', 'paintcart'] } };
+
+root.NA_DATA = { FACTIONS, RIVALS, RANKS, PERKS, FJOBS, STORY_GIVER, groupsIn, CITIES, GANGS, DRAGONS, RADIO, ADS, STORY, TPL: [], HEISTS, EVENTS, WEAP, WORDER, UPG, DECOR, PAINTS, DIST, WATER, SPEC, MAIN, HALLS, GEAR, SHOPS };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -80,8 +80,8 @@ label.set{display:flex;justify-content:space-between;align-items:center;padding:
 <script src="config.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
-<script src="data.js"></script>
-<script src="progress.js"></script>
+<script src="data.js?v=2"></script>
+<script src="progress.js?v=2"></script>
 <div class="hud" id="hud" style="display:none">
   <div class="box cityb"><div class="city" id="hCity">Thornwick</div><div class="sub" id="hClock">10:00</div></div>
   <div class="score"><div class="box"><span class="pts" id="hPts">0</span><span class="sub" id="hTarget"> / 200,000</span><span class="mult" id="hMult">x1</span><span class="sub" id="hLives" style="margin-left:10px"></span><div class="bar"><i id="hBar" style="width:0"></i></div></div><div class="box wanted" id="hWanted" title="Notoriety"><div class="wtop"><span class="wl">NOTORIETY</span><span class="wstars" id="wStars"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="wbar"><i id="wHeat"></i></div><div class="wst" id="wSt">NOT WANTED</div></div></div>
@@ -226,7 +226,7 @@ function drawKid(c,x,y,ang,step,o){o=o||{};const sw=Math.sin(step)*4,z=o.z||0;c.
 
 /* ---------------- districts: look + water + vehicle mix ---------------- */
 const SPECIALS=['paint','wash','garage','fire','police','hospital','tow','build','depot','news','pizza','stunt'];
-const SIGN={paint:['🎨','PAINT'],wash:['🫧','STABLES'],garage:['🏠','HIDEOUT'],fire:['🪣','BUCKET BRIGADE'],police:['🛡️','WATCH HOUSE'],hospital:['🌿','APOTHECARY'],tow:['🪙','HORSE MARKET'],build:['⛏️','QUARRY'],depot:['🐎','COACHING INN'],news:['⚒️','BLACKSMITH'],pizza:['🍲','TAVERN'],stunt:['🏇','JOUSTING FIELD']};
+const SIGN={paint:['🎨','WAGON PAINTER'],wash:['🫧','STABLES'],garage:['🏠','HIDEOUT'],fire:['🪣','BUCKET BRIGADE'],police:['🛡️','WATCH HOUSE'],hospital:['🌿','APOTHECARY'],tow:['🪙','HORSE MARKET'],build:['⛏️','QUARRY'],depot:['🐎','COACHING INN'],news:['⚒️','BLACKSMITH'],pizza:['🍲','TAVERN'],stunt:['🏇','JOUSTING FIELD']};
 const AT={fire:['fire','fire'],police:['police','police'],hospital:['ambulance'],tow:['tow'],depot:['garbage','sweeper','bus'],build:['mixer','dump','tractor'],news:['heli','drone'],pizza:['scooter','scooter'],stunt:['monster','kart'],garage:['sports','moto'],wash:['ice']};
 const DEF_PAL={grass:'#6a9a4a',grass2:'#64944a',park:'#55893e',road:'#a89c88',line:'#e8c440',walk:'#c2b59c',water:'#3f7f9a',water2:'#78aec2',sand:'#d8c48e',plaza:'#b8a080',yard:'#74a052',dirt:'#9a7450',lot:'#8a7a62',night:0};
 /* ---------------- map builder ---------------- */
@@ -978,7 +978,7 @@ G.update=dt=>{G.time+=dt;
 /* ===== Neon Asphalt: places (doors, interiors, hideout, shops, drive-in respray/wash/crusher, travel) ===== */
 (()=>{
 const G=window.G,TC=G.TC,D=G.D,{TS,N,W,T,VT}=TC,{R,clamp,hyp,pick}=G;
-const WALKIN={garage:'hideout',news:'guns',pizza:'diner',hospital:'hospital',police:'police',depot:'station'};
+const WALKIN=G.WALKIN={garage:'hideout',news:'guns',pizza:'diner',hospital:'hospital',police:'police',depot:'station'};/* lm-town.js adds the bakery, chandler, stables and wagon painter */
 const DRIVEIN={paint:'spray',wash:'wash',tow:'crush',garage:'store'};
 G.setupPlaces=()=>{const M=G.M;G.places=[];for(const k in M.places){const q=M.places[k];if(!q.b)continue;const b=q.b;
     G.places.push({k,b,door:{x:b.cx,y:b.y+b.h},foot:{x:b.cx-24,y:b.y+b.h-4,w:48,h:20},drive:{x:b.cx-44,y:b.y+b.h-6,w:88,h:34},out:{x:b.cx,y:b.y+b.h+46},label:TC.SIGN[k]?TC.SIGN[k][1]:k})}
@@ -1002,7 +1002,7 @@ G.useWorld=p=>{for(const pl of G.places){if(hyp(p.x-pl.door.x,p.y-pl.door.y)<46)
   return false};
 /* ---------------- drive-ins ---------------- */
 G.driveIn=(p,pl,k)=>{const v=p.veh,S=G.S;p.doorCD=3;
-  if(k==='spray'){const cost=G.heat>0?1000:250;if(S.pts[S.city]<cost){G.msg('New colors cost '+cost+' gold','#e0533d');return}S.pts[S.city]-=cost;const nc=pick(D.PAINTS.filter(c=>c!==v.col));p.cut={k,v,pl,t:0,dur:4.2,from:v.col,to:nc,mist:[]};v.spd=0;v.vx=v.vy=0;G.msg('Tack shop -'+cost,'#fff',2);return}
+  if(k==='spray'){const cost=G.heat>0?1000:250;if(S.pts[S.city]<cost){G.msg('New colors cost '+cost+' gold','#e0533d');return}S.pts[S.city]-=cost;const nc=pick(D.PAINTS.filter(c=>c!==v.col));p.cut={k,v,pl,t:0,dur:4.2,from:v.col,to:nc,mist:[]};v.spd=0;v.vx=v.vy=0;G.msg('Wagon Painter -'+cost,'#fff',2);return}
   if(k==='wash'){if(S.pts[S.city]<150){G.msg('Stabling costs 150','#e0533d');return}S.pts[S.city]-=150;p.cut={k,v,pl,t:0,dur:4,mist:[]};v.spd=0;v.vx=v.vy=0;return}
   if(k==='crush'){const val=Math.round(VT[v.t].m*300+(VT[v.t].top>300?800:0)+(v.towing?VT[v.towing.t].m*300:0));p.cut={k,v,pl,t:0,dur:3.6,val,mist:[]};v.spd=0;v.vx=v.vy=0;return}
   if(k==='store'){if(G.mission&&G.mission.step&&G.mission.step.to==='garage')return;if(VT[v.t].air){G.msg('No stall for that in the hideout','#aaa');return}if(S.garage.length>=4){G.msg('Stable full (4 stalls) - walk in to take a mount out','#f08a24',2.5);G.enterRoom(p,pl);return}
@@ -1451,7 +1451,7 @@ G.drawRoom=(vp,p)=>{const r=p.room,t=G.time,s=Math.min((vp.w-40)/r.w,(vp.h-190)/
   c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(p.ix+2,p.iy+4,9,6,0,0,7);c.fill();TC.drawHero(c,{x:p.ix,y:p.iy,ang:p.ang,moving:p.moving,step:p.step,jacket:p.jacket,cap:p.cap,id:p.id},{sc:1.4});
   c.restore();
   label(r.title,vp.x+vp.w/2,vp.y+(G.two?40:92),'#f0c040','rgba(10,10,14,.9)',18);
-  const n=p.near;const hint=n?'E: '+n.label+'  -  '+n.sub:'Walk to a glowing ring and press E  ·  Walk out the door to leave';label(hint,vp.x+vp.w/2,vp.y+vp.h-28,n?'#fff':'#bbb','rgba(10,10,14,.9)',15)};
+  const n=p.near;const hint=G.touchUI&&!G.two?(n?'✋ '+n.label:'✋ at a glowing ring · the door to leave'):n?'E: '+n.label+'  -  '+n.sub:'Walk to a glowing ring and press E  ·  Walk out the door to leave';label(hint,vp.x+vp.w/2,vp.y+vp.h-28,n?'#fff':'#bbb','rgba(10,10,14,.9)',15)};
 /* ---------------- cutscenes ---------------- */
 G.drawCut=(vp,p)=>{const cu=p.cut,v=cu.v,k=Math.min(1,cu.t/cu.dur),t=G.time;c.save();c.beginPath();c.rect(vp.x,vp.y,vp.w,vp.h);c.clip();c.fillStyle='#14161c';c.fillRect(vp.x,vp.y,vp.w,vp.h);
   const cx=vp.x+vp.w/2,cy=vp.y+vp.h/2+10,S=Math.min(vp.w,vp.h)/180;
@@ -1508,7 +1508,7 @@ G.drawMsgs=()=>{const ms=G.msgs||[];G.cardRect=null;c.save();c.textAlign='center
     const card=(h,col,a)=>{G.cardRect={x:bx.cx-bx.w/2,y:y0,w:bx.w,h};c.globalAlpha=a;c.fillStyle='rgba(16,11,6,.88)';c.beginPath();c.roundRect(bx.cx-bx.w/2,y0,bx.w,h,12);c.fill();c.strokeStyle=col;c.globalAlpha=a*.75;c.lineWidth=1.5;c.stroke();c.globalAlpha=a};
     const room=Math.max(30,bx.y1-y0),b=G.bigT;
     if(b){const a=Math.min(1,b.life*2.5),sub=b.sub?tt(b.sub):'';let f=ls_?24:28,sl=[],h=0;
-      for(let k=0;k<12;k++){c.font=`${f}px Cinzel,Georgia,serif`;const fits=c.measureText(b.t).width<=bx.w-20;sl=sub?wrap(sub,'600 13px Inter,system-ui,sans-serif',bx.w-22,f>20&&room>f+60?2:1):[];h=f+12+sl.length*17+(sl.length?6:0);if(fits&&h<=room||f<=15)break;f-=2}
+      for(let k=0;k<12;k++){c.font=`${f}px Cinzel,Georgia,serif`;const fits=c.measureText(b.t).width<=bx.w-20;sl=sub?wrap(sub,'600 13px Inter,system-ui,sans-serif',bx.w-22,(f>20||b.dc&&f>=15)&&room>f+60?2:1):[];h=f+12+sl.length*17+(sl.length?6:0);if(fits&&h<=room||f<=15)break;f-=2}
       card(h,b.col,a);c.textBaseline='top';c.font=`${f}px Cinzel,Georgia,serif`;while(f>12&&c.measureText(b.t).width>bx.w-16){f--;c.font=`${f}px Cinzel,Georgia,serif`}c.fillStyle=b.col;c.fillText(b.t,bx.cx,y0+7);
       c.font='600 13px Inter,system-ui,sans-serif';c.fillStyle='#f6eedc';sl.forEach((ln,k)=>c.fillText(ln,bx.cx,y0+f+12+k*17));c.textBaseline='alphabetic'}
     else for(const m of ms.slice(0,1)){const a=Math.min(1,m.life*2.5),ls=wrap(tt(m.t),'600 14px Inter,system-ui,sans-serif',bx.w-24,room>52?2:1),h=ls.length*19+14;
@@ -1604,7 +1604,7 @@ ui.drawer=(page)=>{const S=G.S,p=G.P[0],C=D.CITIES[S.city];ui.dismissable=1;let 
     T2(G.set.vol>0?'🔊 Sound: on':'🔇 Sound: off',G.set.vol>0?'Tap to turn all sound off':'Tap to turn sound back on','Volume: Pause → Settings',()=>{G.set.vol=G.set.vol>0?0:.6;G.saveSettings();G.audio();if(G.set.vol>0)G.sfx.coin();ui.drawer()});
     const ring=G.M.phones.filter((ph,i)=>G.ringing(i)).length;T2('Quest bells',ring+' ringing in '+C.n,'Story quests',()=>ui.drawer('phones'));
     T2('Mount jobs','Coach, healer, bucket brigade, bounty patrol','Steady gold',()=>ui.drawer('jobs'));T2('Activities','Races, cart smash, river runs, Grand Quest, melees, treasure coaches','Side adventures',()=>ui.drawer('acts'));
-    T2('Shops','Tack shop, stables, horse market, hideout, blacksmith, tavern, apothecary','Where things are',()=>ui.drawer('places'));T2('Travel','Stagecoach, griffin, ferry or the King\'s Road',S.unlocked.length+'/5 realms open',()=>ui.drawer('travel'));
+    T2('Shops','Wagon painter, stables, bakery, chandler, horse market, hideout, blacksmith, tavern, apothecary','Where things are',()=>ui.drawer('places'));T2('Travel','Stagecoach, griffin, ferry or the King\'s Road',S.unlocked.length+'/5 realms open',()=>ui.drawer('travel'));
     T2('Progress',fmt(S.pts[S.city])+' / '+fmt(C.target)+' gold · x'+S.mult+' · '+S.lives+' lives','Stats, standing, collectibles',()=>ui.drawer('progress'));T2('Standing',Object.keys(D.FACTIONS).filter(g=>G.std(g)>=10).length+' friends · '+Object.keys(D.FACTIONS).filter(g=>G.std(g)<=-30).length+' enemies','Who likes you, and what it gives you',()=>ui.standing(1));T2('Controls','Keys, camera, touch','Help',()=>ui.help())}
   if(page==='phones'){title='Quest bells';G.M.phones.forEach((ph,i)=>{if(i>=3)return;const g=G.phoneGang(i),gi=D.GANGS[g],n=S.mis[g]||0,ch=G.chain(g);const r=G.ringing(i);T2(gi.n,r?'RINGING - '+gi.patron+' · quest '+(n+1)+'/'+ch.length+': '+ch[n].title:(n>=ch.length?'All quests done':'Silent (finish your current quest)'),dist(ph)+' m',()=>setGps(ph,gi.n+' quest bell'),!r)})}
   if(page==='jobs'){title='Vehicle jobs';[['taxi','Hired Coach','taxi','Pick up passengers, drop them fast'],['amb','Healer\'s Cart','ambulance','Rush the hurt to the apothecary'],['fire','Bucket Brigade','fire','Put out hay fires with the water pump'],['vig','Bounty Patrol','police','Knock fleeing bandits off their rides (Watch horse or Knights\' Wagon)']].forEach(([k,n,vt,d])=>{const inV=p.veh&&G.jobFor(p.veh)===k;const v=nearestV(k==='vig'?['police','swat']:[vt]);
@@ -1616,7 +1616,7 @@ ui.drawer=(page)=>{const S=G.S,p=G.P[0],C=D.CITIES[S.city];ui.dismissable=1;let 
     const rp=G.pickups.filter(k=>k.k==='rampage'&&!k.gone);rp.forEach(k=>T2('Melee banner','Crossed swords: grab it for a timed monster melee',dist(k)+' m',()=>setGps(k,'Melee banner')));
     T2('Treasure coach','Track a treasure coach on the road. Stop it, grab the sacks. (Raises notoriety.)','Sends one out',()=>{ui.close();G.spawnArmored(false)});
     const rm=G.M.ramps.find(r=>!S.jumps[S.city+':'+Math.round(r.x)+','+Math.round(r.y)]);T2('Leaps',Object.keys(S.jumps).filter(k=>k.startsWith(S.city+':')).length+'/'+G.M.ramps.length+' unique leaps here',rm?'Nearest new ramp: '+dist(rm)+' m':'All done!',()=>rm&&setGps(rm,'Leap ramp'))}
-  if(page==='places'){title='Shops';for(const pl of G.places||[])T2(pl.label,{paint:'Ride in: new colors, the Watch loses you (250, or 1000 when known)',wash:'Ride in: full rest, keeps your colors, 10 min well-groomed bonus (100)',tow:'Ride in: sell your mount for gold',garage:'Your hideout: walk in, or ride in to stable a mount',news:'Walk in: arms and armour',pizza:'Walk in: hot food heals',hospital:'Walk in: full heal. You wake up here.',police:'Walk in: pay fines to clear your notoriety',depot:'Walk in: stagecoach, griffin flights, caravan raid',fire:'Bucket wagons wait outside'}[pl.k]||'',dist(pl.out)+' m - tap for the arrow',()=>setGps(pl.out,pl.label))}
+  if(page==='places'){title='Shops';for(const pl of G.places||[])T2(pl.label,{paint:'Ride in: new colours and the Watch loses you (fee goes up with notoriety). Walk in for work',wash:'Ride in: full rest, keeps your colors, 10 min well-groomed bonus (100)',tow:'Ride in: sell your mount for gold',garage:'Your hideout: walk in, or ride in to stable a mount',news:'Walk in: arms and armour',pizza:'Walk in: hot food heals',hospital:'Walk in: full heal. You wake up here.',police:'Walk in: pay fines to clear your notoriety',depot:'Walk in: stagecoach, griffin flights, caravan raid',fire:'Bucket wagons wait outside'}[pl.k]||'',dist(pl.out)+' m - tap for the arrow',()=>setGps(pl.out,pl.label))}
   if(page==='travel'){title='Travel';const st=G.placeOf('depot');T2('Coaching Inn','Stagecoach (200) and griffin flights (800) to any open realm',dist(st.out)+' m',()=>setGps(st.out,'Coaching Inn'));if(G.ferry)T2('Ferry pier','Ferries to other coastal realms (300)',dist(G.ferry)+' m',()=>setGps(G.ferry,'Ferry'));T2('The King\'s Road','Ride out on any mount - arrive with it. Free.',dist(G.hwy)+' m',()=>setGps(G.hwy,'King\'s Road'));
     D.CITIES.forEach((c,i)=>T2(c.n,c.tag,i===S.city?'You are here':S.unlocked.includes(i)?(S.cleared.includes(i)?'Freed':'Open'):'Locked - free more realms',()=>{},true))}
   if(page==='progress'){title='Progress';const gs=C.gangs;const rows=gs.map(g=>{const r=S.respect[g]||0;return`<div class="it"><span><b style="color:${D.GANGS[g].col}">${esc(D.GANGS[g].n)}</b> <small>quests ${S.mis[g]||0}/${G.chain(g).length}</small></span><span class="resp"><i style="left:${r<0?50+r/2:50}%;width:${Math.abs(r)/2}%;background:${r<0?'#e0533d':'#7fbf5a'}"></i></span></div>`}).join('');
@@ -1725,7 +1725,7 @@ G.heistBoard=p=>{const C=D.CITIES[G.S.city],h=D.HEISTS[C.id],need=2,done=G.S.don
 
 /* ---------- step banners, timers, completion, failure ---------- */
 const _start=G.startMission;G.startMission=(def,g)=>{_start(def,g);const m=G.mission;if(m&&m.step)G.big(def.title.toUpperCase(),'STEP 1/'+def.steps.length+': '+m.step.txt,'#f0c040',3.2)};
-const _next=G.nextStep;G.nextStep=()=>{const m=G.mission;_next();const m2=G.mission;if(m2&&m2.step){m2.timer0=m2.timer;if(m2===m&&m2.si>0){G.big('STEP '+m2.si+'/'+m2.def.steps.length+' DONE','Next: '+m2.step.txt,'#7fbf5a',2.6);G.tone('triangle',660,0,.12,.05);G.tone('triangle',990,.1,.18,.05)}}};
+const _next=G.nextStep;G.nextStep=()=>{const m=G.mission;_next();const m2=G.mission;if(m2&&m2.step){m2.timer0=m2.timer;if(m2===m&&m2.si>0){if(G.stepDone)G.stepDone(m2);else{G.big('STEP '+m2.si+'/'+m2.def.steps.length+' DONE','Next: '+m2.step.txt,'#7fbf5a',2.6);G.tone('triangle',660,0,.12,.05);G.tone('triangle',990,.1,.18,.05)}}}};
 const _complete=G.completeMission;G.completeMission=()=>{const m=G.mission;if(!m)return;
   if(m.g==='tutorial'){G.mission=null;G.S.tut=1;const pts=G.award(m.def.pts,null);G.big('TUTORIAL COMPLETE','+'+fmt(pts)+' gold  ·  Watch your purse at the top fill up!','#7fbf5a',4.5);G.sfx.good();logIt(m.def.title,'Complete',1,pts);for(const v of G.vehs)v.mark=0;
     setTimeout(()=>G.msg('🔔 Quest bells ring when someone needs a hero. Follow the top line to one and press E.','#7ec4e0',7),2600);if(G.set.autosave)G.save(true);return}
@@ -1733,7 +1733,7 @@ const _complete=G.completeMission;G.completeMission=()=>{const m=G.mission;if(!m
 const FAILTXT={'Out of time':'You ran out of time','The ride is done for':'Your ride was done for','No boats here':'There was no boat nearby','POOF. Too slow - the curse caught up':'You rode too slowly and the curse caught up'};
 let failCard=null;
 const _fail=G.failMission;G.failMission=why=>{const m=G.mission;if(!m)return;let w=FAILTXT[why]||why||'Something went wrong';_fail(w);G.big('QUEST FAILED',w,'#e0533d',3.5);logIt(m.def.title,'Failed: '+w,0);
-  clearTimeout(failCard);failCard=setTimeout(()=>{if(G.mode!=='play'||ui.isOpen()||G.mission)return;ui.dismissable=1;ui.open(`<h2 style="color:var(--hot)">Quest failed</h2><p><b>${esc(m.def.title)}</b>: ${esc(w)}.</p><p class="sub">No penalty except the lost time. You can try it again right now or come back later to the same quest bell.</p><div class="row"><button class="b p" id="rt">↻ Retry now</button><button class="b" id="ok">OK</button></div>`);
+  clearTimeout(failCard);failCard=setTimeout(()=>{if(G.mode!=='play'||ui.isOpen()||G.mission)return;ui.dismissable=1;ui.open(`<h2 style="color:var(--hot)">Quest failed</h2><p><b>${esc(m.def.title)}</b>: ${esc(w)}.</p><p class="sub">No penalty except the lost time. You can try it again right now, or come back to it later.</p><div class="row"><button class="b p" id="rt">↻ Retry now</button><button class="b" id="ok">OK</button></div>`);
     bindC('#rt',()=>{ui.close();if(!G.mission)G.startMission(m.def,m.g)});bindC('#ok',()=>ui.close())},1900)};
 const _die=G.die;G.die=(p,kind)=>{const was=p.dead;_die(p,kind);if(!was&&p.dead&&p.id===0&&G.mission)G.failMission('You were knocked out')};
 
@@ -1811,12 +1811,12 @@ const _dr=ui.drawer;ui.drawer=page=>{_dr(page);if(page)return;const h=card.query
 /* ---------- pause: mission log + how to play ---------- */
 ui.log=()=>{ui.dismissable=1;const L=LOG();const o=G.objInfo();ui.open(`<h2>Quest log</h2>${activeHtml()}<div class="logl" style="margin-top:12px">${L.length?L.map(e=>`<div class="it"><span><b>${esc(e.title)}</b> <small class="sub">${esc(e.city)}</small><br><span class="${e.ok?'ok':'bad'}">${esc(e.res)}</span></span><span>${e.pts?'+'+fmt(e.pts):''}</span></div>`).join(''):'<p class="sub">Nothing yet. Answer a ringing quest bell or start a mount job (J).</p>'}</div><div class="row"><button class="b" id="bk">◀ Back</button></div>`);
   bindC('#aGo',()=>ui.close());bindC('#aQ',()=>{ui.close();if(G.mission)G.failMission('You abandoned the quest');else if(G.job)G.endJob('clocked out')});bindC('#bk',()=>ui.pause())};
-const HOW=[['🏆','The goal','The dragon Nightglass stole the Great Lantern and the monster clans woke up. Earn gold to free each realm; the bar at the top shows how close you are. Freeing a realm opens the next.'],
+const HOW=[['🏆','The goal','The dragon Nightglass stole the Great Lantern and the monster clans woke up. The ★ main quest, The Great Lantern, runs through all five realms: five objectives in each, posted all over town. Earn gold to free each realm (the bar at the top); freeing one opens the next.'],
   ['🛡️','Banners and standing','Every group (the Watch, the townsfolk, the thieves and each monster kind) has a banner post in its colour with jobs. A job makes that group like you more and its rivals less. ☰ → Standing shows where you stand.'],
-  ['🔔','Quest bells: gold and teal','GOLD bells ring with story quests (smash, grab, sneak, hunt, defend, race, rescue), TEAL ones with quick side jobs. Walk up, press E, read the card, Accept.'],
-  ['🧭','Follow the top line','The gold bar at the top always says what to do next, how far it is, and the time left. The big arrow points the way.'],
+  ['🔔','Who gives quests','The ★ main quest: notice boards, the town crier, the tavern keeper, gold bells and passers-by who wave you over. GOLD bells ring with story quests, TEAL ones with side jobs; shops, passers-by and cart drivers have small paid jobs. Walk up, press E, read the card, Accept.'],
+  ['🧭','Follow the top line','The bar at the top always says what to do next and how far it is. Finish a step and a Done card says what is next; the big arrow already points there. ☰ → Quest log lists everything, with Show me.'],
   ['🐴','Borrow a mount','Walk up to any horse, cart, boat or landed griffin and press E. Point the stick (or keys) where you want to go: a small push walks, a full push gallops; let go to stop. Riders get grumpy, the Watch notices, and taking a monster clan\'s mount angers that clan. On a hired coach, healer\'s cart, bucket wagon or Watch horse, press J for a job.'],
-  ['🛡','Notoriety','Top of the screen: 6 shields. Watchmen, then knights, then the royal cavalry come after you. Get out of sight to slip away, or ride into the tack shop for new colors.'],
+  ['🛡','Notoriety','Top of the screen: 6 shields. Watchmen, then knights, then the royal cavalry come after you. Get out of sight to slip away, or ride into the wagon painter for new colours.'],
   ['⚔️','Fighting','Space attacks: fists, sword, crossbow, bows, fire staff, wands and fizz bombs (Q to switch). Knocked-down folk get back up. G = pickpocket, if you dare.'],
   ['🐉','Monsters and dragons','Goblins and kobolds, skeletons, wolf-folk and trolls, orcs and vampires each hold part of every realm. Finish 2 quests in a realm to open its Grand Quest, where a dragon waits.'],
   ['🏠','Hideout + stable','Ride a mount into your hideout to keep it. Saddler\'s bench = upgrades. The bed saves.'],
@@ -1960,7 +1960,7 @@ G.carStage=v=>{if(v.hp<=0)return v.blaze?'BUCKING - GET OFF (E)!':'SPENT - press
 const _dmg=G.dmgVeh;G.dmgVeh=(v,d,by)=>{if(v.wreck||v.hp<=0)return;const s0=stageN(v),alive=v.hp>0;_dmg(v,ground(v)&&by==null?d*1.25:d,by);if(!ground(v))return;
   const s=stageN(v),drv=G.P.find(p=>p.veh===v);
   if(s>s0&&v.hp>0){if(drv||R()<.4)G.text(v,['','TIRED','WINDED','SORE','THROWN SHOE!','EXHAUSTED!'][s],s>=4?'#e0533d':'#f0c040');if(s>=4&&!v.flat)v.flat=R()<.5?-1:1;
-    if(drv&&s>=2)G.msg(['','','Your mount is winded','Your mount is sore - it handles worse','Thrown shoe! It pulls to one side and stumbles','Exhausted! Rest it at the stables or get off'][s]+(s<5?' · the stables or tack shop fix it':''),s>=4?'#e0533d':'#f08a24',2.6)}
+    if(drv&&s>=2)G.msg(['','','Your mount is winded','Your mount is sore - it handles worse','Thrown shoe! It pulls to one side and stumbles','Exhausted! Rest it at the stables or get off'][s]+(s<5?' · the stables or the wagon painter fix it':''),s>=4?'#e0533d':'#f08a24',2.6)}
   if(alive&&v.hp<=0){v.deadEng=1;v.wt=0;const blaze=v.burn>0||d>45||R()<.5;if(blaze){v.blaze=1;v.fire=5.5}else{v.fire=0;v.out=1}
     if(['lane','cop','chase','race','derby','cg'].includes(v.ai)){v.ai='knock';v.driver=0}G.tone('sawtooth',110,0,.5,.05,35);G.puff(v,'#555',8,50);
     G.text(v,blaze?'BUCKING!':'SPENT',blaze?'#e0533d':'#aaa');if(drv)G.big(blaze?'BUCKING!':'SPENT',blaze?'Get off NOW (E) - it\'s about to kick!':'This ride is done in. Press E to get off','#e0533d',2.6)}};
@@ -2004,7 +2004,7 @@ const M=d=>Math.round(d/TS*5);
 const CATS={obj:['🎯','Current objective'],story:['🔔','Story quests (bells)'],jobs:['🐴','Mount jobs'],side:['🏇','Side activities'],shops:['🛒','Shops'],home:['🏠','Hideout + stable'],travel:['🐎','Travel'],stunt:['🪵','Leaps'],coll:['⭐','Collectibles']};
 let filt={};try{filt=JSON.parse(localStorage.getItem('lanternmoor.mapFilt')||'{}')||{}}catch(e){}
 const saveF=()=>{try{localStorage.setItem('lanternmoor.mapFilt',JSON.stringify(filt))}catch(e){}};
-const PL={paint:['🎨','Tack shop','Ride in: new colors, full rest, the Watch loses you'],wash:['🐴','Stables','Ride in: full rest for 100, keeps your colors, 10 min well-groomed bonus (witnesses notice you less)'],tow:['🪙','Horse market','Ride in: sell your mount for gold'],news:['⚒️','Blacksmith','Walk in: arms and armour'],pizza:['🍲','Tavern','Walk in: hot food heals. Owl post starts here'],hospital:['🧪','Apothecary','Walk in: full heal. Healer\'s carts wait outside'],police:['🛡️','Watch house','Walk in: pay fines. Watch horses outside'],fire:['🪣','Bucket brigade','Bucket wagons for the bucket brigade job']};
+const PL={paint:['🎨','Wagon Painter','Ride in: new colours, full rest, the Watch loses you. Walk in for work'],wash:['🐴','Stables','Ride in: full rest for 100, keeps your colours, 10 min well-groomed bonus. Walk in to rent a horse or for work'],tow:['🪙','Horse market','Ride in: sell your mount for gold'],news:['⚒️','Blacksmith','Walk in: arms and armour'],pizza:['🍲','Tavern','Walk in: hot food heals. Owl post starts here'],hospital:['🧪','Apothecary','Walk in: full heal. Healer\'s carts wait outside'],police:['🛡️','Watch house','Walk in: pay fines. Watch horses outside'],fire:['🪣','Bucket brigade','Bucket wagons for the bucket brigade job']};
 const JOBV={taxi:['🐴','Hired coach','Climb on, press J: coach shift'],ambulance:['🧪','Healer\'s cart','Climb on, press J: help the hurt'],fire:['🪣','Bucket wagon','Climb on, press J: bucket brigade'],police:['🛡️','Watch horse','Climb on, press J: bounty patrol']};
 G.mapIcons=()=>{const L=[],p=G.P[0],add=(cat,x,y,ic,label,desc,o)=>L.push(Object.assign({cat,x,y,ic,label,desc},o||{}));if(!G.M||!p)return L;
   const g=G.gpsTarget();if(g)add('obj',g.x,g.y,'🎯','Current objective',(G.objInfo&&G.objInfo()||{}).txt||g.label||'',{big:1,col:g.col});
@@ -2316,7 +2316,7 @@ const stepSpikes=dt=>{for(const s of G.spikes){s.life-=dt;const c=Math.cos(s.ang
       if(s.by==='cop'&&isCop(v))continue;if(hyp(v.vx||0,v.vy||0)<30)continue;
       if(v.up&&v.up.tires){if(!v.tireMsg){v.tireMsg=1;G.text(v,'IRON SHOES','#7fbf5a')}continue}
       v.spiked=1;v.flat=v.flat||(R()<.5?-1:1);G.dmgVeh(v,8,s.by==='p'?'p':null);G.text(v,'OUCH!','#f0c040');G.noise(.5,.12,5000);G.puff(v,'#ddd',6,60);
-      const drv=G.P.find(q=>q.veh===v);if(drv)G.msg('Caltrops! Your mount is limping. The stables or tack shop fix it','#f08a24',2.6)}}
+      const drv=G.P.find(q=>q.veh===v);if(drv)G.msg('Caltrops! Your mount is limping. The stables or the wagon painter fix it','#f08a24',2.6)}}
   G.spikes=G.spikes.filter(s=>s.life>0)};
 const _drive=G.drive;G.drive=(v,I,dt)=>{if(v.stall>0){v.stall-=dt;I={};if(R()<.1)G.parts.push({x:v.x,y:v.y,vx:(R()-.5)*30,vy:-30,life:.4,max:.4,col:'#7ec4e0',sz:3,glow:1})}_drive(v,I,dt);
   if(v.spiked&&!VT[v.t].water){const top=VT[v.t].top*.55;if(v.spd>top)v.spd=Math.max(top,v.spd-260*dt);if(Math.abs(v.spd)>60&&R()<.5)G.parts.push({x:v.x-Math.cos(v.ang)*VT[v.t].len*.4,y:v.y-Math.sin(v.ang)*VT[v.t].len*.4,vx:(R()-.5)*60,vy:(R()-.5)*60,life:.2,max:.2,col:'#f0c040',sz:2,glow:1})}};
@@ -2774,7 +2774,7 @@ const gang=()=>pick(G.gangsHere());
 G.makeSide=(ph,lvl)=>{const S=G.S,k=pick(['courier','courier','pickup','sprint','wreck','escort']),who=pick(CLIENTS),tier=1+(lvl||0)*.15;let d;
   if(ph.island&&G.islandJob)return G.islandJob(ph);
   if(k==='courier'){const a=road(ph,250,500),b=road(a,700,1200);d={title:pick(['Hot Parcel','Fragile, This Side Up','Rush Order','Lunch Run']),intro:'Got a package that needs to move. Grab it from the marked spot and get it across town before the clock runs out. Don\'t shake it.',steps:[{k:'go',to:a,txt:'Pick up the package (marked)'},{k:'go',to:b,veh:1,t:55,txt:'Ride the package to the drop-off'}],pts:1800}}
-  else if(k==='pickup'){const vt=pick(['sports','muscle','pickup','van']);d={title:pick(['Runaway Mount','Borrowed Hooves','The Wrong Stable']),intro:'My '+VT[vt].n.toLowerCase()+' wandered off. Bring it to the tack shop, no scratches.',steps:[{k:'steal',vt,txt:'Find the marked '+VT[vt].n},{k:'deliver',to:'paint',txt:'Bring it to the tack shop'}],pts:2200,type:'Race'}}
+  else if(k==='pickup'){const vt=pick(['sports','muscle','pickup','van']);d={title:pick(['Runaway Mount','Borrowed Hooves','The Wrong Stable']),intro:'My '+VT[vt].n.toLowerCase()+' wandered off. Bring it to the wagon painter, no scratches.',steps:[{k:'steal',vt,txt:'Find the marked '+VT[vt].n},{k:'deliver',to:'paint',txt:'Bring it to the wagon painter'}],pts:2200,type:'Race'}}
   else if(k==='sprint'){const pts=[];let o=road(ph,300,500);for(let i=0;i<4;i++){pts.push(o);o=road(o,350,600)}d={title:pick(['Sprint Series','Lantern Runner','Corner Cutter']),intro:'Road sprint. Four markers, no waiting. Bring your own mount. Win and I pay.',steps:[{k:'go',to:pts[0],txt:'Get a mount and reach the start line'}].concat(pts.slice(1).map((q,i)=>({k:'go',to:q,veh:1,t:22,txt:'Sprint: marker '+(i+1)+' of 3'}))),pts:2400,type:'Race'}}
   else if(k==='wreck'){const g=gang();d={title:pick(['Wheel Breaker','Cart Wreck','Road Clearing']),intro:'The '+D.GANGS[g].n+' keep parking their carts in front of my shop. Wreck them. Then lose the Watch.',steps:[{k:'wreck',n:2+(R()<.4?1:0),txt:'Wreck the marked monster carts'},{k:'lose',txt:'Lose the Watch'}],pts:2600,sideG:g,type:'Smash'}}
   else{const b=road(ph,1300,1900);d={title:pick(['Escort Duty','The Long Way Home','Very Important Merchant']),intro:'My client is crossing town in the merchant\'s carriage. Some monsters want to say hello with their carts. Stay close and keep that carriage in one piece.',steps:[{k:'escort',to:b,txt:'Escort the client\'s carriage to the drop-off (stay close)'}],pts:3200,type:'Escort'}}
@@ -3180,7 +3180,7 @@ const destList=p=>{const L=[],add=(label,o,sub)=>{if(!o)return;const d=hyp(o.x-p
   const j=G.nearestJob&&G.nearestJob();if(j)add('Nearest quest',j,j.label);
   const h=G.placeOf&&G.placeOf('garage');if(h)add('Your hideout',h.out);
   const L2=G.city&&G.city.districts;if(L2)L2.forEach((d,z)=>{const r=G.zoneRect(z);const s=(G.lineStops&&G.lineStops()[z])||{x:r.cx,y:r.cy};add(d.n,s,'District')});
-  for(const k of['hospital','news','pizza','paint','depot']){const pl=G.placeOf&&G.placeOf(k);if(pl)add({hospital:'Apothecary',news:'Blacksmith',pizza:'Tavern',paint:'Tack shop',depot:'Coaching Inn'}[k],pl.out)}
+  for(const k of['hospital','news','pizza','paint','depot']){const pl=G.placeOf&&G.placeOf(k);if(pl)add({hospital:'Apothecary',news:'Blacksmith',pizza:'Tavern',paint:'Wagon Painter',depot:'Coaching Inn'}[k],pl.out)}
   return L};
 const chooseDest=()=>{const c=G.cab,p=c.p;const L=destList(p);ui.menu('Hired coach - where to?  ('+fmt(pts())+' gold)',L.map(o=>({label:o.label,sub:o.fare+' gold · '+o.sub,disabled:pts()<o.fare,fn:()=>chooseMode(o)})).concat([{label:'Never mind',sub:'Climb out of the coach',fn:()=>leaveCab('Maybe next time.')}]))};
 const chooseMode=o=>{ui.menu('Coach to '+o.label+' · '+o.fare+' gold',[{label:'🐴 Ride along',sub:'Watch the town go by. Press E any time to skip.',fn:()=>startRide(o,false)},{label:'⏩ Skip the ride',sub:'Quick fade, you are there.',fn:()=>startRide(o,true)},{label:'◀ Pick another stop',sub:'',fn:()=>chooseDest()}])};
@@ -3369,8 +3369,10 @@ if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.
 })();
 
 </script>
-<script src="lm-world.js?v=4"></script>
-<script src="lm-factions.js?v=4"></script>
+<script src="lm-world.js?v=5"></script>
+<script src="lm-factions.js?v=5"></script>
+<script src="lm-quests.js?v=1"></script>
+<script src="lm-town.js?v=1"></script>
 <script src="shelf.js"></script>
 <script src="lobby.js"></script>
 <script>(function(){if(/\/games\//.test(location.pathname)){var s=document.createElement("script");s.src="../../arcade-report.js";document.head.appendChild(s)}})();</script>

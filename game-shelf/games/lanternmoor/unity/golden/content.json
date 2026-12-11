@@ -1,4 +1,225 @@
 {
+ "MAIN": {
+  "title": "The Great Lantern",
+  "end": "The Great Lantern burns again. Its light runs down the King's Road from Frosthollow to Thornwick, and every bell in five realms rings at once.",
+  "chapters": [
+   {
+    "n": "The Night the Lantern Went Out",
+    "intro": "Nightglass stole the Great Lantern and broke it into shards. Find out where the first one went.",
+    "obj": [
+     {
+      "q": [
+       "kings",
+       0
+      ],
+      "z": 4,
+      "lead": "The night the Lantern went dark, the skeletons stole the cathedral bell. Abbess Wren says the bell rang when the thief flew past."
+     },
+     {
+      "q": [
+       "rats",
+       0
+      ],
+      "z": 0,
+      "lead": "The bell rang toward the river, but the trolls have shut the river road with toll barricades. Open it."
+     },
+     {
+      "q": [
+       "rats",
+       1
+      ],
+      "z": 3,
+      "lead": "The road is open. The miller's grain cart can reach the far market, where a trader saw the thief. Keep it safe."
+     },
+     {
+      "q": [
+       "rats",
+       2
+      ],
+      "z": 2,
+      "lead": "The trader says Princess Elowen saw the thief's face, and the trolls hold her in the bridge keep. Row out and free her."
+     },
+     {
+      "q": "dragon",
+      "z": 1,
+      "lead": "Princess Elowen saw it: Ashgrin the Ember Dragon carried the first Lantern Shard to the old tower."
+     }
+    ]
+   },
+   {
+    "n": "False Lights",
+    "intro": "Ships off Saltmere keep seeing a lantern glow. One of those lights might be the second shard.",
+    "obj": [
+     {
+      "q": [
+       "sharks",
+       0
+      ],
+      "z": 5,
+      "lead": "A lantern glows on the cliffs every night. Is it a shard of the Great Lantern, or kobold wreckers?"
+     },
+     {
+      "q": [
+       "board",
+       0
+      ],
+      "z": 2,
+      "lead": "Only false lanterns. But a skeleton smuggler fled the cliffs with a cart of nets, and something in them glows."
+     },
+     {
+      "q": [
+       "board",
+       1
+      ],
+      "z": 4,
+      "lead": "The glowing thing was a sea-shell from the Drowned Crew's cove, and the Crew is marching on the harbor to get it back."
+     },
+     {
+      "q": [
+       "royals",
+       0
+      ],
+      "z": 1,
+      "lead": "The Drowned Crew serves Countess Morvane. Her Moon Locket holds a sliver of Lantern light. Lift it at her ball."
+     },
+     {
+      "q": "dragon",
+      "z": 3,
+      "lead": "The locket's light points out to sea: Brinescale the Sea Wyrm sleeps on the second shard."
+     }
+    ]
+   },
+   {
+    "n": "Under the Forge",
+    "intro": "Since the Lantern went out, the forges of Emberforge are going cold. Something under them is drinking the heat.",
+    "obj": [
+     {
+      "q": [
+       "union",
+       0
+      ],
+      "z": 4,
+      "lead": "The forges are going cold. Rush a glowing ember-stone to the forge before it cracks."
+     },
+     {
+      "q": [
+       "rust",
+       0
+      ],
+      "z": 5,
+      "lead": "The ember-stone came off the Cinder Boar's back, and its ember burns like Lantern fire. Hunt the boar."
+     },
+     {
+      "q": [
+       "union",
+       1
+      ],
+      "z": 0,
+      "lead": "The boar's ember smells of drake. The kobolds keep a map of the cave-drake's tunnels. Take it, unseen."
+     },
+     {
+      "q": [
+       "foundry",
+       0
+      ],
+      "z": 3,
+      "lead": "The map shows the tunnels open under the Ironjaw war camp. Flatten the camp to get in."
+     },
+     {
+      "q": "dragon",
+      "z": 2,
+      "lead": "Cinderjaw the Cave-Drake sleeps under the forge with the third shard. Lure it into the open."
+     }
+    ]
+   },
+   {
+    "n": "The Golden Scale",
+    "intro": "A star fell on the dunes of Sandreach the night the Lantern broke. Everybody wants it.",
+    "obj": [
+     {
+      "q": [
+       "jackpot",
+       0
+      ],
+      "z": 1,
+      "lead": "Queen Zizzik says her riders saw a falling star land in the dunes. Beat them to the oasis and she will tell you where."
+     },
+     {
+      "q": [
+       "dust",
+       0
+      ],
+      "z": 4,
+      "lead": "The star fell where the Dustfang alpha hunts. It carried the glowing thing to its den. Hunt it."
+     },
+     {
+      "q": [
+       "jackpot",
+       1
+      ],
+      "z": 0,
+      "lead": "No star in the den, only a torn spice sack. The Dune Goblins sell that spice behind the bazaar."
+     },
+     {
+      "q": [
+       "jackpot",
+       2
+      ],
+      "z": 2,
+      "lead": "The goblins sold the \"star\" to a spice caravan, and now the caravan is lost in goblin country. Lead it home."
+     },
+     {
+      "q": "dragon",
+      "z": 3,
+      "lead": "The caravan's prize is a golden dragon scale, still warm. Sunscorch the Golden hides the fourth shard in a mirage."
+     }
+    ]
+   },
+   {
+    "n": "Nightglass",
+    "intro": "Four shards found. Nightglass and the Lantern's flame wait somewhere in the snow of Frosthollow.",
+    "obj": [
+     {
+      "q": [
+       "wolves",
+       0
+      ],
+      "z": 2,
+      "lead": "The fishers can't row out to look for Nightglass while a frost bear wrecks their huts. Hunt it."
+     },
+     {
+      "q": [
+       "white",
+       0
+      ],
+      "z": 0,
+      "lead": "From the boats the fishers saw Grimhold orcs hauling the town's winter food toward the Pale Keep. Stop them."
+     },
+     {
+      "q": [
+       "wolves",
+       1
+      ],
+      "z": 5,
+      "lead": "The orcs' wagon held the healer's medicine chest too, and a wolf-rider snatched it into the pines."
+     },
+     {
+      "q": [
+       "wolves",
+       2
+      ],
+      "z": 3,
+      "lead": "The healer says the woodcutters up the pine road saw the dragon land. They are snowed in. Bring them home."
+     },
+     {
+      "q": "dragon",
+      "z": 1,
+      "lead": "Nightglass waits on the Pale Keep with the Great Lantern's flame. Light the Lantern again."
+     }
+    ]
+   }
+  ]
+ },
  "FACTIONS": {
   "crown": {
    "n": "The Crown and the Watch",
@@ -400,7 +621,7 @@
     {
      "k": "deliver",
      "to": "paint",
-     "txt": "Ride it to the tack shop for new colours"
+     "txt": "Ride it to the wagon painter for new colours"
     },
     {
      "k": "lose",
