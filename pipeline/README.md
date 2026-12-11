@@ -18,6 +18,7 @@ can stick them in a repo and start sharpening them with each check, positive fee
 | **Builder** | An agent that writes the game. It may be the same agent through stages 2 to 6 and 10. |
 | **Fresh reviewer** | A **new** agent that has never seen the build or its conversation. Used for the graphics review (5) and the fresh-eyes playtest (7), and to check a builder's claims. A builder never reviews its own work. |
 | **Tempo reviewer** | Hired Dec 4, 2026. Looks only at waiting: how long everyone else watches one player, and what they could be doing meanwhile (`briefs/11-less-waiting.md`). |
+| **Everyone** | Follows `briefs/12-first-attempt-bar.md` on every task: phone playtest as a stranger, look at every screenshot, the screen checklist, art direction for showpiece screens. Andy, Dec 11, 2026: "make sure future builders don't have to do it twice." |
 | **Scripts** | `checks/run-all.mjs` and the game's own tests. They run at every stage and cost no tokens. |
 
 ## The stages

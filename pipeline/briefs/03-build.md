@@ -68,5 +68,6 @@ all-bot games with no rule errors. The no-peek test passes. A two-tab online gam
 - **Secrets:** `config.js` holds the Supabase URL and the **publishable** key only, which is public by design. Never
   put the `sb_secret` key (or a service_role key) in `config.js` or any file. The kit gate fails if one appears.
 - **Edit in place** with the smallest change that does the job; never regenerate, simplify or rewrite a game.
+- **The first-attempt bar:** before you report anything, follow `pipeline/briefs/12-first-attempt-bar.md` (phone playtest as a stranger, look at every screenshot, the screen checklist, art direction for showpiece screens).
 - **The gates:** `node /home/claude/shelf-repo/pipeline/checks/run-all.mjs <game folder>`. Lessons from every game so
   far: `/home/claude/shelf-repo/pipeline/LESSONS.md`. Read it before you start.
