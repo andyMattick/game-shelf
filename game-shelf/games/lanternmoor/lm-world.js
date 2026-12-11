@@ -18,7 +18,7 @@ function markMap(M){if(!M||M.lmMarked)return;M.lmMarked=1;const DZ=M.DZ||[];cons
     if(d.cathedral){const c0=zc(z);const L=M.bld.filter(b=>inZ(b,z)&&!b.castle&&(b.kind==='tower'||b.kind==='shop')&&b.w>=TS*3).sort((a,b)=>hyp(a.cx-c0.x,a.cy-c0.y)-hyp(b.cx-c0.x,b.cy-c0.y));if(L[0]){L[0].cathedral=1;M.cathedral=L[0]}}
     if(d.stronghold)for(const b of M.bld)if(inZ(b,z)&&b.kind!=='special'){b.roof=['#5a4630','#4a3a28','#6a4a2a'][(b.seed*3)|0];b.wall='#6a5038';b.orc=1}});
   if(!M.cathedral){const L=M.bld.filter(b=>!b.castle&&b.kind==='tower').sort((a,b)=>hyp(a.cx-W/2,a.cy-W/2)-hyp(b.cx-W/2,b.cy-W/2));if(L[0]){L[0].cathedral=1;M.cathedral=L[0]}}
-  const cat=M.cathedral;if(cat){const L=M.bld.filter(b=>!b.castle&&!b.cathedral&&b.kind!=='special'&&hyp(b.cx-cat.cx,b.cy-cat.cy)>150).sort((a,b)=>hyp(a.cx-cat.cx,a.cy-cat.cy)-hyp(b.cx-cat.cx,b.cy-cat.cy));if(L[0]){L[0].crypt=1;L[0].roof='#4a4a58';M.crypt=L[0]}}
+  const cat=M.cathedral;if(cat){const L=M.bld.filter(b=>!b.castle&&!b.cathedral&&!b.sign&&!b.hall&&b.kind!=='special'&&hyp(b.cx-cat.cx,b.cy-cat.cy)>150).sort((a,b)=>hyp(a.cx-cat.cx,a.cy-cat.cy)-hyp(b.cx-cat.cx,b.cy-cat.cy));if(L[0]){L[0].crypt=1;L[0].roof='#4a4a58';M.crypt=L[0]}}
   const mz=1,L2=M.bld.filter(b=>inZ(b,mz)&&!b.castle&&!b.cathedral&&!b.crypt&&b.kind!=='special').sort((a,b)=>area(b)-area(a));if(L2[0]){L2[0].manor=1;L2[0].roof='#4a3050';M.manor=L2[0]}}
 const _ec=G.enterCity;G.enterCity=(...a)=>{_ec(...a);markMap(G.M);G.gateAt=null;G.dragonT=0;lastDragonPass=0};
 if(G.M)markMap(G.M);
@@ -269,7 +269,7 @@ const _hud=G.drawHud;G.drawHud=(vp,p)=>{_hud(vp,p);if(!G.M||p.room||p.cut||G.mod
   c.save();c.translate(ax,ay);c.rotate(a);c.scale(pul,pul);const s=big?1:.7;c.fillStyle=g.col;c.strokeStyle='#111';c.lineWidth=2.2;c.translate(-3*s,0);c.beginPath();c.moveTo(12*s,0);c.lineTo(3*s,-7.5*s);c.lineTo(3*s,-2.8*s);c.lineTo(-8*s,-2.8*s);c.lineTo(-8*s,2.8*s);c.lineTo(3*s,2.8*s);c.lineTo(3*s,7.5*s);c.closePath();c.fill();c.stroke();c.restore();
   if(big){/* the distance sits just outside the rim by the arrow, or inside when that would leave the screen */let lx=mx+Math.cos(a)*(mr+16),ly=my+Math.sin(a)*(mr+12);if(lx<x0+24||lx>x0+w-24||ly<y0+10||ly>y0+h-10){lx=mx+Math.cos(a)*(R-22);ly=my+Math.sin(a)*(R-22)+1}c.save();c.font='bold 10px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';const tx=M5(d)+' m',tw=c.measureText(tx).width+8;c.fillStyle='rgba(10,11,16,.85)';c.beginPath();c.roundRect(lx-tw/2,ly-7,tw,14,6);c.fill();c.fillStyle='#fff';c.fillText(tx,lx,ly);c.restore()}};
 /* big map: the line from you to the target */
-G.drawRouteBig=(c,sc)=>{const p=G.P[0],g=G.gpsTarget();if(!p||!g)return;const r=G.navRoute(p,g)||[{x:p.x,y:p.y},g];c.save();c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=13;c.lineCap='round';c.lineJoin='round';c.beginPath();r.forEach((q,i)=>i?c.lineTo(q.x*sc,q.y*sc):c.moveTo(q.x*sc,q.y*sc));c.stroke();
+G.drawRouteBig=(c,sc)=>{const p=G.P[0],g=G.navTarget?G.navTarget(p):G.gpsTarget();if(!p||!g)return;const r=G.navRoute(p,g)||[{x:p.x,y:p.y},g];c.save();c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=13;c.lineCap='round';c.lineJoin='round';c.beginPath();r.forEach((q,i)=>i?c.lineTo(q.x*sc,q.y*sc):c.moveTo(q.x*sc,q.y*sc));c.stroke();
   c.strokeStyle=g.col||GOLDC;c.lineWidth=7;c.setLineDash([16,10]);c.stroke();c.restore()};
 /* rects the arrow must not sit under: the touch controls, the pill, the message card, the top bar, the minimap */
 let RECTS=[],rT=0;const ids=['tcStick','tcA','tcE','tcF','tcJ','prompt','bWpn','hud'];
@@ -277,13 +277,15 @@ const rects=vp=>{if(performance.now()-rT>30){rT=performance.now();RECTS=[];for(c
   const L=RECTS.slice();if(G.cardRect)L.push(G.cardRect);const mr=Math.min(86,vp.w*.11);L.push({x:vp.x+vp.w-2*mr-18,y:vp.y+vp.h-2*mr-18,w:2*mr,h:2*mr});L.push({x:vp.x,y:vp.y,w:vp.w,h:(G.stackB||G.hudB||60)-vp.y});return L};
 const hits=(L,x,y,r)=>L.some(q=>x+r>q.x&&x-r<q.x+q.w&&y+r>q.y&&y-r<q.y+q.h);
 G.navArrow=1;
-const drawNav=(vp,p)=>{if(!p.id)G.navDir=null;if(!G.M||p.room||p.cut||p.dead||G.mode!=='play'||G.ui&&G.ui.isOpen&&G.ui.isOpen())return;const g=G.gpsTarget();if(!g)return;const c=G.c,t=G.time,Z=G.zoomOf(vp),cam=p.cam,r=cam.rot||0;
+const drawNav=(vp,p)=>{if(!p.id)G.navDir=null;if(!G.M||p.room||p.cut||p.dead||G.mode!=='play'||G.ui&&G.ui.isOpen&&G.ui.isOpen())return;const g=G.navTarget?G.navTarget(p):G.gpsTarget();if(!g)return;/* Stage 1: between quests it points at the next goal too (lm-quests.js) */const c=G.c,t=G.time,Z=G.zoomOf(vp),cam=p.cam,r=cam.rot||0;
   const scr=(wx,wy)=>{const dx=wx-cam.x,dy=wy-cam.y;return{x:vp.x+vp.w/2+(dx*Math.cos(r)-dy*Math.sin(r))*Z,y:vp.y+vp.h/2-G.camLift(vp)+(dx*Math.sin(r)+dy*Math.cos(r))*Z}};
   const P0=scr(p.x,p.y),T=scr(g.x,g.y),d=hyp(g.x-p.x,g.y-p.y);if(d<110)return;const a=Math.atan2(T.y-P0.y,T.x-P0.x),touch=G.touchUI&&!G.two;if(!p.id){G.navDir=a;G.placePrompt&&G.placePrompt()}const L=rects(vp);
   /* the big arrow in front of the rider */
   /* the first distance from the rider where nothing covers it; if every spot is covered, the least covered one */
   const ov=(x,y,r)=>L.reduce((s,q)=>s+Math.max(0,Math.min(x+r,q.x+q.w)-Math.max(x-r,q.x))*Math.max(0,Math.min(y+r,q.y+q.h)-Math.max(y-r,q.y)),0);
-  let best=null,bo=1e9;for(const R of[76,62,92,48,108,126,146]){const x=P0.x+Math.cos(a)*R,y=P0.y+Math.sin(a)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;const o=ov(x,y,touch?24:20);if(o===0){best={x,y};break}if(o<bo){bo=o;best={x,y}}}
+  let best=null,bo=1e9,clear=0;for(const R of[76,62,92,48,108,126,146]){const x=P0.x+Math.cos(a)*R,y=P0.y+Math.sin(a)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;const o=ov(x,y,touch?24:20);if(o===0){best={x,y};clear=1;break}if(o<bo){bo=o;best={x,y}}}
+  /* everything in front is covered (a Done card or the quest line): put it just behind the rider, still pointing the way */
+  if(!clear)for(const R of[56,72,90]){const x=P0.x-Math.cos(a)*R,y=P0.y-Math.sin(a)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;if(ov(x,y,touch?24:20)===0){best={x,y};break}}
   if(!best)best={x:P0.x+Math.cos(a)*76,y:P0.y+Math.sin(a)*76};
   const sz=touch?1.25:1,pul=1+Math.sin(t*6)*.07;c.save();c.translate(best.x,best.y);c.rotate(a);c.scale(sz*pul,sz*pul);
   c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=6;c.fillStyle=g.col||GOLDC;c.strokeStyle='#120c06';c.lineWidth=4;c.lineJoin='round';/* a plain arrow (head and shaft) reads the right way at any angle; a dart shape looked like it pointed sideways */c.beginPath();c.moveTo(27,0);c.lineTo(4,-17);c.lineTo(4,-6.5);c.lineTo(-20,-6.5);c.lineTo(-20,6.5);c.lineTo(4,6.5);c.lineTo(4,17);c.closePath();c.stroke();c.shadowBlur=0;c.fill();

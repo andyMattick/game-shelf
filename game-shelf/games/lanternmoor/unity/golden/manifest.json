@@ -1,6 +1,6 @@
 {
  "game": "neon-asphalt",
- "made": "2026-12-10",
+ "made": "2026-12-11",
  "api": "api.js",
  "load": [
   "data.js",
@@ -10,11 +10,13 @@
  "actionTypes": [
   "fac",
   "heist",
+  "job",
   "quest",
   "travel"
  ],
  "effectKinds": [],
  "content": [
+  "MAIN",
   "FACTIONS",
   "RIVALS",
   "RANKS",
@@ -32,26 +34,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 63,
+   "steps": 69,
    "over": true,
-   "finalHash": "8689efbe",
+   "finalHash": "f4480a2e",
    "kb": 4
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 66,
+   "steps": 89,
    "over": true,
-   "finalHash": "6e7c034e",
-   "kb": 4
+   "finalHash": "315caad4",
+   "kb": 5
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 60,
+   "steps": 70,
    "over": true,
-   "finalHash": "a2951a08",
-   "kb": 3
+   "finalHash": "c65a5c95",
+   "kb": 4
   }
  ]
 }

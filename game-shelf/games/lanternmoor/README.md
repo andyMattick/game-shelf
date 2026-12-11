@@ -52,6 +52,8 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 | `lm-art.js` | All the art, drawn in code: mounts with walking legs, carts with turning wheels, villagers, monsters, dragons, buildings, ground |
 | `lm-factions.js` | Standing: group posts, their jobs and cards, perks and penalties by rank, the Standing page |
 | `lm-world.js` | New medieval pieces: landmarks, camp objects, quiet grabs, hunts, dragons, monster melee, vampires at night, touch controls |
+| `lm-quests.js` | Stage 1: the main quest's givers, the Done → next card, the next goal between quests, the chapter tab, ☰ → Quest log |
+| `lm-town.js` | Stage 1: the bakery and chandler, shop menus and shop jobs, the wagon painter's card, passers-by and cart drivers with quick jobs |
 | `shelf.js` | Shelf bridge: Continue card, pause sheet, back link, score pad result |
 | `config.js`, `net.js`, `save.js`, `lobby.js` | The shelf kit, unchanged |
 | `api.js` | Engine API for the pipeline checks and golden replays (the browser never loads it) |
@@ -102,10 +104,60 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 - A boat quest step no longer fails with "No boats here" when the pier boats are stored away (far off): it ties up a
   rowboat at the nearest water.
 
+## Stage 1 (Dec 10, 2026): clear missions and the main quest
+
+From Andy and Justin's suggestion box, (a) and (e). Andy: "The missions should be more clear. Once I do something, I
+should see where the next things are."
+
+- **The main quest, *The Great Lantern*** (data.js `MAIN`): one chapter per realm, five objectives each, 25 in all.
+  An objective is one of the existing story quests or the realm's dragon; each chapter uses the first quests of its
+  clans' chains in order, so nothing new was written and chains never jam. Each objective's notice is posted in its own
+  district, so a chapter takes you round the whole realm. Progress is read from the save (`NAP.main`, from `S.mis` and
+  `S.heists`): old saves show the right chapter with no migration. The other story quests stay on the gold bells.
+- **Many places hand out the main objective**: its notice board (in its district), the town crier (in the tavern
+  square), the tavern keeper (inside), the clan's gold bell, and a passer-by who waves you over when the others are far
+  (gold ★ bubble). The card says "★ MAIN QUEST · SALTMERE 3 OF 5 · Realm 2 of 5".
+- **Done → next** (lm-quests.js): finishing a step or a quest shows one short Done card at once ("✓ STEP 1 OF 2 DONE",
+  "★ MAIN QUEST 1 OF 5 DONE"), whose second line is the next step or goal with its live distance. The arrow, the
+  minimap marker and the quest line point at it in the same frame. Stale step banners are dropped instead of queued.
+  Story text cards wait until the Done card has had its moment. When everything in front of the rider is covered, the
+  arrow sits just behind the rider, still pointing the way.
+- **Never no target**: between quests the quest line, the arrow, the minimap (with its road line) and the big map point
+  at the next main objective's nearest giver; when a chapter is done, at the King's Road to the next realm; when that
+  realm is locked, at the nearest paid work. The minimap also shows the nearest one or two job givers, smaller, in
+  their own colours. A small tab under the quest line reads "★ Realm 2 of 5 · Saltmere · 3 of 5".
+- **☰ → Quest log** (first tile; Pause → Quest log too): the quest you are on with every step (✓ done, ▶ now, ○ later),
+  the main chapter, jobs by group, side jobs, the realm's other story bells and what you did. Every entry has Show me,
+  which pins the arrow there until you arrive.
+- **Halls and taverns** (lm-factions.js, data.js `HALLS`): each group gives its jobs at its banner post and at two halls
+  or taverns inside its own part of the realm (monster kinds: their quarters of the map; the Watch: the castle and the
+  gate; townsfolk: the tavern square and the farms; thieves: by the wagon painter and the horse market). Only the posts
+  are on the minimap; all of them are on the big map.
+- **Group gear** (data.js `GEAR`): each group sells its own arms from Friendly (for example the Watch's Heavy Crossbow,
+  the trolls' Thunder Wand) and its own mount from Trusted (a Cavalry Horse, a Great Ram...), at its post and halls. The
+  job card shows it under the standing changes; the Standing page lists it for every group.
+- **Shops** (lm-town.js, data.js `SHOPS`): a new bakery and chandler in every realm, and the stables and wagon painter
+  can now be walked into. Walking into any shop opens its menu: what it sells, and its work. Seven shops give 14 small
+  jobs paid in gold (courier rounds, fetching carts, lighting lanterns, a chase, a brawl, a rescue, a race, a smash and
+  grab), run as teal side jobs.
+- **The wagon painter** (the old tack shop): ride a cart or horse in, pick new colours, pay a fee that grows with your
+  notoriety (150, or 300 + 250 a shield), and the Watch loses you. A tip points at it the first time a chase gets to two
+  shields.
+- **Quick jobs**: passers-by and cart drivers sometimes wave you over (teal "!"): a lost cat, an urgent letter, goose
+  thieves, or driving someone's cart to the horse market.
+- **Engine API**: the bot does the main objective first when it picks a story quest; a campaign now ends when the five
+  realms are free *and* the main quest is done. `tests/sim.js` checks every kind of player finishes the main quest in at
+  least 85% of runs. The goldens were regenerated.
+
 ## Tests
 
 `NODE_PATH=$(npm root -g) node tests/<file>`: `smoke.js` (phone, landscape, desktop: start, ride, fight, rescue quest,
 notoriety, save, reload, continue), `save.js`, `quests.js` (all 45 story quests, 5 Grand Quests and 40 group jobs play to the end; group jobs in every realm where the group lives, and standing moves the way the card says),
 `terms.js` (no city-crime words left in anything a player can read), `sim.js` and `pacing-test.js` (1,000 campaigns, split between a story-first player and players who side with each group; every kind must finish),
 `sound.js` (iPhone: sound unlocks on the first tap, silent-switch loop, hooves reach the audio graph, ☰ → Sound), `nav.js` (quest target colours, road route, arrow, steps, idle bell), `borrow.js` (walk up to one of every kind of mount and take it; ridden, Watch and clan mounts; the landed Watch griffin; the exceptions and their messages),
+`stage1.js` (phone and landscape as a first-time player: the next goal between quests, the Quest log and Show me, every
+giver of the main objective, the Done card with the next step and distance in the same frame, chapter to the next
+realm; in every realm three job places per group inside its turf, five notices in five districts, the new shops;
+gear unlocking, every shop's menu, all 14 shop jobs and the quick jobs played to the end and paid, the wagon painter;
+an old save without Stage 1 fields loads at the right chapter),
 `engine.js`, `video.js` (phone video), `make-cover.js`. Plus `node shelf-repo/pipeline/checks/run-all.mjs <folder>`.

@@ -80,6 +80,23 @@ const NAP = {
   caught(S) { S.mult = Math.max(1, S.mult - 1); const fine = Math.min(S.pts[S.city], 1500); S.pts[S.city] -= fine; return fine; },
   /* knocked out: a life and the multiplier */
   knockedOut(S) { S.lives--; S.mult = 1; return S.lives >= 0; },
+  /* the main quest (data.js MAIN), read from the save: an objective is done when its clan's chain has passed it, or
+     when the realm's dragon is beaten. Returns every chapter with its objectives and the first one not yet done */
+  objDone(S, ci, o) { return o.q === 'dragon' ? !!(S.heists && S.heists[D().CITIES[ci].id]) : ((S.mis && S.mis[o.q[0]]) || 0) > o.q[1]; },
+  main(S) {
+    const out = { chapters: [], done: 0, total: 0, cur: null };
+    D().MAIN.chapters.forEach((ch, ci) => {
+      const objs = ch.obj.map((o, k) => ({ ci, k, o, done: NAP.objDone(S, ci, o) })), n = objs.filter(x => x.done).length;
+      const next = objs.find(x => !x.done) || null;
+      out.chapters.push({ ci, n, of: objs.length, objs, next, open: S.unlocked.includes(ci), complete: !next });
+      out.done += n; out.total += objs.length;
+      if (!out.cur && next) out.cur = next;
+    });
+    out.complete = out.done === out.total;
+    return out;
+  },
+  /* the main objective to do in this realm (null if its chapter is done) */
+  mainHere(S) { const ch = NAP.main(S).chapters[S.city]; return ch && ch.next; },
   questsLeft(S) { const L = []; for (const g of NAP.gangsOf(S.city)) { const n = S.mis[g] || 0, ch = NAP.chain(g); if (n < ch.length) L.push({ g, n, def: ch[n] }); } return L; }
 };
 root.NAP = NAP;
