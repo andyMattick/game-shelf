@@ -184,6 +184,10 @@ window.ARCADE_UPDATES = {
  ],
  "pinwheel": [
   {
+   "date": "2026-12-11",
+   "text": "Five new ways to earn with trade-offs, an income breakdown, and varied booking requests with clear booking confirmation"
+  },
+  {
    "date": "2026-12-10",
    "text": "The party cake goes away when the party ends, and the shop highlights what your bookings need"
   },
@@ -210,10 +214,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-09",
    "text": "Lane bookings and lane schedule, every button works, Your list and on-fire cards, sorted closing report, celebrations, camera Center"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Watchable bowling turns (each guest bowls their own frames), a 24-minute day with 10-15 games per lane, lanes and guests clear at closing"
   }
  ]
 };
