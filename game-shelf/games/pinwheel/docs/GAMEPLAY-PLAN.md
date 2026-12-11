@@ -664,3 +664,10 @@ rink or theater exists.
   (bowling, mini golf and a kids' film). Pay scales with stars like the rest. In free play and sandbox they are offered
   when you own or can build what they need; on a campaign map only for what the map builds itself. Coach Spare suggests
   building the attraction when a big one is on the board.
+
+## 18. More ways to earn, and booking requests that feel different (BUILT, Dec 10 2026)
+
+Five new earners, each with a catch, and income by source in the closing report and Data > Money; booking requests that
+do not repeat, can be turned down, carry twists and confirm clearly. See README "Dec 10, 2026: more ways to earn".
+Next, if Andy wants: gift cards (cash now, redeemed later), a recurring league ("3 Thursdays in a row" booked at once),
+and cosmic surge pricing as a player choice.

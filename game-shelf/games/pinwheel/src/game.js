@@ -339,6 +339,7 @@
       const logHtml = Object.keys(LOG_NAMES).filter(k => cats[k]).map(k => `<details style="text-align:left;margin:3px 0"><summary style="cursor:pointer"><b>${LOG_NAMES[k]}</b> <span class="muted">(${cats[k].length})</span></summary>${cats[k].slice(-40).map(e => `<div class="review"><span class="muted">${Sim.clockOf ? Sim.clockOf(e.t) : ''}</span> ${e.icon} ${e.text}</div>`).join('')}</details>`).join('');
       return `<div class="rpt"><h2>Day ${r.day}: closing time</h2><p style="margin:2px 0 8px;font-size:17px"><b>${J.headline}</b></p>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px"><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Money made</div><div class="${r.net >= 0 ? 'pos' : 'neg'}" style="font-size:26px;font-weight:800">${money(r.net)}</div></div><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Guest rating</div><div style="font-size:26px;font-weight:800">${J.rating} <span class="${rc >= 0 ? 'pos' : 'neg'}" style="font-size:16px">${rc >= 0 ? '+' : ''}${rc}</span></div></div></div>
+        ${incomeHTML(r.inc, { more: true, empty: false })}
         ${P.wins.length ? `<div class="wins"><div style="font-size:16px;font-weight:900">\u{1F389} Today's wins</div>${P.wins.map(w => `<div>${w.icon} ${w.text}</div>`).join('')}</div>` : ''}
         ${jobSumHTML()}
         ${P.lanes ? `<div class="lanes">\u{1F3B3} ${P.lanes} <button class="small" data-rlanes="1" style="width:auto;display:inline-block;min-height:32px;padding:2px 10px;margin:0 0 0 4px">Lane schedule</button></div>` : ''}
@@ -367,6 +368,7 @@
         c.innerHTML = draw(); wire(c); refreshAll(true); refreshTodo(true); });
       const more = c.querySelector('#m-daymore'); if (more) more.onclick = () => { showAll = !showAll; sfx('ui'); c.innerHTML = draw(); wire(c); };
       const ln = c.querySelector('[data-rlanes]'); if (ln) ln.onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); calendarModal({ tab: 'lanes' }); };
+      c.querySelectorAll('[data-dtabgo]').forEach(b => b.onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); dataModal(b.dataset.dtabgo); }); // Income > More ways to earn (Dec 10 2026)
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); c.classList.remove('rptc'); closeModal(); };
     };
     Clarity.newDay(sim);
@@ -380,7 +382,7 @@
     if (R) { // simplified: headline, three key numbers, tomorrow's tip; the full books are one click away
       openModal(`<h2>Day ${r.day} Report</h2><p style="font-size:18px;margin:2px 0 10px"><b>${R.headline}</b></p>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px">${R.keys.map(k => `<div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:12px">${k.label}</div><div class="${k.cls}" style="font-size:24px;font-weight:800">${k.value}</div><div class="muted" style="font-size:11px">${k.sub}</div></div>`).join('')}</div>
-        <div class="goal" style="text-align:left"><b>\u{1F4A1} Tomorrow's tip:</b> ${R.tip}</div>
+        <div class="goal" style="text-align:left"><b>\u{1F4A1} Tomorrow's tip:</b> ${R.tip}</div>${incomeHTML(r.inc, { empty: false })}
         <details style="text-align:left;margin:6px 0"><summary class="muted" style="cursor:pointer">Show the full books</summary><table>
         <tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr><tr><td>Chaos events today</td><td>${r.events}</td></tr></table></details>
         <button id="m-ok" class="big">Start Day ${r.day + 1}</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
@@ -403,16 +405,66 @@
       <p><b>${ev.title}</b></p>${ev.unlocks ? `<p>Unlocked: <b>${ev.unlocks}</b></p>` : '<p>You have mastered the fun center business. Keep it running!</p>'}
       <button id="m-ok" class="big">Keep Going</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
   }
+  // ---- More ways to earn (Dec 10 2026: "more money" in the suggestion box; Andy chose "More ways to earn"). The five
+  // money makers, each with how it earns and its catch, are listed in Data > Money, switched on where they live (the
+  // Front Desk, the Party Room, the Scoreboard; the Lounge in Build > Amenities, the Coach in Staff), and the closing
+  // report shows what each source made.
+  const cents = (n) => n < 1 ? Math.round(n * 100) + '¢' : '$' + (Math.round(n * 100) / 100).toFixed(n % 1 ? 2 : 0);
+  function earners(S) {
+    const E = Sim.EARN, I = Sim.earnInfo(S), lk = (n) => S.stars < n ? '\u{1F512} ' + n + '★' : '';
+    return [
+      { id: 'members', icon: '\u{1F4B3}', name: 'Memberships', where: 'Front Desk', on: I.members.on, st: I.members.status, lock: lk(E.members.stars), toggle: true,
+        how: 'Happy guests sign up on the way out. Dues of ' + cents(E.members.dues) + ' a member come in every morning, busy day or not.',
+        cat: 'Members bowl free when they visit, and they drift away faster when the rating drops under ' + E.members.low + '.',
+        now: I.members.on ? I.members.n + ' members (room for ' + I.members.cap + ') · dues ' + money(I.members.dues) + ' a day' : '' },
+      { id: 'lesson', icon: '\u{1F9D1}\u{200D}\u{1F3EB}', name: 'Bowling lessons', where: 'Staff: Bowling Coach', on: S.staff.some(q => q.type === 'coach'), lock: lk(Sim.STAFF_DEFS.coach.unlock), act: { k: 'staff' }, actLabel: 'Hire a Coach',
+        how: 'A Bowling Coach teaches beginners (kids, families, new bowlers) during their game: ' + money(E.lesson.fee) + ' a party. They score better and have more fun.',
+        cat: 'A wage (' + money(Math.round(Sim.STAFF_DEFS.coach.wage * Sim.STAFF_LIFE.perShift)) + ' a shift) and one lesson at a time. Good bowlers say no thanks.',
+        now: I.lessons ? I.lessons + ' lesson' + (I.lessons > 1 ? 's' : '') + ' given' : '' },
+      { id: 'lounge', icon: '\u{1F378}', name: 'Lounge', where: 'Build > Amenities', on: Sim.count(S, 'lounge') > 0, lock: lk(Sim.DEFS.lounge.unlock), act: { k: 'tool', type: 'lounge' }, actLabel: 'Build one (' + money(Sim.costOf(S, 'lounge')) + ')',
+        how: 'Drinks for grown-ups from 5 PM: ' + money(Sim.DEFS.lounge.price) + ' a drink (you set the price).',
+        cat: '4x2 of floor and a Bartender on the evening shift (it stays shut without one). Some mess, and kids near it are less happy.',
+        now: Sim.count(S, 'lounge') ? (S.staff.some(q => q.type === 'bartender') ? 'Open 5-10 PM' : 'Shut: no Bartender (Staff tab)') : '' },
+      { id: 'after', icon: '\u{1F319}', name: 'Party Room after hours', where: 'Party Room', on: I.after.on, st: I.after.status, lock: lk(E.after.stars), toggle: true,
+        how: 'Rent the Party Room out once you close: ' + money(I.after.pay) + ' a night (more with more stars).',
+        cat: 'No evening bookings can use the Party Room, a mess to sweep next morning, and now and then a ' + money(E.after.bill) + ' breakage bill.',
+        now: I.after.nights ? I.after.nights + ' night' + (I.after.nights > 1 ? 's' : '') + ' rented' : '' },
+      { id: 'ads', icon: '\u{1F4FA}', name: 'Scoreboard ads', where: 'Scoreboard', on: I.ads.on, st: I.ads.status, lock: lk(E.ads.stars), toggle: true,
+        how: 'Local businesses pay ' + cents(E.ads.perGame) + ' for every bowler\'s game, for a slot between frames.',
+        cat: 'Every bowler likes the game a little less (league bowlers a lot less), so your rating dips.', now: '' },
+    ];
+  }
+  function earnCardHTML(S, x, opt) { opt = opt || {};
+    const btn = x.lock ? `<span class="muted">${x.lock}</span>` : x.toggle ? (x.on ? `<span class="eon">✓ On</span><button data-earn="${x.id}" style="min-height:44px">Switch off</button>` : x.st.ok ? `<button data-earn="${x.id}" class="on" style="min-height:44px">Switch on</button>` : `<span class="muted" style="font-size:12px">${x.st.reason}</span>`) : (x.act && !opt.noAct ? `<button data-earngo="${x.id}" style="min-height:44px">${x.actLabel}</button>` : '');
+    return `<div class="earncard${x.on ? ' on' : ''}"><div class="eh"><b>${x.icon} ${x.name}</b>${opt.where === false ? '' : `<span class="muted"> · ${x.where}</span>`}</div><div class="earnln">\u{1F4B5} ${x.how}</div><div class="ecatch">\u26A0 ${x.cat}</div>${x.now ? `<div class="enow">${x.now}</div>` : ''}<div class="btns">${btn}</div></div>`;
+  }
+  function wireEarn(c, after) {
+    c.querySelectorAll('[data-earn]').forEach(b => b.onclick = () => { const k = b.dataset.earn, on = !Sim.earnOn(sim, k), r = Sim.setEarn(sim, k, on); sfx(r.ok ? (on ? 'cash' : 'ui') : 'bad'); const x = earners(sim).find(q => q.id === k);
+      say(!r.ok ? r.reason : on ? x.name + ' is on. Data > Money shows what it makes.' : x.name + ' is off.'); if (after) after(); });
+    c.querySelectorAll('[data-earngo]').forEach(b => b.onclick = () => { const x = earners(sim).find(q => q.id === b.dataset.earngo); if (!x || !x.act) return; sfx('ui'); if (modalOpen) closeModal(); uiAct(x.act); });
+  }
+  const INC_COL = { lanes: '#e9c27c', rentals: '#c1121f', arcade: '#9d4edd', rides: '#4cc9f0', funzone: '#2f9e44', food: '#ff9f1c', shops: '#2a9d8f', bookings: '#ff70a6', sponsors: '#ffd23f', tourneys: '#c9a227', other: '#adb5bd', lounge: '#c77dff', lessons: '#7bd88f', members: '#7bd8ff', afterhours: '#8d99ae', ads: '#f4a261' };
+  // income by source: one stacked bar and the top sources, the rest folded away (phones: two short lines)
+  function incomeHTML(inc, opt) { opt = opt || {};
+    const rows = Object.entries(inc || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), tot = rows.reduce((a, r) => a + r[1], 0);
+    if (!tot) return opt.empty === false ? '' : '<p class="muted">No money in yet.</p>';
+    const nm = (k) => (Sim.INC_SRC[k] || { name: k }).name, ic = (k) => (Sim.INC_SRC[k] || { icon: '' }).icon;
+    const bar = `<div class="incbar" role="img" aria-label="Income by source">${rows.map(([k, v]) => `<i style="width:${(100 * v / tot).toFixed(1)}%;background:${INC_COL[k] || '#888'}" title="${nm(k)} ${money(v)}"></i>`).join('')}</div>`;
+    const list = rows.map(([k, v]) => `<div class="incrow"><span><i style="background:${INC_COL[k] || '#888'}"></i>${ic(k)} ${nm(k)}</span><b>${money(v)}</b><span class="muted">${Math.round(100 * v / tot)}%</span></div>`).join('');
+    if (opt.full) return bar + list;
+    const top = rows.slice(0, 3).map(([k, v]) => `${ic(k)} ${nm(k)} <b>${money(v)}</b>`).join(' · ');
+    return `<details class="incd"><summary><b>\u{1F4B5} Income ${money(tot)}</b> <span class="muted">from ${rows.length} source${rows.length > 1 ? 's' : ''} ▾</span>${bar}<div class="inctop">${top}</div></summary>${list}${opt.more ? '<button class="small" data-dtabgo="money" style="width:auto;display:inline-block;min-height:44px;margin-top:4px">\u{1F4B5} More ways to earn</button>' : ''}</details>`;
+  }
   function scoreboardModal() {
     const sc = sim.scores || { best: [], recent: [] };
     const lanes = sim.objects.filter(o => o.type === 'lane');
     const live = lanes.map((o, i) => `<div class="goal"><h4>Lane ${i + 1}${o.broken ? ' (out of order)' : ''}</h4>` + (o.anim ? laneScoresHTML(o) : o.lastScore ? `<div class="row"><span>Last: ${o.lastScore.name}</span><b>${o.lastScore.total}</b></div>` : '<p class="muted">Idle</p>') + '</div>').join('');
     openModal(`<h2>Scoreboard</h2><h4>Top 10 this week</h4>` + (Sim.weekTop(sim).length ? Sim.weekTop(sim).map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No rounds yet this week.</p>') + `<h4>Hall of Fame</h4>` + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name} (day ${r.day})</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
       (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : '') +
-      '<h4>Lanes right now</h4><div style="max-height:260px;overflow:auto">' + (live || '<p class="muted">No lanes.</p>') + '</div><button id="m-ok" class="big">Close</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; });
+      '<h4>Lanes right now</h4><div style="max-height:260px;overflow:auto">' + (live || '<p class="muted">No lanes.</p>') + '</div>' + (earnCardHTML(sim, earners(sim).find(q => q.id === 'ads'), { where: false })) + '<button id="m-ok" class="big">Close</button>', (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; wireEarn(c, () => { closeModal(); scoreboardModal(); }); });
   }
   // Stock & data screen: what guests want vs what you stock, trends, league, automation.
-  let dataTab = 'snacks', ctSel = 0, ctOff = 0;
+  let dataTab = 'snacks', ctSel = 0, ctOff = 0, ctMsg = null, ctFlash = 0; // the last booking's result and the new booking to light up (Dec 10 2026)
   // ---- Needed for bookings (Dec 10 2026, Andy: "When I have contracts selected (or scheduled) that require items, when we
   // go to the items screen (balls, shoes, etc), can we highlight what we need to fulfill it?"). Sim.bookingNeeds lists what
   // every booking not yet under way still needs, plus the offer you picked (lookOffer); the Balls, Shoes and Snacks tables
@@ -519,22 +571,30 @@
     let h = `<h2>Stock &amp; Data</h2><div class="dtabs">${tabs}</div>${alHtml}<div style="max-height:420px;overflow:auto;margin:8px 0"><table>`;
     if (dataTab === 'summary') {
       h += '</table>' + summaryHTML(S, al) + '<table>';
+    } else if (dataTab === 'money') { // more ways to earn (Dec 10 2026)
+      const hist = S.hist || [], last = hist[hist.length - 1], wk = {}; for (const x of hist.slice(-7)) for (const k in (x.inc || {})) wk[k] = (wk[k] || 0) + x.inc[k];
+      h += `</table><h4 style="margin:4px 0 2px">\u{1F4B5} Where the money came from</h4><p class="muted" style="margin:0 0 4px;font-size:12px">Money in before wages and upkeep.</p>`;
+      h += `<h4 style="margin:6px 0 0;font-size:13px">Today so far</h4>${incomeHTML(S.inc, { full: true })}`;
+      if (last) h += `<details><summary class="muted" style="cursor:pointer;min-height:32px">Yesterday (day ${last.day}) and the last ${Math.min(7, hist.length)} days</summary><h4 style="margin:6px 0 0;font-size:13px">Yesterday</h4>${incomeHTML(last.inc, { full: true })}<h4 style="margin:6px 0 0;font-size:13px">Last ${Math.min(7, hist.length)} days</h4>${incomeHTML(wk, { full: true })}</details>`;
+      h += `<h4 style="margin:10px 0 2px">More ways to earn</h4><p class="muted" style="margin:0 0 4px;font-size:12px">Each one brings money in a new way, and each has a catch.</p>` + earners(S).map(x => earnCardHTML(S, x)).join('') + '<table>';
     } else if (dataTab === 'contracts') {
       const C = Sim.ensureContracts(S);
       if (!Sim.contractsOpen(S)) h += '<p class="muted">Contracts unlock at 1 star. Parties, leagues, field trips and weddings book ahead, and you must schedule them and stock up.</p>';
       else {
         const sl = Sim.CSLOTS, reqRow = (st) => st.reqs.map(q => `<span style="display:inline-block;margin:1px 6px 1px 0;color:${q.ok ? '#7bd88f' : '#ff8b9a'}">${q.ok ? '✓' : '✗'} ${q.label}${q.ok ? '' : ' (have ' + q.have + ')'}${getLinkHTML(q)}</span>`).join('');
         const offers = C.offers; if (ctSel >= offers.length) ctSel = 0;
+        if (ctMsg && ctMsg.day === S.day) h += `<div class="ctmsg ${ctMsg.ok ? 'ok' : 'no'}" role="status">${ctMsg.text}</div>`; // the last booking's result, on the card itself (Dec 10 2026)
         const booked = Sim.contractsBooked(S).slice().sort((a, b) => a.day - b.day || a.slot - b.slot);
         h += `<p class="muted">${window.Modes ? Modes.repLine(S) : ''}Done ${C.done} (great ${C.great}) · Failed ${C.failed} · Earned ${money(C.earned)}. Pick a request, then click a free slot on the calendar. Attractions are blocked off ${Sim.CPREP}s before it starts; walk-ins can't use them. Miss a requirement and the booking fails.${S.staff.some(q => q.type === 'booker') ? ' Your Booking Assistant also books for you.' : ' Hire a Booking Assistant (Staff tab) to fill the calendar automatically.'}</p>`;
         h += '<h4>Requests (phone is ringing)</h4>' + (offers.length ? offers.map((o, i) => { const T = Sim.CTYPES[o.type], st = Sim.reqStatus(S, o);
-          return `<div class="goal" data-offer="${o.id}" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)</span><button data-ctsel="${i}" style="padding:3px 8px">${i === ctSel ? 'Selected' : 'Select'}</button></div>${Sim.addonText && Sim.addonText(S, o) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, o)}</span></div>` : ''}<div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · ${o.map && !o.by ? 'stays on the board until you play it' : 'book by day ' + o.expires}${o.by ? ', for day ' + o.by + ' at the latest' : ''}${T.slots ? ' · ' + T.slots.map(k => sl[k].name.toLowerCase()).join(' or ') + ' only' : ''}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
+          return `<div class="goal" data-offer="${o.id}" style="${i === ctSel ? 'outline:2px solid #ffd23f' : ''}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${o.client} (${o.n} guests)${o.from === S.day + 1 && !o.map ? ' <span class="ctnew">new</span>' : ''}</span><span class="ctbtns"><button data-ctsel="${i}" style="padding:3px 8px;min-height:40px">${i === ctSel ? '✓ Selected' : 'Select'}</button>${o.map ? '' : `<button data-ctdecline="${o.id}" title="Turn it down: this client stays away a while, and this kind for a couple of days" style="padding:3px 8px;min-height:40px">Not now</button>`}</span></div>${o.twist ? `<div class="cttwist">\u2728 ${o.twist.text}</div>` : ''}${Sim.offerSeries(o) ? `<div class="ctseries">${Sim.offerSeries(o)}</div>` : `<div class="ctone">One booking, one day.</div>`}${Sim.addonText && Sim.addonText(S, o) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, o)}</span></div>` : ''}<div class="row"><span class="muted">Pays ${money(o.pay)} · deposit ${money(o.deposit)} now · penalty ${money(o.penalty)} · ${o.map && !o.by ? 'stays on the board until you play it' : 'book by day ' + o.expires}${o.by ? ', for day ' + o.by + ' at the latest' : ''}${(o.slots || T.slots) ? ' · <b>' + (o.slots || T.slots).map(k => sl[k].name.toLowerCase()).join(' or ') + ' only</b>' : ''}</span></div><div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">No requests right now. New ones arrive each morning.</p>');
         const days = []; for (let d = S.day + 1 + ctOff; d <= S.day + 7 + ctOff; d++) days.push(d);
-        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px" ${ctOff <= 0 ? 'disabled' : ''} aria-label="Earlier days">◀</button> <button data-ctpage="1" style="padding:1px 7px" ${ctOff >= 7 ? 'disabled' : ''} aria-label="Later days">▶</button></h4><table><tr><th></th>${days.map(d => `<th>Day ${d}</th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
+        h += `<h4>Calendar <button data-ctpage="-1" style="padding:1px 7px" ${ctOff <= 0 ? 'disabled' : ''} aria-label="Earlier days">◀</button> <button data-ctpage="1" style="padding:1px 7px" ${ctOff >= 7 ? 'disabled' : ''} aria-label="Later days">▶</button></h4><table class="ctcal"><tr><th></th>${days.map(d => `<th>${Sim.DOW[Sim.dowOf(S, d)].slice(0, 3)}<br><small>day ${d}</small></th>`).join('')}</tr>` + sl.map((q, si) => `<tr><td>${q.name}</td>` + days.map(d => { const c = booked.find(b => b.day === d && b.slot === si);
           if (c) return `<td style="background:#3a2f6b;font-size:11px" title="${c.client}">${Sim.CTYPES[c.type].icon}<br>${c.client.slice(0, 9)}</td>`;
-          return `<td><button data-ctbook="${d}:${si}" style="padding:3px 6px;font-size:11px" ${offers.length ? '' : 'disabled'}>Book</button></td>`; }).join('') + '</tr>').join('') + '</table>';
+          const so = offers[ctSel], sls = so && (so.slots || Sim.CTYPES[so.type].slots), off = !so || (sls && !sls.includes(si)) || (so.by && d > so.by);
+          return `<td><button data-ctbook="${d}:${si}" style="padding:3px 6px;font-size:11px;min-height:40px" ${off ? 'disabled' : ''}>Book</button></td>`; }).join('') + '</tr>').join('') + '</table>';
         h += '<h4>Booked</h4>' + (booked.length ? booked.map(c => { const T = Sim.CTYPES[c.type], st = Sim.reqStatus(S, c), when = c.day === S.day ? 'TODAY' : 'Day ' + c.day;
-          return `<div class="goal" data-booking="${c.id}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${c.client} · ${when}, ${sl[c.slot].name} · ${c.phase === 'active' ? 'IN PROGRESS' : c.phase === 'prep' ? 'prep' : st.ready ? 'ready' : st.missing + ' missing'}</span>${c.phase === 'booked' ? `<button data-ctcancel="${c.id}" style="padding:3px 8px">Cancel</button>` : ''}</div>${Sim.addonText && Sim.addonText(S, c) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, c)}</span></div>` : ''}<div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">Nothing booked.</p>');
+          return `<div class="goal${c.id === ctFlash ? ' ctflash' : ''}" data-booking="${c.id}"><div class="row"><span>${T.icon} <b>${T.name}</b> – ${c.client} · ${when} (${Sim.DOW[Sim.dowOf(S, c.day)].slice(0, 3)}), ${sl[c.slot].name} · ${c.phase === 'active' ? 'IN PROGRESS' : c.phase === 'prep' ? 'prep' : st.ready ? 'ready' : st.missing + ' missing'}</span>${c.phase === 'booked' ? `<button data-ctcancel="${c.id}" style="padding:3px 8px">Cancel</button>` : ''}</div>${Sim.addonText && Sim.addonText(S, c) ? `<div class="row" style="font-size:12px;color:#ffe08a"><span>\u{1F39F} ${Sim.addonText(S, c)}</span></div>` : ''}<div style="font-size:12px">${reqRow(st)}</div></div>`; }).join('') : '<p class="muted">Nothing booked.</p>');
         h += '<h4>History</h4>' + (C.log.length ? C.log.map(l => `<div class="row"><span>Day ${l.day}: ${l.title} – ${l.client}</span><b class="${l.result === 'poor' ? 'neg' : ''}">${l.result} ${money(l.net)}</b></div>`).join('') : '<p class="muted">No events yet.</p>');
       }
     } else if (dataTab === 'snacks') {
@@ -635,13 +695,16 @@
       c.querySelectorAll('[data-afix]').forEach(b => b.onclick = () => { const r = alertFixDo(b.dataset.afix, true); if (r === 'redraw' && modalOpen) redraw(); });
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
       c.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { dataTab = b.dataset.dtab; sfx('ui'); redraw(); });
+      wireEarn(c, () => { if (modalOpen) redraw(); }); // more ways to earn (Dec 10 2026)
       c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
       c.querySelectorAll('[data-addecl]').forEach(b => b.onclick = () => { Sim.declineAd(sim, +b.dataset.addecl); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
       c.querySelectorAll('[data-ctsel]').forEach(b => b.onclick = () => { ctSel = +b.dataset.ctsel; const o = Sim.ensureContracts(sim).offers[ctSel]; lookOffer = o ? o.id : 0; sfx('ui'); redraw(); });
       c.querySelectorAll('[data-getmiss]').forEach(b => b.onclick = () => { const gd = b.closest && b.closest('[data-offer]'); if (gd) lookOffer = +gd.dataset.offer; if (getMissing(b.dataset.getmiss, true) === 'redraw') { redraw(); const r = $('modalcard').querySelector('[data-need="' + b.dataset.getmiss + '"]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); } });
       c.querySelectorAll('[data-ctpage]').forEach(b => b.onclick = () => { ctOff = Math.max(0, Math.min(7, ctOff + 7 * (+b.dataset.ctpage))); sfx('ui'); redraw(); });
-      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Booked! Make sure every requirement turns green.' : r.reason); ctSel = 0; redraw(); });
+      c.querySelectorAll('[data-ctbook]').forEach(b => b.onclick = () => { const o = Sim.ensureContracts(sim).offers[ctSel]; if (!o) return; const [d, sl] = b.dataset.ctbook.split(':').map(Number); const r = Sim.bookContract(sim, o.id, d, sl); sfx(r.ok ? 'build' : 'bad'); const txt = r.ok ? r.text + ' It is under Booked below: make every requirement green.' : '\u2716 Not booked: ' + r.reason; say(r.ok ? r.text : 'Not booked: ' + r.reason); ctMsg = { ok: r.ok, text: txt, day: sim.day }; if (r.ok) { ctSel = 0; ctFlash = r.id; } redraw();
+        if (r.ok) { const bk = $('modalcard') && $('modalcard').querySelector('.ctflash'); if (bk && bk.scrollIntoView) bk.scrollIntoView({ block: 'center' }); } });
+      c.querySelectorAll('[data-ctdecline]').forEach(b => b.onclick = () => { const r = Sim.declineOffer(sim, +b.dataset.ctdecline); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? r.text : r.reason); ctMsg = { ok: r.ok, text: r.ok ? r.text : '\u2716 ' + r.reason, day: sim.day }; ctSel = 0; redraw(); });
       c.querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelContract(sim, +b.dataset.ctcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Cancelled. Deposit refunded minus a 10% fee, and the client is annoyed.' : r.reason); redraw(); });
       c.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { Sim.setMenu(sim, b.dataset.menu, !sim.menu[b.dataset.menu]); Clarity.noteRestock(sim); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.buy.split(':'); const r = Sim.buyStock(sim, k, v, 1); if (r.ok) { Clarity.noteRestock(sim); if (k === 'ball' || k === 'shoe') Clarity.remember(sim, { k: k === 'ball' ? 'ball' : 'buy', key: k === 'ball' ? +v || v : v, n: 1 }); } sfx(r.ok ? 'build' : 'bad'); if (!r.ok) say(r.reason); redraw(); });
@@ -958,7 +1021,7 @@
     for (const [type, d] of Object.entries(DEFS)) {
       if (d.cat !== tab) continue;
       const b = document.createElement('button'); b.className = 'item'; b.dataset.type = type;
-      b.innerHTML = `<span class="nm">${d.name}</span><span class="cost"></span><span class="bl">${d.blurb}</span>`;
+      b.innerHTML = `<span class="nm">${d.name}</span><span class="cost"></span><span class="bl">${d.blurb}</span>${d.earn ? `<span class="earnln">\u{1F4B5} ${d.earn}</span>` : ''}`; // how it earns (Dec 10 2026)
       b.onclick = () => { if (!sim) return; if (!Sim.isUnlocked(sim, type)) { sfx('bad'); say('Locked: earn more stars'); return; } tool = (tool === type ? null : type); placeRot = 0; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); }; // a new tool re-checks the spot under the mouse
       body.appendChild(b);
     }
@@ -1017,7 +1080,7 @@ tr.needrow:not(.ok) td,tr.needsub:not(.ok) td{background:rgba(255,210,63,.14)}tr
     html += `<div class="row" style="font-size:12px;margin:0 0 6px" id="hire-shift"><span>New hires work:</span>${Object.entries(Sim.SHIFTS).map(([k, v]) => `<button data-hshift="${k}" class="${hireShift === k ? 'on' : ''}" title="${v.hours}${k === 'all' ? ' (long hours: stress builds fast)' : ''}" style="padding:2px 6px;font-size:11px;${hireShift === k ? 'outline:2px solid var(--accent)' : ''}">${v.name}</button>`).join('')}</div><p class="muted" style="margin:-2px 0 6px;font-size:11px">${Sim.SHIFTS[hireShift].hours}, 2 days off a week: ${hireShift === 'all' ? '60 h a week, 20 h of it overtime (1.5x pay, more stress)' : '32.5 h a week'}.</p>`;
     for (const [type, d] of Object.entries(STAFF_DEFS)) {
       const n = sim.staff.filter(s => s.type === type).length, lk = sim.stars < d.unlock;
-      html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>`;
+      html += `<h4 style="margin:8px 0 2px">${d.name} <span class="muted">(${n} hired)</span></h4><p class="muted" style="margin:0 0 4px;font-size:12px">${d.blurb}</p>${d.earn ? `<p class="earnln" style="margin:0 0 4px">\u{1F4B5} ${d.earn}</p>` : ''}`; // how it earns (Dec 10 2026)
       if (lk) { html += `<p class="muted">Locked (${d.unlock}★)</p>`; continue; }
       if (type === 'scheduler' && sim.day < Sim.CAL.schedDay) { html += `<p class="muted">Hiring from day ${Sim.CAL.schedDay}.</p>`; continue; }
       if (d.needs && !Sim.count(sim, d.needs)) { html += `<p class="muted">Build a ${DEFS[d.needs].name} first.</p>`; continue; } // the Rink Guard (Dec 9 2026)
@@ -1346,6 +1409,8 @@ body.on-title #wcard{display:none!important}
         h += `<div class="row"><span>Buzz</span><b>${Math.round(sim.buzz || 0)}</b></div>${meter(sim.buzz || 0)}<div class="btns"><button id="i-lanes">\u{1F3B3} Lane schedule</button>${L.length ? '<button id="i-checkin">Check in next party</button>' : ''}<button id="i-deposit">${dep ? 'Shoe deposit: ON' : 'Shoe deposit: off'}</button><button id="i-theme" ${Sim.promoStatus(sim, 'theme').ok ? '' : 'disabled'} title="${Sim.PROMOS.theme.blurb}">Theme Night ${money(Sim.PROMOS.theme.cost)}</button><button id="i-promo" ${Sim.promoStatus(sim, 'promo').ok ? '' : 'disabled'} title="${Sim.PROMOS.promo.blurb}">Flyers ${money(Sim.PROMOS.promo.cost)}</button></div>`;
         const cps = (sim.coupons || []).filter(c => c.day >= sim.day);
         h += `<h4>\u{1F39F} Coupon days</h4><p class="muted" style="margin:0 0 3px">${Sim.COUPON.pct}% off games and shoes: a crowd of budget guests, less from each.</p>${cps.map(c => `<div class="row"><span>Day ${c.day}${c.day === sim.day ? ' (today!)' : ''}</span><span>${c.pct}% off</span></div>`).join('')}<div class="btns"><button id="i-cp1">Tomorrow</button><button id="i-cp2">Day ${sim.day + 2}</button><button id="i-cp3">Day ${sim.day + 3}</button></div>`; }
+      { const ek = e.type === 'desk' ? 'members' : e.type === 'party' ? 'after' : e.type === 'scoreboard' ? 'ads' : e.type === 'lounge' ? 'lounge' : ''; // more ways to earn (Dec 10 2026)
+        if (ek) { const x = earners(sim).find(q => q.id === ek); h += earnCardHTML(sim, x, { where: false, noAct: true }); } }
       if (d.kind === 'attraction') h += `<div class="row"><span>Age · appeal</span><span>${e.age || 0} days · ${Math.round(e.nov === undefined ? 100 : e.nov)}%</span></div><div class="row"><span>Best repair now</span><span>${Sim.maxCond(e)}%</span></div>`;
       h += '<div class="btns">';
       if (e.closed) h += `<button id="i-restore" ${sim.cash < Sim.restoreCost(e) ? 'disabled' : ''}>Restore ${money(Sim.restoreCost(e))}</button>`;
@@ -1367,6 +1432,7 @@ body.on-title #wcard{display:none!important}
       for (const k of [1, 2, 3]) { const b = $('i-cp' + k); if (b) b.onclick = () => { const r = Sim.scheduleCoupon(sim, sim.day + k); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
       for (const id of ['theme', 'promo']) { const b = $('i-' + id); if (b) b.onclick = () => { const r = Sim.runPromo(sim, id); sfx(r.ok ? 'star' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
       $('i-move').onclick = () => startMove(e.id);
+      wireEarn(el, () => { el._h = ''; refreshInspector(); });
       if (window.FunZoneUI) FunZoneUI.wire(el, sim, e);
       { const b = $('i-rot'); if (b) b.onclick = () => { rotateSel(); }; }
       $('i-sell').onclick = () => { Sim.sell(sim, e.id); sel = null; sfx('build'); };
@@ -1716,7 +1782,7 @@ body.bigtext #advisor{zoom:1.18}`;
   // Andy (Dec 2026): "confirm if I am hitting/buying anything. Too much of I click and it happens." The first tap on a
   // button that spends or sells only asks; a second tap on the same button within 3 seconds does it. Panels redraw
   // several times a second, so the question lives in its own bubble and the button is matched by its id or data key.
-  const SPEND_SEL = '[data-marge],[data-pro],#i-renew,#i-restore,#i-theme,#i-promo,#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctbook],[data-ctcancel],[data-adv="do"],[data-advdo]';
+  const SPEND_SEL = '[data-marge],[data-pro],#i-renew,#i-restore,#i-theme,#i-promo,#i-rep,#i-sell,#i-fire,#i-train,#i-raise,#b-land,[data-again],[data-buy],[data-buyp],[data-hire],[data-fire],[data-train],[data-raise],[data-ctcancel],[data-adv="do"],[data-advdo]';
   let spendAsk = null, spendBubble = null;
   function spendKey(b) {
     if (b.id) return '#' + b.id;

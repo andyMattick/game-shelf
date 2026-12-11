@@ -716,3 +716,74 @@ guests / litter / event requests, standing orders, the report's suggestions and 
 service point, saves, old saves, a guest using a turned machine), and the real game scripts playing a whole day in calm
 play with no toast, card or modal except closing time. Browser: `tests/calm-measure.js` (calm-*.jpg) and
 `tests/rotate-shots.js` (rotate-*.jpg, 2D and 3D, phone and desktop).
+
+## Dec 10, 2026: more ways to earn, and booking requests that feel different
+
+Someone put "more money" in the suggestion box; Andy chose **"More ways to earn": new money makers, not bigger numbers.**
+Then: "Check the bowling contracts as well... I had like 5-6 in a row for the same thing." Every number below is FLAG
+for Andy (`EARN`, `OFFER_MIX`, `TWISTS` in `src/sim.js`). Tests: `tests/earn.test.js`, `tests/offers.test.js` (both in
+`npm test`); screenshots and a phone playtest that taps the real buttons: `NODE_PATH=$(npm root -g) node tests/shots-earn.js`
+(`tests/shots/earn-*.jpg`).
+
+**Income by source.** Every dollar is tallied where it came from (`Sim.tally`, `s.inc`, the report's `r.inc`, each day in
+`s.hist`): the closing report shows **💵 Income** (one bar, the top three, tap for all), and **Data > Money** shows today,
+yesterday and the last 7 days, plus the five earners below with how each earns, its catch and a button.
+
+| Earner | Where | Unlocks | How it earns | The catch |
+|---|---|---|---|---|
+| 🍸 Lounge (+ Bartender) | Build > Amenities, Staff | 2 stars | $6 a drink from grown-ups, 5-10 PM | $1,800, 4x2 floor, a Bartender ($36) on the evening shift or it stays shut; $1.50 stock a drink; some mess; kids near it are less happy; not another "kind of attraction" for goals |
+| 🧑‍🏫 Bowling Coach | Staff | 1 star (needs a lane) | $10 a lesson for a beginner party as its game starts; they bowl better (+0.15 skill) and have more fun | a wage ($22 a shift), one lesson at a time, good bowlers say no |
+| 💳 Memberships | Front Desk | 2 stars | happy guests sign up on the way out; $3.50 a member every morning, busy or not | members bowl free when they come (about every 4 days); they drift away 3% a day, 12% under rating 50; 10 a lane at most |
+| 🌙 Party Room after hours | Party Room | 3 stars | $150 a night (+$40 a star past 3) | no evening bookings can use the Party Room; 12 pieces of mess next morning; 1 night in 5 a $150 breakage bill |
+| 📺 Scoreboard ads | Scoreboard | 1 star (needs a Scoreboard) | 75¢ a bowler a game | every bowler likes the game a little less (league bowlers a lot less): the rating dips |
+
+All are off until chosen (no state until then). Coach Spare suggests one (the cheapest to try first) when the last few
+days netted under $250 and cash is under $1,500. The scripted player takes memberships once the rating is steady,
+after hours with a janitor (never on a map of bookings), ads with rating to spare, a Coach with beginners about, and a
+Lounge only with a cushion (new action `earn`).
+
+**Income share, scripted player** (the scripted player on all 18 maps x 3 seeds, plus free play 20 days x 3; before =
+the same rules with only the tally added):
+
+| Source | Campaign before | Campaign after | Free play before | Free play after |
+|---|---|---|---|---|
+| Lane games | 32.3% | 31.0% | 31.8% | 32.0% |
+| Bookings and events | 17.0% | 18.2% | 6.1% | 5.1% |
+| Food and drink | 10.1% | 9.7% | 13.1% | 15.4% |
+| Shoe and skate rental | 9.7% | 9.6% | 8.5% | 8.7% |
+| Rides and rooms | 9.5% | 8.8% | 2.1% | 2.3% |
+| Fun zone | 8.1% | 8.5% | 0 | 0 |
+| Arcade and games | 5.4% | 5.2% | 8.8% | 7.7% |
+| Tournaments | 4.9% | 4.7% | 0.4% | 1.4% |
+| Tips, goals and prizes | 2.5% | 2.5% | 29.1% | 27.0% |
+| Sponsors | 0.5% | 0.4% | 0 | 0 |
+| New: after hours / members / lessons / ads / Lounge | - | 0.7 / 0.4 / 0.3 / 0.2 / 0.0% | - | 0 / 0.0 / 0.4 / 0 / 0% |
+| Total money in | $504,563 | $502,659 | $63,645 | $62,144 |
+
+What barely matters today: sponsors (0.5%), the shops (0%: the scripted player never opens a Gift Shop, and the Pro
+Shop only against Marge), tournaments in free play. Where a player is stuck for cash: free play at 1 star, where the
+scripted player sits on two lanes with $100-2,000 for about 20 days (star 2 wants $2,000 and a $1,500 bumper arena); the
+1-star earners (lessons, scoreboard ads) are the ones that help there. Total money in did not jump.
+
+**Campaign** (`npm run campaign`, 3 seeds): 54 of 54 won (53 of 54 before: Brought To You By is now 3/3); median gold
+days within a day of before on every map. Walk-away owner unchanged in kind (no earner runs itself).
+
+**The booking requests.** What caused "5-6 in a row for the same thing": each request was drawn at random from the
+kinds open at your stars (only three at 1 star: Playdate, Lane Reservation, League Night), nothing checked what was
+already showing or had just come, and the board refilled the instant a booking took a card off, so the replacement was
+often the same kind right where the old one was. A booking also gave only a short note (and in calm play no card),
+"Book" sat behind "tap twice to spend" (it earns a deposit, it does not spend), and a "(1/3)" series from the same
+client looked like a repeat. Now:
+- no two requests on the board are the same kind or client; a kind does not come straight back (nor one you booked
+  today); **Not now** turns one down and keeps that client away 6 days and that kind 2 days; town requests stay;
+- more clients with small stories (Mrs. Ochoa's retirement roll-off, MegaBowl's broken-lane overflow, the robotics club
+  fundraiser, the nurses from the night shift...), and 40% of requests carry a twist: a special guest (buzz +6 if it
+  goes well), an 80s theme (neon), a surprise party, a Coach for the beginners, Pro Shop fittings, the Lounge
+  afterwards, the cousins (a bigger group), afternoon-only or evening-only;
+- booking says "📅 Booked: The summer reading club · School Field Trip, day 6 (Sat) afternoon. Deposit $320 in." in a
+  green bar on the Contracts card and a note, the card leaves the requests and lights up under Booked; a refusal says
+  "Not booked: ..." with the reason; the calendar shows weekdays and greys out slots the selected request cannot take;
+- every card says "One booking, one day", or for a series "Part 1 of 3 of a series: each part is its own booking on its
+  own day"; "Pool League Week" (one evening) is now "Pool League Night".
+
+Golden replays re-exported (`unity/golden`): the tally, the earners and the request draws change the state.

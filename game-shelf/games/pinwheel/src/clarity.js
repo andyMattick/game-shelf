@@ -240,9 +240,13 @@
     //     a first-timer waited days with nothing to do while saving for star 2.
     {
       const have = new Set(s.objects.filter(o => DEFS[o.type].kind === 'attraction').map(o => o.type));
-      const pickT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && unlockedStar(t) && !have.has(t) && cash >= Sim.costOf(s, t) + 400).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
+      const pickT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && !DEFS[t].noVariety && unlockedStar(t) && !have.has(t) && cash >= Sim.costOf(s, t) + 400).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
       if (pickT && have.size < 4) add({ id: 'grow-' + pickT, pri: 34, icon: '\u{1F3A0}', title: 'Add ' + (/^[AEIOU]/.test(DEFS[pickT].name) ? 'an ' : 'a ') + DEFS[pickT].name + ' (' + money(Sim.costOf(s, pickT)) + '): a new kind of fun brings more guests', why: 'More kinds of attractions mean more guests walk in every day, and each one pays for itself. ' + DEFS[pickT].blurb, act: { k: 'tool', type: pickT }, label: 'Pick it up' });
     }
+
+    // --- more ways to earn (Dec 10 2026): money has been thin for a few days and a money maker the player has not tried is open
+    { const H = (s.hist || []).slice(-3), thin = H.length >= 2 && H.reduce((a, h) => a + h.net, 0) / H.length < 250;
+      if (thin && cash < 1500) { const p = earnPick(s); if (p) add({ id: 'earn-' + p.id, pri: 33, icon: '\u{1F4B5}', title: p.title, why: p.why, act: p.act, label: p.label }); } }
 
     // --- coupon days (ours and MegaBowl's): get ready
     { const tm = (s.coupons || []).find(c => c.day === s.day + 1), td = Sim.couponToday(s);
@@ -291,7 +295,7 @@
           const c = Sim.costOf(s, buildable), nm = DEFS[buildable].name;
           add({ id: 'goal-' + r.id, pri: cash >= c + 150 ? 52 : 22, icon: '⭐', title: cash >= c + 150 ? 'You can afford the ' + nm + ' (' + money(c) + ')' + tail : 'Save up ' + money(c) + ' for the ' + nm + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. Stars unlock new attractions, staff and land.', act: { k: 'tool', type: buildable }, label: 'Pick it up' });
         } else if (r.id === 'attypes') {
-          const type = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && unlockedStar(t) && !Sim.count(s, t)).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
+          const type = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && !DEFS[t].noVariety && unlockedStar(t) && !Sim.count(s, t)).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b))[0];
           if (type) { const c = Sim.costOf(s, type); add({ id: 'goal-attypes', pri: cash >= c + 150 ? 50 : 21, icon: '⭐', title: (cash >= c + 150 ? 'You can afford a ' : 'Save up ' + money(c) + ' for a ') + DEFS[type].name + (cash >= c + 150 ? ' (' + money(c) + ')' : '') + ': a new kind of attraction' + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. Variety also keeps guests from getting bored.', act: { k: 'tool', type }, label: 'Pick it up' }); }
         } else if (r.id === 'plot') {
           const nx = Sim.PLOTS[s.plot + 1]; if (nx) add({ id: 'goal-plot', pri: cash >= nx.cost + 300 ? 48 : 20, icon: '⭐', title: cash >= nx.cost + 300 ? 'You can afford more land (' + money(nx.cost) + ')' + tail : 'Save up ' + money(nx.cost) + ' for more land' + tail, why: 'Goal "' + r.label + '" is ' + r.value + '/' + r.target + '. More land means room for more attractions.', act: cash >= nx.cost + 300 ? { k: 'plot' } : null, label: 'Buy land ' + money(nx.cost) });
@@ -334,6 +338,16 @@
   function unsnoozeAll(s) { const u = ui(s); u.dis = {}; u.snz = {}; u.cool = {}; }
 
   // perform(s, act): runs the sim-side action. Returns { ok, msg, ui? }. UI-only kinds just pass through.
+  // the money maker to suggest when money is thin (Dec 10 2026): the cheapest one to try first
+  function earnPick(s) {
+    const E = Sim.EARN, st = (k) => Sim.earnStatus(s, k).ok && !Sim.earnOn(s, k), lanes = Sim.count(s, 'lane');
+    if (st('ads') && s.rating >= 55) return { id: 'ads', title: 'Run ads on the scoreboard: local businesses pay ' + money(E.ads.perGame) + ' a bowler a game', why: 'Free to switch on, in the Scoreboard or Data > Money. The catch: every bowler likes the game a little less, so watch your rating.', act: { k: 'earn', key: 'ads' }, label: 'Switch on' };
+    if (st('members') && lanes >= 2) return { id: 'members', title: 'Sell memberships at the Front Desk: dues every morning, busy day or not', why: 'Happy guests sign up on the way out and pay ' + money(E.members.dues) + ' a day. The catch: members bowl free when they come, and they drift away if the rating drops under ' + E.members.low + '.', act: { k: 'earn', key: 'members' }, label: 'Switch on' };
+    if (st('after')) { const a = Sim.earnInfo(s).after; return { id: 'after', title: 'Rent the Party Room out after hours: ' + money(a.pay) + ' a night', why: 'The catch: no evening bookings can use the Party Room, the renters leave a mess for the morning, and now and then a breakage bill.', act: { k: 'earn', key: 'after' }, label: 'Switch on' }; }
+    if (s.stars >= Sim.STAFF_DEFS.coach.unlock && lanes >= 2 && !s.staff.some(q => q.type === 'coach') && s.guests.some(g => g.kind === 'kid')) return { id: 'coach', title: 'Hire a Bowling Coach: ' + money(E.lesson.fee) + ' a lesson for beginners', why: 'Kids and new bowlers pay for a lesson while they bowl and score better for it. The catch: a wage, and one lesson at a time.', act: { k: 'staff' }, label: 'Staff tab' };
+    if (Sim.isUnlocked(s, 'lounge') && !Sim.count(s, 'lounge') && s.cash >= Sim.costOf(s, 'lounge') + 300) return { id: 'lounge', title: 'Open a Lounge (' + money(Sim.costOf(s, 'lounge')) + '): drinks for grown-ups after 5 PM', why: 'It needs a Bartender on the evening shift. The catch: room on the floor, a little mess, and kids nearby find it loud.', act: { k: 'tool', type: 'lounge' }, label: 'Pick it up' };
+    return null;
+  }
   function perform(s, act) {
     if (!act) return { ok: false, msg: 'Nothing to do here.' };
     const res = (r, okMsg) => (r && r.ok) ? { ok: true, msg: okMsg } : { ok: false, msg: (r && r.reason) || 'That did not work.' };
@@ -356,6 +370,7 @@
       case 'restore': return res(Sim.restore(s, act.id), 'Open again!');
       case 'renew': return res(Sim.renew(s, act.id), 'Replaced: good as new.');
       case 'promo': return res(Sim.runPromo(s, act.id), 'Buzz is up!');
+      case 'earn': return res(Sim.setEarn(s, act.key, act.on !== false), act.on === false ? 'Switched off.' : 'Switched on: see Data > Money for what it makes.'); // more ways to earn (Dec 10 2026)
       case 'ask': return res(Sim.answerAsk(s, act.id), 'Done: the guests noticed.');
       case 'policy': return res(Sim.setPolicy(s, act.key, true), 'Shoe deposit on: shoes come back now.');
       // Dec 8 2026: the lane schedule, hand-offs to staff, standing orders, the calendar's holes
@@ -535,6 +550,7 @@
   // ------------------------------------------------------------------ PROGRESSIVE DISCLOSURE
   const DTABS = [
     ['summary', 'Summary', 'The big picture: money today, your top problems, your top wins and how guests feel.'],
+    ['money', 'Money', 'Where your money comes from, and more ways to earn: memberships, lessons, the Lounge, after-hours rentals, scoreboard ads.'],
     ['snacks', 'Snacks', 'What guests want to eat, what sells, and what each item costs you per day.'],
     ['shoes', 'Shoes', 'Rental shoe stock by size. Guests cannot bowl without clean shoes that fit.'],
     ['balls', 'Balls', 'Bowling ball stock by weight. No free ball means an idle lane.'],
@@ -552,6 +568,7 @@
     const u = ui(s);
     switch (id) {
       case 'summary': return true;
+      case 'money': return s.day >= 2 || s.stars >= 1; // after the first closing time (Dec 10 2026)
       case 'snacks': return Sim.count(s, 'snack') + Sim.count(s, 'pizza') + Sim.count(s, 'soda') > 0;
       case 'shoes': return Sim.shoesOn(s);
       case 'balls': return Sim.count(s, 'lane') > 0;
@@ -678,12 +695,13 @@
   }
 
   // ------------------------------------------------------------------ BUILD TOOLTIPS
-  const LIKES = { lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens', pool: 'Teens and grown-ups (and you: tap it, Play a rack)', drive: 'Teens and grown-ups who like to swing big', djbooth: 'Skaters at a rink nearby', theater: 'Everyone, by film: kids\' films for families, horror for teens, romance for grown-ups', skaterental: 'Skaters at a rink nearby',
+  const LIKES = { lounge: 'Grown-ups in the evening (kids and teens are kept out)', lane: 'Everyone, especially leagues and families', arcade: 'Kids and teens', pinball: 'Teens', airhockey: 'Teens and friends', bumper: 'Families and kids', claw: 'Kids (and gamblers)', minigolf: 'Families and couples', laser: 'Teens and grown-ups', photobooth: 'Groups, couples and teens', ballpit: 'Kids only', vr: 'Teens and adults who like gadgets', escape: 'Friends, couples and groups (too scary for little kids)', rink: 'Families and teens', pool: 'Teens and grown-ups (and you: tap it, Play a rack)', drive: 'Teens and grown-ups who like to swing big', djbooth: 'Skaters at a rink nearby', theater: 'Everyone, by film: kids\' films for families, horror for teens, romance for grown-ups', skaterental: 'Skaters at a rink nearby',
     snack: 'Hungry guests of all ages', pizza: 'Families (and anyone really hungry)', soda: 'Anyone a bit thirsty', restroom: 'Everyone, eventually', giftshop: 'Happy guests on their way out', proshop: 'Bowlers on their way out (and anyone Marge would sell to)', prizecounter: 'Anyone holding tickets', party: 'Birthday groups', shoes: 'Every bowler', sanitizer: 'Your shoe stock', ballreturn: 'Bowlers waiting for balls', ballrack: 'Your ball stock' };
   function buildTip(s, type) {
     const d = DEFS[type], lines = [d.name + ' (' + money(Sim.costOf(s, type)) + ')', d.blurb];
     lines.push('Who likes it: ' + (LIKES[type] || (d.kind === 'decor' ? 'Everybody, a little' : 'Most guests')));
-    if (d.kind === 'attraction') lines.push('Earns: ' + money(d.price) + ' a play, ' + d.cap + ' at a time, about ' + d.dur + 's per play');
+    if (d.earn) lines.push('How it earns: ' + d.earn); // the new money makers (Dec 10 2026)
+    else if (d.kind === 'attraction') lines.push('Earns: ' + money(d.price) + ' a play, ' + d.cap + ' at a time, about ' + d.dur + 's per play');
     lines.push('Upkeep: ' + money(d.kind === 'decor' ? Sim.UPKEEP.decor : Sim.UPKEEP.item) + '/day' + (d.kind !== 'decor' && d.wear ? ', wears down' + (d.wear >= 5 ? ' fast' : d.wear >= 3 ? '' : ' slowly') + ' (repair $75)' : ''));
     if (d.perk === 'shoes') lines.push('Then buy shoes by size in Data > Shoes');
     if (Sim.isUnlocked(s, type)) lines.push('Unlocked');
@@ -1003,7 +1021,7 @@
     return { ok: false, msg: 'Nothing to do.' };
   }
 
-  const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK, remember, recent, again,
+  const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK, remember, recent, again, earnPick,
     DTABS, tabVisible, visibleTabs, markSeen, checkUnlocks, showContractsButton,
     ICON, SEVWORD, triage, snoozeAlert, dismissAlert, groupOf,
     guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, buildTip, compactBubble, pickBubbles, money,

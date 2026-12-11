@@ -465,7 +465,7 @@
     if (c.chain) {
       const ch = c.chain;
       if (grade === 'poor') { emitToast('\u{1F517} ' + ch.name + ' will not be coming back. The follow-up is off.'); return; }
-      if (ch.step >= ch.of) { const bonus = r10(c.pay * 0.25); s.cash += bonus; s.totalEarned += bonus; s.stats.dayProfit += bonus; s.rating = clamp(s.rating + 3, 0, 100); emitToast('\u{1F517} ' + ch.name + ' finished the whole series! Loyalty bonus ' + '$' + bonus + '.'); return; }
+      if (ch.step >= ch.of) { const bonus = r10(c.pay * 0.25); s.cash += bonus; s.totalEarned += bonus; s.stats.dayProfit += bonus; if (Sim.tally) Sim.tally(s, 'bookings', bonus); s.rating = clamp(s.rating + 3, 0, 100); emitToast('\u{1F517} ' + ch.name + ' finished the whole series! Loyalty bonus ' + '$' + bonus + '.'); return; }
       const step = ch.step + 1; let type = UPGRADE[c.type] || c.type; if (s.stars < Sim.CTYPES[type].stars) type = c.type;
       const T = Sim.CTYPES[type], n = Math.round(c.n * 1.2), mult = (1.25 + 0.05 * step) * (step === ch.of ? 1.3 : 1);
       const pay = r10(c.pay * mult), o = { id: C.nextId++, type, client: ch.name + ' (' + step + '/' + ch.of + ')', n, kind: T.kind, pay, deposit: r10(pay * 0.3), penalty: r10(pay * 0.25), reqs: Sim.makeReqs(s, type, n), expires: s.day + 9, from: s.day + 1, chain: { name: ch.name, step, of: ch.of } };

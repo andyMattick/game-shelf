@@ -19,10 +19,10 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn'];
   // (Dec 9 2026) the Pool Table and the Long-Drive Bays are optional fun for the player: the scripted player keeps to the
   // attractions the campaign was tuned on, so the campaign numbers do not move because a cheap new toy appeared
-  const FZ_NEW = { pool: 1, drive: 1, theater: 1 }; // (and the Movie Theater, Dec 9 2026)
+  const FZ_NEW = { pool: 1, drive: 1, theater: 1, lounge: 1 }; // (and the Movie Theater, Dec 9 2026; the Lounge, Dec 10 2026, has its own rule: earnAction)
   const ATT = Object.keys(DEFS).filter(t => DEFS[t].kind === 'attraction' && !FZ_NEW[t]);
   const count = (s, t) => Sim.count(s, t);
   const staffN = (s, t) => s.staff.filter(q => q.type === t).length;
@@ -371,6 +371,7 @@
       }
     }
 
+    { const k = earnAction(s, T, res, hold, saving); if (k) return k; } // more ways to earn (Dec 10 2026)
     // more floor first once the place is running (Dec 7 2026: a decent player expands early; plots are paced for it)
     { const p = PLOTS[s.plot + 1]; if (p && s.day >= 3 && lanes >= 2 && cash > p.cost + res) return { t: 'plot' }; }
     // 3. the map's and the next star's goals, one at a time
@@ -382,6 +383,27 @@
       if (cash > res + 150) { const k2 = grow(s, T, res); if (k2) return k2; }
     }
     return { t: 'run', sec: 10 };
+  }
+
+  // More ways to earn (Dec 10 2026). The scripted player takes a new earner when its catch is one it can carry, as a
+  // careful owner would: memberships once the rating is steady (they drift away when it sags), the Party Room after
+  // hours once a janitor sweeps up the morning after, scoreboard ads only with rating to spare (every bowler likes the
+  // game a little less), a Bowling Coach on a busy alley with beginners, and a Lounge (plus an evening Bartender) only
+  // with a cushion and room on the floor, never while saving for a goal.
+  function earnAction(s, T, res, hold, saving) {
+    const cash = s.cash, lanes = count(s, 'lane'), rt = s.rating, want = T.rating || 0, inc = s.lastReport ? s.lastReport.income : 0;
+    if (!Sim.earnOn(s, 'members') && Sim.earnStatus(s, 'members').ok && lanes >= 3 && rt >= Math.max(55, want - 2) && s.day >= 2) return { t: 'earn', key: 'members', on: true };
+    const m = sc(s), partyMap = m && (m.reqs.some(r => ['pkinds', 'pstreak', 'parties', 'special', 'ckinds', 'cdone', 'cgreat', 'bracket'].includes(r.id)) || (m.mods && m.mods.offerBias)); // a map of bookings needs its evenings
+    if (!Sim.earnOn(s, 'after') && !partyMap && Sim.earnStatus(s, 'after').ok && staffN(s, 'janitor')) return { t: 'earn', key: 'after', on: true };
+    if (!Sim.earnOn(s, 'ads') && Sim.earnStatus(s, 'ads').ok && rt >= Math.max(60, want + 8)) return { t: 'earn', key: 'ads', on: true };
+    if (Sim.earnOn(s, 'ads') && want && rt < want + 3) return { t: 'earn', key: 'ads', on: false }; // the rating goal comes first
+    if (hold || saving) return null;
+    const kids = s.guests.filter(g => g.kind === 'kid').length;
+    if (!staffN(s, 'coach') && lanes >= 2 && kids >= 3 && inc > 500 && cash > res + 600) { const h = hire(s, 'coach'); if (h) return h; }
+    if (!count(s, 'scoreboard') && Sim.isUnlocked(s, 'scoreboard') && lanes >= 2 && s.day >= 3 && rt >= Math.max(60, want + 8) && cash > Sim.costOf(s, 'scoreboard') + res + 400) { const b = build(s, 'scoreboard', res + 400); if (b) return b; } // for the ads
+    if (!count(s, 'lounge') && Sim.isUnlocked(s, 'lounge') && lanes >= 4 && s.day >= 3 && inc > 900 && cash > Sim.costOf(s, 'lounge') + res + 1500) { const b = build(s, 'lounge', res + 1500); if (b) return b; }
+    if (count(s, 'lounge') && !staffN(s, 'bartender') && cash > res + 300) { const h = hire(s, 'bartender', true); if (h) return Object.assign(h, { shift: 'pm' }); }
+    return null;
   }
 
   function upkeep(s, T, res) {
@@ -554,8 +576,9 @@
       // Evening-only kinds take the evening; a request with a deadline is booked inside it.
       const Tt = Sim.CTYPES[o.type], soon = (o.map || only || bookGoal(s)) && st.ready ? 1 : 2, last = o.by ? Math.min(o.by, s.day + 6) : s.day + 6;
       for (let d = s.day + soon; d <= last; d++) for (let sl = 0; sl < Sim.CSLOTS.length; sl++) {
-        if (Tt.slots && !Tt.slots.includes(sl)) continue;
+        if ((o.slots || Tt.slots) && !(o.slots || Tt.slots).includes(sl)) continue; // (Dec 10 2026) a request's own time of day
         if (Tt.days && !Tt.days.includes(Sim.dowOf(s, d))) continue; // weekends only (a Long-Drive Contest, Dec 9 2026)
+        if (sl === Sim.EARN.after.slot && Sim.earnOn(s, 'after') && o.reqs.some(r => r.k === 'obj' && r.type === 'party')) continue; // the Party Room is rented out in the evening (Dec 10 2026)
         if (C.booked.some(c => c.day === d && (c.slot === sl || (!o.map && !mapBooks(s) && c.phase !== 'done' && C.booked.filter(x => x.day === d).length >= 1)))) continue;
         return { t: 'book', offer: o.id, day: d, slot: sl };
       }
@@ -663,6 +686,7 @@
       case 'upgrade': return Sim.upgrade(s, a.id);
       case 'rinkevent': return Sim.rinkEvent(s, a.id, a.kind);
       case 'music': return Sim.setMusic(s, a.id, a.theme);
+      case 'earn': return Sim.setEarn(s, a.key, a.on !== false); // more ways to earn (Dec 10 2026): memberships, the Party Room after hours, scoreboard ads
     }
     return { ok: false, reason: 'unknown action ' + a.t };
   }

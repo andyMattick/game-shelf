@@ -647,6 +647,21 @@
     for (let i = 0; i < Math.min(st.n, 5); i++) { const f = fig(st.id, i), px = 20 + i * 19 + Math.sin(t * 2 + i) * 3, py = 46 + (i % 2) * 6; mini(c, px, py, { col: f.col, skin: f.skin, arm: 0.6 + Math.sin(t * 3 + i) * 0.4, arm2: 0.3, s: 1.1 }); }
     if (st.n > 0 && Math.floor(t * 2) % 5 === 0) sparkle(c, 30 + hash(Math.floor(t * 2) + st.id) * (w - 60), 22, 5, t * 4, '#fff6b0'); // a clue found
   };
+  // Lounge (4x2, Dec 10 2026): a back bar with bottles, a neon LOUNGE sign, a curved booth and bar stools; grown-ups
+  // sit and sip while it is open (st.n), and the neon hums
+  ST.lounge = (c, w, h) => {
+    blob(c, 2, 2, w - 4, h - 4, 12, '#3c1a5b'); blob(c, 6, 5, w - 12, 18, 6, '#24103a', { shadow: false, prints: false });
+    for (let i = 0; i < 9; i++) { const bx = 12 + i * 11.5, col = ['#7bd8ff', '#ffd23f', '#8ce36f', '#ff7b9c', '#c792ff'][i % 5]; bean(c, bx - 2.2, 8 + (i % 2) * 2, 4.4, 10 - (i % 2) * 2, col, 2); dot(c, bx, 7 + (i % 2) * 2, 1.1, shade(col, -0.3)); }
+    counter(c, 6, 24, w - 12, 12, '#8d5a3b'); bean(c, w / 2 - 22, 25.5, 44, 8, '#2a1210', 3); txt(c, 'LOUNGE', w / 2, 32.2, '#ff9ff3', 7.4);
+    for (let i = 0; i < 5; i++) { const sx = 18 + i * 22; bean(c, sx - 4, 40, 8, 4, '#c2417d', 2); bean(c, sx - 1, 43, 2, 7, '#5a4a5a', 1); }
+    blob(c, w - 36, h - 18, 30, 14, 6, '#7b2cbf'); bean(c, w - 32, h - 15, 22, 7, '#9d4edd', 3); dot(c, w - 21, h - 9, 3.4, '#e9c27c');
+    c.strokeStyle = '#fff0d2'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(14, h - 15); c.lineTo(20, h - 15); c.lineTo(17, h - 11); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(17, h - 11); c.lineTo(17, h - 7); c.moveTo(15, h - 7); c.lineTo(19, h - 7); c.stroke();
+  };
+  DY.lounge = (c, w, h, now, st) => {
+    const t = tq(now), on = st.n > 0; c.globalAlpha = on ? 0.55 + 0.2 * Math.sin(t * 5) : 0.18; c.strokeStyle = '#ff9ff3'; c.lineWidth = 2; rr(c, w / 2 - 24, 24.5, 48, 10, 4); c.stroke(); c.globalAlpha = 1;
+    for (let i = 0; i < Math.min(st.n, 5); i++) { const f = fig(st.id, i); mini(c, 18 + i * 22, 44, { col: f.col, skin: f.skin, arm: 0.5 + (Math.floor(t * 2 + i) % 3 === 0 ? 0.5 : 0), arm2: -0.2, s: 0.95 }); }
+    if (on) sparkle(c, 20 + hash(Math.floor(t * 2) + st.id) * (w - 40), 10, 3.5, t * 4, '#fff6b0');
+  };
   // Roller Rink (6x4): a wooden oval in a coral clay rail, a disco ball, skaters looping the oval
   ST.rink = (c, w, h) => {
     blob(c, 2, 2, w - 4, h - 4, 40, '#e76f51'); blob(c, 12, 12, w - 24, h - 24, 32, '#d4a373', { shadow: false, prints: false });
