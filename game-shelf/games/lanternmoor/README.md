@@ -221,6 +221,20 @@ From the suggestion box, idea (b), plus Andy's "Can we also get an expandable ma
   the desert has an oasis, ruins and caravan tracks. Fields stay in farmland. Zoomed in, the sheet's symbols are drawn
   smaller with thinner lines and extra fine detail near the towns. Locked realms carry a red wax seal with a stamped
   lantern, smoke is inked wisps, roads end at milestones. The zoom rail has Kingdom and Me captions.
+- **Map art, round 4** (Dec 11, third review: "draw the town the kingdom map promises"): the zoomed realm is no longer
+  the tile grid. `townGeo`/`planDraw` in lm-mapart.js draw one illustrated town: a rounded, wobbling town wall (bulging
+  round Castle Hill) with towers and gatehouses where the main streets leave; fields, copses and country roads running
+  up to it; a few bold main streets and the King's Road ring; the blocks as hatched building masses cut by winding,
+  broken lanes; an open cobbled market square; Castle Hill with contour lines and hachures; the river as one
+  watercolour band with banks, ripples and stone bridges. It is broadly true to the game's layout (districts, river,
+  wharf, parks, main roads), not tile-exact. Landmarks are larger. At the town level only three things show: the gold
+  star "next" token with the next step written under it, quests (gold ring) and jobs (teal ring) with a one-word
+  scroll, and "You" (a little red-cloaked figure). Everything else (grey ring) needs Filters or a deeper zoom, and
+  never more than 12 tokens show. A small key strip explains the rings. A moved token's line ends on a dot at its real
+  spot and never crosses a label. Unvisited districts are named in faint pencil. Route lines (ferry, griffin) fade out
+  of the town view. A locked realm, zoomed in, is an "Unexplored" parchment patch with the wax seal and a
+  "Go to <your realm>" button. Kingdom view: no on-map key on phones, sea names only on open water, banners prefer the
+  spot under their town and avoid roads and sea names, Saltmere's "?" is gone.
 - The shop menu now hides the room's name sign behind it; lamp oil is not sold to someone with no fire staff.
 - **Rules**: `NAP.caught` no longer takes gold; `NAP.jailFine`, `NAP.bribe`, `NAP.thievesFree`, `NAP.impoundFee` added.
   Sim and pacing still pass; goldens regenerated.

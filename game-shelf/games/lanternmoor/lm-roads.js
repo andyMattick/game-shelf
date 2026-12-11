@@ -185,7 +185,8 @@ const _mi = G.mapIcons; G.mapIcons = () => { const L = _mi();
 G.kingdomLayers = G.kingdomLayers || [];
 G.kingdomLayers.push((c, toS, z) => { const K = G.KINGDOM, S = G.S; if (!K || !S) return; const SP = G.kmArt && G.kmArt.SPEC[K.layout];
   /* coastal ferries: dashed lines over the sea, harbour to harbour */
-  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  const fade = Math.max(0, Math.min(1, 1 - (K.RS * z - 160) / 70)); if (fade <= 0) return; /* routes belong to the kingdom view; the town view stays clean */
+  c.save(); c.globalAlpha = fade; c.lineCap = 'round'; c.lineJoin = 'round';
   for (const [a, b, W1] of (SP && SP.ferries) || []) { const W0 = G.kmArt.seaPath ? G.kmArt.seaPath(K.layout, K.pos, W1) : W1, P = W0.map(([x, y]) => toS(x, y)); c.strokeStyle = 'rgba(30,70,100,.85)'; c.lineWidth = Math.max(1.6, 26 * z); c.setLineDash([Math.max(5, 110 * z), Math.max(4, 80 * z)]);
     c.beginPath(); c.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length - 1; i++) { const mx = (P[i].x + P[i + 1].x) / 2, my = (P[i].y + P[i + 1].y) / 2; c.quadraticCurveTo(P[i].x, P[i].y, mx, my); } c.lineTo(P[P.length - 1].x, P[P.length - 1].y); c.stroke(); c.setLineDash([]);
     const m = P[Math.floor(P.length / 2)]; c.font = `${Math.max(13, 300 * z)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⛵', m.x, m.y); c.font = `${Math.max(11, 220 * z)}px sans-serif`; for (const e of [P[0], P[P.length - 1]]) c.fillText('⚓', e.x, e.y); }

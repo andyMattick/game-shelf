@@ -59,7 +59,7 @@ const css = document.createElement('style');
 css.textContent = `#kmap{position:fixed;inset:0;z-index:60;background:#2b1e12;display:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Inter,system-ui,sans-serif}
 #kmap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #kmap .kb{position:absolute;min-width:48px;height:48px;border-radius:24px;border:2px solid #5a3e1e;background:linear-gradient(#f6e9c8,#e0cb9c);color:#3a2614;font:700 20px Inter,sans-serif;display:grid;place-items:center;padding:0 12px;box-shadow:0 3px 8px rgba(0,0,0,.45);cursor:pointer}
-#kmap .kb.sm{font-size:15px}#kmap .kb:active{transform:scale(.95)}
+#kmap .kb.sm{font-size:15px}#kmGo{left:50%;transform:translateX(-50%);bottom:74px;white-space:nowrap;background:linear-gradient(#f6dc8e,#d9b25a)}#kmap .kb:active{transform:scale(.95)}
 #kmTop{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:none}#kmTop>*{pointer-events:auto}#kmTop .kb{position:static;flex:none}
 #kmTitle{flex:1;min-width:0;font:700 17px Cinzel,Georgia,serif;color:#6a2a14;background:linear-gradient(#f6e9c8,#e8d6aa);border-radius:10px;padding:8px 14px;border:2px solid #5a3e1e;box-shadow:0 3px 8px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #kmTitle small{display:block;font:600 12.5px Inter,sans-serif;color:#4a3420;white-space:normal;line-height:1.25}
@@ -73,7 +73,7 @@ css.textContent = `#kmap{position:fixed;inset:0;z-index:60;background:#2b1e12;di
 #kmCard .act button,#kmDrawer button.go{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #5a3e1e;font:800 15px Inter,sans-serif;background:#c8952a;color:#2a1808;cursor:pointer}#kmCard .act button.n{background:#e6d2a2;color:#3a2614}
 #kmDrawer{max-height:55vh;overflow:auto}#kmDrawer h4{margin:0 0 8px;font:700 16px Cinzel,Georgia,serif;color:#6a2a14}#kmDrawer label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;border-bottom:1px solid rgba(62,42,22,.18)}
 #kmDrawer input{width:22px;height:22px;accent-color:#8a5410}#kmDrawer .lg{display:grid;grid-template-columns:30px 1fr;gap:6px 8px;font-size:13.5px;align-items:center}#kmDrawer .lg span:nth-child(odd){font-size:18px;text-align:center}
-@media (orientation:landscape) and (max-height:500px){#kmZoom{top:60px}#kmTop{top:6px;right:336px}#kmTitle{padding:5px 12px;font-size:16px}#kmTitle small{font-size:12px}#kmBot{top:6px;bottom:auto;left:auto;right:8px;flex-wrap:nowrap}#kmBot .kb{height:46px}#kmCard,#kmDrawer{left:auto;right:74px;bottom:10px;width:400px;max-height:72vh}}`;
+@media (orientation:landscape) and (max-height:500px){#kmGo{bottom:14px}#kmZoom{top:60px}#kmTop{top:6px;right:336px}#kmTitle{padding:5px 12px;font-size:16px}#kmTitle small{font-size:12px}#kmBot{top:6px;bottom:auto;left:auto;right:8px;flex-wrap:nowrap}#kmBot .kb{height:46px}#kmCard,#kmDrawer{left:auto;right:74px;bottom:10px;width:400px;max-height:72vh}}`;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'kmap';
 el.innerHTML = `<canvas id="kmCv"></canvas><div id="kmTop"><div id="kmTitle"></div><button class="kb" id="kmX" aria-label="Close">✕</button></div>
@@ -81,6 +81,7 @@ el.innerHTML = `<canvas id="kmCv"></canvas><div id="kmTop"><div id="kmTitle"></d
 <div id="kmBot"><button class="kb sm" id="kmFil">☰ Filters</button><button class="kb sm" id="kmLeg">ⓘ Legend</button><button class="kb sm" id="kmNear">🎯 Nearest quest</button></div>
 <div id="kmCard"></div><div id="kmDrawer"></div>`;
 document.body.appendChild(el);
+const goBtn = document.createElement('button'); goBtn.id = 'kmGo'; goBtn.className = 'kb sm'; goBtn.style.display = 'none'; el.appendChild(goBtn);
 const cv = $('kmCv'); let ctx = cv.getContext('2d'), DPR = 1, SW = 0, SH = 0;
 const CATS = { obj: ['🎯', 'Current objective'], story: ['🔔', 'Quests, notices and halls'], jobs: ['🐴', 'Mount jobs'], side: ['🏇', 'Side activities'], shops: ['🛒', 'Shops and the impound yard'], home: ['🏠', 'Your hideout'], travel: ['🐎', 'Travel'], stunt: ['🪵', 'Leaps'], coll: ['⭐', 'Collectibles'] };
 let filt = {}; try { filt = JSON.parse(localStorage.getItem('lanternmoor.kmapFilt') || '{}') || {}; } catch (e) { }
@@ -112,7 +113,7 @@ const realmStatus = ci => { const S = G.S, C = D.CITIES[ci], ch = NAP.main(S).ch
   if (S.cleared.includes(ci)) return { t: '✓ Freed', d: 'Freed. Chapter ' + ch.n + ' of 5' + (dragon ? ' · 🐉 beaten' : ''), col: '#2f5a1e', ch, dragon };
   return { t: fmt(S.pts[ci]) + ' / ' + fmt(C.target) + ' gold', d: 'Main quest ' + ch.n + ' of 5' + (dragon ? ' · 🐉 beaten' : ' · 🐉 ' + D.DRAGONS[C.dragon].n.split(' ')[0] + ' waits'), col: '#6a4410', ch, dragon }; };
 /* ---------- drawing helpers ---------- */
-const INK = '#3e2a16', TAU = Math.PI * 2, BGS_SCALE = .2, NAMEQ = [];
+const INK = '#3e2a16', TAU = Math.PI * 2, BGS_SCALE = .2, NAMEQ = []; let RPTS = [], SEAR = [];
 let DET = null, detT = 0; const PLOW = {};
 const fogKey = () => { const S = G.S; return JSON.stringify(S.seenZ || {}) + '|' + Object.keys(S.visited || {}).join(',') + '|' + S.city; };
 /* the sheet on screen, inside its inked frame */
@@ -133,7 +134,7 @@ const makeDetail = () => { const m = .1; let a = toK(-SW * m, -SH * m), b = toK(
   DET = { cv, x0, y0, w: x1 - x0, h: y1 - y0, z: cam.z, lay: LAY, fk: fogKey(), plans }; };
 const short = n => n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
 /* the mini key in the corner: King's Road, sea route, griffin, scale */
-const keyRect = a => { if (a < .05) return null; const k = G.kmArt.keyBox(LAY, KW, KH), p = toS(k[0], k[1]), q = toS(k[0] + k[2], k[1] + k[3]); return { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y }; };
+const keyRect = a => { if (a < .05 || LAY === 'tall') return null; const k = G.kmArt.keyBox(LAY, KW, KH), p = toS(k[0], k[1]), q = toS(k[0] + k[2], k[1] + k[3]); return { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y }; };
 const drawKey = (c, k, a) => { c.save(); c.globalAlpha = a; const { x, y, w, h } = k; c.fillStyle = 'rgba(244,232,200,.94)'; c.strokeStyle = INK; c.lineWidth = 1.4; c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h); c.lineWidth = .8; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
   const rows = 3, lh = Math.min(15, (h - 26) / rows), f = Math.max(11, Math.min(12, lh - 2)); c.font = `600 ${f}px Inter,sans-serif`; c.textBaseline = 'middle'; c.fillStyle = INK;
   const sx = x + 9, ex = x + 36, tx = x + 42; let yy = y + 8 + lh / 2;
@@ -153,8 +154,8 @@ const placeTag = (c, ci, v, vbox, tags, sb, uiR, kb, extra) => { const S = G.S, 
   const f1 = 14, f2 = small ? 11.5 : 12; c.save(); c.font = `bold ${f1}px Cinzel,Georgia,serif`; const w1 = c.measureText(l1).width; c.font = `700 ${f2}px Inter,sans-serif`; const w2 = l2 ? c.measureText(l2).width : 0; c.restore(); const bw = Math.max(w1, w2) + 20, bh = l2 ? f1 + f2 + 11 : f1 + 9;
   const R1 = sb.x + sb.w - 3 - bw, L1 = sb.x + 3, rx = Math.min(v.cx + v.vs * .5 + 6, R1), lx = Math.max(v.cx - v.vs * .5 - 6 - bw, L1);
   const cands = [[v.cx - bw / 2, v.cy + v.vs * .3 + 2, 0], [v.cx - bw / 2, v.cy + v.vs * .3 + 14, 0], [v.cx - bw * .25, v.cy + v.vs * .3 + 2, 0], [v.cx - bw * .75, v.cy + v.vs * .3 + 2, 0], [rx, v.cy - bh / 2 + v.vs * .08, 1], [lx, v.cy - bh / 2 + v.vs * .08, 1], [v.cx - bw / 2, v.cy - v.vs * .62 - bh, 0], [v.cx + v.vs * .35, v.cy + v.vs * .3, 1], [v.cx - v.vs * .35 - bw, v.cy + v.vs * .3, 1]];
-  const cost = (x, y, k) => { const R = { x, y, w: bw, h: bh }; let p = k; if (x < sb.x + 2 || y < sb.y + 2 || x + bw > sb.x + sb.w - 2 || y + bh > sb.y + sb.h - 2) p += 400; for (const o of vbox) if (o.ci !== ci && o.show && overl(R, o, 3)) p += 90; if (overl(R, { x: v.x + v.w * .15, y: v.y + v.h * .1, w: v.w * .7, h: v.h * .78 }, 0)) p += 40; for (const o of tags) if (overl(R, o, 4)) p += 300; if (kb && overl(R, kb, 4)) p += 200; for (const o of extra) if (overl(R, o, 3)) p += 120; for (const b of uiR) if (overl(R, rectOf(b), 3)) p += 200; return p; };
-  const [x, y, side] = cands.map((q, k) => [cost(q[0], q[1], k * 3), q]).sort((a, b) => a[0] - b[0])[0][1];
+  const cost = (x, y, k) => { const R = { x, y, w: bw, h: bh }; let p = k; if (x < sb.x + 2 || y < sb.y + 2 || x + bw > sb.x + sb.w - 2 || y + bh > sb.y + sb.h - 2) p += 400; for (const o of vbox) if (o.ci !== ci && o.show && overl(R, o, 3)) p += 90; if (overl(R, { x: v.x + v.w * .15, y: v.y + v.h * .1, w: v.w * .7, h: v.h * .78 }, 0)) p += 40; for (const o of tags) if (overl(R, o, 4)) p += 300; if (kb && overl(R, kb, 4)) p += 200; for (const o of extra) if (overl(R, o, 3)) p += 120; for (const b of uiR) if (overl(R, rectOf(b), 3)) p += 200; let rp = 0; for (const q of RPTS) if (q.x > x - 2 && q.x < x + bw + 2 && q.y > y - 2 && q.y < y + bh + 2) rp += 4; p += Math.min(30, rp); for (const o of SEAR) if (overl(R, o, 2)) p += 70; return p; };
+  const [x, y, side] = cands.map((q, k) => [cost(q[0], q[1], k * 12), q]).sort((a, b) => a[0] - b[0])[0][1];
   return { ci, x, y, w: bw, h: bh, side, l1, l2, f1, f2, unl, freed, v }; };
 const drawTag = (c, T) => { const { x, y, w: bw, h: bh, side, l1, l2, f1, f2, unl, freed, v } = T; c.save();
   /* a short leader line from the banner to its town */
@@ -166,19 +167,39 @@ const GLY = new Map();
 const emojiInk = (ic, px) => { const key = ic + px; let g = GLY.get(key); if (g) return g; const d = Math.min(2, devicePixelRatio || 1), cv = document.createElement('canvas'), n = Math.ceil(px * 1.5 * d); cv.width = cv.height = n; const x = cv.getContext('2d'); x.scale(d, d); x.font = `${px}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ic, px * .75, px * .8);
   try { const im = x.getImageData(0, 0, n, n), a = im.data; for (let i = 0; i < a.length; i += 4) { const gr = (a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11) * .55; a[i] = gr * 1.05 + 20; a[i + 1] = gr * .9 + 12; a[i + 2] = gr * .7 + 4; } x.putImageData(im, 0, 0); } catch (e) { }
   if (GLY.size > 200) GLY.clear(); GLY.set(key, cv); return cv; };
-const token = (c, x, y, r, i, n, hi, t) => { const col = i.col && /^#/.test(i.col) ? i.col : '#8a6a3a'; c.save();
-  if (i.big) { const k = (t * 1.1) % 1; c.strokeStyle = col; c.lineWidth = 2.5; c.globalAlpha = .9 * (1 - k); c.beginPath(); c.arc(x, y, r + 2 + k * 7, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+/* ---------- town-view tokens ---------- */
+const GOLDC = '#c8952a', TEALC = '#2f9e90', GREYC = '#8a8070';
+const kindOf = i => i.big ? 'target' : i.col === '#4cc4b4' || /side job/i.test(i.label || '') ? 'job' : i.ic === '🔔' || i.ic === '★' ? 'quest' : 'other';
+const CATG = { story: 'flag', shops: 'sack', jobs: 'horse', side: 'swords', home: 'house', travel: 'horse', stunt: 'ramp', coll: 'gem', obj: 'star' };
+const glyphOf = i => { const k = kindOf(i); if (k === 'target') return 'star'; if (k === 'quest') return i.ic === '★' ? 'star' : 'bell'; if (k === 'job') return 'bell'; if (i.cat === 'story' && /notice/i.test(i.label || '')) return 'scroll'; if (i.ic === '⚒️' || i.ic === '⚒') return 'anvil'; if (i.ic === '🛡️' || i.ic === '⚖️') return 'shield'; if (i.ic === '⛵' || i.ic === '⛴️' || i.ic === '⚓') return 'ship'; return CATG[i.cat] || 'gem'; };
+const ringOf = i => { const k = kindOf(i); return k === 'job' ? TEALC : k === 'other' ? GREYC : GOLDC; };
+const token = (c, x, y, r, i, n, hi, t) => { const col = ringOf(i); c.save();
+  if (i.big) { const k = (t * 1.1) % 1; c.strokeStyle = GOLDC; c.lineWidth = 3; c.globalAlpha = .9 * (1 - k); c.beginPath(); c.arc(x, y, r + 3 + k * 10, 0, TAU); c.stroke(); c.globalAlpha = 1; }
   c.fillStyle = 'rgba(40,24,10,.3)'; c.beginPath(); c.arc(x + 1.5, y + 2, r, 0, TAU); c.fill();
-  c.fillStyle = '#f4e8c8'; c.strokeStyle = hi ? '#b8452a' : INK; c.lineWidth = hi ? 2.6 : 1.7; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke();
-  c.strokeStyle = col; c.lineWidth = 2.2; c.beginPath(); c.arc(x, y, r - 3.4, 0, TAU); c.stroke();
-  c.translate(x, y); if (!G.kmArt.inkGlyph(c, i.ic, r * .56)) { const px = Math.round(r * 1.05), g = emojiInk(i.ic, px); c.drawImage(g, -px * .75, -px * .8, px * 1.5, px * 1.5); } c.translate(-x, -y);
-  if (n > 1) { const bx = x + r * .78, by = y + r * .7; c.fillStyle = '#f4e8c8'; c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(bx, by, 7.5, 0, TAU); c.fill(); c.stroke(); c.fillStyle = INK; c.font = 'bold 11px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), bx, by + .5); }
+  c.fillStyle = i.big ? '#f6dc8e' : '#f4e8c8'; c.strokeStyle = hi ? '#b8452a' : INK; c.lineWidth = hi ? 2.8 : 1.8; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke();
+  c.strokeStyle = col; c.lineWidth = i.big ? 3 : 2.6; c.beginPath(); c.arc(x, y, r - 3.6, 0, TAU); c.stroke();
+  c.translate(x, y); G.kmArt.inkGlyph(c, glyphOf(i), r * (i.big ? .62 : .56)); c.translate(-x, -y);
+  if (n > 1) { const bx = x + r * .8, by = y - r * .72; c.fillStyle = '#f4e8c8'; c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(bx, by, 8, 0, TAU); c.fill(); c.stroke(); c.fillStyle = INK; c.font = 'bold 11px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), bx, by + .5); }
   c.restore(); };
-/* the little scroll under a bell: "quest" or "job", in the map's lettering */
-const bellTag = i => /side job/i.test(i.label || '') ? 'job' : 'quest';
 const scrollTag = (c, x, y, tx) => { c.save(); c.font = 'italic bold 12px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(tx).width + 10, h = 15; c.fillStyle = 'rgba(244,232,200,.96)'; c.strokeStyle = 'rgba(62,42,22,.75)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x + w / 2, y); c.lineTo(x + w / 2, y + h); c.lineTo(x - w / 2, y + h); c.closePath(); c.fill(); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * w / 2, y + h / 2, 2.5, h / 2, 0, 0, TAU); c.fill(); c.stroke(); }
-  c.fillStyle = INK; c.fillText(tx, x, y + h / 2 + .5); c.restore(); return { x: x - w / 2 - 3, y, w: w + 6, h }; };
+  c.beginPath(); c.rect(x - w / 2, y, w, h); c.fill(); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * w / 2, y + h / 2, 2.5, h / 2, 0, 0, TAU); c.fill(); c.stroke(); }
+  c.fillStyle = INK; c.fillText(tx, x, y + h / 2 + .5); c.restore(); };
+/* the target's label: the next step, wrapped onto up to three short lines (never cut off) */
+const targetLines = (c, i) => { const txt = String(i.label || '').replace(/^Next: /, '').replace(/^★ /, '').replace(/\s*\(.*?\)\s*$/, ''); c.save(); c.font = 'italic bold 12.5px Georgia,serif'; const words = txt.split(/\s+/), L = []; let cur = '';
+  for (const w of words) { const nx = cur ? cur + ' ' + w : w; if (c.measureText(nx).width > 150 && cur) { L.push(cur); cur = w; } else cur = nx; } if (cur) L.push(cur); const lines = L.slice(0, 3); if (L.length > 3) lines[2] += ' …';
+  const w = Math.max(...lines.map(l => c.measureText(l).width)) + 16; c.restore(); return { lines, w, h: lines.length * 15 + 8 }; };
+const drawTargetLines = (c, x, y, T) => { c.save(); c.fillStyle = 'rgba(246,234,200,.97)'; c.strokeStyle = GOLDC; c.lineWidth = 1.6; c.beginPath(); c.roundRect(x - T.w / 2, y, T.w, T.h, 4); c.fill(); c.stroke(); c.font = 'italic bold 12.5px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; T.lines.forEach((l, k) => c.fillText(l, x, y + 11 + k * 15)); c.restore(); };
+/* you: a small hooded figure in a red cloak, facing your way, with "You" under it */
+const youFigure = (c, x, y, ang, t) => { c.save(); c.fillStyle = 'rgba(255,240,200,.45)'; c.beginPath(); c.arc(x, y, 15 + Math.sin(t * 4) * 2, 0, TAU); c.fill();
+  c.save(); c.translate(x, y); c.rotate(ang); c.fillStyle = '#b8452a'; c.beginPath(); c.moveTo(19, 0); c.lineTo(12, -4.5); c.lineTo(12, 4.5); c.closePath(); c.fill(); c.restore();
+  c.fillStyle = 'rgba(40,24,10,.3)'; c.beginPath(); c.ellipse(x + 1.5, y + 9, 8, 3, 0, 0, TAU); c.fill();
+  c.fillStyle = '#b8452a'; c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 8, y + 9); c.lineTo(x - 8, y + 9); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#f2d8b0'; c.beginPath(); c.arc(x, y - 9, 4.6, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#7a2a1a'; c.beginPath(); c.arc(x, y - 10.5, 4.8, Math.PI, 0); c.fill();
+  c.restore(); scrollTag(c, x, y + 12, 'You'); };
+const keyStrip = (c, K, a) => { c.save(); c.globalAlpha = a; c.fillStyle = 'rgba(244,232,200,.94)'; c.strokeStyle = 'rgba(62,42,22,.7)'; c.lineWidth = 1; c.beginPath(); c.roundRect(K.x, K.y, K.w, K.h, 5); c.fill(); c.stroke();
+  c.font = 'bold 11.5px Inter,sans-serif'; c.textBaseline = 'middle'; let x = K.x + 8; const y = K.y + K.h / 2;
+  for (const [col, tx, star] of [[GOLDC, 'next', 1], [GOLDC, 'quest'], [TEALC, 'job'], [GREYC, 'other']]) { if (x > K.x + K.w - 30) break; c.strokeStyle = col; c.lineWidth = 2.4; c.fillStyle = star ? '#f6dc8e' : '#f4e8c8'; c.beginPath(); c.arc(x + 6, y, 6, 0, TAU); c.fill(); c.stroke(); c.fillStyle = INK; c.fillText(tx, x + 15, y + .5); x += 22 + c.measureText(tx).width; }
+  c.restore(); };
 /* landmarks of a realm, from the game's own map: castle, cathedral, market, wharf, mill, Watch House, tavern */
 const landmarksOf = ci => { const M = G.maps[ci]; if (!M || !M.t) return []; if (M._lm) return M._lm; const N = Math.round(Math.sqrt(M.t.length)), ts = TS, Wd = N * ts, t = M.t, L = [];
   const zoneOf = (x, y) => Math.min(2, (x / (Wd / 3)) | 0) + 3 * Math.min(1, (y / (Wd / 2)) | 0);
@@ -210,6 +231,8 @@ const draw = () => {
   const sb = sheetBox(), nameA = Math.max(0, Math.min(1, 1 - (RSs - 140) / 90)), uiR = uiRects(), kb = keyRect(nameA);
   /* 1. where each town sits, and its banner (placed before the names, so the names make room) */
   const vbox = [], tags = [], dragon = [];
+  RPTS = (K.roadPaths || []).flatMap(r => r.P.filter((q, k) => k % 2 === 0).map(([x, y]) => toS(x, y)));
+  SEAR = (G.kmArt.SPEC[LAY].seas || []).map(([tx, x, y, rot]) => { const q = toS(x, y), L = tx.length * 5.5; return rot ? { x: q.x - 9, y: q.y - L, w: 18, h: L * 2 } : { x: q.x - L, y: q.y - 9, w: L * 2, h: 18 }; });
   for (let ci = 0; ci < 5; ci++) { const r = rect(ci), A = toS(r.x, r.y), M = G.maps[ci], vis = seen(ci), cx = A.x + RSs / 2, cy = A.y + RSs / 2, showMap = vis && M && M.t && mapA > 0, vs = Math.max(52, Math.min(showMap ? 210 : 400, RSs * .85));
     vbox.push({ ci, cx, cy, vs, A, showMap, x: cx - vs * .5, y: cy - vs * .58, w: vs, h: vs * .86, show: !(showMap && mapA > .5) });
     if (ci === 4 && !realmStatus(4).dragon) dragon.push({ x: cx - vs * .68, y: cy - vs * .46, w: vs * 1.36, h: vs * .32 }); }
@@ -222,56 +245,60 @@ const draw = () => {
   /* 3. towns: the vignette, or the town plan when zoomed in */
   for (const v of vbox) { const ci = v.ci, unl = S.unlocked.includes(ci), st = realmStatus(ci); if (v.cx < -RSs || v.cx > SW + RSs || v.cy < -RSs || v.cy > SH + RSs) continue;
     if (v.showMap && !(detOK && DET.plans)) { const pc = planLow(ci, G.maps[ci]); if (pc) { c.save(); c.globalAlpha = mapA; c.drawImage(pc, v.A.x, v.A.y, RSs, RSs); c.restore(); } }
-    const va = v.showMap ? 1 - mapA : 1;
+    const lockZ = !unl ? Math.max(0, Math.min(1, (RSs - 200) / 80)) : 0, va = (v.showMap ? 1 - mapA : 1) * (1 - lockZ);
+    if (lockZ > .02) G.kmArt.unexplored(c, v.cx, v.cy, RSs * .9, lockZ);
     if (va > .02) { c.save(); c.globalAlpha = va; G.kmArt.city(c, ci, v.cx, v.cy, v.vs, { cur: ci === S.city, freed: S.cleared.includes(ci), locked: !unl, unseen: !seen(ci), dragon: st.dragon }, t); if (ci === 4 && !st.dragon) G.kmArt.nightglass(c, v.cx, v.cy + v.vs * .25, v.vs, t); c.restore(); } }
   for (const T of tags) drawTag(c, T);
   if (kb) drawKey(c, kb, nameA);
-  /* 4. inside a realm: landmarks, district names, tokens and you, all placed so nothing covers anything else */
+  /* 4. inside a realm: landmarks, district names, the few tokens that matter, and you; one placer keeps them apart */
   icons = []; const p = G.P[0];
-  if (RSs > 150 && G.M && p) { const ci = S.city, r = rect(ci), A = toS(r.x, r.y), sc = RSs / W, v = view();
-    c.save(); c.beginPath(); c.rect(A.x, A.y, RSs, RSs); c.clip(); c.translate(A.x, A.y);
-    if (G.drawRouteBig) { c.save(); c.scale(.5, .5); try { G.drawRouteBig(c, sc * 2); } catch (e) { } c.restore(); }
-    if (G.drawMapExtra && RSs > 300) try { G.drawMapExtra(c, RSs); } catch (e) { }
-    c.restore();
-    const VR = { x: Math.max(v.x0, A.x) + 4, y: Math.max(v.y0, A.y) + 4, w: 0, h: 0 }; VR.w = Math.min(v.x0 + v.w, A.x + RSs) - 4 - VR.x; VR.h = Math.min(v.y0 + v.h, A.y + RSs) - 4 - VR.y;
+  const cr = rect(S.city), cA = toS(cr.x, cr.y), cv0 = view(), onScr = cA.x < cv0.x0 + cv0.w && cA.x + RSs > cv0.x0 && cA.y < cv0.y0 + cv0.h && cA.y + RSs > cv0.y0;
+  if (RSs > 150 && G.M && p && onScr) { const ci = S.city, r = rect(ci), A = toS(r.x, r.y), sc = RSs / W, v = view();
+    if (G.drawRouteBig) { c.save(); c.beginPath(); c.rect(A.x, A.y, RSs, RSs); c.clip(); c.translate(A.x, A.y); c.scale(.5, .5); try { G.drawRouteBig(c, sc * 2); } catch (e) { } c.restore(); }
+    const SAFE = 12, VR = { x: Math.max(v.x0, A.x) + 6, y: Math.max(v.y0, A.y) + 6, w: 0, h: 0 }; VR.w = Math.min(v.x0 + v.w, A.x + RSs) - 6 - VR.x; VR.h = Math.min(v.y0 + v.h, A.y + RSs) - 6 - VR.y;
     const inVR = R => R.x >= VR.x && R.y >= VR.y && R.x + R.w <= VR.x + VR.w && R.y + R.h <= VR.y + VR.h;
-    const placed = uiR.map(b => ({ x: b.left - 4, y: b.top - 4, w: b.width + 8, h: b.height + 8 })), P0 = { x: A.x + p.x * sc, y: A.y + p.y * sc };
-    placed.push({ x: P0.x - 17, y: P0.y - 17, w: 34, h: 34 });
-    const free = (R, m) => !placed.some(o => overl(R, o, m || 0));
+    const placed = uiR.map(b => ({ x: b.left - SAFE, y: b.top - SAFE, w: b.width + SAFE * 2, h: b.height + SAFE * 2, ui: 1 })), P0 = { x: A.x + p.x * sc, y: A.y + p.y * sc };
+    const free = (R, m, tok) => !placed.some(o => !(tok && o.lm) && overl(R, o, m || 0));
+    const youR = { x: P0.x - 16, y: P0.y - 20, w: 32, h: 52 }; placed.push(youR);
+    /* the little key strip: what the ring colours mean */
+    const kh = 24, kw = Math.min(250, v.w - 12), KS = { x: v.x0 + 6, y: v.y0 + v.h - kh - 6, w: kw, h: kh }; if (detail) placed.push(KS);
     if (detail) {
-      /* landmarks */
-      const lz = Math.max(26, Math.min(56, RSs * .075));
-      for (const L of landmarksOf(ci)) { let x = A.x + L.x * sc, y = A.y + L.y * sc, R = null; for (const [dx, dy] of [[0, 0], [lz * .9, 0], [-lz * .9, 0], [0, lz * .9], [0, -lz * .9], [lz * .9, lz * .9], [-lz * .9, lz * .9]]) { const Q = { x: x + dx - lz * .55, y: y + dy - lz * 1.25, w: lz * 1.1, h: lz * 1.35 }; if (free(Q, 2)) { R = Q; x += dx; y += dy; break; } } if (!R || !overl(R, VR, 0)) continue; c.save(); c.globalAlpha = mapA; G.kmArt.landmark(c, L.k, x, y, lz); c.restore(); placed.push(R); }
-      /* district names: fully on screen, clear of everything; a district not visited yet says so with a pencil "?" */
-      const Mz = G.maps[ci]; (Mz && Mz.DZ || G.city.districts || []).forEach((d, z) => { const sn = zoneSeen(ci, z), txt = d.n + (sn ? '' : '  ?'), f = RSs > 420 ? 15 : 14; c.font = `italic bold ${f}px Georgia,serif`; const w = c.measureText(txt).width + 8, h = f + 6;
-        const zx = A.x + ((z % 3) + .5) * RSs / 3, zy = A.y + (z / 3 | 0) * RSs / 2, zh = RSs / 2; if (zx < VR.x || zx > VR.x + VR.w || zy + zh * .6 < VR.y || zy > VR.y + VR.h) return;
-        let best = null; for (const [dx, dy] of [[0, .1], [0, .2], [0, .32], [-.25, .2], [.25, .2], [0, .45], [0, .6], [0, .75]]) { let x = zx + dx * RSs / 3 - w / 2, y = Math.max(zy + dy * zh, VR.y + 2); x = Math.max(VR.x, Math.min(VR.x + VR.w - w, x)); const R = { x, y, w, h }; if (inVR(R) && free(R, 2)) { best = R; break; } }
-        if (!best) return; placed.push(best); NAMEQ.push(() => { c.save(); c.globalAlpha = mapA; c.font = `italic bold ${f}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(243,230,196,.95)'; c.lineWidth = 4; c.strokeText(txt, best.x + w / 2, best.y + h / 2); c.fillStyle = sn ? '#3a2614' : 'rgba(80,62,44,.9)'; c.fillText(txt, best.x + w / 2, best.y + h / 2); c.restore(); }); }); }
-    /* tokens */
-    const zin = RSs > RS * fitR() * 1.7, Ls = (G.mapIcons ? G.mapIcons() : []).filter(i => shows(i, zin));
-    if (!Ls.some(i => i.big) && fon('obj') && G.navTarget) { const n = G.navTarget(p); if (n) Ls.push({ cat: 'obj', x: n.x, y: n.y, ic: '🎯', label: 'Next: ' + String((G.objInfo && G.objInfo(p) || {}).txt || n.label || '').replace(/^★ /, ''), desc: 'The quest line at the top says the same. Show me points the arrow here.', big: 1, col: n.col }); }
-    const ins = 18, vis = []; for (const i of Ls) { let x = A.x + i.x * sc, y = A.y + i.y * sc; x = Math.max(A.x + ins, Math.min(A.x + RSs - ins, x)); y = Math.max(A.y + ins, Math.min(A.y + RSs - ins, y)); if (x < VR.x || y < VR.y || x > VR.x + VR.w || y > VR.y + VR.h) continue; vis.push(Object.assign({ ax: x, ay: y }, i)); }
-    vis.sort((a, b) => (b.big ? 3 : mainish(b) ? 2 : b.imp ? 1 : 0) - (a.big ? 3 : mainish(a) ? 2 : a.imp ? 1 : 0));
-    const groups = []; for (const i of vis) { if (i.big) { groups.push([i]); continue; } const g = groups.find(g => !g[0].big && hyp(g[0].ax - i.ax, g[0].ay - i.ay) < 30); if (g) g.push(i); else groups.push([i]); }
-    const R0 = 15, TOK = [];
-    for (const g of groups) { const i = g[0], r = i.big ? 17 : R0, ax = g.reduce((s, q) => s + q.ax, 0) / g.length, ay = g.reduce((s, q) => s + q.ay, 0) / g.length, lab = g.length === 1 && i.ic === '🔔', pad = i.big ? 9 : 2;
-      const box = (x, y) => ({ x: x - r - pad, y: y - r - pad, w: (r + pad) * 2, h: (r + pad) * 2 + (lab ? 17 : 0) });
-      let at = null; for (const [d, k] of [[0, 0]].concat([22, 36, 50, 66, 84].flatMap(d => [0, 1, 2, 3, 4, 5, 6, 7].map(k => [d, k])))) { const x = ax + Math.cos(k * Math.PI / 4 - Math.PI / 2) * d, y = ay + Math.sin(k * Math.PI / 4 - Math.PI / 2) * d, B = box(x, y); if ((inVR(B) || i.big) && free(B, 1)) { at = [x, y, B]; break; } }
-      if (!at) { const near = TOK.filter(q => !q.i.big).sort((a, b) => hyp(a.x - ax, a.y - ay) - hyp(b.x - ax, b.y - ay))[0]; if (near && hyp(near.x - ax, near.y - ay) < 90) { near.g.push(...g); continue; } const B = box(ax, ay); at = [ax, ay, B]; }
-      placed.push(at[2]); TOK.push({ g, i, r, x: at[0], y: at[1], ax, ay, lab }); }
-    for (const q of TOK) if (hyp(q.x - q.ax, q.y - q.ay) > 6) { c.save(); c.strokeStyle = 'rgba(62,42,22,.7)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(q.ax, q.ay); c.lineTo(q.x - (q.x - q.ax) / hyp(q.x - q.ax, q.y - q.ay) * q.r, q.y - (q.y - q.ay) / hyp(q.x - q.ax, q.y - q.ay) * q.r); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(q.ax, q.ay, 2.2, 0, TAU); c.fill(); c.restore(); }
+      const lz = Math.max(34, Math.min(78, RSs * .1)), marks = (G.kmArt.townMarks ? G.kmArt.townMarks(G.maps[ci]) : []).concat(landmarksOf(ci).filter(L => L.k === 'watch' || L.k === 'tavern'));
+      for (const L of marks) { const x = A.x + L.x * sc, y = A.y + L.y * sc, sz = L.k === 'castle' || L.k === 'cathedral' ? lz * 1.25 : lz, R = { x: x - sz * .55, y: y - sz * 1.3, w: sz * 1.1, h: sz * 1.4 }; if (!overl(R, VR, 0) || placed.some(o => (o.ui || o === KS) && overl(R, o, 0))) continue; c.save(); c.globalAlpha = mapA; G.kmArt.landmark(c, L.k, x, y, sz); c.restore(); R.lm = 1; placed.push(R); }
+      const Mz = G.maps[ci]; (Mz && Mz.DZ || G.city.districts || []).forEach((d, z) => { const sn = zoneSeen(ci, z), txt = d.n, f = RSs > 420 ? 16 : 14; c.font = `italic ${sn ? 'bold ' : ''}${f}px Georgia,serif`; const w = c.measureText(txt).width + 10, h = f + 6;
+        const zx = A.x + ((z % 3) + .5) * RSs / 3, zy = A.y + (z / 3 | 0) * RSs / 2, zh = RSs / 2; if (zx < VR.x || zx > VR.x + VR.w || zy + zh * .7 < VR.y || zy > VR.y + VR.h) return;
+        let best = null; for (const [dx, dy] of [[0, .14], [0, .24], [0, .34], [-.25, .2], [.25, .2], [0, .46], [0, .6], [0, .74], [-.25, .5], [.25, .5]]) { let x = zx + dx * RSs / 3 - w / 2, y = Math.max(zy + dy * zh, VR.y + 2); x = Math.max(VR.x, Math.min(VR.x + VR.w - w, x)); const R = { x, y, w, h }; if (inVR(R) && free(R, 3)) { best = R; break; } }
+        if (!best) return; best.label = 1; placed.push(best); NAMEQ.push(() => { c.save(); c.globalAlpha = mapA; c.font = `italic ${sn ? 'bold ' : ''}${f}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(243,232,204,.95)'; c.lineWidth = 4; c.strokeText(txt, best.x + w / 2, best.y + h / 2); c.fillStyle = sn ? '#3a2614' : 'rgba(104,94,84,.85)'; c.fillText(txt, best.x + w / 2, best.y + h / 2); c.restore(); }); }); }
+    /* tokens: the target, quests and jobs; the rest only when asked for (Filters) or zoomed in further, never more than 12 */
+    const zin = RSs > RS * fitR() * 1.9, all = (G.mapIcons ? G.mapIcons() : []).filter(i => filt[i.cat] !== 0);
+    if (!all.some(i => i.big) && fon('obj') && G.navTarget) { const n = G.navTarget(p); if (n) all.push({ cat: 'obj', x: n.x, y: n.y, ic: '🎯', label: 'Next: ' + String((G.objInfo && G.objInfo(p) || {}).txt || n.label || '').replace(/^★ /, ''), desc: 'The quest line at the top says the same. Show me points the arrow here.', big: 1, col: n.col }); }
+    const core = all.filter(i => kindOf(i) !== 'other'), extra = all.filter(i => kindOf(i) === 'other' && (zin || filt[i.cat] === 1));
+    const cands = []; for (const i of core.concat(extra)) { let x = A.x + i.x * sc, y = A.y + i.y * sc; x = Math.max(A.x + 18, Math.min(A.x + RSs - 18, x)); y = Math.max(A.y + 18, Math.min(A.y + RSs - 18, y)); if (x < VR.x || y < VR.y || x > VR.x + VR.w || y > VR.y + VR.h) continue; cands.push(Object.assign({ ax: x, ay: y }, i)); }
+    const pri = i => i.big ? 4 : kindOf(i) === 'quest' ? 3 : kindOf(i) === 'job' ? 2 : 0, cc = centerOf();
+    cands.sort((a, b) => pri(b) - pri(a) || hyp(a.ax - cc.cx, a.ay - cc.cy) - hyp(b.ax - cc.cx, b.ay - cc.cy));
+    const groups = []; for (const i of cands) { if (i.big) { groups.push([i]); continue; } const CR = RSs < 520 ? 50 : 34, g = groups.find(g => !g[0].big && hyp(g[0].ax - i.ax, g[0].ay - i.ay) < CR); if (g) g.push(i); else if (groups.length < 12) groups.push([i]); else { const n = groups.filter(g => !g[0].big).sort((a, b) => hyp(a[0].ax - i.ax, a[0].ay - i.ay) - hyp(b[0].ax - i.ax, b[0].ay - i.ay))[0]; if (n) n.push(i); } }
+    const lineClear = (x0, y0, x1, y1) => { for (let k = 1; k < 10; k++) { const x = x0 + (x1 - x0) * k / 10, y = y0 + (y1 - y0) * k / 10; if (placed.some(o => (o.label || o.ui) && x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)) return false; } return true; };
+    const TOK = [];
+    for (const g of groups) { const i = g[0], kd = kindOf(i), r = i.big ? 19 : 15, lab = g.length === 1 && (kd === 'quest' || kd === 'job'), tl = i.big ? targetLines(c, i) : null, pad = i.big ? 10 : 3, below = lab ? 18 : tl ? tl.h + 6 : 0;
+      const box = (x, y) => ({ x: x - Math.max(r + pad, tl ? tl.w / 2 + 4 : 0), y: y - r - pad, w: Math.max(r + pad, tl ? tl.w / 2 + 4 : 0) * 2, h: (r + pad) * 2 + below });
+      let at = null; for (const loose of [0, 1]) { if (at) break; for (const [d, k] of [[0, 0]].concat((i.big ? [30, 50, 75, 100, 130, 165] : loose ? [70, 90, 115, 140] : [26, 40, 56, 76, 100]).flatMap(d => [0, 1, 2, 3, 4, 5, 6, 7].map(k => [d, k])))) { const x = g[0].ax + Math.cos(k * Math.PI / 4 - Math.PI / 2) * d, y = g[0].ay + Math.sin(k * Math.PI / 4 - Math.PI / 2) * d, B = box(x, y); if (inVR(B) && free(B, 2, 1) && (!d || lineClear(g[0].ax, g[0].ay, x, y))) { at = [x, y, B]; break; } } }
+      if (!at) { if (!i.big) { const near = TOK.filter(q => !q.i.big).sort((a, b) => hyp(a.x - g[0].ax, a.y - g[0].ay) - hyp(b.x - g[0].ax, b.y - g[0].ay))[0]; if (near && hyp(near.x - g[0].ax, near.y - g[0].ay) < 160) { near.g.push(...g); continue; } } const hw = box(0, 0).w / 2, x = Math.max(VR.x + hw + 2, Math.min(VR.x + VR.w - hw - 2, g[0].ax)), y = Math.max(VR.y + r + 4, Math.min(VR.y + VR.h - r - 4 - below, g[0].ay)); at = [x, y, box(x, y)]; }
+      placed.push(at[2]); TOK.push({ g, i, r, x: at[0], y: at[1], ax: g[0].ax, ay: g[0].ay, lab, tl, kd }); }
     for (const f of NAMEQ) f(); NAMEQ.length = 0;
-    for (const q of TOK.slice().reverse()) { const hi = sel && q.g.some(m => m.label === sel.label && m.x === sel.x); token(c, q.x, q.y, q.r, q.i, q.g.length, hi, t); if (q.lab) scrollTag(c, q.x, q.y + q.r + 2, bellTag(q.i));
+    /* a moved token keeps a short line to a dot on its real spot */
+    for (const q of TOK) if (hyp(q.x - q.ax, q.y - q.ay) > 6) { const d = hyp(q.x - q.ax, q.y - q.ay); c.save(); c.strokeStyle = 'rgba(62,42,22,.8)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(q.ax, q.ay); c.lineTo(q.x - (q.x - q.ax) / d * q.r, q.y - (q.y - q.ay) / d * q.r); c.stroke(); c.fillStyle = '#f4e8c8'; c.beginPath(); c.arc(q.ax, q.ay, 4.2, 0, TAU); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(q.ax, q.ay, 2.6, 0, TAU); c.fill(); c.restore(); }
+    for (const q of TOK.slice().reverse()) { const hi = sel && q.g.some(m => m.label === sel.label && m.x === sel.x); token(c, q.x, q.y, q.r, q.i, q.g.length, hi, t); if (q.lab) scrollTag(c, q.x, q.y + q.r + 2, q.kd); if (q.tl) drawTargetLines(c, q.x, q.y + q.r + 4, q.tl);
       if (q.g.length > 1) icons.push({ sx: q.x, sy: q.y, group: q.g, label: q.g.length + ' places', x: q.i.x, y: q.i.y }); else icons.push(Object.assign({}, q.i, { sx: q.x, sy: q.y })); }
-    /* you: the white arrow, on top */
-    c.save(); c.translate(P0.x, P0.y); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(0, 0, 15 + Math.sin(t * 4) * 2, 0, 7); c.fill(); c.rotate(p.ang); c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(13, 0); c.lineTo(-8, -8); c.lineTo(-8, 8); c.closePath(); c.stroke(); c.fill(); c.restore();
+    youFigure(c, P0.x, P0.y, p.ang, t);
+    if (detail) keyStrip(c, KS, mapA);
   }
   /* title */
   const ttl = $('kmTitle'), f = focus >= 0 && cam.z > fitR() * .6 ? focus : -1, land = SW > SH && SH < 500, lockedF = f >= 0 && !S.unlocked.includes(f);
   const tx = f < 0 ? '🗺 The Kingdom · ★ ' + NAP.main(S).done + ' of 25<small>' + S.cleared.length + ' of 5 realms freed · tap a realm' + (land ? '' : ' to zoom in') + '</small>'
     : lockedF ? '🔒 ' + esc(D.CITIES[f].n) + ' is locked<small>' + esc(lockLine(f)) + '</small>'
     : '🗺 ' + D.CITIES[f].n + (!S.cleared.includes(f) ? ' <span class="kmg">🪙 ' + esc(realmStatus(f).t) + '</span>' : '') + '<small>' + esc(realmStatus(f).d) + '</small>';
-  if (ttl._t !== tx) { ttl._t = tx; ttl.innerHTML = tx; } $('kmKing').style.display = cam.z > fitK() * 1.6 ? '' : 'none';
+  if (ttl._t !== tx) { ttl._t = tx; ttl.innerHTML = tx; }
+  const gk = lockedF ? '➜ Go to ' + D.CITIES[S.city].n : ''; if (goBtn._t !== gk) { goBtn._t = gk; goBtn.textContent = gk; goBtn.style.display = gk ? '' : 'none'; } $('kmKing').style.display = cam.z > fitK() * 1.6 ? '' : 'none';
   raf = requestAnimationFrame(draw);
 };
 /* ---------- cards and drawers ---------- */
@@ -289,7 +316,7 @@ const waypointCard = (x, y) => { const d = G.districtAt && G.districtAt(x, y), p
 const filters = () => { hideCard(); if (drawer.style.display === 'block' && drawer._k === 'f') { drawer.style.display = 'none'; return; } drawer._k = 'f';
   drawer.innerHTML = '<h4>Show on the map</h4>' + Object.keys(CATS).map(k => `<label><input type="checkbox" data-c="${k}" ${filt[k] === 1 || (filt[k] !== 0 && DEFCAT[k]) ? 'checked' : ''}> ${CATS[k][0]} ${esc(CATS[k][1])}${DEFCAT[k] ? '' : ' <small style="color:#6a5440">(off: shown when zoomed in)</small>'}</label>`).join('') + '<div style="margin-top:10px"><button class="go" id="kmFD">Done</button></div>';
   drawer.style.display = 'block'; drawer.querySelectorAll('[data-c]').forEach(e => e.onchange = () => { filt[e.dataset.c] = e.checked ? 1 : 0; try { localStorage.setItem('lanternmoor.kmapFilt', JSON.stringify(filt)); } catch (x) { } }); $('kmFD').onclick = () => { drawer.style.display = 'none'; }; };
-const LEG = [['📍', 'You (the white arrow)'], ['🎯', 'Your quest target, and the dotted line to it'], ['★', 'Main quest notice (gold)'], ['🔔', 'Bell tokens: "quest" (gold ring, story) or "job" (teal ring, a quick paid job)'], ['②', 'A small number on a token: several places close together. Tap to spread them out'], ['🏰', 'Small pictures: the castle, cathedral, market, wharf, mill, Watch House and tavern'], ['☰', 'Shops, halls and the rest show when you zoom in (or turn them on in Filters)'], ['👑', 'A group\'s post or hall (its crest)'], ['🛒', 'Shops: 🥖 🕯️ 🌿 ⚒️ 🍲 🎨'], ['⚖️', 'The Watch impound yard'], ['🗝', 'Your secret hideout (once found)'], ['🏠', 'Your hideout and stable'], ['🐎', 'Travel: Coaching Inn, ferry, King\'s Road'], ['?', '? after a district name: not visited yet (drawn paler, like pencil)'], ['🔒', 'A realm that isn\'t open yet (grey, with a red wax seal)'], ['🏳', 'Banners and lantern glow: a freed realm'], ['🐉✓', 'Its dragon is beaten (a crossed-out dragon)'], ['═', 'The King\'s Road, with milestones and bridges'], ['⛵', 'Coastal ferry (dashed, over the sea)'], ['🦅', 'Griffin flights from where you are (dotted)'], ['🛤', 'The King\'s Road ring, the town wall and its gates (zoomed in)']];
+const LEG = [['🎯', 'Your quest target, and the dotted line to it'], ['★', 'Main quest notice (gold)'], ['★', 'The big gold star: where to go next, with the next step under it'], ['🔔', 'Bell tokens: "quest" (gold ring, story) or "job" (teal ring, a quick paid job)'], ['⚪', 'Grey ring: shops, halls and other places (Filters, or zoom in)'], ['🧍', 'You: the little figure in the red cloak'], ['②', 'A small number on a token: several places close together. Tap to spread them out'], ['🏰', 'Small pictures: the castle, cathedral, market, wharf, mill, Watch House and tavern'], ['☰', 'Shops, halls and the rest show when you zoom in (or turn them on in Filters)'], ['👑', 'A group\'s post or hall (its crest)'], ['🛒', 'Shops: 🥖 🕯️ 🌿 ⚒️ 🍲 🎨'], ['⚖️', 'The Watch impound yard'], ['🗝', 'Your secret hideout (once found)'], ['🏠', 'Your hideout and stable'], ['🐎', 'Travel: Coaching Inn, ferry, King\'s Road'], ['✎', 'District names in faint pencil, drawn paler: not visited yet. A faint pencil town on the kingdom map: not visited yet'], ['🔒', 'A realm that isn\'t open yet (grey, with a red wax seal)'], ['🏳', 'Banners and lantern glow: a freed realm'], ['🐉✓', 'Its dragon is beaten (a crossed-out dragon)'], ['═', 'The King\'s Road, with milestones and bridges'], ['⛵', 'Coastal ferry (dashed, over the sea)'], ['🦅', 'Griffin flights from where you are (dotted)'], ['🛤', 'The King\'s Road ring, the town wall and its gates (zoomed in)']];
 const legend = () => { hideCard(); if (drawer.style.display === 'block' && drawer._k === 'l') { drawer.style.display = 'none'; return; } drawer._k = 'l'; drawer.innerHTML = '<h4>Legend</h4><div class="lg">' + LEG.map(([a, b]) => `<span>${a}</span><span>${esc(b)}</span>`).join('') + '</div><div style="margin-top:10px"><button class="go" id="kmLD">Close</button></div>'; drawer.style.display = 'block'; $('kmLD').onclick = () => { drawer.style.display = 'none'; }; };
 /* ---------- input: drag, pinch, wheel, tap ---------- */
 const pts = new Map(); let downAt = 0, moved = 0, pinch = null;
@@ -324,6 +351,7 @@ const _cl = ui.close; ui.close = () => { if (open) { closeMap(); if (!_io()) ret
 addEventListener('keydown', e => { if (!open) return; if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); closeMap(); } if (e.code === 'Equal' || e.code === 'NumpadAdd') goTo(want.x, want.y, want.z * 1.5); if (e.code === 'Minus' || e.code === 'NumpadSubtract') goTo(want.x, want.y, want.z / 1.5); }, true);
 addEventListener('resize', () => { if (open) resize(); });
 const btn = (id, fn) => $(id).onclick = e => { e.stopPropagation(); G.audio(); fn(); };
+btn('kmGo', () => { hideCard(); zoomRealm(G.S.city); });
 btn('kmX', closeMap); btn('kmIn', () => goTo(want.x, want.y, want.z * 1.6)); btn('kmOut', () => goTo(want.x, want.y, want.z / 1.6));
 btn('kmFit', () => { const k = { x: want.x, y: want.y }, ci = realmAt(k.x, k.y); if (want.z > fitK() * 1.6 && ci >= 0) zoomRealm(ci); else zoomKingdom(); });
 btn('kmKing', () => { hideCard(); zoomKingdom(); }); btn('kmFil', filters); btn('kmLeg', legend);
