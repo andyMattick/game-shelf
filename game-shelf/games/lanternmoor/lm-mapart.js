@@ -27,16 +27,16 @@ const SPEC = {
   bumps: [[1250, 2200, 700, 2.4], [8900, 6650, 600, 2.2], [12300, 760, 450, -3.4], [1100, 1250, 280, 3.4], [4500, 6750, 380, 3.6], [5600, 6800, 240, 3.2], [6700, 5950, 650, -3.2], [2150, 4400, 420, -2.4], [9300, 2900, 380, -3.2], [14500, 3300, 420, -3.2], [12200, 5650, 230, -3.2]],
   rivers: [[[6900, 2050], [6100, 2600], [5200, 2900], [4300, 2800], [3500, 3050], [2700, 2800], [1800, 2650], [500, 2700]], [[12600, 2000], [13300, 2600], [14100, 3000], [14450, 3250]], [[7200, 2300], [7450, 3200], [7050, 4000], [6800, 4700], [6750, 5500]]],
   marsh: [2500, 2350, 520], oasis: 10, seas: [['The Western Sea', 640, 3300, -Math.PI / 2, 300], ['The Southern Sea', 6900, 6760, 0, 200], ['The Frozen Sea', 10900, 330, 0, 170]],
-  regions: [['The Forge Peaks', 4100, 1680, 0, 220, -100], ['The Frost Wilds', 13900, 3150, 0, 250, 120], ['The Dune Wastes', 12300, 6050, 0, 280, -140], ['The Green Vale', 3300, 5300, 0, 200, 90]],
+  regions: [['The Forge Peaks', 4100, 1680, 0, 220, -100], ['The Frost Wilds', 13400, 3150, 0, 250, 120], ['The Dune Wastes', 12300, 6050, 0, 280, -140], ['The Green Vale', 3300, 5300, 0, 200, 90]],
   ferries: [[0, 1, [[2000, 3300], [1300, 4600], [1500, 6350], [3600, 6550], [5500, 6500], [6600, 6050]]], [0, 4, [[2000, 3300], [1250, 2300], [1350, 900], [2600, 240], [6000, 230], [9500, 260], [11800, 330], [12300, 720]]]],
-  compass: [15150, 1150, 380], cart: [2300, 700, 4000, 650], serpent: [4300, 6800, .8], alt: { 'The Forge Peaks': [[9600, 2350], [5200, 2500]], 'The Frost Wilds': [[13900, 3700]], 'The Dune Wastes': [[12600, 6650]], 'The Frozen Sea': [[8600, 330], [13000, 300]], 'The Green Vale': [[3600, 5000]] }, mid: [['oasis', 9100, 3700], ['ruin', 8200, 3000, 400], ['ruin', 10050, 4250, 340], ['dunes', 8700, 4150], ['dunes', 9600, 3000]], tracks: [[[7400, 4950], [8300, 4300], [9100, 3900], [9900, 4300], [10350, 4700]], [[9100, 3500], [8600, 2900], [7900, 2350]]], ship: [1150, 4950, 1], ship2: [9600, 6900, -1], marshName: ['Reedmere', 2500, 2300], key: 'bl' },
+  compass: [15150, 1150, 380], cart: [2300, 700, 4000, 650], serpent: [4300, 6800, .8], alt: { 'The Forge Peaks': [[9600, 2350], [5200, 2500]], 'The Frost Wilds': [[13900, 3700]], 'The Dune Wastes': [[12600, 6650]], 'The Frozen Sea': [[8600, 330], [13000, 300], [5200, 330]], 'The Southern Sea': [[5200, 6850], [8200, 6850], [3600, 6750]], 'The Western Sea': [[700, 4300], [600, 5200]], 'The Green Vale': [[3600, 5000]] }, mid: [['oasis', 9100, 3700], ['ruin', 8200, 3000, 400], ['ruin', 10050, 4250, 340], ['dunes', 8700, 4150], ['dunes', 9600, 3000]], tracks: [[[7400, 4950], [8300, 4300], [9100, 3900], [9900, 4300], [10350, 4700]], [[9100, 3500], [8600, 2900], [7900, 2350]]], ship: [1150, 4950, 1], ship2: [9600, 6900, -1], marshName: ['Reedmere', 2500, 2300], key: 'bl' },
  tall: { cn: x => 380 + 150 * Math.sin(x * .002), cw: y => 700 + 250 * Math.sin(y * .0011), cs: x => 10200 + 250 * Math.sin(x * .0017 + 1),
   bumps: [[480, 3800, 520, 2.4], [6300, 10500, 520, 2.2], [4300, 700, 420, -3.4], [350, 7600, 270, 3.6], [330, 1650, 250, 3.4], [3500, 10050, 600, -3.2], [5800, 3800, 380, -3.2], [5650, 7300, 220, -3.2], [1150, 4700, 330, -2.2]],
   rivers: [[[2150, 3450], [2600, 4200], [2350, 5000], [2050, 5600], [1550, 6250], [1100, 6700], [300, 6850]], [[4700, 2150], [5200, 2900], [5700, 3500]], [[5600, 4150], [4500, 4900], [3850, 6000], [3650, 7400], [3450, 8500], [3500, 9700]]],
-  marsh: [1250, 7350, 460], oasis: 7, seas: [['The Western Sea', 330, 5000, -Math.PI / 2, 260], ['Southern Sea', 5300, 10760, 0, 200], ['Frozen Sea', 5900, 230, 0, 150]],
+  marsh: [1250, 7350, 460], oasis: 7, seas: [['The Western Sea', 300, 6450, -Math.PI / 2, 260], ['Southern Sea', 5300, 10760, 0, 200], ['Frozen Sea', 5900, 230, 0, 150]],
   regions: [['The Forge Peaks', 2300, 1350, 0, 230, -90], ['The Frost Wilds', 5300, 3350, 0, 210, 90], ['The Dune Wastes', 5300, 8150, 0, 220, 110], ['The Green Vale', 1900, 7800, 0, 190, -80]],
   ferries: [[0, 1, [[1100, 5950], [480, 7400], [600, 9600], [1300, 10600], [2700, 10650], [3500, 10120]]], [0, 4, [[1100, 5950], [420, 4400], [600, 2500], [700, 1000], [1700, 230], [3300, 220], [4300, 650]]]],
-  compass: [6250, 950, 360], cart: [800, 430, 3300, 620], serpent: [430, 9150, .42], ship: [330, 8450, 1], alt: { 'The Forge Peaks': [[1700, 1900], [3000, 4100]], 'The Green Vale': [[1800, 8400], [2300, 8800]], 'The Dune Wastes': [[5300, 7600], [5400, 8800]], 'The Frost Wilds': [[5600, 2500], [5600, 3900]], 'Frozen Sea': [[3900, 220]], 'Southern Sea': [[4700, 10760]] }, mid: [['ruin', 5950, 4650, 360], ['dunes', 5500, 5050]], tracks: [[[4900, 6000], [5500, 5300], [6000, 4800], [6400, 4300]]], ship2: [6000, 10830, 1], marshName: ['Reedmere', 1250, 7050], key: 'bl' } };
+  compass: [6250, 950, 360], cart: [800, 430, 3300, 620], serpent: [430, 9150, .42], ship: [330, 8450, 1], alt: { 'The Forge Peaks': [[1700, 1900], [3000, 4100]], 'The Green Vale': [[1800, 8400], [2300, 8800]], 'The Dune Wastes': [[5300, 7600], [5400, 8800]], 'The Frost Wilds': [[5600, 2500], [5600, 3900]], 'Frozen Sea': [[3900, 220]], 'Southern Sea': [[4700, 10760], [2600, 10800]], 'The Western Sea': [[250, 9700], [300, 8000]] }, mid: [['ruin', 5950, 4650, 360], ['dunes', 5500, 5050]], tracks: [[[4900, 6000], [5500, 5300], [6000, 4800], [6400, 4300]]], ship2: [6000, 10830, 1], marshName: ['Reedmere', 1250, 7050], key: 'bl' } };
 const CITY = ['bay', 'sun', 'iron', 'desert', 'snow'];
 const field = (S, pos, x, y) => { let f = Math.min((x - S.cw(y)) / 700, (S.cs(x) - y) / 700, (y - S.cn(x)) / 700) + (fbm(x / 1400, y / 1400, 3, 5) - .5) * 1.5;
   for (const [bx, by, r, a] of S.bumps) { const d2 = ((x - bx) ** 2 + (y - by) ** 2) / (r * r); if (d2 < 9) f += a * Math.exp(-d2); }
@@ -225,22 +225,24 @@ const paint = (name, KW, KH, pos, routes, s) => {
 /* a sharp copy of part of the sheet, for zoomed-in views */
 const paintPart = (name, KW, KH, pos, routes, s, x0, y0, w, h) => { const g = build(name, KW, KH, pos, routes), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w * s)); cv.height = Math.max(1, Math.ceil(h * s)); render(cv.getContext('2d'), g, s, x0, y0, w, h); return cv; };
 /* the key box in the corner (kingdom units, used to keep symbols out from under it): x, y, w, h */
-const keyBox = (name, KW, KH) => name === 'wide' ? [230, KH - 1640, 3500, 1410] : [230, KH - 1580, 2950, 1350];
+const keyBox = (name, KW, KH) => name === 'wide' ? [230, KH - 1640, 3500, 1410] : [0, 0, 0, 0];
 /* names, drawn live at a fixed screen size (the map calls this every frame); a = opacity */
-const names = (c, name, toS, a, bounds, avoid) => { avoid = avoid || []; const S = SPEC[name], out = []; if (a <= .01) return out; c.save(); c.globalAlpha = a; const small = bounds.w < 500;
+const names = (c, name, toS, a, bounds0, avoid) => { avoid = avoid || []; const bounds = { x: bounds0.x + 12, y: bounds0.y + 8, w: bounds0.w - 24, h: bounds0.h - 16 }; const S = SPEC[name], out = []; if (a <= .01) return out; c.save(); c.globalAlpha = a; const small = bounds.w < 500;
   const [cx, cy, cw, ch] = S.cart, p = toS(cx, cy), q = toS(cx + cw, cy + ch), k = (q.x - p.x) / cw; c.save(); c.translate(p.x, p.y); c.scale(k, k); cartouche(c, 0, 0, cw, ch); c.restore(); out.push({ x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y });
-  const hit = (R, L) => L.some(o => R.x < o.x + o.w && R.x + R.w > o.x && R.y < o.y + o.h && R.y + R.h > o.y);
+  const hit = (R, L, m) => { m = m || 0; return L.some(o => R.x < o.x + o.w + m && R.x + R.w + m > o.x && R.y < o.y + o.h + m && R.y + R.h + m > o.y); };
   SPACING = small ? .24 : .38;
   const put = (t, x, y, rot, px, alpha, alt) => { const anchors = [[x, y]].concat(alt || []); for (const [ax, ay] of anchors) { if (tryAt(t, ax, ay, rot, px, alpha)) return; } };
+  const o0 = toS(0, 0), kk = toS(1000, 0).x - o0.x, pos = (G.KINGDOM || {}).pos || [], sea = R => { for (let q = 0; q <= 8; q++) { const sx = R.x + R.w * (R.w > R.h ? q / 8 : .5), sy = R.y + R.h * (R.w > R.h ? .5 : q / 8); if (field(S, pos, (sx - o0.x) / kk * 1000, (sy - o0.y) / kk * 1000) > -.08) return false; } return true; };
+  let SEA_ONLY = false;
   const tryAt = (t, x, y, rot, px, alpha) => { const p = toS(x, y); c.font = `italic ${px}px Georgia,'Times New Roman',serif`; let L = 0; for (const ch of t) L += c.measureText(ch).width + px * SPACING; L = L / 2 + 4;
     const fit = (X, Y) => rot ? [Math.max(bounds.x + px, X), Math.max(bounds.y + L, Math.min(bounds.y + bounds.h - L, Y))] : [Math.max(bounds.x + L, Math.min(bounds.x + bounds.w - L, X)), Math.max(bounds.y + px, Math.min(bounds.y + bounds.h - px, Y))];
     const rectAt = (X, Y) => rot ? { x: X - px * .8, y: Y - L, w: px * 1.6, h: L * 2 } : { x: X - L, y: Y - px * .75, w: L * 2, h: px * 1.5 };
     const tries = rot ? [[0, 0], [0, -40], [0, 40], [0, -80], [0, 80], [0, -120], [0, 120]] : [[0, 0], [0, -20], [0, 20], [-40, 0], [40, 0], [0, -38], [0, 38], [-70, 0], [70, 0], [-40, -30], [40, -30], [-40, 30], [40, 30], [0, -56], [0, 56], [-100, 0], [100, 0]];
-    let best = null; for (const [dx, dy] of tries) { const [X, Y] = fit(p.x + dx, p.y + dy), R = rectAt(X, Y); if (!hit(R, avoid) && !hit(R, out)) { best = [X, Y, R]; break; } }
+    let best = null; for (const [dx, dy] of tries) { const [X, Y] = fit(p.x + dx, p.y + dy), R = rectAt(X, Y); if (!hit(R, avoid) && !hit(R, out, 7) && (!SEA_ONLY || sea(R))) { best = [X, Y, R]; break; } }
     if (!best) return false;
     spaced(c, t, best[0], best[1], px, rot, 0, alpha); out.push(best[2]); return true; };
   for (const [t, x, y, rot] of S.regions) put(t, x, y, rot, small ? 13 : 14, .9, (S.alt || {})[t]);
-  for (const [t, x, y, rot] of S.seas) put(t, x, y, rot, small ? 12 : 13, .8, (S.alt || {})[t]);
+  SEA_ONLY = true; for (const [t, x, y, rot] of S.seas) put(t, x, y, rot, small ? 12 : 13, .8, (S.alt || {})[t]); SEA_ONLY = false;
   SPACING = .42;
   put(S.marshName[0], S.marshName[1], S.marshName[2], 0, 12, .75);
   c.restore(); return out; };
@@ -319,114 +321,158 @@ const city = (c, ci, x, y, size, st, t) => {
     x2.putImageData(d, 0, 0);
     x2.save(); x2.translate(sz * .7, sz * .74); x2.scale(sz / 100, sz / 100);
     if (st.locked) waxSeal(x2, 34, 22, 13);
-    if (st.unseen && !st.locked) { x2.fillStyle = '#f4e8c8'; x2.strokeStyle = 'rgba(62,42,22,.8)'; x2.lineWidth = 1.2; x2.beginPath(); x2.arc(38, -26, 10, 0, TAU); x2.fill(); x2.stroke(); x2.fillStyle = 'rgba(62,42,22,.9)'; x2.font = 'italic bold 15px Georgia,serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('?', 38, -25); }
+    if (false) { x2.fillStyle = '#f4e8c8'; x2.strokeStyle = 'rgba(62,42,22,.8)'; x2.lineWidth = 1.2; x2.beginPath(); x2.arc(38, -26, 10, 0, TAU); x2.fill(); x2.stroke(); x2.fillStyle = 'rgba(62,42,22,.9)'; x2.font = 'italic bold 15px Georgia,serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('?', 38, -25); }
     x2.restore(); if (GREY.size > 60) GREY.clear(); GREY.set(key, im); }
   c.drawImage(im, x - sz * .7, y - sz * .74, sz * 1.4, sz * 1.4); };
-/* ---------- a realm as a town plan (the zoomed realm view) ----------
-   Drawn like the town plan in the front of a novel: each city block is one inked mass with a hatched roof tone and a
-   few roof ridges; the streets are the cream spaces between; water is one watercolour band with an inked bank, with
-   stone bridges where streets cross; docks are planked; parks have round trees. The town wall with its towers and
-   gates is the edge. Districts not visited yet are paler, like a pencil sketch. Landmarks (castle, cathedral, market,
-   wharf, mill, Watch House, tavern) are small pictures drawn live on top (landmark()). */
+/* ---------- a realm as an illustrated town plan (the zoomed realm view) ----------
+   Not the tile grid: the town as the kingdom map promises it. A walled town whose wall is a rounded, hand-drawn shape
+   (bulging round Castle Hill), with the country (fields, trees, roads) running up to it; a few bold main streets with
+   gatehouses where they leave; the blocks between them as hatched building masses cut by winding lanes; an open market
+   square; Castle Hill drawn with contour hatching; the river as one watercolour band with banks, ripples and bridges.
+   Broadly true to the game's layout (districts, river, wharf, parks and main roads sit where they are), not tile-exact. */
 const PT = { GR: 0, ROAD: 1, WALK: 2, WATER: 3, BRIDGE: 4, PARK: 5, BLD: 6, SAND: 7, PLAZA: 8, DOCK: 9, YARD: 10, DIRT: 11 };
-const PCOL = ['#dcd5a4', '#f7eed6', '#f3e8cc', '#dcd5a4', '#f7eed6', '#c6cf92', '#d9c79a', '#ecd9a4', '#efe4c4', '#a98458', '#d3d49e', '#d9c294'];
-const STREET = t => t === PT.ROAD || t === PT.WALK || t === PT.PLAZA || t === PT.BRIDGE;
 const mixHex = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
-/* everything about a realm's plan that never changes, worked out once */
-const planGeo = M => { if (M._pg) return M._pg; const N = Math.round(Math.sqrt(M.t.length)), ts = 40, t = M.t, W = N * ts;
-  /* tile corners wobble a little (the same corner always the same way), so edges look hand-inked */
-  const J = new Float32Array((N + 1) * (N + 1) * 2); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const e = x === 0 || y === 0 || x === N || y === N; J[(y * (N + 1) + x) * 2] = x * ts + (e ? 0 : (hash(x, y, 3) - .5) * ts * .34); J[(y * (N + 1) + x) * 2 + 1] = y * ts + (e ? 0 : (hash(x, y, 4) - .5) * ts * .34); }
-  const P = (x, y) => [J[(y * (N + 1) + x) * 2], J[(y * (N + 1) + x) * 2 + 1]];
-  /* city blocks: connected land that isn't street or water */
-  const comp = new Int32Array(N * N).fill(-1), comps = [], isBlk = k => k !== PT.ROAD && k !== PT.BRIDGE && k !== PT.WATER && k !== PT.DOCK;
-  for (let i = 0; i < N * N; i++) { if (comp[i] >= 0 || !isBlk(t[i])) continue; const id = comps.length, q = [i], tiles = []; comp[i] = id; let built = 0, park = 0;
-    while (q.length) { const j = q.pop(); tiles.push(j); if (t[j] === PT.BLD) built++; if (t[j] === PT.PARK) park++; const x = j % N, y = (j / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const k = ny * N + nx; if (comp[k] < 0 && isBlk(t[k])) { comp[k] = id; q.push(k); } } }
-    comps.push({ tiles, built: built / tiles.length, park: park / tiles.length, n: tiles.length }); }
-  /* a block is a building mass when it is mostly built; otherwise only its buildings are */
-  const mass = new Uint8Array(N * N), inB = (j, id) => j >= 0 && j < N * N && comp[j] === id;
-  for (let id = 0; id < comps.length; id++) { const C = comps[id], whole = C.built > .2 && C.n < 1200;
-    for (const j of C.tiles) { const k = t[j]; if (k === PT.BLD) { mass[j] = 1; continue; } if (!whole || k === PT.PARK || k === PT.PLAZA) continue; const x = j % N;
-      const edge = !(x > 0 && inB(j - 1, id)) || !(x < N - 1 && inB(j + 1, id)) || !inB(j - N, id) || !inB(j + N, id); if (edge) mass[j] = 1; }
-    /* a few notches so blocks aren't perfect squares */
-    if (whole) for (const j of C.tiles) { const x = j % N, y = (j / N) | 0, corner = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => !inB(j + dy * N + dx, id) || (dx && (x + dx < 0 || x + dx >= N))).length >= 2; if (corner && hash(x, y, 9) < .45 && t[j] !== PT.BLD) mass[j] = 0; } }
-  const solid = new Uint8Array(N * N); for (let id = 0; id < comps.length; id++) { const C = comps[id], whole = C.built > .2 && C.n < 1200; for (const j of C.tiles) if (whole ? t[j] !== PT.PARK && t[j] !== PT.PLAZA : t[j] === PT.BLD) solid[j] = 1;
-    if (whole) for (const j of C.tiles) { const x = j % N, y = (j / N) | 0, nb = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => !inB(j + dy * N + dx, id) || (dx && (x + dx < 0 || x + dx >= N))).length; if (nb >= 2 && hash(x, y, 9) < .45 && t[j] !== PT.BLD) solid[j] = 0; } }
-  /* a roof tone per block, from the district's roofs */
-  const rt = new Map(); for (const b of M.bld || []) { const j = ((b.cy / ts) | 0) * N + ((b.cx / ts) | 0), id = comp[j]; if (id >= 0 && !rt.has(id) && /^#[0-9a-f]{6}$/i.test(b.roof || '')) rt.set(id, b.roof); }
-  /* water as one smooth band: a softened field over the tiles, contoured */
-  const wv = (x, y) => { let s2 = 0, n = 0; for (let dy = -2; dy <= 1; dy++) for (let dx = -2; dx <= 1; dx++) { const tx = Math.max(0, Math.min(N - 1, x + dx)), ty = Math.max(0, Math.min(N - 1, y + dy)), k = t[ty * N + tx]; s2 += k === PT.WATER || k === PT.BRIDGE ? 1 : 0; n++; } return s2 / n; };
-  const F = new Float32Array((N + 1) * (N + 1)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let v = wv(x, y); if (v > 0 && v < 1) v += (fbm(x / 9, y / 9, 77, 3) - .5) * .9; F[y * (N + 1) + x] = v; }
+let HATCH = null;
+const hatchPat = c => { if (!HATCH) { HATCH = document.createElement('canvas'); HATCH.width = HATCH.height = 6; const x = HATCH.getContext('2d'); x.strokeStyle = 'rgba(62,42,22,.32)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-1, 7); x.lineTo(7, -1); x.moveTo(-1, 1); x.lineTo(1, -1); x.moveTo(5, 7); x.lineTo(7, 5); x.stroke(); } return c.createPattern(HATCH, 'repeat'); };
+const ROOFS = ['#a8503a', '#8a4a32', '#9a6a4a', '#7d6e5c', '#b86a3a', '#6e5a4a'];
+const townGeo = M => { if (M._tg) return M._tg;
+  const N = Math.round(Math.sqrt(M.t.length)), ts = 40, W = N * ts, t = M.t, C = W / 2, R = rng(N * 7 + (M.D && M.D.seed || 1));
+  const zoneOf = (x, y) => Math.min(2, (x / (W / 3)) | 0) + 3 * Math.min(1, (y / (W / 2)) | 0);
+  const KR = G.kingsRoad || { a: 20, b: 160 };
+  /* landmarks from the game's own map */
+  const marks = []; if (M.castle) marks.push({ k: 'castle', x: M.castle.cx, y: M.castle.cy }); if (M.cathedral) marks.push({ k: 'cathedral', x: M.cathedral.cx, y: M.cathedral.cy });
+  const centroid = (z, kinds) => { let sx = 0, sy = 0, n = 0; for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) if (kinds.includes(t[y * N + x]) && zoneOf(x * ts, y * ts) === z) { sx += x; sy += y; n++; } return n ? [(sx / n + .5) * ts, (sy / n + .5) * ts] : null; };
+  (M.DZ || []).forEach((d, z) => {
+    if (/market|square|bazaar|fair/i.test(d.n)) { const f = (M.deco || []).find(o => o.k === 'fountain' && zoneOf(o.x, o.y) === z); const p = f ? [f.x, f.y] : centroid(z, [PT.PLAZA]) || [((z % 3) + .5) * W / 3, ((z / 3 | 0) + .5) * W / 2]; marks.push({ k: 'market', x: p[0], y: p[1] }); }
+    if (/wharf|harbo|dock|quay|port|pier/i.test(d.n)) { const q = (M.docks || []).find(o => zoneOf(o.x, o.y) === z) || (M.docks || [])[0]; if (q) marks.push({ k: 'wharf', x: q.x, y: q.y }); }
+    if (d.farm) { const p = centroid(z, [PT.YARD, PT.DIRT]); if (p) marks.push({ k: 'mill', x: p[0], y: p[1] }); } });
+  const castle = marks.find(m => m.k === 'castle'), market = marks.find(m => m.k === 'market'), cath = marks.find(m => m.k === 'cathedral');
+  /* the wall: a rounded square with a wobble, bulging out round the castle; always outside the King's Road ring */
+  const RT = new Float32Array(360), R0 = W * .48;
+  for (let i = 0; i < 360; i++) { const a = i / 360 * TAU, ca = Math.cos(a), sa = Math.sin(a); let r = R0 / Math.pow(Math.pow(Math.abs(ca), 4) + Math.pow(Math.abs(sa), 4), .25);
+    r += (fbm(ca * 1.6 + 5, sa * 1.6 + 5, 91, 3) - .5) * W * .03;
+    if (castle) { const ac = Math.atan2(castle.y - C, castle.x - C), d = Math.abs(((a - ac + Math.PI * 3) % TAU) - Math.PI); r += W * .03 * Math.exp(-d * d * 10); }
+    const ringR = ((KR.b - KR.a) / 2 + 2) * ts / Math.max(Math.abs(ca), Math.abs(sa)); r = Math.max(r, ringR); r = Math.min(r, W * .493 / Math.max(Math.abs(ca), Math.abs(sa))); RT[i] = r; }
+  const rAt = a => { const f = ((a / TAU) % 1 + 1) % 1 * 360, i = Math.floor(f), u = f - i; return RT[i % 360] * (1 - u) + RT[(i + 1) % 360] * u; };
+  const inside = (x, y, m) => hyp(x - C, y - C) < rAt(Math.atan2(y - C, x - C)) - (m || 0);
+  const wall = new Path2D(), wallPts = []; for (let i = 0; i <= 360; i += 2) { const a = i / 360 * TAU, r = RT[i % 360]; const p = [C + Math.cos(a) * r, C + Math.sin(a) * r]; wallPts.push(p); i ? wall.lineTo(p[0], p[1]) : wall.moveTo(p[0], p[1]); } wall.closePath();
+  /* water: a smoothed field over the tiles (bridges count as water), tapering out at the realm's edge */
+  const isW = k => k === PT.WATER || k === PT.BRIDGE, F = new Float32Array((N + 1) * (N + 1));
+  for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let s2 = 0, n = 0; for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) { const tx = Math.max(0, Math.min(N - 1, x + dx)), ty = Math.max(0, Math.min(N - 1, y + dy)); s2 += isW(t[ty * N + tx]) ? 1 : 0; n++; }
+    let v = s2 / n; if (v > 0 && v < 1) v += (fbm(x / 8, y / 8, 77, 3) - .5) * .8; const e = Math.min(x, y, N - x, N - y); if (!inside(x * ts, y * ts)) v *= Math.min(1, .35 + e / 8); F[y * (N + 1) + x] = v; }
+  const wv = (x, y) => { const i = Math.max(0, Math.min(N, Math.round(x / ts))), j = Math.max(0, Math.min(N, Math.round(y / ts))); return F[j * (N + 1) + i]; };
   const water = new Path2D(), bank = new Path2D();
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = [F[y * (N + 1) + x] - .5, F[y * (N + 1) + x + 1] - .5, F[(y + 1) * (N + 1) + x + 1] - .5, F[(y + 1) * (N + 1) + x] - .5], k = (v[0] > 0) | (v[1] > 0) << 1 | (v[2] > 0) << 2 | (v[3] > 0) << 3; if (!k) continue;
-    const C = [[x * ts, y * ts], [(x + 1) * ts, y * ts], [(x + 1) * ts, (y + 1) * ts], [x * ts, (y + 1) * ts]]; if (k === 15) { water.rect(C[0][0] - .5, C[0][1] - .5, ts + 1, ts + 1); continue; } const poly = [], pts = [];
-    for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4]; if (a > 0) poly.push(C[e]); if ((a > 0) !== (b > 0)) { const u = a / (a - b), Q = [C[e][0] + (C[(e + 1) % 4][0] - C[e][0]) * u, C[e][1] + (C[(e + 1) % 4][1] - C[e][1]) * u]; poly.push(Q); pts.push(Q); } }
+    const Cc = [[x * ts, y * ts], [(x + 1) * ts, y * ts], [(x + 1) * ts, (y + 1) * ts], [x * ts, (y + 1) * ts]]; if (k === 15) { water.rect(Cc[0][0] - .5, Cc[0][1] - .5, ts + 1, ts + 1); continue; } const poly = [], pts = [];
+    for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4]; if (a > 0) poly.push(Cc[e]); if ((a > 0) !== (b > 0)) { const u = a / (a - b), Q = [Cc[e][0] + (Cc[(e + 1) % 4][0] - Cc[e][0]) * u, Cc[e][1] + (Cc[(e + 1) % 4][1] - Cc[e][1]) * u]; poly.push(Q); pts.push(Q); } }
     water.moveTo(poly[0][0], poly[0][1]); for (let q = 1; q < poly.length; q++) water.lineTo(poly[q][0], poly[q][1]); water.closePath(); for (let q = 0; q + 1 < pts.length; q += 2) { bank.moveTo(pts[q][0], pts[q][1]); bank.lineTo(pts[q + 1][0], pts[q + 1][1]); } }
-  /* bridges: groups of bridge tiles */
-  const seenB = new Uint8Array(N * N), bridges = []; for (let i = 0; i < N * N; i++) { if (seenB[i] || t[i] !== PT.BRIDGE) continue; const q = [i]; seenB[i] = 1; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-    while (q.length) { const j = q.pop(), x = j % N, y = (j / N) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (y + dy) * N + x + dx; if (x + dx >= 0 && y + dy >= 0 && x + dx < N && y + dy < N && !seenB[k] && t[k] === PT.BRIDGE) { seenB[k] = 1; q.push(k); } } }
-    bridges.push([x0 * ts, y0 * ts, (x1 + 1) * ts, (y1 + 1) * ts]); }
-  /* gates: where a road meets the edge of the realm */
-  const gates = []; for (const side of [0, 1, 2, 3]) { let run = -1; for (let i = 0; i <= N; i++) { const x = side < 2 ? i : side === 2 ? 0 : N - 1, y = side < 2 ? (side === 0 ? 0 : N - 1) : i, ok = i < N && t[y * N + x] === PT.ROAD; if (ok && run < 0) run = i; if (!ok && run >= 0) { gates.push([side, (run + i) / 2 * ts, (i - run) * ts]); run = -1; } } }
+  const ripples = []; for (let y = 3; y < N; y += 4) for (let x = 3 + (y % 8 ? 2 : 0); x < N; x += 6) if (F[y * (N + 1) + x] > .97 && F[(y - 2) * (N + 1) + x] > .9 && F[(y + 2) * (N + 1) + x] > .9) ripples.push([x * ts + (hash(x, y, 5) - .5) * ts * 2, y * ts]);
+  /* main streets: the road lines through the district middles, plus the King's Road ring */
+  const lineAt = (vert, want) => { let best = null, bd = 1e9; for (let k = 2; k < N - 2; k++) { let c = 0; for (let j = 0; j < N; j++) { const v = t[vert ? j * N + k : k * N + j]; if (v === PT.ROAD || v === PT.BRIDGE) c++; } if (c / N < .55) continue; if (Math.abs(k - KR.a - 1) < 5 || Math.abs(k - KR.b - 1) < 5) continue; const d = Math.abs(k - want); if (d < bd) { bd = d; best = k; } } return best == null ? want : best + .5; };
+  const mains = []; for (const f of [1 / 3, 2 / 3]) mains.push({ v: 1, k: lineAt(1, N * f) * ts }); for (const f of [.27, .73]) mains.push({ v: 0, k: lineAt(0, N * f) * ts });
+  const roads = [], gates = [], country = [];
+  for (const m of mains) { const P = []; for (let u = 0; u <= W; u += ts * 3) { const w = (fbm(u / (ts * 25), m.k / 900, 33, 2) - .5) * ts * 2.2; P.push(m.v ? [m.k + w, u] : [u, m.k + w]); }
+    let i0 = 0, i1 = P.length - 1; while (i0 < i1 && !inside(P[i0][0], P[i0][1])) i0++; while (i1 > i0 && !inside(P[i1][0], P[i1][1])) i1--; roads.push(P.slice(i0, i1 + 1));
+    for (const [gi, dir] of [[i0, -1], [i1, 1]]) { const g = P[gi], o = P[Math.max(0, Math.min(P.length - 1, gi + dir))]; if (wv(g[0], g[1]) > .4) continue; gates.push({ x: g[0], y: g[1], a: Math.atan2(o[1] - g[1], o[0] - g[0]) }); country.push(dir < 0 ? P.slice(0, gi + 1) : P.slice(gi)); } }
+  const ringA = (KR.a + 1) * ts, ringB = (KR.b + 1) * ts;
+  /* cells (4 x 4 tiles): building masses, parks, the market square, Castle Hill */
+  const g4 = 4, gs = g4 * ts, CN = Math.ceil(N / g4), cell = new Uint8Array(CN * CN), dz = new Uint8Array(CN * CN);
+  for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { let n = 0, wt = 0, pk = 0, rd = 0, dk = 0; for (let y = j * g4; y < Math.min(N, j * g4 + g4); y++) for (let x = i * g4; x < Math.min(N, i * g4 + g4); x++) { const k = t[y * N + x]; n++; if (isW(k)) wt++; if (k === PT.PARK) pk++; if (k === PT.ROAD || k === PT.PLAZA) rd++; if (k === PT.DOCK) dk++; }
+    const cx = (i + .5) * gs, cy = (j + .5) * gs, id = j * CN + i; dz[id] = zoneOf(cx, cy);
+    if (!inside(cx, cy, gs * .6) || wt / n > .25 || wv(cx, cy) > .35 || dk) continue;
+    if (castle && hyp(cx - castle.x, cy - castle.y) < 13 * ts) { cell[id] = 4; continue; }
+    if (market && Math.abs(cx - market.x) < 6 * ts && Math.abs(cy - market.y) < 4.5 * ts) { cell[id] = 3; continue; }
+    if (cath && hyp(cx - cath.x, cy - cath.y) < 5 * ts) { cell[id] = 5; continue; }
+    if (pk / n > .4) { cell[id] = 2; continue; }
+    if (hash(i, j, 17) > .015) cell[id] = 1; }
+  const J = new Float32Array((CN + 1) * (CN + 1) * 2); for (let y = 0; y <= CN; y++) for (let x = 0; x <= CN; x++) { J[(y * (CN + 1) + x) * 2] = x * gs + (hash(x, y, 3) - .5) * gs * .32; J[(y * (CN + 1) + x) * 2 + 1] = y * gs + (hash(x, y, 4) - .5) * gs * .32; }
+  const P = (x, y) => [J[(y * (CN + 1) + x) * 2], J[(y * (CN + 1) + x) * 2 + 1]];
   const quad = (pth, x, y) => { const a = P(x, y), b = P(x + 1, y), d = P(x + 1, y + 1), e = P(x, y + 1); pth.moveTo(a[0], a[1]); pth.lineTo(b[0], b[1]); pth.lineTo(d[0], d[1]); pth.lineTo(e[0], e[1]); pth.closePath(); };
   const edge = (pth, x, y, side) => { const S2 = [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]][side], a = P(x + S2[0], y + S2[1]), b = P(x + S2[2], y + S2[3]); pth.moveTo(a[0], a[1]); pth.lineTo(b[0], b[1]); };
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-  /* built a few rows at a time (so it can be done in the game's quiet moments), or all at once when needed */
-  const paths = (mk, st) => { st = st || { y: 0, byCol: new Map(), all: new Path2D(), outline: new Path2D(), streets: new Path2D() }; const { byCol, all, outline, streets } = st, rows = st.rows || N;
-    for (let y = st.y, y1 = Math.min(N, st.y + rows); y < y1; y++, st.y = y) for (let x = 0; x < N; x++) { const j = y * N + x;
-      if (mk[j]) { const col = rt.get(comp[j]) || '#a8503a'; let p2 = byCol.get(col); if (!p2) byCol.set(col, p2 = new Path2D()); quad(p2, x, y); quad(all, x, y); for (let d = 0; d < 4; d++) { const nx = x + DIR[d][0], ny = y + DIR[d][1]; if (nx < 0 || ny < 0 || nx >= N || ny >= N || !mk[ny * N + nx]) edge(outline, x, y, d); } }
-      else if (STREET(t[j])) for (let d = 0; d < 4; d++) { const nx = x + DIR[d][0], ny = y + DIR[d][1]; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const n = t[ny * N + nx]; if (!STREET(n) && n !== PT.WATER && !mk[ny * N + nx]) edge(streets, x, y, d); } }
-    st.done = st.y >= N; return st; };
-  const rtTmp = rt;
-  return (M._pg = { N, ts, W, J, P, comp, comps, mass, solid, rt, PM: null, PS: null, paths, water, bank, bridges, gates }); };
-let HATCH = null;
-const hatchPat = c => { if (!HATCH) { HATCH = document.createElement('canvas'); HATCH.width = HATCH.height = 6; const x = HATCH.getContext('2d'); x.strokeStyle = 'rgba(62,42,22,.3)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-1, 7); x.lineTo(7, -1); x.moveTo(-1, 1); x.lineTo(1, -1); x.moveTo(5, 7); x.lineTo(7, 5); x.stroke(); } return c.createPattern(HATCH, 'repeat'); };
+  const massBy = [0, 1, 2, 3, 4, 5].map(() => new Path2D()), massAll = new Path2D(), massEdge = new Path2D(), parks = new Path2D(), ridges = [];
+  for (let y = 0; y < CN; y++) for (let x = 0; x < CN; x++) { const id = y * CN + x, k = cell[id];
+    if (k === 1) { quad(massBy[dz[id]], x, y); quad(massAll, x, y); for (let d = 0; d < 4; d++) { const nx = x + DIR[d][0], ny = y + DIR[d][1]; if (nx < 0 || ny < 0 || nx >= CN || ny >= CN || cell[ny * CN + nx] !== 1) edge(massEdge, x, y, d); }
+      const n2 = 1 + (hash(x, y, 8) * 2 | 0); for (let q = 0; q < n2; q++) { const px0 = (x + .2 + hash(x, y, 20 + q) * .6) * gs, py0 = (y + .2 + hash(x, y, 30 + q) * .6) * gs, h = hash(x, y, 40 + q) < .5; ridges.push([px0, py0, h]); } }
+    if (k === 2) quad(parks, x, y); }
+  const trees = []; for (let y = 0; y < CN; y++) for (let x = 0; x < CN; x++) if (cell[y * CN + x] === 2) for (let q = 0; q < 3; q++) trees.push([(x + .2 + hash(x, y, 50 + q) * .6) * gs, (y + .2 + hash(x, y, 60 + q) * .6) * gs, .5 + hash(x, y, 70 + q) * .35]);
+  /* winding lanes through the masses (broken up, never a full grid) */
+  const lanes = [], step = ts * 2;
+  for (const vert of [1, 0]) for (let k = 7; k < N - 4; k += 11 + (hash(k, vert, 81) * 4 | 0)) { if (mains.some(m => m.v === vert && Math.abs(m.k / ts - k) < 4)) continue; let cur = null;
+    for (let u = 0, seg = 0; u <= W; u += step) { if ((u / step | 0) % 7 === 0) seg = hash(k, (u / step / 7) | 0, vert + 90); const on = seg > .32; if (!on) { cur = null; continue; } const w = (fbm(u / (ts * 14), k / 7, 55 + vert, 2) - .5) * ts * 5, p = vert ? [k * ts + w, u] : [u, k * ts + w]; if (!cur) lanes.push(cur = []); cur.push(p); } }
+  /* country round the wall: field strips and copses, fading towards the realm's edge */
+  const out = []; for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const cx = (i + .5) * gs, cy = (j + .5) * gs; if (inside(cx, cy, -gs * .9) || wv(cx, cy) > .3) continue; const e = Math.min(cx, cy, W - cx, W - cy) / (gs * 3), h = hash(i, j, 101);
+    if (h < .55) out.push(['f', cx + (hash(i, j, 102) - .5) * gs * .5, cy + (hash(i, j, 103) - .5) * gs * .5, gs * (.8 + hash(i, j, 104) * .5), (hash(i, j, 105) - .5) * .9, Math.min(1, e), ['#d6cf8c', '#bcc47e', '#cfba80', '#c8d092'][(h * 7 | 0) % 4]]);
+    else if (h < .8) out.push(['t', cx, cy, gs * .3, 0, Math.min(1, e)]); }
+  return (M._tg = { N, ts, W, C, inside, wall, wallPts, water, bank, ripples, roads, gates, country, ringA, ringB, massBy, massAll, massEdge, parks, ridges, trees, lanes, out, marks, castle, market, cath, wv }); };
 const planDraw = (c, M, s, ox, oy, cull, seen) => {
-  const G0 = planGeo(M), { N, ts, W, P, comp, rt } = G0, mass = s * ts < 7 ? G0.solid : G0.mass, t = M.t, px = v => v / s;
+  const g = townGeo(M), { W, ts } = g, px = v => v / s, DZ = M.DZ || [];
   c.save(); c.setTransform(s, 0, 0, s, ox, oy); c.lineCap = 'round'; c.lineJoin = 'round';
   c.beginPath(); c.rect(0, 0, W, W); c.clip();
-  const [cx0, cy0, cw, ch] = cull, tx0 = Math.max(0, Math.floor(cx0 / ts) - 1), ty0 = Math.max(0, Math.floor(cy0 / ts) - 1), tx1 = Math.min(N, Math.ceil((cx0 + cw) / ts) + 1), ty1 = Math.min(N, Math.ceil((cy0 + ch) / ts) + 1);
-  const at = (x, y) => x < 0 || y < 0 || x >= N || y >= N ? -1 : t[y * N + x];
-  /* ground */
-  for (let y = ty0; y < ty1; y++) { let x = tx0; while (x < tx1) { const k = t[y * N + x]; let e = x + 1; while (e < tx1 && t[y * N + e] === k) e++; c.fillStyle = PCOL[k] || PAPER; c.fillRect(x * ts - .5, y * ts - .5, (e - x) * ts + 1, ts + 1); x = e; } }
-  const DZ = M.DZ || []; for (let z = 0; z < 6; z++) { const col = DZ[z] && DZ[z].col; if (!col) continue; c.globalAlpha = .07; c.fillStyle = col; c.fillRect((z % 3) * W / 3, (z / 3 | 0) * W / 2, W / 3, W / 2); } c.globalAlpha = 1;
-  /* water: a watercolour band, lighter inside, an inked bank, a few ripples */
-  c.save(); c.fillStyle = '#9fc0bb'; c.fill(G0.water); c.clip(G0.water); c.strokeStyle = 'rgba(214,232,226,.7)'; c.lineWidth = ts * 1.4; c.stroke(G0.bank); c.strokeStyle = 'rgba(70,110,112,.35)'; c.lineWidth = ts * .5; c.stroke(G0.bank);
-  c.strokeStyle = 'rgba(60,96,100,.45)'; c.lineWidth = Math.max(px(.9), ts * .05); c.beginPath(); for (let y = ty0; y < ty1; y += 3) for (let x = tx0 + (y % 6 ? 2 : 0); x < tx1; x += 5) if (at(x, y) === PT.WATER && at(x + 2, y) === PT.WATER && at(x - 2, y) === PT.WATER && at(x, y - 2) === PT.WATER) { const X = x * ts, Y = y * ts; c.moveTo(X - ts * .8, Y); c.quadraticCurveTo(X, Y - ts * .4, X + ts * .8, Y); } c.stroke(); c.restore();
-  c.strokeStyle = INK; c.lineWidth = Math.max(px(1.3), ts * .09); c.stroke(G0.bank);
-  /* docks: planks on posts */
-  c.fillStyle = '#b08a5c'; c.strokeStyle = 'rgba(62,42,22,.8)'; c.lineWidth = Math.max(px(.8), ts * .04); for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) if (t[y * N + x] === PT.DOCK) { c.fillRect(x * ts, y * ts, ts, ts); c.beginPath(); c.moveTo(x * ts, (y + .5) * ts); c.lineTo((x + 1) * ts, (y + .5) * ts); c.stroke(); }
-  const full = (k, mk) => { let st = G0[k]; if (!st || !st.done) { st = G0.paths(mk, st && Object.assign(st, { rows: 0 }) ); if (!st.done) { st.rows = N; G0.paths(mk, st); } G0[k] = st; } return st; };
-  const PP = s * ts < 7 ? full('PS', G0.solid) : full('PM', G0.mass);
-  c.strokeStyle = 'rgba(62,42,22,.45)'; c.lineWidth = Math.max(px(.8), ts * .05); c.stroke(PP.streets);
-  /* trees in parks and gardens */
-  const TR = M.trees || []; for (let i = 0; i < TR.length; i += 2) { const q = TR[i]; if (q.x < cx0 - 60 || q.x > cx0 + cw + 60 || q.y < cy0 - 60 || q.y > cy0 + ch + 60) continue; const j = ((q.y / ts) | 0) * N + ((q.x / ts) | 0); if (mass[j]) continue; const r = ts * .55; c.fillStyle = 'rgba(62,42,22,.18)'; c.beginPath(); c.arc(q.x + r * .3, q.y + r * .3, r, 0, TAU); c.fill(); c.fillStyle = i % 3 ? '#9aae6c' : '#86a060'; c.strokeStyle = INK2; c.lineWidth = Math.max(px(.7), ts * .05); c.beginPath(); c.arc(q.x, q.y, r, 0, TAU); c.fill(); c.stroke(); }
-  /* building masses: one inked shape per block, roof tone, hatching, ridges */
-  const { byCol, outline, all } = PP;
-  c.fillStyle = 'rgba(62,42,22,.22)'; c.save(); c.translate(ts * .22, ts * .22); c.fill(all); c.restore();
-  for (const [col, p2] of byCol) { c.fillStyle = mixHex(col, '#d8c6a0', .55); c.fill(p2); }
-  /* hatching as a pattern (no clipping: fast), spaced in screen pixels */
-  if (s * ts >= 4) { c.save(); const hp = hatchPat(c); hp.setTransform(new DOMMatrix().scale(1 / s, 1 / s)); c.fillStyle = hp; c.fill(all); c.restore(); }
-  c.save();
-  /* roof ridges along each building */
-  if (s * ts >= 7) { c.strokeStyle = 'rgba(62,42,22,.55)'; c.lineWidth = Math.max(px(.8), ts * .06); c.beginPath(); for (const b of M.bld || []) { if (b.castle || b.cathedral || b.manor || b.x + b.w < cx0 || b.x > cx0 + cw || b.y + b.h < cy0 || b.y > cy0 + ch) continue; if (b.w > b.h) { c.moveTo(b.x + b.w * .12, b.cy); c.lineTo(b.x + b.w * .88, b.cy); } else { c.moveTo(b.cx, b.y + b.h * .12); c.lineTo(b.cx, b.y + b.h * .88); } } c.stroke(); } c.restore();
-  c.strokeStyle = INK; c.lineWidth = Math.max(px(1.2), ts * .09); c.stroke(outline);
-  /* stone bridges */
-  for (const [x0, y0, x1, y1] of G0.bridges) { const h = x1 - x0 > y1 - y0, L = h ? x1 - x0 : y1 - y0, Wd = h ? y1 - y0 : x1 - x0; c.save(); c.translate((x0 + x1) / 2, (y0 + y1) / 2); if (!h) c.rotate(Math.PI / 2); const l = L / 2 + ts * .5, w = Wd / 2 + ts * .15;
-    c.fillStyle = '#ece2c8'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.1), ts * .08); c.fillRect(-l, -w, l * 2, w * 2); c.beginPath(); c.moveTo(-l, -w); c.lineTo(l, -w); c.moveTo(-l, w); c.lineTo(l, w); c.stroke();
-    for (const sx of [-l, l]) for (const sy of [-w, w]) { c.fillStyle = '#cbbd9c'; c.beginPath(); c.arc(sx, sy, ts * .28, 0, TAU); c.fill(); c.stroke(); } c.restore(); }
-  /* districts not visited yet: paler, like a pencil sketch */
-  for (let z = 0; z < 6; z++) if (!seen(z)) { const x = (z % 3) * W / 3, y = (z / 3 | 0) * W / 2; c.fillStyle = 'rgba(244,234,206,.42)'; c.fillRect(x, y, W / 3, W / 2); }
-  /* the town wall is the edge: walkway, crenels, towers, gatehouses where roads leave */
-  const wi = ts * .9, ww = Math.max(px(5), ts * .55); c.strokeStyle = INK; c.lineWidth = ww + Math.max(px(2), ts * .14); c.strokeRect(wi, wi, W - wi * 2, W - wi * 2); c.strokeStyle = '#cdbf9e'; c.lineWidth = ww; c.strokeRect(wi, wi, W - wi * 2, W - wi * 2);
-  c.fillStyle = INK; const cs = Math.max(px(2.2), ts * .22); for (let k = wi; k < W - wi; k += cs * 2.6) { c.fillRect(k, wi - ww / 2 - cs * .9, cs, cs); c.fillRect(k, W - wi + ww / 2 - cs * .1, cs, cs); c.fillRect(wi - ww / 2 - cs * .9, k, cs, cs); c.fillRect(W - wi + ww / 2 - cs * .1, k, cs, cs); }
-  const tower = (x, y, r) => { c.fillStyle = 'rgba(62,42,22,.25)'; c.beginPath(); c.arc(x + r * .25, y + r * .25, r, 0, TAU); c.fill(); c.fillStyle = '#d8cab0'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.2), r * .14); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a8503a'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c.lineTo(x + Math.cos(a) * r * .62, y + Math.sin(a) * r * .62); } c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y - r * .62); c.lineTo(x, y + r * .62); c.moveTo(x - r * .62, y); c.lineTo(x + r * .62, y); c.lineWidth *= .6; c.stroke(); };
-  const tr = Math.max(px(7.5), ts * 1.3), gaps = []; for (const [side, m, len] of G0.gates) { const g2 = Math.max(len, ts * 2); gaps.push([side, m, g2]); }
-  for (const [side, m, g2] of gaps) { const hz = side < 2, y = side === 0 ? wi : side === 1 ? W - wi : m, x = hz ? m : side === 2 ? wi : W - wi; c.fillStyle = PCOL[1]; if (hz) c.fillRect(x - g2 / 2, y - ww, g2, ww * 2); else c.fillRect(x - ww, y - g2 / 2, ww * 2, g2); tower(hz ? x - g2 / 2 - tr * .6 : x, hz ? y : y - g2 / 2 - tr * .6, tr * .85); tower(hz ? x + g2 / 2 + tr * .6 : x, hz ? y : y + g2 / 2 + tr * .6, tr * .85); }
-  for (let i = 0; i <= 6; i++) for (const [x, y] of [[wi + (W - wi * 2) * i / 6, wi], [wi + (W - wi * 2) * i / 6, W - wi], [wi, wi + (W - wi * 2) * i / 6], [W - wi, wi + (W - wi * 2) * i / 6]]) { if (gaps.some(([side, m, g2]) => (side < 2 ? Math.abs(x - m) : Math.abs(y - m)) < g2 / 2 + tr * 2 && (side === 0 ? y === wi : side === 1 ? y === W - wi : side === 2 ? x === wi : x === W - wi))) continue; tower(x, y, (i === 0 || i === 6) ? tr * 1.15 : tr); }
+  /* the country round the town */
+  for (const [k, x, y, w, a, al, col] of g.out) { c.globalAlpha = al; if (k === 'f') { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.strokeStyle = 'rgba(62,42,22,.5)'; c.lineWidth = Math.max(px(.8), ts * .06); c.fillRect(-w / 2, -w * .3, w, w * .6); c.strokeRect(-w / 2, -w * .3, w, w * .6); c.strokeStyle = 'rgba(62,42,22,.22)'; c.beginPath(); for (let q = 1; q < 5; q++) { c.moveTo(-w / 2 + q * w / 5, -w * .3); c.lineTo(-w / 2 + q * w / 5, w * .3); } c.stroke(); c.restore(); }
+    else { for (let q = 0; q < 3; q++) { const tx = x + (q - 1) * w * .9, ty = y + (q % 2) * w * .5; c.fillStyle = q % 2 ? '#9aae6c' : '#86a060'; c.strokeStyle = INK2; c.lineWidth = Math.max(px(.7), ts * .06); c.beginPath(); c.arc(tx, ty, w * .55, 0, TAU); c.fill(); c.stroke(); } } }
+  c.globalAlpha = 1;
+  for (const P of g.country) { if (P.length < 2) continue; c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const p of P) c.lineTo(p[0], p[1]); c.strokeStyle = 'rgba(62,42,22,.7)'; c.lineWidth = Math.max(ts * 1.6, px(3.5)); c.stroke(); c.strokeStyle = '#ecdcb4'; c.lineWidth = Math.max(ts * 1.6, px(3.5)) - Math.max(px(1.4), ts * .2); c.stroke(); }
+  /* inside the wall */
+  c.save(); c.clip(g.wall);
+  c.fillStyle = '#efe3c2'; c.fillRect(0, 0, W, W);
+  for (let z = 0; z < 6; z++) { const col = DZ[z] && DZ[z].col; if (!col) continue; c.globalAlpha = .09; c.fillStyle = col; c.fillRect((z % 3) * W / 3, (z / 3 | 0) * W / 2, W / 3, W / 2); } c.globalAlpha = 1;
+  /* parks */
+  c.fillStyle = '#c6cf92'; c.fill(g.parks); for (const [x, y, k] of g.trees) { const r = ts * 1.6 * k; c.fillStyle = 'rgba(62,42,22,.16)'; c.beginPath(); c.arc(x + r * .3, y + r * .3, r, 0, TAU); c.fill(); c.fillStyle = k > .7 ? '#86a060' : '#9aae6c'; c.strokeStyle = INK2; c.lineWidth = Math.max(px(.7), ts * .08); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke(); }
+  /* Castle Hill: a green rise with contour lines and hachures */
+  if (g.castle) { const { x, y } = g.castle; const gr = c.createRadialGradient(x, y, ts * 2, x, y, ts * 14); gr.addColorStop(0, '#d9d39a'); gr.addColorStop(1, '#d9d39a00'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, ts * 14, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(62,42,22,.5)'; c.lineWidth = Math.max(px(.8), ts * .1); for (const rr of [12, 9, 6]) { c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, w = 1 + (fbm(Math.cos(a) + rr, Math.sin(a), 12, 2) - .5) * .25; c.lineTo(x + Math.cos(a) * rr * ts * w, y + Math.sin(a) * rr * ts * w * .85); } c.stroke(); }
+    c.lineWidth = Math.max(px(.7), ts * .08); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; c.moveTo(x + Math.cos(a) * 12 * ts, y + Math.sin(a) * 12 * ts * .85); c.lineTo(x + Math.cos(a) * 13.6 * ts, y + Math.sin(a) * 13.6 * ts * .85); } c.stroke(); }
+  /* building masses: roof tone per district, hatching, ink outline, roof ridges; lanes cut through */
+  g.massBy.forEach((p2, z) => { c.fillStyle = mixHex(ROOFS[z], '#dccaa4', .5); c.fill(p2); });
+  if (s * ts >= 2.5) { c.save(); const hp = hatchPat(c); hp.setTransform(new DOMMatrix().scale(1 / s, 1 / s)); c.fillStyle = hp; c.fill(g.massAll); c.restore(); }
+  c.strokeStyle = INK; c.lineWidth = Math.max(px(1.1), ts * .12); c.stroke(g.massEdge);
+  if (s * ts >= 3) { c.strokeStyle = 'rgba(62,42,22,.55)'; c.lineWidth = Math.max(px(.8), ts * .1); c.beginPath(); for (const [x, y, h] of g.ridges) { if (h) { c.moveTo(x - ts * 1.1, y); c.lineTo(x + ts * 1.1, y); } else { c.moveTo(x, y - ts * 1.1); c.lineTo(x, y + ts * 1.1); } } c.stroke(); }
+  c.save(); c.clip(g.massAll); const lw = Math.max(ts * .9, px(2)); for (const L of g.lanes) { if (L.length < 2) continue; c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (const p of L) c.lineTo(p[0], p[1]); c.strokeStyle = INK; c.lineWidth = lw + Math.max(px(1.6), ts * .24); c.stroke(); c.strokeStyle = '#efe3c2'; c.lineWidth = lw; c.stroke(); } c.restore();
+  /* the market square: open, cobbled */
+  if (g.market) { const { x, y } = g.market, w = 11 * ts, h = 8 * ts; c.fillStyle = '#f3e9cc'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.2), ts * .14); c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, ts * 1.5); c.fill(); c.stroke(); if (s * ts >= 3) { c.fillStyle = 'rgba(62,42,22,.25)'; for (let i = 0; i < 40; i++) c.fillRect(x - w / 2 + ts + hash(i, 1, 7) * (w - ts * 2), y - h / 2 + ts + hash(i, 2, 7) * (h - ts * 2), ts * .3, ts * .3); } }
+  /* main streets, bold; the King's Road ring with its gold centre line */
+  const road = (draw, wd) => { c.beginPath(); draw(); c.strokeStyle = INK; c.lineWidth = wd + Math.max(px(2), ts * .3); c.stroke(); c.strokeStyle = '#f7eed6'; c.lineWidth = wd; c.stroke(); };
+  const rw = Math.max(ts * 2.2, px(5));
+  road(() => c.roundRect(g.ringA, g.ringA, g.ringB - g.ringA, g.ringB - g.ringA, ts * 8), rw * 1.15);
+  for (const P of g.roads) road(() => { c.moveTo(P[0][0], P[0][1]); for (const p of P) c.lineTo(p[0], p[1]); }, rw);
+  c.strokeStyle = 'rgba(176,120,30,.85)'; c.lineWidth = Math.max(px(1.2), ts * .2); c.setLineDash([Math.max(px(5), ts * 2), Math.max(px(4), ts * 1.6)]); c.beginPath(); c.roundRect(g.ringA, g.ringA, g.ringB - g.ringA, g.ringB - g.ringA, ts * 8); c.stroke(); c.setLineDash([]);
+  c.restore();
+  /* water, over everything on the ground, then its bridges */
+  c.save(); c.fillStyle = '#a2c3be'; c.fill(g.water); c.clip(g.water); c.strokeStyle = 'rgba(222,238,232,.75)'; c.lineWidth = ts * 2.4; c.stroke(g.bank); c.strokeStyle = 'rgba(70,110,112,.3)'; c.lineWidth = ts * .9; c.stroke(g.bank); c.restore();
+  c.strokeStyle = 'rgba(60,96,100,.5)'; c.lineWidth = Math.max(px(.9), ts * .12); c.beginPath(); for (const [x, y] of g.ripples) { c.moveTo(x - ts * 1.4, y); c.quadraticCurveTo(x, y - ts * .7, x + ts * 1.4, y); } c.stroke();
+  c.strokeStyle = INK; c.lineWidth = Math.max(px(1.3), ts * .16); c.stroke(g.bank);
+  /* docks on the water */
+  const N = g.N, t = M.t; c.fillStyle = '#b08a5c'; c.strokeStyle = 'rgba(62,42,22,.85)'; c.lineWidth = Math.max(px(.8), ts * .06); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (t[y * N + x] === PT.DOCK) { c.fillRect(x * ts, y * ts, ts, ts); c.strokeRect(x * ts, y * ts, ts, ts); }
+  /* stone bridges where the main streets cross water */
+  const bridge = P => { let run = null; const flush = () => { if (!run || run.length < 2) { run = null; return; } const a = run[0], b = run[run.length - 1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), L = hyp(b[0] - a[0], b[1] - a[1]) + ts * 3, w = rw * .62 + ts * .5;
+      c.save(); c.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); c.rotate(ang); c.fillStyle = '#ece2c8'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.3), ts * .16); c.fillRect(-L / 2, -w, L, w * 2); c.beginPath(); c.moveTo(-L / 2, -w); c.lineTo(L / 2, -w); c.moveTo(-L / 2, w); c.lineTo(L / 2, w); c.stroke();
+      c.lineWidth = Math.max(px(.9), ts * .1); for (const sy of [-1, 1]) { c.beginPath(); for (let k = -L / 2 + ts; k < L / 2 - ts * .5; k += ts * 2.4) { c.moveTo(k, sy * w); c.quadraticCurveTo(k + ts * 1.2, sy * (w + ts * 1.1), k + ts * 2.4, sy * w); } c.stroke(); } c.restore(); run = null; };
+    for (const p of P) { if (g.wv(p[0], p[1]) > .5) (run = run || []).push(p); else flush(); } flush(); };
+  for (const P of g.roads) bridge(P);
+  for (const sd of [[[g.ringA, g.ringA], [g.ringB, g.ringA]], [[g.ringA, g.ringB], [g.ringB, g.ringB]], [[g.ringA, g.ringA], [g.ringA, g.ringB]], [[g.ringB, g.ringA], [g.ringB, g.ringB]]]) { const P = []; for (let u = 0; u <= 1; u += .01) P.push([sd[0][0] + (sd[1][0] - sd[0][0]) * u, sd[0][1] + (sd[1][1] - sd[0][1]) * u]); bridge(P); }
+  /* districts not visited yet: paler, like pencil */
+  c.save(); c.clip(g.wall); for (let z = 0; z < 6; z++) if (!seen(z)) { c.fillStyle = 'rgba(244,236,212,.5)'; c.fillRect((z % 3) * W / 3, (z / 3 | 0) * W / 2, W / 3, W / 2); } c.restore();
+  /* the town wall: stone walk, crenels, round towers, gatehouses */
+  const ww = Math.max(px(4.5), ts * 1.1); c.strokeStyle = INK; c.lineWidth = ww + Math.max(px(2.2), ts * .3); c.stroke(g.wall); c.strokeStyle = '#d2c3a0'; c.lineWidth = ww; c.stroke(g.wall);
+  c.strokeStyle = INK; c.lineWidth = Math.max(px(1), ts * .14); c.setLineDash([Math.max(px(2), ts * .6), Math.max(px(2), ts * .6)]); c.stroke(g.wall); c.setLineDash([]);
+  const tower = (x, y, r) => { c.fillStyle = 'rgba(62,42,22,.25)'; c.beginPath(); c.arc(x + r * .25, y + r * .3, r, 0, TAU); c.fill(); c.fillStyle = '#d8cab0'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.2), r * .14); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a8503a'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c.lineTo(x + Math.cos(a) * r * .62, y + Math.sin(a) * r * .62); } c.closePath(); c.fill(); c.stroke(); };
+  const tr = Math.max(px(5.5), ts * 1.7), WP = g.wallPts;
+  for (let i = 0; i < WP.length - 1; i += 9) { const [x, y] = WP[i]; if (g.gates.some(q => hyp(q.x - x, q.y - y) < tr * 4)) continue; tower(x, y, tr); }
+  for (const q of g.gates) { const nx = -Math.sin(q.a), ny = Math.cos(q.a), d = rw * .5 + tr * .9; c.fillStyle = '#f7eed6'; c.beginPath(); c.arc(q.x, q.y, ww * .9, 0, TAU); c.fill(); for (const sd of [-1, 1]) tower(q.x + nx * d * sd, q.y + ny * d * sd, tr * 1.15); }
   c.restore(); };
-/* a cached copy of the whole plan (for zooming and fading in); size in px */
-const warmPlan = (M, until) => { const g = planGeo(M); for (const [k, mk] of [['PS', g.solid], ['PM', g.mass]]) { let st = g[k]; if (st && st.done) continue; st = st || (g[k] = { y: 0, byCol: new Map(), all: new Path2D(), outline: new Path2D(), streets: new Path2D() }); while (!st.done) { st.rows = 6; g.paths(mk, st); if (until && until()) return false; } } return true; };
-const planCanvas = (M, size, seen) => { const cv = document.createElement('canvas'), W = planGeo(M).W; cv.width = cv.height = size; const s = size / W; planDraw(cv.getContext('2d'), M, s, 0, 0, [0, 0, W, W], seen); return cv; };
+const planCanvas = (M, size, seen) => { const cv = document.createElement('canvas'), W = townGeo(M).W; cv.width = cv.height = size; const s = size / W; planDraw(cv.getContext('2d'), M, s, 0, 0, [0, 0, W, W], seen); return cv; };
+const warmPlan = M => { townGeo(M); return true; };
+const townMarks = M => townGeo(M).marks;
+/* a realm that isn't open yet, zoomed in: an unexplored parchment patch with faint pencil outlines and the seal */
+const unexplored = (c, x, y, size, a) => { c.save(); c.globalAlpha = a; const r = size * .5;
+  const gr = c.createRadialGradient(x, y, r * .3, x, y, r * 1.05); gr.addColorStop(0, 'rgba(240,228,198,.97)'); gr.addColorStop(.8, 'rgba(240,228,198,.85)'); gr.addColorStop(1, 'rgba(240,228,198,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r * 1.05, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(90,80,70,.45)'; c.lineWidth = 1.2; c.setLineDash([6, 5]); c.beginPath(); c.ellipse(x, y + r * .05, r * .62, r * .5, 0, 0, TAU); c.stroke(); c.setLineDash([]);
+  c.lineWidth = 1; const R2 = rng(5); for (let i = 0; i < 16; i++) { const a2 = R2() * TAU, d = Math.sqrt(R2()) * r * .45, hx = x + Math.cos(a2) * d, hy = y - Math.abs(Math.sin(a2)) * d * .6 - r * .05, w = r * (.04 + R2() * .03); c.strokeRect(hx - w / 2, hy - w * .4, w, w * .8); c.beginPath(); c.moveTo(hx - w * .6, hy - w * .4); c.lineTo(hx, hy - w * .95); c.lineTo(hx + w * .6, hy - w * .4); c.stroke(); }
+  c.beginPath(); for (let i = 0; i < 3; i++) { c.moveTo(x - r * .7, y - r * .3 + i * r * .3); c.bezierCurveTo(x - r * .3, y - r * .4 + i * r * .3, x + r * .3, y - r * .2 + i * r * .3, x + r * .7, y - r * .3 + i * r * .3); } c.globalAlpha = a * .35; c.stroke(); c.globalAlpha = a;
+  waxSeal(c, x, y - r * .05, Math.max(18, r * .16));
+  c.font = `italic ${Math.max(15, Math.min(22, r * .1))}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(70,52,34,.85)'; c.fillText('Unexplored', x, y + r * .3); c.restore(); };
 /* landmarks, drawn live at a size in screen px, in the kingdom map's ink style */
 const landmark = (c, kind, x, y, sz) => { const k = sz / 40; c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 1.6 / Math.max(1, k * .8);
   c.fillStyle = 'rgba(62,42,22,.22)'; c.beginPath(); c.ellipse(3, 2, 20, 6, 0, 0, TAU); c.fill();
@@ -443,7 +489,8 @@ const landmark = (c, kind, x, y, sz) => { const k = sz / 40; c.save(); c.transla
   c.restore(); };
 /* ---------- ink glyphs for map tokens (drawn in a circle of radius r, ink on parchment) ---------- */
 const GL_OF = { '🔔': 'bell', '★': 'star', '⭐': 'star', '👑': 'crown', '💀': 'skull', '⚒️': 'anvil', '⚒': 'anvil', '🐴': 'horse', '🐎': 'horse', '🏇': 'horse', '📜': 'scroll', '🪙': 'coin', '🏠': 'house', '⛵': 'ship', '⛴️': 'ship', '⛴': 'ship', '⚓': 'anchor', '🛡️': 'shield', '🛡': 'shield', '🍲': 'pot', '🧪': 'flask', '🌿': 'leaf', '🗝️': 'key', '🗝': 'key', '🔑': 'key', '⚔️': 'swords', '⚔': 'swords', '🎯': 'target', '🍀': 'shoe', '👺': 'mask', '🪓': 'axe', '🪨': 'rock', '🐺': 'paw', '🦇': 'bat', '🧺': 'basket', '🎨': 'brush', '🪣': 'bucket', '🥖': 'bread', '🕯️': 'candle', '🕯': 'candle', '⚖️': 'scales', '⚖': 'scales', '🧥': 'cloak', '🏝': 'palm', '🪵': 'log', '💥': 'burst', '🛤': 'gate', '🛤️': 'gate', '🦎': 'lizard', '🐂': 'horse' };
-const inkGlyph = (c, ic, r) => { const g = GL_OF[ic]; if (!g) return false; c.save(); c.scale(r, r); c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = .13; c.lineCap = 'round'; c.lineJoin = 'round';
+const GL_NAMES = new Set(['bell', 'star', 'crown', 'skull', 'anvil', 'horse', 'scroll', 'house', 'swords', 'sack', 'gem', 'ramp', 'flag', 'ship', 'shield', 'key']);
+const inkGlyph = (c, ic, r) => { const g = GL_OF[ic] || (GL_NAMES.has(ic) ? ic : null); if (!g) return false; c.save(); c.scale(r, r); c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = .13; c.lineCap = 'round'; c.lineJoin = 'round';
   const L = (...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); };
   switch (g) {
     case 'bell': c.beginPath(); c.moveTo(-.62, .45); c.quadraticCurveTo(-.5, .3, -.48, -.1); c.quadraticCurveTo(-.45, -.62, 0, -.64); c.quadraticCurveTo(.45, -.62, .48, -.1); c.quadraticCurveTo(.5, .3, .62, .45); c.closePath(); c.fill(); c.beginPath(); c.arc(0, .58, .14, 0, TAU); c.fill(); L(0, -.64, 0, -.8); c.stroke(); break;
@@ -481,6 +528,10 @@ const inkGlyph = (c, ic, r) => { const g = GL_OF[ic]; if (!g) return false; c.sa
     case 'log': c.beginPath(); c.moveTo(-.65, -.2); c.lineTo(.5, -.2); c.lineTo(.5, .3); c.lineTo(-.65, .3); c.closePath(); c.fill(); c.fillStyle = '#f3e6c6'; c.beginPath(); c.ellipse(.5, .05, .12, .25, 0, 0, TAU); c.fill(); c.stroke(); break;
     case 'burst': c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = i % 2 ? .3 : .72; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); break;
     case 'gate': c.beginPath(); c.moveTo(-.6, .6); c.lineTo(-.6, -.3); c.lineTo(-.3, -.3); c.lineTo(-.3, -.6); c.lineTo(.3, -.6); c.lineTo(.3, -.3); c.lineTo(.6, -.3); c.lineTo(.6, .6); c.closePath(); c.fill(); c.fillStyle = '#f3e6c6'; c.beginPath(); c.moveTo(-.22, .6); c.lineTo(-.22, .1); c.arc(0, .1, .22, Math.PI, 0); c.lineTo(.22, .6); c.fill(); break;
+    case 'sack': c.beginPath(); c.moveTo(-.2, -.45); c.quadraticCurveTo(-.65, -.1, -.6, .3); c.quadraticCurveTo(-.55, .65, 0, .65); c.quadraticCurveTo(.55, .65, .6, .3); c.quadraticCurveTo(.65, -.1, .2, -.45); c.closePath(); c.fill(); L(-.28, -.55, .28, -.55); c.stroke(); c.beginPath(); c.moveTo(-.15, -.62); c.lineTo(-.3, -.8); c.moveTo(.15, -.62); c.lineTo(.3, -.8); c.stroke(); c.strokeStyle = '#f3e6c6'; c.lineWidth = .1; L(0, -.05, 0, .4); c.stroke(); L(-.14, .02, .14, .02); c.stroke(); break;
+    case 'gem': c.beginPath(); c.moveTo(-.55, -.2); c.lineTo(-.3, -.55); c.lineTo(.3, -.55); c.lineTo(.55, -.2); c.lineTo(0, .65); c.closePath(); c.fill(); c.strokeStyle = '#f3e6c6'; c.lineWidth = .08; L(-.55, -.2, .55, -.2); c.stroke(); L(-.15, -.55, -.2, -.2, 0, .6); c.stroke(); break;
+    case 'ramp': c.beginPath(); c.moveTo(-.7, .5); c.lineTo(.6, .5); c.lineTo(.6, -.35); c.closePath(); c.fill(); L(-.6, -.2, -.15, -.55); c.stroke(); c.beginPath(); c.moveTo(-.15, -.55); c.lineTo(-.33, -.55); c.moveTo(-.15, -.55); c.lineTo(-.18, -.37); c.stroke(); break;
+    case 'flag': L(-.45, .7, -.45, -.7); c.stroke(); c.beginPath(); c.moveTo(-.45, -.65); c.quadraticCurveTo(0, -.8, .6, -.55); c.lineTo(.4, -.25); c.lineTo(.6, 0); c.quadraticCurveTo(0, -.2, -.45, -.05); c.closePath(); c.fill(); break;
     case 'lizard': c.beginPath(); c.ellipse(0, 0, .18, .45, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(0, -.5, .15, 0, TAU); c.fill(); L(0, .4, .2, .7); c.stroke(); for (const [x, y] of [[-.4, -.25], [.4, -.25], [-.4, .25], [.4, .25]]) { L(0, y * .8, x, y); c.stroke(); } break;
   }
   c.restore(); return true; };
@@ -495,5 +546,5 @@ const seaPath = (name, pos, W0) => { const key = name + JSON.stringify(W0[0]) + 
   for (let r = 0; r < 3; r++) for (let i = 1; i < P.length - 1; i++) { if (!far(P[i])) continue; const q = [(P[i - 1][0] + P[i][0] * 2 + P[i + 1][0]) / 4, (P[i - 1][1] + P[i][1] * 2 + P[i + 1][1]) / 4]; if (f(q[0], q[1]) < -.1) P[i] = q; }
   let i = 0, j = P.length - 1; while (i < j && f(P[i][0], P[i][1]) > -.05) i++; while (j > i && f(P[j][0], P[j][1]) > -.05) j--; /* start and end at the harbour, on the water */
   return (SEAP[key] = j - i > 2 ? P.slice(i, j + 1) : P); };
-G.kmArt = { waxSeal, wisp, paint, paintPart, names, keyBox, city, nightglass, roadPaths, seaPath, SPEC, planDraw, planCanvas, warmPlan, landmark, inkGlyph };
+G.kmArt = { waxSeal, wisp, paint, paintPart, names, keyBox, city, nightglass, roadPaths, seaPath, SPEC, planDraw, planCanvas, warmPlan, townMarks, unexplored, landmark, inkGlyph };
 })();
