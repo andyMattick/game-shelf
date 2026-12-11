@@ -165,6 +165,8 @@
     theater:    { name: 'Movie Theater',   cat: 'attractions', w: 5, h: 4, cost: 3400, price: 9,  cap: 60, dur: 20, fun: 46, wear: 2, kind: 'attraction', unlock: 3, color: '#7a1f2e', glyph: 'MOVIES', blurb: 'A screening room with a marquee. License films from the distributor, set the showtimes (or Auto), sell popcorn. Upgrade to 2 screens, then a Mega Screen.' },
     djbooth:    { name: 'DJ Booth',        cat: 'decor',       w: 2, h: 1, cost: 600,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'dj', unlock: 4, color: '#3c096c', glyph: 'DJ', blurb: 'Put it by the Roller Rink: pick the music (disco, 80s or pop) and call Couples Skate and Limbo. Skaters have more fun.' },
     skaterental:{ name: 'Skate Rental',    cat: 'amenities',   w: 2, h: 1, cost: 450,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'skates', unlock: 4, color: '#e76f51', glyph: 'SKATES', blurb: 'Rental skates by the Roller Rink, like the shoe counter for bowlers: $2 a pair and comfier skating.' },
+    // Dec 10 2026 ("more money" in the suggestion box; Andy: "More ways to earn"): see "More ways to earn" below
+    lounge:     { name: 'Lounge',          cat: 'amenities',   w: 4, h: 2, cost: 1800, price: 6,  cap: 6, dur: 14, fun: 20, wear: 2, kind: 'attraction', unlock: 2, adult: true, noVariety: true, color: '#5a189a', glyph: 'LOUNGE', blurb: 'A bar for grown-ups: comfy booths and a drinks menu. Open 5-10 PM with a Bartender on shift. Kids nearby find it loud.', earn: '$6 a drink from grown-ups, 5-10 PM. Needs a Bartender; a little mess.' },
     neon:       { name: 'Neon Sign',       cat: 'decor',       w: 1, h: 1, cost: 350,  price: 0,  cap: 0, dur: 0,  fun: 0,  wear: 0, kind: 'decor', perk: 'neon', unlock: 3, color: '#ff006e', glyph: 'OPEN', blurb: 'Draws more guests in. Up to 3 count.' },
   };
   const STAFF_DEFS = {
@@ -181,6 +183,8 @@
     projectionist: { name: 'Projectionist', wage: 34, unlock: 3, own: true, needs: 'theater', blurb: 'Keeps the films running. Without one, a film can stop mid-show and the audience wants its money back.' },
     usher:     { name: 'Usher', wage: 28, unlock: 3, own: true, needs: 'theater', blurb: 'Seats guests, shushes talkers and phone glow, and sweeps the room between shows. A messy room lowers the rating.' },
     concession: { name: 'Concession Clerk', wage: 26, unlock: 3, own: true, needs: 'theater', blurb: 'Runs the theater\'s popcorn stand: restocks the popcorn machine before it runs out (popcorn is the theater\'s real money).' },
+    coach:     { name: 'Bowling Coach', wage: 40, unlock: 1, own: true, needs: 'lane', blurb: 'Gives beginners a lesson while they bowl: kids and families mostly. Taught bowlers score better and have more fun.', earn: '$10 a lesson, about 3-5 a shift on a busy alley. Worth it with beginners about.' },
+    bartender: { name: 'Bartender', wage: 36, unlock: 2, own: true, needs: 'lounge', blurb: 'Runs the Lounge. No Bartender on shift, no Lounge: hire one for the evening (it opens at 5 PM).', earn: 'Opens the Lounge: $6 a drink in the evening.' },
     rinkguard: { name: 'Rink Guard', wage: 30, unlock: 4, own: true, needs: 'rink', blurb: 'Skates around the Roller Rink, helps fallers up and holds the limbo bar. With one on, a fall is a laugh, not a bad review.' },
     scheduler: { name: 'Scheduler', wage: 42, unlock: 0, blurb: 'Plans the weekly staff calendar every morning: covers every post with the fewest doubles, answers requests that leave no hole, and never overworks anyone (so when you are short of staff, holes stay). You can still change any cell. Hire from day 8.' },
   };
@@ -261,8 +265,8 @@
   ];
   // What each kind of guest likes (added to an attraction's score; <= -900 means never).
   const KIND_PREF = {
-    kid:  { arcade: 14, ballpit: 30, claw: 16, bumper: 8, minigolf: 6, airhockey: 6, pinball: 8, photobooth: 6, laser: -999, vr: -999, escape: -999, rink: 10, pool: -999, drive: -999 },
-    teen: { arcade: 8, bumper: 12, laser: 16, vr: 16, pinball: 12, airhockey: 10, claw: 4, lane: 2, ballpit: -999, escape: 12, rink: 14, pool: 12, drive: 8 },
+    kid:  { arcade: 14, ballpit: 30, claw: 16, bumper: 8, minigolf: 6, airhockey: 6, pinball: 8, photobooth: 6, laser: -999, vr: -999, escape: -999, rink: 10, pool: -999, drive: -999, lounge: -999 },
+    teen: { arcade: 8, bumper: 12, laser: 16, vr: 16, pinball: 12, airhockey: 10, claw: 4, lane: 2, ballpit: -999, escape: 12, rink: 14, pool: 12, drive: 8, lounge: -999 },
   };
   function prefFor(kind, type) {
     if (kind === 'league') return type === 'lane' ? 100 : -999;
@@ -642,6 +646,22 @@
   function emit(s, ev) { if (s.events.length < 200) s.events.push(ev); }
   function pa(s, text) { emit(s, { type: 'pa', text }); }
   function chaos(s, text) { pa(s, text); emit(s, { type: 'toast', text }); emit(s, { type: 'sfx', name: 'chaos' }); s.stats.events++; }
+  // Income by source (Dec 10 2026, "More ways to earn"): every dollar a guest, client or sponsor pays is tallied by where
+  // it came from, for the closing report's Income list and the Data screen. s.inc is today's; endDay hands it to the
+  // report (r.inc) and the day's history, then starts a fresh one. Pure bookkeeping: it never changes cash or chance.
+  const INC_SRC = {
+    lanes: { name: 'Lane games', icon: '\u{1F3B3}' }, rentals: { name: 'Shoe and skate rental', icon: '\u{1F45F}' }, arcade: { name: 'Arcade and games', icon: '\u{1F579}\u{FE0F}' },
+    rides: { name: 'Rides and rooms', icon: '\u{1F697}' }, funzone: { name: 'Fun zone', icon: '\u{1F3AF}' }, food: { name: 'Food and drink', icon: '\u{1F968}' },
+    shops: { name: 'Shops', icon: '\u{1F6CD}\u{FE0F}' }, bookings: { name: 'Bookings and events', icon: '\u{1F4C5}' }, sponsors: { name: 'Sponsors', icon: '\u{1F4E3}' },
+    tourneys: { name: 'Tournaments', icon: '\u{1F3C6}' }, other: { name: 'Tips, goals and prizes', icon: '\u{1F381}' },
+    // the new money makers (Dec 10 2026)
+    lounge: { name: 'Lounge', icon: '\u{1F378}' }, lessons: { name: 'Bowling lessons', icon: '\u{1F9D1}\u{200D}\u{1F3EB}' }, members: { name: 'Membership dues', icon: '\u{1F4B3}' },
+    afterhours: { name: 'Party Room after hours', icon: '\u{1F319}' }, ads: { name: 'Scoreboard ads', icon: '\u{1F4FA}' },
+  };
+  const INC_OF = { lane: 'lanes', arcade: 'arcade', pinball: 'arcade', airhockey: 'arcade', claw: 'arcade', photobooth: 'arcade', bumper: 'rides', ballpit: 'rides', vr: 'rides', escape: 'rides',
+    laser: 'funzone', minigolf: 'funzone', pool: 'funzone', drive: 'funzone', rink: 'funzone', theater: 'funzone', snack: 'food', soda: 'food', pizza: 'food', proshop: 'shops', giftshop: 'shops', lounge: 'lounge' };
+  const srcOf = (type) => INC_OF[type] || 'other';
+  function tally(s, src, n) { if (!(n > 0)) return; const L = s.inc || (s.inc = {}); L[src] = Math.round(((L[src] || 0) + n) * 100) / 100; }
   function unlock(s, id) {
     if (s.ach[id]) return;
     s.ach[id] = true;
@@ -799,7 +819,7 @@
     }
     if (shoesOn(s)) {
       const sd = dd(s, 'shoes', g.shoeB); sd.want++;
-      if (cleanShoes(s, g.shoeB) > 0) { const fee = SHOE_FEE * couponMult(s), keep = fee - margeTake(s, 'rental', fee); g.shoeOut = g.shoeB; s.cash += keep; s.totalEarned += keep; s.stats.dayProfit += keep; sd.rev += keep; }
+      if (cleanShoes(s, g.shoeB) > 0) { const fee = SHOE_FEE * couponMult(s), keep = fee - margeTake(s, 'rental', fee); g.shoeOut = g.shoeB; s.cash += keep; s.totalEarned += keep; s.stats.dayProfit += keep; sd.rev += keep; tally(s, 'rentals', keep); }
       else { sd.miss++; g.mood -= 4; think(g, 'No shoes in my size!', 3); }
     }
   }
@@ -813,7 +833,7 @@
     if (d.kind === 'decor') return d.cost;
     return Math.round(d.cost * (1 + 0.1 * count(s, type)) * ((s.mods && s.mods.cost) || 1) / 5) * 5;
   }
-  function attractionTypes(s) { return new Set(s.objects.filter(o => DEFS[o.type].kind === 'attraction').map(o => o.type)); }
+  function attractionTypes(s) { return new Set(s.objects.filter(o => DEFS[o.type].kind === 'attraction' && !DEFS[o.type].noVariety).map(o => o.type)); } // the Lounge (Dec 10 2026) is a bar, not another kind of fun
 
   // opts.free: skip the unlock + cash checks (used when relocating something you already own)
   function canPlace(s, type, x, y, opts) {
@@ -1000,6 +1020,7 @@
   function fire(s, id) { const i = s.staff.findIndex(q => q.id === id); if (i >= 0) { dropWork(s, s.staff[i]); orphanJobs(s, s.staff[i], 'was let go'); s.staff.splice(i, 1); } }
 
   // ---- shifts, breaks, stress and quitting (Dec 7 2026). Wages stay per day; the rota decides when a worker is in.
+  const PM_ONLY = { bartender: true }; // the Lounge opens at 5 PM (Dec 10 2026): an empty bar in the morning is not a hole
   const OFFICE = { lawyer: true, booker: true, scheduler: true }; // office jobs (the fine print, the phone) keep office hours: no shifts or breaks, no stress (FLAG)
   const dowOf = (s, day) => (((day === undefined ? s.day : day) - 1) % 7 + 7) % 7;
   function rotaMask(shift, daysOff) { let m = 0; for (let d = 0; d < 7; d++) { if ((daysOff || []).includes(d)) continue; if (shift === 'am' || shift === 'all') m |= 1 << (d * 2); if (shift === 'pm' || shift === 'all') m |= 1 << (d * 2 + 1); } return m; }
@@ -1102,7 +1123,7 @@
       const mine = s.staff.filter(q => q.type === type), am = mine.some(q => worksOn(s, q, day, 0)), pm = mine.some(q => worksOn(s, q, day, 1));
       const nm = roleName(type).toLowerCase(), when = day === s.day ? '' : ' on ' + DOW[d];
       if (!am && !pm) out.push({ type, half: 'day', text: (mine.length ? 'No ' + nm + ' today' + when + ' (day off)' : 'No ' + nm + ': the post is empty') });
-      else { if (!am && t < SHIFTS.am.to) out.push({ type, half: 'am', text: 'No ' + nm + ' this morning' + when });
+      else { if (!am && t < SHIFTS.am.to && !PM_ONLY[type]) out.push({ type, half: 'am', text: 'No ' + nm + ' this morning' + when });
         if (!pm) out.push({ type, half: 'pm', text: 'No ' + nm + ' this evening' + when }); }
     }
     return out;
@@ -1230,7 +1251,7 @@
     const out = []; days = days || 7;
     for (let d = s.day; d < s.day + days; d++) for (let h = 0; h < 2; h++) {
       if (d === s.day && h === 0 && halfNow(s) >= SHIFTS.am.to) continue; // this morning is over
-      for (const type of posts(s)) if (!cover(s, d, h, type)) out.push({ day: d, dow: dowOf(s, d), half: h, type });
+      for (const type of posts(s)) if (!cover(s, d, h, type) && !(h === 0 && PM_ONLY[type])) out.push({ day: d, dow: dowOf(s, d), half: h, type });
     }
     return out;
   }
@@ -1318,7 +1339,7 @@
     for (const type of posts(s)) {
       const mine = s.staff.filter(q => q.type === type && !OFFICE[q.type] && q.rota !== undefined);
       for (let d = 0; d < 7; d++) for (let h = 0; h < 2; h++) {
-        const bit = 1 << (d * 2 + h); if (mine.some(q => q.rota & bit)) continue;
+        const bit = 1 << (d * 2 + h); if (mine.some(q => q.rota & bit) || (h === 0 && PM_ONLY[type])) continue;
         let best = null, bv = 1e9;
         for (const q of mine) {
           if ((q.lock || 0) & bit) continue;
@@ -1671,6 +1692,8 @@
       const n = deskLine(s, d.id).length; return st.state === 'desk' ? 'At the Front Desk' + (n ? ' (' + n + ' part' + (n > 1 ? 'ies' : 'y') + ' waiting)' : '') : 'Walking to the Front Desk'; }
     if (st.type === 'handyman' && st.target) { const o = s.objects.find(q => q.id === st.target); if (o) return (walking ? 'Walking to ' : (o.broken ? 'Repairing ' : o.type === 'rink' ? 'Resurfacing ' : 'Servicing ')) + objLabel(s, o) + (o.type === 'rink' && !walking && !o.broken ? ' floor' : ''); }
     if (st.type === 'projectionist' || st.type === 'usher' || st.type === 'concession') return s.objects.some(o => o.type === 'theater') ? ({ projectionist: 'Running the projector', usher: 'Ushering at the theater', concession: 'Popping popcorn at the theater' })[st.type] : 'Waiting for a Movie Theater to be built';
+    if (st.type === 'coach') return st.lesson ? 'Giving a bowling lesson' : 'By the lanes, looking for beginners';
+    if (st.type === 'bartender') return !s.objects.some(o => o.type === 'lounge') ? 'Waiting for a Lounge to be built' : s.dayTime >= EARN.lounge.from ? 'Pouring drinks in the Lounge' : 'Setting up the Lounge (it opens at 5 PM)';
     if (st.type === 'rinkguard') return s.objects.some(o => o.type === 'rink') ? 'Watching the rink, ready to help fallers up' : 'Waiting for a Roller Rink to be built';
     if (st.type === 'janitor' && st.litterRef) return walking ? 'Walking to a mess' : 'Sweeping up';
     if (st.type === 'server' && st.order) { const c = s.objects.find(q => q.id === st.order.counter); return st.leg === 'pickup' ? 'Fetching an order' + (c ? ' from the ' + DEFS[c.type].name : '') : 'Bringing an order to a table'; }
@@ -1821,6 +1844,7 @@
     let near = 0;
     for (const st of s.staff) if (st.type === 'mascot' && Math.abs(st.x - g.x) + Math.abs(st.y - g.y) < 4 + 0.6 * (st.skill || 1)) near = Math.max(near, (10 + 3 * (st.skill || 1)) * (st.trait === 'charming' ? 1.3 : 1));
     e += near;
+    if (g.kind === 'kid' && s.dayTime >= EARN.lounge.from) for (const o of s.objects) if (o.type === 'lounge' && Math.abs(o.x + o.w / 2 - g.x) + Math.abs(o.y + o.h / 2 - g.y) < EARN.lounge.kidNear && loungeOpen(s, o)) { e -= EARN.lounge.kidMood; break; } // the Lounge is loud (Dec 10 2026)
     return clamp(e, 0, 100);
   }
 
@@ -1872,6 +1896,7 @@
       for (const o of atts) {
         if (o.price > g.wallet) continue;
         if (o.type === 'theater' && !boarding(s, o, true)) continue; // the movie theater (Dec 9 2026): only when a show is about to start
+        if (o.type === 'lounge' && !loungeOpen(s, o)) continue; // the Lounge (Dec 10 2026): evenings, with a Bartender on
         if (o.type === 'lane' && s.tourney && s.tourney.state === 'running' && g.tourney !== s.tourney.id) continue; // lanes reserved
         if (o.type === 'lane' && lastLaneCall(s)) continue; // last lane call: no new games tonight
         if (o.type === 'lane' && g.checkin === 2 && !g.tourney && o.id !== g.laneAssigned && !(g.visits.lane && !o.anim && !o.users.length && !o.queue.length && !claimedByOthers(s, o, g))) continue; // checked in: the party bowls on the lane the desk gave it (after a game, any free lane for the next one)
@@ -1927,14 +1952,14 @@
       const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 4; g.noLane = s.time + 25; g.state = 'choose'; g.target = null; g.path = [];
       flag(g, 'noshoes'); think(g, dirtyOf(s, g.shoeB) > 0 ? 'No clean shoes!' : 'No shoes in my size!', 3); return false;
     }
-    const pr = (g.contract || (o.type === 'lane' && g.prepaid === o.id)) ? 0 : Math.round(o.price * tmul * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
+    const pr = (g.contract || (o.type === 'lane' && (g.prepaid === o.id || g.member))) ? 0 : Math.round(o.price * tmul * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
     if (o.type === 'lane') { if (g.comp && pr === 0) { g.comp = 0; const F = fzDay(s); F.compPlayed = (F.compPlayed || 0) + 1; think(g, 'Free game!', 2); } g.prepaid = 0; } // a free game won at pool (Dec 9 2026)
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
     const take = d.kind === 'shop' ? margeTake(s, 'shop', pr) : d.kind === 'snack' ? margeTake(s, 'food', pr) : 0; // Marge's business takes its bite (her empire, Dec 7 2026)
     if (o.type === 'proshop') proSell(s, g);
-    g.wallet -= pr; g.spent += pr; s.cash += pr - take; s.totalEarned += pr - take; o.earned += pr - take;
+    g.wallet -= pr; g.spent += pr; s.cash += pr - take; s.totalEarned += pr - take; o.earned += pr - take; tally(s, srcOf(o.type), pr - take);
     s.stats.dayProfit += pr - take;
-    if (o.type === 'rink' && !g.contract && count(s, 'skaterental') && skatesNear(s, o) && g.wallet >= RINK.fee) { g.wallet -= RINK.fee; g.spent += RINK.fee; s.cash += RINK.fee; s.totalEarned += RINK.fee; o.earned += RINK.fee; s.stats.dayProfit += RINK.fee; g.mood += 2; } // rental skates (Dec 9 2026), like the shoe counter
+    if (o.type === 'rink' && !g.contract && count(s, 'skaterental') && skatesNear(s, o) && g.wallet >= RINK.fee) { g.wallet -= RINK.fee; g.spent += RINK.fee; s.cash += RINK.fee; s.totalEarned += RINK.fee; o.earned += RINK.fee; s.stats.dayProfit += RINK.fee; tally(s, 'rentals', RINK.fee); g.mood += 2; } // rental skates (Dec 9 2026), like the shoe counter
     g.ballOut = 0; g.shoeOut = '';
     if (o.type === 'lane') gearUp(s, g);
     if (pr > 0) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: pr });
@@ -1997,6 +2022,7 @@
     return tot >= 8 ? 'good' : 'meh';
   }
   function startLaneGame(s, o, g) {
+    const lesson = lessonFor(s, o, g); // a Bowling Coach's lesson (Dec 10 2026): before the rolls, so the taught party bowls better
     const players = [laneGameFor(s, o, g)];
     // friends waiting in this lane's queue join the same game (they pay and gear up as usual)
     // only the bowler's own party joins (Andy, Dec 7 2026: "a group of 4 goes to a lane and bowls", strangers no longer merge)
@@ -2020,6 +2046,7 @@
     { const b = g.lbook ? lbById(s, g.lbook) : null; if (b && lbLive(b, s) && b.lane === o.id) { b.state = 'on'; b.start = Math.round(s.dayTime * 100) / 100; b.stuck = 0; } } // the booking is under way (Dec 8 2026)
     for (const p of players) { p.done = 0; const q = s.guests.find(x => x.id === p.guest); if (!q) continue; q.timer = q.useTotal = T; q.laneN = players.length;
       if (fast) q.mood = clamp(q.mood + 1.5, 0, 100); else q.mood -= 2.5; }
+    if (ern(s).ads) laneAds(s, o, players); // ads between frames on the scoreboards (Dec 10 2026)
     if (!fast && rand(s) < 0.4) think(g, 'Where is my ball?', 3);
     if (players.length > 1) think(g, players.length === 4 ? 'Full lane!' : 'Bowling with friends!', 2);
     // seats: a Lane Table by the lane makes the wait between turns comfy, and with a Server they order from it
@@ -2039,7 +2066,7 @@
   function deliverOrder(s, st, ord) {
     const g = s.guests.find(x => x.id === ord.guest), c = s.objects.find(x => x.id === ord.counter), it = MENU[ord.item];
     if (!g || !c || !it || g.gone || g.state === 'leaving') return false;
-    const pr = c.price; g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; c.earned += pr; s.stats.dayProfit += pr;
+    const pr = c.price; g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; c.earned += pr; s.stats.dayProfit += pr; tally(s, 'food', pr);
     s.cash -= it.cost; s.stats.dayProfit -= it.cost; const rec = dd(s, 'snacks', ord.item); rec.sold++; rec.rev += pr; rec.cogs += it.cost;
     g.hunger = clamp(g.hunger + it.hunger, 0, 100); g.mood = clamp(g.mood + 4 + (ord.item === g.favSnack ? 4 : 0), 0, 100); flag(g, 'served');
     think(g, ord.item === g.favSnack ? 'My favourite, at the lane!' : 'Table service!', 3);
@@ -2049,9 +2076,9 @@
   // one more bowler joins a lane game as it starts: pays, gets shoes and a ball (no game of their own until startLaneGame)
   function joinLaneGame(s, g, o) {
     if (shoesBlocked(s, g)) return false;
-    const pr = (g.contract || g.prepaid === o.id) ? 0 : Math.round(o.price * couponMult(s) * 100) / 100 + (isCosmic(s) ? COSMIC.bonus : 0); g.prepaid = 0; if (g.comp && pr === 0) { g.comp = 0; const F = fzDay(s); F.compPlayed = (F.compPlayed || 0) + 1; } // a free game won at pool (Dec 9 2026)
+    const pr = (g.contract || g.prepaid === o.id || g.member) ? 0 : Math.round(o.price * couponMult(s) * 100) / 100 + (isCosmic(s) ? COSMIC.bonus : 0); g.prepaid = 0; if (g.comp && pr === 0) { g.comp = 0; const F = fzDay(s); F.compPlayed = (F.compPlayed || 0) + 1; } // a free game won at pool (Dec 9 2026)
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
-    g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr; s.stats.dayProfit += pr;
+    g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr; s.stats.dayProfit += pr; tally(s, 'lanes', pr);
     g.ballOut = 0; g.shoeOut = ''; gearUp(s, g);
     if (pr > 0) emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: pr });
     o.users.push(g.id); g.state = 'using';
@@ -2125,7 +2152,7 @@
         if (g.trait === 'showoff' && sc >= 170) { g.mood += 10; think(g, 'Did you SEE that?', 3); }
         if (g.trait === 'competitive' && sc < 110) { g.mood -= 6; think(g, 'Rematch!', 3); }
         if (g.reg === 'gutters') { g.mood += 10; think(g, 'Beautiful gutter!', 3); }
-        if (g.reg === 'hank') { s.cash += 10; s.totalEarned += 10; s.stats.dayProfit += 10; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: 10 }); think(g, 'House cut!', 3); }
+        if (g.reg === 'hank') { s.cash += 10; s.totalEarned += 10; s.stats.dayProfit += 10; tally(s, 'other', 10); emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: 10 }); think(g, 'House cut!', 3); }
         if (g.reg === 'moe' && sc < 170) { g.mood -= 8; s.rating = clamp(s.rating - 0.4, 0, 100); think(g, 'RIGGED!', 3); pa(s, 'Moe has discovered that the lane is, in his words, "tilted by exactly 4 degrees toward betrayal".'); }
         const mine = o.anim && o.anim.players ? o.anim.players.find(p => p.guest === g.id) : null; // each bowler's own game (Dec 8 2026)
         o.lastScore = { name: g.name, total: sc, rolls: mine ? mine.rolls : o.anim ? o.anim.rolls : [] };
@@ -2173,6 +2200,7 @@
       p *= wf;
       if (rand(s) < p) breakDown(s, o);
     }
+    if (o.type === 'lounge') loungeAfter(s, g, o); // drinks cost something, and grown-ups make a mess (Dec 10 2026)
     g.target = null;
     if (g.exiting) sendOut(s, g); else g.state = 'choose';
   }
@@ -2198,12 +2226,13 @@
     let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0) - (g.fl && g.fl.pricey ? 12 : 0);
     sat = clamp(sat, 0, 100);
     if (g.kind === 'vip') {
-      if (sat >= 70) { s.cash += 120; s.totalEarned += 120; s.rating = clamp(s.rating + 2, 0, 100); unlock(s, 'VIP_TREATMENT'); chaos(s, 'The VIP left a $120 tip and a glowing review!'); }
+      if (sat >= 70) { s.cash += 120; s.totalEarned += 120; tally(s, 'other', 120); s.rating = clamp(s.rating + 2, 0, 100); unlock(s, 'VIP_TREATMENT'); chaos(s, 'The VIP left a $120 tip and a glowing review!'); }
       else { s.rating = clamp(s.rating - 3, 0, 100); pa(s, 'The VIP left without a word. Their review is being written in capital letters.'); }
     }
     if (g.hunger < 25) flag(g, 'hungry'); if (g.bladder < 20) flag(g, 'bladder');
     if (g.contract) { const cc = contractById(s, g.contract); if (cc) { cc.sats.push(sat); cc.left++; } }
     if (g.regular) regularLeave(s, g, sat);
+    if (ern(s).members) memberJoin(s, g, sat); // memberships (Dec 10 2026)
     maybeReview(s, g, sat);
     if (sat < 30 && g.group && !g.tourney) for (const q of s.guests) if (q !== g && q.group === g.group) q.mood = clamp(q.mood - 8, 0, 100);
     s.rating = clamp(s.rating * (1 - RATING_W) + sat * RATING_W, 0, 100);
@@ -2434,7 +2463,7 @@
       st.state = 'work'; st.timer = jobTime(st, jobsOf(st).find(q => q.id === st.job) || { k: '' }); return;
     }
     if (st.jobs && st.jobs.length && !st.order && startJob(s, st)) return; // jobs you gave come before his own rounds, in your order
-    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner', 'rinkguard', 'usher', 'projectionist', 'concession'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
+    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner', 'rinkguard', 'usher', 'projectionist', 'concession', 'coach', 'bartender'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
     if (st.state === 'goto') { st.state = 'work'; st.timer = workTime(st); return; }
 
     if (st.type === 'handyman') {
@@ -2470,6 +2499,12 @@
       const th = s.objects.filter(o => o.type === 'theater'); if (!th.length) return; const o = th[st.id % th.length];
       if (st.path && st.path.length) { walk(st, dt, speed); return; }
       const a = accessOf(o), tx = clamp(a.x + (st.type === 'usher' ? -1 : st.type === 'concession' ? 1 : 0), 0, W - 1), ty = a.y;
+      if (Math.abs(st.x - tx - 0.5) + Math.abs(st.y - ty - 0.5) > 1.2 && !grid(s)[ty * W + tx]) startPath(s, st, tx, ty);
+    } else if (st.type === 'coach' || st.type === 'bartender') { // Dec 10 2026: the Coach at his lesson's lane (else by the lanes), the Bartender behind the Lounge's bar
+      if (st.type === 'coach' && st.lesson) { const l = s.objects.find(q => q.id === st.lesson); if (!l || !l.anim || l.broken) { st.lesson = 0; st.lessons = (st.lessons || 0) + 1; addXp(s, st, 6); } }
+      const o = st.type === 'bartender' ? s.objects.filter(q => q.type === 'lounge')[st.id % Math.max(1, count(s, 'lounge'))] : st.lesson ? s.objects.find(q => q.id === st.lesson) : s.objects.filter(q => q.type === 'lane')[st.id % Math.max(1, count(s, 'lane'))];
+      if (!o) return; if (st.path && st.path.length) { walk(st, dt, speed); return; }
+      const a = accessOf(o), tx = clamp(a.x + (st.type === 'coach' ? 1 : 0), 0, W - 1), ty = a.y;
       if (Math.abs(st.x - tx - 0.5) + Math.abs(st.y - ty - 0.5) > 1.2 && !grid(s)[ty * W + tx]) startPath(s, st, tx, ty);
     } else if (st.type === 'rinkguard') { // Dec 9 2026: skates slow laps round the rink's edge (a hash, not the dice)
       const rk = s.objects.filter(o => o.type === 'rink'); if (!rk.length) return;
@@ -2579,7 +2614,7 @@
       lanes = bk.lanes;
     }
     if (!lanes.length && !bk && choice.lane !== 0) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
-    const shoesOn = shoesOnAt(s), used = {}; let paid = 0, swapped = 0;
+    const shoesOn = shoesOnAt(s), used = {}, mem = memberVisit(s, e, ms, lanes); let paid = 0, swapped = 0; // members bowl free (Dec 10 2026)
     ms.forEach((g, i) => {
       g.checkin = 2; g.state = 'choose'; g.target = null; g.path = [];
       const lane = lanes.length ? s.objects.find(o => o.id === lanes[Math.min(lanes.length - 1, Math.floor(i / 4))]) : null;
@@ -2589,7 +2624,8 @@
         else { const nb = nearestBucket(s, g.shoeB, used); if (nb) { g.shoeB = nb; used[nb] = (used[nb] || 0) + 1; g.mood -= 4; swapped++; think(g, 'These shoes are not my size...', 3); } }
       }
       if (lane && !g.contract && g.kind !== 'vip' && priceRatio(lane) * couponMult(s) > fairOf(g) && rand(s) < (priceRatio(lane) * couponMult(s) - fairOf(g)) / (fairOf(g) * 0.6)) { /* past their fair price, more and more say no */ g.laneAssigned = 0; flag(g, 'pricey'); g.mood -= 5; s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; think(g, 'How much?! We will just look around.', 3); }
-      else if (lane && !g.contract && g.wallet >= lane.price) { const lp = Math.round(lane.price * couponMult(s) * 100) / 100; g.wallet -= lp; g.spent += lp; s.cash += lp; s.totalEarned += lp; lane.earned += lp; s.stats.dayProfit += lp; paid += lp; g.prepaid = lane.id; }
+      else if (lane && mem) { g.member = 1; g.prepaid = lane.id; think(g, 'Member! We bowl free.', 2); }
+      else if (lane && !g.contract && g.wallet >= lane.price) { const lp = Math.round(lane.price * couponMult(s) * 100) / 100; g.wallet -= lp; g.spent += lp; s.cash += lp; s.totalEarned += lp; lane.earned += lp; s.stats.dayProfit += lp; tally(s, 'lanes', lp); paid += lp; g.prepaid = lane.id; }
       else if (lane && !g.contract) g.laneAssigned = 0;
       g.mood = clamp(g.mood + (e.waited < 15 ? 2 : 0), 0, 100);
       if (bk && bk.booking && g.laneAssigned) g.lbook = bk.booking.id;
@@ -3314,7 +3350,7 @@
   function near(s, x, y, r, dm) { for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - x) + Math.abs(g.y - y) < r) g.mood = clamp(g.mood + dm, 0, 100); }
   const rate = (s, n) => { s.rating = clamp(s.rating + n, 0, 100); };
   const pay = (s, n, x, y) => { if (!n) return; s.cash -= n; s.stats.dayProfit -= n; emit(s, { type: 'cash', x, y, amount: -n }); };
-  const earn = (s, n, x, y) => { s.cash += n; s.totalEarned += n; s.stats.dayProfit += n; emit(s, { type: 'cash', x, y, amount: n }); };
+  const earn = (s, n, x, y) => { s.cash += n; s.totalEarned += n; s.stats.dayProfit += n; tally(s, 'other', n); emit(s, { type: 'cash', x, y, amount: n }); };
   // handle a waiting problem with a choice. by: 'player' (full effect and, if it has not got worse yet, a bonus) or
   // 'staff' (the post handles it late, with no bonus)
   function handleProblem(s, id, k, by) {
@@ -3521,7 +3557,7 @@
   function stepRgoal(s, morning) {
     if (s.scenario || (s.mods && s.mods.noGoals)) return;
     const r = s.rgoal;
-    if (r && !r.done) { const p = rgoalProgress(s); if (p && p.value >= p.target) { r.done = true; s.rgoalsDone = (s.rgoalsDone || 0) + 1; s.cash += r.reward; s.totalEarned += r.reward; s.stats.dayProfit += r.reward; bumpBuzz(s, 8, 'Goal met'); emit(s, { type: 'toast', text: '\u{1F3AF} Goal met: ' + p.label + '! +$' + r.reward + ' and buzz +8.' }); emit(s, { type: 'sfx', name: 'star' }); } }
+    if (r && !r.done) { const p = rgoalProgress(s); if (p && p.value >= p.target) { r.done = true; s.rgoalsDone = (s.rgoalsDone || 0) + 1; s.cash += r.reward; s.totalEarned += r.reward; s.stats.dayProfit += r.reward; tally(s, 'other', r.reward); bumpBuzz(s, 8, 'Goal met'); emit(s, { type: 'toast', text: '\u{1F3AF} Goal met: ' + p.label + '! +$' + r.reward + ' and buzz +8.' }); emit(s, { type: 'sfx', name: 'star' }); } }
     if (!morning) return;
     if (!r || r.done || s.day > r.until) {
       if (r && !r.done) { emit(s, { type: 'toast', text: '\u{1F3AF} Missed goal: ' + (ROTATING_GOALS.find(x => x.id === r.id) || {}).label + '. Here is a new one.' }); emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} Chet Megabuck: "Missed another one? I will send flowers. Plastic ones. They last longer than your goals."' }); }
@@ -3553,7 +3589,7 @@
     { id: 'party', w: 4, minDay: 2, ok: s => attractions(s).length >= 2 && room(s, 5) >= 5, run(s) {
       const n = room(s, Math.floor(rr(s, 5, 9))), grp = s.groupId++, has = count(s, 'party') > 0;
       const prepaid = n * (has ? 65 : 35);
-      s.cash += prepaid; s.totalEarned += prepaid; s.stats.dayProfit += prepaid;
+      s.cash += prepaid; s.totalEarned += prepaid; s.stats.dayProfit += prepaid; tally(s, 'bookings', prepaid);
       const proom = s.objects.find(o => o.type === 'party' && !o.broken && !o.resv);
       for (let i = 0; i < n; i++) { const g = spawnGuest(s, 'kid', i * 0.8, grp); if (proom) { g.partyRoom = proom.id; g.mood += 12; } }
       { const bl = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.resv).sort((a, b) => (!!a.anim - !!b.anim) || b.cond - a.cond).slice(0, Math.min(2, Math.ceil(n / 4))).map(o => o.id);
@@ -3600,7 +3636,7 @@
     { id: 'inspector', w: 2, minDay: 4, ok: () => true, run(s) {
       let score = 100 - s.litter.length * 5 - s.objects.filter(o => o.broken).length * 12;
       if (!count(s, 'restroom')) score -= 35; if (!count(s, 'bin')) score -= 8;
-      if (score >= 70) { s.cash += 400; s.totalEarned += 400; s.rating = clamp(s.rating + 4, 0, 100); unlock(s, 'CLEAN_BILL'); chaos(s, 'Health inspector: PASSED (' + Math.max(0, Math.round(score)) + '/100). Reward $400 and a rating boost!'); }
+      if (score >= 70) { s.cash += 400; s.totalEarned += 400; tally(s, 'other', 400); s.rating = clamp(s.rating + 4, 0, 100); unlock(s, 'CLEAN_BILL'); chaos(s, 'Health inspector: PASSED (' + Math.max(0, Math.round(score)) + '/100). Reward $400 and a rating boost!'); }
       else if (score >= 40) chaos(s, 'Health inspector: meh (' + Math.round(score) + '/100). No fine, but they wrote a lot of notes.');
       else { s.cash -= 300; s.rating = clamp(s.rating - 4, 0, 100); chaos(s, 'Health inspector: FAILED (' + Math.max(0, Math.round(score)) + '/100). $300 fine. Clean up and fix things!'); }
     } },
@@ -3622,7 +3658,7 @@
     // Dec 2026: later-star events (a skate party, an Escape Room record, a tour bus) so the big centers keep surprising
     { id: 'skateparty', w: 3, minDay: 3, ok: s => s.objects.some(o => o.type === 'rink' && !o.broken) && room(s, 8) >= 8, run(s) {
       const n = room(s, Math.floor(rr(s, 8, 12))), grp = s.groupId++, pay = n * 18; s.stats.groups++;
-      s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay;
+      s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'bookings', pay);
       for (let i = 0; i < n; i++) { const g = spawnGuest(s, rand(s) < 0.6 ? 'teen' : 'kid', i * 0.7, grp); g.mood += 6; }
       chaos(s, 'Skate party! ' + n + ' skaters rolled in for the Roller Rink. Prepaid $' + pay + '. Mind the wobbly one.');
     } },
@@ -3637,7 +3673,7 @@
     } },
     { id: 'fieldtrip', w: 3, minDay: 4, ok: s => attractions(s).length >= 3 && room(s, 8) >= 8, run(s) {
       const n = room(s, 12), grp = s.groupId++, pay = n * 10;
-      s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay;
+      s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'bookings', pay);
       for (let i = 0; i < n; i++) spawnGuest(s, 'kid', i * 0.6, grp);
       chaos(s, 'School field trip! ' + n + ' kids with tiny budgets and endless energy. Prepaid $' + pay + '.');
     } },
@@ -3674,17 +3710,17 @@
       s.boostT = 70; s.boostMult = 1.6; chaos(s, 'Friday night rush! Everyone is off work and wants to bowl.');
     } },
     { id: 'costume', w: 5, minDay: 1, season: 'fall', ok: s => attractions(s).length >= 2 && room(s, 6) >= 6, run(s) {
-      const n = room(s, 8), grp = s.groupId++, pay = n * 15; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay;
+      const n = room(s, 8), grp = s.groupId++, pay = n * 15; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'bookings', pay);
       for (let i = 0; i < n; i++) { const g = spawnGuest(s, 'kid', i * 0.6, grp); g.mood += 8; }
       chaos(s, 'Halloween costume contest! ' + n + ' tiny monsters arrived. Entry fees: $' + pay + '.');
     } },
     { id: 'holiday', w: 5, minDay: 1, season: 'winter', ok: s => attractions(s).length >= 2 && room(s, 8) >= 8, run(s) {
-      const n = room(s, 10), grp = s.groupId++, pay = n * 25; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay;
+      const n = room(s, 10), grp = s.groupId++, pay = n * 25; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'bookings', pay);
       for (let i = 0; i < n; i++) spawnGuest(s, i % 3 === 0 ? 'kid' : 'normal', i * 0.6, grp);
       chaos(s, 'Company holiday party! ' + n + ' coworkers on a team-building outing. Prepaid $' + pay + '.');
     } },
     { id: 'camp', w: 5, minDay: 1, season: 'summer', ok: s => attractions(s).length >= 3 && room(s, 10) >= 10, run(s) {
-      const n = room(s, 14), grp = s.groupId++, pay = n * 12; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay;
+      const n = room(s, 14), grp = s.groupId++, pay = n * 12; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'bookings', pay);
       for (let i = 0; i < n; i++) spawnGuest(s, 'kid', i * 0.5, grp);
       chaos(s, 'Summer camp outing! ' + n + ' campers arrived by bus. Prepaid $' + pay + '.');
     } }
@@ -3756,16 +3792,16 @@
     const id = g.reg; if (!id) return; const rec = regOf(s)[id]; if (!rec) return;
     rec.best = Math.max(rec.best, g.best || 0); rec.spent += g.spent || 0;
     const happy = sat >= 65; if (happy) rec.happy++;
-    if (id === 'dot' && sat >= 50) { s.cash += 40; s.totalEarned += 40; s.stats.dayProfit += 40; chaos(s, 'Grandma Dot tipped $40 and told everyone you were "a nice young manager".'); }
+    if (id === 'dot' && sat >= 50) { s.cash += 40; s.totalEarned += 40; s.stats.dayProfit += 40; tally(s, 'other', 40); chaos(s, 'Grandma Dot tipped $40 and told everyone you were "a nice young manager".'); }
     if (id === 'tess' && !secStops(s)) { const ws = BALL_WEIGHTS.filter(w => (s.inv.balls[w] || 0) > 0); if (ws.length && ballsOwned(s) > 1) { const w = pick(s, ws); s.inv.balls[w]--; chaos(s, 'Tess left with one more ball than she arrived with. One ' + w + ' lb ball is missing.'); } }
     else if (id === 'tess') pa(s, 'Security stopped Tess at the door. Her bag clanked. She said it was "bowling-adjacent".');
-    if (id === 'pia') { if (rand(s) < 0.5) { s.cash += 25; s.totalEarned += 25; pa(s, 'Pia from Accounting found $25 behind the till. "Rounding," she said.'); } else { s.cash -= 15; pa(s, 'Pia audited your receipts and billed you $15 for the inconvenience of being right.'); } }
+    if (id === 'pia') { if (rand(s) < 0.5) { s.cash += 25; s.totalEarned += 25; tally(s, 'other', 25); pa(s, 'Pia from Accounting found $25 behind the till. "Rounding," she said.'); } else { s.cash -= 15; pa(s, 'Pia audited your receipts and billed you $15 for the inconvenience of being right.'); } }
     if (id === 'barb') { if (sat >= 75) { s.rating = clamp(s.rating + 4, 0, 100); chaos(s, 'Barb said the word "adequate." Staff are weeping. Rating up!'); } else { s.rating = clamp(s.rating - 2, 0, 100); pa(s, 'Barb has asked for a manager. We are all the manager.'); } }
     if (id === 'fern') { const variety = MENU_IDS.filter(m => s.menu[m]).length; s.rating = clamp(s.rating + (variety >= 4 ? 2 : -2), 0, 100); pa(s, variety >= 4 ? 'Fern the Food Critic posted a glowing 900-word review of the menu.' : 'Fern the Food Critic found the menu "a cry for help". Add more variety!'); }
     if (id === 'gus' && rand(s) < 0.6) pa(s, 'Gus Two-Shoes reports that size 12 is "technically a suggestion". Stock more big shoes.');
     if (id === 'sal') pa(s, 'Sal the Sprinter has left the building at 40 mph.');
     if (id === 'lenny') pa(s, 'LENNY IS LEAVING. THE WALLS ARE RELIEVED.');
-    if (rec.loyal && happy) { s.cash += 15; s.totalEarned += 15; s.stats.dayProfit += 15; }
+    if (rec.loyal && happy) { s.cash += 15; s.totalEarned += 15; s.stats.dayProfit += 15; tally(s, 'other', 15); }
     if (!rec.loyal && rec.happy >= 5) { rec.loyal = true; unlock(s, 'LOYAL_REGULAR'); chaos(s, REGULARS[id].name + ' is now a Loyal Regular! They will always come back in a good mood.'); }
   }
 
@@ -3822,7 +3858,7 @@
       else { for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - cx) + Math.abs(g.y - cy) < 10) { g.mood -= 10; think(g, 'THE BEAR!', 3); } chaos(s, 'THE BEAR IS LOOSE! A claw-machine plush is sprinting for the exit. Nobody can stop it.'); }
     } },
     { id: 'wedding', w: 2, minDay: 4, ok: s => attractions(s).length >= 2 && room(s, 8) >= 8, run(s) {
-      const n = room(s, 9), grp = s.groupId++, pay = n * 30; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay;
+      const n = room(s, 9), grp = s.groupId++, pay = n * 30; s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'bookings', pay);
       for (let i = 0; i < n; i++) { const g = spawnGuest(s, i % 4 === 0 ? 'kid' : 'normal', i * 0.5, grp); g.mood += 12; }
       chaos(s, 'A wedding reception is bowling here! ' + n + ' guests in formal wear and rental shoes. Prepaid $' + pay + '. The best man is losing to the flower girl.');
     } },
@@ -3944,7 +3980,7 @@
     const members = [];
     for (let i = 0; i < TOURNEY.size; i++) { const g = spawnGuest(s, 'league', i * 1.0, grp); g.tourney = id; g.stay = 900; g.checkin = 0; members.push(g.id); }
     { const tl = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.resv).sort((a, b) => b.cond - a.cond).slice(0, 4).map(o => o.id); const d = decorate(s, 'T' + id, 'tournament', tl, { until: s.time + 500, grp }); dressGuests(s, d, s.guests.filter(g => g.tourney === id)); bumpBuzz(s, 10, 'Tournament'); }
-    s.cash -= TOURNEY.prize; const fees = TOURNEY.entry * TOURNEY.size; s.cash += fees; s.totalEarned += fees; s.stats.dayProfit += fees - TOURNEY.prize;
+    s.cash -= TOURNEY.prize; const fees = TOURNEY.entry * TOURNEY.size; s.cash += fees; s.totalEarned += fees; tally(s, 'tourneys', fees); s.stats.dayProfit += fees - TOURNEY.prize;
     s.tourney = { id, state: 'running', members, scores: {}, names: {}, games: TOURNEY.games, day: s.day, start: s.time, prize: TOURNEY.prize };
     s.stats.lastTourney = s.day;
     chaos(s, 'Tournament time! ' + TOURNEY.size + ' bowlers play ' + TOURNEY.games + ' games each for a $' + TOURNEY.prize + ' prize pool.');
@@ -3974,13 +4010,13 @@
   const CSLOTS = [{ name: 'Afternoon', start: 12, end: 62 }, { name: 'Evening', start: 68, end: 118 }];
   const CPREP = 12;            // seconds before the start that the attractions are blocked off
   const CTYPES = {
-    playdate: { name: 'Playdate', icon: '\u{1F9F8}', stars: 1, kind: 'kid', n: [6, 8], pay: 260, party: true, clients: ['The Okafor twins', 'Mrs. Lindqvist', 'Tiny Tim\'s dad', 'The Park-Reyes family'] },
-    birthday: { name: 'Birthday Party', icon: '\u{1F382}', stars: 3, kind: 'kid', n: [8, 12], pay: 560, party: true, clients: ['Brayden\'s mom', 'The Hendersons', 'Ms. Abernathy (age 7)', 'Grandma Pearl'] },
-    reserve:  { name: 'Lane Reservation', icon: '\u{260E}\u{FE0F}', stars: 1, kind: 'normal', n: [4, 6], pay: 150, clients: ['Dave (called twice)', 'The Hendersons', 'Priya & friends', 'Coach Mulligan', 'A very polite stranger'] },
-    league:   { name: 'League Night', icon: '\u{1F3B3}', stars: 1, kind: 'league', n: [8, 10], pay: 760, clients: ['Tri-County Bowling League', 'The Wednesday Wreckers', 'Lenny\'s Lunatics', 'Perfect City Pinheads'] },
-    corporate:{ name: 'Corporate Outing', icon: '\u{1F454}', stars: 2, kind: 'normal', n: [8, 12], pay: 980, clients: ['Synergy Dynamics', 'Acme Paperclip Co.', 'Dunder-Spare Paper', 'Totally Legit Financial'] },
-    fieldtrip:{ name: 'School Field Trip', icon: '\u{1F68C}', stars: 3, kind: 'kid', n: [14, 18], pay: 900, clients: ['Maple Elementary', 'Mrs. Tibbs\'s class 4B', 'Lakeview Middle School'] },
-    wedding:  { name: 'Wedding Reception', icon: '\u{1F492}', stars: 4, kind: 'normal', n: [16, 20], pay: 1900, clients: ['Chloe & Dmitri', 'The Okonkwo-Bell wedding', 'Sam & Sam'] },
+    playdate: { name: 'Playdate', icon: '\u{1F9F8}', stars: 1, kind: 'kid', n: [6, 8], pay: 260, party: true, clients: ['The Okafor twins', 'Mrs. Lindqvist', 'Tiny Tim\'s dad', 'The Park-Reyes family', 'The Little Sprouts daycare', 'Grandpa Joe and four grandkids', 'The homeschool co-op', 'A rainy-day rescue: the Bauer cousins'] },
+    birthday: { name: 'Birthday Party', icon: '\u{1F382}', stars: 3, kind: 'kid', n: [8, 12], pay: 560, party: true, clients: ['Brayden\'s mom', 'Ms. Abernathy (age 7)', 'Grandma Pearl', 'Zoe turns 9 (dinosaur theme)', 'The Nguyen triplets turn 8', 'Lucas, who has asked for this since March', 'A Scout troop\'s end-of-year party'] },
+    reserve:  { name: 'Lane Reservation', icon: '\u{260E}\u{FE0F}', stars: 1, kind: 'normal', n: [4, 6], pay: 150, clients: ['Dave (called twice)', 'The Hendersons', 'Priya & friends', 'Coach Mulligan', 'A very polite stranger', 'Mrs. Ochoa\'s retirement roll-off', 'MegaBowl\'s broken-lane overflow', 'The nurses from the night shift', 'A first date (fingers crossed)', 'The book club, minus the book'] },
+    league:   { name: 'League Night', icon: '\u{1F3B3}', stars: 1, kind: 'league', n: [8, 10], pay: 760, clients: ['Tri-County Bowling League', 'The Wednesday Wreckers', 'Lenny\'s Lunatics', 'Perfect City Pinheads', 'The Firehouse 12 team', 'Seniors\' Strike Club', 'The Postal Carriers\' league'] },
+    corporate:{ name: 'Corporate Outing', icon: '\u{1F454}', stars: 2, kind: 'normal', n: [8, 12], pay: 980, clients: ['Synergy Dynamics', 'Acme Paperclip Co.', 'Dunder-Spare Paper', 'Totally Legit Financial', 'The robotics club fundraiser', 'Town Hall\'s holiday outing', 'The bakery crew (bringing muffins)'] },
+    fieldtrip:{ name: 'School Field Trip', icon: '\u{1F68C}', stars: 3, kind: 'kid', n: [14, 18], pay: 900, clients: ['Maple Elementary', 'Mrs. Tibbs\'s class 4B', 'Lakeview Middle School', 'The summer reading club', 'Oak Street\'s science fair winners'] },
+    wedding:  { name: 'Wedding Reception', icon: '\u{1F492}', stars: 4, kind: 'normal', n: [16, 20], pay: 1900, clients: ['Chloe & Dmitri', 'The Okonkwo-Bell wedding', 'Sam & Sam', 'Rosa & Ben (they met here)', 'The Hendersons\' 25th anniversary'] },
     // Dec 9 2026: bookings only some campaign maps offer (mapOnly: never in the usual pool; a map lists them in pool, chain or special)
     teen:     { name: 'Teen Night', icon: '\u{1F3A7}', stars: 3, kind: 'teen', n: [8, 10], pay: 620, mapOnly: true, party: true, slots: [1], clients: ['Cakewood High drama club', 'Jaden\'s 15th', 'The robotics team', 'Maya & the whole group chat'] },
     superparty: { name: 'Superhero Party', icon: '\u{1F9B8}', stars: 3, kind: 'kid', n: [14, 16], pay: 1500, mapOnly: true, party: true, clients: ['The Mayor\'s grandson Theo (age 6)'] },
@@ -3995,7 +4031,7 @@
     // adjust contracts to reflect new activities"): contracts that ask for the Fun zone. fz: offered only when you own the
     // attractions in needs or can build them (free play, sandbox); on a campaign map only when the map itself builds them.
     teambuild:  { name: 'Team-Building Day', icon: '\u{1F3AF}', stars: 2, kind: 'normal', n: [10, 12], pay: 1150, fz: true, needs: ['laser'], clients: ['Synergy Dynamics', 'Acme Paperclip Co.', 'Totally Legit Financial'] },
-    poolweek:   { name: 'Pool League Week', icon: '\u{1F3B1}', stars: 1, kind: 'normal', n: [6, 8], pay: 620, fz: true, needs: ['pool'], slots: [1], clients: ['The Corner Pocket League', 'Tuesday Cue Club', 'Eight-Ball Eddie\'s team'] },
+    poolweek:   { name: 'Pool League Night', icon: '\u{1F3B1}', stars: 1, kind: 'normal', n: [6, 8], pay: 620, fz: true, needs: ['pool'], slots: [1], clients: ['The Corner Pocket League', 'Tuesday Cue Club', 'Eight-Ball Eddie\'s team'] },
     skatefund:  { name: 'Skate-Night Fundraiser', icon: '\u{1F6FC}', stars: 4, kind: 'normal', n: [10, 12], pay: 1050, fz: true, needs: ['rink'], slots: [1], clients: ['Rollerton PTA', 'The Roller Derby Moms', 'Friends of the Town Library'] },
     golftourney:{ name: 'Mini Golf Tournament', icon: '\u26F3', stars: 2, kind: 'normal', n: [8, 10], pay: 880, fz: true, needs: ['minigolf'], clients: ['The Putt-Putt Society', 'Windmill Wizards', 'Grandpa Gus\'s golf club'] },
     drivecharity:{ name: 'Long-Drive Charity Contest', icon: '\u{1F3CC}', stars: 3, kind: 'normal', n: [8, 10], pay: 840, fz: true, needs: ['drive'], days: [5, 6], clients: ['Swing for Kids', 'The Fairway Fathers', 'Big Swing Brenda\'s league'] },
@@ -4093,16 +4129,55 @@
     else if (type === 'bdayscreening') { O('theater', 1); O('party', 1); M('soda'); M('candy'); }
     return R;
   }
+  // Variety (Dec 10 2026, Andy: "I had like 5-6 in a row for the same thing. Wasn't sure if they were wanting multiple
+  // days or if it wasn't going through. Be more original."). What caused it: each request was drawn at random from the
+  // kinds open at your stars (three at 1 star: Playdate, Lane Reservation, League Night) and the board refilled the moment
+  // a booking took one off, with no look at what was already showing, what had just come or what you had just booked;
+  // and a "(1/3)" series from the same client looked like the same request again. Now: no two requests on the board are
+  // the same kind or client, a kind does not come straight back (nor one you booked today), a client or kind you said
+  // "Not now" to stays away for a while, and a request can carry a twist. Every number is FLAG for Andy.
+  const OFFER_MIX = { recent: 2, recentDays: 2, declineType: 2, declineClient: 6, twist: 0.4 };
+  const TWISTS = [
+    { id: 'celeb', ok: (s, T) => T.kind !== 'kid', text: (o) => 'A special guest is coming: ' + ['Weatherman Walt from Channel 6', 'the high school\'s state-champ coach', 'Big Lou\'s cousin, the famous one', 'the radio DJ from 97.3'][o.id % 4] + '. Do it well: buzz +6.', pay: 1.15, buzz: 6 },
+    { id: 'theme', ok: (s) => isUnlocked(s, 'neon'), text: () => '80s theme night: they want neon lights.', req: () => ({ k: 'obj', type: 'neon', n: 1 }), pay: 1.12 },
+    { id: 'surprise', ok: (s, T) => !!T.party && isUnlocked(s, 'party'), text: () => 'It is a surprise party: have the Party Room ready.', req: () => ({ k: 'obj', type: 'party', n: 1 }), pay: 1.1 },
+    { id: 'lesson', ok: (s, T) => T.kind !== 'league' && s.stars >= STAFF_DEFS.coach.unlock, text: () => 'Half of them have never bowled: they want a Bowling Coach on hand.', req: () => ({ k: 'staff', type: 'coach', n: 1 }), add: 60 },
+    { id: 'proshop', ok: (s, T) => (T.kind === 'normal' || T.kind === 'league') && isUnlocked(s, 'proshop'), text: () => 'Everyone wants a ball fitted at the Pro Shop.', req: () => ({ k: 'obj', type: 'proshop', n: 1 }), pay: 1.15 },
+    { id: 'lounge', ok: (s, T) => T.kind === 'normal' && isUnlocked(s, 'lounge') && !T.slots, text: () => 'The grown-ups want the Lounge afterwards (evening only).', req: () => ({ k: 'obj', type: 'lounge', n: 1 }), slots: [1], pay: 1.12 },
+    { id: 'cousins', ok: (s, T) => T.n[1] <= 12, text: () => 'They are bringing the cousins: a bigger group.', bigger: 4, pay: 1.3 },
+    { id: 'afternoon', ok: (s, T) => !T.slots && T.kind === 'kid', text: () => 'Afternoon only: bedtime is at seven.', slots: [0], pay: 1 },
+    { id: 'evening', ok: (s, T) => !T.slots && T.kind !== 'kid', text: () => 'Evening only: they all work days.', slots: [1], pay: 1 },
+  ];
+  const offerKey = (o) => o.base || o.client;
+  function pickOfferType(s, pool) { // a kind not on the board, not just seen, not booked today, not turned down lately; null if none
+    const C = ctr(s), board = new Set(C.offers.map(o => o.type)), dec = C.declined || {};
+    const K = pool.length >= 5 ? OFFER_MIX.recent : 1, recent = (C.recent || []).filter(r => r.d >= s.day - OFFER_MIX.recentDays + 1).slice(-K).map(r => r.t);
+    return pool.filter(t => !board.has(t) && !recent.includes(t) && !((dec['t:' + t] || 0) >= s.day) && !(C.bookedToday && C.bookedToday.d === s.day && C.bookedToday.t.includes(t)));
+  }
+  function pickClient(s, T) {
+    const C = ctr(s), dec = C.declined || {}, used = new Set(C.offers.map(offerKey).concat((C.recent || []).slice(-6).map(r => r.c)));
+    const ok = T.clients.filter(c => !used.has(c) && !((dec['c:' + c] || 0) >= s.day));
+    return pick(s, ok.length ? ok : T.clients);
+  }
   function makeOffer(s, force) {
     const sc = s.scenario && SCENARIOS[s.scenario], C = ctr(s);
     const pool = sc && sc.pool ? sc.pool.slice() : CTYPE_IDS.filter(t => !CTYPES[t].mapOnly && (!CTYPES[t].fz || fzContractOk(s, CTYPES[t])) && (s.stars >= CTYPES[t].stars || (s.mods && s.mods.contracts && s.stars >= CTYPES[t].stars - 1))); // a map can list its own kinds of booking (Dec 9 2026); Fun zone kinds need their attraction
     if (!pool.length && !force) return null;
-    if (sc && sc.pool && !force) { const fresh = pool.filter(t => !C.offers.some(o => o.type === t)); if (fresh.length) pool.splice(0, pool.length, ...fresh); } // a map's own list: a kind not already on the board
+    if (!force) { const fresh = pickOfferType(s, pool); if (!fresh.length) return null; pool.splice(0, pool.length, ...fresh); } // variety (Dec 10 2026): nothing fresh to offer, no new request today
     const bias = s.mods && s.mods.offerBias, bl = Array.isArray(bias) ? bias.filter(b => pool.includes(b)) : (bias && pool.includes(bias) ? [bias] : []);
-    const type = force || (bl.length && rand(s) < (Array.isArray(bias) ? 0.75 : 0.5) ? pick(s, bl) : pick(s, pool)), T = CTYPES[type], n = Math.round(rr(s, T.n[0], T.n[1])); // a map can favour some kinds of booking (Birthday Capital: parties)
-    const pay = Math.round(T.pay * (0.8 + 0.12 * clamp(s.stars, 1, 5)) * rr(s, 0.9, 1.15) / 10) * 10;
+    const type = force || (bl.length && rand(s) < (Array.isArray(bias) ? 0.75 : 0.5) ? pick(s, bl) : pick(s, pool)), T = CTYPES[type]; let n = Math.round(rr(s, T.n[0], T.n[1])); // a map can favour some kinds of booking (Birthday Capital: parties)
+    let pay = Math.round(T.pay * (0.8 + 0.12 * clamp(s.stars, 1, 5)) * rr(s, 0.9, 1.15) / 10) * 10;
+    const client = force ? pick(s, T.clients) : pickClient(s, T), id = C.nextId++;
+    // a twist (Dec 10 2026): a special guest, a theme, a surprise, a lesson, the Pro Shop, the Lounge, a bigger group, a time of day
+    let tw = null; if (!force && !(sc && (sc.pool || sc.chain || sc.special)) && rand(s) < OFFER_MIX.twist) { const opts = TWISTS.filter(x => x.ok(s, T)); if (opts.length) tw = pick(s, opts); }
+    if (tw && tw.bigger) n += tw.bigger;
     const reqs = makeReqs(s, type, n);
-    const offer = { id: C.nextId++, type, client: pick(s, T.clients), n, kind: T.kind, pay, deposit: Math.round(pay * 0.3 / 10) * 10, penalty: Math.round(pay * 0.25 / 10) * 10, reqs, expires: s.day + 5, from: s.day + 1 };
+    if (tw && tw.bigger) { const L = reqs.find(r => r.k === 'obj' && r.type === 'lane'); if (L) L.n++; }
+    if (tw && tw.req) reqs.push(tw.req(s));
+    if (tw) pay = Math.round((pay * (tw.pay || 1) + (tw.add || 0)) / 10) * 10;
+    const offer = { id, type, client, base: client, n, kind: T.kind, pay, deposit: Math.round(pay * 0.3 / 10) * 10, penalty: Math.round(pay * 0.25 / 10) * 10, reqs, expires: s.day + 5, from: s.day + 1 };
+    if (tw) { offer.twist = { id: tw.id, text: tw.text(offer), buzz: tw.buzz || 0 }; if (tw.slots) offer.slots = tw.slots; }
+    if (!force) { (C.recent = C.recent || []).push({ t: type, c: client, d: s.day }); if (C.recent.length > 12) C.recent.shift(); }
     partyAddons(s, offer); // the Fun zone (Dec 9 2026): a party can reserve laser tag, a pool table, the rink, mini golf, the bays or a screening
     if (HOOKS.offer) HOOKS.offer(s, offer);
     return offer;
@@ -4155,15 +4230,28 @@
     if (day > s.day + 14) return { ok: false, reason: 'Too far ahead.' };
     if (!CSLOTS[slot]) return { ok: false, reason: 'Pick Afternoon or Evening.' };
     if (slotTaken(s, day, slot)) return { ok: false, reason: 'That slot is already booked.' };
-    { const o = C.offers[i], T = CTYPES[o.type]; if (T.slots && !T.slots.includes(slot)) return { ok: false, reason: T.name + ' is ' + T.slots.map(k => CSLOTS[k].name.toLowerCase()).join(' or ') + ' only.' };
+    { const o = C.offers[i], T = CTYPES[o.type], sls = o.slots || T.slots; if (sls && !sls.includes(slot)) return { ok: false, reason: T.name + ' for ' + o.client + ' is ' + sls.map(k => CSLOTS[k].name.toLowerCase()).join(' or ') + ' only.' };
       if (o.by && day > o.by) return { ok: false, reason: o.client + ' need it by day ' + o.by + '.' };
-      if (T.days && !T.days.includes(dowOf(s, day))) return { ok: false, reason: T.name + ' is weekends only (Saturday or Sunday).' }; }
+      if (T.days && !T.days.includes(dowOf(s, day))) return { ok: false, reason: T.name + ' is weekends only (Saturday or Sunday).' };
+      if (slot === EARN.after.slot && ern(s).after && o.reqs.some(r => r.k === 'obj' && r.type === 'party')) return { ok: false, reason: 'The Party Room is rented out after hours (renters set up in the evening). Book the afternoon, or switch After hours off in the Party Room.' }; } // Dec 10 2026
     const o = C.offers.splice(i, 1)[0];
     const c = Object.assign({}, o, { day, slot, phase: 'booked', sats: [], played: 0, left: 0, guestIds: [], bookedDay: s.day });
     C.booked.push(c); C.booked.sort((a, b) => a.day - b.day || a.slot - b.slot);
-    s.cash += c.deposit; s.totalEarned += c.deposit; s.stats.dayProfit += c.deposit;
-    emit(s, { type: 'toast', text: 'Booked ' + CTYPES[c.type].name + ' for ' + c.client + ': day ' + day + ' ' + CSLOTS[slot].name + '. Deposit ' + '$' + c.deposit + ' received.' });
-    refreshOffers(s); return { ok: true, id: c.id };
+    if (!C.bookedToday || C.bookedToday.d !== s.day) C.bookedToday = { d: s.day, t: [] }; C.bookedToday.t.push(c.type); // its kind does not ring straight back in today (Dec 10 2026)
+    s.cash += c.deposit; s.totalEarned += c.deposit; s.stats.dayProfit += c.deposit; tally(s, 'bookings', c.deposit);
+    const when = 'day ' + day + ' (' + DOW[dowOf(s, day)].slice(0, 3) + ') ' + CSLOTS[slot].name.toLowerCase();
+    emit(s, { type: 'toast', text: '\u{1F4C5} Booked: ' + c.client + ' \u00B7 ' + CTYPES[c.type].name + ', ' + when + '. Deposit $' + c.deposit + ' received.' });
+    refreshOffers(s); return { ok: true, id: c.id, when, text: '\u{1F4C5} Booked: ' + c.client + ' \u00B7 ' + CTYPES[c.type].name + ', ' + when + '. Deposit $' + c.deposit + ' in.' };
+  }
+  // "Not now" (Dec 10 2026): the request goes, and that client (and, for a couple of days, that kind) stays away a while
+  // a series (src/modes.js chains: "(1/3)"): say plainly that each part is its own booking (Dec 10 2026)
+  function offerSeries(o) { const ch = o && o.chain; if (!ch) return ''; return '\u{1F501} Part ' + ch.step + ' of ' + ch.of + ' of a series: each part is its own booking on its own day. ' + (ch.step < ch.of ? 'Do this one well and they ask for part ' + (ch.step + 1) + '.' : 'The last one: a loyalty bonus if it goes well.'); }
+  function declineOffer(s, offerId) {
+    const C = ctr(s), i = C.offers.findIndex(o => o.id === offerId); if (i < 0) return { ok: false, reason: 'That request is gone.' };
+    const o = C.offers[i]; if (o.map) return { ok: false, reason: 'This one is the town\'s own request: it stays on the board.' };
+    C.offers.splice(i, 1); const D = C.declined = C.declined || {}; D['t:' + o.type] = s.day + OFFER_MIX.declineType - 1; D['c:' + offerKey(o)] = s.day + OFFER_MIX.declineClient - 1;
+    for (const k of Object.keys(D)) if (D[k] < s.day) delete D[k];
+    return { ok: true, text: 'Told ' + o.client + ' "not this time". No more ' + CTYPES[o.type].name + ' requests for a couple of days.' };
   }
   function cancelContract(s, id) {
     const C = ctr(s), c = contractById(s, id); if (!c) return { ok: false };
@@ -4236,13 +4324,14 @@
     avg = clamp(avg + addonGrade(s, c), 0, 100); // the Fun zone (Dec 9 2026)
     const grade = (played < 0.5 || avg < 35) ? 'poor' : (avg >= 62 && played >= 0.8) ? 'great' : 'ok';
     const rest = c.pay - c.deposit; let pay = grade === 'poor' ? Math.round(rest * 0.4) : rest; if (grade === 'great') pay += Math.round(c.pay * 0.2);
-    s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; C.earned += c.deposit + pay;
+    s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; C.earned += c.deposit + pay; tally(s, 'bookings', pay);
     if (grade !== 'poor') bumpBuzz(s, grade === 'great' ? 8 : 4, grade === 'great' ? 'A great ' + CTYPES[c.type].name : '');
     if (grade === 'poor') { C.failed++; s.rating = clamp(s.rating - 3, 0, 100); } else { C.done++; s.rating = clamp(s.rating + (grade === 'great' ? 4 : 1), 0, 100); if (grade === 'great') C.great++; if (c.type === 'birthday') { s.stats.parties++; unlock(s, 'PARTY_ANIMAL'); } } // a booked Birthday Party is a party you hosted (Birthday Capital counts them)
     c.phase = 'done'; C.booked = C.booked.filter(q => q !== c);
     C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: grade, net: pay }); C.log.length = Math.min(C.log.length, 12);
     if (C.done >= 1) unlock(s, 'FIRST_CONTRACT'); if (C.great >= 5) unlock(s, 'CONTRACT_ACE');
     mapResult(s, c, grade);
+    if (c.twist && c.twist.buzz && grade !== 'poor') bumpBuzz(s, c.twist.buzz, 'The special guest loved it'); // a booking's twist (Dec 10 2026)
     if (HOOKS.contractEnd) HOOKS.contractEnd(s, c, grade);
     emit(s, { type: 'contract', stage: 'result', id: c.id, title: CTYPES[c.type].name, client: c.client, grade, avg: Math.round(avg), played: Math.round(played * 100), pay, bonus: grade === 'great' ? Math.round(c.pay * 0.2) : 0,
       ctype: c.type, first: grade !== 'poor' && C.done === 1, rating: grade === 'poor' ? -3 : grade === 'great' ? 4 : 1, x: at0 ? at0.x + at0.w / 2 : ENTRANCE.x, y: at0 ? at0.y + at0.h / 2 : H - 4, guests: c.guestIds.slice() }); // for the celebration (Dec 8 2026)
@@ -4369,7 +4458,7 @@
     if (A.active.length >= adSlots(s)) return { ok: false, reason: (adSlots(s) === 2 ? 'Two' : adSlots(s)) + ' sponsors at once is the limit. Your walls are only so big.' };
     adsEvent(s, 'sign'); // signing a rival voids any 'exclusive' deal
     const d = A.offers.splice(i, 1)[0]; d.start = s.day + 1; d.end = d.start + d.days - 1; d.revealed = !!d.renewal; d.strikes = 0; d.paid = d.bonus; d.term = d.term || 1; d.renewal = false;
-    A.active.push(d); A.peak = Math.max(A.peak || 0, A.active.length); s.cash += d.bonus; s.totalEarned += d.bonus; s.stats.dayProfit += d.bonus; A.earned += d.bonus;
+    A.active.push(d); A.peak = Math.max(A.peak || 0, A.active.length); s.cash += d.bonus; s.totalEarned += d.bonus; s.stats.dayProfit += d.bonus; A.earned += d.bonus; tally(s, 'sponsors', d.bonus);
     emit(s, { type: 'ad', stage: 'signed', name: d.name, bonus: d.bonus }); emit(s, { type: 'sfx', name: 'cash' }); unlock(s, 'FIRST_SPONSOR');
     pa(s, 'This hour of bowling is brought to you by ' + d.name + '. ' + d.line);
     return { ok: true, id: d.id };
@@ -4420,10 +4509,10 @@
       if (s.day < d.start) continue;
       { const F = FINE[d.fine.id]; if (F.endCheck && F.endCheck(s, d.fine.p || {})) { voidAd(s, d, fineText(d.fine)); continue; } }
       const st = adStatus(s, d);
-      if (st.ok) { s.cash += d.daily; s.totalEarned += d.daily; s.stats.dayProfit += d.daily; d.paid += d.daily; A.earned += d.daily; emit(s, { type: 'ad', stage: 'paid', name: d.name, amount: d.daily }); }
+      if (st.ok) { s.cash += d.daily; s.totalEarned += d.daily; s.stats.dayProfit += d.daily; tally(s, 'sponsors', d.daily); d.paid += d.daily; A.earned += d.daily; emit(s, { type: 'ad', stage: 'paid', name: d.name, amount: d.daily }); }
       else { d.strikes++; emit(s, { type: 'ad', stage: 'breach', name: d.name, icon: d.icon, strikes: d.strikes, missing: st.clauses.filter(q => !q.ok).map(q => q.text) }); emit(s, { type: 'sfx', name: 'bad' }); }
       if (d.strikes >= 2) { const fee = d.bonus + d.penalty; closeAd(s, d, 'terminated', fee); s.rating = clamp(s.rating - 4, 0, 100); A.broke++; emit(s, { type: 'ad', stage: 'terminated', name: d.name, icon: d.icon, fee }); continue; }
-      if (s.day >= d.end) { const bonus = d.strikes === 0 ? d.daily : 0; if (bonus) { s.cash += bonus; s.totalEarned += bonus; s.stats.dayProfit += bonus; d.paid += bonus; A.earned += bonus; } A.active = A.active.filter(q => q !== d); A.done++; s.rating = clamp(s.rating + 2, 0, 100); { const rn = Object.assign({}, d, { id: A.nextId++, renewal: true, term: (d.term || 1) + 1, bonus: Math.round(d.bonus * 0.5 / 10) * 10, daily: Math.round(d.daily * (d.strikes === 0 ? 1.1 : 1) / 5) * 5, expires: s.day + 4, strikes: 0, paid: 0, revealed: true }); rn.penalty = Math.round(rn.daily * 2 / 10) * 10; A.offers.push(rn); emit(s, { type: 'toast', text: d.icon + ' ' + d.name + ' offers to renew (same catch, same fine print, smaller signing bonus). Drop or renew in Sponsors, no penalty.' }); }
+      if (s.day >= d.end) { const bonus = d.strikes === 0 ? d.daily : 0; if (bonus) { s.cash += bonus; s.totalEarned += bonus; s.stats.dayProfit += bonus; tally(s, 'sponsors', bonus); d.paid += bonus; A.earned += bonus; } A.active = A.active.filter(q => q !== d); A.done++; s.rating = clamp(s.rating + 2, 0, 100); { const rn = Object.assign({}, d, { id: A.nextId++, renewal: true, term: (d.term || 1) + 1, bonus: Math.round(d.bonus * 0.5 / 10) * 10, daily: Math.round(d.daily * (d.strikes === 0 ? 1.1 : 1) / 5) * 5, expires: s.day + 4, strikes: 0, paid: 0, revealed: true }); rn.penalty = Math.round(rn.daily * 2 / 10) * 10; A.offers.push(rn); emit(s, { type: 'toast', text: d.icon + ' ' + d.name + ' offers to renew (same catch, same fine print, smaller signing bonus). Drop or renew in Sponsors, no penalty.' }); }
         A.log.unshift({ day: s.day, name: d.name + (d.term > 1 ? ' (term ' + d.term + ')' : ''), icon: d.icon, result: d.strikes === 0 ? 'perfect' : 'completed', net: d.paid }); A.log.length = Math.min(A.log.length, 12);
         emit(s, { type: 'ad', stage: 'end', name: d.name, icon: d.icon, paid: d.paid, perfect: d.strikes === 0, bonus }); if (A.done >= 3) unlock(s, 'SPONSOR_SAINT'); }
     }
@@ -4518,7 +4607,7 @@
   function finishOwnerMatch(s, player, owner) {
     const o = s.owner; o.best = Math.max(o.best, player);
     if (player > owner) {
-      o.wins++; s.cash += OWNER.prize; s.totalEarned += OWNER.prize - OWNER.cost; s.stats.dayProfit += OWNER.prize - OWNER.cost;
+      o.wins++; s.cash += OWNER.prize; s.totalEarned += OWNER.prize - OWNER.cost; tally(s, 'other', OWNER.prize - OWNER.cost); s.stats.dayProfit += OWNER.prize - OWNER.cost;
       s.rating = clamp(s.rating + 3, 0, 100); s.boostT = 60; s.boostMult = 1.3;
       s.trophies.unshift({ day: s.day, name: 'You (beat ' + OWNER.name + ')', total: player, games: 10 }); s.trophies.length = Math.min(s.trophies.length, 8);
       unlock(s, 'BEAT_OWNER'); chaos(s, 'You beat ' + OWNER.name + ' ' + player + ' to ' + owner + '! The crowd goes wild. Prize: $' + OWNER.prize + '.');
@@ -4727,7 +4816,7 @@
     return n;
   }
   function endDay(s) {
-    adsEndDay(s); deskClose(s); closeUp(s); decosAtClose(s);
+    adsEndDay(s); deskClose(s); closeUp(s); decosAtClose(s); if (ern(s).after) afterHours(s); // the Party Room rented out after closing (Dec 10 2026)
     if ((s.buzz || 0) > 60) s.buzzRun = (s.buzzRun || 0) + 1; else s.buzzRun = 0;
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
@@ -4744,21 +4833,136 @@
     }
     staffNight(s);
     refreshCandidates(s, true);
-    const report = { day: s.day, income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0 };
+    const report = { day: s.day, inc: Object.assign({}, s.inc || {}), income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0 };
     s.lastReport = report;
-    const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0 });
-    if (s.hist.length > 40) s.hist.shift();
+    const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, inc: report.inc });
+    if (s.hist.length > 40) s.hist.shift(); s.inc = {};
     s.hourly.last = hc; s.hourly.cur = []; s.sampT = 0;
     for (let i = 0; i < s.heat.length; i++) s.heat[i] = Math.floor(s.heat[i] * 0.7);
     emit(s, { type: 'dayend', report });
     s.day++; s.dayTime = 0; s.stats.dayProfit = 0;
     refreshOffers(s); autoBook(s); refreshAdOffers(s);
-    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s); if (s.cinema) cinemaMorning(s);
+    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s); if (s.cinema) cinemaMorning(s); if (s.earn) earnMorning(s); // more ways to earn (Dec 10 2026)
     if (s.day === 29) unlock(s, 'YEAR_ONE');
     if ((s.day - 1) % 7 === 0) pa(s, 'A new season begins: ' + seasonOf(s).name + '. ' + seasonOf(s).blurb);
     if (s.cash < -2000 && !s.noBankrupt) { s.bankrupt = true; emit(s, { type: 'bankrupt' }); }
     else if (s.cash < 0) pa(s, 'Notice: the bank has sent a very polite, very firm letter.');
     if (HOOKS.endDay) HOOKS.endDay(s);
+  }
+
+  // ------------------------------------------------------------------ More ways to earn (Dec 10 2026)
+  // Someone put "more money" in the suggestion box. Andy chose "More ways to earn: new money makers, not bigger numbers."
+  // Five new earners, each with a catch, each off until the player chooses it (no state until then), so every game, save
+  // and golden replay from before plays the same. Every number here is FLAG for Andy.
+  //   Lounge (2 stars, Amenities): drinks for grown-ups 5-10 PM, needs a Bartender on shift; costs a little stock per
+  //     drink, some visits leave a mess, and kids near an open Lounge are less happy.
+  //   Bowling Coach (1 star, Staff): gives beginners (kids, families, newer bowlers) a lesson during their game for a fee;
+  //     they bowl better and enjoy it more. A wage, and one lesson at a time.
+  //   Memberships (2 stars, Front Desk): happy guests sign up on the way out; dues come in every morning, rain or shine,
+  //     but members bowl free when they visit, and members drift away faster when the rating sags.
+  //   Party Room after hours (3 stars, Party Room): rent it out once you close; renters set up during the evening, so
+  //     no evening booking can use the Party Room; next morning there is a mess to sweep, and now and then a breakage bill.
+  //   Scoreboard ads (1 star, with a Scoreboard): local businesses pay for a slot between frames, per bowler a game;
+  //     every bowler likes the game a little less (league bowlers a lot less).
+  const EARN = {
+    lounge: { from: 70, cogs: 1.5, litter: 0.2, kidNear: 6, kidMood: 12 },                  // opens at 5 PM (70 of the 120 s day); $1.50 stock a drink
+    lesson: { fee: 10, skill: 0.15, mood: 8, buzz: 0.5, below: 0.6, yesKid: 0.75, yes: 0.45 }, // party pays $10; each bowler +0.15 skill; only parties averaging under 0.6
+    members: { stars: 2, dues: 3.5, join: 0.12, happy: 70, perLane: 10, every: 4, churn: 0.03, churnLow: 0.12, low: 50, visit: 0.7 }, // dues a member a day; each member visits about every 4 days
+    after: { stars: 3, pay: 150, perStar: 40, litter: 12, damage: 0.2, bill: 150, slot: 1 }, // renters set up from 9 PM: no evening booking can use the Party Room
+    ads: { stars: 1, perGame: 0.75, mood: 2, league: 5, grumble: 0.15 },
+  };
+  const ern = (s) => s.earn || {};          // read without creating
+  const earnS = (s) => s.earn || (s.earn = {});
+  // can the player switch this one on? { ok, reason }
+  function earnStatus(s, key) {
+    const E = EARN[key];
+    if (key === 'members') { if (s.stars < E.stars) return { ok: false, reason: 'Memberships open at ' + E.stars + ' stars.' }; if (!count(s, 'lane')) return { ok: false, reason: 'Build a lane first.' }; return { ok: true }; }
+    if (key === 'after') { if (s.stars < E.stars) return { ok: false, reason: 'Opens at ' + E.stars + ' stars.' }; if (!count(s, 'party')) return { ok: false, reason: 'Build a Party Room first.' };
+      const c = ((s.contracts && s.contracts.booked) || []).find(q => q.slot === E.slot && q.reqs.some(r => r.k === 'obj' && r.type === 'party')); if (c) return { ok: false, reason: 'Day ' + c.day + ' has an evening booking in the Party Room. After that one.' }; return { ok: true }; }
+    if (key === 'ads') { if (s.stars < E.stars) return { ok: false, reason: 'Opens at ' + E.stars + ' star.' }; if (!count(s, 'scoreboard')) return { ok: false, reason: 'Build a Scoreboard first.' }; return { ok: true }; }
+    return { ok: false, reason: 'Unknown.' };
+  }
+  function setEarn(s, key, on) {
+    if (!EARN[key] || key === 'lounge' || key === 'lesson') return { ok: false, reason: 'Unknown.' };
+    on = !!on; if (on) { const st = earnStatus(s, key); if (!st.ok) return st; }
+    const E = earnS(s); if (!!E[key] === on) return { ok: true };
+    E[key] = on;
+    if (key === 'members') { if (on) E.mem = E.mem || { n: 0, quota: 0, joined: 0, left: 0, visits: 0 }; else if (E.mem) { E.mem.left += E.mem.n; E.mem.n = 0; E.mem.quota = 0; } }
+    return { ok: true };
+  }
+  const earnOn = (s, key) => !!ern(s)[key];
+  // ---- the Lounge
+  function loungeOpen(s, o) { return !o.broken && !o.closed && s.dayTime >= EARN.lounge.from && s.staff.some(q => q.type === 'bartender' && !q.off); }
+  function loungeAfter(s, g, o) {
+    const L = EARN.lounge; s.cash -= L.cogs; s.stats.dayProfit -= L.cogs;
+    if (fzHash(s, 'lounge', g.id + ':' + o.uses) < L.litter && s.litter.length < 70) { const a = accessOf(o); s.litter.push({ x: clamp(a.x + (fzHash(s, 'lx', g.id) - 0.5) * 3, 1, W - 1), y: clamp(a.y + fzHash(s, 'ly', g.id) * 1.5, 1, H - 1) }); }
+  }
+  // ---- the Bowling Coach: a lesson for a beginner party as its game starts
+  function lessonFor(s, o, g) {
+    if (!s.staff.length || !s.staff.some(q => q.type === 'coach')) return null;
+    if (g.contract || g.tourney || g.lesson || g.kind === 'league' || g.kind === 'vip') return null;
+    const E = EARN.lesson, coach = s.staff.find(q => q.type === 'coach' && !q.off && !q.lesson && !q.job && !(q.sulkT > 0)); if (!coach) return null;
+    const party = [g].concat(o.queue.map(id => s.guests.find(x => x.id === id)).filter(q => q && q.state === 'queue' && q.target === o.id && sameParty(q, g)));
+    if (party.reduce((a, q) => a + q.skill, 0) / party.length >= E.below || g.wallet < E.fee) return null;
+    const kids = party.some(q => q.kind === 'kid'), yes = (kids ? E.yesKid : E.yes) + 0.04 * ((coach.skill || 1) - 1);
+    if (fzHash(s, 'lesson', g.id) >= yes) { g.lesson = -1; return null; } // asked once a visit; they said no thanks
+    g.wallet -= E.fee; g.spent += E.fee; s.cash += E.fee; s.totalEarned += E.fee; s.stats.dayProfit += E.fee; tally(s, 'lessons', E.fee);
+    for (const q of party) { q.lesson = 1; q.skill = clamp(q.skill + E.skill, 0, 1); q.mood = clamp(q.mood + E.mood, 0, 100); }
+    coach.lesson = o.id; coach.path = []; bumpBuzz(s, E.buzz); s.stats.lessons = (s.stats.lessons || 0) + 1;
+    think(g, kids ? 'A bowling lesson! Coach says bend your knees!' : 'A lesson with the coach!', 3);
+    emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h, amount: E.fee });
+    return { coach };
+  }
+  // ---- Scoreboard ads: paid per bowler a game, and each bowler likes the game a little less
+  function laneAds(s, o, players) {
+    const E = EARN.ads; if (!count(s, 'scoreboard')) return; let amt = 0;
+    for (const p of players) { const q = s.guests.find(x => x.id === p.guest); if (!q || q.contract || q.tourney) continue; amt += E.perGame; q.mood = clamp(q.mood - (q.kind === 'league' ? E.league : E.mood), 0, 100); if (fzHash(s, 'ad', q.id + ':' + s.stats.lanesPlayed) < E.grumble) think(q, q.kind === 'league' ? 'Ads? During league night?' : 'Ads between frames...', 2); }
+    if (!amt) return; s.cash += amt; s.totalEarned += amt; s.stats.dayProfit += amt; tally(s, 'ads', amt);
+  }
+  // ---- Memberships
+  function memberCap(s) { return count(s, 'lane') * EARN.members.perLane; }
+  function memberJoin(s, g, sat) {
+    const E = EARN.members, M = earnS(s).mem; if (!M || g.contract || g.tourney || g.member || g.marge || g.crewOf || (g.kind !== 'normal' && g.kind !== 'teen')) return;
+    if (sat < E.happy || M.n >= memberCap(s) || fzHash(s, 'join', g.id) >= E.join) return;
+    M.n++; M.joined++; think(g, 'Signed up as a member!', 2);
+  }
+  // a walk-in party at the desk is a members' visit while today's member visits last (n / every a day)
+  function memberVisit(s, e, ms, lanes) {
+    const M = ern(s).mem; if (!M || !M.quota || !lanes.length || e.booked) return false;
+    if (ms.some(g => g.contract || g.tourney || g.kind === 'vip' || g.kind === 'league') || M.quota < ms.length * 0.5 || fzHash(s, 'mv', e.id + ':' + s.day) >= EARN.members.visit) return false;
+    M.quota = Math.max(0, M.quota - ms.length); M.visits++; return true;
+  }
+  function earnMorning(s) {
+    const M = ern(s).mem, E = EARN.members;
+    if (M && ern(s).members) {
+      const ex = M.n * (s.rating < E.low ? E.churnLow : E.churn), churn = Math.floor(ex) + (fzHash(s, 'churn', s.day) < ex - Math.floor(ex) ? 1 : 0); // members drift away (faster when the rating sags)
+      if (churn > 0) { M.n = Math.max(0, M.n - churn); M.left += churn; }
+      M.n = Math.min(M.n, memberCap(s));
+      const dues = Math.round(M.n * E.dues);
+      if (dues > 0) { s.cash += dues; s.totalEarned += dues; s.stats.dayProfit += dues; tally(s, 'members', dues); }
+      M.quota = M.n / E.every; M.today = dues; M.churned = churn;
+    }
+    const A = ern(s).mess; // the morning after a rental: the Party Room's mess
+    if (A && A.day === s.day) {
+      const o = s.objects.find(q => q.id === A.room);
+      if (o) for (let i = 0; i < EARN.after.litter && s.litter.length < 70; i++) s.litter.push({ x: clamp(o.x + fzHash(s, 'mx', s.day + ':' + i) * (o.w + 2) - 1, 1, W - 1), y: clamp(o.y + o.h + fzHash(s, 'my', s.day + ':' + i) * 2, 1, H - 1), big: i < 3 });
+      if (A.bill) { s.cash -= A.bill; s.stats.dayProfit -= A.bill; emit(s, { type: 'toast', text: '\u{1F319} Last night\'s renters broke a table in the Party Room. Repairs: $' + A.bill + '.' }); }
+      delete earnS(s).mess;
+    }
+  }
+  // ---- the Party Room after hours: paid tonight, a mess (and maybe a bill) tomorrow morning
+  function afterHours(s) {
+    const E = EARN.after, room = s.objects.find(o => o.type === 'party' && !o.broken && !o.closed); if (!room) return;
+    const pay = E.pay + E.perStar * Math.max(0, s.stars - E.stars);
+    s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; tally(s, 'afterhours', pay);
+    const X = earnS(s); X.mess = { day: s.day + 1, room: room.id, bill: fzHash(s, 'dmg', s.day) < E.damage ? E.bill : 0 }; X.nights = (X.nights || 0) + 1;
+  }
+  // what the inspector and the report show about each earner
+  function earnInfo(s) {
+    const X = ern(s), M = X.mem || { n: 0, quota: 0, joined: 0, left: 0, visits: 0 };
+    return { members: { on: !!X.members, n: M.n, cap: memberCap(s), joined: M.joined, left: M.left, visits: M.visits, dues: Math.round(M.n * EARN.members.dues), status: earnStatus(s, 'members') },
+      after: { on: !!X.after, pay: EARN.after.pay + EARN.after.perStar * Math.max(0, s.stars - EARN.after.stars), nights: X.nights || 0, status: earnStatus(s, 'after') },
+      ads: { on: !!X.ads, status: earnStatus(s, 'ads') }, lessons: (s.stats && s.stats.lessons) || 0 };
   }
 
   // ------------------------------------------------------------------ Fun zone (Dec 9 2026)
@@ -5092,7 +5296,7 @@
       const c = poolComp(s, gid, id); return { ok: true, prize: null, comp: c, text: c.ok ? c.text : 'Good game! Rack them again any time.' }; }
     if (F.pool) return { ok: true, prize: null, text: 'You won! (The prize is once a day: this one is for the glory.)' };
     F.pool = 1; let text;
-    if (vs === 'guest') { s.cash += POOLT.tip; s.totalEarned += POOLT.tip; s.stats.dayProfit += POOLT.tip; s.rating = clamp(s.rating + POOLT.rating, 0, 100); bumpBuzz(s, POOLT.buzz); text = 'You beat the guest! They tipped $' + POOLT.tip + ' and told their friends (rating +' + POOLT.rating + ').'; }
+    if (vs === 'guest') { s.cash += POOLT.tip; s.totalEarned += POOLT.tip; s.stats.dayProfit += POOLT.tip; tally(s, 'other', POOLT.tip); s.rating = clamp(s.rating + POOLT.rating, 0, 100); bumpBuzz(s, POOLT.buzz); text = 'You beat the guest! They tipped $' + POOLT.tip + ' and told their friends (rating +' + POOLT.rating + ').'; }
     else { bumpBuzz(s, 2); text = 'You beat the house! Word gets round (buzz +2).'; }
     emit(s, { type: 'fz', k: 'pool', id, vs, x: o.x + o.w / 2, y: o.y + o.h / 2 });
     return { ok: true, prize: vs === 'guest' ? 'tip' : 'buzz', text };
@@ -5259,7 +5463,7 @@
     // snacks: most moviegoers buy some on the way in (FLAG: CINEMA.buy by guest kind)
     const pr = o.snkPrice || CINEMA.snack, fair = 7 * (o.butter ? 1.2 : 1), want = (CINEMA.buy[g.kind] || 0.6) * (pr > fair ? Math.max(0.2, 1 - (pr - fair) * 0.15) : 1) + (o.butter ? 0.08 : 0);
     if (fzHash(s, 'snk' + o.id, g.id + ':' + sh.key) < want && g.wallet >= pr) {
-      if ((o.snk === undefined ? CINEMA.stock : o.snk) > 0) { o.snk = (o.snk === undefined ? CINEMA.stock : o.snk) - 1; g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; s.stats.dayProfit += pr; o.earned += pr; C.today.snacks++; g.hunger = clamp(g.hunger + 35, 0, 100); g.mood += o.butter ? 3 : 1; if (o.butter && fzHash(s, 'b', g.id) < 0.3) think(g, 'Real butter!', 2); }
+      if ((o.snk === undefined ? CINEMA.stock : o.snk) > 0) { o.snk = (o.snk === undefined ? CINEMA.stock : o.snk) - 1; g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; s.stats.dayProfit += pr; o.earned += pr; tally(s, 'food', pr); C.today.snacks++; g.hunger = clamp(g.hunger + 35, 0, 100); g.mood += o.butter ? 3 : 1; if (o.butter && fzHash(s, 'b', g.id) < 0.3) think(g, 'Real butter!', 2); }
       else { g.mood -= 4; flag(g, 'nopop'); think(g, 'The popcorn machine is EMPTY?!', 3); }
     }
     const ev = sh.ev === 'premiere' ? 1.5 : sh.ev === 'matinee' ? 0.7 : 1; return ev;
@@ -5461,10 +5665,11 @@
   }
 
   const api = {
+    INC_SRC, srcOf, tally, EARN, earnStatus, setEarn, earnOn, earnInfo, loungeOpen, memberCap, // Dec 10 2026: income by source, more ways to earn
     hooks: HOOKS, REAL, realSecs, BOWL, BOWL_TEMPO, bowlPlan, frameSpans, turnResult, bowlerOnLane, closeUp, LAST_GAME, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,
     newGame, step, canPlace, canMove, move, place, sell, rotate: rotateObj, rotOf, dimsOf, localPt, localCell, facingOf, frontOf, buyPlot, setPrice, repairManual, hire, fire,
-    goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
+    goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, declineOffer, offerSeries, TWISTS, OFFER_MIX, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
     // Dec 7 2026: parties, front desk, decline and chaos, event decorations, rotating goals
     PARTY_MIX, PARTY_SPAWN_SCALE, PACE, partyGap, deskClose, DESK, DECLINE, PROMOS, DECO_KINDS, ROTATING_GOALS, spawnParty, partySize, walkable, inPlot,
     deskHead, deskInfo, deskLine, deskClerk, checkIn, clerkUnlocked, laneChoices, laneNo, ensureDesk, stepDesk,

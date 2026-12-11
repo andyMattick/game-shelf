@@ -81,6 +81,7 @@
     ballreturn: '<path d="M3 15.2h18v3.4H3z"/><circle cx="12" cy="9.6" r="4.2"/>',
     lanetable: '<ellipse cx="12" cy="11" rx="7.5" ry="4.2"/><path d="M11 14h2v6h-2z"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/>',
     soda: '<path d="M6.6 7.6h10.8l-1.2 13.6H7.8z"/><path d="M12.6 2.6l1.6 5"' + S2 + '/>',
+    lounge: '<path d="M4 4h16l-8 9z"/><path d="M12 13v7M8 21h8"' + S2 + '/>', // a cocktail glass (Dec 10 2026)
   };
   const KIND_ICON = { attraction: 'fun', snack: 'snack', decor: 'leaf', shop: 'gift', restroom: 'restroom', party: 'party', prize: 'trophy' };
   const TYPE_ICON = { escape: 'lock', rink: 'skate', shoes: 'shoe', sanitizer: 'drop', ballrack: 'rack', giftshop: 'gift', proshop: 'rack', prizecounter: 'trophy', photobooth: 'photobooth', pizza: 'pizza', soda: 'soda', snack: 'snack', plant: 'leaf', ballreturn: 'ballreturn', lanetable: 'lanetable' };

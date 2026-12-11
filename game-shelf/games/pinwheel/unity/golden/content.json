@@ -689,6 +689,26 @@
    "glyph": "SKATES",
    "blurb": "Rental skates by the Roller Rink, like the shoe counter for bowlers: $2 a pair and comfier skating."
   },
+  "lounge": {
+   "name": "Lounge",
+   "cat": "amenities",
+   "w": 4,
+   "h": 2,
+   "cost": 1800,
+   "price": 6,
+   "cap": 6,
+   "dur": 14,
+   "fun": 20,
+   "wear": 2,
+   "kind": "attraction",
+   "unlock": 2,
+   "adult": true,
+   "noVariety": true,
+   "color": "#5a189a",
+   "glyph": "LOUNGE",
+   "blurb": "A bar for grown-ups: comfy booths and a drinks menu. Open 5-10 PM with a Bartender on shift. Kids nearby find it loud.",
+   "earn": "$6 a drink from grown-ups, 5-10 PM. Needs a Bartender; a little mess."
+  },
   "neon": {
    "name": "Neon Sign",
    "cat": "decor",
@@ -792,6 +812,24 @@
    "own": true,
    "needs": "theater",
    "blurb": "Runs the theater's popcorn stand: restocks the popcorn machine before it runs out (popcorn is the theater's real money)."
+  },
+  "coach": {
+   "name": "Bowling Coach",
+   "wage": 40,
+   "unlock": 1,
+   "own": true,
+   "needs": "lane",
+   "blurb": "Gives beginners a lesson while they bowl: kids and families mostly. Taught bowlers score better and have more fun.",
+   "earn": "$10 a lesson, about 3-5 a shift on a busy alley. Worth it with beginners about."
+  },
+  "bartender": {
+   "name": "Bartender",
+   "wage": 36,
+   "unlock": 2,
+   "own": true,
+   "needs": "lounge",
+   "blurb": "Runs the Lounge. No Bartender on shift, no Lounge: hire one for the evening (it opens at 5 PM).",
+   "earn": "Opens the Lounge: $6 a drink in the evening."
   },
   "rinkguard": {
    "name": "Rink Guard",
@@ -2699,7 +2737,11 @@
     "The Okafor twins",
     "Mrs. Lindqvist",
     "Tiny Tim's dad",
-    "The Park-Reyes family"
+    "The Park-Reyes family",
+    "The Little Sprouts daycare",
+    "Grandpa Joe and four grandkids",
+    "The homeschool co-op",
+    "A rainy-day rescue: the Bauer cousins"
    ]
   },
   "birthday": {
@@ -2715,9 +2757,12 @@
    "party": true,
    "clients": [
     "Brayden's mom",
-    "The Hendersons",
     "Ms. Abernathy (age 7)",
-    "Grandma Pearl"
+    "Grandma Pearl",
+    "Zoe turns 9 (dinosaur theme)",
+    "The Nguyen triplets turn 8",
+    "Lucas, who has asked for this since March",
+    "A Scout troop's end-of-year party"
    ]
   },
   "reserve": {
@@ -2735,7 +2780,12 @@
     "The Hendersons",
     "Priya & friends",
     "Coach Mulligan",
-    "A very polite stranger"
+    "A very polite stranger",
+    "Mrs. Ochoa's retirement roll-off",
+    "MegaBowl's broken-lane overflow",
+    "The nurses from the night shift",
+    "A first date (fingers crossed)",
+    "The book club, minus the book"
    ]
   },
   "league": {
@@ -2752,7 +2802,10 @@
     "Tri-County Bowling League",
     "The Wednesday Wreckers",
     "Lenny's Lunatics",
-    "Perfect City Pinheads"
+    "Perfect City Pinheads",
+    "The Firehouse 12 team",
+    "Seniors' Strike Club",
+    "The Postal Carriers' league"
    ]
   },
   "corporate": {
@@ -2769,7 +2822,10 @@
     "Synergy Dynamics",
     "Acme Paperclip Co.",
     "Dunder-Spare Paper",
-    "Totally Legit Financial"
+    "Totally Legit Financial",
+    "The robotics club fundraiser",
+    "Town Hall's holiday outing",
+    "The bakery crew (bringing muffins)"
    ]
   },
   "fieldtrip": {
@@ -2785,7 +2841,9 @@
    "clients": [
     "Maple Elementary",
     "Mrs. Tibbs's class 4B",
-    "Lakeview Middle School"
+    "Lakeview Middle School",
+    "The summer reading club",
+    "Oak Street's science fair winners"
    ]
   },
   "wedding": {
@@ -2801,7 +2859,9 @@
    "clients": [
     "Chloe & Dmitri",
     "The Okonkwo-Bell wedding",
-    "Sam & Sam"
+    "Sam & Sam",
+    "Rosa & Ben (they met here)",
+    "The Hendersons' 25th anniversary"
    ]
   },
   "teen": {
@@ -2977,7 +3037,7 @@
    ]
   },
   "poolweek": {
-   "name": "Pool League Week",
+   "name": "Pool League Night",
    "icon": "🎱",
    "stars": 1,
    "kind": "normal",
@@ -3436,6 +3496,7 @@
   "course",
   "upgrade",
   "rinkevent",
-  "music"
+  "music",
+  "earn"
  ]
 }

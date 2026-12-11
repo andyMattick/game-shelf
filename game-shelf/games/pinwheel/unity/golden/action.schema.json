@@ -48,6 +48,43 @@
     "t": {
      "type": "string",
      "enum": [
+      "assign"
+     ]
+    },
+    "staff": {
+     "type": "integer"
+    },
+    "job": {
+     "type": "object",
+     "properties": {
+      "k": {
+       "type": "string",
+       "enum": [
+        "repair"
+       ]
+      },
+      "target": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "k",
+      "target"
+     ]
+    }
+   },
+   "required": [
+    "t",
+    "staff",
+    "job"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "auto"
      ]
     },
@@ -137,6 +174,31 @@
     "t": {
      "type": "string",
      "enum": [
+      "earn"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "enum": [
+      "members"
+     ]
+    },
+    "on": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "t",
+    "key",
+    "on"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "fillholes"
      ]
     },
@@ -170,6 +232,7 @@
       "security",
       "mascot",
       "shoecleaner",
+      "ballrunner",
       "lawyer"
      ]
     },
@@ -311,24 +374,6 @@
     "t": {
      "type": "string",
      "enum": [
-      "raise"
-     ]
-    },
-    "id": {
-     "type": "integer"
-    }
-   },
-   "required": [
-    "t",
-    "id"
-   ]
-  },
-  {
-   "type": "object",
-   "properties": {
-    "t": {
-     "type": "string",
-     "enum": [
       "run"
      ]
     },
@@ -396,9 +441,9 @@
     "b": {
      "type": "string",
      "enum": [
-      "s10",
       "s8",
       "s12",
+      "s10",
       "s6",
       "y"
      ]
@@ -443,16 +488,27 @@
     "kind": {
      "type": "string",
      "enum": [
-      "obj",
       "problem",
-      "staff"
+      "staff",
+      "obj"
      ]
     },
     "id": {
      "type": "integer"
     },
     "opt": {
-     "type": "string"
+     "type": "string",
+     "enum": [
+      "comp",
+      "break",
+      "security",
+      "fix",
+      "search",
+      "pay",
+      "refund",
+      "extend",
+      "first"
+     ]
     }
    },
    "required": [
