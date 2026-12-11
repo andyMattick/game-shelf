@@ -15,6 +15,8 @@ The full brief is `BRIEF-save-and-graphics.md`, **Part B**, plus `BRIEF-bot-paci
 - **Bots are always watchable:** pick, target, move, about 0.8 to 1.2 s a beat, Skip, Fast bots. The pacing check
   in `run-all.mjs` must be PASS.
 - **Original art only;** no film or board-game look-alikes in names, logos or box art.
+- **Showpiece screens** (title, cover, world or kingdom maps, bosses, victory screens) get the art-direction pass in
+  `briefs/12-first-attempt-bar.md`; flat boxes and plain fills fail the review (Lanternmoor kingdom map, Dec 11, 2026).
 - A **new cover** (cover.jpg, 480x640) from a real in-game screenshot.
 - Old wording in the kit brief: restart the server with plain `setsid` (below), not a `( … & )` subshell; launch
   Chrome with the full argument list below.

@@ -76,6 +76,19 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **A change to a game goes into `games-src/<game>/` with its tests, then onto the shelf with `tools/add-game.sh`; never into `game-shelf/games/` alone.** Weekly report, Dec 6, 2026: this week's Legions of Rome and Last Fleet work went only into the shelf copies, so the weekly sims and gates tested an older game, and the new tests (simul, resources, tempo) aren't in the repo. (Could be a check: run-all compares each game's `games-src` files with its shelf copy and FAILs when the shelf copy is newer.)
 - **Check seat balance at every player count, not only overall.** Weekly report, Dec 6, 2026: Legions of Rome looks fine summed over counts, but at 6 players seat 1 wins about half the wars and seats 3 and 4 almost none. (Could be a check: sims print wins by seat per player count; flag any seat more than 10 points from a fair share.)
 
+## First attempts (Andy, Dec 10–11, 2026: "I expect much better in first attempts")
+
+Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once and cost a second build:
+- **A reskin keeps none of the old feel by accident.** Horses kept car physics: tank steering, reversing, drift, ricochet. Lanternmoor, Dec 10: "riding the horses is really weird". Point-to-go on touch, stop when released, turn in place.
+- **One message at a time on phones; nothing over the rider.** Lanternmoor, Dec 10: tips, steps and banners stacked unreadably in the middle of the screen.
+- **No keyboard letters on touch screens.** Lanternmoor, Dec 10 ("J", "⇧Q", "Press E"). [could be a check: the smoke test scans phone screenshots' text]
+- **After every step the next target shows at once,** on screen and minimap, with distance. Lanternmoor, Dec 10: "I can't see where to go in the missions." Dec 11: "once I do something, I should see where the next things are."
+- **Phone sound starts on the first touch and plays with the iPhone silent switch on.** Lanternmoor, Dec 10: "I didn't hear sound on the phone."
+- **Generated content never repeats back to back,** and a booking or purchase always shows a clear confirmation. Pinwheel, Dec 11: "5-6 in a row for the same thing... be more original."
+- **A picture's fixed art must not show event props all the time.** Pinwheel, Dec 10: the Party Room's cake was part of the room's art, so "the cake is never going away".
+- **Phones zoom the map, never the page;** your own units stand out by shape and colour. Last Stand suggestion box, Dec 9: "zooming in on my phone is not working well... hard to see my units."
+- **Showpiece screens need art direction, not placeholders.** Lanternmoor kingdom map, Dec 11: "5 squares on an island is bad... I expect more." The lead approved it because the zoom worked; function is not approval.
+
 ## Found by the checks (Dec 1, 2026 first run)
 
 - **Rules never write locale-dependent text** (`toLocaleString`) into the state: it differs by machine and breaks replays. Outlaw Trail. [unity: portability]
