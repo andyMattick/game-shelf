@@ -72,6 +72,10 @@ window.ARCADE_UPDATES = {
  ],
  "last-stand": [
   {
+   "date": "2026-12-11",
+   "text": "Pinch zoom and pan on the map, easy-to-see unit badges, and a Mine button on phones"
+  },
+  {
    "date": "2026-12-10",
    "text": "Plain words, illustrated city map, four advisors, witnesses, round summaries, First game start, calmer phone screen"
   },
