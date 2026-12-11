@@ -240,6 +240,7 @@ const names = (c, name, toS, a, bounds0, avoid) => { avoid = avoid || []; const 
     const tries = rot ? [[0, 0], [0, -40], [0, 40], [0, -80], [0, 80], [0, -120], [0, 120]] : [[0, 0], [0, -20], [0, 20], [-40, 0], [40, 0], [0, -38], [0, 38], [-70, 0], [70, 0], [-40, -30], [40, -30], [-40, 30], [40, 30], [0, -56], [0, 56], [-100, 0], [100, 0]];
     let best = null; for (const [dx, dy] of tries) { const [X, Y] = fit(p.x + dx, p.y + dy), R = rectAt(X, Y); if (!hit(R, avoid) && !hit(R, out, 7) && (!SEA_ONLY || sea(R))) { best = [X, Y, R]; break; } }
     if (!best) return false;
+    if (!SEA_ONLY) { const B = best[2]; c.save(); c.globalAlpha = a * .8; c.shadowColor = 'rgba(238,226,192,1)'; c.shadowBlur = 10; c.fillStyle = 'rgba(238,226,192,.82)'; c.beginPath(); c.roundRect(B.x + 2, B.y + 1, B.w - 4, B.h - 2, B.h / 2); c.fill(); c.restore(); }
     spaced(c, t, best[0], best[1], px, rot, 0, alpha); out.push(best[2]); return true; };
   for (const [t, x, y, rot] of S.regions) put(t, x, y, rot, small ? 13 : 14, .9, (S.alt || {})[t]);
   SEA_ONLY = true; for (const [t, x, y, rot] of S.seas) put(t, x, y, rot, small ? 12 : 13, .8, (S.alt || {})[t]); SEA_ONLY = false;
@@ -399,12 +400,31 @@ const townGeo = M => { if (M._tg) return M._tg;
   /* winding lanes through the masses (broken up, never a full grid) */
   const lanes = [], step = ts * 2;
   for (const vert of [1, 0]) for (let k = 7; k < N - 4; k += 11 + (hash(k, vert, 81) * 4 | 0)) { if (mains.some(m => m.v === vert && Math.abs(m.k / ts - k) < 4)) continue; let cur = null;
-    for (let u = 0, seg = 0; u <= W; u += step) { if ((u / step | 0) % 7 === 0) seg = hash(k, (u / step / 7) | 0, vert + 90); const on = seg > .32; if (!on) { cur = null; continue; } const w = (fbm(u / (ts * 14), k / 7, 55 + vert, 2) - .5) * ts * 5, p = vert ? [k * ts + w, u] : [u, k * ts + w]; if (!cur) lanes.push(cur = []); cur.push(p); } }
+    for (let u = 0, seg = 0; u <= W; u += step) { if ((u / step | 0) % 7 === 0) seg = hash(k, (u / step / 7) | 0, vert + 90); const on = seg > .32; if (!on) { cur = null; continue; } const w = (fbm(u / (ts * 18), k / 7, 55 + vert, 2) - .5) * ts * 2.6, p = vert ? [k * ts + w, u] : [u, k * ts + w]; if (!cur) lanes.push(cur = []); cur.push(p); } }
   /* country round the wall: field strips and copses, fading towards the realm's edge */
   const out = []; for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const cx = (i + .5) * gs, cy = (j + .5) * gs; if (inside(cx, cy, -gs * .9) || wv(cx, cy) > .3) continue; const e = Math.min(cx, cy, W - cx, W - cy) / (gs * 3), h = hash(i, j, 101);
     if (h < .55) out.push(['f', cx + (hash(i, j, 102) - .5) * gs * .5, cy + (hash(i, j, 103) - .5) * gs * .5, gs * (.8 + hash(i, j, 104) * .5), (hash(i, j, 105) - .5) * .9, Math.min(1, e), ['#d6cf8c', '#bcc47e', '#cfba80', '#c8d092'][(h * 7 | 0) % 4]]);
     else if (h < .8) out.push(['t', cx, cy, gs * .3, 0, Math.min(1, e)]); }
-  return (M._tg = { N, ts, W, C, inside, wall, wallPts, water, bank, ripples, roads, gates, country, ringA, ringB, massBy, massAll, massEdge, parks, ridges, trees, lanes, out, marks, castle, market, cath, wv }); };
+    const g0 = { N, ts, W, C, inside, wall, wallPts, water, bank, ripples, roads, gates, country, ringA, ringB, massBy, massAll, massEdge, parks, ridges, trees, lanes, out, marks, castle, market, cath, wv, cell, CN, gs, dz, R: [] };
+  g0.roofs = tier => g0.R[tier] || (g0.R[tier] = buildRoofs(g0, tier));
+  return (M._tg = g0); };
+/* rooftops for every building block, built once per detail tier: 0 = town level (2 x 2 houses a block),
+   1 = close up (3 x 3); each house is a small roof with a sunlit side, a shadow side and a ridge */
+const RC = ['#b5654a', '#a05a40', '#8f6c54', '#b08458', '#7e6c5e', '#c09468', '#956049', '#8a7f70', '#a86a4c'];
+const buildRoofs = (g, tier) => { const chim = new Path2D(), { cell, CN, gs, dz } = g, by = new Map(), out2 = new Path2D(), ridge = new Path2D(), yards = [];
+  const LAY5 = [[[0, 0, 1, .48, 1], [0, .52, 1, .48, 1]], [[0, 0, .48, 1, 0], [.52, 0, .48, 1, 0]], [[0, 0, .48, .48, 1], [.52, 0, .48, .48, 0], [0, .52, .48, .48, 0], [.52, .52, .48, .48, 1]], [[0, 0, 1, .3, 1], [0, .35, 1, .3, 1], [0, .7, 1, .3, 1]], [[0, 0, .62, .55, 1], [.66, 0, .34, 1, 0], [0, .6, .62, .4, 1]], [[0, 0, .3, 1, 0], [.35, 0, .3, 1, 0], [.7, 0, .3, 1, 0]]];
+  for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const id = j * CN + i; if (cell[id] !== 1) continue; const yard = hash(i, j, 111) < .12, m = gs * (tier ? .07 : .05), bx = i * gs + m, byy = j * gs + m, bs = gs - m * 2;
+    let L = LAY5[(hash(i, j, 123) * LAY5.length) | 0]; if (yard) { yards.push([(i + .5) * gs, (j + .5) * gs, gs * .2, hash(i, j, 112) < .45 ? 'well' : 'garden']); L = [[0, 0, 1, .26, 1], [0, .74, 1, .26, 1], [0, .3, .26, .4, 0], [.74, .3, .26, .4, 0]]; }
+    L.forEach(([u, v, uw, vh, horiz], k) => { const hx = i * 37 + k, hy = j * 41 + k, gap = gs * (tier ? .035 : .02), x0 = bx + u * bs + gap, y0 = byy + v * bs + gap, w = uw * bs - gap * 2, h = vh * bs - gap * 2; if (w <= 0 || h <= 0) return;
+      const jt = Math.min(w, h) * .09, J2 = q2 => [(hash(hx, hy, 130 + q2) - .5) * jt * 2, (hash(hx, hy, 140 + q2) - .5) * jt * 2], A1 = J2(0), B1 = J2(1), C1 = J2(2), D1 = J2(3);
+      const a = [x0 + A1[0], y0 + A1[1]], b = [x0 + w + B1[0], y0 + B1[1]], c2 = [x0 + w + C1[0], y0 + h + C1[1]], d = [x0 + D1[0], y0 + h + D1[1]], mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const col = RC[(dz[id] * 2 + (hash(hx, hy, 121) * 5 | 0)) % RC.length]; let P2 = by.get(col); if (!P2) by.set(col, P2 = { L: new Path2D(), D: new Path2D() });
+      const poly = (pth, pts) => { pth.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) pth.lineTo(q[0], q[1]); pth.closePath(); };
+      const inset = Math.min(w, h) * .28;
+      if (horiz) { const m1 = mid(a, d), m2 = mid(b, c2); poly(P2.L, [a, b, m2, m1]); poly(P2.D, [m1, m2, c2, d]); ridge.moveTo(m1[0] + inset, m1[1]); ridge.lineTo(m2[0] - inset, m2[1]); }
+      else { const m1 = mid(a, b), m2 = mid(d, c2); poly(P2.L, [a, m1, m2, d]); poly(P2.D, [m1, b, c2, m2]); ridge.moveTo(m1[0], m1[1] + inset); ridge.lineTo(m2[0], m2[1] - inset); }
+      poly(out2, [a, b, c2, d]); if (tier && hash(hx, hy, 122) < .3) chim.rect((a[0] + c2[0]) / 2 + w * .18, (a[1] + c2[1]) / 2 - h * .15, gs * .05, gs * .05); }); }
+  return { by, out: out2, ridge, yards, chim }; };
 const planDraw = (c, M, s, ox, oy, cull, seen) => {
   const g = townGeo(M), { W, ts } = g, px = v => v / s, DZ = M.DZ || [];
   c.save(); c.setTransform(s, 0, 0, s, ox, oy); c.lineCap = 'round'; c.lineJoin = 'round';
@@ -421,17 +441,27 @@ const planDraw = (c, M, s, ox, oy, cull, seen) => {
   /* parks */
   c.fillStyle = '#c6cf92'; c.fill(g.parks); for (const [x, y, k] of g.trees) { const r = ts * 1.6 * k; c.fillStyle = 'rgba(62,42,22,.16)'; c.beginPath(); c.arc(x + r * .3, y + r * .3, r, 0, TAU); c.fill(); c.fillStyle = k > .7 ? '#86a060' : '#9aae6c'; c.strokeStyle = INK2; c.lineWidth = Math.max(px(.7), ts * .08); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke(); }
   /* Castle Hill: a green rise with contour lines and hachures */
-  if (g.castle) { const { x, y } = g.castle; const gr = c.createRadialGradient(x, y, ts * 2, x, y, ts * 14); gr.addColorStop(0, '#d9d39a'); gr.addColorStop(1, '#d9d39a00'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, ts * 14, 0, TAU); c.fill();
-    c.strokeStyle = 'rgba(62,42,22,.5)'; c.lineWidth = Math.max(px(.8), ts * .1); for (const rr of [12, 9, 6]) { c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, w = 1 + (fbm(Math.cos(a) + rr, Math.sin(a), 12, 2) - .5) * .25; c.lineTo(x + Math.cos(a) * rr * ts * w, y + Math.sin(a) * rr * ts * w * .85); } c.stroke(); }
-    c.lineWidth = Math.max(px(.7), ts * .08); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; c.moveTo(x + Math.cos(a) * 12 * ts, y + Math.sin(a) * 12 * ts * .85); c.lineTo(x + Math.cos(a) * 13.6 * ts, y + Math.sin(a) * 13.6 * ts * .85); } c.stroke(); }
+  if (g.castle) { const { x, y } = g.castle; const gr = c.createRadialGradient(x, y, ts * 3, x, y, ts * 14); gr.addColorStop(0, '#c4cd8cbb'); gr.addColorStop(1, '#c4cd8c00'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, ts * 14, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(62,42,22,.45)'; c.lineWidth = Math.max(px(.8), ts * .1); for (const rr of [12.5, 10]) { c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, w = 1 + (fbm(Math.cos(a) + rr, Math.sin(a), 12, 2) - .5) * .25; c.lineTo(x + Math.cos(a) * rr * ts * w, y + Math.sin(a) * rr * ts * w * .85); } c.stroke(); }
+    c.lineWidth = Math.max(px(.7), ts * .08); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; c.moveTo(x + Math.cos(a) * 12.5 * ts, y + Math.sin(a) * 12.5 * ts * .85); c.lineTo(x + Math.cos(a) * 14 * ts, y + Math.sin(a) * 14 * ts * .85); } c.stroke();
+    /* the bailey: a walled courtyard with towers, cobbled, round the keep */
+    const BP = []; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU - Math.PI / 2, rr = ts * (7 + hash(i, 3, 61) * 1.2); BP.push([x + Math.cos(a) * rr, y + 1.5 * ts + Math.sin(a) * rr * .8]); }
+    c.beginPath(); BP.forEach(([bx, byy], i) => i ? c.lineTo(bx, byy) : c.moveTo(bx, byy)); c.closePath(); c.fillStyle = '#ebe0c2'; c.fill(); if (s * ts >= 2) { c.fillStyle = 'rgba(62,42,22,.22)'; for (let i = 0; i < 70; i++) { const a = hash(i, 1, 62) * TAU, d = Math.sqrt(hash(i, 2, 62)) * ts * 6; c.fillRect(x + Math.cos(a) * d, y + 1.5 * ts + Math.sin(a) * d * .75, ts * .28, ts * .28); } }
+    c.strokeStyle = INK; c.lineWidth = Math.max(px(3), ts * .75); c.stroke(); c.strokeStyle = '#d2c3a0'; c.lineWidth = Math.max(px(1.8), ts * .5); c.stroke();
+    for (const [bx, byy] of BP) { c.fillStyle = '#d8cab0'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1), ts * .12); c.beginPath(); c.arc(bx, byy, Math.max(px(3.5), ts * .95), 0, TAU); c.fill(); c.stroke(); } }
   /* building masses: roof tone per district, hatching, ink outline, roof ridges; lanes cut through */
-  g.massBy.forEach((p2, z) => { c.fillStyle = mixHex(ROOFS[z], '#dccaa4', .5); c.fill(p2); });
-  if (s * ts >= 2.5) { c.save(); const hp = hatchPat(c); hp.setTransform(new DOMMatrix().scale(1 / s, 1 / s)); c.fillStyle = hp; c.fill(g.massAll); c.restore(); }
-  c.strokeStyle = INK; c.lineWidth = Math.max(px(1.1), ts * .12); c.stroke(g.massEdge);
-  if (s * ts >= 3) { c.strokeStyle = 'rgba(62,42,22,.55)'; c.lineWidth = Math.max(px(.8), ts * .1); c.beginPath(); for (const [x, y, h] of g.ridges) { if (h) { c.moveTo(x - ts * 1.1, y); c.lineTo(x + ts * 1.1, y); } else { c.moveTo(x, y - ts * 1.1); c.lineTo(x, y + ts * 1.1); } } c.stroke(); }
+  g.massBy.forEach((p2, z) => { c.fillStyle = mixHex(ROOFS[z], '#efe3c2', .78); c.fill(p2); });
+  { const pxT = s * ts, RF = g.roofs(pxT >= 5 ? 1 : 0); c.save(); c.translate(ts * .28, ts * .32); c.fillStyle = 'rgba(62,42,22,.28)'; c.fill(RF.out); c.restore();
+    for (const [col, P2] of RF.by) { c.fillStyle = mixHex(col, '#f0e2c4', .28); c.fill(P2.L); c.fillStyle = mixHex(col, '#3e2a16', .2); c.fill(P2.D); }
+    if (pxT >= 2) { c.strokeStyle = 'rgba(62,42,22,.75)'; c.lineWidth = Math.max(px(.6), ts * .07); c.stroke(RF.out); c.strokeStyle = 'rgba(40,24,10,.55)'; c.lineWidth = Math.max(px(.55), ts * .06); c.stroke(RF.ridge); if (RF.chim) { c.fillStyle = '#6e5a4a'; c.fill(RF.chim); } }
+    for (const [x, y, r, k] of RF.yards) { c.fillStyle = k === 'garden' ? '#c3cd8c' : '#efe4c6'; c.strokeStyle = 'rgba(62,42,22,.7)'; c.lineWidth = Math.max(px(.6), ts * .07); c.beginPath(); c.rect(x - r, y - r, r * 2, r * 2); c.fill(); c.stroke();
+      if (k === 'well') { c.fillStyle = '#9fc0bb'; c.beginPath(); c.arc(x, y, r * .35, 0, TAU); c.fill(); c.stroke(); } else { c.fillStyle = '#86a060'; c.beginPath(); c.arc(x, y, r * .5, 0, TAU); c.fill(); c.stroke(); } } }
+  c.strokeStyle = 'rgba(62,42,22,.6)'; c.lineWidth = Math.max(px(.8), ts * .1); c.stroke(g.massEdge);
+  if (false) { c.strokeStyle = 'rgba(62,42,22,.55)'; c.lineWidth = Math.max(px(.8), ts * .1); c.beginPath(); for (const [x, y, h] of g.ridges) { if (h) { c.moveTo(x - ts * 1.1, y); c.lineTo(x + ts * 1.1, y); } else { c.moveTo(x, y - ts * 1.1); c.lineTo(x, y + ts * 1.1); } } c.stroke(); }
   c.save(); c.clip(g.massAll); const lw = Math.max(ts * .9, px(2)); for (const L of g.lanes) { if (L.length < 2) continue; c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (const p of L) c.lineTo(p[0], p[1]); c.strokeStyle = INK; c.lineWidth = lw + Math.max(px(1.6), ts * .24); c.stroke(); c.strokeStyle = '#efe3c2'; c.lineWidth = lw; c.stroke(); } c.restore();
   /* the market square: open, cobbled */
-  if (g.market) { const { x, y } = g.market, w = 11 * ts, h = 8 * ts; c.fillStyle = '#f3e9cc'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.2), ts * .14); c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, ts * 1.5); c.fill(); c.stroke(); if (s * ts >= 3) { c.fillStyle = 'rgba(62,42,22,.25)'; for (let i = 0; i < 40; i++) c.fillRect(x - w / 2 + ts + hash(i, 1, 7) * (w - ts * 2), y - h / 2 + ts + hash(i, 2, 7) * (h - ts * 2), ts * .3, ts * .3); } }
+  if (g.market) { const { x, y } = g.market, w = 11 * ts, h = 8 * ts; c.fillStyle = '#f3e9cc'; c.strokeStyle = INK; c.lineWidth = Math.max(px(1.2), ts * .14); c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, ts * 1.5); c.fill(); c.stroke(); if (s * ts >= 3) { c.fillStyle = 'rgba(62,42,22,.25)'; for (let i = 0; i < 40; i++) c.fillRect(x - w / 2 + ts + hash(i, 1, 7) * (w - ts * 2), y - h / 2 + ts + hash(i, 2, 7) * (h - ts * 2), ts * .3, ts * .3); }
+    if (s * ts >= 1.6) for (let k = 0; k < 8; k++) { const sx = x - w / 2 + ts * 1.3 + (k % 4) * (w - ts * 2.6) / 3, sy = y + (k < 4 ? -h * .3 : h * .3), sw = ts * 1.8, sh = ts * 1.2; c.fillStyle = '#f4ecd4'; c.fillRect(sx - sw / 2, sy - sh / 2, sw, sh); c.fillStyle = k % 2 ? '#b8452a' : '#2f6a8a'; for (let st = 0; st < 3; st++) c.fillRect(sx - sw / 2 + st * sw / 3, sy - sh / 2, sw / 6, sh); c.strokeStyle = INK; c.lineWidth = Math.max(px(.6), ts * .08); c.strokeRect(sx - sw / 2, sy - sh / 2, sw, sh); } }
   /* main streets, bold; the King's Road ring with its gold centre line */
   const road = (draw, wd) => { c.beginPath(); draw(); c.strokeStyle = INK; c.lineWidth = wd + Math.max(px(2), ts * .3); c.stroke(); c.strokeStyle = '#f7eed6'; c.lineWidth = wd; c.stroke(); };
   const rw = Math.max(ts * 2.2, px(5));
@@ -466,13 +496,17 @@ const planCanvas = (M, size, seen) => { const cv = document.createElement('canva
 const warmPlan = M => { townGeo(M); return true; };
 const townMarks = M => townGeo(M).marks;
 /* a realm that isn't open yet, zoomed in: an unexplored parchment patch with faint pencil outlines and the seal */
-const unexplored = (c, x, y, size, a) => { c.save(); c.globalAlpha = a; const r = size * .5;
-  const gr = c.createRadialGradient(x, y, r * .3, x, y, r * 1.05); gr.addColorStop(0, 'rgba(240,228,198,.97)'); gr.addColorStop(.8, 'rgba(240,228,198,.85)'); gr.addColorStop(1, 'rgba(240,228,198,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r * 1.05, 0, TAU); c.fill();
-  c.strokeStyle = 'rgba(90,80,70,.45)'; c.lineWidth = 1.2; c.setLineDash([6, 5]); c.beginPath(); c.ellipse(x, y + r * .05, r * .62, r * .5, 0, 0, TAU); c.stroke(); c.setLineDash([]);
-  c.lineWidth = 1; const R2 = rng(5); for (let i = 0; i < 16; i++) { const a2 = R2() * TAU, d = Math.sqrt(R2()) * r * .45, hx = x + Math.cos(a2) * d, hy = y - Math.abs(Math.sin(a2)) * d * .6 - r * .05, w = r * (.04 + R2() * .03); c.strokeRect(hx - w / 2, hy - w * .4, w, w * .8); c.beginPath(); c.moveTo(hx - w * .6, hy - w * .4); c.lineTo(hx, hy - w * .95); c.lineTo(hx + w * .6, hy - w * .4); c.stroke(); }
-  c.beginPath(); for (let i = 0; i < 3; i++) { c.moveTo(x - r * .7, y - r * .3 + i * r * .3); c.bezierCurveTo(x - r * .3, y - r * .4 + i * r * .3, x + r * .3, y - r * .2 + i * r * .3, x + r * .7, y - r * .3 + i * r * .3); } c.globalAlpha = a * .35; c.stroke(); c.globalAlpha = a;
+const cloud = (c, x, y, w) => { const n = 4, bw = w / n; c.beginPath(); c.moveTo(x - w / 2, y); for (let i = 0; i < n; i++) { const cx = x - w / 2 + bw * (i + .5), rr = bw * (.5 + (i % 2) * .08); c.arc(cx, y - rr * (.1 + (i % 2) * .35), rr, Math.PI, 0, false); } c.lineTo(x + w / 2, y); c.quadraticCurveTo(x, y + bw * .55, x - w / 2, y); c.closePath(); c.fillStyle = 'rgba(244,236,214,.96)'; c.fill(); c.strokeStyle = 'rgba(62,42,22,.7)'; c.lineWidth = 1.4; c.stroke();
+  c.strokeStyle = 'rgba(62,42,22,.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - w * .3, y - bw * .1); c.quadraticCurveTo(x, y - bw * .35, x + w * .25, y - bw * .1); c.stroke(); };
+const unexplored = (c, x, y, size, a, ci) => { c.save(); c.globalAlpha = a; const r = size * .5;
+  const gr = c.createRadialGradient(x, y, r * .3, x, y, r * 1.05); gr.addColorStop(0, 'rgba(240,228,198,.95)'); gr.addColorStop(.8, 'rgba(240,228,198,.8)'); gr.addColorStop(1, 'rgba(240,228,198,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r * 1.05, 0, TAU); c.fill();
+  /* a faint pencil sketch of the town */
+  c.globalAlpha = a * .3; cityLive(c, ci == null ? 0 : ci, x, y + r * .05, r * 1.05, {}, 0); c.globalAlpha = a;
+  /* inked fog drifting over it */
+  for (const [dx, dy, w] of [[-.55, -.42, .5], [.5, -.5, .44], [-.72, .1, .42], [.7, .05, .46], [-.4, .5, .5], [.42, .52, .46], [.05, -.72, .38], [0, .74, .4]]) cloud(c, x + dx * r, y + dy * r, w * r);
+  c.strokeStyle = 'rgba(62,42,22,.35)'; c.lineWidth = 1; for (const [dx, dy] of [[-.2, -.2], [.25, .25], [-.3, .3]]) { c.beginPath(); c.moveTo(x + dx * r - r * .2, y + dy * r); c.bezierCurveTo(x + dx * r - r * .05, y + dy * r - r * .06, x + dx * r + r * .05, y + dy * r + r * .06, x + dx * r + r * .2, y + dy * r); c.stroke(); }
   waxSeal(c, x, y - r * .05, Math.max(18, r * .16));
-  c.font = `italic ${Math.max(15, Math.min(22, r * .1))}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(70,52,34,.85)'; c.fillText('Unexplored', x, y + r * .3); c.restore(); };
+  c.font = `italic bold ${Math.max(15, Math.min(22, r * .1))}px Georgia,serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(244,236,214,.95)'; c.lineWidth = 4; c.strokeText('Unexplored', x, y + r * .24); c.fillStyle = 'rgba(70,52,34,.9)'; c.fillText('Unexplored', x, y + r * .24); c.restore(); };
 /* landmarks, drawn live at a size in screen px, in the kingdom map's ink style */
 const landmark = (c, kind, x, y, sz) => { const k = sz / 40; c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 1.6 / Math.max(1, k * .8);
   c.fillStyle = 'rgba(62,42,22,.22)'; c.beginPath(); c.ellipse(3, 2, 20, 6, 0, 0, TAU); c.fill();
@@ -489,7 +523,7 @@ const landmark = (c, kind, x, y, sz) => { const k = sz / 40; c.save(); c.transla
   c.restore(); };
 /* ---------- ink glyphs for map tokens (drawn in a circle of radius r, ink on parchment) ---------- */
 const GL_OF = { '🔔': 'bell', '★': 'star', '⭐': 'star', '👑': 'crown', '💀': 'skull', '⚒️': 'anvil', '⚒': 'anvil', '🐴': 'horse', '🐎': 'horse', '🏇': 'horse', '📜': 'scroll', '🪙': 'coin', '🏠': 'house', '⛵': 'ship', '⛴️': 'ship', '⛴': 'ship', '⚓': 'anchor', '🛡️': 'shield', '🛡': 'shield', '🍲': 'pot', '🧪': 'flask', '🌿': 'leaf', '🗝️': 'key', '🗝': 'key', '🔑': 'key', '⚔️': 'swords', '⚔': 'swords', '🎯': 'target', '🍀': 'shoe', '👺': 'mask', '🪓': 'axe', '🪨': 'rock', '🐺': 'paw', '🦇': 'bat', '🧺': 'basket', '🎨': 'brush', '🪣': 'bucket', '🥖': 'bread', '🕯️': 'candle', '🕯': 'candle', '⚖️': 'scales', '⚖': 'scales', '🧥': 'cloak', '🏝': 'palm', '🪵': 'log', '💥': 'burst', '🛤': 'gate', '🛤️': 'gate', '🦎': 'lizard', '🐂': 'horse' };
-const GL_NAMES = new Set(['bell', 'star', 'crown', 'skull', 'anvil', 'horse', 'scroll', 'house', 'swords', 'sack', 'gem', 'ramp', 'flag', 'ship', 'shield', 'key']);
+const GL_NAMES = new Set(['sack', 'gem', 'ramp', 'flag'].concat(Object.values(GL_OF)));
 const inkGlyph = (c, ic, r) => { const g = GL_OF[ic] || (GL_NAMES.has(ic) ? ic : null); if (!g) return false; c.save(); c.scale(r, r); c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = .13; c.lineCap = 'round'; c.lineJoin = 'round';
   const L = (...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); };
   switch (g) {
@@ -530,7 +564,7 @@ const inkGlyph = (c, ic, r) => { const g = GL_OF[ic] || (GL_NAMES.has(ic) ? ic :
     case 'gate': c.beginPath(); c.moveTo(-.6, .6); c.lineTo(-.6, -.3); c.lineTo(-.3, -.3); c.lineTo(-.3, -.6); c.lineTo(.3, -.6); c.lineTo(.3, -.3); c.lineTo(.6, -.3); c.lineTo(.6, .6); c.closePath(); c.fill(); c.fillStyle = '#f3e6c6'; c.beginPath(); c.moveTo(-.22, .6); c.lineTo(-.22, .1); c.arc(0, .1, .22, Math.PI, 0); c.lineTo(.22, .6); c.fill(); break;
     case 'sack': c.beginPath(); c.moveTo(-.2, -.45); c.quadraticCurveTo(-.65, -.1, -.6, .3); c.quadraticCurveTo(-.55, .65, 0, .65); c.quadraticCurveTo(.55, .65, .6, .3); c.quadraticCurveTo(.65, -.1, .2, -.45); c.closePath(); c.fill(); L(-.28, -.55, .28, -.55); c.stroke(); c.beginPath(); c.moveTo(-.15, -.62); c.lineTo(-.3, -.8); c.moveTo(.15, -.62); c.lineTo(.3, -.8); c.stroke(); c.strokeStyle = '#f3e6c6'; c.lineWidth = .1; L(0, -.05, 0, .4); c.stroke(); L(-.14, .02, .14, .02); c.stroke(); break;
     case 'gem': c.beginPath(); c.moveTo(-.55, -.2); c.lineTo(-.3, -.55); c.lineTo(.3, -.55); c.lineTo(.55, -.2); c.lineTo(0, .65); c.closePath(); c.fill(); c.strokeStyle = '#f3e6c6'; c.lineWidth = .08; L(-.55, -.2, .55, -.2); c.stroke(); L(-.15, -.55, -.2, -.2, 0, .6); c.stroke(); break;
-    case 'ramp': c.beginPath(); c.moveTo(-.7, .5); c.lineTo(.6, .5); c.lineTo(.6, -.35); c.closePath(); c.fill(); L(-.6, -.2, -.15, -.55); c.stroke(); c.beginPath(); c.moveTo(-.15, -.55); c.lineTo(-.33, -.55); c.moveTo(-.15, -.55); c.lineTo(-.18, -.37); c.stroke(); break;
+    case 'ramp': c.beginPath(); c.moveTo(-.75, .6); c.lineTo(.15, .6); c.lineTo(.15, .05); c.closePath(); c.fill(); c.lineWidth = .14; c.beginPath(); c.moveTo(.05, -.05); c.quadraticCurveTo(.35, -.85, .72, -.05); c.stroke(); c.beginPath(); c.moveTo(.72, -.05); c.lineTo(.5, -.12); c.moveTo(.72, -.05); c.lineTo(.74, -.28); c.stroke(); break;
     case 'flag': L(-.45, .7, -.45, -.7); c.stroke(); c.beginPath(); c.moveTo(-.45, -.65); c.quadraticCurveTo(0, -.8, .6, -.55); c.lineTo(.4, -.25); c.lineTo(.6, 0); c.quadraticCurveTo(0, -.2, -.45, -.05); c.closePath(); c.fill(); break;
     case 'lizard': c.beginPath(); c.ellipse(0, 0, .18, .45, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(0, -.5, .15, 0, TAU); c.fill(); L(0, .4, .2, .7); c.stroke(); for (const [x, y] of [[-.4, -.25], [.4, -.25], [-.4, .25], [.4, .25]]) { L(0, y * .8, x, y); c.stroke(); } break;
   }

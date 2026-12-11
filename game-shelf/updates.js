@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "lanternmoor": [
   {
    "date": "2026-12-11",
+   "text": "Lanternmoor map: inked rooftops, market stalls and castle bailey, a glowing next star, You always visible, readable marker names"
+  },
+  {
+   "date": "2026-12-11",
    "text": "Lanternmoor map: towns drawn as walled illustrated plans, a clear next-step star and You marker, unexplored locked realms with a way back"
   },
   {
@@ -28,10 +32,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-10",
    "text": "Horses ride like horses (point the stick to go), and every mount can be borrowed"
-  },
-  {
-   "date": "2026-12-10",
-   "text": "Added to the shelf: Justin Mattick's Neon Asphalt as a medieval adventure with monsters, dragons, quests from every group, save and continue, phone controls and the shelf's tests"
   }
  ],
  "castle-siege": [
