@@ -1,0 +1,163 @@
+@import "tailwindcss";
+@source "./";
+@custom-variant land (@media (orientation: landscape) and (max-height: 520px));
+@custom-variant port (@media not ((orientation: landscape) and (max-height: 520px)));
+
+/* Fonts are in the game folder (no web fonts are fetched): Outfit (SIL OFL), DM Serif Display (SIL OFL),
+   Special Elite (Apache 2.0). Their licences are in licenses/. */
+@font-face { font-family: 'Outfit'; src: url('fonts/Outfit.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'DM Serif Display'; src: url('fonts/DMSerifDisplay.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Special Elite'; src: url('fonts/SpecialElite.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+
+/* The look: a detective's desk at night. Deep ink-blue, case-file paper, brass, and red sealing wax.
+   (Not near-black with neon: the shelf's design guide.) */
+@theme {
+  --font-sans: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+  --font-type: 'Special Elite', 'Courier New', monospace;
+
+  --color-ink-950: #0c1524;
+  --color-ink-900: #111d31;
+  --color-ink-850: #15243c;
+  --color-ink-800: #1b2d4a;
+  --color-ink-700: #263d61;
+  --color-ink-600: #36507a;
+  --color-ink-400: #8da0bf;
+  --color-ink-300: #b4c2d8;
+  --color-ink-200: #d6deea;
+
+  --color-paper-50: #fbf6ea;
+  --color-paper-100: #f4ead3;
+  --color-paper-200: #ead9b5;
+  --color-paper-300: #dcc495;
+  --color-paper-500: #a8875a;
+  --color-paper-700: #6b5133;
+  --color-paper-900: #2d2116;
+
+  --color-brass-300: #f6d77e;
+  --color-brass-400: #ecc155;
+  --color-brass-500: #d4a237;
+  --color-brass-600: #b0831f;
+  --color-brass-800: #5d4410;
+
+  --color-wax-300: #f2a497;
+  --color-wax-400: #e2685a;
+  --color-wax-500: #c4402f;
+  --color-wax-600: #a2321f;
+  --color-wax-900: #3f150f;
+
+  --color-moss-300: #a6dcbf;
+  --color-moss-400: #6cc296;
+  --color-moss-500: #3f9e70;
+  --color-moss-700: #1f5a3f;
+  --color-moss-900: #0f2a1e;
+
+  --color-sea-300: #a9d1e8;
+  --color-sea-400: #6fb1d6;
+  --color-sea-500: #3f8fbf;
+  --color-sea-700: #20547a;
+
+  --animate-fade-in: fade-in .25s ease-out both;
+  --animate-pop: pop .35s cubic-bezier(.2, 1.4, .4, 1) both;
+  --animate-rise: rise .3s ease-out both;
+  --animate-stamp: stamp .45s cubic-bezier(.2, 1.6, .5, 1) both;
+  --animate-shake: shake .5s ease-in-out both;
+  --animate-pulse-soft: pulse-soft 1.8s ease-in-out infinite;
+}
+
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { from { opacity: 0; transform: scale(.85) } to { opacity: 1; transform: scale(1) } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(2.2) rotate(-14deg) } 60% { opacity: 1; transform: scale(.92) rotate(-7deg) } 100% { opacity: 1; transform: scale(1) rotate(-8deg) } }
+@keyframes shake { 0%, 100% { transform: none } 20% { transform: translateX(-6px) } 40% { transform: translateX(6px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(3px) } }
+@keyframes pulse-soft { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
+@keyframes ring { 0% { transform: scale(.6); opacity: .9 } 100% { transform: scale(2.2); opacity: 0 } }
+@keyframes dash { to { stroke-dashoffset: -40 } }
+@keyframes spin { to { transform: rotate(360deg) } }
+
+@layer base {
+  html, body { margin: 0; background: var(--color-ink-950); color: var(--color-ink-200); }
+  body {
+    font-family: var(--font-sans); -webkit-tap-highlight-color: transparent;
+    background:
+      radial-gradient(ellipse at 50% -20%, rgba(212, 162, 55, .10), transparent 60%),
+      radial-gradient(ellipse at 100% 120%, rgba(196, 64, 47, .10), transparent 55%),
+      var(--color-ink-950);
+    min-height: 100dvh;
+  }
+  button { cursor: pointer; font: inherit; color: inherit; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-brass-400); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  ::selection { background: var(--color-brass-400); color: var(--color-ink-950); }
+}
+
+@layer components {
+  .font-display { font-family: var(--font-display); font-weight: 400; letter-spacing: .005em; }
+  .font-type { font-family: var(--font-type); }
+
+  /* a sheet of case-file paper */
+  .paper {
+    color: var(--color-paper-900);
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, .55), transparent 55%),
+      radial-gradient(ellipse at 90% 100%, rgba(168, 135, 90, .18), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(107, 81, 51, .035) 0 1px, transparent 1px 3px),
+      var(--color-paper-100);
+    border: 1px solid var(--color-paper-300);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 10px 30px rgba(0, 0, 0, .35);
+  }
+  .panel { background: linear-gradient(180deg, var(--color-ink-850), var(--color-ink-900)); border: 1px solid var(--color-ink-700); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 44px; padding: .55rem 1rem; border-radius: .75rem; font-weight: 600; line-height: 1.15;
+    transition: transform .12s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+    user-select: none; text-align: center;
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+  .btn-brass { background: linear-gradient(180deg, var(--color-brass-400), var(--color-brass-500)); color: #1d1405; border: 1px solid var(--color-brass-600); box-shadow: 0 2px 0 var(--color-brass-800), 0 6px 18px rgba(212, 162, 55, .25); }
+  .btn-brass:hover:not(:disabled) { background: linear-gradient(180deg, var(--color-brass-300), var(--color-brass-400)); }
+  .btn-wax { background: linear-gradient(180deg, var(--color-wax-400), var(--color-wax-500)); color: #fff; border: 1px solid var(--color-wax-600); box-shadow: 0 2px 0 var(--color-wax-900), 0 6px 18px rgba(196, 64, 47, .3); }
+  .btn-wax:hover:not(:disabled) { background: linear-gradient(180deg, #ec7c6e, var(--color-wax-400)); }
+  .btn-moss { background: linear-gradient(180deg, var(--color-moss-400), var(--color-moss-500)); color: #08190f; border: 1px solid var(--color-moss-700); box-shadow: 0 2px 0 var(--color-moss-900); }
+  .btn-ghost { background: rgba(255, 255, 255, .04); color: var(--color-ink-200); border: 1px solid var(--color-ink-600); }
+  .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .09); border-color: var(--color-ink-400); }
+  .btn-paper { background: var(--color-paper-50); color: var(--color-paper-900); border: 1px solid var(--color-paper-300); }
+  .btn-paper:hover:not(:disabled) { background: #fff; }
+  .btn:disabled { opacity: .5; }
+  .btn-icon { min-width: 44px; padding: .5rem; }
+
+  .chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .2rem .65rem; font-size: .875rem; font-weight: 600; line-height: 1.3; }
+
+  .label { font-size: .8125rem; font-weight: 600; color: var(--color-ink-300); }
+  .paper .label { color: var(--color-paper-700); }
+
+  .stamp {
+    display: inline-block; padding: .35rem .8rem; border: 3px double currentColor; border-radius: .4rem;
+    font-family: var(--font-display); font-size: 1.15rem; transform: rotate(-8deg); opacity: .92;
+    text-shadow: 0 0 1px currentColor;
+  }
+
+  .tabbtn { min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .8125rem; font-weight: 600; }
+
+  .scrim { background: rgba(6, 11, 20, .72); backdrop-filter: blur(3px); }
+  .ring-pulse { animation: ring 1.6s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+  .dash-move { animation: dash 1.2s linear infinite; }
+}
+
+/* the guided tour highlights its target */
+.tour-target { position: relative; z-index: 61; box-shadow: 0 0 0 3px var(--color-brass-400), 0 0 0 9999px rgba(6, 11, 20, .55); border-radius: 14px; }
+
+/* thin scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--color-ink-600) transparent; }
+
+/* the shelf kit's Continue card and pause sheet (save.js), dressed in this game's colours */
+.gs-cont { background: var(--color-ink-850) !important; border: 1px solid var(--color-brass-600) !important; color: var(--color-paper-100); }
+.gs-cont .gs-h { font-family: var(--font-display); font-size: 1.25rem !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--color-brass-300); opacity: 1 !important; }
+.gs-cont .gs-who small { font-size: 13px !important; opacity: .85 !important; }
+.gs-cont .btn.go, .gs-pause .btn.go { background: linear-gradient(180deg, var(--color-brass-400), var(--color-brass-500)); color: #1d1405; border: 1px solid var(--color-brass-600); }
+.gs-cont .btn.ghost, .gs-pause .btn.ghost { background: rgba(255, 255, 255, .05); color: var(--color-ink-200); border: 1px solid var(--color-ink-600); }
+.gs-cont .btn.small { min-height: 44px; padding: .4rem .9rem; }
+.gs-sheet { background: var(--color-ink-850) !important; border-color: var(--color-ink-600) !important; font-family: var(--font-sans); }
+.gs-sheet h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.75rem !important; }
