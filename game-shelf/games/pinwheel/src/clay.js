@@ -949,6 +949,56 @@
     c.fillStyle = `rgba(80,80,80,${a})`; rr(c, x, y, w, h, 8); c.fill(); c.fillStyle = `rgba(60,50,40,${a * 0.9})`; for (let i = 0; i < 5; i++) { ell(c, x + 6 + hash(i + x) * (w - 12), y + 6 + hash(i + y + 9) * (h - 12), 3 + hash(i) * 4, 2 + hash(i + 4) * 3); c.fill(); }
   }
 
+
+  // ---- starting situations (Dec 11 2026): a boarded-up machine, a flooded one, grime, flood water, the windows
+  function plank(c, x0, y0, x1, y1, th, seed) { // one nailed clay board from (x0,y0) to (x1,y1)
+    const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); c.save(); c.translate(x0, y0); c.rotate(a);
+    c.fillStyle = 'rgba(25,8,35,.35)'; rr(c, 1, 2.5, L, th, 2.5); c.fill();
+    const col = ['#b07a46', '#a06c3b', '#bc8550'][Math.floor(hash(seed) * 3)]; c.fillStyle = col; rr(c, 0, 0, L, th, 2.5); c.fill();
+    c.strokeStyle = 'rgba(70,35,10,.45)'; c.lineWidth = 0.8; for (let i = 0; i < 3; i++) { const yy = th * (0.3 + 0.2 * i); c.beginPath(); c.moveTo(4 + hash(seed + i) * 6, yy); c.lineTo(L - 4 - hash(seed + i + 9) * 8, yy + (hash(seed + i + 3) - 0.5)); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.18)'; rr(c, 2, 1, L - 4, th * 0.22, 1); c.fill();
+    for (const nx of [4, L - 4]) { c.fillStyle = '#3a3a44'; c.beginPath(); c.arc(nx, th / 2, 1.5, 0, TAU); c.fill(); c.fillStyle = '#9aa0b0'; c.beginPath(); c.arc(nx - 0.4, th / 2 - 0.4, 0.6, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  function boarded(c, x, y, w, h, seed) { // a machine the last owner boarded up: dusty, planks nailed across, a hand-painted sign
+    c.fillStyle = 'rgba(58,44,40,.55)'; rr(c, x, y, w, h, 8); c.fill();
+    c.fillStyle = 'rgba(120,110,95,.35)'; for (let i = 0; i < 6; i++) { ell(c, x + 6 + hash(seed + i) * (w - 12), y + 8 + hash(seed + i + 20) * (h - 16), 4 + hash(i + seed) * 6, 3 + hash(seed + i + 5) * 4); c.fill(); }
+    const th = Math.max(7, Math.min(12, w * 0.22)), n = h > w * 1.6 ? 3 : 2;
+    for (let i = 0; i < n; i++) { const yy = y + h * (i + 0.6) / (n + 0.2); plank(c, x - 3, yy - th / 2 + (hash(seed + i) - 0.5) * 6, x + w + 3, yy + th / 2 + (hash(seed + i + 7) - 0.5) * 10, th, seed + i * 11); }
+    plank(c, x + 2, y + 4, x + w - 2, y + Math.min(h - 4, w * 1.4), th * 0.9, seed + 99);
+    // cobweb in the corner
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 0.7; const cx = x + 2, cy = y + 2, R = Math.min(14, w * 0.4);
+    for (let i = 0; i <= 4; i++) { const a = i / 4 * Math.PI / 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
+    for (const k of [0.45, 0.8]) { c.beginPath(); for (let i = 0; i <= 4; i++) { const a = i / 4 * Math.PI / 2; const px = cx + Math.cos(a) * R * k, py = cy + Math.sin(a) * R * k; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.stroke(); }
+    const fs = Math.max(7, Math.min(11, w / 5.5)); c.save(); c.translate(x + w / 2, y + h * 0.5); c.rotate(-0.12);
+    const tw = Math.min(w + 6, fs * 8.6); blob(c, -tw / 2, -fs * 1.05, tw, fs * 2.1, 3, '#f1e3c4', { prints: false });
+    txt(c, 'NEEDS', 0, -fs * 0.05, '#8a1c1c', fs * 0.85); txt(c, 'REPAIR', 0, fs * 0.85, '#8a1c1c', fs * 0.85); c.restore();
+  }
+  function flooded(c, x, y, w, h, now) { // standing water over a machine the storm got
+    c.fillStyle = 'rgba(64,140,200,.42)'; rr(c, x, y + h * 0.35, w, h * 0.65, 8); c.fill();
+    c.strokeStyle = 'rgba(220,245,255,.7)'; c.lineWidth = 1.2; const q = tq(now);
+    for (let i = 0; i < 3; i++) { const yy = y + h * (0.5 + 0.15 * i), off = Math.sin(q * 2 + i) * 3; c.beginPath(); c.moveTo(x + 4, yy); for (let xx = x + 4; xx <= x + w - 4; xx += 6) c.lineTo(xx, yy + Math.sin((xx - x) / 5 + q * 3 + i) * 1.4 + off * 0.2); c.stroke(); }
+  }
+  // the floor: old grime (a fixer-upper), flood water, and windows along the back wall (boarded until the place is fixed)
+  function lgrad(c, x0, y0, x1, y1, stops) { if (!c.createLinearGradient) return stops[stops.length - 1][1]; const g = c.createLinearGradient(x0, y0, x1, y1); if (!g || !g.addColorStop) return stops[stops.length - 1][1]; for (const [k, col] of stops) g.addColorStop(k, col); return g; } // (a test canvas may have no gradients)
+  function sitFloor(c, o) {
+    const T = o.T, p = o.plot;
+    if (o.grime > 0) { c.save(); c.beginPath(); c.rect(p.x0 * T, p.y0 * T, (p.x1 - p.x0) * T, (p.y1 - p.y0) * T); c.clip();
+      const n = Math.round(70 * o.grime); for (let i = 0; i < n; i++) { const gx = (p.x0 + hash(i * 3 + 1) * (p.x1 - p.x0)) * T, gy = (p.y0 + hash(i * 7 + 2) * (p.y1 - p.y0)) * T, r = 8 + hash(i + 5) * 22;
+        c.fillStyle = `rgba(${90 + Math.floor(hash(i) * 30)},${70 + Math.floor(hash(i + 1) * 20)},40,${0.13 + 0.12 * hash(i + 9)})`; ell(c, gx, gy, r, r * (0.5 + hash(i + 4) * 0.4), hash(i + 2) * 3); c.fill(); }
+      c.strokeStyle = 'rgba(60,40,30,.25)'; c.lineWidth = 1.2; for (let i = 0; i < Math.round(14 * o.grime); i++) { const gx = (p.x0 + hash(i * 5 + 3) * (p.x1 - p.x0)) * T, gy = (p.y0 + hash(i * 11 + 4) * (p.y1 - p.y0)) * T; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + 10 + hash(i) * 18, gy + (hash(i + 3) - 0.5) * 14); c.lineTo(gx + 16 + hash(i + 1) * 20, gy + 6); c.stroke(); }
+      c.restore(); }
+    if (o.flood) { const F = o.flood, fx = F.x0 * T, fy = F.y0 * T, fw = (F.x1 - F.x0) * T, fh = (F.y1 - F.y0) * T; c.save();
+      c.fillStyle = lgrad(c, fx, 0, fx + fw, 0, [[0, 'rgba(70,150,210,.25)'], [0.12, 'rgba(60,135,200,.5)'], [1, 'rgba(40,110,180,.58)']]); c.beginPath(); c.moveTo(fx + 10, fy); for (let yy = fy; yy <= fy + fh; yy += 14) c.lineTo(fx + 6 * Math.sin(yy / 17) + 4, yy); c.lineTo(fx + fw, fy + fh); c.lineTo(fx + fw, fy); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(225,246,255,.55)'; c.lineWidth = 1.4; for (let i = 0; i < Math.round(fw * fh / 2600); i++) { const rx = fx + 14 + hash(i * 13 + 1) * (fw - 24), ry = fy + 8 + hash(i * 17 + 5) * (fh - 16); c.beginPath(); c.ellipse(rx, ry, 7 + hash(i) * 8, 2.5 + hash(i + 2) * 2, 0, 0.2, Math.PI - 0.2); c.stroke(); }
+      blob(c, fx + fw / 2 - 58, fy + fh / 2 - 13, 116, 26, 8, '#1c5d8c', { prints: false }); txt(c, '\u{1F30A} FLOODED', fx + fw / 2, fy + fh / 2 + 5, '#e6f6ff', 13); c.restore(); }
+    if (o.windows) { const W = o.windows, n = W.n, span = (p.x1 - p.x0) * T, ww = 46, wh = 26;
+      for (let i = 0; i < n; i++) { const wx = p.x0 * T + span * (i + 0.5) / n - ww / 2, wy = 1, bd = i < W.boarded;
+        c.fillStyle = 'rgba(25,8,35,.35)'; rr(c, wx + 1, wy + 3, ww, wh, 4); c.fill(); c.fillStyle = '#5a3a6e'; rr(c, wx - 2, wy - 1, ww + 4, wh + 4, 5); c.fill();
+        if (!bd) { c.fillStyle = lgrad(c, wx, wy, wx + ww, wy + wh, [[0, '#bfe9ff'], [1, '#6fb6e8']]); rr(c, wx + 2, wy + 1, ww - 4, wh, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(wx + 8, wy + wh); c.lineTo(wx + 18, wy + 1); c.lineTo(wx + 24, wy + 1); c.lineTo(wx + 14, wy + wh); c.fill(); c.fillStyle = '#5a3a6e'; c.fillRect(wx + ww / 2 - 1.2, wy + 1, 2.4, wh); }
+        else { c.fillStyle = '#2a1d24'; rr(c, wx + 2, wy + 1, ww - 4, wh, 3); c.fill(); plank(c, wx - 3, wy + 5, wx + ww + 3, wy + 9, 7, i * 5 + 1); plank(c, wx - 3, wy + wh - 6, wx + ww + 2, wy + wh - 11, 7, i * 5 + 2); plank(c, wx + 3, wy + 2, wx + ww - 4, wy + wh - 2, 6, i * 5 + 3); } }
+    }
+  }
   // ---- floor + walls. Tile patterns are tiny cached canvases used as repeating fills.
   const floorPat = {}, wallCache = {};
   function tilePattern(c, inside) {
@@ -1005,6 +1055,6 @@
   root.Clay = {
     hash, shade, rr, ell, jit, tq, blob, lane, laneSprite, pin, ball, lights, person, tablet, setCalm(v) { calm = !!v; },
     PIN_POS, PIN_KEEP, bowler, bowlScene, sliceTimeline, pinPlan, pinsAt, ballAt, trail, hood, sweepBar, puff, sparkle, burst, confetti, shout,
-    item, mini, staff, pigeon, litter, bit, ghost, badge, bubble, broken, wear, floor,
+    item, mini, staff, pigeon, litter, bit, ghost, badge, bubble, broken, wear, floor, boarded, flooded, sitFloor, plank, lgrad,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

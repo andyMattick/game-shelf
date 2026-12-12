@@ -464,3 +464,55 @@ body.hud-more #btn-more { --c: var(--accent); --e: #8f5a00; color: #2b1b00; }
 .earncard .eon { display: inline-block; color: #7dffb0; font-weight: 900; margin-right: 8px; vertical-align: middle; }
 .earncard .btns { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .incrow { text-align: left; } .incrow b { text-align: right; }
+
+/* ---- Starting situations (Dec 11 2026): the pick screen, the opening goals, League HQ's countdown and Get ready list.
+   Art direction: scenario tickets like a management sim's map select: chunky clay cards with a round badge, a coloured
+   band for the difficulty, the story in warm type and a Start pill. Cheap would be: grey boxes, a wall of text. */
+#modalcard.sitcardm { width: min(40rem, 96vw); }
+.sitpick h2 { margin: 0 0 .15rem; }
+.sitpick .sit-m { margin: 0 0 .6rem; color: var(--muted); font-size: .92rem; }
+.sitlist { display: flex; flex-direction: column; gap: .55rem; }
+.card .sitcard { display: grid; grid-template-columns: 3.1rem 1fr auto; margin: 0; align-items: center; gap: .65rem; width: 100%; text-align: left; padding: .6rem .7rem .65rem .6rem;
+  border-radius: 1.1rem; --c: var(--panel2); border-left: .5rem solid var(--sitc, #62dba3); min-height: 44px; }
+.sitcard.first { box-shadow: 0 0 0 .18rem var(--accent), inset 0 .16rem 0 rgba(255,255,255,.24), 0 .2rem 0 var(--e); }
+.sitcard:has(.d-easy) { --sitc: #62dba3; } .sitcard:has(.d-normal) { --sitc: #ffc23d; } .sitcard:has(.d-hard) { --sitc: #ff6b7f; }
+.sit-i { width: 3rem; height: 3rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.75rem; background: radial-gradient(circle at 35% 30%, #fff6, #fff1 60%), var(--panel3); box-shadow: inset 0 -.2rem 0 #0004, 0 .15rem 0 #0005; }
+.sit-b { display: flex; flex-direction: column; min-width: 0; }
+.sit-n { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: 1.08rem; font-weight: 900; color: var(--accent); line-height: 1.15; }
+.sit-d { font-style: normal; font-size: .7rem; font-weight: 900; letter-spacing: .03rem; text-transform: uppercase; padding: .08rem .45rem; border-radius: .5rem; color: #2a1a00; background: var(--sitc, #62dba3); }
+.sit-s { font-size: .88rem; font-weight: 600; line-height: 1.28; color: var(--ink); margin: .18rem 0 .1rem; }
+.sit-w { display: flex; flex-wrap: wrap; gap: .2rem .3rem; }
+.sit-w i { font-style: normal; font-size: .76rem; font-weight: 700; color: #f6dcc4; background: #0003; border-radius: .45rem; padding: .08rem .42rem; }
+.sit-go { align-self: center; background: var(--accent2); color: #fff; border-radius: .8rem; padding: .4rem .65rem; font-size: .9rem; font-weight: 900; white-space: nowrap; box-shadow: 0 .15rem 0 #8c2a12; }
+.sit-row { display: flex; gap: .5rem; justify-content: center; margin-top: .7rem; }
+.sit-row button { min-height: 44px; }
+.sit-rnd { --c: var(--accent); --e: #8f5a00; color: #2b1b00; }
+@media (max-width: 560px) { .card .sitcard { grid-template-columns: 2.6rem 1fr; } .sit-i { width: 2.5rem; height: 2.5rem; font-size: 1.45rem; } .sit-go { display: none; } .sit-s { font-size: .86rem; } }
+@media (max-height: 520px) { .sitlist { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; } .card .sitcard { display: block; padding: .5rem .55rem .55rem; border-left-width: .4rem; }
+  .sit-i { float: left; width: 2.1rem; height: 2.1rem; font-size: 1.2rem; margin: 0 .4rem .1rem 0; } .sit-n { font-size: .98rem; min-height: 2.1rem; } .sit-go { display: none; } .sit-s { font-size: .84rem; clear: left; } .sit-w i { font-size: .74rem; }
+  .sitpick h2 { font-size: 1.2rem; margin: 0; } .sitpick .sit-m { display: none; } #modalcard.sitcardm { width: min(52rem, 98vw); padding-top: .6rem !important; } .sit-row { margin-top: .5rem; } }
+.sitstory { margin: 0 0 .35rem; font-size: .82rem; font-style: italic; color: var(--muted); text-align: left; }
+.sit-miss { text-align: left; margin: .2rem 0 .6rem 1.2rem; padding: 0; }
+#modalcard #sit-short, #modalcard #sit-cancel { min-height: 48px; flex-direction: column; align-items: center; justify-content: center; }
+#modalcard #sit-short small, #modalcard #sit-cancel small { display: block; font-size: .8rem; font-weight: 700; opacity: .9; }
+.goal.sitgoal { border: 2px solid #ffc23d66; }
+.sitban { font-weight: 900; color: #2a1a00; background: var(--accent); border-radius: .5rem; padding: .2rem .5rem; margin: .15rem 0 .35rem; }
+.getready { background: #0002; border-radius: .6rem; padding: .3rem .4rem; margin-bottom: .4rem; }
+.getready .gr-h { font-weight: 900; font-size: .9rem; margin-bottom: .15rem; }
+.gr-row { border-top: 1px solid #ffffff1a; padding: .2rem 0; }
+.gr-row:first-of-type { border-top: 0; }
+.gr-t { font-size: .85rem; }
+.gr-row.ok .gr-t { color: var(--good); }
+.gr-m { font-size: .8rem; color: #ffd2b8; padding-left: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.gr-m.ok { color: var(--good); }
+.gr-m .getmiss { min-height: 32px; }
+#sitbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 7; display: none; min-height: 40px; max-width: calc(100% - 140px); padding: .3rem .8rem; border-radius: 1rem;
+  --c: #2f7d4f; --e: #164a2c; color: #fff; font-weight: 900; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sitbar.on { display: block; }
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) { #sitbar { bottom: 66px; left: 10px; right: 62px; transform: none; max-width: none; font-size: .9rem; text-align: center; } }
+@media (max-height: 520px) { #sitbar { bottom: auto; top: 8px; left: auto; right: 62px; max-width: 46%; } }
+.getready.big { text-align: left; max-height: 55vh; overflow-y: auto; }
+.getready.big .gr-t { font-size: .95rem; } .getready.big .gr-m { font-size: .88rem; } #sitbar.warn { --c: #b5532b; --e: #6e2a10; }
+.quirk { display: inline-block; font-size: .78rem; font-weight: 800; color: #2a1a00; background: #ffd98a; border-radius: .45rem; padding: 0 .35rem; margin-left: .25rem; white-space: nowrap; }
+.card .gr-m { flex-wrap: nowrap; justify-content: space-between; padding: .15rem 0 .15rem 1rem; }
+.card .gr-m .getmiss, .goal .gr-m .getmiss { width: auto; flex: none; display: inline-flex; margin: 0 0 0 .4rem; min-height: 44px; padding: .2rem .65rem; font-size: .82rem; }

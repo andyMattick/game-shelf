@@ -51,6 +51,15 @@
     // a daily wage is worth pushing when yesterday's profit covers it, or the till holds about ten days of it (playtest, Dec 2026)
     const lastNet = s.lastReport ? s.lastReport.net : 0, canPay = (w) => cash >= w * 10 || (lastNet >= w && cash >= w * 4);
 
+    // --- starting situations (Dec 11 2026): the opening step that needs the player
+    { const P = Sim.sitProgress(s);
+      if (P && s.sit.star && !s.sit.star.ok && !s.sit.star.gone && s.day >= 2) { const q = s.staff.find(x => x.id === s.sit.star.id); if (q) add({ id: 'sit-rosa', pri: s.day >= s.sit.star.by ? 92 : 80, icon: '\u{1F31F}', title: 'Give Rosa a raise: she leaves after day ' + s.sit.star.by + ' otherwise', why: 'Rosa is your star desk clerk (skill 5). A raise is $5 a day.', act: { k: 'raise', id: q.id }, label: 'Give the raise', focus: { x: q.x, y: q.y } }); }
+      if (P && P.ready) { const b = P.ready.find(x => !x.ready); if (b && b.day - s.day <= 2) { const m = b.missing[0], r = m && m.r;
+        const act = !r ? null : r.k === 'ball' ? { k: 'data', tab: 'balls' } : r.k === 'shoe' ? { k: 'data', tab: 'shoes' } : r.k === 'menu' ? { k: 'data', tab: 'snacks' } : r.k === 'obj' ? { k: 'tool', type: r.type } : r.k === 'staff' ? { k: 'staff', type: r.type } : null;
+        add({ id: 'sit-ready-' + b.id, pri: b.day <= s.day ? 93 : 84, icon: '\u{1F4C5}', title: 'Get ready for ' + b.title + ' (' + b.when + '): ' + b.missing.length + ' thing' + (b.missing.length > 1 ? 's' : '') + ' missing', why: 'Still missing: ' + b.missing.map(q => q.label + ' (' + q.have + '/' + q.need + ')').join(', ') + '. The last owner booked it; get it ready or choose to cancel or run it short-handed when they arrive.', act, label: 'Get what\'s missing' }); } }
+      if (P && (P.id === 'rival' || (P.id === 'nightowl' && !Sim.sitShut(s))) && !P.goals.find(g => g.id === 'theme' || g.id === 'cosmic').done && Sim.promoStatus(s, 'theme').ok && s.cash >= Sim.PROMOS.theme.cost + 200) add({ id: 'sit-theme', pri: 66, icon: P.icon, title: P.id === 'rival' ? 'Answer MegaBowl with a Theme Night (' + money(Sim.PROMOS.theme.cost) + ')' : 'Run a Theme Night for the night owls (' + money(Sim.PROMOS.theme.cost) + ')', why: 'An opening goal: glow bowling lifts the buzz' + (P.id === 'rival' ? ' and wins some of the town back from MegaBowl.' : '.'), act: { k: 'promo', id: 'theme' }, label: 'Run it' });
+    }
+
     if (!lanes.length) {
       add({ id: 'build-lane', pri: 100, icon: '\u{1F3B3}', title: 'Build your first Bowling Lane (' + money(Sim.costOf(s, 'lane')) + ')', why: 'No lane, no guests. Pick the lane in the Fun tab, drag it onto the floor, then press ✓ Buy.', act: { k: 'tool', type: 'lane' }, label: 'Pick it up' });
       return finish(out);
@@ -107,7 +116,7 @@
       add({ id: 'orphans-' + role, pri: 85, icon: '\u{1F4CB}', title: mine[0].from.split(' ')[0] + ' ' + (mine[0].why || 'left') + ': ' + n + ' job' + (n > 1 ? 's' : '') + ' you gave ' + (n > 1 ? 'need' : 'needs') + ' a new ' + nm.toLowerCase() + (c ? ': hand ' + (n > 1 ? 'them' : 'it') + ' to ' + c.name.split(' ')[0] : ''), jobs: mine.map(j => Sim.jobText(s, j)),
         why: (n > 1 ? 'They are' : 'It is') + ' waiting: ' + mine.map(j => Sim.jobText(s, j)).join(', ') + '. ' + (c ? c.name + ' is ' + (c.now ? 'on now' : 'in ' + whenShort(c.when)) + '.' : 'Nobody else does that job yet: hire a ' + nm + '.'),
         act: c ? { k: 'reassign', role, staff: c.id } : bc && canPay(bc.c.wage) ? { k: 'hire', type: role, idx: bc.idx } : { k: 'staff' }, label: c ? 'Hand to ' + c.name.split(' ')[0] : bc && canPay(bc.c.wage) ? 'Hire a ' + nm : 'Staff', focus: at || null }); }
-    for (const o of s.objects) if (o.closed) add({ id: 'restore-' + o.id, pri: 93, icon: '\u{1F6A7}', title: nameOf(s, o) + ' was left too long and is CLOSED: restore it (' + money(Sim.restoreCost(o)) + ')', why: 'Broken, wrecked or filthy for two days, it shut down. A repair will not do now: it needs restoring. Guests notice closed things.', act: cash >= Sim.restoreCost(o) ? { k: 'restore', id: o.id } : null, label: 'Restore ' + money(Sim.restoreCost(o)), focus: focusOf(o) });
+    for (const o of s.objects) if (o.closed) add({ id: 'restore-' + o.id, pri: 93, icon: '\u{1F6A7}', title: o.flood ? nameOf(s, o) + ' is flooded: reopen it (' + money(Sim.restoreCost(o)) + ', the insurance pays a share back)' : nameOf(s, o) + ' was left too long and is CLOSED: restore it (' + money(Sim.restoreCost(o)) + ')', why: o.flood ? 'The storm flooded it. Each machine you reopen drains some of the water and the insurer pays a share of the claim.' : 'Broken, wrecked or filthy for two days, it shut down. A repair will not do now: it needs restoring. Guests notice closed things.', act: cash >= Sim.restoreCost(o) ? { k: 'restore', id: o.id } : null, label: 'Restore ' + money(Sim.restoreCost(o)), focus: focusOf(o) });
     if ((s.buzz || 0) < 50 && s.day >= 2) { const id = Sim.promoStatus(s, 'theme').ok ? 'theme' : Sim.promoStatus(s, 'promo').ok ? 'promo' : null, P = id && Sim.PROMOS[id];
       add({ id: 'buzz', pri: s.buzz < 30 ? 86 : 66, icon: '\u{1F4E3}', title: 'Buzz is fading (' + Math.round(s.buzz) + '): fewer guests come to a stale place' + (P ? '. Run a ' + P.name + ' (' + money(P.cost) + ')' : ''), why: 'Buzz drops every day nothing new happens. New attractions, events, bookings, theme nights and promotions bring it back. At ' + Math.round(s.buzz) + ' buzz, arrivals are at ' + Math.round(Sim.buzzMult(s) * 100) + '%.', act: P && cash >= P.cost ? { k: 'promo', id } : null, label: P ? 'Run it ' + money(P.cost) : '' }); }
     if ((s.lastTheft || 0) >= 2 || ((s.stolen && s.stolen.today) || 0) >= 2) {
@@ -131,8 +140,8 @@
     for (const o of s.objects) {
       if (!o.broken || DEFS[o.type].kind === 'decor' || o.repairing || queued.has(o.id)) continue;
       add({ id: 'repair-' + o.id, pri: (o.type === 'lane' ? 90 : 76) - (handy ? 30 : 0), icon: '\u{1F527}', title: nameOf(s, o) + ' is broken' + (handy ? ' and the Handyman has not got to it yet' : ' and nobody is repairing it'),
-        why: 'Broken attractions earn nothing and annoy guests. A quick repair costs $75 now' + (handy ? '.' : '; a Handyman (Staff tab) would do it for you all day.'),
-        act: cash >= 75 ? { k: 'repair', id: o.id } : null, label: 'Repair $75', focus: focusOf(o) });
+        why: (o.derelict ? 'The last owner boarded it up: it earns nothing until it is repaired. ' : 'Broken attractions earn nothing and annoy guests. ') + 'A repair costs ' + money(Sim.repCost(o)) + ' now' + (handy ? (o.derelict ? ', or the Handyman does it for free (a long job).' : '.') : '; a Handyman (Staff tab) would do it for you all day.'),
+        act: cash >= Sim.repCost(o) ? { k: 'repair', id: o.id } : null, label: 'Repair ' + money(Sim.repCost(o)), focus: focusOf(o) });
     }
     if (!handy && (s.objects.some(o => o.broken) || s.stats.breakdowns >= 2)) {
       const bc = bestCandidate(s, 'handyman');
@@ -358,7 +367,7 @@
       case 'buy': { const r = Sim.buyStock(s, 'shoe', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' pair(s) of shoes.'); }
       case 'ball': { const r = Sim.buyStock(s, 'ball', act.key, act.n || 1); if (r.ok) noteRestock(s); return res(r, 'Bought ' + (act.n || 1) + ' x ' + act.key + ' lb ball(s).'); }
       case 'prize': { const r = Sim.buyPrize(s, act.id, Sim.PRIZE_LOT); if (r.ok) noteRestock(s); return res(r, 'Prize shelf restocked.'); }
-      case 'repair': return res(Sim.repairManual(s, act.id), 'Repaired for $75.');
+      case 'repair': { const o = s.objects.find(q => q.id === act.id), c = Sim.repCost(o); return res(Sim.repairManual(s, act.id), 'Repaired for ' + money(c) + '.'); }
       case 'menu': Sim.setMenu(s, act.id, true); noteRestock(s); return { ok: true, msg: 'Added to the menu.' };
       case 'hire': return res(Sim.hire(s, act.type, act.idx, act.shift), 'Hired!');
       case 'raise': return res(Sim.raiseStaff(s, act.id), 'Raise given: stress is down.');
@@ -973,6 +982,7 @@
       if (first) return out(Object.assign({ kind: 'contract', icon: '\u{1F91D}', title: 'First contract fulfilled! ' + ev.title + ' for ' + ev.client, line }, pos));
       win(s, '\u{1F4DE}', ev.title + ' for ' + ev.client + ': ' + (great ? 'great' : 'done') + ' (' + line + ')'); return null;
     }
+    if (ev.type === 'sit' && ev.stage === 'goal') { const D = s.sit && Sim.SITUATIONS[s.sit.id]; return out({ kind: 'sit', icon: D ? D.icon : '\u2705', title: ev.text, line: ev.big ? '' : 'opening goal done', x: ev.x === undefined ? at.x : ev.x, y: ev.y === undefined ? at.y : ev.y, big: !!ev.big }); } // starting situations (Dec 11 2026)
     if (ev.type === 'tourney') { const first = !F.tourney; F.tourney = 1;
       return out({ kind: 'tourney', icon: '\u{1F3C6}', title: (first ? 'Your first tournament is complete!' : 'Tournament complete!') + ' ' + ev.champion + ' wins', line: ev.total + ' pins · buzz up', x: ev.x === undefined ? at.x : ev.x, y: ev.y === undefined ? at.y : ev.y, guests: ev.guests || [] }); }
     if (ev.type === 'star') return out({ kind: 'star', icon: '⭐', title: 'Star ' + ev.n + ' earned!', line: ev.unlocks ? 'unlocked: ' + ev.unlocks : '' });
