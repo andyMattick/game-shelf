@@ -11,6 +11,9 @@
  * question 2 of 3 witnesses (2 hours each). Every witness gives a clue to the next city on the trail, and some describe
  * the thief. You fly to one of four cities (the hours depend on the distance); a wrong city costs the hours and you
  * stay put. At the last city (the hideout) you raid: with a warrant for the right suspect you win.
+ * Hints (Andy, Dec 12, 2026): every hint step a detective opens costs case-clock hours, growing over the whole case:
+ * the first costs 1 hour, the second 2, the third 3... (`hintCost`). Each detective keeps their own count; a step paid
+ * for once can be read again for free. A hint is an action, so it saves, replays and counts in the race order.
  * Race mode: two to four detectives chase the same thief on the same trail; whoever has used the fewest hours moves
  * next, and the first to make the arrest wins. Rival detectives can be bots.
  */
@@ -40,6 +43,13 @@ export const INTERVIEW_HOURS = 2;
 export const INTERVIEWS_PER_CITY = 2;
 /** a wrong city costs the flight there and the flight back */
 export const WRONG_FLIGHT_TRIPS = 2;
+/** the price of the next hint: 1 hour for the first of the case, then 2, 3... (one count per detective) */
+export const hintCost = (p: Player): number => (p.hints || []).length + 1;
+export const hintKey = (clue: string, tier: number) => `${clue}:${tier}`;
+/** has this detective paid for this hint step? (then reading it again is free) */
+export const hintPaid = (p: Player, clue: string, tier: number): boolean => (p.hints || []).includes(hintKey(clue, tier));
+/** the most hints a computer detective opens in a case: one rescue (Hint 1, then the country), only when stuck */
+export const BOT_HINT_MAX = 2;
 export const START_HOUR = 9; // the case starts on a Tuesday at 9 AM
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -51,9 +61,12 @@ export interface Player {
   name: string; bot: boolean; skill: number; cid: string;
   city: string; at: number; hours: number; visits: number[];
   notes: Note[]; flights: Flight[]; dead: string[]; warrant: string | null; status: Status; score: number;
+  /** hint steps paid for this case, as "clueId:tier" (tier 0 = Hint 1); their count sets the next price */
+  hints: string[]; hintHours: number;
 }
 export type Fx =
   | { k: 'interview'; p: number; site: number; clue: string; trait: TraitKey | null; value: string | null; h: number }
+  | { k: 'hint'; p: number; clue: string; tier: number; h: number; n: number }
   | { k: 'fly'; p: number; from: string; to: string; h: number; ok: boolean }
   | { k: 'warrant'; p: number; suspect: string | null }
   | { k: 'raid'; p: number; result: Status }
@@ -67,6 +80,7 @@ export interface State {
 }
 export type Action =
   | { t: 'interview'; site: number }
+  | { t: 'hint'; clue: string; tier: number }
   | { t: 'fly'; to: string }
   | { t: 'warrant'; suspect: string | null }
   | { t: 'raid' };
@@ -208,7 +222,7 @@ export function newGame(arg: number | NewGameOpts): State {
   const specs: PlayerSpec[] = o.players && o.players.length ? o.players.slice(0, 4) : [{ name: 'Detective', bot: false }];
   const players: Player[] = specs.map(s => ({
     name: s.name || 'Detective', bot: !!s.bot, skill: typeof s.skill === 'number' ? s.skill : D.skill, cid: s.cid || '',
-    city: trail[0], at: 0, hours: total, visits: [], notes: [], flights: [], dead: [], warrant: null, status: 'play', score: 0
+    city: trail[0], at: 0, hours: total, visits: [], notes: [], flights: [], dead: [], warrant: null, status: 'play', score: 0, hints: [], hintHours: 0
   }));
   return {
     v: VERSION, seed, rng: st0.rng, botSeed: hash(`bot:${seed}`), seq: 0,
@@ -263,6 +277,14 @@ export function check(st: State, pid: number, a: Action): string | null {
     case 'warrant':
       if (a.suspect !== null && !suspectById(a.suspect)) return 'No such suspect.';
       return null;
+    case 'hint': {
+      const k = clueById(a.clue);
+      if (!k || !p.notes.some(n => n.clue === a.clue)) return 'You have no such clue.';
+      if (!Number.isInteger(a.tier) || a.tier < 0 || a.tier >= k.hints.length) return 'No such hint.';
+      if (hintPaid(p, a.clue, a.tier)) return 'You already have this hint: reading it again is free.';
+      if (a.tier > 0 && !hintPaid(p, a.clue, a.tier - 1)) return 'Open the hints in order.';
+      return null;
+    }
     case 'raid':
       if (!isFinal(st, p)) return 'The hideout is not in this city.';
       return null;
@@ -277,6 +299,12 @@ export function legalActions(st: State, pid: number): Action[] {
   leg.sites.forEach((_, s) => { const a: Action = { t: 'interview', site: s }; if (!check(st, pid, a)) out.push(a); });
   for (const to of leg.options) { const a: Action = { t: 'fly', to }; if (!check(st, pid, a)) out.push(a); }
   if (isFinal(st, p)) out.push({ t: 'raid' });
+  // the next hint step of each clue heard in this city (each costs hintCost hours)
+  for (const n of p.notes.filter(n => n.leg === p.at && !n.clue.startsWith('final:'))) {
+    const k = clueById(n.clue); if (!k) continue;
+    const tier = k.hints.findIndex((_, t) => !hintPaid(p, n.clue, t));
+    if (tier >= 0) out.push({ t: 'hint', clue: n.clue, tier });
+  }
   return out;
 }
 
@@ -329,6 +357,15 @@ export function apply(st0: State, pid: number, a: Action): State {
       finish(st);
       break;
     }
+    case 'hint': {
+      const h = hintCost(p);
+      p.hints = [...(p.hints || []), hintKey(a.clue, a.tier)];
+      p.hintHours = (p.hintHours || 0) + h;
+      st.fx.push({ k: 'hint', p: pid, clue: a.clue, tier: a.tier, h, n: p.hints.length });
+      spend(st, pid, h);
+      finish(st);
+      break;
+    }
     case 'warrant':
       p.warrant = a.suspect;
       st.fx.push({ k: 'warrant', p: pid, suspect: a.suspect });
@@ -348,7 +385,7 @@ export function apply(st0: State, pid: number, a: Action): State {
 export function result(st: State) {
   return {
     over: st.over, winner: st.winner, culprit: st.culprit, artifact: st.artifact,
-    players: st.players.map(p => ({ name: p.name, bot: p.bot, status: p.status, hours: p.hours, score: p.score, stops: p.at + 1 }))
+    players: st.players.map(p => ({ name: p.name, bot: p.bot, status: p.status, hours: p.hours, score: p.score, stops: p.at + 1, hints: (p.hints || []).length, hintHours: p.hintHours || 0 }))
   };
 }
 
@@ -370,12 +407,16 @@ export function view(st: State, pid: number): State {
       })
     };
   });
-  v.players.forEach((p, i) => { if (i !== pid) { p.notes = []; p.warrant = p.warrant ? '?' : null; } });
-  v.fx = v.fx.filter(f => f.k !== 'interview' || f.p === pid);
+  v.players.forEach((p, i) => { if (i !== pid) { p.notes = []; p.warrant = p.warrant ? '?' : null; p.hints = (p.hints || []).map(() => '?'); } });
+  v.fx = v.fx.filter(f => f.k !== 'interview' || f.p === pid).map(f => (f.k === 'hint' && f.p !== pid ? { ...f, clue: '' } : f));
   return v;
 }
 
 /* ---------- the bot detective ---------- */
+/** the bot's roll for reading one clue: fixed for that clue, so it does not change while the bot opens hints */
+function readRoll(v: State, pid: number, clue: string): number {
+  return rand({ rng: hash(`${v.botSeed}:read:${pid}:${clue}`) | 0 });
+}
 function botRand(v: State, pid: number, salt: number): number {
   const st = { rng: hash(`${v.botSeed}:${v.seq}:${pid}:${salt}`) | 0 };
   return rand(st);
@@ -399,10 +440,21 @@ export function botAction(st: State, pid: number): Action {
   }
   if (canAsk) return { t: 'interview', site: free[Math.floor(botRand(v, pid, 3) * free.length)] };
   const open = leg.options.filter(c => !me.dead.includes(c));
+  const here = me.notes.filter(n => n.leg === me.at);
+  // can it read each clue? (a roll per clue that stays the same while it thinks, so paying for a hint is a real choice)
+  const reads = here.map(n => readRoll(v, pid, n.clue) < me.skill);
+  // stuck (it can read none of its clues): open hints, Hint 1 then the country, if it has hints and hours to spare
+  if (here.length && !reads.some(Boolean)) {
+    const n = here[0], k = clueById(n.clue);
+    const next = k ? [0, 1].find(t => t < k.hints.length && !hintPaid(me, n.clue, t)) : undefined;
+    if (next !== undefined && (me.hints || []).length < BOT_HINT_MAX && me.hours - hintCost(me) > 12) return { t: 'hint', clue: n.clue, tier: next };
+  }
   const votes: Record<string, number> = {};
-  me.notes.filter(n => n.leg === me.at).forEach((n, i) => {
+  here.forEach((n, i) => {
     const truth = cityOfClue(n.clue);
-    const read = truth && open.includes(truth) && botRand(v, pid, 10 + i) < me.skill ? truth : open[Math.floor(botRand(v, pid, 20 + i) * open.length)];
+    // with the country hint (tier 1) paid, it knows the country, and Hint 2's words single the city out
+    const hinted = hintPaid(me, n.clue, 1);
+    const read = truth && open.includes(truth) && (reads[i] || hinted) ? truth : open[Math.floor(botRand(v, pid, 20 + i) * open.length)];
     votes[read] = (votes[read] || 0) + 1;
   });
   let to = open[0], best = -1;

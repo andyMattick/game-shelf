@@ -3,18 +3,19 @@ import React, { useState } from 'react';
 import { TC } from '../ui/engine';
 import type { State, SiteType } from '../ui/engine';
 import { Skyline } from '../art/Skyline';
-import { clueText, clueHints, clueTopics, HINT_LABEL, HINT_MORE, traitPhrase, raidChecklist, CATEGORY_LABEL } from '../ui/text';
+import { clueText, clueHints, clueTopics, HINT_LABEL, HINT_MORE, fmtHours, traitPhrase, raidChecklist, CATEGORY_LABEL } from '../ui/text';
 import { Landmark, Anchor, Store, Compass, Search, Lightbulb, CheckCircle2, Lock, ShieldAlert, Siren, BookOpen, XCircle, UserSearch } from '../ui/icons';
 
 const ICON: Record<SiteType, React.FC<{ className?: string }>> = { museum: Landmark, harbor: Anchor, market: Store, archive: Compass };
 
 export const InvestigationHub: React.FC<{
   st: State; me: number; myTurn: boolean;
-  onInterview: (site: number) => void; onRaid: () => void; onAtlas: (q: string) => void; onWarrantTab: () => void; justAsked: number | null;
-}> = ({ st, me, myTurn, onInterview, onRaid, onAtlas, onWarrantTab, justAsked }) => {
+  onInterview: (site: number) => void; onHint: (clue: string, tier: number) => void; onRaid: () => void; onAtlas: (q: string) => void; onWarrantTab: () => void; justAsked: number | null;
+}> = ({ st, me, myTurn, onInterview, onHint, onRaid, onAtlas, onWarrantTab, justAsked }) => {
   const p = st.players[me], leg = st.legs[p.at], c = TC.cityById(p.city);
   const final = TC.isFinal(st, p);
-  const [hints, setHints] = useState<Record<number, number>>({}); // per witness: how many hint tiers are open
+  const [hints, setHints] = useState<Record<number, boolean>>({}); // per witness: are its paid hints shown
+  const cost = TC.hintCost(p), price = `costs ${fmtHours(cost)}`;
   const hour = (TC.START_HOUR + st.total - p.hours) % 24;
   const list = raidChecklist(st, me);
   const asked = p.visits.length;
@@ -78,7 +79,11 @@ export const InvestigationHub: React.FC<{
           const locked = !visited && asked >= 2;
           const note = p.notes.find(n => n.leg === p.at && n.site === i);
           const kws = note ? clueTopics(note.clue) : [];
-          const tiers = note ? clueHints(note.clue) : [], shown = Math.min(hints[i] || 0, tiers.length);
+          const tiers = note ? clueHints(note.clue) : [];
+          // the steps paid for (in order); only those are shown, and showing them again is free
+          let paid = 0; while (note && paid < tiers.length && TC.hintPaid(p, note.clue, paid)) paid++;
+          const shown = hints[i] ? paid : 0;
+          const buy = (tier: number) => { onHint(note!.clue, tier); setHints(h => ({ ...h, [i]: true })); };
           const cat = note && !note.clue.startsWith('final:') ? TC.clueById(note.clue)?.category : null;
           return (
             <article key={i} data-site={i} className={`rounded-2xl border overflow-hidden flex flex-col ${visited ? 'border-brass-600/60 bg-ink-850' : locked ? 'border-ink-700 bg-ink-900 opacity-70' : 'border-ink-600 bg-ink-850'} ${justAsked === i ? 'animate-pop' : ''}`}>
@@ -96,8 +101,8 @@ export const InvestigationHub: React.FC<{
                     <p className="font-type text-[15px] leading-relaxed text-paper-900">“{clueText(note.clue, note.city)}”</p>
                     {!note.clue.startsWith('final:') && (
                       <div className="flex flex-wrap gap-1.5 pt-1" data-tour="atlas">
-                        <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" data-hint-toggle onClick={() => setHints(h => ({ ...h, [i]: shown ? 0 : 1 }))} aria-expanded={shown > 0}>
-                          <Lightbulb className="w-4 h-4 text-brass-600" />{shown ? 'Hide hints' : 'Hint'}
+                        <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" data-hint-toggle disabled={!paid && !myTurn} onClick={() => (shown ? setHints(h => ({ ...h, [i]: false })) : paid ? setHints(h => ({ ...h, [i]: true })) : buy(0))} aria-expanded={shown > 0}>
+                          <Lightbulb className="w-4 h-4 text-brass-600" />{shown ? 'Hide hints' : paid ? 'Show hints' : `Hint (${price})`}
                         </button>
                         {kws.slice(0, 2).map(k => (
                           <button type="button" key={k} className="btn btn-paper text-sm py-1 px-3 min-h-[44px] max-w-full min-w-0" onClick={() => onAtlas(k)} title={`Look up “${k}” in the Atlas`}>
@@ -114,8 +119,8 @@ export const InvestigationHub: React.FC<{
                           </p>
                         ))}
                         {shown < tiers.length ? (
-                          <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" data-hint-more onClick={() => setHints(h => ({ ...h, [i]: shown + 1 }))}>
-                            <Lightbulb className="w-4 h-4 text-brass-600" />More: {HINT_MORE[shown] || 'next hint'} ({shown + 1} of {tiers.length})
+                          <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" data-hint-more disabled={!myTurn} onClick={() => buy(shown)}>
+                            <Lightbulb className="w-4 h-4 text-brass-600" />More: {HINT_MORE[shown] || 'next hint'} ({price})
                           </button>
                         ) : tiers.length > 1 && <p className="text-sm text-paper-700">That is every hint. Now match it to one of your flights on the map or in the Fly tab.</p>}
                       </div>

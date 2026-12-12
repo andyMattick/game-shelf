@@ -36,16 +36,21 @@ words are plain, the clues teach something true, and nothing is negative about t
 
 All-bot cases, a bot that questions 2 witnesses and reads each clue right with chance *s* (else guesses):
 
-| difficulty | guessing (s = 0) | careful (s = 0.6) | expert (s = 0.85) | hint reader |
-|---|---|---|---|---|
-| Rookie | 61% | 95% | 99% | 100% |
-| Detective | 39% | 91% | 99% | 100% |
-| Scholar | 21% | 87% | 99% | 100% |
+Hints cost hours (Andy, Dec 12, 2026: 1 hour for the first of the case, then 2, 3...). Re-measured, 2,000 solo
+cases a cell; old numbers (free hints) in brackets:
 
-Re-measured Dec 12, 2026 after the teaching hints, 3,000 solo cases a cell (the rules did not change; the small moves
-are sampling). The "hint reader" reads no clue, opens Hint 2 and flies to the city on the flight list in that country:
-the country alone leaves one flight in 93% of legs, and Hint 2's river or region word settles the rest. Hints are free,
-so a player who uses them always finds the trail; the clock and the warrant are still the challenge.
+| difficulty | guessing, no hints | careful, no hints | careful, at most 2 hints | expert, no hints | relies on hints, pays |
+|---|---|---|---|---|---|
+| Rookie | 61% (61%) | 91% (95%) | 94% | 98% (99%) | 100% (100%): 6 hints, 21 h |
+| Detective | 38% (39%) | 85% (91%) | 89% | 96% (99%) | 0% (100%): 8 hints, 36 h |
+| Scholar | 21% (21%) | 79% (87%) | 84% | 95% (99%) | 0% (100%): 9 hints, 45 h |
+
+"Relies on hints" reads no clue and opens Hint 1 and Hint 2 (the country) in every city. "At most 2 hints" is the
+computer detective: when it can read none of its clues it buys Hint 1 and the country once a case (about 1 hint and
+1.5 hours a case on average). The "no hints" columns moved down a few points because a bot's reading roll is now fixed
+per clue (before, it re-rolled after every move, so a misread clue was often read right on the next try); that makes
+paying for a hint a real choice. Relying on hints is safe only at Rookie (21 of its 32 spare hours); at Detective and
+Scholar it always runs the clock out.
 
 Targets: a careful reader almost always wins Rookie and usually wins Scholar; pure guessing mostly loses above Rookie.
 In 1,000 all-bot games, races of 2: seats win 43% / 53% (fair share 50%); races of 3: 35 / 34 / 30%; the detective

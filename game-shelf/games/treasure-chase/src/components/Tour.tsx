@@ -7,7 +7,7 @@ export type TourTab = 'witnesses' | 'fly' | 'warrant' | 'notes';
 export const TOUR: { id: string; title: string; target: string; text: string; tab?: TourTab; wait?: 'act' }[] = [
   { id: 'map', title: 'Your map', target: '[data-tour="map"]', text: 'The gold star is where you are. The red pins are the four cities you can fly to next. One of them is where the thief went.' },
   { id: 'ask', title: 'Question a witness', target: '[data-tour="witnesses"]', tab: 'witnesses', text: 'Each witness takes 2 hours and gives a clue about the next city. Try it now: tap Question on any witness.', wait: 'act' },
-  { id: 'clue', title: 'Solve the clue', target: '[data-site]', tab: 'witnesses', text: 'Read the clue. Stuck? Tap Hint to learn where to look, then More for the country. Tap a name to read about it in the Atlas. Neither names the city: you make the match.' },
+  { id: 'clue', title: 'Solve the clue', target: '[data-site]', tab: 'witnesses', text: 'Read the clue. Stuck? Tap Hint to learn where to look, then More for the country. Hints cost hours: 1 for the first, then 2, then 3. Tapping a name to read about it in the Atlas is free.' },
   { id: 'clock', title: 'The clock', target: '[data-tour="clock"]', text: 'Everything takes hours. A wrong city costs the flight there and back, so read the clues first.' },
   { id: 'fly', title: 'Fly after the thief', target: '[data-tour="tab-fly"]', text: 'When you know the city, open Fly (or tap its pin on the map) and book the flight.' },
   { id: 'warrant', title: 'The warrant', target: '[data-tour="tab-warrant"]', text: 'Some witnesses describe the thief. Match those words here to find the one suspect who fits.' },

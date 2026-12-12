@@ -1,8 +1,25 @@
 var TreasureChase = (() => {
   var __defProp = Object.defineProperty;
+  var __defProps = Object.defineProperties;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
   var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+  var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -21,6 +38,7 @@ var TreasureChase = (() => {
   var index_exports = {};
   __export(index_exports, {
     ARTIFACTS: () => ARTIFACTS,
+    BOT_HINT_MAX: () => BOT_HINT_MAX,
     CITIES: () => CITIES,
     DAYS: () => DAYS,
     DIFF: () => DIFF,
@@ -44,6 +62,9 @@ var TreasureChase = (() => {
     distanceKm: () => distanceKm,
     flightHours: () => flightHours,
     hash: () => hash,
+    hintCost: () => hintCost,
+    hintKey: () => hintKey,
+    hintPaid: () => hintPaid,
     isFinal: () => isFinal,
     isOver: () => isOver,
     knownTraits: () => knownTraits,
@@ -3618,6 +3639,10 @@ var TreasureChase = (() => {
   var INTERVIEW_HOURS = 2;
   var INTERVIEWS_PER_CITY = 2;
   var WRONG_FLIGHT_TRIPS = 2;
+  var hintCost = (p) => (p.hints || []).length + 1;
+  var hintKey = (clue, tier) => `${clue}:${tier}`;
+  var hintPaid = (p, clue, tier) => (p.hints || []).includes(hintKey(clue, tier));
+  var BOT_HINT_MAX = 2;
   var START_HOUR = 9;
   var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   var CITY = {};
@@ -3777,7 +3802,9 @@ var TreasureChase = (() => {
       dead: [],
       warrant: null,
       status: "play",
-      score: 0
+      score: 0,
+      hints: [],
+      hintHours: 0
     }));
     return {
       v: VERSION,
@@ -3839,6 +3866,14 @@ var TreasureChase = (() => {
       case "warrant":
         if (a.suspect !== null && !suspectById(a.suspect)) return "No such suspect.";
         return null;
+      case "hint": {
+        const k = clueById(a.clue);
+        if (!k || !p.notes.some((n) => n.clue === a.clue)) return "You have no such clue.";
+        if (!Number.isInteger(a.tier) || a.tier < 0 || a.tier >= k.hints.length) return "No such hint.";
+        if (hintPaid(p, a.clue, a.tier)) return "You already have this hint: reading it again is free.";
+        if (a.tier > 0 && !hintPaid(p, a.clue, a.tier - 1)) return "Open the hints in order.";
+        return null;
+      }
       case "raid":
         if (!isFinal(st, p)) return "The hideout is not in this city.";
         return null;
@@ -3858,6 +3893,12 @@ var TreasureChase = (() => {
       if (!check(st, pid, a)) out.push(a);
     }
     if (isFinal(st, p)) out.push({ t: "raid" });
+    for (const n of p.notes.filter((n2) => n2.leg === p.at && !n2.clue.startsWith("final:"))) {
+      const k = clueById(n.clue);
+      if (!k) continue;
+      const tier = k.hints.findIndex((_, t) => !hintPaid(p, n.clue, t));
+      if (tier >= 0) out.push({ t: "hint", clue: n.clue, tier });
+    }
     return out;
   }
   function spend(st, pid, h) {
@@ -3916,6 +3957,15 @@ var TreasureChase = (() => {
         finish(st);
         break;
       }
+      case "hint": {
+        const h = hintCost(p);
+        p.hints = [...p.hints || [], hintKey(a.clue, a.tier)];
+        p.hintHours = (p.hintHours || 0) + h;
+        st.fx.push({ k: "hint", p: pid, clue: a.clue, tier: a.tier, h, n: p.hints.length });
+        spend(st, pid, h);
+        finish(st);
+        break;
+      }
       case "warrant":
         p.warrant = a.suspect;
         st.fx.push({ k: "warrant", p: pid, suspect: a.suspect });
@@ -3937,7 +3987,7 @@ var TreasureChase = (() => {
       winner: st.winner,
       culprit: st.culprit,
       artifact: st.artifact,
-      players: st.players.map((p) => ({ name: p.name, bot: p.bot, status: p.status, hours: p.hours, score: p.score, stops: p.at + 1 }))
+      players: st.players.map((p) => ({ name: p.name, bot: p.bot, status: p.status, hours: p.hours, score: p.score, stops: p.at + 1, hints: (p.hints || []).length, hintHours: p.hintHours || 0 }))
     };
   }
   function view(st, pid) {
@@ -3961,10 +4011,14 @@ var TreasureChase = (() => {
       if (i !== pid) {
         p.notes = [];
         p.warrant = p.warrant ? "?" : null;
+        p.hints = (p.hints || []).map(() => "?");
       }
     });
-    v.fx = v.fx.filter((f) => f.k !== "interview" || f.p === pid);
+    v.fx = v.fx.filter((f) => f.k !== "interview" || f.p === pid).map((f) => f.k === "hint" && f.p !== pid ? __spreadProps(__spreadValues({}, f), { clue: "" }) : f);
     return v;
+  }
+  function readRoll(v, pid, clue) {
+    return rand({ rng: hash(`${v.botSeed}:read:${pid}:${clue}`) | 0 });
   }
   function botRand(v, pid, salt) {
     const st = { rng: hash(`${v.botSeed}:${v.seq}:${pid}:${salt}`) | 0 };
@@ -3987,10 +4041,18 @@ var TreasureChase = (() => {
     }
     if (canAsk) return { t: "interview", site: free[Math.floor(botRand(v, pid, 3) * free.length)] };
     const open = leg.options.filter((c) => !me.dead.includes(c));
+    const here = me.notes.filter((n) => n.leg === me.at);
+    const reads = here.map((n) => readRoll(v, pid, n.clue) < me.skill);
+    if (here.length && !reads.some(Boolean)) {
+      const n = here[0], k = clueById(n.clue);
+      const next = k ? [0, 1].find((t) => t < k.hints.length && !hintPaid(me, n.clue, t)) : void 0;
+      if (next !== void 0 && (me.hints || []).length < BOT_HINT_MAX && me.hours - hintCost(me) > 12) return { t: "hint", clue: n.clue, tier: next };
+    }
     const votes = {};
-    me.notes.filter((n) => n.leg === me.at).forEach((n, i) => {
+    here.forEach((n, i) => {
       const truth = cityOfClue(n.clue);
-      const read = truth && open.includes(truth) && botRand(v, pid, 10 + i) < me.skill ? truth : open[Math.floor(botRand(v, pid, 20 + i) * open.length)];
+      const hinted = hintPaid(me, n.clue, 1);
+      const read = truth && open.includes(truth) && (reads[i] || hinted) ? truth : open[Math.floor(botRand(v, pid, 20 + i) * open.length)];
       votes[read] = (votes[read] || 0) + 1;
     });
     let to = open[0], best = -1;

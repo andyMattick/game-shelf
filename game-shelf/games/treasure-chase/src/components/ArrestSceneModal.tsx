@@ -8,7 +8,7 @@ import { Portrait } from '../art/Portrait';
 import { Treasure } from '../art/Treasure';
 import { ArrestArt } from '../art/Scenes';
 import { Sheet } from './Sheet';
-import { theName } from '../ui/text';
+import { theName, fmtHours, hintsUsed } from '../ui/text';
 import { ArrowRight, Award, Home, Trophy } from '../ui/icons';
 
 const LINE: Record<string, string> = {
@@ -36,7 +36,7 @@ export const ArrestSceneModal: React.FC<{ st: State; me: number; open: boolean; 
     : p.status === 'won' ? 'Case closed: arrested!' : p.status === 'time' ? 'Out of time' : p.status === 'wrong' ? 'Wrong suspect!' : 'No warrant!';
   const story = race ? null : p.status === 'won'
     ? <>Your team raided the hideout in <b>{TC.cityById(p.city).name}</b> and arrested <b>{thief.name}</b>, “{thief.alias}”. {theName(art.name, true)} is safe and on its way home.</>
-    : p.status === 'time' ? <>The clock ran out before you reached the hideout. {thief.name} slipped away with {theName(art.name)}.</>
+    : p.status === 'time' ? <>The clock ran out before you reached the hideout. {thief.name} slipped away with {theName(art.name)}.{(p.hintHours || 0) > 0 && <> Hints cost you {fmtHours(p.hintHours)} of the case clock.</>}</>
     : p.status === 'wrong' ? <>Your warrant was made out for <b>{wrong?.name}</b>, but the thief was <b>{thief.name}</b>. While the mix-up was sorted out, the real thief got away.</>
     : <>You found {thief.name}, but without a warrant the police could not hold the thief, who slipped out of a back window.</>;
   return (
@@ -54,7 +54,7 @@ export const ArrestSceneModal: React.FC<{ st: State; me: number; open: boolean; 
             {st.players.map((r, i) => (
               <li key={i} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border ${st.winner === i ? 'bg-moss-300/40 border-moss-500' : 'bg-paper-50 border-paper-300'}`}>
                 <span className="font-semibold">{st.winner === i && <Trophy className="w-4 h-4 inline -mt-1 mr-1 text-brass-600" />}{r.name}{r.bot ? ' (computer)' : ''}</span>
-                <span className="text-sm text-paper-700 text-right">{LINE[r.status]}, {r.hours} h left</span>
+                <span className="text-sm text-paper-700 text-right">{LINE[r.status]}, {r.hours} h left<span className="block" data-hints-used>{hintsUsed(r)}</span></span>
               </li>
             ))}
           </ul>
@@ -69,6 +69,7 @@ export const ArrestSceneModal: React.FC<{ st: State; me: number; open: boolean; 
             <div className="min-w-0"><span className="label">The treasure</span><div className="font-semibold leading-tight">{art.name}</div></div>
           </div>
         </div>
+        {!race && <p className="text-center text-[15px]" data-hints-used>{hintsUsed(p)}</p>}
         {!race && p.status === 'won' && <p className="text-center text-[15px]">Score <b>{p.score.toLocaleString()}</b> ({p.hours} hours left, {p.notes.length} clues). Rank: <b>{rank}</b></p>}
         <div className="flex flex-col sm:flex-row gap-2">
           <button type="button" className="btn btn-paper sm:flex-1" onClick={onCareer}><Award className="w-4 h-4" />Service record</button>

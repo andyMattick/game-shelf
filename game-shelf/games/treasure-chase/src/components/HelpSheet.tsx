@@ -5,7 +5,7 @@ import { Search, Plane, Stamp, ShieldAlert, BookOpen, Clock, Users, Lightbulb } 
 
 const STEPS: [React.FC<{ className?: string }>, string, string][] = [
   [Search, 'Question witnesses', 'In each city you may question 2 of the 3 witnesses. Each takes 2 hours and gives a clue about the city the thief fled to.'],
-  [BookOpen, 'Solve the clue', 'Clues are about geography and history: a river, a ruler, a famous building. Stuck? Tap Hint to learn where to look, then More for the country and why the clue fits. Tap a name under the clue to read about it in the Atlas. Hints and the Atlas never name the city: you make the match.'],
+  [BookOpen, 'Solve the clue', 'Clues are about geography and history: a river, a ruler, a famous building. Stuck? Tap Hint to learn where to look, then More for the country and why the clue fits. Hints cost hours: the first of the case costs 1 hour, the next 2, then 3, and so on (one you paid for is free to read again). Tapping a name under the clue to read about it in the Atlas is free. Hints and the Atlas never name the city: you make the match.'],
   [Plane, 'Fly after the thief', 'Pick one of the four cities on the map or in the Fly tab. The right city costs the flight. A wrong one costs the trip there and back.'],
   [Stamp, 'Make out a warrant', 'Some witnesses describe the thief: hair, a hobby, a getaway vehicle. Match them in the Warrant tab until one suspect is left.'],
   [ShieldAlert, 'Raid the hideout', 'The last city is the hideout. Raid it with a warrant for the right suspect to make the arrest.'],
