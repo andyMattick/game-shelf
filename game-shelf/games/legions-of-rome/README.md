@@ -591,6 +591,43 @@ it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesa
   conquered land, cities rise, roads pave themselves, coins fly with tribute. Moves from other screens replay the same.
 - **Plain words:** "Done marching", "Fight to the end", "Betray them".
 
+## Andy's phone report of Dec 12, 2026 (no rule changed)
+Andy played simultaneous orders on his phone. Each fix went to the cause; the engine and the balance are untouched.
+1. **"The whole screen shakes ... I always end up with the camera on another civ."** Andy, later: "I don't mind seeing
+   the troops march. The shaking comes with internal orders that aren't actually showing me anything." Causes: every
+   secret "done" (a bot finishing its buy or orders) was a beat on the board, so for a moment the board was busy and the
+   dock swapped your shop or orders out for the waiting list and back, once per bot, and the rebuilt dock jumped back to
+   the top of its scroll; and the buy reveal flew the camera to every rival's capital in turn (watched like a normal-turn
+   buy) and left it on the last one, at the start of your orders step. Fixes (render3d.js `playSim`, the `buy` beat; ui.js
+   `simPanel`): a secret "done", delivered offers and secret choices are no beat at all; a lone phase banner holds
+   nothing up; the others' purchases are placed without moving the camera (on screen a short label, off screen no time);
+   the dock keeps its scroll; a blast shakes the screen only when it is on the screen. The dock says "⏳ Waiting for
+   other Caesars… 2 of 4 done", "✓ All in → placing what was bought…" and "✓ All orders in → resolving". The marches and
+   battles still play and the camera still follows them; when they are over it comes back to your empire (`R.goHome`,
+   unless you are moving the map), and the dock tells **what the others did**, one line at a time ("Caesar Varus marches
+   on Raetia", "Caesar Galba bought 3 infantry", "… wins the battle for …", "… takes …"), with Next ▸ and ✕ (`simNews`).
+   Online rooms are unchanged: the news is read from the same fx queue every screen plays.
+2. **"When I click a general, the default should be to move."** A tap on your army now picks its leader (his reachable
+   provinces lit, the march choices listed), so the next tap marches, in normal turns and in the orders step; **⚙ Army**
+   on his card opens the muster. A camp with nobody left to march still opens its sheet; the "N free" signpost still musters.
+3. **"I don't know how to give [workers] orders to go to a mine."** Your workers have a chip on the map (👷 2, gold
+   "idle" when one has nothing to do: not in a mine, not carrying, no order); tap it, or your own land where they stand,
+   for their orders: **⛏ Go to the wood mine in … (2 turns)**, 🧺 fetch a pile or carry a load to a city, as well as
+   Mine / Haul and Move ▸. One tap sets his job and sends this turn's step (the same `job`, `wmove` and `order` actions
+   as before; a worker still walks one province a turn), and a dashed 👷 path shows the rest of the walk. The dock says
+   "👷 2 idle workers: assign", and **Next idle unit** goes through legions that can march, then idle workers.
+4. **"The troops and generals are really small ... all the pieces are swallowed up by the board."** Causes: the bigger
+   maps of Dec 7 (about 12 provinces a player) with pieces sized for the old board, a camp that got smaller in the world
+   as you zoomed in (18 px on a phone's start view, 26 px fully zoomed in), cities at a fixed 0.25 (7 px), and a start
+   view of the whole map on a phone held sideways. Now (render3d.js `UK`, `cityScale`, `empireView`): a camp is never
+   under 44 px across until far out and keeps growing as you zoom in; cities are 48 px or more, the capital 30% bigger
+   and a walled city 12%, with the name on a banner in the owner's colour and a bigger flag; zoomed out every army is a
+   bold banner in its owner's colour (the leader's portrait and the strength, at least 44x32 px); the start view is close
+   on your empire (it takes in the nearest rival capital too when that fits; otherwise a chip at the edge, "⚔ Galba ➜",
+   points to it and a tap flies there), and ⌂ goes to the whole map and back. On a phone held sideways the dock is a column on the right, so
+   the map gets the whole height (it was a 120 px strip, with the arrow pad over the menu). Measured on the start view
+   (390x664 / 844x390): camps 18 / 12 px → 65 / 67 px, the capital 7 / 4 px → 51 / 64 px. Tests: `tests/browser-dec12.js`.
+
 ## The Babylon map (Dec 6, 2026)
 
 Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Babylon.js; nothing else changes.
@@ -633,6 +670,12 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   Menu > Map switches to Classic 3D or Flat at any time.
 
 ## Tests
+- `tests/browser-dec12.js [orders|general|workers|sizes]` (phone, 390x664 and 844x390, touch): Andy's report of Dec 12,
+  2026: no camera move and no shake while the Caesars decide, "Waiting for other Caesars…", shakes only in the
+  resolution, the camera back home and the news lines after it; a tap on a general picks him with his moves listed and
+  ⚙ Army musters; idle workers' chip, "2 idle workers: assign", Go to the mine with its path; minimum sizes (camp 40 px,
+  capital 48 px, banners 44x32 px) and bigger when zoomed in; an enemy city on the start view or the edge chip to the
+  nearest one (nothing covers it; a tap flies there); the capital well inside the map. Shots `tests/shots/dec12-*.jpg`.
 - `tests/browser-babylon.js` (desktop and phone): Babylon loads only when the war starts; taps pick an army, a
   province and a destination; a bot march and a battle play on the Babylon map; the arena still works on its canvas;
   Menu > Map switches classic, flat and back into the same war; no WebGL 2 means the classic board; deeper sieges on
