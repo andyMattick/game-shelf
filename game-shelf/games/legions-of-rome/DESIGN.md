@@ -301,6 +301,14 @@ Each Caesar's purchases, bids, orders, offers, answers and secret choices (swap,
 (`LR.simProj`), so they never see another Caesar's secrets (`tests/nopeek.js` shuffles them). "Done" is public, so the
 screen can say who we are waiting for; bids are shown once they are settled, and offers once they are delivered.
 
+### On screen (Andy's phone report, Dec 12, 2026; nothing here changes a rule)
+- A decision nobody can see makes no beat: a secret "done", delivered offers and secret choices are not replayed at all,
+  so the board and the dock stay still while the other Caesars decide; the dock says "⏳ Waiting for other Caesars…".
+- The buy reveal places the others' purchases without moving the camera. The marches and battles of the reveal play as
+  before and the camera follows them; when they are over it returns to your empire (unless you are moving the map).
+- What the others did is told in words after the beats, one line at a time (`simNews` in ui.js reads the same fx queue
+  every screen in a room plays, so it shows nothing a seat couldn't already see).
+
 ## Promotions come from won battles (Dec 5, 2026, both modes, every game)
 
 **Replaced on Dec 6, 2026 by "Promotion by experience" (below).** The paid offer after a won battle is gone; this

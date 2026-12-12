@@ -368,7 +368,7 @@
       // troops waiting for a leader at a camp with an idle general
       for (let p = 0; p < P.length; p++) {
         const pool = count(LR.pool(v, p, pid)), gen = LR.leadersAt(v, p, pid).find(l => !l.moved && l.kind === 'general' && count(l.u || {}) < LR.LEGION);
-        if (pool >= 2 && gen && LR.leadersAt(v, p, pid).some(l => count(l.u || {}))) { add(52, 'muster', `${pool} troops in ${P[p].name} wait for a leader: tap the camp to muster them to a general`, { prov: p, tab: 'muster' }); break; }
+        if (pool >= 2 && gen && LR.leadersAt(v, p, pid).some(l => count(l.u || {}))) { add(52, 'muster', `${pool} troops in ${P[p].name} wait for a leader: tap the 🪧 signpost to muster them to a general`, { prov: p, tab: 'muster' }); break; }
       }
       resAdvice(v, pid, add);
       const gal = v.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
@@ -435,7 +435,7 @@
   const TOUR = [
     { id: 'empire', title: 'Your empire', target: '#goldStat, #incomeStat', text: 'You are a <b>Caesar</b>. Your home is a walled city. Up top: your <b>treasury</b> in talents (T) and the <b>tribute</b> your land pays each turn. Each turn: march, fight, collect tribute, then spend it.' },
     { id: 'legions', title: 'Leaders lead legions', target: '#coachSpot', fly: 'home', text: 'Your <b>Caesar</b> and <b>' + LR.START_GENS + ' generals</b> wait here with your troops. Troops march only with a leader, and each leader leads <b>one legion of up to 7</b>. Troops left with no leader can\'t march and fight at −1.' },
-    { id: 'muster', title: 'Muster', target: '#coachSpot', fly: 'home', text: 'Tap your camp (or its 🪧 signpost) to <b>muster</b>: use + and − to give troops to a general. <b>Fill up</b>, then <b>March ▸</b>. A legion with infantry, cavalry and a catapult gets the <b>regiment bonus</b>, +1.' },
+    { id: 'muster', title: 'Muster', target: '#coachSpot', fly: 'home', text: 'Tap your camp\'s 🪧 signpost (or <b>⚙ Army</b> on a general you picked) to <b>muster</b>: use + and − to give troops to a general. <b>Fill up</b>, then <b>March ▸</b>. A legion with infantry, cavalry and a catapult gets the <b>regiment bonus</b>, +1.' },
     { id: 'march', title: 'March', target: '#hint', wait: 'act', text: 'Tap a camp, then a lit province (or drag the camp there). Infantry march 1 province, cavalry alone 2, and your own roads any distance. <b>Red means war.</b> A legion alone in a province takes it. <b>Try it now.</b>' },
     { id: 'battle', title: 'Battles', target: '#panel .btn.war, #hint', text: 'March into an enemy army and you fight. Each round a die is rolled at an enemy unit: <b>4+</b> hits infantry, <b>5+</b> cavalry, <b>6+</b> a catapult. Catapults, walls and the regiment add +1 (with Sieges on, only catapults break walls). An army that wins 5 battles makes a ⭐ general. Lose your Caesar and you are out.' },
     { id: 'tribute', title: 'Tribute', target: '#incomeStat', text: 'After the battles your land pays <b>tribute</b>: each province\'s value, plus ' + LR.CITY_TRIB + ' a city. Coins fly to your home and the treasury ticks up. Lose your home and you collect and buy nothing until you win it back.' },
