@@ -3,10 +3,22 @@ window.ARCADE_UPDATES = {
  "state-of-the-onion": [
   {
    "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Added to the shelf: Andy's vegetable politics card game, with bots, pass and play, online rooms, save and continue"
   }
  ],
  "lanternmoor": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
+  {
+   "date": "2026-12-12",
+   "text": "Saves every 10 seconds while you ride, so Continue picks up where you were"
+  },
   {
    "date": "2026-12-11",
    "text": "Lanternmoor map: inked rooftops, market stalls and castle bailey, a glowing next star, You always visible, readable marker names"
@@ -30,17 +42,13 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-10",
    "text": "Sound works on phones (even with the iPhone silent switch on), and the minimap and screen always point to the quest target"
-  },
-  {
-   "date": "2026-12-10",
-   "text": "One message at a time on phones, nothing over the rider, touch icons instead of keyboard letters"
-  },
-  {
-   "date": "2026-12-10",
-   "text": "Horses ride like horses (point the stick to go), and every mount can be borrowed"
   }
  ],
  "castle-siege": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
   {
    "date": "2026-12-10",
    "text": "Sideways tip, fairer Conquest, battles always end, 2x speed, iPhone full screen, bigger buttons, new cover"
@@ -52,11 +60,19 @@ window.ARCADE_UPDATES = {
  ],
  "breach-line": [
   {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
+  {
    "date": "2026-12-06",
    "text": "Even out the Hunter (71% -> 50%) and the Swarm (24% -> 54%) Hive personalities"
   }
  ],
  "outlaw-trail": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
   {
    "date": "2026-12-06",
    "text": "The Hard Cases ride with a Smooth Talker instead of a Sniper (smart runs 22% -> 64%)"
@@ -64,6 +80,12 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-11-30",
    "text": "Poker-hand deck and trading counter"
+  }
+ ],
+ "jesse-james": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "iron-fronts": [
@@ -85,6 +107,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
   {
    "date": "2026-12-12",
    "text": "See where troops can move, watch battles with real numbers, why each battle happened, unit strength, cards shown, survivors and Field Guide explained, turn-1 tutorial"
@@ -112,8 +138,24 @@ window.ARCADE_UPDATES = {
  ],
  "rebels-redcoats": [
   {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
+  {
    "date": "2026-12-06",
    "text": "Rename Rebels & Redcoats to Patriots' Road (Andy, Dec 6): title, shelf card, cover (new tests/make-cover.js); id and room prefix unchanged"
+  }
+ ],
+ "spirit-76": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  }
+ ],
+ "iron-veil": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "legions-of-rome": [
@@ -152,11 +194,19 @@ window.ARCADE_UPDATES = {
  ],
  "silent-deep": [
   {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
+  {
    "date": "2026-12-02",
    "text": "Walkthrough, advice line, checklists, intents, compare sheet"
   }
  ],
  "sky-aces": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
   {
    "date": "2026-12-03",
    "text": "Plane pictures through art.js (plane-<squadron>) on the flat map, HUD, side pick and title; ships an empty manifest, so it looks as before; tests/art.js"
@@ -166,7 +216,29 @@ window.ARCADE_UPDATES = {
    "text": "Add a map key"
   }
  ],
+ "midnight-manor": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  }
+ ],
+ "rust-runners": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  }
+ ],
+ "strata-strike": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  }
+ ],
  "end-of-track": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
   {
    "date": "2026-12-01",
    "text": "End of Track v2: route choices, varied terrain and features, contracts, money panel, guided tour"
@@ -177,6 +249,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-fleet": [
+  {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
   {
    "date": "2026-12-04",
    "text": "Plan your next jump while others move; buy several ships in one tap"
@@ -210,6 +286,10 @@ window.ARCADE_UPDATES = {
  ],
  "pinwheel": [
   {
+   "date": "2026-12-12",
+   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
+  },
+  {
    "date": "2026-12-11",
    "text": "Real autosave with backups and a big Continue button, never overwrite a campaign, and upright bowlers on turned lanes"
   },
@@ -236,10 +316,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-09",
    "text": "More to do on each campaign map (Championship bracket, Birthday party days, tasting table, tour bus, skate night, grand opening), gold days never drop"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "📝 always visible, tap a worker to see Now/Next/jobs and add a job, hours and overtime on the staff calendar, campaign retimed to 12-18 h"
   }
  ]
 };
