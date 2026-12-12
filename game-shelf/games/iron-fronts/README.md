@@ -135,6 +135,87 @@ aiming at 1 in round 1, 2 by round 4, then 3 (4 from $50, 5 from $70: more dice,
   share of the enemy troops next door as defenders (`REINF`), and keep one unit in a victory city, factory or capital
   the enemy could walk into.
 
+## Enemy plans, the map key and the arrows (Dec 12, 2026)
+Andy, on his phone, about the red dashed "NEXT 14" arrows: "I don't know what the 'next' words mean or what the arrows
+mean. Are these suggestions?" and "I thought for Iron Fronts the moves were simultaneous and we used the code breaking to
+determine the actions of the enemy?"
+- **One source of enemy plans in simultaneous rounds: the codebreakers.** No forecast arrows there any more; the map
+  shows only your own plan, 🔓 INTERCEPTED orders (blue) and 👁 SEEN orders (orange). The territory card's forecast line
+  is gone too; in its place an exposure line from what is in reach, with no guess at the enemy's plan ("⚠ Exposed: up to
+  14 enemy units within reach · 4 hold it"), and, in the revise step, any cracked order that starts or ends there. The
+  ☰ option reads "Enemy plans: from your codebreakers" and says so when tapped. The advice line talks about "this round".
+- **Take turns keeps the forecasts,** now labelled for what they are: "⚠ FORECAST 14" on the arrow, "⚠ Forecast (a
+  guess, not their orders)" on the card, and the ☰ option "Enemy forecasts on the map".
+- **Every arrow says what it is:** 🔓 INTERCEPTED n, 👁 SEEN n, 🎭 DECOY, ⚠ FORECAST n; your own moves carry their unit
+  count. Far out on a phone a kind's tag drops its count but keeps its word. **🗺 Key** (top right of the map, 44 px, folds away) lists
+  every arrow of the current mode, your own included. The first time each kind shows, a one-line tip appears under the
+  key for 6 seconds (once, never blocking; `if:arrowTips`). **Tapping an arrow or its tag** explains it: what it is, how
+  sure it is, and what you could do.
+- **The codebreakers' reveal says what wasn't cracked:** "🔓 Cracked: 2 enemy orders. 🔒 Not cracked: any order numbered
+  2, 4 (no die landed there). No blue arrow doesn't mean no attack." (in the reveal and in the dock).
+
+## Touch: pinch, pan and double-tap (Dec 12, 2026)
+Andy: "Pinching and zooming on the Iron Fronts game is acting weird." Reproduced with real touch events at 390x664 and
+844x390 (`tests/pinch.js`). What was weird, and why:
+- **The map slid away from under the fingers** (110-128 px in a 3x pinch): the pinch zoomed toward the middle of the
+  screen and then panned by the fingers' movement, so the spot between them didn't stay put; the camera also eased
+  toward its target, so it lagged and slid on a moment after the fingers stopped.
+- **One finger turned the map** (and a pinch whose first finger landed a moment early turned and tilted it): one-finger
+  drag was "orbit", from the mouse.
+- **No double-tap**: the second tap was a second tap on the territory.
+- **No + / − on phones** (hidden under 640 px wide), and the camera buttons were 40 px.
+- **The 2D view (no WebGL) had no pinch or pan at all, and every finger lifting counted as a tap**, so a pinch could
+  place or order units there.
+- The page itself could be zoomed by a pinch that started on the dock or top bar (the viewport allowed it).
+Now: the map follows the fingers directly while they are down (no easing); a pinch zooms around the point between the
+fingers (that ground stays under them) and never turns or tilts; one finger pans (mouse: drag still turns, right- or
+shift-drag pans; the wheel zooms around the pointer); a double-tap zooms in 2x there (at the closest zoom: back to the
+whole map), except while placing units, where taps on a factory add one each; a pinch, a pan, the finger left over
+after a pinch and a double-tap's second tap are never taps. Zoom runs from 0.74x to 8x the whole-map view. +, −, 🎯 are
+44 px and show on phones. During a war the viewport is locked (`maximum-scale=1`), the game screen has
+`touch-action: pan-x pan-y` and iPhone gesture events are cancelled, so only the map zooms. The 2D view does the same.
+
+## Staged planning (Dec 12, 2026: the default)
+Andy: "When I go to move, I want to move in stages, since each troop does a different thing. Ground troops (cycle
+through each group of them in my army), then artillery (either move or attack), then planes (raid, support or bomb),
+then boats (subs first since they have the special attack), then all of the other ones. As I cycle through the unit type,
+somewhere on the screen I should see their attack and defense values as well as other special rules."
+- Used in the Plan and Revise steps of simultaneous rounds and in the combat and non-combat moves of Take turns, with the
+  same controls. **Stages** (from the unit table's classes): 🪖 Ground (infantry, tanks), 💥 Artillery, ✈ Planes
+  (fighters, bombers), ⚓ Boats (subs first, then destroyers, cruisers, carriers, battleships), 📦 Other (AA guns,
+  transports). A stage with nothing to move is skipped. The stage bar shows each stage and "n/m"; tap one to jump.
+- **Groups:** one place's stack of that stage's units at a time, nearest the front first (steps to enemy land or
+  units); the camera centres on it and the places it can reach light up. ◀ and Skip ▶ cycle; "group 2 of 5"; the next
+  stage's icon jumps ahead. After each move the next group comes up by itself. Units that already have an order are
+  left out, so in the revise step only units without orders show. Tapping any of your stacks still jumps to it. Done is
+  always there.
+- **Actions first, then the target**, only those the rules give that group (worked out from where it can really go):
+  ⚔ Attack / Attack & support (artillery: "each artillery lifts one attacking infantry to 2") / Support a battle
+  (planes) / Attack (first strike) (subs); ✸ Bomb a factory (bombers, with strategic bombing on); ➜ Move / Fly (no
+  fight). Choosing one lights only its targets.
+- **Unit info:** the kinds in the group with Attack, Defence, Moves and Cost from `IFE.K`, each kind's special rules in
+  plain words, the count, and what applies here (barbed wire, weather, aces, a dig-in). In the dock on phones, folding
+  to one line ("A1 D2 M1"); above the war diary on wide screens. The menu's Unit chart is unchanged.
+- **Free planning** (a button in the stage bar; `if:freePlan`) gives the old tap-any-stack way.
+- Only how a person enters moves: each move is made by the same calls as a tap on the map, so plans, seals, bots and
+  online rooms are unchanged.
+- **Where Andy's words and the rules differ** (no rules were changed): planes have two ways to hit the enemy here, a
+  battle (shown as "Support a battle") and strategic bombing of a factory (the engine calls it a raid; shown as "Bomb a
+  factory"), so "raid" and "bomb" are the same thing. Subs' first strike isn't an order: it happens by itself in a sea
+  battle (unless the enemy has a destroyer), so their action is "Attack (first strike)". There are no terrain modifiers in
+  the rules, so the info panel shows wire, weather, aces and dig-ins.
+
+## Revising the plan after the codebreakers (Dec 12, 2026)
+Andy: "After the code breaking rounds, I need the ability to do movement with troops that haven't moved yet INTO the
+place I was going to attack, or cancel movements that I had originally planned." The rules already allowed it (the
+revise plan is a whole new plan, checked like the first; `simPlanError`), and it worked through free taps; it wasn't
+said anywhere but a short hint, and the wire orders were dropped from the revise draft (fixed). Now: the banner says
+"Your codebreakers cracked 2 enemy orders. You can still change your plan: send more troops, or cancel moves. Press Done
+when ready."; the step opens with nothing picked, so the dock shows first what was cracked, then your plan and the stage bar (Start ▶ or a tap on a stack adds a move); staged planning shows only units without orders; the plan list gives every move ✕ (cancel: its units get
+no order) and ↪ (send those units somewhere else); a move the enemy cracked is marked "👁 SEEN by the enemy: you may
+change it, but they already know your first plan" (what they cracked stays what they cracked). Bots revise as before;
+online, each screen seals its revised plan and the engine opens both, as before.
+
 ## Barbed wire, mines, aces and free troops (Dec 8, 2026: both modes)
 Andy: "on land, troops that don't move are allowed to build defenses... think barbed wire"; "in water, troops are
 allowed to drop mines in the ocean"; "destroyers can see from a space away... all but a 6 clear them"; "destroyers are
@@ -320,8 +401,8 @@ functions over one power's view (`IFE.fog`), so it reads only what that seat may
   nowhere to land yet: fly it to Finland", reinforcing a place in danger. Place: where, and "End turn: you collect $51
   (territories 44, Arctic convoy (Murmansk) 3, ...)". Tap it to fly to the place and open its card; ✕ or ☰ turns it off.
 - **Cards and intents.** Hover or tap any place for its card; press and hold to look without acting. Your own places
-  show what they face ("⚠ 12 could attack, 4 hold it: 70% it falls · 🏭 places 8 a turn"). The enemy's plans for its
-  next turn come from the bots' own planner (`IFBots.makePlan`) run on what you can see: dashed arrows in its colour on
+  show what they face ("⚠ 12 could attack, 4 hold it: 70% it falls · 🏭 places 8 a turn"). In Take turns (since Dec 12
+  only there: simultaneous rounds use the codebreakers), the enemy's plans for its next turn come from the bots' own planner (`IFBots.makePlan`) run on what you can see: dashed arrows in its colour on
   the map during your buy, orders and place steps (☰ turns them off), and on its stacks' and your threatened places'
   cards: "Next Soviet Union turn: likely attacks Warsaw with 9 units from Belorussia (65% to win if nothing changes)".
 - **Checklists on blocked actions.** A greyed + in the shop, a greyed Retreat, a place a selected stack can't reach and a
@@ -485,6 +566,10 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   action, peek checks every 11th decision (others' seals, minefields, the dice and the personalities shuffled), and
   "no plan in the state while sealed"; it reports win rates, length, clashes, cracked orders, plans changed after the
   intercepts, and wire, mines, aces and free troops.
+- `NODE_PATH=$(npm root -g) node tests/pinch.js [3d|2d|both] [portrait|landscape|both]`: pinch, pan, double-tap,
+  zoom limits, the buttons and page zoom on a phone, with real touch events (CDP), in 3D and 2D.
+- `NODE_PATH=$(npm root -g) node tests/stages.js [eastern|pacific] [portrait|landscape]`: staged planning and the
+  revise step through the UI. `tests/online-revise.js`: the revise step in a two-tab online room.
 - `NODE_PATH=$(npm root -g) node tests/browser-simul.js [phone|desktop|both]`: one full simultaneous round through the
   UI at 390x664 and 1440x900 (screenshots `tests/shots/simul-*.jpg`).
 - The browser tests that check the Take-turns screens (`ux.js`, `signals-ui.js`, `watch.js`, `online-signals.js`,
@@ -528,6 +613,14 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
+- **Arrows, pinch, staged planning and the revise step (Dec 12, 2026).** Engine and bots untouched. `tests/signals.js`
+  70/70, `tests/explain.js` 46/46, `tests/defenses.js` 54/54, `tests/simul.js` 92/92; `tests/sim.js eastern 20` and
+  `tests/simul-sim.js eastern 10`: 0 errors, 0 peeks. Browser (390x664 and 844x390, touch): `tests/pinch.js` all passed
+  in 3D and 2D (before: 110-128 px drift, one finger turned the map, page zoom 1.9-5x, 2D pinch = 2 taps);
+  `tests/stages.js` eastern portrait and landscape, pacific landscape; `tests/arrows.js` portrait and landscape;
+  `tests/online-revise.js`; `browser-simul.js`, `ux.js` (phone), `pick.js`, `smoke.js`, `online-signals.js` all passed.
+  `watch.js` failed 3 timing checks on a heavily loaded machine, the same 3 on the code from before these changes.
+  Pipeline (`run-all.mjs`): unity and pacing WARN as before, no FAIL.
 - **Station dice, cracks read on the ladder, and the codebreakers' reveal (Dec 8, 2026, night).** All-bot wars in
   simultaneous rounds, 100 a theater, mixed options (`tests/simul-sim.js`), 0 rule errors, 0 peeks, no cracked order
   ever showing more than its level:

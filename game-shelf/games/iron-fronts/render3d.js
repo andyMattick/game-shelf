@@ -793,7 +793,7 @@
           if (vis) { let sx2 = 0, sz2 = 0, sw = 0; for (let x = 0; x < N.length; x++) for (const g of vis[x].s) { const n = E.tot(g.u) * (viewer.includes(g.pw) ? 3 : 1); if (!n) continue; const p = SC.STAND[x]; sx2 += p[0] * n; sz2 += p[2] * n; sw += n; }
             if (sw) { const c = Math.cos(best.yaw), si = Math.sin(best.yaw), ext = Math.abs(c) * (W.X1 - W.X0) + Math.abs(si) * (W.Z1 - W.Z0), slack = (1 - f) / 2 * ext * 0.9, sh = clamp((sx2 / sw - best.tx) * c - (sz2 / sw - best.tz) * si, -slack, slack); best.tx += c * sh; best.tz -= si * sh; } }
         } }
-      cam.fitDist = best.dist; cam.maxD = best.dist * 1.35; cam.minD = Math.max(1.6, best.dist * 0.07); cam.fit = best;
+      cam.fitDist = best.dist; cam.maxD = best.dist * 1.35; cam.minD = best.dist / 8; cam.fit = best;
       if (cam.home) { Object.assign(cam.ty, best); if (instant) Object.assign(cam, { yaw: best.yaw, pitch: best.pitch, dist: best.dist, tx: best.tx, tz: best.tz }); }
     }
     function resize() { dirty = true; const r = stage.getBoundingClientRect(); dpr = Math.min(2, root.devicePixelRatio || 1); vw = Math.max(1, r.width); vh = Math.max(1, r.height); for (const c of [canvas, ov]) { c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); } gl.viewport(0, 0, canvas.width, canvas.height); vignette = null; fit(!cam.ready); cam.ready = true; if (!cam.home && cam.ty.dist >= cam.fitDist * 0.95 && cam.user <= 0) { cam.home = true; Object.assign(cam.ty, cam.fit); } if (!cam.home) clampPan(); if (drawReady) { updateCam(0); render3D(); render2D(); } }
@@ -1249,14 +1249,28 @@
         ctx.strokeStyle = col; ctx.lineWidth = o.decoy ? 3 : 4.5; ctx.stroke(); ctx.setLineDash([]);
         const a = sp[sp.length - 1], b0 = sp[sp.length - 4], ang = Math.atan2(a[1] - b0[1], a[0] - b0[0]);
         ctx.beginPath(); ctx.moveTo(a[0] + Math.cos(ang) * 10, a[1] + Math.sin(ang) * 10); ctx.lineTo(a[0] + Math.cos(ang + 2.5) * 14, a[1] + Math.sin(ang + 2.5) * 14); ctx.lineTo(a[0] + Math.cos(ang - 2.5) * 14, a[1] + Math.sin(ang - 2.5) * 14); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
-        // its tag (DECOY, or how many units) is placed later, once the stack badges have taken their places
-        const txt = grow < 1 ? '' : o.cracked ? `INTERCEPTED ${o.n || ''}`.trim() : o.seen ? `SEEN ${o.n || ''}`.trim() : o.decoy ? 'DECOY' : o.intent ? `NEXT ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, decoy: !!(o.decoy || o.cracked || o.seen), far: o.cracked ? 'I' : o.seen ? 'S' : 'D' });
+        arrowLines.push({ sp, o });   // (a tap on the arrow explains it: arrowAt)
+        // its tag says what kind of arrow it is (or, for your own moves, how many units); placed later, once the stack
+        // badges have taken their places. Far out on a phone a kind's tag keeps its word and drops its count.
+        const txt = grow < 1 ? '' : o.cracked ? `🔓 INTERCEPTED ${o.n || ''}`.trim() : o.seen ? `👁 SEEN ${o.n || ''}`.trim() : o.decoy ? '🎭 DECOY' : o.intent ? `⚠ FORECAST ${o.n || ''}`.trim() : String(o.n || ''); if (txt) orderTags.push({ sp, txt, col, o, decoy: !!(o.decoy || o.cracked || o.seen || o.intent), far: o.cracked ? '🔓 INTERCEPTED' : o.seen ? '👁 SEEN' : o.intent ? '⚠ FORECAST' : '🎭 DECOY' });
       }
     }
     // the orders' tags: on the arrow if that spot is free, else pushed off to one side with a leader line to the arrow,
     // never over a stack badge or a stack's models. A count is a square paper tag (a badge is round), and far out it is
     // left off (the dock lists every order, and the arrows say enough); a decoy's tag shrinks to a small D but shows.
-    const orderTags = [];
+    const orderTags = [], arrowLines = [], tagHits = [];
+    // what arrow (or arrow tag) is under a screen point: tags first (a 44 px target around each), then within 12 px of a
+    // line. Returns the arrow's ui entry ({ kind, from, to, ... }) or null.
+    function arrowAt(sx, sy, linesToo) {
+      let best = null, bd = 1e9;
+      for (const h of tagHits) { const b = h.box, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, hw = Math.max(22, (b[2] - b[0]) / 2), hh = Math.max(22, (b[3] - b[1]) / 2); if (Math.abs(sx - cx) <= hw && Math.abs(sy - cy) <= hh) { const d = Math.hypot((sx - cx) / hw, (sy - cy) / hh); if (d < bd) { bd = d; best = h.o; } } }
+      if (best || !linesToo) return best;
+      bd = 12;
+      for (const a of arrowLines) for (let i = 1; i < a.sp.length; i++) { const p = a.sp[i - 1], q = a.sp[i], dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((sx - p[0]) * dx + (sy - p[1]) * dy) / L2)), d = Math.hypot(sx - p[0] - dx * k, sy - p[1] - dy * k); if (d < bd) { bd = d; best = a.o; } }
+      return best;
+    }
+    // does a tap land in a stack's own badge (its real box, not the 44 px zone around it)?
+    const onBadge = (sx, sy) => hits.some(h => sx >= h.box[0] && sx <= h.box[2] && sy >= h.box[1] && sy <= h.box[3]);
     function placeOrderTags(onFoot) {
       const far = uPx > 1 / 12 && !(vw >= 700 && vh >= 380);
       for (const g of orderTags) {
@@ -1275,14 +1289,14 @@
           if (best) break;
         }
         if (!best) { if (!g.decoy) continue; const m = g.sp[L >> 1]; best = { cx: m[0], cy: m[1], box: [m[0] - w2 / 2, m[1] - h2 / 2, m[0] + w2 / 2, m[1] + h2 / 2], m, off: 0 }; }
-        placed.push(best.box);
+        placed.push(best.box); tagHits.push({ box: best.box, o: g.o });
         if (best.off) { ctx.beginPath(); ctx.moveTo(best.m[0], best.m[1]); ctx.lineTo(best.cx, best.cy); ctx.strokeStyle = 'rgba(10,12,12,.75)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = g.col; ctx.lineWidth = 1.4; ctx.stroke(); ctx.beginPath(); ctx.arc(best.m[0], best.m[1], 2.6, 0, TAU); ctx.fillStyle = g.col; ctx.fill(); }
         rr(best.box[0], best.box[1], w2, h2, g.decoy ? h2 / 2 : 3); ctx.fillStyle = g.decoy ? '#2a2416' : '#fff6e0'; ctx.fill(); ctx.lineWidth = g.decoy ? 1.5 : 2; ctx.strokeStyle = g.col; ctx.stroke(); ctx.fillStyle = g.decoy ? g.col : '#8e1f14'; ctx.fillText(txt, best.cx, best.cy + 0.5);
       }
       orderTags.length = 0;
     }
     function render2D() {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); hits.length = 0; placed.length = 0;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); hits.length = 0; placed.length = 0; arrowLines.length = 0; tagHits.length = 0;
       if (!vignette) { vignette = ctx.createRadialGradient(vw / 2, vh * 0.5, Math.min(vw, vh) * 0.42, vw / 2, vh * 0.5, Math.hypot(vw, vh) * 0.62); vignette.addColorStop(0, 'rgba(3,6,5,0)'); vignette.addColorStop(1, 'rgba(3,6,5,0.45)'); }
       ctx.fillStyle = vignette; ctx.fillRect(0, 0, vw, vh);
       if (!st || !vis) return;
@@ -1448,23 +1462,103 @@
     let skipShown = false; function showSkip() { const on = !skipping && (!!cur || queue.length > 0) && watchedNow(); if (on !== skipShown) { skipShown = on; skipBtn.classList.toggle('hidden', !on); } }
     const doSkip = () => { skipping = true; skipShown = false; skipBtn.classList.add('hidden'); };
     skipBtn.addEventListener('click', e => { e.stopPropagation(); doSkip(); });
-    let down = null, pinch = null; const pts = new Map();
+    // Touch (Dec 12, 2026; Andy: "pinching and zooming on the Iron Fronts game is acting weird"): the map follows the
+    // fingers directly, with no easing while they are down (easing made it lag and keep sliding after they lifted).
+    // A pinch zooms around the point between the fingers (that bit of ground stays under them) and never turns or tilts
+    // the map; one finger pans (the ground under it follows it); a double-tap zooms in there (at the closest zoom: back to
+    // the whole map). A pinch, a pan, a finger left over after a pinch and the second tap of a double-tap are never taps
+    // on a territory. A mouse still drags to turn the map (right-drag or shift-drag pans), and the wheel zooms around the
+    // pointer. Turning and tilting on a phone: the ⟲ ⟳ 🎥 buttons.
+    let down = null, pinch = null, lastTap = null, quiet = 0; const pts = new Map();
     const local = e => { const r = ov.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const ZMAX = 8;   // the closest zoom: 8 times the whole-map view (a territory fills a good part of a phone)
     const zoomTo = d => { cam.home = false; cam.user = 4; cam.ty.dist = clamp(d, cam.minD, cam.maxD); clampPan(); dirty = true; };
     const panBy = (dx, dy) => { cam.home = false; cam.user = 4; const s = uPx, c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.ty.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.ty.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
+    // the camera jumps to where it is heading (direct manipulation: no easing)
+    const snap = () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); dirty = true; };
+    // where the ray through a screen point meets the level y0 (null above the horizon)
+    function rayPlane(sx, sy, y0) {
+      const nx2 = sx / vw * 2 - 1, ny2 = 1 - sy / vh * 2, a = M.ap4(IVP, [nx2, ny2, -1, 1]), b = M.ap4(IVP, [nx2, ny2, 1, 1]);
+      const A = [a[0] / a[3], a[1] / a[3], a[2] / a[3]], d = sub([b[0] / b[3], b[1] / b[3], b[2] / b[3]], A); if (d[1] >= -1e-6) return null;
+      const k = (y0 - A[1]) / d[1]; return [A[0] + d[0] * k, y0, A[2] + d[2] * k];
+    }
+    // the bit of ground under a screen point (the land itself, else the table's level)
+    const groundUnder = (sx, sy) => pick(sx, sy) || rayPlane(sx, sy, 0.05);
+    // slide the camera (no turn, no tilt) so that ground point G sits under screen point (sx, sy); moving the camera
+    // sideways moves the whole view rigidly, so one step is exact (twice: the edge clamp may have stepped in)
+    function anchor(G, sx, sy) {
+      for (let k = 0; k < 2; k++) { snap(); const H = rayPlane(sx, sy, G[1]); if (!H) return; cam.ty.tx += G[0] - H[0]; cam.ty.tz += G[2] - H[2]; clampPan(); }
+      snap();
+    }
+    const startPinch = () => {
+      const ids = [...pts.keys()].slice(0, 2), [a, b] = ids.map(i => pts.get(i)), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      cam.home = false; cam.user = 4; snap();
+      pinch = { ids, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), dist: cam.ty.dist, G: groundUnder(m[0], m[1]) };
+    };
+    const startPan = (sx, sy) => { cam.home = false; cam.user = 4; snap(); return groundUnder(sx, sy); };
+    // a double-tap: zoom in two times around the point (from the closest zoom: back to the whole map)
+    function zoomAtTap(sx, sy) {
+      if (cam.ty.dist <= cam.minD * 1.05) { overview(); return; }
+      snap(); const P0 = groundUnder(sx, sy), nd = clamp(cam.ty.dist / 2, cam.minD, cam.maxD), k = nd / cam.ty.dist;
+      cam.home = false; cam.user = 4; cam.ty.dist = nd; if (P0) { cam.ty.tx = P0[0] + (cam.ty.tx - P0[0]) * k; cam.ty.tz = P0[2] + (cam.ty.tz - P0[2]) * k; } clampPan(); dirty = true;
+    }
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: cam.ty.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey, t0: performance.now() }; });
+    ov.addEventListener('pointerdown', e => {
+      const q = local(e); pts.set(e.pointerId, q); try { ov.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (pts.size === 2) { if (down) down.cancel = true; lastTap = null; down = null; startPinch(); return; }
+      if (pts.size > 2) return;
+      const touch = e.pointerType !== 'mouse';
+      down = { x: q[0], y: q[1], lx: q[0], ly: q[1], moved: false, touch, pan: touch || e.button === 2 || e.shiftKey, t0: performance.now(), G: null };
+    });
     let hoverT = 0;
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
-      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomTo(pinch.dist * pinch.d / Math.max(1, d)); panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
-      if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 6)) down.moved = true; if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.home = false; cam.user = 4; cam.ty.yaw -= dx * 0.006; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.4, 1.45); clampPan(); } } down.lx = sx; down.ly = sy; return; }
+      if (pinch) {
+        if (!pinch.ids.every(i => pts.has(i))) return;
+        const [a, b] = pinch.ids.map(i => pts.get(i)), d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        cam.home = false; cam.user = 4; cam.ty.dist = clamp(pinch.dist * pinch.d / d, cam.minD, cam.maxD);
+        if (pinch.G) anchor(pinch.G, m[0], m[1]); else { clampPan(); snap(); }
+        return;
+      }
+      if (down) {
+        if (!down.moved && Math.hypot(sx - down.x, sy - down.y) > (down.touch ? 10 : 5)) { down.moved = true; if (down.pan) down.G = startPan(down.x, down.y); }
+        if (down.moved) {
+          if (down.pan) { if (down.G) anchor(down.G, sx, sy); else { panBy(sx - down.lx, sy - down.ly); snap(); } }
+          else { const dx = sx - down.lx, dy = sy - down.ly; cam.home = false; cam.user = 4; cam.ty.yaw -= dx * 0.006; cam.ty.pitch = clamp(cam.ty.pitch + dy * 0.004, 0.4, 1.45); clampPan(); }
+        }
+        down.lx = sx; down.ly = sy; return;
+      }
       if (e.pointerType === 'mouse' && hooks.hover) { const now = performance.now(); if (now - hoverT < 60) return; hoverT = now; hooks.hover(hit(sx, sy), sx, sy); }
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; if (skipShown) { doSkip(); return; } const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hit(sx, sy), sx, sy, performance.now() - d.t0 > 550); });
-    ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; down = null; });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (pinch) {
+        if (pinch.ids.includes(e.pointerId)) {
+          pinch = null; quiet = (e.timeStamp || performance.now()) + 350; lastTap = null;
+          // one finger left: it carries on panning from where it is (never a tap)
+          if (pts.size === 1) { const [id, q] = [...pts.entries()][0]; down = { x: q[0], y: q[1], lx: q[0], ly: q[1], moved: true, touch: true, pan: true, t0: 0, cancel: true, G: startPan(q[0], q[1]) }; }
+          else down = null;
+        }
+        return;
+      }
+      if (pts.size) return;
+      const d = down; down = null;
+      if (!d || d.cancel || e.type === 'pointercancel') return;
+      if (d.moved) { quiet = (e.timeStamp || performance.now()) + 350; lastTap = null; if (d.pan) snap(); return; }
+      if (skipShown) { doSkip(); return; }
+      const [sx, sy] = local(e), now = e.timeStamp || performance.now();   // (the event's own time: a slow frame after the first tap must not stretch a double-tap)
+      // the second tap of a double-tap zooms in instead (not while placing units, where taps on a factory add one each)
+      if (d.touch && lastTap && now - lastTap.t < (root.IF_DBL_MS || 360) && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 32 && !(hooks.dblTapOK && !hooks.dblTapOK())) { lastTap = null; quiet = now + 350; zoomAtTap(sx, sy); return; }
+      lastTap = d.touch ? { t: now, x: sx, y: sy } : null;
+      if (now < quiet) return;
+      // a tap on an arrow's tag explains the arrow (a stack's own badge still wins)
+      if (hooks.onArrow) { const ar = arrowAt(sx, sy, false); if (ar && !onBadge(sx, sy)) { hooks.onArrow(ar, sx, sy); return; } }
+      hooks.onTap && hooks.onTap(hit(sx, sy), sx, sy, performance.now() - d.t0 > 550);
+    };
+    ov.addEventListener('pointerup', up);
+    ov.addEventListener('pointercancel', up);
     ov.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hooks.hover && hooks.hover(-1); });
-    ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.ty.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    ov.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); snap(); const G = groundUnder(sx, sy); cam.home = false; cam.user = 4; cam.ty.dist = clamp(cam.ty.dist * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0012)), cam.minD, cam.maxD); if (G) anchor(G, sx, sy); else { clampPan(); snap(); } }, { passive: false });
     const onResize = () => resize(); root.addEventListener('resize', onResize); const ro = root.ResizeObserver ? new ResizeObserver(onResize) : null; if (ro) ro.observe(stage);
     resize(); drawReady = true; root.requestAnimationFrame(frame);
     const overview = () => { cam.home = true; cam.user = 0; fit(false); };
@@ -1474,9 +1568,9 @@
       zoom: f => zoomTo(cam.ty.dist / f), rotate: d => { cam.home = false; cam.user = 2; cam.ty.yaw += d; clampPan(); dirty = true; },
       // the tilt button: the usual raised view, a low dramatic one, and straight down
       tilt: () => { const P0 = (cam.fit && cam.fit.pitch) || defaultPitch(), opts = [P0, 0.68, 1.42], i = opts.findIndex(p => Math.abs(p - cam.ty.pitch) < 0.05); const k = (i + 1) % opts.length; cam.home = false; cam.user = 2; cam.ty.pitch = opts[k]; clampPan(); dirty = true; return k; },
-      hitAt: hit, onStack: (sx, sy) => { const g = pick(sx, sy); const id = hit(sx, sy), ground = g ? W.at(g[0], g[2]) : -1; return { id, ground, stack: id !== ground }; }, freeze: on => { frozen = !!on; },
+      hitAt: hit, arrowAt, onStack: (sx, sy) => { const g = pick(sx, sy); const id = hit(sx, sy), ground = g ? W.at(g[0], g[2]) : -1; return { id, ground, stack: id !== ground }; }, freeze: on => { frozen = !!on; },
       skip: doSkip, skipping: () => skipping, dispose() { alive = false; skipBtn.remove(); root.removeEventListener('resize', onResize); if (ro) ro.disconnect(); ov.remove(); const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); },
-      _debug: { aim: () => aim ? { to: aim.to, pw: aim.pw } : null, skipShown: () => skipShown, fitFor: (y, p) => { const f = fitFor(y, p); cam.home = false; Object.assign(cam.ty, f); return f; }, step: () => cur ? { kind: cur.kind, k: curT / cur.dur, q: queue.length, t } : { q: queue.length, t }, badges: () => hits.map(h => ({ id: h.id, cx: (h.box[0] + h.box[2]) / 2, cy: (h.box[1] + h.box[3]) / 2 })), stand: x => ptOf(x), sd: SC.sdAt, ground: (x, z) => Math.max(0, gAt(x, z)), project, pick, build: root.__ifBuild, world: W, snapCam: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); }, parts: () => parts.length }
+      _debug: { tags: () => tagHits.map(h => ({ box: h.box, kind: h.o && h.o.kind, from: h.o && h.o.from, to: h.o && h.o.to })), aim: () => aim ? { to: aim.to, pw: aim.pw } : null, skipShown: () => skipShown, fitFor: (y, p) => { const f = fitFor(y, p); cam.home = false; Object.assign(cam.ty, f); return f; }, step: () => cur ? { kind: cur.kind, k: curT / cur.dur, q: queue.length, t } : { q: queue.length, t }, badges: () => hits.map(h => ({ id: h.id, cx: (h.box[0] + h.box[2]) / 2, cy: (h.box[1] + h.box[3]) / 2 })), stand: x => ptOf(x), sd: SC.sdAt, ground: (x, z) => Math.max(0, gAt(x, z)), project, pick, build: root.__ifBuild, world: W, snapCam: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); }, parts: () => parts.length }
     };
   }
 
@@ -1488,11 +1582,11 @@
     const view = { s: 1, x: 0, y: 0 }; const base = document.createElement('canvas'); base.width = MP.GW; base.height = MP.GH; const bctx = base.getContext('2d');
     function paintBase() { const img = bctx.createImageData(MP.GW, MP.GH); for (let c = 0; c < MP.GW * MP.GH; c++) { const r = MP.rid[c], L = MP.land[c]; let col = L === 0 || L === 2 ? [38, 78, 96] : L === 1 ? [92, 90, 74] : [120, 140, 90]; if (r >= 0 && !N[r].sea && vis) { const o = hex(P[vis[r].o].hex).map(v => v * 255); col = mix([128, 140, 96], o, 0.45); } img.data.set([col[0], col[1], col[2], 255], c * 4); } bctx.putImageData(img, 0, 0); }
     const toS = (px, py) => [(px / MP.C) * view.s + view.x, (py / MP.C) * view.s + view.y];
-    function fit() { view.s = Math.min(vw / MP.GW, vh / MP.GH) * 0.96; view.x = (vw - MP.GW * view.s) / 2; view.y = (vh - MP.GH * view.s) / 2; }
+    function fit() { view.s = fitS = Math.min(vw / MP.GW, vh / MP.GH) * 0.96; view.x = (vw - MP.GW * view.s) / 2; view.y = (vh - MP.GH * view.s) / 2; }
     function resize() { const r = stage.getBoundingClientRect(); dpr = Math.min(2, root.devicePixelRatio || 1); vw = r.width; vh = r.height; canvas.width = vw * dpr; canvas.height = vh * dpr; fit(); }
-    let queue = 0, until = 0;
+    let queue = 0, until = 0; const tags2 = [];
     function frame() {
-      if (!alive) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0d1310'; ctx.fillRect(0, 0, vw, vh);
+      if (!alive) return; tags2.length = 0; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0d1310'; ctx.fillRect(0, 0, vw, vh);
       ctx.imageSmoothingEnabled = false; ctx.drawImage(base, view.x, view.y, MP.GW * view.s, MP.GH * view.s);
       if (vis) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 12px sans-serif';
@@ -1501,7 +1595,8 @@
         if (ui.sel != null) { const [sx, sy] = toS(N[ui.sel].x, N[ui.sel].y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 20, 0, TAU); ctx.stroke(); }
         // weather, orders and intercepts, flat
         if (st && st.wx) for (const w of st.wx) for (const x of w.nodes) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = w.kind === 'snow' ? 'rgba(240,246,255,.55)' : 'rgba(30,40,55,.45)'; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(w.kind === 'snow' ? '❄' : w.kind === 'storm' ? '⚡' : '☂', sx, sy - 14); }
-        for (const o of (ui.orders || []).concat(ui.intents || [])) { const g = o.grow ? Math.max(0, Math.min(1, (performance.now() - o.grow) / 750)) : 1; if (g <= 0) continue; const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx0, by0] = toS(N[o.to].x, N[o.to].y), bx = ax + (bx0 - ax) * g, by = ay + (by0 - ay) * g; ctx.strokeStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent || o.cracked || o.seen ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
+        for (const o of (ui.orders || []).concat(ui.intents || [])) { const g = o.grow ? Math.max(0, Math.min(1, (performance.now() - o.grow) / 750)) : 1; if (g <= 0) continue; const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx0, by0] = toS(N[o.to].x, N[o.to].y), bx = ax + (bx0 - ax) * g, by = ay + (by0 - ay) * g; ctx.strokeStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.mine ? (o.col || '#e8c060') : o.intent ? o.col : o.decoy ? '#e8c878' : '#d9483a'; ctx.lineWidth = 3; ctx.setLineDash(o.decoy || o.intent || o.cracked || o.seen ? [6, 5] : []); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+          if (g >= 1) { const txt = o.cracked ? `🔓 INTERCEPTED ${o.n || ''}`.trim() : o.seen ? `👁 SEEN ${o.n || ''}`.trim() : o.decoy ? '🎭 DECOY' : o.intent ? `⚠ FORECAST ${o.n || ''}`.trim() : String(o.n || ''), cx = (ax + bx) / 2, cy = (ay + by) / 2, w = ctx.measureText(txt).width + 10; ctx.fillStyle = 'rgba(16,20,18,.9)'; ctx.fillRect(cx - w / 2, cy - 9, w, 18); ctx.strokeStyle = ctx.fillStyle = o.cracked ? '#3fb6e0' : o.seen ? '#f0a23a' : o.intent ? (o.col || '#e8c060') : '#f3e6c0'; ctx.lineWidth = 1; ctx.strokeRect(cx - w / 2, cy - 9, w, 18); ctx.fillText(txt, cx, cy + 0.5); tags2.push({ box: [cx - w / 2, cy - 9, cx + w / 2, cy + 9], o }); } }
         if (st.wire) for (let x = 0; x < N.length; x++) if (st.wire[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#e8e2d0'; ctx.fillText('#WIRE', sx, sy + 22); }
         if (st.stn) for (let x = 0; x < N.length; x++) if (st.stn[x]) { const [sx, sy] = toS(N[x].x, N[x].y); ctx.fillStyle = '#7fd0f0'; ctx.fillText('📡', sx - 16, sy - 16); }
         if (ui.cb) { const age = (performance.now() - ui.cb.t0) / 1000; if (age < ui.cb.dur) for (const c of ui.cb.st) { const [sx, sy] = toS(N[c.x].x, N[c.x].y); ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const k = (age * 0.9 + i / 3) % 1; ctx.strokeStyle = `rgba(${c.mine ? '127,208,240' : '240,162,58'},${(1 - k) * 0.9})`; ctx.beginPath(); ctx.arc(sx - 16, sy - 16, 8 + k * 46, 0, TAU); ctx.stroke(); } } }
@@ -1517,10 +1612,36 @@
       const fresh = (s.fxq || []).filter(f => !prev.fx || f.seq > prev.fx.seq);
       if (fresh.length) { for (const f of fresh) hooks.fx && hooks.fx(f); queue = 1; until = performance.now() + 250 * fresh.length * (root.IF_TEST_SPEED || 1); }
     }
-    canvas.addEventListener('pointerup', e => { const r = canvas.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, px = (sx - view.x) / view.s * MP.C, py = (sy - view.y) / view.s * MP.C; hooks.onTap && hooks.onTap(MP.at(px, py), sx, sy); });
-    canvas.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(-e.deltaY * 0.001); view.x = e.offsetX - (e.offsetX - view.x) * k; view.y = e.offsetY - (e.offsetY - view.y) * k; view.s *= k; }, { passive: false });
+    // touch, as in 3D (Dec 12, 2026): pinch zooms around the point between the fingers, one finger (or a mouse) drags the
+    // map, a double-tap zooms in; only a still tap is a tap on a territory (before, every finger lifting was a tap)
+    let fitS = 1; const ZMAX = 8;
+    // the map may slide until its edge is 40% of the way in (so the spot under the fingers can stay there near an edge), no further
+    const lim = () => { view.s = Math.max(fitS * 0.9, Math.min(fitS * ZMAX, view.s)); const w = MP.GW * view.s, h = MP.GH * view.s; view.x = Math.min(vw * 0.4, Math.max(vw * 0.6 - w, view.x)); view.y = Math.min(vh * 0.4, Math.max(vh * 0.6 - h, view.y)); };
+    const zoomAt = (sx, sy, ns) => { const mx = (sx - view.x) / view.s, my = (sy - view.y) / view.s; view.s = Math.max(fitS * 0.9, Math.min(fitS * ZMAX, ns)); view.x = sx - mx * view.s; view.y = sy - my * view.s; lim(); };
+    const pts = new Map(); let down = null, pinch = null, lastTap = null, quiet = 0;
+    const loc = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    canvas.addEventListener('pointerdown', e => { const q = loc(e); pts.set(e.pointerId, q); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (pts.size === 2) { const ids = [...pts.keys()], [a, b] = ids.map(i => pts.get(i)), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; pinch = { ids, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), s: view.s, mx: (m[0] - view.x) / view.s, my: (m[1] - view.y) / view.s }; down = null; lastTap = null; return; }
+      if (pts.size > 2) return; down = { x: q[0], y: q[1], vx: view.x, vy: view.y, moved: false, touch: e.pointerType !== 'mouse', t0: performance.now() }; });
+    canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; const q = loc(e); pts.set(e.pointerId, q);
+      if (pinch) { if (!pinch.ids.every(i => pts.has(i))) return; const [a, b] = pinch.ids.map(i => pts.get(i)), d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; view.s = Math.max(fitS * 0.9, Math.min(fitS * ZMAX, pinch.s * d / pinch.d)); view.x = m[0] - pinch.mx * view.s; view.y = m[1] - pinch.my * view.s; lim(); return; }
+      if (down) { if (!down.moved && Math.hypot(q[0] - down.x, q[1] - down.y) > (down.touch ? 10 : 5)) down.moved = true; if (down.moved) { view.x = down.vx + q[0] - down.x; view.y = down.vy + q[1] - down.y; lim(); } } });
+    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (pinch) { if (pinch.ids.includes(e.pointerId)) { pinch = null; quiet = (e.timeStamp || performance.now()) + 350; if (pts.size === 1) { const q = [...pts.values()][0]; down = { x: q[0], y: q[1], vx: view.x, vy: view.y, moved: true, touch: true, cancel: true }; } } return; }
+      if (pts.size) return; const d = down; down = null; if (!d || d.cancel || d.moved || e.type === 'pointercancel') { if (d && d.moved) quiet = (e.timeStamp || performance.now()) + 350; return; }
+      const [sx, sy] = loc(e), now = e.timeStamp || performance.now();
+      if (d.touch && lastTap && now - lastTap.t < (root.IF_DBL_MS || 360) && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 32 && !(hooks.dblTapOK && !hooks.dblTapOK())) { lastTap = null; quiet = now + 350; if (view.s >= fitS * ZMAX * 0.98) fit(); else zoomAt(sx, sy, view.s * 2); return; }
+      lastTap = d.touch ? { t: now, x: sx, y: sy } : null; if (now < quiet) return;
+      if (hooks.onArrow) { const ar = arrowAt(sx, sy, false); if (ar) { hooks.onArrow(ar, sx, sy); return; } }
+      const px = (sx - view.x) / view.s * MP.C, py = (sy - view.y) / view.s * MP.C; hooks.onTap && hooks.onTap(MP.at(px, py), sx, sy, now - d.t0 > 550); };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = loc(e); zoomAt(sx, sy, view.s * Math.exp(-e.deltaY * 0.001)); }, { passive: false });
+    // arrows and their tags, for a tap to explain them (as in 3D)
+    function arrowAt(sx, sy, linesToo) { let best = null, bd = 1e9; for (const h of tags2) { const cx = (h.box[0] + h.box[2]) / 2, cy = (h.box[1] + h.box[3]) / 2, hw = Math.max(22, (h.box[2] - h.box[0]) / 2), hh = 22; if (Math.abs(sx - cx) <= hw && Math.abs(sy - cy) <= hh) { const dd = Math.hypot((sx - cx) / hw, (sy - cy) / hh); if (dd < bd) { bd = dd; best = h.o; } } } if (best || !linesToo) return best;
+      bd = 12; for (const o of (ui.orders || []).concat(ui.intents || [])) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / L2)), dd = Math.hypot(sx - ax - dx * k, sy - ay - dy * k); if (dd < bd) { bd = dd; best = o; } } return best; }
     root.addEventListener('resize', resize); resize(); root.requestAnimationFrame(frame);
-    return { setState, busy: () => !!queue, resize, overview: fit, zoom: f => { view.s *= f; }, rotate: () => {}, focusNode: () => {}, freeze: on => { frozen = !!on; }, hitAt: () => -1, mode: '2d', dispose() { alive = false; root.removeEventListener('resize', resize); }, _debug: {} };
+    return { setState, busy: () => !!queue, resize, overview: fit, zoom: f => zoomAt(vw / 2, vh / 2, view.s * f), rotate: () => {}, focusNode: () => {}, freeze: on => { frozen = !!on; }, hitAt: () => -1, arrowAt, mode: '2d', dispose() { alive = false; root.removeEventListener('resize', resize); },
+      _debug: { view: () => ({ z: view.s / fitS, s: view.s, x: view.x, y: view.y }), toMap: (sx, sy) => [(sx - view.x) / view.s, (sy - view.y) / view.s], toScreen: g => [g[0] * view.s + view.x, g[1] * view.s + view.y] } };
   }
 
   // ======================= unit pictures for the HUD: the same models, drawn once into a small picture =======================
