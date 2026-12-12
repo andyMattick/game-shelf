@@ -205,6 +205,9 @@
     decoKey = key; for (const m of decoMeshes) m.dispose(false, false); decoMeshes = [];
     const add = (m) => { m.isPickable = false; decoMeshes.push(m); shadows.addShadowCaster(m); return m; };
     for (const p of list) {
+      if (p.t === 'window') { const pl = add(B.MeshBuilder.CreatePlane('win', { width: 1.5, height: 0.85, sideOrientation: B.Mesh.DOUBLESIDE }, scene)); pl.position.set(p.x, 0.95, -0.02); // the back wall's windows (starting situations, Dec 11 2026): boarded until the place is fixed
+        const tex = new B.DynamicTexture('wt', { width: 150, height: 85 }, scene, true); if (g.drawWindow) g.drawWindow(tex.getContext(), 150, 85, p.text === 'boarded'); tex.update(true);
+        const m = new B.StandardMaterial('wm', scene); m.diffuseTexture = tex; m.emissiveColor = new B.Color3(0.3, 0.3, 0.3); m.specularColor = new B.Color3(0, 0, 0); pl.material = m; continue; }
       if (p.t === 'balloon') { const b = add(B.MeshBuilder.CreateSphere('bal', { diameter: 0.32, segments: 8 }, scene)); b.scaling.y = 1.2; b.position.set(p.x, p.h, -p.y); b.material = dmat(p.col, true); b._bal = true; b._bx = p.x;
         const st = add(B.MeshBuilder.CreateCylinder('str', { height: p.h - 0.1, diameter: 0.015 }, scene)); st.position.set(p.x, (p.h - 0.1) / 2, -p.y); st.material = dmat('#ffffff'); }
       else if (p.t === 'banner') { const w = p.w, pl = add(B.MeshBuilder.CreatePlane('ban', { width: w, height: 0.42, sideOrientation: B.Mesh.DOUBLESIDE }, scene)); pl.position.set(p.x, 1.25, -p.y); const tex = new B.DynamicTexture('bt', { width: Math.round(w * 96), height: 40 }, scene, true); const c = tex.getContext(); g.drawBanner(c, Math.round(w * 96), 40, p.text, p.col); tex.update(true); const m = new B.StandardMaterial('bm', scene); m.diffuseTexture = tex; m.emissiveColor = new B.Color3(0.3, 0.3, 0.3); m.specularColor = new B.Color3(0, 0, 0); pl.material = m;

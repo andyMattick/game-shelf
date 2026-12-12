@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'sitchoose', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn'];
   // (Dec 9 2026) the Pool Table and the Long-Drive Bays are optional fun for the player: the scripted player keeps to the
   // attractions the campaign was tuned on, so the campaign numbers do not move because a cheap new toy appeared
   const FZ_NEW = { pool: 1, drive: 1, theater: 1, lounge: 1 }; // (and the Movie Theater, Dec 9 2026; the Lounge, Dec 10 2026, has its own rule: earnAction)
@@ -45,7 +45,8 @@
   // Cash that must stay in the till: a few days of running costs, more when a map wants a cash pile.
   function reserve(s) {
     const c = dailyCost(s);
-    return Math.max(300, c * 1.1) + 60 * s.stars; // Dec 7 2026: was 1.5 days + 150 a star, which kept a thin alley from ever investing
+    const L = s.sit && s.sit.loan, loan = L && L.left > 0 && L.due - s.day <= 1 ? L.pay : 0; // the loan payment due tonight or tomorrow (Dec 11 2026)
+    return Math.max(300, c * 1.1) + 60 * s.stars + loan; // Dec 7 2026: was 1.5 days + 150 a star, which kept a thin alley from ever investing
   }
   const dailyCost = (s) => Sim.dailyCosts(s).total;
   // A cash goal turns the player thrifty: after the first third of the map (or once only money is missing),
@@ -126,7 +127,7 @@
   function nextType(s) {
     const list = ATT.filter(x => Sim.isUnlocked(s, x) && !count(s, x)).sort((a, b) => Sim.costOf(s, a) - Sim.costOf(s, b));
     const t = list.find(x => fits(s, x)); if (t) return { type: t, cost: Sim.costOf(s, t) };
-    const nx = PLOTS[s.plot + 1]; return list.length && nx ? { plot: true, cost: nx.cost } : null;
+    const nx = PLOTS[s.plot + 1]; return list.length && nx ? { plot: true, cost: Sim.plotCost(s, s.plot + 1) } : null;
   }
   // a goal still needs a big attraction (lanes, bumper cars, laser tag): keep the floor and the till free for it
   function pendingBig(s, T) { return [['lanes', 'lane'], ['bumper', 'bumper'], ['laser', 'laser'], ['rink', 'rink'], ['escape', 'escape']].some(([id, t]) => need(s, T, id) && Sim.isUnlocked(s, t)); }
@@ -293,6 +294,7 @@
     // the Front Desk (Dec 7 2026): with a person at the controls (as in the real game), check the next party in at once,
     // on Coach Spare's lane; once a Desk Clerk is hired, still jump in when the line backs up
     const dk = deskAction(s); if (dk) return dk;
+    { const k = sitAction(s, res); if (k) return k; } // starting situations (Dec 11 2026)
     // the lane schedule (Dec 8 2026): a booked party due on a lane that broke goes to the next free lane at once
     for (const b of Sim.stuckBookings(s)) { const f = Sim.bookingFix(s, b); if (f && (f.lane !== b.lane || Math.abs(f.from - b.from) > 0.01)) return { t: 'movebook', id: b.id, lane: f.lane, from: f.from }; }
     // (Standing orders, Dec 7 2026: the scripted player answers every problem itself as soon as it can. Tried with orders
@@ -307,7 +309,7 @@
     // next shift (he does it first thing, before his rounds) instead of a $75 call-out for the last minutes of the day
     const queued = (id) => s.staff.some(q => Sim.jobsOf(q).some(j => j.k === 'repair' && j.target === id));
     if (handy && s.dayTime >= Sim.DAY_LENGTH * 0.85 && !Sim.dutyStaff(s, 'handyman').length) for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !queued(o.id)) { const j = Sim.jobFor(s, { kind: 'obj', id: o.id }), c = j && Sim.jobCands(s, j)[0]; if (c) return { t: 'assign', staff: c.id, job: j }; }
-    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && !queued(o.id) && cash >= 75) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
+    for (const o of s.objects) if (o.broken && !o.closed && DEFS[o.type].kind !== 'decor' && !s.staff.some(q => q.type === 'handyman' && q.target === o.id) && !queued(o.id) && cash >= Sim.repCost(o)) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
     // no handyman on the floor right now (a break, off shift, a day off): fix worn attractions by hand before they break (Dec 7 2026)
     if (s.staff.some(q => q.type === 'handyman') && !Sim.dutyStaff(s, 'handyman').length && cash >= res + 300) for (const o of s.objects) if (!o.broken && !o.closed && DEFS[o.type].kind === 'attraction' && o.cond < 20 && Sim.maxCond(o) > o.cond + 20) return { t: 'tap', kind: 'obj', id: o.id, opt: 'pay' };
     { const k = troubleStaff(s, res); if (k) return k; } // a mess or a pile of breakdowns costs more than a wage, even while saving
@@ -373,7 +375,7 @@
 
     { const k = earnAction(s, T, res, hold, saving); if (k) return k; } // more ways to earn (Dec 10 2026)
     // more floor first once the place is running (Dec 7 2026: a decent player expands early; plots are paced for it)
-    { const p = PLOTS[s.plot + 1]; if (p && s.day >= 3 && lanes >= 2 && cash > p.cost + res) return { t: 'plot' }; }
+    { const p = PLOTS[s.plot + 1]; if (p && s.day >= 3 && lanes >= 2 && cash > Sim.plotCost(s, s.plot + 1) + res) return { t: 'plot' }; }
     // 3. the map's and the next star's goals, one at a time
     const g = goalAction(s, T, res, saving); if (g) return g;
 
@@ -447,7 +449,7 @@
   function goalBuildCost(s, T) {
     const c = [];
     for (const [id, t] of [['lanes', 'lane'], ['bumper', 'bumper'], ['laser', 'laser'], ['restroom', 'restroom'], ['rink', 'rink'], ['escape', 'escape']]) if (need(s, T, id) && Sim.isUnlocked(s, t)) c.push(fits(s, t) || !PLOTS[s.plot + 1] ? Sim.costOf(s, t) : PLOTS[s.plot + 1].cost);
-    if (need(s, T, 'plot') && PLOTS[s.plot + 1]) c.push(PLOTS[s.plot + 1].cost);
+    if (need(s, T, 'plot') && PLOTS[s.plot + 1]) c.push(Sim.plotCost(s, s.plot + 1));
     if (need(s, T, 'attypes')) { const n = nextType(s); if (n) c.push(n.cost); }
     if (need(s, T, 'cash')) c.push(T.cash - Math.max(0, s.cash - Sim.costOf(s, 'arcade')));
     return c.length ? Math.max(...c) : 0;
@@ -455,7 +457,7 @@
   function grow(s, T, res) {
     const cash = s.cash, p = PLOTS[s.plot + 1];
     const guests = s.guests.length, cap = Sim.GUEST_CAP[s.plot];
-    if (p && (guests > cap * 0.6 || !fits(s, 'lane') || !anySpot(s) || s.day >= 3) && cash > p.cost + res + 300) return { t: 'plot' }; // a decent player grows the floor as soon as he can (Dec 7 2026)
+    if (p && (guests > cap * 0.6 || !fits(s, 'lane') || !anySpot(s) || s.day >= 3) && cash > Sim.plotCost(s, s.plot + 1) + res + 300) return { t: 'plot' }; // a decent player grows the floor as soon as he can (Dec 7 2026)
     // a map that asks for more stars: keep a war chest for the next star's big build (Bumper Cars, Laser Tag) instead of
     // spending it all on cabinets the first morning
     const m = sc(s), chest = m && m.reqs.some(r => r.id === 'stars') && need(s, T, 'stars') && s.stars < 3 ? 1500 : 0;
@@ -479,7 +481,7 @@
     const buildFor = { lanes: 'lane', bumper: 'bumper', laser: 'laser', restroom: 'restroom', rink: 'rink', escape: 'escape' };
     for (const id of Object.keys(buildFor)) {
       if (!need(s, T, id) || !Sim.isUnlocked(s, buildFor[id])) continue;
-      if (!fits(s, buildFor[id])) { const nx = PLOTS[s.plot + 1]; if (nx && cash > nx.cost + res) return { t: 'plot' }; continue; } // no room: more land first
+      if (!fits(s, buildFor[id])) { const nx = PLOTS[s.plot + 1]; if (nx && cash > Sim.plotCost(s, s.plot + 1) + res) return { t: 'plot' }; continue; } // no room: more land first
       if (spend(Sim.costOf(s, buildFor[id]))) { const b = build(s, buildFor[id]); if (b) return b; }
     }
     if (need(s, T, 'attypes')) {
@@ -487,7 +489,7 @@
       if (n && n.plot && cash > n.cost + res) return { t: 'plot' };
       if (n && n.type && spend(n.cost)) { const b = build(s, n.type); if (b) return b; }
     }
-    if (need(s, T, 'plot')) { const nx = PLOTS[s.plot + 1]; if (nx && cash > nx.cost + res) return { t: 'plot' }; }
+    if (need(s, T, 'plot')) { const nx = PLOTS[s.plot + 1]; if (nx && cash > Sim.plotCost(s, s.plot + 1) + res) return { t: 'plot' }; }
     if (need(s, T, 'menu')) {
       for (const t of ['snack', 'pizza', 'soda']) if (!count(s, t) && spend(Sim.costOf(s, t))) { const b = build(s, t); if (b) return b; }
       for (const id of MENU_IDS) if (!s.menu[id] && Sim.servesItem(s, id)) return { t: 'menu', id };
@@ -529,13 +531,9 @@
     if (need(s, T, 'ckinds')) for (const t of Sim.CTYPE_IDS) if (!K[t]) w.add(t);
     return w.size ? Array.from(w) : null;
   }
-  const bookGoal = (s) => { const m = sc(s); return !!(m && m.reqs.some(r => ['cdone', 'cgreat', 'ckinds'].includes(r.id))); };
-  function contractAction(s, res, only) {
-    const want = (t) => !only || (Array.isArray(only) ? only.includes(t) : t === only);
-    if (!Sim.contractsOpen(s)) return null;
-    const C = Sim.ensureContracts ? (s.contracts || null) : null; if (!C) return null;
-    // get what booked events still miss
-    for (const c of C.booked) {
+  // what booked events still miss: balls, shoes, menu, the attraction, the worker (shared with League HQ's calendar)
+  function prepBooked(s, list) {
+    for (const c of list) {
       if (c.phase === 'done') continue;
       const st = Sim.reqStatus(s, c); if (st.ready) continue;
       for (const q of st.reqs) {
@@ -548,6 +546,22 @@
         if (r.k === 'staff') { const h = hire(s, r.type); if (h) return h; }
       }
     }
+    return null;
+  }
+  // starting situations (Dec 11 2026): what an attentive player does about each one
+  function sitAction(s, res) {
+    const S = s.sit; if (!S) return null;
+    if (S.ask) return { t: 'sitchoose', id: S.ask, k: 'short' }; // a booking that is not ready: run it short-handed rather than pay the deposit back
+    if (S.star && !S.star.ok && !S.star.gone && s.day >= 2) return { t: 'raise', id: S.star.id };
+    if (S.hq && s.contracts) { const soon = s.contracts.booked.filter(c => c.sitHQ && c.phase === 'booked' && c.day - s.day <= 3); const k = prepBooked(s, soon); if (k) return k; }
+    return null;
+  }
+  const bookGoal = (s) => { const m = sc(s); return !!(m && m.reqs.some(r => ['cdone', 'cgreat', 'ckinds'].includes(r.id))); };
+  function contractAction(s, res, only) {
+    const want = (t) => !only || (Array.isArray(only) ? only.includes(t) : t === only);
+    if (!Sim.contractsOpen(s)) return null;
+    const C = Sim.ensureContracts ? (s.contracts || null) : null; if (!C) return null;
+    { const k = prepBooked(s, C.booked); if (k) return k; } // get what booked events still miss
     const strict = !!(sc(s) && sc(s).maxFailed !== undefined); // a map that ends on failed bookings: only book what is ready today
     // dirty and stolen shoes sink bookings (Dec 7 2026): keep a shoe cleaner going before taking more
     if (C.booked.some(c => c.phase !== 'done' && c.reqs.some(r => r.k === 'shoe')) && Sim.shoesOn(s) && Sim.cleanRate(s) <= deskSpray(s) + 0.03) { const h = build(s, 'sanitizer', 100) || hire(s, 'shoecleaner', true); if (h) return h; }
@@ -589,7 +603,7 @@
     // (Dec 9 2026) a map booking: get what it asks for before booking it (the builds, the hires), as a player reads the request
     for (const o of offers) { if (!o.map && !(kindsWanted && fresh(o))) continue; // a map request, or a kind of booking the goals still miss
       for (const q of Sim.reqStatus(s, o).reqs) { if (q.ok) continue; const r = q.r;
-        if (r.k === 'obj' && Sim.isUnlocked(s, r.type)) { if (!fits(s, r.type)) { const nx = PLOTS[s.plot + 1]; if (nx && s.cash > nx.cost + res) return { t: 'plot' }; continue; } const b = build(s, r.type, Math.min(res, 300)); if (b) return Object.assign(b, { forMap: true }); }
+        if (r.k === 'obj' && Sim.isUnlocked(s, r.type)) { if (!fits(s, r.type)) { const nx = PLOTS[s.plot + 1]; if (nx && s.cash > Sim.plotCost(s, s.plot + 1) + res) return { t: 'plot' }; continue; } const b = build(s, r.type, Math.min(res, 300)); if (b) return Object.assign(b, { forMap: true }); }
         if (r.k === 'staff') { const h = hire(s, r.type, true); if (h) return h; }
         if (r.k === 'menu' && !Sim.servesItem(s, r.id) && Sim.isUnlocked(s, MENU[r.id].at)) { const b = build(s, MENU[r.id].at, Math.min(res, 300)); if (b) return Object.assign(b, { forMap: true }); } } }
     // requests want rental shoes and racks of balls: Shoe Racks and a Ball Rack make most of them possible
@@ -686,6 +700,7 @@
       case 'upgrade': return Sim.upgrade(s, a.id);
       case 'rinkevent': return Sim.rinkEvent(s, a.id, a.kind);
       case 'music': return Sim.setMusic(s, a.id, a.theme);
+      case 'sitchoose': return Sim.sitChoose(s, a.id, a.k); // League HQ: a booking not ready on its day (Dec 11 2026)
       case 'earn': return Sim.setEarn(s, a.key, a.on !== false); // more ways to earn (Dec 10 2026): memberships, the Party Room after hours, scoreboard ads
     }
     return { ok: false, reason: 'unknown action ' + a.t };
@@ -694,7 +709,7 @@
   // Plays a scenario to the end (win, fail, bankrupt or maxDays). Returns a summary. onDay(s) runs each morning.
   function playScenario(seed, id, opts) {
     opts = opts || {};
-    const s = Sim.newGame(seed, id), maxDays = opts.maxDays || ((sc(s) && sc(s).dayLimit) || 40) + 2;
+    const s = Sim.newGame(seed, id, opts.situation ? { situation: opts.situation } : undefined), maxDays = opts.maxDays || ((sc(s) && sc(s).dayLimit) || 40) + 2;
     s.humanDesk = opts.humanDesk !== false; // as in the real game: a person runs the desk until a Desk Clerk does (Dec 7 2026)
     let actions = 0, fails = 0, lastDay = s.day;
     while (!s.bankrupt && !s.scDone && !s.scFailed && s.day <= maxDays && actions < 40000) {

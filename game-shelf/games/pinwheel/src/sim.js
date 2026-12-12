@@ -572,8 +572,338 @@
     });
     return { chapters: out, points: pts, maxPoints: 3 * CHAPTERS.reduce((a, c) => a + c.list.length, 0), finalePts: FINALE_PTS };
   }
+  // ------------------------------------------------------------------ starting situations (Dec 11 2026)
+  // Andy: "every time we start a campaign it's the same thing: get 4 lanes, enough workers and wait for money to come in.
+  // How can we give a different experience every time? Maybe come in to a broken-down establishment with a couple of crew?"
+  // Every campaign map (and free play) now starts in one of these situations, picked on a screen of three cards drawn from
+  // the run's seed (or 🎲 Surprise me). Each changes the venue, the crew, the money and the first goals, and some change a
+  // rule for the first days (a loan, a rival, a flood, evening hours, a calendar the last owner filled). The map's own
+  // goals and medals stay as they were. A game without s.sit (old saves, golden replays, the pipeline's API games, Daily,
+  // Random Town...) plays exactly as before: every rule below is behind `s.sit`. Numbers are FLAG for Andy (SIT_TUNE).
+  const QUIRKS = {
+    lazy:   { name: 'Lazy',   icon: '\u{1F634}', blurb: 'Works 25% slower', speed: 0.75 },
+    star:   { name: 'Star',   icon: '\u{1F31F}', blurb: 'Top skill and 20% faster, and knows it', speed: 1.2 },
+    clumsy: { name: 'Clumsy', icon: '\u{1F92D}', blurb: 'Drops things (a little mess) and repairs only to 80%', speed: 1 },
+    chatty: { name: 'Chatty', icon: '\u{1F4AC}', blurb: 'Guests nearby love the chat; works 10% slower', speed: 0.9 },
+  };
+  const quirkSpeed = (st) => (st.quirk && QUIRKS[st.quirk] ? QUIRKS[st.quirk].speed : 1);
+  const SIT_TUNE = { derelictCost: 150, derelictWork: 6, loanShare: 0.07, loanMin: 300, loanEvery: 2, insure: 1.6, crowdDays: 1.2, nightOpen: 0.5, nightSpawn: 2, nightWallet: 1.3, nightLand: 1.6,
+    hqPrep: { 1: 0.35, 2: 0.6 }, hqAsk: 30, hqShortPay: 0.6, hqShortMood: 15, hqCancelBuzz: 10 };
+  // the venue a situation uses where the map starts on an empty floor (free play, Pinwheel Lanes): a small old alley
+  const SIT_VENUE = [['lane', 19, 16], ['lane', 22, 16], ['lane', 25, 16], ['snack', 20, 26], ['restroom', 27, 26]];
+  const SITUATIONS = {
+    fixer: { name: 'Fixer-upper', icon: '\u{1F528}', diff: 'Normal', who: 'spare',
+      story: 'You bought an old alley for a song. Most lanes are boarded up, the floor is sticky and the windows are nailed shut. Fix it up and throw a grand reopening.',
+      hook: 'An old alley bought for a song: boarded-up lanes and a sticky floor.', what: ['Repair the lanes before they earn', '2 crew, and cash for repairs only'] },
+    debt: { name: 'Inherited, in debt', icon: '\u{1F3E6}', diff: 'Normal', who: 'pia',
+      story: 'Great-aunt Dot left you her alley, her star desk clerk Rosa and her bank loan. The bank takes a payment every other night. Miss two and it calls the loan in.',
+      hook: 'Great-aunt Dot left you her alley, her star clerk and her bank loan.', what: ['A loan payment every other night', 'Rosa wants a raise by day 3'] },
+    rival: { name: 'Rival across the street', icon: '\u{1F3E2}', diff: 'Normal', who: 'chet',
+      story: 'MegaBowl just opened across the road with $2 games. Your guests compare every price. Win them back with themes, food and a packed house.',
+      hook: 'MegaBowl just opened across the road with $2 games.', what: ['Fewer guests, and prices feel high', 'Each opening goal wins the town back'] },
+    lot: { name: 'Empty lot', icon: '\u{1F3D7}\u{FE0F}', diff: 'Easy', who: 'lou',
+      story: 'Bare concrete, a big check from the investors and nobody on the payroll. Slow to start, but you build it exactly your way.',
+      hook: 'Bare concrete, a big check and nobody on the payroll.', what: ['Build it your way and hire everyone', 'Lots of cash and a curious town'] },
+    storm: { name: 'Storm damage', icon: '\u{1F327}\u{FE0F}', diff: 'Normal', who: 'mayor',
+      story: 'Last night\'s storm flooded half the building. Those machines are closed and that floor is under water. The insurance pays out a part each time you reopen one.',
+      hook: "Last night's storm flooded half the building.", what: ['Half the place is flooded shut', 'Insurance pays as you reopen'] },
+    favourite: { name: 'The town\'s favourite', icon: '\u{2764}\u{FE0F}', diff: 'Hard', who: 'lou',
+      story: 'Everyone in town grew up here. It is packed from day one, but it is old and tired, things break often, and the regulars expect the best.',
+      hook: 'Everyone in town grew up here. Packed, old and tired.', what: ['Busy from the first minute', 'Things break; guests expect a lot'] },
+    league: { name: 'League headquarters', icon: '\u{1F4C5}', diff: 'Normal', who: 'lou',
+      story: 'The last owner filled the calendar before he left: leagues, a club championship and parties. None of them are ready. The doors are quiet for a couple of days: get ready.',
+      hook: 'The last owner filled the calendar. Nothing is ready yet.', what: ['First booking on day 3', 'Quiet first days to get ready'] },
+    nightowl: { name: 'Night owl', icon: '\u{1F319}', diff: 'Hard', who: 'pia',
+      story: 'A strip-mall unit that only opens at 4 PM. The late crowd spends more, but the hours are short and the landlord charges a lot to expand.',
+      hook: 'A strip-mall unit that opens at 4 PM.', what: ['The late crowd spends more', 'More land costs 60% extra'] },
+  };
+  const SIT_IDS = Object.keys(SITUATIONS);
+  // maps a situation is never drawn for (FLAG): the scripted player won under 85% there (Dec 11 2026 fairness run). Roller
+  // Revival needs every dollar for a rink and an Escape Room; Birthday Capital's party kinds need the calendar free.
+  const SIT_SKIP = { fixer: ['revival', 'birthday', 'league'], debt: ['revival'], favourite: ['revival', 'inspector', 'ticket', 'league'], storm: ['revival'], league: ['birthday'], nightowl: ['ticket', 'revival', 'recession', 'crew', 'rustbelt', 'pizza', 'regulars', 'finale'] };
+  const SIT_LOT = ['pinwheel', 'rustbelt', 'pizza', 'birthday', 'ticket', 'league', 'booked', 'sponsors', 'regulars'];
+  const sitOf = (s) => (s && s.sit && SITUATIONS[s.sit.id]) || null;
+  // which situations a map can draw (FLAG; widened or narrowed by the fairness runs, tools/situation-report.js)
+  function sitFits(id, mapId) {
+    const sc = mapId && SCENARIOS[mapId]; if (!SITUATIONS[id]) return false; if (mapId === 'sandbox') return false;
+    if (id === 'rival' && sc && sc.mods && sc.mods.rival) return false; // MegaBowl is already across the street there
+    if (sc && (SIT_SKIP[id] || []).includes(mapId)) return false;      // the fairness runs found these too tight (tools/situation-report.js)
+    if (id === 'lot' && sc && !SIT_LOT.includes(mapId)) return false;  // building the whole place again only fits the smaller maps
+    return true;
+  }
+  const sitFitting = (mapId) => SIT_IDS.filter(id => sitFits(id, mapId));
+  // the three cards for a new run: drawn from the run's seed; the one played last on this map is never the first card
+  function sitOffer(seed, mapId, last) {
+    const L = sitFitting(mapId || null), r = mkRng((seed | 0) ^ 0x51A7 ^ (mapId ? mapId.length * 7919 : 0));
+    for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+    if (last && L[0] === last && L.length > 1) L.push(L.shift());
+    return L.slice(0, 3);
+  }
+  function sitSurprise(seed, mapId, last) { const L = sitFitting(mapId || null).filter(id => id !== last), r = mkRng((seed | 0) ^ 0x7E57); return L[Math.floor(r() * L.length) % L.length]; }
+  function mkRng(seed) { let a = seed | 0; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  // ---- setting the scene
+  function sitVenue(s) { // free play and an empty map: put the small old alley up first
+    if (s.objects.some(o => o.type !== 'desk')) return;
+    const c0 = s.cash; s.cash = 999999; for (const [t, x, y] of SIT_VENUE) place(s, t, x, y); s.cash = c0;
+    s.objects.forEach(o => { o.paid = Math.round((o.paid || 0) * 0.5); });
+  }
+  function sitCrew(s, type, quirk, o) {
+    o = o || {}; const st0 = s.stars, ck = s.stats.checkins; s.stars = 5; s.stats.checkins = 9999;
+    const r = hire(s, type, 0, o.shift || 'am'); s.stars = st0; s.stats.checkins = ck; if (!r.ok) return null;
+    const st = s.staff.find(q => q.id === r.id); if (quirk) st.quirk = quirk;
+    if (quirk === 'star') { st.skill = 5; st.wage = staffWage(type, 5, st.trait); }
+    if (o.skill) { st.skill = o.skill; st.wage = staffWage(type, o.skill, st.trait); }
+    if (o.name) st.name = o.name;
+    return st;
+  }
+  function sitMess(s, n, kind) {
+    const p = PLOTS[s.plot]; let k = 0;
+    for (let i = 0; i < n * 4 && k < n; i++) { const x = p.x0 + 0.5 + rand(s) * (p.x1 - p.x0 - 1), y = p.y0 + 0.5 + rand(s) * (p.y1 - p.y0 - 1); if (!walkable(s, Math.floor(x), Math.floor(y)) || s.objects.some(o => x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h)) continue;
+      s.litter.push({ x, y, old: 1, big: rand(s) < 0.3 ? true : undefined, wet: kind === 'wet' ? 1 : undefined }); k++; }
+  }
+  const atts0 = (s) => s.objects.filter(o => DEFS[o.type].kind === 'attraction');
+  function applySituation(s, id, opts) {
+    const D = SITUATIONS[id]; if (!D || s.sit) return { ok: false };
+    const sc = s.scenario && SCENARIOS[s.scenario], cash0 = s.cash; s.mods = s.mods || {};
+    s.sit = { id, day0: s.day, done: {}, goals: [] };
+    const S = s.sit, G = (gid, label, target, reward) => S.goals.push({ id: gid, label, target, reward: reward || null });
+    if (id !== 'lot') sitVenue(s);
+    if (id === 'fixer') {
+      const lanes = s.objects.filter(o => o.type === 'lane'), others = atts0(s).filter(o => o.type !== 'lane');
+      const bad = lanes.slice(lanes.length > 1 ? 1 : 0).concat(others.filter((o, i) => i % 2 === 0));
+      for (const o of bad) { o.broken = true; o.derelict = 1; o.cond = 8; }
+      for (const o of s.objects) if (!o.derelict && DEFS[o.type].kind !== 'decor' && o.type !== 'desk') o.cond = Math.min(o.cond, 50);
+      S.ids = bad.map(o => o.id); S.lanesBad = bad.filter(o => o.type === 'lane').length; S.windows = 4;
+      sitMess(s, 20); S.mess = s.litter.filter(l => l.old).length;
+      sitCrew(s, 'handyman', 'clumsy', { shift: 'am' }); sitCrew(s, 'janitor', 'chatty', { shift: 'pm' });
+      s.cash = Math.max(1600, Math.round(cash0 * 0.75 / 50) * 50); s.rating = Math.min(s.rating, 42);
+      G('fixlanes', 'Repair ' + Math.min(3, S.lanesBad) + ' boarded-up lane' + (Math.min(3, S.lanesBad) > 1 ? 's' : ''), Math.min(3, S.lanesBad), { buzz: 8, text: 'The lanes are back! Word is getting round town.' });
+      G('sweep', 'Sweep up the old mess', S.mess, { rating: 3, text: 'The floor shines. Guests stop sticking to it.' });
+      G('reopen', 'Grand reopening: fix everything boarded up', S.ids.length, { buzz: 25, crowd: 1.8, rating: 4, cash: 0, text: 'GRAND REOPENING! The whole town came to see the new old Pinwheel.', big: true });
+    } else if (id === 'debt') {
+      const pay = Math.max(SIT_TUNE.loanMin, Math.round(cash0 * SIT_TUNE.loanShare / 50) * 50);
+      S.loan = { pay, left: 3, paid: 0, missed: 0, due: 2 };
+      const rosa = sitCrew(s, 'clerk', 'star', { shift: 'all', name: 'Rosa Delgado' }); sitCrew(s, 'handyman', 'lazy', { shift: 'am' });
+      if (rosa) { S.star = { id: rosa.id, wage: rosa.wage, by: 3 }; }
+      s.cash = Math.round(cash0 * 0.9 / 50) * 50;
+      G('loan1', 'Make the first loan payment ($' + pay + ')', 1, { rating: 1, text: 'First payment in. The bank manager almost smiled.' });
+      G('rosa', 'Keep Rosa: give her a raise by day 3', 1, { buzz: 5, text: 'Rosa is staying. She hums when she is happy.' });
+      G('loanall', 'Pay off the loan (3 payments)', 3, { buzz: 12, rating: 3, text: 'Loan paid off! The alley is really yours now.', big: true });
+    } else if (id === 'rival') {
+      S.rival = 0.3; S.undercut = 0.82; s.mods.rival = (s.mods.rival || 0) + S.rival; s.buzz = Math.min(s.buzz, 55);
+      S.crowd = Math.max(30, Math.min(60, 22 + 5 * atts0(s).length));
+      sitCrew(s, 'janitor', 'chatty', { shift: 'am' });
+      G('theme', 'Answer MegaBowl with a Theme Night', 1, { buzz: 6, win: 1, text: 'Glow bowling beats fog. Some of the town is back.' });
+      G('food', 'Better food than MegaBowl: 4 menu items', 4, { win: 1, text: 'MegaBowl has hot dogs. You have a menu. More guests come back.' });
+      G('crowd', 'Beat MegaBowl\'s Tuesday crowd: ' + S.crowd + ' guests in one day', S.crowd, { win: 1, buzz: 10, text: 'You out-drew MegaBowl! Chet is on the phone to his lawyers.', big: true });
+    } else if (id === 'lot') {
+      let worth = 0; for (const o of s.objects) if (o.type !== 'desk') worth += DEFS[o.type].cost;
+      s.objects = s.objects.filter(o => o.type === 'desk'); s._grid = null; s.staff = [];
+      if (!sc || !sc.build.length) { s.plot = Math.min(PLOTS.length - 1, s.plot + 1); }
+      s.cash = Math.round((cash0 + worth * 1.1 + (sc ? 800 : 4000)) / 50) * 50; s.buzz = 85;
+      if (sc) ensureDesk(s);
+      G('lanes3', 'Build 3 lanes', 3, { buzz: 6, text: 'Three shiny new lanes. The first bowlers are queueing.' });
+      G('crew2', 'Hire your first two crew', 2, { rating: 2, text: 'A crew! Somebody else can find the mop now.' });
+      G('kinds', 'Opening night: 3 kinds of fun', 3, { buzz: 15, crowd: 1.6, text: 'Opening night! The town turned out to see the new place.', big: true });
+    } else if (id === 'storm') {
+      const p = PLOTS[s.plot], mid = Math.floor((p.x0 + p.x1) / 2);
+      let wet = s.objects.filter(o => o.type !== 'desk' && DEFS[o.type].kind !== 'decor' && o.x + o.w / 2 >= mid);
+      if (wet.length < 2) wet = s.objects.filter(o => o.type !== 'desk' && DEFS[o.type].kind !== 'decor').filter((o, i) => i % 2 === 1);
+      for (const o of wet) { o.closed = true; o.broken = true; o.flood = 1; o.cond = 20; }
+      S.ids = wet.map(o => o.id); S.flood = { x0: mid, y0: p.y0, x1: p.x1, y1: p.y1 }; S.floodX = mid;
+      S.claim = Math.round(wet.reduce((a, o) => a + restoreCost(o), 0) * SIT_TUNE.insure / 10) * 10; S.paidOut = 0;
+      sitMess(s, 10, 'wet'); S.mess = s.litter.filter(l => l.old).length;
+      sitCrew(s, 'janitor', 'lazy', { shift: 'am' });
+      s.cash = Math.round(cash0 * 0.75 / 50) * 50;
+      G('dry1', 'Reopen the first flooded machine', 1, { rating: 1, text: 'One back up! The insurer sent the first check.' });
+      G('mop', 'Mop up the puddles', S.mess, { rating: 2, text: 'Dry floors. Nobody slipped. Small miracles.' });
+      G('dryall', 'Dry out the building: reopen all ' + S.ids.length, S.ids.length, { buzz: 14, crowd: 1.5, text: 'Back in business! The insurance paid in full and the crowd is back.', big: true });
+    } else if (id === 'favourite') {
+      for (const o of s.objects) if (DEFS[o.type].kind === 'attraction') { o.age = 5; o.cond = 45 + Math.floor(rand(s) * 15); }
+      s.mods.wear = (s.mods.wear || 1) * 1.25; s.mods.expect = 3; s.buzz = 95; s.rating = Math.max(s.rating, 62); S.crowdUntil = 3; S.tidy0 = s.tidyDays || 0; S.renewed = 0; S.hold = 0;
+      sitCrew(s, 'handyman', 'lazy', { shift: 'am' }); sitCrew(s, 'janitor', 'chatty', { shift: 'pm' }); sitCrew(s, 'clerk', null, { shift: 'pm' });
+      s.cash = Math.round(cash0 * 0.85 / 50) * 50;
+      G('renew', 'Replace 2 worn-out machines', 2, { rating: 2, text: 'New machines! The regulars noticed straight away.' });
+      G('tidy', 'Close a day with nothing broken', 1, { buzz: 6, text: 'Nothing broke all day. The regulars are impressed.' });
+      G('hold', 'Close 2 days at rating 58 or more', 2, { buzz: 10, rating: 2, calm: 1, text: 'Still the town\'s favourite. The regulars relax a little.', big: true });
+    } else if (id === 'league') {
+      sitCrew(s, 'handyman', 'star', { shift: 'am' });
+      s.cash = Math.round(cash0 * 0.9 / 50) * 50;
+      hqBook(s, opts && opts.prep);
+      G('hqfirst', 'Get ready: deliver the first booking', 1, { buzz: 8, text: 'The first booking went off without a hitch. The league is talking.' });
+      G('hqhappy', 'Keep the leagues happy: 3 league nights done well', 3, { buzz: 8, rating: 2, text: 'Three good league nights. The league wants more.' });
+      G('hqsecond', 'Grow to a second league night: own ' + S.hq.lanesFor2 + ' lanes', S.hq.lanesFor2, { buzz: 12, text: 'A second league signed up! Two league nights a week now.', big: true });
+    } else if (id === 'nightowl') {
+      S.opens = SIT_TUNE.nightOpen; s.mods.wallet = (s.mods.wallet || 1) * SIT_TUNE.nightWallet; S.peak = 0; S.best = 0;
+      sitCrew(s, 'clerk', 'chatty', { shift: 'pm' });
+      s.cash = Math.round(cash0 * 0.9 / 50) * 50;
+      G('late', 'The late crowd: 20 guests in at once', 20, { buzz: 6, text: 'The place is packed after dark!' });
+      G('cosmic', 'Run a Theme Night for the night owls', 1, { buzz: 6, text: 'Glow bowling at midnight-ish. The owls approve.' });
+      G('night', 'A $600 night (money in, one day)', 600, { buzz: 10, rating: 2, text: 'A $600 night! The landlord wants to renegotiate. Ignore him.', big: true });
+    }
+    S.tidy0 = S.tidy0 === undefined ? (s.tidyDays || 0) : S.tidy0;
+    s.events = s.events.filter(e => e.type !== 'cash' && e.type !== 'sfx'); // setting the scene costs nothing on screen
+    emit(s, { type: 'sit', stage: 'start', id, name: D.name, icon: D.icon });
+    return { ok: true };
+  }
+  // ---- League headquarters (Andy, Dec 11: "walking into a full calendar and you have a certain amount of time to get ready")
+  // The last owner booked the next week: league nights, a club championship and a couple of parties, using the real
+  // contracts and calendar. He pocketed the deposits, so cancelling one means paying its deposit back.
+  function hqReqs(s, kind, lanes) {
+    const R = [], O = (t, k) => R.push({ k: 'obj', type: t, n: k }), B = (w, k) => R.push({ k: 'ball', w, n: k }), Hs = (b, k) => R.push({ k: 'shoe', b, n: k }), M = (id) => R.push({ k: 'menu', id });
+    if (kind === 'league') { O('lane', Math.max(1, Math.min(3, lanes))); B(14, 2); B(16, 2); Hs('s10', 3); Hs('s12', 3); M('soda'); M('pretzel'); }
+    else if (kind === 'champ') { O('lane', Math.max(1, Math.min(3, lanes))); B(14, 2); B(16, 2); Hs('s10', 3); Hs('s12', 3); M('soda'); M('pretzel'); M('hotdog'); O('ballreturn', 1); }
+    else if (kind === 'playdate') { O('lane', Math.max(1, Math.min(2, lanes))); O('arcade', 2); B(6, 2); B(8, 2); Hs('y', 4); M('soda'); }
+    else { O('lane', 1); B(10, 2); B(12, 2); Hs('s8', 2); Hs('s10', 2); }
+    return R;
+  }
+  function hqAdd(s, type, kind, day, slot, client, pay, n) {
+    const C = ctr(s), lanes = count(s, 'lane'), id = C.nextId++;
+    const c = { id, type, client, base: client, n, kind: CTYPES[type].kind, pay, deposit: Math.round(pay * 0.3 / 10) * 10, penalty: Math.round(pay * 0.25 / 10) * 10, reqs: hqReqs(s, kind, lanes), expires: day, from: day,
+      day, slot, phase: 'booked', sats: [], played: 0, left: 0, guestIds: [], bookedDay: s.day, sitHQ: kind };
+    C.booked.push(c); C.booked.sort((a, b) => a.day - b.day || a.slot - b.slot); return c;
+  }
+  function hqBook(s, prep) {
+    const first = 1 + (prep || 2), sc = s.scenario && SCENARIOS[s.scenario], lim = sc && sc.dayLimit ? sc.dayLimit - 1 : 99;
+    const plan = [[first, 1, 'league', 'league', 'The Tuesday Tri-County League', 600, 8], [first + 1, 0, 'playdate', 'playdate', 'The Park-Reyes family', 300, 6], [first + 2, 1, 'league', 'champ', 'Tri-County Club Championship', 900, 10], [first + 3, 0, 'reserve', 'reserve', 'The Hendersons (booked in March)', 220, 5], [first + 4, 1, 'league', 'league', 'The Tuesday Tri-County League', 600, 8]];
+    for (const [d, sl, type, kind, client, pay, n] of plan) if (d <= lim) hqAdd(s, type, kind, d, sl, client, pay, n);
+    s.sit.hq = { first, lanes0: count(s, 'lane'), lanesFor2: Math.max(4, count(s, 'lane') + 2), happy: 0, done: 0, second: false };
+  }
+  // the regulars keep the calendar filling after the opening rush: one league night ahead (two once a second league signs)
+  function hqMorning(s) {
+    const H = s.sit.hq; if (!H || s.day < H.first) return; const C = ctr(s), sc = s.scenario && SCENARIOS[s.scenario], lim = sc && sc.dayLimit ? sc.dayLimit : 999;
+    const ahead = C.booked.filter(c => c.sitHQ === 'league' && c.phase === 'booked').length, want = H.second ? 2 : 1;
+    for (let k = ahead, d = s.day + 2; k < want && d <= Math.min(lim, s.day + 7); d++) {
+      if (C.booked.some(c => c.day === d && c.slot === 1 && c.phase !== 'done')) continue;
+      hqAdd(s, 'league', 'league', d, 1, H.second && k ? 'The Thursday Night Strikers' : 'The Tuesday Tri-County League', 600, 8); k++;
+    }
+  }
+  // a booking that is not ready when its guests arrive: never fail silently. The player chooses (the game waits for him
+  // a little; no answer runs it short-handed): cancel (pay the deposit back, buzz down) or run it short-handed.
+  function hqAsk(s, c) {
+    if (c.phase === 'decide') return; c.phase = 'decide'; if (s.sit && s.sit.hq) s.sit.hq.asked = (s.sit.hq.asked || 0) + 1; c.askUntil = s.time + SIT_TUNE.hqAsk; const st = reqStatus(s, c);
+    s.sit.ask = c.id; emit(s, { type: 'sit', stage: 'ask', id: c.id, client: c.client, title: CTYPES[c.type].name, missing: st.reqs.filter(q => !q.ok && !q.addon).map(q => q.label + ' (have ' + q.have + ')'), deposit: c.deposit, pay: Math.round(c.pay * SIT_TUNE.hqShortPay) });
+  }
+  function sitChoose(s, cid, k) {
+    const C = ctr(s), c = C.booked.find(q => q.id === cid); if (!c || c.phase !== 'decide') return { ok: false, reason: 'Nothing to decide.' };
+    if (s.sit && s.sit.ask === cid) s.sit.ask = 0;
+    if (k === 'cancel') {
+      s.cash -= c.deposit; s.stats.dayProfit -= c.deposit; bumpBuzz(s, -SIT_TUNE.hqCancelBuzz); s.rating = clamp(s.rating - 2, 0, 100);
+      release(s, c); c.phase = 'done'; C.booked = C.booked.filter(q => q !== c);
+      C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: 'cancelled', net: -c.deposit }); C.log.length = Math.min(C.log.length, 12);
+      pa(s, c.client + ' got their deposit back and a very sincere apology.');
+      return { ok: true, text: 'Cancelled: $' + c.deposit + ' deposit paid back, buzz -' + SIT_TUNE.hqCancelBuzz + '.' };
+    }
+    c.short = true; c.phase = 'prep'; contractStart(s, c, true);
+    for (const g of s.guests) if (g.contract === c.id) { g.mood = clamp(g.mood - SIT_TUNE.hqShortMood, 0, 100); think(g, 'This is not what we booked...', 3); }
+    return { ok: true, text: 'Running it short-handed: ' + Math.round(SIT_TUNE.hqShortPay * 100) + '% of the pay, and a grumpy group.' };
+  }
+  function hqEnd(s, c, grade) {
+    const S = s.sit; if (!S || !S.hq || !c.sitHQ) return;
+    if (grade !== 'poor' && !c.short) { S.hq.done++; bumpBuzz(s, 6, 'A booking the last owner took, delivered'); if (c.sitHQ === 'league' || c.sitHQ === 'champ') S.hq.happy++; }
+  }
+
+  // ---- every second, morning and closing
+  function sitGoalValue(s, g) {
+    const S = s.sit;
+    switch (g.id) {
+      case 'fixlanes': return s.objects.filter(o => o.type === 'lane' && S.ids.includes(o.id) && !o.derelict).length;
+      case 'reopen': case 'dryall': return S.ids.filter(id => { const o = s.objects.find(q => q.id === id); return !o || !(o.derelict || o.flood); }).length;
+      case 'dry1': return Math.min(1, S.ids.filter(id => { const o = s.objects.find(q => q.id === id); return !o || !o.flood; }).length);
+      case 'sweep': case 'mop': return S.mess - s.litter.filter(l => l.old).length;
+      case 'loan1': return Math.min(1, S.loan.paid); case 'loanall': return S.loan.paid;
+      case 'rosa': return S.star && S.star.ok ? 1 : 0;
+      case 'theme': case 'cosmic': return s.promoDay && s.promoDay.theme !== undefined && s.promoDay.theme >= S.day0 ? 1 : 0;
+      case 'food': return MENU_IDS.filter(id => s.menu[id] && servesItem(s, id)).length;
+      case 'crowd': return Math.max(S.bestDay || 0, s.served - (s.servedDawn || 0));
+      case 'lanes3': return count(s, 'lane'); case 'crew2': return s.staff.length; case 'kinds': return attractionTypes(s).size;
+      case 'renew': return S.renewed || 0; case 'tidy': return Math.min(1, (s.tidyDays || 0) - S.tidy0); case 'hold': return S.hold || 0;
+      case 'hqfirst': return Math.min(1, S.hq.done); case 'hqhappy': return S.hq.happy; case 'hqsecond': return count(s, 'lane');
+      case 'late': return S.peak || 0; case 'night': return Math.max(S.best || 0, Math.round(s.stats.dayProfit > 0 ? s.stats.dayProfit : 0));
+    }
+    return 0;
+  }
+  function stepSit(s) {
+    const S = s.sit; if (!S || !SITUATIONS[S.id]) return;
+    for (const o of s.objects) { if (o.derelict && !o.broken) delete o.derelict; }
+    if (S.flood) { const left = S.ids.filter(id => s.objects.some(o => o.id === id && o.flood)).length, p = PLOTS[s.plot]; if (!left) { S.flood = null; s._grid = null; } else S.flood.x0 = Math.round(S.floodX + (p.x1 - S.floodX) * (1 - left / S.ids.length)); }
+    if (S.id === 'nightowl') S.peak = Math.max(S.peak || 0, s.guests.filter(g => g.delay <= 0).length);
+    if (S.star && !S.star.ok && !S.star.gone) { const st = s.staff.find(q => q.id === S.star.id); if (st && st.wage > S.star.wage) S.star.ok = true; }
+    if (S.ask) { const c = ctr(s).booked.find(q => q.id === S.ask); if (!c || c.phase !== 'decide') S.ask = 0; else if (s.time >= c.askUntil) sitChoose(s, c.id, 'short'); }
+    // quirks: a clumsy worker drops things, a chatty one cheers up the guests around
+    for (const st of s.staff) { if (!st.quirk || st.off) continue;
+      if (st.quirk === 'clumsy' && s.litter.length < 70 && rand(s) < 0.02) s.litter.push({ x: clamp(st.x + (rand(s) - 0.5), 1, W - 1), y: clamp(st.y + 0.4, 1, H - 1) });
+      if (st.quirk === 'chatty') for (const g of s.guests) if (g.delay <= 0 && Math.abs(g.x - st.x) + Math.abs(g.y - st.y) < 3) g.mood = clamp(g.mood + 1.2, 0, 100); }
+    for (const g of S.goals) {
+      if (S.done[g.id]) continue; if (sitGoalValue(s, g) < g.target) continue;
+      S.done[g.id] = s.day; const R = g.reward || {};
+      if (R.buzz) bumpBuzz(s, R.buzz); if (R.rating) s.rating = clamp(s.rating + R.rating, 0, 100);
+      if (R.crowd) { s.boostT = Math.max(s.boostT || 0, DAY_LENGTH * 0.5); s.boostMult = R.crowd; }
+      if (R.win && S.rival > 0) { const cut = Math.min(S.rival, 0.1); S.rival -= cut; s.mods.rival = Math.max(0, (s.mods.rival || 0) - cut); S.undercut = Math.min(1, S.undercut + 0.06); }
+      if (R.calm) s.mods.expect = 0;
+      const o = (S.ids && s.objects.find(q => q.id === S.ids[0])) || s.objects.find(q => q.type === 'desk');
+      emit(s, { type: 'sit', stage: 'goal', goal: g.id, label: g.label, text: R.text || g.label, big: !!R.big, x: o ? o.x + o.w / 2 : ENTRANCE.x, y: o ? o.y + o.h / 2 : H - 4 });
+      if (R.big) emit(s, { type: 'confetti' });
+    }
+  }
+  function sitSpawn(s) { // a multiplier on arrivals (1 without a situation)
+    const S = s.sit; if (!S) return 1; let k = 1;
+    if (S.id === 'favourite' && s.day <= S.crowdUntil) k *= SIT_TUNE.crowdDays;
+    if (S.id === 'nightowl') k *= SIT_TUNE.nightSpawn;
+    if (S.hq && s.day < S.hq.first) k *= SIT_TUNE.hqPrep[s.day] || 1;
+    return k;
+  }
+  const sitShut = (s) => !!(s.sit && s.sit.opens && s.dayTime < DAY_LENGTH * s.sit.opens); // the night owl's doors open at 4 PM
+  const sitFair = (s) => (s.sit && s.sit.undercut) || 1;
+  const repCost = (o) => (o && o.derelict ? SIT_TUNE.derelictCost : 75);
+  const inFlood = (s, x, y) => { const F = s.sit && s.sit.flood; return !!F && x >= F.x0 && x < F.x1 && y >= F.y0 && y < F.y1; };
+  function sitClose(s) { // closing time: the loan, Rosa, the regulars' patience, the best day so far
+    const S = s.sit; if (!S) return;
+    const today = s.served - (s.servedDawn || 0); S.bestDay = Math.max(S.bestDay || 0, today);
+    if (S.id === 'nightowl') S.best = Math.max(S.best || 0, Math.round(s.stats.dayProfit));
+    if (S.id === 'favourite' && Math.round(s.rating) >= 58) S.hold = (S.hold || 0) + 1;
+    const L = S.loan;
+    if (L && L.left > 0 && s.day >= L.due) {
+      if (s.cash >= L.pay) { s.cash -= L.pay; s.stats.dayProfit -= L.pay; L.left--; L.paid++; L.due = s.day + SIT_TUNE.loanEvery; emit(s, { type: 'sit', stage: 'loan', paid: L.paid, left: L.left, pay: L.pay }); }
+      else { L.missed++; L.due = s.day + 1;
+        if (L.missed >= 2) { const owed = L.pay * L.left; L.left = 0; L.called = true; s.cash -= owed; s.stats.dayProfit -= owed;
+          emit(s, { type: 'sit', stage: 'called', owed });
+          if (s.scenario && !s.scDone && !s.scFailed) { s.scFailed = true; emit(s, { type: 'scenario', result: 'fail', id: s.scenario, name: SCENARIOS[s.scenario].name, day: s.day, why: 'You missed two loan payments and the bank called the loan in.' }); } }
+        else emit(s, { type: 'sit', stage: 'missed', pay: L.pay }); }
+    }
+    if (S.star && !S.star.ok && !S.star.gone) { const st = s.staff.find(q => q.id === S.star.id);
+      if (!st) S.star.gone = true; else if (st.wage > S.star.wage) S.star.ok = true; else if (s.day >= S.star.by) { S.star.gone = true; quitStaff(s, st, '"Aunt Dot always said I was worth more."'); } }
+  }
+  function sitMorning(s) {
+    const S = s.sit; if (!S) return;
+    if (S.hq) hqMorning(s);
+    if (S.star && !S.star.ok && !S.star.gone && s.day === 2) emit(s, { type: 'sit', stage: 'raise', id: S.star.id, by: S.star.by });
+    if (S.loan && S.loan.left > 0 && S.loan.due === s.day) emit(s, { type: 'sit', stage: 'due', pay: S.loan.pay });
+  }
+  // what the goals panel shows: the situation's opening goals, and for League HQ the countdown and the Get ready list
+  function sitProgress(s) {
+    const S = s.sit, D = sitOf(s); if (!D) return null;
+    const out = { id: S.id, name: D.name, icon: D.icon, diff: D.diff, goals: S.goals.map(g => ({ id: g.id, label: g.label, target: g.target, value: Math.min(g.target, Math.max(0, sitGoalValue(s, g))), done: !!S.done[g.id] })) };
+    if (S.loan && S.loan.left > 0) out.note = '\u{1F3E6} Loan: $' + S.loan.pay + ' due at closing on day ' + S.loan.due + (S.loan.missed ? ' (one missed: miss another and the bank calls it in)' : '') + '. ' + S.loan.left + ' to go.';
+    if (S.star && !S.star.ok && !S.star.gone) out.note = (out.note ? out.note + ' ' : '') + '\u{1F31F} Rosa wants a raise by the end of day ' + S.star.by + '.';
+    if (S.id === 'nightowl') out.note = '\u{1F319} Doors open at 4 PM.' + (sitShut(s) ? ' Closed until then.' : '');
+    if (S.id === 'nightowl' && sitShut(s)) out.banner = '\u{1F319} Doors open at 4 PM · skipping ahead';
+    if (S.hq) {
+      const list = ctr(s).booked.filter(c => c.sitHQ && (c.phase === 'booked' || c.phase === 'prep' || c.phase === 'decide')).sort((a, b) => a.day - b.day || a.slot - b.slot);
+      const nx = list[0], dd = nx ? nx.day - s.day : 0;
+      out.banner = nx ? '⏳ ' + (s.day < S.hq.first ? 'First booking' : 'Next booking') + (dd <= 0 ? ' today, ' + CSLOTS[nx.slot].name.toLowerCase() : dd === 1 ? ' tomorrow' : ' in ' + dd + ' days') : null;
+      out.ready = list.slice(0, 4).map(c => { const st = reqStatus(s, c); return { id: c.id, client: c.client, title: CTYPES[c.type].name, day: c.day, slot: c.slot, when: c.day === s.day ? 'today' : c.day === s.day + 1 ? 'tomorrow' : 'day ' + c.day, ready: st.ready, missing: st.reqs.filter(q => !q.ok && !q.addon).map(q => ({ label: q.label, have: q.have, need: q.need, r: q.r })) }; });
+    }
+    return out;
+  }
   const storyOf = (id) => STORY[id] || { intro: [], outro: [], days: {} };
-  function newGame(seed, scenarioId) {
+  function newGame(seed, scenarioId, opts) {
+    const s = newGame0(seed, scenarioId);
+    if (opts && opts.situation && SITUATIONS[opts.situation]) applySituation(s, opts.situation, opts); // a starting situation (Dec 11 2026)
+    return s;
+  }
+  function newGame0(seed, scenarioId) {
     const s = baseGame(seed); refreshCandidates(s);
     const sc = scenarioId && SCENARIOS[scenarioId];
     if (sc) {
@@ -846,6 +1176,7 @@
     for (let yy = y; yy < y + d.h; yy++) for (let xx = x; xx < x + d.w; xx++) {
       if (xx < 0 || yy < 0 || xx >= W || yy >= H) return { ok: false, reason: 'Out of bounds.' };
       if (!inPlot(s, xx, yy)) return { ok: false, reason: 'Outside your land.' };
+      if (s.sit && inFlood(s, xx, yy)) return { ok: false, reason: 'That floor is flooded: reopen the flooded machines to drain it.' };
       if (isEntranceTile(xx, yy)) return { ok: false, reason: 'Keep the entrance clear.' };
     }
     const g = grid(s);
@@ -944,11 +1275,12 @@
     return { ok: false, reason: 'No room to turn it here (' + ((first && first.reason) || 'blocked').replace(/\.$/, '').toLowerCase() + '). Move it first.' };
   }
 
+  const plotCost = (s, i) => Math.round((PLOTS[i] ? PLOTS[i].cost : 0) * (s.sit && s.sit.id === 'nightowl' ? SIT_TUNE.nightLand : 1)); // the night owl's landlord (Dec 11 2026)
   function buyPlot(s) {
     const next = PLOTS[s.plot + 1];
     if (!next) return { ok: false, reason: 'Fully expanded.' };
-    if (s.cash < next.cost) return { ok: false, reason: 'Need $' + next.cost + '.' };
-    s.cash -= next.cost; s.plot++; s._grid = null; unlock(s, 'EXPANDER'); bumpBuzz(s, 12, 'More floor to explore');
+    const pc = plotCost(s, s.plot + 1); if (s.cash < pc) return { ok: false, reason: 'Need $' + pc + '.' };
+    s.cash -= pc; s.plot++; s._grid = null; unlock(s, 'EXPANDER'); bumpBuzz(s, 12, 'More floor to explore');
     pa(s, 'Construction complete! The building has grown. So has the mortgage.');
     return { ok: true };
   }
@@ -960,8 +1292,8 @@
   function repairManual(s, id) {
     const o = s.objects.find(q => q.id === id); if (!o || DEFS[o.type].kind === 'decor') return { ok: false };
     if (o.closed) return { ok: false, reason: 'It was left too long and is closed: restore it ($' + restoreCost(o) + ').' };
-    if (s.cash < 75) return { ok: false, reason: 'Need $75.' };
-    s.cash -= 75; s.stats.dayProfit -= 75; o.cond = maxCond(o); o.broken = false; o.pins = 0; o.neglect = 0; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -75 }); return { ok: true };
+    const rc = repCost(o); if (s.cash < rc) return { ok: false, reason: 'Need $' + rc + '.' }; // a boarded-up lane costs more (starting situations, Dec 11 2026)
+    s.cash -= rc; s.stats.dayProfit -= rc; o.cond = maxCond(o); o.broken = false; o.pins = 0; o.neglect = 0; if (o.derelict) delete o.derelict; emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -rc }); return { ok: true };
   }
   const TRAITS = { speedy: 'Speedy', sloppy: 'Sloppy', frugal: 'Frugal', steady: 'Steady', charming: 'Charming' };
   const TRAIT_BLURB = { speedy: 'Works 25% faster', sloppy: 'Works 20% slower, repairs only to 85%', frugal: 'Asks 15% less pay', steady: 'Morale rarely drops', charming: 'Cheers up guests nearby' };
@@ -1493,8 +1825,8 @@
     if (st.wage >= STAFF_DEFS[st.type].wage * 3) return { ok: false, reason: 'Already very well paid.' };
     st.wage += 5; st.mood = clamp(st.mood + 25, 0, 100); st.raises = (st.raises || 0) + 1; st.stress = clamp((st.stress || 0) - STAFF_LIFE.raise / st.raises, 0, 100); st.tired = Math.max(0, (st.tired || 0) - 12 / st.raises); /* each raise helps less than the last (FLAG): money does not fix everything, so even a well-run alley loses someone now and then */ if (st.warned && st.stress < STAFF_LIFE.calm) st.warned = false; return { ok: true };
   }
-  const speedOf = (st) => (0.7 + 0.15 * (st.skill || 1)) * (st.trait === 'speedy' ? 1.25 : st.trait === 'sloppy' ? 0.8 : 1) * ((st.stress || 0) > STAFF_LIFE.slowFrom ? 1 - ((st.stress || 0) - STAFF_LIFE.slowFrom) / 110 : 1); // stressed staff work slower
-  const workTime = (st) => (st.type === 'handyman' ? 6 : 1.5) / speedOf(st);
+  const speedOf = (st) => (0.7 + 0.15 * (st.skill || 1)) * (st.quirk ? quirkSpeed(st) : 1) * (st.trait === 'speedy' ? 1.25 : st.trait === 'sloppy' ? 0.8 : 1) * ((st.stress || 0) > STAFF_LIFE.slowFrom ? 1 - ((st.stress || 0) - STAFF_LIFE.slowFrom) / 110 : 1); // stressed staff work slower
+  const workTime = (st, o) => (st.type === 'handyman' ? 6 : 1.5) / speedOf(st) * (o && o.derelict ? SIT_TUNE.derelictWork : 1); // a boarded-up lane is a long job (Dec 11 2026)
   function addXp(s, st, n) {
     st.xp = (st.xp || 0) + n;
     if (st.skill < 5 && st.xp >= 60 * st.skill) { st.xp = 0; st.skill++; st.wage = Math.round(st.wage * 1.1); emit(s, { type: 'toast', text: st.name + ' the ' + STAFF_DEFS[st.type].name + ' reached skill ' + st.skill + '!' }); }
@@ -1646,16 +1978,16 @@
       if (j.k === 'repair') { st.target = j.target; const o = s.objects.find(q => q.id === j.target); if (o) o.repairing = true; }
       if (at.here || !startPath(s, st, at.x, at.y)) { if (!at.here) { st.job = 0; st.target = null; const o = j.k === 'repair' && s.objects.find(q => q.id === j.target); if (o) o.repairing = s.staff.some(q => q !== st && q.target === o.id);
           j.fails = (j.fails || 0) + 1; if (j.fails >= 20) endJob(s, st, j, 'nobody can reach it'); else j.wait = Math.round((s.time + 3) * 100) / 100; continue; } st.path = []; } // no way there right now: try again in a moment, give up after a while
-      st.state = st.path.length ? 'goto' : 'work'; if (st.state === 'work') st.timer = jobTime(st, j); st.travT = 0;
+      st.state = st.path.length ? 'goto' : 'work'; if (st.state === 'work') st.timer = jobTime(st, j, s.objects.find(q => q.id === j.target)); st.travT = 0;
       return true;
     }
     return false;
   }
-  const jobTime = (st, j) => j.k === 'repair' ? workTime(st) : j.k === 'problem' ? 1.2 / speedOf(st) : 1.5 / speedOf(st);
+  const jobTime = (st, j, o) => j.k === 'repair' ? workTime(st, o) : j.k === 'problem' ? 1.2 / speedOf(st) : 1.5 / speedOf(st);
   // the job in hand is done (the worker's work timer ran out)
   function finishJob(s, st) {
     const j = jobsOf(st).find(q => q.id === st.job); st.job = 0; if (!j) return;
-    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : 100, maxCond(o)); o.broken = false; o.repairing = s.staff.some(q => q !== st && q.target === o.id && q.state === 'work'); o.pins = 0; o.neglect = 0; addXp(s, st, 10); } }
+    if (j.k === 'repair') { const o = s.objects.find(q => q.id === j.target); if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : st.quirk === 'clumsy' ? 80 : 100, maxCond(o)); o.broken = false; o.repairing = s.staff.some(q => q !== st && q.target === o.id && q.state === 'work'); o.pins = 0; o.neglect = 0; addXp(s, st, 10); } }
     else if (j.k === 'clean') { const rad = 1.2 + 0.25 * (st.skill || 1) + 0.6, before = s.litter.length; s.litter = s.litter.filter(l => !(Math.abs(l.x - st.x) < rad && Math.abs(l.y - st.y) < rad) && !(Math.abs(l.x - j.x) < 1.2 && Math.abs(l.y - j.y) < 1.2)); addXp(s, st, 2 * Math.max(1, before - s.litter.length));
       if (s.litter.some(l => Math.abs(l.x - j.x) < 2.5 && Math.abs(l.y - j.y) < 2.5)) return; } // more mess there: the job stays first, he sweeps the next bit
     else if (j.k === 'problem') { const p = (s.problems || []).find(q => q.id === j.target); if (p) { const ch = probChoices(s, p), pick = (TAP_PICK[p.kind] || []).map(k => ch.find(c => c.k === k && c.ok)).find(Boolean) || ch.find(c => c.k === PROBLEMS[p.kind].auto) || ch.find(c => c.ok); if (pick) handleProblem(s, p.id, pick.k, 'job'); addXp(s, st, 8); } }
@@ -1793,6 +2125,7 @@
       trait: rand(s) < 0.55 ? pick(s, Object.keys(GTRAITS)) : null, fl: {}, fast: false, tickets: 0, best: 0, pzSeen: 0, prizedExit: false,
       shoeB: pickShoe(s, kind), ballW: pickBall(s, kind, skill), favSnack: pick(s, kind === 'kid' ? ['candy', 'icecream', 'nachos', 'pretzel', 'soda', 'slice'] : MENU_IDS), ballOut: 0, shoeOut: '',
     };
+    if (s.sit && s.sit.undercut < 1) g.fairK = s.sit.undercut; // MegaBowl's prices are in every guest's head (Dec 11 2026)
     if (couponToday(s) && kind !== 'vip' && kind !== 'league') { g.wallet = Math.round(g.wallet * 0.75); if (!g.trait && rand(s) < 0.5) g.trait = 'cheapskate'; g.coupon = true; } // coupon crowds: budget guests
     g.checkin = deskOn(s) ? 1 : 0; // every walk-in party checks in at the Front Desk first (fix 5)
     s.guests.push(g);
@@ -2194,7 +2527,7 @@
       // a lane wears by the hour, not by the game (Dec 8 2026): games are about a quarter as long as they were, so each
       // bowler's game wears it (and risks a breakdown) in proportion to its length against the old game (LANE_WEAR_REF s)
       const wf = o.type === 'lane' ? Math.pow(laneWear(g), LANE_WEAR_POW) : 1;
-      o.cond = clamp(o.cond - wf * d.wear * rr(s, 0.7, 1.4) * (1 + Math.min(DECLINE.ageCap, (o.age || 0) / 12)), 0, 100);
+      o.cond = clamp(o.cond - wf * d.wear * rr(s, 0.7, 1.4) * (1 + Math.min(DECLINE.ageCap, (o.age || 0) / 12)) * ((s.mods && s.mods.wear) || 1), 0, 100);
       let p = 0.004;
       if (o.cond < 40) p += (40 - o.cond) / 40 * 0.30;
       p *= wf;
@@ -2266,7 +2599,7 @@
     if (s.rivalCoupon === s.day) emit(s, { type: 'alert', kind: 'rival', text: '\u{1F574} MegaBowl is running a coupon day: fewer guests today. Chet sent a fruit basket. It is mostly lemons.' });
   }
   const rivalCouponMult = (s) => s.rivalCoupon === s.day ? COUPON.rivalCut : 1;
-  const fairOf = (g) => (FAIR_PRICE[g.kind] || 1.3) * (g.trait === 'cheapskate' ? 0.8 : 1);
+  const fairOf = (g) => (FAIR_PRICE[g.kind] || 1.3) * (g.trait === 'cheapskate' ? 0.8 : 1) * (g.fairK || 1); // g.fairK: MegaBowl's $2 games (starting situations, Dec 11 2026)
   // the venue's price level: average of what things cost against their usual price (1 = usual)
   function priceLevel(s) { let n = 0, t = 0; for (const o of s.objects) { const d = DEFS[o.type]; if (!(d.price > 0) || d.kind === 'restroom') continue; t += priceRatio(o) * (o.type === 'lane' ? 3 : 1); n += o.type === 'lane' ? 3 : 1; } return n ? t / n : 1; }
   const valueMult = (s) => clamp(1 + 0.8 * (1 - priceLevel(s) * couponMult(s)), 0.3, 1.3); // cheap: crowds; dear: a trickle
@@ -2287,7 +2620,7 @@
     g.bladder = clamp(g.bladder - dt * 0.4 * NEED_RATE, 0, 100);
     g.thoughtT -= dt * REAL; if (g.thoughtT <= 0) g.thought = ''; // bubbles last real seconds
     const funScaled = clamp(g.fun * 1.1 + 15, 0, 100);
-    const target = 0.30 * g.hunger + 0.2 * g.bladder + 0.35 * funScaled + 0.15 * envScore(s, g) - (s.blackout > 0 ? 8 : 0) + (g.trait === 'optimist' ? 6 : g.trait === 'grump' ? -6 : 0);
+    const target = 0.30 * g.hunger + 0.2 * g.bladder + 0.35 * funScaled + 0.15 * envScore(s, g) - (s.blackout > 0 ? 8 : 0) + (g.trait === 'optimist' ? 6 : g.trait === 'grump' ? -6 : 0) - ((s.mods && s.mods.expect) || 0);
     g.mood += (target - g.mood) * Math.min(1, dt * 0.25);
     g.mood = clamp(g.mood, 0, 100);
 
@@ -2440,7 +2773,7 @@
         if (st.job) { finishJob(s, st); st.target = null; st.state = 'idle'; st.litterRef = null; st.path = []; return; } // a job you gave (Dec 9 2026)
         if (st.type === 'handyman') {
           const o = s.objects.find(q => q.id === st.target);
-          if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : 100, maxCond(o)); o.broken = false; o.repairing = false; o.pins = 0; o.neglect = 0; addXp(s, st, 10); }
+          if (o && !o.closed) { o.cond = Math.min(st.trait === 'sloppy' ? 85 : st.quirk === 'clumsy' ? 80 : 100, maxCond(o)); o.broken = false; o.repairing = false; o.pins = 0; o.neglect = 0; addXp(s, st, 10); }
         } else if (st.type === 'janitor') {
           const rad = 1.2 + 0.25 * (st.skill || 1); const before = s.litter.length;
           s.litter = s.litter.filter(l => l !== st.litterRef && !(Math.abs(l.x - st.x) < rad && Math.abs(l.y - st.y) < rad));
@@ -2459,12 +2792,12 @@
     // Staff walk at a real pace now (REAL), so a trip takes a twelfth of the sim time it did. The time saved is added to the
     // job they walked to (travT), so a handyman, janitor or server still gets through the same work in an in-game hour.
     if (st.job) { // on the way to a job you gave: walk there (any worker, a guard too), then do it
-      if (st.path && st.path.length) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { const j = jobsOf(st).find(q => q.id === st.job); st.state = 'work'; st.timer = (j ? jobTime(st, j) : 1) + st.travT; st.travT = 0; } return; }
-      st.state = 'work'; st.timer = jobTime(st, jobsOf(st).find(q => q.id === st.job) || { k: '' }); return;
+      if (st.path && st.path.length) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { const j = jobsOf(st).find(q => q.id === st.job); st.state = 'work'; st.timer = (j ? jobTime(st, j, s.objects.find(q => q.id === j.target)) : 1) + st.travT; st.travT = 0; } return; }
+      { const jj = jobsOf(st).find(q => q.id === st.job) || { k: '' }; st.state = 'work'; st.timer = jobTime(st, jj, s.objects.find(q => q.id === jj.target)); } return;
     }
     if (st.jobs && st.jobs.length && !st.order && startJob(s, st)) return; // jobs you gave come before his own rounds, in your order
-    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner', 'rinkguard', 'usher', 'projectionist', 'concession', 'coach', 'bartender'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st) + st.travT; st.travT = 0; } return; }
-    if (st.state === 'goto') { st.state = 'work'; st.timer = workTime(st); return; }
+    if (st.path && st.path.length && !['mascot', 'security', 'ballrunner', 'shoecleaner', 'rinkguard', 'usher', 'projectionist', 'concession', 'coach', 'bartender'].includes(st.type)) { walk(st, dt, speed); st.travT = (st.travT || 0) + dt * (REAL - 1); if (!st.path.length) { st.state = 'work'; st.timer = workTime(st, st.target ? s.objects.find(q => q.id === st.target) : null) + st.travT; st.travT = 0; } return; }
+    if (st.state === 'goto') { st.state = 'work'; st.timer = workTime(st, st.target ? s.objects.find(q => q.id === st.target) : null); return; }
 
     if (st.type === 'handyman') {
       let best = null, bd = 1e9;
@@ -2477,7 +2810,7 @@
         const a = accessOf(o); const dd = Math.abs(a.x - st.x) + Math.abs(a.y - st.y) - need * (o.broken ? 1.0 : 0.2);
         if (dd < bd) { bd = dd; best = o; }
       }
-      if (best) { const a = accessOf(best); st.target = best.id; best.repairing = true; st.state = startPath(s, st, a.x, a.y) ? 'goto' : 'idle'; if (st.state === 'goto' && !st.path.length) { st.state = 'work'; st.timer = workTime(st); } }
+      if (best) { const a = accessOf(best); st.target = best.id; best.repairing = true; st.state = startPath(s, st, a.x, a.y) ? 'goto' : 'idle'; if (st.state === 'goto' && !st.path.length) { st.state = 'work'; st.timer = workTime(st, best); } }
     } else if (st.type === 'janitor') {
       let best = null, bd = 1e9;
       for (const l of s.litter) {
@@ -2665,7 +2998,7 @@
     const lanes = s.objects.filter(o => o.type === 'lane' && !o.closed && !o.broken).length, other = s.objects.filter(o => DEFS[o.type].kind === 'attraction' && o.type !== 'lane' && !o.closed).length;
     const ramp = Math.max(PACE.floor, 1 - (s.day - 1) * PACE.ramp) * (1.25 - (s.buzz === undefined ? 50 : s.buzz) / 200);
     const clerks = s.staff.filter(q => q.type === 'clerk' && !q.off).length;
-    return PACE.perLane * ramp / Math.max(1, lanes + other * PACE.other) / (1 + clerks * PACE.clerk) * (s.day === 1 ? PACE.day1 : 1);
+    return PACE.perLane * ramp / Math.max(1, lanes + other * PACE.other) / (1 + clerks * PACE.clerk) * (s.day === 1 ? PACE.day1 : 1) / (s.sit ? sitSpawn(s) : 1); // a situation's crowd (quiet prep days, a packed favourite, the night owl's rush)
   }
   function stepDesk(s, dt) {
     const Q = deskQ(s); if (!Q.length) return;
@@ -2918,7 +3251,7 @@
     if (!lanes || s.day < LB.phoneFrom || !s.objects.some(o => o.type === 'desk') || adClosed(s) || s.dayTime > lbLast() - LB.phoneAhead[0]) return null;
     if (rand(s) >= LB.phone * Math.pow(lanes, 0.6) * buzzMult(s) * valueMult(s) * rivalCouponMult(s)) return null;
     const n0 = partySize(s), n = room(s, Math.max(2, n0)); if (n < 2) return null;
-    const want = Math.min(Math.floor(lbLast() / LB.step) * LB.step, Math.ceil((s.dayTime + rr(s, LB.phoneAhead[0], LB.phoneAhead[1])) / LB.step) * LB.step);
+    let want = Math.min(Math.floor(lbLast() / LB.step) * LB.step, Math.ceil((s.dayTime + rr(s, LB.phoneAhead[0], LB.phoneAhead[1])) / LB.step) * LB.step); if (s.sit && s.sit.opens) want = Math.max(want, Math.ceil(DAY_LENGTH * s.sit.opens / LB.step) * LB.step); /* the night owl opens at 4 PM (Dec 11 2026) */
     const grp = s.groupId++, hue = Math.floor(rand(s) * 12) * 30, kid = kidRate(s), r = rand(s);
     const type = r < 0.4 + kid * 0.5 ? 'family' : r < 0.75 ? 'friends' : 'pals', key = 'g' + grp;
     // the lane at the time they asked for, or the next free one after it
@@ -2970,7 +3303,7 @@
   function renew(s, id) {
     const o = s.objects.find(q => q.id === id); if (!o || DEFS[o.type].kind === 'decor' || o.type === 'desk') return { ok: false };
     const c = renewCost(o); if (s.cash < c) return { ok: false, reason: 'Need $' + c + '.' };
-    s.cash -= c; s.stats.dayProfit -= c; o.age = 0; o.cond = 100; o.broken = false; o.closed = false; o.neglect = 0; o.nov = 100; o.pins = 0; o.repairing = false; bumpBuzz(s, 3);
+    s.cash -= c; s.stats.dayProfit -= c; o.age = 0; o.cond = 100; o.broken = false; o.closed = false; o.neglect = 0; o.nov = 100; o.pins = 0; o.repairing = false; bumpBuzz(s, 3); if (o.derelict) delete o.derelict; if (o.flood) delete o.flood; if (s.sit) s.sit.renewed = (s.sit.renewed || 0) + 1;
     emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -c }); emit(s, { type: 'sfx', name: 'build' }); return { ok: true };
   }
   // restore: an attraction that shut from neglect stays shut until the player pays to reopen it
@@ -2979,7 +3312,8 @@
     const o = s.objects.find(q => q.id === id); if (!o || !o.closed) return { ok: false, reason: 'It is open.' };
     const c = restoreCost(o); if (s.cash < c) return { ok: false, reason: 'Need $' + c + '.' };
     s.cash -= c; s.stats.dayProfit -= c; o.closed = false; o.broken = false; o.cond = maxCond(o); o.neglect = 0; o.pins = 0; o.nov = Math.max(o.nov || 0, 60); o.repairing = false;
-    emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -c }); pa(s, 'The ' + DEFS[o.type].name + ' is open again!'); return { ok: true };
+    emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y + o.h / 2, amount: -c });
+    if (o.flood) { delete o.flood; const S = s.sit; if (S && S.claim) { const n = S.ids.length, part = S.ids.filter(q => s.objects.some(x => x.id === q && x.flood)).length ? Math.round(S.claim / n) : S.claim - S.paidOut; S.paidOut += part; s.cash += part; s.stats.dayProfit += part; s.totalEarned += part; tally(s, 'other', part); emit(s, { type: 'cash', x: o.x + o.w / 2, y: o.y, amount: part }); emit(s, { type: 'sit', stage: 'insure', amount: part, total: S.paidOut, claim: S.claim }); } } pa(s, 'The ' + DEFS[o.type].name + ' is open again!'); return { ok: true }; // the storm's insurance pays a share for each reopened machine (Dec 11 2026)
   }
   function setPolicy(s, key, on) { s.policy = s.policy || {}; if (key === 'deposit') s.policy.deposit = !!on; return { ok: true }; }
   // how much mischief is in the air: unhappy guests and a messy floor make more, staff and cameras watching make less
@@ -3287,7 +3621,7 @@
       if (!needsFix(o)) return { def: null, list: [] };
       if (o.closed) return { def: 'restore', list: [{ k: 'restore', label: 'Restore it', cost: restoreCost(o), ok: s.cash >= restoreCost(o) }] };
       const h = freeHand(s, 'handyman'), busy = s.staff.some(q => q.type === 'handyman' && q.target === o.id);
-      const list = [{ k: 'pay', label: 'Repair it now', cost: 75, ok: s.cash >= 75 }]; if (h && !busy) list.unshift({ k: 'send', label: 'Send ' + h.name.split(' ')[0] + ' (handyman)', cost: 0, ok: true });
+      const list = [{ k: 'pay', label: o.derelict ? 'Repair it now (boarded up)' : 'Repair it now', cost: repCost(o), ok: s.cash >= repCost(o) }]; if (h && !busy) list.unshift({ k: 'send', label: 'Send ' + h.name.split(' ')[0] + ' (handyman)', cost: 0, ok: true });
       return { def: busy && !o.broken ? null : (h && !busy ? 'send' : 'pay'), list }; }
     if (t.kind === 'staff') { const q = s.staff.find(x => x.id === t.id); if (!q) return { def: null, list: [] };
       const r = (s.requests || []).find(x => x.staff === q.id);
@@ -3309,7 +3643,7 @@
       if (k === 'ask') { const d = (s.decos || []).find(x => x.ask && !x.ask.done && x.lanes.includes(o.id)); const r = d ? answerAsk(s, d.id) : { ok: false, reason: 'Nothing to answer.' }; return res(r, d ? 'Done: ' + d.ask.label.toLowerCase() : '', fx, fy); }
       if (k === 'restore') return res(restore(s, o.id), 'Open again', fx, fy);
       if (k === 'send') { const h = freeHand(s, 'handyman'); if (!h) return { ok: false, reason: 'No handyman on the floor.' };
-        dropWork(s, h); const a = accessOf(o); h.target = o.id; o.repairing = true; h.state = startPath(s, h, a.x, a.y) ? 'goto' : 'idle'; if (h.state === 'goto' && !h.path.length) { h.state = 'work'; h.timer = workTime(h); }
+        dropWork(s, h); const a = accessOf(o); h.target = o.id; o.repairing = true; h.state = startPath(s, h, a.x, a.y) ? 'goto' : 'idle'; if (h.state === 'goto' && !h.path.length) { h.state = 'work'; h.timer = workTime(h, o); }
         return res({ ok: true }, h.name.split(' ')[0] + ' is on the way', fx, fy); }
       return res(repairManual(s, o.id), 'Repaired', fx, fy); }
     if (t.kind === 'staff') { const q = s.staff.find(x => x.id === t.id); if (!q) return { ok: false, reason: 'Not here.' }; const r = (s.requests || []).find(x => x.staff === q.id);
@@ -4299,9 +4633,10 @@
       else if (grade !== 'cancel') emit(s, { type: 'toast', text: '\u{1F3C6} The ' + T.name + ' went badly: the league asks you to run it again. It is back on the board.' });
     }
   }
-  function contractStart(s, c) {
+  function contractStart(s, c, force) {
     const st = reqStatus(s, c);
-    if (!st.ready) { contractFail(s, c, st.reqs.filter(q => !q.ok).map(q => q.label + ' (have ' + q.have + ')')); return; }
+    if (!st.ready && c.sitHQ && !force) { hqAsk(s, c); return; } // never fail silently: cancel or run it short-handed (League HQ, Dec 11 2026)
+    if (!st.ready && !force) { contractFail(s, c, st.reqs.filter(q => !q.ok).map(q => q.label + ' (have ' + q.have + ')')); return; }
     c.phase = 'active'; const grp = s.groupId++, party = s.objects.find(o => o.type === 'party' && o.resv === c.id);
     for (const q of st.reqs) if (q.addon && !q.ok) { c.addonMiss = (c.addonMiss || []).concat([q.r.type]); s._fzAddon = { c: c.id, type: q.r.type }; spawnProblem(s, 'addon'); s._fzAddon = null; }
     if (c.type === 'premiere' && s.cinema) { const r = c.reqs.find(x => x.k === 'film'); if (r) s.cinema.ev.premiere = r.id; }
@@ -4326,13 +4661,15 @@
     const rest = c.pay - c.deposit; let pay = grade === 'poor' ? Math.round(rest * 0.4) : rest; if (grade === 'great') pay += Math.round(c.pay * 0.2);
     s.cash += pay; s.totalEarned += pay; s.stats.dayProfit += pay; C.earned += c.deposit + pay; tally(s, 'bookings', pay);
     if (grade !== 'poor') bumpBuzz(s, grade === 'great' ? 8 : 4, grade === 'great' ? 'A great ' + CTYPES[c.type].name : '');
-    if (grade === 'poor') { C.failed++; s.rating = clamp(s.rating - 3, 0, 100); } else { C.done++; s.rating = clamp(s.rating + (grade === 'great' ? 4 : 1), 0, 100); if (grade === 'great') C.great++; if (c.type === 'birthday') { s.stats.parties++; unlock(s, 'PARTY_ANIMAL'); } } // a booked Birthday Party is a party you hosted (Birthday Capital counts them)
+    if (c.short) pay = Math.round(pay * SIT_TUNE.hqShortPay); // run short-handed: less money (Dec 11 2026)
+    if (grade === 'poor') { if (!c.short) C.failed++; s.rating = clamp(s.rating - 3, 0, 100); } else { C.done++; s.rating = clamp(s.rating + (grade === 'great' ? 4 : 1), 0, 100); if (grade === 'great') C.great++; if (c.type === 'birthday') { s.stats.parties++; unlock(s, 'PARTY_ANIMAL'); } } // a booked Birthday Party is a party you hosted (Birthday Capital counts them)
     c.phase = 'done'; C.booked = C.booked.filter(q => q !== c);
     C.log.unshift({ day: s.day, title: CTYPES[c.type].name, client: c.client, result: grade, net: pay }); C.log.length = Math.min(C.log.length, 12);
     if (C.done >= 1) unlock(s, 'FIRST_CONTRACT'); if (C.great >= 5) unlock(s, 'CONTRACT_ACE');
     mapResult(s, c, grade);
     if (c.twist && c.twist.buzz && grade !== 'poor') bumpBuzz(s, c.twist.buzz, 'The special guest loved it'); // a booking's twist (Dec 10 2026)
     if (HOOKS.contractEnd) HOOKS.contractEnd(s, c, grade);
+    if (c.sitHQ) hqEnd(s, c, grade);
     emit(s, { type: 'contract', stage: 'result', id: c.id, title: CTYPES[c.type].name, client: c.client, grade, avg: Math.round(avg), played: Math.round(played * 100), pay, bonus: grade === 'great' ? Math.round(c.pay * 0.2) : 0,
       ctype: c.type, first: grade !== 'poor' && C.done === 1, rating: grade === 'poor' ? -3 : grade === 'great' ? 4 : 1, x: at0 ? at0.x + at0.w / 2 : ENTRANCE.x, y: at0 ? at0.y + at0.h / 2 : H - 4, guests: c.guestIds.slice() }); // for the celebration (Dec 8 2026)
     emit(s, { type: 'sfx', name: grade === 'poor' ? 'bad' : 'star' }); if (grade !== 'poor') emit(s, { type: 'confetti' });
@@ -4342,6 +4679,7 @@
     for (const c of C.booked.slice()) {
       const sl = CSLOTS[c.slot];
       if (c.phase === 'booked') {
+        if (s.day > c.day && c.sitHQ) { contractStart(s, c); continue; } // League HQ: its day went by (time skipped): it runs now if ready, else the choice
         if (s.day > c.day) { contractFail(s, c, ['The event date passed without preparation.']); continue; }
         if (s.day === c.day && s.dayTime >= sl.start - CPREP) { c.phase = 'prep'; reserve(s, c); emit(s, { type: 'toast', text: 'Prep time! ' + CTYPES[c.type].name + ' arrives soon. Attractions are blocked off.' }); }
       }
@@ -4700,12 +5038,12 @@
       s.spawnT -= dt;
       const atts = attractions(s);
       if (s.spawnT <= 0 && adClosed(s)) s.spawnT = 3; // a sponsor's catch has the doors shut
-      if (s.spawnT <= 0 && !atts.length) s.spawnT = 2; // nothing to play yet: the first party walks in soon after the first attraction opens
+      if (s.spawnT <= 0 && !atts.length) s.spawnT = 2; if (s.spawnT <= 0 && s.sit && sitShut(s)) s.spawnT = 2; // the night owl opens at 4 PM (Dec 11 2026) // nothing to play yet: the first party walks in soon after the first attraction opens
       if (s.spawnT <= 0) {
         const types = attractionTypes(s).size;
         const neons = Math.min(3, count(s, 'neon'));
         const rate = (0.25 + s.rating / 120) * (0.5 + 0.3 * types + 0.03 * atts.length) * (1 + 0.07 * neons) * (s.rain > 0 ? 1.7 : 1) * (s.boostT > 0 ? s.boostMult : 1) * seasonOf(s).spawn * adBoost(s) * ((s.mods && s.mods.spawn) || 1) * (s.mods && s.mods.rival ? 1 - s.mods.rival * clamp(1 - s.rating / 85, 0, 1) : 1);
-        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
+        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1) * (s.sit ? sitSpawn(s) : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
         const queued = s.objects.reduce((n, o) => n + o.queue.length, 0); // a long line out the door discourages new arrivals
         const paced = s.time - (s.partyT === undefined ? -1e9 : s.partyT) >= partyGap(s) && s.dayTime < DAY_LENGTH * PACE.lastCall; // the venue's pace (Dec 7 2026)
         if (!paced) s.spawnT = Math.min(s.spawnT, 1.5);
@@ -4753,7 +5091,7 @@
       if (s.tourney && Math.floor(s.time) !== Math.floor(s.time - dt)) stepTourney(s);
       if (s.contracts && s.contracts.booked.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepContracts(s);
       if (s.ads && s.ads.active.length && Math.floor(s.time) !== Math.floor(s.time - dt)) stepAds(s);
-      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { if (s.rinkEv) stepFun(s); if (s.cinema) stepCinema(s); stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); if (anyJobs(s)) stepJobs(s); }
+      if (Math.floor(s.time) !== Math.floor(s.time - dt)) { if (s.rinkEv) stepFun(s); if (s.cinema) stepCinema(s); stepDecline(s); stepRgoal(s, false); if (s.staff.length) stepStaffLife(s); if (s.objects.some(o => o.type === 'lane')) stepLaneBook(s); if (anyJobs(s)) stepJobs(s); if (s.sit) stepSit(s); }
 
       // chaos
       s.eventT -= dt;
@@ -4821,6 +5159,7 @@
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
     declineDay(s);
+    if (s.sit) sitClose(s); // the loan, Rosa's raise, the best day (starting situations, Dec 11 2026)
     { const sc = s.scenario && SCENARIOS[s.scenario]; if (sc && sc.holdRating) { const today = s.served - (s.servedDawn || 0); s.rateRun = Math.round(s.rating) >= sc.holdRating && today >= HOLD_SERVED ? (s.rateRun || 0) + 1 : 0; } s.servedDawn = s.served; } // a day counts only with HOLD_SERVED+ guests served (an empty alley's rating does not move)
     const { wages, upkeep } = dailyCosts(s);
     const total = wages + upkeep;
@@ -4842,7 +5181,7 @@
     emit(s, { type: 'dayend', report });
     s.day++; s.dayTime = 0; s.stats.dayProfit = 0;
     refreshOffers(s); autoBook(s); refreshAdOffers(s);
-    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s); if (s.cinema) cinemaMorning(s); if (s.earn) earnMorning(s); // more ways to earn (Dec 10 2026)
+    campaignDay(s); stepRgoal(s, true); couponMorning(s); calMorning(s); if (s.cinema) cinemaMorning(s); if (s.earn) earnMorning(s); if (s.sit) sitMorning(s); // more ways to earn (Dec 10 2026); starting situations (Dec 11 2026)
     if (s.day === 29) unlock(s, 'YEAR_ONE');
     if ((s.day - 1) % 7 === 0) pa(s, 'A new season begins: ' + seasonOf(s).name + '. ' + seasonOf(s).blurb);
     if (s.cash < -2000 && !s.noBankrupt) { s.bankrupt = true; emit(s, { type: 'bankrupt' }); }
@@ -5661,10 +6000,12 @@
     if (s.contracts) { s.contracts.log = s.contracts.log || []; s.contracts.offers = s.contracts.offers || []; s.contracts.booked = s.contracts.booked || []; }
     s.regs = s.regs || {}; s.reviews = s.reviews || []; s.prizes = s.prizes || {}; s.discoT = s.discoT || 0;
     for (const g of s.guests || []) { g.tickets = g.tickets || 0; g.fl = g.fl || {}; g.best = g.best || 0; g.pzSeen = g.pzSeen || 0; }
+    if (s.sit !== undefined && !(s.sit && SITUATIONS[s.sit.id] && Array.isArray(s.sit.goals) && s.sit.done && typeof s.sit.done === 'object')) delete s.sit; // a damaged situation is dropped (Dec 11 2026)
     return sanitize(s);
   }
 
   const api = {
+    SITUATIONS, SIT_IDS, SIT_TUNE, QUIRKS, sitFits, sitFitting, sitOffer, sitSurprise, applySituation, sitProgress, sitChoose, repCost, plotCost, inFlood, sitShut, // starting situations (Dec 11 2026)
     INC_SRC, srcOf, tally, EARN, earnStatus, setEarn, earnOn, earnInfo, loungeOpen, memberCap, // Dec 10 2026: income by source, more ways to earn
     hooks: HOOKS, REAL, realSecs, BOWL, BOWL_TEMPO, bowlPlan, frameSpans, turnResult, bowlerOnLane, closeUp, LAST_GAME, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,

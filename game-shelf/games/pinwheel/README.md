@@ -787,3 +787,85 @@ client looked like a repeat. Now:
   own day"; "Pool League Week" (one evening) is now "Pool League Night".
 
 Golden replays re-exported (`unity/golden`): the tally, the earners and the request draws change the state.
+
+## Dec 11, 2026: starting situations
+
+Andy: "Right now every time we start a campaign it's the same thing: get 4 lanes, enough workers and wait for money to come
+in. How can we give a different experience every time? Maybe come in to a broken-down establishment with a couple of crew?"
+
+**The pick screen.** New Game (free play), a campaign map, Try again and Next map open "How does your story start?": three
+situation cards drawn from the run's seed (the first card, outlined, is the seed's own draw; the situation you just played
+on that map is never the first card), a 🎲 Surprise me button and Back. Each card has a round badge, the name, an Easy /
+Normal / Hard tag in its colour, a one-line story and two chips saying what is different. Tap a card and the game starts.
+The map keeps its own goals, medals and day limit. Old saves (and every game started without a situation: Daily, Random
+Town, Franchise, Sandbox, the pipeline's API games, the golden replays) load and play exactly as before (`s.sit` absent).
+
+**The situations** (`SITUATIONS` in `src/sim.js`; numbers are FLAG in `SIT_TUNE`). Each has 2-3 opening goals in the
+goals panel ("🔨 Fixer-upper, opening", with its story), a celebration when one is met, and Coach Spare cards for the step
+that needs you. Where the map starts on an empty floor (free play, Pinwheel Lanes), situations that need a building put up
+a small old alley first (3 lanes, a snack bar, a restroom).
+
+| Situation | Label | How it plays | Opening goals |
+|---|---|---|---|
+| 🔨 Fixer-upper | Normal | Most lanes and half the other machines are **boarded up** (planks, cobwebs, a NEEDS REPAIR sign, 2D and 3D): they earn nothing until repaired. A repair is $150 (or the handyman, a long job: 6x). The floor is grimy with old litter, the back-wall windows are boarded. 2 crew (a clumsy handyman, a chatty janitor), 75% of the map's cash, rating 42. The grime fades, boards come off and windows clear as you fix it. | Repair 3 boarded-up lanes · Sweep up the old mess · **Grand reopening** (everything fixed: buzz +25, a crowd, rating +4) |
+| 🏦 Inherited, in debt | Normal | A working alley and Great-aunt Dot's loan: 3 payments (7% of the start cash each) taken at closing every other night from day 2. Short of cash: one more day; miss twice and the bank calls the loan in (the map is lost). Rosa, a skill-5 star desk clerk, wants a raise by the end of day 3 or leaves. | First loan payment · Keep Rosa (a raise) · Pay off the loan |
+| 🏢 Rival across the street | Normal | MegaBowl's $2 games: fewer arrivals (rival +0.3) and every guest's fair price is 18% lower. Each opening goal wins some of the town back (rival -0.1, prices feel fairer). | Answer with a Theme Night · 4 menu items · Beat MegaBowl's Tuesday crowd (30-60 guests in one day) |
+| 🏗 Empty lot | Easy | Nothing built and nobody hired; the map's build value in cash plus 10% (free play: a bigger plot and $7,000+). Buzz 85. Only on the smaller maps. | Build 3 lanes · Hire 2 crew · **Opening night**: 3 kinds of fun (buzz, a crowd) |
+| 🌧 Storm damage | Normal | The right half of the floor is under water (drawn in 2D and 3D; you cannot build there) and its machines are flooded shut. Each reopening drains part of the water and the insurer pays a share of a claim worth 1.6x the restore costs. Puddles to mop. 75% cash, a lazy janitor. | Reopen the first machine · Mop the puddles · Dry out the building |
+| ❤ The town's favourite | Hard | Packed from day one (buzz 95, 1.2x arrivals for 3 days), rating 62, but every machine is old (age 5, 45-60% shape), wears 25% faster, and guests expect more (mood -3 until the last goal). 3 crew (a lazy handyman, a chatty janitor, a clerk). | Replace 2 worn machines · Close a day with nothing broken · Close 2 days at rating 58+ |
+| 📅 League headquarters | Normal | Andy's shape (see below): a full calendar from the last owner, nothing ready, quiet prep days. | Deliver the first booking · 3 league nights done well · Grow to a second league night (own N lanes) |
+| 🌙 Night owl | Hard | Doors open at 4 PM (no walk-ins before; phone bookings are for 4 PM on; the closed afternoon skips ahead at 6x while nobody is in, with an "OPENS 4 PM" sign at the door and a chip). The late crowd: 2x arrivals, wallets x1.3. More land costs 60% extra. An evening clerk (chatty). | 20 guests in at once · A Theme Night · A $600 night |
+
+**League headquarters** (Andy: "walking into a full calendar and you have a certain amount of time to get ready"): the last
+owner booked League Night (day 3 evening), a playdate (day 4), the Tri-County Club Championship (day 5), a lane
+reservation (day 6) and League Night again (day 7), as real contracts on the calendar, each with lanes, ball weights,
+shoe sizes, a menu, a soda machine or arcades. He kept the deposits. Days 1-2 are quiet (0.35x and 0.6x arrivals). A
+**⏳ First booking in 2 days · not ready yet** chip sits over the floor; tap it for the **📋 Get ready** card, one row per
+booking with what is missing and the existing "Get what's missing" buttons (rows tick ✓ as you buy and build; the same
+list is in the goals panel). A booking ready on its day pays in full and +6 buzz. One that is not ready never fails
+silently: the game pauses on **"The Tuesday Tri-County League are here"** with what is missing and two choices, **Run it
+short-handed** (60% of the pay, a grumpy group, not a failed booking) or **Cancel and refund the deposit** (buzz -10,
+rating -2); no answer in 30 s runs it short-handed. After the opening rush the league regulars keep one league night on
+the calendar (two once the second league signs, when you own the lanes for it).
+
+**Crew quirks** (`QUIRKS`): Lazy (25% slower), Star (skill 5, 20% faster), Clumsy (drops a little litter, repairs only to
+80%), Chatty (guests nearby cheer up; 10% slower). The starting crews carry them; they show as a chip on the staff list,
+the worker card and the Selected panel.
+
+**Fairness** (`node tools/situation-report.js 5 all all --json --part=k/2`, the scripted player, seeds 1000-1308, every
+campaign map a situation can be drawn for; `src/autoplay.js` now pays the loan, gives Rosa her raise, gets League HQ's
+bookings ready and runs a not-ready one short-handed). Without a situation: 90 of 90 won, 25 golds, median winning day 6,
+median gold day 5.
+
+| Situation | Label | Maps | Runs won | Win rate | Gold | Median winning day | Median gold day | Maps under 5/5 |
+|---|---|---|---|---|---|---|---|---|
+| Fixer-upper | Normal | 15 | 74/75 | 99% | 25 | 6 | 5 | Franchise: Location Two 4/5 |
+| Inherited, in debt | Normal | 17 | 79/85 | 93% | 26 | 6 | 5 | Pizza Panic, Lakeview Resort, Championship Town, Booked Solid, Cheers & Gutters, Inspection Day: 4/5 each |
+| Rival across the street | Normal | 15 | 72/75 | 96% | 20 | 6 | 5 | Championship Town, Booked Solid, Inspection Day: 4/5 |
+| Empty lot | Easy | 9 | 43/45 | 96% | 18 | 6 | 5 | Championship Town, Cheers & Gutters: 4/5 |
+| Storm damage | Normal | 17 | 84/85 | 99% | 22 | 6 | 5 | Brought To You By 4/5 |
+| The town's favourite | Hard | 14 | 67/70 | 96% | 20 | 6 | 5 | Booked Solid, Franchise: Location Two, The MegaBowl Showdown: 4/5 |
+| League headquarters | Normal | 17 | 84/85 | 99% | 22 | 7 | 5 | The MegaBowl Showdown 4/5 |
+| Night owl | Hard | 10 | 46/50 | 92% | 12 | 7 | 5 | Birthday Capital, Lakeview Resort, Brought To You By, Franchise: Location Two: 4/5 |
+
+549 of 570 runs won. Free play (no win condition; the scripted player's first 8 days, 2 seeds each): every situation reaches 1 star with no bankruptcy, as the classic start does. League HQ: the scripted player had 304 of 319 of the last owner's bookings ready on their day (95%);
+the other 15 ran short-handed. Harder in practice: Night owl (fewest golds, 24% of runs) and The town's favourite. The
+first run (before tuning) was 79% / 78% / 65% / 79% / 61% for fixer, debt, lot, favourite and night owl; what changed: the
+fixer keeps 75% of the cash (was 60%), loan payments 7% of the start cash (were 12%), the favourite wears 1.25x (was 1.4x)
+with expectations -3 (was -5), the night owl's late crowd 2x (was 1.7x), and some maps never draw some situations
+(`SIT_SKIP`, `SIT_LOT`): Roller Revival (it needs every dollar for a rink and an Escape Room) draws only Rival and League
+HQ; Birthday Capital never draws Fixer-upper or League HQ (its party kinds need the calendar); the Empty lot is only on the
+nine smaller maps. Free play draws every situation.
+
+**Tests**: `tests/situations.test.js` (16 tests, in `npm test`): every situation on free play and every map it fits (a
+day played, a save round trip), each start differs in kind, the fixer's boarded lanes (no games, $150, a long handyman job,
+the grand reopening), the loan (paid, missed, called in), Rosa, the rival's prices and goals, the flood (blocked tiles,
+the water receding, insurance in parts), the favourite, League HQ (quiet days, the countdown, the choice, cancel and
+short-handed, the regulars), the night owl (closed before 4 PM, land cost), quirks, the seeded draw (3 fitting cards,
+the last one never first, 50 draws with no back-to-back repeat and 6+ kinds), old saves, determinism, and the scripted
+player winning Pinwheel Lanes in every situation. Browser: `NODE_PATH=$(npm root -g) node tests/situations.js [--3d]`
+(in `npm run test:browser`) taps New Game on a phone (390x664 and 844x390, touch), checks the cards (3, 44 px+, none cut
+off, story text 13 px+), starts the first card, then shoots every opening, the fixer before and after, League HQ's chip,
+Get ready card, a row ticking off and the not-ready choice, a rival celebration, the loan note and a campaign map's pick
+screen (`tests/shots/sit-*.jpg`, `sit-*-3d-*.jpg`). The smoke test now picks a situation (Surprise me) on New Game and on a
+campaign map. Golden replays unchanged (no situation in them).

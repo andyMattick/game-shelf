@@ -201,6 +201,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-11",
+   "text": "Eight starting situations to pick from (fixer-upper, debt, rival, empty lot, storm, town favourite, League HQ, night owl) and crew quirks"
+  },
+  {
+   "date": "2026-12-11",
    "text": "Five new ways to earn with trade-offs, an income breakdown, and varied booking requests with clear booking confirmation"
   },
   {
@@ -226,10 +230,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-09",
    "text": "📝 Your list button, camera flies to each job, jobs assigned to workers go first on their next shift"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "Lane bookings and lane schedule, every button works, Your list and on-fire cards, sorted closing report, celebrations, camera Center"
   }
  ]
 };

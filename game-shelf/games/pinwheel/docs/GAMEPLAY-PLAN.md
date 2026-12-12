@@ -671,3 +671,18 @@ Five new earners, each with a catch, and income by source in the closing report 
 do not repeat, can be turned down, carry twists and confirm clearly. See README "Dec 10, 2026: more ways to earn".
 Next, if Andy wants: gift cards (cash now, redeemed later), a recurring league ("3 Thursdays in a row" booked at once),
 and cosmic surge pricing as a player choice.
+
+## 19. Starting situations (BUILT, Dec 11 2026)
+
+Andy: "every time we start a campaign it's the same thing: get 4 lanes, enough workers and wait for money to come in."
+Every campaign map and free play now starts in one of eight situations, chosen on a three-card screen drawn from the run's
+seed (🎲 Surprise me; the one you just played is never first): Fixer-upper, Inherited in debt, Rival across the street,
+Empty lot, Storm damage, The town's favourite, League headquarters (a full calendar from the last owner, quiet prep days,
+a Get ready list, and a cancel-or-short-handed choice for a booking that is not ready), Night owl. Each changes the venue,
+crew (with quirks: lazy, star, clumsy, chatty), money and the first goals; the map's goals stay. Details, the fairness table
+and the tests are in the README ("Dec 11, 2026: starting situations"). FLAG for Andy: every number in `SIT_TUNE`, which maps
+skip which situations (`SIT_SKIP`, `SIT_LOT`), and the labels.
+
+Left for next time: Daily, Random Town and Franchise runs do not draw situations yet; free play has no win condition, so its
+fairness is only checked by the scripted player's first eight days; the back-wall windows are on the building's outer wall,
+so in 2D they are only seen zoomed out (3D shows them on the wall).
