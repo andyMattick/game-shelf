@@ -80,6 +80,10 @@ window.ARCADE_UPDATES = {
  ],
  "last-stand": [
   {
+   "date": "2026-12-12",
+   "text": "See where troops can move, watch battles with real numbers, why each battle happened, unit strength, cards shown, survivors and Field Guide explained, turn-1 tutorial"
+  },
+  {
    "date": "2026-12-11",
    "text": "Pinch zoom and pan on the map, easy-to-see unit badges, and a Mine button on phones"
   },
