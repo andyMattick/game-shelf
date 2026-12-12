@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { TC } from '../ui/engine';
 import type { State, SiteType } from '../ui/engine';
 import { Skyline } from '../art/Skyline';
-import { clueText, clueHint, clueKeywords, traitPhrase, raidChecklist, CATEGORY_LABEL } from '../ui/text';
+import { clueText, clueHints, clueTopics, HINT_LABEL, HINT_MORE, traitPhrase, raidChecklist, CATEGORY_LABEL } from '../ui/text';
 import { Landmark, Anchor, Store, Compass, Search, Lightbulb, CheckCircle2, Lock, ShieldAlert, Siren, BookOpen, XCircle, UserSearch } from '../ui/icons';
 
 const ICON: Record<SiteType, React.FC<{ className?: string }>> = { museum: Landmark, harbor: Anchor, market: Store, archive: Compass };
@@ -14,7 +14,7 @@ export const InvestigationHub: React.FC<{
 }> = ({ st, me, myTurn, onInterview, onRaid, onAtlas, onWarrantTab, justAsked }) => {
   const p = st.players[me], leg = st.legs[p.at], c = TC.cityById(p.city);
   const final = TC.isFinal(st, p);
-  const [hints, setHints] = useState<Record<number, boolean>>({});
+  const [hints, setHints] = useState<Record<number, number>>({}); // per witness: how many hint tiers are open
   const hour = (TC.START_HOUR + st.total - p.hours) % 24;
   const list = raidChecklist(st, me);
   const asked = p.visits.length;
@@ -77,7 +77,8 @@ export const InvestigationHub: React.FC<{
           const visited = p.visits.includes(i);
           const locked = !visited && asked >= 2;
           const note = p.notes.find(n => n.leg === p.at && n.site === i);
-          const kws = note ? clueKeywords(note.clue) : [];
+          const kws = note ? clueTopics(note.clue) : [];
+          const tiers = note ? clueHints(note.clue) : [], shown = Math.min(hints[i] || 0, tiers.length);
           const cat = note && !note.clue.startsWith('final:') ? TC.clueById(note.clue)?.category : null;
           return (
             <article key={i} data-site={i} className={`rounded-2xl border overflow-hidden flex flex-col ${visited ? 'border-brass-600/60 bg-ink-850' : locked ? 'border-ink-700 bg-ink-900 opacity-70' : 'border-ink-600 bg-ink-850'} ${justAsked === i ? 'animate-pop' : ''}`}>
@@ -95,8 +96,8 @@ export const InvestigationHub: React.FC<{
                     <p className="font-type text-[15px] leading-relaxed text-paper-900">“{clueText(note.clue, note.city)}”</p>
                     {!note.clue.startsWith('final:') && (
                       <div className="flex flex-wrap gap-1.5 pt-1" data-tour="atlas">
-                        <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" onClick={() => setHints(h => ({ ...h, [i]: !h[i] }))} aria-expanded={!!hints[i]}>
-                          <Lightbulb className="w-4 h-4 text-brass-600" />{hints[i] ? 'Hide hint' : 'Hint'}
+                        <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" data-hint-toggle onClick={() => setHints(h => ({ ...h, [i]: shown ? 0 : 1 }))} aria-expanded={shown > 0}>
+                          <Lightbulb className="w-4 h-4 text-brass-600" />{shown ? 'Hide hints' : 'Hint'}
                         </button>
                         {kws.slice(0, 2).map(k => (
                           <button type="button" key={k} className="btn btn-paper text-sm py-1 px-3 min-h-[44px] max-w-full min-w-0" onClick={() => onAtlas(k)} title={`Look up “${k}” in the Atlas`}>
@@ -105,7 +106,20 @@ export const InvestigationHub: React.FC<{
                         ))}
                       </div>
                     )}
-                    {hints[i] && <p className="text-[15px] text-paper-700 border-t border-paper-300 pt-2"><b>Hint:</b> {clueHint(note.clue)}</p>}
+                    {shown > 0 && (
+                      <div className="border-t border-paper-300 pt-2 space-y-1.5" data-hints={shown}>
+                        {tiers.slice(0, shown).map((h, j) => (
+                          <p key={j} className="text-[15px] text-paper-900 leading-snug animate-pop">
+                            <b className="text-brass-800">{tiers.length > 1 ? `Hint ${j + 1}, ${HINT_LABEL[j] || 'more'}:` : 'Hint:'}</b> {h}
+                          </p>
+                        ))}
+                        {shown < tiers.length ? (
+                          <button type="button" className="btn btn-paper text-sm py-1 px-3 min-h-[44px]" data-hint-more onClick={() => setHints(h => ({ ...h, [i]: shown + 1 }))}>
+                            <Lightbulb className="w-4 h-4 text-brass-600" />More: {HINT_MORE[shown] || 'next hint'} ({shown + 1} of {tiers.length})
+                          </button>
+                        ) : tiers.length > 1 && <p className="text-sm text-paper-700">That is every hint. Now match it to one of your flights on the map or in the Fly tab.</p>}
+                      </div>
+                    )}
                   </div>
                   {note.trait && note.value && (
                     <div className="rounded-xl border border-sea-500/50 bg-sea-700/20 p-2.5 text-[15px] text-sea-300">

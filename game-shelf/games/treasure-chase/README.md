@@ -68,8 +68,8 @@ The game is static files. `src/` is the source (TypeScript, React, Tailwind v4);
    - Google Fonts (Chakra Petch, Fira Code, Outfit, Special Elite): replaced by bundled Outfit, DM Serif Display
      and Special Elite (`fonts/`), so nothing is fetched.
 4. **No outside URLs.** The investigation cards had a "Search Google" link (an outside link from a family screen);
-   it is replaced by the in-game **Atlas** (Notes tab): a page for every city ("known for" the names in its clues) and
-   the reference entries, searchable, and every clue has a **Hint**. The five pictures in `src/assets/images/`
+   it is replaced by the in-game **Atlas** (Notes tab): a page for every city and a topic page for every name in the
+   clues, searchable, and every clue has three teaching **hints** (see "Teaching hints"). The five pictures in `src/assets/images/`
    (detective desk, travel, vault, "master thief", world panorama) were AI-generated in AI Studio with no clear
    licence; one showed a brand-name typewriter, a cigar and a glass of whiskey. They are not used: every picture is
    now drawn in code (see "Pictures").
@@ -156,6 +156,25 @@ Every clue, hint, city, treasure and reference entry was read against the record
 `tests/facts.js` also checks that no clue names another game city or its landmarks, so a wrong flight option can
 never fit the clue.
 
+## Teaching hints (Dec 12, 2026)
+
+Andy, Dec 12: "When I click a clue, it tells me the city ... make it give clues about the city, but never say its
+name." Every clue now has three hints, opened one at a time (Hint, then More): **1, where to look** (the continent or
+region and a geography feature: a river, coast, sea, mountains, latitude), **2, narrower** (the country and a fact
+that sets the city apart, including from another game city in the same country: Rome's Tiber and Venice's lagoon,
+Delhi's Yamuna and Varanasi's Ganges, Xi'an's Shaanxi and "Beijing is the capital today", England and Scotland),
+**3, why it fits** (the fact behind the clue). No hint names the city: the player makes the last match with the map and
+the flight list. A witness's name chips now open an Atlas **topic page** (153 of them: the battle, the river, the
+ruler), never a city page, and no topic page names a game city. 16 clue texts that gave the city away by name or a
+near-name were rewritten ("Siege of Cusco", "Battle of Vienna", "Battle of Havana", "Bahia de la
+Habana", "Defenestration of Prague", "Anglo-Zanzibar War", "Zanzibar Channel", "Battle of Cartagena de Indias",
+"Jerusalem the Holy", "Arabia Petraea", "Kingdom of Kashi", "Heian-kyō", "Hanyang", "Venetian" twice, "Owl of Athena").
+Each city lists its other names (`altNames`: Constantinople, Leningrad, Tenochtitlan, Chang'an, Peking...), and
+`tests/facts.js` fails if a clue, a hint or a topic its chips open uses the city's name or any of them, if hint 1
+names the country or misses the region, if hint 2 misses the country or the same-country word, or if a chip opens
+anything but its own topic page. `tests/hints-play.js` plays a Rookie case on both phone sizes using only the hints
+and the Atlas.
+
 ## Pictures and other assets
 
 | What | Source | Licence |
@@ -175,7 +194,7 @@ No pictures are fetched from anywhere. Wikimedia Commons (for public-domain phot
 sh build.sh                                        # build first
 node tests/sim.js 1000                             # 1,000 all-bot cases (solo and races): 0 rule errors, balance numbers
 node tests/nopeek.js                               # bots decide from their own view only
-node tests/facts.js                                # the content checks (above)
+node tests/facts.js                                # the content checks (above), hints and Atlas chips included
 node tests/variety.js                              # 50 cases in a row: no repeats back to back
 node tests/explain.js                              # 💡 advice, checklist, tour (no browser)
 sh tests/run-browser.sh                            # all browser tests below, one after another (about 15 min)
@@ -185,6 +204,7 @@ NODE_PATH=$(npm root -g) node tests/save-test.js   # reload + Continue, ?resume=
 NODE_PATH=$(npm root -g) node tests/pacing-test.js # bot beats, Skip, Fast bots, pause stops the bot
 NODE_PATH=$(npm root -g) node tests/race-test.js   # pass and play and vs computer, to the end; result posted once
 NODE_PATH=$(npm root -g) node tests/ux.js          # tour, 💡 line, clock beat, raid checklist
+NODE_PATH=$(npm root -g) node tests/hints-play.js  # a Rookie case on 390x664 and 844x390 using only the hints and the Atlas
 NODE_PATH=$(npm root -g) node tests/make-cover.js  # remakes cover.jpg
 node /home/claude/shelf-repo/pipeline/checks/run-all.mjs .
 ```
