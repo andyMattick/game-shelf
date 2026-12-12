@@ -1,5 +1,11 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
+ "state-of-the-onion": [
+  {
+   "date": "2026-12-12",
+   "text": "Added to the shelf: Andy's vegetable politics card game, with bots, pass and play, online rooms, save and continue"
+  }
+ ],
  "lanternmoor": [
   {
    "date": "2026-12-11",
