@@ -1191,7 +1191,7 @@
     c.restore();
     // cosmic bowling's arc on the dial, with a little moon where it starts
     if (o.cosFrom !== undefined) {
-      const a0 = ang(o.cosFrom), a1 = ang(o.cosTo === undefined ? 1320 : o.cosTo), rr0 = Rf * 0.86;
+      const a0 = ang(o.cosFrom), a1 = a0 + Math.min(TAU * 0.98, ((o.cosTo === undefined ? 1320 : o.cosTo) - o.cosFrom) / 720 * TAU), rr0 = Rf * 0.86; // a late night's arc runs on past 12
       c.save(); c.lineCap = 'round'; c.lineWidth = R * 0.13;
       if (f > 0) { c.shadowColor = '#c77dff'; c.shadowBlur = R * 0.35 * f; }
       c.strokeStyle = f > 0 ? mix('#b06cff', '#e2a8ff', f) : 'rgba(122,58,214,.75)'; c.beginPath(); c.arc(cx, cy, rr0, a0, a1); c.stroke(); c.restore();
@@ -1209,7 +1209,7 @@
     for (const [n, a] of [[12, 0], [3, 0.25], [6, 0.5], [9, 0.75]]) { const t = a * TAU, rr1 = Rf * 0.66; c.fillText(String(n), cx + Math.sin(t) * rr1, cy - Math.cos(t) * rr1 + fs * 0.04); }
     c.restore();
     // AM / PM window and the maker's name
-    const min = o.min === undefined ? 600 : o.min, pm = min >= 720;
+    const min = o.min === undefined ? 600 : o.min, pm = (min % 1440) >= 720; // past midnight it is AM again
     if (R >= 18) { const ww = R * 0.46, wh = R * 0.2, wy = cy - Rf * 0.36; c.fillStyle = f > 0.5 ? '#2a1450' : '#5a3a6e'; rr(c, cx - ww / 2, wy - wh / 2, ww, wh, wh * 0.4); c.fill(); c.strokeStyle = ink; c.lineWidth = Math.max(0.6, R * 0.02); c.stroke();
       c.font = '900 ' + Math.max(5, wh * 0.78) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f > 0.5 ? '#ffe27a' : '#ffd23f'; c.fillText(pm ? 'PM' : 'AM', cx, wy + wh * 0.06); }
     if (o.brand !== false && R >= 26) { c.font = '800 ' + Math.max(4, R * 0.11) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f > 0.5 ? 'rgba(220,180,255,.75)' : 'rgba(90,58,110,.75)'; c.fillText('PINWHEEL', cx, cy + Rf * 0.36); }

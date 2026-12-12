@@ -288,7 +288,7 @@
   const AUTO_GAP = 2500, AUTO_BEAT = 10000, AUTO_HOUR = 10; // one in-game hour in sim seconds (Sim.clockHM: 6 game minutes a sim second)
   const AUTO_EV = { star: 1, scenario: 1, contract: 1, tourney: 1, ach: 1, sit: 1, run: 1 };
   // the Sim calls the player makes (build, buy, hire, fire, book, sign...): each one is saved soon after
-  const AUTO_CALLS = ['place', 'sell', 'move', 'rotate', 'buyPlot', 'setPrice', 'repairManual', 'hire', 'fire', 'setAuto', 'trainStaff', 'raiseStaff', 'startTournament', 'buyStock', 'setMenu', 'bookContract', 'cancelContract', 'declineOffer', 'signAd', 'declineAd', 'cancelAd', 'buyPrize', 'checkIn', 'decorate', 'undecorate', 'answerAsk', 'runPromo', 'renew', 'restore', 'setPolicy', 'crewHire', 'buyProStock', 'setShift', 'setDaysOff', 'sendBreak', 'sendHome', 'setCell', 'copyRota', 'swapRota', 'fillHoles', 'planWeek', 'answerRequest', 'callIn', 'handleProblem', 'ignoreProblem', 'setStanding', 'scheduleCoupon', 'cancelCoupon', 'moveBooking', 'deskBook', 'assignJob', 'unassignJob', 'moveJob', 'setCourse', 'upgrade', 'setMusic', 'rinkEvent', 'licenseFilm', 'cinemaEvent', 'theaterSet', 'theaterRestock', 'sitChoose', 'setEarn', 'setCosmicPrice', 'askOvertime', 'requestOT', 'fillHole', 'finishOwnerMatch', 'playOwnerMatch'];
+  const AUTO_CALLS = ['place', 'sell', 'move', 'rotate', 'buyPlot', 'setPrice', 'repairManual', 'hire', 'fire', 'setAuto', 'trainStaff', 'raiseStaff', 'startTournament', 'buyStock', 'setMenu', 'bookContract', 'cancelContract', 'declineOffer', 'signAd', 'declineAd', 'cancelAd', 'buyPrize', 'checkIn', 'decorate', 'undecorate', 'answerAsk', 'runPromo', 'renew', 'restore', 'setPolicy', 'crewHire', 'buyProStock', 'setShift', 'setDaysOff', 'sendBreak', 'sendHome', 'setCell', 'copyRota', 'swapRota', 'fillHoles', 'planWeek', 'answerRequest', 'callIn', 'handleProblem', 'ignoreProblem', 'setStanding', 'scheduleCoupon', 'cancelCoupon', 'moveBooking', 'deskBook', 'assignJob', 'unassignJob', 'moveJob', 'setCourse', 'upgrade', 'setMusic', 'rinkEvent', 'licenseFilm', 'cinemaEvent', 'theaterSet', 'theaterRestock', 'sitChoose', 'setEarn', 'setCosmicPrice', 'setCosmicStart', 'bookLate', 'cancelLate', 'askLate', 'fillLate', 'askOvertime', 'requestOT', 'fillHole', 'finishOwnerMatch', 'playOwnerMatch'];
   for (const name of AUTO_CALLS) { const f = Sim[name]; if (typeof f !== 'function' || f.__autosave) continue;
     const w = function (s) { const r = f.apply(this, arguments); if (s && s === sim && mode === 'play' && !(r && r.ok === false)) { autoDirty = true; autosaveSoon(name); } return r; };
     w.__autosave = true; Sim[name] = w; }
@@ -442,7 +442,7 @@
       const logHtml = Object.keys(LOG_NAMES).filter(k => cats[k]).map(k => `<details style="text-align:left;margin:3px 0"><summary style="cursor:pointer"><b>${LOG_NAMES[k]}</b> <span class="muted">(${cats[k].length})</span></summary>${cats[k].slice(-40).map(e => `<div class="review"><span class="muted">${Sim.clockOf ? Sim.clockOf(e.t) : ''}</span> ${e.icon} ${e.text}</div>`).join('')}</details>`).join('');
       return `<div class="rpt"><h2>Day ${r.day}: closing time</h2><p style="margin:2px 0 8px;font-size:17px"><b>${J.headline}</b></p>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px"><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Money made</div><div class="${r.net >= 0 ? 'pos' : 'neg'}" style="font-size:26px;font-weight:800">${money(r.net)}</div></div><div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:13px">Guest rating</div><div style="font-size:26px;font-weight:800">${J.rating} <span class="${rc >= 0 ? 'pos' : 'neg'}" style="font-size:16px">${rc >= 0 ? '+' : ''}${rc}</span></div></div></div>
-        ${incomeHTML(r.inc, { more: true, empty: false })}${cosmicRowHTML(r)}
+        ${incomeHTML(r.inc, { more: true, empty: false })}${cosmicRowHTML(r)}${lateRowHTML(r)}
         ${P.wins.length ? `<div class="wins"><div style="font-size:16px;font-weight:900">\u{1F389} Today's wins</div>${P.wins.map(w => `<div>${w.icon} ${w.text}</div>`).join('')}</div>` : ''}
         ${jobSumHTML()}
         ${P.lanes ? `<div class="lanes">\u{1F3B3} ${P.lanes} <button class="small" data-rlanes="1" style="width:auto;display:inline-block;min-height:32px;padding:2px 10px;margin:0 0 0 4px">Lane schedule</button></div>` : ''}
@@ -479,7 +479,7 @@
   }
   // tonight's cosmic bowling in the closing report (Dec 12 2026): games, takings, what the cosmic price brought, grumbles
   function cosmicRowHTML(r) {
-    const c = r && r.cosmic; if (!c || !c.games) return '';
+    const c = r && r.cosmic; if (!c || !(c.games || c.late || c.dark)) return '';
     return `<div class="cosrow"><span>${Clarity.cosmicNight(c)}</span><button class="small" data-dtabgo="money">\u{1F319} Cosmic price</button></div>`;
   }
   function dayReport(r) {
@@ -490,7 +490,7 @@
     if (R) { // simplified: headline, three key numbers, tomorrow's tip; the full books are one click away
       openModal(`<h2>Day ${r.day} Report</h2><p style="font-size:18px;margin:2px 0 10px"><b>${R.headline}</b></p>
         <div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px">${R.keys.map(k => `<div style="flex:1;background:var(--panel2);border-radius:10px;padding:8px 4px"><div class="muted" style="font-size:12px">${k.label}</div><div class="${k.cls}" style="font-size:24px;font-weight:800">${k.value}</div><div class="muted" style="font-size:11px">${k.sub}</div></div>`).join('')}</div>
-        <div class="goal" style="text-align:left"><b>\u{1F4A1} Tomorrow's tip:</b> ${R.tip}</div>${incomeHTML(r.inc, { empty: false })}${cosmicRowHTML(r)}
+        <div class="goal" style="text-align:left"><b>\u{1F4A1} Tomorrow's tip:</b> ${R.tip}</div>${incomeHTML(r.inc, { empty: false })}${cosmicRowHTML(r)}${lateRowHTML(r)}
         <details style="text-align:left;margin:6px 0"><summary class="muted" style="cursor:pointer">Show the full books</summary><table>
         <tr><td>Ticket &amp; snack income</td><td>${money(r.income)}</td></tr><tr><td>Staff wages</td><td>-${money(r.wages)}</td></tr><tr><td>Upkeep &amp; stocking</td><td>-${money(r.upkeep)}</td></tr><tr><td>Guests served (total)</td><td>${r.served}</td></tr><tr><td>Chaos events today</td><td>${r.events}</td></tr></table></details>
         <button id="m-ok" class="big">Start Day ${r.day + 1}</button>`, (c) => { c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); }; c.querySelectorAll('[data-dtabgo]').forEach(b => b.onclick = () => { sfx('ui'); closeModal(); dataModal(b.dataset.dtabgo); }); });
@@ -685,6 +685,7 @@
       h += `<h4 style="margin:6px 0 0;font-size:13px">Today so far</h4>${incomeHTML(S.inc, { full: true })}`;
       if (last) h += `<details><summary class="muted" style="cursor:pointer;min-height:32px">Yesterday (day ${last.day}) and the last ${Math.min(7, hist.length)} days</summary><h4 style="margin:6px 0 0;font-size:13px">Yesterday</h4>${incomeHTML(last.inc, { full: true })}<h4 style="margin:6px 0 0;font-size:13px">Last ${Math.min(7, hist.length)} days</h4>${incomeHTML(wk, { full: true })}</details>`;
       h += `<h4 style="margin:10px 0 2px">\u{1F319} Cosmic bowling price</h4><p class="muted" style="margin:0 0 4px;font-size:12px">${Clarity.cosmicLine(S)}</p>${cosmicCtlHTML('m')}${S.lastReport && S.lastReport.cosmic && S.lastReport.cosmic.games ? `<p style="margin:2px 0 0;font-size:13px">Last night: ${Clarity.cosmicNight(S.lastReport.cosmic).replace(/^\S+ Cosmic bowling: /, '')}</p>` : ''}`;
+      h += lateHTML('money');
       h += `<h4 style="margin:10px 0 2px">More ways to earn</h4><p class="muted" style="margin:0 0 4px;font-size:12px">Each one brings money in a new way, and each has a catch.</p>` + earners(S).map(x => earnCardHTML(S, x)).join('') + '<table>';
     } else if (dataTab === 'contracts') {
       const C = Sim.ensureContracts(S);
@@ -805,6 +806,7 @@
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); };
       c.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { dataTab = b.dataset.dtab; sfx('ui'); redraw(); });
       wireEarn(c, () => { if (modalOpen) redraw(); }); // more ways to earn (Dec 10 2026)
+      wireCosmicCtl(c, 'm'); wireLate(c, () => { if (modalOpen) redraw(); }); // the cosmic price and start, late nights (Dec 12 2026)
       c.querySelectorAll('[data-adsign]').forEach(b => b.onclick = () => { const r = Sim.signAd(sim, +b.dataset.adsign); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Signed! The catch starts tomorrow. Read the small print.' : r.reason); redraw(); });
       c.querySelectorAll('[data-addecl]').forEach(b => b.onclick = () => { Sim.declineAd(sim, +b.dataset.addecl); sfx('ui'); redraw(); });
       c.querySelectorAll('[data-adcancel]').forEach(b => b.onclick = () => { const r = Sim.cancelAd(sim, +b.dataset.adcancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Deal cancelled. They took their logo back.' : r.reason); redraw(); });
@@ -1553,19 +1555,62 @@ body.on-title #wcard{display:none!important}
     h += laneScoresHTML(e) || '<p class="muted">Nobody has bowled here yet.</p>';
     lc.innerHTML = h; lc.classList.remove('hidden');
   }
+  // ---- Late nights (Dec 12 2026, Andy: "we could have events like midnight bowl or bowl all night to make more? if we
+  // have staff to cover it"). The same booking card in three places: the Front Desk, Data > Money and (warnings only) the
+  // staff calendar. Book a night (tomorrow or later), see who stays late for each post, ask the crew in one tap.
+  const dayName = (d) => Sim.DOW[Sim.dowOf(sim, d)].slice(0, 3);
+  function lateCrewHTML(st) {
+    return `<div class="latecrew">${st.needs.map(n => n.ok ? `<span class="lc ok">\u2713 ${n.name.split(' ')[0]} (${n.role.toLowerCase()}) ${money(n.pay)}</span>` : (n.none ? `<span class="lc no">\u2717 no ${n.role.toLowerCase()} on staff: hire one</span>` : `<span class="lc no">\u2717 ${n.role.toLowerCase()}: not asked yet</span>`)).join('')}</div>`;
+  }
+  function lateHTML(where) {
+    const L = Sim.LATE, up = (sim.late || []).filter(e => e.day >= sim.day);
+    let h = `<div class="latebox"><h4>\u{1F319} Late nights</h4><p class="muted" style="margin:0 0 4px">Stay open past 10 PM: the extra hours are cosmic hours at the cosmic price, a late crowd (no kids) pays ${money(L.cover)} at the door. After 10 PM only the late crew works: one each for ${Sim.lateNeeds(sim).map(t => Sim.STAFF_DEFS[t].name.toLowerCase()).join(', ')}. Short-handed, guests get angry and want refunds.</p>`;
+    for (const e of up) { const st = Sim.lateStatus(sim, e.day);
+      h += `<div class="lateev${st.holes ? ' short' : ''}"><div class="row"><b>${st.icon} ${st.name} \u00b7 ${e.day === sim.day ? 'tonight' : dayName(e.day) + ' (day ' + e.day + ')'} \u00b7 until ${st.until}</b></div>${lateCrewHTML(st)}<div class="btns">${st.holes ? `<button data-latecrew="${e.day}" class="on">Ask them to stay late</button>` : '<span class="pos" style="font-weight:800;align-self:center">\u2713 Crew set</span>'}${e.day > sim.day || sim.dayTime < Sim.DAY_LENGTH ? `<button data-latecancel="${e.day}">Cancel (+${money(Math.round(L[e.kind].ad / 2))} back)</button>` : ''}</div></div>`; }
+    for (const k of Sim.LATE_IDS) { const E = L[k], lock = (sim.stars || 0) < E.stars;
+      h += `<div class="latebook"><div><b>${E.icon} ${E.name}</b> <span class="muted">until ${E.until} \u00b7 posters ${money(E.ad)}</span></div><div class="btns">${lock ? `<span class="muted">\u{1F512} ${E.stars}\u2605</span>` : [1, 2, 3].map(i => { const d = sim.day + i, taken = !!Sim.lateOf(sim, d); return `<button data-late="${k}:${d}" ${taken ? 'disabled' : ''}>${i === 1 ? 'Tomorrow' : dayName(d)}</button>`; }).join('')}</div></div>`; }
+    return h + '</div>';
+  }
+  function lateWarnHTML() { // the staff calendar: a booked late night with empty posts, and the one-tap fix
+    let h = ''; for (const e of (sim.late || []).filter(x => x.day >= sim.day && x.day <= sim.day + 6)) { const st = Sim.lateStatus(sim, e.day); if (!st.holes) continue;
+      h += `<div class="latewarn">\u26A0 ${st.icon} <b>${st.name} ${e.day === sim.day ? 'tonight' : dayName(e.day)}</b>: nobody yet for the late ${st.needs.filter(n => !n.ok).map(n => n.role.toLowerCase()).join(' and ')} shift. <button data-latecrew="${e.day}" class="on">Ask them to stay late</button>${st.needs.some(n => !n.ok && n.none) ? ' <button data-lategostaff="1">Hire</button>' : ''}</div>`; }
+    return h;
+  }
+  function wireLate(root, after) {
+    root.querySelectorAll('[data-late]').forEach(b => b.onclick = () => { const [k, d] = b.dataset.late.split(':'); const r = Sim.bookLate(sim, +d, k); sfx(r.ok ? 'cash' : 'bad'); if (r.ok) { drainToasts && drainToasts(); say(Sim.LATE[k].icon + ' ' + Sim.LATE[k].name + ' booked for ' + dayName(+d) + '. Now ask a late crew.'); } else say(r.reason); after && after(); });
+    root.querySelectorAll('[data-latecrew]').forEach(b => b.onclick = () => { const r = Sim.fillLate(sim, +b.dataset.latecrew); sfx(r.filled ? 'build' : 'bad'); say(r.left && r.left.length ? (r.filled ? 'Asked ' + r.filled + '. ' : '') + r.reason + '.' : 'The late crew is set.'); after && after(); });
+    root.querySelectorAll('[data-latecancel]').forEach(b => b.onclick = () => { const r = Sim.cancelLate(sim, +b.dataset.latecancel); sfx(r.ok ? 'ui' : 'bad'); say(r.ok ? 'Cancelled: ' + money(r.back) + ' back for the posters.' : r.reason); after && after(); });
+    root.querySelectorAll('[data-lategostaff]').forEach(b => b.onclick = () => { sfx('ui'); closeModal(); uiAct({ k: 'staff' }); });
+  }
+  function lateRowHTML(r) { const L = r && r.late; if (!L) return ''; return `<div class="cosrow laterow${L.holes ? ' short' : ''}"><span>${Clarity.lateNight(L)}</span></div>`; }
   // The cosmic price control (Dec 12 2026, Andy: "I want to be able to charge more for cosmic bowling too"): a slider from
   // no extra to +$6 in 50-cent steps, under every lane's price and in Data > Money. The line under it says what the night
   // crowd thinks is fair right now, and turns orange past it.
   function cosmicCtlHTML(k) {
     const p = Sim.cosmicPrice(sim), fair = Math.floor(Sim.cosmicFair(sim) * 2) / 2, over = p > fair;
-    return `<div class="cosctl"><div class="row"><span>\u{1F319} Cosmic bowling</span><b id="${k}-cosv">${Clarity.cosmicPlus(p)}${p > 0 ? ' a game' : ''}</b></div><input id="${k}-cosmic" type="range" min="0" max="${Sim.COSMIC.max}" step="${Sim.COSMIC.step}" value="${p}" aria-label="Cosmic bowling: extra a lane game costs from ${Sim.cosmicAt()}"><div class="cosnote${over ? ' over' : ''}" id="${k}-cosn">${cosmicNote(p, fair)}</div></div>`;
+    return `<div class="cosctl"><div class="row"><span>\u{1F319} Cosmic bowling</span><b id="${k}-cosv">${Clarity.cosmicPlus(p)}${p > 0 ? ' a game' : ''}</b></div><input id="${k}-cosmic" type="range" min="0" max="${Sim.COSMIC.max}" step="${Sim.COSMIC.step}" value="${p}" aria-label="Cosmic bowling: extra a lane game costs from ${Sim.cosmicAt(sim)}"><div class="cosnote${over ? ' over' : ''}" id="${k}-cosn">${cosmicNote(p, fair)}</div>${cosmicStartHTML(k)}</div>`;
   }
-  function cosmicNote(p, fair) { return 'From ' + Sim.cosmicAt() + '. Night bowlers think ' + Clarity.cosmicPlus(fair) + ' is fair' + (p > fair ? ': above it they grumble and fewer come.' : p > 0 ? '.' : '. No extra: a few more come at night.'); }
+  // When cosmic starts (Dec 12 2026, Andy: "let users decide when they want it to start"): 6 PM to 9:30 PM in 10-minute
+  // steps, with what each crowd thinks right now; the line turns orange when one of them will grumble.
+  function cosmicStartHTML(k) {
+    const m = Math.round(Sim.cosmicStartMin(sim)), F = Sim.startFeel(sim);
+    return `<div class="row cosstart"><span>\u{1F552} Lights go down at</span><b id="${k}-cosst">${Sim.cosmicAt(sim)}</b></div><input id="${k}-cosstart" type="range" min="${Sim.START.min}" max="${Sim.START.max}" step="${Sim.START.step}" value="${m}" aria-label="When cosmic bowling starts"><div class="cosnote${F.early > 0 || F.late > 0 || F.short ? ' over' : ''}" id="${k}-cossn">${startNote()}</div>`;
+  }
+  const hm = (min) => Sim.clockHM((min - 600) / 6);
+  function startNote() {
+    const F = Sim.startFeel(sim), dark = Math.ceil((F.darkOK - Sim.START.tol) / 10) * 10, owl = Math.floor((F.owlLate + Sim.START.tol) / 10) * 10;
+    const tip = 'Families think it is too dark before ' + hm(dark) + '; night owls want it by ' + hm(owl) + '.';
+    return F.early > 0 ? 'Too early for families: kids grumble and leave sooner. ' + tip : F.late > 0 || F.short ? 'Too late for night owls: fewer come in the evening. ' + tip : tip;
+  }
+  function cosmicNote(p, fair) { return 'From ' + Sim.cosmicAt(sim) + '. Night bowlers think ' + Clarity.cosmicPlus(fair) + ' is fair' + (p > fair ? ': above it they grumble and fewer come.' : p > 0 ? '.' : '. No extra: a few more come at night.'); }
   function wireCosmicCtl(root, k) {
     const r = root.querySelector('#' + k + '-cosmic'); if (!r) return;
     r.oninput = () => { const res = Sim.setCosmicPrice(sim, +r.value), p = res.price, fair = Math.floor(Sim.cosmicFair(sim) * 2) / 2;
       const v = root.querySelector('#' + k + '-cosv'), n = root.querySelector('#' + k + '-cosn'); if (v) v.textContent = Clarity.cosmicPlus(p) + (p > 0 ? ' a game' : ''); if (n) { n.textContent = cosmicNote(p, fair); n.classList.toggle('over', p > fair); } };
     r.onchange = () => sfx('ui');
+    const t = root.querySelector('#' + k + '-cosstart'); if (t) { t.oninput = () => { Sim.setCosmicStart(sim, +t.value); const v = root.querySelector('#' + k + '-cosst'), n = root.querySelector('#' + k + '-cossn'), F = Sim.startFeel(sim);
+      if (v) v.textContent = Sim.cosmicAt(sim); if (n) { n.textContent = startNote(); n.classList.toggle('over', F.early > 0 || F.late > 0 || F.short); } const c = root.querySelector('#' + k + '-cosn'); if (c) c.textContent = cosmicNote(Sim.cosmicPrice(sim), Math.floor(Sim.cosmicFair(sim) * 2) / 2); refreshDayBar(true); };
+      t.onchange = () => sfx('ui'); }
   }
   let inspHold = false, inspJob = 0;
   { const ie = $('inspector'); if (ie && ie.addEventListener) { ie.addEventListener('mousedown', () => { inspHold = true; }); ie.addEventListener('touchstart', () => { inspHold = true; }, { passive: true }); }
@@ -1575,7 +1620,7 @@ body.on-title #wcard{display:none!important}
     if (!e) { sel = null; const sc = sim.scores || { best: [], recent: [] };
       el.innerHTML = '<p class="muted">Click an attraction, a guest or a staff member.</p><h4>Bowling Hall of Fame</h4>' + (sc.best.length ? sc.best.map((r, i) => `<div class="row"><span>${i + 1}. ${r.name}</span><b>${r.total}</b></div>`).join('') : '<p class="muted">No games yet.</p>') +
         (sc.recent.length ? '<h4>Recent games</h4>' + sc.recent.slice(0, 5).map(r => `<div class="row"><span>${r.name}</span><span>${r.total}</span></div>`).join('') : ''); return; }
-    if (document.activeElement && (document.activeElement.id === 'i-price' || document.activeElement.id === 'i-cosmic')) return; // don't rebuild under the slider
+    if (document.activeElement && (document.activeElement.id === 'i-price' || document.activeElement.id === 'i-cosmic' || document.activeElement.id === 'i-cosstart')) return; // don't rebuild under the slider
     if (inspHold) return; // nor under a button being pressed: a rebuild between mousedown and mouseup ate the click (playtest, Dec 2026)
     if (sel.kind === 'obj') {
       const d = DEFS[e.type]; const status = e.broken ? 'Out of order' : e.cond < 55 ? 'Needs repair' : 'Running';
@@ -1598,7 +1643,7 @@ body.on-title #wcard{display:none!important}
         h += `<div class="row"><span>Waiting</span><b>${L.length} part${L.length === 1 ? 'y' : 'ies'}</b></div><div class="row"><span>Checked in so far</span><span>${(sim.stats.checkins || 0)}${(sim.desk && sim.desk.lost) ? ' · ' + sim.desk.lost + ' walked out' : ''}</span></div><div class="row"><span>Clerk</span><span>${ck ? ck.name : Sim.clerkUnlocked(sim) ? 'None: hire one (Staff tab)' : 'From day ' + Sim.DESK.clerk + ' (or 30 check-ins)'}</span></div>`;
         h += `<div class="row"><span>Buzz</span><b>${Math.round(sim.buzz || 0)}</b></div>${meter(sim.buzz || 0)}<div class="btns"><button id="i-lanes">\u{1F3B3} Lane schedule</button>${L.length ? '<button id="i-checkin">Check in next party</button>' : ''}<button id="i-deposit">${dep ? 'Shoe deposit: ON' : 'Shoe deposit: off'}</button><button id="i-theme" ${Sim.promoStatus(sim, 'theme').ok ? '' : 'disabled'} title="${Sim.PROMOS.theme.blurb}">Theme Night ${money(Sim.PROMOS.theme.cost)}</button><button id="i-promo" ${Sim.promoStatus(sim, 'promo').ok ? '' : 'disabled'} title="${Sim.PROMOS.promo.blurb}">Flyers ${money(Sim.PROMOS.promo.cost)}</button></div>`;
         const cps = (sim.coupons || []).filter(c => c.day >= sim.day);
-        h += `<h4>\u{1F39F} Coupon days</h4><p class="muted" style="margin:0 0 3px">${Sim.COUPON.pct}% off games and shoes: a crowd of budget guests, less from each.</p>${cps.map(c => `<div class="row"><span>Day ${c.day}${c.day === sim.day ? ' (today!)' : ''}</span><span>${c.pct}% off</span></div>`).join('')}<div class="btns"><button id="i-cp1">Tomorrow</button><button id="i-cp2">Day ${sim.day + 2}</button><button id="i-cp3">Day ${sim.day + 3}</button></div>`; }
+        h += `<h4>\u{1F39F} Coupon days</h4><p class="muted" style="margin:0 0 3px">${Sim.COUPON.pct}% off games and shoes: a crowd of budget guests, less from each.</p>${cps.map(c => `<div class="row"><span>Day ${c.day}${c.day === sim.day ? ' (today!)' : ''}</span><span>${c.pct}% off</span></div>`).join('')}<div class="btns"><button id="i-cp1">Tomorrow</button><button id="i-cp2">Day ${sim.day + 2}</button><button id="i-cp3">Day ${sim.day + 3}</button></div>` + lateHTML('desk'); }
       { const ek = e.type === 'desk' ? 'members' : e.type === 'party' ? 'after' : e.type === 'scoreboard' ? 'ads' : e.type === 'lounge' ? 'lounge' : ''; // more ways to earn (Dec 10 2026)
         if (ek) { const x = earners(sim).find(q => q.id === ek); h += earnCardHTML(sim, x, { where: false, noAct: true }); } }
       if (d.kind === 'attraction') h += `<div class="row"><span>Age · appeal</span><span>${e.age || 0} days · ${Math.round(e.nov === undefined ? 100 : e.nov)}%</span></div><div class="row"><span>Best repair now</span><span>${Sim.maxCond(e)}%</span></div>`;
@@ -1612,7 +1657,7 @@ body.on-title #wcard{display:none!important}
       el.innerHTML = h; el._h = e.id + '|' + h;
       { const mo = el.querySelector('#i-more'); if (mo) mo.ontoggle = () => { inspMore = !!mo.open; }; }
       const pr = $('i-price'); if (pr) pr.oninput = () => { Sim.setPrice(sim, e.id, +pr.value); $('i-pv').textContent = money(e.price); };
-      wireCosmicCtl(el, 'i');
+      wireCosmicCtl(el, 'i'); wireLate(el, () => { el._h = ''; refreshInspector(); });
       const rp = $('i-rep'); if (rp) rp.onclick = () => { const r = Sim.repairManual(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (r.ok) { Clarity.remember(sim, { k: 'repair', id: e.id }); advSig = ''; renderAdvisor(); } };
       const ip = $('i-prizes'); if (ip) ip.onclick = () => { sfx('ui'); dataModal('prizes'); };
       { const b = $('i-restore'); if (b) b.onclick = () => { const r = Sim.restore(sim, e.id); sfx(r.ok ? 'build' : 'bad'); if (!r.ok && r.reason) say(r.reason); el._h = ''; }; }
@@ -1855,12 +1900,26 @@ body.bigtext #advisor{zoom:1.18}`;
     const tx = clockText(sim.dayTime); if (tx !== clockTxt) { clockTxt = tx; const sp = tx.lastIndexOf(' '); ce.innerHTML = tx.slice(0, sp) + '<small> ' + tx.slice(sp + 1) + '</small>'; } // "2:25" with a smaller "PM"
     const cos = Sim.isCosmic(sim), chip = $('daychip');
     if (cos !== clockCos && chip) { clockCos = cos; if (chip.classList) chip.classList.toggle('cosmic', cos); const ic = chip.querySelector && chip.querySelector('.ic'); if (ic && ic.setAttribute) ic.setAttribute('data-ic', cos ? 'moon' : 'sun');
-      chip.title = cos ? 'Cosmic bowling until closing at 10 PM' : 'The day runs 10 AM to 10 PM. Cosmic bowling from ' + Sim.cosmicAt() + '.'; }
+      chip.title = cos ? 'Cosmic bowling until closing at ' + closeText() : 'The day runs 10 AM to ' + closeText() + '. Cosmic bowling from ' + Sim.cosmicAt(sim) + '.'; }
+    refreshDayBar();
+  }
+  const closeText = () => { const e = Sim.lateTonight(sim); return e ? Sim.LATE[e.kind].until : '10 PM'; };
+  // the day bar (Dec 12 2026): as long as tonight's day (to 12 AM or 2 AM on a late night); the purple cosmic stretch and
+  // the moon sit where the player set cosmic to start; a late night's extra hours are a deeper purple
+  let barKey = '';
+  function refreshDayBar(force) {
+    const L = Sim.closeAt(sim), f = Sim.cosmicFrom(sim) * Sim.DAY_LENGTH / L * 100, x = Sim.DAY_LENGTH / L * 100, key = f.toFixed(2) + '|' + x.toFixed(2);
+    $('daybar').style.width = Math.min(100, sim.dayTime / L * 100) + '%';
+    if (key === barKey && !force) return; barKey = key;
+    const bar = document.querySelector && document.querySelector('.stat.day .bar'), mm = $('moonmark');
+    if (bar && bar.style) bar.style.background = x < 100 ? `linear-gradient(90deg, rgba(0,0,0,.45) ${f}%, rgba(122,58,214,.9) ${f}%, rgba(122,58,214,.9) ${x}%, rgba(64,20,140,1) ${x}%)` : '';
+    if (mm && mm.style) mm.style.left = f + '%';
   }
   function clockSay() {
     if (!sim) return; sfx('ui'); const p = Sim.cosmicPrice(sim), plus = Clarity.cosmicPlus(p);
-    say(Sim.isCosmic(sim) ? '\u{1F319} ' + clockText(sim.dayTime) + ': cosmic bowling until closing at 10 PM. Lane games are ' + (p > 0 ? plus + ' each' : 'at the day price') + '.'
-      : '\u{1F552} ' + clockText(sim.dayTime) + '. Cosmic bowling from ' + Sim.cosmicAt() + ' (' + (p > 0 ? plus + ' a game' : 'no extra') + '); closing at 10 PM.');
+    const e = Sim.lateTonight(sim), ev = e ? ' Tonight: ' + Sim.LATE[e.kind].name + '.' : '';
+    say(Sim.isCosmic(sim) ? '\u{1F319} ' + clockText(sim.dayTime) + ': cosmic bowling until closing at ' + closeText() + '. Lane games are ' + (p > 0 ? plus + ' each' : 'at the day price') + '.' + ev
+      : '\u{1F552} ' + clockText(sim.dayTime) + '. Cosmic bowling from ' + Sim.cosmicAt(sim) + ' (' + (p > 0 ? plus + ' a game' : 'no extra') + '); closing at ' + closeText() + '.' + ev);
   }
   { const dc = $('daychip'); if (dc && dc.addEventListener) { dc.addEventListener('click', clockSay); dc.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clockSay(); } }); } }
   let lastCash = null;
@@ -1870,7 +1929,7 @@ body.bigtext #advisor{zoom:1.18}`;
     $('cash').textContent = money(sim.cash); $('cash').style.color = sim.cash < 0 ? 'var(--bad)' : '';
     { const d = sim.cash - (lastCash === null ? sim.cash : lastCash), chip = document.querySelector && document.querySelector('.chip-cash'); lastCash = sim.cash; // money you can see move: the counter pops up or dips
       if (chip && chip.classList && Math.abs(d) >= 15) { chip.classList.remove('pop', 'drop'); void chip.offsetWidth; chip.classList.add(d > 0 ? 'pop' : 'drop'); } }
-    $('day').textContent = sim.day; $('daybar').style.width = (sim.dayTime / Sim.DAY_LENGTH * 100) + '%';
+    $('day').textContent = sim.day;
     refreshClock();
     { const sn = Sim.seasonOf(sim); $('season').textContent = sn.icon + ' ' + sn.name; $('season').title = sn.blurb; }
     $('guests').textContent = sim.guests.length; $('rating').textContent = Math.round(sim.rating);
@@ -2496,7 +2555,7 @@ body.bigtext #advisor{zoom:1.18}`;
   const clockMin = (s) => 600 + Math.floor(s.dayTime * 6); // minutes since midnight: the day runs 10 AM (600) to 10 PM (1320)
   function drawWallClock(s, now, c, at) {
     const K = clockSpot(s), f = Sim.isCosmic(s) && !(s.blackout > 0) ? cosmicFrac(s) : 0;
-    Clay.wallClock(c || ctx, at ? at.x : K.cx, at ? at.y : K.cy, at ? at.R : K.R, { min: clockMin(s), cosFrom: 600 + Sim.DAY_LENGTH * Sim.COSMIC.from * 6, cosTo: 1320, cosmic: f, now: settings.reduceMotion ? 0 : now, rays: at ? true : K.rays });
+    Clay.wallClock(c || ctx, at ? at.x : K.cx, at ? at.y : K.cy, at ? at.R : K.R, { min: clockMin(s), cosFrom: 600 + Sim.DAY_LENGTH * Sim.cosmicFrom(s) * 6, cosTo: 600 + Sim.closeAt(s) * 6, cosmic: f, now: settings.reduceMotion ? 0 : now, rays: at ? true : K.rays });
   }
   function drawLeaderboard(s) {
     const R = lbRect(s), top = Sim.weekTop(s), wk = Math.floor((s.day - 1) / 7) + 1;
@@ -2906,13 +2965,14 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
   function calendarModal(opts) {
     if (!sim) return; opts = opts || {}; ensureCalCss(); ensureDec8Css(); ensureDec9bCss(); calMode = null; calPick = 0; calOT = null; calOTres = null; tutFlags.cal = true;
     calTab = opts.tab || (opts.holes ? 'staff' : calTab || 'staff'); calOnlyHoles = false; calHole = opts.holes ? (Sim.calHoles(sim)[0] || null) : null; tlSel = opts.book || 0;
-    const html = () => `<div class="vtabs" role="tablist"><button role="tab" data-vtab="lanes" class="${calTab === 'lanes' ? 'on' : ''}" aria-selected="${calTab === 'lanes'}">\u{1F3B3} Lanes</button><button role="tab" data-vtab="staff" class="${calTab === 'staff' ? 'on' : ''}" aria-selected="${calTab === 'staff'}">\u{1F465} Staff${Sim.calHoles(sim).length ? ' <b style="color:#ff5d73">(' + Sim.calHoles(sim).length + ' holes)</b>' : ''}</button></div>` + (calTab === 'lanes' ? lanesHTML(sim) : calendarHTML(sim));
+    const html = () => `<div class="vtabs" role="tablist"><button role="tab" data-vtab="lanes" class="${calTab === 'lanes' ? 'on' : ''}" aria-selected="${calTab === 'lanes'}">\u{1F3B3} Lanes</button><button role="tab" data-vtab="staff" class="${calTab === 'staff' ? 'on' : ''}" aria-selected="${calTab === 'staff'}">\u{1F465} Staff${Sim.calHoles(sim).length ? ' <b style="color:#ff5d73">(' + Sim.calHoles(sim).length + ' holes)</b>' : ''}</button></div>` + lateWarnHTML() + (calTab === 'lanes' ? lanesHTML(sim) : calendarHTML(sim));
     const redraw = () => { const c = $('modalcard'); c.innerHTML = html(); wire(c); };
     const tlAt = (tr, clientX) => { const r = tr.getBoundingClientRect(); return Math.max(0, Math.min(Sim.DAY_LENGTH, (clientX - r.left) / Math.max(1, r.width) * Sim.DAY_LENGTH)); };
     const moveTo = (id, lane, t) => { const r = Sim.moveBooking(sim, id, lane, t), o = sim.objects.find(q => q.id === lane); sfx(r.ok ? 'build' : 'bad'); say(r.ok ? 'Moved to lane ' + Sim.laneNo(sim, o) + ' at ' + Sim.clockHM(r.from) + '.' : r.reason); if (r.ok) tlSel = 0; redraw(); };
     const wire = (c) => {
       $('modal').classList.add('wide'); c.classList.add('wide');
       c.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { calTab = b.dataset.vtab; sfx('ui'); redraw(); });
+      wireLate(c, redraw);
       wireJobQ(c, redraw);
       c.querySelectorAll('[data-cell]').forEach(b => b.onclick = () => { const [id, d, hh] = b.dataset.cell.split(':').map(Number); const r = Sim.setCell(sim, id, d, hh); sfx(r.ok ? 'ui' : 'bad'); if (!r.ok && r.reason) say(r.reason); redraw(); });
       c.querySelectorAll('[data-req]').forEach(b => b.onclick = () => { const [id, y] = b.dataset.req.split(':').map(Number); Sim.answerRequest(sim, id, !!y); sfx(y ? 'cash' : 'bad'); say(y ? 'Said yes.' : 'Said no.'); drainToasts(); redraw(); });
@@ -3180,7 +3240,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
   }
   function hslHex(h) { const f = (n) => { const k = (n + h / 30) % 12, a = 0.62 * Math.min(0.55, 0.45); return Math.round(255 * (0.55 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
   // cosmic bowling at the end of every day (fix 12): lights down, coloured beams sweep the lanes, glowing pins, a disco ball
-  function cosmicFrac(s) { return Math.min(1, (s.dayTime / Sim.DAY_LENGTH - Sim.COSMIC.from) / 0.03); }
+  function cosmicFrac(s) { return Math.min(1, (s.dayTime / Sim.DAY_LENGTH - Sim.cosmicFrom(s)) / 0.03); }
   function cosmic2d(s, now) {
     const f = cosmicFrac(s), pl = Sim.PLOTS[s.plot];
     ctx.fillStyle = `rgba(10,4,30,${0.42 * f})`; ctx.fillRect(0, 0, W * T, H * T);
@@ -3250,7 +3310,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       decos: decoPrims(s, now), drawWindow: drawWindow3d, drawBanner: (c, w, h, text, col) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.font = 'bold ' + Math.round(h * 0.62) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = col === '#f4f1de' ? '#6d597a' : '#fff'; c.fillText(text, w / 2, h * 0.74); },
       board: { cx: (plot.x0 + plot.x1) / 2, w: R.w, h: R.h }, boardKey: Math.floor((s.day - 1) / 7) + '|' + top.map(r => r.name + r.total).join(','),
       drawBoard: (c, bw, bh) => withCtx(c, () => { c.setTransform(bw / R.w, 0, 0, bh / R.h, -R.x * bw / R.w, -R.y * bh / R.h); drawLeaderboard(s); }),
-      clock: { x: (plot.x0 + plot.x1) / 2 + 3.5 + 1.6, key: clockMin(s) + '|' + (Sim.isCosmic(s) && !(s.blackout > 0) ? Math.round(cosmicFrac(s) * 4) + '|' + (settings.reduceMotion ? 0 : Math.floor(now * 2) % 12) : 0), // the wall clock (Dec 12 2026)
+      clock: { x: (plot.x0 + plot.x1) / 2 + 3.5 + 1.6, key: clockMin(s) + '|' + Sim.cosmicFrom(s) + '|' + Sim.closeAt(s) + '|' + (Sim.isCosmic(s) && !(s.blackout > 0) ? Math.round(cosmicFrac(s) * 4) + '|' + (settings.reduceMotion ? 0 : Math.floor(now * 2) % 12) : 0), // the wall clock (Dec 12 2026)
         draw: (c, w, h) => withCtx(c, () => drawWallClock(s, now, c, { x: w / 2, y: h / 2 + 4, R: w * 0.33 })) },
     });
     // ---- what floats over the floor, in screen space

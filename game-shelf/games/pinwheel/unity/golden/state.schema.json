@@ -392,68 +392,6 @@
        "cogs"
       ]
      },
-     "candy": {
-      "type": "object",
-      "properties": {
-       "want": {
-        "type": "integer"
-       },
-       "miss": {
-        "type": "integer"
-       },
-       "sold": {
-        "type": "integer"
-       },
-       "hit": {
-        "type": "integer"
-       },
-       "rev": {
-        "type": "integer"
-       },
-       "cogs": {
-        "type": "integer"
-       }
-      },
-      "required": [
-       "want",
-       "miss",
-       "sold",
-       "hit",
-       "rev",
-       "cogs"
-      ]
-     },
-     "nachos": {
-      "type": "object",
-      "properties": {
-       "want": {
-        "type": "integer"
-       },
-       "miss": {
-        "type": "integer"
-       },
-       "sold": {
-        "type": "integer"
-       },
-       "hit": {
-        "type": "integer"
-       },
-       "rev": {
-        "type": "integer"
-       },
-       "cogs": {
-        "type": "integer"
-       }
-      },
-      "required": [
-       "want",
-       "miss",
-       "sold",
-       "hit",
-       "rev",
-       "cogs"
-      ]
-     },
      "icecream": {
       "type": "object",
       "properties": {
@@ -505,6 +443,68 @@
        },
        "cogs": {
         "type": "number"
+       }
+      },
+      "required": [
+       "want",
+       "miss",
+       "sold",
+       "hit",
+       "rev",
+       "cogs"
+      ]
+     },
+     "candy": {
+      "type": "object",
+      "properties": {
+       "want": {
+        "type": "integer"
+       },
+       "miss": {
+        "type": "integer"
+       },
+       "sold": {
+        "type": "integer"
+       },
+       "hit": {
+        "type": "integer"
+       },
+       "rev": {
+        "type": "integer"
+       },
+       "cogs": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "want",
+       "miss",
+       "sold",
+       "hit",
+       "rev",
+       "cogs"
+      ]
+     },
+     "nachos": {
+      "type": "object",
+      "properties": {
+       "want": {
+        "type": "integer"
+       },
+       "miss": {
+        "type": "integer"
+       },
+       "sold": {
+        "type": "integer"
+       },
+       "hit": {
+        "type": "integer"
+       },
+       "rev": {
+        "type": "integer"
+       },
+       "cogs": {
+        "type": "integer"
        }
       },
       "required": [
@@ -598,8 +598,8 @@
       },
       "trait": {
        "type": [
-        "string",
-        "null"
+        "null",
+        "string"
        ]
       },
       "wage": {
@@ -1159,13 +1159,10 @@
        "type": "string",
        "enum": [
         "g57",
-        "p271",
-        "g88",
-        "g115",
-        "g16",
-        "g65",
-        "g129",
-        "g82"
+        "g74",
+        "g131",
+        "p160",
+        "p238"
        ]
       },
       "ids": {
@@ -1180,7 +1177,6 @@
       "state": {
        "type": "string",
        "enum": [
-        "walk",
         "wait"
        ]
       },
@@ -1206,9 +1202,8 @@
        "type": "string",
        "enum": [
         "friends",
-        "solo",
         "family",
-        "couple"
+        "solo"
        ]
       }
      },
@@ -1384,13 +1379,15 @@
       "sp": {
        "type": "string",
        "enum": [
-        "chomp",
+        "cheap",
         "crust",
         "snack",
         "neo",
+        "guard",
+        "zen",
         "pyr",
         "anti",
-        "cheap"
+        "hush"
        ]
       },
       "name": {
@@ -1408,26 +1405,33 @@
         "id": {
          "type": "string",
          "enum": [
-          "nosugar",
+          "rating",
           "mascot",
+          "closeearly",
           "plants",
-          "clean",
-          "cheap",
+          "security",
+          "quiet",
           "pizzaonly",
-          "noarcade",
-          "rating"
+          "cheap",
+          "noarcade"
          ]
         },
         "p": {
          "type": "object",
          "properties": {
+          "min": {
+           "type": "integer"
+          },
+          "dow": {
+           "type": "integer"
+          },
+          "at": {
+           "type": "integer"
+          },
           "n": {
            "type": "integer"
           },
           "max": {
-           "type": "integer"
-          },
-          "min": {
            "type": "integer"
           }
          }
@@ -1444,22 +1448,18 @@
         "id": {
          "type": "string",
          "enum": [
-          "review1",
-          "rating",
-          "empty",
-          "queue",
-          "pigeon",
-          "breakage",
           "broke",
-          "quit"
+          "quit",
+          "queue",
+          "litter",
+          "review1",
+          "pigeon",
+          "breakage"
          ]
         },
         "p": {
          "type": "object",
          "properties": {
-          "min": {
-           "type": "integer"
-          },
           "n": {
            "type": "integer"
           }
@@ -1680,7 +1680,7 @@
     ]
    },
    "lanes": {
-    "type": "integer"
+    "type": "number"
    },
    "rentals": {
     "type": "integer"
@@ -1689,6 +1689,18 @@
     "type": "integer"
    },
    "food": {
+    "type": "integer"
+   },
+   "take": {
+    "type": "number"
+   },
+   "extra": {
+    "type": "number"
+   },
+   "free": {
+    "type": "integer"
+   },
+   "pricey": {
     "type": "integer"
    },
    "next": {
@@ -1756,8 +1768,8 @@
        "enum": [
         "done",
         "on",
-        "wait",
-        "gone"
+        "gone",
+        "wait"
        ]
       },
       "made": {
@@ -1801,6 +1813,18 @@
      ]
     }
    },
+   "PARTY_ANIMAL": {
+    "type": "boolean"
+   },
+   "cakes": {
+    "type": "integer"
+   },
+   "problems": {
+    "type": "integer"
+   },
+   "probDone": {
+    "type": "integer"
+   },
    "inc": {
     "type": "object",
     "properties": {
@@ -1808,7 +1832,7 @@
       "type": "integer"
      },
      "lanes": {
-      "type": "number"
+      "type": "integer"
      },
      "rentals": {
       "type": "integer"
@@ -1819,13 +1843,13 @@
      "food": {
       "type": "integer"
      },
+     "bookings": {
+      "type": "integer"
+     },
      "members": {
       "type": "integer"
      },
      "other": {
-      "type": "integer"
-     },
-     "bookings": {
       "type": "integer"
      },
      "rides": {
@@ -1879,16 +1903,16 @@
       "type": "number"
      },
      "fair": {
-      "type": "integer"
+      "type": "number"
      },
      "games": {
       "type": "integer"
      },
      "take": {
-      "type": "number"
+      "type": "integer"
      },
      "extra": {
-      "type": "number"
+      "type": "integer"
      },
      "free": {
       "type": "integer"
@@ -1898,6 +1922,24 @@
      },
      "crowd": {
       "type": "number"
+     },
+     "start": {
+      "type": "integer"
+     },
+     "late": {
+      "type": "integer"
+     },
+     "dark": {
+      "type": "integer"
+     },
+     "short": {
+      "type": "integer"
+     },
+     "darkOK": {
+      "type": "integer"
+     },
+     "owlLate": {
+      "type": "integer"
      }
     },
     "required": [
@@ -1908,25 +1950,17 @@
      "extra",
      "free",
      "pricey",
-     "crowd"
+     "crowd",
+     "start",
+     "late",
+     "dark",
+     "short",
+     "darkOK",
+     "owlLate"
     ]
    },
-   "w": {
-    "type": "object",
-    "properties": {
-     "6": {
-      "type": "integer"
-     },
-     "8": {
-      "type": "integer"
-     },
-     "14": {
-      "type": "integer"
-     },
-     "16": {
-      "type": "integer"
-     }
-    }
+   "bookings": {
+    "type": "integer"
    },
    "prev": {
     "type": "object",
@@ -1971,18 +2005,6 @@
      "moved"
     ]
    },
-   "take": {
-    "type": "integer"
-   },
-   "extra": {
-    "type": "integer"
-   },
-   "free": {
-    "type": "integer"
-   },
-   "pricey": {
-    "type": "integer"
-   },
    "active": {
     "type": "array",
     "items": {
@@ -1995,7 +2017,7 @@
        "type": "string",
        "enum": [
         "snack",
-        "cheap"
+        "hush"
        ]
       },
       "name": {
@@ -2013,8 +2035,7 @@
         "id": {
          "type": "string",
          "enum": [
-          "closeearly",
-          "rating"
+          "closeearly"
          ]
         },
         "p": {
@@ -2025,11 +2046,12 @@
           },
           "at": {
            "type": "integer"
-          },
-          "min": {
-           "type": "integer"
           }
-         }
+         },
+         "required": [
+          "dow",
+          "at"
+         ]
         }
        },
        "required": [
@@ -2044,12 +2066,16 @@
          "type": "string",
          "enum": [
           "pigeon",
-          "quit"
+          "queue"
          ]
         },
         "p": {
          "type": "object",
-         "properties": {}
+         "properties": {
+          "n": {
+           "type": "integer"
+          }
+         }
         }
        },
        "required": [
@@ -2123,12 +2149,6 @@
    "told": {
     "type": "integer"
    },
-   "problems": {
-    "type": "integer"
-   },
-   "probDone": {
-    "type": "integer"
-   },
    "priceySkips": {
     "type": "integer"
    },
@@ -2165,6 +2185,9 @@
      "visits"
     ]
    },
+   "PIGEON_PATROL": {
+    "type": "boolean"
+   },
    "reqs": {
     "type": "object",
     "properties": {
@@ -2180,19 +2203,35 @@
      "no"
     ]
    },
-   "ot": {
+   "fern": {
     "type": "object",
     "properties": {
-     "yes": {
+     "visits": {
       "type": "integer"
      },
-     "no": {
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
       "type": "integer"
      }
     },
     "required": [
-     "yes",
-     "no"
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
     ]
    },
    "gutters": {
@@ -2214,69 +2253,7 @@
       "type": "integer"
      },
      "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "hank": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "sal": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
+      "type": "number"
      }
     },
     "required": [
@@ -2307,14 +2284,42 @@
      "miss"
     ]
    },
-   "other": {
-    "type": "integer"
+   "teddy": {
+    "type": "object",
+    "properties": {
+     "stock": {
+      "type": "integer"
+     },
+     "given": {
+      "type": "integer"
+     },
+     "miss": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "stock",
+     "given",
+     "miss"
+    ]
    },
    "delay": {
     "type": "integer"
    },
-   "BEAR_ESCAPE": {
-    "type": "boolean"
+   "ot": {
+    "type": "object",
+    "properties": {
+     "yes": {
+      "type": "integer"
+     },
+     "no": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "yes",
+     "no"
+    ]
    },
    "dot": {
     "type": "object",
@@ -2378,40 +2383,6 @@
      "spent"
     ]
    },
-   "gus": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "SECURITY_WORKS": {
-    "type": "boolean"
-   },
    "barb": {
     "type": "object",
     "properties": {
@@ -2441,155 +2412,6 @@
      "loyal",
      "last",
      "spent"
-    ]
-   },
-   "moe": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "LEAGUE_NIGHT": {
-    "type": "boolean"
-   },
-   "SCENARIO_WIN": {
-    "type": "boolean"
-   },
-   "EXPANDER": {
-    "type": "boolean"
-   },
-   "wage": {
-    "type": "number"
-   },
-   "rides": {
-    "type": "integer"
-   },
-   "PARTY_ANIMAL": {
-    "type": "boolean"
-   },
-   "cakes": {
-    "type": "integer"
-   },
-   "fern": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "tess": {
-    "type": "object",
-    "properties": {
-     "visits": {
-      "type": "integer"
-     },
-     "best": {
-      "type": "integer"
-     },
-     "happy": {
-      "type": "integer"
-     },
-     "loyal": {
-      "type": "boolean"
-     },
-     "last": {
-      "type": "integer"
-     },
-     "spent": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "visits",
-     "best",
-     "happy",
-     "loyal",
-     "last",
-     "spent"
-    ]
-   },
-   "bookings": {
-    "type": "integer"
-   },
-   "stock": {
-    "type": "integer"
-   },
-   "sold": {
-    "type": "integer"
-   },
-   "robbed": {
-    "type": "integer"
-   },
-   "items": {
-    "type": "object",
-    "properties": {
-     "ball": {
-      "type": "integer"
-     },
-     "shoes": {
-      "type": "integer"
-     },
-     "gloves": {
-      "type": "integer"
-     },
-     "bag": {
-      "type": "integer"
-     }
-    },
-    "required": [
-     "ball",
-     "shoes",
-     "gloves",
-     "bag"
     ]
    },
    "lenny": {
@@ -2623,8 +2445,230 @@
      "spent"
     ]
    },
+   "SCENARIO_WIN": {
+    "type": "boolean"
+   },
+   "tess": {
+    "type": "object",
+    "properties": {
+     "visits": {
+      "type": "integer"
+     },
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
+    ]
+   },
+   "EXPANDER": {
+    "type": "boolean"
+   },
+   "wage": {
+    "type": "number"
+   },
+   "rides": {
+    "type": "integer"
+   },
+   "sick": {
+    "type": "integer"
+   },
    "callins": {
     "type": "integer"
+   },
+   "hank": {
+    "type": "object",
+    "properties": {
+     "visits": {
+      "type": "integer"
+     },
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
+    ]
+   },
+   "sal": {
+    "type": "object",
+    "properties": {
+     "visits": {
+      "type": "integer"
+     },
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
+    ]
+   },
+   "gus": {
+    "type": "object",
+    "properties": {
+     "visits": {
+      "type": "integer"
+     },
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
+    ]
+   },
+   "w": {
+    "type": "object",
+    "properties": {
+     "12": {
+      "type": "integer"
+     },
+     "14": {
+      "type": "integer"
+     },
+     "16": {
+      "type": "integer"
+     }
+    }
+   },
+   "stock": {
+    "type": "integer"
+   },
+   "sold": {
+    "type": "integer"
+   },
+   "robbed": {
+    "type": "integer"
+   },
+   "items": {
+    "type": "object",
+    "properties": {
+     "ball": {
+      "type": "integer"
+     },
+     "shoes": {
+      "type": "integer"
+     },
+     "gloves": {
+      "type": "integer"
+     },
+     "bag": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ball",
+     "shoes",
+     "gloves",
+     "bag"
+    ]
+   },
+   "pia": {
+    "type": "object",
+    "properties": {
+     "visits": {
+      "type": "integer"
+     },
+     "best": {
+      "type": "integer"
+     },
+     "happy": {
+      "type": "integer"
+     },
+     "loyal": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visits",
+     "best",
+     "happy",
+     "loyal",
+     "last",
+     "spent"
+    ]
+   },
+   "BEAR_ESCAPE": {
+    "type": "boolean"
+   },
+   "BLACKOUT": {
+    "type": "boolean"
    },
    "ads": {
     "type": "boolean"
@@ -2641,14 +2685,14 @@
    "FIRST_SPONSOR": {
     "type": "boolean"
    },
-   "sick": {
-    "type": "integer"
-   },
    "sponsors": {
     "type": "integer"
    },
    "peak": {
     "type": "integer"
+   },
+   "SECURITY_WORKS": {
+    "type": "boolean"
    }
   },
   "items": {
@@ -2766,13 +2810,13 @@
       "type": "string",
       "enum": [
        "ball",
-       "react",
-       "fetch",
-       "beat",
-       "back",
        "pick",
+       "beat",
        "up",
-       "aim"
+       "react",
+       "aim",
+       "back",
+       "fetch"
       ]
      },
      "pt": {
@@ -2832,13 +2876,37 @@
      "airhockey": {
       "type": "integer"
      },
-     "noshoes": {
+     "gutter": {
       "type": "integer"
      },
      "pinball": {
       "type": "integer"
      },
-     "gutter": {
+     "noball": {
+      "type": "integer"
+     },
+     "snack": {
+      "type": "integer"
+     },
+     "favhit": {
+      "type": "integer"
+     },
+     "noshoes": {
+      "type": "integer"
+     },
+     "arcade": {
+      "type": "integer"
+     },
+     "tourneys": {
+      "type": "integer"
+     },
+     "lanes": {
+      "type": "integer"
+     },
+     "rentals": {
+      "type": "integer"
+     },
+     "food": {
       "type": "integer"
      },
      "kind": {
@@ -2855,34 +2923,10 @@
      "given": {
       "type": "boolean"
      },
-     "snack": {
-      "type": "integer"
-     },
-     "favhit": {
-      "type": "integer"
-     },
-     "arcade": {
-      "type": "integer"
-     },
-     "noball": {
-      "type": "integer"
-     },
-     "tourneys": {
-      "type": "integer"
-     },
-     "lanes": {
-      "type": "number"
-     },
-     "rentals": {
-      "type": "integer"
-     },
-     "food": {
-      "type": "integer"
-     },
-     "restroom": {
-      "type": "integer"
-     },
      "slow": {
+      "type": "integer"
+     },
+     "bookings": {
       "type": "integer"
      },
      "broke": {
@@ -2897,13 +2941,13 @@
      "other": {
       "type": "integer"
      },
+     "ace": {
+      "type": "integer"
+     },
      "bumper": {
       "type": "integer"
      },
      "rides": {
-      "type": "integer"
-     },
-     "bookings": {
       "type": "integer"
      },
      "pizza": {
@@ -2912,14 +2956,11 @@
      "photobooth": {
       "type": "integer"
      },
-     "ace": {
+     "restroom": {
       "type": "integer"
      },
      "sponsors": {
       "type": "integer"
-     },
-     "text": {
-      "type": "string"
      }
     },
     "items": {

@@ -1374,7 +1374,7 @@
   }
   const halfNow = (s) => s.dayTime / DAY_LENGTH;
   function onRota(st, dow, half) { return st.rota === undefined ? true : !!(st.rota >> (dow * 2 + half) & 1); }
-  function onShiftNow(s, st) { const t = halfNow(s), b = dayBits(s, st, s.day); return (!!(b & 1) && t < SHIFTS.am.to) || (!!(b & 2) && t >= SHIFTS.pm.from); }
+  function onShiftNow(s, st) { const t = halfNow(s), b = dayBits(s, st, s.day); if (t >= 1 && s.late && lateTonight(s)) return lateCrewOn(s, st); /* past 10 PM on a late night: the late crew only */ return (!!(b & 1) && t < SHIFTS.am.to) || (!!(b & 2) && t >= SHIFTS.pm.from); }
   // a worker's two halves on one date (bit 0 morning, bit 1 evening): the weekly rota with that date's one-off changes
   function dayBits(s, st, day) {
     if (st.rota === undefined) return 3;
@@ -1532,6 +1532,7 @@
     for (const st of s.staff.slice()) {
       if (st.rota === undefined || OFFICE[st.type]) continue;
       if (st.warned && st.stress >= L.quit) { quitStaff(s, st, '"' + (st.dutyT > L.longAfter ? 'These hours are too long.' : 'It is too much. Nobody covers anything.') + '"'); continue; }
+      if (st.tiredLate) { st.stress = clamp((st.stress || 0) + st.tiredLate, 0, 100); delete st.tiredLate; } // a late night (Dec 12 2026): a tired start tomorrow
       const worked = (st.dutyT || 0) > 0;
       if (worked) st.tired = Math.min(90, (st.tired || 0) + L.tire * (staffRoom(s) ? L.roomBuild : 1) * (st.grit || 1) * (st.shift === 'all' ? 1.5 : 1));
       st.stress = clamp(Math.max(st.tired || 0, st.stress - (worked ? L.night : L.dayOff)), 0, 100);
@@ -2138,6 +2139,7 @@
     g.checkin = deskOn(s) ? 1 : 0; // every walk-in party checks in at the Front Desk first (fix 5)
     s.guests.push(g);
     if (HOOKS.guest) HOOKS.guest(s, g);
+    if (s.late && isLate(s) && kind !== 'vip' && !g.contract && g.wallet >= LATE.cover) { g.wallet -= LATE.cover; g.spent += LATE.cover; s.cash += LATE.cover; s.totalEarned += LATE.cover; s.stats.dayProfit += LATE.cover; tally(s, 'bookings', LATE.cover); if (s.lateNow) s.lateNow.door = (s.lateNow.door || 0) + LATE.cover; } // a late night's wristband at the door (Dec 12 2026)
     return g;
   }
   const deskOn = (s) => s.objects.some(o => o.type === 'desk') && s.objects.some(o => o.type === 'lane');
@@ -2145,8 +2147,9 @@
   function partySize(s) { let r = rand(s); for (const m of PARTY_MIX) { if (r < m.w) return m.n; r -= m.w; } return 2; }
   function spawnParty(s) {
     const n = room(s, partySize(s)); if (n <= 0) return 0;
-    if (n === 1) { const r = rand(s); spawnGuest(s, r < kidRate(s) ? 'kid' : r < kidRate(s) + 0.12 + ((s.mods && s.mods.teen) || 0) ? 'teen' : 'normal'); return 1; }
-    const grp = s.groupId++, r = rand(s), teen = 0.25 + ((s.mods && s.mods.teen) || 0) * 2, kid = kidRate(s);
+    const kr = s.late && isLate(s) ? 0 : kidRate(s); // a late night: no kids after 10 PM (Dec 12 2026)
+    if (n === 1) { const r = rand(s); spawnGuest(s, r < kr ? 'kid' : r < kr + 0.12 + ((s.mods && s.mods.teen) || 0) ? 'teen' : 'normal'); return 1; }
+    const grp = s.groupId++, r = rand(s), teen = 0.25 + ((s.mods && s.mods.teen) || 0) * 2, kid = kr;
     let type, kinds;
     if (n === 2) { type = r < teen ? 'friends' : r < teen + kid ? 'family' : 'couple'; kinds = type === 'friends' ? ['teen', 'teen'] : type === 'family' ? ['normal', 'kid'] : ['normal', 'normal']; }
     else { type = r < 0.45 + kid * 0.5 ? 'family' : r < 0.75 + kid * 0.25 ? 'friends' : 'pals'; kinds = []; for (let i = 0; i < n; i++) kinds.push(type === 'family' ? (i < 2 ? 'normal' : 'kid') : type === 'friends' ? 'teen' : 'normal'); }
@@ -2155,7 +2158,7 @@
     if (n >= 3) s.stats.groups++;
     return n;
   }
-  function think(g, text, t) { g.thought = text; g.thoughtT = t || 3; }
+  function think(g, text, t, lock) { if (g.thLock > 0 && !lock) return; g.thought = text; g.thoughtT = t || 3; if (lock) g.thLock = lock; } // lock: a grumble that holds the bubble a few real seconds (Dec 12 2026)
 
   function startPath(s, ent, tx, ty) {
     const sx = clamp(Math.round(ent.x - 0.0001), 0, W - 1), sy = clamp(Math.round(ent.y - 0.0001), 0, H - 1);
@@ -2459,7 +2462,7 @@
   const LANE_FUN_POW = 0.25; // how much of the fun of an old (4x longer) game a new one gives: (length ratio)^this
   // this bowler's game against the length an old game used to have (about 0.25 for the watchable pace)
   const laneWear = (g) => g.useTotal > 0 ? clamp(g.useTotal / (LANE_WEAR_REF * (1 + 0.6 * (Math.max(1, g.laneN || 1) - 1))), 0.1, 1.5) : 1;
-  const lastLaneCall = (s) => s.dayTime > DAY_LENGTH - LAST_GAME;
+  const lastLaneCall = (s) => s.dayTime > closeAt(s) - (s.late && lateTonight(s) ? LATE.lastGame : LAST_GAME); // a late night (Dec 12 2026) closes later, and its crowd bowls nearer to closing
 
   function endUse(s, g, o) {
     const d = DEFS[o.type];
@@ -2571,6 +2574,7 @@
     else if (g.crewOf && !g.margeDone) { const M = margeS(s); if (M.crew && M.crew.length) { g.margeAt = 0; stepCrew(s, M); } } // her crew too // she tries it on her way out at the latest (walking out is quick now: REAL)
     if (g.marge || g.crewOf) { g.gone = true; return; } // Marge never leaves a review: she was never here
     if (g.noReview) { g.gone = true; return; } // a party that would not wait for the next free lane: no visit, no review (Dec 8 2026)
+    if (s.late) lateRefund(s, g); // an angry late guest wants their money back (Dec 12 2026)
     let sat = g.mood + (g.fun >= 70 ? 10 : 0) - (g.fun < 30 ? 15 : 0) - (g.fl && g.fl.pricey ? 12 : 0);
     sat = clamp(sat, 0, 100);
     if (g.kind === 'vip') {
@@ -2592,7 +2596,155 @@
   // coupon days and cosmic bowling
   const couponToday = (s) => (s.coupons || []).find(c => c.day === s.day) || null;
   const couponMult = (s) => { const c = couponToday(s); return c ? 1 - c.pct / 100 : 1; };
-  const isCosmic = (s) => s.dayTime >= DAY_LENGTH * COSMIC.from;
+  const isCosmic = (s) => s.dayTime >= DAY_LENGTH * cosmicFrom(s); // the player picks when (Dec 12 2026; cosmicFrom below)
+  // ---- When cosmic starts (Dec 12 2026, Andy: "let users decide when they want it to start with customers complaining
+  // its too late or not long enough"). s.cosmicFrom: the share of the 10 AM-10 PM day at which the lights go down (a save
+  // without it keeps the old 0.86, about 8:20 PM). The player picks 6 PM to 9:30 PM in 10-minute steps. Two crowds pull
+  // against each other (FLAG: every number in START):
+  //  - families and day bowlers: before their "dark is fine" time (darkOK: 7 PM for a grown-up crowd, up to 8:20 PM with
+  //    lots of kids and in summer, earlier in winter) the kids find it too dark: grumbles, families leave sooner, fewer
+  //    kids come; grown-ups grumble mildly before 6:30 PM.
+  //  - night owls: past their "owl" time (8:20 to 9 PM, earlier with a teen crowd and high buzz, later in summer) cosmic
+  //    starts too late: grumbles, fewer come in the evening and the night bonus shrinks; a night under 75 minutes is
+  //    "barely one glow game".
+  // 8:20 PM is never wrong for either crowd, so the default plays exactly as before. The sweet spot is the earliest start
+  // the families accept: more cosmic hours at the cosmic price, without the dark-too-early grumbles.
+  const START = { min: 1080, max: 1290, step: 10, tol: 15, adultOK: 1110, darkBase: 1140, darkKids: 270, owlBase: 1265, owlTeen: 100, owlHype: 40, season: { summer: 20, winter: -20 }, short: 75,
+    darkMood: 5, darkStay: 25, darkCrowd: 1.2, owlDrop: 0.3, owlMood: 4 };
+  const minToFrac = (m) => (m - 600) / 720, fracToMin = (f) => 600 + f * 720;
+  const DEF_START = fracToMin(COSMIC.from); // 1219.2: 8:19 PM
+  const cosmicFrom = (s) => { const v = s && s.cosmicFrom; return typeof v === 'number' && Number.isFinite(v) ? clamp(v, minToFrac(START.min), minToFrac(START.max)) : COSMIC.from; };
+  const cosmicStartMin = (s) => fracToMin(cosmicFrom(s));
+  function setCosmicStart(s, min) {
+    min = Math.round(+min / START.step) * START.step; if (!Number.isFinite(min)) return { ok: false, reason: 'Not a time.' };
+    min = clamp(min, START.min, START.max); s.cosmicFrom = minToFrac(min); return { ok: true, min };
+  }
+  const crowdKids = (s) => clamp(kidRate(s), 0, 0.6), crowdTeens = (s) => clamp(0.25 + ((s.mods && s.mods.teen) || 0) * 2, 0, 0.8);
+  // the latest the families' "too dark" lasts, and the latest night owls will wait, in clock minutes
+  const darkOK = (s) => clamp(START.darkBase + START.darkKids * (crowdKids(s) - 0.1) + (START.season[seasonOf(s).id] || 0), START.min, DEF_START);
+  const owlLate = (s) => clamp(START.owlBase - START.owlTeen * (crowdTeens(s) - 0.25) - START.owlHype * cosmicHype(s) + (START.season[seasonOf(s).id] || 0), DEF_START, 1260);
+  function startFeel(s) { // how the chosen start sits with both crowds (hours too early for families, too late for owls)
+    const m = cosmicStartMin(s), end = fracToMin(closeAt(s) / DAY_LENGTH);
+    return { min: m, darkOK: darkOK(s), owlLate: owlLate(s), early: Math.max(0, darkOK(s) - START.tol - m) / 60, adultEarly: Math.max(0, START.adultOK - m) / 60, late: Math.max(0, m - owlLate(s) - START.tol) / 60, short: end - m < START.short }; // within 15 minutes of either limit nobody minds
+  }
+  // arrivals: owls stay away from 6 PM when it starts late; kids stay away while it is dark too early (exactly 1 by default)
+  function startCrowd(s) {
+    if (s.cosmicFrom === undefined) return 1; const F = startFeel(s), now = fracToMin(s.dayTime / DAY_LENGTH); let k = 1;
+    if (F.late > 0 && now >= START.min) k *= 1 - START.owlDrop * F.late;
+    if (F.early > 0 && isCosmic(s) && now < F.darkOK - START.tol) k *= 1 - crowdKids(s) * START.darkCrowd * Math.min(1, F.early);
+    return clamp(k, 0.4, 1);
+  }
+  const OWL_LINES = ['Cosmic starts way too late.', 'Still waiting for the glow pins...', 'Why do the lights stay on so late?'], DARK_LINES = ['Too dark for the kids at {t}.', 'It is dinner time and the lights are off?', 'The little one is scared of the dark.'];
+  const pickLine = (C, key, n, len) => { let k = n % len; if (k === C[key]) k = (k + 1) % len; C[key] = k; return k; }; // never the same line twice in a row
+  function startGuest(s, g) { // once per guest: a grumble about the start time (no dice)
+    if (s.cosmicFrom === undefined || g.kind === 'vip' || g.contract) return; const F = startFeel(s), now = fracToMin(s.dayTime / DAY_LENGTH), C = cosmOf(s);
+    if (!g.fl.cosStart && F.late > 0 && (g.kind === 'teen' || g.kind === 'normal') && g.groupKind !== 'family' && now >= F.owlLate + START.tol && !isCosmic(s)) {
+      g.fl.cosStart = 1; g.fl.cosLate = 1; g.mood -= START.owlMood * (1 + F.late); C.late = (C.late || 0) + 1; think(g, OWL_LINES[pickLine(C, 'lastO', g.id + C.late, OWL_LINES.length)], 3, 2.5); return; }
+    if (!g.fl.cosStart && F.early > 0 && isCosmic(s) && now < F.darkOK - START.tol && (g.kind === 'kid' || g.groupKind === 'family')) {
+      g.fl.cosStart = 1; g.fl.tooDark = 1; g.mood -= START.darkMood * (1 + F.early); g.stay -= START.darkStay * Math.min(1.5, F.early + 0.3); C.dark = (C.dark || 0) + 1;
+      think(g, DARK_LINES[pickLine(C, 'lastD', g.id + C.dark, DARK_LINES.length)].replace('{t}', clockHM(Math.floor(s.dayTime / 5) * 5)), 3, 2.5); return; }
+    if (!g.fl.cosStart && F.adultEarly > 0 && isCosmic(s) && now < START.adultOK && g.kind === 'normal') { g.fl.cosStart = 1; g.mood -= 2; g.stay -= 8; C.dark = (C.dark || 0) + 1; think(g, 'Bit early for the disco lights, no?', 3, 2.5); }
+  }
+  function shortGrumble(s, g) { // a cosmic night under 75 minutes, said at the start of a night game
+    if (s.cosmicFrom === undefined || !startFeel(s).short || g.fl.cosShort || g.kind === 'vip') return; g.fl.cosShort = 1; g.mood -= 2; const C = cosmOf(s); C.short = (C.short || 0) + 1; think(g, 'Barely got one glow game in.', 3, 2.5);
+  }
+
+  // ---- Late nights (Dec 12 2026, Andy: "we could have events like midnight bowl or bowl all night to make more? if we
+  // have staff to cover it"). Booked like a coupon day, tomorrow or later, at the Front Desk (or Data > Money): posters go
+  // up at once (LATE[kind].ad) and the town hears the day before. On the night the place stays open past 10 PM: Midnight
+  // Bowl until 12 AM, Bowl All Night until 2 AM (2 AM, not dawn: one extra shift's worth of hours, a late crowd that thins
+  // after midnight, and a crew that can still work the next day). The extra hours run at the same pace as the rest of the
+  // day (an hour is an hour: 10 sim seconds), so the day is longer, and they are cosmic hours at the cosmic price, with a
+  // late crowd of teens and grown-ups (no kids) and more of them.
+  // Staff: after 10 PM only the late crew works: one worker for each post the night needs (the desk, a janitor, Security
+  // when Marge is about, a server if you have servers), asked ahead (askLate / fillLate; a worker over 70 stress says no).
+  // They are paid LATE.pay times their hourly rate (at least LATE.minPay each) and come in tired the next morning. A post
+  // with nobody on it makes every guest grumpier by the minute, angry guests ask for their money back on the way out,
+  // and the floor is left a mess for the morning. FLAG: every number in LATE.
+  const LATE = {
+    midnight: { name: 'Midnight Bowl', icon: '\u{1F319}', hours: 2, ad: 50, crowd: 3, buzz: 6, stars: 0, until: '12 AM' },
+    allnight: { name: 'Bowl All Night', icon: '\u{1F30C}', hours: 4, ad: 160, crowd: 2, buzz: 10, stars: 1, until: '2 AM' },
+    cover: 6, pay: 1.75, minPay: 20, ask: 3, noAbove: 70, tired: 4, afterMid: 0.65, holeMood: 4, refund: 10, holeCrowd: 0.3, refundBelow: 40, lastGame: 6, windDown: 4, mess: 0.25, messNoJan: 2, ahead: 14,
+  };
+  const LATE_IDS = ['midnight', 'allnight'];
+  const lateOf = (s, day) => (s.late || []).find(e => e.day === day) || null;
+  const lateTonight = (s) => lateOf(s, s.day);
+  const closeAt = (s) => { const e = lateTonight(s); return DAY_LENGTH + (e && LATE[e.kind] ? LATE[e.kind].hours * DAY_LENGTH / 12 : 0); };
+  const isLate = (s) => s.dayTime >= DAY_LENGTH && !!lateTonight(s);
+  function lateNeeds(s) { // the posts a late night needs
+    const out = []; if (s.objects.some(o => o.type === 'desk')) out.push('clerk'); out.push('janitor');
+    if (s.marge && s.marge.stage > 0) out.push('security'); if (s.staff.some(q => q.type === 'server')) out.push('server'); return out;
+  }
+  const hourlyOf = (q) => q.wage * STAFF_LIFE.perShift / HOURS.half;
+  const latePayOf = (q, hours) => Math.max(LATE.minPay, Math.round(hourlyOf(q) * LATE.pay * hours));
+  function lateStatus(s, day) {
+    const e = lateOf(s, day); if (!e) return null; const L = LATE[e.kind], crew = e.crew || {};
+    const needs = lateNeeds(s).map(type => { const q = s.staff.find(x => x.id === crew[type]); const cands = s.staff.filter(x => x.type === type);
+      return { type, role: roleName(type), id: q ? q.id : 0, name: q ? q.name : '', ok: !!q, pay: q ? latePayOf(q, L.hours) : 0, none: !cands.length }; });
+    return { day, kind: e.kind, name: L.name, icon: L.icon, until: L.until, hours: L.hours, ad: L.ad, needs, holes: needs.filter(n => !n.ok).length, wages: needs.reduce((a, n) => a + n.pay, 0) };
+  }
+  function bookLate(s, day, kind) {
+    const L = LATE[kind]; day = Math.floor(day); if (!L) return { ok: false, reason: 'Pick Midnight Bowl or Bowl All Night.' };
+    if (!(day > s.day)) return { ok: false, reason: 'Pick tomorrow or later, so word gets around.' };
+    if (day > s.day + LATE.ahead) return { ok: false, reason: 'Too far ahead.' };
+    if (lateOf(s, day)) return { ok: false, reason: 'That night is already booked.' };
+    if (!s.objects.some(o => o.type === 'lane')) return { ok: false, reason: 'Build a lane first.' };
+    if ((s.stars || 0) < L.stars) return { ok: false, reason: L.name + ' needs ' + L.stars + ' star' + (L.stars > 1 ? 's' : '') + '.' };
+    if (s.cash < L.ad) return { ok: false, reason: 'Need $' + L.ad + ' for the posters.' };
+    s.cash -= L.ad; s.stats.dayProfit -= L.ad; s.late = (s.late || []).filter(e => e.day >= s.day); s.late.push({ day, kind, crew: {} }); s.late.sort((a, b) => a.day - b.day);
+    emit(s, { type: 'toast', text: L.icon + ' ' + L.name + ' booked for day ' + day + ' (open until ' + L.until + '). Posters are up. Now ask a late crew to stay.' });
+    return { ok: true };
+  }
+  function cancelLate(s, day) {
+    const e = lateOf(s, day); if (!e || day <= s.day && s.dayTime > 0 && day === s.day && isLate(s)) return { ok: false, reason: 'It is under way.' };
+    const back = Math.round(LATE[e.kind].ad / 2); s.cash += back; s.late = s.late.filter(x => x !== e); return { ok: true, back };
+  }
+  function askLate(s, day, id) {
+    const e = lateOf(s, day), st = s.staff.find(q => q.id === id); if (!e || !st) return { ok: false, reason: 'Nothing to ask.' };
+    if (!lateNeeds(s).includes(st.type)) return { ok: false, reason: 'The late night does not need a ' + roleName(st.type) + '.' };
+    if (sickOn(st, day)) return { ok: false, reason: st.name.split(' ')[0] + ' is off sick that day.' };
+    if ((st.stress || 0) > LATE.noAbove) return { ok: false, reason: st.name.split(' ')[0] + ' says no: too tired for a late night (stress ' + Math.round(st.stress) + ').' };
+    e.crew = e.crew || {}; e.crew[st.type] = st.id; st.stress = clamp((st.stress || 0) + LATE.ask, 0, 100);
+    return { ok: true, text: st.name.split(' ')[0] + ' will stay until ' + LATE[e.kind].until + ' (' + '$' + latePayOf(st, LATE[e.kind].hours) + ')' };
+  }
+  function fillLate(s, day) { // ask the least stressed worker for each post nobody covers yet
+    const e = lateOf(s, day); if (!e) return { ok: false, reason: 'No late night booked.' }; let filled = 0; const left = [];
+    for (const type of lateNeeds(s)) { if (e.crew && s.staff.some(q => q.id === e.crew[type])) continue;
+      const c = s.staff.filter(q => q.type === type && !sickOn(q, day) && (q.stress || 0) <= LATE.noAbove).sort((a, b) => (worksOn(s, b, day, 1) - worksOn(s, a, day, 1)) || (a.stress || 0) - (b.stress || 0))[0];
+      if (c && askLate(s, day, c.id).ok) filled++; else left.push(type); }
+    return { ok: filled > 0 || !left.length, filled, left, reason: left.length ? 'Nobody free for: ' + left.map(t => roleName(t).toLowerCase()).join(', ') : '' };
+  }
+  const lateCrewOn = (s, st) => { const e = lateTonight(s); return !!(e && e.crew && Object.values(e.crew).includes(st.id)); };
+  function latePay(s) { const e = lateTonight(s); if (!e) return 0; let n = 0; for (const id of Object.values(e.crew || {})) { const q = s.staff.find(x => x.id === id); if (q) n += latePayOf(q, LATE[e.kind].hours); } return n; }
+  function lateHoles(s) { const e = lateTonight(s); if (!e) return 0; return lateNeeds(s).filter(t => !s.staff.some(q => q.id === (e.crew || {})[t] && q.off !== 'shift' && q.off !== 'dayoff')).length; } // a crew member on a break still counts
+  const lateCrowd = (s) => { const e = lateTonight(s); if (!e || s.dayTime < DAY_LENGTH) return 1; return LATE[e.kind].crowd * (s.dayTime >= DAY_LENGTH + 20 ? LATE.afterMid : 1) * Math.max(0.2, 1 - LATE.holeCrowd * ((s.lateNow && s.lateNow.holes) || 0)); }; // word gets round fast when nobody is working
+  function lateGuest(s, g, dt) { // a short-handed late night wears on everyone
+    const h = s.lateNow && s.lateNow.holes; if (!h) return; g.mood -= LATE.holeMood * h * dt; if (!g.fl.lateShort && g.mood < 40) { g.fl.lateShort = 1; think(g, ['Nobody is working here?', 'Where is everybody?', 'This place is a mess tonight.'][g.id % 3], 3, 2.5); }
+  }
+  function lateTick(s) { // once a sim second on a late night: who is short, the money since 10 PM
+    const e = lateTonight(s); if (!e || s.dayTime < DAY_LENGTH) return;
+    if (!s.lateNow || s.lateNow.day !== s.day) { s.lateNow = { day: s.day, snap: s.stats.dayProfit, served: s.served, refunds: 0, holes: 0 };
+      const st = lateStatus(s, s.day); emit(s, { type: 'toast', text: LATE[e.kind].icon + ' ' + LATE[e.kind].name + ': open until ' + LATE[e.kind].until + '. ' + (st.holes ? 'Short-handed: no ' + st.needs.filter(n => !n.ok).map(n => n.role.toLowerCase()).join(', ') + ' tonight.' : 'The late crew is in.') }); }
+    s.lateNow.holes = lateHoles(s);
+  }
+  function lateRefund(s, g) { // an angry late guest wants their money back on the way out
+    if (!isLate(s) || !(s.lateNow && s.lateNow.holes) || !(g.mood < LATE.refundBelow) || !(g.spent > 0)) return; /* only when short-handed */ const r = Math.min(g.spent, LATE.refund); s.cash -= r; s.stats.dayProfit -= r; if (s.lateNow) s.lateNow.refunds += r; emit(s, { type: 'cash', x: g.x, y: g.y, amount: -r });
+  }
+  function lateMorning(s) {
+    s.late = (s.late || []).filter(e => e.day >= s.day);
+    const tm = lateOf(s, s.day + 1), td = lateTonight(s);
+    if (tm) { const st = lateStatus(s, s.day + 1); bumpBuzz(s, Math.round(LATE[tm.kind].buzz / 2)); emit(s, { type: 'alert', kind: 'late', text: LATE[tm.kind].icon + ' ' + LATE[tm.kind].name + ' tomorrow, open until ' + LATE[tm.kind].until + ': the posters are up all over town. ' + (st.holes ? 'Late crew: ' + st.holes + ' post' + (st.holes > 1 ? 's' : '') + ' still empty.' : 'The late crew is set.') }); }
+    if (td) { const st = lateStatus(s, s.day); bumpBuzz(s, LATE[td.kind].buzz); emit(s, { type: 'alert', kind: 'late', text: LATE[td.kind].icon + ' Tonight: ' + LATE[td.kind].name + ' until ' + LATE[td.kind].until + '. ' + (st.holes ? 'Nobody yet for: ' + st.needs.filter(n => !n.ok).map(n => n.role.toLowerCase()).join(', ') + '.' : 'The late crew is set.') }); }
+  }
+  function lateClose(s) { // closing time after a late night: the report, tired crew, a messy floor
+    const e = lateTonight(s); if (!e) return null; const L = LATE[e.kind], N = s.lateNow && s.lateNow.day === s.day ? s.lateNow : { snap: s.stats.dayProfit, served: s.served, refunds: 0 };
+    const st = lateStatus(s, s.day), served = s.served - N.served;
+    const out = { door: N.door || 0, kind: e.kind, name: L.name, icon: L.icon, until: L.until, income: Math.round((s.stats.dayProfit - N.snap + N.refunds) * 100) / 100, refunds: N.refunds, wages: latePay(s), ad: L.ad, served, holes: st.holes, short: st.needs.filter(n => !n.ok).map(n => n.role), crew: st.needs.filter(n => n.ok).map(n => n.name.split(' ')[0] + ' (' + n.role.toLowerCase() + ')') };
+    for (const id of Object.values(e.crew || {})) { const q = s.staff.find(x => x.id === id); if (q) q.tiredLate = L.hours * LATE.tired; }
+    const jan = st.needs.some(n => n.type === 'janitor' && n.ok), mess = Math.min(40, Math.round(served * LATE.mess * (jan ? 1 : LATE.messNoJan))), P = PLOTS[s.plot];
+    for (let i = 0; i < mess && s.litter.length < 70; i++) s.litter.push({ x: P.x0 + 0.5 + rand(s) * (P.x1 - P.x0 - 1), y: P.y0 + 0.5 + rand(s) * (P.y1 - P.y0 - 1), old: 1 });
+    out.mess = mess; return out;
+  }
   // the cosmic price (Dec 12 2026): what the player charges on top of a lane game at night, and what the night crowd
   // thinks is fair (more when the place is buzzing and well rated)
   const cosmicPrice = (s) => { const v = s && s.cosmicPrice; return typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, COSMIC.max) : COSMIC.bonus; };
@@ -2600,7 +2752,7 @@
     v = Math.round(+v / COSMIC.step) * COSMIC.step; if (!Number.isFinite(v)) return { ok: false, reason: 'Not a price.' };
     s.cosmicPrice = clamp(v, 0, COSMIC.max); return { ok: true, price: s.cosmicPrice };
   }
-  const cosmicAt = () => clockHM(Math.round(DAY_LENGTH * COSMIC.from * 6 / 5) * 5 / 6); // when cosmic starts, to the nearest 5 minutes ("8:20 PM")
+  const cosmicAt = (s) => clockHM(Math.round(DAY_LENGTH * cosmicFrom(s) * 6 / 5) * 5 / 6); // when cosmic starts, to the nearest 5 minutes ("8:20 PM")
   const cosmicHype = (s) => clamp((0.5 * (s.buzz === undefined ? 70 : s.buzz) + 0.5 * (s.rating || 0) - 40) / 45, 0, 1);
   const cosmicFair = (s) => COSMIC.fair[0] + (COSMIC.fair[1] - COSMIC.fair[0]) * cosmicHype(s);
   // dollars past what this guest thinks is fair for cosmic (0 or less: happy to pay). VIPs never mind.
@@ -2612,7 +2764,7 @@
   // the money, counted where it is paid (at the lane or at the desk); free: contract, member and won games
   const cosmOf = (s) => s.cosm || (s.cosm = { games: 0, take: 0, extra: 0, free: 0, pricey: 0 });
   function cosmPaid(s, pr, extra) { const C = cosmOf(s); C.take = Math.round((C.take + pr) * 100) / 100; C.extra = Math.round((C.extra + extra) * 100) / 100; }
-  function cosmTally(s, g, o, pr, extra) { const C = cosmOf(s); if (g.cosSold && g.prepaid === o.id) { g.cosSold = 0; return; } /* sold at the desk tonight: counted there */ g.cosSold = 0; C.games++; if (pr > 0) cosmPaid(s, pr, extra); else if (!(g.prepaid === o.id && !g.member)) C.free++; }
+  function cosmTally(s, g, o, pr, extra) { const C = cosmOf(s); if (g.cosSold && g.prepaid === o.id) { g.cosSold = 0; return; } /* sold at the desk tonight: counted there */ g.cosSold = 0; C.games++; shortGrumble(s, g); if (pr > 0) cosmPaid(s, pr, extra); else if (!(g.prepaid === o.id && !g.member)) C.free++; }
   // a guest paying the cosmic extra past what they think is fair: grumpier, leaves a little sooner, says so (no dice)
   const COSMIC_NO = ['Not paying that for cosmic.', 'Too much for glow pins. Just looking.', 'We will bowl another night.'];
   const COSMIC_GRUMBLE = ['Pricey cosmic...', 'Glow pins are not worth {p} extra.', '{p} more just for the lights?!', 'The disco ball costs HOW much?', 'Cosmic is fun, but {p} extra...'];
@@ -2624,7 +2776,9 @@
   }
   function cosmicReport(s) {
     const C = s.cosm || {}, p = cosmicPrice(s), f = cosmicFair(s);
-    return { price: p, fair: Math.round(f * 2) / 2, games: C.games || 0, take: C.take || 0, extra: C.extra || 0, free: C.free || 0, pricey: C.pricey || 0, crowd: cosmicCrowd(s) };
+    const r = { price: p, fair: Math.round(f * 2) / 2, games: C.games || 0, take: C.take || 0, extra: C.extra || 0, free: C.free || 0, pricey: C.pricey || 0, crowd: cosmicCrowd(s) };
+    if (s.cosmicFrom !== undefined) { const F = startFeel(s); Object.assign(r, { start: Math.round(F.min), late: C.late || 0, dark: C.dark || 0, short: C.short || 0, darkOK: Math.ceil(F.darkOK / 10) * 10, owlLate: Math.floor(F.owlLate / 10) * 10 }); } // when it started, and who minded (Dec 12 2026)
+    return r;
   }
   function scheduleCoupon(s, day, pct) {
     pct = clamp(Math.round(pct === undefined ? COUPON.pct : pct), 5, 75); day = Math.floor(day);
@@ -2637,6 +2791,7 @@
   // morning warnings: our coupon day tomorrow / today, the rival's coupon day (MegaBowl), loud like trouble
   function couponMorning(s) {
     if (!s.clerkTold && clerkUnlocked(s) && s.objects.some(o => o.type === 'desk') && !s.staff.some(q => q.type === 'clerk')) { s.clerkTold = true; emit(s, { type: 'toast', text: '\u{1F6CE} Coach Spare: Tired of checking every party in? Hire a Desk Clerk (Staff). They run the desk for you, and you can still tap the desk to take a check-in over.' }); } // the desk works both ways (Andy, Dec 7 2026)
+    if (s.late) lateMorning(s); // late nights: tomorrow's posters, tonight's crew (Dec 12 2026)
     s.coupons = (s.coupons || []).filter(c => c.day >= s.day);
     const tm = (s.coupons || []).find(c => c.day === s.day + 1), td = couponToday(s);
     if (tm) emit(s, { type: 'alert', kind: 'coupon', text: '\u{1F39F} Coupon day tomorrow (' + tm.pct + '% off): expect a crowd. Stock shoes and balls, and get a clerk on the desk.' });
@@ -2666,10 +2821,11 @@
     const hungerRate = (g.kind === 'kid' ? 0.8 : 0.55) * (g.trait === 'foodie' ? 1.4 : 1);
     g.hunger = clamp(g.hunger - dt * hungerRate * NEED_RATE, 0, 100);
     g.bladder = clamp(g.bladder - dt * 0.4 * NEED_RATE, 0, 100);
-    g.thoughtT -= dt * REAL; if (g.thoughtT <= 0) g.thought = ''; // bubbles last real seconds
+    g.thoughtT -= dt * REAL; if (g.thoughtT <= 0) g.thought = ''; if (g.thLock > 0) g.thLock -= dt * REAL; // bubbles last real seconds
     const funScaled = clamp(g.fun * 1.1 + 15, 0, 100);
     const target = 0.30 * g.hunger + 0.2 * g.bladder + 0.35 * funScaled + 0.15 * envScore(s, g) - (s.blackout > 0 ? 8 : 0) + (g.trait === 'optimist' ? 6 : g.trait === 'grump' ? -6 : 0) - ((s.mods && s.mods.expect) || 0);
     g.mood += (target - g.mood) * Math.min(1, dt * 0.25);
+    if (s.cosmicFrom !== undefined) startGuest(s, g); if (s.late && isLate(s)) lateGuest(s, g, dt); // the cosmic start and late nights (Dec 12 2026)
     g.mood = clamp(g.mood, 0, 100);
 
     if ((g.state === 'walk' || g.state === 'wait') && s.litter.length < 70 && rand(s) < dt * (g.state === 'walk' ? REAL : 1) * (g.kind === 'teen' || g.kind === 'kid' ? 0.024 : 0.012) * (g.trait === 'clumsy' ? 2 : 1) * (g.fast ? 1.5 : 1) * (g.mood < 35 ? 2.5 : 1)) { // unhappy guests make more mess (fix 6)
@@ -2681,7 +2837,7 @@
     const cLock = g.contract && !g.exiting;
     const tLock = cLock || g.tourney && s.tourney && s.tourney.state === 'running' && s.tourney.id === g.tourney && g.mood >= 8;
     if (g.group && !g.tourney && g.state !== 'leaving' && g.age < g.stay - 12 && s.guests.some(q => q !== g && q.group === g.group && q.state === 'leaving')) g.stay = g.age + 12;
-    const windDown = g.state !== 'deskwait' && s.dayTime > DAY_LENGTH - 8 + (g.id % 6); // the evening winds down: from about 9:10 PM guests start heading home (shop on the way out), not all at once at closing (Dec 8 2026)
+    const windDown = g.state !== 'deskwait' && s.dayTime > closeAt(s) - (s.late && lateTonight(s) ? LATE.windDown : 8) + (g.id % 6); // the evening winds down: from about 9:10 PM guests start heading home (shop on the way out), not all at once at closing (Dec 8 2026)
     if (!tLock && g.state !== 'leaving' && g.state !== 'using' && !g.exiting && (g.fun >= 92 || g.age > g.stay || g.mood < 8 || windDown)) {
       if (g.state === 'queue') leaveQueue(s, g);
       const happy = g.fun >= 50 && g.mood >= 40;
@@ -3009,7 +3165,7 @@
     }
     if (!lanes.length && !bk && choice.lane !== 0) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
     const shoesOn = shoesOnAt(s), used = {}, mem = memberVisit(s, e, ms, lanes); let paid = 0, swapped = 0; // members bowl free (Dec 10 2026)
-    const atT = bk && bk.booking ? Math.max(s.dayTime, bk.booking.from) : s.dayTime, nightD = atT >= DAY_LENGTH * COSMIC.from, cxd = nightD ? cosmicPrice(s) : 0; // a game that starts once the lights go down is sold at the cosmic price (Dec 12 2026)
+    const atT = bk && bk.booking ? Math.max(s.dayTime, bk.booking.from) : s.dayTime, nightD = atT >= DAY_LENGTH * cosmicFrom(s), cxd = nightD ? cosmicPrice(s) : 0; // a game that starts once the lights go down is sold at the cosmic price (Dec 12 2026)
     ms.forEach((g, i) => {
       g.checkin = 2; g.state = 'choose'; g.target = null; g.path = [];
       const lane = lanes.length ? s.objects.find(o => o.id === lanes[Math.min(lanes.length - 1, Math.floor(i / 4))]) : null;
@@ -3120,7 +3276,7 @@
     phoneAhead: [6, 40],            // how far ahead a caller wants to bowl
     lastStart: 2,                   // the last booking starts this long before last lane call, so the party is on its lane in time
   };
-  const lbLast = () => DAY_LENGTH - LAST_GAME - LB.lastStart; // the latest a booking may start (about 8:50 PM)
+  const lbLast = (s) => (s ? closeAt(s) : DAY_LENGTH) - LAST_GAME - LB.lastStart; // a late night (Dec 12 2026) books later // the latest a booking may start (about 8:50 PM)
   const lbS = (s) => s.lbook || (s.lbook = { list: [], next: 1, day: {} });
   const lbDay = (s) => { const B = lbS(s); if (!B.day || B.day.d !== s.day) { if (B.day && B.day.d === s.day - 1) B.prev = B.day; B.day = { d: s.day, booked: 0, ahead: 0, back: 0, declined: 0, full: 0, phone: 0, gone: 0, moved: 0 }; } return B.day; };
   // the lane booking numbers of a given day (today, or yesterday for the closing report shown just after midnight)
@@ -3137,7 +3293,7 @@
   // "4 people, about 2 hours": the length the desk asks for, in words
   function lenText(sec) { const h = Math.round(sec / 5) / 2; return h <= 0.5 ? 'half an hour' : h === 1 ? 'an hour' : (h % 1 ? Math.floor(h) + ' and a half hours' : h + ' hours'); }
   // the clock with minutes: 10:00 AM to 10:00 PM over the 120 s day
-  function clockHM(t) { const m = Math.round(clamp(t, 0, DAY_LENGTH) * 6), h = 10 + Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 || h >= 24 ? ' AM' : ' PM'); }
+  function clockHM(t) { const m = Math.round(clamp(t, 0, DAY_LENGTH * 4 / 3) * 6), /* a late night runs to 2 AM */ h = 10 + Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 || h >= 24 ? ' AM' : ' PM'); }
   const lbById = (s, id) => lbS(s).list.find(b => b.id === id) || null;
   const lbLive = (b, s) => b.day === s.day && (b.state === 'wait' || b.state === 'on');
   const partyOf = (s, b) => s.guests.filter(g => g.lbook === b.id && !g.gone);
@@ -3176,14 +3332,14 @@
     const t = s.tourney; if (!t || t.state !== 'running') return null;
     let left = 0; for (const id of t.members) if (s.guests.some(q => q.id === id)) left += Math.max(0, t.games - ((t.scores[id] || []).length));
     const lanes = Math.max(1, Math.min(4, s.objects.filter(o => o.type === 'lane' && !o.broken).length));
-    return { from: s.dayTime - 1, to: Math.min(DAY_LENGTH, s.dayTime + Math.max(3, left * estGame(s, 1) / lanes)) };
+    return { from: s.dayTime - 1, to: Math.min(closeAt(s), s.dayTime + Math.max(3, left * estGame(s, 1) / lanes)) };
   }
   // is lane o free for a party from..to? opt: { skip: a booking that does not count (its own), key: a party whose own walking
   // and playing does not count, live: false to ignore what is on the lane right now (the moment a game starts) }
   function laneFree(s, o, from, to, opt) {
     opt = opt || {};
     if (!o || o.type !== 'lane' || o.broken || o.closed) return false;
-    if (from > lbLast() + 1e-6) return false; // the closing cut-off: no booking starts after it
+    if (from > lbLast(s) + 1e-6) return false; // the closing cut-off: no booking starts after it
     if (opt.live !== false && from < laneBusyTo(s, o, opt.key) - 1e-6) return false;
     if (o.resv && from < s.dayTime + 1) return false;
     for (const b of lbS(s).list) if (b.id !== opt.skip && b.lane === o.id && lbLive(b, s) && b.key !== opt.key && b.from < to - 1e-6 && from < b.to - 1e-6) return false;
@@ -3196,15 +3352,15 @@
     opt = opt || {}; const now = s.dayTime, lanes = lanesSorted(s).filter(o => !o.broken && !o.closed);
     if (!lanes.length) return null;
     const order = opt.lane ? lanes.filter(o => o.id === opt.lane).concat(lanes.filter(o => o.id !== opt.lane)) : lanes;
-    const at = (t) => { for (const o of order) { const len = opt.len || bookLen(s, n, laneFast(s, o)); if (laneFree(s, o, t, Math.min(DAY_LENGTH, t + len), opt)) return { lane: o.id, from: t, to: Math.min(DAY_LENGTH, t + len), len }; } return null; };
+    const at = (t) => { for (const o of order) { const len = opt.len || bookLen(s, n, laneFast(s, o)); if (laneFree(s, o, t, Math.min(closeAt(s), t + len), opt)) return { lane: o.id, from: t, to: Math.min(closeAt(s), t + len), len }; } return null; };
     const r0 = at(now); if (r0) return r0;
     const times = new Set();
     for (const o of lanes) times.add(Math.round(laneBusyTo(s, o, opt.key) * 100) / 100);
     for (const b of lbS(s).list) if (lbLive(b, s)) times.add(b.to);
     for (const w of ctrWindows(s)) times.add(w.to);
     { const T = tourneyWindow(s); if (T) times.add(T.to); }
-    for (let t = Math.ceil((now + 0.01) / LB.step) * LB.step; t <= lbLast(); t += LB.step) times.add(t);
-    for (const t of [...times].filter(t => t > now && t <= lbLast()).sort((a, b) => a - b)) { const r = at(t); if (r) return r; }
+    for (let t = Math.ceil((now + 0.01) / LB.step) * LB.step; t <= lbLast(s); t += LB.step) times.add(t);
+    for (const t of [...times].filter(t => t > now && t <= lbLast(s)).sort((a, b) => a - b)) { const r = at(t); if (r) return r; }
     return null;
   }
   // the next time lane o itself is free for n bowlers (the check-in card's lane buttons): dayTime, or null
@@ -3212,7 +3368,7 @@
     if (!o || o.broken || o.closed) return null; const len = bookLen(s, n, laneFast(s, o));
     const times = [s.dayTime, laneBusyTo(s, o, key)]; for (const b of lbS(s).list) if (lbLive(b, s) && b.lane === o.id) times.push(b.to);
     for (const w of ctrWindows(s)) if (w.lanes.includes(o.id)) times.push(w.to);
-    for (const t of times.filter(t => t >= s.dayTime - 1e-9).sort((a, b) => a - b)) if (laneFree(s, o, t, Math.min(DAY_LENGTH, t + len), { key })) return t;
+    for (const t of times.filter(t => t >= s.dayTime - 1e-9).sort((a, b) => a - b)) if (laneFree(s, o, t, Math.min(closeAt(s), t + len), { key })) return t;
     return null;
   }
   function makeBooking(s, lane, from, to, n, src, key, name, hue) {
@@ -3251,9 +3407,9 @@
     const len = b.len || (b.to - b.from), want = from <= s.dayTime + 0.5 ? s.dayTime : from;
     // on the quarter hour where it fits (the nearest, else the next), else at the exact time asked (a lane that frees at 3:42)
     const tries = want === s.dayTime ? [want] : [Math.round(want / LB.step) * LB.step, Math.ceil(want / LB.step - 1e-9) * LB.step, Math.round(want * 100) / 100].filter(t => t >= s.dayTime);
-    from = tries.find(t => t <= lbLast() && laneFree(s, o, t, Math.min(DAY_LENGTH, t + len), { skip: b.id, key: b.key }));
-    if (from === undefined) return { ok: false, reason: want > lbLast() ? 'Too late: the last booking starts at ' + clockHM(lbLast()) + '.' : 'Lane ' + laneNo(s, o) + ' is taken then.' };
-    const to = Math.min(DAY_LENGTH, from + len);
+    from = tries.find(t => t <= lbLast(s) && laneFree(s, o, t, Math.min(closeAt(s), t + len), { skip: b.id, key: b.key }));
+    if (from === undefined) return { ok: false, reason: want > lbLast(s) ? 'Too late: the last booking starts at ' + clockHM(lbLast(s)) + '.' : 'Lane ' + laneNo(s, o) + ' is taken then.' };
+    const to = Math.min(closeAt(s), from + len);
     const old = b.lane; b.len = len; b.lane = o.id; b.from = Math.round(from * 100) / 100; b.to = Math.round(to * 100) / 100; b.stuck = 0; lbDay(s).moved++;
     for (const g of partyOf(s, b)) {
       if (g.laneAssigned === old) g.laneAssigned = o.id; if (g.prepaid === old) g.prepaid = o.id;
@@ -3280,7 +3436,7 @@
     const mine = g.lbook ? lbById(s, g.lbook) : null;
     if (mine && lbLive(mine, s)) return mine.lane === o.id && s.dayTime >= mine.from - LB.lead; // our booking: that lane, at our time
     const key = partyKey(g), n = Math.max(1, Math.min(DEFS.lane.cap, g.group ? s.guests.filter(q => q.group === g.group && !q.gone && !q.exiting).length : 1));
-    return laneFree(s, o, s.dayTime, Math.min(DAY_LENGTH, s.dayTime + estGame(s, n, laneFast(s, o))), { key, live });
+    return laneFree(s, o, s.dayTime, Math.min(closeAt(s), s.dayTime + estGame(s, n, laneFast(s, o))), { key, live });
   }
   // once a second: bookings start, end, move off broken lanes, or are given up; the phone rings
   function stepLaneBook(s) {
@@ -3312,14 +3468,14 @@
   // take it). They walk in at their time, check in at the desk (quickly: they are booked) and bowl.
   function phoneCall(s) {
     const lanes = s.objects.filter(o => o.type === 'lane' && !o.broken && !o.closed).length;
-    if (!lanes || s.day < LB.phoneFrom || !s.objects.some(o => o.type === 'desk') || adClosed(s) || s.dayTime > lbLast() - LB.phoneAhead[0]) return null;
+    if (!lanes || s.day < LB.phoneFrom || !s.objects.some(o => o.type === 'desk') || adClosed(s) || s.dayTime > lbLast(s) - LB.phoneAhead[0]) return null;
     if (rand(s) >= LB.phone * Math.pow(lanes, 0.6) * buzzMult(s) * valueMult(s) * rivalCouponMult(s)) return null;
     const n0 = partySize(s), n = room(s, Math.max(2, n0)); if (n < 2) return null;
-    let want = Math.min(Math.floor(lbLast() / LB.step) * LB.step, Math.ceil((s.dayTime + rr(s, LB.phoneAhead[0], LB.phoneAhead[1])) / LB.step) * LB.step); if (s.sit && s.sit.opens) want = Math.max(want, Math.ceil(DAY_LENGTH * s.sit.opens / LB.step) * LB.step); /* the night owl opens at 4 PM (Dec 11 2026) */
+    let want = Math.min(Math.floor(lbLast(s) / LB.step) * LB.step, Math.ceil((s.dayTime + rr(s, LB.phoneAhead[0], LB.phoneAhead[1])) / LB.step) * LB.step); if (s.sit && s.sit.opens) want = Math.max(want, Math.ceil(DAY_LENGTH * s.sit.opens / LB.step) * LB.step); /* the night owl opens at 4 PM (Dec 11 2026) */
     const grp = s.groupId++, hue = Math.floor(rand(s) * 12) * 30, kid = kidRate(s), r = rand(s);
     const type = r < 0.4 + kid * 0.5 ? 'family' : r < 0.75 ? 'friends' : 'pals', key = 'g' + grp;
     // the lane at the time they asked for, or the next free one after it
-    let slot = null; for (const o of lanesSorted(s)) { const len = bookLen(s, n, laneFast(s, o)); if (laneFree(s, o, want, Math.min(DAY_LENGTH, want + len), { key })) { slot = { lane: o.id, from: want, to: Math.min(DAY_LENGTH, want + len) }; break; } }
+    let slot = null; for (const o of lanesSorted(s)) { const len = bookLen(s, n, laneFast(s, o)); if (laneFree(s, o, want, Math.min(closeAt(s), want + len), { key })) { slot = { lane: o.id, from: want, to: Math.min(closeAt(s), want + len) }; break; } }
     if (!slot) { const r2 = findLaneSlot(s, n, { key }); if (r2 && r2.from > want) slot = r2; }
     if (!slot || (slot.from > want + 2 && rand(s) > 0.5)) { lbDay(s).declined++; return null; }
     const names = { family: 'The ' + pick(s, NAMES_B) + ' family', friends: pick(s, NAMES_A) + ' and friends', pals: pick(s, NAMES_A) + "'s group" };
@@ -3343,7 +3499,7 @@
       const p = o.anim.players && o.anim.players.map(P => s.guests.find(g => g.id === P.guest)).find(Boolean); if (p && (p.lbook || p.contract || p.tourney)) continue;
       const left = laneBusyTo(s, o) - s.dayTime, el = o.anim.T ? Math.max(0, o.anim.T - left) : 0; r.blocks.push({ id: 'g' + o.id, kind: 'live', from: s.dayTime - el, to: s.dayTime + left, label: p ? (p.group ? 'Party of ' + o.anim.players.length : p.name.split(' ')[0]) : 'Game', n: o.anim.players ? o.anim.players.length : 1, state: 'on', movable: false }); }
     for (const r of rows) r.blocks.sort((a, b) => a.from - b.from);
-    return { day: s.day, now: s.dayTime, close: DAY_LENGTH, lastCall: DAY_LENGTH - LAST_GAME, lastStart: lbLast(), step: LB.step, rows, stats: Object.assign({}, lbDay(s)) };
+    return { day: s.day, now: s.dayTime, close: closeAt(s), lastCall: closeAt(s) - LAST_GAME, lastStart: lbLast(s), step: LB.step, rows, stats: Object.assign({}, lbDay(s)) };
   }
   // closing time: today's bookings are over
   function lbClose(s) { const B = lbS(s); for (const b of B.list) if (b.day <= s.day && lbLive(b, s)) b.state = b.state === 'on' ? 'done' : 'gone'; B.list = B.list.filter(b => b.day > s.day); for (const g of s.guests) { g.lbook = 0; g.away = false; } }
@@ -5107,9 +5263,9 @@
         const types = attractionTypes(s).size;
         const neons = Math.min(3, count(s, 'neon'));
         const rate = (0.25 + s.rating / 120) * (0.5 + 0.3 * types + 0.03 * atts.length) * (1 + 0.07 * neons) * (s.rain > 0 ? 1.7 : 1) * (s.boostT > 0 ? s.boostMult : 1) * seasonOf(s).spawn * adBoost(s) * ((s.mods && s.mods.spawn) || 1) * (s.mods && s.mods.rival ? 1 - s.mods.rival * clamp(1 - s.rating / 85, 0, 1) : 1);
-        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn * cosmicCrowd(s) : 1) * (s.sit ? sitSpawn(s) : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
+        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn * cosmicCrowd(s) : 1) * (s.cosmicFrom !== undefined ? startCrowd(s) : 1) * (s.late ? lateCrowd(s) : 1) * (s.sit ? sitSpawn(s) : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
         const queued = s.objects.reduce((n, o) => n + o.queue.length, 0); // a long line out the door discourages new arrivals
-        const paced = s.time - (s.partyT === undefined ? -1e9 : s.partyT) >= partyGap(s) && s.dayTime < DAY_LENGTH * PACE.lastCall; // the venue's pace (Dec 7 2026)
+        const paced = s.time - (s.partyT === undefined ? -1e9 : s.partyT) >= partyGap(s) && s.dayTime < (lateTonight(s) ? closeAt(s) - DAY_LENGTH * (1 - PACE.lastCall) : DAY_LENGTH * PACE.lastCall); // the venue's pace (Dec 7 2026)
         if (!paced) s.spawnT = Math.min(s.spawnT, 1.5);
         else if (atts.length > 0 && s.guests.length < guestCap(s) && queued <= 6 + 3 * atts.length) { s.partyT = s.time; if (s.day >= 3 && rand(s) < 0.12 && spawnRegular(s)) { /* a regular strolled in */ } else spawnParty(s); }
       }
@@ -5170,7 +5326,8 @@
       s.paT -= dt;
       if (s.paT <= 0) { s.paT = rr(s, 45, 80); pa(s, (rand(s) < 0.55 && contextPA(s)) || pick(s, PA_LINES)); }
 
-      if (s.dayTime >= DAY_LENGTH) endDay(s);
+      if (s.late) lateTick(s);
+      if (s.dayTime >= closeAt(s)) endDay(s);
       if (Math.floor(s.time * 4) !== Math.floor((s.time - dt) * 4)) { checkGoals(s); checkScenario(s); if (HOOKS.tick) HOOKS.tick(s); if (s.cash >= 10000) unlock(s, 'RICH'); }
     }
   }
@@ -5189,7 +5346,7 @@
     if (!(bits & 3) || q.rota === undefined || OFFICE[q.type]) return 0; const p = weekPlan(s, q, undefined, true); if (!(p.ot > 0) || !(p.hours > 0)) return 0;
     return q.wage * STAFF_LIFE.perShift / HOURS.half * (HOURS.otPay - 1) * dayHours(bits) * p.ot / p.hours; }
   function dailyCosts(s) {
-    const wages = Math.round(s.staff.reduce((a, q) => a + payToday(s, q), 0) * ((s.mods && s.mods.wage) || 1));
+    const wages = Math.round((s.staff.reduce((a, q) => a + payToday(s, q), 0) + (s.late ? latePay(s) : 0)) * ((s.mods && s.mods.wage) || 1)); // + the late crew (Dec 12 2026)
     let upkeep = UPKEEP.base;
     for (const o of s.objects) upkeep += DEFS[o.type].kind === 'decor' ? UPKEEP.decor : UPKEEP.item;
     for (const id of MENU_IDS) if (s.menu[id] && servesItem(s, id)) upkeep += MENU[id].fee;
@@ -5218,7 +5375,7 @@
     return n;
   }
   function endDay(s) {
-    adsEndDay(s); deskClose(s); closeUp(s); decosAtClose(s); if (ern(s).after) afterHours(s); // the Party Room rented out after closing (Dec 10 2026)
+    adsEndDay(s); deskClose(s); closeUp(s); const lateRep = s.late ? lateClose(s) : null; /* a late night's numbers, tired crew, the mess (Dec 12 2026) */ decosAtClose(s); if (ern(s).after) afterHours(s); // the Party Room rented out after closing (Dec 10 2026)
     if ((s.buzz || 0) > 60) s.buzzRun = (s.buzzRun || 0) + 1; else s.buzzRun = 0;
     if (!s.objects.some(o => o.broken)) s.tidyDays = (s.tidyDays || 0) + 1;
     if (!((s.stolen && s.stolen.today) || 0)) s.cleanDays = (s.cleanDays || 0) + 1;
@@ -5236,7 +5393,7 @@
     }
     staffNight(s);
     refreshCandidates(s, true);
-    const report = { day: s.day, inc: Object.assign({}, s.inc || {}), income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0, cosmic: cosmicReport(s) };
+    const report = { day: s.day, inc: Object.assign({}, s.inc || {}), income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0, cosmic: cosmicReport(s) }; if (lateRep) report.late = lateRep; // only on a late night (no undefined keys in the state)
     s.lastReport = report; s.cosm = { games: 0, take: 0, extra: 0, free: 0, pricey: 0 }; // tonight's cosmic takings go in the report (Dec 12 2026)
     const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, inc: report.inc, cosmic: report.cosmic.take });
     if (s.hist.length > 40) s.hist.shift(); s.inc = {};
@@ -6085,6 +6242,7 @@
     CAL, dayBits, worksOn, setCell, copyRota, swapRota, cover, calHoles, fillHoles, planWeek, hasScheduler, makeRequest, answerRequest, requestHoles, callInOptions, callIn, calMorning, calNight, syncShift, halvesOf, doublesOf, sickOn,
     PROB, PROBLEMS, PROB_IDS, spawnProblem, probChoices, handleProblem, ignoreProblem, stepProblems, probCap, setStanding, standingFor, tap, tapOptions, needsFix,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
+    START, LATE, LATE_IDS, cosmicFrom, cosmicStartMin, setCosmicStart, darkOK, owlLate, startFeel, startCrowd, lateOf, lateTonight, closeAt, isLate, lateNeeds, lateStatus, bookLate, cancelLate, askLate, fillLate, latePay, lateHoles, minToFrac, fracToMin, // the cosmic start time and late nights (Dec 12 2026)
     cosmicPrice, setCosmicPrice, cosmicAt, cosmicFair, cosmicHype, cosmicOver, cosmicCrowd, cosmicReport, // the cosmic price (Dec 12 2026)
     // Dec 8 2026: lane reservations, calendar holes
     LB, lbStats, estGame, bookLen, lenText, clockHM, findLaneSlot, laneFree, laneNextFree, laneBusyTo, moveBooking, bookingFix, stuckBookings, laneTimeline, stepLaneBook, phoneCall, lbS, lbById, lbDay, laneOkFor, laneKeeper, lbClose, ctrLanes, deskBook,

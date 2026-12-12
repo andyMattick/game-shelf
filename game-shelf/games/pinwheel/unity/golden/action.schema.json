@@ -174,16 +174,16 @@
     "t": {
      "type": "string",
      "enum": [
-      "declinead"
+      "cosmicstart"
      ]
     },
-    "offer": {
+    "to": {
      "type": "integer"
     }
    },
    "required": [
     "t",
-    "offer"
+    "to"
    ]
   },
   {
@@ -392,6 +392,24 @@
     "t": {
      "type": "string",
      "enum": [
+      "raise"
+     ]
+    },
+    "id": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "id"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "run"
      ]
     },
@@ -507,8 +525,8 @@
      "type": "string",
      "enum": [
       "problem",
-      "staff",
-      "obj"
+      "obj",
+      "staff"
      ]
     },
     "id": {
@@ -517,17 +535,18 @@
     "opt": {
      "type": "string",
      "enum": [
-      "comp",
-      "break",
-      "security",
       "fix",
-      "search",
-      "pay",
-      "refund",
+      "comp",
+      "security",
       "janitor",
-      "first",
+      "rush",
+      "pay",
+      "break",
       "confront",
-      "extend"
+      "search",
+      "watch",
+      "extend",
+      "first"
      ]
     }
    },
