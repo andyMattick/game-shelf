@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'sitchoose', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn', 'cosmic'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'sitchoose', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn', 'cosmic', 'cosmicstart', 'late', 'latecrew'];
   // (Dec 9 2026) the Pool Table and the Long-Drive Bays are optional fun for the player: the scripted player keeps to the
   // attractions the campaign was tuned on, so the campaign numbers do not move because a cheap new toy appeared
   const FZ_NEW = { pool: 1, drive: 1, theater: 1, lounge: 1 }; // (and the Movie Theater, Dec 9 2026; the Lounge, Dec 10 2026, has its own rule: earnAction)
@@ -168,7 +168,7 @@
     for (const q of s.staff) if (q.warned && q.wage < STAFF_DEFS[q.type].wage * 3 && s.cash > res + 100) return { t: 'raise', id: q.id };
     { const q = Sim.sendHomeHint(s); // a quiet spell: send the most stressed home early, if someone else covers the post, the shift is nearly over, or he is warned (Andy, Dec 7 2026)
       if (q) { const left = (q.shift === 'am' ? Sim.SHIFTS.am.to : 1) * Sim.DAY_LENGTH - s.dayTime;
-        if (Sim.dutyStaff(s, q.type).length > 1 || left < 30 || q.warned) return { t: 'sendhome', id: q.id }; } }
+        if ((Sim.dutyStaff(s, q.type).length > 1 || left < 30 || q.warned) && !(Sim.lateTonight && Sim.lateTonight(s) && Object.values(Sim.lateTonight(s).crew || {}).includes(q.id))) return { t: 'sendhome', id: q.id }; } } // never tonight's late crew (Dec 12 2026)
     for (const q of s.staff) if (!q.off && !Sim.OFFICE[q.type] && (q.stress || 0) >= 60 && (q.brkDue || 0) > 15) {
       if (q.type === 'clerk' && q.desk && Sim.deskLine(s, q.desk).length >= 2) continue; // not with a line at the desk
       return { t: 'tap', kind: 'staff', id: q.id, opt: 'break' };
@@ -372,7 +372,7 @@
         if (Math.abs(o.price - want) >= Math.max(1, d.price * 0.09)) return { t: 'price', id: o.id, to: want };
       }
     }
-    { const c = cosmicAction(s); if (c) return c; } // the cosmic price (Dec 12 2026)
+    { const c = cosmicAction(s) || startAction(s) || lateAction(s, res); if (c) return c; } // the cosmic price, when it starts, late nights (Dec 12 2026)
 
     { const k = earnAction(s, T, res, hold, saving); if (k) return k; } // more ways to earn (Dec 10 2026)
     // more floor first once the place is running (Dec 7 2026: a decent player expands early; plots are paced for it)
@@ -650,7 +650,7 @@
   // The cosmic price (Dec 12 2026): set once a day, before the lights go down, a little under what the night crowd thinks
   // is fair (Sim.cosmicFair grows with buzz and rating), lower on kid-heavy maps, and 50 cents lower after a night with
   // grumbles about it. Never moves it during cosmic bowling itself, so it does not fiddle.
-  let fixCosmic = false; // tools only (tools/campaign-report.js --cosmic=X): the price stays where the tool set it
+  let fixCosmic = false; // tools only (tools/campaign-report.js --cosmic=X): the cosmic price and start stay where the tool set them, and no late nights
   function cosmicAction(s) {
     if (fixCosmic || !Sim.setCosmicPrice || Sim.isCosmic(s) || !s.objects.some(o => o.type === 'lane')) return null;
     const R = s.lastReport && s.lastReport.cosmic, kidsy = ((s.mods && s.mods.kids) || 0) >= 0.15;
@@ -658,6 +658,30 @@
     if (R && R.pricey >= 3 && R.price <= want) want = R.price - 0.5; // last night's crowd grumbled at that price
     want = Math.max(1, Math.min(Sim.COSMIC.max, want));
     return Math.abs(Sim.cosmicPrice(s) - want) >= 0.5 ? { t: 'cosmic', to: want } : null;
+  }
+
+  // When cosmic starts (Dec 12 2026): the earliest the families accept (Sim.darkOK, less the 15 minutes nobody minds),
+  // never before 6:30 PM; 20 minutes later after a night of "too dark" grumbles, earlier after "too late" ones.
+  function startAction(s) {
+    if (fixCosmic || !Sim.setCosmicStart || Sim.isCosmic(s) || !s.objects.some(o => o.type === 'lane')) return null;
+    const R = s.lastReport && s.lastReport.cosmic, S = Sim.START;
+    let want = Math.ceil((Sim.darkOK(s) - S.tol) / S.step) * S.step; want = Math.max(S.adultOK, want);
+    if (R && R.start !== undefined && R.dark >= 3 && R.start >= want) want = R.start + 20;
+    want = Math.min(want, Math.floor((Sim.owlLate(s)) / S.step) * S.step); want = Math.max(S.min, Math.min(S.max, want));
+    return Math.abs(Sim.cosmicStartMin(s) - want) >= S.step - 0.01 ? { t: 'cosmicstart', to: want } : null;
+  }
+  // Late nights (Dec 12 2026): a Midnight Bowl on Fridays and Saturdays (Bowl All Night on Saturdays from 2 stars) once the
+  // place has a desk clerk, a janitor and (with Marge about) a guard, the cash to spare and a fair rating; then the crew.
+  function lateAction(s, res) {
+    if (fixCosmic || !Sim.bookLate) return null;
+    for (const day of [s.day, s.day + 1]) { const st = Sim.lateStatus(s, day); if (st && st.holes && st.needs.some(n => !n.ok && s.staff.some(q => q.type === n.type && (q.stress || 0) <= Sim.LATE.noAbove))) return { t: 'latecrew', day }; } // ask the crew (only when someone can say yes)
+    const need = Sim.lateNeeds(s), miss = need.find(t => !staffN(s, t));
+    if (miss && s.day >= 10 && s.rating >= 50 && s.cash > 1500) { const h = hire(s, miss); if (h) return h; } // hire the post a late crew needs
+    if (miss || s.rating < 50 || s.day < 5) return null;
+    const d = s.day + 1, dow = Sim.dowOf(s, d); if (dow !== 4 && dow !== 5 || Sim.lateOf(s, d)) return null;
+    const kind = dow === 5 && s.stars >= 2 ? 'allnight' : 'midnight';
+    if (s.cash < Sim.LATE[kind].ad + 300 || need.some(t => !s.staff.some(q => q.type === t && (q.stress || 0) <= Sim.LATE.noAbove - 10))) return null; // a rested worker for every post
+    return { t: 'late', day: d, kind };
   }
 
   // ---------------------------------------------------------------- carrying actions out
@@ -675,6 +699,9 @@
       case 'plot': return Sim.buyPlot(s);
       case 'price': Sim.setPrice(s, a.id, a.to); return { ok: true };
       case 'cosmic': return Sim.setCosmicPrice(s, a.to); // the cosmic price (Dec 12 2026)
+      case 'cosmicstart': return Sim.setCosmicStart(s, a.to); // when cosmic starts (Dec 12 2026)
+      case 'late': return Sim.bookLate(s, a.day, a.kind); // a late night (Dec 12 2026)
+      case 'latecrew': return Sim.fillLate(s, a.day);
       case 'ball': return Sim.buyStock(s, 'ball', a.w, a.n || 1);
       case 'shoe': return Sim.buyStock(s, 'shoe', a.b, a.n || 1);
       case 'menu': Sim.setMenu(s, a.id, a.on !== false); return { ok: true };

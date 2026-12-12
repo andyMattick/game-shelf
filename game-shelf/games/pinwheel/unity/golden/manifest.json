@@ -16,7 +16,7 @@
   "ball",
   "callin",
   "cosmic",
-  "declinead",
+  "cosmicstart",
   "earn",
   "fillholes",
   "hire",
@@ -25,6 +25,7 @@
   "plot",
   "policy",
   "price",
+  "raise",
   "run",
   "sendhome",
   "shift",
@@ -56,26 +57,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 214,
+   "steps": 211,
    "over": true,
-   "finalHash": "b06819a7",
-   "kb": 74
+   "finalHash": "61ad22dc",
+   "kb": 91
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
    "steps": 152,
    "over": true,
-   "finalHash": "de69656d",
-   "kb": 77
+   "finalHash": "d8c8414d",
+   "kb": 69
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 112,
+   "steps": 104,
    "over": true,
-   "finalHash": "87e0fb00",
-   "kb": 98
+   "finalHash": "46c277de",
+   "kb": 79
   }
  ]
 }

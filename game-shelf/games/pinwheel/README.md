@@ -968,3 +968,89 @@ Tests: `tests/cosmic.test.js` (in `npm test`: price, old saves, fair price and c
 grumbles and walk-aways, 50 grumbles with no repeat, the report, clarity's advice, the scripted player). Screenshots and
 the phone playtest: `tests/shots-dec12.js` (390x664 and 844x390 with touch, and 1280x800). Goldens re-exported
 (`unity/golden`, the scripted player now sets the price).
+
+## When cosmic starts, and late nights (Dec 12 2026, second round)
+
+Andy: "let users decide when they want it to start with customers complaining its too late or not long enough? and we
+could have events like midnight bowl or bowl all night to make more? if we have staff to cover it"
+
+### The cosmic start time (`Sim.setCosmicStart`, `START` in sim.js; FLAG: every number)
+The player picks when the lights go down, 6 PM to 9:30 PM in 10-minute steps (10, not 15, so 8:20 PM stays a step), on
+every lane's card under the cosmic price and in Data > Money. Saves keep it (`s.cosmicFrom`); a save without it keeps
+the old 8:20 PM. The day bar's purple stretch and its moon, the top bar and the wall clock's purple arc follow it.
+- **Two crowds pull against each other.** Families find it too dark before their limit (`darkOK`: 7 PM for a grown-up
+  crowd, later with more kids and in summer, earlier in winter, never after 8:20 PM). Night owls find it too late past
+  theirs (`owlLate`: 8:20 to 9 PM, earlier with more teens and more buzz and rating, later in summer). Within 15 minutes
+  of either limit nobody minds.
+- **Too early:** kids and families grumble ("Too dark for the kids at 6:05 PM.", "The little one is scared of the dark."),
+  leave sooner and fewer kids come while it is dark too early; grown-ups grumble mildly before 6:30 PM.
+- **Too late:** night owls grumble from their limit ("Cosmic starts way too late.", "Still waiting for the glow
+  pins..."), fewer come from 6 PM on, and a night under 75 minutes is "Barely got one glow game in."
+- 8:20 PM is never wrong for either crowd, so **the default plays exactly as before** (free play, the scripted player, 2
+  seeds x 12 days: byte-for-byte the same results as main). The sweet spot is the earliest start the families accept:
+  more cosmic hours at the cosmic price without the grumbles.
+- The closing report's cosmic line counts the grumbles; Coach Spare suggests a later or earlier start after 3 of them,
+  one tap to apply. The scripted player starts cosmic at the families' limit (never before 6:30 PM), later after a night
+  of "too dark", never past the owls' limit.
+
+Start times on the same saved venue (free play, scripted player, 8 seeds x 4 days each, `/tmp` tool `startpair.js`):
+
+| Start | Fall (few kids: families OK from 7:05 PM) profit a day | cosmic takings | grumbles a day | Summer (more kids: OK from 8:00 PM) profit a day | cosmic takings | grumbles a day |
+|---|---|---|---|---|---|---|
+| 6:00 PM | $549 | $114 | 22 too dark | $585 | $98 | 24 too dark |
+| 7:00 PM | **$779** | $80 | 0 | $664 | $66 | 11 too dark |
+| 7:30 PM | $737 | $59 | 0 | $538 | $49 | 9 too dark |
+| 8:00 PM | $740 | $34 | 0 | $559 | $31 | 0 |
+| 8:20 PM (default) | $701 | $24 | 0 | $577 | $23 | 0 |
+| 9:00 PM | $711 | $0 | 20 too late | $578 | $1 | 0 |
+| 9:30 PM | $620 | $0 | 21 too late | $493 | $0 | 17 too late |
+
+In the fall the sweet spot (7 PM, at the families' limit) earns about 11% more than the default; too early and too late
+both earn less. The summer run is noisier: the grumbles move as they should, but 7 PM still came out ahead on money
+despite them, so the families' cost may be a little soft (FLAG: `START.darkMood`, `darkStay`, `darkCrowd`).
+From 9 PM almost no cosmic games happen at all: the last lane call is an hour before closing.
+
+### Late nights: Midnight Bowl and Bowl All Night (`LATE` in sim.js; FLAG: every number)
+Booked like a coupon day, tomorrow or later, at the Front Desk or in Data > Money; the posters are paid at once ($50 /
+$160) and half comes back on a cancel. The day before, the town hears about it (an alert and some buzz); on the day,
+more buzz. **Midnight Bowl** stays open to 12 AM, **Bowl All Night** to 2 AM (needs a star). 2 AM, not dawn: that is one
+extra shift's worth of hours, the late crowd thins after midnight, and the crew still has to work the next day.
+- **The clock:** the day is longer on a late night and runs at the same pace (an hour is still 10 sim seconds, 2 real
+  minutes at 1x), so every per-hour rule (wear, needs, stress, arrivals) stays true and only the closing moves. The top
+  bar reads 12:45 AM, the day bar is as long as tonight (the late hours a deeper purple), the wall clock turns to AM and its
+  cosmic arc runs on past 12. The lane schedule, last call and the evening wind-down follow tonight's closing time.
+- **The late hours** are cosmic hours at the cosmic price, with a late crowd (no kids; more of them, fewer after
+  midnight) that pays $6 at the door, and a later last call (36 minutes before closing) so the event's hours are used.
+- **The late crew:** after 10 PM only the crew works: one for each post the night needs (Desk Clerk when there is a desk,
+  Janitor, Security when Marge is about, a Server if you have servers). Ask them ahead (`askLate`, or `fillLate` for the
+  least stressed on each post); a worker over 70 stress says no. They are paid 1.75x their hourly rate (at least $20
+  each), in that day's wages, and come in tired the next morning (+4 stress a late hour). The Front Desk card, Data >
+  Money and the staff calendar show who stays and who is missing, with one tap ("Ask them to stay late") or Hire.
+- **Short-handed:** each missing post makes every guest grumpier by the minute ("Where is everybody?"), word gets round
+  and fewer come, unhappy guests want $10 back on the way out, and the floor is left messier for the morning (twice as
+  messy with no janitor).
+- The closing report has a line: "🌌 Bowl All Night (until 2 AM): $228 after 10 PM (door $78) · late crew $42 · posters
+  $160 = +$26 ..." with who was missing and the mess. The scripted player books a Midnight Bowl for Fridays and Saturdays
+  (Bowl All Night on Saturdays from 2 stars) once it has a rested worker for every post, hires the post it lacks when the
+  place is doing well, asks the crew, and never sends tonight's crew home.
+
+The numbers: the same saved venue played with and without a late night (free play, scripted player; venues from day 16
+and day 22, 3 seeds x 2 start days each; "per night" = takings after 10 PM minus late wages, posters and refunds;
+"two days" = the event day plus the morning after, against no event):
+
+| | Per night (day 16 / day 22 venue) | Two days vs no event | Refunds | Mess left |
+|---|---|---|---|---|
+| Midnight Bowl, crew set | +$128 / +$66 | +$209 / +$225 | $0-2 | 13-14 |
+| Midnight Bowl, nobody asked | -$221 / -$236 | -$850 / -$532 | $351-379 | 27-29 |
+| Bowl All Night, crew set | +$335 / +$495 | -$77 / +$290 | $0 | 15-17 |
+| Bowl All Night, nobody asked | -$78 / -$146 | -$778 / -$597 | $428-477 | 28-32 |
+
+A staffed night earns clearly more than a normal one; a short-handed one loses money. Bowl All Night pays most on the
+night, but the tired crew and the mess take some of it back the next day. On a small, new venue (3 lanes) a night
+roughly breaks even (playtest: -$9 to +$50): late nights are for a place with the lanes and the crew for a crowd.
+
+Tests: `tests/late.test.js` (in `npm test`: the start's steps, saves and neutral default, both crowds' grumbles with no
+line twice in a row, the coach's one-tap move, booking rules, a night past midnight to 2 AM, the crew and who works after
+10 PM, pay, a staffed and a short-handed night, the morning warnings, save and Continue at 11 PM, the scripted player).
+Screenshots and the phone playtest: `tests/shots-dec12b.js`. Also fixed: Data > Money's cosmic price slider from the
+first round showed but was not wired up.

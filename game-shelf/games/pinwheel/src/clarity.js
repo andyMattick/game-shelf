@@ -275,6 +275,15 @@
         else if (R.pricey === 0 && R.games >= Math.max(4, nl * 2) && s.rating >= 55 && p + 0.5 <= fair) { const to = fair; add({ id: 'cosmic-up', pri: 31, icon: '\u{1F319}', title: 'Last night\'s cosmic crowd was big and happy (' + R.games + ' games): charge ' + cosmicPlus(to) + ' for cosmic bowling', why: 'Night bowlers pay a little more for the lights and music. With your buzz and rating they think about ' + cosmicPlus(fair) + ' extra is fair; past that they grumble and fewer come.', act: { k: 'cosmic', to }, label: 'Make it ' + cosmicPlus(to), focus: focusOf(lanes[0]) }); }
       } }
 
+    // --- when cosmic starts (Dec 12 2026): last night's grumbles, with one tap to move it
+    { const R = s.lastReport && s.lastReport.cosmic; if (R && R.start !== undefined && lanes.length && !Sim.isCosmic(s)) {
+      if (R.dark >= 3) { const to = Math.min(Sim.START.max, Math.max(R.start + 20, R.darkOK - Sim.START.tol)); add({ id: 'cosmic-later', pri: 50, icon: '\u{1F319}', title: R.dark + ' guests said it got too dark too early: start cosmic at ' + Sim.clockHM((to - 600) / 6), why: 'Families with kids find it too dark before about ' + Sim.clockHM((R.darkOK - 600) / 6) + ' (later in summer, with more kids). They grumble, leave sooner, and fewer kids come in the evening.', act: { k: 'cosmicstart', to }, label: 'Start at ' + Sim.clockHM((to - 600) / 6), focus: focusOf(lanes[0]) }); }
+      else if (R.late >= 3 || R.short >= 3) { const to = Math.max(Sim.START.min, Math.min(R.start - 30, R.owlLate)); add({ id: 'cosmic-earlier', pri: 50, icon: '\u{1F319}', title: (R.late + R.short) + ' night owls said cosmic starts too late: start it at ' + Sim.clockHM((to - 600) / 6), why: 'Teens and grown-ups who come for cosmic want it by about ' + Sim.clockHM((R.owlLate - 600) / 6) + ' (earlier with more buzz). Starting later, fewer come in the evening and the night is too short for a glow game.', act: { k: 'cosmicstart', to }, label: 'Start at ' + Sim.clockHM((to - 600) / 6), focus: focusOf(lanes[0]) }); } } }
+    // --- late nights (Dec 12 2026): a booked night with nobody for a post
+    for (const day of [s.day, s.day + 1]) { const st = Sim.lateStatus(s, day); if (!st || !st.holes) continue; const miss = st.needs.filter(n => !n.ok), can = miss.filter(n => s.staff.some(q => q.type === n.type && (q.stress || 0) <= Sim.LATE.noAbove)), none = miss.filter(n => n.none);
+      add({ id: 'latecrew-' + day, pri: day === s.day ? 88 : 70, icon: st.icon, title: st.name + ' ' + (day === s.day ? 'tonight' : 'tomorrow') + ': nobody for the late ' + miss.map(n => n.role.toLowerCase()).join(' and ') + ' shift', why: 'After 10 PM only the late crew works. Each empty post makes every guest grumpier by the minute; angry guests ask for their money back and the floor is left a mess. ' + (none.length ? 'You have no ' + none.map(n => n.role.toLowerCase()).join(' or ') + ' at all: hire one. ' : '') + 'A late shift pays ' + Sim.LATE.pay + 'x the hourly wage (at least $' + Sim.LATE.minPay + ').',
+        act: can.length ? { k: 'latecrew', day } : { k: 'staff' }, label: can.length ? 'Ask them to stay late' : 'Hire (Staff tab)' }); }
+
     // --- money trouble
     if (cash < 300) add({ id: 'low-cash', pri: 70, icon: '\u{1F4C9}', title: 'Cash is very low (' + money(cash) + '): hold off building and check ticket prices', why: 'Wages and upkeep come out at the end of every day. Raise prices a little on busy attractions, and do not buy anything you do not need.', act: null });
 
@@ -387,6 +396,9 @@
       case 'renew': return res(Sim.renew(s, act.id), 'Replaced: good as new.');
       case 'promo': return res(Sim.runPromo(s, act.id), 'Buzz is up!');
       case 'cosmic': return res(Sim.setCosmicPrice(s, act.to), 'Cosmic bowling is now ' + cosmicPlus(act.to) + ' a game.'); // the cosmic price (Dec 12 2026)
+      case 'cosmicstart': { const r = Sim.setCosmicStart(s, act.to); return res(r, 'Cosmic bowling now starts at ' + Sim.cosmicAt(s) + '.'); }
+      case 'latecrew': { const r = Sim.fillLate(s, act.day); return r.ok && !r.left.length ? { ok: true, msg: 'The late crew is set.' } : r.filled ? { ok: true, msg: 'Asked ' + r.filled + '. ' + r.reason + '.' } : { ok: false, msg: r.reason || 'Nobody can stay late.' }; }
+      case 'late': return res(Sim.bookLate(s, act.day, act.kind), Sim.LATE[act.kind].name + ' booked for day ' + act.day + '.');
       case 'earn': return res(Sim.setEarn(s, act.key, act.on !== false), act.on === false ? 'Switched off.' : 'Switched on: see Data > Money for what it makes.'); // more ways to earn (Dec 10 2026)
       case 'ask': return res(Sim.answerAsk(s, act.id), 'Done: the guests noticed.');
       case 'policy': return res(Sim.setPolicy(s, act.key, true), 'Shoe deposit on: shoes come back now.');
@@ -700,12 +712,18 @@
   // one line for the Money tab and the lane card: what it is, what the night crowd thinks is fair
   function cosmicLine(s) {
     const p = Sim.cosmicPrice(s), fair = Math.floor(Sim.cosmicFair(s) * 2) / 2;
-    return 'From ' + Sim.cosmicAt() + ' the lights go down and every lane game costs ' + (p > 0 ? cosmicPlus(p) + ' more' : 'the day price') + '. Night bowlers pay a little extra for it (more when buzz and rating are high, now about ' + cosmicPlus(fair) + '); past that they grumble and fewer come.';
+    return 'From ' + Sim.cosmicAt(s) + ' the lights go down and every lane game costs ' + (p > 0 ? cosmicPlus(p) + ' more' : 'the day price') + '. Night bowlers pay a little extra for it (more when buzz and rating are high, now about ' + cosmicPlus(fair) + '); past that they grumble and fewer come.';
   }
   // last night in one line, for the closing report: "🌙 Cosmic bowling: 9 games, $81 (+$2 a game brought $18)"
   function cosmicNight(c) {
-    if (!c || !c.games) return '';
-    return '\u{1F319} Cosmic bowling: ' + c.games + ' game' + (c.games > 1 ? 's' : '') + ', ' + money(c.take) + (c.extra > 0 ? ' (' + cosmicPlus(c.price) + ' a game brought ' + money(c.extra) + ')' : '') + (c.pricey ? ' · ' + c.pricey + ' said too pricey' : '');
+    if (!c || !(c.games || c.late || c.dark)) return '';
+    const said = [c.pricey ? c.pricey + ' said too pricey' : '', c.late ? c.late + ' said it starts too late' : '', c.short ? c.short + ' said it was too short' : '', c.dark ? c.dark + ' said too dark too early' : ''].filter(Boolean);
+    return '\u{1F319} Cosmic bowling' + (c.start !== undefined ? ' from ' + Sim.clockHM((c.start - 600) / 6) : '') + ': ' + c.games + ' game' + (c.games > 1 ? 's' : '') + ', ' + money(c.take) + (c.extra > 0 ? ' (' + cosmicPlus(c.price) + ' a game brought ' + money(c.extra) + ')' : '') + (said.length ? ' · ' + said.join(', ') : '');
+  }
+  // a late night in one line, for the closing report: what it took after 10 PM, what it cost, who was missing
+  function lateNight(L) {
+    if (!L) return ''; const net = L.income - L.refunds - L.wages - L.ad;
+    return L.icon + ' ' + L.name + ' (until ' + L.until + '): ' + money(L.income) + ' after 10 PM' + (L.door ? ' (door ' + money(L.door) + ')' : '') + ' · late crew ' + money(L.wages) + ' · posters ' + money(L.ad) + (L.refunds ? ' · refunds ' + money(L.refunds) : '') + ' = ' + (net >= 0 ? '+' : '') + money(net) + (L.short && L.short.length ? '. Short-handed: no ' + L.short.map(x => x.toLowerCase()).join(', ') : '') + (L.mess ? '. ' + L.mess + ' bits of litter left for the morning' : '') + '.';
   }
   function tomorrowTip(s, r) {
     const b = advise(s).find(c => c.pri >= 30);
@@ -1054,7 +1072,7 @@
   const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK, remember, recent, again, earnPick,
     DTABS, tabVisible, visibleTabs, markSeen, checkUnlocks, showContractsButton,
     ICON, SEVWORD, triage, snoozeAlert, dismissAlert, groupOf,
-    guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, cosmicPlus, cosmicLine, cosmicNight, buildTip, compactBubble, pickBubbles, money,
+    guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, cosmicPlus, cosmicLine, cosmicNight, lateNight, buildTip, compactBubble, pickBubbles, money,
     intents, hoverCard, ballLine, logEvent, trackDay, unfixed, dayJournal, newDay, dayFix, STAND_DEF, journal: jr, starChecklist, tourneyChecklist, ownerChecklist, plotChecklist, mapChecklist, checklistText,
     // Dec 8 2026: on fire vs next on your list, staff hand-offs, Your list, the Data screen's Fix it, the sorted closing report, celebrations
     onFire, handFor, ticker, todo, planIt, todoDo, todoRemove, alertFix, reportPlan, celebrationFor, milestone, MILESTONES,
