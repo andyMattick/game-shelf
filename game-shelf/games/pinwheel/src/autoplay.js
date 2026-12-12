@@ -19,7 +19,7 @@
   const Sim = isNode ? require('./sim.js') : root.Sim;
   const { DEFS, STAFF_DEFS, PLOTS, MENU, MENU_IDS } = Sim;
 
-  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'sitchoose', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn'];
+  const ACTIONS = ['run', 'place', 'hire', 'plot', 'price', 'ball', 'shoe', 'menu', 'prize', 'auto', 'repair', 'train', 'raise', 'tourney', 'owner', 'book', 'sign', 'sell', 'restore', 'renew', 'promo', 'ask', 'policy', 'checkin', 'coupon', 'report', 'prostock', 'break', 'shift', 'closepost', 'sendhome', 'cell', 'fillholes', 'copyrota', 'swaprota', 'plan', 'answer', 'callin', 'handle', 'tap', 'sitchoose', 'standing', 'movebook', 'assign', 'overtime', 'declinead', 'course', 'upgrade', 'rinkevent', 'music', 'earn', 'cosmic'];
   // (Dec 9 2026) the Pool Table and the Long-Drive Bays are optional fun for the player: the scripted player keeps to the
   // attractions the campaign was tuned on, so the campaign numbers do not move because a cheap new toy appeared
   const FZ_NEW = { pool: 1, drive: 1, theater: 1, lounge: 1 }; // (and the Movie Theater, Dec 9 2026; the Lounge, Dec 10 2026, has its own rule: earnAction)
@@ -372,6 +372,7 @@
         if (Math.abs(o.price - want) >= Math.max(1, d.price * 0.09)) return { t: 'price', id: o.id, to: want };
       }
     }
+    { const c = cosmicAction(s); if (c) return c; } // the cosmic price (Dec 12 2026)
 
     { const k = earnAction(s, T, res, hold, saving); if (k) return k; } // more ways to earn (Dec 10 2026)
     // more floor first once the place is running (Dec 7 2026: a decent player expands early; plots are paced for it)
@@ -646,6 +647,19 @@
     return null;
   }
 
+  // The cosmic price (Dec 12 2026): set once a day, before the lights go down, a little under what the night crowd thinks
+  // is fair (Sim.cosmicFair grows with buzz and rating), lower on kid-heavy maps, and 50 cents lower after a night with
+  // grumbles about it. Never moves it during cosmic bowling itself, so it does not fiddle.
+  let fixCosmic = false; // tools only (tools/campaign-report.js --cosmic=X): the price stays where the tool set it
+  function cosmicAction(s) {
+    if (fixCosmic || !Sim.setCosmicPrice || Sim.isCosmic(s) || !s.objects.some(o => o.type === 'lane')) return null;
+    const R = s.lastReport && s.lastReport.cosmic, kidsy = ((s.mods && s.mods.kids) || 0) >= 0.15;
+    let want = Math.floor((Sim.cosmicFair(s) - 0.4 - (kidsy ? 0.5 : 0)) * 2) / 2;
+    if (R && R.pricey >= 3 && R.price <= want) want = R.price - 0.5; // last night's crowd grumbled at that price
+    want = Math.max(1, Math.min(Sim.COSMIC.max, want));
+    return Math.abs(Sim.cosmicPrice(s) - want) >= 0.5 ? { t: 'cosmic', to: want } : null;
+  }
+
   // ---------------------------------------------------------------- carrying actions out
   function apply(s, a) {
     if (!a || typeof a !== 'object') return { ok: false, reason: 'no action' };
@@ -660,6 +674,7 @@
       case 'closepost': return Sim.closePost(s, a.type);
       case 'plot': return Sim.buyPlot(s);
       case 'price': Sim.setPrice(s, a.id, a.to); return { ok: true };
+      case 'cosmic': return Sim.setCosmicPrice(s, a.to); // the cosmic price (Dec 12 2026)
       case 'ball': return Sim.buyStock(s, 'ball', a.w, a.n || 1);
       case 'shoe': return Sim.buyStock(s, 'shoe', a.b, a.n || 1);
       case 'menu': Sim.setMenu(s, a.id, a.on !== false); return { ok: true };
@@ -710,19 +725,20 @@
   function playScenario(seed, id, opts) {
     opts = opts || {};
     const s = Sim.newGame(seed, id, opts.situation ? { situation: opts.situation } : undefined), maxDays = opts.maxDays || ((sc(s) && sc(s).dayLimit) || 40) + 2;
+    if (opts.cosmic !== undefined && Sim.setCosmicPrice) Sim.setCosmicPrice(s, opts.cosmic); // a fixed cosmic price for the whole run (fixCosmic keeps it there)
     s.humanDesk = opts.humanDesk !== false; // as in the real game: a person runs the desk until a Desk Clerk does (Dec 7 2026)
-    let actions = 0, fails = 0, lastDay = s.day;
+    let actions = 0, fails = 0, lastDay = s.day, inc = 0, days = 0, cos = 0;
     while (!s.bankrupt && !s.scDone && !s.scFailed && s.day <= maxDays && actions < 40000) {
       const a = decide(s); actions++;
       const r = apply(s, a); if (!r || r.ok === false) fails++;
       s.events.length = 0;
       if (a.t !== 'run' && (!r || r.ok === false)) { apply(s, { t: 'run', sec: 5 }); s.events.length = 0; } // never spin on a refused action
-      if (s.day !== lastDay) { lastDay = s.day; if (opts.onDay) opts.onDay(s); }
+      if (s.day !== lastDay) { lastDay = s.day; if (opts.onDay) opts.onDay(s); if (s.lastReport) { inc += s.lastReport.income; days++; cos += (s.lastReport.cosmic && s.lastReport.cosmic.take) || 0; } }
     }
     const m = sc(s), unmet = m ? m.reqs.filter(r => Sim.goalValue(s, r.id) < r.target).map(r => r.id + ' ' + Sim.goalValue(s, r.id) + '/' + r.target) : [];
-    return { id, seed, unmet, won: !!s.scDone, failed: !!s.scFailed, bankrupt: !!s.bankrupt, day: s.day, medal: s.scMedal || null, cash: Math.floor(s.cash), rating: Math.round(s.rating), stars: s.stars, served: s.served, actions, fails, state: s };
+    return { id, seed, unmet, won: !!s.scDone, failed: !!s.scFailed, bankrupt: !!s.bankrupt, day: s.day, medal: s.scMedal || null, cash: Math.floor(s.cash), rating: Math.round(s.rating), stars: s.stars, served: s.served, actions, fails, incDay: days ? Math.round(inc / days) : 0, servedDay: days ? Math.round(s.served / days * 10) / 10 : 0, cosmicDay: days ? Math.round(cos / days * 10) / 10 : 0, state: s };
   }
 
-  const api = { ACTIONS, decide, apply, targets, findSpot, playScenario, reserve, dailyCost };
+  const api = { ACTIONS, decide, apply, targets, findSpot, playScenario, reserve, dailyCost, fixCosmic(v) { fixCosmic = !!v; } };
   if (isNode) module.exports = api; else root.AutoPlay = api;
 })(typeof window !== 'undefined' ? window : globalThis);

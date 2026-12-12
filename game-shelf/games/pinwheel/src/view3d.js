@@ -15,7 +15,7 @@
   'use strict';
   const V = { ready: false, on: false, failed: '' };
   let B = null, engine = null, scene = null, cam = null, cv3 = null, sun = null, shadows = null;
-  let floor = null, floorTex = null, floorKey = '', walls = [], board = null, boardTex = null, boardKey = '';
+  let floor = null, floorTex = null, floorKey = '', walls = [], board = null, boardTex = null, boardKey = '', clock = null, clockTex = null, clockKey = '';
   const pieces = new Map();             // object id -> { key, base, top, tex, ctx, w, h, hgt, next }
   let people = null;                     // instanced clay figures
   let T = 32, Wt = 48, Ht = 32;
@@ -85,6 +85,12 @@
     board.isPickable = false;
     const bm = new B.StandardMaterial('boardM', scene); bm.specularColor = new B.Color3(0, 0, 0); bm.emissiveColor = new B.Color3(0.35, 0.3, 0.38);
     boardTex = new B.DynamicTexture('boardT', { width: 640, height: 300 }, scene, true); boardTex.hasAlpha = true; bm.diffuseTexture = boardTex; bm.useAlphaFromDiffuseTexture = true; board.material = bm;
+
+    // the wall clock beside the board (Dec 12 2026): the same clay starburst clock as the 2D view, redrawn when its time changes
+    clock = B.MeshBuilder.CreatePlane('clock', { width: 2.5, height: 2.5 }, scene);
+    clock.isPickable = false;
+    const ckm = new B.StandardMaterial('clockM', scene); ckm.specularColor = new B.Color3(0, 0, 0); ckm.emissiveColor = new B.Color3(0.42, 0.38, 0.42);
+    clockTex = new B.DynamicTexture('clockT', { width: 256, height: 256 }, scene, true); clockTex.hasAlpha = true; ckm.diffuseTexture = clockTex; ckm.useAlphaFromDiffuseTexture = true; clock.material = ckm;
 
     people = makePeople(scene);
     V.ready = true;
@@ -156,6 +162,7 @@
     if (fk !== floorKey) { floorKey = fk; const c = floorTex.getContext(), k = floorTex._k; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, Wt * T, Ht * T); g.drawFloor(c); floorTex.update(true); }
     // Top Scores board on the back wall above the plot
     if (g.board) { board.position.set(g.board.cx, 1.75, -0.2); const bk = g.boardKey || ''; if (bk !== boardKey) { boardKey = bk; const c = boardTex.getContext(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 640, 300); g.drawBoard(c, 640, 300); boardTex.update(true); } }
+    if (g.clock && clock) { clock.position.set(g.clock.x, 1.6, -0.21); const ck = g.clock.key || ''; if (ck !== clockKey) { clockKey = ck; const c = clockTex.getContext(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 256, 256); g.clock.draw(c, 256, 256); clockTex.update(true); } }
     // pieces
     const seen = new Set();
     for (const o of s.objects) {

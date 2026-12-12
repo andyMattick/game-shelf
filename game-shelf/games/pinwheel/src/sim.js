@@ -48,7 +48,15 @@
   // Coupon days (playtest Dec 7 2026). FLAG: COUPON.pct 25% off games and shoes; more guests (budget ones especially), less each.
   const COUPON = { pct: 25, crowd: 1.6, ahead: 2, rivalCut: 0.7 };
   // Cosmic bowling: the last part of every day the lights go down (FLAG: COSMIC.from of the day, +$1 a game night-crowd bonus).
-  const COSMIC = { from: 0.86, spawn: 1.35, bonus: 1 };
+  // The cosmic price (Dec 12 2026, Andy: "I want to be able to charge more for cosmic bowling too"): the player sets the
+  // extra a lane game costs once the lights go down, $0 to $6 in 50-cent steps (s.cosmicPrice; a save without it plays at
+  // the old +$1, COSMIC.bonus). The night crowd has its own fair extra (COSMIC.fair: $2 for a stale, poorly rated place
+  // up to $3.50 when buzz and rating are high): up to it, guests pay without a word (under +$1 a few more come, COSMIC.ease
+  // a dollar); past it they grumble ("Pricey cosmic..."), fewer pick a lane (COSMIC.pick), fewer come at night
+  // (COSMIC.drop a dollar over fair), and past fair + COSMIC.balk they skip the lanes. Cheapskates think 60% of it is
+  // fair. At the default +$1 nothing changes from before, except that the Front Desk now sells a night game at the
+  // cosmic price too (before, a party checked in at the desk never paid the +$1). FLAG: every number here.
+  const COSMIC = { from: 0.86, spawn: 1.35, bonus: 1, max: 6, step: 0.5, fair: [2, 3.5], ease: 0.03, drop: 0.14, pick: 16, mood: 3, balk: 2.25 };
   // Staff shifts, breaks, stress and quitting (Andy, Dec 7 2026; the first step of GAMEPLAY-PLAN item 4). FLAG: all tunable.
   // The day runs 10 AM to 10 PM (120 s). A shift is about half of it: Morning 10 AM-4:30 PM, Evening 3:30-10 PM (an hour
   // of overlap), or a Double (all day: long hours, stress builds fast). Everyone gets 2 days off a week. A worker's week is
@@ -2239,9 +2247,12 @@
         const d = DEFS[o.type]; const a = accessOf(o);
         const pr = priceRatio(o), fair = fairOf(g);
         if (pr > fair * 1.6 && g.kind !== 'vip') { if (!g.fl.pricey) { flag(g, 'pricey'); g.mood -= 4; think(g, 'Too expensive!', 3); s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; } continue; } // way over what they think is fair: not even considered
+        const cex = o.type === 'lane' && isCosmic(s) && !(g.contract || g.prepaid === o.id || g.member) ? cosmicOver(s, g) : 0; // the cosmic price past what this guest thinks is fair (Dec 12 2026)
+        if (cex > COSMIC.balk) { if (!g.fl.cosmicNo) { g.fl.cosmicNo = 1; flag(g, 'pricey'); g.mood -= 4; think(g, 'Cosmic costs HOW much? We will skip the lanes.', 3); s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; const C = cosmOf(s); C.pricey++; } continue; }
         let sc = (pr > fair ? -(pr - fair) * 45 : 0) + d.fun * fzMult(s, o) * (0.5 + o.cond / 200) - (Math.abs(a.x - g.x) + Math.abs(a.y - g.y)) * 0.6 - o.queue.length * (g.trait === 'shy' ? 14 : 7)
           - (g.kind === 'vip' ? 0 : o.price * (g.trait === 'cheapskate' ? 1.8 : 0.9)) - (g.visits[o.type] || 0) * 14 / fzRepeat(o) + rr(s, 0, 14) + pf + (g.contract ? -(mt[o.id] || 0) * 9 : (mateT && mateT.has(o.id) ? 18 : 0)) + fzPref(s, g, o); // Fun zone (Dec 9 2026): a better course or table is more tempting and worth another go
         if (o.type === 'lane' && g.kind !== 'kid') sc += 6;
+        if (cex > 0) sc -= cex * COSMIC.pick; // a dear cosmic game: something else looks better
         if (o.type === 'lane' && g.laneAssigned === o.id) sc += 25; // our lane
         else if (o.type === 'lane' && !g.tourney && claimedByOthers(s, o, g)) sc -= 30; // strangers do not join another party's game (Dec 7 2026)
         sc += ((o.nov === undefined ? 100 : o.nov) - 60) * 0.12; // novelty: a tired old attraction is less tempting (fix 6)
@@ -2256,7 +2267,7 @@
     if (!target) {
       g.idle += 1;
       if (g.idle > 4 || g.wallet < 3) { think(g, g.wallet < 3 ? 'Broke!' : 'Nothing to do...', 4); g.mood -= 3; sendOut(s, g); }
-      else { g.state = 'wait'; g.timer = rr(s, 2, 4); think(g, 'Hmm...', 2); }
+      else { g.state = 'wait'; g.timer = rr(s, 2, 4); think(g, g.fl && g.fl.cosmicNo && isCosmic(s) ? COSMIC_NO[(g.id + g.idle) % COSMIC_NO.length] : 'Hmm...', 2); } // put off the lanes by the cosmic price: they say so (Dec 12 2026)
       return;
     }
     g.idle = 0;
@@ -2285,7 +2296,10 @@
       const sd = dd(s, 'shoes', g.shoeB); sd.want++; sd.miss++; g.mood -= 4; g.noLane = s.time + 25; g.state = 'choose'; g.target = null; g.path = [];
       flag(g, 'noshoes'); think(g, dirtyOf(s, g.shoeB) > 0 ? 'No clean shoes!' : 'No shoes in my size!', 3); return false;
     }
-    const pr = (g.contract || (o.type === 'lane' && (g.prepaid === o.id || g.member))) ? 0 : Math.round(o.price * tmul * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + (o.type === 'lane' && isCosmic(s) ? COSMIC.bonus : 0); // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds a little
+    const cx = o.type === 'lane' && isCosmic(s) && !(g.contract || g.prepaid === o.id || g.member) ? cosmicPrice(s) : 0; // cosmic bowling: the player's night price on top (Dec 12 2026)
+    const pr = (g.contract || (o.type === 'lane' && (g.prepaid === o.id || g.member))) ? 0 : Math.round(o.price * tmul * (d.kind === 'attraction' ? couponMult(s) : 1) * 100) / 100 + cx; // contract guests are prepaid; a party checked in at the desk paid there; coupon days take a slice off; cosmic bowling adds the player's cosmic price
+    if (o.type === 'lane' && isCosmic(s)) { cosmTally(s, g, o, pr, cx); if (cx > 0 || (g.prepaid === o.id && g.cosPaid > 0)) cosmicGrumble(s, g); }
+    if (o.type === 'lane') g.cosPaid = 0;
     if (o.type === 'lane') { if (g.comp && pr === 0) { g.comp = 0; const F = fzDay(s); F.compPlayed = (F.compPlayed || 0) + 1; think(g, 'Free game!', 2); } g.prepaid = 0; } // a free game won at pool (Dec 9 2026)
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
     const take = d.kind === 'shop' ? margeTake(s, 'shop', pr) : d.kind === 'snack' ? margeTake(s, 'food', pr) : 0; // Marge's business takes its bite (her empire, Dec 7 2026)
@@ -2409,7 +2423,8 @@
   // one more bowler joins a lane game as it starts: pays, gets shoes and a ball (no game of their own until startLaneGame)
   function joinLaneGame(s, g, o) {
     if (shoesBlocked(s, g)) return false;
-    const pr = (g.contract || g.prepaid === o.id || g.member) ? 0 : Math.round(o.price * couponMult(s) * 100) / 100 + (isCosmic(s) ? COSMIC.bonus : 0); g.prepaid = 0; if (g.comp && pr === 0) { g.comp = 0; const F = fzDay(s); F.compPlayed = (F.compPlayed || 0) + 1; } // a free game won at pool (Dec 9 2026)
+    const cx = isCosmic(s) && !(g.contract || g.prepaid === o.id || g.member) ? cosmicPrice(s) : 0; // cosmic bowling: the player's night price on top (Dec 12 2026)
+    const pr = (g.contract || g.prepaid === o.id || g.member) ? 0 : Math.round(o.price * couponMult(s) * 100) / 100 + cx; if (isCosmic(s)) { cosmTally(s, g, o, pr, cx); if (cx > 0 || (g.prepaid === o.id && g.cosPaid > 0)) cosmicGrumble(s, g); } g.prepaid = 0; g.cosPaid = 0; if (g.comp && pr === 0) { g.comp = 0; const F = fzDay(s); F.compPlayed = (F.compPlayed || 0) + 1; } // a free game won at pool (Dec 9 2026)
     if (g.contract && !g.cplayed) { g.cplayed = 1; const cc = contractById(s, g.contract); if (cc) cc.played++; }
     g.wallet -= pr; g.spent += pr; s.cash += pr; s.totalEarned += pr; o.earned += pr; s.stats.dayProfit += pr; tally(s, 'lanes', pr);
     g.ballOut = 0; g.shoeOut = ''; gearUp(s, g);
@@ -2578,6 +2593,39 @@
   const couponToday = (s) => (s.coupons || []).find(c => c.day === s.day) || null;
   const couponMult = (s) => { const c = couponToday(s); return c ? 1 - c.pct / 100 : 1; };
   const isCosmic = (s) => s.dayTime >= DAY_LENGTH * COSMIC.from;
+  // the cosmic price (Dec 12 2026): what the player charges on top of a lane game at night, and what the night crowd
+  // thinks is fair (more when the place is buzzing and well rated)
+  const cosmicPrice = (s) => { const v = s && s.cosmicPrice; return typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, COSMIC.max) : COSMIC.bonus; };
+  function setCosmicPrice(s, v) {
+    v = Math.round(+v / COSMIC.step) * COSMIC.step; if (!Number.isFinite(v)) return { ok: false, reason: 'Not a price.' };
+    s.cosmicPrice = clamp(v, 0, COSMIC.max); return { ok: true, price: s.cosmicPrice };
+  }
+  const cosmicAt = () => clockHM(Math.round(DAY_LENGTH * COSMIC.from * 6 / 5) * 5 / 6); // when cosmic starts, to the nearest 5 minutes ("8:20 PM")
+  const cosmicHype = (s) => clamp((0.5 * (s.buzz === undefined ? 70 : s.buzz) + 0.5 * (s.rating || 0) - 40) / 45, 0, 1);
+  const cosmicFair = (s) => COSMIC.fair[0] + (COSMIC.fair[1] - COSMIC.fair[0]) * cosmicHype(s);
+  // dollars past what this guest thinks is fair for cosmic (0 or less: happy to pay). VIPs never mind.
+  const cosmicOver = (s, g) => g.kind === 'vip' ? -9 : cosmicPrice(s) - cosmicFair(s) * (g.trait === 'cheapskate' ? 0.6 : 1) * (g.fairK || 1);
+  // how many come at night: a few more under the old +$1, the same up to fair, fewer past it (exactly 1 at +$1)
+  const cosmicCrowd = (s) => { const p = cosmicPrice(s); return clamp(p < COSMIC.bonus ? 1 + COSMIC.ease * (COSMIC.bonus - p) : 1 - COSMIC.drop * Math.max(0, p - cosmicFair(s)), 0.3, 1.1); };
+  // today's cosmic takings, for the closing report (s.cosm, reset at closing; pure bookkeeping)
+  // games: every lane game sold or played at night (a night game sold at the desk counts there, once); take and extra:
+  // the money, counted where it is paid (at the lane or at the desk); free: contract, member and won games
+  const cosmOf = (s) => s.cosm || (s.cosm = { games: 0, take: 0, extra: 0, free: 0, pricey: 0 });
+  function cosmPaid(s, pr, extra) { const C = cosmOf(s); C.take = Math.round((C.take + pr) * 100) / 100; C.extra = Math.round((C.extra + extra) * 100) / 100; }
+  function cosmTally(s, g, o, pr, extra) { const C = cosmOf(s); if (g.cosSold && g.prepaid === o.id) { g.cosSold = 0; return; } /* sold at the desk tonight: counted there */ g.cosSold = 0; C.games++; if (pr > 0) cosmPaid(s, pr, extra); else if (!(g.prepaid === o.id && !g.member)) C.free++; }
+  // a guest paying the cosmic extra past what they think is fair: grumpier, leaves a little sooner, says so (no dice)
+  const COSMIC_NO = ['Not paying that for cosmic.', 'Too much for glow pins. Just looking.', 'We will bowl another night.'];
+  const COSMIC_GRUMBLE = ['Pricey cosmic...', 'Glow pins are not worth {p} extra.', '{p} more just for the lights?!', 'The disco ball costs HOW much?', 'Cosmic is fun, but {p} extra...'];
+  function cosmicGrumble(s, g) {
+    const ex = cosmicOver(s, g); if (!(ex > 0)) return;
+    g.mood -= COSMIC.mood + 2 * ex; g.stay -= 8; flag(g, 'pricey'); const C = cosmOf(s); C.pricey++;
+    const p = cosmicPrice(s); let k = (g.id + C.pricey) % COSMIC_GRUMBLE.length; if (k === C.last) k = (k + 1) % COSMIC_GRUMBLE.length; C.last = k; // never the same line twice in a row
+    think(g, COSMIC_GRUMBLE[k].replace('{p}', '$' + (p % 1 ? p.toFixed(2) : p)), 3);
+  }
+  function cosmicReport(s) {
+    const C = s.cosm || {}, p = cosmicPrice(s), f = cosmicFair(s);
+    return { price: p, fair: Math.round(f * 2) / 2, games: C.games || 0, take: C.take || 0, extra: C.extra || 0, free: C.free || 0, pricey: C.pricey || 0, crowd: cosmicCrowd(s) };
+  }
   function scheduleCoupon(s, day, pct) {
     pct = clamp(Math.round(pct === undefined ? COUPON.pct : pct), 5, 75); day = Math.floor(day);
     if (!(day > s.day)) return { ok: false, reason: 'Pick tomorrow or later, so word gets around.' };
@@ -2961,6 +3009,7 @@
     }
     if (!lanes.length && !bk && choice.lane !== 0) { const pick0 = choice.lane === undefined ? (info[0] ? info[0].id : 0) : choice.lane; if (pick0) lanes = [pick0]; for (const l of info) if (lanes.length < Math.ceil(ms.length / 4) && !lanes.includes(l.id)) lanes.push(l.id); }
     const shoesOn = shoesOnAt(s), used = {}, mem = memberVisit(s, e, ms, lanes); let paid = 0, swapped = 0; // members bowl free (Dec 10 2026)
+    const atT = bk && bk.booking ? Math.max(s.dayTime, bk.booking.from) : s.dayTime, nightD = atT >= DAY_LENGTH * COSMIC.from, cxd = nightD ? cosmicPrice(s) : 0; // a game that starts once the lights go down is sold at the cosmic price (Dec 12 2026)
     ms.forEach((g, i) => {
       g.checkin = 2; g.state = 'choose'; g.target = null; g.path = [];
       const lane = lanes.length ? s.objects.find(o => o.id === lanes[Math.min(lanes.length - 1, Math.floor(i / 4))]) : null;
@@ -2969,9 +3018,11 @@
         if (cleanShoes(s, g.shoeB) - (used[g.shoeB] || 0) > 0) used[g.shoeB] = (used[g.shoeB] || 0) + 1;
         else { const nb = nearestBucket(s, g.shoeB, used); if (nb) { g.shoeB = nb; used[nb] = (used[nb] || 0) + 1; g.mood -= 4; swapped++; think(g, 'These shoes are not my size...', 3); } }
       }
-      if (lane && !g.contract && g.kind !== 'vip' && priceRatio(lane) * couponMult(s) > fairOf(g) && rand(s) < (priceRatio(lane) * couponMult(s) - fairOf(g)) / (fairOf(g) * 0.6)) { /* past their fair price, more and more say no */ g.laneAssigned = 0; flag(g, 'pricey'); g.mood -= 5; s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; think(g, 'How much?! We will just look around.', 3); }
+      const cosNo = lane && nightD && cxd > 0 && !g.contract && !mem && cosmicOver(s, g) > COSMIC.balk; // far past their fair cosmic price: no game tonight (no dice, Dec 12 2026)
+      if (cosNo) { g.laneAssigned = 0; flag(g, 'pricey'); g.fl.cosmicNo = 1; g.mood -= 5; s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; const C = cosmOf(s); C.pricey++; think(g, '$' + (cosmicPrice(s) % 1 ? cosmicPrice(s).toFixed(2) : cosmicPrice(s)) + ' extra for cosmic? We will just look around.', 3); }
+      else if (lane && !g.contract && g.kind !== 'vip' && priceRatio(lane) * couponMult(s) > fairOf(g) && rand(s) < (priceRatio(lane) * couponMult(s) - fairOf(g)) / (fairOf(g) * 0.6)) { /* past their fair price, more and more say no */ g.laneAssigned = 0; flag(g, 'pricey'); g.mood -= 5; s.stats.priceySkips = (s.stats.priceySkips || 0) + 1; think(g, 'How much?! We will just look around.', 3); }
       else if (lane && mem) { g.member = 1; g.prepaid = lane.id; think(g, 'Member! We bowl free.', 2); }
-      else if (lane && !g.contract && g.wallet >= lane.price) { const lp = Math.round(lane.price * couponMult(s) * 100) / 100; g.wallet -= lp; g.spent += lp; s.cash += lp; s.totalEarned += lp; lane.earned += lp; s.stats.dayProfit += lp; tally(s, 'lanes', lp); paid += lp; g.prepaid = lane.id; }
+      else if (lane && !g.contract && g.wallet >= lane.price + cxd) { const lp = Math.round(lane.price * couponMult(s) * 100) / 100 + cxd; g.wallet -= lp; g.spent += lp; s.cash += lp; s.totalEarned += lp; lane.earned += lp; s.stats.dayProfit += lp; tally(s, 'lanes', lp); paid += lp; g.prepaid = lane.id; if (nightD) { cosmPaid(s, lp, cxd); cosmOf(s).games++; g.cosSold = 1; } g.cosPaid = cxd; } // a grumble about the price waits for the game itself (said here, 'Our lane is ready!' would cover it at once)
       else if (lane && !g.contract) g.laneAssigned = 0;
       g.mood = clamp(g.mood + (e.waited < 15 ? 2 : 0), 0, 100);
       if (bk && bk.booking && g.laneAssigned) g.lbook = bk.booking.id;
@@ -5056,7 +5107,7 @@
         const types = attractionTypes(s).size;
         const neons = Math.min(3, count(s, 'neon'));
         const rate = (0.25 + s.rating / 120) * (0.5 + 0.3 * types + 0.03 * atts.length) * (1 + 0.07 * neons) * (s.rain > 0 ? 1.7 : 1) * (s.boostT > 0 ? s.boostMult : 1) * seasonOf(s).spawn * adBoost(s) * ((s.mods && s.mods.spawn) || 1) * (s.mods && s.mods.rival ? 1 - s.mods.rival * clamp(1 - s.rating / 85, 0, 1) : 1);
-        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn : 1) * (s.sit ? sitSpawn(s) : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
+        s.spawnT = clamp(7 / Math.max(0.2, rate * buzzMult(s) * valueMult(s) * (couponToday(s) ? COUPON.crowd : 1) * rivalCouponMult(s) * margeCouponMult(s) * (isCosmic(s) ? COSMIC.spawn * cosmicCrowd(s) : 1) * (s.sit ? sitSpawn(s) : 1)), 2.5, 30) * rr(s, 0.7, 1.3) * PARTY_SPAWN_SCALE;
         const queued = s.objects.reduce((n, o) => n + o.queue.length, 0); // a long line out the door discourages new arrivals
         const paced = s.time - (s.partyT === undefined ? -1e9 : s.partyT) >= partyGap(s) && s.dayTime < DAY_LENGTH * PACE.lastCall; // the venue's pace (Dec 7 2026)
         if (!paced) s.spawnT = Math.min(s.spawnT, 1.5);
@@ -5185,9 +5236,9 @@
     }
     staffNight(s);
     refreshCandidates(s, true);
-    const report = { day: s.day, inc: Object.assign({}, s.inc || {}), income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0 };
-    s.lastReport = report;
-    const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, inc: report.inc });
+    const report = { day: s.day, inc: Object.assign({}, s.inc || {}), income: s.stats.dayProfit, wages, upkeep, net: s.stats.dayProfit - total, cash: Math.floor(s.cash), served: s.served, rating: Math.round(s.rating), events: s.stats.events, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, closed: s.objects.filter(o => o.closed).length, deskLost: (s.desk && s.desk.lost) || 0, cosmic: cosmicReport(s) };
+    s.lastReport = report; s.cosm = { games: 0, take: 0, extra: 0, free: 0, pricey: 0 }; // tonight's cosmic takings go in the report (Dec 12 2026)
+    const hc = s.hourly.cur; s.hist.push({ day: s.day, income: s.stats.dayProfit, net: report.net, rating: report.rating, cash: report.cash, served: s.served, guests: hc.length ? Math.round(hc.reduce((a, b) => a + b, 0) / hc.length) : 0, buzz: Math.round(s.buzz || 0), stolen: s.lastTheft || 0, inc: report.inc, cosmic: report.cosmic.take });
     if (s.hist.length > 40) s.hist.shift(); s.inc = {};
     s.hourly.last = hc; s.hourly.cur = []; s.sampT = 0;
     for (let i = 0; i < s.heat.length; i++) s.heat[i] = Math.floor(s.heat[i] * 0.7);
@@ -6034,6 +6085,7 @@
     CAL, dayBits, worksOn, setCell, copyRota, swapRota, cover, calHoles, fillHoles, planWeek, hasScheduler, makeRequest, answerRequest, requestHoles, callInOptions, callIn, calMorning, calNight, syncShift, halvesOf, doublesOf, sickOn,
     PROB, PROBLEMS, PROB_IDS, spawnProblem, probChoices, handleProblem, ignoreProblem, stepProblems, probCap, setStanding, standingFor, tap, tapOptions, needsFix,
     COUPON, COSMIC, couponToday, couponMult, scheduleCoupon, cancelCoupon, couponMorning, isCosmic,
+    cosmicPrice, setCosmicPrice, cosmicAt, cosmicFair, cosmicHype, cosmicOver, cosmicCrowd, cosmicReport, // the cosmic price (Dec 12 2026)
     // Dec 8 2026: lane reservations, calendar holes
     LB, lbStats, estGame, bookLen, lenText, clockHM, findLaneSlot, laneFree, laneNextFree, laneBusyTo, moveBooking, bookingFix, stuckBookings, laneTimeline, stepLaneBook, phoneCall, lbS, lbById, lbDay, laneOkFor, laneKeeper, lbClose, ctrLanes, deskBook,
     fillHole, holeText,
