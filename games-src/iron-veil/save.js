@@ -18,7 +18,7 @@
  *    ("Your newest save was damaged, so we loaded the one from 2 min ago") and the good copy is put back as the save.
  *    A cleared save ({ payload: null } with a date) is never brought back from a backup; clearLocal clears them too.
  *  - Writes are flushed at once when the page is hidden (visibilitychange) or closed (pagehide).
- *  - A small "✓ Saved" pill shows top-centre for about 1.2 s after a write, at most once every 8 s. It never takes
+ *  - A small "✓ Saved" pill shows top-centre for about 1.2 s after a write, at most once every 30 s. It never takes
  *    taps and moves down past any button under it. GameSave.tick = false turns it off in a game that shows its own;
  *    players turn it off for every game in the shelf's "You" sheet (localStorage arcade:savetick:off).
  *  - If the browser won't store anything (private tab, blocked or full storage), one warning per session says
@@ -268,7 +268,7 @@
   let tickAt = 0, tickT = null;
   function savedTick() {
     if (tickOff() || !onScreen()) return;
-    const now = Date.now(); if (now - tickAt < 8000) return; tickAt = now;
+    const now = Date.now(); if (now - tickAt < 30000) return; tickAt = now;
     try {
       injectCss();
       let el = document.getElementById('gsTick');

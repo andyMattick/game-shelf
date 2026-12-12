@@ -39,7 +39,7 @@
    - What `save.js` does for every game: keeps the last 3 saves as backups (`arcade:savebak:<prefix>:0..2`, one rotated
      in at most every 30 s; `loadLocal` falls back through them when the save is damaged and says so on screen, and
      `clearLocal` clears them); flushes on `visibilitychange` (hidden) and `pagehide`; shows a small "✓ Saved" pill
-     top-centre after a write (about 1.2 s, at most once every 8 s, never takes taps, moves down past buttons; off with
+     top-centre after a write (about 1.2 s, at most once every 30 s, never takes taps, moves down past buttons; off with
      `GameSave.tick = false` in a game that shows its own, or for every game from the shelf's You sheet, which sets
      `arcade:savetick:off`); and warns once per session when the browser won't store anything ("Saving is off in this
      browser: use a normal (not private) tab"; `GameSave.warn = false` in a game with its own warning).
