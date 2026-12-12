@@ -1012,7 +1012,7 @@
       root.requestAnimationFrame(frame);
     }
     let hlDirty = true, wasFight = false;
-    const DEST = { attack: [235, 70, 50], take: [255, 150, 60], load: [120, 210, 255], unload: [120, 210, 255], raid: [255, 120, 80], move: [255, 214, 100], loose: [170, 110, 255], order: [235, 70, 50], decoy: [232, 200, 120], react: [120, 200, 140] };
+    const DEST = { attack: [235, 70, 50], take: [255, 150, 60], load: [120, 210, 255], unload: [120, 210, 255], raid: [255, 120, 80], move: [255, 214, 100], loose: [170, 110, 255], order: [235, 70, 50], decoy: [232, 200, 120], react: [120, 200, 140], full: [120, 116, 104] };
     const WXTINT = { snow: [244, 248, 255], rain: [84, 100, 112], storm: [52, 60, 80] }, WXA = { snow: 0.42, rain: 0.26, storm: 0.3 };
     function updatePal() {
       hlDirty = false; palData.fill(0); const pulse = 0.5 + 0.5 * Math.sin(t * 4);
@@ -1391,7 +1391,7 @@
         else { ctx.beginPath(); ctx.moveTo(px, y + r + 10); ctx.lineTo(px - 7, y + r - 2); ctx.lineTo(px + 7, y + r - 2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }
         ctx.beginPath(); ctx.arc(px, y, r, 0, TAU); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = `800 ${smallPin ? 11 : 13}px ${FONT}`; ctx.fillText(glyph, px, y + 1); return { x: px, y: py, r, p }; };
-      const PIN = { attack: ['#d93a2b', '⚔'], take: ['#e2702a', '⚑'], load: ['#2a8fc4', '⇣'], unload: ['#2a8fc4', '⇡'], raid: ['#c4502a', '✸'], move: ['#c99a2e', '➜'], loose: ['#8a5cd6', '?'], order: ['#d93a2b', '✎'], decoy: ['#b08a2e', '✎'], react: ['#3e8f5a', '➜'] };
+      const PIN = { attack: ['#d93a2b', '⚔'], take: ['#e2702a', '⚑'], load: ['#2a8fc4', '⇣'], unload: ['#2a8fc4', '⇡'], raid: ['#c4502a', '✸'], move: ['#c99a2e', '➜'], loose: ['#8a5cd6', '?'], order: ['#d93a2b', '✎'], decoy: ['#b08a2e', '✎'], react: ['#3e8f5a', '➜'], full: ['#6f6a5a', '⊘'] };
       if (ui.dests) for (const d of ui.dests) { const pp = PIN[d.type] || PIN.move; pin(d.to, pp[0], pp[1], ui.dests.length > 8 && d.type === 'move'); }
       if (ui.marks) for (const x of ui.marks) pin(x, ui.markGlyph ? (ui.markCol || '#c99a2e') : '#c99a2e', ui.markGlyph || '✚', ui.marks.length > 6);
       // what the intercept told the defender: targets (with the size when known), where attacks start, suspects

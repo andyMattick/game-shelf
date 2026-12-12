@@ -1402,7 +1402,7 @@
    * itself on its own screen; when everyone is sealed each side opens its plan, and check() refuses a plan that doesn't
    * match its seal (or cracked orders that don't match the first plan). So a saved game or an online room holds only
    * hashes, "done" marks and, once published, the cracked orders. */
-  const CODEBREAK = { stn: 5, slots: 5, plain: 3, floor: 1 };   // the one place to tune it: the most stations (dice) a side uses; how many orders are numbered; the level a single crack reads at with Signals off; the lowest level a cracked order shows
+  const CODEBREAK = { stn: 5, slots: 5, maxOrders: 5, plain: 3, floor: 1 };   // the one place to tune it: the most stations (dice) a side uses; how many orders are numbered; the most orders a player's plan may hold (decoys count; keep it at slots or below so every order can be cracked); the level a single crack reads at with Signals off; the lowest level a cracked order shows
   /* Codebreaking in simultaneous rounds (Andy, Dec 8, 19:02: "you have to buy the stations in order to break any
    * codes. 1 cracks 1 of the codes (roll a dice to see which one), 2 cracks 2, etc with a 6 meaning you don't crack any
    * ...up to 5 stations"; 19:17: "if you roll 2 on the same line, you get code breaker next level on that line"): no
@@ -1410,6 +1410,10 @@
    * the war's dice. The enemy side's orders are numbered 1-5 in a fixed order (a hash of the war, the round and the
    * order): one list for the whole enemy side; with two enemy players, numbers 1, 3, 5 are the first player's 1st, 2nd
    * and 3rd orders and 2, 4 the second's. A die cracks the order with its number, if there is one; a 6 cracks nothing.
+   * Dec 12, 07:52 (Andy: "only have 5 orders at a time to make them all crackable"): an order is one start place → one
+   * target with every unit going that way (simOrders), a plan holds at most CODEBREAK.maxOrders of them (decoys count),
+   * each plan's orders are numbered 1-5 on their own, and a die cracks the order with its number in EVERY enemy plan
+   * (with two enemy players, one die can crack two orders: the same share of the enemy's orders as against one player).
    * The order is read on the Signals ladder (0-5, as the Take-turns telegram): with Signals on at the side's own
    * codebreaking level, with Signals off at level 3; each matching die after the first (a pair, a triple) reads that
    * order one level deeper, up to 5, and a cracked order never shows below level 1. */
@@ -1427,15 +1431,16 @@
   // plan's main blow (blacked out); 3 every target and its size; 4 + the kinds of troops (and a bombing raid);
   // 5 everything (the units, and mines dropped)
   function crackRead(o, L, main) {
-    const q = { pw: o.pw, from: o.from, lvl: L };
+    // level 1: where it comes from (up to 3 start places, else the regions); 5 adds every unit and its start
+    const q = { pw: o.pw, from: o.from, lvl: L }; if (o.froms) { if (o.froms.length <= 3) q.froms = o.froms.slice(); else q.region = o.region.slice(); }
     if (L >= 3 || (L === 2 && !main)) q.to = o.to; else if (L === 2) q.gar = 1;
     if (L >= 2 && main) q.big = 1;
     if (L >= 3) q.size = sizeOf(tot(o.u));
-    if (L >= 4) { q.cats = [...new Set(Object.keys(o.u).map(CAT))].sort(); if (o.raid) q.raid = 1; }
-    if (L >= 5) { q.u = Object.assign({}, o.u); if (o.mine) q.mine = 1; }
+    if (L >= 4) { q.cats = [...new Set(Object.keys(o.u).map(CAT))].sort(); if (o.raid) q.raid = 1; if (o.sea) q.sea = 1; }
+    if (L >= 5) { q.u = Object.assign({}, o.u); if (o.mine) q.mine = 1; if (o.parts) q.parts = o.parts.map(p => ({ from: p.from, u: Object.assign({}, p.u) })); }
     return q;
   }
-  const SIM_STEPS = ['sbuy', 'splan', 'srevise'];
+  const SIM_STEPS = ['sbuy', 'splan', 'srevise', 'sreinf'];
   const canon = x => Array.isArray(x) ? '[' + x.map(canon).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}' : JSON.stringify(x === undefined ? null : x);
   function simHash(plan, salt) {
     const s = String(salt == null ? '' : salt) + '|' + canon(plan); let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -1457,7 +1462,7 @@
     simWait(st, 'buy');
   }
   function simWait(st, kind) {
-    st.step = kind === 'buy' ? 'sbuy' : kind === 'plan' ? 'splan' : 'srevise';
+    st.step = kind === 'buy' ? 'sbuy' : kind === 'plan' ? 'splan' : kind === 'reinf' ? 'sreinf' : 'srevise';
     st.sr.wait = { kind, who: st.players.map((p, i) => i).filter(i => seatAlive(st, i)), seal: {}, open: {}, opening: false };
     fx(st, 'sphase', { ph: kind, round: st.round });
     if (!st.sr.wait.who.length) simAllSealed(st);
@@ -1491,11 +1496,28 @@
   }
   function planInfo(s, pw, a) {
     if (s.seatPlan != null && !s.players[s.seatPlan].powers.includes(pw)) return 'Those aren\'t your units.';
+    if (s.reinf && nodes(s)[a.to] && !nodes(s)[a.to].sea && (!friendly(s, s.own[a.to], pw) || unitsAt(s, a.to).some(q => isEnemy(s, q.pw, pw)))) return REINF_HOLD;
+    if (s.reinf && planHostile(s, pw, a)) return 'Reinforcements only move into your own side\'s land: no attacks.';
     const keep = s.step; s.step = planHostile(s, pw, a) ? 'combat' : 'noncombat';
     if (s.ev) s.ev.halt = s.halt && s.halt[pw] != null ? s.halt[pw] : -1;
     let info; try { info = moveInfo(s, pw, a); } finally { s.step = keep; }
     if (typeof info !== 'string' && info.units.some(q => q.k === 'tpt' && q.ul)) return 'A transport that has landed its troops stays where it is this round.';
+    if (s.reinf && typeof info !== 'string') return reinfError(s, pw, a, info) || info;
     return info;
+  }
+  // the Reinforce step (Andy, Dec 12, 07:55: "after both sides battle, you can pull up reinforcements from the back to
+  // the front, but they don't fight"): land units and planes that neither moved nor fought this round move into land
+  // their own side holds with no enemy in it; no boarding or landing from the sea, ships stay
+  const REINF_HOLD = 'Reinforcements only move into land your side already holds: never into empty, neutral or enemy land.';
+  function reinfError(s, pw, a, info) {
+    const N = nodes(s), to = a.to;
+    if (info.kind === 'load' || info.kind === 'unload') return 'Troops don\'t board ships or land from the sea while reinforcing.';
+    if (info.units.some(q => isSea(q.k))) return 'Ships stay where they are while reinforcing: only land units and planes move up.';
+    if (N[to].sea) return 'Reinforcements end on land your side holds (planes too: no carriers).';
+    // (Andy, Dec 12: "only into friendly lands, not empty": land your side already holds, never empty, neutral or enemy
+    // land, so a reinforcement never takes a territory)
+    if (!friendly(s, s.own[to], pw) || unitsAt(s, to).some(q => isEnemy(s, q.pw, pw))) return REINF_HOLD;
+    return null;
   }
   // make a planned move on the copy, and note each unit's legs (rec: id -> { legs })
   function planMove(s, pw, a, info, rec) {
@@ -1510,8 +1532,8 @@
     touch(s);
   }
   // play a seat's whole plan on its copy: { proj, rec, err, i (the move that failed) }
-  function simProject(st, seat, plan) {
-    const s = simBase(st, seat), rec = new Map(), mine = st.players[seat].powers;
+  function simProject(st, seat, plan, base) {
+    const s = base || simBase(st, seat), rec = new Map(), mine = st.players[seat].powers;
     const list = plan && Array.isArray(plan.moves) ? plan.moves : null;
     if (!list) return { err: 'No moves.', proj: s, rec };
     if (list.length > 150) return { err: 'That\'s enough moves.', proj: s, rec };
@@ -1525,15 +1547,100 @@
     return { proj: s, rec };
   }
   // add a move to a draft plan (a: { from, to, u } or { ids }, raid): { plan } or an error
-  function simAddMove(st, seat, plan, pw, a) {
-    const r = simProject(st, seat, plan); if (r.err) return r.err;
+  function simAddMove(st, seat, plan, pw, a, kind) {
+    const r = simProject(st, seat, plan, kind === 'reinf' ? simReinfBase(st, seat) : null); if (r.err) return r.err;
     const b = Object.assign({ t: 'move' }, a), info = planInfo(r.proj, pw, b); if (typeof info === 'string') return info;
     const m = { pw, from: a.from, to: a.to, ids: info.units.map(q => q.id) }; if (a.raid) m.raid = 1; if (a.mine) m.mine = a.mine;
-    return { plan: Object.assign({}, plan, { moves: (plan.moves || []).concat([m]) }) };
+    const out = Object.assign({}, plan, { moves: (plan.moves || []).concat([m]) });
+    if (!r.proj.reinf) { const e = simOrdersCapError(st, seat, out); if (e) return e; }
+    return { plan: out };
+  }
+  // the base a seat's Reinforce plan is played on: units that moved (in an order, a clash or a retreat) or fought this
+  // round, and new units, have no moves left; decoys never moved, so their units are free
+  function simReinfBase(st, seat) {
+    const s = simBase(st, seat), go = (st.sr && st.sr.go) || {}; s.reinf = 1;
+    for (const u of s.u) if (go[u.id] || u.fought || u.on != null) u.mv = K[u.k].mv;
+    return s;
+  }
+  // ---------- orders (Andy, Dec 12, 07:52 and 07:53) ----------
+  /* An order is one start place → one target with every unit going that way: each unit that moves goes from where it
+   * starts to where it ends up, and all the units of a plan with the same start and end are one order (a tank that
+   * goes A → B and on to C is in order A → C; troops that board at A and land at B are in A → B, their transport in
+   * its own sea order). A plan holds at most CODEBREAK.maxOrders orders, decoys included. Each carries a label:
+   * Definite (plan.lab[key] = 'D': can't be cancelled, redirected or shrunk in the revise), Maybe (the default) or
+   * Decoy (plan.decoys: named units at a real start and a target they could reach, but it never happens; its units stay
+   * free). The enemy's codebreakers never learn the label. */
+  const okey = (f, t) => f + '>' + t;
+  // where a unit's order goes: the end of its first attack leg (a plane that strikes and flies back is still an attack
+  // on its target), else where it ends up
+  function legTarget(rc, q) { const h = rc.legs.find(l => l.hostile); if (!h) return q.at; return h.kind === 'unload' ? h.to : h.path ? h.path[h.path.length - 1] : q.at; }
+  // the orders of a plan (Andy, Dec 12, 10:35: "an order is choosing 5 countries, anyone that can make it can be part of
+  // that order"): one order a target (a territory or a sea zone), with every unit whose move ends there (or whose
+  // first attack leg does), from any start. Troops that land on B bring their transport (and warships ending in the sea
+  // zone they land from) into order B. Each start is a group ({ from, ids, u }). Decoys are orders that never happen.
+  function simOrders(st, seat, plan, r) {
+    const out = [], by = new Map(), lab = (plan && plan.lab) || {}, moves = (plan && plan.moves) || [];
+    if (moves.length) {
+      r = r || simProject(st, seat, plan);
+      const info = new Map(), tgt = new Map(), zoneTo = new Map(), still = [];
+      for (const [id, rc] of r.rec) { const q = byId(r.proj, id); if (!q || !rc.legs.length) continue; info.set(id, { f: rc.legs[0].from, t: legTarget(rc, q), q, rc }); tgt.set(id, legTarget(rc, q)); }
+      for (const [id, x] of info) { const U = x.rc.legs.find(l => l.kind === 'unload'); if (!U) continue; x.land = 1; if (!zoneTo.has(U.from)) zoneTo.set(U.from, U.to);
+        if (U.t != null) { if (info.has(U.t)) { tgt.set(U.t, U.to); info.get(U.t).land = 1; } else if (!still.some(z => z.id === U.t)) still.push({ id: U.t, at: U.from, to: U.to }); } }
+      for (const [id, x] of info) if (isSea(x.q.k) && !x.land && zoneTo.has(x.t)) { tgt.set(id, zoneTo.get(x.t)); x.land = 1; }
+      moves.forEach((m, i) => { for (const id of m.ids || []) {
+        const x = info.get(id); if (!x) continue; const t = tgt.get(id); if (x.f === t && !x.land) continue;
+        const k = String(t); let o = by.get(k);
+        if (!o) { o = { key: k, to: t, ids: [], mi: [], lab: lab[k] === 'D' ? 'D' : 'M', raid: 0, mine: 0, sea: 0, g: new Map() }; by.set(k, o); out.push(o); }
+        if (!o.ids.includes(id)) { o.ids.push(id); if (x.q.raid) o.raid = 1; if (x.land) o.sea = 1; const g = o.g.get(x.f) || (o.g.set(x.f, []), o.g.get(x.f)); g.push(id); }
+        if (!o.mi.includes(i)) { o.mi.push(i); if (m.mine) o.mine = 1; }
+      } });
+      // a transport that stayed put while its troops boarded and landed joins their order too
+      for (const z of still) { const o = by.get(String(z.to)); if (o && byId(st, z.id) && !out.some(p => p.ids.includes(z.id))) { o.ids.push(z.id); const g = o.g.get(z.at) || (o.g.set(z.at, []), o.g.get(z.at)); g.push(z.id); } }
+    }
+    for (const o of out) {
+      const l = o.ids.map(id => byId(st, id)).filter(Boolean); o.pw = l.length ? leadOf(l) : moves[o.mi[0]].pw; o.u = count(l);
+      o.parts = [...o.g].map(([f, ids]) => ({ from: f, ids, u: count(ids.map(id => byId(st, id)).filter(Boolean)) })).sort((a, b) => tot(b.u) - tot(a.u) || a.from - b.from);
+      o.from = o.parts[0].from; o.froms = o.parts.map(p => p.from); delete o.g;
+    }
+    for (const d of (plan && Array.isArray(plan.decoys) ? plan.decoys : [])) {
+      if (!d) continue; const l = (d.ids || []).map(id => byId(st, id)).filter(Boolean), u = count(l);
+      out.push({ key: String(d.to), from: d.from, to: d.to, froms: [d.from], parts: [{ from: d.from, ids: (d.ids || []).slice(), u }], pw: d.pw, ids: (d.ids || []).slice(), mi: [], lab: 'X', decoy: 1, raid: d.raid ? 1 : 0, mine: 0, sea: 0, u });
+    }
+    return out;
+  }
+  const CAP_MSG = () => `${CODEBREAK.maxOrders} orders already: add to one of your orders, or cancel one.`;
+  function simOrdersCapError(st, seat, plan, r) {
+    const os = simOrders(st, seat, plan, r), N = nodes(st), real = new Set(os.filter(o => !o.decoy).map(o => o.key));
+    for (const o of os) if (o.decoy && real.has(o.key)) return `${N[o.to].name} is a decoy's target: a real order can't go there too.`;
+    if (os.length > CODEBREAK.maxOrders) return CAP_MSG();
+    return null;
+  }
+  // a plan's decoys and labels: every decoy names units of this seat really at its start, going somewhere they could go
+  function simDecoysError(st, seat, plan) {
+    const ds = plan.decoys, mine = st.players[seat].powers, N = nodes(st);
+    if (plan.lab != null && (typeof plan.lab !== 'object' || Array.isArray(plan.lab) || Object.keys(plan.lab).some(k => plan.lab[k] !== 'D' || !/^\d+$/.test(k)))) return 'That label is broken.';
+    if (ds == null) return null; if (!Array.isArray(ds) || ds.length > CODEBREAK.maxOrders) return 'That decoy is broken.';
+    const seen = new Set(), s = simBase(st, seat);
+    for (const d of ds) {
+      if (!d || !mine.includes(d.pw) || !Array.isArray(d.ids) || !d.ids.length || !N[d.from] || !N[d.to]) return 'That decoy is broken.';
+      const k = String(d.to); if (seen.has(k)) return 'One decoy a target.'; seen.add(k);
+      if (d.ids.some(id => { const q = byId(st, id); return !q || q.pw !== d.pw || q.at !== d.from; })) return 'A decoy names units that are really at its start.';
+      const a = { t: 'move', from: d.from, to: d.to, ids: d.ids }; if (d.raid) a.raid = true;
+      const info = planInfo(s, d.pw, a); if (typeof info === 'string') return 'A decoy must look like a real order: ' + info;
+    }
+    return null;
+  }
+  // the revise after the codebreakers: Definite orders stay (more units may join), decoys stay decoys and none are added
+  function simReviseError(st, seat, plan1, plan) {
+    const N = nodes(st), o1 = simOrders(st, seat, plan1), o2 = simOrders(st, seat, plan), by2 = new Map(o2.map(o => [o.key, o]));
+    for (const o of o1) if (o.lab === 'D') { const n = by2.get(o.key); if (!n || n.decoy || n.lab !== 'D' || o.ids.some(id => !n.ids.includes(id))) return `Definite orders can't be changed: → ${N[o.to].name}.`; }
+    const d1 = new Set(o1.filter(o => o.decoy).map(o => o.key));
+    for (const o of o2) { if (o.decoy && !d1.has(o.key)) return 'Decoys go in the first plan: the codebreakers have already listened.'; if (!o.decoy && d1.has(o.key)) return 'A decoy never happens: it can\'t become a real order.'; }
+    return null;
   }
   // keep the moves that are still allowed, in order (after one is taken back, the ones that needed it drop out too)
-  function simFilterMoves(st, seat, moves) {
-    const s = simBase(st, seat), rec = new Map(), out = [], mine = st.players[seat].powers;
+  function simFilterMoves(st, seat, moves, kind) {
+    const s = kind === 'reinf' ? simReinfBase(st, seat) : simBase(st, seat), rec = new Map(), out = [], mine = st.players[seat].powers;
     for (const m of moves || []) {
       if (!m || !mine.includes(m.pw) || !Array.isArray(m.ids)) continue;
       const ids = m.ids.filter(id => { const u = byId(s, id); return u && u.pw === m.pw && u.at === m.from; }); if (!ids.length) continue;
@@ -1577,7 +1684,8 @@
   function simPlanError(st, seat, kind, plan) {
     if (!plan || typeof plan !== 'object') return 'No plan.';
     if (kind === 'buy') return simBuyProject(st, seat, plan).err || null;
-    if (kind === 'plan' || kind === 'revise') { const r = simProject(st, seat, plan); return r.err || simOrdersError(st, seat, plan, r); }
+    if (kind === 'plan' || kind === 'revise') { const r = simProject(st, seat, plan); return r.err || simOrdersError(st, seat, plan, r) || simDecoysError(st, seat, plan) || simOrdersCapError(st, seat, plan, r); }
+    if (kind === 'reinf') return simProject(st, seat, { moves: plan.moves || [] }, simReinfBase(st, seat)).err || null;
     if (kind === 'clashend') { const c = st.sr.cend; if (!c) return 'No clash to settle.'; const wSeat = st.ctrl[c.win === 'A' ? c.A : c.D]; if (seat === wSeat) return plan.go === 'on' || plan.go === 'stay' ? null : 'Carry on or stay?'; return c.opts.includes(plan.to) ? null : 'Fall back to a place next to where you started, of your own, not either side of the clash.'; }
     if (kind === 'decide') { const b = st.battle; if (!b || (plan.go !== 'fight' && plan.go !== 'retreat')) return 'Press on or pull back?'; const side = st.ctrl[b.A] === seat ? 'A' : 'D'; return plan.go === 'retreat' && !simCanRetreat(st, b, side) ? 'Those units can\'t pull back.' : null; }
     return 'No plan.';
@@ -1588,17 +1696,16 @@
   // order (never the dice), as many as the enemy side's codebreakers manage (crackCount). Public once sealed.
   function simLeak(st, seat, plan) {
     const tm = st.players[seat].team, foe = tm === 'axis' ? 'allies' : 'axis';
-    const cracks = diceCracks(((st.sr && st.sr.dice) || {})[foe]), side = st.players.map((p, i) => i).filter(i => st.players[i].team === tm && seatAlive(st, i)), k = Math.max(1, side.length), me = side.indexOf(seat);
-    const list = ((plan && plan.moves) || []).map((m, i) => {
-      const u = {}; for (const id of m.ids || []) { const q = byId(st, id); if (q) u[q.k] = (u[q.k] || 0) + 1; }
-      return { pw: m.pw, from: m.from, to: m.to, u, raid: m.raid ? 1 : 0, mine: m.mine ? 1 : 0, key: hsh(st.gid, st.round, seat, m.from, m.to, (m.ids || [])[0] | 0, i, 97) };
-    }).filter(o => tot(o.u));   // a move that drops mines is cracked like any other (and gives the minefield away)
+    const cracks = diceCracks(((st.sr && st.sr.dice) || {})[foe]);
+    // every order of the plan, decoys too, in the same shape (the label never goes in): a decoy reads like a real order
+    const b = B(st), reg = fs => [...new Set(fs.map(x => b.sector[x]).filter(i => i >= 0).map(i => b.sectors[i]))].sort();
+    const list = simOrders(st, seat, plan || {}).map(o => ({ pw: o.pw, from: o.from, froms: o.froms, region: reg(o.froms), parts: o.parts, to: o.to, u: o.u, raid: o.raid, mine: o.mine, sea: o.sea ? 1 : 0, key: hsh(st.gid, st.round, seat, o.to, Math.min(...o.ids.map(Number)) | 0, 97) })).filter(o => tot(o.u));   // a move that drops mines is cracked like any other (and gives the minefield away)
     list.sort((a, b) => a.key - b.key);
     // the main blow: the biggest order (level 2 blacks out its target)
     let big = null; for (const o of list) if (!big || tot(o.u) > tot(big.u)) big = o;
-    // this seat's orders numbered within its side's list; the dice that point at them, each read at its level
+    // this plan's orders numbered 1-5 (at most 5, so all can be cracked); a die cracks its number in every enemy plan
     const out = [];
-    for (const c of cracks) { if ((c.v - 1) % k !== me) continue; const o = list[Math.floor((c.v - 1) / k)]; if (!o) continue; const q = crackRead(o, crackLevel(st, foe, c.n), o === big); q.v = c.v; q.n = c.n; out.push(q); }
+    for (const c of cracks) { const o = list[c.v - 1]; if (!o) continue; const q = crackRead(o, crackLevel(st, foe, c.n), o === big); q.v = c.v; q.n = c.n; out.push(q); }
     return out;
   }
 
@@ -1623,7 +1730,7 @@
       if (a.t === 'leak') {
         if (!w.leaking || sr.leak[seat] != null) return 'Nothing to send now.';
         if (!Array.isArray(a.leak) || a.leak.length > CODEBREAK.slots) return 'That intercept is broken.';
-        for (const o of a.leak) if (!o || !st.players[seat].powers.includes(o.pw) || !nodes(st)[o.from] || (o.to != null && !nodes(st)[o.to]) || !(o.lvl >= 1 && o.lvl <= MAX_LVL) || (o.u != null && (typeof o.u !== 'object' || Object.keys(o.u).some(k => !K[k] || !(o.u[k] >= 1))))) return 'That intercept is broken.';
+        for (const o of a.leak) if (!o || (o.froms != null && (!Array.isArray(o.froms) || o.froms.length > 3 || o.froms.some(x => !nodes(st)[x]))) || (o.region != null && (!Array.isArray(o.region) || o.region.some(x => typeof x !== 'string'))) || (o.parts != null && (!Array.isArray(o.parts) || o.parts.some(p => !p || !nodes(st)[p.from] || typeof p.u !== 'object'))) || !st.players[seat].powers.includes(o.pw) || !nodes(st)[o.from] || (o.to != null && !nodes(st)[o.to]) || !(o.lvl >= 1 && o.lvl <= MAX_LVL) || (o.u != null && (typeof o.u !== 'object' || Object.keys(o.u).some(k => !K[k] || !(o.u[k] >= 1))))) return 'That intercept is broken.';
         return null;
       }
       if (a.t === 'unseal') return !w.opening && !w.leaking && w.seal[seat] != null ? null : 'Nothing to take back.';
@@ -1634,6 +1741,9 @@
         if (w.kind === 'revise') {
           if (simHash(a.plan1, a.salt1) !== sr.s1[seat]) return 'That isn\'t the first plan you sealed.';
           if (canon(simLeak(st, seat, a.plan1)) !== canon(sr.leak[seat] || [])) return 'The cracked orders don\'t match the first plan.';
+          const e1 = simPlanError(st, seat, 'plan', a.plan1); if (e1) return 'The first plan: ' + e1;
+          const e = simPlanError(st, seat, 'revise', a.plan); if (e) return e;
+          return simReviseError(st, seat, a.plan1, a.plan);
         }
         return simPlanError(st, seat, w.kind, a.plan);
       }
@@ -1677,8 +1787,7 @@
       for (const tm of ['axis', 'allies']) { const n = stationDice(st, tm); sr.dice[tm] = []; for (let i = 0; i < n; i++) sr.dice[tm].push(d6(st)); }
       for (const tm of ['axis', 'allies']) if (P.some(p => p.team === tm) && sr.dice[tm].length) { const d = sr.dice[tm], c = diceCracks(d), six = d.filter(v => v === 6).length; log(st, `📡 ${tm === 'axis' ? 'Axis' : 'Allied'} intercept stations roll ${d.join(', ')}${c.length ? ': ' + c.map(x => `order ${x.v} at level ${crackLevel(st, tm, x.n)}${x.n === 2 ? ' (a pair)' : x.n === 3 ? ' (a triple)' : x.n > 3 ? ` (${x.n} of a kind)` : ''}`).join(', ') : ''}${six ? `; ${six === 1 ? 'a 6' : six + ' sixes'} missed` : ''}.`, null); }
       fx(st, 'dice', { round: st.round, dice: JSON.parse(JSON.stringify(sr.dice)) });
-      const side = tm => st.players.map((p, i) => i).filter(i => st.players[i].team === tm && seatAlive(st, i));
-      for (const s of w.who) { const tm = st.players[s].team, foe = tm === 'axis' ? 'allies' : 'axis', k = Math.max(1, side(tm).length), me = side(tm).indexOf(s); if (!diceHits(sr.dice[foe]).some(v => (v - 1) % k === me)) sr.leak[s] = []; }
+      for (const s of w.who) { const tm = st.players[s].team, foe = tm === 'axis' ? 'allies' : 'axis'; if (!diceHits(sr.dice[foe]).length) sr.leak[s] = []; }
       w.leaking = true;
       if (w.who.every(s => sr.leak[s] != null)) simIntel(st);
       return;
@@ -1689,9 +1798,10 @@
   // a cracked order in words, at its level ("4 infantry Kiev → Smolensk" at level 5)
   function crackText(st, o) {
     const N = nodes(st), W = { S: 'small', M: 'medium', L: 'large' };
-    if (o.to == null && !o.gar) return `an attack from ${N[o.from].name} (target unreadable) [level ${o.lvl}]`;
+    if (o.to == null && !o.gar) return `an attack from ${o.region ? o.region.join(' and ') : (o.froms || [o.from]).map(x => N[x].name).join(', ')} (target unreadable) [level ${o.lvl}]`;
     const what = o.u ? desc(o.u) : o.size ? `a ${W[o.size]} force${o.cats ? ' (' + o.cats.map(c => CAT_NAME[c]).join(' and ') + ')' : ''}` : 'an attack';
-    return `${what} ${N[o.from].name} → ${o.to != null ? N[o.to].name : '█████ (the main blow)'}${o.raid ? ' (bombing raid)' : ''} [level ${o.lvl}]`;
+    const from = o.parts ? o.parts.map(p => `${desc(p.u)} from ${N[p.from].name}`).join(', ') : o.region ? 'from ' + o.region.join(' and ') : 'from ' + (o.froms || [o.from]).map(x => N[x].name).join(', ');
+    return o.parts ? `${N[o.to].name} ← ${from}${o.raid ? ' (bombing raid)' : ''}${o.sea ? ' (by sea)' : ''} [level ${o.lvl}]` : `${o.size ? what + ' ' : ''}${from} → ${o.to != null ? N[o.to].name : '█████ (the main blow)'}${o.raid ? ' (bombing raid)' : ''}${o.sea ? ' (by sea)' : ''} [level ${o.lvl}]`;
   }
   function simIntel(st) {
     const sr = st.sr, w = sr.wait, P = POW(st), N = nodes(st);
@@ -1710,6 +1820,7 @@
     const w = st.sr.wait;
     if (w.kind === 'buy') return simBuyReveal(st);
     if (w.kind === 'revise') return simReveal(st);
+    if (w.kind === 'reinf') return simReinfReveal(st);
     if (w.kind === 'decide') return simDecided(st);
     if (w.kind === 'clashend') return clashEnded(st);
   }
@@ -1757,6 +1868,7 @@
     }
     const n = Object.values(sr.plans).reduce((x, l) => x + l.length, 0);
     log(st, `The orders are opened: ${n} move${n === 1 ? '' : 's'}, all at once.`, null, true);
+    for (const s of w.who) { const ds = (w.open[s].plan.decoys || []); if (ds.length) log(st, `🎭 ${st.players[s].name}'s decoy${ds.length === 1 ? '' : 's'} never happen${ds.length === 1 ? 's' : ''}: ${ds.map(d => `${N[d.from].name} → ${N[d.to].name}`).join(', ')}.`, seatPw(st, s), false); }
     fx(st, 'reveal', { round: st.round, plans: JSON.parse(JSON.stringify(sr.plans)) });
     sr.stage = 'clash'; sr.q = simClashes(st);
     if (sr.q.length) log(st, `Border clashes: ${sr.q.map(c => `${N[c.at].name}–${N[c.to].name}`).join(', ')}.`, null, true);
@@ -1789,7 +1901,7 @@
       if (sr.stage === 'clash') { simMoveAll(st); sr.stage = 'mines'; if (startMineCheck(st, u => u.id in sr.go && !u.mined, () => true, 'sim')) return; continue; }
       if (sr.stage === 'mines') { sr.stage = 'sea'; sr.q = simSeaBattles(st); simListBattles(st); continue; }
       if (sr.stage === 'sea') { simLandings(st); simCaptures(st); sr.stage = 'land'; sr.q = simLandBattles(st); simListBattles(st); continue; }
-      if (sr.stage === 'land') { sr.stage = 'end'; return simEndRound(st); }
+      if (sr.stage === 'land') { if (st.opts.reinforce === false) { sr.stage = 'end'; return simEndRound(st); } sr.stage = 'reinf'; return simWait(st, 'reinf'); }
       return;
     }
   }
@@ -1985,6 +2097,21 @@
   }
   // planes that attacked fly home: to where they planned to land, else where they took off, else the nearest place
   // they can still reach (land held since the round began, or room on a carrier); with nowhere to land they are lost
+  // ---------- 5. Reinforce: everyone's sealed moves up to the front, all at once (no battles) ----------
+  function simReinfReveal(st) {
+    const sr = st.sr, w = sr.wait, N = nodes(st), done = []; sr.wait = null; st.step = 'sbattle';
+    for (const s of w.who) {
+      const plan = (w.open[s] && w.open[s].plan) || {}, r = simProject(st, s, { moves: plan.moves || [] }, simReinfBase(st, s)); if (r.err || !(plan.moves || []).length) continue;
+      for (const q of r.proj.u) { if (!r.rec.has(q.id)) continue; const u = byId(st, q.id); if (!u) continue; u.at = q.at; u.on = null; u.mv = q.mv; }
+      done.push([s, plan.moves]);
+    }
+    touch(st);
+    for (const [s, moves] of done) {
+      for (const m of moves) { const l = m.ids.map(id => byId(st, id)).filter(Boolean); if (l.length) fx(st, 'move', { pw: m.pw, from: m.from, to: m.to, path: [m.to], u: count(l), cargo: {}, mode: 'move', caps: [], simul: true, after: snap(st, [m.from, m.to]) }); }
+      log(st, `🚚 ${st.players[s].name} brings up reinforcements: ${moves.map(m => `${desc(count(m.ids.map(id => byId(st, id)).filter(Boolean)))} ${N[m.from].name} → ${N[m.to].name}`).join('; ')}.`, seatPw(st, s), false);
+    }
+    sr.stage = 'end'; simEndRound(st);
+  }
   function simLandPlanes(st) {
     const N = nodes(st), P = POW(st);
     const fits = (u, y) => landingOK(st, u.pw, y, u.k, y === u.at ? 0 : 1) && (!N[y].sea || y !== u.at || unitsAt(st, y).filter(q => q.k === 'ftr' && friendly(st, q.pw, u.pw)).length <= unitsAt(st, y).filter(q => q.k === 'cv' && friendly(st, q.pw, u.pw)).length * 2);
@@ -2045,7 +2172,7 @@
     XCOST, DECOY_COST, MAX_LVL, CAT, CAT_NAME, SIZE_N, sizeOf, decoyCost, orderPool, orderTargets, decoyTargets, decoyFromOK, attacksOf, buildTel, reactorFor, attackTarget, offOrders,
     reactSources, reactDests, reactUnits, reactLeft, REACT, wxSet, wxAt, airDist, eraOf, specialError, mainDefender, battleBonus, hsh,
     // simultaneous rounds
-    CODEBREAK, SIM_STEPS, crackCount, simHash, simActors, simBase, simProject, simAddMove, simFilterMoves, simBuyProject, simPlanError, simLeak, simCanRetreat, simRetreatTo, planHostile, canon, placeOn: doPlace,
+    CODEBREAK, SIM_STEPS, crackCount, simOrders, simOrdersCapError, simDecoysError, simReviseError, simReinfBase, simHash, simActors, simBase, simProject, simAddMove, simFilterMoves, simBuyProject, simPlanError, simLeak, simCanRetreat, simRetreatTo, planHostile, canon, placeOn: doPlace,
     // barbed wire and mines
     MINE, mineHash, wireOf, wireError, stayers, mineZones, mineMoveError, surface, ACE, WINS, aceLevel, aceBonus, nextWins,
     DRAW_W, drawKinds, ensureDraws, pickFor, freePickError, clashThird, stations, diceHits, diceCracks, crackBase, crackLevel, crackRead, crackText };

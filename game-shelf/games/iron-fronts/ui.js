@@ -10,7 +10,7 @@
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
-  const STEP_NAME = { buy: 'Buy', orders: 'Orders', react: 'Intercept', combat: 'Combat move', battle: 'Battles', noncombat: 'Non-combat', place: 'Place', sbuy: 'Buy & place', splan: 'Plan', srevise: 'Codebreakers', sbattle: 'Battles' };
+  const STEP_NAME = { buy: 'Buy', orders: 'Orders', react: 'Intercept', combat: 'Combat move', battle: 'Battles', noncombat: 'Non-combat', place: 'Place', sbuy: 'Buy & place', splan: 'Plan', srevise: 'Codebreakers', sreinf: 'Reinforce', sbattle: 'Battles' };
 
   const adapter = Net.detect();
   const ME = Net.clientId(adapter.kind === 'local');
@@ -404,8 +404,8 @@
 
   // ---------- selection and highlights ----------
   const myUnits = (st, x) => E.unitsAt(st, x).filter(u => u.pw === st.turn);
-  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.step === 'combat' && u.k === 'aa') && !((st.step === 'noncombat' || st.step === 'plan') && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
-  const cargoHere = (st, x) => myUnits(st, x).filter(u => u.on != null && (() => { const t = st.u.find(q => q.id === u.on); return t && !t.ul; })());
+  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.reinf && E.isSea(u.k)) && !(st.step === 'combat' && u.k === 'aa') && !((st.step === 'noncombat' || st.step === 'plan') && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
+  const cargoHere = (st, x) => st.reinf ? [] : myUnits(st, x).filter(u => u.on != null && (() => { const t = st.u.find(q => q.id === u.on); return t && !t.ul; })());
   const selectable = (st, x) => (st.step === 'combat' || st.step === 'noncombat' || st.step === 'plan') && (movable(st, x).length > 0 || cargoHere(st, x).length > 0);
   function defaultSel(st, x) {
     const u = {}; for (const q of movable(st, x)) u[q.k] = (u[q.k] || 0) + 1;
@@ -540,7 +540,7 @@
 
   // ---------- the orders dock ----------
   const btn = (text, cls, fn, disabled) => { const b = el('button', 'btn ' + (cls || ''), text); b.onclick = fn; if (disabled) b.disabled = true; return b; };
-  const row = items => { const r = el('div', 'acts'); items.forEach(x => r.appendChild(x)); return r; };
+  const row = items => { const r = el('div', 'acts'); items.forEach(x => { if (x) r.appendChild(x); }); return r; };
   const unitsHTML = (u, pw, size) => KINDS.filter(k => u[k] > 0).map(k => `<span title="${esc(K[k].name)}"><img alt="${esc(K[k].one)}" src="${icon(k, pw, size || 44)}">${u[k]}</span>`).join('') || '<small>none</small>';
   const stepTag = (st, pw) => `<span class="step" style="--c:${P()[pw].hex}">${STEP_NAME[st.step] || ''}</span>`;
   function renderDock() { renderDock0(); renderAway(); renderCoach(); tourHi(); }
@@ -980,6 +980,7 @@
     buy: ['Buy & place', 'Round {r}: buy and place', 'Everyone at once. Your buys stay secret until all are done.'],
     plan: ['Plan', 'Plan your moves', 'In secret. Your orders go out in code.'],
     revise: ['Revise plan', 'Revise your plan', 'The intercept stations rolled. Change your plan, then Done.'],
+    reinf: ['Reinforce', 'Reinforce: move troops up to the front', 'They won\'t fight this round. Everyone moves at once, in secret.'],
     decide: ['Press on?', 'Press on or pull back?', 'Both sides decide at once.'],
     clashend: ['Border clash', 'After the clash', 'The winner chooses; the loser falls back.']
   };
@@ -998,7 +999,8 @@
     if (!D[key]) {
       if (kind === 'buy') D.buy = { plan: { buy: {}, place: [] }, salt: newSalt() };
       else if (kind === 'plan') D.plan = { plan: { moves: [] }, salt: newSalt() };
-      else if (kind === 'revise') D.revise = { plan: Object.assign({ moves: D.plan ? E.simFilterMoves(st, seat, D.plan.plan.moves) : [] }, D.plan && D.plan.plan.build ? { build: D.plan.plan.build.slice() } : {}, D.plan && D.plan.plan.clear ? { clear: D.plan.plan.clear.slice() } : {}), salt: newSalt() };
+      else if (kind === 'revise') D.revise = { plan: Object.assign({ moves: D.plan ? E.simFilterMoves(st, seat, D.plan.plan.moves) : [] }, D.plan && D.plan.plan.build ? { build: D.plan.plan.build.slice() } : {}, D.plan && D.plan.plan.clear ? { clear: D.plan.plan.clear.slice() } : {}, D.plan && D.plan.plan.lab ? { lab: Object.assign({}, D.plan.plan.lab) } : {}, D.plan && D.plan.plan.decoys ? { decoys: JSON.parse(JSON.stringify(D.plan.plan.decoys)) } : {}), salt: newSalt() };
+      else if (kind === 'reinf') D.reinf = { plan: { moves: [] }, salt: newSalt() };
       else if (kind === 'clashend') D[key] = { plan: {}, salt: newSalt() };
       else D[key] = { plan: { go: 'fight' }, salt: newSalt() };
     }
@@ -1011,8 +1013,8 @@
     const w = myWait(st); if (!w || w.kind === 'decide' || w.opening || S.curtain != null) return st;
     const d = draftFor(st, S.viewer, w.kind), key = st.gid + ':' + st.v + ':' + S.viewer + ':' + w.kind + ':' + E.canon(d.plan);
     if (simViewC.key !== key) {
-      const r = w.kind === 'buy' ? E.simBuyProject(st, S.viewer, d.plan) : E.simProject(st, S.viewer, d.plan);
-      const v = r.proj; v.fx = st.fx; v.fxq = st.fxq; v.log = st.log; simViewC = { key, v };
+      const r = w.kind === 'buy' ? E.simBuyProject(st, S.viewer, d.plan) : w.kind === 'reinf' ? E.simProject(st, S.viewer, d.plan, E.simReinfBase(st, S.viewer)) : E.simProject(st, S.viewer, d.plan);
+      const v = r.proj; v.fx = st.fx; v.fxq = st.fxq; v.log = st.log; simViewC = { key, v, r };
     }
     const v = simViewC.v, mine = st.players[S.viewer].powers;
     v.turn = S.simPw != null && mine.includes(S.simPw) ? S.simPw : seatPw(st, S.viewer);
@@ -1020,11 +1022,14 @@
   }
   function simSeal(seat) {
     const st = S.game, w = st.sr.wait, d = draftFor(st, seat, w.kind), pw = seatPw(st, seat);
-    const e = E.simPlanError(st, seat, w.kind, d.plan); if (e) { toast(e); Snd.bad(); return; }
+    const p1 = w.kind === 'revise' ? firstPlan(st, seat) : null;
+    const e = E.simPlanError(st, seat, w.kind, d.plan) || (p1 ? E.simReviseError(st, seat, p1, d.plan) : null); if (e) { toast(e); Snd.bad(); return; }
     saveDrafts(); clearSel();
     const a = { t: 'seal', h: E.simHash(d.plan, d.salt) };   // the cracked orders follow, after the stations' dice
     commit(pw, a);
   }
+  // the first plan this screen sealed this round (the revise may not change its Definite orders)
+  const firstPlan = (st, seat) => { const D = S.drafts[st.gid + ':' + st.round + ':' + seat]; return D && D.plan && st.sr && st.sr.s1 && E.simHash(D.plan.plan, D.plan.salt) === st.sr.s1[seat] ? D.plan.plan : null; };
   // everyone is done: open this seat's plan (it happens by itself)
   function simOpen(seat) {
     const st = S.game, w = st.sr.wait, D = S.drafts[st.gid + ':' + st.round + ':' + seat] || {}, ce = st.sr.cend, key = w.kind === 'decide' ? decideKey(st) : w.kind === 'clashend' ? 'clashend:' + (ce ? ce.at + ':' + ce.to : '') : w.kind, d = D[key];
@@ -1137,16 +1142,17 @@
   // a cracked order in words, at its level (level 5 reads like "4 infantry Kiev → Smolensk")
   function crackWords(st, o) {
     const N = E.nodes(st), nm = x => esc(N[x].name), to = o.to != null ? nm(o.to) : '█████';
-    if (o.u) return `${esc(E.desc(o.u))} ${nm(o.from)} → ${to}`;
-    const what = o.size ? `a ${SIZE_WD[o.size]} force${o.cats ? ' (' + o.cats.map(c => E.CAT_NAME[c]).join(' and ') + ')' : ''}` : 'an attack';
-    return o.to == null && !o.gar ? `${what} from ${nm(o.from)} (target unreadable)` : `${what} ${nm(o.from)} → ${to}${o.gar ? ' (the main blow)' : ''}`;
+    const fromW = o.region ? `from ${o.region.map(esc).join(' and ')}` : `from ${(o.froms || [o.from]).map(nm).join(', ')}`;
+    if (o.u) return `${o.parts ? o.parts.map(p => `${esc(E.desc(p.u))} from ${nm(p.from)}`).join(', ') : esc(E.desc(o.u))} → ${to}${o.sea ? ' (by sea)' : ''}`;
+    const what = o.size ? `a ${SIZE_WD[o.size]} force${o.cats ? ' (' + o.cats.map(c => E.CAT_NAME[c]).join(' and ') + (o.sea ? ', by sea' : '') + ')' : ''}` : 'an attack';
+    return o.to == null && !o.gar ? `${what} ${fromW} (target unreadable)` : `${what} ${fromW} → ${to}${o.gar ? ' (the main blow)' : ''}`;
   }
   // the telegram's five lines for one order (the Signals ladder); the lines above its level stay blacked out
   function crackLadder(st, o) {
     const N = E.nodes(st), U = x => (N[x].vc || N[x].name).toUpperCase();
-    return [['FROM', U(o.from)], ['TARGET', o.to != null ? U(o.to) + (o.big ? ' · MAIN BLOW' : '') : o.gar ? '█████ · MAIN BLOW' : null],
-      ['SIZE', o.size ? SIZE_WD[o.size].toUpperCase() + ' FORCE' : null], ['TROOPS', o.cats ? o.cats.map(c => E.CAT_NAME[c].toUpperCase()).join(' + ') + (o.raid ? ' · BOMBING RAID' : '') : null],
-      ['UNITS', o.u ? E.desc(o.u).toUpperCase() + (o.mine ? ' · DROPS MINES' : '') : null]].map((r, i) => ({ k: r[0], v: i < o.lvl ? r[1] : null }));
+    return [['FROM', o.region ? o.region.join(' + ').toUpperCase() : (o.froms || [o.from]).map(U).join(', ')], ['TARGET', o.to != null ? U(o.to) + (o.big ? ' · MAIN BLOW' : '') : o.gar ? '█████ · MAIN BLOW' : null],
+      ['SIZE', o.size ? SIZE_WD[o.size].toUpperCase() + ' FORCE' : null], ['TROOPS', o.cats ? o.cats.map(c => E.CAT_NAME[c].toUpperCase()).join(' + ') + (o.raid ? ' · BOMBING RAID' : '') + (o.sea ? ' · BY SEA' : '') : null],
+      ['UNITS', o.u ? (o.parts ? o.parts.map(p => E.desc(p.u).toUpperCase() + ' FROM ' + U(p.from)).join('; ') : E.desc(o.u).toUpperCase()) + (o.mine ? ' · DROPS MINES' : '') : null]].map((r, i) => ({ k: r[0], v: i < o.lvl ? r[1] : null }));
   }
   // what a side's dice did: "order 3 cracked at level 4 (a pair); the 6 missed"
   function diceResult(st, tm) {
@@ -1333,19 +1339,20 @@
     return D;
   }
   // the groups of a stage: one place's stack of the pass's kinds at a time (units not yet given an order)
+  const reinfReach = (v, pw, x, u) => { const N = E.nodes(v); for (let y = 0; y < N.length; y++) if (y !== x && !N[y].sea && typeof E.moveInfo(v, pw, { t: 'move', from: x, to: y, u }) !== 'string') return true; return false; };
   function stageGroups(v, pw, si, skipIds) {
     const N = E.nodes(v), D = frontDist(v, pw), out = [], keep = v.turn; v.turn = pw;
     for (const pass of STAGES[si].passes) {
       const g = [];
-      for (let x = 0; x < N.length; x++) { const u = {}; for (const q of movable(v, x)) if (pass.includes(q.k) && !(skipIds && skipIds.has(q.id))) u[q.k] = (u[q.k] || 0) + 1; if (tot(u)) g.push({ x, u, pw, d: D[x] }); }
-      g.sort((a, b) => a.d - b.d || N[a.x].name.localeCompare(N[b.x].name)); out.push(...g);
+      for (let x = 0; x < N.length; x++) { const u = {}; for (const q of movable(v, x)) if (pass.includes(q.k) && !(skipIds && skipIds.has(q.id))) u[q.k] = (u[q.k] || 0) + 1; if (tot(u) && !(v.reinf && !reinfReach(v, pw, x, u))) g.push({ x, u, pw, d: D[x] }); }   // (Reinforce: only groups with somewhere to go, e.g. not troops on an island)
+      g.sort((a, b) => (v.reinf ? b.d - a.d : a.d - b.d) || N[a.x].name.localeCompare(N[b.x].name)); out.push(...g);   // (Reinforce: from the back first)
     }
     v.turn = keep; return out;
   }
   // the view and powers the stages work on: a simultaneous round's plan (its projected board), or your turn
   function stageCtx() {
     const st = S.game; if (!st) return null;
-    if (st.sr) { const w = myWait(st); if (!w || w.opening || w.seal[S.viewer] != null || (w.kind !== 'plan' && w.kind !== 'revise')) return null; const d = draftFor(st, S.viewer, w.kind), ids = new Set(); for (const m of d.plan.moves) for (const id of m.ids) ids.add(id); return { st, v: simView(st), pws: simPws(st), ids, revise: w.kind === 'revise' }; }
+    if (st.sr) { const w = myWait(st); if (!w || w.opening || w.seal[S.viewer] != null || (w.kind !== 'plan' && w.kind !== 'revise' && w.kind !== 'reinf')) return null; const d = draftFor(st, S.viewer, w.kind), ids = new Set(); for (const m of d.plan.moves) for (const id of m.ids) ids.add(id); return { st, v: simView(st), pws: simPws(st), ids, revise: w.kind === 'revise', reinf: w.kind === 'reinf' }; }
     if ((st.step === 'combat' || st.step === 'noncombat') && canAct()) return { st, v: st, pws: [st.turn], ids: null };
     return null;
   }
@@ -1385,7 +1392,7 @@
       if (!S.stg || !all[S.stg.si] || (!all[S.stg.si].length && S.sel == null)) { const f = stageFirst(all, 0); S.stg = f >= 0 ? { si: f, gi: 0, act: null } : null; }
       const chips = el('div', 'stgChips');
       STAGES.forEach((sg, si) => { if (!all[si].length && !(S.stg && S.stg.si === si)) return; const on = S.stg && S.stg.si === si, b = el('button', 'stgChip' + (on ? ' on' : ''), `${sg.icon}<span class="nm"> ${sg.name}</span>${on && all[si].length ? ` <small>${Math.min(S.stg.gi + 1, all[si].length)}/${all[si].length}</small>` : all[si].length ? ` <small>${all[si].length}</small>` : ''}`); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', sg.title); b.onclick = () => stageGo(si, 0); chips.appendChild(b); });
-      if (!all.some(g => g.length)) chips.appendChild(el('span', 'stgNone', c.revise ? 'Every unit has an order. Tap ✕ on a move below to free its units.' : 'Every unit that can move has an order.'));
+      if (!all.some(g => g.length)) chips.appendChild(el('span', 'stgNone', c.reinf ? 'No more units can move up: those that moved or fought this round stay put.' : c.revise ? 'Every unit has an order. Tap ✕ on an order below to free its units.' : 'Every unit that can move has an order.'));
       bar.appendChild(chips);
       if (S.stg && all[S.stg.si].length) {
         const g = all[S.stg.si], si = S.stg.si, nextSi = stageFirst(all, si + 1), prevSi = stageFirst(all, si - 1, -1);
@@ -1448,22 +1455,109 @@
   }
   function clearSideInfo() { const h = $('#uInfoSide'); if (h) h.remove(); }
 
-  // the plan so far: every move with ✕ (cancel) and ↪ (send its units somewhere else); in the revise step SEEN moves say so
-  function planList(st, seat, w, d, panel) {
-    const N = E.nodes(st), nm = x => esc(N[x].vc || N[x].name);
-    if (d.plan.moves.length) {
-      const list = el('div', 'olist');
-      const myTeam = st.players[seat].team, seenL = w.kind === 'revise' ? (st.sr.intel || []).filter(o => E.team(st, o.pw) === myTeam) : [];
-      if (w.kind === 'revise' || d.plan.moves.length > 1) list.appendChild(el('div', 'olH', `Your plan: ${d.plan.moves.length} move${d.plan.moves.length === 1 ? '' : 's'}. ✕ cancels one (its units get no order); ↪ sends them somewhere else.`));
-      d.plan.moves.forEach((m, i) => { const u = {}; for (const id of m.ids) { const q = st.u.find(z => z.id === id); if (q) u[q.k] = (u[q.k] || 0) + 1; } const hostile = E.planHostile(st, m.pw, m), seen = seenL.some(o => o.pw === m.pw && o.from === m.from && (o.to == null || o.to === m.to));
-        const b = el('span', 'och' + (hostile ? '' : ' mv') + (seen ? ' seen' : ''), `<b>${nm(m.from)} → ${nm(m.to)}</b><small>${esc(E.desc(u))}${m.raid ? ' · raid' : ''}${m.mine ? ' · 💣 mines' : ''}${seen ? ' · 👁 SEEN by the enemy: you may change it, but they already know your first plan' : ''}</small><button class="chg" aria-label="Send these units somewhere else">↪</button><button aria-label="Cancel this move">✕</button>`);
-        const [chg, x2] = b.querySelectorAll('button');
-        x2.onclick = () => { d.plan.moves = E.simFilterMoves(st, seat, d.plan.moves.filter((_, j) => j !== i)); saveDrafts(); toast(`Cancelled: ${E.nodes(st)[m.from].name} → ${E.nodes(st)[m.to].name}. Those units have no order now.`); refresh(); };
-        chg.onclick = () => { d.plan.moves = E.simFilterMoves(st, seat, d.plan.moves.filter((_, j) => j !== i)); saveDrafts(); S.simPw = m.pw; const v2 = simView(st); v2.turn = m.pw; const have = {}; for (const q of movable(v2, m.from)) have[q.k] = (have[q.k] || 0) + 1; const pick = {}; for (const k in u) if (have[k]) pick[k] = Math.min(u[k], have[k]); S.sel = m.from; S.selU = { u: pick, c: {} }; S.stg = S.stg ? Object.assign(S.stg, { act: null }) : null; if (R && R.focusNode) R.focusNode(m.from, 2.4); toast('Now tap the new place for them.'); refresh(); };
-        list.appendChild(b); });
-      panel.appendChild(list);
-    }
+  // ---- orders (Andy, Dec 12): at most 5 a plan, one line each, labelled Definite, Maybe or Decoy ----
+  const LAB = { D: ['✅', 'Definite', 'It happens; after the codebreakers you can add units but not change it.'], M: ['❔', 'Maybe', 'It happens unless you change it after the codebreakers.'], X: ['🎭', 'Decoy', 'It never happens: it only fools their codebreakers.'] };
+  const ordName = i => 'Order ' + String.fromCharCode(65 + i);   // letters, so nobody takes them for the secret numbers 1-5
+  const partsTxt = (st, o) => o.parts.map(p => `${E.nodes(st)[p.from].vc || E.nodes(st)[p.from].name}${o.parts.length > 1 ? ` (${plusDesc(p.u)})` : ''}`).join(', ');
+  const plusDesc = u => E.KINDS.filter(k => u[k]).map(k => `${u[k]} ${u[k] === 1 ? E.K[k].one : E.K[k].many}`).join(' + ') || 'nothing';
+  function tidyLabels(st, seat, plan) {
+    if (!plan.lab) return; const ks = new Set(E.simOrders(st, seat, plan).filter(o => !o.decoy).map(o => o.key));
+    for (const k of Object.keys(plan.lab)) if (!ks.has(k)) delete plan.lab[k]; if (!Object.keys(plan.lab).length) delete plan.lab;
   }
+  // change the draft only if the engine would take it (and the revise keeps every Definite order); else say why
+  function tryPlan(st, seat, w, d, fn, msg) {
+    const p2 = JSON.parse(JSON.stringify(d.plan)); try { fn(p2); } catch (err) { toast(typeof err === 'string' ? err : 'That can\'t be done now.'); Snd.bad(); return false; }
+    p2.moves = E.simFilterMoves(st, seat, p2.moves || [], w.kind); if (p2.decoys && !p2.decoys.length) delete p2.decoys; tidyLabels(st, seat, p2);
+    const p1 = w.kind === 'revise' ? firstPlan(st, seat) : null;
+    const e = E.simPlanError(st, seat, w.kind, p2) || (p1 ? E.simReviseError(st, seat, p1, p2) : null);
+    if (e) { toast(/Definite orders/.test(e) ? e + ' That change would break it.' : e); Snd.bad(); return false; }
+    d.plan = p2; saveDrafts(); if (msg) toast(msg); refresh(); return true;
+  }
+  const withoutIds = (moves, ids) => { const out = []; for (const m of moves) { const l = m.ids.filter(i => !ids.includes(i)); if (l.length) out.push(Object.assign({}, m, { ids: l })); } return out; };
+  // the plan so far, one line per order: what goes where, its label, ✕ (cancel) and ↪ (send those units somewhere
+  // else). In the revise step Definite orders are locked and orders the enemy cracked are marked SEEN.
+  function planList(st, seat, w, d, panel) {
+    const N = E.nodes(st), nm = x => esc(N[x].vc || N[x].name), MAX = E.CODEBREAK.maxOrders;
+    if (w.kind === 'reinf') {
+      if (!d.plan.moves.length) return;
+      const list = el('div', 'olist'); list.appendChild(el('div', 'olH', `Reinforcements: ${d.plan.moves.length} move${d.plan.moves.length === 1 ? '' : 's'}. They aren't orders (no limit, nothing to crack). ✕ takes one back.`));
+      d.plan.moves.forEach((m, i) => { const u = {}; for (const id of m.ids) { const q = st.u.find(z => z.id === id); if (q) u[q.k] = (u[q.k] || 0) + 1; }
+        const b = el('span', 'och mv', `<b>🚚 ${nm(m.from)} → ${nm(m.to)}</b><small>${esc(plusDesc(u))}</small><button aria-label="Take this move back">✕</button>`);
+        b.querySelector('button').onclick = () => tryPlan(st, seat, w, d, p => { p.moves = p.moves.filter((_, j) => j !== i); });
+        list.appendChild(b); });
+      panel.appendChild(list); return;
+    }
+    const os = E.simOrders(st, seat, d.plan), p1 = w.kind === 'revise' ? firstPlan(st, seat) : null;
+    const locked = new Set(p1 ? E.simOrders(st, seat, p1).filter(o => o.lab === 'D').map(o => o.key) : []);
+    if (!os.length) return;
+    const list = el('div', 'olist');
+    const myTeam = st.players[seat].team, seenL = w.kind === 'revise' ? (st.sr.intel || []).filter(o => E.team(st, o.pw) === myTeam) : [];
+    list.appendChild(el('div', 'olH', `<b class="oCount${os.length >= MAX ? ' full' : ''}">Orders ${os.length} of ${MAX}</b> ${w.kind === 'revise' ? 'Definite orders are locked (you may add units). ✕ cancels a Maybe, ↪ sends its units somewhere else.' : 'Tap a label: ✅ Definite, ❔ Maybe or 🎭 Decoy. ✕ cancels, ↪ sends the units somewhere else.'}`));
+    os.forEach((o, i) => {
+      // ↪ a group: take its units out of the order and pick them up again at their start, ready for a new target
+      const redo = part => { if (!tryPlan(st, seat, w, d, p => { p.moves = withoutIds(p.moves, part.ids); })) return; S.simPw = o.pw; const v2 = simView(st); v2.turn = o.pw; const have = {}; for (const q of movable(v2, part.from)) have[q.k] = (have[q.k] || 0) + 1; const pick = {}; for (const k in part.u) if (have[k]) pick[k] = Math.min(part.u[k], have[k]); S.sel = part.from; S.selU = { u: pick, c: {} }; S.stg = S.stg ? Object.assign(S.stg, { act: null }) : null; if (R && R.focusNode) R.focusNode(part.from, 2.4); toast('Now tap the new place for them.'); refresh(); };
+      const hostile = !o.decoy && E.planHostile(st, o.pw, { to: o.to, raid: o.raid }), seen = seenL.some(q => q.pw === o.pw && q.from === o.from && (q.to == null || q.to === o.to)), lk = locked.has(o.key);
+      const tag = o.decoy ? 'never happens' : hostile ? (o.raid ? 'bombing raid' : o.sea ? 'attack, with a landing' : 'attack') : o.sea ? 'landing on your own shore' : 'move';
+      const b = el('div', 'och ord' + (o.decoy ? ' decoy' : hostile ? '' : ' mv') + (seen ? ' seen' : '') + (lk ? ' lock' : ''));
+      b.innerHTML = `<div class="oTxt"><b>${ordName(i)} → ${nm(o.to)}: ${esc(plusDesc(o.u))}</b><small>from ${esc(partsTxt(st, o))} · ${LAB[o.lab][0]} ${LAB[o.lab][1]} · ${tag}${o.mine ? ' · 💣 mines' : ''}${seen ? ' · 👁 SEEN by the enemy: they already know your first plan' : ''}</small></div>`;
+      const ctl = el('div', 'oCtl');
+      if (lk) ctl.appendChild(el('span', 'oLock', '🔒 Definite: can\'t be changed'));
+      else {
+        const seg = el('div', 'oLab');
+        for (const L of ['D', 'M', 'X']) {
+          const on = o.lab === L, no = (w.kind === 'revise' && ((L === 'X') !== !!o.decoy)) || (L === 'X' && !o.decoy && (o.sea || o.parts.length > 1)), lb = el('button', 'oL' + (on ? ' on' : ''), LAB[L][0]);
+          lb.setAttribute('aria-pressed', on); lb.setAttribute('aria-label', `${LAB[L][1]}: ${LAB[L][2]}`); lb.title = `${LAB[L][1]}: ${LAB[L][2]}`;
+          if (no) { lb.classList.add('off'); lb.setAttribute('aria-disabled', 'true'); }
+          lb.onclick = () => {
+            if (on) return toast(`${LAB[L][0]} ${LAB[L][1]}: ${LAB[L][2]}`);
+            if (no && w.kind !== 'revise' && L === 'X') { toast('A decoy is one stack heading for its target. Cancel the groups you don\'t want first (✕ on a group), then tap 🎭.'); Snd.bad(); return; }
+            if (no) { toast(o.decoy ? 'A decoy never happens: it can\'t become a real order now.' : 'Decoys go in the first plan: the codebreakers have already listened.'); Snd.bad(); return; }
+            if (L === 'X') return tryPlan(st, seat, w, d, p => { p.moves = withoutIds(p.moves, o.ids); const pw = o.pw, ids = o.ids.filter(id => { const q = st.u.find(z => z.id === id); return q && q.pw === pw && q.at === o.from; }); (p.decoys = p.decoys || []).push(Object.assign({ pw, from: o.from, to: o.to, ids }, o.raid ? { raid: 1 } : {})); }, `🎭 The order → ${N[o.to].name} is now a decoy: it never happens, and its units are free for another order.`);
+            if (o.decoy) return tryPlan(st, seat, w, d, p => { p.decoys = (p.decoys || []).filter(q => q.to !== o.to); const r = E.simAddMove(st, seat, p, o.pw, Object.assign({ from: o.from, to: o.to, ids: o.ids }, o.raid ? { raid: true } : {})); if (typeof r === 'string') throw r; p.moves = r.plan.moves; if (L === 'D') p.lab = Object.assign({}, p.lab, { [o.key]: 'D' }); });
+            tryPlan(st, seat, w, d, p => { p.lab = Object.assign({}, p.lab); if (L === 'D') p.lab[o.key] = 'D'; else delete p.lab[o.key]; });
+          };
+          seg.appendChild(lb);
+        }
+        ctl.appendChild(seg);
+        const chg = el('button', 'chg', '↪'), x2 = el('button', '', '✕'); chg.setAttribute('aria-label', 'Send these units somewhere else'); x2.setAttribute('aria-label', 'Cancel this order');
+        if (o.decoy || o.parts.length > 1) chg.classList.add('hidden');   // several starts: ↪ and ✕ on each group below
+        x2.onclick = () => tryPlan(st, seat, w, d, p => { if (o.decoy) p.decoys = (p.decoys || []).filter(q => q.to !== o.to); else p.moves = withoutIds(p.moves, o.ids); }, `Cancelled: the order → ${N[o.to].name}. ${o.decoy ? 'The decoy is gone.' : 'All its units stay where they are, with no order.'}`);
+        // ↪ a group: take its units out of the order and pick them up again at their start, ready for a new target
+        chg.onclick = () => redo(o.parts[0]);
+        ctl.appendChild(chg); ctl.appendChild(x2);
+      }
+      b.appendChild(ctl);
+      // an order from several starts: one row a group, each with ↪ (send it elsewhere) and ✕ (it gets no order)
+      if (!o.decoy && o.parts.length > 1) for (const part of o.parts) {
+        const gr = el('div', 'oGrp', `<span>from <b>${nm(part.from)}</b>: ${esc(plusDesc(part.u))}</span>`);
+        const stays = !part.ids.some(id => d.plan.moves.some(m => m.ids.includes(id)));   // a transport that stays put while its troops board and land
+        if (stays) gr.appendChild(el('small', '', 'carries the troops'));
+        else if (!lk) { const c2 = el('button', 'chg', '↪'), x3 = el('button', '', '✕'); c2.setAttribute('aria-label', 'Send this group somewhere else'); x3.setAttribute('aria-label', 'Take this group out of the order');
+          c2.onclick = () => redo(part);
+          x3.onclick = () => tryPlan(st, seat, w, d, p => { p.moves = withoutIds(p.moves, part.ids); }, `The group from ${N[part.from].name} is out of the order → ${N[o.to].name}: it stays where it is.`);
+          gr.appendChild(c2); gr.appendChild(x3); }
+        b.appendChild(gr);
+      }
+      list.appendChild(b);
+    });
+    panel.appendChild(list);
+  }
+  // the order a tap on this target would join (its key), or null when it would make a new one
+  function capState(st, seat, d) {
+    const os = E.simOrders(st, seat, d.plan), keys = new Set(os.map(o => o.key));
+    return { n: os.length, full: os.length >= E.CODEBREAK.maxOrders, keys };
+  }
+  // at the cap: which of the lit targets would need a new order (asked of the engine, so landings and orders that run on
+  // are judged exactly as the plan check will judge them); cached per plan and selection
+  let fullC = { key: null, set: null };
+  function fullTargets(st, seat, d, v, ds) {
+    const key = E.canon(d.plan) + '|' + S.sel + '|' + JSON.stringify(S.selU) + '|' + S.simPw + '|' + ds.map(q => q.to).join(',');
+    if (fullC.key === key) return fullC.set;
+    const set = new Set(), cap = /orders already/;
+    for (const q of ds) { const a = q.raid && S.stg && S.stg.act === 'raid' ? q.raid : q.a; if (!a) continue; const r = E.simAddMove(st, seat, d.plan, S.simPw, { from: a.from, to: a.to, u: a.u, raid: a.raid }, 'plan'); if (typeof r === 'string' && cap.test(r)) set.add(q.to); }
+    fullC = { key, set }; return set;
+  }
+  function startOf(x) { const c = simViewC.r, v = simViewC.v; if (!c || !v || !S.selU) return x; for (const q of movable(v, x)) if (S.selU.u[q.k]) { const rc = c.rec.get(q.id); return rc && rc.legs.length ? rc.legs[0].from : x; } return x; }
   function simPlanDock(st, seat, hint, panel) {
     const w = st.sr.wait, d = draftFor(st, seat, w.kind), v = simView(st), N = E.nodes(st);
     simPwPick(st, panel); const pw = S.simPw; v.turn = pw;
@@ -1474,35 +1568,50 @@
       const mv = {}; for (const q of movable(v, x)) mv[q.k] = (mv[q.k] || 0) + 1;
       const cg = {}; for (const q of cargoHere(v, x)) cg[q.k] = (cg[q.k] || 0) + 1;
       const dsAll = dests(v), ds = dsAll.filter(q => actOK(q, S.stg && S.stg.act)), att = ds.filter(q => q.type === 'attack').length, take = ds.filter(q => q.type === 'take').length;
-      hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'revise' ? '<b>Revise:</b> your moves are listed below (✕ cancels, ↪ changes). ' : ''}From <b>${esc(N[x].name)}</b>: ${tot(S.selU.u) || tot(S.selU.c) ? esc(E.desc(Object.assign({}, S.selU.u, S.selU.c))) + '.' : 'pick units.'} ${ds.length ? (S.stg && S.stg.act ? 'Now tap a highlighted place.' : `Tap where they go${att ? ' (red: attack)' : ''}${take ? ' (orange: take empty land)' : ''}.`) : 'Nowhere to go with these.'}`;
+      const cs = w.kind === 'reinf' ? null : capState(st, seat, d);
+      hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'reinf' ? '<b>Reinforce: move troops up to the front. They won\'t fight this round.</b> ' : `<b class="oCount${cs.full ? ' full' : ''}">Orders ${cs.n} of ${E.CODEBREAK.maxOrders}</b>${cs.full ? ': grey places would need a new order; add to one of yours or cancel one.' : ''} ${w.kind === 'revise' ? '<b>Revise:</b> your orders are listed below. ' : ''}`}From <b>${esc(N[x].name)}</b>: ${tot(S.selU.u) || tot(S.selU.c) ? esc(E.desc(Object.assign({}, S.selU.u, S.selU.c))) + '.' : 'pick units.'} ${ds.length ? (S.stg && S.stg.act ? 'Now tap a highlighted place.' : `Tap where they go${att ? ' (red: attack)' : ''}${take ? ' (orange: take empty land)' : ''}.`) : 'Nowhere to go with these.'}`;
       stageBar(panel, v, pw, dsAll);
       if (w.kind === 'revise') { planList(st, seat, w, d, panel); simIntelBox(st, panel); }
+      if (w.kind === 'reinf') planList(st, seat, w, d, panel);
       const ch = () => { renderDock(); R.setState(simView(S.game), viewPowers(), uiFor(S.game)); };
       if (tot(mv)) panel.appendChild(steppers(v, pw, mv, S.selU.u, ch));
       if (tot(cg)) panel.appendChild(steppers(v, pw, cg, S.selU.c, ch, 'cargo'));
-      if (tot(S.selU.u)) {
+      if (tot(S.selU.u) && w.kind !== 'reinf') {
         const v2 = Object.assign({}, v, { step: 'combat' }), opts2 = Help.attackOptions(v2, pw, x, S.selU.u).slice(0, 4);
         if (opts2.length) { const box = el('div', 'aopts'); box.appendChild(el('div', 'aoH', 'The odds against what is there now (the enemy moves too)')); for (const o of opts2) { const b = el('button', 'aopt' + (o.empty ? ' take' : ''), `<b>${esc(N[o.to].name)}${o.vc ? ' ★' : ''}</b><span>${o.empty ? (N[o.to].sea ? 'sink the transports' : 'empty now') : `<i>${Math.round(o.win * 100)}%</i> to win`}</span><small>${o.empty ? (o.value ? `+$${o.value} a round` : '') : `you lose ~$${Math.round(o.aLoss)} · they lose ~$${Math.round(o.dLoss)}`}</small>`); b.dataset.to = o.to; b.onclick = () => actTap(S.game, o.to); box.appendChild(b); } panel.appendChild(box); }
       }
       const extra = [];
       // barbed wire: troops that stay put here build it (or clear the enemy's)
-      if (!N[x].sea && E.friendly(st, st.own[x], pw)) {
+      if (w.kind !== 'reinf' && !N[x].sea && E.friendly(st, st.own[x], pw)) {
         const wt = E.wireOf(st, x), mineT = st.players[seat].team, k = wt && wt !== mineT ? 'clear' : !wt ? 'build' : null, on = k && (d.plan[k] || []).includes(x);
         if (k && (!staged() || !S.stg || STAGES[S.stg.si].id === 'ground' || on)) extra.push(btn(on ? (k === 'build' ? '🚧 Wire ordered ✓' : '✂ Clearing ✓') : (k === 'build' ? '🚧 Wire here' : '✂ Clear enemy wire'), on ? 'go' : '', () => { const p2 = JSON.parse(JSON.stringify(d.plan)); p2[k] = (p2[k] || []).filter(q => q !== x); if (!on) p2[k].push(x); const e = E.simPlanError(st, seat, w.kind, p2); if (e && !on) { toast(e); Snd.bad(); return; } d.plan = p2; saveDrafts(); refresh(); }));
       }
       // mines: ships moving out of a sea zone may drop them there
-      if (N[x].sea && movable(v, x).some(u => E.isSea(u.k) && u.k !== 'tpt')) extra.push(btn(S.dropMine ? '💣 Drop mines: on' : '💣 Drop mines as they leave', S.dropMine ? 'go' : '', () => { S.dropMine = !S.dropMine; renderDock(); }));
-      panel.appendChild(row([btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; S.dropMine = false; refresh(); })].concat(extra, [el('span', 'grow'), done])));
+      if (w.kind !== 'reinf' && N[x].sea && movable(v, x).some(u => E.isSea(u.k) && u.k !== 'tpt')) extra.push(btn(S.dropMine ? '💣 Drop mines: on' : '💣 Drop mines as they leave', S.dropMine ? 'go' : '', () => { S.dropMine = !S.dropMine; renderDock(); }));
+      // (Reinforce with nothing moved yet: Skip reinforcing in Back's place, so Done stays on the same line on a phone)
+      const skipR = w.kind === 'reinf' && !d.plan.moves.length;
+      if (skipR) extra.push(btn('Skip reinforcing', 'ghost', () => { d.plan = { moves: [] }; saveDrafts(); simSeal(seat); }));
+      panel.appendChild(row([skipR ? null : btn('Back', 'ghost small', () => { S.sel = null; S.selU = null; S.dropMine = false; refresh(); })].concat(extra, [el('span', 'grow'), done])));
       return;
     }
-    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). Then Done. <span class="more">Intercept stations: the enemy rolls <b>${nC}</b> ${nC === 1 ? 'die' : 'dice'} against your orders, you roll <b>${myC}</b>. Planes that attack fly home after the battle.</span>` : `${(n => `<b>Your codebreakers cracked ${n} enemy order${n === 1 ? '' : 's'}.</b> You can still change your plan: send more troops, or cancel moves. Press Done when ready.`)((st.sr.intel || []).filter(o => E.team(st, o.pw) !== st.players[seat].team).length)} <span class="more"><b style="color:#7fd0f0">🔓 Blue:</b> enemy orders you cracked. <b style="color:#f0b86a">👁 Orange:</b> yours they cracked.</span>`}`;
+    if (w.kind === 'reinf') return reinfDock(st, seat, w, d, v, pw, hint, panel, done);
+    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). Up to ${E.CODEBREAK.maxOrders} orders; more units for the same place and target join that order. Then Done. <span class="more">Intercept stations: the enemy rolls <b>${nC}</b> ${nC === 1 ? 'die' : 'dice'} against your orders, you roll <b>${myC}</b>. Planes that attack fly home after the battle.</span>` : `${(n => `<b>Your codebreakers cracked ${n} enemy order${n === 1 ? '' : 's'}.</b> You can still change your plan: send more troops, or cancel moves. Press Done when ready.`)((st.sr.intel || []).filter(o => E.team(st, o.pw) !== st.players[seat].team).length)} <span class="more"><b style="color:#7fd0f0">🔓 Blue:</b> enemy orders you cracked. <b style="color:#f0b86a">👁 Orange:</b> yours they cracked.</span>`}`;
     // revise: your plan (✕ / ↪) and the stages to add moves first, then what the codebreakers rolled and cracked
     if (w.kind === 'revise') { planList(st, seat, w, d, panel); stageBar(panel, v, pw, null); simIntelBox(st, panel); }
     else { stageBar(panel, v, pw, null); planList(st, seat, w, d, panel); }
     const works = (d.plan.build || []).map(x => ['build', x]).concat((d.plan.clear || []).map(x => ['clear', x]));
     if (works.length) { const list = el('div', 'olist'); for (const [k, x] of works) { const b = el('span', 'och mv', `<b>${k === 'build' ? '🚧 Wire' : '✂ Clear wire'}: ${nm(x)}</b><small>troops stay put</small><button aria-label="Take this order back">✕</button>`); b.querySelector('button').onclick = () => { d.plan[k] = d.plan[k].filter(q => q !== x); saveDrafts(); refresh(); }; list.appendChild(b); } panel.appendChild(list); }
     const src = simSources(v);
-    panel.appendChild(row([btn('Clear all', 'ghost small', () => { d.plan.moves = []; saveDrafts(); refresh(); }, !d.plan.moves.length), el('span', 'odds', `${d.plan.moves.length} move${d.plan.moves.length === 1 ? '' : 's'} planned${src.length ? '' : ' · nothing else can move'}`), el('span', 'grow'), done]));
+    const cs = capState(st, seat, d), clear = () => tryPlan(st, seat, w, d, p => { p.moves = []; delete p.lab; delete p.decoys; });
+    // (the revise has no "clear all": each Maybe has its own ✕, and the row keeps Done beside the counter on a phone)
+    panel.appendChild(row([w.kind === 'revise' ? null : btn('Clear all', 'ghost small', clear, !cs.n), el('span', 'odds', `<b class="oCount${cs.full ? ' full' : ''}">Orders ${cs.n} of ${E.CODEBREAK.maxOrders}</b>${src.length ? '' : ' · nothing else can move'}`), el('span', 'grow'), done]));
+  }
+  // ---- 5. Reinforce (Andy, Dec 12, 07:55): move up units that didn't move or fight; they don't fight this round ----
+  function reinfDock(st, seat, w, d, v, pw, hint, panel, done) {
+    hint.innerHTML = `${stepTag2(st, 'reinf', pw)}<b>Reinforce: move troops up to the front. They won't fight this round.</b> <span class="more">Units that didn't move or fight can go into your own land (planes land there too). Everyone moves at once, in secret. These aren't orders: no limit, nothing to crack.</span>`;
+    stageBar(panel, v, pw, null); planList(st, seat, w, d, panel);
+    const skip = btn('Skip reinforcing', 'ghost', () => { d.plan = { moves: [] }; saveDrafts(); simSeal(seat); });
+    panel.appendChild(row([d.plan.moves.length ? btn('Clear all', 'ghost small', () => tryPlan(st, seat, w, d, p => { p.moves = []; })) : skip, el('span', 'odds', d.plan.moves.length ? `${d.plan.moves.length} move${d.plan.moves.length === 1 ? '' : 's'} up` : 'No moves yet'), el('span', 'grow'), done]));
   }
   // the places with units this seat can still move (any of its powers)
   function simSources(v) {
@@ -1520,8 +1629,9 @@
     }
     if (S.sel != null) {
       v.turn = S.simPw; const act = S.stg && S.stg.act, dd = dests(v).find(q => q.to === id && actOK(q, act));
+      if (dd && w.kind !== 'reinf') { const cs = capState(st, seat, d); if (cs.full && fullTargets(st, seat, d, v, dests(v).filter(q => actOK(q, act))).has(id)) { toast(`${E.CODEBREAK.maxOrders} orders already: add to one of your orders, or cancel one.`); Snd.bad(); return true; } }
       if (dd) {
-        const add = a => { const mi = S.dropMine && E.nodes(st)[a.from].sea ? { salt: newSalt() } : null; const r = E.simAddMove(st, seat, d.plan, S.simPw, Object.assign({ from: a.from, to: a.to, u: a.u, raid: a.raid }, mi ? { mine: mi } : {}));
+        const add = a => { const mi = S.dropMine && E.nodes(st)[a.from].sea && w.kind !== 'reinf' ? { salt: newSalt() } : null; const r = E.simAddMove(st, seat, d.plan, S.simPw, Object.assign({ from: a.from, to: a.to, u: a.u, raid: a.raid }, mi ? { mine: mi } : {}), w.kind);
           if (mi && typeof r !== 'string') { if (E.simPlanError(st, seat, w.kind, r.plan)) { toast('Only warships drop mines (not transports).'); delete r.plan.moves[r.plan.moves.length - 1].mine; } else addMineSecret(st, seat, a.from, mi.salt); } S.dropMine = false; if (typeof r === 'string') { toast(r); Snd.bad(); return; } d.plan = r.plan; draftFor(st, seat, w.kind).plan = r.plan; S.sel = null; S.selU = null; if (staged()) S.stgAdv = true; saveDrafts(); Snd.pick(); refresh(); };
         if (act === 'raid' && dd.raid) { add(dd.raid); return true; }
         if (act && dd.a) { add(dd.a); return true; }
@@ -1546,7 +1656,9 @@
       orders.push({ from: o.from, to: o.to, n: theirs ? n : (o.u ? tot(o.u) : ''), cracked: theirs, seen: !theirs, kind: theirs ? 'intercepted' : 'seen', pw: o.pw, lvl: o.lvl, size: o.size, cats: o.cats, u: o.u, raid: o.raid, col: P()[o.pw].hex, grow: g || 0 }); }
     if (S.cb && vt && st.step === 'srevise' && S.curtain == null) ui.cb = S.cb;
     const mw = myWait(st);
-    if (mw && (mw.kind === 'plan' || mw.kind === 'revise') && S.curtain == null) for (const m of draftFor(st, me, mw.kind).plan.moves) orders.push({ from: m.from, to: m.to, n: m.ids.length, mine: true, kind: 'mine', pw: m.pw, hostile: E.planHostile(st, m.pw, m), col: P()[m.pw].light });
+    // your own plan, one arrow an order, its label on the tag (✅ Definite, ❔ Maybe); a decoy dashed and ghosted
+    if (mw && (mw.kind === 'plan' || mw.kind === 'revise') && S.curtain == null) for (const o of E.simOrders(st, me, draftFor(st, me, mw.kind).plan)) for (const part of o.parts) { if (part.from === o.to) continue; orders.push(o.decoy ? { from: part.from, to: o.to, decoy: true, kind: 'sdecoy', pw: o.pw, n: tot(part.u), col: P()[o.pw].light } : { from: part.from, to: o.to, n: `${o.lab === 'D' ? '✅' : '❔'} ${tot(part.u)}`, cnt: tot(part.u), lab: o.lab, mine: true, kind: 'mine', pw: o.pw, hostile: E.planHostile(st, o.pw, { to: o.to, raid: o.raid }), col: P()[o.pw].light }); }
+    if (mw && mw.kind === 'reinf' && S.curtain == null) for (const m of draftFor(st, me, 'reinf').plan.moves) orders.push({ from: m.from, to: m.to, n: `🚚 ${m.ids.length}`, cnt: m.ids.length, mine: true, kind: 'reinf', pw: m.pw, col: P()[m.pw].light });
     if (orders.length) ui.orders = orders;
     const km = knownMines(st); if (km.length) ui.mines = km;
     if (st.battle) ui.battleAt = st.battle.at;
@@ -1554,7 +1666,7 @@
     const v = simView(st);
     if (mw.kind === 'buy') { if (S.placeK && S.simPw != null) { ui.marks = E.placeSpots(v, S.simPw, S.placeK); ui.markRGB = '255,214,120'; } return ui; }
     v.turn = S.simPw != null ? S.simPw : v.turn;
-    if (S.sel != null) { ui.sel = S.sel; ui.dests = dests(v).filter(q => actOK(q, S.stg && S.stg.act)).map(q => ({ to: q.to, type: S.stg && S.stg.act === 'raid' ? 'raid' : q.type })); } else ui.sources = simSources(v);
+    if (S.sel != null) { const dl = draftFor(st, me, mw.kind), cs = mw.kind === 'reinf' ? null : capState(st, me, dl), ds = dests(v).filter(q => actOK(q, S.stg && S.stg.act)), fs = cs && cs.full ? fullTargets(st, me, dl, v, ds) : null; ui.sel = S.sel; ui.dests = ds.map(q => ({ to: q.to, type: fs && fs.has(q.to) ? 'full' : S.stg && S.stg.act === 'raid' ? 'raid' : q.type })); } else ui.sources = simSources(v);
     // (no forecast arrows here: in simultaneous rounds the enemy's plans come only from the codebreakers, Dec 12)
     return ui;
   }
@@ -1664,25 +1776,27 @@
   // tip says what it is (once, never blocking); a tap on an arrow or its tag explains it in a sentence or two.
   const ARROW = {
     mine: { t: 'Your plan', d: 'Your own moves. Only you see them until everyone is done.' },
-    intercepted: { t: '🔓 INTERCEPTED', c: '#3fb6e0', d: 'An enemy order your codebreakers cracked: their real plan.' },
+    intercepted: { t: '🔓 INTERCEPTED', c: '#3fb6e0', d: 'An enemy order your codebreakers cracked. It may be a decoy: a crack never shows that.' },
     seen: { t: '👁 SEEN', c: '#f0a23a', d: 'One of your orders the enemy cracked. They know it is coming.' },
     order: { t: 'Your order', c: '#d9483a', d: 'Your sealed attack orders, as the enemy may read them.' },
     decoy: { t: '🎭 DECOY', c: '#e8c878', d: 'Your fake order, to make their codebreakers guess.' },
+    sdecoy: { t: '🎭 DECOY', c: '#e8c878', d: 'Your decoy order: it never happens. Their codebreakers can\'t tell it from a real one.' },
+    reinf: { t: '🚚 Reinforce', d: 'Your units moving up after the battles. They don\'t fight this round.' },
     forecast: { t: '⚠ FORECAST', d: 'A guess at the enemy\'s next attacks, not its real orders.' }
   };
   function keyKinds(st) {
-    if (st.sr) return ['mine', 'intercepted', 'seen'];
+    if (st.sr) return st.step === 'sreinf' ? ['reinf'] : ['mine', 'sdecoy', 'intercepted', 'seen'];
     const k = []; if (st.sig) k.push('order', 'decoy'); else k.push('order'); if (intentsOn()) k.push('forecast'); return k;
   }
   const swatch = (col, dash) => `<svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><line x1="2" y1="6" x2="24" y2="6" stroke="rgba(0,0,0,.7)" stroke-width="6" stroke-linecap="round"/><line x1="2" y1="6" x2="24" y2="6" stroke="${col}" stroke-width="3.5" stroke-linecap="round"${dash ? ' stroke-dasharray="6 4"' : ''}/><path d="M24 1 L33 6 L24 11 Z" fill="${col}"/></svg>`;
-  function kindCol(st, k) { const me = myPw(); if (k === 'mine') return me != null ? P()[me].light : '#e8c060'; if (k === 'forecast') { const e = P().find(p => me != null && E.isEnemy(st, p.id, me)); return e ? e.hex : '#c0392b'; } return ARROW[k].c; }
+  function kindCol(st, k) { const me = myPw(); if (k === 'mine' || k === 'reinf') return me != null ? P()[me].light : '#e8c060'; if (k === 'forecast') { const e = P().find(p => me != null && E.isEnemy(st, p.id, me)); return e ? e.hex : '#c0392b'; } return ARROW[k].c; }
   function renderKey(st, ui) {
     let box = $('#mapKey');
     if (!st || st.phase !== 'play') { if (box) box.classList.add('hidden'); return; }
     if (!box) { box = el('div', ''); box.id = 'mapKey'; $('#stage').appendChild(box); box.addEventListener('pointerdown', e => e.stopPropagation()); }
     const kinds = keyKinds(st), sig = kinds.join() + (S.keyOpen ? 1 : 0) + (myPw() || 0); box.classList.remove('hidden');
     if (box.dataset.sig === sig) return; box.dataset.sig = sig;
-    box.innerHTML = `<button class="keyBtn" aria-expanded="${!!S.keyOpen}" aria-label="Map key: what the arrows mean">🗺 Key ${S.keyOpen ? '▴' : '▾'}</button>` + (S.keyOpen ? `<div class="keyBody">${kinds.map(k => `<div class="kr">${swatch(kindCol(st, k), k !== 'mine' && k !== 'order')}<div><b>${ARROW[k].t}</b><small>${ARROW[k].d}</small></div></div>`).join('')}${st.sr ? '<p class="kn">No blue arrow doesn\'t mean no attack: orders your codebreakers didn\'t crack stay hidden.</p>' : st.sig ? '<p class="kn">When you defend: ⚔ a target named in the telegram, ◎ where an attack starts.</p>' : ''}<p class="kn">Tap any arrow to learn more.</p></div>` : '');
+    box.innerHTML = `<button class="keyBtn" aria-expanded="${!!S.keyOpen}" aria-label="Map key: what the arrows mean">🗺 Key ${S.keyOpen ? '▴' : '▾'}</button>` + (S.keyOpen ? `<div class="keyBody">${kinds.map(k => `<div class="kr">${swatch(kindCol(st, k), k !== 'mine' && k !== 'order' && k !== 'reinf')}<div><b>${ARROW[k].t}</b><small>${ARROW[k].d}</small></div></div>`).join('')}${st.sr && st.step === 'sreinf' ? '<p class="kn">Reinforcements aren\'t orders: no limit and nothing to crack. Only your own land lights up.</p>' : st.sr ? `<p class="kn">Your tags: ✅ Definite (locked after Done), ❔ Maybe (you may still change it). Each plan has at most ${E.CODEBREAK.maxOrders} orders, numbered 1-${E.CODEBREAK.slots} in secret; each die cracks that number. No blue arrow doesn't mean no attack: orders your codebreakers didn't crack stay hidden.</p>` : st.sig ? '<p class="kn">When you defend: ⚔ a target named in the telegram, ◎ where an attack starts.</p>' : ''}<p class="kn">Tap any arrow to learn more.</p></div>` : '');
     box.querySelector('.keyBtn').onclick = () => { S.keyOpen = !S.keyOpen; renderKey(S.game, {}); };
   }
   // the first time a kind of arrow shows: a one-line tip under the key, one at a time, never in the way of play
@@ -1706,9 +1820,12 @@
   function arrowText(o) {
     const st = S.game, N = E.nodes(st), nm = x => esc(N[x].vc || N[x].name), who = o.pw != null ? esc(P()[o.pw].name) : 'The enemy', n = typeof o.n === 'number' ? `${o.n} unit${o.n === 1 ? '' : 's'}` : '';
     if (o.kind === 'intercepted') { const q = (st.sr && st.sr.intel || []).find(i => i.pw === o.pw && i.from === o.from && i.to === o.to) || o;
-      return { col: '#3fb6e0', h: '🔓 Intercepted: their real order', p: `${who}: ${crackWords(st, q)}. Your codebreakers read it at level ${o.lvl || q.lvl} of 5${(o.lvl || q.lvl) < 5 ? ' (the rest of it stayed scrambled)' : ' (every unit)'}. It is in their sealed plan, though they may still change it now, as you can.`, a: `You could: send more troops into ${nm(o.to)}, pull out of it, or strike ${nm(o.from)} first.` }; }
+      return { col: '#3fb6e0', h: '🔓 Intercepted: their real order', p: `${who}: ${crackWords(st, q)}. Your codebreakers read it at level ${o.lvl || q.lvl} of 5${(o.lvl || q.lvl) < 5 ? ' (the rest of it stayed scrambled)' : ' (every unit)'}. It is in their sealed plan, though it may be a 🎭 decoy (a crack never says) and, if it is a ❔ Maybe, they may still change it now, as you can.`, a: `You could: send more troops into ${nm(o.to)}, pull out of it, or strike ${nm(o.from)} first.` }; }
     if (o.kind === 'seen') return { col: '#f0a23a', h: '👁 Seen: the enemy cracked this order', p: `Your move ${nm(o.from)} → ${nm(o.to)} was read by their codebreakers at level ${o.lvl || '?'} of 5. They know your first plan.`, a: 'You can still change it: bring more units, pick another target, or keep it as a feint.' };
-    if (o.kind === 'mine') return { col: o.col || '#e8c060', h: 'Your plan', p: `${n} ${nm(o.from)} → ${nm(o.to)}${o.hostile ? ': an attack' : ': a move'}. Only you see it until everyone is done; then the enemy's stations may crack it.`, a: 'Take it back with ✕ in the list under the map.' };
+    if (o.kind === 'mine') { const c = o.cnt != null ? `${o.cnt} unit${o.cnt === 1 ? '' : 's'}` : n, lk = st.step === 'srevise' && o.lab === 'D';
+      return { col: o.col || '#e8c060', h: `Your order: ${o.lab === 'D' ? '✅ Definite' : '❔ Maybe'}`, p: `${c} ${nm(o.from)} → ${nm(o.to)}${o.hostile ? ': an attack' : ': a move'}. Only you see it until everyone is done; the enemy's stations may crack it, but never see its label.`, a: lk ? '🔒 Definite: it can\'t be changed now, but you can send more units to join it.' : o.lab === 'D' ? 'Definite: after the codebreakers you can add units but not change it. Switch it to ❔ Maybe in the orders list to keep it open.' : 'Change its label, cancel it (✕) or send it somewhere else (↪) in the orders list.' }; }
+    if (o.kind === 'sdecoy') return { col: '#e8c878', h: '🎭 Your decoy', p: `A fake order, ${nm(o.from)} → ${nm(o.to)}: it never happens, and its units are free for other orders. It takes one of your ${E.CODEBREAK.maxOrders} orders; if their stations crack it, it reads exactly like a real order.`, a: 'Cancel it with ✕ in the orders list, or make it real with ✅ or ❔ (in the first plan).' };
+    if (o.kind === 'reinf') return { col: o.col || '#e8c060', h: '🚚 Your reinforcements', p: `${o.cnt} unit${o.cnt === 1 ? '' : 's'} ${nm(o.from)} → ${nm(o.to)}, after the battles. They don't fight this round, and nobody can crack them.`, a: 'Take it back with ✕ in the list under the map.' };
     if (o.kind === 'forecast') return { col: o.col, h: '⚠ Forecast: a guess, not their orders', p: `Our planner's best guess at what ${who} attacks next turn, from what you can see now: ${n} from ${(o.all || [o.from]).map(nm).join(' and ')} into ${nm(o.to)}${o.win != null ? ` (${Math.round(o.win * 100)}% to win if nothing changes)` : ''}.`, a: `You could reinforce ${nm(o.to)} or pull back. Turn forecasts off in ☰.` };
     if (o.kind === 'decoy') return { col: '#e8c878', h: '🎭 Your decoy', p: 'A fake order: it moves nothing. Their codebreakers may take it for real; from level 4 it looks suspect, and at level 5 they see through it.', a: 'Cancel it with ✕ in the orders list.' };
     return { col: '#d9483a', h: 'Your sealed order', p: `${n} ${nm(o.from)} → ${nm(o.to)}. The enemy reads your orders at its codebreaking level.`, a: 'Calling it off is free; attacking somewhere not in your orders costs a level.' };
@@ -1955,6 +2072,6 @@
     if (focus) { const h = o.querySelector('#r-' + focus); if (h) setTimeout(() => h.scrollIntoView({ block: 'start' }), 30); }
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.querySelector('.overlay')) { const os = document.querySelectorAll('.overlay'); closeOverlay(os[os.length - 1]); } else if (S.sel != null) { clearSel(); refresh(); } } });
-  window.__if = { S, E, Help, ME, commit, refresh, onTap, stages: { STAGES, stageAll, stageCtx, stageGo, actionsFor, actOK, staged, draftFor: (st, seat, k) => draftFor(st, seat, k), myWait: st => myWait(st) }, explainArrow, arrowText, onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game.sr ? simView(S.game) : S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw,
+  window.__if = { S, E, Help, ME, commit, refresh, onTap, stages: { STAGES, stageAll, stageCtx, stageGo, actionsFor, actOK, staged, draftFor: (st, seat, k) => draftFor(st, seat, k), myWait: st => myWait(st) }, explainArrow, arrowText, uiFor: st => uiFor(st), onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game.sr ? simView(S.game) : S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw,
     simView: () => S.game ? (S.game.sr ? simView(S.game) : S.game) : null, uiFor: () => S.game ? uiFor(S.game) : null };
 })();
