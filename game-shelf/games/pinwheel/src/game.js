@@ -209,6 +209,7 @@
       <div class="row"><label for="s-3d" title="The same game drawn in 3D (Babylon.js). Needs a newer phone or computer; you can switch back any time.">3D view (try it)</label><input id="s-3d" type="checkbox" ${settings.view3d ? 'checked' : ''}></div>
       <div class="row"><label for="s-all" title="Every number, toast, banner and card while you play, the way the game used to be. Off: calm play, where you tap things on the floor to fix them and read about the day at closing time.">Show me everything (all toasts, cards and numbers)</label><input id="s-all" type="checkbox" ${settings.showAll ? 'checked' : ''}></div>
       ${sim ? standingRows() : ''}
+      <div class="row"><label for="s-tick" title="A small tick at the top after each autosave. Autosave itself is always on.">Show &#10003; Saved after each autosave</label><input id="s-tick" type="checkbox" ${settings.saveTick !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv" title="Coach Spare suggests the single most useful next step, with a button to do it">Show Coach Spare tips</label><input id="s-adv" type="checkbox" ${settings.advisor !== false ? 'checked' : ''}></div>
       <div class="row"><label for="s-adv2" title="Show every Data tab and every goal from the start, instead of revealing them as they become relevant">Advanced view (show every screen from the start)</label><input id="s-adv2" type="checkbox" ${settings.advancedView ? 'checked' : ''}></div>
       <div class="row"><label for="s-bowl" title="Watchable: every bowler stands up, gets the ball, lines up, bowls, reacts and sits down (a game for 2 is about an in-game hour). Quick: the same, twice as fast, so lanes turn over faster.">Bowling pace</label><select id="s-bowl" data-ui-setting="bowlPace" data-kind="text"><option value="watch">Watchable</option><option value="quick">Quick</option></select></div>
@@ -233,6 +234,7 @@
       { const v3 = c.querySelector('#s-3d'); if (v3) v3.onchange = (e) => setView3d(e.target.checked); }
       { const sa = c.querySelector('#s-all'); if (sa) sa.onchange = (e) => { settings.showAll = e.target.checked; Platform.saveSettings(settings); applyAccess(); advSig = ''; goalSig = ''; deskSig = ''; if (sim) refreshAll(true); }; }
       wireStanding(c);
+      { const tk = c.querySelector('#s-tick'); if (tk) tk.onchange = (e) => { settings.saveTick = e.target.checked; Platform.saveSettings(settings); }; }
       c.querySelector('#s-adv').onchange = (e) => { settings.advisor = e.target.checked; Platform.saveSettings(settings); advSig = ''; if (sim && curTri) renderAdvisor(); };
       c.querySelector('#s-adv2').onchange = (e) => { settings.advancedView = e.target.checked; Platform.saveSettings(settings); goalSig = ''; advSig = ''; if (sim) { refreshAlerts(true); refreshGoals(); } };
       c.querySelector('#s-fs').onchange = (e) => { settings.fullscreen = e.target.checked; Platform.setFullscreen(settings.fullscreen); Platform.saveSettings(settings); };
@@ -274,6 +276,106 @@
     c.querySelectorAll('[data-rebind]').forEach(b => { b.textContent = rebinding === b.dataset.rebind ? 'Press a key...' : keyLabel(settings.keys[b.dataset.rebind]); });
   }
   window.addEventListener('keydown', (e) => { captureKey(e); }, true);
+  // ------------------------------------------------------------------ autosave (Dec 11 2026)
+  // Andy: "We need a better auto save feature for bowling. We forget to save or it closes and we lose the whole campaign."
+  // The whole game (Sim.serialize: the map, the day, goals and medals so far, the situation and its state, contracts,
+  // staff and their quirks) goes to the autosave and its backups (Platform.autosave): at every day's end, every in-game
+  // hour, soon after any build, purchase, hire, fire, booking or goal, every 10 s of play (and shelf.js quickSave's minute), and at
+  // once, synchronously, when the page is hidden or closed (an iPhone often skips beforeunload, so pagehide and
+  // visibilitychange both save). Writes are spread out (at most one every AUTO_GAP ms, outside the frame) so play never
+  // stutters, and a save with nothing new since the last one is skipped. Saving only reads the game (serialize copies),
+  // so a saved game plays on exactly as it would have. Manual slots stay the snapshots the player made.
+  const AUTO_GAP = 2500, AUTO_BEAT = 10000, AUTO_HOUR = 10; // one in-game hour in sim seconds (Sim.clockHM: 6 game minutes a sim second)
+  const AUTO_EV = { star: 1, scenario: 1, contract: 1, tourney: 1, ach: 1, sit: 1, run: 1 };
+  // the Sim calls the player makes (build, buy, hire, fire, book, sign...): each one is saved soon after
+  const AUTO_CALLS = ['place', 'sell', 'move', 'rotate', 'buyPlot', 'setPrice', 'repairManual', 'hire', 'fire', 'setAuto', 'trainStaff', 'raiseStaff', 'startTournament', 'buyStock', 'setMenu', 'bookContract', 'cancelContract', 'declineOffer', 'signAd', 'declineAd', 'cancelAd', 'buyPrize', 'checkIn', 'decorate', 'undecorate', 'answerAsk', 'runPromo', 'renew', 'restore', 'setPolicy', 'crewHire', 'buyProStock', 'setShift', 'setDaysOff', 'sendBreak', 'sendHome', 'setCell', 'copyRota', 'swapRota', 'fillHoles', 'planWeek', 'answerRequest', 'callIn', 'handleProblem', 'ignoreProblem', 'setStanding', 'scheduleCoupon', 'cancelCoupon', 'moveBooking', 'deskBook', 'assignJob', 'unassignJob', 'moveJob', 'setCourse', 'upgrade', 'setMusic', 'rinkEvent', 'licenseFilm', 'cinemaEvent', 'theaterSet', 'theaterRestock', 'sitChoose', 'setEarn', 'askOvertime', 'requestOT', 'fillHole', 'finishOwnerMatch', 'playOwnerMatch'];
+  for (const name of AUTO_CALLS) { const f = Sim[name]; if (typeof f !== 'function' || f.__autosave) continue;
+    const w = function (s) { const r = f.apply(this, arguments); if (s && s === sim && mode === 'play' && !(r && r.ok === false)) { autoDirty = true; autosaveSoon(name); } return r; };
+    w.__autosave = true; Sim[name] = w; }
+  let autoT = 0, autoLast = -1e9, autoDirty = false, autoSimT = -1, autoHour = -1, tickAt = -1e9, saveWarned = false, lastSave = null;
+  function autoReset() { if (autoT) { clearTimeout(autoT); autoT = 0; } autoDirty = true; autoSimT = -1; autoHour = sim ? Math.floor(sim.dayTime / AUTO_HOUR) : -1; }
+  function autosaveSoon(why) {
+    if (mode !== 'play' || !sim) return; autoDirty = true; if (autoT) return;
+    autoT = setTimeout(() => { autoT = 0; autosaveNow(why); }, Math.max(400, AUTO_GAP - (performance.now() - autoLast)));
+  }
+  function autosaveNow(why) {
+    if (autoT) { clearTimeout(autoT); autoT = 0; }
+    if (mode !== 'play' || !sim || (sim.bankrupt && why !== 'dayend') || !Number.isFinite(sim.cash) || !Number.isFinite(sim.dayTime)) return false; // never put a broken game over a good save (a bankruptcy is saved at the day's end, as before)
+    if (!autoDirty && sim.time === autoSimT && why !== 'dayend') return true; // nothing new since the last save
+    let json; try { json = Sim.serialize(sim); } catch (e) { return false; }
+    const r = Platform.autosave(json);
+    autoLast = performance.now(); autoSimT = sim.time; autoDirty = false; lastSave = r;
+    if (!r.ok) { saveWarn(); return false; }
+    try { savedTick(why); } catch (e) { /* the tick is a nicety: never let it stop the game */ } return true;
+  }
+  // "✓ Saved" in the top bar for a moment, so players can trust it (Settings can hide it; autosave stays on). Not more than
+  // one every 8 s while building, and never for the save made as the page goes away.
+  function savedTick(why) {
+    if (why === 'leave' || settings.saveTick === false || document.hidden) return; const now = performance.now(); if (now - tickAt < 8000 && why !== 'dayend') return; tickAt = now;
+    const el = $('savetick'); if (!el || !el.classList || !placeTick(el)) return; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(savedTick.t); savedTick.t = setTimeout(() => el.classList.remove('on'), 1800);
+  }
+  // the tick goes in the free space just left of the speed buttons, on the same row (a phone's bar wraps onto two rows,
+  // and what sits where changes with the alerts); where only a little room is left it is just "✓", and where there is
+  // none it is not drawn, so it never covers a number or a button
+  function placeTick(el) {
+    const bar = $('topbar'), sp = $('speeds'); if (!bar || !sp || !bar.getBoundingClientRect) return false;
+    const B = bar.getBoundingClientRect(), S = sp.getBoundingClientRect(); if (!S.width) return false;
+    let right = B.left + 4;
+    for (const c of Array.from(bar.children)) { if (c === el || c === sp || (c.classList && c.classList.contains('spacer'))) continue; const r = c.getBoundingClientRect();
+      if (!r.width || r.left >= S.left || r.bottom <= S.top + 2 || r.top >= S.bottom - 2) continue; right = Math.max(right, r.right); }
+    const gap = S.left - right - 12;
+    el.textContent = '\u2713 Saved'; el.setAttribute('aria-label', 'Saved'); if (el.offsetWidth > gap) el.textContent = '\u2713'; if (el.offsetWidth > gap) return false;
+    el.style.left = (right - B.left + 8) + 'px'; el.style.top = (S.top - B.top + S.height / 2) + 'px'; return true;
+  }
+  // one clear warning when this browser cannot save (Safari private mode, blocked or full storage): a banner over the floor
+  // with a close button, and a line on the title screen
+  const SAVE_OFF = 'Saving is off in this browser: use a normal tab';
+  function saveWarn() {
+    const t = $('t-savewarn'); if (t && t.classList) { t.textContent = '\u26A0 ' + SAVE_OFF; t.classList.remove('hidden'); }
+    if (saveWarned || mode !== 'play') return; saveWarned = true;
+    const st = $('stage'); if (!st || !st.appendChild || !document.createElement) return;
+    const b = document.createElement('div'); if (!b.setAttribute || !b.querySelector) return; b.id = 'savewarn'; b.setAttribute('role', 'alert');
+    b.innerHTML = '<span>\u26A0 ' + SAVE_OFF + '. Your progress will be lost when this tab closes.</span><button type="button" aria-label="Close this warning">OK</button>';
+    b.querySelector('button').onclick = () => { sfx('ui'); b.remove(); }; st.appendChild(b);
+  }
+  const agoText = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return !t ? 'a moment ago' : m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  const saveName = (f) => f.run ? f.run.name : f.scenario && Sim.SCENARIOS[f.scenario] ? Sim.SCENARIOS[f.scenario].name : 'Free play';
+  const slotName = (id, cap) => id === 'auto' ? 'Autosave' : id === Platform.KEPT ? (cap ? 'Kept campaign' : 'the Kept campaign slot') : (cap ? 'Slot ' : 'slot ') + id;
+  // the title's first big button: "Continue: <map> · Day N · saved 2 min ago" whenever there is an autosave
+  async function refreshContinue() {
+    const btn = $('t-continue'); if (!btn) return;
+    let f = null; try { const str = await Platform.loadGame('auto'); if (str) { const o = JSON.parse(str); f = { name: saveName(o), day: o.day, at: Platform.lastLoad ? Platform.lastLoad.at : Platform.autoMeta().at }; } } catch (e) { f = null; }
+    if (!f) { btn.style.display = 'none'; if (btn.classList) btn.classList.add('hidden'); }
+    else { btn.style.display = ''; if (btn.classList) btn.classList.remove('hidden'); btn.innerHTML = '<span class="ct-h">Continue:</span> <span class="ct-d">' + escHTML(f.name) + ' \u00B7 Day ' + f.day + ' \u00B7 saved ' + agoText(f.at) + '</span>'; if (btn.setAttribute) btn.setAttribute('aria-label', 'Continue: ' + f.name + ', day ' + f.day + ', saved ' + agoText(f.at)); }
+    if (!Platform.storageOk()) saveWarn();
+    if (window.__pinwheelShelfSync) window.__pinwheelShelfSync();
+  }
+  const escHTML = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Starting a new game (or loading a slot) when the autosave holds a campaign in progress asks once, and keeps that
+  // campaign in a slot first, never overwriting it silently: the slot that already holds exactly this save, else the
+  // first empty slot, else the Kept campaign slot (the card says when that replaces an older kept campaign).
+  // loadId: the slot about to load (loading a slot that holds this very save asks nothing: nothing is lost).
+  function keepCampaignThen(go, loadId) {
+    if (mode === 'play' && sim) autosaveNow('switch');
+    const r = Platform.loadAuto(null); let o = null; try { o = r && JSON.parse(r.json); } catch (e) { o = null; }
+    if (!o || o.scDone || o.scFailed || o.bankrupt || (o.run && o.run.done)) { go(); return; } // nothing in progress to lose
+    const copy = Platform.findCopy(r.json);
+    if (loadId && copy) { go(); return; }
+    const slot = copy || Platform.freeSlot(); if (!slot) { go(); return; }
+    const replaces = !copy && slot === Platform.KEPT && Platform.hasSaveSync(Platform.KEPT);
+    const what = saveName(o) + ' \u00B7 Day ' + o.day;
+    openModal(`<h2>${loadId ? 'Load ' + slotName(loadId) + '?' : 'Start over?'}</h2><p class="keep-p">Your current campaign is autosaved in <b>${slotName(slot)}</b>: ${escHTML(what)}. Load Game brings it back any time.</p>${replaces ? '<p class="muted">That slot already holds an older kept campaign; this one takes its place.</p>' : ''}
+      <button id="m-go" class="big">${loadId ? 'Load it' : 'Start a new game'}</button><button id="m-no">Keep playing my campaign</button>`, (c) => {
+      c.querySelector('#m-go').onclick = () => { sfx('ui'); closeModal();
+        if (!copy && !Platform.copySave('auto', slot)) { say('Could not keep your campaign (' + (Platform.lastError || 'storage error') + '). Use Save As first.'); return; }
+        go(); };
+      c.querySelector('#m-no').onclick = () => { sfx('ui'); closeModal(); };
+    });
+  }
+  // leaving: the page hidden (app switch, lock, tab change) or closed. Synchronous, so it is written before the page freezes.
+  if (window.addEventListener) window.addEventListener('pagehide', () => autosaveNow('leave'));
+  if (document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden) autosaveNow('leave'); });
   async function saveNow() { // autosave + the active manual slot (if any)
     const json = Sim.serialize(sim); let ok = await Platform.saveGame(json, 'auto');
     if (curSlot !== 'auto') ok = (await Platform.saveGame(json, curSlot)) && ok; return ok;
@@ -281,20 +383,21 @@
   const when = (t) => { if (!t) return ''; try { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   async function slotsModal(kind, after) { // kind: 'load' | 'save'
     const ids = ['auto'].concat(Platform.SLOTS), infos = [];
+    if (await Platform.hasSave(Platform.KEPT)) ids.push(Platform.KEPT); // a campaign kept when a new game started (Dec 11 2026)
     for (const id of ids) infos.push(await Platform.slotInfo(id));
     const rows = ids.map((id, i) => {
-      const f = infos[i], name = id === 'auto' ? 'Autosave' : 'Slot ' + id;
+      const f = infos[i], name = slotName(id, true);
       const sum = !f ? '<span class="muted">Empty</span>' : f.bad ? '<span class="neg">Unreadable save</span>' : `Day ${f.day} &middot; ${money(f.cash)} &middot; ${f.stars}/5 stars &middot; rating ${f.rating}${f.scenario ? ' &middot; ' + f.scenario : ''}<br><small class="muted">${when(f.savedAt)}</small>`;
       let btn = '';
       if (kind === 'load') btn = `<button data-slot="${id}" ${(!f || f.bad) ? 'disabled' : ''}>Load</button>`;
-      else if (id !== 'auto') btn = `<button data-slot="${id}">${f ? 'Overwrite' : 'Save here'}</button>`;
+      else if (id !== 'auto' && id !== Platform.KEPT) btn = `<button data-slot="${id}">${f ? 'Overwrite' : 'Save here'}</button>`;
       return `<tr><td><b>${name}</b><br>${sum}</td><td>${btn}</td></tr>`;
     }).join('');
     openModal(`<h2>${kind === 'load' ? 'Load Game' : 'Save As'}</h2><table>${rows}</table><button id="m-ok" class="big">Back</button>`, (c) => {
       c.querySelector('#m-ok').onclick = () => { sfx('ui'); closeModal(); if (after) after(); };
       c.querySelectorAll('[data-slot]').forEach(b => b.onclick = async () => {
         const id = b.dataset.slot; sfx('ui');
-        if (kind === 'load') { closeModal(); await startContinue(id); }
+        if (kind === 'load') { closeModal(); if (id === 'auto') await startContinue(id); else keepCampaignThen(() => startContinue(id), id); }
         else { const ok = await Platform.saveGame(Sim.serialize(sim), id); if (ok) curSlot = id; say(ok ? 'Saved to slot ' + id : 'Save failed'); closeModal(); if (after) after(); }
       });
     });
@@ -980,7 +1083,7 @@
     const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0, key = mapId || 'free', last = (settings.sitLast || {})[key];
     const ids = Sim.sitOffer(seed, mapId, last), SC = mapId && Sim.SCENARIOS[mapId];
     const card = (id, i) => { const D = Sim.SITUATIONS[id]; return `<button class="sitcard${i === 0 ? ' first' : ''}" data-sit="${id}" aria-label="${(D.name + ', ' + D.diff + '. ' + D.story).replace(/"/g, '&quot;')}"><span class="sit-i" aria-hidden="true">${D.icon}</span><span class="sit-b"><span class="sit-n">${D.name}<em class="sit-d d-${D.diff.toLowerCase()}">${D.diff}</em></span><span class="sit-s">${D.hook}</span><span class="sit-w">${D.what.map(w => '<i>' + w + '</i>').join('')}</span></span><span class="sit-go" aria-hidden="true">Start ›</span></button>`; };
-    const go = (id) => { sfx('ui'); settings.sitLast = settings.sitLast || {}; settings.sitLast[key] = id; try { Platform.saveSettings(settings); } catch (e) { /* fine */ } closeModal(); startNew(mapId || undefined, { seed, situation: id }); if (!mapId) howToIfFirst(); };
+    const go = (id) => { sfx('ui'); settings.sitLast = settings.sitLast || {}; settings.sitLast[key] = id; try { Platform.saveSettings(settings); } catch (e) { /* fine */ } closeModal(); keepCampaignThen(() => { startNew(mapId || undefined, { seed, situation: id }); if (!mapId) howToIfFirst(); }); };
     openModal(`<div class="sitpick"><h2>How does your story start?</h2><p class="sit-m">${SC ? '<b>' + SC.name + '</b> · same goals, a different start.' : '<b>Free play</b> · pick where you begin.'} Tap a card.</p><div class="sitlist">${ids.map(card).join('')}</div><div class="sit-row"><button id="sit-rnd" class="sit-rnd">\u{1F3B2} Surprise me</button><button id="sit-back">Back</button></div></div>`, (c) => {
       c.querySelectorAll('[data-sit]').forEach(b => b.onclick = () => go(b.dataset.sit));
       c.querySelector('#sit-rnd').onclick = () => go(Sim.sitSurprise(seed, mapId, last));
@@ -1036,7 +1139,7 @@
   function startNew(scenarioId, opts) {
     sim = (opts && opts.sim) || Sim.newGame(opts && opts.seed, scenarioId, opts && opts.situation ? { situation: opts.situation } : undefined); sim.humanDesk = true; sitBar = '-'; refreshSitBar(); celeQ = []; if (celeNow) nextCele(); deskTake = 0; flyQ = null; deskPick = { id: 0, lane: 0 }; mode = 'play'; speed = 1; lastSpeed = 1; sel = null; tool = null; floaters = []; bits = [];
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
-    Platform.setRichPresence('Building a fun center'); curSlot = 'auto';
+    Platform.setRichPresence('Building a fun center'); curSlot = 'auto'; autoReset(); autosaveSoon('start'); // a new game is in the autosave within seconds
     for (const k of Object.keys(tutFlags)) delete tutFlags[k];
     if ((!scenarioId || scenarioId === 'pinwheel') && !(opts && opts.sim) && !settings.tutorialDone) startTutorial(); // the first campaign map is where most people start (playtest, Dec 2026)
   }
@@ -1045,7 +1148,10 @@
     if (!str) { toast('No saved game'); return; }
     let loaded; try { loaded = Sim.deserialize(str); } catch (e) { toast('That save cannot be read (damaged, or from a different version of the game).'); return; }
     sim = loaded; sim.humanDesk = true; deskTake = 0; flyQ = null;
-    mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; curSlot = slot; tutActive = false; $('tutorial').classList.add('hidden');
+    curSlot = slot;
+    mode = 'play'; speed = 1; sel = null; tool = null; floaters = []; bits = []; tutActive = false; $('tutorial').classList.add('hidden');
+    autoReset(); if (slot !== 'auto') autosaveNow('load'); // the loaded game becomes the autosave at once, so a close right now keeps it
+    if (slot === 'auto' && Platform.lastLoad && Platform.lastLoad.from === 'backup') say('The newest autosave was damaged, so the backup from ' + agoText(Platform.lastLoad.at) + ' was loaded.');
     $('title').classList.add('hidden'); buildTabs(); homeCam(); refreshAll(true); setTimeout(() => { if (mode === 'play' && sim && sim.time < 3) homeCam(); }, 120); // re-home once the canvas has resized
     if (sim.bankrupt) bankruptModal(); // a bankrupt autosave would otherwise load as a silent, frozen game
     if (!settings.news9b) { settings.news9b = 1; try { Platform.saveSettings(settings); } catch (e) { /* fine */ } newsLine = { icon: '\u2728', text: NEWS_9B, until: performance.now() + 60000 }; advSig = ''; } // once, on the first Continue after the update
@@ -1055,10 +1161,12 @@
   let newsLine = null;
   const newsOn = () => !!(newsLine && performance.now() < newsLine.until);
   function toTitle() {
+    if (mode === 'play' && sim) autosaveNow('title'); // back to the menu: the game is saved first, whatever the button said
     sitBar = ''; if (sitBarEl) sitBarEl.className = '';
     mode = 'title'; sim = null; sel = null; tool = null; $('title').classList.remove('hidden');
-    Platform.hasSave().then(h => { $('t-continue').style.display = h ? '' : 'none'; });
-    Promise.all(['auto'].concat(Platform.SLOTS).map(id => Platform.hasSave(id))).then(a => { $('t-load').style.display = a.some(Boolean) ? '' : 'none'; });
+    if (autoT) { clearTimeout(autoT); autoT = 0; }
+    refreshContinue();
+    Promise.all(['auto', Platform.KEPT].concat(Platform.SLOTS).map(id => Platform.hasSave(id))).then(a => { $('t-load').style.display = a.some(Boolean) ? '' : 'none'; });
     $('tutorial').classList.add('hidden'); tutActive = false;
     makeDemo(); if (window.Modes) Modes.refreshTitle();
   }
@@ -1744,6 +1852,7 @@ body.bigtext #advisor{zoom:1.18}`;
     for (const ev of evs) {
       Clarity.logEvent(sim, ev); // the day's log, read at closing time
       { const cel = Clarity.celebrationFor(sim, ev); if (cel) celebrate(cel); } // a first contract, a birthday party, a tournament... (Dec 8 2026)
+      if (AUTO_EV[ev.type] && !(ev.type === 'sit' && ev.stage !== 'goal')) autosaveSoon(ev.type); // a goal, a star, a map won, a contract done: saved
       if (calm() && calmEvent(ev)) continue;
       switch (ev.type) {
         case 'fz': if (window.FunZoneUI) FunZoneUI.onEvent(ev); break; // a skater fell, Couples Skate, a new course (Dec 9 2026)
@@ -1753,7 +1862,7 @@ body.bigtext #advisor{zoom:1.18}`;
         case 'sfx': sfx(ev.name, ev); if (ev.name === 'strike') confetti(); break;
         case 'ach': toast('Achievement: ' + ev.name); Platform.unlockAchievement(ev.id); break;
         case 'star': starModal(ev); break;
-        case 'dayend': Platform.saveGame(Sim.serialize(sim), 'auto').then(ok => { if (!ok) toast('Autosave failed (' + (Platform.lastError || 'unknown problem') + '). Use Save As from the pause menu.'); }); sfx('daychime'); dayReport(ev.report); break;
+        case 'dayend': autosaveNow('dayend'); sfx('daychime'); dayReport(ev.report); break;
         case 'bankrupt': sfx('sad'); bankruptModal(); break;
         case 'tourney': tourneyModal(ev); break;
         case 'contract': contractModal(ev); break;
@@ -2049,12 +2158,13 @@ body.bigtext #advisor{zoom:1.18}`;
   $('t-new').onclick = () => { audio(); sfx('ui'); pickSituation(null); };
   $('t-camp').onclick = () => { audio(); sfx('ui'); campaignModal(); };
   $('t-continue').onclick = () => { audio(); sfx('ui'); startContinue(); };
+  { const iv = setInterval(() => { if (mode === 'title') refreshContinue(); }, 30000); if (iv && iv.unref) iv.unref(); } // "saved 2 min ago" keeps up (unref: the node tests may end)
   $('t-load').onclick = () => { audio(); sfx('ui'); slotsModal('load'); };
   $('t-how').onclick = () => { audio(); sfx('ui'); howToPlay(); };
   $('t-settings').onclick = () => { audio(); sfx('ui'); settingsModal(); };
   $('t-quit').onclick = () => Platform.quit();
   $('ver').textContent = 'v' + Platform.version;
-  if (window.Modes) Modes.bindUI({ openModal, closeModal, sfx, toast, confetti, toTitle, audio, getSettings: () => settings, start: (s) => startNew(null, { sim: s }) }); // replay modes: daily/weekly/random/sandbox/franchise
+  if (window.Modes) Modes.bindUI({ openModal, closeModal, sfx, toast, confetti, toTitle, audio, getSettings: () => settings, start: (s) => keepCampaignThen(() => startNew(null, { sim: s })) }); // replay modes: daily/weekly/random/sandbox/franchise
   function howToIfFirst() { try { if (!localStorage.getItem('pinwheel_seen_help')) { localStorage.setItem('pinwheel_seen_help', '1'); welcome(); } } catch (e) { /* ignore */ } }
   // First game: three lines, then Coach Spare teaches on the real floor. The full rules stay in How to Play.
   function welcome() {
@@ -2108,17 +2218,17 @@ body.bigtext #advisor{zoom:1.18}`;
   }
   function drawLane(o, now) {
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T, cx = x + w / 2, DF = 0.24;
-    const info = Clay.lane(ctx, cx, y + h / 2, w, h, DF, now, o.id);
+    const info = Clay.lane(ctx, cx, y + h / 2, w, h, DF, now, o.id), rot = Sim.rotOf(o._src || o); // rot: the lane's turn (its art is drawn unturned)
     const px = x + info.sx + info.sw / 2, py0 = y + 8 + 17, ballCol = BALL_COLS[o.id % 4], hoodP = { x: x + w - 13, y: y + h - 15 }, gw = Math.max(5, w * 0.13);
     // score plate (bottom-left of the approach), then the ball-return hood
     let txt = 'LANE', col = '#b99ad0';
     if (o.anim) { const fr = Bowling.scoreGame(o.anim.rolls.slice(0, curDone(o.anim))).frames.filter(f => f.score !== null); txt = String(fr.length ? fr[fr.length - 1].score : 0); col = '#ffe08a'; }
     else if (o.lastScore) { txt = String(o.lastScore.total); col = '#ffd23f'; }
-    Clay.tablet(ctx, x + 5, y + h - 15, 25, 11, '#4a2d5e'); label(txt, x + 17.5, y + h - 6.4, col, txt === 'LANE' ? 6.5 : 8.5);
-    if (!(typeof View3D !== 'undefined' && View3D.on)) laneMonitor(o, x, y, w);
+    upright(x + 17.5, y + h - 9.5, (X, Y) => { Clay.tablet(ctx, X - 12.5, Y - 5.5, 25, 11, '#4a2d5e'); label(txt, X, Y + 3.1, col, txt === 'LANE' ? 6.5 : 8.5); });
+    if (!(typeof View3D !== 'undefined' && View3D.on)) { if (!rot) laneMonitor(o, x, y, w); else upright(x + w / 2, y, () => { const m = monitorSpot(o._src); laneMonitor(o, m.x, m.y, m.w); }); } // a turned lane: the monitor stands upright past its head
     Clay.hood(ctx, hoodP.x, hoodP.y, 0.7);
     // the whole throw: bowler walks up, swings, ball curves down the lane, pins scatter, sweep bar, respot, ball return
-    const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 36, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
+    const g = { now, key: o.id + ':0', px, py0, sx: 1.15, sy: 1.2, edge: info.sw / 2 / 1.15, cx, half: info.sw / 2, gutX: w / 2 - 5 - gw / 2, ry: y + h - 25 - BOWLER_AT[rot].up, br: 5.2, ps: 3.9, sz: 0.5, shoutSize: 10, shout: true, ballCol, before: 10, after: 10, respotTo: 10, ballP: null, vt: -1, ph: null, cel: null, hood: hoodP, bowler: null };
     if (o.anim && o.anim.plan) { // the bowling rhythm (Dec 8 2026): Sim.animLane says whose turn, which phase and how far
       const a = o.anim, n = a.rolls.length, idx = Math.min(a.idx || 0, n - 1), ph = a.ph, pt = a.pt || 0, gst = curS && curS.guests.find(q => q.id === a.guest);
       const before = Bowling.pinsStanding(a.rolls.slice(0, idx)), sm = (k) => k * k * (3 - 2 * k), seg = (lo, hi) => Math.max(0, Math.min(1, (pt - lo) / (hi - lo)));
@@ -2134,18 +2244,18 @@ body.bigtext #advisor{zoom:1.18}`;
         else if (ph === 'fetch') { const out = seg(0, 0.3), back = seg(0.55, 0.85); g.walk = sm(out) * (1 - sm(back)); g.carry = pt > 0.45; g.hoodBall = pt > 0.15 && pt <= 0.45; if (pt > 0.85) g.ph = 0.3 * seg(0.85, 1); }
         else if (ph === 'react') { g.walk = 0; const v = Math.floor(hash(a.guest * 7 + idx) * 2), r = a.res;
           g.mood = r === 'strike' ? (v ? 'cheer' : 'pump') : r === 'spare' ? (v ? 'pump' : 'cheer') : r === 'good' ? 'pump' : r === 'bad' ? (v ? 'sad' : 'slump') : 'shrug'; g.mt = pt * 0.6;
-          if ((r === 'strike' || r === 'spare') && pt < 0.85) label(r === 'strike' ? 'STRIKE!' : 'SPARE!', cx, y + h * 0.45 - pt * 10, r === 'strike' ? '#ffd23f' : '#7bd88f', 11);
-          else if (r === 'bad' && pt < 0.8) label(['Ugh!', 'Nooo!', 'Rigged!', 'Gutter...'][Math.floor(hash(a.guest + idx) * 4)], cx, y + h - 46, '#ff9aa8', 9); }
+          if ((r === 'strike' || r === 'spare') && pt < 0.85) upright(cx, y + h * 0.45, (X, Y) => label(r === 'strike' ? 'STRIKE!' : 'SPARE!', X, Y - pt * 10, r === 'strike' ? '#ffd23f' : '#7bd88f', 11));
+          else if (r === 'bad' && pt < 0.8) upright(cx, y + h - 46, (X, Y) => label(['Ugh!', 'Nooo!', 'Rigged!', 'Gutter...'][Math.floor(hash(a.guest + idx) * 4)], X, Y, '#ff9aa8', 9)); }
       }
       if (ph !== 'up' && ph !== 'back' && ph !== 'beat') { // on the approach: the clay bowler (walking up and back is the guest's own figure: seatAtTable)
         const gid = gst ? gst.id : a.guest, kid = gst && gst.kind === 'kid';
-        g.bowler = { x: cx, y: y + h - 11, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid, mood: g.mood || null, mt: g.mt || 0 };
+        g.bowler = { x: cx + BOWLER_AT[rot].dx, y: y + h - BOWLER_AT[rot].up, s: kid ? 0.25 : 0.3, shirt: gst ? `hsl(${gst.hue},62%,55%)` : '#d94f4f', pants: '#3b3f6b', skin: skin(gid), hair: ['#3a2418', '#5a341f', '#c98a2b', '#1d1d1d'][gid % 4], hat: gst && gst.kind === 'teen' ? 'cap' : gid % 5 === 0 ? 'bald' : 'tuft', capCol: '#2f5fb8', num: gid % 100, seed: gid, mood: g.mood || null, mt: g.mt || 0, view: BOWLER_AT[rot].view, dir: BOWLER_AT[rot].dir };
       }
     } else if (o.anim) { // a game from an older save: no rhythm, just the throw
       const a = o.anim, n = a.rolls.length, idx = Math.min(a.idx || 0, n - 1), tl = Clay.sliceTimeline(a.sub || 0, idx === 0, idx + 1 < n, a.fast !== false, false);
       g.before = Bowling.pinsStanding(a.rolls.slice(0, idx)); g.after = Math.max(0, g.before - a.rolls[idx]); g.ballP = tl.ballP; g.vt = tl.vt; g.ph = tl.ph;
     }
-    Clay.bowlScene(ctx, g);
+    g.put = upright; g.depth = uprightY; Clay.bowlScene(ctx, g);
     const dl = curS && Sim.decoOnLane(curS, o.id);
     if (dl) {
       const K = Sim.DECO_KINDS[dl.kind] || {};
@@ -2208,8 +2318,32 @@ body.bigtext #advisor{zoom:1.18}`;
     if (!r) { fn(o, now); return; }
     const w0 = r & 1 ? o.h : o.w, h0 = r & 1 ? o.w : o.h, cx = (o.x + o.w / 2) * T, cy = (o.y + o.h / 2) * T;
     const p = Object.create(o); p.x = o.x + o.w / 2 - w0 / 2; p.y = o.y + o.h / 2 - h0 / 2; p.w = w0; p.h = h0; p._src = o;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(r * Math.PI / 2); ctx.translate(-cx, -cy); try { fn(p, now); } finally { ctx.restore(); }
+    const keep = upQ, keepT = upT; upQ = []; upT = { cx, cy, r }; // people and words drawn by the turned art wait here and are drawn upright after (Dec 11 2026)
+    try { ctx.save(); ctx.translate(cx, cy); ctx.rotate(r * Math.PI / 2); ctx.translate(-cx, -cy); try { fn(p, now); } finally { ctx.restore(); }
+      for (const u of upQ) { const q = turnPt(u.x, u.y, cx, cy, r); u.f(q.x, q.y, r); }
+    } finally { upQ = keep; upT = keepT; }
   }
+  // Upright pieces of a turned item's art (Dec 11 2026, Andy: "putting lanes sideways makes the bowlers look weird"). The
+  // lane's art is drawn in its own unturned frame and turned as a whole, which turned the bowler on his side and wrote
+  // STRIKE! and the names sideways. upright(x, y, draw) takes a point of the unturned frame: on an unturned item it draws
+  // at once; on a turned one it waits until the turn is undone and draws at the turned point, so people stand up and
+  // words read. turnPt is the same quarter turn about the item's middle that drawTurned applies.
+  let upQ = null, upT = null;
+  function upright(x, y, f) { if (upQ) upQ.push({ x, y, f }); else f(x, y, 0); }
+  const uprightY = (x, y) => upT ? turnPt(x, y, upT.cx, upT.cy, upT.r).y : y; // how far down the screen a point of the art ends up (what overlaps what)
+  function turnPt(x, y, cx, cy, r) { const dx = x - cx, dy = y - cy; return r === 1 ? { x: cx - dy, y: cy + dx } : r === 2 ? { x: cx - dx, y: cy - dy } : r === 3 ? { x: cx + dy, y: cy - dx } : { x, y }; }
+  // where the bowler stands on a lane's approach (tiles): the middle of the lane, 11 px from its foot end, at any turn
+  // where the bowler stands on a lane's approach (tiles), at any turn: Sim.bowlerSpot (BOWLER_AT: art pixels from the
+  // approach end and across, and which side of the bowler we see)
+  const BOWLER_AT = Sim.BOWLER_AT;
+  const bowlerFeet = (o) => Sim.bowlerSpot(o);
+  // where a lane's overhead monitor stands (pixels, laneMonitor's x, y, w): over the head of the lane, and past the head of a
+  // turned lane so it never covers the pins (2D and the 3D overlay use the same spot)
+  function monitorSpot(o) {
+    const r = Sim.rotOf(o), w0 = (r & 1 ? o.h : o.w) * T, hp = Sim.localPt(o, (r & 1 ? o.h : o.w) / 2, 0), hx = hp.x * T, hy = hp.y * T;
+    return r === 0 ? { x: o.x * T, y: o.y * T, w: w0 } : r === 2 ? { x: hx - w0 / 2, y: hy + 19, w: w0 } : r === 1 ? { x: hx + 1, y: hy + 8.5, w: w0 } : { x: hx - 1 - w0, y: hy + 8.5, w: w0 };
+  }
+
 
   let curS = null;
   function skin(id) { return ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'][Math.floor(hash(id) * 5)]; }
@@ -2218,7 +2352,7 @@ body.bigtext #advisor{zoom:1.18}`;
     else g._px = undefined;
     if (g.state === 'using' && curS) { // a guest bowling on a lane is shown as the clay bowler on the approach instead (drawLane)
       const lo = curS.objects.find(q => q.id === g.target && q.type === 'lane' && q.anim && (q.anim.plan ? Sim.bowlerOnLane(q, g.id) : q.anim.guest === g.id));
-      if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lo.x * T + lo.w * T / 2, lo.y * T + lo.h * T - 24, 14, 0, 7); ctx.stroke(); } return; }
+      if (lo) { if (sel && sel.kind === 'guest' && sel.id === g.id) { const f = bowlerFeet(lo); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x * T, f.y * T - 13, 14, 0, 7); ctx.stroke(); } return; }
     }
     const ch = cheering(g), gp = guestXY(g), x = gp.x, y = gp.y - (gp.lift || 0) * T - (ch && !settings.reduceMotion ? Math.abs(Math.sin(now * 9 + g.id)) * 7 : 0);
     const bob = (g.state === 'walk' || g.state === 'leaving' || g._walkB) ? Math.sin(now * 12 + g.id) * 1.5 : 0;
@@ -2254,7 +2388,7 @@ body.bigtext #advisor{zoom:1.18}`;
     const r = Sim.rotOf(lo), h0 = r & 1 ? lo.w : lo.h, w0 = r & 1 ? lo.h : lo.w, lp = (lx, ly) => r ? Sim.localPt(lo, lx, ly) : { x: lo.x + lx, y: lo.y + ly };
     let seat;
     if (a.table == null) seat = lp(0.3 + (k % 4) * 0.47, h0 + 0.38); // no Lane Table: the party waits its turn in a row behind the approach
-    else { const t = s.objects.find(q => q.id === a.table); if (!t) return; seat = { x: t.x + STOOLS[k % 4][0], y: t.y + STOOLS[k % 4][1] }; }
+    else { const t = s.objects.find(q => q.id === a.table); if (!t) return; seat = Sim.localPt(t, STOOLS[k % 4][0], STOOLS[k % 4][1]); } // a turned table's stools turn with it (Dec 11 2026)
     g._px = seat.x; g._py = seat.y;
     const pt = a.pt || 0, good = a.res === 'strike' || a.res === 'spare';
     if (a.guest === g.id && (a.ph === 'up' || a.ph === 'back')) { // the bowler stands up and walks to the ball return, or walks back and sits
@@ -3079,7 +3213,7 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       if (o.wizardT > 0) { poly(x, y, w, h, lift); ctx.fillStyle = 'rgba(160,80,255,.28)'; ctx.fill(); const q = at(x + w / 2, y + h / 2, 1.2); label('WIZARD', q.x, q.y, '#f3e1ff', 12); }
     }
     for (const o of s.objects) { if (o.type !== 'lane') continue; // the lane's overhead score monitor, standing over the head of the lane
-      const r0 = Sim.rotOf(o), hp = r0 ? Sim.localPt(o, (r0 & 1 ? o.h : o.w) / 2, 0) : null, w = (r0 & 1 ? o.h : o.w) * T, x = hp ? hp.x * T - w / 2 : o.x * T, y = hp ? hp.y * T : o.y * T, q = at(x + w / 2, y, 0.3); /* a turned lane: the monitor stands at its head, as wide as the lane */ ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); ctx.translate(-(x + w / 2), -y); laneMonitor(o, x, y, w); ctx.restore(); }
+      const m = monitorSpot(o), w = m.w, x = m.x, y = m.y, q = at(x + w / 2, y, 0.3); /* a turned lane: the monitor stands past its head, as wide as the lane (the same spot as in 2D) */ ctx.save(); ctx.translate(q.x, q.y); ctx.scale(k, k); ctx.translate(-(x + w / 2), -y); laneMonitor(o, x, y, w); ctx.restore(); }
     for (const g of s.guests) { if (!(sel && sel.kind === 'guest' && sel.id === g.id) && !g.regular) continue; const p = guestXY(g); if (!p) continue; const q = at(p.x, p.y, 1.05);
       if (sel && sel.kind === 'guest' && sel.id === g.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y + 10 * k, 13 * k + 4, 0, 7); ctx.stroke(); }
       if (g.regular) label('\u2605', q.x, q.y - 4, '#ffd23f', 13); }
@@ -3150,6 +3284,8 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
       const eff = modalOpen ? 0 : speed * (sim.sit && Sim.sitShut(sim) && !sim.guests.length ? 6 : 1); // the night owl's closed afternoon skips ahead (Dec 11 2026)
       if (eff > 0) { sim.bowlTempo = settings.bowlPace === 'quick' ? 'quick' : undefined; const sd = dt * eff / Sim.REAL; Sim.step(sim, sd); Clarity.trackDay(sim, sd); } // real seconds -> sim seconds (Sim.REAL: a day is 24 minutes at 1x)
       drainEvents(); stepCele(); hudT -= dt; refreshAll(false);
+      { const hr = Math.floor(sim.dayTime / AUTO_HOUR); if (hr !== autoHour) { if (autoHour >= 0) autosaveSoon('hour'); autoHour = hr; } // every in-game hour
+        if (!autoT && sim.time !== autoSimT && performance.now() - autoLast > AUTO_BEAT) autosaveSoon('beat'); } // and every few seconds of play, so a page that dies loses seconds, not minutes
       if (v3state === 'on' && View3D.on !== v3on()) View3D.show(v3on());
       render(sim, now, dt, true);
       if (bo) { boStep(dt); boDraw(); }
@@ -3174,5 +3310,5 @@ body.calm #celebrate{transition:none}@media (max-width:760px),(orientation:portr
     get tool() { return tool; }, get moving() { return moving; }, get ghostOk() { return ghostOk; }, get mode() { return mode; }, get speed() { return speed; }, get modalOpen() { return modalOpen; }, get tab() { return tab; },
     doTap, fixTargetAt, fixList, openRadialAt, closeRadial, openTodo, flyThen, actPlace, buildSpot, get flyQ() { return flyQ; }, get todoBtn() { return todoBtn; }, get todoEl() { return todoEl; }, jobQueueHTML, openWorker, renderWorkerCard, personAt, hitAt, workerCardClick, get wcard() { return wcard; }, get wcAdd() { return wcAdd; }, get newsLine() { return newsOn() ? newsLine : null; }, get calOT() { return calOT; }, get calOTres() { return calOTres; }, get focusPulse() { return focusPulse; }, get advPick() { return advPick; }, rotateGhost, rotateSel, get placeRot() { return placeRot; }, journalReport, calm, get floaters() { return floaters; },
     setSpeed, setTool(t) { if (!sim || !t) { tool = null; refreshItems(); return false; } if (!Sim.isUnlocked(sim, t)) { sfx('bad'); say('Locked: earn more stars'); return false; } tool = t; moving = null; sel = null; sfx('ui'); refreshItems(); updateGhost(); return true; },
-    cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); renderWorkerCard(true); } };
+    cancelTool() { cancelPlace(); }, setView3d, get view3d() { return v3on(); }, View3D: () => (typeof View3D !== 'undefined' ? View3D : null), confirmPlace, get pend() { return pend; }, pauseMenu, howToPlay, toTitle, startContinue, autosaveNow, autosaveSoon, refreshContinue, keepCampaignThen, get lastSave() { return lastSave; }, get curSlot() { return curSlot; }, money, sfx, toast, refreshItems, Clarity, advisorDo, refreshAlerts, focusTile, dataModal, dayReport, refreshGoals, get sel() { return sel; }, set sel(v) { sel = v; refreshInspector(); renderWorkerCard(true); } };
 })();

@@ -24,27 +24,33 @@
   // ---- what the Continue card says about the autosave
   function label(s) {
     const sc = s.scenario && root.Sim && root.Sim.SCENARIOS[s.scenario];
-    return { label: sc ? sc.name : 'Your fun center', detail: 'Day ' + s.day + ' · ' + money(s.cash) + ' · ' + s.stars + '/5 stars' };
+    return { label: s.run && s.run.name ? s.run.name : sc ? sc.name : 'Your fun center', detail: 'Day ' + s.day + ' · ' + money(s.cash) + ' · ' + s.stars + '/5 stars' };
   }
+  const mark = () => { try { const p = P(); if (p && p.sim && !p.sim.bankrupt) { GS.saveLocal({ slot: 'auto' }, label(p.sim)); GS.flush(); } } catch (e) { /* the card is a nicety */ } }; // written at once: the page may be going away
   // Every autosave (end of day, Save, Save & Main Menu) also refreshes the shelf's Continue marker.
   const Plat = root.Platform;
   if (Plat && Plat.saveGame && !Plat.__shelf) {
     const orig = Plat.saveGame.bind(Plat); Plat.__shelf = true;
     Plat.saveGame = async function (json, slot) {
       const ok = await orig(json, slot);
-      try { const p = P(); if (ok && p && p.sim && !p.sim.bankrupt) GS.saveLocal({ slot: 'auto' }, label(p.sim)); } catch (e) { /* the card is a nicety */ }
+      if (ok) mark();
       return ok;
     };
+    // the autosave (Dec 11 2026) is synchronous, and so is its marker
+    if (Plat.autosave) { const auto = Plat.autosave.bind(Plat); Plat.autosave = function (json) { const r = auto(json); if (r && r.ok) mark(); return r; }; }
   }
 
-  // ---- title screen: the Continue card replaces the plain Continue button when there is a labelled save
+  // ---- title screen: the kit's Continue card stays mounted (the shelf contract), but the game's own big button is the
+  // one Continue (Dec 11 2026: "Continue: <map> · Day N · saved 2 min ago", first in the menu, from the autosave and its
+  // backups). The card shows only if the game's button has nothing to show and the shelf still has a marker.
   const menu = doc.querySelector && doc.querySelector('#title .tmenu');
   let card = null;
   function syncContinue() {
     if (!card) return; card.render();
     const box = doc.getElementById('gsContinue'), btn = doc.getElementById('t-continue');
-    if (btn && box) btn.classList.toggle('hidden', !box.hidden);
+    if (btn && box && !btn.classList.contains('hidden') && btn.style.display !== 'none') box.hidden = true;
   }
+  root.__pinwheelShelfSync = syncContinue;
   if (menu) {
     card = GS.mountContinue(menu, { local: () => { const p = P(); if (p && p.startContinue) p.startContinue('auto'); } });
     syncContinue();
@@ -60,12 +66,13 @@
   }
 
   // ---- autosave whenever you leave (tab hidden, app switched, page closed) and every minute of play, so a phone that
-  // drops the page never loses more than a minute (Andy, Dec 7 2026: "I left the game and when I came back, I couldn't continue")
+  // drops the page never loses more than a minute (Andy, Dec 7 2026: "I left the game and when I came back, I couldn't continue").
+  // Dec 11 2026: the game's own synchronous autosave does the writing (with its backups); this adds the minute beat.
   let lastQuick = 0;
   function quickSave(force) {
     const p = P(); if (!p || p.mode !== 'play' || !p.sim || p.sim.bankrupt) return;
     const now = Date.now(); if (!force && now - lastQuick < 60000) return; lastQuick = now;
-    try { Plat.saveGame(root.Sim.serialize(p.sim), 'auto').then(() => syncContinue()).catch(() => {}); } catch (e) { /* storage blocked */ }
+    try { if (p.autosaveNow) p.autosaveNow(force ? 'leave' : 'minute'); else Plat.saveGame(root.Sim.serialize(p.sim), 'auto').catch(() => {}); } catch (e) { /* storage blocked */ }
   }
   root.addEventListener('pagehide', () => quickSave(true));
   root.setInterval(() => { if (!doc.hidden) quickSave(false); }, 15000);
@@ -80,7 +87,7 @@
     GS.pauseSheet({
       title: 'Paused', text: 'Your fun center waited for you. Day ' + p.sim.day + ', ' + money(p.sim.cash) + ' in the till.',
       resume: () => { const q = P(); if (q && q.mode === 'play') q.setSpeed(wasSpeed || 1); },
-      quit: async () => { const q = P(); if (!q || !q.sim) return; await Plat.saveGame(root.Sim.serialize(q.sim), 'auto'); q.toTitle(); syncContinue(); },
+      quit: async () => { const q = P(); if (!q || !q.sim) return; if (q.autosaveNow) q.autosaveNow('quit'); else await Plat.saveGame(root.Sim.serialize(q.sim), 'auto'); q.toTitle(); syncContinue(); },
       quitLabel: 'Save and quit'
     });
   });
