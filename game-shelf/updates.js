@@ -161,6 +161,10 @@ window.ARCADE_UPDATES = {
  "last-stand": [
   {
    "date": "2026-12-12",
+   "text": "Attack card no longer vanishes, Tighter movement by default, Total war retuned, cards explain themselves, alien advisor councils"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Tighter movement option, 'what they are not' lines, and a field scientist advisor who suggests tests"
   },
   {
@@ -186,10 +190,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-09",
    "text": "The Grapes and the Reef, walls for every race, Provoked by trait, 13 new combined attacks"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "Last Stand stage 2: the Architects, the Swarm and the Chorus, Washington D.C. and San Antonio, all 15 combined attacks, Last city standing and hard retuned"
   }
  ],
  "rebels-redcoats": [
