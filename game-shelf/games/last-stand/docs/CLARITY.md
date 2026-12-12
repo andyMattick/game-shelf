@@ -147,3 +147,38 @@ Before he explained it, "I don't know ent or crack tan" read as "I don't know wh
 *Contact* mean" ("crack tan" sounds like "contact", the old name of the spotting step, which is now "Spotting"), and
 "decided 1 D was the best idea" as the advice line naming a space by its code ("…at The airfield (6B)"). Both are fixed
 in this pass too.
+
+# The legibility pass (Dec 12, 2026)
+
+Andy, after a phone game: *"It looks great, but I am confused as to what I am doing, how troops move, how they fight.
+All I have is advisors and I'm doing what they say because I don't know what else to do. There are cards but I'm not
+seeing them played. Troops can move anywhere in the city? … I was just told to look for survivors in a location where
+I had troops, but I don't know what that means. I had a battle in Atlanta even though I didn't tell my troops to fight.
+I would like to see the battles and understand the strength of units."* Then: *"The Field Guide is cool, but I really
+don't know why I am crossing things off."* No rule changed (the sim gives the same wars for the same seeds); the screen
+now shows what the rules already did. Tests: `tests/legibility.js`, `tests/legibility-shots.js`.
+
+## What a first-time player couldn't see (390x664, three rounds taking the advice), and the answer now
+
+| Couldn't see | Why | Now |
+|---|---|---|
+| Where troops can go | the reachable spaces were a thin dashed ring, lost on the illustrated map | reachable spaces glow (red: a fight); only-some-of-them spaces get a dashed ring; the rest are dimmed; tap a dimmed one for the rule that stops them (`H.moveWhy`, checked against `E.pathFor`) |
+| "Anywhere in the city?" | fighters reach 52-60% of a city's 15 spaces each round, scouts about 80% (measured on all five cities) | the reach is shown honestly; see the proposal below |
+| How strong anything is | no numbers anywhere: a count badge and dice | ⚔ strength on every stack, the selection line, unit cards, the attack compare and the battle panel |
+| How fights work | dice with no target number, "volley 1", no sides | each unit's number to hit and what changed it, every die with the number it needed, hits per volley, a sentence for the result |
+| Why a battle happened | battles just started | the panel's first line says who attacked and why; partner cities say "your partner's troops"; a search says "they searched and found your hidden fighters" |
+| Attacks coming | nothing before Done | "⚠ … looks exposed: N alien groups (about ⚔X) can reach your ⚔Y", with a marker |
+| Cards being played | a stack you had to open; pop-ups and events happened silently | the deal at the start of the round, each self-playing card big when it plays, the list in the radio log |
+| What "search for survivors" means | one line from the supply chief; the order was a small button among six | the orders panel explains it in place with one 🔎 button; a 🔎 on the map; the advice says "tap them, then 🔎 Search" |
+| Doing anything but the advice | the reason hid behind "why?"; nothing taught the map | the reason always shows; "Idea 1 of 4 ▸"; advisors wait while troops are picked; a 4-step "Try it" tutorial on turn 1 |
+| Why traits are crossed off | the guide showed ✗ with no source | each ✗ under "why?" with its clue, grouped (one battle, one round of their progress), tips marked unconfirmed, a first-open explanation, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks |
+| Two messages at once | the ticker, a Learn-as-you-go tip, the hint and the advisor all at once | a tip waits during reveals and the tutorial, and hides the ticker while it shows; a toast in the ticker hides the tip |
+
+## A rule proposal (not done: needs Andy's yes)
+
+**Movement feels free because it nearly is.** On a 15-space city with about 24 roads, a 2-move fighter reaches more than
+half the city and a 3-move scout most of it, so positioning rarely matters and "where" never feels like a choice.
+Proposal, as an option off by default (LESSONS: big rule sets arrive as options): **roads cost 1, tunnels and
+bridges 2, and entering a space next to an alien group ends the move (zone of control)**; scouts keep 3. Expected
+effect (not measured yet): fighters reach well under half a city, fronts form around alien groups, and the tunnels and the underground
+become routes you plan. It changes the balance, so it needs a sim pass (`sh tests/balance.sh`) before it could ship.

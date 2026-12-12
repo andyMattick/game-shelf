@@ -1296,30 +1296,39 @@
   // ---------------- battles, missions, the city check ----------------
   // to-hit number of a unit in a battle (ctx: { s, defender, p: the race's params, k: Field Guide, x: the situation,
   // e: the effects after your counters, came: you came in })
-  function hitOf(st, u, ctx) {
+  // why (optional, presentation only): an array that collects each change to the number, in words, { t, n } with n the
+  // change to the die needed (-1 = better). Changes that come from the race's secret traits are lumped as 'tactics', so
+  // the words never say more than the dice already show.
+  function hitOf(st, u, ctx, why) {
     const c = u.c, x = u.at, sp = SP(st, c, x), p = CITY(st, c).spaces[x], P = ctx.p || NOP(), k = ctx.k || knowledge(st, c, ctx.s);
     const ef = ctx.e || effectsOf(P, k, ctx.x || {}), e = ef.eff;
     let h = u.vet ? 4 : UT(u).hit;
     const def = ctx.defender === (u.o === HUMAN ? 'h' : 'a');
+    const w = why ? (t, n) => why.push({ t, n }) : () => {};
+    if (u.vet) w('veteran', UT(u).hit - 4 > 0 ? -(UT(u).hit - 4) : 0);
     if (u.o === HUMAN) {
-      if (def && p.kind === 'strong' && sp.t === 'ok' && !e.walls) h--;
-      if (u.dug === st.round && !e.senses) h--;
-      if (def && sp.bar > 0 && !e.senses) h--;
-      if (sp.t === 'rubble' && u.k === 'g') h = k.weak === 'maze' ? Math.min(h - 1, 3) : h - 1;
-      if (e.lure && ctx.came) h++;
-      if (e.cover) h++;
-      if (ef.press) h--;
-      if (k.full) h--;
-      if (st.round <= (st.cities[c].badUntil || 0)) h++;
-      if (st.morale === st.round) h--;
+      if (def && p.kind === 'strong' && sp.t === 'ok' && !e.walls) { h--; w('stronghold walls', -1); }
+      if (u.dug === st.round && !e.senses) { h--; w('dug in', -1); }
+      if (def && sp.bar > 0 && !e.senses) { h--; w('barricade', -1); }
+      if (sp.t === 'rubble' && u.k === 'g') { const h0 = h; h = k.weak === 'maze' ? Math.min(h - 1, 3) : h - 1; w('rubble cover', h - h0); }
+      let tac = 0;
+      if (e.lure && ctx.came) { h++; tac++; }
+      if (e.cover) { h++; tac++; }
+      if (tac) w('their tactics (a Field Guide clue)', tac);
+      if (ef.press) { h--; w('your counter-move', -1); }
+      if (k.full) { h--; w('fully known', -1); }
+      if (st.round <= (st.cities[c].badUntil || 0)) { h++; w('wrong intel', 1); }
+      if (st.morale === st.round) { h--; w('high morale', -1); }
     } else {
-      if (def && p.kind === 'strong' && sp.t === 'ok' && sp.own === u.o) h--;
-      if ((R.TERRAIN[sp.t] || {}).cover === 'owner' && sp.go === u.o) h--;
-      if (u.dug === st.round) h--;
-      if (e.fierce) h--;
-      if (e.shaken) h++;
-      h -= (P.sv || 0) + (P.wv || 0) + (P.tm || 0);
-      if (enraged(st, u.o)) h -= R.PROVOKE.hit;   // enraged: it fights harder while its rage lasts
+      if (def && p.kind === 'strong' && sp.t === 'ok' && sp.own === u.o) { h--; w('stronghold walls', -1); }
+      if ((R.TERRAIN[sp.t] || {}).cover === 'owner' && sp.go === u.o) { h--; w('its own ground', -1); }
+      if (u.dug === st.round) { h--; w('dug in', -1); }
+      let tac = 0;
+      if (e.fierce) { h--; tac--; }
+      if (e.shaken) { h++; tac++; }
+      h -= (P.sv || 0) + (P.wv || 0) + (P.tm || 0); tac -= (P.sv || 0) + (P.wv || 0) + (P.tm || 0);
+      if (tac) w('their tactics (a Field Guide clue)', tac);
+      if (enraged(st, u.o)) { h -= R.PROVOKE.hit; w('enraged', -R.PROVOKE.hit); }   // enraged: it fights harder while its rage lasts
     }
     return Math.max(2, Math.min(6, h));
   }
@@ -1351,6 +1360,9 @@
     if ((R.TERRAIN[SP(st, c, x).t] || {}).owned && SP(st, c, x).go === s) pt.homeHit = 1;
     if (st.round % 2 === 0 && (opts.popup || !hStay)) pt.nightRaid = 1;
     const hadH = H.some(u => u.k === 'h');
+    // for the screen (presentation only, no dice): who stood where, each unit's number and why, how it started
+    const look = u => { const why = []; const need = hitOf(st, u, ctx, why); const q = { id: u.id, k: u.k, hp: u.hp, need, why: why.filter(m => m.n) }; if (u.vet) q.vet = 1; if (u.hj) q.hj = 1; return q; };
+    const show = { hu: H.map(look), au: A.map(look), hCame: !hStay, aCame: !aStay, searched: !!searched, popup: !!opts.popup, ambush: !!opts.ambush || (st.ambush === st.round && !st.ambushUsed && !opts.popup), terr: SP(st, c, x).t, kind: CITY(st, c).spaces[x].kind };
     // first strike: yours from an ambush, from rubble, or once they are fully known; theirs from its timing
     let hFirst = !!opts.ambush || (st.ambush === st.round && !st.ambushUsed) || (SP(st, c, x).t === 'rubble' && H.some(u => u.k === 'g')) || kw.full || ef.swap;
     if (st.ambush === st.round && !st.ambushUsed && !opts.popup) st.ambushUsed = true;
@@ -1408,7 +1420,7 @@
     if (fell.length) witness(st, c, s, 'retreat', fell[0].at);   // the ones who fell back saw them up close: a witness
     // salvage: a race that salvages its wrecks rebuilds one where it still stands
     let salv = 0; if (e.salvage && aLoss && A.length) { addUnit(st, s, c, A[0].at, 'g', A[0].sf ? { sf: 1, sk: `v${st.round}:${x}` } : null); salv = 1; }
-    const res = { c, at: x, s, rounds, hLoss, aLoss, captured: cap.length, win, defender, p: P0, countered: [...new Set(countered)], full: kw.full, salv };
+    const res = Object.assign({ c, at: x, s, rounds, hLoss, aLoss, captured: cap.length, win, defender, p: P0, countered: [...new Set(countered)], full: kw.full, salv }, show);
     if (win === 'h') st.won[c + ':' + x] = (st.won[c + ':' + x] || 0) + aLoss;
     // what this battle can set off for its reward (public facts)
     const tn = st.trigNow[s] || (st.trigNow[s] = {}); tn.fought = 1; if (aLoss) tn.lost = 1; if (win === 'a' && hadH) tn.beatTrucks = 1; if (hfLoss) tn.scoutKill = 1;

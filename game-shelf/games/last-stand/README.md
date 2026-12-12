@@ -282,6 +282,34 @@ grip is. Each result is an achievement.
 - After each round, a short summary per city with what to do next. **Learn as you go** tips the first time things
   happen.
 
+## Seeing what happens (the legibility pass, Dec 12, 2026; docs/CLARITY.md)
+
+Andy, after a phone game: *"I am confused as to what I am doing, how troops move, how they fight… I would like to see
+the battles and understand the strength of units."* The rules didn't change; the screen now shows them:
+
+- **Movement**: pick your troops and the spaces they can reach this round light up (red: a fight); a dashed ring means
+  only some of the group can get there; everything else is dimmed, and tapping a dimmed space says why (too far, a wall,
+  aliens in the way, burning, a storm, a cut road, trucks and tunnels, rubble).
+- **Strength ⚔**: the die faces that hit times health (a fighter 2, a technical 6, a scout 1), added up on every map
+  stack, in the selection line, on the unit cards (ℹ Units: to hit, health, moves, good and weak at) and in battles.
+- **Attacks ask first**: tapping a red space shows your ⚔ against theirs and a verdict (likely win, close, likely
+  loss), then ⚔ Attack or Cancel.
+- **Warnings before Done**: "⚠ The radio mast looks exposed: 2 alien groups (about ⚔14) can reach your ⚔6", with a
+  marker on the map.
+- **The battle panel**: who attacked and why ("The Swarm attacked the ballpark: they moved onto your troops there"),
+  each side's units with their number to hit and what changed it (walls, rubble, digging in, their tactics), every die
+  by volley, and a result that explains itself. Skip it, or ▶ Replay it from the radio log.
+- **Cards**: the deal at the start of a round (you play Reinforcements; the rest play themselves), each card shown big
+  when it plays, and a "Cards played" list in the radio log.
+- **Search for survivors**: where your fighters or a scout stand in rubble, the orders panel says what searching does,
+  the risk, and has one 🔎 button; a 🔎 marks those spaces on the map.
+- **Advisors** always say why, offer "Idea 1 of 4 ▸", and step aside while you have troops picked.
+- **A first-turn tutorial**: four "Try it" steps in the instruction line (place, pick, move, Done) and a word on the
+  first battle; Skip tutorial, or replay it from the menu.
+- **The Field Guide explains itself**: what it is for (first open, and a line on top), the clue behind every ✗
+  ("At North beach (round 2) they took your fighters alive: ✗ Never (but they did it)"), unconfirmed tips marked as
+  such, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks (and whether it works now).
+
 ## Files
 
 | File | What it is |
@@ -317,9 +345,11 @@ node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh
 node tests/witness.js 60                      # witnesses: honest unless muddled, the muddled rate, sources, no leaks
 node tests/advisors.js 60                     # the advisors: no leaks, valid advice, taking it wins at a fair rate
 node tests/words.js                           # plain words, summaries for every event, tips, Easy start, version-6 saves
+node tests/legibility.js 24                   # reach = the rules, battle panel = the engine's dice, attacker reasons, cards, survivors, evidence
 NODE_PATH=$(npm root -g) node tests/clarity.js          # a first game on a phone, landscape and desktop: overlaps, 44 px, no codes
 NODE_PATH=$(npm root -g) node tests/clarity-shots.js after p664,p844,land,desk   # before/after screenshots
 NODE_PATH=$(npm root -g) node tests/browser-round.js   # a full round on a phone and a desktop, screenshots, video
+NODE_PATH=$(npm root -g) node tests/legibility-shots.js p664,land   # a first game on a phone: tutorial, reach, battles, cards, guide
 NODE_PATH=$(npm root -g) node tests/smoke.js
 NODE_PATH=$(npm root -g) node tests/save-test.js
 NODE_PATH=$(npm root -g) node tests/online.js
@@ -329,6 +359,5 @@ NODE_PATH=$(npm root -g) node tests/stage3-shots.js    # the Grapes, the Reef, w
 node /home/claude/shelf-repo/pipeline/checks/run-all.mjs /home/claude/last-stand
 ```
 
-Screenshots and the phone videos are in `tests/shots/` (`phone-round.webm`: a round; `phone-chorus-round.webm`: a round
-against the Chorus in which it springs a sleeper; `phone-reef-round.webm`: a round against the Reef in which you knock
-a wall down and it gets angry). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.
+Screenshots are in `tests/shots/` (the tests that record phone videos write them there too; they are not kept in the
+folder). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.

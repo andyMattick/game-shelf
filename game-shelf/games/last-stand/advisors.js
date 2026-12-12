@@ -240,7 +240,7 @@
       if (u.o !== HUMAN || used.has(u.id) || u.hj || !fighting(st, u.c) || (o.only != null && u.c !== o.only)) continue;
       const ids = st.u.filter(q => q.o === HUMAN && q.c === u.c && q.at === u.at && !used.has(q.id) && R.WITNESS.search.kinds.includes(q.k)).map(q => q.id); if (!ids.length) continue;
       const ord = { ids, act: 'survivors' }; if (E.orderError(st, HUMAN, ord, new Set(used))) continue;
-      out.push({ id: `survivors:${u.c}:${u.at}:${st.round}`, who: 'supply', c: u.c, at: u.at, text: `Search ${nm(st, u.c, u.at)} for survivors.`, why: 'People hide in the rubble. Whoever we find may have seen the aliens up close: a clue for the Field Guide.', act: { t: 'order', o: ord } });
+      out.push({ id: `survivors:${u.c}:${u.at}:${st.round}`, who: 'supply', c: u.c, at: u.at, text: `Search ${nm(st, u.c, u.at)} for survivors: our troops there look through the rubble.`, why: 'People hide in rubble. Whoever we find may have seen the aliens up close: a clue for the Field Guide. They stay put this round; to do it yourself, tap them, then 🔎 Search.', act: { t: 'order', o: ord } });
       break;
     }
     return out.slice(0, 2);
