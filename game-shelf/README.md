@@ -5,6 +5,7 @@ one device passed around, or online with a room code.
 
 | Game | Folder | What it is |
 |---|---|---|
+| State of the Onion | `games/state-of-the-onion` | Andy's card game of vegetable politics for 5: five States a round, issues with Anti, Neutral and Pro stances, face-down plays, a Debate with one shared action, the Token Nudge (pay, then roll for fraud), a Consolidation merge after Round 1 (or Chaos mode), region bonuses, and the Onion Patch map; vs 4 CPU candidates, pass and play, or online with the Chair running the bots |
 | Lanternmoor | `games/lanternmoor` | Justin Mattick's top-down open-world game (originally *Neon Asphalt*), reskinned as a medieval fantasy: five walled realms, mounts and carts, monster clans (goblins, kobolds, skeletons, wolf-folk, trolls, orcs, vampires), 45 story quests, five dragon Grand Quests and 40 jobs from ten groups whose standing rises and falls with your choices (ten kinds of quest), the Town Watch and its notoriety shields, side jobs, shops and a 2-player split screen. Touch controls on phones. No online play. |
 | Castle Siege | `games/castle-siege` | Justin Mattick's real-time siege in 3D (Babylon.js): attack or defend 12 campaign castles against the computer, or two players on one device (Turns or Live); peasants gather four resources, three ages, heroes with abilities, siege engines, four ways to win, a Castle Designer, a Sandbox and two guided tutorials. No online play. |
 | Midnight Manor | `games/midnight-manor` | Build a haunted mansion door by door, find the right chest, get the gold out |

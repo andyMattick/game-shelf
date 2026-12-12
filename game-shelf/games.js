@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'state-of-the-onion', prefix: 'so', name: 'State of the Onion', players: '5 candidates: 1 to 5 people, bots fill the rest', time: 'about 25 to 40 minutes', band: '#1e3a5f',
+    blurb: 'Five vegetables run for President. Each round five States open, each wanting something different on three silly issues. Play your cards face down, win States and Regions, nudge the count if you dare (and roll for fraud), and form a coalition or go it alone.',
+    how: 'Play against four CPU candidates, pass one device around, or online with a room code.',
+    added: '2026-12-12'
+  },
+  {
     id: 'lanternmoor', prefix: 'lm', name: 'Lanternmoor', by: 'Justin Mattick', players: '1 player, or 2 on one screen', time: 'about 20 to 40 minutes a realm', band: '#c98a2b',
     blurb: 'A dragon stole the Great Lantern. Borrow a horse, cart or rowboat, ride five walled realms, rescue a princess from the trolls, sneak past vampire guards, and beat goblins, skeletons, wolf-folk, orcs and five dragons. Every group, monsters and people, has jobs for you: help one and its rivals remember.',
     how: 'Play alone, or two players on one screen (split screen).',
