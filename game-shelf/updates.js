@@ -121,6 +121,10 @@ window.ARCADE_UPDATES = {
  "jesse-james": [
   {
    "date": "2026-12-12",
+   "text": "Jesse James: every button explains itself (hover, press-and-hold, a ? sheet), greyed buttons say why, first-time trick notes"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
   },
   {
