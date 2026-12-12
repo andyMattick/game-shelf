@@ -7,6 +7,7 @@
  * ------------------------------------------------------------------------- */
 (function (root) {
   'use strict';
+  const K = {}; // the Clay kit (filled at the end)
   const TAU = Math.PI * 2;
   const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
   let calm = false;
@@ -87,7 +88,7 @@
 
   // ---- a clay bowling pin; (x,y) is its centre, s its size (~body half-width * 1.8)
   function pin(c, x, y, s, o) {
-    o = o || {}; c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); if (o.sc !== undefined && o.sc !== 1) c.scale(o.sc, o.sc); if (o.alpha !== undefined) c.globalAlpha = o.alpha;
+    o = o || {}; if (K.watch) K.watch('pin', c, x, y, o); c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); if (o.sc !== undefined && o.sc !== 1) c.scale(o.sc, o.sc); if (o.alpha !== undefined) c.globalAlpha = o.alpha;
     c.fillStyle = 'rgba(25,8,35,.28)'; ell(c, s * 0.2, s * 1.05, s * 0.62, s * 0.24); c.fill();
     c.fillStyle = '#fff0d2'; ell(c, 0, s * 0.35, s * 0.58, s * 0.88); c.fill();          // body
     ell(c, 0, -s * 0.38, s * 0.32, s * 0.42); c.fill();                                   // neck
@@ -332,6 +333,7 @@
   // ---- a clay bowler seen from behind. (x,y) = feet.
   // o: s (scale), ph (throw phase 0..1 | null), mood ('cheer'|'sad'|null), mt (seconds since mood began), ball (color | falsy), now, seed, shirt, pants, skin, hair, hat ('cap'|'tuft'|'bald'), capCol, num
   function bowler(c, x, y, o) {
+    if (K.watch) K.watch('bowler', c, x, y, o); // tests watch where and how the bowler is drawn (tests/laneturn.js)
     const s = o.s || 1, now = o.now || 0, seed = o.seed || 1, t = tq(now), mood = o.mood || null;
     let ph = o.ph; if (ph !== null && ph !== undefined && !calm) ph = Math.floor(ph * 12) / 12;
     const shirt = o.shirt || '#d94f4f', pants = o.pants || '#3b3f6b', skin = o.skin || '#f0b192', hair = o.hair || '#5a341f';
@@ -351,9 +353,16 @@
     else if (mood === 'slump') { slump = true; hold = false; crouch = 9; lean = 0.22; th = -0.1; sway = 0; }      // shoulders down, head down
     else if (mood === 'shrug') { shrug = true; hold = false; th = 0.9; }
     const hy = -94 + crouch * 0.6;
-    c.save(); c.translate(x + jit(seed, now, 0.6) + sway * s, y + jit(seed + 5, now, 0.6)); c.scale(s, s);
+    // which side of the bowler we see (Dec 11 2026, Andy: "putting lanes sideways makes the bowlers look weird"): the lane
+    // decides. 'back' (pins up the screen, the first look), 'front' (pins down the screen: we see the face) or 'side'
+    // (pins to the right, dir 1, or to the left, dir -1). The figure always stands upright; the step toward the pins
+    // goes the lane's way.
+    const view = o.view || 'back';
+    if (view === 'side') { bowlerSide(c, x, y, o, { s, now, seed, t, th, dy, crouch, lean, hold, lunge, up, cheer, sad, pump, slump, shrug, shirt, pants, skin, hair, hy, ph }); return; }
+    const front = view === 'front';
+    c.save(); c.translate(x + jit(seed, now, 0.6) + sway * s, y + jit(seed + 5, now, 0.6)); c.scale(front ? -s : s, s); // from the front the throwing arm is on our left
     c.fillStyle = 'rgba(25,8,35,.3)'; ell(c, 1, 2, 30, 7); c.fill();
-    c.translate(0, dy - up);
+    c.translate(0, front ? -dy * 0.7 - up : dy - up); // from the front, the step toward the pins comes down the screen
     // legs + shoes (the front leg slides forward in the lunge)
     const fl = -lunge * 7, rl = lunge * 3;
     blob(c, -19, -30 + crouch + fl * 0.4, 15, 31 - crouch - fl * 0.4, 6, pants, { prints: false, shadow: false });
@@ -376,14 +385,17 @@
     // torso, back stripes, number
     blob(c, -23, -66 + crouch, 46, 46 - crouch * 0.3, 18, shirt);
     c.fillStyle = o.trim || '#fff0d2'; rr(c, -23, -52 + crouch, 46, 6, 3); c.fill();
-    if (o.num !== undefined) { c.fillStyle = o.trim || '#fff0d2'; rr(c, -9, -64 + crouch, 18, 11, 4); c.fill(); c.fillStyle = shade(shirt, -0.35); c.font = 'bold 9px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillText(String(o.num), 0, -55.5 + crouch); }
-    // head (from behind: hair, ears, neck)
+    if (o.num !== undefined && !front) { c.fillStyle = o.trim || '#fff0d2'; rr(c, -9, -64 + crouch, 18, 11, 4); c.fill(); c.fillStyle = shade(shirt, -0.35); c.font = 'bold 9px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillText(String(o.num), 0, -55.5 + crouch); }
+    // head (from behind: hair, ears, neck; from the front: the face, under the hair or cap)
     c.save(); c.translate(0, hy + 22); if (sad) c.rotate(-0.16); c.translate(0, -hy - 22);
     c.fillStyle = skin; rr(c, -6, -70 + crouch, 12, 8, 3); c.fill();
     for (const ex of [-17, 17]) { c.fillStyle = skin; c.beginPath(); c.arc(ex, hy + 14, 6.5, 0, TAU); c.fill(); }
-    blob(c, -17, hy - 6, 34, 34, 15, o.hat === 'bald' ? skin : hair, { shadow: false });
-    if (o.hat === 'cap') { blob(c, -19, hy - 10, 38, 20, 10, o.capCol || '#2f5fb8', { prints: false, shadow: false }); c.fillStyle = '#fff0d2'; c.beginPath(); c.arc(0, hy - 2, 3, 0, TAU); c.fill(); }
-    else if (o.hat === 'tuft') { c.fillStyle = hair; for (const [tx, ty, tr] of [[-9, -10, 7], [0, -14, 8], [9, -10, 7]]) { c.beginPath(); c.arc(tx, hy + ty, tr, 0, TAU); c.fill(); } }
+    if (front) face(c, hy, o, skin, hair, cheer || pump, sad || slump);
+    else {
+      blob(c, -17, hy - 6, 34, 34, 15, o.hat === 'bald' ? skin : hair, { shadow: false });
+      if (o.hat === 'cap') { blob(c, -19, hy - 10, 38, 20, 10, o.capCol || '#2f5fb8', { prints: false, shadow: false }); c.fillStyle = '#fff0d2'; c.beginPath(); c.arc(0, hy - 2, 3, 0, TAU); c.fill(); }
+      else if (o.hat === 'tuft') { c.fillStyle = hair; for (const [tx, ty, tr] of [[-9, -10, 7], [0, -14, 8], [9, -10, 7]]) { c.beginPath(); c.arc(tx, hy + ty, tr, 0, TAU); c.fill(); } }
+    }
     c.restore();
     // throwing (right) arm + ball
     let rhx, rhy;
@@ -401,6 +413,79 @@
       c.fillStyle = '#7b8190'; for (const [cx2, r2] of [[-12, 8], [0, 11], [13, 8]]) { c.beginPath(); c.arc(cx2, cy, r2, 0, TAU); c.fill(); } c.fillStyle = 'rgba(255,255,255,.22)'; ell(c, -4, cy - 6, 8, 3, -0.2); c.fill();
       c.strokeStyle = '#6ec6ff'; c.lineWidth = 2.4; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { const ry = ((t * 40 + i * 8) % 22); c.beginPath(); c.moveTo(-9 + i * 9, cy + 12 + ry); c.lineTo(-9 + i * 9, cy + 16 + ry); c.stroke(); }
     }
+    c.restore();
+  }
+
+  // the bowler's face, seen from the front (a lane whose pins are down the screen): hair or cap on top, eyes looking down
+  // the lane, a smile (a grin for a strike, a frown for a gutter)
+  function face(c, hy, o, skin, hair, happy, glum) {
+    blob(c, -17, hy - 6, 34, 34, 15, skin, { shadow: false });
+    if (o.hat === 'cap') { blob(c, -19, hy - 10, 38, 17, 9, o.capCol || '#2f5fb8', { prints: false, shadow: false }); c.fillStyle = shade(o.capCol || '#2f5fb8', -0.2); ell(c, 0, hy + 5, 15, 4); c.fill(); }
+    else if (o.hat !== 'bald') { blob(c, -17, hy - 8, 34, 15, 8, hair, { shadow: false, prints: false }); if (o.hat === 'tuft') { c.fillStyle = hair; for (const [tx, ty, tr] of [[-9, -9, 6], [0, -12, 7], [9, -9, 6]]) { c.beginPath(); c.arc(tx, hy + ty, tr, 0, TAU); c.fill(); } } }
+    for (const ex of [-6.5, 6.5]) { c.fillStyle = '#fffdf6'; ell(c, ex, hy + 11, 4, 4.4); c.fill(); c.fillStyle = '#2a1830'; c.beginPath(); c.arc(ex, hy + 12.4, 2.2, 0, TAU); c.fill(); }
+    c.fillStyle = shade(skin, -0.14); c.beginPath(); c.arc(0, hy + 16.5, 2.8, 0, TAU); c.fill();
+    c.strokeStyle = '#7a2e2e'; c.fillStyle = '#7a2e2e'; c.lineWidth = 2.2; c.lineCap = 'round';
+    if (happy) { ell(c, 0, hy + 22, 5, 3.6); c.fill(); }
+    else if (glum) { c.beginPath(); c.arc(0, hy + 26, 5, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    else { c.beginPath(); c.arc(0, hy + 19, 5, 0.3, Math.PI - 0.3); c.stroke(); }
+  }
+  // a small personal rain cloud over a sad bowler (cy: its middle)
+  function rainCloud(c, cy, t) {
+    c.fillStyle = '#7b8190'; for (const [cx2, r2] of [[-12, 8], [0, 11], [13, 8]]) { c.beginPath(); c.arc(cx2, cy, r2, 0, TAU); c.fill(); } c.fillStyle = 'rgba(255,255,255,.22)'; ell(c, -4, cy - 6, 8, 3, -0.2); c.fill();
+    c.strokeStyle = '#6ec6ff'; c.lineWidth = 2.4; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { const ry = ((t * 40 + i * 8) % 22); c.beginPath(); c.moveTo(-9 + i * 9, cy + 12 + ry); c.lineTo(-9 + i * 9, cy + 16 + ry); c.stroke(); }
+  }
+  // ---- the clay bowler in profile, for a lane turned sideways: faces right (o.dir 1) or left (-1), the throwing arm
+  // swings like a pendulum along the lane (back, down, through and up), the front foot slides toward the pins in the
+  // lunge, and the whole figure steps toward the pins as it throws. P: the pose bowler() worked out.
+  function bowlerSide(c, x, y, o, P) {
+    const { s, now, seed, t, th, dy, crouch, lean, hold, lunge, up, cheer, sad, pump, slump, shrug, shirt, pants, skin, hair, hy, ph } = P, dir = o.dir < 0 ? -1 : 1, swing = ph !== null && ph !== undefined;
+    c.save(); c.translate(x + jit(seed, now, 0.6), y + jit(seed + 5, now, 0.6)); c.scale(s * dir, s);
+    c.fillStyle = 'rgba(25,8,35,.3)'; ell(c, 1, 2, 26, 7); c.fill();
+    c.translate(-dy * 0.9, -up); // the step toward the pins
+    const hip = -30 + crouch, leg = (hx, fx, col) => { c.strokeStyle = col; c.lineWidth = 14; c.lineCap = 'round'; c.beginPath(); c.moveTo(hx, hip); c.lineTo(fx, -7); c.stroke(); };
+    const shoe = (fx) => { blob(c, fx - 8, -10, 21, 11, 5, '#d9483b', { prints: false, shadow: false }); c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, fx - 7, -3, 19, 2.6, 1.3); c.fill(); };
+    const bx = -3 - lunge * 11, fx = 3 + lunge * 13; // back foot, front foot
+    leg(-2, bx, shade(pants, -0.22)); shoe(bx); leg(2, fx, pants); shoe(fx);
+    c.save(); c.translate(0, hip); c.rotate(lean * 2.4 + (slump ? 0.3 : 0)); c.translate(0, -hip);
+    const sy0 = -58 + crouch, L = 30;
+    const arm = (sx, hx, hy2, col) => {
+      c.strokeStyle = shade(col, -0.28); c.lineWidth = 13; c.lineCap = 'round'; c.beginPath(); c.moveTo(sx, sy0); c.lineTo(hx, hy2); c.stroke();
+      c.strokeStyle = col; c.lineWidth = 11; c.beginPath(); c.moveTo(sx, sy0); c.lineTo(lerp(sx, hx, 0.55), lerp(sy0, hy2, 0.55)); c.stroke();
+      c.fillStyle = skin; c.beginPath(); c.arc(hx, hy2, 6, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.arc(hx - 1.6, hy2 - 1.8, 2, 0, TAU); c.fill();
+    };
+    // the far arm (behind the body) balances the throw: forward and out while the ball swings back
+    let fhx, fhy;
+    if (cheer) { fhx = -16; fhy = -100 - (calm ? 0 : Math.abs(Math.sin(t * 7 + 1)) * 6); } else if (sad || slump) { fhx = -2; fhy = sy0 + 30; } else if (shrug) { fhx = -14; fhy = sy0 - 4; }
+    else if (swing) { fhx = 6 + Math.max(0, Math.sin(th)) * 16; fhy = sy0 + 22 - Math.max(0, Math.sin(th)) * 10; } else { fhx = -4; fhy = sy0 + 27; }
+    arm(-3, fhx, fhy, shade(shirt, -0.12));
+    // torso, the stripe, the shirt's number on the back
+    blob(c, -15, -66 + crouch, 30, 46 - crouch * 0.3, 14, shirt);
+    c.fillStyle = o.trim || '#fff0d2'; rr(c, -15, -52 + crouch, 30, 6, 3); c.fill();
+    // head in profile: ear, nose forward, one eye looking down the lane, hair or a cap with its peak forward
+    c.save(); c.translate(0, hy + 22); if (sad || slump) c.rotate(0.22); c.translate(0, -hy - 22);
+    c.fillStyle = skin; rr(c, -5, -70 + crouch, 11, 8, 3); c.fill();
+    blob(c, -15, hy - 6, 30, 33, 14, skin, { shadow: false });
+    c.fillStyle = shade(skin, -0.1); c.beginPath(); c.arc(15, hy + 14, 3.6, 0, TAU); c.fill(); // nose
+    if (o.hat === 'cap') { blob(c, -17, hy - 10, 33, 17, 9, o.capCol || '#2f5fb8', { prints: false, shadow: false }); c.fillStyle = shade(o.capCol || '#2f5fb8', -0.15); rr(c, 8, hy + 1, 17, 5, 2.5); c.fill(); }
+    else if (o.hat !== 'bald') { blob(c, -17, hy - 8, 25, 19, 9, hair, { shadow: false, prints: false }); blob(c, -17, hy - 2, 12, 22, 6, hair, { shadow: false, prints: false }); if (o.hat === 'tuft') { c.fillStyle = hair; for (const [tx, ty, tr] of [[-8, -10, 6], [2, -12, 7]]) { c.beginPath(); c.arc(tx, hy + ty, tr, 0, TAU); c.fill(); } } }
+    c.fillStyle = skin; c.beginPath(); c.arc(-3, hy + 13, 5, 0, TAU); c.fill(); c.fillStyle = shade(skin, -0.15); c.beginPath(); c.arc(-3, hy + 13, 2.2, 0, TAU); c.fill(); // ear
+    c.fillStyle = '#fffdf6'; ell(c, 8, hy + 9, 3.4, 4); c.fill(); c.fillStyle = '#2a1830'; c.beginPath(); c.arc(9.4, hy + 10, 2, 0, TAU); c.fill(); // eye
+    c.strokeStyle = '#7a2e2e'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath();
+    if (cheer || pump) { c.fillStyle = '#7a2e2e'; ell(c, 10, hy + 21, 3.4, 3); c.fill(); } else if (sad || slump) { c.moveTo(6, hy + 22); c.lineTo(12, hy + 20.5); c.stroke(); } else { c.moveTo(6, hy + 20); c.quadraticCurveTo(9, hy + 22, 12, hy + 19.5); c.stroke(); }
+    c.restore();
+    // the throwing arm (near side): a pendulum along the lane; between throws it carries the ball at the hip
+    let rhx, rhy;
+    if (cheer) { rhx = 12; rhy = -102 - (calm ? 0 : Math.abs(Math.sin(t * 7)) * 6); }
+    else if (pump) { rhx = 12; rhy = -104 - (calm ? 0 : Math.max(0, Math.sin(t * 9)) * 8); }
+    else if (slump || sad) { rhx = 3; rhy = sy0 + 31; }
+    else if (shrug) { rhx = 17; rhy = sy0 - 5; }
+    else if (swing) { rhx = -Math.sin(th) * L; rhy = sy0 + Math.cos(th) * L; }
+    else if (hold) { rhx = 13; rhy = sy0 + 17; }
+    else { rhx = 3; rhy = sy0 + 28; }
+    arm(1, rhx, rhy, shirt);
+    if (hold) ball(c, rhx + 1, rhy + 7, 9, o.ball, now, seed);
+    c.restore();
+    if (sad) rainCloud(c, hy - 26 - (calm ? 0 : Math.sin(t * 3) * 2), t);
     c.restore();
   }
 
@@ -432,7 +517,9 @@
   // ---- the whole lane action. g: geometry + timeline (see game.js drawLane / boDraw)
   // g = { now, key, px, py0, sx, sy, edge, cx, half, gutX, ry, br, ps, sz, ballCol, before, after, respotTo, ballP, vt, ph, cel, shout, hood:{x,y}, bowler:{x,y,s,...look} }
   const seed0 = (k) => hs(k);
+  // g.put(x, y, draw): for a turned lane (game.js) the bowler and the shout are drawn upright afterwards, at the turned spot
   function bowlScene(c, g) {
+    const put = g.put || ((x, y, f) => f(x, y));
     const now = g.now, ux = (u) => g.px + u * g.sx, uy = (v) => g.py0 + v * g.sy, vt = g.vt, items = [];
     const before = g.before, after = Math.min(g.after, before), K = [], pins = [];
     for (let k = 0; k < before; k++) { const p = PIN_POS[PIN_KEEP[k]]; pins.push({ k, x: p[0], y: p[1] }); }
@@ -456,22 +543,27 @@
     else if (plan) states = pinsAt(plan, vt, { bar: (sweepOn || sweepDone) ? barU : undefined, done: sweepDone, lift });
     else for (const p of pins) states.push({ k: p.k, x: p.x, y: p.y, rot: 0, z: lift ? 3.5 : 0, s: 1, act: false });
     if (g.respotTo > after && vt >= 2.0) for (let k = after; k < g.respotTo; k++) { const p = PIN_POS[PIN_KEEP[k]], e = Math.min(1, (vt - 2.0) / 0.25); states.push({ k, x: p[0], y: p[1], rot: 0, z: (1 - e * e) * 12, s: 1, act: false, fresh: true }); }
-    for (const st of states) items.push({ y: uy(st.y), f: () => {
-      const X = ux(st.x) + jit(st.k + seed, now, g.ps * 0.05), Y = uy(st.y) - st.z * g.sy * 0.8 + jit(st.k + seed + 40, now, g.ps * 0.05);
-      c.save(); if (st.gut) c.globalAlpha = 0.92; pin(c, X, st.gut ? Y + g.ps * 0.35 : Y, g.ps, { rot: st.rot, sc: st.s }); c.restore();
-      if (st.fresh) puff(c, X, uy(st.y) + g.ps * 0.9, g.ps * 0.9, vt - 2.25, st.k * 5 + seed);
+    // pins stand upright on a turned lane too (put), and pins and ball overlap in the screen's order (depth)
+    const depth = g.depth || ((x, y) => y);
+    for (const st of states) items.push({ y: depth(ux(st.x), uy(st.y)), f: () => {
+      const X = ux(st.x) + jit(st.k + seed, now, g.ps * 0.05), Y0 = uy(st.y) + jit(st.k + seed + 40, now, g.ps * 0.05);
+      put(X, Y0, (PX, PY) => {
+        const Y = PY - st.z * g.sy * 0.8; c.save(); if (st.gut) c.globalAlpha = 0.92; pin(c, PX, st.gut ? Y + g.ps * 0.35 : Y, g.ps, { rot: st.rot, sc: st.s }); c.restore();
+        if (st.fresh) puff(c, PX, PY + g.ps * 0.9, g.ps * 0.9, vt - 2.25, st.k * 5 + seed);
+      });
     } });
-    if (bl) items.push({ y: bl.y, f: () => ball(c, bl.x, bl.y, bl.r, g.ballCol, now, seed, bl.rot) });
+    if (bl) items.push({ y: depth(bl.x, bl.y), f: () => put(bl.x, bl.y, (X, Y) => ball(c, X, Y, bl.r, g.ballCol, now, seed, bl.rot)) });
     items.sort((a, b) => a.y - b.y); for (const it of items) it.f();
-    // ---- pinsetter sweep bar
-    if (sweepOn) sweepBar(c, ux(-17) - g.ps * 0.5, ux(17) + g.ps * 0.5, uy(barU) - g.ps * 0.2, now);
+    // ---- pinsetter sweep bar (across the lane, so on a turned lane it is drawn turned, after the pins it sweeps)
+    if (sweepOn) { const x0 = ux(-17) - g.ps * 0.5, x1 = ux(17) + g.ps * 0.5, by = uy(barU) - g.ps * 0.2, mx = (x0 + x1) / 2;
+      put(mx, by, (X, Y, r) => { c.save(); c.translate(X, Y); if (r) c.rotate(r * Math.PI / 2); sweepBar(c, x0 - mx, x1 - mx, 0, now); c.restore(); }); }
     // ---- POW + celebration
     if (K.length >= 3 && vt >= 0 && vt < 0.5) burst(c, ux(aimX), uy(19), g.ps * 2.6, vt, seed);
     const cel = g.cel;
     if ((cel === 'strike' || cel === 'spare') && vt >= 0.3) {
-      const ct = vt - 0.3; confetti(c, g.px, uy(8), ct, seed, cel === 'strike' ? 30 : 16, 2.3, g.sz);
+      const ct = vt - 0.3; put(g.px, uy(8), (X, Y) => confetti(c, X, Y, ct, seed, cel === 'strike' ? 30 : 16, 2.3, g.sz)); // confetti falls down the screen
       if (ct < 1.4) for (let i = 0; i < 4; i++) sparkle(c, ux(-13 + i * 8.7), uy(4 + (i % 2) * 14) - ct * g.sy * 2, g.ps * (0.9 + (i % 2) * 0.3), ct + i * 0.7, i % 2 ? '#fff6b0' : '#ffd0f0');
-      if (g.shout) shout(c, cel === 'strike' ? 'STRIKE!' : 'SPARE!', g.px, uy(40), ct, g.shoutSize || 12 * g.sz, cel === 'strike' ? '#ffd23f' : '#7bd88f');
+      if (g.shout) put(g.px, uy(40), (X, Y) => shout(c, cel === 'strike' ? 'STRIKE!' : 'SPARE!', X, Y, ct, g.shoutSize || 12 * g.sz, cel === 'strike' ? '#ffd23f' : '#7bd88f'));
     }
     // ---- ball waiting at the return hood
     if (g.hood && (g.hoodBall !== undefined ? g.hoodBall : vt >= 1.9 && (g.ph === null || g.ph === undefined))) {
@@ -486,7 +578,7 @@
       const ph = g.ph === undefined ? null : g.ph, wk = g.walk || 0;
       // walking to the ball return and back: slide toward the hood with a little bob
       const bx = bw.x + (g.hood ? (g.hood.x - 9 - bw.x) * wk : 0), by = bw.y + (g.hood ? (g.hood.y + 4 - bw.y) * wk * 0.6 : 0) - (wk > 0 && wk < 1 ? Math.abs(Math.sin(now * 14)) * 1.2 : 0);
-      bowler(c, bx, by, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null && !g.noIdleBall) ? g.ballCol : null }));
+      put(bx, by, (X, Y) => bowler(c, X, Y, Object.assign({}, bw, { ph, mood: wk > 0 ? null : mood, mt, now, seed: bw.seed || seed, ball: g.carry || (ph !== null && ph < 0.65) || (ph === null && vt < 0 && g.ballP === null && !g.noIdleBall) ? g.ballCol : null })));
     }
   }
 
@@ -1052,9 +1144,10 @@
     if (!o.last) { c.font = 'bold 11px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(25,8,35,.38)'; c.fillText('(unbuilt land: expand to build here)', Wp / 2, Hp - 70); }
   }
 
-  root.Clay = {
+  root.Clay = K; Object.assign(K, {
+    watch: null, // tests only: watch(kind, ctx, x, y, o) is told of every bowler and pin drawn
     hash, shade, rr, ell, jit, tq, blob, lane, laneSprite, pin, ball, lights, person, tablet, setCalm(v) { calm = !!v; },
     PIN_POS, PIN_KEEP, bowler, bowlScene, sliceTimeline, pinPlan, pinsAt, ballAt, trail, hood, sweepBar, puff, sparkle, burst, confetti, shout,
     item, mini, staff, pigeon, litter, bit, ghost, badge, bubble, broken, wear, floor, boarded, flooded, sitFloor, plank, lgrad,
-  };
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

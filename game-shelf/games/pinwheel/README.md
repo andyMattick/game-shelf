@@ -29,7 +29,7 @@ npm run check:assets   # validates Steam art in steam/assets/
 - Tournaments you host (D > League), seasons every 7 days, 40+ random chaos events (bears, ghost lanes, wizard-mode lanes, disco fever, raccoons, staff feuds and romances...)
 - Gear and stock: ball weights/racks/returns, shoe sizes, snack menu, with a Data screen (demand vs stock, trends, heatmap) and automation rules
 - Arcade tickets and a Prize Counter you stock from Data > Prizes; 12 named regulars with their own quirks, guest personality traits, and a live guest review feed
-- Coach Spare, a short tutorial; 3 save slots + autosave; rebindable keys; colour-blind palette, larger text and reduce-motion options
+- Coach Spare, a short tutorial; 3 save slots + an autosave with 3 rolling backups (see Autosave below); rebindable keys; colour-blind palette, larger text and reduce-motion options
 - Campaign: 18 maps in 5 chapters (Dec 9 2026 retune for the 24-minute day: gold on days 4-9 of a map, about 18 hours at 2x at gold pace (less with the fastest button), 174 in-game days at the day limits; see docs/GAMEPLAY-PLAN.md section 15): Grand Opening, Family Business, Open for Business, MegaBowl Rising, Franchise Fever. Each map has its own start layout, rules (rival, wage/price squeezes, inspector rating floor, failed-contract limit), 3 medal thresholds and story beats (intro, mid-map days, epilogue) with Coach Spare, Big Lou, Pia, Inspector Crumb and the rival CEO Chet Megabuck. Maps unlock in order, chapters need medal points (gold 3, silver 2, bronze 1) and the finale "The MegaBowl Showdown" needs 26. "Open all maps" in the Campaign screen skips the gating. Progress is stored via `Platform.loadCampaign/saveCampaign`. Plus Sandbox.
 - Campaign objectives teach the whole feature set: menu variety (Pizza Panic), prizes (Ticket Town), staff skill (Staff Meeting), regulars (Cheers & Gutters), tournaments, contracts and five-star events, and beating Big Lou
 
@@ -869,3 +869,44 @@ off, story text 13 px+), starts the first card, then shoots every opening, the f
 Get ready card, a row ticking off and the not-ready choice, a rival celebration, the loan note and a campaign map's pick
 screen (`tests/shots/sit-*.jpg`, `sit-*-3d-*.jpg`). The smoke test now picks a situation (Surprise me) on New Game and on a
 campaign map. Golden replays unchanged (no situation in them).
+
+## Autosave (Dec 11 2026)
+
+Andy: "We need a better auto save feature for bowling. We forget to save or it closes and we lose the whole campaign."
+- **What was losing campaigns:** there was one autosave (`pinwheel_save_v1`), written at the end of each day and once a
+  minute (shelf.js). Starting a New Game, a campaign map or a Play Mode overwrote it within a minute with no warning, so
+  the campaign in progress was gone unless it had been saved to a slot by hand. A save that could not be read had no
+  fallback, a full or blocked store failed quietly (only the day-end save said so, and calm play hides toasts), and
+  the shelf's Continue marker was written on a timer that a closing page never ran.
+- **Now:** the whole game (`Sim.serialize`: the map, day, goals and medal progress, the situation and its state,
+  contracts, staff and quirks) is autosaved at every day's end, every in-game hour, every 10 s of play, soon after any
+  build, purchase, hire, fire, booking or goal (the `Sim` calls the player makes are wrapped in game.js), and
+  synchronously on `pagehide` and `visibilitychange` to hidden (an iPhone often skips `beforeunload`). Writes are at
+  least 2.5 s apart and skipped when nothing changed, so play never stutters.
+- **Backups:** `Platform.autosave` writes a ring of 3 backups (`pinwheel_save_bak_0..2`, a new key every 30 s) before the
+  autosave itself; `Platform.loadAuto` picks the newest save that parses and loads, so a damaged or half-written save
+  falls back to the one before (and says so).
+- **Continue** is the first big button on the title whenever there is an autosave: "Continue: <map> · Day N · saved 2
+  min ago". The shelf's Continue card gets the same label, written at once.
+- **Never overwritten silently:** New Game, a campaign map, a Play Mode or Load Game over a campaign in progress asks
+  once ("Start over? Your current campaign is autosaved in slot 1 ...") and copies it to the first empty slot (else the
+  Kept campaign slot, shown in Load Game) before anything replaces it.
+- A small **"✓ Saved"** tick shows in the top bar after an autosave (at most every 8 s; Settings > Gameplay can hide it).
+- If the browser cannot save (Safari private mode, blocked or full storage): one warning, "Saving is off in this
+  browser: use a normal tab", on the title and once over the floor.
+- Tests: `tests/autosave.test.js` (in `npm test`: backups, fallback, full and blocked storage, saving never changes the
+  game) and `tests/autosave.js` (Chrome, phone: the page killed with no unload event, Continue, a damaged save, New Game
+  keeping the old campaign, the warning).
+
+## Lanes turned sideways (Dec 11 2026)
+
+Andy: "Putting lanes sideways makes the bowlers look weird." A turned lane's art is drawn in its unturned frame and
+turned as a whole, so on a lane turned 90 or 270 degrees the bowler lay on his side, at 180 he stood on his head, and
+STRIKE!, the score plate and the monitor's names were written sideways or upside down (the pins lay down too). Now
+`drawTurned` (game.js) collects the people and words of the art (`upright`) and draws them upright at the turned spot,
+in 2D and in the 3D view's lane textures: the bowler is seen from behind, the side (facing the pins) or the front, as the
+lane faces (`Sim.bowlerSpot`, `Clay.bowler` views 'side' and 'front'), steps and swings along the lane, and stands behind
+the foul line; the ball leaves 25 px ahead of him; pins, the sweep bar and confetti stand or fall the screen's way; the
+monitor stands past the head of the lane; a turned Lane Table's stools turn with it. Tests: `tests/laneturn.js` (Chrome,
+2D and 3D, desktop and phone); screenshots: `tests/shots-lane-turn.js`.
+

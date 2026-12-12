@@ -2748,6 +2748,19 @@
     }
     P.streak = a.streak || 0; P.checked = a.checked || 0;
   }
+  // Where the bowler stands on the approach, at any turn of the lane (Dec 11 2026, Andy: "putting lanes sideways makes the
+  // bowlers look weird"). The lane's art is drawn in its unturned frame (approach at the bottom, pins at the top) and
+  // turned; the bowler is drawn upright at the turned spot, seen from behind (pins up the screen), the side (dir 1: pins to
+  // the right, -1: to the left) or the front (pins down the screen). up: art pixels (32 a tile) from the approach end to
+  // the feet, behind the foul line (36 px); dx: pixels across the lane (a side view stands a little below the middle,
+  // past the score plate; a front view stands back so the whole figure is on the lane, which the 3D view's texture
+  // needs). Drawing only: the rules never read it. bowlerSpot(o) -> { x, y } in tiles, face (unit step toward the pins),
+  // view, dir.
+  const BOWLER_AT = [{ dx: 0, up: 11, view: 'back' }, { dx: 13, up: 28, view: 'side', dir: 1 }, { dx: 0, up: 34, view: 'front' }, { dx: -13, up: 28, view: 'side', dir: -1 }];
+  function bowlerSpot(o) {
+    const r = rotOf(o), w0 = r & 1 ? o.h : o.w, h0 = r & 1 ? o.w : o.h, b = BOWLER_AT[r], f = localPt(o, w0 / 2 + b.dx / 32, h0 - b.up / 32), F = FACING[r];
+    return { x: f.x, y: f.y, face: { x: -F.x, y: -F.y }, view: b.view, dir: b.dir || 0, rot: r };
+  }
   // whether a guest in a lane game is up on the approach now (drawn in the lane's art) or at the seats / walking between
   // (drawn as a guest): the bowler stands up and walks over in 'up' and walks back in 'back'
   function bowlerOnLane(o, gid) { const a = o && o.anim; return !!(a && a.plan && a.guest === gid && a.ph !== 'up' && a.ph !== 'back' && a.ph !== 'beat'); }
@@ -6007,7 +6020,7 @@
   const api = {
     SITUATIONS, SIT_IDS, SIT_TUNE, QUIRKS, sitFits, sitFitting, sitOffer, sitSurprise, applySituation, sitProgress, sitChoose, repCost, plotCost, inFlood, sitShut, // starting situations (Dec 11 2026)
     INC_SRC, srcOf, tally, EARN, earnStatus, setEarn, earnOn, earnInfo, loungeOpen, memberCap, // Dec 10 2026: income by source, more ways to earn
-    hooks: HOOKS, REAL, realSecs, BOWL, BOWL_TEMPO, bowlPlan, frameSpans, turnResult, bowlerOnLane, closeUp, LAST_GAME, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
+    hooks: HOOKS, REAL, realSecs, BOWL, BOWL_TEMPO, bowlPlan, frameSpans, turnResult, bowlerOnLane, BOWLER_AT, bowlerSpot, closeUp, LAST_GAME, makeReqs, shoesOn, SHOES_AT_DESK, W, H, ENTRANCE, DAY_LENGTH, PLOTS, DEFS, STAFF_DEFS, GOALS, ACHIEVEMENTS, MAX_STARS, GUEST_CAP, EVENTS,
     CHAPTERS, STORY, SPEAKERS, MEDAL_PTS, FINALE_PTS, campaignState, storyOf,
     newGame, step, canPlace, canMove, move, place, sell, rotate: rotateObj, rotOf, dimsOf, localPt, localCell, facingOf, frontOf, buyPlot, setPrice, repairManual, hire, fire,
     goalProgress, goalValue, alerts, dailyCosts, UPKEEP, cleanShoes, cleanRate, OWNER, ownerStatus, startOwnerMatch, finishOwnerMatch, playOwnerMatch, SCENARIOS, scenarioProgress, setAuto, SEASONS, seasonOf, trainStaff, raiseStaff, trainCost, TRAITS, TRAIT_BLURB, refreshCandidates, startTournament, tourneyStatus, tourneyStandings, TOURNEY, buyStock, setMenu, ballCapacity, shoeCapacity, ballsOwned, shoesOwned, lanesCovered, ballCost, MENU, MENU_IDS, SHOE_BUCKETS, BALL_WEIGHTS, SHOE_PAIR_COST, servesItem, isUnlocked, count, costOf, accessOf, serialize, deserialize, checkGoals, spawnGuest, runRandomEvent, CSLOTS, CTYPES, CTYPE_IDS, CPREP, ensureContracts: (s) => { refreshOffers(s); return ctr(s); }, bookContract, cancelContract, declineOffer, offerSeries, TWISTS, OFFER_MIX, reqStatus, contractsBooked, contractsOpen, stepContracts, refreshOffers, autoBook, adsOpen, adSlots, adsS, adStatus, adsEvent, stepAds, FINE, fineText, lawyerOn, signAd, declineAd, cancelAd, refreshAdOffers, adClosed, adBoost, CATCHES, SPONSORS, DOW, clockOf, catchText, weekTop, GTRAITS, REGULARS, PRIZES, PRIZE_IDS, PRIZE_MIN, PRIZE_LOT, PRIZE_CAP, TICKETS, buyPrize, prizeStockTotal, prizesGiven, spawnRegular, contextPA, REVIEW_LEAD,
