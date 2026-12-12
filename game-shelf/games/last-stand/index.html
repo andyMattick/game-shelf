@@ -412,6 +412,7 @@ button.warnline.threat u{color:var(--amber2);margin-left:4px}
 .unums{display:flex;gap:6px;margin:4px 0}.unums span{flex:1;text-align:center;background:rgba(0,0,0,.3);border-radius:8px;padding:4px 2px;font-size:12px;color:var(--mut)}.unums b{display:block;font:800 19px var(--cond);color:#fff}
 .smallp{font-size:13.5px;color:var(--mut);margin:2px 0 6px}
 .bwhy{margin:0;font:600 14px/1.3 var(--body);padding:5px 8px;border-radius:8px;background:rgba(0,0,0,.28);color:#f1f4f8}
+.bnot{display:flex;flex-direction:column;gap:2px;width:100%;min-height:44px;margin:4px 0 0;padding:5px 8px;border:0;border-radius:8px;background:rgba(0,0,0,.2);color:#b8c2cf;font:500 13px/1.3 var(--body);text-align:left;cursor:pointer}.bnot i{color:#8fa0b4;font-style:normal;text-decoration:underline}
 .bwhy.them{box-shadow:inset 3px 0 0 #ff5a4a}.bwhy.you{box-shadow:inset 3px 0 0 #4fb3ff}.bwhy.both{box-shadow:inset 3px 0 0 #ffd27a}
 .battle .bs .bu{font:700 13.5px/1.25 var(--body);color:#eef2f7}.battle .bs .bm{font:600 12px/1.25 var(--body);color:#ffe3a8}
 .battle .bs h4{display:flex;align-items:center;gap:6px;justify-content:center}
@@ -431,6 +432,7 @@ button.warnline.threat u{color:var(--amber2);margin-left:4px}
 .gintro{font-size:13.5px;line-height:1.35;margin:4px 0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.08)}
 .linkbtn{background:none;border:0;color:#7a2a1a;font:700 13.5px var(--body);text-decoration:underline;min-height:44px;min-width:44px;padding:0 4px;cursor:pointer}
 details.evid{margin-top:3px;font-size:13px;line-height:1.35}details.evid summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#7a2a1a}
+details.howto{margin-top:2px;font-size:13px;line-height:1.35}details.howto summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#1f5a4a}details.howto p{margin:0 0 4px;color:#2a3a34}
 details.evid ul{margin:2px 0 4px;padding-left:16px}details.evid li{margin:3px 0}details.evid li.tip{opacity:.85;font-style:italic}
 .fld.pulse{animation:fpulse 1.2s ease-in-out 3;box-shadow:0 0 0 2px #e0913a}
 @keyframes fpulse{50%{box-shadow:0 0 0 5px rgba(224,145,58,.55)}}
@@ -492,6 +494,8 @@ details.evid li span.evv{display:block;margin-top:2px}details.evid li span.evv b
     <div class="picks" id="modePick"></div>
     <span class="lbl">Difficulty</span>
     <div class="picks" id="diffPick"></div>
+    <span class="lbl">Movement</span>
+    <div class="picks" id="movePick"></div>
     <div class="note" id="netLabel"></div>
   </div>
   <div class="titleLinks"><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="achBtn">Achievements</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">Game Shelf</a></div>
@@ -527,7 +531,7 @@ details.evid li span.evv{display:block;margin-top:2px}details.evid li span.evv b
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="content/core.js"></script>
+<script src="content/core.js?v=20261212b"></script>
 <script src="content/cities/atl.js"></script>
 <script src="content/cities/chi.js"></script>
 <script src="content/cities/sf.js"></script>
@@ -541,18 +545,18 @@ details.evid li span.evv{display:block;margin-top:2px}details.evid li span.evv b
 <script src="content/races/chorus.js"></script>
 <script src="content/races/grapes.js"></script>
 <script src="content/races/reef.js"></script>
-<script src="engine.js?v=20261212a"></script>
-<script src="bots.js"></script>
-<script src="help.js?v=20261212a"></script>
+<script src="engine.js?v=20261212b"></script>
+<script src="bots.js?v=20261212b"></script>
+<script src="help.js?v=20261212b"></script>
 <script src="words.js?v=20261212a"></script>
-<script src="advisors.js?v=20261212a"></script>
+<script src="advisors.js?v=20261212b"></script>
 <script src="mapart.js"></script>
 <script src="glyphs.js"></script>
 <script src="render3d.js"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
-<script src="ui.js?v=20261212a"></script>
+<script src="ui.js?v=20261212b"></script>
 <script src="lobby.js"></script>
 </body>
 </html>

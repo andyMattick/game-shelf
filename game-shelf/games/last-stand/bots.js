@@ -128,6 +128,22 @@
         for (const [at, us] of byAt) if (at !== t.x) give(us, t.x, 'move');
         for (const u of take) used.add(u.id);
       }
+      // Tighter movement (the setup option): a target is rarely in reach in one round, so troops close in on it over
+      // two. Idle troops that together could beat a target they can't reach yet step towards it, never leaving a
+      // threatened space or the last one holding a space you own
+      if (E.tightOn(st)) for (const t of tg) {
+        if (t.probe || orders.some(o => o.act === 'move' && o.to === t.x)) continue;
+        const near = mine.filter(u => !used.has(u.id) && u.k !== 'f' && u.at !== t.x && !pathFor(st, u, t.x) && E.dist(st, c, u.at, t.x) <= 3 && !threatened(st, c, u.at));
+        const hp = power(near.map(u => Object.assign({ need: E.hitOf(st, u, { s, defender: null }) }, u)));
+        if (!near.length || hp < t.fp * 1.3 + 0.3) continue;
+        for (const u of near) {
+          if (cs.sp[u.at].own === HUMAN && humansAt(st, c, u.at).filter(h => !used.has(h.id)).length <= 1) continue;
+          const d0 = E.dist(st, c, u.at, t.x), opts = E.reach(st, u).filter(y => !foesAt(st, c, y).length && E.dist(st, c, y, t.x) < d0);
+          if (!opts.length) continue;
+          opts.sort((a, b) => E.dist(st, c, a, t.x) - E.dist(st, c, b, t.x) || (E.hideSpace(st, c, b) ? 1 : 0) - (E.hideSpace(st, c, a) ? 1 : 0) || a - b);
+          give([u], opts[0], 'move');
+        }
+      }
       // going dark: when its gear has been turned (or flickers), cut every signal; light up again once it is quiet
       const hj = st.u.some(u => u.hj && u.c === c), flk = (st.flk || []).filter(f => f.c === c && f.r >= st.round - 2).length;
       let dark = cs.dark ? (!hj && !flk && (st.round - (cs.dkR || 0)) >= 2) : (hj || flk >= 2 || (flk >= 1 && !E.towerHeld(st, c)));

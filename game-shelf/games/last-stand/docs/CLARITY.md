@@ -174,11 +174,56 @@ now shows what the rules already did. Tests: `tests/legibility.js`, `tests/legib
 | Why traits are crossed off | the guide showed ✗ with no source | each ✗ under "why?" with its clue, grouped (one battle, one round of their progress), tips marked unconfirmed, a first-open explanation, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks |
 | Two messages at once | the ticker, a Learn-as-you-go tip, the hint and the advisor all at once | a tip waits during reveals and the tutorial, and hides the ticker while it shows; a toast in the ticker hides the tip |
 
-## A rule proposal (not done: needs Andy's yes)
+## Tighter movement: built as an option, off by default (Andy said yes to testing it, Dec 12, 2026)
 
-**Movement feels free because it nearly is.** On a 15-space city with about 24 roads, a 2-move fighter reaches more than
-half the city and a 3-move scout most of it, so positioning rarely matters and "where" never feels like a choice.
-Proposal, as an option off by default (LESSONS: big rule sets arrive as options): **roads cost 1, tunnels and
-bridges 2, and entering a space next to an alien group ends the move (zone of control)**; scouts keep 3. Expected
-effect (not measured yet): fighters reach well under half a city, fronts form around alien groups, and the tunnels and the underground
-become routes you plan. It changes the balance, so it needs a sim pass (`sh tests/balance.sh`) before it could ship.
+**Movement felt free because it nearly was.** On a 15-space city with about 24 roads, a 2-move fighter reached more than
+half the city and a 3-move scout most of it, so "where" never felt like a choice. Now a setup option (title screen,
+Movement; off by default): **roads cost 1 move, tunnels and bridges 2, and your troops stop when they step next to
+aliens** (any unit can always take one step; the aliens pay for tunnels and bridges too). Off, the game is byte-for-byte
+what it was: 40 recorded bot wars give the same action logs and final states, and the 150-war sims give the same
+results. `R.TIGHT` holds the numbers; `E.pathFor` is the one rule the bots, advisors, reach glow, warnings and "why
+dimmed" all use. With the option on, the resistance bot also closes in on targets over two rounds.
+
+Measured with `LS_TIGHT=1 LS_MOVE=1 node tests/sim.js 150 <mode> <difficulty>` (the same 150 seeds each way).
+
+| War | Humans win: off | on | Median rounds: off | on |
+|---|---|---|---|---|
+| Hold the line, easy | 77% | 81% | 13 | 14 |
+| Hold the line, medium | 43% | 49% | 13 | 15 |
+| Hold the line, hard | 26% | 27% | 14 | 14 |
+| Last city standing, medium | 47% | 55% | 11 | 14 |
+| Total war, medium | 46% | **35%** | 13 | 16 |
+
+Share of the city a unit can reach in a round, in play (every unit, every round, Hold the line medium; the other wars
+are within 2 points):
+
+| Unit | Off | On |
+|---|---|---|
+| Fighters | 43% | 29% |
+| Technicals | 38% | 27% |
+| Scouts | 53% | 37% |
+| Alien ground / heavy | 22% / 21% | 22% / 20% |
+| Alien flyers | 39% | 39% |
+
+On an empty map (no aliens anywhere) the costs alone change little (fighters 52–60% → 46–53%, scouts 75–83% → 68–83%):
+the five cities have only 2 tunnels each and San Francisco 1 bridge, Washington 4. Almost all of the change comes from
+**stopping next to aliens**: the fronts form around their groups.
+
+Does position matter? Of the alien stacks the whole city's resistance force could beat (1.5 to 1), how often the troops
+that can reach them this round still could:
+
+| War | Off | On |
+|---|---|---|
+| Hold, easy | 67% | 45% |
+| Hold, medium | 59% | 37% |
+| Hold, hard | 54% | 33% |
+| Last city standing | 58% | 35% |
+| Total war | 59% | 37% |
+
+Reached in time (Hold the line medium, 150 wars): pods burst before shipping 211 vs 198 shipped off → 162 vs 230;
+hauls ambushed 140 vs 177 delivered → 156 vs 170; nests burned 232 → 181. Battles a war 38.7 → 38.8; missions 6.6 → 5.5.
+
+**Balance:** fine in Hold the line and Last city standing (all within the 40–60% band or near the off numbers), but
+**Total war drops from 46% to 35%** (stalemates rise: humans must free 2 cities, and closing in takes longer). Not
+tuned: the tunnel and bridge cost barely matters here (few of them), and the part that matters (stopping next to aliens)
+is the rule itself. If Andy keeps it, Total war wants its own look (a looser grip, or a longer clock, with the option on).

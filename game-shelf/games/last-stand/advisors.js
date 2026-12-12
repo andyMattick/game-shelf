@@ -29,13 +29,14 @@
     alien: { id: 'alien', name: 'Dr. Ines Okafor', role: 'Alien expert', col: '#c59cff', face: { skin: '#8a5a3c', hair: '#1a1210', style: 'bun', acc: 'glasses', coat: '#e8e2f4' } },
     military: { id: 'military', name: 'Sgt. Marcus Bell', role: 'Military', col: '#e0584d', face: { skin: '#c99a76', hair: '#3a2a1a', style: 'buzz', acc: 'scar', coat: '#4d5a3a' } },
     supply: { id: 'supply', name: 'Rosa Vance', role: 'Supply chief', col: '#7dd08a', face: { skin: '#d9a77f', hair: '#7a2a14', style: 'braid', acc: 'cap', coat: '#7a5a2a' } },
+    lab: { id: 'lab', name: 'Prof. Lena Marsh', role: 'Field scientist', col: '#9ff2c6', face: { skin: '#f0cfae', hair: '#b8b8b8', style: 'bun', acc: 'loupe', coat: '#f4f6f2' } },
     comms: { id: 'comms', name: '"Sparks" Kim', role: 'Communications', col: '#4fb3ff', face: { skin: '#e6c29a', hair: '#0f0f14', style: 'swoop', acc: 'headset', coat: '#2a3a5a' } }
   };
   // a portrait in code: head, hair, shoulders and each one's own mark
   function face(id) {
     const T = TEAM[id], f = T.face;
     const hair = { bun: `<circle cx="20" cy="9" r="4.5" fill="${f.hair}"/><path d="M10 17 q0-9 10-9 q10 0 10 9 q-3-4-10-4 q-7 0-10 4z" fill="${f.hair}"/>`, buzz: `<path d="M11 15 q1-8 9-8 q8 0 9 8 q-4-3-9-3 q-5 0-9 3z" fill="${f.hair}"/>`, braid: `<path d="M10 18 q0-11 10-11 q10 0 10 11 q-2-6-10-6 q-8 0-10 6z" fill="${f.hair}"/><path d="M29 16 q3 6 0 12" stroke="${f.hair}" stroke-width="3" fill="none"/>`, swoop: `<path d="M10 16 q2-10 12-9 q8 1 8 8 q-6-5-12-1 q-4 2-8 2z" fill="${f.hair}"/>` }[f.style];
-    const acc = { glasses: '<g fill="none" stroke="#1a1a1a" stroke-width="1.1"><circle cx="16.5" cy="18" r="2.6"/><circle cx="23.5" cy="18" r="2.6"/><path d="M19.1 18h1.8"/></g>', scar: '<path d="M23 14 l2 7" stroke="#8a3a2a" stroke-width="1"/>', cap: `<path d="M10 13 q10-8 20 0 l3 1 h-23z" fill="#5a6a3a"/>`, headset: '<path d="M10 18 q0-11 10-11 q10 0 10 11" stroke="#2a2a2a" stroke-width="1.6" fill="none"/><rect x="8" y="16" width="3.5" height="6" rx="1.5" fill="#2a2a2a"/><path d="M10 22 q2 5 7 5" stroke="#2a2a2a" stroke-width="1" fill="none"/>' }[f.acc];
+    const acc = { glasses: '<g fill="none" stroke="#1a1a1a" stroke-width="1.1"><circle cx="16.5" cy="18" r="2.6"/><circle cx="23.5" cy="18" r="2.6"/><path d="M19.1 18h1.8"/></g>', scar: '<path d="M23 14 l2 7" stroke="#8a3a2a" stroke-width="1"/>', cap: `<path d="M10 13 q10-8 20 0 l3 1 h-23z" fill="#5a6a3a"/>`, loupe: '<g fill="none" stroke="#1a1a1a" stroke-width="1"><circle cx="16.5" cy="18" r="2.4"/><circle cx="23.5" cy="18" r="2.4"/><path d="M19 18h2"/></g><g transform="translate(31 30) rotate(40)"><circle r="4" fill="#d8f4ff" fill-opacity=".55" stroke="#3a3a3a" stroke-width="1.2"/><rect x="-0.9" y="4" width="1.8" height="5" rx=".8" fill="#5a3a1a"/></g>', headset: '<path d="M10 18 q0-11 10-11 q10 0 10 11" stroke="#2a2a2a" stroke-width="1.6" fill="none"/><rect x="8" y="16" width="3.5" height="6" rx="1.5" fill="#2a2a2a"/><path d="M10 22 q2 5 7 5" stroke="#2a2a2a" stroke-width="1" fill="none"/>' }[f.acc];
     return `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="${T.col}" opacity=".9"/><path d="M6 40 q2-11 14-11 q12 0 14 11z" fill="${f.coat}"/><circle cx="20" cy="18" r="8.5" fill="${f.skin}"/>${hair}<circle cx="17" cy="18.5" r=".9" fill="#1a1a1a"/><circle cx="23" cy="18.5" r=".9" fill="#1a1a1a"/><path d="M17.5 22.5 q2.5 1.5 5 0" stroke="#6a3a2a" stroke-width=".9" fill="none"/>${acc}</svg>`;
   }
 
@@ -278,6 +279,82 @@
     return out.slice(0, 2);
   }
 
+  // ---------- Prof. Marsh: experiments that cross out Field Guide values (Andy, Dec 12, 2026: "an advisor that helps us
+  // figure out HOW to determine traits, like if you attack them in rubble, we can see if they get an advantage") ----------
+  // Built on the engine's own clue rule (engine.js battleClue): a battle crosses values out of a trait when the values
+  // still open there would have shown different things in that exact situation (E.predict on the battle's context);
+  // up to R.KNOW.battleFields such traits a battle, picked by a public hash. So a planned attack's context (who comes,
+  // where, by day or night, how many) tells, from public facts and the player's Field Guide alone, which traits it
+  // will test and what each outcome would cross out. Never the true values.
+  const BATTLE_KINDS = ['when', 'mode', 'vs', 'team'];
+  // the context of a battle if these units attack the aliens at x and the aliens stay put (as the engine builds it)
+  function testCtx(st, c, x, s, us) { const ids = new Set(us.map(u => u.id)); const st2 = Object.create(st); st2.u = st.u.map(u => ids.has(u.id) ? Object.assign({}, u, { at: x }) : u);   /* no copy of the state: nothing secret is read */ return E.ctxFor(st2, c, x, s); }
+  // the traits a battle in that context would test: { fields: the ones the engine's hash picks (in order), open: every
+  // trait it could tell you about, split: per trait, the open values grouped by what they would show }
+  function testsOf(st, c, x, s, ctx) {
+    const e = (st.guide[c] || {})[s] || {}, kn = E.knowledge(st, c, s), split = {}, open = [];
+    for (const f of st.seats[s].fields) {
+      if (f === 'marks' || kn.ver[f] != null) continue; const F = R.FIELDS[f]; if (!BATTLE_KINDS.includes(F.kind)) continue;
+      const left = F.values.filter(v => !((e.fo || {})[f] || []).includes(v)); if (left.length < 2) continue;
+      const by = new Map(); for (const v of left) { const k = JSON.stringify(E.predict(f, v, ctx)); if (!by.has(k)) by.set(k, []); by.get(k).push(v); }
+      if (by.size < 2) continue;   // every open value would show the same: this fight can't tell them apart
+      open.push(f); split[f] = [...by.entries()].map(([k, vs]) => ({ shows: JSON.parse(k), vs }));
+    }
+    const pool = open.slice(), fields = [], n = Math.min(pool.length, R.KNOW.battleFields || 1);
+    for (let i = 0; i < n; i++) fields.push(pool.splice(E.ihash(st.gid, st.round, c, x, s, i) % pool.length, 1)[0]);
+    return { fields, open, split };
+  }
+  // one line: what each outcome of the test would cross out
+  function outcomeLine(st, c, s, f, sp) {
+    const F = R.FIELDS[f], vn = v => `"${H.valueName(f, v)}"`, list = vs => vs.length > 2 ? `${vn(vs[0])} and ${vs.length - 1} more` : vs.map(vn).join(' and ');
+    if (F.kind === 'when') { const yes = (sp.find(q => q.shows === true) || { vs: [] }).vs, no = (sp.find(q => q.shows === false) || { vs: [] }).vs; const eff = H.EFFECT_WORDS[F.effect] || { past: 'did it', base: 'do it' }; return `${F.name}: if they ${eff.base} there, ${list(no)} ${no.length === 1 ? 'is' : 'are'} crossed out; if not, ${list(yes)}.`; }
+    if (F.kind === 'vs') { const on = sp.filter(q => q.shows !== 0).flatMap(q => q.vs), off = (sp.find(q => q.shows === 0) || { vs: [] }).vs; const better = f === 'strong' ? 'fight better' : 'fight worse'; return `${F.name}: if they ${better} there, ${on.length === 1 ? `${vn(on[0])} is likely` : `it is one of ${list(on)}`}; if not, ${list(on)} ${on.length === 1 ? 'gets' : 'get'} crossed out.`; }
+    if (F.kind === 'mode') return `${F.name}: what they do after dark crosses out every choice that would have done something else.`;
+    return `${F.name}: how they fight ${st.seats[s].quiet ? 'cut off from the other races' : 'while linked to the other races'} crosses some choices out.`;
+  }
+  function scientist(st, o) {
+    const out = [], used = o.used; if (!st.wait || st.wait.kind !== 'plan') return out;
+    const cands = [];
+    for (let c = 0; c < st.cities.length; c++) {
+      if (!fighting(st, c) || (o.only != null && o.only !== c)) continue;
+      const C = E.CITY(st, c), s = st.cities[c].seat, e = (st.guide[c] || {})[s]; if (!e || !e.seen) continue;
+      const k = E.knowledge(st, c, s); if (k.full) continue;
+      for (let x = 0; x < C.spaces.length; x++) {
+        const foes = E.aliensAt(st, c, x).filter(u => u.o === s); if (!foes.length || E.humansAt(st, c, x).length) continue;
+        const by = new Map(); for (const u of reachers(st, c, x, used)) { if (u.at === x) continue; if (!by.has(u.at)) by.set(u.at, []); by.get(u.at).push(u); }
+        for (const [at, us0] of by) {
+          // never empties a stronghold, the tower or a gateway with aliens next to it (one stays, as Sgt. Bell keeps one)
+          const keep = ['strong', 'relay', 'gate'].includes(C.spaces[at].kind) && E.adjAll(st, c, at).some(y => E.aliensAt(st, c, y).length) && E.humansAt(st, c, at).length <= us0.length ? 1 : 0;
+          const us = us0.slice().sort((a, b) => (POW[a.k] || 1) - (POW[b.k] || 1) || a.id - b.id).slice(keep); if (!us.length) continue;
+          // the whole group, and (when it is mixed) one kind alone: who comes changes what a fight tests (Strongest against)
+          const opts = [us]; for (const kk of ['g', 'h']) { const one = us.filter(u => u.k === kk); if (one.length && one.length < us.length) opts.push(one); }
+          for (const g of opts) {
+            const ord = moveOrder(st, g, x, used); if (!ord) continue;
+            const ctx = testCtx(st, c, x, s, g), T = testsOf(st, c, x, s, ctx); if (!T.fields.length) continue;
+            const pv = H.attackPreview(st, g, c, x), risk = pv.mine >= 2 * pv.theirs ? 0 : pv.verdict === 'likely loss' ? 2 : 1;   // low risk: 2 to 1 (as Sgt. Bell asks of a cheap win)
+            // how much it narrows the guide (traits near done count more), minus the risk, minus troops sent
+            const leftN = f => R.FIELDS[f].values.filter(v => !((st.guide[c][s].fo || {})[f] || []).includes(v)).length, gain = T.fields.reduce((n, f) => n + 1 + 2 / leftN(f), 0);
+            cands.push({ c, s, x, g, ord, ctx, T, pv, risk, score: gain - risk * 1.6 - g.length * 0.08 });
+          }
+        }
+      }
+    }
+    cands.sort((a, b) => a.risk - b.risk || b.score - a.score || a.x - b.x);
+    const safe = cands.filter(q => q.risk < 2), pickL = (safe.length ? safe : cands).slice(0, 3), seen = new Set();
+    for (const q of pickL) {
+      if (seen.has(q.c + ':' + q.x) || out.length >= 2) continue; seen.add(q.c + ':' + q.x);
+      const { c, s, x, g, ctx, T, pv } = q, who = 'the ' + E.markWho(st, s), where = [];
+      if (ctx.rubble) where.push('in the rubble'); if (ctx.stronghold) where.push('at a stronghold'); if (ctx.night) where.push('at night'); if (ctx.na > ctx.nh) where.push('while they outnumber you'); else if (ctx.na < ctx.nh) where.push('while you outnumber them'); if (ctx.own) where.push('on their own ground');
+      const head = T.fields[0], others = T.fields.slice(1).map(f => R.FIELDS[f].name);
+      const riskL = q.risk === 0 ? `low (your ⚔${pv.mine} vs their ~⚔${pv.theirs})` : q.risk === 1 ? `a close fight (your ⚔${pv.mine} vs their ~⚔${pv.theirs})` : `you're outnumbered there (your ⚔${pv.mine} vs their ~⚔${pv.theirs})`;
+      out.push({ id: `lab:${c}:${x}:${g.map(u => u.id).join('.')}:${st.round}`, who: 'lab', c, at: x, sure: q.risk === 2 ? 'risky' : null, whyLabel: "You'd learn",
+        text: `🔬 Test it: attack ${who} at ${nm(st, c, x)}${where.length ? ` (${where.slice(0, 2).join(', ')})` : ''} with ${unitWords(g)}.`,
+        why: `${outcomeLine(st, c, s, head, T.split[head])}${others.length ? ` Also tests: ${others.join(', ')}.` : ''} Risk: ${riskL}. (If they stay put.)`,
+        test: { c, s, x, fields: T.fields, ctx, ord: q.ord, label: ctx.rubble ? 'rubble' : ctx.stronghold ? 'stronghold' : ctx.night ? 'night-time' : nm(st, c, x) },
+        act: q.risk === 0 ? { t: 'order', o: q.ord } : null });   // only a likely win is one tap away; a close or risky test is yours to decide (Show me)
+    }
+    return out;
+  }
   // everything, in the order the screen shows it: at most 2 from each advisor
   function advise(st, o) {
     o = Object.assign({ used: new Set(), placed: [], picks: {}, skip: new Set() }, o || {});
@@ -285,17 +362,17 @@
     const w = st.wait; if (w.kind !== 'place' && w.kind !== 'plan') return [];
     const all = [];
     const take = list => { let n = 0; for (const s of list) { if (o.skip.has(s.id) || n >= 2) continue; all.push(s); n++; } };
-    take(supply(st, o)); take(military(st, o)); take(comms(st, o)); take(alienExpert(st, o));
+    take(supply(st, o)); take(military(st, o)); take(comms(st, o)); take(alienExpert(st, o)); take(scientist(st, o));
     // one free hand never acts twice: drop suggestions whose units an earlier one already uses
     const usedHere = new Set(); const out = [];
     for (const s of all) { const ids = s.act && s.act.t === 'order' ? s.act.o.ids : []; if (ids.some(id => usedHere.has(id))) continue; ids.forEach(id => usedHere.add(id)); out.push(s); }
     // the most urgent first
-    const rank = s => (s.act ? 0 : 5) + ({ supply: 1, military: 2, comms: 3, alien: 4 }[s.who] || 5) + (/^pod:/.test(s.id) ? -3 : 0) + (/^tower:/.test(s.id) ? -2 : 0);
+    const rank = s => (s.act ? 0 : 5) + ({ supply: 1, military: 2, comms: 3, alien: 4, lab: 4.5 }[s.who] || 5) + (/^pod:/.test(s.id) ? -3 : 0) + (/^tower:/.test(s.id) ? -2 : 0);
     for (const s of out) { s.text = s.text.replace(/\.\.$/, '.').replace(/\.\. /g, '. '); s.why = s.why.replace(/\.\.$/, '.').replace(/\.\. /g, '. '); }
     return out.sort((a, b) => rank(a) - rank(b));
   }
 
-  const A = { TEAM, face, advise, alienExpert, military, supply, comms, power };
+  const A = { TEAM, face, advise, alienExpert, military, supply, comms, scientist, testCtx, testsOf, power };
   root.LSAdvisors = A;
   if (typeof module !== 'undefined' && module.exports) module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
