@@ -379,6 +379,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-12",
+   "text": "Choose when cosmic starts, and book Midnight Bowl or Bowl All Night with a late crew"
+  },
+  {
+   "date": "2026-12-12",
    "text": "A clock in the top bar and on the alley wall, and a cosmic bowling price you set"
   },
   {
@@ -404,10 +408,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-10",
    "text": "The party cake goes away when the party ends, and the shop highlights what your bookings need"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "Losing at pool comps a free bowling game, attractions reserved as party add-ons, seven contracts for the new attractions"
   }
  ]
 };
