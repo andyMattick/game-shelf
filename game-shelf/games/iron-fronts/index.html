@@ -382,6 +382,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .held .heldL{align-self:center;font:700 13px var(--cond);color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 #panel.sim44 .btn,#panel.sim44 .chip2,#panel.sim44 .held button,#panel.sim44 .q button,#panel.sim44 .stp button{min-height:44px;min-width:44px}
 #panel.sim44 .och button{width:44px;height:44px;min-width:44px;min-height:44px;flex:none}
+/* orders (Dec 12): one line an order, its label (✅ Definite / ❔ Maybe / 🎭 Decoy), ✕ and ↪; a locked Definite in the revise */
+.och.ord{flex:1 1 100%;flex-wrap:wrap;row-gap:4px;padding:6px 6px 6px 12px}.och.ord .oTxt{flex:1 1 210px;min-width:0;display:flex;flex-direction:column;gap:1px}
+.och.ord .oCtl{display:flex;align-items:center;gap:6px;margin-left:auto}.och.ord .oTxt small{line-height:1.25}@media (max-width:640px){.och.ord{padding:4px 4px 4px 10px}.och.ord .oCtl{flex:1 1 100%;justify-content:flex-end}}.oLab{display:flex;gap:2px;padding:2px;border-radius:9px;background:rgba(0,0,0,.25)}
+.och .oLab button{background:transparent;font:400 19px/1 var(--body);opacity:.5}.och .oLab button.on{background:rgba(255,246,224,.18);opacity:1;box-shadow:inset 0 0 0 1.5px rgba(255,246,224,.55)}.och .oLab button.off{opacity:.2}
+.och.lock{box-shadow:inset 3px 0 0 #7bc47f,inset 0 0 0 1px rgba(123,196,127,.45)}.oLock{font:700 13.5px var(--cond);color:#a9e0a3;padding:0 6px;min-height:44px;display:flex;align-items:center}
+.och.decoy b{color:#f1dca0}.oGrp{flex:1 1 100%;display:flex;align-items:center;gap:6px;padding-left:10px;border-top:1px dashed rgba(255,246,224,.15);font:600 13.5px var(--cond);color:var(--mut)}.oGrp span{flex:1;min-width:0}.oGrp b{color:var(--linen)}.oCount{color:var(--linen);font:800 14px var(--cond);letter-spacing:.04em;margin-right:4px;white-space:nowrap}.oCount.full{color:#f3c26a}
 @media (max-width:640px),(max-height:560px){#hint .more{display:none}}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
 /* ---------- the game explains itself: the 💡 line, while you were away, the tour, checklists, choices ---------- */
@@ -509,14 +515,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="map.js"></script>
 <script src="theaters/eastern.js"></script>
 <script src="theaters/pacific.js"></script>
-<script src="engine.js"></script>
-<script src="bots.js"></script>
-<script src="help.js?v=20261212"></script>
-<script src="render3d.js?v=20261212"></script>
+<script src="engine.js?v=20261212d"></script>
+<script src="bots.js?v=20261212d"></script>
+<script src="help.js?v=20261212d"></script>
+<script src="render3d.js?v=20261212d"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
-<script src="ui.js?v=20261212"></script>
+<script src="ui.js?v=20261212d"></script>
 <script src="../../arcade-report.js"></script>
 <script src="lobby.js"></script>
 </body>

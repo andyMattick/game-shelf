@@ -28,6 +28,8 @@
     hammer: { team: 'allies', th: ['eastern', 'pacific'], name: 'the Hammer', blurb: 'Counterattacks hard with tanks and retakes every city it can.', need: 0.62, w: { inf: 1.3, art: 1, tank: 1.5, ftr: 0.8, bmb: 0.3 }, navy: 1, deep: 1.2 },
     arsenal: { team: 'allies', th: ['eastern', 'pacific'], name: 'the Arsenal', blurb: 'Out-builds the enemy: planes, carriers and a steady stream of reinforcements.', need: 0.7, w: { inf: 1.5, art: 0.9, tank: 0.9, ftr: 1.4, bmb: 0.5 }, navy: 1.3, tpt: 1.2, deep: 1 }
   };
+  // how often each (hidden) personality sends a decoy order in simultaneous rounds, when the enemy has codebreakers
+  const BLUFF = { blitz: 0.15, anvil: 0.1, hawk: 0.3, island: 0.25, wall: 0.1, hammer: 0.2, arsenal: 0.3 };
   const persona = (st, pw) => PERSONAS[E.controller(st, pw).persona] || (E.team(st, pw) === 'axis' ? PERSONAS.blitz : PERSONAS.wall);
 
   // ---------- a private dice sequence for "what if" battles ----------
@@ -213,7 +215,9 @@
   }
   // with sealed orders, a bot keeps to the targets it named (calling an attack off is free); only an enemy capital is
   // worth the level that loose orders cost
+  let ALLOW = null;   // simultaneous rounds: while a bot plans its chosen targets again, only those may be attacked
   function allowedTargets(st, pw) {
+    if (ALLOW) return ALLOW;
     const s = st.sig; if (!s || !s.sealed || s.dev || st.step !== 'combat' || !s.orders) return null;
     const ok = new Set(s.orders.map(o => o.to));
     for (const p of E.POW(st)) if (E.isEnemy(st, p.id, pw)) { const cap = E.capitalOf(st, p.id); if (cap >= 0) ok.add(cap); }
@@ -660,9 +664,126 @@
     const key = simKey(st, seat, kind); if (simCache.has(key)) return JSON.parse(simCache.get(key));
     let plan;
     if (kind === 'buy') plan = simPlanBuy(st, seat);
-    else { const moves = simPlanMoves(st, seat, kind === 'revise' ? st.sr.intel.filter(o => E.isEnemy(st, o.pw, st.players[seat].powers[0])) : null); plan = Object.assign({ moves }, simWire(st, seat, moves)); if (E.simPlanError(st, seat, kind, plan)) plan = { moves }; }
+    else if (kind === 'reinf') plan = { moves: simPlanReinf(st, seat) };
+    else if (kind === 'revise') plan = simPlanRevise(st, seat);
+    else plan = simPlanFirst(st, seat);
     simCache.set(key, JSON.stringify(plan)); if (simCache.size > 60) simCache.delete(simCache.keys().next().value);
     return plan;
+  }
+  // ---------- orders: at most CODEBREAK.maxOrders a plan, labelled (Andy, Dec 12, 07:52 and 07:53) ----------
+  // keep the best orders: whole attacks first (every order aimed at one target, biggest first, so no attack is left
+  // half-sent), then ordinary moves, biggest first; 'fixed' keys (Definite orders in the revise) always stay
+  function capOrders(st, seat, moves, max, fixed, banned) {
+    let cur = moves;
+    for (let guard = 0; guard < 6; guard++) {
+      const os = E.simOrders(st, seat, { moves: cur }); if (os.length <= max && !os.some(o => banned && banned.has(o.key))) return cur;
+      const worth = o => o.ids.reduce((n, id) => { const u = st.u.find(q => q.id === id); return n + (u ? K[u.k].cost : 0); }, 0);
+      const hostile = o => E.planHostile(st, o.pw, { to: o.to, raid: o.raid });
+      const keyOf = new Map(); for (const o of os) for (const id of o.ids) keyOf.set(id, o.key);
+      // an order needs the orders of the transports its troops ride (a landing is the troops' order and the boat's)
+      const r = E.simProject(st, seat, { moves: cur }), deps = new Map();
+      for (const o of os) { const d = new Set([o.key]); for (const id of o.ids) { const rc = r.rec.get(id); for (const L of (rc && rc.legs) || []) if (L.t != null && keyOf.has(L.t)) d.add(keyOf.get(L.t)); } deps.set(o.key, d); }
+      const keep = new Set(); let left = max;
+      const need = keys => { const n = new Set(); for (const k of keys) for (const q of deps.get(k) || [k]) if (!keep.has(q)) n.add(q); return n; };
+      const take = keys => { const n = need(keys); if ([...n].some(k => banned && banned.has(k)) || n.size > left) return false; for (const k of n) keep.add(k); left -= n.size; return true; };
+      for (const o of os) if (fixed && fixed.has(o.key) && !keep.has(o.key)) { keep.add(o.key); left--; }
+      const free = os.filter(o => !keep.has(o.key) && !(banned && banned.has(o.key)));
+      const tg = new Map(); for (const o of free.filter(hostile)) { const g = tg.get(o.to) || (tg.set(o.to, { os: [], w: 0 }), tg.get(o.to)); g.os.push(o); g.w += worth(o); }
+      for (const g of [...tg.values()].sort((a, b) => b.w - a.w || a.os[0].to - b.os[0].to)) take(g.os.map(o => o.key));
+      for (const o of free.filter(o => !hostile(o)).sort((a, b) => worth(b) - worth(a) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))) if (left > 0) take([o.key]);
+      const next = []; for (const m of cur) { const ids = m.ids.filter(id => !keyOf.has(id) || keep.has(keyOf.get(id))); if (ids.length) next.push(Object.assign({}, m, { ids })); }
+      cur = E.simFilterMoves(st, seat, next);
+    }
+    return cur;
+  }
+  // the main blow (the biggest attack) is Definite; the rest stay Maybe
+  function mainBlow(st, seat, moves) {
+    let best = null, bw = 0;
+    for (const o of E.simOrders(st, seat, { moves })) { if (!E.planHostile(st, o.pw, { to: o.to, raid: o.raid })) continue; const w = o.ids.reduce((n, id) => { const u = st.u.find(q => q.id === id); return n + (u ? K[u.k].cost : 0); }, 0); if (w > bw) { bw = w; best = o.key; } }
+    return best;
+  }
+  // a decoy, now and then (a hidden personality's habit), only against an enemy with codebreakers: a believable attack
+  // from one of our front stacks on enemy land next to it that no real order goes to
+  function pickDecoy(st, seat, moves) {
+    const tm = st.players[seat].team, foe = tm === 'axis' ? 'allies' : 'axis', pw0 = st.players[seat].powers[0];
+    if (!E.crackCount(st, foe)) return null;
+    const bl = BLUFF[E.controller(st, pw0).persona] != null ? BLUFF[E.controller(st, pw0).persona] : 0.2;
+    if (lcg(hash(st.gid, st.round, seat, 53))() >= bl) return null;
+    const N = E.nodes(st), os = E.simOrders(st, seat, { moves }), used = new Set(os.map(o => o.to)), keys = new Set(os.map(o => o.key)), base = E.simBase(st, seat);
+    let best = null, bs = -1;
+    for (const pw of st.players[seat].powers) {
+      if (!E.alive(st, pw)) continue;
+      for (let x = 0; x < N.length; x++) {
+        if (N[x].sea) continue;
+        const l = E.unitsAt(st, x).filter(u => u.pw === pw && u.on == null && E.isLand(u.k) && u.k !== 'aa'); if (l.length < 2) continue;
+        for (const y of N[x].adj) {
+          if (N[y].sea || used.has(y) || keys.has(String(y)) || !E.isEnemy(st, st.own[y], pw)) continue;
+          const sc = (N[y].vc ? 10 : 0) + N[y].value * 2 + (st.fac[y] ? 6 : 0) + (hash(st.gid, st.round, x, y, 7) % 5);
+          if (sc <= bs) continue;
+          const d = { pw, from: x, to: y, ids: l.slice(0, Math.min(4, l.length)).map(u => u.id) };
+          const info = E.moveInfo(Object.assign(base, { turn: pw }), pw, { t: 'move', from: x, to: y, ids: d.ids }); if (typeof info === 'string') continue;
+          best = d; bs = sc;
+        }
+      }
+    }
+    return best;
+  }
+  const stats = { plans: new Map() };   // read by tests/simul-sim.js only; never part of a decision
+  // plan with attacks only on these targets (every unit that can help piles in), then keep at most max orders
+  function planOn(st, seat, intel, pre, targets) { ALLOW = targets; try { return simPlanMoves(st, seat, intel, pre); } finally { ALLOW = null; } }
+  // the best targets of a free plan: attacks first, biggest first, then ordinary moves (Andy, Dec 12, 10:35: "an order
+  // is choosing 5 countries, anyone that can make it can be part of that order")
+  function bestTargets(st, seat, moves, max, fixed, banned) { return new Set(E.simOrders(st, seat, { moves: capOrders(st, seat, moves, max, fixed, banned) }).filter(o => E.planHostile(st, o.pw, { to: o.to, raid: o.raid })).map(o => o.to)); }
+  function simPlanFirst(st, seat) {
+    const MAX = E.CODEBREAK.maxOrders;
+    let moves = simPlanMoves(st, seat, null), decoy = null;
+    { const k = st.gid + ':' + st.round + ':' + seat; if (!stats.plans.has(k)) { const os = E.simOrders(st, seat, { moves }); stats.plans.set(k, { moves: moves.length, wanted: os.length, att: os.filter(o => E.planHostile(st, o.pw, { to: o.to, raid: o.raid })).length }); } }   // for the sims: what the plan wanted before the cap
+    decoy = pickDecoy(st, seat, moves); const ban = decoy ? new Set([String(decoy.to)]) : null, max = decoy ? MAX - 1 : MAX;
+    if (E.simOrders(st, seat, { moves }).length > max) { const T = bestTargets(st, seat, moves, max, null, ban); if (T.size) moves = planOn(st, seat, null, null, T); }
+    moves = capOrders(st, seat, moves, max, null, ban);
+    const main = mainBlow(st, seat, moves);
+    let plan = Object.assign({ moves }, simWire(st, seat, moves)); if (main) plan.lab = { [main]: 'D' }; if (decoy) plan.decoys = [decoy];
+    if (E.simPlanError(st, seat, 'plan', plan)) { delete plan.decoys; if (E.simPlanError(st, seat, 'plan', plan)) plan = { moves }; if (E.simPlanError(st, seat, 'plan', plan)) plan = { moves: [] }; }
+    return plan;
+  }
+  // the revise: Definite orders stay as they were (the planner works around them), decoys stay, the rest is planned
+  // again with what the codebreakers cracked; if that doesn't fit the rules, the first plan stands
+  function simPlanRevise(st, seat) {
+    const p1 = simPlan(st, seat, 'plan'), MAX = E.CODEBREAK.maxOrders, lab = p1.lab || {}, decoys = p1.decoys || [];
+    const defs = E.simOrders(st, seat, p1).filter(o => lab[o.key] === 'D'), defIds = new Set(); for (const o of defs) for (const id of o.ids) defIds.add(id);
+    const pre = []; for (const m of p1.moves) { const ids = m.ids.filter(id => defIds.has(id)); if (ids.length) pre.push(Object.assign({}, m, { ids })); }
+    const intel = st.sr.intel.filter(o => E.isEnemy(st, o.pw, st.players[seat].powers[0]));
+    const ban = new Set(decoys.map(d => String(d.to))), fixed = new Set(defs.map(o => o.key)), max = MAX - decoys.length;
+    let moves = simPlanMoves(st, seat, intel, pre);
+    if (E.simOrders(st, seat, { moves }).length > max) { const T = bestTargets(st, seat, moves, max, fixed, ban); for (const o of defs) T.add(o.to); moves = planOn(st, seat, intel, pre, T); }
+    moves = capOrders(st, seat, moves, max, fixed, ban);
+    const plan = Object.assign({ moves }, simWire(st, seat, moves)); if (defs.length) plan.lab = Object.assign({}, lab); if (decoys.length) plan.decoys = JSON.parse(JSON.stringify(decoys));
+    if (plan.lab) { const ks = new Set(E.simOrders(st, seat, plan).map(o => o.key)); for (const k of Object.keys(plan.lab)) if (!ks.has(k)) delete plan.lab[k]; }
+    if (E.simPlanError(st, seat, 'revise', plan) || E.simReviseError(st, seat, p1, plan)) return JSON.parse(JSON.stringify(p1));
+    return plan;
+  }
+  // ---------- Reinforce (Andy, Dec 12, 07:55): after the battles, top up the threatened front from the rear ----------
+  function simPlanReinf(st, seat) {
+    let s = E.simReinfBase(st, seat); const moves = [], N = E.nodes(st);
+    for (const pw of st.players[seat].powers) {
+      if (!E.alive(s, pw)) continue;
+      s.turn = pw; s.step = 'noncombat'; s.battle = null; s.battles = [];
+      for (let i = 0; i < 40; i++) {
+        const c = ctx(s, pw); let a = planLandMoves(s, c);
+        if (!a) for (const u of s.u) {   // fresh planes toward the front, onto our own land
+          if (u.pw !== pw || !isAir(u.k) || u.mv !== 0 || N[u.at].sea || c.front[u.at] <= 2) continue;
+          let bs = 0; for (let y = 0; y < c.NL; y++) { if (s.own[y] !== pw || c.b.DA[u.at][y] > E.mvLeft(u)) continue; const sc = (c.front[u.at] - c.front[y]) - danger(s, c, y) * 6; if (sc > bs) { const q = { t: 'move', from: u.at, to: y, ids: [u.id] }; if (E.isLegal(s, pw, q)) { bs = sc; a = q; } } }
+          if (a) break;
+        }
+        if (!a || a.t !== 'move') break;
+        const info = E.moveInfo(s, pw, a); if (typeof info === 'string') break;
+        const bad = info.kind === 'load' || info.kind === 'unload' || info.units.some(u => isSea(u.k)) || N[a.to].sea || !E.friendly(s, s.own[a.to], pw) || E.unitsAt(s, a.to).some(u => E.isEnemy(s, u.pw, pw));
+        if (bad) { for (const u of info.units) u.mv = K[u.k].mv; s.v++; continue; }
+        moves.push({ pw, from: a.from, to: a.to, ids: info.units.map(u => u.id) });
+        try { s = E.apply(s, pw, a); } catch (e) { break; }
+      }
+    }
+    return E.simFilterMoves(st, seat, moves, 'reinf');
   }
   // free units for victories: keep the 3 its front needs most (worth the most; ships only with a naval plan, more
   // infantry when a factory or the capital is in danger)
@@ -695,7 +816,7 @@
     }
     return plan;
   }
-  function simPlanMoves(st, seat, intel) {
+  function simPlanMoves(st, seat, intel, pre) {
     let s = E.simBase(st, seat);
     if (intel && intel.length) {
       const extra = {};
@@ -719,6 +840,7 @@
       s.turn = pw; s.battle = null; s.battles = [];
       for (const step of ['combat', 'noncombat']) {
         s.step = step;
+        for (const m of pre || []) { if (m.pw !== pw || E.planHostile(st, pw, m) !== (step === 'combat')) continue; const a = { t: 'move', from: m.from, to: m.to, ids: m.ids }; if (m.raid) a.raid = true; try { s = E.apply(s, pw, a); moves.push(Object.assign({}, m)); } catch (e) { /* the revise falls back to the first plan */ } }
         for (let i = 0; i < (step === 'combat' ? 40 : 60); i++) {
           const a = step === 'combat' ? planCombat(s, ctx(s, pw)) : planNonCombat(s, ctx(s, pw));
           if (!a || a.t !== 'move') break;
@@ -807,7 +929,7 @@
     return { t: 'next' };
   }
 
-  const IFBots = { PERSONAS, botAction, think, simBattle, ctx, danger, makePlan, planReact, simPlan, simSalt, REINF, ownMines, mineSalt };
+  const IFBots = { PERSONAS, stats, botAction, think, simBattle, ctx, danger, makePlan, planReact, simPlan, simSalt, REINF, ownMines, mineSalt };
   if (typeof module !== 'undefined' && module.exports) module.exports = IFBots;
   root.IFBots = IFBots;
 })(typeof window !== 'undefined' ? window : globalThis);
