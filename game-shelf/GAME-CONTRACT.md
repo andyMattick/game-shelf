@@ -32,6 +32,19 @@
      is accepted (check `d.paused` inside every `room.edit` that changes the game), and anyone can resume. Leave for
      now keeps the room on the Continue list.
    - The menu has Save and quit (online: Leave for now) and End this game (online: Leave for good).
+   - Real-time games (no moves to hang a save on) call `GameSave.autosave(getPayload, getInfo, ms = 10000)` once:
+     it saves every 10 s while the page is on screen and again the moment it is hidden, so Continue is never more than
+     about 10 s behind. `getPayload` returns `null` when there is nothing to save (title screen, game over). They still
+     call `saveLocal` right after big moments (a quest done, a battle won).
+   - What `save.js` does for every game: keeps the last 3 saves as backups (`arcade:savebak:<prefix>:0..2`, one rotated
+     in at most every 30 s; `loadLocal` falls back through them when the save is damaged and says so on screen, and
+     `clearLocal` clears them); flushes on `visibilitychange` (hidden) and `pagehide`; shows a small "✓ Saved" pill
+     top-centre after a write (about 1.2 s, at most once every 8 s, never takes taps, moves down past buttons; off with
+     `GameSave.tick = false` in a game that shows its own, or for every game from the shelf's You sheet, which sets
+     `arcade:savetick:off`); and warns once per session when the browser won't store anything ("Saving is off in this
+     browser: use a normal (not private) tab"; `GameSave.warn = false` in a game with its own warning).
+   - `tools/test-autosave-all.mjs` checks every game: play a little, kill the page with no unload events, reopen,
+     Continue, and the same again with the newest save damaged.
 9. **Graphics review:** before a game is called finished, a separate graphics reviewer looks at it on a desktop and an
    iPhone-sized screen and fixes what looks cheap. Boards are real 3D (WebGL) that you can rotate, tilt and zoom.
    The review also checks that bots (and other players' moves) are always shown step by step, slow enough to follow:

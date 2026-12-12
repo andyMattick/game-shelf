@@ -37,6 +37,15 @@
   const saveResume = GP.saveResume;
   GP.saveResume = function () { const out = saveResume.apply(this, arguments); try { if (this.kind !== 'tut') syncMarker(); } catch (e) { /* the card is a nicety */ } return out; };
 
+  // ---- a battle is real time: also save it every 10 s of the wall clock while it is on screen (save.js autosave). The
+  // game's own 10 s beat counts game time, which runs slow when a phone draws few frames; this one doesn't. saveResume
+  // writes the game's own save and refreshes the card, so there is nothing more for the kit to save (null)
+  GS.autosave(() => {
+    const g = typeof activeGame !== 'undefined' ? activeGame : null;
+    if (g && g.ph === 'battle' && g.sim && g.kind !== 'tut' && !g.paused) { try { g.saveResume(); } catch (e) { /* storage blocked */ } }
+    return null;
+  }, null, 10000);
+
   // ---- starting a new battle over a saved one asks first
   const startBattle = GP.startBattle;
   GP.startBattle = function (o) {

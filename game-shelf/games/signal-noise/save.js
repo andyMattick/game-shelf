@@ -14,7 +14,7 @@
  * Saving is kept safe:
  *  - Backups: the last 3 saves per game sit beside the save (arcade:savebak:<prefix>:0..2, newest first; one is
  *    rotated in at most every 30 s, and backups give way first when storage is full). loadLocal() returns the newest
- *    save that reads and has a payload, falling back through the backups; when it had to, a short note says so
+ *    save that reads and has a payload, falling back through the backups when the save is there but damaged; when it had to, a short note says so
  *    ("Your newest save was damaged, so we loaded the one from 2 min ago") and the good copy is put back as the save.
  *    A cleared save ({ payload: null } with a date) is never brought back from a backup; clearLocal clears them too.
  *  - Writes are flushed at once when the page is hidden (visibilitychange) or closed (pagehide).
@@ -121,7 +121,7 @@
     loadLocal() {
       const m = readSave(KEY());
       if (m.kind === 'ok') return m.save;
-      if (m.kind === 'cleared') return null;
+      if (m.kind === 'cleared' || m.kind === 'none') return null; // no save (or one removed on purpose): backups never bring it back
       for (let i = 0; i < RING; i++) {
         const b = readSave(BAK(i)); if (b.kind !== 'ok') continue;
         rawSet(KEY(), b.raw); // put the good copy back as the save (the shelf's front page reads it too)

@@ -47,6 +47,8 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .acct p{margin:0 0 10px;font-size:14px}
 .acct .row .field{flex:1;min-width:160px}
 .acct .btn{padding:10px 16px;font-size:15px;min-height:42px}
+.acct .tickRow{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.acct .tickRow input{width:22px;height:22px;flex:none}
 .acct ol{margin:0 0 10px;padding-left:20px;font-size:14px;color:var(--muted)}
 .note .yt{grid-column:1;justify-self:start;background:var(--tomato);color:#fff;font-weight:800;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;animation:pulse 1.6s ease-in-out infinite}
 .note .wait{grid-column:1;justify-self:start;font-size:12px;font-weight:700;color:#6d6a60}
@@ -201,13 +203,17 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   const Acct = window.GameAccount;
 
   function renderMe() { const p = prof(); $('#meImg').src = petImg(PETS[p.pet] ? p.pet : 'dog'); $('#meName').textContent = p.name || 'Add your name'; const dot = $('#me .in'); if (Acct.session() && !dot) $('#me').insertAdjacentHTML('beforeend', '<i class="in" title="Signed in"></i>'); else if (!Acct.session() && dot) dot.remove(); }
+  const tickShown = () => { try { return localStorage.getItem('arcade:savetick:off') !== '1'; } catch (e) { return true; } };
   $('#me').onclick = () => {
     const p = prof();
     const o = overlay(`<div class="sheet"><div class="body"><h2>You</h2><p>Your name and picture carry into every game on the shelf.</p>
       <input class="field" id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" value="${esc(p.name || '')}">
       <div class="pets">${Object.keys(PETS).map(k => `<button data-pet="${k}" aria-pressed="${p.pet === k}"><img alt="" src="${petImg(k)}">${PETS[k]}</button>`).join('')}</div>
       <div class="row"><button class="btn play" id="saveMe">Save</button><button class="btn" data-close>Cancel</button></div>
-      <div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div></div></div>`);
+      <div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div>
+      <div class="acct"><h3>Saving</h3><p>Every game saves as you play. A small ✓ Saved shows at the top for a moment after each save.</p>
+        <label class="tickRow"><input type="checkbox" id="tickOn"${tickShown() ? ' checked' : ''}> Show ✓ Saved in every game</label></div></div></div>`);
+    o.querySelector('#tickOn').onchange = e => { try { if (e.target.checked) localStorage.removeItem('arcade:savetick:off'); else localStorage.setItem('arcade:savetick:off', '1'); } catch (err) { /* storage blocked */ } };
     renderAcct(o); renderAlerts(o);
     let pet = p.pet;
     o.querySelectorAll('[data-pet]').forEach(b => b.onclick = () => { pet = b.dataset.pet; o.querySelectorAll('[data-pet]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -402,12 +408,21 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   const ls = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
   const agoT = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60e3)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  // a game's save, or (when the save is damaged) its newest good backup: save.js in the game puts that back when it opens
+  const savedGame = prefix => {
+    let raw = null; try { raw = localStorage.getItem('arcade:save:' + prefix); } catch (e) { return null; }
+    if (raw == null) return null; // no save: backups never bring one back
+    const sv = ls('arcade:save:' + prefix, null);
+    if (sv && typeof sv === 'object' && 'payload' in sv && (sv.payload || sv.at)) return sv; // a save, or the dated cleared marker
+    for (let i = 0; i < 3; i++) { const b = ls('arcade:savebak:' + prefix + ':' + i, null); if (b && b.payload) return b; }
+    return null;
+  };
   function renderResume() {
     const items = [];
     for (const g of GAMES) {
       if (g.soon) continue;
-      const sv = ls('arcade:save:' + g.prefix, null);
-      if (sv && sv.payload) items.push({ g, at: sv.at, yours: false, title: sv.info && sv.info.label || 'Saved game', sub: (sv.info && sv.info.detail ? sv.info.detail + ' · ' : '') + 'saved ' + agoT(sv.at), go: () => play(g, '?resume=1'), drop: () => { lsSet('arcade:save:' + g.prefix, { payload: null, at: Date.now() }); Acct.soon(); } });
+      const sv = savedGame(g.prefix);
+      if (sv && sv.payload) items.push({ g, at: sv.at, yours: false, title: sv.info && sv.info.label || 'Saved game', sub: (sv.info && sv.info.detail ? sv.info.detail + ' · ' : '') + 'saved ' + agoT(sv.at), go: () => play(g, '?resume=1'), drop: () => { lsSet('arcade:save:' + g.prefix, { payload: null, at: Date.now() }); for (let i = 0; i < 3; i++) lsSet('arcade:savebak:' + g.prefix + ':' + i, null); Acct.soon(); } });
       for (const r of ls('arcade:rooms:' + g.prefix, []) || []) {
         if (!r || !r.code || r.gone || Date.now() - r.at > 7 * 864e5) continue;
         const t = Acct.turns.get(g.prefix + ':' + r.code) || {};
