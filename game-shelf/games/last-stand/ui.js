@@ -107,7 +107,7 @@
     newGameReset();
     showGame(); saveLocal(); pump();
   }
-  function newGameReset() { const cd = document.querySelector("#card"); if (cd) cd.classList.add("hidden"); S.advDone = new Set(); S.advSkip = new Set(); S.advI = 0; S.cardsSeen = {}; S.sumFx = []; S.sumShown = S.game.round; S.tipQ = []; hideTip(); S.hover = -1; S.wallFrom = null; S.flashE = {}; S.fxSeen = S.game.fxn || 0; S.fxq = []; S.playing = false; S.overShown = false; S.reported = false; S.sel = null; S.selIds = null; S.placeK = null; S.aMode = null; S.picks = store.get('ls:picks:' + S.game.gid, {}); S.curtainOK = null; S.fogLift = {}; S.arrows = null; }
+  function newGameReset() { const cd = document.querySelector("#card"); if (cd) cd.classList.add("hidden"); S.advDone = new Set(); S.advSkip = new Set(); S.advI = 0; S.cardsSeen = {}; S.sumFx = []; S.sumShown = S.game.round; S.tipQ = []; hideTip(); S.hover = -1; S.wallFrom = null; S.flashE = {}; S.fxSeen = S.game.fxn || 0; S.fxq = []; S.playing = false; S.overShown = false; S.reported = false; S.sel = null; S.selIds = null; S.placeK = null; S.aMode = null; S.picks = store.get('ls:picks:' + S.game.gid, {}); S.cardLog = store.get('ls:cards:' + S.game.gid, []); S.battles = []; S.newClues = {}; S.coach = null; S.curtainOK = null; S.fogLift = {}; S.arrows = null; }
   // scrambled (not encrypted): a one-device save holds the bots' secrets because this device runs those bots
   const scr = (txt, key) => { let o = ''; for (let i = 0; i < txt.length; i++) o += String.fromCharCode(txt.charCodeAt(i) ^ key.charCodeAt(i % key.length)); return o; };
   const seal = (obj, key) => btoa(unescape(encodeURIComponent(scr(JSON.stringify(obj), 'ls~' + key))));
@@ -556,7 +556,11 @@
       if (sp.rig) svg += `<text x="${p.x + 4.2}" y="${p.y - 4}" font-size="3" pointer-events="none">💣</text>`;
       if (p.kind === 'relay' && cs.tower === 'gone') svg += `<text x="${p.x - 2}" y="${p.y - 4}" font-size="4" fill="#d8433a" pointer-events="none">✕</text>`;
       if (flash) svg += `<circle cx="${p.x}" cy="${p.y}" r="6.4" fill="${flash.col}" class="${flash.cls}" opacity=".8" pointer-events="none"/>`;
-      if (ui.hi[x]) svg += `<ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="8.6" ry="5.6" fill="none" stroke="${ui.hi[x]}" stroke-width=".9" stroke-dasharray="2 1.2" class="sel-ring" pointer-events="none"/>`;
+      if (ui.dim && ui.dim[x]) svg += `<ellipse cx="${p.x}" cy="${p.y - 1.5}" rx="9.4" ry="8.4" fill="#05070d" opacity=".58" pointer-events="none"/>`;
+      if (ui.hi[x]) svg += ui.reach ? `<ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="8.8" ry="5.8" fill="${ui.hi[x]}" fill-opacity=".2" stroke="${ui.hi[x]}" stroke-width="1.25" class="sel-ring" pointer-events="none"/>` : `<ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="8.6" ry="5.6" fill="${ui.hi[x]}" fill-opacity=".14" stroke="${ui.hi[x]}" stroke-width="1.1" stroke-dasharray="2 1.2" class="sel-ring" pointer-events="none"/>`;
+      if (ui.part && ui.part[x]) svg += `<ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="8.6" ry="5.6" fill="none" stroke="#ffffff" stroke-width=".8" stroke-dasharray="1.6 1.1" opacity=".85" pointer-events="none"/>`;
+      if (ui.warn && ui.warn[x]) svg += `<g transform="translate(${p.x - 7.2} ${p.y - 5.6})" pointer-events="none" class="warnmk"><circle r="2.5" fill="#ffd27a" stroke="#0b111b" stroke-width=".5"/><text x="0" y="1.15" font-size="3.4" text-anchor="middle" font-weight="900" fill="#1c1204">!</text></g>`;
+      if (S.viewer === HUMAN && R.WITNESS && R.WITNESS.search.on.includes(sp.t) && !sp.wsr && cs.status === 'fight' && E.humansAt(st, c, x).some(u => R.WITNESS.search.kinds.includes(u.k)) && !E.aliensAt(st, c, x).length) svg += `<g transform="translate(${p.x + 6.6} ${p.y - 5.6})" pointer-events="none"><circle r="2.5" fill="#fff6dc" stroke="#7a4e0a" stroke-width=".5"/><text x="0" y="1.1" font-size="2.9" text-anchor="middle">🔎</text></g>`;
       if (S.sel && S.sel.c === c && S.sel.at === x) svg += `<ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="9" ry="6" fill="none" stroke="#ffd27a" stroke-width="1.4" pointer-events="none"/>`;
       if (S.beat && S.beat.c === c && S.beat.at === x) svg += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="none" stroke="#ff5a4a" stroke-width="1.2" class="fx-ring" pointer-events="none"/>`;
       svg += `</g>`;
@@ -613,10 +617,10 @@
     if (illus && !Z.split()) { const big = innerWidth >= 1100, side = new Map();
       // one figure per side and kind of stack (hijacked gear stands apart), with its count badge at the top right
       for (const q of st.u) { if (q.c !== c) continue; const key = q.at + (q.o === HUMAN ? 'h' : 'a'); if (!side.has(key)) side.set(key, new Set()); side.get(key).add(q.hj ? 'j' : q.o === S.viewer ? 'm' : 'o'); }
-      for (const [key, set] of side) { const at = parseInt(key, 10), hum = key.endsWith('h'), p = C.spaces[at]; [...set].forEach((k, i) => { const u = (k === 'm' && hum ? (big ? 36 : 30) : (big ? 32 : 28)) / mw, gx = p.x + (hum ? -1 : 1) * ((hum ? 5 : 4.4) + i * 6.2), gy = p.y + 1.4; boxes.push({ tok: 1, x1: gx - u / 2, x2: gx + u / 2 + 8 / mw, y1: gy - u / 2 - 7 / mw, y2: gy + u / 2 }); }); } }
+      for (const [key, set] of side) { const at = parseInt(key, 10), hum = key.endsWith('h'), p = C.spaces[at]; [...set].forEach((k, i) => { const u = (k === 'm' && hum ? (big ? 36 : 30) : (big ? 32 : 28)) / mw, gx = p.x + (hum ? -1 : 1) * ((hum ? 5 : 4.4) + i * 6.2), gy = p.y + 1.4; boxes.push({ tok: 1, x1: gx - u / 2, x2: gx + u / 2 + 8 / mw, y1: gy - u / 2 - 7 / mw, y2: gy + u / 2 + 3 / mw }); }); } }   // (+ the ⚔ strength tag on the figure's lower edge)
     else if (illus) { const px = innerWidth >= 1100 ? 32 : 24, u = px / mw, side = new Map();
       for (const q of st.u) { if (q.c !== c) continue; const key = q.at + (q.o === HUMAN ? 'h' : 'a'), g = `${q.o}:${q.k}:${q.vet ? 'v' : ''}${q.turned ? 't' : ''}${q.hj ? 'j' : ''}`; if (!side.has(key)) side.set(key, new Set()); side.get(key).add(g); }
-      for (const [key, set] of side) { const at = parseInt(key, 10), hum = key.endsWith('h'), p = C.spaces[at]; for (let i = 0; i < set.size; i++) { const col = i < 2 ? i : i - 2, row = i < 2 ? 0 : 1, gx = p.x + (hum ? -1 : 1) * (3.2 + col * 5.4), gy = p.y + 1.4 - row * 5.4; boxes.push({ tok: 1, x1: gx - u / 2, x2: gx + u / 2 + u * 0.3, y1: gy - u / 2 - u * 0.25, y2: gy + u / 2 }); } } }
+      for (const [key, set] of side) { const at = parseInt(key, 10), hum = key.endsWith('h'), p = C.spaces[at]; for (let i = 0; i < set.size; i++) { const col = i < 2 ? i : i - 2, row = i < 2 ? 0 : 1, gx = p.x + (hum ? -1 : 1) * (3.2 + col * 5.4), gy = p.y + 1.4 - row * 5.4; boxes.push({ tok: 1, x1: gx - u / 2, x2: gx + u / 2 + u * 0.3, y1: gy - u / 2 - u * 0.25, y2: gy + u / 2 + 3 / mw }); } } }
     const hit = (b, own) => boxes.some(q => !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2)) || plates.some((q, i) => i !== own && !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2));
     C.spaces.forEach((p, x) => {
       const base = W.label(p.name), L = st.lines.find(l => (l.a === c || l.b === c) && C.gw[l.t] === x), texts = L ? [base + ' → ' + E.CITY(st, L.a === c ? L.b : L.a).short, base] : [base];
@@ -646,8 +650,8 @@
   function renderTokens(st, c) {
     const C = E.CITY(st, c), layer = $('#tokens'), keep = new Set();
     const groups = new Map();
-    const add = (key, at, o, k, n, cls, look) => { const g = groups.get(key); if (g) { g.n += n; return; } groups.set(key, { key, at, o, k, n, cls, look }); };
-    for (const u of st.u) { if (u.c !== c) continue; const key = `${u.o}:${u.k}:${u.at}:${u.vet ? 'v' : ''}${u.turned ? 't' : ''}${u.hj ? 'j' : ''}`; add(key, u.at, u.o, u.k, 1, (u.o === HUMAN && E.hiddenNow(st, u) ? 'hid' : '') + (u.sf ? ' sf' : '') + (u.hj ? ' hj' : ''), u); }
+    const add = (key, at, o, k, n, cls, look, str) => { const g = groups.get(key); if (g) { g.n += n; g.str += str || 0; return; } groups.set(key, { key, at, o, k, n, cls, look, str: str || 0 }); };
+    for (const u of st.u) { if (u.c !== c) continue; const key = `${u.o}:${u.k}:${u.at}:${u.vet ? 'v' : ''}${u.turned ? 't' : ''}${u.hj ? 'j' : ''}`; add(key, u.at, u.o, u.k, 1, (u.o === HUMAN && E.hiddenNow(st, u) ? 'hid' : '') + (u.sf ? ' sf' : '') + (u.hj ? ' hj' : ''), u, H.strengthOf(H.needSeen(st, u, u.at, null).need, u.hp)); }
     // last seen: a hidden race's units where the fog lifted this round
     const seen = st.cities[c].seen; if (seen && seen.r === st.round && S.viewer !== seen.s) for (const at in seen.at) for (const v of seen.at[at]) add(`seen:${seen.s}:${v[0]}:${at}`, +at, seen.s, v[0], 1, 'seen');
     // the viewer's own hidden units (only on its own device)
@@ -662,7 +666,7 @@
       for (const g of groups.values()) {
         const mk = `${g.o}:${typ(g)}:${g.at}`, q = m.get(mk), vet = !!(g.look && g.look.vet), turned = !!(g.look && g.look.turned);
         if (!q) { m.set(mk, Object.assign({}, g, { parts: { [g.k]: g.n }, allHid: g.cls.includes('hid'), vet, turned })); continue; }
-        q.n += g.n; q.parts[g.k] = (q.parts[g.k] || 0) + g.n; q.allHid = q.allHid && g.cls.includes('hid'); q.vet = q.vet || vet; q.turned = q.turned || turned;
+        q.n += g.n; q.str += g.str; q.parts[g.k] = (q.parts[g.k] || 0) + g.n; q.allHid = q.allHid && g.cls.includes('hid'); q.vet = q.vet || vet; q.turned = q.turned || turned;
       }
       groups.clear();
       for (const q of m.values()) { q.k = ['g', 'h', 'f'].filter(k => q.parts[k]).sort((a, b) => q.parts[b] - q.parts[a])[0] || q.k; if (!q.allHid) q.cls = q.cls.replace('hid', ''); q.look = { vet: q.vet, turned: q.turned }; groups.set(q.key, q); }
@@ -689,9 +693,11 @@
       e.style.setProperty('--c', g.o === HUMAN ? A.HUM : g.cls.includes('hj') ? A.TELL : L.col);
       const art = disc ? A.human(g.k, '#ffffff').replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<circle cx="20" cy="20" r="18.3" fill="#1769d8" stroke="#ffffff" stroke-width="2.6"/>') : g.o === HUMAN ? A.human(g.k) : g.cls.includes('hj') ? A.hijacked(g.k) : A.alien(g.k, { sig: L.sig, mk: L.mk[g.k], col: L.col, race: L.race, raceCol: L.raceCol, glow: L.glow, disguised: L.disguised && !g.cls.includes('vault') });
       const extra = (g.look && g.look.vet ? '★' : '') + (g.look && g.look.turned ? '↺' : '');
-      e.innerHTML = illus ? (disc ? art : art.replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<ellipse cx="20" cy="37" rx="10" ry="2.6" fill="#000" opacity=".5"/>')) + (g.n > 1 || extra ? `<span class="n">${g.n > 1 ? g.n : ''}${extra}</span>` : '') : art + (g.n > 1 ? g.n : '') + extra;
+      // the stack's strength under the figure (⚔: the die faces that hit × health, added up)
+      const sw = g.str ? `<span class="sw">⚔${g.str}</span>` : '';
+      e.innerHTML = illus ? (disc ? art : art.replace(/<circle cx="20" cy="20" r="19"[^>]*\/>/, '<ellipse cx="20" cy="37" rx="10" ry="2.6" fill="#000" opacity=".5"/>')) + (g.n > 1 || extra ? `<span class="n">${g.n > 1 ? g.n : ''}${extra}</span>` : '') + sw : art + (g.n > 1 ? g.n : '') + extra + sw;
       const nameOf = (k, n) => g.o === HUMAN ? R.UNIT.human[k][n > 1 ? 'name' : 'one'] : g.cls.includes('hj') ? `Your ${R.UNIT.human[k].one}, hijacked: it follows other orders` : (L.race ? R.races[L.race].units[k][n > 1 ? 'name' : 'one'] : `${L.who}: ${R.UNIT.alien[k].one}`);
-      e.title = (g.parts && Object.keys(g.parts).length > 1 ? ['g', 'h', 'f'].filter(k => g.parts[k]).map(k => `${g.parts[k]} ${nameOf(k, g.parts[k])}`).join(', ') : (g.n > 1 ? g.n + ' ' : '') + nameOf(g.k, g.n)) + (mine && g.o === HUMAN ? ' (yours)' : '') + (g.cls.includes('hid') ? ' (hidden)' : '') + (g.cls.includes('seen') ? ' (seen this round)' : '');
+      e.title = (g.str ? `Strength ⚔${g.str}: ` : '') + (g.parts && Object.keys(g.parts).length > 1 ? ['g', 'h', 'f'].filter(k => g.parts[k]).map(k => `${g.parts[k]} ${nameOf(k, g.parts[k])}`).join(', ') : (g.n > 1 ? g.n + ' ' : '') + nameOf(g.k, g.n)) + (mine && g.o === HUMAN ? ' (yours)' : '') + (g.cls.includes('hid') ? ' (hidden)' : '') + (g.cls.includes('seen') ? ' (seen this round)' : '');
       e.setAttribute('aria-label', e.title);
       requestAnimationFrame(() => { e.style.left = toPct(g.x, 0) + '%'; e.style.top = toPct(g.y, 1) + '%'; });
     }
@@ -833,8 +839,16 @@
       if (me > 0 && st.seats[me].c === c) { const d = draftOf(me, 'place'); if (S.aMode === 'node') E.CITY(st, c).spaces.forEach((p, x) => { if (st.cities[c].sp[x].own !== HUMAN && !E.humansAt(st, c, x).length) ui.hi[x] = '#c7b8ff'; }); else if (S.aMode === 'pen') E.CITY(st, c).spaces.forEach((p, x) => { if (p.kind === 'big' && st.cities[c].sp[x].own === me && st.cities[c].sp[x].t === 'ok') ui.hi[x] = '#e0913a'; }); else if (S.aMode === 'spread') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.spreadError(st, me, x)) ui.hi[x] = '#c7b8ff'; }); else if (S.aMode === 'site') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.siteError(st, me, x)) ui.hi[x] = '#9ff2e4'; }); else if (S.aMode === 'nest') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.nestError(st, me, x)) ui.hi[x] = '#d9ff8a'; }); else if (S.aMode === 'wire') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.wireError(st, me, x)) ui.hi[x] = '#5fd0ff'; }); else if (S.aMode === 'tap') E.CITY(st, c).spaces.forEach((p, x) => { if (E.humansAt(st, c, x).some(u => R.HIJACK.kinds.includes(u.k))) ui.hi[x] = E.hijackSource(st, me, c, x) != null ? '#e6f8ff' : '#6a7686'; }); else if (S.aMode === 'pod') E.CITY(st, c).spaces.forEach((p, x) => { if (!E.podError(st, me, x)) ui.hi[x] = '#ff9ccf'; }); else if (S.aMode === 'wall') { const C = E.CITY(st, c); if (S.wallFrom == null) C.edges.forEach((e, i) => { if (!E.wallError(st, me, i)) { ui.hi[e.a] = '#e9dfc4'; ui.hi[e.b] = '#e9dfc4'; } }); else { ui.hi[S.wallFrom] = '#ffd27a'; C.edges.forEach((e, i) => { if ((e.a === S.wallFrom || e.b === S.wallFrom) && !E.wallError(st, me, i)) ui.hi[e.a === S.wallFrom ? e.b : e.a] = '#e9dfc4'; }); } } else if (S.placeK) for (const x of E.placeSpots(st, me, c)) ui.hi[x] = '#7dff9a'; }
     }
     if (w.kind === 'plan' && S.sel && S.sel.c === c) {
-      for (const x of reachFor(st, me, S.sel)) ui.hi[x] = isFoe(st, me, c, x) ? '#ff5a4a' : '#ffffff';
+      // the spaces this group can reach this round are bright (red: a fight), the rest are dimmed (tap one: why not)
+      const rs = reachFor(st, me, S.sel), us = selUnits(st, me, S.sel); ui.dim = {}; ui.part = {}; ui.reach = true;
+      for (const x of rs) ui.hi[x] = isFoe(st, me, c, x) ? '#ff5a4a' : '#ffffff';
+      // only some of the group can get there (trucks and drones move differently from fighters): a dashed ring, not dimmed
+      E.CITY(st, c).spaces.forEach((p, x) => { if (x === S.sel.at || rs.includes(x)) return; if (us.some(u => E.pathFor(st, u, x))) ui.part[x] = 1; else ui.dim[x] = 1; });
     }
+    // the first-game tutorial points at your troops
+    if (w.kind === 'plan' && me === HUMAN && S.coach && S.coach.i === 1 && !S.sel) for (const u of st.u) if (u.o === HUMAN && u.c === c && !planned(st, me, u.id)) ui.hi[u.at] = '#ffd27a';
+    // warnings before Done: your troops that alien groups can reach this round
+    if (w.kind === 'plan' && me === HUMAN && !S.sel) { const d = draftOf(HUMAN, 'plan'); ui.warn = {}; if (st.cities[c].status === 'fight') for (const t of H.threats(st, c, d && d.plan).slice(0, 3)) ui.warn[t.at] = 1; }
     return addOrders(st, c, ui);
   }
   function addOrders(st, c, ui) {
@@ -911,16 +925,18 @@
     const mineHere = me === HUMAN ? E.humansAt(st, c, x).filter(u => !planned(st, me, u.id)) : st.seats[me].hidden ? ((vaultOf(me) || { units: [] }).units.filter(q => q.at === x && !planned(st, me, q.vid))) : E.aliensAt(st, c, x).filter(u => u.o === me && !planned(st, me, u.id));
     if (S.sel && S.sel.c === c && S.sel.at !== x) {
       const us = selUnits(st, me, S.sel);
+      // an attack: first a compare card (your strength against theirs) with a clear Attack button
+      if (me === HUMAN && us.length && us.every(u => E.pathFor(st, u, x)) && E.aliensAt(st, c, x).length) { S.attackAsk = x; Snd.pick(); return showCard(x); }
       if (us.length && us.every(u => E.pathFor(st, u, x))) return addMove(st, me, us, x);
       // some of them can get there: those go, the rest stay picked (trucks and drones move differently from fighters)
       const can = us.filter(u => E.pathFor(st, u, x));
-      if (can.length) { const left = us.filter(u => !can.includes(u)); toast(`${left.length} can't reach ${P(st, c, x).name} this round: they stay.`); return addMove(st, me, can, x); }
+      if (can.length) { const left = us.filter(u => !can.includes(u)); toast(`${H.unitsWords(st, c, left)} can't get to ${P(st, c, x).name.replace(/^The /, 'the ')} (${(whyMove(st, left[0], x) || '').replace(/\.$/, '').toLowerCase()}): they stay. The rest go.`); return addMove(st, me, can, x); }
       if (!mineHere.length) { const u = us[0]; toast(u ? whyMove(st, u, x) : 'Pick your units first.', 'bad'); Snd.bad(); return; }
     }
     if (mineHere.length) { S.sel = { c, at: x }; S.selIds = null; Snd.pick(); return refresh(); }
     S.sel = null; showCard(x); refresh();
   }
-  function whyMove(st, u, x) { const p = P(st, u.c, x); if (!E.T(st, u.c, x).enter) return `${p.name} is burning: nobody goes in this round.`; return `${E.UT(u).name} can't reach ${p.name} this round (too far, a cut road, or enemies in the way).`; }
+  function whyMove(st, u, x) { return (u.o === HUMAN ? H.moveWhy(st, u, x) : null) || `${E.UT(u).name} can't reach ${P(st, u.c, x).name} this round (too far, a cut road, or enemies in the way).`; }
   function addMove(st, me, us, to) {
     const c = S.sel.c;
     if (me === HUMAN) { const d = newDraft(HUMAN, 'plan'); const o = { ids: us.map(u => u.id), to, act: 'move' }; const e = E.orderError(st, HUMAN, o, new Set(d.plan.orders.flatMap(q => q.ids))); if (e) return toast(e, 'bad'); d.plan.orders.push(o); }
@@ -939,6 +955,8 @@
   // are a small stack ("3 new cards"); the radio log is a one-line ticker.
   function renderDock() {
     const st = S.game, hint = $('#hint'), panel = $('#panel'), me = S.viewer, w = st.wait;
+    // the tutorial moves on when you press Done (the dock shows "Done. Waiting…" then, not the orders)
+    if (S.coach && w && w.seal && w.seal[HUMAN] != null) { if (w.kind === 'place' && S.coach.i === 0) S.coach.i = 1; if (w.kind === 'plan' && S.coach.i <= 3) S.coach.i = 4; }
     panel.innerHTML = ''; const mr = $('#mainRow'); if (mr) mr.remove(); renderAdvice(); renderAdvisors(); renderTicker();
     const say = (step, txt, cards) => { hint.innerHTML = `<span class="txt"><span class="step">${esc(step)}</span>${txt}</span>`; if (cards) cardStack(st, hint); };
     if (S.playing && S.beat && S.beat.html) { hint.innerHTML = S.beat.hint || ''; panel.innerHTML = S.beat.html; const sk = el('div', 'mainrow'); const b = el('button', 'btn small', 'Skip ⏭'); b.onclick = () => { S.skip = true; }; sk.appendChild(el('span', 'grow')); sk.appendChild(b); panel.appendChild(sk); return; }
@@ -978,7 +996,7 @@
   }
   function renderAdvisors() {
     const box = $('#advisors'); box.innerHTML = '';
-    const list = advisorList(); if (!list.length) return;
+    const list = advisorList(); if (!list.length || S.sel) return;   // one thing at a time: while you have troops picked, the advisors wait
     const key = S.game.round + ':' + S.game.wait.kind; if (S.advKey !== key) { S.advKey = key; S.advI = 0; }
     if (S.advI >= list.length) S.advI = 0;
     const a = list[S.advI], T = ADV.TEAM[a.who];
@@ -988,10 +1006,10 @@
     if (a.act) { const d = el('button', 'btn go small', 'Do it'); d.id = 'advDo'; d.onclick = () => doAdvice(a); row.appendChild(d); }
     if (a.c != null) { const m = el('button', 'btn small', 'Show me'); m.onclick = () => jumpTo(a.c, a.at); row.appendChild(m); }
     const n = el('button', 'btn small ghost', 'Not now'); n.onclick = () => { S.advSkip.add(a.id); refresh(); }; row.appendChild(n);
-    // phones: the reason folds behind "Why?" so the card's buttons stay above the Done row (Andy, Dec 10 2026)
-    const w = el('button', 'whyBtn', S.advWhy ? 'hide why' : 'why?'); w.onclick = () => { S.advWhy = !S.advWhy; refresh(); }; const wh = card.querySelector('.who'); if (wh) wh.appendChild(w);
-    if (S.advWhy) card.classList.add('showWhy');
-    if (list.length > 1) { const nx = el('button', 'btn small ghost nav', `${S.advI + 1}/${list.length} ▸`); nx.setAttribute('aria-label', 'Next advisor'); nx.onclick = () => { S.advI = (S.advI + 1) % list.length; refresh(); }; row.appendChild(nx); }
+    // the reason always shows, in one plain line (Andy, Dec 12 2026: "I'm doing what they say because I don't know what
+    // else to do"): an advisor suggests and says why; the player chooses, between ideas or their own orders
+    card.classList.add('showWhy');
+    if (list.length > 1) { const nx = el('button', 'btn small ghost nav', `Idea ${S.advI + 1} of ${list.length} ▸`); nx.setAttribute('aria-label', 'Another idea'); nx.onclick = () => { S.advI = (S.advI + 1) % list.length; refresh(); }; row.appendChild(nx); }
     card.appendChild(row); box.appendChild(card);
     learnTip('ui:advisors');
   }
@@ -1047,7 +1065,7 @@
   // the main row: the Field Guide and More on the left, the one main button (Done) on the right
   function doneRow(panel, s, ok, extra) {
     const a = el('div', 'mainrow');
-    if (s === HUMAN) { const g = el('button', 'btn small', '📖 Guide'); g.id = 'guideBtn'; g.setAttribute('aria-label', 'Field Guide'); g.onclick = () => fieldGuide(S.city); a.appendChild(g); }
+    if (s === HUMAN) { const nc = Object.keys(S.newClues || {}).length; const g = el('button', 'btn small' + (nc ? ' newclue' : ''), nc ? `📖 Guide 🔎${nc}` : '📖 Guide'); g.id = 'guideBtn'; g.setAttribute('aria-label', 'Field Guide'); g.onclick = () => fieldGuide(S.city); a.appendChild(g); }
     const more = el('button', 'btn small ghost', 'More ▾'); more.onclick = () => moreSheet(s, extra || []); a.appendChild(more);
     a.appendChild(el('span', 'grow'));
     const d = el('button', 'btn go', 'Done'); d.id = 'doneBtn'; d.onclick = () => sealDraft(s); if (!ok) d.setAttribute('aria-disabled', 'true'); a.appendChild(d);
@@ -1065,7 +1083,8 @@
   function dockPlaceHuman(st, hint, panel) {
     const d = newDraft(HUMAN, 'place'), ez = easyFocus(), pools = E.humanPools(st).filter(p => ez == null || p.kind !== 'city' || p.c === ez);
     const left = pools.some(pool => ['g', 'h', 'f'].some(k => (pool.u[k] || 0) > d.plan.place.filter(q => q[4] === pool.i && q[0] === k).reduce((m, q) => m + q[3], 0)));
-    hint.innerHTML = `<span class="txt"><span class="step">Place troops</span>${!pools.length ? 'No new troops this round. Press <b>Done</b>.' : S.placeK ? 'Now tap a <b>green</b> space on the map.' : left ? 'Tap a troop below, then a <b>green</b> space. Then <b>Done</b>.' : 'All placed. Press <b>Done</b>.'}</span>`; cardStack(st, hint);
+    const coachTxt = left && !S.placeK ? coachLine(st) : null;
+    hint.innerHTML = `<span class="txt"><span class="step">Place troops</span>${coachTxt || (!pools.length ? 'No new troops this round. Press <b>Done</b>.' : S.placeK ? 'Now tap a <b>green</b> space on the map.' : left ? 'Tap a troop below, then a <b>green</b> space. Then <b>Done</b>.' : 'All placed. Press <b>Done</b>.')}</span>`; if (coachTxt) coachSkip(hint); cardStack(st, hint);
     for (const pool of pools) {
       const g = st.cards.guer[pool.i], label = g.kind === 'rally' ? (g.id === 'rally' ? 'Reinforcements' : g.name) : g.name;
       if (!['g', 'h', 'f'].some(k => (pool.u[k] || 0) > d.plan.place.filter(q => q[4] === pool.i && q[0] === k).reduce((m, q) => m + q[3], 0))) continue;
@@ -1090,16 +1109,20 @@
   function dockPlanHuman(st, hint, panel) {
     const d = newDraft(HUMAN, 'plan'), c = S.city, ez = easyFocus();
     const partner = ez != null && c !== ez && st.cities[c].status === 'fight';
-    hint.innerHTML = `<span class="txt"><span class="step">Orders</span>${partner ? `Your partner runs ${esc(cityName(c))}. Tap <b>${esc(cityName(ez))}</b> up top to give your orders.` : S.sel ? 'Tap where they go (<b style="color:#ff8a7a">red</b> = attack), or pick an order below.' : 'Tap your troops on the map, then where they go. Then <b>Done</b>.'}</span>`; cardStack(st, hint);
+    const coachTxt = coachLine(st);
+    hint.innerHTML = `<span class="txt"><span class="step">Orders</span>${coachTxt || (partner ? `Your partner runs ${esc(cityName(c))}. Tap <b>${esc(cityName(ez))}</b> up top to give your orders.` : S.sel ? '<b>Bright</b>: they can go there this round (<b style="color:#ff8a7a">red</b> = a fight). Dashed: only some of them can. Dimmed: out of reach, tap to see why.' : 'Tap your troops on the map, then where they go. Then <b>Done</b>.')}</span>`; if (coachTxt) coachSkip(hint); cardStack(st, hint);
     if (S.sel) {
       const us = selUnits(st, HUMAN, S.sel), all = st.u.filter(u => u.o === HUMAN && u.c === S.sel.c && u.at === S.sel.at && !planned(st, HUMAN, u.id));
+      // what is picked, how strong it is and how far it goes
+      if (us.length) { const mv = Math.min(...us.map(u => E.UT(u).mv)), str = H.groupStrength(st, us, S.sel.at, null).n; const info = el('div', 'selinfo', `<span><b>${esc(H.unitsWords(st, S.sel.c, us))}</b> · strength ⚔${str} · move ${mv} a round</span>`); const ib = el('button', 'btn small ghost', 'ℹ Units'); ib.onclick = () => unitSheet(S.sel.c, S.sel.at, us); info.appendChild(ib); panel.appendChild(info); }
+      // searching for survivors, when it can be done here: said plainly, as the main thing to do
+      { const so = { ids: us.filter(u => R.WITNESS.search.kinds.includes(u.k)).map(u => u.id), act: 'survivors' }; if (so.ids.length && !E.orderError(st, HUMAN, so, new Set(d.plan.orders.flatMap(q => q.ids)))) { const box = el('div', 'survbox', `<p><b>🔎 People may be hiding in this rubble.</b> Your troops here can look for them: whoever you find may have seen the aliens up close, a clue for the Field Guide. ${esc(H.SURVIVORS.risk)}</p>`); const b = el('button', 'btn go small', '🔎 Search for survivors'); b.id = 'survBtn'; b.onclick = () => { d.plan.orders.push(so); S.sel = null; S.selIds = null; Snd.pick(); toast(`Your troops at ${P(st, c, so.ids.length ? st.u.find(u => u.id === so.ids[0]).at : 0).name} will search for survivors this round.`, 'good'); refresh(); }; box.appendChild(b); panel.appendChild(box); } }
       const row = el('div', 'acts');
       for (const k of ['g', 'h', 'f']) { const of = all.filter(u => u.k === k); if (!of.length) continue; const on = us.filter(u => u.k === k).length; const b = el('button', 'uchip', A.human(k) + `${on}/${of.length}`); b.setAttribute('aria-pressed', on > 0); b.setAttribute('aria-label', `${R.UNIT.human[k].name}: ${on} of ${of.length} picked`); b.onclick = () => { const ids = new Set((S.selIds || all.map(u => u.id))); const cur = of.filter(u => ids.has(u.id)); if (cur.length === of.length) of.forEach(u => ids.delete(u.id)); else if (cur.length === 0) ids.add(of[0].id); else { const nx = of.find(u => !ids.has(u.id)); if (nx) ids.add(nx.id); } S.selIds = [...ids]; refresh(); }; row.appendChild(b); }
       panel.appendChild(row);
       const acts = el('div', 'acts');
       const order = (label, act, extra, title) => { const o = Object.assign({ ids: us.map(u => u.id), act }, extra || {}); const e = us.length ? E.orderError(st, HUMAN, o, new Set(d.plan.orders.flatMap(q => q.ids))) : 'Pick units first.'; if (e && !['dig'].includes(act)) return; const b = el('button', 'btn small', label); if (title) b.title = title; if (e) { b.setAttribute('aria-disabled', 'true'); b.onclick = () => { toast(e, 'bad'); Snd.bad(); }; } else b.onclick = () => { d.plan.orders.push(o); S.sel = null; S.selIds = null; Snd.pick(); refresh(); }; acts.appendChild(b); };
       order('🛡 Dig in', 'dig', null, 'Stay and defend one better this round');
-      order('🔎 Search for survivors', 'survivors', null, 'Look through the rubble for people who got away: they may have seen something');
       order('🚧 Barricade', 'barricade', null, 'Fighters: 3 rounds of better defence; aliens must stop here');
       order('💣 Rig to blow', 'rig', null, 'Fighters: the space blows when aliens walk in');
       if (P(st, S.sel.c, S.sel.at).kind === 'under') order('Collapse tunnels', 'collapse', null, 'Fighters: bring the tunnels down');
@@ -1117,6 +1140,8 @@
       panel.appendChild(l);
     }
     for (const wv of H.planWarnings(st, d.plan)) panel.appendChild(el('div', 'warnline' + (wv.bad ? ' bad' : ' good'), esc(W.plain(wv.text, st))));
+    // likely attacks this round, from what you can see: where alien groups can reach your troops
+    if (!S.sel && !partner && st.cities[c].status === 'fight') { const ab = $('#advisors'), list = H.threats(st, c, d.plan).slice(0, 2); for (const t of list.reverse()) { const r = el('button', 'warnline bad threat', `${esc(t.text)} <u>Show</u>`); r.onclick = () => jumpTo(c, t.at); ab.insertBefore(r, ab.firstChild); } }
     // going dark: a city order (one unit carries the word), under More
     const extra = [];
     if (st.cities[c].status === 'fight' && !partner) {
@@ -1198,11 +1223,19 @@
     const hid = units.filter(u => E.hiddenNow(st, u)).length;
     const own = sp.own === HUMAN ? 'Held by you' : E.isAlien(sp.own) ? `Held by ${E.alienName(st, c, sp.own)}` : R.TERRAIN[sp.t].hold ? 'Nobody holds it' : 'Nobody can hold it';
     const intents = H.intents(st, c).filter(q => q.at === x);
+    if (S.attackAsk === x && S.sel && S.sel.c === c) { const atk = selUnits(st, HUMAN, S.sel); if (atk.length) { const pv = H.attackPreview(st, atk, c, x), foes = units.filter(u => u.o !== HUMAN);
+      card.innerHTML = `<h4>⚔ Attack ${esc(p.name)}?</h4><div class="cmp ${pv.verdict.replace(/ /g, '-')}"><span><b>You:</b> ${esc(H.unitsWords(st, c, atk))}, ⚔${pv.mine}</span><span><b>Them:</b> ${esc(H.unitsWords(st, c, foes))}, ~⚔${pv.theirs}</span><b class="verdict">${esc(pv.verdict === 'likely win' ? 'Likely win' : pv.verdict === 'close' ? 'Close fight' : 'Likely loss')}</b><span class="mut">${esc(pv.line.replace(/^Your .*?: (likely win|close|likely loss)\. ?/, ''))}</span><div class="row"><button class="btn small ghost" id="atkNo">Cancel</button><button class="btn small war" id="atkGo">⚔ Attack</button></div></div><button class="x" aria-label="Close">✕</button>`;
+      card.style.setProperty('--c', '#ff5a4a'); card.classList.remove('hidden'); card.querySelector('.x').onclick = hideCard;
+      card.querySelector('#atkGo').onclick = () => { const us = selUnits(st, HUMAN, S.sel); S.attackAsk = null; hideCard(); addMove(st, HUMAN, us, x); }; card.querySelector('#atkNo').onclick = () => { hideCard(); refresh(); };
+      const stg = $('#stage').getBoundingClientRect(), mp = $('#map').getBoundingClientRect(), px = mp.left - stg.left + toPct(p.x, 0) / 100 * mp.width, py = mp.top - stg.top + toPct(p.y, 1) / 100 * mp.height; let lx = px + 30, ly = py - 30; if (lx + card.offsetWidth > stg.width - 6) lx = px - card.offsetWidth - 30; if (lx < 6) lx = 6; if (ly + card.offsetHeight > stg.height - 6) ly = stg.height - card.offsetHeight - 6; if (ly < 6) ly = 6; card.style.left = lx + 'px'; card.style.top = ly + 'px'; return; } }
     let html = `<h4>${esc(p.name)}</h4><div class="mut">${esc(R.KIND_NAME[p.kind])}${mean ? ' · ' + esc(mean) : ''} · ${esc(C.districts[p.d - 1] || '')}</div>`;
     html += `<div class="st ${sp.own === HUMAN ? 'ok' : E.isAlien(sp.own) ? 'danger' : ''}">${own}</div>`;
     if (sp.t !== 'ok') html += `<div class="st warn">${esc(terrainName(st, c, x))}: ${esc(R.TERRAIN[sp.t].line)}</div>`;
     html += `<div class="mut">${esc(R.KIND_LINE[p.kind])}</div>`;
     if (lines.length) html += `<div class="st">${lines.map(esc).join(' · ')}${hid ? ` (${hid} <span class="term" data-term="hidden">hidden</span>)` : ''}</div>`;
+    // strength at a glance: each side's total here, and a button for the unit cards
+    { const hu = units.filter(u => u.o === HUMAN), au = units.filter(u => u.o !== HUMAN); if (units.length) html += `<div class="strow">${hu.length ? `<span class="sv me">You ⚔${H.groupStrength(st, hu, x, null).n}</span>` : ''}${au.length ? `<span class="sv them" style="--c:${L.col}">Them ⚔${H.groupStrength(st, au, x, null).n}</span>` : ''}<button class="btn small ghost" id="unitInfo">ℹ Units</button></div>`; }
+
     if (sp.civ) html += `<div class="mut">👥 ${sp.civ} civilians</div>`; if (sp.pris) html += `<div class="st danger">⛓ ${sp.pris} prisoners</div>`;
     if (sp.bar) html += `<div class="mut">🚧 Barricade (${sp.bar} more rounds)</div>`; if (sp.rig) html += `<div class="mut">💣 Rigged to blow</div>`;
     if (sp.t === 'spire' && sp.go != null) { const o = st.seats[sp.go]; html += `<div class="st danger">🏗 The Spire: ${o.salv || 0} of ${E.goalN(st, 'spire')} salvage (stage ${E.spireStage(st, sp.go)} of 4). Stand here alone at the end of a round to tear ${R.SALVAGE.wreck} down.</div>`; }
@@ -1224,13 +1257,22 @@
     if (S.sel && S.sel.c === c && S.viewer === HUMAN && st.wait && st.wait.kind === 'plan') { const us = selUnits(st, HUMAN, S.sel); if (us.length && S.sel.at !== x) { const chk = H.whyNot(st, HUMAN, { ids: us.map(u => u.id), to: x, act: 'move' }); html += `<div class="chk"><b>Checklist: move here</b>${chk.ok ? '<span class="yes">✓ They can get here this round.</span>' : chk.lines.map(l => `<span class="no">✗ ${esc(W.plain(l, st))}</span>`).join('')}</div>`; } }
     card.innerHTML = html + (hover ? '' : '<button class="x" aria-label="Close">✕</button>');
     const xb = card.querySelector('.x'); if (xb) xb.onclick = hideCard;
+    const ui2 = card.querySelector('#unitInfo'); if (ui2) ui2.onclick = () => unitSheet(c, x);
+
     card.style.setProperty('--c', sp.own === HUMAN ? A.HUM : E.isAlien(sp.own) ? L.col : '#f2b33d');
     card.classList.remove('hidden');
     const stg = $('#stage').getBoundingClientRect(), mp = $('#map').getBoundingClientRect(), px = mp.left - stg.left + toPct(p.x, 0) / 100 * mp.width, py = mp.top - stg.top + toPct(p.y, 1) / 100 * mp.height;
     let lx = px + 24, ly = py - 30; if (lx + card.offsetWidth > stg.width - 6) lx = px - card.offsetWidth - 24; if (lx < 6) lx = 6; if (ly + card.offsetHeight > stg.height - 6) ly = stg.height - card.offsetHeight - 6; if (ly < 6) ly = 6;
     card.style.left = lx + 'px'; card.style.top = ly + 'px';
   }
-  function hideCard() { $('#card').classList.add('hidden'); S.hover = -1; }
+  // the unit cards: strength, health, movement, traits, good and bad against (tap ℹ Units on a space's card)
+  function unitSheet(c, x, list) {
+    const st = S.game, us = list || E.unitsAt(st, c, x), seen = new Set(), cards = [];
+    for (const u of us) { const key = u.o + ':' + u.k; if (seen.has(key)) continue; seen.add(key); const n = us.filter(q => q.o === u.o && q.k === u.k).length, q = H.unitCard(st, c, u.o, u.k), col = u.o === HUMAN ? A.HUM : looks(st, c, u.o).col;
+      cards.push(`<div class="ucard" style="--c:${col}"><h3>${n} ${esc(n === 1 ? (u.o === HUMAN ? R.UNIT.human[u.k].one : H.unitsWords(st, c, [u]).replace(/^1 /, '')) : q.name)} <span class="sv">⚔${H.groupStrength(st, us.filter(z => z.o === u.o && z.k === u.k), x, null).n}</span></h3><div class="unums"><span><b>${q.hit === 6 ? '6' : q.hit + '+'}</b>to hit</span><span><b>${q.hp}</b>health</span><span><b>${q.mv}</b>moves</span><span><b>⚔${q.strength}</b>each</span></div>${q.lines.map(l => `<p>${esc(l)}</p>`).join('')}<p class="good"><b>Good at:</b> ${esc(q.good.join('; '))}</p><p class="bad"><b>Weak at:</b> ${esc(q.bad.join('; '))}</p></div>`); }
+    sheet(`<h2>Units at ${esc(P(st, c, x).name)}</h2><p class="smallp">Strength ⚔ = the die faces that hit × health. A fighter is ⚔2, a technical ⚔6. Walls, rubble and digging in make a unit hit more often (a bigger ⚔).</p>${cards.join('') || '<p>Nobody here.</p>'}<div class="ends"><button class="btn go" data-close>Got it</button></div>`);
+  }
+  function hideCard() { $('#card').classList.add('hidden'); S.hover = -1; S.attackAsk = null; }
 
   // ---------- the radio log: a one-line ticker on phones, the side panel on a wide screen ----------
   const logLine = (st, l) => `<b>Round ${l.r}</b> ${l.c != null ? esc(E.CITY(st, l.c).name) + ': ' : ''}${esc(W.plain(l.t, st))}`;
@@ -1246,7 +1288,12 @@
   function radioLog() {
     const st = S.game, by = {}; for (const l of st.log.slice(-120)) (by[l.r] = by[l.r] || []).push(l);
     const rounds = Object.keys(by).map(Number).sort((a, b) => b - a);
-    sheet(`<h2>Radio log</h2><p>Everything that was heard, newest first.</p>${rounds.map(r => `<h3>Round ${r}</h3>${by[r].slice().reverse().map(l => `<div style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.35">${l.c != null ? `<b style="color:var(--amber2)">${esc(E.CITY(st, l.c).name)}:</b> ` : ''}${esc(W.plain(l.t, st))}</div>`).join('')}`).join('')}<div class="ends"><button class="btn go" data-close>Close</button></div>`);
+    const bs = new Map(); for (const f of (st.fxl || []).filter(q => q.k === 'battle').concat(S.battles || [])) bs.set(f.n, f);
+    const blist = [...bs.values()].sort((a, b) => b.n - a.n).slice(0, 8);
+    const bhtml = blist.length ? `<h3>⚔ Battles</h3>${blist.map(f => `<div class="rlb"><span>Round ${f.r}, ${esc(cityName(f.c))}: ${esc(H.battleModel(st, f, { focus: easyFocus() }).line)}</span><button class="btn small" data-replay="${f.n}">▶ Replay</button></div>`).join('')}` : '';
+    const cl = (S.cardLog || []).slice(-12).reverse(), chtml = cl.length ? `<h3>🂠 Cards played</h3>${cl.map(q => `<div class="rlb"><span>Round ${q.r}: <b>${esc(q.name)}</b>${q.where ? ` (${esc(q.where)})` : ''}: ${esc(q.effect)}</span></div>`).join('')}` : '';
+    const o = sheet(`<h2>Radio log</h2><p>Everything that was heard, newest first.</p>${bhtml}${chtml}${rounds.map(r => `<h3>Round ${r}</h3>${by[r].slice().reverse().map(l => `<div style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.35">${l.c != null ? `<b style="color:var(--amber2)">${esc(E.CITY(st, l.c).name)}:</b> ` : ''}${esc(W.plain(l.t, st))}</div>`).join('')}`).join('')}<div class="ends"><button class="btn go" data-close>Close</button></div>`);
+    o.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => { const f = bs.get(+b.dataset.replay); if (!f || S.playing) return; closeOverlay(o); S.fxq.push(Object.assign({}, f, { replay: true })); play(); });
   }
 
   // ---------- Learn as you go: a one-line tip the first time something appears ----------
@@ -1258,7 +1305,7 @@
     S.tipQ.push(t); if (S.tipQ.length === 1) showTip();
   }
   function showTip() {
-    const box = $('#tip'), t = S.tipQ[0]; if (!t || S.tour) { box.classList.add('hidden'); return; }
+    const box = $('#tip'), t = S.tipQ[0]; if (!t || S.tour || S.playing || S.coach) { box.classList.add('hidden'); return; }   // one message at a time: tips wait while a reveal plays
     box.innerHTML = `<div style="flex:1"><b>New</b>${esc(t.t)}</div>`; const b = el('button', 'btn small go', 'Got it'); const next = () => { clearTimeout(showTip.t); if (S.tipQ[0] === t) { S.tipQ.shift(); showTip(); } }; b.onclick = next; box.appendChild(b); box.classList.remove('hidden'); clearTimeout(showTip.t); showTip.t = setTimeout(next, 12000);
   }
   function hideTip() { const box = $('#tip'); if (box) box.classList.add('hidden'); }
@@ -1284,18 +1331,27 @@
     S.fxq.push(...list);
     if (!S.playing) play();
   }
-  const BEAT = { witness: 1, pod: 1, held: 1, shipOff: 1, podBurst: 1, podFree: 1, wall: 1, breach: 1, enraged: 1, calm: 1, site: 1, strip: 1, haul: 1, deliver: 1, ambushHaul: 1, wreck: 1, nest: 1, breed: 1, nestBurn: 1, wire: 1, flicker: 1, spring: 1, unhijack: 1, springFail: 1, dark: 1, battle: 1, terrain: 1, fog: 1, combo: 1, quiet: 1, intel: 1, unlocked: 1, tideTurns: 1, bonus: 1, prog: 1, popup: 1, fallen: 1, freed: 1, cutoff: 1, mission: 1, opening: 1, cards: 1, move: 1, identified: 1, nodeDown: 1, towerDown: 1, lineDown: 1, snatch: 1, strike: 1, surface: 1, warEnd: 1, captive: 1, node: 1, turned: 1, vanish: 1, blast: 1 };
+  // every effect, as it arrives: new Field Guide clues (a toast, and the Guide button glows), this round's cards (logged)
+  function noteFx(f) {
+    const st = S.game; if (!st || S.viewer !== HUMAN) return;
+    if (f.k === 'clue' && f.c != null && st.cities[f.c]) { S.newClues = S.newClues || {}; S.newClues[f.c + ':' + f.s + ':' + (f.f || 'marks')] = f.r; if (!S.clueT || Date.now() - S.clueT > 4000) { S.clueT = Date.now(); toast(`🔎 New clue: Field Guide${f.c !== S.city ? ` (${cityName(f.c)})` : ''}`, 'guide'); } }
+    if (f.k === 'cards' && st.cards && st.cards.round === f.round) { S.cardLog = (S.cardLog || []).filter(q => q.r !== f.round).concat(H.cardsPlayed(st).map(q => ({ r: f.round, name: q.name, where: q.where, effect: q.effect, who: q.who, c: q.c }))).slice(-60); store.set('ls:cards:' + st.gid, S.cardLog); }
+  }
+  const bigCard = (q, tag) => `<div class="bigcard ${q.who || ''}${q.good === true ? ' good' : q.good === false ? ' bad' : ''}"><span class="tag">${esc(tag)}</span><b>${esc(q.name)}</b><span>${esc(q.effect)}</span>${q.where ? `<span class="where">📍 ${esc(q.where)}</span>` : ''}</div>`;
+  const BEAT = { step: 1, witness: 1, pod: 1, held: 1, shipOff: 1, podBurst: 1, podFree: 1, wall: 1, breach: 1, enraged: 1, calm: 1, site: 1, strip: 1, haul: 1, deliver: 1, ambushHaul: 1, wreck: 1, nest: 1, breed: 1, nestBurn: 1, wire: 1, flicker: 1, spring: 1, unhijack: 1, springFail: 1, dark: 1, battle: 1, terrain: 1, fog: 1, combo: 1, quiet: 1, intel: 1, unlocked: 1, tideTurns: 1, bonus: 1, prog: 1, popup: 1, fallen: 1, freed: 1, cutoff: 1, mission: 1, opening: 1, cards: 1, move: 1, identified: 1, nodeDown: 1, towerDown: 1, lineDown: 1, snatch: 1, strike: 1, surface: 1, warEnd: 1, captive: 1, node: 1, turned: 1, vanish: 1, blast: 1 };
   async function play() {
-    S.playing = true; S.skip = false; hideCard();
+    S.playing = true; S.skip = false; hideCard(); hideTip();
     try {
       while (S.fxq.length) {
-        const f = S.fxq.shift(); S.sumFx.push(f); if (S.sumFx.length > 400) S.sumFx.splice(0, S.sumFx.length - 400);
+        const f = S.fxq.shift(); if (!f.replay) { S.sumFx.push(f); if (S.sumFx.length > 400) S.sumFx.splice(0, S.sumFx.length - 400); }
+        if (f.k === 'battle' && !f.replay) S.battles = (S.battles || []).filter(q => q.n !== f.n).concat([f]).slice(-30);
+        if (!f.replay) noteFx(f);
         for (const t of W.TIPS) if (t.by.includes(f.k)) learnTip(f.k);
         if (!BEAT[f.k]) continue;
         await beat(f);
       }
     } catch (e) { console.error(e); }
-    S.playing = false; S.beat = null; S.arrows = null; S.skip = false; refresh(); pump();
+    S.playing = false; S.beat = null; S.arrows = null; S.skip = false; if (S.coach && S.coach.i === 4 && S.game && S.game.step !== 'plan') coachEnd(); refresh(); pump(); showTip();
     if (S.game && S.game.round > S.sumShown && S.game.phase === 'play') { const r = S.game.round - 1; S.sumShown = S.game.round; if (r >= 1) showSummary(r); }
   }
   const T = ms => S.skip ? Promise.resolve() : sleep(S.fast ? ms * 0.35 : ms);
@@ -1304,8 +1360,22 @@
   async function beat(f) {
     const st = S.game;
     // Easy start: the partner's cities play quietly (the end-of-round summary tells what happened there)
-    { const ez = easyFocus(); if (ez != null && f.c != null && f.c !== ez && !['fallen', 'freed', 'cutoff', 'combo', 'cards', 'opening'].includes(f.k)) return; }
-    if (f.k === 'cards') { banner(`Round ${f.round}`, 'New cards are face up', '#f2b33d'); Snd.turn(); return T(700); }
+    { const ez = easyFocus(); if (ez != null && f.c != null && f.c !== ez && !f.replay && !['fallen', 'freed', 'cutoff', 'combo', 'cards', 'opening'].includes(f.k)) return; }
+    if (f.k === 'cards') {
+      banner(`Round ${f.round}`, 'New cards are face up', '#f2b33d'); Snd.turn();
+      if (S.viewer !== HUMAN || !st.cards || st.cards.round !== f.round || f.replay) return T(700);
+      // the deal: your cards, and the ones for the city you lead, face up with what each does and when
+      const ez = easyFocus(), list = H.cardsPlayed(st).filter(q => q.who === 'you' || ez == null || q.c === ez).slice(0, 4);
+      S.beat = { c: S.city, at: null, hint: `<span class="txt"><span class="step">Round ${f.round}</span>New cards, face up. <b>You play</b> Reinforcements; the rest <b>play themselves</b>.</span>`, html: `<div class="deal">${list.map(q => `<div class="mini ${q.who}${q.good === true ? ' good' : q.good === false ? ' bad' : ''}"><b>${esc(q.name)}</b><span>${esc(q.auto ? 'Plays itself' : 'You play it')}${q.where ? ' · ' + esc(q.where) : ''}</span></div>`).join('')}</div>` };
+      refresh(); await T(2600); S.beat = null; return;
+    }
+    // after everyone has placed: the cards that played themselves, big, one at a time (pop-ups have their own beat)
+    if (f.k === 'step') {
+      if (f.step !== 'plan' || S.viewer !== HUMAN || f.replay || !st.cards) return;
+      const ez = easyFocus(), list = H.cardsPlayed(st).filter(q => q.auto && q.who !== 'aliens' && !(q.who === 'you' && q.at != null) && (q.c == null || ez == null || q.c === ez || q.who === 'you')).slice(0, 3);
+      for (const q of list) { S.beat = { c: S.city, at: null, hint: '<span class="txt"><span class="step">Card played</span>It plays itself this round.</span>', html: bigCard(q, q.who === 'city' ? `City event · ${cityName(q.c)}` : 'Your card') }; refresh(); Snd.flag(); await T(1500); }
+      S.beat = null; return;
+    }
     if (f.k === 'opening') { if (f.step === 'plan') { banner('Reveal', 'Every order shows at once', '#f2b33d'); Snd.radio(); } return T(400); }
     if (f.k === 'move') {
       // gather this reveal's moves into arrows for each city
@@ -1315,17 +1385,30 @@
     }
     if (f.k === 'battle') {
       follow(f.c); S.beat = { c: f.c, at: f.at };
-      const L = looks(st, f.c, f.s), p = P(st, f.c, f.at);
-      for (let i = 0; i < f.rounds.length; i++) {
-        const r = f.rounds[i];
-        const dice = (list, side) => (list || []).map(q => `<span class="die roll ${q.d >= q.need ? (side === 'h' ? 'hit' : 'ahit') : ''}" title="needs ${q.need}">${q.d}</span>`).join('');
-        S.beat.hint = `<span class="txt"><span class="step">Battle</span>${esc(p.name)}, ${esc(cityName(f.c))}${r.first ? ` · ${r.first === 'h' ? 'you strike first' : 'they strike first'}` : ''}</span>`;
-        S.beat.html = r.chase ? `<div class="battle"><div class="bs"><h4 style="--c:${A.HUM}">You fall back</h4></div><div class="mid">⚔</div><div class="bs"><h4 style="--c:${L.col}">They fire on you</h4><small>${r.chase} hit</small></div></div>`
-          : `<div class="battle"><div class="bs" style="--c:${A.HUM}"><h4>Resistance</h4><div class="dice">${dice(r.h, 'h')}</div><small>${r.hn || 0} hit${r.hn === 1 ? '' : 's'}</small></div><div class="mid">⚔<small>volley ${i + 1}</small></div><div class="bs" style="--c:${L.col}"><h4>${esc(L.name || L.who)}</h4><div class="dice">${dice(r.a, 'a')}</div><small>${r.an || 0} hit${r.an === 1 ? '' : 's'}</small></div></div>${r.fallBack ? '<p class="waitline">They stun and capture: the losing side falls back.</p>' : ''}<p class="waitline" style="text-align:center;margin:4px 0 0">Each unit rolls a die. Coloured dice are hits.</p>`;
-        refresh(); Snd.dice(); await T(380); if ((r.hn || 0) + (r.an || 0)) Snd.guns(); await T(900);
+      const L = looks(st, f.c, f.s), p = P(st, f.c, f.at), M = H.battleModel(st, f, { focus: easyFocus(), neutral: S.viewer !== HUMAN }), youT = S.viewer === HUMAN ? 'You' : 'Resistance';
+      const coach = S.coach && S.coach.i === 4 ? '<p class="bcoach"><b>Your first battle.</b> ⚔ adds up each side\'s strength. Each unit rolls a die and hits on its number or more (5+ means 5 or 6); walls and rubble lower the number.</p>' : '';
+      const sideHTML = (sd, title, col, dice, hits) => `<div class="brow" style="--c:${col}"><h4>${esc(title)} <span class="sv">⚔${sd.str}</span></h4><div class="bun">${sd.groups.map(g => `<span class="bu">${g.n} ${esc(g.name)} <i>hit ${g.need === 6 ? 'on 6' : g.need + '+'}</i></span>`).join('')}${sd.why.length ? `<span class="bm">${sd.why.map(esc).join(' · ')}</span>` : ''}</div>${dice != null ? `<div class="dice">${dice}<small>${hits} hit${hits === 1 ? '' : 's'}</small></div>` : ''}</div>`;
+      const dieH = (list, side) => (list || []).map(q => `<span class="die roll ${q.hit ? (side === 'h' ? 'hit' : 'ahit') : ''}" title="needs ${q.need}">${q.d}<i>${q.need}+</i></span>`).join('');
+      const head = (step) => `<span class="txt"><span class="step">Battle</span>${esc(p.name)}, ${esc(cityName(f.c))}${step ? ` · ${esc(step)}` : ''}</span>`;
+      const whyL = `<p class="bwhy ${M.why.by}">${M.why.by === 'them' ? '⚠ ' : M.why.by === 'you' ? '⚔ ' : '⇄ '}${esc(M.why.line)}</p>`;
+      const themName = L.name || ('The ' + L.who);
+      // 1. who and why, and the two sides with their strength
+      S.beat.hint = head(f.replay ? 'replay' : ''); S.beat.html = `${coach}${whyL}<div class="bpanel">${sideHTML(M.you, youT, A.HUM)}${sideHTML(M.them, themName, L.col)}</div>`;
+      refresh(); if (M.why.by === 'them') Snd.alarm(); else Snd.dice(); await T(S.coach && S.coach.i === 4 ? 3200 : 1700);
+      // 2. the volleys, one at a time, with every die and the number it needed
+      for (let i = 0; i < M.volleys.length; i++) {
+        const v = M.volleys[i];
+        if (v.chase) { S.beat.html = `${whyL}<div class="battle"><div class="bs" style="--c:${A.HUM}"><h4>You fall back</h4></div><div class="mid">⚔</div><div class="bs" style="--c:${L.col}"><h4>They give chase</h4><small>${v.chase} hit${v.chase === 1 ? '' : 's'} as you go</small></div></div>`; refresh(); await T(1200); continue; }
+        S.beat.hint = head(`volley ${i + 1}${v.first ? (v.first === 'h' ? ': you strike first' : ': they strike first') : ''}`);
+        S.beat.html = `${whyL}<div class="bpanel">${sideHTML(M.you, youT, A.HUM, dieH(v.you, 'h'), v.youHits)}${sideHTML(M.them, themName, L.col, dieH(v.them, 'a'), v.themHits)}</div>${v.back ? '<p class="waitline">They pull back after the first exchange.</p>' : ''}<p class="waitline" style="margin:0">Each unit rolls a die: coloured dice hit. The small number is what it needed.</p>`;
+        refresh(); Snd.dice(); await T(380); if (v.youHits + v.themHits) Snd.guns(); await T(1050);
       }
-      S.beat.html = `<div class="battle"><div class="bs" style="--c:${A.HUM}"><h4>Resistance</h4><small>lost ${f.hLoss}${f.captured ? ` (${f.captured} taken alive)` : ''}</small></div><div class="mid">${f.win === 'h' ? '✓' : f.win === 'a' ? '✗' : '='}</div><div class="bs" style="--c:${L.col}"><h4>${esc(L.name || L.who)}</h4><small>lost ${f.aLoss}</small></div></div>`;
-      refresh(); if (f.win === 'h') Snd.capture(); else if (f.win === 'a') Snd.bad(); await T(800); S.beat = null; return;
+      // 3. the result, in one sentence that explains itself
+      S.beat.hint = head('result');
+      S.beat.html = `<div class="bres ${f.win === 'h' ? 'won' : f.win === 'a' ? 'lost' : ''}"><b>${f.win === 'h' ? '✓' : f.win === 'a' ? '✗' : '='} ${esc(cap1(M.end))}</b><span>${esc(M.vs)}.</span><span>${esc(M.losses)}</span></div><p class="waitline" style="margin:0">▶ Replay it any time from the radio log (tap the radio line).</p>`;
+      refresh(); if (f.win === 'h') Snd.capture(); else if (f.win === 'a') Snd.bad(); await T(2300); S.beat = null;
+      if (S.coach && S.coach.i === 4) coachEnd();
+      return;
     }
     if (f.k === 'terrain') {
       if (['spire', 'nest', 'wired', 'pod'].includes(f.to) || (f.to === 'shell' && (f.tc === 'stripped' || f.tc === 'burstPod'))) return;   // their own beats show these
@@ -1348,7 +1431,8 @@
     if (f.k === 'bonus') { toast(`⭐ ${cityName(f.c)}: ${E.alienName(st, f.c, f.s)} gained a bonus: more of them land (the Field Guide's "Rewarded by" says why).`, 'bad'); return T(500); }
     if (f.k === 'prog' && f.d < 0) { toast(`▼ ${cityName(f.c)}: their progress falls to ${f.p}%.`, 'good'); return T(450); }
     if (f.k === 'identified') { toast(`📖 Field Guide: the ${E.markWho(st, f.s)} in ${cityName(f.c)} are ${R.races[f.race].name}.`, 'guide'); Snd.build(); return T(500); }
-    if (f.k === 'popup') { follow(f.c); S.beat = { c: f.c, at: f.at }; if (f.dice) { S.beat.hint = '<span class="txt"><span class="step">Dice card</span>Rolling for the spot…</span>'; S.beat.html = `<div class="acts" style="justify-content:center"><span class="die big roll">${f.dice[0]}</span><span class="die big roll">${f.dice[1]}</span><span class="waitline">The dice pick <b>${esc(P(st, f.c, f.at).name)}</b></span></div>`; Snd.dice(); } refresh(); await T(1300); S.beat = null; return; }
+    if (f.k === 'popup') { follow(f.c); S.beat = { c: f.c, at: f.at }; const cd = R.GUERRILLA.find(q => q.id === f.card) || { name: 'Pop-up', line: '' }; const q = { who: 'you', name: cd.name, effect: `${cd.line} ${f.n} troops pop up${E.aliensAt(st, f.c, f.at).length || f.amb ? '' : ''}.`, where: `${cityName(f.c)}: ${P(st, f.c, f.at).name}` };
+      S.beat.hint = `<span class="txt"><span class="step">Card played</span>${f.dice ? 'The dice pick the spot.' : 'It plays itself.'}</span>`; S.beat.html = `${bigCard(q, 'Your card')}${f.dice ? `<div class="acts" style="justify-content:center"><span class="die big roll">${f.dice[0]}</span><span class="die big roll">${f.dice[1]}</span><span class="waitline">The dice pick <b>${esc(P(st, f.c, f.at).name)}</b></span></div>` : ''}`; Snd.dice(); refresh(); await T(1700); S.beat = null; return; }
     if (f.k === 'fallen') { banner(`${cityName(f.c)} has fallen`, E.alienName(st, f.c, f.s) + ' took the city', '#d8433a'); Snd.lose(); return T(2000); }
     if (f.k === 'freed') { banner(`${cityName(f.c)} is free`, 'The aliens withdraw', '#7dff9a'); Snd.win(); return T(2000); }
     if (f.k === 'cutoff') { banner(`${cityName(f.c)} is cut off`, 'Help comes a round later', '#d8433a'); Snd.alarm(); return T(1400); }
@@ -1356,7 +1440,7 @@
     if (f.k === 'nodeDown') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#c7b8ff' }; refresh(); Snd.boom(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'node') { toast(`📍 An alien beacon found in ${cityName(f.c)}.`, 'guide'); return T(400); }
     if (f.k === 'towerDown' || f.k === 'lineDown') { Snd.boom(); return T(600); }
-    if (f.k === 'snatch') { toast(`${cityName(f.c)}: ${f.num} civilians taken from ${P(st, f.c, f.at).name}.`, 'bad'); return T(500); }
+    if (f.k === 'snatch') { toast(`${cityName(f.c)}: ${f.num} ${f.num === 1 ? 'civilian' : 'civilians'} taken from ${P(st, f.c, f.at).name}.`, 'bad'); return T(500); }
     if (f.k === 'strike' || f.k === 'surface') { if (f.c === S.city) { S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#c7b8ff' }; refresh(); await T(500); delete S.flash[f.c + ':' + f.at]; } return; }
     if (f.k === 'captive') { toast('🧪 An alien is taken alive: a strong clue.', 'guide'); return T(500); }
     if (f.k === 'vanish') { toast(`${cityName(f.c)}: the aliens landed and vanished.`); return T(500); }
@@ -1434,7 +1518,7 @@
       }
       const seat = st.cities[c].seat, species = Object.keys(g).map(Number).filter(s => g[s].seen);
       if (me === HUMAN && !species.length) h += `<p>No aliens sighted here yet. Their ${R.KNOW.active} traits show once you meet them. Clues come from battles, their progress, bonuses, wrecks, captives, scouts, intel and witnesses (people you rescue).</p>`;
-      if (me === HUMAN && species.length) h += `<p style="font-size:13.5px;margin:4px 0">Each trait is a list. Clues cross out what it <i>can't</i> be (✗). Pick what you think it is, then <b>Share intel</b> to check 5 at once.</p>`;
+      if (me === HUMAN) h += `<p class="gintro"><b>What this is for:</b> working out how these aliens fight. Clues cross out what a trait <i>can't</i> be, and each ✗ says which clue did it. Pick what you think, then <b>Share intel</b> to confirm 5 at once: confirmed traits unlock counter-moves and warnings. <button class="linkbtn" id="fgWhat">More</button></p>`;
       const d = draftOf(HUMAN, 'plan'), shares = (d && d.plan && d.plan.share) || [];
       const canShare = me === HUMAN && st.wait && st.wait.kind === 'plan' && st.wait.seal[HUMAN] == null && seatIsMine(HUMAN);
       if (me === HUMAN) for (const s of species) {
@@ -1446,10 +1530,14 @@
           const F = R.FIELDS[f], ver = k.ver[f];
           if (f === 'marks') { const seenK = (e.mk || []); h += `<div class="fld ${ver ? 'ver' : ''}"><label>${esc(F.name)} ${ver ? '✓' : ''}</label><div class="sub">${['g', 'h', 'f'].map(t => seenK.includes(t) ? `${esc(mname(t, mk[t]))} (${t === 'g' ? 'ground' : t === 'h' ? 'heavy' : 'flyer'})` : '').filter(Boolean).join('; ') || 'Not seen yet'}${ver ? '' : ' · confirmed once two kinds are seen'}</div></div>`; continue; }
           const out = (e.fo || {})[f] || [], single = (e.fs || {})[f] || [], left = F.values.filter(v => !out.includes(v));
-          if (ver != null) { h += `<div class="fld ver"><label>${esc(F.name)} ✓</label><div class="locked">${esc(H.valueName(f, ver))}</div>${k.unlocked ? `<div class="sub ctr">🗝 ${esc(F.counter)}</div>` : ''}</div>`; continue; }
+          const nk = `${c}:${s}:${f}`, fresh = S.newClues && S.newClues[nk] != null;
+          if (ver != null) { const po = H.payoff(st, c, s, f, ver); h += `<div class="fld ver${fresh ? ' pulse' : ''}"><label>${esc(F.name)} ✓</label><div class="locked">${esc(H.valueName(f, ver))}</div><div class="sub ctr ${po.now ? 'now' : ''}">🗝 ${esc(po.text)}</div></div>`; continue; }
           if (pk[f] != null && out.includes(pk[f])) delete pk[f];
           const opts = `<option value="">${left.length === 1 ? 'Only one left: pick it' : `? (${left.length} left)`}</option>` + F.values.map(v => `<option value="${esc(v)}" ${out.includes(v) ? 'disabled' : ''} ${pk[f] === v ? 'selected' : ''}>${out.includes(v) ? '✗ ' : ''}${esc(H.valueName(f, v))}${single.includes(v) && !out.includes(v) ? ' (unconfirmed tip: maybe not)' : ''}</option>`).join('');
-          h += `<div class="fld ${pk[f] ? 'picked' : ''}"><label for="fs-${s}-${f}">${esc(F.name)}</label><select id="fs-${s}-${f}" data-f="${f}" data-s="${s}">${opts}</select><div class="sub">${esc(H.fieldLine(f))}${out.length ? ` · ${out.length} crossed out` : ''}</div></div>`;
+          // the evidence: every crossed-out value and every tip, with the clue behind it
+          const evs = out.map(v => ({ v, x: true, e: H.evidence(st, c, s, f, v) })).concat(single.filter(v => !out.includes(v)).map(v => ({ v, x: false, e: H.evidence(st, c, s, f, v, { single: true }) }))).sort((a, b) => (b.e.r || 0) - (a.e.r || 0));
+          const warnP = pk[f] ? H.pickWarning(st, c, s, f, pk[f]) : null, leftTxt = left.length <= 3 && left.length > 1 ? `Still possible: ${left.map(v => H.valueName(f, v)).join(', ')}.` : left.length === 1 ? `Only "${H.valueName(f, left[0])}" is left: pick it.` : '';
+          h += `<div class="fld ${pk[f] ? 'picked' : ''}${fresh ? ' pulse' : ''}"><label for="fs-${s}-${f}">${esc(F.name)}${fresh ? ' <span class="newc">🔎 new clue</span>' : ''}</label><select id="fs-${s}-${f}" data-f="${f}" data-s="${s}">${opts}</select><div class="sub">${esc(H.fieldLine(f))}${leftTxt ? ' ' + esc(leftTxt) : ''}</div>${warnP ? `<div class="sub pwarn">⚠ ${esc(warnP)}</div>` : ''}${evs.length ? `<details class="evid" ${fresh ? 'open' : ''}><summary>${(() => { const nt = single.filter(v => !out.includes(v)).length, a = out.length ? `✗ ${out.length} crossed out` : '', b = nt ? `? ${nt} unconfirmed tip${nt > 1 ? 's' : ''}` : ''; return [a, b].filter(Boolean).join(', '); })()}: why?</summary><ul>${(() => { const gs = new Map(); for (const q of evs) { const k2 = q.e.key + (q.x ? '' : ':tip'); if (!gs.has(k2)) gs.set(k2, { head: q.e.head, tip: !q.x, vals: [] }); gs.get(k2).vals.push(q); } return [...gs.values()].map(g => `<li class="${g.tip ? 'tip' : ''}">${esc(g.head)}<span class="evv">${g.vals.map(q => `<b>${g.tip ? '?' : '✗'} ${esc(H.valueName(f, q.v))}</b>${q.e.why ? ` <i>(${esc(q.e.why)})</i>` : ''}`).join(' ')}</span></li>`).join(''); })()}</ul></details>` : '<div class="sub">No clue yet: battles, witnesses and studied wrecks will cross values out.</div>'}</div>`;
         }
         h += `</div>`;
         // Share intel: needs 5 filled (verified plus your picks)
@@ -1468,12 +1556,20 @@
       if (me === HUMAN) { const fl = (st.flk || []).filter(f => f.c === c).slice(-4).reverse(); h += `<div class="tells"><b>📻 Tells on your own gear</b><span>If a mind reaches your Technicals or Scouts, they keep your colours but show a tell: ${R.TELLS.map(t => esc(t.name.toLowerCase())).join('; ')}. Going dark cuts every signal in a city.</span>${fl.length ? `<span>Seen here: ${fl.map(f => { const u = st.u.find(q => q.id === f.id); return `R${f.r} ${u ? esc(R.UNIT.human[u.k].one) : 'gear'}`; }).join(', ')}</span>` : ''}</div>`; }
       h += `<div class="ends" style="justify-content:space-between"><span style="font-size:12px">${me === HUMAN ? 'Crossed-out values can\'t be picked. Cities whose tower you hold share what is confirmed by radio.' : ''}</span><button class="btn go" data-close>Close</button></div>`;
       box.innerHTML = h;
+      const fw = box.querySelector('#fgWhat'); if (fw) fw.onclick = guideIntro;
+      // the new clues are seen now: they pulse this time only
+      if (me === HUMAN && S.newClues) for (const key of Object.keys(S.newClues)) if (key.startsWith(c + ':')) delete S.newClues[key];
       box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { S.guideCity = +b.dataset.c; draw(); });
       box.querySelectorAll('select[data-f]').forEach(sel => sel.onchange = () => { const pk = picksOf(S.guideCity, +sel.dataset.s); if (sel.value) pk[sel.dataset.f] = sel.value; else delete pk[sel.dataset.f]; savePicks(); Snd.pick(); const dd = draftOf(HUMAN, 'plan'); if (dd && dd.plan && dd.plan.share) { const q = dd.plan.share.find(z => z.c === S.guideCity && z.s === +sel.dataset.s); if (q) q.picks = sharePicksNow(S.guideCity, +sel.dataset.s); } draw(); });
       box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => toggleShare(S.guideCity, +b.dataset.share, draw));
       box.querySelector('[data-close]').onclick = () => closeOverlay(o);
     };
     draw();
+    if (S.viewer === HUMAN && !store.get('ls:fgIntro', null)) { store.set('ls:fgIntro', 1); guideIntro(); }
+  }
+  // what the Field Guide is for: shown the first time it opens, and from "More" on its top line
+  function guideIntro() {
+    sheet(`<h2>📖 The Field Guide</h2><p><b>A deduction sheet.</b> Every war, each alien race rolls 10 secret traits: when it strikes first, whether it takes prisoners, what it is after, what enrages it, and so on. They change every war, so you work them out each time.</p><ul class="gl"><li><b>Clues cross values out.</b> A battle, a witness, a studied wreck or their progress bar shows what a trait <i>can't</i> be. Tap "why?" under a trait to see which clue crossed each one out.</li><li><b>You pick, then check.</b> Pick what you think each trait is. <b>Share intel</b> checks 5 picks at once: all right and they are confirmed.</li><li><b>Confirmed traits pay off.</b> Some work at once: "Strongest against" and "Weakest against" flag good and bad matchups, "Motive" shows their likely targets on the map, "Provoked by" and "Rewarded by" warn you before a plan feeds them. With 5 confirmed, counter-moves start: you strike first when they would, keep your people from being taken, and more. All 10: the tide turns.</li></ul><div class="ends"><button class="btn go" data-close>Got it</button></div>`);
   }
   function sharePicksNow(c, s) { const st = S.game, k = E.knowledge(st, c, s), pk = picksOf(c, s), out = {}; for (const f in pk) if (k.ver[f] == null && st.seats[s].fields.includes(f)) out[f] = pk[f]; return out; }
   function toggleShare(c, s, after) {
@@ -1495,7 +1591,11 @@
     await T(S.fast ? 80 : 300);
     const box = o.querySelector('.guide'), sEl = el('div', 'stamp' + (f.ok ? ' ok' : ''), f.ok ? 'VERIFIED' : `INTEL WRONG: ${f.wrong}`); box.appendChild(sEl);
     if (!f.ok) { const pen = R.INTEL_PENALTY.find(p => p.id === f.pen); box.appendChild(el('p', 'penl', `${f.wrong} of your ${f.num} picks ${f.wrong > 1 ? 'are' : 'is'} wrong, not which. ${pen ? esc(pen.name + ': ' + pen.line) : ''}`)); Snd.bad(); }
-    else { lis.forEach(li => li.classList.add('ok')); Snd.win(); }
+    else {
+      lis.forEach(li => li.classList.add('ok')); Snd.win();
+      // what the confirmed traits unlock, in plain words
+      if (S.viewer === HUMAN) { const pay = (f.fields || []).map(q => { const v = E.knowledge(st, f.c, f.s).ver[q]; return v == null ? '' : `<li><b>${esc(R.FIELDS[q].name)}: ${esc(H.valueName(q, v))}.</b> ${esc(H.payoff(st, f.c, f.s, q, v).text)}</li>`; }).filter(Boolean); if (pay.length) { box.appendChild(el('div', 'payoff', `<h3>Now you know</h3><ul>${pay.join('')}</ul><button class="btn go small" id="payOk">Got it</button>`)); let go; const tap = new Promise(r => { go = r; }); box.querySelector('#payOk').onclick = () => go(); await Promise.race([tap, T(S.fast ? 900 : 6500)]); } }
+    }
     // a wrong share: forget those picks, so the player thinks again
     if (!f.ok) { const pk = picksOf(f.c, f.s); for (const q of f.fields || []) delete pk[q]; savePicks(); }
     await T(S.fast ? 300 : 1900); closeOverlay(o);
@@ -1592,7 +1692,7 @@
   function achievements() { const ach = store.get('ls:ach', {}); sheet(`<h2>Achievements</h2><p>One for each way a war can end.</p>${H.ACH.map(a => `<div class="ach ${ach[a.id] ? 'got' : 'no'}"><span>${ach[a.id] ? '🏅' : '🔒'}</span><div><b>${esc(a.name)}</b><br><small>${esc(a.line)}</small></div></div>`).join('')}<div class="ends"><button class="btn go" data-close>Close</button></div>`); }
   function menu() {
     const learn = learnOn();
-    const o = sheet(`<h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mGlos">📖 Glossary: what the words mean</button><button id="mGuide">📖 Field Guide</button><button id="mOver">◎ The three cities</button><button id="mLog">📻 Radio log</button><button id="mPause">⏸ Pause</button><button id="mLearn">Learn as you go: ${learn ? 'on' : 'off'}</button><button id="mSimple">Simple map: ${S.simple ? 'on' : 'off'}</button><button id="mView">${S.view === '3d' ? '2D map' : '3D view'}</button><button id="mFast">Fast bots: ${S.fast ? 'on' : 'off'}</button><button id="mSound">Sound: ${Snd.on ? 'on' : 'off'}</button><button id="mTour">Show the tour</button><button id="mQuit">Save and quit to title</button></div><div class="ends"><button class="btn go" data-close>Back</button></div>`);
+    const o = sheet(`<h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mGlos">📖 Glossary: what the words mean</button><button id="mGuide">📖 Field Guide</button><button id="mOver">◎ The three cities</button><button id="mLog">📻 Radio log</button><button id="mPause">⏸ Pause</button><button id="mLearn">Learn as you go: ${learn ? 'on' : 'off'}</button><button id="mSimple">Simple map: ${S.simple ? 'on' : 'off'}</button><button id="mView">${S.view === '3d' ? '2D map' : '3D view'}</button><button id="mFast">Fast bots: ${S.fast ? 'on' : 'off'}</button><button id="mSound">Sound: ${Snd.on ? 'on' : 'off'}</button><button id="mTour">Replay the tour and tutorial</button><button id="mQuit">Save and quit to title</button></div><div class="ends"><button class="btn go" data-close>Back</button></div>`);
     const on = (id, fn) => { o.querySelector(id).onclick = () => { closeOverlay(o); fn(); }; };
     on('#mRules', rules); on('#mGlos', glossary); on('#mGuide', () => fieldGuide(S.city)); on('#mOver', overview); on('#mLog', radioLog); on('#mPause', pause);
     on('#mLearn', () => { store.set('ls:learn', learn ? 'off' : 'on'); if (learn) { S.tipQ = []; hideTip(); } menu(); });
@@ -1600,7 +1700,7 @@
     on('#mView', toggleView);
     on('#mFast', () => { S.fast = !S.fast; store.set('ls:fast', S.fast); menu(); });
     on('#mSound', () => { Snd.toggle(); sndLabel(); menu(); });
-    on('#mTour', startTour);
+    on('#mTour', () => { store.set('ls:coach', null); startTour(); });
     on('#mQuit', () => { saveLocal(); Saves.flush(); showTitle(); });
   }
   $('#menuBtn').onclick = menu;
@@ -1663,8 +1763,26 @@
     const t = H.TOUR[S.tour.i]; box.classList.remove('hidden');
     box.innerHTML = `<p><b>${esc(t.t)}</b> (${S.tour.i + 1}/${H.TOUR.length})</p><p>${esc(t.x)}</p><div class="cb"><button class="btn small ghost" id="tSkip">Skip tour</button><span style="flex:1"></span><button class="btn small go" id="tNext">${S.tour.i + 1 < H.TOUR.length ? 'Next' : 'Done'}</button></div>`;
     const tg = document.querySelector(t.at); if (tg) tg.classList.add('coachHi');
-    box.querySelector('#tSkip').onclick = () => { S.tour = null; store.set('ls:tour', 'done'); renderTour(); showTip(); };
-    box.querySelector('#tNext').onclick = () => { S.tour.i++; if (S.tour.i >= H.TOUR.length) { S.tour = null; store.set('ls:tour', 'done'); showTip(); } renderTour(); };
+    box.querySelector('#tSkip').onclick = () => { S.tour = null; store.set('ls:tour', 'done'); renderTour(); afterTour(); };
+    box.querySelector('#tNext').onclick = () => { S.tour.i++; if (S.tour.i >= H.TOUR.length) { S.tour = null; store.set('ls:tour', 'done'); afterTour(); } renderTour(); };
   }
+  // ---------- the first-turn tutorial: four "Try it" steps in the instruction line (it can be skipped and replayed) ----------
+  function afterTour() { if (S.game && S.viewer === HUMAN && store.get('ls:coach', null) !== 'done' && S.game.phase === 'play') { S.coach = { i: S.game.step === 'place' ? 0 : 1 }; } showTip(); refresh(); }
+  function coachEnd() { S.coach = null; store.set('ls:coach', 'done'); setTimeout(showTip, 50); }
+  function coachLine(st) {
+    const C = S.coach; if (!C || S.viewer !== HUMAN || !st.wait) return null; const w = st.wait, sealed = w.seal[HUMAN] != null;
+    if (w.kind === 'place') { if (C.i > 0) return null; if (sealed) { C.i = 1; return null; } return '<b>Try it (1 of 4):</b> new troops! Tap one below, then a <b>green</b> space. Then <b>Done</b>.'; }
+    if (w.kind !== 'plan') return null;
+    if (C.i === 0) C.i = 1;
+    const d = draftOf(HUMAN, 'plan'), has = d && d.plan && d.plan.orders.length;
+    if (sealed) { if (C.i <= 3) C.i = 4; return null; }
+    if (C.i === 1 && S.sel) C.i = 2;
+    if (C.i <= 2 && has && !S.sel) C.i = 3;
+    if (C.i === 1) return '<b>Try it (2 of 4):</b> tap your troops on the map (the ones ringed in <b>gold</b>).';
+    if (C.i === 2) return S.sel ? '<b>Try it (3 of 4):</b> they can reach the <b>bright</b> spaces this round. Dimmed: too far or blocked (tap to see why). Tap a bright one.' : '<b>Try it (3 of 4):</b> tap your troops, then a bright space.';
+    if (C.i === 3) return '<b>Try it (4 of 4):</b> order set (the dashed arrow). Press <b>Done</b>: everyone moves at once, and battles play out here.';
+    return null;
+  }
+  function coachSkip(hint) { const b = el('button', 'linkskip', 'Skip tutorial'); b.id = 'coachSkip'; b.onclick = () => { coachEnd(); refresh(); }; const t = hint.querySelector('.txt'); (t || hint).appendChild(b); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.playing) S.skip = true; hideCard(); } });
 })();

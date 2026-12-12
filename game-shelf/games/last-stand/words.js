@@ -85,7 +85,7 @@
   const who = (st, c, s) => { try { return E.alienName(st, c, s); } catch (e) { return 'the aliens'; } };
   // each returns [text, weight] (higher weight shows first); null means "nothing worth saying"
   const SUMMARY = {
-    cards: () => null, opening: () => null, move: () => null, warEnd: () => null, strike: () => null, surface: () => null, breed: () => null, haul: () => null,
+    cards: () => null, step: () => null, opening: () => null, move: () => null, warEnd: () => null, strike: () => null, surface: () => null, breed: () => null, haul: () => null,
     battle: (st, f) => [`Battle at ${nm(st, f.c, f.at)}: ${f.win === 'h' ? 'you won' : f.win === 'a' ? 'they won' : 'nobody won'} (you lost ${f.hLoss || 0}, they lost ${f.aLoss || 0}).`, f.win === 'h' ? 5 : 4],
     terrain: (st, f) => [`${nm(st, f.c, f.at)} is now ${f.to === 'fire' ? '' : ''}${String((f.tc && R.TERRAIN_CAUSE[f.tc] && f.to !== 'fire') ? R.TERRAIN_CAUSE[f.tc] : (R.TERRAIN[f.to] || { name: f.to }).name).toLowerCase()}.`, 2],
     fog: (st, f) => [`A signal node is down: you can see around ${nm(st, f.c, f.at)} for good.`, 6],
