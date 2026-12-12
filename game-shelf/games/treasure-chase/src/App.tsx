@@ -8,7 +8,7 @@ import type { State, Action } from './ui/engine';
 import { sounds } from './services/soundEffects';
 import { loadCareer, saveCareer, recordCase, avoidList } from './ui/career';
 import { GameSave, saveGame, loadGame, saveInfo, postResult, profileName, setProfileName, onShelf } from './ui/shelf';
-import { advice, cityName, intents } from './ui/text';
+import { advice, cityName, intents, fmtHours } from './ui/text';
 import { Header } from './components/Header';
 import { WorldMap, RIVAL_COLORS } from './components/WorldMap';
 import { InvestigationHub } from './components/InvestigationHub';
@@ -57,6 +57,7 @@ export default function App() {
   const [tour, setTour] = useState<number | null>(null);
   const [acted, setActed] = useState(false);
   const [query, setQuery] = useState('');
+  const [spent, setSpent] = useState<{ h: number; key: number } | null>(null); // the "−2 h" mark on the clock after a hint
   const [justAsked, setJustAsked] = useState<number | null>(null);
   const [lastViewer, setLastViewer] = useState(0);
   const [infoCard, setInfoCard] = useState<number | null>(null);
@@ -101,6 +102,7 @@ export default function App() {
     for (const f of s2.fx) {
       if (f.k === 'interview') { sounds.play('clue'); setJustAsked(f.site); setActed(true); say(`−2 hours: you questioned the ${cur.legs[me.at].sites[f.site].role.toLowerCase()}.`, 'info'); }
       if (f.k === 'fly') setCine({ from: f.from, to: f.to, h: f.h, ok: f.ok, usedBefore: cur.total - me.hours, total: cur.total, name: me.name });
+      if (f.k === 'hint') { setSpent({ h: f.h, key: Date.now() }); say(`−${fmtHours(f.h)} for hint ${f.n} of this case. The next hint costs ${fmtHours(f.n + 1)}.`, 'info'); }
       if (f.k === 'warrant') say(f.suspect ? `Warrant made out for ${TC.suspectById(f.suspect)?.name}.` : 'Warrant torn up.', 'go');
       if (f.k === 'raid') sounds.play('alarm');
       if (f.k === 'timeout') say(`${me.name} ran out of time.`, 'warn');
@@ -135,7 +137,8 @@ export default function App() {
     botBusy.current = true;
     const a = TC.botAction(st, pid), color = RIVAL_COLORS[pid % 4];
     const leg = st.legs[p.at];
-    const pick = a.t === 'interview' ? `${p.name} is questioning the ${leg.sites[a.site].role.toLowerCase()} in ${cityName(p.city)}...`
+    const pick = a.t === 'hint' ? `${p.name} is stuck on a clue and opens a hint (${fmtHours(TC.hintCost(p))})...`
+      : a.t === 'interview' ? `${p.name} is questioning the ${leg.sites[a.site].role.toLowerCase()} in ${cityName(p.city)}...`
       : a.t === 'fly' ? `${p.name} is flying to ${cityName(a.to)}...`
       : a.t === 'warrant' ? `${p.name} is making out a warrant...` : `${p.name} is raiding the hideout in ${cityName(p.city)}!`;
     let applied: State | null = null, committed = false;
@@ -154,7 +157,8 @@ export default function App() {
       if (pausedRef.current) return;
       applied = TC.apply(st, pid, a);
       const f = applied.fx.find(x => x.k === 'fly') as any;
-      const result = a.t === 'interview' ? `${p.name} questioned a witness (2 hours).`
+      const result = a.t === 'hint' ? `${p.name} paid ${fmtHours(TC.hintCost(p))} for a hint.`
+        : a.t === 'interview' ? `${p.name} questioned a witness (2 hours).`
         : f ? (f.ok ? `${p.name} found the trail in ${cityName(f.to)}.` : `${p.name} found nothing in ${cityName(f.to)} and flew back.`)
         : a.t === 'warrant' ? `${p.name} made out a warrant.` : (applied.players[pid].status === 'won' ? `${p.name} arrested the thief!` : `${p.name}'s raid failed: the thief slipped away from them.`);
       if (f) {
@@ -271,7 +275,7 @@ export default function App() {
 
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden">
-      <Header st={v} me={viewer} onMenu={() => setSheet('menu')} onPause={pause} onWarrant={() => setTab('warrant')} />
+      <Header st={v} me={viewer} spent={spent} onMenu={() => setSheet('menu')} onPause={pause} onWarrant={() => setTab('warrant')} />
       {race && (
         <div className="flex gap-1.5 px-2 py-1.5 bg-ink-900 border-b border-ink-700 overflow-x-auto" aria-label="Detectives in the race">
           {st.players.map((p, i) => (
@@ -307,7 +311,7 @@ export default function App() {
           )}
           <div className="hidden lg:flex land:flex gap-1 p-1.5 border-b border-ink-700" role="tablist">{tabButton(false)}</div>
           <main ref={scrollRef} className="flex-1 overflow-y-auto p-3 land:p-2">
-            {tab === 'witnesses' && <InvestigationHub st={v} me={viewer} myTurn={myTurn} justAsked={justAsked} onInterview={s => act({ t: 'interview', site: s })}
+            {tab === 'witnesses' && <InvestigationHub st={v} me={viewer} myTurn={myTurn} justAsked={justAsked} onInterview={s => act({ t: 'interview', site: s })} onHint={(clue, tier) => act({ t: 'hint', clue, tier })}
               onRaid={() => act({ t: 'raid' })} onAtlas={q => { setQuery(q); setTab('notes'); }} onWarrantTab={() => setTab('warrant')} />}
             {tab === 'fly' && <TravelDepartures st={v} me={viewer} myTurn={myTurn} onAsk={id => setAsk(id)} onWitnesses={() => setTab('witnesses')} />}
             {tab === 'warrant' && <WarrantTerminal key={v.players[viewer].notes.length} st={v} me={viewer} onWarrant={id => act({ t: 'warrant', suspect: id })} />}

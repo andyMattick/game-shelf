@@ -175,6 +175,19 @@ names the country or misses the region, if hint 2 misses the country or the same
 anything but its own topic page. `tests/hints-play.js` plays a Rookie case on both phone sizes using only the hints
 and the Atlas.
 
+**Hints cost hours** (Andy, Dec 12, 2026, 09:57: "take an hour away for every hint they use in the game ...
+cumulative ... so 1 hour, then 2, then 3"). Every hint step a detective opens (Hint 1 and each More) costs case-clock
+hours: the first of the case 1 hour, the next 2, then 3, across every clue and city. A step paid for is free to read
+again (hide and show, or after a reload). It is an engine action (`{t:'hint', clue, tier}`; `hintCost`, `hintPaid`,
+`player.hints`, `player.hintHours`), so it saves, replays, counts in the race order ("whoever has used the fewest
+hours moves next") and can run the clock out (then the case is lost, and the result says how many hours hints cost).
+In a race each detective has their own count. The buttons show the price before the tap ("Hint (costs 1 hour)",
+"More: the country (costs 2 hours)"), the clock shows "−2 h" after paying, and the result lists "Hints used: 3 (6
+hours)". A computer detective opens hints only when it can read none of its clues, at most 2 a case (one rescue:
+Hint 1, then the country), and only with 12 hours to spare. `tests/hint-cost.js` checks the prices, no double charge,
+the order, the saved count, running out of time on a hint, per-seat counts and that a rival's view hides which clues
+were hinted.
+
 ## Pictures and other assets
 
 | What | Source | Licence |
@@ -195,6 +208,7 @@ sh build.sh                                        # build first
 node tests/sim.js 1000                             # 1,000 all-bot cases (solo and races): 0 rule errors, balance numbers
 node tests/nopeek.js                               # bots decide from their own view only
 node tests/facts.js                                # the content checks (above), hints and Atlas chips included
+node tests/hint-cost.js                            # hint prices 1, 2, 3..., no double charge, saved count, races
 node tests/variety.js                              # 50 cases in a row: no repeats back to back
 node tests/explain.js                              # 💡 advice, checklist, tour (no browser)
 sh tests/run-browser.sh                            # all browser tests below, one after another (about 15 min)
@@ -204,7 +218,7 @@ NODE_PATH=$(npm root -g) node tests/save-test.js   # reload + Continue, ?resume=
 NODE_PATH=$(npm root -g) node tests/pacing-test.js # bot beats, Skip, Fast bots, pause stops the bot
 NODE_PATH=$(npm root -g) node tests/race-test.js   # pass and play and vs computer, to the end; result posted once
 NODE_PATH=$(npm root -g) node tests/ux.js          # tour, 💡 line, clock beat, raid checklist
-NODE_PATH=$(npm root -g) node tests/hints-play.js  # a Rookie case on 390x664 and 844x390 using only the hints and the Atlas
+NODE_PATH=$(npm root -g) node tests/hints-play.js  # a Rookie case on 390x664 and 844x390 using only the (paid) hints and the Atlas
 NODE_PATH=$(npm root -g) node tests/make-cover.js  # remakes cover.jpg
 node /home/claude/shelf-repo/pipeline/checks/run-all.mjs .
 ```

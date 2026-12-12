@@ -5,7 +5,9 @@ import { TC } from '../ui/engine';
 import type { State } from '../ui/engine';
 import { Menu, Pause, Clock, FileCheck, ShieldAlert } from '../ui/icons';
 
-export const Header: React.FC<{ st: State; me: number; onMenu: () => void; onPause: () => void; onWarrant: () => void }> = ({ st, me, onMenu, onPause, onWarrant }) => {
+export const Header: React.FC<{ st: State; me: number; spent?: { h: number; key: number } | null; onMenu: () => void; onPause: () => void; onWarrant: () => void }> = ({ st, me, spent, onMenu, onPause, onWarrant }) => {
+  const [mark, setMark] = useState<{ h: number; key: number } | null>(null);
+  useEffect(() => { if (!spent) return; setMark(spent); const t = setTimeout(() => setMark(null), 2400); return () => clearTimeout(t); }, [spent?.key]);
   const p = st.players[me], c = TC.cityById(p.city);
   const used = st.total - p.hours, ck = TC.clock(used);
   const pct = Math.max(0, Math.min(100, (p.hours / st.total) * 100));
@@ -27,9 +29,10 @@ export const Header: React.FC<{ st: State; me: number; onMenu: () => void; onPau
       <button type="button" onClick={onWarrant} className={`hidden sm:inline-flex btn ${p.warrant ? 'btn-ghost text-moss-300' : 'btn-ghost text-brass-300'}`} aria-label="Warrant">
         {p.warrant ? <FileCheck className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4" />}{p.warrant ? 'Warrant ready' : 'No warrant yet'}
       </button>
-      <div className="text-right leading-tight" data-tour="clock" aria-label={`${p.hours} hours left. ${ck.text}.`}>
+      <div className="relative text-right leading-tight" data-tour="clock" aria-label={`${p.hours} hours left. ${ck.text}.`}>
         <div className={`flex items-center justify-end gap-1 font-semibold ${urgent ? 'text-wax-300' : 'text-paper-100'}`}><Clock className="w-4 h-4" />{ck.day.slice(0, 3)} {ck.hour}</div>
         <div className="flex items-center gap-1.5 justify-end">
+          {mark && <span key={mark.key} className="chip bg-wax-500 text-white text-[13px] px-1.5 py-0 animate-pop" data-spent role="status">−{mark.h} h</span>}
           <span className={`text-sm font-bold ${urgent ? 'text-wax-300' : 'text-brass-300'}`}>{p.hours} h left</span>
           <span className="w-12 h-2 rounded-full bg-ink-700 overflow-hidden"><span className={`block h-full ${urgent ? 'bg-wax-400' : 'bg-brass-400'}`} style={{ width: `${pct}%`, transition: 'width .6s' }} /></span>
         </div>

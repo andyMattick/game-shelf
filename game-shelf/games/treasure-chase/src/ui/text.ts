@@ -50,6 +50,10 @@ export function traitPhrase(key: TraitKey, value: string): string {
 export const traitValueLabel = (key: TraitKey, value: string) => (key === 'gender' ? (value === 'Female' ? 'Woman' : 'Man') : value);
 
 export const fmtHours = (h: number) => `${h} ${h === 1 ? 'hour' : 'hours'}`;
+/** how hints are priced, said once (help, tour, the 💡 line before your first hint) */
+export const HINT_COST_RULE = 'Hints cost hours from the case clock: the first hint of the case costs 1 hour, the next 2, then 3, and so on. A hint you paid for is free to read again.';
+/** "Hints used: 3 (6 hours)" */
+export const hintsUsed = (p: Player) => `Hints used: ${(p.hints || []).length} (${fmtHours(p.hintHours || 0)})`;
 
 /** the things that must be true before a raid works: a checklist with ✓ and ✗ */
 export function raidChecklist(st: State, pid: number) {
@@ -85,7 +89,8 @@ export function advice(st: State, pid: number): Advice {
   if (p.visits.length === 1) return { text: 'Question one more witness for a second clue, or pick a flight if you are sure.', tab: 'witnesses', tone: 'info' };
   const open = leg.options.filter(c => !p.dead.includes(c));
   const back = Math.min(...open.map(c => TC.flightHours(p.city, c))) * TC.WRONG_FLIGHT_TRIPS;
-  return { text: `Read your ${dest.length} clues and pick the city they describe. A wrong city costs the trip there and back (${back}+ hours).`, tab: 'fly', tone: 'go' };
+  const firstHint = (p.hints || []).length ? '' : ' Stuck? A Hint costs 1 hour, and every hint after that costs an hour more.';
+  return { text: `Read your ${dest.length} clues and pick the city they describe. A wrong city costs the trip there and back (${back}+ hours).${firstHint}`, tab: 'fly', tone: 'go' };
 }
 
 /** the "intent" line for a rival detective (what they will do on their next turn, from what everyone can see) */

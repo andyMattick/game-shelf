@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "treasure-chase": [
   {
    "date": "2026-12-12",
+   "text": "Treasure Chase: hints cost case hours, growing through the case (1, 2, 3...)"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Treasure Chase: teaching hints that never name the city, topic pages for name chips, 16 giveaway clues rewritten"
   },
   {
