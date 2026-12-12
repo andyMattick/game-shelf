@@ -431,6 +431,10 @@
   R.GOAL_ACT = { taken: 'snatch', flatten: 'flatten', hold: 'claim', spire: 'strip', nests: 'nest', control: 'hijack', shipped: 'ship', enclose: 'wall' };
   // Architects: salvage. strip: what a stripped space gives;
   // mv: roads a hauler drives a round; wreck: what standing alone on the build site takes off it; kinds and terrain a crew can strip
+  // Tighter movement (a war setup option, off by default; Andy said yes to testing it, Dec 12, 2026): what a road,
+  // a tunnel and a bridge or ferry ('ferry') cost out of a unit's moves, and whether entering a space next to an
+  // alien group ends a resistance unit's move (zoc). A unit can always take one step. docs/CLARITY.md
+  R.TIGHT = { cost: { road: 1, tunnel: 2, ferry: 2 }, zoc: true };
   R.SALVAGE = { give: { big: 2, strong: 2, hood: 2, under: 1, gate: 1 }, mv: 2, wreck: 3, kinds: ['big', 'strong', 'hood', 'under', 'gate'], from: ['ok', 'caved', 'rubble'] };
   // Swarm: each nest breeds a ground unit a round (at most breedMax a race a round); nests grow on these terrains
   R.NEST = { breedMax: 2, on: ['ok', 'rubble', 'shell', 'caved'] };

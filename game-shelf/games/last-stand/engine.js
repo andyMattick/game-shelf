@@ -94,6 +94,7 @@
   function pathFor(st, u, to, info) {
     const c = u.c, from = u.at; if (to === from) return [from];
     if (st.storm && st.storm[c] === st.round && UT(u).fly) return null;
+    if (tightOn(st)) return pathTight(st, u, to);
     let mode = modeOf(u); const mv = UT(u).mv, foe = s => (u.o === HUMAN ? aliensAt(st, c, s).length > 0 : humansAt(st, c, s).some(h => !hiddenNow(st, h)));
     const prev = new Map([[from, -1]]); let fr = [from];
     for (let d = 0; d < mv && fr.length; d++) {
@@ -107,8 +108,41 @@
     if (!prev.has(to)) return null;
     const p = [to]; let x = to; while (prev.get(x) !== -1) { x = prev.get(x); p.unshift(x); } return p;
   }
+  // ---------------- Tighter movement (a setup option, off by default: st.opts.tight) ----------------
+  // roads cost 1 move, tunnels and bridges (and the ferry) R.TIGHT.cost; a unit can always take one road, tunnel or
+  // bridge, even one that costs more than its whole move (so 1-move aliens still use them); and a resistance unit that
+  // enters a space next to an alien group stops there. Everything else (walls, cuts, fire, storms, rubble, barricades,
+  // foes in the way) is as without it.
+  const tightOn = st => !!(st.opts && st.opts.tight);
+  const TIGHT = () => R.TIGHT || { cost: { road: 1, tunnel: 2, ferry: 2 }, zoc: true };
+  const edgeCost = (st, c, ei) => { if (!tightOn(st)) return 1; const t = CITY(st, c).edges[ei].t; return (TIGHT().cost || {})[t] || 1; };
+  // a resistance unit entering x stops there: a space next to (one road or tunnel from) visible aliens
+  const zocAt = (st, u, x) => tightOn(st) && TIGHT().zoc !== false && u.o === HUMAN && !u.hj && adjAll(st, u.c, x).some(y => aliensAt(st, u.c, y).length > 0);
+  // the cheapest legal path when Tighter movement is on (Dijkstra on move cost; ties: fewest steps, then lowest space)
+  function costsTight(st, u) {
+    const c = u.c, from = u.at, C = CITY(st, c), mode = modeOf(u), mv = UT(u).mv;
+    const foe = s => (u.o === HUMAN ? aliensAt(st, c, s).length > 0 : humansAt(st, c, s).some(h => !hiddenNow(st, h)));
+    const cost = new Map([[from, 0]]), steps = new Map([[from, 0]]), prev = new Map([[from, -1]]), done = new Set();
+    for (;;) {
+      let x = -1; for (const [y, k] of cost) if (!done.has(y) && (x < 0 || k < cost.get(x) || (k === cost.get(x) && (steps.get(y) < steps.get(x) || (steps.get(y) === steps.get(x) && y < x))))) x = y;
+      if (x < 0) break; done.add(x);
+      if (x !== from) { if (foe(x)) continue; if (u.o !== HUMAN && SP(st, c, x).bar > 0) continue; if (UT(u).slow && SP(st, c, x).t === 'rubble' && mode !== 'fly') continue; if (zocAt(st, u, x)) continue; }
+      C.edges.forEach((e, i) => {
+        if (e.a !== x && e.b !== x) return; if (!edgeOpen(st, c, i, mode, u.o)) return;
+        const y = e.a === x ? e.b : e.a; if (done.has(y) || !T(st, c, y).enter) return;
+        let k = cost.get(x) + edgeCost(st, c, i); if (k > mv) { if (x !== from) return; k = mv; }   // one step is always allowed
+        const n = steps.get(x) + 1;
+        if (!cost.has(y) || k < cost.get(y) || (k === cost.get(y) && n < steps.get(y))) { cost.set(y, k); steps.set(y, n); prev.set(y, x); }
+      });
+    }
+    return { cost, prev };
+  }
+  function pathTight(st, u, to) {
+    const { prev } = costsTight(st, u); if (!prev.has(to)) return null;
+    const p = [to]; let x = to; while (prev.get(x) !== -1) { x = prev.get(x); p.unshift(x); } return p;
+  }
   // the spaces a unit could reach this round
-  function reach(st, u) { const out = []; const C = CITY(st, u.c); for (let x = 0; x < C.spaces.length; x++) if (x !== u.at && pathFor(st, u, x)) out.push(x); return out; }
+  function reach(st, u) { if (tightOn(st) && !(st.storm && st.storm[u.c] === st.round && UT(u).fly)) { const { prev } = costsTight(st, u); return [...prev.keys()].filter(x => x !== u.at).sort((a, b) => a - b); } const out = []; const C = CITY(st, u.c); for (let x = 0; x < C.spaces.length; x++) if (x !== u.at && pathFor(st, u, x)) out.push(x); return out; }
 
   // ---------------- hiding, the tower, the lines, cut off ----------------
   function hideSpace(st, c, x) {
@@ -340,6 +374,7 @@
     o = o || {}; const seed = o.seed == null ? 1 : o.seed | 0;
     const mode = R.MODES[o.mode] ? o.mode : 'hold', diff = R.DIFF[o.diff] ? o.diff : 'medium';
     const st = { v: R.CONTENT_VERSION, ev: VERSION, game: 'last-stand', gid: 'w' + (seed >>> 0).toString(36), seed, rng: seed ^ 0x2545f491, round: 0, phase: 'play', step: null, opts: { mode, diff }, log: [], fx: [] };
+    if (o.tight) st.opts.tight = 1;   // Tighter movement (a setup option; off: the state is exactly as before)
     const built = R.builtCities();
     let ids = (o.cities || []).filter(id => R.cities[id]);
     if (ids.length < 3) { const pool = shuffle(st, built.filter(id => !ids.includes(id))); ids = ids.concat(pool).slice(0, 3); }
@@ -1951,6 +1986,7 @@
     knowledge, candidates, guideEntry, ctxFor, ctxWith, paramsFor, progressOf, measure, fightSpaces, shareError, counterOn, condHolds, comboAdj, predict, NOP, alienName, markWho, summary, spaceHash, vsalt, vUnitsAt, sname, label, isAlien, UT, dist, hitOf,
     goalN, radioOn, darkNow, signalOn, siteError, nestError, wireError, springError, hijackSource, sourceLive, sleeperNow, sleeperLive, flickers, haulStep, spireStage, controlled, migrate,
     podError, podsOf, wallError, ringWalls, wallNeed, enraged, edgeOpen,
+    tightOn, edgeCost, zocAt, costsTight,
     R: () => R
   };
   // the rules' insides, for the engine tests (tests/engine.js); the screens don't use these

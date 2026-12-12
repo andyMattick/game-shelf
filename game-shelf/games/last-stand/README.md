@@ -277,8 +277,8 @@ grip is. Each result is an achievement.
   white rim (aliens stay dark shapes in their colours), one per space with a count when zoomed out; **Mine** jumps to
   your units one stack at a time (and picks them while you give orders).
 - One instruction and one main button a step; this round's cards as a small stack; the radio log as a one-line ticker.
-- **Four advisors** (alien expert, military, supply chief, communications) suggest moves with a reason: Do it, Show me,
-  Not now. They read only the public game state.
+- **Five advisors** (alien expert, military, supply chief, communications, and the field scientist) suggest moves with a
+  reason: Do it, Show me, Not now. They read only the public game state.
 - After each round, a short summary per city with what to do next. **Learn as you go** tips the first time things
   happen.
 
@@ -310,6 +310,51 @@ the battles and understand the strength of units."* The rules didn't change; the
   ("At North beach (round 2) they took your fighters alive: ✗ Never (but they did it)"), unconfirmed tips marked as
   such, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks (and whether it works now).
 
+## Tighter movement (a setup option, off by default; Dec 12, 2026)
+
+Andy found movement meaningless: a fighter reached about half a city each round, a scout most of it. **Tighter
+movement**, on the title screen under Movement (off unless you pick it; Easy start keeps your choice): **roads cost 1
+move, tunnels and bridges 2, and your troops stop when they step next to aliens.** The aliens pay 2 for tunnels and
+bridges too; any unit can always take one step (so 1-move aliens still use them). The numbers are data: `R.TIGHT` in
+`content/core.js`. Off, the game is byte-for-byte the game it was (the same bot wars, the same sim results).
+
+- On the map, while troops are picked: the reach glow is worked out on move cost; a parchment **"2 moves"** tag on every
+  tunnel and bridge they could use (the way traced in parchment); a **✋** on spaces where they would have to stop. The
+  instruction line says what both mean; tapping a dimmed space gives the new reasons ("Too far: tunnels and bridges cost
+  2 moves, so the way there costs 3…", "Your troops stop when they step next to aliens: the way runs through Metro
+  center…"). The unit cards and How to play say it too.
+- The bots, the advisors, the reach lighting, the warnings and "why dimmed" all use the engine's own `E.pathFor`, so
+  they follow the costs. With the option on, the resistance bot also closes in on targets over two rounds (idle troops
+  that together could beat a target out of reach step towards it).
+- The measurements (on vs off) are in docs/CLARITY.md. `node tests/sim.js` takes `LS_TIGHT=1` (option on) and
+  `LS_MOVE=1` (also measure reach and whether position decides fights).
+
+## What they are NOT, and the field scientist (Dec 12, 2026)
+
+Andy: *"I like the likely why hint for spinebacks, but also emphasize things they AREN'T as well."* And: *"I think we need
+an advisor that helps us figure out HOW to determine traits, like if you attack them in rubble, we can see if they get
+an advantage."*
+
+- **✗ lines in the battle panel** (every race), under the "why": *"✗ This battle rules out: Prisoners: not "Never" or
+  "When it attacks""* (crossed-out values this very battle contradicts, by the same test as the Field Guide's "why?") and,
+  on their attacks, *"✗ Not after (crossed out): capture people, build a Spire"* (goals your Field Guide has crossed
+  out). At most 3 items, "+N more in the Field Guide"; tap the line to open the Field Guide at that trait. A space's card
+  shows the crossed-out goals too, and the clue toast names what was crossed out. Only your own Field Guide's crossed-out
+  values: never a tip, never a confirmed trait, never the true value (`H.notWhat`, tested in tests/legibility.js).
+- **Prof. Lena Marsh, field scientist** (a fifth advisor, with a magnifying glass): *"🔬 Test it: attack the Ringed ones
+  at the stadium (at night) with 1 technical."* *You'd learn:* what each outcome would cross out of the trait she leads
+  with, the other traits the fight tests, and the risk said plainly. Built on the engine's own clue rule (a battle
+  crosses values out of a trait when the values still open would have shown different things in that situation, up to
+  4 traits a battle, picked by a public hash), so she knows exactly which traits a planned attack tests, from the public
+  board and your Field Guide alone. Safe fights first (2 to 1, and never emptying a threatened stronghold, tower or
+  gateway); only those get a one-tap Do it. A close or risky test (said plainly: "Risk: you're outnumbered there") gets
+  Show me only. At most 2. Taking every Do it still wins at the old rate (tests/advisors.js: 48% vs 50% before, 60 wars).
+  When a test you took gives its clue, the toast says *"🔬 Your rubble test worked: crossed out …"*.
+- **🔬 How to find out**, under every unconfirmed trait in the Field Guide: the kinds of events that cross it out
+  (battles in the situations still open; only night battles for Night; troop types, rubble and strongholds for
+  Strongest/Weakest; the progress bar for Motive; bonuses; rage; witnesses; wrecks, scouts, crashed ships, intercepted
+  signals).
+
 ## Files
 
 | File | What it is |
@@ -322,7 +367,7 @@ the battles and understand the strength of units."* The rules didn't change; the
 | `bots.js` | The human bot and one alien bot that plays any race from its data |
 | `help.js` | How to play, the 💡 advice line (alien seats), the tour, likely targets, checklists |
 | `words.js` | Plain words: the glossary, the engine's text in plain words, short map labels, the end-of-round summary, Learn-as-you-go tips |
-| `advisors.js` | The four advisors and their portraits; suggestions from the public game state only |
+| `advisors.js` | The five advisors and their portraits (the field scientist's tests too); suggestions from the public game state only |
 | `mapart.js` | The illustrated city map: blocks, streets, water, the city's fabric, terrain on the blocks |
 | `ui.js` | The screens |
 | `render3d.js` | The 3D city view (WebGL, no libraries) |
@@ -345,11 +390,16 @@ node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh
 node tests/witness.js 60                      # witnesses: honest unless muddled, the muddled rate, sources, no leaks
 node tests/advisors.js 60                     # the advisors: no leaks, valid advice, taking it wins at a fair rate
 node tests/words.js                           # plain words, summaries for every event, tips, Easy start, version-6 saves
-node tests/legibility.js 24                   # reach = the rules, battle panel = the engine's dice, attacker reasons, cards, survivors, evidence
+node tests/legibility.js 24                   # reach = the rules (Tighter movement too), battle panel = the engine's dice, attacker reasons, cards, survivors, evidence, the ✗ lines
+node tests/lab.js 30                          # the field scientist: every test really gives a clue by the engine's rule, no peeking
+LS_TIGHT=1 LS_MOVE=1 node tests/sim.js 150 hold medium   # Tighter movement on, with the movement measurements
 NODE_PATH=$(npm root -g) node tests/clarity.js          # a first game on a phone, landscape and desktop: overlaps, 44 px, no codes
 NODE_PATH=$(npm root -g) node tests/clarity-shots.js after p664,p844,land,desk   # before/after screenshots
 NODE_PATH=$(npm root -g) node tests/browser-round.js   # a full round on a phone and a desktop, screenshots, video
 NODE_PATH=$(npm root -g) node tests/legibility-shots.js p664,land   # a first game on a phone: tutorial, reach, battles, cards, guide
+NODE_PATH=$(npm root -g) node tests/tight-shots.js p664,p844   # Tighter movement on a phone: the option, reach, 2 moves tags, ✋, reasons
+NODE_PATH=$(npm root -g) node tests/not-shots.js p664    # the ✗ lines in battles (a Spineback war), tap opens the Field Guide
+NODE_PATH=$(npm root -g) node tests/lab-shots.js p664,p844     # the field scientist's idea, How to find out, the test-worked toast
 NODE_PATH=$(npm root -g) node tests/smoke.js
 NODE_PATH=$(npm root -g) node tests/save-test.js
 NODE_PATH=$(npm root -g) node tests/online.js

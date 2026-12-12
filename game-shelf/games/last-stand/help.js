@@ -8,6 +8,8 @@
   const R = E.R(), HUMAN = 0;
 
   // ---------- How to play ----------
+  // the Tighter movement option in one plain sentence (the setup screen, How to play, the unit cards)
+  const TIGHT_LINE = 'Roads cost 1 move, tunnels and bridges 2, and your troops stop when they step next to aliens.';
   function rulesHTML() {
     const races = R.allRaces().map(id => R.races[id]);
     return `
@@ -39,6 +41,7 @@
 <li><b>Fighters</b> (2 moves): cheap and quick. In a safe house (a neighborhood you hold), underground, or in rubble they hide: aliens can't hit them unless they search that space. They barricade, rig spaces to blow, collapse tunnels and lead summits.</li>
 <li><b>Technicals</b> (armed trucks, 2 moves): hit hard, easy to spot, slow in rubble.</li>
 <li><b>Scouts</b> (drones, 3 moves, flying): they look into the spaces next to them, for link nodes and, against hidden aliens, for the aliens themselves.</li>
+<li><b>Tighter movement</b> (a setup option, off unless you pick it): ${TIGHT_LINE.replace(/^R/, 'r').replace(/\.$/, '')}. The aliens pay 2 for tunnels and bridges too, and any unit can always take one step. When you pick troops, the map shows a <b>2</b> on each tunnel and bridge and a <b>✋</b> where they would have to stop.</li>
 <li><b>Breaching</b> a wall (2 fighters, or a Technical, at one end of the walled road): it comes down at the end of the round if they still stand there and no aliens do. The rubble may hurt one of the crew. A wall shuts its road for everyone but the aliens who built it.</li>
 <li><b>Going dark</b> (any unit carries the word, for its whole city): radios, screens and signals off. Nothing in that city can be hijacked and hijacked gear there is freed, but while it lasts the city shares no intel, gets no Rally troops and its tower doesn't work. Light it up again with the same order.</li>
 </ul>
@@ -177,7 +180,7 @@
     { t: 'Your cities', x: 'Each tab is a city. Tap one to look at it; tap it again for its status in plain words. The ⚠ badge lists what needs you now.', at: '#cityTabs' },
     { t: 'One step at a time', x: 'This line always says what to do now: first place new troops, then give orders, then press Done. Next you will try it yourself.', at: '#hint' },
     { t: 'This round\'s cards', x: 'New troops, pop-ups, tactics and city events. You place Reinforcements yourself; the rest play themselves, and you see each one when it does.', at: '#cardStack' },
-    { t: 'Your advisors', x: 'Four advisors suggest moves, each with a reason. They suggest; you choose. Do it sets a move up, ▸ shows another idea, and you can always give your own orders.', at: '#advisors' },
+    { t: 'Your advisors', x: 'Five advisors suggest moves, each with a reason (the field scientist 🔬 suggests fights that test their traits). They suggest; you choose. Do it sets a move up, ▸ shows another idea, and you can always give your own orders.', at: '#advisors' },
     { t: 'The Field Guide', x: 'Your case file on each alien race: what you have worked out about how they fight. Every crossed-out guess says which clue crossed it out.', at: '#guideBtn' }
   ];
   // achievements: one per victory level
@@ -224,7 +227,11 @@
     const U = UN(o, k), mv = U.mv, hit = U.hit, chance = 7 - hit;
     const card = { name: o === HUMAN ? U.name : capF(alienUnitName(st, c, o, k, 2)), hit, hp: U.hp, mv, strength: strengthOf(hit, U.hp), lines: [], good: [], bad: [] };
     card.lines.push(`Hits on ${hit === 6 ? 'a 6' : `${hit} or more`} (${chance} in 6), ${pl(U.hp, 'hit', 'hits')} to destroy. Strength ⚔${card.strength} each.`);
-    card.lines.push(U.fly ? `Moves ${mv} spaces a round, flying: cut roads and rubble don't stop it, tunnels do.` : k === 'h' ? `Moves ${mv} spaces a round on roads (never tunnels); stops when it enters rubble.` : `Moves ${mv} space${mv > 1 ? 's' : ''} a round on roads and through tunnels.`);
+    if (!E.tightOn(st)) card.lines.push(U.fly ? `Moves ${mv} spaces a round, flying: cut roads and rubble don't stop it, tunnels do.` : k === 'h' ? `Moves ${mv} spaces a round on roads (never tunnels); stops when it enters rubble.` : `Moves ${mv} space${mv > 1 ? 's' : ''} a round on roads and through tunnels.`);
+    else {   // Tighter movement: the same, on move cost
+      const stop = o === HUMAN ? (U.fly ? ' It stops when it flies next to aliens.' : ` ${k === 'h' ? 'It stops' : 'They stop'} when ${k === 'h' ? 'it steps' : 'they step'} next to aliens.`) : ' It can always take one step.';
+      card.lines.push((U.fly ? `${mv} moves a round, flying (cut roads and rubble don't stop it, tunnels do): roads cost 1 move, bridges 2.` : k === 'h' ? `${mv} moves a round on roads (never tunnels): roads cost 1 move, bridges 2. Stops when it enters rubble.` : `${mv} move${mv > 1 ? 's' : ''} a round: roads cost 1, tunnels and bridges 2.`) + stop);
+    }
     if (o === HUMAN) {
       if (k === 'g') { card.good.push('hiding: in a safe house, the underground or rubble aliens can\'t hit them unless they search there', 'rubble: they hit one better and strike first'); card.bad.push('open ground next to a big alien group'); }
       if (k === 'h') { card.good.push('holding a stronghold or the tower (2 hits to destroy)', 'knocking down walls alone'); card.bad.push('rubble (it stops there)', 'it can\'t hide'); }
@@ -249,12 +256,27 @@
   }
   // ---------- movement: where a group can go this round, and why not elsewhere ----------
   function bfs(st, c, from, mv, step) { const d = new Map([[from, 0]]); let fr = [from]; for (let i = 0; i < mv && fr.length; i++) { const nx = []; for (const x of fr) for (const y of step(x, x === from)) if (!d.has(y)) { d.set(y, i + 1); nx.push(y); } fr = nx; } return d; }
+  // with Tighter movement on: the same search on move cost (tunnels and bridges cost more; one step is always allowed).
+  // step(x, first) gives [space, road index] pairs
+  function walk(st, c, from, mv, step) {
+    const d = new Map([[from, 0]]), done = new Set();
+    for (;;) {
+      let x = -1; for (const [y, k] of d) if (!done.has(y) && (x < 0 || k < d.get(x))) x = y;
+      if (x < 0) break; done.add(x);
+      for (const [y, ei] of step(x, x === from)) { let k = d.get(x) + E.edgeCost(st, c, ei); if (k > mv) { if (x !== from) continue; k = mv; } if (!d.has(y) || k < d.get(y)) d.set(y, k); }
+    }
+    return d;
+  }
+  const pairs = (st, c, x, ok) => { const C = E.CITY(st, c), out = []; C.edges.forEach((e, i) => { if ((e.a === x || e.b === x) && ok(e, i)) out.push([e.a === x ? e.b : e.a, i]); }); return out; };
+  // the cost of the cheapest way from a to b ignoring everything in the way: roads 1, tunnels and bridges 2
+  function costBetween(st, c, a, b, mode) { const d = walk(st, c, a, 99, x => pairs(st, c, x, e => mode === 'foot' || e.t !== 'tunnel')); return d.has(b) ? d.get(b) : 99; }
   // why unit u can't reach x this round (null: it can), in the rules' own terms
   function moveWhy(st, u, x) {
     if (x === u.at || E.pathFor(st, u, x)) return null;
     const c = u.c, U = E.UT(u), mv = U.mv, C = E.CITY(st, c), nm = spName(st, c, x), mode = U.fly ? 'fly' : u.k === 'h' ? 'wheel' : 'foot';
     if (!E.T(st, c, x).enter) return `${capF(nm)} is burning: nobody goes in this round.`;
     if (st.storm && st.storm[c] === st.round && U.fly) return 'A storm: nothing flies in this city this round.';
+    if (E.tightOn(st)) return tightWhy(st, u, x, { c, U, mv, C, nm, mode });
     const raw = bfs(st, c, u.at, 99, y => E.adjAll(st, c, y));
     if ((raw.get(x) || 99) > mv) return `Too far: ${pl(raw.get(x) || 99, 'road', 'roads')} away, and ${UN(u.o, u.k).name.toLowerCase()} move ${mv} a round.`;
     const kindOk = (y) => C.edges.filter(e => (e.a === y || e.b === y)).filter(e => mode === 'fly' ? e.t !== 'tunnel' : mode === 'wheel' ? e.t !== 'tunnel' : true).map(e => e.a === y ? e.b : e.a);
@@ -268,6 +290,37 @@
     if (noFoes.has(x)) { if (U.slow) { const ok = bfs(st, c, u.at, mv, (y, first) => first || E.SP(st, c, y).t !== 'rubble' ? withWalls(y) : []); if (!ok.has(x)) return 'Trucks stop when they enter rubble: the way runs through it.'; } return 'Aliens stand in the way: troops stop where they meet the enemy, they can\'t pass through.'; }
     return 'The roads there are cut (a crater or a cave-in), or burning on the way.';
   }
+  // the same reasons with Tighter movement on, on move cost; and the new one: troops stop next to aliens
+  function tightWhy(st, u, x, o) {
+    const { c, mv, C, mode } = o, who = UN(u.o, u.k).name.toLowerCase(), within = (d) => d.has(x) && d.get(x) <= mv;
+    const kindOk = (e) => mode === 'foot' || e.t !== 'tunnel';
+    const kinded = walk(st, c, u.at, mv, y => pairs(st, c, y, kindOk));
+    if (!within(kinded)) {
+      const steps = bfs(st, c, u.at, 99, y => E.adjAll(st, c, y)).get(x) || 99, cost = costBetween(st, c, u.at, x, mode);
+      if (steps > mv) return `Too far: ${pl(steps, 'road', 'roads')} away, and ${who} move ${mv} a round.`;
+      const kSteps = bfs(st, c, u.at, 99, y => pairs(st, c, y, kindOk).map(q => q[0])).get(x) || 99;
+      if (mode !== 'foot' && kSteps > mv) return mode === 'wheel' ? 'Trucks can\'t use the tunnels, and by road it is too far.' : 'Flyers can\'t go through tunnels, and the other way is too far.';
+      return `Too far: ${mode === 'foot' ? 'tunnels and bridges' : 'bridges'} cost 2 moves, so the way there costs ${cost < 99 ? cost : 'too much'}, and ${who} move ${mv} a round.`;
+    }
+    const free = (y, first) => first || !(u.o === HUMAN ? E.aliensAt(st, c, y).length : E.humansAt(st, c, y).some(h => !E.hiddenNow(st, h)));
+    const noWalls = (y, first) => free(y, first) ? pairs(st, c, y, (e, i) => E.edgeOpen(st, c, i, mode, (st.cities[c].wall || [])[i])) : [];
+    const withWalls = (y, first) => free(y, first) ? pairs(st, c, y, (e, i) => E.edgeOpen(st, c, i, mode, u.o)) : [];
+    if (within(walk(st, c, u.at, mv, noWalls)) && !within(walk(st, c, u.at, mv, withWalls))) return 'An alien wall shuts the road: knock it down first (🔨).';
+    const open = (y) => pairs(st, c, y, (e, i) => E.edgeOpen(st, c, i, mode, u.o));
+    if (within(walk(st, c, u.at, mv, (y, first) => open(y)))) {
+      // reachable with nobody in the way: so aliens, rubble or the stop next to aliens
+      if (U2(u).slow && !within(walk(st, c, u.at, mv, (y, first) => first || E.SP(st, c, y).t !== 'rubble' ? open(y) : []))) return 'Trucks stop when they enter rubble: the way runs through it.';
+      const stopAt = (y, first) => !first && E.zocAt(st, u, y);
+      if (within(walk(st, c, u.at, mv, (y, first) => free(y, first) ? open(y) : [])) && !within(walk(st, c, u.at, mv, (y, first) => free(y, first) && !stopAt(y, first) ? open(y) : []))) {
+        const d = walk(st, c, u.at, mv, (y, first) => free(y, first) ? open(y) : []), stops = [...d.keys()].filter(y => y !== u.at && d.get(y) <= mv && E.zocAt(st, u, y)).sort((a, b) => d.get(a) - d.get(b));
+        const at = stops.length ? spName(st, c, stops[0]) : 'the way';
+        return `Your troops stop when they step next to aliens: the way runs through ${at}, and they would stop there.`;
+      }
+      return 'Aliens stand in the way: troops stop where they meet the enemy, they can\'t pass through.';
+    }
+    return 'The roads there are cut (a crater or a cave-in), or burning on the way.';
+  }
+  const U2 = u => E.UT(u);
   // everything a selected group needs: where all of them can go, and a short reason for each place they can't
   function reachInfo(st, us) { const c = us[0].c, C = E.CITY(st, c), reach = [], why = {}; for (let x = 0; x < C.spaces.length; x++) { if (x === us[0].at) continue; const w = us.map(u => moveWhy(st, u, x)).find(Boolean); if (w) why[x] = w; else reach.push(x); } return { reach, why }; }
   // ---------- warnings before you press Done ----------
@@ -306,6 +359,32 @@
     if (f.hCame && f.aCame) return { by: 'both', line: `Both sides moved into ${nm} at the same time: ${partner ? 'your partner\'s' : 'your'} troops were in the aliens' path.` };
     return { by: 'both', line: `${yours} and ${them} met at ${nm}.` };
   }
+  // ---------- what they are NOT (Andy, Dec 12, 2026: "also emphasize things they AREN'T") ----------
+  // Only what the player's own Field Guide holds: values crossed out there (st.guide[c][s].fo; never an unconfirmed tip,
+  // never a verified trait, never a guess). proven: the crossed-out values this battle itself contradicts (the same test
+  // as the Field Guide's "why?", evidence()); notAfter: their crossed-out goals (motive), while the goal is unconfirmed.
+  // Each item: { f, v, text }. max: how many to show (the rest: "+N more in the Field Guide").
+  function notWhat(st, f, o) {
+    o = o || {}; const c = f.c, s = f.s, e = ((st.guide || {})[c] || {})[s];
+    if (!e || !e.fo || !E.isAlien(s)) return { proven: [], notAfter: [], more: 0, all: [] };
+    const kn = E.knowledge(st, c, s), fields = (st.seats[s].fields || []).filter(x => x !== 'marks' && kn.ver[x] == null);
+    const b = (st.plog || []).find(q => q.s === s && q.r === f.r && q.at === f.at && q.ctx && q.p);
+    const proven = [];
+    if (b) for (const fl of fields) {
+      const F = R.FIELDS[fl]; if (!(F.kind === 'when' || F.kind === 'mode' || fl === 'strong' || fl === 'weak' || fl === 'team')) continue;
+      const sh = shownOf(fl, b.p);
+      for (const v of e.fo[fl] || []) { const pr = E.predict(fl, v, b.ctx); if (pr === undefined || pr === sh) continue; proven.push({ f: fl, v, text: `${F.name}: not "${valueName(fl, v)}"` }); }
+    }
+    const notAfter = kn.ver.motive == null && fields.includes('motive') ? (e.fo.motive || []).map(v => ({ f: 'motive', v, text: (R.GOAL_TYPES[v] || v).replace(/^./, ch => ch.toLowerCase()) })) : [];
+    // for the screen: this battle's own clues first (the Field Guide's "why?" names this battle), grouped by trait
+    const key = 'b:' + f.r + ':' + f.at, mine = q => { const ev = evidence(st, c, s, q.f, q.v); return ev && ev.key === key ? 0 : 1; };
+    const order = [...new Set(proven.slice().sort((a, b) => mine(a) - mine(b)).map(q => q.f))];
+    const max = o.max || 3, goals = o.noGoal ? [] : notAfter, groups = []; let n = 0;
+    for (const fl of order.slice(0, goals.length ? 1 : 2)) { if (n >= max) break; const vs = proven.filter(q => q.f === fl).slice(0, Math.min(2, max - n)); n += vs.length; groups.push({ f: fl, items: vs, text: `${R.FIELDS[fl].name}: not ${vs.map(q => `"${valueName(fl, q.v)}"`).join(' or ')}` }); }
+    const gShow = goals.slice(0, Math.max(0, max - n)); n += gShow.length;
+    const all = proven.concat(goals);
+    return { proven: groups.flatMap(g => g.items), groups, notAfter: gShow, more: all.length - n, all };
+  }
   // the battle panel's numbers, straight from the battle's effect (the engine's own dice and results)
   function battleModel(st, f, o) {
     const side = (list, owner) => { const by = new Map(); let n = 0; const why = new Set(); for (const u of list || []) { const key = u.k + ':' + u.need + (u.vet ? 'v' : ''); if (!by.has(key)) by.set(key, { k: u.k, need: u.need, vet: !!u.vet, n: 0, hp: 0, str: 0 }); const g = by.get(key); g.n++; g.hp += u.hp; g.str += strengthOf(u.need, u.hp); n += strengthOf(u.need, u.hp); for (const w of u.why || []) why.add(`${w.n < 0 ? '+' : '−'}${Math.abs(w.n)} ${w.t.replace(' (a Field Guide clue)', ' 🔎')}`); } const groups = [...by.values()].map(g => Object.assign(g, { name: unitWord(st, f.c, owner, g.k, g.n) })); return { groups, str: n, why: [...why], count: (list || []).length }; };
@@ -338,6 +417,7 @@
   function shownOf(f, p) { const F = R.FIELDS[f]; if (F.kind === 'when' || F.kind === 'mode') return p[f]; if (f === 'strong') return p.sv; if (f === 'weak') return p.wv; if (f === 'team') return p.tm; return undefined; }
   const PAST = { first: 'struck first', capture: 'took your fighters alive', fallBack: 'fell back after the first exchange', chase: 'fired on troops falling back', fierce: 'fought one better', shaken: 'fought one worse', walls: 'ignored your stronghold walls', lure: 'lured your attackers in', cover: 'were hard to hit', senses: 'saw through your cover', formation: 'shielded themselves', salvage: 'rebuilt a lost unit' };
   const BASE = { first: 'strike first', capture: 'take your fighters alive', fallBack: 'fall back', chase: 'fire on troops falling back', fierce: 'fight one better', shaken: 'fight one worse', walls: 'ignore your stronghold walls', lure: 'lure your attackers in', cover: 'turn out hard to hit', senses: 'see through your cover', formation: 'shield themselves', salvage: 'rebuild a lost unit' };
+  const EFFECT_WORDS = {}; for (const k in PAST) EFFECT_WORDS[k] = { past: PAST[k], base: BASE[k] };
   // the fact about that battle that a condition turns on, in a few words
   function condFact(v, x, did) {
     if (v === 'never') return 'but they did it'; if (v === 'always') return 'but they didn\'t';
@@ -376,6 +456,25 @@
     if (st2) return one('study', st2.r, `Your people studied them up close in round ${st2.r} (a wreck, a captive or an intercepted signal): it isn't ${vn}${here}.`);
     return one('clue', null, `An earlier clue ruled it out${here}.`);
   }
+  // "How to find out": the kinds of events that cross a trait's values out, from the engine's clue rules (battles: the
+  // situations still open; the progress bar; bonuses; rage; witnesses; studied wrecks and captives; intercepted signals)
+  function howToFind(st, c, s, f) {
+    const F = R.FIELDS[f], e = ((st.guide || {})[c] || {})[s] || {}, left = F.values.filter(v => !((e.fo || {})[f] || []).includes(v));
+    const wit = R.WITNESS && R.WITNESS.fields.includes(f) ? ' A rescued witness can also rule one out.' : '';
+    const study = ' Also: aliens you destroy (a wreck to study), a scout next to them, a crashed ship or an intercepted signal each cross out a value.';
+    if (F.kind === 'when') {
+      const situ = { attacking: 'when they attack you', defending: 'when you attack them', night: 'at night', day: 'by day', outnumbering: 'when they outnumber you', outnumbered: 'when you outnumber them', rubble: 'in rubble', stronghold: 'at a stronghold', hood: 'in a neighborhood', ownGround: 'on their own ground', withHeavy: 'with a heavy unit along', withFlyer: 'with a flyer along' };
+      const open = [...new Set(left.map(v => situ[v]).filter(Boolean))].slice(0, 4);
+      return `Fight them in different situations: each battle crosses out the choices that would have shown something else.${open.length ? ` Still open: ${open.join(', ')}.` : ''}${wit}${study}`;
+    }
+    if (F.kind === 'mode') return `Only a battle after dark (even rounds) tells you: what they do then crosses out the rest.${wit}${study}`;
+    if (F.kind === 'vs') return `Fight them with different troops (fighters, technicals, scouts), in rubble and at strongholds: whether they hit ${f === 'strong' ? 'better' : 'worse'} crosses choices out.${study}`;
+    if (F.kind === 'team') return `Battles while their link is cut (every beacon destroyed) or right after a combined attack, and how many dice their team attacks roll.${wit}${study}`;
+    if (F.kind === 'motive') return `Watch their progress bar each round: when it rises or falls, goals that didn't move the same way are crossed out. Undoing their work (retaking a stronghold, freeing people) moves it.${study}`;
+    if (F.kind === 'reward') return `Watch for "gained a bonus" after each round: every round crosses out rewards that would (or wouldn't) have paid.${wit}${study}`;
+    if (F.kind === 'provoke') return `Watch whether they get enraged: every round crosses out triggers that did (or didn't) happen.${wit}${study}`;
+    return '';
+  }
   // what a confirmed trait gives you, and whether it works now
   function payoff(st, c, s, f, v) {
     const k = E.knowledge(st, c, s), F = R.FIELDS[f], soon = k.unlocked ? 'Works now.' : `Works once ${R.KNOW.counters} traits are confirmed here (${k.count} so far).`;
@@ -394,7 +493,7 @@
   function pickWarning(st, c, s, f, v) { const e = (st.guide[c] || {})[s]; if (!e || v == null) return null; if (((e.fs || {})[f] || []).includes(v)) { const ev = evidence(st, c, s, f, v, { single: true }); return `Careful: ${ev.text.replace(/^Unconfirmed tip: /, 'a tip says it isn\'t this. ')}`; } return null; }
 
   const H = { valueName, fieldLine, planWarnings, rulesHTML, advice, intents, whyNot, TOUR, ACH,
-    strengthOf, needSeen, groupStrength, stackStrength, unitCard, unitsWords, attackPreview, moveWhy, reachInfo, threats, battleWhy, battleModel, cardsPlayed, SURVIVORS, evidence, payoff, GUIDE_INTRO, pickWarning };
+    strengthOf, needSeen, groupStrength, stackStrength, unitCard, unitsWords, attackPreview, moveWhy, reachInfo, threats, TIGHT_LINE, notWhat, EFFECT_WORDS, howToFind, battleWhy, battleModel, cardsPlayed, SURVIVORS, evidence, payoff, GUIDE_INTRO, pickWarning };
   root.LSHelp = H;
   if (typeof module !== 'undefined' && module.exports) module.exports = H;
 })(typeof window !== 'undefined' ? window : globalThis);
