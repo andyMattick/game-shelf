@@ -201,6 +201,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-11",
+   "text": "Real autosave with backups and a big Continue button, never overwrite a campaign, and upright bowlers on turned lanes"
+  },
+  {
+   "date": "2026-12-11",
    "text": "Eight starting situations to pick from (fixer-upper, debt, rival, empty lot, storm, town favourite, League HQ, night owl) and crew quirks"
   },
   {
@@ -226,10 +230,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-09",
    "text": "📝 always visible, tap a worker to see Now/Next/jobs and add a job, hours and overtime on the staff calendar, campaign retimed to 12-18 h"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "📝 Your list button, camera flies to each job, jobs assigned to workers go first on their next shift"
   }
  ]
 };
