@@ -8,13 +8,15 @@
  *   - ?resume=1 continues straight away; a finished campaign map posts an arcade:result for the score pad
  *   - on the shelf (/games/ in the path) the title shows a plain link back to the shelf and Quit goes there
  * Storage keys: the game's own keys all start with pinwheel_ (saves, settings, campaign, progress), the kit's
- * marker is arcade:save:pw. Nothing else is written. The Electron/Steam build loads this too; with no shelf around it
+ * marker is arcade:save:pw (with the kit's backups of that marker, arcade:savebak:pw:0..2). Nothing else is written. The Electron/Steam build loads this too; with no shelf around it
  * only adds the pause sheet and the Continue card.
  * ------------------------------------------------------------------------- */
 (function (root) {
   'use strict';
   const GS = root.GameSave, doc = root.document;
   if (!GS || !doc || !doc.getElementById) return;
+  // the game shows its own "✓ Saved" (Settings can hide it) and its own warning when it can't save, so the kit's stay off
+  GS.tick = false; GS.warn = false;
   const P = () => root.__pinwheel;
   const onShelf = /\/games\//.test((root.location && root.location.pathname) || '');
   const money = (n) => (n < 0 ? '-$' : '$') + String(Math.abs(Math.floor(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');

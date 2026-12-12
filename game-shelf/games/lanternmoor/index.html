@@ -1565,7 +1565,7 @@ ui.settings=()=>{const s=G.set;ui.dismissable=1;ui.open(`<h2>Settings</h2>
  <label class="set">Difficulty <select id="sD"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></label>
  <label class="set">Traffic <select id="sT"><option value="18">Light</option><option value="30">Normal</option><option value="44">Heavy</option></select></label>
  <label class="set">Camera turns with your mount <input type="checkbox" id="sF" ${s.follow?'checked':''}></label>
- <label class="set">Auto-save after quests <input type="checkbox" id="sA" ${s.autosave?'checked':''}></label>
+ <label class="set">Auto-save as you play <input type="checkbox" id="sA" ${s.autosave?'checked':''}></label>
  <label class="set">Tips and button prompts <input type="checkbox" id="sH" ${s.hints?'checked':''}></label>
  <div class="row"><button class="b p" id="ok">Done</button></div>`);$('sD').value=s.diff;$('sT').value=s.traffic;
   bind('#ok',()=>{s.vol=+$('sV').value;s.diff=+$('sD').value;s.traffic=+$('sT').value;s.follow=$('sF').checked?1:0;s.autosave=$('sA').checked?1:0;s.hints=$('sH').checked?1:0;G.saveSettings();ui.close()})};

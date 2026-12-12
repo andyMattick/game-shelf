@@ -1,7 +1,7 @@
 /* Lanternmoor on Andy's Game Shelf (game-shelf/GAME-CONTRACT.md). Loads after the game, talks to it through window.G
  * and to the kit through window.GameSave (save.js).
  *  - played on one device: GameSave.whoMoves says nobody is ever waited on
- *  - every save (bed, Pause > Save, autosave after quests) also refreshes the shelf's Continue card; the save itself stays
+ *  - every save (bed, Pause > Save, autosave after quests, and every 10 s while playing) also refreshes the shelf's Continue card; the save itself stays
  *    in the game's own slots (lanternmoor.save2), the card only holds which slot and a label
  *  - leaving the tab pauses the game and saves; coming back shows the kit's pause sheet (Resume / Save and quit)
  *  - ?resume=1 continues straight away; the last Grand Quest, or the last life lost, posts an arcade:result
@@ -21,6 +21,13 @@
   let card = null;
   const resume = sv => { const k = sv && sv.payload && sv.payload.slot; if (k != null) G.slot = k; G.ui.close && G.ui.isOpen() && G.ui.close(); const b = doc.getElementById('tC'); if (b) b.click(); };
   const mount = () => { const m = doc.getElementById('tMenu'); if (!m) return; card = GS.mountContinue(m.parentNode, { local: resume }); if (card) card.render(); };
+  /* riding around is real time: save every 10 s while playing, and the moment the page hides (save.js autosave).
+   * It writes the game's own slot (the same save as the bed or Pause > Save), so Continue picks up within ~10 s.
+   * The Auto-save setting still turns it off. */
+  GS.autosave(() => {
+    if (G.mode !== 'play' || !G.S || !G.set || !G.set.autosave) return null;
+    return save0(true) ? { slot: G.slot || 0 } : null;
+  }, () => label(G.S), 10000);
   const title0 = G.ui.title; G.ui.title = () => { title0(); mount(); backLink(); };
   function backLink() { if (!onShelf || doc.getElementById('shelfBack')) return; const t = doc.querySelector('#title .credit'); if (!t) return; const a = doc.createElement('a'); a.id = 'shelfBack'; a.href = '../../index.html'; a.textContent = '← Back to the Game Shelf'; a.style.cssText = 'display:block;text-align:center;margin-top:10px;color:#f0c040;font-weight:800'; t.parentNode.insertBefore(a, t.nextSibling); }
   if (G.mode === 'title') { mount(); backLink(); }

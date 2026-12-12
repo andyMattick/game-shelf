@@ -34,6 +34,7 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 ## Pause, save, online
 
 - **Every game can pause, save and continue, online and against bots.** Andy: "can we make it where online games OR games against bots can be paused, saved and come back to?" `save.js`, GAME-CONTRACT rule 8. [kit]
+- **Saving never waits for the player: real-time games call `GameSave.autosave` (every 10 s and on hide), turn games save after every move, and `save.js` keeps 3 backups, flushes on hide and shows a quiet ✓ Saved.** Andy, Dec 11, 2026: "We forget to save or it closes and we lose the whole campaign" (Pinwheel first, then the whole shelf on Dec 12). `tools/test-autosave-all.mjs` kills each game with no unload event and checks Continue. [kit]
 - **Your-turn alerts work in every game** (`GameSave.whoMoves`), and online rooms show on the shelf's Continue board. GAME-CONTRACT rule 10. [kit: whoMoves]
 
 ## The game explains itself
