@@ -41,8 +41,10 @@ export interface CityClue {
   category: 'geography' | 'battle' | 'dynasty' | 'architecture' | 'astronomy_coordinates' | 'numismatics_culture';
   difficulty: 'rookie' | 'detective' | 'scholar';
   text: string;
-  hintHelp: string;
-  searchKeywords: string[];
+  /** teaching hints, broad to narrow: [where in the world, the country, why the clue fits]; none names the city */
+  hints: string[];
+  /** ids of the Atlas topic pages (src/data/encyclopedia.ts) that the clue's name chips open */
+  topics: string[];
 }
 
 export interface CityDestination {
@@ -57,6 +59,8 @@ export interface CityDestination {
   shortDescription: string;
   landmarks: string[];
   climateNote: string;
+  /** other names and local forms of the city (old names, spellings); never used in its own clues or hints */
+  altNames: string[];
   clues: CityClue[];
 }
 

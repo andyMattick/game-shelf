@@ -36,11 +36,16 @@ words are plain, the clues teach something true, and nothing is negative about t
 
 All-bot cases, a bot that questions 2 witnesses and reads each clue right with chance *s* (else guesses):
 
-| difficulty | guessing (s = 0) | careful (s = 0.6) | expert (s = 0.85) |
-|---|---|---|---|
-| Rookie | 61% | 95% | 100% |
-| Detective | 38% | 88% | 99% |
-| Scholar | 22% | 87% | 98% |
+| difficulty | guessing (s = 0) | careful (s = 0.6) | expert (s = 0.85) | hint reader |
+|---|---|---|---|---|
+| Rookie | 61% | 95% | 99% | 100% |
+| Detective | 39% | 91% | 99% | 100% |
+| Scholar | 21% | 87% | 99% | 100% |
+
+Re-measured Dec 12, 2026 after the teaching hints, 3,000 solo cases a cell (the rules did not change; the small moves
+are sampling). The "hint reader" reads no clue, opens Hint 2 and flies to the city on the flight list in that country:
+the country alone leaves one flight in 93% of legs, and Hint 2's river or region word settles the rest. Hints are free,
+so a player who uses them always finds the trail; the clock and the warrant are still the challenge.
 
 Targets: a careful reader almost always wins Rookie and usually wins Scholar; pure guessing mostly loses above Rookie.
 In 1,000 all-bot games, races of 2: seats win 43% / 53% (fair share 50%); races of 3: 35 / 34 / 30%; the detective

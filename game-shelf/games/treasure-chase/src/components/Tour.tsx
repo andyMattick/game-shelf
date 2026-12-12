@@ -1,13 +1,13 @@
 // The guided first-case tour: coach cards on the real screen, each pointing at one thing. Starts by itself in your
 // first case (localStorage tc:tour), replays from the menu or How to play. One step waits for you to try it.
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, X } from '../ui/icons';
 
 export type TourTab = 'witnesses' | 'fly' | 'warrant' | 'notes';
 export const TOUR: { id: string; title: string; target: string; text: string; tab?: TourTab; wait?: 'act' }[] = [
   { id: 'map', title: 'Your map', target: '[data-tour="map"]', text: 'The gold star is where you are. The red pins are the four cities you can fly to next. One of them is where the thief went.' },
   { id: 'ask', title: 'Question a witness', target: '[data-tour="witnesses"]', tab: 'witnesses', text: 'Each witness takes 2 hours and gives a clue about the next city. Try it now: tap Question on any witness.', wait: 'act' },
-  { id: 'clue', title: 'Solve the clue', target: '[data-site]', tab: 'witnesses', text: 'Read the clue. Stuck? Tap Hint, or tap a name to look it up in the Atlas.' },
+  { id: 'clue', title: 'Solve the clue', target: '[data-site]', tab: 'witnesses', text: 'Read the clue. Stuck? Tap Hint to learn where to look, then More for the country. Tap a name to read about it in the Atlas. Neither names the city: you make the match.' },
   { id: 'clock', title: 'The clock', target: '[data-tour="clock"]', text: 'Everything takes hours. A wrong city costs the flight there and back, so read the clues first.' },
   { id: 'fly', title: 'Fly after the thief', target: '[data-tour="tab-fly"]', text: 'When you know the city, open Fly (or tap its pin on the map) and book the flight.' },
   { id: 'warrant', title: 'The warrant', target: '[data-tour="tab-warrant"]', text: 'Some witnesses describe the thief. Match those words here to find the one suspect who fits.' },
@@ -17,6 +17,9 @@ export const TOUR: { id: string; title: string; target: string; text: string; ta
 export const Tour: React.FC<{ step: number; acted: boolean; onStep: (n: number) => void; onEnd: () => void; setTab: (t: TourTab) => void }> = ({ step, acted, onStep, onEnd, setTab }) => {
   const s = TOUR[step];
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(0);
+  useLayoutEffect(() => { const c = cardRef.current; if (c && Math.abs(c.offsetHeight - cardH) > 2) setCardH(c.offsetHeight); });
   useEffect(() => { if (s?.tab) setTab(s.tab); }, [step]);
   useLayoutEffect(() => {
     if (!s) return;
@@ -35,14 +38,19 @@ export const Tour: React.FC<{ step: number; acted: boolean; onStep: (n: number) 
   }, [step]);
   useEffect(() => { if (s?.wait === 'act' && acted) onStep(step + 1); }, [acted]);
   if (!s) return null;
-  const vh = window.innerHeight;
+  // the card is measured (its words differ in length), kept on the screen, and never put over its target: below or
+  // above it on a phone, beside it on a phone held sideways (where the screen is too short for either)
+  const vh = window.innerHeight, vw = window.innerWidth, h = cardH || 210;
+  const side = vw > vh && vw >= 700 && !!rect;
   const below = !rect || rect.top + rect.height / 2 < vh / 2;
-  const pos: React.CSSProperties = below
-    ? { top: Math.min(vh - 210, (rect ? rect.bottom : 80) + 12) }
-    : { bottom: Math.min(vh - 210, vh - (rect ? rect.top : vh) + 12) };
+  const fit = (n: number) => Math.max(8, Math.min(vh - h - 8, n));
+  const pos: React.CSSProperties = side
+    ? { top: fit(rect!.top + rect!.height / 2 - h / 2) }
+    : below ? { top: fit((rect ? rect.bottom : 80) + 12) } : { bottom: fit(vh - (rect ? rect.top : vh) + 12) };
+  const justify = side ? (rect!.left + rect!.width / 2 > vw / 2 ? 'justify-start' : 'justify-end') : 'justify-center';
   return (
-    <div className="fixed inset-x-0 z-[65] px-3 flex justify-center pointer-events-none" style={pos} role="dialog" aria-label={`Tour: ${s.title}`}>
-      <div className="paper rounded-2xl p-3.5 w-full max-w-sm pointer-events-auto animate-rise" data-tour-card>
+    <div className={`fixed inset-x-0 z-[65] px-3 flex ${justify} pointer-events-none`} style={pos} role="dialog" aria-label={`Tour: ${s.title}`}>
+      <div ref={cardRef} className="paper rounded-2xl p-3.5 w-full max-w-sm pointer-events-auto animate-rise" data-tour-card>
         <div className="flex items-start justify-between gap-2">
           <div><span className="label">Tour {step + 1} of {TOUR.length}</span><h3 className="font-display text-2xl leading-tight">{s.title}</h3></div>
           <button type="button" className="btn btn-paper btn-icon" onClick={onEnd} aria-label="Skip tour"><X className="w-4 h-4" /></button>

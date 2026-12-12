@@ -3,30 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { TC } from '../ui/engine';
 import type { State } from '../ui/engine';
-import { FIELD_ENCYCLOPEDIA } from '../data/encyclopedia';
+import { atlasSearch, norm } from '../data/atlas';
 import { clueText, traitPhrase, cityName } from '../ui/text';
 import { BookOpen, Bookmark, Search, MapPin, Plane, X } from '../ui/icons';
-
-type Entry = { kind: 'city' | 'topic'; id: string; title: string; sub: string; body: string; tags: string[]; text: string; flag?: string };
-const ENTRIES: Entry[] = (() => {
-  const cities: Entry[] = TC.CITIES.map(c => {
-    const tags = [...new Set([...c.landmarks, ...c.clues.flatMap(k => k.searchKeywords)])];
-    return { kind: 'city', id: c.id, title: c.name, sub: `${c.country}, ${c.continent}. ${c.historicalEraName}`, body: c.shortDescription, tags, flag: c.flag,
-      text: [c.name, c.country, c.continent, c.historicalEraName, c.shortDescription, c.climateNote, ...tags].join(' ').toLowerCase() };
-  });
-  const topics: Entry[] = FIELD_ENCYCLOPEDIA.map((e, i) => ({ kind: 'topic', id: 't' + i, title: e.title, sub: `${e.category}, ${e.dateOrEra}`, body: e.summary, tags: e.tags,
-    text: [e.title, e.summary, e.dateOrEra, ...e.tags].join(' ').toLowerCase() }));
-  return [...cities, ...topics];
-})();
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-export function atlasSearch(q: string): Entry[] {
-  const words = norm(q).split(/[^a-z0-9']+/).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'from'].includes(w));
-  if (!words.length) return [];
-  return ENTRIES.map(e => { const t = norm(e.text); return { e, n: words.filter(w => t.includes(w)).length }; })
-    .filter(x => x.n >= Math.max(1, Math.ceil(words.length * 0.6)))
-    .sort((a, b) => b.n - a.n || (a.e.kind === 'city' ? -1 : 1))
-    .slice(0, 8).map(x => x.e);
-}
 
 export const FieldResearchTerminal: React.FC<{ st: State; me: number; query: string; onQuery: (q: string) => void }> = ({ st, me, query, onQuery }) => {
   const p = st.players[me];
@@ -79,7 +58,7 @@ export const FieldResearchTerminal: React.FC<{ st: State; me: number; query: str
               className="flex-1 min-h-[44px] bg-transparent outline-none text-[16px] text-paper-50 placeholder:text-ink-400 min-w-0" />
             {query && <button type="button" className="btn btn-ghost btn-icon border-0" onClick={() => onQuery('')} aria-label="Clear the search"><X className="w-4 h-4" /></button>}
           </label>
-          {!query && <p className="text-[15px] text-ink-300 px-1">Type a name from a clue, or tap one of the names under a witness's words. The Atlas has a page for each of the {TC.CITIES.length} cities and some famous events.</p>}
+          {!query && <p className="text-[15px] text-ink-300 px-1">Type a place, a river or a ruler, or tap one of the names under a witness's words. The Atlas has a page for each of the {TC.CITIES.length} cities and for the battles, rivers, rulers and buildings in the clues.</p>}
           {query && !results.length && <p className="text-[15px] text-ink-300 px-1">Nothing found for “{query}”. Try one word, like a river or a ruler's name.</p>}
           {results.map(e => (
             <article key={e.id} className={`${e.kind === 'city' ? 'paper' : 'panel text-ink-200'} rounded-2xl p-3`}>
@@ -91,6 +70,9 @@ export const FieldResearchTerminal: React.FC<{ st: State; me: number; query: str
               </div>}
             </article>
           ))}
+          {results.length === 1 && results[0].kind === 'topic' && norm(results[0].title) === norm(query).trim() && (
+            <p className="text-[15px] text-ink-300 px-1">The Atlas never names the city the thief fled to. Use what you learn here, with the Hint, to pick one of your flights.</p>
+          )}
         </div>
       )}
     </div>

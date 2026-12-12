@@ -1,6 +1,7 @@
 // Words on screen: clue text, the thief's traits, the 💡 advice line and the checklists for blocked actions.
 // Plain words for a family audience (the shelf's design guide): short sentences, never negative about the player.
 import { TC } from './engine';
+import { topicById } from '../data/atlas';
 import type { State, TraitKey, Player, Note } from './engine';
 
 /** "the Rosetta Stone" / "the Great Bell...": a treasure's name after "the", without "the The" */
@@ -17,12 +18,18 @@ export function clueText(clue: string, cityId: string): string {
   }
   return TC.clueById(clue)?.text || '';
 }
-export function clueHint(clue: string): string {
-  if (clue.startsWith('final:')) return 'The thief is hiding in this city. Make out a warrant, then raid the hideout.';
-  return TC.clueById(clue)?.hintHelp || '';
+/** the teaching hints for a clue, broad to narrow (where in the world, the country, why it fits). None names the city:
+ *  the player still makes the final match with the map and the flight list. */
+export function clueHints(clue: string): string[] {
+  if (clue.startsWith('final:')) return ['The thief is hiding in this city. Make out a warrant, then raid the hideout.'];
+  return TC.clueById(clue)?.hints || [];
 }
-export function clueKeywords(clue: string): string[] {
-  return clue.startsWith('final:') ? [] : TC.clueById(clue)?.searchKeywords || [];
+export const HINT_LABEL = ['Where to look', 'Narrower', 'Why it fits'];
+/** what the More button opens next */
+export const HINT_MORE = ['', 'the country', 'why it fits'];
+/** the Atlas topic titles a clue's name chips open (never a city page) */
+export function clueTopics(clue: string): string[] {
+  return clue.startsWith('final:') ? [] : (TC.clueById(clue)?.topics || []).map(id => topicById(id)?.title || '').filter(Boolean);
 }
 export const CATEGORY_LABEL: Record<string, string> = {
   geography: 'Geography', battle: 'History: a battle', dynasty: 'History: rulers', architecture: 'Buildings',
