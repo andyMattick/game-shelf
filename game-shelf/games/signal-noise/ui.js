@@ -3,6 +3,9 @@
   'use strict';
   const GAME_ID = 'signal-noise';
   const SN = window.SN, Art = window.SNArt, Snd = window.SNSound, Net = window.GameNet;
+  // pause, save and come back (save.js): a game against bots or on one device is saved after every choice
+  const Saves = window.GameSave || { saveLocal() {}, loadLocal() { return null; }, clearLocal() {}, flush() {}, rememberRoom() {}, forgetRoom() {}, mountContinue() { return null; }, wantsResume() { return false; } };
+  Saves.whoMoves = doc => (doc && doc.game ? SN.waitingHumans(doc.game).map(p => p.cid).filter(Boolean) : []);
   const $ = s => document.querySelector(s);
   const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -110,6 +113,7 @@
     if (doc.status === 'play' && doc.game) {
       if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already started.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
+      if (doc.game.phase === 'over') Saves.forgetRoom(doc.code); else Saves.rememberRoom(doc.code, { label: 'City of ' + doc.game.players.length, detail: 'cycle ' + Math.min(doc.game.round, doc.game.maxRounds) + ' of ' + doc.game.maxRounds });
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) resetView(); setGame(doc.game); }
     }
   }
@@ -117,13 +121,32 @@
   // ================= GAME =================
   let MAP = null;
   function resetView() { S.lastReport = 0; S.lastViewer = null; S.overShown = false; S.guesses = {}; S.prev = null; S.dealt = null; S.animating = false; }
-  function startLocal(players) { Snd.unlock(); S.mode = 'local'; S.room = null; resetView(); showGame(); setGame(SN.newGame({ players })); }
+  function startLocal(players, sure) {
+    if (!sure && Saves.loadLocal()) {
+      const o = ov(`<div class="sheet"><h2>Start a new game?</h2><p>You have a saved game on this device. A new one replaces it.</p><div class="row"><button class="btn" data-x style="flex:1">Keep it</button><button class="btn lantern" id="yes" style="flex:1">Start new</button></div></div>`);
+      o.querySelector('#yes').onclick = () => { closeOv(o); startLocal(players, true); };
+      return;
+    }
+    Snd.unlock(); S.mode = 'local'; S.room = null; resetView(); showGame(); setGame(SN.newGame({ players }));
+  }
+  function saveLocal() {
+    const st = S.game; if (S.mode !== 'local' || !st) return;
+    if (st.phase === 'over') return Saves.clearLocal();
+    const hs = humans().length, nb = st.players.length - hs;
+    Saves.saveLocal({ v: 1, game: st }, { label: hs > 1 ? 'One-device game' : 'City vs ' + (nb === 1 ? 'a bot' : nb + ' bots'), detail: st.phase === 'reckon' ? 'the reckoning' : 'cycle ' + Math.min(st.round, st.maxRounds) + ' of ' + st.maxRounds });
+  }
+  function resumeLocal(p) {
+    if (!p || !p.game || !Array.isArray(p.game.players) || !p.game.players.length) { Saves.clearLocal(); if (cont) cont.render(); return toast('That saved game could not be read.'); }
+    Snd.unlock(); if (S.room) { S.room.stop(); S.room = null; }
+    S.mode = 'local'; resetView(); S.lastReport = p.game.report ? p.game.report.round : 0; // the last cycle already played out: don't replay it
+    showGame(); S.game = null; setGame(p.game);
+  }
   function showGame() { $('#title').classList.add('hidden'); $('#game').classList.remove('hidden'); stopTitle(); if (!MAP) MAP = window.SNMap.Map($('#map'), { onDistrict }); else MAP.resize(); }
-  function showTitle() { closeOv(); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); }
+  function showTitle() { closeOv(); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); if (cont) cont.render(); }
   const humans = () => S.game.players.filter(p => !p.bot);
   const passMode = () => S.mode === 'local' && humans().length > 1;
 
-  function setGame(st) { S.prev = S.game; S.game = st; onState(); }
+  function setGame(st) { S.prev = S.game; S.game = st; if (S.mode === 'local') saveLocal(); onState(); }
 
   function computeViewer() {
     const st = S.game;
@@ -354,7 +377,7 @@
     const box = o.querySelector('#resActs');
     const add = (t, cls, fn) => { const b = el('button', 'btn ' + cls, t); b.style.flex = '1'; b.onclick = fn; box.appendChild(b); };
     if (S.mode === 'local') { add('Back to the menu', '', () => { closeOv(); S.game = null; showTitle(); }); add('Play again', 'lantern', () => { closeOv(); startLocal(st.players.map(p => ({ name: p.name, color: p.color, bot: p.bot }))); }); }
-    else { add('Leave the room', '', () => { closeOv(); S.room.stop(); S.room = null; S.game = null; store.set('lastRoom', null); showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); }); if (S.doc && S.doc.host === ME) add('New game, same room', 'lantern', () => { closeOv(); S.room.edit(d => { d.status = 'lobby'; d.game = null; d.seats = st.players.map(p => ({ cid: p.cid || 'bot-' + p.name, name: p.name, color: p.color, bot: p.bot })); }); }); }
+    else { add('Leave the room', '', () => { closeOv(); Saves.forgetRoom(S.room.code); S.room.stop(); S.room = null; S.game = null; store.set('lastRoom', null); showTitle(); $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); }); if (S.doc && S.doc.host === ME) add('New game, same room', 'lantern', () => { closeOv(); S.room.edit(d => { d.status = 'lobby'; d.game = null; d.seats = st.players.map(p => ({ cid: p.cid || 'bot-' + p.name, name: p.name, color: p.color, bot: p.bot })); }); }); }
     if (champs.includes(S.viewer)) Snd.gold(); else Snd.sad();
   }
 
@@ -390,9 +413,16 @@
     const o = ov(`<div class="sheet"><h2>Menu</h2><div class="menuList">
       <button class="btn" data-rules>How to play</button><button class="btn" id="mSnd">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button>
       ${S.mode === 'online' && S.room ? `<p class="note" style="margin:0">Room code ${S.room.code}</p>` : ''}
-      <button class="btn" id="mLeave">Leave the game</button>${location.pathname.includes('/games/') ? '<a href="../../index.html">Back to the arcade</a>' : ''}<button class="btn" data-x>Close</button></div></div>`);
+      ${S.mode === 'local' ? '<button class="btn" id="mPause">Pause</button><button class="btn" id="mLeave">Save and quit</button><button class="btn" id="mEnd">End this game</button>' : '<button class="btn" id="mLeave">Leave for now</button><button class="btn" id="mEnd">Leave for good</button>'}${location.pathname.includes('/games/') ? '<a href="../../index.html">Back to the arcade</a>' : ''}<button class="btn" data-x>Close</button></div></div>`);
     o.querySelector('#mSnd').onclick = () => { Snd.toggle(); closeOv(o); };
-    o.querySelector('#mLeave').onclick = () => { closeOv(o); if (S.room) S.room.stop(); S.room = null; S.game = null; showTitle(); };
+    o.querySelector('#mLeave').onclick = () => { closeOv(o); if (S.mode === 'local') { saveLocal(); Saves.flush(); toast('Saved. Pick it up from Continue.'); } else toast('Rejoin from Continue on the start screen.'); if (S.room) S.room.stop(); S.room = null; S.game = null; showTitle(); };
+    const mp = o.querySelector('#mPause');
+    if (mp) mp.onclick = () => { closeOv(o); saveLocal(); Saves.flush(); if (Saves.pauseSheet) Saves.pauseSheet({ title: 'Paused', text: 'Your game is saved. Nothing happens until you come back.', resume: () => {}, quit: () => { saveLocal(); Saves.flush(); S.game = null; showTitle(); }, quitLabel: 'Save and quit' }); };
+    o.querySelector('#mEnd').onclick = () => {
+      closeOv(o); const on = S.mode !== 'local';
+      const c = ov(`<div class="sheet"><h2>${on ? 'Leave this game for good?' : 'End this game?'}</h2><p>${on ? 'It comes off your Continue list. The others can keep playing.' : 'Your saved game is thrown away.'}</p><div class="row"><button class="btn" data-x style="flex:1">Keep playing</button><button class="btn lantern" id="yes" style="flex:1">${on ? 'Leave' : 'End it'}</button></div></div>`);
+      c.querySelector('#yes').onclick = () => { closeOv(c); if (on) { if (S.room) Saves.forgetRoom(S.room.code); store.set('lastRoom', null); } else Saves.clearLocal(); if (S.room) S.room.stop(); S.room = null; S.game = null; showTitle(); };
+    };
   };
   document.addEventListener('pointerdown', () => Snd.unlock(), { once: true });
 
@@ -421,5 +451,7 @@
   }
   function stopTitle() { cancelAnimationFrame(raf); }
   startTitle();
+  var cont = Saves.mountContinue($('#title .panel'), { local: sv => resumeLocal(sv.payload), room: code => { document.querySelector('.mode[data-mode="online"]').click(); joinRoom(code); } });
+  if (Saves.wantsResume() && Saves.loadLocal()) setTimeout(() => resumeLocal(Saves.loadLocal().payload), 0);
   window.__sn = { S, SN, commit, ME, startLocal, get map() { return MAP; } };
 })();
