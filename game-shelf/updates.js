@@ -1,5 +1,17 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
+ "treasure-chase": [
+  {
+   "date": "2026-12-12",
+   "text": "Added to the shelf: Andy's globe-trotting detective game, solo or a race, with fact-checked clues"
+  }
+ ],
+ "frame-job": [
+  {
+   "date": "2026-12-12",
+   "text": "Added to the shelf: Andy's museum heist game of hidden moves, vs bots, one device or online"
+  }
+ ],
  "state-of-the-onion": [
   {
    "date": "2026-12-12",
