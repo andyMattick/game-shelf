@@ -4,6 +4,17 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'treasure-chase', prefix: 'tc', name: 'The Great Treasure Chase', players: '1 player, or a race: vs the computer or 2 to 4 on one device', time: 'about 10 to 25 minutes a case', band: '#c4402f',
+    blurb: 'A thief has stolen a treasure. Question witnesses, solve geography and history clues to follow the trail city by city, make out a warrant for the right suspect and raid the hideout before the clock runs out. 35 cities, 140 clues, 16 suspects.',
+    added: '2026-12-12'
+  },
+  {
+    id: 'frame-job', prefix: 'fj', name: 'Frame Job', players: '2 players: the thief or the detectives, vs bots, on one device or online', time: 'about 15 to 25 minutes', band: '#b08a3a',
+    blurb: 'A museum heist of hidden moves. One player is a thief nobody can see: sneak in, cut three masterpieces from their frames and slip out before dawn. The other side is three detectives with cameras, motion sensors, a sniffer dog and padlocks, hunting for clues.',
+    how: 'Play the thief or the detectives against bots, pass one device (a curtain hides the thief), or play online with a room code.',
+    added: '2026-12-12'
+  },
+  {
     id: 'state-of-the-onion', prefix: 'so', name: 'State of the Onion', players: '5 candidates: 1 to 5 people, bots fill the rest', time: 'about 25 to 40 minutes', band: '#1e3a5f',
     blurb: 'Five vegetables run for President. Each round five States open, each wanting something different on three silly issues. Play your cards face down, win States and Regions, nudge the count if you dare (and roll for fraud), and form a coalition or go it alone.',
     how: 'Play against four CPU candidates, pass one device around, or online with a room code.',
