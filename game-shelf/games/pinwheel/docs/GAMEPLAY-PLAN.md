@@ -670,7 +670,7 @@ rink or theater exists.
 Five new earners, each with a catch, and income by source in the closing report and Data > Money; booking requests that
 do not repeat, can be turned down, carry twists and confirm clearly. See README "Dec 10, 2026: more ways to earn".
 Next, if Andy wants: gift cards (cash now, redeemed later), a recurring league ("3 Thursdays in a row" booked at once),
-and cosmic surge pricing as a player choice.
+and cosmic surge pricing as a player choice (BUILT Dec 12 2026: the cosmic price, see README "A clock, and a price for cosmic bowling").
 
 ## 19. Starting situations (BUILT, Dec 11 2026)
 

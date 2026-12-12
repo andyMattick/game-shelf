@@ -6,14 +6,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="styles.css?v=20261209e">
-<link rel="stylesheet" href="ui.css?v=20261211b">
+<link rel="stylesheet" href="ui.css?v=20261212a">
 </head>
 <body>
 <div id="app">
   <header id="topbar">
     <div class="brand" aria-label="Pinwheel"><i class="ic" data-ic="pinwheel"></i><span>Pinwheel</span></div>
     <div class="stat chip-cash" title="Cash"><i class="ic" data-ic="cash"></i><span class="txt"><span class="lbl">Cash</span><b id="cash">$0</b></span></div>
-    <div class="stat day" title="Day progress"><i class="ic" data-ic="sun"></i><span class="txt"><span class="lbl">Day <b id="day">1</b> <span id="season"></span></span><div class="bar"><i id="daybar"></i></div></span></div>
+    <div class="stat day" id="daychip" title="The day runs 10 AM to 10 PM. Cosmic bowling from 8:20 PM." role="button" tabindex="0"><i class="ic" data-ic="sun"></i><span class="txt"><span class="lbl">Day <b id="day">1</b><b id="clock" class="clock">10:00<small> AM</small></b> <span id="season"></span></span><div class="dbar"><div class="bar"><i id="daybar"></i></div><i class="moonmark" id="moonmark" aria-hidden="true"></i></div></span></div>
     <div class="stat st-more" title="Guests in the building"><i class="ic" data-ic="guests"></i><span class="txt"><span class="lbl">Guests</span><b id="guests">0</b></span></div>
     <div class="stat" title="Guest rating"><i class="ic" data-ic="heart"></i><span class="txt"><span class="lbl">Rating</span><b id="rating">50</b><span id="ratingstars" class="rstars"></span></span></div>
     <div class="stat st-more buzzchip" title="Buzz: how fresh the place feels. It drops every day nothing new happens; events, new attractions, theme nights and promotions lift it. Fewer guests come to a stale place."><i class="ic" data-ic="star"></i><span class="txt"><span class="lbl">Buzz</span><b id="buzz">70</b><div class="bar"><i id="buzzbar"></i></div></span></div>
@@ -114,16 +114,16 @@
 <script src="save.js?v=20261209e"></script>
 <script src="src/crash.js?v=20261209e"></script>
 <script src="src/scoring.js?v=20261209e"></script>
-<script src="src/sim.js?v=20261211b"></script>
+<script src="src/sim.js?v=20261212a"></script>
 <script src="src/funzone.js?v=20261209e"></script>
-<script src="src/clarity.js?v=20261211a"></script>
+<script src="src/clarity.js?v=20261212a"></script>
 <script src="src/platform.js?v=20261211b"></script>
 <script src="src/audio.js?v=20261209e"></script>
 <script src="src/modes.js?v=20261210b"></script>
-<script src="src/clay.js?v=20261211b"></script>
-<script src="src/view3d.js?v=20261211a"></script>
-<script src="src/game.js?v=20261211b"></script>
-<script src="src/ui.js?v=20261210b"></script>
+<script src="src/clay.js?v=20261212a"></script>
+<script src="src/view3d.js?v=20261212a"></script>
+<script src="src/game.js?v=20261212a"></script>
+<script src="src/ui.js?v=20261212a"></script>
 <script src="../../arcade-report.js"></script>
 <script src="src/funzone-ui.js?v=20261209e"></script>
 <script src="src/shelf.js?v=20261211b"></script>

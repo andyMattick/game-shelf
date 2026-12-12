@@ -910,3 +910,61 @@ the foul line; the ball leaves 25 px ahead of him; pins, the sweep bar and confe
 monitor stands past the head of the lane; a turned Lane Table's stools turn with it. Tests: `tests/laneturn.js` (Chrome,
 2D and 3D, desktop and phone); screenshots: `tests/shots-lane-turn.js`.
 
+
+## A clock, and a price for cosmic bowling (Dec 12 2026)
+
+Andy: "Can we put a clock in the bowling alley to know what time of day it is" and "I want to be able to charge more
+for cosmic bowling too."
+
+**The clock.** The top bar reads "Day 3 · 2:40 PM" (5-minute steps, tabular numbers in a fixed width, written only when
+the text changes). The end of the day bar is cosmic purple with a little moon where cosmic starts (8:20 PM). At cosmic
+time the chip turns purple and the sun becomes a moon. Tap the chip: the time, when cosmic starts and its price. On
+upright phones the chip drops its sun icon and shows a smaller AM/PM, so the top bar keeps the same height as before
+(measured at 360, 390, 844x390, 1024 and 1280 wide, with and without an alert chip).
+On the back wall, beside the Top Scores board, hangs a **wall clock** (`Clay.wallClock`). Art direction: a 1960s
+"atomic starburst" clock over the lanes of a retro alley, in the game's clay: gold rays tipped with bowling balls, a plum
+rim with an inked edge, a cream face with bold 12 / 3 / 6 / 9, a bowling-pin hour hand, a minute hand that ends in a
+bowling ball, an AM/PM window, and a purple arc on the dial from 8:20 to 10 for cosmic bowling. When the lights go down
+it turns black-light: a dark face, a neon rim, glowing hands. It is drawn only (taps go through to the land and the
+board), the first-time view on desktop and sideways phones keeps it in frame, and the 3D view hangs the same clock on
+its back wall. When the floor reaches the back wall (the last plot), a smaller clock without rays hangs on the strip of
+wall above it.
+
+**The cosmic price** (`Sim.cosmicPrice`, `setCosmicPrice`, `COSMIC` in sim.js; FLAG: every number). The player sets the
+extra a lane game costs from 8:20 PM: no extra to +$6 in 50-cent steps, on every lane's card under its price and in
+Data > Money (with one line on how it works). Saves keep it (`s.cosmicPrice`); a save without it plays at the old +$1.
+- The night crowd's fair extra is $2 (stale, poorly rated place) to $3.50 (high buzz and rating). Up to it nobody
+  minds; under +$1 a few more come at night. Past it they grumble ("Glow pins are not worth $5 extra.", five lines,
+  never the same twice in a row), get grumpier, leave sooner and may write "Too expensive" reviews, fewer pick a lane,
+  and fewer come at night (14% a dollar past fair). Past fair + $2.25 they skip the lanes ("We will bowl another night.").
+- **Where it is charged:** a walk-up game at the lane, and now also a night game sold at the **Front Desk** (before, a
+  party checked in at the desk never paid the +$1: about 90% of night games went through the desk, so a price only at the
+  lane would have done almost nothing). **Contract guests and members never pay it** (the deal or the membership
+  covers the game), and VIPs never mind it.
+- The closing report has a cosmic line ("🌙 Cosmic bowling: 9 games, $81 (+$2 a game brought $18)") with a button to
+  the price; Coach Spare suggests raising it after a big, happy cosmic night and lowering it after grumbles.
+- The scripted player sets it once a day before the lights go down, 40 cents under fair (rounded down to 50 cents),
+  50 cents lower after a night of grumbles: in the campaign it charged +$3 or +$2.50 most nights.
+
+**The numbers** (scripted player, every campaign map x 3 seeds, the price fixed for the whole run;
+`node tools/campaign-report.js 3 all --cosmic=3`):
+
+| | Maps won | Golds | Days played | Income a day | Guests a day | Cosmic takings a night | Cosmic games a night | "Too pricey" a night |
+|---|---|---|---|---|---|---|---|---|
+| Before (old code) | 54/54 | 16 | 293 | $1,461 | 73.9 | (not counted) | | |
+| +$1 (default) | 53/54 | 17 | 294 | $1,476 | 74.7 | $39 | 4.3 | 0 |
+| +$3 | 53/54 | 15 | 297 | $1,448 | 72.9 | $49 | 4.2 | 0.4 |
+| +$6 | 53/54 | 13 | 313 | $1,423 | 73.5 | $26 | 3.9 | 7.2 |
+| The scripted player's choice | 54/54 | 15 | 298 | $1,442 | 73.0 | $49 | 4.2 | 0.3 |
+
+Early free play, 16 seeds x 11 days: old $826 a day, +$1 $835, +$3 $818, +$6 $761 (cosmic takings $24, $25, $12 a night).
+The default plays as before (one map's lost seed at +$1/+$3/+$6 is the same seed-to-seed noise). +$3 brings about 27%
+more from cosmic bowling, with a few grumbles. +$6 cuts cosmic takings by a third, seven "too pricey" a night, and the
+maps take longer (more days, fewer golds). **Cosmic bowling is small money:** new lane games start only from 8:20 to
+last call (about 9:30), about one game a lane a night, so the price moves a day by about $10 to $25. If Andy wants it to
+matter more, the lever is a longer cosmic night (`COSMIC.from`), which changes every map's balance.
+
+Tests: `tests/cosmic.test.js` (in `npm test`: price, old saves, fair price and crowd, where it is charged and where not,
+grumbles and walk-aways, 50 grumbles with no repeat, the report, clarity's advice, the scripted player). Screenshots and
+the phone playtest: `tests/shots-dec12.js` (390x664 and 844x390 with touch, and 1280x800). Goldens re-exported
+(`unity/golden`, the scripted player now sets the price).

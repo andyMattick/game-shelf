@@ -268,6 +268,13 @@
       if (v.level >= 140 || (v.level >= 120 && sk >= 5)) { const top = s.objects.filter(o => Sim.DEFS[o.type].price > 0 && Sim.DEFS[o.type].kind === 'attraction').sort((a, b) => b.price / Sim.DEFS[b.type].price - a.price / Sim.DEFS[a.type].price)[0];
         add({ id: 'prices', pri: v.level >= 170 ? 84 : 62, icon: '\u{1F4B8}', title: 'Prices are scaring guests off (value: ' + v.word + ', ' + v.level + '% of usual)' + (top ? ': lower the ' + nameOf(s, top) + ' to ' + money(Sim.DEFS[top.type].price) : ''), why: sk + ' times a guest walked away from something because of the price. High prices mean fewer guests (' + Math.round(v.mult * 100) + '% of arrivals), shorter visits and "Too expensive" reviews.', act: top ? { k: 'price', id: top.id, to: Sim.DEFS[top.type].price } : null, label: top ? 'Lower to ' + money(Sim.DEFS[top.type].price) : '', focus: focusOf(top) }); } }
 
+    // --- the cosmic price (Dec 12 2026): last night's crowd was big and happy, raise it; it grumbled, lower it
+    { const R = s.lastReport && s.lastReport.cosmic, p = Sim.cosmicPrice(s), fair = Math.floor(Sim.cosmicFair(s) * 2) / 2, nl = lanes.length;
+      if (R && nl && !Sim.isCosmic(s)) {
+        if (R.pricey >= 3 && p > 0) { const to = Math.max(0, Math.min(p - 0.5, fair - 0.5)); add({ id: 'cosmic-down', pri: 52, icon: '\u{1F319}', title: R.pricey + ' night guests said cosmic bowling was too pricey: make it ' + cosmicPlus(to) + ' a game', why: 'Right now the night crowd thinks about ' + cosmicPlus(fair) + ' extra is fair. Past that they grumble, fewer bowl, and fewer come at night.', act: { k: 'cosmic', to }, label: 'Make it ' + cosmicPlus(to), focus: focusOf(lanes[0]) }); }
+        else if (R.pricey === 0 && R.games >= Math.max(4, nl * 2) && s.rating >= 55 && p + 0.5 <= fair) { const to = fair; add({ id: 'cosmic-up', pri: 31, icon: '\u{1F319}', title: 'Last night\'s cosmic crowd was big and happy (' + R.games + ' games): charge ' + cosmicPlus(to) + ' for cosmic bowling', why: 'Night bowlers pay a little more for the lights and music. With your buzz and rating they think about ' + cosmicPlus(fair) + ' extra is fair; past that they grumble and fewer come.', act: { k: 'cosmic', to }, label: 'Make it ' + cosmicPlus(to), focus: focusOf(lanes[0]) }); }
+      } }
+
     // --- money trouble
     if (cash < 300) add({ id: 'low-cash', pri: 70, icon: '\u{1F4C9}', title: 'Cash is very low (' + money(cash) + '): hold off building and check ticket prices', why: 'Wages and upkeep come out at the end of every day. Raise prices a little on busy attractions, and do not buy anything you do not need.', act: null });
 
@@ -379,6 +386,7 @@
       case 'restore': return res(Sim.restore(s, act.id), 'Open again!');
       case 'renew': return res(Sim.renew(s, act.id), 'Replaced: good as new.');
       case 'promo': return res(Sim.runPromo(s, act.id), 'Buzz is up!');
+      case 'cosmic': return res(Sim.setCosmicPrice(s, act.to), 'Cosmic bowling is now ' + cosmicPlus(act.to) + ' a game.'); // the cosmic price (Dec 12 2026)
       case 'earn': return res(Sim.setEarn(s, act.key, act.on !== false), act.on === false ? 'Switched off.' : 'Switched on: see Data > Money for what it makes.'); // more ways to earn (Dec 10 2026)
       case 'ask': return res(Sim.answerAsk(s, act.id), 'Done: the guests noticed.');
       case 'policy': return res(Sim.setPolicy(s, act.key, true), 'Shoe deposit on: shoes come back now.');
@@ -686,6 +694,18 @@
     if (r.net >= 0) return 'You scraped a small profit.';
     if (r.net > -150) return 'A slightly soggy day in the red.';
     return 'Ouch. Today cost you real money.';
+  }
+  // the cosmic price in words (Dec 12 2026): "+$1", "+$2.50", "no extra"
+  function cosmicPlus(p) { p = +p || 0; return p <= 0 ? 'no extra' : '+$' + (p % 1 ? p.toFixed(2) : String(p)); }
+  // one line for the Money tab and the lane card: what it is, what the night crowd thinks is fair
+  function cosmicLine(s) {
+    const p = Sim.cosmicPrice(s), fair = Math.floor(Sim.cosmicFair(s) * 2) / 2;
+    return 'From ' + Sim.cosmicAt() + ' the lights go down and every lane game costs ' + (p > 0 ? cosmicPlus(p) + ' more' : 'the day price') + '. Night bowlers pay a little extra for it (more when buzz and rating are high, now about ' + cosmicPlus(fair) + '); past that they grumble and fewer come.';
+  }
+  // last night in one line, for the closing report: "🌙 Cosmic bowling: 9 games, $81 (+$2 a game brought $18)"
+  function cosmicNight(c) {
+    if (!c || !c.games) return '';
+    return '\u{1F319} Cosmic bowling: ' + c.games + ' game' + (c.games > 1 ? 's' : '') + ', ' + money(c.take) + (c.extra > 0 ? ' (' + cosmicPlus(c.price) + ' a game brought ' + money(c.extra) + ')' : '') + (c.pricey ? ' · ' + c.pricey + ' said too pricey' : '');
   }
   function tomorrowTip(s, r) {
     const b = advise(s).find(c => c.pri >= 30);
@@ -1034,7 +1054,7 @@
   const api = { ui, noteRestock, candidates, advise, best, dismiss, snooze, unsnoozeAll, perform, doIt, FALLBACK, remember, recent, again, earnPick,
     DTABS, tabVisible, visibleTabs, markSeen, checkUnlocks, showContractsButton,
     ICON, SEVWORD, triage, snoozeAlert, dismissAlert, groupOf,
-    guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, buildTip, compactBubble, pickBubbles, money,
+    guestMood, complaints, dayCash, wins, problems, summary, dayHeadline, tomorrowTip, dayReport, cosmicPlus, cosmicLine, cosmicNight, buildTip, compactBubble, pickBubbles, money,
     intents, hoverCard, ballLine, logEvent, trackDay, unfixed, dayJournal, newDay, dayFix, STAND_DEF, journal: jr, starChecklist, tourneyChecklist, ownerChecklist, plotChecklist, mapChecklist, checklistText,
     // Dec 8 2026: on fire vs next on your list, staff hand-offs, Your list, the Data screen's Fix it, the sorted closing report, celebrations
     onFire, handFor, ticker, todo, planIt, todoDo, todoRemove, alertFix, reportPlan, celebrationFor, milestone, MILESTONES,

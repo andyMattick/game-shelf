@@ -65,6 +65,19 @@ button.sq { padding: .4rem; min-width: 2.4rem; min-height: 2.4rem; }
 .stat .lbl { font-size: .66rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05rem; }
 .stat b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .stat.day { min-width: 8.2rem; } .stat.day .txt { flex: 1; }
+/* the clock in the top bar (Dec 12 2026, Andy: "a clock ... to know what time of day it is"): tabular numbers in a fixed
+   width so it never jiggles; the end of the day bar is cosmic bowling's purple, with a little moon where it starts */
+.stat.day { cursor: pointer; }
+.stat.day .clock { display: inline-block; min-width: 4.3em; margin-left: .3rem; font-size: 1rem; color: var(--ink); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.stat.day .clock small { font-size: .74em; font-weight: 800; }
+.stat.day .clock::before { content: '\00b7'; color: var(--muted); margin-right: .28rem; font-weight: 900; }
+.dbar { position: relative; }
+.stat.day .bar { background: linear-gradient(90deg, rgba(0, 0, 0, .45) 86%, rgba(122, 58, 214, .9) 86%); }
+.stat.day .bar i { position: relative; z-index: 1; }
+.moonmark { position: absolute; z-index: 2; left: 86%; top: 50%; width: .78rem; height: .78rem; margin: -.39rem 0 0 -.39rem; border-radius: 50%; background: #2a1840; box-shadow: 0 0 0 .1rem #2a1840, inset -.2rem -.06rem 0 0 #ffe27a; transform: rotate(-24deg); pointer-events: none; }
+.stat.day.cosmic { background: linear-gradient(100deg, rgba(60, 20, 110, .75), rgba(20, 8, 26, .45)); box-shadow: inset 0 .14rem .3rem rgba(0, 0, 0, .4), 0 0 .55rem rgba(190, 110, 255, .55); }
+.stat.day.cosmic .ic { color: #ffe27a; } .stat.day.cosmic .clock { color: #f3d7ff; text-shadow: 0 0 .4rem rgba(220, 140, 255, .8); }
+.stat.day.cosmic .bar i { background: #c77dff; }
 .bar { height: .5rem; background: rgba(0, 0, 0, .45); border-radius: .3rem; overflow: hidden; margin-top: .22rem; box-shadow: inset 0 .08rem .15rem rgba(0, 0, 0, .5); }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: .3rem; box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .45); }
 .rstars { font-size: .72rem; color: var(--accent); letter-spacing: .1rem; margin-left: .35rem; }
@@ -363,12 +376,19 @@ body.calm .chip-cash b { animation: none !important; }
   .stat .ic { width: 1.1rem; height: 1.1rem; }
   .stat b { font-size: .92rem; }
   .stat.day { min-width: 4.4rem; }
+  .stat.day { gap: .18rem; padding-left: .3rem; padding-right: .3rem; }
+  .stat.day .lbl b.clock { font-size: .82rem; min-width: 3.5em; margin-left: .2rem; } .stat.day .clock::before { content: none; }
+
+  .moonmark { width: .62rem; height: .62rem; margin: -.31rem 0 0 -.31rem; box-shadow: 0 0 0 .08rem #2a1840, inset -.16rem -.05rem 0 0 #ffe27a; }
   .stat .bar { height: .3rem; margin-top: .12rem; }
   #speeds { padding: .15rem; gap: .2rem; }
   #speeds button { min-width: 2.6rem; min-height: 2.6rem; padding: .2rem .35rem; }
   #topbar > button { font-size: 0; padding: .45rem .55rem; min-width: 2.6rem; min-height: 2.6rem; }
   #topbar > button::before { width: 1.25rem; height: 1.25rem; margin: 0 !important; }
   .card { width: min(100vw - 1rem, 40rem) !important; max-height: calc(100vh - 1rem) !important; padding: .9rem .9rem 1rem !important; }
+}
+@media (max-width: 520px) { /* upright phones: the clock says what the sun did, so the chip drops its icon and the top bar keeps its rows (Dec 12 2026) */
+  .stat.day > .ic { display: none; }
 }
 @media (max-width: 520px) {
   #topbar { flex-wrap: wrap; }
@@ -531,3 +551,13 @@ body.calm .savetick { transition: none; }
 .tmenu button.cont .ct-h { font-weight: 900; font-size: 1.3rem; }
 .tmenu button.cont .ct-d { font-size: .95rem; font-weight: 700; opacity: .95; }
 .keep-p { font-size: 1.02rem; line-height: 1.45; }
+/* the cosmic price control (Dec 12 2026): under every lane's price and in Data > Money */
+.cosctl { margin: .45rem 0 .25rem; padding: .4rem .55rem .5rem; border-radius: .75rem; background: linear-gradient(100deg, rgba(74, 26, 128, .6), rgba(32, 12, 52, .4)); box-shadow: inset 0 0 0 1px rgba(199, 125, 255, .4); }
+.cosctl .row b { color: #f3d7ff; font-variant-numeric: tabular-nums; }
+.cosctl input[type=range] { width: 100%; min-height: 2.2rem; accent-color: #c77dff; margin: .1rem 0; }
+.cosnote { font-size: .8rem; color: #ead9f7; line-height: 1.3; }
+.cosnote.over { color: #ffb36b; font-weight: 700; }
+.cosctl input[type=range]::-webkit-slider-thumb { background: #d6a2ff; box-shadow: inset 0 -.15rem 0 rgba(0, 0, 0, .25), 0 .14rem 0 #4b1a7a, 0 .3rem .45rem var(--shadow); }
+.cosctl input[type=range]::-moz-range-thumb { background: #d6a2ff; }
+.cosrow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: space-between; text-align: left; margin: 6px 0; padding: 6px 10px; border-radius: 10px; font-size: 14px; background: linear-gradient(100deg, rgba(74, 26, 128, .55), rgba(32, 12, 52, .35)); box-shadow: inset 0 0 0 1px rgba(199, 125, 255, .35); }
+.cosrow button { width: auto; min-height: 44px; padding: 2px 12px; }

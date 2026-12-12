@@ -1144,10 +1144,101 @@
     if (!o.last) { c.font = 'bold 11px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(25,8,35,.38)'; c.fillText('(unbuilt land: expand to build here)', Wp / 2, Hp - 70); }
   }
 
+  // ---- the wall clock (Dec 12 2026, Andy: "Can we put a clock in the bowling alley to know what time of day it is")
+  // A 1960s starburst clock over the lanes, in clay: gold rays tipped with bowling balls, a plum rim with an inked
+  // outline, a cream face with bold 12 / 3 / 6 / 9, a bowling-pin hour hand and a minute hand with a ball counterweight,
+  // an AM / PM window, and a purple arc on the dial for cosmic bowling (8:20 to 10). When the lights go down it turns
+  // black-light: a dark face, a neon rim, glowing hands and the arc lit up.
+  // o: { min: minutes since midnight (600 = 10 AM), cosFrom, cosTo: minutes, cosmic: 0..1, now, rays: bool, brand: bool }
+  function wallClock(c, cx, cy, R, o) {
+    o = o || {}; const f = clamp01(o.cosmic || 0), now = o.now || 0, ink = '#2a1840';
+    const mix = (a, b, t) => { const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), ch = (sh) => Math.round(((A >> sh) & 255) + (((B >> sh) & 255) - ((A >> sh) & 255)) * t); return '#' + ((1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0)).toString(16).slice(1); };
+    const ang = (m) => ((m / 60) % 12) / 12 * TAU - Math.PI / 2;
+    const neon = `hsl(${Math.round((now * 50) % 360)},95%,68%)`;
+    c.save();
+    // the wall bracket it hangs from
+    c.fillStyle = 'rgba(25,8,35,.35)'; rr(c, cx - R * 0.22 + 2, cy - R * 1.2 + 3, R * 0.44, R * 0.3, R * 0.08); c.fill();
+    c.fillStyle = '#c99a1a'; rr(c, cx - R * 0.22, cy - R * 1.2, R * 0.44, R * 0.3, R * 0.08); c.fill(); c.strokeStyle = ink; c.lineWidth = Math.max(1, R * 0.035); c.stroke();
+    dot(c, cx - R * 0.12, cy - R * 1.05, R * 0.04, '#7a5200'); dot(c, cx + R * 0.12, cy - R * 1.05, R * 0.04, '#7a5200');
+    // soft shadow on the wall
+    c.fillStyle = 'rgba(25,8,35,.32)'; ell(c, cx + R * 0.08, cy + R * 0.14, R * (o.rays === false ? 1.08 : 1.34), R * (o.rays === false ? 1.08 : 1.3)); c.fill();
+    // the starburst: 12 rays, long on the hours with a little bowling ball at the tip, short between
+    if (o.rays !== false) {
+      const gold = mix('#ffc23d', '#ff7ad9', f * 0.7), goldD = mix('#a86b00', '#7a1f8f', f);
+      for (let i = 0; i < 24; i++) { const a = i / 24 * TAU - Math.PI / 2, long = i % 2 === 0, L = R * (long ? 1.36 : 1.17), w = R * (long ? 0.085 : 0.06);
+        const px = Math.cos(a), py = Math.sin(a), qx = -py, qy = px, r0 = R * 0.9;
+        c.beginPath(); c.moveTo(cx + px * r0 + qx * w, cy + py * r0 + qy * w); c.lineTo(cx + px * L, cy + py * L); c.lineTo(cx + px * r0 - qx * w, cy + py * r0 - qy * w); c.closePath();
+        c.fillStyle = long ? gold : goldD; c.fill(); c.strokeStyle = ink; c.lineWidth = Math.max(0.8, R * 0.025); c.stroke();
+        if (long) { const bx = cx + px * (L + R * 0.02), by = cy + py * (L + R * 0.02), br = R * 0.075, bc = PALETTE[(i / 2) % PALETTE.length];
+          dot(c, bx, by, br + Math.max(0.6, R * 0.02), ink); dot(c, bx, by, br, f > 0.5 ? mix(bc, '#ffffff', 0.25) : bc); dot(c, bx - br * 0.3, by - br * 0.3, br * 0.3, 'rgba(255,255,255,.6)'); } }
+    }
+    // the rim: a plum clay ring with an inked edge, a highlight and a darker belly; neon at cosmic
+    if (f > 0) { c.save(); c.shadowColor = neon; c.shadowBlur = R * 0.5 * f; dot(c, cx, cy, R * 1.0, neon); c.restore(); }
+    dot(c, cx, cy, R + Math.max(1.2, R * 0.05), ink);
+    dot(c, cx, cy, R, mix('#6b4380', '#3a1660', f));
+    c.save(); c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.clip();
+    c.fillStyle = 'rgba(20,6,30,.3)'; ell(c, cx + R * 0.2, cy + R * 0.75, R * 0.95, R * 0.5); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.22)'; ell(c, cx - R * 0.35, cy - R * 0.62, R * 0.55, R * 0.22, -0.5); c.fill();
+    c.restore();
+    // the gold bezel and the face
+    const Rf = R * 0.8;
+    dot(c, cx, cy, Rf + R * 0.06, mix('#e2b33a', '#ff7ad9', f)); dot(c, cx, cy, Rf + R * 0.015, ink);
+    dot(c, cx, cy, Rf, mix('#fff3de', '#1d1035', f));
+    c.save(); c.beginPath(); c.arc(cx, cy, Rf, 0, TAU); c.clip();
+    c.fillStyle = mix('#ecd8b0', '#120a24', f); c.globalAlpha = 0.6; ell(c, cx + Rf * 0.25, cy + Rf * 0.95, Rf * 1.1, Rf * 0.55); c.fill(); c.globalAlpha = 1;
+    c.lineWidth = Math.max(0.6, R * 0.02); c.lineCap = 'round'; // thumbprints in the clay
+    for (let i = 0; i < 4; i++) { const px = cx + (hash(i * 7 + 3) - 0.5) * Rf * 1.1, py = cy + (hash(i * 11 + 5) - 0.5) * Rf * 1.1, pr = Rf * (0.08 + hash(i) * 0.08); c.strokeStyle = f > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(90,50,30,.10)'; c.beginPath(); c.arc(px, py, pr, hash(i + 2) * 6, hash(i + 2) * 6 + 3.2); c.stroke(); }
+    c.restore();
+    // cosmic bowling's arc on the dial, with a little moon where it starts
+    if (o.cosFrom !== undefined) {
+      const a0 = ang(o.cosFrom), a1 = ang(o.cosTo === undefined ? 1320 : o.cosTo), rr0 = Rf * 0.86;
+      c.save(); c.lineCap = 'round'; c.lineWidth = R * 0.13;
+      if (f > 0) { c.shadowColor = '#c77dff'; c.shadowBlur = R * 0.35 * f; }
+      c.strokeStyle = f > 0 ? mix('#b06cff', '#e2a8ff', f) : 'rgba(122,58,214,.75)'; c.beginPath(); c.arc(cx, cy, rr0, a0, a1); c.stroke(); c.restore();
+      const mx = cx + Math.cos(a0) * rr0, my = cy + Math.sin(a0) * rr0, mr = R * 0.1;
+      dot(c, mx, my, mr + Math.max(0.6, R * 0.02), ink); dot(c, mx, my, mr, '#ffe27a'); dot(c, mx + mr * 0.45, my - mr * 0.25, mr * 0.82, f > 0.5 ? '#2a1450' : '#7a3ad6');
+    }
+    // minute pips, hour bars, and bold 12 / 3 / 6 / 9
+    const tick = mix('#5a3a6e', '#7bf7ff', f);
+    for (let i = 0; i < 60; i++) { if (i % 5 === 0) continue; const a = i / 60 * TAU; dot(c, cx + Math.sin(a) * Rf * 0.9, cy - Math.cos(a) * Rf * 0.9, Math.max(0.5, R * 0.018), tick); }
+    c.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { if (i % 3 === 0) continue; const a = i / 12 * TAU, r1 = Rf * 0.92, r2 = Rf * 0.74; c.strokeStyle = tick; c.lineWidth = Math.max(1, R * 0.06); c.beginPath(); c.moveTo(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1); c.lineTo(cx + Math.sin(a) * r2, cy - Math.cos(a) * r2); c.stroke(); }
+    const fs = Math.max(6, R * 0.34), num = mix('#4a2560', '#9ff8ff', f);
+    c.save(); if (f > 0) { c.shadowColor = '#7bf7ff'; c.shadowBlur = R * 0.2 * f; }
+    c.font = '900 ' + fs + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = num;
+    for (const [n, a] of [[12, 0], [3, 0.25], [6, 0.5], [9, 0.75]]) { const t = a * TAU, rr1 = Rf * 0.66; c.fillText(String(n), cx + Math.sin(t) * rr1, cy - Math.cos(t) * rr1 + fs * 0.04); }
+    c.restore();
+    // AM / PM window and the maker's name
+    const min = o.min === undefined ? 600 : o.min, pm = min >= 720;
+    if (R >= 18) { const ww = R * 0.46, wh = R * 0.2, wy = cy - Rf * 0.36; c.fillStyle = f > 0.5 ? '#2a1450' : '#5a3a6e'; rr(c, cx - ww / 2, wy - wh / 2, ww, wh, wh * 0.4); c.fill(); c.strokeStyle = ink; c.lineWidth = Math.max(0.6, R * 0.02); c.stroke();
+      c.font = '900 ' + Math.max(5, wh * 0.78) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f > 0.5 ? '#ffe27a' : '#ffd23f'; c.fillText(pm ? 'PM' : 'AM', cx, wy + wh * 0.06); }
+    if (o.brand !== false && R >= 26) { c.font = '800 ' + Math.max(4, R * 0.11) + 'px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = f > 0.5 ? 'rgba(220,180,255,.75)' : 'rgba(90,58,110,.75)'; c.fillText('PINWHEEL', cx, cy + Rf * 0.36); }
+    c.textBaseline = 'alphabetic';
+    // the hands: a bowling-pin hour hand, a long minute hand with a bowling-ball counterweight
+    const ah = ang(min), am = ((min % 60) / 60) * TAU - Math.PI / 2, glow = f > 0;
+    { const L = Rf * 0.56, ux = Math.cos(ah), uy = Math.sin(ah), vx = -uy, vy = ux, P = (d, w) => [cx + ux * d + vx * w, cy + uy * d + vy * w];
+      const prof = [[-0.12, 0.05], [0.05, 0.1], [0.35, 0.16], [0.6, 0.12], [0.72, 0.07], [0.82, 0.08], [0.95, 0.07], [1.02, 0]];
+      c.save(); if (glow) { c.shadowColor = '#ffffff'; c.shadowBlur = R * 0.25 * f; }
+      c.beginPath(); prof.forEach(([d, w], i) => { const [x, y] = P(d * L, w * R); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); for (let i = prof.length - 2; i >= 0; i--) { const [x, y] = P(prof[i][0] * L, -prof[i][1] * R); c.lineTo(x, y); } c.closePath();
+      c.fillStyle = glow ? '#fdfdff' : '#fffaf0'; c.fill(); c.strokeStyle = ink; c.lineWidth = Math.max(0.8, R * 0.03); c.stroke(); c.restore();
+      for (const d of [0.63, 0.69]) { const [x1, y1] = P(d * L, 0.11 * R), [x2, y2] = P(d * L, -0.11 * R); c.strokeStyle = '#e63946'; c.lineWidth = Math.max(0.8, R * 0.035); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); } }
+    { const L = Rf * 0.78, ux = Math.cos(am), uy = Math.sin(am), vx = -uy, vy = ux, w = R * 0.075, br = R * 0.095; // the minute hand ends in a little bowling ball
+      c.save(); if (glow) { c.shadowColor = '#7bf7ff'; c.shadowBlur = R * 0.3 * f; }
+      c.beginPath(); c.moveTo(cx - ux * R * 0.12 + vx * w * 0.6, cy - uy * R * 0.12 + vy * w * 0.6); c.lineTo(cx + ux * (L - br) + vx * w * 0.35, cy + uy * (L - br) + vy * w * 0.35); c.lineTo(cx + ux * (L - br) - vx * w * 0.35, cy + uy * (L - br) - vy * w * 0.35); c.lineTo(cx - ux * R * 0.12 - vx * w * 0.6, cy - uy * R * 0.12 - vy * w * 0.6); c.closePath();
+      c.fillStyle = glow ? '#7bf7ff' : '#4a2560'; c.fill(); c.strokeStyle = glow ? '#ffffff' : ink; c.lineWidth = Math.max(0.6, R * 0.02); c.stroke(); c.restore();
+      const bx = cx + ux * L, by = cy + uy * L; dot(c, bx, by, br + Math.max(0.6, R * 0.022), glow ? '#ffffff' : ink); dot(c, bx, by, br, glow ? '#ff4fd8' : '#2f5fb8'); dot(c, bx - br * 0.35, by - br * 0.35, br * 0.28, 'rgba(255,255,255,.55)');
+      for (const [hx, hy] of [[-0.3, 0.05], [0.1, -0.35], [0.32, 0.12]]) dot(c, bx + hx * br, by + hy * br, br * 0.16, ink); }
+    // the centre cap and the glass
+    dot(c, cx, cy, R * 0.09, ink); dot(c, cx, cy, R * 0.065, '#e2b33a'); dot(c, cx - R * 0.02, cy - R * 0.02, R * 0.025, '#fff3c4');
+    c.save(); c.beginPath(); c.arc(cx, cy, Rf, 0, TAU); c.clip(); c.fillStyle = f > 0.5 ? 'rgba(200,160,255,.10)' : 'rgba(255,255,255,.22)';
+    c.beginPath(); c.moveTo(cx - Rf * 0.95, cy - Rf * 0.1); c.quadraticCurveTo(cx - Rf * 0.6, cy - Rf * 0.95, cx + Rf * 0.25, cy - Rf * 0.98); c.quadraticCurveTo(cx - Rf * 0.35, cy - Rf * 0.6, cx - Rf * 0.95, cy - Rf * 0.1); c.fill(); c.restore();
+    c.restore();
+  }
+
   root.Clay = K; Object.assign(K, {
     watch: null, // tests only: watch(kind, ctx, x, y, o) is told of every bowler and pin drawn
     hash, shade, rr, ell, jit, tq, blob, lane, laneSprite, pin, ball, lights, person, tablet, setCalm(v) { calm = !!v; },
     PIN_POS, PIN_KEEP, bowler, bowlScene, sliceTimeline, pinPlan, pinsAt, ballAt, trail, hood, sweepBar, puff, sparkle, burst, confetti, shout,
-    item, mini, staff, pigeon, litter, bit, ghost, badge, bubble, broken, wear, floor, boarded, flooded, sitFloor, plank, lgrad,
+    item, mini, staff, pigeon, litter, bit, ghost, badge, bubble, broken, wear, floor, boarded, flooded, sitFloor, plank, lgrad, wallClock,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

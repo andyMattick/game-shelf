@@ -1,6 +1,6 @@
 {
  "game": "pinwheel",
- "made": "2026-12-11",
+ "made": "2026-12-12",
  "api": "api.js",
  "load": [
   "src/scoring.js",
@@ -15,6 +15,7 @@
   "auto",
   "ball",
   "callin",
+  "cosmic",
   "declinead",
   "earn",
   "fillholes",
@@ -55,26 +56,26 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 205,
+   "steps": 214,
    "over": true,
-   "finalHash": "ee41186a",
-   "kb": 73
+   "finalHash": "b06819a7",
+   "kb": 74
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 147,
+   "steps": 152,
    "over": true,
-   "finalHash": "a8b3855f",
-   "kb": 58
+   "finalHash": "de69656d",
+   "kb": 77
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 111,
+   "steps": 112,
    "over": true,
-   "finalHash": "05c01497",
-   "kb": 97
+   "finalHash": "87e0fb00",
+   "kb": 98
   }
  ]
 }
