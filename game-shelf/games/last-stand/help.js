@@ -41,7 +41,7 @@
 <li><b>Fighters</b> (2 moves): cheap and quick. In a safe house (a neighborhood you hold), underground, or in rubble they hide: aliens can't hit them unless they search that space. They barricade, rig spaces to blow, collapse tunnels and lead summits.</li>
 <li><b>Technicals</b> (armed trucks, 2 moves): hit hard, easy to spot, slow in rubble.</li>
 <li><b>Scouts</b> (drones, 3 moves, flying): they look into the spaces next to them, for link nodes and, against hidden aliens, for the aliens themselves.</li>
-<li><b>Tighter movement</b> (a setup option, off unless you pick it): ${TIGHT_LINE.replace(/^R/, 'r').replace(/\.$/, '')}. The aliens pay 2 for tunnels and bridges too, and any unit can always take one step. When you pick troops, the map shows a <b>2</b> on each tunnel and bridge and a <b>✋</b> where they would have to stop.</li>
+<li><b>Tighter movement</b> (on in every war unless you pick <b>Open movement</b> under Movement in setup): ${TIGHT_LINE.replace(/^R/, 'r').replace(/\.$/, '')}. The aliens pay 2 for tunnels and bridges too, and any unit can always take one step. When you pick troops, the map shows a <b>2</b> on each tunnel and bridge and a <b>✋</b> where they would have to stop.</li>
 <li><b>Breaching</b> a wall (2 fighters, or a Technical, at one end of the walled road): it comes down at the end of the round if they still stand there and no aliens do. The rubble may hurt one of the crew. A wall shuts its road for everyone but the aliens who built it.</li>
 <li><b>Going dark</b> (any unit carries the word, for its whole city): radios, screens and signals off. Nothing in that city can be hijacked and hijacked gear there is freed, but while it lasts the city shares no intel, gets no Rally troops and its tower doesn't work. Light it up again with the same order.</li>
 </ul>
@@ -75,7 +75,7 @@
 <h3>Winning</h3>
 <p>A city <b>falls</b> when its race reaches its goal. A city is <b>freed</b> when you drive its race out: every mission in that city loosens their grip (${R.DIFF.medium.grip} missions on medium). The <b>survival clock</b> starts at round ${R.MODES.hold.clock}: each mission (a pen broken open, a gathering point routed, a node destroyed) brings it a round closer; each city cut off pushes it a round further away. When it runs out, the war is scored:</p>
 <ul>${Object.keys(R.LEVELS).map(k => `<li><b>${R.LEVELS[k].name}</b>: ${R.LEVELS[k].line}</li>`).join('')}</ul>
-<p>War modes: ${Object.keys(R.MODES).map(k => `<b>${R.MODES[k].name}</b>: ${R.MODES[k].line}`).join(' ')} Difficulty sets how many aliens land each round. An alien can win its city and still lose the war.</p>
+<p>War modes: ${Object.keys(R.MODES).map(k => `<b>${R.MODES[k].name}</b>: ${R.MODES[k].line}`).join(' ')} With Tighter movement, Total war's clock is ${R.MODES.total.tight.clock} rounds, their grip starts looser still and they land 1 more a round (with Open movement: ${R.MODES.total.clock} rounds). Difficulty sets how many aliens land each round. An alien can win its city and still lose the war.</p>
 <h3>Fair play</h3>
 <p>When the war ends, every alien opens its sealed race, nodes and trait values, and the game checks that nobody did anything their race can't do, fought against its own values, moved its meter or took a bonus wrongly, answered a Share intel wrongly, or hid a node it was asked about.</p>`;
   }
@@ -410,6 +410,41 @@
     for (const s in cs.land || {}) { const L = cs.land[s], c = st.seats[s].c, units = ['g', 'h', 'f'].filter(k => L.u[k]).map(k => pl(L.u[k], R.UNIT.alien[k].one, R.UNIT.alien[k].name.toLowerCase())).join(', '); out.push({ who: 'aliens', s: +s, c, name: `Aliens land: ${L.name}`, effect: `${units || 'nobody'} ${['g', 'h', 'f'].reduce((n, k) => n + (L.u[k] || 0), 0) === 1 ? 'lands' : 'land'} in secret at their big buildings or ground they hold.${L.disguise ? ' With a disguise: no marks this round.' : ''}`, where: E.CITY(st, c).name, when: 'The aliens\' card: it plays itself.', auto: true }); }
     return out;
   }
+  // ---------- every card explains itself (Andy, Dec 12, 2026: "i see 8 cards there, but not sure what they do") ----------
+  // For each card this round, in cardsPlayed's order (guerrilla cards, city events, landings), from the viewer's side:
+  //   tag: "Your move: …" when the viewer plays it, else "Plays itself: nothing to do"; when: now / when everyone has
+  //   placed / at the battles / end of the round; helps: whom it helps or hurts; yours: the viewer plays it.
+  const WIDE_EVENTS = ['storm', 'blackout', 'curfew', 'calm'];
+  function cardFacts(st, viewer) {
+    const out = [], cs = st.cards; if (!cs) return out; const human = viewer === HUMAN;
+    const uw = (u, side) => ['g', 'h', 'f'].filter(k => u && u[k]).map(k => pl(u[k], (side === 'h' ? R.UNIT.human : R.UNIT.alien)[k].one, (side === 'h' ? R.UNIT.human : R.UNIT.alien)[k].name.toLowerCase())).join(' and ');
+    for (const g of cs.guer || []) {
+      const mine = human && (g.kind === 'rally' || g.kind === 'city');
+      const tag = mine ? (g.kind === 'rally' ? `Your move: place ${uw(g.u, 'h')}` : `Your move: pick the spot for ${uw(g.u, 'h')}`) : human ? 'Plays itself: nothing to do' : "The resistance's card: nothing for you to do";
+      const when = mine ? 'Now: in the Place troops step.' : g.id === 'ambush' ? 'At the battles: their first battle this round.' : g.kind === 'zone' || g.kind === 'roll' ? 'When everyone has placed.' : g.id === 'intel' ? 'When everyone has placed.' : 'This round.';
+      const helps = human ? (g.id === 'intel' ? 'Helps you: clues about the aliens there.' : g.id === 'ambush' ? 'Helps you: you strike first in your first battle.' : `Helps you: ${uw(g.u, 'h') || 'more troops'}${g.kind === 'zone' || g.kind === 'roll' ? ', and if aliens stand there they are ambushed at once' : ''}.`) : (g.id === 'intel' ? 'Hurts you: they learn about your race.' : g.id === 'ambush' ? 'Hurts you: the resistance strikes first in its first battle.' : `Helps the resistance: ${uw(g.u, 'h') || 'more troops'}${(g.kind === 'zone' || g.kind === 'roll') && g.c === (st.seats[viewer] || {}).c ? '; if your units stand there, they are ambushed at once' : ''}.`);
+      out.push({ tag, when, helps, yours: mine, auto: !mine });
+    }
+    for (const ev of cs.ev || []) if (ev) {
+      const wide = WIDE_EVENTS.includes(ev.id), mineCity = !human && (st.seats[viewer] || {}).c === ev.c;
+      const when = wide ? 'Now: all this round.' : ev.id === 'crash' ? 'When everyone has placed; hold the space at the end of the round to strip it.' : 'When everyone has placed.';
+      const who = ev.good === true ? (human ? 'Helps you.' : mineCity ? 'Helps the resistance in your city.' : 'Helps the resistance.') : ev.good === false ? (human ? 'Hurts you.' : mineCity ? 'Hurts the resistance in your city.' : 'Hurts the resistance.') : 'Either side: it depends who stands there.';
+      const helps = ev.id === 'storm' ? 'Either side: nothing flies there, flyers and scouts on both sides stay put.' : ev.id === 'calm' ? 'Nobody: a quiet night.' : who;
+      out.push({ tag: human ? 'Plays itself: nothing to do' : 'Plays itself: nothing for you to do', when, helps, yours: false, auto: true });
+    }
+    for (const s in cs.land || {}) {
+      const L = cs.land[s], me = +s === viewer, n = ['g', 'h', 'f'].reduce((a, k) => a + (L.u[k] || 0), 0);
+      out.push({ tag: me ? `Your move: land ${uw(L.u, 'a') || 'nobody'}` : human ? 'Plays itself: nothing to do' : "Another race's card: nothing for you to do",
+        when: me ? 'Now: in the Place step, in secret.' : 'Now: they land in secret while everyone places.',
+        helps: me ? `Helps you: ${n} more in your city.` : human ? `Hurts you: ${n} more aliens in ${E.CITY(st, st.seats[s].c).name}.` : `Helps another race: ${n} more in ${E.CITY(st, st.seats[s].c).name}.`, yours: me, auto: !me });
+    }
+    return out;
+  }
+  // what a played card changed on the board: the radio log's lines about it this round (empty: nothing yet)
+  function cardChanged(st, c, at, name) {
+    const sp = c != null && at != null ? E.CITY(st, c).spaces[at] : null;
+    return (st.log || []).filter(l => l.r === st.round && (l.k === 'card' || l.k === 'event') && (l.c == null || l.c === c) && ((name && l.t.indexOf(name) === 0) || (sp && l.t.includes(sp.name)))).map(l => l.t).slice(-3);
+  }
   // ---------- survivors ----------
   const SURVIVORS = { what: 'Search for survivors: people hide in rubble and gutted buildings. Your fighters or scout there look for them; whoever you find may be a witness, a clue for the Field Guide.', how: 'Tap your troops in the rubble, then 🔎 Search.', risk: 'They stay put this round (in rubble, fighters stay hidden). Once per place, and never with aliens on it.' };
   // ---------- the Field Guide: the evidence behind every crossed-out value, and what a trait unlocks ----------
@@ -493,7 +528,7 @@
   function pickWarning(st, c, s, f, v) { const e = (st.guide[c] || {})[s]; if (!e || v == null) return null; if (((e.fs || {})[f] || []).includes(v)) { const ev = evidence(st, c, s, f, v, { single: true }); return `Careful: ${ev.text.replace(/^Unconfirmed tip: /, 'a tip says it isn\'t this. ')}`; } return null; }
 
   const H = { valueName, fieldLine, planWarnings, rulesHTML, advice, intents, whyNot, TOUR, ACH,
-    strengthOf, needSeen, groupStrength, stackStrength, unitCard, unitsWords, attackPreview, moveWhy, reachInfo, threats, TIGHT_LINE, notWhat, EFFECT_WORDS, howToFind, battleWhy, battleModel, cardsPlayed, SURVIVORS, evidence, payoff, GUIDE_INTRO, pickWarning };
+    strengthOf, needSeen, groupStrength, stackStrength, unitCard, unitsWords, attackPreview, moveWhy, reachInfo, threats, TIGHT_LINE, notWhat, EFFECT_WORDS, howToFind, cardFacts, cardChanged, battleWhy, battleModel, cardsPlayed, SURVIVORS, evidence, payoff, GUIDE_INTRO, pickWarning };
   root.LSHelp = H;
   if (typeof module !== 'undefined' && module.exports) module.exports = H;
 })(typeof window !== 'undefined' ? window : globalThis);

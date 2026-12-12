@@ -319,7 +319,12 @@
   /* buildPlace(st, s, V, choice): the plan an alien seat seals for the place step, from what it chose:
    * { place: [[k, at, n]], nodeAt: [spaces] (round 1), surge, disguise, pen, turn, spread, claim }.
    * Returns { plan, salt, pend }. Used by the bot and by the screen when a person plays an alien race. */
+  // the alien bot's own choices for a step (what an alien player's advisors explain, one piece at a time): the bot runs as
+  // usual, and the builder hands back the choices instead of building (so following them all builds the bot's own plan)
+  let grabCh = false;
+  function alienChoices(st, s, V, kind) { grabCh = true; try { const r = alienPlan(st, s, V, kind); return r && r.ch ? r.ch : null; } finally { grabCh = false; } }
   function buildPlace(st, s, V, ch) {
+    if (grabCh) return { ch: JSON.parse(JSON.stringify(ch)) };
     const seat = st.seats[s], c = seat.c, C = CITY(st, c), D = R.races[V.race], salt = E.vsalt(V, 'seal', st.round, 'place');
     if (ch.claim) return { plan: { claim: ch.claim }, salt, pend: null };
     // the progress meter (towards its own motive) and the bonus (did its reward fire last round?): always honest
@@ -476,6 +481,7 @@
    * themselves: into a space with humans in sight, or claiming one) and sealed secret moves.
    * Returns { plan, salt, pend }. Used by the bot and by the screen. */
   function buildOrders(st, s, V, ch) {
+    if (grabCh) return { ch: JSON.parse(JSON.stringify(ch)) };
     const seat = st.seats[s], c = seat.c, C = CITY(st, c), salt = E.vsalt(V, 'seal', st.round, 'plan');
     if (seat.hidden) {
       const strikes = [], units = [], surf = {}, byTarget = new Map(), mv = new Map(ch.moves.map(m => [m.id, m]));
@@ -538,7 +544,7 @@
     return { a: { t: 'answer', ans }, pend };
   }
 
-  const Bots = { sharePicks, decide, botAction, cityNeed, buildPlace, buildOrders, humanPlan, alienPlan, supplyLeft, surgeNow };
+  const Bots = { alienChoices, sharePicks, decide, botAction, cityNeed, buildPlace, buildOrders, humanPlan, alienPlan, supplyLeft, surgeNow };
   root.LSBots = Bots;
   if (typeof module !== 'undefined' && module.exports) module.exports = Bots;
 })(typeof window !== 'undefined' ? window : globalThis);

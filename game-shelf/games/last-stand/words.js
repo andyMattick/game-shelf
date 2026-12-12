@@ -182,6 +182,7 @@
     { id: 'cutoff', by: ['cutoff'], t: 'Cut off: that city lost its line out or its tower. Retake the tower or a gateway.' },
     { id: 'site', by: ['site', 'strip'], t: 'They are building a Spire. Ambush their haulers on the roads, or stand on the site alone to wreck it.' },
     { id: 'witness', by: ['witness'], t: 'A witness: someone you rescued saw them up close. Their clue is in the Field Guide. Rescues pay twice.' },
+    { id: 'cards', by: ['cards'], t: 'The deal: each round 8 cards turn face up (alien landings, city events, and 2 for you). Only cards tagged "Your move" need you; the rest play themselves. Tap any card to see what it does.' },
     { id: 'advisors', by: ['ui:advisors'], t: 'Your advisors suggest moves. Do it sets the move up; you still press Done. They can be wrong.' }
   ];
 

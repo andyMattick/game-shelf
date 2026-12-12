@@ -26,7 +26,7 @@
     picks: {}, guideCity: null, tour: null, hover: -1, lastRender: 0, R3: null, fogLift: {}, flash: {},
     advI: 0, advKey: '', advDone: new Set(), advSkip: new Set(), cardsSeen: {}, sumFx: [], sumShown: 0, simple: store.get('ls:simpleMap', false), tipsSeen: store.get('ls:tips', {}), tipQ: []
   };
-  window.__ls = { S, E, B, R, H, W, ADV, get zoom() { return Z; }, get advise() { return advisorList; }, get doIt() { return doAdvice; }, get summary() { return showSummary; }, get easyMerge() { return easyMerge; }, get commit() { return commit; }, get act() { return actFor; }, get refresh() { return refresh; }, get auto() { return autoDraft; }, get seal() { return sealDraft; }, get guide() { return fieldGuide; }, get overview() { return overview; }, get play() { return play; }, load: loadWar };
+  window.__ls = { S, E, B, R, H, W, ADV, get zoom() { return Z; }, get advise() { return advisorList; }, get doIt() { return doAdvice; }, get summary() { return showSummary; }, get easyMerge() { return easyMerge; }, get commit() { return commit; }, get cardReader() { return cardReader; }, get act() { return actFor; }, get refresh() { return refresh; }, get auto() { return autoDraft; }, get seal() { return sealDraft; }, get guide() { return fieldGuide; }, get overview() { return overview; }, get play() { return play; }, load: loadWar };
   // tests and screenshots: open a given war (its state and the vaults this device would hold) as a one-device game
   function loadWar(st, vaults, viewer, setupX) { Snd.unlock(); S.paused = false; S.mode = 'bots'; S.setup = setupX || { easy: null }; S.game = E.migrate(st); S.vaults = vaults || {}; S.drafts = {}; S.room = null; S.doc = null; S.viewer = viewer || 0; S.game.seats.forEach((p, i) => { p.bot = i !== S.viewer; }); for (const k in S.vaults) S.vaults[k] = E.vaultSync(S.game, S.vaults[k]); S.city = S.viewer ? S.game.seats[S.viewer].c : 0; newGameReset(); showGame(); saveLocal(); pump(); }
   const prof = Object.assign({ name: '' }, store.get('arcade:profile', {}));
@@ -37,7 +37,7 @@
   $('#myName').value = prof.name || '';
   $('#myName').addEventListener('input', e => { prof.name = e.target.value.trim(); store.set('arcade:profile', Object.assign(store.get('arcade:profile', {}), { name: prof.name })); });
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'pass', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
-  const setup = Object.assign({ side: 0, mode: 'hold', diff: 'medium' }, store.get('ls:setup', {}));
+  const setup = Object.assign({ side: 0, mode: 'hold', diff: 'medium', tight: 1 }, store.get('ls:setup', {}));   // Tighter movement: on by default (Andy, Dec 12, 2026)
   const saveSetup = () => store.set('ls:setup', setup);
   function picks(box, items, cur, on) {
     box.innerHTML = '';
@@ -47,7 +47,7 @@
     picks($('#sidePick'), [[0, 'The resistance', 'Hold three cities against three unknown alien races.'], [1, 'An alien race', 'Take one city for your race. You learn which race when the war starts.']], setup.side ? 1 : 0, k => { setup.side = k; saveSetup(); renderTitle(); });
     picks($('#modePick'), Object.keys(R.MODES).map(k => [k, R.MODES[k].name, R.MODES[k].line]), setup.mode, k => { setup.mode = k; saveSetup(); renderTitle(); });
     picks($('#diffPick'), [['easy', 'Easy', 'Fewer landings; a longer clock to hold.'], ['medium', 'Medium', 'The war as designed.'], ['hard', 'Hard', 'More landings each round.']], setup.diff, k => { setup.diff = k; saveSetup(); renderTitle(); });
-    picks($('#movePick'), [[0, 'Open movement', 'Every road, tunnel and bridge costs 1 move.'], [1, 'Tighter movement', H.TIGHT_LINE]], setup.tight ? 1 : 0, k => { setup.tight = k; saveSetup(); renderTitle(); });
+    picks($('#movePick'), [[1, 'Tighter movement', 'The default. ' + H.TIGHT_LINE], [0, 'Open movement', 'The old way: every road, tunnel and bridge costs 1 move, and nothing stops your troops early. Pick this to turn Tighter movement off.']], setup.tight ? 1 : 0, k => { setup.tight = k; saveSetup(); renderTitle(); });
   }
   renderTitle();
   // one device: four seats, each a person or a bot
@@ -100,7 +100,7 @@
     Snd.unlock();
     const seed = (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4e9)) | 0;
     const easy = !!(extra && extra.easy), wm = easy ? 'hold' : setup.mode, wd = easy ? 'easy' : setup.diff;
-    const tight = !!setup.tight;   // Tighter movement: a setup option, off by default (Easy start keeps your choice)
+    const tight = !!setup.tight;   // Tighter movement: on by default; Open movement turns it off (Easy start keeps your choice)
     const w = E.newWar(Object.assign({ seed, seats, mode: wm, diff: wd, dealKey: randKey() }, easy ? { races: EASY_RACES } : {}, tight ? { tight: true } : {}));
     store.set('ls:games', (store.get('ls:games', 0) || 0) + 1);
     S.mode = mode; S.game = w.st; S.vaults = w.vaults; S.drafts = {}; S.setup = { seats, mode: wm, diff: wd, tight, easy: easy ? { focus: 0 } : null }; S.room = null; S.doc = null;
@@ -568,6 +568,7 @@
       if (ui.warn && ui.warn[x]) svg += `<g transform="translate(${p.x - 7.2} ${p.y - 5.6})" pointer-events="none" class="warnmk"><circle r="2.5" fill="#ffd27a" stroke="#0b111b" stroke-width=".5"/><text x="0" y="1.15" font-size="3.4" text-anchor="middle" font-weight="900" fill="#1c1204">!</text></g>`;
       if (S.viewer === HUMAN && R.WITNESS && R.WITNESS.search.on.includes(sp.t) && !sp.wsr && cs.status === 'fight' && E.humansAt(st, c, x).some(u => R.WITNESS.search.kinds.includes(u.k)) && !E.aliensAt(st, c, x).length) svg += `<g transform="translate(${p.x + 6.6} ${p.y - 5.6})" pointer-events="none"><circle r="2.5" fill="#fff6dc" stroke="#7a4e0a" stroke-width=".5"/><text x="0" y="1.1" font-size="2.9" text-anchor="middle">🔎</text></g>`;
       if (S.sel && S.sel.c === c && S.sel.at === x) svg += `<ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="9" ry="6" fill="none" stroke="#ffd27a" stroke-width="1.4" pointer-events="none"/>`;
+      if (S.cardLit && S.cardLit.c === c && S.cardLit.at === x) svg += `<g pointer-events="none" class="cardlit"><ellipse cx="${p.x}" cy="${p.y + 0.4}" rx="10.5" ry="7" fill="#ffd27a" fill-opacity=".18" stroke="#ffd27a" stroke-width="1.4" class="fx-ring"/><text x="${p.x}" y="${p.y - 8.6}" font-size="4.2" text-anchor="middle">📍</text></g>`;
       if (S.beat && S.beat.c === c && S.beat.at === x) svg += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="none" stroke="#ff5a4a" stroke-width="1.2" class="fx-ring" pointer-events="none"/>`;
       svg += `</g>`;
     }
@@ -608,7 +609,7 @@
       const x = +g.dataset.x;
       g.addEventListener('click', () => onTap(x));
       g.addEventListener('contextmenu', e => { e.preventDefault(); showCard(x); });
-      let lp = null; g.addEventListener('touchstart', e => { clearTimeout(lp); if (e.touches.length > 1) return; lp = setTimeout(() => { if (Z.busy()) return; lp = 'done'; showCard(x); }, 520); }, { passive: true }); g.addEventListener('touchmove', e => { if (lp !== 'done' && (e.touches.length > 1 || Z.busy())) { clearTimeout(lp); lp = null; } }, { passive: true }); g.addEventListener('touchend', e => { if (lp === 'done') e.preventDefault(); clearTimeout(lp); lp = null; });
+      let lp = null, lp0 = null; g.addEventListener('touchstart', e => { clearTimeout(lp); if (e.touches.length > 1) return; lp0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; lp = setTimeout(() => { if (Z.busy() || S.attackAsk != null) return; lp = 'done'; showCard(x); }, 520); }, { passive: true }); g.addEventListener('touchmove', e => { if (lp !== 'done' && (e.touches.length > 1 || Z.busy() || (lp0 && Math.hypot(e.touches[0].clientX - lp0.x, e.touches[0].clientY - lp0.y) > 9))) { clearTimeout(lp); lp = null; } }, { passive: true }); g.addEventListener('touchend', e => { if (lp === 'done') e.preventDefault(); clearTimeout(lp); lp = null; });
       g.addEventListener('mouseenter', () => { if (matchMedia('(hover:hover)').matches) showCard(x, true); }); g.addEventListener('mouseleave', () => { if (S.hover === x) hideCard(); });
     });
     renderTokens(st, c);
@@ -637,15 +638,15 @@
       const base = W.label(p.name), L = st.lines.find(l => (l.a === c || l.b === c) && C.gw[l.t] === x), texts = L ? [base + ' → ' + E.CITY(st, L.a === c ? L.b : L.a).short, base] : [base];
       const below = illus ? 8.3 : 8.6, above = illus ? -(({ big: 13, relay: 12.5, strong: 8, gate: p.gw === 'hwy' ? 9.5 : 5, under: 6.5, hood: 5 }[p.kind] || 8) + 1.2) : -7.4, h = fs * 1.15;
       let pick = null, t = texts[0], best = null;
-      const cost = (b, own) => boxes.reduce((n, q) => n + (!(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2) ? (q.tok ? 10 : 3) : 0), 0) + plates.reduce((n, q, i) => n + ((q.art != null ? q.art !== own : i !== own) && !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2) ? 2 : 0), 0);
+      const cost = (b, own) => boxes.reduce((n, q) => n + (!(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2) ? (q.lbl ? 12 : q.tok ? 10 : 3) : 0), 0) + plates.reduce((n, q, i) => n + ((q.art != null ? q.art !== own : i !== own) && !(b.x2 < q.x1 || b.x1 > q.x2 || b.y2 < q.y1 || b.y1 > q.y2) ? 2 : 0), 0);
       for (const tt of texts) {
-        const w = tt.length * fs * 0.52 + 1;
+        const w = tt.length * fs * 0.56 + 1;   // a little room to spare: a fallback font runs wider than Barlow
         const cands = [[0, below], [0, above], [w * 0.35, below], [-w * 0.35, below], [w * 0.35, above], [-w * 0.35, above], [w * 0.65, below], [-w * 0.65, below], [0, below + 3], [0, above - 3], [w * 0.5, below + 3], [-w * 0.5, below + 3], [w * 0.5, above - 3], [-w * 0.5, above - 3], [0, below + 6], [0, above - 6], [w * 0.5 + 8, 2], [-w * 0.5 - 8, 2], [w * 0.65, below + 6], [-w * 0.65, below + 6]];
         for (const [dx, dy] of cands) { const cx = Math.max(-3 + w / 2, Math.min(103 - w / 2, p.x + dx)), cy = Math.max(-3.4 + h * 0.8, Math.min(103.4 - h * 0.25, p.y + dy)), b = { x1: cx - w / 2, x2: cx + w / 2, y1: cy - h * 0.8, y2: cy + h * 0.25 }, k = cost(b, x); if (!k) { pick = { x: cx, y: cy, b }; break; } if (!best || k < best.k) best = { k, x: cx, y: cy, b, t: tt }; }
         if (pick) { t = tt; break; }
       }
       if (!pick) { pick = best; t = best.t; }
-      boxes.push(pick.b); out[x] = { x: +pick.x.toFixed(2), y: +pick.y.toFixed(2), t, fs };
+      boxes.push(Object.assign({ lbl: 1 }, pick.b)); out[x] = { x: +pick.x.toFixed(2), y: +pick.y.toFixed(2), t, fs };
     });
     return out;
   }
@@ -757,10 +758,10 @@
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const t = e.target, onCard = !!(t.closest && t.closest('#card'));
       if (!onCard && !(t.closest && t.closest('#mapWrap'))) return; if (t.closest && t.closest('button, a, input, select')) return;
-      const [x, y] = local(e.clientX, e.clientY); pts.set(e.pointerId, { x, y, type: e.pointerType });
+      const [x, y] = local(e.clientX, e.clientY); pts.set(e.pointerId, { x, y, type: e.pointerType, card: onCard });
       map.classList.remove('zanim');
       if (pts.size === 1) { moved = false; pan = onCard ? null : { x, y, tx, ty }; pinch = null; }
-      else if (pts.size === 2) { const [a, c] = [...pts.values()]; pinch = { d: Math.hypot(a.x - c.x, a.y - c.y) || 1, mx: (a.x + c.x) / 2, my: (a.y + c.y) / 2, z, tx, ty }; moved = true; pan = null; hideCard(); }
+      else if (pts.size === 2) { const [a, c] = [...pts.values()]; pinch = { d: Math.hypot(a.x - c.x, a.y - c.y) || 1, mx: (a.x + c.x) / 2, my: (a.y + c.y) / 2, z, tx, ty }; moved = true; pan = null; if (S.attackAsk == null) hideCard(); }
     });
     addEventListener('pointermove', e => {
       const q = pts.get(e.pointerId); if (!q) return;
@@ -771,19 +772,19 @@
         z = Math.max(1, Math.min(maxZ(), pinch.z * d / pinch.d)); tx = mx - b.L - cx * z; ty = my - b.T - cy * z; apply(false);
       } else if (pan) {
         const dx = x - pan.x, dy = y - pan.y;
-        if (!moved && Math.hypot(dx, dy) > (q.type === 'mouse' ? 4 : 9)) { moved = true; hideCard(); }
+        if (!moved && Math.hypot(dx, dy) > (q.type === 'mouse' ? 4 : 9)) { moved = true; if (S.attackAsk == null) hideCard(); }
         if (moved) { tx = pan.tx + dx; ty = pan.ty + dy; apply(false); }
       }
     });
     const up = e => {
       const q = pts.get(e.pointerId); if (!q) return; pts.delete(e.pointerId);
       const now = e.timeStamp || performance.now();
-      if (moved) { quiet = performance.now() + 380; lastTap = null; }
+      if (moved) { quiet = performance.now() + 380; lastTap = null; if (!pts.size && S.attackAsk != null) placeCard(S.attackAsk); }
       // one finger left after a pinch: it carries on dragging from here
       if (pts.size === 1) { const r = [...pts.values()][0]; pan = { x: r.x, y: r.y, tx, ty }; pinch = null; return; }
       if (pts.size) return;
       pan = null; pinch = null;
-      if (moved || e.type === 'pointercancel') return;
+      if (moved || e.type === 'pointercancel' || q.card) return;   // a finger scrolling the card is never a map tap
       // a double-tap zooms in where it landed (not while placing troops or marking spaces: there a second tap means "one more")
       if (lastTap && now - lastTap.t < 400 && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < 34 && !S.placeK && !S.aMode && S.wallFrom == null) {
         lastTap = null; quiet = performance.now() + 380;
@@ -974,6 +975,8 @@
     const st = S.game, hint = $('#hint'), panel = $('#panel'), me = S.viewer, w = st.wait;
     // the tutorial moves on when you press Done (the dock shows "Done. Waiting…" then, not the orders)
     if (S.coach && w && w.seal && w.seal[HUMAN] != null) { if (w.kind === 'place' && S.coach.i === 0) S.coach.i = 1; if (w.kind === 'plan' && S.coach.i <= 3) S.coach.i = 4; }
+    // a re-render never throws the player back to the top (Andy, Dec 12: "when i scroll to attack, i lose it")
+    const dockEl = panel.closest('.dock'), keepTop = dockEl ? dockEl.scrollTop : 0; requestAnimationFrame(() => { if (dockEl && dockEl.scrollTop !== keepTop) dockEl.scrollTop = Math.min(keepTop, dockEl.scrollHeight); });
     panel.innerHTML = ''; const mr = $('#mainRow'); if (mr) mr.remove(); renderAdvice(); renderAdvisors(); renderTicker();
     const say = (step, txt, cards) => { hint.innerHTML = `<span class="txt"><span class="step">${esc(step)}</span>${txt}</span>`; if (cards) cardStack(st, hint); };
     if (S.playing && S.beat && S.beat.html) { hint.innerHTML = S.beat.hint || ''; panel.innerHTML = S.beat.html; const sk = el('div', 'mainrow'); const b = el('button', 'btn small', 'Skip ⏭'); b.onclick = () => { S.skip = true; }; sk.appendChild(el('span', 'grow')); sk.appendChild(b); panel.appendChild(sk); return; }
@@ -997,7 +1000,7 @@
   // the 💡 advice line: kept for an alien seat (the human has the advisors instead)
   function renderAdvice() {
     const box = $('#advice'), st = S.game, me = S.viewer;
-    const a = me !== HUMAN && seatIsMine(me) && st.wait && st.wait.who.includes(me) && st.wait.seal[me] == null && !S.playing ? H.advice(st, me, vaultOf(me)) : null;
+    const a = me !== HUMAN && seatIsMine(me) && st.wait && st.wait.who.includes(me) && st.wait.seal[me] == null && !S.playing && !advisorList().length ? H.advice(st, me, vaultOf(me)) : null;
     if (!a) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden'); box.innerHTML = '';
     const b = el('button', '', esc(W.plain(a.text, st))); b.onclick = () => { if (a.guide != null) return fieldGuide(a.guide); if (a.c != null) jumpTo(a.c, a.at); };
@@ -1006,6 +1009,9 @@
   // ---------- the advisors ----------
   function myDraftUsed() { const d = draftOf(HUMAN, 'plan'); return new Set(d && d.plan ? d.plan.orders.flatMap(o => o.ids) : []); }
   function advisorList() {
+    const st0 = S.game, me0 = S.viewer;
+    // an alien player: its race's own council (Dec 12, 2026), from its own vault and the public state only
+    if (st0 && me0 !== HUMAN && seatIsMine(me0) && st0.wait && st0.wait.who.includes(me0) && st0.wait.seal[me0] == null && !st0.wait.opening && !S.playing && ['place', 'plan'].includes(st0.wait.kind)) { const d = draftOf(me0, st0.wait.kind); return ADV.alienCouncil(st0, me0, vaultOf(me0), { draft: d && d.ch, skip: new Set([...S.advSkip, ...S.advDone]) }); }
     const st = S.game; if (!st || S.viewer !== HUMAN || !seatIsMine(HUMAN) || !st.wait || !st.wait.who.includes(HUMAN) || st.wait.seal[HUMAN] != null || st.wait.opening || S.playing) return [];
     const dp = draftOf(HUMAN, 'place'), picks = S.picks;
     const list = ADV.advise(st, { used: myDraftUsed(), placed: dp && dp.plan ? dp.plan.place : [], only: easyFocus(), picks, skip: new Set([...S.advSkip, ...S.advDone]) });
@@ -1016,9 +1022,10 @@
     const list = advisorList(); if (!list.length || S.sel) return;   // one thing at a time: while you have troops picked, the advisors wait
     const key = S.game.round + ':' + S.game.wait.kind; if (S.advKey !== key) { S.advKey = key; S.advI = 0; }
     if (S.advI >= list.length) S.advI = 0;
-    const a = list[S.advI], T = ADV.TEAM[a.who];
+    const a = list[S.advI], T = ADV.member(a.who);
     const card = el('div', 'adv'); card.style.setProperty('--c', T.col);
-    card.innerHTML = `<div class="face">${ADV.face(a.who)}</div><div><p class="who">${esc(T.name)}<i>${esc(T.role)}</i>${a.sure && a.sure !== 'sure' ? `<span class="sure">${esc(a.sure)}</span>` : ''}</p><p class="say">${esc(a.text)}</p><p class="why"><b>${esc(a.whyLabel || 'Why')}:</b> ${esc(a.why)}</p></div>`;
+    card.innerHTML = `<div class="face">${ADV.faceOf(a.who)}</div><div><p class="who">${esc(T.name)}<i>${esc(T.role)}</i>${a.sure && a.sure !== 'sure' ? `<span class="sure">${esc(a.sure)}</span>` : ''}</p><p class="say">${esc(a.text)}</p><p class="why"><b>${esc(a.whyLabel || 'Why')}:</b> ${esc(a.why)}</p>${a.more ? `<details class="advmore"${S.advMore === a.id ? ' open' : ''}><summary>What each outcome tells you</summary><p>${esc(a.more)}</p></details>` : ''}</div>`;
+    { const dm = card.querySelector('.advmore'); if (dm) dm.ontoggle = () => { S.advMore = dm.open ? a.id : null; }; }
     const row = el('div', 'row');
     if (a.act) { const d = el('button', 'btn go small', 'Do it'); d.id = 'advDo'; d.onclick = () => doAdvice(a); row.appendChild(d); }
     if (a.c != null) { const m = el('button', 'btn small', 'Show me'); m.onclick = () => jumpTo(a.c, a.at); row.appendChild(m); }
@@ -1045,6 +1052,8 @@
       for (const q of x.list) { const m = trial.place.find(t => t[0] === q[0] && t[1] === q[1] && t[2] === q[2] && t[4] === q[4]); if (m) m[3] += q[3]; else trial.place.push(q.slice()); }
       const e = E.placeError(st, HUMAN, trial); if (e) { toast(e, 'bad'); S.advSkip.add(a.id); refresh(); return false; }
       d.plan = trial; S.placeK = null;
+    } else if (x.t === 'alien') {   // an alien council's suggestion: into this seat's draft choices
+      const me = S.viewer, d = newDraft(me, st.wait.kind); d.ch = ADV.applyAlien(d.ch, x); keepDrafts();
     } else if (x.t === 'picks' || x.t === 'share') {
       Object.assign(picksOf(x.c, x.s), x.picks); savePicks();
       if (x.t === 'share') { const d = draftOf(HUMAN, 'plan'); const on = d && d.plan && (d.plan.share || []).some(q => q.c === x.c); if (!on) toggleShare(x.c, x.s); }
@@ -1063,22 +1072,36 @@
       out.push({ cls: '', c: g.c, at: g.at, kind: kind[0], term: kind[1], name: g.kind === 'rally' && g.id === 'rally' ? 'Reinforcements' : g.name, units: unitsText(g.u), where, dice: g.dice, line: W.plain(def.line || '', st) });
     }
     for (const ev of st.cards.ev) if (ev) { const def = R.EVENTS.find(e => e.id === ev.id) || {}; out.push({ cls: 'ev ' + (ev.good === true ? 'good' : ev.good === false ? 'bad' : ''), c: ev.c, at: ev.at, kind: `City event: ${E.CITY(st, ev.c).name}`, name: ev.name, units: '', where: ev.at != null ? P(st, ev.c, ev.at).name : 'The whole city', dice: ev.dice, line: def.line || '' }); }
-    for (const s in st.cards.land) { const L = st.cards.land[s], c = st.seats[s].c; out.push({ cls: 'land', c, kind: `Aliens land: ${E.CITY(st, c).name}`, name: L.name, units: unitsText(L.u, true), where: '', line: L.disguise ? '🎭 With a disguise: they show no marks this round.' : 'They land in secret at their big buildings or ground they hold.' }); }
+    for (const s in st.cards.land) { const L = st.cards.land[s], c = st.seats[s].c; out.push({ cls: 'land', c, s: +s, kind: `Aliens land: ${E.CITY(st, c).name}`, name: L.name, units: unitsText(L.u, true), where: '', line: L.disguise ? '🎭 With a disguise: they show no marks this round.' : 'They land in secret at their big buildings or ground they hold.' }); }
+    // what each card means for the one looking: its tag (your move, or plays itself), when, and whom it helps
+    const F = H.cardFacts(st, S.viewer); out.forEach((q, i) => Object.assign(q, F[i] || {}));
     return out;
   }
   function cardStack(st, hint) {
     const list = cardList(st); if (!list.length) return;
     const seen = S.cardsSeen[st.round];
     const b = el('button', seen ? 'seen' : '', seen ? `🂠 ${list.length} cards` : `🂠 ${list.length} new<br>cards`); b.id = 'cardStack'; b.setAttribute('aria-label', `${list.length} cards this round${seen ? '' : ', new'}`);
-    b.onclick = () => cardReader(0); hint.appendChild(b);
+    b.onclick = () => seen ? roundList() : cardReader(0); hint.appendChild(b);
   }
   function cardReader(i) {
     const st = S.game, list = cardList(st); if (!list.length) return; S.cardsSeen[st.round] = true;
     const q = list[i];
-    const o = overlay(`<div class="sheet reader"><div class="pcard ${q.cls}"><span class="kind">${q.term ? `<span class="term" data-term="${q.term}">${esc(q.kind)}</span>` : esc(q.kind)}</span><b>${esc(q.name)}</b>${q.units}${q.where ? `<span class="where">${q.dice ? `<span class="roll">🎲 ${q.dice[0]} and ${q.dice[1]} →</span> ` : ''}${esc(q.where)}</span>` : ''}<span>${esc(q.line)}</span></div><div class="count">Card ${i + 1} of ${list.length}</div><div class="ends">${q.c != null ? '<button class="btn" id="crShow">Show me</button>' : ''}${i + 1 < list.length ? '<button class="btn go" id="crNext">Next card</button>' : '<button class="btn go" data-close>Got it</button>'}</div></div>`);
+    S.cardLit = q.c != null && q.at != null ? { c: q.c, at: q.at } : null; if (S.cardLit && S.cardLit.c !== S.city && !S.sel) { S.city = q.c; hideCard(); }
+    const changed = H.cardChanged(st, q.c, q.at, q.name);
+    const facts = `<div class="cfacts"><span class="ctag ${q.yours ? 'yours' : 'auto'}">${esc(q.tag || '')}</span><span><b>When:</b> ${esc(q.when || '')}</span><span><b>${/^Hurts/.test(q.helps || '') ? '⚠' : '✓'}</b> ${esc(q.helps || '')}</span>${q.at != null ? `<span>📍 Lit on the map: ${esc(P(st, q.c, q.at).name)}${q.c !== S.city ? ` (${esc(cityName(q.c))})` : ''}</span>` : ''}${changed.length ? `<span class="cchg"><b>What it changed:</b> ${changed.map(esc).join(' ')}</span>` : ''}</div>`;
+    const o = overlay(`<div class="sheet reader">${facts}<div class="pcard ${q.cls}"><span class="kind">${q.term ? `<span class="term" data-term="${q.term}">${esc(q.kind)}</span>` : esc(q.kind)}</span><b>${esc(q.name)}</b>${q.units}${q.where ? `<span class="where">${q.dice ? `<span class="roll">🎲 ${q.dice[0]} and ${q.dice[1]} →</span> ` : ''}${esc(q.where)}</span>` : ''}<span>${esc(q.line)}</span></div><div class="count">Card ${i + 1} of ${list.length}</div><div class="ends"><button class="btn" id="crAll">This round</button>${q.c != null ? '<button class="btn" id="crShow">Show me</button>' : ''}${i + 1 < list.length ? '<button class="btn go" id="crNext">Next card</button>' : '<button class="btn go" data-close>Got it</button>'}</div></div>`, 'readerov'); o.addEventListener('click', e => { if (e.target === o) { closeOverlay(o); S.cardLit = null; refresh(); } });
     const n = o.querySelector('#crNext'); if (n) n.onclick = () => { closeOverlay(o); cardReader(i + 1); };
-    const sh = o.querySelector('#crShow'); if (sh) sh.onclick = () => { closeOverlay(o); jumpTo(q.c, q.at); };
+    const sh = o.querySelector('#crShow'); if (sh) sh.onclick = () => { closeOverlay(o); S.cardLit = null; jumpTo(q.c, q.at); };
+    o.querySelector('#crAll').onclick = () => { closeOverlay(o); roundList(); };
+    o.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { S.cardLit = null; refresh(); }));
     refresh();
+  }
+  // "This round": every card dealt, what it is for you and when; played ones say what they changed. Tap one to open it
+  function roundList() {
+    const st = S.game, list = cardList(st); if (!list.length) return; S.cardsSeen[st.round] = true; S.cardLit = null;
+    const rows = list.map((q, i) => { const ch = H.cardChanged(st, q.c, q.at, q.name); return `<button class="rrow ${q.yours ? 'yours' : ''}" data-ci="${i}" title="${esc((q.helps || '') + ' ' + (q.when || ''))}"><b>${esc(q.name)}</b><span class="ctag ${q.yours ? 'yours' : 'auto'}">${esc(q.tag || '')}</span><span>${esc(q.when || '')}${q.where ? ` · ${esc(q.where)}` : ''}</span>${ch.length ? `<span class="cchg">Played: ${esc(ch[0])}</span>` : ''}</button>`; }).join('');
+    const o = overlay(`<div class="sheet roundlist"><h2>This round: ${list.length} cards</h2><p class="smallp">Only the cards marked <b>Your move</b> need you. The rest play themselves. Tap a card to see what it does.</p>${rows}<div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    o.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { closeOverlay(o); cardReader(+b.dataset.ci); });
   }
   function unitsText(u, alien) { const parts = []; for (const k of ['g', 'h', 'f']) if (u && u[k]) parts.push(`${u[k]} ${(alien ? R.UNIT.alien : R.UNIT.human)[k][u[k] > 1 ? 'name' : 'one'].toLowerCase()}`); return parts.length ? `<span>${parts.join(', ')}</span>` : ''; }
   // the main row: the Field Guide and More on the left, the one main button (Done) on the right
@@ -1173,7 +1196,7 @@
     const V = vaultOf(me); if (!V) { hint.innerHTML = 'Your race\'s secrets aren\'t on this device.'; return; }
     const D = R.races[V.race], d = newDraft(me, 'place'), c = st.seats[me].c, want = landWant(st, me, d);
     if (S.city !== c) S.city = c;
-    hint.innerHTML = `<span class="step">Place</span> You are <b>${esc(D.name)}</b>${D.hidden ? ' (your units are hidden: only you see them)' : ''}. ${st.round === 1 ? 'Plant 1 to 3 link nodes in secret, then ' : ''}land your units at big buildings or spaces you hold.`;
+    hint.innerHTML = `<span class="txt"><span class="step">Place</span> You are <b>${esc(D.name)}</b>${D.hidden ? ' (your units are hidden: only you see them)' : ''}. ${st.round === 1 ? 'Plant 1 to 3 link nodes in secret, then ' : ''}land your units at big buildings or spaces you hold.</span>`;
     const row = el('div', 'pool', `<span class="nm">Landing</span>`);
     for (const k of ['g', 'h', 'f']) { const n = want[k] || 0; if (!n) continue; const used = d.ch.place.filter(q => q[0] === k).reduce((m, q) => m + q[2], 0); const L = looks(st, c, me); const b = el('button', 'uchip', A.alien(k, { sig: L.sig, mk: L.mk[k], col: L.col, race: L.race, raceCol: L.raceCol, glow: L.glow }) + `${n - used}`); b.setAttribute('aria-pressed', S.placeK === k); b.setAttribute('aria-label', `${D.units[k].name}: ${n - used} left`); b.disabled = used >= n; b.onclick = () => { S.placeK = S.placeK === k ? null : k; S.aMode = null; refresh(); }; row.appendChild(b); }
     panel.appendChild(row);
@@ -1201,7 +1224,7 @@
     const V = vaultOf(me); if (!V) { hint.innerHTML = 'Your race\'s secrets aren\'t on this device.'; return; }
     const D = R.races[V.race], d = newDraft(me, 'plan'), c = st.seats[me].c;
     if (S.city !== c && !S.sel) S.city = c;
-    hint.innerHTML = `<span class="step">Plan</span> ${S.sel ? 'Tap where they go. The order: ' + esc(S.aAct || 'move (or your race\'s act there)') + '.' : `Tap your units, then where they go. ${D.hidden ? 'Only strikes show: the rest move unseen.' : ''}`}`;
+    hint.innerHTML = `<span class="txt"><span class="step">Plan</span> ${S.sel ? 'Tap where they go. The order: ' + esc(S.aAct || 'move (or your race\'s act there)') + '.' : `Tap your units, then where they go. ${D.hidden ? 'Only strikes show: the rest move unseen.' : ''}`}</span>`;
     const acts = el('div', 'acts');
     const pickAct = (label, a) => { const b = el('button', 'btn small', label); b.setAttribute('aria-pressed', (S.aAct || 'move') === a); b.onclick = () => { S.aAct = a; refresh(); }; acts.appendChild(b); };
     pickAct('Move / attack', 'move');
@@ -1243,7 +1266,7 @@
     const own = sp.own === HUMAN ? 'Held by you' : E.isAlien(sp.own) ? `Held by ${E.alienName(st, c, sp.own)}` : R.TERRAIN[sp.t].hold ? 'Nobody holds it' : 'Nobody can hold it';
     const intents = H.intents(st, c).filter(q => q.at === x);
     if (S.attackAsk === x && S.sel && S.sel.c === c) { const atk = selUnits(st, HUMAN, S.sel); if (atk.length) { const pv = H.attackPreview(st, atk, c, x), foes = units.filter(u => u.o !== HUMAN);
-      card.innerHTML = `<h4>⚔ Attack ${esc(p.name)}?</h4><div class="cmp ${pv.verdict.replace(/ /g, '-')}"><span><b>You:</b> ${esc(H.unitsWords(st, c, atk))}, ⚔${pv.mine}</span><span><b>Them:</b> ${esc(H.unitsWords(st, c, foes))}, ~⚔${pv.theirs}</span><b class="verdict">${esc(pv.verdict === 'likely win' ? 'Likely win' : pv.verdict === 'close' ? 'Close fight' : 'Likely loss')}</b><span class="mut">${esc(pv.line.replace(/^Your .*?: (likely win|close|likely loss)\. ?/, ''))}</span><div class="row"><button class="btn small ghost" id="atkNo">Cancel</button><button class="btn small war" id="atkGo">⚔ Attack</button></div></div><button class="x" aria-label="Close">✕</button>`;
+      card.innerHTML = `<h4>⚔ Attack ${esc(p.name)}?</h4><div class="row atkrow"><button class="btn small ghost" id="atkNo">Cancel</button><button class="btn small war" id="atkGo">⚔ Attack</button></div><div class="cmp ${pv.verdict.replace(/ /g, '-')}"><span><b>You:</b> ${esc(H.unitsWords(st, c, atk))}, ⚔${pv.mine}</span><span><b>Them:</b> ${esc(H.unitsWords(st, c, foes))}, ~⚔${pv.theirs}</span><b class="verdict">${esc(pv.verdict === 'likely win' ? 'Likely win' : pv.verdict === 'close' ? 'Close fight' : 'Likely loss')}</b><span class="mut">${esc(pv.line.replace(/^Your .*?: (likely win|close|likely loss)\. ?/, ''))}</span></div><button class="x" aria-label="Close">✕</button>`;
       card.style.setProperty('--c', '#ff5a4a'); card.classList.remove('hidden'); card.querySelector('.x').onclick = hideCard;
       card.querySelector('#atkGo').onclick = () => { const us = selUnits(st, HUMAN, S.sel); S.attackAsk = null; hideCard(); addMove(st, HUMAN, us, x); }; card.querySelector('#atkNo').onclick = () => { hideCard(); refresh(); };
       const stg = $('#stage').getBoundingClientRect(), mp = $('#map').getBoundingClientRect(), px = mp.left - stg.left + toPct(p.x, 0) / 100 * mp.width, py = mp.top - stg.top + toPct(p.y, 1) / 100 * mp.height; let lx = px + 30, ly = py - 30; if (lx + card.offsetWidth > stg.width - 6) lx = px - card.offsetWidth - 30; if (lx < 6) lx = 6; if (ly + card.offsetHeight > stg.height - 6) ly = stg.height - card.offsetHeight - 6; if (ly < 6) ly = 6; card.style.left = lx + 'px'; card.style.top = ly + 'px'; return; } }
@@ -1292,6 +1315,13 @@
     for (const u of us) { const key = u.o + ':' + u.k; if (seen.has(key)) continue; seen.add(key); const n = us.filter(q => q.o === u.o && q.k === u.k).length, q = H.unitCard(st, c, u.o, u.k), col = u.o === HUMAN ? A.HUM : looks(st, c, u.o).col;
       cards.push(`<div class="ucard" style="--c:${col}"><h3>${n} ${esc(n === 1 ? (u.o === HUMAN ? R.UNIT.human[u.k].one : H.unitsWords(st, c, [u]).replace(/^1 /, '')) : q.name)} <span class="sv">⚔${H.groupStrength(st, us.filter(z => z.o === u.o && z.k === u.k), x, null).n}</span></h3><div class="unums"><span><b>${q.hit === 6 ? '6' : q.hit + '+'}</b>to hit</span><span><b>${q.hp}</b>health</span><span><b>${q.mv}</b>moves</span><span><b>⚔${q.strength}</b>each</span></div>${q.lines.map(l => `<p>${esc(l)}</p>`).join('')}<p class="good"><b>Good at:</b> ${esc(q.good.join('; '))}</p><p class="bad"><b>Weak at:</b> ${esc(q.bad.join('; '))}</p></div>`); }
     sheet(`<h2>Units at ${esc(P(st, c, x).name)}</h2><p class="smallp">Strength ⚔ = the die faces that hit × health. A fighter is ⚔2, a technical ⚔6. Walls, rubble and digging in make a unit hit more often (a bigger ⚔).</p>${cards.join('') || '<p>Nobody here.</p>'}<div class="ends"><button class="btn go" data-close>Got it</button></div>`);
+  }
+  // put the open card back next to its space (after the map was dragged or pinched), keeping what it shows and its scroll
+  function placeCard(x) {
+    const card = $('#card'); if (!card || card.classList.contains('hidden') || !S.game) return; const p = P(S.game, S.city, x); if (!p) return;
+    const stg = $('#stage').getBoundingClientRect(), mp = $('#map').getBoundingClientRect(), px = mp.left - stg.left + toPct(p.x, 0) / 100 * mp.width, py = mp.top - stg.top + toPct(p.y, 1) / 100 * mp.height;
+    let lx = px + 30, ly = py - 30; if (lx + card.offsetWidth > stg.width - 6) lx = px - card.offsetWidth - 30; if (lx < 6) lx = 6; if (ly + card.offsetHeight > stg.height - 6) ly = stg.height - card.offsetHeight - 6; if (ly < 6) ly = 6;
+    card.style.left = lx + 'px'; card.style.top = ly + 'px';
   }
   function hideCard() { $('#card').classList.add('hidden'); S.hover = -1; S.attackAsk = null; }
 
@@ -1374,7 +1404,9 @@
   const bigCard = (q, tag) => `<div class="bigcard ${q.who || ''}${q.good === true ? ' good' : q.good === false ? ' bad' : ''}"><span class="tag">${esc(tag)}</span><b>${esc(q.name)}</b><span>${esc(q.effect)}</span>${q.where ? `<span class="where">📍 ${esc(q.where)}</span>` : ''}</div>`;
   const BEAT = { step: 1, witness: 1, pod: 1, held: 1, shipOff: 1, podBurst: 1, podFree: 1, wall: 1, breach: 1, enraged: 1, calm: 1, site: 1, strip: 1, haul: 1, deliver: 1, ambushHaul: 1, wreck: 1, nest: 1, breed: 1, nestBurn: 1, wire: 1, flicker: 1, spring: 1, unhijack: 1, springFail: 1, dark: 1, battle: 1, terrain: 1, fog: 1, combo: 1, quiet: 1, intel: 1, unlocked: 1, tideTurns: 1, bonus: 1, prog: 1, popup: 1, fallen: 1, freed: 1, cutoff: 1, mission: 1, opening: 1, cards: 1, move: 1, identified: 1, nodeDown: 1, towerDown: 1, lineDown: 1, snatch: 1, strike: 1, surface: 1, warEnd: 1, captive: 1, node: 1, turned: 1, vanish: 1, blast: 1 };
   async function play() {
-    S.playing = true; S.skip = false; hideCard(); hideTip();
+    // only a beat the player will watch clears the screen: other seats sealing their plans (bots, partners, online
+    // players) must not close the attack question the player is reading (Andy, Dec 12: "i lose it and it starts over")
+    S.playing = true; S.skip = false; if (S.fxq.some(f => BEAT[f.k])) { hideCard(); hideTip(); }
     try {
       while (S.fxq.length) {
         const f = S.fxq.shift(); if (!f.replay) { S.sumFx.push(f); if (S.sumFx.length > 400) S.sumFx.splice(0, S.sumFx.length - 400); }
@@ -1397,10 +1429,15 @@
     { const ez = easyFocus(); if (ez != null && f.c != null && f.c !== ez && !f.replay && !['fallen', 'freed', 'cutoff', 'combo', 'cards', 'opening'].includes(f.k)) return; }
     if (f.k === 'cards') {
       banner(`Round ${f.round}`, 'New cards are face up', '#f2b33d'); Snd.turn();
-      if (S.viewer !== HUMAN || !st.cards || st.cards.round !== f.round || f.replay) return T(700);
+      if (!st.cards || st.cards.round !== f.round || f.replay || (S.viewer !== HUMAN && !seatIsMine(S.viewer))) return T(700);
+      if (S.viewer !== HUMAN) {   // an alien player: its own landing, and the cards in its city, explained from its side
+        const mc = st.seats[S.viewer].c, list = H.cardsPlayed(st).map((q, i) => Object.assign(q, { i })).filter(q => (q.who === 'aliens' && q.s === S.viewer) || (q.who !== 'aliens' && q.c === mc)).slice(0, 4), all = cardList(st);
+        S.beat = { c: S.city, at: null, hint: `<span class="txt"><span class="step">Round ${f.round}</span>New cards, face up. <b>You play</b> your landing; the rest <b>play themselves</b>.</span>`, html: `<div class="deal">${list.map(q => { const fq = all[q.i] || {}; return `<button class="mini ${q.who}" data-cardi="${q.i}" title="${esc((fq.helps || '') + ' ' + (fq.when || ''))}"><b>${esc(q.name)}</b><span class="ctag ${fq.yours ? 'yours' : 'auto'}">${esc(fq.tag || '')}</span>${q.where ? `<span>${esc(q.where)}</span>` : ''}</button>`; }).join('')}</div><p class="waitline" style="margin:0">Tap a card to see what it does.</p>` };
+        refresh(); await T(2600); S.beat = null; return;
+      }
       // the deal: your cards, and the ones for the city you lead, face up with what each does and when
-      const ez = easyFocus(), list = H.cardsPlayed(st).filter(q => q.who === 'you' || ez == null || q.c === ez).slice(0, 4);
-      S.beat = { c: S.city, at: null, hint: `<span class="txt"><span class="step">Round ${f.round}</span>New cards, face up. <b>You play</b> Reinforcements; the rest <b>play themselves</b>.</span>`, html: `<div class="deal">${list.map(q => `<div class="mini ${q.who}${q.good === true ? ' good' : q.good === false ? ' bad' : ''}"><b>${esc(q.name)}</b><span>${esc(q.auto ? 'Plays itself' : 'You play it')}${q.where ? ' · ' + esc(q.where) : ''}</span></div>`).join('')}</div>` };
+      const ez = easyFocus(), list = H.cardsPlayed(st).map((q, i) => Object.assign(q, { i })).filter(q => q.who === 'you' || ez == null || q.c === ez).slice(0, 4);   // (q.i: its place in the full deal, for the reader)
+      S.beat = { c: S.city, at: null, hint: `<span class="txt"><span class="step">Round ${f.round}</span>New cards, face up. <b>You play</b> Reinforcements; the rest <b>play themselves</b>.</span>`, html: `<div class="deal">${list.map(q => { const all = cardList(st), ci = q.i; const f = all[ci] || {}; return `<button class="mini ${q.who}${q.good === true ? ' good' : q.good === false ? ' bad' : ''}" data-cardi="${ci}" title="${esc((f.helps || '') + ' ' + (f.when || ''))}"><b>${esc(q.name)}</b><span class="ctag ${f.yours ? 'yours' : 'auto'}">${esc(f.tag || (q.auto ? 'Plays itself' : 'Your move'))}</span>${q.where ? `<span>${esc(q.where)}</span>` : ''}</button>`; }).join('')}</div><p class="waitline" style="margin:0">Tap a card to see what it does.</p>` };
       refresh(); await T(2600); S.beat = null; return;
     }
     // after everyone has placed: the cards that played themselves, big, one at a time (pop-ups have their own beat)
@@ -1418,6 +1455,7 @@
       S.arrows = { c, list: moves.filter(m => m.c === c) }; refresh(); Snd.engine(); await T(1300); S.arrows = null; return;
     }
     if (f.k === 'battle') {
+      clearBanner();   // one message at a time: the Reveal banner (2.8 s) must not fade on over the battle
       follow(f.c); S.beat = { c: f.c, at: f.at };
       const L = looks(st, f.c, f.s), p = P(st, f.c, f.at), M = H.battleModel(st, f, { focus: easyFocus(), neutral: S.viewer !== HUMAN }), youT = S.viewer === HUMAN ? 'You' : 'Resistance';
       const coach = S.coach && S.coach.i === 4 ? '<p class="bcoach"><b>Your first battle.</b> ⚔ adds up each side\'s strength. Each unit rolls a die and hits on its number or more (5+ means 5 or 6); walls and rubble lower the number.</p>' : '';
@@ -1551,6 +1589,7 @@
     fieldGuide(c);
     setTimeout(() => { const el2 = document.getElementById(`fs-${s}-${f}`); const fld = el2 && el2.closest('.fld'); if (fld) { fld.scrollIntoView({ block: 'center' }); fld.classList.add('pulse'); } }, 60);
   }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cardi]'); if (!b || +b.dataset.cardi < 0) return; cardReader(+b.dataset.cardi); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-trait]'); if (!b) return; const [c, s, f] = b.dataset.trait.split(':'); openTrait(+c, +s, f); });
   function fieldGuide(c0) {
     const st = S.game; S.guideCity = c0 == null ? S.city : c0;
@@ -1719,6 +1758,7 @@
   }
 
   // ================= small UI parts =================
+  function clearBanner() { const b = $('#banner'); if (b) { b.classList.remove('show'); b.innerHTML = ''; } }
   function banner(title, sub, col) { const b = $('#banner'); b.innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.setProperty('--c', col || 'var(--amber)'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   // toasts never cover the map: a note about the city on screen flashes in the ticker (the dock's top line) for 3
   // seconds; notes about other cities stay in the radio log and the alert badge

@@ -244,8 +244,9 @@ closer (a pod burst open counts too); each city cut off pushes it a round furthe
 | Complete repudiation | All three races driven out |
 
 **War modes**: Hold the line (the default: you win if no more than 1 city falls), Last city standing (keep 1 of 3; the
-aliens land 1 more each round and every goal is 25% smaller, so cities fall fast), Total war (clock 20: the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
-looser). **Difficulty** sets how many aliens land each round (1, 2 or 3 a race, plus their first wave) and how firm their
+aliens land 1 more each round and every goal is 25% smaller, so cities fall fast), Total war (the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
+looser; with Tighter movement, the default, the clock is 16, their grip looser still and they land 1 more a round;
+with Open movement the clock is 20). **Difficulty** sets how many aliens land each round (1, 2 or 3 a race, plus their first wave) and how firm their
 grip is. Each result is an achievement.
 
 ## Fair play and secrets
@@ -294,6 +295,10 @@ the battles and understand the strength of units."* The rules didn't change; the
   stack, in the selection line, on the unit cards (ℹ Units: to hit, health, moves, good and weak at) and in battles.
 - **Attacks ask first**: tapping a red space shows your ⚔ against theirs and a verdict (likely win, close, likely
   loss), then ⚔ Attack or Cancel.
+- **The attack question stays put** (Andy, Dec 12, 2026: "when i scroll to attack, i lose it and it starts over"): ⚔ Attack
+  and Cancel sit at the top of the card; scrolling the card or the bottom panel, dragging or pinching the map, a long
+  press elsewhere, and other seats sealing their plans in the background no longer close it (that last one was the
+  cause: the screen cleared itself for effects the player never sees). Only ✕, Cancel or a tap elsewhere closes it.
 - **Warnings before Done**: "⚠ The radio mast looks exposed: 2 alien groups (about ⚔14) can reach your ⚔6", with a
   marker on the map.
 - **The battle panel**: who attacked and why ("The Swarm attacked the ballpark: they moved onto your troops there"),
@@ -310,14 +315,18 @@ the battles and understand the strength of units."* The rules didn't change; the
   ("At North beach (round 2) they took your fighters alive: ✗ Never (but they did it)"), unconfirmed tips marked as
   such, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks (and whether it works now).
 
-## Tighter movement (a setup option, off by default; Dec 12, 2026)
+## Tighter movement (on by default since Dec 12, 2026)
 
 Andy found movement meaningless: a fighter reached about half a city each round, a scout most of it. **Tighter
-movement**, on the title screen under Movement (off unless you pick it; Easy start keeps your choice): **roads cost 1
-move, tunnels and bridges 2, and your troops stop when they step next to aliens.** The aliens pay 2 for tunnels and
-bridges too; any unit can always take one step (so 1-move aliens still use them). The numbers are data: `R.TIGHT` in
-`content/core.js`. Off, the game is byte-for-byte the game it was (the same bot wars, the same sim results).
+movement** is now the rule in every war (Easy start too): **roads cost 1 move, tunnels and bridges 2, and your troops
+stop when they step next to aliens.** The aliens pay 2 for tunnels and bridges too; any unit can always take one step
+(so 1-move aliens still use them). To play the old way, pick **Open movement** under Movement on the title screen. The
+choice is stored in each war (`st.opts.tight`), so saves and online rooms keep what they started with. The numbers are
+data: `R.TIGHT` in `content/core.js`; Total war has its own settings for it (`R.MODES.total.tight`: a looser grip, 1 more landing a round, clock 16). With Open movement the
+game is byte-for-byte the game it was. The engine's default (`E.newWar` without `tight`) is still Open movement, so
+older replays, the pipeline's API wars and its goldens are unchanged; the screens pass `tight: true` unless Open is picked.
 
+- The Reveal banner is cleared when a battle starts, so it never fades on behind the battle panel.
 - On the map, while troops are picked: the reach glow is worked out on move cost; a parchment **"2 moves"** tag on every
   tunnel and bridge they could use (the way traced in parchment); a **✋** on spaces where they would have to stop. The
   instruction line says what both mean; tapping a dimmed space gives the new reasons ("Too far: tunnels and bridges cost
@@ -341,9 +350,10 @@ an advantage."*
   out). At most 3 items, "+N more in the Field Guide"; tap the line to open the Field Guide at that trait. A space's card
   shows the crossed-out goals too, and the clue toast names what was crossed out. Only your own Field Guide's crossed-out
   values: never a tip, never a confirmed trait, never the true value (`H.notWhat`, tested in tests/legibility.js).
-- **Prof. Lena Marsh, field scientist** (a fifth advisor, with a magnifying glass): *"🔬 Test it: attack the Ringed ones
-  at the stadium (at night) with 1 technical."* *You'd learn:* what each outcome would cross out of the trait she leads
-  with, the other traits the fight tests, and the risk said plainly. Built on the engine's own clue rule (a battle
+- **Prof. Lena Marsh, field scientist** (a fifth advisor, with a magnifying glass): *"🔬 Test: attack the Ringed ones
+  at the stadium with 1 technical."* *Tests:* the trait she leads with, how many more it tests, and the
+  risk said plainly (about 3 lines on a phone; the situation, such as rubble or night, is under More); *What each outcome tells you* opens the rest: what each outcome would
+  cross out, the other traits, the strength numbers. Built on the engine's own clue rule (a battle
   crosses values out of a trait when the values still open would have shown different things in that situation, up to
   4 traits a battle, picked by a public hash), so she knows exactly which traits a planned attack tests, from the public
   board and your Field Guide alone. Safe fights first (2 to 1, and never emptying a threatened stronghold, tower or
@@ -354,6 +364,28 @@ an advantage."*
   (battles in the situations still open; only night battles for Night; troop types, rubble and strongholds for
   Strongest/Weakest; the progress bar for Motive; bonuses; rage; witnesses; wrecks, scouts, crashed ships, intercepted
   signals).
+
+## Cards that explain themselves, and advisors for alien players (Dec 12, 2026)
+
+Andy: *"are the cards in play for last stand? i see 8 cards there, but not sure what they do. are there advisors for
+alien players?"*
+
+- **Every card says what it means for you.** Each round deals 8 cards face up (a landing for each race, an event in each
+  city, 2 guerrilla cards). Every card in the deal at the start of the round and in the card stack opens when tapped (a
+  title tooltip on desktop) and shows a tag, **"Your move: place 3 fighters and 1 technical"** or **"Plays itself:
+  nothing to do"**, **when** it plays (now, when everyone has placed, at the battles, the end of the round), whom it
+  **helps or hurts**, and its space **lit on the map** (📍). **This round** lists all 8; tap an entry to open its card again,
+  and a played card says what it changed (from the radio log). A Learn-as-you-go tip explains the deal the first time.
+  Alien players see the same, from their side ("Your move: land 4 ground units", "The resistance's card: nothing for you
+  to do"). `H.cardFacts`, `H.cardChanged`; checked for every card from every seat in tests/legibility.js.
+- **Each alien race has a council of three** (a Strategist, a Warleader and a Veil-keeper, with names and faces of their
+  own: Mother Harrow of the Takers, Marshal Cinder of the Annihilators, the Pale Count of the Unseen, and so on). For an
+  alien player (vs bots, one device or online) they take the advisors' place: where to land and why, whom to strike or
+  avoid, when to pull back, what to build (nests, pods, the build site, walls), where to hide the link nodes, and the
+  Veil-keeper's warnings ("Careful at Midtown: this fight would show them you strike first when you attack"). Each has a
+  reason and, where it is a move, a one-tap Do it. They explain the alien bot's own choices one piece at a time, from
+  what that player may see (the public state and its own vault): following every Do it builds the bot's plan exactly.
+  `ADV.alienCouncil`; tests/alien-advisors.js and tests/advisors.js (no peeking).
 
 ## Files
 
@@ -367,7 +399,7 @@ an advantage."*
 | `bots.js` | The human bot and one alien bot that plays any race from its data |
 | `help.js` | How to play, the 💡 advice line (alien seats), the tour, likely targets, checklists |
 | `words.js` | Plain words: the glossary, the engine's text in plain words, short map labels, the end-of-round summary, Learn-as-you-go tips |
-| `advisors.js` | The five advisors and their portraits (the field scientist's tests too); suggestions from the public game state only |
+| `advisors.js` | The five advisors and their portraits (the field scientist's tests too), and each alien race's council of three; suggestions from the public state (and an alien seat's own vault) only |
 | `mapart.js` | The illustrated city map: blocks, streets, water, the city's fabric, terrain on the blocks |
 | `ui.js` | The screens |
 | `render3d.js` | The 3D city view (WebGL, no libraries) |
@@ -388,9 +420,11 @@ node tests/content-open.js                    # a made-up city and race, from da
 node tests/explain.js                         # advice, intents, checklists, How to play
 node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh tests/balance.sh for all modes)
 node tests/witness.js 60                      # witnesses: honest unless muddled, the muddled rate, sources, no leaks
+LS_TIGHT=1 node tests/advisors.js 60          # the same with Tighter movement (the game's default)
 node tests/advisors.js 60                     # the advisors: no leaks, valid advice, taking it wins at a fair rate
 node tests/words.js                           # plain words, summaries for every event, tips, Easy start, version-6 saves
 node tests/legibility.js 24                   # reach = the rules (Tighter movement too), battle panel = the engine's dice, attacker reasons, cards, survivors, evidence, the ✗ lines
+node tests/alien-advisors.js 60                # every race's council: following it = the bot's plan, vs the bot and vs ignoring it, no peeking
 node tests/lab.js 30                          # the field scientist: every test really gives a clue by the engine's rule, no peeking
 LS_TIGHT=1 LS_MOVE=1 node tests/sim.js 150 hold medium   # Tighter movement on, with the movement measurements
 NODE_PATH=$(npm root -g) node tests/clarity.js          # a first game on a phone, landscape and desktop: overlaps, 44 px, no codes
@@ -400,6 +434,8 @@ NODE_PATH=$(npm root -g) node tests/legibility-shots.js p664,land   # a first ga
 NODE_PATH=$(npm root -g) node tests/tight-shots.js p664,p844   # Tighter movement on a phone: the option, reach, 2 moves tags, ✋, reasons
 NODE_PATH=$(npm root -g) node tests/not-shots.js p664    # the ✗ lines in battles (a Spineback war), tap opens the Field Guide
 NODE_PATH=$(npm root -g) node tests/lab-shots.js p664,p844     # the field scientist's idea, How to find out, the test-worked toast
+NODE_PATH=$(npm root -g) node tests/attack-scroll.js p664,p844   # real touch: the attack question survives scrolling the card and the panel, dragging the map, a long press
+NODE_PATH=$(npm root -g) node tests/cards-shots.js p664,p844   # the deal, a card, This round, an alien player's council
 NODE_PATH=$(npm root -g) node tests/smoke.js
 NODE_PATH=$(npm root -g) node tests/save-test.js
 NODE_PATH=$(npm root -g) node tests/online.js
