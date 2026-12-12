@@ -370,6 +370,9 @@
    * o: { seed, seats: [{ name, bot }] (seat 0 the human, then one per city), mode: hold|last|total, diff: easy|medium|hard,
    *      cities: [ids] (optional, else drawn), dealKey (secret: deals the races; never in the state), races: [ids] (tests) }
    * The state is a pure function of the seed (and the city list); the deal of races lives only in the vaults. */
+  // a war mode's setting, with its own Tighter movement setting when that option is on (R.MODES.total.tight: Total
+  // war's grip and clock retuned for it, Dec 12, 2026)
+  const modeKnob = (mode, k, tight) => { const M = R.MODES[mode] || {}; return tight && M.tight && M.tight[k] != null ? M.tight[k] : M[k]; };
   function newWar(o) {
     o = o || {}; const seed = o.seed == null ? 1 : o.seed | 0;
     const mode = R.MODES[o.mode] ? o.mode : 'hold', diff = R.DIFF[o.diff] ? o.diff : 'medium';
@@ -386,7 +389,7 @@
     ids.forEach((id, c) => { const so = seats[c + 1] || {}; st.seats.push(Object.assign({ name: so.name || 'Alien ' + (c + 1), bot: so.bot !== false, side: 'alien', c, mark: { sig: sig[c], g: mg[c % mg.length], h: mh[c % mh.length], f: mf[c % mf.length] }, rh: null, nh: null, nd: [], nk: [], hidden: null, quiet: false, taken: 0, turned: 0, ship: 0, surges: 0, routs: 0, nodeLost: -9 }, SEAT2(), SEAT3())); });
     st.cities = ids.map((id, c) => {
       const C = R.cities[id];
-      return { id, seat: c + 1, status: 'fight', grip: Math.max(1, R.DIFF[diff].grip + (R.MODES[mode].grip || 0)), tower: 'ok', wasCut: false, bad: -1, fog: [], seen: null, dark: false,
+      return { id, seat: c + 1, status: 'fight', grip: Math.max(1, R.DIFF[diff].grip + (modeKnob(mode, 'grip', o.tight) || 0)), tower: 'ok', wasCut: false, bad: -1, fog: [], seen: null, dark: false,
         sp: C.spaces.map(p => ({ t: 'ok', tc: null, own: p.kind === 'big' ? null : HUMAN, civ: p.kind === 'hood' ? 3 : 0, pris: 0, po: null, bar: 0, rig: 0, fire: -1, go: null })),
         cut: C.edges.map(() => null), wall: C.edges.map(() => null), before: C.spaces.map(() => 'ok') };
     });
@@ -407,7 +410,7 @@
       for (let i = 0; i < D.humans.h; i++) addUnit(st, HUMAN, c, C.relay, 'h');
       for (let i = 0; i < D.humans.f; i++) addUnit(st, HUMAN, c, holds[(i * 5 + 2) % holds.length], 'f');
     });
-    st.clock = R.MODES[mode].clock; st.missions = 0; st.cutoffs = 0;
+    st.clock = modeKnob(mode, 'clock', o.tight); st.missions = 0; st.cutoffs = 0;
     st.guide = ids.map(() => ({}));
     st.disg = {}; st.scouted = {}; st.storm = {}; st.blackout = {}; st.curfew = {}; st.crash = {};
     st.req = []; st.shares = []; st.plog = []; st.fakes = []; st.bp = {}; st.trig = {}; st.trigNow = {}; st.cadj = {}; st.comboR = {}; st.uh = {}; st.probes = []; st.decl = {}; st.outs = []; st.combo = {}; st.morale = -1; st.summitR = -9; st.ambush = -1;
@@ -549,7 +552,7 @@
     // landings, one per alien seat
     for (let s = 1; s < st.seats.length; s++) {
       const c = st.seats[s].c; if (!fighting(st, c)) continue;
-      const cd = pick(st, R.LANDING.cards), base = R.LANDING.base[diff] + (R.MODES[st.opts.mode].land || 0);   // a war mode can land more each round
+      const cd = pick(st, R.LANDING.cards), base = R.LANDING.base[diff] + (modeKnob(st.opts.mode, 'land', st.opts.tight) || 0);   // a war mode can land more each round
       const u = { g: 0, h: 0, f: 0 }; let rest = base;
       for (const k of ['h', 'f']) if (cd.mix[k]) { u[k] += cd.mix[k]; rest -= cd.mix[k]; }
       u.g += Math.max(0, rest);

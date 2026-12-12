@@ -347,7 +347,10 @@
     hold: { name: 'Hold the line', clock: 17, line: 'The default war (45 to 60 minutes): you win if no more than 1 city falls.' },
     // Last city standing: you only need 1 city, so the aliens land 1 more each round and every goal is 25% smaller
     last: { name: 'Last city standing', clock: 17, land: 1, goal: 0.75, line: 'You only need to keep 1 city of 3, but the aliens land more and their goals are a quarter smaller: cities fall fast.' },
-    total: { name: 'Total war', clock: 20, grip: -4, line: 'A longer war: the aliens win only by taking all 3 cities, and you must free at least 2. Their grip starts looser.' }
+    // tight: Total war's own settings with Tighter movement (Dec 12, 2026: closing in takes longer, so their grip starts
+    // looser still; they land 1 more a round and the clock is 16, which keeps it near its old 46% and length). 150 wars:
+    // grip -4 35%; grip -5 57%; -5 and land 1 53%; and clock 16 48% (median 12 rounds)
+    total: { name: 'Total war', clock: 20, grip: -4, tight: { grip: -5, land: 1, clock: 16 }, line: 'The aliens win only by taking all 3 cities, and you must free at least 2. Their grip starts looser.' }
   };
   R.LEVELS = {
     annihilation: { name: 'Total annihilation', line: 'All 3 cities fell.', side: 'alien' },

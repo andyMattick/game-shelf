@@ -174,15 +174,17 @@ now shows what the rules already did. Tests: `tests/legibility.js`, `tests/legib
 | Why traits are crossed off | the guide showed ✗ with no source | each ✗ under "why?" with its clue, grouped (one battle, one round of their progress), tips marked unconfirmed, a first-open explanation, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks |
 | Two messages at once | the ticker, a Learn-as-you-go tip, the hint and the advisor all at once | a tip waits during reveals and the tutorial, and hides the ticker while it shows; a toast in the ticker hides the tip |
 
-## Tighter movement: built as an option, off by default (Andy said yes to testing it, Dec 12, 2026)
+## Tighter movement: on by default (Andy, Dec 12, 2026: tested as an option, then "on by default for every war type")
 
 **Movement felt free because it nearly was.** On a 15-space city with about 24 roads, a 2-move fighter reached more than
-half the city and a 3-move scout most of it, so "where" never felt like a choice. Now a setup option (title screen,
-Movement; off by default): **roads cost 1 move, tunnels and bridges 2, and your troops stop when they step next to
-aliens** (any unit can always take one step; the aliens pay for tunnels and bridges too). Off, the game is byte-for-byte
-what it was: 40 recorded bot wars give the same action logs and final states, and the 150-war sims give the same
-results. `R.TIGHT` holds the numbers; `E.pathFor` is the one rule the bots, advisors, reach glow, warnings and "why
-dimmed" all use. With the option on, the resistance bot also closes in on targets over two rounds.
+half the city and a 3-move scout most of it, so "where" never felt like a choice. Now the rule in every war, Easy start
+too: **roads cost 1 move, tunnels and bridges 2, and your troops stop when they step next to aliens** (any unit can
+always take one step; the aliens pay for tunnels and bridges too). **Open movement** in setup turns it off; each war
+stores its choice (`st.opts.tight`), so saves and rooms keep theirs. With Open movement the game is byte-for-byte what it
+was: 40 recorded bot wars give the same action logs and final states, and the 150-war sims give the same results.
+`R.TIGHT` holds the numbers; `E.pathFor` is the one rule the bots, advisors, reach glow, warnings and "why dimmed" all
+use. The resistance bot also closes in on targets over two rounds. Total war has its own settings for it
+(`R.MODES.total.tight`), see below.
 
 Measured with `LS_TIGHT=1 LS_MOVE=1 node tests/sim.js 150 <mode> <difficulty>` (the same 150 seeds each way).
 
@@ -192,7 +194,8 @@ Measured with `LS_TIGHT=1 LS_MOVE=1 node tests/sim.js 150 <mode> <difficulty>` (
 | Hold the line, medium | 43% | 49% | 13 | 15 |
 | Hold the line, hard | 26% | 27% | 14 | 14 |
 | Last city standing, medium | 47% | 55% | 11 | 14 |
-| Total war, medium | 46% | **35%** | 13 | 16 |
+| Total war, medium (first version) | 46% | 35% | 13 | 16 |
+| **Total war, medium (retuned)** | 46% | **48%** | 13 | **12** |
 
 Share of the city a unit can reach in a round, in play (every unit, every round, Hold the line medium; the other wars
 are within 2 points):
@@ -223,7 +226,23 @@ that can reach them this round still could:
 Reached in time (Hold the line medium, 150 wars): pods burst before shipping 211 vs 198 shipped off → 162 vs 230;
 hauls ambushed 140 vs 177 delivered → 156 vs 170; nests burned 232 → 181. Battles a war 38.7 → 38.8; missions 6.6 → 5.5.
 
-**Balance:** fine in Hold the line and Last city standing (all within the 40–60% band or near the off numbers), but
-**Total war drops from 46% to 35%** (stalemates rise: humans must free 2 cities, and closing in takes longer). Not
-tuned: the tunnel and bridge cost barely matters here (few of them), and the part that matters (stopping next to aliens)
-is the rule itself. If Andy keeps it, Total war wants its own look (a looser grip, or a longer clock, with the option on).
+**Balance:** Hold the line and Last city standing are fine as they are. Total war fell to 35% (stalemates rose: you
+must free 2 cities, and closing in takes longer), so it got its own settings when Tighter movement is on, and only then
+(Open movement keeps grip -4 and clock 20). 150 Total-war wars on the same seeds, Tighter movement on:
+
+| Total war setting | Humans win | Median rounds |
+|---|---|---|
+| grip -4, clock 20 (as before) | 35% | 16 |
+| grip -5 | 57% | 12 |
+| grip -6 | 90% | 7 |
+| grip -5, clock 18 | 56% | 12 |
+| grip -4, clock 23 | 37% | 17 |
+| grip -5, 1 more landing a round | 53% | 12 |
+| grip -5, 2 more landings a round | 29% | 11 |
+| grip -5, 1 more landing, clock 18 | 51% | 12 |
+| grip -5, 1 more landing, clock 17 | 50% | 12 |
+| **grip -5, 1 more landing, clock 16 (chosen)** | **48%** | **12** |
+| grip -5, 1 more landing, clock 15 | 47% | 12 |
+
+Results with the chosen setting: total annihilation 9, stalemate 69, human victory 58, complete repudiation 14 (Open
+movement: 15, 66, 53, 16). The other war types are unchanged by it: the same win rates and lengths, war for war.

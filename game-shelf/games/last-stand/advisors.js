@@ -347,9 +347,11 @@
       if (ctx.rubble) where.push('in the rubble'); if (ctx.stronghold) where.push('at a stronghold'); if (ctx.night) where.push('at night'); if (ctx.na > ctx.nh) where.push('while they outnumber you'); else if (ctx.na < ctx.nh) where.push('while you outnumber them'); if (ctx.own) where.push('on their own ground');
       const head = T.fields[0], others = T.fields.slice(1).map(f => R.FIELDS[f].name);
       const riskL = q.risk === 0 ? `low (your ⚔${pv.mine} vs their ~⚔${pv.theirs})` : q.risk === 1 ? `a close fight (your ⚔${pv.mine} vs their ~⚔${pv.theirs})` : `you're outnumbered there (your ⚔${pv.mine} vs their ~⚔${pv.theirs})`;
-      out.push({ id: `lab:${c}:${x}:${g.map(u => u.id).join('.')}:${st.round}`, who: 'lab', c, at: x, sure: q.risk === 2 ? 'risky' : null, whyLabel: "You'd learn",
-        text: `🔬 Test it: attack ${who} at ${nm(st, c, x)}${where.length ? ` (${where.slice(0, 2).join(', ')})` : ''} with ${unitWords(g)}.`,
-        why: `${outcomeLine(st, c, s, head, T.split[head])}${others.length ? ` Also tests: ${others.join(', ')}.` : ''} Risk: ${riskL}. (If they stay put.)`,
+      out.push({ id: `lab:${c}:${x}:${g.map(u => u.id).join('.')}:${st.round}`, who: 'lab', c, at: x, sure: q.risk === 2 ? 'risky' : null, whyLabel: 'Tests',
+        // short on the card (what, where, what it tests, the risk); the rest behind "More" (Andy: about 3 lines on a phone)
+        text: `🔬 Test: attack ${who} at ${nm(st, c, x)} with ${unitWords(g)}.`,
+        why: `${R.FIELDS[head].name}${others.length ? `, +${others.length} more` : ''}. Risk: ${q.risk === 0 ? 'low' : q.risk === 1 ? 'close fight' : 'outnumbered'}.`,
+        more: `${outcomeLine(st, c, s, head, T.split[head])}${others.length ? ` Also tests: ${others.join(', ')}.` : ''}${where.length ? ` The fight would be ${where.join(', ')}.` : ''} Risk: ${riskL}. It works if they stay put.`,
         test: { c, s, x, fields: T.fields, ctx, ord: q.ord, label: ctx.rubble ? 'rubble' : ctx.stronghold ? 'stronghold' : ctx.night ? 'night-time' : nm(st, c, x) },
         act: q.risk === 0 ? { t: 'order', o: q.ord } : null });   // only a likely win is one tap away; a close or risky test is yours to decide (Show me)
     }
@@ -372,7 +374,126 @@
     return out.sort((a, b) => rank(a) - rank(b));
   }
 
-  const A = { TEAM, face, advise, alienExpert, military, supply, comms, scientist, testCtx, testsOf, power };
+  // ================= the alien councils (Andy, Dec 12, 2026: "are there advisors for alien players?") =================
+  // Each race has three advisors of its own (a strategist, a warleader and a veil-keeper), drawn in the same style. They
+  // explain the alien bot's own choices for this step one piece at a time (where to land, whom to hit or avoid, when to
+  // pull back towards the goal, what to build), and warn when a fight would give a trait away to the human Field Guide.
+  // They read what that alien player can see: the public state and its own vault (never another seat's vault). Taking
+  // every "Do it" builds exactly the bot's plan, so an alien player who follows them does as well as the bot.
+  const COUNCIL = {
+    takers: { shape: 'dome', names: ['Mother Harrow', 'Cagewright Vosk', 'The Hush'] },
+    annihilators: { shape: 'horn', names: ['Marshal Cinder', 'Breaker Uln', 'The Ash Oracle'] },
+    unseen: { shape: 'hood', names: ['The Pale Count', 'Knife-in-Fog', 'Whisperer Ilt'] },
+    architects: { shape: 'visor', names: ['The Chief Draftsman', 'Foreman Krel', 'The Surveyor'] },
+    swarm: { shape: 'mandible', names: ['The Brood Queen', 'Hive Sergeant Zix', 'The Drone-Mind'] },
+    chorus: { shape: 'shell', names: ['First Voice', 'Second Voice', 'Third Voice'] },
+    grapes: { shape: 'cluster', names: ['Vintner Oom', 'Picker Captain Brae', 'The Cellar Keeper'] },
+    reef: { shape: 'coral', names: ['Old Coral', 'Bulwark Prime', 'The Lantern Seer'] }
+  };
+  const ROLES = [{ id: 'strat', role: 'Strategist' }, { id: 'war', role: 'Warleader' }, { id: 'veil', role: 'Veil-keeper' }];
+  // a council member by id ("a:<race>:<role>"), or a human advisor
+  function member(id) {
+    if (TEAM[id]) return TEAM[id];
+    const m = /^a:([a-z]+):([a-z]+)$/.exec(id || ''); if (!m || !R.races[m[1]]) return null;
+    const i = ROLES.findIndex(r => r.id === m[2]), D = R.races[m[1]], C = COUNCIL[m[1]] || { names: ['Elder', 'Captain', 'Watcher'] };
+    return { id, name: C.names[i] || ROLES[i].role, role: ROLES[i].role, col: D.glow || D.color || '#c7b8ff', race: m[1] };
+  }
+  // their portraits: the human advisors' frame (a disc, shoulders, a head, one mark of office), an alien head for each race
+  function alienFace(id) {
+    const M = member(id), D = R.races[M.race], shape = (COUNCIL[M.race] || {}).shape || 'dome', skin = D.color || '#8a6cff', glow = D.glow || '#ffd27a', dark = '#120c1a';
+    const head = {
+      dome: `<ellipse cx="20" cy="17" rx="8" ry="10" fill="${skin}"/>`,
+      horn: `<ellipse cx="20" cy="18" rx="8" ry="8.5" fill="${skin}"/><path d="M13 12 l-4 -7 l6 4z M27 12 l4 -7 l-6 4z" fill="${dark}"/>`,
+      hood: `<path d="M9 27 q0-20 11-20 q11 0 11 20z" fill="${dark}"/><ellipse cx="20" cy="18" rx="6.5" ry="7.5" fill="${skin}" opacity=".85"/>`,
+      visor: `<rect x="12" y="9" width="16" height="17" rx="5" fill="${skin}"/><rect x="12" y="15" width="16" height="4" rx="2" fill="${dark}"/>`,
+      mandible: `<ellipse cx="20" cy="16" rx="8" ry="8" fill="${skin}"/><path d="M14 21 q-2 6 2 8 M26 21 q2 6 -2 8" stroke="${dark}" stroke-width="2" fill="none"/>`,
+      shell: `<path d="M11 22 q0-14 9-14 q9 0 9 14 q-9 4 -18 0z" fill="${skin}"/><path d="M14 13 h12 M13 17 h14" stroke="${dark}" stroke-width=".9"/>`,
+      cluster: `<circle cx="16" cy="14" r="4.5" fill="${skin}"/><circle cx="24" cy="14" r="4.5" fill="${skin}"/><circle cx="20" cy="20" r="5.5" fill="${skin}"/>`,
+      coral: `<ellipse cx="20" cy="18" rx="7.5" ry="8.5" fill="${skin}"/><path d="M14 11 l-3 -5 M17 9 l-1 -5 M23 9 l1 -5 M26 11 l3 -5" stroke="${skin}" stroke-width="2" stroke-linecap="round"/>`
+    }[shape];
+    const eyes = shape === 'visor' ? `<rect x="14" y="16" width="12" height="2" rx="1" fill="${glow}"/>` : `<ellipse cx="17" cy="17" rx="1.6" ry="1.1" fill="${glow}"/><ellipse cx="23" cy="17" rx="1.6" ry="1.1" fill="${glow}"/>`;
+    const mark = { strat: `<path d="M13 9 l2 -3 l2.5 2.5 l2.5 -3 l2.5 3 l2.5 -2.5 l2 3" stroke="${glow}" stroke-width="1.1" fill="none"/>`, war: `<path d="M24 22 l4 5" stroke="${glow}" stroke-width="1.4"/>`, veil: `<path d="M12 21 q8 5 16 0 v4 q-8 4 -16 0z" fill="${dark}" opacity=".85"/>` }[M.id.split(':')[2]] || '';
+    return `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="${M.col}" opacity=".9"/><path d="M6 40 q2-11 14-11 q12 0 14 11z" fill="${dark}"/>${head}${eyes}${mark}</svg>`;
+  }
+  const faceOf = id => TEAM[id] ? face(id) : alienFace(id);
+  const KEY_TEXT = {
+    surge: (q) => [`Surge: land ${q} more this round.`, 'More bodies now, while the resistance is stretched. It spends your supply.', 'war'],
+    disguise: () => ['Land in disguise this round.', 'No marks show, and one false sighting goes into their Field Guide.', 'veil'],
+    pen: () => ['Wall a big building into a pen.', 'A pen holds your prisoners: it brings your goal closer.', 'strat'],
+    turn: () => ['Turn the prisoners in your pens.', 'Turned prisoners join you.', 'strat'],
+    spread: () => ['Spread your signal ground.', 'Tech-infested ground hides you and feeds your goal.', 'strat'],
+    site: () => ['Lay your build site.', 'The Spire rises there: every load of salvage goes to it.', 'strat'],
+    nest: () => ['Grow a nest.', 'A nest breeds one of you a round, and covers the city.', 'strat'],
+    wire: () => ['Wire a block.', 'Wired blocks reach their gear and hide nobody.', 'strat'],
+    whisper: () => ['Whisper a false sighting.', 'You overheard their radio: plant a wrong clue.', 'veil'],
+    pod: () => ['Grow a cluster pod.', 'Captives go into pods: each one you ship off is for good.', 'strat'],
+    walls: (q) => [`Build ${q.length} wall${q.length > 1 ? 's' : ''} across the roads.`, 'Walls shut those roads to the resistance.', 'strat'],
+    tap: () => ['Reach one of their trucks or drones in secret.', 'A sleeper you can spring later: their own gear follows your orders.', 'veil'],
+    nodeAt: (q) => [`Hide your link node${q.length > 1 ? 's' : ''}.`, 'Your link to the other races runs through them. Far from their troops, they last.', 'veil'],
+    combo: () => ['Strike together with another race.', 'A combined attack: your link nodes make it possible.', 'war'],
+    spring: () => ['Spring your sleeper.', 'Their gear turns on them this round.', 'veil']
+  };
+  function alienCouncil(st, s, V, o) {
+    o = o || {}; const out = [], w = st.wait; if (!V || !w || st.phase !== 'play' || (w.kind !== 'place' && w.kind !== 'plan') || !w.who.includes(s)) return out;
+    const B = root.LSBots || (typeof require !== 'undefined' ? require('./bots.js') : null), J = JSON.stringify;
+    const ch = B.alienChoices(st, s, V, w.kind); if (!ch) return out;
+    const draft = o.draft || {}, c = st.seats[s].c, C = E.CITY(st, c), race = V.race, who = r => `a:${race}:${r}`, D = R.races[race];
+    const goal = R.GOAL_TARGETS[D.motive.goal.type] || [], hid = !!st.seats[s].hidden || (w.kind === 'place' && st.round === 1 && D.hidden);
+    const unitsAt = x => hid ? V.units.filter(q => q.at === x) : st.u.filter(u => u.o === s && u.at === x && u.c === c);
+    const humanStr = x => E.humansAt(st, c, x).filter(h => !E.hiddenNow(st, h)).reduce((a, u) => a + (7 - E.UT(u).hit) * u.hp, 0);
+    const alienStr = list => list.reduce((a, u) => a + (7 - R.UNIT.alien[u.k].hit) * (u.hp || 1), 0);
+    const nmx = x => nm(st, c, x), goalWord = x => goal.includes(C.spaces[x].kind) && st.cities[c].sp[x].own !== s ? ` (${R.KIND_NAME[C.spaces[x].kind].toLowerCase()}: what your goal needs)` : '';
+    if (w.kind === 'place') {
+      if (ch.claim) return out;
+      if (ch.place && ch.place.length && J(ch.place) !== J(draft.place || [])) {
+        const n = ch.place.reduce((a, q) => a + q[2], 0), spots = [...new Set(ch.place.map(q => q[1]))];
+        const far = x => Math.min(9, ...st.u.filter(u => u.o === HUMAN && u.c === c).map(u => E.dist(st, c, x, u.at)));
+        const near = spots.find(x => E.within(st, c, x, 1).some(y => goal.includes(C.spaces[y].kind) && st.cities[c].sp[y].own !== s));
+        out.push({ id: `al:land:${st.round}`, who: who('strat'), c, at: spots[0], text: `Land ${plural(n, 'unit', 'units')} at ${spots.map(nmx).join(' and ')}.`, why: (() => { const g2 = near != null ? E.within(st, c, near, 1).find(y => goal.includes(C.spaces[y].kind) && st.cities[c].sp[y].own !== s) : null, f0 = far(spots[0]); return g2 != null ? `${spots.includes(g2) ? 'At' : 'Next to'} ${nmx(g2)}, which your goal needs, ${plural(f0, 'road', 'roads')} from the nearest resistance troops.` : `Out of the resistance's reach for now: the nearest of their troops are ${plural(f0, 'road', 'roads')} away.`; })(), act: { t: 'alien', set: { place: ch.place } } });
+      }
+      for (const k of Object.keys(KEY_TEXT)) {
+        if (k === 'combo' || k === 'spring' || ch[k] == null || ch[k] === false || (Array.isArray(ch[k]) && !ch[k].length) || J(ch[k]) === J(draft[k])) continue;
+        const [text, why, r] = KEY_TEXT[k](ch[k]); const at = typeof ch[k] === 'number' ? ch[k] : Array.isArray(ch[k]) && typeof ch[k][0] === 'number' ? ch[k][0] : null;
+        out.push({ id: `al:${k}:${st.round}`, who: who(r), c, at: at != null && C.spaces[at] ? at : null, text: k === 'nodeAt' ? text.replace(/\.$/, ` at ${[...new Set(ch[k])].map(nmx).join(' and ')}.`) : at != null && C.spaces[at] && k !== 'walls' ? text.replace(/\.$/, ` at ${nmx(at)}.`) : text, why, act: { t: 'alien', set: { [k]: ch[k] } } });
+      }
+    } else {
+      const have = new Map((draft.moves || []).map(m => [m.id, m])), todo = (ch.moves || []).filter(m => { const d = have.get(m.id); return !d || d.to !== m.to || d.act !== m.act; });
+      const by = new Map(); for (const m of todo) { const u = hid ? V.units.find(q => q.vid === m.id) : st.u.find(q => q.id === m.id); if (!u) continue; const key = u.at + '>' + m.to + ':' + m.act; if (!by.has(key)) by.set(key, { from: u.at, to: m.to, act: m.act, us: [], moves: [] }); by.get(key).us.push(u); by.get(key).moves.push(m); }
+      const e = (st.guide[c] || {})[s] || {}, kn = E.knowledge(st, c, s);
+      for (const g of by.values()) {
+        const hs = humanStr(g.to), mine = alienStr(g.us);
+        if (g.to !== g.from && hs > 0) {
+          out.push({ id: `al:hit:${g.to}:${st.round}`, who: who('war'), c, at: g.to, text: `Strike the resistance at ${nmx(g.to)} with ${plural(g.us.length, 'unit', 'units')}.`, why: `Your ⚔${mine} against their ⚔${hs}${mine >= hs * 1.3 ? ': you outnumber them' : ': a close fight, but it pays'}${goalWord(g.to)}.`, act: { t: 'alien', moves: g.moves } });
+          // a fight shows the humans what you are like: say what this one would give away
+          const st2 = Object.create(st); st2.u = st.u.map(u => g.us.some(q => q.id === u.id) ? Object.assign({}, u, { at: g.to }) : u);
+          const ctx = E.ctxFor(st2, c, g.to, s, hid ? g.us.map(q => q.k + q.hp) : null); if (hid) ctx.attacking = true;
+          const P = E.paramsFor(V.vals, ctx), shownF = f => { const F = R.FIELDS[f]; return F.kind === 'when' || F.kind === 'mode' ? P[f] : f === 'strong' ? P.sv : f === 'weak' ? P.wv : f === 'team' ? P.tm : undefined; };
+          let best = null;
+          for (const f of st.seats[s].fields) {
+            if (f === 'marks' || kn.ver[f] != null || !['when', 'mode', 'vs', 'team'].includes(R.FIELDS[f].kind)) continue;
+            const out2 = R.FIELDS[f].values.filter(v => !((e.fo || {})[f] || []).includes(v) && E.predict(f, v, ctx) !== shownF(f));
+            if (out2.length && (!best || out2.length > best.n)) best = { f, n: out2.length };
+          }
+          if (best) { const F = R.FIELDS[best.f], ew = (H.EFFECT_WORDS || {})[F.effect], sh = shownF(best.f);
+            const what = F.kind === 'when' && ew ? (sh ? `you ${ew.base}` : `you don't ${ew.base}`) + ` ${ctx.attacking ? 'when you attack' : 'when you defend'}${ctx.night ? ' at night' : ''}` : `how you fight ${ctx.night ? 'at night' : 'by day'} (${F.name})`;
+            out.push({ id: `al:give:${g.to}:${st.round}`, who: who('veil'), c, at: g.to, sure: 'careful', text: `Careful at ${nmx(g.to)}: this fight would show them ${what}.`, why: `It could cross out ${plural(best.n, 'choice', 'choices')} of "${F.name}" in their Field Guide. Worth it if the win matters more.`, act: null }); }
+        } else if (g.to !== g.from) {
+          const threat = E.adjAll(st, c, g.from).concat([g.from]).reduce((a, y) => a + humanStr(y), 0);
+          const pull = threat > mine && E.dist(st, c, g.to, g.from) > 0 && E.adjAll(st, c, g.to).concat([g.to]).reduce((a, y) => a + humanStr(y), 0) < threat;
+          out.push({ id: `al:mv:${g.from}:${g.to}:${st.round}`, who: who(pull ? 'war' : 'strat'), c, at: g.to, text: pull ? `Pull back from ${nmx(g.from)} to ${nmx(g.to)}.` : `Move ${plural(g.us.length, 'unit', 'units')} from ${nmx(g.from)} to ${nmx(g.to)}.`, why: pull ? `The resistance is stronger around ${nmx(g.from)} (about ⚔${threat} against your ⚔${mine}). Keep them for a fight you can win.` : (() => { const gd = x => Math.min(9, ...C.spaces.map((p, y) => goal.includes(p.kind) && st.cities[c].sp[y].own !== s ? E.dist(st, c, x, y) : 9)); return gd(g.to) < gd(g.from) ? `Closer to what your goal needs${goalWord(g.to)}.` : 'Into position for next round.'; })(), act: { t: 'alien', moves: g.moves } });
+        } else {
+          out.push({ id: `al:act:${g.from}:${g.act}:${st.round}`, who: who('strat'), c, at: g.from, text: `${plural(g.us.length, 'unit', 'units')} at ${nmx(g.from)}: ${({ dig: 'dig in', crater: 'crater the road', blow: 'blow it up', snatch: 'take people', flatten: 'flatten it', strip: 'strip it for salvage' })[g.act] || g.act}.`, why: 'Part of the plan for this round.', act: { t: 'alien', moves: g.moves } });
+        }
+      }
+      for (const k of ['combo', 'spring']) if (ch[k] && J(ch[k]) !== J(draft[k])) { const [text, why, r] = KEY_TEXT[k](ch[k]); out.push({ id: `al:${k}:${st.round}`, who: who(r), c, text, why, act: { t: 'alien', set: { [k]: ch[k] } } }); }
+    }
+    // at most 2 from each advisor, the strikes and landings first
+    const rank = a => (/^al:(land|hit)/.test(a.id) ? 0 : /^al:give/.test(a.id) ? 1 : 2);
+    const by2 = {}; return out.filter(a => !(o.skip && o.skip.has(a.id))).sort((a, b) => rank(a) - rank(b)).filter(a => (by2[a.who] = (by2[a.who] || 0) + 1) <= 2);
+  }
+  // a council suggestion's "Do it", applied to an alien draft's choices (pure: returns the new choices)
+  function applyAlien(ch0, act) { const ch = JSON.parse(JSON.stringify(ch0 || {})); if (act.set) Object.assign(ch, JSON.parse(JSON.stringify(act.set))); if (act.moves) { ch.moves = (ch.moves || []).filter(m => !act.moves.some(q => q.id === m.id)).concat(JSON.parse(JSON.stringify(act.moves))).sort((a, b) => a.id - b.id); }   /* in unit order, as the bot lists them */ return ch; }
+  const A = { TEAM, face, faceOf, member, alienFace, alienCouncil, applyAlien, COUNCIL, advise, alienExpert, military, supply, comms, scientist, testCtx, testsOf, power };
   root.LSAdvisors = A;
   if (typeof module !== 'undefined' && module.exports) module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
