@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "state-of-the-onion": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
@@ -11,6 +15,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "lanternmoor": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -38,13 +46,13 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-11",
    "text": "Lanternmoor stage 1: clear next steps and a quest log, one main quest through five realms, group halls with gear, walk-in shops with side jobs, and a wagon painter"
-  },
-  {
-   "date": "2026-12-10",
-   "text": "Sound works on phones (even with the iPhone silent switch on), and the minimap and screen always point to the quest target"
   }
  ],
  "castle-siege": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -61,6 +69,10 @@ window.ARCADE_UPDATES = {
  "breach-line": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
@@ -69,6 +81,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "outlaw-trail": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -85,10 +101,18 @@ window.ARCADE_UPDATES = {
  "jesse-james": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "iron-fronts": [
+  {
+   "date": "2026-12-12",
+   "text": "Pinch zoom follows fingers, clear arrow labels and map key, staged planning, revise plan after codebreakers, autosave"
+  },
   {
    "date": "2026-12-08",
    "text": "Codebreaking by intercept-station dice (pairs read deeper), animated codebreakers reveal, online save-race fix"
@@ -107,6 +131,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -139,6 +167,10 @@ window.ARCADE_UPDATES = {
  "rebels-redcoats": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
@@ -149,16 +181,28 @@ window.ARCADE_UPDATES = {
  "spirit-76": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "iron-veil": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "legions-of-rome": [
+  {
+   "date": "2026-12-12",
+   "text": "No shaking or camera jumps while rivals decide, tap a general to move, worker orders, bigger pieces, autosave"
+  },
   {
    "date": "2026-12-07",
    "text": "Main buttons (End turn, Done marching, Fight, Storm, Dig in) stay on screen on phones"
@@ -186,13 +230,13 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-06",
    "text": "The Olympics (javelin, chariot race, target shoot, archery; medals and prizes), generals keep levels on merge, captured heroes, peace ends apart"
-  },
-  {
-   "date": "2026-12-06",
-   "text": "Short rations, siege terms, relief by anyone with ceasefire, desertion, generals level up to heroes"
   }
  ],
  "silent-deep": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -203,6 +247,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "sky-aces": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -219,10 +267,18 @@ window.ARCADE_UPDATES = {
  "midnight-manor": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "rust-runners": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -231,10 +287,18 @@ window.ARCADE_UPDATES = {
  "strata-strike": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   }
  ],
  "end-of-track": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -249,6 +313,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-fleet": [
+  {
+   "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
@@ -287,6 +355,10 @@ window.ARCADE_UPDATES = {
  "pinwheel": [
   {
    "date": "2026-12-12",
+   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
@@ -312,10 +384,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-09",
    "text": "Laser tag course designer with Watch, playable pool, roller rink DJ and events, mini golf designer and putting, long-drive bays, movie theater with invented films"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "More to do on each campaign map (Championship bracket, Birthday party days, tasting table, tour bus, skate night, grand opening), gold days never drop"
   }
  ]
 };
