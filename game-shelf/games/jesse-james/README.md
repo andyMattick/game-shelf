@@ -154,6 +154,25 @@ UI and `tests/explain.js` share them; nothing in it changes the state.
   tickets the posse spent are now his, and the nearest lawman; for the posse: how he rode and how many stops are
   possible now).
 
+## What every button does (Dec 12, 2026)
+
+Andy: "The Chase for Jesse James needs to explain what all the tabs do (on hover is fine). I couldn't tell what the fresh
+horses or back trails do." Every button, tab, log square and counter chip carries its name, what it does, what it costs
+and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`data-why`).
+- **On a computer** a styled tip shows on hover (no bare `title`). **On a phone** press and hold any button (the tap that
+  ends a hold is eaten; a short tap still works), or tap **?** in the top bar for a sheet listing every button on the
+  screen, Jesse's tricks first. It's also in ☰ ("What each button does").
+- **Back trail and Fresh horses say it on the button**: "Hide how you ride" and "Ride twice this turn"; greyed, the line
+  becomes the reason ("None left", "Not on your last round", "Only before your first ride"). Their tips:
+  `Help.trickTip`. Each way to travel to a stop says its cost and what the posse sees (`Help.modeTip`); a robbed bank's
+  greyed button says when it was robbed.
+- **New trick notes**: the first time each of Jesse's tricks is in reach in a chase (back trail, fresh horses, the
+  riverboat, a bank, a hideout with the loot), a one-time note points at it (`Help.trickNotes`, `jj:tricks`). One at a
+  time, taps go through it, a tap or 9 s closes it; the tour's tricks step counts for back trail and fresh horses.
+- **A phone held sideways** (up to 900 x 520) gets the side-column layout, so the board keeps the screen.
+- Tests: `tests/tips.js` (desktop, 390x664, 844x390, both sides: every control explained, every greyed one gives a
+  reason, hover, hold, the ? sheet, the notes) and the trick-tip checks in `tests/explain.js`.
+
 ## Files
 
 - `map.js` (generated) and `tools/genmap.js`; `tools/mapsvg.js out.png` draws a flat check picture.

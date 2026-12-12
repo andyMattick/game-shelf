@@ -149,7 +149,37 @@ button{font:inherit;color:inherit}
 #away p{margin:1px 0;font-size:13.5px;line-height:1.3}
 .toast.flow{background:linear-gradient(90deg,#fff3c8,#ffe08a);color:#2a1800;border:1.5px solid #a77a16}
 .toast.why{max-width:360px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);text-align:left}.toast.why b{display:block;margin-bottom:2px}.toast.why span{display:block;font-weight:600;font-size:13.5px}.toast.why span.no{color:#9a1c14;font-weight:800}
-.opt.off{opacity:.5;border-style:dashed}
+.opt.off{border-style:dashed;background:#efe6d2;color:rgba(43,29,18,.6)}
+.opt.off .sw{opacity:.5}
+.opt.two{justify-content:flex-start;text-align:left;padding:5px 10px;line-height:1.15}
+.opt .lab{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.opt .lab small{display:block;font-weight:600;font-size:13px;color:var(--ink2);margin-top:1px}
+.opt[aria-pressed=true] .lab small{color:#f3e6c8}
+.opt.off .lab small{color:#9a1c14;font-weight:800}
+.opt .sw.fh{width:auto;height:auto;border:0;font-size:15px;line-height:1}
+.tricks .opt{flex:1 1 0}
+.iconBtn.help{font-family:var(--disp);font-size:22px;color:#ffd76a;border-color:#ffd76a}
+.btn[aria-disabled=true]{opacity:.45}
+/* tips: a styled note on hover, press-and-hold, or keyboard focus */
+.tipBox{position:fixed;z-index:150;max-width:min(300px,calc(100vw - 12px));background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:7px 11px 8px;box-shadow:0 10px 24px rgba(20,10,6,.5);font-size:14px;line-height:1.35;pointer-events:none;text-align:left}
+.tipBox b{display:block;font-size:15px;font-weight:800;margin-bottom:1px}
+.tipBox span{display:block}
+.tipBox .why{color:#9a1c14;font-weight:800;margin-top:4px}
+.tipBox .tx{font-size:12.5px;color:var(--ink2);margin-top:4px}
+.tipBox:after,.trickNote:after{content:'';position:absolute;left:var(--ax,50%);bottom:-8px;width:12px;height:12px;margin-left:-6px;background:inherit;border:2px solid var(--ink);border-top:0;border-left:0;transform:rotate(45deg)}
+.tipBox.below:after,.trickNote.below:after{bottom:auto;top:-8px;transform:rotate(225deg)}
+.trickNote{position:fixed;z-index:90;width:min(320px,calc(100vw - 12px));background:#fff3c8;color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:8px 12px 9px;box-shadow:0 12px 28px rgba(20,10,6,.5);font-size:14.5px;line-height:1.35;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s}
+.trickNote.on{opacity:1;transform:none}
+.trickNote b{display:block;font-family:var(--disp);font-weight:400;font-size:16px;color:var(--red)}
+.trickNote span{display:block}
+.trickNote small{display:block;font-size:12.5px;color:var(--ink2);margin-top:4px}
+.noteHi{outline:3px solid #ffd76a!important;outline-offset:2px;animation:coachHi 1.1s ease-in-out infinite}
+.helpSheet h3{font-family:var(--disp);font-weight:400;font-size:18px;margin:14px 0 6px}
+.hrow{padding:6px 9px;border-radius:8px;background:#fffaf0;border:1.5px solid rgba(43,29,18,.2);margin-bottom:5px;font-size:14.5px;line-height:1.35}
+.hrow b{display:block}
+.hrow .why{display:block;color:#9a1c14;font-weight:800;margin-top:2px}
+.hrow.off{border-style:dashed}
+button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .ropts{display:flex;flex-direction:column;gap:4px}
 .ropts .rh{font-weight:800;font-size:13px;color:var(--ink2)}
 .ropts button{appearance:none;text-align:left;border:2px solid var(--ink);border-radius:9px;background:#fffaf0;padding:5px 9px;font-weight:700;font-size:13.5px;line-height:1.25;min-height:44px;cursor:pointer}
@@ -176,6 +206,21 @@ button{font:inherit;color:inherit}
   #hud .round{font-size:15px}
   .lc{width:26px;height:36px}
   #capText{font-size:14px}
+}
+/* a phone held sideways: the panel is a side column, so the board keeps the screen (LESSONS: Legions of Rome, Dec 12) */
+@media (max-width:900px) and (orientation:landscape) and (max-height:520px){
+  #game{grid-template-columns:minmax(0,1fr) 46px minmax(260px,38%);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"hud hud hud" "stage rail side" "coach coach side" "cap cap side"}
+  #camBar{flex-direction:column;justify-content:flex-start;padding:3px 2px;gap:3px;overflow-y:auto}
+  #camBar .sep{display:none}
+  #camBar .camBtn{flex:none;width:40px;height:40px}
+  #side{border-top:0;border-left:3px solid var(--ink);max-height:none}
+  #hud{min-height:46px;padding:2px 6px}
+  .lc{height:34px}
+  #capBar{min-height:40px}
+  #coachLine .go2{font-size:13px;line-height:1.2}
+  #riders{flex-wrap:wrap}
+  .rc{flex:1 1 120px}
+  .tricks .opt{flex:1 1 100%}
 }
 </style>
 </head>
@@ -235,7 +280,7 @@ button{font:inherit;color:inherit}
 </div>
 
 <div id="game" class="hidden">
-  <div id="hud"><div class="round" id="roundBox"></div><div id="tlog" aria-label="Jesse's travel log"></div><button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu">☰</button></div>
+  <div id="hud"><div class="round" id="roundBox"></div><div id="tlog" aria-label="Jesse's travel log"></div><button class="iconBtn help" id="helpBtn" aria-label="What each button does">?</button><button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu">☰</button></div>
   <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div><div id="coachSpot" class="hidden" aria-hidden="true"></div><div id="card" class="hidden" role="status"></div><div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div></div>
   <div id="coachLine" class="hidden"></div>
   <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button></div>
@@ -245,15 +290,15 @@ button{font:inherit;color:inherit}
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js"></script>
-<script src="save.js"></script>
-<script src="map.js"></script>
-<script src="engine.js"></script>
-<script src="help.js"></script>
-<script src="sound.js"></script>
-<script src="render3d.js"></script>
-<script src="ui.js"></script>
+<script src="net.js?v=20261212"></script>
+<script src="save.js?v=20261212"></script>
+<script src="map.js?v=20261212"></script>
+<script src="engine.js?v=20261212"></script>
+<script src="help.js?v=20261212"></script>
+<script src="sound.js?v=20261212"></script>
+<script src="render3d.js?v=20261212"></script>
+<script src="ui.js?v=20261212"></script>
 <script src="../../arcade-report.js"></script>
-<script src="lobby.js"></script>
+<script src="lobby.js?v=20261212"></script>
 </body>
 </html>
