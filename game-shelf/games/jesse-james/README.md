@@ -131,6 +131,23 @@ Andy's redesign, offered as a second game in setup ("make this version an option
   robbers are recognized, their next ride shows its direction (a hot trail of 1 ride, *choice*: 2 in the classic), and
   every lawman gets a free horse ticket (*choice*: the classic chase gives horse, stagecoach and train; with up to 16
   jobs that flooded the posse).
+- **Luck and jail** (Andy, Dec 13: "we should have a little luck in this... time in prison for 1 or all if it goes badly?
+  Which gives jail breaking possibilities?"): every job rolls its luck from the gang's secret stream (`LUCK` in
+  `gang.js`): payroll day 14% (the posted bags plus one per crew member), clean 58% (the posted bags), thin haul 15%
+  (1 to one less than posted), empty 5% (none), shots fired 6% (one random robber jailed, the rest take their part),
+  a trap 2% (the whole crew jailed). The bags go to the free robbers one at a time, each to a random one. A jailed
+  rider sits in the jail on the job's stop, off the map, and loses what they carried; after 5 rounds (short: 4) they
+  serve their time and walk out there, recognized (the posse sees it). Still inside at the end: caught. Any band that
+  ends a ride on a jail may try a **jailbreak** (*choice*: 50% + 15% a rider, at most 90%); it works: everyone in that
+  jail rides with them (recognized); it fails: they're driven off and half the time one of them is jailed too. The
+  posse can sit a lawman on the jail to stop it. Jailings, jailbreaks and releases are on the telegraph at the end of
+  the round. To pay for the luck (it cost the gang bots about 6 points of wins), every rider has 3 back trails, not 2
+  (full chase). `opts.luck = false` turns the luck off.
+- **The job on screen** (Andy, Dec 13: "I can't tell I did a job... it should also show how many bags the people
+  have"): at a job you can pull, the gold "💰 Rob ...!" buttons come first, at the top of the dock (the plain rides are
+  "Just ride there"); after the robbery a card shows the luck, the bags taken against the posted bags, each robber's
+  bags and who was jailed. Riders' bag counts are gold tags in the riders strip, and each band's tag on the map shows
+  its bags ("Jesse, Frank · 💰4").
 - **Safehouses**: 3 per game, secret, one in each third of the map (quiet farms and crossings, never a job, an exit
   or a town). Ending a ride at one with loot **stashes** all of the band's loot (it counts even if those riders are
   caught later) and gives every rider in that band who has no ticket yet an **escape ticket**, drawn then: Mexico,
@@ -204,6 +221,10 @@ the chimney, tagged in green. Each escape track is a dashed red trail from its e
 across the walnut frame to a signpost with a cairn, labelled with the destination ("🌵 Mexico"), and highlighted with
 the riders' names on the gang's screen when someone holds that ticket. On a phone at the whole-map view the job tags
 shrink to round badges with a crew number.
+
+**Balance with luck and jail** (Dec 13, `node tests/gang-luck-sim.js ../ 400 11`, 1 gang bot v 1 posse bot, full
+chase): gang wins 49% (47% with the luck off on the same seeds), 0 rule errors, 0 failed seals; short chase 19% (20%).
+The posse's reckoning held every free rider in 54,145 checks (`tests/gang-reckon-check.js`).
 
 **Balance** (`node tests/gang-sim.js 300`: 1,200 all-bot games, 300 in each seat setup, a fifth of them short, a third
 split online; 0 rule errors, 0 peeks in 30,603 checks, the posse's reckoning held every rider in 108,441 checks and
