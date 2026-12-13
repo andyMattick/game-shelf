@@ -20,7 +20,7 @@ and make every discovery feel like opening a door in a real old house.
 - **Nunito** for everything you read while playing: soft and round for a young reader.
 
 ## Layout
-The house fills the screen. Floor buttons sit top left like a lift panel. The hand of cards and the actions dock at the
+The house fills the screen. Floor buttons sit like a lift panel in the map rail (Dec 12, 2026: a strip above the house, or a column at its left on a phone held sideways, so they never cover a room; see README, "Taps, zoom and the map rail"). The hand of cards and the actions dock at the
 bottom, under the thumb. On wide screens the chests and the story of the game sit on the right.
 
 ## Principles

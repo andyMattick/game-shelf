@@ -54,6 +54,7 @@ NODE_PATH=$(npm root -g) node tests/pick-test.js   # taps hit the right thing fr
 NODE_PATH=$(npm root -g) node tests/shots.js after # screenshots into tests/shots/ (cover: tests/cover.js)
 node tests/explain.js        # the advice, checklists (against MM.isLegal over 60 bot games), no-peek, resource notes, tour
 NODE_PATH=$(npm root -g) node tests/ux.js both     # the tour, the 💡 line, checklists, beats, cards: desktop and phone
+NODE_PATH=$(npm root -g) node tests/taps.js both   # every usable thing hits over 44 x 44 px, overlaps open the chooser, pinch/slide/double-tap
 ```
 
 ## The game explains itself
@@ -64,6 +65,33 @@ for its card (a bot's card says what it will likely do next turn). A tap that ca
 missing. Every card, key and chest you gain or lose shows as a note while your counter ticks, and "While you were away"
 sums up the others' turns. All of it comes from `help.js`, which reads only what your explorer may see. See DESIGN.md,
 "How it explains itself".
+
+## Taps, zoom and the map rail (Dec 12, 2026)
+
+Andy: "The rooms are often too small and difficult to click on what I want." Measured first (390x664 and 844x390 with
+touch, 1280x800; 3D and 2D): a room was 117 px across on a phone held upright and the house got a 106 px strip on a phone
+held sideways; a door was a 39x42 px target; tapping a room you could walk to hit the chest or furniture drawn in it
+instead and showed "can't" (up to 1.3% of the house); where two usable things met (a door and the clock, the stairs and
+the mirror) the tap guessed silently (2 to 2.6% of the house); the floor and camera buttons sat on the house.
+
+Now:
+- **Every target has a core and a zone.** The core is where it is drawn; the zone grows it to at least 44 x 44 px plus a
+  little slack. Keys on doors, stair signs, room plaques and 👣 are on top and hit over 44 x 44 px.
+- **The step decides** (`resolveTap` in ui.js): only things the current step can use count. Things drawn in a room you can
+  walk to (its furniture, chest, a pet, its stairs) walk you there. On exactly one usable thing: that one. On two: a small
+  chooser ("Which one did you mean?"), never a silent guess; more than four: it zooms in there. Nothing usable: the card of
+  what is there, with its ✓/✗ reason.
+- **Lit and dim:** on your turn, rooms you can walk to show 👣 and a blue frame; rooms you can't use sit back a little.
+  Stair signs name the room they lead to.
+- **Camera:** a room starts at about half the house's shorter side (~190 px on a phone), and each of your turns frames
+  your room and the rooms you can go to (zooming out at most to 72%). 🎯 does it again. On touch: one finger slides the
+  house, a pinch zooms around your fingers and never turns it, a double-tap on empty floor zooms in; a pinch, a slide and
+  the finger left after a pinch are never taps. Mouse: drag turns, right-drag slides, the wheel zooms at the pointer.
+  You can't zoom out past a room 64 px across.
+- **The map rail:** the floor buttons and ＋ － ⟲ ⟳ 📐 🎯 sit in a strip above the house (a column at the left on a
+  phone held sideways, where the hand and advice move to a side column), never on it. The last-move line fades after 3.5 s.
+- `tests/taps.js` taps every point of the house in every view and fails if a usable thing has no 44 x 44 px spot, a
+  room you can walk to shows less than 44 x 44 px of floor, or an overlap resolves without the chooser.
 
 ## How online play works
 

@@ -233,7 +233,7 @@
     if (!R) {
       // the 3D mansion when WebGL is there (?flat=1 forces the 2D view), the 2D drawing otherwise
       const use3D = window.MMRender3D && window.MMRender3D.supported() && !/[?&]flat=1/.test(location.search);
-      R = (use3D ? window.MMRender3D : window.MMRender).Renderer($('#cv'), { onTap, onFloor: renderFloors, focusPid: () => (S.viewer != null ? S.viewer : S.game.turn), paused: () => isPaused(), seq: showSeq });
+      R = (use3D ? window.MMRender3D : window.MMRender).Renderer($('#cv'), { onTap, area: myArea, onFloor: renderFloors, focusPid: () => (S.viewer != null ? S.viewer : S.game.turn), paused: () => isPaused(), seq: showSeq });
     } else R.resize();
     R.gid = null; // the next onState starts the renderer fresh (new game, resumed game, rejoined room)
     camBtns3D();
@@ -274,8 +274,16 @@
     return h;
   }
 
+  // the camera's "my area" on my turn: my room and the rooms I can walk to (🎯 and the start of each turn frame them)
+  function myArea(pid) {
+    const st = S.game; if (!st || st.phase !== 'play' || pid !== S.viewer || st.turn !== pid || !mine(pid)) return null;
+    const me = st.players[pid], L = MM.legal(st, pid);
+    return { me: me.room === 'out' ? 0 : me.room, rooms: L.filter(a => a.t === 'move' || a.t === 'passage').map(a => a.to).filter(x => x !== 'out') };
+  }
+
   function onState() {
     const st = S.game; if (!st) return;
+    if (S.tapPick && S.tapPickV !== st.v) hideTapPick(); // the game moved on: the chooser's choices are stale
     if (R.gid !== st.gid) { if (R.gid !== undefined && R.reset) R.reset(); R.gid = st.gid; }
     const prevViewer = S.viewer;
     S.viewer = computeViewer();
@@ -346,7 +354,8 @@
     [2, 1, 0].forEach(f => {
       const who = st.players.filter(p => (p.room === 'out' ? 1 : st.rooms[p.room].f) === f);
       const n = st.rooms.filter(r => r.f === f).length;
-      const b = el('button', 'fbtn' + (R.floor === f ? ' on' : ''), `${f === 2 ? '⬆️' : f === 0 ? '⬇️' : '🏠'} ${['Cellar', 'Ground', 'Upper'][f]} <span style="opacity:.6">${n}</span><span class="dots">${who.map(p => `<i style="background:${MM.PETS[p.pet].color}"></i>`).join('')}</span>`);
+      const b = el('button', 'fbtn' + (R.floor === f ? ' on' : ''), `<span class="fn">${['Cellar', 'Ground', 'Upper'][f]}</span><span class="fl"><span class="n">${n}<span class="rw"> room${n === 1 ? '' : 's'}</span></span></span><span class="dots">${who.map(p => `<i style="background:${MM.PETS[p.pet].color}"></i>`).join('')}</span>`);
+      b.title = `${['Cellar', 'Ground floor', 'Upper floor'][f]}: ${n} room${n === 1 ? '' : 's'}${who.length ? ', ' + who.map(p => p.name).join(', ') : ''}`; b.setAttribute('aria-pressed', String(R.floor === f));
       b.onclick = () => { R.setFloor(f); renderFloors(); };
       box.appendChild(b);
     });
@@ -499,59 +508,128 @@
   $('#seqSkip').onclick = () => { if (R && R.skip) R.skip(true); };
 
   // ---------- taps on the mansion ----------
+  // Dec 12, 2026 (Andy: "The rooms are often too small and difficult to click on what I want"). The renderer gives
+  // every target near the finger, each with its distance from it (0 = on its drawing; a small zone around each target
+  // makes it at least 44 x 44 px). resolveTap keeps only the things the current step can use, so a tap on a room you
+  // can walk to walks there even if a chest, a pet or furniture is drawn on it. If the finger is on exactly one usable
+  // thing, that's the one; if two usable things could be meant, a small chooser asks (never a silent guess); with
+  // nothing usable there, the tap shows the card of what is there, with the reason it can't be used.
+  // what a hit can do right now. Things drawn in another room (its furniture, chest, door, stairs, a pet standing
+  // there) count as that room: when you can walk there, a tap on them walks there ("prefer rooms you can move to")
+  const roomOfHit = (st, h) => h.kind === 'obj' || h.kind === 'door' || h.kind === 'room' || h.kind === 'passage' ? h.data.room : h.kind === 'stairs' ? h.data.from : h.kind === 'front' ? 0 : h.kind === 'chest' ? (st.chests[h.data.chest] || {}).room : h.kind === 'pawn' ? (st.players[h.data.pid] || {}).room : null;
+  function tapActs(st, v, h, L) {
+    const me = st.players[v];
+    const moveTo = to => { if (to == null) return []; if (me.room === 'out' && to === 0) return L.filter(x => x.t === 'enter'); const a = L.find(x => x.t === 'move' && x.to === to) || L.find(x => x.t === 'passage' && x.to === to); return a ? [a] : []; };
+    if (S.select) { const to = h.kind === 'room' || h.kind === 'passage' ? h.data.room : null; return to == null ? [] : L.filter(x => x.t === 'clue' && x.card === S.select.card && x.to === to); }
+    const own = roomOfHit(st, h) === me.room;
+    if (h.kind === 'door' && own) return L.filter(x => x.t === 'open' && x.side === h.data.side);
+    if (h.kind === 'front') { const a = L.filter(x => x.t === 'exit'); return a.length ? a : own ? [] : moveTo(0); }
+    if (h.kind === 'chest') { const a = L.filter(x => x.t === 'clue' && x.chest === h.data.chest); if (a.length || own) return a; }
+    if (h.kind === 'obj' && own) { const a = L.find(x => x.t === 'search' && x.obj === h.data.obj && x.card === 'o:' + h.data.obj) || L.find(x => x.t === 'search' && x.obj === h.data.obj); return a ? [a] : []; }
+    if (h.kind === 'stairs') { const a = moveTo(h.data.room); if (a.length || own) return a; }
+    if (h.kind === 'pawn' && own) return [];
+    return moveTo(roomOfHit(st, h));
+  }
+  const actKey = a => a.t === 'open' ? 'open:' + a.side : a.t === 'exit' ? 'exit' : a.t === 'clue' && a.chest != null ? 'chest:' + a.chest : a.t === 'search' ? 'search:' + a.obj : a.t === 'enter' ? 'move:0' : a.t === 'clue' && a.to != null ? 'pick:' + a.to : 'move:' + a.to;
+  // the usable things near the finger, one per action (the nearest hit for each), and the drawn thing in my room the
+  // finger is on that can't be used (its card says why)
+  const onDrawn = hits => (hits || []).map(h => h.d == null ? Object.assign({}, h, { d: 0 }) : h); // a hit without a distance is on its drawing
+  function tapCandidates(hits) {
+    hits = onDrawn(hits); const st = S.game, v = S.viewer;
+    const myTurn = st && st.phase === 'play' && st.turn === v && mine(v) && !st.pending;
+    const L = myTurn ? MM.legal(st, v) : [], valid = [];
+    for (const h of hits || []) {
+      const acts = myTurn ? tapActs(st, v, h, L) : []; if (!acts.length) continue;
+      const k = actKey(acts[0]), o = valid.find(x => x.k === k);
+      if (o) { if (h.d < o.h.d || (h.d === o.h.d && h.top && !o.h.top)) o.h = h; } else valid.push({ k, h, act: acts[0], acts });
+    }
+    const me = st && st.players[v];
+    const thing = me && (hits || []).find(h => h.d === 0 && h.kind !== 'room' && h.kind !== 'pawn' && roomOfHit(st, h) === me.room && !valid.some(x => x.h === h));
+    return { valid, thing, myTurn };
+  }
+  function resolveTap(hits) {
+    hits = onDrawn(hits); const st = S.game, v = S.viewer; if (!st || !hits.length) return null;
+    const { valid, thing, myTurn } = tapCandidates(hits);
+    const onCore = valid.filter(x => x.h.d === 0), topCore = onCore.filter(x => x.h.top);
+    const pick = x => ({ act: x.act, acts: x.acts, h: x.h });
+    if (topCore.length === 1) return pick(topCore[0]);               // a key, a stair sign or a 👣 drawn on top: what the finger is on
+    if (onCore.length === 1) return pick(onCore[0]);                 // the finger is on exactly one usable thing
+    if (onCore.length > 1) return { choose: onCore };               // on two at once: ask
+    if (valid.length && !thing) return valid.length === 1 ? pick(valid[0]) : { choose: valid.sort((a, b) => a.h.d - b.h.d) }; // near misses: forgiving, or ask
+    // nothing usable under the finger: look at what is there (the old order: doors, then stairs and chests, ...)
+    const look = hits.filter(h => h.d === 0); const me = st.players[v];
+    for (const h of look) {
+      if ((h.kind === 'obj' && me.room !== h.data.room) || (h.kind === 'room' && h.data.room === me.room && look.some(x => x.kind !== 'room'))) continue;
+      return { h, look: h.kind === 'pawn' || h.kind === 'room' && h.data.room === me.room || !myTurn };
+    }
+    return null;
+  }
+  // do what one resolved target does (the chooser's buttons come here too)
+  function tapDo(h, acts, at) {
+    const st = S.game, v = S.viewer, me = st.players[v], a = acts[0];
+    if (S.select) { commit(v, a); return; }
+    if (h.kind === 'front' && me.carrying == null) { confirmSheet('Step outside?', 'You don\'t have a chest. Going outside uses an action and you\'ll need another to come back in.', () => commit(v, a)); return; }
+    if (h.kind === 'chest' && acts.length > 1) { chooseSheet(`Chest ${h.data.chest + 1}`, 'Which key will you try?', acts.map(x => ({ icon: '🔑', label: `Key #${MM.keyNum(x.card)}`, act: x }))); return; }
+    if (h.kind === 'obj' && a.card === 's:magnifier') { confirmSheet(`Search the ${MM.OBJECTS[h.data.obj]}?`, 'This uses your Magnifying Glass.', () => commit(v, a)); return; }
+    commit(v, a);
+    if ((a.t === 'move' || a.t === 'passage') && st.rooms[a.to] && st.rooms[a.to].f !== R.floor && h.kind === 'stairs') R.setFloor(st.rooms[a.to].f);
+  }
+  function hideTapPick() { const p = $('#tapPick'); if (p) p.remove(); const r = $('#tapRing'); if (r) r.remove(); S.tapPick = null; }
+  // two usable things under one finger: a small chooser by the finger, each choice named the way the ⚖ list names it
+  function tapPick(c, at) {
+    hideTapPick(); hideCard();
+    const st = S.game, stage = $('#stage');
+    if (c.length > 4) { R.zoomAt && R.zoomAt(at[0], at[1], 2); toast('Zoomed in so you can pick. Tap again.'); return; }
+    const ring = el('div', ''); ring.id = 'tapRing'; ring.style.left = at[0] + 'px'; ring.style.top = at[1] + 'px'; stage.appendChild(ring);
+    const box = el('div', ''); box.id = 'tapPick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Which one?');
+    box.innerHTML = '<div class="pq">Which one did you mean?</div>';
+    for (const x of c) {
+      const a = x.act, rn = id => esc(MM.roomName(st, id)), fl = id => { const r = st.rooms[id], m = st.players[S.viewer].room; return r && st.rooms[m] && r.f !== st.rooms[m].f ? (r.f > st.rooms[m].f ? 'Up the stairs' : 'Down the stairs') : ''; };
+      const [ic, t, sub] = a.t === 'clue' && a.chest != null ? ['🔓', `Try a key on Chest ${a.chest + 1}`, x.acts.length > 1 ? `${x.acts.length} keys to choose from` : ''] : a.t === 'exit' ? ['🌕', 'Go out the front door', st.players[S.viewer].carrying != null ? 'Open your chest outside' : ''] : a.t === 'enter' ? ['🚪', 'Go back into the Foyer', ''] : a.t === 'move' ? ['👣', `Walk to the ${rn(a.to)}`, fl(a.to)] : a.t === 'passage' ? ['🕳️', `Take the secret passage to the ${rn(a.to)}`, ''] : a.t === 'open' ? ['🚪', `Open the ${SIDE_NAME[a.side] || ''} door`, 'Roll the door die: 4 in 6 open'] : a.t === 'clue' && a.to != null ? ['🕳️', `Put your passage in the ${rn(a.to)}`, ''] : actLabel(st, a);
+      const b = el('button', '', `<span class="ic">${ic}</span><span>${t}${sub ? `<small>${sub}</small>` : ''}</span>`); b.type = 'button';
+      b.onclick = () => { hideTapPick(); tapDo(x.h, x.acts, at); };
+      box.appendChild(b);
+    }
+    const cx = el('button', 'cx', 'Cancel'); cx.type = 'button'; cx.onclick = hideTapPick; box.appendChild(cx);
+    stage.appendChild(box);
+    const sr = stage.getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
+    let left = at[0] + 24, top = at[1] - hh / 2;
+    if (left + w > sr.width - 6) left = at[0] - w - 24; if (left < 6) left = Math.max(6, Math.min(sr.width - w - 6, at[0] - w / 2));
+    if (left < at[0] + 24 && left + w > at[0] - 24) top = at[1] + 30 + hh > sr.height - 6 ? at[1] - hh - 30 : at[1] + 30; // centred under or over the finger, never on it
+    top = Math.max(6, Math.min(sr.height - hh - 6, top));
+    box.style.left = left + 'px'; box.style.top = top + 'px';
+    S.tapPick = c.map(x => x.k); S.tapPickV = st.v;
+    box.style.pointerEvents = 'none'; setTimeout(() => { box.style.pointerEvents = ''; }, 380); // the browser's own click after the tap must not land on a choice
+    (window.__mmPicks = window.__mmPicks || []).push(S.tapPick);
+  }
+  // returns true when the tap did something (acted, asked, skipped): a second tap then is never a double-tap zoom
   function onTap(hits, e) {
     Snd.unlock();
-    const st = S.game; if (!st) return;
-    if (S.lpAt && performance.now() - S.lpAt < 1200) { S.lpAt = 0; return; } // a long press only looks
+    const st = S.game; if (!st) return false;
+    if (S.tapPick) { hideTapPick(); return true; }
+    if (S.lpAt && performance.now() - S.lpAt < 1200) { S.lpAt = 0; return true; } // a long press only looks
     const at = tapAt(e);
-    if (R.busy() && R.skip && st.phase === 'play' && watching(st.turn) || (R.busy() && S.seq)) { R.skip(false); return; } // a tap skips one step of someone else's turn
+    if (R.busy() && R.skip && st.phase === 'play' && watching(st.turn) || (R.busy() && S.seq)) { R.skip(false); return true; } // a tap skips one step of someone else's turn
     const v = S.viewer;
     const myTurn = st.phase === 'play' && st.turn === v && mine(v) && !st.pending && !S.acting && !R.busy();
     if (!myTurn) {
-      if (R.busy() && st.turn === v && mine(v)) { toast('Hang on, the others are still moving.'); return; }
+      if (R.busy() && st.turn === v && mine(v)) { toast('Hang on, the others are still moving.'); return true; }
       // not your turn: a tap looks (the card of whatever is there), it never acts
-      if (hits.length) showCard(hits[0], at[0], at[1]); else hideCard();
-      return;
+      const h = onDrawn(hits).find(x => x.d === 0); if (h) showCard(h, at[0], at[1]); else hideCard();
+      return false;
     }
-    const L = MM.legal(st, v);
-    const find = fn => L.find(fn);
-    const me = st.players[v];
-    if (S.select) {
-      const rm = hits.find(h => h.kind === 'room' || h.kind === 'passage');
-      const a = rm && find(x => x.t === 'clue' && x.card === S.select.card && x.to === rm.data.room);
-      if (a) commit(v, a); else toast('Pick a different room (not the Foyer or the room you\'re in).');
-      return;
-    }
-    if (!hits.length) { hideCard(); return; }
-    const blocked = (h, act) => { const w = Help.whyNot(myView(), v, act); if (w) showCard(h, at[0], at[1], w); return true; }; // the card says why, with the checklist
-    for (const h of hits) {
-      if (h.kind === 'door') { const a = find(x => x.t === 'open' && me.room === h.data.room && x.side === h.data.side); if (a) { commit(v, a); return; } blocked(h, { t: 'open', side: h.data.side, room: h.data.room }); return; }
-      if (h.kind === 'front') { const a = find(x => x.t === 'exit'); if (a) { if (me.carrying == null) confirmSheet('Step outside?', 'You don\'t have a chest. Going outside uses an action and you\'ll need another to come back in.', () => commit(v, a)); else commit(v, a); return; } }
-      if (h.kind === 'stairs') { const a = find(x => (x.t === 'move' || x.t === 'passage') && x.to === h.data.room); if (a) { commit(v, a); R.setFloor(st.rooms[h.data.room].f); return; } }
-      if (h.kind === 'chest') {
-        const keys = L.filter(x => x.t === 'clue' && x.chest === h.data.chest);
-        if (keys.length === 1) { commit(v, keys[0]); return; }
-        if (keys.length > 1) { chooseSheet(`Chest ${h.data.chest + 1}`, 'Which key will you try?', keys.map(a => ({ icon: '🔑', label: `Key #${MM.keyNum(a.card)}`, act: a }))); return; }
-        blocked(h, { t: 'clue', chest: h.data.chest }); return;
-      }
-      if (h.kind === 'obj') {
-        if (me.room !== h.data.room) continue;
-        const a = find(x => x.t === 'search' && x.obj === h.data.obj && x.card === 'o:' + h.data.obj) || find(x => x.t === 'search' && x.obj === h.data.obj);
-        if (a) { if (a.card === 's:magnifier') confirmSheet(`Search the ${MM.OBJECTS[h.data.obj]}?`, 'This uses your Magnifying Glass.', () => commit(v, a)); else commit(v, a); return; }
-        blocked(h, { t: 'search', obj: h.data.obj, room: h.data.room }); return;
-      }
-      if (h.kind === 'room' || h.kind === 'passage') {
-        const to = h.data.room;
-        if (me.room === 'out' && to === 0) { const a = find(x => x.t === 'enter'); if (a) { commit(v, a); return; } }
-        const a = find(x => x.t === 'move' && x.to === to) || find(x => x.t === 'passage' && x.to === to);
-        if (a) { commit(v, a); return; }
-        if (to === me.room) { if (h.kind === 'room' && !hits.some(x => x.kind !== 'room')) { showCard(h, at[0], at[1]); return; } continue; }
-        blocked(h, { t: 'move', to });
-        return;
-      }
-      if (h.kind === 'pawn') { showCard(h, at[0], at[1]); return; }
-      if (h.kind === 'front') { blocked(h, { t: 'exit' }); return; }
-    }
+    const r = resolveTap(hits);
+    if (S.select && !(r && r.act)) { toast('Pick a different room (not the Foyer or the room you\'re in).'); return true; }
+    if (!r) { hideCard(); return false; }
+    if (r.choose) { tapPick(r.choose, at); return true; }
+    if (r.act && S.select) { commit(v, r.act); return true; }
+    if (r.act) { tapDo(r.h, r.acts, at); return true; }
+    const h = r.h;
+    if (r.look) { showCard(h, at[0], at[1]); return false; }
+    // the card says why, with the checklist
+    const act = h.kind === 'door' ? { t: 'open', side: h.data.side, room: h.data.room } : h.kind === 'front' ? { t: 'exit' } : h.kind === 'chest' ? { t: 'clue', chest: h.data.chest } : h.kind === 'obj' ? { t: 'search', obj: h.data.obj, room: h.data.room } : (h.kind === 'room' || h.kind === 'passage' || h.kind === 'stairs') ? { t: 'move', to: h.data.room } : null;
+    const w = act && Help.whyNot(myView(), v, act); showCard(h, at[0], at[1], w || undefined);
+    return true;
   }
 
   // ---------- effects ----------
@@ -611,7 +689,8 @@
     const ll = $('#logList'); ll.innerHTML = '';
     lines.slice().reverse().slice(0, 40).forEach(l => ll.appendChild(el('div', 'logLine' + (l.who === S.viewer ? ' mine' : ''), esc(lineText(l)))));
     const lastLine = lines[lines.length - 1];
-    $('#ticker').textContent = lastLine ? lineText(lastLine) : '';
+    const tk = $('#ticker'), txt = lastLine ? lineText(lastLine) : '';
+    if (tk.textContent !== txt) { tk.textContent = txt; tk.classList.add('show'); clearTimeout(S.tickT); S.tickT = setTimeout(() => tk.classList.remove('show'), 3500); } // a line about the last move, then it fades so the house is clear
   }
   let wasBusy = false;
   setInterval(() => {
@@ -620,7 +699,7 @@
     const b = R.busy();
     if (!b && S.bannerFor) { turnBanner(S.bannerFor); S.bannerFor = null; }
     if (!b && S.seq) S.seq = null;
-    if (b !== wasBusy) { wasBusy = b; R.setHighlights(highlights(S.game, S.viewer)); renderHUD(); }
+    if (b !== wasBusy) { wasBusy = b; R.setHighlights(highlights(S.game, S.viewer)); renderHUD(); if (!b && R.follow && myArea(S.viewer)) R.focus(S.viewer); }
     pumpFlows(b);
   }, 250);
 
@@ -787,6 +866,10 @@
     const box = $('#coachLine'), st = S.game, v = S.viewer;
     const show = coachOn() && st && st.phase === 'play' && v != null && mine(v) && st.turn === v && !(R && R.busy()) && !st.pending && !S.select; // picking a passage room: the hint line has Cancel
     const a = show ? Help.advice(myView(), v)[0] : null;
+    // while my own move plays, the line stays where it is (greyed) so the house doesn't jump up and down under my finger
+    const myBusy = !show && coachOn() && st && st.phase === 'play' && v != null && mine(v) && st.turn === v && !st.pending && !S.select && R && R.busy();
+    box.classList.toggle('wait', !!myBusy);
+    if (myBusy && box.dataset.k) return;
     if (!a) { box.classList.add('hidden'); box.innerHTML = ''; box.dataset.k = ''; S.adviceTop = null; $('#dock').classList.remove('coachOn'); return; }
     S.adviceTop = a;
     if (box.dataset.k !== a.text) {
@@ -994,7 +1077,7 @@
       <li>The Foyer and the front steps are safe: nobody can steal chests or clues from you there.</li>
       <li>If no one escapes by round ${MM.MAX_ROUNDS}, midnight strikes and everyone loses.</li></ul>
     <h3>Help on screen</h3><ul><li><b>The guided tour</b> walks you through your first turn on the real house. Replay it from the ☰ menu or the button below.</li><li><b>The 💡 line</b> under the house says a good next move and why, with the numbers ("Try Key #3 on Chest 2 here: each chest opens with 2 of the 10 keys"). Tap it to see where. ⚖ puts every move you can make side by side, with what each gives and costs. ✕ turns the line off; the ☰ menu turns it back on.</li><li><b>Cards:</b> hover (or long-press on a phone) any room, door, furniture, chest or explorer for its card. A bot's card says what it will likely do next turn. Tap empty space to close it.</li><li><b>Why not?</b> Tap something you can't use yet, or a grey button, and a checklist says what's missing (✓ and ✗).</li><li><b>Your counters:</b> every card, key and chest you gain or lose shows as a note with the numbers, and your 🃏 and 🔑 counts tick. At the start of your turn, <b>While you were away</b> sums up the others' turns.</li></ul>
-    <h3>Controls</h3><ul><li>When a bot (or another player online) takes an action, you see it step by step: a ring shows who is moving and a bubble says what they picked, a dotted line marks where they're going, then they go. Tap the house to skip a step, or <b>Skip ▸▸</b> for the rest. Want it quicker? Turn on <b>Fast bots</b> in the menu (☰).</li><li>Drag to turn the house, pinch or scroll to zoom, and slide with two fingers (or right-drag). ⟲ ⟳ turn it, 📐 tilts it, 🎯 finds your explorer. Use the floor buttons to see other floors. Tap glowing things to act.</li></ul>
+    <h3>Controls</h3><ul><li>When a bot (or another player online) takes an action, you see it step by step: a ring shows who is moving and a bubble says what they picked, a dotted line marks where they're going, then they go. Tap the house to skip a step, or <b>Skip ▸▸</b> for the rest. Want it quicker? Turn on <b>Fast bots</b> in the menu (☰).</li><li>On a phone, slide the house with one finger, pinch to zoom, and double-tap empty floor to zoom in there. With a mouse, drag to turn the house, right-drag to slide it, and scroll to zoom. ＋ － zoom, ⟲ ⟳ turn it, 📐 tilts it, and 🎯 fits your room and the rooms you can go to. The floor buttons show the other floors.</li><li>Tap glowing things to act: 👣 rooms you can walk to, keys on doors you can open, gold rings on furniture you can search. Things you can't use right now are dimmer; tap one to see why. If your tap could mean two things, a small list asks which.</li></ul>
     <div class="foot"><button class="btn gold" data-close>Got it</button></div></div>`;
   document.addEventListener('click', e => { const o = e.target.closest('[data-open="rules"]'); if (!o) return; const sh = overlay(RULES); if (S.game && S.game.phase === 'play' && !$('#game').classList.contains('hidden')) { const b = el('button', 'btn go', `▶ Take the guided tour (${Help.TOUR.length} steps on the house)`); b.id = 'rTour'; b.style.cssText = 'width:100%;margin-top:12px'; b.onclick = () => { closeOverlay(sh); startTour(); }; sh.querySelector('.rules').insertBefore(b, sh.querySelector('.rules .foot')); } });
 
@@ -1066,5 +1149,5 @@
   startTitleArt();
 
   // test hook (used by the automated browser checks)
-  window.__mm = { S, commit, MM, ME, get R() { return R; }, startLocal, resumeLocal, pause, Saves, Help, onTap, showCard, hideCard, startTour, renderHUD, myView, onState };
+  window.__mm = { S, commit, MM, ME, get R() { return R; }, startLocal, resumeLocal, pause, Saves, Help, onTap, resolveTap, tapCandidates, myArea, showCard, hideCard, startTour, renderHUD, myView, onState };
 })();

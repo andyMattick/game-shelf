@@ -24,11 +24,12 @@
       const r = canvas.getBoundingClientRect(); dpr = Math.min(root.devicePixelRatio || 1, 2.5);
       vw = r.width; vh = r.height; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
       light.width = canvas.width; light.height = canvas.height;
-      const fit = Math.min(vw / (C * 2.7), vh / (C * 2.5));
-      cam.minZ = Math.max(0.18, fit * 0.45); cam.maxZ = 2.4;
-      if (!cam.userZoomed) cam.tz = Math.max(cam.minZ, Math.min(1.25, fit * 1.15));
+      // the starting zoom (Dec 12, 2026): a room fills about half the shorter side (as in 3D); never smaller than 64 px
+      cam.minZ = 64 / C; cam.maxZ = Math.max(2.4, Math.max(vw, vh) * 1.4 / C);
+      if (!cam.userZoomed) cam.tz = defaultZ();
     }
 
+    const defaultZ = () => { const m = Math.min(vw, vh); return (m < 600 ? Math.max(150, Math.min(260, m * 0.56)) : Math.max(200, Math.min(330, m * 0.5))) / C; };
     const roomXY = (room) => ({ x: room.x * C, y: room.y * C });
     function pawnSpot(st, p, i) {
       const OFF = [[-30, 16], [30, 16], [-30, 58], [30, 58]];
@@ -221,7 +222,17 @@
       const pp = pawnPos[pid]; if (pp && (pp.step || pp.steps.length)) { if (cam.follow || force) { if (pp.f !== floor) setFloor(pp.f); cam.tx = pp.x; cam.ty = pp.y - 10; } return; } // the walk itself keeps the camera on them
       const f = p.room === 'out' ? 1 : state.rooms[p.room].f;
       if (f !== floor) setFloor(f);
-      if (cam.follow || force) { const s = pawnSpot(state, p, pid); cam.tx = s.x; cam.ty = s.y - 10; }
+      if (cam.follow || force) { const a = hooks.area && hooks.area(pid); if (a) fitArea(a, force); else { const s = pawnSpot(state, p, pid); cam.tx = s.x; cam.ty = s.y - 10; } }
+    }
+    // frame my area: my room, nudged toward the rooms I can go to, as far as my room stays whole on screen
+    function fitArea(a, force) {
+      const r0 = state && state.rooms[a.me]; if (!r0) return;
+      if (r0.f !== floor) setFloor(r0.f);
+      const rs = [r0].concat((a.rooms || []).map(id => state.rooms[id]).filter(r => r && r.f === r0.f));
+      if (!cam.userZoomed || force) { cam.userZoomed = false; const z0 = defaultZ(), ex = Math.max(...rs.map(r => r.x)) - Math.min(...rs.map(r => r.x)) + 1, ey = Math.max(...rs.map(r => r.y)) - Math.min(...rs.map(r => r.y)) + 1; cam.tz = Math.max(z0 * 0.72, Math.min(z0, (vw - 40) / (ex * C), (vh - 40) / (ey * C))); }
+      const bx = (Math.min(...rs.map(r => r.x)) + Math.max(...rs.map(r => r.x)) + 1) / 2 * C, by = (Math.min(...rs.map(r => r.y)) + Math.max(...rs.map(r => r.y)) + 1) / 2 * C;
+      const cx = r0.x * C + C / 2, cy = r0.y * C + C / 2, limX = Math.max(0, vw / 2 / cam.tz - C * 0.5 - 60 / cam.tz), limY = Math.max(0, vh / 2 / cam.tz - C * 0.5 - 60 / cam.tz);
+      cam.tx = cx + Math.max(-limX, Math.min(limX, bx - cx)); cam.ty = cy + Math.max(-limY, Math.min(limY, by - cy));
     }
     function focusRoom(id) { const r = state.rooms[id]; if (r.f !== floor) setFloor(r.f); cam.tx = r.x * C + C / 2; cam.ty = r.y * C + C / 2; }
     function setFloor(f) { if (f === floor) return; floor = f; lastFloorChange = now; floorFade = 0; hooks.onFloor && hooks.onFloor(f); }
@@ -342,6 +353,9 @@
       // highlight move targets
       if (hl && hl.move && hl.move.includes(r.id)) { const p = 0.5 + 0.5 * Math.sin(now * 3.5); ctx.save(); ctx.fillStyle = `rgba(140,200,255,${0.06 + 0.06 * p})`; ctx.fillRect(x + W, y + W, C - 2 * W, C - 2 * W); ctx.strokeStyle = `rgba(150,210,255,${0.35 + 0.35 * p})`; ctx.lineWidth = 2.5; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -now * 20; ctx.strokeRect(x + W + 5, y + W + 5, C - 2 * W - 10, C - 2 * W - 10); ctx.restore(); }
       if (hl && hl.pick && hl.pick.includes(r.id)) { const p = 0.5 + 0.5 * Math.sin(now * 4); ctx.save(); ctx.strokeStyle = `rgba(190,130,255,${0.5 + 0.4 * p})`; ctx.lineWidth = 4; ctx.shadowColor = '#b47cff'; ctx.shadowBlur = 18; ctx.strokeRect(x + W + 4, y + W + 4, C - 2 * W - 8, C - 2 * W - 8); ctx.restore(); }
+      // on your turn the rooms you can't use right now sit back a little (Dec 12, 2026)
+      if (hl && state.players[me] && state.players[me].room !== r.id && !(hl.move || []).includes(r.id) && !(hl.pick || []).includes(r.id)) { ctx.fillStyle = 'rgba(6,4,16,0.38)'; ctx.fillRect(x, y, C, C); }
+      if (hl && hl.move && hl.move.includes(r.id)) { const R2 = 17 / cam.z, cx = x + C / 2, cy = y + C * 0.74; ctx.save(); ctx.globalAlpha = 0.82 + 0.18 * Math.sin(now * 4.5); ctx.fillStyle = 'rgba(20,40,60,0.78)'; ctx.beginPath(); ctx.arc(cx, cy, R2, 0, 7); ctx.fill(); ctx.strokeStyle = '#9fe3ff'; ctx.lineWidth = 2 / cam.z; ctx.stroke(); ctx.font = `${R2 * 1.05}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👣', cx, cy + 1 / cam.z); ctx.restore(); }
       ctx.restore();
     }
 
@@ -613,26 +627,61 @@
 
     function addTarget(kind, data, x, y, w, h, low) { targets.push({ kind, data, x, y, w, h, low: !!low }); }
 
+    // taps (Dec 12, 2026): every target has a core (where it is drawn) and a zone at least 44 x 44 px with a little
+    // slack; hits come back with their distance from the finger (0 on the core), and the UI picks or asks
+    const ZONE = 44, SLACK = 12;
+    // (everything but a room's floor is drawn at least 44 x 44 px on screen for taps, however far out you zoom)
+    function screenTargets() { return targets.map(t => { const a = toScreen(t.x, t.y), b = toScreen(t.x + t.w, t.y + t.h), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, hw = t.kind === 'room' && !t.low ? Math.max(23, (b.x - a.x) / 2) : t.kind === 'room' ? (b.x - a.x) / 2 : Math.max(23, (b.x - a.x) / 2), hh = t.kind === 'room' && !t.low ? Math.max(23, (b.y - a.y) / 2) : t.kind === 'room' ? (b.y - a.y) / 2 : Math.max(23, (b.y - a.y) / 2); return { kind: t.kind, data: t.data, x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, depth: 0 }; }); }
     function hit(sx, sy) {
-      const w = toWorld(sx, sy);
-      const inside = t => w.x >= t.x && w.x <= t.x + t.w && w.y >= t.y && w.y <= t.y + t.h;
       const pri = { door: 6, front: 6, stairs: 5, chest: 5, passage: 4, obj: 3, pawn: 2, room: 1 };
-      const hits = targets.filter(inside).sort((a, b) => pri[b.kind] - pri[a.kind]);
-      return hits;
+      const out = [];
+      for (const t of screenTargets()) {
+        const w = t.x1 - t.x0, h = t.y1 - t.y0, cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2;
+        const d = Math.hypot(Math.max(0, Math.abs(sx - cx) - w / 2), Math.max(0, Math.abs(sy - cy) - h / 2));
+        if (d > SLACK + Math.max(0, (ZONE - Math.min(w, h)) / 2)) continue;
+        out.push({ kind: t.kind, data: t.data, d: Math.round(d * 10) / 10, w: Math.round(w), h: Math.round(h), cx, cy });
+      }
+      return out.sort((a, b) => (a.d > 0) - (b.d > 0) || pri[b.kind] - pri[a.kind] || a.d - b.d);
     }
 
-    // ---------- input: drag to pan, pinch / wheel to zoom, tap ----------
-    const pointers = new Map(); let dragStart = null, pinch = null, moved = false;
-    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); moved = false; dragStart = { x: e.offsetX, y: e.offsetY, cx: cam.tx, cy: cam.ty }; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.tz }; } });
-    canvas.addEventListener('pointermove', e => {
-      if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
-      if (pointers.size === 2 && pinch) { const [a, b] = [...pointers.values()]; cam.tz = clampZ(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); cam.userZoomed = true; moved = true; return; }
-      if (dragStart) { const dx = e.offsetX - dragStart.x, dy = e.offsetY - dragStart.y; if (Math.hypot(dx, dy) > 8) moved = true; if (moved) { cam.tx = dragStart.cx - dx / cam.z; cam.ty = dragStart.cy - dy / cam.z; cam.x = cam.tx; cam.y = cam.ty; cam.follow = false; hooks.onPan && hooks.onPan(); } }
-    });
-    const up = e => { const had = pointers.has(e.pointerId); pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (had && !moved && pointers.size === 0) { const h = hit(e.offsetX, e.offsetY); hooks.onTap && hooks.onTap(h, e); } if (!pointers.size) dragStart = null; };
-    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); dragStart = null; pinch = null; });
-    canvas.addEventListener('wheel', e => { e.preventDefault(); const z = clampZ(cam.tz * Math.exp(-e.deltaY * 0.0015)); const wpt = toWorld(e.offsetX, e.offsetY); cam.tz = z; cam.userZoomed = true; cam.tx = wpt.x - (e.offsetX - vw / 2) / z; cam.ty = wpt.y - (e.offsetY - vh / 2) / z; cam.follow = false; }, { passive: false });
+    // ---------- input: the house follows the fingers (as in 3D): one finger slides, a pinch zooms around the point
+    // between the fingers, a double-tap on empty floor zooms in there; a pinch, a slide, the finger left over after a
+    // pinch and a double-tap's second tap are never taps. The wheel zooms around the pointer. ----------
+    const pointers = new Map(); let drag = null, pinch = null, lastTap = null, quiet = 0;
     const clampZ = z => Math.max(cam.minZ || 0.2, Math.min(cam.maxZ || 2.4, z));
+    const snapCam = () => { cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; };
+    // put world point P under screen point (sx, sy) at zoom z, with no easing
+    const anchor = (P, sx, sy, z) => { cam.tz = cam.z = z; cam.tx = cam.x = P.x - (sx - vw / 2) / z; cam.ty = cam.y = P.y - (sy - vh / 2) / z; cam.follow = false; };
+    const zoomAt = (sx, sy, f) => { snapCam(); const P = toWorld(sx, sy); cam.userZoomed = true; anchor(P, sx, sy, clampZ(cam.z * f)); };
+    const pos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', e => {
+      try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } const q = pos(e); if (e.isPrimary && pointers.size) { pointers.clear(); pinch = null; drag = null; } pointers.set(e.pointerId, q);
+      if (pointers.size === 2) { const [a, b] = [...pointers.values()]; snapCam(); const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), z: cam.z, P: toWorld(m.x, m.y) }; drag = null; lastTap = null; return; }
+      if (pointers.size > 2) return;
+      drag = { x: q.x, y: q.y, moved: false, touch: e.pointerType !== 'mouse', P: null };
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!pointers.has(e.pointerId)) return; const q = pos(e); pointers.set(e.pointerId, q);
+      if (pinch && pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.userZoomed = true; anchor(pinch.P, (a.x + b.x) / 2, (a.y + b.y) / 2, clampZ(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)); return; }
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(q.x - drag.x, q.y - drag.y) > (drag.touch ? 10 : 6)) { drag.moved = true; snapCam(); drag.P = toWorld(drag.x, drag.y); }
+      if (drag.moved) { anchor(drag.P, q.x, q.y, cam.z); hooks.onPan && hooks.onPan(); }
+    });
+    const up = e => {
+      if (!pointers.has(e.pointerId)) return; pointers.delete(e.pointerId);
+      if (pinch) { if (pointers.size < 2) { pinch = null; quiet = performance.now() + 350; lastTap = null; if (pointers.size === 1) { const q = [...pointers.values()][0]; snapCam(); drag = { x: q.x, y: q.y, moved: true, touch: true, cancel: true, P: toWorld(q.x, q.y) }; } } return; }
+      if (pointers.size) return;
+      const d = drag; drag = null;
+      if (!d || d.cancel || e.type === 'pointercancel') return;
+      if (d.moved) { quiet = performance.now() + 250; lastTap = null; return; }
+      const q = pos(e), t = performance.now(); if (t < quiet) return;
+      if (d.touch && lastTap && t - lastTap.t < 450 && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < 34) { lastTap = null; quiet = t + 300; zoomAt(q.x, q.y, 2); return; }
+      const acted = hooks.onTap ? hooks.onTap(hit(q.x, q.y), e) : false;
+      lastTap = d.touch && !acted ? { t, x: q.x, y: q.y } : null;
+    };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); const q = pos(e); zoomAt(q.x, q.y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
     root.addEventListener('resize', resize);
     resize(); requestAnimationFrame(frame);
@@ -640,7 +689,7 @@
     return {
       reset() { aim = null; skipAll = false; state = null; me = null; hl = null; for (const k in pawnPos) delete pawnPos[k]; for (const k in reveal) delete reveal[k]; for (const k in doorAnim) delete doorAnim[k]; particles.length = 0; cards.length = 0; for (const k in bubbles) delete bubbles[k]; looking = null; keyFly = null; marks = []; cam.follow = true; cam.userZoomed = false; },
       setState, setHighlights(h) { hl = h || null; }, focus, focusRoom, busy: pawnsBusy, intent, then, skip, beat: () => aim && aim.stage, beatDone: () => { const pp = aim && pawnPos[aim.pid]; return !!(pp && pp.step && pp.step.dur != null && pp.st >= pp.step.dur); }, say, doorWalk, search, tryKey, setFloor, get floor() { return floor; }, burst, burstAtPawn, resize,
-      zoom(f) { cam.tz = clampZ(cam.tz * f); cam.userZoomed = true; },
+      zoom(f) { cam.tz = clampZ(cam.tz * f); cam.userZoomed = true; }, zoomAt, roomPx: () => C * cam.tz, screenTargets,
       recenter() { cam.follow = true; cam.userZoomed = false; resize(); if (state) focus(hooks.focusPid ? hooks.focusPid() : state.turn, true); },
       get follow() { return cam.follow; },
       // where a room or an explorer is on screen (the guided tour's spotlight and the resource beats), or null off this floor
