@@ -454,6 +454,6 @@
     return t + (e.dir != null ? ', rode ' + DIRS[e.dir] + (e.hot ? ' (hot trail)' : '') : '') + (e.rob ? `, robbed the bank at ${STOP[e.rob].name}${e.reward ? " (reward posted: every lawman gets a horse, a stagecoach and a train ticket)" : ""}` : '') + (e.shown ? `, seen at ${STOP[e.shown].name}` : '');
   }
   const dryLeg = (st, L) => rideJesse(clone(st), Object.assign({ mode: L.tk }, L), true);
-  const JJ = { dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
+  const JJ = { jLegsFrom, draw, fmix, enc, occupied, dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = JJ; else root.JJ = JJ;
 })(typeof window !== 'undefined' ? window : globalThis);

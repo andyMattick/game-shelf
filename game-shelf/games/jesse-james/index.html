@@ -49,6 +49,10 @@ button{font:inherit;color:inherit}
 .seat .seg button{padding:6px 10px;min-height:40px;font-size:14px}
 .titleLinks{display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap}
 #arcadeLink{display:block;text-align:center;margin-top:16px;color:#fff3dc;font-weight:700}
+.seg button small{display:block;font-weight:600;font-size:12px;opacity:.8}
+.seat .side{font-size:12px;font-weight:800;color:var(--ink2);text-transform:none}
+.seat.opt2{opacity:.85}
+.seat .who{display:block;font-weight:600;font-size:12.5px;color:var(--ink2)}
 /* ---------- game ---------- */
 #game{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 46px 340px;grid-template-rows:auto 1fr auto auto;grid-template-areas:"hud hud hud" "stage rail side" "coach coach side" "cap cap side"}
 #hud{grid-area:hud;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(43,29,18,.88);color:#fff3dc;min-height:52px}
@@ -189,6 +193,43 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .rc .tick{animation:tick .9s ease 1}
 @keyframes tick{40%{background:#ffd76a;transform:scale(1.25)}}
 .rc .could{color:var(--red)!important}
+/* Gang v Gang */
+.lc .gr{display:grid;grid-template-columns:repeat(2,9px);gap:1px;margin-top:2px}
+.lc .gr i{width:9px;height:9px;margin:0;border-radius:2px;border:1px solid rgba(0,0,0,.35)}
+.lc .gr i.two{background-image:linear-gradient(135deg,transparent 50%,var(--c2) 50%)!important}
+.lc .rob{position:absolute;top:-6px;left:-4px;font-size:10px;font-weight:800;background:#ffd76a;color:#2a1800;border-radius:6px;padding:0 3px;border:1px solid #6a4a10}
+#bandBox{border:2px solid var(--ink);border-radius:10px;background:#fffaf0;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
+#bandBox .bh{font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#bandBox .bh small{font-weight:600;color:var(--ink2)}
+#bandBox .who{display:flex;gap:5px;flex-wrap:wrap}
+#bandBox .rt{appearance:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:4px 9px;border-radius:22px;border:2px solid var(--ink);background:#efe6d2;font-weight:800;font-size:14px;cursor:pointer}
+#bandBox .rt[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#bandBox .rt .dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff3dc}
+#bandBox .bandBtns{display:flex;gap:6px;flex-wrap:wrap}#bandBox .bandBtns .btn{min-height:44px;flex:1 1 auto;box-shadow:0 2px 0 var(--ink)}
+#bandBox .others{display:flex;gap:5px;flex-wrap:wrap}
+#bandBox .others button{appearance:none;min-height:44px;border:1.5px dashed var(--ink2);background:transparent;border-radius:9px;padding:3px 9px;font-weight:700;font-size:13px;cursor:pointer;text-align:left}
+.rc .gsw{position:relative}
+.rc.out{opacity:.62}
+.rc .tag2{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:7px;background:#e8dcc0;margin-left:3px}
+.rc .tag2.tk{background:#dcefd8;color:#1e5a2a}.rc .tag2.loot{background:#ffe9a8;color:#5a3a00}.rc .tag2.bad{background:#f6d4cc;color:#7a1e14}
+.deadline{background:#7a1e14;color:#fff3dc;border-radius:8px;padding:5px 9px;font-weight:800;font-size:14px;margin-bottom:6px}
+.endList{list-style:none;padding:0;margin:6px 0}.endList li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed rgba(43,29,18,.2)}
+.endList .dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid var(--ink)}
+.tierBadge{display:inline-block;font-family:var(--disp);font-size:15px;padding:2px 10px;border-radius:8px;background:var(--ink);color:#ffd76a;margin-bottom:6px}
+.scoreRow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.scoreRow span{background:#fffaf0;border:1.5px solid rgba(43,29,18,.3);border-radius:8px;padding:3px 8px;font-weight:700;font-size:14px}
+.poster.gangp .face svg{filter:none}
+#game.gangMode #riders{gap:4px;padding:6px}
+#game.gangMode .rc{flex:1 1 30%;min-width:0;padding:3px 6px;gap:5px;min-height:44px}
+#game.gangMode .rc .sw{width:22px;height:22px;font-size:11px}
+#game.gangMode .rc .nm{font-size:13px}
+#game.gangMode .rc .nm small{font-size:11.5px}
+#game.gangMode .rc[data-pi="0"]{flex:1 1 100%}
+#game.gangMode .rc .tag2{font-size:10.5px;padding:0 4px}
+#game.gangMode .rc .tk{margin-right:2px;gap:1px}#game.gangMode .rc .tk i{width:8px;height:8px}
+#game.gangMode .lc .gr{grid-template-columns:repeat(2,8px)}#game.gangMode .lc .gr i{width:8px;height:8px}#game.gangMode .lc b{font-size:10px}
+@media (max-width:900px){#game.gangMode .rc{flex:0 0 auto;min-width:104px}#game.gangMode .rc[data-pi="0"]{flex:0 0 auto;min-width:200px}}
+@media (max-width:900px) and (orientation:landscape) and (max-height:520px){#game.gangMode .rc{flex:1 1 30%;min-width:0}#game.gangMode .rc[data-pi="0"]{flex:1 1 100%}}
+.poster.gangp p{font-size:15px}
 @media (max-width:640px){#coach{left:6px;right:6px;width:auto;padding:6px 9px 5px}#coach p{font-size:13.5px;line-height:1.3}#coach p b.tt{font-size:15px}#coach .dots{display:none}#coach .cb{justify-content:flex-end}#coach .sk{margin-right:auto}#coachLine .go2{font-size:13px;padding:4px 8px}.ropts button{font-size:13px}}
 @media (max-width:900px){
   #game{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;grid-template-areas:"hud" "rail" "stage" "coach" "cap" "side"}
@@ -241,20 +282,25 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
         <button data-mode="online" aria-selected="false">Online</button>
       </div>
       <div id="optsBox">
-        <span class="lbl">Lawmen in the posse</span>
-        <div class="row"><div class="seg" id="lawPick"><button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="false">3</button><button data-n="4" aria-pressed="true">4</button><button data-n="5" aria-pressed="false">5</button></div></div>
+        <span class="lbl">Game</span>
+        <div class="row"><div class="seg" id="modePick"><button data-g="classic" aria-pressed="true">Classic chase<small>Jesse alone</small></button><button data-g="gang" aria-pressed="false">Gang v Gang<small>Jesse + 5 riders</small></button></div></div>
+        <p class="note" id="modeNote"></p>
+        <div id="lawRow"><span class="lbl">Lawmen in the posse</span>
+        <div class="row"><div class="seg" id="lawPick"><button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="false">3</button><button data-n="4" aria-pressed="true">4</button><button data-n="5" aria-pressed="false">5</button></div></div></div>
         <span class="lbl">Length</span>
         <div class="row"><div class="seg" id="lenPick"><button data-l="full" aria-pressed="true">Full chase</button><button data-l="short" aria-pressed="false">Short chase</button></div></div>
         <p class="note" id="lenNote"></p>
+        <span class="lbl">Help on the map</span>
+        <div class="row"><div class="seg" id="cloudPick"><button data-c="off" aria-pressed="true">Hint only</button><button data-c="on" aria-pressed="false" id="cloudOnBtn">Show where he could be (easier)</button></div></div>
       </div>
       <div id="sub-bots">
         <span class="lbl">You ride as</span>
-        <div class="row"><div class="seg" id="sidePick"><button data-s="j" aria-pressed="true">Jesse James</button><button data-s="l" aria-pressed="false">The posse</button></div></div>
-        <div class="row hidden" id="posseHowRow" style="margin-top:8px"><div class="seg" id="posseHow"><button data-p="one" aria-pressed="true">One lawman</button><button data-p="all" aria-pressed="false">The whole posse</button></div></div>
+        <div class="row"><div class="seg" id="sidePick"><button data-s="j" aria-pressed="true" id="sideJ">Jesse James</button><button data-s="l" aria-pressed="false" id="sideL">The posse</button></div></div>
+        <p class="note" id="sideNote"></p>
         <button class="btn go big" id="startBots">Ride out</button>
       </div>
       <div id="sub-pass" class="hidden">
-        <span class="lbl">Riders (pass the device)</span>
+        <span class="lbl">Who plays (pass the device)</span>
         <div id="passSeats"></div>
         <button class="btn go big" id="startPass">Ride out</button>
         <p class="note">When Jesse and the posse share one device, a curtain goes up between turns so the posse never sees where he is.</p>
@@ -268,7 +314,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
         <div id="lobby" class="hidden">
           <span class="lbl">Room <b id="lobbyCode"></b></span>
           <div id="lobbySeats"></div>
-          <div class="row" style="margin-top:8px"><button class="btn ghost small" id="copyLink">Copy invite link</button><button class="btn ghost small" id="jesseBot">Jesse: a bot</button><button class="btn ghost small" id="leaveRoom">Leave</button></div>
+          <div class="row" style="margin-top:8px"><button class="btn ghost small" id="copyLink">Copy invite link</button><button class="btn ghost small" id="jesseBot">Jesse: a bot</button><button class="btn ghost small hidden" id="gangBotBtn">Gang: bots</button><button class="btn ghost small" id="leaveRoom">Leave</button></div>
           <button class="btn go big" id="startOnline">Start the chase</button>
           <p class="note" id="lobbyWait"></p>
         </div>
@@ -290,15 +336,17 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js?v=20261212"></script>
-<script src="save.js?v=20261212"></script>
-<script src="map.js?v=20261212"></script>
-<script src="engine.js?v=20261212"></script>
-<script src="help.js?v=20261212"></script>
-<script src="sound.js?v=20261212"></script>
-<script src="render3d.js?v=20261212"></script>
-<script src="ui.js?v=20261212"></script>
+<script src="net.js?v=20261213b"></script>
+<script src="save.js?v=20261213b"></script>
+<script src="map.js?v=20261213b"></script>
+<script src="engine.js?v=20261213b"></script>
+<script src="help.js?v=20261213b"></script>
+<script src="gang.js?v=20261213b"></script>
+<script src="gang-help.js?v=20261213b"></script>
+<script src="sound.js?v=20261213b"></script>
+<script src="render3d.js?v=20261213b"></script>
+<script src="ui.js?v=20261213b"></script>
 <script src="../../arcade-report.js"></script>
-<script src="lobby.js?v=20261212"></script>
+<script src="lobby.js?v=20261213b"></script>
 </body>
 </html>

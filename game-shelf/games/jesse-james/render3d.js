@@ -180,6 +180,27 @@
   function bagModel() { const b = Builder(), c = hex('#c8a86a'); b.ball(0, 0.18, 0, 0.18, c, 9, 6); b.cyl(0, 0.32, 0, 0.06, 0.08, 8, shade(c, 0.8)); b.box(0, 0.2, 0.17, 0.12, 0.1, 0.02, hex('#3a6a2a')); return b.data; }
   function posterModel() { const b = Builder(); b.box(0, 0, 0, 0.05, 1.2, 0.05, hex('#5a3a22')); b.box(0, 0.75, 0.04, 0.6, 0.75, 0.02, hex('#e6d3a3')); b.box(0, 1.02, 0.055, 0.44, 0.08, 0.01, hex('#3a2a1a')); b.box(0, 0.78, 0.055, 0.26, 0.3, 0.01, hex('#6a5038')); return b.data; }
   function ringModel(r0, r1, n, dash) { const b = Builder(); n = n || 40; for (let k = 0; k < n; k++) { if (dash && k % 3 === 2) continue; const a0 = k / n * TAU, a1 = (k + 1) / n * TAU; b.quad([Math.cos(a0) * r1, 0, Math.sin(a0) * r1], [Math.cos(a0) * r0, 0, Math.sin(a0) * r0], [Math.cos(a1) * r0, 0, Math.sin(a1) * r0], [Math.cos(a1) * r1, 0, Math.sin(a1) * r1], [1, 1, 1]); } return b.data; }
+  // Gang v Gang: a safehouse (a log cabin in the trees with a lantern in the window), a signpost at the edge of the
+  // map for each escape track, a strongbox for the bank jobs
+  function cabinModel() {
+    const b = Builder(), log = hex('#5a3a24'), log2 = hex('#6e4a2e'), roof = hex('#3a2c22'), stone = hex('#8a8070');
+    for (let k = 0; k < 6; k++) { const y = k * 0.06; b.box(0, y, -0.18, 0.62, 0.06, 0.05, k % 2 ? log : log2); b.box(0, y, 0.18, 0.62, 0.06, 0.05, k % 2 ? log2 : log); b.box(-0.3, y, 0, 0.05, 0.06, 0.4, k % 2 ? log : log2); b.box(0.3, y, 0, 0.05, 0.06, 0.4, k % 2 ? log2 : log); }
+    b.quad([-0.38, 0.36, 0.26], [0.38, 0.36, 0.26], [0.38, 0.58, 0], [-0.38, 0.58, 0], roof); b.quad([0.38, 0.36, -0.26], [-0.38, 0.36, -0.26], [-0.38, 0.58, 0], [0.38, 0.58, 0], shade(roof, 0.85));
+    b.tri([-0.3, 0.36, 0.2], [-0.3, 0.36, -0.2], [-0.3, 0.56, 0], log); b.tri([0.3, 0.36, -0.2], [0.3, 0.36, 0.2], [0.3, 0.56, 0], log);
+    b.box(0.2, 0, -0.08, 0.1, 0.66, 0.1, stone); b.box(-0.1, 0, 0.205, 0.11, 0.2, 0.012, hex('#2a1a10')); // chimney, door
+    b.box(-0.36, 0, 0.3, 0.05, 0.1, 0.05, hex('#4a3524')); b.box(-0.2, 0.08, 0.3, 0.3, 0.02, 0.02, hex('#4a3524')); // a hitching rail
+    return b.data;
+  }
+  function windowModel() { const b = Builder(); b.box(0.12, 0.13, 0.207, 0.1, 0.09, 0.006, [1, 1, 1]); b.box(-0.302, 0.13, -0.02, 0.006, 0.09, 0.1, [1, 1, 1]); return b.data; }
+  function signModel() {
+    const b = Builder(), wood = hex('#6b4a2e'), board = hex('#d8c8a0');
+    b.box(0, 0, 0, 0.07, 1.25, 0.07, wood); b.cyl(0, 1.25, 0, 0.05, 0.05, 6, wood);
+    b.push(M.T(0, 0.95, 0)); b.box(0.22, 0, 0, 0.5, 0.2, 0.04, board); b.tri([0.47, 0, 0.021], [0.6, 0.1, 0.021], [0.47, 0.2, 0.021], board); b.tri([0.47, 0.2, -0.021], [0.6, 0.1, -0.021], [0.47, 0, -0.021], board); b.box(0.22, 0.075, 0.022, 0.4, 0.035, 0.004, hex('#5a2a1a')); b.pop();
+    b.push(M.T(0, 0.62, 0)); b.box(-0.14, 0, 0, 0.36, 0.14, 0.04, shade(board, 0.9)); b.pop();
+    b.box(0, 0, 0, 0.3, 0.06, 0.3, hex('#7a7060')); // a cairn at its foot
+    return b.data;
+  }
+  function chestModel() { const b = Builder(), w = hex('#5a3a22'), iron = hex('#2a2a2e'), g = hex('#d8b040'); b.box(0, 0, 0, 0.32, 0.18, 0.22, w); b.box(0, 0.18, 0, 0.34, 0.06, 0.24, shade(w, 1.1)); for (const x of [-0.12, 0.12]) b.box(x, 0, 0, 0.03, 0.245, 0.23, iron); b.box(0, 0.1, 0.112, 0.06, 0.07, 0.01, g); return b.data; }
   function blobModel() { const b = Builder(), n = 18; for (let k = 0; k < n; k++) { const a0 = k / n * TAU, a1 = (k + 1) / n * TAU; b.tri([0, 0, 0], [Math.cos(a1), 0, Math.sin(a1)], [Math.cos(a0), 0, Math.sin(a0)], [1, 1, 1], [0, 0, 0], [0, 0, 0]); } return b.data; }
 
   // ---------- the static scene ----------
@@ -342,7 +363,7 @@
     // the table: dark oak, far past the frame, so moving the camera never shows empty sky
     frame.mat = 7; frame.quad([-160, fb, 160], [160, fb, 160], [160, fb, -160], [-160, fb, -160], hex('#3b281a'));
     let maxH = 0; for (let k = 0; k < H.length; k++) maxH = Math.max(maxH, H[k] * V);
-    return { maxH, TV, TI, tn: TI.length, hAt: gAt, water: water.data, rib: rib.data, deco: deco.data, town: town.data, disc: disc.data, frame: frame.data, SITE };
+    return { maxH, TV, TI, tn: TI.length, hAt: gAt, water: water.data, rib: rib.data, deco: deco.data, town: town.data, disc: disc.data, frame: frame.data, SITE, fh, fw, ribbon };
   }
 
   // ---------- shaders ----------
@@ -422,6 +443,25 @@
     }
     SC = buildScene(small);
     const hAt = SC.hAt, gY = (x, z) => Math.max(hAt(x, z), WY);
+    // Gang v Gang: the escape tracks, from each exit stop straight to the edge of the map and across the frame to a
+    // signpost pointing the way (Mexico, Canada, San Francisco, New York)
+    const EXT = {};
+    { const J = root.JJG; if (J) for (const k of J.DESTS) for (const s0 of J.EXITS[k].stops) {
+      const A = SP[s0], edge = J.EXITS[k].edge, d = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[edge];
+      const E = edge === 'north' ? [A[0], Z0] : edge === 'south' ? [A[0], Z1] : edge === 'west' ? [X0, A[1]] : [X1, A[1]];
+      const inner = resample([A, [A[0] + (E[0] - A[0]) * 0.55 + d[1] * 0.12, A[1] + (E[1] - A[1]) * 0.55 + d[0] * 0.12], E], 0.1);
+      const out = [E[0] + d[0] * SC.fw * 0.85, E[1] + d[1] * SC.fw * 0.85];
+      EXT[s0] = { k, name: J.EXITS[k].name, icon: J.EXITS[k].icon, inner, pts: inner.concat([out]), E, d, sign: [E[0] + d[0] * SC.fw * 0.5 - d[1] * 0.28, SC.fh, E[1] + d[1] * SC.fw * 0.5 + d[0] * 0.28], face: Math.atan2(d[0], d[1]) - Math.PI / 2 };
+    } }
+    const exitTrack = s0 => EXT[s0] || null;
+    let exitMesh = null;
+    function buildExits() {
+      const b = Builder(), dark = hex('#3a1a12'), red = hex('#b0402e');
+      for (const k in EXT) { const x = EXT[k]; SC.ribbon(b, x.inner, 0.15, dark, 6, 0.02); SC.ribbon(b, x.inner, 0.07, red, 5, 0.026, 9);
+        const L = Math.hypot(x.pts[x.pts.length - 1][0] - x.E[0], x.pts[x.pts.length - 1][1] - x.E[1]), ang = Math.atan2(x.d[0], x.d[1]);
+        b.push(M.mul(M.T(x.E[0] + x.d[0] * L / 2, SC.fh + 0.005, x.E[1] + x.d[1] * L / 2), M.Ry(ang))); b.box(0, 0, 0, 0.15, 0.012, L, dark); for (let q = -L / 2 + 0.08; q < L / 2; q += 0.16) b.box(0, 0.012, q, 0.07, 0.008, 0.08, red); b.pop(); }
+      return mesh(b.data);
+    }
     const buf = (data, kind) => { const b = gl.createBuffer(); gl.bindBuffer(kind || gl.ARRAY_BUFFER, b); gl.bufferData(kind || gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
     const mesh = data => (FLAT ? null : { buf: buf(new Float32Array(data)), n: data.length / 10 });
     const model = (k, fn) => models[k] || (models[k] = mesh(fn()));
@@ -507,7 +547,14 @@
 
     // ---------- the game as shown ----------
     let st = null, view = { side: null }, ui = {}, lastSeq = -1, gidSeen = null;
-    const disp = []; // where each piece is drawn (stop id); Jesse is index 0 and only kept for his own side
+    const disp = []; // where each piece is drawn (stop id); Jesse is index 0 and only kept for his own side; Gang v Gang riders are 100 + r (the gang's side only)
+    let lastG = 0; // the gang's own beats (st.secret.gfx), on the gang's side only
+    const GG = () => !!(st && st.mode === 'gang');
+    const JGm = () => root.JJG, GHm = () => root.JJGHelp;
+    // the pieces to draw: the classic chase's (Jesse first) or Gang v Gang's lawmen and the riders this screen may see
+    function pieceIds() { if (!st) return []; if (!GG()) return st.pieces.map((_, i) => i); const o = []; for (let i = 1; i < st.pieces.length; i++) o.push(i); for (let r = 0; r < 6; r++) if (disp[100 + r] != null || anim[100 + r]) o.push(100 + r); return o; }
+    const pColor = i => (i >= 100 ? JGm().GANG[i - 100].color : i === 0 ? '#1d1d22' : st.pieces[i].color);
+    const pShort = i => (i >= 100 ? JGm().GANG[i - 100].short : i === 0 ? 'Jesse' : st.pieces[i].short);
     let t = 0, last = performance.now(), frozen = false;
     const queue = []; let cur = null, curT = 0, skipAll = false;
     const anim = {}; // piece -> { x, z, face, mode, k } while it travels
@@ -522,24 +569,30 @@
       const prevView = view.side; view = v || { side: null }; ui = u || {};
       if (!s) { st = null; return; }
       if (g !== gidSeen || !st || (u && u.noReplay)) {
-        gidSeen = g; st = s; lastSeq = s.fx.seq; queue.length = 0; cur = null; for (const k in anim) delete anim[k]; syncDisp(); return;
+        gidSeen = g; st = s; lastSeq = s.fx.seq; lastG = s.secret && s.secret.gfx ? s.secret.gfx.seq : 0; queue.length = 0; cur = null; for (const k in anim) delete anim[k]; syncDisp(); return;
       }
       const old = st; st = s;
       if (view.side == null) { queue.length = 0; cur = null; for (const k in anim) delete anim[k]; seqHL = null; return; } // the curtain: hold what's missed for whoever comes next
-      if (view.side === 'j' && s.secret && disp[0] == null) { const pend = s.secret.fx.find(x => x.seq > lastSeq); disp[0] = pend ? pend.from : s.secret.pos; }
+      if (!GG() && view.side === 'j' && s.secret && disp[0] == null) { const pend = s.secret.fx.find(x => x.seq > lastSeq); disp[0] = pend ? pend.from : s.secret.pos; }
+      // the gang's own orders (only its own screen has them): this round's, in order, before the round's public beat
+      if (GG() && view.side === 'j' && s.secret && s.secret.gfx) {
+        const gf = s.secret.gfx.ev.filter(e => e.gseq > lastG && e.slot >= s.slot - (s.fx.seq > lastSeq ? 1 : 0));
+        for (const e of gf) enqueueG(e); lastG = s.secret.gfx.seq;
+      }
       const fresh = s.fx.ev.filter(e => e.seq > lastSeq);
       if (fresh.length) { for (const e of fresh) enqueue(e, old); lastSeq = s.fx.seq; }
       if (!busy()) syncDisp();
     }
     function syncDisp() {
       if (!st) return; st.pieces.forEach((p, i) => { if (i > 0) disp[i] = p.pos; });
+      if (GG()) { disp[0] = null; const sec = isJesseView() ? st.secret : null; for (let r = 0; r < 6; r++) disp[100 + r] = sec && !st.gang[r].out && !sec.away[r] ? sec.pos[r] : null; return; }
       disp[0] = isJesseView() && st.secret ? st.secret.pos : (st.reveal ? st.reveal.pos : null);
     }
     const busy = () => !!(cur || queue.length);
     const D = { pick: 0.95, route: 0.95, move: 1.5, own: 0.75, log: 1.3, rob: 2.2, show: 2.0, caught: 2.4 };
     const dur = k => (fast() ? (k === 'move' ? 0.8 : k === 'own' ? 0.5 : 0.4) : D[k]) * SPEED();
     function step(o) { o.dur = o.dur || 1; queue.push(o); }
-    const seqLog = (e, stage2) => { (root.__jjSeqLog = root.__jjSeqLog || []).push({ seq: e.seq, kind: e.kind, piece: e.piece, stage: stage2, t: Date.now(), gt: t }); hooks.seq && hooks.seq({ seq: e.seq, stage: stage2, busy: true }); };
+    const seqLog = (e, stage2) => { (root.__jjSeqLog = root.__jjSeqLog || []).push({ seq: e.seq, kind: e.kind, piece: e.piece, stage: stage2, t: Date.now(), gt: t }); hooks.seq && hooks.seq({ seq: e.seq, stage: stage2, busy: true, rob: e.rob }); };
     const stopP = (id, lift) => { const [x, z] = SP[id]; return [x, gY(x, z) + (lift || 0), z]; };
     function enqueue(e, old) {
       const mine = hooks.isMine ? hooks.isMine(e) : false;
@@ -564,11 +617,39 @@
         }
         if (e.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { seqLog(e, 'rob'); const s = SC.SITE[e.rob].bank || stopP(e.rob); cam.user = 0; showPts([s], 0.5, 0.3, true); smoke([s[0], s[1] + 0.2, s[2]], 14); fxMarks.push({ kind: 'bag', at: e.rob, t0: t, life: 3.2 }); cap(`Telegraph! The bank at ${STOP[e.rob].name} was robbed: ${e.bags} bag${e.bags > 1 ? 's' : ''} of loot.`); hooks.sound && hooks.sound('rob'); }, tick(k) { if (Math.random() < 0.3) { const s = SC.SITE[e.rob].bank || stopP(e.rob); smoke([s[0], s[1] + 0.2, s[2]], 1); } }, end() { cap(null); } });
         if (e.shown) step({ kind: 'show', mine, dur: dur('show'), start() { seqLog(e, 'show'); cam.user = 0; showPts([stopP(e.shown, 1)], 0.55, 0.35, true); fxMarks.push({ kind: 'poster', at: e.shown, t0: t, life: 1e9, slot: e.slot }); cap(`Show-yourself round! Jesse was seen at ${STOP[e.shown].name} (stop ${e.shown}).`); hooks.sound && hooks.sound('show'); hooks.poster && hooks.poster(e); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'gang') { // Gang v Gang: the gang's whole round, as the travel log, the telegraph and the sightings
+        const H = GHm();
+        if (!isJesseView()) step({ kind: 'log', mine, dur: dur('log'), start() { seqLog(e, 'log'); seqHL = { log: e.slot }; cap(H.roundFlow(e, st, 'l').text + '.'); hooks.logFlash && hooks.logFlash(e.slot); }, tick() {}, end() { seqHL = null; cap(null); } });
+        for (const x of e.robs) if (!isJesseView()) step({ kind: 'rob', mine, dur: dur('rob'), start() { seqLog(Object.assign({}, e, { rob: x.stop, bags: x.bags }), 'rob'); const s2 = (SC.SITE[x.stop] && SC.SITE[x.stop].bank) || stopP(x.stop); cam.user = 0; showPts([s2], 0.5, 0.3, true); smoke([s2[0], s2[1] + 0.2, s2[2]], 14); fxMarks.push({ kind: 'bag', at: x.stop, t0: t, life: 3.2 }); cap(H.robFlow(x, st) + '.'); hooks.sound && hooks.sound('rob'); }, tick() { if (Math.random() < 0.3) { const s2 = stopP(x.stop); smoke([s2[0], s2[1] + 0.2, s2[2]], 1); } }, end() { cap(null); } });
+        if (e.shown.length) step({ kind: 'show', mine, dur: dur('show'), start() { seqLog(e, 'show'); cam.user = 0; showPts(e.shown.map(x => stopP(x, 1)), 0.6, 0.35, true); cap(`Show-yourself round! ${e.shown.length === 1 ? 'A rider was' : e.shown.length + ' riders were'} seen at ${e.shown.map(x => STOP[x].name).join(', ')}. Nobody can say who.`); hooks.sound && hooks.sound('show'); hooks.poster && hooks.poster(e); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'caught' && GG()) {
+        step({ kind: 'caught', dur: dur('caught'), start() { seqLog(e, 'caught'); cam.user = 0; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(GHm().caughtText(e, st)); for (const r of e.who) { disp[100 + r] = null; delete anim[100 + r]; } hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
+        if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} (stop ${e.jesseAt}) right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'over' && GG()) {
+        step({ kind: 'over', dur: 0.3, start() {}, tick() {}, end() {} });
       } else if (e.kind === 'caught' || e.kind === 'trapped') {
         step({ kind: 'caught', dur: dur('caught'), start() { seqLog(e, 'caught'); cam.user = 0; disp[0] = e.at; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(e.kind === 'caught' ? `${P[e.piece].name} caught Jesse James at ${STOP[e.at].name}!` : `Jesse is boxed in at ${STOP[e.at].name}!`); hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'over') {
         step({ kind: 'over', dur: 0.3, start() { disp[0] = e.at; }, tick() {}, end() {} });
       }
+    }
+    // Gang v Gang, the gang's own screen: one order (a band's ride, a robbery, a stash, an escape) as beats
+    function enqueueG(e) {
+      const mine = hooks.isMineG ? hooks.isMineG(e) : false, H = GHm(), names = H.names(st, e.who), ids = e.who.map(r => 100 + r);
+      e.legs.forEach((L, li) => {
+        const path = legPath(L.mode, L.from, L.to, L.via), tkw = L.tk === 'b' ? 'a back trail' : JJ.TICKETS[L.mode].toLowerCase();
+        if (!mine && li === 0) {
+          step({ kind: 'pick', mine, dur: dur('pick'), start() { hooks.seq && hooks.seq({ gseq: e.gseq, stage: 'select', busy: true }); seqHL = { pieces: ids }; cap(`${names} ${e.who.length === 1 ? 'gets' : 'get'} ready (${tkw}).`); showPts([stopP(L.from, PK() * 1.3), stopP(L.to)], 0.8, 0.42); }, tick() {}, end() {} });
+          step({ kind: 'route', mine, dur: dur('route'), start() { seqHL = { pieces: ids, path, to: L.to, mode: L.tk === 'b' ? 'b' : L.mode }; cap(`${names} ${e.who.length === 1 ? 'rides' : 'ride'} to ${L.to} by ${tkw}.`); }, tick() {}, end() {} });
+        }
+        step({ kind: 'move', mine, dur: dur(mine ? 'own' : 'move') * clamp(polyLen(path) / 2.2, 0.8, 1.8), start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'move', busy: true }); if (!mine) seqHL = { pieces: ids, path, to: L.to, mode: L.mode }; e.who.forEach((r, k) => { anim[100 + r] = { path, mode: L.mode, k: 0, lag: k * 0.06 }; }); },
+          tick(k) { for (const r of e.who) { const a = anim[100 + r]; if (!a) continue; const q = along(path, ease(clamp(k - a.lag, 0, 1) / (1 - a.lag))); a.x = q.x; a.z = q.z; a.face = q.face; } const q = along(path, ease(k)); if (!reduced && Math.random() < 0.5) dust([q.x, gY(q.x, q.z), q.z], L.mode); if (L.mode === 't' && Math.random() < 0.4) smoke([q.x, gY(q.x, q.z) + 0.5, q.z], 1); bringIntoView([q.x, 0, q.z]); },
+          end() { for (const r of e.who) { delete anim[100 + r]; disp[100 + r] = L.to; } seqHL = null; cap(null); } });
+        if (L.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'rob', busy: true }); const s2 = (SC.SITE[L.to] && SC.SITE[L.to].bank) || stopP(L.to); cam.user = 0; showPts([s2], 0.5, 0.3, true); smoke([s2[0], s2[1] + 0.2, s2[2]], 14); fxMarks.push({ kind: 'bag', at: L.to, t0: t, life: 3.2 }); cap(`${H.names(st, L.rob.crew)} rob the ${H.JOBWORD[L.rob.kind]} at ${STOP[L.to].name}: +${L.rob.bags} bags, ${L.rob.share} each.`); hooks.sound && hooks.sound('rob'); }, tick() {}, end() { cap(null); } });
+        if (L.stash) step({ kind: 'stash', mine, dur: dur('rob') * 0.9, start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'stash', busy: true }); showPts([stopP(L.to, 0.5)], 0.5, 0.3, true); fxMarks.push({ kind: 'stash', at: L.to, t0: t, life: 2.4 }); cap(`Stashed ${L.stash.bags} bag${L.stash.bags === 1 ? '' : 's'} at the safehouse.${L.stash.dest ? ` Escape ticket: ${JGm().EXITS[L.stash.dest].name}!` : ''}`); }, tick() {}, end() { cap(null); } });
+        if (L.away) step({ kind: 'away', mine, dur: dur('move') * 1.3, start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'away', busy: true }); const ex = exitTrack(L.to); for (const r of L.away) anim[100 + r] = { path: ex ? ex.pts : [SP[L.to], SP[L.to]], mode: 'h', k: 0, lag: 0 }; cap(`${H.names(st, L.away)} ${L.away.length === 1 ? 'rides' : 'ride'} out along the track to ${ex ? ex.name : 'the border'}!`); hooks.sound && hooks.sound('show'); },
+          tick(k) { for (const r of L.away) { const a = anim[100 + r]; if (!a) continue; const q = along(a.path, ease(k)); a.x = q.x; a.z = q.z; a.face = q.face; a.y = q.y; } }, end() { for (const r of L.away) { delete anim[100 + r]; disp[100 + r] = null; } cap(null); } });
+      });
     }
     function cap(text) { caption = text; hooks.caption && hooks.caption(text); }
     function part(P, V, life, kind, size) { if (parts.length > 500) return; parts.push({ P: P.slice(), V, life: 0, max: life, kind, size }); }
@@ -607,15 +688,21 @@
     let pkS = 1.6; const PK = () => pkS;
     function updPK() { const p = project([cam.tx, 0.4, cam.tz]); if (p) pkS = clamp((vw < 600 ? 42 : 54) / 1.12 / p[2], 0.6, 3.4); }
     function piecePos(i) {
-      const a = anim[i]; if (a && a.x != null) return { x: a.x, z: a.z, face: a.face, moving: true, mode: a.mode };
-      const s = disp[i]; if (!s) return null; const [x, z] = SP[s];
-      return { x: x + (i === 0 ? 0 : 0), z, face: cam.yaw + Math.PI + 0.5, moving: false };
+      const a = anim[i]; if (a && a.x != null) return { x: a.x, z: a.z, y: a.x < X0 || a.x > X1 || a.z < Z0 || a.z > Z1 ? SC.fh : null, face: a.face, moving: true, mode: a.mode };
+      const s = disp[i]; if (!s) return null; let [x, z] = SP[s];
+      if (i >= 100) { // a band: its riders stand in a little ring around the stop, so each one shows
+        const band = []; for (let r = 0; r < 6; r++) if (disp[100 + r] === s && !anim[100 + r]) band.push(100 + r);
+        if (band.length > 1) { const k = band.indexOf(i), n = band.length, R2 = PK() * (n === 2 ? 0.26 : 0.34), an = cam.yaw + k / n * TAU + 0.6; x += Math.cos(an) * R2; z += Math.sin(an) * R2; }
+      }
+      return { x, z, face: cam.yaw + Math.PI + 0.5, moving: false };
     }
     function frameUniforms() {
       const U = PO.U; gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uLight, LIGHT); gl.uniform3fv(U.uEye, eye); gl.uniform1f(U.uTime, t);
       gl.uniform3fv(U.uFogC, [0.86, 0.62, 0.48]); gl.uniform1f(U.uFogN, cam.dist * 0.9); gl.uniform1f(U.uFogF, cam.dist * 2.6); gl.uniform1f(U.uDetail, clamp(1.6 - cam.dist / (cam.fitDist * 0.6), 0.2, 1));
     }
     function riderMesh(i) {
+      if (i >= 100) { const G2 = JGm().GANG[i - 100]; if (i === 100) return riderMesh(0); return model('gang' + i, () => riderModel(G2.color, '#1a1410', ['#8a5a36', '#3a2a20', '#b07a48', '#6a4a30', '#d8c8a8', '#5a3a26'][i - 100], { bandana: G2.band, base: '#2a1a14', blanket: G2.color })); }
+      if (i === -1) return model('outlaw', () => riderModel('#5a4a3c', '#241a12', '#4a3426', { base: '#7a6a58', bandana: '#3a3028', blanket: '#5a4a3c' }));
       if (i === 0) return model('jesse', () => riderModel('#2a2a30', '#141416', '#1e1a18', { bandana: '#c0281f', base: '#2a1a14', blanket: '#a8382c' }));
       const p = st.pieces[i]; return model('r' + i + p.color, () => riderModel(p.color, ['#3a2c22', '#e8dcc0', '#5a4632', '#2a2a2a', '#8a6a44'][i % 5], ['#8a5a36', '#d8c8a8', '#5a3a26', '#b07a48', '#7a7a7a'][i % 5], { badge: true, base: p.color, blanket: '#e8dcc0' }));
     }
@@ -645,25 +732,26 @@
       if (ui.lastSeen) { const [px, pz] = SP[ui.lastSeen]; draw(model('sring', () => ringModel(0.2, 0.26, 30, true)), M.mul(M.T(px, gY(px, pz) + 0.045, pz), M.Ry(-t * 0.5)), [0.95, 0.35, 0.2, 0.85], 1); }
       // blob shadows under the pieces
       const drawn = [];
-      for (let i = 0; i < st.pieces.length; i++) { if (i === 0 && disp[0] == null && !anim[0]) continue; const pp = piecePos(i); if (!pp) continue; drawn.push([i, pp]); draw(model('blob', blobModel), M.mul(M.T(pp.x, gY(pp.x, pp.z) + 0.03, pp.z), M.S(s * 0.55)), [0.05, 0.03, 0.02, 0.45], 2); }
+      for (const i of pieceIds()) { if (i === 0 && disp[0] == null && !anim[0]) continue; const pp = piecePos(i); if (!pp) continue; const yy = pp.y != null ? pp.y : gY(pp.x, pp.z); pp.yy = yy; drawn.push([i, pp]); draw(model('blob', blobModel), M.mul(M.T(pp.x, yy + 0.03, pp.z), M.S(s * (i >= 100 ? 0.45 : 0.55))), [0.05, 0.03, 0.02, 0.45], 2); }
       // selection rings
       for (const [i, pp] of drawn) {
-        const sel = ui.sel === i || (seqHL && seqHL.piece === i), mine = ui.mine && ui.mine.includes(i);
-        if (!sel && !mine) continue; const col = i === 0 ? [0.95, 0.85, 0.6] : hex(st.pieces[i].color);
-        draw(model('pring', () => ringModel(0.5, 0.62)), M.mul(M.T(pp.x, gY(pp.x, pp.z) + 0.04, pp.z), M.S(s * (sel ? 1 + 0.08 * pulse : 0.9))), (sel ? [1, 0.95, 0.75] : col).concat(sel ? 1 : 0.7), 1);
+        const sel = ui.sel === i || (ui.selG && ui.selG.includes(i)) || (seqHL && (seqHL.piece === i || (seqHL.pieces && seqHL.pieces.includes(i)))), mine = ui.mine && ui.mine.includes(i);
+        if (!sel && !mine) continue; const col = i === 0 || i >= 100 ? [0.95, 0.85, 0.6] : hex(st.pieces[i].color);
+        draw(model('pring', () => ringModel(0.5, 0.62)), M.mul(M.T(pp.x, pp.yy + 0.04, pp.z), M.S(s * (i >= 100 ? 0.8 : 1) * (sel ? 1 + 0.08 * pulse : 0.9))), (sel ? [1, 0.95, 0.75] : col).concat(sel ? 1 : 0.7), 1);
       }
       gl.depthMask(true); gl.disable(gl.BLEND);
       // the pieces
       for (const [i, pp] of drawn) {
-        const y = gY(pp.x, pp.z), lift = seqHL && seqHL.piece === i && cur && cur.kind === 'pick' ? 0.12 * Math.sin(Math.min(1, curT / cur.dur) * Math.PI) * 2 : 0;
+        const y = pp.yy, lift = seqHL && (seqHL.piece === i || (seqHL.pieces && seqHL.pieces.includes(i))) && cur && cur.kind === 'pick' ? 0.12 * Math.sin(Math.min(1, curT / cur.dur) * Math.PI) * 2 : 0;
         const gal = pp.moving ? (pp.mode === 'w' ? Math.abs(Math.sin(t * 7)) * 0.03 : Math.abs(Math.sin(t * 14)) * 0.07) : 0;
         const base = M.mul(M.T(pp.x, y + 0.08 * s + lift + gal * s, pp.z), M.mul(M.Ry(pp.face), M.S(s)));
         const vbase = sc => M.mul(M.T(pp.x, y + 0.03 + gal * s * 0.3, pp.z), M.mul(M.Ry(pp.face), M.S(s * sc)));
-        if (pp.moving && pp.mode === 's') draw(model('coach' + i, () => coachModel(i === 0 ? '#1d1d22' : st.pieces[i].color)), vbase(0.62));
-        else if (pp.moving && pp.mode === 't') { const vb = vbase(0.5); draw(model('locoP' + i, () => locoModel(i === 0 ? '#1d1d22' : st.pieces[i].color)), vb); draw(model('car1', () => carModel('#7a4a2a')), M.mul(vb, M.T(0, 0, -1.05))); }
+        if (pp.moving && pp.mode === 's') draw(model('coach' + i, () => coachModel(pColor(i))), vbase(0.62));
+        else if (pp.moving && pp.mode === 't') { const vb = vbase(0.5); draw(model('locoP' + i, () => locoModel(pColor(i))), vb); draw(model('car1', () => carModel('#7a4a2a')), M.mul(vb, M.T(0, 0, -1.05))); }
         else if (pp.moving && pp.mode === 'r') draw(model('boat', boatModel), M.mul(M.T(pp.x, WY, pp.z), M.mul(M.Ry(pp.face), M.S(s * 0.7))));
-        else draw(riderMesh(i), M.mul(base, M.Rx(pp.moving && pp.mode !== 'w' ? Math.sin(t * 14) * 0.06 : 0)));
+        else draw(riderMesh(i), M.mul(i >= 100 && !pp.moving ? M.mul(base, M.S(0.86)) : base, M.Rx(pp.moving && pp.mode !== 'w' ? Math.sin(t * 14) * 0.06 : 0)));
       }
+      if (GG()) drawGang3D(s, pulse);
       // markers: loot bags rising from a robbed bank, wanted posters where he was seen
       for (let i = fxMarks.length - 1; i >= 0; i--) {
         const m = fxMarks[i], a = (t - m.t0) / m.life; if (a > 1) { fxMarks.splice(i, 1); continue; }
@@ -675,6 +763,35 @@
       gl.enable(gl.BLEND); gl.depthMask(false);
       for (const q of parts) { const a = 1 - q.life / q.max, col = q.kind === 'smoke' ? [0.78, 0.74, 0.7, 0.3 * a] : q.kind === 'spark' ? [1, 0.8, 0.3, a] : q.kind === 'foam' ? [0.9, 0.92, 0.9, 0.5 * a] : [0.72, 0.6, 0.42, 0.5 * a]; const sz = q.size * (q.kind === 'smoke' ? 1 + q.life * 1.2 : 1) * (q.kind === 'spark' ? 1 : s * 1.1); draw(model('puff', () => { const b = Builder(); b.ball(0, 0, 0, 1, [1, 1, 1], 6, 4); return b.data; }), M.mul(M.T(q.P[0], q.P[1], q.P[2]), M.S(sz)), col, 1); }
       gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+
+    // Gang v Gang on the board: the escape tracks and signposts, the jobs (a parked stagecoach, an express train at the
+    // platform, a strongbox at the bank), the gang's safehouses (their screen only), the riders seen (unnamed) and the
+    // poster where a caught rider said Jesse was
+    const routeFrom = (m, a) => { for (const [k2, r] of ROUTE[m]) { const [x, y] = k2.split('-').map(Number); if (x === a || y === a) return routePts(m, a, x === a ? y : x); } return null; };
+    function jobPose(j) {
+      const [cx, cz] = SP[j.stop];
+      if (j.kind === 'train') { const r = routeFrom('t', j.stop); if (r) { const q = along(r, Math.min(0.5, 0.55 / Math.max(0.6, polyLen(r)))); return { x: q.x, z: q.z, face: q.face }; } }
+      if (j.kind === 'coach') { const r = routeFrom('s', j.stop); if (r) { const q = along(r, Math.min(0.45, 0.42 / Math.max(0.6, polyLen(r)))); return { x: q.x, z: q.z, face: q.face }; } }
+      const b = SC.SITE[j.stop] && SC.SITE[j.stop].bank; if (b) return { x: b[0] + 0.16, z: b[2] + 0.18, face: 0.4 };
+      return { x: cx + 0.3, z: cz + 0.22, face: 0.6 };
+    }
+    function drawGang3D(s, pulse) {
+      if (!exitMesh) exitMesh = buildExits();
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -3); draw(exitMesh); gl.disable(gl.POLYGON_OFFSET_FILL);
+      for (const k in EXT) { const x = EXT[k]; draw(model('sign', signModel), M.mul(M.T(x.sign[0], x.sign[1], x.sign[2]), M.mul(M.Ry(x.face), M.S(0.62)))); }
+      for (const j of st.jobs || []) {
+        const P = jobPose(j), y = gY(P.x, P.z), dim = j.robbed ? [0.5, 0.47, 0.45, 1] : WHITE;
+        if (j.kind === 'coach') draw(model('coachJ', () => coachModel('#c9a24a')), M.mul(M.T(P.x, y + 0.02, P.z), M.mul(M.Ry(P.face), M.S(0.5))), dim);
+        else if (j.kind === 'train') { const base = M.mul(M.T(P.x, y + 0.02, P.z), M.mul(M.Ry(P.face), M.S(0.48))); draw(model('locoJ', () => locoModel('#2e5a8a')), base, dim); draw(model('carJ', () => carModel('#c9a24a')), M.mul(base, M.T(0, 0, -1.05)), dim); }
+        else draw(model('chest', chestModel), M.mul(M.T(P.x, y, P.z), M.mul(M.Ry(P.face), M.S(0.7))), dim);
+        if (j.robbed && Math.random() < 0.03 && !reduced) smoke([P.x, y + 0.25, P.z], 1);
+      }
+      if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], x = x0 + 0.34, z = z0 - 0.26, y = gY(x, z); const mm = M.mul(M.T(x, y - 0.01, z), M.mul(M.Ry(0.5), M.S(0.85)));
+        draw(model('cabin', cabinModel), mm); draw(model('cwin', windowModel), mm, [1, 0.78 + 0.12 * pulse, 0.38, 1], 1); if (!reduced && Math.random() < 0.05) smoke([x + 0.05, y + 0.45, z - 0.02], 1); }
+      if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], x = x0 + (sg.k || 0) * 0.3 * s, y = gY(x, z0); draw(model('blob', blobModel), M.mul(M.T(x, y + 0.03, z0), M.S(s * 0.5)), [0.05, 0.03, 0.02, 0.4], 2); draw(riderMesh(-1), M.mul(M.T(x, y + 0.08 * s, z0), M.mul(M.Ry(cam.yaw + Math.PI + 0.5), M.S(s * 0.92))), [0.92, 0.88, 0.84, 1]); }
+      if (ui.jesseSeen) { const [px, pz] = SP[ui.jesseSeen.stop]; draw(model('poster', posterModel), M.mul(M.T(px - 0.28, gY(px, pz), pz + 0.05), M.mul(M.Ry(cam.yaw), M.S(s * 0.8)))); }
+      for (const m of fxMarks) if (m.kind === 'stash') { const a = (t - m.t0) / m.life, [x0, z0] = SP[m.at]; draw(model('bag', bagModel), M.mul(M.T(x0 + 0.34, gY(x0, z0) + 0.9 - easeOut(Math.min(1, a * 1.4)) * 0.7, z0 - 0.26), M.mul(M.Ry(t * 2), M.S(s * 0.8)))); }
     }
 
     // ---------- the flat fallback (no WebGL): a top-down map ----------
@@ -698,7 +815,7 @@
       if (!st) return;
       const pr = id2 => project([SP[id2][0], 0, SP[id2][1]]);
       if (ui.cloud && !isJesseView()) for (const [x, w] of ui.cloud) { const p = pr(x); if (!p) continue; ctx.fillStyle = `rgba(200,50,40,${clamp(0.2 + w * 2, 0.2, 0.6)})`; ctx.beginPath(); ctx.arc(p[0], p[1], 12 + 14 * Math.sqrt(w), 0, TAU); ctx.fill(); }
-      for (let i = 0; i < st.pieces.length; i++) { const pp = piecePos(i); if (!pp) continue; const p = project([pp.x, 0, pp.z]); if (!p) continue; ctx.fillStyle = i === 0 ? '#1d1d22' : st.pieces[i].color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1] - 12, 11, 0, TAU); ctx.fill(); ctx.stroke(); }
+      for (const i of pieceIds()) { const pp = piecePos(i); if (!pp) continue; const p = project([pp.x, 0, pp.z]); if (!p) continue; ctx.fillStyle = pColor(i); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1] - 12, 11, 0, TAU); ctx.fill(); ctx.stroke(); }
     }
 
     // ---------- the 2D layer: numbers, names, tags, routes being shown ----------
@@ -740,7 +857,8 @@
         ctx.fillStyle = st.pieces[it.pi].color; ctx.strokeStyle = 'rgba(20,12,6,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a[0] + Math.cos(an) * 4, a[1] + Math.sin(an) * 4); ctx.lineTo(a[0] - Math.cos(an - 0.5) * 14, a[1] - Math.sin(an - 0.5) * 14); ctx.lineTo(a[0] - Math.cos(an + 0.5) * 14, a[1] - Math.sin(an + 0.5) * 14); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
       // game over: his sealed trail opens, drawn ride by ride
-      const trail = st.reveal && st.reveal.path && st.reveal.path.length && (!busy() || trailKey === st.gid + ':' + st.reveal.path.length) ? st.reveal.path : null;
+      let trail = st.reveal && st.reveal.path && st.reveal.path.length && (!busy() || trailKey === st.gid + ':' + st.reveal.path.length) ? st.reveal.path : null;
+      if (trail && GG()) { const end = st.gang[0].out === 'caught' ? st.gang[0].rode + 1 : trail.length; trail = trail.slice(0, end).filter((q, k) => k === 0 || !trail[k - 1].away[0]).map(q => ({ slot: q.slot, pos: q.pos[0] })); }
       if (trail) {
         const key = st.gid + ':' + trail.length; if (trailKey !== key) { trailKey = key; trailT0 = t; const P = trail.map(q => stopP(q.pos, 0.5)); cam.user = 0; showPts(P, 1, 0.35, true); }
         const n = trail.length, shown = clamp((t - trailT0) / Math.max(1.5, n * 0.18), 0, 1) * n;
@@ -755,13 +873,22 @@
       // pieces: name tags above the miniatures (and hit areas for taps)
       const s = PK(), small2 = vw < 600;
       const tagFs = small2 ? 11 : 12;
-      for (let i = 0; i < st.pieces.length; i++) {
+      const bandTagged = new Set();
+      for (const i of pieceIds()) {
         if (i === 0 && disp[0] == null && !anim[0]) continue; const pp = piecePos(i); if (!pp) continue;
-        const top = project([pp.x, gY(pp.x, pp.z) + s * 1.2, pp.z]), mid = project([pp.x, gY(pp.x, pp.z) + s * 0.5, pp.z]), foot = project([pp.x, gY(pp.x, pp.z), pp.z]); if (!top || !mid || !foot) continue;
+        const gy = pp.y != null ? pp.y : gY(pp.x, pp.z);
+        const top = project([pp.x, gy + s * 1.2, pp.z]), mid = project([pp.x, gy + s * 0.5, pp.z]), foot = project([pp.x, gy, pp.z]); if (!top || !mid || !foot) continue;
         const half = Math.max(10, (foot[1] - top[1]) * 0.35);
         hits.push({ piece: i, x: mid[0], y: mid[1], r: clamp((foot[1] - top[1]) * 0.65, 22, 44) });
         boxes.push([mid[0] - half, top[1], mid[0] + half, foot[1]]);
-        const name = i === 0 ? 'Jesse' : st.pieces[i].short; ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
+        let name = pShort(i);
+        if (i >= 100 && !pp.moving) { // one tag for a band: "Jesse, Frank +1"
+          const at = disp[i]; if (bandTagged.has(at)) continue; bandTagged.add(at);
+          const band = []; for (let r = 0; r < 6; r++) if (disp[100 + r] === at && !anim[100 + r]) band.push(r);
+          name = band.length <= 2 ? band.map(r => pShort(100 + r)).join(', ') : `${pShort(100 + band[0])} +${band.length - 1}`;
+          const c = project([SP[at][0], gY(SP[at][0], SP[at][1]) + s * 1.25, SP[at][1]]); if (c) { top[0] = c[0]; top[1] = c[1]; mid[0] = c[0]; }
+        }
+        ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
         let y0 = top[1] - h - 2; for (let k = 0; k < 4 && !free(mid[0] - w / 2, y0, mid[0] + w / 2, y0 + h); k++) y0 -= h + 2;
         tagsOut.push({ i, name, x: mid[0] - w / 2, y: y0, w, h, cx: mid[0] });
       }
@@ -769,8 +896,10 @@
       // another it moves aside with a short leader line. Other numbers shrink with the zoom and step aside for what
       // matters; below a readable size they're left to the plates on the map.
       const dests = new Map((ui.dests || []).map(d => [d.to, d]));
+      const JOBSTOP = new Set(GG() ? (st.jobs || []).map(j => j.stop) : []);
+      if (GG()) gang2D(s, small2);
       const order = [];
-      for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (s2.hideout || s2.bank) pr = Math.max(pr, 3); order.push([pr, s2]); }
+      for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (GG() ? JOBSTOP.has(s2.id) || EXT[s2.id] : (s2.hideout || s2.bank)) pr = Math.max(pr, 3); order.push([pr, s2]); }
       order.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
       const lateLabels = [];
       for (const [pr, s2] of order) {
@@ -804,7 +933,7 @@
       // what's there (banks, hideouts; stores and stables on Jesse's screen or close up) and town names
       const zoomedIn = cam.dist < cam.fitDist * 0.62;
       for (const [pr, s2, p, h, w] of lateLabels) {
-        const big = pr >= 9, ic = []; if (s2.bank) ic.push(st.banks[s2.id] ? 'robbed' : 'bank'); if (s2.hideout) ic.push('hide'); if (zoomedIn || (isJesseView() && p[2] > 16)) { if (s2.store) ic.push('store'); if (s2.stables) ic.push('stables'); }
+        const big = pr >= 9, ic = []; if (!GG()) { if (s2.bank) ic.push(st.banks[s2.id] ? 'robbed' : 'bank'); if (s2.hideout) ic.push('hide'); } if (zoomedIn || (isJesseView() && p[2] > 16)) { if (s2.store) ic.push('store'); if (s2.stables) ic.push('stables'); }
         const ir = clamp(p[2] * 0.28, 6, 8);
         ic.forEach((k, j) => { const ix = p[0] + (w ? w / 2 + ir + 2 : 0) + j * (ir * 2 + 2), iy = p[1]; if (free(ix - ir, iy - ir, ix + ir, iy + ir) || big) icon(k, ix, iy, ir); });
         if ((s2.town && (zoomedIn || ((s2.bank || s2.rail) && p[2] > 12))) || (big && p[2] > 9) || s2.hideout) {
@@ -815,7 +944,7 @@
       }
       // the riders' name tags on top
       for (const g2 of tagsOut) {
-        const col = g2.i === 0 ? '#1d1d22' : st.pieces[g2.i].color; ctx.font = `700 ${tagFs}px ${FONT}`;
+        const col = pColor(g2.i); ctx.font = `700 ${tagFs}px ${FONT}`;
         ctx.fillStyle = col; rr(g2.x, g2.y, g2.w, g2.h, g2.h / 2); ctx.fill(); ctx.strokeStyle = 'rgba(255,245,220,.95)'; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.fillText(g2.name, g2.cx, g2.y + g2.h / 2 + 0.5);
       }
@@ -823,9 +952,63 @@
       // last seen: a tag over the ring
       if (ui.lastSeen && !isJesseView()) { const [x, z] = SP[ui.lastSeen], p = project([x, gY(x, z) + 0.6, z]); if (p) { const txt = ui.lastSeenText || 'Last seen'; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 34; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(150,30,20,.94)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
       // a loot bag's label
-      for (const m of fxMarks) if (m.kind === 'bag') { const [x, z] = SP[m.at], a = (t - m.t0) / m.life, p = project([x + 0.2, gY(x, z) + 1.4, z - 0.2]); if (p) { ctx.globalAlpha = a > 0.8 ? (1 - a) / 0.2 : 1; ctx.font = `400 20px ${DISP}`; ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = 'rgba(30,20,10,.85)'; ctx.lineWidth = 4; const y = p[1] - 22 - 14 * a; ctx.strokeText('ROBBED!', p[0], y); ctx.fillText('ROBBED!', p[0], y); ctx.globalAlpha = 1; } }
+      for (const m of fxMarks) if (m.kind === 'bag') { const [x, z] = SP[m.at], a = (t - m.t0) / m.life, p = project([x + 0.2, gY(x, z) + 1.4, z - 0.2]); if (p) { ctx.globalAlpha = a > 0.8 ? (1 - a) / 0.2 : 1; ctx.font = `400 20px ${DISP}`; ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = 'rgba(30,20,10,.85)'; ctx.lineWidth = 4; let y = p[1] - 22 - 14 * a; const tw = ctx.measureText('ROBBED!').width; for (let k = 0; k < 4 && !free(p[0] - tw / 2, y - 12, p[0] + tw / 2, y + 12); k++) y -= 26; ctx.strokeText('ROBBED!', p[0], y); ctx.fillText('ROBBED!', p[0], y); ctx.globalAlpha = 1; } }
     }
     const tagsOut = [];
+    // Gang v Gang labels: job tags (the loot, the crew as little figures, robbed ones crossed out), the signposts' names,
+    // safehouses (gang only), the riders seen this round (unnamed) and where Jesse was
+    function plate(x, y, w, h, fill, stroke) { ctx.fillStyle = fill; rr(x - w / 2, y - h / 2, w, h, 6); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = stroke || 'rgba(30,18,8,.9)'; ctx.stroke(); }
+    function figure(x, y, sz, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y - sz * 0.55, sz * 0.28, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - sz * 0.32, y + sz * 0.5); ctx.quadraticCurveTo(x - sz * 0.3, y - sz * 0.25, x, y - sz * 0.22); ctx.quadraticCurveTo(x + sz * 0.3, y - sz * 0.25, x + sz * 0.32, y + sz * 0.5); ctx.closePath(); ctx.fill(); ctx.fillRect(x - sz * 0.42, y - sz * 0.82, sz * 0.84, sz * 0.09); }
+    function jobGlyph(kind, x, y, r) {
+      ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#2b1d12'; ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 1.6;
+      if (kind === 'bank') { ctx.font = `800 ${r * 1.7}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); }
+      else if (kind === 'coach') { ctx.fillRect(-r * 0.75, -r * 0.55, r * 1.1, r * 0.75); ctx.fillRect(-r * 0.85, -r * 0.7, r * 1.3, r * 0.14); for (const wx of [-r * 0.5, r * 0.15]) { ctx.beginPath(); ctx.arc(wx, r * 0.35, r * 0.26, 0, TAU); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.1); ctx.lineTo(r * 0.95, -r * 0.3); ctx.stroke(); }
+      else { ctx.fillRect(-r * 0.85, -r * 0.2, r * 1.2, r * 0.55); ctx.fillRect(r * 0.05, -r * 0.65, r * 0.5, r * 0.5); ctx.fillRect(-r * 0.65, -r * 0.6, r * 0.22, r * 0.4); ctx.beginPath(); ctx.moveTo(-r * 0.95, r * 0.35); ctx.lineTo(-r * 1.15, r * 0.55); ctx.lineTo(-r * 0.75, r * 0.55); ctx.closePath(); ctx.fill(); for (const wx of [-r * 0.45, r * 0.25]) { ctx.beginPath(); ctx.arc(wx, r * 0.45, r * 0.2, 0, TAU); ctx.fill(); } }
+      ctx.restore();
+    }
+    function gang2D(s, small2) {
+      const far = cam.dist > cam.fitDist * 0.72;
+      // signposts: where each escape track leaves the map
+      for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; const hot = ui.tickets && ui.tickets[x.k];
+        const txt = `${x.icon} ${x.name}`; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(txt).width + 14, h = small2 ? 20 : 22;
+        plate(p[0], p[1] - h, w, h, hot ? '#ffe08a' : '#e8d8b0', hot ? '#7a1e14' : null); ctx.fillStyle = '#3a1a10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p[0], p[1] - h + 1); boxes.push([p[0] - w / 2, p[1] - h * 1.5, p[0] + w / 2, p[1] - h / 2]);
+        if (hot && !far) { const q = project([SP[+k][0], gY(SP[+k][0], SP[+k][1]) + 0.1, SP[+k][1]]); if (q) { ctx.font = `800 12px ${FONT}`; const t2 = `🎟 ${hot}`, w2 = ctx.measureText(t2).width + 12; plate(q[0], q[1] + 24, w2, 20, '#fff3c8', '#7a1e14'); ctx.fillStyle = '#5a1a10'; ctx.fillText(t2, q[0], q[1] + 25); } } }
+      // jobs
+      for (const j of st.jobs || []) {
+        const [x0, z0] = SP[j.stop], p = project([x0, gY(x0, z0) + 0.05, z0]); if (!p || p[0] < -40 || p[0] > vw + 40 || p[1] < -40 || p[1] > vh + 40) continue;
+        const robbed0 = !!j.robbed;
+        // the full tag (loot, crew figures) when there's room for it; otherwise a round badge with the job's sign and its
+        // crew number (a phone at most zooms, or wherever the full tag would cover a rider or another tag)
+        const fullW = 22 + 6 + j.crew * 9.5 + 8 + 14 + 22, fullOk = !small2 || cam.dist < cam.fitDist * 0.42;
+        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = p[0] - fullW / 2 - 14 + ox, cy = p[1] - 38 + oy; if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
+        if (!spot) {
+          const r0 = 11; let cx = p[0] - 16, cy = p[1] - 18; for (const [ox, oy] of [[0, 0], [32, 0], [0, 36], [32, 36], [-10, -16]]) { if (free(cx + ox - r0, cy + oy - r0, cx + ox + r0 + 8, cy + oy + r0)) { cx += ox; cy += oy; break; } }
+          ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
+          ctx.fillStyle = robbed0 ? '#a89a88' : '#f6e6bc'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 2; ctx.stroke(); jobGlyph(j.kind, cx, cy, r0 * 0.62);
+          ctx.fillStyle = robbed0 ? '#6a5a48' : '#7a1e14'; ctx.beginPath(); ctx.arc(cx + r0 * 0.85, cy - r0 * 0.75, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff3dc'; ctx.font = `800 10px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(j.crew), cx + r0 * 0.85, cy - r0 * 0.75 + 0.5);
+          if (robbed0) { ctx.strokeStyle = '#a8382c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - r0 * 0.7, cy + r0 * 0.7); ctx.lineTo(cx + r0 * 0.7, cy - r0 * 0.7); ctx.stroke(); }
+          hits.push({ stop: j.stop, x: cx, y: cy, r: 22 }); continue;
+        }
+        const sc = 1, H = 26, fig = 10, gW = 22, bags = `${j.bags}`;
+        ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(bags).width;
+        const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 14 + 10;
+        const cx = p[0] - fullW / 2 - 14 + spot[0], cy = p[1] - 38 + spot[1]; boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
+        ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
+        const robbed = !!j.robbed;
+        plate(cx, cy, W, H, robbed ? 'rgba(200,190,170,.92)' : '#f6e6bc', robbed ? 'rgba(90,70,50,.8)' : '#2b1d12');
+        let x = cx - W / 2 + 6; ctx.fillStyle = robbed ? '#8a7a68' : '#c9a24a'; ctx.beginPath(); ctx.arc(x + gW / 2, cy, gW / 2, 0, TAU); ctx.fill(); jobGlyph(j.kind, x + gW / 2, cy, gW * 0.36); x += gW + 6;
+        for (let c = 0; c < j.crew; c++) { figure(x + fig * 0.45, cy + fig * 0.15, fig, robbed ? '#8a7a68' : '#7a1e14'); x += fig * 0.95; }
+        x += 6; ctx.fillStyle = robbed ? '#8a7a68' : '#5a3a00'; ctx.beginPath(); ctx.arc(x + 6 * sc, cy + 1, 6 * sc, 0, TAU); ctx.fill(); ctx.fillRect(x + 3 * sc, cy - 7 * sc, 6 * sc, 3 * sc); x += 14 * sc;
+        ctx.fillStyle = robbed ? '#6a5a48' : '#2b1d12'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(bags, x, cy + 1); ctx.textAlign = 'center';
+        if (robbed) { ctx.strokeStyle = '#a8382c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - W / 2 + 4, cy + H / 2 - 4); ctx.lineTo(cx + W / 2 - 4, cy - H / 2 + 4); ctx.stroke(); }
+        hits.push({ stop: j.stop, x: cx, y: cy, r: Math.max(22, H) });
+      }
+      // safehouses (the gang's own screen, or everyone's once the chase is over)
+      if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
+      // the riders seen this round, never named
+      if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }
+      if (ui.jesseSeen) { const [x0, z0] = SP[ui.jesseSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Jesse was here, round ${ui.jesseSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#c0281f'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
+    }
     // a compass rose in the corner: the board turns, north is always shown
     function compass() {
       const c0 = project([cam.tx, 0.3, cam.tz]), c1 = project([cam.tx, 0.3, cam.tz - 2]); if (!c0 || !c1) return;
