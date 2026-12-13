@@ -40,11 +40,38 @@
       async list(prefix) { return await rpc('arcade_room_list', { p_prefix: prefix || null }); }
     };
   }
+  // Rooms between tabs of this browser. The room lives in IndexedDB, where a read-check-write in one transaction is
+  // atomic across tabs (like the hosted store's "update ... where rev = expected"); localStorage alone is not: each tab
+  // reads its own cached copy, so two tabs could both "win" the same revision and one write was silently lost (found
+  // Dec 13, 2026 by Chasing Jesse James' three-tab test). Every write is also mirrored to localStorage under the same key,
+  // so the open-games list and tests that read rooms there keep working; a room found only in localStorage (or newer
+  // there) is still read. Without IndexedDB it falls back to localStorage.
+  const ldb = (() => { let p = null; return () => p || (p = new Promise((res, rej) => { try { const o = indexedDB.open('arcade-rooms', 1); o.onupgradeneeded = () => o.result.createObjectStore('rooms'); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); } catch (e) { rej(e); } })); })();
+  const lsGet = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  const lsSet = (k, obj) => { try { localStorage.setItem(k, JSON.stringify(obj)); return true; } catch (e) { return false; } };
   function localAdapter() {
+    const newer = (a, b) => (!a ? b : !b ? a : (b.rev || 0) > (a.rev || 0) ? b : a);
     return {
       label: 'This browser only', kind: 'local',
-      async get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
-      async put(k, obj, expect) { const cur = await this.get(k); if ((cur ? cur.rev : 0) !== expect) return false; try { localStorage.setItem(k, JSON.stringify(obj)); return true; } catch (e) { return false; } },
+      async get(k) {
+        let db = null; try { db = await ldb(); } catch (e) { return lsGet(k); }
+        const v = await new Promise(res => { try { const r = db.transaction('rooms').objectStore('rooms').get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } });
+        return newer(v, lsGet(k));
+      },
+      async put(k, obj, expect) {
+        let db = null; try { db = await ldb(); } catch (e) { const cur = lsGet(k); if ((cur ? cur.rev : 0) !== expect) return false; return lsSet(k, obj); }
+        const legacy = lsGet(k);
+        const ok = await new Promise(res => {
+          try {
+            const tx = db.transaction('rooms', 'readwrite'), os = tx.objectStore('rooms'); let won = false;
+            const r = os.get(k);
+            r.onsuccess = () => { const cur = newer(r.result || null, legacy); if ((cur ? cur.rev : 0) !== expect) return; os.put(obj, k); won = true; };
+            tx.oncomplete = () => res(won); tx.onerror = () => res(false); tx.onabort = () => res(false);
+          } catch (e) { res(false); }
+        });
+        if (ok) lsSet(k, obj);
+        return ok;
+      },
       async list(prefix) {
         const out = [];
         for (let i = 0; i < localStorage.length; i++) {

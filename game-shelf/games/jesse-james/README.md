@@ -5,6 +5,9 @@ rules text). Jesse James hides somewhere on 200 numbered stops of the Missouri-K
 posse of 2 to 5 lawmen rides out to catch him by horse, stagecoach and train. He robs banks along the way, and every
 time he's seen he has to change clothes and steal a horse. Vs bots, on one device, or online. Room prefix `jj`.
 
+Two games in one (Andy, Dec 12, 2026): **Classic chase** (the default: Jesse alone) and **Gang v Gang** (a choice in
+setup: Jesse and five riders against five lawmen; see "Gang v Gang" below).
+
 ## Design plan
 
 - **Voice**: a dime novel read by the fire. Short, warm, a little dramatic ("Telegraph! The bank at Liberty was
@@ -63,6 +66,12 @@ time he's seen he has to change clothes and steal a horse. Vs bots, on one devic
   direction in the log). The posse is never told when he does them; their screen shows "Recognized in round N".
 - **Winning**: the posse lands on his stop, or boxes him in. Jesse stays free to the end, or rides into one of the
   3 hideouts (Samuel Farm in Clay County, Ozark Hollow, Indian Territory Trail) with 3 bags of loot.
+- **Who rides the posse** (Andy, Dec 12): the player commands the whole posse. Vs bots, "The posse" means every lawman;
+  on one device a second posse player can take half of them (2 and 3 of 5); online the people in the posse share all
+  the lawmen between them (bots ride the posse only when nobody does).
+- **Map marks are a handicap** (Andy, Dec 12): the red marks on every stop he could be on are an option that starts
+  off ("Show where he could be (easier)" in setup, "Map marks" in ☰). The count stays in the riders strip ("could be
+  on 12 stops") for everyone.
 - **Settings by posse size** (tuned with the sim; `TUNED` in `engine.js`):
 
 | Lawmen | Rounds | Show-yourself rounds | Back trails | Fresh horses | Lawman tickets (horse/stage/train) |
@@ -90,6 +99,130 @@ Jesse starts with 4 horse, 3 stage and 3 train tickets. Loot to escape: 3 bags.
 Both styles win: games where Jesse robbed at least one bank he won 73-78% (full chase); games where he never robbed,
 39-56%. (Robbing bots only rob when it's safe, so robbing games are partly the easy ones.) Jesse's three bot
 personalities all win between 44% and 69%. Run-to-run noise is about ±4 points on 240 games.
+
+## Gang v Gang (Andy, Dec 12, 2026)
+
+Andy's redesign, offered as a second game in setup ("make this version an option to play... call it Gang v Gang",
+13:32). Classic chase stays the default. Rules are in `gang.js` (pure JS, node and browser), the help in `gang-help.js`.
+
+**Rules as built** (choices the builder made are marked *choice*):
+- **Sides**: 5 lawmen against Jesse + 5 riders (Frank James, Jim and Bob Younger, Clell Miller, Charlie Pitts). Up to
+  4 players, at most 2 a side; any seat can be a bot. One player on a side rides all of it. Two posse players: 2 and 3
+  lawmen. Two gang players: Jesse + Frank + Jim, and Bob + Clell + Charlie (*choice*: Andy's posse split, extended).
+- **Start**: the gang starts as two hidden bands of three, on two of the classic start stops at least 4 moves apart
+  (*choice*). Lawmen start as in the classic chase.
+- **Round**: the gang rides first, in secret: every free rider rides once (twice with fresh horses). Riders on one stop
+  are a **band**: one order moves them together and each rider pays their own ticket; untick a rider to split off
+  (they ride later in the same round). Then each lawman rides once.
+- **Each rider has Jesse's limits and tricks from their own supply**: horse/stage/train tickets (Jesse 5/3/3, the
+  others 5/3/2), 2 back trails, 2 fresh horses, recognized after being seen (no train or stagecoach until new clothes;
+  horse rides show a direction until a stolen horse). Spent lawman tickets go to Jesse. Short game: 4/2/2 (Jesse
+  4/3/2), 1 back trail (Jesse 2), 1 fresh horse.
+- **What the posse sees**: one travel-log square per rider each round, shuffled together (kind of travel, and the
+  direction when a rider's trail is hot or his horse is known), so they never learn who rode with whom, how many bands
+  there are, or which rider is which. The gang's whole round is published at once when its last rider has ridden.
+- **Jobs** (public, drawn each game): 6 banks (crew 2, or crew 3 at the 2-bag banks of St. Joseph, Kansas City and
+  Jefferson City), 4 express trains at rail stations (crew 2 or 3) and 6 stagecoaches at stage stations (crew 1, a
+  quarter of them crew 2). Loot is 2 bags per crew member. A band at least as big as the crew that ends a ride there may
+  rob it, once per job. If the band is bigger, the riders carrying least do the job (*choice*); the loot is split evenly
+  and each rider carries their own share. With fresh horses a band may rob on its first ride and ride on with the
+  second (*choice*: the getaway, as the classic chase allows).
+- **Noise**: the telegraph reports each robbery at the end of the round: which job, the crew size and the bags. The
+  robbers are recognized, their next ride shows its direction (a hot trail of 1 ride, *choice*: 2 in the classic), and
+  every lawman gets a free horse ticket (*choice*: the classic chase gives horse, stagecoach and train; with up to 16
+  jobs that flooded the posse).
+- **Safehouses**: 3 per game, secret, one in each third of the map (quiet farms and crossings, never a job, an exit
+  or a town). Ending a ride at one with loot **stashes** all of the band's loot (it counts even if those riders are
+  caught later) and gives every rider in that band who has no ticket yet an **escape ticket**, drawn then: Mexico,
+  Canada, San Francisco or New York (*choice*: a rider keeps their first ticket; the whole band gets it, not only the
+  carriers, so a rider who rode along can escape too).
+- **Exits**: each destination's escape track leaves the map from two edge stops (Canada: 8 Trenton, 10 Elk Spring;
+  New York: 14 Sycamore Spring, 182 Buffalo Creek; Mexico: 191 Lamar, 184 Lacey mill; San Francisco: 67 Wamego,
+  133 Emporia). A rider who ends a ride on an exit of their own ticket **gets away** with what they carry. The posse is
+  told only that someone slipped off the map.
+- **The end** (Andy, 13:34: "if they don't make it out, they are caught"): when the last round ends, every rider still
+  on the map is caught and loses what they carry; stashed loot still counts. The board warns from 4 rounds out ("3
+  rounds left: riders still on the map will be caught"), on the round counter, in the dock and in the 💡 line.
+- **Show-yourself rounds** (the classic schedule with five of them: full 3, 8, 13, 18, 24 of 24; short 2, 5, 8, 11, 16
+  of 16): in the n-th one, n random free riders are shown (all of them in the fifth), as unnamed outlaw figures and a
+  "SEEN" poster. **Jesse is not in the draw** (our reading of Andy's rule; one switch: `JESSE_SHOWN` in `gang.js`).
+- **Capture**: a lawman who lands on a band catches every rider in it, and loses them their carried loot. Every catch
+  makes them talk: Jesse's stop at that moment is shown to the posse (a poster on the map, "Jesse was here, round N").
+  A rider with no legal ride at the start of the gang's turn is boxed in and caught. Catching Jesse works as in the
+  classic chase (land on his stop), but the game goes on, for the law's better results.
+- **Result**: the law's three results, best first: every rider caught including Jesse (the clean sweep); Jesse and at
+  least one of his riders; all five riders but not Jesse. Otherwise the gang wins (*choice*: Jesse caught with all five
+  others away is a gang win, read literally from Andy's list), scored: loot taken away (stashed + carried out by riders
+  who got away) + 4 per rider who got away + 4 more for Jesse. The score ranks the getaway: Out by a whisker (under 25),
+  A clean getaway (25+), A famous getaway (31+), Legends of the border (38+), set so a careful gang lands in the middle.
+  The end sheet lists each rider's fate, the score, the safehouses and the checked seals.
+- **Hidden information**: the gang's secret holds every rider's stop, status, tickets, carried loot, ticket, the
+  safehouses and the stash. The posse's view is `JJG.strip`; posse bots get only that; the posse's reckoning
+  (`JJG.reckon`) folds the public log into where the riders could be (a mass over stop and status) and where Jesse could
+  be (reset to one stop by each catch). Online, the room holds only the public state; the gang's device keeps the secret
+  (the first human gang player's, or the host's for a bot gang), referees catches and the end, and seals every round.
+  Two gang players on two devices share the secret end to end: each device publishes an ECDH public key in the room,
+  and the secret travels as AES-GCM ciphertext (`d.gsec`) only when the turn passes between them (at most twice a
+  round, so the writes say nothing about bands). Every round's stops are sealed (`sha256`) and opened and checked by
+  every screen at the end (`JJG.verify`: seals, every ride against the shuffled log, sightings, crews).
+  **Two gang players vs two posse players online (Dec 13).** The stall in the first three-tab test came from the test
+  rooms, not the hosted store: the kit's between-tabs store read and wrote `localStorage` in two steps, and each tab
+  reads its own cached copy, so two tabs could both "win" the same revision and one write was silently lost (the hosted
+  store's `arcade_room_put` is a real compare-and-set: `update ... where rev = expected`). Fixed in the kit (`net.js`,
+  the local adapter): the room now lives in IndexedDB and the read-check-write is one transaction, atomic across tabs,
+  with a mirror in `localStorage` so listing and tests still read it there. On top of that, Gang v Gang now writes its
+  room with a **single writer**: the room holds a token (`d.tok = { to, why, seq, at }`) and only its holder writes the
+  game. It moves with play: the gang's device after hiding; whoever moves next; after every lawman's move, the gang's
+  device ('ref') to look for catches, which hands it on; between the two gang devices together with the encrypted
+  secret. Every write is compare-and-set and checked against the room's `fx.seq`, so a retried write is never applied
+  twice; every game write notes its writer and the token holder (`d.wlog`, checked by the tests). If a 'ref' holder is
+  silent for 45 s, the next mover takes the token. Saved secrets remember the public state they belong to (`_pub`), so a
+  version saved for a write that lost a race is never mistaken for the current one.
+- **Bots**: the gang's bot gives one order at a time for the band of the next rider: home to the nearest safehouse with
+  loot, out through its exit with a ticket when time or temper says so, otherwise the best job it can crew (loot, crew,
+  distance, how close the law is, and how far the job is from a safehouse late in the chase); bands split when a job
+  needs fewer. It avoids every stop a lawman can reach, uses fresh horses to rob and ride on or to escape, and back
+  trails sparingly. Each bot-ridden rider has a hidden personality (Jesse is the Boss; the others are a Train Robber,
+  Coach Robber, Bank Man, Cautious Stasher or Runner), shown at the end. Posse bots (the classic Tracker, Cutter and
+  Steady Hand) hunt the riders' mass, chase Jesse hard once a catch has shown him, guard open jobs and, late on, the
+  exits; they never see the secret (`tests/gang-sim.js` moves every rider and flips their status and checks the posse's
+  move doesn't change).
+
+**The game explains itself**: a tour on each side (gang 8 steps: the goal and the end rule, bands, jobs and crews,
+safehouses, exits, what the posse sees, "Try it now", the 💡 line; posse 7 steps), the 💡 line (the last-rounds warning
+first, then escape, stash, danger, a safe job, errands), first-time notes (bands, a job in reach and its crew, loot to
+stash, a new escape ticket, the last 6 rounds), cards for every stop (jobs with crew and loot, exits and whose ticket
+fits, safehouses on the gang's side only, "a rider could be here (about 40%)" on the posse's), cards for every rider
+(tickets, loot, ticket, recognized), checklists for blocked rides and robberies, every button explained (hover, press
+and hold, the ? sheet), flows for every ticket, loot share, stash, ticket and getaway.
+
+**The map**: jobs are parchment tags on the map with the job's sign (a $ for banks, a stagecoach, a locomotive), one
+little outlaw figure per crew member and the bags; a robbed job is greyed and struck through. A stagecoach waits at
+each coach job, an express train (blue locomotive, gold car) at each train job and a strongbox at each bank job; robbed
+ones go dark and smoke. Safehouses (gang only) are log cabins in the trees with a lantern in the window and smoke from
+the chimney, tagged in green. Each escape track is a dashed red trail from its exit stop to the edge of the model,
+across the walnut frame to a signpost with a cairn, labelled with the destination ("🌵 Mexico"), and highlighted with
+the riders' names on the gang's screen when someone holds that ticket. On a phone at the whole-map view the job tags
+shrink to round badges with a crew number.
+
+**Balance** (`node tests/gang-sim.js 300`: 1,200 all-bot games, 300 in each seat setup, a fifth of them short, a third
+split online; 0 rule errors, 0 peeks in 30,603 checks, the posse's reckoning held every rider in 108,441 checks and
+Jesse in 16,440):
+
+| Setup (gang players x posse players) | Law: clean sweep | Law: got Jesse | Law: broke the gang | Gang wins | Riders out | Jesse out |
+|---|---|---|---|---|---|---|
+| 1 x 1 | 35% | 24% | 4% | 38% | 1.7 | 41% |
+| 2 x 1 | 33% | 24% | 2% | 40% | 1.8 | 42% |
+| 1 x 2 | 28% | 26% | 1% | 45% | 2.1 | 46% |
+| 2 x 2 | 32% | 24% | 2% | 42% | 1.9 | 44% |
+| all | 32% | 25% | 2% | 41% | 1.9 | 44% |
+
+The law wins 59%, the gang 41% (a second sample of 800 games at other seeds: 52% / 48%; noise is about ±4 points on
+300 games). Gang wins rank Legends 10%, Famous 25%, Clean 39%, Whisker 28%. A game averages 3.4 jobs robbed, 10.6 bags
+stashed, 2.4 riders caught in play and 1.7 more caught at the end. "Broke the gang" is rare (2%): the bot Jesse heads
+for the border as soon as the stash has 4 bags, so he is either out early or caught with the rest. Tuning: the robbery
+reward went from three tickets a lawman to one horse ticket, the hot trail from 2 rides to 1, and the riders got 2 back
+trails and 2 fresh horses each; before that the law won 80% or more.
 
 ## Hidden information
 
@@ -178,6 +311,7 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `map.js` (generated) and `tools/genmap.js`; `tools/mapsvg.js out.png` draws a flat check picture.
 - `engine.js`: rules, secret and seals, the posse's reckoning, bots. Pure JS, runs in node.
 - `help.js`: the game explains itself (advice, checklists, intents, cards, flows, the tour). Pure JS, runs in node.
+- `gang.js` and `gang-help.js`: Gang v Gang's rules, secret and seals, the posse's reckoning, bots, and its help.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries) and a flat fallback (no WebGL, or `?flat=1`). Relief from
   the real geography, moving water, trains running their lines, a riverboat, towns with bank, station, store and
   stables models, miniatures (lawmen on pedestals in their colours; Jesse as a dark rider, on his own screen only),
@@ -200,6 +334,19 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   truth, peek check (move his secret elsewhere; a lawman bot's move must not change), the online split (public state
   plus a separate secret, referee on his side) in a third of the games, Andy's rules (recognized limits, directions,
   errands, walking), the sealed log verified at the end; prints the balance.
+- `node tests/gang-sim.js 300`: Gang v Gang, 300 all-bot games in each of the four seat setups (1 or 2 gang players x 1
+  or 2 posse players): every action checked, the posse's reckoning always holds every rider on the map and Jesse, posse
+  bots never peek, crews and loot splits, stashes and tickets, exits, nobody left free at the end, the seals verified,
+  a third of the games split online; prints the outcome mix. `node tests/gang-explain.js`: its help without a browser
+  (the posse's advice and cards never change with the secret; checklists against `JJG.check`).
+- Gang v Gang in the browser: `gang-play.js` (a first-time player on a computer, a phone and a phone held sideways, on
+  each side: setup, the tour, a real first ride, bands, safehouses, a job's card, an escape ticket, an unnamed
+  sighting, the result; 44 px buttons; no errors) and `gang-online.js` (two tabs, gang and posse; three tabs, two gang
+  players on two devices with the secret passed end to end encrypted; play to the end, seals checked everywhere).
+- The browser tests serve the folder themselves (`tests/serve.js`, or set `JJ_URL`).
+- Since the player rides the whole posse (Dec 12), `ux.js` seats its posse side (one lawman of ours with bot partners,
+  so a bot's intent can be shown) through the test hook `__jj.startLocal`; `pacing-test.js` and `review-shots.js` no
+  longer pick "the whole posse" (it is the only choice).
 - Browser (`NODE_PATH=$(npm root -g) node tests/<name>.js`): `play-test.js` (full games as Jesse and as a lawman; the
   posse's screen never holds his stop), `save-test.js` (pause holds bots, save and quit, Continue, `?resume=1`, finish;
   one-device curtain and resume), `online-test.js` (two tabs: the room never holds the secret, pause, refused move,
