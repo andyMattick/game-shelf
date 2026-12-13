@@ -10,11 +10,13 @@ const games = window.ARCADE_GAMES.filter(g => !g.soon);
 const short = n => n.replace(/\s*\(.*\)$/, '');
 const alias = n => [short(n), short(n).split(' ')[0]];
 const names = games.flatMap(g => alias(g.name));
-const out = {};
+const out = {}, vers = {};
 for (const g of games) {
   const mineN = alias(g.name);
   let log = '';
   try { log = execSync(`git log --no-merges --date=short --format=%ad%x09%s -- "games/${g.id}"`, { cwd: shelf, encoding: 'utf8' }); } catch (e) { continue; }
+  // version: one per change that reached main (each merged update), plus this branch's own commits
+  try { const n = execSync(`git log --first-parent --format=%h -- "games/${g.id}"`, { cwd: shelf, encoding: 'utf8' }).split('\n').filter(Boolean).length; if (n) vers[g.id] = n; } catch (e) { /* no history */ }
   const items = [];
   for (const line of log.split('\n').filter(Boolean)) {
     const [date, ...rest] = line.split('\t'); let s = rest.join('\t').trim();
@@ -34,5 +36,5 @@ for (const g of games) {
   }
   if (items.length) out[g.id] = items;
 }
-writeFileSync(join(shelf, 'updates.js'), '/* Made by tools/whats-new.mjs from git history: each game\'s recent changes, newest first. Don\'t edit by hand. */\nwindow.ARCADE_UPDATES = ' + JSON.stringify(out, null, 1) + ';\n');
+writeFileSync(join(shelf, 'updates.js'), '/* Made by tools/whats-new.mjs from git history: each game\'s recent changes, newest first. Don\'t edit by hand. */\nwindow.ARCADE_UPDATES = ' + JSON.stringify(out, null, 1) + ';\n/* Version: how many updates each game has had on the shelf (v1 = the first). */\nwindow.ARCADE_VERSIONS = ' + JSON.stringify(vers) + ';\n');
 console.log(Object.keys(out).length + ' games');

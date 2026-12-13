@@ -17,6 +17,14 @@
     return r.json();
   }
 
+  // per-game totals for the shelf boxes: players, finished games, last played, games this week. Totals only, no names.
+  let statsP = null;
+  function stats() {
+    if (!online()) return Promise.resolve({});
+    if (!statsP) statsP = rpc('arcade_game_stats', {}).then(rows => { const o = {}; (rows || []).forEach(r => { o[r.game] = r; }); return o; }).catch(() => ({}));
+    return statsP;
+  }
+
   // only people who played on this device are written, so a match played on 3 phones is counted once per person
   function rowsFrom(d) {
     if (!d || d.type !== 'arcade:result' || !d.game || !Array.isArray(d.players)) return [];
@@ -51,7 +59,8 @@
         by.set(r.player_key, o);
       }
       return [...by.values()].sort((a, b) => b.wins - a.wins || (b.wins / b.played) - (a.wins / a.played) || b.played - a.played).slice(0, limit);
-    }
+    },
+    stats
   };
   root.ArcadeBoard = Board;
 })(window);
