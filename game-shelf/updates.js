@@ -135,6 +135,10 @@ window.ARCADE_UPDATES = {
  "iron-fronts": [
   {
    "date": "2026-12-12",
+   "text": "No order cap, coward's roll to pull back, ships reinforce, artillery bombard, Codebreaker school lesson"
+  },
+  {
+   "date": "2026-12-12",
    "text": "5 orders a plan (an order is a target), Definite/Maybe/Decoy labels, and a Reinforce step after battles"
   },
   {

@@ -699,9 +699,69 @@
     b.queue.push('main');
     advance(st);
   }
+  // ---------- pulling back: the coward's roll (Andy, Dec 12, 14:22: "we should be able to disengage with a cowards roll") ----------
+  /* In any decide stage either side may try to pull back, in both modes. One die for the side that leaves: RETREAT.need
+   * or more gets away clean (one less when every leaving unit moves 2 or more, one more when it is outnumbered by the
+   * enemy's fighting units; never below min or above max). On a failure the enemy fires once more, free, at the leaving
+   * units only (attackers at their attack, defenders at their defence; nobody fires back), cheapest lost first; then the
+   * survivors leave anyway. Attackers go back where they came from; defenders to a next-door place of their own with
+   * no enemy in it (ships: a sea zone with no enemy warships), leaving the space to the attacker. Troops that landed from
+   * the sea still can't pull back. */
+  const RETREAT = { need: 4, fast: 1, out: 1, min: 2, max: 6 };
+  function retreatNeed(st, b, side, leaving) {
+    const foe = sideUnits(st, b, side === 'A' ? 'D' : 'A').filter(u => u.on == null && fights(u.k)).length;
+    let n = RETREAT.need; if (leaving.length && leaving.every(u => K[u.k].mv >= 2)) n -= RETREAT.fast; if (leaving.length < foe) n += RETREAT.out;
+    return Math.max(RETREAT.min, Math.min(RETREAT.max, n));
+  }
+  // a defender's way out: a next-door place of its side with no enemy in it (ships: a sea zone free of enemy warships)
+  function defRetreatTo(st, b, u) {
+    const N = nodes(st); if (b.clash || u.on != null) return null;
+    const foeAt = y => unitsAt(st, y).some(q => isEnemy(st, q.pw, u.pw) && q.on == null && fights(q.k));
+    const ok = y => y !== b.at && (isSea(u.k) ? N[y].sea : !N[y].sea && friendly(st, st.own[y], u.pw) && !restricted(st, u.pw, y)) && !foeAt(y);
+    const l = N[b.at].adj.filter(ok).sort((x, y) => x - y); return l.length ? l[0] : null;
+  }
+  // the free round of fire on a side that failed its roll: [lost by kind]
+  function freeShot(st, b, side, leaving) {
+    const oth = side === 'A' ? 'D' : 'A', N = nodes(st), sea = N[b.at].sea;
+    const shooters = sideUnits(st, b, oth).filter(u => u.on == null && fights(u.k) && u.k !== 'aa');
+    const roll = { at: b.at, round: b.round, phase: 'coward', a: [], d: [], bomb: [] }, arr = oth === 'A' ? roll.a : roll.d;
+    let hits = 0;
+    for (const u of shooters) { const v = oth === 'A' ? K[u.k].att : K[u.k].def; if (!v || (!sea && isSea(u.k))) continue; const r = d6(st); arr.push({ k: u.k, r, v, h: r <= v }); if (r <= v) hits++; }
+    b.rolls.push(roll); fx(st, 'roll', roll);
+    const lost = {}, dmg = {};
+    for (const u of leaving) { if (!hits) break; if (u.k === 'bb' && !u.hit && st.u.includes(u)) { u.hit = 1; dmg.bb = (dmg.bb || 0) + 1; hits--; } }
+    const order = leaving.filter(u => st.u.includes(u)).sort((x, y) => (x.k === 'tpt') - (y.k === 'tpt') || K[x.k].cost - K[y.k].cost || x.id - y.id);
+    for (const u of order) { if (!hits) break; lost[u.k] = (lost[u.k] || 0) + 1; hits--; killU(st, u); }
+    const n = tot(lost), pw = side === 'A' ? b.A : b.D, opw = side === 'A' ? b.D : b.A;
+    if (n) { st.lost[pw] += n; st.kills[opw] += n; const L = side === 'A' ? b.aLost : b.dLost; for (const k in lost) L[k] = (L[k] || 0) + lost[k]; fx(st, 'cas', { at: b.at, side, pw, lost, dmg, after: snap(st, [b.at]) }); }
+    return lost;
+  }
+  // roll for a side that pulls back: the units that are still alive to leave
+  function cowardRoll(st, b, side, leaving) {
+    const N = nodes(st), pw = side === 'A' ? b.A : b.D, need = retreatNeed(st, b, side, leaving), r = d6(st), ok = r >= need;
+    const lost = ok ? {} : freeShot(st, b, side, leaving);
+    fx(st, 'coward', { at: b.at, pw, side, need, r, ok, lost, after: snap(st, [b.at]) });
+    log(st, `🎲 ${POW(st)[pw].short} pulls back from ${N[b.at].name}: needs ${need}+, rolls ${r}: ${ok ? 'a clean getaway' : `caught, and the enemy fires once more${tot(lost) ? ` (${desc(lost)} lost)` : ' (no hits)'}`}.`, pw, true);
+    return leaving.filter(u => st.u.includes(u));
+  }
+  // Take turns: can the defender pull back now (after a round of fire, once the attacker presses on)?
+  function canRetreatD(st, b) {
+    if (!b || b.kind === 'raid' || b.clash || !b.round || wxSet(st).has(b.at)) return false;
+    return sideUnits(st, b, 'D').some(u => fights(u.k) && defRetreatTo(st, b, u) != null);
+  }
+  function retreatD(st) {
+    const b = st.battle, N = nodes(st), moves = {};
+    let list = sideUnits(st, b, 'D').filter(u => u.on == null && defRetreatTo(st, b, u) != null);
+    list = cowardRoll(st, b, 'D', list);
+    for (const u of list) { const to = defRetreatTo(st, b, u); if (to == null) continue; moveU(st, u, to); (moves[to] || (moves[to] = {}))[u.k] = (moves[to][u.k] || 0) + 1; }
+    fx(st, 'retreat', { at: b.at, pw: b.D, moves: Object.keys(moves).map(x => ({ to: +x, u: moves[x] })), after: snap(st, [b.at].concat(Object.keys(moves).map(Number))) });
+    log(st, `${POW(st)[b.D].short} pulls out of ${N[b.at].name}.`, b.D);
+    if (sideUnits(st, b, 'D').some(u => fights(u.k))) { b.stage = 'decide'; return; }   // units with nowhere to go fight on
+    endBattle(st, 'A');
+  }
   function retreat(st) {
     const b = st.battle, N = nodes(st), moves = {};
-    const A = sideUnits(st, b, 'A').filter(u => u.amph == null);
+    const A = cowardRoll(st, b, 'A', sideUnits(st, b, 'A').filter(u => u.amph == null && u.on == null && u.from != null && u.from !== b.at));
     for (const u of A) { const to = u.from != null ? u.from : b.at; if (to === b.at) continue; moveU(st, u, to); (moves[to] || (moves[to] = {}))[u.k] = (moves[to][u.k] || 0) + 1; }
     const touched = [b.at].concat(Object.keys(moves).map(Number));
     fx(st, 'retreat', { at: b.at, pw: b.A, moves: Object.keys(moves).map(x => ({ to: +x, u: moves[x] })), after: snap(st, touched) });
@@ -1116,6 +1176,7 @@
     if (st.mc) { const s = st.mc.who.find(q => !st.mc.done[q]); return s == null ? -1 : seatPw(st, s); }   // a mine check
     if (st.sr) { const a = simActors(st); return a.length ? a[0] : -1; }   // simultaneous: the first of those who must act
     const b = st.battle; if (b && b.stage === 'need' && b.need.length) return b.need[0].side === 'A' ? b.A : b.D;
+    if (b && b.stage === 'ddecide') return b.D;   // Take turns: the defender holds or pulls back
     if (st.step === 'react' && st.sig && st.sig.reactor >= 0) return st.sig.reactor;   // the defender reacts to the intercept
     return st.turn;
   }
@@ -1157,6 +1218,7 @@
       const b = st.battle;
       if (a.t === 'next') return b ? 'Fight the battles first.' : null;
       if (!b) return 'No battles left.';
+      if (b.stage === 'ddecide') { if (a.t === 'fight') return null; if (a.t === 'retreat') return canRetreatD(st, b) ? null : 'Nowhere to pull back to.'; return 'Hold or pull back?'; }
       if (a.t === 'fight') return b.stage === 'start' || b.stage === 'decide' ? null : 'Not now.';
       if (a.t === 'retreat') { if (b.stage !== 'decide') return 'You can retreat after a round of fire.'; if (!sideUnits(st, b, 'A').some(u => u.amph == null && u.from != null && u.from !== b.at)) return 'Troops that landed from the sea can\'t retreat.'; if (wxSet(st).has(b.at)) return wxMsg(st, b.at); return null; }
       return 'Fight the battle.';
@@ -1187,11 +1249,16 @@
     if (a.t === 'buyAll') { st.money[pw] += worthCart(st.cart); st.cart = {}; for (const k in a.cart) if (a.cart[k]) st.cart[k] = a.cart[k]; st.money[pw] -= worthCart(st.cart); nextStep(st); return st; }
     if (a.t === 'move') { doMove(st, pw, a); if (a.mine) layMine(st, pw, a.mine); return st; }
     if (a.t === 'fight') {
-      const b = st.battle; fightRound(st);
-      if (a.all) while (st.battle === b && b.stage === 'decide' && actor(st) === pw) fightRound(st);
+      const b = st.battle;
+      // Take turns: when the attacker presses on, a defender that could pull back is asked first
+      const turnD = () => { if (b.stage === 'decide' && canRetreatD(st, b)) { b.stage = 'ddecide'; return true; } return false; };
+      if (b.stage === 'ddecide') { fightRound(st); return st; }
+      if (turnD()) return st;
+      fightRound(st);
+      if (a.all) while (st.battle === b && b.stage === 'decide' && actor(st) === pw && !turnD()) fightRound(st);
       return st;
     }
-    if (a.t === 'retreat') { retreat(st); return st; }
+    if (a.t === 'retreat') { if (st.battle && st.battle.stage === 'ddecide') retreatD(st); else retreat(st); return st; }
     if (a.t === 'cas') { const b = st.battle; applyPick(st, b, b.need.shift(), a.pick); b.stage = 'fight'; advance(st); return st; }
     if (a.t === 'place') { doPlace(st, pw, a.at, a.k, a.n || 1); if (!tot(st.held[pw])) nextStep(st); return st; }
     if (a.t === 'placeAll') { autoPlace(st, pw); nextStep(st); return st; }
@@ -1402,18 +1469,19 @@
    * itself on its own screen; when everyone is sealed each side opens its plan, and check() refuses a plan that doesn't
    * match its seal (or cracked orders that don't match the first plan). So a saved game or an online room holds only
    * hashes, "done" marks and, once published, the cracked orders. */
-  const CODEBREAK = { stn: 5, slots: 5, maxOrders: 5, plain: 3, floor: 1 };   // the one place to tune it: the most stations (dice) a side uses; how many orders are numbered; the most orders a player's plan may hold (decoys count; keep it at slots or below so every order can be cracked); the level a single crack reads at with Signals off; the lowest level a cracked order shows
+  const CODEBREAK = { stn: 5, slots: 6, maxOrders: 0, plain: 3, floor: 1 };   // the one place to tune it: the most stations (dice) a side uses; the numbers orders get (1 to slots, repeating: with 6 every face of the die cracks something in a plan of 6 or more); the most orders a plan may hold (0: no limit, Andy, Dec 12, 14:24); the level a single crack reads at with Signals off; the lowest level a cracked order shows
   /* Codebreaking in simultaneous rounds (Andy, Dec 8, 19:02: "you have to buy the stations in order to break any
    * codes. 1 cracks 1 of the codes (roll a dice to see which one), 2 cracks 2, etc with a 6 meaning you don't crack any
    * ...up to 5 stations"; 19:17: "if you roll 2 on the same line, you get code breaker next level on that line"): no
    * stations, nothing cracked. When every plan is sealed, each side rolls one die per station it holds (up to 5), from
    * the war's dice. The enemy side's orders are numbered 1-5 in a fixed order (a hash of the war, the round and the
    * order): one list for the whole enemy side; with two enemy players, numbers 1, 3, 5 are the first player's 1st, 2nd
-   * and 3rd orders and 2, 4 the second's. A die cracks the order with its number, if there is one; a 6 cracks nothing.
-   * Dec 12, 07:52 (Andy: "only have 5 orders at a time to make them all crackable"): an order is one start place → one
-   * target with every unit going that way (simOrders), a plan holds at most CODEBREAK.maxOrders of them (decoys count),
-   * each plan's orders are numbered 1-5 on their own, and a die cracks the order with its number in EVERY enemy plan
-   * (with two enemy players, one die can crack two orders: the same share of the enemy's orders as against one player).
+   * and 3rd orders and 2, 4 the second's (before Dec 12). A die cracks the order with its number, if there is one.
+   * Dec 12 (Andy, 07:52, 10:35 and 14:24): an order is a target with every unit going there (simOrders); a plan may hold
+   * any number (CODEBREAK.maxOrders 0: no cap). To keep every order crackable, each plan's orders are numbered 1 to
+   * CODEBREAK.slots (6) in the hidden hash order and the numbers repeat (the 7th order is 1 again), and a die cracks
+   * EVERY order with its number in EVERY enemy plan. So a bigger plan shows more of itself, and a 6 cracks order 6 (it
+   * only misses a plan of 5 orders or fewer).
    * The order is read on the Signals ladder (0-5, as the Take-turns telegram): with Signals on at the side's own
    * codebreaking level, with Signals off at level 3; each matching die after the first (a pair, a triple) reads that
    * order one level deeper, up to 5, and a cracked order never shows below level 1. */
@@ -1436,7 +1504,7 @@
     if (L >= 3 || (L === 2 && !main)) q.to = o.to; else if (L === 2) q.gar = 1;
     if (L >= 2 && main) q.big = 1;
     if (L >= 3) q.size = sizeOf(tot(o.u));
-    if (L >= 4) { q.cats = [...new Set(Object.keys(o.u).map(CAT))].sort(); if (o.raid) q.raid = 1; if (o.sea) q.sea = 1; }
+    if (L >= 4) { q.cats = [...new Set(Object.keys(o.u).map(CAT))].sort(); if (o.raid) q.raid = 1; if (o.sea) q.sea = 1; if (o.bomb) q.bomb = 1; }
     if (L >= 5) { q.u = Object.assign({}, o.u); if (o.mine) q.mine = 1; if (o.parts) q.parts = o.parts.map(p => ({ from: p.from, u: Object.assign({}, p.u) })); }
     return q;
   }
@@ -1496,7 +1564,9 @@
   }
   function planInfo(s, pw, a) {
     if (s.seatPlan != null && !s.players[s.seatPlan].powers.includes(pw)) return 'Those aren\'t your units.';
+    if (a.bombard) return s.reinf ? 'Artillery bombards in the plan, not while reinforcing.' : bombardInfo(s, pw, a);
     if (s.reinf && nodes(s)[a.to] && !nodes(s)[a.to].sea && (!friendly(s, s.own[a.to], pw) || unitsAt(s, a.to).some(q => isEnemy(s, q.pw, pw)))) return REINF_HOLD;
+    if (s.reinf && nodes(s)[a.to] && nodes(s)[a.to].sea && unitsAt(s, a.to).some(q => isEnemy(s, q.pw, pw))) return 'Ships reinforce only into sea zones with no enemy ships.';
     if (s.reinf && planHostile(s, pw, a)) return 'Reinforcements only move into your own side\'s land: no attacks.';
     const keep = s.step; s.step = planHostile(s, pw, a) ? 'combat' : 'noncombat';
     if (s.ev) s.ev.halt = s.halt && s.halt[pw] != null ? s.halt[pw] : -1;
@@ -1507,12 +1577,28 @@
   }
   // the Reinforce step (Andy, Dec 12, 07:55: "after both sides battle, you can pull up reinforcements from the back to
   // the front, but they don't fight"): land units and planes that neither moved nor fought this round move into land
-  // their own side holds with no enemy in it; no boarding or landing from the sea, ships stay
+  // their own side holds with no enemy in it. 14:22, "ships should be able to reinforce land": warships and transports
+  // move into sea zones with no enemy ships; transports may take fresh troops aboard and land them, only on land their
+  // side holds; planes still land only on their side's land (no carriers)
+  // artillery bombard (Andy, Dec 12, 14:22: "artillery should be able to fire into a space or move"): guns that haven't
+  // moved fire from where they stand into enemy land next door, one shot each at their attack, without moving in
+  function bombardInfo(s, pw, a) {
+    const N = nodes(s), from = a.from, to = a.to;
+    if (!N[from] || !N[to] || N[from].sea || N[to].sea) return 'Artillery fires from land into land next door.';
+    if (!N[from].adj.includes(to)) return 'Artillery fires only into a place next door.';
+    if (!isEnemy(s, s.own[to], pw) && !unitsAt(s, to).some(q => isEnemy(s, q.pw, pw))) return 'Artillery fires only into enemy land.';
+    if (wxSet(s).has(from)) return wxMsg(s, from);
+    const list = pickUnits(s, pw, from, a.u || {}, false, a.ids); if (!list || !list.length) return 'Those guns have already moved or aren\'t there.';
+    if (list.some(q => q.k !== 'art')) return 'Only artillery bombards.';
+    if (list.some(q => q.mv > 0 || q.cm)) return 'Those guns have already moved.';
+    return { units: list, path: [], kind: 'bombard' };
+  }
   const REINF_HOLD = 'Reinforcements only move into land your side already holds: never into empty, neutral or enemy land.';
   function reinfError(s, pw, a, info) {
     const N = nodes(s), to = a.to;
-    if (info.kind === 'load' || info.kind === 'unload') return 'Troops don\'t board ships or land from the sea while reinforcing.';
-    if (info.units.some(q => isSea(q.k))) return 'Ships stay where they are while reinforcing: only land units and planes move up.';
+    if (info.kind === 'unload') return N[to].sea || !friendly(s, s.own[to], pw) || unitsAt(s, to).some(q => isEnemy(s, q.pw, pw)) ? REINF_HOLD : null;
+    if (info.kind === 'load') return null;
+    if (info.units.some(q => isSea(q.k))) return N[to].sea ? null : 'Ships move into sea zones.';
     if (N[to].sea) return 'Reinforcements end on land your side holds (planes too: no carriers).';
     // (Andy, Dec 12: "only into friendly lands, not empty": land your side already holds, never empty, neutral or enemy
     // land, so a reinforcement never takes a territory)
@@ -1523,6 +1609,7 @@
   function planMove(s, pw, a, info, rec) {
     const hostile = planHostile(s, pw, a), from = a.from, to = a.to;
     const R = q => rec.get(q.id) || (rec.set(q.id, { legs: [] }), rec.get(q.id));
+    if (info.kind === 'bombard') { for (const q of info.units) { R(q).legs.push({ kind: 'bombard', from, to, hostile: true }); q.mv = K[q.k].mv; q.cm = 1; } touch(s); return; }
     if (info.kind === 'load') { for (const [q, t] of info.plan) { R(q).legs.push({ kind: 'load', from, to, t: t.id }); q.at = to; q.on = t.id; q.mv = K[q.k].mv; if (hostile) q.cm = 1; } }
     else if (info.kind === 'unload') {
       const ts = new Set();
@@ -1540,7 +1627,7 @@
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
       if (!m || !mine.includes(m.pw) || !Array.isArray(m.ids) || !m.ids.length) return { err: 'That move isn\'t yours to make.', i, proj: s, rec };
-      const a = { t: 'move', from: m.from, to: m.to, ids: m.ids }; if (m.raid) a.raid = true;
+      const a = { t: 'move', from: m.from, to: m.to, ids: m.ids }; if (m.raid) a.raid = true; if (m.bombard) a.bombard = true;
       const info = planInfo(s, m.pw, a); if (typeof info === 'string') return { err: info, i, proj: s, rec };
       planMove(s, m.pw, a, info, rec);
     }
@@ -1550,7 +1637,7 @@
   function simAddMove(st, seat, plan, pw, a, kind) {
     const r = simProject(st, seat, plan, kind === 'reinf' ? simReinfBase(st, seat) : null); if (r.err) return r.err;
     const b = Object.assign({ t: 'move' }, a), info = planInfo(r.proj, pw, b); if (typeof info === 'string') return info;
-    const m = { pw, from: a.from, to: a.to, ids: info.units.map(q => q.id) }; if (a.raid) m.raid = 1; if (a.mine) m.mine = a.mine;
+    const m = { pw, from: a.from, to: a.to, ids: info.units.map(q => q.id) }; if (a.raid) m.raid = 1; if (a.mine) m.mine = a.mine; if (a.bombard) m.bombard = 1;
     const out = Object.assign({}, plan, { moves: (plan.moves || []).concat([m]) });
     if (!r.proj.reinf) { const e = simOrdersCapError(st, seat, out); if (e) return e; }
     return { plan: out };
@@ -1559,7 +1646,7 @@
   // round, and new units, have no moves left; decoys never moved, so their units are free
   function simReinfBase(st, seat) {
     const s = simBase(st, seat), go = (st.sr && st.sr.go) || {}; s.reinf = 1;
-    for (const u of s.u) if (go[u.id] || u.fought || u.on != null) u.mv = K[u.k].mv;
+    for (const u of s.u) { const t = u.on != null ? s.u.find(q => q.id === u.on) : null; if (go[u.id] || u.fought || (u.on != null && (!t || go[t.id] || t.fought))) u.mv = K[u.k].mv; }
     return s;
   }
   // ---------- orders (Andy, Dec 12, 07:52 and 07:53) ----------
@@ -1573,7 +1660,7 @@
   const okey = (f, t) => f + '>' + t;
   // where a unit's order goes: the end of its first attack leg (a plane that strikes and flies back is still an attack
   // on its target), else where it ends up
-  function legTarget(rc, q) { const h = rc.legs.find(l => l.hostile); if (!h) return q.at; return h.kind === 'unload' ? h.to : h.path ? h.path[h.path.length - 1] : q.at; }
+  function legTarget(rc, q) { const h = rc.legs.find(l => l.hostile); if (!h) return q.at; return h.kind === 'unload' || h.kind === 'bombard' ? h.to : h.path ? h.path[h.path.length - 1] : q.at; }
   // the orders of a plan (Andy, Dec 12, 10:35: "an order is choosing 5 countries, anyone that can make it can be part of
   // that order"): one order a target (a territory or a sea zone), with every unit whose move ends there (or whose
   // first attack leg does), from any start. Troops that land on B bring their transport (and warships ending in the sea
@@ -1591,7 +1678,7 @@
         const x = info.get(id); if (!x) continue; const t = tgt.get(id); if (x.f === t && !x.land) continue;
         const k = String(t); let o = by.get(k);
         if (!o) { o = { key: k, to: t, ids: [], mi: [], lab: lab[k] === 'D' ? 'D' : 'M', raid: 0, mine: 0, sea: 0, g: new Map() }; by.set(k, o); out.push(o); }
-        if (!o.ids.includes(id)) { o.ids.push(id); if (x.q.raid) o.raid = 1; if (x.land) o.sea = 1; const g = o.g.get(x.f) || (o.g.set(x.f, []), o.g.get(x.f)); g.push(id); }
+        if (!o.ids.includes(id)) { o.ids.push(id); if (x.q.raid) o.raid = 1; if (x.land) o.sea = 1; if (x.rc.legs.some(l => l.kind === 'bombard')) o.bomb = 1; const g = o.g.get(x.f) || (o.g.set(x.f, []), o.g.get(x.f)); g.push(id); }
         if (!o.mi.includes(i)) { o.mi.push(i); if (m.mine) o.mine = 1; }
       } });
       // a transport that stayed put while its troops boarded and landed joins their order too
@@ -1612,14 +1699,14 @@
   function simOrdersCapError(st, seat, plan, r) {
     const os = simOrders(st, seat, plan, r), N = nodes(st), real = new Set(os.filter(o => !o.decoy).map(o => o.key));
     for (const o of os) if (o.decoy && real.has(o.key)) return `${N[o.to].name} is a decoy's target: a real order can't go there too.`;
-    if (os.length > CODEBREAK.maxOrders) return CAP_MSG();
+    if (CODEBREAK.maxOrders && os.length > CODEBREAK.maxOrders) return CAP_MSG();
     return null;
   }
   // a plan's decoys and labels: every decoy names units of this seat really at its start, going somewhere they could go
   function simDecoysError(st, seat, plan) {
     const ds = plan.decoys, mine = st.players[seat].powers, N = nodes(st);
     if (plan.lab != null && (typeof plan.lab !== 'object' || Array.isArray(plan.lab) || Object.keys(plan.lab).some(k => plan.lab[k] !== 'D' || !/^\d+$/.test(k)))) return 'That label is broken.';
-    if (ds == null) return null; if (!Array.isArray(ds) || ds.length > CODEBREAK.maxOrders) return 'That decoy is broken.';
+    if (ds == null) return null; if (!Array.isArray(ds) || ds.length > (CODEBREAK.maxOrders || 30)) return 'That decoy is broken.';
     const seen = new Set(), s = simBase(st, seat);
     for (const d of ds) {
       if (!d || !mine.includes(d.pw) || !Array.isArray(d.ids) || !d.ids.length || !N[d.from] || !N[d.to]) return 'That decoy is broken.';
@@ -1644,9 +1731,9 @@
     for (const m of moves || []) {
       if (!m || !mine.includes(m.pw) || !Array.isArray(m.ids)) continue;
       const ids = m.ids.filter(id => { const u = byId(s, id); return u && u.pw === m.pw && u.at === m.from; }); if (!ids.length) continue;
-      const a = { t: 'move', from: m.from, to: m.to, ids }; if (m.raid) a.raid = true;
+      const a = { t: 'move', from: m.from, to: m.to, ids }; if (m.raid) a.raid = true; if (m.bombard) a.bombard = true;
       const info = planInfo(s, m.pw, a); if (typeof info === 'string') continue;
-      planMove(s, m.pw, a, info, rec); const q = { pw: m.pw, from: m.from, to: m.to, ids: info.units.map(u => u.id) }; if (m.raid) q.raid = 1; if (m.mine && !mineMoveError(st, m, info.units)) q.mine = m.mine; out.push(q);
+      planMove(s, m.pw, a, info, rec); const q = { pw: m.pw, from: m.from, to: m.to, ids: info.units.map(u => u.id) }; if (m.raid) q.raid = 1; if (m.bombard) q.bombard = 1; if (m.mine && !mineMoveError(st, m, info.units)) q.mine = m.mine; out.push(q);
     }
     return out;
   }
@@ -1699,13 +1786,13 @@
     const cracks = diceCracks(((st.sr && st.sr.dice) || {})[foe]);
     // every order of the plan, decoys too, in the same shape (the label never goes in): a decoy reads like a real order
     const b = B(st), reg = fs => [...new Set(fs.map(x => b.sector[x]).filter(i => i >= 0).map(i => b.sectors[i]))].sort();
-    const list = simOrders(st, seat, plan || {}).map(o => ({ pw: o.pw, from: o.from, froms: o.froms, region: reg(o.froms), parts: o.parts, to: o.to, u: o.u, raid: o.raid, mine: o.mine, sea: o.sea ? 1 : 0, key: hsh(st.gid, st.round, seat, o.to, Math.min(...o.ids.map(Number)) | 0, 97) })).filter(o => tot(o.u));   // a move that drops mines is cracked like any other (and gives the minefield away)
+    const list = simOrders(st, seat, plan || {}).map(o => ({ pw: o.pw, from: o.from, froms: o.froms, region: reg(o.froms), parts: o.parts, to: o.to, u: o.u, raid: o.raid, mine: o.mine, sea: o.sea ? 1 : 0, bomb: o.bomb ? 1 : 0, key: hsh(st.gid, st.round, seat, o.to, Math.min(...o.ids.map(Number)) | 0, 97) })).filter(o => tot(o.u));   // a move that drops mines is cracked like any other (and gives the minefield away)
     list.sort((a, b) => a.key - b.key);
     // the main blow: the biggest order (level 2 blacks out its target)
     let big = null; for (const o of list) if (!big || tot(o.u) > tot(big.u)) big = o;
-    // this plan's orders numbered 1-5 (at most 5, so all can be cracked); a die cracks its number in every enemy plan
+    // this plan's orders numbered 1 to slots, repeating; a die cracks every order with its number, in every enemy plan
     const out = [];
-    for (const c of cracks) { const o = list[c.v - 1]; if (!o) continue; const q = crackRead(o, crackLevel(st, foe, c.n), o === big); q.v = c.v; q.n = c.n; out.push(q); }
+    for (const c of cracks) for (let i = c.v - 1; i < list.length; i += CODEBREAK.slots) { const o = list[i]; const q = crackRead(o, crackLevel(st, foe, c.n), o === big); q.v = c.v; q.n = c.n; out.push(q); }
     return out;
   }
 
@@ -1729,7 +1816,7 @@
       }
       if (a.t === 'leak') {
         if (!w.leaking || sr.leak[seat] != null) return 'Nothing to send now.';
-        if (!Array.isArray(a.leak) || a.leak.length > CODEBREAK.slots) return 'That intercept is broken.';
+        if (!Array.isArray(a.leak) || a.leak.length > 120) return 'That intercept is broken.';
         for (const o of a.leak) if (!o || (o.froms != null && (!Array.isArray(o.froms) || o.froms.length > 3 || o.froms.some(x => !nodes(st)[x]))) || (o.region != null && (!Array.isArray(o.region) || o.region.some(x => typeof x !== 'string'))) || (o.parts != null && (!Array.isArray(o.parts) || o.parts.some(p => !p || !nodes(st)[p.from] || typeof p.u !== 'object'))) || !st.players[seat].powers.includes(o.pw) || !nodes(st)[o.from] || (o.to != null && !nodes(st)[o.to]) || !(o.lvl >= 1 && o.lvl <= MAX_LVL) || (o.u != null && (typeof o.u !== 'object' || Object.keys(o.u).some(k => !K[k] || !(o.u[k] >= 1))))) return 'That intercept is broken.';
         return null;
       }
@@ -1785,7 +1872,7 @@
       // at have nothing to send)
       sr.s1 = Object.assign({}, w.seal); sr.leak = {}; sr.dice = {};
       for (const tm of ['axis', 'allies']) { const n = stationDice(st, tm); sr.dice[tm] = []; for (let i = 0; i < n; i++) sr.dice[tm].push(d6(st)); }
-      for (const tm of ['axis', 'allies']) if (P.some(p => p.team === tm) && sr.dice[tm].length) { const d = sr.dice[tm], c = diceCracks(d), six = d.filter(v => v === 6).length; log(st, `📡 ${tm === 'axis' ? 'Axis' : 'Allied'} intercept stations roll ${d.join(', ')}${c.length ? ': ' + c.map(x => `order ${x.v} at level ${crackLevel(st, tm, x.n)}${x.n === 2 ? ' (a pair)' : x.n === 3 ? ' (a triple)' : x.n > 3 ? ` (${x.n} of a kind)` : ''}`).join(', ') : ''}${six ? `; ${six === 1 ? 'a 6' : six + ' sixes'} missed` : ''}.`, null); }
+      for (const tm of ['axis', 'allies']) if (P.some(p => p.team === tm) && sr.dice[tm].length) { const d = sr.dice[tm], c = diceCracks(d), six = d.filter(v => v > CODEBREAK.slots).length; log(st, `📡 ${tm === 'axis' ? 'Axis' : 'Allied'} intercept stations roll ${d.join(', ')}${c.length ? ': ' + c.map(x => `order ${x.v} at level ${crackLevel(st, tm, x.n)}${x.n === 2 ? ' (a pair)' : x.n === 3 ? ' (a triple)' : x.n > 3 ? ` (${x.n} of a kind)` : ''}`).join(', ') : ''}${six ? `; ${six === 1 ? 'a 6' : six + ' sixes'} missed` : ''}.`, null); }
       fx(st, 'dice', { round: st.round, dice: JSON.parse(JSON.stringify(sr.dice)) });
       for (const s of w.who) { const tm = st.players[s].team, foe = tm === 'axis' ? 'allies' : 'axis'; if (!diceHits(sr.dice[foe]).length) sr.leak[s] = []; }
       w.leaking = true;
@@ -1854,15 +1941,16 @@
   // ---------- 3. the reveal: every move at once ----------
   function simReveal(st) {
     const sr = st.sr, w = sr.wait, N = nodes(st);
-    sr.wait = null; st.step = 'sbattle'; sr.go = {}; sr.plans = {}; sr.stop = []; sr.blitz = []; sr.works = []; sr.lay = [];
+    sr.wait = null; st.step = 'sbattle'; sr.go = {}; sr.plans = {}; sr.bomb = []; sr.stop = []; sr.blitz = []; sr.works = []; sr.lay = [];
     for (const s of w.who) {
       const plan = w.open[s].plan, r = simProject(st, s, plan);
-      sr.plans[s] = (plan.moves || []).map(m => ({ pw: m.pw, from: m.from, to: m.to, n: m.ids.length, ids: m.ids.slice(), raid: m.raid ? 1 : 0 }));
+      sr.plans[s] = (plan.moves || []).map(m => Object.assign({ pw: m.pw, from: m.from, to: m.to, n: m.ids.length, ids: m.ids.slice(), raid: m.raid ? 1 : 0 }, m.bombard ? { bombard: 1 } : {}));
+      for (const m of plan.moves || []) if (m.bombard) (sr.bomb || (sr.bomb = [])).push({ s, pw: m.pw, from: m.from, to: m.to, ids: m.ids.slice() });
       sr.works = sr.works.concat((plan.build || []).map(x => ({ s, x, clear: 0 })), (plan.clear || []).map(x => ({ s, x, clear: 1 })));
       sr.lay = sr.lay.concat((plan.minesH || []).map(h => ({ s, h })));
       for (const u of r.proj.u) {
         if (st.ctrl[u.pw] !== s) continue; const o = byId(st, u.id); if (!o) continue;
-        const rc = r.rec.get(u.id); if (o.at === u.at && o.on === u.on && !rc) continue;
+        const rc = r.rec.get(u.id); if (o.at === u.at && o.on === u.on && (!rc || rc.legs.every(l => l.kind === 'bombard'))) continue;   // (guns that bombard don't move)
         sr.go[u.id] = { to: u.at, on: u.on, raid: u.raid ? 1 : 0, legs: rc ? rc.legs : [], from: o.at, on0: o.on };
       }
     }
@@ -1900,7 +1988,7 @@
       while (sr.q.length) { const nb = sr.q.shift(); if (simStartBattle(st, nb)) return; }
       if (sr.stage === 'clash') { simMoveAll(st); sr.stage = 'mines'; if (startMineCheck(st, u => u.id in sr.go && !u.mined, () => true, 'sim')) return; continue; }
       if (sr.stage === 'mines') { sr.stage = 'sea'; sr.q = simSeaBattles(st); simListBattles(st); continue; }
-      if (sr.stage === 'sea') { simLandings(st); simCaptures(st); sr.stage = 'land'; sr.q = simLandBattles(st); simListBattles(st); continue; }
+      if (sr.stage === 'sea') { simLandings(st); simBombard(st); simCaptures(st); sr.stage = 'land'; sr.q = simLandBattles(st); simListBattles(st); continue; }
       if (sr.stage === 'land') { if (st.opts.reinforce === false) { sr.stage = 'end'; return simEndRound(st); } sr.stage = 'reinf'; return simWait(st, 'reinf'); }
       return;
     }
@@ -1955,10 +2043,12 @@
     if (ok(home)) return home;
     return N[b.at].adj.filter(ok).sort((x, y) => x - y)[0] != null ? N[b.at].adj.filter(ok).sort((x, y) => x - y)[0] : null;
   }
+  // where a unit pulls back to: movers go back as before; a defender that stayed goes next door (Dec 12)
+  const simLeaveTo = (st, b, side, u) => u.on != null ? null : simMoved(st, b, u) ? simRetreatTo(st, b, u) : side === 'D' && !b.clash ? defRetreatTo(st, b, u) : null;
   function simCanRetreat(st, b, side) {
-    if (!b || b.kind === 'raid' || (side === 'D' && !b.meet)) return false;
+    if (!b || b.kind === 'raid') return false;
     if (!b.clash && wxSet(st).has(b.at)) return false;
-    return sideUnits(st, b, side).some(u => simMoved(st, b, u) && simRetreatTo(st, b, u) != null);
+    return sideUnits(st, b, side).some(u => fights(u.k) && simLeaveTo(st, b, side, u) != null);
   }
   // after a round of dice: who may pull back decides (both at once, in secret, when both moved in)
   function simDecide(st) {
@@ -1975,9 +2065,10 @@
   function simRetreat(st, sides) {
     const b = st.battle, N = nodes(st), P = POW(st);
     for (const side of sides) {
-      const pw = side === 'A' ? b.A : b.D, list = sideUnits(st, b, side).filter(u => simMoved(st, b, u)), moves = {};
+      const pw = side === 'A' ? b.A : b.D, moves = {};
+      const list = cowardRoll(st, b, side, sideUnits(st, b, side).filter(u => simLeaveTo(st, b, side, u) != null));
       for (const u of list) {
-        const to = simRetreatTo(st, b, u); if (to == null) continue;
+        const to = simLeaveTo(st, b, side, u); if (to == null) continue;
         if (b.clash) { st.sr.stop.push(u.id); continue; }
         moveU(st, u, to); (moves[to] || (moves[to] = {}))[u.k] = (moves[to][u.k] || 0) + 1;
       }
@@ -1986,7 +2077,7 @@
       if (st.sig && !b.ptDone) { b.ptDone = 1; addPts(st, side === 'A' ? b.D : b.A, 1, `the enemy pulled back from ${N[b.at].name}`); }
     }
     const leftA = sideUnits(st, b, 'A').filter(u => !st.sr.stop.includes(u.id)).some(u => fights(u.k)), leftD = sideUnits(st, b, 'D').filter(u => !st.sr.stop.includes(u.id)).some(u => fights(u.k));
-    if (leftA && leftD) { b.stage = 'decide'; simDecide(st); return; }   // troops landed from the sea can't pull back
+    if (leftA && leftD) { b.stage = 'decide'; simDecide(st); return; }   // troops landed from the sea (or with nowhere to go) fight on
     endBattle(st, leftA ? 'A' : leftD ? 'D' : 'none');
   }
   // when a battle ends: a border clash's losers (both, after a stand-off) stay where they started; attackers left in
@@ -2056,6 +2147,7 @@
     touch(st);
     // the map shows each planned move (those stopped at a border stay put)
     for (const s of Object.keys(sr.plans).map(Number)) for (const m of sr.plans[s]) {
+      if (m.bombard) continue;
       const went = m.ids.map(id => byId(st, id)).filter(u => u && !stopped(u.id));
       if (went.length) fx(st, 'move', { pw: m.pw, from: m.from, to: m.to, path: [m.to], u: count(went), cargo: {}, mode: m.raid ? 'raid' : 'move', caps: [], simul: true, after: snap(st, [m.from, m.to]) });
     }
@@ -2100,10 +2192,19 @@
   // ---------- 5. Reinforce: everyone's sealed moves up to the front, all at once (no battles) ----------
   function simReinfReveal(st) {
     const sr = st.sr, w = sr.wait, N = nodes(st), done = []; sr.wait = null; st.step = 'sbattle';
-    for (const s of w.who) {
-      const plan = (w.open[s] && w.open[s].plan) || {}, r = simProject(st, s, { moves: plan.moves || [] }, simReinfBase(st, s)); if (r.err || !(plan.moves || []).length) continue;
-      for (const q of r.proj.u) { if (!r.rec.has(q.id)) continue; const u = byId(st, q.id); if (!u) continue; u.at = q.at; u.on = null; u.mv = q.mv; }
+    // every side's plan is played on the board as it was (all at once), then all are applied
+    const proj = w.who.map(s => { const plan = (w.open[s] && w.open[s].plan) || {}; return [s, plan, simProject(st, s, { moves: plan.moves || [] }, simReinfBase(st, s))]; });
+    for (const [s, plan, r] of proj) {
+      if (r.err || !(plan.moves || []).length) continue;
+      for (const q of r.proj.u) { if (!r.rec.has(q.id)) continue; const u = byId(st, q.id); if (!u) continue; u.at = q.at; u.on = q.on != null ? q.on : null; u.mv = q.mv; }
+      for (const q of r.proj.u) { if (q.on == null) continue; const u = byId(st, q.id), t = byId(st, q.on); if (u && t && u.on === q.on) u.at = t.at; }   // cargo rides with its transport
       done.push([s, plan.moves]);
+    }
+    // two sides' reinforcing ships that ended in one sea zone both turn back (Reinforce starts no battle)
+    const go0 = {}; for (const [s, moves] of done) for (const m of moves) for (const id of m.ids) if (go0[id] == null) go0[id] = m.from;
+    for (let z = B(st).NL; z < nodes(st).length; z++) {
+      const here = unitsAt(st, z).filter(u => u.on == null); if (!(here.some(u => team(st, u.pw) === 'axis') && here.some(u => team(st, u.pw) === 'allies'))) continue;
+      for (const u of here) if (u.id in go0 && isSea(u.k) && nodes(st)[go0[u.id]].sea) { const back = go0[u.id]; u.at = back; for (const c of st.u) if (c.on === u.id) c.at = back; log(st, `🚢 ${POW(st)[u.pw].short} ${K[u.k].one} turns back: enemy ships reinforced ${nodes(st)[z].name} too.`, u.pw); }
     }
     touch(st);
     for (const [s, moves] of done) {
@@ -2111,6 +2212,25 @@
       log(st, `🚚 ${st.players[s].name} brings up reinforcements: ${moves.map(m => `${desc(count(m.ids.map(id => byId(st, id)).filter(Boolean)))} ${N[m.from].name} → ${N[m.to].name}`).join('; ')}.`, seatPw(st, s), false);
     }
     sr.stage = 'end'; simEndRound(st);
+  }
+  // the guns fire (after the sea battles and landings, before the land battles): one shot each at its attack into the
+  // place next door; the target's own artillery fires back once at the guns (counter-battery; anti-aircraft guns only
+  // fire at planes, and nothing else there can reach them). Hits are taken from land units, cheapest first.
+  function simBombard(st) {
+    const sr = st.sr, N = nodes(st), P = POW(st);
+    for (const g of sr.bomb || []) {
+      const guns = g.ids.map(id => byId(st, id)).filter(u => u && u.at === g.from && u.on == null); if (!guns.length) continue;
+      const foes = unitsAt(st, g.to).filter(u => isEnemy(st, u.pw, g.pw) && u.on == null && isLand(u.k)); if (!foes.length) continue;
+      const shots = [], back = []; let hits = 0, bh = 0;
+      for (const u of guns) { const r = d6(st); shots.push({ k: 'art', r, v: K.art.att, h: r <= K.art.att }); if (r <= K.art.att) hits++; u.fought = 1; }
+      for (const u of foes.filter(q => q.k === 'art')) { const r = d6(st); back.push({ k: 'art', r, v: K.art.def, h: r <= K.art.def }); if (r <= K.art.def) bh++; }
+      const kill = (list, n) => { const out = {}; for (const u of list.slice().sort((x, y) => K[x.k].cost - K[y.k].cost || x.id - y.id)) { if (!n) break; out[u.k] = (out[u.k] || 0) + 1; n--; st.lost[u.pw]++; killU(st, u); } return out; };
+      const lost = kill(foes, hits), glost = kill(guns, bh), dp = foes[0].pw;
+      st.kills[g.pw] += tot(lost); st.kills[dp] += tot(glost);
+      fx(st, 'bombard', { from: g.from, to: g.to, pw: g.pw, n: guns.length, hits, lost, back: back.length, glost, a: shots, d: back, after: snap(st, [g.from, g.to]) });
+      log(st, `💥 ${P[g.pw].short} artillery in ${N[g.from].name} bombards ${N[g.to].name}: ${guns.length} gun${guns.length === 1 ? '' : 's'}, ${hits} hit${hits === 1 ? '' : 's'}${tot(lost) ? ` (${desc(lost)} lost)` : ''}${back.length ? `; their artillery fires back: ${bh} hit${bh === 1 ? '' : 's'}${tot(glost) ? ` (${desc(glost)} lost)` : ''}` : ''}.`, g.pw, true);
+    }
+    sr.bomb = [];
   }
   function simLandPlanes(st) {
     const N = nodes(st), P = POW(st);
@@ -2169,6 +2289,7 @@
     mvLeft, moveInfo, findPath, landingOK, canLandWithin, placeSpots, placeLimit, incomeOf, vcCount, capitalOf, alive, sideUnits, eligible, capacity, autoPick, realChoice, controller, cargoOf, room,
     restricted, warshipBlocks, hasCombat, isLand, isAir, isSea, fights, parseUnits, look, worthCart, STEPS,
     // Signals, event cards and weather
+    RETREAT, retreatNeed, canRetreatD, defRetreatTo,
     XCOST, DECOY_COST, MAX_LVL, CAT, CAT_NAME, SIZE_N, sizeOf, decoyCost, orderPool, orderTargets, decoyTargets, decoyFromOK, attacksOf, buildTel, reactorFor, attackTarget, offOrders,
     reactSources, reactDests, reactUnits, reactLeft, REACT, wxSet, wxAt, airDist, eraOf, specialError, mainDefender, battleBonus, hsh,
     // simultaneous rounds

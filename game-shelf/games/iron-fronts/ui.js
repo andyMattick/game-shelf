@@ -157,6 +157,7 @@
   const sndLabel = () => ($('#soundToggle').textContent = Snd.on ? 'Sound on' : 'Sound off');
   sndLabel(); $('#soundToggle').onclick = () => { Snd.toggle(); sndLabel(); };
   $('#rulesBtn').onclick = () => rules();
+  $('#lessonBtn').onclick = () => startLesson();   // the Codebreaker school (Dec 12)
   $('#keyBtn').onclick = () => unitKey();
 
   // ---- saved games and rooms to come back to (save.js) ----
@@ -266,7 +267,7 @@
   }
   $('#pauseBtn').onclick = () => pause();
   function saveLocal() {
-    const st = S.game; if (S.mode !== 'local' || !st) return;
+    const st = S.game; if (S.mode !== 'local' || !st || S.lesson) return;   // (the Codebreaker school is never saved)
     if (st.phase === 'over') return Saves.clearLocal();
     const bots = st.players.filter(p => p.bot).length, T = E.TH.byId[st.th];
     Saves.saveLocal({ v: 1, game: st, lastPlayers: S.lastPlayers, drafts: S.drafts }, { label: (humansHere(st).length > 1 ? 'One-device war' : 'War vs ' + (bots === 1 ? 'a bot' : bots + ' bots')) + ': ' + T.short, detail: saveDetail(st) });
@@ -333,7 +334,7 @@
     $('#camBar').classList.toggle('flat', R.mode !== '3d');
     setTimeout(() => R && !(S.game && S.game.battle) && R.overview(), 30);
   }
-  function showTitle() { lockPageZoom(false); clearTimeout(S.botT); cbStop(); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
+  function showTitle() { if (S.lesson) lessonCleanup(); lockPageZoom(false); clearTimeout(S.botT); cbStop(); Saves.closePause(); closeOverlay(); closeTelegram(); hideEventCard(); S.curtain = null; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); renderAll(); cont.render(); }
   // the camera rail: 🎯 snaps back to the whole board; turn, tilt and zoom
   // a touch screen: one finger moves the map (turning is on the ⟲ ⟳ buttons)
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches) { const tip = $('#camBar .camTip'); if (tip) tip.textContent = 'Drag to move · pinch to zoom'; }
@@ -374,7 +375,7 @@
     let driver = isHost(); if (!driver && S.doc && Date.now() - (S.doc.at || 0) > 8000) { const h = st.players.find(q => !q.bot && q.cid); driver = h && h.cid === ME; }
     if (!driver || pausedNow()) return;
     // a person who chose "fight it out" keeps rolling until a choice is needed
-    if (!p.bot) { if (S.autoBattle && st.battle && st.battle.A === pw && (st.battle.stage === 'decide' || st.battle.stage === 'start') && mineSeat(st.ctrl[pw])) S.botT = setTimeout(() => { if (S.game === st && !R.busy() && !pausedNow()) commit(pw, { t: 'fight' }, true); else scheduleBot(); }, 250); return; }
+    if (!p.bot) { if (S.autoBattle && S.autoBattle === battleKey(st) && st.battle && st.battle.A === pw && (st.battle.stage === 'decide' || st.battle.stage === 'start') && mineSeat(st.ctrl[pw])) S.botT = setTimeout(() => { if (S.game === st && !R.busy() && !pausedNow()) commit(pw, { t: 'fight' }, true); else scheduleBot(); }, 250); return; }
     S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if (R.busy()) return scheduleBot(); const a = Bots.botAction(st, pw); if (a) commit(pw, a, true); }, S.mode === 'local' ? (S.fastBots ? 40 : 140) : 420);
   }
   async function commit(pw, act, isBot) {
@@ -404,8 +405,8 @@
 
   // ---------- selection and highlights ----------
   const myUnits = (st, x) => E.unitsAt(st, x).filter(u => u.pw === st.turn);
-  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.reinf && E.isSea(u.k)) && !(st.step === 'combat' && u.k === 'aa') && !((st.step === 'noncombat' || st.step === 'plan') && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
-  const cargoHere = (st, x) => st.reinf ? [] : myUnits(st, x).filter(u => u.on != null && (() => { const t = st.u.find(q => q.id === u.on); return t && !t.ul; })());
+  const movable = (st, x) => myUnits(st, x).filter(u => u.on == null && E.mvLeft(u) > 0 && !(st.step === 'combat' && u.k === 'aa') && !((st.step === 'noncombat' || st.step === 'plan') && u.cm && !E.isAir(u.k)) && !(st.step === 'combat' && E.unitsAt(st, x).some(q => E.isEnemy(st, q.pw, st.turn))));
+  const cargoHere = (st, x) => myUnits(st, x).filter(u => u.on != null && (() => { const t = st.u.find(q => q.id === u.on); return t && !t.ul; })());
   const selectable = (st, x) => (st.step === 'combat' || st.step === 'noncombat' || st.step === 'plan') && (movable(st, x).length > 0 || cargoHere(st, x).length > 0);
   function defaultSel(st, x) {
     const u = {}; for (const q of movable(st, x)) u[q.k] = (u[q.k] || 0) + 1;
@@ -548,6 +549,7 @@
     const st = S.game; if (!st) return;
     const hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     panel.classList.toggle('sim44', !!st.sr);
+    cowardBox(panel);   // (the coward's roll stays in view a few seconds, whatever the dock shows next)
     if (st.phase === 'over') { hint.innerHTML = `<b>${st.winner === 'axis' ? 'The Axis wins.' : 'The Allies win.'}</b> ${esc(st.reason)}`; panel.appendChild(row([el('span', 'grow'), btn('Results', 'go small', gameOver)])); return; }
     if (st.sr) return simDock(st, hint, panel);
     if ((st.step === 'battle' && (st.battle || S.bv)) || (S.bv && R && R.busy())) return battlePanel(st, hint, panel);
@@ -683,6 +685,7 @@
     const N = E.nodes(st), Pw = P();
     if (f.seq > S.fxPlayed) S.fxPlayed = f.seq;
     flowBeat(f); awayTrack(f);
+    if (f.kind === 'coward') { S.coward = { f, t: Date.now() }; Snd.pick && Snd.pick(); renderDock(); setTimeout(() => renderDock(), 6600); }
     if (f.kind === 'battle') { S.bv = { at: f.at, A: f.A, D: f.D, a: f.a, d: f.d, rolls: [], aLost: {}, dLost: {}, end: null, type: f.type }; Snd.alarm(); }
     else if (f.kind === 'roll') { if (!S.bv || S.bv.at !== f.at) S.bv = bvFrom(st); if (S.bv) { S.bv.rolls.push(f); Snd.dice(); } }
     else if (f.kind === 'cas' && S.bv && S.bv.at === f.at) { const t = f.side === 'A' ? S.bv.aLost : S.bv.dLost; for (const k in f.lost) t[k] = (t[k] || 0) + f.lost[k]; }
@@ -714,6 +717,18 @@
   }
   // a battle view made from the engine's own record (after a resume, or joining a room mid-battle)
   function bvFrom(st) { const b = st.battle; if (!b) return null; const E2 = E; return { at: b.at, A: b.A, D: b.D, a: E2.count(E2.sideUnits(st, b, 'A')), d: E2.count(E2.sideUnits(st, b, 'D').filter(u => u.k !== 'aa')), rolls: [], aLost: {}, dLost: {}, end: null, type: b.kind, fromState: true }; }
+  // "Fight it out" runs one battle by itself, not every battle after it (Dec 12)
+  const battleKey = st => st && st.battle ? [st.gid, st.round, st.battle.at, st.battle.kind, st.battle.A].join(':') : null;
+  // the coward's roll in words (Andy, Dec 12, 14:22): what a side needs to get away clean
+  function pullText(st, b, side) {
+    const leaving = E.sideUnits(st, b, side).filter(u => u.on == null), need = E.retreatNeed(st, b, side, leaving), p = Math.round(Math.max(0, 7 - need) / 6 * 100);
+    return `Pull back: <b>${need}+</b> to get away clean (${p}%), or they get a free shot`;
+  }
+  function cowardBox(panel) {
+    const c = S.coward; if (!c || Date.now() - c.t > 6500) return;
+    const f = c.f, Pw = P()[f.pw], fresh = !c.shown; c.shown = true;
+    panel.appendChild(el('div', 'coward' + (fresh ? ' roll' : '') + (f.ok ? ' ok' : ' bad'), `<span class="cDie" style="--c:${Pw.hex}">${FACE[f.r]}</span><div><b>🎲 Coward's roll: ${esc(Pw.short)} needs ${f.need}+</b><small>${f.ok ? `Rolled ${f.r}: a clean getaway.` : `Rolled ${f.r}: caught! The enemy fires once more${E.tot(f.lost || {}) ? `: ${esc(E.desc(f.lost))} lost` : ' (no hits)'}. The rest still get away.`}</small></div>`));
+  }
   function battlePanel(st, hint, panel) {
     const b = st.battle, N = E.nodes(st);
     if (b && (!S.bv || S.bv.at !== b.at) && !(R && R.busy())) { S.bv = bvFrom(st); if (b.rolls.length) S.bv.rolls = b.rolls.slice(-1); }
@@ -728,7 +743,7 @@
     const last = showing && showing.rolls.length ? showing.rolls[showing.rolls.length - 1] : null;
     const fresh = last && last.seq !== S.diceSeen; if (last) S.diceSeen = last.seq;
     const diceHTML = (list, side) => `<div class="dice">${(list || []).map((s, i) => `<span class="die ${s.h ? 'hit' : ''} ${s.k === 'aa' ? 'aa' : ''} ${fresh ? 'roll' : ''}" style="animation-delay:${i * 50}ms" title="${esc(K[s.k] ? K[s.k].one : s.k)}: rolled ${s.r}${s.v ? ', needed ' + s.v + ' or less' : ''}${s.h ? ': a hit' : ''}">${s.r}<sup>${s.v || ''}</sup></span>`).join('')}</div>`;
-    const phaseName = r => r ? (r.phase === 'aa' ? 'Anti-aircraft fire' : r.phase === 'sub' ? 'Submarines strike first' : r.phase === 'raid' ? 'Bombing raid' : `Round ${r.round}`) : '';
+    const phaseName = r => r ? (r.phase === 'coward' ? 'A free shot at the retreat' : r.phase === 'aa' ? 'Anti-aircraft fire' : r.phase === 'sub' ? 'Submarines strike first' : r.phase === 'raid' ? 'Bombing raid' : `Round ${r.round}`) : '';
     const hits = l => (l || []).filter(s => s.h).length;
     const aDice = last ? last.a.concat(last.bomb || []) : [], dDice = last ? last.d : [];
     const B = el('div', 'battle', `
@@ -762,21 +777,22 @@
       if (!mine || w.opening || w.seal[me] != null) { const waiting = w.who.filter(q => (w.opening ? w.open : w.seal)[q] == null); panel.appendChild(el('div', 'odds', waiting.length ? `Both commanders decide at once: press on or pull back. Waiting for ${waiting.map(q => '<b>' + esc(st.players[q].name) + '</b>').join(' and ')}.` : 'Both have decided…')); return; }
       const mineU = E.sideUnits(st, b, side).filter(u => u.k !== 'aa').map(u => u.k), theirU = E.sideUnits(st, b, side === 'A' ? 'D' : 'A').filter(u => u.k !== 'aa').map(u => u.k);
       const o2 = Bots.simBattle(mineU, theirU, { sea: N[at].sea }, (st.v * 977 + at) | 0, 120);
-      panel.appendChild(el('div', 'odds', `Press on: <b>${Math.round(o2.win * 100)}%</b> to win from here. ${b.clash ? 'Pull back: your units stay where they started.' : 'Pull back: your units go back where they came from.'} The other side decides at the same time.`));
+      panel.appendChild(el('div', 'odds', `Press on: <b>${Math.round(o2.win * 100)}%</b> to win from here · ${E.simCanRetreat(st, b, side) ? pullText(st, b, side) : 'Pull back: nowhere safe to go'}. ${b.clash ? 'If you pull back, your units stay where they started.' : side === 'D' && !b.meet ? 'If you pull back, they take this place.' : 'If you pull back, your units go back where they came from.'} The other side decides at the same time.`));
       const choose = go => { const d = draftFor(st, me, 'decide'); d.plan = { go }; saveDrafts(); commit(seatPw(st, me), { t: 'seal', h: E.simHash(d.plan, d.salt) }); };
       panel.appendChild(row([btn('↩ Pull back', 'ghost', () => choose('retreat'), !E.simCanRetreat(st, b, side)), el('span', 'grow'), btn('⚔ Press on', 'war', () => choose('fight'))]));
       return;
     }
-    const dp = st.sr && b.dec === 'D' ? b.D : b.A, dSide = dp === b.A ? 'A' : 'D';
+    const dp = (st.sr && b.dec === 'D') || b.stage === 'ddecide' ? b.D : b.A, dSide = dp === b.A ? 'A' : 'D';
     if (!canAct()) { const p = st.players[st.ctrl[dp]]; panel.appendChild(el('div', 'odds', p.bot ? `${esc(p.name)} is fighting.` : `Waiting for <b>${esc(p.name)}</b>.`)); return; }
     const odds = Bots.simBattle(E.sideUnits(st, b, dSide).filter(u => u.k !== 'aa').map(u => u.k), E.sideUnits(st, b, dSide === 'A' ? 'D' : 'A').filter(u => dSide === 'A' || u.k !== 'aa').map(u => u.k), { sea: N[at].sea, aa: b.round === 0 && dSide === 'A' ? E.sideUnits(st, b, 'D').filter(u => u.k === 'aa').length : 0 }, (st.v * 977 + at) | 0, 120);
-    panel.appendChild(el('div', 'odds', kind === 'raid' ? 'Anti-aircraft guns fire first; each bomber that gets through rolls a die of damage.' : `Chance to win from here: <b>${Math.round(odds.win * 100)}%</b> · expected losses $${Math.round(odds.aLoss)} against $${Math.round(odds.dLoss)}`));
+    const canPull = (b.stage === 'decide' || b.stage === 'ddecide') && E.isLegal(st, dp, { t: 'retreat' });
+    panel.appendChild(el('div', 'odds', kind === 'raid' ? 'Anti-aircraft guns fire first; each bomber that gets through rolls a die of damage.' : `${b.stage === 'ddecide' ? 'They press on. ' : ''}${b.stage === 'decide' || b.stage === 'ddecide' ? 'Press on' : 'Chance to win from here'}: <b>${Math.round(odds.win * 100)}%</b> to win${canPull ? ' · ' + pullText(st, b, dSide) + (dSide === 'D' ? ' (they take this place)' : '') : ''} · expected losses $${Math.round(odds.aLoss)} against $${Math.round(odds.dLoss)}`));
     const items = [];
-    if (b.stage === 'decide' && E.isLegal(st, dp, { t: 'retreat' })) items.push(btn(st.sr ? '↩ Pull back' : 'Retreat', 'ghost', () => commit(dp, { t: 'retreat' })));
-    else if (kind !== 'raid') { const rb = btn(st.sr ? '↩ Pull back' : 'Retreat', 'ghost off', () => st.sr ? toast(b.stage !== 'decide' ? 'You can pull back after a round of dice.' : 'These units can\'t pull back: troops that landed from the sea, or nowhere safe to go.') : toastChk('Can\'t retreat now', Help.retreatChecklist(E.fog(st, b.A), b.A))); rb.setAttribute('aria-disabled', 'true'); rb.id = 'retreatBtn'; items.push(rb); }
+    if (canPull) items.push(btn('↩ Pull back', '', () => commit(dp, { t: 'retreat' })));
+    else if (kind !== 'raid') { const rb = btn('↩ Pull back', 'ghost off', () => st.sr ? toast(b.stage !== 'decide' ? 'You can pull back after a round of dice.' : 'These units can\'t pull back: troops that landed from the sea, or nowhere safe to go.') : toastChk('Can\'t retreat now', Help.retreatChecklist(E.fog(st, b.A), b.A))); rb.setAttribute('aria-disabled', 'true'); rb.id = 'retreatBtn'; items.push(rb); }
     items.push(el('span', 'grow'));
-    if (kind !== 'raid') items.push(btn('Fight it out', '', () => { S.autoBattle = true; commit(dp, { t: 'fight' }); }));
-    items.push(btn(b.stage === 'start' ? (kind === 'raid' ? 'Drop the bombs' : 'Roll the dice') : 'Next round', 'war', () => { S.autoBattle = false; commit(dp, { t: 'fight' }); }));
+    if (kind !== 'raid' && b.stage !== 'ddecide') items.push(btn('Fight it out', '', () => { S.autoBattle = battleKey(st); commit(dp, { t: 'fight' }); }));
+    items.push(btn(b.stage === 'ddecide' ? '🛡 Hold' : b.stage === 'start' ? (kind === 'raid' ? 'Drop the bombs' : 'Roll the dice') : 'Next round', 'war', () => { S.autoBattle = false; commit(dp, { t: 'fight' }); }));
     panel.appendChild(row(items));
   }
 
@@ -1053,7 +1069,7 @@
     const bp = pws.find(pw => st.players[st.ctrl[pw]].bot);
     if (bp != null) { S.botT = setTimeout(() => { if (S.game !== st || pausedNow()) return; if ((!w || w.kind === 'decide') && R.busy()) return scheduleBot(); const a = Bots.botAction(st, bp); if (a) commit(bp, a, true); }, S.mode === 'local' ? (S.fastBots ? 40 : 140) : 420); return; }
     const pw = pws[0], b = st.battle;
-    if (pw != null && !w && b && S.autoBattle && mineSeat(st.ctrl[pw]) && (b.stage === 'decide' || b.stage === 'start')) S.botT = setTimeout(() => { if (S.game === st && !R.busy() && !pausedNow()) commit(pw, { t: 'fight' }, true); else scheduleBot(); }, 250);
+    if (pw != null && !w && b && S.autoBattle && S.autoBattle === battleKey(st) && mineSeat(st.ctrl[pw]) && (b.stage === 'decide' || b.stage === 'start')) S.botT = setTimeout(() => { if (S.game === st && !R.busy() && !pausedNow()) commit(pw, { t: 'fight' }, true); else scheduleBot(); }, 250);
   }
   // the powers this seat can plan for, and the one in hand
   const simPws = st => S.viewer == null ? [] : st.players[S.viewer].powers.filter(p => E.alive(st, p) || E.tot(st.held[p] || {}));
@@ -1156,7 +1172,7 @@
   }
   // what a side's dice did: "order 3 cracked at level 4 (a pair); the 6 missed"
   function diceResult(st, tm) {
-    const d = ((st.sr.dice || {})[tm]) || [], c = E.diceCracks(d), six = d.filter(v => v === 6).length;
+    const d = ((st.sr.dice || {})[tm]) || [], c = E.diceCracks(d), six = d.filter(v => v > E.CODEBREAK.slots).length;
     const hit = c.map(x => st.sr.intel.some(o => E.team(st, o.pw) !== tm && o.v === x.v) ? `order ${x.v} cracked at level ${E.crackLevel(st, tm, x.n)}${x.n > 1 ? ` (${cbKind(x.n)})` : ''}` : `no order ${x.v}`);
     return { d, c, six, text: (hit.length ? hit.join(', ') : 'nothing') + (six ? `; ${six === 1 ? 'the 6' : six + ' sixes'} missed` : '') };
   }
@@ -1232,7 +1248,7 @@
     const LAND = 900, STEP = 170, landed = LAND + STEP * Math.max(0, dice.length - 1);
     at(150, () => { dice.forEach(d => d.classList.add('roll')); Snd.dice && Snd.dice(); });
     // while tumbling, the faces flicker
-    myR.d.forEach((v, i) => { for (let k = 1; k < 5; k++) at(150 + k * 120 + i * STEP * 0.5, () => { if (!dice[i].classList.contains('land')) dice[i].firstChild.textContent = FACE[1 + ((k + i * 2) % 6)]; }); at(LAND + STEP * i, () => { dice[i].classList.add('land'); dice[i].firstChild.textContent = FACE[v]; if (v === 6) { dice[i].classList.add('six'); dice[i].insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); Snd.static && Snd.static(); } }); });
+    myR.d.forEach((v, i) => { for (let k = 1; k < 5; k++) at(150 + k * 120 + i * STEP * 0.5, () => { if (!dice[i].classList.contains('land')) dice[i].firstChild.textContent = FACE[1 + ((k + i * 2) % 6)]; }); at(LAND + STEP * i, () => { dice[i].classList.add('land'); dice[i].firstChild.textContent = FACE[v]; if (v > E.CODEBREAK.slots || !myR.c.some(c => c.v === v && mine.some(o => o.v === v))) { dice[i].classList.add('six'); dice[i].insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); Snd.static && Snd.static(); } }); });
     // matching dice snap together, with a flash and a badge
     at(landed + 200, () => {
       for (const c of myR.c) if (c.n > 1) { myR.d.forEach((v, i) => { if (v === c.v) dice[i].classList.add('match'); }); const badge = el('b', 'cbBadge', c.n === 2 ? `PAIR of ${c.v}s: deeper` : c.n === 3 ? `TRIPLE ${c.v}s: two deeper` : `${c.n} × ${c.v}: deeper`); diceEl.appendChild(badge); }
@@ -1241,7 +1257,7 @@
     });
     // each crack: a scrambled strip that decodes line by line to its level; a deeper crack unscrambles one more line;
     // then its arrow draws itself on the map
-    const c0 = landed + 600, per = Math.max(900, Math.min(1600, 4200 / Math.max(1, mine.length)));
+    const c0 = landed + 600, per = Math.max(350, Math.min(1600, 4200 / Math.max(1, mine.length)));   // (many cracks since Dec 12: the reveal still lasts about 4-6 s)
     const strip = (o, cls, fast) => {
       const L = crackLadder(st, o), s = el('div', 'cbStrip ' + cls, `<div class="cbTop"><b>ORDER ${o.v}</b> · ${esc(Pw[o.pw].short.toUpperCase())}<span class="cbLv">LEVEL <i>${Math.max(1, o.lvl - (o.n || 1) + 1)}</i> / 5</span></div><div class="cbSum">${crackWords(st, o)}</div>` + L.map(r => `<div class="cbRow"><span>${r.k}</span><code>${'█'.repeat(r.v ? Math.min(14, r.v.length) : 10)}</code></div>`).join(''));
       return { s, L, rows: [...s.querySelectorAll('.cbRow code')], lv: s.querySelector('.cbLv i') };
@@ -1261,7 +1277,7 @@
       });
     });
     // then, briefly, what the enemy cracked of yours, from their side
-    const e0 = c0 + mine.length * per + (mine.length ? 200 : 0), per2 = Math.max(450, Math.min(800, 1800 / Math.max(1, seen.length)));
+    const e0 = c0 + mine.length * per + (mine.length ? 200 : 0), per2 = Math.max(200, Math.min(800, 1800 / Math.max(1, seen.length)));
     if (foeR.d.length) at(e0, () => {
       seenEl.innerHTML = `<div class="cbSeenHead">⚠ The enemy's ${foeR.d.length} station${foeR.d.length === 1 ? '' : 's'}: <span class="faces">${foeR.d.map(v => FACE[v]).join(' ')}</span> → ${seen.length ? `cracked ${seen.length} of your orders` : 'nothing of yours'}</div>`;
       strips.querySelectorAll('.cbStrip').forEach(x => x.classList.add('mini')); box.scrollTop = box.scrollHeight;
@@ -1279,7 +1295,7 @@
     // the end (or a tap: straight to it): every die landed, every line at its level, every arrow drawn
     const finish = () => {
       if (cbRun !== run || run.done) return; run.done = true; run.timers.forEach(clearTimeout); run.timers = []; cancelAnimationFrame(run.raf); document.removeEventListener('pointerdown', run.skip, true);
-      dice.forEach((d, i) => { d.classList.add('roll', 'land'); d.firstChild.textContent = FACE[myR.d[i]]; if (myR.d[i] === 6 && !d.classList.contains('six')) { d.classList.add('six'); d.insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); } if (myR.c.some(c => c.n > 1 && c.v === myR.d[i])) d.classList.add('match'); });
+      dice.forEach((d, i) => { d.classList.add('roll', 'land'); d.firstChild.textContent = FACE[myR.d[i]]; if ((myR.d[i] > E.CODEBREAK.slots || !mine.some(o => o.v === myR.d[i])) && !d.classList.contains('six')) { d.classList.add('six'); d.insertAdjacentHTML('beforeend', '<em>NO SIGNAL</em>'); } if (myR.c.some(c => c.n > 1 && c.v === myR.d[i])) d.classList.add('match'); });
       if (!diceEl.querySelector('.cbBadge')) for (const c of myR.c) if (c.n > 1) diceEl.appendChild(el('b', 'cbBadge', c.n === 2 ? `PAIR of ${c.v}s: deeper` : c.n === 3 ? `TRIPLE ${c.v}s: two deeper` : `${c.n} × ${c.v}: deeper`));
       out.textContent = myR.d.length ? '→ ' + myR.text : '';
       strips.innerHTML = ''; seenEl.innerHTML = ''; box.querySelector('.cbHid').innerHTML = hiddenNote(st, vt);
@@ -1289,11 +1305,11 @@
       // on a phone the box covers the map: it goes away by itself, and then the arrows draw themselves
       const stg = $('#stage').getBoundingClientRect(), bb = box.getBoundingClientRect(), tall = bb.width * bb.height > stg.width * stg.height * 0.45;
       const past = performance.now() - 5000; for (const k in S.cbGrow || {}) S.cbGrow[k] = tall ? performance.now() + 1e9 : past; if (S.cb) S.cb.dur = Math.min(S.cb.dur, (performance.now() - S.cb.t0) / 1000 + 1.2); cbMap();
-      box.classList.add('done'); box.scrollTop = 0;
+      box.classList.add('done'); box.scrollTop = 0; window.__cbDone = (window.__cbDone || 0) + 1;   // (tests read it)
       // done: a tap outside the box puts it away (the arrows stay on the map; Replay is in the dock)
-      run.away = e => { if (!box.isConnected) return document.removeEventListener('pointerdown', run.away, true); if (!box.contains(e.target)) { document.removeEventListener('pointerdown', run.away, true); box.classList.add('away'); if (run.goAway) run.goAway(); setTimeout(() => { if (cbRun === run) { const b = $('#cbShow'); if (b) b.remove(); } }, 260); } };
+      run.away = e => { if (!box.isConnected) return document.removeEventListener('pointerdown', run.away, true); if (e.target && e.target.closest && e.target.closest('#lessonCard')) return; if (!box.contains(e.target)) { document.removeEventListener('pointerdown', run.away, true); box.classList.add('away'); if (run.goAway) run.goAway(); setTimeout(() => { if (cbRun === run) { const b = $('#cbShow'); if (b) b.remove(); } }, 260); } };
       setTimeout(() => document.addEventListener('pointerdown', run.away, true), 350);
-      if (tall) { run.goAway = () => { const now = performance.now(); let k = 0; for (const o of mine.concat(seen)) if (o.to != null) S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = now + 350 * k++; cbMap(); }; setTimeout(() => { if (cbRun === run && box.isConnected && !box.classList.contains('away')) run.away({ target: document.body }); }, ms(2600)); }
+      if (tall && !S.lesson) { run.goAway = () => { const now = performance.now(); let k = 0; for (const o of mine.concat(seen)) if (o.to != null) S.cbGrow[o.v + ':' + o.pw + ':' + o.from] = now + 350 * k++; cbMap(); }; setTimeout(() => { if (cbRun === run && box.isConnected && !box.classList.contains('away')) run.away({ target: document.body }); }, ms(2600)); }
     };
     run.skip = e => { if (box.contains(e.target) && e.target.closest('button')) return; S.swallowTap = performance.now() + 700; finish(); };   // (the tap that skips does nothing else)
     document.addEventListener('pointerdown', run.skip, true);   // (the tap that started it has already gone down)
@@ -1320,13 +1336,20 @@
   const STAGE_OF = k => STAGES.findIndex(sg => sg.passes.some(p => p.includes(k)));
   const staged = () => store.get('if:freePlan', false) !== true;
   // the actions a group has, from the places it can really reach (dests): only what the rules allow
-  const ACT_TYPES = { attack: ['attack', 'take', 'loose'], move: ['move', 'load', 'unload'], raid: ['raid'] };
+  const ACT_TYPES = { attack: ['attack', 'take', 'loose'], move: ['move', 'load', 'unload'], raid: ['raid'], bombard: ['bombard'] };
+  // artillery bombard (Andy, Dec 12, 14:22): the places next door the guns here can fire into (the engine's own check)
+  function bombTargets(v, pw, x, n) {
+    const st = S.game, w = st && st.sr && st.sr.wait; if (!w || (w.kind !== 'plan' && w.kind !== 'revise') || !n) return [];
+    return E.nodes(v)[x].adj.filter(y => typeof E.moveInfo(v, pw, { t: 'move', from: x, to: y, u: { art: n }, bombard: true }) !== 'string');
+  }
+  const selDests = (v, all) => S.stg && S.stg.act === 'bombard' && S.sel != null ? bombTargets(v, v.turn, S.sel, (S.selU && S.selU.u.art) || 0).map(to => ({ to, type: 'bombard' })) : all.filter(q => actOK(q, S.stg && S.stg.act));
   function actionsFor(stage, u, ds) {
     const has = t => ds.some(d => ACT_TYPES[t].includes(d.type) || (t === 'raid' && d.raid));
     const kinds = Object.keys(u).filter(k => u[k]), out = [];
     const sub = kinds.includes('sub'), art = kinds.includes('art'), air = kinds.some(k => KCLS(k) === 'air');
     if (has('attack')) out.push({ id: 'attack', label: air ? '⚔ Support a battle' : art ? '⚔ Attack & support' : sub ? '⚔ Attack (first strike)' : '⚔ Attack', line: air ? 'Fly into a battle and fight in it; the planes fly home after it.' : art ? 'Attack with them: each artillery lifts one attacking infantry to 2.' : sub ? 'Attack a fleet: subs fire first, before the enemy can shoot back (unless it has a destroyer).' : 'Move into enemy land or a fleet and fight for it (empty land is taken at once).' });
     if (has('raid')) out.push({ id: 'raid', label: '✸ Bomb a factory', line: 'Strategic bombing: each bomber that gets past the AA guns costs the owner a die of money.' });
+    if (art && S.sel != null && S.game && S.game.sr) { const v = simView(S.game); if (bombTargets(v, v.turn, S.sel, u.art).length) out.push({ id: 'bombard', label: '💥 Bombard (stay put)', line: 'Fire into a next-door enemy space without moving in: one shot each at 2. It is an order to that target. Their artillery fires back.', only: { art: u.art } }); }
     if (has('move')) out.push({ id: 'move', label: air ? '➜ Fly (no fight)' : '➜ Move', line: air ? 'Fly to friendly land or a carrier without fighting.' : 'Move to your own side\'s land or sea, without fighting (boarding and landing too).' });
     return out;
   }
@@ -1339,7 +1362,7 @@
     return D;
   }
   // the groups of a stage: one place's stack of the pass's kinds at a time (units not yet given an order)
-  const reinfReach = (v, pw, x, u) => { const N = E.nodes(v); for (let y = 0; y < N.length; y++) if (y !== x && !N[y].sea && typeof E.moveInfo(v, pw, { t: 'move', from: x, to: y, u }) !== 'string') return true; return false; };
+  const reinfReach = (v, pw, x, u) => { const N = E.nodes(v); for (let y = 0; y < N.length; y++) if (y !== x && typeof E.moveInfo(v, pw, { t: 'move', from: x, to: y, u }) !== 'string') return true; return false; };
   function stageGroups(v, pw, si, skipIds) {
     const N = E.nodes(v), D = frontDist(v, pw), out = [], keep = v.turn; v.turn = pw;
     for (const pass of STAGES[si].passes) {
@@ -1427,7 +1450,7 @@
   }
   // the unit info: the engine's own numbers and rules for the kinds in this group, and what applies where it stands
   const RULES = {
-    inf: ['Holds ground cheapest: defence 2 for $3.'], art: ['Supports infantry: each artillery lifts one attacking infantry from 1 to 2.'],
+    inf: ['Holds ground cheapest: defence 2 for $3.'], art: ['Supports infantry: each artillery lifts one attacking infantry from 1 to 2.', 'Or bombard (simultaneous rounds): fire into a next-door enemy space without moving in, one shot each at 2; their artillery fires back.'],
     tank: ['Blitz: drives through empty enemy land and takes it on the way.'], aa: ['Fires at up to 3 attacking planes in the first round, hitting on a 1. Never attacks.'],
     ftr: ['Lands on your land or a carrier (2 a carrier). Aces hit more easily (+1 from level 2).'], bmb: ['Can bomb a factory instead (strategic bombing).', 'Aces hit more easily (+1 from level 2).'],
     sub: ['First strike: fires before the enemy shoots back, unless the enemy has a destroyer.', 'Can\'t hit planes; planes hit it only with a destroyer along.'],
@@ -1456,6 +1479,8 @@
   function clearSideInfo() { const h = $('#uInfoSide'); if (h) h.remove(); }
 
   // ---- orders (Andy, Dec 12): at most 5 a plan, one line each, labelled Definite, Maybe or Decoy ----
+  // the order count (no cap since Andy, Dec 12, 14:24; "Orders n of max" again if CODEBREAK.maxOrders is ever set)
+  const ordCount = n => E.CODEBREAK.maxOrders ? `Orders ${n} of ${E.CODEBREAK.maxOrders}` : `${n} order${n === 1 ? '' : 's'}`;
   const LAB = { D: ['✅', 'Definite', 'It happens; after the codebreakers you can add units but not change it.'], M: ['❔', 'Maybe', 'It happens unless you change it after the codebreakers.'], X: ['🎭', 'Decoy', 'It never happens: it only fools their codebreakers.'] };
   const ordName = i => 'Order ' + String.fromCharCode(65 + i);   // letters, so nobody takes them for the secret numbers 1-5
   const partsTxt = (st, o) => o.parts.map(p => `${E.nodes(st)[p.from].vc || E.nodes(st)[p.from].name}${o.parts.length > 1 ? ` (${plusDesc(p.u)})` : ''}`).join(', ');
@@ -1492,12 +1517,12 @@
     if (!os.length) return;
     const list = el('div', 'olist');
     const myTeam = st.players[seat].team, seenL = w.kind === 'revise' ? (st.sr.intel || []).filter(o => E.team(st, o.pw) === myTeam) : [];
-    list.appendChild(el('div', 'olH', `<b class="oCount${os.length >= MAX ? ' full' : ''}">Orders ${os.length} of ${MAX}</b> ${w.kind === 'revise' ? 'Definite orders are locked (you may add units). ✕ cancels a Maybe, ↪ sends its units somewhere else.' : 'Tap a label: ✅ Definite, ❔ Maybe or 🎭 Decoy. ✕ cancels, ↪ sends the units somewhere else.'}`));
+    list.appendChild(el('div', 'olH', `<b class="oCount${MAX && os.length >= MAX ? ' full' : ''}">${ordCount(os.length)}</b> ${w.kind === 'revise' ? 'Definite orders are locked (you may add units). ✕ cancels a Maybe, ↪ sends its units somewhere else.' : 'Tap a label: ✅ Definite, ❔ Maybe or 🎭 Decoy. ✕ cancels, ↪ sends the units somewhere else.'}`));
     os.forEach((o, i) => {
       // ↪ a group: take its units out of the order and pick them up again at their start, ready for a new target
       const redo = part => { if (!tryPlan(st, seat, w, d, p => { p.moves = withoutIds(p.moves, part.ids); })) return; S.simPw = o.pw; const v2 = simView(st); v2.turn = o.pw; const have = {}; for (const q of movable(v2, part.from)) have[q.k] = (have[q.k] || 0) + 1; const pick = {}; for (const k in part.u) if (have[k]) pick[k] = Math.min(part.u[k], have[k]); S.sel = part.from; S.selU = { u: pick, c: {} }; S.stg = S.stg ? Object.assign(S.stg, { act: null }) : null; if (R && R.focusNode) R.focusNode(part.from, 2.4); toast('Now tap the new place for them.'); refresh(); };
       const hostile = !o.decoy && E.planHostile(st, o.pw, { to: o.to, raid: o.raid }), seen = seenL.some(q => q.pw === o.pw && q.from === o.from && (q.to == null || q.to === o.to)), lk = locked.has(o.key);
-      const tag = o.decoy ? 'never happens' : hostile ? (o.raid ? 'bombing raid' : o.sea ? 'attack, with a landing' : 'attack') : o.sea ? 'landing on your own shore' : 'move';
+      const tag = o.decoy ? 'never happens' : hostile ? (o.bomb && o.u.art === E.tot(o.u) ? '💥 bombard: the guns stay put' : o.bomb ? 'attack, with 💥 artillery fire' : o.raid ? 'bombing raid' : o.sea ? 'attack, with a landing' : 'attack') : o.sea ? 'landing on your own shore' : 'move';
       const b = el('div', 'och ord' + (o.decoy ? ' decoy' : hostile ? '' : ' mv') + (seen ? ' seen' : '') + (lk ? ' lock' : ''));
       b.innerHTML = `<div class="oTxt"><b>${ordName(i)} → ${nm(o.to)}: ${esc(plusDesc(o.u))}</b><small>from ${esc(partsTxt(st, o))} · ${LAB[o.lab][0]} ${LAB[o.lab][1]} · ${tag}${o.mine ? ' · 💣 mines' : ''}${seen ? ' · 👁 SEEN by the enemy: they already know your first plan' : ''}</small></div>`;
       const ctl = el('div', 'oCtl');
@@ -1545,7 +1570,7 @@
   // the order a tap on this target would join (its key), or null when it would make a new one
   function capState(st, seat, d) {
     const os = E.simOrders(st, seat, d.plan), keys = new Set(os.map(o => o.key));
-    return { n: os.length, full: os.length >= E.CODEBREAK.maxOrders, keys };
+    return { n: os.length, full: !!E.CODEBREAK.maxOrders && os.length >= E.CODEBREAK.maxOrders, keys };
   }
   // at the cap: which of the lit targets would need a new order (asked of the engine, so landings and orders that run on
   // are judged exactly as the plan check will judge them); cached per plan and selection
@@ -1567,9 +1592,9 @@
       const x = S.sel; if (!S.selU) S.selU = defaultSel(v, x);
       const mv = {}; for (const q of movable(v, x)) mv[q.k] = (mv[q.k] || 0) + 1;
       const cg = {}; for (const q of cargoHere(v, x)) cg[q.k] = (cg[q.k] || 0) + 1;
-      const dsAll = dests(v), ds = dsAll.filter(q => actOK(q, S.stg && S.stg.act)), att = ds.filter(q => q.type === 'attack').length, take = ds.filter(q => q.type === 'take').length;
+      const dsAll = dests(v), ds = selDests(v, dsAll), att = ds.filter(q => q.type === 'attack').length, take = ds.filter(q => q.type === 'take').length;
       const cs = w.kind === 'reinf' ? null : capState(st, seat, d);
-      hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'reinf' ? '<b>Reinforce: move troops up to the front. They won\'t fight this round.</b> ' : `<b class="oCount${cs.full ? ' full' : ''}">Orders ${cs.n} of ${E.CODEBREAK.maxOrders}</b>${cs.full ? ': grey places would need a new order; add to one of yours or cancel one.' : ''} ${w.kind === 'revise' ? '<b>Revise:</b> your orders are listed below. ' : ''}`}From <b>${esc(N[x].name)}</b>: ${tot(S.selU.u) || tot(S.selU.c) ? esc(E.desc(Object.assign({}, S.selU.u, S.selU.c))) + '.' : 'pick units.'} ${ds.length ? (S.stg && S.stg.act ? 'Now tap a highlighted place.' : `Tap where they go${att ? ' (red: attack)' : ''}${take ? ' (orange: take empty land)' : ''}.`) : 'Nowhere to go with these.'}`;
+      hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'reinf' ? '<b>Reinforce: move troops up to the front. They won\'t fight this round.</b> ' : `<b class="oCount${cs.full ? ' full' : ''}">${ordCount(cs.n)}</b>${cs.full ? ': grey places would need a new order; add to one of yours or cancel one.' : ''} ${w.kind === 'revise' ? '<b>Revise:</b> your orders are listed below. ' : ''}`}From <b>${esc(N[x].name)}</b>: ${tot(S.selU.u) || tot(S.selU.c) ? esc(E.desc(Object.assign({}, S.selU.u, S.selU.c))) + '.' : 'pick units.'} ${ds.length ? (S.stg && S.stg.act === 'bombard' ? 'Now tap the place to fire into (the guns stay put).' : S.stg && S.stg.act ? 'Now tap a highlighted place.' : `Tap where they go${att ? ' (red: attack)' : ''}${take ? ' (orange: take empty land)' : ''}.`) : 'Nowhere to go with these.'}`;
       stageBar(panel, v, pw, dsAll);
       if (w.kind === 'revise') { planList(st, seat, w, d, panel); simIntelBox(st, panel); }
       if (w.kind === 'reinf') planList(st, seat, w, d, panel);
@@ -1595,7 +1620,7 @@
       return;
     }
     if (w.kind === 'reinf') return reinfDock(st, seat, w, d, v, pw, hint, panel, done);
-    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). Up to ${E.CODEBREAK.maxOrders} orders; more units for the same place and target join that order. Then Done. <span class="more">Intercept stations: the enemy rolls <b>${nC}</b> ${nC === 1 ? 'die' : 'dice'} against your orders, you roll <b>${myC}</b>. Planes that attack fly home after the battle.</span>` : `${(n => `<b>Your codebreakers cracked ${n} enemy order${n === 1 ? '' : 's'}.</b> You can still change your plan: send more troops, or cancel moves. Press Done when ready.`)((st.sr.intel || []).filter(o => E.team(st, o.pw) !== st.players[seat].team).length)} <span class="more"><b style="color:#7fd0f0">🔓 Blue:</b> enemy orders you cracked. <b style="color:#f0b86a">👁 Orange:</b> yours they cracked.</span>`}`;
+    hint.innerHTML = `${stepTag2(st, w.kind, pw)}${w.kind === 'plan' ? `<b>In secret:</b> tap a stack, then where it goes (red: attack). An order is a target: every unit you send there joins it. Then Done. <span class="more">Intercept stations: the enemy rolls <b>${nC}</b> ${nC === 1 ? 'die' : 'dice'} against your orders, you roll <b>${myC}</b>. Planes that attack fly home after the battle.</span>` : `${(n => `<b>Your codebreakers cracked ${n} enemy order${n === 1 ? '' : 's'}.</b> You can still change your plan: send more troops, or cancel moves. Press Done when ready.`)((st.sr.intel || []).filter(o => E.team(st, o.pw) !== st.players[seat].team).length)} <span class="more"><b style="color:#7fd0f0">🔓 Blue:</b> enemy orders you cracked. <b style="color:#f0b86a">👁 Orange:</b> yours they cracked.</span>`}`;
     // revise: your plan (✕ / ↪) and the stages to add moves first, then what the codebreakers rolled and cracked
     if (w.kind === 'revise') { planList(st, seat, w, d, panel); stageBar(panel, v, pw, null); simIntelBox(st, panel); }
     else { stageBar(panel, v, pw, null); planList(st, seat, w, d, panel); }
@@ -1604,7 +1629,7 @@
     const src = simSources(v);
     const cs = capState(st, seat, d), clear = () => tryPlan(st, seat, w, d, p => { p.moves = []; delete p.lab; delete p.decoys; });
     // (the revise has no "clear all": each Maybe has its own ✕, and the row keeps Done beside the counter on a phone)
-    panel.appendChild(row([w.kind === 'revise' ? null : btn('Clear all', 'ghost small', clear, !cs.n), el('span', 'odds', `<b class="oCount${cs.full ? ' full' : ''}">Orders ${cs.n} of ${E.CODEBREAK.maxOrders}</b>${src.length ? '' : ' · nothing else can move'}`), el('span', 'grow'), done]));
+    panel.appendChild(row([w.kind === 'revise' ? null : btn('Clear all', 'ghost small', clear, !cs.n), el('span', 'odds', `<b class="oCount${cs.full ? ' full' : ''}">${ordCount(cs.n)}</b>${src.length ? '' : ' · nothing else can move'}`), el('span', 'grow'), done]));
   }
   // ---- 5. Reinforce (Andy, Dec 12, 07:55): move up units that didn't move or fight; they don't fight this round ----
   function reinfDock(st, seat, w, d, v, pw, hint, panel, done) {
@@ -1628,7 +1653,14 @@
       return false;
     }
     if (S.sel != null) {
-      v.turn = S.simPw; const act = S.stg && S.stg.act, dd = dests(v).find(q => q.to === id && actOK(q, act));
+      v.turn = S.simPw; const act = S.stg && S.stg.act;
+      if (act === 'bombard' && w.kind !== 'reinf') {
+        if (!bombTargets(v, S.simPw, S.sel, (S.selU && S.selU.u.art) || 0).includes(id)) return false;
+        const r = E.simAddMove(st, seat, d.plan, S.simPw, { from: S.sel, to: id, u: { art: S.selU.u.art }, bombard: true }, w.kind);
+        if (typeof r === 'string') { toast(r); Snd.bad(); return true; }
+        d.plan = r.plan; S.sel = null; S.selU = null; if (S.stg) S.stg.act = null; if (staged()) S.stgAdv = true; saveDrafts(); Snd.pick(); toast(`💥 The guns will fire into ${E.nodes(st)[id].name} (they stay put).`); refresh(); return true;
+      }
+      const dd = dests(v).find(q => q.to === id && actOK(q, act));
       if (dd && w.kind !== 'reinf') { const cs = capState(st, seat, d); if (cs.full && fullTargets(st, seat, d, v, dests(v).filter(q => actOK(q, act))).has(id)) { toast(`${E.CODEBREAK.maxOrders} orders already: add to one of your orders, or cancel one.`); Snd.bad(); return true; } }
       if (dd) {
         const add = a => { const mi = S.dropMine && E.nodes(st)[a.from].sea && w.kind !== 'reinf' ? { salt: newSalt() } : null; const r = E.simAddMove(st, seat, d.plan, S.simPw, Object.assign({ from: a.from, to: a.to, u: a.u, raid: a.raid }, mi ? { mine: mi } : {}), w.kind);
@@ -1657,7 +1689,7 @@
     if (S.cb && vt && st.step === 'srevise' && S.curtain == null) ui.cb = S.cb;
     const mw = myWait(st);
     // your own plan, one arrow an order, its label on the tag (✅ Definite, ❔ Maybe); a decoy dashed and ghosted
-    if (mw && (mw.kind === 'plan' || mw.kind === 'revise') && S.curtain == null) for (const o of E.simOrders(st, me, draftFor(st, me, mw.kind).plan)) for (const part of o.parts) { if (part.from === o.to) continue; orders.push(o.decoy ? { from: part.from, to: o.to, decoy: true, kind: 'sdecoy', pw: o.pw, n: tot(part.u), col: P()[o.pw].light } : { from: part.from, to: o.to, n: `${o.lab === 'D' ? '✅' : '❔'} ${tot(part.u)}`, cnt: tot(part.u), lab: o.lab, mine: true, kind: 'mine', pw: o.pw, hostile: E.planHostile(st, o.pw, { to: o.to, raid: o.raid }), col: P()[o.pw].light }); }
+    if (mw && (mw.kind === 'plan' || mw.kind === 'revise') && S.curtain == null) for (const o of E.simOrders(st, me, draftFor(st, me, mw.kind).plan)) for (const part of o.parts) { if (part.from === o.to) continue; orders.push(o.decoy ? { from: part.from, to: o.to, decoy: true, kind: 'sdecoy', pw: o.pw, n: tot(part.u), col: P()[o.pw].light } : { from: part.from, to: o.to, n: `${o.lab === 'D' ? '✅' : '❔'}${o.bomb && part.u.art === tot(part.u) ? ' 💥' : ''} ${tot(part.u)}`, cnt: tot(part.u), lab: o.lab, mine: true, kind: 'mine', pw: o.pw, hostile: E.planHostile(st, o.pw, { to: o.to, raid: o.raid }), col: P()[o.pw].light }); }
     if (mw && mw.kind === 'reinf' && S.curtain == null) for (const m of draftFor(st, me, 'reinf').plan.moves) orders.push({ from: m.from, to: m.to, n: `🚚 ${m.ids.length}`, cnt: m.ids.length, mine: true, kind: 'reinf', pw: m.pw, col: P()[m.pw].light });
     if (orders.length) ui.orders = orders;
     const km = knownMines(st); if (km.length) ui.mines = km;
@@ -1666,7 +1698,7 @@
     const v = simView(st);
     if (mw.kind === 'buy') { if (S.placeK && S.simPw != null) { ui.marks = E.placeSpots(v, S.simPw, S.placeK); ui.markRGB = '255,214,120'; } return ui; }
     v.turn = S.simPw != null ? S.simPw : v.turn;
-    if (S.sel != null) { const dl = draftFor(st, me, mw.kind), cs = mw.kind === 'reinf' ? null : capState(st, me, dl), ds = dests(v).filter(q => actOK(q, S.stg && S.stg.act)), fs = cs && cs.full ? fullTargets(st, me, dl, v, ds) : null; ui.sel = S.sel; ui.dests = ds.map(q => ({ to: q.to, type: fs && fs.has(q.to) ? 'full' : S.stg && S.stg.act === 'raid' ? 'raid' : q.type })); } else ui.sources = simSources(v);
+    if (S.sel != null) { const dl = draftFor(st, me, mw.kind), cs = mw.kind === 'reinf' ? null : capState(st, me, dl), ds = dests(v).filter(q => actOK(q, S.stg && S.stg.act)), fs = cs && cs.full ? fullTargets(st, me, dl, v, ds) : null; ui.sel = S.sel; ui.dests = (S.stg && S.stg.act === 'bombard' ? selDests(v, []) : ds).map(q => ({ to: q.to, type: fs && fs.has(q.to) ? 'full' : S.stg && S.stg.act === 'raid' ? 'raid' : q.type })); } else ui.sources = simSources(v);
     // (no forecast arrows here: in simultaneous rounds the enemy's plans come only from the codebreakers, Dec 12)
     return ui;
   }
@@ -1796,7 +1828,7 @@
     if (!box) { box = el('div', ''); box.id = 'mapKey'; $('#stage').appendChild(box); box.addEventListener('pointerdown', e => e.stopPropagation()); }
     const kinds = keyKinds(st), sig = kinds.join() + (S.keyOpen ? 1 : 0) + (myPw() || 0); box.classList.remove('hidden');
     if (box.dataset.sig === sig) return; box.dataset.sig = sig;
-    box.innerHTML = `<button class="keyBtn" aria-expanded="${!!S.keyOpen}" aria-label="Map key: what the arrows mean">🗺 Key ${S.keyOpen ? '▴' : '▾'}</button>` + (S.keyOpen ? `<div class="keyBody">${kinds.map(k => `<div class="kr">${swatch(kindCol(st, k), k !== 'mine' && k !== 'order' && k !== 'reinf')}<div><b>${ARROW[k].t}</b><small>${ARROW[k].d}</small></div></div>`).join('')}${st.sr && st.step === 'sreinf' ? '<p class="kn">Reinforcements aren\'t orders: no limit and nothing to crack. Only your own land lights up.</p>' : st.sr ? `<p class="kn">Your tags: ✅ Definite (locked after Done), ❔ Maybe (you may still change it). Each plan has at most ${E.CODEBREAK.maxOrders} orders, numbered 1-${E.CODEBREAK.slots} in secret; each die cracks that number. No blue arrow doesn't mean no attack: orders your codebreakers didn't crack stay hidden.</p>` : st.sig ? '<p class="kn">When you defend: ⚔ a target named in the telegram, ◎ where an attack starts.</p>' : ''}<p class="kn">Tap any arrow to learn more.</p></div>` : '');
+    box.innerHTML = `<button class="keyBtn" aria-expanded="${!!S.keyOpen}" aria-label="Map key: what the arrows mean">🗺 Key ${S.keyOpen ? '▴' : '▾'}</button>` + (S.keyOpen ? `<div class="keyBody">${kinds.map(k => `<div class="kr">${swatch(kindCol(st, k), k !== 'mine' && k !== 'order' && k !== 'reinf')}<div><b>${ARROW[k].t}</b><small>${ARROW[k].d}</small></div></div>`).join('')}${st.sr && st.step === 'sreinf' ? '<p class="kn">Reinforcements aren\'t orders: nothing to crack. Your own land lights up, and seas with no enemy ships for your ships.</p>' : st.sr ? `<p class="kn">Your tags: ✅ Definite (locked after Done), ❔ Maybe (you may still change it). An order is a target, any number of them, numbered 1-${E.CODEBREAK.slots} in secret (repeating); each die cracks every order with its number. 💥 on a tag: artillery bombarding. No blue arrow doesn't mean no attack: orders your codebreakers didn't crack stay hidden.</p>` : st.sig ? '<p class="kn">When you defend: ⚔ a target named in the telegram, ◎ where an attack starts.</p>' : ''}<p class="kn">Tap any arrow to learn more.</p></div>` : '');
     box.querySelector('.keyBtn').onclick = () => { S.keyOpen = !S.keyOpen; renderKey(S.game, {}); };
   }
   // the first time a kind of arrow shows: a one-line tip under the key, one at a time, never in the way of play
@@ -1806,7 +1838,7 @@
     tipNext();
   }
   function tipNext() {
-    if (S.tipOn || !(S.tipQ || []).length) return;
+    if (S.tipOn || !(S.tipQ || []).length || S.lesson) return;
     if ($('#cbShow') || !$('#coach').classList.contains('hidden') || S.curtain != null) { clearTimeout(S.tipT); S.tipT = setTimeout(tipNext, 1500); return; }
     const k = S.tipQ.shift(), seen = store.get('if:arrowTips', []) || []; if (seen.includes(k)) return tipNext();
     store.set('if:arrowTips', seen.concat(k)); S.tipOn = true;
@@ -1824,7 +1856,7 @@
     if (o.kind === 'seen') return { col: '#f0a23a', h: '👁 Seen: the enemy cracked this order', p: `Your move ${nm(o.from)} → ${nm(o.to)} was read by their codebreakers at level ${o.lvl || '?'} of 5. They know your first plan.`, a: 'You can still change it: bring more units, pick another target, or keep it as a feint.' };
     if (o.kind === 'mine') { const c = o.cnt != null ? `${o.cnt} unit${o.cnt === 1 ? '' : 's'}` : n, lk = st.step === 'srevise' && o.lab === 'D';
       return { col: o.col || '#e8c060', h: `Your order: ${o.lab === 'D' ? '✅ Definite' : '❔ Maybe'}`, p: `${c} ${nm(o.from)} → ${nm(o.to)}${o.hostile ? ': an attack' : ': a move'}. Only you see it until everyone is done; the enemy's stations may crack it, but never see its label.`, a: lk ? '🔒 Definite: it can\'t be changed now, but you can send more units to join it.' : o.lab === 'D' ? 'Definite: after the codebreakers you can add units but not change it. Switch it to ❔ Maybe in the orders list to keep it open.' : 'Change its label, cancel it (✕) or send it somewhere else (↪) in the orders list.' }; }
-    if (o.kind === 'sdecoy') return { col: '#e8c878', h: '🎭 Your decoy', p: `A fake order, ${nm(o.from)} → ${nm(o.to)}: it never happens, and its units are free for other orders. It takes one of your ${E.CODEBREAK.maxOrders} orders; if their stations crack it, it reads exactly like a real order.`, a: 'Cancel it with ✕ in the orders list, or make it real with ✅ or ❔ (in the first plan).' };
+    if (o.kind === 'sdecoy') return { col: '#e8c878', h: '🎭 Your decoy', p: `A fake order, ${nm(o.from)} → ${nm(o.to)}: it never happens, and its units are free for other orders. It counts as an order and gets a secret number like the others; if their stations crack it, it reads exactly like a real order.`, a: 'Cancel it with ✕ in the orders list, or make it real with ✅ or ❔ (in the first plan).' };
     if (o.kind === 'reinf') return { col: o.col || '#e8c060', h: '🚚 Your reinforcements', p: `${o.cnt} unit${o.cnt === 1 ? '' : 's'} ${nm(o.from)} → ${nm(o.to)}, after the battles. They don't fight this round, and nobody can crack them.`, a: 'Take it back with ✕ in the list under the map.' };
     if (o.kind === 'forecast') return { col: o.col, h: '⚠ Forecast: a guess, not their orders', p: `Our planner's best guess at what ${who} attacks next turn, from what you can see now: ${n} from ${(o.all || [o.from]).map(nm).join(' and ')} into ${nm(o.to)}${o.win != null ? ` (${Math.round(o.win * 100)}% to win if nothing changes)` : ''}.`, a: `You could reinforce ${nm(o.to)} or pull back. Turn forecasts off in ☰.` };
     if (o.kind === 'decoy') return { col: '#e8c878', h: '🎭 Your decoy', p: 'A fake order: it moves nothing. Their codebreakers may take it for real; from level 4 it looks suspect, and at level 5 they see through it.', a: 'Cancel it with ✕ in the orders list.' };
@@ -1844,6 +1876,7 @@
   // the 💡 line: the most useful next move and why, from what your seat can see
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, pw = myPw();
+    if (box && S.lesson) { box.classList.add('hidden'); return; }   // (the Codebreaker school does the talking)
     if (box && staged() && S.sel != null && S.stg && (innerWidth <= 640 || innerHeight <= 560)) { box.classList.add('hidden'); return; }
     if (!box || !coachOn() || !st || pw == null || st.phase !== 'play' || S.curtain != null || (st.step === 'battle' && st.battle && R && R.busy())) { if (box) box.classList.add('hidden'); return; }
     let a;
@@ -1929,8 +1962,9 @@
   // ---------- the guided first game: coach cards on the real board ----------
   const tourList = () => Help.tourSteps(S.game ? S.game.opts : gameOpts(opts));
   function maybeTour() {
-    const st = S.game; if (!st || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('if:tour', '') === 'done') return;
+    const st = S.game; if (!st || S.lesson || S.tour || S.tourAsked === st.gid || st.phase !== 'play' || store.get('if:tour', '') === 'done') return;
     if (!canAct() || (st.step !== 'buy' && st.step !== 'sbuy')) return;
+    if (st.sr && maybeLesson()) { S.tourAsked = st.gid; return; }   // a first-timer in simultaneous rounds is offered the Codebreaker school first
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct()) startTour(); }, 900 * Math.max(0.05, window.IF_TEST_SPEED || 1));
   }
   function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
@@ -1960,6 +1994,230 @@
     if (t.shown !== t.i) { t.shown = t.i; try { if (e.closest('.dock')) e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* old browsers */ } }
   }
 
+  // ================= Codebreaker school (Andy, Dec 12, 14:09) =================
+  /* "a codebreaker tutorial in the game that shows the original orders, reads the code reports and shows how to
+   * reinforce the area or run". One scripted round on a slice of the Eastern Front, played by the real engine: you make
+   * 3 orders (Definite, Maybe, Decoy), the enemy seals 3, your 3 stations roll a pair on the number of its attack on
+   * East Prussia and a 6, the report is read line by line, then you answer in the revise (reinforce or run, and the
+   * other way if you like), fight, reinforce, and finish. The enemy's plan is scripted (Bots.botAction is wrapped while
+   * the lesson runs); the dice come from a seed picked so they land that way. Never saved, never reported. */
+  const LN = { ep: 'East Prussia', pol: 'Poland', bel: 'Belorussia', wu: 'Western Ukraine', bal: 'Baltic States', ger: 'Germany', smo: 'Smolensk', slo: 'Slovakia' };
+  let lessonRealBot = null;
+  function lessonRand(r) { r.seed = (r.seed + 0x6D2B79F5) | 0; let t = r.seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }   // (the engine's own dice, to pick the seed)
+  function lessonGame() {
+    const players = [{ name: myName() }, { name: 'Gen. Volkov', bot: true }];
+    let st = E.newGame({ theater: 'eastern', seed: 1941, players, options: { simul: true, signals: false, events: false, weather: false, length: 'short', bombing: false, aid: false } });
+    const id = nm => E.idOf(st, nm), U = [], put = (pw, k, at, n) => { for (let i = 0; i < n; i++) U.push({ id: st.nid++, k, pw, at: id(at), mv: 0, hit: 0, on: null, from: null, cm: 0, ul: 0, bomb: 0, amph: null, raid: 0 }); };
+    put(0, 'inf', LN.ep, 2); put(0, 'inf', LN.pol, 3); put(0, 'tank', LN.pol, 2); put(0, 'art', LN.pol, 1); put(0, 'inf', LN.ger, 3); put(0, 'ftr', LN.ger, 1);
+    put(1, 'inf', LN.bal, 4); put(1, 'tank', LN.bal, 2); put(1, 'inf', LN.bel, 2); put(1, 'inf', LN.wu, 1); put(1, 'inf', LN.smo, 3); put(1, 'inf', 'Moscow', 2);
+    st.u = U; st.stn = E.nodes(st).map(() => 0); for (const nm of [LN.ger, 'West Germany', 'Bohemia']) st.stn[id(nm)] = 1;
+    // nobody buys: the lesson starts at the plan
+    for (const s of [0, 1]) st = E.apply(st, st.players[s].powers[0], { t: 'seal', h: E.simHash({ buy: {}, place: [] }, 'lessonbuy' + s) });
+    for (const s of [0, 1]) st = E.apply(st, st.players[s].powers[0], { t: 'open', plan: { buy: {}, place: [] }, salt: 'lessonbuy' + s });
+    // the enemy's sealed plan: a big attack on East Prussia, a move up into Belorussia, and a decoy at Slovakia
+    let ep = { moves: [] }; const addE = (f, t) => { const r = E.simAddMove(st, 1, ep, 1, { from: id(f), to: id(t), ids: st.u.filter(u => u.pw === 1 && u.at === id(f)).map(u => u.id) }); if (typeof r !== 'string') ep = r.plan; };
+    addE(LN.bal, LN.ep); addE(LN.smo, LN.bel);
+    ep.lab = { [String(id(LN.ep))]: 'D' }; ep.decoys = [{ pw: 1, from: id(LN.wu), to: id(LN.slo), ids: st.u.filter(u => u.pw === 1 && u.at === id(LN.wu)).map(u => u.id) }];
+    // the number of its attack on East Prussia, and a seed whose 3 dice are a pair on it and a 6
+    let v = 1; for (; v <= 5; v++) { const q = JSON.parse(JSON.stringify(st)); q.sr.dice = { axis: [v], allies: [] }; const l = E.simLeak(q, 1, ep); if (l[0] && l[0].to === id(LN.ep)) break; }
+    for (let s = 1; s < 200000; s++) { const r = { seed: s }, d = [0, 1, 2].map(() => 1 + Math.floor(lessonRand(r) * 6)); if (d.filter(x => x === v).length === 2 && d.includes(6)) { st.seed = s; break; } }
+    return { st, ep, v, id };
+  }
+  function startLesson() {
+    const back = S.game && S.mode === 'local' && !S.lesson ? true : false; if (S.mode === 'local' && S.game && !S.lesson) saveLocal();
+    if (S.room) { S.room.stop(); S.room = null; }
+    const g = lessonGame();
+    S.lesson = { i: 0, branch: null, tried: {}, ep: g.ep, v: g.v, id: g.id, back, free: store.get('if:freePlan', false), shownFocus: -1 };
+    store.set('if:freePlan', true);
+    if (!lessonRealBot) { lessonRealBot = Bots.botAction; Bots.botAction = lessonBot; }
+    Snd.unlock(); S.mode = 'local'; S.room = null; S.overShown = false; S.reported = true; S.lastTurnKey = null; S.viewer = null; S.lastPlayers = null; S.bv = null;
+    S.paused = false; S.handSeat = null; S.curtain = null; S.telSeen = null; S.cardSeen = null; S.drafts = {}; S.simPw = null; S.lostDraft = false; S.stg = null;
+    S.th = 'eastern'; S.game = g.st; showGame('eastern'); onState(); lessonRender();
+    setTimeout(() => { if (S.lesson && R && R.focusNode) R.focusNode(S.lesson.id(LN.pol), 2.2); }, 300);
+  }
+  // the enemy's side in the lesson: its scripted plan (sealed, cracked, opened like anyone's); battles and the rest by the bot
+  function lessonBot(st, pw) {
+    const L = S.lesson, w = st && st.sr && st.sr.wait;
+    if (L && S.game && st.gid === S.game.gid && st.ctrl[pw] === 1 && w && (w.kind === 'plan' || w.kind === 'revise')) {
+      const salt = 'lessonE' + w.kind;
+      if (w.leaking) return st.sr.leak[1] == null ? { t: 'leak', leak: E.simLeak(st, 1, L.ep) } : null;
+      if (!w.opening && w.seal[1] == null) return { t: 'seal', h: E.simHash(L.ep, salt) };
+      if (w.opening && w.open[1] == null) return Object.assign({ t: 'open', plan: L.ep, salt }, w.kind === 'revise' ? { plan1: L.ep, salt1: 'lessonEplan' } : {});
+      return null;
+    }
+    return lessonRealBot(st, pw);
+  }
+  function lessonCleanup() {
+    const L = S.lesson; if (!L) return null; S.lesson = null; store.set('if:freePlan', L.free); store.set('if:lessonDone', true);
+    if (lessonRealBot) { Bots.botAction = lessonRealBot; lessonRealBot = null; }
+    for (const q of ['#lessonCard', '#lessonDim', '#lessonDim2']) { const e = $(q); if (e) e.remove(); } cbStop(); document.body.classList.remove('lnNoCb');
+    clearTimeout(S.botT); S.game = null; S.drafts = {}; return L;
+  }
+  function endLesson(go) {
+    const L = lessonCleanup(); if (!L) return;
+    const saved = Saves.loadLocal();
+    if (go === 'war') { if (saved && L.back) return resumeLocal(saved.payload); showTitle(); setTimeout(() => $('#startBots').click(), 50); return; }
+    showTitle();
+  }
+  // ---- what the steps read ----
+  const lnId = nm => S.lesson.id(nm);
+  const lnPlan = () => { const st = S.game, w = st && st.sr && st.sr.wait; const kind = w && (w.kind === 'plan' || w.kind === 'revise' || w.kind === 'reinf') ? w.kind : null; return kind && S.viewer != null && w.seal[S.viewer] == null ? draftFor(st, S.viewer, kind).plan : null; };
+  const lnOrders = () => { const p = lnPlan(); return p ? E.simOrders(S.game, S.viewer, p) : []; };
+  const lnOrd = nm => lnOrders().find(o => o.to === lnId(nm));
+  const lnLine = nm => { const os = lnOrders(), i = os.findIndex(o => o.to === lnId(nm)); return i < 0 ? null : document.querySelectorAll('#panel .och.ord')[i] || null; };
+  const lnStep = () => S.game ? S.game.step : '';
+  const lnPull = () => [...document.querySelectorAll('#panel button')].find(b => /Pull back/.test(b.textContent) && !b.disabled && !b.classList.contains('off') && b.offsetParent);
+  const lnIntel = () => (S.game && S.game.sr && S.game.sr.intel || []).find(o => o.pw === 1);
+  const lnRow = k => { const s = document.querySelector('#cbShow .cbStrips .cbStrip'); if (!s) return null; s.classList.remove('mini'); return s.querySelectorAll('.cbRow')[k] || null; };
+  // the odds East Prussia holds against the cracked attack (a large force of infantry and armour: our guess, 7 units)
+  function lnHold() {
+    const st = S.game, v = simView(st), x = lnId(LN.ep), o = lnIntel(); if (!o) return null;
+    const def = v.u.filter(u => u.at === x && u.pw === 0 && u.on == null && !E.isAir(u.k)).map(u => u.k), n = E.SIZE_N[o.size] || 7, cats = o.cats || ['inf'], G = { arm: 'tank', inf: 'inf', air: 'ftr' }, att = [];
+    for (let i = 0; i < n; i++) att.push(G[cats[i % cats.length]] || 'inf');
+    if (!def.length) return { n: 0, hold: 0 };
+    return { n: def.length, hold: 1 - Bots.simBattle(att, def, { sea: false }, 4242, 400).win };
+  }
+  // tap like a player: pick a stack (these units), then a place
+  function lnTap(from, u, to) { const st = S.game; S.simPw = 0; S.sel = lnId(from); S.selU = { u: Object.assign({}, u), c: {} }; refresh(); onTap(lnId(to), 200, 150); }
+  const pct = x => Math.round(x * 100) + '%';
+  const LSTEPS = [
+    { id: 'intro', title: 'Codebreaker school', hi: () => null, text: () => `One round on a slice of the Eastern Front, about 3 minutes. You are <b>Germany</b>. You will write your orders, crack the enemy's code, read the report, and choose: <b>reinforce</b> or <b>run</b>. Nothing here is saved.` },
+    { id: 'planA', title: '1. Your main blow', hi: () => S.sel === lnId(LN.pol) ? { node: lnId(LN.bel) } : { node: lnId(LN.pol) }, done: () => !!lnOrd(LN.bel), act: () => lnTap(LN.pol, { tank: 2, art: 1 }, LN.bel),
+      text: () => S.sel === lnId(LN.pol) ? 'Now tap <b>Belorussia</b> (red: an attack). That makes an <b>order</b>: one target, with every unit you send there.' : 'Tap your stack in <b>Poland</b>. The lesson picks the 2 tanks and the artillery for you.' },
+    { id: 'labelD', title: '2. Make it Definite', hi: () => { const l = lnLine(LN.bel); return l ? { el: l.querySelector('.oLab button') } : null; }, done: () => { const o = lnOrd(LN.bel); return o && o.lab === 'D'; }, act: () => { const l = lnLine(LN.bel); if (l) l.querySelector('.oLab button').click(); },
+      text: () => 'Every order has a label. Tap <b>✅ Definite</b>: it is locked once you press Done, so the enemy can\'t make you blink. Use it for your main blow.' },
+    { id: 'planB', title: '3. A Maybe order', hi: () => S.sel === lnId(LN.pol) ? { node: lnId(LN.wu) } : { node: lnId(LN.pol) }, done: () => !!lnOrd(LN.wu), act: () => lnTap(LN.pol, { inf: 3 }, LN.wu),
+      text: () => S.sel === lnId(LN.pol) ? 'Tap <b>Western Ukraine</b>. New orders start as <b>❔ Maybe</b>: after the codebreakers you can still cancel or retarget them.' : 'Tap <b>Poland</b> again: its 3 infantry attack <b>Western Ukraine</b> (one defender).' },
+    { id: 'decoy', title: '4. A decoy', hi: () => { const o = lnOrd(LN.bal); if (!o) return S.sel === lnId(LN.ep) ? { node: lnId(LN.bal) } : { node: lnId(LN.ep) }; const l = lnLine(LN.bal); return l ? { el: l.querySelectorAll('.oLab button')[2] } : null; },
+      done: () => { const o = lnOrd(LN.bal); return o && o.decoy; }, act: () => { if (!lnOrd(LN.bal)) lnTap(LN.ep, { inf: 2 }, LN.bal); setTimeout(() => { const l = lnLine(LN.bal); if (l) l.querySelectorAll('.oLab button')[2].click(); }, 150); },
+      text: () => lnOrd(LN.bal) ? 'Now tap <b>🎭 Decoy</b> on it. A decoy never happens: its units stay home. It only fools the enemy\'s codebreakers, who can\'t tell it from a real order.' : 'Tap <b>East Prussia</b>, then <b>Baltic States</b>. We will turn it into a fake.' },
+    { id: 'count', title: '5. No limit on orders', hi: () => ({ el: [...document.querySelectorAll('#panel .oCount')].pop() }), text: () => `<b>${lnOrders().length} orders.</b> An order is a target, and you may have as many as you like. Each gets a secret number from 1 to 6 (the 7th is 1 again), and a die cracks <b>every</b> order with its number: a big plan shows more of itself. Artillery could also <b>💥 bombard</b> next door without moving in.` },
+    { id: 'seal', title: '6. Seal your plan', hi: () => ({ el: [...document.querySelectorAll('#panel .btn.go')].filter(x => x.offsetParent).pop() || $('#hint') }), done: () => lnStep() === 'srevise' || (S.game.sr.wait && S.game.sr.wait.seal[0] != null), act: () => { const b = [...document.querySelectorAll('#panel .btn.go')].pop(); if (b) b.click(); },
+      text: () => 'Press <b>✓ Done</b>. Your plan goes out in code: the enemy\'s screen only gets a seal of it.' },
+    { id: 'enemy', title: '7. The enemy\'s sealed plan', hi: () => ({ el: $('#cbShow .teleHead') || $('#who') }), wait: () => lnStep() === 'srevise',
+      text: () => `The enemy sealed its plan too: <span class="lnSeal"><i>🔒 ?</i><i>🔒 ?</i><i>🔒 ?</i></span> Three orders, each with a secret number from 1 to 6 (nobody picks which is which). You can't see any of them yet.` },
+    { id: 'dice', title: '8. Your codebreakers roll', hi: () => ({ el: $('#cbShow .cbDice') }), wait: () => !!$('#cbShow .cbDie.land'),
+      text: () => `You hold <b>3 📡 intercept stations</b>: one die each. A die cracks every enemy order with its number. Two dice on one number (a <b>pair</b>) read deeper. You rolled a pair of ${FACE[S.lesson.v]}: order ${S.lesson.v} is cracked at level 4. The ⚅ finds nothing: they have only 3 orders, so there is no order 6.` },
+    { id: 'from', title: '9. Reading the report: where from', hi: () => ({ el: lnRow(0), node2: lnId(LN.bal) }), wait: () => !!lnRow(0), text: () => 'Line 1, <b>FROM</b>: where the order comes from. Baltic States (lit on the map). With many starts it names the regions instead.' },
+    { id: 'target', title: '10. The target', hi: () => ({ el: lnRow(1), node2: lnId(LN.ep) }), text: () => 'Line 2, <b>TARGET</b>: <b>East Prussia</b>, yours. (A plan\'s biggest order stays blacked out ███ at level 2.)' },
+    { id: 'size', title: '11. The size', hi: () => ({ el: lnRow(2) }), text: () => { const o = lnIntel(); return `Line 3, <b>SIZE</b>: a <b>${o ? SIZE_WD[o.size] : 'large'}</b> force (small: 1-2 units, medium: 3-5, large: 6 or more).`; } },
+    { id: 'kinds', title: '12. The kinds', hi: () => ({ el: lnRow(3) }), text: () => 'Line 4, <b>TROOPS</b>: infantry and armour (tanks). Your pair read this extra line; a single die stops at level 3. "By sea" here would mean a landing.' },
+    { id: 'hidden', title: '13. What the report hides', hi: () => ({ el: lnRow(4) || $('#cbShow .cbHid') }),
+      text: () => 'Line 5, <b>UNITS</b>, stays scrambled: you don\'t know exactly how many. And remember: <b>no blue arrow doesn\'t mean no attack</b> (2 enemy orders weren\'t cracked), and a crack <b>may be a decoy</b>: it reads just like a real order.' },
+    { id: 'choose', title: '14. Your answer', hi: () => ({ node: lnId(LN.ep) }), choose: true,
+      text: () => { const h = lnHold(); return `A large attack is coming at <b>East Prussia</b>, held by 2 infantry. ${h ? `Our guess: it holds <b>${pct(h.hold)}</b> of the time.` : ''} You may change any ❔ Maybe order now. Pick one:`; } },
+    { id: 'reinf', title: 'Reinforce East Prussia', branch: 'reinf', hi: () => { const o = lnOrd(LN.wu); if (o) { const l = lnLine(LN.wu); return l ? { el: l.querySelector('.oCtl button.chg') } : null; } return S.sel === lnId(LN.pol) ? { node: lnId(LN.ep) } : null; },
+      done: () => { const o = lnOrd(LN.ep); return !!(o && o.u.inf >= 3); }, act: () => { const l = lnLine(LN.wu); if (l) l.querySelector('.oCtl button.chg').click(); setTimeout(() => { S.selU = { u: { inf: 3 }, c: {} }; onTap(lnId(LN.ep), 200, 150); }, 200); },
+      text: () => { const o = lnOrd(LN.ep), h = lnHold(); if (o && o.u.inf >= 3) return `Done: 3 more infantry go into East Prussia. It now holds about <b>${h ? pct(h.hold) : '?'}</b> of the time (it was ${S.lesson.h0 != null ? pct(S.lesson.h0) : '?'}). The cost: no attack on Western Ukraine this round.`; return lnOrd(LN.wu) ? 'Your Poland infantry have a ❔ Maybe order on Western Ukraine. Tap its <b>↪</b> to take them out of it…' : '…then tap <b>East Prussia</b>: they reinforce it instead.'; } },
+    { id: 'run', title: 'Run from East Prussia', branch: 'run', hi: () => S.sel === lnId(LN.ep) ? { node: lnId(LN.pol) } : { node: lnId(LN.ep) },
+      done: () => { const o = lnOrd(LN.pol); return !!(o && o.froms.includes(lnId(LN.ep))); }, act: () => lnTap(LN.ep, { inf: 2 }, LN.pol),
+      text: () => { const o = lnOrd(LN.pol); if (o && o.froms.includes(lnId(LN.ep))) return `Done: the 2 infantry pull back to Poland before the fight, free and safe. What you give up: <b>East Prussia</b> ($${E.nodes(S.game)[lnId(LN.ep)].value} a round) falls without a fight. The other way to run is mid-battle: stay, fight a round, then pull back with a <b>coward\'s roll</b> (you\'ll see one in the battles).`; return S.sel === lnId(LN.ep) ? 'Tap <b>Poland</b>: they pull back to your main army.' : 'Tap your 2 infantry in <b>East Prussia</b>. Running now is free; running mid-battle takes a coward\'s roll.'; } },
+    { id: 'definite', title: '15. Definite means definite', hi: () => ({ el: $('#panel .och.lock .oLock') || lnLine(LN.bel) }),
+      text: () => 'Your ✅ order on Belorussia shows <b>🔒 Definite: can\'t be changed</b>: no ✕, no ↪. You can still add units to it. That is the price of Definite, and the point: no second thoughts.' },
+    { id: 'seal2', title: '16. Go', hi: () => ({ el: [...document.querySelectorAll('#panel .btn.go')].filter(x => x.offsetParent).pop() || $('#hint') }), done: () => lnStep() !== 'srevise', act: () => { const b = [...document.querySelectorAll('#panel .btn.go')].pop(); if (b) b.click(); },
+      text: () => 'Press <b>✓ Done</b>. When both sides are done, every plan opens and every unit moves at once. (Their decoy at Slovakia never happens.)' },
+    { id: 'battles', title: '17. Battles', hi: () => { const pb = lnPull(); if (pb) return { el: pb }; const b = [...document.querySelectorAll('#panel .btn.war, #panel .btn.go')].filter(x => x.offsetParent).pop(); return b ? { el: b } : $('#panel .battle') ? { el: $('#panel .battle') } : S.game && S.game.battle ? { node: S.game.battle.at } : null; },
+      done: () => lnStep() === 'sreinf' || lnStep() === 'sbuy', act: () => { const pb = lnPull(); if (pb) pb.click(); }, canAct: () => !!lnPull(),
+      text: () => { const c = S.coward && Date.now() - S.coward.t < 6000 ? S.coward.f : null, st = S.game, b = st.battle;
+        if (c) return `<b>The coward\'s roll:</b> needed ${c.need}+, rolled ${FACE[c.r]}: ${c.ok ? 'a clean getaway.' : 'caught! The enemy fired once more at the leaving units; the rest still got away.'}`;
+        if (lnPull() && b) { const side = st.ctrl[b.A] === 0 ? 'A' : 'D'; return `After a round of dice you may <b>press on</b> or <b>pull back</b>. ${pullText(st, b, side)}. That is the <b>coward\'s roll</b>: make the number and leave clean; miss and they fire once more first.`; }
+        return 'Battles are fought one at a time. Press the <b>red button</b> to roll each round of dice. After a round, either side may pull back with a coward\'s roll.'; } },
+    { id: 'reinforce', title: '18. Reinforce', hi: () => lnStep() !== 'sreinf' ? { el: $('#panel .battle') || $('#hint') } : S.sel === lnId(LN.ger) ? { node: lnId(LN.pol) } : { node: lnId(LN.ger) }, done: () => lnStep() === 'sbuy' || ((lnPlan() || {}).moves || []).length > 0, act: () => lnTap(LN.ger, { inf: 3 }, LN.pol),
+      text: () => lnStep() !== 'sreinf' ? 'Waiting for the battles to end…' : 'After the battles: <b>Reinforce</b>. Units that didn\'t move or fight may move up into land you already hold (ships into seas with no enemy ships). They don\'t fight this round, and it isn\'t an order: nothing to crack. Tap <b>Germany</b>, then <b>Poland</b>.' },
+    { id: 'reinfDone', title: '19. Done', hi: () => ({ el: [...document.querySelectorAll('#panel .btn.go')].filter(x => x.offsetParent).pop() || $('#hint') }), done: () => lnStep() === 'sbuy', act: () => { const b = [...document.querySelectorAll('#panel .btn.go')].pop(); if (b) b.click(); },
+      text: () => 'Press <b>✓ Done</b>: both sides\' reinforcements arrive together. Then income, and the next round.' },
+    { id: 'finish', title: 'You can read the code', hi: () => null, finish: true,
+      text: () => `<ul class="lnRecap"><li>An order is <b>one target</b>: as many as you like, each with a secret number 1-6 (repeating).</li><li>✅ Definite is locked, ❔ Maybe can change, 🎭 Decoy never happens. 💥 Artillery can bombard next door.</li><li>Each 📡 station rolls a die: it cracks every order with its number; a pair reads deeper.</li><li>Reports read from, target, size, kinds, units, as deep as the level allows. No blue arrow doesn't mean no attack.</li><li>Answer in the revise: <b>reinforce</b> or <b>run</b>. In a battle, pull back with a <b>coward's roll</b>. After the battles, <b>Reinforce</b> moves troops (and ships) up.</li></ul>` }
+  ];
+  const lnCur = () => S.lesson && LSTEPS[S.lesson.i];
+  function lnGo(i) { const L = S.lesson; if (!L) return; L.i = Math.max(0, Math.min(LSTEPS.length - 1, i)); L.shownFocus = -1; (L.seen || (L.seen = [])).includes(LSTEPS[L.i].id) || L.seen.push(LSTEPS[L.i].id); if (S.sel != null) { S.sel = null; S.selU = null; if (S.stg) S.stg.act = null; refresh(); } if (LSTEPS[L.i].id === 'choose') { cbStop(); const bx = $('#cbShow'); if (bx) bx.remove(); }   // (the answer is on the map: the codebreakers' box steps aside)
+    lessonRender(); }   // (each step starts with nothing picked)
+  function lnNext() { const L = S.lesson, s = lnCur(); if (!s) return; if (s.branch) return lnGo(LSTEPS.findIndex(q => q.id === 'definite')); lnGo(L.i + 1); }
+  function lnBack() { const L = S.lesson, s = lnCur(); if (!L || !L.i) return; if (s.id === 'definite' || s.branch) return lnGo(LSTEPS.findIndex(q => q.id === 'choose')); let j = L.i - 1; while (j > 0 && LSTEPS[j].branch) j--; lnGo(j); }
+  function lnBranch(b) {
+    const L = S.lesson, st = S.game; if (!L) return;
+    if (L.h0 == null) { const h = lnHold(); L.h0 = h ? h.hold : null; }
+    // trying the other way: the revise starts again from your first plan
+    if (L.branch && L.branch !== b) { const D = S.drafts[st.gid + ':' + st.round + ':' + S.viewer]; if (D) delete D.revise; S.sel = null; S.selU = null; saveDrafts(); refresh(); }
+    L.branch = b; L.tried[b] = 1; cbStop(); const box = $('#cbShow'); if (box) box.remove();
+    lnGo(LSTEPS.findIndex(q => q.id === b));
+  }
+  function lessonRender() {
+    const L = S.lesson, s = lnCur(); if (!L || !s) return;
+    let c = $('#lessonCard'); if (!c) { c = el('div', ''); c.id = 'lessonCard'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Codebreaker school'); document.body.appendChild(c); c.addEventListener('pointerdown', e => e.stopPropagation()); }
+    const n = LSTEPS.filter(q => !q.branch).length, k = LSTEPS.slice(0, L.i + 1).filter(q => !q.branch).length;
+    const doneNow = s.done && s.done(), waiting = s.wait && !s.wait();
+    let main = '';
+    if (s.finish) main = `<button class="btn go" data-war>${L.back && Saves.loadLocal() ? 'Back to my war' : 'Start a real war'}</button><button class="btn ghost small" data-title>Start screen</button>`;
+    else if (s.choose) main = `<button class="btn go" data-b="reinf">🛡 Reinforce it</button><button class="btn war" data-b="run">🏃 Run</button>`;
+    else if (s.branch) main = `<button class="btn ghost small" data-other>Show me the other way</button>${doneNow ? '<button class="btn go" data-next>Next ▸</button>' : '<button class="btn small" data-act>Do it for me</button>'}`;
+    else if (s.done && !doneNow) main = s.act && (!s.canAct || s.canAct()) ? `<button class="btn small" data-act>${s.id === 'battles' ? 'Pull back for me' : 'Do it for me'}</button>` : '';
+    else main = `<button class="btn go" data-next${waiting ? ' disabled' : ''}>${waiting ? 'Wait…' : 'Next ▸'}</button>`;
+    const sig = s.id + '|' + s.text() + '|' + main;
+    if (c.dataset.sig !== sig) {
+      c.dataset.sig = sig; c.dataset.step = s.id;
+      c.innerHTML = `<div class="lnTop"><span class="lnBadge">🎓 Codebreaker school</span><em>${Math.min(k, n)}/${n}</em></div><h3>${esc(s.title)}</h3><div class="lnText">${s.text()}</div><div class="lnBtns"><button class="sk" data-skip>${s.finish ? 'Close' : 'Skip lesson'}</button><button class="btn ghost small" data-back${L.i ? '' : ' disabled'} aria-label="Back">◂ Back</button><span class="grow"></span>${main}</div>`;
+      c.querySelector('[data-skip]').onclick = () => endLesson();
+      c.querySelector('[data-back]').onclick = () => lnBack();
+      const q = sel => c.querySelector(sel);
+      if (q('[data-next]')) q('[data-next]').onclick = () => lnNext();
+      if (q('[data-act]')) q('[data-act]').onclick = () => { if (s.done && s.done() && !s.branch) return; try { s.act(); } catch (e) { console.warn(e); } };
+      if (q('[data-other]')) q('[data-other]').onclick = () => lnBranch(s.branch === 'reinf' ? 'run' : 'reinf');
+      c.querySelectorAll('[data-b]').forEach(b => b.onclick = () => lnBranch(b.dataset.b));
+      if (q('[data-war]')) q('[data-war]').onclick = () => endLesson('war');
+      if (q('[data-title]')) q('[data-title]').onclick = () => endLesson();
+    }
+    lessonHi();
+  }
+  // the spotlight: the step's target (a button, a report line, an arrow or a place on the map) stays lit, the rest dims;
+  // the card sits at the other end of the map from it
+  function lessonHi() {
+    const L = S.lesson, s = lnCur(), c = $('#lessonCard'); if (!L || !s || !c) return;
+    document.body.classList.toggle('lnNoCb', L.i >= LSTEPS.findIndex(q => q.id === 'choose'));   // (from the answer on, the map, not the codebreakers' box)
+    let d = $('#lessonDim'); if (!d) { d = el('div', ''); d.id = 'lessonDim'; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
+    let d2 = $('#lessonDim2'); if (!d2) { d2 = el('div', 'lnRing'); d2.id = 'lessonDim2'; document.body.appendChild(d2); }
+    const t = s.hi && s.hi(); let r = null, r2 = null;
+    const nodeRect = x => { if (!R || !R.screenOf) return null; const p = R.screenOf(x), cv = $('#cv').getBoundingClientRect(); if (!p) return null; const rad = innerWidth <= 640 ? 30 : 38; return { left: cv.left + p[0] - rad, top: cv.top + p[1] - rad, width: rad * 2, height: rad * 2, round: 1 }; };
+    if (t && t.el && t.el.offsetParent !== null) { if (L.scrolled !== s.id + t.el.className) { L.scrolled = s.id + t.el.className; try { t.el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* old browsers */ } } const b = t.el.getBoundingClientRect(); if (b.width) r = { left: b.left, top: b.top, width: b.width, height: b.height }; }
+    else if (t && t.node != null) { if (L.shownFocus !== t.node && R && R.focusNode) { L.shownFocus = t.node; R.focusNode(t.node, 2.2); } r = nodeRect(t.node); }
+    if (t && t.node2 != null) r2 = nodeRect(t.node2);
+    L.hiNow = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, el: t && t.el ? (t.el.className || t.el.tagName) : null, node: t && t.node != null ? t.node : null } : null;
+    const P = 6;
+    if (r) Object.assign(d.style, { left: r.left - P + 'px', top: r.top - P + 'px', width: r.width + 2 * P + 'px', height: r.height + 2 * P + 'px', borderRadius: r.round ? '50%' : '12px', opacity: 1 });
+    else Object.assign(d.style, { left: '50%', top: '-40px', width: '0px', height: '0px', opacity: s.finish || s.id === 'intro' ? 1 : 0.6 });
+    if (r2) Object.assign(d2.style, { display: 'block', left: r2.left - 4 + 'px', top: r2.top - 4 + 'px', width: r2.width + 8 + 'px', height: r2.height + 8 + 'px' }); else d2.style.display = 'none';
+    // the card goes where the target isn't: over the dock when the target is on the map (or in the codebreakers' box
+    // over it), over the map when the target is in the dock; at the end of that area away from the target
+    const stg = $('#stage').getBoundingClientRect(), dk = ($('.dock') || $('#panel')).getBoundingClientRect();
+    const cx = r ? r.left + r.width / 2 : 0, cy = r ? r.top + r.height / 2 : 0, inMap = r && cx >= stg.left && cx <= stg.right && cy >= stg.top && cy <= stg.bottom;
+    const area = !r ? stg : inMap ? dk : stg, cw = Math.min(440, area.width - 12);
+    c.style.width = cw + 'px'; c.style.maxHeight = Math.min(innerHeight - 8, innerHeight < 500 ? innerHeight * 0.92 : 440) + 'px';
+    const ch = c.offsetHeight;
+    let top;
+    if (!r) top = stg.top + Math.max(8, (stg.height - ch) / 2);
+    else { const far = cy < area.top + area.height / 2; top = far ? area.bottom - ch - 6 : area.top + 6;
+      if (top < 4) top = 4; if (top + ch > innerHeight - 4) top = innerHeight - ch - 4;
+      // still covering it (a short area): the other end of the screen
+      if (cy > top && cy < top + ch) top = cy < innerHeight / 2 ? innerHeight - ch - 4 : 4; }
+    if (top + ch > innerHeight - 4) top = innerHeight - ch - 4;   // (a tall card on a short screen: it scrolls inside, but stays on screen)
+    Object.assign(c.style, { left: area.left + (area.width - cw) / 2 + 'px', top: Math.max(4, top) + 'px', width: cw + 'px' });
+    // a step that waits for something to happen moves on by itself
+    if (s.done && s.done() && !s.branch && !s.choose) { if (!L.adv) { L.adv = setTimeout(() => { L.adv = 0; if (S.lesson === L && lnCur() === s && s.done()) lnGo(L.i + 1); }, 650); } }
+    if (s.wait && s.wait() && c.querySelector('[data-next][disabled]')) lessonRender();
+    if (s.branch && s.done && s.done() && !c.querySelector('[data-next]')) lessonRender();
+  }
+  // keep the spotlight on its target while the map moves and the dock re-renders
+  (function lessonLoop() { if (S.lesson) { try { lessonHi(); const c = $('#lessonCard'), s = lnCur(); if (c && s && c.dataset.sig && !c.dataset.sig.startsWith(s.id + '|' + s.text())) lessonRender(); } catch (e) { console.warn('lesson', e); } } setTimeout(lessonLoop, 250); })();
+  // a player's first war in simultaneous rounds: offer the lesson once
+  function maybeLesson() {
+    const st = S.game; if (!st || !st.sr || S.lesson || S.mode !== 'local' || store.get('if:lessonAsked', false) || store.get('if:lessonDone', false) || st.round !== 1 || !canAct()) return false;
+    store.set('if:lessonAsked', true);
+    const o = overlay(`<div class="sheet lnAsk"><h2>First time with codebreakers?</h2><p>Try the 3-minute lesson: write your orders, crack the enemy's code, read the report, and choose to reinforce or run. Your war waits for you.</p><div class="ends"><button class="btn ghost" id="lnNo">Not now</button><button class="btn go" id="lnYes">🎓 Try the 3-minute lesson</button></div></div>`);
+    o.querySelector('#lnNo').onclick = () => { closeOverlay(o); toast('The lesson is in ☰ and How to play.'); setTimeout(() => { if (S.game && !S.tour && canAct()) startTour(); }, 400); };
+    o.querySelector('#lnYes').onclick = () => { closeOverlay(o); startLesson(); };
+    return true;
+  }
+
   // ---------- banners, toasts, sheets ----------
   function banner(title, sub, col) { const b = $('#banner'); b.innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.setProperty('--c', col || 'var(--brass)'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   function turnBanner(f) {
@@ -1977,10 +2235,11 @@
   function closeOverlay(o) { if (o) o.remove(); else $('#overlayRoot').innerHTML = ''; }
   function menu() {
     const st = S.game, mySeats = st ? st.players.filter(p => mineSeat(p.id)) : [], ch = mySeats.length && mySeats[0].choose;
-    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mTour">Replay the guided tour</button><button id="mCoach">${coachOn() ? '💡 Advice line: on' : '💡 Advice line: off'}</button><button id="mIntents">${S.game && S.game.sr ? 'Enemy plans: from your codebreakers' : intentsOn() ? 'Enemy forecasts on the map: on' : 'Enemy forecasts on the map: off'}</button><button id="mKey">Unit chart</button><button id="mCas">${ch ? 'Casualties: I choose' : 'Casualties: cheapest first'}</button><button id="mFast">${S.fastBots ? 'Bots: fast' : 'Bots: normal speed'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
+    const o = overlay(`<div class="sheet"><h2>Menu</h2><div class="wide"><button id="mRules">How to play</button><button id="mTour">Replay the guided tour</button><button id="mLesson">🎓 Codebreaker school (3 min)</button><button id="mCoach">${coachOn() ? '💡 Advice line: on' : '💡 Advice line: off'}</button><button id="mIntents">${S.game && S.game.sr ? 'Enemy plans: from your codebreakers' : intentsOn() ? 'Enemy forecasts on the map: on' : 'Enemy forecasts on the map: off'}</button><button id="mKey">Unit chart</button><button id="mCas">${ch ? 'Casualties: I choose' : 'Casualties: cheapest first'}</button><button id="mFast">${S.fastBots ? 'Bots: fast' : 'Bots: normal speed'}</button><button id="mSound">${Snd.on ? 'Turn sound off' : 'Turn sound on'}</button><button id="mPause">Pause</button><button id="mLeave">${S.mode === 'online' ? 'Leave for now' : 'Save and quit'}</button><button id="mEnd">${S.mode === 'online' ? 'Leave for good' : 'End this war'}</button></div><div class="ends"><button class="btn ghost" data-close>Back</button></div></div>`);
     o.querySelector('#mRules').onclick = () => { closeOverlay(o); rules(); };
     o.querySelector('#mKey').onclick = () => { closeOverlay(o); unitKey(); };
     o.querySelector('#mTour').onclick = () => { closeOverlay(o); startTour(); };
+    o.querySelector('#mLesson').onclick = () => { closeOverlay(o); if (S.lesson) { lnGo(0); return; } if (S.mode === 'online') return toast('Leave the online war first (☰ Leave for now): the lesson plays on this device.'); startLesson(); };
     o.querySelector('#mCoach').onclick = () => { store.set('if:coach', !coachOn()); closeOverlay(o); renderDock(); toast(coachOn() ? 'Advice line on.' : 'Advice line off.'); };
     o.querySelector('#mIntents').onclick = () => { if (S.game && S.game.sr) { closeOverlay(o); toast('Enemy plans come from your codebreakers this mode: 🔓 blue arrows. Forecasts are for Take turns games.'); return; } store.set('if:intents', !intentsOn()); closeOverlay(o); refresh(); toast(intentsOn() ? 'Forecasts show on the map: ⚠ a guess at the enemy\'s next attacks.' : 'Forecasts hidden (their cards still say them).'); };
     o.querySelector('#mCas').onclick = () => { closeOverlay(o); choose = !ch; store.set('if:choose', choose); for (const p of mySeats) commit(p.powers[0], { t: 'pref', seat: p.id, choose }); toast(choose ? 'You choose your own casualties.' : 'Your cheapest units are taken first.'); };
@@ -2010,7 +2269,7 @@
     }
   }
   function report(st) {
-    if (S.reported) return; S.reported = true;
+    if (S.reported || S.lesson) return; S.reported = true;   // (no result for the Codebreaker school)
     const score = p => p.powers.reduce((s, pw) => s + E.board(st.th).vcs.filter(x => st.own[x] === pw).length, 0);
     const order = st.players.slice().sort((a, b) => (b.team === st.winner) - (a.team === st.winner) || score(b) - score(a));
     const firstHuman = st.players.find(q => !q.bot);
@@ -2055,11 +2314,12 @@
   function rules(focus) {
     const th = S.game ? S.game.th : S.th, T = E.TH.byId[th], len = S.game ? S.game.opts.length : opts.length, vo = S.game ? S.game.opts : opts;
     const o = overlay(`<div class="sheet"><h2>How to play</h2>
+      <p class="lnHow"><button class="btn go small" id="rLesson">🎓 Codebreaker school</button> A 3-minute lesson: write orders, crack the enemy's code, read the report, then reinforce or run.</p>
       <p><b>${esc(T.name)}.</b> ${esc(T.blurb)}</p>
       <h3>Winning</h3><p>${victoryText(T, len, vo)}</p>
       ${vo.simul || (!S.game && !opts.turns) ? Help.simRules(vo) + '<p class="mutp">Everything below (units, battles, transports) works the same in both modes. "Take turns" (a setup option) plays one power at a time instead:</p>' : ''}
       <h3>${vo.simul || (!S.game && !opts.turns) ? 'Take turns: a turn' : 'A turn'}</h3><ul><li><b>Buy</b> units with your treasury. They arrive at the end of the turn.</li><li><b>Combat move:</b> move into enemy territory or sea zones with enemy ships. Moving into <b>empty</b> enemy land takes it at once; tanks can drive through empty enemy land and keep going.</li><li><b>Battles</b> are fought in rounds of dice (see below).</li><li><b>Non-combat move:</b> move units that didn't fight into friendly land, and <b>land your planes</b> in land you held all turn (or 2 fighters on a carrier). Planes left with nowhere to land are lost.</li><li><b>Place</b> new units at your factories (as many a turn as the territory is worth); ships go in a sea zone next to a coastal factory.</li><li><b>Collect income:</b> the value of every territory you hold${T.extras.length ? ', plus ' + T.extras.map(x => x.name).join(', ').toLowerCase() : ''}. A power whose capital is taken collects nothing and its treasury goes to the captor.</li></ul>
-      <h3>Battles</h3><ul><li>Each round, every attacking unit rolls one die and hits on its attack number or less; every defender hits on its defence number or less. Both sides fire at once.</li><li>Each hit removes one unit, chosen by the side that loses it: <b>cheapest first</b> by default, or choose yourself (menu). A battleship takes 2 hits; it is repaired at the end of its turn.</li><li>After each round the attacker may <b>retreat</b> to where the units came from (troops that landed from the sea can't).</li><li>Anti-aircraft guns fire once at up to 3 attacking planes each, hitting on a 1. Submarines fire first unless the enemy has a destroyer, can't hit planes, and can only be hit by planes when a destroyer is with them.</li><li>Cruisers and battleships bombard the shore once when troops land from their sea zone.</li><li>Land is only taken by land units. Planes alone can't take it.</li></ul>
+      <h3>Battles</h3><ul><li><b>Pull back with a coward's roll</b> (both modes, either side): after a round of dice the attacker may pull back, and so may the defender (in Take turns it is asked after the attacker presses on). Roll one die: ${E.RETREAT.need}+ gets away clean (one less if every unit leaving moves 2 or more, one more if outnumbered); miss and the enemy fires once more, free, first. A defender that leaves gives up the place.</li><li>Each round, every attacking unit rolls one die and hits on its attack number or less; every defender hits on its defence number or less. Both sides fire at once.</li><li>Each hit removes one unit, chosen by the side that loses it: <b>cheapest first</b> by default, or choose yourself (menu). A battleship takes 2 hits; it is repaired at the end of its turn.</li><li>After each round the attacker may <b>retreat</b> to where the units came from (troops that landed from the sea can't).</li><li>Anti-aircraft guns fire once at up to 3 attacking planes each, hitting on a 1. Submarines fire first unless the enemy has a destroyer, can't hit planes, and can only be hit by planes when a destroyer is with them.</li><li>Cruisers and battleships bombard the shore once when troops land from their sea zone.</li><li>Land is only taken by land units. Planes alone can't take it.</li></ul>
       <h3>Transports</h3><ul><li>A transport carries 2 land units (at most one that isn't infantry). Troops board by moving from the shore into its sea zone; the transport sails; troops land by moving from the sea zone onto a shore.</li><li>Clear enemy warships out of a sea zone before landing troops from it. Transports can't fight: left alone with enemy warships, they are sunk.</li></ul>
       ${T.extras.length ? `<h3>Special rules</h3><ul>${T.extras.map(x => `<li><b>${esc(x.name)}${x.opt ? ' (optional)' : ''}:</b> ${esc(x.text)}</li>`).join('')}${T.powers.filter(p => p.stay).map(p => `<li><b>${esc(p.name)}</b> buys only ${p.buys.map(k => K[k].many).join(' and ')}, places them in any Chinese land it holds (2 a territory) and never leaves China.</li>`).join('')}</ul>` : ''}
       ${Help.defenceRules(vo)}
@@ -2068,10 +2328,11 @@
       <div class="ends" style="justify-content:flex-start"><button class="btn small" id="rTour">Replay the guided tour</button></div>
       <h3>Fair bots</h3><p>Everyone sees the whole board. Bots never see the dice to come or the order of the event deck; their "what if" battles use their own private dice. With Signals on, a bot never sees the other side's sealed orders: it knows only its own intercept, decoded to its level. The tests check that shuffling everything a bot shouldn't know doesn't change its move. Each bot has a secret personality, revealed when the war ends.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
+    o.querySelector('#rLesson').onclick = () => { closeOverlay(o); if (S.lesson) { lnGo(0); return; } if (S.mode === 'online' && S.game) return toast('Leave the online war first (☰ Leave for now): the lesson plays on this device.'); startLesson(); };
     const tb = o.querySelector('#rTour'); tb.onclick = () => { closeOverlay(o); if (S.game) startTour(); else { store.set('if:tour', ''); toast('The tour starts on the first turn of your next war.'); } };
     if (focus) { const h = o.querySelector('#r-' + focus); if (h) setTimeout(() => h.scrollIntoView({ block: 'start' }), 30); }
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.querySelector('.overlay')) { const os = document.querySelectorAll('.overlay'); closeOverlay(os[os.length - 1]); } else if (S.sel != null) { clearSel(); refresh(); } } });
-  window.__if = { S, E, Help, ME, commit, refresh, onTap, stages: { STAGES, stageAll, stageCtx, stageGo, actionsFor, actOK, staged, draftFor: (st, seat, k) => draftFor(st, seat, k), myWait: st => myWait(st) }, explainArrow, arrowText, uiFor: st => uiFor(st), onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game.sr ? simView(S.game) : S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw,
+  window.__if = { S, E, Help, ME, commit, refresh, onTap, lesson: { start: () => startLesson(), ids: () => LSTEPS.map(q => q.id), cur: () => S.lesson && { seen: (S.lesson.seen || []).slice(), i: S.lesson.i, id: LSTEPS[S.lesson.i].id, hi: S.lesson.hiNow, branch: S.lesson.branch, tried: Object.assign({}, S.lesson.tried), v: S.lesson.v } }, stages: { STAGES, stageAll, stageCtx, stageGo, actionsFor, actOK, staged, draftFor: (st, seat, k) => draftFor(st, seat, k), myWait: st => myWait(st) }, explainArrow, arrowText, uiFor: st => uiFor(st), onState, startTour, endTour, showCard, hideCard, renderDock, myPw: () => myPw(), get R() { return R; }, startLocal, dests: () => S.game ? dests(S.game.sr ? simView(S.game) : S.game) : [], canAct, showEventCard, situation, openTelegram, actorPw,
     simView: () => S.game ? (S.game.sr ? simView(S.game) : S.game) : null, uiFor: () => S.game ? uiFor(S.game) : null };
 })();
