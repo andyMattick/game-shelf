@@ -66,11 +66,12 @@ game is still there: switch on **Take turns** on the start screen. Old saves loa
 **How many orders are cracked: intercept stations and dice** (Andy, Dec 8, 19:02 and 19:17; `CODEBREAK` in
 `engine.js`, the one place to tune it). In simultaneous rounds only stations break codes: no stations, nothing cracked.
 When every plan is sealed, each side rolls one die per 📡 station it holds (up to 5, `CODEBREAK.stn`), from the war's
-dice, so a replay rolls the same. Each plan holds at most 5 orders (`CODEBREAK.maxOrders`, Dec 12: see "Five orders,
-labels and Reinforce" below), numbered 1 to 5 (`CODEBREAK.slots`) in a fixed order (sorted by a hash of the war, round,
-seat, route and units, so nobody can choose which of theirs is "order 1"). A die of 1-5 cracks that order if it
-exists; a 6 cracks nothing. **Two enemy players** (Dec 12): each player's plan is numbered 1 to 5 on its own, and a die
-cracks the order with its number **in every enemy plan** (until Dec 12 the side shared one list: 1, 3, 5 / 2, 4).
+dice, so a replay rolls the same. An order is a target and a plan may hold any number of them (Dec 12, 14:24: see
+"Orders, labels and Reinforce" below). Each plan's orders are numbered 1 to 6 (`CODEBREAK.slots`) in a fixed order
+(sorted by a hash of the war, round, seat, target and units, so nobody can choose which of theirs is "order 1"), and the
+numbers repeat (the 7th order is 1 again). A die cracks **every** order with its number, so every order can be cracked
+and a big plan shows more of itself; a 6 finds nothing in a plan of 5 orders or fewer. **Two enemy players**: each
+player's plan is numbered on its own, and a die cracks its number in every enemy plan.
 
 **How deep a crack reads** (Andy, 19:17: "if you roll 2 on the same line, you get code breaker next level on that
 line"): each cracked order is read on the Signals ladder, like the Take-turns telegram: **1** where it starts; **2** +
@@ -219,7 +220,7 @@ no order) and ↪ (send those units somewhere else); a move the enemy cracked is
 change it, but they already know your first plan" (what they cracked stays what they cracked). Bots revise as before;
 online, each screen seals its revised plan and the engine opens both, as before.
 
-## Five orders, labels and Reinforce (Dec 12, 2026)
+## Orders, labels and Reinforce (Dec 12, 2026)
 Andy, 07:52: "only have 5 orders at a time to make them all crackable. The order would be planes, tanks from A to B;
 tanks and men from A to C, etc." 07:53: "you would label each order as definite, maybe, decoy. Definites can't be taken
 back, maybes can and decoys can never happen." 07:55: "after both sides battle, you can pull up reinforcements from the
@@ -233,14 +234,14 @@ land on B bring the transports carrying them and the warships ending in the sea 
 landing with its boats and escorts is one order. Each start is a group of the order (`parts`). The plan still stores its
 moves as before (so how they run is unchanged); orders are worked out from them. Ordinary moves into your own land are
 orders too (their target is where they go: Andy's rule as written).
-- **At most `CODEBREAK.maxOrders` (5) a plan**, decoys included: `simAddMove` refuses a 6th ("5 orders already: add to
-  one of your orders, or cancel one."), and the engine checks it again when each plan is opened, the first plan and the
-  revised one. Keep `maxOrders` at `slots` or below, or some orders can't be cracked.
-- **Every order is numbered 1-5** (a hash sort of the war, round, seat and target) and a die of 1-5 cracks the order
-  with its number; a 6 still misses (it is the "no luck" face Andy chose on Dec 8, and it keeps 5 dice from being a sure crack of all 5).
-- **Two players on one side** (I chose): each player has their own 5 and their own numbers 1-5, and a die cracks its
+- **No cap** (Andy, 14:24: "don't limit it to 5 attacks... not necessary"; `CODEBREAK.maxOrders` 0). From 07:52 to
+  14:24 a plan held at most 5; that rule is gone, and setting `maxOrders` again would bring back the cap, the
+  "Orders n of max" counter and the greyed targets.
+- **Every order is numbered** 1 to `CODEBREAK.slots` (6) in the hidden hash order, repeating, and a die cracks every
+  order with its number, so no order is ever out of reach (the point of Andy's first rule).
+- **Two players on one side** (I chose): each player has their own plan and their own numbers, and a die cracks its
   number in **every** enemy plan. So nobody's orders are squeezed by a teammate's, every order stays crackable, and a
-  die reads the same share of the enemy's orders whether they have one commander or two. (A shared cap of 5 would need
+  die reads the same share of the enemy's orders whether they have one commander or two. (A shared cap would need
   teammates to agree before sealing and leave each with 2 or 3 orders; dice that pick a player as well halve each
   die's chance against a two-player side.) Only the Pacific's 3-player game has a two-player side.
 - **Take turns has no such problem**: there the telegram lists every sealed attack at the reader's level, with no
@@ -259,7 +260,7 @@ start places, up to 3, or the regions they are in if there are more); **2** + th
   starts lists each group on its own row with ↪ (take that group out and pick a new target for it) and ✕ (that group
   stays put); a one-group order has ↪ on its line. Left alone, it happens as planned.
 - **Decoy**: never happens. It names a target and a stack of real units that could reach it this round (checked like a
-  real move from the start of the round), takes one of the 5 slots, gets a number and can be cracked. Its units stay
+  real move from the start of the round), is an order like any other, gets a number and can be cracked. Its units stay
   free for a real order elsewhere (the decoy just names them). A real order can't go to a decoy's target. A decoy is one
   stack: an order from several starts, or with a landing, can't be switched to a decoy (cancel groups first). In the revise a
   decoy can be cancelled but not made real, and no new decoys can be added (the codebreakers have already listened). In
@@ -276,25 +277,75 @@ two fleets can't end up in one sea zone with no battle). New units still wait a 
 Reinforcements aren't orders (no limit, nothing to crack: they come after the codebreakers). Both sides seal, then all
 are opened and move together; no battle starts. `opts.reinforce = false` skips the step (only the sims use it).
 
-**On screen.** "Orders 3 of 5" in the plan and revise steps (in the hint while a group is picked, beside Done in the
-list). At 5, places that would need a new order turn grey (⊘) and say "5 orders already: add to one of your orders, or
-cancel one"; places that join one of your orders still light up. The plan list has one line per target: "Order B →
-Smolensk: 4 infantry + 2 tanks + 1 fighter", "from Kiev (4 infantry + 2 tanks), Orsha (1 fighter)", with a row per group
-when there are several, lettered A-E so nobody takes them for the secret numbers, with ✅ ❔ 🎭 to tap,
-↪ and ✕. Your arrows (one from each start to the target) are tagged ✅ 3 or ❔ 3; a decoy is drawn dashed in brass (🎭 DECOY), on your screen only. In the
-revise a Definite shows 🔒 "Definite: can't be changed" in place of its buttons. The Reinforce step reads "Reinforce:
-move troops up to the front. They won't fight this round.", uses the same staged picker (rear groups first), lights
-only your own land, and has Done and Skip reinforcing. How to play, the tour (a new "Up to 5 orders, each with a
-label" card), the 🗺 Key and the arrow explainers say all this.
+**On screen.** The plan and revise steps count the orders ("3 orders"); the plan list has one line per target:
+"Order B → Smolensk: 4 infantry + 2 tanks + 1 fighter", "from Kiev (4 infantry + 2 tanks), Orsha (1 fighter)", with a
+row per group when there are several, lettered so nobody takes them for the secret numbers, with ✅ ❔ 🎭 to tap, ↪ and
+✕. Your arrows (one from each start to the target) are tagged ✅ 3 or ❔ 3, 💥 for artillery bombarding; a decoy is
+drawn dashed in brass (🎭 DECOY), on your screen only. In the revise a Definite shows 🔒 "Definite: can't be changed"
+in place of its buttons. The Reinforce step reads "Reinforce: move troops up to the front. They won't fight this
+round.", uses the same staged picker (rear groups first, only groups with somewhere to go), lights only your own land
+and seas with no enemy ships, and has Done and Skip reinforcing.
 
-**Bots.** They plan as before; if that needs more than 5 targets they pick the best 5 (attacks first, biggest first) and
-plan again with attacks only on those (`planOn`), so every unit that can help piles in; then `capOrders` keeps the
-best 5 orders (attacks, then ordinary moves). The
+**Bots.** They plan as before (no trimming since the cap went); idle artillery next to enemy troops bombards
+(`addBombards`, preferring a target they attack). The
 main blow (the biggest attack) is Definite, the rest Maybe; now and then, by its hidden personality (`BLUFF`, 10-30% of
 rounds) and only against an enemy with stations, a bot gives up a slot for a decoy from a front stack at an enemy
 neighbour no real order goes to. In the revise a bot keeps its Definite orders and decoys and plans the rest again; if
 that breaks a rule, its first plan stands. Bots read cracks as before: a crack has no label, so they can't peek at one.
 In Reinforce they top up threatened places from the rear (the planner of the non-combat move, kept to these rules).
+
+## The coward's roll, ships in Reinforce, artillery bombard (Dec 12, 2026)
+Andy, 14:22: "is retreat an option in iron fronts? all i see is next round, but we should be able to disengage with a
+cowards roll? ships should be able to reinforce land and artillery should be able to fire into a space or move".
+
+**Why he only saw "Next round".** A defender never had a retreat, in either mode; an attacker could only pull back units
+that had a safe place to go, so the button was often greyed; and "Fight it out" stayed on for every later battle of
+the round (the decide step was skipped by itself). Now "Fight it out" runs one battle only.
+
+**The coward's roll** (`RETREAT` in `engine.js`: need 4, fast 1, out 1, min 2, max 6), both modes, both sides. In any
+decide step either side may pull back. It rolls one die: 4+ gets away clean, 3+ when every leaving unit moves 2 or more,
+5+ when it is outnumbered by the enemy's fighting units. On a miss the enemy fires once more, free (its attackers at
+their attack, defenders at their defence; nobody fires back; cheapest lost first), and the survivors still go.
+Attackers go back where they came from; **defenders** go next door to a place of their side with no enemy in it (ships:
+a sea zone free of enemy warships) and leave this one to the attacker. Troops that landed from the sea still can't pull
+back (my choice: a friendly transport in the zone would make a rescue rule of its own; left for Andy). In simultaneous
+rounds, when both may pull back, both decide at once in secret; in Take turns the defender is asked after the attacker
+presses on (a "🛡 Hold / ↩ Pull back" step). The decide screen reads "Press on: 34% to win · Pull back: 4+ to get away
+clean (50%), or they get a free shot"; the roll tumbles in the dock ("🎲 Coward's roll: Germany needs 4+ · Rolled 1:
+caught! The enemy fires once more: 1 tank lost. The rest still get away.") and over the battle on the map. Bots: an
+attacker as before (losing badly); a defender only from a hopeless fight (under 12%), never from its capital, a
+factory or a victory city.
+
+**Ships in Reinforce.** Warships and transports move into sea zones with no enemy ships; transports may take fresh troops
+aboard and land them, only on land their side already holds (never empty, neutral or enemy land); troops already aboard
+may come too unless their transport moved or fought. Still no battles and nothing to crack. Both sides' plans are
+checked on the board as it was, then applied together; ships of both sides that end in one sea zone both turn back.
+Bots move fleets up too.
+
+**Artillery bombard** (simultaneous rounds; Take turns is unchanged). Instead of moving, artillery that hasn't moved may
+fire from where it stands into enemy land next door: one shot each at its attack (2), after the sea battles and
+landings and before the land battles, so it softens up a place an attack is about to hit. The target's own artillery
+fires back once at the guns (counter-battery: my choice; anti-aircraft guns don't, they only fire at planes, and
+nothing else there can reach them). Hits come off land units, cheapest first. A bombard is an order to its target (an
+order is a target): labelled, numbered and crackable; a crack at level 4 says "artillery fire". In staged planning the
+artillery stage offers "💥 Bombard (stay put)" beside Attack and Move; its targets light up in orange.
+
+## Codebreaker school (Dec 12, 2026)
+Andy, 14:09: "a codebreaker tutorial in the game that shows the original orders, reads the code reports and shows how to
+reinforce the area or run". One scripted round on a slice of the Eastern Front, played by the real engine (a fresh
+game built inside the page, `lessonGame`): Germany against a scripted Soviet plan (an attack on East Prussia, a move up
+into Belorussia, a decoy at Slovakia; `Bots.botAction` is wrapped while the lesson runs), with a seed picked so your 3
+stations roll a pair on the attack's secret number and a 6. Offered on the title screen, in How to play and ☰, and once
+on a first-timer's first simultaneous war ("First time with codebreakers? Try the 3-minute lesson"). Never saved, no
+result posted. Every step spotlights one thing (a button, a report line, a place on the map), the rest dimmed; the card
+sits where the target isn't; Skip and Back on every step; "Do it for me" on the action steps. The steps: intro; your
+main blow (Poland → Belorussia); make it ✅ Definite; a ❔ Maybe (Poland → Western Ukraine); a 🎭 Decoy (East Prussia →
+Baltic States); no limit on orders, secret numbers 1-6; seal; the enemy's sealed plan; your codebreakers roll; the
+report line by line (from, target, size, kinds, what it hides: no blue arrow doesn't mean no attack, a crack may be a
+decoy); your answer: 🛡 Reinforce it (↪ the Maybe infantry into East Prussia, with the hold chance before and after)
+or 🏃 Run (pull the troops back to Poland: what you give up), each with "Show me the other way"; Definite means
+definite; Done; the battles (with "Pull back for me" when a decide step comes: the coward's roll); Reinforce
+(Germany → Poland); Done; the recap with "Start a real war" (or "Back to my war").
 
 ## Barbed wire, mines, aces and free troops (Dec 8, 2026: both modes)
 Andy: "on land, troops that don't move are allowed to build defenses... think barbed wire"; "in water, troops are
@@ -641,12 +692,18 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   plans (nothing in the state but hashes), the codebreakers (deterministic, limited, set by the level), the revise,
   moves at once, a meeting at one place, border clashes, pulling back (alone and both at once in secret), income,
   planes flying home, no peeking, an exact replay, old saves playing in turns.
-- `node tests/orders.js`: Andy's Dec 12 rules (52 checks): an order is start → target, the cap of 5 (a 6th refused,
+- `node tests/orders.js`: Andy's Dec 12 order rules (66 checks): an order is a target, no cap (a 6th fine), numbers repeating past 6,
   joining allowed, the engine's own check), every order numbered and crackable, Definite / Maybe / Decoy in the revise,
   a decoy's crack shaped like a real one, no label in any crack, decoys never moving, Reinforce (units that fought or
   moved can't, no enemy land, no battles, sealed then opened together), and the bots (5 orders, Definite, reinforcing).
 - `NODE_PATH=$(npm root -g) node tests/orders-ui.js [portrait|landscape]`: the same through the UI on a phone, as a
   first-time player (screenshots `tests/shots/orders-*.jpg`).
+- `node tests/dec12-rules.js`: the coward's roll (both sides, both modes, a clean roll and a failed one, no peeking),
+  ships in Reinforce (into empty seas only, troops landed only on held land, ships that meet turn back) and the
+  artillery bombard (an order to its target, guns stay put, counter-battery, cracked at level 4) (42 checks).
+- `NODE_PATH=$(npm root -g) node tests/dec12-ui.js [portrait|landscape]`: the same on a phone (screenshots
+  `tests/shots/dec12-*.jpg`). `tests/lesson.js [portrait|landscape|desktop|all]`: the Codebreaker school start to
+  finish, both answers, every spotlight on a real visible element (screenshots `tests/shots/lesson-*.jpg`).
 - `node tests/defenses.js`: barbed wire, mines, aces and free troops (42 checks), in both modes.
 - `node tests/simul-sim.js <theater> [games]`: all-bot wars in simultaneous rounds, with the rules checked after every
   action, peek checks every 11th decision (others' seals, minefields, the dice and the personalities shuffled), and
@@ -699,6 +756,17 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
+- **No cap, the coward's roll, ships in Reinforce, artillery bombard, Codebreaker school (Dec 12, 2026).** Engine:
+  `orders.js` 66/66, `dec12-rules.js` 42/42, `simul.js` 91/91, `signals.js` 70/70, `defenses.js` 54/54, `explain.js`
+  46/46. Browser (touch): `lesson.js` portrait, landscape and desktop; `dec12-ui.js` portrait and landscape;
+  `orders-ui.js` Eastern portrait and Pacific portrait; `stages.js`; `online-revise.js` (two tabs); `arrows.js`;
+  `pinch.js` 3D portrait; `smoke.js`: all passed. `browser-simul.js` phone: all but "See the map puts it away" (the phone
+  box steps aside by itself first on this loaded machine; timing only). Pipeline checks: no FAIL.
+  All-bot wars, 60 a theater, same seeds, 0 errors, 0 peeks (before these rules → after): Pacific Axis 58% → 62% (2
+  players 20/30, 3 players 17/30), Eastern 42% → 55%; orders cracked a war 13.3 → 23.0 and 26.1 → 50.6; orders a
+  plan 4.5 → 7.4 and 4.8 → 9.8 (largest 17 and 21; no cap); coward's rolls 9.1 and 3.3 a war (about half clean, half
+  by defenders); bombards 9.6 and 12.9 a war (0.5-0.6 hits each); ships reinforcing 13.0 moves a war in the Pacific.
+  Take turns (`sim.js`, 12 and 10 wars): 0 errors, 0 peeks.
 - **Five orders (an order is a target), labels and Reinforce (Dec 12, 2026).** `tests/orders.js` 65/65, `simul.js`
   92/92, `signals.js` 70/70, `defenses.js` 54/54, `explain.js` 46/46. Browser (touch): `orders-ui.js` Eastern portrait,
   Pacific portrait and landscape (a landing with its transport and escort shown as one order), `stages.js`,

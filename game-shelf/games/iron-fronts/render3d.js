@@ -948,6 +948,15 @@
       if (k === 'signal') { const c = E.capitalOf(st, f.pw); if (f.up || f.n === 0) { step(0.9, () => { if (c >= 0) label(`📡 Codebreakers: level ${f.lvl}`, townOf(c), P[f.pw].light, 1.6, true); snd('coins'); }); } else step(0.05); return; }
       if (k === 'hut' || k === 'cipher') { const c = k === 'hut' ? f.at : E.capitalOf(st, f.pw); step(0.9, () => { if (c >= 0) label(k === 'hut' ? "📡 Codebreakers' hut" : '📡 A new cipher', townOf(c), P[f.pw].light, 1.6, true); snd('build'); }); return; }
       if (k === 'money') { const c = E.capitalOf(st, f.pw); if (c >= 0 && f.n) { step(0.6, () => { label(`${f.n > 0 ? '+' : '−'}$${Math.abs(f.n)}`, townOf(c), f.n > 0 ? '#ffe27a' : '#ff9a80', 1.5, true); snd('coins'); }); return; } step(0.05); return; }
+      // the coward's roll (Dec 12): a die over the battle, clean getaway or caught
+      if (k === 'coward') { const Pp = ptOf(f.at); step(1.1, () => { bringIntoView(Pp); snd(f.ok ? 'flag' : 'alarm'); label(`🎲 ${f.r} (needs ${f.need}+): ${f.ok ? 'clean getaway' : 'caught!'}`, Pp, f.ok ? '#bfe7b0' : '#ffb0a0', 1.6, true); }, null, () => applyAfter(f.after)); return; }
+      // artillery bombards the place next door: shells arc over, the guns stay put (Dec 12)
+      if (k === 'bombard') {
+        const A0 = posOf(f.from, f.pw), B0 = ptOf(f.to), shots = (f.a || []).map(x => [A0, B0, x]).concat((f.d || []).map(x => [B0, A0, x]));
+        step(1.3, () => { bringIntoView([(A0[0] + B0[0]) / 2, 0, (A0[2] + B0[2]) / 2]); snd('guns'); label(`💥 Bombard: ${f.hits} hit${f.hits === 1 ? '' : 's'}`, B0, '#ffd36b', 1.6, true); },
+          q => { for (let i = 0; i < shots.length; i++) if (!shots[i].f && q >= i / Math.max(1, shots.length) * 0.7) { shots[i].f = 1; shot(shots[i][0], shots[i][1], shots[i][2], 1); } }, () => applyAfter(f.after));
+        return;
+      }
       if (k === 'buy' || k === 'round' || k === 'over') { step(0.25); return; }
       step(0.05);
     }
@@ -1012,7 +1021,7 @@
       root.requestAnimationFrame(frame);
     }
     let hlDirty = true, wasFight = false;
-    const DEST = { attack: [235, 70, 50], take: [255, 150, 60], load: [120, 210, 255], unload: [120, 210, 255], raid: [255, 120, 80], move: [255, 214, 100], loose: [170, 110, 255], order: [235, 70, 50], decoy: [232, 200, 120], react: [120, 200, 140], full: [120, 116, 104] };
+    const DEST = { attack: [235, 70, 50], take: [255, 150, 60], load: [120, 210, 255], unload: [120, 210, 255], raid: [255, 120, 80], move: [255, 214, 100], loose: [170, 110, 255], order: [235, 70, 50], decoy: [232, 200, 120], react: [120, 200, 140], full: [120, 116, 104], bombard: [255, 170, 60] };
     const WXTINT = { snow: [244, 248, 255], rain: [84, 100, 112], storm: [52, 60, 80] }, WXA = { snow: 0.42, rain: 0.26, storm: 0.3 };
     function updatePal() {
       hlDirty = false; palData.fill(0); const pulse = 0.5 + 0.5 * Math.sin(t * 4);
@@ -1391,7 +1400,7 @@
         else { ctx.beginPath(); ctx.moveTo(px, y + r + 10); ctx.lineTo(px - 7, y + r - 2); ctx.lineTo(px + 7, y + r - 2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }
         ctx.beginPath(); ctx.arc(px, y, r, 0, TAU); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = `800 ${smallPin ? 11 : 13}px ${FONT}`; ctx.fillText(glyph, px, y + 1); return { x: px, y: py, r, p }; };
-      const PIN = { attack: ['#d93a2b', '⚔'], take: ['#e2702a', '⚑'], load: ['#2a8fc4', '⇣'], unload: ['#2a8fc4', '⇡'], raid: ['#c4502a', '✸'], move: ['#c99a2e', '➜'], loose: ['#8a5cd6', '?'], order: ['#d93a2b', '✎'], decoy: ['#b08a2e', '✎'], react: ['#3e8f5a', '➜'], full: ['#6f6a5a', '⊘'] };
+      const PIN = { attack: ['#d93a2b', '⚔'], take: ['#e2702a', '⚑'], load: ['#2a8fc4', '⇣'], unload: ['#2a8fc4', '⇡'], raid: ['#c4502a', '✸'], move: ['#c99a2e', '➜'], loose: ['#8a5cd6', '?'], order: ['#d93a2b', '✎'], decoy: ['#b08a2e', '✎'], react: ['#3e8f5a', '➜'], full: ['#6f6a5a', '⊘'], bombard: ['#d9822a', '💥'] };
       if (ui.dests) for (const d of ui.dests) { const pp = PIN[d.type] || PIN.move; pin(d.to, pp[0], pp[1], ui.dests.length > 8 && d.type === 'move'); }
       if (ui.marks) for (const x of ui.marks) pin(x, ui.markGlyph ? (ui.markCol || '#c99a2e') : '#c99a2e', ui.markGlyph || '✚', ui.marks.length > 6);
       // what the intercept told the defender: targets (with the size when known), where attacks start, suspects
@@ -1568,6 +1577,7 @@
       zoom: f => zoomTo(cam.ty.dist / f), rotate: d => { cam.home = false; cam.user = 2; cam.ty.yaw += d; clampPan(); dirty = true; },
       // the tilt button: the usual raised view, a low dramatic one, and straight down
       tilt: () => { const P0 = (cam.fit && cam.fit.pitch) || defaultPitch(), opts = [P0, 0.68, 1.42], i = opts.findIndex(p => Math.abs(p - cam.ty.pitch) < 0.05); const k = (i + 1) % opts.length; cam.home = false; cam.user = 2; cam.ty.pitch = opts[k]; clampPan(); dirty = true; return k; },
+      screenOf: x => { const p = project(ptOf(x)); return p ? [p[0], p[1]] : null; }, tagBoxes: () => tagHits.map(h => ({ box: h.box, kind: h.o && h.o.kind, from: h.o && h.o.from, to: h.o && h.o.to })),   // (the Codebreaker school points at places and arrow tags)
       hitAt: hit, arrowAt, onStack: (sx, sy) => { const g = pick(sx, sy); const id = hit(sx, sy), ground = g ? W.at(g[0], g[2]) : -1; return { id, ground, stack: id !== ground }; }, freeze: on => { frozen = !!on; },
       skip: doSkip, skipping: () => skipping, dispose() { alive = false; skipBtn.remove(); root.removeEventListener('resize', onResize); if (ro) ro.disconnect(); ov.remove(); const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); },
       _debug: { tags: () => tagHits.map(h => ({ box: h.box, kind: h.o && h.o.kind, from: h.o && h.o.from, to: h.o && h.o.to })), aim: () => aim ? { to: aim.to, pw: aim.pw } : null, skipShown: () => skipShown, fitFor: (y, p) => { const f = fitFor(y, p); cam.home = false; Object.assign(cam.ty, f); return f; }, step: () => cur ? { kind: cur.kind, k: curT / cur.dur, q: queue.length, t } : { q: queue.length, t }, badges: () => hits.map(h => ({ id: h.id, cx: (h.box[0] + h.box[2]) / 2, cy: (h.box[1] + h.box[3]) / 2 })), stand: x => ptOf(x), sd: SC.sdAt, ground: (x, z) => Math.max(0, gAt(x, z)), project, pick, build: root.__ifBuild, world: W, snapCam: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); }, parts: () => parts.length }
@@ -1640,7 +1650,7 @@
     function arrowAt(sx, sy, linesToo) { let best = null, bd = 1e9; for (const h of tags2) { const cx = (h.box[0] + h.box[2]) / 2, cy = (h.box[1] + h.box[3]) / 2, hw = Math.max(22, (h.box[2] - h.box[0]) / 2), hh = 22; if (Math.abs(sx - cx) <= hw && Math.abs(sy - cy) <= hh) { const dd = Math.hypot((sx - cx) / hw, (sy - cy) / hh); if (dd < bd) { bd = dd; best = h.o; } } } if (best || !linesToo) return best;
       bd = 12; for (const o of (ui.orders || []).concat(ui.intents || [])) { const [ax, ay] = toS(N[o.from].x, N[o.from].y), [bx, by] = toS(N[o.to].x, N[o.to].y), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / L2)), dd = Math.hypot(sx - ax - dx * k, sy - ay - dy * k); if (dd < bd) { bd = dd; best = o; } } return best; }
     root.addEventListener('resize', resize); resize(); root.requestAnimationFrame(frame);
-    return { setState, busy: () => !!queue, resize, overview: fit, zoom: f => zoomAt(vw / 2, vh / 2, view.s * f), rotate: () => {}, focusNode: () => {}, freeze: on => { frozen = !!on; }, hitAt: () => -1, arrowAt, mode: '2d', dispose() { alive = false; root.removeEventListener('resize', resize); },
+    return { setState, busy: () => !!queue, resize, overview: fit, zoom: f => zoomAt(vw / 2, vh / 2, view.s * f), rotate: () => {}, focusNode: () => {}, screenOf: x => toS(N[x].x, N[x].y), tagBoxes: () => [], freeze: on => { frozen = !!on; }, hitAt: () => -1, arrowAt, mode: '2d', dispose() { alive = false; root.removeEventListener('resize', resize); },
       _debug: { view: () => ({ z: view.s / fitS, s: view.s, x: view.x, y: view.y }), toMap: (sx, sy) => [(sx - view.x) / view.s, (sy - view.y) / view.s], toScreen: g => [g[0] * view.s + view.x, g[1] * view.s + view.y] } };
   }
 

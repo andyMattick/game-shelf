@@ -116,6 +116,11 @@
     if (st.sr) return simThink(st, pw);   // simultaneous rounds
     const b = st.battle;
     if (b && b.stage === 'need' && E.actor(st) === pw) return { t: 'cas', pick: E.autoPick(st, b, b.need[0]) };
+    if (b && b.stage === 'ddecide' && E.actor(st) === pw) {   // Take turns: the defender holds or pulls back (Dec 12)
+      const D = E.sideUnits(st, b, 'D').filter(u => u.k !== 'aa'), A = E.sideUnits(st, b, 'A').filter(u => u.k !== 'aa');
+      const sim = simBattle(kindsOf(D), kindsOf(A), { sea: E.nodes(st)[b.at].sea }, hash(st.gid, b.at, b.round, D.length, 9), 30);
+      return holdOn(st, b, pw, sim) || !E.isLegal(st, pw, { t: 'retreat' }) ? { t: 'fight' } : { t: 'retreat' };
+    }
     if (st.step === 'react' && st.sig && st.sig.reactor === pw && E.actor(st) === pw) return planReact(st, ctx(st, pw));
     if (st.turn !== pw) return null;
     const c = ctx(st, pw);
@@ -734,13 +739,29 @@
   // the best targets of a free plan: attacks first, biggest first, then ordinary moves (Andy, Dec 12, 10:35: "an order
   // is choosing 5 countries, anyone that can make it can be part of that order")
   function bestTargets(st, seat, moves, max, fixed, banned) { return new Set(E.simOrders(st, seat, { moves: capOrders(st, seat, moves, max, fixed, banned) }).filter(o => E.planHostile(st, o.pw, { to: o.to, raid: o.raid })).map(o => o.to)); }
+  // idle artillery next to enemy troops bombards them (Andy, Dec 12, 14:22): the target with most enemy land units,
+  // an attack of ours first (the guns soften it up)
+  function addBombards(st, seat, moves) {
+    const N = E.nodes(st), used = new Set(); for (const m of moves) for (const id of m.ids) used.add(id);
+    const att = new Set(E.simOrders(st, seat, { moves }).filter(o => E.planHostile(st, o.pw, { to: o.to })).map(o => o.to));
+    let plan = { moves: moves.slice() };
+    for (const pw of st.players[seat].powers) for (let x = 0; x < E.B(st).NL; x++) {
+      const guns = st.u.filter(u => u.pw === pw && u.at === x && u.k === 'art' && u.on == null && !used.has(u.id)); if (!guns.length) continue;
+      let best = null, bs = 0;
+      for (const y of N[x].adj) { if (N[y].sea) continue; const n = E.unitsAt(st, y).filter(u => E.isEnemy(st, u.pw, pw) && E.isLand(u.k) && u.on == null).length; if (!n) continue; const sc = n + (att.has(y) ? 5 : 0); if (sc > bs) { bs = sc; best = y; } }
+      if (best == null) continue;
+      const r = E.simAddMove(st, seat, plan, pw, { from: x, to: best, ids: guns.map(u => u.id), bombard: true }); if (typeof r !== 'string') plan = r.plan;
+    }
+    return plan.moves;
+  }
   function simPlanFirst(st, seat) {
-    const MAX = E.CODEBREAK.maxOrders;
+    const MAX = E.CODEBREAK.maxOrders || Infinity;
     let moves = simPlanMoves(st, seat, null), decoy = null;
     { const k = st.gid + ':' + st.round + ':' + seat; if (!stats.plans.has(k)) { const os = E.simOrders(st, seat, { moves }); stats.plans.set(k, { moves: moves.length, wanted: os.length, att: os.filter(o => E.planHostile(st, o.pw, { to: o.to, raid: o.raid })).length }); } }   // for the sims: what the plan wanted before the cap
     decoy = pickDecoy(st, seat, moves); const ban = decoy ? new Set([String(decoy.to)]) : null, max = decoy ? MAX - 1 : MAX;
     if (E.simOrders(st, seat, { moves }).length > max) { const T = bestTargets(st, seat, moves, max, null, ban); if (T.size) moves = planOn(st, seat, null, null, T); }
     moves = capOrders(st, seat, moves, max, null, ban);
+    moves = addBombards(st, seat, moves);
     const main = mainBlow(st, seat, moves);
     let plan = Object.assign({ moves }, simWire(st, seat, moves)); if (main) plan.lab = { [main]: 'D' }; if (decoy) plan.decoys = [decoy];
     if (E.simPlanError(st, seat, 'plan', plan)) { delete plan.decoys; if (E.simPlanError(st, seat, 'plan', plan)) plan = { moves }; if (E.simPlanError(st, seat, 'plan', plan)) plan = { moves: [] }; }
@@ -749,7 +770,7 @@
   // the revise: Definite orders stay as they were (the planner works around them), decoys stay, the rest is planned
   // again with what the codebreakers cracked; if that doesn't fit the rules, the first plan stands
   function simPlanRevise(st, seat) {
-    const p1 = simPlan(st, seat, 'plan'), MAX = E.CODEBREAK.maxOrders, lab = p1.lab || {}, decoys = p1.decoys || [];
+    const p1 = simPlan(st, seat, 'plan'), MAX = E.CODEBREAK.maxOrders || Infinity, lab = p1.lab || {}, decoys = p1.decoys || [];
     const defs = E.simOrders(st, seat, p1).filter(o => lab[o.key] === 'D'), defIds = new Set(); for (const o of defs) for (const id of o.ids) defIds.add(id);
     const pre = []; for (const m of p1.moves) { const ids = m.ids.filter(id => defIds.has(id)); if (ids.length) pre.push(Object.assign({}, m, { ids })); }
     const intel = st.sr.intel.filter(o => E.isEnemy(st, o.pw, st.players[seat].powers[0]));
@@ -757,6 +778,7 @@
     let moves = simPlanMoves(st, seat, intel, pre);
     if (E.simOrders(st, seat, { moves }).length > max) { const T = bestTargets(st, seat, moves, max, fixed, ban); for (const o of defs) T.add(o.to); moves = planOn(st, seat, intel, pre, T); }
     moves = capOrders(st, seat, moves, max, fixed, ban);
+    moves = addBombards(st, seat, moves);
     const plan = Object.assign({ moves }, simWire(st, seat, moves)); if (defs.length) plan.lab = Object.assign({}, lab); if (decoys.length) plan.decoys = JSON.parse(JSON.stringify(decoys));
     if (plan.lab) { const ks = new Set(E.simOrders(st, seat, plan).map(o => o.key)); for (const k of Object.keys(plan.lab)) if (!ks.has(k)) delete plan.lab[k]; }
     if (E.simPlanError(st, seat, 'revise', plan) || E.simReviseError(st, seat, p1, plan)) return JSON.parse(JSON.stringify(p1));
@@ -770,6 +792,7 @@
       s.turn = pw; s.step = 'noncombat'; s.battle = null; s.battles = [];
       for (let i = 0; i < 40; i++) {
         const c = ctx(s, pw); let a = planLandMoves(s, c);
+        if (!a) a = planFleet(s, c) || planTransports(s, c);   // ships too (Andy, Dec 12, 14:22); the checks below keep them to these rules
         if (!a) for (const u of s.u) {   // fresh planes toward the front, onto our own land
           if (u.pw !== pw || !isAir(u.k) || u.mv !== 0 || N[u.at].sea || c.front[u.at] <= 2) continue;
           let bs = 0; for (let y = 0; y < c.NL; y++) { if (s.own[y] !== pw || c.b.DA[u.at][y] > E.mvLeft(u)) continue; const sc = (c.front[u.at] - c.front[y]) - danger(s, c, y) * 6; if (sc > bs) { const q = { t: 'move', from: u.at, to: y, ids: [u.id] }; if (E.isLegal(s, pw, q)) { bs = sc; a = q; } } }
@@ -777,7 +800,8 @@
         }
         if (!a || a.t !== 'move') break;
         const info = E.moveInfo(s, pw, a); if (typeof info === 'string') break;
-        const bad = info.kind === 'load' || info.kind === 'unload' || info.units.some(u => isSea(u.k)) || N[a.to].sea || !E.friendly(s, s.own[a.to], pw) || E.unitsAt(s, a.to).some(u => E.isEnemy(s, u.pw, pw));
+        const foe = E.unitsAt(s, a.to).some(u => E.isEnemy(s, u.pw, pw)), toLand = !N[a.to].sea;
+        const bad = foe || (toLand && !E.friendly(s, s.own[a.to], pw)) || (info.kind !== 'unload' && info.kind !== 'load' && info.units.some(u => isSea(u.k)) !== !toLand) || (info.units.some(u => E.isAir(u.k)) && !toLand);
         if (bad) { for (const u of info.units) u.mv = K[u.k].mv; s.v++; continue; }
         moves.push({ pw, from: a.from, to: a.to, ids: info.units.map(u => u.id) });
         try { s = E.apply(s, pw, a); } catch (e) { break; }
@@ -874,7 +898,16 @@
     const b = st.battle, N = E.nodes(st), side = E.team(st, b.A) === E.team(st, pw) ? 'A' : 'D', other = side === 'A' ? 'D' : 'A';
     const me = E.sideUnits(st, b, side).filter(u => u.k !== 'aa'), them = E.sideUnits(st, b, other).filter(u => u.k !== 'aa');
     const sim = simBattle(kindsOf(me), kindsOf(them), { sea: N[b.at].sea }, hash(st.gid, b.at, b.round, me.length, 5), 30);
+    if (side === 'D') return holdOn(st, b, pw, sim);
     return !(sim.win < 0.32 && sim.aLoss > sim.dLoss * 0.8);
+  }
+  // a defender pulls back (the coward's roll, Dec 12) only from a hopeless fight, and never from its capital, a factory
+  // or a victory city: there it fights to the last
+  function holdOn(st, b, pw, sim) {
+    const N = E.nodes(st), x = b.at, key = !N[x].sea && (E.capitalOf(st, st.own[x]) === x || st.fac[x] || N[x].vc);
+    if (key) return true;
+    // here sim is from the defender's side: its chance to win the battle
+    return !(sim.win < 0.12 && sim.aLoss > 2);
   }
   // after a border clash: the winner carries on unless what waits at its destination is too strong; the loser falls
   // back to the place where it has most company

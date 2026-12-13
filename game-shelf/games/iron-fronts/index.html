@@ -389,6 +389,27 @@ button{font:inherit;color:inherit;cursor:pointer}
 .och.lock{box-shadow:inset 3px 0 0 #7bc47f,inset 0 0 0 1px rgba(123,196,127,.45)}.oLock{font:700 13.5px var(--cond);color:#a9e0a3;padding:0 6px;min-height:44px;display:flex;align-items:center}
 .och.decoy b{color:#f1dca0}.oGrp{flex:1 1 100%;display:flex;align-items:center;gap:6px;padding-left:10px;border-top:1px dashed rgba(255,246,224,.15);font:600 13.5px var(--cond);color:var(--mut)}.oGrp span{flex:1;min-width:0}.oGrp b{color:var(--linen)}.oCount{color:var(--linen);font:800 14px var(--cond);letter-spacing:.04em;margin-right:4px;white-space:nowrap}.oCount.full{color:#f3c26a}
 @media (max-width:640px),(max-height:560px){#hint .more{display:none}}
+.coward{display:flex;align-items:center;gap:10px;margin:6px 0;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);box-shadow:inset 3px 0 0 var(--brass)}.coward.ok{box-shadow:inset 3px 0 0 #7bc47f}.coward.bad{box-shadow:inset 3px 0 0 #e0604a}
+.coward b{display:block;font:800 14.5px var(--cond);color:var(--linen)}.coward small{display:block;font:600 13.5px var(--body);color:var(--mut)}
+.coward .cDie{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:9px;background:#f4ecd6;color:#1d1606;font-size:34px;line-height:1;box-shadow:0 0 0 2px var(--c),0 3px 8px rgba(0,0,0,.5)}
+.coward.roll .cDie{animation:cTumble .9s cubic-bezier(.3,.7,.4,1.2)}@keyframes cTumble{0%{transform:translateY(-26px) rotate(-200deg) scale(.6);opacity:0}60%{transform:translateY(3px) rotate(20deg) scale(1.08);opacity:1}100%{transform:none}}
+.coward.roll.bad .cDie{animation:cTumble .9s cubic-bezier(.3,.7,.4,1.2),cShake .35s .9s 2}@keyframes cShake{50%{transform:translateX(-4px)}}
+/* Codebreaker school (Dec 12): a spotlight on one thing at a time, the rest dimmed; the card styled like the tour's */
+body.lnNoCb #cbShow{display:none}
+#lessonDim{position:fixed;z-index:60;pointer-events:none;border-radius:12px;box-shadow:0 0 0 200vmax rgba(6,9,7,.62),0 0 0 3px #f1d07a,0 0 22px 6px rgba(241,208,122,.55);transition:left .25s,top .25s,width .25s,height .25s,border-radius .25s}
+.lnRing{position:fixed;z-index:60;pointer-events:none;border-radius:50%;box-shadow:0 0 0 3px #7fd0f0,0 0 18px 4px rgba(127,208,240,.6);display:none}
+#lessonCard{position:fixed;z-index:61;background:linear-gradient(180deg,rgba(36,52,45,.98),rgba(15,23,19,.98));border:2px solid var(--brass);border-radius:14px;padding:10px 12px 8px;box-shadow:0 14px 40px rgba(0,0,0,.7);color:var(--fg);max-height:min(62vh,420px);overflow:auto}
+#lessonCard .lnTop{display:flex;align-items:center;justify-content:space-between;gap:8px}#lessonCard .lnBadge{font:800 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:#1d1606;background:linear-gradient(180deg,#ecd08a,#c39a3c);border-radius:6px;padding:3px 8px}
+#lessonCard .lnTop em{font:800 13px var(--cond);font-style:normal;color:var(--mut)}
+#lessonCard h3{margin:6px 0 4px;font:700 18px var(--title);letter-spacing:.03em;text-transform:uppercase;color:var(--brass2)}
+#lessonCard .lnText{font-size:15px;line-height:1.4}#lessonCard .lnText b{color:var(--brass2)}
+#lessonCard .lnBtns{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}#lessonCard .lnBtns .grow{flex:1}
+#lessonCard .lnBtns .btn{min-height:44px;min-width:44px}#lessonCard .sk{border:0;background:rgba(255,255,255,.08);border-radius:8px;min-height:44px;padding:0 11px;color:var(--mut);font:700 13px var(--cond);letter-spacing:.05em;text-transform:uppercase}
+.lnSeal{display:inline-flex;gap:5px;vertical-align:middle;margin:0 3px}.lnSeal i{font:800 13px var(--cond);font-style:normal;background:#efe4c4;color:#2a2416;border-radius:5px;padding:2px 7px;box-shadow:inset 0 0 0 1px #8a7a52}
+.lnRecap{margin:4px 0 0;padding-left:18px}.lnRecap li{margin:3px 0}
+.lnHow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(201,162,74,.1);border-radius:10px;padding:8px 10px}
+@media (max-width:640px){#lessonCard{padding:8px 10px 6px}#lessonCard h3{font-size:15.5px}#lessonCard .lnText{font-size:14px;line-height:1.33}}
+@media (max-height:500px) and (orientation:landscape){#lessonCard{max-height:86vh}#lessonCard h3{font-size:15px;margin:3px 0 2px}#lessonCard .lnText{font-size:13.5px;line-height:1.3}}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
 /* ---------- the game explains itself: the 💡 line, while you were away, the tour, checklists, choices ---------- */
 #coachLine{display:flex;gap:5px;align-items:stretch}
@@ -481,7 +502,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="opts" id="optPick"></div>
     <div class="note" id="netLabel"></div>
   </div>
-  <div class="titleLinks"><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="keyBtn">Unit chart</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">← Game Shelf</a></div>
+  <div class="titleLinks"><button class="btn small" id="lessonBtn">🎓 Codebreaker school</button><button class="btn small" id="rulesBtn">How to play</button><button class="btn small" id="keyBtn">Unit chart</button><button class="btn small" id="soundToggle">Sound on</button><a class="btn small hidden" id="arcadeLink" href="../../index.html" target="_top" style="text-decoration:none;display:inline-flex;align-items:center">← Game Shelf</a></div>
 </section>
 
 <section id="game" class="hidden">
@@ -515,14 +536,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="map.js"></script>
 <script src="theaters/eastern.js"></script>
 <script src="theaters/pacific.js"></script>
-<script src="engine.js?v=20261212d"></script>
-<script src="bots.js?v=20261212d"></script>
-<script src="help.js?v=20261212d"></script>
-<script src="render3d.js?v=20261212d"></script>
+<script src="engine.js?v=20261212e"></script>
+<script src="bots.js?v=20261212e"></script>
+<script src="help.js?v=20261212e"></script>
+<script src="render3d.js?v=20261212e"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
-<script src="ui.js?v=20261212d"></script>
+<script src="ui.js?v=20261212e"></script>
 <script src="../../arcade-report.js"></script>
 <script src="lobby.js"></script>
 </body>
