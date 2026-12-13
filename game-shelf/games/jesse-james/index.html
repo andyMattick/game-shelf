@@ -211,7 +211,23 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .rc .gsw{position:relative}
 .rc.out{opacity:.62}
 .rc .tag2{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:7px;background:#e8dcc0;margin-left:3px}
-.rc .tag2.tk{background:#dcefd8;color:#1e5a2a}.rc .tag2.loot{background:#ffe9a8;color:#5a3a00}.rc .tag2.bad{background:#f6d4cc;color:#7a1e14}
+.rc .tag2.tk{background:#dcefd8;color:#1e5a2a}.rc .tag2.loot{background:#ffe9a8;color:#5a3a00}
+/* Andy, Dec 13: bags must be easy to see, and the job must be the obvious choice */
+.rc .tag2.loot{background:#e8b923;color:#2b1d12;box-shadow:0 0 0 1.5px #5a3a00;font-size:12.5px!important;padding:0 6px!important}
+.opt.jobGo{background:linear-gradient(#ffe7a0,#f3c95a);border-color:#7a5200;box-shadow:0 3px 0 #7a5200;min-height:56px;flex:1 1 100%}
+.opt.jobGo .lab{font-size:17px}
+.opt.jobGo small{font-weight:700;color:#4a3410}
+.choiceBox{border:2px solid #c9a24a;border-radius:12px;padding:8px;background:#fff6df;margin-bottom:8px}
+.jobSheet .bagsRow{display:flex;gap:8px;margin:10px 0}.jobSheet .bagsRow>div{flex:1;background:#2b1d12;color:#ffe9a8;border-radius:10px;padding:8px 10px}
+.jobSheet .bagsRow b{font:400 30px var(--disp)}.jobSheet .bagsRow small{display:block;color:#e0c890;font-weight:700}
+.jobSheet .luck{border-radius:10px;padding:8px 10px;font-weight:800;margin:6px 0;border:2px solid #c9a24a;background:#f7ecd0}
+.jobSheet .luck.good{background:#e3f0cf;border-color:#5f8a3a}.jobSheet .luck.bad{background:#f6d6cc;border-color:#a8382c}
+.jobSheet ul{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.jobSheet li{display:flex;align-items:center;gap:10px;background:#fbf3df;border-radius:10px;padding:6px 10px;font-weight:700}
+.jobSheet li .dot{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #2b1d12}
+.jobSheet li .b{margin-left:auto;font-size:18px;white-space:nowrap}
+.jobSheet li.jail{background:#f6d6cc}
+@media (max-height:520px){.jobSheet{padding:10px 14px}.jobSheet h2{font-size:21px;margin:0 0 2px}.jobSheet .bagsRow{margin:6px 0}.jobSheet .bagsRow>div{padding:4px 8px;display:flex;align-items:baseline;gap:6px}.jobSheet .bagsRow b{font-size:22px}.jobSheet .luck{margin:4px 0;padding:5px 8px}.jobSheet ul{margin:4px 0;gap:3px}.jobSheet li{padding:3px 8px}.jobSheet p small{display:none}.jobSheet .ends{margin-top:4px}}.rc .tag2.bad{background:#f6d4cc;color:#7a1e14}
 .deadline{background:#7a1e14;color:#fff3dc;border-radius:8px;padding:5px 9px;font-weight:800;font-size:14px;margin-bottom:6px}
 .endList{list-style:none;padding:0;margin:6px 0}.endList li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed rgba(43,29,18,.2)}
 .endList .dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid var(--ink)}

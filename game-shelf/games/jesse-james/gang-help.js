@@ -24,6 +24,26 @@
   const oneIn = w => { const n = Math.max(1, Math.round(1 / Math.max(w, 1e-6))); return n <= 1 ? 'very likely' : `1 in ${n}`; };
   const JOBWORD = { bank: 'bank', coach: 'stagecoach', train: 'express train' };
   const jobName = j => `the ${JOBWORD[j.kind]} at ${STOP[j.stop].name}`;
+  // the luck of a job (Andy, Dec 13), in words: the gang's own robbery (with who got what) and the telegraph's version
+  const LUCKWORD = { payroll: 'Payroll day!', clean: 'A clean job.', short: 'A thin haul.', empty: 'Empty!', shot: 'Shots fired!', trap: 'A trap!' };
+  function robText(rob, v) {
+    const crew = rob.crew, got = rob.got || crew.map(() => rob.share || 0), jail = rob.jailed || [];
+    const each = crew.filter(r => !jail.includes(r)).map(r => `${v.gang[r].short} ${got[crew.indexOf(r)]}`).join(', ');
+    const lw = LUCKWORD[rob.luck] || '';
+    const bags = rob.full != null && rob.bags !== rob.full ? `${plural(rob.bags, 'bag')} of the ${rob.full} posted` : plural(rob.bags, 'bag');
+    return `${lw ? lw + ' ' : ''}${names(v, crew)} robbed the ${JOBWORD[rob.kind]} at ${STOP[rob.stop].name}: ${bags}${each && rob.bags ? ` (${each})` : ''}.${jail.length ? ` ${names(v, jail)} ${jail.length === 1 ? 'is' : 'are'} jailed there!` : ''}`;
+  }
+  function brkText(b, v) {
+    if (b.ok) return `🔓 Jailbreak at ${STOP[b.at].name}! ${names(v, b.freed)} ${b.freed.length === 1 ? 'is' : 'are'} out and riding with you (recognized).`;
+    return `🔒 The jailbreak at ${STOP[b.at].name} failed${b.caught && b.caught.length ? `: ${names(v, b.caught)} ${b.caught.length === 1 ? 'was' : 'were'} caught and locked up too` : ': the deputies drove you off'}.`;
+  }
+  function jailNews(e, v) {
+    const out = [];
+    for (const x of e.jailed || []) out.push(`🔒 ${v.gang[x.r].name} is locked up in the ${STOP[x.at].name} jail${x.jesse ? '. Jesse James is behind bars!' : ''}`);
+    for (const b of e.brk || []) out.push(b.ok ? `🔓 Jailbreak at ${STOP[b.at].name}: ${names(v, b.freed)} broke out` : `🔒 A jailbreak at ${STOP[b.at].name} was beaten off${b.caught && b.caught.length ? `: ${names(v, b.caught)} locked up` : ''}`);
+    for (const x of e.released || []) out.push(`🚪 ${v.gang[x.r].name} served the time and walked out of the ${STOP[x.at].name} jail`);
+    return out;
+  }
 
   function view(st, side) {
     const v = side === 'j' ? JJ.clone(st) : G.strip(st);
@@ -41,6 +61,8 @@
   function riderStatus(v, r) {
     const sec = v.secret, g = v.gang[r];
     if (g.out === 'caught') return { text: `caught in round ${g.caughtSlot} at ${STOP[g.caughtAt].name}`, level: 'danger' };
+    if (g.out === 'jailed' && g.jail) return { text: `🔒 in the ${STOP[g.jail.at].name} jail: let out in round ${g.jail.trial + 1} (if the chase lasts), or ride a band there to break ${g.short} out`, level: 'danger' };
+    if (sec.jailed && sec.jailed[r]) return { text: '🔒 jailed this round (the posse hears at the end of the round)', level: 'danger' };
     if (sec.away[r]) return { text: `got away to ${G.EXITS[sec.dest[r]].name}${sec.carry[r] ? ` with ${plural(sec.carry[r], 'bag')}` : ''}`, level: 'ok' };
     const T = sec.tk[r], bits = [`horse ${T.h} · stage ${T.s} · train ${T.t} · back ${T.b} · fresh ${T.f}`];
     if (sec.carry[r]) bits.push(`💰 carries ${plural(sec.carry[r], 'bag')}`);
@@ -97,7 +119,7 @@
   function freshChecklist(v, who, firstDone) { const items = [], add = mk(items); if (!gate(v, who, add)) return done(items); const none = who.filter(r => v.secret.tk[r].f <= 0); add('left', !none.length, none.length ? `${names(v, none)} ${none.length === 1 ? 'has' : 'have'} no fresh horses left` : 'every rider has a fresh horse'); if (firstDone) add('first', false, 'turn it on before your first ride'); return done(items); }
   function robChecklist(v, who, to) {
     const items = [], add = mk(items); if (!gate(v, who, add)) return done(items);
-    const j = G.jobAt(v, to); add('job', !!j, j ? `${jobName(j)}: ${plural(j.bags, 'bag')}` : `no job at ${STOP[to].name}`); if (!j) return done(items);
+    const j = G.jobAt(v, to); add('job', !!j, j ? `${jobName(j)}: up to ${plural(j.bags, 'bag')} (luck decides)` : `no job at ${STOP[to].name}`); if (!j) return done(items);
     add('open', G.jobOpen(v, to), j.robbed ? `robbed already, in round ${j.robbed} (once per job)` : G.jobOpen(v, to) ? 'not robbed yet' : 'robbed this round already');
     add('crew', who.length >= j.crew, who.length >= j.crew ? `crew of ${j.crew}: you ride ${who.length}` : `needs a crew of ${j.crew}: only ${plural(who.length, 'rider')} riding (bring the band together first)`);
     return done(items);
@@ -221,7 +243,9 @@
     const lines = [], ways = [plural(ADJ.h[id].length, 'trail'), ADJ.s[id].length ? plural(ADJ.s[id].length, 'stage road') : null, ADJ.t[id].length ? plural(ADJ.t[id].length, 'rail line') : null, ADJ.r[id].length ? 'the riverboat' : null].filter(Boolean);
     lines.push(`From here: ${ways.join(', ')}.`);
     const j = G.jobAt(v, id);
-    if (j) lines.push(j.robbed ? `💰 ${cap(jobName(j))}: robbed in round ${j.robbed}.` : `💰 Job: ${jobName(j)}, ${plural(j.bags, 'bag')} for a crew of ${j.crew} (${plural(j.bags / j.crew, 'bag')} each). Robbing it posts a reward for the posse.`);
+    if (j) lines.push(j.robbed ? `💰 ${cap(jobName(j))}: robbed in round ${j.robbed}.` : `💰 Job: ${jobName(j)}, ${plural(j.bags, 'bag')} posted for a crew of ${j.crew}. Luck decides the take: usually all of it, sometimes more, less or nothing, and now and then a robber is jailed. Robbing it posts a reward for the posse.`);
+    const inJail = v.gang.map((g, r) => r).filter(r => v.gang[r].out === 'jailed' && v.gang[r].jail && v.gang[r].jail.at === id);
+    if (inJail.length) lines.push(`🔒 In the jail here: ${names(v, inJail)} (let out in round ${v.gang[inJail[0]].jail.trial + 1}).${side === 'j' ? ` Ride a band here to try a jailbreak: the bigger the band, the better the chance.` : ' The gang may try to break them out.'}`);
     const ex = G.EXIT_OF[id]; if (ex) lines.push(`🏁 Exit: the track to ${G.EXITS[ex].name} leaves the map here. A rider with a ticket to ${G.EXITS[ex].name} who ends a ride here gets away.`);
     if (s.store) lines.push('🧥 General store: a recognized rider gets new clothes here.');
     if (s.stables) lines.push('🐎 Stables: a recognized rider steals a fresh horse here.');
@@ -261,7 +285,8 @@
       if (L.tk !== 'w') out.push(`${nmw} rode ${BY[L.tk === 'b' ? 'b' : L.tk]}: ${who.length === 1 ? '1' : who.length} ${L.tk === 'b' ? 'back trail' : WORD[L.tk] + ' ticket'}${who.length === 1 ? '' : 's'} spent${ev.double && i === 0 ? ' (and a fresh horse each)' : ''}`);
       if (L.clothes) out.push(`🧥 New clothes at ${STOP[L.to].name} for ${names(v, L.clothes)}: trains and stagecoaches are open again`);
       if (L.horse) out.push(`🐎 A stolen horse at ${STOP[L.to].name} for ${names(v, L.horse)}: horse rides no longer show a direction`);
-      if (L.rob) out.push(`💰 ${names(v, L.rob.crew)} robbed the ${JOBWORD[L.rob.kind]} at ${STOP[L.rob.stop].name}: +${L.rob.bags} bags, ${L.rob.share} each. Recognized! The telegraph will report it`);
+      if (L.rob) out.push(`💰 ${robText(L.rob, v)} Recognized! The telegraph will report it`);
+      if (L.brk) out.push(brkText(L.brk, v));
       if (L.stash) out.push(`🏚 Stashed ${plural(L.stash.bags, 'bag')} at the safehouse (stash ${L.stash.before} → ${L.stash.after}).${L.stash.dest ? ` 🎟 Escape ticket to ${G.EXITS[L.stash.dest].name} for ${names(v, L.stash.to)}!` : ''}`);
       if (L.away) out.push(`🏁 ${names(v, L.away)} rode out toward ${G.EXITS[v.secret.dest[L.away[0]]].name} and got away!`);
     });
@@ -278,7 +303,7 @@
     if (e.robs.length) { const rw = v.opts.reward; for (const x of e.robs) for (const i of lawIdx(v)) for (const k of ['h', 's', 't']) if (rw[k]) out.d.push({ pi: i, k, n: rw[k] }); }
     return out;
   }
-  function robFlow(x, v) { const rw = v.opts.reward, gifts = ['h', 's', 't'].filter(k => rw[k]).map(k => `+${rw[k]} ${WORD[k]}`).join(', '); return `Telegraph! ${cap(jobName(G.jobAt(v, x.stop)))} was robbed by ${x.crew} (${x.bags} bags). Reward posted: every lawman ${gifts} ticket`; }
+  function robFlow(x, v) { const rw = v.opts.reward, gifts = ['h', 's', 't'].filter(k => rw[k]).map(k => `+${rw[k]} ${WORD[k]}`).join(', '); return `Telegraph! ${cap(jobName(G.jobAt(v, x.stop)))} was robbed by ${x.crew}: ${plural(x.bags, 'bag')} taken${x.full != null && x.bags !== x.full ? ` (${x.bags > x.full ? 'a payroll day' : x.bags ? 'a thin haul' : 'nothing in it'})` : ''}${x.jailed ? `, and ${x.jailed} of them ${x.jailed === 1 ? 'was' : 'were'} jailed on the spot` : ''}. Reward posted: every lawman ${gifts} ticket`; }
   function lawFlow(e, v, side, before) {
     if (e.tk === 'w') return { text: null, d: [] };
     const p = v.pieces[e.piece], a = before ? before.tk[e.piece][e.tk] : p.tickets[e.tk] + 1;
@@ -286,6 +311,7 @@
   }
   function caughtText(e, v) {
     const who = e.names.join(e.names.length === 2 ? ' and ' : ', ');
+    if (e.how === 'prison') return `${who} ${e.who.length === 1 ? 'was' : 'were'} still in the ${STOP[e.at].name} jail when the chase ended: caught`;
     if (e.how === 'end') return `Time's up: ${who} ${e.who.length === 1 ? 'was' : 'were'} still on the map at ${STOP[e.at].name} and ${e.who.length === 1 ? 'is' : 'are'} caught`;
     const by = e.piece ? v.pieces[e.piece].short : 'The posse';
     return `${e.how === 'trapped' ? `${who} boxed in at ${STOP[e.at].name}: caught` : `${by} caught ${who} at ${STOP[e.at].name}`}${e.bags ? ` (${plural(e.bags, 'bag')} lost)` : ''}.${e.jesse ? ' Jesse James is caught!' : e.jesseAt ? ` ${e.who.length === 1 ? 'He' : 'They'} talked: Jesse is at ${nm(e.jesseAt)} right now!` : ''}`;
@@ -337,7 +363,7 @@
   const TOUR = [
     { side: 'j', id: 'goal', title: 'You are the James gang', target: '#roundBox', text: 'Rob jobs, stash the loot at your safehouses, then ride out through the map\'s edge before the last round. <b>Anyone still on the map at the end is caught.</b>' },
     { side: 'j', id: 'band', title: 'Your bands', target: '#bandBox', text: 'Riders on one stop are a band. 🤝 Ride together moves them all with one order; ↔ Split up sends each on their own way (the game remembers). Every rider has their own tickets, back trails and fresh horses.' },
-    { side: 'j', id: 'jobs', title: 'Jobs and crews', target: '#hint', fly: 'job', text: 'Banks, stagecoaches and express trains. Each tag on the map says its loot and the crew it needs (the little figures). The crew splits the loot evenly, and the telegraph tells the posse.' },
+    { side: 'j', id: 'jobs', title: 'Jobs and crews', target: '#hint', fly: 'job', text: 'Banks, stagecoaches and express trains. Each tag on the map says its loot and the crew it needs (the little figures). Tap the stop, then the gold Rob button. Luck decides the take, and a robber can be jailed: then break them out.' },
     { side: 'j', id: 'safe', title: 'Safehouses', target: '#hint', fly: 'safe', text: 'Only you see your three safehouses (🏚). Stash loot there: it counts even if a rider is caught later, and the band gets a secret escape ticket.' },
     { side: 'j', id: 'exits', title: 'The way out', target: '#roundBox', fly: 'exit', text: 'Escape tracks leave the map for Mexico, Canada, San Francisco and New York, two exits each. A rider with a ticket who ends a ride on its exit gets away.' },
     { side: 'j', id: 'log', title: 'What the posse sees', target: '#tlog', text: 'Each round the posse sees how every rider travelled, all mixed together, never where or who. In gold rounds some of you are seen (never named). A caught rider talks: the posse learns where Jesse is.' },
@@ -352,6 +378,6 @@
     { side: 'l', id: 'advice', title: 'The 💡 line', target: '#coachLine', text: 'It suggests a good ride and says why. Hover or tap a stop: its card says if a rider could be there. Good hunting!' }
   ];
   const tourFor = side => TOUR.filter(t => t.side === (side === 'j' ? 'j' : 'l'));
-  const API = { view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  const API = { robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

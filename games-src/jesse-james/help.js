@@ -367,6 +367,47 @@
     return L.slice(-6);
   }
 
+  // ---------- what every button does: hover tips, phone subtitles and the ? sheet (Andy, Dec 12, 2026) ----------
+  // "The Chase for Jesse James needs to explain what all the tabs do (on hover is fine). I couldn't tell what the fresh
+  // horses or back trails do." Each tip is { title, sub, text, why }: sub is the one line under the button's name, text
+  // the full note (what it does, what it costs, what the posse sees), why the reason it can't be used now (or null).
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const reasonOf = c => (c.ok ? null : cap(c.first.replace(/^✗ /, '')));
+  const SHORT_WHY = { 'no back trails left': 'None left', 'no fresh horses left': 'None left', 'the last round: no time for two rides': 'Not on your last round', 'turn it on before your first ride': 'Only before your first ride' };
+  function trickTip(v, which, o) {
+    o = o || {}; const T = v.pieces[0].tickets;
+    if (which === 'back') {
+      const c = backChecklist(v), why = reasonOf(c);
+      return { title: `Back trail (${T.b})`, why, sub: why ? (SHORT_WHY[c.first.replace(/^✗ /, '')] || why) : o.on ? 'On: tap a lit stop' : 'Hide how you ride',
+        text: `Hide how you travelled this ride. The posse sees you moved, not whether it was on foot, horse, coach or train, and no direction. Uses 1 back trail instead of a ticket (you have ${T.b}). Also the only way onto the riverboat on the Missouri.${o.on ? ' It is on: the lit stops are your back-trail rides. Tap it again to turn it off.' : ''}` };
+    }
+    const c = freshChecklist(v, !!o.firstDone && !o.on), why = reasonOf(c);
+    return { title: `Fresh horses (${T.f})`, why, sub: why ? (SHORT_WHY[c.first.replace(/^✗ /, '')] || why) : o.on ? (o.firstDone ? 'On: now your second ride' : 'On: pick your first ride') : 'Ride twice this turn',
+      text: `Ride twice this turn (fills two rounds of your log, so the posse sees two kinds of travel). Uses 1 fresh horses (you have ${T.f}); each ride still uses its own ticket. Good when every single ride is in a lawman's reach.${o.on ? ' It is on: tap it again to turn it off.' : ''}` };
+  }
+  const TRAVEL_SEEN = { w: 'a pale on-foot square', h: 'a tan horse square', s: 'a green stagecoach square', t: 'a red train square' };
+  // one way to travel to a stop (the buttons after tapping a stop that several kinds of travel reach)
+  function modeTip(v, pi, L) {
+    const tk = L.tk, mode = L.mode || L.tk, T = v.pieces[pi].tickets;
+    const how = { w: 'one trail, free', h: L.via ? 'two trails' : 'one trail', s: 'along a stage road', t: 'along the rail line', r: 'down the Missouri' }[mode];
+    if (pi > 0) return { title: cap(WORD[tk]), sub: tk === 'w' ? 'Free' : `1 ticket (${T[tk]} left)`, why: null, text: tk === 'w' ? 'On foot: free, one trail. Nothing goes to Jesse.' : `${cap(WORD[tk])}, ${how}. Uses 1 of your ${T[tk]} ${WORD[tk]} tickets; spent tickets go to Jesse.` };
+    if (tk === 'b') return { title: `Back trail: ${WORD[mode]}`, sub: `Hidden · 1 back trail (${T.b} left)`, why: null, text: `Ride ${BY[mode]} (${how}) on a back trail. The posse sees you moved, not whether it was horse, coach or train, and no direction. Uses 1 back trail, no other ticket.` };
+    const dir = v.hot || (mode === 'h' && v.secret && v.secret.needHorse);
+    return { title: cap(WORD[mode]), sub: tk === 'w' ? 'Free' : `1 ticket (${T[tk]} left)`, why: null,
+      text: `${cap(WORD[mode])}, ${how}.${tk === 'w' ? '' : ` Uses 1 of your ${T[tk]} ${WORD[tk]} tickets.`} The posse sees ${TRAVEL_SEEN[mode]} in your log${dir ? (v.hot ? ', and its direction (the bank reward is still hot)' : ', and its direction (they know your horse)') : ', not where you went'}.` };
+  }
+  // the one-time notes for Jesse's tricks, the first time each is in reach in a chase: [{ id, anchor, text }]
+  function trickNotes(v) {
+    if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0) return [];
+    const T = v.pieces[0].tickets, out = [], legs = JJ.jesseLegs(v);
+    if (T.b > 0) out.push({ id: 'back', anchor: '#backBtn', text: `Back trail (${T.b}): hide how you travelled this ride. The posse sees you moved, not whether it was horse, coach or train. Also the only way onto the riverboat.` });
+    if (T.f > 0 && v.slot + 1 <= v.opts.rounds) out.push({ id: 'fresh', anchor: '#freshBtn', text: `Fresh horses (${T.f}): ride twice this turn (fills two rounds of your log). Turn it on, then pick two rides.` });
+    const river = legs.find(L => L.mode === 'r'); if (river) out.push({ id: 'river', anchor: '#backBtn', text: `The riverboat is in reach (to ${nm(river.to)}). Turn on Back trail: the river landings light up blue.` });
+    const bank = legs.find(L => L.tk !== 'b' && STOP[L.to].bank && !v.banks[L.to]); if (bank) out.push({ id: 'bank', anchor: '#hint', text: `A bank is one ride away: ${nm(bank.to)}. Ride there and pick "rob the bank" for +${STOP[bank.to].bank} loot. The posse learns which bank.` });
+    if (v.loot >= v.opts.lootGoal) { const h = legs.find(L => STOP[L.to].hideout); if (h) out.push({ id: 'hideout', anchor: '#hint', text: `You have the loot and a hideout is one ride away: ${nm(h.to)}. Ride in and you escape at once.` }); }
+    return out;
+  }
+
   // ---------- the guided first game ----------
   // fly: 'me' (Jesse's own stop) or 'cloud' (the stops he could be on); wait: 'act' moves on when you ride
   const TOUR = [
@@ -376,7 +417,7 @@
     { side: 'j', id: 'travel', title: 'Four ways to ride', target: '#jStatus .tix', text: 'On foot is free (one trail). Horse rides up to two trails, the stagecoach takes stage roads, the train runs far. Each uses a ticket; tickets the lawmen spend come to you.' },
     { side: 'j', id: 'banks', title: 'Banks and loot', target: '#jStatus .loot', text: 'End a ride on a bank (🏦) to rob it. But the telegraph tells the posse which bank, each lawman gets free tickets, and your next two rides show their direction.' },
     { side: 'j', id: 'recog', title: 'Recognized!', target: '#jStatus .clothes', text: 'When you are seen, two errands shake it off: new clothes at a general store (until then no train or stagecoach) and a stolen horse at stables (until then horse rides show a direction).' },
-    { side: 'j', id: 'tricks', title: 'Your tricks', target: '#backBtn', text: 'A back trail hides how you travelled (and is the only way onto the riverboat). Fresh horses give two rides in one turn. A greyed button says why when you tap it.' },
+    { side: 'j', id: 'tricks', title: 'Your tricks', target: '#backBtn', text: 'Back trail: hide how you travelled this ride (the posse sees you moved, not how). Also the only way onto the riverboat. Fresh horses: ride twice this turn. Each button says what it does under its name; hover it, press and hold it, or tap <b>?</b> at the top for every button.' },
     { side: 'j', id: 'try', title: 'Your first ride', target: '#hint', wait: 'act', text: '<b>Try it now.</b> Tap a lit stop on the map, or pick one of the rides listed below the hint: each says how safe it is and what it offers.' },
     { side: 'j', id: 'advice', title: 'The 💡 line', target: '#coachLine', text: 'It suggests a good next move and says why, with the numbers. Tap it to see the place. Turn it off with ✕ or in the ☰ menu. Good luck, outlaw!' },
     { side: 'l', id: 'goal', title: 'Catch Jesse James', target: '#roundBox', text: 'Land a lawman on his stop, or box him in so he can\'t ride, before the last round. If he stays free, or escapes to a hideout with 3 bags of loot, he wins.' },
@@ -389,6 +430,6 @@
   ];
   const tourFor = side => TOUR.filter(t => t.side === sideOf(side));
 
-  const API = { view, lawReach, nearestLaw, jesseStatus, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, intents, advice, stopCard, pieceCard, flowOf, errandFlow, away, TOUR, tourFor, WORD, BY };
+  const API = { view, lawReach, nearestLaw, jesseStatus, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, trickTip, modeTip, trickNotes, intents, advice, stopCard, pieceCard, flowOf, errandFlow, away, TOUR, tourFor, WORD, BY };
   if (node) module.exports = API; else root.JJHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);
