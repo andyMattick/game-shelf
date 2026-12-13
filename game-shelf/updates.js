@@ -96,8 +96,8 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-06",
+   "text": "Even out the Hunter (71% -> 50%) and the Swarm (24% -> 54%) Hive personalities"
   }
  ],
  "outlaw-trail": [
@@ -110,8 +110,12 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-06",
+   "text": "The Hard Cases ride with a Smooth Talker instead of a Sniper (smart runs 22% -> 64%)"
+  },
+  {
+   "date": "2026-11-30",
+   "text": "Poker-hand deck and trading counter"
   }
  ],
  "jesse-james": [
@@ -138,10 +142,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
   }
  ],
  "iron-fronts": [
@@ -160,6 +160,18 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-08",
    "text": "Codebreaking by intercept-station dice (pairs read deeper), animated codebreakers reveal, online save-race fix"
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Free units are a pick 3 of 5 that everyone can see coming, border-clash retreat rule, intercept station"
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Keep the shelf entry notes"
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Simultaneous rounds with codebreakers, barbed wire, sea mines, plane aces, free troops for battles won"
   }
  ],
  "last-stand": [
@@ -206,8 +218,8 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-06",
+   "text": "Rename Rebels & Redcoats to Patriots' Road (Andy, Dec 6): title, shelf card, cover (new tests/make-cover.js); id and room prefix unchanged"
   }
  ],
  "spirit-76": [
@@ -218,10 +230,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
   }
  ],
  "iron-veil": [
@@ -232,10 +240,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
   }
  ],
  "legions-of-rome": [
@@ -244,8 +248,32 @@ window.ARCADE_UPDATES = {
    "text": "No shaking or camera jumps while rivals decide, tap a general to move, worker orders, bigger pieces, autosave"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-07",
+   "text": "Main buttons (End turn, Done marching, Fight, Storm, Dig in) stay on screen on phones"
+  },
+  {
+   "date": "2026-12-07",
+   "text": "The Done button stays on screen on phones during the secret buy"
+  },
+  {
+   "date": "2026-12-07",
+   "text": "The first player and the starting homes are dealt from the seed, so no seat has an edge"
+  },
+  {
+   "date": "2026-12-07",
+   "text": "Bolder bots (joint attacks, war fever in last-Caesar wars, galleys to cross the sea), one throw per Olympic event, old saves retired, victory-points text fixed"
+  },
+  {
+   "date": "2026-12-07",
+   "text": "Every war gets its own map (78 provinces incl. Britannia, the east, Greece and Africa, merged per player count), random starts, our own prices and set-up; Olympics fees, scores to the hundredth, generals' level bonus"
+  },
+  {
+   "date": "2026-12-07",
+   "text": "Olympic truce and announcements, medals by athletes, shared ties, no deals during the Games, generals come home, buy troops at any city"
+  },
+  {
+   "date": "2026-12-06",
+   "text": "The Olympics (javelin, chariot race, target shoot, archery; medals and prizes), generals keep levels on merge, captured heroes, peace ends apart"
   }
  ],
  "silent-deep": [
@@ -258,8 +286,8 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-02",
+   "text": "Walkthrough, advice line, checklists, intents, compare sheet"
   }
  ],
  "sky-aces": [
@@ -272,8 +300,12 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-03",
+   "text": "Plane pictures through art.js (plane-<squadron>) on the flat map, HUD, side pick and title; ships an empty manifest, so it looks as before; tests/art.js"
+  },
+  {
+   "date": "2026-12-02",
+   "text": "Add a map key"
   }
  ],
  "midnight-manor": [
@@ -288,10 +320,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
   }
  ],
  "rust-runners": [
@@ -302,10 +330,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
   }
  ],
  "strata-strike": [
@@ -316,10 +340,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
   }
  ],
  "end-of-track": [
@@ -332,8 +352,12 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-01",
+   "text": "End of Track v2: route choices, varied terrain and features, contracts, money panel, guided tour"
+  },
+  {
+   "date": "2026-12-01",
+   "text": "Add End of Track to the shelf"
   }
  ],
  "last-fleet": [
@@ -346,14 +370,34 @@ window.ARCADE_UPDATES = {
    "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
   },
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-04",
+   "text": "Plan your next jump while others move; buy several ships in one tap"
+  },
+  {
+   "date": "2026-12-02",
+   "text": "Landing miners late in the game"
+  },
+  {
+   "date": "2026-12-01",
+   "text": "Show the ore flow, base checklist, shipyard tab, advice line, first-game tour"
+  },
+  {
+   "date": "2026-12-01",
+   "text": "Graphics pass"
+  },
+  {
+   "date": "2026-12-01",
+   "text": "Add Last Fleet to the shelf"
   }
  ],
  "wanderdisc": [
   {
-   "date": "2026-12-08",
-   "text": "Merge pull request #40 from andyMattick/iron-fronts-draft"
+   "date": "2026-12-03",
+   "text": "One-row throw controls (disc, curve, loft, power, Throw)"
+  },
+  {
+   "date": "2026-12-02",
+   "text": "Added to the shelf: disc golf world tour, 39 holes, career with ghost throws, advice line and checklists"
   }
  ],
  "pinwheel": [
@@ -392,4 +436,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"treasure-chase":3,"frame-job":1,"state-of-the-onion":2,"lanternmoor":10,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":6,"iron-fronts":5,"last-stand":10,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":16};
+window.ARCADE_VERSIONS = {"treasure-chase":3,"frame-job":1,"state-of-the-onion":2,"lanternmoor":10,"castle-siege":3,"breach-line":5,"outlaw-trail":6,"jesse-james":8,"iron-fronts":8,"last-stand":11,"rebels-redcoats":5,"spirit-76":4,"iron-veil":4,"legions-of-rome":20,"silent-deep":3,"sky-aces":5,"midnight-manor":5,"rust-runners":4,"strata-strike":4,"end-of-track":3,"last-fleet":7,"wanderdisc":2,"pinwheel":28};
