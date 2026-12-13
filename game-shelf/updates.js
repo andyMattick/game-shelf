@@ -299,6 +299,10 @@ window.ARCADE_UPDATES = {
  "midnight-manor": [
   {
    "date": "2026-12-12",
+   "text": "Rooms twice as big on phones, 44 px tap targets, a chooser instead of guessing, touch-friendly camera"
+  },
+  {
+   "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
   },
   {

@@ -462,12 +462,14 @@
     const pawnPos = {}, reveal = {}, doorAnim = {}, landed = {};
     const rooms3 = {};                     // room id -> { sig, solid, glow, floor }
     const particles = [], bubbles = {}, cards = [], wobble = {}; let looking = null, keyFly = null, marks = [];
-    let targets = [], VP = M.id(), IVP = M.id(), eye = [0, 3, 3];
+    let targets = [], tops = [], VP = M.id(), IVP = M.id(), eye = [0, 3, 3];
     const fovy = 0.72, PITCH = [0.62, 0.98, 1.32];
     const cam = { yaw: 0, pitch: 0.98, dist: 3, tx: 0.5, ty: 0, tz: 0.5, follow: true, userZoomed: false, t: { yaw: 0, pitch: 0.98, dist: 3, tx: 0.5, ty: 0, tz: 0.5 } };
     let tilt = 1;
-    const phone = () => vw / vh < 0.85;
-    const defaultDist = () => { const tn = Math.tan(fovy / 2), asp = vw / vh; return clamp(Math.max((phone() ? 1.95 : 3.0) / (2 * tn * asp), (phone() ? 2.2 : 2.1) / (2 * tn)), 1.4, 8); };
+    // the starting zoom (Dec 12, 2026): a room fills about half the house's shorter side (on a phone about 190 px, so
+    // furniture, doors and chests inside it are finger-sized), and 🎯 frames your room and where you can go from it
+    const roomTarget = () => { const m = Math.min(vw, vh); return m < 600 ? clamp(m * 0.56, 150, 260) : clamp(m * 0.5, 200, 330); };
+    const defaultDist = () => clamp(vh / (2 * Math.tan(fovy / 2) * roomTarget()), 0.6, 12);
     const frameUniforms = P => {
       const U = P.U; gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uMoon, MOON); gl.uniform3fv(U.uEye, eye); gl.uniform1f(U.uTime, now);
       gl.uniform3fv(U.uFogC, [0.045, 0.04, 0.1]); gl.uniform1f(U.uFogN, cam.dist * 0.9); gl.uniform1f(U.uFogF, cam.dist * 2.9); gl.uniform4fv(U.uPL, lightPos); gl.uniform3fv(U.uPC, lightCol);
@@ -605,7 +607,32 @@
       if (pp && (pp.step || pp.steps.length)) { if (cam.follow || force) { if (pp.f !== floor) setFloor(pp.f); cam.t.tx = pp.x / C; cam.t.tz = pp.y / C; if (force) cam.follow = true; } return; }
       const f = p.room === 'out' ? 1 : state.rooms[p.room].f;
       if (f !== floor) setFloor(f);
-      if (cam.follow || force) { const s = pawnSpot(state, p); cam.t.tx = s.x / C; cam.t.tz = s.y / C; if (force) cam.follow = true; }
+      if (cam.follow || force) {
+        const a = hooks.area && hooks.area(pid);
+        if (a) fitArea(a, force); else { const s = pawnSpot(state, p); cam.t.tx = s.x / C; cam.t.tz = s.y / C; }
+        if (force) cam.follow = true;
+      }
+    }
+    // frame my area: my room, nudged toward the rooms I can go to, as far as my room stays whole on screen
+    function fitArea(a, force) {
+      const r0 = state && state.rooms[a.me]; if (!r0) return;
+      if (r0.f !== floor) setFloor(r0.f);
+      const c = Math.cos(cam.t.yaw), si = Math.sin(cam.t.yaw), sp = Math.max(0.5, Math.sin(cam.t.pitch));
+      const rs = [r0].concat((a.rooms || []).map(id => state.rooms[id]).filter(r => r && r.f === r0.f));
+      if (!cam.userZoomed || force) {
+        // zoom out a little (to 72% of the starting room size at most) when that brings the rooms I can go to on screen
+        cam.userZoomed = false; const s0 = vh / (2 * defaultDist() * Math.tan(fovy / 2));
+        const cs = rs.flatMap(r => [[r.x, r.y], [r.x + 1, r.y], [r.x, r.y + 1], [r.x + 1, r.y + 1]]), pr = cs.map(([x, z]) => x * c - z * si), pd = cs.map(([x, z]) => x * si + z * c);
+        const eR = Math.max(...pr) - Math.min(...pr), eD = Math.max(...pd) - Math.min(...pd) + 0.35;
+        const sFit = Math.min((vw - 40) / eR, (vh - 40) / (eD * sp));
+        cam.t.dist = vh / (2 * Math.tan(fovy / 2) * clamp(sFit, s0 * 0.72, s0));
+      }
+      const s = vh / (2 * cam.t.dist * Math.tan(fovy / 2));
+      const bx = (Math.min(...rs.map(r => r.x)) + Math.max(...rs.map(r => r.x)) + 1) / 2, bz = (Math.min(...rs.map(r => r.y)) + Math.max(...rs.map(r => r.y)) + 1) / 2;
+      const ox = bx - (r0.x + 0.5), oz = bz - (r0.y + 0.5);
+      const limR = Math.max(0, vw / 2 / s - 0.5 - 60 / s), limD = Math.max(0, vh / 2 / (s * sp) - 0.5 - 60 / (s * sp)); // my room and its doors stay 60 px clear of the edges
+      const or = clamp(ox * c - oz * si, -limR, limR), od = clamp(ox * si + oz * c, -limD, limD);
+      cam.t.tx = r0.x + 0.5 + c * or + si * od; cam.t.tz = r0.y + 0.5 - si * or + c * od;
     }
     function focusRoom(id) { if (!state || !state.rooms[id]) return; const r = state.rooms[id]; if (r.f !== floor) setFloor(r.f); cam.t.tx = r.x + 0.5; cam.t.tz = r.y + 0.5; }
     function setFloor(f) { if (f === floor) return; floor = f; hooks.onFloor && hooks.onFloor(f); }
@@ -685,7 +712,9 @@
       const order = [floor - 1, floor].filter(f => f >= 0 && f <= 2 && vis[f] > 0.01);
       for (const f of order) {
         const cur3 = f === floor, dim = cur3 ? 0 : 0.72 + (1 - vis[f]) * 0.28;
-        for (const r of state.rooms) if (r.f === f) drawRoom(r, cur3, dim, pulse);
+        // on your turn the rooms you can't use right now sit back a little, so the lit ones stand out (Dec 12, 2026)
+        const myRoom = hl && state.players[me] ? state.players[me].room : null, lit = hl ? new Set([myRoom, ...(hl.move || []), ...(hl.pick || [])]) : null;
+        for (const r of state.rooms) if (r.f === f) drawRoom(r, cur3, cur3 && lit && !lit.has(r.id) ? 0.34 : dim, pulse);
         if (cur3) { drawChests(f, pulse); }
         drawPawns(f, cur3, dim);
       }
@@ -820,7 +849,7 @@
     const SPR = {}; const sprite = (key, r, g, b) => { if (SPR[key]) return SPR[key]; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(0.3, `rgba(${r},${g},${b},.6)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return (SPR[key] = c); };
     const dust = Array.from({ length: 60 }, (_, i) => { const r = srand(i * 11 + 3); return { x: r(), y: r(), s: r() * 1.6 + 0.4, v: r() * 0.01 + 0.004, p: r() * 6 }; });
     function render2D(dt) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); tops = [];
       if (!state) return;
       // glows: fires, lamps, lanterns (soft additive light on top)
       ctx.globalCompositeOperation = 'lighter';
@@ -841,6 +870,13 @@
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       // dust motes in the lantern light
       for (const d of dust) { d.y -= d.v * dt; if (d.y < 0) d.y = 1; const x = ((d.x + Math.sin(now * 0.3 + d.p) * 0.02 - cam.tx * 0.03) % 1 + 1) % 1 * vw, y = d.y * vh; ctx.fillStyle = `rgba(255,235,200,${0.1 + 0.08 * Math.sin(now * 2 + d.p)})`; ctx.beginPath(); ctx.arc(x, y, d.s, 0, 7); ctx.fill(); }
+      // stair signs first (where they go), so a room plaque slides aside rather than sit under one (Dec 12, 2026)
+      ctx.font = '800 12px Nunito, system-ui, sans-serif';
+      const signs = [];
+      for (const r of state.rooms) if (r.f === floor) for (const s of MM.SIDES) { const k = stairKind(state, r, s); if (!k) continue; const o = state.rooms[r.doors[s]]; const [x, z] = XZ(s, 0.5, k === 'up' ? 0.1 : 0.2); const p = project([r.x + x, LV(r.f) + (k === 'up' ? WH + 0.04 : 0.03) + roomDrop(r), r.y + z]); if (!p) continue; const txt = (k === 'up' ? '▲ ' : '▼ ') + MM.TILES[o.tile].name; const w = ctx.measureText(txt).width + 18; signs.push({ k, o, r, txt, x: p[0], y: p[1], w, box: [p[0] - w / 2, p[1] - 11, w, 22] }); }
+      const over = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
+      // the keys over doors you can open are in the way too (a plaque never sits on a key you need to tap)
+      if (hl && hl.open) for (const r of state.rooms) if (r.f === floor) for (const sd of MM.SIDES) if (r.doors[sd] === 'closed' && hl.open.some(o => o.room === r.id && o.side === sd)) { const [x, z] = XZ(sd, 0.5, WT * 0.5); const p = project([r.x + x, LV(r.f) + WH + 0.08, r.y + z]); if (p) { const ks = clamp(p[2] * 0.13, 20, 34) * 0.8; signs.push({ key: true, box: [p[0] - ks, p[1] - ks, ks * 2, ks * 2] }); } }
       // room plaques (skip any that would land on top of one already drawn)
       const used = [];
       const fs = clamp(13 * Math.sqrt(defaultDist() / cam.dist), 11, 15);
@@ -848,20 +884,30 @@
       for (const r of state.rooms) {
         if (r.f !== floor) continue; const p = project([r.x + 0.27, LV(r.f) + WH + 0.02 + roomDrop(r), r.y + WT * 0.5]); if (!p || p[0] < -60 || p[0] > vw + 60 || p[1] < -20 || p[1] > vh + 20) continue;
         const name = MM.TILES[r.tile].name, w = ctx.measureText(name).width + 18, h = fs * 1.6, box = [p[0] - w / 2, p[1] - h / 2, w, h];
-        if (used.some(u => box[0] < u[0] + u[2] && box[0] + box[2] > u[0] && box[1] < u[1] + u[3] && box[1] + box[3] > u[1])) continue; used.push(box);
+        for (const g of signs) if (over(box, g.box)) box[0] = Math.min(box[0], g.box[0] - w - 4); // slide left of a stair sign
+        if (signs.some(g => over(box, g.box)) || used.some(u => over(box, u))) continue; used.push(box); p[0] = box[0] + w / 2;
         ctx.fillStyle = 'rgba(24,14,8,0.86)'; rr(box[0], box[1], w, h, 5); ctx.fill(); ctx.strokeStyle = 'rgba(232,195,90,0.9)'; ctx.lineWidth = 1.2; ctx.stroke();
         ctx.fillStyle = '#f5e2b0'; ctx.fillText(name, p[0], p[1] + 0.5);
+        tops.push({ kind: 'room', data: { room: r.id }, x0: box[0], y0: box[1], x1: box[0] + w, y1: box[1] + h });
+      }
+      // rooms you can walk to: footprints on a gold disc in the middle of the room
+      if (hl && hl.move && hl.move.length) for (const r of state.rooms) {
+        if (r.f !== floor || !hl.move.includes(r.id)) continue; const p = project([r.x + 0.5, LV(r.f) + 0.02 + roomDrop(r), r.y + 0.5]); if (!p) continue;
+        const R2 = clamp(p[2] * 0.07, 13, 20); ctx.save(); ctx.globalAlpha = 0.82 + 0.18 * Math.sin(now * 4.5);
+        ctx.fillStyle = 'rgba(20,40,60,0.78)'; ctx.beginPath(); ctx.arc(p[0], p[1], R2, 0, 7); ctx.fill(); ctx.strokeStyle = '#9fe3ff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = `${Math.round(R2 * 1.05)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👣', p[0], p[1] + 1); ctx.restore();
+        tops.push({ kind: 'room', data: { room: r.id }, x0: p[0] - R2, y0: p[1] - R2, x1: p[0] + R2, y1: p[1] + R2 });
       }
       // unknown cells: a soft question mark
       ctx.font = `700 ${Math.round(clamp(46 * Math.sqrt(defaultDist() / cam.dist), 26, 64))}px Georgia, serif`;
       const seen = new Set();
       for (const r of state.rooms) if (r.f === floor) for (const s of MM.SIDES) if (r.doors[s] === 'closed') { const nx = r.x + MM.DX[s], ny = r.y + MM.DY[s], k = nx + ',' + ny; if (seen.has(k) || !inBounds(nx, ny) || MM.roomAt(state, nx, ny, floor)) continue; seen.add(k); const p = project([nx + 0.5, LV(floor) + 0.08, ny + 0.5]); if (!p) continue; ctx.fillStyle = `rgba(200,204,255,${0.28 + 0.1 * Math.sin(now * 1.5 + nx + ny)})`; ctx.fillText('?', p[0], p[1]); }
       // stair signs
-      ctx.font = '800 11px Nunito, system-ui, sans-serif';
-      for (const r of state.rooms) if (r.f === floor) for (const s of MM.SIDES) { const k = stairKind(state, r, s); if (!k) continue; const o = state.rooms[r.doors[s]]; const [x, z] = XZ(s, 0.5, k === 'up' ? 0.1 : 0.2); const p = project([r.x + x, LV(r.f) + (k === 'up' ? WH + 0.04 : 0.03) + roomDrop(r), r.y + z]); if (!p) continue; const txt = (k === 'up' ? '▲ ' : '▼ ') + ['Cellar', 'Ground', 'Upper'][o.f]; const w = ctx.measureText(txt).width + 16; ctx.fillStyle = 'rgba(15,10,28,0.85)'; rr(p[0] - w / 2, p[1] - 10, w, 20, 10); ctx.fill(); ctx.strokeStyle = k === 'up' ? '#9fe3ff' : '#ffb36a'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], p[1] + 0.5); }
+      ctx.font = '800 12px Nunito, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const g of signs) { if (g.key) continue; ctx.fillStyle = 'rgba(15,10,28,0.88)'; rr(g.box[0], g.box[1], g.w, 22, 11); ctx.fill(); ctx.strokeStyle = g.k === 'up' ? '#9fe3ff' : '#ffb36a'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(g.txt, g.x, g.y + 0.5); tops.push({ kind: 'stairs', data: { room: g.o.id, from: g.r.id }, x0: g.box[0], y0: g.box[1], x1: g.box[0] + g.w, y1: g.box[1] + 22 }); }
       // keys over doors you can open, and the front door when you can leave
       for (const r of state.rooms) if (r.f === floor) for (const s of MM.SIDES) {
-        if (r.doors[s] === 'closed' && hl && hl.open && hl.open.some(o => o.room === r.id && o.side === s)) { const [x, z] = XZ(s, 0.5, WT * 0.5); const p = project([r.x + x, LV(r.f) + WH + 0.08 + Math.sin(now * 3) * 0.015, r.y + z]); if (p) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = p[2] * 0.18; ctx.globalAlpha = 0.7; ctx.drawImage(sprite('lamp', 255, 210, 120), p[0] - g, p[1] - g, g * 2, g * 2); ctx.restore(); ART.drawKey(ctx, p[0], p[1], clamp(p[2] * 0.13, 20, 34)); } }
+        if (r.doors[s] === 'closed' && hl && hl.open && hl.open.some(o => o.room === r.id && o.side === s)) { const [x, z] = XZ(s, 0.5, WT * 0.5); const p = project([r.x + x, LV(r.f) + WH + 0.08 + Math.sin(now * 3) * 0.015, r.y + z]); if (p) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = p[2] * 0.18; ctx.globalAlpha = 0.7; ctx.drawImage(sprite('lamp', 255, 210, 120), p[0] - g, p[1] - g, g * 2, g * 2); ctx.restore(); const ks = clamp(p[2] * 0.13, 20, 34); ART.drawKey(ctx, p[0], p[1], ks); tops.push({ kind: 'door', data: { room: r.id, side: s }, x0: p[0] - ks * 0.6, y0: p[1] - ks * 0.6, x1: p[0] + ks * 0.6, y1: p[1] + ks * 0.6 }); } }
       }
       if (floor === 1) { const p = project([0.5, 0.02, 1.62]); if (p) { ctx.font = 'italic 13px Georgia, serif'; ctx.fillStyle = 'rgba(230,226,255,0.7)'; ctx.fillText('the front steps', p[0], p[1]); } }
       // chest numbers
@@ -872,7 +918,7 @@
         const pp = pawnPos[p0.id]; if (!pp || pp.f !== floor || pp.alpha < 0.3) continue; const [x, y, z] = W3(pp.x, pp.y, pp.f); const p = project([x, y + (pp.lift || 0), z]); if (!p) continue;
         ctx.globalAlpha = pp.alpha; ctx.font = '800 11px Nunito, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const tw = ctx.measureText(p0.name).width + 16; let ty = p[1] + Math.max(10, p[2] * 0.11);
-        for (let k = 0; k < 4 && tags.some(u => Math.abs(u[0] - p[0]) < (u[1] + tw) / 2 && Math.abs(u[2] - ty) < 18); k++) ty += 19; tags.push([p[0], tw, ty]);
+        for (let k = 0; k < 5 && (tags.some(u => Math.abs(u[0] - p[0]) < (u[1] + tw) / 2 && Math.abs(u[2] - ty) < 18) || signs.some(g => over([p[0] - tw / 2, ty, tw, 17], g.box))); k++) ty += 19; tags.push([p[0], tw, ty]);
         ctx.fillStyle = 'rgba(12,8,24,0.84)'; rr(p[0] - tw / 2, ty, tw, 17, 8.5); ctx.fill(); ctx.fillStyle = MM.PETS[p0.pet].color; ctx.beginPath(); ctx.arc(p[0] - tw / 2 + 7, ty + 8.5, 3, 0, 7); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.fillText(p0.name, p[0] + 3, ty + 9);
         if (p0.carrying != null) { const q = project([x, y + 0.2, z]); if (q) badge(q[0] - q[2] * 0.08, q[1], p0.carrying + 1); }
@@ -937,35 +983,114 @@
     }
 
     // ---------- taps: ray-picked against the board ----------
+    // Dec 12, 2026 (Andy: "The rooms are often too small and difficult to click on what I want"). Every target has a
+    // core (where it is drawn on screen) and a zone: the core grown to at least 44 x 44 px plus a little slack, so a
+    // near miss still counts. Hits come back with their distance from the finger (0 on the core): the UI then picks the
+    // one the current step needs, and asks with a small chooser when two of them could be meant.
+    const ZONE = 44, SLACK = 12;
+    // a 3D box on screen: the outline of its 8 corners (a convex hull, tighter than its bounding box)
+    function hull(P) { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], hi = []; for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); } return lo.slice(0, -1).concat(hi.slice(0, -1)); }
+    function boxScreen(b) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, d = 0; const P = [];
+      for (const X of [b[0], b[3]]) for (const Y of [b[1], b[4]]) for (const Z of [b[2], b[5]]) { const p = project([X, Y, Z]); if (!p) return null; P.push([p[0], p[1]]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); d += p[3]; }
+      return { x0, y0, x1, y1, d: d / 8, poly: hull(P) };
+    }
+    function quadScreen(q, y) { const P = [[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]].map(([x, z]) => project([x, y, z])); return P.some(p => !p) ? null : P; }
+    function inPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+    function polyDist(P, x, y) { let m = 1e9; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[j], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / L, 0, 1); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); } return m; }
+    // every target on screen with its core box (for tests and the chooser's ring), the zone is ZONE/SLACK around it
+    function screenTargets() {
+      const out = [];
+      for (const t of targets) {
+        if (t.box) { const b = boxScreen(t.box); if (b) out.push({ kind: t.kind, data: t.data, poly: b.poly, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, depth: b.d }); }
+        else if (t.plane) { const P = quadScreen(t.plane, t.y); if (P) out.push({ kind: t.kind, data: t.data, poly: P, x0: Math.min(...P.map(p => p[0])), y0: Math.min(...P.map(p => p[1])), x1: Math.max(...P.map(p => p[0])), y1: Math.max(...P.map(p => p[1])), depth: 99 }); }
+      }
+      // labels and icons drawn on top (stair signs, keys on doors, room plaques, 👣): their own screen boxes, on top
+      for (const t of tops) { const cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2, hw = Math.max(23, (t.x1 - t.x0) / 2), hh = Math.max(23, (t.y1 - t.y0) / 2); out.push(Object.assign({ top: true, depth: -1 }, t, { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh })); } // an icon on top hits over 44 x 44 px at least
+      return out;
+    }
     function hit(sx, sy) {
       const pri = { door: 6, front: 6, stairs: 5, chest: 5, passage: 4, obj: 3, pawn: 2, room: 1 };
       const out = [];
-      for (const t of targets) {
-        if (t.box) {
-          const b = t.box; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, d = 0, ok = true;
-          for (const X of [b[0], b[3]]) for (const Y of [b[1], b[4]]) for (const Z of [b[2], b[5]]) { const p = project([X, Y, Z]); if (!p) { ok = false; break; } x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); d += p[3]; }
-          if (!ok) continue;
-          const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = Math.max((x1 - x0) / 2, 20), hh = Math.max((y1 - y0) / 2, 20);
-          if (Math.abs(sx - cx) <= hw && Math.abs(sy - cy) <= hh) out.push({ kind: t.kind, data: t.data, d: d / 8 });
-        } else if (t.plane) { const P = onPlane(sx, sy, t.y); if (P && P[0] >= t.plane[0] && P[0] <= t.plane[2] && P[2] >= t.plane[1] && P[2] <= t.plane[3]) out.push({ kind: t.kind, data: t.data, d: 99 }); }
+      for (const t of screenTargets()) {
+        const w = t.x1 - t.x0, h = t.y1 - t.y0, cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2;
+        let d;
+        if (t.poly) d = inPoly(t.poly, sx, sy) ? 0 : polyDist(t.poly, sx, sy);
+        else d = Math.hypot(Math.max(0, Math.abs(sx - cx) - w / 2), Math.max(0, Math.abs(sy - cy) - h / 2));
+        const reach = SLACK + Math.max(0, (ZONE - Math.min(w, h)) / 2);
+        if (d > reach) continue;
+        out.push({ kind: t.kind, data: t.data, d: Math.round(d * 10) / 10, w: Math.round(w), h: Math.round(h), cx, cy, depth: t.depth, top: !!t.top });
       }
-      return out.sort((a, b) => pri[b.kind] - pri[a.kind] || a.d - b.d);
+      return out.sort((a, b) => (a.d > 0) - (b.d > 0) || (b.top && !b.d) - (a.top && !a.d) || pri[b.kind] - pri[a.kind] || a.d - b.d || a.depth - b.depth);
     }
-    let down = null, pinch = null; const pts = new Map();
+    // ---------- touch and mouse (the Iron Fronts way, Dec 12, 2026) ----------
+    // On touch the house follows the fingers directly: one finger slides it (the floor under the finger stays under it),
+    // a pinch zooms around the point between the fingers and never turns or tilts it, a double-tap on empty floor zooms
+    // in there. A pinch, a slide, the finger left over after a pinch and a double-tap's second tap are never taps.
+    // A mouse drags to turn the house (right- or shift-drag slides it) and the wheel zooms around the pointer.
+    let down = null, pinch = null, lastTap = null, quiet = 0; const pts = new Map();
     const local = e => { const r = ov.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const clampPan = () => { const B = MM.BOUNDS; cam.t.tx = clamp(cam.t.tx, B.x0 - 0.5, B.x1 + 1.5); cam.t.tz = clamp(cam.t.tz, B.y0 - 0.5, B.y1 + 2.2); };
-    const zoomTo = d => { cam.userZoomed = true; cam.t.dist = clamp(d, 0.9, 11); };
-    const panBy = (dx, dy) => { cam.follow = false; const s = cam.dist * 0.0016 * (700 / Math.max(400, vh)), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.t.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.t.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
+    // px per world unit at the point the camera looks at, for a camera distance d
+    const pxPerUnit = d => vh / (2 * d * Math.tan(fovy / 2));
+    // zoom limits: never so far out that a room is under 64 px across, never closer than a room filling ~1.6 screens
+    const maxDist = () => clamp(vh / (2 * Math.tan(fovy / 2) * 64), 2, 14), minDist = () => clamp(vh / (2 * Math.tan(fovy / 2) * Math.max(vw, vh) * 1.6), 0.35, 1.2);
+    const snap = () => { Object.assign(cam, { yaw: cam.t.yaw, pitch: cam.t.pitch, dist: cam.t.dist, tx: cam.t.tx, tz: cam.t.tz }); cam.ty = cam.t.ty = LV(floor); updateCam(0); };
+    const zoomTo = d => { cam.userZoomed = true; cam.t.dist = clamp(d, minDist(), maxDist()); };
+    const panBy = (dx, dy) => { cam.follow = false; const s = 1 / pxPerUnit(cam.dist), c = Math.cos(cam.yaw), si = Math.sin(cam.yaw); cam.t.tx -= dx * c * s + dy * si * s / Math.max(0.5, Math.sin(cam.pitch)); cam.t.tz += dx * si * s - dy * c * s / Math.max(0.5, Math.sin(cam.pitch)); clampPan(); };
+    const groundUnder = (sx, sy) => onPlane(sx, sy, LV(floor));
+    // slide the camera (no turn, no tilt) so that floor point G sits under screen point (sx, sy)
+    function anchor(G, sx, sy) { for (let k = 0; k < 2; k++) { snap(); const H = onPlane(sx, sy, G[1]); if (!H) return; cam.t.tx += G[0] - H[0]; cam.t.tz += G[2] - H[2]; clampPan(); } snap(); }
+    function zoomAt(sx, sy, f) { snap(); const G = groundUnder(sx, sy); zoomTo(cam.t.dist / f); cam.follow = false; if (G) anchor(G, sx, sy); else snap(); }
+    const startPinch = () => { const ids = [...pts.keys()].slice(0, 2), [a, b] = ids.map(i => pts.get(i)), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; cam.follow = false; snap(); pinch = { ids, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), dist: cam.t.dist, G: groundUnder(m[0], m[1]) }; };
     ov.addEventListener('contextmenu', e => e.preventDefault());
-    ov.addEventListener('pointerdown', e => { pts.set(e.pointerId, local(e)); try { ov.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, dist: cam.t.dist, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; down = null; return; } const [sx, sy] = local(e); down = { x: sx, y: sy, lx: sx, ly: sy, moved: false, pan: e.button === 2 || e.shiftKey }; });
+    ov.addEventListener('pointerdown', e => {
+      const q = local(e); if (e.isPrimary && pts.size) { pts.clear(); pinch = null; down = null; } // a new gesture: forget fingers whose lift was lost
+      pts.set(e.pointerId, q); try { ov.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+      if (pts.size === 2) { down = null; lastTap = null; startPinch(); return; }
+      if (pts.size > 2) return;
+      const touch = e.pointerType !== 'mouse';
+      down = { x: q[0], y: q[1], lx: q[0], ly: q[1], moved: false, touch, pan: touch || e.button === 2 || e.shiftKey, G: null };
+    });
     ov.addEventListener('pointermove', e => {
       const [sx, sy] = local(e); if (pts.has(e.pointerId)) pts.set(e.pointerId, [sx, sy]);
-      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomTo(pinch.dist * pinch.d / d); panBy(m[0] - pinch.m[0], m[1] - pinch.m[1]); pinch.m = m; return; }
-      if (down) { if (!down.moved && Math.abs(sx - down.x) + Math.abs(sy - down.y) > (e.pointerType === 'touch' ? 12 : 7)) down.moved = true; if (down.moved) { const dx = sx - down.lx, dy = sy - down.ly; if (down.pan) panBy(dx, dy); else { cam.t.yaw -= dx * 0.008; cam.t.pitch = clamp(cam.t.pitch + dy * 0.005, 0.38, 1.45); } } down.lx = sx; down.ly = sy; }
+      if (pinch) {
+        if (!pinch.ids.every(i => pts.has(i))) return;
+        const [a, b] = pinch.ids.map(i => pts.get(i)), d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        zoomTo(pinch.dist * pinch.d / d); if (pinch.G) anchor(pinch.G, m[0], m[1]); else snap(); return;
+      }
+      if (!down) return;
+      if (!down.moved && Math.hypot(sx - down.x, sy - down.y) > (down.touch ? 10 : 6)) { down.moved = true; cam.follow = false; if (down.pan) { snap(); down.G = groundUnder(down.x, down.y); } }
+      if (down.moved) {
+        if (down.pan) { if (down.G) anchor(down.G, sx, sy); else { panBy(sx - down.lx, sy - down.ly); snap(); } }
+        else { cam.t.yaw -= (sx - down.lx) * 0.008; cam.t.pitch = clamp(cam.t.pitch + (sy - down.ly) * 0.005, 0.38, 1.45); }
+      }
+      down.lx = sx; down.ly = sy;
     });
-    ov.addEventListener('pointerup', e => { pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) pinch = null; down = null; return; } const d = down; down = null; if (!d || d.moved) return; const [sx, sy] = local(e); hooks.onTap && hooks.onTap(hit(sx, sy), e); });
-    ov.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; down = null; });
-    ov.addEventListener('wheel', e => { e.preventDefault(); zoomTo(cam.t.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (pinch) {
+        if (pinch.ids.includes(e.pointerId)) {
+          pinch = null; quiet = performance.now() + 350; lastTap = null;
+          // one finger left: it carries on sliding from where it is (never a tap)
+          if (pts.size === 1) { const q = [...pts.values()][0]; snap(); down = { x: q[0], y: q[1], lx: q[0], ly: q[1], moved: true, touch: true, pan: true, cancel: true, G: groundUnder(q[0], q[1]) }; } else down = null;
+        }
+        return;
+      }
+      if (pts.size) return;
+      const d = down; down = null;
+      if (!d || d.cancel || e.type === 'pointercancel') return;
+      if (d.moved) { quiet = performance.now() + 250; lastTap = null; return; }
+      const [sx, sy] = local(e), now2 = performance.now();
+      if (now2 < quiet) return;
+      // a double-tap on something that did nothing (empty floor, a look) zooms in two times there
+      if (d.touch && lastTap && now2 - lastTap.t < 450 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 34) { lastTap = null; quiet = now2 + 300; if (hooks.onDoubleTap) hooks.onDoubleTap(); zoomAt(sx, sy, 2); return; }
+      const acted = hooks.onTap ? hooks.onTap(hit(sx, sy), e) : false;
+      lastTap = d.touch && !acted ? { t: now2, x: sx, y: sy } : null;
+    };
+    ov.addEventListener('pointerup', up);
+    ov.addEventListener('pointercancel', up);
+    ov.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); zoomAt(sx, sy, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0012))); }, { passive: false });
     root.addEventListener('resize', resize); if (root.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);
     resize(); root.requestAnimationFrame(frame);
 
@@ -973,10 +1098,11 @@
       is3D: true,
       reset() { aim = null; skipAll = false; state = null; me = null; hl = null; for (const o of [pawnPos, reveal, doorAnim, landed, bubbles, wobble]) for (const k in o) delete o[k]; for (const k in rooms3) { freeMesh(rooms3[k].solid); freeMesh(rooms3[k].glow); freeMesh(rooms3[k].floor); delete rooms3[k]; } particles.length = 0; cards.length = 0; looking = null; keyFly = null; marks = []; cam.follow = true; },
       setState, setHighlights(h) { hl = h || null; }, focus, focusRoom, busy: pawnsBusy, intent, then, skip, beat: () => aim && aim.stage, beatDone: () => { const pp = aim && pawnPos[aim.pid]; return !!(pp && pp.step && pp.step.dur != null && pp.st >= pp.step.dur); }, say, doorWalk, search, tryKey, setFloor, get floor() { return floor; }, burst, burstAtPawn, resize,
-      zoom(f) { zoomTo(cam.t.dist / f); },
+      zoom(f) { zoomTo(cam.t.dist / f); cam.follow = false; },
       rotate(d) { cam.t.yaw += d; },
       tiltNext() { tilt = (tilt + 1) % PITCH.length; cam.t.pitch = PITCH[tilt]; return tilt; },
       recenter() { cam.follow = true; cam.userZoomed = false; cam.t.dist = defaultDist(); cam.t.pitch = PITCH[tilt = 1]; if (state) focus(hooks.focusPid ? hooks.focusPid() : state.turn, true); },
+      zoomAt, roomPx: () => pxPerUnit(cam.t.dist), screenTargets,
       get follow() { return cam.follow; },
       // where a room or an explorer is on screen (the guided tour's spotlight and the resource beats), or null off this floor
       roomScreen(id) { const r = state && state.rooms[id]; if (!r || r.f !== floor) return null; const p = project([r.x + 0.5, LV(r.f) + 0.05, r.y + 0.5]); return p ? { x: p[0], y: p[1] } : null; },

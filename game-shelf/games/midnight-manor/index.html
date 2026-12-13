@@ -78,8 +78,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .foot{margin-top:16px;display:flex;gap:10px;justify-content:center}
 
 /* ---------- game layout ---------- */
-#game{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
-#topbar,#stage,#dock{min-width:0}
+#game{position:fixed;inset:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#topbar{grid-row:1;grid-column:1}#rail{grid-row:2;grid-column:1}#stage{grid-row:3;grid-column:1}#dock{grid-row:4;grid-column:1}
+#topbar,#stage,#dock,#rail{min-width:0}
 #topbar{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--sat)) 10px 8px;background:linear-gradient(180deg,rgba(11,10,28,.98),rgba(11,10,28,.75));z-index:3;box-shadow:0 1px 0 rgba(227,185,91,.25)}
 .brand{font-family:var(--display);font-size:16px;color:var(--gold);white-space:nowrap;margin-right:4px}
 #players{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
@@ -91,12 +92,26 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .pchip .chest{color:var(--gold2)}
 #stage{position:relative;overflow:hidden;z-index:1}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#floors{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
-.fbtn{border:0;border-radius:12px;padding:6px 9px;font-weight:800;font-size:11.5px;background:rgba(14,10,30,.82);box-shadow:0 0 0 1px rgba(255,255,255,.12);display:flex;align-items:center;gap:6px;backdrop-filter:blur(6px)}
+/* the map rail (Dec 12, 2026): floor buttons and camera buttons sit in their own strip beside the house, never on it */
+#rail{display:flex;align-items:center;gap:6px;padding:4px 8px;z-index:2;background:linear-gradient(180deg,rgba(17,13,38,.96),rgba(12,10,28,.96));box-shadow:0 1px 0 rgba(227,185,91,.16)}
+#floors{display:flex;flex-direction:row;gap:4px}
+.fbtn{border:0;border-radius:12px;min-height:44px;min-width:58px;padding:3px 7px;font-weight:800;font-size:12px;line-height:1.1;background:rgba(255,255,255,.05);box-shadow:0 0 0 1px rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.fbtn .fl{display:flex;align-items:center;gap:4px}.fbtn .n{opacity:.65;font-size:11px}
+.fbtn .fn{white-space:nowrap}
 .fbtn.on{background:linear-gradient(180deg,#ffe39a,#c9922e);color:#2a1606;box-shadow:0 0 0 1px #6e4a10}
-.fbtn .dots{display:flex;gap:2px}.fbtn .dots i{width:7px;height:7px;border-radius:50%;display:block}
-#camBtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
-#ticker{position:absolute;left:10px;right:10px;bottom:10px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:2;background:rgba(14,10,30,.82);border-radius:14px;padding:8px 14px;font-size:13px;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.1);backdrop-filter:blur(6px);text-align:center;transition:opacity .3s}
+.fbtn .dots{display:flex;gap:2px;min-height:6px}.fbtn .dots i{width:6px;height:6px;border-radius:50%;display:block}
+#camBtns{display:flex;flex-direction:row;gap:4px;margin-left:auto}
+#rail .iconbtn{width:44px;height:44px}
+#tapPick{position:absolute;z-index:7;min-width:220px;max-width:calc(100% - 16px);background:linear-gradient(170deg,#2c1f52,#1a1236);border-radius:16px;padding:6px;box-shadow:0 0 0 1px var(--line),0 16px 40px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:4px;animation:pop .2s cubic-bezier(.2,1.3,.4,1)}
+#tapPick .pq{font:700 13px var(--body);color:var(--muted);padding:4px 8px 2px}
+#tapPick button{display:flex;align-items:center;gap:10px;min-height:46px;border:0;border-radius:12px;padding:6px 12px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(227,185,91,.35);font:800 15px var(--body);text-align:left;color:var(--ink)}
+#tapPick button:hover{background:rgba(227,185,91,.2)}
+#tapPick button .ic{font-size:20px;width:26px;text-align:center}
+#tapPick button small{display:block;font-weight:600;color:var(--muted);font-size:12px}
+#tapPick .cx{background:transparent;box-shadow:none;color:var(--muted);justify-content:center;font-size:14px;min-height:44px}
+#tapRing{position:absolute;z-index:6;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px var(--gold2),0 0 18px 4px rgba(255,214,120,.45)}
+#ticker{position:absolute;left:10px;right:10px;bottom:10px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:2;background:rgba(14,10,30,.82);border-radius:14px;padding:8px 14px;font-size:13px;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.1);backdrop-filter:blur(6px);text-align:center;transition:opacity .6s;pointer-events:none;opacity:0}
+#ticker.show{opacity:1}#ticker:empty{display:none}
 #turnBanner{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;padding:6px 16px 6px 6px;border-radius:99px;background:linear-gradient(180deg,rgba(40,28,72,.97),rgba(22,15,42,.97));box-shadow:0 0 0 2px var(--c,#e3b95b),0 10px 30px rgba(0,0,0,.5);font-family:var(--head);font-size:17px;color:var(--gold2);opacity:0;pointer-events:none;white-space:nowrap}
 #turnBanner img{width:38px;height:38px}
 #turnBanner.show{animation:bannerIn 2.2s ease both}
@@ -141,11 +156,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 /* side panel on wide screens */
 #side{display:none}
 @media (min-width: 980px){
-  #game{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr) auto}
+  #game{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto auto minmax(0,1fr) auto}
   #topbar{grid-column:1/3}
-  #stage{grid-column:1;grid-row:2}
-  #dock{grid-column:1;grid-row:3}
-  #side{display:flex;flex-direction:column;grid-column:2;grid-row:2/4;background:rgba(14,10,30,.92);box-shadow:-1px 0 0 rgba(227,185,91,.25);overflow:hidden}
+  #rail{grid-column:1;grid-row:2}
+  #stage{grid-column:1;grid-row:3}
+  #dock{grid-column:1;grid-row:4}
+  #side{display:flex;flex-direction:column;grid-column:2;grid-row:2/5;background:rgba(14,10,30,.92);box-shadow:-1px 0 0 rgba(227,185,91,.25);overflow:hidden}
   #side h4{font-family:var(--head);color:var(--gold);font-size:16px;margin:14px 14px 8px}
   #logList{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
   .logLine{font-size:13px;line-height:1.35;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
@@ -204,6 +220,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 #coachLine{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}
 #coachLine .go2{flex:1;min-width:0;border:0;text-align:left;border-radius:12px;padding:6px 12px;min-height:44px;background:linear-gradient(90deg,rgba(227,185,91,.24),rgba(227,185,91,.06));box-shadow:inset 3px 0 0 var(--gold);font:700 14px/1.3 var(--body);color:var(--ink)}
 #coachLine .x,#coachLine .cmp{border:0;width:44px;min-height:44px;border-radius:12px;background:rgba(255,255,255,.06);color:var(--muted);font-weight:800;font-size:17px;flex:none}
+#coachLine.wait{opacity:.45;pointer-events:none}
 #away{background:rgba(143,227,255,.08);box-shadow:inset 3px 0 0 var(--cyan);border-radius:12px;padding:0 4px 6px 12px;margin-bottom:6px;font-size:13px}
 #away h5{display:flex;align-items:center;margin:0;font:700 14px var(--head);color:var(--cyan)}#away h5 span{flex:1}
 #away h5 button{border:0;background:transparent;color:var(--muted);width:44px;height:44px;font-weight:800;font-size:15px}
@@ -244,6 +261,28 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 /* iPhone Safari: size to the area it really draws (set by the script below the styles) */
 #game{bottom:auto;height:100vh;height:var(--appH,100dvh)}
 @media (max-width: 440px){ .brand{display:none} #topbar{gap:6px;padding-left:8px;padding-right:8px} }
+/* phones held upright: a smaller hand so the house gets the room (Dec 12, 2026) */
+@media (max-width: 640px) and (orientation: portrait){
+  #rail{padding:3px 6px;gap:4px} #rotL,#tiltBtn{display:none!important}
+  #hand{min-height:100px;padding-top:6px;gap:6px} .card{width:66px;height:92px} .card img{width:50px;height:50px;margin-top:8px} .card .em{font-size:30px;margin-top:12px} .card .num{top:22px;font-size:22px} .card .nm{font-size:9px;padding-bottom:7px}
+  #dock{padding-top:6px} #coachLine{margin-bottom:4px}
+}
+/* phones held sideways: the map rail on the left, the house in the middle with the whole height, the panel as a side column */
+@media (orientation: landscape) and (max-height: 520px){
+  #game{grid-template-columns:56px minmax(0,1fr) minmax(300px,38vw);grid-template-rows:auto minmax(0,1fr)}
+  #topbar{grid-column:3;grid-row:1;padding-top:6px;padding-bottom:6px}
+  #rail{grid-column:1;grid-row:1/3;flex-direction:column;justify-content:flex-start;padding:6px 6px calc(6px + var(--sab));gap:6px;box-shadow:1px 0 0 rgba(227,185,91,.16);overflow-y:auto;scrollbar-width:none}
+  #floors{flex-direction:column} .fbtn{min-width:44px;width:44px;padding:3px 2px;font-size:11px}
+  #camBtns{flex-direction:column;margin-left:0;margin-top:auto}
+  #tiltBtn,#rotL{display:none!important} .fbtn{font-size:10.5px} .fbtn .rw{display:none}
+  #stage{grid-column:2;grid-row:1/3}
+  #dock{grid-column:3;grid-row:2;overflow-y:auto;box-shadow:-1px 0 0 rgba(227,185,91,.25)}
+  #side{display:none!important}
+  .brand{display:none} #players{gap:4px;flex-wrap:wrap;overflow:visible} .pchip{padding:2px 8px 2px 2px;font-size:11px}.pchip img{width:24px;height:24px} #topbar .iconbtn{width:40px;height:40px}
+  #dock.coachOn #hint{display:none}
+  #hand{min-height:100px;padding-top:6px} .card{width:66px;height:92px} .card img{width:50px;height:50px;margin-top:8px} .card .em{font-size:30px;margin-top:12px} .card .num{top:22px;font-size:22px} .card .nm{font-size:9px;padding-bottom:7px}
+  #toasts{bottom:10px}
+}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 
@@ -311,10 +350,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     <button class="iconbtn" id="pauseBtn" title="Pause" aria-label="Pause">⏸️</button>
     <button class="iconbtn" id="menuBtn" title="Menu" aria-label="Menu">☰</button>
   </div>
+  <div id="rail" aria-label="Map controls">
+    <div id="floors"></div>
+    <div id="camBtns"><button class="iconbtn" id="zIn" title="Zoom in" aria-label="Zoom in">＋</button><button class="iconbtn" id="zOut" title="Zoom out" aria-label="Zoom out">－</button><button class="iconbtn hidden" id="rotL" title="Turn the house left" aria-label="Turn left">⟲</button><button class="iconbtn hidden" id="rotR" title="Turn the house right" aria-label="Turn right">⟳</button><button class="iconbtn hidden" id="tiltBtn" title="Tilt the view" aria-label="Tilt the view">📐</button><button class="iconbtn" id="recenter" title="Fit my area: your room and where you can go" aria-label="Fit my area">🎯</button></div>
+  </div>
   <div id="stage">
     <canvas id="cv"></canvas>
-    <div id="floors"></div>
-    <div id="camBtns"><button class="iconbtn" id="zIn" title="Zoom in" aria-label="Zoom in">＋</button><button class="iconbtn" id="zOut" title="Zoom out" aria-label="Zoom out">－</button><button class="iconbtn hidden" id="rotL" title="Turn the house left" aria-label="Turn left">⟲</button><button class="iconbtn hidden" id="rotR" title="Turn the house right" aria-label="Turn right">⟳</button><button class="iconbtn hidden" id="tiltBtn" title="Tilt the view" aria-label="Tilt the view">📐</button><button class="iconbtn" id="recenter" title="Find my explorer" aria-label="Find my explorer">🎯</button></div>
     <div id="ticker"></div>
     <div id="turnBanner" aria-live="polite"></div>
     <div id="toasts"></div>
@@ -346,12 +387,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <script src="engine.js"></script>
 <script src="help.js"></script>
 <script src="art.js"></script>
-<script src="render.js"></script>
-<script src="render3d.js"></script>
+<script src="render.js?v=20261212"></script>
+<script src="render3d.js?v=20261212"></script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
-<script src="ui.js"></script>
+<script src="ui.js?v=20261212"></script>
 <script src="../../arcade-report.js"></script>
 <script src="lobby.js"></script>
 </body>
