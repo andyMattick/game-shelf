@@ -100,6 +100,22 @@ revoke all on function public.arcade_top(text, boolean, integer) from public;
 grant execute on function public.arcade_report(jsonb) to anon, authenticated;
 grant execute on function public.arcade_top(text, boolean, integer) to anon, authenticated;
 
+-- Game Shelf: per-game play counts for the shelf boxes ("👥 7 · 2 h ago").
+-- Read-only. Returns totals only: no names and no device ids leave the database.
+create or replace function public.arcade_game_stats()
+returns table (game text, players bigint, matches bigint, last_played timestamptz, week bigint)
+language sql stable security definer set search_path = public as $$
+  select a.game,
+         count(distinct a.player_key)                                                   as players,
+         count(distinct a.match_id)                                                     as matches,
+         max(a.created_at)                                                              as last_played,
+         count(distinct a.match_id) filter (where a.created_at > now() - interval '7 days') as week
+    from public.arcade_results a
+   group by a.game;
+$$;
+revoke all on function public.arcade_game_stats() from public;
+grant execute on function public.arcade_game_stats() to anon, authenticated;
+
 -- ============ Open games list ============
 -- Rooms waiting for players whose host chose to list them (doc.open). Only names and seat counts come back,
 -- never the players' device ids. A room drops off after 15 quiet minutes; the host's screen refreshes it while it waits.
