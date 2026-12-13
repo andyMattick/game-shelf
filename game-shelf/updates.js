@@ -121,6 +121,10 @@ window.ARCADE_UPDATES = {
  "jesse-james": [
   {
    "date": "2026-12-13",
+   "text": "Witness reports in towns, a newspaper that names the robbers, tracked riders, the whole band recognized after a robbery (Gang v Gang)"
+  },
+  {
+   "date": "2026-12-13",
    "text": "The rob button comes first on phones, a job card with each rider's bags, job luck, jail and jailbreaks (Gang v Gang)"
   },
   {
@@ -432,4 +436,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"treasure-chase":3,"frame-job":1,"state-of-the-onion":2,"lanternmoor":10,"castle-siege":3,"breach-line":5,"outlaw-trail":6,"jesse-james":7,"iron-fronts":8,"last-stand":11,"rebels-redcoats":5,"spirit-76":4,"iron-veil":4,"legions-of-rome":20,"silent-deep":3,"sky-aces":5,"midnight-manor":5,"rust-runners":4,"strata-strike":4,"end-of-track":3,"last-fleet":7,"wanderdisc":2,"pinwheel":28};
+window.ARCADE_VERSIONS = {"treasure-chase":3,"frame-job":1,"state-of-the-onion":2,"lanternmoor":10,"castle-siege":3,"breach-line":5,"outlaw-trail":6,"jesse-james":8,"iron-fronts":8,"last-stand":11,"rebels-redcoats":5,"spirit-76":4,"iron-veil":4,"legions-of-rome":20,"silent-deep":3,"sky-aces":5,"midnight-manor":5,"rust-runners":4,"strata-strike":4,"end-of-track":3,"last-fleet":7,"wanderdisc":2,"pinwheel":28};

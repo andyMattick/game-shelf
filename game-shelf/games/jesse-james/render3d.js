@@ -626,6 +626,8 @@
       } else if (e.kind === 'caught' && GG()) {
         step({ kind: 'caught', dur: dur('caught'), start() { seqLog(e, 'caught'); cam.user = 0; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(GHm().caughtText(e, st)); for (const r of e.who) { disp[100 + r] = null; delete anim[100 + r]; } hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
         if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} (stop ${e.jesseAt}) right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'witness' && GG()) { // a lawman's witnesses (Andy, Dec 13): the town, then an arrow each way they rode
+        step({ kind: 'show', dur: dur('show') * 0.8, start() { seqLog(e, 'witness'); cap(GHm().witnessText(e, st) + '.'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'over' && GG()) {
         step({ kind: 'over', dur: 0.3, start() {}, tick() {}, end() {} });
       } else if (e.kind === 'caught' || e.kind === 'trapped') {

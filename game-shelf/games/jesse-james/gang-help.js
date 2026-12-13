@@ -37,6 +37,33 @@
     if (b.ok) return `🔓 Jailbreak at ${STOP[b.at].name}! ${names(v, b.freed)} ${b.freed.length === 1 ? 'is' : 'are'} out and riding with you (recognized).`;
     return `🔒 The jailbreak at ${STOP[b.at].name} failed${b.caught && b.caught.length ? `: ${names(v, b.caught)} ${b.caught.length === 1 ? 'was' : 'were'} caught and locked up too` : ': the deputies drove you off'}.`;
   }
+  // the posse's news (Andy, Dec 13): witnesses in towns, a newspaper that names the robbers, the riders being tracked
+  const DIRW = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  const AGO = a => (a <= 0 ? 'this round' : a === 1 ? 'last round' : `${a} rounds ago`);
+  function witnessText(w, v) {
+    const who = v.pieces[w.piece] ? v.pieces[w.piece].short : 'A lawman';
+    if (!w.reports.length) return `${who} asked around ${STOP[w.at].name}: nobody saw riders lately`;
+    return `👀 Witnesses at ${STOP[w.at].name} tell ${who}: ` + w.reports.map(x => `${x.n === 1 ? 'a rider' : x.n + ' riders'} rode out ${DIRW[x.dir]} ${AGO(x.ago)}`).join('; ');
+  }
+  function gazette(e, v) {
+    const items = [];
+    for (const x of e.robs) {
+      const j = G.jobAt(v, x.stop), nmz = (x.who || []).map(r => v.gang[r].name);
+      const head = `${nmz.length ? (nmz.includes('Jesse James') ? 'JESSE JAMES' : 'JAMES GANG') : 'BANDITS'} HIT THE ${(JOBWORD[j ? j.kind : 'bank'] || 'job').toUpperCase()} AT ${STOP[x.stop].name.toUpperCase()}`;
+      const body = `${nmz.length ? `Witnesses name ${names(v, x.who)}.` : `A crew of ${x.crew}.`} ${x.bags ? `${plural(x.bags, 'bag')} of money taken` : 'They rode off with nothing'}${x.full != null && x.bags > x.full ? ' (it was payroll day)' : ''}.${x.jailed ? ` ${x.jailed === 1 ? 'One of them was' : x.jailed + ' of them were'} jailed on the spot.` : ''} The robbers are being tracked: their rides show in the travel log with their names.`;
+      items.push({ head, body });
+    }
+    for (const t of jailNews(e, v)) items.push({ head: null, body: t.replace(/^[^ ]+ /, '') });
+    if (e.track && e.track.length) { const sh = e.track.filter(r => !e.robs.some(x => (x.who || []).includes(r))); if (sh.length) items.push({ head: 'A RIDER RECOGNIZED', body: `${names(v, sh)} was recognized in the show-yourself round. ${sh.length === 1 ? 'He is' : 'They are'} being tracked now.` }); }
+    if (e.cold && e.cold.length) items.push({ head: 'THE TRAIL GOES COLD', body: `${names(v, e.cold)} changed clothes and horses: no longer tracked.` });
+    return items;
+  }
+  function trackedLines(v) {
+    const T = v.tracked || {}, out = [];
+    for (const k of Object.keys(T)) { const r = +k; let last = null; for (let i = v.log.length - 1; i >= 0 && !last; i--) { const x = v.log[i].rides.find(y => y.who === r); if (x) last = { slot: v.log[i].slot, x }; }
+      out.push({ r, name: v.gang[r].short, until: T[k].until, last, text: `🔎 ${v.gang[r].short}: ${last ? `${G.describeRide(Object.assign({}, last.x, { who: null }))} in round ${last.slot}` : 'just recognized'} · tracked until round ${T[k].until}` }); }
+    return out;
+  }
   function jailNews(e, v) {
     const out = [];
     for (const x of e.jailed || []) out.push(`🔒 ${v.gang[x.r].name} is locked up in the ${STOP[x.at].name} jail${x.jesse ? '. Jesse James is behind bars!' : ''}`);
@@ -68,6 +95,7 @@
     if (sec.carry[r]) bits.push(`💰 carries ${plural(sec.carry[r], 'bag')}`);
     bits.push(sec.dest[r] ? `🎟 ticket to ${G.EXITS[sec.dest[r]].name}` : 'no escape ticket yet');
     const need = [sec.nc[r] ? 'new clothes' : null, sec.nh[r] ? 'a stolen horse' : null].filter(Boolean); if (need.length) bits.push(`⚠ recognized: needs ${need.join(' and ')}`);
+    const TR = v.tracked && v.tracked[r]; if (TR) bits.push(`🔎 tracked: the posse sees what you ride, by name, through round ${TR.until} (or until you have new clothes and a stolen horse)`);
     const reach = lawReach(v).get(sec.pos[r]); if (reach) bits.push(`⚠ ${reach.map(i => v.pieces[i].short).join(' and ')} can reach this stop`);
     return { text: bits.join(' · '), level: reach ? 'danger' : need.length ? 'warn' : 'ok' };
   }
@@ -303,7 +331,7 @@
     if (e.robs.length) { const rw = v.opts.reward; for (const x of e.robs) for (const i of lawIdx(v)) for (const k of ['h', 's', 't']) if (rw[k]) out.d.push({ pi: i, k, n: rw[k] }); }
     return out;
   }
-  function robFlow(x, v) { const rw = v.opts.reward, gifts = ['h', 's', 't'].filter(k => rw[k]).map(k => `+${rw[k]} ${WORD[k]}`).join(', '); return `Telegraph! ${cap(jobName(G.jobAt(v, x.stop)))} was robbed by ${x.crew}: ${plural(x.bags, 'bag')} taken${x.full != null && x.bags !== x.full ? ` (${x.bags > x.full ? 'a payroll day' : x.bags ? 'a thin haul' : 'nothing in it'})` : ''}${x.jailed ? `, and ${x.jailed} of them ${x.jailed === 1 ? 'was' : 'were'} jailed on the spot` : ''}. Reward posted: every lawman ${gifts} ticket`; }
+  function robFlow(x, v) { const rw = v.opts.reward, gifts = ['h', 's', 't'].filter(k => rw[k]).map(k => `+${rw[k]} ${WORD[k]}`).join(', '); return `Telegraph! ${cap(jobName(G.jobAt(v, x.stop)))} was robbed by ${x.who && x.who.length ? names(v, x.who) : x.crew}: ${plural(x.bags, 'bag')} taken${x.full != null && x.bags !== x.full ? ` (${x.bags > x.full ? 'a payroll day' : x.bags ? 'a thin haul' : 'nothing in it'})` : ''}${x.jailed ? `, and ${x.jailed} of them ${x.jailed === 1 ? 'was' : 'were'} jailed on the spot` : ''}. Reward posted: every lawman ${gifts} ticket`; }
   function lawFlow(e, v, side, before) {
     if (e.tk === 'w') return { text: null, d: [] };
     const p = v.pieces[e.piece], a = before ? before.tk[e.piece][e.tk] : p.tickets[e.tk] + 1;
@@ -378,6 +406,6 @@
     { side: 'l', id: 'advice', title: 'The 💡 line', target: '#coachLine', text: 'It suggests a good ride and says why. Hover or tap a stop: its card says if a rider could be there. Good hunting!' }
   ];
   const tourFor = side => TOUR.filter(t => t.side === (side === 'j' ? 'j' : 'l'));
-  const API = { robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  const API = { witnessText, gazette, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -143,6 +143,18 @@ Andy's redesign, offered as a second game in setup ("make this version an option
   posse can sit a lawman on the jail to stop it. Jailings, jailbreaks and releases are on the telegraph at the end of
   the round. To pay for the luck (it cost the gang bots about 6 points of wins), every rider has 3 back trails, not 2
   (full chase). `opts.luck = false` turns the luck off.
+- **More for the posse to go on** (Andy, Dec 13): *witness reports*: a lawman who ends a ride (or stays) in a town
+  hears of riders who rode out of it in the last 2 rounds, or rode through it in the middle of a two-trail horse ride:
+  how many, which way (8 directions) and when ("3 riders rode out south-east this round"). Only the gang's side can
+  work it out, so the referee does it, once per lawman a round (`witnesses` in `gang.js`); the posse sees a toast, a
+  caption, and the latest report in the gang's card. *The Border Gazette*: after a round with a robbery (or jail news)
+  the posse gets a newspaper card that names the robbers. *Tracking*: the robbers' squares in the travel log carry
+  their names (a gold ring; the gang's card lists each tracked rider's last ride) through the next show-yourself round,
+  and each show-yourself round starts tracking one of the riders it shows. A tracked rider who has new clothes and a
+  stolen horse (no longer recognized) goes cold: tracking stops, and the newspaper says so (Andy: "reset the guy if he
+  changes clothes/horses"). *After a robbery the whole band* is recognized and needs new clothes and a stolen horse,
+  not only the crew. None of this changes the bots (they already reckon every possible stop): gang wins 49% both ways
+  in 400 bot games.
 - **The job on screen** (Andy, Dec 13: "I can't tell I did a job... it should also show how many bags the people
   have"): at a job you can pull, the gold "💰 Rob ...!" buttons come first, at the top of the dock (the plain rides are
   "Just ride there"); after the robbery a card shows the luck, the bags taken against the posted bags, each robber's

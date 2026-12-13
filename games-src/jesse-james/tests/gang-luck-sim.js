@@ -13,7 +13,7 @@ for (let g = 0; g < N; g++) {
     }
     for (const L of st.log) for (const x of L.robs) { res.robs++; if (x.luck) res.luck[x.luck] = (res.luck[x.luck] || 0) + 1; }
     for (const L of st.log) { if (L.jailed) res.jailed += L.jailed.length; if (L.brk) for (const b of L.brk) if (b.ok) res.freed += b.freed.length; }
-    res.prison += (st.captures || []).filter(c => c.how === "prison").length; for (const L of st.log) if (L.released) res.released = (res.released||0) + L.released.length;
+    res.wit = (res.wit||0) + (st.witness||[]).filter(w=>w.reports.length).length; res.witAll=(res.witAll||0)+(st.witness||[]).length; res.trackR=(res.trackR||0)+st.log.reduce((a,L)=>a+L.rides.filter(x=>x.who!=null).length,0); res.prison += (st.captures || []).filter(c => c.how === "prison").length; for (const L of st.log) if (L.released) res.released = (res.released||0) + L.released.length;
     const v = JG.verify(st); if (!v.ok) { res.bad++; if (res.bad < 4) console.log('verify', v.why); }
     res.n++; if (st.winner === 'gang') res.gang++; res.tiers[st.result.tier] = (res.tiers[st.result.tier] || 0) + 1; res.score += st.result.score; res.loot += st.result.loot; res.away += st.result.away.length;
   } catch (e) { res.err++; if (res.err < 4) console.log(e.stack.split('\n').slice(0, 4).join(' | ')); }
