@@ -610,7 +610,7 @@
       g.addEventListener('click', () => onTap(x));
       g.addEventListener('contextmenu', e => { e.preventDefault(); showCard(x); });
       let lp = null, lp0 = null; g.addEventListener('touchstart', e => { clearTimeout(lp); if (e.touches.length > 1) return; lp0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; lp = setTimeout(() => { if (Z.busy() || S.attackAsk != null) return; lp = 'done'; showCard(x); }, 520); }, { passive: true }); g.addEventListener('touchmove', e => { if (lp !== 'done' && (e.touches.length > 1 || Z.busy() || (lp0 && Math.hypot(e.touches[0].clientX - lp0.x, e.touches[0].clientY - lp0.y) > 9))) { clearTimeout(lp); lp = null; } }, { passive: true }); g.addEventListener('touchend', e => { if (lp === 'done') e.preventDefault(); clearTimeout(lp); lp = null; });
-      g.addEventListener('mouseenter', () => { if (matchMedia('(hover:hover)').matches) showCard(x, true); }); g.addEventListener('mouseleave', () => { if (S.hover === x) hideCard(); });
+      g.addEventListener('mouseenter', () => { if (S.attackAsk == null && matchMedia('(hover:hover)').matches) showCard(x, true); }); g.addEventListener('mouseleave', e => { if (S.attackAsk != null) return; const to = e.relatedTarget; if (to && to.closest && to.closest('#card')) return; if (S.hover === x) hideCard(); });
     });
     renderTokens(st, c);
     if (S.beat && S.beat.c === c) Z.ensure(S.beat.at);
