@@ -176,6 +176,10 @@ window.ARCADE_UPDATES = {
  ],
  "last-stand": [
   {
+   "date": "2026-12-13",
+   "text": "The attack card no longer vanishes when the mouse moves onto it"
+  },
+  {
    "date": "2026-12-12",
    "text": "Attack card no longer vanishes, Tighter movement by default, Total war retuned, cards explain themselves, alien advisor councils"
   },
@@ -202,10 +206,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-10",
    "text": "Plain words, illustrated city map, four advisors, witnesses, round summaries, First game start, calmer phone screen"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "The Grapes and the Reef, walls for every race, Provoked by trait, 13 new combined attacks"
   }
  ],
  "rebels-redcoats": [
@@ -436,4 +436,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"treasure-chase":3,"frame-job":1,"state-of-the-onion":2,"lanternmoor":10,"castle-siege":3,"breach-line":5,"outlaw-trail":6,"jesse-james":8,"iron-fronts":8,"last-stand":11,"rebels-redcoats":5,"spirit-76":4,"iron-veil":4,"legions-of-rome":20,"silent-deep":3,"sky-aces":5,"midnight-manor":5,"rust-runners":4,"strata-strike":4,"end-of-track":3,"last-fleet":7,"wanderdisc":2,"pinwheel":28};
+window.ARCADE_VERSIONS = {"treasure-chase":3,"frame-job":1,"state-of-the-onion":2,"lanternmoor":10,"castle-siege":3,"breach-line":5,"outlaw-trail":6,"jesse-james":8,"iron-fronts":8,"last-stand":12,"rebels-redcoats":5,"spirit-76":4,"iron-veil":4,"legions-of-rome":20,"silent-deep":3,"sky-aces":5,"midnight-manor":5,"rust-runners":4,"strata-strike":4,"end-of-track":3,"last-fleet":7,"wanderdisc":2,"pinwheel":28};
