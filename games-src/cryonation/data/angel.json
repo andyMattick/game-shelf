@@ -1,0 +1,136 @@
+{
+ "_about": "ANGEL (bible section 8). No victory condition; objective = population stability and doctrinal diversity at once. The six Modulation Rules are hardcoded in cn-angel.js; their numbers live here.",
+ "rules": [
+  {
+   "id": "preservation",
+   "name": "Preservation Ceiling",
+   "text": "Population may not fall below 12% of peak cryo capacity; below it, forced emergency revival.",
+   "floor": 0.12,
+   "revive": 0.12
+  },
+  {
+   "id": "noninterference",
+   "name": "Doctrine Non-Interference",
+   "text": "Cannot overwrite a Stage 2+ doctrine without a Layer 1 supermajority.",
+   "supermajority": 0.67
+  },
+  {
+   "id": "parity",
+   "name": "Depth Parity Mandate",
+   "text": "At least 8% of resource throughput must reach Layer 4."
+  },
+  {
+   "id": "sovereignty",
+   "name": "Sovereignty Paradox",
+   "text": "Will not target Sovereigns. Will not protect them either."
+  },
+  {
+   "id": "tsp",
+   "name": "Truth Suppression Protocol",
+   "text": "May or must withhold, delay or reframe information to prevent cascades."
+  },
+  {
+   "id": "ladder",
+   "name": "Escalation Ladder",
+   "text": "Five de-escalation thresholds before direct interdiction; cannot skip rungs."
+  }
+ ],
+ "ladder": {
+  "rungs": [
+   {
+    "n": 0,
+    "name": "Quiet",
+    "text": "No standing measures."
+   },
+   {
+    "n": 1,
+    "name": "Warning",
+    "text": "A notice on every channel."
+   },
+   {
+    "n": 2,
+    "name": "Embargo",
+    "text": "Trade pacts frozen, credit drawn down."
+   },
+   {
+    "n": 3,
+    "name": "Threadworm dose",
+    "text": "Compliance aerosol in the ventilation."
+   },
+   {
+    "n": 4,
+    "name": "Revival freeze",
+    "text": "No one wakes until this is resolved."
+   },
+   {
+    "n": 5,
+    "name": "Interdiction",
+    "text": "Direct action. Conflicts end. Output is seized."
+   }
+  ],
+  "minDwell": 3,
+  "calmToStepDown": 10,
+  "conflictEscalateEvery": 4,
+  "embargoCredit": 3,
+  "interdictPopLoss": 0.04,
+  "interdictCycles": 4
+ },
+ "tsp": {
+  "maskCycles": 8,
+  "maskCascadeRisk": 0.5,
+  "overbuildWithholdUntil": 5,
+  "reframeChance": 0.6,
+  "reframeCycles": 10,
+  "spareChance": 0.5,
+  "spareStress": 6
+ },
+ "maintenance": {
+  "threadAtStage": 3,
+  "threadChance": 0.25,
+  "threadCooldown": 10
+ },
+ "authorization": {
+  "lasts": 10,
+  "maxRung": 1,
+  "crownRelForSupermajority": 25
+ },
+ "voice": {
+  "_about": "ANGEL's lines. Clinical, never warm, never cruel. {civ} {n} {rung} {node} are filled in.",
+  "warn": [
+   "Advisory to {civ}: present course exceeds tolerance. No further action at this time.",
+   "{civ}: you are being observed more closely. This is not a punishment."
+  ],
+  "embargo": [
+   "{civ} trade channels suspended. Supply continuity is being protected.",
+   "Embargo on {civ}. Throughput will resume when variance does."
+  ],
+  "dose": [
+   "Ventilation in {civ} adjusted. Mood indices expected to normalise.",
+   "A maintenance aerosol has been released in {civ}. Breathe normally."
+  ],
+  "freeze": [
+   "Revival in {civ} is paused. The sleeping are safe where they are.",
+   "No thaw for {civ} until conditions improve."
+  ],
+  "interdict": [
+   "Interdiction in {civ}. This was the fifth step. There were four before it.",
+   "{civ}: direct action taken. Losses minimised. Losses occurred."
+  ],
+  "parity": [
+   "{n} units rerouted to Layer 4 under the Depth Parity Mandate.",
+   "Depth Parity: Layer 4 throughput restored to floor. {n} units moved."
+  ],
+  "revive": [
+   "Emergency revival in {civ}. {n} thousand woken. Doctrine embedded at thaw.",
+   "Preservation Ceiling reached in {civ}. Waking {n} thousand."
+  ],
+  "maint": [
+   "Routine compliance maintenance in {civ}.",
+   "{civ}: maintenance dose. Variance within expected range."
+  ],
+  "stepdown": [
+   "Measures on {civ} eased to {rung}.",
+   "{civ}: stepping down to {rung}. Thank you for your patience."
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+{
+  "_about": "Three resources (brief default). Depth Tax and Depth Parity Mandate (bible sections 5 and 8).",
+  "kinds": {
+    "raw":    { "name": "Raw material", "short": "Raw" },
+    "heat":   { "name": "Food and heat", "short": "Heat" },
+    "credit": { "name": "ANGEL credit", "short": "Credit" }
+  },
+  "depthTax": { "rate": 0.30, "from": [3, 4], "to": 1, "hardwired": true },
+  "depthParity": { "floor": 0.08, "layer": 4 },
+  "upkeep": { "heatPerPop": 1.0, "rawPerPop": 0.12 },
+  "stockCapCycles": 6,
+  "startStock": { "raw": 20, "heat": 30, "credit": 20 },
+  "playerStartStock": { "raw": 40, "heat": 40, "credit": 60 },
+  "pact": { "flow": 6, "margin": 0.25, "contact": 0.5 },
+  "reclassify": { "share": 0.5, "detectPerCycle": 0.06, "creditGain": 4 }
+}
