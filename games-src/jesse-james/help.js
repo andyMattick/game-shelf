@@ -63,6 +63,19 @@
     if (near) bits.push(reach ? `⚠ ${short(v, near.i)} can reach your stop` : `nearest lawman ${short(v, near.i)}, ${plural(near.d, 'move')}`);
     return { text: bits.join(' · '), level: reach ? 'danger' : need.length ? 'warn' : 'ok' };
   }
+  // ---------- Andy, Dec 14 (#20): "too many hidden layers" ----------
+  // What being seen means, in plain words, on Jesse's own screen: each errand he still needs (where the nearest one is),
+  // what happens until he does it, a hot trail, and exactly what the posse can see. Pure: from his own view only.
+  function wantedCard(v) {
+    if (!hasSecret(v)) return null; const sec = v.secret, rows = [];
+    const nearestOf = (from, list) => { let b = null; for (const x of list) { if (x === from) continue; const d = DW[from][x]; if (!b || d < b.d) b = { id: x, d }; } return b; }; // an errand needs a ride to end there
+    if (sec.needClothes) { const n = nearestOf(sec.pos, STORES); rows.push({ k: 'clothes', icon: '🧥', need: 'New clothes', where: n ? `nearest general store: ${nm(n.id)}, ${n.d ? plural(n.d, 'trail') + ' away' : 'right here'}` : 'at a general store (purple 🧥)', until: 'until then: no train and no stagecoach (wanted posters at every station)' }); }
+    if (sec.needHorse) { const n = nearestOf(sec.pos, STABLES); rows.push({ k: 'horse', icon: '🐎', need: 'A stolen horse', where: n ? `nearest stables: ${nm(n.id)}, ${n.d ? plural(n.d, 'trail') + ' away' : 'right here'}` : 'at stables (brown 🐎)', until: 'until then: every horse ride shows the posse which way you went' }); }
+    if (v.hot) rows.push({ k: 'hot', icon: '🔥', need: 'Hot trail', where: `your next ${plural(v.hot, 'ride')}`, until: 'show the posse your direction (any ride but a back trail): the whole county is out after a robbery' });
+    if (!rows.length) return null;
+    const sees = [v.recog && (sec.needClothes || sec.needHorse) ? `"Recognized in round ${v.recog}" on your card` : null, sec.needHorse || v.hot ? 'the direction of those rides in your travel log' : null, 'how you travel each round (never where)'].filter(Boolean);
+    return { title: sec.needClothes || sec.needHorse ? `⚠ Recognized${v.recog ? ` (seen in round ${v.recog})` : ''}` : '🔥 Hot trail', rows, sees: `The posse sees ${sees.length > 1 ? sees.slice(0, -1).join(', ') + ' and ' + sees[sees.length - 1] : sees[0]}. They are never told when you get new clothes or a horse.` };
+  }
   function lawStatus(v, i) {
     const p = v.pieces[i], T = p.tickets, bits = [`horse ${T.h} · stage ${T.s} · train ${T.t}`];
     let level = 'ok';
@@ -497,6 +510,6 @@
   const tourFor = side => TOUR.filter(t => t.side === sideOf(side));
 
   const NEWS_CATS = [['all', 'All'], ['rob', 'Robberies'], ['seen', 'Sightings'], ['rum', 'Rumours']];
-  const API = { NEWS_CATS, bribeTip, BRIBE_WHAT, RUMOUR_NOTE, RUMOUR_POSSE, newsItems, gameLog, view, lawReach, nearestLaw, jesseStatus, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, trickTip, modeTip, trickNotes, intents, advice, stopCard, pieceCard, flowOf, errandFlow, away, TOUR, tourFor, WORD, BY };
+  const API = { wantedCard, NEWS_CATS, bribeTip, BRIBE_WHAT, RUMOUR_NOTE, RUMOUR_POSSE, newsItems, gameLog, view, lawReach, nearestLaw, jesseStatus, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, trickTip, modeTip, trickNotes, intents, advice, stopCard, pieceCard, flowOf, errandFlow, away, TOUR, tourFor, WORD, BY };
   if (node) module.exports = API; else root.JJHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

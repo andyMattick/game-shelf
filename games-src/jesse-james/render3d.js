@@ -826,6 +826,21 @@
       for (const i of pieceIds()) { const pp = piecePos(i); if (!pp) continue; const p = project([pp.x, 0, pp.z]); if (!p) continue; ctx.fillStyle = pColor(i); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1] - 12, 11, 0, TAU); ctx.fill(); ctx.stroke(); }
     }
 
+    // the end of the chase: the whole path of every rider but Jesse's own (his is drawn on top, with round numbers)
+    function endTrails() {
+      const out = [], lp = {}; let round = 0;
+      for (const ev of st.plog || []) { if (ev.init) ev.init.forEach((p, k) => { lp[k + 1] = [{ slot: 0, pos: p }]; }); else if (ev.j) round = ev.j.slot; else if (ev.g) round = ev.g.slot; else if (ev.l && lp[ev.l]) lp[ev.l].push({ slot: round, pos: ev.to }); }
+      for (const i of Object.keys(lp)) if (st.pieces[i]) out.push({ pts: lp[i], col: st.pieces[i].color, w: 3, lab: '' }); // his miniature's tag names him
+      if (GG() && st.reveal && st.reveal.path) {
+        const P = st.reveal.path;
+        for (let r = 1; r < st.gang.length; r++) {
+          const G0 = st.gang[r], end = G0.out === 'caught' && G0.rode != null ? G0.rode + 1 : P.length, pts = [];
+          for (let k = 0; k < Math.min(end, P.length); k++) { if (k > 0 && P[k - 1].away[r]) break; pts.push({ slot: P[k].slot, pos: P[k].pos[r] }); }
+          if (pts.length) out.push({ pts, col: G0.band || '#555', ink: '#1d1d22', w: 3, dash: true, lab: G0.short + (G0.out === 'caught' ? ' (caught)' : P[P.length - 1].away[r] ? ' (away)' : '') });
+        }
+      }
+      return out;
+    }
     // the different ways into a lit stop, in the order the dock lists them (Jesse's modes, or a lawman's tickets)
     const waysOf = d => [...new Set(d.modes || [])];
     // ---------- the 2D layer: numbers, names, tags, routes being shown ----------
@@ -870,8 +885,21 @@
       let trail = st.reveal && st.reveal.path && st.reveal.path.length && (!busy() || trailKey === st.gid + ':' + st.reveal.path.length) ? st.reveal.path : null;
       if (trail && GG()) { const end = st.gang[0].out === 'caught' ? st.gang[0].rode + 1 : trail.length; trail = trail.slice(0, end).filter((q, k) => k === 0 || !trail[k - 1].away[0]).map(q => ({ slot: q.slot, pos: q.pos[0] })); }
       if (trail) {
-        const key = st.gid + ':' + trail.length; if (trailKey !== key) { trailKey = key; trailT0 = t; const P = trail.map(q => stopP(q.pos, 0.5)); cam.user = 0; showPts(P, 1, 0.35, true); }
+        // every other rider's whole path too (Andy, Dec 14: "the final map should show every rider's whole path"): the
+        // lawmen from the public log, and in Gang v Gang each of the gang's riders from the opened trail
+        const others = endTrails();
+        const key = st.gid + ':' + trail.length; if (trailKey !== key) { trailKey = key; trailT0 = t; const P = trail.map(q => stopP(q.pos, 0.5)).concat(...others.map(o => o.pts.map(q => stopP(q.pos, 0.5)))); cam.user = 0; showPts(P, 1, 0.35, true); }
         const n = trail.length, shown = clamp((t - trailT0) / Math.max(1.5, n * 0.18), 0, 1) * n;
+        const frac = n ? shown / n : 1;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const o of others) {
+          const pp = o.pts.map(q => { const [x, z] = SP[q.pos]; return project([x, gY(x, z) + 0.08, z]); }), m = Math.max(1, Math.ceil(frac * pp.length));
+          for (const [w, c] of [[o.w + 3, 'rgba(255,245,225,.8)'], [o.w, o.col]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.setLineDash(o.dash && c === o.col ? [7, 5] : []); ctx.beginPath(); let started = false;
+            for (let i = 0; i < m; i++) { const q = pp[i]; if (!q) continue; started ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); started = true; } ctx.stroke(); }
+          ctx.setLineDash([]);
+          const s0 = pp[0]; if (s0) { ctx.fillStyle = o.col; ctx.strokeStyle = '#fff2dc'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(s0[0] - 4, s0[1] - 4, 8, 8); ctx.fill(); ctx.stroke(); }
+          const q = pp[m - 1]; if (q && frac >= 1 && o.lab) { ctx.font = `800 11px ${FONT}`; const tw = ctx.measureText(o.lab).width + 10; plate(q[0], q[1] - 16, tw, 17, o.col, '#fff2dc'); ctx.fillStyle = o.ink || '#fff'; ctx.fillText(o.lab, q[0], q[1] - 15.5); }
+        }
         const pts = trail.map(q => { const [x, z] = SP[q.pos]; return project([x, gY(x, z) + 0.08, z]); });
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (const [w, c] of [[7, 'rgba(255,240,210,.85)'], [3.5, '#7a1410']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.setLineDash(c === '#7a1410' ? [9, 6] : []); ctx.beginPath(); let started = false;

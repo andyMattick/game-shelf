@@ -87,6 +87,19 @@
   const left = v => G.roundsLeft(v);
 
   // ---------- status lines ----------
+  // Andy, Dec 14 (#20): for the riders about to ride, everything being seen costs them, and what the posse can see
+  function wantedCard(v, who) {
+    const sec = v.secret; if (!sec || !who || !who.length) return null; const rows = [], at = sec.pos[who[0]];
+    const STORES = JJ.MAP.stops.filter(s => s.store).map(s => s.id), STABLES = JJ.MAP.stops.filter(s => s.stables).map(s => s.id);
+    const near = list => { let b = null; for (const x of list) { if (x === at) continue; const d = JJ.DW[at][x]; if (!b || d < b.d) b = { id: x, d }; } return b; };
+    const nc = who.filter(r => sec.nc[r]), nh = who.filter(r => sec.nh[r]), hot = who.filter(r => sec.hot[r] > 0), trk = who.filter(r => v.tracked && v.tracked[r]);
+    if (nc.length) { const n = near(STORES); rows.push({ k: 'clothes', icon: '🧥', need: `New clothes for ${names(v, nc)}`, where: `nearest general store: ${n.id} ${STOP[n.id].name}, ${n.d ? plural(n.d, 'trail') + ' away' : 'right here'}`, until: 'until then: no train and no stagecoach for them' }); }
+    if (nh.length) { const n = near(STABLES); rows.push({ k: 'horse', icon: '🐎', need: `A stolen horse for ${names(v, nh)}`, where: `nearest stables: ${n.id} ${STOP[n.id].name}, ${n.d ? plural(n.d, 'trail') + ' away' : 'right here'}`, until: 'until then: their horse rides show the posse a direction' }); }
+    if (hot.length) rows.push({ k: 'hot', icon: '🔥', need: `Hot trail: ${names(v, hot)}`, where: 'the next ride', until: 'shows the posse its direction (a back trail hides it)' });
+    if (trk.length) rows.push({ k: 'track', icon: '🔎', need: `Tracked: ${names(v, trk)}`, where: `through round ${Math.max(...trk.map(r => v.tracked[r].until))}`, until: 'the posse sees their rides in the travel log by name. New clothes and a stolen horse shake it off' });
+    if (!rows.length) return null;
+    return { title: nc.length || nh.length ? '⚠ Recognized' : trk.length ? '🔎 Tracked' : '🔥 Hot trail', rows, sees: 'The posse sees one square a rider each round (how they rode, never where), shuffled, so they can\'t tell who rode with whom, plus directions and names as above. They are never told when you change clothes or horses.' };
+  }
   function riderStatus(v, r) {
     const sec = v.secret, g = v.gang[r];
     if (g.out === 'caught') return { text: `caught in round ${g.caughtSlot} at ${STOP[g.caughtAt].name}`, level: 'danger' };
@@ -452,6 +465,6 @@
     }
     return out.reverse();
   }
-  const API = { closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  const API = { wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

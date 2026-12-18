@@ -726,7 +726,7 @@
     const g = st(), hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const side = viewSide();
     if (g.phase === 'over') { hint.innerHTML = esc(g.reason); return; }
-    if (side === 'j' && full()) { panel.appendChild(jesseStatus()); }
+    if (side === 'j' && full()) { panel.appendChild(jesseStatus()); if (g.turn === 0 && canAct()) { const wc = wantedBox(Help.wantedCard(hv())); if (wc) panel.appendChild(wc); } }
     if (!canAct()) { hint.innerHTML = esc(defaultCap()) + (side === 'l' && g.recog ? `<small>He was recognized in round ${g.recog}: until he gets new clothes he can't take the train or stagecoach, and until he steals a horse every horse ride shows a direction. The posse isn't told when he does.</small>` : ''); return; }
     if (g.turn === 0) {
       const o = jesseOptions(), plan = o.plan, F0 = plan.bribe ? JJ.dryBribe(full(), plan.bribe) : full(), T = F0.pieces[0].tickets;
@@ -763,7 +763,7 @@
       return;
     }
     const p = g.pieces[g.turn];
-    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket (spent tickets go to Jesse).</small>`;
+    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket (spent tickets go to Jesse). 👁 Jesse sees every lawman: his stop and his tickets.${g.recog ? ` He was recognized in round ${g.recog}: until he gets new clothes, no train or stagecoach; until he steals a horse, his horse rides show a direction. You aren't told when he does.` : ''}</small>`;
     if (S.choice) {
       const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${S.choice.to}, ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
       for (const L of S.choice.modes) { const mt = Help.modeTip(hv(), g.turn, L), b = el('button', 'opt two', `<span class="sw" style="background:${MODE_COL[L.tk]}"></span><span class="lab">${MODE_WORD[L.tk]}<small>${esc(mt.sub)}</small></span>`); setTip(b, MODE_WORD[L.tk], mt.text); b.onclick = () => { S.choice = null; commit(g.turn, { t: 'ride', to: L.to, tk: L.tk, via: L.via }); }; c.appendChild(b); }
@@ -843,6 +843,17 @@
       `<span class="chip tix"${tixT}>${tkHTML(T, 0)}</span>` + (have >= g.opts.lootGoal ? `<span class="chip good"${tipA('Escape!', `You carry the ${g.opts.lootGoal} bags a hideout needs. End a ride on a hideout (the dark huts) and you win at once, ranked by the bags you carry. Or rob more first for a higher rank.`)}>A hideout is open to you</span>` : '');
     return box;
   }
+  // Andy, Dec 14 (#20): being seen, in plain words, where you decide: each errand, where, what happens until then, and
+  // exactly what the other side sees. The first time in any chase it also opens as a card (once, then it's in the dock).
+  function wantedBox(c) {
+    if (!c) return null;
+    const box = el('div', 'wanted'); box.id = 'wanted';
+    box.innerHTML = `<b class="wt">${esc(c.title)}</b>` + c.rows.map(r => `<div class="wr ${r.k}"><span class="wi">${r.icon}</span><span><b>${esc(r.need)}</b>: ${esc(r.where)}. <em>${esc(r.until[0].toUpperCase() + r.until.slice(1))}.</em></span></div>`).join('') + `<div class="ws">👁 ${esc(c.sees)}</div>`;
+    setTip(box, c.title, 'Why it matters and how to shake it off. Errands are done by ending a ride on the right stop; the advice line and the best rides point to the nearest ones.');
+    const k = 'jj:wanted:' + (GMODE() ? 'g' : 'c');
+    if (!store.get(k, false) && c.rows.some(r => r.k !== 'hot')) { store.set(k, true); setTimeout(() => { if (document.querySelector('#overlayRoot .overlay')) return; overlay(`<div class="sheet wantedSheet"><h2>${esc(c.title)}</h2><p>You were seen, so the law knows your face and your horse. Two errands shake it off, each done by ending a ride on the right stop:</p>${c.rows.map(r => `<div class="wr"><span class="wi">${r.icon}</span><span><b>${esc(r.need)}</b>: ${esc(r.where)}.<br><em>${esc(r.until[0].toUpperCase() + r.until.slice(1))}.</em></span></div>`).join('')}<p class="ws">👁 ${esc(c.sees)}</p><p class="note">This stays in your dock (the red box) until you've done the errands.</p><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`); }, 500); }
+    return box;
+  }
   // ---------- Gang v Gang: the riders strip and the dock ----------
   function lawChip(i) {
     const g = st(), C = shownCounts(), p = Object.assign({}, g.pieces[i], { tickets: C.tk[i] || g.pieces[i].tickets }), who = playerOf(i), mine = localPieces();
@@ -916,6 +927,7 @@
       }
       if (bands.length) { const ob = bb.querySelector('.others'); for (const a of bands) { const w = mineUn.filter(r => sec.pos[r] === a), b2 = el('button', '', `Next band: ${esc(GH.names(g, w))} at ${a} ▸`); setTip(b2, 'Your other band', `${GH.names(g, w)} at ${a} ${STOP[a].name} still ${w.length === 1 ? 'has' : 'have'} to ride this round. Tap to give them their order now.`); b2.onclick = () => { selectBand(a); refresh(); R.focusTurn(a); }; ob.appendChild(b2); } }
       panel.appendChild(bb);
+      const wc = wantedBox(GH.wantedCard(hv(), gs.who)); if (wc) panel.appendChild(wc);
       const row = el('div', 'opts tricks'), v0 = hv();
       const tg = (sw, t, on, dis, fn, id, why) => { const b = el('button', 'opt two' + (dis ? ' off' : ''), `${sw}<span class="lab">${esc(t.title)}<small>${esc(t.sub)}</small></span>`); if (id) b.id = id; b.setAttribute('aria-pressed', on); if (dis) b.setAttribute('aria-disabled', 'true'); setTip(b, t.title, t.text, dis ? (t.why || 'Not now') : null); b.onclick = () => { if (dis) { const w = why(); whyToast(w[0], w[1]); Snd.bad(); return; } fn(); }; row.appendChild(b); };
       const bt = GH.trickTip(v0, gs.who, 'back', { on: plan.back }), ft = GH.trickTip(v0, gs.who, 'fresh', { on: plan.fresh, firstDone: plan.legs.length > 0 });
@@ -952,7 +964,7 @@
       return;
     }
     const p = g.pieces[g.turn];
-    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket (spent tickets go to Jesse). Land on a band to catch every rider in it.</small>`;
+    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket (spent tickets go to Jesse). Land on a band to catch every rider in it. 👁 The gang sees every lawman: his stop and his tickets. A tracked rider's ride shows by name in the log (gold ring) until he changes clothes and horses.</small>`;
     if (S.choice) {
       const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${S.choice.to}, ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
       for (const L of S.choice.modes) { const mt = Help.modeTip(hv(), g.turn, L), b = el('button', 'opt two', `<span class="sw" style="background:${MODE_COL[L.tk]}"></span><span class="lab">${MODE_WORD[L.tk]}<small>${esc(mt.sub)}</small></span>`); setTip(b, MODE_WORD[L.tk], mt.text); b.onclick = () => { S.choice = null; commit(g.turn, { t: 'ride', to: L.to, tk: L.tk, via: L.via }); }; c.appendChild(b); }
@@ -1438,7 +1450,7 @@
     const lootLine = rk ? `<span class="rankBadge" id="rankBadge">${esc(rk.name)}</span><div class="rankBag"><span>💰 ${posseSide ? 'He got away with' : 'Carried away:'} ${carried} bag${carried === 1 ? '' : 's'}</span><span>Robbed: ${g.loot}</span>${spent ? `<span>Spent on bribes: ${spent}</span>` : ''}</div><p style="margin:2px 0">${esc(rk.blurb)}</p>${ladder}`
       : `<div class="rankBag"><span>Robbed: ${g.loot} bag${g.loot === 1 ? '' : 's'}</span>${spent ? `<span>Spent on bribes: ${spent}</span>` : ''}<span>Taken back from him: ${carried}</span></div>`;
     const bribes = (g.reveal && g.reveal.bribes || []).map(b => `round ${b.slot}: ${JJ.BRIBES[b.kind].short} at ${b.at} ${STOP[b.at].name} (${b.cost} bag${b.cost > 1 ? 's' : ''})`);
-    const o = overlay(`<div class="sheet" id="overSheet"><h2>${esc(title)}</h2><p>${esc(g.reason)}</p>${lootLine}${bribes.length ? `<p style="font-size:14px"><b>His bribes:</b> ${esc(bribes.join('; '))}.</p>` : ''}<p>${v.ok ? 'His sealed travel log was opened and checked: every ride was honest. ✓' : 'His sealed travel log did not check out (' + esc(v.why) + ').'}</p><details><summary>His whole trail</summary><p style="font-size:13px">${esc(path)}</p></details>${bots.length ? `<h3>Who you rode with and against</h3><ul>${bots.map(p => `<li><b>${esc(p.side === 'j' ? 'Jesse James' : p.name)}</b> was the <b>${JJ.PERSONAS[p.persona].name}</b>: ${esc(JJ.PERSONAS[p.persona].blurb)}</li>`).join('')}</ul>` : ''}<div class="ends" id="goEnds"></div></div>`);
+    const o = overlay(`<div class="sheet" id="overSheet"><h2>${esc(title)}</h2><p>${esc(g.reason)}</p>${lootLine}${bribes.length ? `<p style="font-size:14px"><b>His bribes:</b> ${esc(bribes.join('; '))}.</p>` : ''}<p>${v.ok ? 'His sealed travel log was opened and checked: every ride was honest. ✓' : 'His sealed travel log did not check out (' + esc(v.why) + ').'}</p><p class="note" id="pathsNote">🗺 <b>Look at the map:</b> every rider's whole path is drawn. Jesse's in dark red with the round numbers, each lawman's in his own colour from the little square where he started.</p><details><summary>His whole trail</summary><p style="font-size:13px">${esc(path)}</p></details>${bots.length ? `<h3>Who you rode with and against</h3><ul>${bots.map(p => `<li><b>${esc(p.side === 'j' ? 'Jesse James' : p.name)}</b> was the <b>${JJ.PERSONAS[p.persona].name}</b>: ${esc(JJ.PERSONAS[p.persona].blurb)}</li>`).join('')}</ul>` : ''}<div class="ends" id="goEnds"></div></div>`);
     const ends = o.querySelector('#goEnds'), add = (t, fn, go) => { const b = el('button', 'btn ' + (go ? 'go' : 'ghost'), esc(t)); b.onclick = fn; ends.appendChild(b); };
     add('Look at the map', () => closeOverlay(o));
     if (S.mode === 'local') { add('Back to the start', () => { closeOverlay(); S.game = null; S.mode = null; showTitle(); }); add('Ride again', () => { closeOverlay(); startLocal(S.setup, true); }, true); }
@@ -1462,7 +1474,8 @@
       <div class="scoreRow"><span>Riders out: ${Rz.away.length} of 6</span><span>Stashed: ${Rz.stash} bags</span><span>Carried out: ${Rz.escLoot}</span><span>Lost when caught: ${Rz.lost}</span>${gangWon ? `<span>Gang score: ${Rz.score}</span>` : ''}</div>
       <p style="font-size:13.5px;color:var(--ink2)">The gang's score is the loot taken away (stashed plus carried out) plus 4 for each rider who got away and 4 more for Jesse. The law's results, best first: every rider caught; Jesse and some of his gang; all five riders but not Jesse.</p>
       <h3>Each rider</h3><ul class="endList">${[0, 1, 2, 3, 4, 5].map(fate).join('')}</ul>
-      <p>The safehouses were at ${rv.safe.map(x => esc(STOP[x].name)).join(', ')}. ${v.ok ? 'The gang\'s sealed trail was opened and checked: every ride was honest. ✓' : 'The sealed trail did not check out (' + esc(v.why) + ').'}</p>
+      <p class="note" id="pathsNote">🗺 <b>Look at the map:</b> every rider's whole path is drawn: Jesse's in dark red with the round numbers, each of his riders dashed in their colour (named where they ended), and each lawman's in his own colour from the little square where he started.</p>
+      <p>The safehouses were at ${rv.safe.map(x => esc(STOP[x].name) + (JG.closedAt(g, x) ? ' (closed by the law)' : '')).join(', ')}. ${v.ok ? 'The gang\'s sealed trail was opened and checked: every ride was honest. ✓' : 'The sealed trail did not check out (' + esc(v.why) + ').'}</p>
       ${bots.length || gb.length ? `<h3>Who you rode with and against</h3><ul>${gb.map(([x, r]) => `<li><b>${esc(JG.GANG[r].name)}</b> was ${esc(JG.GPERS[x.persona].name)}: ${esc(JG.GPERS[x.persona].blurb)}</li>`).join('')}${bots.map(p => `<li><b>${esc(p.name)}</b> rode the posse as the <b>${JJ.PERSONAS[p.persona].name}</b>: ${esc(JJ.PERSONAS[p.persona].blurb)}</li>`).join('')}</ul>` : ''}<div class="ends" id="goEnds"></div></div>`);
     const ends = o.querySelector('#goEnds'), add = (t, fn, go) => { const b = el('button', 'btn ' + (go ? 'go' : 'ghost'), esc(t)); b.onclick = fn; ends.appendChild(b); };
     add('Look at the map', () => closeOverlay(o));
