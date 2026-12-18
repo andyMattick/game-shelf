@@ -366,6 +366,8 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .wr{display:flex;gap:6px;align-items:flex-start}.wr .wi{font-size:17px;line-height:1.1;flex:none}.wr em{font-style:normal;color:#7a1e14;font-weight:700}
 .ws{font-size:12.5px;color:var(--ink2);font-weight:600;border-top:1px dashed rgba(168,56,44,.4);padding-top:3px}
 .wantedSheet .wr{background:#fbe7e1;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:15px}.wantedSheet .wr .wi{font-size:22px}
+.rc.rival{opacity:.8;border-style:dashed}
+.rivalsRow .top{background:#ffe9a8!important;border-color:#7a5200!important}
 .rumSheet .big{font:400 20px var(--disp);background:#f1e8d0;border:2px solid #2b1d12;border-radius:10px;padding:8px 10px;margin:6px 0}
 </style>
 </head>
@@ -389,6 +391,9 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
         <span class="lbl">Game</span>
         <div class="row"><div class="seg" id="modePick"><button data-g="classic" aria-pressed="true">Classic chase<small>Jesse alone</small></button><button data-g="gang" aria-pressed="false">Gang v Gang<small>Jesse + 5 riders</small></button></div></div>
         <p class="note" id="modeNote"></p>
+        <div id="rivalRow" class="hidden"><span class="lbl">Gangs</span>
+        <div class="row"><div class="seg" id="rivalPick"><button data-r="one" aria-pressed="true">One gang<small>Jesse + 5 riders</small></button><button data-r="rivals" aria-pressed="false">Rival gangs<small>2 gangs race for the money</small></button></div></div>
+        <p class="note" id="rivalNote"></p></div>
         <div id="lawRow"><span class="lbl">Lawmen in the posse</span>
         <div class="row"><div class="seg" id="lawPick"><button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="false">3</button><button data-n="4" aria-pressed="true">4</button><button data-n="5" aria-pressed="false">5</button></div></div></div>
         <span class="lbl">Length</span>

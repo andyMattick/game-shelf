@@ -102,6 +102,7 @@
   }
   function riderStatus(v, r) {
     const sec = v.secret, g = v.gang[r];
+    if (sec && sec.masked && sec.masked.includes(r) && !g.out) return { text: 'a rival rider: only their own gang knows where they are', level: 'ok' };
     if (g.out === 'caught') return { text: `caught in round ${g.caughtSlot} at ${STOP[g.caughtAt].name}`, level: 'danger' };
     if (g.out === 'jailed' && g.jail) return { text: `🔒 in the ${STOP[g.jail.at].name} jail: let out in round ${g.jail.trial + 1} (if the chase lasts), or ride a band there to break ${g.short} out`, level: 'danger' };
     if (sec.jailed && sec.jailed[r]) return { text: '🔒 jailed this round (the posse hears at the end of the round)', level: 'danger' };

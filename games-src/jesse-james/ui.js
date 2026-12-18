@@ -85,12 +85,15 @@
   seg('#lenPick', 'l', v => { opt.short = v === 'short'; lenNote(); });
   seg('#sidePick', 's', v => { opt.side = v; sideNote(); });
   seg('#modePick', 'g', v => { opt.gm = v; modeUI(); buildPass(); lenNote(); if (S.room && S.doc && S.doc.host === ME) S.room.edit(d => { if (d.status !== 'lobby') return false; d.gm = v; }); });
+  seg('#rivalPick', 'r', v => { opt.rivals = v === 'rivals'; modeUI(); buildPass(); });
   seg('#cloudPick', 'c', v => { store.set('jj:cloud', v === 'on'); });
   $('#cloudPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.c === 'on') === cloudOn()));
-  function sideNote() { $('#sideNote').textContent = opt.gm === 'gang' ? (opt.side === 'j' ? 'You ride all six: Jesse and his five riders. Bots ride the posse.' : 'You ride all five lawmen. Bots ride the gang.') : (opt.side === 'j' ? 'You ride Jesse. Bots ride the posse.' : 'You ride the whole posse. A bot rides Jesse.'); }
+  function sideNote() { $('#sideNote').textContent = opt.gm === 'gang' && opt.rivals ? (opt.side === 'j' ? 'You ride Jesse\'s gang (Jesse, Frank and Jim). A bot rides the rival Younger gang; bots ride the posse.' : 'You ride all five lawmen against two rival bot gangs.') : opt.gm === 'gang' ? (opt.side === 'j' ? 'You ride all six: Jesse and his five riders. Bots ride the posse.' : 'You ride all five lawmen. Bots ride the gang.') : (opt.side === 'j' ? 'You ride Jesse. Bots ride the posse.' : 'You ride the whole posse. A bot rides Jesse.'); }
   function modeUI() {
     const g = opt.gm === 'gang';
     $('#lawRow').classList.toggle('hidden', g);
+    $('#rivalRow').classList.toggle('hidden', !g || opt.mode === 'online'); if (opt.mode === 'online' && opt.rivals) opt.rivals = false; // rival gangs: vs bots and one device (see README)
+    $('#rivalNote').textContent = opt.rivals ? 'Two rival gangs against a posse of two: Jesse\'s gang (Jesse, Frank, Jim) and the Younger gang (Bob, Clell, Charlie). Each gang sees only its own riders. If the law doesn\'t win, the gang that gets the most money away wins. Show-yourself rounds take turns between the gangs.' : 'One gang: Jesse and all five riders ride together.';
     $('#sideJ').textContent = g ? 'Jesse\'s gang' : 'Jesse James'; $('#sideL').textContent = 'The posse';
     $('#cloudOnBtn').textContent = g ? 'Show where they could be (easier)' : 'Show where he could be (easier)';
     $('#modeNote').innerHTML = g ? '<b>Gang v Gang:</b> 5 lawmen against Jesse and 5 riders. Rob banks, coaches and trains, stash the loot at secret safehouses, then ride off the map with an escape ticket. Anyone still on the map at the end is caught.' : '<b>Classic chase:</b> Jesse alone against 2 to 5 lawmen. Rob banks, shake off the posse, stay free.';
@@ -141,10 +144,13 @@
     document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); opt.mode = b.dataset.mode;
     for (const m of ['bots', 'pass', 'online']) $('#sub-' + m).classList.toggle('hidden', m !== opt.mode);
     if (opt.mode === 'pass') buildPass();
+    modeUI();
   });
   // who plays, on one device: each side has a first player and an optional second (Andy, Dec 12: up to 2 per side)
   function seatRows() {
     const g = opt.gm === 'gang';
+    if (g && opt.rivals) return [{ key: 'j1', label: 'Jesse\'s gang', side: 'j', color: '#1d1d22', who: 'Jesse, Frank and Jim (a rival gang)' }, { key: 'j2', label: 'The Younger gang', side: 'j', color: '#7a3046', who: 'Bob, Clell and Charlie (a rival gang)' },
+      { key: 'l1', label: 'Posse player 1', side: 'l', color: '#d9453a', who: 'all 5 lawmen (Cole and Ford with a second player)' }, { key: 'l2', label: 'Posse player 2', side: 'l', color: '#3a7bd5', who: 'Hale, Moss and Byrd', opt: true }];
     return g ? [{ key: 'j1', label: 'Gang player 1', side: 'j', color: '#1d1d22', who: 'Jesse and all 5 riders (Jesse, Frank and Jim with a second player)' }, { key: 'j2', label: 'Gang player 2', side: 'j', color: '#7a4a2e', who: 'Bob, Clell and Charlie', opt: true },
       { key: 'l1', label: 'Posse player 1', side: 'l', color: '#d9453a', who: 'all 5 lawmen (Cole and Ford with a second player)' }, { key: 'l2', label: 'Posse player 2', side: 'l', color: '#3a7bd5', who: 'Hale, Moss and Byrd', opt: true }]
       : [{ key: 'j1', label: 'Jesse James', side: 'j', color: '#1d1d22', who: 'the outlaw' }, { key: 'l1', label: 'Posse player 1', side: 'l', color: '#d9453a', who: `all ${opt.k} lawmen (half with a second player)` }, { key: 'l2', label: 'Posse player 2', side: 'l', color: '#3a7bd5', who: 'the other half of the posse', opt: true }];
@@ -172,6 +178,11 @@
   function botName(li) { return JJ.LAWMEN[li - 1].name; }
   $('#startBots').onclick = () => {
     const me = { name: myName(), bot: false };
+    if (opt.gm === 'gang' && opt.rivals) { // two rival gangs (you ride Jesse's, a bot the Youngers) against a posse of two
+      const players = opt.side === 'j' ? [Object.assign({ side: 'j' }, me), { name: 'The Younger gang', side: 'j', bot: true }, { name: 'Posse bot 1', side: 'l', bot: true }, { name: 'Posse bot 2', side: 'l', bot: true }]
+        : [{ name: 'Jesse\'s gang', side: 'j', bot: true }, { name: 'The Younger gang', side: 'j', bot: true }, Object.assign({ side: 'l' }, me)];
+      return startLocal({ gm: 'gang', rivals: true, players, short: opt.short, label: opt.side === 'j' ? 'Rival gangs: you ride Jesse\'s gang' : 'Rival gangs: you ride the posse' });
+    }
     if (opt.gm === 'gang') {
       const players = opt.side === 'j' ? [Object.assign({ side: 'j' }, me), { name: 'The posse', side: 'l', bot: true }] : [{ name: 'The James gang', side: 'j', bot: true }, Object.assign({ side: 'l' }, me)];
       return startLocal({ gm: 'gang', players, short: opt.short, label: opt.side === 'j' ? 'Gang v Gang: you ride the gang' : 'Gang v Gang: you ride the posse' });
@@ -185,7 +196,8 @@
     const P = opt.pass, rows = seatRows(), players = [], idx = {};
     for (const r of rows) { const s = P[r.key]; if (!s || s.kind === 'off') continue; idx[r.key] = players.length; players.push({ name: s.kind === 'bot' ? (r.side === 'j' ? (opt.gm === 'gang' ? 'Gang bot' : 'Jesse James') : 'Posse bot') : (s.name || r.label), side: r.side, bot: s.kind === 'bot' }); }
     if (players.every(p => p.bot)) return toast('Make at least one player a person.');
-    if (opt.gm === 'gang') return startLocal({ gm: 'gang', players, short: opt.short, label: 'One-device Gang v Gang' });
+    if (opt.gm === 'gang' && opt.rivals && (idx.j1 == null || idx.j2 == null)) return toast('Rival gangs need both gangs: make the Younger gang a person or a bot.');
+    if (opt.gm === 'gang') return startLocal({ gm: 'gang', rivals: !!opt.rivals, players, short: opt.short, label: opt.rivals ? 'One-device rival gangs' : 'One-device Gang v Gang' });
     const k = opt.k, assign = [], two = idx.l2 != null;
     for (let i = 1; i <= k; i++) assign.push(two && i > Math.floor(k / 2) ? idx.l2 : idx.l1); // two posse players split the lawmen (2 and 3 of 5)
     startLocal({ players, lawmen: k, short: opt.short, lawAssign: assign, label: 'One-device chase' });
@@ -193,14 +205,14 @@
   function startLocal(setup, sure) {
     if (!sure && Saves.loadLocal()) return confirmSheet('Start a new chase?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(setup, true));
     Snd.unlock(); clearTimeout(S.botT);
-    const g = setup.gm === 'gang' ? JG.newGame({ players: setup.players, short: setup.short }) : JJ.newGame({ players: setup.players, lawmen: setup.lawmen, short: setup.short, lawAssign: setup.lawAssign });
-    Object.assign(S, { mode: 'local', room: null, doc: null, game: g, sel: null, plan: null, choice: null, curtainOK: null, paused: false, overShown: false, reported: false, setup, mySeqs: new Set(), gsel: null });
+    const g = setup.gm === 'gang' ? JG.newGame({ players: setup.players, short: setup.short, opts: setup.rivals ? { rivals: true } : undefined }) : JJ.newGame({ players: setup.players, lawmen: setup.lawmen, short: setup.short, lawAssign: setup.lawAssign });
+    Object.assign(S, { mode: 'local', room: null, doc: null, game: g, sel: null, plan: null, choice: null, curtainOK: null, vGang: null, paused: false, overShown: false, reported: false, setup, mySeqs: new Set(), gsel: null });
     showGame(); saveLocal(); onState(true);
   }
   function resumeLocal(p) {
     if (!p || !p.game) return;
     Snd.unlock(); clearTimeout(S.botT);
-    Object.assign(S, { mode: 'local', room: null, doc: null, game: p.game, setup: p.setup, sel: null, plan: null, choice: null, curtainOK: null, paused: false, overShown: false, reported: false, mySeqs: new Set(), gsel: null });
+    Object.assign(S, { mode: 'local', room: null, doc: null, game: p.game, setup: p.setup, sel: null, plan: null, choice: null, curtainOK: null, vGang: null, paused: false, overShown: false, reported: false, mySeqs: new Set(), gsel: null });
     showGame(); onState(true);
   }
   function saveLocal() {
@@ -212,14 +224,20 @@
   // ---------- who is who ----------
   const st = () => S.game;
   // the gang's turn belongs to whichever gang player owns the next rider to move (only the gang's side can tell)
-  function gangActor() { const g = st(); if (!g || g.mode !== 'gang') return null; const F = full(); const a = F && F.secret ? JG.gActor(F) : -1; return a >= 0 ? g.players[a] : g.players.find(p => p.side === 'j'); }
+  function gangActor() { const g = st(); if (!g || g.mode !== 'gang') return null; const F = realFull(); const a = F && F.secret ? JG.gActor(F) : -1; return a >= 0 ? g.players[a] : g.players.find(p => p.side === 'j'); }
   const playerOf = pi => (pi === 0 && GMODE() ? gangActor() : st().players.find(p => p.pieces.includes(pi)));
   const jessePlayer = () => playerOf(0);
   const humanHere = p => p && !p.bot && (S.mode !== 'online' || p.cid === ME);
   const outlawHuman = () => st().players.some(p => p.side === 'j' && humanHere(p));
   const localPieces = () => { const g = st(); if (!g) return []; const out = []; g.pieces.forEach((_, i) => { if (i === 0 && GMODE() ? outlawHuman() : humanHere(playerOf(i))) out.push(i); }); return out; };
   // Gang v Gang: the riders the people at this device ride
-  const myRiders = () => { const g = st(); if (!g || !GMODE()) return []; const out = []; for (const p of g.players) if (p.side === 'j' && humanHere(p)) out.push(...p.riders); return out.sort((a, b) => a - b); };
+  const myRiders = () => { const g = st(); if (!g || !GMODE()) return []; const out = [], vg = viewGang(); for (const p of g.players) if (p.side === 'j' && humanHere(p) && (vg == null || gangOfP(p) === vg)) out.push(...p.riders); return out.sort((a, b) => a - b); };
+  // Rival gangs (Andy, Dec 14): each gang sees only its own riders. On one device with two gang players, a curtain goes
+  // up between them and S.vGang says whose eyes are on the screen.
+  const RIV = () => !!(GMODE() && st() && st().opts.rivals);
+  const gangOfP = p => (p && p.riders && p.riders.includes(0) ? 0 : 1);
+  function viewGang() { const g = st(); if (!RIV() || !g) return null; const hs = g.players.filter(p => p.side === 'j' && humanHere(p)); if (!hs.length) return null; if (hs.length === 1) return gangOfP(hs[0]); return S.vGang != null ? S.vGang : gangOfP(hs[0]); }
+  function rivalCurtainDue() { const g = st(); if (!RIV() || S.mode !== 'local' || g.phase !== 'play' || g.turn !== 0) return false; const hs = g.players.filter(p => p.side === 'j' && !p.bot); if (hs.length < 2) return false; const a = gangActor(); return !!(a && !a.bot && S.vGang !== gangOfP(a)); }
   const needCurtain = () => S.mode === 'local' && st().players.some(p => p.side === 'j' && !p.bot) && st().players.some(p => p.side === 'l' && !p.bot);
   function wantSide() { const g = st(); if (!g) return null; if (g.phase === 'over') return 'j'; return g.turn === 0 || g.phase === 'hide' || g.phase === 'judge' ? 'j' : 'l'; }
   function viewSide() {
@@ -230,17 +248,19 @@
     const w = wantSide(); return g.phase === 'over' ? 'j' : S.curtainOK === w ? w : null;
   }
   // the state this screen may draw: the posse never gets the secret
-  function full() {
+  function realFull() {
     const g = st(); if (!g) return null;
     if (S.mode !== 'online') return g;
     const sec = loadSecret(g); return sec ? Object.assign(JJ.clone(g), { secret: sec }) : null;
   }
+  // what this screen may see of the secret: with rival gangs, only its own gang's riders (JG.maskFor)
+  function full() { const F = realFull(); if (!F || !RIV() || F.phase === 'over') return F; const vg = viewGang(); return vg == null ? F : JG.maskFor(F, JG.RIVALS[vg].riders); }
   function shownState(side) { if (side === 'j') return full() || EN().strip(st()); return EN().strip(st()); }
   const isPaused = () => S.paused || !!(S.mode === 'online' && S.doc && S.doc.paused);
   function canAct() {
     const g = st(); if (!g || g.phase !== 'play' || isPaused() || (R && R.busy())) return false;
     if (GMODE() && S.mode === 'online' && !tokMine()) return false;
-    if (GMODE() && g.turn === 0) { const a = gangActor(); return !!(a && humanHere(a)) && viewSide() === 'j' && !!full(); }
+    if (GMODE() && g.turn === 0) { const a = gangActor(); return !!(a && humanHere(a)) && viewSide() === 'j' && !!full() && (!RIV() || gangOfP(a) === viewGang()) && !rivalCurtainDue(); }
     if (!localPieces().includes(g.turn)) return false;
     const side = viewSide(); return side === (g.turn === 0 ? 'j' : 'l');
   }
@@ -313,6 +333,7 @@
     const g = st(); if (!g) return; $('#game').classList.toggle('gangMode', g.mode === 'gang');
     S.plan = S.plan && S.plan.key === turnKey() ? S.plan : null; S.choice = null;
     if (S.mode === 'local' && needCurtain() && g.phase !== 'over' && S.curtainOK !== wantSide()) curtain();
+    else if (rivalCurtainDue()) curtain(true);
     refresh(false, fresh);
     const myStop = () => { const F = full(); if (g.turn > 0) return g.pieces[g.turn].pos; if (!F || !F.secret) return null; if (GMODE()) { ensureGsel(); return S.gsel ? S.gsel.at : null; } return F.secret.pos; };
     const tk = turnKey(); if (tk !== lastTurnKey) { lastTurnKey = tk; if (canAct()) { Snd.turn(); if (g.turn > 0) S.sel = g.turn; R.focusTurn(myStop()); }
@@ -869,6 +890,12 @@
     if (F && F.secret) {
       const sec = F.secret, v = hv(), mine = myRiders();
       for (let r = 0; r < 6; r++) {
+        if (sec.masked && sec.masked.includes(r)) { // a rival rider: only what's public
+          const G0 = JG.GANG[r], gg = g.gang[r], pub = gg.out === 'caught' ? `caught (round ${gg.caughtSlot})` : gg.out === 'jailed' && gg.jail ? `🔒 jailed at ${gg.jail.at}` : 'rival · whereabouts secret';
+          const b = el('button', 'rc out rival', `<span class="sw" style="background:${G0.color}">${gg.out ? '✗' : '?'}</span><span class="nm">${esc(G0.short)}<small>${esc(pub)}</small></span>`); b.dataset.pi = 100 + r;
+          setTip(b, `${G0.name} (${JG.RIVALS[1 - viewGang()].name})`, 'A rival rider. You never see where your rivals ride, what they carry or their tickets: only what the telegraph says (robberies, sightings, catches).');
+          b.onclick = () => { if (gg.jail) R.flyTo(gg.jail.at, 2.4); else toast('Your rivals\' riders are secret from you.'); }; box.appendChild(b); continue;
+        }
         const G0 = JG.GANG[r], jailed = g.gang[r].out === 'jailed' || !!(sec.jailed && sec.jailed[r]), out = g.gang[r].out === 'caught' || jailed, away = sec.away[r], moved = !out && !away && sec.moved[r] && g.turn === 0, owner = JG.ownerOf(g, r);
         const tags = []; if (sec.carry[r]) tags.push(`<span class="tag2 loot">💰${sec.carry[r]}</span>`); if (sec.dest[r] && !away) tags.push(`<span class="tag2 tk" title="">🎟${JG.EXITS[sec.dest[r]].icon}</span>`); if (!out && !away && (sec.nc[r] || sec.nh[r])) tags.push('<span class="tag2 bad">⚠</span>');
         const sub = jailed ? `🔒 jailed at ${g.gang[r].jail ? g.gang[r].jail.at : sec.pos[r]}` : out ? `caught (round ${g.gang[r].caughtSlot})` : away ? `got away` : `at ${sec.pos[r]}`;
@@ -1367,8 +1394,12 @@
   }
 
   // ---------- the curtain (one device, Jesse and the posse both people) ----------
-  function curtain() {
+  function curtain(rival) {
     if (document.querySelector('.overlay.curtain')) return;
+    if (rival) { // rival gangs on one device: hand over between the two gangs
+      const a = gangActor(), k = gangOfP(a), o = overlay(`<div class="sheet"><h2>${esc(JG.RIVALS[k].name)}'s turn</h2><p>Pass the device to <b>${esc(a.name)}</b>. ${esc(JG.RIVALS[1 - k].name)}, look away: your rivals' riders are secret from you, as yours are from them.</p><div class="ends" style="justify-content:center"><button class="btn go" id="cOK">I'm ${esc(a.name)}: show me</button></div></div>`, true);
+      o.classList.add('curtain'); o.querySelector('#cOK').onclick = () => { S.vGang = k; S.curtainOK = 'j'; S.gsel = null; S.gplan = null; S.vCache = null; closeOverlay(o); Snd.turn(); refresh(); R.home(); scheduleBot(); }; return;
+    }
     const w = wantSide(), G2 = GMODE();
     const who = st().players.filter(p => p.side === w && !p.bot).map(p => p.name).join(' and ');
     const o = overlay(`<div class="sheet"><h2>${w === 'j' ? (G2 ? 'The gang\'s turn' : 'Jesse\'s turn') : 'The posse\'s turn'}</h2><p>Pass the device to <b>${esc(who)}</b>.${w === 'j' ? ' Posse, look away!' : ''}</p><div class="ends" style="justify-content:center"><button class="btn go" id="cOK">${w === 'j' ? (G2 ? 'We\'re the gang: show us' : 'I\'m Jesse: show me') : 'We\'re the posse: show us'}</button></div></div>`, true);
@@ -1463,14 +1494,16 @@
   function gangOver(g) {
     if (S.mode === 'local') Saves.clearLocal(); else if (S.room) Saves.forgetRoom(S.room.code);
     const v = JG.verify(g), Rz = g.result, rv = g.reveal, mineSides = new Set(localPieces().map(i => (i === 0 ? 'j' : 'l')));
-    const gangWon = g.winner === 'gang', won = mineSides.has(gangWon ? 'j' : 'l'), oneSide = mineSides.size === 1;
+    const gangWon = g.winner === 'gang', RVo = Rz.rivals, myG = viewGang(), oneSide = mineSides.size === 1;
+    const won = RVo && gangWon && mineSides.has('j') && !mineSides.has('l') && myG != null ? (RVo.top < 0 || RVo.top === myG) : mineSides.has(gangWon ? 'j' : 'l');
     if (oneSide) (won ? Snd.win : Snd.lose)(); else Snd.win();
     const rank = Rz.rank ? JG.RANKS.find(x => x.id === Rz.rank) : null, tier = JG.TIERS[Rz.tier];
-    const title = gangWon ? rank.title : tier.title;
-    const badge = gangWon ? `The gang wins · ${rank.title}` : `The law wins · ${['sweep', 'jesse', 'gang'].indexOf(Rz.tier) === 0 ? 'the best result' : Rz.tier === 'jesse' ? 'second best' : 'third best'}`;
+    const title = gangWon && RVo ? (RVo.top < 0 ? 'A dead heat!' : `${JG.RIVALS[RVo.top].name} wins!`) : gangWon ? rank.title : tier.title;
+    const badge = gangWon && RVo ? `The gangs beat the law · ${RVo.top < 0 ? 'level on money' : `richest: ${JG.RIVALS[RVo.top].name}, ${RVo.money[RVo.top]} bags to ${RVo.money[1 - RVo.top]}`}` : gangWon ? `The gang wins · ${rank.title}` : `The law wins · ${['sweep', 'jesse', 'gang'].indexOf(Rz.tier) === 0 ? 'the best result' : Rz.tier === 'jesse' ? 'second best' : 'third best'}`;
     const fate = r => { const G0 = JG.GANG[r], gg = g.gang[r]; if (rv.away[r]) return `<li><span class="dot" style="background:${G0.color}"></span><span><b>${esc(G0.name)}</b> got away to ${esc(JG.EXITS[rv.dest[r]].name)}${rv.carry[r] ? ` with ${rv.carry[r]} bag${rv.carry[r] === 1 ? '' : 's'}` : ''}.</span></li>`; const c = g.captures.find(x => x.who.includes(r)); return `<li><span class="dot" style="background:${G0.color}"></span><span><b>${esc(G0.name)}</b> ${c && c.how === 'prison' ? `was still in the ${esc(STOP[c.at].name)} jail at the end: caught` : c && c.how === 'end' ? `was still on the map at the end (${esc(STOP[c.at].name)}): caught` : `caught in round ${gg.caughtSlot} at ${esc(STOP[gg.caughtAt].name)}${c && c.by ? ` by ${esc(g.pieces[c.by].short)}` : ''}`}.</span></li>`; };
     const bots = g.players.filter(p => p.bot && p.side === 'l' && JJ.PERSONAS[p.persona]), gb = g.gang.map((x, r) => [x, r]).filter(([x]) => x.persona && JG.GPERS[x.persona]);
     const o = overlay(`<div class="sheet"><span class="tierBadge">${esc(badge)}</span><h2>${esc(title)}</h2><p>${esc(gangWon ? rank.line : tier.line)}</p>
+      ${Rz.rivals ? `<div class="scoreRow rivalsRow">${JG.RIVALS.map((G0, k) => `<span${Rz.rivals.top === k ? ' class="top"' : ''}>${Rz.rivals.top === k ? '🏆 ' : ''}${esc(G0.name)}: ${Rz.rivals.money[k]} bag${Rz.rivals.money[k] === 1 ? '' : 's'} away (${Rz.rivals.stash[k]} stashed, ${Rz.rivals.out[k]} carried out), ${Rz.rivals.away[k]} rider${Rz.rivals.away[k] === 1 ? '' : 's'} out</span>`).join('')}</div>` : ''}
       <div class="scoreRow"><span>Riders out: ${Rz.away.length} of 6</span><span>Stashed: ${Rz.stash} bags</span><span>Carried out: ${Rz.escLoot}</span><span>Lost when caught: ${Rz.lost}</span>${gangWon ? `<span>Gang score: ${Rz.score}</span>` : ''}</div>
       <p style="font-size:13.5px;color:var(--ink2)">The gang's score is the loot taken away (stashed plus carried out) plus 4 for each rider who got away and 4 more for Jesse. The law's results, best first: every rider caught; Jesse and some of his gang; all five riders but not Jesse.</p>
       <h3>Each rider</h3><ul class="endList">${[0, 1, 2, 3, 4, 5].map(fate).join('')}</ul>
@@ -1486,9 +1519,10 @@
     if (S.reported) return; S.reported = true;
     if (g.mode === 'gang') {
       const gw = g.winner === 'gang', lawPts = { sweep: 3, jesse: 2, gang: 1 }[g.result.tier] || 0;
-      const order = g.players.slice().sort((a, b) => ((b.side === 'j') === gw) - ((a.side === 'j') === gw));
+      const RV = g.result.rivals, wonP = p => (p.side === 'j') === gw && (!RV || RV.top < 0 || gangOfP(p) === RV.top); // rival gangs: only the richer gang wins
+      const order = g.players.slice().sort((a, b) => wonP(b) - wonP(a));
       const detail = { type: 'arcade:result', v: 1, game: GAME_ID, matchId: (S.room ? S.room.code : 'local') + '-' + g.seed, mode: S.mode === 'online' ? 'online' : g.players.filter(p => !p.bot).length > 1 ? 'pass' : 'bots', rounds: Math.min(g.slot, g.opts.rounds),
-        players: order.map(p => { const won = (p.side === 'j') === gw, loc = humanHere(p); return { name: p.name, cid: p.bot ? null : (S.mode === 'online' ? p.cid : (loc ? ME : null)), bot: p.bot, local: loc, place: won ? 1 : 2, won, score: p.side === 'j' ? g.result.score : lawPts }; }) };
+        players: order.map(p => { const won = wonP(p), loc = humanHere(p); return { name: p.name, cid: p.bot ? null : (S.mode === 'online' ? p.cid : (loc ? ME : null)), bot: p.bot, local: loc, place: won ? 1 : (RV && p.side === 'j' && gw ? 2 : (p.side === 'j') === gw ? 1 : 3), won, score: p.side === 'j' ? (RV ? RV.money[gangOfP(p)] : g.result.score) : lawPts }; }) };
       try { if (window.parent !== window) window.parent.postMessage(detail, '*'); } catch (e) { /* not framed */ }
       window.dispatchEvent(new CustomEvent('arcade:result', { detail })); return;
     }

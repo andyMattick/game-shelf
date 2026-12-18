@@ -42,6 +42,31 @@
     { name: 'Charlie Pitts', short: 'Charlie', color: '#9a7032', band: '#2a2a2a' }
   ];
   const NG = GANG.length;
+  // Rival gangs (Andy, Dec 14, suggestion #18: "2 posse vs 2 gang... gangs compete against each other"): opts.rivals.
+  // Two gangs, each its own player (human or bot): Jesse's gang (Jesse, Frank, Jim) and the Younger gang (Bob, Clell,
+  // Charlie). The law's results are the same as ever; when the law doesn't win, the gang that got the most money away
+  // wins. Each gang sees only its own riders. Show-yourself rounds take turns: the 1st shows Jesse's gang, the 2nd the
+  // Youngers, and so on. Online play keeps one shared gang secret, so rival gangs are offered vs bots and on one device.
+  const RIVALS = [{ name: 'Jesse\'s gang', short: 'Jesse\'s', riders: [0, 1, 2] }, { name: 'The Younger gang', short: 'Younger', riders: [3, 4, 5] }];
+  const rivalOf = r => (r < 3 ? 0 : 1);
+  // the money each gang got away with: what it stashed plus what its riders carried out (needs the secret or the reveal)
+  function rivalMoney(st, sec) {
+    const away = sec.away, carry = sec.carry, log = sec.stashLog || [];
+    return RIVALS.map((G0, k) => ({ stash: log.filter(x => rivalOf(x.who[0]) === k).reduce((a, x) => a + x.bags, 0), out: G0.riders.filter(r => away[r]).reduce((a, r) => a + carry[r], 0), away: G0.riders.filter(r => away[r]).length }))
+      .map(x => Object.assign(x, { money: x.stash + x.out }));
+  }
+  // what one gang may see of the secret: the other gang's riders are taken off its copy (never drawn, never advised on)
+  function maskFor(st, mine) {
+    if (!st || !st.secret || !st.opts.rivals || st.phase === 'over') return st;
+    const sec = clone(st.secret), hide = []; for (let r = 0; r < NG; r++) if (!mine.includes(r)) hide.push(r);
+    const at0 = sec.pos[mine.find(r => !sec.away[r]) != null ? mine.find(r => !sec.away[r]) : mine[0]];
+    for (const r of hide) { sec.away[r] = true; sec.pos[r] = at0; sec.carry[r] = 0; sec.dest[r] = null; sec.moved[r] = true; sec.rec[r] = null; sec.nc[r] = false; sec.nh[r] = false; sec.hot[r] = 0; sec.tk[r] = { h: 0, s: 0, t: 0, b: 0, f: 0 }; if (sec.jailed) sec.jailed[r] = false; }
+    sec.masked = hide; sec.stashLog = sec.stashLog.filter(x => mine.includes(x.who[0])); sec.stash = sec.stashLog.reduce((a, x) => a + x.bags, 0);
+    sec.gfx = { seq: sec.gfx.seq, ev: sec.gfx.ev.filter(e => !e.who || e.who.some(r => mine.includes(r))) };
+    sec.dep = (sec.dep || []).filter(d => d.who.some(r => mine.includes(r))).map(d => Object.assign({}, d, { who: d.who.filter(r => mine.includes(r)) }));
+    sec.path = sec.path.map(P => Object.assign({}, P, { pos: P.pos.map((x, r) => (hide.includes(r) ? at0 : x)) }));
+    return Object.assign({}, st, { secret: sec });
+  }
   // the way out: each destination's track leaves the map from two edge stops
   const EXITS = {
     canada: { name: 'Canada', stops: [8, 10], edge: 'north', icon: '🍁' },
@@ -99,7 +124,7 @@
   function defaults(short) {
     const T = TUNED[short ? 'short' : 'full'];
     return { gang: true, lawmen: 5, rounds: T.rounds, reveal: T.reveal.slice(), lawTickets: { h: T.law[0], s: T.law[1], t: T.law[2] }, gTickets: { h: T.gang[0], s: T.gang[1], t: T.gang[2], b: T.back, f: T.fresh },
-      jTickets: { h: T.jesse[0], s: T.jesse[1], t: T.jesse[2], b: T.jback, f: T.fresh }, reward: Object.assign({}, T.reward), hot: T.hot, safehouses: 3, jobs: { bank: 6, coach: 6, train: 4 }, jesseShown: JESSE_SHOWN };
+      jTickets: { h: T.jesse[0], s: T.jesse[1], t: T.jesse[2], b: T.jback, f: T.fresh }, reward: Object.assign({}, T.reward), hot: T.hot, safehouses: 3, jobs: { bank: 6, coach: 6, train: 4 }, jesseShown: JESSE_SHOWN, rivals: false };
   }
   const isGang = st => !!(st && st.mode === 'gang');
   const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
@@ -140,6 +165,7 @@
     const ps = o.players.map((p, i) => ({ id: i, name: p.name, cid: p.cid || null, bot: !!p.bot, side: p.side === 'l' ? 'l' : 'j', pieces: [], riders: [] }));
     const gp = ps.filter(p => p.side === 'j'), lp = ps.filter(p => p.side === 'l');
     if (!gp.length || !lp.length) throw new Error('Gang v Gang needs a gang side and a posse side');
+    if (opts.rivals && gp.length !== 2) throw new Error('Rival gangs need two gang players (either can be a bot)');
     if (o.gangAssign) o.gangAssign.forEach((pi, r) => ps[pi].riders.push(r));
     else if (gp.length === 1) for (let r = 0; r < NG; r++) gp[0].riders.push(r);
     else for (let r = 0; r < NG; r++) gp[r < 3 ? 0 : 1].riders.push(r); // Jesse + 2, and 3
@@ -360,7 +386,8 @@
     if (!sec.jailed) { sec.jailed = sec.pos.map(() => false); sec.freed = []; sec.brk = []; }
     const ri = st.opts.reveal.indexOf(slot), shown = [], shownR = [];
     if (ri >= 0) {
-      const cand = freeRiders(st, sec).filter(r => r !== 0 || st.opts.jesseShown);
+      let cand = freeRiders(st, sec).filter(r => r !== 0 || st.opts.jesseShown);
+      if (st.opts.rivals) { const turnG = ri % 2, own = cand.filter(r => rivalOf(r) === turnG); if (own.length) cand = own; } // the gangs take turns being seen
       for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(sdraw(sec) * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
       for (const r of cand.slice(0, ri + 1)) { sec.nc[r] = true; sec.nh[r] = true; shown.push(sec.pos[r]); shownR.push(r); }
       shown.sort((a, b) => a - b);
@@ -496,6 +523,10 @@
     else { tier = 'gangwin'; winner = 'gang'; }
     const rank = RANKS.find(x => score >= x.min) || RANKS[RANKS.length - 1];
     st.result = { tier, away, caught, stash: sec.stash, escLoot, lost: sec.lost, loot, score, rank: winner === 'gang' ? rank.id : null };
+    if (st.opts.rivals) { // the richer gang wins (riders away break a tie; still level: they share it)
+      const M = rivalMoney(st, sec), k = M[0].money !== M[1].money ? (M[0].money > M[1].money ? 0 : 1) : M[0].away !== M[1].away ? (M[0].away > M[1].away ? 0 : 1) : -1;
+      st.result.rivals = { money: M.map(x => x.money), stash: M.map(x => x.stash), out: M.map(x => x.out), away: M.map(x => x.away), top: winner === 'gang' ? k : null };
+    }
     st.phase = 'over'; st.winner = winner; st.how = tier;
     st.reason = resultLine(st);
     st.reveal = { path: sec.path.map(p => ({ slot: p.slot, pos: p.pos.slice(), away: p.away.slice(), salt: p.salt })), safe: sec.safe.slice(), stash: sec.stash, stashLog: clone(sec.stashLog), dest: sec.dest.slice(), carry: sec.carry.slice(), pos: sec.pos.slice(), away: sec.away.slice() };
@@ -517,6 +548,7 @@
   };
   function resultLine(st) {
     const R = st.result, n = R.away.length, names = R.away.map(r => st.gang[r].short);
+    if (R.tier === 'gangwin' && R.rivals) { const t = R.rivals.top, m = R.rivals.money; return t < 0 ? `A dead heat! Both gangs got ${m[0]} bags away. ${names.join(', ')} got away.` : `${RIVALS[t].name} wins the race for the money: ${m[t]} bags to ${m[1 - t]}. ${names.join(', ')} got away.`; }
     if (R.tier === 'gangwin') { const k = RANKS.find(x => x.id === R.rank); return `${k.title}! ${names.join(', ')} got away with ${R.loot} bags (${R.stash} stashed${R.escLoot ? `, ${R.escLoot} carried out` : ''}). Score ${R.score}.`; }
     const caught = R.caught.length;
     return `${TIERS[R.tier].title}: ${caught} of ${NG} caught${n ? `, ${names.join(', ')} got away` : ''}. The gang kept ${R.loot} bags.`;
@@ -661,7 +693,7 @@
 
   // ---- bots ----
   const lawReachSet = st => { const m = new Map(); for (let i = 1; i < st.pieces.length; i++) { const add = s => m.set(s, (m.get(s) || 0) + 1); add(st.pieces[i].pos); for (const L of JJ.lawLegs(st, i)) add(L.to); } return m; };
-  function botAction(st, pi) { if (pi === 0) return gangBot(st); const pub = Object.assign({}, st); delete pub.secret; return lawBot(pub, pi); } // a posse bot only ever sees the public state
+  function botAction(st, pi) { if (pi === 0) { if (st.opts.rivals && st.secret) { const r = nextRider(st); if (r >= 0) return gangBot(maskFor(st, RIVALS[rivalOf(r)].riders)); } return gangBot(st); } /* a rival gang's bot sees only its own riders */ const pub = Object.assign({}, st); delete pub.secret; return lawBot(pub, pi); } // a posse bot only ever sees the public state
   // the gang's bot: one order for the next rider of the current gang player, with that rider's band
   function gangBot(st) {
     const sec = st.secret, r0 = nextRider(st); if (r0 < 0) return null;
@@ -676,7 +708,7 @@
     // goals: home with loot (a safehouse), out with a ticket (an exit), or a job
     let movers = band, goal = null, role = null, job = null;
     const carriers = band.filter(r => sec.carry[r] > 0), ticketed = band.filter(r => sec.dest[r]);
-    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || (r === 0 && (sec.stash >= 4 || left <= D[at][exitStop(r, at)] + 8));
+    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || (r === 0 && ((st.opts.rivals ? rivalMoney(st, sec)[0].stash : sec.stash) >= 4 || left <= D[at][exitStop(r, at)] + 8));
     // a jailbreak: friends in a jail the band can reach before the judge, and no lawman sitting on it
     const jails = []; for (let r = 0; r < NG; r++) { const G0 = st.gang[r]; if (G0.out === 'jailed' && G0.jail && !jails.includes(G0.jail.at)) jails.push(G0.jail.at); }
     const brkGoal = jails.filter(s => canBreak(st, sec, s) && D[at][s] <= Math.min(4, (st.gang.find(G0 => G0.jail && G0.jail.at === s).jail.trial - st.slot) - 1) && D[at][s] < left - 2 && lawD(s) >= 2)
@@ -795,7 +827,7 @@
   function noteJobs(st) { JOBKIND = {}; for (const j of st.jobs) JOBKIND[j.stop] = j.kind; }
   // does this saved secret belong to this public state? (its last sealed round matches the room's)
   const fits = (sec, pub) => { const n = pub.commits.length; return !!(sec && sec.path && sec.path.length === n && sealPos(sec.path[n - 1]) === pub.commits[n - 1]); };
-  const JG = { closedAt, safeOpen, openSafes, fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
+  const JG = { RIVALS, rivalOf, rivalMoney, maskFor, closedAt, safeOpen, openSafes, fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
     riderLegs, groupLegs, freeRiders, onMap, jailedAt, canBreak, breakChance, LUCK, LUCK_TEXT, ownerOf, nextRider, gActor, whoseTurn, jobAt, jobOpen, isReveal, reckon, possible, botAction, gangBot, lawBot, startPool, roundsLeft, describeRide, describeRound, noteJobs, enc };
   if (node) module.exports = JG; else root.JJG = JG;
 })(typeof window !== 'undefined' ? window : globalThis);
