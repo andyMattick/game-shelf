@@ -499,6 +499,8 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `node tests/gang-rivals.js 120`: rival gangs (see above). `NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js`:
   rule F in the browser, vs bots and on one device (no rival rider drawn, tappable, held in the shown state or named on
   screen; no hidden officer on an outlaw screen). `node tests/gang-reckon-check.js`: the posse's reckoning.
+- `node tests/no-numbers.js`: rule E: every text the help writes, both games and both sides, over bot games (28,000
+  texts), never uses a stop number as a place.
 - `NODE_PATH=/opt/npm-tools/node_modules node tests/d18-shots.js [dir] [portrait|landscape]`: the Dec 18 phone
   screenshots (390x664 and 844x390, touch).
 - `node tests/gang-sim.js 300`: Gang v Gang (the luck is off here, so the crew and loot checks are exact; the luck is
