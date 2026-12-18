@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const URL = 'http://localhost:8800/jesse-james/index.html';
+const URL = require('./serve.js').url;
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ARGS });
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
@@ -57,7 +57,7 @@ const URL = 'http://localhost:8800/jesse-james/index.html';
   await B.click('#gsResume'); await sleep(500);
   await A.bringToFront(); await A.waitForFunction(() => !document.querySelector('#gsPause'), null, { timeout: 15000 }); ok(true, 'B resumed and A\'s sheet closed');
   // to the end
-  for (let k = 0; k < 40; k++) { await playSome(5); if (await A.evaluate(() => __jj.S.game.phase === 'over')) break; }
+  for (let k = 0; k < 120; k++) { await playSome(5); if (await A.evaluate(() => __jj.S.game.phase === "over")) break; }
   await sleep(2500);
   for (const [p, n] of [[A, 'A'], [B, 'B']]) { await p.bringToFront(); await p.waitForTimeout(2500); const e = await p.evaluate(() => ({ over: __jj.S.game.phase === 'over', honest: __jj.JJ.verify(__jj.S.game).ok, sheet: (document.querySelector('.overlay .sheet') || {}).textContent || '' })); ok(e.over && e.honest, `${n}: the chase ended and the sealed log checks out (${e.sheet.slice(0, 40)})`); }
   await B.screenshot({ path: __dirname + '/shots/after-online-end-posse.jpg', quality: 80 });

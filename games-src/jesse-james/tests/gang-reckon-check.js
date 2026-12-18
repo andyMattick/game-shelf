@@ -1,5 +1,5 @@
 // Gang v Gang: the posse's reckoning always holds every free rider (and Jesse when known). node tests/gang-reckon-check.js <game dir>
-const JG = require(process.argv[2] + '/gang.js'); let checks = 0, miss = 0, jmiss = 0;
+const JG = require((process.argv[2] || require('path').join(__dirname, '..')) + '/gang.js'); let checks = 0, miss = 0, jmiss = 0;
 for (let g = 0; g < 120; g++) {
   let st = JG.newGame({ players: [{ name: 'G', bot: true, side: 'j' }, { name: 'L', bot: true, side: 'l' }], seed: 500 + g, secretSeed: 900 + g }); let k = 0;
   while (st.phase === 'play' && k++ < 5000) {

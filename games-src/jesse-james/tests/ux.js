@@ -41,8 +41,10 @@ async function run(kind, side, url) {
     await p.addInitScript(() => { window.JJ_TEST_SPEED = 0.35; });
     await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); });
     await p.reload();
-    if (side === 'posse') await click(p, '#sidePick [data-s=l]');
-    await click(p, '#startBots');
+    // the posse side checks the help with one lawman of ours and bot partners (so a bot lawman's intent can be shown);
+    // since Dec 12 the setup screen gives the player the whole posse, so this seating is made through the test hook
+    if (side === 'posse') await p.evaluate(() => window.__jj.startLocal({ players: [{ name: 'Jesse James', side: 'j', bot: true }, { name: 'Rosa', side: 'l', bot: false }, { name: 'Agent Silas Ford', side: 'l', bot: true }, { name: 'Deputy Ruth Hale', side: 'l', bot: true }, { name: 'Agent Eli Moss', side: 'l', bot: true }], lawmen: 4, short: false, lawAssign: [1, 2, 3, 4], label: 'test' }));
+    else await click(p, '#startBots');
     ok(await myTurn(p, pi), `${tag}: my first move`);
 
     // ---- 1. the tour starts by itself in a first game ----
@@ -60,13 +62,13 @@ async function run(kind, side, url) {
       if (s.id === 'cloud') { ok(await waitFor(p, () => !document.getElementById('coachSpot').classList.contains('hidden'), null, 5000), `${tag}: "cloud": a ring on the board marks where he could be`); await p.screenshot({ path: SHOT(`${tag}-1-tour-cloud`), type: 'jpeg', quality: 80 }); }
       if (s.id === 'try') {
         // "Try it now": ride from the list of rides side by side (one that spends a ticket, for the beat below)
-        const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .ropts button')].map(b => ({ k: b.className, t: b.textContent })));
-        ok(opts.length >= 2 && opts.every(o => side === 'jesse' ? /: (safe: \d moves? from \w+|⚠ .+ can reach it)/.test(o.t) : /(he could be here|possible stops? within one ride)/.test(o.t)), `${tag}: the rides side by side: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
+        const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .ropts button:not(.more)')].map(b => ({ k: b.className, t: b.textContent })));
+        ok(opts.length >= 2 && opts.every(o => side === 'jesse' ? /: (safe: \d moves? from \w+|⚠ .+ can reach it)/.test(o.t) : /(he could be here|possible stops? within one ride)/.test(o.t)), `${tag}: the best rides: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
         await p.screenshot({ path: SHOT(`${tag}-2-rides-side-by-side`), type: 'jpeg', quality: 80 });
-        const sm = await small(p, '#panel .ropts button'); ok(!sm.length, `${tag}: the ride buttons are at least 44 px${sm.length ? ' ' + JSON.stringify(sm) : ''}`);
+        const sm = await small(p, '#panel .ropts button:not(.more)'); ok(!sm.length, `${tag}: the ride buttons are at least 44 px${sm.length ? ' ' + JSON.stringify(sm) : ''}`);
         flowRide = await p.evaluate(() => { const J = window.__jj, g = J.S.game; return { tk: g.pieces.map(q => Object.assign({}, q.tickets)), seq: g.fx.seq }; });
         const k = opts.findIndex(o => /by (horse|train|stagecoach)/.test(o.t) && !/🏦/.test(o.t));
-        if (k >= 0) await p.evaluate(k => document.querySelectorAll('#panel .ropts button')[k].click(), k);
+        if (k >= 0) await p.evaluate(k => document.querySelectorAll('#panel .ropts button:not(.more)')[k].click(), k);
         else { // none listed spends a ticket: tap a lit stop a horse reaches, then pick Horse from its ways to travel
           const to = await p.evaluate(pi => { const J = window.__jj, o = J.Help.rideOptions(J.hv(), pi); const x = o.find(q => q.tk === 'h' && !J.JJ.STOP[q.to].bank) || o.find(q => q.tk !== 'w') || o[0]; return x.to; }, pi);
           await p.evaluate(to => window.__jj.onTap({ stop: to }), to); await sleep(250);
@@ -89,12 +91,13 @@ async function run(kind, side, url) {
 
     // ---- 3. the resource beat from that ride: a toast with the numbers, the counter ticks ----
     const fl = await p.evaluate(() => ({ log: window.__jj.S.flowLog.map(x => x.text), ticks: window.__jj.S.tickLog.slice() }));
-    const own = side === 'jesse' ? fl.log.find(t => /^You rode by (horse|train|stagecoach): \w+ tickets \d+ → \d+/.test(t)) : fl.log.find(t => /^Cole rode by (horse|train|stagecoach): \w+ tickets \d+ → \d+\. Spent tickets go to Jesse/.test(t));
-    ok(!!own, `${tag}: the ride's beat says it with the numbers: "${own || fl.log.slice(0, 2).join(' / ')}"`);
-    if (own) {
+    const own = side === 'jesse' ? fl.log.find(t => /^You rode by (horse|train|stagecoach|a back trail): [\w ]+ \d+ → \d+/.test(t)) : fl.log.find(t => /^Cole rode by (horse|train|stagecoach): \w+ tickets \d+ → \d+$/.test(t));
+    const freeRide = side === 'jesse' && !own && !fl.ticks.some(t => t.pi === 0 && t.to < t.from); // Dec 18: his own horse and walking are free: no ticket beat
+    ok(!!own || freeRide, `${tag}: the ride's beat says it with the numbers: "${own || fl.log.slice(0, 2).join(' / ')}"`);
+    if (own && /by (horse|train|stagecoach): (\w+) tickets/.test(own)) {
       const m = own.match(/by (horse|train|stagecoach): (\w+) tickets (\d+) → (\d+)/), k = { horse: 'h', train: 't', stagecoach: 's' }[m[1]];
       ok(fl.ticks.some(t => t.pi === pi && t.k === k && t.from === +m[3] && t.to === +m[4]) && flowRide.tk[pi][k] === +m[3], `${tag}: the ${m[1]} counter ticks ${m[3]} → ${m[4]} with the beat`);
-      if (side === 'posse') ok(fl.ticks.some(t => t.pi === 0 && t.k === k && t.to === t.from + 1), `${tag}: Jesse's ${m[1]} counter goes up by the ticket the lawman spent`);
+      if (side === 'posse') ok(!fl.ticks.some(t => t.pi === 0 && t.to > t.from), `${tag}: Jesse's counters don't go up (Dec 18: spent tickets never go to him)`);
     }
     await sleep(phone ? 1200 : 600);
 
@@ -107,7 +110,7 @@ async function run(kind, side, url) {
 
     // ---- 4. while you were away ----
     const away = await p.evaluate(() => { const a = document.getElementById('away'); return { vis: !a.classList.contains('hidden'), t: a.textContent }; });
-    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to \d+/.test(away.t) && /Nearest lawman: \w+, \d moves? from you/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
+    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to [A-Z]/.test(away.t) && /Nearest lawman: \w+, \d moves? from you/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
     await p.screenshot({ path: SHOT(`${tag}-3-away-and-advice`), type: 'jpeg', quality: 80 });
     // tap the line: it opens the ride it means (its ways to travel), on the board
     const aTo = await p.evaluate(() => { const J = window.__jj; const a = J.Help.advice(J.hv(), J.view(), { mine: [J.S.game.turn] })[0]; return a && a.to; });
@@ -123,7 +126,7 @@ async function run(kind, side, url) {
     const far = await p.evaluate(pi => { const J = window.__jj, g = J.S.game, from = pi === 0 ? J.full().secret.pos : g.pieces[pi].pos; return J.JJ.MAP.stops.find(s => J.JJ.D[from][s.id] >= 3 && !g.pieces.some(q => q.pos === s.id)).id; }, pi);
     await p.evaluate(to => window.__jj.onTap({ stop: to }), far); await sleep(250);
     const why = await p.evaluate(() => { const t = [...document.querySelectorAll('#toasts .toast.why')].pop(); return t && t.textContent; });
-    ok(!!why && new RegExp(`^To ${far} .+✗ not one ride from \\d+: \\d moves away$`).test(why), `${tag}: tapping an unlit stop says why: "${why}"`);
+    ok(!!why && new RegExp(`^To ${require('../map.js').stops[far - 1].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}✗ not one ride from .+: \\d moves away$`).test(why), `${tag}: tapping an unlit stop says why: "${why}"`);
     if (side === 'jesse') {
       await p.evaluate(() => { const J = window.__jj; J.S.game.pieces[0].tickets.b = 0; J.S.vCache = null; J.refresh(); });
       const bb = await p.evaluate(() => { const b = document.getElementById('backBtn'); return b && { off: b.classList.contains('off'), aria: b.getAttribute('aria-disabled') }; });

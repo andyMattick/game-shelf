@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const URL = 'http://localhost:8800/jesse-james/index.html';
+const URL = require('./serve.js').url;
 const myTurn = (p, ms = 300000) => p.waitForFunction(() => { const g = __jj.S.game; if (g.phase !== 'play' || __jj.R.busy()) return false; const pl = g.players.find(q => q.pieces.includes(g.turn)); return !pl.bot; }, null, { timeout: ms, polling: 200 });
 const moveMine = p => p.evaluate(() => { const g = __jj.S.game; __jj.commit(g.turn, __jj.JJ.botAction(g, g.turn)); });
 function beats(L) { const by = new Map(); for (const x of L) { if (!by.has(x.seq)) by.set(x.seq, []); by.get(x.seq).push(x); } return [...by.values()].map(xs => ({ seq: xs[0].seq, kind: xs[0].kind, stages: xs.map(x => x.stage).join('>'), t: Object.fromEntries(xs.map(x => [x.stage, x.gt])) })); }
@@ -54,7 +54,7 @@ function beats(L) { const by = new Map(); for (const x of L) { if (!by.has(x.seq
     const p = await browser.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => errs.push(e.message));
     await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); }); await p.reload();
     await p.evaluate(() => { window.__jjSeqLog = []; });
-    await p.click('#lawPick [data-n="2"]'); await p.click('#sidePick [data-s=l]'); await p.click('#posseHow [data-p=all]'); await p.click('#startBots');
+    await p.click('#lawPick [data-n="2"]'); await p.click('#sidePick [data-s=l]'); await p.click('#startBots');
     await myTurn(p); await sleep(300);
     const B = beats(await p.evaluate(() => window.__jjSeqLog)).filter(b => b.kind === 'jesse');
     ok(B.length >= 1 && B.every(b => /^log/.test(b.stages)), 'posse: Jesse\'s ride shows as a travel-log beat (' + B.map(b => b.stages).join(', ') + ')');

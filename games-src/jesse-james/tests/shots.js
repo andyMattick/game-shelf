@@ -1,7 +1,7 @@
 // screenshots for the graphics review: title, the flat fallback, Jesse recognized after a sighting.
 //   NODE_PATH=$(npm root -g) node tests/shots.js
 const { chromium } = require('playwright'); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const URL = 'http://localhost:8800/jesse-james/index.html', OUT = __dirname + '/shots/';
+const URL = require('./serve.js').url, OUT = __dirname + '/shots/';
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errs = [];

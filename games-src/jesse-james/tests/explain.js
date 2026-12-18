@@ -50,7 +50,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 // ---- the advice line, staged: Jesse ----
 { // the first turn: a safe ride, with the numbers
   const st = G(4, 11, 'j'), a = H.advice(VJ(st), 'j');
-  ok(a.length && ['ride', 'rob'].includes(a[0].k) && a.some(x => x.k === 'ride' && /^Ride (on foot|by \w+) to \d+ .+: \d moves? from the nearest lawman, \w+$/.test(x.text)), `first turn: "${a[0].text}" / "${(a.find(x => x.k === 'ride') || {}).text}"`);
+  ok(a.length && ['ride', 'rob'].includes(a[0].k) && a.some(x => x.k === 'ride' && /^Ride (on foot|by \w+) to .+: \d moves? from the nearest lawman, \w+$/.test(x.text)), `first turn: "${a[0].text}" / "${(a.find(x => x.k === 'ride') || {}).text}"`);
   ok(a.every(x => x.to == null || STOP[x.to]), 'every line that names a place has a stop to fly to');
 }
 { // a lawman next door: danger, and the safe rides counted
@@ -62,34 +62,34 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 { // every ride within reach: fresh horses (found in real games)
   let found = null;
   for (let g = 0; g < 80 && !found; g++) { let st = G(5, 300 + g, 'j', true); for (let k = 0; k < 300 && st.phase === 'play'; k++) { if (st.turn === 0 && st.pieces[0].tickets.f > 0 && st.slot + 1 <= st.opts.rounds) { const o = H.rideOptions(VJ(st), 0); if (o.length && o.every(x => x.danger)) { found = st; break; } } st = step(st); } }
-  if (found) { const a = H.advice(VJ(found), 'j'); ok(a[0].k === 'fresh' || a[0].k === 'escape' && true, `every ride in reach: "${a[0].text}"`); ok(/^Every ride lands within a lawman's reach: use Fresh horses \(\d left\) to ride twice$/.test((a.find(x => x.k === 'fresh') || {}).text || '') && a.find(x => x.k === 'fresh').target === '#freshBtn', 'it points at the Fresh horses button'); }
+  if (found) { const a = H.advice(VJ(found), 'j'); ok(a[0].k === 'fresh' || a[0].k === 'escape' && true, `every ride in reach: "${a[0].text}"`); ok(/^Every ride lands within a lawman's reach: use a Double ride \(\d left\): on foot plus one other ride$/.test((a.find(x => x.k === 'fresh') || {}).text || '') && a.find(x => x.k === 'fresh').target === '#freshBtn', 'it points at the Double ride button'); }
   else ok(false, 'no state with every ride in reach was found');
 }
 { // a show-yourself round
   let st = until(G(4, 12, 'j'), s => s.turn === 0 && JJ.isReveal(s, s.slot));
   const a = H.advice(VJ(st), 'j').find(x => x.k === 'show');
-  ok(!!a && new RegExp(`^Round ${st.slot}: you show yourself after this ride\\. \\d+ .+ is \\d moves? from the posse$`).test(a.text), `show-yourself round: "${a && a.text}"`);
+  ok(!!a && new RegExp(`^Round ${st.slot}: you show yourself after this ride\\. .+ is \\d moves? from the posse$`).test(a.text), `show-yourself round: "${a && a.text}"`);
 }
 { // a safe bank: rob it, with the bags
   let st = G(4, 11, 'j'); const bank = JJ.BANKS.find(b => JJ.ADJ.h[b].length); const from = JJ.ADJ.h[bank][0];
   st.secret.pos = from; st.pieces.slice(1).forEach((p, i) => { p.pos = [1, 14, 186, 200, 120][i]; });
   const a = H.advice(VJ(st), 'j').find(x => x.k === 'rob');
-  ok(!!a && a.text === `Rob the bank at ${STOP[a.to].name}: +${STOP[a.to].bank} ${STOP[a.to].bank === 1 ? 'bag' : 'bags'} (${STOP[a.to].bank} of 3), and no lawman can reach it next move`, `a safe bank: "${a && a.text}"`);
+  ok(!!a && /^Rob the bank at .+: \+\d bags? \(\d carried.*\), and no lawman can reach it next move$/.test(a.text) && a.text.startsWith(`Rob the bank at ${STOP[a.to].name}: +${STOP[a.to].bank} `), `a safe bank: "${a && a.text}"`);
   st.banks[a.to] = 3; ok(!H.advice(VJ(st), 'j').some(x => x.k === 'rob' && x.to === a.to), 'a robbed bank is not suggested again');
 }
 { // recognized: the errands
   const st = G(4, 11, 'j'); st.secret.needClothes = true; st.secret.needHorse = true;
   const a = H.advice(VJ(st), 'j'), c = a.find(x => x.k === 'clothes'), h = a.find(x => x.k === 'horse');
-  ok(!!c && /^(Get new clothes at \d+ .+, one safe ride: until then no train or stagecoach|Recognized: head for new clothes\. The nearest store is \d+ .+, \d trails? away)$/.test(c.text), `new clothes: "${c && c.text}"`);
-  ok(!!h && /^(Steal a fresh horse at \d+ .+, one safe ride|Recognized: horse rides show a direction\. The nearest stables are \d+ .+, \d trails? away)/.test(h.text), `a fresh horse: "${h && h.text}"`);
-  ok(/⚠ recognized: needs new clothes \(a store\) and a stolen horse \(stables\)/.test(H.jesseStatus(VJ(st)).text), 'the status says so too');
+  ok(!!c && /^(Get new clothes at .+, one safe ride: until then no train or stagecoach|Recognized: head for new clothes\. The nearest store is .+, \d trails? away)$/.test(c.text), `new clothes: "${c && c.text}"`);
+  ok(!!h && /^(Your horse is known: ride to the stables at .+ \(one safe ride\) and change horses next turn|Your horse is known: horse rides show a direction\. The nearest stables are .+, \d trails? away|Stables here: steal a new horse)/.test(h.text), `a fresh horse: "${h && h.text}"`);
+  ok(/⚠ recognized: needs new clothes \(a store\) and a new horse \(stables\)/.test(H.jesseStatus(VJ(st)).text), 'the status says so too');
 }
 { // the loot is in: the hideout
   const st = G(4, 11, 'j'); st.loot = 3; const h = JJ.HIDEOUTS[0]; st.secret.pos = JJ.ADJ.h[h][0]; st.pieces.slice(1).forEach((p, i) => { p.pos = [1, 14, 186, 200, 120][i] === h ? 2 : [1, 14, 186, 200, 120][i]; });
   const a = H.advice(VJ(st), 'j')[0];
-  ok(a.k === 'escape' && a.text === `Ride on foot to ${h} ${STOP[h].name}: your hideout, with 3 bags. You get away!` || (a.k === 'escape' && /: your hideout, with 3 bags\. You get away!$/.test(a.text)), `the hideout in reach: "${a.text}"`);
+  ok(a.k === 'escape' && /: your hideout\. You get away with 3 bags: A clean getaway/.test(a.text), `the hideout in reach: "${a.text}"`);
   st.secret.pos = 100; const b = H.advice(VJ(st), 'j').find(x => x.k === 'hideout' || x.k === 'escape');
-  ok(!!b && /^You have 3 bags: ride for the hideout at .+, \d moves? away$|You get away!$/.test(b.text), `the hideout further off: "${b && b.text}"`);
+  ok(!!b && /^You carry 3 bags \(A clean getaway\): the hideout at .+ is \d moves? away$|You get away with/.test(b.text), `the hideout further off: "${b && b.text}"`);
 }
 { // not his turn
   let st = G(4, 11, 'j'); st = step(st); const a = H.advice(VJ(st), 'j');
@@ -99,7 +99,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 // ---- the advice line, staged: the posse ----
 { let st = G(4, 11, 'l'); st = until(st, s => s.turn === 1);
   const v = VL(st), n = JJ.possible(v).size, a = H.advice(v, 'l', { mine: [1] });
-  ok(['net', 'catch'].includes(a[0].k) && new RegExp(`^He (took a \\w+|went on foot|took a back trail) last(, heading [\\w-]+)?: ${n} stops are possible\\. Ride (on foot|by \\w+) to \\d+ .+: (\\d+ of them (is|are) within one ride|he could be there \\(.+\\))$`).test(a[0].text), `the net: "${a[0].text}"`);
+  ok(['net', 'catch'].includes(a[0].k) && new RegExp(`^He (took a \\w+|went on foot|took a back trail) last(, heading [\\w-]+)?: ${n} stops are possible\\. Ride (on foot|by \\w+) to .+: (\\d+ of them (is|are) within one ride|he could be there \\(.+\\))$`).test(a[0].text), `the net: "${a[0].text}"`);
   ok(a[0].to && JJ.lawLegs(st, 1).some(L => L.to === a[0].to), 'it names a stop lawman 1 can ride to');
   const w = H.advice(v, 'l', { mine: [] }); ok(w.length === 1 && w[0].k === 'wait' && /^Cole is riding\. \d+ stops are possible$/.test(w[0].text), `not my lawman: "${w[0].text}"`);
   const st0 = G(4, 11, 'l'); const j = H.advice(VL(st0), 'l', { mine: [1] }); ok(j[0].k === 'wait' && /^Jesse is riding\./.test(j[0].text), `Jesse's turn: "${j[0].text}"`);
@@ -113,9 +113,9 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 { // a show-yourself round next, and the hideouts when he's near the loot
   let st = until(G(4, 13, 'l'), s => s.turn === 1 && JJ.isReveal(s, s.slot));
   const a = H.advice(VL(st), 'l', { mine: [1] }).find(x => x.k === 'show');
-  ok(!!a && new RegExp(`^He shows himself on his next ride \\(round ${st.slot}\\)\\. \\d+ .+ is a station: from there you reach far$`).test(a.text), `show-yourself round next: "${a && a.text}"`);
+  ok(!!a && new RegExp(`^He shows himself on his next ride \\(round ${st.slot}\\)\\. .+ is a station: from there you reach far$`).test(a.text), `show-yourself round next: "${a && a.text}"`);
   st = clone(st); st.loot = 2; const h = H.advice(VL(st), 'l', { mine: [1] }).find(x => x.k === 'hideout');
-  ok(!h || /^He has 2 of 3 bags: guard the hideout at .+\. (He could be \d+ moves? from it|He could be right there)$/.test(h.text), `near the loot: "${h ? h.text : '(the posse already guards them)'}"`);
+  ok(!h || /^He could carry 2 of the 3 bags a hideout needs: guard the hideout at .+\. (He could be \d+ moves? from it|He could be right there)$/.test(h.text), `near the loot: "${h ? h.text : '(the posse already guards them)'}"`);
 }
 
 // ---- no peeking, the shortest lines, intents ----
@@ -134,7 +134,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
         for (const x of H.advice(v1, side, { mine })) { nadv++; if (x.text.length > longest.length) longest = x.text; }
         // intents: the engine's lawman bot on the public view, unchanged state
         const before = JSON.stringify(st), I = H.intents(VL(st), 'l'); if (JSON.stringify(st) !== before) itBad++;
-        for (const it of I) { its++; const a = JJ.lawBot(VL(st), it.pi); if (!(a.t === 'stay' ? it.to == null : a.to === it.to && a.tk === it.tk)) itBad++; }
+        for (const it of I) { its++; let a = JJ.lawBot(VL(st), it.pi); if (a.t === 'cop') { const p2 = JJ.clone(VL(st)); p2.cops.round = p2.slot; a = JJ.lawBot(p2, it.pi); } /* the ride after any hidden officer */ if (!(a.t === 'stay' ? it.to == null : a.to === it.to && a.tk === it.tk)) itBad++; }
         if (st.turn > 0) for (const o of H.rideOptions(VL(st), st.turn)) if (JJ.check(st, st.turn, { t: 'ride', to: o.to, tk: o.tk, via: o.via })) optBad++;
       }
       if (st.turn === 0) { for (const o of H.rideOptions(VJ(st), 0).slice(0, 8)) if (JJ.check(st, 0, { t: 'ride', legs: [{ to: o.to, tk: o.tk, mode: o.mode }] })) optBad++; for (const o of H.rideOptions(VJ(st), 0, { back: true }).slice(0, 4)) if (JJ.check(st, 0, { t: 'ride', legs: [{ to: o.to, tk: o.tk, mode: o.mode }] })) optBad++; }
@@ -163,13 +163,12 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
         const v = VJ(st), a = st.secret.pos, near = new Set(); for (let s = 1; s <= JJ.NS; s++) if (D[a][s] <= 2) near.add(s); near.add(((a * 37) % JJ.NS) + 1);
         const full = n % 3 === 0;
         for (const to of near) {
-          for (const tk of ['w', 'h', 's', 't']) cmp('ride', H.rideChecklist(v, 0, { to, tk, mode: tk }), JJ.check(st, 0, { t: 'ride', legs: [{ to, tk, mode: tk }] }), `J ${a}->${to} ${tk}`);
-          if (full) for (const mode of ['w', 'h', 's', 't', 'r']) cmp('ride', H.rideChecklist(v, 0, { to, tk: 'b', mode }), JJ.check(st, 0, { t: 'ride', legs: [{ to, tk: 'b', mode }] }), `J ${a}->${to} b/${mode}`);
+          for (const tk of ['w', 'h', 's', 't', 'r', 'b']) cmp('ride', H.rideChecklist(v, 0, { to, tk, mode: tk }), JJ.check(st, 0, { t: 'ride', legs: [{ to, tk, mode: tk }] }), `J ${a}->${to} ${tk}`); /* Dec 18: a back trail and the riverboat are kinds of their own */
         }
         const legs = JJ.jesseLegs(st);
         cmp('back', H.backChecklist(v), legs.some(L => L.tk === 'b') ? null : 'none', 'back');
         // fresh horses: allowed means some two-ride turn goes through; not allowed means the engine refuses one
-        const L1 = legs[0], s1 = L1 && JJ.dryLeg(st, L1), L2 = s1 && s1.phase !== 'over' && JJ.jesseLegs(s1)[0];
+        const L1 = legs[0], s1 = L1 && JJ.dryLeg(st, L1), L2 = s1 && s1.phase !== 'over' && JJ.jesseLegs(s1, null, null, L1.tk)[0]; /* a double ride: a walk plus one other */
         if (L1 && L2) cmp('fresh', H.freshChecklist(v, false), JJ.check(st, 0, { t: 'ride', legs: [{ to: L1.to, tk: L1.tk, mode: L1.mode }, { to: L2.to, tk: L2.tk, mode: L2.mode }] }), 'fresh');
         for (const L of legs.filter(x => STOP[x.to].bank).slice(0, 4)) cmp('rob', H.robChecklist(v, L.to), JJ.check(st, 0, { t: 'ride', legs: [{ to: L.to, tk: L.tk, mode: L.mode, rob: true }] }), `rob ${L.to}`);
         // a lawman asking on Jesse's turn: not his move, as the rules say
@@ -188,22 +187,22 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 // the checklists' words and numbers, staged
 { const st = G(4, 11, 'j'), v = VJ(st), a = st.secret.pos;
   const rail = JJ.MAP.stops.find(s => s.rail && s.id !== a && !JJ.ADJ.t[a].includes(s.id)).id;
-  let c = H.rideChecklist(v, 0, { to: rail, tk: 't', mode: 't' }); ok(!c.ok && c.missing.includes('link') && texts(c).includes(`✗ no rail line from ${a} to ${rail}`) && texts(c).includes('✓ 3 train tickets left'), `no rail line: ${texts(c).join(' | ')}`);
+  let c = H.rideChecklist(v, 0, { to: rail, tk: 't', mode: 't' }); ok(!c.ok && c.missing.includes('link') && texts(c).includes(`✗ no rail line from ${STOP[a].name} to ${STOP[rail].name}`) && texts(c).includes('✓ 1 train ticket left'), `no rail line: ${texts(c).join(' | ')}`);
   st.secret.needClothes = true; const tr = JJ.ADJ.s[a][0] || JJ.ADJ.t[a][0];
-  if (tr) { c = H.rideChecklist(VJ(st), 0, { to: tr, tk: JJ.ADJ.s[a][0] ? 's' : 't', mode: JJ.ADJ.s[a][0] ? 's' : 't' }); ok(!c.ok && c.first === '✗ recognized: no train or stagecoach until new clothes at a general store', `recognized: ${c.first}`); }
+  if (tr) { c = H.rideChecklist(VJ(st), 0, { to: tr, tk: JJ.ADJ.s[a][0] ? 's' : 't', mode: JJ.ADJ.s[a][0] ? 's' : 't' }); ok(!c.ok && c.first === '✗ recognized: no train, stagecoach or riverboat until new clothes at a general store', `recognized: ${c.first}`); }
   st.pieces[0].tickets.b = 0; c = H.backChecklist(VJ(st)); ok(!c.ok && c.first === '✗ no back trails left', `back trail: ${c.first}`);
-  st.pieces[0].tickets.f = 0; c = H.freshChecklist(VJ(st)); ok(c.first === '✗ no fresh horses left', `fresh horses: ${c.first}`);
+  st.pieces[0].tickets.f = 0; c = H.freshChecklist(VJ(st)); ok(c.first === '✗ no double rides left', `double rides: ${c.first}`);
   const s3 = clone(st); s3.pieces[0].tickets.f = 1; s3.slot = s3.opts.rounds; c = H.freshChecklist(VJ(s3)); ok(c.first === '✗ the last round: no time for two rides', `fresh horses, last round: ${c.first}`);
   c = H.freshChecklist(VJ(G(4, 11, 'j')), true); ok(c.first === '✗ turn it on before your first ride', 'fresh horses after the first ride');
   const b = JJ.BANKS[0]; st.banks[b] = 4; c = H.robChecklist(VJ(st), b); ok(c.first === '✗ robbed already, in round 4 (once per bank)', `a robbed bank: ${c.first}`);
   c = H.robChecklist(VJ(st), 1); ok(c.first === `✗ no bank at ${STOP[1].name}`, `no bank: ${c.first}`);
   const s4 = G(4, 11, 'j'), nb = JJ.ADJ.h[s4.secret.pos][0]; s4.pieces[2].pos = nb; c = H.rideChecklist(VJ(s4), 0, { to: nb, tk: 'w', mode: 'w' });
-  ok(c.first === `✗ Ford is on ${nb}: Jesse can't ride onto a lawman`, `onto a lawman: ${c.first}`);
+  ok(c.first === `✗ Ford is at ${STOP[nb].name}: Jesse can't ride onto a lawman`, `onto a lawman: ${c.first}`);
   const s5 = G(4, 11, 'l'); s5.turn = 1; const L = s5.pieces[1]; L.tickets.t = 0; const r2 = JJ.ADJ.t[L.pos][0];
   if (r2) { c = H.rideChecklist(VL(s5), 1, { to: r2, tk: 't' }); ok(c.first === '✗ no train tickets left', `a lawman out of train tickets: ${c.first}`); }
   const far = JJ.MAP.stops.find(s => D[L.pos][s.id] >= 4).id, w = H.whyNotRide(VL(s5), 1, far);
-  ok(w.c.first === `✗ not one ride from ${L.pos}: ${D[L.pos][far]} moves away`, `a stop too far: ${w.title}: ${w.c.first}`);
-  c = H.rideChecklist(VL(s5), 1, { to: JJ.ADJ.h[L.pos][0], tk: 'b', mode: 'w' }); ok(c.first === '✗ only Jesse rides back trails and the riverboat', 'a lawman can\'t take a back trail');
+  ok(/^✗ not one ride from .+: \d+ moves away$/.test(w.c.first), `a stop too far: ${w.title}: ${w.c.first}`);
+  c = H.rideChecklist(VL(s5), 1, { to: JJ.ADJ.h[L.pos][0], tk: 'b', mode: 'w' }); ok(c.first === '✗ only outlaws ride back trails and the riverboat', 'a lawman can\'t take a back trail');
 }
 
 // ---- the resource flows: replaying each move's flows on the counters gives the next state exactly ----
@@ -222,24 +221,24 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
       if (want !== got) bad.push(`seed ${seed} move ${k}: flows ${got} vs state ${want}`);
       st = n;
     } }
-  ok(!bad.length && flows > 300 && robs > 0, `every ticket and bag shows as a flow with its numbers: replaying ${flows} flows over ${moves} moves (${robs} robberies) gives each next state's tickets and loot exactly${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`);
+  ok(!bad.length && flows > 250 && robs > 0, `every ticket and bag shows as a flow with its numbers: replaying ${flows} flows over ${moves} moves (${robs} robberies) gives each next state's tickets and loot exactly${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`);
   const st = G(4, 11, 'j'), C = { tk: st.pieces.map(p => Object.assign({}, p.tickets)), loot: 0 }, v = VJ(st);
   let f = H.flowOf({ kind: 'law', piece: 1, tk: 't', to: 20 }, C, 'j', v);
-  ok(f.text === 'Cole rode by train (train 5 → 4): +1 train ticket for you (3 → 4)', `Jesse sees: "${f.text}"`);
+  ok(f.text === `Cole rode by train: train tickets ${C.tk[1].t} → ${C.tk[1].t - 1}`, `Jesse sees (no tickets come to him, Dec 18): "${f.text}"`);
   f = H.flowOf({ kind: 'law', piece: 1, tk: 't', to: 20 }, C, 'l', v);
-  ok(f.text === 'Cole rode by train: train tickets 5 → 4. Spent tickets go to Jesse (train 3 → 4)', `the posse sees: "${f.text}"`);
+  ok(f.text === `Cole rode by train: train tickets ${C.tk[1].t} → ${C.tk[1].t - 1}`, `the posse sees: "${f.text}"`);
   f = H.flowOf({ kind: 'rob', rob: 20, bags: 2 }, C, 'j', v);
-  ok(f.text === '+2 bags of loot from St. Joseph (loot 0 → 2 of 3). The bank posts a reward: every lawman +1 horse, stage and train ticket' && f.loot === 2 && f.d.length === 12, `a robbery: "${f.text}"`);
+  ok(f.text === '+2 bags of loot from St. Joseph (you carry 0 → 2: A clean getaway; 2 more for A famous getaway). The bank posts a reward: every lawman +1 horse, stage and train ticket' && f.loot === 2 && f.d.length === 12, `a robbery: "${f.text}"`);
   f = H.flowOf({ kind: 'jesse', slot: 3, tk: 'b', double: true }, C, 'l', v);
-  ok(f.text === 'Round 3: Jesse rode by a back trail: his back trails 5 → 4, fresh horses 2 → 1', `his back trail on the posse's screen: "${f.text}"`);
+  ok(f.text === `Round 3: Jesse rode by a back trail: his back trails 2 → 1, double rides ${C.tk[0].f} → ${C.tk[0].f - 1}`, `his back trail on the posse's screen: "${f.text}"`);
   const store = JJ.MAP.stops.find(s => s.store), stab = JJ.MAP.stops.find(s => s.stables);
-  ok(H.errandFlow(store.id, { nc: true, nh: false }, false)[0] === `🧥 New clothes at ${store.name}: trains and stagecoaches are open again. The posse isn't told` && H.errandFlow(stab.id, { nc: false, nh: true }, false)[0] === `🐎 A stolen horse at ${stab.name}: horse rides no longer show a direction` && H.errandFlow(store.id, { nc: true, nh: true }, true)[0].startsWith('⚠ Recognized!') && !H.errandFlow(store.id, { nc: false, nh: false }, false).length, 'his errands, on his own screen');
+  ok(H.errandFlow(store.id, { nc: true, nh: false }, false)[0] === `🧥 New clothes at ${store.name}: trains and stagecoaches are open again. The posse isn't told` && !H.errandFlow(stab.id, { nc: false, nh: true }, false).length /* a new horse is bought or stolen at the start of a turn now */ && H.errandFlow(store.id, { nc: true, nh: true }, true)[0].startsWith('⚠ Recognized!') && !H.errandFlow(store.id, { nc: false, nh: false }, false).length, 'his errands, on his own screen');
 }
 
 // ---- cards, status lines, while you were away ----
 { let st = G(4, 11, 'l'); st = until(st, s => s.turn === 1); const v = VL(st), P = JJ.possible(v), inC = [...P.keys()][0], out = JJ.MAP.stops.find(s => !P.has(s.id)).id;
   ok(H.stopCard(v, inC, 'l').lines.some(l => /^He could be here \(/.test(l)) && H.stopCard(v, out, 'l').lines.includes('He can\'t be here (from his log and your moves).'), 'a stop\'s card says if he could be there');
-  const c20 = H.stopCard(v, 20, 'l'); ok(c20.title === '20 St. Joseph' && /train station/.test(c20.sub) && c20.lines.some(l => /^🏦 Bank: 2 bags/.test(l)), `St. Joseph's card: ${c20.sub}`);
+  const c20 = H.stopCard(v, 20, 'l'); ok(c20.title === 'St. Joseph' && /train station/.test(c20.sub) && c20.lines.some(l => /^🏦 Bank: 2 bags/.test(l)), `St. Joseph's card: ${c20.sub}`);
   const pc = H.pieceCard(v, 2, 'l', H.intents(v, 'l')); ok(/^rides (on foot|by \w+)|^walks to/.test(pc.intent) && /\d+ of \d+ possible stops within one ride/.test(pc.status.text), `a bot partner's card: "${pc.intent}" / "${pc.status.text}"`);
   const pj = H.pieceCard(v, 0, 'l'); ok(/could be on \d+ stops/.test(pj.status.text), `his public card: "${pj.status.text}"`);
   const vj = VJ(st), sc = H.stopCard(vj, st.secret.pos, 'j'); ok(sc.lines.includes('You are here.'), 'Jesse\'s own stop card says "You are here."');
@@ -247,9 +246,40 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   ok(aw.some(l => /^Round 1: Jesse rode /.test(l)) && /^He could be on \d+ stops now$/.test(aw[aw.length - 1]), `while you were away (posse): ${aw.join(' / ')}`);
   let s2 = G(4, 11, 'j'); const seq = s2.fx.seq; s2 = until(s2, s => s.turn === 0 && s.slot === 2);
   const aj = H.away(s2.fx.ev.filter(e => e.seq > seq), VJ(s2), 'j', [0]);
-  ok(aj.length >= 3 && aj.some(l => /^\w+ rode (on foot|by \w+) to \d+/.test(l)) && /^Nearest lawman: \w+, \d moves? from you$/.test(aj[aj.length - 1]), `while you were away (Jesse): ${aj.join(' / ')}`);
+  ok(aj.length >= 3 && aj.some(l => /^\w+ rode (on foot|by \w+) to [A-Z]/.test(l)) && /^Nearest lawman: \w+, \d moves? from you$/.test(aj[aj.length - 1]), `while you were away (Jesse): ${aj.join(' / ')}`);
   ok(H.away([], v, 'l', [1]).length === 0, 'a quiet stretch says nothing');
   ok(/^horse \d+ · stage \d+ · train \d+ · \d+ moves? from you$/.test(H.lawStatus(vj, 1).text), `a lawman's status on Jesse's screen: "${H.lawStatus(vj, 1).text}"`);
 }
 
+// ---- every trick button says what it does, and a greyed one says why (Andy, Dec 12, 2026) ----
+{
+  let checked = 0, bad = [], notes = new Set();
+  for (let gi = 0; gi < 12; gi++) {
+    let st = G(2 + (gi % 4), 300 + gi, 'j', gi % 3 === 0);
+    for (let k = 0; k < 400 && st.phase === 'play'; k++) {
+      if (st.turn === 0) {
+        const v = VJ(st), T = st.pieces[0].tickets, bt = H.trickTip(v, 'back'), ft = H.trickTip(v, 'fresh');
+        const backOK = T.b > 0, freshOK = T.f > 0 && st.slot + 1 <= st.opts.rounds;
+        checked++;
+        if (!/3 nearest towns/i.test(bt.text) || !/posse never sees/.test(bt.text)) bad.push('back text');
+        if (!/one on foot and one other/i.test(ft.text) || !/two rounds of your log/.test(ft.text)) bad.push('fresh text');
+        if (!!bt.why === backOK || !!ft.why === freshOK) bad.push(`why vs rules at ${st.gid}:${st.slot} (back ${T.b}, fresh ${T.f})`);
+        // a greyed Fresh horses agrees with the engine: two legs refused exactly when the tip gives a reason
+        const legs = JJ.jesseLegs(st); const L1 = legs.find(L => L.tk === 'w'), L2 = L1 && JJ.jesseLegs(JJ.dryLeg(st, L1), null, null, 'w')[0]; if (L1 && L2) { const err = JJ.check(st, 0, { t: 'ride', legs: [L1, L2] }); if (!!err !== !!ft.why) bad.push(`fresh vs JJ.check: ${err} / ${ft.why}`); }
+        if (!bt.sub || !ft.sub || bt.sub.length > 30 || ft.sub.length > 26) bad.push(`subtitle too long: ${bt.sub} / ${ft.sub}`);
+        for (const L of legs.slice(0, 6)) { const m = H.modeTip(v, 0, L); if (!m.text || !m.sub || !/posse (sees|can't see)/.test(m.text)) bad.push('mode ' + L.tk + L.mode); if (L.tk === 'b' && /direction \(/.test(m.text)) bad.push('back trail shows a direction'); }
+        for (const n of H.trickNotes(v)) { notes.add(n.id); if (!n.text || !n.anchor) bad.push('note ' + n.id); }
+      } else {
+        const v = VL(JJ.strip(st)); for (const L of JJ.lawLegs(st, st.turn).slice(0, 4)) { const m = H.modeTip(v, st.turn, L); if (!m.text || !m.sub) bad.push('law mode ' + L.tk); }
+      }
+      st = step(st);
+    }
+  }
+  ok(!bad.length, `trick tips: what Back trail and Fresh horses do, and why when greyed, agree with the rules on ${checked} of Jesse's turns${bad.length ? ': ' + [...new Set(bad)].slice(0, 5).join('; ') : ''}`);
+  ok(notes.has('back') && notes.has('fresh') && notes.has('bank'), `first-time notes come up in bot games: ${[...notes].join(', ')}`);
+  const st0 = G(4, 5, 'j'), v0 = VJ(st0); v0.pieces[0].tickets.b = 0; v0.slot = v0.opts.rounds;
+  ok(H.trickTip(v0, 'back').sub === 'None left' && /no back trails left/i.test(H.trickTip(v0, 'back').why), 'greyed Back trail: "None left"');
+  ok(H.trickTip(v0, 'fresh').sub === 'Not on your last round', 'greyed Fresh horses on the last round: "Not on your last round"');
+  ok(H.trickTip(VJ(st0), 'fresh', { firstDone: true }).sub === 'Only before your first ride' && H.trickTip(VJ(st0), 'fresh', { on: true, firstDone: true }).why === null, 'Fresh horses after a first ride: greyed with a reason when off, fine when on');
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

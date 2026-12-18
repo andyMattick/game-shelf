@@ -5,7 +5,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 480, height: 640 }, deviceScaleFactor: 2 });
-  await p.goto('http://localhost:8800/jesse-james/index.html'); await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.goto(require('./serve.js').url); await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.click('#lawPick [data-n="5"]'); await p.click('#startBots'); await sleep(800);
   // a hand-picked moment: Jesse just outside Liberty, three lawmen near, a train on the line
   await p.evaluate(() => {

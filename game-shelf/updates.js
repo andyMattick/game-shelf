@@ -126,6 +126,18 @@ window.ARCADE_UPDATES = {
  ],
  "jesse-james": [
   {
+   "date": "2026-12-18",
+   "text": "Jesse James: no-numbers test over every help text (both games, both sides); the gang's errand card names the store without its number; restaged"
+  },
+  {
+   "date": "2026-12-18",
+   "text": "Jesse James: stage the Dec 18 build on the shelf (arcade-report line kept, SHELF-ENTRY kept, cache tags 20261218a, the old .wip-tests removed: its tests live in games-src/jesse-james/tests); test screenshots"
+  },
+  {
+   "date": "2026-12-18",
+   "text": "WIP (not for merge): Jesse James loot/bribes/reports in progress, plus Dec 18 handoff brief and Andy's pasted work list and CryoNation brief"
+  },
+  {
    "date": "2026-12-13",
    "text": "Witness reports in towns, a newspaper that names the robbers, tracked riders, the whole band recognized after a robbery (Gang v Gang)"
   },
@@ -144,14 +156,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
-  },
-  {
-   "date": "2026-12-12",
-   "text": "Saves are safer: 3 backups of every save, a quick save when you leave, and a small ✓ Saved after each save"
-  },
-  {
-   "date": "2026-12-09",
-   "text": "Merge pull request #45 from andyMattick/pinwheel-jobs"
   }
  ],
  "iron-fronts": [
@@ -402,4 +406,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"cryonation":1,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":6,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"cryonation":1,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":9,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

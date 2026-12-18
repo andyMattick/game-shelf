@@ -31,7 +31,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const JJ = node ? require('./engine.js') : root.JJ;
-  const { MAP, STOP, ADJ, H2, D, DW, NS, sha256, seal, rng, dirOf, clone, jLegsFrom, draw, fmix } = JJ;
+  const { MAP, STOP, ADJ, H2, D, DW, NS, sha256, seal, rng, dirOf, clone, jLegsFrom, draw, fmix, BACK, doubleOK, keepsHorse, COPS, caughtFrom, copRoll, copsAt, jview } = JJ;
   const JESSE_SHOWN = false; // Andy's show-yourself rule, our reading: Jesse is never in the draw. One switch.
   const GANG = [
     { name: 'Jesse James', short: 'Jesse', color: '#1d1d22', band: '#c0281f' },
@@ -42,6 +42,31 @@
     { name: 'Charlie Pitts', short: 'Charlie', color: '#9a7032', band: '#2a2a2a' }
   ];
   const NG = GANG.length;
+  // Rival gangs (Andy, Dec 14, suggestion #18: "2 posse vs 2 gang... gangs compete against each other"): opts.rivals.
+  // Two gangs, each its own player (human or bot): Jesse's gang (Jesse, Frank, Jim) and the Younger gang (Bob, Clell,
+  // Charlie). The law's results are the same as ever; when the law doesn't win, the gang that got the most money away
+  // wins. Each gang sees only its own riders. Show-yourself rounds take turns: the 1st shows Jesse's gang, the 2nd the
+  // Youngers, and so on. Online play keeps one shared gang secret, so rival gangs are offered vs bots and on one device.
+  const RIVALS = [{ name: 'Jesse\'s gang', short: 'Jesse\'s', riders: [0, 1, 2] }, { name: 'The Younger gang', short: 'Younger', riders: [3, 4, 5] }];
+  const rivalOf = r => (r < 3 ? 0 : 1);
+  // the money each gang got away with: what it stashed plus what its riders carried out (needs the secret or the reveal)
+  function rivalMoney(st, sec) {
+    const away = sec.away, carry = sec.carry, log = sec.stashLog || [];
+    return RIVALS.map((G0, k) => ({ stash: log.filter(x => rivalOf(x.who[0]) === k).reduce((a, x) => a + x.bags, 0), out: G0.riders.filter(r => away[r]).reduce((a, r) => a + carry[r], 0), away: G0.riders.filter(r => away[r]).length }))
+      .map(x => Object.assign(x, { money: x.stash + x.out }));
+  }
+  // what one gang may see of the secret: the other gang's riders are taken off its copy (never drawn, never advised on)
+  function maskFor(st, mine) {
+    if (!st || !st.secret || !st.opts.rivals || st.phase === 'over') return st;
+    const sec = clone(st.secret), hide = []; for (let r = 0; r < NG; r++) if (!mine.includes(r)) hide.push(r);
+    const at0 = sec.pos[mine.find(r => !sec.away[r]) != null ? mine.find(r => !sec.away[r]) : mine[0]];
+    for (const r of hide) { sec.away[r] = true; sec.pos[r] = at0; sec.carry[r] = 0; sec.dest[r] = null; sec.moved[r] = true; sec.rec[r] = null; sec.nc[r] = false; sec.nh[r] = false; sec.hot[r] = 0; sec.tk[r] = { h: 0, s: 0, t: 0, b: 0, f: 0 }; if (sec.jailed) sec.jailed[r] = false; }
+    sec.masked = hide; sec.stashLog = sec.stashLog.filter(x => mine.includes(x.who[0])); sec.stash = sec.stashLog.reduce((a, x) => a + x.bags, 0);
+    sec.gfx = { seq: sec.gfx.seq, ev: sec.gfx.ev.filter(e => !e.who || e.who.some(r => mine.includes(r))) };
+    sec.dep = (sec.dep || []).filter(d => d.who.some(r => mine.includes(r))).map(d => Object.assign({}, d, { who: d.who.filter(r => mine.includes(r)) }));
+    sec.path = sec.path.map(P => Object.assign({}, P, { pos: P.pos.map((x, r) => (hide.includes(r) ? at0 : x)) }));
+    return Object.assign({}, st, { secret: sec });
+  }
   // the way out: each destination's track leaves the map from two edge stops
   const EXITS = {
     canada: { name: 'Canada', stops: [8, 10], edge: 'north', icon: '🍁' },
@@ -57,15 +82,15 @@
   // gives jail breaking possibilities?") Every job rolls its luck from the gang's secret stream. The posted bags are the
   // full take; a payroll day pays more. Bags go to the crew one at a time, each to a random robber.
   // [id, chance, what happens]; the chances add up to 1
+  // (Andy, Dec 18) being caught is now the die of the hidden officers (engine.js, COPS): a 6 catches the crew, wider with
+  // officers waiting at the job; the rest of the luck is how much is in it
   const LUCK = [
-    ['payroll', 0.14, 'More in the safe than they bargained for'],
-    ['clean', 0.58, 'The full take, no trouble'],
-    ['short', 0.15, 'Less in it than they hoped'],
-    ['empty', 0.05, 'Somebody got there first'],
-    ['shot', 0.06, 'A guard got the drop on one of them'],
-    ['trap', 0.02, 'The law was waiting for them']
+    ['payroll', 0.15, 'More in the safe than they bargained for'],
+    ['clean', 0.63, 'The full take, no trouble'],
+    ['short', 0.16, 'Less in it than they hoped'],
+    ['empty', 0.06, 'Somebody got there first']
   ];
-  const LUCK_TEXT = {}; for (const [k, , t] of LUCK) LUCK_TEXT[k] = t;
+  const LUCK_TEXT = { trap: 'The law was waiting for them' }; for (const [k, , t] of LUCK) LUCK_TEXT[k] = t;
   // jail ("time in prison"): the town lock-up at the job. A jailed rider serves JAIL rounds and is let out on that
   // stop, recognized; still inside when the chase ends, they're caught. Until then a band that rides there may try to
   // break them out (a chance that grows with the band); a failed try is driven off, and half the time one of the
@@ -93,13 +118,14 @@
   // tuned with tests/gang-sim.js (README, "Gang v Gang: balance"); Dec 13: one more back trail each (3) pays for the
   // job luck and the jail, which on their own cost the gang about 6 points of wins
   const TUNED = {
-    full: { rounds: 24, reveal: [3, 8, 13, 18, 24], law: [9, 7, 3], gang: [5, 3, 2], jesse: [5, 3, 3], back: 3, jback: 3, fresh: 2, hot: 1, reward: { h: 1, s: 0, t: 0 } },
-    short: { rounds: 16, reveal: [2, 5, 8, 11, 16], law: [7, 5, 2], gang: [4, 2, 2], jesse: [4, 3, 2], back: 1, jback: 2, fresh: 1, hot: 1, reward: { h: 1, s: 0, t: 0 } }
+    // Andy, Dec 18: every outlaw starts with 1 train and 2 stagecoach tickets and 2 back trails, on a horse
+    full: { rounds: 24, reveal: [3, 8, 13, 18, 24], law: [9, 7, 3], gang: [0, 2, 1], jesse: [0, 2, 1], back: 2, jback: 2, fresh: 2, hot: 1, reward: { h: 1, s: 0, t: 0 } },
+    short: { rounds: 16, reveal: [2, 5, 8, 11, 16], law: [7, 5, 2], gang: [0, 2, 1], jesse: [0, 2, 1], back: 2, jback: 2, fresh: 1, hot: 1, reward: { h: 1, s: 0, t: 0 } }
   };
   function defaults(short) {
     const T = TUNED[short ? 'short' : 'full'];
     return { gang: true, lawmen: 5, rounds: T.rounds, reveal: T.reveal.slice(), lawTickets: { h: T.law[0], s: T.law[1], t: T.law[2] }, gTickets: { h: T.gang[0], s: T.gang[1], t: T.gang[2], b: T.back, f: T.fresh },
-      jTickets: { h: T.jesse[0], s: T.jesse[1], t: T.jesse[2], b: T.jback, f: T.fresh }, reward: Object.assign({}, T.reward), hot: T.hot, safehouses: 3, jobs: { bank: 6, coach: 6, train: 4 }, jesseShown: JESSE_SHOWN };
+      jTickets: { h: T.jesse[0], s: T.jesse[1], t: T.jesse[2], b: T.jback, f: T.fresh }, reward: Object.assign({}, T.reward), hot: T.hot, safehouses: 3, jobs: { bank: 6, coach: 6, train: 4 }, jesseShown: JESSE_SHOWN, rivals: false, cops: COPS.max, copCost: COPS.cost };
   }
   const isGang = st => !!(st && st.mode === 'gang');
   const defined = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
@@ -132,6 +158,7 @@
       players: [], pieces: [], gang: [], jobs: [], log: [], sightings: [], captures: [], awayN: 0, tracked: {}, witness: [], commits: [], plog: [], fx: { seq: 0, ev: [] }, winner: null, reason: '', reveal: null, result: null };
     st.botSeed = fmix(seed ^ 0x9E3779B9);
     const R = () => draw(st);
+    JJ.newLaw(st, o.lawSeed);
     st.pieces.push({ kind: 'gang', name: 'The gang' });
     const starts = MAP.starts.law.slice(); for (let i = starts.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [starts[i], starts[j]] = [starts[j], starts[i]]; }
     for (let i = 0; i < 5; i++) { const L = JJ.LAWMEN[i]; st.pieces.push({ kind: 'l', name: L.name, short: L.short, color: L.color, pos: starts[i], tickets: Object.assign({}, opts.lawTickets), moved: 0 }); }
@@ -140,6 +167,7 @@
     const ps = o.players.map((p, i) => ({ id: i, name: p.name, cid: p.cid || null, bot: !!p.bot, side: p.side === 'l' ? 'l' : 'j', pieces: [], riders: [] }));
     const gp = ps.filter(p => p.side === 'j'), lp = ps.filter(p => p.side === 'l');
     if (!gp.length || !lp.length) throw new Error('Gang v Gang needs a gang side and a posse side');
+    if (opts.rivals && gp.length !== 2) throw new Error('Rival gangs need two gang players (either can be a bot)');
     if (o.gangAssign) o.gangAssign.forEach((pi, r) => ps[pi].riders.push(r));
     else if (gp.length === 1) for (let r = 0; r < NG; r++) gp[0].riders.push(r);
     else for (let r = 0; r < NG; r++) gp[r < 3 ? 0 : 1].riders.push(r); // Jesse + 2, and 3
@@ -148,7 +176,7 @@
     else for (let li = 1; li <= 5; li++) lp[li <= 2 ? 0 : 1].pieces.push(li); // 2 and 3
     for (const p of gp) p.pieces = [0];
     const gPers = ['train', 'coach', 'bank', 'stasher', 'runner'];
-    for (let r = 0; r < NG; r++) { const owner = ps.find(p => p.riders.includes(r)); if (owner && owner.bot) st.gang[r].persona = r === 0 ? 'boss' : gPers[Math.floor(R() * gPers.length)]; }
+    for (let r = 0; r < NG; r++) { const owner = ps.find(p => p.riders.includes(r)); if (owner && owner.bot) st.gang[r].persona = r === 0 || (opts.rivals && r === RIVALS[1].riders[0]) ? 'boss' : gPers[Math.floor(R() * gPers.length)]; } // rival gangs: each leader is a boss (fair between the gangs)
     const lPers = ['tracker', 'cutter', 'steady'];
     for (const p of ps) if (p.bot && p.side === 'l') p.persona = (o.players[p.id] && o.players[p.id].persona) || lPers[Math.floor(R() * 3)];
     st.players = ps;
@@ -168,7 +196,7 @@
     const cand = MAP.stops.filter(s => !s.town && !s.hideout && !J.has(s.id) && !EXIT_STOPS.has(s.id) && !law.includes(s.id) && s.id !== a && s.id !== b && (s.y > 30 && s.y < 236));
     const safe = []; for (let k = 0; k < 3; k++) { const band = cand.filter(s => s.x >= k * 124 && s.x < (k + 1) * 124 && !safe.some(x => D[x][s.id] < 3)); safe.push(pick(band.length ? band : cand).id); }
     const sec = { seed: (secretSeed >>> 0).toString(36) + '.' + Math.floor(r() * 1e9).toString(36), rs: Math.floor(r() * 1e9), pos, safe,
-      nc: pos.map(() => false), nh: pos.map(() => false), hot: pos.map(() => 0), carry: pos.map(() => 0), dest: pos.map(() => null), away: pos.map(() => false), moved: pos.map(() => false),
+      nc: pos.map(() => false), nh: pos.map(() => false), mt: pos.map(() => true), hot: pos.map(() => 0), carry: pos.map(() => 0), dest: pos.map(() => null), away: pos.map(() => false), moved: pos.map(() => false),
       tk: pos.map((_, i) => Object.assign({}, i === 0 ? st.opts.jTickets : st.opts.gTickets)), stash: 0, stashLog: [], rec: pos.map(() => null), robs: [], jailed: pos.map(() => false), freed: [], brk: [], dep: [], lost: 0, path: [], gfx: { seq: 0, ev: [] }, dn: 0 };
     const salt = saltOf(sec, 0); sec.path.push({ slot: 0, pos: pos.slice(), away: sec.away.slice(), salt }); st.commits.push(sealPos(sec.path[0]));
     st.secret = sec; st.phase = 'play'; st.slot = 1; st.turn = 0;
@@ -188,6 +216,10 @@
   const freeRiders = (st, sec) => { const o = []; for (let r = 0; r < NG; r++) if (onMap(st, sec, r)) o.push(r); return o; };
   const ownerOf = (st, r) => st.players.find(p => p.side === 'j' && p.riders.includes(r));
   const lawOcc = st => new Set(st.pieces.slice(1).map(p => p.pos));
+  // a safehouse a lawman has ridden onto is closed down for good (Andy, Dec 14). The list is public: the posse found it.
+  const closedAt = (st, s) => !!(st.closedSafe && st.closedSafe.some(c => c.at === s));
+  const safeOpen = (st, sec, s) => !!(sec && sec.safe.includes(s)) && !closedAt(st, s);
+  const openSafes = (st, sec) => (sec ? sec.safe.filter(s => !closedAt(st, s)) : []);
   const jobAt = (st, s) => st.jobs.find(j => j.stop === s) || null;
   const jobOpen = (st, s) => { const j = jobAt(st, s); return !!(j && !j.robbed && !(st.secret && st.secret.robs.some(x => x.stop === s))); };
   // the next rider to move this round (and so the gang player whose order it is)
@@ -200,20 +232,52 @@
 
   // ---- legal legs ----
   // every ride one rider may take now: [{ to, tk, mode, via }] (tk 'b' = a back trail, with the mode it hides)
-  function riderLegs(st, sec, r, from, T, nc) {
-    const a = from || sec.pos[r]; T = T || sec.tk[r]; nc = nc == null ? sec.nc[r] : nc;
+  // a horse ride needs a horse (sec.mt); a train, stagecoach or back trail a ticket; walking and the riverboat are free.
+  // first: the kind of the first leg of a double ride (the second must make it a walk plus one other: Andy, Dec 18)
+  const mtOf = (sec, r) => !sec.mt || sec.mt[r] !== false; // a game saved before horses: everyone is mounted
+  function riderLegs(st, sec, r, from, T, nc, mt, first) {
+    const a = from || sec.pos[r]; T = T || sec.tk[r]; nc = nc == null ? sec.nc[r] : nc; mt = mt == null ? mtOf(sec, r) : mt;
     const occ = lawOcc(st), out = [];
-    for (const mode of ['w', 'h', 's', 't']) { if (mode !== 'w' && T[mode] <= 0) continue; for (const d of jLegsFrom(a, occ, T, nc, mode)) out.push({ to: d.to, tk: mode, mode, via: d.via }); }
-    if (T.b > 0) for (const mode of ['w', 'h', 's', 't', 'r']) for (const d of jLegsFrom(a, occ, T, nc, mode)) out.push({ to: d.to, tk: 'b', mode, via: d.via });
+    for (const mode of ['w', 'h', 's', 't', 'r', 'b']) {
+      if (mode === 'h' && !mt) continue; if ((mode === 's' || mode === 't' || mode === 'b') && !(T[mode] > 0)) continue; if (first && !doubleOK(first, mode)) continue;
+      for (const d of jLegsFrom(a, occ, T, nc, mode)) out.push({ to: d.to, tk: mode, mode, via: d.via });
+    }
     return out;
   }
-  const canPay = (T, tk) => tk === 'w' || T[tk] > 0;
-  // the rides a group (all on one stop) can take together: each rider must afford it and not be barred by clothes
-  function groupLegs(st, sec, who, from, Ts, ncs) {
+  const canPay = (T, tk) => tk === 'w' || tk === 'h' || tk === 'r' || T[tk] > 0;
+  // the rides a group (all on one stop) can take together: each rider must afford it, have a horse for a horse ride
+  // and not be barred by clothes
+  function groupLegs(st, sec, who, from, Ts, ncs, mts, first) {
     if (!who.length) return [];
-    Ts = Ts || who.map(r => sec.tk[r]); ncs = ncs || who.map(r => sec.nc[r]);
-    const anyNc = ncs.some(Boolean);
-    return riderLegs(st, sec, who[0], from || sec.pos[who[0]], Ts[0], anyNc).filter(L => Ts.every(T => canPay(T, L.tk)));
+    Ts = Ts || who.map(r => sec.tk[r]); ncs = ncs || who.map(r => sec.nc[r]); mts = mts || who.map(r => mtOf(sec, r));
+    const anyNc = ncs.some(Boolean), allMt = mts.every(Boolean);
+    return riderLegs(st, sec, who[0], from || sec.pos[who[0]], Ts[0], anyNc, allMt, first).filter(L => Ts.every(T => canPay(T, L.tk)));
+  }
+  // horses for a band at stables (Andy, Dec 18): steal them (free; witnesses report a horse stolen near the town) or buy
+  // them (a bag from each rider who buys; nobody reports it). Only riders on foot, or on a horse the posse knows, need one.
+  const needsHorse = (sec, r) => !mtOf(sec, r) || !!sec.nh[r];
+  function horseWhy(st, sec, who, how) {
+    const at = sec.pos[who[0]]; if (!STOP[at].stables) return 'only at stables';
+    const need = who.filter(r => needsHorse(sec, r)); if (!need.length) return 'every rider already has a horse nobody knows';
+    if (how === 'buy' && need.some(r => sec.carry[r] < 1)) return 'each rider who buys pays a bag';
+    return null;
+  }
+  function getHorses(st, sec, who, how) {
+    const at = sec.pos[who[0]], need = who.filter(r => needsHorse(sec, r));
+    for (const r of need) { sec.mt = sec.mt || sec.pos.map(() => true); sec.mt[r] = true; sec.nh[r] = false; if (how === 'buy') { sec.carry[r]--; sec.spent = (sec.spent || 0) + 1; } }
+    if (how === 'steal') { sec.stole = sec.stole || []; sec.stole.push(JJ.REGION[at]); }
+    pushG(sec, { kind: 'horse', how, who: need.slice(), at, slot: st.slot });
+    return need;
+  }
+  // sharing gold (Andy, Dec 18): a rider gives bags to another of their own on the same stop
+  function giveWhy(st, sec, act) {
+    const { from, to } = act, n = act.n | 0;
+    if (!(from >= 0 && from < NG && to >= 0 && to < NG) || from === to) return 'pick who gives and who takes';
+    if (!onMap(st, sec, from) || !onMap(st, sec, to)) return 'both must be on the map';
+    if (sec.pos[from] !== sec.pos[to]) return 'only to a rider on the same stop';
+    const o = ownerOf(st, from); if (!o || o !== ownerOf(st, to) || o.id !== gActor(st)) return 'only between your own riders, on your move';
+    if (n < 1 || n > sec.carry[from]) return `${st.gang[from].short} carries ${sec.carry[from]}`;
+    return null;
   }
   const isReveal = (st, slot) => st.opts.reveal.includes(slot);
 
@@ -226,6 +290,7 @@
     if (!act) return 'Nothing to do.';
     if (pi === 0) {
       const sec = st.secret; if (!sec) return 'Only the gang\'s side knows where they are.';
+      if (act.t === 'give') { const w = giveWhy(st, sec, act); return w ? 'No: ' + w + '.' : null; }
       const who = act.who || [], legs = act.legs || [];
       if (!who.length || new Set(who).size !== who.length || who.some(r => !(r >= 0 && r < NG))) return 'Pick who rides.';
       if (who.some(r => !onMap(st, sec, r))) return 'That rider is not on the map.';
@@ -234,14 +299,16 @@
       const actor = gActor(st), owner = ownerOf(st, who[0]);
       if (who.some(r => ownerOf(st, r) !== owner) || !owner || owner.id !== actor) return 'Those riders are not yours to move now.';
       if (legs.length < 1 || legs.length > 2) return 'Pick one ride, or two with fresh horses.';
-      if (legs.length === 2 && who.some(r => sec.tk[r].f <= 0)) return 'Every rider needs a fresh horse for two rides.';
+      if (legs.length === 2 && who.some(r => sec.tk[r].f <= 0)) return 'Every rider needs a double ride for two rides.';
+      if (legs.length === 2 && !doubleOK(legs[0].tk, legs[1].tk)) return 'A double ride is a walk plus one other ride.';
       if (legs.filter(L => L.rob).length > 1) return 'One job a turn.';
       if (legs.filter(L => L.brk).length > 1 || legs.some(L => L.rob && L.brk)) return 'One job or one jailbreak a turn.';
       let s = Object.assign({}, st, { secret: clone(sec) }); // a dry run on a copy of the secret (the public part is only read)
+      if (act.horse) { if (act.horse !== 'steal' && act.horse !== 'buy') return 'Steal or buy.'; const w = horseWhy(s, s.secret, who, act.horse); if (w) return 'No horses: ' + w + '.'; getHorses(s, s.secret, who, act.horse); }
       for (let i = 0; i < legs.length; i++) {
         const L = legs[i], w2 = who.filter(r => onMap(s, s.secret, r));
         if (!w2.length) break;
-        const ok = groupLegs(s, s.secret, w2).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk) && (L.via == null || x.via === L.via));
+        const ok = groupLegs(s, s.secret, w2, null, null, null, null, i === 1 ? legs[0].tk : null).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk) && (L.via == null || x.via === L.via));
         if (!ok) return 'They can\'t ride there that way.';
         if (L.rob) { const j = jobAt(s, L.to); if (!j || !jobOpen(s, L.to)) return 'There is no job to pull there.'; if (w2.length < j.crew) return `That job needs a crew of ${j.crew}.`; }
         if (L.brk && !canBreak(s, s.secret, L.to)) return 'Nobody of yours is in that jail.';
@@ -249,6 +316,7 @@
       }
       return null;
     }
+    if (act.t === 'cop') { const w = JJ.copWhy(st, pi, act.at, x => jobOpen(st, x)); return w ? 'No officer: ' + w + '.' : null; }
     if (act.t === 'stay') return JJ.lawLegs(st, pi).length ? 'That rider can still move.' : null;
     const ok = JJ.lawLegs(st, pi).find(x => x.to === act.to && x.tk === act.tk && (act.via == null || x.via === act.via));
     return ok ? null : 'That rider can\'t go there that way.';
@@ -261,23 +329,27 @@
     if (!sec.dep) sec.dep = [];
     { const first = L.via || L.to; sec.dep.push({ slot: st.slot, at: from, dir: dirOf(from, first), who: who.slice() }); if (L.via) sec.dep.push({ slot: st.slot, at: L.via, dir: dirOf(L.via, L.to), who: who.slice() }); }
     while (sec.dep.length && sec.dep[0].slot < st.slot - WITNESS_ROUNDS - 1) sec.dep.shift();
+    if (!sec.mt) sec.mt = sec.pos.map(() => true);
     for (const r of who) {
-      const T = sec.tk[r]; if (L.tk !== 'w') T[L.tk]--;
+      const T = sec.tk[r]; if (L.tk === 's' || L.tk === 't' || L.tk === 'b') T[L.tk]--;
       const e = { tk: L.tk };
       if (L.tk !== 'b' && (sec.hot[r] > 0 || (L.mode === 'h' && sec.nh[r]))) e.dir = dirOf(from, L.to);
       if (sec.hot[r] > 0) { e.hot = true; sec.hot[r]--; }
       sec.pos[r] = L.to;
       if (sec.nc[r] && STOP[L.to].store) { sec.nc[r] = false; out.clothes = (out.clothes || []).concat(r); }
-      if (sec.nh[r] && STOP[L.to].stables) { sec.nh[r] = false; out.horse = (out.horse || []).concat(r); }
+      if (!keepsHorse(L.tk)) { if (sec.mt[r]) out.left = (out.left || []).concat(r); sec.mt[r] = false; sec.nh[r] = false; } // left the horse behind
       if (li === 0) sec.rec[r] = e; else sec.rec[r] = Object.assign({}, sec.rec[r], { two: e });
     }
     if (L.rob) {
       const j = jobAt(st, L.to), crew = who.slice().sort((a, b) => sec.carry[a] - sec.carry[b] || a - b).slice(0, j.crew);
       for (const r of crew) sec.hot[r] = st.opts.hot || 0;
-      for (const r of who) { sec.nc[r] = true; sec.nh[r] = true; } // the whole band was seen: everyone needs new clothes and a stolen horse
+      for (const r of who) { sec.nc[r] = true; sec.nh[r] = sec.mt[r]; } // the whole band was seen: everyone needs new clothes and a new horse
+      // the die (Andy, Dec 18): a 6 catches the crew, wider with the posse's hidden officers waiting at the job
+      const nCops = copsAt(st, L.to), roll = st.lsec ? copRoll(st.lsec, st.slot, L.to) : 1, trapped = !!st.lsec && roll >= caughtFrom(nCops);
       // the luck of the job
       let x = sdraw(sec), luck = LUCK[LUCK.length - 1][0]; for (const [k, p] of LUCK) { if (x < p) { luck = k; break; } x -= p; }
       if (st.opts.luck === false) luck = 'clean';
+      if (trapped) luck = 'trap';
       let bags = j.bags, jail = [];
       if (luck === 'payroll') bags = j.bags + j.crew;
       else if (luck === 'short') bags = j.bags > 1 ? 1 + Math.floor(sdraw(sec) * (j.bags - 1)) : 0;
@@ -287,18 +359,18 @@
       const free = crew.filter(r => !jail.includes(r)), got = crew.map(() => 0);
       for (let b = 0; b < bags && free.length; b++) { const r = free[Math.floor(sdraw(sec) * free.length)]; sec.carry[r]++; got[crew.indexOf(r)]++; }
       for (const r of jail) jailOne(st, sec, r, L.to);
-      sec.robs.push({ stop: L.to, crew: j.crew, bags, full: j.bags, luck, who: crew.slice(), jailed: jail.slice() });
-      out.rob = { stop: L.to, crew: crew.slice(), bags, full: j.bags, got, luck, jailed: jail.slice(), kind: j.kind, share: crew.length ? bags / crew.length : 0 };
+      sec.robs.push({ stop: L.to, crew: j.crew, bags, full: j.bags, luck, who: crew.slice(), jailed: jail.slice(), cops: nCops, roll: st.lsec ? roll : undefined });
+      out.rob = defined({ stop: L.to, crew: crew.slice(), bags, full: j.bags, got, luck, jailed: jail.slice(), kind: j.kind, share: crew.length ? bags / crew.length : 0, cops: nCops, roll: st.lsec ? roll : undefined });
     }
     if (L.brk) {
       const inside = jailedAt(st, L.to).filter(r => !sec.freed.includes(r)), band = who.filter(r => onMap(st, sec, r)), p = breakChance(band.length);
       const ok = sdraw(sec) < p, caught = [];
-      if (ok) { for (const r of inside) { sec.freed.push(r); sec.nc[r] = true; sec.nh[r] = true; sec.hot[r] = st.opts.hot || 0; } for (const r of band) { sec.nc[r] = true; sec.nh[r] = true; sec.hot[r] = st.opts.hot || 0; } }
+      if (ok) { for (const r of inside) { sec.freed.push(r); sec.nc[r] = true; sec.nh[r] = false; if (sec.mt) sec.mt[r] = false; sec.hot[r] = st.opts.hot || 0; } for (const r of band) { sec.nc[r] = true; sec.nh[r] = mtOf(sec, r); sec.hot[r] = st.opts.hot || 0; } }
       else if (sdraw(sec) < BREAK.caught) { const r = band[Math.floor(sdraw(sec) * band.length)]; caught.push(r); out.brkLost = sec.carry[r]; jailOne(st, sec, r, L.to); } // or they're driven off
       sec.brk.push({ at: L.to, ok, freed: ok ? inside.slice() : [], caught, n: band.length, p });
       out.brk = { at: L.to, ok, freed: ok ? inside.slice() : [], caught, p };
     }
-    if (sec.safe.includes(L.to)) {
+    if (safeOpen(st, sec, L.to)) {
       const dep = who.reduce((a, r) => a + sec.carry[r], 0);
       if (dep > 0) {
         const before = sec.stash; sec.stash += dep; for (const r of who) sec.carry[r] = 0;
@@ -314,26 +386,30 @@
     return st;
   }
   // a rider jailed during the gang's turn: off the map at once on the gang's side; public when the round is published
-  function jailOne(st, sec, r, at) { sec.jailed[r] = true; sec.pos[r] = at; sec.lost += sec.carry[r]; sec.carry[r] = 0; }
+  function jailOne(st, sec, r, at) { if (sec.mt) sec.mt[r] = false; sec.nh[r] = false; sec.jailed[r] = true; sec.pos[r] = at; sec.lost += sec.carry[r]; sec.carry[r] = 0; }
   function apply(st0, pi, act) {
     let st = clone(st0);
     if (pi === 0) {
-      const sec = st.secret, who = act.who.slice(), ev = [];
+      const sec = st.secret;
+      if (act.t === 'give') { const n = act.n | 0; sec.carry[act.from] -= n; sec.carry[act.to] += n; pushG(sec, { kind: 'give', who: [act.from, act.to], from: act.from, to: act.to, n, slot: st.slot }); return st; } // doesn't use a ride
+      const who = act.who.slice(), ev = [];
+      if (act.horse) getHorses(st, sec, who, act.horse);
       if (act.legs.length === 2) for (const r of who) sec.tk[r].f--;
       for (let i = 0; i < act.legs.length; i++) {
         const L = act.legs[i], w2 = who.filter(r => onMap(st, sec, r)); if (!w2.length) break;
-        const ok = groupLegs(st, sec, w2).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk));
+        const ok = groupLegs(st, sec, w2, null, null, null, null, i === 1 ? act.legs[0].tk : null).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk));
         legGang(st, w2, Object.assign({}, L, { mode: L.mode || L.tk, via: ok ? ok.via : (L.via || 0) }), false, i, ev);
       }
       for (const r of who) sec.moved[r] = true;
-      pushG(sec, { kind: 'order', slot: st.slot, who, legs: ev, double: act.legs.length === 2 });
+      pushG(sec, defined({ kind: 'order', slot: st.slot, who, legs: ev, double: act.legs.length === 2, horse: act.horse }));
       if (nextRider(st) < 0) endGangPhase(st);
       return advance(st);
     }
+    if (act.t === 'cop') return JJ.placeCop(st, pi, act.at); // hiding an officer doesn't use his ride
     const p = st.pieces[pi], from = p.pos;
     if (act.t === 'stay') pushFx(st, { kind: 'stay', piece: pi, at: from });
     else {
-      if (act.tk !== 'w') { p.tickets[act.tk]--; st.spent = Object.assign({ h: 0, s: 0, t: 0 }, st.spent || {}); st.spent[act.tk]++; } // spent tickets go to Jesse (settle)
+      if (act.tk !== 'w') p.tickets[act.tk]--; // (Andy, Dec 18: spent tickets no longer go to Jesse)
       const via = act.via != null ? act.via : (JJ.lawLegs(st0, pi).find(x => x.to === act.to && x.tk === act.tk) || {}).via || 0;
       p.pos = act.to; st.plog.push({ l: pi, to: act.to });
       pushFx(st, { kind: 'law', piece: pi, from, to: act.to, tk: act.tk, via });
@@ -356,16 +432,18 @@
     if (!sec.jailed) { sec.jailed = sec.pos.map(() => false); sec.freed = []; sec.brk = []; }
     const ri = st.opts.reveal.indexOf(slot), shown = [], shownR = [];
     if (ri >= 0) {
-      const cand = freeRiders(st, sec).filter(r => r !== 0 || st.opts.jesseShown);
+      let cand = freeRiders(st, sec).filter(r => (r !== 0 && !(st.opts.rivals && r === RIVALS[1].riders[0])) || st.opts.jesseShown); // never a leader (rival gangs: Bob Younger too, so the gangs are shown alike)
+      if (st.opts.rivals) { const turnG = ri % 2, own = cand.filter(r => rivalOf(r) === turnG); if (own.length) cand = own; } // the gangs take turns being seen
       for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(sdraw(sec) * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
-      for (const r of cand.slice(0, ri + 1)) { sec.nc[r] = true; sec.nh[r] = true; shown.push(sec.pos[r]); shownR.push(r); }
+      for (const r of cand.slice(0, ri + 1)) { sec.nc[r] = true; sec.nh[r] = mtOf(sec, r); shown.push(sec.pos[r]); shownR.push(r); }
       shown.sort((a, b) => a - b);
     }
     if (!st.tracked) st.tracked = {};
     // a tracked rider's square carries their name (what they rode this round)
     const rides = []; for (let r = 0; r < NG; r++) if (sec.rec[r]) rides.push(st.tracked[r] ? Object.assign({}, sec.rec[r], { who: r }) : sec.rec[r]);
     const key = e => JSON.stringify(e); rides.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-    const robs = sec.robs.map(x => ({ stop: x.stop, crew: x.crew, bags: x.bags, full: x.full, luck: x.luck, jailed: x.jailed.length }));
+    const robs = sec.robs.map(x => defined({ stop: x.stop, crew: x.crew, bags: x.bags, full: x.full, luck: x.luck, jailed: x.jailed.length, cops: x.cops, roll: x.roll }));
+    const stole = (sec.stole || []).slice().sort((a, b) => a - b); sec.stole = []; // witnesses: horses stolen near these towns
     // the jail, made public: who was locked up this round, and the jailbreaks
     const jailed = [], brk = sec.brk.map(b => ({ at: b.at, ok: b.ok, freed: b.freed.slice(), caught: b.caught.slice() }));
     const trial = slot + (JAIL[st.opts.rounds <= 16 ? 'short' : 'full']); // the day they're let out
@@ -378,7 +456,7 @@
     // time served: riders whose sentence is up are let out on the jail's stop (recognized, and everybody saw it)
     const released = [];
     for (let r = 0; r < NG; r++) { const G0 = st.gang[r]; if (G0.out === 'jailed' && G0.jail && slot >= G0.jail.trial && !jailed.some(x => x.r === r)) {
-      const at = G0.jail.at; G0.out = null; G0.jail = null; const J = (G0.jails || []).find(q => q.to == null); if (J) J.to = slot; sec.jailed[r] = false; sec.pos[r] = at; sec.nc[r] = true; sec.nh[r] = true; released.push({ r, at, name: G0.name }); } }
+      const at = G0.jail.at; G0.out = null; G0.jail = null; const J = (G0.jails || []).find(q => q.to == null); if (J) J.to = slot; sec.jailed[r] = false; sec.pos[r] = at; sec.nc[r] = true; sec.nh[r] = false; if (sec.mt) sec.mt[r] = false; released.push({ r, at, name: G0.name }); } }
     for (const x of robs) {
       const j = jobAt(st, x.stop); j.robbed = slot; st.sightings.push({ slot, stop: x.stop, why: 'rob', crew: x.crew });
       const rw = st.opts.reward; for (let i = 1; i < st.pieces.length; i++) for (const k of ['h', 's', 't']) st.pieces[i].tickets[k] += rw[k] || 0;
@@ -395,10 +473,10 @@
     for (const x of sec.robs) for (const r of x.who) if (!x.jailed.includes(r) && !st.gang[r].out && !sec.jailed[r]) { if (!st.tracked[r]) track.push(r); st.tracked[r] = { since: slot, until: nextReveal(st, slot), why: 'rob' }; }
     if (ri >= 0) { const c = shownR.filter(r => !st.tracked[r]); if (c.length) { const r = c[Math.floor(sdraw(sec) * c.length)]; st.tracked[r] = { since: slot, until: nextReveal(st, slot), why: 'show', at: sec.pos[r] }; track.push(r); } }
     for (const x of robs) { const src = sec.robs.find(y => y.stop === x.stop); x.who = src ? src.who.slice() : []; } // the newspaper names them
-    const entry = defined({ slot, rides, shown, robs, away: awayNew, jailed: jailed.length ? jailed : undefined, brk: brk.length ? brk : undefined, freedN: freed.length || undefined, released: released.length ? released : undefined, track: track.length ? track : undefined, cold: cold.length ? cold : undefined });
+    const entry = defined({ slot, rides, shown, robs, stole: stole.length ? stole : undefined, away: awayNew, jailed: jailed.length ? jailed : undefined, brk: brk.length ? brk : undefined, freedN: freed.length || undefined, released: released.length ? released : undefined, track: track.length ? track : undefined, cold: cold.length ? cold : undefined });
     st.log.push(entry); st.plog.push({ g: entry });
     const P = { slot, pos: sec.pos.slice(), away: sec.away.slice(), salt: saltOf(sec, slot) }; sec.path.push(P); st.commits.push(sealPos(P));
-    pushFx(st, defined({ kind: 'gang', slot, rides, shown, robs, away: awayNew, jailed: entry.jailed, brk: entry.brk, released: entry.released, track: entry.track, cold: entry.cold }));
+    pushFx(st, defined({ kind: 'gang', slot, rides, shown, robs, stole: entry.stole, away: awayNew, jailed: entry.jailed, brk: entry.brk, released: entry.released, track: entry.track, cold: entry.cold }));
     for (let r = 0; r < NG; r++) { sec.moved[r] = false; sec.rec[r] = null; }
     sec.robs = [];
     st.slot++; st.turn = 1; st.posseDone = 0;
@@ -407,7 +485,7 @@
   function advance(st) {
     for (let g = 0; g < 12; g++) {
       if (st.phase === 'over') return st;
-      if (st.secret) { settle(st); referee(st, true); if (st.phase === 'over') return st; }
+      if (st.secret) { referee(st, true); if (st.phase === 'over') return st; }
       if (st.turn === 0) return st;
       if (st.turn > st.pieces.length - 1) {
         if (st.slot > st.opts.rounds) { st.phase = 'judge'; if (st.secret) return referee(st, true) || st; return st; }
@@ -458,6 +536,11 @@
     for (let i = 1; i < st.pieces.length; i++) {
       const at = st.pieces[i].pos, who = freeRiders(st, sec).filter(r => sec.pos[r] === at);
       if (who.length) { capture(st, who, at, i, 'caught'); did = true; }
+      if (safeOpen(st, sec, at)) { // a lawman rode onto a safehouse: he closes it down (the stash already hidden there stays the gang's)
+        if (!st.closedSafe) st.closedSafe = [];
+        const c = { slot: Math.min(st.slot, st.opts.rounds), at, by: i }; st.closedSafe.push(c); st.plog.push({ closed: c });
+        pushFx(st, Object.assign({ kind: 'closed' }, c)); did = true;
+      }
     }
     if (st.phase === 'judge') { finish(st); return st; }
     if (witnesses(st)) did = true;
@@ -482,11 +565,18 @@
     const jesseOut = away.includes(0), others = caught.filter(r => r !== 0).length;
     let tier, winner;
     if (!away.length) { tier = 'sweep'; winner = 'posse'; }
+    // rival gangs (Dec 18, fair between the gangs): each gang has a leader (Jesse; Bob Younger), and the law wins by
+    // keeping both leaders from getting away; otherwise the richer gang wins
+    else if (st.opts.rivals) { if (!away.includes(0) && !away.includes(RIVALS[1].riders[0])) { tier = 'leaders'; winner = 'posse'; } else { tier = 'gangwin'; winner = 'gang'; } }
     else if (!jesseOut && others >= 1) { tier = 'jesse'; winner = 'posse'; }
     else if (jesseOut && others === NG - 1) { tier = 'gang'; winner = 'posse'; }
     else { tier = 'gangwin'; winner = 'gang'; }
     const rank = RANKS.find(x => score >= x.min) || RANKS[RANKS.length - 1];
     st.result = { tier, away, caught, stash: sec.stash, escLoot, lost: sec.lost, loot, score, rank: winner === 'gang' ? rank.id : null };
+    if (st.opts.rivals) { // the richer gang wins (riders away break a tie; still level: they share it)
+      const M = rivalMoney(st, sec), k = M[0].money !== M[1].money ? (M[0].money > M[1].money ? 0 : 1) : M[0].away !== M[1].away ? (M[0].away > M[1].away ? 0 : 1) : -1;
+      st.result.rivals = { money: M.map(x => x.money), stash: M.map(x => x.stash), out: M.map(x => x.out), away: M.map(x => x.away), top: winner === 'gang' ? k : null };
+    }
     st.phase = 'over'; st.winner = winner; st.how = tier;
     st.reason = resultLine(st);
     st.reveal = { path: sec.path.map(p => ({ slot: p.slot, pos: p.pos.slice(), away: p.away.slice(), salt: p.salt })), safe: sec.safe.slice(), stash: sec.stash, stashLog: clone(sec.stashLog), dest: sec.dest.slice(), carry: sec.carry.slice(), pos: sec.pos.slice(), away: sec.away.slice() };
@@ -504,10 +594,12 @@
     sweep: { title: 'The law\'s clean sweep', line: 'Every one of them caught, Jesse too. The best the law can do.' },
     jesse: { title: 'The law got Jesse', line: 'Jesse James and some of his gang are behind bars.' },
     gang: { title: 'The law broke the gang', line: 'All five of his riders caught, but Jesse slipped away.' },
+    leaders: { title: 'The law kept both leaders', line: 'Neither Jesse nor Bob Younger got away: the law wins the race.' },
     gangwin: { title: 'The gang got away', line: '' }
   };
   function resultLine(st) {
     const R = st.result, n = R.away.length, names = R.away.map(r => st.gang[r].short);
+    if (R.tier === 'gangwin' && R.rivals) { const t = R.rivals.top, m = R.rivals.money; return t < 0 ? `A dead heat! Both gangs got ${m[0]} bags away. ${names.join(', ')} got away.` : `${RIVALS[t].name} wins the race for the money: ${m[t]} bags to ${m[1 - t]}. ${names.join(', ')} got away.`; }
     if (R.tier === 'gangwin') { const k = RANKS.find(x => x.id === R.rank); return `${k.title}! ${names.join(', ')} got away with ${R.loot} bags (${R.stash} stashed${R.escLoot ? `, ${R.escLoot} carried out` : ''}). Score ${R.score}.`; }
     const caught = R.caught.length;
     return `${TIERS[R.tier].title}: ${caught} of ${NG} caught${n ? `, ${names.join(', ')} got away` : ''}. The gang kept ${R.loot} bags.`;
@@ -531,13 +623,14 @@
       if (!match(0)) return { ok: false, why: 'round ' + e.slot + ': a ride does not match the log' };
       for (const s of e.shown) if (!ride.some(r => P[i].pos[r] === s)) return { ok: false, why: 'round ' + e.slot + ': a sighting nobody was at' };
       // the crew was there: ended the round on the job, or robbed it on the first of two rides (fresh horses)
-      for (const x of e.robs) if (ride.filter(r => P[i].pos[r] === x.stop || (legOK(P[i - 1].pos[r], x.stop, { tk: 'b' }) && e.rides.some(y => y.two && legOK(x.stop, P[i].pos[r], y.two)))).length < x.crew) return { ok: false, why: 'round ' + e.slot + ': a robbery without its crew' };
+      for (const x of e.robs) if (ride.filter(r => P[i].pos[r] === x.stop || (legOK(P[i - 1].pos[r], x.stop, { tk: 'any' }) && e.rides.some(y => y.two && legOK(x.stop, P[i].pos[r], y.two)))).length < x.crew) return { ok: false, why: 'round ' + e.slot + ': a robbery without its crew' };
     }
     return { ok: true };
   }
   function legOK(a, b, x) {
     const can = { w: ADJ.h[a].includes(b), h: H2[a].has(b), s: ADJ.s[a].includes(b), t: ADJ.t[a].includes(b), r: ADJ.r[a].includes(b) };
-    const ok = x.tk === 'b' ? (can.w || can.h || can.s || can.t || can.r) : can[x.tk];
+    can.b = BACK[a].includes(b);
+    const ok = x.tk === 'any' ? (can.w || can.h || can.s || can.t || can.r || can.b) : can[x.tk];
     return ok && (x.dir == null || dirOf(a, b) === x.dir);
   }
 
@@ -551,12 +644,13 @@
     let C = SUCC.get(occKey); if (!C) { if (SUCC.size > 400) { SUCC.clear(); SUCCN = 0; } C = new Map(); SUCC.set(occKey, C); }
     const k = code * 64 + 'whstbr'.indexOf(e.tk) * 10 + (e.dir == null ? 8 : e.dir) + (e.hot ? 1e6 : 0);
     const hit = C.get(k); if (hit) return hit;
-    const a = code >> 2, nc = !!(code & 2), nh = !!(code & 1), out = [];
-    if (!(e.tk === 'h' && !e.hot && (e.dir != null) !== nh)) {
-      const modes = e.tk === 'b' ? ['w', 'h', 's', 't', 'r'] : [e.tk], seen = new Set();
-      for (const m of modes) for (const d of jLegsFrom(a, occ, { h: 1, s: 1, t: 1, b: 1 }, nc, m)) {
+    const a = code >> 2, nc = !!(code & 2), out = [], seen = new Set();
+    // at stables he may have stolen or bought a fresh horse before riding (the posse's picture keeps both)
+    for (const nh of STOP[a].stables ? [!!(code & 1), false] : [!!(code & 1)]) {
+      if (e.tk === 'h' && !e.hot && (e.dir != null) !== nh) continue;
+      for (const d of jLegsFrom(a, occ, { h: 1, s: 1, t: 1, b: 1 }, nc, e.tk)) {
         if (e.dir != null && dirOf(a, d.to) !== e.dir) continue;
-        const c = enc(d.to, nc && !STOP[d.to].store, nh && !STOP[d.to].stables); if (!seen.has(c)) { seen.add(c); out.push(c); }
+        const c = enc(d.to, nc && !STOP[d.to].store, nh && keepsHorse(e.tk)); if (!seen.has(c)) { seen.add(c); out.push(c); }
       }
     }
     C.set(k, out); SUCCN++; return out;
@@ -603,10 +697,10 @@
         if (e.brk) for (const b of e.brk) { for (let c = 0; c < b.freed.length; c++) pts.push(b.at); if (b.ok) pts.push(b.at); }
         if (e.released) for (const x of e.released) pts.push(x.at);
         const known = Math.min(pts.length, R.n);
-        scaleTo(gm, Math.max(0.3, R.n - known)); for (const s of pts) { const c = enc(s, 1, 1); gm.set(c, (gm.get(c) || 0) + 1); }
+        scaleTo(gm, Math.max(0.3, R.n - known)); for (const s of pts) for (const h of [1, 0]) { const c = enc(s, 1, h); gm.set(c, (gm.get(c) || 0) + 0.5); } // on a known horse, or on foot
         // robbers on fresh horses may have robbed on their first ride and ridden on
         const twos = e.rides.filter(x => x.two);
-        if (twos.length) for (const x of e.robs) for (const y of twos) { const S2 = succOne(enc(x.stop, 1, 1), occ, y.two, ok); for (const c of S2) gm.set(c, (gm.get(c) || 0) + 0.5 / S2.length); }
+        if (twos.length) for (const x of e.robs) for (const y of twos) for (const h of [1, 0]) { const S2 = succOne(enc(x.stop, 1, h), occ, y.two, ok); for (const c of S2) gm.set(c, (gm.get(c) || 0) + 0.5 / S2.length); }
         scaleTo(gm, R.n);
         R.gm = gm;
         if (R.jm) {
@@ -617,14 +711,16 @@
             // could he have reached the job this round (on a ride, or the first of two)?
             let could = m > 0; if (!could) for (const y of twos) { const one = Object.assign({}, y); delete one.two; for (const [k] of R.jm) if (succOne(k, occ, one, ok).some(c => (c >> 2) === x.stop)) { could = true; break; } if (could) break; }
             if (!could) continue;
-            const c = enc(x.stop, 1, 1); jm.set(c, (jm.get(c) || 0) + Math.max(m, 0.05) * 0.5);
-            for (const y of twos) { const S2 = succOne(c, occ, y.two, ok); for (const c2 of S2) jm.set(c2, (jm.get(c2) || 0) + 0.05 / S2.length); }
+            for (const h of [1, 0]) { const c = enc(x.stop, 1, h); jm.set(c, (jm.get(c) || 0) + Math.max(m, 0.05) * 0.25);
+            for (const y of twos) { const S2 = succOne(c, occ, y.two, ok); for (const c2 of S2) jm.set(c2, (jm.get(c2) || 0) + 0.025 / S2.length); } }
           }
+          // he may have been in a band that broke friends out of a jail: then he is recognized there
+          if (e.brk) for (const b of e.brk) if (b.ok) { let m = 0; for (const [k, v] of jm) if ((k >> 2) === b.at) m += v; if (m > 0) for (const h of [1, 0]) { const c = enc(b.at, 1, h); jm.set(c, (jm.get(c) || 0) + m * 0.5); } }
           R.jm = jm.size ? scaleTo(jm, 1) : R.jm;
         }
         if (e.jailed && e.jailed.some(x => x.jesse)) R.jm = null; // Jesse is in a cell: everybody knows where
-        if (e.brk) for (const b of e.brk) if (b.freed.includes(0)) R.jm = new Map([[enc(b.at, 1, 1), 1]]);
-        if (e.released) for (const x of e.released) if (x.r === 0) R.jm = new Map([[enc(x.at, 1, 1), 1]]);
+        if (e.brk) for (const b of e.brk) if (b.freed.includes(0)) R.jm = new Map([[enc(b.at, 1, 0), 1]]);
+        if (e.released) for (const x of e.released) if (x.r === 0) R.jm = new Map([[enc(x.at, 1, 0), 1]]);
       } else if (ev.l) {
         R.occ[ev.l - 1] = ev.to;
         const drop = M => { for (const k of [...M.keys()]) if ((k >> 2) === ev.to) M.delete(k); };
@@ -652,7 +748,7 @@
 
   // ---- bots ----
   const lawReachSet = st => { const m = new Map(); for (let i = 1; i < st.pieces.length; i++) { const add = s => m.set(s, (m.get(s) || 0) + 1); add(st.pieces[i].pos); for (const L of JJ.lawLegs(st, i)) add(L.to); } return m; };
-  function botAction(st, pi) { if (pi === 0) return gangBot(st); const pub = Object.assign({}, st); delete pub.secret; return lawBot(pub, pi); } // a posse bot only ever sees the public state
+  function botAction(st, pi) { if (pi === 0) { st = jview(st); /* the gang's bot never sees the posse's hidden officers */ if (st.opts.rivals && st.secret) { const r = nextRider(st); if (r >= 0) return gangBot(maskFor(st, RIVALS[rivalOf(r)].riders)); } return gangBot(st); } /* a rival gang's bot sees only its own riders */ const pub = Object.assign({}, st); delete pub.secret; return lawBot(pub, pi); } // a posse bot only ever sees the public state
   // the gang's bot: one order for the next rider of the current gang player, with that rider's band
   function gangBot(st) {
     const sec = st.secret, r0 = nextRider(st); if (r0 < 0) return null;
@@ -663,17 +759,17 @@
     const left = st.opts.rounds - st.slot + 1, reach = lawReachSet(st);
     const lawD = s => { let m = 9; for (let i = 1; i < st.pieces.length; i++) m = Math.min(m, D[st.pieces[i].pos][s]); return m; };
     const exitStop = (r, from) => EXITS[sec.dest[r]].stops.slice().sort((a, b) => D[from][a] - D[from][b] || lawD(b) - lawD(a))[0];
-    const nearSafe = from => sec.safe.slice().sort((a, b) => D[from][a] - D[from][b])[0];
+    const nearSafe = from => openSafes(st, sec).sort((a, b) => D[from][a] - D[from][b])[0];
     // goals: home with loot (a safehouse), out with a ticket (an exit), or a job
     let movers = band, goal = null, role = null, job = null;
     const carriers = band.filter(r => sec.carry[r] > 0), ticketed = band.filter(r => sec.dest[r]);
-    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || (r === 0 && (sec.stash >= 4 || left <= D[at][exitStop(r, at)] + 8));
+    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || ((r === 0 || (st.opts.rivals && r === RIVALS[1].riders[0])) && ((st.opts.rivals ? rivalMoney(st, sec)[rivalOf(r)].stash : sec.stash) >= 4 || left <= D[at][exitStop(r, at)] + 8));
     // a jailbreak: friends in a jail the band can reach before the judge, and no lawman sitting on it
     const jails = []; for (let r = 0; r < NG; r++) { const G0 = st.gang[r]; if (G0.out === 'jailed' && G0.jail && !jails.includes(G0.jail.at)) jails.push(G0.jail.at); }
     const brkGoal = jails.filter(s => canBreak(st, sec, s) && D[at][s] <= Math.min(4, (st.gang.find(G0 => G0.jail && G0.jail.at === s).jail.trial - st.slot) - 1) && D[at][s] < left - 2 && lawD(s) >= 2)
       .sort((a, b) => D[at][a] - D[at][b])[0];
     if (brkGoal != null && breakChance(band.length) >= 0.8 && (!carriers.length || D[at][brkGoal] <= 1)) { role = 'brk'; goal = brkGoal; }
-    else if (carriers.length) { role = 'safe'; goal = nearSafe(at); }
+    else if (carriers.length && openSafes(st, sec).length) { role = 'safe'; goal = nearSafe(at); }
     else if (ticketed.length && ticketed.some(r => tight(r) || pers(r).run > 1.5 || st.jobs.every(j => j.robbed) || (left <= 8))) {
       const r1 = ticketed.find(r => tight(r) || pers(r).run > 1.5) || ticketed[0]; movers = band.filter(r => sec.dest[r] === sec.dest[r1]); role = 'exit'; goal = exitStop(r1, at);
     } else {
@@ -685,7 +781,7 @@
         if (j.crew > n) continue;
         const d = D[at][j.stop], k = pers(band[0]).kind[j.kind] || 1, ld = lawD(j.stop);
         if (d > left - 3) continue;
-        const sd = Math.min(...sec.safe.map(x => D[j.stop][x])), late = left <= 10 ? (10 - left) * 0.6 : 0;
+        const sd = Math.min(9, ...openSafes(st, sec).map(x => D[j.stop][x])), late = left <= 10 ? (10 - left) * 0.6 : 0;
         const sc = (j.bags / j.crew) * 3 * k + j.bags * 0.6 - d * 2.2 - sd * (0.6 + late) - (ld <= 1 ? 6 : ld === 2 ? 2 : 0) * pers(band[0]).care + R() * 1.2;
         if (!best || sc > best.sc) best = { j, sc };
       }
@@ -700,10 +796,28 @@
         role = 'meet'; goal = to ? to.s : nearSafe(at);
       }
     }
-    const legs = groupLegs(st, sec, movers);
+    // sharing gold (Andy, Dec 18): riders heading out give their bags to whoever stays behind (a robbery puts the
+    // carrier at risk); riders who stay give theirs to the ones leaving by an exit with a ticket (it goes out with them)
+    // (one hand-over a band a round, so two rules never pass the bags back and forth)
+    const gave = sec.gfx.ev.some(e => e.kind === 'give' && e.slot === st.slot && band.includes(e.from));
+    // with every safehouse closed, bags only count if a rider with an escape ticket carries them out: hand them over
+    if (gave) { /* already shared this round */ } else if (!openSafes(st, sec).length && ticketed.length) { const g = band.find(r => !sec.dest[r] && sec.carry[r] > 0); if (g != null) return { t: 'give', from: g, to: ticketed[0], n: sec.carry[g] }; }
+    // a rider who carries a lot hands half to a friend before a job (a crew that's caught loses what it carries)
+    else if (role === 'job' && band.length > 1 && band.some(r => sec.carry[r] >= 3) && band.some(r => sec.carry[r] === 0)) { const rich = band.slice().sort((a, b) => sec.carry[b] - sec.carry[a])[0], poor = band.slice().sort((a, b) => sec.carry[a] - sec.carry[b])[0]; if (sec.carry[rich] >= 3 && sec.carry[poor] === 0) return { t: 'give', from: rich, to: poor, n: Math.floor(sec.carry[rich] / 2) }; }
+    if (!gave && movers.length < band.length) {
+      const stay = band.filter(r => !movers.includes(r));
+      if (role === 'exit') { const g = stay.find(r => sec.carry[r] > 0); if (g != null) return { t: 'give', from: g, to: movers[0], n: sec.carry[g] }; }
+      else if (role === 'job') { const g = movers.find(r => sec.carry[r] > 0); if (g != null) return { t: 'give', from: g, to: stay[0], n: sec.carry[g] }; }
+    }
+    // a horse: the band steals (free, but witnesses report it) or buys (a bag each, quietly) when someone is on foot
+    // or rides a horse the posse knows, at stables
+    let horse = null;
+    if (!horseWhy(st, sec, movers, 'steal')) { horse = !horseWhy(st, sec, movers, 'buy') && movers.filter(r => needsHorse(sec, r)).every(r => sec.carry[r] >= 3) ? 'buy' : 'steal'; }
+    const mts = movers.map(r => (horse ? true : mtOf(sec, r))), nhs = movers.map(r => (horse ? false : !!sec.nh[r]));
+    const legs = groupLegs(st, sec, movers, null, null, null, mts);
     if (!legs.length) return { t: 'ride', who: [movers[0]], legs: [riderLegs(st, sec, movers[0])[0]] };
     const care = movers.reduce((a, r) => a + pers(r).care, 0) / movers.length;
-    const nc = movers.some(r => sec.nc[r]), nh = movers.some(r => sec.nh[r]);
+    const nc = movers.some(r => sec.nc[r]), nh = nhs.some(Boolean);
     // how far the posse could reach in two moves (a softer danger)
     const reach2 = new Map(); for (const [b0] of reach) for (const c of [...H2[b0].keys(), ...ADJ.s[b0], ...ADJ.t[b0]]) reach2.set(c, (reach2.get(c) || 0) + 1);
     const score = (L, robbed) => {
@@ -712,27 +826,30 @@
       s -= (D[b][goalNow] || 0) * 10;
       s -= dg * 75 * care + Math.min(reach2.get(b) || 0, 6) * 1.2 * care;
       s += Math.min(lawD(b), 4) * 3 * care;
-      if (L.tk === 'b') s -= 7 * (sec.tk[movers[0]].b <= 1 ? 1.5 : 1); else if (L.tk !== 'w') s -= L.tk === 'h' ? 0.8 : 1.6;
+      if (L.tk === 'b') s -= 7 * (sec.tk[movers[0]].b <= 1 ? 1.5 : 1); else if (L.tk === 's' || L.tk === 't') s -= 1.6;
       if (nc && STOP[b].store) s += 5; if (nh && STOP[b].stables) s += 3;
+      if (!keepsHorse(L.tk) && mts.some(Boolean)) s -= 3; else if (!keepsHorse(L.tk) && STOP[b].stables) s += 1.5; // leaving the horse
       if (!robbed && role === 'exit' && b === goal) s += 300;
       if (!robbed && role === 'safe' && b === goal) s += 200;
       if (!robbed && role === 'brk' && b === goal) s += 120;
       return s + R() * 1.5;
     };
     const canRob = L => role === 'job' && L.to === job.stop && jobOpen(st, job.stop) && movers.length >= job.crew;
-    const robVal = job ? 60 + job.bags * 6 : 0;
+    // the die: a 6 jails the crew, wider with officers the posse may have hidden at the job (they know how many, not where)
+    const openJ = st.jobs.filter(j => !j.robbed).length || 1, guessN = Math.min(COPS.per, ((st.cops && st.cops.n) || 0) * 2 / openJ);
+    const robVal = job ? 60 + job.bags * 6 - (1 + guessN) / 6 * GANG_AMBUSH_W * care : 0;
     let best = null; const take = (sc, legs2) => { if (!best || sc > best.sc) best = { sc, legs: legs2 }; };
     const canBrk = L => role === 'brk' && L.to === goal && canBreak(st, sec, L.to);
     for (const L of legs) { take(score(L, false), [L]); if (canRob(L)) take(score(L, true) + robVal, [Object.assign({}, L, { rob: true })]); if (canBrk(L)) take(score(L, false) + 60, [Object.assign({}, L, { brk: true })]); }
     // fresh horses: when the best ride is in reach, to rob and ride on, or to make the border in time
     const robInReach = job && legs.some(canRob);
     if (movers.every(r => sec.tk[r].f > 0) && ((reach.get(best.legs[best.legs.length - 1].to) || 0) > 0 || robInReach || (role === 'exit' && D[at][goal] === 2))) {
-      let b2 = null; const firsts = legs.filter(L => L.tk !== 'b' || movers.every(r => sec.tk[r].b > 1)).slice(0, 40);
+      let b2 = null; const firsts = legs.slice(0, 40);
       for (const L1 of firsts) {
         const rob1 = canRob(L1);
-        const Ts = movers.map(r => Object.assign({}, sec.tk[r], { [L1.tk]: sec.tk[r][L1.tk] - (L1.tk === 'w' ? 0 : 1) }));
-        const ncs2 = movers.map(r => rob1 || (sec.nc[r] && !STOP[L1.to].store));
-        for (const L2 of groupLegs(st, sec, movers, L1.to, Ts, ncs2)) {
+        const Ts = movers.map(r => Object.assign({}, sec.tk[r], { [L1.tk]: sec.tk[r][L1.tk] - (L1.tk === 's' || L1.tk === 't' || L1.tk === 'b' ? 1 : 0) }));
+        const ncs2 = movers.map(r => rob1 || (sec.nc[r] && !STOP[L1.to].store)), mts2 = mts.map(m => m && keepsHorse(L1.tk));
+        for (const L2 of groupLegs(st, sec, movers, L1.to, Ts, ncs2, mts2, L1.tk)) {
           if (L2.tk === 'b' && Ts.some(T => T.b <= 0)) continue;
           const sc0 = score(L2, false) - 4; if (!b2 || sc0 > b2.sc) b2 = { sc: sc0, legs: [L1, L2] };
           if (rob1) { const sc1 = score(L2, true) + robVal - 4; if (sc1 > b2.sc) b2 = { sc: sc1, legs: [Object.assign({}, L1, { rob: true }), L2] }; }
@@ -740,13 +857,23 @@
       }
       if (b2 && b2.sc - 18 > best.sc) best = b2;
     }
-    return { t: 'ride', who: movers.slice(), legs: best.legs.map(L => defined({ to: L.to, tk: L.tk, mode: L.mode, via: L.via, rob: !!L.rob, brk: L.brk ? true : undefined })) };
+    const out = { t: 'ride', who: movers.slice(), legs: best.legs.map(L => defined({ to: L.to, tk: L.tk, mode: L.mode, via: L.via, rob: !!L.rob, brk: L.brk ? true : undefined })) };
+    if (horse && best.legs[0].tk === 'h') out.horse = horse; // only worth it for a horse ride now
+    else if (best.legs.some(L => L.tk === 'h')) out.horse = horse;
+    return out;
   }
+  let GANG_AMBUSH_W = 120; const tuneBots = o => { if (o.gambush != null) GANG_AMBUSH_W = o.gambush; };
   // a posse bot: hunts the gang's riders where they could be, and Jesse when a catch has shown where he was
   const persOf = (st, pi) => { const p = st.players.find(q => q.pieces.includes(pi)); return JJ.PERSONAS[p && p.persona] || JJ.PERSONAS.tracker; };
   function lawBot(st, pi) {
     const legs = JJ.lawLegs(st, pi); if (!legs.length) return { t: 'stay' };
     const P = possible(st), pers = persOf(st, pi), me = st.pieces[pi], R = rng(((st.botSeed | 0) ^ (pi * 7919) ^ st.slot * 104729) >>> 0);
+    // a hidden officer at the open job the gang is likeliest to come for (one a round, 3 a game)
+    if (!JJ.copWhy(st, pi, null) && st.slot >= 2 && me.tickets[st.opts.copCost || 's'] >= 2) {
+      let best = null, bw = 0.35;
+      for (const j of st.jobs) { if (!jobOpen(st, j.stop) || copsAt(st, j.stop) >= COPS.per) continue; let w = 0; for (const [x, m] of P.gang) { const d = D[x][j.stop]; if (d <= 2) w += m * (d === 0 ? 1 : d === 1 ? 0.7 : 0.3); } w *= (j.bags / 4) / (1 + copsAt(st, j.stop)); if (w > bw) { bw = w; best = j.stop; } }
+      if (best != null) return { t: 'cop', at: best };
+    }
     const others = st.pieces.filter((p, i) => i > 0 && i !== pi).map(p => p.pos);
     const left = st.opts.rounds - st.slot + 1, G = [...P.gang.entries()], J = [...P.jesse.entries()];
     const jBig = J.length > 40, nextRev = st.opts.reveal.find(r => r >= st.slot) || 99;
@@ -786,7 +913,7 @@
   function noteJobs(st) { JOBKIND = {}; for (const j of st.jobs) JOBKIND[j.stop] = j.kind; }
   // does this saved secret belong to this public state? (its last sealed round matches the room's)
   const fits = (sec, pub) => { const n = pub.commits.length; return !!(sec && sec.path && sec.path.length === n && sealPos(sec.path[n - 1]) === pub.commits[n - 1]); };
-  const JG = { fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
+  const JG = { tuneBots, horseWhy, getHorses, needsHorse, giveWhy, mtOf, RIVALS, rivalOf, rivalMoney, maskFor, closedAt, safeOpen, openSafes, fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
     riderLegs, groupLegs, freeRiders, onMap, jailedAt, canBreak, breakChance, LUCK, LUCK_TEXT, ownerOf, nextRider, gActor, whoseTurn, jobAt, jobOpen, isReveal, reckon, possible, botAction, gangBot, lawBot, startPool, roundsLeft, describeRide, describeRound, noteJobs, enc };
   if (node) module.exports = JG; else root.JJG = JG;
 })(typeof window !== 'undefined' ? window : globalThis);
