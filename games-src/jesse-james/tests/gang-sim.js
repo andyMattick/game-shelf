@@ -9,6 +9,8 @@
 const JJ = require('../engine.js'), G = require('../gang.js');
 const N = +process.argv[2] || 300, OFF = +process.argv[3] || 0, QUIET = process.argv[4] === 'quiet', SHORT = process.env.JJ_SHORT;
 const TUNE = process.env.JJ_TUNE ? JSON.parse(process.env.JJ_TUNE) : null;
+if (process.env.JJ_BOTS) G.tuneBots(JSON.parse(process.env.JJ_BOTS));
+const D18 = { gives: 0, steals: 0, buys: 0, cops: 0, traps: 0, robs: 0, backs: 0, doubles: 0, copPeek: 0 };
 let err = 0, peeks = 0, peekChecks = 0, knowChecks = 0, jknowChecks = 0, actions = 0;
 const fail = (m, st) => { err++; if (err < 12) console.error('FAIL', m, 'game', st && st.gid, 'slot', st && st.slot); };
 const SETUPS = [[1, 1], [2, 1], [1, 2], [2, 2]];
@@ -43,10 +45,17 @@ for (const [gp, lp] of SETUPS) {
       if (pi === 0) {
         act = G.botAction(F, 0);
         if (!act) { fail('gang bot gave nothing', F); break; }
+        // the gang's bot never sees the posse's hidden officers
+        if (g % 4 === 0 && F.lsec) { const alt = JJ.clone(F); alt.lsec.at = {}; for (const j of F.jobs.slice(0, 4)) alt.lsec.at[j.stop] = 2; alt.lsec.salt = 'other'; if (JSON.stringify(G.botAction(alt, 0)) !== JSON.stringify(act)) { D18.copPeek++; fail('gang bot peeked at the officers', F); } }
+        if (act.t === 'give') { D18.gives++; const e = G.check(F, 0, act); if (e) { fail('illegal give: ' + e, F); break; } const n = G.apply(F, 0, act); if (n.secret.carry.reduce((a, b) => a + b, 0) !== F.secret.carry.reduce((a, b) => a + b, 0)) fail('gold appeared or vanished in a give', F); actions++; if (online) { st = G.strip(n); sec = n.secret; } else st = n; continue; }
+        if (act.horse === 'steal') D18.steals++; if (act.horse === 'buy') D18.buys++;
+        if (act.legs.length === 2) { D18.doubles++; if (!JJ.doubleOK(act.legs[0].tk, act.legs[1].tk)) fail('double ride not a walk plus one other', F); }
+        for (const L of act.legs) { if (L.tk === 'b') D18.backs++; if (L.rob) D18.robs++; }
+        if (!act.horse && act.legs.some(L => L.tk === 'h') && act.who.some(r => !G.mtOf(F.secret, r))) fail('a horse ride with no horse', F);
         // every rider has Jesse's limits: recognized, no train or stagecoach
         const s = F.secret; for (const r of act.who) if (s.nc[r] && act.legs[0] && ['s', 't'].includes(act.legs[0].mode || act.legs[0].tk)) fail('recognized rider took a train or coach', F);
       } else {
-        act = G.botAction(F, pi);
+        act = G.botAction(F, pi); if (act.t === 'cop') D18.cops++;
         if (g % 4 === 0 && F.secret) { // peek check: move the riders elsewhere and flip their status; a fair lawman plays the same
           peekChecks++; const alt = JJ.clone(F); alt.secret.pos = alt.secret.pos.map(p => 1 + ((p + 37) % JJ.NS)); alt.secret.nc = alt.secret.nc.map(x => !x); alt.secret.carry = alt.secret.carry.map(x => x + 3);
           if (JSON.stringify(G.botAction(alt, pi)) !== JSON.stringify(act)) { peeks++; fail('lawman bot peeked', F); }
@@ -65,7 +74,8 @@ for (const [gp, lp] of SETUPS) {
           const dep = s2.stash > before.stash;
           // (Dec 13: the bags go to the robbers one at a time, each to a random one, so the crew shares them, not always evenly)
           if (!dep && got.length > j.crew) fail(`${got.length} riders took loot from a job for ${j.crew}`, F);
-          if (!dep && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) !== j.bags) fail('the crew did not take the posted bags', F);
+          const trapped = (n.secret.robs.find(x => x.stop === L.to) || {}).luck === 'trap' || n.log.some(e => e.slot === F.slot && e.robs.some(x => x.stop === L.to && x.luck === 'trap')); if (trapped) D18.traps++;
+          if (!dep && !trapped && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) !== j.bags) fail('the crew did not take the posted bags', F);
           ST.robs++; ST.byKind[j.kind] = (ST.byKind[j.kind] || 0) + 1;
         }
         // a stash: every bag of the band moves into the stash and riders without a ticket get one
@@ -105,5 +115,6 @@ if (!QUIET) {
   console.log(`law total ${pct((all.tier.sweep || 0) + (all.tier.jesse || 0) + (all.tier.gang || 0), all.n)}, gang total ${pct(all.tier.gangwin || 0, all.n)}`);
 }
 console.log(`safehouses closed by the law: ${CLOSED}`);
+{ const nG = Object.values(stats).reduce((a, x) => a + x.n, 0) || 1; console.log(`Dec 18 rules (a game): gold shared ${(D18.gives / nG).toFixed(2)}, horses stolen ${(D18.steals / nG).toFixed(2)}, bought ${(D18.buys / nG).toFixed(2)}, officers hidden ${(D18.cops / nG).toFixed(2)}, jobs ${(D18.robs / nG).toFixed(2)} (${D18.traps} crews caught by the die), back trails ${(D18.backs / nG).toFixed(2)}, double rides ${(D18.doubles / nG).toFixed(2)}; officer peeks ${D18.copPeek}`); }
 console.log(`rule errors: ${err}; peeks: ${peeks} in ${peekChecks} checks; reckoning checks: ${knowChecks} riders, ${jknowChecks} Jesse`);
 process.exit(err ? 1 : 0);

@@ -19,7 +19,7 @@ let hidChecks = 0, rumChecks = 0;
 const S = (k) => stats[k] || (stats[k] = { n: 0, jesse: 0, how: {}, loot: 0, slots: 0, byPers: {}, robbedWins: 0, quietWins: 0, robGames: 0, quietGames: 0, walks: 0, legs: 0, recogLegs: 0, dirLegs: 0 });
 const t0 = Date.now();
 for (let g = OFF; g < OFF + N; g++) {
-  const k = ONLYK || 2 + (g % 4), short = process.env.JJ_SHORT ? true : g % 5 === 4, online = g % 3 === 1;
+  const k = ONLYK || 2 + (g % 4), short = process.env.JJ_SHORT ? true : process.env.JJ_FULL ? false : g % 5 === 4, online = g % 3 === 1;
   const jp = ['bold', 'ghost', 'fox'][Math.floor(g / 4) % 3];
   const players = [{ name: 'Jesse', bot: true, side: 'j', persona: jp }];
   for (let i = 0; i < k; i++) players.push({ name: 'L' + i, bot: true, side: 'l' });
@@ -83,7 +83,7 @@ for (let g = OFF; g < OFF + N; g++) {
       });
       if (act.bribe && !JJ.BRIBES[act.bribe].silent) { rumChecks++; const e0 = r.log[nl]; if (!e0 || e0.rum !== JJ.REGION[F.secret.pos]) fail('bribe without the right rumour', F); if (r.log.slice(nl + 1).some(x => x.rum)) fail('rumour on the second ride', F); }
       else if (r.log.slice(nl).some(x => x.rum)) fail('rumour without a bribe (or a reported horse purchase)', F);
-      if ((F.secret.hide || act.bribe === 'hide') && act.legs.some((L, i) => JJ.isReveal(F, F.slot + i))) { hidChecks++; if (r.log.slice(nl).some(x => x.shown)) fail('paid to hide but a poster went up', F); }
+      if ((F.secret.hide || act.bribe === 'hide') && act.legs.some((L, i) => JJ.isReveal(F, F.slot + i))) { hidChecks++; const i0 = act.legs.findIndex((L, i) => JJ.isReveal(F, F.slot + i)), e0 = r.log[nl + i0]; if (e0 && e0.shown) fail('paid to hide but a poster went up', F); } // a hiding place covers the next show-yourself round only
       if (r.phase !== 'over' && (r.secret.needClothes !== s.needClothes || r.secret.needHorse !== s.needHorse || r.secret.mount !== s.mount)) fail('errands or horse not applied', F);
       if (act.steal) { const e0 = r.log[nl]; if (!e0 || e0.stole !== JJ.REGION[F.secret.pos]) fail('a stolen horse not reported', F); } else if (r.log.slice(nl).some(x => x.stole)) fail('a horse report with no theft', F);
       if (online) { st = JJ.strip(r); sec = r.secret; } else st = r;

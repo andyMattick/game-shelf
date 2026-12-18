@@ -1523,7 +1523,7 @@
   function report(g) {
     if (S.reported) return; S.reported = true;
     if (g.mode === 'gang') {
-      const gw = g.winner === 'gang', lawPts = { sweep: 3, jesse: 2, gang: 1 }[g.result.tier] || 0;
+      const gw = g.winner === 'gang', lawPts = { sweep: 3, jesse: 2, leaders: 2, gang: 1 }[g.result.tier] || 0;
       const RV = g.result.rivals, wonP = p => (p.side === 'j') === gw && (!RV || RV.top < 0 || gangOfP(p) === RV.top); // rival gangs: only the richer gang wins
       const order = g.players.slice().sort((a, b) => wonP(b) - wonP(a));
       const detail = { type: 'arcade:result', v: 1, game: GAME_ID, matchId: (S.room ? S.room.code : 'local') + '-' + g.seed, mode: S.mode === 'online' ? 'online' : g.players.filter(p => !p.bot).length > 1 ? 'pass' : 'bots', rounds: Math.min(g.slot, g.opts.rounds),

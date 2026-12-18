@@ -31,7 +31,7 @@
   for (let a = 1; a <= NS; a++) { const d = new Int8Array(NS + 1).fill(99); d[a] = 0; const q = [a]; for (let i = 0; i < q.length; i++) { const x = q[i]; for (const y of ADJ.h[x]) if (d[y] === 99) { d[y] = d[x] + 1; q.push(y); } } DW[a] = d; }
   const BANKS = MAP.stops.filter(s => s.bank).map(s => s.id), HIDEOUTS = MAP.stops.filter(s => s.hideout).map(s => s.id), STABLES = MAP.stops.filter(s => s.stables).map(s => s.id);
   // bot weights for the Dec 18 rules (tuned with tests/sim.js)
-  let HORSE_W = 4, STEAL_W = 6, AMBUSH_W = 120;
+  let HORSE_W = 6, STEAL_W = 1, AMBUSH_W = 45;
   // the rumour's town: the bank town nearest each stop (on foot trails, then any ride, then the lower number)
   const REGION = [0]; for (let a = 1; a <= NS; a++) { let b = null; for (const t of BANKS) { const k = [DW[a][t], D[a][t], t]; if (!b || k[0] < b[0] || (k[0] === b[0] && (k[1] < b[1] || (k[1] === b[1] && k[2] < b[2])))) b = k; } REGION[a] = b[2]; }
   // back trails (Andy, Dec 18): a secret trail from where he stands to one of the 3 towns nearest it (straight-line, then
@@ -84,11 +84,13 @@
     steady: { name: 'Steady Hand', side: 'l', blurb: 'saved tickets and closed in slowly.', chase: 1.0, spread: 1.2, thrift: 1.5 }
   };
   // tuned with tests/sim.js (see README): rounds, show-yourself rounds and the loot to escape, by number of lawmen
+  // (Dec 18 retune for Andy's new rules: 1 train + 2 stage tickets, horses, 2 back trails, walk + one double rides,
+  // hidden officers; tests/sim.js 1200 games, see README) back trails are 2 for everyone now (Andy), so 'back' is unused
   const TUNED = {
-    2: { reveal: [3, 6, 9, 12, 15, 18, 21, 24], back: 2, fresh: 1, law: [15, 10, 6] }, '2s': { rounds: 17, reveal: [2, 4, 6, 8, 10, 12, 14, 16, 17], back: 1, fresh: 1, law: [16, 11, 7] },
-    3: { reveal: [3, 7, 11, 15, 19, 24], back: 3, fresh: 2, law: [15, 10, 6] }, '3s': { reveal: [2, 4, 6, 8, 10, 12, 14, 15], back: 1, fresh: 2, law: [12, 8, 5] },
-    4: { reveal: [3, 8, 13, 18, 24], back: 5, fresh: 2, law: [13, 9, 5] }, '4s': { reveal: [2, 5, 8, 11, 13, 15], back: 4, fresh: 2, law: [10, 8, 5] },
-    5: { rounds: 22, reveal: [3, 9, 15, 22], back: 6, fresh: 2, law: [10, 8, 4] }, '5s': { reveal: [3, 6, 10, 13, 15], back: 5, fresh: 2, law: [10, 7, 4] }
+    2: { reveal: [3, 6, 9, 12, 15, 18, 21, 24], back: 2, fresh: 3, law: [10, 7, 4] }, '2s': { rounds: 17, reveal: [3, 6, 9, 12, 15, 17], back: 2, fresh: 2, law: [12, 8, 5] },
+    3: { reveal: [3, 9, 15, 21, 24], back: 2, fresh: 4, law: [10, 7, 4] }, '3s': { reveal: [3, 8, 12, 15], back: 2, fresh: 4, law: [9, 6, 3] },
+    4: { reveal: [4, 10, 16, 22, 24], back: 2, fresh: 5, law: [8, 5, 2] }, '4s': { reveal: [3, 7, 11, 15], back: 2, fresh: 4, law: [7, 5, 2] },
+    5: { rounds: 22, reveal: [4, 11, 18, 22], back: 2, fresh: 5, law: [7, 5, 2] }, '5s': { reveal: [4, 8, 12, 15], back: 2, fresh: 5, law: [6, 4, 2] }
   };
   function defaults(k, short) {
     const T = TUNED[k + (short ? 's' : '')];
