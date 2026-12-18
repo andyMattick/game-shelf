@@ -134,8 +134,8 @@ const openPost = (p, post) => {
   if (!job) { G.msg(f.n + ' have no work right now', '#aaa', 2); return; }
   const def = NAP.resolveJob(job, S.city);
   def.camp = def.steps.reduce((a, s) => a || s.camp, null);
-  const rk = G.rankOf(g);
-  ui.brief({ def, icon: f.crest, kicker: (job.best ? 'BEST JOB · ' : '') + (def.type || 'JOB').toUpperCase(), title: def.title, from: f.who + ' · ' + (post.hall ? post.name : f.n), col: f.col, text: def.intro, pts: def.pts, step: 'you are ' + rk },
+  const rk = G.rankOf(g), pb = NAP.payBonus(NAP.std(S, g)); def.payStd = NAP.std(S, g);
+  ui.brief({ def, icon: f.crest, kicker: (job.best ? 'BEST JOB · ' : '') + (def.type || 'JOB').toUpperCase(), title: def.title, from: f.who + ' · ' + (post.hall ? post.name : f.n), col: f.col, text: def.intro, pts: Math.round(def.pts * (1 + pb)), step: 'you are ' + rk + (pb ? ' (+' + Math.round(pb * 100) + '% pay)' : '') },
     () => { NAP.tookJob(S, g); G.startMission(def, 'fac'); }, () => { NAP.tookJob(S, g); });
   /* their gear, under the job */
   const card = $('mcard'), st = card && card.querySelector('.stand'); if (st) { st.insertAdjacentHTML('afterend', gearHtml(g)); bindGear(post); }
@@ -149,7 +149,7 @@ const _hud = ui.hud; ui.hud = () => { _hud(); const p = G.P[0], pr = $('prompt')
 
 /* ---------- after a quest: one short note ---------- */
 const _cm = G.completeMission; G.completeMission = () => {
-  const S = G.S, m = G.mission; G._qb = m && (m.g !== 'side' && m.g !== 'tutorial'); _cm(); G._qb = 0;
+  const S = G.S, m = G.mission; G._qb = m && (m.g !== 'side' && m.g !== 'tutorial'); G._fb = m && m.g === 'fac' && m.def.fac ? NAP.payBonus(m.def.payStd != null ? m.def.payStd : NAP.std(S, m.def.fac)) : 0; _cm(); G._qb = 0; G._fb = 0;
   const L = (S.lastShift || []).filter(c => F[c.g]); S.lastShift = [];
   if (!L.length) return;
   const changed = L.filter(c => c.from !== c.to), show = (changed.length ? changed : L).slice(0, 3);
@@ -158,7 +158,7 @@ const _cm = G.completeMission; G.completeMission = () => {
   if (!S.stdHelp) { S.stdHelp = 1; G.msg('Jobs make friends and enemies. ☰ → Standing shows where you stand.', '#f6e7b8', 5); }
 };
 /* +10% gold for each Champion clan (and a Champion thieves' guild) */
-const _aw = G.award; G.award = (p, at, label) => _aw(G._qb ? p * (1 + NAP.goldBonus(G.S)) : p, at, label);
+const _aw = G.award; G.award = (p, at, label) => _aw(G._qb ? p * (1 + NAP.goldBonus(G.S) + (G._fb || 0)) : p, at, label);
 
 /* ---------- perks and penalties ---------- */
 G.heatFade = () => { let k = 1; if (G.std('crown') >= 10) k *= 2; if (G.std('thieves') >= 10) k *= 1.25; return k; };
@@ -236,14 +236,28 @@ const _mx = G.miniExtra; G.miniExtra = (c, dot, t, sc, p) => { _mx && _mx(c, dot
   for (const q of G.posts || []) { if (q.hall) continue; c.save(); c.translate(q.x / TS * 2, q.y / TS * 2); c.rotate(-p.cam.rot); c.scale(1 / k, 1 / k); c.fillStyle = F[q.g].col; c.strokeStyle = '#111'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); c.stroke(); c.font = '8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(F[q.g].crest, 0, 1); c.restore(); } };
 const _mi = G.mapIcons; G.mapIcons = () => { const L = _mi(); for (const q of G.posts || []) L.push({ cat: 'story', x: q.x, y: q.y, ic: F[q.g].crest, label: (q.hall ? q.name + ' (' + F[q.g].short + ')' : F[q.g].n) + ' · jobs', desc: 'You are ' + G.rankOf(q.g) + '. ' + perk(q.g) + '. ' + gearLine(q.g) + ' Walk up, press E (or tap ✋).', col: F[q.g].col, imp: q.hall ? 0 : 1 }); return L; };
 
-/* ---------- the Standing page ---------- */
+/* ---------- the Standing page ----------
+   Dec 18, 2026 (suggestion #10): every group shows its reward ladder, so you can see what gets better as standing rises:
+   Friendly, Trusted and Champion, each with its perk, the extra pay on that group's jobs (NAP.payBonus), its gear and crew,
+   ticked when reached or with the points still to go. */
+const LADDER = [[10, 'Friendly'], [30, 'Trusted'], [60, 'Champion']];
+const ladder = (g, v) => '<div class="lad">' + LADDER.map(([lo, rk]) => { const ok = v >= lo, gear = GR[g] ? (rk === 'Friendly' ? gearName(GR[g].friendly) : rk === 'Trusted' ? gearName(GR[g].trusted) : '') : '';
+  const bits = [(D.PERKS[g] || {})[rk] || '', 'jobs pay +' + Math.round(NAP.payBonus(lo) * 100) + '%', gear ? String(gear).trim() + ' for sale' : '', rk === 'Trusted' && D.CREW && D.CREW[g] ? 'a companion to hire' : ''].filter(Boolean);
+  return `<div class="${ok ? 'on' : ''}"><i>${ok ? '✓' : '🔒'}</i><b>${rk}</b><span>${esc(bits.join(' · '))}${ok ? '' : ` <em>(${lo - v} to go)</em>`}</span></div>`; }).join('') + '</div>';
+/* at a glance: every group, its rank and a small bar, in one block at the top; tap one for its ladder */
+const summary = (S, here) => '<div class="stsum">' + Object.keys(F).sort((a, b) => here.includes(b) - here.includes(a)).map(g => { const v = NAP.std(S, g), col = v < -9 ? '#e0533d' : v > 9 ? '#7fbf5a' : '#b8a890';
+  return `<a href="#st-${g}" class="${here.includes(g) ? 'here' : ''}"><span>${F[g].crest}</span><b>${esc(String(F[g].short || F[g].n).replace(/^the /i, '').replace(/^\w/, c => c.toUpperCase()))}</b><i style="color:${col}">${NAP.rank(v)}</i><u><s style="left:${v < 0 ? 50 + v / 2 : 50}%;width:${Math.abs(v) / 2}%;background:${col}"></s></u></a>`; }).join('') + '</div>';
+const ladCss = document.createElement('style'); ladCss.textContent = `.strow .lad{grid-column:2;display:grid;gap:3px;margin-top:4px}.strow .lad div{display:grid;grid-template-columns:18px 74px 1fr;gap:6px;font-size:12.5px;line-height:1.3;color:var(--dim);align-items:start}.strow .lad div.on{color:#bfe8a0}.strow .lad b{font-weight:800}.strow .lad em{font-style:normal;color:#c9b98a}.strow .lad i{font-style:normal;text-align:center}.strow .cr{grid-row:span 6!important;align-self:start}
+.stsum{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 10px}.stsum a{display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto 6px;gap:2px 6px;align-items:center;padding:7px 9px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid #4a3a26;color:var(--ink);text-decoration:none;min-height:44px;box-sizing:border-box}
+.stsum a.here{border-color:rgba(240,192,64,.55)}.stsum span{font-size:20px;grid-row:span 3}.stsum b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stsum i{font-style:normal;font-size:12px;font-weight:800}.stsum u{grid-column:2;position:relative;height:5px;border-radius:3px;background:#2a2118}.stsum s{position:absolute;top:0;bottom:0;border-radius:3px}
+@media (min-width:700px){.stsum{grid-template-columns:repeat(5,1fr)}}`; document.head.appendChild(ladCss);
 ui.standing = back => {
   const S = G.S, here = D.groupsIn(S.city);
   const rows = Object.keys(F).sort((a, b) => here.includes(b) - here.includes(a)).map(g => { const f = F[g], v = NAP.std(S, g), rk = NAP.rank(v), col = v < -9 ? '#e0533d' : v > 9 ? '#7fbf5a' : '#b8a890';
-    return `<div class="strow"><div class="cr">${f.crest}${here.includes(g) ? '<small>HERE</small>' : ''}</div><div class="nm"><span>${esc(f.n)}</span><b style="color:${col}">${rk}</b></div>
-      <div class="bar"><u></u><i style="left:${v < 0 ? 50 + v / 2 : 50}%;width:${Math.abs(v) / 2}%;background:${col}"></i></div><div class="pk">${esc((D.PERKS[g] || {})[rk] || '')}</div>${GR[g] ? `<div class="gr">${esc(gearLine(g))} Sold at their post and halls.</div>` : ''}</div>`; }).join('');
+    return `<div class="strow" id="st-${g}"><div class="cr">${f.crest}${here.includes(g) ? '<small>HERE</small>' : ''}</div><div class="nm"><span>${esc(f.n)}</span><b style="color:${col}">${rk}</b></div>
+      <div class="bar"><u></u><i style="left:${v < 0 ? 50 + v / 2 : 50}%;width:${Math.abs(v) / 2}%;background:${col}"></i></div><div class="pk">Now: ${esc((D.PERKS[g] || {})[rk] || '')}</div>${ladder(g, v)}</div>`; }).join('');
   ui.dismissable = 1;
-  ui.open(`<h2>Standing</h2><p class="sub">Every job raises the group that gives it and lowers its rivals. Story quests and the dragons stay open whatever your standing.</p><div>${rows}</div>
+  ui.open(`<h2>Standing</h2><p class="sub">Every job raises the group that gives it and lowers its rivals. The higher you stand, the better they treat you: each rank below opens more. Story quests and the dragons stay open whatever your standing.</p>${summary(S, here)}<div>${rows}</div>
     <p class="sub" style="margin-top:10px">Rivals: ${D.RIVALS.map(([a, b]) => F[a].crest + ' vs ' + F[b].crest).join(' · ')}</p><div class="row">${back ? '<button class="b" id="bk">◀ Back</button>' : ''}<button class="b p" id="cl">Close</button></div>`);
   const b1 = $('bk'); if (b1) b1.onclick = () => ui.drawer(); $('cl').onclick = () => ui.close();
 };

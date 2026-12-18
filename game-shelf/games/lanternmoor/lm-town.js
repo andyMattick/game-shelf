@@ -18,6 +18,7 @@ const M5 = d => Math.round(d / TS * 5);
 const TEAL = '#4cc4b4';
 const pick = a => a[(R() * a.length) | 0];
 const SH = D.SHOPS;
+const zn = o => { const L = G.city && G.city.districts, z = G.zoneAt ? G.zoneAt(o.x, o.y) : -1; return L && L[z] ? L[z].n : 'town'; };
 const ICON = { bakery: '🥖', chandler: '🕯️', pizza: '🍲', hospital: '🌿', news: '⚒️', wash: '🐴', paint: '🎨' };
 
 /* ---------- new shops on the map: a shop building with a sign, a door and a footprint, like the other places ---------- */
@@ -42,7 +43,9 @@ const _sp = G.setupPlaces; G.setupPlaces = () => { _sp(); const M = G.M; try {
 } catch (e) { } };
 
 /* ---------- small paid jobs: each shop's own, built fresh each time near where you are ---------- */
-const road = (o, a, b) => { const r = G.nearestRoad(o.x, o.y, a, b); return { x: r.x, y: r.y }; };
+/* Dec 18, 2026 (#12): shop work is spread across town: every leg is twice as far as before, with timers to match */
+const SPREAD = 2;
+const road = (o, a, b) => { const r = G.nearestRoad(o.x, o.y, a * SPREAD, b * SPREAD); return { x: r.x, y: r.y }; };
 const walk = (o, a, b) => { const s = G.walkSpot(o.x, o.y, a, b); return { x: s.x, y: s.y }; };
 const clanHere = () => pick(G.gangsHere());
 const JOB = {
@@ -88,7 +91,7 @@ G.SHOPJOB = JOB;
 const JT = { bread: 'Hot Bread Round', flour: 'The Flour Cart', lamps: 'Light the Lanterns', wax: 'The Wax Thief', barrels: 'Barrel Run', brawl: 'Rowdy Regulars', herbs: 'Moonwort Gathering',
   fever: 'Fever Run', ore: 'The Ore Wagon', swords: 'Swords for the Watch', runaway: 'Runaway Horse', exercise: 'Exercise the Courser', signs: 'Fresh Signs', paintcart: 'Paint Thieves' };
 const nextKind = k => { const S = G.S, L = SH[k].jobs; S.shopNext = S.shopNext || {}; return L[(S.shopNext[k] || 0) % L.length]; };
-const shopJob = (k, at) => { const kind = nextKind(k), d = JOB[kind](at || G.P[0]); d.who = SH[k].who; d.shop = k; d.side = 1; d.kind = kind; d.pts = Math.round(d.pts * (1 + ((G.S.sideDone || 0) / 5 | 0) * .1) / 100) * 100; return d; };
+const shopJob = (k, at) => { const kind = nextKind(k), d = JOB[kind](at || G.P[0]); d.who = SH[k].who; d.shop = k; d.side = 1; d.kind = kind; d.pts = Math.round(d.pts * (1 + ((G.S.sideDone || 0) / 5 | 0) * .1) / 100) * 100; for (const st of d.steps || []) if (st.t && st.k === 'go') st.t = Math.round(st.t * 1.7); return d; };
 G.shopJob = shopJob;
 const offerShopJob = (k, p) => {
   if (G.mission) { G.msg('Finish the current quest first', '#aaa', 1.6); return; }
@@ -180,44 +183,69 @@ document.head.appendChild(css);
 let tipT = 0;
 const _ah = G.addHeat; G.addHeat = h => { const was = G.heat; _ah(h); if (was < 2 && G.heat >= 2 && G.time - tipT > 120 && !(G.mission && G.mission.step && G.mission.step.k === 'lose')) { tipT = G.time; const pl = G.placeOf('paint'), p = G.P[0]; if (pl && p) G.msg('🎨 The Watch is after you. Ride into the Wagon Painter (' + M5(hyp(pl.out.x - p.x, pl.out.y - p.y)) + ' m) for new colours', '#d9669b', 4); } };
 
-/* ---------- passers-by and cart drivers with a quick job (teal "!") ---------- */
-let OF = [], ofT = 25;
+/* ---------- passers-by and cart drivers with a quick job (teal "!") ----------
+   Dec 18, 2026 (suggestions #10, #11, #12): passers-by give only their own tasks (never the main quest); there are eight
+   kinds and the same kind never comes twice in a row; the places are spread across town (was 40 to 160 m away, now about
+   110 to 400 m); and a person who waved stays waiting where they were (☰ → Side quests lists them) until you help, wave
+   them off, or leave the realm. */
+let OF = [], ofT = 25, lastKinds = [];
+const placeOut = k => { const pl = G.placeOf && G.placeOf(k); return pl ? { x: pl.out.x, y: pl.out.y } : null; };
+const farRoad = (q, a, b) => G.nearestRoad(q.x, q.y, a, b);
 const QUICK = {
-  cat: q => { const a = G.walkSpot(q.x, q.y, 300, 600); return { title: 'Whiskers Is Lost', type: 'Errand', intro: 'My cat Whiskers ran off chasing a goose. Please find her! She hates water and loves fish.', pts: 900,
+  cat: q => { const a = G.walkSpot(q.x, q.y, 900, 1600); return { title: 'Whiskers Is Lost', type: 'Errand', intro: 'My cat Whiskers ran off chasing a goose, right across town. Please find her! She hates water and loves fish.', pts: 1100,
     steps: [{ k: 'go', to: { x: a.x, y: a.y }, txt: 'Find Whiskers (marked)' }, { k: 'go', to: { x: q.x, y: q.y }, txt: 'Bring Whiskers home' }] }; },
-  letter: q => { const a = G.nearestRoad(q.x, q.y, 600, 1000); return { title: 'A Very Urgent Letter', type: 'Courier', intro: 'This letter must reach my sweetheart before the noon bell. Hurry, but don\'t read it!', pts: 1100,
-    steps: [{ k: 'go', to: { x: a.x, y: a.y }, veh: 1, t: 50, txt: 'Get a mount and deliver the letter' }] }; },
+  letter: q => { const a = farRoad(q, 1800, 3000); return { title: 'A Very Urgent Letter', type: 'Courier', intro: 'This letter must reach my sweetheart on the far side of town before the noon bell. Hurry, but don\'t read it!', pts: 1300,
+    steps: [{ k: 'go', to: { x: a.x, y: a.y }, veh: 1, t: 95, txt: 'Get a mount and deliver the letter' }] }; },
   goose: q => { const g = pick(G.gangsHere()); return { title: 'Goose Thieves', type: 'Brawl', intro: 'Two of the ' + D.GANGS[g].n + ' grabbed my prize goose! Get it back, kindly.', pts: 1200, sideG: g,
     steps: [{ k: 'kill', n: 2, gang: g, txt: 'Knock down the goose thieves' }, { k: 'collect', n: 1, txt: 'Grab the goose (in the sack)' }] }; },
   cart: q => ({ title: 'My Back Is Done In', type: 'Fetch', intro: 'I hurt my back loading this cart. Drive it to the horse market for me and keep the tip.', pts: 1000,
-    steps: [{ k: 'steal', vt: q.cart.t, txt: 'Climb on the marked cart' }, { k: 'deliver', to: 'tow', txt: 'Drive it to the horse market' }] })
+    steps: [{ k: 'steal', vt: q.cart.t, txt: 'Climb on the marked cart' }, { k: 'deliver', to: 'tow', txt: 'Drive it to the horse market' }] }),
+  ring: q => { const a = G.walkSpot(q.x, q.y, 1300, 2300); return { title: 'Grandmother\'s Ring', type: 'Search', intro: 'I lost my grandmother\'s ring feeding the ducks on the far side of town. Could you look for it? I can\'t walk that far.', pts: 1200,
+    steps: [{ k: 'go', to: { x: a.x, y: a.y }, txt: 'Search for the ring (marked)' }, { k: 'go', to: { x: q.x, y: q.y }, txt: 'Give the ring back' }] }; },
+  medicine: q => { const ap = placeOut('hospital') || farRoad(q, 1200, 2000), h = G.walkSpot(ap.x, ap.y, 1200, 2200); return { title: 'Medicine for Gran', type: 'Errand', intro: 'Gran\'s cough is worse. Fetch her tonic from the apothecary and take it to her cottage. I\'ll pay what I have.', pts: 1300,
+    steps: [{ k: 'go', to: { x: ap.x, y: ap.y }, txt: 'Fetch the tonic at the apothecary' }, { k: 'go', to: { x: h.x, y: h.y }, txt: 'Take it to Gran\'s cottage (marked)' }] }; },
+  pig: q => { const a = farRoad(q, 1500, 2600); return { title: 'The Runaway Pig', type: 'Chase', intro: 'Duchess, my prize pig, bolted for the town gate! Ride after her and lead her back before the market closes.', pts: 1250,
+    steps: [{ k: 'go', to: { x: a.x, y: a.y }, veh: 1, t: 80, txt: 'Ride after Duchess the pig' }, { k: 'go', to: { x: q.x, y: q.y }, txt: 'Lead Duchess home' }] }; },
+  stew: q => { const tv = placeOut('pizza') || farRoad(q, 900, 1500), a = farRoad(tv, 1600, 2600); return { title: 'Hot Stew for the Night Watch', type: 'Courier', intro: 'My husband is on the night watch at the far gate with nothing to eat. Take him a pot of stew from the tavern while it\'s hot!', pts: 1300,
+    steps: [{ k: 'go', to: { x: tv.x, y: tv.y }, txt: 'Pick up the stew at the tavern' }, { k: 'go', to: { x: a.x, y: a.y }, veh: 1, t: 80, txt: 'Ride the stew to the gate before it cools' }] }; }
 };
+const WALKERS = ['cat', 'letter', 'goose', 'ring', 'medicine', 'pig', 'stew'];
+const TITLES = { cat: 'Whiskers Is Lost', letter: 'A Very Urgent Letter', goose: 'Goose Thieves', ring: 'Grandmother\'s Ring', medicine: 'Medicine for Gran', pig: 'The Runaway Pig', stew: 'Hot Stew for the Night Watch' };
+/* never the same kind twice in a row, nor one that is already waiting (brief 12: variety) */
+const nextQuick = (pool, r) => { r = r || R; const open = OF.map(o => o.kind), L = pool.filter(k => k !== lastKinds[0] && !open.includes(k)); const k = (L.length ? L : pool.filter(k => k !== lastKinds[0]))[(r() * (L.length || pool.length - 1)) | 0] || pool[0]; lastKinds.unshift(k); lastKinds.length = Math.min(lastKinds.length, 3); return k; };
+G.quickKinds = (n, r) => { const save = lastKinds.slice(), out = []; lastKinds = []; for (let i = 0; i < n; i++) out.push(nextQuick(WALKERS.concat('cart'), r)); lastKinds = save; return out; };
 const dropOffer = o => { if (o.q) { o.q.offer = 0; o.q.goto = null; o.q.spd = 30; } OF = OF.filter(x => x !== o); };
+const civAt = o => { const q = G.mkCiv(o.x, o.y, { spd: 0 }); q.goto = { x: o.x, y: o.y }; q.pt = 999; q.offer = 1; return q; };
 const stepOffers = dt => {
   const p = G.P[0]; if (!p || !G.M || G.mode !== 'play' || G.two) return;
-  for (const o of OF.slice()) { if (!G.crit.includes(o.q) || hyp(o.q.x - p.x, o.q.y - p.y) > 1300 || o.cart && (o.cart.wreck || !G.vehs.includes(o.cart) || G.P.some(q => q.veh === o.cart) && !G.mission)) { dropOffer(o); continue; } o.q.x = o.x; o.q.y = o.y; o.q.ang = Math.atan2(p.y - o.y, p.x - o.x); }
+  for (const o of OF.slice()) { o.age = (o.age || 0) + dt;
+    if (o.cart && (o.cart.wreck || !G.vehs.includes(o.cart) || G.P.some(q => q.veh === o.cart) && !G.mission) || o.age > 600) { dropOffer(o); continue; }
+    if (o.q && !G.crit.includes(o.q)) o.q = null; /* walked out of sight: they wait at their spot */
+    if (!o.q && hyp(o.x - p.x, o.y - p.y) < 900) o.q = civAt(o);
+    if (o.q) { o.q.x = o.x; o.q.y = o.y; o.q.ang = Math.atan2(p.y - o.y, p.x - o.x); } }
   if (G.mission || G.job || G.act || p.room) return;
-  ofT -= dt; if (ofT > 0) return; ofT = 40 + R() * 20; if (OF.length >= 2) return;
-  spawnOffer(p, !OF.some(o => o.cart) && R() < .5 ? 'cart' : pick(['cat', 'letter', 'goose']));
+  ofT -= dt; if (ofT > 0) return; ofT = 40 + R() * 20; if (OF.length >= 3) return;
+  const want = nextQuick(OF.some(o => o.cart) ? WALKERS : WALKERS.concat('cart'));
+  if (!spawnOffer(p, want) && want === 'cart') { lastKinds.shift(); spawnOffer(p, nextQuick(WALKERS)); }
 };
 /* someone waves you over: a cart driver by a parked cart, or a passer-by */
 const spawnOffer = (p, want) => {
   if (want === 'cart') { const L = G.vehs.filter(v => v.ai === 'park' && !v.mark && !v.owned && !v.wreck && !v.mk && v.hp > (v.maxhp || 1) * .6 && ['van', 'truck', 'pickup'].includes(v.t) && hyp(v.x - p.x, v.y - p.y) > 180 && hyp(v.x - p.x, v.y - p.y) < 560);
-    const v = L[0]; if (v) { const f = G.free(v.x + Math.cos(v.ang + 1.57) * 26, v.y + Math.sin(v.ang + 1.57) * 26, 'foot'); const q = G.mkCiv(f.x, f.y, { spd: 0 }); q.goto = { x: f.x, y: f.y }; q.pt = 999; q.offer = 1;
-      OF.push({ q, x: f.x, y: f.y, cart: v, kind: 'cart', label: '🫏 A cart driver: ' + QUICK.cart({ cart: v }).title }); return OF[OF.length - 1]; } }
+    const v = L[0]; if (v) { const f = G.free(v.x + Math.cos(v.ang + 1.57) * 26, v.y + Math.sin(v.ang + 1.57) * 26, 'foot'); const o = { x: f.x, y: f.y, cart: v, kind: 'cart', label: '🫏 A cart driver: ' + QUICK.cart({ cart: v }).title }; o.q = civAt(o);
+      OF.push(o); return o; } return null; }
   /* not on top of someone else who is waving */
-  const busy = q => OF.some(o => hyp(o.x - q.x, o.y - q.y) < 160) || (G.mainSpots && G.mainSpots().wave && hyp(G.mainSpots().wave.x - q.x, G.mainSpots().wave.y - q.y) < 160);
-  let s = null; for (let k = 0; k < 6 && (!s || busy(s)); k++) s = G.walkSpot(p.x, p.y, 200, 420); if (!s || busy(s) || G.solid(s.x, s.y, 'foot')) return;
-  const kind = want === 'cart' ? pick(['cat', 'letter', 'goose']) : want; const q = G.mkCiv(s.x, s.y, { spd: 0 }); q.goto = { x: s.x, y: s.y }; q.pt = 999; q.offer = 1;
-  OF.push({ q, x: s.x, y: s.y, kind, label: '👋 A passer-by: ' + { cat: 'Whiskers Is Lost', letter: 'A Very Urgent Letter', goose: 'Goose Thieves' }[kind] }); return OF[OF.length - 1];
+  const busy = q => OF.some(o => hyp(o.x - q.x, o.y - q.y) < 160);
+  let s = null; for (let k = 0; k < 6 && (!s || busy(s)); k++) s = G.walkSpot(p.x, p.y, 200, 420); if (!s || busy(s) || G.solid(s.x, s.y, 'foot')) return null;
+  const kind = want === 'cart' ? 'cat' : want; const o = { x: s.x, y: s.y, kind, label: '👋 A passer-by: ' + TITLES[kind] }; o.q = civAt(o);
+  OF.push(o); return o;
 };
 G.spawnOffer = k => spawnOffer(G.P[0], k);
 G.takeOffer = o => takeOffer(o, G.P[0]);
-const nearOffer = p => !p || p.veh || p.room ? null : OF.find(o => hyp(o.q.x - p.x, o.q.y - p.y) < 34);
+const nearOffer = p => !p || p.veh || p.room ? null : OF.find(o => o.q && hyp(o.q.x - p.x, o.q.y - p.y) < 34);
 const takeOffer = (o, p) => {
   if (G.mission) { G.msg('Finish the current quest first', '#aaa', 1.6); return; }
   const def = QUICK[o.kind](o.cart ? { x: o.x, y: o.y, cart: o.cart } : o); def.side = 1; def.who = o.cart ? 'A cart driver' : 'A passer-by';
-  ui.brief({ def, icon: o.cart ? '🫏' : '👋', kicker: 'QUICK JOB · ' + def.type.toUpperCase(), title: def.title, from: def.who, col: TEAL, text: def.intro, pts: def.pts, step: 'paid in gold' }, () => {
+  ui.brief({ def, icon: o.cart ? '🫏' : '👋', kicker: 'SIDE QUEST · ' + def.type.toUpperCase(), title: def.title, from: def.who + ' in ' + zn(o), col: TEAL, text: def.intro, pts: def.pts, step: 'paid in gold' }, () => {
     dropOffer(o); G.startMission(def, 'side');
     if (o.cart) { const m = G.mission; if (m && m.mv && m.mv !== o.cart) { const i = G.vehs.indexOf(m.mv); if (i >= 0) G.vehs.splice(i, 1); } if (m) { m.mv = o.cart; o.cart.mark = 1; m.at = { x: o.cart.x, y: o.cart.y }; } } });
 };
@@ -229,7 +257,7 @@ const _ec = G.enterCity; G.enterCity = (...a) => { OF = []; ofT = 25; _ec(...a);
 const bubble = (c, x, y, t) => { const b = Math.sin(t * 5 + x) * 2; c.save(); c.translate(x, y - 32 + b); c.fillStyle = 'rgba(16,11,6,.92)'; c.strokeStyle = TEAL; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 9, 0, 7); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(-4, 7); c.lineTo(0, 13); c.lineTo(4, 7); c.fill(); c.fillStyle = TEAL; c.font = 'bold 13px Inter,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', 0, 1); c.restore(); };
 const _pr = G.drawProps; G.drawProps = (c, vis, t) => { _pr && _pr(c, vis, t); const p = G.P[0];
-  for (const o of OF) { if (!vis(o.q, 60)) continue; bubble(c, o.q.x, o.q.y, t); if (p && !G.mission && hyp(o.q.x - p.x, o.q.y - p.y) < 220) G.label((o.cart ? '🫏 CART DRIVER' : '👋 PASSER-BY') + ' · QUICK JOB', o.q.x, o.q.y - 54, TEAL, 'rgba(10,10,14,.88)', 10); }
+  for (const o of OF) { if (!o.q || !vis(o.q, 60)) continue; bubble(c, o.q.x, o.q.y, t); if (p && !G.mission && hyp(o.q.x - p.x, o.q.y - p.y) < 220) G.label((o.cart ? '🫏 CART DRIVER' : '👋 PASSER-BY') + ' · QUICK JOB', o.q.x, o.q.y - 54, TEAL, 'rgba(10,10,14,.88)', 10); }
   /* a little "work" board by every shop door that has jobs */
   if (G.mission || !G.places) return;
   for (const pl of G.places) { if (!SH[pl.k] || !vis(pl.door, 120)) continue; const x = pl.door.x + 30, y = pl.door.y + 18; c.save(); c.translate(x, y); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(2, 3, 9, 4, 0, 0, 7); c.fill(); c.fillStyle = '#5a3a1e'; c.fillRect(-1.5, -16, 3, 18);
@@ -242,7 +270,7 @@ const _mi = G.mapIcons; G.mapIcons = () => { const L = _mi();
 /* job givers for the minimap and the Quest log: shops with work, passers-by and cart drivers */
 G.sideGivers = p => { const L = [];
   for (const pl of G.places || []) if (SH[pl.k]) L.push({ x: pl.out.x, y: pl.out.y - 14, col: TEAL, icon: ICON[pl.k], label: (ICON[pl.k] || '') + ' ' + SH[pl.k].n, desc: JT[nextKind(pl.k)], kind: 'shop' });
-  for (const o of OF) L.push({ x: o.q.x, y: o.q.y, col: TEAL, icon: o.cart ? '🫏' : '👋', label: o.label, desc: 'quick job', kind: 'wave' });
+  for (const o of OF) L.push({ x: o.x, y: o.y, col: TEAL, icon: o.cart ? '🫏' : '👋', label: o.label, desc: 'waiting in ' + zn(o), kind: 'wave' });
   return L; };
 G.offers = () => OF;
 })();

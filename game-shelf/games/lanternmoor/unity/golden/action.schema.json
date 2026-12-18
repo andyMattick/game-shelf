@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "neon-asphalt actions (draft, inferred; one entry per action type \"t\")",
+ "title": "lanternmoor actions (draft, inferred; one entry per action type \"t\")",
  "oneOf": [
   {
    "type": "object",
@@ -32,6 +32,20 @@
      "type": "string",
      "enum": [
       "heist"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "job"
      ]
     }
    },

@@ -51,7 +51,8 @@
     try { root.dispatchEvent(new CustomEvent('arcade:result', { detail })); } catch (e) { /* old browser */ }
   };
   const cm = G.completeMission;
-  G.completeMission = () => { const m = G.mission, last = m && m.g === 'heist' && D.CITIES[G.S.city].id === 'snow'; cm(); if (last) { post(true); setTimeout(() => G.ui.story && G.ui.story(D.HEISTS.snow.out + ' You have saved Lanternmoor. Keep riding: every realm still has jobs, races and leaps.'), 2600); } };
+  G.completeMission = () => { const m = G.mission, last = m && m.g === 'heist' && D.CITIES[G.S.city].id === 'snow' && (!G.S.goal || G.S.goal === 'lantern'); cm(); if (last) { post(true); setTimeout(() => G.ui.story && G.ui.story(D.HEISTS.snow.out + ' You have saved Lanternmoor. Keep riding: every realm still has jobs, races and leaps.'), 2600); } };
+  G.postResult = post; /* lm-goals.js: the other goals post their own win */
   const go = G.gameOver; G.gameOver = () => { post(false); go(); };
   const ns = G.newSave; G.newSave = () => Object.assign(ns(), { started: Date.now() });
 })(window);

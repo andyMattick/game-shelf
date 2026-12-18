@@ -9,7 +9,14 @@
      objective (or where to go for it), and the minimap shows the nearest one or two job givers, smaller, in their colours
    - ☰ → Quest log: the quest you are on and its steps, the main quest chapter, open jobs by group, side jobs and the
      realm's other story bells, each with a "Show me" button that sets the arrow
-   - a small chapter tab under the quest line: "★ Realm 2 of 5 · Saltmere · 3 of 5" */
+   - a small chapter tab under the quest line: "★ Realm 2 of 5 · Saltmere · 3 of 5"
+   Dec 18, 2026 (suggestions #10 and #14, one root cause): the same main objective was handed out by five people at
+   once (notice board, crier, tavern keeper, a waving passer-by, the clan's gold bell), so a passer-by's "quest" was
+   the main quest again, and the gold bells looked like a second main quest. Now each main objective has ONE giver, a
+   named person at a place (the clan's patron at its notice board, in its own district; Sir Orla at the Grand Quest Map
+   for the dragon), and when you finish one the next comes from the next person and place. The crier and the tavern
+   keeper only tell you where that person is; passers-by give only their own jobs (lm-town.js); a gold bell whose next
+   quest belongs to the main quest sends you to its giver. The dragon is the main quest's last step in each realm. */
 (() => {
 const G = window.G, D = G.D, NAP = window.NAP, TC = G.TC, { TS, VT } = TC, hyp = Math.hypot, ui = G.ui;
 const $ = id => document.getElementById(id);
@@ -54,18 +61,17 @@ const placeMain = () => {
 const _ec = G.enterCity; G.enterCity = (...a) => { _ec(...a); try { placeMain(); } catch (e) { MP = { boards: [], crier: null, wave: null }; } G.pin = null; G.storyPending = null; };
 if (G.M && G.S) try { placeMain(); } catch (e) {}
 
+/* the one person who hands out a main objective, and where (#10/#14) */
+const shortName = s => String(s || '').split(/,| of the | of /)[0].trim();
+G.mainGiver = mo => { mo = mo || G.mainHere(); if (!mo) return null;
+  if (mo.o.q === 'dragon') { const h = G.placeOf && G.placeOf('garage'); return h ? { x: h.out.x, y: h.out.y - 14, kind: 'hideout', name: 'Sir Orla', full: 'Sir Orla, at the Grand Quest Map in your hideout', where: 'the Grand Quest Map in your hideout' } : null; }
+  const b = MP.boards.find(q => q.k === mo.k); if (!b) return null; const full = D.GANGS[mo.o.q[0]].patron;
+  return { x: b.x, y: b.y, kind: 'board', name: shortName(full), full, where: shortName(full) + ' in ' + zname(b.z), z: b.z }; };
 const bellOf = g => { if (!G.M) return null; const i = G.gangsHere().indexOf(g); if (i < 0 || !G.M.phones[i] || !G.ringing(i)) return null; return G.M.phones[i]; };
 /* pickups for the current objective, nearest first */
 G.mainPickups = p => {
   const mo = G.mainHere(); if (!mo || !G.M) return [];
-  p = p || G.P[0]; const L = [];
-  const b = MP.boards.find(q => q.k === mo.k); if (b) L.push({ x: b.x, y: b.y, kind: 'board', where: 'the notice board in ' + zname(b.z) });
-  if (MP.crier) L.push({ x: MP.crier.x, y: MP.crier.y, kind: 'crier', where: MP.crier.name + ', the town crier, in ' + zname(G.zoneAt(MP.crier.x, MP.crier.y)) });
-  if (mo.o.q !== 'dragon') { const bl = bellOf(mo.o.q[0]); if (bl) L.push({ x: bl.x, y: bl.y, kind: 'bell', where: 'the gold quest bell in ' + zname(G.zoneAt(bl.x, bl.y)) }); }
-  else { const h = G.placeOf('garage'); if (h) L.push({ x: h.out.x, y: h.out.y - 14, kind: 'hideout', where: 'the Grand Quest Map in your hideout' }); }
-  if (MP.wave && MP.wave.q && G.crit.includes(MP.wave.q)) L.push({ x: MP.wave.q.x, y: MP.wave.q.y, kind: 'wave', where: 'the passer-by waving at you' });
-  if (p) L.sort((a, c) => hyp(a.x - p.x, a.y - p.y) - hyp(c.x - p.x, c.y - p.y));
-  return L;
+  const gv = G.mainGiver(mo); return gv ? [gv] : [];
 };
 
 /* ---------- the next thing to do when no quest is running (never nothing) ---------- */
@@ -80,7 +86,7 @@ const jobGivers = p => {
 };
 G.jobGivers = jobGivers;
 const strip = t => String(t).replace(/^[^A-Za-z★]+\s/, '');
-const SHORT = { board: w => 'read the notice in ' + zname(G.zoneAt(w.x, w.y)), crier: () => 'ask the town crier', bell: () => 'answer the gold bell', wave: () => 'talk to the waving passer-by', hideout: () => 'Grand Quest Map, in your hideout' };
+const SHORT = { board: w => 'see ' + w.name + ' in ' + zname(G.zoneAt(w.x, w.y)), hideout: () => 'see Sir Orla at the Grand Quest Map, in your hideout' };
 G.nextGoal = p => {
   p = p || G.P[0]; const S = G.S; if (!S || !p || !G.M) return null;
   const mo = G.mainHere();
@@ -131,7 +137,7 @@ const _dob = G.drawObjective; G.drawObjective = (c, vp, x0, y0, w, h, p) => {
   if (p.id || p.room || p.cut || G.mode !== 'play') return;
   const m = G.mission; let tag = null;
   if (m && m.mainK != null) tag = '★ MAIN · ' + chapterTag(G.S.city, m.mainK);
-  else if (!m && !G.job && !G.act && !G.pin) { const mo = G.mainHere(); if (mo) tag = '★ ' + chapterTag(mo.ci, mo.k); }
+  else if (!m && !G.job && !G.act && !G.pin && (!G.goal || G.goal() === 'lantern')) { const mo = G.mainHere(); if (mo) tag = '★ ' + chapterTag(mo.ci, mo.k); }
   if (!tag) return;
   const o = G.objInfo(p); const bottom = (G.objB || 0) - (o && o.timer > 0 ? 26 : 0); if (!bottom) return;
   const pw = Math.min(w - 24, 660), px = x0 + w / 2 - pw / 2;
@@ -195,23 +201,31 @@ G.storyCard = storyCard;
 
 /* ---------- handing out the main objective: board, crier, passer-by, tavern keeper, gold bell ---------- */
 const FROM = { board: 'Notice board', crier: 'the town crier', wave: 'A passer-by', tavern: 'The tavern keeper', bell: 'Quest bell', hideout: 'Grand Quest Map' };
+/* the crier, the tavern keeper and a clan's bell point you to the giver and pin the arrow there */
+G.pointToGiver = (who, after) => { const mo = G.mainHere(), gv = G.mainGiver(mo); if (!mo || !gv) return false; const def = defOf(mo.ci, mo.o);
+  G.pin = { x: gv.x, y: gv.y, label: '★ ' + def.title + ': ' + gv.name, col: GOLD }; G.gps = null; after && after();
+  G.msg(who + ': "' + gv.full + ' is asking for you about ★ ' + def.title + '." The arrow points there.', GOLD, 4.5); return true; };
 G.offerMain = (how, after) => {
   const mo = G.mainHere(), S = G.S;
+  if (mo && how !== 'giver' && how !== 'hideout' && how !== 'board') return G.pointToGiver(how === 'crier' && MP.crier ? MP.crier.name : FROM[how] || 'Someone', after);
   if (G.mission) { G.msg('Finish the current quest first', '#aaa', 1.6); return true; }
   if (!mo) { const n = G.nextGoal(); G.msg(n ? n.txt : 'Nothing new here.', '#f6e7b8', 3); return true; }
   const def = defOf(mo.ci, mo.o); if (!def) return false;
   if (mo.o.q === 'dragon' && !NAP.heistReady(S)) { G.msg('Finish 2 quests in ' + D.CITIES[S.city].n + ' first', '#f08a24', 2.5); return true; }
-  const g = mo.o.q === 'dragon' ? 'heist' : mo.o.q[0], who = how === 'crier' && MP.crier ? MP.crier.name + ', the town crier' : how === 'board' ? 'Notice board · ' + zname(mo.o.z) : FROM[how] || 'Someone';
+  const gv = G.mainGiver(mo), g = mo.o.q === 'dragon' ? 'heist' : mo.o.q[0], who = gv ? gv.full + (mo.o.q === 'dragon' ? '' : ' · ' + zname(mo.o.z)) : FROM[how] || 'Someone';
   ui.brief({ def, icon: '★', kicker: 'MAIN QUEST · ' + D.CITIES[mo.ci].n.toUpperCase() + ' ' + (mo.k + 1) + ' OF 5', title: def.title, from: who, col: GOLD, text: mo.o.lead, pts: def.pts, step: 'Realm ' + (mo.ci + 1) + ' of 5' },
     () => { after && after(); G.startMission(def, g); });
   return true;
 };
 /* the clan's gold bell hands out the main objective as a main quest */
-const _ans = G.answerPhone; G.answerPhone = (p, ph) => { const i = G.M.phones.indexOf(ph), mo = G.mainHere();
-  if (i >= 0 && i < 3 && mo && mo.o.q !== 'dragon' && !G.mission && G.ringing(i)) { const g = G.phoneGang(i); if (g === mo.o.q[0] && (G.S.mis[g] || 0) === mo.o.q[1]) return G.offerMain('bell'); }
+const _ans = G.answerPhone; G.answerPhone = (p, ph) => { const i = G.M.phones.indexOf(ph), mo = G.mainHere(), ch = D.MAIN.chapters[G.S.city];
+  if (i >= 0 && i < 3 && mo && ch && !G.mission && G.ringing(i)) { const g = G.phoneGang(i), n = G.S.mis[g] || 0, ob = ch.obj.find(o => o.q !== 'dragon' && o.q[0] === g && o.q[1] === n);
+    if (ob) { const t = (D.STORY[g] || [])[n]; if (mo.o === ob) return G.pointToGiver('The bell-ringer'); G.msg('🔔 "' + (t ? t.title : 'This quest') + '" is part of the ★ main quest, later on. First: ' + defOf(mo.ci, mo.o).title + ' (' + (G.mainGiver(mo) || {}).where + ').', '#f6e7b8', 5); return true; } }
   return _ans(p, ph); };
 /* the Grand Quest Map in the hideout shows the chapter too */
-const _hb = G.heistBoard; G.heistBoard = p => { _hb(p); const card = $('mcard'), mo = G.mainHere(); if (ui.isOpen() && card && mo && mo.o.q === 'dragon') { const k = card.querySelector('.sub'); if (k) k.textContent = '★ MAIN QUEST · ' + D.CITIES[mo.ci].n.toUpperCase() + ' ' + (mo.k + 1) + ' OF 5 · Realm ' + (mo.ci + 1) + ' of 5'; } };
+const _hb = G.heistBoard; G.heistBoard = p => { const mo0 = G.mainHere(), goal = (G.S && G.S.goal) || 'lantern';
+  if (goal === 'lantern' && mo0 && mo0.o.q !== 'dragon' && !G.mission) { const dr = D.DRAGONS[D.CITIES[G.S.city].dragon]; G.msg('🐉 ' + (dr ? dr.n : 'The dragon') + ' is the last step of the ★ main quest here (' + (mo0.k + 1) + ' of 5 now). First: ' + defOf(mo0.ci, mo0.o).title + ', from ' + (G.mainGiver(mo0) || {}).where + '.', '#f08a24', 5); return; }
+  _hb(p); const card = $('mcard'), mo = G.mainHere(); if (ui.isOpen() && card && mo && mo.o.q === 'dragon') { const k = card.querySelector('.sub'); if (k) k.textContent = '★ MAIN QUEST · ' + D.CITIES[mo.ci].n.toUpperCase() + ' ' + (mo.k + 1) + ' OF 5 · Realm ' + (mo.ci + 1) + ' of 5'; } };
 /* walking up: boards, the crier, the waving passer-by */
 const nearMain = p => { if (!p || p.veh || p.room) return null;
   for (const b of MP.boards) if (hyp(b.x - p.x, b.y - p.y) < 36) return { kind: 'board', o: b };
@@ -222,11 +236,12 @@ const useBoard = (n) => { const mo = G.mainHere();
   if (n.kind === 'board' && (!mo || mo.k !== n.o.k)) { const dn = mo ? null : 1, b = mo && MP.boards.find(q => q.k === mo.k);
     const ob = D.MAIN.chapters[G.S.city].obj[n.o.k], done = NAP.objDone(G.S, G.S.city, ob), t = defOf(G.S.city, ob).title;
     G.msg(done ? '✓ Notice: "' + t + '" (done). ' + (b ? 'The ★ notice is in ' + zname(b.z) + '.' : '') : '"' + t + '": later in the main quest. ' + (b ? 'The ★ notice is in ' + zname(b.z) + '.' : ''), '#f6e7b8', 3.5); return; }
-  G.offerMain(n.kind); };
+  G.offerMain(n.kind === 'board' ? 'giver' : n.kind); };
 const _tu = G.tryUse; G.tryUse = p => { if (!p.veh && !p.room && G.mode === 'play' && !p.id) { const n = nearMain(p); if (n) { useBoard(n); return; } } return _tu(p); };
 const _hud = ui.hud; ui.hud = () => { _hud(); const p = G.P[0], pr = $('prompt'); if (!p || !pr || p.veh || p.room || p.dead || G.mode !== 'play') return; const n = nearMain(p); if (!n) return;
   const mo = G.mainHere(), live = mo && (n.kind !== 'board' || n.o.k === mo.k);
-  const t = (G.touchUI ? '<b>✋</b> ' : '<b>E</b> ') + (n.kind === 'board' ? (live ? 'read the ★ main quest notice' : 'read the notice') : n.kind === 'crier' ? 'listen to the town crier' + (live ? ' (★ main quest)' : '') : 'talk to the passer-by (★ main quest)');
+  const gv = live && n.kind === 'board' ? G.mainGiver(mo) : null;
+  const t = (G.touchUI ? '<b>✋</b> ' : '<b>E</b> ') + (n.kind === 'board' ? (gv ? 'talk to ' + esc(gv.name) + ' (★ main quest)' : 'read the notice') : n.kind === 'crier' ? 'listen to the town crier' + (live ? ' (where to go)' : '') : 'talk to the passer-by');
   pr._t = t; pr.innerHTML = t; pr.style.display = 'block'; };
 
 /* a passer-by waves you over when the main objective's other givers are far away */
@@ -238,7 +253,7 @@ const stepWave = dt => {
   const w = MP.wave, mo = G.mainHere();
   if (w) { if (!mo || G.mission || !G.crit.includes(w.q) || hyp(w.q.x - p.x, w.q.y - p.y) > 1100 || w.k !== mo.k) dropWave(); else { w.q.x = w.x; w.q.y = w.y; w.q.ang = Math.atan2(p.y - w.y, p.x - w.x); } return; }
   if (!mo || G.mission || G.job || G.act || p.room || p.veh && hyp(p.veh.vx || 0, p.veh.vy || 0) > 260) return;
-  waveT -= dt; if (waveT > 0) return; waveT = 20;
+  return; /* Dec 18, 2026 (#10): passers-by give only their own jobs now (lm-town.js) */
   const L = G.mainPickups(p); if (L.length && hyp(L[0].x - p.x, L[0].y - p.y) < 520) return;
   const busy = q => G.offers && G.offers().some(o => hyp(o.x - q.x, o.y - q.y) < 160);
   let s = null; for (let k = 0; k < 6 && (!s || busy(s)); k++) s = G.walkSpot(p.x, p.y, 170, 320); if (!s || busy(s) || G.solid(s.x, s.y, 'foot')) return;
@@ -259,18 +274,19 @@ const drawBoard = (c, b, t, live) => { c.save(); c.translate(b.x, b.y);
   c.restore(); if (live) bubble(c, b.x, b.y - 10, GOLD, t, '★'); };
 const _pr = G.drawProps; G.drawProps = (c, vis, t) => { _pr && _pr(c, vis, t); if (!G.M || !G.S) return; const p = G.P[0], mo = G.mission ? null : G.mainHere();
   for (const b of MP.boards) { if (!vis(b, 80)) continue; const live = mo && mo.k === b.k; drawBoard(c, b, t, live);
-    if (p && live && hyp(b.x - p.x, b.y - p.y) < 240) G.label('★ MAIN QUEST · NOTICE BOARD', b.x, b.y - 62, GOLD, 'rgba(10,10,14,.9)', 10); }
+    if (live) { const gx = b.x + 22, gy = b.y + 6, gv = G.mainGiver(mo); TC.drawPerson(c, gx, gy, Math.PI / 2 + Math.sin(t * 1.3) * .4, 0, { shirt: D.GANGS[mo.o.q[0]] ? '#5a3a6a' : '#3a5a8a', tabard: GOLD, hat: 'hood', skin: '#e8c4a0', sc: 1.12 }); bubble(c, gx, gy, GOLD, t, '★');
+      if (p && gv && hyp(b.x - p.x, b.y - p.y) < 260) G.label('★ ' + gv.name.toUpperCase() + ' · MAIN QUEST', b.x, b.y - 66, GOLD, 'rgba(10,10,14,.9)', 10); } }
   const cr = MP.crier; if (cr && vis(cr, 80)) { const sw = Math.sin(t * 6) * .5; TC.drawPerson(c, cr.x, cr.y, Math.PI / 2, 0, { shirt: '#a8323a', tabard: '#d8b040', hat: 'cap', skin: '#e8c4a0', sc: 1.15 });
     c.save(); c.translate(cr.x + 10, cr.y - 6); c.rotate(sw); c.fillStyle = '#d8a83a'; c.strokeStyle = '#6a4a10'; c.lineWidth = 1; c.beginPath(); c.moveTo(-4, 5); c.quadraticCurveTo(-4, -3, 0, -3); c.quadraticCurveTo(4, -3, 4, 5); c.closePath(); c.fill(); c.stroke(); c.restore();
-    if (mo) { bubble(c, cr.x, cr.y, GOLD, t, '★'); if (p && hyp(cr.x - p.x, cr.y - p.y) < 240) G.label('★ ' + cr.name.toUpperCase() + ' · MAIN QUEST', cr.x, cr.y - 58, GOLD, 'rgba(10,10,14,.9)', 10); } }
+    if (mo && p && hyp(cr.x - p.x, cr.y - p.y) < 200) G.label('🔔 ' + cr.name.toUpperCase() + ' · TOWN NEWS', cr.x, cr.y - 50, '#f6e7b8', 'rgba(10,10,14,.9)', 10); }
   const w = MP.wave; if (w && w.q && vis(w.q, 60)) { const q = w.q; c.save(); c.translate(q.x, q.y); c.rotate(q.ang || 0); const up = Math.sin(t * 9) > 0; c.fillStyle = q.skin || '#e8c4a0'; c.beginPath(); c.arc(4, up ? -12 : -10, 3.2, 0, 7); c.fill(); c.restore();
     bubble(c, q.x, q.y, GOLD, t, '★'); if (p && hyp(q.x - p.x, q.y - p.y) < 260) G.label('👋 ★ MAIN QUEST', q.x, q.y - 58, GOLD, 'rgba(10,10,14,.9)', 10); }
 };
 /* map icons */
 const _mi = G.mapIcons; G.mapIcons = () => { const L = _mi(); const mo = G.mainHere();
   for (const b of MP.boards) { const ob = D.MAIN.chapters[G.S.city].obj[b.k], live = mo && mo.k === b.k, done = NAP.objDone(G.S, G.S.city, ob);
-    L.push({ cat: 'story', x: b.x, y: b.y, ic: live ? '★' : done ? '✓' : '📜', label: (live ? '★ Main quest notice: ' : 'Notice board: ') + defOf(G.S.city, ob).title + ' (' + (b.k + 1) + ' of 5)', desc: live ? D.MAIN.chapters[G.S.city].obj[b.k].lead : done ? 'Done.' : 'Later in the main quest.', col: live ? GOLD : '#b8a890', imp: live ? 1 : 0 }); }
-  if (MP.crier) L.push({ cat: 'story', x: MP.crier.x, y: MP.crier.y, ic: '🔔', label: MP.crier.name + ', the town crier', desc: mo ? 'Hands out the ★ main quest: ' + defOf(mo.ci, mo.o).title : 'Town news.', col: GOLD, imp: mo ? 1 : 0 });
+    L.push({ cat: 'story', x: b.x, y: b.y, ic: live ? '★' : done ? '✓' : '📜', label: (live ? '★ Main quest: ' + (G.mainGiver(mo) || {}).name + ', ' : 'Notice board: ') + defOf(G.S.city, ob).title + ' (' + (b.k + 1) + ' of 5)', desc: live ? D.MAIN.chapters[G.S.city].obj[b.k].lead : done ? 'Done.' : 'Later in the main quest.', col: live ? GOLD : '#b8a890', imp: live ? 1 : 0 }); }
+  if (MP.crier) L.push({ cat: 'story', x: MP.crier.x, y: MP.crier.y, ic: '🔔', label: MP.crier.name + ', the town crier', desc: mo ? 'Town news: tells you who gives the ★ main quest now and where.' : 'Town news.', col: '#b8a890', imp: 0 });
   return L; };
 
 /* ---------- the minimap: the nearest one or two job givers between quests, smaller, in their own colours ---------- */
@@ -280,7 +296,7 @@ const _mx = G.miniExtra; G.miniExtra = (c, dot, t, sc, p) => { _mx && _mx(c, dot
 
 /* ---------- the tavern keeper hands out the main quest too ---------- */
 const _mk = G.mkRoom; G.mkRoom = (k, pl) => { const r = _mk(k, pl);
-  if (k === 'diner') r.spots.push({ x: 110, y: 250, r: 36, label: '★ Tavern keeper', get sub() { const mo = G.mainHere(); return mo ? '★ Main quest: ' + defOf(mo.ci, mo.o).title : 'News and rumours'; }, act: p => { if (G.mainHere()) G.offerMain('tavern', () => G.exitRoom(p)); else { const n = G.nextGoal(p); G.msg(n ? 'Bess: "' + n.txt.replace(/^★ /, '') + '"' : 'Bess: "Quiet night."', '#f6e7b8', 4); } } });
+  if (k === 'diner') r.spots.push({ x: 110, y: 250, r: 36, label: '🍺 Tavern keeper', get sub() { const mo = G.mainHere(), gv = G.mainGiver(mo); return mo && gv ? 'Who wants you: ' + gv.name : 'News and rumours'; }, act: p => { if (G.mainHere()) G.pointToGiver('Bess the tavern keeper', () => G.exitRoom(p)); else { const n = G.nextGoal(p); G.msg(n ? 'Bess: "' + n.txt.replace(/^★ /, '') + '"' : 'Bess: "Quiet night."', '#f6e7b8', 4); } } });
   return r; };
 
 /* ---------- ☰ → Quest log ---------- */
@@ -298,13 +314,17 @@ ui.questlog = () => {
     h += `<div class="actv ql-now"><div class="lbl">NOW · ${esc(kick)}</div><b style="font-size:18px">${esc(m.def.title)}</b><ol class="ql-steps">${m.def.steps.map((s, i) => `<li class="${i < m.si ? 'done' : i === m.si ? 'now' : ''}"><i>${i < m.si ? '✓' : i === m.si ? '▶' : '·'}</i>${esc(G.keysToTouch(s.txt))}</li>`).join('')}</ol><div class="ql-row"><button class="b p" id="qlGo">Show me</button><button class="b r" id="qlAb">Abandon</button></div></div>`; }
   else if (G.job || G.act) { const o = G.objInfo(); h += `<div class="actv ql-now"><div class="lbl">NOW</div><b>${esc(o.head)}</b><p style="margin:6px 0">${esc(G.keysToTouch(o.txt))}</p><div class="ql-row"><button class="b p" id="qlGo">Show me</button></div></div>`; }
   else { const n = G.nextGoal(p); h += `<div class="actv ql-now" style="border-color:${n ? n.col : '#7ec4e0'}"><div class="lbl" style="color:${n ? n.col : '#7ec4e0'}">NO QUEST RUNNING · NEXT</div><p style="margin:6px 0">${esc(n ? G.keysToTouch(n.txt) : 'Look for a ringing bell.')}</p>${n ? `<div class="ql-row">${show(n, n.label, n.col).replace('ql-go', '')}</div>` : ''}</div>`; }
-  /* 2. the main quest */
+  /* 2. the main quest. Dec 18 (#14): one short key so the ★ main quest, the dragon, the gold bells and side jobs never blur */
+  const goal = G.goalInfo ? G.goalInfo() : null;
+  if (goal) h += `<div class="ql-goal"><b>${esc(goal.icon)} Your goal: ${esc(goal.n)}</b><small>${esc(goal.line)}</small></div>`;
+  h += `<details class="ql-key"><summary>Which quest is which?</summary><div><p><b style="color:${GOLD}">★ Main quest</b>: ${esc(D.MAIN.title)}, one story through all five realms. Five steps a realm, each from one person in a different district; the 5th is the realm's 🐉 dragon (the Grand Quest Map in your hideout). Finish a step and the next person is shown at once.</p><p><b style="color:${GOLD}">🔔 Gold bells</b>: clan stories. Optional extra quests from each realm's clans; good gold.</p><p><b style="color:${TEAL}">Teal</b>: side quests: teal bells, shop work, passers-by and cart drivers. ☰ → Side quests lists them.</p><p><b>Banners</b>: group jobs. They move your standing (☰ → Standing).</p></div></details>`;
   h += `<h3 class="ql-h">★ Main quest: ${esc(D.MAIN.title)} <small>${mm.done} of ${mm.total}</small></h3>`;
   if (here) { const ch = D.MAIN.chapters[S.city];
     h += `<div class="ql-ch"><div class="lbl">REALM ${S.city + 1} OF 5 · ${esc(C.n.toUpperCase())} · ${esc(ch.n)}</div>` + here.objs.map(x => { const def = defOf(S.city, x.o), cur = here.next && here.next.k === x.k && !m;
       let btn = '', sub = esc(zname(x.o.z));
-      if (cur) { const L = G.mainPickups(p); if (L[0]) { sub = 'Pick it up at ' + esc(L[0].where) + ' · ' + dist(L[0]); btn = show(L[0], '★ ' + def.title, GOLD); } }
+      if (cur) { const L = G.mainPickups(p); if (L[0]) { sub = 'From ' + esc(L[0].where) + ' · ' + dist(L[0]); btn = show(L[0], '★ ' + def.title, GOLD); } }
       else if (!x.done && m && m.mainK === x.k) sub = 'You are on it now';
+      else if (!x.done) { const gv = G.mainGiver(x); sub = 'Later: ' + esc(gv ? gv.where : zname(x.o.z)); }
       return row(x.done ? '✓' : cur || (m && m.mainK === x.k) ? '▶' : '○', (x.k + 1) + '. ' + esc(def.title), sub, btn, x.done ? '#7fbf5a' : cur ? GOLD : '#5a4a30'); }).join('') + '</div>'; }
   h += '<div class="ql-chs">' + mm.chapters.map(ch => `<span class="${ch.complete ? 'ok' : ch.ci === S.city ? 'cur' : ''}">${ch.complete ? '✓' : ch.open ? ch.n + '/5' : '🔒'} ${esc(D.CITIES[ch.ci].n)}</span>`).join('') + '</div>';
   /* 3. jobs by group */
@@ -312,9 +332,9 @@ ui.questlog = () => {
   for (const g of D.groupsIn(S.city)) { const f = D.FACTIONS[g], j = NAP.nextJob(S, g), L = (G.posts || []).filter(q => q.g === g).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)), q = L[0];
     const title = j ? NAP.resolveJob(j, S.city).title : 'No work right now';
     h += row(f.crest, esc(f.n) + ' <em class="ql-rk">' + esc(G.rankOf(g)) + '</em>', esc(title) + (q ? ' · ' + esc(q.hall ? q.name : 'their post') + ' · ' + dist(q) + ' · ' + L.length + ' places' : ''), q ? show(q, f.crest + ' ' + (q.hall ? q.name : f.n), f.col) : '', f.col); }
-  /* 4. side jobs */
-  const sides = jobGivers(p).filter(o => o.kind !== 'group').slice(0, 6);
-  h += `<h3 class="ql-h">Side jobs <small>paid in gold</small></h3>` + (sides.length ? sides.map(o => row(o.icon || '🔔', esc(o.label), esc((o.desc ? o.desc + ' · ' : '') + dist(o)), show(o, o.label, o.col), o.col)).join('') : '<p class="sub">None right now. Teal bells ring every so often; shops always have work.</p>');
+  /* 4. side quests: their own page (Dec 18, #11) */
+  const sides = jobGivers(p).filter(o => o.kind !== 'group');
+  h += `<h3 class="ql-h">Side quests <small>${sides.length} open</small></h3>` + (sides.slice(0, 3).map(o => row(o.icon || '🔔', esc(o.label), esc((o.desc ? o.desc + ' · ' : '') + dist(o)), show(o, o.label, o.col), o.col)).join('') || '<p class="sub">None right now. Teal bells ring every so often; shops always have work.</p>') + `<div class="ql-row"><button class="b" id="qlSide">🗒 All side quests</button><button class="b" id="qlStd">👑 Standing</button></div>`;
   /* 5. the realm's other story quests */
   const tales = []; G.M.phones.forEach((ph, i) => { if (i >= 3) return; const g = G.phoneGang(i), n = S.mis[g] || 0, chn = G.chain(g); if (n >= chn.length) return; const isMain = here && here.next && here.next.o.q !== 'dragon' && here.next.o.q[0] === g && here.next.o.q[1] === n;
     tales.push(row(isMain ? '★' : '🔔', esc(chn[n].title) + (isMain ? ' <em class="ql-rk">main</em>' : ''), esc(D.GANGS[g].patron) + ' · ' + (G.ringing(i) ? dist(ph) : 'silent while you are busy'), G.ringing(i) ? show(ph, chn[n].title, GOLD) : '', GOLD)); });
@@ -329,7 +349,7 @@ ui.questlog = () => {
   on('[data-show]', el => { const t = targets[+el.dataset.show]; if (t) G.showMe(t.o, t.label, t.col); });
   on('#qlGo', () => { G.pin = null; ui.close(); });
   on('#qlAb', () => { ui.close(); if (G.mission) G.failMission('You abandoned the quest'); });
-  on('#qlBk', () => ui.drawer()); on('#qlCl', () => ui.close());
+  on('#qlBk', () => ui.drawer()); on('#qlCl', () => ui.close()); on('#qlSide', () => ui.sidequests && ui.sidequests(1)); on('#qlStd', () => ui.standing && ui.standing(1));
 };
 ui.log = ui.questlog;
 const css = document.createElement('style');
@@ -340,7 +360,8 @@ css.textContent = `.ql-h{font-family:Cinzel,Georgia,serif;font-size:16px;margin:
 .ql-ch .lbl{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--acc);margin:2px 0 6px}
 .ql-chs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}.ql-chs span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.25);color:var(--dim);border:1px solid #4a3a26}.ql-chs .ok{color:#bfe8a0;border-color:#5a7a40}.ql-chs .cur{color:var(--acc);border-color:var(--acc)}
 .ql-steps{list-style:none;padding:0;margin:8px 0}.ql-steps li{padding:4px 0;color:var(--dim);display:flex;gap:8px}.ql-steps li i{font-style:normal;width:16px;flex:none;text-align:center}.ql-steps li.done{color:#9fca85;text-decoration:line-through;text-decoration-color:rgba(159,202,133,.5)}.ql-steps li.now{color:#fff;font-weight:700}.ql-steps li.now i{color:var(--acc)}
-.ql-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ql-past{margin-top:14px}.ql-past summary{cursor:pointer;font-weight:700;color:var(--dim);padding:6px 0}`;
+.ql-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ql-goal{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:rgba(240,192,64,.1);border:1px solid rgba(240,192,64,.5)}.ql-goal b{display:block;font-size:15px;color:var(--acc)}.ql-goal small{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
+.ql-key{margin:0 0 4px}.ql-key summary{cursor:pointer;font-weight:700;color:#7ec4e0;padding:8px 0;min-height:28px}.ql-key p{margin:4px 0 6px;font-size:13.5px;line-height:1.4}.ql-past{margin-top:14px}.ql-past summary{cursor:pointer;font-weight:700;color:var(--dim);padding:6px 0}`;
 document.head.appendChild(css);
 /* ☰: the Quest log is the first tile */
 const _dr = ui.drawer; ui.drawer = page => { _dr(page); if (page) return; const gr = $('mcard').querySelector('.grid'); if (!gr) return;

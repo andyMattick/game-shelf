@@ -76,7 +76,7 @@ const jailCard = p => {
   ui.dismissable = 0;
   ui.open(`<div style="border-left:6px solid ${BLUE};padding-left:14px"><div class="sub" style="color:${BLUE};font-weight:800">🔒 THE WATCH HOUSE CELLS</div><h2>How do I get out?</h2>
     <p class="sub">The Watch caught you. Nothing is lost: ${things ? esc(things) + ' wait' + (things.includes(' and ') || I.mounts.length > 1 ? '' : 's') + ' in the impound yard' : 'you had nothing on you'}. Pick a way out:</p></div>
-    <div class="grid jlg">${opt('jlPick', '🗝️', 'Pick the lock', 'Free. Pick the cell door, then sneak past the two guards to the way out. Seen = back in the cell.')}
+    <div class="grid jlg">${p.room && p.room.scn && !p.room.scnDone ? opt('jlScn', SCN[p.room.scn].ic, 'Tonight only: ' + SCN[p.room.scn].t, SCN[p.room.scn].d) : ''}${opt('jlPick', '🗝️', 'Pick the lock', 'Free. Pick the cell door, then sneak past the two guards to the way out. Seen = back in the cell.')}
     ${opt('jlPay', '💰', 'Pay the fine · ' + fmt(fine), 'Out at once, no trouble.', money() < fine)}
     ${opt('jlBribe', '🤝', 'Bribe a guard · ' + (br == null ? '—' : fmt(br)), br == null ? 'The Watch hates you: nobody takes your coin.' : 'Out at once. Cheaper, a bit shady.', br == null || money() < br)}
     ${opt('jlWait', '⏳', 'Wait it out · 20 s', 'Sit on the bench. They let you go.')}
@@ -87,8 +87,25 @@ const jailCard = p => {
   on('jlBribe', () => { if (!pay(br)) return; ui.close(); freeFromCell(p, 'The guard looks the other way.'); });
   on('jlWait', () => { ui.close(); const r = p.room; if (r) { r.wait = 20; p.ix = 70; p.iy = 70; } G.msg('⏳ Waiting it out on the bench...', '#f6e7b8', 2.5); });
   on('jlTh', () => { ui.close(); freeFromCell(p, 'Little Fen picks the lock and winks.'); });
+  on('jlScn', () => { ui.close(); const r = p.room, sc = r && SCN[r.scn]; if (sc) { G.pin = null; G.msg(sc.ic + ' Walk to the glowing spot (' + sc.spot + ') and tap ✋. Then stay still.', '#f6e7b8', 3.5); } });
 };
 G.jailCard = () => jailCard(G.P[0]);
+/* Dec 18, 2026 (suggestion #11, "multiple scenarios for escaping jail"): every night in the cells also brings one
+   chance of its own, a different one from last time: a loose drain, a cake with a file in it, a kitchen fire, the
+   cellmate's tunnel, or the keys left on a hook. Each is a spot in the cell: walk to it and hold still. */
+const SCN = {
+  drain: { ic: '🕳️', t: 'The loose drain', d: 'A grate in the corner wobbles. Pry it up and crawl out by the river. 1 shield.', x: 190, y: 55, hold: 4, spot: 'Loose drain', sub: 'Pry it up (stay still)', how: 'drain', msg: 'You squeezed down the old drain and came up behind the Watch House.', heat: 1 },
+  cake: { ic: '🎂', t: 'A cake from a friend', d: 'Someone left you a cake. There is a file baked inside: saw the window bars. 1 shield.', x: 30, y: 135, hold: 4.5, spot: 'Barred window', sub: 'Saw the bars with the file (stay still)', how: 'free', msg: 'Through the window and over the wall. Thank you, mysterious baker!', heat: 1 },
+  fire: { ic: '🔥', t: 'Kitchen fire!', d: 'Smoke is pouring from the guards\' kitchen. Shout "Fire!" at the bars: they drop the keys and run. Walk out while they are busy.', x: 215, y: 120, hold: 1, spot: 'Shout "Fire!"', sub: 'The guards run off for a while', how: 'fire', msg: 'The guards ran for the buckets and dropped the keys. Walk out now!' },
+  tunnel: { ic: '⛏️', t: 'The cellmate\'s tunnel', d: 'Old Mags has dug for a year. Help her shift the last stones, and you both slip out unseen. No shield.', x: 175, y: 160, hold: 6, spot: 'Old Mags\' tunnel', sub: 'Help her dig (stay still)', how: 'free', msg: 'Out through Mags\' tunnel. Nobody saw a thing.', heat: 0 },
+  keys: { ic: '🔑', t: 'Keys on the hook', d: 'The night guard dozed off with the keys on a hook by the bars. Hook them with the bench leg, then sneak out.', x: 215, y: 60, hold: 3, spot: 'Keys on the hook', sub: 'Fish for the keys (stay still)', how: 'unlock', msg: 'Got the keys! The cell is open. Sneak to the way out.' } };
+G.JAIL_SCN = SCN;
+const pickScn = () => { const S = G.S, L = Object.keys(SCN).filter(k => k !== S.jailScn); const k = L[(R() * L.length) | 0]; S.jailScn = k; return k; };
+const runScn = (p, r) => { const sc = SCN[r.scn]; if (!sc) return; r.scnDone = 1; const i = r.spots.indexOf(r.scnSpot); if (i >= 0) r.spots.splice(i, 1); G.sfx.coin();
+  if (sc.how === 'drain' || sc.how === 'free') { freeFromCell(p, sc.msg); if (sc.heat) G.addHeat(sc.heat); return; }
+  r.locked = 0; const j = r.solids.indexOf(r.cellDoor); if (j >= 0) r.solids.splice(j, 1);
+  if (sc.how === 'fire') r.noGuards = 14;
+  G.big(sc.ic + ' ' + sc.t.toUpperCase(), sc.msg, '#f0c040', 3.2); };
 
 /* ---------- rooms: the cells and the secret hideout ---------- */
 const box = (x, y, w, h, col, o) => Object.assign({ x, y, w, h, col }, o || {});
@@ -101,6 +118,7 @@ const _mk = G.mkRoom; G.mkRoom = (k, pl) => {
     r.solids.push(box(20, 20, 90, 30, '#6b4f35', { name: 'bench' }), box(300, 140, 120, 40, '#33415c', { name: 'desk' }), box(560, 20, 60, 110, '#5a4a3a', { name: 'shelf' }));
     r.spots.push({ x: 125, y: 175, r: 32, label: '🗝️ Cell door', get sub() { return r.locked ? 'Pick the lock (stay still)' : 'Open: sneak to the way out'; }, act: p => { if (!r.locked) { G.msg('It is open. Sneak to the way out (bottom right)', '#f6e7b8', 2); return; } r.pick = 2.6; r.px = p.ix; r.py = p.iy; G.msg('Picking the lock... stay still', '#f6e7b8', 2.6); } },
       { x: 65, y: 75, r: 32, label: '⏳ Bench', get sub() { return r.wait > 0 ? Math.ceil(r.wait) + ' s left' : 'How do I get out?'; }, act: p => jailCard(p) });
+    r.scn = pickScn(); const sc = SCN[r.scn]; r.scnSpot = { x: sc.x, y: sc.y, r: 30, scn: 1, label: sc.ic + ' ' + sc.spot, sub: sc.sub, act: p => { if (r.scnDone) return; r.hold = sc.hold; r.hold0 = sc.hold; r.hx = p.ix; r.hy = p.iy; G.msg(sc.ic + ' ' + sc.sub, '#f6e7b8', Math.min(3, sc.hold)); } }; r.spots.push(r.scnSpot);
     r.door = { x: 520, y: r.h - 14, w: 100, h: 14 }; walls(r); return r; }
   if (k === 'secret') { const H = D.HIDEOUTS[G.S.city] || D.HIDEOUTS[0], S = G.S, r = { k, place: pl, solids: [], spots: [], deco: [], w: 600, h: 380, floor: '#4a3f36', title: '🗝 ' + H.n + ' · your secret hideout', noMenu: 1 };
     for (let i = 0; i < 4; i++) { const car = S.garage[i]; r.deco.push(box(24 + i * 100, 24, 90, 150, '#2b2e34', { bay: i, car })); }
@@ -118,8 +136,10 @@ const _sr = G.stepRoom; G.stepRoom = (p, dt) => {
   const was = { x: p.ix, y: p.iy }; _sr(p, dt); if (p.room !== r) return; if (r.pick > 0) { p.ix = was.x; p.iy = was.y; }
   if (r.pick > 0) { r.pick -= dt; if (r.pick <= 0) { r.locked = 0; const i = r.solids.indexOf(r.cellDoor); if (i >= 0) r.solids.splice(i, 1); G.sfx.coin(); G.big('CLICK!', 'The cell is open. Sneak to the way out, bottom right. Stay out of the lantern light.', '#f0c040', 3); } }
   if (r.wait > 0) { r.wait -= dt; if (r.wait <= 0) { freeFromCell(p, 'Time served.'); return; } }
+  if (r.hold > 0) { if (hyp(p.ix - r.hx, p.iy - r.hy) > 14) { r.hold = 0; G.msg('You moved: start again', '#aaa', 1.5); } else { r.hold -= dt; if (r.hold <= 0) { runScn(p, r); if (p.room !== r) return; } } }
+  if (r.noGuards > 0) { r.noGuards -= dt; if (r.noGuards <= 0) G.msg('The guards are coming back!', '#f08a24', 2); }
   for (const g of r.guards) { const k = g.axis, a = g['a' + k], b = g['b' + k]; g.dir = g.dir || 1; g[k] += g.dir * g.sp * dt; if (g[k] > b) { g[k] = b; g.dir = -1; } if (g[k] < a) { g[k] = a; g.dir = 1; } g.ang = k === 'x' ? (g.dir > 0 ? 0 : Math.PI) : (g.dir > 0 ? Math.PI / 2 : -Math.PI / 2); g.step = (g.step || 0) + dt * 9;
-    if (!r.locked && p.iy > 214) { const d = hyp(p.ix - g.x, p.iy - g.y), da = Math.abs(G.angD(g.ang, Math.atan2(p.iy - g.y, p.ix - g.x))); if (d < 34 || d < 120 && da < .6) { caughtAgain(p, r); return; } } }
+    if (!r.locked && p.iy > 214 && !(r.noGuards > 0)) { const d = hyp(p.ix - g.x, p.iy - g.y), da = Math.abs(G.angD(g.ang, Math.atan2(p.iy - g.y, p.ix - g.x))); if (d < 34 || d < 120 && da < .6) { caughtAgain(p, r); return; } } }
 };
 const caughtAgain = (p, r) => { r.locked = 1; if (!r.solids.includes(r.cellDoor)) r.solids.push(r.cellDoor); p.ix = 120; p.iy = 110; G.sfx.bad(); G.big('SPOTTED!', 'Back in the cell. Try again, or tap the bench for other ways out.', '#e0533d', 3); };
 G.angD = G.angD || ((a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; });
@@ -132,11 +152,13 @@ const roomXf = (vp, r) => { const V = G.roomView ? G.roomView(vp, r) : vp, s = M
 const _drm = G.drawRoom; G.drawRoom = (vp, p) => { _drm(vp, p); const r = p.room; if (!r || r.k !== 'cell') return; const c = G.c, X = roomXf(vp, r);
   c.save(); c.beginPath(); c.rect(vp.x, vp.y, vp.w, vp.h); c.clip(); c.translate(X.x, X.y); c.scale(X.s, X.s);
   /* way-out arrow */ c.fillStyle = r.locked ? 'rgba(240,192,64,.18)' : 'rgba(127,191,90,.35)'; c.fillRect(r.door.x, r.h - 40, r.door.w, 40);
-  for (const g of r.guards) { const gr = c.createRadialGradient(g.x, g.y, 4, g.x, g.y, 120); gr.addColorStop(0, 'rgba(255,214,120,.42)'); gr.addColorStop(1, 'rgba(255,214,120,0)'); c.fillStyle = gr; c.beginPath(); c.moveTo(g.x, g.y); c.arc(g.x, g.y, 120, g.ang - .6, g.ang + .6); c.closePath(); c.fill(); c.strokeStyle = 'rgba(255,214,120,.5)'; c.lineWidth = 1.2; c.stroke();
+  if (r.scnSpot && !r.scnDone) { const sc = SCN[r.scn], k = (G.time * .9) % 1; c.strokeStyle = '#f0c040'; c.globalAlpha = (1 - k) * .9; c.lineWidth = 3; c.beginPath(); c.arc(sc.x, sc.y, 12 + k * 22, 0, 7); c.stroke(); c.globalAlpha = 1; c.font = '22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sc.ic, sc.x, sc.y); }
+  if (r.hold > 0) { const k = 1 - r.hold / r.hold0; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(p.ix - 24, p.iy - 40, 48, 8); c.fillStyle = '#f0c040'; c.fillRect(p.ix - 24, p.iy - 40, 48 * k, 8); }
+  for (const g of r.noGuards > 0 ? [] : r.guards) { const gr = c.createRadialGradient(g.x, g.y, 4, g.x, g.y, 120); gr.addColorStop(0, 'rgba(255,214,120,.42)'); gr.addColorStop(1, 'rgba(255,214,120,0)'); c.fillStyle = gr; c.beginPath(); c.moveTo(g.x, g.y); c.arc(g.x, g.y, 120, g.ang - .6, g.ang + .6); c.closePath(); c.fill(); c.strokeStyle = 'rgba(255,214,120,.5)'; c.lineWidth = 1.2; c.stroke();
     TC.drawPerson(c, g.x, g.y, g.ang, g.step, { shirt: '#2f4a8a', tabard: '#2f4a8a', hat: 'helm', skin: '#e8c4a0', sc: 1.4 }); }
   if (r.pick > 0) { const k = 1 - r.pick / 2.6; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(p.ix - 24, p.iy - 40, 48, 8); c.fillStyle = '#f0c040'; c.fillRect(p.ix - 24, p.iy - 40, 48 * k, 8); }
   c.restore();
-  const t = r.wait > 0 ? '⏳ Waiting it out: ' + Math.ceil(r.wait) + ' s' : r.locked ? '🔒 Tap the bench for ways out, or pick the cell door' : '🗝 Open! Sneak to the way out (bottom right)';
+  const t = r.noGuards > 0 ? '🔥 The guards are fighting the fire: walk out now! ' + Math.ceil(r.noGuards) + ' s' : r.wait > 0 ? '⏳ Waiting it out: ' + Math.ceil(r.wait) + ' s' : r.locked ? '🔒 Tap the bench for ways out, or pick the cell door' : '🗝 Open! Sneak to the way out (bottom right)';
   G.label(t, vp.x + vp.w / 2, X.top + (G.touchUI && !G.two ? 82 : 60) + 34, r.locked ? '#f6e7b8' : '#7fbf5a', 'rgba(10,10,14,.9)', 13); };
 
 /* ---------- the impound yard: pay the keeper, or sneak your things out ---------- */
