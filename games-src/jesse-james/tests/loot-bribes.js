@@ -22,22 +22,23 @@ ok(JJ.defaults(4).lootGoal === 3, 'the hideout still needs 3 bags');
 // ---- each bribe ----
 const rail = stopsWith(s => s.rail && !s.hideout)[0], stage = stopsWith(s => s.stage && !s.rail && !s.hideout)[0], stab = stopsWith(s => s.stables && !s.rail && !s.stage && !s.hideout)[0], plain = stopsWith(s => !s.rail && !s.stage && !s.stables && !s.hideout && !s.bank)[0];
 for (const [kind, at, cost] of [['train', rail, 1], ['stage', stage, 1], ['horse', stab, 1], ['hide', plain, 2]]) {
-  const st = setUp(21, at, 3);
+  const X = kind === 'horse' ? { mount: false } : null, st = setUp(21, at, 3, X);
   const c = JJ.bribeChoices(st).find(x => x.kind === kind);
   ok(c && c.ok && c.cost === cost && JJ.BRIBES[kind].cost === cost, `${kind}: on sale at ${at} ${STOP[at].name} for ${cost}`);
-  const wrong = kind === 'hide' ? null : plain, cw = wrong && JJ.bribeChoices(setUp(21, wrong, 3)).find(x => x.kind === kind);
+  const wrong = kind === 'hide' ? null : plain, cw = wrong && JJ.bribeChoices(setUp(21, wrong, 3, X)).find(x => x.kind === kind);
   if (wrong) ok(cw && !cw.ok && /only at/.test(cw.why), `${kind}: not for sale at a stop without it ("${cw && cw.why}")`);
-  const poor = JJ.bribeChoices(setUp(21, at, cost - 1)).find(x => x.kind === kind); ok(poor && !poor.ok && /costs/.test(poor.why), `${kind}: refused with too few bags ("${poor.why}")`);
+  const poor = JJ.bribeChoices(setUp(21, at, cost - 1, X)).find(x => x.kind === kind); ok(poor && !poor.ok && /costs/.test(poor.why), `${kind}: refused with too few bags ("${poor.why}")`);
   const leg = JJ.jesseLegs(JJ.dryBribe(st, kind)).find(L => L.tk === 'w') || JJ.jesseLegs(st)[0];
   const act = { t: 'ride', legs: [{ to: leg.to, tk: leg.tk, mode: leg.mode, via: leg.via }], bribe: kind };
   ok(JJ.check(st, 0, act) === null, `${kind}: a legal order`);
-  ok(JJ.check(setUp(21, at, cost - 1), 0, act) !== null, `${kind}: the rules refuse it without the bags`);
+  ok(JJ.check(setUp(21, at, cost - 1, X), 0, act) !== null, `${kind}: the rules refuse it without the bags`);
   const T0 = clone(st.pieces[0].tickets), n = JJ.apply(st, 0, act), e = n.log[n.log.length - 1];
   ok(n.secret.spent === cost && JJ.carried(n) === 3 - cost && n.loot === 3, `${kind}: ${cost} bag${cost > 1 ? 's' : ''} spent, carried ${JJ.carried(n)}, robbed still ${n.loot}`);
   if (kind === 'train') ok(n.pieces[0].tickets.t === T0.t + 1 - (leg.tk === 't' ? 1 : 0), 'train: +1 train ticket');
   if (kind === 'stage') ok(n.pieces[0].tickets.s === T0.s + 1 - (leg.tk === 's' ? 1 : 0), 'stage: +1 stagecoach ticket');
-  if (kind === 'horse') ok(n.pieces[0].tickets.f === T0.f + 1, 'horse: +1 fresh horses');
+  if (kind === 'horse') ok(n.secret.mount === true || leg.tk !== 'h' && n.secret.mount === false, 'horse: he has a horse (Dec 18: a bought horse, not a double ride)');
   if (kind === 'hide') ok(n.secret.hide === true, 'hide: a friend will hide him at the next show-yourself round');
+  if (JJ.BRIBES[kind].silent) { ok(!e.rum && !JSON.stringify(JJ.strip(n)).includes('"rum"'), 'horse: nobody reports a paid-for horse (no rumour)'); continue; }
   ok(e.rum === JJ.REGION[at] && STOP[e.rum].bank, `${kind}: the rumour names ${STOP[e.rum].name}, the bank town nearest ${at}`);
   const pub = JJ.strip(n), txt = JSON.stringify(pub);
   ok(!txt.includes('"bribes":[') && !txt.includes('"spent"') && !/"kind":"(train|stage|horse|hide)"/.test(txt) && !pub.secret, `${kind}: the public state never says which bribe or how many bags`);
@@ -104,7 +105,7 @@ const toks = t => [...t.matchAll(/\[\[s:(\d+)\]\]/g)].map(m => +m[1]);
     const pub = JJ.strip(st), vl = H.view(pub, 'l'), alt = clone(st); alt.secret.pos = 1 + (st.secret.pos + 50) % JJ.NS; alt.secret.path = alt.secret.path.map(p => Object.assign(p, { pos: 1 + (p.pos + 50) % JJ.NS }));
     const say = v => JSON.stringify([H.newsItems(v, 'l'), H.gameLog(v, 'l')]);
     if (say(H.view(JJ.strip(alt), 'l')) !== say(vl)) { ok(false, 'the posse\'s reports changed with his secret'); break; }
-    const pubStops = new Set([...pub.sightings.map(s => s.stop), ...pub.log.map(e => e.rum).filter(Boolean), ...pub.plog.flatMap(e => e.init || (e.l ? [e.to] : []))]);
+    const pubStops = new Set([...pub.sightings.map(s => s.stop), ...pub.log.map(e => e.rum).filter(Boolean), ...pub.log.map(e => e.stole).filter(Boolean), ...pub.plog.flatMap(e => e.init || (e.l ? [e.to] : []))]);
     for (const x of [...H.newsItems(vl, 'l'), ...H.gameLog(vl, 'l')]) for (const s2 of toks(x.text)) if (!pubStops.has(s2) && st.phase === 'play') { ok(false, `the posse's line links ${s2}, which is not public: ${x.text}`); n = -1e9; }
     n++;
   }
@@ -117,7 +118,7 @@ const toks = t => [...t.matchAll(/\[\[s:(\d+)\]\]/g)].map(m => +m[1]);
     if (st.turn !== 1) continue;
     const pub = JG.strip(st), v = GH.view(pub, 'l'), lines = [...GH.newsItems(v, 'l'), ...GH.gameLog(v, 'l')];
     const secretOnly = new Set(st.secret.safe); for (let r = 0; r < 6; r++) if (!pub.sightings.some(s => s.stop === st.secret.pos[r])) secretOnly.add(st.secret.pos[r]);
-    const pubStops = new Set([...pub.sightings.map(s => s.stop), ...pub.captures.flatMap(c => [c.at, c.jesseAt]).filter(Boolean), ...(pub.witness || []).map(w => w.at), ...pub.log.flatMap(e => [...(e.jailed || []).map(x => x.at), ...(e.brk || []).map(x => x.at), ...(e.released || []).map(x => x.at), ...e.robs.map(x => x.stop)]), ...pub.plog.flatMap(e => e.init || (e.l ? [e.to] : e.cap ? [e.cap.at, e.cap.jesseAt].filter(Boolean) : []))]);
+    const pubStops = new Set([...pub.sightings.map(s => s.stop), ...pub.captures.flatMap(c => [c.at, c.jesseAt]).filter(Boolean), ...(pub.witness || []).map(w => w.at), ...pub.log.flatMap(e => [...(e.jailed || []).map(x => x.at), ...(e.brk || []).map(x => x.at), ...(e.released || []).map(x => x.at), ...e.robs.map(x => x.stop), ...(e.stole || [])]), ...pub.plog.flatMap(e => e.init || (e.l ? [e.to] : e.cap ? [e.cap.at, e.cap.jesseAt].filter(Boolean) : []))]);
     for (const x of lines) for (const s2 of toks(x.text)) if (!pubStops.has(s2)) leak++;
     const alt = clone(st); alt.secret.safe = alt.secret.safe.map(s => 1 + (s + 40) % JJ.NS); alt.secret.pos = alt.secret.pos.map(s => 1 + (s + 40) % JJ.NS);
     if (JSON.stringify([GH.newsItems(GH.view(JG.strip(alt), 'l')), GH.gameLog(GH.view(JG.strip(alt), 'l'))]) !== JSON.stringify([GH.newsItems(v), GH.gameLog(v)])) leak++;

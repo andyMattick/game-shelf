@@ -105,7 +105,7 @@
   function lenNote() {
     if (opt.gm === 'gang') { const d = JG.defaults(opt.short); $('#lenNote').textContent = `${d.rounds} rounds, about ${opt.short ? '20 to 30' : '40 to 60'} minutes. Riders show themselves in rounds ${d.reveal.join(', ')} (1 rider, then 2, 3, 4, then all of them).`; return; }
     const d = JJ.defaults(opt.k, opt.short); $('#lenNote').textContent = `${d.rounds} rounds, about ${opt.short ? '15 to 25' : '30 to 45'} minutes. Jesse shows himself in rounds ${d.reveal.join(', ')}.`;
-    $('#lawPick').querySelectorAll('button').forEach(b => { const n = +b.dataset.n, e = JJ.defaults(n, opt.short); setTip(b, `${n} lawmen`, `${n} lawmen hunt Jesse. He gets ${e.back} back trail${e.back === 1 ? '' : 's'} and ${e.fresh} fresh horses, and shows himself ${e.reveal.length} times in ${e.rounds} rounds. Online, people fill the posse first and bots fill the rest.`); });
+    $('#lawPick').querySelectorAll('button').forEach(b => { const n = +b.dataset.n, e = JJ.defaults(n, opt.short); setTip(b, `${n} lawmen`, `${n} lawmen hunt Jesse. He gets ${e.back} back trail${e.back === 1 ? '' : 's'} and ${e.fresh} double rides, and shows himself ${e.reveal.length} times in ${e.rounds} rounds. Online, people fill the posse first and bots fill the rest.`); });
   }
   // the buttons that are always there: the title screen, the top bar, the camera rail, Skip
   const STATIC_TIPS = {
@@ -255,7 +255,7 @@
   }
   // what this screen may see of the secret: with rival gangs, only its own gang's riders (JG.maskFor)
   function full() { const F = realFull(); if (!F || !RIV() || F.phase === 'over') return F; const vg = viewGang(); return vg == null ? F : JG.maskFor(F, JG.RIVALS[vg].riders); }
-  function shownState(side) { if (side === 'j') return full() || EN().strip(st()); return EN().strip(st()); }
+  function shownState(side) { if (side === 'j') return JJ.jview(full() || EN().strip(st())); return EN().strip(st()); } // an outlaw's screen never holds the posse's hidden officers
   const isPaused = () => S.paused || !!(S.mode === 'online' && S.doc && S.doc.paused);
   function canAct() {
     const g = st(); if (!g || g.phase !== 'play' || isPaused() || (R && R.busy())) return false;
@@ -359,9 +359,10 @@
     const g = st(), ui = { hover: S.hover, mine: localPieces().filter(i => (side === 'j') === (i === 0)) };
     const pub = JJ.strip(g);
     if (side !== 'j' && g.phase === 'play' && cloudOn()) { ui.cloud = JJ.possible(pub); if (ui.cloud.size > 150) ui.cloud = null; }
+    if (side === 'l' && g.lsec) ui.cops = Object.assign({}, g.lsec.at); // the posse's own hidden officers, on its own screen only
     const ls = g.sightings[g.sightings.length - 1]; if (ls && side !== 'j') { ui.lastSeen = ls.stop; ui.lastSeenText = `${ls.why === 'rob' ? 'Robbed' : 'Seen'} in round ${ls.slot}`; if (ls.why === 'show') ui.poster = ls.stop; }
     if (canAct()) {
-      if (g.turn === 0) { const o = jesseOptions(); ui.dests = o.dests; ui.sel = 0; }
+      if (g.turn === 0) { const o = jesseOptions(); ui.dests = o.dests; ui.sel = 0; if (o.s0 && o.s0.secret) { const a = o.s0.secret.pos; if (o.s0.pieces[0].tickets.b > 0) ui.backTrails = { from: a, to: JJ.BACK[a].slice(), on: !!o.plan.back }; } }
       else { ui.dests = lawDests(g.turn); ui.sel = g.turn; }
       if (S.choice) { ui.target = S.choice.to; const m = S.choice.modes[0]; const f = S.choice.from || (g.turn === 0 ? (full() || { secret: {} }).secret.pos : g.pieces[g.turn].pos); ui.path = JJRender.legPath(m.mode || m.tk, f, S.choice.to, m.via); ui.pathMode = m.tk === 'b' ? 'b' : (m.mode || m.tk); }
     } else if (S.sel != null) ui.sel = S.sel;
@@ -376,10 +377,13 @@
   }
   // Jesse: his options this leg, given the plan (back trail? fresh horses, first leg done?)
   function jesseOptions() {
-    const F = full(); if (!F) return { dests: [], plan: { back: false, fresh: false, legs: [] }, s0: null };
-    const plan = S.plan || (S.plan = { key: turnKey(), back: false, fresh: false, legs: [], bribe: null });
-    let s0 = plan.bribe ? JJ.dryBribe(F, plan.bribe) : F; for (const L of plan.legs) s0 = JJ.dryLeg(s0, L);
-    const legs = JJ.jesseLegs(s0).filter(L => plan.back ? L.tk === 'b' : L.tk !== 'b');
+    const F0 = full(); if (!F0) return { dests: [], plan: { back: false, fresh: false, legs: [] }, s0: null };
+    const F = JJ.jview(F0); // planning never rolls the real die (that needs the posse's secret)
+    const plan = S.plan || (S.plan = { key: turnKey(), back: false, fresh: false, legs: [], bribe: null, steal: false });
+    let s0 = plan.bribe ? JJ.dryBribe(F, plan.bribe) : F; if (plan.steal && !JJ.stealWhy(s0)) s0 = JJ.stealHorse(JJ.clone(s0)); for (const L of plan.legs) s0 = JJ.dryLeg(s0, L);
+    // a double ride's second leg (Andy, Dec 18): a walk plus one other kind of ride
+    const first = plan.fresh && plan.legs.length ? plan.legs[0].tk : null;
+    const legs = JJ.jesseLegs(s0, null, null, first).filter(L => plan.back ? L.tk === 'b' : L.tk !== 'b');
     const by = new Map(); for (const L of legs) { if (!by.has(L.to)) by.set(L.to, []); by.get(L.to).push(L); }
     const dests = []; for (const [to, Ls] of by) { Ls.sort((a, b) => 'whstr'.indexOf(a.mode) - 'whstr'.indexOf(b.mode)); dests.push({ to, modes: Ls.map(x => x.mode), legs: Ls }); }
     return { dests, s0, plan };
@@ -413,13 +417,14 @@
   function rideTogether() { const gs = S.gsel; if (!gs) return; const F = full(), sp = splitSet(); for (const r of myRiders()) if (F.secret.pos[r] === gs.at) sp.delete(r); setSplit(sp); S.gsel = { at: gs.at, who: myUnmoved().filter(r => F.secret.pos[r] === gs.at) }; S.gplan = null; S.choice = null; Snd.tap(); refresh(); }
   function splitUp() { const gs = S.gsel; if (!gs) return; const F = full(), sp = splitSet(), here = myRiders().filter(r => JG.onMap(F, F.secret, r) && F.secret.pos[r] === gs.at); for (const r of here) sp.add(r); setSplit(sp); S.gsel = { at: gs.at, who: myUnmoved().filter(r => F.secret.pos[r] === gs.at).slice(0, 1) }; S.gplan = null; S.choice = null; Snd.tap(); refresh(); }
   function nextRider() { const gs = S.gsel; if (!gs) return; const F = full(), un = myUnmoved().filter(r => F.secret.pos[r] === gs.at); const i = un.indexOf(gs.who[0]); S.gsel = { at: gs.at, who: [un[(i + 1) % un.length]] }; S.gplan = null; S.choice = null; Snd.tap(); refresh(); }
-  function gangPlan() { const k = turnKey() + ':' + (S.gsel ? S.gsel.at + '/' + S.gsel.who.join('') : ''); if (!S.gplan || S.gplan.key !== k) S.gplan = { key: k, back: false, fresh: false, legs: [] }; return S.gplan; }
+  function gangPlan() { const k = turnKey() + ':' + (S.gsel ? S.gsel.at + '/' + S.gsel.who.join('') : ''); if (!S.gplan || S.gplan.key !== k) S.gplan = { key: k, back: false, fresh: false, legs: [], horse: null }; return S.gplan; }
   // the rides the band can take now (the second of two with fresh horses starts where the first ends)
   function gangLegsNow() {
     const F = full(); const gs = ensureGsel(); if (!F || !gs) return [];
     const sec = F.secret, plan = gangPlan(), who = gs.who; let legs;
-    if (!plan.legs.length) legs = JG.groupLegs(F, sec, who);
-    else { const L1 = plan.legs[0]; const Ts = who.map(r => Object.assign({}, sec.tk[r], { [L1.tk]: sec.tk[r][L1.tk] - (L1.tk === 'w' ? 0 : 1), f: sec.tk[r].f - 1 })); const ncs = who.map(r => !!L1.rob || (sec.nc[r] && !STOP[L1.to].store)); legs = JG.groupLegs(F, sec, who, L1.to, Ts, ncs).filter(L => L.tk !== 'b' || Ts.every(T => T.b > 0)); }
+    const mts = who.map(r => (plan.horse ? true : JG.mtOf(sec, r))); // a stolen or bought horse rides this turn
+    if (!plan.legs.length) legs = JG.groupLegs(F, sec, who, null, null, null, mts);
+    else { const L1 = plan.legs[0]; const paid = L1.tk === 's' || L1.tk === 't' || L1.tk === 'b'; const Ts = who.map(r => Object.assign({}, sec.tk[r], { [L1.tk]: sec.tk[r][L1.tk] - (paid ? 1 : 0), f: sec.tk[r].f - 1 })); const ncs = who.map(r => !!L1.rob || (sec.nc[r] && !STOP[L1.to].store)); legs = JG.groupLegs(F, sec, who, L1.to, Ts, ncs, mts.map(m => m && (L1.tk === 'h' || L1.tk === 'b')), L1.tk); }
     return legs.filter(L => (plan.back ? L.tk === 'b' : L.tk !== 'b'));
   }
   function gangDests() { const by = new Map(); for (const L of gangLegsNow()) { if (!by.has(L.to)) by.set(L.to, []); by.get(L.to).push(L); } const out = []; for (const [to, Ls] of by) { Ls.sort((a, b) => 'whstr'.indexOf(a.mode) - 'whstr'.indexOf(b.mode)); out.push({ to, modes: Ls.map(x => x.mode), legs: Ls }); } return out; }
@@ -433,6 +438,7 @@
     const last = g.log[g.log.length - 1]; if (last && last.shown.length && g.slot === last.slot + 1 && g.phase === 'play' && side !== 'j') { const seen = {}; ui.sights = last.shown.map(sp => ({ stop: sp, slot: last.slot, k: (seen[sp] = (seen[sp] || 0) + 1) - 1 })); }
     const jc = [...g.captures].reverse().find(c => c.jesseAt); if (jc && side !== 'j' && g.gang[0].out !== 'caught' && g.phase === 'play') ui.jesseSeen = { stop: jc.jesseAt, slot: jc.slot };
     if (g.phase === 'over' && g.reveal) ui.safe = g.reveal.safe.filter(x => !JG.closedAt(g, x));
+    if (side === 'l' && g.lsec) ui.cops = Object.assign({}, g.lsec.at); // the posse's own hidden officers
     if (g.closedSafe && g.closedSafe.length) ui.closedSafe = g.closedSafe.map(c => c.at); // public: the posse found them
     if (side === 'j') {
       const F = full(); if (F && F.secret) {
@@ -441,7 +447,7 @@
       }
     }
     if (canAct()) {
-      if (g.turn === 0) { ensureGsel(); if (S.gsel) { ui.dests = gangDests(); ui.selG = S.gsel.who.map(r => 100 + r); } }
+      if (g.turn === 0) { ensureGsel(); if (S.gsel) { ui.dests = gangDests(); ui.selG = S.gsel.who.map(r => 100 + r); const F = full(), a = gangFrom(); if (F && F.secret && a && S.gsel.who.every(r => F.secret.tk[r].b > 0)) ui.backTrails = { from: a, to: JJ.BACK[a].slice(), on: !!(S.gplan && S.gplan.back) }; } }
       else { ui.dests = lawDests(g.turn); ui.sel = g.turn; }
       if (S.choice) { ui.target = S.choice.to; const m = S.choice.modes[0], f = S.choice.from || (g.turn === 0 ? gangFrom() : g.pieces[g.turn].pos); ui.path = JJRender.legPath(m.mode || m.tk, f, S.choice.to, m.via); ui.pathMode = m.tk === 'b' ? 'b' : (m.mode || m.tk); }
     } else if (S.sel != null) ui.sel = S.sel;
@@ -451,8 +457,8 @@
   function pickGang(L, rob, brk) {
     const plan = gangPlan(), leg = { to: L.to, tk: L.tk, mode: L.mode, via: L.via, rob: !!rob }; if (brk) leg.brk = true;
     if (plan.fresh && plan.legs.length === 0) { plan.legs.push(leg); S.choice = null; Snd.hoof(); refresh(); return; }
-    const legs = plan.legs.concat([leg]), who = S.gsel.who.slice(); S.gplan = null; S.choice = null;
-    commit(0, { t: 'ride', who, legs });
+    const legs = plan.legs.concat([leg]), who = S.gsel.who.slice(), horse = plan.horse; S.gplan = null; S.choice = null;
+    const act = { t: 'ride', who, legs }; if (horse) act.horse = horse; commit(0, act);
   }
   function onTapGang(h, x, y) {
     const g = st(), F = full(), sec = F.secret;
@@ -463,7 +469,7 @@
     if (h.piece != null && !lit) { showCard(h, x, y, true); return; }
     hideCard(); if (!h.stop) return;
     const stop = h.stop, plan = gangPlan();
-    if (!lit) { const w = GH.whyNotRide(GH.view(F, 'j'), S.gsel ? S.gsel.who : [], stop, plan.back); if (plan.legs.length) w.c.items.unshift({ ok: true, text: `✓ fresh horses: your second ride starts at ${plan.legs[0].to}` }); whyToast(w.title, w.c); Snd.bad(); return; }
+    if (!lit) { const w = GH.whyNotRide(GH.view(F, 'j'), S.gsel ? S.gsel.who : [], stop, plan.back); if (plan.legs.length) w.c.items.unshift({ ok: true, text: `✓ double ride: your second ride starts at ${STOP[plan.legs[0].to].name}` }); whyToast(w.title, w.c); Snd.bad(); return; }
     S.choice = { to: stop, modes: lit.legs, from: gangFrom() }; Snd.tap();
     if (lit.legs.length === 1 && !canRobHere(stop) && !canBreakHere(stop)) return pickGang(lit.legs[0], false);
     refresh();
@@ -498,12 +504,13 @@
     if (d.legs.length === 1) return commit(g.turn, { t: 'ride', to: stop, tk: d.legs[0].tk, via: d.legs[0].via });
     S.choice = { to: stop, modes: d.legs }; refresh();
   }
-  function stopInfo(id) { const s = STOP[id], g = st(); const what = [s.town ? 'town' : null, s.rail ? 'train station' : null, s.stage ? 'stage station' : null, s.bank ? (g.banks[id] ? 'bank (robbed)' : `bank (${s.bank} bag${s.bank > 1 ? 's' : ''})`) : null, s.store ? 'general store' : null, s.stables ? 'stables' : null, s.landing ? 'riverboat landing' : null, s.hideout ? 'hideout' : null].filter(Boolean); return `${id}: ${s.name}${what.length ? ' (' + what.join(', ') + ')' : ''}`; }
+  function stopInfo(id) { const s = STOP[id], g = st(); const what = [s.town ? 'town' : null, s.rail ? 'train station' : null, s.stage ? 'stage station' : null, s.bank ? (g.banks[id] ? 'bank (robbed)' : `bank (${s.bank} bag${s.bank > 1 ? 's' : ''})`) : null, s.store ? 'general store' : null, s.stables ? 'stables' : null, s.landing ? 'riverboat landing' : null, s.hideout ? 'hideout' : null].filter(Boolean); return `${s.name}${what.length ? ' (' + what.join(', ') + ')' : ''}`; }
   function pickJesse(L, rob) {
     const plan = S.plan, leg = { to: L.to, tk: L.tk, mode: L.mode, via: L.via, rob: !!rob };
     if (plan.fresh && plan.legs.length === 0) { plan.legs.push(leg); S.choice = null; Snd.hoof(); refresh(); return; }
-    const legs = plan.legs.concat([leg]), bribe = plan.bribe; S.plan = null; S.choice = null;
-    commit(0, bribe ? { t: 'ride', legs, bribe } : { t: 'ride', legs });
+    const legs = plan.legs.concat([leg]), bribe = plan.bribe, steal = plan.steal; S.plan = null; S.choice = null;
+    const act = { t: 'ride', legs }; if (bribe) act.bribe = bribe; if (steal) act.steal = true;
+    commit(0, act);
   }
 
   // ---------- acting ----------
@@ -717,10 +724,12 @@
   // the counters on screen: held back until each move's beat plays, then they tick (S.dt; synced when the board is idle)
   function shownCounts() {
     const g = st(); if (!g) return null;
-    if (!S.dt || S.dt.gid !== g.gid || !R || !R.busy()) { const F = viewSide() === 'j' ? full() : null; S.dt = { gid: g.gid, tk: g.pieces.map(p => Object.assign({}, p.tickets || {})), loot: F && F.secret && !GMODE() ? JJ.carried(F) : g.loot }; S.dsec = F && F.secret && !GMODE() ? { nc: F.secret.needClothes, nh: F.secret.needHorse } : null; }
+    if (!S.dt || S.dt.gid !== g.gid || !R || !R.busy()) { const F = viewSide() === 'j' ? full() : null; S.dt = { gid: g.gid, tk: g.pieces.map(p => Object.assign({}, p.tickets || {})), loot: F && F.secret && !GMODE() ? JJ.carried(F) : g.loot }; S.dsec = F && F.secret && !GMODE() ? { nc: F.secret.needClothes, nh: F.secret.needHorse, m: F.secret.mount !== false } : null; }
     return S.dt;
   }
   const tkSpan = (i, k, n) => `<span class="${S.tickNow.has(i + ':' + k) ? 'tick' : ''}">${n}</span>`;
+  // an outlaw's supply: stagecoach and train tickets, back trails (no horse tickets: Andy, Dec 18)
+  const jTkHTML = T => ['s', 't'].map(k => `<span class="tk"><i style="background:${MODE_COL[k]}"></i>${tkSpan(0, k, T[k])}</span>`).join('') + `<span class="tk"><i style="background:#22252b"></i>${tkSpan(0, 'b', T.b)}</span>`;
   const tkHTML = (T, i) => ['h', 's', 't'].map(k => `<span class="tk"><i style="background:${MODE_COL[k]}"></i>${i != null ? tkSpan(i, k, T[k]) : T[k]}</span>`).join('');
   function renderRiders() {
     if (GMODE()) return renderGangRiders();
@@ -731,7 +740,7 @@
       if (i === 0 && side !== 'j' && g.phase !== 'over') { // the posse sees what is public about him
         const n = g.phase === 'play' ? JJ.possible(JJ.strip(g)).size : null;
         const b = el('button', 'rc' + (g.turn === 0 ? ' turn' : ''), `<span class="sw" style="background:#1d1d22">J</span><span class="nm">Jesse${g.recog ? ' <small style="color:#a8382c">Recognized in round ' + g.recog + '</small>' : '<small>not yet seen</small>'}<small>${n != null ? `<b class="could">could be on ${n} stop${n === 1 ? '' : 's'}</b> · ` : ''}robbed ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot}${JJ.rumours(g).length ? ` (${JJ.rumours(g).length} rumour${JJ.rumours(g).length > 1 ? 's' : ''})` : ''} · back ${tkSpan(0, 'b', p.tickets.b)} · fresh ${tkSpan(0, 'f', p.tickets.f)}</small></span>`);
-        b.dataset.pi = 0; setTip(b, 'Jesse James', `${v ? Help.jesseStatus(v).text + '. ' : ''}Back trails left (${p.tickets.b}): each hides how he travelled one round. Fresh horses left (${p.tickets.f}): each lets him ride twice in one turn. Tap to fly to where he was last seen.`);
+        b.dataset.pi = 0; setTip(b, 'Jesse James', `${v ? Help.jesseStatus(v).text + '. ' : ''}Back trails left (${p.tickets.b}): secret trails to a nearby town the posse can't see. Double rides left (${p.tickets.f}): on foot plus one other ride in one turn. Tap to fly to where he was last seen.`);
         b.onclick = () => { const ls = g.sightings[g.sightings.length - 1]; if (ls) R.flyTo(ls.stop, 2.4); else toast('Nobody has seen him yet. The red marks are where he could be.'); };
         box.appendChild(b); return;
       }
@@ -740,7 +749,7 @@
       const sub = i === 0 ? `💰 ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot} carried · back ${tkSpan(0, 'b', p.tickets.b)} · fresh ${tkSpan(0, 'f', p.tickets.f)}` : tkHTML(p.tickets, i);
       const b = el('button', 'rc' + (isTurn ? ' turn' : '') + (moved ? ' done' : ''), `<span class="sw" style="background:${col}">${moved ? '✓' : (i === 0 ? 'J' : i)}</span><span class="nm">${esc(i === 0 ? 'Jesse James' : p.short)}${mine.includes(i) && who && who.name ? ` <small>${esc(who.bot ? 'bot' : who.name)}${isTurn ? ' · your move' : ''}</small>` : `<small>${who && who.bot ? 'bot' : esc(who ? who.name : '')}</small>`}<small>${sub}</small></span>`);
       b.dataset.pi = i; let stx = ''; if (v && g.phase === 'play') { try { stx = (i === 0 ? Help.jesseStatus(v) : Help.lawStatus(v, i)).text + '. '; } catch (e) { /* */ } }
-      setTip(b, i === 0 ? 'You, Jesse James' : `${p.short}${who && who.bot ? ' (bot)' : ''}`, i === 0 ? `${stx}Tap to fly to your stop.` : `${stx}The coloured squares are his horse, stagecoach and train tickets; tickets he spends go to Jesse. Tap to fly to him.${who && who.bot ? ' Hover him on the map (or press and hold) to see where he will likely ride next.' : ''}`);
+      setTip(b, i === 0 ? 'You, Jesse James' : `${p.short}${who && who.bot ? ' (bot)' : ''}`, i === 0 ? `${stx}Tap to fly to your stop.` : `${stx}The coloured squares are his horse, stagecoach and train tickets. Tap to fly to him.${who && who.bot ? ' Hover him on the map (or press and hold) to see where he will likely ride next.' : ''}`);
       b.onclick = () => { S.sel = i; const pos = i === 0 ? (full() && full().secret ? full().secret.pos : null) : p.pos; if (pos) R.flyTo(pos, 2.4); refresh(); };
       box.appendChild(b);
     });
@@ -751,11 +760,11 @@
     const side = viewSide();
     if (g.phase === 'over') { hint.innerHTML = esc(g.reason); return; }
     if (side === 'j' && full()) { panel.appendChild(jesseStatus()); if (g.turn === 0 && canAct()) { const wc = wantedBox(Help.wantedCard(hv())); if (wc) panel.appendChild(wc); } }
-    if (!canAct()) { hint.innerHTML = esc(defaultCap()) + (side === 'l' && g.recog ? `<small>He was recognized in round ${g.recog}: until he gets new clothes he can't take the train or stagecoach, and until he steals a horse every horse ride shows a direction. The posse isn't told when he does.</small>` : ''); return; }
+    if (!canAct()) { hint.innerHTML = esc(defaultCap()) + (side === 'l' && g.recog ? `<small>He was recognized in round ${g.recog}: until he gets new clothes he can't take the train or stagecoach, and until he changes horses every horse ride shows a direction. The posse isn't told when he does.</small>` : ''); return; }
     if (g.turn === 0) {
       const o = jesseOptions(), plan = o.plan, F0 = plan.bribe ? JJ.dryBribe(full(), plan.bribe) : full(), T = F0.pieces[0].tickets;
       const hidden = F0.secret.hide && g.opts.reveal.includes(g.slot + plan.legs.length);
-      hint.innerHTML = plan.fresh && plan.legs.length ? `Fresh horses: pick your second ride from ${plan.legs[0].to}.` : `Your move. Tap a lit stop.<small>${g.opts.reveal.includes(g.slot + plan.legs.length) ? (hidden ? '<b>This is a show-yourself round, but your friend hides you: no poster.</b> ' : '<b>This round you show yourself.</b> ') : ''}${plan.bribe ? `<b>Bribe paid when you ride: ${esc(JJ.BRIBES[plan.bribe].short)} (${JJ.BRIBES[plan.bribe].cost} bag${JJ.BRIBES[plan.bribe].cost > 1 ? 's' : ''}).</b> ` : ''}The ring's colour is how you get there (key above).</small>`;
+      hint.innerHTML = plan.fresh && plan.legs.length ? `Double ride: now your second ride from ${esc(STOP[plan.legs[0].to].name)}: ${plan.legs[0].tk === 'w' ? 'any ride but on foot (horse, stagecoach, train, riverboat or a back trail)' : 'on foot (a double ride is a walk plus one other ride)'}.` : `Your move. Tap a lit stop.<small>${g.opts.reveal.includes(g.slot + plan.legs.length) ? (hidden ? '<b>This is a show-yourself round, but your friend hides you: no poster.</b> ' : '<b>This round you show yourself.</b> ') : ''}${plan.bribe ? `<b>Bribe paid when you ride: ${esc(JJ.BRIBES[plan.bribe].short)} (${JJ.BRIBES[plan.bribe].cost} bag${JJ.BRIBES[plan.bribe].cost > 1 ? 's' : ''}).</b> ` : ''}The ring's colour is how you get there (key above).</small>`;
       const row = el('div', 'opts tricks');
       // each trick says what it does under its name; a greyed one says why instead, and a tap lists its checklist
       const v0 = plan.bribe ? Help.view(F0, 'j') : hv(), vs = Help.view(o.s0 || full(), 'j');
@@ -767,29 +776,33 @@
       };
       const bt = Help.trickTip(v0, 'back', { on: plan.back }), ft = Help.trickTip(v0, 'fresh', { on: plan.fresh, firstDone: plan.legs.length > 0 });
       tg('<span class="sw" style="background:#22252b"></span>', bt, plan.back, T.b <= 0 && !plan.back, () => { plan.back = !plan.back; S.choice = null; refresh(); }, 'backBtn', () => ['Back trail', Help.backChecklist(v0)]);
-      tg('<span class="sw fh">🐎</span>', ft, plan.fresh, (T.f <= 0 || g.slot + 1 > g.opts.rounds || plan.legs.length > 0) && !plan.fresh, () => { if (plan.legs.length) { plan.legs = []; } plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Fresh horses', Help.freshChecklist(v0, plan.legs.length > 0)]);
-      if (plan.legs.length) tg('', { title: 'Undo first ride', sub: `Pick again from your stop`, text: `Takes back your first ride (to ${plan.legs[0].to}) so you can pick it again. Fresh horses stays on.` }, false, false, () => { plan.legs = []; S.choice = null; refresh(); }, 'undoBtn');
+      tg('<span class="sw fh">🚶+</span>', ft, plan.fresh, (T.f <= 0 || g.slot + 1 > g.opts.rounds || plan.legs.length > 0) && !plan.fresh, () => { if (plan.legs.length) { plan.legs = []; } plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Double ride', Help.freshChecklist(v0, plan.legs.length > 0)]);
+      if (plan.legs.length) tg('', { title: 'Undo first ride', sub: `Pick again from your stop`, text: `Takes back your first ride (to ${STOP[plan.legs[0].to].name}) so you can pick it again. Double ride stays on.` }, false, false, () => { plan.legs = []; S.choice = null; refresh(); }, 'undoBtn');
       panel.appendChild(row);
+      if (plan.fresh && !plan.legs.length) panel.appendChild(el('div', 'note dbl', '<b>Double ride:</b> 🚶 on foot + one other ride, in either order: 🚶→🐎 🚶→🚌 🚶→🚂 🚶→⛴ 🚶→🌲, or 🐎/🚌/🚂/⛴/🌲→🚶. Never two trains, two stagecoaches or two horse rides.'));
+      // a horse (Andy, Dec 18): at stables, on foot or on a horse the posse knows, steal one (witnesses) or buy one (quiet)
+      const hr = horseRow(plan); if (hr) panel.appendChild(hr);
       // bribes (Andy, Dec 14): what a bag buys at the stop you start on; one tap shows the cost, a second confirms
       const bribeBox = bribeRow(plan); if (bribeBox) panel.appendChild(bribeBox);
       if (S.choice) {
         const c = el('div', 'opts'), bank = STOP[S.choice.to].bank && !g.banks[S.choice.to] && !plan.legs.some(l => l.to === S.choice.to);
-        c.appendChild(el('div', '', `<b>To ${S.choice.to}, ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
+        c.appendChild(el('div', '', `<b>To ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
         for (const L of S.choice.modes) {
           const word = (L.tk === 'b' ? 'Back trail: ' : '') + MODE_WORD[L.mode] + (L.mode === 'h' && L.via ? ' (2 trails)' : ''), mt = Help.modeTip(vs, 0, L);
           const b = el('button', 'opt two', `<span class="sw" style="background:${MODE_COL[L.tk === 'b' ? 'b' : L.mode]}"></span><span class="lab">${esc(word)}<small>${esc(mt.sub)}</small></span>`); setTip(b, word, mt.text); b.onclick = () => pickJesse(L, false); c.appendChild(b);
-          if (bank) { const n = STOP[S.choice.to].bank, b2 = el('button', 'opt two', `<span class="lab">💰 ${esc(word)} and rob the bank (+${n})<small>+${n} loot · the posse is told</small></span>`); b2.style.background = '#f6e3b0'; setTip(b2, `${word} and rob the bank`, `${mt.text} Then rob the bank: +${n} bag${n > 1 ? 's' : ''} of loot. The telegraph tells the posse which bank, you are recognized again, every lawman gets a free ticket of each kind, and your next two rides show their direction (except a back trail).`); b2.onclick = () => pickJesse(L, true); c.appendChild(b2); }
+          if (bank) { const n = STOP[S.choice.to].bank, nc = (g.cops && g.cops.n) || 0, b2 = el('button', 'opt two', `<span class="lab">💰 ${esc(word)} and rob the bank (+${n})<small>+${n} loot · 🎲 a 6 catches you${nc ? ` · ${nc} officer${nc > 1 ? 's' : ''} hidden somewhere` : ''}</small></span>`); b2.style.background = '#f6e3b0'; setTip(b2, `${word} and rob the bank`, `${mt.text} Then rob the bank: +${n} bag${n > 1 ? 's' : ''} of loot. A die is rolled: a 6 and you're caught in the act (the posse wins). Each officer the posse hid in this bank widens it: 1 officer 5–6, 2 officers 4–6, 3 officers 3–6. ${nc ? `The posse has hidden ${nc} officer${nc > 1 ? 's' : ''} somewhere; you can't know where.` : 'The posse has hidden no officers yet.'} If you get away, the telegraph tells the posse which bank, you are recognized again, every lawman gets a free ticket of each kind, and your next two rides show their direction (except a back trail).`); b2.onclick = () => pickJesse(L, true); c.appendChild(b2); }
         }
         if (STOP[S.choice.to].bank && !bank) { const rc = Help.robChecklist(v0, S.choice.to), rw = plan.legs.some(l => l.to === S.choice.to) && rc.ok ? 'you were already here on your first ride: a bank is robbed on one ride only' : (rc.first || '✗ not now').replace(/^✗ /, ''); const b3 = el('button', 'opt two off', `<span class="lab">💰 Rob the bank<small>${esc(g.banks[S.choice.to] ? `Robbed in round ${g.banks[S.choice.to]}` : rw)}</small></span>`); b3.setAttribute('aria-disabled', 'true'); b3.id = 'robOff'; setTip(b3, 'Rob the bank', 'Ending a ride in a bank town you may rob it once, for loot. The posse is told which bank.', rw.charAt(0).toUpperCase() + rw.slice(1)); b3.onclick = () => { whyToast(`Rob the bank at ${STOP[S.choice.to].name}`, Help.robChecklist(hv(), S.choice.to)); Snd.bad(); }; c.appendChild(b3); }
-        if (bank) c.appendChild(el('div', 'note', 'Robbing a bank adds to your loot, but the telegraph tells the posse where it happened, you are recognized again, every lawman gets a free ticket of each kind, and your next two rides show their direction (except a back trail).')).style.flexBasis = '100%';
+        if (bank) c.appendChild(el('div', 'note', `Robbing a bank adds to your loot. 🎲 A die decides if you're caught in the act: a 6, or wider if the posse hid officers in this bank (${(g.cops && g.cops.n) || 0} of ${g.opts.cops == null ? 3 : g.opts.cops} are hidden somewhere). If you get away, the telegraph tells the posse where, you are recognized again, every lawman gets a free ticket of each kind, and your next two rides show their direction.`)).style.flexBasis = '100%';
         panel.appendChild(c);
       } else panel.appendChild(optionsBox(0, Help.view(o.s0 || full(), 'j'), { back: plan.back }));
       return;
     }
     const p = g.pieces[g.turn];
-    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket (spent tickets go to Jesse). 👁 Jesse sees every lawman: his stop and his tickets.${g.recog ? ` He was recognized in round ${g.recog}: until he gets new clothes, no train or stagecoach; until he steals a horse, his horse rides show a direction. You aren't told when he does.` : ''}</small>`;
+    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket. 👁 Jesse sees every lawman: his stop and his tickets (not your hidden officers).${g.recog ? ` He was recognized in round ${g.recog}: until he gets new clothes, no train or stagecoach; until he changes horses, his horse rides show a direction. You aren't told when he does.` : ''}</small>`;
+    { const cb = copRow(g.turn); if (cb) panel.appendChild(cb); }
     if (S.choice) {
-      const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${S.choice.to}, ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
+      const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
       for (const L of S.choice.modes) { const mt = Help.modeTip(hv(), g.turn, L), b = el('button', 'opt two', `<span class="sw" style="background:${MODE_COL[L.tk]}"></span><span class="lab">${MODE_WORD[L.tk]}<small>${esc(mt.sub)}</small></span>`); setTip(b, MODE_WORD[L.tk], mt.text); b.onclick = () => { S.choice = null; commit(g.turn, { t: 'ride', to: L.to, tk: L.tk, via: L.via }); }; c.appendChild(b); }
       panel.appendChild(c);
     } else panel.appendChild(optionsBox(g.turn, hv()));
@@ -799,9 +812,9 @@
   function bribeRow(plan) {
     const F = full(), g = st(); if (!F || !F.secret || g.opts.bribes === false || plan.legs.length) return null;
     const have = JJ.carried(F); if (!have && !plan.bribe) return null;
-    const list = JJ.bribeChoices(F).filter(c => JJ.BRIBES[c.kind].ok(F.secret.pos)); if (!list.length) return null;
+    const list = JJ.bribeChoices(F).filter(c => c.kind !== 'horse' && JJ.BRIBES[c.kind].ok(F.secret.pos)); if (!list.length) return null;
     const box = el('div', 'opts bribes'), v = hv(); box.id = 'bribeBox';
-    box.appendChild(setTip(el('div', 'bh', `💵 Bribes at ${F.secret.pos} ${esc(STOP[F.secret.pos].name)} · you carry ${have} bag${have === 1 ? '' : 's'}`), 'Bribes', `A bag of loot buys help here, before you ride. ${Help.RUMOUR_NOTE}`));
+    box.appendChild(setTip(el('div', 'bh', `💵 Bribes at ${esc(STOP[F.secret.pos].name)} · you carry ${have} bag${have === 1 ? '' : 's'}`), 'Bribes', `A bag of loot buys help here, before you ride. ${Help.RUMOUR_NOTE}`));
     for (const c of list) {
       const on = plan.bribe === c.kind, t = Help.bribeTip(v, c.kind, { on }), off = !c.ok && !on, other = plan.bribe && !on;
       const b = el('button', 'opt two' + (off || other ? ' off' : ''), `<span class="sw fh">${JJ.BRIBES[c.kind].icon}</span><span class="lab">${esc(JJ.BRIBES[c.kind].name)}<small>${esc(other ? 'One bribe a turn' : t.sub)}</small></span>`); b.id = 'bribe-' + c.kind;
@@ -810,18 +823,61 @@
       b.onclick = () => {
         if (on) { plan.bribe = null; S.choice = null; Snd.tap(); refresh(); toast('Bribe taken back: you keep your bags.'); return; }
         if (off || other) { whyToast(JJ.BRIBES[c.kind].name, { items: [{ ok: false, text: '✗ ' + (other ? 'one bribe a turn: take the other back first' : c.why) }] }); Snd.bad(); return; }
-        bribeConfirm(c.kind, () => { plan.bribe = c.kind; plan.back = false; S.choice = null; Snd.tap(); refresh(); });
+        bribeConfirm(c.kind, () => { plan.bribe = c.kind; plan.back = false; plan.steal = false; S.choice = null; Snd.tap(); refresh(); });
       };
       box.appendChild(b);
     }
     return box;
+  }
+  // Andy, Dec 18: horses. At stables, on foot or on a horse the posse knows: steal one (free, but witnesses tell the
+  // posse "a horse was stolen near <town>") or buy one (1 bag, nobody tells). Shown before the ride, like a bribe.
+  function horseRow(plan) {
+    const F = full(), g = st(); if (!F || !F.secret || plan.legs.length) return null;
+    const sec = F.secret, at = sec.pos; if (!STOP[at].stables || !JJ.horseNeed(sec)) return null;
+    const box = el('div', 'opts bribes horses'); box.id = 'horseBox';
+    const near = STOP[JJ.REGION[at]].name, have = JJ.carried(F), buyC = JJ.bribeChoices(F).find(c => c.kind === 'horse');
+    box.appendChild(setTip(el('div', 'bh', `🐎 Stables at ${esc(STOP[at].name)} · ${sec.mount ? 'the posse knows your horse' : 'you are on foot'}`), 'A horse', 'On a horse you ride up to two trails a turn, free, until you leave it (on foot, coach, train or riverboat). On foot you only walk one trail. Steal one here (free, but witnesses report it) or buy one (1 bag, nobody reports it).'));
+    const on = !!plan.steal, b = el('button', 'opt two', `<span class="sw fh">🐎</span><span class="lab">${on ? 'Stealing a horse ✓' : 'Steal a horse'}<small>${on ? 'Tap to take it back' : `Free · witnesses: "stolen near ${esc(near)}"`}</small></span>`); b.id = 'stealBtn';
+    b.setAttribute('aria-pressed', on); setTip(b, 'Steal a horse', `Free. You ride off on it this turn. Witnesses tell the posse a horse was stolen near ${near}, so they learn you started this round near there. ${sec.mount ? 'It also gets rid of the horse they know.' : ''}`);
+    b.onclick = () => { if (plan.bribe === 'horse') plan.bribe = null; plan.steal = !plan.steal; S.choice = null; Snd.tap(); refresh(); if (plan.steal) toast(`You steal a horse: ride it now (tan rings, up to two trails). Witnesses will report it near ${near}.`); };
+    box.appendChild(b);
+    if (g.opts.bribes !== false) {
+      const onB = plan.bribe === 'horse', okB = buyC && buyC.ok, b2 = el('button', 'opt two' + (!okB && !onB ? ' off' : ''), `<span class="sw fh">💵</span><span class="lab">${onB ? 'Buying a horse ✓' : 'Buy a horse'}<small>${onB ? 'Tap to take it back' : okB ? `1 bag · nobody tells · you carry ${have}` : esc((buyC && buyC.why) || 'not now')}</small></span>`); b2.id = 'bribe-horse';
+      b2.setAttribute('aria-pressed', onB); if (!okB && !onB) b2.setAttribute('aria-disabled', 'true'); setTip(b2, 'Buy a horse', `${Help.BRIBE_WHAT.horse} Costs 1 bag (you carry ${have}).`, !okB && !onB ? (buyC && buyC.why) : null);
+      b2.onclick = () => { if (onB) { plan.bribe = null; refresh(); return; } if (!okB) { whyToast('Buy a horse', { items: [{ ok: false, text: '✗ ' + ((buyC && buyC.why) || 'not now') }] }); Snd.bad(); return; } bribeConfirm('horse', () => { plan.bribe = 'horse'; plan.steal = false; S.choice = null; Snd.tap(); refresh(); }); };
+      box.appendChild(b2);
+    }
+    return box;
+  }
+  // Andy, Dec 18: hidden officers. On a lawman's move the posse may hide an officer in any open bank (a stagecoach ticket,
+  // 3 a game, one a round). It doesn't use his ride. Jesse only learns how many, never where, until a robbery meets one.
+  function copRow(pi) {
+    const g = st(); if (!g || !g.lsec) return null; const max = g.opts.cops == null ? 3 : g.opts.cops; if (!max) return null;
+    const isPlace = GMODE() ? (x => JG.jobOpen(g, x)) : (x => !!STOP[x].bank && !g.banks[x]);
+    const why = JJ.copWhy(g, pi, null, isPlace), n = (g.cops && g.cops.n) || 0;
+    const box = el('div', 'opts cops'); box.id = 'copBox';
+    const b = el('button', 'opt two' + (why ? ' off' : ''), `<span class="sw fh">🕵</span><span class="lab">Hide an officer<small>${why ? esc(why[0].toUpperCase() + why.slice(1)) : `1 stagecoach ticket · ${max - n} of ${max} left`}</small></span>`); b.id = 'copBtn';
+    setTip(b, 'Hide an officer', `Put a plain-clothes officer in a ${GMODE() ? 'bank, express train or stagecoach job' : 'bank'}. Every robbery rolls a die: a 6 catches the robber. Each officer waiting there widens it: 1 officer 5–6, 2 officers 4–6, 3 officers 3–6. The outlaws see how many you've hidden, never where. Costs ${g.pieces[pi].short} a stagecoach ticket; it doesn't use his ride. ${max} a game, one a round.`, why);
+    b.onclick = () => { if (why) { whyToast('Hide an officer', { items: [{ ok: false, text: '✗ ' + why }] }); Snd.bad(); return; } copSheet(pi, isPlace); };
+    box.appendChild(b);
+    if (n) box.appendChild(el('div', 'note', `🕵 Your officers: ${Object.entries(g.lsec.at).filter(([, k]) => k > 0).map(([s0, k]) => `${esc(STOP[s0].name)}${k > 1 ? ' ×' + k : ''}${(GMODE() ? !JG.jobOpen(g, +s0) : g.banks[s0]) ? ' (robbed)' : ''}`).join(', ')}. Only the posse sees this.`));
+    return box;
+  }
+  function copSheet(pi, isPlace) {
+    const g = st(), pub = EN().strip(g);
+    let P = null; try { P = GMODE() ? JG.possible(pub).gang : JJ.possible(pub); } catch (e) { P = null; }
+    const places = (GMODE() ? g.jobs.map(j => j.stop) : JJ.BANKS).filter(x => isPlace(x) && JJ.copsAt(g, x) < JJ.COPS.per);
+    const near = x => { if (!P) return 0; let w = 0; for (const [y, m] of P) if (JJ.D[y][x] <= 2) w += m; return w; };
+    places.sort((a, b) => near(b) - near(a) || STOP[a].name.localeCompare(STOP[b].name));
+    const o = overlay(`<div class="sheet copSheet"><h2>🕵 Hide an officer</h2><p>Pick a ${GMODE() ? 'job' : 'bank'}. A robbery there is caught on a wider roll of the die. ${g.pieces[pi].short} pays a stagecoach ticket. The outlaws learn only that one more officer is hidden somewhere.</p><div class="copList">${places.map(x => { const k = JJ.copsAt(g, x), w = near(x); return `<button class="opt two" data-cop="${x}"><span class="lab">${esc(STOP[x].name)}${k ? ` · ${k} already` : ''}<small>${w > 0.005 ? `outlaws could be close (${Math.round(Math.min(1, w / (GMODE() ? Math.max(1, JG.possible(pub).n) : 1)) * 100)}% of the marks within 2 rides)` : 'nobody likely nearby'} · caught on ${JJ.caughtFrom(k + 1)}–6</small></span></button>`; }).join('')}</div><div class="ends"><button class="btn ghost" data-close>Not now</button></div></div>`);
+    for (const b of o.querySelectorAll('[data-cop]')) b.onclick = () => { closeOverlay(o); commit(pi, { t: 'cop', at: +b.dataset.cop }); };
   }
   function bribeConfirm(kind, yes) {
     const F = full(), B = JJ.BRIBES[kind], have = JJ.carried(F), after = have - B.cost, near = STOP[JJ.REGION[F.secret.pos]].name, rk = JJ.rankOf(after), g = st();
     const o = overlay(`<div class="sheet bribeSheet"><h2>${B.icon} ${esc(B.name)}?</h2><p>${esc(Help.BRIBE_WHAT[kind])}</p>
       <div class="bagsRow" style="display:flex;gap:8px;margin:8px 0"><div style="flex:1;background:#2b1d12;color:#ffe9a8;border-radius:10px;padding:8px 10px"><b style="font:400 28px var(--disp)">${B.cost}</b> <small>bag${B.cost > 1 ? 's' : ''} it costs</small></div><div style="flex:1;background:#fbf3df;border-radius:10px;padding:8px 10px"><b style="font:400 28px var(--disp)">${have} → ${after}</b> <small>bags you carry</small></div></div>
       <p><b>If you get away:</b> ${esc(rk.name)}${after < g.opts.lootGoal && have >= g.opts.lootGoal ? ` · <b style="color:#a8382c">below the ${g.opts.lootGoal} bags a hideout needs</b>` : ''}.</p>
-      <p class="luck" style="border:2px solid #a8382c;border-radius:10px;padding:6px 10px;background:#f6d6cc"><b>The rumour:</b> the posse's telegraph will say "money changed hands near ${esc(near)}". They learn you started this round near ${esc(near)}, not which bribe.</p>
+      ${B.silent ? '<p class="luck" style="border:2px solid #3f9a58;border-radius:10px;padding:6px 10px;background:#dff0df"><b>No rumour:</b> nobody reports a horse you paid for. The posse isn\'t told.</p>' : `<p class="luck" style="border:2px solid #a8382c;border-radius:10px;padding:6px 10px;background:#f6d6cc"><b>The rumour:</b> the posse's telegraph will say "money changed hands near ${esc(near)}". They learn you started this round near ${esc(near)}, not which bribe.</p>`}
       <p><small>You pay when you ride. Tap the button again before you ride to take it back.</small></p>
       <div class="ends"><button class="btn ghost" data-close>Not now</button><button class="btn go" id="payBribe">Pay ${B.cost} bag${B.cost > 1 ? 's' : ''}</button></div></div>`);
     o.querySelector('#payBribe').onclick = () => { closeOverlay(o); yes(); };
@@ -835,7 +891,7 @@
     box.appendChild(setTip(el('div', 'rh', `${esc(rideHeading(who, k, list.length))}. Tap one, or any lit stop:`), 'Best rides', tipText + ' Show all lists every ride you can take this turn (one line for each lit stop on the map).'));
     box.appendChild(el('div', 'rnote', RIDE_NOTE));
     for (const x of list.slice(0, k)) {
-      const b = el('button', x.kind, esc(x.text)); b.dataset.to = x.to; b.dataset.sheet = 'no'; setTip(b, `Ride to ${x.to} ${STOP[x.to].name}`, `${x.text}. Tap to ride there now.`);
+      const b = el('button', x.kind, esc(x.text)); b.dataset.to = x.to; b.dataset.sheet = 'no'; setTip(b, `Ride to ${STOP[x.to].name}`, `${x.text}. Tap to ride there now.`);
       b.onclick = () => onPick(x);
       b.onpointerenter = () => { S.hover = x.to; refresh(true); }; b.onpointerleave = () => { S.hover = null; refresh(true); };
       box.appendChild(b);
@@ -855,16 +911,17 @@
     });
   }
   function jesseStatus() {
-    const F = full(), g = st(), C = shownCounts(), T = C.tk[0], box = el('div', 'status'), sec = S.dsec && R && R.busy() ? { needClothes: S.dsec.nc, needHorse: S.dsec.nh } : F.secret; box.id = 'jStatus';
+    const F = full(), g = st(), C = shownCounts(), T = C.tk[0], box = el('div', 'status'), sec = S.dsec && R && R.busy() ? { needClothes: S.dsec.nc, needHorse: S.dsec.nh, mount: S.dsec.m } : F.secret; box.id = 'jStatus';
     const have = C.loot, rk = JJ.rankOf(have), nx = JJ.nextRank(have), spent = (F.secret.spent || 0);
     const lootT = tipA('💰 Loot and your rank', `You carry ${have} bag${have === 1 ? '' : 's'}${spent ? ` (${spent} spent on bribes)` : ''}: if you get away now, "${rk.name}". ${nx ? `${nx.need} more for "${nx.rank.name}". ` : ''}Ranks: 0–1 bags Got away with his skin, 2–3 A clean getaway, 4–5 A famous getaway, 6+ Legend of the border. Rob banks (the $ stops) for loot. With ${g.opts.lootGoal} bags, ride into a hideout (the dark huts) and you escape at once.`);
     const clothesT = sec.needClothes ? tipA('🧥 Clothes: recognized', 'Wanted posters at the stations: no train or stagecoach (back trails included) until you end a ride at a general store (purple 🧥). The posse is not told when you do.') : tipA('🧥 Clothes', 'Nobody knows your clothes: trains and stagecoaches are open to you.');
-    const horseT = sec.needHorse ? tipA('🐎 Horse: known', 'The posse knows your horse: each horse ride shows a rough direction in your log until you end a ride at stables (brown 🐎). A back trail still hides it.') : tipA('🐎 Horse', 'Nobody knows your horse: horse rides show no direction.');
-    const tixT = tipA('Your tickets', `Horse ${T.h}, stagecoach ${T.s}, train ${T.t}. A ride by horse, stagecoach or train uses one; on foot is free. Tickets the posse spends come to you.`);
+    const horseT = !sec.mount ? tipA('🚶 On foot', 'No horse: you walk one trail a turn (or take a stagecoach, train or the riverboat). Get a horse at stables (brown 🐎): steal one (free, but witnesses tell the posse the town nearest) or buy one (1 bag, nobody tells).') : sec.needHorse ? tipA('🐎 On a known horse', 'The posse knows your horse: each horse ride shows a rough direction in your log until you change horses at stables (steal or buy) or leave it. A back trail never shows a direction.') : tipA('🐎 On a horse', 'You ride up to two trails a turn, free, as long as you keep it. Going on foot, by stagecoach, train or riverboat leaves it behind: then you need stables to get another.');
+    const tixT = tipA('Your tickets', `Stagecoach ${T.s}, train ${T.t}, back trails ${T.b}, double rides ${T.f}. Every outlaw starts with 2 stagecoach, 1 train and 2 back trails. Walking, your own horse and the riverboat are free. The posse's spent tickets never come to you.`);
+    const nCops = (g.cops && g.cops.n) || 0, maxC = g.opts.cops == null ? 3 : g.opts.cops, copT = tipA('🕵 Hidden officers', `The posse has hidden ${nCops} of its ${maxC} officers in banks. You can't see where. Every robbery rolls a die: a 6 catches you; each officer waiting in that bank widens it (1: 5–6, 2: 4–6, 3: 3–6).`);
     box.innerHTML = `<span class="chip loot"${lootT}>💰 ${S.tickNow.has('loot') ? `<span class="tick">${C.loot}</span>` : C.loot} bag${C.loot === 1 ? '' : 's'}<span class="rk">${esc(rk.name)}${nx ? ` · ${nx.need} more: ${esc(nx.rank.name)}` : ''}</span></span>` +
       `<span class="chip clothes ${sec.needClothes ? 'bad' : 'good'}"${clothesT}>🧥 <span class="${sec.needClothes ? 'x' : ''}">clothes</span>${sec.needClothes ? ': find a store' : ''}</span>` +
-      `<span class="chip horse ${sec.needHorse ? 'bad' : 'good'}"${horseT}>🐎 <span class="${sec.needHorse ? 'x' : ''}">horse</span>${sec.needHorse ? ': find stables' : ''}</span>` +
-      `<span class="chip tix"${tixT}>${tkHTML(T, 0)}</span>` + (have >= g.opts.lootGoal ? `<span class="chip good"${tipA('Escape!', `You carry the ${g.opts.lootGoal} bags a hideout needs. End a ride on a hideout (the dark huts) and you win at once, ranked by the bags you carry. Or rob more first for a higher rank.`)}>A hideout is open to you</span>` : '');
+      `<span class="chip horse ${!sec.mount ? 'foot' : sec.needHorse ? 'bad' : 'good'}"${horseT}>${!sec.mount ? '🚶 <b>on foot</b>: stables for a horse' : sec.needHorse ? '🐎 <span class="x">known horse</span>' : '🐎 on a horse'}</span>` +
+      `<span class="chip tix"${tixT}>${jTkHTML(T)}</span>` + (maxC ? `<span class="chip cops"${copT}>🕵 ${nCops}/${maxC}</span>` : '') + (have >= g.opts.lootGoal ? `<span class="chip good"${tipA('Escape!', `You carry the ${g.opts.lootGoal} bags a hideout needs. End a ride on a hideout (the dark huts) and you win at once, ranked by the bags you carry. Or rob more first for a higher rank.`)}>A hideout is open to you</span>` : '');
     return box;
   }
   // Andy, Dec 14 (#20): being seen, in plain words, where you decide: each errand, where, what happens until then, and
@@ -884,7 +941,7 @@
     const moved = p.moved === g.slot && g.turn !== i, isTurn = g.turn === i && g.phase === 'play';
     const b = el('button', 'rc' + (isTurn ? ' turn' : '') + (moved ? ' done' : ''), `<span class="sw" style="background:${p.color}">${moved ? '✓' : i}</span><span class="nm">${esc(p.short)}<small>${tkHTML(p.tickets, i)}</small></span>`);
     b.dataset.pi = i; let stx = ''; const v = hv(); if (v && g.phase === 'play') { try { stx = GH.lawStatus(v, i).text + '. '; } catch (e) { /* */ } }
-    setTip(b, `${p.short}${who && who.bot ? ' (bot)' : ''}`, `${stx}The coloured squares are his horse, stagecoach and train tickets; tickets he spends go to Jesse. Tap to fly to him.`);
+    setTip(b, `${p.short}${who && who.bot ? ' (bot)' : ''}`, `${stx}The coloured squares are his horse, stagecoach and train tickets. Tap to fly to him.`);
     b.onclick = () => { S.sel = i; R.flyTo(p.pos, 2.4); refresh(); };
     return b;
   }
@@ -917,6 +974,32 @@
     }
     for (let i = 1; i < g.pieces.length; i++) box.appendChild(lawChip(i));
   }
+  // Andy, Dec 18: horses for a band at stables (steal: witnesses report it; buy: a bag each, quietly), and sharing gold
+  function gangHorseRow(F, gs, plan) {
+    const sec = F.secret; if (plan.legs.length || !STOP[gs.at].stables) return null;
+    const need = gs.who.filter(r => JG.needsHorse(sec, r)); if (!need.length) return null;
+    const box = el('div', 'opts bribes horses'); box.id = 'horseBox';
+    box.appendChild(el('div', 'bh', `🐎 Stables at ${esc(STOP[gs.at].name)} · ${esc(GH.names(st(), need))} ${need.length === 1 ? 'needs' : 'need'} a horse`));
+    for (const how of ['steal', 'buy']) {
+      const why = JG.horseWhy(F, sec, gs.who, how), on = plan.horse === how;
+      const b = el('button', 'opt two' + (why && !on ? ' off' : ''), `<span class="sw fh">${how === 'steal' ? '🐎' : '💵'}</span><span class="lab">${on ? (how === 'steal' ? 'Stealing ✓' : 'Buying ✓') : how === 'steal' ? 'Steal horses' : 'Buy horses'}<small>${on ? 'Tap to take it back' : why ? esc(why) : how === 'steal' ? `Free · witnesses report it near ${esc(STOP[JJ.REGION[gs.at]].name)}` : `${need.length} bag${need.length > 1 ? 's' : ''} · nobody tells`}</small></span>`); b.id = how === 'steal' ? 'stealBtn' : 'bribe-horse';
+      b.setAttribute('aria-pressed', on); setTip(b, how === 'steal' ? 'Steal horses' : 'Buy horses', how === 'steal' ? 'Free, but witnesses tell the posse horses were stolen near the town nearest these stables.' : 'Each rider who needs a horse pays a bag of what they carry. Nobody reports a horse you paid for.', why && !on ? why : null);
+      b.onclick = () => { if (why && !on) { whyToast(b.textContent, { items: [{ ok: false, text: '✗ ' + why }] }); Snd.bad(); return; } plan.horse = on ? null : how; S.choice = null; Snd.tap(); refresh(); };
+      box.appendChild(b);
+    }
+    return box;
+  }
+  function giveRow(F, gs) {
+    const sec = F.secret, here = myRiders().filter(r => JG.onMap(F, sec, r) && sec.pos[r] === gs.at); if (here.length < 2) return null;
+    const rich = here.filter(r => sec.carry[r] > 0); if (!rich.length) return null;
+    const box = el('div', 'opts gives'); box.id = 'giveBox';
+    box.appendChild(setTip(el('div', 'bh', '💰 Share gold (doesn\'t use a ride)'), 'Share gold', 'A rider can hand bags to another of your riders on the same stop: give them to whoever is heading for a safehouse or out by an exit, or spread them so one catch doesn\'t lose it all.'));
+    for (const a of rich) for (const b of here) if (b !== a) {
+      const bt = el('button', 'opt two', `<span class="lab">${esc(st().gang[a].short)} → ${esc(st().gang[b].short)}<small>1 bag (${sec.carry[a]} → ${sec.carry[a] - 1})</small></span>`); bt.className += ' give';
+      bt.onclick = () => commit(0, { t: 'give', from: a, to: b, n: 1 }); box.appendChild(bt);
+    }
+    return box;
+  }
   function renderGangDock() {
     const g = st(), hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const side = viewSide(), dl = g.phase === 'play' ? GH.deadline(g) : null;
@@ -930,7 +1013,7 @@
     if (g.turn === 0) {
       const F = full(), sec = F.secret, gs = ensureGsel(); if (!gs) { hint.innerHTML = 'All your riders have ridden.'; return; }
       const plan = gangPlan(), mineUn = myUnmoved(), bands = [...new Set(mineUn.map(r => sec.pos[r]))].filter(a => a !== gs.at);
-      hint.innerHTML = plan.fresh && plan.legs.length ? `Fresh horses: pick the second ride from ${plan.legs[0].to}.` : `Your move: ${esc(GH.names(g, gs.who))}. Tap a lit stop.<small>${JG.isReveal(g, g.slot) ? `<b>Show-yourself round:</b> after this round ${g.opts.reveal.indexOf(g.slot) + 1} of your riders will be seen. ` : ''}${plural0(mineUn.length, 'rider')} still to ride this round.</small>`;
+      hint.innerHTML = plan.fresh && plan.legs.length ? `Double ride: now the second ride from ${esc(STOP[plan.legs[0].to].name)}: ${plan.legs[0].tk === 'w' ? 'any ride but on foot' : 'on foot (a walk plus one other ride)'}.` : `Your move: ${esc(GH.names(g, gs.who))}. Tap a lit stop.<small>${JG.isReveal(g, g.slot) ? `<b>Show-yourself round:</b> after this round ${g.opts.reveal.indexOf(g.slot) + 1} of your riders will be seen. ` : ''}${plural0(mineUn.length, 'rider')} still to ride this round.</small>`;
       // the band: who rides (untick to split off), its loot and tickets, and your other bands
       const all = mineUn.filter(r => sec.pos[r] === gs.at), bb = el('div', ''); bb.id = 'bandBox';
       const carry = gs.who.reduce((a, r) => a + sec.carry[r], 0);
@@ -955,21 +1038,23 @@
         t.onclick = () => { const w = on ? gs.who.filter(x => x !== r) : gs.who.concat([r]).sort((a, b) => a - b); if (!w.length) { toast('A band needs at least one rider.'); Snd.bad(); return; } S.gsel = { at: gs.at, who: w }; S.gplan = null; S.choice = null; Snd.tap(); refresh(); };
         wbox.appendChild(t);
       }
-      if (bands.length) { const ob = bb.querySelector('.others'); for (const a of bands) { const w = mineUn.filter(r => sec.pos[r] === a), b2 = el('button', '', `Next band: ${esc(GH.names(g, w))} at ${a} ▸`); setTip(b2, 'Your other band', `${GH.names(g, w)} at ${a} ${STOP[a].name} still ${w.length === 1 ? 'has' : 'have'} to ride this round. Tap to give them their order now.`); b2.onclick = () => { selectBand(a); refresh(); R.focusTurn(a); }; ob.appendChild(b2); } }
+      if (bands.length) { const ob = bb.querySelector('.others'); for (const a of bands) { const w = mineUn.filter(r => sec.pos[r] === a), b2 = el('button', '', `Next band: ${esc(GH.names(g, w))} at ${esc(STOP[a].name)} ▸`); setTip(b2, 'Your other band', `${GH.names(g, w)} at ${STOP[a].name} still ${w.length === 1 ? 'has' : 'have'} to ride this round. Tap to give them their order now.`); b2.onclick = () => { selectBand(a); refresh(); R.focusTurn(a); }; ob.appendChild(b2); } }
       panel.appendChild(bb);
       const wc = wantedBox(GH.wantedCard(hv(), gs.who)); if (wc) panel.appendChild(wc);
       const row = el('div', 'opts tricks'), v0 = hv();
       const tg = (sw, t, on, dis, fn, id, why) => { const b = el('button', 'opt two' + (dis ? ' off' : ''), `${sw}<span class="lab">${esc(t.title)}<small>${esc(t.sub)}</small></span>`); if (id) b.id = id; b.setAttribute('aria-pressed', on); if (dis) b.setAttribute('aria-disabled', 'true'); setTip(b, t.title, t.text, dis ? (t.why || 'Not now') : null); b.onclick = () => { if (dis) { const w = why(); whyToast(w[0], w[1]); Snd.bad(); return; } fn(); }; row.appendChild(b); };
       const bt = GH.trickTip(v0, gs.who, 'back', { on: plan.back }), ft = GH.trickTip(v0, gs.who, 'fresh', { on: plan.fresh, firstDone: plan.legs.length > 0 });
       tg('<span class="sw" style="background:#22252b"></span>', bt, plan.back, !!bt.why && !plan.back, () => { plan.back = !plan.back; S.choice = null; refresh(); }, 'backBtn', () => ['Back trail', GH.backChecklist(v0, gs.who)]);
-      tg('<span class="sw fh">🐎</span>', ft, plan.fresh, (!!ft.why || plan.legs.length > 0) && !plan.fresh, () => { plan.legs = []; plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Fresh horses', GH.freshChecklist(v0, gs.who, plan.legs.length > 0)]);
-      if (plan.legs.length) tg('', { title: 'Undo first ride', sub: 'Pick again', text: `Takes back the first ride (to ${plan.legs[0].to}) so you can pick it again.` }, false, false, () => { plan.legs = []; S.choice = null; refresh(); }, 'undoBtn');
+      tg('<span class="sw fh">🚶+</span>', ft, plan.fresh, (!!ft.why || plan.legs.length > 0) && !plan.fresh, () => { plan.legs = []; plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Double ride', GH.freshChecklist(v0, gs.who, plan.legs.length > 0)]);
+      if (plan.legs.length) tg('', { title: 'Undo first ride', sub: 'Pick again', text: `Takes back the first ride (to ${STOP[plan.legs[0].to].name}) so you can pick it again.` }, false, false, () => { plan.legs = []; S.choice = null; refresh(); }, 'undoBtn');
       panel.appendChild(row);
+      if (plan.fresh && !plan.legs.length) panel.appendChild(el('div', 'note dbl', '<b>Double ride:</b> 🚶 on foot + one other ride, in either order (🚶→🐎, 🚶→🚌, 🚌→🚶, 🐎→🚶 ...). Never two trains, two stagecoaches or two horse rides.'));
+      { const hb = gangHorseRow(F, gs, plan); if (hb) panel.appendChild(hb); const gb = giveRow(F, gs); if (gb) panel.appendChild(gb); }
       if (S.choice) {
         // (Andy, Dec 13: "I go there, but I can't tell I did a job") the job comes first, big, at the top of the dock,
         // so it's never below the fold on a phone; riding there without robbing is the plain choice under it
         const c = el('div', 'opts choiceBox'), to = S.choice.to, job = JG.jobAt(g, to), rob = canRobHere(to), brk = canBreakHere(to);
-        c.appendChild(el('div', '', `<b>To ${to}, ${esc(STOP[to].name)}${rob ? ': a job you can pull!' : brk ? ': your riders are in the jail here!' : ':'}</b>`)).style.flexBasis = '100%';
+        c.appendChild(el('div', '', `<b>To ${esc(STOP[to].name)}${rob ? ': a job you can pull!' : brk ? ': your riders are in the jail here!' : ':'}</b>`)).style.flexBasis = '100%';
         const word = L => (L.tk === 'b' ? 'Back trail: ' : '') + MODE_WORD[L.mode] + (L.mode === 'h' && L.via ? ' (2 trails)' : '');
         if (rob) for (const L of S.choice.modes) {
           const w = word(L), mt = GH.modeTip(v0, gs.who, L);
@@ -994,9 +1079,10 @@
       return;
     }
     const p = g.pieces[g.turn];
-    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket (spent tickets go to Jesse). Land on a band to catch every rider in it. 👁 The gang sees every lawman: his stop and his tickets. A tracked rider's ride shows by name in the log (gold ring) until he changes clothes and horses.</small>`;
+    hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket. Land on a band to catch every rider in it. 👁 The gang sees every lawman: his stop and his tickets (not your hidden officers). A tracked rider's ride shows by name in the log (gold ring) until he changes clothes and horses.</small>`;
+    { const cb = copRow(g.turn); if (cb) panel.appendChild(cb); }
     if (S.choice) {
-      const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${S.choice.to}, ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
+      const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>To ${esc(STOP[S.choice.to].name)}:</b>`)).style.flexBasis = '100%';
       for (const L of S.choice.modes) { const mt = Help.modeTip(hv(), g.turn, L), b = el('button', 'opt two', `<span class="sw" style="background:${MODE_COL[L.tk]}"></span><span class="lab">${MODE_WORD[L.tk]}<small>${esc(mt.sub)}</small></span>`); setTip(b, MODE_WORD[L.tk], mt.text); b.onclick = () => { S.choice = null; commit(g.turn, { t: 'ride', to: L.to, tk: L.tk, via: L.via }); }; c.appendChild(b); }
       panel.appendChild(c);
     } else panel.appendChild(gangOptionsBox(hv(), null, null, g.turn));
@@ -1024,7 +1110,7 @@
   }
   function linkify(text) {
     const g = st();
-    return esc(text).replace(/\[\[s:(\d+)\]\]/g, (m, id) => { const s0 = STOP[+id]; return s0 ? `<button class="lnk" data-stop="${+id}" data-sheet="no">${+id} ${esc(s0.name)}</button>` : esc(id); })
+    return esc(text).replace(/\[\[s:(\d+)\]\]/g, (m, id) => { const s0 = STOP[+id]; return s0 ? `<button class="lnk" data-stop="${+id}" data-sheet="no">${esc(s0.name)}</button>` : esc(id); })
       .replace(/\[\[l:(\d+)\]\]/g, (m, i) => { const p = g && g.pieces[+i]; return p ? `<button class="lnk law" data-law="${+i}" data-sheet="no"><i style="background:${p.color}"></i>${esc(p.short)}</button>` : ''; });
   }
   // 📜 Reports (Andy, Dec 14: "the witness reports are being cut off, can we make a log section for those on the right
@@ -1121,11 +1207,13 @@
     const C = S.dt && S.dt.gid === g.gid ? S.dt : shownCounts();
     let f = null;
     if (e.kind === 'law' && x.stage === 'move') f = Help.flowOf(e, C, side, v);
+    else if (e.kind === 'cop' && x.stage === 'cop') f = Help.flowOf(e, C, side, v);
+    else if (e.kind === 'ambush' && x.stage === 'caught') { flowToast(`🎲 ${e.roll}: caught in the act at ${STOP[e.at].name}${e.n ? ` (${e.n} hidden officer${e.n > 1 ? 's' : ''} waiting)` : ''}`); return; }
     else if (e.kind === 'jesse' && (x.stage === 'move' || x.stage === 'log')) {
       f = Help.flowOf(e, C, side, v);
       if (side === 'j' && x.stage === 'move' && S.dsec) { // his own errands, on his own screen only
         const F = full(), sf = F && F.secret.fx.find(q => q.seq === e.seq);
-        if (sf) { for (const t of Help.errandFlow(sf.to, S.dsec, e.hid ? null : !!(e.shown || e.rob))) flowToast(t); if (e.shown || e.rob) S.dsec = { nc: true, nh: true }; else { if (STOP[sf.to].store) S.dsec.nc = false; if (STOP[sf.to].stables) S.dsec.nh = false; } }
+        if (sf) { for (const t of Help.errandFlow(sf.to, S.dsec, e.hid ? null : !!(e.shown || e.rob))) flowToast(t); const m2 = (sf.mode === 'h' || e.tk === 'b') ? S.dsec.m : false; if (e.shown || e.rob) S.dsec = { nc: true, nh: m2, m: m2 }; else { if (STOP[sf.to].store) S.dsec.nc = false; S.dsec.m = m2; if (!m2) S.dsec.nh = false; } }
       }
       // a bribe (Andy, Dec 14): Jesse hears what he bought; the posse hears the rumour, and the first time, what it means
       if (e.rum && !S.beats.has('rum' + e.seq)) { S.beats.add('rum' + e.seq);
@@ -1152,6 +1240,7 @@
     const e = g.fx.ev.find(q => q.seq === x.seq); if (!e) return; const side = viewSide(), v = hv(); if (!side || !v) return;
     const C = S.dt && S.dt.gid === g.gid ? S.dt : shownCounts();
     if (e.kind === 'law' && x.stage === 'move') { const f = GH.lawFlow(e, v, side, C); applyFlow(f, C); if (f.text) flowToast(f.text); }
+    else if (e.kind === 'cop' && x.stage === 'cop') { const f = Help.flowOf(e, C, side, v); applyFlow(f, C); if (f.text) flowToast(f.text); }
     else if (e.kind === 'gang' && x.stage === 'log') { /* the log beat's words are the caption */ }
     else if (e.kind === 'witness' && x.stage === 'witness') { S.lastWitness = e; flowToast(GH.witnessText(e, v)); renderRiders(); }
     else if (e.kind === 'gang' && x.stage === 'jail') { for (const t of GH.jailNews(e, v)) flowToast(t); if (side !== 'j' && !e.robs.length) gazetteSheet(e, v); }
@@ -1417,7 +1506,7 @@
       const n = e.shown.length, p2 = el('div', 'poster gangp', `<h4>SEEN</h4><div class="face"><svg viewBox="0 0 90 96" width="90" height="96"><rect width="90" height="96" fill="#7a5a3e"/><path d="M18 40 h54 v6 h-54z M30 18 h30 v24 h-30z" fill="#1d1418"/><circle cx="45" cy="56" r="17" fill="#4a3a30"/><text x="45" y="64" font-size="26" text-anchor="middle" fill="#ecdcae" font-family="Georgia">?</text><path d="M14 96 q31 -26 62 0z" fill="#1d1418"/></svg></div><p>${n === 1 ? 'ONE OF THE GANG' : n + ' OF THE GANG'}</p><small>Seen at ${esc(e.shown.map(x => STOP[x].name).join(', '))}, round ${e.slot}. Nobody can say who.</small>`);
       document.body.appendChild(p2); requestAnimationFrame(() => p2.classList.add('on')); setTimeout(() => { p2.classList.remove('on'); setTimeout(() => p2.remove(), 500); }, 1900 * (window.JJ_TEST_SPEED || 1)); return;
     }
-    const p = el('div', 'poster', `<h4>WANTED</h4><div class="face"><svg viewBox="0 0 90 96" width="90" height="96"><rect width="90" height="96" fill="#7a5a3e"/><path d="M18 40 h54 v6 h-54z M30 18 h30 v24 h-30z" fill="#1d1418"/><circle cx="45" cy="56" r="17" fill="#d8b08a"/><path d="M28 62 q17 18 34 0 v14 h-34z" fill="#8a1f1f"/><path d="M14 96 q31 -26 62 0z" fill="#1d1418"/></svg></div><p>JESSE JAMES</p><small>Seen at ${esc(STOP[e.shown].name)} (stop ${e.shown}), round ${e.slot}</small>`);
+    const p = el('div', 'poster', `<h4>WANTED</h4><div class="face"><svg viewBox="0 0 90 96" width="90" height="96"><rect width="90" height="96" fill="#7a5a3e"/><path d="M18 40 h54 v6 h-54z M30 18 h30 v24 h-30z" fill="#1d1418"/><circle cx="45" cy="56" r="17" fill="#d8b08a"/><path d="M28 62 q17 18 34 0 v14 h-34z" fill="#8a1f1f"/><path d="M14 96 q31 -26 62 0z" fill="#1d1418"/></svg></div><p>JESSE JAMES</p><small>Seen at ${esc(STOP[e.shown].name)}, round ${e.slot}</small>`);
     document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('on'));
     setTimeout(() => { p.classList.remove('on'); setTimeout(() => p.remove(), 500); }, 1900 * (window.JJ_TEST_SPEED || 1));
   }
@@ -1664,16 +1753,17 @@
     overlay(`<div class="sheet"><h2>How to play</h2>
       <p><b>Jesse James</b> hides somewhere on the border country of the 1870s. The <b>posse</b> (2 to 5 lawmen) rides out to catch him. The posse can see each other; nobody sees Jesse, except on certain rounds.</p>
       <h3>Each round</h3><ul><li>Jesse rides first, in secret. The posse sees only <b>how</b> he travelled (his travel log at the top), never where.</li><li>Then each lawman rides once.</li><li>In the rounds marked gold on the log, Jesse must <b>show himself</b>: a wanted poster goes up where he is.</li></ul>
-      <h3>Four ways to travel</h3><div class="legend"><span><i style="background:${MODE_COL.w}"></i>On foot: free, one trail</span><span><i style="background:${MODE_COL.h}"></i>Horse: a ticket, up to two trails</span><span><i style="background:${MODE_COL.s}"></i>Stagecoach: a ticket, stage road between stage stations</span><span><i style="background:${MODE_COL.t}"></i>Train: a ticket, long rides between stations</span></div>
-      <p>A stop's ring shows what leaves from it: red for a train station, green for a stage station. Lawmen have a few tickets of each kind; the tickets they spend go to Jesse. Two lawmen can't share a stop.</p>
+      <h3>Four ways to travel</h3><div class="legend"><span><i style="background:${MODE_COL.w}"></i>On foot: free, one trail</span><span><i style="background:${MODE_COL.h}"></i>Horse: up to two trails (lawmen: a ticket; Jesse: his own horse)</span><span><i style="background:${MODE_COL.s}"></i>Stagecoach: a ticket, stage road between stage stations</span><span><i style="background:${MODE_COL.t}"></i>Train: a ticket, long rides between stations</span></div>
+      <p>A stop's ring shows what leaves from it: red for a train station, green for a stage station. Lawmen have a few tickets of each kind. Two lawmen can't share a stop.</p>
+      <h3>Jesse's tickets and his horse (Dec 18)</h3><ul><li>He starts with <b>1 train ticket, 2 stagecoach tickets and 2 back trails</b>. Tickets the lawmen spend never come to him.</li><li>He starts <b>on a horse</b>: up to two trails a turn, free, for as long as he keeps it. Going on foot, by stagecoach, train or riverboat <b>leaves the horse behind</b>, and then he's 🚶 <b>on foot</b> (one trail a turn) until he gets another at <b>stables</b>: <b>steal</b> one (free, but witnesses tell the posse "a horse was stolen near" the nearest bank town) or <b>buy</b> one (1 bag, nobody reports it). His status chip always says 🐎 on a horse or 🚶 on foot.</li><li>The <b>riverboat</b> on the Missouri is free between landings (not while recognized).</li></ul>
       <p><b>Lit stops</b> on your move are the stops you can ride to, in the colour of the way there: pale on foot (free), tan horse, green stagecoach, red train, blue riverboat. A <b>split</b> badge means more than one way in: tap it to pick one. A key above the hint names the colours that are lit (✕ folds it); hover or press and hold a lit stop to see each way and its ticket.</p>
-      <h3>Jesse's tricks</h3><ul><li><b>Back trail</b>: hides how he travelled that ride. The posse sees he moved, not whether it was on foot, horse, coach or train, and no direction. It uses a back trail instead of a ticket, and it's the only way onto the <b>riverboat</b> on the Missouri.</li><li><b>Fresh horses</b>: ride twice in one turn (the two rides fill two rounds of his log, and each uses its own ticket). Turn it on, then pick two rides.</li><li><b>Banks</b> ($): end a ride in a bank town and rob it for 1 or 2 bags of loot. The telegraph tells the posse which bank, and the bank posts a <b>reward</b>: every lawman gets a free horse, stagecoach and train ticket, and Jesse's <b>next two rides show their direction</b> (any ride but a back trail). A bank can be robbed once.</li><li><b>Hideouts</b> (dark huts): with ${JJ.defaults(4, false).lootGoal} bags of loot, ride into a hideout and he escapes at once.</li></ul>
+      <h3>Jesse's tricks</h3><ul><li><b>Back trail</b> (2 a game): a secret trail from where he stands to one of the <b>3 towns nearest</b> it. Only Jesse sees these trails (dotted black lines on his map); the posse can't see or ride them. His log shows a black square, with no direction.</li><li><b>Double ride</b>: two rides in one turn, <b>one on foot plus one other</b> (horse, stagecoach, train, riverboat or a back trail), in either order. Never two trains, two stagecoaches or two horse rides. Turn it on, then pick two rides.</li><li><b>Banks</b> ($): end a ride in a bank town and rob it for 1 or 2 bags of loot. <b>A die is rolled: a 6 and he's caught in the act</b> (the posse wins). The posse can <b>hide officers</b> in banks (🕵, a stagecoach ticket each, 3 a game, one a round): each officer waiting in that bank widens it, 1 officer 5–6, 2 officers 4–6, 3 officers 3–6. Jesse sees how many are hidden, never where. If he gets away, the telegraph tells the posse which bank, and the bank posts a <b>reward</b>: every lawman gets a free horse, stagecoach and train ticket, and Jesse's <b>next two rides show their direction</b> (any ride but a back trail). A bank can be robbed once.</li><li><b>Hideouts</b> (dark huts): with ${JJ.defaults(4, false).lootGoal} bags of loot, ride into a hideout and he escapes at once.</li></ul>
       <h3>Loot and your rank</h3><p>When Jesse wins, the bags he <b>carries away</b> rank his getaway: <b>0–1</b> Got away with his skin, <b>2–3</b> A clean getaway, <b>4–5</b> A famous getaway, <b>6 or more</b> Legend of the border. So robbing pays even if he means to stay free to the end. His screen shows the bags he carries and how many more make the next rank.</p>
-      <h3>Bribes 💵</h3><p>A bag of loot can buy help at the stop where Jesse <b>starts</b> his turn, before he rides (one bribe a turn; the cost is on the button, and a card shows it again before you pay):</p><ul><li><b>🚂 A train ticket</b> (1 bag, at a railway station) or <b>🚌 a stagecoach ticket</b> (1 bag, at a stage station): +1 ticket, and the agent looks the other way, so he may ride that way from this station this turn even while recognized.</li><li><b>🐎 A fresh horse</b> (1 bag, at stables): +1 Fresh horses.</li><li><b>🏚 A friend to hide him</b> (2 bags, anywhere): no wanted poster at his next show-yourself round, and he isn't recognized by it.</li></ul><p>Spent bags are gone: they don't count for the hideout or the rank. And every bribe starts a <b>rumour</b>: the posse's telegraph says "money changed hands near" the bank town nearest the stop where he paid. The posse learns roughly where he started that round, never which bribe.</p>
-      <h3>Recognized!</h3><p>Every time he's seen (showing himself or robbing a bank) Jesse is <b>recognized</b> and must shake it off with two errands, done by ending a ride at the right stop:</p><ul><li><b>New clothes</b> at a general store (purple 🧥): until then, wanted posters at the stations mean <b>no train or stagecoach</b>.</li><li><b>A stolen horse</b> at stables (brown 🐎): until then, the posse knows his horse, so every horse ride shows a rough <b>direction</b> in the log (like "rode north-west").</li></ul><p>The posse isn't told when he does his errands.</p>
-      <h3>Winning</h3><ul><li><b>The posse</b> wins by riding onto Jesse's stop, or by boxing him in so he can't move.</li><li><b>Jesse</b> wins by staying free to the end of the last round, or by escaping to a hideout with enough loot.</li></ul>
+      <h3>Bribes 💵</h3><p>A bag of loot can buy help at the stop where Jesse <b>starts</b> his turn, before he rides (one bribe a turn; the cost is on the button, and a card shows it again before you pay):</p><ul><li><b>🚂 A train ticket</b> (1 bag, at a railway station) or <b>🚌 a stagecoach ticket</b> (1 bag, at a stage station): +1 ticket, and the agent looks the other way, so he may ride that way from this station this turn even while recognized.</li><li><b>🐎 A horse</b> (1 bag, at stables, when he's on foot or the posse knows his horse): a horse nobody reports, no rumour.</li><li><b>🏚 A friend to hide him</b> (2 bags, anywhere): no wanted poster at his next show-yourself round, and he isn't recognized by it.</li></ul><p>Spent bags are gone: they don't count for the hideout or the rank. And every bribe but a bought horse starts a <b>rumour</b>: the posse's telegraph says "money changed hands near" the bank town nearest the stop where he paid. The posse learns roughly where he started that round, never which bribe.</p>
+      <h3>Recognized!</h3><p>Every time he's seen (showing himself or robbing a bank) Jesse is <b>recognized</b> and must shake it off with two errands, done by ending a ride at the right stop:</p><ul><li><b>New clothes</b> at a general store (purple 🧥): until then, wanted posters at the stations mean <b>no train or stagecoach</b>.</li><li><b>A new horse</b> at stables (brown 🐎, steal or buy): until then, the posse knows his horse, so every horse ride shows a rough <b>direction</b> in the log (like "rode north-west"). Leaving the horse behind also does it.</li></ul><p>The posse isn't told when he gets new clothes (a stolen horse is reported by witnesses).</p>
+      <h3>Winning</h3><ul><li><b>The posse</b> wins by riding onto Jesse's stop, by boxing him in so he can't move, or when the die catches him robbing a bank.</li><li><b>Jesse</b> wins by staying free to the end of the last round, or by escaping to a hideout with enough loot.</li></ul>
       <h3>Fair play</h3><p>Jesse's stop never goes to the posse's screens. Online it stays on his own device; each ride is sealed with a code, and at the end every screen opens the seals and checks his whole trail.</p>
-      <h3>Help on the board</h3><ul><li><b>The guided tour</b> starts by itself in your first chase, on each side (Jesse and the posse). Replay it here or from the ☰ menu.</li><li><b>The 💡 line</b> under the map says a good next move and why, with the numbers ("He took a train last: 9 stops are possible. Ride to 45: 4 of them are within one ride"). Tap it to see the place. Turn it off with ✕ or in the ☰ menu.</li><li><b>Cards:</b> hover (or tap, when it isn't your move) any stop or rider. A stop's card says what is there and, for the posse, whether he could be there. A bot lawman's card says where he will likely ride next, with an arrow on the map. A long press looks without riding; tap empty ground to close.</li><li><b>Best rides:</b> on your move, the strongest few rides are listed under the hint ("Best rides for Cole, top 3 of 11") with what each gives or risks. They are picks, not the only choices: every lit stop on the map is a legal ride, and <b>Show all</b> lists every one with its numbers.</li><li><b>📜 Reports:</b> every robbery, sighting, rumour and catch, newest first, with a filter, and the <b>game log</b> of every ride. Tap any place or lawman in it and the map flies there with a pulse ring (and on your move, a tapped lawman of yours is picked). On a computer it's in the right-hand column; on a phone, tap 📜 at the top (the number counts new reports).</li><li><b>What does this button do?</b> Each of Jesse's trick buttons says what it does under its name. Hover any button (on a computer) or press and hold it (on a phone) for a short note: what it does, what it costs and what the posse sees. The <b>?</b> at the top lists every button on your screen. The first time each trick is in reach in a chase, a note points to it.</li><li><b>Greyed buttons</b> (Back trail, Fresh horses, a robbed bank) say why under their name, and unlit stops say why when you tap them: a checklist with ✓ and ✗.</li><li><b>Tickets and loot</b> move with each ride: a note says who spent what and where it went, and the counters tick. At the start of your turn, <b>While you were away</b> sums up the others' moves.</li></ul>
+      <h3>Help on the board</h3><ul><li><b>The guided tour</b> starts by itself in your first chase, on each side (Jesse and the posse). Replay it here or from the ☰ menu.</li><li><b>The 💡 line</b> under the map says a good next move and why, with the numbers ("He took a train last: 9 stops are possible. Ride to Sedalia: 4 of them are within one ride"). Tap it to see the place. Turn it off with ✕ or in the ☰ menu.</li><li><b>Cards:</b> hover (or tap, when it isn't your move) any stop or rider. A stop's card says what is there and, for the posse, whether he could be there. A bot lawman's card says where he will likely ride next, with an arrow on the map. A long press looks without riding; tap empty ground to close.</li><li><b>Best rides:</b> on your move, the strongest few rides are listed under the hint ("Best rides for Cole, top 3 of 11") with what each gives or risks. They are picks, not the only choices: every lit stop on the map is a legal ride, and <b>Show all</b> lists every one with its numbers.</li><li><b>📜 Reports:</b> every robbery, sighting, rumour and catch, newest first, with a filter, and the <b>game log</b> of every ride. Tap any place or lawman in it and the map flies there with a pulse ring (and on your move, a tapped lawman of yours is picked). On a computer it's in the right-hand column; on a phone, tap 📜 at the top (the number counts new reports).</li><li><b>What does this button do?</b> Each of Jesse's trick buttons says what it does under its name. Hover any button (on a computer) or press and hold it (on a phone) for a short note: what it does, what it costs and what the posse sees. The <b>?</b> at the top lists every button on your screen. The first time each trick is in reach in a chase, a note points to it.</li><li><b>Greyed buttons</b> (Back trail, Fresh horses, a robbed bank) say why under their name, and unlit stops say why when you tap them: a checklist with ✓ and ✗.</li><li><b>Tickets and loot</b> move with each ride: a note says who spent what and where it went, and the counters tick. At the start of your turn, <b>While you were away</b> sums up the others' moves.</li></ul>
       ${S.game && viewSide() ? '<button class="btn go" id="rTour" style="width:100%;margin-bottom:6px">▶ Take the guided tour</button>' : ''}
       <h3>The board</h3><p>Drag to turn and tilt, pinch or scroll to zoom, two fingers or right-drag to slide. 🎯 brings the whole map back. Tap a rider in the strip to fly to it. Other riders' moves play step by step: who rides, the route, then the ride. Tap the map or <b>Skip</b> to hurry it; <b>Fast bots</b> is in the menu.</p>
       <div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
@@ -1686,14 +1776,15 @@
       <p><b>Jesse James and five riders</b> (Frank James, Jim and Bob Younger, Clell Miller, Charlie Pitts) against <b>five lawmen</b>. ${d.rounds} rounds. Classic chase is the other game in setup.</p>
       <h3>Each round</h3><ul><li>The gang rides first, in secret: every free rider rides once. Riders on one stop are a <b>band</b>: one tap moves them together, and you can untick a rider to split off.</li><li>The posse sees every rider's ride in the travel log, <b>all mixed together</b>: how they travelled, never where or who.</li><li>Then each lawman rides once. A lawman who lands on a band <b>catches every rider in it</b>, and a caught rider talks: the posse learns where Jesse is right then.</li></ul>
       <h3>Travel</h3><div class="legend"><span><i style="background:${MC.w}"></i>On foot: free</span><span><i style="background:${MC.h}"></i>Horse: up to two trails</span><span><i style="background:${MC.s}"></i>Stagecoach</span><span><i style="background:${MC.t}"></i>Train</span></div>
-      <p>Every rider has Jesse's limits and tricks, each from their own supply: tickets, <b>back trails</b> (hide how you rode), <b>fresh horses</b> (ride twice), and <b>recognized</b> after being seen (no train or stagecoach until new clothes; horse rides show a direction until a stolen horse).</p>
-      <h3>Jobs</h3><p>Banks, stagecoaches and express trains. Each tag on the map shows the loot and the <b>crew</b> it needs (1, 2 or 3 little figures). A band at least that big ending a ride there may rob it, once: tap the stop and pick the gold <b>💰 Rob</b> button at the top. The tag's loot is the full take; <b>luck decides</b> what you really get: usually all of it, sometimes a payroll day with more, sometimes a thin haul or nothing, and now and then a guard jails one robber (or a trap jails the whole crew). The bags go to the robbers one at a time, at random, and a card shows who got what. The telegraph tells the posse where and how many; the robbers are recognized, their next ride shows its direction, and every lawman gets a free horse ticket.</p>
+      <p>Every rider has Jesse's limits and tricks, each from their own supply (Andy, Dec 18): <b>1 train and 2 stagecoach tickets</b>, <b>2 back trails</b> (a secret trail to one of the 3 nearest towns, never seen by the posse), <b>double rides</b> (on foot plus one other ride, never two of the same), and a <b>horse</b>: ridden free until they leave it (on foot, coach, train or riverboat), then on foot until they steal one at stables (witnesses report it) or buy one (a bag each, quietly). Tickets the posse spends never go to the gang. <b>Recognized</b> after being seen: no train or stagecoach until new clothes; horse rides show a direction until a new horse.</p>
+      <p><b>Sharing gold:</b> a rider can hand bags to another of your riders on the same stop (💰 Share gold in the dock; it doesn't use a ride).</p>
+      <h3>Jobs</h3><p>Banks, stagecoaches and express trains. Each tag on the map shows the loot and the <b>crew</b> it needs (1, 2 or 3 little figures). A band at least that big ending a ride there may rob it, once: tap the stop and pick the gold <b>💰 Rob</b> button at the top. The tag's loot is the full take; <b>luck decides</b> what you really get: usually all of it, sometimes a payroll day with more, sometimes a thin haul or nothing, and every job rolls a <b>die</b>: a 6 means the law was waiting and the whole crew is jailed. The posse can <b>hide officers</b> in banks, trains and stagecoaches (🕵, a stagecoach ticket each, 3 a game, one a round): 1 officer catches on 5–6, 2 on 4–6, 3 on 3–6. You see how many are hidden, never where. The bags go to the robbers one at a time, at random, and a card shows who got what. The telegraph tells the posse where and how many; the robbers are recognized, their next ride shows its direction, and every lawman gets a free horse ticket.</p>
       <h3>What the posse learns</h3><p><b>Witnesses:</b> a lawman who ends a ride in a town hears of riders who rode out of it in the last two rounds: how many, which way, and when. <b>The newspaper</b> names the robbers after every job. <b>Tracking:</b> the robbers' squares in the travel log carry their names (gold ring), so the posse sees what each of them rides, through the next show-yourself round; each show-yourself round also starts tracking one of the riders it shows. A tracked rider who gets new clothes and a stolen horse goes cold. After a robbery <b>the whole band</b> is recognized, not only the crew: everyone needs new clothes and a stolen horse.</p>
       <h3>Jail and jailbreaks</h3><p>A jailed rider 🔒 sits in the jail at the job, off the map, and loses what they carried. After 5 rounds (4 in the short chase) they serve their time and walk out there, recognized; still inside when the chase ends, they're caught. Before that, any band that ends a ride at that jail may try a <b>jailbreak</b> (pick 🔓 Break out): half a chance alone, better with more riders. If it fails you're driven off, and half the time one of you is locked up too. The posse hears about every jailing, jailbreak and release.</p>
       <h3>Safehouses and escape tickets</h3><p>The gang has three <b>safehouses</b> 🏚 that only the gang can see. End a ride there with loot and it is <b>stashed</b>: it counts for the gang even if those riders are caught later. Stashing also gives every rider in that band a secret <b>escape ticket</b> to Mexico, Canada, San Francisco or New York. The <b>escape tracks</b> leave the map's edges, two for each place. A rider who ends a ride on their own ticket's exit <b>gets away</b>, with whatever they carry.</p>
       <h3>The end</h3><p><b>When the last round ends, every rider still on the map is caught</b>, and loses what they carry. Stashed loot still counts.</p>
       <h3>Show-yourself rounds</h3><p>In rounds ${d.reveal.join(', ')}, riders are seen: 1 in the first, 2 in the second, and so on, up to all of them. A sighting says where, never who. Jesse is not in the draw.</p>
-      <h3>Who wins</h3><ul><li><b>The law</b>, best first: every rider caught, Jesse too; Jesse and some of his gang; all five riders but not Jesse.</li><li>Otherwise <b>the gang</b> wins, with a score: the loot taken away (stashed plus carried out) plus 4 for each rider who got away and 4 more for Jesse. The score ranks the getaway, from "Out by a whisker" to "Legends of the border".</li></ul>
+      <h3>Who wins</h3><ul><li><b>The law</b>, best first: every rider caught, Jesse too; Jesse and some of his gang; all five riders but not Jesse. (Rival gangs: the law wins if neither leader, Jesse nor Bob Younger, gets away; otherwise the gang with more money away wins.)</li><li>Otherwise <b>the gang</b> wins, with a score: the loot taken away (stashed plus carried out) plus 4 for each rider who got away and 4 more for Jesse. The score ranks the getaway, from "Out by a whisker" to "Legends of the border".</li></ul>
       <h3>Help on the board</h3><ul><li>The guided tour starts on each side's first move. The 💡 line suggests a move and says why. Hover a stop or rider (or tap it) for its card.</li><li>Hover any button, or press and hold it on a phone; <b>?</b> at the top lists every button on your screen.</li><li><b>Map marks</b> (setup or ☰): red marks where the riders could be. Off by default: the riders strip still counts the stops.</li><li><b>Best rides</b> under the hint are the strongest few picks ("Best rides for Jesse, Frank, top 3 of 14"); every lit stop is a legal ride, and <b>Show all</b> lists them all. <b>Lit stops</b> are in the colour of the way there (pale on foot, tan horse, green stagecoach, red train, blue riverboat; a split badge: more than one way); the key above the hint names them.</li><li><b>📜 Reports:</b> every witness report, robbery, sighting, catch, jail and tracking note, newest first, full text, with filters (Witnesses, Robberies, Sightings, Captures), and the game log of every ride. Tap a place or a lawman to fly the map there. Right-hand column on a computer; the 📜 button on a phone.</li></ul>
       ${S.game && viewSide() ? '<button class="btn go" id="rTour" style="width:100%;margin-bottom:6px">▶ Take the guided tour</button>' : ''}
       <h3>Fair play</h3><p>The gang's stops never go to the posse's screens. Online they stay on the gang's device; each round is sealed with a code, and at the end every screen opens the seals and checks every ride.</p>

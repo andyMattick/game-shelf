@@ -31,7 +31,7 @@
   for (let a = 1; a <= NS; a++) { const d = new Int8Array(NS + 1).fill(99); d[a] = 0; const q = [a]; for (let i = 0; i < q.length; i++) { const x = q[i]; for (const y of ADJ.h[x]) if (d[y] === 99) { d[y] = d[x] + 1; q.push(y); } } DW[a] = d; }
   const BANKS = MAP.stops.filter(s => s.bank).map(s => s.id), HIDEOUTS = MAP.stops.filter(s => s.hideout).map(s => s.id), STABLES = MAP.stops.filter(s => s.stables).map(s => s.id);
   // bot weights for the Dec 18 rules (tuned with tests/sim.js)
-  let HORSE_W = 6, STEAL_W = 1, AMBUSH_W = 45;
+  let HORSE_W = 6, STEAL_W = 1, AMBUSH_W = 45, COP_T = 0.22;
   // the rumour's town: the bank town nearest each stop (on foot trails, then any ride, then the lower number)
   const REGION = [0]; for (let a = 1; a <= NS; a++) { let b = null; for (const t of BANKS) { const k = [DW[a][t], D[a][t], t]; if (!b || k[0] < b[0] || (k[0] === b[0] && (k[1] < b[1] || (k[1] === b[1] && k[2] < b[2])))) b = k; } REGION[a] = b[2]; }
   // back trails (Andy, Dec 18): a secret trail from where he stands to one of the 3 towns nearest it (straight-line, then
@@ -87,10 +87,10 @@
   // (Dec 18 retune for Andy's new rules: 1 train + 2 stage tickets, horses, 2 back trails, walk + one double rides,
   // hidden officers; tests/sim.js 1200 games, see README) back trails are 2 for everyone now (Andy), so 'back' is unused
   const TUNED = {
-    2: { reveal: [3, 6, 9, 12, 15, 18, 21, 24], back: 2, fresh: 3, law: [10, 7, 4] }, '2s': { rounds: 17, reveal: [3, 6, 9, 12, 15, 17], back: 2, fresh: 2, law: [12, 8, 5] },
-    3: { reveal: [3, 9, 15, 21, 24], back: 2, fresh: 4, law: [10, 7, 4] }, '3s': { reveal: [3, 8, 12, 15], back: 2, fresh: 4, law: [9, 6, 3] },
-    4: { reveal: [4, 10, 16, 22, 24], back: 2, fresh: 5, law: [8, 5, 2] }, '4s': { reveal: [3, 7, 11, 15], back: 2, fresh: 4, law: [7, 5, 2] },
-    5: { rounds: 22, reveal: [4, 11, 18, 22], back: 2, fresh: 5, law: [7, 5, 2] }, '5s': { reveal: [4, 8, 12, 15], back: 2, fresh: 5, law: [6, 4, 2] }
+    2: { reveal: [3, 6, 9, 12, 15, 18, 21, 24], back: 2, fresh: 3, law: [9, 6, 4] }, '2s': { rounds: 17, reveal: [3, 6, 9, 12, 15, 17], back: 2, fresh: 2, law: [11, 7, 4] },
+    3: { reveal: [3, 9, 15, 21, 24], back: 2, fresh: 4, law: [9, 6, 4] }, '3s': { reveal: [3, 8, 12, 15], back: 2, fresh: 4, law: [9, 6, 3] },
+    4: { reveal: [4, 10, 16, 22, 24], back: 2, fresh: 5, law: [7, 5, 2] }, '4s': { reveal: [3, 7, 11, 15], back: 2, fresh: 4, law: [7, 5, 2] },
+    5: { rounds: 22, reveal: [4, 11, 18, 22], back: 2, fresh: 5, law: [6, 5, 2] }, '5s': { reveal: [4, 8, 12, 15], back: 2, fresh: 5, law: [6, 4, 2] }
   };
   function defaults(k, short) {
     const T = TUNED[k + (short ? 's' : '')];
@@ -101,8 +101,9 @@
 
   // hidden officers (Andy, Dec 18): the posse may hide officers in a bank (Gang v Gang: a bank, train or stagecoach job).
   // Every robbery rolls a die: a 6 means caught; each officer waiting there widens it (1: 5-6, 2: 4-6, 3: 3-6). The
-  // outlaws see how many have been hidden, never where, until a robbery meets them. A lawman leaves one where he stands,
-  // at the start of his move, and rides on; it costs him a stagecoach ticket; at most 3 a game, 3 in one place, one a round.
+  // outlaws see how many have been hidden, never where, until a robbery meets them. Any open bank, on a lawman's move (it
+  // doesn't use his ride; he pays a stagecoach ticket, which is how the outlaws know one went out); at most 3 a game,
+  // 3 in one place, one a round. (Placing one only where a lawman stands would tell the outlaws where.)
   const COPS = { max: 3, per: 3, cost: 's' };
   const caughtFrom = n => 6 - Math.min(n || 0, COPS.per); // the lowest roll that catches him
   // the die: from the law's secret salt and the round, so neither side can steer it
@@ -175,7 +176,7 @@
     if (c.round === st.slot) return 'one officer a round';
     if (pi < 1 || pi !== st.turn) return 'only on a lawman\'s move';
     const k = st.opts.copCost || COPS.cost; if (!(st.pieces[pi].tickets[k] > 0)) return `costs ${TICKETS[k].toLowerCase()} ticket; ${st.pieces[pi].short} has none`;
-    if (at != null) { if (at !== st.pieces[pi].pos) return `only where ${st.pieces[pi].short} stands (he leaves the officer and rides on)`; if (!isPlace(at)) return 'only in a bank (or a job) that hasn\'t been robbed'; if (copsAt(st, at) >= COPS.per) return `${COPS.per} officers are already waiting there`; }
+    if (at != null) { if (!isPlace(at)) return 'only in a bank (or a job) that hasn\'t been robbed'; if (copsAt(st, at) >= COPS.per) return `${COPS.per} officers are already waiting there`; }
     return null;
   }
   function placeCop(st, pi, at) { const k = st.opts.copCost || COPS.cost; st.pieces[pi].tickets[k]--; st.lsec.at[at] = (st.lsec.at[at] || 0) + 1; st.cops.n++; st.cops.round = st.slot; st.cops.log.push({ slot: st.slot, piece: pi }); pushFx(st, { kind: 'cop', piece: pi, n: st.cops.n }); return st; }
@@ -400,7 +401,7 @@
     if (!st0.secret || st0.phase === 'over' || st0.phase === 'hide') return null;
     const st = inPlace ? st0 : clone(st0), pos = st.secret.pos;
     const cat = st.pieces.findIndex((p, i) => i > 0 && p.pos === pos);
-    if (cat > 0) { pushFx(st, { kind: 'caught', piece: cat, at: pos }); return finish(st, 'posse', `${st.pieces[cat].name} caught Jesse James at ${STOP[pos].name} (stop ${pos}).`, 'caught'); }
+    if (cat > 0) { pushFx(st, { kind: 'caught', piece: cat, at: pos }); return finish(st, 'posse', `${st.pieces[cat].name} caught Jesse James at ${STOP[pos].name}.`, 'caught'); }
     if (st.phase === 'judge') { const c = carried(st); return finish(st, 'jesse', `Jesse stayed free for all ${st.opts.rounds} rounds${c ? ` with ${c} bag${c === 1 ? '' : 's'} of loot` : ''}.`, 'free'); }
     if (st.turn === 0 && st.phase === 'play' && !jesseLegs(st).length) { pushFx(st, { kind: 'trapped', at: pos }); return finish(st, 'posse', `The posse boxed Jesse in at ${STOP[pos].name}: nowhere left to ride.`, 'trapped'); }
     return inPlace ? null : null;
@@ -518,13 +519,13 @@
     const me = st.pieces[pi], k = st.opts.copCost || COPS.cost; if (me.tickets[k] < 3) return null;
     const cm = carryMax(st), nearGoal = cm >= st.opts.lootGoal - 1;
     let best = null, bs = 0;
-    for (const b of [me.pos]) {
-      if (!STOP[b].bank || st.banks[b] || copsAt(st, b) >= COPS.per) continue;
+    for (const b of BANKS) {
+      if (st.banks[b] || copsAt(st, b) >= COPS.per) continue;
       let w = 0; for (const [x, p] of P) { const d = D[x][b]; if (d <= 2) w += p * (d === 0 ? 1 : d === 1 ? 0.8 : 0.35); }
       w *= STOP[b].bank >= 2 ? 1.3 : 1; if (nearGoal) w *= 1.3; w /= 1 + copsAt(st, b);
       if (w > bs) { bs = w; best = b; }
     }
-    return best != null && bs > 0.06 ? { t: 'cop', at: best } : null;
+    return best != null && bs > COP_T ? { t: 'cop', at: best } : null;
   }
   function persOf(st, pi) { const p = st.players.find(q => q.pieces.includes(pi)); return PERSONAS[p && p.persona] || PERSONAS[pi === 0 ? 'fox' : 'tracker']; }
   function lawBot(st, pi) {
@@ -681,7 +682,7 @@
   const dryLeg = (st, L) => rideJesse(clone(st), Object.assign({ mode: L.tk }, L), true);
   const dryBribe = (st, kind) => payBribe(clone(st), kind);
   const regionStops = t => { const o = []; for (let a = 1; a <= NS; a++) if (REGION[a] === t) o.push(a); return o; };
-  const tuneBots = o => { if (o.horse != null) HORSE_W = o.horse; if (o.steal != null) STEAL_W = o.steal; if (o.ambush != null) AMBUSH_W = o.ambush; };
+  const tuneBots = o => { if (o.horse != null) HORSE_W = o.horse; if (o.steal != null) STEAL_W = o.steal; if (o.ambush != null) AMBUSH_W = o.ambush; if (o.copT != null) COP_T = o.copT; };
   const JJ = { tuneBots, BACK, TOWNS, STABLES, doubleOK, keepsHorse, sOf, ncOf, nhOf, mOf, COPS, caughtFrom, copRoll, copsAt, copWhy, placeCop, newLaw, jview, stealWhy, stealHorse, horseNeed, stepEntry, RANKS, rankOf, nextRank, BRIBES, BRIBE_KINDS, REGION, regionStops, carried, carryMax, rumours, bribeChoices, dryBribe, jLegsFrom, draw, fmix, enc, occupied, dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = JJ; else root.JJ = JJ;
 })(typeof window !== 'undefined' ? window : globalThis);

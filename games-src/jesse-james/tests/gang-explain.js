@@ -26,7 +26,7 @@ for (let g = 0; g < 24; g++) {
       const adv = H.advice(vj, 'j', { who }); ok(adv.length > 0, 'no gang advice'); ok(!bad(JSON.stringify(adv)), 'gang advice text');
       // checklists against check: a sample of stops and kinds of travel
       for (const to of [1, 7, 33, 64, 99, 120, 150, 183, sec.pos[who[0]], ...JJ.ADJ.h[sec.pos[who[0]]].slice(0, 3)]) for (const tk of ['w', 'h', 's', 't', 'b']) {
-        const mode = tk === 'b' ? 'h' : tk, c = H.rideChecklist(vj, who, { to, tk, mode });
+        const mode = tk, c = H.rideChecklist(vj, who, { to, tk, mode }); // a back trail is its own kind of ride now (Dec 18)
         const e = G.check(st, 0, { t: 'ride', who, legs: [{ to, tk, mode }] });
         ok(c.ok === !e, `ride checklist ${tk} to ${to}: ${c.ok} vs check ${e} ${c.first || ''}`);
       }

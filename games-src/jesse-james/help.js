@@ -117,7 +117,7 @@
     const F = nm(from), T2 = nm(to);
     if (to === from) add('link', false, `${pi === 0 ? 'you are' : 'this lawman is'} already at ${T2}`);
     else if (!link) add('link', false, tk === 'b' ? `${T2} is not one of the 3 towns nearest ${F} (${JJ.BACK[from].map(nm).join(', ')})` : mode === 'h' ? `${T2} is not within two trails (${plural(DW[from][to], 'trail')} away)` : mode === 'w' ? `no trail from ${F} to ${T2}` : `no ${mode === 's' ? 'stage road' : mode === 't' ? 'rail line' : 'riverboat leg'} from ${F} to ${T2}`);
-    else if (mode === 'h' && !H2[from].get(to).some(x => x === 0 || !occ.some(o => o.pos === x))) add('link', false, `the trail to ${T2} passes a lawman`);
+    else if (tk !== 'b' && mode === 'h' && !H2[from].get(to).some(x => x === 0 || !occ.some(o => o.pos === x))) add('link', false, `the trail to ${T2} passes a lawman`);
     else add('link', true, `${what} from ${F} to ${T2}`);
     // nobody there
     const there = occ.find(o => o.pos === to);
@@ -129,6 +129,7 @@
   function backChecklist(v) {
     const items = [], add = mk(items); if (!gate(v, 0, add)) return done(items);
     const n = v.pieces[0].tickets.b; add('left', n > 0, n > 0 ? `${plural(n, 'back trail')} left` : 'no back trails left');
+    if (n > 0 && hasSecret(v)) { const occ = v.pieces.slice(1).map(p => p.pos), open = JJ.BACK[v.secret.pos].filter(x => !occ.includes(x)); add('free', open.length > 0, open.length ? `to ${open.map(nm).join(', ')}` : 'a lawman stands in each of the 3 nearest towns'); }
     return done(items);
   }
   // double rides (Andy, Dec 18): two rides this turn, a walk plus one other (firstDone: the first ride is already picked)
@@ -212,7 +213,8 @@
     for (const i of lawIdx(pub)) {
       const pl = pub.players.find(p => p.pieces.includes(i));
       if (bots ? !bots.includes(i) : !(pl && pl.bot)) continue;
-      const a = JJ.lawBot(pub, i);
+      let a = JJ.lawBot(pub, i);
+      if (a && a.t === 'cop') { const p2 = JJ.clone(pub); p2.cops = Object.assign({}, p2.cops, { round: p2.slot }); a = JJ.lawBot(p2, i); } // his ride, after any officer he hides
       if (!a || a.t === 'stay') { out.push({ pi: i, from: pub.pieces[i].pos, to: null, tk: null, text: 'stays put (nowhere to ride)' }); continue; }
       const P = JJ.possible(pub), why = (P.get(a.to) || 0) > 0 ? (sideOf(side) === 'j' ? ': the posse thinks you could be there' : ': he could be there') : '';
       out.push({ pi: i, from: pub.pieces[i].pos, to: a.to, tk: a.tk, via: a.via, text: `${a.tk === 'w' ? 'walks' : 'rides ' + BY[a.tk]} to ${nm(a.to)}${why}` });
@@ -354,6 +356,11 @@
       out.text = `${p.short} rode ${BY[e.tk]}: ${WORD[e.tk]} tickets ${a} → ${a - 1}`;
       return out;
     }
+    if (e.kind === 'cop') { // a hidden officer (Andy, Dec 18): the lawman pays a stagecoach ticket; where is the posse's secret
+      const p = v.pieces[e.piece], k = v.opts.copCost || 's', a = T[e.piece][k]; out.d.push({ pi: e.piece, k, n: -1 });
+      out.text = side === 'j' ? `🕵 The posse hid an officer somewhere (${e.n} so far): ${p.short}'s ${WORD[k]} tickets ${a} → ${a - 1}. You'll only know where at a robbery` : `🕵 ${p.short} hid an officer: ${WORD[k]} tickets ${a} → ${a - 1}`;
+      return out;
+    }
     if (e.kind === 'jesse') {
       const k = e.tk === 'b' ? 'b' : e.tk, bits = [];
       if (k === 'b' || k === 's' || k === 't') { const a = T[0][k]; out.d.push({ pi: 0, k, n: -1 }); bits.push(`${k === 'b' ? 'back trails' : WORD[k] + ' tickets'} ${a} → ${a - 1}`); }
@@ -363,6 +370,7 @@
       return out;
     }
     if (e.kind === 'rob') { // the robbery beat (e is the jesse event with e.rob)
+      if (e.amb || e.bags === 0) return out; // caught in the act: no loot, no reward
       const L = before.loot, n = e.bags || STOP[e.rob].bank;
       out.loot = n; for (const i of lawIdx(v)) for (const k of ['h', 's', 't']) out.d.push({ pi: i, k, n: 1 });
       const nx2 = JJ.nextRank(L + n);
@@ -390,7 +398,7 @@
     if (side === 'j') {
       const spent = {}; for (const e of law) if (e.tk !== 'w') spent[e.tk] = (spent[e.tk] || 0) + 1;
       for (const e of law.slice(-4)) L.push(`${v.pieces[e.piece].short} rode ${BY[e.tk]} to ${nm(e.to)}`);
-      const ks = Object.keys(spent); if (ks.length) L.push(`🎟 The posse spent ${ks.map(k => plural(spent[k], WORD[k] + ' ticket')).join(', ')}: those tickets are yours now`);
+      const ks = Object.keys(spent); if (ks.length) L.push(`🎟 The posse spent ${ks.map(k => plural(spent[k], WORD[k] + ' ticket')).join(', ')}`);
       if (hasSecret(v) && v.phase === 'play') { const near = nearestLaw(v, v.secret.pos); if (near) L.push(`Nearest lawman: ${short(v, near.i)}, ${plural(near.d, 'move')} from you`); }
     } else {
       for (const e of evs.filter(x => x.kind === 'jesse')) L.push(`Round ${e.slot}: Jesse rode ${BY[e.tk]}${e.dir != null ? `, heading ${JJ.DIRS[e.dir]}` : ''}${e.rob ? `, robbed the bank at ${STOP[e.rob].name}` : ''}${e.shown ? `, seen at ${nm(e.shown)}` : ''}${e.hid ? ', and no poster went up: somebody hid him' : ''}${e.rum ? `. Rumour: money changed hands near ${STOP[e.rum].name}` : ''}`);
@@ -507,7 +515,7 @@
     { side: 'j', id: 'travel', title: 'Four ways to ride', target: '#jStatus .tix', text: 'On foot is free (one trail). Your <b>horse</b> rides up to two trails, as often as you like, until you leave it (on foot, coach, train or boat): then steal or buy another at stables. The stagecoach and train use your tickets: you start with 2 stagecoach and 1 train.' },
     { side: 'j', id: 'banks', title: 'Banks and loot', target: '#jStatus .loot', text: 'End a ride on a bank (🏦) to rob it. Your bags and the next rank show here. But the telegraph tells the posse which bank, each lawman gets free tickets, and your next two rides show their direction.' },
     { side: 'j', id: 'recog', title: 'Recognized!', target: '#jStatus .clothes', text: 'When you are seen, two errands shake it off: new clothes at a general store (until then no train or stagecoach) and a new horse at stables (until then horse rides show a direction).' },
-    { side: 'j', id: 'tricks', title: 'Your tricks', target: '#backBtn', text: 'Back trail (2): a secret trail to a nearby town the posse can\'t see. Double ride: on foot plus one other ride. <b>Bribes</b> 💵: a bag buys a ticket, a horse or a hiding place (all but the horse start a rumour). <b>Banks</b> roll a die: a 6 catches you, more if the posse hid officers there. Hover a button, press and hold it, or tap <b>?</b> for every button.' },
+    { side: 'j', id: 'tricks', title: 'Your tricks', target: '#backBtn', text: 'Back trail: a secret trail to a near town. Double ride: on foot plus one other. 💵 Bribes buy tickets, a horse or a hiding place. A bank robbery rolls a die: a 6 catches you, wider if officers are hidden there. Hold any button for more.' },
     { side: 'j', id: 'try', title: 'Your first ride', target: '#hint', wait: 'act', text: '<b>Try it now.</b> Tap a lit stop on the map, or pick one of the best rides listed below the hint (<b>Show all</b> lists every ride). The ring colour is how you get there: pale on foot, tan horse, green stagecoach, red train, blue riverboat; the key above the hint says so.' },
     { side: 'j', id: 'advice', title: 'The 💡 line', target: '#coachLine', text: 'It suggests a good next move and says why, with the numbers. Tap it to see the place. Turn it off with ✕ or in the ☰ menu. Good luck, outlaw!' },
     { side: 'l', id: 'goal', title: 'Catch Jesse James', target: '#roundBox', text: 'Land a lawman on his stop, or box him in so he can\'t ride, before the last round. If he stays free, or escapes to a hideout with 3 bags of loot, he wins.' },

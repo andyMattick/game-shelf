@@ -868,10 +868,11 @@
   function lawBot(st, pi) {
     const legs = JJ.lawLegs(st, pi); if (!legs.length) return { t: 'stay' };
     const P = possible(st), pers = persOf(st, pi), me = st.pieces[pi], R = rng(((st.botSeed | 0) ^ (pi * 7919) ^ st.slot * 104729) >>> 0);
-    // a hidden officer at the open job he stands on, when the gang could be near it (one a round, 3 a game)
-    if (!JJ.copWhy(st, pi, me.pos, x => jobOpen(st, x)) && st.slot >= 2 && me.tickets[st.opts.copCost || 's'] >= 2) {
-      const j = jobAt(st, me.pos); let w = 0; for (const [x, m] of P.gang) { const d = D[x][me.pos]; if (d <= 2) w += m * (d === 0 ? 1 : d === 1 ? 0.7 : 0.3); }
-      if (w * (j.bags / 4) > 0.25) return { t: 'cop', at: me.pos };
+    // a hidden officer at the open job the gang is likeliest to come for (one a round, 3 a game)
+    if (!JJ.copWhy(st, pi, null) && st.slot >= 2 && me.tickets[st.opts.copCost || 's'] >= 2) {
+      let best = null, bw = 0.35;
+      for (const j of st.jobs) { if (!jobOpen(st, j.stop) || copsAt(st, j.stop) >= COPS.per) continue; let w = 0; for (const [x, m] of P.gang) { const d = D[x][j.stop]; if (d <= 2) w += m * (d === 0 ? 1 : d === 1 ? 0.7 : 0.3); } w *= (j.bags / 4) / (1 + copsAt(st, j.stop)); if (w > bw) { bw = w; best = j.stop; } }
+      if (best != null) return { t: 'cop', at: best };
     }
     const others = st.pieces.filter((p, i) => i > 0 && i !== pi).map(p => p.pos);
     const left = st.opts.rounds - st.slot + 1, G = [...P.gang.entries()], J = [...P.jesse.entries()];
