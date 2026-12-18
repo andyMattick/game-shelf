@@ -1231,9 +1231,9 @@
     const g = st(); if (!x || !g) return;
     if (x.gseq) { // the gang's own order
       const k = 'g' + x.gseq + ':' + (x.leg || 0) + ':' + x.stage; if (S.beats.has(k)) return; S.beats.add(k);
-      if ((x.stage === 'rob' || x.stage === 'brk') && viewSide() === 'j') { const F = full(); const e = F && F.secret.gfx.ev.find(q => q.gseq === x.gseq); const L = e && e.legs[x.leg || 0]; if (L && x.stage === 'rob' && L.rob) jobSheet(L.rob, S.mySeqs.has('g' + x.gseq)); if (L && x.stage === 'brk' && L.brk) jobSheet(null, S.mySeqs.has('g' + x.gseq), L.brk); return; }
+      if ((x.stage === 'rob' || x.stage === 'brk') && viewSide() === 'j') { const F = full(); const e = F && F.secret.gfx.ev.find(q => q.gseq === x.gseq); const L = e && e.legs && e.legs[x.leg || 0]; if (L && x.stage === 'rob' && L.rob) jobSheet(L.rob, S.mySeqs.has('g' + x.gseq)); if (L && x.stage === 'brk' && L.brk) jobSheet(null, S.mySeqs.has('g' + x.gseq), L.brk); return; }
       if (x.stage !== 'move' || viewSide() !== 'j') return; const F = full(); if (!F) return;
-      const e = F.secret.gfx.ev.find(q => q.gseq === x.gseq); if (!e) return; const L = e.legs[x.leg || 0]; if (!L) return;
+      const e = F.secret.gfx.ev.find(q => q.gseq === x.gseq); if (!e || !e.legs) return; const L = e.legs[x.leg || 0]; if (!L) return;
       const one = Object.assign({}, e, { legs: [L], double: e.double && (x.leg || 0) === 0 }); for (const t of GH.orderFlow(one, hv())) flowToast(t);
       return;
     }

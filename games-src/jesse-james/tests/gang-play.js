@@ -73,6 +73,7 @@ const SIZES = { desktop: [1280, 800], phone: [390, 664], land: [844, 390] };
       await act(); await sleep(140);
       if (k % 4 === 0) await p.evaluate(() => { if (__jj.R.busy()) __jj.R.skip(true); });
       const info = await p.evaluate(() => { const S = __jj.S, g = S.game, ui = __jj.uiNow(); return { phase: g.phase, slot: g.slot, turn: g.turn, busy: __jj.R.busy(), can: __jj.canAct(), sights: (ui.sights || []).length, safe: (ui.safe || []).length, gangDrawn: __jj.R._debug.disp().slice(100, 106).filter(x => x != null).length, tickets: g.secret ? g.secret.dest.filter(Boolean).length : 0 }; });
+      if (process.env.V && k % 100 === 0) console.log(tag, k, JSON.stringify(info), await p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).slice(-2).join(' / ')));
       if (info.phase === 'over') break;
       if (side === 'posse') { if (info.gangDrawn) gangSeen++; if (info.safe) safeSeen++; }
       if (side === 'gang' && !shots.band && info.can && info.turn === 0 && info.slot >= 2 && await p.evaluate(() => { const F = __jj.full(), g = __jj.gsel(); return !!g && F.secret.pos.filter((x, r) => x === g.at && !F.secret.moved[r]).length > 1; })) { shots.band = true; await p.evaluate(() => document.querySelector('#side').scrollTo(0, 0)); await sleep(300); await p.screenshot({ path: SHOT(`${tag}-band`), quality: 70 });

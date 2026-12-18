@@ -649,6 +649,8 @@
     }
     // Gang v Gang, the gang's own screen: one order (a band's ride, a robbery, a stash, an escape) as beats
     function enqueueG(e) {
+      if (e.kind === 'give') { const G0 = st.gang; step({ kind: 'show', dur: dur('pick') * 0.8, start() { cap(`💰 ${G0[e.from].short} gave ${G0[e.to].short} ${e.n} bag${e.n > 1 ? 's' : ''}.`); }, tick() {}, end() { cap(null); } }); return; } // sharing gold (Dec 18)
+      if (!e.legs) return; // a horse stolen or bought: its words come with the order that rides it
       const mine = hooks.isMineG ? hooks.isMineG(e) : false, H = GHm(), names = H.names(st, e.who), ids = e.who.map(r => 100 + r);
       e.legs.forEach((L, li) => {
         const path = legPath(L.mode, L.from, L.to, L.via), tkw = L.tk === 'b' ? 'a back trail' : JJ.TICKETS[L.mode].toLowerCase();
