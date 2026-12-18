@@ -15,7 +15,7 @@
   ];
   const DET_P = [
     { name: 'Bloodhounds', note: 'chase every clue and send the dog everywhere', chase: 1.3, guard: 0.6, seal: 0.3 },
-    { name: 'Curators', note: 'stay close to the pieces still on display', chase: 0.8, guard: 1.5, seal: 0.4 },
+    { name: 'Curators', note: 'stay close to the pieces still on display', chase: 1.1, guard: 1, seal: 0.4 }, // Dec 18: retuned for quiet cuts
     { name: 'Gatekeepers', note: 'padlock the ways out early', chase: 0.9, guard: 0.8, seal: 1 },
     { name: 'Watchers', note: 'lean on the cameras and their eyes', chase: 1, guard: 1, seal: 0.5 }
   ];

@@ -45,9 +45,9 @@
         if (th.sprint > 0 && !th.sprinted) add(4, 'Sprint gives you 2 extra steps this turn.');
       } else if (ai >= 0 && st.art[ai].st === 'on') {
         const p = risk ? Math.round(risk.p * 6) : 0;
-        add(2, p ? `Cutting here tells everyone where you are. ${detShort(it.k)} could land on you with a roll of ${7 - p} or more (${p} in 6). A sleep dart stops that.` : `${detShort(it.k)} can't reach this square next turn: a safe moment to Cut it out.`, pos);
+        add(2, FJ.seenByDets(st, pos).length ? 'A detective can see this frame: cut it now and they will see the rope down. Walk out of sight first, or use smoke.' : 'Cutting is quiet: nobody knows unless they see you here. Next turn, Take it and walk away before the alarm rings.', pos);
       } else if (ai >= 0 && st.art[ai].st === 'cut') {
-        add(2, 'The piece comes free at the start of your next turn. Stay here and tap End turn, or walk away and leave it.');
+        add(2, 'The piece comes free next turn. Stay here and tap End turn (out of sight is safest), or walk away and leave it.');
       } else if (left > 0) {
         const t = nearestOpenArt(st, pos);
         if (t) add(3, `Nearest piece on display: ${artTitle(st, t.k)}, ${t.d} step${t.d === 1 ? '' : 's'} away. Avoid the red squares and the detectives' straight lines of sight.`, t.i);
@@ -104,7 +104,7 @@
       { id: 'move', title: 'Sneak', target: '#board', text: `You walk up to ${R.thiefMoves} squares a turn. Bright squares are where you can go. Tap one to walk there.` },
       { id: 'red', title: 'Red means danger', target: '#board', text: 'Red squares are where the next detective could land. If a detective steps on your square, you are caught.' },
       { id: 'sight', title: 'Stay out of sight', target: '#board', text: 'Detectives see down straight hallways and around their whole gallery. End your turn in sight and you are spotted.' },
-      { id: 'cut', title: 'Two turns to steal', target: '#panel', text: 'Stand on a piece and tap Cut it out. Everyone hears the alarm! Next turn, tap Take it.' },
+      { id: 'cut', title: 'Two turns to steal', target: '#panel', text: 'Stand on a piece and tap Cut it out: it is quiet. Next turn, tap Take it and walk away. The alarm rings when your turn ends.' },
       { id: 'gadgets', title: 'Your gadgets', target: '#gadgets', text: 'Sleep darts put a detective to sleep, smoke hides a square, Sprint gives 2 extra steps, a lockpick opens a locked way out.' },
       { id: 'tip', title: 'The 💡 line', target: '#advice', text: 'This line always says a good next move. Try it now: walk somewhere.', wait: 'act' }
     ],
@@ -114,7 +114,7 @@
       { id: 'roll', title: 'Roll, walk, act', target: '#panel', text: 'Roll the dice: the number is how far you can walk, the symbol is your action (Eyes, Camera or Motion).' },
       { id: 'cloud', title: 'The red haze', target: '#board', text: 'Red squares are everywhere the thief could be, worked out from every clue so far. Each clue shrinks it.' },
       { id: 'tools', title: 'Dog or lamp', target: '#panel', text: `Each turn you also get one tool: Biscuit the dog sniffs ${R.sniffRange} squares around you, or the UV lamp shows his recent footprints.` },
-      { id: 'cut', title: 'Alarms', target: '#news', text: 'When a piece is being cut, everyone knows where the thief is. Rush there and step on it!' },
+      { id: 'cut', title: 'Alarms', target: '#news', text: 'When a piece is taken, its alarm rings: the red haze starts at that empty frame. If you see the thief cutting one, rush there and step on it!' },
       { id: 'tip', title: 'The 💡 line', target: '#advice', text: 'This line always says a good next move. Try it now: tap Roll.', wait: 'act' }
     ]
   };
