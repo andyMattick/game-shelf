@@ -154,7 +154,7 @@
     for (const [tk, mode] of kinds) { const c = rideChecklist(v, pi, { to, tk, mode: mode || tk }); const score = c.missing.length + (c.missing.includes('link') ? 10 : 0); if (!best || score < best.score) best = { c, score, tk, mode: mode || tk }; }
     const from = v.phase === 'play' && (pi > 0 || hasSecret(v)) ? fromOf(v, pi) : null;
     const title = `${BY[best.tk === 'b' ? 'b' : best.mode] === 'on foot' ? 'On foot' : 'Ride ' + BY[best.tk === 'b' ? 'b' : best.mode]} to ${nm(to)}`;
-    if (best.c.missing.includes('link') && from && from !== to) return { title: `To ${nm(to)}`, c: done([{ key: 'link', ok: false, text: `✗ not one ride from ${from}: ${plural(D[from][to], 'move')} away` }]) };
+    if (best.c.missing.includes('link') && from && from !== to) return { title: `To ${nm(to)}`, c: done([{ key: 'link', ok: false, text: `✗ not one ride from ${nm(from)}: ${plural(D[from][to], 'move')} away` }]) };
     return { title, c: best.c };
   }
 
@@ -170,7 +170,7 @@
     const sec = v.secret, reach = lawReach(v), out = new Map(), have = JJ.carried(v), canEscape = have >= v.opts.lootGoal, reveal = JJ.isReveal(v, v.slot) && !sec.hide;
     const legs = JJ.jesseLegs(v).filter(L => (opts.back ? L.tk === 'b' : L.tk !== 'b'));
     for (const L of legs) {
-      const prev = out.get(L.to), rank = 'whstbr'.indexOf(L.tk === 'b' ? 'b' : L.mode);
+      const prev = out.get(L.to), rank = (sec.mount ? 'hwstrb' : 'whstrb').indexOf(L.tk === 'b' ? 'b' : L.mode); // on a horse, ride it (walking leaves it behind)
       if (prev && prev.rank <= rank) continue;
       const s = STOP[L.to], danger = (reach.get(L.to) || []).length, near = nearestLaw(v, L.to);
       const tags = [], kind = danger ? 'risk' : 'safe';
@@ -184,7 +184,7 @@
       if (s.hideout && canEscape) score += danger ? 20 : 200;
       if (s.bank && !v.banks[L.to]) score += danger ? 0 : 6 + s.bank * 3;
       if (sec.needClothes && s.store) score += 5; if (sec.needHorse && s.stables) score += 4;
-      if (L.tk !== 'w' && L.tk !== 'b') score -= 1; if (L.tk === 'b') score -= reveal ? 4 : 1;
+      if (L.tk === 's' || L.tk === 't') score -= 1; if (L.tk === 'b') score -= reveal ? 4 : 1; if (sec.mount && L.tk !== 'h' && L.tk !== 'b') score -= 3;
       out.set(L.to, { to: L.to, tk: L.tk, mode: L.mode, via: L.via, rank, kind, score, danger, text: `${nm(L.to)} ${BY[L.tk === 'b' ? 'b' : L.mode]}: ${tags.join(' · ')}` });
     }
     return [...out.values()].sort((a, b) => b.score - a.score || a.to - b.to);

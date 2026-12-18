@@ -174,7 +174,7 @@
     const kinds = back ? [['b', 'w'], ['b', 'h'], ['b', 's'], ['b', 't'], ['b', 'r']] : [['w'], ['h'], ['s'], ['t']];
     let best = null; for (const [tk, mode] of kinds) { const c = rideChecklist(v, who, { to, tk, mode: mode || tk }); const sc = c.missing.length + (c.missing.includes('link') ? 10 : 0); if (!best || sc < best.sc) best = { c, sc }; }
     const from = hasSecret(v) && who.length ? v.secret.pos[who[0]] : null;
-    if (best.c.missing.includes('link') && from && from !== to) return { title: `To ${nm(to)}`, c: done([{ key: 'link', ok: false, text: `✗ not one ride from ${from}: ${plural(D[from][to], 'move')} away` }]) };
+    if (best.c.missing.includes('link') && from && from !== to) return { title: `To ${nm(to)}`, c: done([{ key: 'link', ok: false, text: `✗ not one ride from ${nm(from)}: ${plural(D[from][to], 'move')} away` }]) };
     return { title: `To ${nm(to)}`, c: best.c };
   }
 

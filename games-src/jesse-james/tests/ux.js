@@ -125,7 +125,7 @@ async function run(kind, side, url) {
     const far = await p.evaluate(pi => { const J = window.__jj, g = J.S.game, from = pi === 0 ? J.full().secret.pos : g.pieces[pi].pos; return J.JJ.MAP.stops.find(s => J.JJ.D[from][s.id] >= 3 && !g.pieces.some(q => q.pos === s.id)).id; }, pi);
     await p.evaluate(to => window.__jj.onTap({ stop: to }), far); await sleep(250);
     const why = await p.evaluate(() => { const t = [...document.querySelectorAll('#toasts .toast.why')].pop(); return t && t.textContent; });
-    ok(!!why && new RegExp(`^To ${far} .+✗ not one ride from \\d+: \\d moves away$`).test(why), `${tag}: tapping an unlit stop says why: "${why}"`);
+    ok(!!why && new RegExp(`^To ${require('../map.js').stops[far - 1].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}✗ not one ride from .+: \\d moves away$`).test(why), `${tag}: tapping an unlit stop says why: "${why}"`);
     if (side === 'jesse') {
       await p.evaluate(() => { const J = window.__jj; J.S.game.pieces[0].tickets.b = 0; J.S.vCache = null; J.refresh(); });
       const bb = await p.evaluate(() => { const b = document.getElementById('backBtn'); return b && { off: b.classList.contains('off'), aria: b.getAttribute('aria-disabled') }; });
