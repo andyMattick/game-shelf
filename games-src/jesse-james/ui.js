@@ -559,7 +559,7 @@
       if (ok) soundFor(0, act); else if (!isBot) toast('That didn\'t go through. Try again.');
     } finally { S.acting = false; refresh(); }
   }
-  function soundFor(pi, act) { const tk = pi === 0 ? act.legs[act.legs.length - 1].mode : act.tk; if (tk === 't') Snd.whistle(); else if (tk === 's') Snd.coach(); else if (tk) Snd.hoof(); }
+  function soundFor(pi, act) { const tk = pi === 0 ? (act.legs ? act.legs[act.legs.length - 1].mode : null) : act.tk; /* a give or an officer: no hoofbeats */ if (tk === 't') Snd.whistle(); else if (tk === 's') Snd.coach(); else if (tk) Snd.hoof(); }
   function scheduleBot() {
     clearTimeout(S.botT); const g = st(); if (!g || g.phase === 'over' || isPaused()) return;
     if (S.mode === 'online') return onlineDuties();

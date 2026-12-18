@@ -91,12 +91,13 @@ async function run(kind, side, url) {
 
     // ---- 3. the resource beat from that ride: a toast with the numbers, the counter ticks ----
     const fl = await p.evaluate(() => ({ log: window.__jj.S.flowLog.map(x => x.text), ticks: window.__jj.S.tickLog.slice() }));
-    const own = side === 'jesse' ? fl.log.find(t => /^You rode by (horse|train|stagecoach): \w+ tickets \d+ → \d+/.test(t)) : fl.log.find(t => /^Cole rode by (horse|train|stagecoach): \w+ tickets \d+ → \d+\. Spent tickets go to Jesse/.test(t));
-    ok(!!own, `${tag}: the ride's beat says it with the numbers: "${own || fl.log.slice(0, 2).join(' / ')}"`);
-    if (own) {
+    const own = side === 'jesse' ? fl.log.find(t => /^You rode by (horse|train|stagecoach|a back trail): [\w ]+ \d+ → \d+/.test(t)) : fl.log.find(t => /^Cole rode by (horse|train|stagecoach): \w+ tickets \d+ → \d+$/.test(t));
+    const freeRide = side === 'jesse' && !own && !fl.ticks.some(t => t.pi === 0 && t.to < t.from); // Dec 18: his own horse and walking are free: no ticket beat
+    ok(!!own || freeRide, `${tag}: the ride's beat says it with the numbers: "${own || fl.log.slice(0, 2).join(' / ')}"`);
+    if (own && /by (horse|train|stagecoach): (\w+) tickets/.test(own)) {
       const m = own.match(/by (horse|train|stagecoach): (\w+) tickets (\d+) → (\d+)/), k = { horse: 'h', train: 't', stagecoach: 's' }[m[1]];
       ok(fl.ticks.some(t => t.pi === pi && t.k === k && t.from === +m[3] && t.to === +m[4]) && flowRide.tk[pi][k] === +m[3], `${tag}: the ${m[1]} counter ticks ${m[3]} → ${m[4]} with the beat`);
-      if (side === 'posse') ok(fl.ticks.some(t => t.pi === 0 && t.k === k && t.to === t.from + 1), `${tag}: Jesse's ${m[1]} counter goes up by the ticket the lawman spent`);
+      if (side === 'posse') ok(!fl.ticks.some(t => t.pi === 0 && t.to > t.from), `${tag}: Jesse's counters don't go up (Dec 18: spent tickets never go to him)`);
     }
     await sleep(phone ? 1200 : 600);
 
@@ -109,7 +110,7 @@ async function run(kind, side, url) {
 
     // ---- 4. while you were away ----
     const away = await p.evaluate(() => { const a = document.getElementById('away'); return { vis: !a.classList.contains('hidden'), t: a.textContent }; });
-    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to \d+/.test(away.t) && /Nearest lawman: \w+, \d moves? from you/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
+    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to [A-Z]/.test(away.t) && /Nearest lawman: \w+, \d moves? from you/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
     await p.screenshot({ path: SHOT(`${tag}-3-away-and-advice`), type: 'jpeg', quality: 80 });
     // tap the line: it opens the ride it means (its ways to travel), on the board
     const aTo = await p.evaluate(() => { const J = window.__jj; const a = J.Help.advice(J.hv(), J.view(), { mine: [J.S.game.turn] })[0]; return a && a.to; });
