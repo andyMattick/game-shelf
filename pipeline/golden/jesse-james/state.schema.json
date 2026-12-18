@@ -26,6 +26,12 @@
    "lootGoal": {
     "type": "integer"
    },
+   "bribes": {
+    "type": [
+     "boolean",
+     "array"
+    ]
+   },
    "back": {
     "type": "integer"
    },
@@ -70,6 +76,15 @@
      "t"
     ]
    },
+   "cops": {
+    "type": "integer"
+   },
+   "copCost": {
+    "type": "string",
+    "enum": [
+     "s"
+    ]
+   },
    "seq": {
     "type": "integer"
    },
@@ -81,36 +96,21 @@
       "kind": {
        "type": "string",
        "enum": [
-        "jesse",
+        "cop",
         "law",
-        "caught",
+        "jesse",
+        "start",
         "over",
-        "start"
+        "caught"
        ]
       },
-      "slot": {
+      "piece": {
        "type": "integer"
       },
-      "tk": {
-       "type": "string",
-       "enum": [
-        "b",
-        "w",
-        "h",
-        "s",
-        "t"
-       ]
-      },
-      "bags": {
+      "n": {
        "type": "integer"
       },
       "seq": {
-       "type": "integer"
-      },
-      "double": {
-       "type": "boolean"
-      },
-      "piece": {
        "type": "integer"
       },
       "from": {
@@ -119,31 +119,52 @@
       "to": {
        "type": "integer"
       },
+      "tk": {
+       "type": "string",
+       "enum": [
+        "w",
+        "h",
+        "s",
+        "t"
+       ]
+      },
       "via": {
+       "type": "integer"
+      },
+      "slot": {
        "type": "integer"
       },
       "dir": {
        "type": "integer"
       },
-      "shown": {
+      "bags": {
        "type": "integer"
       },
-      "at": {
+      "stole": {
+       "type": "integer"
+      },
+      "shown": {
        "type": "integer"
       },
       "winner": {
        "type": "string",
        "enum": [
-        "posse",
-        "jesse"
+        "jesse",
+        "posse"
        ]
       },
       "how": {
        "type": "string",
        "enum": [
-        "caught",
-        "free"
+        "free",
+        "caught"
        ]
+      },
+      "at": {
+       "type": "integer"
+      },
+      "double": {
+       "type": "boolean"
       }
      },
      "required": [
@@ -151,6 +172,62 @@
       "seq"
      ]
     }
+   },
+   "salt": {
+    "type": "string"
+   },
+   "at": {
+    "type": "object",
+    "properties": {
+     "23": {
+      "type": "integer"
+     },
+     "60": {
+      "type": "integer"
+     },
+     "85": {
+      "type": "integer"
+     },
+     "88": {
+      "type": "integer"
+     },
+     "114": {
+      "type": "integer"
+     },
+     "120": {
+      "type": "integer"
+     }
+    }
+   },
+   "n": {
+    "type": "integer"
+   },
+   "round": {
+    "type": "integer"
+   },
+   "log": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "slot": {
+       "type": "integer"
+      },
+      "piece": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "slot",
+      "piece"
+     ]
+    }
+   },
+   "pos": {
+    "type": "integer"
+   },
+   "seed": {
+    "type": "string"
    },
    "path": {
     "type": "array",
@@ -173,12 +250,6 @@
       "salt"
      ]
     }
-   },
-   "pos": {
-    "type": "integer"
-   },
-   "seed": {
-    "type": "string"
    },
    "needClothes": {
     "type": "boolean"
@@ -206,8 +277,9 @@
       "mode": {
        "type": "string",
        "enum": [
-        "w",
         "h",
+        "b",
+        "w",
         "t",
         "s"
        ]
@@ -224,6 +296,43 @@
    },
    "rs": {
     "type": "integer"
+   },
+   "spent": {
+    "type": "integer"
+   },
+   "hide": {
+    "type": "boolean"
+   },
+   "pass": {
+    "type": "null"
+   },
+   "mount": {
+    "type": "boolean"
+   },
+   "horses": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "slot": {
+       "type": "integer"
+      },
+      "at": {
+       "type": "integer"
+      },
+      "how": {
+       "type": "string",
+       "enum": [
+        "steal"
+       ]
+      }
+     },
+     "required": [
+      "slot",
+      "at",
+      "how"
+     ]
+    }
    }
   },
   "items": {
@@ -321,9 +430,9 @@
      "type": "string",
      "enum": [
       "h",
-      "t",
       "b",
       "w",
+      "t",
       "s"
      ]
     },
@@ -331,6 +440,9 @@
      "type": "integer"
     },
     "dir": {
+     "type": "integer"
+    },
+    "stole": {
      "type": "integer"
     },
     "stop": {
@@ -358,9 +470,9 @@
        "type": "string",
        "enum": [
         "h",
-        "t",
         "b",
         "w",
+        "t",
         "s"
        ]
       },
@@ -368,6 +480,9 @@
        "type": "integer"
       },
       "dir": {
+       "type": "integer"
+      },
+      "stole": {
        "type": "integer"
       }
      },

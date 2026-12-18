@@ -15,7 +15,7 @@ const URL = require('./serve.js').url, TURNS = +process.argv[2] || 40;
     const p = await b.newPage({ viewport: { width: 844, height: 390 } }); p.on('pageerror', e => errs.push(e.message));
     await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: true, l: true, g: true, gl: true })); window.JJ_TEST_SPEED = 0.05; localStorage.setItem('jj:fast', 'true'); }); await p.reload(); await sleep(300);
     await p.evaluate(m => { const players = m === 'bots' ? [{ name: 'You', side: 'j' }, { name: 'Younger bot', side: 'j', bot: true }, { name: 'Law', side: 'l', bot: true }] : [{ name: 'Ann', side: 'j' }, { name: 'Ben', side: 'j' }, { name: 'Law', side: 'l', bot: true }]; __jj.startLocal({ gm: 'gang', rivals: true, players, short: true, label: 'noleak' }); }, mode);
-    let turns = 0;
+    let turns = 0; if (process.env.V) console.log(mode, 'started');
     for (let k = 0; k < 4000 && turns < TURNS; k++) {
       const r = await p.evaluate(() => {
         const S = __jj.S, g = S.game; if (!g) return { wait: 1 }; if (g.phase === 'over') return { over: 1 };
@@ -40,6 +40,7 @@ const URL = require('./serve.js').url, TURNS = +process.argv[2] || 40;
         if (__jj.canAct() && g.turn === 0) { const F = __jj.full(); const a = JG.botAction(F, 0); if (a) { __jj.commit(0, a); out.moved = 1; } }
         return out;
       });
+      if (process.env.V && k % 40 === 0) console.log(mode, k, JSON.stringify(await p.evaluate(() => { const g = __jj.S.game; return g && { ph: g.phase, slot: g.slot, turn: g.turn, can: __jj.canAct(), busy: __jj.R.busy(), view: __jj.view(), ov: document.querySelectorAll('#overlayRoot .overlay').length }; })));
       if (r.over) break; if (r.moved) turns++;
       if (r.n) checks += r.n; if (r.bad && r.bad.length) { fails++; if (fails < 8) console.log('FAIL', mode, r.bad.join('; ')); }
       await sleep(r.wait ? 150 : 60);

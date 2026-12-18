@@ -8,6 +8,24 @@
     "t": {
      "type": "string",
      "enum": [
+      "cop"
+     ]
+    },
+    "at": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "at"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
       "ride"
      ]
     },
@@ -23,9 +41,9 @@
         "type": "string",
         "enum": [
          "h",
-         "t",
          "b",
          "w",
+         "t",
          "s"
         ]
        },
@@ -33,8 +51,9 @@
         "type": "string",
         "enum": [
          "h",
-         "t",
+         "b",
          "w",
+         "t",
          "s"
         ]
        },
@@ -62,12 +81,15 @@
      "enum": [
       "w",
       "h",
-      "s",
-      "t"
+      "t",
+      "s"
      ]
     },
     "via": {
      "type": "integer"
+    },
+    "steal": {
+     "type": "boolean"
     }
    },
    "required": [
