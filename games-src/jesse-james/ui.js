@@ -759,7 +759,7 @@
     if (GMODE()) return renderGangDock();
     const g = st(), hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const side = viewSide();
-    if (g.phase === 'over') { hint.innerHTML = esc(g.reason); return; }
+    if (g.phase === 'over') { hint.innerHTML = esc(R && R.busy() ? defaultCap() : g.reason); return; } // the result only once its beat has played
     if (side === 'j' && full()) { panel.appendChild(jesseStatus()); if (g.turn === 0 && canAct()) { const wc = wantedBox(Help.wantedCard(hv())); if (wc) panel.appendChild(wc); } }
     if (!canAct()) { hint.innerHTML = esc(defaultCap()) + (side === 'l' && g.recog ? `<small>He was recognized in round ${g.recog}: until he gets new clothes he can't take the train or stagecoach, and until he changes horses every horse ride shows a direction. The posse isn't told when he does.</small>` : ''); return; }
     if (g.turn === 0) {

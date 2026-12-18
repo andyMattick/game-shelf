@@ -68,7 +68,7 @@ async function run(cfg, tag) {
     if (cfg.pause && passes === 6) { await A.bringToFront(); await A.click('#pauseBtn'); const B = tabs[1]; await B.bringToFront(); ok(await B.waitForSelector('#gsPause', { timeout: 15000 }).then(() => true).catch(() => false), `${tag}: a pause shows on the other side`); await B.click('#gsResume'); await A.bringToFront(); await A.waitForFunction(() => !document.querySelector('#gsPause'), null, { timeout: 15000 }).catch(() => {}); }
     if (cfg.rejoin && (passes === 8 || passes === 20)) { // leave for now, then come back from Continue
       const k = passes === 8 ? posseTabs[posseTabs.length - 1] : gangTabs[gangTabs.length - 1], p = tabs[k];
-      await p.bringToFront(); await p.click('#menuBtn'); await p.click('#mLeave'); await sleep(400); p.__away = true;
+      await p.bringToFront(); { const ov = await p.evaluate(() => [...document.querySelectorAll('#overlayRoot .overlay')].map(o => { const t = (o.querySelector('h2') || o).textContent.slice(0, 60); o.remove(); return t; })); if (ov.length) console.log('closed before leaving:', ov.join(' / ')); } await p.click('#menuBtn'); await p.click('#mLeave'); await sleep(400); p.__away = true;
       for (let q = 0; q < 3; q++) await pass(); // the others carry on (and wait when it's that device's move)
       await p.bringToFront(); const cont = await p.waitForSelector('#gsContinue .btn.go', { timeout: 15000 }).then(() => true).catch(() => false);
       ok(cont, `${tag}: ${NAMES[k]} left mid-game and the room is on their Continue list`);

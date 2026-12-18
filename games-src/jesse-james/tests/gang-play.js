@@ -80,7 +80,7 @@ const SIZES = { desktop: [1280, 800], phone: [390, 664], land: [844, 390] };
         // Ride together / Split up (Andy, Dec 13): real taps on both buttons
         if (await p.$('#togetherBtn')) {
           const n0 = await p.evaluate(() => __jj.gsel().who.length);
-          const tapB = async sel => { const e = await p.$(sel); await e.scrollIntoViewIfNeeded(); if (touch) await e.tap(); else await e.click(); await sleep(300); };
+          const tapB = async sel => { await p.evaluate(() => document.querySelectorAll('#overlayRoot .overlay:not(.curtain)').forEach(o => o.remove())); /* a first-time card (recognized) may have opened */ const e = await p.$(sel); await e.scrollIntoViewIfNeeded(); if (touch) await e.tap(); else await e.click(); await sleep(300); };
           const sz = await p.evaluate(() => ['#togetherBtn', '#splitBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return Math.min(r.width, r.height); }));
           ok(sz.every(x => x >= 43.5), `${tag}: Ride together and Split up are 44 px or more (${sz.map(Math.round)})`);
           await tapB('#splitBtn');
