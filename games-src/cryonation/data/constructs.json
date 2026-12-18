@@ -1,0 +1,47 @@
+{
+  "_about": "Schisms and Derived Constructs (bible section 7). Novel Properties are drawn from a small authored pool keyed on the schism's main trigger (brief default). Each has a real effect in the sim.",
+  "triggers": {
+    "scarcity":  { "label": "sustained scarcity" },
+    "policy":    { "label": "a contradictory ANGEL policy shift" },
+    "sovereign": { "label": "a charismatic Sovereign" },
+    "natural":   { "label": "natural Stage 4" },
+    "relic":     { "label": "Relic Hive contact" },
+    "drift":     { "label": "Driftworm exposure" },
+    "rewrite":   { "label": "a foreign rewrite" }
+  },
+  "novel": {
+    "scarcity": [
+      { "id": "ration_sacrament", "name": "Ration Sacrament", "text": "Shares heat as a rite. Scarcity stress halved.", "fx": { "scarcityMult": 0.5 } },
+      { "id": "quota_debt", "name": "Quota Debt", "text": "Owes output to its own future. Output +15%, strain recovers slower.", "fx": { "outputMult": 1.15, "recoveryMult": 0.7 } },
+      { "id": "cold_tolerance", "name": "Cold Covenant", "text": "Believes the cold is earned. Needs 20% less heat.", "fx": { "heatNeedMult": 0.8 } }
+    ],
+    "policy": [
+      { "id": "angel_ledger", "name": "The Counter-Ledger", "text": "Keeps its own record of ANGEL. Suppressed truths about it are revealed twice as fast.", "fx": { "tspResist": 0.5 } },
+      { "id": "audit_rite", "name": "Audit Rite", "text": "Every order is questioned once. Threadworm doses work at half strength.", "fx": { "threadResist": 0.5 } }
+    ],
+    "sovereign": [
+      { "id": "authored_self", "name": "Authored Self", "text": "Each member writes one line of the creed. Rewrites against it fail more often.", "fx": { "rewriteResist": 0.25 } },
+      { "id": "open_hatch", "name": "Open Hatch", "text": "Welcomes crossers. Refugee stress becomes relation gain.", "fx": { "welcomes": 1 } }
+    ],
+    "natural": [
+      { "id": "second_quota", "name": "The Second Quota", "text": "Counts care as labor. Revivals are larger.", "fx": { "revivalMult": 1.5 } },
+      { "id": "mutual_shift", "name": "Mutual Shift", "text": "Shifts are traded, not assigned. Strain gain -20%.", "fx": { "strainMult": 0.8 } }
+    ],
+    "relic": [
+      { "id": "glass_choir", "name": "Glass Choir", "text": "Hears the terraformers. Takes half damage from the Overbuild.", "fx": { "overbuildResist": 0.5 } }
+    ],
+    "rewrite": [
+      { "id": "scar_memory", "name": "Scar Memory", "text": "Remembers being rewritten. Relations with the rewriter fall each cycle.", "fx": { "grudge": 1 } }
+    ],
+    "drift": [
+      { "id": "soft_border", "name": "Soft Border", "text": "Takes in bleed and calls it guests. Bleed stress halved.", "fx": { "bleedMult": 0.5 } }
+    ]
+  },
+  "names": {
+    "orthodoxy": ["Keepers of the First Quota", "The Unbent Shift", "Old Ledger Faithful", "The Steady Hands", "Those Who Remain"],
+    "reform": ["The Open Ledger", "Shift Commons", "The Thaw Assembly", "Second Breath", "The Lantern Rows", "The Cold Accord"],
+    "derivedPattern": ["{parentShort} of the {word}", "The {word} {parentShort}", "{word} Covenant"],
+    "words": ["Open Ledger", "Shared Heat", "Second Quota", "Long Shift", "Lantern", "Low Ceiling", "Common Valve", "Quiet Pump"]
+  },
+  "shortNames": { "compact": "Compact", "iron": "Catechism", "tithe": "Tithe", "mercantile": "Prime", "sealing": "Sealing", "null": "Null" }
+}

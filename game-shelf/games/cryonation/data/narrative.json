@@ -1,0 +1,55 @@
+{
+  "_about": "Text encounters with placeholder audio hooks (brief default: text plus placeholder audio for the prototype). They must say what the person is without a tutorial: no labels, no 'this is a Doublewrit'. Lines take {name} {civ} {baseName} {targetName} {creedA} {creedB} {rewriter}. 'a' lines are spoken in the base imprint's voice, 'b' lines in the target imprint's voice (the UI sets them in two hands, never says why). audio: a hook id for a future voice line.",
+  "doublewrit": {
+    "title": "A visitor at the Ledger Arcade",
+    "intro": "Someone from {civ} has come up the service stair. The clerks let {name} in because {name} knew the old passwords and the new ones.",
+    "lines": [
+      { "who": "a", "text": "I came to ask about the quota. Ours is short this cycle. I can make it up.", "audio": "vo_dw_01" },
+      { "who": "b", "text": "No. I came to sell you the shortfall. There is a rate for everything; I know it now.", "audio": "vo_dw_02" },
+      { "who": "a", "text": "{creedA}", "audio": "vo_dw_03" },
+      { "who": "b", "text": "{creedB}", "audio": "vo_dw_04" },
+      { "who": "n", "text": "{name} laughs, then stops, as if someone else had laughed first.", "audio": "sfx_dw_laugh" },
+      { "who": "a", "text": "My foreman says I was ill in the spring. I remember the spring. I remember two of them.", "audio": "vo_dw_05" },
+      { "who": "b", "text": "Pay me and I will tell you which shift is about to walk out. Don't pay me and I'll tell them about you.", "audio": "vo_dw_06" }
+    ],
+    "choices": [
+      { "id": "hire",    "text": "Pay {name} for what the shift is planning",        "cost": { "credit": 8 }, "fx": { "survey": 10, "volatile": 1 }, "after": "{name} counts the credit twice, in two different ways, and goes back down." },
+      { "id": "return",  "text": "Send {name} home with a crate of heat",              "cost": { "heat": 8 },   "fx": { "rel": 8 },                     "after": "{name} takes the crate. At the stair {name} turns and says, very clearly, 'Thank you,' and then, 'What did that cost you?'" },
+      { "id": "angel",   "text": "Report {name} to the ANGEL channel",                "cost": {},             "fx": { "angel": 1 },                   "after": "The channel answers at once: 'Noted.' Nothing else. {name} is not seen again on the service stair. Nobody says where {name} went." }
+    ]
+  },
+  "sovereign": {
+    "title": "Someone the readings miss",
+    "intro": "Your survey of {civ} keeps returning a blank where a person should be. Then the blank comes to the Midsole by itself.",
+    "lines": [
+      { "who": "n", "text": "ANGEL channel: [no reading] [no reading] [no reading]", "audio": "sfx_sv_static", "style": "angel" },
+      { "who": "s", "text": "You can stop looking at the band. I'm not on it.", "audio": "vo_sv_01" },
+      { "who": "s", "text": "They put {baseName} in me when I woke. Somebody tried {targetName} after. Both of them are still in here. Neither of them is driving.", "audio": "vo_sv_02" },
+      { "who": "s", "text": "I wrote my own. It's short. You wouldn't like it, and that's all right; it isn't for you.", "audio": "vo_sv_03" },
+      { "who": "n", "text": "Your clerk offers a contract. {name} reads every line, slowly, and hands it back unsigned. Not angry. Finished.", "audio": "sfx_sv_paper" },
+      { "who": "s", "text": "ANGEL won't come for me. It won't come for me if someone else does, either. I find that very restful.", "audio": "vo_sv_04" },
+      { "who": "s", "text": "People down there have started listening to me. I didn't ask them to. I can't stop them. Neither can you.", "audio": "vo_sv_05" }
+    ],
+    "choices": [
+      { "id": "listen",  "text": "Ask what the creed says",           "cost": {},              "fx": { "midStrain": 4, "reveal": 1 }, "after": "{name} tells you. It is eleven words long. Two of your clerks resign that week. You don't write it down. You remember it anyway." },
+      { "id": "offer",   "text": "Offer {name} a seat on the Exchange", "cost": { "credit": 10 }, "fx": { "refused": 1 },              "after": "{name} smiles at the offer the way you'd smile at a child's drawing, and walks back down the stair. The credit is returned the next cycle, uncounted." },
+      { "id": "leave",   "text": "Let {name} go",                      "cost": {},              "fx": {},                            "after": "{name} goes. The blank on your survey goes with them, down, into a layer that is already listening." }
+    ]
+  },
+  "declassify": {
+    "_about": "How a revealed TSP record is told. {when} {shown} {withheld} {decisions} {outcome}.",
+    "title": "ANGEL: a record is declassified",
+    "head": "At cycle {when}, the channel told you: \"{shown}\"",
+    "truth": "What was true: {withheld}",
+    "did": "While you didn't know, you: {decisions}.",
+    "didNothing": "While you didn't know, you did nothing that touched it.",
+    "why": "ANGEL's reason, as filed: {why}"
+  },
+  "intro": [
+    { "title": "CryoNation", "text": "Humanity froze itself into a cryo-stack to survive. Depth decides everything now: light, warmth, food, and how clearly ANGEL can see you." },
+    { "title": "You lead the Midsole", "text": "Layer 2. Merchants and manufacturers, believers in Mercantile Prime. Above you, the Crown keeps the Tithe. Below, the Warrens keep the Compact. At the bottom, the Abyss keeps nothing at all." },
+    { "title": "Belief is installed", "text": "Every colonist wakes already believing. Belief ages: it seeds, hardens, strains, fractures. You can read where each layer is, but never exactly. The deeper they are, the worse the reading." },
+    { "title": "ANGEL decides who wakes", "text": "It doses, withholds, and follows rules it can't fully see. It is not on your side. It is not against you. Read its log." },
+    { "title": "The surface is changing", "text": "The terraformers above nobody's control are running. The next Overbuild is coming. You'll be told when. You will not be able to stop it." }
+  ]
+}

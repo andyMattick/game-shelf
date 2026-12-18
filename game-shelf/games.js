@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'cryonation', prefix: 'cn', name: 'CryoNation', players: '1 player', time: 'about 20, 45 or 90 minutes', band: '#6fb3a8',
+    blurb: 'Humanity froze itself into a cryo-stack, and belief is installed at thaw. Lead the merchant Midsole, read four layers whose creeds harden, strain and split, trade, squeeze or rewrite them with engineered worms, and live with ANGEL, the AI that decides who wakes and what they are told. The terraformers above are coming. Nobody can stop them.',
+    how: 'Play alone against the simulation. Pause any time.',
+    added: '2026-12-18'
+  },
+  {
     id: 'treasure-chase', prefix: 'tc', name: 'The Great Treasure Chase', players: '1 player, or a race: vs the computer or 2 to 4 on one device', time: 'about 10 to 25 minutes a case', band: '#c4402f',
     blurb: 'A thief has stolen a treasure. Question witnesses, solve geography and history clues to follow the trail city by city, make out a warrant for the right suspect and raid the hideout before the clock runs out. 35 cities, 140 clues, 16 suspects.',
     added: '2026-12-12'

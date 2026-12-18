@@ -1,0 +1,212 @@
+{
+ "_about": "The four strata (bible section 5) and the four slice civilizations. knowledge: ANGEL's knowledge tier of that layer, which sets the lag and noise of every lifecycle reading the player gets. Outputs are per cycle.",
+ "knowledgeTiers": {
+  "full": {
+   "label": "Full, real-time",
+   "lag": 0,
+   "sigma": 0.18,
+   "detect": 1.0
+  },
+  "partial": {
+   "label": "Partial, laggy, gappy",
+   "lag": 2,
+   "sigma": 0.55,
+   "detect": 0.5
+  },
+  "aggregate": {
+   "label": "Aggregate heat signatures",
+   "lag": 4,
+   "sigma": 1.0,
+   "detect": 0.25
+  }
+ },
+ "civs": [
+  {
+   "id": "crown",
+   "layer": 1,
+   "name": "The Crown",
+   "people": "Crown",
+   "doctrine": "tithe",
+   "pop": 30,
+   "cap": 60,
+   "knowledge": "full",
+   "conditions": "Surface light, warm, under radiation",
+   "role": "Administrators and doctrine architects",
+   "nodes": [
+    {
+     "id": "heliostat",
+     "name": "Heliostat Array",
+     "kind": "heat",
+     "out": 14,
+     "surface": true
+    },
+    {
+     "id": "spire",
+     "name": "Relay Spire",
+     "kind": "credit",
+     "out": 10,
+     "surface": true
+    },
+    {
+     "id": "quarry",
+     "name": "Glass Quarry",
+     "kind": "raw",
+     "out": 5,
+     "surface": true
+    }
+   ],
+   "territories": [
+    {
+     "id": "terraces",
+     "name": "Gilt Terraces"
+    },
+    {
+     "id": "chancel",
+     "name": "Sun Chancel"
+    },
+    {
+     "id": "archive",
+     "name": "Thaw Archive"
+    }
+   ],
+   "thaw": "surplus"
+  },
+  {
+   "id": "midsole",
+   "layer": 2,
+   "name": "The Midsole",
+   "people": "Midsole",
+   "doctrine": "mercantile",
+   "pop": 40,
+   "cap": 70,
+   "knowledge": "full",
+   "player": true,
+   "conditions": "Stable, artificial light",
+   "role": "Manufacturing and merchants: the economic engine",
+   "nodes": [
+    {
+     "id": "skyfoundry",
+     "name": "Skyward Foundry",
+     "kind": "raw",
+     "out": 12,
+     "surface": true
+    },
+    {
+     "id": "exchange",
+     "name": "Lumen Exchange",
+     "kind": "credit",
+     "out": 12
+    },
+    {
+     "id": "thermal",
+     "name": "Thermal Ring",
+     "kind": "heat",
+     "out": 44
+    }
+   ],
+   "territories": [
+    {
+     "id": "arcade",
+     "name": "Ledger Arcade"
+    },
+    {
+     "id": "kilns",
+     "name": "The Kilns"
+    }
+   ],
+   "thaw": "surplus"
+  },
+  {
+   "id": "warrens",
+   "layer": 3,
+   "name": "The Warrens",
+   "people": "Warrens",
+   "doctrine": "compact",
+   "pop": 60,
+   "cap": 90,
+   "knowledge": "partial",
+   "conditions": "Cold, humid, degraded",
+   "role": "Labor underclass: highest output, lowest return",
+   "nodes": [
+    {
+     "id": "taps",
+     "name": "Geothermal Taps",
+     "kind": "heat",
+     "out": 72
+    },
+    {
+     "id": "galleries",
+     "name": "Ore Galleries",
+     "kind": "raw",
+     "out": 30
+    },
+    {
+     "id": "pumps",
+     "name": "Pump Halls",
+     "kind": "credit",
+     "out": 6
+    }
+   ],
+   "territories": [
+    {
+     "id": "sumps",
+     "name": "The Sumps"
+    },
+    {
+     "id": "quota",
+     "name": "Quota Row"
+    }
+   ],
+   "thaw": "quota"
+  },
+  {
+   "id": "abyss",
+   "layer": 4,
+   "name": "The Abyss",
+   "people": "Abyss",
+   "doctrine": "null",
+   "pop": 20,
+   "cap": 80,
+   "knowledge": "aggregate",
+   "conditions": "Near-cryo, dark, self-maintained",
+   "role": "Forgotten populations",
+   "nodes": [
+    {
+     "id": "brine",
+     "name": "Brine Wells",
+     "kind": "heat",
+     "out": 16
+    },
+    {
+     "id": "salvage",
+     "name": "Salvage Drift",
+     "kind": "raw",
+     "out": 7
+    }
+   ],
+   "territories": [
+    {
+     "id": "stillwater",
+     "name": "Stillwater"
+    }
+   ],
+   "thaw": "surplus"
+  }
+ ],
+ "adjacency": [
+  [
+   "crown",
+   "midsole"
+  ],
+  [
+   "midsole",
+   "warrens"
+  ],
+  [
+   "warrens",
+   "abyss"
+  ]
+ ],
+ "_adjacencyNote": "Layers touch their neighbours above and below. The Overbuild can open a new shaft (an extra pair) between the Crown and the Warrens.",
+ "_thawNote": "thaw: how ANGEL schedules revival batches. 'quota' wakes a batch on schedule to meet labour quotas, fed or not; 'surplus' only when the layer has heat to spare."
+}
