@@ -14,7 +14,7 @@
   const newSave = () => ({ v: 2, city: 0, pts: [0, 0, 0, 0, 0], mult: 1, lives: 4, mis: {}, done: 0, doneCity: [0, 0, 0, 0, 0], respect: {}, cleared: [], unlocked: [0, 1], heists: {}, fdone: {}, fnext: {} });
   const tierOf = g => (D().GANGS[g] || {}).tier || 2;
   function outcome(st, chance) { const r = rnd(st); if (r < chance) return 'done'; const r2 = rnd(st); return r2 < .4 ? 'caught' : r2 < .7 ? 'ko' : 'lost'; }
-  function finish(st, g, def) { const S = st.S; NAP.recordQuest(S, g, def); const pts = NAP.award(S, Math.round(def.pts * (1 + NAP.goldBonus(S))), S.mult); S.mult = NAP.nextMult(S.mult); NAP.clearRealm(S); return pts; }
+  function finish(st, g, def) { const S = st.S, fb = g === 'fac' && def && def.fac ? NAP.payBonus(NAP.std(S, def.fac)) : 0; NAP.recordQuest(S, g, def); const pts = NAP.award(S, Math.round(def.pts * (1 + NAP.goldBonus(S) + fb)), S.mult); S.mult = NAP.nextMult(S.mult); NAP.clearRealm(S); return pts; }
   function setback(st, how) { const S = st.S; if (how === 'caught') NAP.caught(S); else if (how === 'ko') NAP.knockedOut(S); }
   const E = {
     /* style: how this run's player picks jobs. 'none' = story first; any group name = a player who sides with that group */
