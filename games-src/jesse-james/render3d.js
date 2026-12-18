@@ -650,7 +650,7 @@
         const path = legPath(L.mode, L.from, L.to, L.via), tkw = L.tk === 'b' ? 'a back trail' : JJ.TICKETS[L.mode].toLowerCase();
         if (!mine && li === 0) {
           step({ kind: 'pick', mine, dur: dur('pick'), start() { hooks.seq && hooks.seq({ gseq: e.gseq, stage: 'select', busy: true }); seqHL = { pieces: ids }; cap(`${names} ${e.who.length === 1 ? 'gets' : 'get'} ready (${tkw}).`); showPts([stopP(L.from, PK() * 1.3), stopP(L.to)], 0.8, 0.42); }, tick() {}, end() {} });
-          step({ kind: 'route', mine, dur: dur('route'), start() { seqHL = { pieces: ids, path, to: L.to, mode: L.tk === 'b' ? 'b' : L.mode }; cap(`${names} ${e.who.length === 1 ? 'rides' : 'ride'} to ${L.to} by ${tkw}.`); }, tick() {}, end() {} });
+          step({ kind: 'route', mine, dur: dur('route'), start() { seqHL = { pieces: ids, path, to: L.to, mode: L.tk === 'b' ? 'b' : L.mode }; cap(`${names} ${e.who.length === 1 ? 'rides' : 'ride'} to ${STOP[L.to].name} by ${tkw}.`); }, tick() {}, end() {} });
         }
         step({ kind: 'move', mine, dur: dur(mine ? 'own' : 'move') * clamp(polyLen(path) / 2.2, 0.8, 1.8), start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'move', busy: true }); if (!mine) seqHL = { pieces: ids, path, to: L.to, mode: L.mode }; e.who.forEach((r, k) => { anim[100 + r] = { path, mode: L.mode, k: 0, lag: k * 0.06 }; }); },
           tick(k) { for (const r of e.who) { const a = anim[100 + r]; if (!a) continue; const q = along(path, ease(clamp(k - a.lag, 0, 1) / (1 - a.lag))); a.x = q.x; a.z = q.z; a.face = q.face; } const q = along(path, ease(k)); if (!reduced && Math.random() < 0.5) dust([q.x, gY(q.x, q.z), q.z], L.mode); if (L.mode === 't' && Math.random() < 0.4) smoke([q.x, gY(q.x, q.z) + 0.5, q.z], 1); bringIntoView([q.x, 0, q.z]); },
@@ -945,21 +945,29 @@
       const order = [];
       for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (GG() ? JOBSTOP.has(s2.id) || EXT[s2.id] : (s2.hideout || s2.bank)) pr = Math.max(pr, 3); order.push([pr, s2]); }
       order.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
-      const lateLabels = [];
-      for (const [pr, s2] of order) {
+      const lateLabels = []; let nBadge = 0; const maxBadge = small2 ? 7 : 14; // more lit stops than that: the rest are coloured pins (tap one for its name)
+      // lit towns, banks and hideouts first, then the rest (the order above puts every lit stop first)
+      order.sort((a, b) => b[0] - a[0] || ((b[1].town || b[1].bank || b[1].hideout ? 1 : 0) - (a[1].town || a[1].bank || a[1].hideout ? 1 : 0)) || a[1].id - b[1].id);
+      for (const pass of [0, 1]) for (const [pr, s2] of order) { // pins first, then the name badges on top of them
+        if ((pass === 0) === (pr >= 9)) continue;
         const [x, z] = SP[s2.id], p = project([x, gY(x, z) + 0.05, z]); if (!p || p[0] < -20 || p[0] > vw + 20 || p[1] < -20 || p[1] > vh + 20) continue;
         const ppu = p[2]; hits.push({ stop: s2.id, x: p[0], y: p[1], r: clamp(ppu * 0.32, 22, 40) });
-        const d = dests.get(s2.id), big = pr >= 9, cloud = pr === 5, txt = s2.name;
+        const d = dests.get(s2.id), cloud = pr === 5, txt = s2.name;
+        let big = pr >= 9; const must = pr === 9;
+        if (big && !must && nBadge >= maxBadge) { // a lit pin in the travel colour
+          const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.shadowColor = 'rgba(255,220,120,.95)'; ctx.shadowBlur = 6 + 5 * Math.sin(t * 5); ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); boxes.push([p[0] - r0, p[1] - r0, p[0] + r0, p[1] + r0]); continue;
+        }
+        if (big) nBadge++;
         if (!big) { // a pin: a small round marker, no text (the name comes with the zoom, below)
           const r0 = clamp(ppu * (s2.town ? 0.16 : 0.12), cloud ? 3.5 : 2, cloud ? 7 : 5.5);
-          if (r0 >= 2.5 || cloud) { ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = cloud ? 'rgba(150,26,18,.92)' : 'rgba(250,243,225,.9)'; ctx.fill(); ctx.lineWidth = cloud ? 1.6 : 1.3; ctx.strokeStyle = cloud ? '#ffe8dc' : (s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#7a5a2e'); ctx.stroke(); boxes.push([p[0] - r0, p[1] - r0, p[0] + r0, p[1] + r0]); }
+          if (r0 >= 2.5 || cloud) { ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = cloud ? 'rgba(150,26,18,.92)' : 'rgba(250,243,225,.9)'; ctx.fill(); ctx.lineWidth = cloud ? 1.6 : 1.3; ctx.strokeStyle = cloud ? '#ffe8dc' : (s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#7a5a2e'); ctx.stroke(); }
           lateLabels.push([pr, s2, p, r0 * 2, r0 * 2]); continue;
         }
         const fs = clamp(ppu * 0.6, small2 ? 12.5 : 12, 15);
         ctx.font = `800 ${fs}px ${FONT}`;
         const w = ctx.measureText(txt).width + 14, h = fs + 8;
         let bx = p[0], by = p[1] - (h + 6) / 2, placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
-        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = p[0] + ox * w, cy = p[1] + oy * h; if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
+        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = p[0] + ox * w, cy = p[1] + oy * h; if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed && !must) { const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); nBadge--; continue; } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
         if (!placed && !big) continue;
         { ctx.fillStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); } // the pin under a name badge
         if (bx !== p[0] || Math.abs(by - p[1]) > h) { ctx.strokeStyle = 'rgba(20,12,6,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); ctx.stroke(); hits.push({ stop: s2.id, x: bx, y: by, r: Math.max(18, w / 2 + 4) }); }

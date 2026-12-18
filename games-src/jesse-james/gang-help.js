@@ -108,7 +108,7 @@
     if (g.out === 'jailed' && g.jail) return { text: `🔒 in the ${STOP[g.jail.at].name} jail: let out in round ${g.jail.trial + 1} (if the chase lasts), or ride a band there to break ${g.short} out`, level: 'danger' };
     if (sec.jailed && sec.jailed[r]) return { text: '🔒 jailed this round (the posse hears at the end of the round)', level: 'danger' };
     if (sec.away[r]) return { text: `got away to ${G.EXITS[sec.dest[r]].name}${sec.carry[r] ? ` with ${plural(sec.carry[r], 'bag')}` : ''}`, level: 'ok' };
-    const T = sec.tk[r], bits = [`horse ${T.h} · stage ${T.s} · train ${T.t} · back ${T.b} · fresh ${T.f}`];
+    const T = sec.tk[r], bits = [`${G.mtOf(sec, r) ? "🐎 horse" : "🚶 on foot"} · stage ${T.s} · train ${T.t} · back ${T.b} · double ${T.f}`];
     if (sec.carry[r]) bits.push(`💰 carries ${plural(sec.carry[r], 'bag')}`);
     bits.push(sec.dest[r] ? `🎟 ticket to ${G.EXITS[sec.dest[r]].name}` : 'no escape ticket yet');
     const need = [sec.nc[r] ? 'new clothes' : null, sec.nh[r] ? 'a new horse' : null].filter(Boolean); if (G.mtOf && !G.mtOf(sec, r)) bits.push('🚶 on foot: steal or buy a horse at stables'); if (need.length) bits.push(`⚠ recognized: needs ${need.join(' and ')}`);

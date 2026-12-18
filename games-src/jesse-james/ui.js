@@ -739,14 +739,14 @@
       const p = Object.assign({}, p0, { tickets: C.tk[i] || p0.tickets }), loot = C.loot;
       if (i === 0 && side !== 'j' && g.phase !== 'over') { // the posse sees what is public about him
         const n = g.phase === 'play' ? JJ.possible(JJ.strip(g)).size : null;
-        const b = el('button', 'rc' + (g.turn === 0 ? ' turn' : ''), `<span class="sw" style="background:#1d1d22">J</span><span class="nm">Jesse${g.recog ? ' <small style="color:#a8382c">Recognized in round ' + g.recog + '</small>' : '<small>not yet seen</small>'}<small>${n != null ? `<b class="could">could be on ${n} stop${n === 1 ? '' : 's'}</b> · ` : ''}robbed ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot}${JJ.rumours(g).length ? ` (${JJ.rumours(g).length} rumour${JJ.rumours(g).length > 1 ? 's' : ''})` : ''} · back ${tkSpan(0, 'b', p.tickets.b)} · fresh ${tkSpan(0, 'f', p.tickets.f)}</small></span>`);
+        const b = el('button', 'rc' + (g.turn === 0 ? ' turn' : ''), `<span class="sw" style="background:#1d1d22">J</span><span class="nm">Jesse${g.recog ? ' <small style="color:#a8382c">Recognized in round ' + g.recog + '</small>' : '<small>not yet seen</small>'}<small>${n != null ? `<b class="could">could be on ${n} stop${n === 1 ? '' : 's'}</b> · ` : ''}robbed ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot}${JJ.rumours(g).length ? ` (${JJ.rumours(g).length} rumour${JJ.rumours(g).length > 1 ? 's' : ''})` : ''} · back ${tkSpan(0, 'b', p.tickets.b)} · double ${tkSpan(0, 'f', p.tickets.f)}</small></span>`);
         b.dataset.pi = 0; setTip(b, 'Jesse James', `${v ? Help.jesseStatus(v).text + '. ' : ''}Back trails left (${p.tickets.b}): secret trails to a nearby town the posse can't see. Double rides left (${p.tickets.f}): on foot plus one other ride in one turn. Tap to fly to where he was last seen.`);
         b.onclick = () => { const ls = g.sightings[g.sightings.length - 1]; if (ls) R.flyTo(ls.stop, 2.4); else toast('Nobody has seen him yet. The red marks are where he could be.'); };
         box.appendChild(b); return;
       }
       const moved = i > 0 && p.moved === g.slot && g.turn !== i, isTurn = g.turn === i && g.phase === 'play';
       const col = i === 0 ? '#1d1d22' : p.color, who = playerOf(i);
-      const sub = i === 0 ? `💰 ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot} carried · back ${tkSpan(0, 'b', p.tickets.b)} · fresh ${tkSpan(0, 'f', p.tickets.f)}` : tkHTML(p.tickets, i);
+      const sub = i === 0 ? `💰 ${S.tickNow.has('loot') ? `<span class="tick">${loot}</span>` : loot} carried${viewSide() === 'j' && full() && full().secret ? (full().secret.mount ? ' · 🐎' : ' · 🚶 on foot') : ''} · back ${tkSpan(0, 'b', p.tickets.b)} · double ${tkSpan(0, 'f', p.tickets.f)}` : tkHTML(p.tickets, i);
       const b = el('button', 'rc' + (isTurn ? ' turn' : '') + (moved ? ' done' : ''), `<span class="sw" style="background:${col}">${moved ? '✓' : (i === 0 ? 'J' : i)}</span><span class="nm">${esc(i === 0 ? 'Jesse James' : p.short)}${mine.includes(i) && who && who.name ? ` <small>${esc(who.bot ? 'bot' : who.name)}${isTurn ? ' · your move' : ''}</small>` : `<small>${who && who.bot ? 'bot' : esc(who ? who.name : '')}</small>`}<small>${sub}</small></span>`);
       b.dataset.pi = i; let stx = ''; if (v && g.phase === 'play') { try { stx = (i === 0 ? Help.jesseStatus(v) : Help.lawStatus(v, i)).text + '. '; } catch (e) { /* */ } }
       setTip(b, i === 0 ? 'You, Jesse James' : `${p.short}${who && who.bot ? ' (bot)' : ''}`, i === 0 ? `${stx}Tap to fly to your stop.` : `${stx}The coloured squares are his horse, stagecoach and train tickets. Tap to fly to him.${who && who.bot ? ' Hover him on the map (or press and hold) to see where he will likely ride next.' : ''}`);
@@ -754,6 +754,7 @@
       box.appendChild(b);
     });
   }
+  const DBL_HTML = '<b>Double ride</b> = 🚶 on foot <b>+</b> one other, either order:<div class="combos"><span class="combo">🚶 + horse</span><span class="combo">🚶 + stagecoach</span><span class="combo">🚶 + train</span><span class="combo">🚶 + riverboat</span><span class="combo">🚶 + back trail</span><span class="combo no">✗ two of the same</span></div>';
   function renderDock() {
     if (GMODE()) return renderGangDock();
     const g = st(), hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
@@ -779,7 +780,7 @@
       tg('<span class="sw fh">🚶+</span>', ft, plan.fresh, (T.f <= 0 || g.slot + 1 > g.opts.rounds || plan.legs.length > 0) && !plan.fresh, () => { if (plan.legs.length) { plan.legs = []; } plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Double ride', Help.freshChecklist(v0, plan.legs.length > 0)]);
       if (plan.legs.length) tg('', { title: 'Undo first ride', sub: `Pick again from your stop`, text: `Takes back your first ride (to ${STOP[plan.legs[0].to].name}) so you can pick it again. Double ride stays on.` }, false, false, () => { plan.legs = []; S.choice = null; refresh(); }, 'undoBtn');
       panel.appendChild(row);
-      if (plan.fresh && !plan.legs.length) panel.appendChild(el('div', 'note dbl', '<b>Double ride:</b> 🚶 on foot + one other ride, in either order: 🚶→🐎 🚶→🚌 🚶→🚂 🚶→⛴ 🚶→🌲, or 🐎/🚌/🚂/⛴/🌲→🚶. Never two trains, two stagecoaches or two horse rides.'));
+      if (plan.fresh && !plan.legs.length) panel.appendChild(el('div', 'note dbl', DBL_HTML));
       // a horse (Andy, Dec 18): at stables, on foot or on a horse the posse knows, steal one (witnesses) or buy one (quiet)
       const hr = horseRow(plan); if (hr) panel.appendChild(hr);
       // bribes (Andy, Dec 14): what a bag buys at the stop you start on; one tap shows the cost, a second confirms
@@ -869,7 +870,7 @@
     const places = (GMODE() ? g.jobs.map(j => j.stop) : JJ.BANKS).filter(x => isPlace(x) && JJ.copsAt(g, x) < JJ.COPS.per);
     const near = x => { if (!P) return 0; let w = 0; for (const [y, m] of P) if (JJ.D[y][x] <= 2) w += m; return w; };
     places.sort((a, b) => near(b) - near(a) || STOP[a].name.localeCompare(STOP[b].name));
-    const o = overlay(`<div class="sheet copSheet"><h2>🕵 Hide an officer</h2><p>Pick a ${GMODE() ? 'job' : 'bank'}. A robbery there is caught on a wider roll of the die. ${g.pieces[pi].short} pays a stagecoach ticket. The outlaws learn only that one more officer is hidden somewhere.</p><div class="copList">${places.map(x => { const k = JJ.copsAt(g, x), w = near(x); return `<button class="opt two" data-cop="${x}"><span class="lab">${esc(STOP[x].name)}${k ? ` · ${k} already` : ''}<small>${w > 0.005 ? `outlaws could be close (${Math.round(Math.min(1, w / (GMODE() ? Math.max(1, JG.possible(pub).n) : 1)) * 100)}% of the marks within 2 rides)` : 'nobody likely nearby'} · caught on ${JJ.caughtFrom(k + 1)}–6</small></span></button>`; }).join('')}</div><div class="ends"><button class="btn ghost" data-close>Not now</button></div></div>`);
+    const o = overlay(`<div class="sheet copSheet"><h2>🕵 Hide an officer</h2><p>Pick a ${GMODE() ? 'job' : 'bank'}. A robbery there is caught on a wider roll of the die. ${g.pieces[pi].short} pays a stagecoach ticket. The outlaws learn only that one more officer is hidden somewhere.</p><div class="copList">${places.map(x => { const k = JJ.copsAt(g, x), w = near(x); return `<button class="opt two" data-cop="${x}"><span class="lab">${esc(STOP[x].name)}${k ? ` · ${k} already` : ''}<small>${w > 0.005 ? `${GMODE() ? 'outlaws' : 'Jesse'} could be close (${Math.round(Math.min(1, w / (GMODE() ? Math.max(1, JG.possible(pub).n) : 1)) * 100)}% of the marks within 2 rides)` : 'nobody likely nearby'} · caught on ${JJ.caughtFrom(k + 1)}–6</small></span></button>`; }).join('')}</div><div class="ends"><button class="btn ghost" data-close>Not now</button></div></div>`);
     for (const b of o.querySelectorAll('[data-cop]')) b.onclick = () => { closeOverlay(o); commit(pi, { t: 'cop', at: +b.dataset.cop }); };
   }
   function bribeConfirm(kind, yes) {
@@ -951,14 +952,14 @@
       const sec = F.secret, v = hv(), mine = myRiders();
       for (let r = 0; r < 6; r++) {
         if (sec.masked && sec.masked.includes(r)) { // a rival rider: only what's public
-          const G0 = JG.GANG[r], gg = g.gang[r], pub = gg.out === 'caught' ? `caught (round ${gg.caughtSlot})` : gg.out === 'jailed' && gg.jail ? `🔒 jailed at ${gg.jail.at}` : 'rival · whereabouts secret';
+          const G0 = JG.GANG[r], gg = g.gang[r], pub = gg.out === 'caught' ? `caught (round ${gg.caughtSlot})` : gg.out === 'jailed' && gg.jail ? `🔒 jailed at ${esc(STOP[gg.jail.at].name)}` : 'rival · whereabouts secret';
           const b = el('button', 'rc out rival', `<span class="sw" style="background:${G0.color}">${gg.out ? '✗' : '?'}</span><span class="nm">${esc(G0.short)}<small>${esc(pub)}</small></span>`); b.dataset.pi = 100 + r;
           setTip(b, `${G0.name} (${JG.RIVALS[1 - viewGang()].name})`, 'A rival rider. You never see where your rivals ride, what they carry or their tickets: only what the telegraph says (robberies, sightings, catches).');
           b.onclick = () => { if (gg.jail) R.flyTo(gg.jail.at, 2.4); else toast('Your rivals\' riders are secret from you.'); }; box.appendChild(b); continue;
         }
         const G0 = JG.GANG[r], jailed = g.gang[r].out === 'jailed' || !!(sec.jailed && sec.jailed[r]), out = g.gang[r].out === 'caught' || jailed, away = sec.away[r], moved = !out && !away && sec.moved[r] && g.turn === 0, owner = JG.ownerOf(g, r);
         const tags = []; if (sec.carry[r]) tags.push(`<span class="tag2 loot">💰${sec.carry[r]}</span>`); if (sec.dest[r] && !away) tags.push(`<span class="tag2 tk" title="">🎟${JG.EXITS[sec.dest[r]].icon}</span>`); if (!out && !away && (sec.nc[r] || sec.nh[r])) tags.push('<span class="tag2 bad">⚠</span>');
-        const sub = jailed ? `🔒 jailed at ${g.gang[r].jail ? g.gang[r].jail.at : sec.pos[r]}` : out ? `caught (round ${g.gang[r].caughtSlot})` : away ? `got away` : `at ${sec.pos[r]}`;
+        const sub = jailed ? `🔒 jailed at ${esc(STOP[g.gang[r].jail ? g.gang[r].jail.at : sec.pos[r]].name)}` : out ? `caught (round ${g.gang[r].caughtSlot})` : away ? `got away` : `${esc(STOP[sec.pos[r]].name)}${JG.mtOf(sec, r) ? "" : " · 🚶"}`;
         const sel = S.gsel && S.gsel.who.includes(r);
         const b = el('button', 'rc' + (out || away ? ' out' : '') + (moved ? ' done' : '') + (sel && canAct() ? ' turn' : ''), `<span class="sw" style="background:${G0.color}">${jailed ? '🔒' : out ? '✗' : away ? '🏁' : moved ? '✓' : G0.short[0]}</span><span class="nm">${esc(G0.short)}<small>${tags.join('')} ${esc(sub)}${owner && !mine.includes(r) ? ` · ${esc(owner.bot ? 'bot' : owner.name)}` : ''}</small></span>`);
         b.dataset.pi = 100 + r; let stx = ''; try { stx = GH.riderStatus(v, r).text + '. '; } catch (e) { /* */ }
@@ -1018,7 +1019,7 @@
       const all = mineUn.filter(r => sec.pos[r] === gs.at), bb = el('div', ''); bb.id = 'bandBox';
       const carry = gs.who.reduce((a, r) => a + sec.carry[r], 0);
       const splitMode = all.length > 1 && gs.who.length === 1 && all.every(r => splitSet().has(r));
-      bb.innerHTML = `<div class="bh">${all.length > 1 ? (splitMode ? `Split up at ${gs.at} ${esc(STOP[gs.at].name)}` : `Band at ${gs.at} ${esc(STOP[gs.at].name)}`) : `${esc(GH.names(g, gs.who))} at ${gs.at} ${esc(STOP[gs.at].name)}`} <small>${all.length > 1 ? (splitMode ? `rider ${all.indexOf(gs.who[0]) + 1} of ${all.length}, each on their own way` : `in this move: ${gs.who.length} of ${all.length} · tap a rider to leave them behind`) : 'riding alone'}${carry ? ` · carries ${carry} bag${carry === 1 ? '' : 's'}` : ''}</small></div><div class="who"></div>${bands.length ? '<div class="others"></div>' : ''}`;
+      bb.innerHTML = `<div class="bh">${all.length > 1 ? (splitMode ? `Split up at ${esc(STOP[gs.at].name)}` : `Band at ${esc(STOP[gs.at].name)}`) : `${esc(GH.names(g, gs.who))} at ${esc(STOP[gs.at].name)}`} <small>${all.length > 1 ? (splitMode ? `rider ${all.indexOf(gs.who[0]) + 1} of ${all.length}, each on their own way` : `in this move: ${gs.who.length} of ${all.length} · tap a rider to leave them behind`) : 'riding alone'}${carry ? ` · carries ${carry} bag${carry === 1 ? '' : 's'}` : ''}</small></div><div class="who"></div>${bands.length ? '<div class="others"></div>' : ''}`;
       const wbox = bb.querySelector('.who');
       if (all.length > 1) { // the two big choices for riders on one stop
         const tb = el('div', 'bandBtns');
@@ -1048,7 +1049,7 @@
       tg('<span class="sw fh">🚶+</span>', ft, plan.fresh, (!!ft.why || plan.legs.length > 0) && !plan.fresh, () => { plan.legs = []; plan.fresh = !plan.fresh; S.choice = null; refresh(); }, 'freshBtn', () => ['Double ride', GH.freshChecklist(v0, gs.who, plan.legs.length > 0)]);
       if (plan.legs.length) tg('', { title: 'Undo first ride', sub: 'Pick again', text: `Takes back the first ride (to ${STOP[plan.legs[0].to].name}) so you can pick it again.` }, false, false, () => { plan.legs = []; S.choice = null; refresh(); }, 'undoBtn');
       panel.appendChild(row);
-      if (plan.fresh && !plan.legs.length) panel.appendChild(el('div', 'note dbl', '<b>Double ride:</b> 🚶 on foot + one other ride, in either order (🚶→🐎, 🚶→🚌, 🚌→🚶, 🐎→🚶 ...). Never two trains, two stagecoaches or two horse rides.'));
+      if (plan.fresh && !plan.legs.length) panel.appendChild(el('div', 'note dbl', DBL_HTML));
       { const hb = gangHorseRow(F, gs, plan); if (hb) panel.appendChild(hb); const gb = giveRow(F, gs); if (gb) panel.appendChild(gb); }
       if (S.choice) {
         // (Andy, Dec 13: "I go there, but I can't tell I did a job") the job comes first, big, at the top of the dock,
@@ -1213,7 +1214,7 @@
       f = Help.flowOf(e, C, side, v);
       if (side === 'j' && x.stage === 'move' && S.dsec) { // his own errands, on his own screen only
         const F = full(), sf = F && F.secret.fx.find(q => q.seq === e.seq);
-        if (sf) { for (const t of Help.errandFlow(sf.to, S.dsec, e.hid ? null : !!(e.shown || e.rob))) flowToast(t); const m2 = (sf.mode === 'h' || e.tk === 'b') ? S.dsec.m : false; if (e.shown || e.rob) S.dsec = { nc: true, nh: m2, m: m2 }; else { if (STOP[sf.to].store) S.dsec.nc = false; S.dsec.m = m2; if (!m2) S.dsec.nh = false; } }
+        if (sf && !e.amb) { for (const t of Help.errandFlow(sf.to, S.dsec, e.hid ? null : !!(e.shown || e.rob))) flowToast(t); const m2 = (sf.mode === 'h' || e.tk === 'b') ? S.dsec.m : false; if (e.shown || e.rob) S.dsec = { nc: true, nh: m2, m: m2 }; else { if (STOP[sf.to].store) S.dsec.nc = false; S.dsec.m = m2; if (!m2) S.dsec.nh = false; } }
       }
       // a bribe (Andy, Dec 14): Jesse hears what he bought; the posse hears the rumour, and the first time, what it means
       if (e.rum && !S.beats.has('rum' + e.seq)) { S.beats.add('rum' + e.seq);
@@ -1574,7 +1575,7 @@
     const posseSide = mineSides.has('l') && !mineSides.has('j');
     const lootLine = rk ? `<span class="rankBadge" id="rankBadge">${esc(rk.name)}</span><div class="rankBag"><span>💰 ${posseSide ? 'He got away with' : 'Carried away:'} ${carried} bag${carried === 1 ? '' : 's'}</span><span>Robbed: ${g.loot}</span>${spent ? `<span>Spent on bribes: ${spent}</span>` : ''}</div><p style="margin:2px 0">${esc(rk.blurb)}</p>${ladder}`
       : `<div class="rankBag"><span>Robbed: ${g.loot} bag${g.loot === 1 ? '' : 's'}</span>${spent ? `<span>Spent on bribes: ${spent}</span>` : ''}<span>Taken back from him: ${carried}</span></div>`;
-    const bribes = (g.reveal && g.reveal.bribes || []).map(b => `round ${b.slot}: ${JJ.BRIBES[b.kind].short} at ${b.at} ${STOP[b.at].name} (${b.cost} bag${b.cost > 1 ? 's' : ''})`);
+    const bribes = (g.reveal && g.reveal.bribes || []).map(b => `round ${b.slot}: ${JJ.BRIBES[b.kind].short} at ${STOP[b.at].name} (${b.cost} bag${b.cost > 1 ? 's' : ''})`);
     const o = overlay(`<div class="sheet" id="overSheet"><h2>${esc(title)}</h2><p>${esc(g.reason)}</p>${lootLine}${bribes.length ? `<p style="font-size:14px"><b>His bribes:</b> ${esc(bribes.join('; '))}.</p>` : ''}<p>${v.ok ? 'His sealed travel log was opened and checked: every ride was honest. ✓' : 'His sealed travel log did not check out (' + esc(v.why) + ').'}</p><p class="note" id="pathsNote">🗺 <b>Look at the map:</b> every rider's whole path is drawn. Jesse's in dark red with the round numbers, each lawman's in his own colour from the little square where he started.</p><details><summary>His whole trail</summary><p style="font-size:13px">${esc(path)}</p></details>${bots.length ? `<h3>Who you rode with and against</h3><ul>${bots.map(p => `<li><b>${esc(p.side === 'j' ? 'Jesse James' : p.name)}</b> was the <b>${JJ.PERSONAS[p.persona].name}</b>: ${esc(JJ.PERSONAS[p.persona].blurb)}</li>`).join('')}</ul>` : ''}<div class="ends" id="goEnds"></div></div>`);
     const ends = o.querySelector('#goEnds'), add = (t, fn, go) => { const b = el('button', 'btn ' + (go ? 'go' : 'ghost'), esc(t)); b.onclick = fn; ends.appendChild(b); };
     add('Look at the map', () => closeOverlay(o));

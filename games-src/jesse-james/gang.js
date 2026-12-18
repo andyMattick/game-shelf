@@ -176,7 +176,7 @@
     else for (let li = 1; li <= 5; li++) lp[li <= 2 ? 0 : 1].pieces.push(li); // 2 and 3
     for (const p of gp) p.pieces = [0];
     const gPers = ['train', 'coach', 'bank', 'stasher', 'runner'];
-    for (let r = 0; r < NG; r++) { const owner = ps.find(p => p.riders.includes(r)); if (owner && owner.bot) st.gang[r].persona = r === 0 ? 'boss' : gPers[Math.floor(R() * gPers.length)]; }
+    for (let r = 0; r < NG; r++) { const owner = ps.find(p => p.riders.includes(r)); if (owner && owner.bot) st.gang[r].persona = r === 0 || (opts.rivals && r === RIVALS[1].riders[0]) ? 'boss' : gPers[Math.floor(R() * gPers.length)]; } // rival gangs: each leader is a boss (fair between the gangs)
     const lPers = ['tracker', 'cutter', 'steady'];
     for (const p of ps) if (p.bot && p.side === 'l') p.persona = (o.players[p.id] && o.players[p.id].persona) || lPers[Math.floor(R() * 3)];
     st.players = ps;
@@ -432,7 +432,7 @@
     if (!sec.jailed) { sec.jailed = sec.pos.map(() => false); sec.freed = []; sec.brk = []; }
     const ri = st.opts.reveal.indexOf(slot), shown = [], shownR = [];
     if (ri >= 0) {
-      let cand = freeRiders(st, sec).filter(r => r !== 0 || st.opts.jesseShown);
+      let cand = freeRiders(st, sec).filter(r => (r !== 0 && !(st.opts.rivals && r === RIVALS[1].riders[0])) || st.opts.jesseShown); // never a leader (rival gangs: Bob Younger too, so the gangs are shown alike)
       if (st.opts.rivals) { const turnG = ri % 2, own = cand.filter(r => rivalOf(r) === turnG); if (own.length) cand = own; } // the gangs take turns being seen
       for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(sdraw(sec) * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
       for (const r of cand.slice(0, ri + 1)) { sec.nc[r] = true; sec.nh[r] = mtOf(sec, r); shown.push(sec.pos[r]); shownR.push(r); }
@@ -763,7 +763,7 @@
     // goals: home with loot (a safehouse), out with a ticket (an exit), or a job
     let movers = band, goal = null, role = null, job = null;
     const carriers = band.filter(r => sec.carry[r] > 0), ticketed = band.filter(r => sec.dest[r]);
-    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || (r === 0 && ((st.opts.rivals ? rivalMoney(st, sec)[0].stash : sec.stash) >= 4 || left <= D[at][exitStop(r, at)] + 8));
+    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || ((r === 0 || (st.opts.rivals && r === RIVALS[1].riders[0])) && ((st.opts.rivals ? rivalMoney(st, sec)[rivalOf(r)].stash : sec.stash) >= 4 || left <= D[at][exitStop(r, at)] + 8));
     // a jailbreak: friends in a jail the band can reach before the judge, and no lawman sitting on it
     const jails = []; for (let r = 0; r < NG; r++) { const G0 = st.gang[r]; if (G0.out === 'jailed' && G0.jail && !jails.includes(G0.jail.at)) jails.push(G0.jail.at); }
     const brkGoal = jails.filter(s => canBreak(st, sec, s) && D[at][s] <= Math.min(4, (st.gang.find(G0 => G0.jail && G0.jail.at === s).jail.trial - st.slot) - 1) && D[at][s] < left - 2 && lawD(s) >= 2)

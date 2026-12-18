@@ -26,7 +26,7 @@ for (let g = 0; g < N; g++) {
     }
     const before = st.log.length; st = JG.apply(st, pi, a);
     if (st.log.length > before) { const L = st.log[st.log.length - 1], ri = st.opts.reveal.indexOf(L.slot);
-      if (ri >= 0 && L.shown.length) { revChecks++; const P = st.secret.path[st.secret.path.length - 1].pos; const turnG = ri % 2; const back = new Set([...(L.released || []).map(x => x.r), ...(L.brk || []).flatMap(b => b.freed)]); const fromTurn = [0, 1, 2, 3, 4, 5].filter(r => JG.rivalOf(r) === turnG && r !== 0 && JG.onMap(st, st.secret, r) && !back.has(r)); // riders let out after the draw weren't in it
+      if (ri >= 0 && L.shown.length) { revChecks++; const P = st.secret.path[st.secret.path.length - 1].pos; const turnG = ri % 2; const back = new Set([...(L.released || []).map(x => x.r), ...(L.brk || []).flatMap(b => b.freed)]); const fromTurn = [0, 1, 2, 3, 4, 5].filter(r => JG.rivalOf(r) === turnG && r !== 0 && r !== 3 && JG.onMap(st, st.secret, r) && !back.has(r)); // riders let out after the draw weren't in it
         if (fromTurn.length && !L.shown.every(s0 => fromTurn.some(r => P[r] === s0))) fail('a show-yourself round showed the wrong gang', st); } }
   }
   if (st.phase !== 'over') { fail('did not end', st); continue; }
