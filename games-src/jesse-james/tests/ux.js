@@ -41,8 +41,10 @@ async function run(kind, side, url) {
     await p.addInitScript(() => { window.JJ_TEST_SPEED = 0.35; });
     await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); });
     await p.reload();
-    if (side === 'posse') await click(p, '#sidePick [data-s=l]');
-    await click(p, '#startBots');
+    // the posse side checks the help with one lawman of ours and bot partners (so a bot lawman's intent can be shown);
+    // since Dec 12 the setup screen gives the player the whole posse, so this seating is made through the test hook
+    if (side === 'posse') await p.evaluate(() => window.__jj.startLocal({ players: [{ name: 'Jesse James', side: 'j', bot: true }, { name: 'Rosa', side: 'l', bot: false }, { name: 'Agent Silas Ford', side: 'l', bot: true }, { name: 'Deputy Ruth Hale', side: 'l', bot: true }, { name: 'Agent Eli Moss', side: 'l', bot: true }], lawmen: 4, short: false, lawAssign: [1, 2, 3, 4], label: 'test' }));
+    else await click(p, '#startBots');
     ok(await myTurn(p, pi), `${tag}: my first move`);
 
     // ---- 1. the tour starts by itself in a first game ----

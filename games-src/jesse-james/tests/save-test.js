@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const URL = 'http://localhost:8800/jesse-james/index.html';
+const URL = require('./serve.js').url;
 const snap = p => p.evaluate(() => { const g = __jj.S.game; return g && { gid: g.gid, slot: g.slot, turn: g.turn, seq: g.fx.seq, pos: g.pieces.map(x => x.pos), secret: g.secret && g.secret.pos, loot: g.loot, log: g.log.length }; });
 const myTurn = (p, ms = 240000) => p.waitForFunction(() => { const S = __jj.S, g = S.game; if (!g || g.phase !== 'play' || __jj.R.busy()) return false; const pl = g.players.find(q => q.pieces.includes(g.turn)); return !pl.bot && !document.querySelector('.overlay.curtain'); }, null, { timeout: ms, polling: 150 });
 const moveMine = p => p.evaluate(() => { const g = __jj.S.game; __jj.commit(g.turn, __jj.JJ.botAction(g, g.turn)); });

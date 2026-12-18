@@ -11,7 +11,7 @@ const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--en
     if (ONLY !== 'all' && ONLY !== side) continue;
     const ctx = await browser.newContext({ viewport: { width: W, height: H } }); const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto('http://localhost:8800/jesse-james/index.html'); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); }); await p.reload();
+    await p.goto(require('./serve.js').url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); }); await p.reload();
     await p.evaluate(() => { window.JJ_TEST_SPEED = 0.05; });
     await p.click('#lenPick [data-l=short]'); await p.click('#lawPick [data-n="3"]');
     if (side === 'posse') await p.click('#sidePick [data-s=l]');

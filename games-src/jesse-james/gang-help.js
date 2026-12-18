@@ -163,8 +163,9 @@
   // ---------- the rides side by side ----------
   function rideOptions(v, who, o) {
     o = o || {}; if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0 || !who.length) return [];
-    const sec = v.secret, reach = lawReach(v), out = new Map(), from = sec.pos[who[0]];
-    const legs = G.groupLegs(v, sec, who).filter(L => (o.back ? L.tk === 'b' : L.tk !== 'b'));
+    const sec = v.secret, reach = lawReach(v), out = new Map(), from = o.from || sec.pos[who[0]];
+    // o.legs: the rides the dock lights now (the second ride of fresh horses starts where the first ends)
+    const legs = (o.legs || G.groupLegs(v, sec, who)).filter(L => (o.back ? L.tk === 'b' : L.tk !== 'b'));
     const carry = who.reduce((a, r) => a + sec.carry[r], 0), dests = [...new Set(who.map(r => sec.dest[r]).filter(Boolean))];
     for (const L of legs) {
       const rank = 'whstbr'.indexOf(L.tk === 'b' ? 'b' : L.mode), prev = out.get(L.to); if (prev && prev.rank <= rank) continue;
@@ -406,6 +407,46 @@
     { side: 'l', id: 'advice', title: 'The 💡 line', target: '#coachLine', text: 'It suggests a good ride and says why. Hover or tap a stop: its card says if a rider could be there. Good hunting!' }
   ];
   const tourFor = side => TOUR.filter(t => t.side === (side === 'j' ? 'j' : 'l'));
-  const API = { witnessText, gazette, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  // ---------- the telegraph and the game log, with tappable places and lawmen (Andy, Dec 14) ----------
+  // Tokens: [[s:45]] a stop, [[l:2]] a lawman. Only public things: jobs, sightings, catches, jails, witnesses and the
+  // lawmen's own rides, so a safehouse or a rider's stop never becomes a link on the posse's screen.
+  const S_ = id => `[[s:${id}]]`, L_ = i => `[[l:${i}]]`;
+  const DIRW2 = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  function newsItems(v) {
+    const ev = [], seen = new Map(), nmz = rs => rs.map(r => v.gang[r].name).join(', ');
+    for (const s0 of v.sightings) { if (s0.why === 'rob') { const e = v.log.find(x => x.slot === s0.slot), x = e && e.robs.find(y => y.stop === s0.stop);
+        ev.push({ slot: s0.slot, o: 0, cat: 'rob', text: `Round ${s0.slot}: ${jobName(G.jobAt(v, s0.stop)).replace(STOP[s0.stop].name, S_(s0.stop))} was robbed by ${s0.crew}${x ? `: ${plural(x.bags, 'bag')} taken${x.full != null && x.bags !== x.full ? ` of the ${x.full} posted` : ''}${x.who && x.who.length ? `. The newspaper names ${nmz(x.who)}` : ''}${x.jailed ? `; ${x.jailed === 1 ? 'one was' : x.jailed + ' were'} jailed on the spot` : ''}` : ''}.` }); }
+      else { const k = s0.slot + ':' + s0.stop; seen.set(k, (seen.get(k) || 0) + 1); } }
+    for (const [k, n] of seen) { const [sl, sp] = k.split(':').map(Number); ev.push({ slot: sl, o: 0, cat: 'seen', text: `Round ${sl}: ${n === 1 ? 'a rider was' : n + ' riders were'} seen at ${S_(sp)} (never named).` }); }
+    for (const c of v.captures) ev.push({ slot: c.slot, o: 1, cat: 'cap', text: `Round ${c.slot}: ${c.by ? L_(c.by) + ' caught ' : ''}${c.names.join(', ')} at ${S_(c.at)}${c.by ? '' : ': caught'}${c.bags ? ` (${plural(c.bags, 'bag')} lost)` : ''}.${c.jesse ? ' Jesse James is caught!' : c.jesseAt ? ` ${c.who.length === 1 ? 'He' : 'They'} talked: Jesse was at ${S_(c.jesseAt)} right then.` : ''}` });
+    for (const e of v.log) {
+      for (const x of e.jailed || []) ev.push({ slot: e.slot, o: 1, cat: 'cap', text: `Round ${e.slot}: ${v.gang[x.r].name} locked up in the ${S_(x.at)} jail.` });
+      for (const b of e.brk || []) ev.push({ slot: e.slot, o: 1, cat: 'cap', text: `Round ${e.slot}: a jailbreak at ${S_(b.at)} ${b.ok ? `worked: ${nmz(b.freed)} broke out` : `was beaten off${b.caught && b.caught.length ? `: ${nmz(b.caught)} locked up` : ''}`}.` });
+      for (const x of e.released || []) ev.push({ slot: e.slot, o: 1, cat: 'cap', text: `Round ${e.slot}: ${v.gang[x.r].name} served the time and walked out of the ${S_(x.at)} jail (recognized).` });
+      if (e.track && e.track.length) ev.push({ slot: e.slot, o: 3, cat: 'seen', text: `Round ${e.slot}: tracking ${nmz(e.track)}: ${e.track.length === 1 ? 'his rides show' : 'their rides show'} in the travel log with ${e.track.length === 1 ? 'his name' : 'their names'} (gold ring) through the next show-yourself round.` });
+      if (e.cold && e.cold.length) ev.push({ slot: e.slot, o: 3, cat: 'seen', text: `Round ${e.slot}: the trail went cold: ${nmz(e.cold)} changed clothes and horses and ${e.cold.length === 1 ? 'is' : 'are'} no longer tracked.` });
+      if (e.away) ev.push({ slot: e.slot, o: 3, cat: 'seen', text: `Round ${e.slot}: ${e.away === 1 ? 'a rider' : e.away + ' riders'} slipped off the map.` });
+    }
+    for (const w of v.witness || []) ev.push({ slot: w.slot, o: 2, cat: 'wit', text: w.reports && w.reports.length ? `Round ${w.slot}: witnesses at ${S_(w.at)} told ${L_(w.piece)}: ${w.reports.map(x => `${x.n === 1 ? 'a rider' : x.n + ' riders'} rode out ${DIRW2[x.dir]} ${x.ago <= 0 ? 'this round' : x.ago === 1 ? 'last round' : x.ago + ' rounds ago'}`).join('; ')}.` : `Round ${w.slot}: ${L_(w.piece)} asked around ${S_(w.at)}: nobody saw riders lately.` });
+    ev.sort((a, b) => b.slot - a.slot || b.o - a.o);
+    if (v.phase === 'over') ev.unshift({ slot: 99, cat: 'end', text: v.reason });
+    return ev;
+  }
+  const NEWS_CATS = [['all', 'All'], ['wit', 'Witnesses'], ['rob', 'Robberies'], ['seen', 'Sightings'], ['cap', 'Captures']];
+  function gameLog(v) {
+    const out = []; let round = 0;
+    for (const ev of v.plog) {
+      if (ev.init) out.push({ slot: 0, text: `The posse rode out: ${ev.init.map((p, k) => `${L_(k + 1)} at ${S_(p)}`).join(', ')}.` });
+      else if (ev.g) { const e = ev.g; round = e.slot; const bits = [`the gang rode (${e.rides.length} ride${e.rides.length === 1 ? '' : 's'})`];
+        for (const x of e.robs) bits.push(`robbed ${jobName(G.jobAt(v, x.stop)).replace(STOP[x.stop].name, S_(x.stop))}`);
+        if (e.shown.length) bits.push(`riders seen at ${[...new Set(e.shown)].map(S_).join(', ')}`);
+        if (e.away) bits.push(`${e.away} slipped off the map`);
+        out.push({ slot: e.slot, text: `Round ${e.slot}: ${bits.join(', ')}.` }); }
+      else if (ev.l) out.push({ slot: round, text: `Round ${round}: ${L_(ev.l)} rode to ${S_(ev.to)}.` });
+      else if (ev.cap) out.push({ slot: round, text: `Round ${round}: ${ev.cap.n === 1 ? 'a rider was' : ev.cap.n + ' riders were'} caught at ${S_(ev.cap.at)}${ev.cap.jesseAt ? `; Jesse was at ${S_(ev.cap.jesseAt)}` : ''}.` });
+    }
+    return out.reverse();
+  }
+  const API = { NEWS_CATS, newsItems, gameLog, witnessText, gazette, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,7 +2,7 @@
 // route beat, the wanted-poster reveal, a robbery, recognized, game over; desktop 1280x800 and phone 390x844.
 //   NODE_PATH=$(npm root -g) node tests/review-shots.js <prefix: before|after> [desktop|phone]
 const { chromium } = require('playwright'); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const URL = 'http://localhost:8800/jesse-james/index.html', OUT = __dirname + '/shots/', PRE = process.argv[2] || 'after';
+const URL = require('./serve.js').url, OUT = __dirname + '/shots/', PRE = process.argv[2] || 'after';
 const ONLY = process.argv[3];
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -35,7 +35,7 @@ const ONLY = process.argv[3];
     await p.evaluate(() => { const b2 = [...document.querySelectorAll('.overlay button')].find(x => /Look at the map/.test(x.textContent)); if (b2) b2.click(); }); await sleep(2500); await shot(p, '8-gameover-map');
     // the posse's screen
     await p.goto(URL); await p.evaluate(() => { localStorage.clear(); }); await p.reload(); await sleep(300);
-    await p.click('#sidePick [data-s=l]'); await p.click('#posseHow [data-p=all]'); await p.click('#startBots');
+    await p.click('#sidePick [data-s=l]'); await p.click('#startBots');
     const lawTurn = () => p.waitForFunction(() => { const g = __jj.S.game; if (!g || g.phase !== 'play' || __jj.R.busy()) return false; const pl = g.players.find(q => q.pieces.includes(g.turn)); return !pl.bot; }, null, { timeout: 120000, polling: 200 });
     await lawTurn(); await sleep(2500); await shot(p, '9-posse-start');
     await p.evaluate(() => { window.JJ_TEST_SPEED = 0.6; });

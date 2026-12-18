@@ -101,8 +101,17 @@ button{font:inherit;color:inherit}
 .chip.bad{background:#f6d4cc;border-color:var(--red);color:#7a1e14}
 .chip.good{background:#dcefd8;border-color:var(--green);color:#1e5a2a}
 .chip .x{text-decoration:line-through;text-decoration-thickness:2px}
-#sideLog{padding:8px 10px;font-size:13px;line-height:1.35;color:var(--ink2);border-top:2px dashed rgba(43,29,18,.3)}
-#sideLog h3{font-family:var(--disp);font-weight:400;font-size:16px;margin:0 0 4px;color:var(--ink)}
+#sideLog{padding:6px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);border-top:2px dashed rgba(43,29,18,.3);flex:0 0 auto;max-height:32%;min-height:0;display:flex;flex-direction:column}
+#sideLog .repBody{display:flex;flex-direction:column;min-height:0;flex:1}
+#sideLog #news{overflow-y:auto;min-height:60px;flex:1;overscroll-behavior:contain}
+#sideLog.folded{max-height:none}#sideLog.folded .repBody{display:none}
+.repHead{display:flex;align-items:center;gap:8px;font:400 17px var(--disp)}.repHead b{font-weight:400}
+.repHead button{margin-left:auto;appearance:none;border:2px solid var(--ink);border-radius:8px;background:#f3e6c8;min-width:44px;min-height:34px;font-weight:800;cursor:pointer}
+.repNew{background:#a8382c;color:#fff;border-radius:10px;padding:0 7px;font:800 12px var(--body,sans-serif)}
+.repChips{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 4px}.repChips button{appearance:none;border:1.5px solid var(--ink);border-radius:14px;background:#fffaf0;font-weight:700;font-size:12.5px;padding:2px 9px;min-height:32px;cursor:pointer}.repChips button[aria-pressed=true]{background:#2b1d12;color:#ffe9a8}
+#logBtn{position:relative}#logBtn .bd{position:absolute;top:-4px;right:-4px;background:#a8382c;color:#fff;border-radius:9px;font:800 11px sans-serif;padding:1px 5px;min-width:16px}
+#riders .rc small.wit{white-space:normal;line-height:1.25}
+
 #toasts{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5}
 .toast{background:rgba(43,29,18,.92);color:#fff3dc;padding:8px 14px;border-radius:10px;font-weight:700;max-width:420px;text-align:center}
 .overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(20,10,10,.6)}
@@ -287,7 +296,41 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   #riders{flex-wrap:wrap}
   .rc{flex:1 1 120px}
   .tricks .opt{flex:1 1 100%}
+  #sideLog{display:flex;order:3;max-height:none}#sideLog #news{max-height:46vh}
 }
+
+/* Andy, Dec 14: places and lawmen on the telegraph and the game log are links to the map */
+.lnk{appearance:none;border:0;border-bottom:2px dotted #7a5200;background:rgba(255,233,168,.55);color:#3a2408;font:inherit;font-weight:800;padding:0 3px;border-radius:4px;cursor:pointer;line-height:1.5;min-height:0}
+.lnk:hover,.lnk:focus-visible{background:#ffd34a}
+.lnk.law i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;box-shadow:0 0 0 1.5px #2b1d12;vertical-align:0}
+.logTabs{display:flex;gap:4px;margin:0 0 6px}
+.logTabs button{appearance:none;flex:1;border:2px solid var(--ink);border-radius:8px;background:#f3e6c8;font:400 15px var(--disp);padding:4px 6px;min-height:36px;cursor:pointer;color:var(--ink)}
+.logTabs button[aria-pressed=true]{background:var(--ink);color:#fbefd2}
+#news>div,.logSheet .lines>div{padding:3px 0;border-bottom:1px dotted rgba(43,29,18,.25)}
+#news>div.rum,.logSheet .lines>div.rum{background:#f6ead0;border-left:4px solid #a8382c;padding-left:6px}
+.logSheet .lines{max-height:min(62vh,520px);overflow-y:auto;font-size:15px;line-height:1.55}
+.logSheet .lnk{min-height:30px}
+#logBtn{display:none}
+@media (max-width:900px) and (orientation:portrait),(max-width:900px) and (min-height:521px){#logBtn{display:inline-flex}}
+/* the colour key while stops are lit (Andy, Dec 14: "what's the difference between a lit white and a lit yellow stop?") */
+#ckey{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13.5px;font-weight:700;margin:0 0 6px;padding:4px 8px;border-radius:8px;background:#fbf3df;border:1.5px solid rgba(43,29,18,.25)}
+#ckey .k{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#ckey .k i{width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 2px #1a120a;display:inline-block}
+#ckey .k i.split{background:linear-gradient(90deg,#e8dcc0 50%,#e0b45a 50%)}
+#ckey button{appearance:none;border:0;background:none;font:700 13px var(--body,inherit);color:var(--ink2);cursor:pointer;min-height:32px;min-width:32px;margin-left:auto}
+#ckey.folded{background:none;border:0;padding:0}
+/* bribes (Andy, Dec 14) */
+.bribes{border:2px dashed #7a5200;border-radius:10px;padding:6px;background:#fff6df;margin-bottom:8px}
+.bribes .bh{font-weight:800;font-size:13.5px;margin:0 0 4px;color:#5a3a00;flex-basis:100%}
+.bribes .opt[aria-pressed=true]{background:#e8b923;border-color:#5a3a00}
+.chip.loot .rk{font-weight:700;color:#5a3a00;margin-left:4px}
+.ropts .rnote{font-size:12.5px;color:var(--ink2);font-weight:600;margin:-2px 0 2px}
+.ropts .more{appearance:none;border:2px dashed var(--ink);background:#f3e6c8;font-weight:800;text-align:center}
+.rankBadge{display:inline-block;background:#2b1d12;color:#ffe9a8;border-radius:10px;padding:6px 12px;font:400 20px var(--disp);margin:0 0 6px}
+.rankBag{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.rankBag span{background:#fbf3df;border-radius:8px;padding:4px 8px;font-weight:700}
+.rankLadder{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.rankLadder li{padding:3px 8px;border-radius:7px;background:#f6efdc}.rankLadder li.on{background:#e8b923;font-weight:800}
+.rumSheet .big{font:400 20px var(--disp);background:#f1e8d0;border:2px solid #2b1d12;border-radius:10px;padding:8px 10px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -351,12 +394,12 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 </div>
 
 <div id="game" class="hidden">
-  <div id="hud"><div class="round" id="roundBox"></div><div id="tlog" aria-label="Jesse's travel log"></div><button class="iconBtn help" id="helpBtn" aria-label="What each button does">?</button><button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu">☰</button></div>
+  <div id="hud"><div class="round" id="roundBox"></div><div id="tlog" aria-label="Jesse's travel log"></div><button class="iconBtn" id="logBtn" aria-label="Reports">📜<span class="bd hidden" id="logBadge"></span></button><button class="iconBtn help" id="helpBtn" aria-label="What each button does">?</button><button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu">☰</button></div>
   <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div><div id="coachSpot" class="hidden" aria-hidden="true"></div><div id="card" class="hidden" role="status"></div><div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div></div>
   <div id="coachLine" class="hidden"></div>
   <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button></div>
   <div id="capBar"><div id="capText" aria-live="polite"></div><button class="btn small hidden" id="skipBtn">Skip ▸▸</button></div>
-  <aside id="side"><div id="riders" aria-label="Riders"></div><div id="dock"><div id="away" class="hidden"></div><div id="hint"></div><div id="panel"></div></div><div id="sideLog"><h3>The telegraph</h3><div id="news"></div></div></aside>
+  <aside id="side"><div id="riders" aria-label="Riders"></div><section id="sideLog" aria-label="Reports"><div class="repHead"><b>📜 Reports</b><span class="repNew hidden" id="repNew"></span><button id="repFold" aria-expanded="true" aria-label="Fold the reports">▾</button></div><div class="repBody"><div class="logTabs" role="tablist"><button data-lt="news" aria-pressed="true">Reports</button><button data-lt="log" aria-pressed="false">Game log</button></div><div class="repChips" id="repChips"></div><div id="news"></div></div></section><div id="dock"><div id="away" class="hidden"></div><div id="ckey" class="hidden"></div><div id="hint"></div><div id="panel"></div></div></aside>
 </div>
 <div id="overlayRoot"></div>
 

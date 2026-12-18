@@ -74,7 +74,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   let st = G(4, 11, 'j'); const bank = JJ.BANKS.find(b => JJ.ADJ.h[b].length); const from = JJ.ADJ.h[bank][0];
   st.secret.pos = from; st.pieces.slice(1).forEach((p, i) => { p.pos = [1, 14, 186, 200, 120][i]; });
   const a = H.advice(VJ(st), 'j').find(x => x.k === 'rob');
-  ok(!!a && a.text === `Rob the bank at ${STOP[a.to].name}: +${STOP[a.to].bank} ${STOP[a.to].bank === 1 ? 'bag' : 'bags'} (${STOP[a.to].bank} of 3), and no lawman can reach it next move`, `a safe bank: "${a && a.text}"`);
+  ok(!!a && /^Rob the bank at .+: \+\d bags? \(\d carried.*\), and no lawman can reach it next move$/.test(a.text) && a.text.startsWith(`Rob the bank at ${STOP[a.to].name}: +${STOP[a.to].bank} `), `a safe bank: "${a && a.text}"`);
   st.banks[a.to] = 3; ok(!H.advice(VJ(st), 'j').some(x => x.k === 'rob' && x.to === a.to), 'a robbed bank is not suggested again');
 }
 { // recognized: the errands
@@ -87,9 +87,9 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 { // the loot is in: the hideout
   const st = G(4, 11, 'j'); st.loot = 3; const h = JJ.HIDEOUTS[0]; st.secret.pos = JJ.ADJ.h[h][0]; st.pieces.slice(1).forEach((p, i) => { p.pos = [1, 14, 186, 200, 120][i] === h ? 2 : [1, 14, 186, 200, 120][i]; });
   const a = H.advice(VJ(st), 'j')[0];
-  ok(a.k === 'escape' && a.text === `Ride on foot to ${h} ${STOP[h].name}: your hideout, with 3 bags. You get away!` || (a.k === 'escape' && /: your hideout, with 3 bags\. You get away!$/.test(a.text)), `the hideout in reach: "${a.text}"`);
+  ok(a.k === 'escape' && /: your hideout\. You get away with 3 bags: A clean getaway/.test(a.text), `the hideout in reach: "${a.text}"`);
   st.secret.pos = 100; const b = H.advice(VJ(st), 'j').find(x => x.k === 'hideout' || x.k === 'escape');
-  ok(!!b && /^You have 3 bags: ride for the hideout at .+, \d moves? away$|You get away!$/.test(b.text), `the hideout further off: "${b && b.text}"`);
+  ok(!!b && /^You carry 3 bags \(A clean getaway\): the hideout at .+ is \d moves? away$|You get away with/.test(b.text), `the hideout further off: "${b && b.text}"`);
 }
 { // not his turn
   let st = G(4, 11, 'j'); st = step(st); const a = H.advice(VJ(st), 'j');
@@ -115,7 +115,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   const a = H.advice(VL(st), 'l', { mine: [1] }).find(x => x.k === 'show');
   ok(!!a && new RegExp(`^He shows himself on his next ride \\(round ${st.slot}\\)\\. \\d+ .+ is a station: from there you reach far$`).test(a.text), `show-yourself round next: "${a && a.text}"`);
   st = clone(st); st.loot = 2; const h = H.advice(VL(st), 'l', { mine: [1] }).find(x => x.k === 'hideout');
-  ok(!h || /^He has 2 of 3 bags: guard the hideout at .+\. (He could be \d+ moves? from it|He could be right there)$/.test(h.text), `near the loot: "${h ? h.text : '(the posse already guards them)'}"`);
+  ok(!h || /^He could carry 2 of the 3 bags a hideout needs: guard the hideout at .+\. (He could be \d+ moves? from it|He could be right there)$/.test(h.text), `near the loot: "${h ? h.text : '(the posse already guards them)'}"`);
 }
 
 // ---- no peeking, the shortest lines, intents ----
@@ -229,7 +229,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   f = H.flowOf({ kind: 'law', piece: 1, tk: 't', to: 20 }, C, 'l', v);
   ok(f.text === 'Cole rode by train: train tickets 5 → 4. Spent tickets go to Jesse (train 3 → 4)', `the posse sees: "${f.text}"`);
   f = H.flowOf({ kind: 'rob', rob: 20, bags: 2 }, C, 'j', v);
-  ok(f.text === '+2 bags of loot from St. Joseph (loot 0 → 2 of 3). The bank posts a reward: every lawman +1 horse, stage and train ticket' && f.loot === 2 && f.d.length === 12, `a robbery: "${f.text}"`);
+  ok(f.text === '+2 bags of loot from St. Joseph (you carry 0 → 2: A clean getaway; 2 more for A famous getaway). The bank posts a reward: every lawman +1 horse, stage and train ticket' && f.loot === 2 && f.d.length === 12, `a robbery: "${f.text}"`);
   f = H.flowOf({ kind: 'jesse', slot: 3, tk: 'b', double: true }, C, 'l', v);
   ok(f.text === 'Round 3: Jesse rode by a back trail: his back trails 5 → 4, fresh horses 2 → 1', `his back trail on the posse's screen: "${f.text}"`);
   const store = JJ.MAP.stops.find(s => s.store), stab = JJ.MAP.stops.find(s => s.stables);
@@ -252,4 +252,35 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   ok(/^horse \d+ · stage \d+ · train \d+ · \d+ moves? from you$/.test(H.lawStatus(vj, 1).text), `a lawman's status on Jesse's screen: "${H.lawStatus(vj, 1).text}"`);
 }
 
+// ---- every trick button says what it does, and a greyed one says why (Andy, Dec 12, 2026) ----
+{
+  let checked = 0, bad = [], notes = new Set();
+  for (let gi = 0; gi < 12; gi++) {
+    let st = G(2 + (gi % 4), 300 + gi, 'j', gi % 3 === 0);
+    for (let k = 0; k < 400 && st.phase === 'play'; k++) {
+      if (st.turn === 0) {
+        const v = VJ(st), T = st.pieces[0].tickets, bt = H.trickTip(v, 'back'), ft = H.trickTip(v, 'fresh');
+        const backOK = T.b > 0, freshOK = T.f > 0 && st.slot + 1 <= st.opts.rounds;
+        checked++;
+        if (!/hide how you travelled/i.test(bt.text) || !/riverboat/.test(bt.text) || !/posse sees/.test(bt.text)) bad.push('back text');
+        if (!/ride twice this turn/i.test(ft.text) || !/two rounds of your log/.test(ft.text)) bad.push('fresh text');
+        if (!!bt.why === backOK || !!ft.why === freshOK) bad.push(`why vs rules at ${st.gid}:${st.slot} (back ${T.b}, fresh ${T.f})`);
+        // a greyed Fresh horses agrees with the engine: two legs refused exactly when the tip gives a reason
+        const legs = JJ.jesseLegs(st); const L1 = legs.find(L => L.tk === 'w'), L2 = L1 && JJ.jesseLegs(JJ.dryLeg(st, L1)).find(L => L.tk === 'w'); if (L1 && L2) { const err = JJ.check(st, 0, { t: 'ride', legs: [L1, L2] }); if (!!err !== !!ft.why) bad.push(`fresh vs JJ.check: ${err} / ${ft.why}`); }
+        if (!bt.sub || !ft.sub || bt.sub.length > 22 || ft.sub.length > 26) bad.push(`subtitle too long: ${bt.sub} / ${ft.sub}`);
+        for (const L of legs.slice(0, 6)) { const m = H.modeTip(v, 0, L); if (!m.text || !m.sub || !/posse sees/.test(m.text)) bad.push('mode ' + L.tk + L.mode); if (L.tk === 'b' && /direction \(/.test(m.text)) bad.push('back trail shows a direction'); }
+        for (const n of H.trickNotes(v)) { notes.add(n.id); if (!n.text || !n.anchor) bad.push('note ' + n.id); }
+      } else {
+        const v = VL(JJ.strip(st)); for (const L of JJ.lawLegs(st, st.turn).slice(0, 4)) { const m = H.modeTip(v, st.turn, L); if (!m.text || !m.sub) bad.push('law mode ' + L.tk); }
+      }
+      st = step(st);
+    }
+  }
+  ok(!bad.length, `trick tips: what Back trail and Fresh horses do, and why when greyed, agree with the rules on ${checked} of Jesse's turns${bad.length ? ': ' + [...new Set(bad)].slice(0, 5).join('; ') : ''}`);
+  ok(notes.has('back') && notes.has('fresh') && notes.has('bank'), `first-time notes come up in bot games: ${[...notes].join(', ')}`);
+  const st0 = G(4, 5, 'j'), v0 = VJ(st0); v0.pieces[0].tickets.b = 0; v0.slot = v0.opts.rounds;
+  ok(H.trickTip(v0, 'back').sub === 'None left' && /no back trails left/i.test(H.trickTip(v0, 'back').why), 'greyed Back trail: "None left"');
+  ok(H.trickTip(v0, 'fresh').sub === 'Not on your last round', 'greyed Fresh horses on the last round: "Not on your last round"');
+  ok(H.trickTip(VJ(st0), 'fresh', { firstDone: true }).sub === 'Only before your first ride' && H.trickTip(VJ(st0), 'fresh', { on: true, firstDone: true }).why === null, 'Fresh horses after a first ride: greyed with a reason when off, fine when on');
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

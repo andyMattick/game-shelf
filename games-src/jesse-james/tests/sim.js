@@ -10,7 +10,9 @@ const TUNE = process.env.JJ_TUNE ? JSON.parse(process.env.JJ_TUNE) : {}, ONLYK =
 const N = +process.argv[2] || 400, OFF = +process.argv[3] || 0, QUIET = process.argv[4] === 'quiet';
 let err = 0, peeks = 0, peekChecks = 0, knowFail = 0, recogChecks = 0;
 const fail = (m, st) => { err++; if (err < 10) console.error('FAIL', m, 'game', st && st.gid, 'slot', st && st.slot); };
-const stats = {};
+const stats = {}, ranks = {}, bribes = {}, carriedWin = [];
+const NOBRIBES = !!process.env.JJ_NOBRIBES; // the old rules, for a before/after
+let hidChecks = 0, rumChecks = 0;
 const S = (k) => stats[k] || (stats[k] = { n: 0, jesse: 0, how: {}, loot: 0, slots: 0, byPers: {}, robbedWins: 0, quietWins: 0, robGames: 0, quietGames: 0, walks: 0, legs: 0, recogLegs: 0, dirLegs: 0 });
 const t0 = Date.now();
 for (let g = OFF; g < OFF + N; g++) {
@@ -18,7 +20,7 @@ for (let g = OFF; g < OFF + N; g++) {
   const jp = ['bold', 'ghost', 'fox'][Math.floor(g / 4) % 3];
   const players = [{ name: 'Jesse', bot: true, side: 'j', persona: jp }];
   for (let i = 0; i < k; i++) players.push({ name: 'L' + i, bot: true, side: 'l' });
-  let st = JJ.newGame({ players, lawmen: k, short, opts: TUNE[k + (short ? 's' : '')] || TUNE[k], seed: 1000 + g, secretless: online, secretSeed: 77 + g });
+  let st = JJ.newGame({ players, lawmen: k, short, opts: Object.assign({}, TUNE[k + (short ? 's' : '')] || TUNE[k] || {}, NOBRIBES ? { bribes: false } : {}), seed: 1000 + g, secretless: online, secretSeed: 77 + g });
   let sec = null;
   if (online) { if (JSON.stringify(st).includes('"secret"')) fail('secret in a secretless game', st); st = JJ.hide(st, 99 + g); sec = st.secret; st = JJ.strip(st); }
   const full = () => (online ? Object.assign(JJ.clone(st), { secret: JJ.clone(sec) }) : st);
@@ -38,6 +40,8 @@ for (let g = OFF; g < OFF + N; g++) {
     let act;
     if (pi === 0) {
       act = JJ.botAction(F, 0);
+      // a bribe: only where it may be paid, never more than he carries, and it always leaves a rumour in the log
+      if (act.bribe) { const c = JJ.bribeChoices(F).find(x => x.kind === act.bribe); if (!c || !c.ok) fail('bot paid a bribe it could not', F); if (JJ.carried(F) < JJ.BRIBES[act.bribe].cost) fail('bribe with too few bags', F); }
       // Andy's rules on every option he had
       const s = F.secret, opts = JJ.jesseLegs(F);
       if (s.needClothes) { recogChecks++; if (opts.some(o => o.mode === 's' || o.mode === 't')) fail('recognized but could take train/stage', F); }
@@ -66,6 +70,9 @@ for (let g = OFF; g < OFF + N; g++) {
         if (s.needClothes && JJ.STOP[L.to].store) s.needClothes = false; if (s.needHorse && JJ.STOP[L.to].stables) s.needHorse = false;
         if (ent.rob || ent.shown) { s.needClothes = s.needHorse = true; }
       });
+      if (act.bribe) { rumChecks++; const e0 = r.log[nl]; if (!e0 || e0.rum !== JJ.REGION[F.secret.pos]) fail('bribe without the right rumour', F); if (r.log.slice(nl + 1).some(x => x.rum)) fail('rumour on the second ride', F); }
+      else if (r.log.slice(nl).some(x => x.rum)) fail('rumour without a bribe', F);
+      if ((F.secret.hide || act.bribe === 'hide') && act.legs.some((L, i) => JJ.isReveal(F, F.slot + i))) { hidChecks++; if (r.log.slice(nl).some(x => x.shown)) fail('paid to hide but a poster went up', F); }
       if (r.phase !== 'over' && (r.secret.needClothes !== s.needClothes || r.secret.needHorse !== s.needHorse)) fail('errands not applied', F);
       if (online) { st = JJ.strip(r); sec = r.secret; } else st = r;
     } else {
@@ -81,6 +88,9 @@ for (let g = OFF; g < OFF + N; g++) {
   }
   if (st.phase !== 'over') { fail('game did not end', st); continue; }
   const v = JJ.verify(st); if (!v.ok) fail('sealed log failed: ' + v.why, st);
+  if (st.how === 'escape' && st.carried < st.opts.lootGoal) fail('escaped without 3 bags', st);
+  if (st.winner === 'jesse') { if (!st.rank || JJ.rankOf(st.carried).id !== st.rank) fail('wrong rank', st); ranks[st.rank] = (ranks[st.rank] || 0) + 1; carriedWin.push(st.carried); }
+  for (const b of (st.reveal.bribes || [])) bribes[b.kind] = (bribes[b.kind] || 0) + 1;
   const s = S(k + (short ? 's' : '')); s.n++; if (st.winner === 'jesse') s.jesse++; s.how[st.how] = (s.how[st.how] || 0) + 1; s.loot += st.loot; s.slots += st.log.length;
   const bp = s.byPers[jp] || (s.byPers[jp] = { n: 0, w: 0 }); bp.n++; if (st.winner === 'jesse') bp.w++;
   if (robbed) { s.robGames++; if (st.winner === 'jesse') s.robbedWins++; } else { s.quietGames++; if (st.winner === 'jesse') s.quietWins++; }
@@ -92,5 +102,7 @@ if (!QUIET) for (const key of Object.keys(stats).sort()) {
     Object.entries(s.byPers).map(([p, x]) => `${p} ${pct(x.w, x.n)}`).join(' ') + ` | robbed: wins ${pct(s.robbedWins, s.robGames)} of ${s.robGames}, never robbed: ${pct(s.quietWins, s.quietGames)} of ${s.quietGames}`);
 }
 const all = Object.values(stats), L = all.reduce((a, s) => a + s.legs, 0);
+const nG = all.reduce((a, s) => a + s.n, 0), nW = all.reduce((a, s) => a + s.jesse, 0), nWr = Object.values(ranks).reduce((a, b) => a + b, 0) || 1;
+console.log(`Jesse wins ${pct(nW, nG)} of ${nG}${NOBRIBES ? ' (no bribes)' : ''}. Ranks of his wins: ${JJ.RANKS.map(r => `${r.name} ${pct(ranks[r.id] || 0, nWr)}`).join(', ')}. Bags carried away: ${(carriedWin.reduce((a, b) => a + b, 0) / nWr).toFixed(2)} a win. Carried by bags (wins): ${[0, 1, 2, 3, 4, 5, 6, 7].map(n => n + (n === 7 ? '+' : '') + ':' + carriedWin.filter(x => n === 7 ? x >= 7 : x === n).length).join(' ')}. Bribes: ${JJ.BRIBE_KINDS.map(k => `${k} ${bribes[k] || 0}`).join(', ')} (${((Object.values(bribes).reduce((a, b) => a + b, 0)) / nG).toFixed(2)} a game); rumour checks ${rumChecks}, hide checks ${hidChecks}`);
 console.log(`games ${N}, rule errors ${err}, peeks ${peeks}/${peekChecks}, reckoning lost him ${knowFail}, recognized checks ${recogChecks}, walk ${pct(all.reduce((a, s) => a + s.walks, 0), L)} of his legs, recognized ${pct(all.reduce((a, s) => a + s.recogLegs, 0), L)}, horse rides with a direction ${all.reduce((a, s) => a + s.dirLegs, 0)}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 process.exit(err ? 1 : 0);
