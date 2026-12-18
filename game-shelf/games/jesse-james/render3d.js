@@ -573,6 +573,10 @@
         gidSeen = g; st = s; lastSeq = s.fx.seq; lastG = s.secret && s.secret.gfx ? s.secret.gfx.seq : 0; queue.length = 0; cur = null; for (const k in anim) delete anim[k]; syncDisp(); return;
       }
       const old = st; st = s;
+      // never keep drawing a rider this screen may not see (Andy, Dec 18, rule F): the other side's, or a rival gang's,
+      // even while the previous screen's beats are still in the queue (a one-device hand-over)
+      if (GG()) { const sec = isJesseView() ? s.secret : null; for (let r = 0; r < 6; r++) if (!sec || (sec.masked && sec.masked.includes(r))) { disp[100 + r] = null; delete anim[100 + r]; } }
+      else if (!isJesseView() && !s.reveal) { disp[0] = null; delete anim[0]; }
       if (view.side == null) { queue.length = 0; cur = null; for (const k in anim) delete anim[k]; seqHL = null; return; } // the curtain: hold what's missed for whoever comes next
       if (!GG() && view.side === 'j' && s.secret && disp[0] == null) { const pend = s.secret.fx.find(x => x.seq > lastSeq); disp[0] = pend ? pend.from : s.secret.pos; }
       // the gang's own orders (only its own screen has them): this round's, in order, before the round's public beat
@@ -602,7 +606,7 @@
         const pc = P[e.piece], who = pc.short, tkw = JJ.TICKETS[e.tk].toLowerCase(), path = legPath(e.tk, e.from, e.to, e.via);
         if (!mine) {
           step({ kind: 'pick', mine, dur: dur('pick'), start() { seqLog(e, 'select'); seqHL = { piece: e.piece }; cap(`${pc.name} gets ready (${tkw}).`); showPts(resample(path, 1.2).map(q => [q[0], gY(q[0], q[1]), q[1]]).concat([stopP(e.from, PK() * 1.3), stopP(e.to)]), 0.8, 0.42); }, tick() {}, end() { } });
-          step({ kind: 'route', mine, dur: dur('route'), start() { seqLog(e, 'target'); seqHL = { piece: e.piece, path, to: e.to, mode: e.tk }; cap(`${who} rides to ${e.to} by ${tkw}.`); showPts([stopP(e.from, PK() * 1.3), stopP(e.to)], 0.8, 0.42); }, tick() {}, end() { } });
+          step({ kind: 'route', mine, dur: dur('route'), start() { seqLog(e, 'target'); seqHL = { piece: e.piece, path, to: e.to, mode: e.tk }; cap(`${who} rides to ${STOP[e.to].name} by ${tkw}.`); showPts([stopP(e.from, PK() * 1.3), stopP(e.to)], 0.8, 0.42); }, tick() {}, end() { } });
         }
         step({ kind: 'move', mine, dur: dur(mine ? 'own' : 'move') * clamp(polyLen(path) / 2.2, 0.8, 1.8), start() { seqLog(e, 'move'); if (!mine) seqHL = { piece: e.piece, path, to: e.to, mode: e.tk }; anim[e.piece] = { path, mode: e.tk }; }, tick(k) { const a = anim[e.piece]; if (!a) return; const q = along(path, ease(k)); a.x = q.x; a.z = q.z; a.face = q.face; a.k = k; if (!reduced && Math.random() < 0.5) dust([q.x, gY(q.x, q.z), q.z], e.tk); if (e.tk === 't' && Math.random() < 0.4) smoke([q.x, gY(q.x, q.z) + 0.5, q.z], 1); if (!mine) bringIntoView([q.x, 0, q.z]); }, end() { delete anim[e.piece]; disp[e.piece] = e.to; seqHL = null; cap(null); } });
       } else if (e.kind === 'stay') {
@@ -612,12 +616,16 @@
         const word = e.tk === 'b' ? 'by a back trail' : e.tk === 'w' ? 'on foot' : 'by ' + JJ.TICKETS[e.tk].toLowerCase();
         if (sf) { // his own screen: he rides there
           const path = legPath(sf.mode, sf.from, sf.to, sf.via);
-          step({ kind: 'move', mine, dur: dur(mine ? 'own' : 'move') * clamp(polyLen(path) / 2.2, 0.8, 1.8), start() { seqLog(e, 'move'); if (!mine) cap(`Jesse rides ${word} to ${sf.to}.`); anim[0] = { path, mode: sf.mode }; }, tick(k) { const a = anim[0]; const q = along(path, ease(k)); a.x = q.x; a.z = q.z; a.face = q.face; if (!reduced && Math.random() < 0.5) dust([q.x, gY(q.x, q.z), q.z], sf.mode); bringIntoView([q.x, 0, q.z]); }, end() { delete anim[0]; disp[0] = sf.to; cap(null); } });
+          step({ kind: 'move', mine, dur: dur(mine ? 'own' : 'move') * clamp(polyLen(path) / 2.2, 0.8, 1.8), start() { seqLog(e, 'move'); if (!mine) cap(`Jesse rides ${word} to ${STOP[sf.to].name}.`); anim[0] = { path, mode: sf.mode }; }, tick(k) { const a = anim[0]; const q = along(path, ease(k)); a.x = q.x; a.z = q.z; a.face = q.face; if (!reduced && Math.random() < 0.5) dust([q.x, gY(q.x, q.z), q.z], sf.mode); bringIntoView([q.x, 0, q.z]); }, end() { delete anim[0]; disp[0] = sf.to; cap(null); } });
         } else if (!mine) { // the posse's screens: only the travel log, unless he was seen
-          step({ kind: 'log', mine, dur: dur('log'), start() { seqLog(e, 'log'); seqHL = { log: e.slot }; cap(`Round ${e.slot}: Jesse rode ${word}${e.dir != null ? ', heading ' + JJ.DIRS[e.dir] : ''}${e.double ? ' (fresh horses: he rides again)' : ''}.`); hooks.logFlash && hooks.logFlash(e.slot); }, tick() {}, end() { seqHL = null; cap(null); } });
+          step({ kind: 'log', mine, dur: dur('log'), start() { seqLog(e, 'log'); seqHL = { log: e.slot }; cap(`Round ${e.slot}: Jesse rode ${word}${e.dir != null ? ', heading ' + JJ.DIRS[e.dir] : ''}${e.double ? ' (a double ride: he rides again)' : ''}.`); hooks.logFlash && hooks.logFlash(e.slot); }, tick() {}, end() { seqHL = null; cap(null); } });
         }
-        if (e.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { seqLog(e, 'rob'); const s = SC.SITE[e.rob].bank || stopP(e.rob); cam.user = 0; showPts([s], 0.5, 0.3, true); smoke([s[0], s[1] + 0.2, s[2]], 14); fxMarks.push({ kind: 'bag', at: e.rob, t0: t, life: 3.2 }); cap(`Telegraph! The bank at ${STOP[e.rob].name} was robbed: ${e.bags} bag${e.bags > 1 ? 's' : ''} of loot.`); hooks.sound && hooks.sound('rob'); }, tick(k) { if (Math.random() < 0.3) { const s = SC.SITE[e.rob].bank || stopP(e.rob); smoke([s[0], s[1] + 0.2, s[2]], 1); } }, end() { cap(null); } });
-        if (e.shown) step({ kind: 'show', mine, dur: dur('show'), start() { seqLog(e, 'show'); cam.user = 0; showPts([stopP(e.shown, 1)], 0.55, 0.35, true); fxMarks.push({ kind: 'poster', at: e.shown, t0: t, life: 1e9, slot: e.slot }); cap(`Show-yourself round! Jesse was seen at ${STOP[e.shown].name} (stop ${e.shown}).`); hooks.sound && hooks.sound('show'); hooks.poster && hooks.poster(e); }, tick() {}, end() { cap(null); } });
+        if (e.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { seqLog(e, 'rob'); const s = SC.SITE[e.rob].bank || stopP(e.rob); cam.user = 0; showPts([s], 0.5, 0.3, true); if (!e.amb) { smoke([s[0], s[1] + 0.2, s[2]], 14); fxMarks.push({ kind: 'bag', at: e.rob, t0: t, life: 3.2 }); } cap(e.amb ? `Jesse rides into the bank at ${STOP[e.rob].name}...` : `Telegraph! The bank at ${STOP[e.rob].name} was robbed: ${e.bags} bag${e.bags > 1 ? 's' : ''} of loot.${e.roll ? ` (🎲 ${e.roll.roll}${e.roll.n ? `, ${e.roll.n} officer${e.roll.n > 1 ? 's' : ''} waiting: caught on ${JJ.caughtFrom(e.roll.n)}–6` : ': only a 6 catches him'})` : ''}`); if (!e.amb) hooks.sound && hooks.sound('rob'); }, tick(k) { if (!e.amb && Math.random() < 0.3) { const s = SC.SITE[e.rob].bank || stopP(e.rob); smoke([s[0], s[1] + 0.2, s[2]], 1); } }, end() { cap(null); } });
+        if (e.shown) step({ kind: 'show', mine, dur: dur('show'), start() { seqLog(e, 'show'); cam.user = 0; showPts([stopP(e.shown, 1)], 0.55, 0.35, true); fxMarks.push({ kind: 'poster', at: e.shown, t0: t, life: 1e9, slot: e.slot }); cap(`Show-yourself round! Jesse was seen at ${STOP[e.shown].name}.`); hooks.sound && hooks.sound('show'); hooks.poster && hooks.poster(e); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'cop') { // the posse hid an officer (Andy, Dec 18): an outlaw learns only that it happened
+        step({ kind: 'show', dur: dur('pick'), start() { seqLog(e, 'cop'); cap(isJesseView() ? `The posse hid an officer somewhere (${e.n} so far). You'll only find out at a robbery.` : `${P[e.piece].name} hid an officer (${e.n} so far).`); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'ambush') { // caught in the act at a bank: the die
+        step({ kind: 'caught', dur: dur('caught') * 1.3, start() { seqLog(e, 'caught'); cam.user = 0; disp[0] = e.at; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(`🎲 ${e.roll}! Caught in the act at the bank in ${STOP[e.at].name}${e.n ? `: ${e.n} hidden officer${e.n > 1 ? 's were' : ' was'} waiting (caught on ${JJ.caughtFrom(e.n)}–6)` : ' (a 6 always catches him)'}.`); hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'gang') { // Gang v Gang: the gang's whole round, as the travel log, the telegraph and the sightings
         const H = GHm();
         if (!isJesseView()) step({ kind: 'log', mine, dur: dur('log'), start() { seqLog(e, 'log'); seqHL = { log: e.slot }; cap(H.roundFlow(e, st, 'l').text + '.'); hooks.logFlash && hooks.logFlash(e.slot); }, tick() {}, end() { seqHL = null; cap(null); } });
@@ -626,9 +634,11 @@
         if (e.shown.length) step({ kind: 'show', mine, dur: dur('show'), start() { seqLog(e, 'show'); cam.user = 0; showPts(e.shown.map(x => stopP(x, 1)), 0.6, 0.35, true); cap(`Show-yourself round! ${e.shown.length === 1 ? 'A rider was' : e.shown.length + ' riders were'} seen at ${e.shown.map(x => STOP[x].name).join(', ')}. Nobody can say who.`); hooks.sound && hooks.sound('show'); hooks.poster && hooks.poster(e); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'caught' && GG()) {
         step({ kind: 'caught', dur: dur('caught'), start() { seqLog(e, 'caught'); cam.user = 0; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(GHm().caughtText(e, st)); for (const r of e.who) { disp[100 + r] = null; delete anim[100 + r]; } hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
-        if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} (stop ${e.jesseAt}) right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
+        if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'witness' && GG()) { // a lawman's witnesses (Andy, Dec 13): the town, then an arrow each way they rode
         step({ kind: 'show', dur: dur('show') * 0.8, start() { seqLog(e, 'witness'); cap(GHm().witnessText(e, st) + '.'); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'closed' && GG()) { // a lawman rode onto a safehouse and closed it down (Andy, Dec 14)
+        step({ kind: 'show', dur: dur('show') * 0.9, start() { seqLog(e, 'closed'); cam.user = 0; showPts([stopP(e.at, 1)], 0.5, 0.32, true); for (let i = 0; i < 14; i++) spark(stopP(e.at, 0.4)); cap(`${P[e.by].name} found a gang safehouse at ${STOP[e.at].name} and closed it down.`); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'over' && GG()) {
         step({ kind: 'over', dur: 0.3, start() {}, tick() {}, end() {} });
       } else if (e.kind === 'caught' || e.kind === 'trapped') {
@@ -639,12 +649,14 @@
     }
     // Gang v Gang, the gang's own screen: one order (a band's ride, a robbery, a stash, an escape) as beats
     function enqueueG(e) {
+      if (e.kind === 'give') { const G0 = st.gang; step({ kind: 'show', dur: dur('pick') * 0.8, start() { cap(`💰 ${G0[e.from].short} gave ${G0[e.to].short} ${e.n} bag${e.n > 1 ? 's' : ''}.`); }, tick() {}, end() { cap(null); } }); return; } // sharing gold (Dec 18)
+      if (!e.legs) return; // a horse stolen or bought: its words come with the order that rides it
       const mine = hooks.isMineG ? hooks.isMineG(e) : false, H = GHm(), names = H.names(st, e.who), ids = e.who.map(r => 100 + r);
       e.legs.forEach((L, li) => {
         const path = legPath(L.mode, L.from, L.to, L.via), tkw = L.tk === 'b' ? 'a back trail' : JJ.TICKETS[L.mode].toLowerCase();
         if (!mine && li === 0) {
           step({ kind: 'pick', mine, dur: dur('pick'), start() { hooks.seq && hooks.seq({ gseq: e.gseq, stage: 'select', busy: true }); seqHL = { pieces: ids }; cap(`${names} ${e.who.length === 1 ? 'gets' : 'get'} ready (${tkw}).`); showPts([stopP(L.from, PK() * 1.3), stopP(L.to)], 0.8, 0.42); }, tick() {}, end() {} });
-          step({ kind: 'route', mine, dur: dur('route'), start() { seqHL = { pieces: ids, path, to: L.to, mode: L.tk === 'b' ? 'b' : L.mode }; cap(`${names} ${e.who.length === 1 ? 'rides' : 'ride'} to ${L.to} by ${tkw}.`); }, tick() {}, end() {} });
+          step({ kind: 'route', mine, dur: dur('route'), start() { seqHL = { pieces: ids, path, to: L.to, mode: L.tk === 'b' ? 'b' : L.mode }; cap(`${names} ${e.who.length === 1 ? 'rides' : 'ride'} to ${STOP[L.to].name} by ${tkw}.`); }, tick() {}, end() {} });
         }
         step({ kind: 'move', mine, dur: dur(mine ? 'own' : 'move') * clamp(polyLen(path) / 2.2, 0.8, 1.8), start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'move', busy: true }); if (!mine) seqHL = { pieces: ids, path, to: L.to, mode: L.mode }; e.who.forEach((r, k) => { anim[100 + r] = { path, mode: L.mode, k: 0, lag: k * 0.06 }; }); },
           tick(k) { for (const r of e.who) { const a = anim[100 + r]; if (!a) continue; const q = along(path, ease(clamp(k - a.lag, 0, 1) / (1 - a.lag))); a.x = q.x; a.z = q.z; a.face = q.face; } const q = along(path, ease(k)); if (!reduced && Math.random() < 0.5) dust([q.x, gY(q.x, q.z), q.z], L.mode); if (L.mode === 't' && Math.random() < 0.4) smoke([q.x, gY(q.x, q.z) + 0.5, q.z], 1); bringIntoView([q.x, 0, q.z]); },
@@ -824,6 +836,21 @@
       for (const i of pieceIds()) { const pp = piecePos(i); if (!pp) continue; const p = project([pp.x, 0, pp.z]); if (!p) continue; ctx.fillStyle = pColor(i); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1] - 12, 11, 0, TAU); ctx.fill(); ctx.stroke(); }
     }
 
+    // the end of the chase: the whole path of every rider but Jesse's own (his is drawn on top, with round numbers)
+    function endTrails() {
+      const out = [], lp = {}; let round = 0;
+      for (const ev of st.plog || []) { if (ev.init) ev.init.forEach((p, k) => { lp[k + 1] = [{ slot: 0, pos: p }]; }); else if (ev.j) round = ev.j.slot; else if (ev.g) round = ev.g.slot; else if (ev.l && lp[ev.l]) lp[ev.l].push({ slot: round, pos: ev.to }); }
+      for (const i of Object.keys(lp)) if (st.pieces[i]) out.push({ pts: lp[i], col: st.pieces[i].color, w: 3, lab: '' }); // his miniature's tag names him
+      if (GG() && st.reveal && st.reveal.path) {
+        const P = st.reveal.path;
+        for (let r = 1; r < st.gang.length; r++) {
+          const G0 = st.gang[r], end = G0.out === 'caught' && G0.rode != null ? G0.rode + 1 : P.length, pts = [];
+          for (let k = 0; k < Math.min(end, P.length); k++) { if (k > 0 && P[k - 1].away[r]) break; pts.push({ slot: P[k].slot, pos: P[k].pos[r] }); }
+          if (pts.length) out.push({ pts, col: G0.band || '#555', ink: '#1d1d22', w: 3, dash: true, lab: G0.short + (G0.out === 'caught' ? ' (caught)' : P[P.length - 1].away[r] ? ' (away)' : '') });
+        }
+      }
+      return out;
+    }
     // the different ways into a lit stop, in the order the dock lists them (Jesse's modes, or a lawman's tickets)
     const waysOf = d => [...new Set(d.modes || [])];
     // ---------- the 2D layer: numbers, names, tags, routes being shown ----------
@@ -868,8 +895,21 @@
       let trail = st.reveal && st.reveal.path && st.reveal.path.length && (!busy() || trailKey === st.gid + ':' + st.reveal.path.length) ? st.reveal.path : null;
       if (trail && GG()) { const end = st.gang[0].out === 'caught' ? st.gang[0].rode + 1 : trail.length; trail = trail.slice(0, end).filter((q, k) => k === 0 || !trail[k - 1].away[0]).map(q => ({ slot: q.slot, pos: q.pos[0] })); }
       if (trail) {
-        const key = st.gid + ':' + trail.length; if (trailKey !== key) { trailKey = key; trailT0 = t; const P = trail.map(q => stopP(q.pos, 0.5)); cam.user = 0; showPts(P, 1, 0.35, true); }
+        // every other rider's whole path too (Andy, Dec 14: "the final map should show every rider's whole path"): the
+        // lawmen from the public log, and in Gang v Gang each of the gang's riders from the opened trail
+        const others = endTrails();
+        const key = st.gid + ':' + trail.length; if (trailKey !== key) { trailKey = key; trailT0 = t; const P = trail.map(q => stopP(q.pos, 0.5)).concat(...others.map(o => o.pts.map(q => stopP(q.pos, 0.5)))); cam.user = 0; showPts(P, 1, 0.35, true); }
         const n = trail.length, shown = clamp((t - trailT0) / Math.max(1.5, n * 0.18), 0, 1) * n;
+        const frac = n ? shown / n : 1;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const o of others) {
+          const pp = o.pts.map(q => { const [x, z] = SP[q.pos]; return project([x, gY(x, z) + 0.08, z]); }), m = Math.max(1, Math.ceil(frac * pp.length));
+          for (const [w, c] of [[o.w + 3, 'rgba(255,245,225,.8)'], [o.w, o.col]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.setLineDash(o.dash && c === o.col ? [7, 5] : []); ctx.beginPath(); let started = false;
+            for (let i = 0; i < m; i++) { const q = pp[i]; if (!q) continue; started ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); started = true; } ctx.stroke(); }
+          ctx.setLineDash([]);
+          const s0 = pp[0]; if (s0) { ctx.fillStyle = o.col; ctx.strokeStyle = '#fff2dc'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(s0[0] - 4, s0[1] - 4, 8, 8); ctx.fill(); ctx.stroke(); }
+          const q = pp[m - 1]; if (q && frac >= 1 && o.lab) { ctx.font = `800 11px ${FONT}`; const tw = ctx.measureText(o.lab).width + 10; plate(q[0], q[1] - 16, tw, 17, o.col, '#fff2dc'); ctx.fillStyle = o.ink || '#fff'; ctx.fillText(o.lab, q[0], q[1] - 15.5); }
+        }
         const pts = trail.map(q => { const [x, z] = SP[q.pos]; return project([x, gY(x, z) + 0.08, z]); });
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (const [w, c] of [[7, 'rgba(255,240,210,.85)'], [3.5, '#7a1410']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.setLineDash(c === '#7a1410' ? [9, 6] : []); ctx.beginPath(); let started = false;
@@ -901,28 +941,55 @@
         let y0 = top[1] - h - 2; for (let k = 0; k < 4 && !free(mid[0] - w / 2, y0, mid[0] + w / 2, y0 + h); k++) y0 -= h + 2;
         tagsOut.push({ i, name, x: mid[0] - w / 2, y: y0, w, h, cx: mid[0] });
       }
-      // stop numbers. Lit stops (where you can ride) always get a badge in the travel colour; if a badge would sit on
-      // another it moves aside with a short leader line. Other numbers shrink with the zoom and step aside for what
-      // matters; below a readable size they're left to the plates on the map.
+      // back trails (Andy, Dec 18): the outlaw's own secret trails to the 3 towns nearest him, dotted in ink, with a 🌲 and
+      // the town's name; drawn only on an outlaw's screen (the posse never sees one)
+      if (ui.backTrails && isJesseView() && SP[ui.backTrails.from]) {
+        const bt = ui.backTrails, [x0, z0] = SP[bt.from];
+        for (const to of bt.to) {
+          const [x1, z1] = SP[to], pts = []; for (let k = 0; k <= 14; k++) { const f = k / 14, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, bow = Math.sin(f * Math.PI) * 0.12; const q = project([x + bow * (z1 - z0), gY(x + bow * (z1 - z0), z - bow * (x1 - x0)) + 0.06, z - bow * (x1 - x0)]); if (q) pts.push(q); }
+          if (pts.length < 2) continue;
+          ctx.save(); ctx.setLineDash(bt.on ? [7, 5] : [4, 5]); ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(255,244,214,.75)'; ctx.lineWidth = bt.on ? 6.5 : 4.5; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+          ctx.strokeStyle = '#1d1a16'; ctx.lineWidth = bt.on ? 3.5 : 2.2; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); ctx.restore();
+          const m = pts[Math.floor(pts.length / 2)]; if (bt.on && !small2) { ctx.font = `800 12px ${FONT}`; const tx = '🌲 back trail', w = ctx.measureText(tx).width + 12; if (free(m[0] - w / 2, m[1] - 9, m[0] + w / 2, m[1] + 9)) { plate(m[0], m[1], w, 18, '#2b2620', 'rgba(255,240,200,.9)'); ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, m[0], m[1] + 1); } }
+        }
+      }
+      // places (Andy, Dec 18: no numbers, every place by name). Lit stops (where you can ride), the target, the hover and
+      // the last sighting get a name badge in the travel colour; if a badge would sit on another it moves aside with a
+      // short leader line. Every other stop is a small pin (red where he could be), and names come in as you zoom: town
+      // names first (in the wood-type face), then farms and crossings close up, each only where it has room.
       const dests = new Map((ui.dests || []).map(d => [d.to, d]));
       const JOBSTOP = new Set(GG() ? (st.jobs || []).map(j => j.stop) : []);
       if (GG()) gang2D(s, small2);
       const order = [];
       for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (GG() ? JOBSTOP.has(s2.id) || EXT[s2.id] : (s2.hideout || s2.bank)) pr = Math.max(pr, 3); order.push([pr, s2]); }
       order.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
-      const lateLabels = [];
-      for (const [pr, s2] of order) {
+      const lateLabels = []; let nBadge = 0; const maxBadge = small2 ? 7 : 14; // more lit stops than that: the rest are coloured pins (tap one for its name)
+      // lit towns, banks and hideouts first, then the rest (the order above puts every lit stop first)
+      order.sort((a, b) => b[0] - a[0] || ((b[1].town || b[1].bank || b[1].hideout ? 1 : 0) - (a[1].town || a[1].bank || a[1].hideout ? 1 : 0)) || a[1].id - b[1].id);
+      for (const pass of [0, 1]) for (const [pr, s2] of order) { // pins first, then the name badges on top of them
+        if ((pass === 0) === (pr >= 9)) continue;
         const [x, z] = SP[s2.id], p = project([x, gY(x, z) + 0.05, z]); if (!p || p[0] < -20 || p[0] > vw + 20 || p[1] < -20 || p[1] > vh + 20) continue;
         const ppu = p[2]; hits.push({ stop: s2.id, x: p[0], y: p[1], r: clamp(ppu * 0.32, 22, 40) });
-        const d = dests.get(s2.id), big = pr >= 9, cloud = pr === 5, txt = String(s2.id);
-        let fs = big ? clamp(ppu * 0.6, small2 ? 12 : 12, 15) : cloud ? clamp(ppu * 0.5, 0, 13) : clamp(ppu * (s2.town ? 0.5 : 0.45), 0, 13);
-        if (!big && fs < (small2 ? 9.5 : 9)) { if (cloud || s2.bank || s2.hideout) lateLabels.push([pr, s2, p, 0]); continue; }
+        const d = dests.get(s2.id), cloud = pr === 5, txt = s2.name;
+        let big = pr >= 9; const must = pr === 9;
+        if (big && !must && nBadge >= maxBadge) { // a lit pin in the travel colour
+          const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.shadowColor = 'rgba(255,220,120,.95)'; ctx.shadowBlur = 6 + 5 * Math.sin(t * 5); ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); boxes.push([p[0] - r0, p[1] - r0, p[0] + r0, p[1] + r0]); continue;
+        }
+        if (big) nBadge++;
+        if (!big) { // a pin: a small round marker, no text (the name comes with the zoom, below)
+          const r0 = clamp(ppu * (s2.town ? 0.16 : 0.12), cloud ? 3.5 : 2, cloud ? 7 : 5.5);
+          if (r0 >= 2.5 || cloud) { ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = cloud ? 'rgba(150,26,18,.92)' : 'rgba(250,243,225,.9)'; ctx.fill(); ctx.lineWidth = cloud ? 1.6 : 1.3; ctx.strokeStyle = cloud ? '#ffe8dc' : (s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#7a5a2e'); ctx.stroke(); }
+          lateLabels.push([pr, s2, p, r0 * 2, r0 * 2]); continue;
+        }
+        const fs = clamp(ppu * 0.6, small2 ? 12.5 : 12, 15);
         ctx.font = `800 ${fs}px ${FONT}`;
-        const w = Math.max(fs * (big ? 1.9 : 1.6), ctx.measureText(txt).width + (big ? 10 : 6)), h = fs + (big ? 8 : 4);
-        let bx = p[0], by = p[1], placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
-        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = p[0] + ox * w, cy = p[1] + oy * h; if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
+        const w = ctx.measureText(txt).width + 14, h = fs + 8;
+        let bx = p[0], by = p[1] - (h + 6) / 2, placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
+        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = p[0] + ox * w, cy = p[1] + oy * h; if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed && !must) { const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); nBadge--; continue; } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
         if (!placed && !big) continue;
-        if (bx !== p[0] || by !== p[1]) { ctx.strokeStyle = 'rgba(20,12,6,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); ctx.stroke(); hits.push({ stop: s2.id, x: bx, y: by, r: Math.max(18, w / 2 + 4) }); }
+        { ctx.fillStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); } // the pin under a name badge
+        if (bx !== p[0] || Math.abs(by - p[1]) > h) { ctx.strokeStyle = 'rgba(20,12,6,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); ctx.stroke(); hits.push({ stop: s2.id, x: bx, y: by, r: Math.max(18, w / 2 + 4) }); }
         const ring = s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#b89040';
         if (big) {
           const mc = d ? MODE_COL[d.modes[0]] : '#fff3d0', ways = d ? waysOf(d) : [];
@@ -934,13 +1001,8 @@
           ctx.lineWidth = 2.5; ctx.strokeStyle = s2.id === ui.target ? '#fff' : '#1a120a'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.stroke();
           if (ways.length > 1) { ctx.lineWidth = 3; ctx.strokeStyle = '#1a120a'; ctx.strokeText(txt, bx, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, bx, by + 1); }
           else { ctx.fillStyle = (d && d.modes[0] !== 'w' && d.modes[0] !== 'h') || (sq && seqHL.mode !== 'w' && seqHL.mode !== 'h') ? '#fff' : '#22180e'; ctx.fillText(txt, bx, by + 1); }
-        } else if (cloud) {
-          ctx.fillStyle = 'rgba(120,24,16,.88)'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.fill(); ctx.fillStyle = '#ffe8dc'; ctx.fillText(txt, bx, by + 1);
-        } else {
-          ctx.fillStyle = 'rgba(250,243,225,.86)'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = ring; ctx.stroke();
-          ctx.fillStyle = '#22180e'; ctx.fillText(txt, bx, by + 1);
         }
-        lateLabels.push([pr, s2, [bx, by, p[2]], h, w]);
+        void ring; lateLabels.push([pr, s2, [bx, by, p[2]], h, w]);
       }
       // what's there (banks, hideouts; stores and stables on Jesse's screen or close up) and town names
       const zoomedIn = cam.dist < cam.fitDist * 0.62;
@@ -948,8 +1010,9 @@
         const big = pr >= 9, ic = []; if (!GG()) { if (s2.bank) ic.push(st.banks[s2.id] ? 'robbed' : 'bank'); if (s2.hideout) ic.push('hide'); } if (zoomedIn || (isJesseView() && p[2] > 16)) { if (s2.store) ic.push('store'); if (s2.stables) ic.push('stables'); }
         const ir = clamp(p[2] * 0.28, 6, 8);
         ic.forEach((k, j) => { const ix = p[0] + (w ? w / 2 + ir + 2 : 0) + j * (ir * 2 + 2), iy = p[1]; if (free(ix - ir, iy - ir, ix + ir, iy + ir) || big) icon(k, ix, iy, ir); });
-        if ((s2.town && (zoomedIn || ((s2.bank || s2.rail) && p[2] > 12))) || (big && p[2] > 9) || s2.hideout) {
-          const nfs = clamp(p[2] * 0.55, 10, 14); ctx.font = `${s2.town && !big ? 400 : 700} ${nfs}px ${s2.town && !big ? DISP : FONT}`; const nw = ctx.measureText(s2.name).width;
+        const closeUp = cam.dist < cam.fitDist * 0.36;
+        if (!big && ((s2.town && (zoomedIn || ((s2.bank || s2.rail) && p[2] > 12))) || s2.hideout || (closeUp && p[2] > 18))) {
+          const nfs = s2.town ? clamp(p[2] * 0.55, 12, 15) : clamp(p[2] * 0.45, 11.5, 13); ctx.font = `${s2.town ? 400 : 600} ${nfs}px ${s2.town ? DISP : FONT}`; const nw = ctx.measureText(s2.name).width;
           const ny = p[1] + (h || 0) / 2 + nfs * 0.75;
           if (free(p[0] - nw / 2 - 3, ny - nfs * 0.6, p[0] + nw / 2 + 3, ny + nfs * 0.6)) { ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(30,20,10,.8)'; ctx.strokeText(s2.name, p[0], ny); ctx.fillStyle = '#fff4dc'; ctx.fillText(s2.name, p[0], ny); }
         }
@@ -966,6 +1029,8 @@
         for (const k of [0, 0.33]) { const b = (a + k) % 1; ctx.globalAlpha = (1 - b) * 0.95; ctx.lineWidth = 4; ctx.strokeStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(p[0], p[1], 10 + 46 * b, 0, TAU); ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 12 + 46 * b, 0, TAU); ctx.stroke(); }
         ctx.globalAlpha = 1; }
       // last seen: a tag over the ring
+      // the posse's own hidden officers (never on an outlaw's screen): a small badge on the bank or job
+      if (ui.cops && !isJesseView()) for (const sid of Object.keys(ui.cops)) { const k = ui.cops[sid]; if (!(k > 0) || !SP[+sid]) continue; const [x0, z0] = SP[+sid], q = project([x0 - 0.3, gY(x0, z0) + 0.7, z0 + 0.2]); if (!q) continue; const tx = `🕵 ${k}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(tx).width + 12; plate(q[0], q[1], w, 20, '#26334a', '#cfe0ff'); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q[0], q[1] + 1); }
       if (ui.lastSeen && !isJesseView()) { const [x, z] = SP[ui.lastSeen], p = project([x, gY(x, z) + 0.6, z]); if (p) { const txt = ui.lastSeenText || 'Last seen'; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 34; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(150,30,20,.94)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
       // a loot bag's label
       for (const m of fxMarks) if (m.kind === 'bag') { const [x, z] = SP[m.at], a = (t - m.t0) / m.life, p = project([x + 0.2, gY(x, z) + 1.4, z - 0.2]); if (p) { ctx.globalAlpha = a > 0.8 ? (1 - a) / 0.2 : 1; ctx.font = `400 20px ${DISP}`; ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = 'rgba(30,20,10,.85)'; ctx.lineWidth = 4; let y = p[1] - 22 - 14 * a; const tw = ctx.measureText('ROBBED!').width; for (let k = 0; k < 4 && !free(p[0] - tw / 2, y - 12, p[0] + tw / 2, y + 12); k++) y -= 26; ctx.strokeText('ROBBED!', p[0], y); ctx.fillText('ROBBED!', p[0], y); ctx.globalAlpha = 1; } }
@@ -1020,6 +1085,7 @@
         hits.push({ stop: j.stop, x: cx, y: cy, r: Math.max(22, H) });
       }
       // safehouses (the gang's own screen, or everyone's once the chase is over)
+      if (ui.closedSafe) for (const sid of ui.closedSafe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🚫 Safehouse closed'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#e2d6c0', '#5a4632'); ctx.fillStyle = '#4a3a2a'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
       if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
       // the riders seen this round, never named
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }
