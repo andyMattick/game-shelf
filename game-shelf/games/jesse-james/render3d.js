@@ -559,6 +559,7 @@
     const queue = []; let cur = null, curT = 0, skipAll = false;
     const anim = {}; // piece -> { x, z, face, mode, k } while it travels
     const parts = [], fxMarks = []; // particles, timed markers (bags, posters)
+    const pings = []; // a tapped place on the telegraph or the log: a short pulse ring (Andy, Dec 14)
     let seqHL = null, caption = null;
     const fast = () => !!(hooks.fast && hooks.fast());
     const isJesseView = () => view.side === 'j';
@@ -731,7 +732,8 @@
       // the posse's reckoning: a faint cloud over every stop he could be on
       if (ui.cloud && !isJesseView()) for (const [x, w] of ui.cloud) { const [px, pz] = SP[x]; draw(model('blob', blobModel), M.mul(M.T(px, gY(px, pz) + 0.035, pz), M.S(0.22 + 0.25 * Math.sqrt(w))), [0.85, 0.2, 0.15, clamp(0.25 + w * 2, 0.25, 0.7)], 2); }
       // legal destinations: rings in the colour of the travel
-      if (ui.dests) for (const d of ui.dests) { const [px, pz] = SP[d.to], c = hex(MODE_COL[d.modes[0]] || '#ffd36b'); draw(model('ring', () => ringModel(0.2, 0.34)), M.mul(M.T(px, gY(px, pz) + 0.04, pz), M.S(1 + 0.15 * pulse)), c.concat(0.7 + 0.3 * pulse), 1); }
+      if (ui.dests) for (const d of ui.dests) { const [px, pz] = SP[d.to], c = hex(MODE_COL[d.modes[0]] || '#ffd36b'); draw(model('ring', () => ringModel(0.2, 0.34)), M.mul(M.T(px, gY(px, pz) + 0.04, pz), M.S(1 + 0.15 * pulse)), c.concat(0.7 + 0.3 * pulse), 1);
+        const m2 = waysOf(d); if (m2.length > 1) draw(model('ring2', () => ringModel(0.1, 0.17)), M.mul(M.T(px, gY(px, pz) + 0.045, pz), M.S(1 + 0.1 * pulse)), hex(MODE_COL[m2[1]]).concat(0.95), 1); } // a second way in: an inner ring
       if (ui.target) { const [px, pz] = SP[ui.target]; draw(model('dring', () => ringModel(0.22, 0.3, 30, true)), M.mul(M.T(px, gY(px, pz) + 0.05, pz), M.Ry(t)), [1, 0.95, 0.8, 1], 1); }
       if (ui.lastSeen) { const [px, pz] = SP[ui.lastSeen]; draw(model('sring', () => ringModel(0.2, 0.26, 30, true)), M.mul(M.T(px, gY(px, pz) + 0.045, pz), M.Ry(-t * 0.5)), [0.95, 0.35, 0.2, 0.85], 1); }
       // blob shadows under the pieces
@@ -822,6 +824,8 @@
       for (const i of pieceIds()) { const pp = piecePos(i); if (!pp) continue; const p = project([pp.x, 0, pp.z]); if (!p) continue; ctx.fillStyle = pColor(i); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1] - 12, 11, 0, TAU); ctx.fill(); ctx.stroke(); }
     }
 
+    // the different ways into a lit stop, in the order the dock lists them (Jesse's modes, or a lawman's tickets)
+    const waysOf = d => [...new Set(d.modes || [])];
     // ---------- the 2D layer: numbers, names, tags, routes being shown ----------
     function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
     const boxes = []; let hits = [];
@@ -921,12 +925,15 @@
         if (bx !== p[0] || by !== p[1]) { ctx.strokeStyle = 'rgba(20,12,6,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); ctx.stroke(); hits.push({ stop: s2.id, x: bx, y: by, r: Math.max(18, w / 2 + 4) }); }
         const ring = s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#b89040';
         if (big) {
-          const mc = d ? MODE_COL[d.modes[0]] : '#fff3d0';
+          const mc = d ? MODE_COL[d.modes[0]] : '#fff3d0', ways = d ? waysOf(d) : [];
           const sq = !d && seqHL && seqHL.to === s2.id ? MODE_COL[seqHL.mode] : null;
           ctx.fillStyle = d ? (mc === '#e8dcc0' ? '#fff3d0' : mc) : sq ? sq : s2.id === ui.lastSeen ? '#f3d2c0' : '#fff3d0';
           ctx.shadowColor = 'rgba(255,220,120,.95)'; ctx.shadowBlur = d ? 6 + 5 * Math.sin(t * 5) : 0; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.fill(); ctx.shadowBlur = 0;
-          ctx.lineWidth = 2.5; ctx.strokeStyle = s2.id === ui.target ? '#fff' : '#1a120a'; ctx.stroke();
-          ctx.fillStyle = (d && d.modes[0] !== 'w' && d.modes[0] !== 'h') || (sq && seqHL.mode !== 'w' && seqHL.mode !== 'h') ? '#fff' : '#22180e'; ctx.fillText(txt, bx, by + 1);
+          // more than one way in (Andy, Dec 14): the badge is split, one colour per way, and a small tick under it
+          if (ways.length > 1) { ctx.save(); rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.clip(); ways.forEach((m, k) => { const c0 = MODE_COL[m]; ctx.fillStyle = c0 === '#e8dcc0' ? '#fff3d0' : c0; ctx.fillRect(bx - w / 2 + (w * k) / ways.length, by - h / 2, w / ways.length + 0.5, h); }); ctx.restore(); }
+          ctx.lineWidth = 2.5; ctx.strokeStyle = s2.id === ui.target ? '#fff' : '#1a120a'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.stroke();
+          if (ways.length > 1) { ctx.lineWidth = 3; ctx.strokeStyle = '#1a120a'; ctx.strokeText(txt, bx, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, bx, by + 1); }
+          else { ctx.fillStyle = (d && d.modes[0] !== 'w' && d.modes[0] !== 'h') || (sq && seqHL.mode !== 'w' && seqHL.mode !== 'h') ? '#fff' : '#22180e'; ctx.fillText(txt, bx, by + 1); }
         } else if (cloud) {
           ctx.fillStyle = 'rgba(120,24,16,.88)'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.fill(); ctx.fillStyle = '#ffe8dc'; ctx.fillText(txt, bx, by + 1);
         } else {
@@ -954,6 +961,10 @@
         ctx.fillStyle = '#fff'; ctx.fillText(g2.name, g2.cx, g2.y + g2.h / 2 + 0.5);
       }
       tagsOut.length = 0;
+      // pings: a place tapped on the telegraph or the game log
+      for (let i = pings.length - 1; i >= 0; i--) { const m = pings[i], a = (t - m.t0) / 1.8; if (a > 1 || !SP[m.at]) { pings.splice(i, 1); continue; } const [x, z] = SP[m.at], p = project([x, gY(x, z) + 0.05, z]); if (!p) continue;
+        for (const k of [0, 0.33]) { const b = (a + k) % 1; ctx.globalAlpha = (1 - b) * 0.95; ctx.lineWidth = 4; ctx.strokeStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(p[0], p[1], 10 + 46 * b, 0, TAU); ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 12 + 46 * b, 0, TAU); ctx.stroke(); }
+        ctx.globalAlpha = 1; }
       // last seen: a tag over the ring
       if (ui.lastSeen && !isJesseView()) { const [x, z] = SP[ui.lastSeen], p = project([x, gY(x, z) + 0.6, z]); if (p) { const txt = ui.lastSeenText || 'Last seen'; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 34; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(150,30,20,.94)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
       // a loot bag's label
@@ -1058,6 +1069,7 @@
     const flyTo = (id, zf) => { if (!id) return; cam.user = 0; cam.home = false; cam.ty.tx = SP[id][0]; cam.ty.tz = SP[id][1]; cam.ty.dist = clamp(cam.fitDist / (zf || 2.2), cam.minD, cam.maxD); clampPan(); };
     return {
       flat: FLAT, setState, busy, skip, resize, flyTo, small: () => vw < 600,
+      ping: id => { if (!id || !SP[id]) return; pings.push({ at: id, t0: t }); if (pings.length > 4) pings.shift(); }, pings: () => pings.map(p => p.at),
       focusTurn: id => { if (!id) return; if (busy()) { pendFocus = id; return; } doFocus(id); },
       home: () => { cam.home = true; cam.user = 0; fit(false); },
       rotate: d => { cam.home = false; cam.user = 3; cam.ty.yaw += d; },
