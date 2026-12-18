@@ -28,10 +28,14 @@ blocks sight into, out of and through it. A camera sees the same way, up to **5*
 ## A round
 1. **The thief's turn** (secret). He walks up to **4** squares in total (any number of hops). He can't walk into a
    detective. Actions, in any order:
-   - **Cut it out** (standing on a piece on display): sets off that piece's alarm. Everyone learns the square. It ends
-     his walking for the turn.
-   - **Take it** (standing on a piece he cut on an earlier turn): the piece is his. He can then still walk.
-     Walking off a half-cut piece puts it back on display.
+   - **Cut it out** (standing on a piece on display): quiet. It ends his walking for the turn. Nobody learns anything
+     unless they see him there; anyone who does (spotted at the end of his turn, Eyes or a camera) sees the rope down,
+     and then the detectives may stop on that square. (Dec 18, 2026, suggestion #26: "the alarm should sound only after
+     the thief has had a chance to leave".)
+   - **Take it** (standing on a piece he cut on an earlier turn): the piece is his. Lifting it out costs **1** step; he
+     can then walk the rest. The display alarm rings when his turn ends: everyone learns which frame is empty, and the
+     red haze starts there (every square he could have reached from it). Walking off a half-cut piece puts it back on
+     display.
    - **Sleep dart** (2 to start): a detective within **4** squares (straight distance, walls ignored) falls asleep for
      **2** detective turns: they can't see, and miss their own turn if it comes. Everyone learns he was within 4.
    - **Smoke bomb** (2): smoke on his square for **3** detective turns. Everyone learns the square.
@@ -62,9 +66,24 @@ blocks sight into, out of and through it. A camera sees the same way, up to **5*
 3 of the 8 ways out are locked, chosen in secret when the thief enters (from a salt his device picks, so the room's
 public dice can't give it away). He learns a lock by standing on it. Padlocking shows it to everyone.
 
+## Doorway blocking (suggestion #19, Dec 18, 2026)
+Andy's question: playing the detectives against the bot thief, one detective camps the doorway of the thief's known
+room while the other two arrive. Is that a cheat?
+- **The exploit was the alarm, not the blocking.** Every gallery has one doorway and the thief can't walk through a
+  detective. Before Dec 18 the alarm named his square the moment he started cutting, and the cut ended his walk, so he
+  had to sit on that frame for a whole detective turn in a room everyone now knew. One detective in the doorway made the
+  catch certain, with no answer (a sleeping detective still blocks). That is a lock, not a tactic: unfair to the thief.
+- **Fixed by the quiet cut (#26):** the alarm now rings only after he has taken the piece and walked off, so it never
+  names a room he is stuck in. In 1,000 bot games, catches on the frame he was cutting fell from 55 to 2.
+- **Blocking a doorway on real clues stays.** A detective who guards a gallery because the motion sensor named it or
+  someone saw him is playing well, and it is the detectives' main way to corner him (about 4 in 10 catches). The thief
+  has answers: stay out of galleries the haze is closing on, watch the red reach, smoke, darts, windows.
+- Tried and dropped: letting the thief slip past a sleeping detective. With bots that use it, the thief won 82%.
+
 ## Hidden information
 | What | Who sees it |
 |---|---|
+| A piece he is cutting quietly, or took this turn | the thief only, until someone sees him on it or his turn ends |
 | The thief's square and his trail | the thief only (detectives get the red haze, the grey "last seen" marker, footprints the UV lamp finds) |
 | Which cameras he snipped | the thief, until a detective checks that camera |
 | Which ways out are locked | nobody, until the thief stands on one (then him) or a padlock goes on (then everyone) |

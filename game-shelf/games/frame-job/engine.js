@@ -4,7 +4,13 @@
  * snipped, the true locks on the eight ways out and what he has learned about them). FJ.strip(st) drops it.
  * Online the secret never enters the shared room: the thief's device keeps it and answers the detectives' questions
  * (a detective's move, Eyes, a camera, the motion sensors, the dog, the UV lamp, a seal) with { t: 'answer' }.
- * Locally the same 'answer' step runs at once. So one list of actions replays a whole game anywhere. */
+ * Locally the same 'answer' step runs at once. So one list of actions replays a whole game anywhere.
+ * Dec 18, 2026 (suggestion #26, "the alarm should sound only after the thief has had a chance to leave"): cutting is
+ * quiet. A piece being cut, or taken this turn, carries hid:1 and its public status in pub; FJ.strip shows the public
+ * one. The display alarm rings when his turn ends after he takes it, so he has had his walk to get away; the haze then
+ * starts from the empty frame. Someone who sees him on the frame sees the rope down too (the cut goes public).
+ * Dec 18 (#19, a detective camping the doorway of the room the alarm just named while the others close in): with the
+ * alarm after he leaves, no alarm names a room he is stuck in any more. Blocking a doorway on other clues stays. */
 (function (root) {
   'use strict';
   const D = root.FJData || (typeof require === 'function' ? require('./data.js') : null);
@@ -15,7 +21,7 @@
 
   // ---------- numbers (DESIGN.md) ----------
   const R = {
-    thiefMoves: 4, sprintMoves: 2, need: 3, camRange: 5, sniffRange: 3, uvRange: 2, uvRounds: 3, dartRange: 4,
+    thiefMoves: 4, sprintMoves: 2, takeSteps: 1, need: 3, camRange: 5, sniffRange: 3, uvRange: 2, uvRounds: 3, dartRange: 4,
     sleep: 2, smokeTurns: 3, powerTurns: 3, seals: 3, locked: 3,
     start: { darts: 2, smoke: 2, sprint: 1, picks: 1 },
     faces: ['eyes', 'eyes', 'cam', 'cam', 'motion', 'motion'],
@@ -82,6 +88,7 @@
 
   // ---------- moving ----------
   const detAt = st => st.dets.map(d => idx(d.x, d.y));
+  const pubSt = a => (a.hid ? a.pub : a.st);
   const artAt = (st, i) => st.art.findIndex(a => a.i === i);
   // the thief can't walk into a detective; detectives walk past a roped-off piece but can't stop on one (a piece
   // being cut has its rope down, so they can stop there)
@@ -96,7 +103,7 @@
   }
   const canStop = (st, i, who) => {
     if (who === 'thief') return true;
-    const a = artAt(st, i); return a < 0 || st.art[a].st !== 'on';
+    const a = artAt(st, i); return a < 0 || pubSt(st.art[a]) !== 'on';
   };
   function reach(st, from, max, who) {
     const { dist } = bfs(st, from, max, who), out = [];
@@ -153,7 +160,10 @@
     if (st.ask || st.phase === 'enter' || st.phase === 'thief') return 0;
     return 1 + st.di;
   }
-  const strip = st => { const s = clone(st); s.secret = null; return s; };
+  const strip = st => { const s = clone(st); s.secret = null;
+    s.th.bag = s.th.bag.filter(k => !s.art[k].hid); // taken this turn: public when his turn ends
+    for (const a of s.art) if (a.hid) { if (a.pub === 'on') a.cutR = 0; a.st = a.pub; delete a.hid; delete a.pub; }
+    return s; };
   const view = (st, pid) => (pid === 0 ? st : strip(st));
 
   // ---------- checking an action ----------
@@ -255,17 +265,18 @@
         for (const i of p.slice(1)) s.trail.push({ i, r: st.round });
         if (s.trail.length > 60) s.trail.splice(0, s.trail.length - 60);
         // walking away from a piece you were cutting leaves it behind
-        if (ai >= 0 && st.art[ai].st === 'cut') { st.art[ai].st = 'on'; say(st, 'all', `The thief left ${artName(st, ai)} half-cut. It is back on display.`); fx(st, { k: 'abandon', a: ai }); }
+        if (ai >= 0 && st.art[ai].st === 'cut') { const a0 = st.art[ai], quiet = a0.hid; a0.st = 'on'; a0.cutR = 0; delete a0.hid; delete a0.pub;
+          if (quiet) say(st, 'thief', `You left ${artName(st, ai)} half-cut. Nobody noticed: it is back on display.`, true);
+          else { say(st, 'all', `The thief left ${artName(st, ai)} half-cut. It is back on display.`); fx(st, { k: 'abandon', a: ai }); } }
         const e = EXIT_AT[a.to];
         if (e !== undefined && s.known[e] === null) { s.known[e] = s.locks[e]; say(st, 'thief', `The ${D.EXITS[e].name} is ${s.locks[e] ? 'locked' : 'unlocked'}.`, true); fx(st, { k: 'peek', e, locked: s.locks[e] }, true); }
         fx(st, { k: 'tmove', path: p }, true);
         break;
       }
       case 'cut':
-        st.art[ai].st = 'cut'; st.art[ai].cutR = st.round; s.left = 0; pin(st, pos);
-        st.alarm = Math.max(st.alarm, 2);
-        say(st, 'all', `A display alarm in the ${D.ROOMS[st.art[ai].room].name}: someone is cutting ${artName(st, ai)} out of its frame! It comes free next turn.`);
-        fx(st, { k: 'cut', a: ai, i: pos });
+        st.art[ai].st = 'cut'; st.art[ai].cutR = st.round; st.art[ai].hid = 1; st.art[ai].pub = 'on'; s.left = 0;
+        say(st, 'thief', `You start cutting ${artName(st, ai)} out of its frame, quietly. It comes free next turn; the alarm rings once you take it and walk away.`, true);
+        fx(st, { k: 'qcut', a: ai, i: pos }, true);
         break;
       case 'steal': take(st, ai); break;
       case 'snip':
@@ -303,7 +314,7 @@
         break;
       }
       case 'escape': {
-        const e = EXIT_AT[pos];
+        const e = EXIT_AT[pos]; ringAlarm(st, null);
         st.over = { win: 'thief', why: 'escaped', e, r: st.round };
         say(st, 'all', `The thief escaped through the ${D.EXITS[e].name} with ${th.bag.length} pieces!`);
         fx(st, { k: 'escape', e, i: pos }); fx(st, { k: 'over' });
@@ -313,21 +324,41 @@
     }
   }
   function take(st, ai) {
-    const th = st.th, c = D.CATALOG[st.art[ai].c];
-    st.art[ai].st = 'gone'; th.bag.push(ai);
-    st.alarm = th.bag.length >= 2 ? 3 : 2;
-    say(st, 'all', `${c.title} (${c.by}) is gone from the ${D.ROOMS[st.art[ai].room].name}! The thief has ${th.bag.length} of ${R.need}.`);
-    fx(st, { k: 'steal', a: ai, i: st.art[ai].i });
+    const th = st.th, a = st.art[ai], c = D.CATALOG[a.c];
+    a.pub = a.hid ? a.pub : 'cut'; a.hid = 1; a.st = 'gone'; th.bag.push(ai); st.secret.alarmAt = a.i;
+    st.secret.left = Math.max(0, st.secret.left - R.takeSteps); // lifting the canvas out takes a moment (balance: README)
+    say(st, 'thief', `You have ${c.title}! Lifting it out took a step. The alarm rings when your turn ends: get away from the frame first.`, true);
+  }
+  // the display alarm for a piece taken this turn: public now (end of his turn, or as he escapes)
+  function ringAlarm(st) {
+    const th = st.th;
+    for (const a of st.art) if (a.hid && a.st === 'gone') {
+      delete a.hid; delete a.pub; const c = D.CATALOG[a.c]; st.alarm = th.bag.length >= 2 ? 3 : 2;
+      say(st, 'all', `Alarm! ${c.title} (${c.by}) is gone from the ${D.ROOMS[a.room].name}. The thief has ${th.bag.length} of ${R.need}, and has already slipped away from the frame.`);
+      fx(st, { k: 'steal', a: a.k, i: a.i });
+    }
+  }
+  // he was seen on a frame he is cutting: the rope is down for everyone to see
+  function revealCut(st) {
+    const ai = artAt(st, st.secret.pos), a = ai >= 0 ? st.art[ai] : null;
+    if (!a || !a.hid || a.st !== 'cut') return;
+    delete a.hid; delete a.pub; st.alarm = Math.max(st.alarm, 2);
+    say(st, 'all', `The rope is down at ${artName(st, ai)}: the thief is cutting it out of its frame! It comes free on his next turn.`);
+    fx(st, { k: 'cut', a: ai, i: a.i });
   }
   function endThief(st) {
     const s = st.secret, th = st.th, B = R.thiefMoves + (th.sprinted ? R.sprintMoves : 0);
-    const seen = seenByDets(st, s.pos);
+    const seen = seenByDets(st, s.pos), al = s.alarmAt; s.alarmAt = null;
+    ringAlarm(st);
     if (seen.length) {
       th.seen = { i: s.pos, r: st.round, by: seen[0] }; st.cloud = [s.pos]; st.alarm = Math.max(st.alarm, 2);
       say(st, 'all', `${detName(seen[0])} spotted the thief! A grey marker shows where.`);
       fx(st, { k: 'spot', i: s.pos, by: seen[0] });
+      revealCut(st);
     } else {
-      st.cloud = expand(st, st.base, B).filter(i => !seenByDets(st, i).length);
+      let c = expand(st, st.base, B);
+      if (al != null) { const near = new Set(expand(st, [al], Math.max(0, B - R.takeSteps))); c = c.filter(i => near.has(i)); } // he walked off from the empty frame
+      st.cloud = c.filter(i => !seenByDets(st, i).length);
       if (!st.cloud.length) st.cloud = [s.pos]; // can't happen: his own square is never seen
     }
     s.trail.push({ i: s.pos, r: st.round });
@@ -425,6 +456,7 @@
     st.th.seen = { i: pos, r: st.round, by }; st.cloud = [pos]; st.alarm = Math.max(st.alarm, 2);
     say(st, 'all', text + ' A grey marker shows where.');
     fx(st, { k: 'spot', i: pos, by });
+    revealCut(st);
   }
   function endDet(st) {
     for (const d of st.dets) if (d.sleep > 0) d.sleep--;
