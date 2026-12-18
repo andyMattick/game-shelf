@@ -136,11 +136,23 @@ Browser tests: `NODE_PATH=$(npm root -g) node tests/<file>` with a static server
 ## Balance (1,000 bot games)
 | | Thief wins | Detectives win |
 |---|---|---|
-| All games | 41% | 59% |
-| Thief bots: Cat Burglar / Smash and Grab / Saboteur / Phantom | 39% / 43% / 38% / 42% | |
-| Detective styles: Bloodhounds / Curators / Gatekeepers / Watchers | | 61% / 57% / 62% / 58% |
-Endings: 406 escapes, 594 catches, no dawns. Rounds: median 7, max 22. Pieces taken: 0 (1%), 1 (16%), 2 (33%), 3 (49%).
-Tuning: with the original 3 steps a turn the thief won 25%; 4 steps gives 41%.
+| All games | 51% | 49% |
+| Thief bots: Cat Burglar / Smash and Grab / Saboteur / Phantom | 48% / 55% / 51% / 52% | |
+| Detective styles: Bloodhounds / Curators / Gatekeepers / Watchers | | 52% / 45% / 49% / 48% |
+Endings: 512 escapes, 488 catches, no dawns. Rounds: median 7, max 20. Pieces taken: 1 (10%), 2 (32%), 3 (57%).
+0 rule errors, the haze always held the thief, and a quiet cut never showed in the detectives' view.
+Tuning: with the original 3 steps a turn the thief won 25%; 4 steps gives 41%. Dec 18, the quiet cut (#26) alone took
+the thief to 57% (Smash and Grab 66%, Curators 34%); lifting a piece out now costs 1 step, and the Curators chase a
+little more and hover a little less (chase 1.1, guard 1), which brings every personality inside 45 to 55%.
+
+## Suggestion box fixes (Dec 18, 2026)
+- **The alarm rings after the thief has had a chance to leave (#26).** Cutting is quiet; the display alarm rings when
+  he has taken the piece and his turn ends, and the haze starts from the empty frame. If someone sees him on the frame
+  while he cuts, the rope is down for everyone (and they may stop there). Online the quiet cut and the piece taken this
+  turn stay out of the room document (`FJ.strip`), so the detectives' devices never see them early.
+- **Camping the doorway (#19):** the decision and the numbers are in `DESIGN.md`, "Doorway blocking". Short version:
+  camping the room the alarm had just named was a guaranteed catch with no answer (a lock), and the quiet cut ends it;
+  blocking a doorway on real clues is fair play and stays.
 
 ## Waiting
 Turns alternate: the thief, then one detective. Against bots you act every round; the other side's turn plays as beats

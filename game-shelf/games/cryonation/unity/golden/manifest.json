@@ -1,0 +1,80 @@
+{
+ "game": "cryonation",
+ "made": "2026-12-18",
+ "api": "api.js",
+ "load": [
+  "data.js",
+  "cn-core.js",
+  "cn-angel.js",
+  "cn-worms.js",
+  "cn-overbuild.js",
+  "cn-actions.js",
+  "cn-narrative.js",
+  "cn-view.js",
+  "cn-bots.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "(no t)"
+ ],
+ "effectKinds": [
+  "doublewrit",
+  "heat",
+  "sovereign"
+ ],
+ "content": [
+  "actions",
+  "angel",
+  "constructs",
+  "doctrines",
+  "layers",
+  "names",
+  "narrative",
+  "overbuild",
+  "resources",
+  "tuning",
+  "worms"
+ ],
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 211,
+   "over": true,
+   "finalHash": "6d1e517c",
+   "kb": 76
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 208,
+   "over": true,
+   "finalHash": "bb0e0de9",
+   "kb": 70
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 205,
+   "over": true,
+   "finalHash": "1a70c10b",
+   "kb": 70
+  },
+  {
+   "file": "golden-24757.json",
+   "seed": 24757,
+   "steps": 198,
+   "over": true,
+   "finalHash": "d5251004",
+   "kb": 64
+  },
+  {
+   "file": "golden-32676.json",
+   "seed": 32676,
+   "steps": 199,
+   "over": true,
+   "finalHash": "42305579",
+   "kb": 78
+  }
+ ]
+}

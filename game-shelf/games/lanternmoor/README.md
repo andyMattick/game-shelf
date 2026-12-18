@@ -53,6 +53,7 @@ wolf-folk vs vampires; trolls vs orcs; skeletons vs vampires; kobolds vs thieves
 | `lm-factions.js` | Standing: group posts, their jobs and cards, perks and penalties by rank, the Standing page |
 | `lm-world.js` | New medieval pieces: landmarks, camp objects, quiet grabs, hunts, dragons, monster melee, vampires at night, touch controls |
 | `lm-quests.js` | Stage 1: the main quest's givers, the Done → next card, the next goal between quests, the chapter tab, ☰ → Quest log |
+| `lm-goals.js` | Dec 18: the goal you choose at a new game (Lantern, Free the Realms, Dragon Slayer), winning it, and ☰ → Side quests |
 | `lm-jail.js` | Stage 2: the cells and the ways out, the impound yard, secret hideouts, towing, calling mounts, crew |
 | `lm-map.js` | Stage 2: the full-screen kingdom map |
 | `lm-mapart.js` | The kingdom map's illustrated art (painted once, cached) |
@@ -280,6 +281,57 @@ Andy and Justin's idea (c). All in `lm-roads.js`, plus the ferry and barge art i
   the ways that work and their cost, then Go (if you are at a departure place) or Show me (pins the nearest one).
 - The chapter goal "go to the next realm" now points at the nearest road gate.
 - The empty band in rooms (hideouts, tavern) on an upright phone is gone: the room sits right under its title.
+
+## Suggestion box fixes (Dec 18, 2026): boats, one giver per main quest, goals, side quests, standing, balance
+
+From the arcade suggestion export (IDs 10 to 16).
+
+- **Boats (#15, #16).** The ferry stop stood on the first rowboat's own pier, so ✋ by the boat opened the Coastal ferry
+  card and the boat could never be boarded. The stop now stands a few steps along the shore, and a free boat right beside
+  you always wins (`G.boatCloser`). In Thornwick the beach sealed the river off from the sea; the river mouth is open
+  now, and where a river meets the sea the last bridge is a **Harbour drawbridge** that lifts for any boat, like the
+  Castle drawbridge upriver (`G.dbs`, both drawn and stepped the same way; the gates hold carts back). A rowboat can go
+  from the town pier under every bridge, through both drawbridges, to open sea and back. The first time you board a
+  boat a tip says so.
+- **One giver per main quest (#10, #14, same root cause).** The same main objective used to be handed out by five
+  people at once (notice board, crier, tavern keeper, a waving passer-by, the clan's gold bell), so a passer-by's
+  "quest" was the main quest again, and the gold bells looked like a second main quest. Now each objective has **one
+  giver**: the clan's patron (Abbess Wren, Captain Bram...) standing at its notice board in its own district, or Sir
+  Orla at the Grand Quest Map for the dragon. Finish one and the Done card names the next person and place
+  ("▶ 570 m: Toll Bridge Trouble: see Captain Bram in Bridgefoot"). The crier and the tavern keeper only tell you
+  where to go (and pin the arrow); passers-by give only their own jobs; a gold bell whose next quest belongs to the
+  main quest sends you to its giver. The dragon is the main quest's last step in each realm: the Grand Quest Map
+  says so until steps 1 to 4 are done. The Quest log has a short "Which quest is which?" key.
+- **Choose your goal (#11).** A new game asks once: ★ The Great Lantern (the main quest, the default and what older
+  saves keep), 👑 Free the Five Realms (Justin's original goal) or 🐉 Dragon Slayer. Only one per playthrough
+  (`S.goal`). The quest line, the arrow and the Quest log follow it; winning posts the shelf result.
+- **Side quests page (#11).** ☰ → Side quests (and a button in the Quest log): the job you are on, the people waiting
+  for you, teal bells, shops with work and each group's next job, with Show me. Passers-by and cart drivers now wait
+  where they waved until you help them (they used to vanish 160 m away). Eight kinds of passer-by task, never the same
+  kind twice in a row (`G.quickKinds(50)` draws 50 with no repeats).
+- **Jail (#11).** Besides the five ways out, every night in the cells brings one chance of its own, never the same as
+  last time: the loose drain, a cake with a file in it, a kitchen fire (the guards run off), the cellmate's tunnel, or
+  the keys on a hook. It is the first option on the "How do I get out?" card and a glowing spot in the cell.
+- **Standing (#10).** ☰ → Standing opens with every group at a glance (crest, rank, bar), then each group's reward
+  ladder: Friendly, Trusted and Champion, with the perk, the extra pay on that group's jobs (Friendly +10%, Trusted
+  +25%, Champion +50%, `NAP.payBonus`), the gear and the companion, ticked or "N to go". The job card shows the pay
+  with the bonus.
+- **Map legend (#13).** The Legend draws the map's own symbols (the medallions and their rings, the "next" star, the
+  You figure, a landmark, the route line, the King's Road, ferry and griffin lines, the wax seal), not emoji.
+- **Balance (#12).** Quests were all close by and gold came too fast.
+  | | Before | After |
+  |---|---|---|
+  | Multiplier | +1 a quest, up to x10 | +0.5 a quest, up to x5 |
+  | Average multiplier when a quest pays (3,000 sim campaigns) | 5.6 | 3.0 |
+  | Gold from a quest, median / average | 55,000 / 82,000 | 30,800 / 44,000 |
+  | Actions to free Thornwick, median | 8 | 12 |
+  | Campaign length, median actions | 81 | 145 |
+  | Main quest finished / worst player style | 92% / 89% | 91% / 89% |
+  | Story quest "somewhere in town" | 85 to 160 m away | 175 to 325 m (timers x1.8) |
+  | Story quest "far" | 160 to 240 m | 300 to 450 m |
+  | Shop work legs | 30 to 110 m | 60 to 220 m (timers x1.7) |
+  | Passer-by tasks | 40 to 125 m | 110 to 400 m |
+  Goldens re-exported.
 
 ## Tests
 

@@ -1,0 +1,94 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "cryonation actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "pact",
+      "tick",
+      "survey",
+      "envoy",
+      "aid",
+      "requestAuth",
+      "synthesize",
+      "deploy",
+      "encounter",
+      "backFaction",
+      "mediate",
+      "invest"
+     ]
+    },
+    "target": {
+     "type": "string",
+     "enum": [
+      "crown",
+      "warrens",
+      "abyss"
+     ]
+    },
+    "worm": {
+     "type": "string",
+     "enum": [
+      "barrow",
+      "core",
+      "thread"
+     ]
+    },
+    "item": {
+     "type": "integer"
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "implant",
+      "back-reform"
+     ]
+    },
+    "doctrine": {
+     "type": "string",
+     "enum": [
+      "mercantile"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "doublewrit",
+      "sovereign"
+     ]
+    },
+    "choice": {
+     "type": "string",
+     "enum": [
+      "hire",
+      "listen",
+      "angel",
+      "offer"
+     ]
+    },
+    "side": {
+     "type": "string",
+     "enum": [
+      "reform"
+     ]
+    },
+    "conflict": {
+     "type": "integer"
+    },
+    "node": {
+     "type": "string",
+     "enum": [
+      "heliostat"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ]
+  }
+ ]
+}

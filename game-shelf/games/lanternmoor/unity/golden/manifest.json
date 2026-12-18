@@ -1,6 +1,6 @@
 {
- "game": "neon-asphalt",
- "made": "2026-12-11",
+ "game": "lanternmoor",
+ "made": "2026-12-18",
  "api": "api.js",
  "load": [
   "data.js",
@@ -10,6 +10,7 @@
  "actionTypes": [
   "fac",
   "heist",
+  "job",
   "quest",
   "travel"
  ],
@@ -33,25 +34,25 @@
   {
    "file": "golden-1000.json",
    "seed": 1000,
-   "steps": 69,
+   "steps": 307,
    "over": true,
-   "finalHash": "b8a722c9",
-   "kb": 4
+   "finalHash": "bc020827",
+   "kb": 10
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 88,
+   "steps": 111,
    "over": true,
-   "finalHash": "f6684b8b",
+   "finalHash": "ca7976c9",
    "kb": 5
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 70,
+   "steps": 73,
    "over": true,
-   "finalHash": "044d3d7c",
+   "finalHash": "1cd403ac",
    "kb": 4
   }
  ]

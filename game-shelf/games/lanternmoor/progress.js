@@ -63,7 +63,11 @@ const NAP = {
   goldBonus(S) { let b = 0; for (const g in D().FACTIONS) if ((g === 'thieves' || !D().FACTIONS[g].human) && NAP.std(S, g) >= 60) b += .1; return b; },
   /* the folk's prices: Hated = no service (null) */
   priceMul(S) { const v = NAP.std(S, 'folk'); return v <= -60 ? null : v <= -30 ? 1.25 : v <= -10 ? 1.1 : v >= 60 ? .7 : v >= 30 ? .8 : v >= 10 ? .9 : 1; },
-  nextMult: m => Math.min(10, m + 1),
+  /* Dec 18, 2026 (suggestion #12, "money is too easy to earn"): the multiplier grows half as fast (+0.5 a quest, was +1) and tops out at x5 (was x10) */
+  nextMult: m => Math.min(5, m + .5),
+  /* Dec 18, 2026 (#10): a group's jobs pay more the more it trusts you (standing when you take the job):
+     Friendly +10%, Trusted +25%, Champion +50% */
+  payBonus: v => (v >= 60 ? .5 : v >= 30 ? .25 : v >= 10 ? .1 : 0),
   award(S, base, mult) { const pts = Math.round(base * mult); S.pts[S.city] += pts; return pts; },
   /* gold bar full: the realm is freed, +1 life, the next locked realm opens. Returns the realm opened (or -1), or null */
   clearRealm(S) {

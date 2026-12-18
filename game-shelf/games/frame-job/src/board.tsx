@@ -110,7 +110,7 @@ export function Board(p: BoardProps) {
     const c = D.CATALOG[a.c];
     props.push(<Bb key={'a' + k} i={a.i} cam={p.cam}><button className={`artpiece st-${a.st}`} onClick={() => p.onArt(k)} aria-label={c.title}>
       {a.st === 'gone' ? <div className="empty-frame" /> : <ArtPic c={c} className="w-full h-full" />}
-      {a.st === 'cut' && <div className="cut-tag">alarm!</div>}
+      {a.st === 'cut' && <div className="cut-tag">{a.hid ? 'cutting' : 'alarm!'}</div>}
     </button></Bb>);
   });
   st.cams.forEach((c: any, n: number) => {
