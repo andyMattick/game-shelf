@@ -19,14 +19,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#startBots'); await sleep(5000);
   await p.screenshot({ path: `/tmp/jjg/start-${SIDE}-${W}.png` });
   const N = +process.env.STEPS || 30; for (let k = 0; k < N; k++) {
-    const info = await p.evaluate(() => { const S = __jj.S, g = S.game; return { turn: g.turn, slot: g.slot, phase: g.phase, can: !!document.querySelector('.ropts button') }; });
+    const info = await p.evaluate(() => { const S = __jj.S, g = S.game; return { turn: g.turn, slot: g.slot, phase: g.phase, can: !!document.querySelector('.ropts button:not(.more)') }; });
     if (info.phase === 'over') break;
-    await p.evaluate(() => { const c = document.querySelector('#panel button[data-rob]') || document.querySelector('#panel .opts:not(.tricks) .opt.two:not(.off)'); if (c) return c.click(); const b = document.querySelector('.ropts button'); if (b) b.click(); });
+    await p.evaluate(() => { const c = document.querySelector('#panel button[data-rob]') || document.querySelector('#panel .opts:not(.tricks) .opt.two:not(.off)'); if (c) return c.click(); const b = document.querySelector('.ropts button:not(.more)'); if (b) b.click(); });
     await sleep(+process.env.GAP || 700);
     if (k === 4) await p.screenshot({ path: `/tmp/jjg/mid-${SIDE}-${W}.png` });
   }
   await p.screenshot({ path: `/tmp/jjg/later-${SIDE}-${W}.png` });
-  if (process.env.END) { for (let k = 0; k < 400; k++) { const ph = await p.evaluate(() => { const g = __jj.S.game; if (g.phase === 'over') return 'over'; const c = document.querySelector('#panel button[data-rob]') || document.querySelector('#panel .opts:not(.tricks) .opt.two:not(.off)'); if (c) c.click(); else { const b = document.querySelector('.ropts button'); if (b) b.click(); } if (__jj.R.busy()) __jj.R.skip(true); return g.slot; }); if (ph === 'over') break; await sleep(250); } await sleep(4000); await p.screenshot({ path: `/tmp/jjg/end-${SIDE}-${W}.png` }); await p.click('#overlayRoot .btn.ghost').catch(() => {}); await sleep(2500); await p.screenshot({ path: `/tmp/jjg/endmap-${SIDE}-${W}.png` }); }
+  if (process.env.END) { for (let k = 0; k < 400; k++) { const ph = await p.evaluate(() => { const g = __jj.S.game; if (g.phase === 'over') return 'over'; const c = document.querySelector('#panel button[data-rob]') || document.querySelector('#panel .opts:not(.tricks) .opt.two:not(.off)'); if (c) c.click(); else { const b = document.querySelector('.ropts button:not(.more)'); if (b) b.click(); } if (__jj.R.busy()) __jj.R.skip(true); return g.slot; }); if (ph === 'over') break; await sleep(250); } await sleep(4000); await p.screenshot({ path: `/tmp/jjg/end-${SIDE}-${W}.png` }); await p.click('#overlayRoot .btn.ghost').catch(() => {}); await sleep(2500); await p.screenshot({ path: `/tmp/jjg/endmap-${SIDE}-${W}.png` }); }
   console.log(JSON.stringify(await p.evaluate(() => ({ err: __jj.R._debug.err(), turn: __jj.S.game.turn, slot: __jj.S.game.slot }))));
   console.log('errors', errs.slice(0, 8));
   await b.close(); srv.close();

@@ -62,13 +62,13 @@ async function run(kind, side, url) {
       if (s.id === 'cloud') { ok(await waitFor(p, () => !document.getElementById('coachSpot').classList.contains('hidden'), null, 5000), `${tag}: "cloud": a ring on the board marks where he could be`); await p.screenshot({ path: SHOT(`${tag}-1-tour-cloud`), type: 'jpeg', quality: 80 }); }
       if (s.id === 'try') {
         // "Try it now": ride from the list of rides side by side (one that spends a ticket, for the beat below)
-        const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .ropts button')].map(b => ({ k: b.className, t: b.textContent })));
-        ok(opts.length >= 2 && opts.every(o => side === 'jesse' ? /: (safe: \d moves? from \w+|⚠ .+ can reach it)/.test(o.t) : /(he could be here|possible stops? within one ride)/.test(o.t)), `${tag}: the rides side by side: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
+        const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .ropts button:not(.more)')].map(b => ({ k: b.className, t: b.textContent })));
+        ok(opts.length >= 2 && opts.every(o => side === 'jesse' ? /: (safe: \d moves? from \w+|⚠ .+ can reach it)/.test(o.t) : /(he could be here|possible stops? within one ride)/.test(o.t)), `${tag}: the best rides: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
         await p.screenshot({ path: SHOT(`${tag}-2-rides-side-by-side`), type: 'jpeg', quality: 80 });
-        const sm = await small(p, '#panel .ropts button'); ok(!sm.length, `${tag}: the ride buttons are at least 44 px${sm.length ? ' ' + JSON.stringify(sm) : ''}`);
+        const sm = await small(p, '#panel .ropts button:not(.more)'); ok(!sm.length, `${tag}: the ride buttons are at least 44 px${sm.length ? ' ' + JSON.stringify(sm) : ''}`);
         flowRide = await p.evaluate(() => { const J = window.__jj, g = J.S.game; return { tk: g.pieces.map(q => Object.assign({}, q.tickets)), seq: g.fx.seq }; });
         const k = opts.findIndex(o => /by (horse|train|stagecoach)/.test(o.t) && !/🏦/.test(o.t));
-        if (k >= 0) await p.evaluate(k => document.querySelectorAll('#panel .ropts button')[k].click(), k);
+        if (k >= 0) await p.evaluate(k => document.querySelectorAll('#panel .ropts button:not(.more)')[k].click(), k);
         else { // none listed spends a ticket: tap a lit stop a horse reaches, then pick Horse from its ways to travel
           const to = await p.evaluate(pi => { const J = window.__jj, o = J.Help.rideOptions(J.hv(), pi); const x = o.find(q => q.tk === 'h' && !J.JJ.STOP[q.to].bank) || o.find(q => q.tk !== 'w') || o[0]; return x.to; }, pi);
           await p.evaluate(to => window.__jj.onTap({ stop: to }), to); await sleep(250);

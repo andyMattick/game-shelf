@@ -53,7 +53,7 @@ const SIZES = { desktop: [1280, 800], phone: [390, 664], land: [844, 390] };
       if (st.wait === 'act') {
         // a real tap on the first ride listed (and its first way to travel when it asks)
         await p.evaluate(() => document.querySelector('#side').scrollTo(0, 9999));
-        const b = await p.$('.ropts button'); ok(!!b, `${tag}: the rides are listed side by side`);
+        const b = await p.$('.ropts button:not(.more)'); ok(!!b, `${tag}: the rides are listed side by side`);
         if (b) { await b.scrollIntoViewIfNeeded(); if (touch) await b.tap(); else await b.click(); }
         await sleep(400);
         const opt = await p.$('#panel .opts:not(.tricks) .opt.two:not(.off)'); if (opt) { await opt.scrollIntoViewIfNeeded(); if (touch) await opt.tap(); else await opt.click(); }

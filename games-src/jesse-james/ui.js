@@ -310,6 +310,7 @@
   $('#camT').onclick = () => R.tilt(R._debug.cam().pitch > 1.1 ? -0.45 : 0.3); $('#camIn').onclick = () => R.zoom(1.35); $('#camOut').onclick = () => R.zoom(1 / 1.35);
   $('#skipBtn').onclick = () => { S.skipRest = true; R.skip(true); }; // the rest, until it's your turn again
   $('#menuBtn').onclick = () => menu(); $('#pauseBtn').onclick = () => pause(); $('#helpBtn').onclick = () => helpSheet(); $('#logBtn').onclick = () => { if (landPhone()) { $('#game').classList.toggle('logMode'); $('#logBtn').setAttribute('aria-pressed', $('#game').classList.contains('logMode')); renderNews(); } else logSheet(); };
+  setTip($('#repBack'), 'Back to my move', 'Closes the reports and brings back the riders, your buttons and the best rides.');
   $('#repBack').onclick = () => { $('#game').classList.remove('logMode'); $('#logBtn').setAttribute('aria-pressed', 'false'); };
   $('#logKey').onclick = () => logKeySheet(); setTip($('#logKey'), 'Key to the travel log', 'What every colour and mark in the travel log means, and the story of the chase so far in words.');
   document.querySelectorAll('#sideLog .logTabs button').forEach(b => { setTip(b, b.dataset.lt === 'news' ? 'Reports' : 'The game log', b.dataset.lt === 'news' ? 'Everything the telegraph has told: robberies, sightings, rumours of bribes, witnesses, catches and tracking, newest first. Tap a place or a name to see it on the map.' : 'Every ride so far, round by round. Tap a place or a lawman to see it on the map.'); b.onclick = () => { S.logTab = b.dataset.lt; renderNews(); }; });
@@ -708,7 +709,9 @@
     ];
     const story = [];
     if (gm) g.log.forEach(e => story.push(`<b>Round ${e.slot}:</b> ${esc(JG.describeRound(e))}`));
-    else g.log.forEach(e => { const at = g.reveal && g.reveal.path ? (g.reveal.path.find(q => q.slot === e.slot) || {}).pos : null; story.push(`<b>Round ${e.slot}:</b> ${esc(JJ.describeEntry(e))}${at ? ` <i>(at ${at} ${esc(STOP[at].name)})</i>` : ''}.`); });
+    else { const F = viewSide() === 'j' ? full() : null, P = g.reveal && g.reveal.path ? g.reveal.path : F && F.secret ? F.secret.path : null; // his own stops only on his own screen (or at the end)
+      const HOW = { w: 'on foot', h: 'by horse', s: 'by stagecoach', t: 'by train', b: 'by a back trail (hidden)', r: 'by riverboat' };
+      g.log.forEach(e => { const at = P ? (P.find(q => q.slot === e.slot) || {}).pos : null, rest = JJ.describeEntry(e).split(/, |; /).slice(1); story.push(`<b>Round ${e.slot}:</b> ${F && !g.reveal ? 'you rode' : 'Jesse rode'} ${HOW[e.tk] || ''}${at ? ` to ${at} ${esc(STOP[at].name)}` : ''}${rest.length ? '; ' + esc(rest.join('; ')) : ''}.`); }); }
     overlay(`<div class="sheet keySheet"><h2>Reading the travel log</h2><p class="note" style="margin-top:0">The squares across the top tell the story of the chase, one a round, left to right.</p>${rows.map(r => `<div class="krow">${r[0]}<span>${r[1]}</span></div>`).join('')}<h3>The story so far</h3><div class="story">${story.length ? story.reverse().join('<br>') : 'Nobody has ridden yet.'}</div><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
   }
   // the counters on screen: held back until each move's beat plays, then they tick (S.dt; synced when the board is idle)
@@ -872,7 +875,7 @@
     box.innerHTML = `<b class="wt">${esc(c.title)}</b>` + c.rows.map(r => `<div class="wr ${r.k}"><span class="wi">${r.icon}</span><span><b>${esc(r.need)}</b>: ${esc(r.where)}. <em>${esc(r.until[0].toUpperCase() + r.until.slice(1))}.</em></span></div>`).join('') + `<div class="ws">👁 ${esc(c.sees)}</div>`;
     setTip(box, c.title, 'Why it matters and how to shake it off. Errands are done by ending a ride on the right stop; the advice line and the best rides point to the nearest ones.');
     const k = 'jj:wanted:' + (GMODE() ? 'g' : 'c');
-    if (!store.get(k, false) && c.rows.some(r => r.k !== 'hot')) { store.set(k, true); setTimeout(() => { if (document.querySelector('#overlayRoot .overlay')) return; overlay(`<div class="sheet wantedSheet"><h2>${esc(c.title)}</h2><p>You were seen, so the law knows your face and your horse. Two errands shake it off, each done by ending a ride on the right stop:</p>${c.rows.map(r => `<div class="wr"><span class="wi">${r.icon}</span><span><b>${esc(r.need)}</b>: ${esc(r.where)}.<br><em>${esc(r.until[0].toUpperCase() + r.until.slice(1))}.</em></span></div>`).join('')}<p class="ws">👁 ${esc(c.sees)}</p><p class="note">This stays in your dock (the red box) until you've done the errands.</p><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`); }, 500); }
+    if (!store.get(k, false) && c.rows.some(r => r.k !== 'hot')) setTimeout(() => { if (document.querySelector('#overlayRoot .overlay') || !canAct() || store.get(k, false)) return; store.set(k, true); overlay(`<div class="sheet wantedSheet"><h2>${esc(c.title)}</h2><p>You were seen, so the law knows your face and your horse. Two errands shake it off, each done by ending a ride on the right stop:</p>${c.rows.map(r => `<div class="wr"><span class="wi">${r.icon}</span><span><b>${esc(r.need)}</b>: ${esc(r.where)}.<br><em>${esc(r.until[0].toUpperCase() + r.until.slice(1))}.</em></span></div>`).join('')}<p class="ws">👁 ${esc(c.sees)}</p><p class="note">This stays in your dock (the red box) until you've done the errands.</p><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`); }, 500);
     return box;
   }
   // ---------- Gang v Gang: the riders strip and the dock ----------
@@ -1086,6 +1089,7 @@
     if (folded) { box.innerHTML = `<button id="keyOpen">🎨 Ring colours ▸</button>`; setTip(box.querySelector('button'), 'Ring colours', 'Opens the key: what each colour of lit stop means.'); box.querySelector('button').onclick = () => { store.set('jj:keyFold', false); renderKey(); }; return; }
     box.innerHTML = 'Lit stops: ' + ['w', 'h', 's', 't', 'r'].filter(k => kinds.has(k)).map(k => `<span class="k"><i style="background:${JJRender.MODE_COL[k]}"></i>${KEY_WORD[k]}</span>`).join('') + (multi ? `<span class="k"><i class="split"></i>split: more than one way</span>` : '') + `<button id="keyFold" aria-label="Fold the key">✕</button>`;
     setTip(box, 'Ring colours', `A lit stop is a stop you can ride to now; its colour is how you get there: pale on foot (free), tan horse, green stagecoach, red train, blue riverboat. A split badge means more than one way in: tap it to pick, or hover (press and hold) it to see each way and its ticket.`);
+    setTip(box.querySelector('#keyFold'), 'Fold the key', 'Folds the colour key away. "🎨 Ring colours" brings it back.');
     box.querySelector('#keyFold').onclick = () => { store.set('jj:keyFold', true); renderKey(); };
   }
 
@@ -1467,6 +1471,7 @@
   // ---------- the end ----------
   function gameOver() {
     const g = st(); if (!g) return; report(g);
+    closeOverlay(); // the end sheet replaces whatever card was still open
     if (GMODE()) return gangOver(g);
     if (S.mode === 'local') Saves.clearLocal(); else if (S.room) Saves.forgetRoom(S.room.code);
     const v = JJ.verify(g), mineSides = new Set(localPieces().map(i => (i === 0 ? 'j' : 'l')));

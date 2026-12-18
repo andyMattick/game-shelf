@@ -87,7 +87,34 @@ setup: Jesse and five riders against five lawmen; see "Gang v Gang" below).
 
 Jesse starts with 4 horse, 3 stage and 3 train tickets. Loot to escape: 3 bags.
 
-## Balance (tests/sim.js 1200 9000: 1,200 all-bot games, 0 rule errors, 0 peeks in 9,668 checks)
+**Loot rank and bribes (Andy, Dec 14, 2026; built Dec 18):**
+- **The loot rank**: when Jesse wins, the bags he *carries away* rank the getaway: 0–1 "Got away with his skin", 2–3 "A
+  clean getaway", 4–5 "A famous getaway", 6 or more "Legend of the border" (`JJ.RANKS`, `rankOf`). The hideout still
+  needs 3 carried bags. His status chip shows the bags, the rank and how many more make the next; the end sheet shows the
+  rank, the ladder, the bags robbed and spent. The arcade score is the bags carried away.
+- **Bribes** (`JJ.BRIBES`), paid with a bag at the stop where he *starts* his turn, one a turn, before the ride (a card
+  shows the cost, the bags before and after, the rank it leaves and the rumour, before you pay): a **train ticket** (1
+  bag, at a railway station) or a **stagecoach ticket** (1 bag, at a stage station), +1 ticket and the agent looks the
+  other way, so that kind rides from this station this turn even while recognized; a **fresh horse** (1 bag, at stables),
+  +1 Fresh horses; **a friend to hide him** (2 bags, anywhere), no poster at his next show-yourself round (he isn't
+  recognized by it either). Spent bags are gone: they count for neither the rank nor the hideout.
+- **The rumour**: every bribe puts "money changed hands near <town>" on the telegraph (the bank town nearest the stop he
+  paid at, `JJ.REGION`). The posse learns roughly where he started that round, never which bribe; the posse's reckoning
+  (`possibleStates`) uses it, and the sealed log checks every bribe at the end (`verify`: the place, the rumour, the bags).
+- Built so later rule changes stay small: bribes are data (`BRIBES`: cost, where, what it buys) and paid through one
+  function (`payBribe`); the ticket pool, starting tickets and buying tickets with gold, the horse-stable rule, posse traps
+  and hiding the stop numbers (all waiting on Andy) are **not** built.
+
+## Balance
+
+**Dec 18, with the loot rank and bribes** (`node tests/sim.js 1200 9000` and `1200 20000`, 2,400 all-bot games, 0 rule
+errors, 0 peeks): Jesse wins **56% and 57%** (before the change, on the same seeds: 55% and 54%). By posse size on seeds
+9000: 2 lawmen 57%, 3 56%, 4 54%, 5 57% (short: 63%, 60%, 50%, 48%). His wins rank: Legend 1%, Famous 3%, Clean 31%,
+Skin 65%; bots pay 0.07 bribes a game (mostly fresh horses). The bot rides for a rank by personality (`aim`: Bold
+Bandit 6, Sly Fox 4, Ghost Rider 2) but gets no extra pull to rob: with one (3 points a bag) Jesse won 59%.
+`JJ_NOBRIBES=1 node tests/sim.js` plays the same games with bribes off.
+
+The table below is from Dec 2 (tests/sim.js 1200 9000: 1,200 all-bot games, 0 rule errors, 0 peeks in 9,668 checks):
 
 | Lawmen | Full chase: Jesse wins | Short chase: Jesse wins (60 games each) |
 |---|---|---|
@@ -217,6 +244,28 @@ Andy's redesign, offered as a second game in setup ("make this version an option
   exits; they never see the secret (`tests/gang-sim.js` moves every rider and flips their status and checks the posse's
   move doesn't change).
 
+**Safehouses close (Andy, Dec 14):** a lawman who rides onto a safehouse closes it down for good: the gang can't stash
+or get escape tickets there any more (loot already stashed stays theirs). Only the gang's side knows where the
+safehouses are, so its referee spots it after each lawman's move (`referee`, `JG.closedAt`, `st.closedSafe`, public). The
+posse sees a beat ("Byrd found a gang safehouse at ... and closed it down"), a line in 📜 Reports and a "🚫 Safehouse
+closed" tag on the map; the gang hears it on its own screen. The gang bot heads for the open ones; with all three closed,
+carriers can only leave by an exit with a ticket. About one closes a game; the gang's wins went from 50% to 47% on the
+same 400 bot games (`node tests/gang-sim.js 100`).
+
+**Rival gangs (Andy, Dec 14, suggestion #18: "2 posse vs 2 gang ... gangs compete against each other"):** a choice in
+setup under Gang v Gang ("Gangs: One gang | Rival gangs"), vs bots and on one device. Jesse's gang (Jesse, Frank, Jim)
+and the Younger gang (Bob, Clell, Charlie) are two players, either a bot, against a posse of two (the player rides the
+whole posse vs bots). The law's results are the same as ever (it's still one outfit to the law); when the law doesn't
+win, the gang that got the most money away (stashed plus carried out) wins, riders away break a tie, still level is a
+dead heat. **Each gang sees only its own riders**: its screen draws, advises and lists only its own (`JG.maskFor`: the
+other gang's riders, loot, tickets, stash and beats are taken off its copy of the secret; the riders strip shows them as
+"rival · whereabouts secret" with only public news), a rival bot plays on that same masked copy, and on one device a
+curtain goes up between the two gangs. Show-yourself rounds take turns: the 1st shows riders of Jesse's gang, the 2nd
+the Youngers', and so on (still never Jesse). *Not online yet*: online, the two gang devices share one encrypted secret,
+so a rival would hold the other gang's stops on their device; the option is hidden in the Online tab until each gang
+keeps its own secret. `node tests/gang-rivals.js 120`: 0 rule errors; a rival bot never peeks and a gang's screen
+(reports, log, advice, rides, cards) never changes when the rival's secret does; the law wins about 60%.
+
 **The game explains itself**: a tour on each side (gang 8 steps: the goal and the end rule, bands, jobs and crews,
 safehouses, exits, what the posse sees, "Try it now", the 💡 line; posse 7 steps), the 💡 line (the last-rounds warning
 first, then escape, stash, danger, a safe job, errands), first-time notes (bands, a job in reach and its crew, loot to
@@ -306,9 +355,32 @@ UI and `tests/explain.js` share them; nothing in it changes the state.
   Jesse, which lawmen can reach it). A bot lawman's card has his status line and his **intent**, "Next move (likely):
   rides by train to 25 Chillicothe", from the engine's own lawman bot on the public view, with a dashed arrow on the map.
   A long press looks without riding (it reads what was under the finger when the press began); empty ground closes it.
-- **Rides side by side**: on your move the best few rides are listed under the hint with their trade-offs (Jesse: safe
-  or which lawman can reach it, a bank, new clothes, a stolen horse, the hideout; a lawman: how many of the stops he
-  could be on are within one ride, and the ticket). Tap one to ride, or tap a lit stop as before.
+- **Best rides for X (top 4 of 11)** (renamed from "Rides side by side", Andy, Dec 14): on your move the strongest few
+  rides are listed under the hint with their trade-offs (Jesse: safe or which lawman can reach it, a bank, new clothes, a
+  stolen horse, the hideout; a lawman: how many of the stops he could be on are within one ride, and the ticket), with a
+  note that every lit stop is also a legal ride; **Show all ▾** lists every legal ride (one per lit stop). Tested: the
+  full list is exactly the lit stops (`tests/loot-bribes.js`).
+- **Ring colours**: lit stops are in the colour of the way there (pale on foot, tan horse, green stagecoach, red train,
+  blue riverboat); a stop reachable more than one way gets a split badge and an inner ring, and its card lists each way
+  with its ticket. A key above the hint names the colours lit now (✕ folds it).
+- **📜 Reports** (Andy, Dec 14): every robbery, sighting, rumour, witness report, catch, jail and tracking note, full text,
+  newest first, with filters and a new-entry badge, and a **Game log** tab of every ride. Places and lawmen are links: a
+  tap centres the map there with a pulse ring. Desktop: the bottom of the right column (the riders strip stays at the
+  top, only the dock scrolls). A phone held sideways: the 📜 button turns the side column into the reports (◂ Back to
+  the riders). Portrait: a sheet. Only public things are linked (`tests/loot-bribes.js` changes the secret and checks the
+  posse's lines don't move). The witness line in the riders strip now wraps, with "More in 📜 Reports".
+- **The travel log** (Andy, Dec 14: "bigger ... last round biggest ... a better key"): bigger squares on their own row on
+  a portrait phone, future rounds dimmed, a pointer under the round being played, 👁 on show-yourself rounds, $ on
+  robberies, 💵 on bribes, and the last round wide and red with 🏁. **Log key** opens what every mark means and "the story
+  so far" in words (at the end, with where he was each round).
+- **Recognized, tracked, hot trail** (Andy's suggestion #20: "too many hidden layers"): on your move a red card in the
+  dock says what you still need (new clothes, a stolen horse; the nearest store or stables and how far), what happens
+  until you do (no train or stagecoach; horse rides show your direction), a hot trail or tracking, and exactly what the
+  posse sees. The first time in any chase it also opens as a card. The posse's hint says what the other side sees of
+  them (every lawman, his stop and tickets) and what "Recognized in round N" means.
+- **The end map** (Andy, Dec 14): every rider's whole path: Jesse's in dark red with round numbers, each lawman's in his
+  colour from a small square where he started, and in Gang v Gang each rider's dashed in their colour, named where they
+  ended (caught or away).
 - **Checklists**: tapping an unlit stop, a greyed Back trail or Fresh horses, or a robbed bank lists why, with ✓/✗ and
   the numbers ("✗ recognized: no train or stagecoach until new clothes at a general store", "✗ not one ride from 34:
   3 moves away"). They agree with `JJ.check` (tested over 54 bot games, 360,000 checks).
@@ -336,6 +408,10 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   riverboat, a bank, a hideout with the loot), a one-time note points at it (`Help.trickNotes`, `jj:tricks`). One at a
   time, taps go through it, a tap or 9 s closes it; the tour's tricks step counts for back trail and fresh horses.
 - **A phone held sideways** (up to 900 x 520) gets the side-column layout, so the board keeps the screen.
+- **Toolbars always stay in view** (Andy, Dec 14): the riders strip is pinned at the top of the side panel and only the
+  dock scrolls under it; on a phone held sideways the camera rail runs the full height (all six buttons fit) and the
+  riders are one scrolling row; on a portrait phone the caption bar steps aside while it's your move (the dock's hint
+  says it) and the travel log has its own row.
 - Tests: `tests/tips.js` (desktop, 390x664, 844x390, both sides: every control explained, every greyed one gives a
   reason, hover, hold, the ? sheet, the notes) and the trick-tip checks in `tests/explain.js`.
 
@@ -367,7 +443,11 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   truth, peek check (move his secret elsewhere; a lawman bot's move must not change), the online split (public state
   plus a separate secret, referee on his side) in a third of the games, Andy's rules (recognized limits, directions,
   errands, walking), the sealed log verified at the end; prints the balance.
-- `node tests/gang-sim.js 300`: Gang v Gang, 300 all-bot games in each of the four seat setups (1 or 2 gang players x 1
+- `node tests/loot-bribes.js`: the loot rank, every bribe (where, cost, what it buys, the rumour, secrecy, the reckoning,
+  the sealed log), the reports and game log link only public places, and the full ride list equals the lit stops.
+- `node tests/gang-rivals.js 120`: rival gangs (see above).
+- `node tests/gang-sim.js 300`: Gang v Gang (the luck is off here, so the crew and loot checks are exact; the luck is
+  checked by `gang-luck-sim.js`; also: safehouses close and nothing is stashed at a closed one), 300 all-bot games in each of the four seat setups (1 or 2 gang players x 1
   or 2 posse players): every action checked, the posse's reckoning always holds every rider on the map and Jesse, posse
   bots never peek, crews and loot splits, stashes and tickets, exits, nobody left free at the end, the seals verified,
   a third of the games split online; prints the outcome mix. `node tests/gang-explain.js`: its help without a browser

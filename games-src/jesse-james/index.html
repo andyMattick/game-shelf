@@ -124,7 +124,8 @@ button{font:inherit;color:inherit}
 #sideLog.folded{max-height:none}#sideLog.folded .repBody{display:none}
 .repHead{display:flex;align-items:center;gap:8px;font:400 17px var(--disp)}.repHead b{font-weight:400}
 .repHead button{margin-left:auto;appearance:none;border:2px solid var(--ink);border-radius:8px;background:#f3e6c8;min-width:44px;min-height:36px;font-weight:800;cursor:pointer}
-@media (pointer:coarse){.repHead button,.logTabs button,.repChips button,#ckey button{min-height:44px}.lnk{min-height:30px}}
+.repHead button,.logTabs button,.repChips button,#ckey button{min-height:40px!important;min-width:44px}
+@media (pointer:coarse){.repHead button,.logTabs button,.repChips button,#ckey button{min-height:44px!important}.lnk{min-height:30px}}
 .repNew{background:#a8382c;color:#fff;border-radius:10px;padding:0 7px;font:800 12px var(--body,sans-serif)}
 .repChips{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 4px}.repChips button{appearance:none;border:1.5px solid var(--ink);border-radius:14px;background:#fffaf0;font-weight:700;font-size:12.5px;padding:2px 9px;min-height:32px;cursor:pointer}.repChips button[aria-pressed=true]{background:#2b1d12;color:#ffe9a8}
 #logBtn{position:relative}#logBtn .bd{position:absolute;top:-4px;right:-4px;background:#a8382c;color:#fff;border-radius:9px;font:800 11px sans-serif;padding:1px 5px;min-width:16px}
@@ -280,7 +281,11 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 #game.gangMode .rc .tk{margin-right:2px;gap:1px}#game.gangMode .rc .tk i{width:8px;height:8px}
 #game.gangMode .lc .gr{grid-template-columns:repeat(2,8px)}#game.gangMode .lc .gr i{width:8px;height:8px}#game.gangMode .lc b{font-size:10px}
 @media (max-width:900px){#game.gangMode .rc{flex:0 0 auto;min-width:104px}#game.gangMode .rc[data-pi="0"]{flex:0 0 auto;min-width:200px}}
-@media (max-width:900px) and (orientation:landscape) and (max-height:520px){#game.gangMode .rc{flex:1 1 30%;min-width:0}#game.gangMode .rc[data-pi="0"]{flex:1 1 100%}}
+/* the posse's card for the gang wraps its lines (Andy, Dec 14: "the witness reports are being cut off"); on a phone it
+   scrolls inside itself so the strip stays one row, and the full text is in 📜 Reports */
+#game.gangMode #riders .rc[data-pi="0"] .nm small{white-space:normal;overflow:visible}
+@media (max-width:900px){#game.gangMode #riders .rc[data-pi="0"]{flex:0 0 280px;max-width:280px;max-height:112px;overflow-y:auto;align-items:flex-start}}
+@media (max-width:900px) and (orientation:landscape) and (max-height:520px){#game.gangMode #riders .rc{flex:0 0 auto;min-width:92px}#game.gangMode #riders .rc[data-pi="0"]{flex:0 0 250px;max-height:100px}}
 .poster.gangp p{font-size:15px}
 @media (max-width:640px){#coach{left:6px;right:6px;width:auto;padding:6px 9px 5px}#coach p{font-size:13.5px;line-height:1.3}#coach p b.tt{font-size:15px}#coach .dots{display:none}#coach .cb{justify-content:flex-end}#coach .sk{margin-right:auto}#coachLine .go2{font-size:13px;padding:4px 8px}.ropts button{font-size:13px}}
 @media (max-width:900px){
@@ -325,7 +330,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   .tricks .opt{flex:1 1 100%}
   #sideLog{display:none}
   #game.logMode #sideLog{display:flex;flex:1 1 auto;max-height:none;border-top:0}#game.logMode #dock{display:none}
-  #game.logMode #repFold{display:none}#game.logMode .repBack{display:inline-flex}
+  #game.logMode #repFold{display:none}#game.logMode .repHead .repBack{display:inline-flex}
 }
 
 /* Andy, Dec 14: places and lawmen on the telegraph and the game log are links to the map */
@@ -342,7 +347,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 #logBtn{display:none}
 @media (max-width:900px){#logBtn{display:inline-flex}}
 #logBtn[aria-pressed=true]{background:#ffe9a8;color:#2b1d12}
-.repBack{display:none;appearance:none;border:2px solid var(--ink);border-radius:8px;background:var(--red);color:#fff8ec;font-weight:800;min-height:44px;padding:0 10px;margin-left:auto;cursor:pointer;align-items:center}
+.repHead .repBack{display:none;appearance:none;border:2px solid var(--ink);border-radius:8px;background:var(--red);color:#fff8ec;font-weight:800;min-height:44px;padding:0 10px;margin-left:auto;cursor:pointer;align-items:center}
 /* the colour key while stops are lit (Andy, Dec 14: "what's the difference between a lit white and a lit yellow stop?") */
 #ckey{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13.5px;font-weight:700;margin:0 0 6px;padding:4px 8px;border-radius:8px;background:#fbf3df;border:1.5px solid rgba(43,29,18,.25)}
 #ckey .k{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
@@ -440,7 +445,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   <div id="coachLine" class="hidden"></div>
   <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button></div>
   <div id="capBar"><div id="capText" aria-live="polite"></div><button class="btn small hidden" id="skipBtn">Skip ▸▸</button></div>
-  <aside id="side"><div id="riders" aria-label="Riders"></div><section id="sideLog" aria-label="Reports"><div class="repHead"><b>📜 Reports</b><span class="repNew hidden" id="repNew"></span><button id="repFold" aria-expanded="true" aria-label="Fold the reports">▾</button><button class="repBack" id="repBack">◂ Back to the riders</button></div><div class="repBody"><div class="logTabs" role="tablist"><button data-lt="news" aria-pressed="true">Reports</button><button data-lt="log" aria-pressed="false">Game log</button></div><div class="repChips" id="repChips"></div><div id="news"></div></div></section><div id="dock"><div id="away" class="hidden"></div><div id="ckey" class="hidden"></div><div id="hint"></div><div id="panel"></div></div></aside>
+  <aside id="side"><div id="riders" aria-label="Riders"></div><section id="sideLog" aria-label="Reports"><div class="repHead"><b>📜 Reports</b><span class="repNew hidden" id="repNew"></span><button id="repFold" aria-expanded="true" aria-label="Fold the reports">▾</button><button class="repBack" id="repBack">◂ Back to my move</button></div><div class="repBody"><div class="logTabs" role="tablist"><button data-lt="news" aria-pressed="true">Reports</button><button data-lt="log" aria-pressed="false">Game log</button></div><div class="repChips" id="repChips"></div><div id="news"></div></div></section><div id="dock"><div id="away" class="hidden"></div><div id="ckey" class="hidden"></div><div id="hint"></div><div id="panel"></div></div></aside>
 </div>
 <div id="overlayRoot"></div>
 

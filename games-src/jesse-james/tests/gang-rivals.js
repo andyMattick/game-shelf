@@ -3,9 +3,9 @@
 // is moved around); the masked view never holds a rival rider's stop, loot, ticket or tickets; show-yourself rounds take
 // turns (1st: Jesse's gang, 2nd: the Youngers...); the richer gang wins when the law doesn't; seals verify.
 'use strict';
-const JG = require('../gang.js'), JJ = require('../engine.js');
+const JG = require('../gang.js'), JJ = require('../engine.js'), GH = require('../gang-help.js');
 const N = +process.argv[2] || 120;
-let err = 0, peekChecks = 0, maskChecks = 0, revChecks = 0; const fail = (m, st) => { err++; if (err < 12) console.log('FAIL', m, st && st.gid, st && st.slot); };
+let err = 0, screenChecks = 0, peekChecks = 0, maskChecks = 0, revChecks = 0; const fail = (m, st) => { err++; if (err < 12) console.log('FAIL', m, st && st.gid, st && st.slot); };
 const res = { n: 0, law: 0, top: [0, 0, 0], money: [0, 0] };
 for (let g = 0; g < N; g++) {
   const players = [{ name: 'G1', bot: true, side: 'j' }, { name: 'G2', bot: true, side: 'j' }, { name: 'L1', bot: true, side: 'l' }, { name: 'L2', bot: true, side: 'l' }];
@@ -17,6 +17,9 @@ for (let g = 0; g < N; g++) {
       const r0 = JG.nextRider(st), mine = JG.RIVALS[JG.rivalOf(r0)].riders, other = [0, 1, 2, 3, 4, 5].filter(r => !mine.includes(r));
       const st2 = JJ.clone(st); for (const r of other) if (JG.onMap(st2, st2.secret, r)) { st2.secret.pos[r] = 1 + ((st2.secret.pos[r] * 37 + r * 11) % 200); st2.secret.carry[r] += 2; st2.secret.dest[r] = st2.secret.dest[r] ? null : 'mexico'; }
       peekChecks++; if (JSON.stringify(JG.botAction(st2, 0)) !== JSON.stringify(a)) fail('a rival bot peeked', st);
+      // what a gang's screen shows (reports, game log, the 💡 advice, its rides, the Recognized card) never changes with the rival's secret
+      const scr = s0 => { const v = GH.view(JG.maskFor(s0, mine), 'j'), who = mine.filter(r => JG.onMap(s0, s0.secret, r) && s0.secret.pos[r] === s0.secret.pos[r0]); return JSON.stringify([GH.newsItems(v), GH.gameLog(v), who.length ? GH.rideOptions(v, who, {}) : null, who.length ? GH.wantedCard(v, who) : null, [0, 1, 2, 3, 4, 5].map(r => GH.riderStatus(v, r).text)]); };
+      if (JG.onMap(st, st.secret, r0)) { screenChecks++; if (scr(st) !== scr(st2)) fail('a gang\'s screen changed with the rival\'s secret', st); }
       const M = JG.maskFor(st, mine); maskChecks++;
       for (const r of other) if (!M.secret.away[r] || M.secret.carry[r] || M.secret.dest[r] || (JG.onMap(st, st.secret, r) && M.secret.pos[r] === st.secret.pos[r] && !mine.some(q => st.secret.pos[q] === st.secret.pos[r]))) fail('the mask shows a rival rider', st);
       if (M.secret.stashLog.some(x => !mine.includes(x.who[0]))) fail('the mask shows the rival stash', st);
@@ -33,5 +36,5 @@ for (let g = 0; g < N; g++) {
   if (R.rivals) { res.money[0] += R.rivals.money[0]; res.money[1] += R.rivals.money[1]; }
 }
 console.log(`rival gangs: ${res.n} games: law wins ${Math.round(100 * res.law / res.n)}%; when the gangs win: Jesse's gang ${res.top[0]}, the Youngers ${res.top[1]}, dead heats ${res.top[2]}; money a game: ${(res.money[0] / res.n).toFixed(1)} v ${(res.money[1] / res.n).toFixed(1)}`);
-console.log(`rule errors ${err}; peek checks ${peekChecks}; mask checks ${maskChecks}; show-yourself checks ${revChecks}`);
+console.log(`rule errors ${err}; peek checks ${peekChecks}; screen checks ${screenChecks}; mask checks ${maskChecks}; show-yourself checks ${revChecks}`);
 process.exit(err ? 1 : 0);
