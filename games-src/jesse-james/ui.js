@@ -289,10 +289,12 @@
   $('#camHome').onclick = () => R.home(); $('#camL').onclick = () => R.rotate(0.5); $('#camR').onclick = () => R.rotate(-0.5);
   $('#camT').onclick = () => R.tilt(R._debug.cam().pitch > 1.1 ? -0.45 : 0.3); $('#camIn').onclick = () => R.zoom(1.35); $('#camOut').onclick = () => R.zoom(1 / 1.35);
   $('#skipBtn').onclick = () => { S.skipRest = true; R.skip(true); }; // the rest, until it's your turn again
-  $('#menuBtn').onclick = () => menu(); $('#pauseBtn').onclick = () => pause(); $('#helpBtn').onclick = () => helpSheet(); $('#logBtn').onclick = () => logSheet();
+  $('#menuBtn').onclick = () => menu(); $('#pauseBtn').onclick = () => pause(); $('#helpBtn').onclick = () => helpSheet(); $('#logBtn').onclick = () => { if (landPhone()) { $('#game').classList.toggle('logMode'); $('#logBtn').setAttribute('aria-pressed', $('#game').classList.contains('logMode')); renderNews(); } else logSheet(); };
+  $('#repBack').onclick = () => { $('#game').classList.remove('logMode'); $('#logBtn').setAttribute('aria-pressed', 'false'); };
+  $('#logKey').onclick = () => logKeySheet(); setTip($('#logKey'), 'Key to the travel log', 'What every colour and mark in the travel log means, and the story of the chase so far in words.');
   document.querySelectorAll('#sideLog .logTabs button').forEach(b => { setTip(b, b.dataset.lt === 'news' ? 'Reports' : 'The game log', b.dataset.lt === 'news' ? 'Everything the telegraph has told: robberies, sightings, rumours of bribes, witnesses, catches and tracking, newest first. Tap a place or a name to see it on the map.' : 'Every ride so far, round by round. Tap a place or a lawman to see it on the map.'); b.onclick = () => { S.logTab = b.dataset.lt; renderNews(); }; });
   setTip($('#repFold'), 'Fold the reports', 'Folds the 📜 Reports section away to give the dock more room, or opens it again.'); $('#repFold').onclick = () => { store.set('jj:repFold', !(store.get('jj:repFold', false) === true)); renderNews(); };
-  let lastCap = null; function capText(t) { lastCap = t; $('#capText').textContent = t || defaultCap(); }
+  let lastCap = null; function capText(t) { lastCap = t; $('#capText').textContent = t || defaultCap(); $('#capBar').classList.toggle('idle', !t && !!S.game && canAct() && !(R && R.busy())); }
   setInterval(() => { const on = !!(R && st() && R.busy() && R.watching() && !isPaused()); const b = $('#skipBtn'); if (b.classList.contains('hidden') === on) b.classList.toggle('hidden', !on); }, 200);
   function defaultCap() {
     const g = st(); if (!g) return ''; if (g.phase === 'over') return g.reason;
@@ -408,10 +410,11 @@
     if (side !== 'j' && g.phase === 'play' && cloudOn()) { const P = JG.possible(pub); ui.cloud = P.likely; }
     const last = g.log[g.log.length - 1]; if (last && last.shown.length && g.slot === last.slot + 1 && g.phase === 'play' && side !== 'j') { const seen = {}; ui.sights = last.shown.map(sp => ({ stop: sp, slot: last.slot, k: (seen[sp] = (seen[sp] || 0) + 1) - 1 })); }
     const jc = [...g.captures].reverse().find(c => c.jesseAt); if (jc && side !== 'j' && g.gang[0].out !== 'caught' && g.phase === 'play') ui.jesseSeen = { stop: jc.jesseAt, slot: jc.slot };
-    if (g.phase === 'over' && g.reveal) ui.safe = g.reveal.safe;
+    if (g.phase === 'over' && g.reveal) ui.safe = g.reveal.safe.filter(x => !JG.closedAt(g, x));
+    if (g.closedSafe && g.closedSafe.length) ui.closedSafe = g.closedSafe.map(c => c.at); // public: the posse found them
     if (side === 'j') {
       const F = full(); if (F && F.secret) {
-        ui.safe = F.secret.safe; const tix = {}; for (let r = 0; r < 6; r++) if (F.secret.dest[r] && JG.onMap(F, F.secret, r)) (tix[F.secret.dest[r]] = tix[F.secret.dest[r]] || []).push(g.gang[r].short); for (const k in tix) tix[k] = tix[k].join(', '); ui.tickets = tix;
+        ui.safe = JG.openSafes(F, F.secret); const tix = {}; for (let r = 0; r < 6; r++) if (F.secret.dest[r] && JG.onMap(F, F.secret, r)) (tix[F.secret.dest[r]] = tix[F.secret.dest[r]] || []).push(g.gang[r].short); for (const k in tix) tix[k] = tix[k].join(', '); ui.tickets = tix;
         ui.mine = myRiders().filter(r => JG.onMap(F, F.secret, r)).map(r => 100 + r);
       }
     }
@@ -644,22 +647,48 @@
     setTip(box, GMODE() ? 'The gang\'s travel log' : 'Jesse\'s travel log', GMODE() ? 'One square a round for every rider who rode, all mixed together, in the colour of how they travelled: pale on foot, tan horse, green stagecoach, red train, black back trail. Two colours in one square: fresh horses (two rides). A gold ring: a tracked rider (tap the round to see who). $: a job was robbed. Red dot: riders were seen. Gold-edged rounds: show-yourself rounds.' : STATIC_TIPS['#tlog'][1]);
     if (GMODE()) { // the gang's log: every rider's ride each round, mixed together
       for (let s = 1; s <= rounds; s++) {
-        const e = g.log[s - 1], c = el('div', 'lc' + (g.opts.reveal.includes(s) ? ' rev' : '') + (s === g.slot && g.phase === 'play' ? ' now' : ''));
+        const e = g.log[s - 1], c = el('div', lcClass(g, s, e));
         c.dataset.slot = s; c.dataset.sheet = 'no';
         setTip(c, `Round ${s}`, e ? `The gang: ${JG.describeRound(e)}.` : g.opts.reveal.includes(s) ? `Not ridden yet. A show-yourself round: ${g.opts.reveal.indexOf(s) + 1} rider${g.opts.reveal.indexOf(s) ? 's' : ''} will be seen, never named.` : 'Not ridden yet.');
-        c.innerHTML = `<b>${s}</b>` + (e ? `<span class="gr">${e.rides.slice(0, 6).map(x => `<i class="${x.two ? 'two' : ''}${x.who != null ? ' trk' : ''}" ${x.who != null ? `title="${esc(JG.GANG[x.who].short)}"` : ''} style="background:${MODE_COL[x.tk]};${x.two ? `--c2:${MODE_COL[x.two.tk]}` : ''}"></i>`).join('')}</span>` + (e.robs.length ? `<span class="rob">$</span>` : '') + (e.shown.length ? '<span class="seen"></span>' : '') : '');
+        c.innerHTML = (e ? `<b>${s}</b>` : lcHTML(s, rounds, null)) + (e ? `<span class="gr">${e.rides.slice(0, 6).map(x => `<i class="${x.two ? 'two' : ''}${x.who != null ? ' trk' : ''}" ${x.who != null ? `title="${esc(JG.GANG[x.who].short)}"` : ''} style="background:${MODE_COL[x.tk]};${x.two ? `--c2:${MODE_COL[x.two.tk]}` : ''}"></i>`).join('')}</span>` + (e.robs.length ? `<span class="rob">$</span>` : '') + (e.shown.length ? '<span class="seen"></span>' : '') : '');
         box.appendChild(c);
       }
       const cur = box.querySelector('.now'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
       return;
     }
     for (let s = 1; s <= rounds; s++) {
-      const e = g.log[s - 1], c = el('div', 'lc' + (g.opts.reveal.includes(s) ? ' rev' : '') + (s === g.slot && g.phase === 'play' ? ' now' : ''));
-      c.dataset.slot = s; c.dataset.sheet = 'no'; setTip(c, `Round ${s}`, e ? `Jesse's ride: ${JJ.describeEntry(e)}${e.tk === 'b' ? ' (he hid how he travelled)' : ''}.` : g.opts.reveal.includes(s) ? 'Not ridden yet. A show-yourself round: a wanted poster goes up where Jesse is.' : 'Not ridden yet.');
-      c.innerHTML = `<b>${s}</b>` + (e ? `<i style="background:${MODE_COL[e.tk]};${e.tk === 'b' ? 'color:#fff' : ''}"></i>` + (e.dir != null ? `<span class="dir">${DIR_ARROW[e.dir]}</span>` : '') + (e.shown || e.rob ? '<span class="seen"></span>' : '') : '');
+      const e = g.log[s - 1], c = el('div', lcClass(g, s, e)), at = g.reveal && g.reveal.path ? (g.reveal.path.find(q => q.slot === s) || {}).pos : null;
+      c.dataset.slot = s; c.dataset.sheet = 'no'; setTip(c, `Round ${s}${s === rounds ? ' (the last round)' : ''}`, (e ? `Jesse's ride: ${JJ.describeEntry(e)}${e.tk === 'b' ? ' (he hid how he travelled)' : ''}${at ? `. He was at ${at} ${STOP[at].name}` : ''}.` : g.opts.reveal.includes(s) ? 'Not ridden yet. A show-yourself round: a wanted poster goes up where Jesse is.' : 'Not ridden yet.') + (s === rounds ? ` If Jesse is still free after this round, he wins.` : '') + ' Tap "Log key" for what every mark means.');
+      c.innerHTML = lcHTML(s, rounds, e && { col: MODE_COL[e.tk], dir: e.dir, seen: !!(e.shown || e.rob), rob: !!e.rob, rum: !!e.rum, hid: !!e.hid });
       box.appendChild(c);
     }
     const cur = box.querySelector('.now'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
+  // the travel log's squares (Andy, Dec 14: "bigger, make the last round biggest, a better key so they tell the story")
+  function lcClass(g, s, e) { return 'lc' + (g.opts.reveal.includes(s) ? ' rev' : '') + (s === g.slot && g.phase === 'play' ? ' now' : '') + (s === g.opts.rounds ? ' last' : '') + (!e && !(s === g.slot && g.phase === 'play') ? ' fut' : ''); }
+  function lcHTML(s, rounds, x) {
+    const fin = s === rounds ? '<span class="fin">🏁</span>' : '';
+    if (!x) return `<b>${s}</b>` + fin;
+    return `<b>${s}</b><i style="background:${x.col}"></i>` + (x.dir != null ? `<span class="dir">${DIR_ARROW[x.dir]}</span>` : '') + (x.seen ? '<span class="seen"></span>' : '') + (x.rob ? '<span class="rb">$</span>' : '') + (x.rum ? '<span class="rm">💵</span>' : '');
+  }
+  // "Log key": what every mark means, and the story of the chase so far in words (public: the log, sightings, rumours)
+  function logKeySheet() {
+    const g = st(); if (!g) return; const gm = GMODE(), R0 = g.opts.rounds;
+    const cell = (cls, x, n) => `<div class="lc ${cls}">${lcHTML(n || 7, n === R0 ? R0 : 99, x)}</div>`;
+    const rows = [
+      [cell('', { col: MODE_COL.h }), gm ? 'A round the gang rode: one small square for each rider, in the colour of the ride (pale on foot, tan horse, green stagecoach, red train, black back trail). The squares are shuffled: nobody knows who rode which.' : 'How Jesse rode that round: pale on foot, tan horse, green stagecoach, red train, black back trail (hidden). Never where.'],
+      [cell('rev', null), gm ? 'Gold edge 👁: a show-yourself round. Some riders are seen (never named).' : 'Gold edge 👁: a show-yourself round. A wanted poster goes up where he is, and he is recognized.'],
+      [cell('', { col: MODE_COL.t, seen: true }), gm ? 'Red dot: riders were seen that round.' : 'Red dot: he was seen that round (a poster or a robbery). The poster stays on the map.'],
+      [cell('', { col: MODE_COL.s, rob: true, seen: true }), gm ? '$: a job was robbed that round.' : '$: he robbed a bank that round. Every lawman gets a reward ticket, and his next two rides show their direction.'],
+      [cell('', { col: MODE_COL.h, dir: 2 }), 'Arrow: the direction the posse saw (a known horse, or a hot trail after a robbery).'],
+      ...(gm ? [] : [[cell('', { col: MODE_COL.w, rum: true }), '💵: a bribe. Money changed hands near a town before that ride: he started that round near there.']]),
+      [cell('now', null), 'The round being played now (the little pointer).'],
+      [cell('last', null, R0), gm ? `The last round (${R0}). After it, every rider still on the map is caught.` : `The last round (${R0}). If Jesse is still free after it, he wins.`]
+    ];
+    const story = [];
+    if (gm) g.log.forEach(e => story.push(`<b>Round ${e.slot}:</b> ${esc(JG.describeRound(e))}`));
+    else g.log.forEach(e => { const at = g.reveal && g.reveal.path ? (g.reveal.path.find(q => q.slot === e.slot) || {}).pos : null; story.push(`<b>Round ${e.slot}:</b> ${esc(JJ.describeEntry(e))}${at ? ` <i>(at ${at} ${esc(STOP[at].name)})</i>` : ''}.`); });
+    overlay(`<div class="sheet keySheet"><h2>Reading the travel log</h2><p class="note" style="margin-top:0">The squares across the top tell the story of the chase, one a round, left to right.</p>${rows.map(r => `<div class="krow">${r[0]}<span>${r[1]}</span></div>`).join('')}<h3>The story so far</h3><div class="story">${story.length ? story.reverse().join('<br>') : 'Nobody has ridden yet.'}</div><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`);
   }
   // the counters on screen: held back until each move's beat plays, then they tick (S.dt; synced when the board is idle)
   function shownCounts() {
@@ -967,6 +996,7 @@
   }
   function chipsHTML(cat) { return repCats().map(([k, w]) => `<button data-cat="${k}" aria-pressed="${k === (cat || 'all')}" data-sheet="no">${w}${k === 'all' ? '' : ` (${logLines('news').filter(x => x.cat === k).length})`}</button>`).join(''); }
   const repCount = () => logLines('news').filter(x => x.cat !== 'end').length;
+  const landPhone = () => matchMedia('(max-width:900px) and (orientation:landscape) and (max-height:520px)').matches;
   const sideLogShown = () => { const e = $('#sideLog'); return e.offsetWidth > 0 && e.offsetHeight > 0 && !e.classList.contains('folded') && !$('#game').classList.contains('hidden'); };
   function renderNews() {
     const g = st(); if (!g) return;
@@ -1084,6 +1114,7 @@
     else if (e.kind === 'gang' && x.stage === 'jail') { for (const t of GH.jailNews(e, v)) flowToast(t); if (side !== 'j' && !e.robs.length) gazetteSheet(e, v); }
     else if (e.kind === 'gang' && x.stage === 'rob' && side !== 'j') { gazetteSheet(e, v); const rb = e.robs.find(q => q.stop === x.rob); if (rb) { flowToast(GH.robFlow(rb, v)); const f = { d: [] }; const rw = g.opts.reward; for (let i = 1; i < g.pieces.length; i++) for (const k2 of ['h', 's', 't']) if (rw[k2]) f.d.push({ pi: i, k: k2, n: rw[k2] }); applyFlow(f, C); } }
     else if (e.kind === 'caught' && x.stage === 'caught') flowToast(GH.caughtText(e, v));
+    else if (e.kind === 'closed' && x.stage === 'closed') flowToast(GH.closedText(e, v, side));
   }
   // the posse's first rumour in a chase: what it means, with the town as a link to the map
   function rumourSheet(e) {

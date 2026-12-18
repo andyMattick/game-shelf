@@ -629,6 +629,8 @@
         if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} (stop ${e.jesseAt}) right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'witness' && GG()) { // a lawman's witnesses (Andy, Dec 13): the town, then an arrow each way they rode
         step({ kind: 'show', dur: dur('show') * 0.8, start() { seqLog(e, 'witness'); cap(GHm().witnessText(e, st) + '.'); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'closed' && GG()) { // a lawman rode onto a safehouse and closed it down (Andy, Dec 14)
+        step({ kind: 'show', dur: dur('show') * 0.9, start() { seqLog(e, 'closed'); cam.user = 0; showPts([stopP(e.at, 1)], 0.5, 0.32, true); for (let i = 0; i < 14; i++) spark(stopP(e.at, 0.4)); cap(`${P[e.by].name} found a gang safehouse at ${STOP[e.at].name} and closed it down.`); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'over' && GG()) {
         step({ kind: 'over', dur: 0.3, start() {}, tick() {}, end() {} });
       } else if (e.kind === 'caught' || e.kind === 'trapped') {
@@ -1020,6 +1022,7 @@
         hits.push({ stop: j.stop, x: cx, y: cy, r: Math.max(22, H) });
       }
       // safehouses (the gang's own screen, or everyone's once the chase is over)
+      if (ui.closedSafe) for (const sid of ui.closedSafe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🚫 Safehouse closed'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#e2d6c0', '#5a4632'); ctx.fillStyle = '#4a3a2a'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
       if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
       // the riders seen this round, never named
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }

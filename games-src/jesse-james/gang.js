@@ -188,6 +188,10 @@
   const freeRiders = (st, sec) => { const o = []; for (let r = 0; r < NG; r++) if (onMap(st, sec, r)) o.push(r); return o; };
   const ownerOf = (st, r) => st.players.find(p => p.side === 'j' && p.riders.includes(r));
   const lawOcc = st => new Set(st.pieces.slice(1).map(p => p.pos));
+  // a safehouse a lawman has ridden onto is closed down for good (Andy, Dec 14). The list is public: the posse found it.
+  const closedAt = (st, s) => !!(st.closedSafe && st.closedSafe.some(c => c.at === s));
+  const safeOpen = (st, sec, s) => !!(sec && sec.safe.includes(s)) && !closedAt(st, s);
+  const openSafes = (st, sec) => (sec ? sec.safe.filter(s => !closedAt(st, s)) : []);
   const jobAt = (st, s) => st.jobs.find(j => j.stop === s) || null;
   const jobOpen = (st, s) => { const j = jobAt(st, s); return !!(j && !j.robbed && !(st.secret && st.secret.robs.some(x => x.stop === s))); };
   // the next rider to move this round (and so the gang player whose order it is)
@@ -298,7 +302,7 @@
       sec.brk.push({ at: L.to, ok, freed: ok ? inside.slice() : [], caught, n: band.length, p });
       out.brk = { at: L.to, ok, freed: ok ? inside.slice() : [], caught, p };
     }
-    if (sec.safe.includes(L.to)) {
+    if (safeOpen(st, sec, L.to)) {
       const dep = who.reduce((a, r) => a + sec.carry[r], 0);
       if (dep > 0) {
         const before = sec.stash; sec.stash += dep; for (const r of who) sec.carry[r] = 0;
@@ -458,6 +462,11 @@
     for (let i = 1; i < st.pieces.length; i++) {
       const at = st.pieces[i].pos, who = freeRiders(st, sec).filter(r => sec.pos[r] === at);
       if (who.length) { capture(st, who, at, i, 'caught'); did = true; }
+      if (safeOpen(st, sec, at)) { // a lawman rode onto a safehouse: he closes it down (the stash already hidden there stays the gang's)
+        if (!st.closedSafe) st.closedSafe = [];
+        const c = { slot: Math.min(st.slot, st.opts.rounds), at, by: i }; st.closedSafe.push(c); st.plog.push({ closed: c });
+        pushFx(st, Object.assign({ kind: 'closed' }, c)); did = true;
+      }
     }
     if (st.phase === 'judge') { finish(st); return st; }
     if (witnesses(st)) did = true;
@@ -663,7 +672,7 @@
     const left = st.opts.rounds - st.slot + 1, reach = lawReachSet(st);
     const lawD = s => { let m = 9; for (let i = 1; i < st.pieces.length; i++) m = Math.min(m, D[st.pieces[i].pos][s]); return m; };
     const exitStop = (r, from) => EXITS[sec.dest[r]].stops.slice().sort((a, b) => D[from][a] - D[from][b] || lawD(b) - lawD(a))[0];
-    const nearSafe = from => sec.safe.slice().sort((a, b) => D[from][a] - D[from][b])[0];
+    const nearSafe = from => openSafes(st, sec).sort((a, b) => D[from][a] - D[from][b])[0];
     // goals: home with loot (a safehouse), out with a ticket (an exit), or a job
     let movers = band, goal = null, role = null, job = null;
     const carriers = band.filter(r => sec.carry[r] > 0), ticketed = band.filter(r => sec.dest[r]);
@@ -673,7 +682,7 @@
     const brkGoal = jails.filter(s => canBreak(st, sec, s) && D[at][s] <= Math.min(4, (st.gang.find(G0 => G0.jail && G0.jail.at === s).jail.trial - st.slot) - 1) && D[at][s] < left - 2 && lawD(s) >= 2)
       .sort((a, b) => D[at][a] - D[at][b])[0];
     if (brkGoal != null && breakChance(band.length) >= 0.8 && (!carriers.length || D[at][brkGoal] <= 1)) { role = 'brk'; goal = brkGoal; }
-    else if (carriers.length) { role = 'safe'; goal = nearSafe(at); }
+    else if (carriers.length && openSafes(st, sec).length) { role = 'safe'; goal = nearSafe(at); }
     else if (ticketed.length && ticketed.some(r => tight(r) || pers(r).run > 1.5 || st.jobs.every(j => j.robbed) || (left <= 8))) {
       const r1 = ticketed.find(r => tight(r) || pers(r).run > 1.5) || ticketed[0]; movers = band.filter(r => sec.dest[r] === sec.dest[r1]); role = 'exit'; goal = exitStop(r1, at);
     } else {
@@ -685,7 +694,7 @@
         if (j.crew > n) continue;
         const d = D[at][j.stop], k = pers(band[0]).kind[j.kind] || 1, ld = lawD(j.stop);
         if (d > left - 3) continue;
-        const sd = Math.min(...sec.safe.map(x => D[j.stop][x])), late = left <= 10 ? (10 - left) * 0.6 : 0;
+        const sd = Math.min(9, ...openSafes(st, sec).map(x => D[j.stop][x])), late = left <= 10 ? (10 - left) * 0.6 : 0;
         const sc = (j.bags / j.crew) * 3 * k + j.bags * 0.6 - d * 2.2 - sd * (0.6 + late) - (ld <= 1 ? 6 : ld === 2 ? 2 : 0) * pers(band[0]).care + R() * 1.2;
         if (!best || sc > best.sc) best = { j, sc };
       }
@@ -786,7 +795,7 @@
   function noteJobs(st) { JOBKIND = {}; for (const j of st.jobs) JOBKIND[j.stop] = j.kind; }
   // does this saved secret belong to this public state? (its last sealed round matches the room's)
   const fits = (sec, pub) => { const n = pub.commits.length; return !!(sec && sec.path && sec.path.length === n && sealPos(sec.path[n - 1]) === pub.commits[n - 1]); };
-  const JG = { fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
+  const JG = { closedAt, safeOpen, openSafes, fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
     riderLegs, groupLegs, freeRiders, onMap, jailedAt, canBreak, breakChance, LUCK, LUCK_TEXT, ownerOf, nextRider, gActor, whoseTurn, jobAt, jobOpen, isReveal, reckon, possible, botAction, gangBot, lawBot, startPool, roundsLeft, describeRide, describeRound, noteJobs, enc };
   if (node) module.exports = JG; else root.JJG = JG;
 })(typeof window !== 'undefined' ? window : globalThis);

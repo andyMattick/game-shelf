@@ -13,14 +13,14 @@ let err = 0, peeks = 0, peekChecks = 0, knowChecks = 0, jknowChecks = 0, actions
 const fail = (m, st) => { err++; if (err < 12) console.error('FAIL', m, 'game', st && st.gid, 'slot', st && st.slot); };
 const SETUPS = [[1, 1], [2, 1], [1, 2], [2, 2]];
 const stats = {}; const S = k => stats[k] || (stats[k] = { n: 0, tier: {}, rank: {}, score: 0, away: 0, jAway: 0, caught: 0, robs: 0, stash: 0, rounds: 0, byKind: {}, endCaught: 0, capt: 0, short: 0 });
-const t0 = Date.now();
+const t0 = Date.now(); let CLOSED = 0;
 for (const [gp, lp] of SETUPS) {
   for (let g = OFF; g < OFF + N; g++) {
     const short = SHORT ? true : g % 5 === 4, online = g % 3 === 1, seed = 5000 + g * 7 + gp * 1000 + lp * 100;
     const players = [];
     for (let i = 0; i < gp; i++) players.push({ name: 'G' + i, bot: true, side: 'j' });
     for (let i = 0; i < lp; i++) players.push({ name: 'L' + i, bot: true, side: 'l' });
-    let st = G.newGame({ players, short, seed, secretless: online, secretSeed: 77 + g, opts: TUNE || undefined });
+    let st = G.newGame({ players, short, seed, secretless: online, secretSeed: 77 + g, opts: Object.assign({}, process.env.LUCK ? {} : { luck: false }, TUNE || {}) /* the split and crew checks need the luck off (it's checked by gang-luck-sim.js) */ });
     let sec = null;
     if (online) { if (JSON.stringify(st).includes('"secret"')) fail('secret in a secretless game', st); st = G.hide(st, 99 + g); sec = st.secret; st = G.strip(st); }
     const full = () => (online ? Object.assign(JJ.clone(st), { secret: JJ.clone(sec) }) : st);
@@ -63,12 +63,13 @@ for (const [gp, lp] of SETUPS) {
           const j = jobs0.find(x => x.stop === L.to); if (!j || j.robbed) fail('robbed a job twice or nothing', F);
           const got = act.who.filter(r => !before.away[r] && s2.carry[r] > before.carry[r]);
           const dep = s2.stash > before.stash;
-          if (!dep && got.length !== j.crew) fail(`crew of ${got.length} for a job of ${j.crew}`, F);
-          if (!dep && got.some(r => s2.carry[r] - before.carry[r] !== j.bags / j.crew)) fail('loot not split evenly', F);
+          // (Dec 13: the bags go to the robbers one at a time, each to a random one, so the crew shares them, not always evenly)
+          if (!dep && got.length > j.crew) fail(`${got.length} riders took loot from a job for ${j.crew}`, F);
+          if (!dep && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) !== j.bags) fail('the crew did not take the posted bags', F);
           ST.robs++; ST.byKind[j.kind] = (ST.byKind[j.kind] || 0) + 1;
         }
         // a stash: every bag of the band moves into the stash and riders without a ticket get one
-        if (s2.stash > before.stash) { if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r]) fail('stashed without a ticket', F); }
+        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r]) fail('stashed without a ticket', F); }
         // escapes only through a rider's own exit
         for (const r of act.who) if (s2.away[r] && !before.away[r] && G.EXIT_OF[s2.pos[r]] !== s2.dest[r]) fail('got away without the right ticket', F);
         if (online) { st = G.strip(n); sec = n.secret; } else st = n;
@@ -78,6 +79,9 @@ for (const [gp, lp] of SETUPS) {
     }
     if (st.phase !== 'over') { fail('game did not finish', st); continue; }
     const v = G.verify(st); if (!v.ok) fail('verify: ' + v.why, st);
+    // safehouses a lawman rode onto were closed (Andy, Dec 14), and only real safehouses
+    for (const c of st.closedSafe || []) if (!st.reveal.safe.includes(c.at)) fail('closed a stop that was no safehouse', st);
+    CLOSED += (st.closedSafe || []).length; if ((st.reveal.stashLog || []).some(x => (st.closedSafe || []).some(c => c.at === x.at && c.slot < x.slot))) fail('stashed after the safehouse closed', st);
     const R = st.result; if (R.away.length + R.caught.length !== G.NG) fail('riders unaccounted', st);
     // Andy (13:34): nobody is left free at the end; caught riders lose what they carry
     if (st.gang.some((x, r) => !x.out && !st.reveal.away[r])) fail('a rider neither caught nor away', st);
@@ -100,5 +104,6 @@ if (!QUIET) {
   console.log(`all       | ${String(all.n).padStart(5)} | ${tiers.slice(0, 3).map(t => pct(all.tier[t] || 0, all.n).padStart(9)).join(' ')} | ${pct(all.tier.gangwin || 0, all.n).padStart(9)} | ${['legend', 'famous', 'clean', 'whisker'].map(r => all.rank[r] || 0).join('/').padStart(14)} | ${(all.away / all.n).toFixed(1).padStart(10)} ${pct(all.jAway, all.n).padStart(10)} | ${(all.capt / all.n).toFixed(1)} / ${(all.endCaught / all.n).toFixed(1)} | ${(all.robs / all.n).toFixed(1)} | ${(all.stash / all.n).toFixed(1)}`);
   console.log(`law total ${pct((all.tier.sweep || 0) + (all.tier.jesse || 0) + (all.tier.gang || 0), all.n)}, gang total ${pct(all.tier.gangwin || 0, all.n)}`);
 }
+console.log(`safehouses closed by the law: ${CLOSED}`);
 console.log(`rule errors: ${err}; peeks: ${peeks} in ${peekChecks} checks; reckoning checks: ${knowChecks} riders, ${jknowChecks} Jesse`);
 process.exit(err ? 1 : 0);
