@@ -29,10 +29,21 @@
   }
   const DW = []; // on foot (trails only)
   for (let a = 1; a <= NS; a++) { const d = new Int8Array(NS + 1).fill(99); d[a] = 0; const q = [a]; for (let i = 0; i < q.length; i++) { const x = q[i]; for (const y of ADJ.h[x]) if (d[y] === 99) { d[y] = d[x] + 1; q.push(y); } } DW[a] = d; }
-  const BANKS = MAP.stops.filter(s => s.bank).map(s => s.id), HIDEOUTS = MAP.stops.filter(s => s.hideout).map(s => s.id);
+  const BANKS = MAP.stops.filter(s => s.bank).map(s => s.id), HIDEOUTS = MAP.stops.filter(s => s.hideout).map(s => s.id), STABLES = MAP.stops.filter(s => s.stables).map(s => s.id);
+  // bot weights for the Dec 18 rules (tuned with tests/sim.js)
+  let HORSE_W = 4, STEAL_W = 6, AMBUSH_W = 120;
   // the rumour's town: the bank town nearest each stop (on foot trails, then any ride, then the lower number)
   const REGION = [0]; for (let a = 1; a <= NS; a++) { let b = null; for (const t of BANKS) { const k = [DW[a][t], D[a][t], t]; if (!b || k[0] < b[0] || (k[0] === b[0] && (k[1] < b[1] || (k[1] === b[1] && k[2] < b[2])))) b = k; } REGION[a] = b[2]; }
+  // back trails (Andy, Dec 18): a secret trail from where he stands to one of the 3 towns nearest it (straight-line, then
+  // the lower id). Only outlaws know them: the posse never sees one drawn and can't ride one. 2 for each outlaw.
+  const TOWNS = MAP.stops.filter(s => s.town).map(s => s.id);
+  const BACK = [[]]; for (let a = 1; a <= NS; a++) { const A = MAP.stops[a - 1], dd = t => Math.hypot(STOP[t].x - A.x, STOP[t].y - A.y); BACK[a] = TOWNS.filter(t => t !== a).sort((p, q) => dd(p) - dd(q) || p - q).slice(0, 3); }
   const TICKETS = { w: 'On foot', h: 'Horse', s: 'Stagecoach', t: 'Train', b: 'Back trail', r: 'Riverboat' };
+  // double rides (Andy, Dec 18): a walk plus one other kind of ride, in either order; never two trains, stages or horses
+  const doubleOK = (a, b) => (a === 'w') !== (b === 'w');
+  // the state the posse reckons with: (stop, needs clothes, his horse is known, on a horse)
+  const enc = (s, nc, nh, m) => s * 8 + (nc ? 4 : 0) + (nh && m ? 2 : 0) + (m ? 1 : 0);
+  const sOf = x => x >> 3, ncOf = x => !!(x & 4), nhOf = x => !!(x & 2), mOf = x => !!(x & 1);
   const DIRS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
   function dirOf(a, b) { const A = STOP[a], B = STOP[b], an = Math.atan2(A.y - B.y, B.x - A.x); return ((Math.round(an / (Math.PI / 4)) % 8) + 8) % 8; }
   // ---- the loot rank (Andy, Dec 14): when Jesse wins, the bags he carries away rank his getaway ----
@@ -51,7 +62,7 @@
   const BRIBES = {
     train: { cost: 1, icon: '🚂', name: 'Buy a train ticket', short: 'train ticket', where: 'a railway station', ok: s => !!STOP[s].rail },
     stage: { cost: 1, icon: '🚌', name: 'Buy a stagecoach ticket', short: 'stagecoach ticket', where: 'a stage station', ok: s => !!STOP[s].stage },
-    horse: { cost: 1, icon: '🐎', name: 'Buy a fresh horse', short: 'fresh horse', where: 'stables', ok: s => !!STOP[s].stables },
+    horse: { cost: 1, icon: '🐎', name: 'Buy a horse', short: 'horse', where: 'stables', ok: s => !!STOP[s].stables, silent: true }, // nobody reports a paid-for horse (Andy, Dec 18)
     hide: { cost: 2, icon: '🏚', name: 'Pay a friend to hide you', short: 'hiding place', where: 'any stop', ok: () => true }
   };
   const BRIBE_KINDS = ['train', 'stage', 'horse', 'hide'];
@@ -81,9 +92,20 @@
   };
   function defaults(k, short) {
     const T = TUNED[k + (short ? 's' : '')];
-    return { lawmen: k, rounds: T.rounds || (short ? 15 : 24), reveal: T.reveal.slice(), lootGoal: 3, bribes: true, back: T.back, fresh: T.fresh, lawTickets: { h: T.law[0], s: T.law[1], t: T.law[2] }, jTickets: { h: 4, s: 3, t: 3 } };
+    // Andy, Dec 18: every outlaw starts with 1 train and 2 stagecoach tickets and 2 back trails, on a horse (no horse
+    // tickets: he keeps riding it until he leaves it, then steals or buys another); lawmen never pass tickets to him
+    return { lawmen: k, rounds: T.rounds || (short ? 15 : 24), reveal: T.reveal.slice(), lootGoal: 3, bribes: true, back: 2, fresh: T.fresh, lawTickets: { h: T.law[0], s: T.law[1], t: T.law[2] }, jTickets: { h: 0, s: 2, t: 1 }, cops: COPS.max, copCost: COPS.cost };
   }
 
+  // hidden officers (Andy, Dec 18): the posse may hide officers in a bank (Gang v Gang: a bank, train or stagecoach job).
+  // Every robbery rolls a die: a 6 means caught; each officer waiting there widens it (1: 5-6, 2: 4-6, 3: 3-6). The
+  // outlaws see how many have been hidden, never where, until a robbery meets them. A lawman leaves one where he stands,
+  // at the start of his move, and rides on; it costs him a stagecoach ticket; at most 3 a game, 3 in one place, one a round.
+  const COPS = { max: 3, per: 3, cost: 's' };
+  const caughtFrom = n => 6 - Math.min(n || 0, COPS.per); // the lowest roll that catches him
+  // the die: from the law's secret salt and the round, so neither side can steer it
+  function copRoll(lsec, slot, at) { return 1 + (parseInt(sha256((lsec ? lsec.salt : 'x') + ':' + slot + ':' + at).slice(0, 8), 16) % 6); }
+  const copsAt = (st, s) => (st.lsec && st.lsec.at && st.lsec.at[s]) || 0;
   // ---- random numbers (seeded; the game is replayable) ----
   function rng(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function draw(st) { const r = rng(st.rs); const v = r(); st.rs = (st.rs * 1103515245 + 12345 + Math.floor(v * 1e6)) >>> 0; return v; }
@@ -121,6 +143,7 @@
       players: [], pieces: [], log: [], sightings: [], recog: 0, banks: {}, loot: 0, commits: [], plog: [], fx: { seq: 0, ev: [] }, winner: null, reason: '', reveal: null };
     st.botSeed = fmix(seed ^ 0x9E3779B9);
     const R = () => draw(st);
+    newLaw(st, o.lawSeed);
     st.pieces.push({ kind: 'j', name: 'Jesse James', tickets: { h: opts.jTickets.h, s: opts.jTickets.s, t: opts.jTickets.t, b: opts.back, f: opts.fresh } });
     const order = LAWMEN.slice(); // the lawmen ride in a fixed order and colours
     const starts = MAP.starts.law.slice(); for (let i = starts.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [starts[i], starts[j]] = [starts[j], starts[i]]; }
@@ -137,13 +160,30 @@
     if (!o.secretless) return hide(st, o.secretSeed != null ? o.secretSeed : Math.floor(Math.random() * 1e9));
     return st;
   }
+  // the law's own secret: where its hidden officers wait (never drawn or told on an outlaw's screen; see jview)
+  function newLaw(st, lawSeed) { st.lsec = { salt: sha256('law:' + (lawSeed != null ? lawSeed : st.seed * 31 + 7)).slice(0, 20), at: {} }; st.cops = { n: 0, round: 0, log: [] }; }
+  // what an outlaw (or an outlaw bot) may know of the state: everything but the law's hidden officers
+  const jview = st => { if (!st || !st.lsec) return st; const s = Object.assign({}, st); delete s.lsec; return s; };
+  // may the posse hide an officer now (the lawman whose turn it is pays)? at: a bank (or a job, in Gang v Gang)
+  function copWhy(st, pi, at, isPlace) {
+    const max = st.opts.cops == null ? COPS.max : st.opts.cops, c = st.cops || { n: 0 };
+    if (!st.lsec) return 'only the posse\'s side knows where its officers are';
+    if (!max) return 'hidden officers are off in this game';
+    if (c.n >= max) return `all ${max} officers are already hidden`;
+    if (c.round === st.slot) return 'one officer a round';
+    if (pi < 1 || pi !== st.turn) return 'only on a lawman\'s move';
+    const k = st.opts.copCost || COPS.cost; if (!(st.pieces[pi].tickets[k] > 0)) return `costs ${TICKETS[k].toLowerCase()} ticket; ${st.pieces[pi].short} has none`;
+    if (at != null) { if (at !== st.pieces[pi].pos) return `only where ${st.pieces[pi].short} stands (he leaves the officer and rides on)`; if (!isPlace(at)) return 'only in a bank (or a job) that hasn\'t been robbed'; if (copsAt(st, at) >= COPS.per) return `${COPS.per} officers are already waiting there`; }
+    return null;
+  }
+  function placeCop(st, pi, at) { const k = st.opts.copCost || COPS.cost; st.pieces[pi].tickets[k]--; st.lsec.at[at] = (st.lsec.at[at] || 0) + 1; st.cops.n++; st.cops.round = st.slot; st.cops.log.push({ slot: st.slot, piece: pi }); pushFx(st, { kind: 'cop', piece: pi, n: st.cops.n }); return st; }
   // Jesse picks his hideaway: done on Jesse's side only (online: on his own device)
   function hide(st, secretSeed) {
     st = clone(st); if (st.phase !== 'hide') return st;
     const r = rng((secretSeed >>> 0) ^ 0x9e3779b9), taken = st.pieces.slice(1).map(p => p.pos);
     const pool = MAP.starts.jesse.filter(s => !taken.includes(s));
     const pos = pool[Math.floor(r() * pool.length)];
-    const sec = { pos, seed: (secretSeed >>> 0).toString(36) + '.' + Math.floor(r() * 1e9).toString(36), path: [], needClothes: false, needHorse: false, fx: [], rs: Math.floor(r() * 1e9), spent: 0, bribes: [], hide: false, pass: null };
+    const sec = { pos, seed: (secretSeed >>> 0).toString(36) + '.' + Math.floor(r() * 1e9).toString(36), path: [], needClothes: false, needHorse: false, fx: [], rs: Math.floor(r() * 1e9), spent: 0, bribes: [], hide: false, pass: null, mount: true, horses: [] };
     const salt = saltOf(sec, 0); sec.path.push({ slot: 0, pos, salt }); st.commits.push(seal(pos, salt));
     st.secret = sec; st.phase = 'play'; st.slot = 1; st.turn = 0;
     pushFx(st, { kind: 'start' });
@@ -170,6 +210,7 @@
       if (!B.ok(at)) why = `only at ${B.where}`;
       else if (k === 'hide' && sec.hide) why = 'already paid: a friend hides you at the next show-yourself round';
       else if (k === 'hide' && !revLeft) why = 'no show-yourself rounds are left';
+      else if (k === 'horse' && !horseNeed(sec)) why = 'you already have a horse nobody knows';
       else if (have < B.cost) why = `costs ${B.cost} bag${B.cost > 1 ? 's' : ''}; you carry ${have}`;
       out.push({ kind: k, cost: B.cost, ok: !why, why });
     }
@@ -180,11 +221,21 @@
     const sec = st.secret, B = BRIBES[kind], at = sec.pos;
     sec.spent += B.cost; sec.bribes.push({ slot: st.slot, kind, at, cost: B.cost });
     if (kind === 'train' || kind === 'stage') { const m = kind === 'train' ? 't' : 's'; st.pieces[0].tickets[m]++; sec.pass = { mode: m, at }; }
-    else if (kind === 'horse') st.pieces[0].tickets.f++;
+    else if (kind === 'horse') { sec.mount = true; sec.needHorse = false; (sec.horses = sec.horses || []).push({ slot: st.slot, at, how: 'buy' }); }
     else if (kind === 'hide') sec.hide = true;
-    sec.rum = REGION[at];
+    if (!B.silent) sec.rum = REGION[at];
     return st;
   }
+  // a horse (Andy, Dec 18): at stables, on foot or on a horse the posse knows, he may steal one (free, but witnesses
+  // report it: "a horse was stolen near <town>") or buy one with a bag (a bribe nobody reports)
+  const horseNeed = sec => !sec.mount || !!sec.needHorse;
+  function stealWhy(st, sec) {
+    sec = sec || st.secret; if (!sec) return 'only his side knows';
+    if (!STOP[sec.pos].stables) return 'only at stables';
+    if (!horseNeed(sec)) return 'he already has a horse nobody knows';
+    return null;
+  }
+  function stealHorse(st) { const sec = st.secret; sec.mount = true; sec.needHorse = false; sec.stole = REGION[sec.pos]; (sec.horses = sec.horses || []).push({ slot: st.slot, at: sec.pos, how: 'steal' }); return st; }
 
   // ---- legal legs ----
   // a leg: { to, tk, via } (via: the stop a two-trail horse ride passes, 0 if none)
@@ -203,21 +254,28 @@
     if (mode === 'w') { for (const b of ADJ.h[a]) if (!occ.has(b)) out.push({ to: b, via: 0 }); }
     else if (mode === 'h') { for (const [b, vias] of H2[a]) { if (occ.has(b)) continue; const v = vias.find(x => x === 0 || !occ.has(x)); if (v != null) out.push({ to: b, via: v }); } }
     else if (mode === 's' || mode === 't') { if (!nc) for (const b of ADJ[mode][a]) if (!occ.has(b)) out.push({ to: b, via: 0 }); }
-    else if (mode === 'r') for (const b of ADJ.r[a]) if (!occ.has(b)) out.push({ to: b, via: 0 });
+    else if (mode === 'r') { if (!nc) for (const b of ADJ.r[a]) if (!occ.has(b)) out.push({ to: b, via: 0 }); } // wanted posters at the landings too
+    else if (mode === 'b') for (const b of BACK[a]) if (!occ.has(b)) out.push({ to: b, via: 0 });
     return out;
   }
   // every leg Jesse may ride now: [{to, tk, mode, via}] (tk is what the log shows: 'b' for a back trail)
-  function jesseLegs(st, from, sec) {
+  // a horse ride needs a horse (sec.mount); a train or stagecoach a ticket; a back trail one of his 2; walking and the
+  // riverboat are free. first: the kind of the first leg of a double ride (the second must make it a walk plus one other)
+  function jesseLegs(st, from, sec, first) {
     sec = sec || st.secret; const a = from || sec.pos, occ = occupied(st), T = st.pieces[0].tickets, out = [];
     // a ticket bought from the agent rides from his station this turn even while he is recognized (he was paid not to look)
     const ncFor = m => sec.needClothes && !(sec.pass && sec.pass.mode === m && sec.pass.at === a);
-    for (const mode of ['w', 'h', 's', 't']) {
-      if (mode !== 'w' && T[mode] <= 0) continue;
+    for (const mode of ['w', 'h', 's', 't', 'r', 'b']) {
+      if (mode === 'h' && !sec.mount) continue;
+      if ((mode === 's' || mode === 't' || mode === 'b') && !(T[mode] > 0)) continue;
+      if (first && !doubleOK(first, mode)) continue;
       for (const d of jLegsFrom(a, occ, T, ncFor(mode), mode)) out.push({ to: d.to, tk: mode, mode, via: d.via });
     }
-    if (T.b > 0) for (const mode of ['w', 'h', 's', 't', 'r']) for (const d of jLegsFrom(a, occ, T, ncFor(mode), mode)) out.push({ to: d.to, tk: 'b', mode, via: d.via });
     return out;
   }
+  // what a leg does to his horse: a horse ride keeps it, a back trail too (he rides or leads it); on foot, a stagecoach,
+  // a train or the riverboat, he leaves it behind
+  const keepsHorse = tk => tk === 'h' || tk === 'b';
   const isReveal = (st, slot) => st.opts.reveal.includes(slot);
   const whoseTurn = st => st.players.find(p => p.pieces.includes(st.turn));
 
@@ -232,8 +290,10 @@
       const legs = act.legs || []; if (legs.length < 1 || legs.length > 2) return 'Pick one ride, or two with fresh horses.';
       let s = clone(st);
       if (act.bribe) { const c = bribeChoices(s).find(x => x.kind === act.bribe); if (!c) return 'There is no such bribe.'; if (!c.ok) return 'Not here: ' + c.why + '.'; payBribe(s, act.bribe); }
+      if (act.steal) { const w = act.bribe === 'horse' ? 'he just bought one' : stealWhy(s); if (w) return 'No horse to steal: ' + w + '.'; stealHorse(s); }
       const T = s.pieces[0].tickets;
-      if (legs.length === 2 && (T.f <= 0 || st.slot + 1 > st.opts.rounds)) return 'No fresh horses left (or too late in the game).';
+      if (legs.length === 2 && (T.f <= 0 || st.slot + 1 > st.opts.rounds)) return 'No double rides left (or too late in the game).';
+      if (legs.length === 2 && !doubleOK(legs[0].tk, legs[1].tk)) return 'A double ride is a walk plus one other ride.';
       for (const L of legs) {
         const ok = jesseLegs(s).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk) && (x.via === (L.via || 0) || L.via == null));
         if (!ok) return 'He can\'t ride there that way.';
@@ -243,24 +303,39 @@
       }
       return null;
     }
+    if (act.t === 'cop') { const w = copWhy(st, pi, act.at, x => !!STOP[x].bank && !st.banks[x]); return w ? 'No officer: ' + w + '.' : null; }
     if (act.t === 'stay') return lawLegs(st, pi).length ? 'That rider can still move.' : null;
     const ok = lawLegs(st, pi).find(x => x.to === act.to && x.tk === act.tk && (act.via == null || x.via === act.via));
     return ok ? null : 'That rider can\'t go there that way.';
   }
   function rideJesse(st, L, dry) {
     const sec = st.secret, J = st.pieces[0], T = J.tickets, from = sec.pos, slot = st.slot;
-    if (L.tk === 'b') T.b--; else if (L.tk !== 'w') T[L.tk]--;
+    if (L.tk === 'b' || L.tk === 's' || L.tk === 't') T[L.tk]--;
     sec.pos = L.to;
     // errands first (only ending a move counts), then a robbery or a show-yourself round makes him recognized again
     const entry = { slot, tk: L.tk };
     if (sec.rum) { entry.rum = sec.rum; delete sec.rum; } // the rumour of a bribe paid before this ride
+    if (sec.stole) { entry.stole = sec.stole; delete sec.stole; } // witnesses saw a horse stolen before this ride
     sec.pass = null; // a bought ticket's pass is for the first ride from that station only
     // a hot trail (the two rides right after a robbery: the whole county is out) shows his direction for any ride but a back trail
     if (L.tk !== 'b' && (st.hot || (L.tk === 'h' && sec.needHorse))) entry.dir = dirOf(from, L.to);
     if (st.hot) { entry.hot = true; st.hot--; }
     if (sec.needClothes && STOP[L.to].store) sec.needClothes = false;
-    if (sec.needHorse && STOP[L.to].stables) sec.needHorse = false;
+    if (!keepsHorse(L.tk)) { sec.mount = false; sec.needHorse = false; } // he left his horse behind
     let rob = 0;
+    if (L.rob && STOP[L.to].bank && !st.banks[L.to] && st.lsec) { // hidden officers: the die (a 6, or wider with officers there)
+      const n = copsAt(st, L.to), roll = copRoll(st.lsec, slot, L.to);
+      if (roll >= caughtFrom(n)) {
+        st.banks[L.to] = slot; entry.rob = L.to; entry.bags = 0; entry.amb = { n, roll }; sec.pos = L.to;
+        st.log.push(entry); st.plog.push({ j: entry }); st.sightings.push({ slot, stop: L.to, why: 'rob' });
+        const salt = saltOf(sec, slot); sec.path.push({ slot, pos: L.to, salt }); st.commits.push(seal(L.to, salt));
+        if (!dry) { const e = pushFx(st, { kind: 'jesse', slot, tk: L.tk, rob: L.to, bags: 0, amb: entry.amb }); sec.fx.push({ seq: e.seq, from, to: L.to, via: L.via || 0, mode: L.mode }); }
+        st.slot++;
+        pushFx(st, { kind: 'ambush', at: L.to, n, roll });
+        return finish(st, 'posse', `Caught in the act at the bank in ${STOP[L.to].name}: ${n ? `${n} hidden officer${n > 1 ? 's were' : ' was'} waiting, and the` : 'the'} die came up ${roll}.`, 'ambush');
+      }
+      entry.roll = { n, roll };
+    }
     if (L.rob && STOP[L.to].bank && !st.banks[L.to]) {
       rob = STOP[L.to].bank; st.banks[L.to] = slot; st.loot += rob; entry.rob = L.to; entry.bags = rob;
       // Andy (Nov 29): robbing is a bigger help to the posse: the bank posts a reward (each lawman gets a stagecoach and
@@ -268,12 +343,12 @@
       st.hot = 2; entry.reward = true; for (let i = 1; i < st.pieces.length; i++) { const t = st.pieces[i].tickets; t.s++; t.t++; t.h++; }
     }
     if (isReveal(st, slot)) { if (sec.hide) { sec.hide = false; entry.hid = true; } else entry.shown = L.to; } // a friend hid him: no poster
-    if (entry.rob || entry.shown) { sec.needClothes = true; sec.needHorse = true; st.recog = slot; st.sightings.push({ slot, stop: L.to, why: entry.rob ? 'rob' : 'show' }); }
+    if (entry.rob || entry.shown) { sec.needClothes = true; sec.needHorse = !!sec.mount; st.recog = slot; st.sightings.push({ slot, stop: L.to, why: entry.rob ? 'rob' : 'show' }); }
     st.log.push(entry); st.plog.push({ j: entry });
     const salt = saltOf(sec, slot); sec.path.push({ slot, pos: L.to, salt }); st.commits.push(seal(L.to, salt));
     if (!dry) {
-      const e = pushFx(st, { kind: 'jesse', slot, tk: L.tk, dir: entry.dir, shown: entry.shown, rob: entry.rob, bags: rob });
-      if (entry.rum) e.rum = entry.rum; if (entry.hid) e.hid = true;
+      const e = pushFx(st, { kind: 'jesse', slot, tk: L.tk, dir: entry.dir, shown: entry.shown, rob: entry.rob, bags: rob, roll: entry.roll });
+      if (entry.rum) e.rum = entry.rum; if (entry.hid) e.hid = true; if (entry.stole) e.stole = entry.stole;
       sec.fx.push({ seq: e.seq, from, to: L.to, via: L.via || 0, mode: L.mode }); if (sec.fx.length > 16) sec.fx.shift();
     }
     st.slot++;
@@ -284,6 +359,7 @@
     let st = clone(st0);
     if (pi === 0) {
       if (act.bribe) { payBribe(st, act.bribe); }
+      if (act.steal) stealHorse(st);
       if (act.legs.length === 2) st.pieces[0].tickets.f--;
       for (const L of act.legs) { const ok = jesseLegs(st).find(x => x.to === L.to && x.tk === L.tk && x.mode === (L.mode || L.tk)); st = rideJesse(st, Object.assign({}, L, { mode: L.mode || L.tk, via: ok ? ok.via : (L.via || 0) })); if (st.phase === 'over') break; }
       if (act.legs.length === 2) { const ev = st.fx.ev; for (let i = ev.length - 1; i >= 0; i--) if (ev[i].kind === 'jesse') { ev[i].double = true; break; } } // on his last ride, also when it ends the game
@@ -291,10 +367,11 @@
       st.turn = 1; st.posseDone = 0;
       return advance(st);
     }
+    if (act.t === 'cop') return placeCop(st, pi, act.at); // hiding an officer doesn't use his ride
     const p = st.pieces[pi], from = p.pos;
     if (act.t === 'stay') pushFx(st, { kind: 'stay', piece: pi, at: from });
     else {
-      if (act.tk !== 'w') { p.tickets[act.tk]--; st.pieces[0].tickets[act.tk]++; } // spent tickets go to Jesse
+      if (act.tk !== 'w') p.tickets[act.tk]--; // (Andy, Dec 18: spent tickets no longer go to Jesse)
       const via = act.via != null ? act.via : (lawLegs(st0, pi).find(x => x.to === act.to && x.tk === act.tk) || {}).via || 0;
       p.pos = act.to; st.plog.push({ l: pi, to: act.to });
       pushFx(st, { kind: 'law', piece: pi, from, to: act.to, tk: act.tk, via });
@@ -339,26 +416,30 @@
     const P = st.reveal.path; if (P.length !== st.commits.length) return { ok: false, why: 'wrong number of legs' };
     for (let i = 0; i < P.length; i++) if (seal(P[i].pos, P[i].salt) !== st.commits[i]) return { ok: false, why: 'seal ' + i + ' does not match' };
     if (!MAP.starts.jesse.includes(P[0].pos)) return { ok: false, why: 'bad start' };
+    let mount = true; const bought = new Set((st.reveal.bribes || []).filter(b => b.kind === 'horse').map(b => b.slot));
     for (let i = 1; i < P.length; i++) {
       const a = P[i - 1].pos, b = P[i].pos, e = st.log[i - 1]; if (!e) return { ok: false, why: 'log too short' };
-      const can = { w: ADJ.h[a].includes(b), h: H2[a].has(b), s: ADJ.s[a].includes(b), t: ADJ.t[a].includes(b) };
-      const okLeg = e.tk === 'b' ? (can.w || can.h || can.s || can.t || ADJ.r[a].includes(b)) : can[e.tk];
+      if (e.stole) { if (!STOP[a].stables || REGION[a] !== e.stole) return { ok: false, why: 'leg ' + i + ': a horse stolen somewhere else' }; mount = true; }
+      if (bought.has(e.slot)) mount = true;
+      const can = { w: ADJ.h[a].includes(b), h: H2[a].has(b) && mount, s: ADJ.s[a].includes(b), t: ADJ.t[a].includes(b), r: ADJ.r[a].includes(b), b: BACK[a].includes(b) };
+      const okLeg = can[e.tk];
       if (!okLeg) return { ok: false, why: 'leg ' + i + ' is not a legal ride' };
+      if (!keepsHorse(e.tk)) mount = false;
       if (e.shown && e.shown !== b) return { ok: false, why: 'leg ' + i + ' showed the wrong stop' };
       if (e.rob && e.rob !== b) return { ok: false, why: 'leg ' + i + ' robbed somewhere else' };
       if (e.dir != null && dirOf(a, b) !== e.dir) return { ok: false, why: 'leg ' + i + ' direction' };
-      if (st.opts.reveal.includes(e.slot) && !e.shown && !e.hid) return { ok: false, why: 'leg ' + i + ' skipped a show-yourself round' };
+      if (st.opts.reveal.includes(e.slot) && !e.shown && !e.hid && !e.amb) return { ok: false, why: 'leg ' + i + ' skipped a show-yourself round' };
     }
     // the bribes: each paid where the trail says he stood, with a rumour naming the right town, and never more than he had
     const B = st.reveal.bribes || [], at = slot => { for (let i = P.length - 1; i >= 0; i--) if (P[i].slot < slot) return P[i].pos; return P[0].pos; };
     let spent = 0, hides = 0;
     for (const b of B) {
-      const e = st.log.find(x => x.slot === b.slot); if (!e || e.rum !== REGION[b.at]) return { ok: false, why: 'a bribe without its rumour' };
+      const e = st.log.find(x => x.slot === b.slot); if (!e || (BRIBES[b.kind] && BRIBES[b.kind].silent ? e.rum : e.rum !== REGION[b.at])) return { ok: false, why: 'a bribe without its rumour' };
       if (at(b.slot) !== b.at || !BRIBES[b.kind] || !BRIBES[b.kind].ok(b.at) || b.cost !== BRIBES[b.kind].cost) return { ok: false, why: 'a bribe paid in the wrong place' };
       spent += b.cost; const robbed = st.log.filter(x => x.slot < b.slot && x.bags).reduce((t, x) => t + x.bags, 0); if (spent > robbed) return { ok: false, why: 'spent bags he did not have' };
       if (b.kind === 'hide') hides++;
     }
-    if (st.log.filter(e => e.rum).length !== B.length) return { ok: false, why: 'a rumour without a bribe' };
+    if (st.log.filter(e => e.rum).length !== B.filter(b => !(BRIBES[b.kind] && BRIBES[b.kind].silent)).length) return { ok: false, why: 'a rumour without a bribe' };
     if (st.log.filter(e => e.hid).length > hides) return { ok: false, why: 'hidden without paying' };
     if (spent !== (st.reveal.spent || 0) || (st.carried != null && st.carried !== st.loot - spent)) return { ok: false, why: 'the bags do not add up' };
     if (st.how === 'escape' && st.loot - spent < st.opts.lootGoal) return { ok: false, why: 'escaped without the loot' };
@@ -368,21 +449,29 @@
   // ---- what the posse can know: the set of (stop, needs clothes, needs horse) he could be in ----
   // folded from st.plog (public): the start, every lawman move, every travel-log entry. Cached per game and length.
   const PCACHE = new Map();
-  const enc = (s, nc, nh) => s * 4 + (nc ? 2 : 0) + (nh ? 1 : 0);
-  function stepEntry(states, occ, e) {
+  // one travel-log entry, folded into the set of states he could be in. buy: he may have had a bag to buy a horse with
+  // (a bought horse is never reported, so from any stables he may be on a fresh horse nobody knows)
+  function stepEntry(states, occ, e, buy) {
     const out = new Set(), noT = { h: 1, s: 1, t: 1, b: 1 };
+    const pre = new Set();
     for (const x of states) {
-      const a = x >> 2, nc = !!(x & 2), nh = !!(x & 1);
+      const a = sOf(x), nc = ncOf(x), nh = nhOf(x), m = mOf(x), need = !m || nh;
       if (e.rum && REGION[a] !== e.rum) continue; // a rumour: he paid a bribe near that town before this ride
-      const modes = e.tk === 'b' ? ['w', 'h', 's', 't', 'r'] : [e.tk];
-      if (e.tk === 'h' && !e.hot && (e.dir != null) !== nh) continue; // a known horse shows its direction; a stolen one doesn't
+      if (e.stole) { if (STOP[a].stables && need && REGION[a] === e.stole) pre.add(enc(a, nc, false, true)); continue; } // witnesses: a horse stolen near that town
+      pre.add(x);
+      if (buy && STOP[a].stables && need) pre.add(enc(a, nc, false, true));
+    }
+    for (const x of pre) {
+      const a = sOf(x), nc = ncOf(x), nh = nhOf(x), m = mOf(x);
+      if (e.tk === 'h' && !m) continue;
+      if (e.tk === 'h' && !e.hot && (e.dir != null) !== nh) continue; // a known horse shows its direction; a fresh one doesn't
       // after a rumour he may have bought a ticket from the agent here: that kind rides even while recognized
-      const ncm = m => nc && !(e.rum && ((m === 't' && STOP[a].rail) || (m === 's' && STOP[a].stage)));
-      for (const m of modes) for (const d of jLegsFrom(a, occ, noT, ncm(m), m)) {
+      const ncm = md => nc && !(e.rum && ((md === 't' && STOP[a].rail) || (md === 's' && STOP[a].stage)));
+      for (const d of jLegsFrom(a, occ, noT, ncm(e.tk), e.tk)) {
         if (e.dir != null && dirOf(a, d.to) !== e.dir) continue; // a known horse, or a hot trail after a robbery
-        const b = d.to; let nc2 = nc && !STOP[b].store, nh2 = nh && !STOP[b].stables;
-        if (e.shown || e.rob) { if (b !== (e.shown || e.rob)) continue; nc2 = true; nh2 = true; }
-        out.add(enc(b, nc2, nh2));
+        const b = d.to, m2 = keepsHorse(e.tk) && m; let nc2 = nc && !STOP[b].store, nh2 = m2 && nh;
+        if (e.shown || e.rob) { if (b !== (e.shown || e.rob)) continue; nc2 = true; nh2 = m2; }
+        out.add(enc(b, nc2, nh2, m2));
       }
     }
     return out;
@@ -392,38 +481,54 @@
     if (PCACHE.has(key)) return PCACHE.get(key);
     let i = L - 1, base = null;
     for (; i > 0; i--) { const k2 = st.gid + ':' + i + ':' + JSON.stringify(st.plog[i - 1]); if (PCACHE.has(k2)) { base = PCACHE.get(k2); break; } }
-    let states, occ;
-    if (!base) { occ = st.plog[0].init.slice(); states = new Set(MAP.starts.jesse.filter(s => !occ.includes(s)).map(s => enc(s, false, false))); i = 1; }
-    else { states = base.states; occ = base.occ.slice(); }
+    let states, occ, bags;
+    if (!base) { occ = st.plog[0].init.slice(); states = new Set(MAP.starts.jesse.filter(s => !occ.includes(s)).map(s => enc(s, false, false, true))); i = 1; bags = 0; }
+    else { states = base.states; occ = base.occ.slice(); bags = base.bags || 0; }
     for (; i < L; i++) {
       const ev = st.plog[i];
-      if (ev.j) states = stepEntry(states, new Set(occ), ev.j);
-      else if (ev.l) { occ[ev.l - 1] = ev.to; const s2 = new Set(); for (const x of states) if ((x >> 2) !== ev.to) s2.add(x); states = s2; }
-      const res = { states, occ: occ.slice() };
+      if (ev.j) { if (ev.j.rum) bags--; states = stepEntry(states, new Set(occ), ev.j, bags > 0 && st.opts.bribes !== false); if (ev.j.bags) bags += ev.j.bags; }
+      else if (ev.l) { occ[ev.l - 1] = ev.to; const s2 = new Set(); for (const x of states) if (sOf(x) !== ev.to) s2.add(x); states = s2; }
+      const res = { states, occ: occ.slice(), bags };
       if (PCACHE.size > 20000) PCACHE.clear();
       PCACHE.set(st.gid + ':' + (i + 1) + ':' + JSON.stringify(ev), res);
     }
-    return PCACHE.get(key) || { states, occ };
+    return PCACHE.get(key) || { states, occ, bags };
   }
   // stops he could be on, with a weight each (sums to 1)
   function possible(st) {
     const { states } = possibleStates(st), w = new Map();
-    for (const x of states) w.set(x >> 2, (w.get(x >> 2) || 0) + 1);
+    for (const x of states) w.set(sOf(x), (w.get(sOf(x)) || 0) + 1);
     const n = states.size || 1; for (const [k, v] of w) w.set(k, v / n);
     return w;
   }
   // could he still be recognized (as far as the posse knows)? share of his possible states that still need an errand
-  function recogGuess(st) { const { states } = possibleStates(st); let c = 0, h = 0; for (const x of states) { if (x & 2) c++; if (x & 1) h++; } const n = states.size || 1; return { clothes: c / n, horse: h / n }; }
+  function recogGuess(st) { const { states } = possibleStates(st); let c = 0, h = 0, m = 0; for (const x of states) { if (ncOf(x)) c++; if (nhOf(x)) h++; if (mOf(x)) m++; } const n = states.size || 1; return { clothes: c / n, horse: h / n, mounted: m / n }; }
 
   // ---- bots ----
   function botAction(st, pi) {
-    if (pi === 0) return jesseBot(st);
-    return lawBot(fog(st), pi); // a lawman bot only ever sees the public state
+    if (pi === 0) return jesseBot(jview(st)); // Jesse's bot never sees the posse's hidden officers
+    return lawBot(fog(st), pi); // a lawman bot only ever sees the public state (and the posse's own officers)
+  }
+  // the posse bot's officer: in the open bank the posse's reckoning says he's most likely to come for, when he could
+  // be near one (and the lawman has a stagecoach ticket to spare)
+  function lawCop(st, pi, P) {
+    if (copWhy(st, pi, null) || st.slot < 2) return null;
+    const me = st.pieces[pi], k = st.opts.copCost || COPS.cost; if (me.tickets[k] < 3) return null;
+    const cm = carryMax(st), nearGoal = cm >= st.opts.lootGoal - 1;
+    let best = null, bs = 0;
+    for (const b of [me.pos]) {
+      if (!STOP[b].bank || st.banks[b] || copsAt(st, b) >= COPS.per) continue;
+      let w = 0; for (const [x, p] of P) { const d = D[x][b]; if (d <= 2) w += p * (d === 0 ? 1 : d === 1 ? 0.8 : 0.35); }
+      w *= STOP[b].bank >= 2 ? 1.3 : 1; if (nearGoal) w *= 1.3; w /= 1 + copsAt(st, b);
+      if (w > bs) { bs = w; best = b; }
+    }
+    return best != null && bs > 0.06 ? { t: 'cop', at: best } : null;
   }
   function persOf(st, pi) { const p = st.players.find(q => q.pieces.includes(pi)); return PERSONAS[p && p.persona] || PERSONAS[pi === 0 ? 'fox' : 'tracker']; }
   function lawBot(st, pi) {
     const legs = lawLegs(st, pi); if (!legs.length) return { t: 'stay' };
     const P = possible(st), pers = persOf(st, pi), me = st.pieces[pi], R = rng(((st.botSeed | 0) ^ (pi * 7919) ^ st.slot * 104729) >>> 0);
+    { const c = lawCop(st, pi, P); if (c) return c; }
     const others = st.pieces.filter((p, i) => i > 0 && i !== pi).map(p => p.pos);
     const many = P.size > 18, nextReveal = st.opts.reveal.find(r => r >= st.slot) || 99, toReveal = nextReveal - st.slot;
     const left = st.opts.rounds - st.slot + 1;
@@ -434,7 +539,7 @@
     const reachOf = (pos, T) => { const r = new Set(ADJ.h[pos]); if (T.h > 0) for (const x of H2[pos].keys()) r.add(x); if (T.s > 0) for (const x of ADJ.s[pos]) r.add(x); if (T.t > 0) for (const x of ADJ.t[pos]) r.add(x); r.add(pos); return r; };
     const Rothers = new Set(); st.pieces.forEach((p, i) => { if (i > 0 && i !== pi) for (const x of reachOf(p.pos, p.tickets)) Rothers.add(x); });
     const Pl = [...P.entries()];
-    const succ = Pl.map(([x]) => { const o = new Set(ADJ.h[x]); if (J.h > 0) for (const y of H2[x].keys()) o.add(y); if (guess.clothes < 0.95) { if (J.s > 0) for (const y of ADJ.s[x]) o.add(y); if (J.t > 0) for (const y of ADJ.t[x]) o.add(y); } if (J.b > 0) for (const y of ADJ.r[x]) o.add(y); return [...o]; });
+    const succ = Pl.map(([x]) => { const o = new Set(ADJ.h[x]); if (guess.mounted > 0.05 || STOP[x].stables) for (const y of H2[x].keys()) o.add(y); if (guess.clothes < 0.95) { if (J.s > 0) for (const y of ADJ.s[x]) o.add(y); if (J.t > 0) for (const y of ADJ.t[x]) o.add(y); for (const y of ADJ.r[x]) o.add(y); } if (J.b > 0) for (const y of BACK[x]) o.add(y); return [...o]; });
     const big = Pl.length > 110;
     let best = null, bs = -1e9;
     for (const L of legs) {
@@ -466,7 +571,7 @@
   // what one more log entry would leave the posse knowing (how many stops he could be on)
   function spreadAfter(st, entry, statesNow) {
     const occ = new Set(st.pieces.slice(1).map(p => p.pos));
-    const s2 = stepEntry(statesNow, occ, entry), stops = new Set(); for (const x of s2) stops.add(x >> 2); return stops.size;
+    const s2 = stepEntry(statesNow, occ, entry, (possibleStates(st).bags || 0) > 0), stops = new Set(); for (const x of s2) stops.add(sOf(x)); return stops.size;
   }
   function jesseBot(st0) {
     const pers = persOf(st0, 0);
@@ -490,20 +595,25 @@
       // how lost the posse stays: the log entry this leg writes (a friend's hiding place keeps a show-yourself round quiet)
       if (!isReveal(s0, slot) || s0.secret.hide) {
         const e = { slot, tk: L.tk }; if (L.tk !== 'b' && (s0.hot || (L.tk === 'h' && s0.secret.needHorse))) e.dir = dirOf(s0.secret.pos, b); if (s0.hot) e.hot = true;
-        if (s0.secret.rum) e.rum = s0.secret.rum;
+        if (s0.secret.rum) e.rum = s0.secret.rum; if (s0.secret.stole) e.stole = s0.secret.stole;
         if (L.rob) e.rob = b;
         if (!L.rob) { const k = JSON.stringify(e); let n = spreadMemo.get(k); if (n == null) { n = spreadAfter(s0, e, statesNow); spreadMemo.set(k, n); } sc += Math.log2(1 + n) * 5 * pers.hide; }
       }
       // tickets
-      if (L.tk === 'b') sc -= (isReveal(s0, slot) && !s0.secret.hide ? 30 : 6) * (T.b <= 1 ? 2 : 1) + (L.mode === 'r' ? -2 : 0);
-      else if (L.tk === 'h') sc -= 1;
+      if (L.tk === 'b') sc -= (isReveal(s0, slot) && !s0.secret.hide ? 30 : 6) * (T.b <= 1 ? 2 : 1);
       else if (L.tk === 's' || L.tk === 't') sc -= T[L.tk] <= 1 ? 3 : 0.5;
+      // his horse: leaving it costs him the two-trail rides until he finds stables (more when none is near)
+      if (s0.secret.mount && !keepsHorse(L.tk)) { let sd = 9; for (const x of STABLES) sd = Math.min(sd, DW[b][x]); sc -= HORSE_W * (1 + Math.min(sd, 4) * 0.5); }
+      if (!s0.secret.mount && !keepsHorse(L.tk) && STOP[b].stables) sc += 2;
       // errands
       if (s0.secret.needClothes && STOP[b].store) sc += 9;
       if (s0.secret.needHorse && STOP[b].stables) sc += 7;
       // loot and the getaway
       const bank = L.rob ? STOP[b].bank : 0;
-      if (L.rob) { const safe = Math.min(md, 4); sc += bank * 14 * pers.greed * (safe >= 3 ? 1 : safe === 2 ? 0.45 : 0.05) * (danger ? 0.1 : 1) + (have < goal && have + bank >= goal ? 10 * pers.greed : 0) + 0 - 8; }
+      if (L.rob) { const safe = Math.min(md, 4); sc += bank * 14 * pers.greed * (safe >= 3 ? 1 : safe === 2 ? 0.45 : 0.05) * (danger ? 0.1 : 1) + (have < goal && have + bank >= goal ? 10 * pers.greed : 0) + 0 - 8;
+        // the die: a 6 catches him, wider with officers the posse may have hidden there (he knows how many, not where)
+        const openB = BANKS.filter(x => !s0.banks[x]).length || 1, guessN = Math.min(COPS.per, (s0.cops ? s0.cops.n : 0) * 2.2 / openB);
+        sc -= (1 + guessN) / 6 * AMBUSH_W * (2 - Math.min(pers.greed, 1.5)); }
       if (canEscape || (L.rob && have + bank >= goal)) {
         let hd = 9; for (const h of HIDEOUTS) hd = Math.min(hd, D[b][h]);
         const pull = out || (L.rob && have + bank >= aim) ? 8 : 2.5;
@@ -528,16 +638,18 @@
       const justSeen = st.recog === st.slot - 1;
       if (T.f > 0 && st.slot + 1 <= st.opts.rounds && (threatened || (justSeen && R() < 0.5))) {
         let b2 = null, s2b = -1e9;
-        const firsts = opts1.filter(L => L.tk !== 'b' || T.b > 1).sort(() => R() - 0.5).slice(0, 40);
+        const firsts = opts1.slice().sort(() => R() - 0.5).slice(0, 40);
         for (const L1 of firsts) {
           const s1 = rideJesse(clone(st), Object.assign({}, L1), true); if (s1.phase === 'over') continue;
-          for (const L2 of jesseLegs(s1)) { const sc = legScore(s1, L2, true) - (L2.tk === 'b' && L1.tk === 'b' ? 8 : 0); if (sc > s2b) { s2b = sc; b2 = [L1, L2]; } }
+          for (const L2 of jesseLegs(s1, null, null, L1.tk)) { const sc = legScore(s1, L2, true); if (sc > s2b) { s2b = sc; b2 = [L1, L2]; } }
         }
         if (b2 && s2b - 25 > bs) { best = { legs: b2 }; bs = s2b - 25; }
       }
       return { best, bs };
     }
     let { best, bs } = decide(st0);
+    // a horse: steal one at stables (free, but witnesses name the town nearest) when he's on foot or his horse is known
+    if (!stealWhy(st0)) { const s2 = stealHorse(clone(st0)), r = decide(s2); if (r.best && r.bs - STEAL_W > bs) { bs = r.bs - STEAL_W; best = Object.assign({ steal: true }, r.best); } }
     // bribes: worth a bag only when the ride it buys is clearly better than the best ride without it. A bag he keeps
     // counts toward his rank and the hideout, so the price grows when it would drop him under the 3 bags or his aim.
     if (st0.opts.bribes !== false) {
@@ -546,14 +658,15 @@
         if (!c.ok) continue;
         if (c.kind === 'hide' && !isReveal(st0, st0.slot)) continue; // a hiding place pays off at a show-yourself round
         if ((c.kind === 'train' || c.kind === 'stage') && !st0.secret.needClothes && st0.pieces[0].tickets[c.kind === 'train' ? 't' : 's'] > 0) continue;
-        if (c.kind === 'horse' && !((reach.get(best && best.legs[best.legs.length - 1].to) || 0) > 0)) continue;
+        if (c.kind === 'horse' && st0.secret.mount && !st0.secret.needHorse) continue;
         const after = have - c.cost, price = c.cost * (6 + 5 * pers.greed) + (have >= goal && after < goal ? 30 : 0) + (have >= aim && after < aim ? 12 * pers.greed : 0);
         const sb = payBribe(clone(st0), c.kind), r = decide(sb);
-        if (r.best && r.bs - price > bs) { bs = r.bs - price; best = Object.assign({ bribe: c.kind }, r.best); }
+        if (r.best && r.bs - price > bs) { bs = r.bs - price; best = Object.assign({ bribe: c.kind }, r.best); delete best.steal; }
       }
     }
     const act = { t: 'ride', legs: best.legs.map(L => ({ to: L.to, tk: L.tk, mode: L.mode, via: L.via, rob: !!L.rob })) };
     if (best.bribe) act.bribe = best.bribe;
+    if (best.steal) act.steal = true;
     return act;
   }
 
@@ -566,6 +679,7 @@
   const dryLeg = (st, L) => rideJesse(clone(st), Object.assign({ mode: L.tk }, L), true);
   const dryBribe = (st, kind) => payBribe(clone(st), kind);
   const regionStops = t => { const o = []; for (let a = 1; a <= NS; a++) if (REGION[a] === t) o.push(a); return o; };
-  const JJ = { stepEntry, RANKS, rankOf, nextRank, BRIBES, BRIBE_KINDS, REGION, regionStops, carried, carryMax, rumours, bribeChoices, dryBribe, jLegsFrom, draw, fmix, enc, occupied, dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
+  const tuneBots = o => { if (o.horse != null) HORSE_W = o.horse; if (o.steal != null) STEAL_W = o.steal; if (o.ambush != null) AMBUSH_W = o.ambush; };
+  const JJ = { tuneBots, BACK, TOWNS, STABLES, doubleOK, keepsHorse, sOf, ncOf, nhOf, mOf, COPS, caughtFrom, copRoll, copsAt, copWhy, placeCop, newLaw, jview, stealWhy, stealHorse, horseNeed, stepEntry, RANKS, rankOf, nextRank, BRIBES, BRIBE_KINDS, REGION, regionStops, carried, carryMax, rumours, bribeChoices, dryBribe, jLegsFrom, draw, fmix, enc, occupied, dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = JJ; else root.JJ = JJ;
 })(typeof window !== 'undefined' ? window : globalThis);
