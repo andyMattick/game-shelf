@@ -11,8 +11,8 @@ const URL = require('./serve.js').url, TURNS = +process.argv[2] || 40;
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   let fails = 0, checks = 0; const errs = [];
-  for (const mode of ['bots', 'device']) {
-    const p = await b.newPage({ viewport: { width: 844, height: 390 } }); p.on('pageerror', e => errs.push(e.message));
+  for (const mode of (process.env.MODE ? [process.env.MODE] : ['bots', 'device'])) {
+    const p = await b.newPage({ viewport: { width: 844, height: 390 } }); p.on('pageerror', e => { errs.push(e.message); if (errs.length < 3) console.log('PAGEERR', mode, (e.stack || '').split('\n').slice(0, 4).join(' | ')); });
     await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: true, l: true, g: true, gl: true })); window.JJ_TEST_SPEED = 0.05; localStorage.setItem('jj:fast', 'true'); }); await p.reload(); await sleep(300);
     await p.evaluate(m => { const players = m === 'bots' ? [{ name: 'You', side: 'j' }, { name: 'Younger bot', side: 'j', bot: true }, { name: 'Law', side: 'l', bot: true }] : [{ name: 'Ann', side: 'j' }, { name: 'Ben', side: 'j' }, { name: 'Law', side: 'l', bot: true }]; __jj.startLocal({ gm: 'gang', rivals: true, players, short: true, label: 'noleak' }); }, mode);
     let turns = 0; if (process.env.V) console.log(mode, 'started');

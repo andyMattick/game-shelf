@@ -573,6 +573,10 @@
         gidSeen = g; st = s; lastSeq = s.fx.seq; lastG = s.secret && s.secret.gfx ? s.secret.gfx.seq : 0; queue.length = 0; cur = null; for (const k in anim) delete anim[k]; syncDisp(); return;
       }
       const old = st; st = s;
+      // never keep drawing a rider this screen may not see (Andy, Dec 18, rule F): the other side's, or a rival gang's,
+      // even while the previous screen's beats are still in the queue (a one-device hand-over)
+      if (GG()) { const sec = isJesseView() ? s.secret : null; for (let r = 0; r < 6; r++) if (!sec || (sec.masked && sec.masked.includes(r))) { disp[100 + r] = null; delete anim[100 + r]; } }
+      else if (!isJesseView() && !s.reveal) { disp[0] = null; delete anim[0]; }
       if (view.side == null) { queue.length = 0; cur = null; for (const k in anim) delete anim[k]; seqHL = null; return; } // the curtain: hold what's missed for whoever comes next
       if (!GG() && view.side === 'j' && s.secret && disp[0] == null) { const pend = s.secret.fx.find(x => x.seq > lastSeq); disp[0] = pend ? pend.from : s.secret.pos; }
       // the gang's own orders (only its own screen has them): this round's, in order, before the round's public beat
@@ -935,6 +939,19 @@
         let y0 = top[1] - h - 2; for (let k = 0; k < 4 && !free(mid[0] - w / 2, y0, mid[0] + w / 2, y0 + h); k++) y0 -= h + 2;
         tagsOut.push({ i, name, x: mid[0] - w / 2, y: y0, w, h, cx: mid[0] });
       }
+      // back trails (Andy, Dec 18): the outlaw's own secret trails to the 3 towns nearest him, dotted in ink, with a 🌲 and
+      // the town's name; drawn only on an outlaw's screen (the posse never sees one)
+      if (ui.backTrails && isJesseView() && SP[ui.backTrails.from]) {
+        const bt = ui.backTrails, [x0, z0] = SP[bt.from];
+        for (const to of bt.to) {
+          const [x1, z1] = SP[to], pts = []; for (let k = 0; k <= 14; k++) { const f = k / 14, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, bow = Math.sin(f * Math.PI) * 0.12; const q = project([x + bow * (z1 - z0), gY(x + bow * (z1 - z0), z - bow * (x1 - x0)) + 0.06, z - bow * (x1 - x0)]); if (q) pts.push(q); }
+          if (pts.length < 2) continue;
+          ctx.save(); ctx.setLineDash(bt.on ? [7, 5] : [4, 5]); ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(255,244,214,.75)'; ctx.lineWidth = bt.on ? 6.5 : 4.5; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+          ctx.strokeStyle = '#1d1a16'; ctx.lineWidth = bt.on ? 3.5 : 2.2; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); ctx.restore();
+          const m = pts[Math.floor(pts.length / 2)]; if (bt.on && !small2) { ctx.font = `800 12px ${FONT}`; const tx = '🌲 back trail', w = ctx.measureText(tx).width + 12; if (free(m[0] - w / 2, m[1] - 9, m[0] + w / 2, m[1] + 9)) { plate(m[0], m[1], w, 18, '#2b2620', 'rgba(255,240,200,.9)'); ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, m[0], m[1] + 1); } }
+        }
+      }
       // places (Andy, Dec 18: no numbers, every place by name). Lit stops (where you can ride), the target, the hover and
       // the last sighting get a name badge in the travel colour; if a badge would sit on another it moves aside with a
       // short leader line. Every other stop is a small pin (red where he could be), and names come in as you zoom: town
@@ -1010,19 +1027,6 @@
         for (const k of [0, 0.33]) { const b = (a + k) % 1; ctx.globalAlpha = (1 - b) * 0.95; ctx.lineWidth = 4; ctx.strokeStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(p[0], p[1], 10 + 46 * b, 0, TAU); ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 12 + 46 * b, 0, TAU); ctx.stroke(); }
         ctx.globalAlpha = 1; }
       // last seen: a tag over the ring
-      // back trails (Andy, Dec 18): the outlaw's own secret trails to the 3 towns nearest him, dotted in ink, with a 🌲 and
-      // the town's name; drawn only on an outlaw's screen (the posse never sees one)
-      if (ui.backTrails && isJesseView() && SP[ui.backTrails.from]) {
-        const bt = ui.backTrails, [x0, z0] = SP[bt.from];
-        for (const to of bt.to) {
-          const [x1, z1] = SP[to], pts = []; for (let k = 0; k <= 14; k++) { const f = k / 14, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, bow = Math.sin(f * Math.PI) * 0.12; const q = project([x + bow * (z1 - z0), gY(x + bow * (z1 - z0), z - bow * (x1 - x0)) + 0.06, z - bow * (x1 - x0)]); if (q) pts.push(q); }
-          if (pts.length < 2) continue;
-          ctx.save(); ctx.setLineDash(bt.on ? [7, 5] : [4, 5]); ctx.lineCap = 'round';
-          ctx.strokeStyle = 'rgba(255,244,214,.75)'; ctx.lineWidth = bt.on ? 6.5 : 4.5; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
-          ctx.strokeStyle = '#1d1a16'; ctx.lineWidth = bt.on ? 3.5 : 2.2; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); ctx.restore();
-          const m = pts[Math.floor(pts.length / 2)]; if (bt.on || !small2) { ctx.font = `800 12px ${FONT}`; const tx = '🌲 back trail', w = ctx.measureText(tx).width + 12; if (free(m[0] - w / 2, m[1] - 9, m[0] + w / 2, m[1] + 9)) { plate(m[0], m[1], w, 18, '#2b2620', 'rgba(255,240,200,.9)'); ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, m[0], m[1] + 1); } }
-        }
-      }
       // the posse's own hidden officers (never on an outlaw's screen): a small badge on the bank or job
       if (ui.cops && !isJesseView()) for (const sid of Object.keys(ui.cops)) { const k = ui.cops[sid]; if (!(k > 0) || !SP[+sid]) continue; const [x0, z0] = SP[+sid], q = project([x0 - 0.3, gY(x0, z0) + 0.7, z0 + 0.2]); if (!q) continue; const tx = `🕵 ${k}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(tx).width + 12; plate(q[0], q[1], w, 20, '#26334a', '#cfe0ff'); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q[0], q[1] + 1); }
       if (ui.lastSeen && !isJesseView()) { const [x, z] = SP[ui.lastSeen], p = project([x, gY(x, z) + 0.6, z]); if (p) { const txt = ui.lastSeenText || 'Last seen'; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 34; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(150,30,20,.94)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }

@@ -10,7 +10,7 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(tag + ': ' + e.message));
     const clear = () => p.evaluate(() => { const o = { bubbles: true, pointerType: 'touch', clientX: 1, clientY: 1 }; document.body.dispatchEvent(new PointerEvent('pointerdown', o)); document.body.dispatchEvent(new PointerEvent('pointerup', o)); const t = document.querySelector('#tipBox'); if (t) t.classList.add('hidden'); if (document.activeElement) document.activeElement.blur(); });
-    const shot = async (name, keep) => { if (!keep) await clear(); await sleep(400); await p.screenshot({ path: OUT + `${name}-${tag}.jpg`, quality: 82 }); console.log(tag, name); };
+    const shot = async (name, keep) => { if (!keep) { await clear(); await sleep(900); await clear(); } await sleep(400); await p.screenshot({ path: OUT + `${name}-${tag}.jpg`, quality: 82 }); console.log(tag, name); };
     const idle = () => p.waitForFunction(() => { const g = __jj.S.game; return g && g.phase === 'play' && !__jj.R.busy() && __jj.canAct(); }, null, { timeout: 120000, polling: 200 });
     const quiet = () => p.evaluate(() => { __jj.endTour(); const g0 = __jj.S.game; if (g0) localStorage.setItem('jj:tricks', JSON.stringify({ gid: g0.gid, list: ['back', 'fresh', 'river', 'bank', 'hideout', 'band', 'job', 'stash', 'ticket', 'last'] })); document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()); localStorage.setItem('jj:coach', 'false'); });
     const fresh = async () => { await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: true, l: true, g: true, gl: true })); localStorage.setItem('jj:wanted:c', 'true'); localStorage.setItem('jj:wanted:g', 'true'); window.JJ_TEST_SPEED = 0.3; }); await p.reload(); await sleep(400); };
@@ -47,14 +47,14 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     // ---- the posse ----
     await fresh(); await p.tap('#sidePick [data-s=l]'); await p.tap('#startBots'); await idle(); await quiet(); await p.evaluate(() => __jj.refresh());
     await shot('named-spaces-map');
-    await p.evaluate(() => { for (let i = 0; i < 6; i++) __jj.R._debug && __jj.R.zoom ? __jj.R.zoom(1.25) : 0; }); 
     await p.evaluate(() => { const b2 = document.querySelector('#copBtn'); if (b2) b2.scrollIntoView(); }); await shot('hidden-cops-posse-button');
     await p.tap('#copBtn'); await sleep(500); await shot('hidden-cops-posse-sheet');
-    await p.evaluate(() => { const b2 = document.querySelector('[data-cop]'); if (b2) b2.click(); }); await sleep(1500); await shot('hidden-cops-posse-placed');
+    await p.evaluate(() => { const b2 = document.querySelector('[data-cop]'); if (b2) { window.__copAt = +b2.dataset.cop; b2.click(); } }); await sleep(1800); await p.evaluate(() => { if (window.__copAt) __jj.R.flyTo(window.__copAt, 1.6); }); await sleep(1500); await shot('hidden-cops-posse-placed');
     // a back trail on the posse's screen: Jesse (a bot) takes one; nothing is drawn, only a black square in the log
     await p.evaluate(() => { const g = __jj.S.game; g.turn = 0; const JJ = __jj.JJ, occ = g.pieces.slice(1).map(x => x.pos), to = JJ.BACK[g.secret.pos].find(x => !occ.includes(x)); __jj.commit(0, { t: 'ride', legs: [{ to, tk: 'b', mode: 'b' }] }, true); });
     await sleep(2500); await idle().catch(() => {}); await quiet(); await sleep(500); await shot('back-trail-posse-view');
-    await p.tap('#logBtn').catch(() => {}); await sleep(700); await shot('reports-log');
+    await p.tap('#logBtn').catch(() => {}); await sleep(700); await shot('reports-log', true);
+    await p.evaluate(() => { const b2 = [...document.querySelectorAll('#overlayRoot button, #sideLog button')].find(x => /Game log/.test(x.textContent)); if (b2) b2.click(); }); await sleep(600); await shot('reports-game-log', true);
     // ---- rival gangs (Gang v Gang) vs bots: your gang's screen ----
     await fresh(); await p.tap('#modePick [data-g=gang]').catch(() => {}); await sleep(200); await p.tap('#rivalPick [data-r=rivals]').catch(() => {}); await sleep(200); await p.tap('#startBots');
     await p.waitForFunction(() => { const g = __jj.S.game; return g && g.phase === 'play' && !__jj.R.busy() && __jj.canAct(); }, null, { timeout: 120000, polling: 300 }).catch(() => {}); await quiet(); await p.evaluate(() => __jj.refresh());

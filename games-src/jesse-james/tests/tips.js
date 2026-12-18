@@ -74,7 +74,7 @@ async function run(kind, side, url) {
     if (side === 'jesse') {
       ok(await waitFor(p, () => { const n = document.querySelector('.trickNote.on'); return n && n.dataset.id === 'back'; }, null, 8000), `${tag}: the first trick note points at Back trail`);
       const nt = await p.evaluate(() => { const n = document.querySelector('.trickNote'), a = document.getElementById('backBtn'); const r = n.getBoundingClientRect(), q = a.getBoundingClientRect(); return { text: n.textContent, pe: getComputedStyle(n).pointerEvents, hi: a.classList.contains('noteHi'), near: Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) < 200, inside: r.left >= 0 && r.right <= innerWidth + .5 && r.top >= 0 && r.bottom <= innerHeight + .5 }; });
-      ok(/hide how you travelled/i.test(nt.text) && /riverboat/.test(nt.text), `${tag}: the note says what a back trail does: "${nt.text.slice(9, 120)}…"`);
+      ok(/secret trail/i.test(nt.text) && /3 towns nearest/.test(nt.text), `${tag}: the note says what a back trail does: "${nt.text.slice(9, 120)}…"`);
       ok(nt.pe === 'none' && nt.hi && nt.near && nt.inside, `${tag}: the note sits by the button, on screen, lights it, and lets taps through`);
       await p.screenshot({ path: SHOT(`${tag}-1-first-trick`), type: 'jpeg', quality: 82 });
       // a tap on Fresh horses goes straight through the note and works
@@ -83,7 +83,7 @@ async function run(kind, side, url) {
       ok(await waitFor(p, () => !document.querySelector('.trickNote.on') || document.querySelector('.trickNote.on').dataset.id !== 'back', null, 3000), `${tag}: the tap closed the note`);
       ok(await waitFor(p, () => { const n = document.querySelector('.trickNote.on'); return n && n.dataset.id === 'fresh'; }, null, 6000), `${tag}: then the Fresh horses note, one at a time`);
       const fn = await p.evaluate(() => (document.querySelector('.trickNote') || {}).textContent || '');
-      ok(/ride twice this turn/i.test(fn), `${tag}: the Fresh horses note says what it does`);
+      ok(/two rides this turn, one on foot/i.test(fn), `${tag}: the Double ride note says what it does`);
       if (touch) await tapAt(p, '#freshBtn'); else { await p.click('#freshBtn'); await sleep(250); } // off again
       ok(await waitFor(p, () => !document.querySelector('.trickNote.on'), null, 3000), `${tag}: the note closed`);
       ok(await p.evaluate(() => JSON.parse(localStorage.getItem('jj:tricks')).list.join(',').includes('back,fresh')), `${tag}: each note shows once a chase`);
@@ -95,7 +95,7 @@ async function run(kind, side, url) {
     report(tag, `my move (${side})`, await audit(p, ['#game']));
     if (side === 'jesse') {
       const sub = await p.evaluate(() => [...document.querySelectorAll('#backBtn small, #freshBtn small')].map(e => e.textContent));
-      ok(/hide how you ride/i.test(sub[0]) && /ride twice/i.test(sub[1]), `${tag}: the buttons say it themselves: "${sub.join('" / "')}"`);
+      ok(/secret trail/i.test(sub[0]) && /on foot \+ one other/i.test(sub[1]), `${tag}: the buttons say it themselves: "${sub.join('" / "')}"`);
       const why = await p.evaluate(() => { const g = window.__jj.S.game, T = g.pieces[0].tickets, keep = [T.b, g.slot]; T.b = 0; window.__jj.S.vCache = null; window.__jj.refresh(); const a = document.getElementById('backBtn'); const r1 = { off: a.classList.contains('off'), why: a.dataset.why, sub: a.querySelector('small').textContent }; g.slot = g.opts.rounds; window.__jj.S.vCache = null; window.__jj.refresh(); const f = document.getElementById('freshBtn'); const r2 = { off: f.classList.contains('off'), why: f.dataset.why, sub: f.querySelector('small').textContent }; g.slot = keep[1]; window.__jj.S.vCache = null; window.__jj.refresh(); return { r1, r2, keep: keep[0] }; });
       ok(why.r1.off && /no back trails left/i.test(why.r1.why) && why.r1.sub === 'None left', `${tag}: greyed Back trail says why: "${why.r1.sub}" / "${why.r1.why}"`);
       ok(why.r2.off && /last round/i.test(why.r2.why) && /last round/i.test(why.r2.sub), `${tag}: greyed Fresh horses says why: "${why.r2.sub}"`);
@@ -112,11 +112,11 @@ async function run(kind, side, url) {
       await p.hover(tgt); await sleep(500);
       const t = await tipState(p);
       ok(t.vis && t.inside && t.fs >= 14, `${tag}: hover ${tgt}: a styled tip, on screen, ${t.fs}px`);
-      if (side === 'jesse') ok(/hide how you travelled/i.test(t.text) && /riverboat/i.test(t.text) && /posse sees/i.test(t.text), `${tag}: the tip says what it does and what the posse sees`);
+      if (side === 'jesse') ok(/3 nearest towns/i.test(t.text) && /posse never sees/i.test(t.text), `${tag}: the tip says what it does and what the posse sees`);
       ok(await p.evaluate(s => !document.querySelector(s).getAttribute('title'), tgt), `${tag}: no slow bare title on it`);
       await p.screenshot({ path: SHOT(`${tag}-2-hover`), type: 'jpeg', quality: 82 });
       await p.mouse.move(5, 300); await sleep(300); ok(!(await tipState(p)).vis, `${tag}: moving away hides it`);
-      if (side === 'jesse') { await p.hover('#freshBtn'); await sleep(500); const f = await tipState(p); ok(/ride twice this turn/i.test(f.text) && /two rounds of your log/i.test(f.text), `${tag}: hover Fresh horses: "${f.text.slice(0, 90)}…"`); await p.mouse.move(5, 300); }
+      if (side === 'jesse') { await p.hover('#freshBtn'); await sleep(500); const f = await tipState(p); ok(/one on foot and one other/i.test(f.text) && /two rounds of your log/i.test(f.text), `${tag}: hover Fresh horses: "${f.text.slice(0, 90)}…"`); await p.mouse.move(5, 300); }
     } else {
       await longPress(p, cdp, tgt);
       const t = await tipState(p);
@@ -129,7 +129,7 @@ async function run(kind, side, url) {
       await tapAt(p, '#helpBtn');
       const hs = await p.evaluate(() => { const s = document.querySelector('.helpSheet'); return s ? { text: s.textContent, rows: s.querySelectorAll('.hrow').length } : null; });
       ok(!!hs && hs.rows >= 10, `${tag}: ? lists every button on the screen (${hs ? hs.rows : 0} rows)`);
-      if (side === 'jesse') ok(hs && /Back trail/.test(hs.text) && /Fresh horses/.test(hs.text) && /riverboat/.test(hs.text), `${tag}: the ? sheet explains Back trail and Fresh horses`);
+      if (side === 'jesse') ok(hs && /Back trail/.test(hs.text) && /Double ride/.test(hs.text), `${tag}: the ? sheet explains Back trail and Fresh horses`);
       else ok(hs && /tickets/i.test(hs.text) && /travel log/i.test(hs.text), `${tag}: the ? sheet explains the tickets and the travel log`);
       await p.screenshot({ path: SHOT(`${tag}-4-help-sheet`), type: 'jpeg', quality: 82 });
       await p.$eval('.helpSheet [data-close]', e => e.click()); await sleep(200);
