@@ -26,7 +26,7 @@ const front=b=>G.free(b.cx,b.y+b.h+30,'car');
 G.gate=()=>{if(G.gateAt)return G.gateAt;const r=G.nearestRoad(W/2,TS*4,0,500);G.gateAt={x:r.x,y:r.y,ang:r.ang};return G.gateAt};
 const _res=G.resolve;G.resolve=to=>{const M=G.M,p=G.P[0];
   if(to==='crypt'&&M.crypt)return front(M.crypt);if(to==='manor'&&(M.manor||M.castle))return front(M.manor||M.castle);if(to==='cathedral'&&M.cathedral)return front(M.cathedral);
-  if(to==='gate'){const g=G.gate();return{x:g.x,y:g.y}}if(to==='far')return G.nearestRoad(p.x,p.y,1300,1900);
+  if(to==='gate'){const g=G.gate();return{x:g.x,y:g.y}}if(to==='far')return G.nearestRoad(p.x,p.y,2400,3600);
   if(to==='crypt'||to==='manor')return _res('warehouse');if(to==='cathedral')return _res('tower');return _res(to)};
 
 /* ---------- monster factions ---------- */
@@ -286,6 +286,8 @@ const drawNav=(vp,p)=>{if(!p.id)G.navDir=null;if(!G.M||p.room||p.cut||p.dead||G.
   let best=null,bo=1e9,clear=0;for(const R of[76,62,92,48,108,126,146]){const x=P0.x+Math.cos(a)*R,y=P0.y+Math.sin(a)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;const o=ov(x,y,touch?24:20);if(o===0){best={x,y};clear=1;break}if(o<bo){bo=o;best={x,y}}}
   /* everything in front is covered (a Done card or the quest line): put it just behind the rider, still pointing the way */
   if(!clear)for(const R of[56,72,90]){const x=P0.x-Math.cos(a)*R,y=P0.y-Math.sin(a)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;if(ov(x,y,touch?24:20)===0){best={x,y};break}}
+  /* Dec 18, 2026: still covered (a Done card above, the pill below): try beside the rider before giving up */
+  if(!clear&&ov(best.x,best.y,touch?24:20)>0)for(const R of[64,84])for(const sd of[1,-1]){const x=P0.x+Math.cos(a+sd*1.57)*R,y=P0.y+Math.sin(a+sd*1.57)*R;if(x<vp.x+24||x>vp.x+vp.w-24||y<vp.y+24||y>vp.y+vp.h-24)continue;if(ov(x,y,touch?24:20)===0){best={x,y};clear=1;break}}
   if(!best)best={x:P0.x+Math.cos(a)*76,y:P0.y+Math.sin(a)*76};
   const sz=touch?1.25:1,pul=1+Math.sin(t*6)*.07;c.save();c.translate(best.x,best.y);c.rotate(a);c.scale(sz*pul,sz*pul);
   c.shadowColor='rgba(0,0,0,.55)';c.shadowBlur=6;c.fillStyle=g.col||GOLDC;c.strokeStyle='#120c06';c.lineWidth=4;c.lineJoin='round';/* a plain arrow (head and shaft) reads the right way at any angle; a dart shape looked like it pointed sideways */c.beginPath();c.moveTo(27,0);c.lineTo(4,-17);c.lineTo(4,-6.5);c.lineTo(-20,-6.5);c.lineTo(-20,6.5);c.lineTo(4,6.5);c.lineTo(4,17);c.closePath();c.stroke();c.shadowBlur=0;c.fill();

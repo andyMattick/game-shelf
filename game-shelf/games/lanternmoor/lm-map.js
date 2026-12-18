@@ -73,6 +73,7 @@ css.textContent = `#kmap{position:fixed;inset:0;z-index:60;background:#2b1e12;di
 #kmCard .act button,#kmDrawer button.go{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #5a3e1e;font:800 15px Inter,sans-serif;background:#c8952a;color:#2a1808;cursor:pointer}#kmCard .act button.n{background:#e6d2a2;color:#3a2614}
 #kmDrawer{max-height:55vh;overflow:auto}#kmDrawer h4{margin:0 0 8px;font:700 16px Cinzel,Georgia,serif;color:#6a2a14}#kmDrawer label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;border-bottom:1px solid rgba(62,42,22,.18)}
 #kmDrawer input{width:22px;height:22px;accent-color:#8a5410}#kmDrawer .lg{display:grid;grid-template-columns:30px 1fr;gap:6px 8px;font-size:13.5px;align-items:center}#kmDrawer .lg span:nth-child(odd){font-size:18px;text-align:center}
+#kmDrawer .lg2{grid-template-columns:48px 1fr;gap:4px 10px;font-size:14px}#kmDrawer .lg2 span{font-size:14px!important;text-align:left!important}#kmDrawer .lg2 canvas{position:static!important;display:block!important;width:48px!important;height:48px!important;inset:auto!important;transform:none!important}
 @media (orientation:landscape) and (max-height:500px){#kmGo{bottom:14px}#kmZoom{top:60px}#kmTop{top:6px;right:336px}#kmTitle{padding:5px 12px;font-size:16px}#kmTitle small{font-size:12px}#kmBot{top:6px;bottom:auto;left:auto;right:8px;flex-wrap:nowrap}#kmBot .kb{height:46px}#kmCard,#kmDrawer{left:auto;right:74px;bottom:10px;width:400px;max-height:72vh}}`;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'kmap';
@@ -323,7 +324,55 @@ const filters = () => { hideCard(); if (drawer.style.display === 'block' && draw
   drawer.innerHTML = '<h4>Show on the map</h4>' + Object.keys(CATS).map(k => `<label><input type="checkbox" data-c="${k}" ${filt[k] === 1 || (filt[k] !== 0 && DEFCAT[k]) ? 'checked' : ''}> ${CATS[k][0]} ${esc(CATS[k][1])}${DEFCAT[k] ? '' : ' <small style="color:#6a5440">(off: shown when zoomed in)</small>'}</label>`).join('') + '<div style="margin-top:10px"><button class="go" id="kmFD">Done</button></div>';
   drawer.style.display = 'block'; drawer.querySelectorAll('[data-c]').forEach(e => e.onchange = () => { filt[e.dataset.c] = e.checked ? 1 : 0; try { localStorage.setItem('lanternmoor.kmapFilt', JSON.stringify(filt)); } catch (x) { } }); $('kmFD').onclick = () => { drawer.style.display = 'none'; }; };
 const LEG = [['🎯', 'Your quest target, and the dotted line to it'], ['★', 'Main quest notice (gold)'], ['★', 'The glowing gold star ("next"): where to go next. The step is written at the top'], ['🔔', 'Bell tokens: "quest" (gold ring, story) or "job" (teal ring, a quick paid job)'], ['⚪', 'Ring colours: gold = quest, teal = job, grey = other places (shops, halls, finds, leaps: shown in Filters or when you zoom in, with a one-word name)'], ['②', "'2 here': several places close together. Tap to list them, or zoom in"], ['🧍', 'You: the little figure in the red cloak'], ['🏰', 'Small pictures: the castle, cathedral, market, wharf, mill, Watch House and tavern'], ['☰', 'Shops, halls and the rest show when you zoom in (or turn them on in Filters)'], ['👑', 'A group\'s post or hall (its crest)'], ['🛒', 'Shops: 🥖 🕯️ 🌿 ⚒️ 🍲 🎨'], ['⚖️', 'The Watch impound yard'], ['🗝', 'Your secret hideout (once found)'], ['🏠', 'Your hideout and stable'], ['🐎', 'Travel: Coaching Inn, ferry, King\'s Road'], ['✎', 'District names in faint pencil, drawn paler: not visited yet. A faint pencil town on the kingdom map: not visited yet'], ['🔒', 'A realm that isn\'t open yet (grey, with a red wax seal)'], ['🏳', 'Banners and lantern glow: a freed realm'], ['🐉✓', 'Its dragon is beaten (a crossed-out dragon)'], ['═', 'The King\'s Road, with milestones and bridges'], ['⛵', 'Coastal ferry (dashed, over the sea)'], ['🦅', 'Griffin flights from where you are (dotted)'], ['🛤', 'The King\'s Road ring, the town wall and its gates (zoomed in)']];
-const legend = () => { hideCard(); if (drawer.style.display === 'block' && drawer._k === 'l') { drawer.style.display = 'none'; return; } drawer._k = 'l'; drawer.innerHTML = '<h4>Legend</h4><div class="lg">' + LEG.map(([a, b]) => `<span>${a}</span><span>${esc(b)}</span>`).join('') + '</div><div style="margin-top:10px"><button class="go" id="kmLD">Close</button></div>'; drawer.style.display = 'block'; $('kmLD').onclick = () => { drawer.style.display = 'none'; }; };
+/* Dec 18, 2026 (suggestion #13, "add a legend for what the icons mean"): the legend draws the map's own symbols (the
+   same medallions, star, figure, landmarks and lines as the map), so each one can be matched by eye, not an emoji
+   that looks nothing like it. Two parts: the town map, then the kingdom map. */
+const LEGT = [
+  ['next', 'Next: where to go now. The step is written in the top bar'],
+  ['quest', 'Gold ring: quests (the ★ main quest\'s giver and the clan story bells)'],
+  ['job', 'Teal ring: side quests and paid jobs'],
+  ['other', 'Grey ring: other places: shops, halls, finds. Zoom in or use Filters'],
+  ['many', 'Several places together: tap to list them'],
+  ['you', 'You, facing the way you are going'],
+  ['route', 'The way to your target, along the roads'],
+  ['lm', 'Landmarks: castle, cathedral, market, wharf, mill, Watch House, tavern'],
+  ['hall', 'A group\'s banner post or hall: jobs and gear'],
+  ['home', 'Your hideout: stable, bed (save), Grand Quest Map'],
+  ['boat', 'Boats, piers and the ferry'] ];
+const LEGK = [
+  ['road', 'The King\'s Road between the realms'],
+  ['sea', 'Coastal ferry (over the sea)'],
+  ['fly', 'Griffin flights'],
+  ['lock', 'Not open yet: a red wax seal'],
+  ['free', 'Freed realm: banners and lantern glow'],
+  ['pencil', 'Not visited yet: drawn in faint pencil'] ];
+const legIcon = (c, k, t) => { const x = 24, y = 24;
+  const tok = (i, n) => token(c, x, y, 15, i, n || 1, 0, t);
+  if (k === 'next') return tok({ big: 1, ic: '★' });
+  if (k === 'quest') return tok({ ic: '🔔', cat: 'story' });
+  if (k === 'job') return tok({ ic: '🔔', col: '#4cc4b4' });
+  if (k === 'other') return tok({ ic: '🥖', cat: 'shops' });
+  if (k === 'many') return tok({ ic: '🔔', cat: 'story' }, 3);
+  if (k === 'you') return youFigure(c, x, y - 6, -.6, t);
+  if (k === 'hall') return tok({ ic: '👑', cat: 'story', label: 'hall' });
+  if (k === 'home') return tok({ ic: '🏠', cat: 'home' });
+  if (k === 'boat') return tok({ ic: '⚓', cat: 'travel' });
+  if (k === 'lm') return G.kmArt.landmark(c, 'castle', x, y + 6, 34);
+  c.save(); c.lineCap = 'round';
+  if (k === 'route') { c.strokeStyle = INK; c.lineWidth = 6; c.beginPath(); c.moveTo(4, 36); c.lineTo(44, 12); c.stroke(); c.strokeStyle = GOLDC; c.lineWidth = 3.4; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(4, 36); c.lineTo(44, 12); c.stroke(); }
+  if (k === 'road') { c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.moveTo(4, 32); c.quadraticCurveTo(24, 10, 44, 20); c.stroke(); c.strokeStyle = '#efe2c0'; c.lineWidth = 4; c.stroke(); c.strokeStyle = 'rgba(62,42,22,.6)'; c.lineWidth = 1; c.setLineDash([4, 4]); c.stroke(); }
+  if (k === 'sea') { c.fillStyle = '#a9c8cf'; c.fillRect(2, 8, 44, 32); c.strokeStyle = INK; c.lineWidth = 1.6; c.setLineDash([6, 5]); c.beginPath(); c.moveTo(4, 34); c.quadraticCurveTo(24, 14, 44, 24); c.stroke(); }
+  if (k === 'fly') { c.strokeStyle = '#8a5410'; c.lineWidth = 2; c.setLineDash([1.5, 5]); c.beginPath(); c.moveTo(4, 38); c.quadraticCurveTo(24, -4, 44, 30); c.stroke(); }
+  if (k === 'lock') { c.fillStyle = '#a8282a'; c.beginPath(); for (let q = 0; q < 14; q++) { const a = q / 14 * TAU, rr = q % 2 ? 13 : 15; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.strokeStyle = '#5a1012'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 8.5, 0, TAU); c.stroke(); c.fillStyle = '#f0c8a8'; c.font = 'bold 11px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('L', x, y + 1); }
+  if (k === 'free') { G.kmArt.landmark(c, 'castle', x, y + 8, 30); c.fillStyle = '#b8452a'; c.fillRect(x + 6, y - 18, 10, 6); c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + 6, y - 18); c.lineTo(x + 6, y - 6); c.stroke(); const g = c.createRadialGradient(x, y, 2, x, y, 22); g.addColorStop(0, 'rgba(255,214,110,.5)'); g.addColorStop(1, 'rgba(255,214,110,0)'); c.fillStyle = g; c.fillRect(0, 0, 48, 48); }
+  if (k === 'pencil') { c.globalAlpha = .45; G.kmArt.landmark(c, 'castle', x, y + 6, 32); c.globalAlpha = 1; c.fillStyle = 'rgba(62,42,22,.7)'; c.font = 'bold 16px Georgia,serif'; c.textAlign = 'center'; c.fillText('?', x + 14, y - 8); }
+  c.restore(); };
+const legend = () => { hideCard(); if (drawer.style.display === 'block' && drawer._k === 'l') { drawer.style.display = 'none'; return; } drawer._k = 'l';
+  const rows = L => L.map(([k, txt]) => `<canvas width="96" height="96" data-lg="${k}"></canvas><span>${esc(txt)}</span>`).join('');
+  drawer.innerHTML = '<h4>Legend: the town map</h4><div class="lg lg2">' + rows(LEGT) + '</div><h4 style="margin-top:12px">The kingdom map</h4><div class="lg lg2">' + rows(LEGK) + '</div><div style="margin-top:10px"><button class="go" id="kmLD">Close</button></div>';
+  drawer.style.display = 'block'; const t = performance.now() / 1000;
+  drawer.querySelectorAll('canvas[data-lg]').forEach(cv2 => { const c = cv2.getContext('2d'); c.scale(2, 2); try { legIcon(c, cv2.dataset.lg, t); } catch (e) { /* a symbol that can't draw leaves its row as text */ } });
+  $('kmLD').onclick = () => { drawer.style.display = 'none'; }; };
 /* ---------- input: drag, pinch, wheel, tap ---------- */
 const pts = new Map(); let downAt = 0, moved = 0, pinch = null;
 cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { } pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) { downAt = performance.now(); moved = 0; } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: hyp(a.x - b.x, a.y - b.y), z: cam.z, m: toK((a.x + b.x) / 2, (a.y + b.y) / 2) }; } });

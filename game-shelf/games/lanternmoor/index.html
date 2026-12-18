@@ -81,7 +81,7 @@ label.set{display:flex;justify-content:space-between;align-items:center;padding:
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="data.js?v=4"></script>
-<script src="progress.js?v=3"></script>
+<script src="progress.js?v=4"></script>
 <div class="hud" id="hud" style="display:none">
   <div class="box cityb"><div class="city" id="hCity">Thornwick</div><div class="sub" id="hClock">10:00</div></div>
   <div class="score"><div class="box"><span class="pts" id="hPts">0</span><span class="sub" id="hTarget"> / 200,000</span><span class="mult" id="hMult">x1</span><span class="sub" id="hLives" style="margin-left:10px"></span><div class="bar"><i id="hBar" style="width:0"></i></div></div><div class="box wanted" id="hWanted" title="Notoriety"><div class="wtop"><span class="wl">NOTORIETY</span><span class="wstars" id="wStars"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="wbar"><i id="wHeat"></i></div><div class="wst" id="wSt">NOT WANTED</div></div></div>
@@ -236,10 +236,10 @@ function build(D){const R=rng(D.seed),t=new Uint8Array(N*N),pal=Object.assign({}
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const rx=x%PER<2,ry=y%PER<2;t[y*N+x]=rx||ry?ROAD:(x%PER===2||x%PER===9||y%PER===2||y%PER===9)?WALK:GR}
   const water=new Set();(D.water||[]).forEach(w=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){let inW=false;
     if(w.row!=null)inW=y>=w.row*PER+2&&y<=w.row*PER+9;if(w.col!=null)inW=x>=w.col*PER+2&&x<=w.col*PER+9;if(w.sea)inW=x>=SEA;
-    if(!inW)continue;const r=at(x,y);if(w.sea){t[y*N+x]=x===SEA?SAND:WATER;continue}t[y*N+x]=r===ROAD?BRIDGE:WATER}
+    if(!inW)continue;const r=at(x,y);if(w.sea){/* Dec 18, 2026 (suggestion #16): a river that reaches the beach keeps its mouth open to the sea */t[y*N+x]=x===SEA&&r!==WATER&&r!==BRIDGE?SAND:WATER;continue}t[y*N+x]=r===ROAD?BRIDGE:WATER}
     for(let j=0;j<NB;j++)for(let i=0;i<NB;i++){if(w.row===j||w.col===i||(w.sea&&i===NB-1))water.add(i+','+j)}});
   /* sea: piers on the old road rows */
-  if((D.water||[]).some(w=>w.sea))for(let k=0;k<NB;k++)for(let x=SEA+1;x<SEA+6;x++){set(x,k*PER+5,DOCK);set(x,k*PER+4,x<SEA+4?DOCK:WATER)}
+  if((D.water||[]).some(w=>w.sea))for(let k=0;k<NB;k++)if(!(D.water||[]).some(w=>w.row===k))for(let x=SEA+1;x<SEA+6;x++){set(x,k*PER+5,DOCK);set(x,k*PER+4,x<SEA+4?DOCK:WATER)}
   /* blocks */
   const blocks=[];for(let j=0;j<NB;j++)for(let i=0;i<NB;i++)if(!water.has(i+','+j))blocks.push([i,j]);
   for(let k=blocks.length-1;k>0;k--){const m=R()*(k+1)|0;[blocks[k],blocks[m]]=[blocks[m],blocks[k]]}
@@ -599,7 +599,7 @@ G.big=(t,sub,col,dur)=>{const b={t,sub,col:col||'#f0c040',life:dur||2.6,age:0};G
   G.msgs=(G.msgs||[]).filter(m=>!G.repeatsBig(m.t));G.mq=(G.mq||[]).filter(m=>!G.repeatsBig(m.t))};
 /* tiles + collision incl. the drawbridge */
 G.tile=(x,y)=>TC.tileAt(G.M,x,y);
-G.dbAt=(x,y)=>{const d=G.db;if(!d||d.lift<.25)return false;const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return tx>=d.x0&&tx<=d.x1&&ty>=d.y0&&ty<=d.y1};
+G.dbAt=(x,y)=>{const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return(G.dbs||[]).some(d=>d.lift>=.25&&tx>=d.x0&&tx<=d.x1&&ty>=d.y0&&ty<=d.y1)};
 G.solid=(x,y,mode)=>{if(x<2||y<2||x>W-2||y>W-2)return true;if(mode==='air')return false;const v=G.tile(x,y);
   if(mode==='boat')return!(v===T.WATER||v===T.BRIDGE||v===T.DOCK&&false);if(mode==='hover')return v===T.BLD||v<0;
   if(G.dbAt(x,y))return true;if(G.barriers)for(const b of G.barriers)if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return true;return v===T.BLD||v===T.WATER};
@@ -759,7 +759,7 @@ G.spawnTraffic=()=>{const want=G.set.traffic;let n=G.vehs.filter(v=>v.ai==='lane
     const v=G.mkVeh(c.t,c.x,c.y,c.ang,c);v.ai='lane';v.col=c.col;n++}};
 /* ---------------- flow fields (path toward a target over open tiles) ---------------- */
 G.field=(tx,ty,mode)=>{const f=new Int16Array(N*N).fill(-1),q=new Int32Array(N*N);let h=0,t=0;const sx=clamp(Math.floor(tx/TS),0,N-1),sy=clamp(Math.floor(ty/TS),0,N-1);f[sy*N+sx]=0;q[t++]=sy*N+sx;
-  const M=G.M,ok=i=>{const v=M.t[i];if(mode==='boat')return v===T.WATER||v===T.BRIDGE;if(v===T.BLD||v===T.WATER)return false;const x=i%N,y=i/N|0;if(G.db&&G.db.lift>.25&&x>=G.db.x0&&x<=G.db.x1&&y>=G.db.y0&&y<=G.db.y1)return false;return true};
+  const M=G.M,ok=i=>{const v=M.t[i];if(mode==='boat')return v===T.WATER||v===T.BRIDGE;if(v===T.BLD||v===T.WATER)return false;const x=i%N,y=i/N|0;if((G.dbs||[]).some(d=>d.lift>.25&&x>=d.x0&&x<=d.x1&&y>=d.y0&&y<=d.y1))return false;return true};
   while(h<t){const i=q[h++],x=i%N,y=i/N|0;for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];if(nx<0||ny<0||nx>=N||ny>=N)continue;const j=ny*N+nx;if(f[j]>=0||!ok(j))continue;f[j]=f[i]+1+(TC.isRoadV(M.t[j])?0:1);q[t++]=j}}return f};
 G.flowStep=(f,x,y,look)=>{let tx=Math.floor(x/TS),ty=Math.floor(y/TS);for(let s=0;s<(look||2);s++){let best=-1,bv=f[ty*N+tx]<0?1e9:f[ty*N+tx];for(let d=0;d<4;d++){const nx=tx+DX[d],ny=ty+DY[d];if(nx<0||ny<0||nx>=N||ny>=N)continue;const v=f[ny*N+nx];if(v>=0&&v<bv){bv=v;best=d}}if(best<0)break;tx+=DX[best];ty+=DY[best]}return{x:(tx+.5)*TS,y:(ty+.5)*TS}};
 /* AI driver toward a point (with unstick) */
@@ -846,20 +846,25 @@ G.collect=(p,pk)=>{const S=G.S;pk.gone=1;pk.rt=60;G.sfx.coin();
   else if(pk.k==='cash'){G.award(pk.v||800,pk);G.onCash&&G.onCash(pk)}
   else if(pk.k==='item'){G.onItem&&G.onItem(pk)}};
 /* ---------------- drawbridge ---------------- */
-G.setupBridge=C=>{G.db=null;G.barriers=null;G.blockers=[];const rw=(C.D.water||[]).find(w=>w.row!=null);G.riverY=rw?(rw.row*PER+5.5)*TS:null;if(!C.drawbridge||!rw)return;
-  const ix=2,x0=ix*PER,y0=rw.row*PER+2,y1=rw.row*PER+9;if(G.M.t[(y0+3)*N+x0]!==T.BRIDGE)return;G.db={x0,x1:x0+1,y0,y1,lift:0,gate:0,st:'down',t:0,cx:(x0+1)*TS,cy:(y0+y1+1)/2*TS}};
-G.stepBridge=dt=>{const d=G.db;if(!d)return;const boats=G.vehs.filter(v=>VT[v.t].water&&!v.wreck&&Math.abs(v.y-G.riverY)<TS*4.5&&Math.abs(v.x-d.cx)<(v.ai==='river'?520:300));
+G.setupBridge=C=>{G.db=null;G.dbs=[];G.barriers=null;G.blockers=[];const rw=(C.D.water||[]).find(w=>w.row!=null);G.riverY=rw?(rw.row*PER+5.5)*TS:null;if(!rw)return;
+  const y0=rw.row*PER+2,y1=rw.row*PER+9,mk=(ix,name)=>{const x0=ix*PER;if(G.M.t[(y0+3)*N+x0]!==T.BRIDGE)return null;const d={x0,x1:x0+1,y0,y1,lift:0,gate:0,st:'down',t:0,cx:(x0+1)*TS,cy:(y0+y1+1)/2*TS,name};G.dbs.push(d);return d};
+  if(C.drawbridge)G.db=mk(2,'Castle drawbridge');
+  /* Dec 18, 2026 (suggestions #15/#16): where the river meets the sea, the last bridge before the beach is a harbour
+     drawbridge, so a rowboat can come in from the sea and go out again */
+  if((C.D.water||[]).some(w=>w.sea)){const NBk=Math.floor((N-2)/PER),SEAx=(NBk-1)*PER+2;mk(Math.floor((SEAx-1)/PER),'Harbour drawbridge')}};
+G.stepBridge=dt=>{const bl=[];for(const d of G.dbs||[]){stepOne(d,dt);bl.push(...d.bl)}G.blockers=bl};
+const stepOne=(d,dt)=>{const boats=G.vehs.filter(v=>VT[v.t].water&&!v.wreck&&Math.abs(v.y-G.riverY)<TS*4.5&&Math.abs(v.x-d.cx)<(v.ai==='river'?520:300));
   const need=boats.length>0,onBridge=G.vehs.some(v=>v.x>d.x0*TS-6&&v.x<(d.x1+1)*TS+6&&v.y>d.y0*TS-10&&v.y<(d.y1+1)*TS+10&&!VT[v.t].water&&!VT[v.t].air)||G.P.some(p=>!p.veh&&!p.dead&&p.x>d.x0*TS&&p.x<(d.x1+1)*TS&&p.y>d.y0*TS&&p.y<(d.y1+1)*TS);
-  if(d.st==='down'&&need){d.st='closing';G.msg('Drawbridge lifting - gates closing','#f08a24',2)}
+  if(d.st==='down'&&need){d.st='closing';if(G.P.some(p=>hyp(p.x-d.cx,p.y-d.cy)<900))G.msg((d.name||'Drawbridge')+' lifting - gates closing','#f08a24',2)}
   if(d.st==='closing'){d.gate=Math.min(1,d.gate+dt*.8);if(d.gate>=1&&!onBridge)d.st='lifting'}
   if(d.st==='lifting'){d.lift=Math.min(1,d.lift+dt*.4);if(d.lift>=1)d.st='up'}
   if(d.st==='up'&&!need){d.t+=dt;if(d.t>1.5){d.st='lowering';d.t=0}}else if(d.st==='up')d.t=0;
   if(d.st==='lowering'){d.lift=Math.max(0,d.lift-dt*.4);if(d.lift<=0)d.st='opening'}
   if(d.st==='opening'){d.gate=Math.max(0,d.gate-dt*.8);if(d.gate<=0)d.st='down'}
-  const xs=(d.x0+.5)*TS,xn=(d.x1+.5)*TS;G.blockers=d.gate>.3?[{x:xs,y:(d.y0-2.4)*TS,r:12},{x:xs,y:(d.y0+.4)*TS,r:12},{x:xn,y:(d.y1+.6)*TS,r:12},{x:xn,y:(d.y1+3.4)*TS,r:12}]:[]};
+  const xs=(d.x0+.5)*TS,xn=(d.x1+.5)*TS;d.bl=d.gate>.3?[{x:xs,y:(d.y0-2.4)*TS,r:12},{x:xs,y:(d.y0+.4)*TS,r:12},{x:xn,y:(d.y1+.6)*TS,r:12},{x:xn,y:(d.y1+3.4)*TS,r:12}]:[]};
 /* river traffic: boats that trigger the bridge */
 G.stepRiver=dt=>{if(G.riverY==null)return;let rb=G.vehs.filter(v=>v.ai==='river');if(rb.length<1&&(G.riverT=(G.riverT||8)-dt)<=0){G.riverT=25;const east=R()<.5;const b=G.mkVeh(pick(['boat','boat','polboat']),east?TS*2:W-TS*12,G.riverY+(R()-.5)*30,east?0:Math.PI,{ai:'river',dir:east?1:-1});}
-  for(const b of rb){const d=G.db;let sp=110;if(d&&d.lift<.95){const ahead=(d.cx-b.x)*b.dir;if(ahead>0&&ahead<200)sp=0}b.spd+=(sp-b.spd)*Math.min(1,dt*2);b.x+=b.dir*b.spd*dt;b.y+=(G.riverY+Math.sin(G.time*.5+b.id)*20-b.y)*dt;b.vx=b.dir*b.spd;b.vy=0;b.ang=b.dir>0?0:Math.PI;
+  for(const b of rb){let sp=110;for(const d of G.dbs||[])if(d.lift<.95){const ahead=(d.cx-b.x)*b.dir;if(ahead>0&&ahead<200)sp=0}b.spd+=(sp-b.spd)*Math.min(1,dt*2);b.x+=b.dir*b.spd*dt;b.y+=(G.riverY+Math.sin(G.time*.5+b.id)*20-b.y)*dt;b.vx=b.dir*b.spd;b.vy=0;b.ang=b.dir>0?0:Math.PI;
     if(R()<.5)G.parts.push({x:b.x-b.dir*20,y:b.y,vx:(R()-.5)*20,vy:(R()-.5)*20,life:1,max:1,col:'rgba(255,255,255,.55)',sz:5,wake:1});if(b.x<0||b.x>W-TS*9&&b.dir>0||b.x<TS&&b.dir<0)b.gone=1}};
 /* ---------------- burning, wrecks, bodies, particles ---------------- */
 G.stepFx=dt=>{for(const v of G.vehs){if(v.burn>0){v.burn-=dt;G.dmgVeh(v,dt*6,null);if(R()<.4)G.parts.push({x:v.x+(R()-.5)*14,y:v.y+(R()-.5)*10,vx:0,vy:-30,life:.4,max:.4,col:VT[v.t].water||VT[v.t].air?pick(['#f08a24','#f0c040']):pick(['#d8c8a8','#efe6d2']),sz:6,smoke:1})}
@@ -983,9 +988,16 @@ const DRIVEIN={paint:'spray',wash:'wash',tow:'crush',garage:'store'};
 G.setupPlaces=()=>{const M=G.M;G.places=[];for(const k in M.places){const q=M.places[k];if(!q.b)continue;const b=q.b;
     G.places.push({k,b,door:{x:b.cx,y:b.y+b.h},foot:{x:b.cx-24,y:b.y+b.h-4,w:48,h:20},drive:{x:b.cx-44,y:b.y+b.h-6,w:88,h:34},out:{x:b.cx,y:b.y+b.h+46},label:TC.SIGN[k]?TC.SIGN[k][1]:k})}
   /* ferry terminal + highway on-ramp */
-  const C=G.city;G.ferry=null;if(C.ferry&&M.docks.length){const d=M.docks[0];const f=G.free(d.lx,d.ly,'foot');G.ferry={x:f.x,y:f.y}}
+  const C=G.city;G.ferry=null;if(C.ferry&&M.docks.length){const d=M.docks[0];let f=G.free(d.lx,d.ly,'foot');
+    /* Dec 18, 2026 (suggestion #15): the ferry stop stood on the rowboat's own pier, so ✋ by the boat opened the ferry card
+       and the boat could never be boarded. The stop now stands a few steps along the shore from the boat. */
+    const ax=Math.sign(Math.round((d.lx-d.x)/TS)),ay=Math.sign(Math.round((d.ly-d.y)/TS));spot:for(const k of[3,-3,4,-4,5,-5,2,-2])for(const i of[1,2,0]){const x=d.lx+ay*k*TS+ax*i*TS,y=d.ly+ax*k*TS+ay*i*TS,v=G.tile(x,y);if(!G.solid(x,y,'foot')&&v!==T.BRIDGE&&v!==T.WATER&&hyp(x-d.x,y-d.y)>110){f={x,y};break spot}}G.ferry={x:f.x,y:f.y}}
   G.hwy={x:24*TS,y:TS};G.markers=[{k:'hwy',x:G.hwy.x,y:G.hwy.y,label:'HIGHWAY',sub:C.road}];if(G.ferry)G.markers.push({k:'ferry',x:G.ferry.x,y:G.ferry.y,label:'FERRY'});G.acts=G.actSpots()};
 G.placeOf=k=>G.places.find(p=>p.k===k);
+/* first time in a boat in a realm with a river: say where it goes (#16) */
+let toldBoat=0;const _evB=G.enterVeh;G.enterVeh=(p,v)=>{_evB(p,v);if(!toldBoat&&p.veh===v&&VT[v.t].water&&G.riverY!=null&&(G.dbs||[]).length){toldBoat=1;G.msg('🚣 Row the river right through town and out to the sea. The drawbridges lift when a boat comes','#7ec4e0',5)}};
+/* a free boat right here wins over the ferry stop (#15) */
+G.boatCloser=(p,md)=>G.vehs.some(v=>VT[v.t].water&&v.ai==='park'&&!v.wreck&&!G.P.some(q=>q.veh===v)&&hyp(v.x-p.x,v.y-p.y)-VT[v.t].len/2<Math.min(60,md+10));
 const inR=(o,r)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h;
 /* ---------------- world triggers ---------------- */
 G.stepPlaces=dt=>{for(const p of G.P){if(p.dead||p.room||p.cut)continue;p.doorCD=(p.doorCD||0)-dt;if(p.doorCD>0)continue;
@@ -996,7 +1008,7 @@ G.stepPlaces=dt=>{for(const p of G.P){if(p.dead||p.room||p.cut)continue;p.doorCD
     for(const m of G.markers)if(m.k==='hwy'&&hyp(v.x-m.x,v.y-m.y)<50){p.doorCD=3;G.travelMenu('highway',p)}}
   else{for(const pl of G.places){if(inR(p,pl.foot)&&WALKIN[pl.k]){G.enterRoom(p,pl);break}}}}};
 G.useWorld=p=>{for(const pl of G.places){if(hyp(p.x-pl.door.x,p.y-pl.door.y)<46){if(WALKIN[pl.k]){G.enterRoom(p,pl);return true}G.msg(DRIVEIN[pl.k]?'Ride a mount in here':'Staff only','#aaa',1.5);return true}}
-  for(const m of G.markers)if(hyp(p.x-m.x,p.y-m.y)<50){if(m.k==='ferry'){G.travelMenu('ferry',p);return true}if(m.k==='hwy'){G.msg('You need a mount for the King\'s Road','#aaa',1.5);return true}}
+  for(const m of G.markers)if(hyp(p.x-m.x,p.y-m.y)<50){if(m.k==='ferry'&&!G.boatCloser(p,hyp(p.x-m.x,p.y-m.y))){G.travelMenu('ferry',p);return true}if(m.k==='hwy'){G.msg('You need a mount for the King\'s Road','#aaa',1.5);return true}}
   if(G.useAct&&G.useAct(p))return true;
   if(G.answerPhone){for(const ph of G.M.phones)if(hyp(p.x-ph.x,p.y-ph.y)<30&&G.answerPhone(p,ph))return true}
   return false};
@@ -1078,7 +1090,7 @@ G.heistBoard=p=>{const C=D.CITIES[G.S.city],h=D.HEISTS[C.id],need=2,done=G.S.don
   if(done<need){G.msg('Finish '+(need-done)+' more quest'+(need-done>1?'s':'')+' in '+C.n+' to open the Grand Quest','#f08a24',3);return}
   if(G.mission){G.msg('Finish the current quest first','#aaa');return}G.ui.brief({title:'GRAND QUEST: '+h.title,from:'Sir Orla and your friends',col:'#f0c040',text:h.intro,pts:h.pts,step:h.steps.length+' parts'},()=>{G.exitRoom(p);G.startMission(h,'heist')})};
 G.startMission=(def,g)=>{G.mission={def,g,si:-1,marks:[],timer:0};G.gps=null;G.nextStep()};
-G.nextStep=()=>{const m=G.mission;m.si++;if(m.si>=m.def.steps.length){G.completeMission();return}const s=m.step=m.def.steps[m.si];m.st={t:0,list:[],got:0};m.timer=s.k==='wait'||s.k==='bomb'?0:(s.t||0);const p=G.P[0];
+G.nextStep=()=>{const m=G.mission;m.si++;if(m.si>=m.def.steps.length){G.completeMission();return}const s=m.step=m.def.steps[m.si];m.st={t:0,list:[],got:0};m.timer=s.k==='wait'||s.k==='bomb'?0:(s.t||0)*(s.k==='go'&&(s.to==='rand'||s.to==='far')?1.8:1);const p=G.P[0];
   G.msg(s.txt,'#f0c040',4);if(s.heat&&s.k!=='wait')G.heat=Math.max(G.heat,s.heat);
   if(s.k==='steal'){let v=null;if(s.vt==='tank')v=G.vehs.find(q=>q.t==='tank'&&!q.wreck&&q.ai==='park');if(!v){const sp=s.vt==='tank'&&G.M.places.build?{x:G.M.places.build.cx,y:G.M.places.build.cy,ang:0}:G.nearestRoad(p.x,p.y,450,850);v=G.mkVeh(s.vt,sp.x,sp.y,sp.ang)}v.mark=1;m.mv=v;m.at={x:v.x,y:v.y}}
   if(s.k==='deliver'||s.k==='go')m.at=G.resolve(s.to);
@@ -1092,7 +1104,7 @@ G.nextStep=()=>{const m=G.mission;m.si++;if(m.si>=m.def.steps.length){G.complete
 G.resolve=to=>{const M=G.M,p=G.P[0];if(to==='dock'){const d=M.docks[0];if(!d)return G.nearestRoad(p.x,p.y,700,1200);const inBoat=p.veh&&VT[p.veh.t].water;return inBoat?{x:d.x,y:d.y}:G.free(d.lx,d.ly,'foot')}
   if(to==='buoy'){for(let k=0;k<3000;k++){const x=(R()*N|0),y=(R()*N|0);if(M.t[y*N+x]!==T.WATER)continue;const px=(x+.5)*TS,py=(y+.5)*TS;const d=hyp(px-p.x,py-p.y);if(d>500&&d<1300&&[[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>M.t[(y+b)*N+x+a]===T.WATER))return{x:px,y:py,buoy:1}}return G.nearestRoad(p.x,p.y,700,1200)}
   if(to==='tower'||to==='warehouse'){const L=M.bld.filter(b=>b.kind===to);const b=L.length?L[(G.mission?G.mission.def.title.length:0)%L.length]:pick(M.bld);return G.free(b.cx,b.y+b.h+30,'car')}
-  if(to==='rand')return G.nearestRoad(p.x,p.y,700,1300);
+  if(to==='rand')return G.nearestRoad(p.x,p.y,1400,2600);/* Dec 18, 2026 (#12): quests spread across town (was 700 to 1300) */
   if(to==='phone'){let b=null,bd=1e9;for(const ph of M.phones){const d=hyp(ph.x-p.x,ph.y-p.y);if(d<bd){bd=d;b=ph}}return b}
   const pl=G.placeOf(to);if(pl)return{x:pl.out.x,y:pl.out.y-14};const q=M.places[to];if(q)return{x:q.cx,y:q.cy};return G.nearestRoad(p.x,p.y,700,1200)};
 G.inZone=(o,at,r)=>at&&hyp(o.x-at.x,o.y-at.y)<(r||60);
@@ -1346,7 +1358,7 @@ const drawV=(v,night)=>{TC.drawVeh(c,v,G.time,{siren:v.siren||v.sirenIdle,brake:
   if(v.jobFire>0){for(let k=0;k<2;k++)G.parts.push({x:v.x+(R()-.5)*V.len*.6,y:v.y+(R()-.5)*V.wid*.6,vx:(R()-.5)*10,vy:-30,life:.5,max:.5,col:pick(['#f08a24','#f0c040','#e0533d']),sz:8*v.jobFire,glow:1})}
   if(v.towing){const o=v.towing;c.strokeStyle='#222';c.lineWidth=2;c.beginPath();c.moveTo(v.x-Math.cos(v.ang)*V.len/2,v.y-Math.sin(v.ang)*V.len/2);c.lineTo(o.x+Math.cos(o.ang)*VT[o.t].len/2,o.y+Math.sin(o.ang)*VT[o.t].len/2);c.stroke()}};
 /* ---------------- drawbridge ---------------- */
-const drawBridge=()=>{const d=G.db;if(!d)return;const x=d.x0*TS,w=(d.x1-d.x0+1)*TS,y0=d.y0*TS,y1=(d.y1+1)*TS,mid=(y0+y1)/2,L=d.lift;
+const drawBridge=()=>{for(const d of G.dbs||[])drawOne(d)},drawOne=d=>{const x=d.x0*TS,w=(d.x1-d.x0+1)*TS,y0=d.y0*TS,y1=(d.y1+1)*TS,mid=(y0+y1)/2,L=d.lift;
   if(L>0){c.fillStyle=G.M.pal.water;c.fillRect(x,y0,w,y1-y0);const half=(y1-y0)/2,len=half*(1-L*.82);
     const leaf=(ys,dir)=>{const sh=L*26;c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x+sh,ys+(dir>0?0:-len)+sh*.6,w,len);const g=c.createLinearGradient(0,ys,0,ys+dir*len);g.addColorStop(0,'#55585f');g.addColorStop(1,TC.shade('#6b6f78',1+L*.4));c.fillStyle=g;
       c.save();c.translate(x+w/2,ys);const sc=1+L*.18;c.beginPath();c.moveTo(-w/2,0);c.lineTo(w/2,0);c.lineTo(w/2*sc,dir*len);c.lineTo(-w/2*sc,dir*len);c.closePath();c.fill();c.strokeStyle='#c9ccd2';c.lineWidth=2;c.stroke();c.fillStyle='#f0c040';for(let i=0;i<4;i++)c.fillRect(-2,dir*len*(i+.3)/4,4,dir*len*.12);c.restore()};
@@ -1632,7 +1644,7 @@ ui.hud=()=>{const S=G.S,C=D.CITIES[S.city];hud.city.textContent=C.n;const h=Math
   const p=G.P[0];let t='';if(G.set.hints&&p&&!p.dead&&!p.cut){if(p.room){}else if(p.veh){const v=p.veh;if(G.jobFor(v)&&!G.job){const k=G.jobFor(v);t='<b>J</b> start '+({taxi:'coach shift',amb:'healer shift',fire:'bucket brigade',vig:'bounty patrol'}[k]||G.GIGS[k].n.toLowerCase())+'  ·  <b>F</b> '+(VT[v.t].actN||'action')}const a=(G.acts||[]).find(a=>hyp(a.x-p.x,a.y-p.y)<70);if(a&&!G.act)t='<b>J</b> start '+a.label.toLowerCase()}
     else{let best=null,bd=1e9;for(const v of G.vehs){if(v.wreck||v.ai==='heli'||VT[v.t].prop||VT[v.t].boss)continue;const V=VT[v.t],d=hyp(v.x-p.x,v.y-p.y)-V.len/2;if(d<(V.water?60:36)&&d<bd){bd=d;best=v}}
       const pl=(G.places||[]).find(pl=>hyp(p.x-pl.door.x,p.y-pl.door.y)<46);const ph=G.M.phones.findIndex(ph=>hyp(p.x-ph.x,p.y-ph.y)<30);const a=(G.acts||[]).find(a=>hyp(a.x-p.x,a.y-p.y)<70);const mk=(G.markers||[]).find(m=>hyp(p.x-m.x,p.y-m.y)<50);
-      if(ph>=0)t='<b>E</b> '+(G.ringing(ph)?'take the quest':'quest bell (silent)');else if(pl)t='<b>E</b> enter '+pl.label.toLowerCase();else if(a)t='<b>E</b> start '+a.label.toLowerCase();else if(mk&&mk.k==='ferry')t='<b>E</b> take the ferry';else if(best)t='<b>E</b> '+(best.ai==='lane'?'commandeer':VT[best.t].water?'board':'borrow')+' the '+VT[best.t].n}}
+      if(ph>=0)t='<b>E</b> '+(G.ringing(ph)?'take the quest':'quest bell (silent)');else if(pl)t='<b>E</b> enter '+pl.label.toLowerCase();else if(a)t='<b>E</b> start '+a.label.toLowerCase();else if(mk&&mk.k==='ferry'&&!(best&&VT[best.t].water))t='<b>E</b> take the ferry';else if(best)t='<b>E</b> '+(best.ai==='lane'?'commandeer':VT[best.t].water?'board':'borrow')+' the '+VT[best.t].n}}
   if(t!==prompt._t){prompt._t=t;prompt.innerHTML=t;prompt.style.display=t?'block':'none'}};
 /* ---------- keys ---------- */
 G.onKey=(k,e)=>{if(G.mode!=='play')return;if(ui.isOpen()){if(k==='Escape'&&ui.dismissable)ui.close();return}
@@ -3369,15 +3381,16 @@ if(G.mode==='title'){G.enterCity(0,'new');if(G.P[0])G.P[0].dead=0;G.bigT=null;G.
 })();
 
 </script>
-<script src="lm-world.js?v=6"></script>
-<script src="lm-factions.js?v=6"></script>
-<script src="lm-quests.js?v=2"></script>
-<script src="lm-town.js?v=3"></script>
-<script src="lm-jail.js?v=2"></script>
+<script src="lm-world.js?v=7"></script>
+<script src="lm-factions.js?v=7"></script>
+<script src="lm-quests.js?v=3"></script>
+<script src="lm-town.js?v=4"></script>
+<script src="lm-jail.js?v=3"></script>
+<script src="lm-goals.js?v=1"></script>
 <script src="lm-mapart.js?v=6"></script>
-<script src="lm-map.js?v=8"></script>
+<script src="lm-map.js?v=9"></script>
 <script src="lm-roads.js?v=4"></script>
-<script src="shelf.js"></script>
+<script src="shelf.js?v=2"></script>
 <script src="lobby.js"></script>
 <script>(function(){if(/\/games\//.test(location.pathname)){var s=document.createElement("script");s.src="../../arcade-report.js";document.head.appendChild(s)}})();</script>
 </body>

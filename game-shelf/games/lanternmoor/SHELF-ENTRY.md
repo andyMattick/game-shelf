@@ -40,6 +40,10 @@ every realm, camels, reindeer and mules, hired companions, and a zoomable map of
 Stage 3 (Dec 11, 2026), suggested line: `Lanternmoor: the King's Road round every realm, an island ferry, travel between
 realms by road, mail coach, ferry or griffin with road events on the way, and an illustrated map of the kingdom`
 
+Suggestion box (Dec 18, 2026), suggested line: `Lanternmoor: row the river out to sea through two drawbridges, one person
+gives each main quest step, choose your goal at a new game, a Side quests page, standing rewards, new jail escapes, a drawn map
+legend, and quests spread across town`
+
 ## Notes
 
 Room prefix: `lm`. There is no online play, so no rooms are made; the prefix only names the saved-game marker
@@ -50,7 +54,7 @@ The game keeps its own saves in `localStorage['lanternmoor.save2']` (three slots
 one-slot save, read once and upgraded) and settings in `['lanternmoor.settings']`. Standing with each group is part of the save (`respect`, `fnext`, `fdone`); the shelf's Continue card only
 labels the slot. Stage 1 adds only `shopNext` (which shop job is next); the main quest's progress is read from the
 quest counters already in the save, so older saves load unchanged. Stage 2 adds `impound`, `hideFound`, `rumour`,
-`crew`, `jailed`, `visited` and `seenZ`, all optional. Stage 3 adds no save fields (it uses `tod` and `visited`).
+`crew`, `jailed`, `visited` and `seenZ`, all optional. Stage 3 adds no save fields (it uses `tod` and `visited`). Dec 18 adds `goal`, `won` and `jailScn`, all optional (an old save keeps the Lantern goal).
 `index.html` adds `../../arcade-report.js` itself when it runs under `/games/`, so add-game.sh's insert is skipped.
 Fonts: Cinzel and Inter from Google Fonts, with Georgia / system fallbacks, like the other games; nothing else is
 fetched, and the game plays with no network.

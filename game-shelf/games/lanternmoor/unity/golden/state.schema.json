@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "neon-asphalt state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "title": "lanternmoor state (draft, inferred from 3 all-bot games: review and tighten by hand)",
  "type": "object",
  "properties": {
   "seed": {
@@ -25,7 +25,7 @@
      }
     },
     "mult": {
-     "type": "integer"
+     "type": "number"
     },
     "lives": {
      "type": "integer"
@@ -195,10 +195,12 @@
          "crown",
          "kobold",
          "folk",
-         "goblin",
          "wolf",
+         "orc",
          "vampire",
-         "orc"
+         "thieves",
+         "skeleton",
+         "troll"
         ]
        },
        "d": {
@@ -207,23 +209,24 @@
        "from": {
         "type": "string",
         "enum": [
-         "Trusted",
+         "Friendly",
          "Wary",
          "Champion",
          "Hostile",
-         "Hated",
-         "Neutral",
-         "Friendly"
+         "Trusted",
+         "Neutral"
         ]
        },
        "to": {
         "type": "string",
         "enum": [
          "Trusted",
-         "Hostile",
+         "Wary",
          "Champion",
+         "Hostile",
          "Hated",
-         "Wary"
+         "Friendly",
+         "Neutral"
         ]
        }
       },
