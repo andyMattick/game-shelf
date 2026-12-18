@@ -41,7 +41,7 @@ const SIZES = { desktop: [1280, 800], phone: [390, 664], land: [844, 390] };
     await p.evaluate(() => { window.JJ_TEST_SPEED = 0.15; });
     await tap('#startBots');
     // 2. the tour on your first move
-    ok(await waitFor(p, () => !document.querySelector('#coach').classList.contains('hidden'), null, 40000), `${tag}: the guided tour starts by itself`);
+    ok(await waitFor(p, () => { document.querySelectorAll('#overlayRoot .overlay:not(.curtain) [data-close]').forEach(b => b.click()); /* a first-round newspaper: the player reads it and closes it */ return !document.querySelector('#coach').classList.contains('hidden'); }, null, 40000), `${tag}: the guided tour starts by itself`);
     const steps = await p.evaluate(() => __jj.S.tour && __jj.S.tour.steps.length);
     ok(steps >= 7, `${tag}: ${steps} tour steps`);
     for (let i = 0; i < steps; i++) {
