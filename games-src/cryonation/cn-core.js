@@ -529,7 +529,7 @@
       compat[b] = r2(clamp(v, -1, 1));
     }
     const dc = {
-      id, name, short: word, parent, lineage: flat, lineageTag: flat.map(x => CD.shortNames[x] || x).join('/') + (r.collapse ? ' (after Collapse)' : ''),
+      id, name, short: word, parent, lineage: flat, lineageTag: flat.map(x => CD.shortNames[x] || x).join('/') + (r.collapse ? ', after Collapse' : ''),
       vector: ld ? pd.vector + ', bent toward ' + ld.vector.toLowerCase() : pd.vector + ', reformed',
       immutability: imm, schismThreshold: Math.round(52 + imm * 7), collapseBias: r2((pd.collapseBias + (ld ? ld.collapseBias : pd.collapseBias)) / 2),
       aggression: r2((pd.aggression + (ld ? ld.aggression : pd.aggression)) / 2), scarcitySensitivity: pd.scarcitySensitivity,

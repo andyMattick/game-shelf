@@ -1,0 +1,2697 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "cryonation state (draft, inferred from 5 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "boolean",
+   "string",
+   "object",
+   "array",
+   "null",
+   "number"
+  ],
+  "properties": {
+   "crown": {
+    "type": "object",
+    "additionalProperties": {
+     "type": [
+      "string",
+      "number",
+      "object",
+      "array",
+      "null",
+      "boolean"
+     ],
+     "properties": {
+      "raw": {
+       "type": "number"
+      },
+      "heat": {
+       "type": "number"
+      },
+      "credit": {
+       "type": "number"
+      },
+      "policy": {
+       "type": "number"
+      },
+      "relic": {
+       "type": [
+        "integer",
+        "boolean"
+       ]
+      },
+      "rewrite": {
+       "type": "integer"
+      },
+      "sovereign": {
+       "type": "number"
+      },
+      "scarcity": {
+       "type": "number"
+      },
+      "contact": {
+       "type": "integer"
+      },
+      "conflict": {
+       "type": "number"
+      },
+      "refugees": {
+       "type": "number"
+      },
+      "residual": {
+       "type": "integer"
+      },
+      "shock": {
+       "type": "integer"
+      },
+      "until": {
+       "type": "integer"
+      },
+      "stress": {
+       "type": "number"
+      },
+      "output": {
+       "type": "number"
+      },
+      "rebound": {
+       "type": "number"
+      },
+      "by": {
+       "type": "string",
+       "enum": [
+        "angel"
+       ]
+      },
+      "held": {
+       "type": "number"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "civ": {
+       "type": "string",
+       "enum": [
+        "crown"
+       ]
+      },
+      "start": {
+       "type": "integer"
+      },
+      "len": {
+       "type": "integer"
+      },
+      "triggers": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "scarcity",
+         "policy"
+        ]
+       }
+      },
+      "parent": {
+       "type": "string",
+       "enum": [
+        "tithe"
+       ]
+      },
+      "orthodoxy": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "strength": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "name",
+        "strength"
+       ]
+      },
+      "reform": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "strength": {
+         "type": "number"
+        },
+        "leaning": {
+         "type": "null"
+        }
+       },
+       "required": [
+        "name",
+        "strength",
+        "leaning"
+       ]
+      },
+      "backed": {
+       "type": "object",
+       "properties": {
+        "orthodoxy": {
+         "type": "integer"
+        },
+        "reform": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "orthodoxy",
+        "reform"
+       ]
+      }
+     },
+     "items": {
+      "type": [
+       "object",
+       "number"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "enum": [
+         "heliostat",
+         "spire",
+         "quarry",
+         "terraces",
+         "chancel",
+         "archive"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "heat",
+         "credit",
+         "raw"
+        ]
+       },
+       "out": {
+        "type": "integer"
+       },
+       "surface": {
+        "type": "boolean"
+       },
+       "alive": {
+        "type": "boolean"
+       },
+       "bonus": {
+        "type": "integer"
+       },
+       "lost": {
+        "type": [
+         "boolean",
+         "integer"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     }
+    }
+   },
+   "midsole": {
+    "type": "object",
+    "additionalProperties": {
+     "type": [
+      "string",
+      "number",
+      "object",
+      "array",
+      "null",
+      "boolean"
+     ],
+     "properties": {
+      "raw": {
+       "type": "number"
+      },
+      "heat": {
+       "type": "number"
+      },
+      "credit": {
+       "type": "number"
+      },
+      "tithe": {
+       "type": "number"
+      },
+      "compact": {
+       "type": "number"
+      },
+      "policy": {
+       "type": "integer"
+      },
+      "relic": {
+       "type": "integer"
+      },
+      "rewrite": {
+       "type": "integer"
+      },
+      "sovereign": {
+       "type": "number"
+      },
+      "scarcity": {
+       "type": "number"
+      },
+      "contact": {
+       "type": "integer"
+      },
+      "conflict": {
+       "type": "integer"
+      },
+      "refugees": {
+       "type": "number"
+      },
+      "residual": {
+       "type": "number"
+      },
+      "shock": {
+       "type": "integer"
+      },
+      "dc1": {
+       "type": "number"
+      },
+      "until": {
+       "type": "integer"
+      },
+      "stress": {
+       "type": "number"
+      },
+      "output": {
+       "type": "number"
+      },
+      "rebound": {
+       "type": "number"
+      },
+      "by": {
+       "type": "string",
+       "enum": [
+        "angel"
+       ]
+      },
+      "held": {
+       "type": "number"
+      }
+     },
+     "items": {
+      "type": [
+       "object",
+       "number"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "enum": [
+         "skyfoundry",
+         "exchange",
+         "thermal",
+         "arcade",
+         "kilns",
+         "open_hatch"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "raw",
+         "credit",
+         "heat"
+        ]
+       },
+       "out": {
+        "type": "integer"
+       },
+       "surface": {
+        "type": "boolean"
+       },
+       "alive": {
+        "type": "boolean"
+       },
+       "bonus": {
+        "type": "integer"
+       },
+       "lost": {
+        "type": [
+         "boolean",
+         "integer"
+        ]
+       },
+       "doctrine": {
+        "type": "string",
+        "enum": [
+         "mercantile"
+        ]
+       },
+       "since": {
+        "type": "integer"
+       },
+       "strength": {
+        "type": "number"
+       },
+       "vaultTarget": {
+        "type": "boolean"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fx": {
+        "type": "object",
+        "properties": {
+         "welcomes": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "welcomes"
+        ]
+       }
+      },
+      "required": [
+       "name"
+      ]
+     }
+    }
+   },
+   "warrens": {
+    "type": "object",
+    "additionalProperties": {
+     "type": [
+      "string",
+      "number",
+      "object",
+      "array",
+      "null",
+      "boolean"
+     ],
+     "properties": {
+      "raw": {
+       "type": "number"
+      },
+      "heat": {
+       "type": "number"
+      },
+      "credit": {
+       "type": "number"
+      },
+      "policy": {
+       "type": "number"
+      },
+      "relic": {
+       "type": [
+        "boolean",
+        "number"
+       ]
+      },
+      "rewrite": {
+       "type": "integer"
+      },
+      "sovereign": {
+       "type": "number"
+      },
+      "scarcity": {
+       "type": "number"
+      },
+      "contact": {
+       "type": "integer"
+      },
+      "conflict": {
+       "type": "number"
+      },
+      "refugees": {
+       "type": "number"
+      },
+      "residual": {
+       "type": "number"
+      },
+      "shock": {
+       "type": "number"
+      },
+      "until": {
+       "type": "integer"
+      },
+      "stress": {
+       "type": "number"
+      },
+      "output": {
+       "type": "number"
+      },
+      "rebound": {
+       "type": "number"
+      },
+      "by": {
+       "type": "string",
+       "enum": [
+        "angel"
+       ]
+      },
+      "held": {
+       "type": "number"
+      },
+      "mercantile": {
+       "type": "number"
+      },
+      "tithe": {
+       "type": "number"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "civ": {
+       "type": "string",
+       "enum": [
+        "warrens"
+       ]
+      },
+      "start": {
+       "type": "integer"
+      },
+      "len": {
+       "type": "integer"
+      },
+      "triggers": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "scarcity",
+         "policy",
+         "rewrite",
+         "relic",
+         "sovereign"
+        ]
+       }
+      },
+      "parent": {
+       "type": "string",
+       "enum": [
+        "dc1",
+        "compact"
+       ]
+      },
+      "orthodoxy": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "strength": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "name",
+        "strength"
+       ]
+      },
+      "reform": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "strength": {
+         "type": "number"
+        },
+        "leaning": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "strength",
+        "leaning"
+       ]
+      },
+      "backed": {
+       "type": "object",
+       "properties": {
+        "orthodoxy": {
+         "type": "integer"
+        },
+        "reform": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "orthodoxy",
+        "reform"
+       ]
+      },
+      "winner": {
+       "type": "string",
+       "enum": [
+        "reform"
+       ]
+      },
+      "collapse": {
+       "type": "boolean"
+      },
+      "compact": {
+       "type": "number"
+      }
+     },
+     "items": {
+      "type": [
+       "object",
+       "number"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "enum": [
+         "taps",
+         "galleries",
+         "pumps",
+         "sumps",
+         "quota",
+         "ration_sacrament",
+         "quota_debt",
+         "glass_choir",
+         "authored_self"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "heat",
+         "raw",
+         "credit"
+        ]
+       },
+       "out": {
+        "type": "integer"
+       },
+       "surface": {
+        "type": "boolean"
+       },
+       "alive": {
+        "type": "boolean"
+       },
+       "bonus": {
+        "type": "integer"
+       },
+       "lost": {
+        "type": "boolean"
+       },
+       "doctrine": {
+        "type": "string",
+        "enum": [
+         "compact",
+         "dc1"
+        ]
+       },
+       "since": {
+        "type": "integer"
+       },
+       "strength": {
+        "type": "number"
+       },
+       "vaultTarget": {
+        "type": "boolean"
+       },
+       "text": {
+        "type": "string"
+       },
+       "fx": {
+        "type": "object",
+        "properties": {
+         "scarcityMult": {
+          "type": "number"
+         },
+         "outputMult": {
+          "type": "number"
+         },
+         "recoveryMult": {
+          "type": "number"
+         },
+         "overbuildResist": {
+          "type": "number"
+         },
+         "rewriteResist": {
+          "type": "number"
+         }
+        }
+       }
+      },
+      "required": [
+       "name"
+      ]
+     }
+    }
+   },
+   "abyss": {
+    "type": "object",
+    "additionalProperties": {
+     "type": [
+      "string",
+      "number",
+      "object",
+      "array",
+      "null",
+      "boolean"
+     ],
+     "properties": {
+      "raw": {
+       "type": "number"
+      },
+      "heat": {
+       "type": "number"
+      },
+      "credit": {
+       "type": "integer"
+      },
+      "compact": {
+       "type": "number"
+      },
+      "to": {
+       "type": "string",
+       "enum": [
+        "compact",
+        "dc1"
+       ]
+      },
+      "amount": {
+       "type": "number"
+      },
+      "policy": {
+       "type": "integer"
+      },
+      "relic": {
+       "type": "number"
+      },
+      "rewrite": {
+       "type": "integer"
+      },
+      "sovereign": {
+       "type": "integer"
+      },
+      "scarcity": {
+       "type": "number"
+      },
+      "contact": {
+       "type": "integer"
+      },
+      "conflict": {
+       "type": "integer"
+      },
+      "refugees": {
+       "type": "number"
+      },
+      "residual": {
+       "type": "integer"
+      },
+      "shock": {
+       "type": "integer"
+      },
+      "dc1": {
+       "type": "number"
+      },
+      "by": {
+       "type": "string",
+       "enum": [
+        "midsole"
+       ]
+      },
+      "doctrine": {
+       "type": "string",
+       "enum": [
+        "mercantile"
+       ]
+      },
+      "until": {
+       "type": "integer"
+      },
+      "unauth": {
+       "type": "boolean"
+      },
+      "item": {
+       "type": "integer"
+      },
+      "dc2": {
+       "type": "number"
+      }
+     },
+     "items": {
+      "type": [
+       "object",
+       "number"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "enum": [
+         "brine",
+         "salvage",
+         "stillwater"
+        ]
+       },
+       "name": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "heat",
+         "raw"
+        ]
+       },
+       "out": {
+        "type": "integer"
+       },
+       "surface": {
+        "type": "boolean"
+       },
+       "alive": {
+        "type": "boolean"
+       },
+       "bonus": {
+        "type": "integer"
+       },
+       "lost": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ]
+     }
+    }
+   },
+   "crown|midsole": {
+    "type": "number"
+   },
+   "crown|warrens": {
+    "type": "number"
+   },
+   "abyss|crown": {
+    "type": "number"
+   },
+   "midsole|warrens": {
+    "type": "number"
+   },
+   "abyss|midsole": {
+    "type": "number"
+   },
+   "abyss|warrens": {
+    "type": "number"
+   },
+   "weathervane": {
+    "type": "string",
+    "enum": [
+     "crown"
+    ]
+   },
+   "seedkey": {
+    "type": "null"
+   },
+   "lens": {
+    "type": "null"
+   },
+   "worms": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "barrow",
+        "core",
+        "thread"
+       ]
+      },
+      "made": {
+       "type": "integer"
+      },
+      "expires": {
+       "type": "integer"
+      },
+      "authorized": {
+       "type": "boolean"
+      },
+      "spent": {
+       "type": "boolean"
+      },
+      "target": {
+       "type": "string",
+       "enum": [
+        "warrens",
+        "abyss"
+       ]
+      },
+      "at": {
+       "type": "integer"
+      },
+      "spoiled": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "id",
+      "type",
+      "made",
+      "expires",
+      "authorized",
+      "spent"
+     ]
+    }
+   },
+   "cd": {
+    "type": "object",
+    "properties": {
+     "survey:warrens": {
+      "type": "integer"
+     },
+     "envoy:crown": {
+      "type": "integer"
+     },
+     "aid:abyss": {
+      "type": "integer"
+     },
+     "requestAuth:warrens": {
+      "type": "integer"
+     },
+     "envoy:warrens": {
+      "type": "integer"
+     },
+     "backFaction:warrens": {
+      "type": "integer"
+     },
+     "mediate:9": {
+      "type": "integer"
+     },
+     "requestAuth:abyss": {
+      "type": "integer"
+     },
+     "mediate:22": {
+      "type": "integer"
+     },
+     "mediate:23": {
+      "type": "integer"
+     },
+     "mediate:33": {
+      "type": "integer"
+     },
+     "mediate:4": {
+      "type": "integer"
+     },
+     "mediate:16": {
+      "type": "integer"
+     },
+     "mediate:5": {
+      "type": "integer"
+     },
+     "mediate:11": {
+      "type": "integer"
+     },
+     "mediate:32": {
+      "type": "integer"
+     }
+    }
+   },
+   "survey": {
+    "type": "object",
+    "properties": {
+     "warrens": {
+      "type": "integer"
+     }
+    }
+   },
+   "holdings": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "civ": {
+       "type": "string",
+       "enum": [
+        "crown"
+       ]
+      },
+      "node": {
+       "type": "string",
+       "enum": [
+        "heliostat"
+       ]
+      },
+      "share": {
+       "type": "number"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "price": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "civ",
+      "node",
+      "share",
+      "t",
+      "price"
+     ]
+    }
+   },
+   "reclassify": {
+    "type": "boolean"
+   },
+   "touch": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "integer"
+     },
+     "warrens": {
+      "type": "integer"
+     },
+     "abyss": {
+      "type": "integer"
+     }
+    }
+   },
+   "provoke": {
+    "type": "object",
+    "properties": {
+     "warrens": {
+      "type": "integer"
+     },
+     "abyss": {
+      "type": "integer"
+     }
+    }
+   },
+   "decisions": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "t": {
+       "type": "integer"
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "pact",
+        "survey",
+        "envoy",
+        "aid",
+        "requestAuth",
+        "synthesize",
+        "deploy",
+        "encounter",
+        "backFaction",
+        "mediate",
+        "invest"
+       ]
+      },
+      "target": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "t",
+      "type",
+      "target"
+     ]
+    }
+   },
+   "auth": {
+    "type": "object",
+    "properties": {
+     "barrow": {
+      "type": "object",
+      "properties": {
+       "until": {
+        "type": "integer"
+       },
+       "target": {
+        "type": "string",
+        "enum": [
+         "warrens"
+        ]
+       }
+      },
+      "required": [
+       "until",
+       "target"
+      ]
+     },
+     "core": {
+      "type": "object",
+      "properties": {
+       "until": {
+        "type": "integer"
+       },
+       "target": {
+        "type": "string",
+        "enum": [
+         "abyss"
+        ]
+       }
+      },
+      "required": [
+       "until",
+       "target"
+      ]
+     }
+    }
+   },
+   "met": {
+    "type": "object",
+    "properties": {}
+   },
+   "rung": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "integer"
+     },
+     "midsole": {
+      "type": "integer"
+     },
+     "warrens": {
+      "type": "integer"
+     },
+     "abyss": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "crown",
+     "midsole",
+     "warrens",
+     "abyss"
+    ]
+   },
+   "pending": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "integer"
+     },
+     "midsole": {
+      "type": "integer"
+     },
+     "warrens": {
+      "type": "integer"
+     },
+     "abyss": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "crown",
+     "midsole",
+     "warrens",
+     "abyss"
+    ]
+   },
+   "last": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "integer"
+     },
+     "midsole": {
+      "type": "integer"
+     },
+     "warrens": {
+      "type": "integer"
+     },
+     "abyss": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "crown",
+     "midsole",
+     "warrens",
+     "abyss"
+    ]
+   },
+   "calm": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "integer"
+     },
+     "midsole": {
+      "type": "integer"
+     },
+     "warrens": {
+      "type": "integer"
+     },
+     "abyss": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "crown",
+     "midsole",
+     "warrens",
+     "abyss"
+    ]
+   },
+   "hist": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "t": {
+         "type": "integer"
+        },
+        "from": {
+         "type": "integer"
+        },
+        "to": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "t",
+        "from",
+        "to"
+       ]
+      }
+     },
+     "midsole": {
+      "type": "array"
+     },
+     "warrens": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "t": {
+         "type": "integer"
+        },
+        "from": {
+         "type": "integer"
+        },
+        "to": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "t",
+        "from",
+        "to"
+       ]
+      }
+     },
+     "abyss": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "crown",
+     "midsole",
+     "warrens",
+     "abyss"
+    ]
+   },
+   "log": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "t": {
+       "type": "integer"
+      },
+      "rule": {
+       "type": "integer"
+      },
+      "ruleId": {
+       "type": [
+        "null",
+        "string"
+       ]
+      },
+      "kind": {
+       "type": "string"
+      },
+      "target": {
+       "type": "string",
+       "enum": [
+        "warrens",
+        "abyss",
+        "crown",
+        "midsole"
+       ]
+      },
+      "woken": {
+       "type": "number"
+      },
+      "scarcity": {
+       "type": "number"
+      },
+      "stance": {
+       "type": "string",
+       "enum": [
+        "ambiguous",
+        "protective",
+        "coercive",
+        "neutral"
+       ]
+      },
+      "note": {
+       "type": "string"
+      },
+      "moved": {
+       "type": "number"
+      },
+      "floor": {
+       "type": "number"
+      },
+      "had": {
+       "type": "number"
+      },
+      "payers": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "crown",
+         "midsole"
+        ]
+       }
+      },
+      "reclassified": {
+       "type": "boolean"
+      },
+      "playerAffected": {
+       "type": "boolean"
+      },
+      "worm": {
+       "type": "string",
+       "enum": [
+        "barrow",
+        "core"
+       ]
+      },
+      "reason": {
+       "type": "string"
+      },
+      "stage": {
+       "type": "integer"
+      },
+      "by": {
+       "type": "string",
+       "enum": [
+        "midsole"
+       ]
+      },
+      "outcome": {
+       "type": "string"
+      },
+      "record": {
+       "type": "integer"
+      },
+      "tspKind": {
+       "type": "string",
+       "enum": [
+        "rewrite-reframe",
+        "conflict-delay",
+        "overbuild-target",
+        "stage-mask",
+        "auth-reframe"
+       ]
+      },
+      "shown": {
+       "type": "string"
+      },
+      "withheld": {
+       "type": "string"
+      },
+      "why": {
+       "type": "string"
+      },
+      "crownYes": {
+       "type": "number"
+      },
+      "needed": {
+       "type": "number"
+      },
+      "heldFor": {
+       "type": "integer"
+      },
+      "decisionsWhileWithheld": {
+       "type": "integer"
+      },
+      "decisionAffected": {
+       "type": "boolean"
+      },
+      "triggers": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "scarcity",
+         "policy",
+         "rewrite",
+         "relic",
+         "sovereign"
+        ]
+       }
+      },
+      "relic": {
+       "type": "boolean"
+      },
+      "favored": {
+       "type": "string",
+       "enum": [
+        "orthodoxy",
+        "reform"
+       ]
+      },
+      "faction": {
+       "type": "string"
+      },
+      "rungNow": {
+       "type": "integer"
+      },
+      "pending": {
+       "type": "integer"
+      },
+      "from": {
+       "type": "integer"
+      },
+      "to": {
+       "type": "integer"
+      },
+      "rungName": {
+       "type": "string"
+      },
+      "doctrine": {
+       "type": "string",
+       "enum": [
+        "dc1",
+        "dc2",
+        "dc3"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "lineage": {
+       "type": "string"
+      },
+      "novel": {
+       "type": "string",
+       "enum": [
+        "ration_sacrament",
+        "quota_debt",
+        "glass_choir",
+        "authored_self",
+        "open_hatch"
+       ]
+      },
+      "strikeAt": {
+       "type": "integer"
+      },
+      "passed": {
+       "type": "boolean"
+      },
+      "purpose": {
+       "type": "string"
+      },
+      "node": {
+       "type": "string",
+       "enum": [
+        "heliostat",
+        "spire",
+        "skyfoundry"
+       ]
+      },
+      "nodeCiv": {
+       "type": "string",
+       "enum": [
+        "crown",
+        "midsole"
+       ]
+      },
+      "territory": {
+       "type": "string",
+       "enum": [
+        "terraces",
+        "chancel"
+       ]
+      },
+      "displaced": {
+       "type": "number"
+      },
+      "other": {
+       "type": "string",
+       "enum": [
+        "warrens",
+        "crown"
+       ]
+      },
+      "notable": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id",
+      "t",
+      "rule",
+      "ruleId",
+      "kind",
+      "stance"
+     ]
+    }
+   },
+   "tsp": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "rewrite-reframe",
+        "conflict-delay",
+        "overbuild-target",
+        "stage-mask",
+        "auth-reframe"
+       ]
+      },
+      "civ": {
+       "type": "string",
+       "enum": [
+        "warrens",
+        "crown",
+        "abyss",
+        "midsole"
+       ]
+      },
+      "t": {
+       "type": "integer"
+      },
+      "until": {
+       "type": "integer"
+      },
+      "shown": {
+       "type": "string"
+      },
+      "withheld": {
+       "type": "string"
+      },
+      "why": {
+       "type": "string"
+      },
+      "decisions": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "t": {
+          "type": "integer"
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "synthesize",
+           "deploy",
+           "envoy",
+           "invest",
+           "requestAuth",
+           "backFaction"
+          ]
+         },
+         "target": {
+          "type": [
+           "null",
+           "string"
+          ]
+         },
+         "node": {
+          "type": [
+           "null",
+           "string"
+          ]
+         },
+         "worm": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "t",
+         "type",
+         "target",
+         "node",
+         "worm"
+        ]
+       }
+      },
+      "revealed": {
+       "type": "boolean"
+      },
+      "revealAt": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "notable": {
+       "type": "integer"
+      },
+      "outcome": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "civ2": {
+       "type": "string",
+       "enum": [
+        "crown",
+        "warrens"
+       ]
+      },
+      "spared": {
+       "type": "integer"
+      },
+      "story": {
+       "type": "string"
+      },
+      "conflict": {
+       "type": "integer"
+      },
+      "nodeCiv": {
+       "type": "string",
+       "enum": [
+        "crown",
+        "midsole"
+       ]
+      },
+      "node": {
+       "type": "string",
+       "enum": [
+        "heliostat",
+        "spire",
+        "skyfoundry"
+       ]
+      },
+      "event": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id",
+      "kind",
+      "civ",
+      "t",
+      "until",
+      "shown",
+      "withheld",
+      "why",
+      "decisions",
+      "revealed",
+      "revealAt"
+     ]
+    }
+   },
+   "threadCd": {
+    "type": "object",
+    "properties": {
+     "warrens": {
+      "type": "integer"
+     },
+     "crown": {
+      "type": "integer"
+     },
+     "midsole": {
+      "type": "integer"
+     }
+    }
+   },
+   "interdict": {
+    "type": "object",
+    "properties": {
+     "crown": {
+      "type": "integer"
+     },
+     "warrens": {
+      "type": "integer"
+     }
+    }
+   },
+   "voiceN": {
+    "type": "integer"
+   },
+   "realignAt": {
+    "type": "object",
+    "properties": {
+     "warrens": {
+      "type": "integer"
+     },
+     "crown": {
+      "type": "integer"
+     }
+    }
+   },
+   "nextEvt": {
+    "type": "integer"
+   },
+   "name": {
+    "type": "string"
+   },
+   "announceAt": {
+    "type": "integer"
+   },
+   "strikeAt": {
+    "type": "integer"
+   },
+   "announced": {
+    "type": "boolean"
+   },
+   "struck": {
+    "type": "boolean"
+   },
+   "node": {
+    "type": [
+     "null",
+     "string"
+    ]
+   },
+   "nodeCiv": {
+    "type": [
+     "null",
+     "string"
+    ]
+   },
+   "territory": {
+    "type": [
+     "null",
+     "string"
+    ]
+   },
+   "revealed": {
+    "type": "boolean"
+   },
+   "crisis": {
+    "type": "boolean"
+   },
+   "at": {
+    "type": "integer"
+   },
+   "fires": {
+    "type": "boolean"
+   },
+   "target": {
+    "type": [
+     "null",
+     "string"
+    ]
+   },
+   "until": {
+    "type": "integer"
+   },
+   "done": {
+    "type": "boolean"
+   },
+   "conflicts": {
+    "type": "integer"
+   },
+   "unprovoked": {
+    "type": "integer"
+   },
+   "sovereigns": {
+    "type": "integer"
+   },
+   "derived": {
+    "type": "integer"
+   },
+   "schismsFired": {
+    "type": "integer"
+   },
+   "rewrites": {
+    "type": "integer"
+   },
+   "doublewrits": {
+    "type": "integer"
+   },
+   "shocks": {
+    "type": "integer"
+   },
+   "cleans": {
+    "type": "integer"
+   },
+   "collapses": {
+    "type": "integer"
+   },
+   "reformations": {
+    "type": "integer"
+   },
+   "doublewrit": {
+    "type": "object",
+    "properties": {
+     "notable": {
+      "type": "integer"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "done"
+      ]
+     },
+     "at": {
+      "type": "integer"
+     },
+     "choice": {
+      "type": "string",
+      "enum": [
+       "hire",
+       "angel"
+      ]
+     },
+     "doneAt": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "notable",
+     "state",
+     "at"
+    ]
+   },
+   "t": {
+    "type": "integer"
+   },
+   "worm": {
+    "type": "string",
+    "enum": [
+     "barrow",
+     "core"
+    ]
+   },
+   "granted": {
+    "type": "boolean"
+   },
+   "why": {
+    "type": "string"
+   },
+   "dc1": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "enum": [
+       "dc1"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "short": {
+      "type": "string"
+     },
+     "parent": {
+      "type": "string",
+      "enum": [
+       "compact"
+      ]
+     },
+     "lineage": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "compact",
+        "mercantile"
+       ]
+      }
+     },
+     "lineageTag": {
+      "type": "string"
+     },
+     "vector": {
+      "type": "string"
+     },
+     "immutability": {
+      "type": "integer"
+     },
+     "schismThreshold": {
+      "type": "integer"
+     },
+     "collapseBias": {
+      "type": "number"
+     },
+     "aggression": {
+      "type": "number"
+     },
+     "scarcitySensitivity": {
+      "type": "number"
+     },
+     "color": {
+      "type": "string"
+     },
+     "novel": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "enum": [
+          "ration_sacrament",
+          "quota_debt",
+          "glass_choir",
+          "authored_self"
+         ]
+        },
+        "name": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        },
+        "fx": {
+         "type": "object",
+         "properties": {
+          "scarcityMult": {
+           "type": "number"
+          },
+          "outputMult": {
+           "type": "number"
+          },
+          "recoveryMult": {
+           "type": "number"
+          },
+          "overbuildResist": {
+           "type": "number"
+          },
+          "rewriteResist": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "text",
+        "fx"
+       ]
+      }
+     },
+     "born": {
+      "type": "integer"
+     },
+     "civ": {
+      "type": "string",
+      "enum": [
+       "warrens"
+      ]
+     },
+     "trigger": {
+      "type": "string",
+      "enum": [
+       "scarcity",
+       "relic",
+       "sovereign"
+      ]
+     },
+     "compat": {
+      "type": "object",
+      "properties": {
+       "compact": {
+        "type": "integer"
+       },
+       "iron": {
+        "type": "number"
+       },
+       "tithe": {
+        "type": "number"
+       },
+       "mercantile": {
+        "type": "number"
+       },
+       "sealing": {
+        "type": "number"
+       },
+       "null": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "compact",
+       "iron",
+       "tithe",
+       "mercantile",
+       "sealing",
+       "null"
+      ]
+     },
+     "creed": {
+      "type": "string"
+     },
+     "derived": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "short",
+     "parent",
+     "lineage",
+     "lineageTag",
+     "vector",
+     "immutability",
+     "schismThreshold",
+     "collapseBias",
+     "aggression",
+     "scarcitySensitivity",
+     "color",
+     "novel",
+     "born",
+     "civ",
+     "trigger",
+     "compat",
+     "creed",
+     "derived"
+    ]
+   },
+   "firstSchism": {
+    "type": "integer"
+   },
+   "firstConflict": {
+    "type": "integer"
+   },
+   "firstDerived": {
+    "type": "integer"
+   },
+   "struckAt": {
+    "type": "integer"
+   },
+   "holdingsLost": {
+    "type": "integer"
+   },
+   "nullAdopted": {
+    "type": "integer"
+   },
+   "sovereign": {
+    "type": "object",
+    "properties": {
+     "notable": {
+      "type": "integer"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "done"
+      ]
+     },
+     "at": {
+      "type": "integer"
+     },
+     "choice": {
+      "type": "string",
+      "enum": [
+       "listen",
+       "offer"
+      ]
+     },
+     "doneAt": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "notable",
+     "state",
+     "at"
+    ]
+   },
+   "firstSovereign": {
+    "type": "integer"
+   },
+   "creedHeard": {
+    "type": "integer"
+   },
+   "dc2": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "enum": [
+       "dc2"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "short": {
+      "type": "string"
+     },
+     "parent": {
+      "type": "string",
+      "enum": [
+       "dc1"
+      ]
+     },
+     "lineage": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "compact",
+        "mercantile"
+       ]
+      }
+     },
+     "lineageTag": {
+      "type": "string"
+     },
+     "vector": {
+      "type": "string"
+     },
+     "immutability": {
+      "type": "integer"
+     },
+     "schismThreshold": {
+      "type": "integer"
+     },
+     "collapseBias": {
+      "type": "number"
+     },
+     "aggression": {
+      "type": "number"
+     },
+     "scarcitySensitivity": {
+      "type": "number"
+     },
+     "color": {
+      "type": "string"
+     },
+     "novel": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "enum": [
+          "authored_self",
+          "quota_debt"
+         ]
+        },
+        "name": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        },
+        "fx": {
+         "type": "object",
+         "properties": {
+          "rewriteResist": {
+           "type": "number"
+          },
+          "outputMult": {
+           "type": "number"
+          },
+          "recoveryMult": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "text",
+        "fx"
+       ]
+      }
+     },
+     "born": {
+      "type": "integer"
+     },
+     "civ": {
+      "type": "string",
+      "enum": [
+       "warrens"
+      ]
+     },
+     "trigger": {
+      "type": "string",
+      "enum": [
+       "sovereign",
+       "scarcity"
+      ]
+     },
+     "compat": {
+      "type": "object",
+      "properties": {
+       "compact": {
+        "type": "integer"
+       },
+       "iron": {
+        "type": "number"
+       },
+       "tithe": {
+        "type": "number"
+       },
+       "mercantile": {
+        "type": "number"
+       },
+       "sealing": {
+        "type": "number"
+       },
+       "null": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "compact",
+       "iron",
+       "tithe",
+       "mercantile",
+       "sealing",
+       "null"
+      ]
+     },
+     "creed": {
+      "type": "string"
+     },
+     "derived": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "short",
+     "parent",
+     "lineage",
+     "lineageTag",
+     "vector",
+     "immutability",
+     "schismThreshold",
+     "collapseBias",
+     "aggression",
+     "scarcitySensitivity",
+     "color",
+     "novel",
+     "born",
+     "civ",
+     "trigger",
+     "compat",
+     "creed",
+     "derived"
+    ]
+   },
+   "dc3": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "enum": [
+       "dc3"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "short": {
+      "type": "string"
+     },
+     "parent": {
+      "type": "string",
+      "enum": [
+       "mercantile"
+      ]
+     },
+     "lineage": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "mercantile",
+        "tithe"
+       ]
+      }
+     },
+     "lineageTag": {
+      "type": "string"
+     },
+     "vector": {
+      "type": "string"
+     },
+     "immutability": {
+      "type": "integer"
+     },
+     "schismThreshold": {
+      "type": "integer"
+     },
+     "collapseBias": {
+      "type": "number"
+     },
+     "aggression": {
+      "type": "number"
+     },
+     "scarcitySensitivity": {
+      "type": "integer"
+     },
+     "color": {
+      "type": "string"
+     },
+     "novel": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "enum": [
+          "open_hatch"
+         ]
+        },
+        "name": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        },
+        "fx": {
+         "type": "object",
+         "properties": {
+          "welcomes": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "welcomes"
+         ]
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "text",
+        "fx"
+       ]
+      }
+     },
+     "born": {
+      "type": "integer"
+     },
+     "civ": {
+      "type": "string",
+      "enum": [
+       "midsole"
+      ]
+     },
+     "trigger": {
+      "type": "string",
+      "enum": [
+       "sovereign"
+      ]
+     },
+     "compat": {
+      "type": "object",
+      "properties": {
+       "compact": {
+        "type": "number"
+       },
+       "iron": {
+        "type": "integer"
+       },
+       "tithe": {
+        "type": "integer"
+       },
+       "mercantile": {
+        "type": "integer"
+       },
+       "sealing": {
+        "type": "number"
+       },
+       "null": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "compact",
+       "iron",
+       "tithe",
+       "mercantile",
+       "sealing",
+       "null"
+      ]
+     },
+     "creed": {
+      "type": "string"
+     },
+     "derived": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "short",
+     "parent",
+     "lineage",
+     "lineageTag",
+     "vector",
+     "immutability",
+     "schismThreshold",
+     "collapseBias",
+     "aggression",
+     "scarcitySensitivity",
+     "color",
+     "novel",
+     "born",
+     "civ",
+     "trigger",
+     "compat",
+     "creed",
+     "derived"
+    ]
+   }
+  },
+  "items": {
+   "type": [
+    "string",
+    "object"
+   ],
+   "properties": {
+    "n": {
+     "type": "number"
+    },
+    "t": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "civ": {
+     "type": "string",
+     "enum": [
+      "crown",
+      "warrens",
+      "midsole",
+      "abyss"
+     ]
+    },
+    "fx": {
+     "type": "string",
+     "enum": [
+      "revival",
+      "encounter",
+      "synth",
+      "ladder",
+      "declassify",
+      "sovereign",
+      "stage",
+      "schism",
+      "dose",
+      "overbuild-announce",
+      "flow",
+      "rewrite"
+     ]
+    },
+    "emergency": {
+     "type": "boolean"
+    },
+    "id": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string"
+    },
+    "home": {
+     "type": "string",
+     "enum": [
+      "warrens",
+      "abyss"
+     ]
+    },
+    "base": {
+     "type": "string",
+     "enum": [
+      "compact",
+      "dc1",
+      "null",
+      "dc2"
+     ]
+    },
+    "target": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "by": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "born": {
+     "type": "integer"
+    },
+    "alive": {
+     "type": "boolean"
+    },
+    "surfaced": {
+     "type": "boolean"
+    },
+    "met": {
+     "type": "boolean"
+    },
+    "big": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "type": "string",
+     "enum": [
+      "clean",
+      "doublewrit"
+     ]
+    },
+    "encounter": {
+     "type": "string",
+     "enum": [
+      "doublewrit",
+      "sovereign"
+     ]
+    },
+    "record": {
+     "type": "integer"
+    },
+    "worm": {
+     "type": "string",
+     "enum": [
+      "barrow",
+      "thread"
+     ]
+    },
+    "a": {
+     "type": "string",
+     "enum": [
+      "warrens",
+      "crown"
+     ]
+    },
+    "b": {
+     "type": "string",
+     "enum": [
+      "crown",
+      "warrens"
+     ]
+    },
+    "aggressor": {
+     "type": "string",
+     "enum": [
+      "warrens",
+      "crown"
+     ]
+    },
+    "start": {
+     "type": "integer"
+    },
+    "end": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "cause": {
+     "type": "string",
+     "enum": [
+      "grievance"
+     ]
+    },
+    "instigated": {
+     "type": "boolean"
+    },
+    "playerInvolved": {
+     "type": "boolean"
+    },
+    "triggers": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "scarcity",
+       "policy",
+       "rewrite",
+       "relic",
+       "sovereign"
+      ]
+     }
+    },
+    "winner": {
+     "type": "string",
+     "enum": [
+      "reform"
+     ]
+    },
+    "collapse": {
+     "type": "boolean"
+    },
+    "orthodoxy": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "strength": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "name",
+      "strength"
+     ]
+    },
+    "reform": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "strength": {
+       "type": "number"
+      },
+      "leaning": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "strength",
+      "leaning"
+     ]
+    },
+    "derived": {
+     "type": "string",
+     "enum": [
+      "dc1",
+      "dc2",
+      "dc3"
+     ]
+    },
+    "relic": {
+     "type": "boolean"
+    },
+    "civ2": {
+     "type": "string",
+     "enum": [
+      "crown",
+      "warrens"
+     ]
+    },
+    "offer": {
+     "type": "boolean"
+    },
+    "nodes": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "heliostat",
+       "spire",
+       "quarry"
+      ]
+     }
+    },
+    "price": {
+     "type": "integer"
+    },
+    "until": {
+     "type": "integer"
+    },
+    "from": {
+     "type": [
+      "integer",
+      "string"
+     ]
+    },
+    "to": {
+     "type": [
+      "integer",
+      "string"
+     ]
+    },
+    "interdicted": {
+     "type": "boolean"
+    },
+    "stage": {
+     "type": "integer"
+    }
+   }
+  }
+ }
+}

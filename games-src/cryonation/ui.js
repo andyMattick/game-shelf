@@ -128,7 +128,7 @@
   function renderAll() { renderTop(); renderCards(); renderPanel(); renderAdvice(); }
   function renderTop() {
     const st = U.st, m = me();
-    $('cycT').textContent = 'Cycle ' + st.t; $('cycS').textContent = 'of ' + st.cycles;
+    $('cycT').textContent = 'Cycle ' + st.t; const ob0 = st.overbuild; $('cycS').textContent = ob0.announced && !ob0.struck ? 'Overbuild in ' + (ob0.strikeAt - st.t) : 'of ' + st.cycles; $('cycS').style.color = ob0.announced && !ob0.struck ? '#9adbe2' : '';
     const inc = m.income, need = { heat: CN.need(m, 'heat'), raw: CN.need(m, 'raw'), credit: 0 };
     $('stocks').innerHTML = ['raw', 'heat', 'credit'].map(k => {
       const d = Math.round(inc[k] - need[k]), dt = st.t === 0 ? '' : ` ${d >= 0 ? '+' : ''}${d}`;
@@ -137,8 +137,7 @@
     for (const b of $('speed').querySelectorAll('[data-sp]')) b.classList.toggle('on', U.running && +b.dataset.sp === U.speed);
     $('spPause').classList.toggle('on', !U.running);
     const ob = st.overbuild, chip = $('obChip');
-    if (ob.announced && !ob.struck) { chip.style.display = 'block'; chip.textContent = `Overbuild in ${ob.strikeAt - st.t} cycles`; }
-    else chip.style.display = 'none';
+    chip.style.display = 'none'; void ob;
   }
   function cardHTML(id) {
     const st = U.st, c = st.civs[id], r = CN.reading(st, id), d = docOf(c.doctrine), rung = st.angel.rung[id];
@@ -158,7 +157,7 @@
     const box = $('cards');
     for (const id of CN.ORDER) {
       let el = document.getElementById('card-' + id);
-      if (!el) { el = document.createElement('div'); el.id = 'card-' + id; el.className = 'card'; el.onclick = () => select(id, true); box.appendChild(el); }
+      if (!el) { el = document.createElement('div'); el.id = 'card-' + id; el.className = 'card'; el.onclick = () => showCard(id); box.appendChild(el); }
       const b = L.bands[id], w = Math.min(Math.round(L.W * (L.W < 500 ? 0.6 : 0.42)), 330);
       el.style.top = (b.y + 4) + 'px'; el.style.maxHeight = (b.h - 9) + 'px'; el.style.height = ''; el.style.width = w + 'px';
       el.classList.toggle('compact', b.h < (L.W < 500 ? 92 : 76));
@@ -168,6 +167,8 @@
     placeCards();
     for (const id of CN.ORDER) { const el = $('card-' + id); if (!el) continue; el.innerHTML = cardHTML(id); el.classList.toggle('sel', U.sel === id); }
   }
+  // a tap on a layer's card opens its info card in the panel (and the sheet on a phone)
+  function showCard(id) { select(id, true); if (innerWidth <= 700 && innerHeight > innerWidth) openSheet(true); }
   function select(id, fromTap) { U.sel = id; setTab('layer'); renderCards(); if (fromTap) Snd.play('tap'); }
 
   // ---------- the panel ----------
@@ -234,7 +235,7 @@
     // relations
     const rows = CN.ORDER.filter(x => x !== id).map(x => { const v = CN.rel(st, id, x); return `<div class="relrow"><span>${esc(civName(x))}${x === st.player ? ' (you)' : ''}</span><div class="relbar"><i style="${v >= 0 ? `left:50%;width:${v / 2}%;background:var(--teal)` : `left:${50 + v / 2}%;width:${-v / 2}%;background:var(--bad)`}"></i></div><span class="small">${esc(rk(v))}</span></div>`; }).join('');
     h += `<div class="sec"><h3>Relations</h3>${rows}</div>`;
-    if (!isMe) { const ints = intentsOf(id); if (ints.length) h += `<div class="sec"><h3>What they seem to want next</h3>${ints.map(x => `<p class="small">· ${esc(x)}</p>`).join('')}</div>`; }
+    if (!isMe) { const intents = intentsOf(id); if (intents.length) h += `<div class="sec"><h3>What they seem to want next</h3>${intents.map(x => `<p class="small">· ${esc(x)}</p>`).join('')}</div>`; }
     // actions
     const A = D.actions.list, pk = CN.pairKey(st.player, id);
     let acts = '';
@@ -394,7 +395,7 @@
     show();
   }
   const TOUR = [
-    { el: () => $('card-warrens'), text: 'Four layers, one per card. Each shows its creed and where its belief is in its life, from Seeding to Fracture. The gold band is how unsure the reading is: wider the deeper you look.' },
+    { el: () => $('card-warrens'), text: 'Four layers, one per card. Each shows where its belief is in its life, from Seeding to Fracture (tap a card for its creed). The gold band is how unsure the reading is: wider the deeper you look.' },
     { el: () => $('pbody'), text: 'Tap a layer to read it here and act on it: envoys, trade, aid, pressure, surveys. A blocked action says what it needs.' },
     { el: () => $('tabs').querySelector('[data-tab="bay"]'), text: 'Worms rewrite belief. Some need ANGEL\'s leave. Making them without it is the most-prosecuted act in the stack.' },
     { el: () => $('tabs').querySelector('[data-tab="angel"]'), text: 'ANGEL\'s log. It may hold things back from you, and tell you later what you did while you didn\'t know.' },
