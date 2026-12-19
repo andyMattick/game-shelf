@@ -195,12 +195,12 @@
       const prev = out.get(L.to), rank = 'whst'.indexOf(L.tk); if (prev && prev.rank <= rank) continue;
       const here = P.get(L.to) || 0; let cov = 0, covW = 0;
       for (const [x, w] of P) if (D[L.to][x] <= 1 && !others.some(o => D[o][x] <= 1)) { cov++; covW += w; }
-      let near = 0; for (const [x] of P) if (D[L.to][x] <= 1) near++;
+      let near = 0, dmin = 99; for (const [x] of P) { if (D[L.to][x] <= 1) near++; if (D[L.to][x] < dmin) dmin = D[L.to][x]; }
       const left = L.tk === 'w' ? 'free' : `${WORD[L.tk]} ticket (${me.tickets[L.tk] - 1} left)`;
       const real = here >= 0.1 || (here > 0 && P.size <= 10), kind = real ? 'catch' : near ? 'cover' : 'far';
-      const score = here * 100 + covW * 40 + near * 0.5 - (L.tk === 't' ? 1.2 : L.tk === 's' ? 0.8 : L.tk === 'h' ? 0.4 : 0);
+      const score = here * 100 + covW * 40 + near * 0.5 - 0.3 * Math.min(dmin, 10) - (L.tk === 't' ? 1.2 : L.tk === 's' ? 0.8 : L.tk === 'h' ? 0.4 : 0); // far from them all: close in
       const what = real ? `he could be here (${oneIn(here)})` : `${near} of ${plural(P.size, 'possible stop')} within one ride${here > 0 ? ', this one too' : ''}`;
-      out.set(L.to, { to: L.to, tk: L.tk, via: L.via, rank, kind, score, here, near, text: `${nm(L.to)} ${BY[L.tk]}: ${what} · ${left}` });
+      out.set(L.to, { to: L.to, tk: L.tk, via: L.via, rank, kind, score, here, near, dmin, text: `${nm(L.to)} ${BY[L.tk]}: ${what} · ${left}` });
     }
     return [...out.values()].sort((a, b) => b.score - a.score || a.to - b.to);
   }
@@ -292,6 +292,7 @@
     const opts2 = lawOptions(v, pi), best = opts2[0], me = v.pieces[pi];
     if (!best) return;
     if (best.here >= 0.2 || (best.here > 0 && n <= 6)) add(100, 'catch', `${lastTxt}: ${plural(n, 'stop is', 'stops are')} possible. Ride ${BY[best.tk]} to ${nm(best.to)}: he could be there (${oneIn(best.here)})`, { to: best.to });
+    else if (!best.near) add(80, 'net', `${lastTxt}: ${plural(n, 'stop is', 'stops are')} possible, none of them one ride from ${me.short}. Close in: ride ${BY[best.tk]} to ${nm(best.to)}, ${plural(best.dmin, 'move')} from the nearest of them`, { to: best.to });
     else add(80, 'net', `${lastTxt}: ${plural(n, 'stop is', 'stops are')} possible. Ride ${BY[best.tk]} to ${nm(best.to)}: ${best.near} of them ${best.near === 1 ? 'is' : 'are'} within one ride`, { to: best.to });
     if (JJ.isReveal(v, v.slot)) {
       const hub = opts2.filter(o => ADJ.t[o.to].length || ADJ.s[o.to].length)[0];
