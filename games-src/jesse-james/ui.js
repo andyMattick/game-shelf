@@ -280,7 +280,8 @@
     const ok = v.list.filter(sec => secFits(sec, pub)); if (!ok.length) return null;
     return ok.find(x => x._pub === pub.fx.seq) || ok.filter(x => x._pub != null && x._pub <= pub.fx.seq).sort((a, b) => b._pub - a._pub)[0] || ok.find(x => x._pub == null) || ok[0];
   }
-  function saveSecret(gid, sec, pubSeq) { if (pubSeq != null) sec._pub = pubSeq; const v = store.get(secKey(sec.mine ? sec.k : null), null); const list = (v && v.gid === gid && Array.isArray(v.list) ? v.list : []).filter(x => !(x.path.length === sec.path.length && x._pub === sec._pub)); list.unshift(sec); store.set(secKey(sec.mine ? sec.k : null), { gid, list: list.slice(0, 8) }); }
+  function saveSecret(gid, sec, pubSeq) { if (pubSeq != null) sec._pub = pubSeq; const v = store.get(secKey(sec.mine ? sec.k : null), null); const last = x => JSON.stringify(x.path[x.path.length - 1]); // rival gangs online: a version written for a write that lost (a retried hide) never replaces the one in the room
+    const list = (v && v.gid === gid && Array.isArray(v.list) ? v.list : []).filter(x => !(x.path.length === sec.path.length && x._pub === sec._pub && (!sec.mine || last(x) === last(sec)))); list.unshift(sec); store.set(secKey(sec.mine ? sec.k : null), { gid, list: list.slice(0, 8) }); }
   // who keeps the secret online: Jesse's device (classic), the first gang player's (Gang v Gang); the host's for bots
   const holdsSecret = g => g && S.mode === 'online' && (() => { const jp = g.players.find(p => p.side === 'j' && !p.bot); return jp ? jp.cid === ME : S.doc && S.doc.host === ME; })();
 
@@ -695,8 +696,8 @@
     if (n.phase !== 'over') saveSecret(g.gid, sec, n.fx.seq);
     S.acting = true; S.actingAt = Date.now(); const v0 = sver(g);
     try {
-      S.wsStage = 'edit'; // a write that never comes back (a lost connection) gives up after 20 s; the duties try again
-      const ok = await Promise.race([S.room.edit(d => { S.wsStage = 'fn'; if (!d.game || d.game.gid !== g.gid || sver(d.game) !== v0 || !(d.tok && d.tok.to === ME)) return false; wlog(d); d.game = JG.strip(n); d.tok = tok; if (m) d.gx = m; S.wsStage = 'put'; }), new Promise(res => setTimeout(() => { S.wsStage = 'timeout'; res(false); }, 20000))]);
+      S.wsStage = 'edit'; // a write that never comes back (a lost connection) gives up after 60 s; the duties try again
+      const ok = await Promise.race([S.room.edit(d => { S.wsStage = 'fn'; if (!d.game || d.game.gid !== g.gid || sver(d.game) !== v0 || !(d.tok && d.tok.to === ME)) return false; wlog(d); d.game = JG.strip(n); d.tok = tok; if (m) d.gx = m; S.wsStage = 'put'; }), new Promise(res => setTimeout(() => { S.wsStage = 'timeout'; res(false); }, 60000))]);
       S.wsStage = 'done:' + ok;
       if (ok && usedPart) { const b = inbox(g); b.part = null; store.set(inboxKey(), b); }
       return ok;

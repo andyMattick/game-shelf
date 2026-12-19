@@ -557,6 +557,10 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   texts), never uses a stop number as a place.
 - `NODE_PATH=/opt/npm-tools/node_modules node tests/d18-shots.js [dir] [portrait|landscape]`: the Dec 18 phone
   screenshots (390x664 and 844x390, touch).
+- `NODE_PATH=/opt/npm-tools/node_modules node tests/learn-shots.js [dir]`: one phone screenshot per first-player finding
+  (Dec 18), named by finding number. `node tests/rival-split-sim.js 200` and `NODE_PATH=/opt/npm-tools/node_modules node
+  tests/rival-online.js [three|bot|reload|all]` (or `MODE=online node tests/rival-noleak.js`): rival gangs online, each
+  gang with its own secret (see Gang v Gang). `SHOTS=<dir>` saves the three screens at the same moment.
 - `node tests/gang-sim.js 300`: Gang v Gang (the luck is off here, so the crew and loot checks are exact; the luck is
   checked by `gang-luck-sim.js`; also: safehouses close and nothing is stashed at a closed one), 300 all-bot games in each of the four seat setups (1 or 2 gang players x 1
   or 2 posse players): every action checked, the posse's reckoning always holds every rider on the map and Jesse, posse

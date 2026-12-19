@@ -12,7 +12,7 @@
 const { chromium } = require('playwright');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-const URL = require('./serve.js').url + '?flat=1', which = process.argv[2] || 'all';
+const URL = require('./serve.js').url + (process.env.SHOTS ? '' : '?flat=1'), which = process.argv[2] || 'all';
 const NAMES = ['Ann', 'Ben', 'Cal'];
 async function run(cfg, tag) {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=IntensiveWakeUpThrottling'] }); // three "devices" as tabs: none may be frozen in the background
@@ -85,6 +85,9 @@ async function run(cfg, tag) {
   let passes = 0;
   for (; passes < (+process.env.PASSES || 900) && !(await over()); passes++) {
     await pass();
+    if (process.env.SHOTS && passes === +(process.env.SHOT_AT || 8)) { // the three screens at the same moment (for the lead)
+      for (const p of tabs) { await p.bringToFront(); await p.evaluate(() => { document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()); __jj.refresh(); }); await sleep(600); await p.screenshot({ path: `${process.env.SHOTS}/online-${tag}-${['gang1-jesse', 'gang2-youngers', 'posse'][p.__i]}.png` }); }
+    }
     if (cfg.reload && passes === 10) {
       await B.bringToFront(); const slot0 = await B.evaluate(() => __jj.S.game.slot); await B.reload(); await sleep(800);
       const cont = await B.waitForSelector('#gsContinue .btn.go', { timeout: 15000 }).then(() => true).catch(() => false);
