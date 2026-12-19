@@ -55,13 +55,13 @@
       if (x.cops) items.push({ head: `OFFICERS SPRANG A TRAP AT ${(j ? jobName(j) : 'the job at ' + STOP[x.stop].name).replace(/^the /, 'THE ').toUpperCase()}`, body: trapBody(x) });
       items.push({ head, body });
     }
-    for (const t of jailNews(e, v)) items.push({ head: null, body: t.replace(/^[^ ]+ /, '') });
+    for (const t of jailNews(e, v)) items.push({ head: null, body: t.replace(/^[^ ]+ /, '').replace(/([^.!?])$/, '$1.') }); // (Dec 19) a sentence in the paper ends with a stop
     if (e.track && e.track.length) { const sh = e.track.filter(r => !e.robs.some(x => (x.who || []).includes(r))); if (sh.length) items.push({ head: 'A RIDER RECOGNIZED', body: `${names(v, sh)} was recognized in the show-yourself round. ${sh.length === 1 ? 'He is' : 'They are'} being tracked now.` }); }
     if (e.cold && e.cold.length) items.push({ head: 'THE TRAIL GOES COLD', body: `${names(v, e.cold)} changed clothes and horses: no longer tracked.` });
     return items;
   }
   // a sprung trap in words (Andy, Dec 19): one robber an officer, never a whole crew of two; the officers are used up
-  function trapBody(x) { const c = x.jailed || 0; return `${plural(x.cops, 'hidden officer')} ${x.cops === 1 ? 'was' : 'were'} waiting. ${c ? `${c === 1 ? 'One robber was' : c + ' robbers were'} caught${x.crew - c > 0 ? `, and ${x.crew - c === 1 ? 'one' : x.crew - c} got away${x.bags ? ` with ${x.crew - c === 1 ? 'his' : 'their'} share` : ''}` : ''}.` : 'The robbers shot their way out.'} Those officers are used up: a trap springs only once.`; }
+  function trapBody(x, nm) { const c = x.jailed || 0; return `${plural(x.cops, 'hidden officer')} ${x.cops === 1 ? 'was' : 'were'} waiting. ${c ? `${nm && nm.caught ? nm.caught + (c === 1 ? ' was' : ' were') : c === 1 ? 'One robber was' : c + ' robbers were'} caught${x.crew - c > 0 ? `, and ${nm && nm.free ? nm.free : x.crew - c === 1 ? 'one' : x.crew - c} got away${x.bags ? ` with ${x.crew - c === 1 ? 'his' : 'their'} share` : ''}` : ''}.` : 'The robbers shot their way out.'} Those officers are used up: a trap springs only once.`; }
   const trapHead = (x, v) => { const j = G.jobAt(v, x.stop); return `Officers sprang a trap at ${j ? jobName(j) : STOP[x.stop].name}`; };
   function trackedLines(v) {
     const T = v.tracked || {}, out = [];

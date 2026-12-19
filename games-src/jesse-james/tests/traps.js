@@ -98,5 +98,9 @@ for (let seed = 1; seed < 400 && (partial < 3 || sprung < 3); seed++) {
 ok(partial >= 1, 'gang: a trap caught part of a crew at least once');
 ok(sprung >= 3 && gaz === sprung, `gang: every sprung trap is in the Gazette (${gaz} of ${sprung})`);
 ok(/at least one robber always gets away/.test(JJ.DIE_RULE) && /only hidden officers catch/i.test(JJ.dieRule(true).replace("posse's hidden", 'hidden')) || /only the posse's hidden officers catch/.test(JJ.DIE_RULE), 'the rule text says it');
+// partial capture in words: the robber's own card names who was caught and who got away; the paper (public) names nobody
+ok(GH.trapBody({ cops: 1, jailed: 1, crew: 2, bags: 3 }, { caught: 'Frank', free: 'Jesse' }).startsWith('1 hidden officer was waiting. Frank was caught, and Jesse got away with his share.'), 'gang: the robber\'s card names the caught and the free');
+ok(/One robber was caught, and one got away with his share/.test(GH.trapBody({ cops: 2, jailed: 1, crew: 2, bags: 3 })) && !/Frank|Jesse/.test(GH.trapBody({ cops: 2, jailed: 1, crew: 2, bags: 3 })), 'gang: the paper\'s trap line names nobody');
+ok(/a trap springs only once/.test(GH.trapBody({ cops: 1, jailed: 0, crew: 1, bags: 2 })), 'gang: the paper says a trap springs once');
 console.log(`traps: ${checks} checks, ${fails} failures (classic: caught ${seen.caught}, escaped ${seen.escaped}, driven off ${seen.off}; gang: ${sprung} traps sprung, ${partial} caught part of a crew)`);
 process.exit(fails ? 1 : 0);

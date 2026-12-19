@@ -922,6 +922,8 @@
       const s = PK(), small2 = vw < 600;
       const tagFs = small2 ? 11 : 12;
       const bandTagged = new Set();
+      // (Dec 19) the escape signposts' names are drawn later: hold their places now so a rider's tag steps around them
+      if (GG()) for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(`${x.icon} ${x.name}`).width + 14, h = small2 ? 20 : 22; boxes.push([p[0] - w / 2, p[1] - h * 1.5, p[0] + w / 2, p[1] - h / 2]); }
       for (const i of pieceIds()) {
         if (i === 0 && disp[0] == null && !anim[0]) continue; const pp = piecePos(i); if (!pp) continue;
         const gy = pp.y != null ? pp.y : gY(pp.x, pp.z);
