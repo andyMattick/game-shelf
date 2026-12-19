@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "cryonation": [
   {
    "date": "2026-12-19",
+   "text": "CryoNation map: dice beside their site without covering people or tags (compact on phones), one message at a time while dice roll and during the guided round, tags keep off sites, staged on the shelf"
+  },
+  {
+   "date": "2026-12-19",
    "text": "CryoNation Colony: the guided round's notes get the taller panel on phones; shorter forecast label"
   },
   {

@@ -6,7 +6,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  await p.goto('http://localhost:8811/cryonation/index.html?seed=3&test=1'); await p.evaluate(() => localStorage.setItem('cn:guide', 'done')); await p.reload();
+  await p.goto((process.env.CN_URL || 'http://localhost:8811') + '/cryonation/index.html?seed=3&test=1'); await p.evaluate(() => localStorage.setItem('cn:guide', 'done')); await p.reload();
   await p.click('#tHow'); ok(/You lead one of four factions/.test(await p.textContent('#mbox')), 'How to play opens'); await p.click('#shOk');
   await p.click('#tNew'); await p.waitForTimeout(200);
   const r = await p.evaluate(() => {

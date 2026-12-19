@@ -43,7 +43,10 @@
         });
       }
       case 'works': {
-        const want = st.supply.food < 5 ? 'food' : st.garrison < 2 ? 'training' : st.supply.scrap < 4 ? 'salvage' : 'split';
+        // Public Works produce every round while staffed (works.everyRound): feed the colony a few rounds ahead, then guard and salvage
+        const F = C.foodForecast(st), ahead = st.supply.food + F.net * 3 - s.left.length;
+        const want = C.everyRound() ? (ahead < 4 ? 'food' : st.garrison < 2 ? 'training' : st.supply.scrap < 6 ? 'salvage' : ahead < 10 ? 'split' : 'training')
+          : st.supply.food < 5 ? 'food' : st.garrison < 2 ? 'training' : st.supply.scrap < 4 ? 'salvage' : 'split';
         return ch.find(c => c.plan === want);
       }
       case 'build': {
