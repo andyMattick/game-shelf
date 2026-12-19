@@ -170,13 +170,14 @@
   function renderNow() {
     const st = U.st, s = st.step, S = st.supply;
     const who = s && s.who;
-    $('nowPh').innerHTML = `<b>${esc(st.over ? 'The colony is done' : PHASE[st.phase])}</b>${who ? `<span class="who" style="background:${col(who)}">${who === me() ? 'You' : esc(fn(who))}</span>` : ''}<span class="fore">ANGEL forecasts: <b>${esc(U.foreText || 'calm')}</b></span>`;
+    $('nowPh').innerHTML = `<b>${esc(st.over ? 'The colony is done' : PHASE[st.phase])}</b>${who ? `<span class="who" style="background:${col(who)}">${who === me() ? 'You' : esc(fn(who))}</span>` : ''}<span class="fore">${innerWidth < 500 ? 'Forecast' : 'ANGEL forecasts'}: <b>${esc(U.foreText || 'calm')}</b></span>`;
     $('nowLast').textContent = U.last ? U.last.text : '';
     $('supV').innerHTML = `<span>Supply</span><span>${ITEM('food')} <b>${S.food}</b></span><span>${ITEM('scrap')} <b>${S.scrap}</b></span><span>${ITEM('ore')} <b>${S.ore}</b></span><span>${ITEM('energy')} <b>${S.energy}</b></span><span>${ITEM('refined')} <b>${S.refined}</b></span><span>🛡 <b>${st.garrison}</b></span>`;
   }
   function render() {
     if (!U.st) return;
-    const s0 = U.st.step; document.getElementById('app').className = mine(s0) ? (s0.k === 'place' ? 'plc' : 'dec') : '';
+    const s0 = U.st.step, gk0 = s0 && guideKey(s0), guiding = U.guide && gk0 && X.guide[gk0] && !U.guide.seen[gk0];
+    document.getElementById('app').className = mine(s0) ? (s0.k === 'place' ? 'plc' : 'dec') : guiding ? 'dec' : '';
     renderTop(); renderMarks(); renderNow(); renderBody();
   }
   const guideNote = (k, waitBtn) => `<div class="guide">${esc(X.guide[k].replace('{you}', FX[me()].name).replace('{czar}', ''))}${waitBtn ? '<div><button class="btn" id="gNext">Next</button></div>' : ''}</div>`;
