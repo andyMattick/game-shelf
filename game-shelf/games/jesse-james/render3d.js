@@ -940,9 +940,13 @@
           const c = project([SP[at][0], gY(SP[at][0], SP[at][1]) + s * 1.25, SP[at][1]]); if (c) { top[0] = c[0]; top[1] = c[1]; mid[0] = c[0]; }
         }
         ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
-        let y0 = top[1] - h - 2; for (let k = 0; k < 4 && !free(mid[0] - w / 2, y0, mid[0] + w / 2, y0 + h); k++) y0 -= h + 2;
-        // (Dec 19) a rider's tag never hangs off the map's edge half cut ("e", "Hal"): it slides in while he is on screen
-        if (mid[0] < 0 || mid[0] > vw) continue; const tx = clamp(mid[0] - w / 2, 3, Math.max(3, vw - w - 3)); y0 = Math.max(3, y0);
+        // (Dec 19) a rider's tag never hangs off the map's edge half cut ("e", "Hal"): it slides in while he is on screen.
+        // (Dec 19 finish) the room is checked where the tag really goes, so two tags at the map's edge never land on each
+        // other ("Hale" over "Cole"): up from his head, then under his feet, then beside him
+        if (mid[0] < 0 || mid[0] > vw) continue; const tx0 = clamp(mid[0] - w / 2, 3, Math.max(3, vw - w - 3)), yTop = Math.max(3, top[1] - h - 2);
+        let tx = tx0, y0 = null; const tries = [0, 1, 2, 3].map(k => [tx0, Math.max(3, top[1] - h - 2 - k * (h + 2))]).concat([[tx0, Math.min(vh - h - 3, foot[1] + 2)], [tx0, Math.min(vh - h - 3, foot[1] + h + 4)], [clamp(tx0 + w + 4, 3, Math.max(3, vw - w - 3)), yTop], [clamp(tx0 - w - 4, 3, Math.max(3, vw - w - 3)), yTop]]);
+        for (const [cx, cy] of tries) if (free(cx, cy, cx + w, cy + h)) { tx = cx; y0 = cy; break; }
+        if (y0 == null) y0 = yTop;
         tagsOut.push({ i, name, x: tx, y: y0, w, h, cx: tx + w / 2 });
       }
       // back trails (Andy, Dec 18): the outlaw's own secret trails to the 3 towns nearest him, dotted in ink, with a 🌲 and
@@ -964,7 +968,6 @@
       // names first (in the wood-type face), then farms and crossings close up, each only where it has room.
       const dests = new Map((ui.dests || []).map(d => [d.to, d]));
       const JOBSTOP = new Set(GG() ? (st.jobs || []).map(j => j.stop) : []);
-      if (GG()) gang2D(s, small2);
       const order = [];
       for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (GG() ? JOBSTOP.has(s2.id) || EXT[s2.id] : (s2.hideout || s2.bank)) pr = Math.max(pr, 3); order.push([pr, s2]); }
       order.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
@@ -974,7 +977,10 @@
       // (Dec 19) the lit stops past the badge limit are pins: drawn (and their room kept) before any badge, so no badge
       // sits on one
       const badgeDraws = [], litPin = new Set(); { let k = 0; for (const [pr, s2] of order) if (pr >= 9) { if (pr !== 9 && k >= maxBadge) litPin.add(s2.id); else k++; } }
-      for (const pass of [0, 1]) for (const [pr, s2] of order) { // pins first (lit pins too), then the name badges on top of them
+      for (const pass of [0, 1]) for (const [k0, [pr, s2]] of order.entries()) { // pins first (lit pins too), then the name badges on top of them
+        // (Dec 19 finish) Gang v Gang's signposts, job tags and safehouse labels go over the pins (a pin dot sat on "Sa◯fehouse")
+        // and keep their room before any badge is placed
+        if (pass === 1 && k0 === 0 && GG()) gang2D(s, small2);
         if ((pass === 0) !== (pr < 9 || litPin.has(s2.id))) continue;
         const [x, z] = SP[s2.id], p = project([x, gY(x, z) + 0.05, z]); if (!p || p[0] < -20 || p[0] > vw + 20 || p[1] < -20 || p[1] > vh + 20) continue;
         const ppu = p[2]; hits.push({ stop: s2.id, x: p[0], y: p[1], r: clamp(ppu * 0.32, 22, 40) });
@@ -1072,8 +1078,8 @@
         // the full tag (loot, crew figures) when there's room for it; otherwise a round badge with the job's sign and its
         // crew number (a phone at most zooms, or wherever the full tag would cover a rider or another tag)
         const fullW = 22 + 6 + j.crew * 9.5 + 8 + 14 + 22, fullOk = !small2 || cam.dist < cam.fitDist * 0.42;
-        const jx = v => clamp(v, fullW / 2 + 3, Math.max(fullW / 2 + 3, vw - fullW / 2 - 3)); // (Dec 19) a job tag slides inside the map
-        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = jx(p[0] - fullW / 2 - 14 + ox), cy = p[1] - 38 + oy; if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
+        const jx = v => clamp(v, fullW / 2 + 3, Math.max(fullW / 2 + 3, vw - fullW / 2 - 3)), jy = v => clamp(v, 16, Math.max(16, vh - 16)); // (Dec 19) a job tag slides inside the map (finish: top and bottom too)
+        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = jx(p[0] - fullW / 2 - 14 + ox), cy = jy(p[1] - 38 + oy); if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
         if (!spot) {
           const r0 = 11; let cx = p[0] - 16, cy = p[1] - 18; for (const [ox, oy] of [[0, 0], [32, 0], [0, 36], [32, 36], [-10, -16]]) { if (free(cx + ox - r0, cy + oy - r0, cx + ox + r0 + 8, cy + oy + r0)) { cx += ox; cy += oy; break; } }
           ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
@@ -1085,7 +1091,7 @@
         const sc = 1, H = 26, fig = 10, gW = 22, bags = `${j.bags}`;
         ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(bags).width;
         const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 14 + 10;
-        const cx = jx(p[0] - fullW / 2 - 14 + spot[0]), cy = p[1] - 38 + spot[1]; boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
+        const cx = jx(p[0] - fullW / 2 - 14 + spot[0]), cy = jy(p[1] - 38 + spot[1]); boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
         ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
         const robbed = !!j.robbed;
         plate(cx, cy, W, H, robbed ? 'rgba(200,190,170,.92)' : '#f6e6bc', robbed ? 'rgba(90,70,50,.8)' : '#2b1d12');

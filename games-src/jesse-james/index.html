@@ -145,7 +145,7 @@ button{font:inherit;color:inherit}
 .rulesSec{border-top:2px solid rgba(43,29,18,.18);padding:2px 0}.rulesSec>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:400 18px var(--disp);color:var(--red);list-style:none}.rulesSec>summary::before{content:'▸';margin-right:8px;color:var(--ink2)}.rulesSec[open]>summary::before{content:'▾'}.rulesSec>summary::-webkit-details-marker{display:none}
 /* the buttons at the bottom of a tall card always show (FINDINGS #17: "Got it" off-screen in landscape) */
 .sheet>.ends:last-child{position:sticky;bottom:-18px;z-index:2;background:var(--paper);margin:10px -18px -18px;padding:8px 18px 12px;border-top:1px solid rgba(43,29,18,.18)}
-.jobSheet>.ends:last-child{bottom:-10px;margin:6px -14px -10px;padding:6px 14px 8px}
+@media (max-height:520px){.jobSheet>.ends:last-child{bottom:-10px;margin:6px -14px -10px;padding:6px 14px 8px}} /* matches the short-screen .jobSheet padding below; a portrait phone keeps the 18px footer */
 .curtain{background:linear-gradient(180deg,#5a2a24,#2a1414)}
 .curtain .sheet{text-align:center}
 .poster{position:fixed;left:50%;top:50%;z-index:60;width:min(250px,64vw);transform:translate(-50%,-50%) rotate(-3deg) scale(.4);opacity:0;background:#ecdcae;border:2px solid #6a5038;padding:14px 14px 16px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.55);font-family:var(--disp);color:#3a2a1a;pointer-events:none;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s}
@@ -485,16 +485,16 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js?v=20261219d"></script>
-<script src="save.js?v=20261219d"></script>
-<script src="map.js?v=20261219d"></script>
-<script src="engine.js?v=20261219d"></script>
-<script src="help.js?v=20261219d"></script>
-<script src="gang.js?v=20261219d"></script>
-<script src="gang-help.js?v=20261219d"></script>
-<script src="sound.js?v=20261219d"></script>
-<script src="render3d.js?v=20261219d"></script>
-<script src="ui.js?v=20261219d"></script>
-<script src="lobby.js?v=20261219d"></script>
+<script src="net.js?v=20261219e"></script>
+<script src="save.js?v=20261219e"></script>
+<script src="map.js?v=20261219e"></script>
+<script src="engine.js?v=20261219e"></script>
+<script src="help.js?v=20261219e"></script>
+<script src="gang.js?v=20261219e"></script>
+<script src="gang-help.js?v=20261219e"></script>
+<script src="sound.js?v=20261219e"></script>
+<script src="render3d.js?v=20261219e"></script>
+<script src="ui.js?v=20261219e"></script>
+<script src="lobby.js?v=20261219e"></script>
 </body>
 </html>
