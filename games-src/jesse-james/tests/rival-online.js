@@ -16,7 +16,8 @@ const URL = require('./serve.js').url + (process.env.SHOTS ? '' : '?flat=1'), wh
 const NAMES = ['Ann', 'Ben', 'Cal'];
 async function run(cfg, tag) {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=IntensiveWakeUpThrottling'] }); // three "devices" as tabs: none may be frozen in the background
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 720 } });
+  const VW = (process.env.VIEW || '').split('x').map(Number); // VIEW=390x664: a phone with touch, for the lead's screenshots
+  const ctx = await browser.newContext(VW[1] ? { viewport: { width: VW[0], height: VW[1] }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1000, height: 720 } });
   const who = cfg.bot ? [0, 2] : [0, 1, 2], tabs = [], errs = [];
   for (const i of who) { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(NAMES[i] + ': ' + e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' '))); p.__i = i; tabs.push(p); }
   const A = tabs[0], C = tabs[tabs.length - 1], B = cfg.bot ? null : tabs[1];
@@ -64,9 +65,10 @@ async function run(cfg, tag) {
   const truth = async () => { const T = {}; for (const p of tabs) { const t = await p.evaluate(() => { const g = __jj.S.game, F = __jj.full(); if (!F || !F.secret || !F.secret.mine) return null; return { k: F.secret.k, pos: F.secret.mine.filter(r => window.JJG.onMap(g, F.secret, r)).map(r => F.secret.pos[r]) }; }).catch(() => null); if (t) T[t.k] = t.pos; } return T; };
   const named = (p, stops) => p.evaluate(stops => { const g = __jj.S.game, F = __jj.full(); if (!F || !F.secret || !g || g.phase !== 'play') return []; const JJ = window.JJ;
     const pub = new Set([...g.sightings.map(s => s.stop), ...g.captures.map(c => c.at), ...g.jobs.map(j => j.stop), ...(g.closedSafe || []).map(c => c.at), ...g.pieces.slice(1).map(x => x.pos), ...g.log.flatMap(e => [...(e.stole || []), ...(e.jailed || []).map(x => x.at), ...(e.released || []).map(x => x.at), ...(e.brk || []).map(x => x.at)]), ...(g.witness || []).map(w => w.at), ...g.plog.flatMap(e => e.init || (e.l ? [e.to] : [])), ...Object.keys(window.JJG.EXIT_OF).map(Number)]); // exits are on the map for everyone
-    const own = new Set(F.secret.safe || []); for (const r of F.secret.mine) { const a = F.secret.pos[r]; own.add(a); for (const k2 of ['h', 's', 't', 'r']) for (const y of (JJ.ADJ[k2][a] || [])) own.add(y); for (const y of JJ.H2[a].keys()) own.add(y); for (const y of JJ.BACK[a]) own.add(y); }
+    const own = new Set(F.secret.safe || []); for (const r of F.secret.mine) { const a = F.secret.pos[r]; own.add(a); for (const k2 of ['h', 's', 't', 'r']) for (const y of (JJ.ADJ[k2][a] || [])) own.add(y); for (const y of JJ.H2[a].keys()) own.add(y); for (const y of JJ.BACK[a]) own.add(y);
+      for (const kind of ['store', 'stables']) { let bst = null; for (const x of JJ.MAP.stops) if (x[kind] && x.id !== a && (!bst || JJ.DW[a][x.id] < bst.d)) bst = { id: x.id, d: JJ.DW[a][x.id] }; if (bst) own.add(bst.id); } } // the nearest store and stables its own help names
     const text = ['#riders', '#news', '#sideLog', '#panel', '#hint', '#capText', '#away', '#coachLine'].map(q => (document.querySelector(q) || {}).textContent || '').join(' | ');
-    return stops.filter(s => !pub.has(s) && !own.has(s) && new RegExp('\\b' + JJ.STOP[s].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(text)).map(s => JJ.STOP[s].name); }, stops);
+    return stops.filter(s => !pub.has(s) && !own.has(s) && new RegExp('\\b' + JJ.STOP[s].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(text)).map(s => { const nm = JJ.STOP[s].name, i = text.indexOf(nm); return nm + ' «' + text.slice(Math.max(0, i - 70), i + nm.length + 20).replace(/\s+/g, ' ') + '»'; }); }, stops);
   async function pass() {
     for (const p of tabs) {
       for (let rep = 0; rep < 6; rep++) {
@@ -86,7 +88,7 @@ async function run(cfg, tag) {
   for (; passes < (+process.env.PASSES || 900) && !(await over()); passes++) {
     await pass();
     if (process.env.SHOTS && passes === +(process.env.SHOT_AT || 8)) { // the three screens at the same moment (for the lead)
-      for (const p of tabs) { await p.bringToFront(); await p.evaluate(() => { document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()); __jj.refresh(); }); await sleep(600); await p.screenshot({ path: `${process.env.SHOTS}/online-${tag}-${['gang1-jesse', 'gang2-youngers', 'posse'][p.__i]}.png` }); }
+      for (const p of tabs) { await p.bringToFront(); await p.evaluate(() => { document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()); __jj.refresh(); }); await sleep(600); await p.screenshot({ path: `${process.env.SHOTS}/online-${process.env.VIEW ? process.env.VIEW + "-" : ""}${tag}-${['gang1-jesse', 'gang2-youngers', 'posse'][p.__i]}.png` }); }
     }
     if (cfg.reload && passes === 10) {
       await B.bringToFront(); const slot0 = await B.evaluate(() => __jj.S.game.slot); await B.reload(); await sleep(800);
