@@ -142,6 +142,26 @@ const removed = (st, z, from) => st.czars[z] !== from;
   ok(removed(st, 'warden', from), 'Cryo-Warden removed when a faction is left with only opposed colonists');
   ok(st.log.some(l => /Crown gets nobody/.test(l.text)), 'the Crown got nobody');
 }
+{ // Public Works (Andy, Dec 19): +1 every round while the colonists stay assigned, not once
+  ok(X.works.everyRound === true, 'Public Works produce every round (data works.everyRound)');
+  for (const plan of ['food', 'salvage']) {
+    const st = fresh(111); toStep(st, s => s.step.k === 'works');
+    const k = plan === 'food' ? 'food' : 'scrap', left = st.step.left.length, before = st.supply[k];
+    as(st, { type: 'works', plan });
+    ok(st.supply[k] === before, `${plan}: nothing is paid out at once when they are assigned`);
+    ok(C.worksAt(st, plan) >= left, `${plan}: the ${left} left over stay assigned`);
+    // each later round's production includes +1 for every colonist still there
+    for (let r = 0; r < 3; r++) {
+      toStep(st, s => s.phase === 'planet' || s.over, 3000); if (st.over) break;
+      const n = C.worksAt(st, plan), y = C.worksYield(st), dbl = plan === 'food' && st.temp.works && st.temp.works.until >= st.round ? 2 : 1;
+      ok((plan === 'food' ? y.food : y.scrap) === n * dbl, `${plan}: round ${st.round} yields ${n * dbl} from ${n} assigned`);
+      const r0 = st.round; toStep(st, s => s.round !== r0 || s.over, 3000);
+      const pe = [...st.log].reverse().find(l => l.kind === 'upkeep' && l.r === r0);
+      ok(pe && (plan === 'salvage' ? n === 0 || new RegExp(`\\d+ scrap`).test(pe.text) : /food/.test(pe.text)), `${plan}: round ${r0}'s upkeep line counts it`);
+    }
+  }
+  const F = C.foodForecast(fresh(5)); ok(F.make >= X.food.ark && F.eat >= 0, 'the food forecast adds up');
+}
 { // Colony Architect
   const st = fresh(107); toStep(st, s => s.step.k === 'give' || s.step.k === 'works');
   while (st.buildings.length < C.space(st)) st.buildings.push({ iid: 'bx' + st.buildings.length, def: 'yard', eng: [], on: true, off: 0, built: 0 });

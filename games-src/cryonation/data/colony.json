@@ -12,7 +12,7 @@
   "_about": "One trait per faction, from its creed.",
   "crown":   { "id": "tithe",  "name": "The Tithe",   "text": "When 3 or more materials are left over from a successful mission, takes 1 before the rest reaches the Public Supply.", "minLeft": 3 },
   "midsole": { "id": "margin", "name": "The Margin",  "text": "At the end, your materials count 1 influence per 2. Everyone else's count 1 per 3.", "materialsPer": 2 },
-  "warrens": { "id": "quota",  "name": "The Quota",   "text": "+1 influence for each of your civilians who comes back from a successful mission, +2 from one in the Hole.", "perMiner": 1, "perHoleMiner": 2 },
+  "warrens": { "id": "quota",  "name": "The Quota",   "text": "+1 influence for each of your civilians who comes back from a successful mission, +3 from one in the Hole.", "perMiner": 1, "perHoleMiner": 3 },
   "abyss":   { "id": "null",   "name": "Null Hunger", "text": "Your Soldier cards give 3 soldiers instead of 2.", "extraSoldiers": 1 }
  },
  "names": { "abyss": ["Tallow", "Silt", "Echo Varn", "Cinder", "Hush", "Wick of Seven", "Dross", "Ember Lane", "Lull", "Pale Orrin", "Grey Tamsin", "Low Kestrel", "Brine-Mother", "Small Hollis"] },
@@ -51,9 +51,9 @@
  },
  "wake": { "min": 2, "max": 8, "colonistsPerFood": 2, "removeBelow": 4 },
  "works": {
-  "everyRound": false, "_everyRound": "Andy's rule gives +1 once. Set true and Public Works keep producing every round.",
-  "food":     { "name": "Food Plants",       "gives": { "food": 1 }, "text": "+1 food each" },
-  "salvage":  { "name": "Ship Salvage",      "gives": { "scrap": 1 }, "text": "+1 scrap each" },
+  "everyRound": true, "_everyRound": "Andy, Dec 19: Public Works give +1 every round while their colonists stay assigned (it was +1 once). Set false for the first rule.",
+  "food":     { "name": "Food Plants",       "gives": { "food": 1 }, "text": "+1 food each, every round" },
+  "salvage":  { "name": "Ship Salvage",      "gives": { "scrap": 1 }, "text": "+1 scrap each, every round" },
   "training": { "name": "Military Training", "garrison": 1,           "text": "each becomes a soldier in the garrison" }
  },
  "soldiers": { "perCard": 2, "cost": { "scrap": 1 } },
@@ -70,7 +70,7 @@
   ]
  },
  "energy": { "ark": 3 },
- "food": { "ark": 3, "peoplePerFood": 8, "famineCollapse": 2 },
+ "food": { "ark": 2, "peoplePerFood": 3, "famineCollapse": 2 },
  "influence": {
   "building": 1, "seat": 0, "slotSuccess": 2, "renown": 1, "removed": -2, "materialsPer": 3, "relic": 2,
   "sources": [
