@@ -1,5 +1,71 @@
 # CryoNation: handoff for a Steam port (Unity or Godot)
 
+**Since Dec 19, 2026 the game is the Colony** (`cn-colony.js`, `cn-colony-bots.js`, `data/colony.json`), with the
+stack simulation below it as `state.world`. `GAME_API` is the Colony; `GAME_API.stack` is the stack slice alone.
+
+## The Colony: state and actions
+
+```
+newGame(seed, { faction?: 'crown'|'midsole'|'warrens'|'abyss', noPlayer? }) -> State
+actor(State)            -> the faction whose decision is waiting (state.step.who), or null when over
+choices(State)          -> every legal action for that step (except 'send', checked by can)
+apply(State, seat, a)   -> new State (never mutates; a refused action returns the input plus lastRefused)
+botAction(State, seat)  -> one legal action (reads only public state; its randomness is hash01 of public facts)
+view(State, seat)       -> State minus deck orders, hidden deep danger, the next planet card and withheld records
+isOver / result         -> { round, end: 'deck'|'rounds'|'collapse-aether'|'collapse-famine', winner, influence, stats }
+```
+
+The round is a chain of **steps** (`state.step.k`): `slot` (Mission Czar), `wake`, `give`, `works`, `build`,
+`approve` (`what: tech|laser`), `post` (each faction), `soldiers`, `purge`, `place` (turns), `casualty`, `reward`,
+`stabilize`, `laser`, `power`, `penalty`, `over`. A step with one legal choice is taken by the engine itself, so a
+port never shows a choice that isn't one. The phases are in `C.PHASES`; each phase function resumes from `state.ph`.
+
+| action | fields |
+|---|---|
+| `slot` | `mission` (instance id), `fac` |
+| `wake` | `n` |
+| `give` | `fac`, `colonist` |
+| `works` | `plan`: `food` `salvage` `training` `split` |
+| `build` / `demolish` / `buildDone` | `id` (building def) / `b` (instance) |
+| `approve` | `ok` |
+| `post` / `enlist` / `ready` | `eng`, `b` / `card` |
+| `approveSoldiers` | `ok` |
+| `purge` | `eng` or null |
+| `send` / `pass` | `mission`, `units` (colonist ids), `soldiers`, `garrison` |
+| `hurt` | `colonist` |
+| `reward` | `fac`, `item` (index into the step's items) |
+| `stabilize` | `ok` |
+| `laser` | `levels` 0..2, `refined` |
+| `shut` | `b` |
+| `penalty` | `fac` |
+
+**State** (plain JSON, 60 to 95 KB): `round`, `phase`, `ph`, `step`, `f{fac}` (inf, parts, hand, soldiers, stock),
+`col{id}` (fac, role miner|engineer|soldier, spec, name, doctrine, state deck|woken|hand|posted|mission|hospital|
+settled|works|enlisted|dead, holder), `deck`, `mdeck`, `missions{iid}` (def, fac slot, units, soldiers, garrison,
+hid), `slots`, `dark`, `buildings[]` (def, eng, on, off), `supply`, `aether`, `aetherBy`, `hole` (depth, max, lost),
+`moods{site}`, `temp`, `planet` (deck, next, forecast), `czars`, `hospital`, `garrison`, `tsp[]`, `log[]` (the text
+feed), `fx[]` (this step's effects for the presentation: `slot`, `wake`, `give`, `works`, `build`, `demolish`, `post`,
+`purge`, `enlist`, `send`, `roll` (all dice), `hurt`, `reward`, `close`, `collapse`, `laser`, `produce`, `shut`,
+`disaster`, `penalty`, `planet`, `mood`, `raid`, `offline`, `removal`, `declassify`, `creed`, `overbuild-announce`,
+`overbuild-reveal`, `overbuild`, `income`, `round`, `end`), `world` (the stack state below), `stats`.
+
+**Porting map (Colony):** `cn-colony.js` -> `Colony` (flow, choices, apply, removals, the planet); `cn-colony-bots.js`
+-> `ColonyBots`; `colony-art.js` + `colony-ui.js` -> rebuild in the engine (the art direction is at the top of
+`colony-art.js`). The world is ticked with `CN.tick` ten times a round; keep the call order. Determinism: the Colony
+draws from `state.rng` (mulberry32), the world from `state.world.rng`; bots never draw.
+
+**Assets wanted (Colony):** the planet as a layered cutaway (sky with aurora by Aether, ice ranges, the wreck, vents
+with steam, ice caves, the mirror field, the relay spire, the colony domes and cryo-stack tower, the shaft and six
+galleries with what waits in each), mission markers, dice, the laser beam, glassing, colonists walking out.
+
+**Tests to port with it:** `tests/colony-rules.js`, `colony-sim.js`, `colony-nopeek.js`. Re-export the goldens
+(`node pipeline/checks/export-golden.mjs games-src/cryonation 5 --out games-src/cryonation/unity/golden`) after any
+rule or number change.
+
+---
+
+## The stack slice (underneath)
+
 The web build is the design reference and the rules' one home until they settle. Everything a port needs is in the
 pure engine (`cn-*.js` minus `cn-art.js`), the data (`data/*.json`) and the goldens (`unity/golden/`). See also the
 shelf's `pipeline/UNITY.md` for the general method.

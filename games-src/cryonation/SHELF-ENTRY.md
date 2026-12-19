@@ -2,15 +2,16 @@
 
 Folder: `sh game-shelf/tools/add-game.sh games-src/cryonation cryonation cn` (from the repo root, run inside
 `game-shelf/`: `cd game-shelf && sh tools/add-game.sh ../games-src/cryonation cryonation cn`), and `cover.jpg` to
-`covers/cryonation.jpg`.
+`covers/cryonation.jpg`. **Then add the score pad line by hand** (add-game.sh looks for `ui.js`; the Colony's
+script is `colony-ui.js`): `sed -i 's#<script src="colony-ui.js?v=2"></script>#&\n<script src="../../arcade-report.js?v=2"></script>#' games/cryonation/index.html`.
 
 ## games.js entry
 
 ```js
   {
-    id: 'cryonation', prefix: 'cn', name: 'CryoNation', players: '1 player', time: 'about 20, 45 or 90 minutes', band: '#6fb3a8',
-    blurb: 'Humanity froze itself into a cryo-stack, and belief is installed at thaw. Lead the merchant Midsole, read four layers whose creeds harden, strain and split, trade, squeeze or rewrite them with engineered worms, and live with ANGEL, the AI that decides who wakes and what they are told. The terraformers above are coming. Nobody can stop them.',
-    how: 'Play alone against the simulation. Pause any time.',
+    id: 'cryonation', prefix: 'cn', name: 'CryoNation', players: '1 player vs 3 bots', time: 'about 20 to 40 minutes', band: '#6fb3a8',
+    blurb: 'Four layers of a frozen cryo-stack wake onto an ice planet. Lead one of them: wake colonists, deal missions, build, and send your people out to the wreck, the vents, the ice caves and down the Hole, while the planet fights you or helps you. Nine Czars rule the colony and lose their seats when they fail; the Aether climbs toward disaster; ANGEL forecasts, and sometimes holds the truth back. Most influence when the last sleeper wakes wins.',
+    how: 'Play against three bots. A guided first round shows each step. Saves after every move.',
     added: '2026-12-18'
   },
 ```
@@ -18,15 +19,15 @@ Folder: `sh game-shelf/tools/add-game.sh games-src/cryonation cryonation cn` (fr
 ## README table row
 
 ```
-| CryoNation (prototype) | `games/cryonation` | Doctrine-and-schism strategy slice headed for Steam: four layer civilizations whose installed creeds age, strain and split into new ones; worm operations; ANGEL's six rules, Escalation Ladder and Truth Suppression Protocol; one unpreventable Overbuild. Pure, seeded engine with JSON data and goldens for a Unity/Godot port. |
+| CryoNation (prototype) | `games/cryonation` | The Colony: Andy's board game of sending people across a frozen planet (nine Czars with automatic removals, soldier dice against threat, the Hole and the laser, Aether disasters, planet cards), played against three bots on top of the doctrine-and-schism stack simulation (ANGEL, schisms, the Overbuild). Pure, seeded engine with JSON data and goldens for a Unity/Godot port. |
 ```
 
 ## What's new
 
-Suggested commit line: `Add CryoNation: a doctrine-and-schism strategy slice in a frozen cryo-stack, with ANGEL, worm operations and the Overbuild`
+Suggested commit line (Dec 19): `CryoNation: the Colony, Andy's board game on top of the stack: send people out across a frozen planet, nine Czars, dice, the Hole and the laser`
 
 ## Notes
 
-Prefix `cn`; no online rooms. Saves: `arcade:save:cn` (the whole state, about 60–80 KB) through `GameSave.autosave`
-every 10 s and after every decision. Settings: `cn:sound`, `cn:tour`. The game posts `arcade:result` with
+Prefix `cn`; no online rooms. Saves: `arcade:save:cn` (the Colony's whole state, 60 to 130 KB) after every decision and
+every 10 s; the stack slice (`stack.html`) saves apart as `arcade:save:cnstack`. Settings: `cn:sound`, `cn:guide`, `cn:fast` (and the slice's `cn:tour`). The game posts `arcade:result` with
 `game: 'cryonation'`, `mode: 'bots'` when a session ends. No fonts or files are fetched.

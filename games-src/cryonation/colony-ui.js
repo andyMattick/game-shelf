@@ -170,10 +170,10 @@
   function renderNow() {
     const st = U.st, s = st.step, S = st.supply;
     const who = s && s.who;
-    $('now').innerHTML = `<div class="ph"><b>${esc(st.over ? 'The colony is done' : PHASE[st.phase])}</b>${who ? `<span class="who" style="background:${col(who)}">${who === me() ? 'You' : esc(fn(who))}</span>` : ''}<span class="fore">ANGEL forecasts: <b>${esc(U.foreText || 'calm')}</b></span></div>
-      <div class="last">${U.last ? esc(U.last.text) : ''}</div>
-      <div class="sup"><span>Supply</span><span>${ITEM('food')} <b>${S.food}</b></span><span>${ITEM('scrap')} <b>${S.scrap}</b></span><span>${ITEM('ore')} <b>${S.ore}</b></span><span>${ITEM('energy')} <b>${S.energy}</b></span><span>${ITEM('refined')} <b>${S.refined}</b></span><span>🛡 <b>${st.garrison}</b></span><button class="btn" id="colonyBtn">Colony ▸</button></div>`;
-    }
+    $('nowPh').innerHTML = `<b>${esc(st.over ? 'The colony is done' : PHASE[st.phase])}</b>${who ? `<span class="who" style="background:${col(who)}">${who === me() ? 'You' : esc(fn(who))}</span>` : ''}<span class="fore">ANGEL forecasts: <b>${esc(U.foreText || 'calm')}</b></span>`;
+    $('nowLast').textContent = U.last ? U.last.text : '';
+    $('supV').innerHTML = `<span>Supply</span><span>${ITEM('food')} <b>${S.food}</b></span><span>${ITEM('scrap')} <b>${S.scrap}</b></span><span>${ITEM('ore')} <b>${S.ore}</b></span><span>${ITEM('energy')} <b>${S.energy}</b></span><span>${ITEM('refined')} <b>${S.refined}</b></span><span>🛡 <b>${st.garrison}</b></span>`;
+  }
   function render() {
     if (!U.st) return;
     const s0 = U.st.step; document.getElementById('app').className = mine(s0) ? (s0.k === 'place' ? 'plc' : 'dec') : '';
@@ -512,6 +512,7 @@
       <p class="small"><b>${ae.collapseAt}: the planet rejects the colony.</b> The game ends at once.</p><p class="small muted">ANGEL forecasts the planet's next card. It is not always honest about the hard ones.</p>`);
   }
   $('aeth').onclick = () => { if (U.st) aetherSheet(); };
+  $('colonyBtn').onclick = () => { if (U.st) colonySheet(); };
   function howTo() {
     sheet(`<h2>How to play</h2>
       <p>You lead one of four factions, one per layer of the cryo-stack, waking onto a frozen planet. <b>Most influence when the cryo deck runs out wins.</b> A game is about 10 rounds and 20 to 40 minutes.</p>
@@ -608,7 +609,7 @@
   function drawTitle(t) {
     if ($('title').style.display === 'none') return;
     const r = tcv.getBoundingClientRect(), d = Math.min(2, G.devicePixelRatio || 1);
-    const H = Math.round(r.height * (r.width < 700 && r.height > r.width ? 0.62 : 0.9));
+    const H = Math.round(r.height * (G.__coverFull ? 1 : r.width < 700 && r.height > r.width ? 0.62 : 0.9));
     if (!TL || TL.W !== Math.round(r.width) || TL.H !== H) { tcv.width = r.width * d; tcv.height = r.height * d; TL = Art.layout(Math.round(r.width), H); Art._key = null; }
     tg.setTransform(d, 0, 0, d, 0, 0); Art.dpr = d;
     tg.fillStyle = '#0b0f12'; tg.fillRect(0, 0, r.width, r.height);

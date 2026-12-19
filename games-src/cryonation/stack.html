@@ -185,8 +185,8 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 </div>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <div id="coachRing"></div><div id="coach"></div>
-<script>window.GAME_CONFIG = { supabaseUrl: '', supabaseAnonKey: '', prefix: 'cnstack' };</script>
 <script src="config.js"></script>
+<script>/* the stack slice saves apart from the Colony (on the shelf too) */ window.GAME_PREFIX = 'cnstack'; window.GAME_CONFIG = Object.assign({}, window.GAME_CONFIG, { prefix: 'cnstack' });</script>
 <script src="net.js"></script>
 <script src="save.js"></script>
 <script src="data.js"></script>

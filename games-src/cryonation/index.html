@@ -63,6 +63,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 #now .who{padding:1px 8px;border-radius:8px;font-weight:700;font-size:13px;color:#14110a;white-space:nowrap}
 #now .last{margin-top:4px;font-size:14.5px;line-height:1.3;min-height:19px}
 #now .sup{margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--dim)}
+#supV{display:flex;gap:10px;flex-wrap:wrap}#supV span b{color:var(--ink)}
 #now .sup #colonyBtn{margin-left:auto;padding:4px 12px;font-family:var(--serif);color:#f1e3bd}
 #now .ph{flex-wrap:wrap}#now .fore{margin-left:auto;font-size:13px;color:var(--dim);white-space:nowrap}#now .fore b{color:var(--angel)}
 #now .sup span b{color:var(--ink)}
@@ -120,7 +121,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 @media (max-width:700px) and (orientation:portrait){
   #main{flex-direction:column}
   #panel{width:auto;height:42%;border-left:0;border-top:1px solid var(--line)}
-  #app.dec #panel{height:62%}#app.plc #panel{height:52%}
+  #app.dec #panel{height:62%}#app.plc #panel{height:55%}#app.plc #now .last{display:none}#app.plc #now .fore{display:none}
   #rnd{min-width:76px}
   #now{padding:6px 10px}#pbody{padding:8px 10px 14px}
   #title h1{font-size:38px}
@@ -136,6 +137,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
   #now{padding:4px 10px}#now .last{display:none}
   #title{justify-content:center}#title h1{font-size:32px}#title .tbox{width:min(640px,100%)}#title .sub{font-size:15px}
   .pickf{grid-template-columns:repeat(4,1fr)}.pickf .btn small{display:none}
+  .mbox{padding:10px 13px}.mbox h2{font-size:18px;margin-bottom:2px}.mbox p{margin:4px 0}.bars .b{margin:2px 0}.mbtns{margin-top:6px}
 }
 </style>
 </head>
@@ -153,7 +155,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
       <div id="marks"></div>
           </section>
     <aside id="panel">
-      <div id="now"></div>
+      <div id="now"><div class="ph" id="nowPh"></div><div class="last" id="nowLast"></div><div class="sup"><span id="supV"></span><button class="btn" id="colonyBtn">Colony ▸</button></div></div>
       <div id="pbody"></div>
     </aside>
   </main>

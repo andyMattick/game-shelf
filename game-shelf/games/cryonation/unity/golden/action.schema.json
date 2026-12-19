@@ -6,84 +6,84 @@
    "type": "object",
    "properties": {
     "type": {
-     "type": "string",
-     "enum": [
-      "pact",
-      "tick",
-      "survey",
-      "envoy",
-      "aid",
-      "requestAuth",
-      "synthesize",
-      "deploy",
-      "encounter",
-      "backFaction",
-      "mediate",
-      "invest"
-     ]
+     "type": "string"
     },
-    "target": {
+    "mission": {
+     "type": "string"
+    },
+    "fac": {
      "type": "string",
      "enum": [
-      "crown",
+      "abyss",
+      "midsole",
       "warrens",
-      "abyss"
+      "crown"
      ]
     },
-    "worm": {
+    "n": {
+     "type": "integer"
+    },
+    "colonist": {
+     "type": "string"
+    },
+    "plan": {
      "type": "string",
      "enum": [
-      "barrow",
-      "core",
-      "thread"
+      "food",
+      "training",
+      "split",
+      "salvage"
      ]
+    },
+    "id": {
+     "type": "string",
+     "enum": [
+      "hydro",
+      "thermal",
+      "smelter",
+      "yard",
+      "barracks",
+      "scrubber",
+      "ward",
+      "annex",
+      "scanner"
+     ]
+    },
+    "eng": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "b": {
+     "type": "string"
+    },
+    "units": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "soldiers": {
+     "type": "integer"
+    },
+    "garrison": {
+     "type": "integer"
     },
     "item": {
      "type": "integer"
     },
-    "mode": {
-     "type": "string",
-     "enum": [
-      "implant",
-      "back-reform"
-     ]
+    "ok": {
+     "type": "boolean"
     },
-    "doctrine": {
-     "type": "string",
-     "enum": [
-      "mercantile"
-     ]
-    },
-    "kind": {
-     "type": "string",
-     "enum": [
-      "doublewrit",
-      "sovereign"
-     ]
-    },
-    "choice": {
-     "type": "string",
-     "enum": [
-      "hire",
-      "listen",
-      "angel",
-      "offer"
-     ]
-    },
-    "side": {
-     "type": "string",
-     "enum": [
-      "reform"
-     ]
-    },
-    "conflict": {
+    "levels": {
      "type": "integer"
     },
-    "node": {
-     "type": "string",
-     "enum": [
-      "heliostat"
-     ]
+    "refined": {
+     "type": "boolean"
+    },
+    "card": {
+     "type": "string"
     }
    },
    "required": [
