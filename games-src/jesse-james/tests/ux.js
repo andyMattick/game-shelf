@@ -110,7 +110,7 @@ async function run(kind, side, url) {
 
     // ---- 4. while you were away ----
     const away = await p.evaluate(() => { const a = document.getElementById('away'); return { vis: !a.classList.contains('hidden'), t: a.textContent }; });
-    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to [A-Z]/.test(away.t) && /Nearest lawman: \w+, \d moves? from you/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
+    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to [A-Z]/.test(away.t) && /Nearest lawman to your stop now: \w+, \d moves? away/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
     await p.screenshot({ path: SHOT(`${tag}-3-away-and-advice`), type: 'jpeg', quality: 80 });
     // tap the line: it opens the ride it means (its ways to travel), on the board
     const aTo = await p.evaluate(() => { const J = window.__jj; const a = J.Help.advice(J.hv(), J.view(), { mine: [J.S.game.turn] })[0]; return a && a.to; });

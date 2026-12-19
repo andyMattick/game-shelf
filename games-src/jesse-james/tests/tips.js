@@ -140,7 +140,7 @@ async function run(kind, side, url) {
     if (multi) {
       await p.evaluate(s => window.__jj.onTap({ stop: s }), multi); await sleep(250);
       report(tag, `travel choices to ${multi}`, await audit(p, ['#panel']));
-      const t = await p.evaluate(() => [...document.querySelectorAll('#panel .opts:last-child .opt')].map(b => b.dataset.tip).join(' | '));
+      const t = await p.evaluate(() => [...document.querySelectorAll('#choiceBox .opt:not(#choiceCancel)')].map(b => b.dataset.tip).join(' | '));
       ok(side === 'jesse' ? /posse sees/i.test(t) : /tickets|free/i.test(t), `${tag}: each way to travel says its cost and what the posse sees: "${t.slice(0, 110)}…"`);
       await p.evaluate(() => { window.__jj.S.choice = null; window.__jj.refresh(); });
     } else ok(true, `${tag}: (no stop with two kinds of travel this turn)`);
