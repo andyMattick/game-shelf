@@ -1,5 +1,11 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
+ "dead-reckoning": [
+  {
+   "date": "2026-12-19",
+   "text": "New on the shelf. Walk a band of survivors across a parchment map with the dead following"
+  }
+ ],
  "cryonation": [
   {
    "date": "2026-12-19",
@@ -418,4 +424,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"cryonation":3,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":9,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"dead-reckoning":1,"cryonation":3,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":9,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
