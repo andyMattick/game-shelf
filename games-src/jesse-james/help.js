@@ -270,7 +270,7 @@
     }
     if (sec.needClothes) {
       const o = safe.find(x => STOP[x.to].store), n = nearestOf(sec.pos, STORES);
-      add(80, 'clothes', o ? `Get new clothes at ${nm(o.to)}, one safe ride: until then no train or stagecoach` : `Recognized: head for new clothes. The nearest store is ${nm(n.id)}, ${plural(n.d, 'trail')} away`, { to: o ? o.to : n.id });
+      add(80, 'clothes', o ? `Get new clothes at ${nm(o.to)}, one safe ride: until then no train or stagecoach` : `Recognized: head for new clothes. The nearest store is ${nm(n.id)}, ${plural(n.d, 'trail')} away. Until then no train or stagecoach`, { to: o ? o.to : n.id });
     }
     if (STOP[sec.pos].stables && JJ.horseNeed(sec)) add(86, 'horse', sec.mount ? `Stables here: steal a new horse (free, but witnesses report it) or buy one (1 bag, nobody tells): the posse knows your horse` : `Stables here: steal a horse (free, but witnesses report it near ${STOP[JJ.REGION[sec.pos]].name}) or buy one (1 bag, nobody tells). On foot you only walk one trail`, { target: '#stealBtn' });
     else if (!sec.mount) { const n = nearestOf(sec.pos, STABLES); add(79, 'horse', `🚶 On foot: no horse rides. The nearest stables are ${nm(n.id)}, ${plural(n.d, 'trail')} away: steal or buy a horse there`, { to: n.id }); }

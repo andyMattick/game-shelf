@@ -80,7 +80,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 { // recognized: the errands
   const st = G(4, 11, 'j'); st.secret.needClothes = true; st.secret.needHorse = true;
   const a = H.advice(VJ(st), 'j'), c = a.find(x => x.k === 'clothes'), h = a.find(x => x.k === 'horse');
-  ok(!!c && /^(Get new clothes at .+, one safe ride: until then no train or stagecoach|Recognized: head for new clothes\. The nearest store is .+, \d trails? away)$/.test(c.text), `new clothes: "${c && c.text}"`);
+  ok(!!c && /^(Get new clothes at .+, one safe ride: until then no train or stagecoach|Recognized: head for new clothes\. The nearest store is .+, \d+ trails? away\. Until then no train or stagecoach)$/.test(c.text), `new clothes: "${c && c.text}"`);
   ok(!!h && /^(Your horse is known: ride to the stables at .+ \(one safe ride\) and change horses next turn|Your horse is known: horse rides show a direction\. The nearest stables are .+, \d trails? away|Stables here: steal a new horse)/.test(h.text), `a fresh horse: "${h && h.text}"`);
   ok(/⚠ recognized: needs new clothes \(a store\) and a new horse \(stables\)/.test(H.jesseStatus(VJ(st)).text), 'the status says so too');
 }

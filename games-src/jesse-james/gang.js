@@ -553,7 +553,7 @@
     if (part.shownR.length) { const c = part.shownR.filter(r => !(tracked[r] && !part.untrack.includes(r)) && !part.track.some(t => t.r === r)); if (c.length) { const r = c[Math.floor(sdraw(sec) * c.length)]; part.track.push({ r, why: 'show', since: slot, until, at: sec.pos[r], isNew: true }); } }
     const P = { slot, pos: sec.pos.slice(), away: sec.away.slice(), salt: saltOf(sec, slot) }; sec.path.push(P); part.seal = sealPart(P, mine, P.salt);
     for (const r of mine) { sec.moved[r] = false; sec.rec[r] = null; }
-    sec.robs = []; sec.rivalRobs = [];
+    sec.robs = []; sec.rivalRobs = []; delete part.shownR; // which rider was seen stays with its gang (the stop is public)
     return part;
   }
   // the end of a gang's half: Jesse's gang leaves its part on its secret for the UI to hand over (sec.outPart); the

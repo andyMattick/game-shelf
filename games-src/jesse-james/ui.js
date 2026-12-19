@@ -61,7 +61,7 @@
   document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('[data-tip]')) ev.preventDefault(); });
   document.addEventListener('scroll', () => { if (TIP.for && !TIP.held) hideTip(); }, true);
 
-  window.__jj = { S, JJ, Help, get R() { return R; }, commit: (...a) => commit(...a), refresh: () => refresh(), helpSheet: () => helpSheet(), view: () => viewSide(), full: () => full(), hv: () => hv(), its: () => its(), onTap: (...a) => onTap(...a), startTour: s => startTour(s), endTour: () => endTour(), showCard: (...a) => showCard(...a), hideCard: () => hideCard(), startLocal: (setup) => startLocal(setup, true), canAct: () => canAct(), uiNow: () => (S.game ? uiFor(viewSide()) : {}), gsel: () => S.gsel };
+  window.__jj = { S, JJ, Help, get R() { return R; }, commit: (...a) => commit(...a), refresh: () => refresh(), helpSheet: () => helpSheet(), view: () => viewSide(), full: () => full(), hv: () => hv(), its: () => its(), onTap: (...a) => onTap(...a), startTour: s => startTour(s), endTour: () => endTour(), showCard: (...a) => showCard(...a), hideCard: () => hideCard(), startLocal: (setup) => startLocal(setup, true), canAct: () => canAct(), uiNow: () => (S.game ? uiFor(viewSide()) : {}), gsel: () => S.gsel, openFrom: (m, d) => openFrom(m, d), me: () => ME };
 
   // ---------- profile ----------
   const profile = store.get('arcade:profile', {}) || {};
@@ -85,14 +85,14 @@
   seg('#lenPick', 'l', v => { opt.short = v === 'short'; lenNote(); });
   seg('#sidePick', 's', v => { opt.side = v; sideNote(); });
   seg('#modePick', 'g', v => { opt.gm = v; modeUI(); buildPass(); lenNote(); if (S.room && S.doc && S.doc.host === ME) S.room.edit(d => { if (d.status !== 'lobby') return false; d.gm = v; }); });
-  seg('#rivalPick', 'r', v => { opt.rivals = v === 'rivals'; modeUI(); buildPass(); });
+  seg('#rivalPick', 'r', v => { opt.rivals = v === 'rivals'; modeUI(); buildPass(); if (S.room && S.doc && S.doc.host === ME) S.room.edit(d => { if (d.status !== 'lobby') return false; d.rivals = opt.rivals; d.sides = {}; d.seats.forEach((x, i) => { d.sides[x.cid] = opt.rivals ? ['j1', 'j2', 'l', 'l'][i] || 'l' : i === 0 ? 'j' : 'l'; }); }); });
   seg('#cloudPick', 'c', v => { store.set('jj:cloud', v === 'on'); });
   $('#cloudPick').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.c === 'on') === cloudOn()));
   function sideNote() { $('#sideNote').textContent = opt.gm === 'gang' && opt.rivals ? (opt.side === 'j' ? 'You ride Jesse\'s gang (Jesse, Frank and Jim). A bot rides the rival Younger gang; bots ride the posse.' : 'You ride all five lawmen against two rival bot gangs.') : opt.gm === 'gang' ? (opt.side === 'j' ? 'You ride all six: Jesse and his five riders. Bots ride the posse.' : 'You ride all five lawmen. Bots ride the gang.') : (opt.side === 'j' ? 'You ride Jesse. Bots ride the posse.' : 'You ride the whole posse. A bot rides Jesse.'); }
   function modeUI() {
     const g = opt.gm === 'gang';
     $('#lawRow').classList.toggle('hidden', g);
-    $('#rivalRow').classList.toggle('hidden', !g || opt.mode === 'online'); if (opt.mode === 'online' && opt.rivals) opt.rivals = false; // rival gangs: vs bots and one device (see README)
+    $('#rivalRow').classList.toggle('hidden', !g); // rival gangs: vs bots, one device, and online (each gang keeps its own secret: Dec 18)
     $('#rivalNote').textContent = opt.rivals ? 'Two rival gangs against a posse of two: Jesse\'s gang (Jesse, Frank, Jim) and the Younger gang (Bob, Clell, Charlie). Each gang sees only its own riders. If the law doesn\'t win, the gang that gets the most money away wins. Show-yourself rounds take turns between the gangs.' : 'One gang: Jesse and all five riders ride together.';
     $('#sideJ').textContent = g ? 'Jesse\'s gang' : 'Jesse James'; $('#sideL').textContent = 'The posse';
     $('#cloudOnBtn').textContent = g ? 'Show where they could be (easier)' : 'Show where he could be (easier)';
@@ -224,7 +224,7 @@
   // ---------- who is who ----------
   const st = () => S.game;
   // the gang's turn belongs to whichever gang player owns the next rider to move (only the gang's side can tell)
-  function gangActor() { const g = st(); if (!g || g.mode !== 'gang') return null; const F = realFull(); const a = F && F.secret ? JG.gActor(F) : -1; return a >= 0 ? g.players[a] : g.players.find(p => p.side === 'j'); }
+  function gangActor() { const g = st(); if (!g || g.mode !== 'gang') return null; if (g.opts.split && g.turn === 0) return JG.halfPlayer(g, g.half || 0); const F = realFull(); const a = F && F.secret ? JG.gActor(F) : -1; return a >= 0 ? g.players[a] : g.players.find(p => p.side === 'j'); }
   const playerOf = pi => (pi === 0 && GMODE() ? gangActor() : st().players.find(p => p.pieces.includes(pi)));
   const jessePlayer = () => playerOf(0);
   const humanHere = p => p && !p.bot && (S.mode !== 'online' || p.cid === ME);
@@ -251,6 +251,7 @@
   function realFull() {
     const g = st(); if (!g) return null;
     if (S.mode !== 'online') return g;
+    if (g.opts && g.opts.split) { const k = myGangK(g); return k == null ? null : fullK(g, k); }
     const sec = loadSecret(g); return sec ? Object.assign(JJ.clone(g), { secret: sec }) : null;
   }
   // what this screen may see of the secret: with rival gangs, only its own gang's riders (JG.maskFor)
@@ -266,19 +267,20 @@
   }
 
   // ---------- the online secret (only on the outlaws' device) ----------
-  const secKey = () => 'jj:sec:' + (S.room ? S.room.code : 'x');
+  const secKey = k => 'jj:sec:' + (S.room ? S.room.code : 'x') + (k != null ? ':' + k + ':' + ME : ''); // (with the device id, so tabs testing as devices never share one) // online rival gangs: one per gang (k)
   // a few versions are kept; the right one is the version whose last seal matches the room's (so a write that failed,
   // or one that went through without us hearing back, never loses or confuses the trail). In Gang v Gang the newest
   // version with the room's seal is the gang's turn so far (its orders stay on this device until the round is done).
   const secFits = (sec, pub) => { if (pub.mode === 'gang') return JG.fits(sec, pub); const n = pub.commits.length; return sec.path.length === n && JJ.seal(sec.path[n - 1].pos, sec.path[n - 1].salt) === pub.commits[n - 1]; };
   // Gang v Gang: each version also remembers which public state it belongs to (_pub = the room's fx.seq), so a version
   // saved for a write that then lost a race is never mistaken for the one that matches the room.
-  function loadSecret(pub) {
-    const v = store.get(secKey(), null); if (!v || !pub || v.gid !== pub.gid || !Array.isArray(v.list)) return null;
+  function loadSecret(pub, k) {
+    if (k == null && pub && pub.opts && pub.opts.split) { k = myGangK(pub); if (k == null) return null; }
+    const v = store.get(secKey(k), null); if (!v || !pub || v.gid !== pub.gid || !Array.isArray(v.list)) return null;
     const ok = v.list.filter(sec => secFits(sec, pub)); if (!ok.length) return null;
     return ok.find(x => x._pub === pub.fx.seq) || ok.filter(x => x._pub != null && x._pub <= pub.fx.seq).sort((a, b) => b._pub - a._pub)[0] || ok.find(x => x._pub == null) || ok[0];
   }
-  function saveSecret(gid, sec, pubSeq) { if (pubSeq != null) sec._pub = pubSeq; const v = store.get(secKey(), null); const list = (v && v.gid === gid && Array.isArray(v.list) ? v.list : []).filter(x => !(x.path.length === sec.path.length && x._pub === sec._pub)); list.unshift(sec); store.set(secKey(), { gid, list: list.slice(0, 8) }); }
+  function saveSecret(gid, sec, pubSeq) { if (pubSeq != null) sec._pub = pubSeq; const v = store.get(secKey(sec.mine ? sec.k : null), null); const list = (v && v.gid === gid && Array.isArray(v.list) ? v.list : []).filter(x => !(x.path.length === sec.path.length && x._pub === sec._pub)); list.unshift(sec); store.set(secKey(sec.mine ? sec.k : null), { gid, list: list.slice(0, 8) }); }
   // who keeps the secret online: Jesse's device (classic), the first gang player's (Gang v Gang); the host's for bots
   const holdsSecret = g => g && S.mode === 'online' && (() => { const jp = g.players.find(p => p.side === 'j' && !p.bot); return jp ? jp.cid === ME : S.doc && S.doc.host === ME; })();
 
@@ -543,7 +545,7 @@
       const ok = await S.room.edit(d => {
         if (d.paused || !d.game || d.game.gid !== gid || d.game.fx.seq !== seq0 || d.game.phase !== 'play') return false;
         if (pi === 0) { const sec = loadSecret(d.game); if (!sec) return false; const F = Object.assign(JJ.clone(d.game), { secret: sec }); if (JJ.check(F, 0, act)) return false; const n = JJ.apply(F, 0, act); newSec = n.secret; saveSecret(gid, newSec); d.game = JJ.strip(n); }
-        else { if (GMODE() && !(d.tok && d.tok.to === ME)) return false; if (E.check(d.game, pi, act)) return false; if (GMODE()) wlog(d); d.game = E.apply(d.game, pi, act); if (GMODE()) d.tok = tokRef(d.game); }
+        else { if (GMODE() && !(d.tok && d.tok.to === ME)) return false; if (E.check(d.game, pi, act)) return false; if (GMODE()) wlog(d); d.game = E.apply(d.game, pi, act); if (GMODE()) d.tok = d.game.opts.split ? (act.t === 'cop' && d.game.phase === 'play' ? Object.assign({}, d.tok, { seq: d.game.fx.seq, at: Date.now() }) : tokAfterLaw(d.game)) : tokRef(d.game); }
         after = d.game;
       });
       if (ok) { if (newSec) saveSecret(gid, newSec); if (!isBot) { noteMine(seq0, after, pi); S.away = null; } soundFor(pi, act); }
@@ -553,6 +555,7 @@
   // online, the gang's orders stay on this device (in its saved secret) until the gang's round is done; then the round
   // goes into the room in one write, so the room never shows who rode with whom
   async function commitGangOnline(act, isBot) {
+    if (st().opts.split) return commitSplit(act, isBot, st().half || 0);
     const g = st(), F = full(); if (!F) { if (!isBot) toast('The gang\'s secret is on another device.'); return; }
     if (!tokMine()) { if (!isBot) toast('Wait a moment: another device is writing.'); return; }
     const err = JG.check(F, 0, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
@@ -618,6 +621,7 @@
     return S.room.edit(d => { if (!d.game || d.game.gid !== n.gid || d.game.fx.seq !== n.fx.seq || !(d.tok && d.tok.to === ME)) return false; wlog(d); d.gsec = m; d.tok = nx; });
   }
   async function gangDuties(g) {
+    if (g.opts.split) return splitDuties(g);
     if (!tokMine()) return;
     const lead = leadCid(g) === ME;
     if (g.phase === 'hide') { if (!lead) return; const F = JG.hide(g, Math.floor(Math.random() * 1e9)); saveSecret(g.gid, F.secret, F.fx.seq); await S.room.edit(d => { if (!d.game || d.game.gid !== g.gid || d.game.phase !== 'hide' || !(!d.tok || d.tok.to === ME)) return false; wlog(d); d.game = JG.strip(F); d.tok = tokAfter(F); }); return; }
@@ -642,10 +646,93 @@
   }
   // a dropped 'ref' holder: after 45 s the next mover takes the token (only for the referee step; a player's own turn waits)
   setInterval(() => {
-    const d = S.doc, g = st(); if (S.mode !== 'online' || !GMODE() || !d || !d.tok || !g || g.phase !== 'play' || isPaused() || d.tok.to === ME || d.tok.why !== 'ref' || Date.now() - (d.tok.at || 0) < 45000) return;
+    const d = S.doc, g = st(); if (S.mode !== 'online' || !GMODE() || !d || !d.tok || !g || g.opts.split || g.phase !== 'play' || isPaused() || d.tok.to === ME || d.tok.why !== 'ref' || Date.now() - (d.tok.at || 0) < 45000) return;
     const mine = g.turn > 0 ? (() => { const p = playerOf(g.turn); return p && (p.bot ? d.host === ME : p.cid === ME); })() : !!full();
     if (mine) S.room.edit(x => { if (!x.tok || x.tok.why !== 'ref' || x.tok.at !== d.tok.at || !x.game || x.game.fx.seq !== g.fx.seq) return false; x.tok = { to: ME, why: 'claim', seq: g.fx.seq, at: Date.now() }; });
   }, 5000);
+
+
+  // ---------- rival gangs online: each gang keeps its own secret (Andy, Dec 18) ----------
+  // Gang k's secret lives on the device of its player (or, for a bot gang, a device that isn't the rival's: a posse
+  // player's, else the host's). The room holds only the public state. What passes between the gangs (the safehouses at
+  // the start, Jesse's gang's part of each round, its witness reports) goes Jesse's gang -> the Youngers, encrypted to
+  // the Youngers' device (d.gx), and is only what becomes public anyway once the round is published. The token says
+  // whose device acts: {why: 'hide' | 'gang' | 'ref' | 'judge', k} for a gang's device, 'law' for a mover.
+  const myGangK = g => { if (!g || !g.opts.split || S.mode !== 'online') return null; const p = g.players.find(q => q.side === 'j' && !q.bot && q.cid === ME); return p ? gangOfP(p) : null; };
+  function holderOf(g, k) { const p = JG.halfPlayer(g, k); if (p && !p.bot && p.cid) return p.cid; const l = g.players.find(q => q.side === 'l' && !q.bot && q.cid); return l ? l.cid : S.doc.host; }
+  const sver = g => [g.fx.seq, g.phase, g.half || 0, g.commits.length, JSON.stringify(g.hid || 0), JSON.stringify(g.hc || 0), g.rev ? g.rev.map(Boolean).join() : '', JSON.stringify(g.gone || 0)].join('|');
+  const tk0 = (to, why, k, n) => ({ to, why, k, seq: n.fx.seq, at: Date.now() });
+  function tokAfterSplit(n) {
+    if (n.phase === 'over') return null;
+    if (n.phase === 'hide') { const k = n.hid && n.hid[0] ? 1 : 0; return tk0(holderOf(n, k), 'hide', k, n); }
+    if (n.phase === 'judge') { const k = n.rev && n.rev[0] ? 1 : 0; return tk0(holderOf(n, k), 'judge', k, n); }
+    if (n.turn === 0) { const k = n.half || 0; return tk0(holderOf(n, k), 'gang', k, n); }
+    const p = n.players.find(q => q.pieces.includes(n.turn)); return tk0(p && !p.bot && p.cid ? p.cid : S.doc.host, 'law', null, n);
+  }
+  const tokAfterLaw = n => (n.phase === 'play' || n.phase === 'judge' ? tk0(holderOf(n, 0), n.phase === 'judge' ? 'judge' : 'ref', 0, n) : tokAfterSplit(n));
+  const nextAfterRef = (k, n) => (n.phase === 'play' && k === 0 ? tk0(holderOf(n, 1), 'ref', 1, n) : tokAfterSplit(n));
+  // what Jesse's gang has handed the Youngers (decrypted on the Youngers' device only)
+  const inboxKey = () => 'jj:gx:' + (S.room ? S.room.code : 'x') + ':' + ME;
+  const inbox = g => { const v = store.get(inboxKey(), null); return v && v.gid === g.gid ? v : { gid: g.gid, part: null, wit: [], safe: null, seen: [] }; };
+  async function gxRelay(doc) {
+    const g = doc && doc.game, m = doc && doc.gx; if (!g || !g.opts.split || !m || m.to !== ME || m.gid !== g.gid) return;
+    const box = inbox(g); if (box.seen.includes(m.id)) return;
+    try { const x = await openFrom(m, doc); const b2 = inbox(g); if (b2.seen.includes(m.id)) return; if (x.safe) b2.safe = x.safe; if (x.part) b2.part = x.part; if (x.wit && x.wit.length) b2.wit = b2.wit.concat(x.wit).filter(w => w.slot >= g.slot - 2).slice(-40); b2.seen = b2.seen.concat([m.id]).slice(-30); store.set(inboxKey(), b2); }
+    catch (e) { console.error('gx relay', e); }
+  }
+  // gang k's full view on this device (the Youngers' with what Jesse's gang handed over)
+  function fullK(g, k) {
+    const sec = loadSecret(g, k); if (!sec) return null; const F = Object.assign(JJ.clone(g), { secret: JJ.clone(sec) });
+    if (k === 1) { const b = inbox(g); if (b.part && b.part.slot === g.slot && (g.half || 0) === 1) F.secret.inPart = b.part; F.secret.inWit = b.wit; F.secret.rivalRobs = b.part && b.part.slot === g.slot ? b.part.part.robs.map(x => x.stop) : []; }
+    return F;
+  }
+  // write gang k's new state: the public part to the room, the secret on this device, Jesse's gang's hand-over sealed
+  async function writeSplit(g, k, n, tok) {
+    const sec = JJ.clone(n.secret); let out = null;
+    if (k === 0 && (sec.outPart || (sec.outWit && sec.outWit.length) || sec.outSafe)) out = { gid: g.gid, part: sec.outPart ? { slot: n.slot, part: sec.outPart } : null, wit: sec.outWit || [], safe: sec.outSafe || null };
+    delete sec.outPart; delete sec.outWit; delete sec.outSafe; const usedPart = k === 1 && !n.secret.inPart && !!(g.half === 1 && inbox(g).part); delete sec.inPart; delete sec.inWit;
+    const m = out ? Object.assign(await sealFor(holderOf(g, 1), out, S.doc), { k: 1, gid: g.gid, id: Math.random().toString(36).slice(2) }) : null;
+    if (n.phase !== 'over') saveSecret(g.gid, sec, n.fx.seq);
+    S.acting = true; S.actingAt = Date.now(); const v0 = sver(g);
+    try {
+      const ok = await S.room.edit(d => { if (!d.game || d.game.gid !== g.gid || sver(d.game) !== v0 || !(d.tok && d.tok.to === ME)) return false; wlog(d); d.game = JG.strip(n); d.tok = tok; if (m) d.gx = m; });
+      if (ok && usedPart) { const b = inbox(g); b.part = null; store.set(inboxKey(), b); }
+      return ok;
+    } finally { S.acting = false; }
+  }
+  async function commitSplit(act, isBot, k, F0) {
+    const g = st(), F = F0 || fullK(g, k); if (!F) { if (!isBot) toast('Your gang\'s secret is on another device.'); return; }
+    if (!tokMine()) { if (!isBot) toast('Wait a moment: another device is writing.'); return; }
+    const err = JG.check(F, 0, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
+    const n = JG.apply(F, 0, act); if (!isBot) { noteMine(F.fx.seq, n, 0, F.secret.gfx.seq); S.away = null; }
+    if (n.fx.seq === F.fx.seq && n.phase === F.phase && n.turn === F.turn && (n.half || 0) === (F.half || 0)) { // more riders to move: the orders stay on this device
+      const sec = JJ.clone(n.secret); delete sec.inPart; delete sec.inWit; saveSecret(g.gid, sec, g.fx.seq); soundFor(0, act); refresh(); scheduleBot(); return;
+    }
+    const ok = await writeSplit(g, k, n, tokAfterSplit(n)); if (ok) soundFor(0, act); else if (!isBot) toast('That didn\'t go through. Try again.');
+    refresh();
+  }
+  async function splitDuties(g) {
+    if (S.splitRun) { S.splitAgain = true; return; } S.splitRun = true; // one at a time on a device
+    try { await splitDutiesOnce(g); } catch (e) { console.error('split duties', e); S.splitErr = String(e && e.stack || e); } finally { S.splitRun = false; }
+    if (S.splitAgain) { S.splitAgain = false; setTimeout(() => onlineDuties(), 50); }
+  }
+  async function splitDutiesOnce(g) {
+    const d = S.doc; if (!d || !d.tok || d.tok.to !== ME || S.acting) return;
+    await gxRelay(d); if (S.doc !== d || st() !== g) return;
+    const t = d.tok;
+    if (g.phase === 'hide') {
+      const k = g.hid && g.hid[0] ? 1 : 0; if (holderOf(g, k) !== ME) return;
+      const safe = k === 1 ? inbox(g).safe : null; if (k === 1 && !safe) return; // the safehouses haven't come over yet
+      const n = JG.hideHalf(g, k, Math.floor(Math.random() * 1e9), safe); if (k === 0) n.secret.outSafe = n.secret.safe.slice();
+      await writeSplit(g, k, n, tokAfterSplit(n)); return;
+    }
+    if (t.why === 'law') { if (g.phase === 'play' && g.turn > 0 && playerOf(g.turn).bot && S.doc.host === ME) S.botT = setTimeout(() => { if (st() !== g || isPaused()) return; if (R && R.busy()) return onlineDuties(); commit(g.turn, JG.botAction(JG.strip(g), g.turn), true); }, fastBots() ? 250 : 550); return; }
+    const k = t.k; if (k == null || holderOf(g, k) !== ME) return;
+    const F = fullK(g, k); if (!F) { if (!S.warnedSec) { S.warnedSec = true; toast('A gang\'s secret is on another device. This game can only go on there.'); } return; }
+    const r = JG.referee(F);
+    if (r || t.why === 'ref' || t.why === 'judge') { await writeSplit(g, k, r || F, t.why === 'ref' && (r || F).phase === 'play' ? nextAfterRef(k, r || F) : tokAfterSplit(r || F)); return; }
+    if (t.why === 'gang' && g.turn === 0 && (g.half || 0) === k && JG.halfPlayer(g, k).bot) S.botT = setTimeout(() => { if (st() !== g || isPaused()) return; if (R && R.busy()) return onlineDuties(); const F2 = fullK(g, k); if (F2) commitSplit(JG.botAction(F2, 0), true, k, F2); }, fastBots() ? 250 : 600);
+  }
 
   // ---------- Gang v Gang online with two gang players on two devices ----------
   // The gang's secret is shared between its two players only, end to end: each gang device makes an ECDH key pair and
@@ -655,7 +742,7 @@
   const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
   const EC = { name: 'ECDH', namedCurve: 'P-256' };
   async function myKey() {
-    const k0 = 'jj:ek:' + S.room.code; let k = store.get(k0, null);
+    const k0 = 'jj:ek:' + S.room.code + ':' + ME; let k = store.get(k0, store.get('jj:ek:' + S.room.code, null)); // (a game from before the device id kept its key under the room alone)
     if (!k) { const kp = await crypto.subtle.generateKey(EC, true, ['deriveKey']); k = { pub: await crypto.subtle.exportKey('jwk', kp.publicKey), priv: await crypto.subtle.exportKey('jwk', kp.privateKey) }; store.set(k0, k); }
     return k;
   }
@@ -776,6 +863,7 @@
       const o = jesseOptions(), plan = o.plan, F0 = plan.bribe ? JJ.dryBribe(full(), plan.bribe) : full(), T = F0.pieces[0].tickets;
       const hidden = F0.secret.hide && g.opts.reveal.includes(g.slot + plan.legs.length);
       hint.innerHTML = plan.fresh && plan.legs.length ? `Double ride: now your second ride from ${esc(STOP[plan.legs[0].to].name)}: ${plan.legs[0].tk === 'w' ? 'any ride but on foot (horse, stagecoach, train, riverboat or a back trail)' : 'on foot (a double ride is a walk plus one other ride)'}.` : `Your move. Tap a lit stop.<small>${g.opts.reveal.includes(g.slot + plan.legs.length) ? (hidden ? '<b>This is a show-yourself round, but your friend hides you: no poster.</b> ' : '<b>This round you show yourself.</b> ') : ''}${plan.bribe ? `<b>Bribe paid when you ride: ${esc(JJ.BRIBES[plan.bribe].short)} (${JJ.BRIBES[plan.bribe].cost} bag${JJ.BRIBES[plan.bribe].cost > 1 ? 's' : ''}).</b> ` : ''}The ring's colour is how you get there (key above).</small>`;
+      hint.insertAdjacentHTML('afterbegin', nowHTML(S.choice ? `tap how to go to ${STOP[S.choice.to].name} (top of the panel), or ✕ Not this one` : plan.fresh && !plan.legs.length ? 'pick your first ride: walk first and then ride, or ride first and then walk' : plan.fresh ? 'pick your second ride' : STOP[F0.secret.pos].stables && JJ.horseNeed(F0.secret) && !plan.steal && plan.bribe !== 'horse' ? 'tap 🐎 Steal a horse (free) or 💵 Buy one, then ride. Without a horse you walk one trail a turn' : `tap a lit stop on the map or a ride in Best rides${confirmRides() ? ', then tap how to go' : ''}`));
       const row = el('div', 'opts tricks');
       // each trick says what it does under its name; a greyed one says why instead, and a tap lists its checklist
       const v0 = plan.bribe ? Help.view(F0, 'j') : hv(), vs = Help.view(o.s0 || full(), 'j');
@@ -812,6 +900,7 @@
     }
     const p = g.pieces[g.turn];
     hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket. 👁 Jesse sees every lawman: his stop and his tickets (not your hidden officers).${g.recog ? ` He was recognized in round ${g.recog}: until he gets new clothes, no train or stagecoach; until he changes horses, his horse rides show a direction. You aren't told when he does.` : ''}</small>`;
+    hint.insertAdjacentHTML('afterbegin', nowHTML(S.choice ? `tap how ${p.short} goes to ${STOP[S.choice.to].name}, or ✕ Not this one` : `ride ${p.short}: tap a lit stop or a ride in Best rides${confirmRides() ? ', then tap how to go' : ''}. Before that you may 🕵 hide an officer (it doesn't use his ride)`));
     { const cb = copRow(g.turn); if (cb) panel.appendChild(cb); }
     if (S.choice) {
       const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>Ride ${esc(p.short)} to ${esc(STOP[S.choice.to].name)}?</b> <small>Tap how to go:</small>`)).style.flexBasis = '100%';
@@ -1034,6 +1123,7 @@
       const F = full(), sec = F.secret, gs = ensureGsel(); if (!gs) { hint.innerHTML = 'All your riders have ridden.'; return; }
       const plan = gangPlan(), mineUn = myUnmoved(), bands = [...new Set(mineUn.map(r => sec.pos[r]))].filter(a => a !== gs.at);
       hint.innerHTML = plan.fresh && plan.legs.length ? `Double ride: now the second ride from ${esc(STOP[plan.legs[0].to].name)}: ${plan.legs[0].tk === 'w' ? 'any ride but on foot' : 'on foot (a walk plus one other ride)'}.` : `Your move: ${esc(GH.names(g, gs.who))}. Tap a lit stop.<small>${JG.isReveal(g, g.slot) ? `<b>Show-yourself round:</b> after this round ${g.opts.reveal.indexOf(g.slot) + 1} of your riders will be seen. ` : ''}${plural0(mineUn.length, 'rider')} still to ride this round.</small>`;
+      hint.insertAdjacentHTML('afterbegin', nowHTML(S.choice ? `tap how to go to ${STOP[S.choice.to].name} (a gold Rob button robs it), or ✕ Not this one` : plan.fresh && !plan.legs.length ? 'pick the first ride of the double ride' : plan.fresh ? 'pick the second ride' : `move ${GH.names(g, gs.who)}: tap a lit stop or a ride in Best rides${confirmRides() ? ', then tap how to go' : ''}${bands.length ? '. Your other riders move next' : ''}`));
       // the band: who rides (untick to split off), its loot and tickets, and your other bands
       const all = mineUn.filter(r => sec.pos[r] === gs.at), bb = el('div', ''); bb.id = 'bandBox';
       const carry = gs.who.reduce((a, r) => a + sec.carry[r], 0);
@@ -1099,6 +1189,7 @@
     }
     const p = g.pieces[g.turn];
     hint.innerHTML = `Your move: ${esc(p.name)}.<small>Tap a lit stop. On foot is free; horse, stagecoach and train use a ticket. Land on a band to catch every rider in it. 👁 The gang sees every lawman: his stop and his tickets (not your hidden officers). A tracked rider's ride shows by name in the log (gold ring) until he changes clothes and horses.</small>`;
+    hint.insertAdjacentHTML('afterbegin', nowHTML(S.choice ? `tap how ${p.short} goes to ${STOP[S.choice.to].name}, or ✕ Not this one` : `ride ${p.short}: tap a lit stop or a ride in Best rides${confirmRides() ? ', then tap how to go' : ''}. Land on riders to catch them`));
     { const cb = copRow(g.turn); if (cb) panel.appendChild(cb); }
     if (S.choice) {
       const c = el('div', 'opts'); c.appendChild(el('div', '', `<b>Ride ${esc(p.short)} to ${esc(STOP[S.choice.to].name)}?</b> <small>Tap how to go:</small>`)).style.flexBasis = '100%';
@@ -1185,6 +1276,8 @@
     if (canAct() && viewSide() === 'l' && localPieces().includes(i)) { S.sel = i; refresh(); setTimeout(() => { const xy = R._debug.stopXY(p.pos); showCard({ piece: i, stop: p.pos }, xy && xy[0], xy && xy[1], true); }, 450); }
   });
   // the colour key while stops are lit (Andy, Dec 14): only the kinds that are lit; folds away
+  // the guided first game (Job 1): the dock's first line always names the next thing to tap
+  const nowHTML = t => `<span class="now">👉 <b>Now:</b> ${esc(t)}.</span>`;
   const KEY_WORD = { w: 'on foot (free)', h: 'horse', s: 'stagecoach', t: 'train', r: 'riverboat', b: 'back trail (secret)' };
   function litDests() { const g = st(); if (!g || !canAct()) return []; if (GMODE()) return g.turn === 0 ? gangDests() : lawDests(g.turn); return g.turn === 0 ? jesseOptions().dests : lawDests(g.turn); }
   function renderKey() {
@@ -1696,7 +1789,7 @@
     Snd.unlock();
     for (let i = 0; i < 5; i++) {
       const code = Net.newCode(), room = Net.Room(adapter, code, onDoc);
-      const ok = await room.edit(d => { if (d.rev > 0) return false; Object.assign(d, { code, host: ME, status: 'lobby', game: null, jesse: ME, gm: opt.gm, sides: { [ME]: 'j' }, seats: [{ cid: ME, name: myName(), bot: false }] }); });
+      const ok = await room.edit(d => { if (d.rev > 0) return false; const riv = opt.gm === 'gang' && !!opt.rivals; Object.assign(d, { code, host: ME, status: 'lobby', game: null, jesse: ME, gm: opt.gm, rivals: riv, sides: { [ME]: riv ? 'j1' : 'j' }, seats: [{ cid: ME, name: myName(), bot: false }] }); });
       if (ok) return enterRoom(room);
       room.stop();
     }
@@ -1712,9 +1805,10 @@
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
     if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That chase has already started.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
-      const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= (d.gm === 'gang' ? GANG_ONLINE_MAX + 2 : 6)) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false }); d.sides = d.sides || {}; const nj = d.seats.filter(s => d.sides[s.cid] === 'j').length, nl = d.seats.filter(s => d.sides[s.cid] === 'l').length; d.sides[ME] = nj < GANG_ONLINE_MAX && (nj < nl || nj === nl) ? 'j' : 'l'; if (nj >= GANG_ONLINE_MAX) d.sides[ME] = 'l'; else if (nl >= 2) d.sides[ME] = 'j'; });
+      const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= (d.gm === 'gang' ? (d.rivals ? 4 : GANG_ONLINE_MAX + 2) : 6)) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false }); d.sides = d.sides || {};
+        if (d.rivals) { const used = d.seats.map(x => d.sides[x.cid]); d.sides[ME] = ['j1', 'j2'].find(x => !used.includes(x)) || 'l'; return; } const nj = d.seats.filter(s => d.sides[s.cid] === 'j').length, nl = d.seats.filter(s => d.sides[s.cid] === 'l').length; d.sides[ME] = nj < GANG_ONLINE_MAX && (nj < nl || nj === nl) ? 'j' : 'l'; if (nj >= GANG_ONLINE_MAX) d.sides[ME] = 'l'; else if (nl >= 2) d.sides[ME] = 'j'; });
       if (!ok) { room.stop(); return toast('That room is full or already riding.'); }
-      const d2 = room.doc; if (d2 && d2.gm === 'gang' && d2.sides && d2.sides[ME] === 'l' && d2.seats.some(x => x.cid !== ME && d2.sides[x.cid] === 'j')) toast(GANG_GATE_MSG + ' You ride with the posse.');
+      const d2 = room.doc; if (d2 && d2.gm === 'gang' && !d2.rivals && d2.sides && d2.sides[ME] === 'l' && d2.seats.some(x => x.cid !== ME && d2.sides[x.cid] === 'j')) toast(GANG_GATE_MSG + ' You ride with the posse.');
     }
     enterRoom(room);
   }
@@ -1731,6 +1825,15 @@
   $('#gangBotBtn').onclick = () => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME) return false; d.sides = d.sides || {}; for (const s0 of d.seats) d.sides[s0.cid] = 'l'; });
   $('#startOnline').onclick = () => $('#startOnline').getAttribute('aria-disabled') === 'true' ? toast($('#startOnline').dataset.why) : S.room.edit(d => {
     if (d.status !== 'lobby' || d.host !== ME) return false;
+    if (d.gm === 'gang' && d.rivals) { // rival gangs online (Dec 18): gang 1, gang 2 and the posse; any seat can be a bot
+      const sd = d.sides || {}, people = d.seats.filter(s0 => !s0.bot), who = k => people.find(s0 => sd[s0.cid] === k), ls = people.filter(s0 => sd[s0.cid] === 'l');
+      const g1 = who('j1'), g2 = who('j2'); if (ls.length > 2) return false;
+      const players = [g1 ? { name: g1.name, cid: g1.cid, side: 'j', bot: false } : { name: 'Jesse\'s gang', side: 'j', bot: true }, g2 ? { name: g2.name, cid: g2.cid, side: 'j', bot: false } : { name: 'The Younger gang', side: 'j', bot: true }];
+      for (const s0 of ls) players.push({ name: s0.name, cid: s0.cid, side: 'l', bot: false }); if (!ls.length) players.push({ name: 'The posse', side: 'l', bot: true });
+      d.status = 'play'; d.paused = null; d.gsec = null; d.gx = null; d.game = JG.newGame({ players, short: opt.short, secretless: true, opts: { rivals: true, split: true } });
+      const g0 = d.game, h0 = (() => { const p = JG.halfPlayer(g0, 0); if (p && !p.bot) return p.cid; const l = g0.players.find(q => q.side === 'l' && !q.bot); return l ? l.cid : d.host; })();
+      d.tok = { to: h0, why: 'hide', k: 0, seq: 0, at: Date.now() }; return;
+    }
     if (d.gm === 'gang') { // Gang v Gang: up to 2 people a side; a side with nobody gets one bot player
       const sd = d.sides || {}, people = d.seats.filter(s0 => !s0.bot), gs = people.filter(s0 => sd[s0.cid] === 'j'), ls = people.filter(s0 => sd[s0.cid] !== 'j');
       if (gs.length > GANG_ONLINE_MAX || ls.length > 2) return false;
@@ -1753,11 +1856,13 @@
     const box = $('#lobbySeats'); box.innerHTML = ''; const host = doc.host === ME;
     const gm = doc.gm === 'gang' ? 'gang' : 'classic'; if (opt.gm !== gm) { opt.gm = gm; $('#modePick').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === gm)); modeUI(); lenNote(); }
     $('#modePick').querySelectorAll('button').forEach(b => { b.disabled = !host; });
+    if (opt.rivals !== !!doc.rivals) { opt.rivals = !!doc.rivals; modeUI(); } $('#rivalPick').querySelectorAll('button').forEach(b => { b.disabled = !host; b.setAttribute('aria-pressed', (b.dataset.r === 'rivals') === !!doc.rivals); });
     ['jesseBot'].forEach(id => $('#' + id).classList.toggle('hidden', !host || gm === 'gang')); $('#gangBotBtn').classList.toggle('hidden', !host || gm !== 'gang');
     if (gm === 'gang') {
       // each device puts its public key in the room while still in the lobby (two gang players will need them to pass
       // the gang's secret between them, end to end encrypted), so no key is written once the chase is under way
       if (window.crypto && crypto.subtle && !(doc.keys && doc.keys[ME]) && !S.keyAsk) { S.keyAsk = true; myKey().then(k => S.room.edit(d => { d.keys = d.keys || {}; if (d.keys[ME] || d.status !== 'lobby') return false; d.keys[ME] = k.pub; })).finally(() => { S.keyAsk = false; }); }
+      if (doc.rivals) return renderRivalLobby(doc, host);
       const sd = doc.sides || {}, nj = doc.seats.filter(s0 => sd[s0.cid] === 'j').length, nl = doc.seats.length - nj;
       doc.seats.forEach(s0 => {
         const j = sd[s0.cid] === 'j';
@@ -1784,6 +1889,26 @@
     $('#lobbyWait').textContent = host ? `${k} lawmen ride, ${posse ? `shared by the ${posse} ${posse === 1 ? 'person' : 'people'} in the posse` : 'all bots'}, ${opt.short ? 'short' : 'full'} chase. Change the number and length above.` : 'Waiting for the host to start the chase.';
     const tooMany = posse > 5; $('#startOnline').setAttribute('aria-disabled', tooMany); setTip($('#startOnline'), 'Start the chase', 'Starts the chase for everyone in the room. Bots fill the empty lawman seats.', tooMany ? 'More than 5 people want the posse: someone has to leave or ride as Jesse' : null);
   }
+  // the rival-gangs lobby: three seats (Jesse's gang, the Younger gang, the posse); the host moves people between them;
+  // an empty seat is a bot
+  const RSEAT = { j1: { name: 'Jesse\'s gang', who: 'Jesse, Frank and Jim', col: '#1d1d22' }, j2: { name: 'The Younger gang', who: 'Bob, Clell and Charlie', col: '#7a3046' }, l: { name: 'The posse', who: 'all five lawmen', col: '#d9453a' } };
+  function renderRivalLobby(doc, host) {
+    const box = $('#lobbySeats'), sd = doc.sides || {};
+    for (const k of ['j1', 'j2', 'l']) {
+      const people = doc.seats.filter(s0 => sd[s0.cid] === k), R0 = RSEAT[k];
+      const r = el('div', 'seat', `<span class="dot" style="background:${R0.col}"></span><div class="nm">${esc(R0.name)}<small>${people.length ? people.map(s0 => esc(s0.name) + (s0.cid === ME ? ' (you)' : '') + (s0.cid === doc.host ? ' · host' : '')).join(', ') : 'a bot'} · ${R0.who}</small></div>`);
+      box.appendChild(r);
+    }
+    if (host) for (const s0 of doc.seats) {
+      const cur = sd[s0.cid] || 'l';
+      const to = (() => { const a = ['j1', 'j2', 'l']; for (let i = 1; i <= 3; i++) { const t = a[(a.indexOf(cur) + i) % 3]; if (t === cur) return null; if (t === 'l' ? doc.seats.filter(x => sd[x.cid] === 'l').length < 2 : !doc.seats.some(x => sd[x.cid] === t)) return t; } return null; })();
+      if (!to) continue;
+      const b = el('button', 'btn small ghost', `${esc(s0.name)} → ${esc(RSEAT[to].name)}`); setTip(b, 'Move a player', `${s0.name} rides ${RSEAT[to].name} instead. Each gang has one player; up to 2 people share the posse. An empty seat is a bot.`);
+      b.onclick = () => S.room.edit(d => { if (d.host !== ME) return false; d.sides = d.sides || {}; d.sides[s0.cid] = to; }); box.appendChild(b);
+    }
+    $('#startOnline').classList.toggle('hidden', !host); $('#startOnline').setAttribute('aria-disabled', 'false'); setTip($('#startOnline'), 'Start the chase', 'Starts rival gangs for everyone in the room. Empty seats are bots.');
+    $('#lobbyWait').textContent = host ? `Rival gangs, ${opt.short ? 'short' : 'full'} chase: Jesse's gang against the Youngers, with the posse after both. Each gang's riders stay secret on its own device: not even the other gang can see them. Empty seats are bots.` : 'Waiting for the host to start the chase.';
+  }
   function onDoc(doc) { try { onDocInner(doc); } catch (e) { console.error(e); } }
   // a watchdog for rooms whose store can't compare-and-set across tabs (the shelf's between-tabs rooms): if another
   // device wrote the same revision as our own write, the store's copy wins, so every screen goes back to what is
@@ -1802,7 +1927,8 @@
       if ($('#game').classList.contains('hidden')) showGame();
       const fresh = !S.game || S.game.gid !== doc.game.gid;
       if (fresh) { S.overShown = false; S.reported = false; S.plan = null; S.choice = null; S.mySeqs = new Set(); }
-      if (fresh || doc.game.fx.seq !== S.game.fx.seq || doc.game.phase !== S.game.phase || doc.game.turn !== S.game.turn || doc.game.slot !== S.game.slot || doc.game.commits.length !== S.game.commits.length) { S.game = doc.game; onState(fresh); }
+      if (fresh || doc.game.fx.seq !== S.game.fx.seq || doc.game.phase !== S.game.phase || doc.game.turn !== S.game.turn || doc.game.slot !== S.game.slot || doc.game.commits.length !== S.game.commits.length || (doc.game.opts.split && sver(doc.game) !== sver(S.game))) { S.game = doc.game; onState(fresh); }
+      if (doc.game.opts.split && doc.tok && doc.tok.to === ME) { const tk = JSON.stringify(doc.tok) + sver(doc.game); if (S.tokSeen !== tk) { S.tokSeen = tk; setTimeout(() => { refresh(); onlineDuties(); }, 0); } }
       if (doc.game.mode === 'gang') gangRelay(doc);
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online chase', detail: `round ${Math.min(doc.game.slot, doc.game.opts.rounds)} of ${doc.game.opts.rounds}` }); else Saves.forgetRoom(doc.code);
       onlinePause(doc);
