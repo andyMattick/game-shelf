@@ -46,8 +46,11 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     const doRob = async () => { await sleep(700); await p.evaluate(() => __jj.onTap({ stop: window.__bank })); await sleep(600); await p.evaluate(() => { const b2 = [...document.querySelectorAll('#panel button')].find(x => /rob the bank/.test(x.textContent)); if (b2) b2.scrollIntoView({ block: 'nearest' }); }); await shot('rob-button', true); await p.evaluate(() => { const b2 = [...document.querySelectorAll('#panel button')].find(x => /rob the bank/.test(x.textContent)); b2.click(); }); };
     notes.push(tag + ' trap bank (escape): ' + await robAt(false, 1)); await doRob();
     if (await sheet('sprang a trap')) await shot('trap-springs-robber', true); else notes.push(tag + ' no trap card');
-    await closeSheets(); await idle().catch(() => {}); await quiet();
+    // his status right after the card (waiting for his next turn could let the posse catch him first, as on Dec 19)
+    await closeSheets(); await sleep(900);
     await p.evaluate(() => { const b2 = document.querySelector('#jStatus'); if (b2) b2.scrollIntoView(); }); await shot('jesse-status-officers-used-up');
+    if (await p.evaluate(() => __jj.S.game.phase === 'over')) notes.push(tag + ' game over before the status shot');
+    await idle().catch(() => {}); await quiet();
     // the end: a famous getaway, the rank ladder (carry 5 bags into a hideout)
     await fresh(); await p.click('#startBots'); await idle(); await quiet(); await clear();
     await p.evaluate(() => { const g = __jj.S.game, JJ = __jj.JJ, occ = g.pieces.slice(1).map(x => x.pos); g.loot = 5; g.secret.spent = 0; g.secret.bribes = [];
@@ -59,6 +62,10 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     await fresh(); await p.click('#startBots'); await idle(); await quiet(); await clear();
     notes.push(tag + ' trap bank (caught): ' + await robAt(true, 2)); await doRob();
     if (await sheet('Officers sprang a trap', 60000)) { await sleep(800); await shot('caught-by-trap-end', true); } else notes.push(tag + ' no caught sheet');
+    // Look at the map: the caption says how it ended, the dock says what to look at (never the same line twice)
+    if (await p.evaluate(() => __jj.S.game.phase === 'over')) { await p.evaluate(() => { const b2 = [...document.querySelectorAll('#overSheet button')].find(x => /Look at the map/.test(x.textContent)); if (b2) b2.click(); }); await sleep(1200);
+      const two = await p.evaluate(() => ({ cap: document.querySelector('#capText').textContent.trim(), hint: document.querySelector('#hint').textContent.trim() })); if (two.cap === two.hint) notes.push(tag + ' FAIL: the end line is said twice'); await shot('end-map-said-once');
+      await p.tap('#overAgain').catch(() => notes.push(tag + ' FAIL: no See the result again button')); await sleep(900); if (!(await p.evaluate(() => !!document.querySelector('#overSheet')))) notes.push(tag + ' FAIL: the result did not open again'); }
 
     // ---------------- classic: the posse sees the paper ----------------
     await fresh(); await p.tap('#sidePick [data-s=l]'); await p.tap('#startBots'); await idle(); await quiet(); await clear();

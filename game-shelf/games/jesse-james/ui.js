@@ -856,12 +856,16 @@
       box.appendChild(b);
     });
   }
+  // (Dec 19) at the end the caption over the map says how it ended: the dock says what to look at, not the same line again
+  // and one clear thing to do next: the result card again (report() sends the result only once)
+  function overBtn(panel) { if (R && R.busy()) return; const b = el('button', 'btn go', '📜 See the result again'); b.id = 'overAgain'; b.style.minHeight = '44px'; b.style.marginTop = '8px'; b.onclick = () => gameOver(); panel.appendChild(b); }
+  function overHint() { return R && R.busy() ? '⏳ The last ride is playing…' : '🗺 The chase is over. Every rider\'s whole path is drawn on the map.'; }
   const DBL_HTML = '<b>Double ride</b> = 🚶 on foot <b>+</b> one other, either order:<div class="combos"><span class="combo">🚶 + horse</span><span class="combo">🚶 + stagecoach</span><span class="combo">🚶 + train</span><span class="combo">🚶 + riverboat</span><span class="combo">🚶 + back trail</span><span class="combo no">✗ two of the same</span></div>';
   function renderDock() {
     if (GMODE()) return renderGangDock();
     const g = st(), hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const side = viewSide();
-    if (g.phase === 'over') { hint.innerHTML = esc(R && R.busy() ? defaultCap() : g.reason); return; } // the result only once its beat has played
+    if (g.phase === 'over') { hint.innerHTML = overHint(); overBtn(panel); return; } // the result only once its beat has played; the caption says it, the dock says it once more never (Dec 19)
     if (side === 'j' && full()) { panel.appendChild(jesseStatus()); if (g.turn === 0 && canAct()) { const wc = wantedBox(Help.wantedCard(hv())); if (wc) panel.appendChild(wc); } }
     if (!canAct()) { hint.innerHTML = esc(defaultCap()) + (side === 'l' && g.recog ? `<small>He was recognized in round ${g.recog}: until he gets new clothes he can't take the train or stagecoach, and until he changes horses every horse ride shows a direction. The posse isn't told when he does.</small>` : ''); return; }
     if (g.turn === 0) {
@@ -1118,7 +1122,7 @@
   function renderGangDock() {
     const g = st(), hint = $('#hint'), panel = $('#panel'); panel.innerHTML = '';
     const side = viewSide(), dl = g.phase === 'play' ? GH.deadline(g) : null;
-    if (g.phase === 'over') { hint.innerHTML = esc(g.reason); return; }
+    if (g.phase === 'over') { hint.innerHTML = overHint(); overBtn(panel); return; }
     if (dl) panel.appendChild(setTip(el('div', 'deadline', `⏳ ${esc(dl)}.`), 'The last rounds', 'Andy\'s rule: when the last round ends, every gang rider still on the map is caught, and the loot they carry is lost. Stashed loot still counts. Riders get away only through the exit of their own escape ticket.'));
     if (!canAct()) {
       let extra = ''; const F = side === 'j' ? full() : null;
