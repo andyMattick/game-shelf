@@ -1062,7 +1062,7 @@
       const far = cam.dist > cam.fitDist * 0.72;
       // signposts: where each escape track leaves the map
       for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; const hot = ui.tickets && ui.tickets[x.k];
-        const txt = `${x.icon} ${x.name}`; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(txt).width + 14, h = small2 ? 20 : 22;
+        const txt = `${x.icon} ${x.name}`; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(txt).width + 14, h = small2 ? 20 : 22; p[0] = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); // (Dec 19) never half off the map
         plate(p[0], p[1] - h, w, h, hot ? '#ffe08a' : '#e8d8b0', hot ? '#7a1e14' : null); ctx.fillStyle = '#3a1a10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p[0], p[1] - h + 1); boxes.push([p[0] - w / 2, p[1] - h * 1.5, p[0] + w / 2, p[1] - h / 2]);
         if (hot && !far) { const q = project([SP[+k][0], gY(SP[+k][0], SP[+k][1]) + 0.1, SP[+k][1]]); if (q) { ctx.font = `800 12px ${FONT}`; const t2 = `🎟 ${hot}`, w2 = ctx.measureText(t2).width + 12; plate(q[0], q[1] + 24, w2, 20, '#fff3c8', '#7a1e14'); ctx.fillStyle = '#5a1a10'; ctx.fillText(t2, q[0], q[1] + 25); } } }
       // jobs
@@ -1072,7 +1072,8 @@
         // the full tag (loot, crew figures) when there's room for it; otherwise a round badge with the job's sign and its
         // crew number (a phone at most zooms, or wherever the full tag would cover a rider or another tag)
         const fullW = 22 + 6 + j.crew * 9.5 + 8 + 14 + 22, fullOk = !small2 || cam.dist < cam.fitDist * 0.42;
-        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = p[0] - fullW / 2 - 14 + ox, cy = p[1] - 38 + oy; if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
+        const jx = v => clamp(v, fullW / 2 + 3, Math.max(fullW / 2 + 3, vw - fullW / 2 - 3)); // (Dec 19) a job tag slides inside the map
+        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = jx(p[0] - fullW / 2 - 14 + ox), cy = p[1] - 38 + oy; if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
         if (!spot) {
           const r0 = 11; let cx = p[0] - 16, cy = p[1] - 18; for (const [ox, oy] of [[0, 0], [32, 0], [0, 36], [32, 36], [-10, -16]]) { if (free(cx + ox - r0, cy + oy - r0, cx + ox + r0 + 8, cy + oy + r0)) { cx += ox; cy += oy; break; } }
           ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
@@ -1084,7 +1085,7 @@
         const sc = 1, H = 26, fig = 10, gW = 22, bags = `${j.bags}`;
         ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(bags).width;
         const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 14 + 10;
-        const cx = p[0] - fullW / 2 - 14 + spot[0], cy = p[1] - 38 + spot[1]; boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
+        const cx = jx(p[0] - fullW / 2 - 14 + spot[0]), cy = p[1] - 38 + spot[1]; boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
         ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
         const robbed = !!j.robbed;
         plate(cx, cy, W, H, robbed ? 'rgba(200,190,170,.92)' : '#f6e6bc', robbed ? 'rgba(90,70,50,.8)' : '#2b1d12');
@@ -1097,7 +1098,7 @@
       }
       // safehouses (the gang's own screen, or everyone's once the chase is over)
       if (ui.closedSafe) for (const sid of ui.closedSafe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🚫 Safehouse closed'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#e2d6c0', '#5a4632'); ctx.fillStyle = '#4a3a2a'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
-      if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
+      if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; if (p[0] < 0 || p[0] > vw) continue; p[0] = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
       // the riders seen this round, never named
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }
       if (ui.jesseSeen) { const [x0, z0] = SP[ui.jesseSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Jesse was here, round ${ui.jesseSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#c0281f'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
