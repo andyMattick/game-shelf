@@ -1,4 +1,5 @@
-const { API, CN } = require('../tools/load.cjs')();
+const { API: COLONY_API, CN } = require('../tools/load.cjs')();
+const API = COLONY_API.stack; // the stack slice on its own
 const seed = +(process.argv[2] || 7), style = process.argv[3] || 'passive';
 let st = API.newGame(seed);
 while (!st.over) { const a = CN.botAction(st, st.player, style); st = API.apply(st, st.player, a); }

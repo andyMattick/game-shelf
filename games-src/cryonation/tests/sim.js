@@ -4,7 +4,8 @@
 //   (criterion 2), two or more civilizations in conflict with no player instigation (criterion 5), about one
 //   Sovereign a campaign, and ANGEL's stance mix (criterion 3 can't be simmed, but a lopsided mix is a red flag).
 //   node tests/sim.js [seeds=500] [--json] [--strict]
-const { API, CN } = require('../tools/load.cjs')();
+const { API: COLONY_API, CN } = require('../tools/load.cjs')();
+const API = COLONY_API.stack; // the stack slice on its own
 const N = +(process.argv.find(a => /^\d+$/.test(a)) || 500), strict = process.argv.includes('--strict');
 function run(seed, style) {
   let st = API.newGame(seed), steps = 0;

@@ -4,7 +4,7 @@
 //   python3 -m http.server 8811 (in games-src), then NODE_PATH=/opt/npm-tools/node_modules node tests/shots.js [outdir]
 const { chromium } = require('playwright');
 const OUT = (process.argv[2] || '/home/claude/shots/cryo') + '/';
-const URL = 'http://localhost:8811/cryonation/index.html';
+const URL = 'http://localhost:8811/cryonation/stack.html';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--no-sandbox'] });

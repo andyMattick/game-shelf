@@ -7,7 +7,8 @@
 //   + replay and save: the same seed and actions give the same state; a JSON save mid-session continues exactly
 //   + Sovereigns: ANGEL never acts on one; relic rule: holding every relic brings a surface crisis
 //   + variety: colonist names never repeat back to back
-const { API, CN, ctx } = require('../tools/load.cjs')();
+const { API: COLONY_API, CN, ctx } = require('../tools/load.cjs')();
+const API = COLONY_API.stack; // the Dec 18 stack slice, which runs under the Colony as st.world
 const D = ctx.CN_DATA;
 const N = +(process.argv[2] || 60);
 let fails = 0, checks = 0;
