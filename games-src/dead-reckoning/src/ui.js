@@ -325,7 +325,7 @@
     t.innerHTML = `<div class="wrap"><div class="endcard"><div class="hint" style="margin:0;text-transform:uppercase;letter-spacing:.06em">${esc(sc.cat)} · day ${r.days}</div><h1 style="font:400 36px/1.1 var(--serif);margin:4px 0 6px">${esc(sc.title)}</h1><p class="grade">${gradeLine}</p><div class="text" style="font-family:var(--serif);font-size:17px">${paras(sc.text)}</div>
       <div class="facts"><span><b>${r.days}</b> days</span><span><b>${r.miles}</b> miles</span><span><b>${r.alive}</b> with you at the end</span><span><b>${r.lost}</b> lost</span></div></div>
       ${people ? `<h3 style="font:400 20px var(--serif);margin:4px 0">Who walked with you</h3><div class="people">${people}</div>` : ''}
-      <div class="row"><button class="btn go" data-a="new" type="button">New run</button><button class="btn" data-a="title" type="button">Title</button>${onShelf ? '<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="../../index.html">Back to the shelf</a>' : ''}</div>
+      <div class="row"><button class="btn go" data-a="new" type="button">New run</button><button class="btn" data-a="title" type="button">Title</button>${onShelf ? '<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="../../index.html">Back to the shelf</a>' : ''}</div>
       <p class="hint">What your band carried at the end is hidden on the road for whoever comes next.</p></div>`;
   }
   function postResult(r) {
