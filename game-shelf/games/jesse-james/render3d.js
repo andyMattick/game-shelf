@@ -967,13 +967,16 @@
       const lateLabels = []; let nBadge = 0; const maxBadge = small2 ? 7 : 14; // more lit stops than that: the rest are coloured pins (tap one for its name)
       // lit towns, banks and hideouts first, then the rest (the order above puts every lit stop first)
       order.sort((a, b) => b[0] - a[0] || ((b[1].town || b[1].bank || b[1].hideout ? 1 : 0) - (a[1].town || a[1].bank || a[1].hideout ? 1 : 0)) || a[1].id - b[1].id);
-      for (const pass of [0, 1]) for (const [pr, s2] of order) { // pins first, then the name badges on top of them
-        if ((pass === 0) === (pr >= 9)) continue;
+      // (Dec 19) the lit stops past the badge limit are pins: drawn (and their room kept) before any badge, so no badge
+      // sits on one
+      const badgeDraws = [], litPin = new Set(); { let k = 0; for (const [pr, s2] of order) if (pr >= 9) { if (pr !== 9 && k >= maxBadge) litPin.add(s2.id); else k++; } }
+      for (const pass of [0, 1]) for (const [pr, s2] of order) { // pins first (lit pins too), then the name badges on top of them
+        if ((pass === 0) !== (pr < 9 || litPin.has(s2.id))) continue;
         const [x, z] = SP[s2.id], p = project([x, gY(x, z) + 0.05, z]); if (!p || p[0] < -20 || p[0] > vw + 20 || p[1] < -20 || p[1] > vh + 20) continue;
         const ppu = p[2]; hits.push({ stop: s2.id, x: p[0], y: p[1], r: clamp(ppu * 0.32, 22, 40) });
         const d = dests.get(s2.id), cloud = pr === 5, txt = s2.name;
         let big = pr >= 9; const must = pr === 9;
-        if (big && !must && nBadge >= maxBadge) { // a lit pin in the travel colour
+        if (big && !must && litPin.has(s2.id)) { // a lit pin in the travel colour
           const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.shadowColor = 'rgba(255,220,120,.95)'; ctx.shadowBlur = 6 + 5 * Math.sin(t * 5); ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); boxes.push([p[0] - r0, p[1] - r0, p[0] + r0, p[1] + r0]); continue;
         }
         if (big) nBadge++;
@@ -985,13 +988,15 @@
         const fs = clamp(ppu * 0.6, small2 ? 12.5 : 12, 15);
         ctx.font = `800 ${fs}px ${FONT}`;
         const w = ctx.measureText(txt).width + 14, h = fs + 8;
-        let bx = p[0], by = p[1] - (h + 6) / 2, placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
-        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = p[0] + ox * w, cy = p[1] + oy * h; if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed && !must) { const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); nBadge--; continue; } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
+        // (Dec 19) a badge never runs off the map's edge: it slides in, with a leader line to its pin
+        const inX = x0 => clamp(x0, w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)), inY = y0 => clamp(y0, h / 2 + 3, Math.max(h / 2 + 3, vh - h / 2 - 3));
+        let bx = inX(p[0]), by = inY(p[1] - (h + 6) / 2), placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
+        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = inX(p[0] + ox * w), cy = inY(p[1] + oy * h); if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed && !must) { const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); nBadge--; continue; } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
         if (!placed && !big) continue;
         { ctx.fillStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); } // the pin under a name badge
         if (bx !== p[0] || Math.abs(by - p[1]) > h) { ctx.strokeStyle = 'rgba(20,12,6,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); ctx.stroke(); hits.push({ stop: s2.id, x: bx, y: by, r: Math.max(18, w / 2 + 4) }); }
         const ring = s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#b89040';
-        if (big) {
+        if (big) badgeDraws.push(() => { ctx.font = `800 ${fs}px ${FONT}`; // (Dec 19) every badge after every pin and leader line, so no pin dot sits on a name
           const mc = d ? MODE_COL[d.modes[0]] : '#fff3d0', ways = d ? waysOf(d) : [];
           const sq = !d && seqHL && seqHL.to === s2.id ? MODE_COL[seqHL.mode] : null;
           ctx.fillStyle = d ? (mc === '#e8dcc0' ? '#fff3d0' : mc) : sq ? sq : s2.id === ui.lastSeen ? '#f3d2c0' : '#fff3d0';
@@ -1001,9 +1006,10 @@
           ctx.lineWidth = 2.5; ctx.strokeStyle = s2.id === ui.target ? '#fff' : '#1a120a'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.stroke();
           if (ways.length > 1) { ctx.lineWidth = 3; ctx.strokeStyle = '#1a120a'; ctx.strokeText(txt, bx, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, bx, by + 1); }
           else { ctx.fillStyle = (d && d.modes[0] !== 'w' && d.modes[0] !== 'h') || (sq && seqHL.mode !== 'w' && seqHL.mode !== 'h') ? '#fff' : '#22180e'; ctx.fillText(txt, bx, by + 1); }
-        }
+        });
         void ring; lateLabels.push([pr, s2, [bx, by, p[2]], h, w]);
       }
+      for (const f of badgeDraws) f(); badgeDraws.length = 0;
       // what's there (banks, hideouts; stores and stables on Jesse's screen or close up) and town names
       const zoomedIn = cam.dist < cam.fitDist * 0.62;
       for (const [pr, s2, p, h, w] of lateLabels) {
@@ -1014,7 +1020,8 @@
         if (!big && ((s2.town && (zoomedIn || ((s2.bank || s2.rail) && p[2] > 12))) || s2.hideout || (closeUp && p[2] > 18))) {
           const nfs = s2.town ? clamp(p[2] * 0.55, 12, 15) : clamp(p[2] * 0.45, 11.5, 13); ctx.font = `${s2.town ? 400 : 600} ${nfs}px ${s2.town ? DISP : FONT}`; const nw = ctx.measureText(s2.name).width;
           const ny = p[1] + (h || 0) / 2 + nfs * 0.75;
-          if (free(p[0] - nw / 2 - 3, ny - nfs * 0.6, p[0] + nw / 2 + 3, ny + nfs * 0.6)) { ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(30,20,10,.8)'; ctx.strokeText(s2.name, p[0], ny); ctx.fillStyle = '#fff4dc'; ctx.fillText(s2.name, p[0], ny); }
+          // (Dec 19) a name only where it fits whole: inside the map and clear of every other name and badge
+          if (p[0] - nw / 2 - 3 >= 0 && p[0] + nw / 2 + 3 <= vw && ny - nfs * 0.6 >= 0 && ny + nfs * 0.6 <= vh && free(p[0] - nw / 2 - 4, ny - nfs * 0.7, p[0] + nw / 2 + 4, ny + nfs * 0.7)) { ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(30,20,10,.8)'; ctx.strokeText(s2.name, p[0], ny); ctx.fillStyle = '#fff4dc'; ctx.fillText(s2.name, p[0], ny); }
         }
       }
       // the riders' name tags on top

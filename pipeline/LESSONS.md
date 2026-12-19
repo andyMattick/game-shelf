@@ -95,6 +95,9 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **Showpiece screens need art direction, not placeholders.** Lanternmoor kingdom map, Dec 11: "5 squares on an island is bad... I expect more." The lead approved it because the zoom worked; function is not approval.
 - **The reason you went somewhere is the first, biggest button when you get there, above the fold on a phone,** and it says what happened afterwards in a card, not only a toast. Chasing Jesse James Gang v Gang, Dec 13, 2026: "I go there, but I can't tell I did a job": the gold "and rob it" button sat under the plain ride button, in the iPhone's hidden bottom band, so he rode to jobs without robbing them.
 
+- **When a rule changes, its words come from one place.** Chasing Jesse James, Dec 19, 2026 (traps spring once, catch part of a crew): the die rule was written out by hand in a dozen places (help, How to play, button tips, cards, the Caught screen), so the rule text now lives in `JJ.dieRule` and every screen reads it. (Could be a check: grep for the old wording after a rule change.)
+- **Nothing scrolls the dock while a choice is open, and a name badge never leaves the map.** Chasing Jesse James, Dec 19: a "New trick" note scrolled the dock and cut off the top of the ride confirm on a phone, and town badges ran off the map's left edge and onto each other. The confirm now pins its own top, notes wait while a choice is open, badges slide inside the map with a leader line, and pins are drawn before any badge.
+
 ## Found by the checks (Dec 1, 2026 first run)
 
 - **Rules never write locale-dependent text** (`toLocaleString`) into the state: it differs by machine and breaks replays. Outlaw Trail. [unity: portability]

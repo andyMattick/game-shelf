@@ -176,6 +176,19 @@ doesn't capture everyone. And, let's make it where most robberies are 1-2 people
 
 ## Balance
 
+**Dec 19, with Andy's Dec 19 rules** (traps spring once and catch part of a crew, only officers catch, 1–2 rider jobs,
+paying banks; same seeds as Dec 18). Classic (`node tests/sim.js 1200 9000` and `1200 20000`): Jesse wins **56% and 58%**
+(before 58% and 55%), 0 rule errors, 0 peeks, 0 officer peeks, the reckoning never lost him. **Robberies 1.73 and 1.67 a
+game (before 0.27 and 0.29)**; caught by a sprung trap in 5% of robberies (before 22%, mostly plain 6s). His wins rank
+Legend 12% / Famous 27% / Clean 32% / Skin 30% (seeds 20000: 13 / 24 / 35 / 27; before: 0 / 1 / 9 / 90). Retuned: banks
+pay 2 (3), the reward is a horse ticket and one hot ride, Jesse's bot `ROB_W`, `ROB_C`, `AMBUSH_W` and `trapRisk`,
+personality aims. Gang v Gang (`node tests/gang-sim.js 100`, 400 games): the law wins **57%** (before 57%), 0 rule
+errors, 0 peeks; **5.9 jobs a game (before 3.6), 79% by one rider and 21% by two**; 0.6 traps sprung a game, every one
+catching part of a crew at most; gang wins rank Legend 18% / Famous 31% / Clean 36% / Whisker 14% (before 8 / 22 / 32 /
+38). With the job luck on (`gang-luck-sim.js ../ 400 11`): gang 41% (before 43%), 0 errors. Rival gangs:
+`gang-rivals.js 120` law 37% (before 34%), `rival-split-sim.js 200` law 33% (before 39%; run-to-run noise about ±3). Retuned: `JOB_BAGS`, `GANG_STASH` 7 and
+`RIVAL_STASH` 8 (a leader waits for a bigger stash before heading out), the gang bot's trap guess.
+
 **Dec 18, with Andy's Dec 18 rules** (`node tests/sim.js 1200 9000` and `1200 20000`, 2,400 all-bot games, 0 rule
 errors, 0 peeks, 0 officer peeks, the reckoning never lost him): Jesse wins **58% and 55%** (before the rules, same
 seeds: 56% and ~55%). Seeds 9000 by posse size: 2 lawmen 55%, 3 54%, 4 61%, 5 62% (short: 63%, 55%, 62%, 50%). A game
@@ -591,6 +604,12 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `node tests/gang-rivals.js 120`: rival gangs (see above). `NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js`:
   rule F in the browser, vs bots and on one device (no rival rider drawn, tappable, held in the shown state or named on
   screen; no hidden officer on an outlaw screen). `node tests/gang-reckon-check.js`: the posse's reckoning.
+- `node tests/traps.js`: Andy's Dec 19 rules: a trap springs once (its officers are used up and it is on the public
+  record once), a sprung trap is in the paper (classic reports on both sides; Gang v Gang's Border Gazette and reports),
+  a trap catches only part of a crew (one robber an officer, never both of a crew of two; a lone robber is caught), no
+  officers means nobody is caught (a plain 6 drives them off with nothing), and every job needs one or two riders.
+  `gang-sim.js` also checks every trap in its games. `NODE_PATH=/opt/npm-tools/node_modules node tests/d19-shots.js
+  [dir] [portrait|landscape]`: the Dec 19 phone screenshots.
 - `node tests/no-numbers.js`: rule E: every text the help writes, both games and both sides, over bot games (28,000
   texts), never uses a stop number as a place.
 - `NODE_PATH=/opt/npm-tools/node_modules node tests/d18-shots.js [dir] [portrait|landscape]`: the Dec 18 phone

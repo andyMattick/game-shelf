@@ -1357,7 +1357,7 @@
       if ((x.stage === 'rob' || x.stage === 'brk') && viewSide() === 'j') { const F = full(); const e = F && F.secret.gfx.ev.find(q => q.gseq === x.gseq); const L = e && e.legs && e.legs[x.leg || 0]; if (L && x.stage === 'rob' && L.rob) jobSheet(L.rob, S.mySeqs.has('g' + x.gseq)); if (L && x.stage === 'brk' && L.brk) jobSheet(null, S.mySeqs.has('g' + x.gseq), L.brk); return; }
       if (x.stage !== 'move' || viewSide() !== 'j') return; const F = full(); if (!F) return;
       const e = F.secret.gfx.ev.find(q => q.gseq === x.gseq); if (!e || !e.legs) return; const L = e.legs[x.leg || 0]; if (!L) return;
-      const one = Object.assign({}, e, { legs: [L], double: e.double && (x.leg || 0) === 0 }); for (const t of GH.orderFlow(one, hv())) flowToast(t);
+      const one = Object.assign({}, e, { legs: [L], double: e.double && (x.leg || 0) === 0 }), card = L.rob && S.mySeqs.has('g' + x.gseq); for (const t of GH.orderFlow(one, hv())) { if (card && /^💰 /.test(t)) { S.flowLog.push({ text: t, at: st().fx.seq }); continue; } flowToast(t); } // (Dec 19) your own robbery: its card says it, no toast under the card
       return;
     }
     if (!x.seq) return; const k = x.seq + ':' + x.stage + ':' + (x.rob || ''); if (S.beats.has(k)) return; S.beats.add(k); if (S.beats.size > 400) S.beats = new Set([...S.beats].slice(-100));
@@ -1369,7 +1369,7 @@
       if (side === 'j' && RIV() && viewGang() != null) { const rb = e.robs.find(q => q.cops && !(q.who || []).some(r => JG.rivalOf(r) === viewGang())); if (rb) trapPaper(rb.stop, rb.cops, e.slot, GH.trapBody(rb).replace(/ Those officers.*$/, '').replace(/\.$/, ''), true); } }
     else if (e.kind === 'witness' && x.stage === 'witness') { S.lastWitness = e; flowToast(GH.witnessText(e, v)); renderRiders(); }
     else if (e.kind === 'gang' && x.stage === 'jail') { for (const t of GH.jailNews(e, v)) flowToast(t); if (side !== 'j' && !e.robs.length) gazetteSheet(e, v); }
-    else if (e.kind === 'gang' && x.stage === 'rob' && side !== 'j') { gazetteSheet(e, v); const rb = e.robs.find(q => q.stop === x.rob); if (rb) { flowToast(GH.robFlow(rb, v)); const f = { d: [] }; const rw = g.opts.reward; for (let i = 1; i < g.pieces.length; i++) for (const k2 of ['h', 's', 't']) if (rw[k2]) f.d.push({ pi: i, k: k2, n: rw[k2] }); applyFlow(f, C); } }
+    else if (e.kind === 'gang' && x.stage === 'rob' && side !== 'j') { const first = S.gazSeen !== e.seq; gazetteSheet(e, v); const rb = e.robs.find(q => q.stop === x.rob); if (rb) { if (!first || !GMODE()) flowToast(GH.robFlow(rb, v)); else S.flowLog.push({ text: GH.robFlow(rb, v), at: g.fx.seq }); /* (Dec 19) one message at a time: the Gazette carries it, no toast on top */ const f = { d: [] }; const rw = rb.luck === 'off' ? {} : g.opts.reward; for (let i = 1; i < g.pieces.length; i++) for (const k2 of ['h', 's', 't']) if (rw[k2]) f.d.push({ pi: i, k: k2, n: rw[k2] }); applyFlow(f, C); } }
     else if (e.kind === 'caught' && x.stage === 'caught') flowToast(GH.caughtText(e, v));
     else if (e.kind === 'closed' && x.stage === 'closed') flowToast(GH.closedText(e, v, side));
   }

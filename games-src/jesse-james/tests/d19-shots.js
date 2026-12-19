@@ -14,11 +14,13 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     const clear = () => p.evaluate(() => { const o = { bubbles: true, pointerType: 'touch', clientX: 1, clientY: 1 }; document.body.dispatchEvent(new PointerEvent('pointerdown', o)); document.body.dispatchEvent(new PointerEvent('pointerup', o)); const t = document.querySelector('#tipBox'); if (t) t.classList.add('hidden'); if (document.activeElement) document.activeElement.blur(); });
     const shot = async (name, keep) => { if (!keep) { await clear(); await sleep(700); } await sleep(400); await p.screenshot({ path: OUT + `${name}-${tag}.jpg`, quality: 82 }); console.log(tag, name); };
     const idle = () => p.waitForFunction(() => { const g = __jj.S.game; return g && g.phase === 'play' && !__jj.R.busy() && __jj.canAct(); }, null, { timeout: 120000, polling: 200 });
-    const quiet = () => p.evaluate(() => { __jj.endTour(); const g0 = __jj.S.game; if (g0) localStorage.setItem('jj:tricks', JSON.stringify({ gid: g0.gid, list: ['back', 'fresh', 'river', 'bank', 'hideout', 'band', 'job', 'stash', 'ticket', 'last'] })); document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()); document.querySelectorAll('.trickNote').forEach(o => o.remove()); localStorage.setItem('jj:coach', 'false'); });
+    const quiet = () => p.evaluate(() => { __jj.endTour(); const g0 = __jj.S.game; if (g0) localStorage.setItem('jj:tricks', JSON.stringify({ gid: g0.gid, list: ['back', 'fresh', 'river', 'bank', 'hideout', 'band', 'job', 'stash', 'ticket', 'last', 'together', 'safe', 'end'] })); document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()); document.querySelectorAll('.trickNote').forEach(o => o.remove()); localStorage.setItem('jj:coach', 'false'); });
     const fresh = async () => { await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: true, l: true, g: true, gl: true })); localStorage.setItem('jj:wanted:c', 'true'); localStorage.setItem('jj:wanted:g', 'true'); window.JJ_TEST_SPEED = 0.3; }); await p.reload(); await sleep(400); };
     const sheet = (re, ms) => p.waitForFunction(r => [...document.querySelectorAll('#overlayRoot .sheet')].some(s => new RegExp(r).test(s.textContent)), re, { timeout: ms || 40000, polling: 200 }).then(() => true).catch(() => false);
     const closeSheets = () => p.evaluate(() => document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove()));
 
+    if (process.env.SEC !== 'rival') { // SEC=rival: only the rival-gang caption
+    if (process.env.SEC !== 'gang') { // SEC=gang: only Gang v Gang and the rival caption
     // ---------------- classic: Jesse ----------------
     await fresh(); await p.click('#startBots'); await idle(); await quiet(); await clear(); await p.evaluate(() => __jj.refresh());
     // the ride confirm: tap the lit stop with the most ways in
@@ -69,6 +71,7 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     await closeSheets(); await idle().catch(() => {}); await quiet();
     await p.tap('#logBtn').catch(() => {}); await sleep(800); await shot('trap-in-reports-posse', true); await closeSheets();
 
+    }
     // ---------------- Gang v Gang ----------------
     const gangRob = async (crew, nOff, catchIt, name) => {
       const r = await p.evaluate(([cr, n0, c]) => { const g = __jj.S.game, JJ = __jj.JJ, JG = window.JJG, sec = g.secret, occ = g.pieces.slice(1).map(x => x.pos);
@@ -103,12 +106,13 @@ const URL = require('./serve.js').url, OUT = (process.argv[2] || '/home/claude/s
     if (await sheet('BORDER GAZETTE', 120000)) { await sleep(600); await shot('trap-gazette-posse-gang', true); } else notes.push(tag + ' no gang gazette');
     await closeSheets();
 
+    }
     // ---------------- rival gangs: the rival rides, in secret (said once) ----------------
     await fresh(); await p.tap('#modePick [data-g=gang]').catch(() => {}); await sleep(200); await p.tap('#rivalPick [data-r=rivals]').catch(() => {}); await sleep(200); await p.tap('#startBots');
     await idle().catch(() => {}); await quiet(); await clear();
     // ride every rider of ours with the gang bot, then watch the rival half
     for (let k = 0; k < 8; k++) { const done = await p.evaluate(async () => { const g = __jj.S.game; if (!g || g.turn !== 0 || !__jj.canAct()) return true; const F = __jj.full(), act = window.JJG.botAction(F, 0); await __jj.commit(0, act); return false; }); if (done) break; await sleep(500); await p.waitForFunction(() => !__jj.R.busy(), null, { timeout: 30000 }).catch(() => {}); }
-    if (await p.waitForFunction(() => { const g = __jj.S.game; return g && g.half === 1 && g.turn === 0 && !__jj.R.busy() && /rival gang/.test(document.querySelector('#capText').textContent); }, null, { timeout: 60000, polling: 50 }).then(() => true).catch(() => false)) {
+    if (await p.waitForFunction(() => { const g = __jj.S.game; if (g && g.turn === 0 && !__jj.canAct()) { clearTimeout(__jj.S.botT); return true; } return false; }, null, { timeout: 60000, polling: 20 }).then(() => sleep(2500)).then(() => p.evaluate(() => __jj.refresh())).then(() => sleep(500)).then(() => p.evaluate(() => /rival gang/.test(document.querySelector('#capText').textContent))).catch(() => false)) {
       await p.evaluate(() => document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove())); await shot('rival-caption-once', true);
       notes.push(tag + ' rival: caption "' + await p.evaluate(() => document.querySelector('#capText').textContent) + '" dock "' + await p.evaluate(() => document.querySelector('#hint').textContent.slice(0, 120)) + '"');
     } else notes.push(tag + ' never saw the rival caption');

@@ -469,7 +469,7 @@
     for (const x of robs) {
       const j = jobAt(st, x.stop); j.robbed = slot; st.sightings.push({ slot, stop: x.stop, why: 'rob', crew: x.crew });
       if (x.cops) springTrap(st, x.stop, x.cops, x.jailed || 0); // the trap sprang: those officers are used up (in the paper)
-      const rw = st.opts.reward; for (let i = 1; i < st.pieces.length; i++) for (const k of ['h', 's', 't']) st.pieces[i].tickets[k] += rw[k] || 0;
+      const rw = x.luck === 'off' ? {} : st.opts.reward; for (let i = 1; i < st.pieces.length; i++) for (const k of ['h', 's', 't']) st.pieces[i].tickets[k] += rw[k] || 0;
     }
     for (const s of shown) st.sightings.push({ slot, stop: s, why: 'show' });
     const was = st.awayN; let now = 0; for (let r = 0; r < NG; r++) if (sec.away[r]) now++; const awayNew = now - was; st.awayN = now;
@@ -583,7 +583,7 @@
     const freed = all('freed'); for (const x of freed) { const G0 = st.gang[x.r]; G0.out = null; G0.jail = null; const J = (G0.jails || []).find(q => q.to == null); if (J) J.to = slot; }
     const released = all('released').sort((a, b) => a.r - b.r); for (const x of released) { const G0 = st.gang[x.r]; G0.out = null; G0.jail = null; const J = (G0.jails || []).find(q => q.to == null); if (J) J.to = slot; }
     const robs = all('robs').map(x => Object.assign({}, x));
-    for (const x of robs) { const j = jobAt(st, x.stop); j.robbed = slot; st.sightings.push({ slot, stop: x.stop, why: 'rob', crew: x.crew }); if (x.cops) springTrap(st, x.stop, x.cops, x.jailed || 0); const rw = st.opts.reward; for (let i = 1; i < st.pieces.length; i++) for (const k of ['h', 's', 't']) st.pieces[i].tickets[k] += rw[k] || 0; }
+    for (const x of robs) { const j = jobAt(st, x.stop); j.robbed = slot; st.sightings.push({ slot, stop: x.stop, why: 'rob', crew: x.crew }); if (x.cops) springTrap(st, x.stop, x.cops, x.jailed || 0); const rw = x.luck === 'off' ? {} : st.opts.reward; for (let i = 1; i < st.pieces.length; i++) for (const k of ['h', 's', 't']) st.pieces[i].tickets[k] += rw[k] || 0; }
     for (const s0 of shown) st.sightings.push({ slot, stop: s0, why: 'show' });
     const awayNew = parts.reduce((a, p) => a + p.away, 0); st.awayN += awayNew;
     for (const r of all('untrack')) delete st.tracked[r];
