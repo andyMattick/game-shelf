@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'dead-reckoning', prefix: 'dr', name: 'Dead Reckoning', players: '1 player', time: 'about 20 to 60 minutes a run (short, standard or long road)', band: '#8e2b1e',
+    blurb: 'The dead are walking, and they are following you. Lead a band of survivors across an inked map to one far place, choosing each stop yourself: a safe barn, a rich and risky depot, a shortcut over a toll bridge. Send the right person in, keep the pack light, deal with the groups who run the crossings, and keep ahead of the Tide. Your people remember what you did. Grim: death, loss and hard choices, for older players.',
+    how: 'One player. Tap a place on the map, then Walk there. Saves after every choice.',
+    added: '2026-12-19'
+  },
+  {
     id: 'cryonation', prefix: 'cn', name: 'CryoNation', players: '1 player vs 3 bots', time: 'about 20 to 40 minutes', band: '#6fb3a8',
     blurb: 'Four layers of a frozen cryo-stack wake onto an ice planet. Lead one of them: wake colonists, deal missions, build, and send your people out to the wreck, the vents, the ice caves and down the Hole, while the planet fights you or helps you. Nine Czars rule the colony and lose their seats when they fail; the Aether climbs toward disaster; ANGEL forecasts, and sometimes holds the truth back. Most influence when the last sleeper wakes wins.',
     how: 'Play against three bots. A guided first round shows each step. Saves after every move.',
