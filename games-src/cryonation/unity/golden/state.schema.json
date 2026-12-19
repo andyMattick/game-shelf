@@ -861,7 +861,10 @@
         "type": "integer"
        },
        "relic": {
-        "type": "number"
+        "type": [
+         "number",
+         "boolean"
+        ]
        },
        "rewrite": {
         "type": "integer"
@@ -882,7 +885,7 @@
         "type": "number"
        },
        "residual": {
-        "type": "number"
+        "type": "integer"
        },
        "shock": {
         "type": "integer"
@@ -892,6 +895,108 @@
        },
        "dc2": {
         "type": "number"
+       },
+       "until": {
+        "type": "integer"
+       },
+       "stress": {
+        "type": "number"
+       },
+       "output": {
+        "type": "number"
+       },
+       "rebound": {
+        "type": "number"
+       },
+       "by": {
+        "type": "string",
+        "enum": [
+         "angel"
+        ]
+       },
+       "held": {
+        "type": "integer"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "civ": {
+        "type": "string",
+        "enum": [
+         "abyss"
+        ]
+       },
+       "start": {
+        "type": "integer"
+       },
+       "len": {
+        "type": "integer"
+       },
+       "triggers": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "scarcity",
+          "sovereign",
+          "rewrite"
+         ]
+        }
+       },
+       "parent": {
+        "type": "string",
+        "enum": [
+         "compact"
+        ]
+       },
+       "orthodoxy": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "strength": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "name",
+         "strength"
+        ]
+       },
+       "reform": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "strength": {
+          "type": "number"
+         },
+         "leaning": {
+          "type": "null"
+         }
+        },
+        "required": [
+         "name",
+         "strength",
+         "leaning"
+        ]
+       },
+       "backed": {
+        "type": "object",
+        "properties": {
+         "orthodoxy": {
+          "type": "integer"
+         },
+         "reform": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "orthodoxy",
+         "reform"
+        ]
        }
       },
       "items": {
@@ -905,8 +1010,7 @@
          "enum": [
           "brine",
           "salvage",
-          "stillwater",
-          "open_hatch"
+          "stillwater"
          ]
         },
         "name": {
@@ -933,38 +1037,10 @@
         },
         "lost": {
          "type": "boolean"
-        },
-        "doctrine": {
-         "type": "string",
-         "enum": [
-          "compact"
-         ]
-        },
-        "since": {
-         "type": "integer"
-        },
-        "strength": {
-         "type": "number"
-        },
-        "vaultTarget": {
-         "type": "boolean"
-        },
-        "text": {
-         "type": "string"
-        },
-        "fx": {
-         "type": "object",
-         "properties": {
-          "welcomes": {
-           "type": "integer"
-          }
-         },
-         "required": [
-          "welcomes"
-         ]
         }
        },
        "required": [
+        "id",
         "name"
        ]
       }
@@ -1312,8 +1388,7 @@
         "enum": [
          "dc1",
          "dc2",
-         "dc3",
-         "dc4"
+         "dc3"
         ]
        },
        "name": {
@@ -1717,8 +1792,7 @@
      "type": "string",
      "enum": [
       "casualty",
-      "reward",
-      "stabilize"
+      "reward"
      ]
     },
     "success": {
@@ -1741,13 +1815,7 @@
      "type": "integer"
     },
     "hurt": {
-     "type": "array",
-     "items": {
-      "type": "string",
-      "enum": [
-       "c41"
-      ]
-     }
+     "type": "array"
     },
     "lostSoldiers": {
      "type": "integer"
@@ -1836,7 +1904,7 @@
           "type": "string",
           "enum": [
            "open_hatch",
-           "quota_debt",
+           "ration_sacrament",
            "authored_self"
           ]
          },
@@ -1852,10 +1920,7 @@
            "welcomes": {
             "type": "integer"
            },
-           "outputMult": {
-            "type": "number"
-           },
-           "recoveryMult": {
+           "scarcityMult": {
             "type": "number"
            },
            "rewriteResist": {
@@ -1960,11 +2025,8 @@
        "c40",
        "c63",
        "c28",
-       "c32",
-       "c45",
-       "c27",
-       "c57",
-       "c69"
+       "c53",
+       "c49"
       ]
      }
     },
@@ -1975,7 +2037,6 @@
       "enum": [
        "scrap",
        "ore",
-       "refined",
        "renown"
       ]
      }
@@ -2161,176 +2222,6 @@
       "creed",
       "derived"
      ]
-    },
-    "dc4": {
-     "type": "object",
-     "properties": {
-      "id": {
-       "type": "string",
-       "enum": [
-        "dc4"
-       ]
-      },
-      "name": {
-       "type": "string"
-      },
-      "short": {
-       "type": "string"
-      },
-      "parent": {
-       "type": "string",
-       "enum": [
-        "compact"
-       ]
-      },
-      "lineage": {
-       "type": "array",
-       "items": {
-        "type": "string",
-        "enum": [
-         "compact"
-        ]
-       }
-      },
-      "lineageTag": {
-       "type": "string",
-       "enum": [
-        "Compact"
-       ]
-      },
-      "vector": {
-       "type": "string"
-      },
-      "immutability": {
-       "type": "integer"
-      },
-      "schismThreshold": {
-       "type": "integer"
-      },
-      "collapseBias": {
-       "type": "number"
-      },
-      "aggression": {
-       "type": "number"
-      },
-      "scarcitySensitivity": {
-       "type": "number"
-      },
-      "color": {
-       "type": "string"
-      },
-      "novel": {
-       "type": "array",
-       "items": {
-        "type": "object",
-        "properties": {
-         "id": {
-          "type": "string",
-          "enum": [
-           "open_hatch"
-          ]
-         },
-         "name": {
-          "type": "string"
-         },
-         "text": {
-          "type": "string"
-         },
-         "fx": {
-          "type": "object",
-          "properties": {
-           "welcomes": {
-            "type": "integer"
-           }
-          },
-          "required": [
-           "welcomes"
-          ]
-         }
-        },
-        "required": [
-         "id",
-         "name",
-         "text",
-         "fx"
-        ]
-       }
-      },
-      "born": {
-       "type": "integer"
-      },
-      "civ": {
-       "type": "string",
-       "enum": [
-        "abyss"
-       ]
-      },
-      "trigger": {
-       "type": "string",
-       "enum": [
-        "sovereign"
-       ]
-      },
-      "compat": {
-       "type": "object",
-       "properties": {
-        "compact": {
-         "type": "integer"
-        },
-        "iron": {
-         "type": "number"
-        },
-        "tithe": {
-         "type": "number"
-        },
-        "mercantile": {
-         "type": "number"
-        },
-        "sealing": {
-         "type": "number"
-        },
-        "null": {
-         "type": "number"
-        }
-       },
-       "required": [
-        "compact",
-        "iron",
-        "tithe",
-        "mercantile",
-        "sealing",
-        "null"
-       ]
-      },
-      "creed": {
-       "type": "string"
-      },
-      "derived": {
-       "type": "boolean"
-      }
-     },
-     "required": [
-      "id",
-      "name",
-      "short",
-      "parent",
-      "lineage",
-      "lineageTag",
-      "vector",
-      "immutability",
-      "schismThreshold",
-      "collapseBias",
-      "aggression",
-      "scarcitySensitivity",
-      "color",
-      "novel",
-      "born",
-      "civ",
-      "trigger",
-      "compat",
-      "creed",
-      "derived"
-     ]
     }
    },
    "items": {
@@ -2407,8 +2298,7 @@
       "enum": [
        "compact",
        "null",
-       "dc1",
-       "dc2"
+       "dc1"
       ]
      },
      "target": {
@@ -2551,8 +2441,7 @@
       "enum": [
        "dc1",
        "dc2",
-       "dc3",
-       "dc4"
+       "dc3"
       ]
      },
      "relic": {
@@ -2657,10 +2546,9 @@
       "enum": [
        "hole4",
        "hole2",
-       "hole6",
+       "caves",
        "wreck",
        "vents",
-       "caves",
        "heliostat",
        "spire"
       ]
@@ -2753,8 +2641,8 @@
       "b92",
       "b96",
       "b80",
-      "b109",
-      "b105"
+      "b119",
+      "b91"
      ]
     },
     "shown": {
@@ -2788,7 +2676,8 @@
          "hole2",
          "hole4",
          "vents",
-         "heliostat"
+         "heliostat",
+         "wreck"
         ]
        },
        "n": {
@@ -2824,8 +2713,7 @@
        "c71",
        "c36",
        "c67",
-       "c6",
-       "c58"
+       "c18"
       ]
      }
     },
@@ -2964,8 +2852,7 @@
        "c20",
        "c55",
        "c12",
-       "c41",
-       "c18"
+       "c41"
       ]
      }
     },
@@ -2975,15 +2862,14 @@
     "ctl": {
      "type": "string",
      "enum": [
-      "abyss",
-      "crown"
+      "abyss"
      ]
     },
     "doctrine": {
      "type": "string",
      "enum": [
       "dc2",
-      "dc4"
+      "dc3"
      ]
     },
     "name": {
@@ -2992,15 +2878,34 @@
     "item": {
      "type": "string",
      "enum": [
-      "ore",
+      "scrap",
       "renown"
      ]
     },
-    "won": {
-     "type": "boolean"
+    "counts": {
+     "type": "object",
+     "properties": {
+      "food": {
+       "type": "integer"
+      },
+      "salvage": {
+       "type": "integer"
+      },
+      "training": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "food",
+      "salvage",
+      "training"
+     ]
     },
-    "reason": {
-     "type": "string"
+    "what": {
+     "type": "string",
+     "enum": [
+      "soldiers"
+     ]
     }
    }
   }

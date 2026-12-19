@@ -7,7 +7,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://localhost:8811/cryonation/stack.html?seed=77'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400);
+  await p.goto((process.env.CN_URL || 'http://localhost:8811') + '/cryonation/stack.html?seed=77'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400);
   await p.tap('#tNew'); for (let i = 0; i < 5; i++) { await p.tap('#iNext'); await p.waitForTimeout(120); }
   await p.waitForSelector('#cNext', { timeout: 3000 }); for (let i = 0; i < 5; i++) { const n = await p.$('#cNext'); if (!n || !(await n.isVisible())) break; await n.tap(); await p.waitForTimeout(150); }
   ok(await p.evaluate(() => window.__cn.st && window.__cn.st.t === 0), 'a session started');
