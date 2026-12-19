@@ -231,24 +231,24 @@
       if (el.style.display === 'none') continue;
       const size = lvl ? 44 : clamp(p.r * 2 * V.sc * (p.kind === 'colony' || p.kind === 'hole' ? 0.85 : 1), 44, 200);
       el.style.width = el.style.height = size + 'px'; el.style.transform = `translate(${s.x - size / 2}px,${s.y - size / 2}px)`;
-      if (!lvl) taken.push({ x: s.x - size / 2 + 6, y: s.y - size / 2 + 6, w: size - 12, h: size - 12 });
+      if (!lvl) taken.push({ x: s.x - size / 2 + 6, y: s.y - size / 2 + 6, w: size - 12, h: size - 12, k: p.kind === 'colony' || p.kind === 'hole' ? 1.5 : 4 }); // a site and its people: cover them last of all
     }
-    for (const k of U.inked || []) { const r = CM.nameBox(k, V.sc), a = toScreen(r); taken.push({ x: a.x, y: a.y, w: r.w * V.sc, h: r.h * V.sc }); }
+    for (const k of U.inked || []) { const r = CM.nameBox(k, V.sc), a = toScreen(r); taken.push({ x: a.x, y: a.y, w: r.w * V.sc, h: r.h * V.sc, k: 3 }); }
     // keep the middle of every site clear, so a tap there always reaches the site
     for (const el of box.querySelectorAll('.hit:not(.lvl)')) { const s = toScreen(SITES[el.dataset.site]); taken.push({ x: s.x - 12, y: s.y - 12, w: 24, h: 24 }); }
     const tags = [...box.querySelectorAll('.tag')].filter(el => el.style.display !== 'none').sort((a, b) => (b.querySelectorAll('.bd').length - a.querySelectorAll('.bd').length));
     for (const el of tags) {
       const pill = el.firstChild, p = SITES[el.dataset.site], s = toScreen(p), w = pill.offsetWidth + 4, h = pill.offsetHeight + 4, rr = Math.max(14, p.r * V.sc * (p.kind === 'colony' || p.kind === 'hole' ? 0.8 : 0.85));
       const th = el.offsetHeight, tw = el.offsetWidth;
-      const cands = [[s.x - w / 2, s.y + rr - 6], [s.x - w / 2, s.y - rr - h + 6], [s.x + rr - 4, s.y - h / 2], [s.x - rr - w + 4, s.y - h / 2], [s.x + rr * 0.5, s.y + rr * 0.5], [s.x - rr * 0.5 - w, s.y + rr * 0.5], [s.x + rr * 0.5, s.y - rr * 0.5 - h], [s.x - rr * 0.5 - w, s.y - rr * 0.5 - h], [s.x - w / 2, s.y + rr + 18], [s.x - w / 2, s.y - rr - h - 16]];
+      const cands = [[s.x - w / 2, s.y + rr - 6], [s.x - w / 2, s.y - rr - h + 6], [s.x + rr - 4, s.y - h / 2], [s.x - rr - w + 4, s.y - h / 2], [s.x + rr * 0.5, s.y + rr * 0.5], [s.x - rr * 0.5 - w, s.y + rr * 0.5], [s.x + rr * 0.5, s.y - rr * 0.5 - h], [s.x - rr * 0.5 - w, s.y - rr * 0.5 - h], [s.x - w / 2, s.y + rr + 18], [s.x - w / 2, s.y - rr - h - 16], [s.x + rr + 24, s.y - h / 2], [s.x - rr - w - 24, s.y - h / 2], [s.x + rr, s.y + rr * 0.7], [s.x - rr - w, s.y + rr * 0.7], [s.x + rr, s.y - rr * 0.7 - h], [s.x - rr - w, s.y - rr * 0.7 - h]];
       const others = Object.keys(SITES).filter(k => SITES[k].kind !== 'level' && k !== el.dataset.site).map(k => toScreen(SITES[k]));
       let best = null, bo = 1e9;
       for (const [x0, y0] of cands) {
         const x = clamp(x0, 2, V.sw - w - 2), y = clamp(y0, 2, V.sh - h - 2), R = { x, y, w, h };
-        let o = 0; for (const T of taken) if (hit(R, T)) o += Math.min(R.x + R.w, T.x + T.w) - Math.max(R.x, T.x) + (Math.min(R.y + R.h, T.y + T.h) - Math.max(R.y, T.y));
+        let o = 0; for (const T of taken) if (hit(R, T)) o += (T.k || 1) * (Math.min(R.x + R.w, T.x + T.w) - Math.max(R.x, T.x)) * (Math.min(R.y + R.h, T.y + T.h) - Math.max(R.y, T.y)) / 12; // by area: a sliver costs little, sitting on top costs a lot
         o = o * 3 + Math.abs(x - x0) + Math.abs(y - y0);
         const tc = { x: x + w / 2, y: y + h / 2 }, dOwn = Math.hypot(tc.x - s.x, tc.y - s.y);
-        o += dOwn * 0.15; if (others.some(q => Math.hypot(tc.x - q.x, tc.y - q.y) < dOwn * 0.8)) o += 120; // a name nearer another site than its own misleads
+        o += dOwn * 0.4; if (others.some(q => Math.hypot(tc.x - q.x, tc.y - q.y) < dOwn * 0.8)) o += 400; // a name nearer another site than its own misleads
         if (o < bo) { bo = o; best = R; }
       }
       el.style.transform = `translate(${best.x + w / 2 - tw / 2}px,${best.y + h / 2 - th / 2}px)`; taken.push(best);
@@ -265,6 +265,7 @@
   function siteTap(k) {
     const st = U.st; if (!st) return;
     Snd.play('tap');
+    if (U.cap && !U.caps.length) U.cap.until = 0; // tapping the map: the old line gives way
     if (/^hole\d$/.test(k)) { const ms = missionsAt(st, 'hole', true).filter(m => siteOf(m) === k); U.selSite = 'hole'; U.selM = ms.length ? ms[0].iid : null; afterSelect(); return; }
     U.selSite = U.selSite === k && !(mine(st.step) && (st.step.k === 'place' || st.step.k === 'works')) ? null : k;
     if (mine(st.step) && st.step.k === 'works' && WORKS[k]) { U.worksPick = k; render(); return; }
@@ -376,6 +377,7 @@
     }
     if (!s || st.over) { body.innerHTML = ''; return; }
     const gk = guideKey(s), showGuide = U.guide && gk && X.guide[gk] && !U.guide.seen[gk];
+    if (showGuide && U.guideTop !== gk) { U.guideTop = gk; body.scrollTop = 0; } // a new guide note is read from its first word
     if (mine(s)) {
       const after = s.k === 'place' && U.selM; // once a site is chosen, the Send button comes first
       if (showGuide && !after) h += guideNote(gk, false);
@@ -385,7 +387,8 @@
       if (showGuide) U.guide.seen[gk] = true;
       return;
     }
-    if (showGuide) h += guideNote(gk, true);
+    const quiet = !U.beat && !U.beats.length; // a guide note waits until the dice and cards before it have been seen
+    if (showGuide && quiet) h += guideNote(gk, true);
     h += `<p class="muted">${waitingText(s)}</p>`;
     if (U.selSite) h += siteCard(U.selSite);
     else h += `<p class="small muted">Tap any place on the map to see what it needs, its danger and its pay. ${U.speed === 1 ? 'The ' + U.speed + '× button on the map speeds the others up.' : ''}</p>`;
@@ -614,7 +617,7 @@
 
   // ---------- captions: one line at a time over the map ----------
   function caption(text, big, fac) {
-    if (!text) return;
+    if (!text || $('gNext')) return;
     U.caps.push({ text, big, fac });
     while (U.caps.length > 5) { const i = U.caps.findIndex(c => !c.big); U.caps.splice(i >= 0 ? i : 0, 1); }
     if (!U.cap) nextCaption();
@@ -625,7 +628,14 @@
     if (!c) { el.classList.remove('on'); return; }
     el.innerHTML = `${c.fac ? `<i style="background:${col(c.fac)}"></i>` : ''}${esc(c.text)}`; el.classList.add('on'); el.classList.toggle('big', !!c.big);
   }
-  function tickCaption(t) { if (U.cap && t >= U.cap.until && (U.caps.length || t >= U.cap.until + 2.5)) nextCaption(); }
+  // while dice are up, the dice are the message: the caption steps aside and waits
+  function tickCaption(t) {
+    const dicing = !!(U.beat && U.beat.kind === 'dice'), el = $('cap');
+    if (el.classList.contains('hold') !== dicing) { el.classList.toggle('hold', dicing); if (!dicing && U.cap) U.cap.until = Math.max(U.cap.until, t + (U.cap.big ? 2.4 : 1.4) / U.speed); }
+    if (dicing) return;
+    if ($('gNext') && el.classList.contains('on')) { U.caps = []; U.cap = null; el.classList.remove('on'); return; } // a guide note waiting for Next is the one message: older news is dropped
+    if (U.cap && t >= U.cap.until && (U.caps.length || t >= U.cap.until + (U.st && U.st.step && mine(U.st.step) ? 0 : 2.5))) nextCaption(); // on your own step old news clears off the map
+  }
 
   // ---------- beats: things that happen on the map in turn (dice at a site, a disaster, a find), with a card in the panel ----------
   function addBeat(b) { U.beats.push(b); if (!U.beat) nextBeat(); }
@@ -641,13 +651,14 @@
     if (b.card && b.title && b.kind !== 'dice') { U.caps = []; caption((b.kicker ? b.kicker + ': ' : '') + b.title, true); if (U.cap) U.cap.until = 0; } // the card's news is the caption now
     render();
   }
-  function closeBeat() { if (!U.beat) return; const b = U.beat; U.beat = null; if (b.done) b.done(); nextBeat(); }
+  function closeBeat() { if (!U.beat) return; const b = U.beat; U.beat = null; if (b.lastAfter) U.last = b.lastAfter; if (b.done) b.done(); nextBeat(); }
   U.closeBeat = closeBeat;
   U.skipBeats = () => { U.beats = []; U.beat = null; hideDice(); U.caps = []; nextCaption(); if (U.syncLater) { U.syncLater = false; syncCrowd(false); } };
   function tickBeats(t) {
     tickCaption(t);
     const b = U.beat; if (!b) return;
     if (b.kind === 'dice') {
+      if (!U.camGoal && !gest) camShow(b.site); // zoomed in elsewhere: bring the site the dice are for into view
       if (!b.landed && t - b.t0 > 0.9 / Math.sqrt(U.speed)) landDice(b);
       if (b.landed && !b.hold && t - b.landedAt > 2.2 / U.speed) closeBeat();
     }
@@ -656,10 +667,10 @@
   function showDice(b) {
     const e = b.e, raid = b.raid, el = $('diceAt'), d = raid ? null : C.mdef(e.def);
     el.innerHTML = `<div class="dh">${raid ? 'Ice worms at the colony' : esc(d.name)}</div>
-      <div class="dr"><span class="dl">${raid ? 'Worms' : 'Threat'}</span>${e.threatDice.map(v => `<span class="die t roll" data-v="${v}">?</span>`).join('')}<span class="dsum">${e.plus || e.mods ? `+${e.plus + (raid ? 0 : e.mods)}` : ''} = <b class="tS">?</b></span></div>
+      <div class="dr"><span class="dl" title="${raid ? 'Worms' : 'Threat'}">${raid ? 'Worms' : 'Threat'}</span>${e.threatDice.map(v => `<span class="die t roll" data-v="${v}">?</span>`).join('')}<span class="dsum">${e.plus || e.mods ? `+${e.plus + (raid ? 0 : e.mods)}` : ''} = <b class="tS">?</b></span></div>
       <div class="dr"><span class="dl">${raid ? 'Garrison' : 'Soldiers'}</span>${e.soldierDice.length ? e.soldierDice.slice(0, 8).map(v => `<span class="die s roll" data-v="${v}">?</span>`).join('') + (e.soldierDice.length > 8 ? `<span class="small">+${e.soldierDice.length - 8}</span>` : '') : '<span class="small muted">none went</span>'}<span class="dsum">= <b class="sS">?</b></span></div>
       <div class="dv"></div>`;
-    el.className = 'on';
+    el.className = 'on' + (V.sw < 520 || V.sh < 330 ? ' compact' : '');
     const dice = el.querySelectorAll('.die.roll'); let n = 0;
     b.iv = setInterval(() => { for (const x of dice) x.textContent = 1 + ((n * 7 + x.dataset.v * 3 + [...dice].indexOf(x)) % 6); n++; }, 70);
     Snd.play('tick');
@@ -673,13 +684,15 @@
     if (b.raid) { v = e.won ? '<b class="ok">Driven off.</b>' : '<b class="bad">They break in.</b>'; cap = e.won ? `Ice worms: the garrison rolls ${e.sroll} against ${e.threat} and drives them off.` : `Ice worms: the garrison rolls ${e.sroll} against ${e.threat}. They break in and wreck a building.`; }
     else {
       const out = e.outcome === 'clear' ? 'Beat the threat: nobody hurt.' : e.outcome === 'tie' ? 'A tie: the soldiers fall, the civilians get through.' : `${e.soldiers ? 'The soldiers fall' : 'No soldiers'}: ${e.need ? e.need + ' hurt' : 'the civilians are attacked'}.`;
-      v = `<b class="${e.outcome === 'clear' ? 'ok' : e.outcome === 'tie' ? 'mid' : 'bad'}">${out}</b> <b class="${e.success ? 'ok' : 'bad'}">${e.success ? 'Success.' : 'Failed: no need met.'}</b>`;
+      v = el.classList.contains('compact') // a phone: one short line, so the box covers little of the map
+        ? `<b class="${e.success ? 'ok' : 'bad'}">${e.success ? 'Success' : 'Failed'}${e.outcome === 'clear' ? ', nobody hurt.' : e.need ? `, ${e.need} hurt.` : e.outcome === 'tie' ? ': a tie.' : ': attacked.'}</b>`
+        : `<b class="${e.outcome === 'clear' ? 'ok' : e.outcome === 'tie' ? 'mid' : 'bad'}">${out}</b> <b class="${e.success ? 'ok' : 'bad'}">${e.success ? 'Success.' : 'Failed: no need met.'}</b>`;
       cap = `${C.mdef(e.def).name}: threat ${e.threat}, soldiers ${e.sroll}. ${out} ${e.success ? 'Success.' : 'It fails.'}`;
     }
     el.querySelector('.dv').innerHTML = v;
-    caption(cap, true, b.raid ? null : e.slot);
+    void cap; // the result is in the dice box and the panel; what follows is told when they close
     for (const l of b.after || []) caption(l.text, l.big, l.fac);
-    U.last = (b.after && b.after.length) ? b.after[b.after.length - 1] : { text: cap };
+    U.last = { text: cap }; if (b.after && b.after.length) b.lastAfter = b.after[b.after.length - 1];
     if (U.syncLater && !U.beats.some(x => x.kind === 'dice')) { U.syncLater = false; syncCrowd(false); }
     Snd.play(e.success || e.won ? 'reveal' : 'schism');
     addFx(e.success || e.won ? 'gold' : 'red', b.site, 1.6);
@@ -689,10 +702,21 @@
   function placeDice() {
     const el = $('diceAt'), b = U.beat; if (!b || b.kind !== 'dice' || !el.className) return;
     const p = SITES[b.site] || SITES.colony, s = toScreen(p), w = el.offsetWidth, h = el.offsetHeight, rr = Math.max(18, p.r * V.sc * 0.6);
-    // beside the site, on the side with more room, so the people there stay in view
-    let x = s.x + rr + 8 + w < V.sw ? s.x + rr + 8 : s.x - rr - 8 - w, y = s.y - h / 2;
-    x = clamp(x, 4, V.sw - w - 4); y = clamp(y, 4, V.sh - h - 4);
-    el.style.transform = `translate(${x}px,${y}px)`;
+    // beside the site, wherever it covers least: the site and its people, the colony, and the other places' tags
+    const st = $('stage').getBoundingClientRect(), avoid = [];
+    for (const t of document.querySelectorAll('#marks .tag, #mapCtl')) { const r = t.getBoundingClientRect(); if (r.width) avoid.push({ x: r.left - st.left, y: r.top - st.top, w: r.width, h: r.height, k: t.id === 'mapCtl' ? 30 : t.dataset.site === b.site ? 0.4 : 1 }); }
+    const c = toScreen(SITES.colony), cr = SITES.colony.r * V.sc;
+    if (b.site !== 'colony') avoid.push({ x: c.x - cr, y: c.y - cr, w: 2 * cr, h: 2 * cr, k: 0.6 });
+    avoid.push({ x: s.x - rr, y: s.y - rr, w: 2 * rr, h: 2 * rr, k: 10 }); // never on the site the dice are for
+    for (const f of U.crowd.list) { if (f.gone) continue; const q = toScreen(f.path.length ? f.path[f.path.length - 1] : f); avoid.push({ x: q.x - 9, y: q.y - 14, w: 18, h: 20, k: 1.5 }); } // the people, where they stand or are going
+    const ov = (x, y) => avoid.reduce((a, r) => a + r.k * Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), 0);
+    let best = null;
+    for (const [x0, y0] of [[s.x + rr + 8, s.y - h / 2], [s.x - rr - 8 - w, s.y - h / 2], [s.x - w / 2, s.y + rr + 8], [s.x - w / 2, s.y - rr - 8 - h],
+      [s.x + rr + 4, s.y + rr * 0.3], [s.x - rr - 4 - w, s.y + rr * 0.3], [s.x + rr + 4, s.y - rr * 0.3 - h], [s.x - rr - 4 - w, s.y - rr * 0.3 - h]]) {
+      const x = clamp(x0, 4, V.sw - w - 4), y = clamp(y0, 4, V.sh - h - 4), sc = ov(x, y) + Math.hypot(x - x0, y - y0) * 4;
+      if (!best || sc < best.sc) best = { x, y, sc };
+    }
+    el.style.transform = `translate(${best.x}px,${best.y}px)`;
   }
   // a card in the panel for a beat that wants reading (disasters, the planet's cards, removals, ANGEL)
   function beatCard(b) {

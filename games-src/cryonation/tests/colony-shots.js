@@ -70,7 +70,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
         await tap('#bOk:not([disabled])'); await sleep(150); continue;
       }
       if (s.aether >= 24 && !seen.haze && !s.beat) { await p.evaluate(() => window.__cy.skipBeats()); await first('haze', '10-high-aether-haze', 500); }
-      if (s.depth >= 4 && !seen.hole && !s.beat) { await p.evaluate(() => { const U = window.__cy, h = window.ColonyMap.SITES.hole; U.cam = { x: h.x, y: h.y, z: 2.2 }; U.camGoal = null; }); await sleep(600); await first('hole', '11-the-deeper-hole'); await p.evaluate(() => { window.__cy.cam.z = 1; window.__cy.render(); }); }
+      if (s.depth >= 4 && !seen.hole && !s.beat) { await p.evaluate(() => { const U = window.__cy, h = window.ColonyMap.SITES.hole; U.camGoal = { x: h.x, y: h.y + 40, z: 2.2 }; }); await sleep(1100); await first('hole', '11-the-deeper-hole'); await p.evaluate(() => { window.__cy.camGoal = { x: 750, y: 500, z: 1 }; }); }
       if (s.mine && !s.beat) { await p.evaluate(() => { const U = window.__cy, C = window.CN.colony; let a = C.botAction(U.st, U.st.player); if (U.st.step.k === 'laser' && U.st.hole.depth < 4) { const ch = C.choices(U.st).filter(c => c.levels); if (ch.length) a = ch.sort((x, y) => y.levels - x.levels || (y.refined ? 1 : 0) - (x.refined ? 1 : 0))[0]; } U.take(C.apply(U.st, U.st.player, a)); }); await sleep(80); continue; }
       await sleep(120);
     }

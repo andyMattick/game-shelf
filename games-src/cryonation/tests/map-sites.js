@@ -82,13 +82,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       // send everyone out to the far sites and back, then time frames while they walk
       const far = ['wreck', 'caves', 'spire', 'vents', 'hole1'];
       U.crowd.sync(U.crowd.list.map((f, i) => ({ key: f.key, kind: f.kind, col: f.col, place: far[i % 5], spot: window.ColonyMap.spotAt(window.ColonyMap.SITES[far[i % 5]], i % 9, 9, 15), act: 'work' })), false);
-      const ts = []; let last = performance.now(); const walking = U.crowd.walking();
-      await new Promise(res => { let k = 0; const f = () => { const t = performance.now(); ts.push(t - last); last = t; if (++k < 90) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
-      ts.sort((a, b) => a - b);
-      return { n, walking, med: ts[45], p90: ts[81] };
+      // time the game's own work in each frame (drawing, walking, tags), not the gaps between frames, which on a busy
+      // test machine measure the other processes as much as the game
+      const ts = [], work = [], raf = window.requestAnimationFrame.bind(window); let last = performance.now(); const walking = U.crowd.walking();
+      window.requestAnimationFrame = cb => cb.mine ? raf(cb) : raf(t => { const a = performance.now(); cb(t); work.push(performance.now() - a); });
+      await new Promise(res => { let k = 0; const f = () => { const t = performance.now(); ts.push(t - last); last = t; if (++k < 90) requestAnimationFrame(f); else res(); }; f.mine = true; requestAnimationFrame(f); });
+      window.requestAnimationFrame = raf;
+      ts.sort((a, b) => a - b); work.sort((a, b) => a - b); const q = (a, f) => a[Math.floor(a.length * f)];
+      return { n, walking, med: ts[45], p90: ts[81], wmed: q(work, 0.5), wp90: q(work, 0.9) };
     });
     ok(perf.n >= 50 && perf.walking >= 40, `${tag}: ${perf.n} people on the map, ${perf.walking} walking at once`);
-    ok(perf.p90 < 40, `${tag}: frames stay smooth with them walking (median ${perf.med.toFixed(1)} ms, 90th percentile ${perf.p90.toFixed(1)} ms, headless, no GPU)`);
+    ok(perf.wp90 < 12, `${tag}: frames stay smooth with them walking (the game's work per frame: median ${perf.wmed.toFixed(1)} ms, 90th percentile ${perf.wp90.toFixed(1)} ms of a 16.7 ms frame; frame gaps median ${perf.med.toFixed(1)} ms, 90th ${perf.p90.toFixed(1)} ms, headless, no GPU)`);
     ok(!errs.length, `${tag}: no page errors` + (errs.length ? ': ' + errs.slice(0, 3).join('; ') : ''));
     await ctx.close();
   }

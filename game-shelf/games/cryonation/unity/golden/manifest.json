@@ -40,40 +40,40 @@
    "seed": 1000,
    "steps": 229,
    "over": true,
-   "finalHash": "49c33a2b",
-   "kb": 112
+   "finalHash": "7fe3219e",
+   "kb": 113
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 233,
+   "steps": 230,
    "over": true,
-   "finalHash": "d08ad734",
+   "finalHash": "a4634704",
    "kb": 121
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 229,
+   "steps": 228,
    "over": true,
-   "finalHash": "52bf57fd",
+   "finalHash": "b9ef7769",
    "kb": 121
   },
   {
    "file": "golden-24757.json",
    "seed": 24757,
-   "steps": 240,
+   "steps": 256,
    "over": true,
-   "finalHash": "439b3a68",
-   "kb": 126
+   "finalHash": "e0fb3757",
+   "kb": 130
   },
   {
    "file": "golden-32676.json",
    "seed": 32676,
-   "steps": 241,
+   "steps": 242,
    "over": true,
-   "finalHash": "c78a20f9",
-   "kb": 130
+   "finalHash": "3dd7a3cb",
+   "kb": 129
   }
  ]
 }

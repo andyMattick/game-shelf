@@ -50,15 +50,51 @@ feed), `fx[]` (this step's effects for the presentation: `slot`, `wake`, `give`,
 `overbuild-reveal`, `overbuild`, `income`, `round`, `end`), `world` (the stack state below), `stats`.
 
 **Porting map (Colony):** `cn-colony.js` -> `Colony` (flow, choices, apply, removals, the planet); `cn-colony-bots.js`
--> `ColonyBots`; `colony-art.js` + `colony-ui.js` -> rebuild in the engine (the art direction is at the top of
-`colony-art.js`). The world is ticked with `CN.tick` ten times a round; keep the call order. Determinism: the Colony
+-> `ColonyBots`; `colony-map.js` + `colony-ui.js` -> rebuild in the engine (see "The top-down map" below; the art
+direction is at the top of `colony-map.js`). The world is ticked with `CN.tick` ten times a round; keep the call order. Determinism: the Colony
 draws from `state.rng` (mulberry32), the world from `state.world.rng`; bots never draw.
 
 **Assets wanted (Colony):** the planet as a layered cutaway (sky with aurora by Aether, ice ranges, the wreck, vents
 with steam, ice caves, the mirror field, the relay spire, the colony domes and cryo-stack tower, the shaft and six
 galleries with what waits in each), mission markers, dice, the laser beam, glassing, colonists walking out.
 
-**Tests to port with it:** `tests/colony-rules.js`, `colony-sim.js`, `colony-nopeek.js`. Re-export the goldens
+## The top-down map (Dec 19)
+
+The main view is the planet from straight above. It is presentation only: nothing in it changes the state, and a port
+can rebuild it in any engine from these rules.
+
+- **World:** a 1500 x 1000 chart (`ColonyMap.SITES`: x, y, radius, kind). The colony (vault in the middle, a ring of up
+  to 12 building domes at radius 78, four faction quarters at 118, the hospital to the south, the garrison to the
+  north) at (760, 540); the mission places `wreck`, `vents`, `caves`, `heliostat`, `spire`; the works `food`,
+  `salvage`, `training`; the Hole's pit at (1132, 730), radius 176, with level i's terrace from radius 176 - 23(i-1)
+  inward and its spot on a spiral (`hole1`..`hole6`). Undrilled levels lie under an ice lid of radius ringOut(depth+1).
+- **Trails:** a quadratic curve from the colony's edge to each site (`ColonyMap.road`); the Hole's ramp spirals from the
+  rim down to each level. A walk from A to B is A's trail reversed, then B's (`ColonyMap.path`).
+- **Who stands where** (`targets` in colony-ui.js), from the state alone: `woken` at the vault's plaza (they walk out of
+  the vault), `hand` at their holder's quarter, `settled` just outside it (smaller), `posted` at their building's dome,
+  `mission` at the mission's site, `works` at the plant (`col.at`), `hospital` lying in a bed, `deck`/`dead`/`enlisted`
+  not drawn. Soldiers (`f[fac].soldiers`, `mission.soldiers[fac]`) and the garrison (`garrison`, `mission.garrison`)
+  are drawn as up to 8 figures a place, each keeping its place between frames so they walk. People at one place stand
+  in rings round its anchor, ordered by id.
+- **Figures:** tinted by the faction they serve, a ring at the feet in their own layer's colour if it differs; shape by
+  role (miner: hood and headlamp, swings a pick at work; engineer: yellow hard hat, tool case, sparks; soldier: helmet,
+  square shoulders, rifle, paces on guard); never under about 15 screen px. Walk speed 150 units/s at 1×; the hurt walk
+  at 0.6. A dotted line in their colour runs from a walker to where they are going.
+- **Events on the map** (from `state.fx`): `roll`/`raid` -> dice beside the site; `disaster` -> fog sweep (10), the
+  ground surges at the Hole (20), lightning between the domes (30), frost (famine); `planet` -> a gold glow where the
+  planet gives, red or weather where it fights (table `PLANET_FX` in colony-ui.js); `laser` -> a beam down the shaft and
+  a new terrace; `overbuild-reveal` -> the target ringed in red; `overbuild` -> a beam from the east edge and the site
+  fused to glass (permanent, from `moods`); terraformers walk in from the east edge from the announcement on. Aether
+  haze: violet fog over the chart, thicker by the Hole, more as `aether` climbs.
+- **Input:** tap a site (its tap target is at least 44 px; a tag beside it can be tapped too), drag a person from the
+  panel onto a site, drag to pan, pinch or wheel to zoom (1 to 4×), ⌖ for the whole chart, 1×/2×/4× speed.
+- **Pacing:** the next bot step waits for the card or dice in hand, for the caption queue to settle, and for walkers to
+  arrive (capped at 3.5 s / speed).
+- **Assets wanted:** top-down sprites for the colony domes and vault, the wreck, mirrors, spire, vents, caves, the pit's
+  terraces, and the three figure types with a walk cycle and a work loop each.
+
+**Tests to port with it:** `tests/colony-rules.js`, `colony-sim.js`, `colony-nopeek.js`; for the map, the rules in
+`tests/map-sites.js` (every offered site tappable at phone sizes). Re-export the goldens
 (`node pipeline/checks/export-golden.mjs games-src/cryonation 5 --out games-src/cryonation/unity/golden`) after any
 rule or number change.
 

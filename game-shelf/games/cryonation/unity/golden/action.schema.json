@@ -31,8 +31,8 @@
      "enum": [
       "food",
       "training",
-      "split",
-      "salvage"
+      "salvage",
+      "split"
      ]
     },
     "id": {
@@ -45,8 +45,10 @@
       "barracks",
       "scrubber",
       "ward",
+      "dome",
+      "scanner",
       "annex",
-      "scanner"
+      "reactor"
      ]
     },
     "eng": {

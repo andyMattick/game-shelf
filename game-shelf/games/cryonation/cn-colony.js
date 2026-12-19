@@ -331,7 +331,7 @@
     const b = { iid: 'b' + (st.nextId++), def: id, eng: [], on: true, off: 0, built: st.round };
     st.buildings.push(b); st.stats.built++;
     st.ph.offer.splice(st.ph.offer.indexOf(id), 1); st.ph.built++;
-    log(st, 'build', `${fname(czar(st, 'architect'))}, the Architect, builds a ${d.name}. ${d.text}`, { fac: czar(st, 'architect') });
+    log(st, 'build', `${fname(czar(st, 'architect'))}, the Architect, builds ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name}. ${d.text}`, { fac: czar(st, 'architect') });
     fx(st, { fx: 'build', b: b.iid, def: id });
   }
   function demolish(st, b, why) {
@@ -587,10 +587,10 @@
       if (d.garrison) { st.garrison += d.garrison; made.soldiers = (made.soldiers || 0) + d.garrison; }
       if (d.aether) addAether(st, d.aether, d.aether > 0 ? (controller(st, b) || 'colony') : null);
     }
-    // Public Works keep working, and the Ark feeds a little
-    const W = X().works, perRound = W.everyRound ? 1 : 0;
-    st.supply.food += X().food.ark + st.works.food * perRound; made.food = (made.food || 0) + X().food.ark + st.works.food * perRound;
-    st.supply.scrap += st.works.salvage * perRound; made.scrap = (made.scrap || 0) + st.works.salvage * perRound;
+    // Public Works keep working while their colonists stay assigned (Andy, Dec 19: +1 every round), and the Ark feeds a little
+    const pw = worksYield(st);
+    st.supply.food += X().food.ark + pw.food; made.food = (made.food || 0) + X().food.ark + pw.food;
+    st.supply.scrap += pw.scrap; made.scrap = (made.scrap || 0) + pw.scrap;
     addAether(st, X().aether.perRound + Math.floor(st.buildings.length / X().aether.perBuildings), 'colony'); // the colony's own spread
     // the colony eats
     const people = Object.values(st.col).filter(c => c.state !== 'deck' && c.state !== 'dead' && c.state !== 'enlisted').length;
@@ -607,6 +607,29 @@
       if (st.famine >= X().food.famineCollapse) collapse(st, 'famine');
     } else st.famine = 0;
   }
+  // what Public Works make this round: each colonist still assigned there gives the plant's yield (works.everyRound);
+  // with everyRound off (the old rule) they gave once, when assigned, and nothing here
+  function worksAt(st, k) { let n = 0; for (const id in st.col) { const c = st.col[id]; if (c.state === 'works' && c.at === k) n++; } return n; }
+  C.worksAt = worksAt;
+  function worksYield(st) {
+    const W = X().works, out = { food: 0, scrap: 0 };
+    if (!W.everyRound) return out;
+    const dbl = st.temp.works && st.temp.works.until >= st.round && st.temp.works.k === 'food' ? 2 : 1;
+    out.food = worksAt(st, 'food') * (W.food.gives.food || 0) * dbl;
+    out.scrap = worksAt(st, 'salvage') * (W.salvage.gives.scrap || 0);
+    return out;
+  }
+  C.worksYield = worksYield;
+  // the food the colony will make and eat at the end of this round, if nothing changes (for the bots and the screen)
+  function foodForecast(st) {
+    let make = X().food.ark + worksYield(st).food;
+    for (const b of st.buildings) { const d = bdef(b.def); if (bOn(st, b) && d.make && d.make.food) make += d.make.food; }
+    let people = 0; for (const id in st.col) { const c = st.col[id]; if (c.state !== 'deck' && c.state !== 'dead' && c.state !== 'enlisted') people++; }
+    const eat = Math.floor(people / X().food.peoplePerFood);
+    return { make, eat, net: make - eat, people };
+  }
+  C.foodForecast = foodForecast;
+  C.everyRound = () => !!X().works.everyRound;
   function aetherCause(st) {
     let best = null, n = 0;
     for (const f of FACS) if ((st.aetherBy[f] || 0) > n) { n = st.aetherBy[f]; best = f; }
@@ -888,16 +911,18 @@
         const plan = a.plan, P = ['food', 'salvage', 'training']; const counts = { food: 0, salvage: 0, training: 0 };
         ph.left.forEach((id, i) => { const k = plan === 'split' ? P[i % 3] : plan; counts[k]++; const c = st.col[id]; c.state = k === 'training' ? 'enlisted' : 'works'; c.at = k; });
         st.works.food += counts.food; st.works.salvage += counts.salvage; st.garrison += counts.training;
-        const dbl = st.temp.works && st.temp.works.until >= st.round ? 2 : 1;
-        st.supply.food += counts.food * dbl * X().works.food.gives.food; st.supply.scrap += counts.salvage * X().works.salvage.gives.scrap; // Andy's rule: +1 each, once
-        log(st, 'assign', `Public Works: ${Object.keys(counts).filter(k => counts[k]).map(k => `${counts[k]} to ${X().works[k].name}`).join(', ')}.`);
+        if (!X().works.everyRound) { // the first rule (+1 each, once); since Dec 19 they produce every round instead (produce)
+          const dbl = st.temp.works && st.temp.works.until >= st.round ? 2 : 1;
+          st.supply.food += counts.food * dbl * X().works.food.gives.food; st.supply.scrap += counts.salvage * X().works.salvage.gives.scrap;
+        }
+        log(st, 'assign', `Public Works: ${Object.keys(counts).filter(k => counts[k]).map(k => `${counts[k]} to ${X().works[k].name}`).join(', ')}.${X().works.everyRound && (counts.food || counts.salvage) ? ' They give +1 each every round from now on.' : ''}`);
         fx(st, { fx: 'works', counts });
         ph.left = []; ph.worksDone = true;
         break;
       }
       case 'build': {
         const d = bdef(a.id);
-        if (d.risky && czar(st, 'aether') !== seat) { ph.asking = a.id; log(st, 'build', `${fname(seat)} wants a ${d.name}. It is risky: ${fname(czar(st, 'aether'))}, the Aether Regulator, must approve.`); }
+        if (d.risky && czar(st, 'aether') !== seat) { ph.asking = a.id; log(st, 'build', `${fname(seat)} wants ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name}. It is risky: ${fname(czar(st, 'aether'))}, the Aether Regulator, must approve.`); }
         else build(st, a.id);
         break;
       }
