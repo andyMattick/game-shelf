@@ -6,6 +6,9 @@
 //    public (a sighting, a robbery, a capture, a jail) or also one of the viewer's own places;
 //  - the posse's hidden officers never reach an outlaw's screen.
 //   NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js [turns]
+// Online (Dec 18): MODE=online runs tests/rival-online.js, the same rule with three devices, each gang's own secret,
+// the room's writes and the hand-overs between the gangs checked as well.
+if (process.env.MODE === 'online') { const r = require('child_process').spawnSync(process.execPath, [__dirname + '/rival-online.js', process.argv[2] || 'all'], { stdio: 'inherit', env: process.env }); process.exit(r.status); }
 const { chromium } = require('playwright'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = require('./serve.js').url, TURNS = +process.argv[2] || 40;
 (async () => {

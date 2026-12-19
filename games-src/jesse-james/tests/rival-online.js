@@ -15,7 +15,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const URL = require('./serve.js').url + '?flat=1', which = process.argv[2] || 'all';
 const NAMES = ['Ann', 'Ben', 'Cal'];
 async function run(cfg, tag) {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=IntensiveWakeUpThrottling'] }); // three "devices" as tabs: none may be frozen in the background
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 720 } });
   const who = cfg.bot ? [0, 2] : [0, 1, 2], tabs = [], errs = [];
   for (const i of who) { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(NAMES[i] + ': ' + e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' '))); p.__i = i; tabs.push(p); }
@@ -63,7 +63,7 @@ async function run(cfg, tag) {
   // the rival's true stops must never be named on a gang's screen (unless public, or also one of its own places)
   const truth = async () => { const T = {}; for (const p of tabs) { const t = await p.evaluate(() => { const g = __jj.S.game, F = __jj.full(); if (!F || !F.secret || !F.secret.mine) return null; return { k: F.secret.k, pos: F.secret.mine.filter(r => window.JJG.onMap(g, F.secret, r)).map(r => F.secret.pos[r]) }; }).catch(() => null); if (t) T[t.k] = t.pos; } return T; };
   const named = (p, stops) => p.evaluate(stops => { const g = __jj.S.game, F = __jj.full(); if (!F || !F.secret || !g || g.phase !== 'play') return []; const JJ = window.JJ;
-    const pub = new Set([...g.sightings.map(s => s.stop), ...g.captures.map(c => c.at), ...g.jobs.map(j => j.stop), ...(g.closedSafe || []).map(c => c.at), ...g.pieces.slice(1).map(x => x.pos), ...g.log.flatMap(e => [...(e.stole || []), ...(e.jailed || []).map(x => x.at), ...(e.released || []).map(x => x.at), ...(e.brk || []).map(x => x.at)]), ...(g.witness || []).map(w => w.at), ...g.plog.flatMap(e => e.init || (e.l ? [e.to] : []))]);
+    const pub = new Set([...g.sightings.map(s => s.stop), ...g.captures.map(c => c.at), ...g.jobs.map(j => j.stop), ...(g.closedSafe || []).map(c => c.at), ...g.pieces.slice(1).map(x => x.pos), ...g.log.flatMap(e => [...(e.stole || []), ...(e.jailed || []).map(x => x.at), ...(e.released || []).map(x => x.at), ...(e.brk || []).map(x => x.at)]), ...(g.witness || []).map(w => w.at), ...g.plog.flatMap(e => e.init || (e.l ? [e.to] : [])), ...Object.keys(window.JJG.EXIT_OF).map(Number)]); // exits are on the map for everyone
     const own = new Set(F.secret.safe || []); for (const r of F.secret.mine) { const a = F.secret.pos[r]; own.add(a); for (const k2 of ['h', 's', 't', 'r']) for (const y of (JJ.ADJ[k2][a] || [])) own.add(y); for (const y of JJ.H2[a].keys()) own.add(y); for (const y of JJ.BACK[a]) own.add(y); }
     const text = ['#riders', '#news', '#sideLog', '#panel', '#hint', '#capText', '#away', '#coachLine'].map(q => (document.querySelector(q) || {}).textContent || '').join(' | ');
     return stops.filter(s => !pub.has(s) && !own.has(s) && new RegExp('\\b' + JJ.STOP[s].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(text)).map(s => JJ.STOP[s].name); }, stops);
@@ -83,7 +83,7 @@ async function run(cfg, tag) {
   }
   const over = () => A.evaluate(() => __jj.S.game && __jj.S.game.phase === 'over');
   let passes = 0;
-  for (; passes < 900 && !(await over()); passes++) {
+  for (; passes < (+process.env.PASSES || 900) && !(await over()); passes++) {
     await pass();
     if (cfg.reload && passes === 10) {
       await B.bringToFront(); const slot0 = await B.evaluate(() => __jj.S.game.slot); await B.reload(); await sleep(800);
@@ -93,7 +93,7 @@ async function run(cfg, tag) {
       ok(await B.evaluate(() => !!(__jj.S.game && __jj.full() && __jj.full().secret.k === 1)).catch(() => false), `${tag}: Ben is back with the Younger gang's secret from his own device`);
     }
   }
-  if (!(await over())) { const d = await doc(); console.log('STUCK', JSON.stringify({ tok: d.tok, turn: d.game.turn, half: d.game.half, slot: d.game.slot, ph: d.game.phase, hid: d.game.hid, hc: d.game.hc })); for (const p of tabs) console.log('STUCK', NAMES[p.__i], JSON.stringify(await p.evaluate(() => ({ can: __jj.canAct(), full: !!__jj.full(), busy: __jj.R.busy(), me: __jj.me(), acting: __jj.S.acting, err: __jj.S.splitErr, half: __jj.S.game.half, path: __jj.full() && __jj.full().secret.path.length, commits: __jj.S.game.commits.length, inbox: Object.keys(localStorage).filter(k => /jj:gx/.test(k)).map(k => localStorage.getItem(k).slice(0, 300)) })))); }
+  if (!(await over())) { const d = await doc(); console.log('STUCK', JSON.stringify({ wlog: (d.wlog || []).slice(-8), writer: d.writer, tok: d.tok, turn: d.game.turn, half: d.game.half, slot: d.game.slot, ph: d.game.phase, hid: d.game.hid, hc: d.game.hc })); for (const p of tabs) console.log('STUCK', NAMES[p.__i], JSON.stringify(await p.evaluate(() => ({ can: __jj.canAct(), full: !!__jj.full(), busy: __jj.R.busy(), me: __jj.me(), acting: __jj.S.acting, ws: __jj.S.wsStage, err: __jj.S.splitErr, turn: __jj.S.game.turn, seq: __jj.S.game.fx.seq, docTok: __jj.S.doc.tok, rev: __jj.S.doc.rev, roomRev: __jj.S.room.doc.rev, paused: __jj.S.paused || !!__jj.S.doc.paused, view: __jj.view(), loc: __jj.S.game.players.map(p => p.cid + ':' + p.side + ':' + p.pieces.join('')).join(' '), half: __jj.S.game.half, path: __jj.full() && __jj.full().secret.path.length, commits: __jj.S.game.commits.length, inbox: Object.keys(localStorage).filter(k => /jj:gx/.test(k)).map(k => localStorage.getItem(k).slice(0, 300)) })))); }
   ok(await over(), `${tag}: the chase reached its end after ${passes} passes (${await A.evaluate(() => __jj.S.game.reason)})`);
   ok(!leaks, `${tag}: the room never held a secret in the clear (${seenW.size} writes)`);
   ok(gxSeen > 3 && !gxBad, `${tag}: ${gxSeen} hand-overs between the gangs opened only on the Younger gang's device and held only what becomes public`);

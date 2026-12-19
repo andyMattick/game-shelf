@@ -312,9 +312,38 @@ dead heat. **Each gang sees only its own riders**: its screen draws, advises and
 other gang's riders, loot, tickets, stash and beats are taken off its copy of the secret; the riders strip shows them as
 "rival · whereabouts secret" with only public news), a rival bot plays on that same masked copy, and on one device a
 curtain goes up between the two gangs. Show-yourself rounds take turns: the 1st shows riders of Jesse's gang, the 2nd
-the Youngers', and so on (still never Jesse). *Not online yet*: online, the two gang devices share one encrypted secret,
-so a rival would hold the other gang's stops on their device; the option is hidden in the Online tab until each gang
-keeps its own secret. `node tests/gang-rivals.js 120`: 0 rule errors; a rival bot never peeks and a gang's screen
+the Youngers', and so on (still never Jesse).
+
+**Rival gangs online (Andy, Dec 18: "1 play the posse, 1 play gang 1, 1 play gang 2"; built Dec 18).** Rival gangs are
+in the Online tab. The lobby has three seats (Jesse's gang, the Younger gang, the posse, up to 2 people); the host moves
+people between them and an empty seat is a bot. **Each gang keeps its own secret** (`opts.split`, gang.js "Rival gangs
+online"): the gang's device holds a secret shaped like the whole gang's with the rival's riders masked off the map
+(`sec.k`, `sec.mine`), so no device ever holds both gangs' stops. The gang turn has two halves (`st.half`: Jesse's gang,
+then the Youngers, the offline order). At the end of its half a gang works out its part of the round (`halfPart`: rides,
+sightings, robberies, jail, tracking) and its half of the seal (`sealPart`); Jesse's gang hands its part to the Youngers'
+device encrypted with the existing ECDH scheme (`d.gx`, AES-GCM with a key only those two devices can derive), and that
+device publishes the whole round shuffled together (`publishRound`), so the travel log is exactly what one shared secret
+would write. Witness reports travel the same way and are merged into one report. Each gang's device referees only its own
+riders (catches, being boxed in, an empty half). At the end both secrets open in the room (`st.rev`) and the result is
+worked out on the merged secret (`mergeHalves`, the same `finish`); every screen checks the seals (`sealSplit`: each
+commit is `sealA+sealB`). The room's token (`d.tok = { to, why: hide | gang | ref | judge | law, k }`) says which device
+writes next; after every lawman's move both gangs' devices referee in turn. A bot gang's secret lives on a device that
+isn't the rival's: a posse player's, else the host's (never drawn there). Secrets, keys and the hand-over inbox are kept
+per room and device (`jj:sec:<code>:<k>:<device>`, `jj:ek:<code>:<device>`, `jj:gx:<code>:<device>`).
+*Choices and trade-offs*: each gang hides itself, so Jesse's gang starts in the west half of the start stops and the
+Youngers in the east half (they can't check each other's distance), and Jesse's gang picks the three safehouses and hands
+them over; a caught Younger can't tell the posse where Jesse is (only Jesse's gang knows); a jailbreak frees only your
+own gang; a lawman landing on riders of both gangs makes two catches; a gang whose riders are all off the map says so
+(public `st.gone`), and the chase ends when both have. Jesse's gang's robberies this round reach the Youngers' device
+before they ride (as the offline mask already showed them), so the two gangs never rob the same job in one round.
+Balance (`node tests/rival-split-sim.js 200`, all bots, short and full): law wins 39% (offline rival gangs: 38%), Jesse's
+gang 64 to the Youngers' 54, money 4.1 v 4.3 a game, 0 rule errors; the reckoning held every free rider.
+Tests: `tests/rival-split-sim.js` (the protocol without a browser: masks, hand-overs, public state, reckoning, seals) and
+`tests/rival-online.js` (three devices as tabs with their own device ids on the kit's local room adapter: a full game,
+a bot Younger gang held by the posse's device, and a device reloaded mid-game coming back from Continue; checks every
+room write, which device can open each hand-over and what it holds, every screen's drawing, state and words, the token
+holder, and the identical final state with checked seals). The tabs share one browser profile, as the kit's local rooms
+need; each keeps its secrets under its own device id. `node tests/gang-rivals.js 120`: 0 rule errors; a rival bot never peeks and a gang's screen
 (reports, log, advice, rides, cards) never changes when the rival's secret does; the law wins about 60%.
 
 **The game explains itself**: a tour on each side (gang 8 steps: the goal and the end rule, bands, jobs and crews,
@@ -390,7 +419,7 @@ posse's view is `JJ.strip`, so it never holds his stop; neither side sees the bo
 UI and `tests/explain.js` share them; nothing in it changes the state.
 - **Guided first-game tour**: coach cards on the real board, one set per side (`TOUR`, `tourFor(side)`), starting by
   itself on that side's first move (`jj:tour` remembers each side). Jesse (9 steps): the goal, his secret stop (a ring
-  on the board), the travel log, four ways to ride, banks, recognized, back trails and fresh horses, "Try it now" (waits
+  on the board), the travel log, five ways to ride, banks, recognized, back trails and double rides, "Try it now" (waits
   for a real ride), the 💡 line. The posse (7 steps): the goal, his travel log, where he could be (a ring on the red
   stops), your lawmen and tickets, "Try it now", banks and sightings, the 💡 line. Back, Next, Skip tour (ends it for
   both sides) and Done; replay from ☰ and How to play. On a phone the card drops to the bottom when it would cover its
@@ -442,6 +471,31 @@ UI and `tests/explain.js` share them; nothing in it changes the state.
   are open again"). At the start of your move, **While you were away** sums up the others' rides (for Jesse: the
   tickets the posse spent are now his, and the nearest lawman; for the posse: how he rode and how many stops are
   possible now).
+
+## A first-time player's findings (Dec 18, 2026)
+
+A fresh player went through Classic (Jesse and the posse, portrait) and Gang v Gang (landscape) on main and wrote 21
+findings (`/home/claude/shots/jesse-fresh/FINDINGS.md`). Fixed the same day:
+- **Double ride, second step** (the blocker): Best rides used the first ride's kind (`rideOptions(v, 0, { first })`);
+  `tests/loot-bribes.js` checks at every step, both games, that every listed ride is legal and every legal one listed.
+- **Phones**: tour cards are a fixed card over the dock whose text scrolls and whose buttons always show (on "Try it now"
+  it sits at the top); a portrait phone puts the camera rail beside the map (about 40% more map); on a touch screen a ride
+  takes two taps (the stop or a Best ride draws the route and opens "Ride to X?" at the top of the dock, with ✕ Not this
+  one; `jj:confirm`, a mouse still rides on one click); tall cards keep their buttons in view.
+- **One message at a time**: toasts queue (a reply to your own tap goes first); Jesse's own robbery opens one card with
+  the die, the loot, the rank and what the posse learns.
+- **Words**: How to play in folded sections (five ways to travel, current terms, no dates); the Recognized card counts
+  only the errands you need, with Hot trail apart; stolen horses are reported by witnesses everywhere (bought ones aren't);
+  the bank reward is +1 horse, stagecoach and train ticket everywhere; the posse tour's red-marks step follows Map marks
+  and its officer step matches the button (any open bank, a stagecoach ticket, doesn't use the ride); "Round 1" on the
+  posse's first turn; labelled ticket and officer chips; "you" instead of "Stranger"; no partner in a one-gang game.
+- **Horses**: on foot, the chip names the nearest stables (or "tap Steal a horse at the start of your turn"); a stolen or
+  bought horse shows at once; robbing by train or coach says it leaves the horse; Gang v Gang's ride buttons say horses
+  are free and when they're left behind.
+- **The 💡 line**: follows Back trail and Double ride; in Gang v Gang it names a ride toward the safehouse and suggests a
+  double ride only when one ends out of reach. The Caught screen says why, with one tip, to you as "you".
+- **Guided first game**: the dock's first line is always "👉 Now:" and the next thing to tap (pick a ride, confirm it,
+  steal a horse first, the second ride of a double ride, hide an officer before riding).
 
 ## What every button does (Dec 12, 2026)
 
