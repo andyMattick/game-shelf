@@ -367,6 +367,13 @@ shrink to round badges with a crew number.
 chase): gang wins 49% (47% with the luck off on the same seeds), 0 rule errors, 0 failed seals; short chase 19% (20%).
 The posse's reckoning held every free rider in 54,145 checks (`tests/gang-reckon-check.js`).
 
+**Dec 18 (night) recheck** (`node tests/gang-sim.js 300`, after the reckoning fix below): 0 rule errors, 0 peeks in 30,789
+checks, the reckoning held every rider in 100,764 checks and Jesse in 15,132; the law wins 58%, the gang 42% (1x1 43%,
+2x1 43%, 1x2 42%, 2x2 39%). With the job luck on (`gang-luck-sim.js`, 400 games, seed 11): gang 43%. Rival gangs:
+`gang-rivals.js 120` law 34%, `rival-split-sim.js 200` law 39%. The fix: when the die jailed a whole crew, the rest of
+the band at the job (seen, so recognized) fell out of the posse's reckoning; it now keeps that stop as a possibility
+(2 of 1,200 games had failed the check, on main too).
+
 **Balance** (`node tests/gang-sim.js 300`: 1,200 all-bot games, 300 in each seat setup, a fifth of them short, a third
 split online; 0 rule errors, 0 peeks in 30,603 checks, the posse's reckoning held every rider in 108,441 checks and
 Jesse in 16,440):
@@ -557,6 +564,13 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   texts), never uses a stop number as a place.
 - `NODE_PATH=/opt/npm-tools/node_modules node tests/d18-shots.js [dir] [portrait|landscape]`: the Dec 18 phone
   screenshots (390x664 and 844x390, touch).
+- `NODE_PATH=/opt/npm-tools/node_modules node tests/stranger.js [jesse|posse|gang] [dir] [turns]`: a first game as a
+  stranger with real touch taps only (the tour, then the top Best ride and the first way to go each turn, every card
+  closed with its own button), portrait for Jesse and the posse, landscape for Gang v Gang; screenshots every few turns.
+- `NODE_PATH=/opt/npm-tools/node_modules node tests/learn-shots.js [dir]`: one phone screenshot per first-player finding
+  (Dec 18), named by finding number. `node tests/rival-split-sim.js 200` and `NODE_PATH=/opt/npm-tools/node_modules node
+  tests/rival-online.js [three|bot|reload|all]` (or `MODE=online node tests/rival-noleak.js`): rival gangs online, each
+  gang with its own secret (see Gang v Gang). `SHOTS=<dir>` saves the three screens at the same moment.
 - `node tests/gang-sim.js 300`: Gang v Gang (the luck is off here, so the crew and loot checks are exact; the luck is
   checked by `gang-luck-sim.js`; also: safehouses close and nothing is stashed at a closed one), 300 all-bot games in each of the four seat setups (1 or 2 gang players x 1
   or 2 posse players): every action checked, the posse's reckoning always holds every rider on the map and Jesse, posse
