@@ -77,7 +77,7 @@
   ];
   const PERSONAS = {
     bold: { name: 'Bold Bandit', side: 'j', blurb: 'went after every bank he could reach.', greed: 1.6, hide: 0.7, aim: 6 },
-    ghost: { name: 'Ghost Rider', side: 'j', blurb: 'laid low, rode the back trails and waited for the posse to tire.', greed: 0.1, hide: 1.4, aim: 2 },
+    ghost: { name: 'Ghost Rider', side: 'j', blurb: 'laid low, kept well away from the posse and waited for it to tire.', greed: 0.1, hide: 1.4, aim: 2 },
     fox: { name: 'Sly Fox', side: 'j', blurb: 'robbed when it was safe and ran when it was not.', greed: 0.9, hide: 1.0, aim: 4 },
     tracker: { name: 'Tracker', side: 'l', blurb: 'rode straight at the last sign of him.', chase: 1.3, spread: 0.8, thrift: 0.6 },
     cutter: { name: 'Cutter', side: 'l', blurb: 'held the rail and stage hubs to cut off his escape.', chase: 0.9, spread: 1.0, thrift: 0.8, hub: 1 },

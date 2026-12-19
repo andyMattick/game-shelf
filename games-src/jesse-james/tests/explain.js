@@ -246,7 +246,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   ok(aw.some(l => /^Round 1: Jesse rode /.test(l)) && /^He could be on \d+ stops now$/.test(aw[aw.length - 1]), `while you were away (posse): ${aw.join(' / ')}`);
   let s2 = G(4, 11, 'j'); const seq = s2.fx.seq; s2 = until(s2, s => s.turn === 0 && s.slot === 2);
   const aj = H.away(s2.fx.ev.filter(e => e.seq > seq), VJ(s2), 'j', [0]);
-  ok(aj.length >= 3 && aj.some(l => /^\w+ rode (on foot|by \w+) to [A-Z]/.test(l)) && /^Nearest lawman: \w+, \d moves? from you$/.test(aj[aj.length - 1]), `while you were away (Jesse): ${aj.join(' / ')}`);
+  ok(aj.length >= 3 && aj.some(l => /^\w+ rode (on foot|by \w+) to [A-Z]/.test(l)) && /^Nearest lawman to your stop now: \w+, \d moves? away$/.test(aj[aj.length - 1]), `while you were away (Jesse): ${aj.join(' / ')}`);
   ok(H.away([], v, 'l', [1]).length === 0, 'a quiet stretch says nothing');
   ok(/^horse \d+ · stage \d+ · train \d+ · \d+ moves? from you$/.test(H.lawStatus(vj, 1).text), `a lawman's status on Jesse's screen: "${H.lawStatus(vj, 1).text}"`);
 }
