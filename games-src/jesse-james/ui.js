@@ -1922,7 +1922,7 @@
   setInterval(async () => {
     if (S.mode !== 'online' || !S.room || !S.doc || !S.game || S.game.phase === 'over' || S.acting) return;
     let d = null; try { d = await adapter.get(((window.GAME_CONFIG && window.GAME_CONFIG.prefix) || 'shelf') + '-room-' + S.room.code); } catch (e) { return; }
-    if (d && d.rev === S.doc.rev && d.writer && S.doc.writer && d.writer !== S.doc.writer) onDoc(d);
+    if (d && S.doc && d.rev === S.doc.rev && d.writer && S.doc.writer && d.writer !== S.doc.writer) onDoc(d);
   }, 4000);
   function onDocInner(doc) {
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;

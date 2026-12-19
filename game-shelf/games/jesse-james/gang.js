@@ -842,6 +842,9 @@
         if (e.released) for (const x of e.released) pts.push(x.at);
         const known = Math.min(pts.length, R.n);
         scaleTo(gm, Math.max(0.3, R.n - known)); for (const s of pts) for (const h of [1, 0]) { const c = enc(s, 1, h); gm.set(c, (gm.get(c) || 0) + 0.5); } // on a known horse, or on foot
+        // the rest of the band rode in with the crew and was seen too: when the whole crew was jailed, a rider may still
+        // stand at the job, recognized (the posse doesn't know the band's size, so it's a possibility, not a known rider)
+        for (const x of e.robs) if (x.crew - (x.jailed || 0) <= 0) for (const h of [1, 0]) { const c = enc(x.stop, 1, h); gm.set(c, (gm.get(c) || 0) + 0.25); }
         // robbers on fresh horses may have robbed on their first ride and ridden on
         const twos = e.rides.filter(x => x.two);
         if (twos.length) for (const x of e.robs) for (const y of twos) for (const h of [1, 0]) { const S2 = succOne(enc(x.stop, 1, h), occ, y.two, ok); for (const c of S2) gm.set(c, (gm.get(c) || 0) + 0.5 / S2.length); }
