@@ -16,7 +16,7 @@
   "abyss":   { "id": "null",   "name": "Null Hunger", "text": "Your Soldier cards give 3 soldiers instead of 2.", "extraSoldiers": 1 }
  },
  "czars": [
-  { "id": "provisioner", "name": "Provisioner-General", "short": "Provisioner", "icon": "🍽", "start": "crown",   "power": "Decides how many colonists wake each round. Each one costs 1 food.", "removal": "Removed if fewer colonists wake than there are factions (4)." },
+  { "id": "provisioner", "name": "Provisioner-General", "short": "Provisioner", "icon": "🍽", "start": "crown",   "power": "Decides how many colonists wake each round. Every two cost 1 food.", "removal": "Removed if fewer colonists wake than there are factions (4)." },
   { "id": "warden",      "name": "Cryo-Warden",         "short": "Warden",      "icon": "🧊", "start": "crown",   "power": "Gives each faction one woken colonist; the rest go to Public Works.", "removal": "Removed if a faction gets no colonist because only ones who won't serve it are left." },
   { "id": "aether",      "name": "Aether Regulator",    "short": "Regulator",   "icon": "☣", "start": "crown",   "power": "Approves risky buildings and decides who pays when an Aether line breaks.", "removal": "Removed if an Aether line breaks, their own faction pushed it most, and they make someone else pay." },
   { "id": "architect",   "name": "Colony Architect",    "short": "Architect",   "icon": "🏢", "start": "midsole", "power": "Builds from three offered buildings, and demolishes.", "removal": "Removed if the colony is full and they demolish nothing." },
@@ -48,8 +48,9 @@
   "aether": 3,
   "buildings": ["greenhouse", "yard"]
  },
- "wake": { "min": 2, "max": 8, "colonistsPerFood": 1, "removeBelow": 4 },
+ "wake": { "min": 2, "max": 8, "colonistsPerFood": 2, "removeBelow": 4 },
  "works": {
+  "everyRound": false, "_everyRound": "Andy's rule gives +1 once. Set true and Public Works keep producing every round.",
   "food":     { "name": "Food Plants",       "gives": { "food": 1 }, "text": "+1 food each" },
   "salvage":  { "name": "Ship Salvage",      "gives": { "scrap": 1 }, "text": "+1 scrap each" },
   "training": { "name": "Military Training", "garrison": 1,           "text": "each becomes a soldier in the garrison" }
@@ -68,7 +69,7 @@
   ]
  },
  "energy": { "ark": 3 },
- "food": { "ark": 2, "peoplePerFood": 5, "famineCollapse": 2 },
+ "food": { "ark": 3, "peoplePerFood": 8, "famineCollapse": 2 },
  "influence": {
   "building": 1, "seat": 0, "slotSuccess": 2, "renown": 1, "removed": -2, "materialsPer": 3, "relic": 2,
   "sources": [
@@ -90,11 +91,11 @@
   "relic":   { "name": "Terraformer Relic", "icon": "◈" }
  },
  "places": [
-  { "id": "wreck",     "name": "Pathfinder Wreck", "kind": "surface", "text": "The colony ship that brought you. Salvage, stores, old secrets." },
-  { "id": "vents",     "name": "Thermal Vents",    "kind": "surface", "text": "Hot water and sulphur. Power, if you can hold it." },
-  { "id": "caves",     "name": "Ice Caves",        "kind": "surface", "text": "Water, blue ice, and what fell into them." },
-  { "id": "heliostat", "name": "Heliostat Field",  "kind": "surface", "world": "heliostat", "text": "The Crown's mirrors. The terraformers have their eye on the surface." },
-  { "id": "spire",     "name": "Relay Spire",      "kind": "surface", "world": "spire", "text": "The Crown's tower, talking to something in orbit." },
+  { "id": "wreck", "short": "The Wreck",     "name": "Pathfinder Wreck", "kind": "surface", "text": "The colony ship that brought you. Salvage, stores, old secrets." },
+  { "id": "vents", "short": "Vents",     "name": "Thermal Vents",    "kind": "surface", "text": "Hot water and sulphur. Power, if you can hold it." },
+  { "id": "caves", "short": "Ice Caves",     "name": "Ice Caves",        "kind": "surface", "text": "Water, blue ice, and what fell into them." },
+  { "id": "heliostat", "short": "Mirrors", "name": "Heliostat Field",  "kind": "surface", "world": "heliostat", "text": "The Crown's mirrors. The terraformers have their eye on the surface." },
+  { "id": "spire", "short": "Spire",     "name": "Relay Spire",      "kind": "surface", "world": "spire", "text": "The Crown's tower, talking to something in orbit." },
   { "id": "hole1", "name": "The Hole, level 1", "kind": "hole", "level": 1, "text": "Galleries of ore just under the ice." },
   { "id": "hole2", "name": "The Hole, level 2", "kind": "hole", "level": 2, "text": "Iron and crude Aether. ANGEL sees down here only in part." },
   { "id": "hole3", "name": "The Hole, level 3", "kind": "hole", "level": 3, "text": "Warm, and rich. ANGEL reads it as heat and little else." },
@@ -199,7 +200,7 @@
  "guide": {
   "_about": "The guided first round: one note per step the first time it comes up. {you} is your faction, {czar} the faction holding the seat.",
   "start":   "Welcome to the colony. You are {you}. Each round has the same steps, and a Czar decides each one. Your seats are lit in the strip at the top.",
-  "slot":    "The Mission Czar deals missions onto the planet. Each faction has a slot (its color). If the mission in YOUR slot succeeds, you get +3 influence.",
+  "slot":    "The Mission Czar deals missions onto the planet. Each faction has a slot (its color). If the mission in YOUR slot succeeds, you get +2 influence.",
   "wake":    "Colonists wake from the cryo-stack. Each one still carries their layer's creed.",
   "give":    "Each faction gets one colonist. Some creeds won't serve each other: Crown and Warrens never do.",
   "works":   "The rest go to Public Works: food, scrap, or the garrison.",

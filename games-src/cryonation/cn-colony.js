@@ -586,9 +586,9 @@
       if (d.aether) addAether(st, d.aether, d.aether > 0 ? (controller(st, b) || 'colony') : null);
     }
     // Public Works keep working, and the Ark feeds a little
-    const dbl = st.temp.works && st.temp.works.until >= st.round && st.temp.works.k === 'food' ? 2 : 1;
-    st.supply.food += X().food.ark + st.works.food * dbl; made.food = (made.food || 0) + X().food.ark + st.works.food * dbl;
-    st.supply.scrap += st.works.salvage; made.scrap = (made.scrap || 0) + st.works.salvage;
+    const W = X().works, perRound = W.everyRound ? 1 : 0;
+    st.supply.food += X().food.ark + st.works.food * perRound; made.food = (made.food || 0) + X().food.ark + st.works.food * perRound;
+    st.supply.scrap += st.works.salvage * perRound; made.scrap = (made.scrap || 0) + st.works.salvage * perRound;
     addAether(st, X().aether.perRound + Math.floor(st.buildings.length / X().aether.perBuildings), 'colony'); // the colony's own spread
     // the colony eats
     const people = Object.values(st.col).filter(c => c.state !== 'deck' && c.state !== 'dead' && c.state !== 'enlisted').length;
@@ -887,7 +887,7 @@
         ph.left.forEach((id, i) => { const k = plan === 'split' ? P[i % 3] : plan; counts[k]++; const c = st.col[id]; c.state = k === 'training' ? 'enlisted' : 'works'; c.at = k; });
         st.works.food += counts.food; st.works.salvage += counts.salvage; st.garrison += counts.training;
         const dbl = st.temp.works && st.temp.works.until >= st.round ? 2 : 1;
-        st.supply.food += counts.food * dbl; st.supply.scrap += counts.salvage; // first shift: +1 at once, and every round after
+        st.supply.food += counts.food * dbl * X().works.food.gives.food; st.supply.scrap += counts.salvage * X().works.salvage.gives.scrap; // Andy's rule: +1 each, once
         log(st, 'assign', `Public Works: ${Object.keys(counts).filter(k => counts[k]).map(k => `${counts[k]} to ${X().works[k].name}`).join(', ')}.`);
         fx(st, { fx: 'works', counts });
         ph.left = []; ph.worksDone = true;
