@@ -148,5 +148,37 @@ const toks = t => [...t.matchAll(/\[\[s:(\d+)\]\]/g)].map(m => +m[1]);
   }
   ok(checks > 50 && bad === 0, `Gang v Gang: the full ride list matches the lit stops exactly (${checks} turns)`);
 }
+// ---- a double ride: at each step the listed rides are exactly the legal ones (FINDINGS #1, Dec 18: after a horse
+// first ride, Best rides listed only horse rides, which the engine refused) ----
+{ let st = G(4, 61), steps = 0, bad = 0, tried = 0;
+  for (let k = 0; k < 400 && st.phase === 'play'; k++) {
+    if (st.turn === 0 && st.pieces[0].tickets.f > 0 && st.slot + 1 <= st.opts.rounds) {
+      const F = JJ.jview(st), firsts = new Map(); for (const L of JJ.jesseLegs(F)) if (!firsts.has(L.tk)) firsts.set(L.tk, L);
+      for (const [, L1] of firsts) for (const back of [false, true]) {
+        if (back !== (L1.tk === 'b') && back) continue;
+        const s1 = JJ.dryLeg(F, L1), legal = JJ.jesseLegs(s1, null, null, L1.tk).filter(L => L.tk !== 'b'), list = H.rideOptions(H.view(s1, 'j'), 0, { first: L1.tk });
+        steps++; const lit = new Set(legal.map(L => L.to));
+        if (list.length !== lit.size || !list.every(x => lit.has(x.to))) bad++;
+        for (const x of list) { tried++; if (JJ.check(st, 0, { t: 'ride', legs: [Object.assign({ mode: L1.tk }, L1), { to: x.to, tk: x.tk, mode: x.mode, via: x.via }] })) bad++; }
+      }
+    }
+    st = JJ.apply(st, st.turn, JJ.botAction(st, st.turn));
+  }
+  ok(steps > 20 && bad === 0, `classic double ride: every second-step ride listed is legal and every legal one is listed (${steps} steps, ${tried} rides checked)`);
+}
+{ let st = JG.newGame({ players: [{ name: 'G', side: 'j', bot: true }, { name: 'L', side: 'l', bot: true }], seed: 93, secretSeed: 94 }), steps = 0, bad = 0, tried = 0;
+  for (let k = 0; k < 900 && st.phase === 'play'; k++) {
+    if (st.turn === 0) { const sec = st.secret, free = [0, 1, 2, 3, 4, 5].filter(x => JG.onMap(st, sec, x) && !sec.moved[x]);
+      if (free.length) { const at = sec.pos[free[0]], who = free.filter(x => sec.pos[x] === at);
+        if (who.every(r => sec.tk[r].f > 0)) { const firsts = new Map(); for (const L of JG.groupLegs(st, sec, who)) if (L.tk !== 'b' && !firsts.has(L.tk)) firsts.set(L.tk, L);
+          for (const [, L1] of firsts) { // the dock's second step (ui.js gangLegsNow)
+            const paid = L1.tk === 's' || L1.tk === 't' || L1.tk === 'b', Ts = who.map(r => Object.assign({}, sec.tk[r], { [L1.tk]: sec.tk[r][L1.tk] - (paid ? 1 : 0), f: sec.tk[r].f - 1 })), ncs = who.map(r => sec.nc[r] && !STOP[L1.to].store), mts = who.map(r => JG.mtOf(sec, r) && (L1.tk === 'h' || L1.tk === 'b'));
+            const legs = JG.groupLegs(st, sec, who, L1.to, Ts, ncs, mts, L1.tk), list = GH.rideOptions(GH.view(st, 'j'), who, { legs, from: L1.to });
+            steps++; for (const x of list) { tried++; if (JG.check(st, 0, { t: 'ride', who, legs: [Object.assign({ mode: L1.tk }, L1), { to: x.to, tk: x.tk, mode: x.mode, via: x.via }] })) bad++; }
+          } } } }
+    st = JG.apply(st, st.turn, JG.botAction(st, st.turn));
+  }
+  ok(steps > 10 && bad === 0, `Gang v Gang double ride: every second-step ride listed is legal (${steps} steps, ${tried} rides checked)`);
+}
 console.log(`loot-bribes: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

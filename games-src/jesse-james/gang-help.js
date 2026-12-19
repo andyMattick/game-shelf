@@ -99,7 +99,7 @@
     if (hot.length) rows.push({ k: 'hot', icon: '🔥', need: `Hot trail: ${names(v, hot)}`, where: 'the next ride', until: 'shows the posse its direction (a back trail hides it)' });
     if (trk.length) rows.push({ k: 'track', icon: '🔎', need: `Tracked: ${names(v, trk)}`, where: `through round ${Math.max(...trk.map(r => v.tracked[r].until))}`, until: 'the posse sees their rides in the travel log by name. New clothes and a stolen horse shake it off' });
     if (!rows.length) return null;
-    return { title: nc.length || nh.length ? '⚠ Recognized' : trk.length ? '🔎 Tracked' : '🔥 Hot trail', rows, sees: 'The posse sees one square a rider each round (how they rode, never where), shuffled, so they can\'t tell who rode with whom, plus directions and names as above. They are never told when you change clothes or horses.' };
+    return { title: nc.length || nh.length ? '⚠ Recognized' : trk.length ? '🔎 Tracked' : '🔥 Hot trail', rows, sees: 'The posse sees one square a rider each round (how they rode, never where), shuffled, so they can\'t tell who rode with whom, plus directions and names as above. They aren\'t told when you change clothes or buy a horse; a stolen horse is reported by witnesses ("a horse was stolen near" a town).' };
   }
   function riderStatus(v, r) {
     const sec = v.secret, g = v.gang[r];
@@ -239,6 +239,14 @@
     if (side === 'j') gangAdvice(v, add, opts); else posseAdvice(v, add, opts);
     return out.sort((a, b) => b.pri - a.pri);
   }
+  // a double ride that ends out of every lawman's reach exists (the same second step the dock offers: ui.js gangLegsNow)
+  function dblSafe(v, who) {
+    const sec = v.secret, reach = lawReach(v);
+    for (const L1 of G.groupLegs(v, sec, who)) { if (L1.tk === 'b') continue;
+      const paid = L1.tk === 's' || L1.tk === 't', Ts = who.map(r => Object.assign({}, sec.tk[r], { [L1.tk]: sec.tk[r][L1.tk] - (paid ? 1 : 0), f: sec.tk[r].f - 1 })), ncs = who.map(r => sec.nc[r] && !STOP[L1.to].store), mts = who.map(r => G.mtOf(sec, r) && L1.tk === 'h');
+      if (G.groupLegs(v, sec, who, L1.to, Ts, ncs, mts, L1.tk).some(L => L.tk !== 'b' && !reach.get(L.to))) return true; }
+    return false;
+  }
   function gangAdvice(v, add, opts) {
     if (!hasSecret(v)) return;
     const sec = v.secret, mine = opts.riders || [0, 1, 2, 3, 4, 5], L = left(v), dl = deadline(v);
@@ -255,8 +263,8 @@
       add(97, 'deadline', `${dl}.${noT.length ? ` ${names(v, noT)} still ${noT.length === 1 ? 'needs' : 'need'} an escape ticket (stash loot at a safehouse)` : ''}`, { to: dests.length ? nearestExit(sec.pos[who[0]], dests[0]).x : null });
     }
     if (dests.length && !exitNow) { const e = nearestExit(sec.pos[who[0]], dests[0]); if (L <= e.d + 3) add(93, 'exit', `${nmw}: ride for ${G.EXITS[dests[0]].name}. The exit at ${nm(e.x)} is ${plural(e.d, 'move')} away and ${plural(L, 'round')} remain`, { to: e.x }); else add(70, 'exit', `${nmw} ${who.length === 1 ? 'has' : 'have'} a ticket to ${G.EXITS[dests[0]].name}: the exit at ${nm(e.x)} is ${plural(e.d, 'move')} away. Rob more first, or ride out safe`, { to: e.x }); }
-    if (carry) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse. Stash ${plural(carry, 'bag')} and get escape tickets` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${plural(carry, 'bag')} out through an exit with a ticket` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${plural(carry, 'bag')}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away. Stashed loot is safe even if you're caught`, { to: sh ? sh.to : n.x }); }
-    if (!safe.length && list.length) { const fc = freshChecklist(v, who, false); add(92, 'risk', fc.ok ? `Every ride lands within a lawman's reach: use a Double ride (on foot + one other ride)` : `Every ride lands within a lawman's reach. ${ride(best)} keeps you furthest away`, fc.ok ? { target: '#freshBtn' } : { to: best.to }); }
+    if (carry) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse. Stash ${plural(carry, 'bag')} and get escape tickets` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${plural(carry, 'bag')} out through an exit with a ticket` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${plural(carry, 'bag')}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}. Stashed loot is safe even if you're caught`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
+    if (!safe.length && list.length) { const fc = freshChecklist(v, who, false); fc.ok = fc.ok && dblSafe(v, who); add(92, 'risk', fc.ok ? `Every ride lands within a lawman's reach: use a Double ride (on foot + one other ride)` : `Every ride lands within a lawman's reach. ${ride(best)} keeps you furthest away`, fc.ok ? { target: '#freshBtn' } : { to: best.to }); }
     else if (lawReach(v).get(sec.pos[who[0]])) add(91, 'danger', `⚠ A lawman can reach ${nmw} next move. Ride away: ${plural(safe.length, 'ride')} ${safe.length === 1 ? 'is' : 'are'} safe`, { to: best && best.to });
     const job = safe.find(o => o.job);
     if (job && !carry) { const j = G.jobAt(v, job.to); add(84, 'rob', `Rob ${jobName(j)}: +${plural(j.bags, 'bag')} for a crew of ${j.crew}, and no lawman can reach it next move`, { to: job.to }); }
@@ -394,7 +402,11 @@
     const n = who.length, sec = v.secret;
     if (L.tk === 'b') return { title: 'Back trail', sub: `Secret · ${n === 1 ? '1 back trail' : `${n} back trails, one each`}`, text: 'A trail only outlaws know, to one of the 3 towns nearest you. The posse sees a black square, no direction, and never sees the trail. Every rider in the band uses one of their own back trails.' };
     const dir = who.some(r => sec.hot[r] > 0) || (mode === 'h' && who.some(r => sec.nh[r]));
-    return { title: cap(WORD[mode]), sub: L.tk === 'w' ? 'Free' : `${n === 1 ? '1 ticket' : `${n} tickets, one each`}`, text: `${cap(WORD[mode])}, ${how}.${L.tk === 'w' ? '' : ` Every rider uses 1 of their own ${WORD[mode]} tickets.`} The posse sees ${n === 1 ? 'a square' : `${n} squares`} of this kind in the log${dir ? ', with the direction (a hot trail or a known horse)' : ', not where you went'}, mixed in with the rest of the gang's rides.` };
+    // Dec 18 rules: horses, walking and the riverboat are free; stagecoach and train use a ticket each; anything but a
+    // horse ride (or a back trail) leaves the horses behind (FINDINGS #14: the tip said horses cost a ticket each)
+    const paid = L.tk === 's' || L.tk === 't', leaves = L.tk !== 'h' && who.some(r => G.mtOf(sec, r));
+    const sub = (paid ? `${n === 1 ? '1 ticket' : `${n} tickets, one each`}` : L.tk === 'h' ? (n === 1 ? 'Your horse · free' : 'Your horses · free') : 'Free') + (leaves ? ` · leaves ${n === 1 ? 'the horse' : 'horses'}` : '');
+    return { title: cap(WORD[mode]), sub, text: `${cap(WORD[mode])}, ${how}.${paid ? ` Every rider uses 1 of their own ${WORD[mode]} tickets.` : ' Free.'}${leaves ? ` ${n === 1 ? 'The rider leaves the horse' : 'The riders leave their horses'} behind: on foot (one trail a turn) until stables, where they can steal or buy new ones.` : ''} The posse sees ${n === 1 ? 'a square' : `${n} squares`} of this kind in the log${dir ? ', with the direction (a hot trail or a known horse)' : ', not where you went'}, mixed in with the rest of the gang's rides.` };
   }
   function trickNotes(v, who) {
     if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0 || !who.length) return [];
@@ -411,12 +423,12 @@
 
   const TOUR = [
     { side: 'j', id: 'goal', title: 'You are the James gang', target: '#roundBox', text: 'Rob jobs, stash the loot at your safehouses, then ride out through the map\'s edge before the last round. <b>Anyone still on the map at the end is caught.</b>' },
-    { side: 'j', id: 'band', title: 'Your bands', target: '#bandBox', text: 'Riders on one stop are a band. 🤝 Ride together moves them all with one order; ↔ Split up sends each on their own way (the game remembers). Every rider has their own tickets, back trails and fresh horses.' },
+    { side: 'j', id: 'band', title: 'Your bands', target: '#bandBox', text: 'Riders on one stop are a band. 🤝 Ride together moves them all with one order; ↔ Split up sends each on their own way (the game remembers). Every rider has their own stagecoach and train tickets, back trails and double rides. Horses are free while you keep them: a coach, train, boat or walk leaves them behind.' },
     { side: 'j', id: 'jobs', title: 'Jobs and crews', target: '#hint', fly: 'job', text: 'Banks, stagecoaches and express trains. Each tag on the map says its loot and the crew it needs (the little figures). Tap the stop, then the gold Rob button. Luck decides the take, and a robber can be jailed: then break them out.' },
     { side: 'j', id: 'safe', title: 'Safehouses', target: '#hint', fly: 'safe', text: 'Only you see your three safehouses (🏚). Stash loot there: it counts even if a rider is caught later, and the band gets a secret escape ticket.' },
     { side: 'j', id: 'exits', title: 'The way out', target: '#roundBox', fly: 'exit', text: 'Escape tracks leave the map for Mexico, Canada, San Francisco and New York, two exits each. A rider with a ticket who ends a ride on its exit gets away.' },
     { side: 'j', id: 'log', title: 'What the posse sees', target: '#tlog', text: 'Each round the posse sees how every rider travelled, all mixed together, never where or who. In gold rounds some of you are seen (never named). A caught rider talks: the posse learns where Jesse is.' },
-    { side: 'j', id: 'try', title: 'Your first ride', target: '#hint', wait: 'act', text: '<b>Try it now.</b> Tap a lit stop, or a ride from the list. Then move your other band.' },
+    { side: 'j', id: 'try', title: 'Your first ride', target: '#hint', wait: 'act', text: '<b>Try it now.</b> Tap a lit stop, or a ride from the list, then tap how to go. Then move your other band.' },
     { side: 'j', id: 'advice', title: 'The 💡 line', target: '#coachLine', text: 'A good next move and why, with the numbers. Tap it to see the place. Good luck, outlaws!' },
     { side: 'l', id: 'goal', title: 'Catch the James gang', target: '#roundBox', text: 'Five lawmen against Jesse and five riders. Land on a band to catch every rider in it. Catch Jesse and his gang for the best result. Anyone still on the map at the end is caught too.' },
     { side: 'l', id: 'log', title: 'Their travel log', target: '#tlog', text: 'Each round shows every gang rider\'s ride, all mixed together: how they travelled, never where or who. Gold rounds: some of them are seen, never named.' },

@@ -126,6 +126,26 @@ window.ARCADE_UPDATES = {
  ],
  "jesse-james": [
   {
+   "date": "2026-12-19",
+   "text": "Jesse James: the posse's gang card names the jail town (not a stop number); the Rob-button line only where a job can be robbed; phone-size 3-device online run (VIEW) and a leak check that knows a gang's own nearest store and stables; finding screenshots F13/F16/F20 (v=20261219b)"
+  },
+  {
+   "date": "2026-12-19",
+   "text": "Jesse James: shelf README matches the source"
+  },
+  {
+   "date": "2026-12-19",
+   "text": "Jesse James: a lawman far from every stop Jesse could be on is told to close in (the nearest of them), not a ride that covers none; 'Your whole trail' on your own end sheet; README balance recheck (v=20261219a)"
+  },
+  {
+   "date": "2026-12-18",
+   "text": "Jesse James: the posse's gang reckoning keeps a seen band member at a job whose whole crew was jailed (gang-sim 0 rule errors); 'rides on foot' caption; room poll guard; stranger replay test (v=20261218c)"
+  },
+  {
+   "date": "2026-12-18",
+   "text": "Jesse James: keep every hide attempt's secret (a retried write never loses the room's), README for the findings and online rival gangs, staged on the shelf (v=20261218b)"
+  },
+  {
    "date": "2026-12-18",
    "text": "Jesse James: no-numbers test over every help text (both games, both sides); the gang's errand card names the store without its number; restaged"
   },
@@ -136,26 +156,6 @@ window.ARCADE_UPDATES = {
   {
    "date": "2026-12-18",
    "text": "WIP (not for merge): Jesse James loot/bribes/reports in progress, plus Dec 18 handoff brief and Andy's pasted work list and CryoNation brief"
-  },
-  {
-   "date": "2026-12-13",
-   "text": "Witness reports in towns, a newspaper that names the robbers, tracked riders, the whole band recognized after a robbery (Gang v Gang)"
-  },
-  {
-   "date": "2026-12-13",
-   "text": "The rob button comes first on phones, a job card with each rider's bags, job luck, jail and jailbreaks (Gang v Gang)"
-  },
-  {
-   "date": "2026-12-13",
-   "text": "Gang v Gang mode (Jesse + 5 riders vs 5 lawmen, up to 2 v 2), command the whole posse, map marks as an easier option"
-  },
-  {
-   "date": "2026-12-12",
-   "text": "Jesse James: every button explains itself (hover, press-and-hold, a ? sheet), greyed buttons say why, first-time trick notes"
-  },
-  {
-   "date": "2026-12-12",
-   "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
   }
  ],
  "iron-fronts": [
@@ -406,4 +406,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"cryonation":1,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":9,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"cryonation":1,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":12,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

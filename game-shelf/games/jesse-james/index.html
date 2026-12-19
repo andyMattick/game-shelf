@@ -141,6 +141,11 @@ button{font:inherit;color:inherit}
 .sheet .wide{display:flex;flex-direction:column;gap:8px}
 .sheet .wide button{min-height:46px;border:2px solid var(--ink);border-radius:10px;background:#fffaf0;font-weight:800;cursor:pointer}
 .ends{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.chip.tix .tk em{font-style:normal;font-weight:700;font-size:12px;margin-left:2px;opacity:.8}
+.rulesSec{border-top:2px solid rgba(43,29,18,.18);padding:2px 0}.rulesSec>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:400 18px var(--disp);color:var(--red);list-style:none}.rulesSec>summary::before{content:'▸';margin-right:8px;color:var(--ink2)}.rulesSec[open]>summary::before{content:'▾'}.rulesSec>summary::-webkit-details-marker{display:none}
+/* the buttons at the bottom of a tall card always show (FINDINGS #17: "Got it" off-screen in landscape) */
+.sheet>.ends:last-child{position:sticky;bottom:-18px;z-index:2;background:var(--paper);margin:10px -18px -18px;padding:8px 18px 12px;border-top:1px solid rgba(43,29,18,.18)}
+.jobSheet>.ends:last-child{bottom:-10px;margin:6px -14px -10px;padding:6px 14px 8px}
 .curtain{background:linear-gradient(180deg,#5a2a24,#2a1414)}
 .curtain .sheet{text-align:center}
 .poster{position:fixed;left:50%;top:50%;z-index:60;width:min(250px,64vw);transform:translate(-50%,-50%) rotate(-3deg) scale(.4);opacity:0;background:#ecdcae;border:2px solid #6a5038;padding:14px 14px 16px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.55);font-family:var(--disp);color:#3a2a1a;pointer-events:none;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s}
@@ -310,6 +315,31 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   #capBar.idle{display:none}
   #side{max-height:38vh}
 }
+/* a phone held upright (FINDINGS #9: the map was a 200 px strip): the camera rail stands beside the map instead of
+   above it, and the dock is a little shorter, so the map gets about 40% more height */
+@media (max-width:640px) and (orientation:portrait){
+  #game{grid-template-columns:minmax(0,1fr) 46px;grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:"hud hud" "stage rail" "coach coach" "cap cap" "side side"}
+  #camBar{flex-direction:column;justify-content:flex-start;padding:3px 2px;gap:4px;overflow-y:auto;border-left:2px solid rgba(43,29,18,.4)}
+  #camBar .sep{display:none}
+  #camBar .camBtn{flex:none;width:40px;height:40px}
+  #side{max-height:35vh}
+}
+/* the tour card on a phone: fixed over the dock, its text scrolls from the top and its buttons always show (FINDINGS #2) */
+@media (max-width:640px){
+  #coach{position:fixed;left:6px;right:6px;top:auto;bottom:6px;width:auto;max-height:44vh;display:flex;flex-direction:column;z-index:60}
+  #coach.top{top:6px;bottom:auto}
+  #coach.bottom{bottom:6px}
+  #coach p{overflow-y:auto;min-height:0;flex:0 1 auto}
+  #coach .cb{flex:none}
+}
+@media (max-width:900px) and (orientation:landscape) and (max-height:520px){
+  #coach{max-height:calc(100% - 16px);display:flex;flex-direction:column}
+  #coach p{overflow-y:auto;min-height:0;flex:0 1 auto}
+  #coach .cb{flex:none}
+}
+#hint .now{display:block;color:#7a1e14;font-size:15px;margin-bottom:3px}
+.ghostOpt{background:transparent!important;border-style:dashed!important}
+#choiceBox{background:#fff3d6;border:2px solid var(--red);border-radius:12px;padding:6px;margin-bottom:6px}
 /* a phone held sideways: the panel is a side column, so the board keeps the screen (LESSONS: Legions of Rome, Dec 12) */
 @media (max-width:900px) and (orientation:landscape) and (max-height:520px){
   #game{grid-template-columns:minmax(0,1fr) 46px minmax(260px,38%);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"hud hud hud" "stage rail side" "coach coach side" "cap cap side"}
@@ -454,17 +484,17 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js?v=20261218a"></script>
-<script src="save.js?v=20261218a"></script>
-<script src="map.js?v=20261218a"></script>
-<script src="engine.js?v=20261218a"></script>
-<script src="help.js?v=20261218a"></script>
-<script src="gang.js?v=20261218a"></script>
-<script src="gang-help.js?v=20261218a"></script>
-<script src="sound.js?v=20261218a"></script>
-<script src="render3d.js?v=20261218a"></script>
-<script src="ui.js?v=20261218a"></script>
+<script src="net.js?v=20261219b"></script>
+<script src="save.js?v=20261219b"></script>
+<script src="map.js?v=20261219b"></script>
+<script src="engine.js?v=20261219b"></script>
+<script src="help.js?v=20261219b"></script>
+<script src="gang.js?v=20261219b"></script>
+<script src="gang-help.js?v=20261219b"></script>
+<script src="sound.js?v=20261219b"></script>
+<script src="render3d.js?v=20261219b"></script>
+<script src="ui.js?v=20261219b"></script>
 <script src="../../arcade-report.js"></script>
-<script src="lobby.js?v=20261218a"></script>
+<script src="lobby.js?v=20261219b"></script>
 </body>
 </html>

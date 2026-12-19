@@ -110,7 +110,7 @@ async function run(kind, side, url) {
 
     // ---- 4. while you were away ----
     const away = await p.evaluate(() => { const a = document.getElementById('away'); return { vis: !a.classList.contains('hidden'), t: a.textContent }; });
-    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to [A-Z]/.test(away.t) && /Nearest lawman: \w+, \d moves? from you/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
+    ok(away.vis && /^While you were away/.test(away.t) && (side === 'jesse' ? /rode (on foot|by \w+) to [A-Z]/.test(away.t) && /Nearest lawman to your stop now: \w+, \d moves? away/.test(away.t) : /Round \d+: Jesse rode/.test(away.t) && /He could be on \d+ stops? now/.test(away.t)), `${tag}: "While you were away": ${away.t.slice(19, 170)}`);
     await p.screenshot({ path: SHOT(`${tag}-3-away-and-advice`), type: 'jpeg', quality: 80 });
     // tap the line: it opens the ride it means (its ways to travel), on the board
     const aTo = await p.evaluate(() => { const J = window.__jj; const a = J.Help.advice(J.hv(), J.view(), { mine: [J.S.game.turn] })[0]; return a && a.to; });
@@ -126,7 +126,7 @@ async function run(kind, side, url) {
     const far = await p.evaluate(pi => { const J = window.__jj, g = J.S.game, from = pi === 0 ? J.full().secret.pos : g.pieces[pi].pos; return J.JJ.MAP.stops.find(s => J.JJ.D[from][s.id] >= 3 && !g.pieces.some(q => q.pos === s.id)).id; }, pi);
     await p.evaluate(to => window.__jj.onTap({ stop: to }), far); await sleep(250);
     const why = await p.evaluate(() => { const t = [...document.querySelectorAll('#toasts .toast.why')].pop(); return t && t.textContent; });
-    ok(!!why && new RegExp(`^To ${require('../map.js').stops[far - 1].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}✗ not one ride from .+: \\d moves away$`).test(why), `${tag}: tapping an unlit stop says why: "${why}"`);
+    ok(!!why && new RegExp(`^To ${require('../map.js').stops[far - 1].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}✗ not one ride from .+: \\d+ moves away$`).test(why), `${tag}: tapping an unlit stop says why: "${why}"`);
     if (side === 'jesse') {
       await p.evaluate(() => { const J = window.__jj; J.S.game.pieces[0].tickets.b = 0; J.S.vCache = null; J.refresh(); });
       const bb = await p.evaluate(() => { const b = document.getElementById('backBtn'); return b && { off: b.classList.contains('off'), aria: b.getAttribute('aria-disabled') }; });
