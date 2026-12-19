@@ -1,0 +1,215 @@
+{
+ "_about": "The Colony game (Andy's rules, Dec 19, 2026): every number for the board game on top of the stack. The four layers are the four factions; the stack sim (the other data files) runs underneath as the world. Edit here, then node tools/build-data.mjs.",
+ "rules": { "maxRounds": 16, "slots": 4, "opposedAt": 0.2, "_opposedAt": "a colonist whose creed's compatibility with a faction's creed is at or below this will not serve that faction (own-layer colonists always serve). At the start only the Crown's Tithe and the Warrens' Compact are opposed (0.2); new creeds from schisms change it." },
+ "world": { "cyclesPerRound": 10, "cycles": 400, "overbuildAnnounce": 50, "overbuildStrike": 85, "deathStrain": 1.5, "famineStrain": 4, "derivedInfluence": 3, "schismInfluencePerRound": -1, "_about": "Each round the stack underneath runs cyclesPerRound cycles. The Overbuild is announced at the end of round 5 and lands at the end of round 9; ANGEL names the target one round ahead (the stack's 5-cycle rule)." },
+ "factions": {
+  "crown":   { "name": "The Crown",   "short": "Crown",   "color": "#e0bd6a", "ink": "#2a210f", "people": "Crown",   "blurb": "Layer 1, the Tithe. Administrators. Starts with the waking and the Aether." },
+  "midsole": { "name": "The Midsole", "short": "Midsole", "color": "#6fc3b4", "ink": "#0c221e", "people": "Midsole", "blurb": "Layer 2, Mercantile Prime. Builders and traders. Starts with the buildings and the power grid." },
+  "warrens": { "name": "The Warrens", "short": "Warrens", "color": "#d98a55", "ink": "#2a160a", "people": "Warrens", "blurb": "Layer 3, the Compact. Miners. Starts with the Hole and the engineers." },
+  "abyss":   { "name": "The Abyss",   "short": "Abyss",   "color": "#a996e0", "ink": "#1a1430", "people": "Abyss",   "blurb": "Layer 4, Null Doctrine. Forgotten and hungry. Starts with the missions and the soldiers." }
+ },
+ "traits": {
+  "_about": "One trait per faction, from its creed.",
+  "crown":   { "id": "tithe",  "name": "The Tithe",   "text": "When 3 or more materials are left over from a successful mission, takes 1 before the rest reaches the Public Supply.", "minLeft": 3 },
+  "midsole": { "id": "margin", "name": "The Margin",  "text": "At the end, your materials count 1 influence per 2. Everyone else's count 1 per 3.", "materialsPer": 2 },
+  "warrens": { "id": "quota",  "name": "The Quota",   "text": "+1 influence for each of your civilians who comes back from a successful mission, +2 from one in the Hole.", "perMiner": 1, "perHoleMiner": 2 },
+  "abyss":   { "id": "null",   "name": "Null Hunger", "text": "Your Soldier cards give 3 soldiers instead of 2.", "extraSoldiers": 1 }
+ },
+ "czars": [
+  { "id": "provisioner", "name": "Provisioner-General", "short": "Provisioner", "icon": "🍽", "start": "crown",   "power": "Decides how many colonists wake each round. Each one costs 1 food.", "removal": "Removed if fewer colonists wake than there are factions (4)." },
+  { "id": "warden",      "name": "Cryo-Warden",         "short": "Warden",      "icon": "🧊", "start": "crown",   "power": "Gives each faction one woken colonist; the rest go to Public Works.", "removal": "Removed if a faction gets no colonist because only ones who won't serve it are left." },
+  { "id": "aether",      "name": "Aether Regulator",    "short": "Regulator",   "icon": "☣", "start": "crown",   "power": "Approves risky buildings and decides who pays when an Aether line breaks.", "removal": "Removed if an Aether line breaks, their own faction pushed it most, and they make someone else pay." },
+  { "id": "architect",   "name": "Colony Architect",    "short": "Architect",   "icon": "🏢", "start": "midsole", "power": "Builds from three offered buildings, and demolishes.", "removal": "Removed if the colony is full and they demolish nothing." },
+  { "id": "grid",        "name": "Grid Marshal",        "short": "Marshal",     "icon": "⚡", "start": "midsole", "power": "Approves energy for the laser and decides what shuts down when power runs short.", "removal": "Removed if power runs out and a critical building shuts down." },
+  { "id": "hole",        "name": "Hole Czar",           "short": "Hole Czar",   "icon": "🌋", "start": "warrens", "power": "Rolls the threat, shores up the Hole and fires the laser.", "removal": "Removed if the Hole loses 2 or more levels in one round." },
+  { "id": "overseer",    "name": "Operations Overseer", "short": "Overseer",    "icon": "🛠", "start": "warrens", "power": "Settles shared buildings: may pull one engineer off a building that has two.", "removal": "Removed if they pull an engineer and the same faction still controls that building." },
+  { "id": "mission",     "name": "Mission Czar",        "short": "Mission Czar","icon": "🎖", "start": "abyss",   "power": "Deals missions to faction slots, hands out rewards, and chooses who is hurt.", "removal": "Removed if 2 or more civilians are hurt in a round and all of them are from one faction." },
+  { "id": "security",    "name": "Security Commander",  "short": "Security",    "icon": "🛡", "start": "abyss",   "power": "Approves soldier purchases and sends the garrison out with missions.", "removal": "Removed if 3 or more civilians are hurt or killed in one round." }
+ ],
+ "deck": {
+  "_about": "The cryo deck: each layer's sleepers. Engineers have a specialty; a soldier card can go out as a civilian or be played for 2 soldier units.",
+  "crown":   { "miner": 9,  "engineer": ["salvage", "power", "bio", "drill", "power", "salvage"], "soldier": 3 },
+  "midsole": { "miner": 11, "engineer": ["power", "salvage", "drill", "bio"], "soldier": 3 },
+  "warrens": { "miner": 12, "engineer": ["drill", "drill", "power", "salvage"], "soldier": 2 },
+  "abyss":   { "miner": 10, "engineer": ["bio", "drill", "salvage"], "soldier": 5 }
+ },
+ "specs": {
+  "drill":   { "name": "Drill engineer", "short": "Drill",   "icon": "⛏" },
+  "power":   { "name": "Power engineer", "short": "Power",   "icon": "⚡" },
+  "bio":     { "name": "Medic",          "short": "Medic",   "icon": "✚" },
+  "salvage": { "name": "Salvager",       "short": "Salvage", "icon": "⚙" }
+ },
+ "start": {
+  "supply": { "food": 8, "scrap": 6, "ore": 3, "energy": 6, "refined": 1 },
+  "stock":  { "food": 1, "scrap": 2, "ore": 0, "energy": 0, "refined": 0 },
+  "soldiers": { "crown": 2, "midsole": 1, "warrens": 1, "abyss": 2 },
+  "garrison": 1,
+  "holeDepth": 2, "holeMax": 6, "baseSpace": 4,
+  "aether": 3,
+  "buildings": ["greenhouse", "yard"]
+ },
+ "wake": { "min": 2, "max": 8, "colonistsPerFood": 1, "removeBelow": 4 },
+ "works": {
+  "food":     { "name": "Food Plants",       "gives": { "food": 1 }, "text": "+1 food each" },
+  "salvage":  { "name": "Ship Salvage",      "gives": { "scrap": 1 }, "text": "+1 scrap each" },
+  "training": { "name": "Military Training", "garrison": 1,           "text": "each becomes a soldier in the garrison" }
+ },
+ "soldiers": { "perCard": 2, "cost": { "scrap": 1 } },
+ "danger": { "die": 6, "deathsPer": 5, "moodThreat": { "hostile": 3, "generous": -2, "calm": 0 } },
+ "hospital": { "capacity": 4, "rounds": 2, "wardCapacity": 3, "wardRounds": 1 },
+ "hole": { "stabilizeCost": { "ore": 1, "energy": 1 }, "removeAtLevels": 2, "spacePerLevel": 1 },
+ "laser": { "energyPerLevel": 2, "aetherBase": 3, "refinedPerLevel": 1, "maxLevels": 2, "_about": "Without Refined Aether a shot adds aetherBase x (2^levels - 1): 3 for one level, 9 for two." },
+ "aether": {
+  "perRound": 1, "perBuildings": 4, "collapseAt": 40,
+  "thresholds": [
+   { "at": 10, "id": "fog",   "name": "Aether Fog",   "text": "A violet fog lies over the surface. Surface sites turn hostile for 2 rounds.", "penalty": -2, "hurt": 0, "effects": [ { "mood": "surface", "set": "hostile", "rounds": 2 } ] },
+   { "at": 20, "id": "surge", "name": "Ground Surge", "text": "The planet heaves. The Hole loses a level and a building is knocked offline for a round.", "penalty": -3, "hurt": 1, "effects": [ { "holeLoss": 1 }, { "offline": 1 } ] },
+   { "at": 30, "id": "storm", "name": "Aether Storm", "text": "Lightning walks between the domes. Every faction has a colonist hurt, and a building is destroyed.", "penalty": -4, "hurt": 1, "effects": [ { "hurtAll": 1 }, { "destroy": 1 } ] }
+  ]
+ },
+ "energy": { "ark": 3 },
+ "food": { "ark": 2, "peoplePerFood": 5, "famineCollapse": 2 },
+ "influence": {
+  "building": 1, "seat": 0, "slotSuccess": 2, "renown": 1, "removed": -2, "materialsPer": 3, "relic": 2,
+  "sources": [
+   "+1 each round for every powered building your engineers control",
+      "+2 when the mission in your faction's slot succeeds",
+   "+1 for each Renown you are given as a mission reward",
+   "+1 for every 3 materials you hold at the end (the Midsole: every 2)",
+   "+3 if your layer forms a new creed; -1 a round while it is split by a schism",
+   "-2 when you lose a Czar seat; Aether penalties cost 2 to 4"
+  ]
+ },
+ "items": {
+  "food":    { "name": "Food",          "icon": "🌾" },
+  "scrap":   { "name": "Scrap",         "icon": "⚙" },
+  "ore":     { "name": "Ore",           "icon": "⛰" },
+  "energy":  { "name": "Energy",        "icon": "⚡" },
+  "refined": { "name": "Refined Aether","icon": "✦" },
+  "renown":  { "name": "Renown",        "icon": "★" },
+  "relic":   { "name": "Terraformer Relic", "icon": "◈" }
+ },
+ "places": [
+  { "id": "wreck",     "name": "Pathfinder Wreck", "kind": "surface", "text": "The colony ship that brought you. Salvage, stores, old secrets." },
+  { "id": "vents",     "name": "Thermal Vents",    "kind": "surface", "text": "Hot water and sulphur. Power, if you can hold it." },
+  { "id": "caves",     "name": "Ice Caves",        "kind": "surface", "text": "Water, blue ice, and what fell into them." },
+  { "id": "heliostat", "name": "Heliostat Field",  "kind": "surface", "world": "heliostat", "text": "The Crown's mirrors. The terraformers have their eye on the surface." },
+  { "id": "spire",     "name": "Relay Spire",      "kind": "surface", "world": "spire", "text": "The Crown's tower, talking to something in orbit." },
+  { "id": "hole1", "name": "The Hole, level 1", "kind": "hole", "level": 1, "text": "Galleries of ore just under the ice." },
+  { "id": "hole2", "name": "The Hole, level 2", "kind": "hole", "level": 2, "text": "Iron and crude Aether. ANGEL sees down here only in part." },
+  { "id": "hole3", "name": "The Hole, level 3", "kind": "hole", "level": 3, "text": "Warm, and rich. ANGEL reads it as heat and little else." },
+  { "id": "hole4", "name": "The Hole, level 4", "kind": "hole", "level": 4, "text": "Crystal. Older than the terraformers." },
+  { "id": "hole5", "name": "The Hole, level 5", "kind": "hole", "level": 5, "text": "It sings when the laser fires." },
+  { "id": "hole6", "name": "The Hole, level 6", "kind": "hole", "level": 6, "text": "The planet's throat." }
+ ],
+ "readings": {
+  "_about": "How well ANGEL can see a place's danger: like the stack's knowledge tiers. pad widens the threat range shown; null means only heat signatures.",
+  "surface": { "pad": 0, "label": "ANGEL sees it clearly" },
+  "hole1": { "pad": 1, "label": "ANGEL sees it in part" },
+  "hole2": { "pad": 2, "label": "ANGEL sees it in part" },
+  "deep":  { "pad": null, "label": "Only heat signatures this deep" },
+  "scanner": { "pad": 1, "label": "Your Scanner Array reads it" }
+ },
+ "missions": [
+  { "id": "m01", "name": "Cargo hold of the Pathfinder", "site": "wreck", "req": { "soldiers": 4, "civilians": 2, "engineer": "salvage" }, "threat": [1, 3], "reward": ["scrap", "scrap", "scrap", "food"] },
+  { "id": "m02", "name": "The galley stores",            "site": "wreck", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [1, 2], "reward": ["food", "food", "food", "scrap"] },
+  { "id": "m03", "name": "Reactor shielding",            "site": "wreck", "req": { "soldiers": 4, "civilians": 2, "engineer": "power" },   "threat": [2, 1], "reward": ["scrap", "scrap", "energy", "energy", "renown"] },
+  { "id": "m04", "name": "The captain's log",            "site": "wreck", "req": { "soldiers": 4, "civilians": 2, "engineer": "salvage" }, "threat": [1, 4], "reward": ["renown", "renown", "scrap"] },
+  { "id": "m31", "name": "Fuel cells",                   "site": "wreck", "req": { "soldiers": 4, "civilians": 2, "engineer": "power" },   "threat": [1, 3], "reward": ["energy", "energy", "scrap", "scrap"] },
+  { "id": "m05", "name": "Tap the thermal vent",         "site": "vents", "req": { "soldiers": 4, "civilians": 2, "engineer": "power" },   "threat": [1, 4], "reward": ["energy", "energy", "energy", "ore"] },
+  { "id": "m06", "name": "Sulphur garden",               "site": "vents", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [1, 3], "reward": ["food", "food", "energy", "ore"] },
+  { "id": "m07", "name": "Steam wells",                  "site": "vents", "req": { "soldiers": 4, "civilians": 2, "engineer": "power" },   "threat": [2, 2], "reward": ["energy", "energy", "food", "renown"] },
+  { "id": "m08", "name": "Ice cave water",               "site": "caves", "req": { "soldiers": 4, "civilians": 2, "engineer": "drill" },   "threat": [1, 3], "reward": ["food", "food", "scrap", "ore"] },
+  { "id": "m09", "name": "The frozen survey team",       "site": "caves", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [2, 1], "reward": ["renown", "renown", "food"] },
+  { "id": "m10", "name": "Blue ice quarry",              "site": "caves", "req": { "soldiers": 4, "civilians": 2, "engineer": "drill" },   "threat": [2, 2], "reward": ["ore", "ore", "ore", "scrap"] },
+  { "id": "m30", "name": "Escape pod beacon",            "site": "caves", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [1, 2], "reward": ["renown", "food", "scrap"] },
+  { "id": "m11", "name": "Mirror salvage",               "site": "heliostat", "req": { "soldiers": 4, "civilians": 2, "engineer": "salvage" }, "threat": [1, 3], "reward": ["scrap", "scrap", "energy", "renown"] },
+  { "id": "m12", "name": "Heliostat repair",             "site": "heliostat", "req": { "soldiers": 4, "civilians": 2, "engineer": "power" },   "threat": [1, 2], "reward": ["energy", "energy", "renown"] },
+  { "id": "m32", "name": "Glass fulgurites",             "site": "heliostat", "req": { "soldiers": 4, "civilians": 2, "engineer": "drill" },   "threat": [1, 3], "reward": ["ore", "ore", "refined"] },
+  { "id": "m13", "name": "The Spire archive",            "site": "spire", "req": { "soldiers": 4, "civilians": 2, "engineer": "salvage" }, "threat": [1, 4], "reward": ["renown", "renown", "scrap"] },
+  { "id": "m14", "name": "Spire beacon",                 "site": "spire", "req": { "soldiers": 4, "civilians": 2, "engineer": "power" },   "threat": [2, 2], "reward": ["energy", "renown", "renown"] },
+  { "id": "m15", "name": "Ore gallery",                  "site": "hole1", "req": { "soldiers": 4, "civilians": 2, "engineer": "drill" },   "threat": [1, 4], "reward": ["ore", "ore", "ore", "scrap"] },
+  { "id": "m16", "name": "The collapsed lift",           "site": "hole1", "req": { "soldiers": 4, "civilians": 2, "engineer": "salvage" }, "threat": [1, 3], "reward": ["scrap", "scrap", "ore"] },
+  { "id": "m17", "name": "Fungus beds",                  "site": "hole1", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [1, 3], "reward": ["food", "food", "food"] },
+  { "id": "m18", "name": "Iron lode",                    "site": "hole2", "req": { "soldiers": 4, "civilians": 2, "engineer": "drill" },   "threat": [2, 3], "reward": ["ore", "ore", "ore", "scrap", "energy"] },
+  { "id": "m19", "name": "The lost drill crew",          "site": "hole2", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [2, 3], "reward": ["renown", "renown", "ore"] },
+  { "id": "m20", "name": "Crude Aether pocket",          "site": "hole2", "req": { "soldiers": 4, "civilians": 2, "engineer": "drill" },   "threat": [2, 3], "reward": ["refined", "ore", "ore", "renown"] },
+  { "id": "m21", "name": "The Aether seam",              "site": "hole3", "req": { "soldiers": 5, "civilians": 3, "engineer": "drill" },   "threat": [2, 5], "reward": ["refined", "refined", "ore", "renown", "renown"] },
+  { "id": "m22", "name": "The warm cavern",              "site": "hole3", "req": { "soldiers": 4, "civilians": 2, "engineer": "bio" },     "threat": [2, 5], "reward": ["food", "food", "energy", "renown", "renown"] },
+  { "id": "m23", "name": "Machine bones",                "site": "hole3", "req": { "soldiers": 4, "civilians": 2, "engineer": "salvage" }, "threat": [2, 5], "reward": ["scrap", "scrap", "scrap", "renown", "renown"] },
+  { "id": "m24", "name": "A Terraformer Relic",          "site": "hole4", "req": { "soldiers": 5, "civilians": 3, "engineer": "salvage" }, "threat": [3, 4], "reward": ["relic", "renown", "renown", "scrap", "refined"] },
+  { "id": "m25", "name": "Crystal galleries",            "site": "hole4", "req": { "soldiers": 5, "civilians": 3, "engineer": "drill" },   "threat": [3, 4], "reward": ["refined", "refined", "ore", "ore", "renown", "renown"] },
+  { "id": "m26", "name": "The singing chamber",          "site": "hole5", "req": { "soldiers": 6, "civilians": 4, "engineer": "bio" },     "threat": [3, 6], "reward": ["renown", "renown", "renown", "refined", "food"] },
+  { "id": "m27", "name": "A heat engine below",          "site": "hole5", "req": { "soldiers": 5, "civilians": 3, "engineer": "power" },   "threat": [3, 6], "reward": ["energy", "energy", "energy", "refined", "renown", "renown"] },
+  { "id": "m28", "name": "The planet's throat",          "site": "hole6", "req": { "soldiers": 6, "civilians": 4, "engineer": "drill" },   "threat": [4, 6], "reward": ["renown", "renown", "renown", "renown", "refined", "refined"] },
+  { "id": "m29", "name": "Something that answers",       "site": "hole6", "req": { "soldiers": 6, "civilians": 4, "engineer": "bio" },     "threat": [4, 6], "reward": ["relic", "renown", "renown", "renown", "refined"] }
+ ],
+ "buildings": [
+  { "id": "hydro",     "name": "Hydroponics Bay",  "copies": 2, "cost": { "scrap": 2, "ore": 1 }, "power": 1, "critical": true,  "make": { "food": 2 },    "text": "+2 food a round." },
+  { "id": "greenhouse","name": "Greenhouse Dome",  "copies": 1, "cost": { "scrap": 2 },           "power": 1, "critical": true,  "make": { "food": 1 },    "text": "+1 food a round." },
+  { "id": "thermal",   "name": "Thermal Plant",    "copies": 2, "cost": { "scrap": 3, "ore": 1 }, "power": 0,                     "make": { "energy": 3 },  "text": "+3 energy a round." },
+  { "id": "reactor",   "name": "Aether Reactor",   "copies": 1, "cost": { "scrap": 2, "ore": 2 }, "power": 0, "risky": true,      "make": { "energy": 5 }, "aether": 1, "text": "+5 energy a round, +1 Aether. Risky: the Regulator must approve." },
+  { "id": "refinery",  "name": "Aether Refinery",  "copies": 2, "cost": { "scrap": 2, "ore": 2 }, "power": 2, "risky": true,      "make": { "refined": 1 }, "aether": 1, "text": "+1 Refined Aether a round, +1 Aether. Risky: the Regulator must approve." },
+  { "id": "barracks",  "name": "Barracks",         "copies": 2, "cost": { "scrap": 2, "ore": 1 }, "power": 1,                     "garrison": 1,            "text": "+1 soldier for the garrison a round." },
+  { "id": "ward",      "name": "Field Hospital",   "copies": 1, "cost": { "scrap": 2 },           "power": 1, "critical": true,  "hospital": true,         "text": "3 more hospital beds, and the hurt heal in 1 round." },
+  { "id": "annex",     "name": "Cryo Annex",       "copies": 1, "cost": { "scrap": 2, "ore": 1 }, "power": 1,                     "wakeFree": 2,            "text": "The first 2 colonists woken each round cost no food." },
+  { "id": "scanner",   "name": "Scanner Array",    "copies": 1, "cost": { "scrap": 1, "ore": 1 }, "power": 1,                     "scanner": true,          "text": "Reads the deep Hole's danger for everyone." },
+  { "id": "rig",       "name": "Drill Rig",        "copies": 1, "cost": { "scrap": 2, "ore": 2 }, "power": 2,                     "freeStabilize": 1,       "text": "Shores up the Hole once a round for free." },
+  { "id": "scrubber",  "name": "Aether Scrubber",  "copies": 2, "cost": { "scrap": 2, "ore": 1 }, "power": 2,                     "aether": -2,             "text": "-2 Aether a round." },
+  { "id": "yard",      "name": "Salvage Yard",     "copies": 2, "cost": { "scrap": 1, "ore": 1 }, "power": 1,                     "make": { "scrap": 1 },   "text": "+1 scrap a round." },
+  { "id": "smelter",   "name": "Ore Smelter",      "copies": 2, "cost": { "scrap": 2 },           "power": 1,                     "make": { "ore": 1 },     "text": "+1 ore a round." },
+  { "id": "dome",      "name": "Shield Dome",      "copies": 1, "cost": { "scrap": 3, "ore": 1 }, "power": 1,                     "surfaceThreat": -2, "shield": true, "text": "Surface threats -2, and disasters can't destroy buildings." }
+ ],
+ "engineerSeats": 2,
+ "planet": {
+  "_about": "One card a round, at the end of the round: the planet helping or fighting. Never the same card twice in a row. ANGEL forecasts the next card, but may withhold a hard one (maskChance) and say 'calm'.",
+  "maskChance": 0.5,
+  "cards": [
+   { "id": "thaw",     "name": "Thaw season",       "mood": "help",  "text": "The ice softens. Food Plants give double next round, and the surface is calm.", "effects": [ { "worksDouble": "food", "rounds": 1 }, { "mood": "surface", "set": "calm", "rounds": 1 } ] },
+   { "id": "calmspell","name": "A calm spell",      "mood": "help",  "text": "No wind, no tremor. Every threat is 2 lower next round.", "effects": [ { "threatAll": -2, "rounds": 1 } ] },
+   { "id": "vein",     "name": "An exposed vein",   "mood": "help",  "text": "A wall falls away in the Hole. One level is generous for 2 rounds.", "effects": [ { "mood": "randomHole", "set": "generous", "rounds": 2 } ] },
+   { "id": "wreckshift","name": "The wreck shifts", "mood": "help",  "text": "The Pathfinder settles and opens a hold. +2 scrap, and the wreck is generous for 2 rounds.", "effects": [ { "supply": { "scrap": 2 } }, { "mood": "wreck", "set": "generous", "rounds": 2 } ] },
+   { "id": "warm",     "name": "A warm current",    "mood": "help",  "text": "The vents run hot. +2 energy, and the vents are generous for 2 rounds.", "effects": [ { "supply": { "energy": 2 } }, { "mood": "vents", "set": "generous", "rounds": 2 } ] },
+   { "id": "melt",     "name": "Meltwater",         "mood": "help",  "text": "The caves drip. +2 food.", "effects": [ { "supply": { "food": 2 } } ] },
+   { "id": "quiet",    "name": "Quiet ice",         "mood": "help",  "text": "The Aether settles into the ice. -3 Aether.", "effects": [ { "aether": -3 } ] },
+   { "id": "night",    "name": "The long night",    "mood": "calm",  "text": "Dark for weeks. Nothing changes. Everyone works.", "effects": [] },
+   { "id": "storm",    "name": "Ice storm",         "mood": "fight", "text": "Wind like knives. Surface sites are hostile next round.", "effects": [ { "mood": "surface", "set": "hostile", "rounds": 1 } ] },
+   { "id": "whiteout", "name": "Whiteout",          "mood": "fight", "text": "Nobody can see. The caves and the spire are closed next round.", "effects": [ { "mood": "caves", "set": "closed", "rounds": 1 }, { "mood": "spire", "set": "closed", "rounds": 1 } ] },
+   { "id": "tremor",   "name": "A tremor",          "mood": "fight", "text": "The Hole shudders. It loses a level unless the Hole Czar shores it up.", "effects": [ { "tremor": 1 } ] },
+   { "id": "gas",      "name": "A gas pocket",      "mood": "fight", "text": "The deepest level fills with gas. +2 Aether, and it is hostile for 2 rounds.", "effects": [ { "aether": 2 }, { "mood": "deepest", "set": "hostile", "rounds": 2 } ] },
+   { "id": "worms",    "name": "Ice worms",         "mood": "fight", "text": "Something long comes up through the ice at the colony. The garrison fights it.", "effects": [ { "raid": [2, 3] } ] },
+   { "id": "bloom",    "name": "Aether bloom",      "mood": "fight", "text": "The Hole glows. +3 Aether, but every Hole level is generous next round.", "effects": [ { "aether": 3 }, { "mood": "hole", "set": "generous", "rounds": 1 } ] },
+   { "id": "snap",     "name": "Cold snap",         "mood": "fight", "text": "The domes frost over inside. -2 food.", "effects": [ { "supply": { "food": -2 } } ] },
+   { "id": "crust",    "name": "Brittle crust",     "mood": "fight", "text": "The ice over the caves thins. The caves are hostile for 2 rounds.", "effects": [ { "mood": "caves", "set": "hostile", "rounds": 2 } ] }
+  ]
+ },
+ "bots": {
+  "_about": "Personalities from each layer's creed. risk: how much danger they accept; soldiers: how much they guard; deep: love of the Hole; spite: who they lean on; honest: does a Regulator take the penalty it caused; build: how keen an Architect is.",
+  "crown":   { "creed": "Tithe: surplus belongs above.",       "risk": 0.35, "soldiers": 0.8, "deep": 0.3, "spite": "warrens", "honest": 0.35, "build": 0.8 },
+  "midsole": { "creed": "Mercantile: every deal has a margin.", "risk": 0.5,  "soldiers": 0.5, "deep": 0.5, "spite": "leader",  "honest": 0.7,  "build": 0.7 },
+  "warrens": { "creed": "Compact: meet the quota.",             "risk": 0.65, "soldiers": 0.35,"deep": 0.8, "spite": "crown",   "honest": 0.6,  "build": 0.5 },
+  "abyss":   { "creed": "Null: take what reaches you.",         "risk": 0.75, "soldiers": 0.6, "deep": 0.7, "spite": "leader",  "honest": 0.3,  "build": 0.5 }
+ },
+ "angel": {
+  "forecastShown": "ANGEL's forecast for the next round: calm.",
+  "maskWhy": "A hard forecast slows the shifts and starts arguments over food. ANGEL judged the colony steadier not knowing.",
+  "overbuildShown": "The terraformers have published a schedule. Affected sites: under review.",
+  "overbuildWhy": "Naming the site early would have started a rush to strip it, and a fight over who stood where."
+ },
+ "guide": {
+  "_about": "The guided first round: one note per step the first time it comes up. {you} is your faction, {czar} the faction holding the seat.",
+  "start":   "Welcome to the colony. You are {you}. Each round has the same steps, and a Czar decides each one. Your seats are lit in the strip at the top.",
+  "slot":    "The Mission Czar deals missions onto the planet. Each faction has a slot (its color). If the mission in YOUR slot succeeds, you get +3 influence.",
+  "wake":    "Colonists wake from the cryo-stack. Each one still carries their layer's creed.",
+  "give":    "Each faction gets one colonist. Some creeds won't serve each other: Crown and Warrens never do.",
+  "works":   "The rest go to Public Works: food, scrap, or the garrison.",
+  "build":   "The Architect builds from three offers, paid from the Public Supply. Buildings need power.",
+  "post":    "Post an engineer to a building to control it: +1 influence every round it runs. Or keep the engineer for a mission.",
+  "purge":   "The Overseer may pull one engineer off a building, but only if that flips who controls it.",
+  "place":   "Now send people. Tap your people below, then tap a mission on the map. A mission succeeds if ANY one of its three needs is met.",
+  "roll":    "Each soldier rolls a die. Beat the threat and nobody is hurt. Lose and the soldiers fall, and civilians get hurt.",
+  "laser":   "The Hole Czar may fire the laser: deeper levels, richer missions, more Aether.",
+  "planet":  "Then the planet answers. Watch the Aether gauge: every 10 brings a disaster, and 40 ends the colony.",
+  "end":     "That's a round. The game ends when the cryo deck is empty. Most influence wins."
+ }
+}
