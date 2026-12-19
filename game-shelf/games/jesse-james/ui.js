@@ -1602,7 +1602,7 @@
     const g = st();
     if (step.fly === 'me') { const F = full(); if (F && F.secret) R.flyTo(F.secret.pos, 2.2); }
     if (step.fly === 'cloud' && g) R.home();
-    if ((step.fly === 'job' || step.fly === 'safe' || step.fly === 'exit') && g) { const id = spotStop(); if (id) R.flyTo(id, 1.8); }
+    if ((step.fly === 'job' || step.fly === 'safe' || step.fly === 'exit') && g) { const id = spotStop(); if (id) { R.flyTo(id, 1.8); t.flyUntil = Date.now() + 1200; } }
     clearInterval(S.spotT); if (step.fly) S.spotT = setInterval(() => { placeSpot(); placeCoach(); }, 200);
     box.querySelector('[data-skip]').onclick = () => { endTour(true); toast('Tour skipped. Replay it from the ☰ menu or How to play.'); };
     box.querySelector('[data-back]').onclick = () => { if (t.i > 0) { t.i--; renderTour(); } };
@@ -1633,7 +1633,10 @@
   function placeCoach() {
     const box = $('#coach'); if (box.classList.contains('hidden')) return;
     const tgt = document.querySelector('.coachHi'), sp = $('#coachSpot');
-    const hits = () => { const b = box.getBoundingClientRect(), over = r => r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; return (tgt && over(tgt.getBoundingClientRect())) || (!sp.classList.contains('hidden') && over(sp.getBoundingClientRect())); };
+    // (Dec 19) while the board flies to the step's stop the ring sweeps across the screen: it doesn't count until it lands,
+    // so the card never jumps back over its own target for a moment
+    const flying = S.tour && S.tour.flyUntil && Date.now() < S.tour.flyUntil;
+    const hits = () => { const b = box.getBoundingClientRect(), over = r => r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; return (tgt && over(tgt.getBoundingClientRect())) || (!flying && !sp.classList.contains('hidden') && over(sp.getBoundingClientRect())); };
     box.classList.remove('bottom', 'top'); box.scrollTop = 0;
     const act = S.tour && S.tour.steps[S.tour.i] && S.tour.steps[S.tour.i].wait === 'act';
     if (innerWidth <= 640) { if (act || hits()) { box.classList.add('top'); if (hits()) box.classList.remove('top'); } return; } // a phone: over the dock, or the top when that hides the target
