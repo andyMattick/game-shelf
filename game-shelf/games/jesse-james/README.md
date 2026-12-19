@@ -183,10 +183,10 @@ game (before 0.27 and 0.29)**; caught by a sprung trap in 5% of robberies (befor
 Legend 12% / Famous 27% / Clean 32% / Skin 30% (seeds 20000: 13 / 24 / 35 / 27; before: 0 / 1 / 9 / 90). Retuned: banks
 pay 2 (3), the reward is a horse ticket and one hot ride, Jesse's bot `ROB_W`, `ROB_C`, `AMBUSH_W` and `trapRisk`,
 personality aims. Gang v Gang (`node tests/gang-sim.js 100`, 400 games): the law wins **57%** (before 57%), 0 rule
-errors, 0 peeks; **5.7 jobs a game (before 3.6), 79% by one rider and 21% by two**; 0.6 traps sprung a game, every one
-catching part of a crew at most; gang wins rank Legend 18% / Famous 31% / Clean 36% / Whisker 15% (before 8 / 22 / 32 /
-38). With the job luck on (`gang-luck-sim.js ../ 400 11`): see the Tests run below. Rival gangs: `gang-rivals.js 120`
-law 38% (before 34%), `rival-split-sim.js 200` law 34% (before 39%). Retuned: `JOB_BAGS`, `GANG_STASH` 7 and
+errors, 0 peeks; **5.9 jobs a game (before 3.6), 79% by one rider and 21% by two**; 0.6 traps sprung a game, every one
+catching part of a crew at most; gang wins rank Legend 18% / Famous 31% / Clean 36% / Whisker 14% (before 8 / 22 / 32 /
+38). With the job luck on (`gang-luck-sim.js ../ 400 11`): gang 41% (before 43%), 0 errors. Rival gangs:
+`gang-rivals.js 120` law 37% (before 34%), `rival-split-sim.js 200` law 33% (before 39%; run-to-run noise about ±3). Retuned: `JOB_BAGS`, `GANG_STASH` 7 and
 `RIVAL_STASH` 8 (a leader waits for a bigger stash before heading out), the gang bot's trap guess.
 
 **Dec 18, with Andy's Dec 18 rules** (`node tests/sim.js 1200 9000` and `1200 20000`, 2,400 all-bot games, 0 rule

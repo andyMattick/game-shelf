@@ -71,7 +71,7 @@
   }
   function jailNews(e, v) {
     const out = [];
-    for (const x of e.jailed || []) out.push(`🔒 ${v.gang[x.r].name} is locked up in the ${STOP[x.at].name} jail${x.jesse ? '. Jesse James is behind bars!' : ''}`);
+    for (const x of e.jailed || []) out.push(`🔒 ${v.gang[x.r].name} is locked up in the ${STOP[x.at].name} jail${x.jesse ? (/Jesse/.test(v.gang[x.r].name) ? '. The law has Jesse James at last!' : '. Jesse James is behind bars!') : ''}`);
     for (const b of e.brk || []) out.push(b.ok ? `🔓 Jailbreak at ${STOP[b.at].name}: ${names(v, b.freed)} broke out` : `🔒 A jailbreak at ${STOP[b.at].name} was beaten off${b.caught && b.caught.length ? `: ${names(v, b.caught)} locked up` : ''}`);
     for (const x of e.released || []) out.push(`🚪 ${v.gang[x.r].name} served the time and walked out of the ${STOP[x.at].name} jail`);
     return out;

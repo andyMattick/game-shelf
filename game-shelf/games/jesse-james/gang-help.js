@@ -71,7 +71,7 @@
   }
   function jailNews(e, v) {
     const out = [];
-    for (const x of e.jailed || []) out.push(`🔒 ${v.gang[x.r].name} is locked up in the ${STOP[x.at].name} jail${x.jesse ? '. Jesse James is behind bars!' : ''}`);
+    for (const x of e.jailed || []) out.push(`🔒 ${v.gang[x.r].name} is locked up in the ${STOP[x.at].name} jail${x.jesse ? (/Jesse/.test(v.gang[x.r].name) ? '. The law has Jesse James at last!' : '. Jesse James is behind bars!') : ''}`);
     for (const b of e.brk || []) out.push(b.ok ? `🔓 Jailbreak at ${STOP[b.at].name}: ${names(v, b.freed)} broke out` : `🔒 A jailbreak at ${STOP[b.at].name} was beaten off${b.caught && b.caught.length ? `: ${names(v, b.caught)} locked up` : ''}`);
     for (const x of e.released || []) out.push(`🚪 ${v.gang[x.r].name} served the time and walked out of the ${STOP[x.at].name} jail`);
     return out;
@@ -361,10 +361,10 @@
     const bits = [`Round ${e.slot}: the gang rode ${kinds || 'nowhere'}`];
     if (e.away) bits.push(`${e.away} slipped off the map`);
     out.text = side === 'j' ? null : bits.join('. ');
-    if (e.robs.length) { const rw = v.opts.reward; for (const x of e.robs) for (const i of lawIdx(v)) for (const k of ['h', 's', 't']) if (rw[k]) out.d.push({ pi: i, k, n: rw[k] }); }
+    if (e.robs.length) { const rw = v.opts.reward; for (const x of e.robs) if (x.luck !== 'off') for (const i of lawIdx(v)) for (const k of ['h', 's', 't']) if (rw[k]) out.d.push({ pi: i, k, n: rw[k] }); }
     return out;
   }
-  function robFlow(x, v) { const rw = v.opts.reward, gifts = ['h', 's', 't'].filter(k => rw[k]).map(k => `+${rw[k]} ${WORD[k]}`).join(', '); return `Telegraph! ${cap(jobName(G.jobAt(v, x.stop)))} was robbed by ${x.who && x.who.length ? names(v, x.who) : x.crew}: ${plural(x.bags, 'bag')} taken${x.full != null && x.bags !== x.full ? ` (${x.bags > x.full ? 'a payroll day' : x.bags ? 'a thin haul' : 'nothing in it'})` : ''}${x.jailed ? `, and ${x.jailed} of them ${x.jailed === 1 ? 'was' : 'were'} jailed on the spot` : ''}. Reward posted: every lawman ${gifts} ticket`; }
+  function robFlow(x, v) { const rw = v.opts.reward, gifts = ['h', 's', 't'].filter(k => rw[k]).map(k => `+${rw[k]} ${WORD[k]}`).join(', '); return `Telegraph! ${cap(jobName(G.jobAt(v, x.stop)))} was robbed by ${x.who && x.who.length ? names(v, x.who) : x.crew}: ${plural(x.bags, 'bag')} taken${x.luck === 'off' ? ' (the town marshal drove them off)' : x.full != null && x.bags !== x.full ? ` (${x.bags > x.full ? 'a payroll day' : x.bags ? 'a thin haul' : 'nothing in it'})` : ''}${x.cops ? `. Officers sprang a trap there` : ''}${x.jailed ? `, and ${x.jailed} of them ${x.jailed === 1 ? 'was' : 'were'} caught and jailed${x.crew - x.jailed > 0 ? ' (the rest got away)' : ''}` : ''}${x.luck === 'off' ? '. Nothing taken, so no reward' : `. Reward posted: every lawman ${gifts} ticket`}`; }
   function lawFlow(e, v, side, before) {
     if (e.tk === 'w') return { text: null, d: [] };
     const p = v.pieces[e.piece], a = before ? before.tk[e.piece][e.tk] : p.tickets[e.tk] + 1;

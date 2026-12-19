@@ -939,7 +939,9 @@
         }
         ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
         let y0 = top[1] - h - 2; for (let k = 0; k < 4 && !free(mid[0] - w / 2, y0, mid[0] + w / 2, y0 + h); k++) y0 -= h + 2;
-        tagsOut.push({ i, name, x: mid[0] - w / 2, y: y0, w, h, cx: mid[0] });
+        // (Dec 19) a rider's tag never hangs off the map's edge half cut ("e", "Hal"): it slides in while he is on screen
+        if (mid[0] < 0 || mid[0] > vw) continue; const tx = clamp(mid[0] - w / 2, 3, Math.max(3, vw - w - 3)); y0 = Math.max(3, y0);
+        tagsOut.push({ i, name, x: tx, y: y0, w, h, cx: tx + w / 2 });
       }
       // back trails (Andy, Dec 18): the outlaw's own secret trails to the 3 towns nearest him, dotted in ink, with a 🌲 and
       // the town's name; drawn only on an outlaw's screen (the posse never sees one)
