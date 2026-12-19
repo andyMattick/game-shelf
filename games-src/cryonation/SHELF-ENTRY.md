@@ -3,7 +3,7 @@
 Folder: `sh game-shelf/tools/add-game.sh games-src/cryonation cryonation cn` (from the repo root, run inside
 `game-shelf/`: `cd game-shelf && sh tools/add-game.sh ../games-src/cryonation cryonation cn`), and `cover.jpg` to
 `covers/cryonation.jpg`. **Then add the score pad line by hand** (add-game.sh looks for `ui.js`; the Colony's
-script is `colony-ui.js`): `sed -i 's#<script src="colony-ui.js?v=2"></script>#&\n<script src="../../arcade-report.js?v=2"></script>#' games/cryonation/index.html`.
+script is `colony-ui.js`): `sed -i 's#<script src="colony-ui.js?v=3"></script>#&\n<script src="../../arcade-report.js?v=2"></script>#' games/cryonation/index.html`.
 
 ## games.js entry
 
@@ -29,5 +29,5 @@ Suggested commit line (Dec 19): `CryoNation: the Colony, Andy's board game on to
 ## Notes
 
 Prefix `cn`; no online rooms. Saves: `arcade:save:cn` (the Colony's whole state, 60 to 130 KB) after every decision and
-every 10 s; the stack slice (`stack.html`) saves apart as `arcade:save:cnstack`. Settings: `cn:sound`, `cn:guide`, `cn:fast` (and the slice's `cn:tour`). The game posts `arcade:result` with
+every 10 s; the stack slice (`stack.html`) saves apart as `arcade:save:cnstack`. Settings: `cn:sound`, `cn:guide`, `cn:speed` (1, 2 or 4; the old `cn:fast` still reads as 2×) (and the slice's `cn:tour`). The game posts `arcade:result` with
 `game: 'cryonation'`, `mode: 'bots'` when a session ends. No fonts or files are fetched.

@@ -7,6 +7,22 @@ different locations to utilize the resources of the planet while the planet is f
 pasted his rules (generic soldiers, Czars, the 11-step round, laser and Aether). The Colony is that game; the stack
 simulation below runs underneath it. **Each call below fills a gap or settles an ambiguity; please review.**
 
+### The top-down map and Public Works (Dec 19, later)
+
+Andy, Dec 19: "the bite of cryo should be top down on the planet watching your people go to and from and sending them
+to work", and a rule change: Public Works give +1 every round while colonists stay assigned, not once.
+
+| # | Call | Why |
+|---|---|---|
+| T1 | The main view is a top-down chart (1500 x 1000 world units) drawn with Canvas 2D: the ground once into an offscreen canvas, people and effects each frame. The side-view cutaway (`colony-art.js`) is gone; the title shows the same chart with a few people at work. | Andy's brief; Canvas 2D keeps about 60 walkers smooth on a phone (map-sites.js times it). |
+| T2 | People are presentation only: every frame's figures come from the state (colonist states, soldier counts, the garrison), and they walk along fixed trails when their place changes. Soldiers are counts in the rules, so up to 8 at a place are drawn as figures, matched to their old place so they walk rather than pop. | The engine stays DOM-free and deterministic; walking can never change a result. |
+| T3 | Tap a site to send people: one mission there opens it; two show a choice. Dragging a person onto a site picks them for its mission; Send still confirms (one group a turn). | A drop that ended your turn would surprise; the Send button says what will happen. |
+| T4 | The Warden's Public Works choice is made by tapping the Food Plants, Ship Salvage or Training on the map (the list stays below). | "Sending them to work". |
+| T5 | Dice roll beside the site; disasters, the planet's cards, removals and ANGEL's records still get a card, now in the panel, while the map plays the effect. One caption at a time over the map tells what just happened; what follows a roll waits for its dice. | Brief 12: one message at a time, nothing over the people. |
+| T6 | Speed 1×, 2×, 4× (the menu's old Fast bots): walking, the bots' beat, captions and dice all scale. The bots wait for walkers to arrive (at most 3.5 s at 1×). | Watching shouldn't drag. |
+| T7 | On a phone at the whole-map view, places with nothing on them are named on the chart itself (14 px, inked) and only places with missions, a mood, your choice or the Hole get a tag. Zoomed in, every place gets a tag; level buttons appear on the Hole's terraces. | Ten tags covered a third of a 390 px map. |
+| T8 | Public Works pay every round while their colonists stay (`works.everyRound: true`); nothing is paid when they are assigned. To keep food a real lever the colony now eats 1 food per 3 people (`food.peoplePerFood` 8 → 3) and the Ark gives 2 (`food.ark` 3 → 2). The bots staff the Food Plants by a 3-round food forecast. The Warrens' Quota from the Hole went 2 → 3 (Warrens won 8% of bot games after the change). | Andy's rule; with the old numbers food climbed past 100 by round 10. Sim: food stays about 10 to 17, no famines, wins Crown 33 / Midsole 27 / Warrens 20 / Abyss 20. |
+
 ### Merging the rules with the world
 
 | # | Call | Why |
@@ -17,7 +33,7 @@ simulation below runs underneath it. **Each call below fills a gap or settles an
 | C4 | Colonists carry their layer's creed **at the moment they wake**, from the stack. A creed "opposes" a faction when the stack's compatibility is 0.2 or lower; own-layer colonists always serve. At the start only Tithe and Compact oppose (Crown and Warrens); schisms add or remove opposition. | Gives the Warden rule teeth from round 1 and lets the stack change it. |
 | C5 | An engineer's **layer** controls a building, not whoever posted them. Control = most engineers there (2 seats); a tie goes to the first posted. | Andy: Engineers "determine faction control"; the brief: use creed for control. |
 | C6 | Overseer: may pull one engineer, **only from a shared building** (2 engineers), never one posted this round. Removed if the same faction still controls it. | Without this the Overseer stripped one rival's building every round and decided the game (bot sims swung 11% to 73%). |
-| C7 | "Players receive one colonist each"; the rest go to Public Works and give **+1 once** (Food Plants: food, Ship Salvage: scrap, Military Training: one garrison soldier). `works.everyRound` in data turns them into steady producers. | Andy's text says +1. |
+| C7 | "Players receive one colonist each"; the rest go to Public Works (Food Plants: food, Ship Salvage: scrap, Military Training: one garrison soldier). First version: +1 once. **Since Dec 19 (Andy): +1 every round while they stay** (T8 above); `works.everyRound: false` gives the first rule back. | Andy's text said +1; he then asked for every round. |
 | C8 | Waking costs 1 food per 2 colonists (the Cryo Annex makes 2 free). Fewer than 4 woken removes the Provisioner unless fewer than 4 are left in the deck. | Andy gave a maximum but no cost; food makes the removal a real risk. |
 | C9 | Mission Selection fills **empty** slots each round; missions stay until resolved. A slot whose mission failed stays dark for one round ("removed, not replaced"). Successes are replaced next round. | Andy's "draws 4" and "failed missions are not replaced" read together. |
 | C10 | A mission with nobody on it simply waits. Only missions with people are rolled. | "Missions stay until completed or failed." |
@@ -57,7 +73,7 @@ simulation below runs underneath it. **Each call below fills a gap or settles an
 
 ### Questions for Andy
 
-1. Public Works: +1 once (as written) or every round? Every round made food meaningless; once makes it a crunch.
+1. ~~Public Works: once or every round?~~ Every round (Andy, Dec 19; see T8). New question: Ship Salvage now piles scrap up late in the game; cap the crew, or add a scrap sink?
 2. Should Czars earn something for holding a seat, or is the power enough?
 3. Should failed surface missions also shake the Hole, or only failed Hole missions?
 4. Is one colonist per faction per round right? Hands stay small (1 to 4 people), so most missions need two factions.

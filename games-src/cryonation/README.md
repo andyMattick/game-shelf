@@ -11,6 +11,16 @@ world the colony lives in: colonists wake carrying their layer's creed, a schism
 who will serve whom, ANGEL freezes pods and forecasts the planet (not always honestly), and the Overbuild glasses a
 surface site. The stack slice on its own is still playable at `stack.html` ("The stack underneath" on the title).
 
+**The planet from above** (Andy, Dec 19: "the bite of cryo should be top down on the planet watching your people go
+to and from and sending them to work"): the main view is a top-down chart of the planet. The colony and its cryo vault
+sit in the middle; the Wreck, Ship Salvage, Training, the Mirrors, the Spire, the Ice Caves, the Food Plants, the Vents
+and the Hole's terraced pit lie out on the ice, joined by trails. Every colonist and soldier is a little figure, tinted
+by the faction they serve and shaped by what they are (hooded miners, engineers in yellow hard hats, soldiers in
+helmets). Woken colonists come out of the vault; people you send walk out along the trail (a dotted line shows where),
+work there, and walk home; the hurt go to the hospital. Tap a site (or drag one of your people onto it) to send them.
+Dice roll beside the site; disasters, the planet's finds, Aether haze and the Overbuild's glassing happen on the map,
+told one caption at a time. Drag to pan, pinch or wheel to zoom, ⌖ to see it all, and 1×/2×/4× speeds up the others.
+
 Decisions and Andy's rules are in `DECISIONS.md`; the Steam porting notes are in `HANDOFF-STEAM.md`.
 
 ## Play
@@ -55,8 +65,10 @@ data/*.json       the stack's data (doctrines, layers, ANGEL, worms, Overbuild, 
 cn-colony.js      the Colony engine: newGame, the round as a chain of steps, choices, apply, removals, view
 cn-colony-bots.js four bots with personalities from their creeds; they read only what every seat can see
 cn-core.js ...    the stack simulation (unchanged rules), run underneath as st.world, ten cycles a round
-colony-art.js     the planet map, painted in code (art direction at the top of the file)
-colony-ui.js      the Colony screen;  ui.js + cn-art.js: the stack slice (stack.html)
+colony-map.js     the planet from above, painted in code (art direction at the top), and the walking people
+                  (presentation only: positions come from the state; walking never touches the rules)
+colony-ui.js      the Colony screen: camera, site taps and drags, captions, dice at the site, speed;
+                  ui.js + cn-art.js: the stack slice (stack.html)
 api.js            GAME_API (the Colony) and GAME_API.stack (the slice)
 ```
 
@@ -68,28 +80,34 @@ api.js            GAME_API (the Colony) and GAME_API.stack (the slice)
 | `node tests/colony-sim.js 500 --strict` | 500 all-bot games; the numbers below. |
 | `node tests/colony-nopeek.js` | Bots' choices don't change when the decks, the next planet card, hidden deep danger and ANGEL's withheld records are shuffled. |
 | `… tests/smoke.js`, `save-test.js`, `ux.js` | Phone run through the guided round by tapping; kill and Continue; the panel always says whose step it is. |
-| `… tests/colony-shots.js [dir] [phone,land,desk]` | Plays as a first-time player and saves the screenshots. |
+| `… tests/map-sites.js` | At 390x664 and 844x390 (touch): every mission the engine offers at your send step can be tapped on the map (44 px, on screen, not covered) and opens with a Send button on screen; name tags 14 px+ and inside the map; dragging a person onto a site picks them; the Warden taps the Food Plants; about 60 people walking keep frames smooth. |
+| `… tests/colony-shots.js [dir] [phone,land,desk]` | Plays as a first-time player on the map and saves the screenshots (`.review-shots/cryo-topdown/`). |
 | `node tests/rules.js`, `sim.js`, `nopeek.js`, `stack-*.js` | The stack slice's own tests (unchanged rules). |
 
-### Colony sim (500 all-bot games, Dec 19)
+### Colony sim (500 all-bot games, Dec 19, with Public Works every round)
 
 | | |
 |---|---|
 | Game length | 10.9 rounds on average (9 to 16), about 236 decisions, 53 of them one faction's |
-| Wins | Crown 37%, Midsole 30%, Abyss 23%, Warrens 10%; average winning margin 5 influence |
-| How games end | Cryo deck empty 92%, charter (16 rounds) 3%, Aether collapse 2.4%, famine 2.8% |
-| Disasters | 2.1 a game (Aether lines and famine); the planet fights 5.4 times and helps 4.8 |
-| Czar removals | 2.7 a game (87% of games have one): Security 0.70, Provisioner 0.71, Warden 0.55, Hole 0.39, Mission 0.35, Grid 0.02, Regulator 0.01, Architect and Overseer about 0 (bots avoid them; a person can fall into them) |
-| Missions | 18.5 succeed and 5.0 fail a game (79%); 6.4 hurt and 1.6 lost; the laser fires 3.6 times; the Hole ends 3 deep |
+| Wins | Crown 33%, Midsole 27%, Warrens 20%, Abyss 20%; average winning margin 5 influence |
+| How games end | Cryo deck empty 95%, charter (16 rounds) 2%, Aether collapse 2.8%, famine 0% |
+| Disasters | 2.0 a game (Aether lines); the planet fights 5.4 times and helps 4.8 |
+| Czar removals | 2.7 a game (86% of games have one): Security 0.68, Provisioner 0.68, Warden 0.56, Hole 0.39, Mission 0.34, Grid 0.02, Regulator 0.01, Architect and Overseer about 0 (bots avoid them; a person can fall into them) |
+| Missions | 18.2 succeed and 5.0 fail a game (79%); 6.4 hurt and 1.6 lost; the laser fires 3.4 times; the Hole ends 2.8 deep |
+| Food | With Public Works paying every round the colony eats 1 food per 3 people (was 8) and the Ark gives 2 (was 3); the Supply holds about 10 to 17 food through the game instead of climbing past 100. Famine no longer happens to bots. |
 | The stack | 1.4 schisms a game; the Overbuild strikes in every game (end of round 9) |
 
 ## Still weak
 
-- **Balance between bots is uneven:** the Warrens win 10%, the Crown 37%. The Crown's three seats and the Tithe help it;
-  the Warrens' engineers are few. A person playing changes this a lot; it needs human games, not more bot tuning.
+- **Balance between bots** is closer after the Dec 19 retune (Crown 33%, Warrens 20%), but the Crown still leads. A
+  person playing changes this a lot; it needs human games, not more bot tuning.
+- **Scrap piles up** in the Public Supply late in a game now that Ship Salvage pays every round (40+ by round 9): it
+  never runs short for building. A sink (or a cap on the salvage crew) is a question for Andy.
+- **The phone map is small at the whole-map view** (390 px wide): names of quiet places are inked on the chart and only
+  places with something on them get a tag; pinch to zoom for the people. Tags can still sit over part of a site.
+- **No fresh-eyes reviewer** has seen the new map yet (brief 12: the lead's step).
 - **Grid Marshal, Aether Regulator, Architect and Overseer removals almost never happen to bots** (they play safe).
   They do happen to people (the playthrough lost the Architect seat). Fine as design, but the sims can't show them.
-- **The colony art is 2D canvas** with no zoom; on a phone the map is small while you decide (the panel takes 62%).
 - **Bots decide by simple rules**, not lookahead; the Mission Czar bot is greedy with its own slot.
 - **No online play** yet, and no pass-and-play: one person against three bots.
 - **The stack's depth (worms, envoys, backing a schism) is not playable from the Colony;** it is in `stack.html`.

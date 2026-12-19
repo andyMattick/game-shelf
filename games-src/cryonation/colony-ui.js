@@ -811,7 +811,7 @@
       <button class="btn opt" id="mInf"><span class="t">Influence: how to win</span></button>
       <button class="btn opt" id="mStack"><span class="t">The stack underneath</span><span class="c">Creeds, schisms, ANGEL, the Overbuild</span></button>
       <button class="btn opt" id="mLog"><span class="t">What happened</span><span class="c">The round log</span></button>
-      <button class="btn opt" id="mFast"><span class="t">Speed: ${U.speed}×</span><span class="c">How fast the others' turns and the walking go. Tap to switch (1×, 2×, 4×)</span></button>
+      <button class="btn opt" id="mFast"><span class="t">Speed (fast bots): ${U.speed}×</span><span class="c">How fast the others' turns and the walking go. Tap to switch (1×, 2×, 4×)</span></button>
       <button class="btn opt" id="mSnd"><span class="t">Sound: ${Snd.on ? 'on' : 'off'}</span></button>
       <button class="btn opt" id="mQuit"><span class="t">Save and quit</span><span class="c">Continue later from the title screen</span></button></div>`,
       on: { mRes: closeModal, mHow: () => { closeModal(); howTo(); }, mInf: () => { closeModal(); influenceSheet(me()); }, mStack: () => { closeModal(); stackSheet(); }, mLog: () => { closeModal(); logSheet(); },

@@ -201,17 +201,17 @@
  "guide": {
   "_about": "The guided first round: one note per step the first time it comes up. {you} is your faction, {czar} the faction holding the seat.",
   "start":   "Welcome to the colony. You are {you}. Each round has the same steps, and a Czar decides each one. Your seats are lit in the strip at the top.",
-  "slot":    "The Mission Czar deals missions onto the planet. Each faction has a slot (its color). If the mission in YOUR slot succeeds, you get +2 influence.",
-  "wake":    "Colonists wake from the cryo-stack. Each one still carries their layer's creed.",
-  "give":    "Each faction gets one colonist. Some creeds won't serve each other: Crown and Warrens never do.",
-  "works":   "The rest go to Public Works: food, scrap, or the garrison.",
+  "slot":    "The Mission Czar deals missions out onto the planet: watch the tags appear by the sites, edged in the colour of the faction whose slot it is. If the mission in YOUR slot succeeds, you get +2 influence.",
+  "wake":    "Colonists wake from the cryo vault in the middle of the colony: watch them step out. Each one still carries their layer's creed.",
+  "give":    "Each faction gets one colonist, who walks to that faction's quarter. Some creeds won't serve each other: Crown and Warrens never do.",
+  "works":   "The rest walk out to Public Works: the Food Plants (+1 food each, every round they stay), Ship Salvage (+1 scrap each, every round) or Training (garrison soldiers).",
   "build":   "The Architect builds from three offers, paid from the Public Supply. Buildings need power.",
   "post":    "Post an engineer to a building to control it: +1 influence every round it runs. Or keep the engineer for a mission.",
   "purge":   "The Overseer may pull one engineer off a building, but only if that flips who controls it.",
-  "place":   "Now send people. Tap your people below, then tap a mission on the map. A mission succeeds if ANY one of its three needs is met.",
-  "roll":    "Each soldier rolls a die. Beat the threat and nobody is hurt. Lose and the soldiers fall, and civilians get hurt.",
-  "laser":   "The Hole Czar may fire the laser: deeper levels, richer missions, more Aether.",
-  "planet":  "Then the planet answers. Watch the Aether gauge: every 10 brings a disaster, and 40 ends the colony.",
+  "place":   "Now send people. Tap a glowing site on the map (or drag one of your people onto it), check who goes, and tap Send: they walk out along the trail and work there. A mission succeeds if ANY one of its three needs is met.",
+  "roll":    "The dice are rolled at the site, on the map. Each soldier rolls a die. Beat the threat and nobody is hurt. Lose and the soldiers fall, and civilians get hurt (they walk to the hospital).",
+  "laser":   "The Hole Czar may fire the laser down the pit: a new terrace opens, with richer missions and more Aether.",
+  "planet":  "Then the planet answers, on the map: gold where it gives, red where it fights. Watch the Aether gauge and the violet haze: every 10 brings a disaster, and 40 ends the colony.",
   "end":     "That's a round. The game ends when the cryo deck is empty. Most influence wins."
  }
 }
