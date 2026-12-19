@@ -331,7 +331,7 @@
     const b = { iid: 'b' + (st.nextId++), def: id, eng: [], on: true, off: 0, built: st.round };
     st.buildings.push(b); st.stats.built++;
     st.ph.offer.splice(st.ph.offer.indexOf(id), 1); st.ph.built++;
-    log(st, 'build', `${fname(czar(st, 'architect'))}, the Architect, builds a ${d.name}. ${d.text}`, { fac: czar(st, 'architect') });
+    log(st, 'build', `${fname(czar(st, 'architect'))}, the Architect, builds ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name}. ${d.text}`, { fac: czar(st, 'architect') });
     fx(st, { fx: 'build', b: b.iid, def: id });
   }
   function demolish(st, b, why) {
@@ -922,7 +922,7 @@
       }
       case 'build': {
         const d = bdef(a.id);
-        if (d.risky && czar(st, 'aether') !== seat) { ph.asking = a.id; log(st, 'build', `${fname(seat)} wants a ${d.name}. It is risky: ${fname(czar(st, 'aether'))}, the Aether Regulator, must approve.`); }
+        if (d.risky && czar(st, 'aether') !== seat) { ph.asking = a.id; log(st, 'build', `${fname(seat)} wants ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name}. It is risky: ${fname(czar(st, 'aether'))}, the Aether Regulator, must approve.`); }
         else build(st, a.id);
         break;
       }

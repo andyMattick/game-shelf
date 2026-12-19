@@ -164,7 +164,7 @@
     return { time: t, depth: st.hole.depth, glassed, moods, aether: st.aether, terra, frozen, lit, hint, sel: U.selSite,
       obTarget: ob.revealed && !ob.struck ? C.obSite(ob) : null,
       buildings: st.buildings.map((b, i) => ({ pos: CM.domePos(i), on: C.bOn(st, b), ctl: C.controller(st, b), def: b.def, fresh: U.fresh && U.fresh[b.iid] })),
-      crowd: U.crowd, fx: U.mfx, laser: U.laser, flash: U.flash };
+      crowd: U.crowd, fx: U.mfx, laser: U.laser, flash: U.flash, names: U.inked || [] };
   }
   let lastT = 0;
   function loop(ts) {
@@ -201,14 +201,17 @@
     const keys = ['wreck', 'salvage', 'training', 'heliostat', 'spire', 'caves', 'colony', 'food', 'vents', 'hole'];
     let h = '';
     const tags = { generous: ' ✦', hostile: ' ⚠', closed: ' · shut', glassed: ' · glass' };
+    const tight = V.sc < 0.42 * 1.0; U.inked = [];
     for (const k of keys) {
       const I = siteInfo(st, k), canSend = placing && I.badges.some(b => b.open), canWork = working && WORKS[k];
       const live = canSend || canWork;
       h += `<button class="hit${live ? ' live' : ''}${U.selSite === k ? ' sel' : ''}" data-site="${k}" aria-label="${esc(I.label)}"></button>`;
+      // on a small map only places with something on them get a tag; the rest are named on the chart itself
+      if (tight && !live && !I.badges.length && U.selSite !== k && k !== 'hole' && (I.mood === 'calm' || I.mood === 'glassed')) { U.inked.push(k); continue; }
       h += `<button class="tag${live ? ' live' : ''}${U.selSite === k ? ' sel' : ''} md-${I.mood}" data-site="${k}" data-tag="${k}"><span class="pill"><b>${esc(I.label)}${tags[I.mood] || ''}</b>${I.sub ? `<small>${esc(I.sub)}</small>` : ''}${I.badges.length ? `<span class="bds">${I.badges.map(b => `<i class="bd${b.open ? '' : ' off'}" style="--c:${col(b.fac)}">${esc(b.text)}${b.n ? ` <u>${b.n}</u>` : ''}</i>`).join('')}</span>` : ''}</span></button>`;
     }
     if (U.cam.z >= 2.2) for (let i = 1; i <= st.hole.depth; i++) h += `<button class="hit lvl" data-site="hole${i}" aria-label="Level ${i}"></button>`;
-    const key = h + '|' + U.cam.z.toFixed(1);
+    const key = h + '|' + U.cam.z.toFixed(1) + '|' + V.sw + 'x' + V.sh;
     if (U.chipKey === key) return;
     U.chipKey = key; box.innerHTML = h; box.classList.toggle('tight', V.sc < 0.42);
     for (const b of box.querySelectorAll('[data-site]')) b.onclick = e => { e.stopPropagation(); if (now() < (U.noClickUntil || 0)) return; siteTap(b.dataset.site); };
@@ -221,25 +224,32 @@
     for (const id of ['cap', 'mapCtl']) { const el = $(id); if (el && el.offsetParent && el.offsetWidth) taken.push({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }); }
     const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     // the tap targets over the sites first
+    const offMap = s => s.x < -10 || s.y < -10 || s.x > V.sw + 10 || s.y > V.sh + 10; // zoomed in: places out of view have no tag
+    for (const el of box.querySelectorAll('[data-site]')) el.style.display = offMap(toScreen(SITES[el.dataset.site])) ? 'none' : '';
     for (const el of box.querySelectorAll('.hit')) {
       const p = SITES[el.dataset.site], s = toScreen(p), lvl = p.kind === 'level';
+      if (el.style.display === 'none') continue;
       const size = lvl ? 44 : clamp(p.r * 2 * V.sc * (p.kind === 'colony' || p.kind === 'hole' ? 0.85 : 1), 44, 200);
       el.style.width = el.style.height = size + 'px'; el.style.transform = `translate(${s.x - size / 2}px,${s.y - size / 2}px)`;
       if (!lvl) taken.push({ x: s.x - size / 2 + 6, y: s.y - size / 2 + 6, w: size - 12, h: size - 12 });
     }
+    for (const k of U.inked || []) { const r = CM.nameBox(k, V.sc), a = toScreen(r); taken.push({ x: a.x, y: a.y, w: r.w * V.sc, h: r.h * V.sc }); }
     // keep the middle of every site clear, so a tap there always reaches the site
     for (const el of box.querySelectorAll('.hit:not(.lvl)')) { const s = toScreen(SITES[el.dataset.site]); taken.push({ x: s.x - 12, y: s.y - 12, w: 24, h: 24 }); }
-    const tags = [...box.querySelectorAll('.tag')].sort((a, b) => (b.querySelectorAll('.bd').length - a.querySelectorAll('.bd').length));
+    const tags = [...box.querySelectorAll('.tag')].filter(el => el.style.display !== 'none').sort((a, b) => (b.querySelectorAll('.bd').length - a.querySelectorAll('.bd').length));
     for (const el of tags) {
       const pill = el.firstChild, p = SITES[el.dataset.site], s = toScreen(p), w = pill.offsetWidth + 4, h = pill.offsetHeight + 4, rr = Math.max(14, p.r * V.sc * (p.kind === 'colony' || p.kind === 'hole' ? 0.8 : 0.85));
       const th = el.offsetHeight, tw = el.offsetWidth;
-      const cands = [[s.x - w / 2, s.y + rr - 6], [s.x - w / 2, s.y - rr - h + 6], [s.x + rr - 4, s.y - h / 2], [s.x - rr - w + 4, s.y - h / 2], [s.x - w / 2, s.y + rr + 18], [s.x - w / 2, s.y - rr - h - 16]];
+      const cands = [[s.x - w / 2, s.y + rr - 6], [s.x - w / 2, s.y - rr - h + 6], [s.x + rr - 4, s.y - h / 2], [s.x - rr - w + 4, s.y - h / 2], [s.x + rr * 0.5, s.y + rr * 0.5], [s.x - rr * 0.5 - w, s.y + rr * 0.5], [s.x + rr * 0.5, s.y - rr * 0.5 - h], [s.x - rr * 0.5 - w, s.y - rr * 0.5 - h], [s.x - w / 2, s.y + rr + 18], [s.x - w / 2, s.y - rr - h - 16]];
+      const others = Object.keys(SITES).filter(k => SITES[k].kind !== 'level' && k !== el.dataset.site).map(k => toScreen(SITES[k]));
       let best = null, bo = 1e9;
       for (const [x0, y0] of cands) {
         const x = clamp(x0, 2, V.sw - w - 2), y = clamp(y0, 2, V.sh - h - 2), R = { x, y, w, h };
         let o = 0; for (const T of taken) if (hit(R, T)) o += Math.min(R.x + R.w, T.x + T.w) - Math.max(R.x, T.x) + (Math.min(R.y + R.h, T.y + T.h) - Math.max(R.y, T.y));
-        o += Math.abs(x - x0) + Math.abs(y - y0);
-        if (o < bo) { bo = o; best = R; if (!o) break; }
+        o = o * 3 + Math.abs(x - x0) + Math.abs(y - y0);
+        const tc = { x: x + w / 2, y: y + h / 2 }, dOwn = Math.hypot(tc.x - s.x, tc.y - s.y);
+        o += dOwn * 0.15; if (others.some(q => Math.hypot(tc.x - q.x, tc.y - q.y) < dOwn * 0.8)) o += 120; // a name nearer another site than its own misleads
+        if (o < bo) { bo = o; best = R; }
       }
       el.style.transform = `translate(${best.x + w / 2 - tw / 2}px,${best.y + h / 2 - th / 2}px)`; taken.push(best);
     }
@@ -307,7 +317,7 @@
     const who = st.step && st.step.who;
     $('facs').innerHTML = C.score(st).map(x => x.fac).sort((a, b) => FACS.indexOf(a) - FACS.indexOf(b)).map(f => {
       const seats = C.seatsOf(st, f).map(z => C.czarDef(z).icon).join('');
-      return `<button class="fc${f === me() ? ' you' : ''}" data-f="${f}" style="color:${col(f)}"><span class="n">${f === me() ? '★ ' : ''}${esc(fn(f))}</span><span class="v" style="color:var(--ink)">${st.f[f].inf}</span><span class="z">${seats || '·'}</span>${who === f ? '<i class="turn"></i>' : ''}</button>`;
+      return `<button class="fc${f === me() ? ' you' : ''}" data-f="${f}" style="color:${col(f)}"><span class="n">${f === me() ? '<span class="st">★ </span>' : ''}${esc(fn(f))}</span><span class="v" style="color:var(--ink)">${st.f[f].inf}</span><span class="z">${seats || '·'}</span>${who === f ? '<i class="turn"></i>' : ''}</button>`;
     }).join('');
     for (const b of $('facs').querySelectorAll('[data-f]')) b.onclick = () => influenceSheet(b.dataset.f);
   }
@@ -352,6 +362,7 @@
     renderTop(); renderNow(); renderBody(); renderChips();
     $('spd').textContent = U.speed + '×';
   }
+  U.render = render;
   const guideNote = (k, waitBtn) => `<div class="guide">${esc(X.guide[k].replace('{you}', FX[me()].name).replace('{czar}', ''))}${waitBtn ? '<div><button class="btn" id="gNext">Next</button></div>' : ''}</div>`;
   function guideKey(s) { return s.k === 'approve' ? null : s.k === 'soldiers' ? null : s.k === 'casualty' || s.k === 'reward' ? null : s.k; }
   function renderBody() {
@@ -561,13 +572,23 @@
     take(s2);
   }
   function take(s2) {
-    const before = U.st.nlog;
+    const before = U.st.nlog, byMe = U.st.step && U.st.step.who === me();
     U.st = s2;
     const fresh = s2.log.filter(l => l.n >= before);
     if (fresh.length) U.last = fresh[fresh.length - 1];
-    for (const l of fresh) if (l.kind !== 'roll' && l.kind !== 'pass' && l.kind !== 'upkeep' && l.kind !== 'influence') caption(l.text, l.big, l.fac);
+    if (byMe) { U.caps = U.caps.filter(c => c.big); if (U.cap && !U.cap.big) U.cap.until = 0; } // your own move is told at once
+    const nb = U.beats.length + (U.beat ? 1 : 0);
     handleFx(s2.fx);
-    syncCrowd(false);
+    // what follows a roll is told after its dice land, and people stay at the site until then
+    const dice = U.beats.filter(b => b.kind === 'dice' && !b.landed); let cur = null, di = 0;
+    for (const l of fresh) {
+      if (l.kind === 'roll') { cur = dice[di++] || null; continue; }
+      if (l.kind === 'pass' || l.kind === 'upkeep' || l.kind === 'influence') continue;
+      if (cur) (cur.after = cur.after || []).push(l); else caption(l.text, l.big, l.fac);
+    }
+    void nb;
+    if (U.beats.some(b => b.kind === 'dice') || (U.beat && U.beat.kind === 'dice' && !U.beat.landed)) { U.syncLater = true; const fr = U.beats.find(b => b.kind === 'dice') || U.beat; U.last = { text: `The dice are rolled at ${fr.raid ? 'the colony' : C.mdef(fr.e.def).name}…` }; }
+    else syncCrowd(false);
     saveNow();
     render(); pump();
   }
@@ -595,12 +616,12 @@
   function caption(text, big, fac) {
     if (!text) return;
     U.caps.push({ text, big, fac });
-    while (U.caps.length > 3) { const i = U.caps.findIndex(c => !c.big); U.caps.splice(i >= 0 ? i : 0, 1); }
+    while (U.caps.length > 5) { const i = U.caps.findIndex(c => !c.big); U.caps.splice(i >= 0 ? i : 0, 1); }
     if (!U.cap) nextCaption();
   }
   function nextCaption() {
     const c = U.caps.shift(), el = $('cap');
-    U.cap = c ? Object.assign({ until: now() + (c.big ? 2.6 : 1.7) / U.speed }, c) : null;
+    U.cap = c ? Object.assign({ until: now() + (c.big ? 2.4 : 1.4) / U.speed }, c) : null;
     if (!c) { el.classList.remove('on'); return; }
     el.innerHTML = `${c.fac ? `<i style="background:${col(c.fac)}"></i>` : ''}${esc(c.text)}`; el.classList.add('on'); el.classList.toggle('big', !!c.big);
   }
@@ -617,11 +638,12 @@
     if (b.start) b.start();
     if (b.kind === 'dice') showDice(b);
     if (b.text) caption(b.text, true, b.fac);
+    if (b.card && b.title && b.kind !== 'dice') { U.caps = []; caption((b.kicker ? b.kicker + ': ' : '') + b.title, true); if (U.cap) U.cap.until = 0; } // the card's news is the caption now
     render();
   }
   function closeBeat() { if (!U.beat) return; const b = U.beat; U.beat = null; if (b.done) b.done(); nextBeat(); }
   U.closeBeat = closeBeat;
-  U.skipBeats = () => { U.beats = []; U.beat = null; hideDice(); U.caps = []; nextCaption(); };
+  U.skipBeats = () => { U.beats = []; U.beat = null; hideDice(); U.caps = []; nextCaption(); if (U.syncLater) { U.syncLater = false; syncCrowd(false); } };
   function tickBeats(t) {
     tickCaption(t);
     const b = U.beat; if (!b) return;
@@ -656,6 +678,9 @@
     }
     el.querySelector('.dv').innerHTML = v;
     caption(cap, true, b.raid ? null : e.slot);
+    for (const l of b.after || []) caption(l.text, l.big, l.fac);
+    U.last = (b.after && b.after.length) ? b.after[b.after.length - 1] : { text: cap };
+    if (U.syncLater && !U.beats.some(x => x.kind === 'dice')) { U.syncLater = false; syncCrowd(false); }
     Snd.play(e.success || e.won ? 'reveal' : 'schism');
     addFx(e.success || e.won ? 'gold' : 'red', b.site, 1.6);
     placeDice(); render();
@@ -884,7 +909,7 @@
     queue({ kind: 'html', html: `<h2>${st.winner === me() ? 'Your faction leads the colony' : `${esc(FX[st.winner].name)} leads the colony`}</h2><p>${esc(why)} ${st.round} rounds.</p>
       <div class="bars">${sc.map(x => `<div class="b"><span style="color:${col(x.fac)};font-weight:700">${esc(fn(x.fac))}${x.fac === me() ? ' (you)' : ''}</span><i style="width:${Math.max(4, 100 * Math.max(0, x.inf) / max)}%;background:${col(x.fac)}"></i><b>${x.inf}</b></div>`).join('')}</div>
       <p class="small">You came ${['', 'first', 'second', 'third', 'fourth'][place]}. Your influence: ${Object.keys(names).filter(k => P[k]).map(k => `${names[k]} ${P[k] > 0 ? '+' : ''}${P[k]}`).join(', ')}.</p>
-      <p class="small">${S.missionsOk} missions succeeded and ${S.missionsFail} failed. ${S.hurt} hurt, ${S.killed} lost. ${S.disasters} disaster${S.disasters === 1 ? '' : 's'}; the planet fought back ${S.planetFights} times and gave ${S.planetHelps}. ${S.removals} Czar${S.removals === 1 ? '' : 's'} removed. The Hole reached ${st.hole.depth} levels.</p>
+      <p class="small">${S.missionsOk} missions succeeded and ${S.missionsFail} failed. ${S.hurt} hurt, ${S.killed} lost. ${S.disasters} disaster${S.disasters === 1 ? '' : 's'}; the planet fought back ${S.planetFights} times and gave ${S.planetHelps}. ${S.removals} Czar${S.removals === 1 ? '' : 's'} removed. The Hole reached ${st.hole.depth} level${st.hole.depth === 1 ? '' : 's'}.</p>
       <p class="small">${st.tsp.filter(r => r.revealed).length} things ANGEL held back were declassified.</p><p style="font-family:var(--serif);font-style:italic">Was ANGEL protecting you, or steering you?</p>
       <div class="mbtns"><button class="btn" id="eLog">What happened</button><button class="btn go" id="eDone">Back to the title</button></div>`,
       on: { eLog: () => { closeModal(); logSheet(); U.mq.push(U.lastEnd); }, eDone: () => { closeModal(); toTitle(); } } });

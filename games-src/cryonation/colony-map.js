@@ -429,6 +429,16 @@
   CP.walking = function () { return this.list.filter(f => f.path.length && !f.gone).length; };
   // draw every figure; px is the size of a figure in world units for this zoom (so it is never too small on screen)
   CP.draw = function (g, px, t) {
+    // where the walkers are headed: a dotted trail in their colour, so you can follow them out and home
+    const seenTrail = {};
+    g.lineWidth = px * 0.14; g.setLineDash([px * 0.3, px * 0.35]); g.lineCap = 'round';
+    for (const f of this.list) {
+      if (f.gone || f.path.length < 2) continue;
+      const end = f.path[f.path.length - 1], k = f.col + Math.round(end.x / 40) + ',' + Math.round(end.y / 40); if (seenTrail[k]) continue; seenTrail[k] = 1;
+      g.strokeStyle = f.col; g.globalAlpha = 0.75; g.beginPath(); g.moveTo(f.x, f.y); for (const q of f.path) g.lineTo(q.x, q.y); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = f.col; g.beginPath(); g.arc(end.x, end.y, px * 0.22, 0, TAU); g.fill();
+    }
+    g.setLineDash([]); g.globalAlpha = 1;
     const L = this.list.slice().sort((a, b) => a.y - b.y);
     for (const f of L) drawFig(g, f, px * (f.small && !f.path.length ? 0.78 : 1), t);
   };
@@ -512,6 +522,7 @@
     let shx = 0, shy = 0;
     for (const e of f.fx) if ((e.type === 'surge' || e.type === 'tremor' || e.type === 'collapse') && t - e.t0 < 1.2) { const a = (1.2 - (t - e.t0)) * 3; shx += Math.sin(t * 60) * a; shy += Math.cos(t * 53) * a; }
     g.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (ox + shx), dpr * (oy + shy));
+    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); // nothing spills off the chart
     const lay = staticLayer(view.layerScale || 1, f.depth, f.glassed);
     g.drawImage(lay, 0, 0, W, H);
     // dusk: a cool wash over the ice, so the colony lights carry
@@ -554,6 +565,11 @@
     // people
     const px = Math.max(26, 15 / sc); // never smaller than about 15 screen px
     f.crowd.draw(g, px, t);
+    // names inked on the chart (on a small map, for places with nothing on them right now): 14 px on screen, with a halo
+    if (f.names && f.names.length) {
+      g.font = `italic 700 ${15 / sc}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      for (const k of f.names) { const b = nameBox(k, sc); g.lineWidth = 4 / sc; g.strokeStyle = 'rgba(246,249,252,.95)'; g.strokeText(SITES[k].label, b.x + b.w / 2, b.y + b.h / 2); g.fillStyle = '#1b2a3a'; g.fillText(SITES[k].label, b.x + b.w / 2, b.y + b.h / 2); }
+    }
     // Aether haze: violet fog drifting over the ice, thicker by the Hole, more of it as the gauge climbs
     const ae = clamp(f.aether / 40, 0, 1), HZ = haze();
     if (ae > 0.08) {
@@ -575,6 +591,7 @@
     if (f.sel && SITES[f.sel]) { const p = SITES[f.sel]; g.strokeStyle = '#fff3c4'; g.lineWidth = 3 / sc + 2; g.setLineDash([8, 6]); g.lineDashOffset = -t * 16; g.beginPath(); g.arc(p.x, p.y, (p.kind === 'level' ? 28 : p.r) + 6, 0, TAU); g.stroke(); g.setLineDash([]); }
     // a disaster or the glassing: the whole chart flashes
     if (f.flash > 0) { g.fillStyle = `rgba(170,130,255,${f.flash * 0.3})`; g.fillRect(0, 0, W, H); }
+    g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
   };
   function drawVault(g, f, t) {
@@ -642,4 +659,11 @@
     else if (e.type === 'night') { g.fillStyle = `rgba(10,16,30,${fade * 0.45})`; g.fillRect(0, 0, W, H); }
   }
   M.drawFx = drawFx;
+  // where a site's inked name sits (world units): under its art, or beside it where the chart is crowded
+  const NAME_AT = { colony: [0, 1], salvage: [-0.15, 1.05], training: [0, 1.05], food: [0, 1.05], wreck: [0.1, 0.62], caves: [0, 1.0], heliostat: [0, 0.8], spire: [0, 1.15], vents: [1.05, -0.35], hole: [0, 1.0] };
+  function nameBox(k, sc) {
+    const p = SITES[k], a = NAME_AT[k] || [0, 1], h = 20 / sc, w = (SITES[k].label.length * 8.4 + 8) / sc;
+    return { x: p.x + a[0] * p.r - (a[0] > 0.5 ? 0 : w / 2), y: p.y + a[1] * p.r + 2 / sc, w, h };
+  }
+  M.nameBox = nameBox;
 })(window);
