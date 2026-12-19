@@ -1,0 +1,55 @@
+/* ===== DEAD RECKONING — the engine API (UNITY.md): plain data in, plain data out =====
+   A run is a seed, a few setup choices, and the list of choices made. Replaying the list rebuilds the run exactly. */
+const DRAPI = {
+  newGame(o) {
+    o = o || {};
+    rollRun(o.name || 'Survivor', o.bg || null, o.seed != null ? o.seed : null, { len: o.len || 'standard', legacy: o.legacy || null });
+    S.picks = [];
+    S.setup = { name: S.name, bg: S.bg, seed: S.seed, len: S.map.len, legacy: S.legacy };
+    startRun();
+    return S;
+  },
+  // the scene on screen, as data
+  scene() {
+    const sc = G.cur; if (!sc) return null;
+    return {
+      head: sc.head || '', title: sc.title || '', text: sc.text || '', hub: !!sc.hub, end: !!sc.end, id: sc.id || null, cat: sc.cat || null,
+      check: sc.check || null, delta: sc.delta || [], notes: sc.notes || [],
+      choices: sc.choices.map((c, i) => ({ i, t: c.t, sub: c.sub || '', grp: c.grp || '', place: c.place || null, quest: c.quest || null, who: c.who || null, cls: c.cls || '', card: c.card || null, off: disabled(c) || '' }))
+    };
+  },
+  apply(i) {
+    const sc = G.cur; if (!sc || !sc.choices[i] || disabled(sc.choices[i])) return false;
+    S.picks.push(i);
+    choose(i);
+    return true;
+  },
+  isOver() { return !!(S && S.over); },
+  result() {
+    if (!S || !S.over) return null;
+    const e = ENDINGS[S.ending] || {};
+    const won = e.cat === 'goal' || e.cat === 'settle' || e.cat === 'rare';
+    return { ending: S.ending, cat: e.cat || 'death', title: e.title || '', won, days: S.day, alive: S.crew.filter(c => !isDog(c)).length, lost: S.fallen.length, miles: Math.round(S.miles) };
+  },
+  // save = setup + picks; load = replay them
+  save() { return JSON.stringify({ v: 2, setup: S.setup, picks: S.picks }); },
+  load(str) {
+    const d = typeof str === 'string' ? JSON.parse(str) : str;
+    const ui = G.ui; G.ui = Object.assign({}, ui || {}, { render() {}, save() {}, onEnd() {} });
+    try {
+      DRAPI.newGame({ seed: d.setup.seed, name: d.setup.name, bg: d.setup.bg, len: d.setup.len, legacy: d.setup.legacy });
+      for (const i of d.picks) { if (!DRAPI.apply(i)) break; }
+    } finally { G.ui = ui; }
+    return S;
+  },
+  // what each person in the band looks like on their card
+  band() {
+    return [{ id: 0, you: true, name: S.name, role: (BACKGROUNDS.find(b => b.id === S.bg) || {}).n || '', hp: S.hp, hpMax: S.hpMax, mood: S.mind, sk: S.stats }]
+      .concat(S.crew.map(c => ({ id: c.id, name: c.name, role: c.roleN, age: c.age, hp: Math.max(0, c.hp), hpMax: c.hpMax, mood: c.mood, loy: c.loy, sk: c.sk, traits: c.traits, mem: c.mem || [], bond: c.bond ? { k: c.bond.k, with: (S.crew.find(x => x.id === c.bond.id) || {}).name } : null, bitten: !!(c.bite && !c.bite.hidden), dog: isDog(c) })));
+  },
+  supplies() {
+    const fN = foodNeed(), wN = waterNeed();
+    return { food: S.res.food, water: S.res.water, ammo: S.res.ammo, meds: S.res.meds, scrap: S.res.scrap, fuel: S.res.fuel, foodDays: Math.floor(S.res.food / Math.max(1, fN)), waterDays: Math.floor(S.res.water / Math.max(1, wN)), load: packLoad(), cap: carryCap() };
+  }
+};
+if (typeof module !== 'undefined') module.exports = DRAPI;
