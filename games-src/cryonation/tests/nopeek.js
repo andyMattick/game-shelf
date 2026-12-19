@@ -2,7 +2,8 @@
 // sessions, scramble what ANGEL withholds or the Midsole can't know (the Overbuild's target before it is named, the
 // truth behind every withheld TSP record, which colonists are what, the Relic Hive's plan, the game's dice) and check
 // the bot's move doesn't change.  node tests/nopeek.js
-const { API, CN } = require('../tools/load.cjs')();
+const { API: COLONY_API, CN } = require('../tools/load.cjs')();
+const API = COLONY_API.stack; // the stack slice on its own
 let n = 0, bad = 0;
 function scramble(st, salt) {
   const s2 = JSON.parse(JSON.stringify(st));

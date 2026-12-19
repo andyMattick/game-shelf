@@ -15,6 +15,7 @@
   "warrens": { "id": "quota",  "name": "The Quota",   "text": "+1 influence for each of your civilians who comes back from a successful mission, +2 from one in the Hole.", "perMiner": 1, "perHoleMiner": 2 },
   "abyss":   { "id": "null",   "name": "Null Hunger", "text": "Your Soldier cards give 3 soldiers instead of 2.", "extraSoldiers": 1 }
  },
+ "names": { "abyss": ["Tallow", "Silt", "Echo Varn", "Cinder", "Hush", "Wick of Seven", "Dross", "Ember Lane", "Lull", "Pale Orrin", "Grey Tamsin", "Low Kestrel", "Brine-Mother", "Small Hollis"] },
  "czars": [
   { "id": "provisioner", "name": "Provisioner-General", "short": "Provisioner", "icon": "🍽", "start": "crown",   "power": "Decides how many colonists wake each round. Every two cost 1 food.", "removal": "Removed if fewer colonists wake than there are factions (4)." },
   { "id": "warden",      "name": "Cryo-Warden",         "short": "Warden",      "icon": "🧊", "start": "crown",   "power": "Gives each faction one woken colonist; the rest go to Public Works.", "removal": "Removed if a faction gets no colonist because only ones who won't serve it are left." },

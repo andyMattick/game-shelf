@@ -87,11 +87,9 @@
       h += `<button class="mk${U.selM === m.iid ? ' sel' : ''}${placing && !U.selM && !closed ? ' hint' : ''}${closed ? ' closed' : ''}" data-m="${m.iid}" style="left:${Math.min(L.W - 30, Math.max(30, p.x))}px;top:${p.y}px;border-color:${col(m.fac)}" aria-label="${esc(d.name)}">
         <b>${t.deep ? '? ' : ''}${t.lo}–${t.hi}</b><small>${esc(X.specs[d.req.engineer].icon)} ${esc(fn(m.fac))}</small>${n ? `<span class="ppl">${n}</span>` : ''}</button>`;
     }
-    h += `<button id="colonyBtn" style="left:6px;bottom:6px">Colony ▸</button>`;
     if (box._h === h) return; // nothing changed: keep the same buttons, so a tap in flight still lands
     box._h = h; box.innerHTML = h;
     for (const b of box.querySelectorAll('[data-m]')) b.onclick = () => { selectMission(b.dataset.m); };
-    $('colonyBtn').onclick = colonySheet;
     spread([...box.querySelectorAll('.mk')].filter(b => !/^hole/.test(C.mdef(st.missions[b.dataset.m].def).site)));
   }
   // markers never sit on each other: push neighbours apart along the surface, and drop to a second row if needed
@@ -513,6 +511,7 @@
       <p class="small"><b>${ae.collapseAt}: the planet rejects the colony.</b> The game ends at once.</p><p class="small muted">ANGEL forecasts the planet's next card. It is not always honest about the hard ones.</p>`);
   }
   $('aeth').onclick = () => { if (U.st) aetherSheet(); };
+  $('colonyBtn').onclick = () => { if (U.st) colonySheet(); };
   function howTo() {
     sheet(`<h2>How to play</h2>
       <p>You lead one of four factions, one per layer of the cryo-stack, waking onto a frozen planet. <b>Most influence when the cryo deck runs out wins.</b> A game is about 10 rounds and 20 to 40 minutes.</p>
@@ -530,7 +529,7 @@
       <button class="btn opt" id="mInf"><span class="t">Influence: how to win</span></button>
       <button class="btn opt" id="mStack"><span class="t">The stack underneath</span><span class="c">Creeds, schisms, ANGEL, the Overbuild</span></button>
       <button class="btn opt" id="mLog"><span class="t">What happened</span><span class="c">The round log</span></button>
-      <button class="btn opt" id="mFast"><span class="t">Bots: ${U.fast ? 'fast' : 'normal speed'}</span><span class="c">Tap to switch</span></button>
+      <button class="btn opt" id="mFast"><span class="t">Fast bots: ${U.fast ? 'on' : 'off'}</span><span class="c">Tap to switch</span></button>
       <button class="btn opt" id="mSnd"><span class="t">Sound: ${Snd.on ? 'on' : 'off'}</span></button>
       <button class="btn opt" id="mQuit"><span class="t">Save and quit</span><span class="c">Continue later from the title screen</span></button></div>`,
       on: { mRes: closeModal, mHow: () => { closeModal(); howTo(); }, mInf: () => { closeModal(); influenceSheet(me()); }, mStack: () => { closeModal(); stackSheet(); }, mLog: () => { closeModal(); logSheet(); },

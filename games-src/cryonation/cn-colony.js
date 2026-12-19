@@ -45,7 +45,7 @@
   const docName = (st, d) => { const x = CN.doc(st.world, d); return x ? x.name : d; };
   C.docName = docName;
   // will this colonist serve that faction? Own layer always; otherwise their creed must not be opposed
-  const serves = (st, col, fac) => col.fac === fac || CN.compat(st.world, col.doctrine, doctrineOf(st, fac)) > X().rules.opposedAt;
+  const serves = (st, col, fac) => col.fac === fac || CN.compat(st.world, col.doctrine || doctrineOf(st, col.fac), doctrineOf(st, fac)) > X().rules.opposedAt;
   C.serves = serves;
   const colName = col => col.name;
   function roleText(col) {
@@ -181,6 +181,7 @@
     fx(st, { fx: 'removal', czar: id, from, to, reason });
   }
   C.removeCzar = removeCzar;
+  C._drawPlanet = st => drawPlanet(st); // for tests (variety)
 
   function addInf(st, fac, n, part) { st.f[fac].inf += n; st.f[fac].parts[part] = (st.f[fac].parts[part] || 0) + n; }
 
@@ -464,6 +465,7 @@
       cur.stage = 'reward';
     } else {
       st.stats.missionsFail++;
+      if (m.fac) st.dark[m.fac] = st.round + 1; // a failed mission is removed and not replaced next round
       cur.stage = 'stabilize';
     }
   }
