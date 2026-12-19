@@ -1,5 +1,11 @@
 /* ===== DEAD RECKONING — the engine API (UNITY.md): plain data in, plain data out =====
    A run is a seed, a few setup choices, and the list of choices made. Replaying the list rebuilds the run exactly. */
+// how each ending that isn't a death should count: a real win, a bittersweet survival, or a loss in disguise
+const ENDING_GRADE = {
+  bad: ['e_left_behind', 'e_pier', 'e_captive', 'f_mercy', 'f_toolate', 'c_ashes', 'c_placebo', 's_chorus', 's_static', 'w_open', 'w_ghost', 't_raid', 't_famine', 't_plague', 't_herd', 't_coup', 't_fire'],
+  bitter: ['e_fence', 'f_join', 'f_walkaway', 'c_changed', 'w_stolen', 't_wall', 't_iron', 'r_betrayer', 'x_walking', 'x_caravan', 'x_hermit']
+};
+function endingGrade(id, cat) { if (cat === 'death') return 'bad'; if (ENDING_GRADE.bad.includes(id)) return 'bad'; if (ENDING_GRADE.bitter.includes(id)) return 'bitter'; return 'good'; }
 const DRAPI = {
   newGame(o) {
     o = o || {};
@@ -28,8 +34,8 @@ const DRAPI = {
   result() {
     if (!S || !S.over) return null;
     const e = ENDINGS[S.ending] || {};
-    const won = e.cat === 'goal' || e.cat === 'settle' || e.cat === 'rare';
-    return { ending: S.ending, cat: e.cat || 'death', title: e.title || '', won, days: S.day, alive: S.crew.filter(c => !isDog(c)).length, lost: S.fallen.length, miles: Math.round(S.miles) };
+    const grade = endingGrade(S.ending, e.cat || 'death');
+    return { ending: S.ending, cat: e.cat || 'death', title: e.title || '', grade, won: grade === 'good', days: S.day, alive: S.crew.filter(c => !isDog(c)).length, lost: S.fallen.length, miles: Math.round(S.miles) };
   },
   // save = setup + picks; load = replay them
   save() { return JSON.stringify({ v: 2, setup: S.setup, picks: S.picks }); },
@@ -49,7 +55,7 @@ const DRAPI = {
   },
   supplies() {
     const fN = foodNeed(), wN = waterNeed();
-    return { food: S.res.food, water: S.res.water, ammo: S.res.ammo, meds: S.res.meds, scrap: S.res.scrap, fuel: S.res.fuel, foodDays: Math.floor(S.res.food / Math.max(1, fN)), waterDays: Math.floor(S.res.water / Math.max(1, wN)), load: packLoad(), cap: carryCap() };
+    return { food: S.res.food, water: S.res.water, ammo: S.res.ammo, meds: S.res.meds, scrap: S.res.scrap, fuel: S.res.fuel, foodDays: Math.floor(S.res.food / Math.max(1, fN)), waterDays: Math.floor(S.res.water / Math.max(1, wN)), load: packLoad(), cap: carryCap(), march: S.map ? S.map.march || 0 : 0, tideGap: S.map ? Math.round((S.map.leg - S.map.tide) * 10) / 10 : 9 };
   }
 };
 if (typeof module !== 'undefined') module.exports = DRAPI;

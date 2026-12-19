@@ -19,12 +19,12 @@ const PLACE_NOUN = {
 };
 const WATER_NAMES = ['Creek', 'Spring', 'Run', 'Brook', 'Pond', 'Falls'];
 const CROSS = {
-  bridge: { n: ['Bridge', 'Rail Bridge', 'Toll Bridge'], what: 'a bridge over the river, choked with cars', noise: 8 },
-  overpass: { n: ['Overpass', 'Interchange', 'Flyover'], what: 'the highway overpass, a mile of stalled cars', noise: 12 },
-  tunnel: { n: ['Tunnel', 'Rail Cut', 'Culvert'], what: 'a rail tunnel through the hill: dark, and short, and dark', noise: 4 },
-  ferry: { n: ['Ferry', 'Landing', 'Ford'], what: 'a ferry landing with a cable across the water', noise: 4 }
+  bridge: { n: ['Bridge', 'Rail Bridge', 'Toll Bridge'], what: 'a bridge over the river, choked with cars', noise: 15 },
+  overpass: { n: ['Overpass', 'Interchange', 'Flyover'], what: 'the highway overpass, a mile of stalled cars', noise: 22 },
+  tunnel: { n: ['Tunnel', 'Rail Cut', 'Culvert'], what: 'a rail tunnel through the hill: dark, and short, and dark', noise: 10 },
+  ferry: { n: ['Ferry', 'Landing', 'Ford'], what: 'a ferry landing with a cable across the water', noise: 10 }
 };
-const TIDE_STEP = 0.5;          // legs the Tide gains each day
+const TIDE_STEP = 0.6;          // legs the Tide gains each day
 const TIDE_LOUD = 0.5;          // extra when noise is 60+
 
 /* ---------- making the map ---------- */
@@ -32,7 +32,7 @@ function mapLegs() { return S.map.L; }          // null = endless (no destinatio
 function legMiles() { return S.map.L ? S.total / S.map.L : 12; }
 function initMap(len) {
   const L = S.total >= 9000 ? null : (LEN[len] || LEN.standard);
-  S.map = { len: len || 'standard', L, leg: 0, at: 'p0', tide: -2, vision: 1, legs: [], places: {}, side: [], trail: [], marks: [], nextId: 1, drove: false, caught: false };
+  S.map = { len: len || 'standard', L, leg: 0, at: 'p0', tide: -3, vision: 1, legs: [], places: {}, side: [], trail: [], marks: [], nextId: 1, drove: false, caught: false };
   const start = { id: 'p0', leg: 0, lane: 0.5, kind: 'start', key: 'start', name: placeName('town'), region: S.region, tag: 'start', days: 1, visited: true };
   S.map.places.p0 = start; S.map.legs[0] = ['p0'];
   S.map.trail.push({ id: 'p0', day: 1 });
@@ -64,16 +64,16 @@ function genLeg(i) {
     // a shortcut, water, or a third building
     const canJump = L ? i <= L - 2 : true;
     const r = rnd();
-    if (canJump && r < 0.45) {
+    if (canJump && r < 0.3) {
       const ck = reg === 'coast' ? pick(['ferry', 'bridge']) : reg === 'highway' || reg === 'city' ? pick(['overpass', 'tunnel', 'bridge']) : pick(['bridge', 'tunnel', 'overpass', 'ferry']);
-      out.push(newPlace({ leg: i, lane: lanes[2], kind: 'cross', key: ck, jump: 1, name: `${pick(PL_A)} ${pick(CROSS[ck].n)}`, region: reg, tag: 'short', risk: 3 + Math.floor(S.day / 25) }));
+      out.push(newPlace({ leg: i, lane: lanes[2], kind: 'cross', key: ck, jump: 1, name: `${pick(PL_A)} ${pick(CROSS[ck].n)}`, region: reg, tag: 'short', risk: 5 + Math.floor(S.day / 20) }));
     } else if (r < 0.75) {
       out.push(newPlace({ leg: i, lane: lanes[2], kind: 'water', key: 'water', name: `${pick(PL_A)} ${pick(WATER_NAMES)}`, region: reg, tag: 'safe', risk: 1 }));
     } else {
       out.push(sitePlace(i, pick(b), reg, 'mid', lanes[2]));
     }
     // some legs are long: two days to reach
-    out.forEach(p => { if (p.tag !== 'short' && chance(0.18)) p.days = 2; });
+    out.forEach(p => { if (p.tag !== 'short' && chance(0.25)) p.days = 2; });
   }
   S.map.legs[i] = out.map(p => p.id);
   if (typeof layerLegHook === 'function') layerLegHook(i, out);
@@ -172,7 +172,7 @@ function arriveDay(p, driving) {
   }
   G.prefix = pre;
   const list = [];
-  if (p.kind !== 'goal' && chance(0.33)) list.push(roadThunk);
+  if (p.kind !== 'goal' && chance(0.42)) list.push(roadThunk);
   list.push(() => { if (S.crew.length && chance(0.16)) crewEventTick('day'); });
   list.push(() => placeScene(p));
   list.push(arrivalCheck);
@@ -276,7 +276,7 @@ function makeSideQuests() {
   // rumours
   if (out.length < 2 && chance(0.22)) {
     const kind = pick(['drop', 'armory', 'doctor', 'orchard']);
-    out.push({ id: qid(), type: 'rumour', kind, truth: chance(0.66), name: { drop: 'A supply drop', armory: 'An armory', doctor: 'A doctor', orchard: 'An orchard' }[kind], days: ri(2, 3),
+    out.push({ id: qid(), type: 'rumour', kind, truth: chance(0.7), name: { drop: 'A supply drop', armory: 'An armory', doctor: 'A doctor', orchard: 'An orchard' }[kind], days: ri(2, 3),
       line: { drop: 'A parachute came down a few miles off, days ago. People say.', armory: 'A National Guard trailer, untouched, in a ditch. Someone swore to it.', doctor: 'A doctor in a farmhouse, treating anyone who comes. A stranger said so.', orchard: 'An orchard nobody has picked. Apples, if it is true.' }[kind], lane: chance(0.5) ? 'e' : 'w' });
   }
   // someone calling for help
@@ -296,8 +296,20 @@ function startQuest(q) {
   });
 }
 function questTravelDay() {
-  // a day spent getting back: it costs food, water, and time; the Tide keeps coming
-  queueFront([doCamp, doNight, doDawn, () => { if (chance(0.35)) roadThunk(); }]);
+  // a day spent getting back: it costs food, water, and time; the Tide keeps coming. Off the main road, it also pays.
+  queueFront([doCamp, doNight, doDawn, questBackDay]);
+}
+function questBackDay() {
+  if (chance(0.3)) return roadThunk();
+  const finds = [
+    ['A farm pond nobody has fouled. You drink, and fill everything.', { water: ri(4, 7) }],
+    ['A root cellar under a burned house. Jars, mostly unbroken.', { food: ri(3, 6) }],
+    ['A car in a ditch with a first-aid kit still in the door.', { meds: 1, scrap: 1 }],
+    ['A hunter\'s stand with a box of shells taped under the seat.', { ammo: ri(3, 5) }],
+    ['Off the main road the land is quiet, and you walk back slower than you need to.', { mind: 5, water: ri(2, 3) }]
+  ];
+  const f = pick(finds);
+  say('The way back. ' + f[0], null, f[1], 'Off the Road');
 }
 function questScene(q) {
   if (q.type === 'kin') { const c = S.crew.find(x => x.id === q.cid); if (!c) return say('The person this was for is gone. You go anyway, and find nothing, and walk back.', null, { mind: -4 }); c.kinDone = 'went'; remember(c, `You left the road for my ${c.secret.who}. I won't forget it.`); loyC(c, 10); return kinVisit(c); }

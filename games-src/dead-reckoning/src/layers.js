@@ -19,6 +19,8 @@ rollRun = function (name, bgId, seed, opts) {
   S.legacy = opts.legacy && opts.legacy.names && opts.legacy.names.length ? opts.legacy : null;
   S.crew.forEach(c => { c.mem = []; remember(c, `${cap(c.tie || 'met you on the first day')}.`); });
   for (let i = 1; i < S.crew.length; i++) if (!isDog(S.crew[i]) && chance(0.5)) bondWith(S.crew[i], true);
+  // the map version starts leaner: three days of food and water for the band, not four
+  { const e = eaters(); S.res.food = Math.max(3, Math.min(S.res.food, Math.ceil(e * 3))); S.res.water = Math.max(3, Math.min(S.res.water, Math.ceil(e * 3))); }
   initMap(opts.len);
   S.map.mpl = S.map.L ? S.total / S.map.L : 12;
   return S;
@@ -49,18 +51,18 @@ hub = function () {
   for (const q of S.map.side) ch.push({ t: q.name, sub: `side quest · ${q.days} days · ${q.line}`, grp: 'quest', quest: q.id, cls: 'special', dis: () => caught ? 'The Tide is here' : '', do: () => startQuest(q) });
   const block = () => (caught ? 'The Tide is here. You have to move.' : '');
   const h = here();
-  if (h && h.kind === 'site' && h.searched < 3) ch.push({ t: `Search ${h.name} again`, sub: 'a day · less left · more risk', grp: 'stay', dis: block, do: () => dayRun(() => whoGoes(h)) });
-  ch.push({ t: 'Look around nearby', sub: 'a day · scavenge', grp: 'stay', dis: block, do: actScavenge });
-  ch.push({ t: 'Hunt & forage', sub: 'a day · food, water', grp: 'stay', dis: block, do: actForage });
-  ch.push({ t: 'Rest here', sub: 'a day · heal, quiet', grp: 'stay', dis: block, do: actRest });
+  if (h && h.kind === 'site' && h.searched < 3) ch.push({ t: `Search ${h.name} again`, sub: 'a day · less left · more risk', grp: 'stay', dis: block, do: () => { restFrom(2); dayRun(() => whoGoes(h)); } });
+  ch.push({ t: 'Look around nearby', sub: 'a day · scavenge', grp: 'stay', dis: block, do: () => { restFrom(2); actScavenge(); } });
+  ch.push({ t: 'Hunt & forage', sub: 'a day · food, water', grp: 'stay', dis: block, do: () => { restFrom(2); actForage(); } });
+  ch.push({ t: 'Rest here', sub: 'a day · heal, quiet · ends fatigue', grp: 'stay', dis: block, do: () => { restFrom(); actRest(); } });
   if (S.crew.length) ch.push({ t: 'Tend the crew', sub: 'talk, treat', grp: 'stay', dis: block, do: actTend });
   ch.push({ t: 'Craft & repair', sub: 'scrap', grp: 'stay', dis: block, do: actCraft });
-  ch.push({ t: 'Scout the way ahead', sub: 'a day · see further', grp: 'stay', dis: block, do: actScout });
+  ch.push({ t: 'Scout the way ahead', sub: 'a day · see further', grp: 'stay', dis: block, do: () => { restFrom(1); actScout(); } });
   if (S.flags.haven && S.flags.haven.at === S.progress) ch.unshift({ t: 'Settle here', sub: S.flags.haven.h.n, cls: 'special', do: () => { if (SETTLE.start) SETTLE.start(S.flags.haven); } });
   if (S.bite && S.crew.length) ch.push({ t: 'Walk away from the crew', sub: 'spare them what is coming', cls: 'dark', do: confirmWalkaway });
   if (atEnd && S.goal.id !== 'drifter' && !S.flags.finaleDone) ch.unshift({ t: `Go into ${S.goal.place || 'the last place'}`, cls: 'special', do: () => { arrivalCheck(); if (!G.cur) hub(); } });
   if (!ch.some(c => !c.dis || !c.dis()) ) ch.push({ t: 'Keep going', do: () => { S.map.L = null; hub(); } });
-  const tideLine = tideLineText();
+  const tideLine = tideLineText() + ((S.map.march || 0) >= MARCH_LIMIT - 1 ? (tideLineText() ? ' ' : '') + `${S.map.march} days on the road without rest${S.map.march >= MARCH_LIMIT ? ': everyone is worn out.' : '. Tomorrow it starts to tell.'}` : '');
   show({ text: morningText() + (tideLine ? '\n\n' + tideLine : ''), head: `Day ${S.day}`, hub: true, choices: ch });
 };
 function tagWord(p) { return { safe: 'safe & slow', rich: 'rich & risky', short: 'shortcut', mid: 'a stop', goal: 'your goal' }[p.tag] || ''; }
@@ -96,11 +98,23 @@ doDawn = function () {
   _doDawn();
   if (S.over || !S.map) return;
   S.map.vision = Math.max(1, S.map.vision > 1 ? S.map.vision - 1 : 1);
-  if (S.mode === 'journey') { tideTick(); enforcePack(); }
+  if (S.mode === 'journey') { tideTick(); enforcePack(); if (!S.over) fatigueTick(); }
 };
 // after you move, the Tide has to catch up again
 const _arriveDay = arriveDay;
-arriveDay = function (p, driving) { S.map.mustMove = false; _arriveDay(p, driving); S.map.caught = S.map.tide >= S.map.leg - 0.01; };
+arriveDay = function (p, driving) { S.map.mustMove = false; S.map.march = (S.map.march || 0) + (driving ? 0 : 1) + (p.days >= 2 && !driving ? 1 : 0); _arriveDay(p, driving); S.map.caught = S.map.tide >= S.map.leg - 0.01; };
+/* ---------- 6b. fatigue: days on the road without a day's rest ---------- */
+const MARCH_LIMIT = 4;
+function restFrom(n) { if (S.map) S.map.march = n == null ? 0 : Math.max(0, (S.map.march || 0) - n); }
+function fatigueTick() {
+  const m = S.map.march || 0;
+  if (m < MARCH_LIMIT) return;
+  const k = m - MARCH_LIMIT + 1;
+  mind(-2 * k); moodAll(-3 * k);
+  S.crew.slice().forEach(c => { if (!isDog(c)) hurtC(c, 2 * k, 'exhaust'); });
+  S.tmp.noShield = true; hurt(2 * k, 'exhaust'); S.tmp.noShield = false;
+  note(`${m} days on the road without a day off your feet. Everyone is worn to the bone.`);
+}
 
 /* ---------- 2. who goes: the doer takes the odds and the risk ---------- */
 const _bonusFor = bonusFor;
