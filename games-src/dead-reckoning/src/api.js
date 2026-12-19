@@ -11,7 +11,8 @@ const DRAPI = {
     o = o || {};
     rollRun(o.name || 'Survivor', o.bg || null, o.seed != null ? o.seed : null, { len: o.len || 'standard', legacy: o.legacy || null });
     S.picks = [];
-    S.setup = { name: S.name, bg: S.bg, seed: S.seed, len: S.map.len, legacy: S.legacy };
+    // keep the setup exactly as asked (not as rolled), so a replay takes the same path through the rng
+    S.setup = { name: o.name || null, bg: o.bg || null, seed: S.seed, len: S.map.len, legacy: o.legacy || null };
     startRun();
     return S;
   },

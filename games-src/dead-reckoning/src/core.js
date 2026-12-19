@@ -33,8 +33,14 @@ function wpick(items, wf) {
 const plural = (n, a, b) => n === 1 ? a : (b || a + 's');
 const listNames = arr => arr.length === 0 ? 'no one' : arr.length === 1 ? arr[0] : arr.length === 2 ? arr[0] + ' and ' + arr[1] : arr.slice(0, -1).join(', ') + ', and ' + arr[arr.length - 1];
 
+// a run draws place words from a shuffled bag, so a name comes back only after all the others are used
+function freshA() {
+  if (!S) return freshA();
+  if (!S._names || !S._names.length) { const b = PL_A.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } S._names = b; }
+  return S._names.pop();
+}
 function placeName(kind) {
-  const a = pick(PL_A);
+  const a = freshA();
   const b = pick(PL_B[kind] || PL_B.town);
   return kind === 'fort' ? `${b} ${a}` : `${a} ${b}`;
 }

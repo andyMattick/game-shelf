@@ -254,7 +254,12 @@ const SCENARIOS = [
 ];
 
 /* ---------- place name generator pieces ---------- */
-const PL_A = ['Alder', 'Birchwood', 'Calloway', 'Dunmore', 'Eastwick', 'Fairhaven', 'Garrow', 'Harlan', 'Ironbridge', 'Juniper', 'Kestrel', 'Lowell', 'Merrow', 'Northgate', 'Orchard', 'Pike', 'Quarry', 'Redfield', 'Sable', 'Thornbury', 'Union', 'Vail', 'Whitlow', 'Yarrow', 'Marlow', 'Corbin', 'Ashby', 'Penhallow'];
+const PL_A = ['Alder', 'Birchwood', 'Calloway', 'Dunmore', 'Eastwick', 'Fairhaven', 'Garrow', 'Harlan', 'Ironbridge', 'Juniper', 'Kestrel', 'Lowell', 'Merrow', 'Northgate', 'Orchard', 'Pike', 'Quarry', 'Redfield', 'Sable', 'Thornbury', 'Union', 'Vail', 'Whitlow', 'Yarrow', 'Marlow', 'Corbin', 'Ashby', 'Penhallow',
+  'Bramley', 'Caldwell', 'Dorsey', 'Elmhurst', 'Fenwick', 'Glenrock', 'Hartwell', 'Islay', 'Kettering', 'Lindell', 'Mabry', 'Netherby', 'Oakhurst', 'Pellston',
+  'Ravenna', 'Selby', 'Tamsin', 'Underhill', 'Verity', 'Wexford', 'Ainsley', 'Barrow', 'Coldwater', 'Dunlin', 'Everly', 'Foxley', 'Gilchrist', 'Holloway',
+  'Inglewood', 'Kinross', 'Larkin', 'Millbrook', 'Norwood', 'Otterburn', 'Prescott', 'Rookwood', 'Stanton', 'Tolland', 'Wickham', 'Alcott', 'Beckett',
+  'Cresswell', 'Darrow', 'Elsworth', 'Farrier', 'Greyling', 'Hensley', 'Langford', 'Mercer', 'Nash', 'Pemberton', 'Radley', 'Stoddard', 'Thistle',
+  'Wainwright', 'Aldous', 'Brindle', 'Clement', 'Delancey', 'Granger', 'Hobart', 'Lockhart', 'Moreland', 'Pruitt', 'Sterling', 'Tanner', 'Whitcombe'];
 const PL_B = {
   port: ['Harbor', 'Landing', 'Point', 'Wharf', 'Bay'],
   lab: ['Research Park', 'Institute', 'Biomedical Center', 'Laboratories'],

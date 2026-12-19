@@ -18,10 +18,28 @@ see your people, and how you see your supplies.
 - The map: "I love parchment with an army following ... I want people to get attached to people and for decisions to
   feel weighty ... with randomness."
 
+- Later the same day, after seeing the map mockup: "I'm fine for this for now... spend more time in the layers of
+  the game then how it looks... make this baby a multi layered onion."
+
 The feeling to hit, in one line: **a long walk with people you come to love, where every fork in the road costs
 something.** The journey epics this borrows from have no names in this game: the feel is our own (Names, below).
 
-## The screen
+## The layers (the onion)
+
+Each layer is simple alone. They are built to press on each other, so most choices touch three or four at once.
+
+| Layer | What it is | What it presses on |
+|---|---|---|
+| **The map** | Every leg offers 2 to 3 real places: safe & slow, rich & risky, and sometimes a shortcut that skips a leg (louder, riskier). A quarter of places take 2 days to reach. Fog hides what is inside until you scout. | The Tide (time), the pack (what you can find), who goes |
+| **Who goes** | At a place you go in yourself or send one person. Their skills set the odds; they take the hurt, the bite or the glory. | Memory, trust, bonds, deaths |
+| **Memory & bonds** | Each person remembers what you did to them and with them (up to 14 lines on their sheet). Pairs become friends, rivals or more. Grief hits the one left behind. Trust 80+ may step in front of a blow. | Who stays, who leaves, camp scenes |
+| **The pack** | Everyone carries a share (you 14, adult 12, teen 9, elder 6, child 4, dog 3; a bike +8, a vehicle +40). Over the limit, the extra stays behind. More people carry more but eat more. | Food and water days, greed at rich places |
+| **Factions** | Three of five groups appear each run (ferry crews, a lantern congregation, toll men, army remnant, seed growers). Each has places on the map, a way it trades, and a reputation with you. They can ask for people, not only supplies. | Shortcuts and crossings, side quests (errands at good standing), dark choices |
+| **The Tide** | The dead follow. Starts 3 legs back, gains 0.6 legs a day, +0.5 more on a loud day. If it catches you, a horde night, and you must move at dawn. | Every day you stay, every gunshot, every fire |
+| **Fatigue** | 4 days on the road without a day of rest and everyone starts to wear down (mind, mood, health, worse each day). | The Tide: resting costs time it is gaining |
+| **Side quests** | Off-road branches: kin of your people, strangers asking for help, rumours (70% true), clues to the goal. A trip out and back costs days. | Bonds (kin), factions (errands), the Tide |
+| **Legacy** | When a run ends, the next run may come across a cache the last band left, with their names on it and what was left in their pack. | The next run |
+
 
 - **The map is the screen.** A parchment map fills it, drawn in ink: roads as double lines, trails as dashes, rivers
   in faded blue, woods as tree marks, towns as little roof blocks, the city as a cluster of towers, the coast as
@@ -111,8 +129,9 @@ repeat back to back):
 
 ### The Tide
 
-- It starts 2 legs behind you and moves **1 leg every 2 days**, plus 1 extra leg on any day your noise is high
-  (noise ≥ 60, from gunfire, fires, hurrying, the city).
+- It starts **3 legs behind** you and moves **0.6 legs a day**, plus 0.5 more on any day your noise is high
+  (noise ≥ 60, from gunfire, fires, hurrying, the city). Driving a leg puts it 0.5 further back. (Tuned Dec 19, 2026
+  from the first plan of 2 behind and 0.5 a day, which let every style walk away from it.)
 - If it reaches the place you're in, the night is a **horde night**: a hard scene where somebody may be lost, and you
   must move on in the morning, even if someone is too hurt to walk (they're carried, slowing you, or left).
 - It is drawn on the map with a small "2 legs behind" tag, so you always know how much time you have.
@@ -149,8 +168,8 @@ Every risky choice says **who** will do it and **the odds**, before you tap:
 
 | Supply | Start | Use |
 |---|---|---|
-| Food | 4 days for the band | 1 per person per day (child ¾, dog ½); half rations halve it, cost 5 mood |
-| Water | 4 days | 1 per person per day (+25% in heat) |
+| Food | 3 days for the band | 1 per person per day (child ¾, dog ½); half rations halve it, cost 5 mood |
+| Water | 3 days | 1 per person per day (+25% in heat) |
 | Ammo | 2 to 6 | +2 to a fight check per round spent; gunfire is noise +20 |
 | Meds | 1 to 4 | +25 health, or slow a fever; can't stop a bite |
 | Scrap | 2 | craft: a barricade (+1 shelter), a trap, a molotov, a sling for carrying someone |
@@ -165,8 +184,9 @@ Out of food or water: everyone loses 10 health and 10 mood a day; 3 days without
 - **Reach your goal's place** (one of the first version's 5 goals; or the drifter's open road) at about leg 12.
   The ending depends on who you arrive with and what you found on the way. 
 - **Lose:** you die, turn, or walk away. The first version's 111 endings stay; each is reached from the map.
-- Score for the shelf: days survived, people who made it, endings found. The result post sends `won` when you reach
-  your goal with anyone left alive.
+- Every ending is graded **good**, **bitter** (you live, at a price: the fence, the caravan, walking away) or **bad**
+  (a death, or an arrival that is really a loss, like reaching the pier after the last boat). The grade lists are in
+  `src/api.js`. The result post sends `won` only for a good ending.
 - Length options: **Short** (8 legs, about 20 minutes), **Standard** (12 legs), **Long** (16 legs).
 
 ## Hidden information
@@ -192,6 +212,24 @@ decides only from what's on screen (no peeking at secrets or the fog).
   picks.
 - In 10,000 runs, every one of the 111 endings is reached at least once.
 - Camp scenes and place scenes: no repeat back to back in 50 days.
+
+## Measured balance (Dec 19, 2026)
+
+`node tests/sim.js 170` (about 1,000 Standard runs, all six styles): **0 errors, 0 stuck, 79 endings reached.**
+
+| Style | Good ending | Average days | Winners who arrive with someone |
+|---|---|---|---|
+| Careful | 32% | 20 | 91% |
+| Greedy | 21% | 17 | 83% |
+| Loyal | 35% | 20 | 85% |
+| Hard | 16% | 16 | 74% |
+| Explorer | 19% | 19 | 88% |
+| Rusher | 40% | 16 | 82% |
+
+Short runs sit near 30 to 48% for every style; Long runs near 10 to 25%. Against the targets: careful and loyal
+play land in range (30 to 45%), and arrivals with a companion beat 70%. **Still off:** the Rusher is above its 15 to 35% band
+(under the 50% cap), and runs are shorter than the 20 to 35 days planned. The bots take few side quests, so
+quest numbers say more about the bots than the game.
 
 ## How it explains itself (the tour)
 
@@ -224,10 +262,13 @@ with the iPhone silent switch on.
 ## Names
 
 "Dead Reckoning" is the first version's own title (navigating by your own count of miles). Every place name is made
-up from two word lists (Calloway, Juniper Crossing, Marlow Point). People's names are common first names. Nothing comes
+up from two word lists (Calloway, Juniper Crossing, Marlow Point). A run draws the first words from a shuffled bag of
+about 90, so no name repeats in a run (checked over 60 Long runs). People's names are common first names. Nothing comes
 from any film, book or game: the "walking company" feel is a genre, not a borrowed story.
 
 ## Build plan (after Andy says go)
+
+Done through step 4 on branch `dead-reckoning-map` (Dec 19, 2026), except the tour and sound; step 5 is next.
 
 1. Split the first version into a pure `engine.js` and data files (regions, buildings, people, events, goals,
    endings), with the first version's writing kept word for word except where it names "drive on / hurry / steady".

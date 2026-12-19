@@ -130,7 +130,7 @@ function secretScene(c, voluntary) {
         { t: 'Make them leave', cls: 'dark', do: () => { S.crew = S.crew.filter(x => x !== c); S.n.cruel++; say('They nod, and they go. You do not feel better.', null, null, c.name); } }
       ], 'The Knives');
     case 'kin':
-      return scene(`${intro} "I haven't told you. My ${c.secret.who} was in ${pick(PL_A)} ${pick(PL_B.town)} when it happened. I think they might be alive. I know it's the wrong direction." They are not looking at you.`, [
+      return scene(`${intro} "I haven't told you. My ${c.secret.who} was in ${freshA()} ${pick(PL_B.town)} when it happened. I think they might be alive. I know it's the wrong direction." They are not looking at you.`, [
         { t: 'Make the detour', sub: 'costs a day of travel', do: () => kinDetour(c) },
         { t: 'We cannot afford it', do: () => { loyC(c, -15); moodC(c, -15); say('They nod. They do not argue. They do not say much of anything for the next few days.', null, null, c.name); } },
         { t: 'Promise: later', do: () => { loyC(c, 4); c.promise = true; say('You promise. You mean it, or want to. They hold you to it with their eyes.', null, null, c.name); } }

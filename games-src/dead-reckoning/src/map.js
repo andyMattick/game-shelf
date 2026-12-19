@@ -40,7 +40,7 @@ function initMap(len) {
 }
 function newPlace(o) { const id = 'p' + (S.map.nextId++); const p = Object.assign({ id, visited: false, searched: 0, days: 1 }, o); S.map.places[id] = p; return p; }
 function legRegion(i) { return regionAt(Math.min(S.total - 1, Math.round(i * legMiles()))); }
-function nameFor(key) { return `${pick(PL_A)} ${pick(PLACE_NOUN[key] || ['Place'])}`; }
+function nameFor(key) { return `${freshA()} ${pick(PLACE_NOUN[key] || ['Place'])}`; }
 function genLeg(i) {
   if (S.map.legs[i]) return S.map.legs[i];
   const L = S.map.L;
@@ -57,7 +57,7 @@ function genLeg(i) {
     const lanes = shuffle([0.18, 0.5, 0.82]);
     // safe and slow
     if (safeK.length) out.push(sitePlace(i, pick(safeK), reg, 'safe', lanes[0]));
-    else out.push(newPlace({ leg: i, lane: lanes[0], kind: 'water', key: 'water', name: `${pick(PL_A)} ${pick(WATER_NAMES)}`, region: reg, tag: 'safe', risk: 1 }));
+    else out.push(newPlace({ leg: i, lane: lanes[0], kind: 'water', key: 'water', name: `${freshA()} ${pick(WATER_NAMES)}`, region: reg, tag: 'safe', risk: 1 }));
     // rich and risky
     const rk = richK.length ? (chance(0.6) ? richK[0] : pick(richK)) : pick(b);
     out.push(sitePlace(i, rk, reg, 'rich', lanes[1]));
@@ -66,9 +66,9 @@ function genLeg(i) {
     const r = rnd();
     if (canJump && r < 0.3) {
       const ck = reg === 'coast' ? pick(['ferry', 'bridge']) : reg === 'highway' || reg === 'city' ? pick(['overpass', 'tunnel', 'bridge']) : pick(['bridge', 'tunnel', 'overpass', 'ferry']);
-      out.push(newPlace({ leg: i, lane: lanes[2], kind: 'cross', key: ck, jump: 1, name: `${pick(PL_A)} ${pick(CROSS[ck].n)}`, region: reg, tag: 'short', risk: 5 + Math.floor(S.day / 20) }));
+      out.push(newPlace({ leg: i, lane: lanes[2], kind: 'cross', key: ck, jump: 1, name: `${freshA()} ${pick(CROSS[ck].n)}`, region: reg, tag: 'short', risk: 5 + Math.floor(S.day / 20) }));
     } else if (r < 0.75) {
-      out.push(newPlace({ leg: i, lane: lanes[2], kind: 'water', key: 'water', name: `${pick(PL_A)} ${pick(WATER_NAMES)}`, region: reg, tag: 'safe', risk: 1 }));
+      out.push(newPlace({ leg: i, lane: lanes[2], kind: 'water', key: 'water', name: `${freshA()} ${pick(WATER_NAMES)}`, region: reg, tag: 'safe', risk: 1 }));
     } else {
       out.push(sitePlace(i, pick(b), reg, 'mid', lanes[2]));
     }
