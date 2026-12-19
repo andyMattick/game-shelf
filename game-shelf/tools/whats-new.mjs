@@ -25,7 +25,7 @@ for (const g of games) {
     const mine = parts.find(p => mineN.some(n => p.startsWith(n + ':')));
     if (mine) s = mine;
     else if (names.some(n => !mineN.includes(n) && s.includes(n + ':'))) continue;
-    else if (/^(Add every|Cleanup|Walkthroughs)/.test(s)) continue;
+    else if (/^(Add every|Cleanup|Walkthroughs|WIP)/.test(s)) continue;
     for (const n of mineN) if (s.startsWith(n + ':')) s = s.slice(n.length + 1).trim();
     s = s.replace(/^Add [A-Z][\w' ]+?: /, 'Added to the shelf: ').replace(/[.;]\s*$/, '');
     if (!s) continue;

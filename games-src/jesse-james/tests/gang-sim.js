@@ -10,6 +10,7 @@ const JJ = require('../engine.js'), G = require('../gang.js');
 const N = +process.argv[2] || 300, OFF = +process.argv[3] || 0, QUIET = process.argv[4] === 'quiet', SHORT = process.env.JJ_SHORT;
 const TUNE = process.env.JJ_TUNE ? JSON.parse(process.env.JJ_TUNE) : null;
 if (process.env.JJ_BOTS) G.tuneBots(JSON.parse(process.env.JJ_BOTS));
+const D19 = { off: 0, sprung: 0, crew: {}, games: 0, springs: 0 };
 const D18 = { gives: 0, steals: 0, buys: 0, cops: 0, traps: 0, robs: 0, backs: 0, doubles: 0, copPeek: 0 };
 let err = 0, peeks = 0, peekChecks = 0, knowChecks = 0, jknowChecks = 0, actions = 0;
 const fail = (m, st) => { err++; if (err < 12) console.error('FAIL', m, 'game', st && st.gid, 'slot', st && st.slot); };
@@ -74,12 +75,19 @@ for (const [gp, lp] of SETUPS) {
           const dep = s2.stash > before.stash;
           // (Dec 13: the bags go to the robbers one at a time, each to a random one, so the crew shares them, not always evenly)
           if (!dep && got.length > j.crew) fail(`${got.length} riders took loot from a job for ${j.crew}`, F);
-          const trapped = (n.secret.robs.find(x => x.stop === L.to) || {}).luck === 'trap' || n.log.some(e => e.slot === F.slot && e.robs.some(x => x.stop === L.to && x.luck === 'trap')); if (trapped) D18.traps++;
-          if (!dep && !trapped && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) !== j.bags) fail('the crew did not take the posted bags', F);
+          const rr = n.secret.robs.find(x => x.stop === L.to) || (n.log.find(e => e.slot === F.slot && e.robs.some(x => x.stop === L.to)) || { robs: [] }).robs.find(x => x.stop === L.to) || {};
+          const trapped = rr.luck === 'trap', off = rr.luck === 'off'; if (trapped) D18.traps++; if (off) D19.off++;
+          // Andy, Dec 19: a trap catches one robber an officer and never a whole crew of two or more; only officers catch
+          const nj = Array.isArray(rr.jailed) ? rr.jailed.length : (rr.jailed || 0);
+          if (trapped && !(rr.cops > 0)) fail('caught with no officers waiting', F);
+          if (trapped && (nj < 1 || nj > rr.cops || (j.crew > 1 && nj >= j.crew))) fail(`a trap of ${rr.cops} caught ${nj} of a crew of ${j.crew}`, F);
+          if (!trapped && nj) fail('jailed without a trap', F);
+          D19.crew[j.crew] = (D19.crew[j.crew] || 0) + 1; if (rr.cops) D19.sprung++;
+          if (!dep && !trapped && !off && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) !== j.bags) fail('the crew did not take the posted bags', F);
           ST.robs++; ST.byKind[j.kind] = (ST.byKind[j.kind] || 0) + 1;
         }
         // a stash: every bag of the band moves into the stash and riders without a ticket get one
-        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r]) fail('stashed without a ticket', F); }
+        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r] && !s2.jailed[r]) fail('stashed without a ticket', F); } // (Dec 19: a robber a trap took on the first ride isn't at the stash)
         // escapes only through a rider's own exit
         for (const r of act.who) if (s2.away[r] && !before.away[r] && G.EXIT_OF[s2.pos[r]] !== s2.dest[r]) fail('got away without the right ticket', F);
         if (online) { st = G.strip(n); sec = n.secret; } else st = n;
@@ -89,6 +97,9 @@ for (const [gp, lp] of SETUPS) {
     }
     if (st.phase !== 'over') { fail('game did not finish', st); continue; }
     const v = G.verify(st); if (!v.ok) fail('verify: ' + v.why, st);
+    // Andy, Dec 19: a trap springs once: every sprung trap is in the public record and its officers are gone
+    for (const sp of (st.cops && st.cops.sprung) || []) { D19.springs++; if (st.lsec && st.lsec.at[sp.at]) fail('a sprung trap still has officers', st); if (!st.log.some(e => e.slot === sp.slot && (e.robs || []).some(x => x.stop === sp.at && x.cops === sp.n))) fail('a sprung trap is not in the round\'s news', st); }
+    if (((st.cops && st.cops.sprung) || []).length !== new Set(((st.cops && st.cops.sprung) || []).map(x => x.at)).size) fail('a trap sprang twice', st);
     // safehouses a lawman rode onto were closed (Andy, Dec 14), and only real safehouses
     for (const c of st.closedSafe || []) if (!st.reveal.safe.includes(c.at)) fail('closed a stop that was no safehouse', st);
     CLOSED += (st.closedSafe || []).length; if ((st.reveal.stashLog || []).some(x => (st.closedSafe || []).some(c => c.at === x.at && c.slot < x.slot))) fail('stashed after the safehouse closed', st);
@@ -116,5 +127,6 @@ if (!QUIET) {
 }
 console.log(`safehouses closed by the law: ${CLOSED}`);
 { const nG = Object.values(stats).reduce((a, x) => a + x.n, 0) || 1; console.log(`Dec 18 rules (a game): gold shared ${(D18.gives / nG).toFixed(2)}, horses stolen ${(D18.steals / nG).toFixed(2)}, bought ${(D18.buys / nG).toFixed(2)}, officers hidden ${(D18.cops / nG).toFixed(2)}, jobs ${(D18.robs / nG).toFixed(2)} (${D18.traps} crews caught by the die), back trails ${(D18.backs / nG).toFixed(2)}, double rides ${(D18.doubles / nG).toFixed(2)}; officer peeks ${D18.copPeek}`); }
+{ const nG = Object.values(stats).reduce((a, x) => a + x.n, 0) || 1, nR = Object.values(D19.crew).reduce((a, b) => a + b, 0) || 1; console.log(`Dec 19 rules: robberies by crew size ${Object.entries(D19.crew).map(([k, v]) => k + ': ' + Math.round(100 * v / nR) + '%').join(', ')}; traps sprung ${(D19.springs / nG).toFixed(2)} a game (${D18.traps} caught part of a crew); driven off by a plain 6: ${D19.off}`); }
 console.log(`rule errors: ${err}; peeks: ${peeks} in ${peekChecks} checks; reckoning checks: ${knowChecks} riders, ${jknowChecks} Jesse`);
 process.exit(err ? 1 : 0);

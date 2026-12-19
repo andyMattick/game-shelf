@@ -54,11 +54,12 @@ setup: Jesse and five riders against five lawmen; see "Gang v Gang" below).
 - **Jesse's extras**: back trails (hide the kind of travel; the only way onto the riverboat) and fresh horses (two legs,
   two rounds of his log).
 - **Show-yourself rounds**: a wanted poster goes up where he is.
-- **Banks** (Andy's addition): 14 banks (1 bag, or 2 in Kansas City, St. Joseph and Jefferson City). Ending a ride in a
-  bank town he may rob it, once per bank. The telegraph tells the posse which bank (not where he went after, on a
-  fresh-horses turn). A robbery also posts a **reward** (Andy, Nov 29: "make robbing banks a bigger bonus to the posse"):
-  every lawman gets a free horse, stagecoach and train ticket, and his next two rides show their compass direction
-  (a hot trail; a back trail still hides it).
+- **Banks** (Andy's addition): 14 banks (2 bags, or 3 in Kansas City, St. Joseph and Jefferson City; Dec 19, before 1
+  and 2). Ending a ride in a bank town he may rob it, once per bank. The telegraph tells the posse which bank (not where
+  he went after, on a fresh-horses turn). A robbery also posts a **reward** (Andy, Nov 29: "make robbing banks a bigger
+  bonus to the posse"): every lawman gets a free horse ticket, and his next ride shows its compass direction (a hot
+  trail; a back trail still hides it). (Dec 19 retune, so that robbing is common: before, a horse, stagecoach and train
+  ticket each and two rides.)
 - **Recognized** (Andy, Nov 29): every sighting (a show-yourself round or a robbery) makes him recognized. Two errands
   clear it, each done by ending a ride at the right stop (37 general stores, 27 stables; no stop has both; every stop
   has each within three trails, so it's two to four moves of work): new clothes at a store (until then no train or
@@ -100,9 +101,9 @@ train tickets). Loot to escape: 3 bags.
 - **C. Sharing gold** (Gang v Gang): a rider gives bags to another rider of the same player on the same stop (💰 Share
   gold in the dock; `{t:'give'}`; it doesn't use a ride). The gang bot hands bags to the rider leaving by an exit
   when the safehouses are closed, and splits a big carry before a job.
-- **D. Hidden officers**: every robbery (classic bank; Gang v Gang bank, train or stagecoach job) rolls a die: a 6 means
-  caught (classic: the posse wins on the spot; Gang v Gang: the crew is jailed, the old "trap"). The posse may hide
-  officers (`{t:'cop', at}`), each widening it: 1 officer 5–6, 2 officers 4–6, 3 officers 3–6. *Choice*: any open
+- **D. Hidden officers** (as changed on Dec 19, below): every robbery (classic bank; Gang v Gang bank, train or
+  stagecoach job) rolls a die. The posse may hide officers (`{t:'cop', at}`); where they wait a robbery springs the
+  trap, caught on 1 officer 5–6, 2 officers 4–6, 3 officers 3–6. (Dec 18 it was "a 6 means caught" everywhere.) *Choice*: any open
   bank or job, on a lawman's move (it doesn't use his ride), costs that lawman a stagecoach ticket, 3 a game, 3 in one
   place, one a round. The outlaws see the count (🕵 2/3) and which lawman paid, never where; the posse's screen tags
   its officers. The die is `sha256(law salt : round : stop)`, so neither side steers it. The old "shots fired" and
@@ -127,6 +128,34 @@ train tickets). Loot to escape: 3 bags.
   the sims' peek tests). Keeping them on the posse's device would need a second referee; left for later.
 
 
+**Andy's Dec 19 rules** ("once a trap is sprung it doesn't go off again (and it's announced in the paper). Also, it
+doesn't capture everyone. And, let's make it where most robberies are 1-2 people"), in `engine.js` (`dieResult`,
+`trapCatch`, `springTrap`, `copsWaiting`, the rule's words in `DIE_RULE` / `dieRule`) and `gang.js`:
+- **1. A trap springs once.** A robbery where officers wait springs the trap: those officers are used up (`st.lsec.at`
+  loses them; `st.cops.sprung` is the public record), whether they catch anyone or not, and it never goes off again (the
+  place is robbed, and no officer can be hidden in a robbed place). The newspaper tells everyone: "Officers sprang a
+  trap at the bank in Liberty". Classic: the posse gets a Border Gazette card, Jesse's robbery card prints the paper's
+  line, and 📜 Reports carry it on both sides. Gang v Gang: the posse's Gazette leads with it, the robbers' job card
+  prints it, a rival gang reads it in the paper, and Reports carry it. Outlaws see 🕵 officers *still waiting* (and how
+  many were used up), never where.
+- **2. A trap doesn't capture everyone.** When the die catches, each officer waiting there catches one robber, picked at
+  random; in a crew of two or more at least one robber always gets away with his share (`trapCatch`: crew 1 → 1, crew 2
+  → 1, crew 3 → up to 2). A lone robber is the whole crew, so classic Jesse is caught (the posse wins). *Choice*: the
+  robbers who get away keep their share of the take (the bags times free robbers over crew).
+- **The plain 6, made consistent** (*choice*, so the rule reads the same everywhere): only officers catch anyone. With no
+  officers there, nobody is caught, and a 6 means the town marshal drove the robbers off with nothing (no loot, no
+  reward; they were still seen: recognized, hot trail). Before, a plain 6 caught the whole crew (classic: lost the game).
+  The same words are in help, How to play, the rob buttons' tips, the robbery cards and the Caught screen.
+- **3. Most robberies are 1–2 people.** Gang v Gang jobs need a crew of 1 or 2: a bank 1 (2 at the big three), an
+  express train 2, a stagecoach 1 (`drawJobs`); posted loot `JOB_BAGS`: bank 3 (5 for two), train 5, coach 2. The
+  bots rob with exactly the crew; 80% of robberies are by one rider. Classic: banks pay 2 (3), the reward is a horse
+  ticket and one hot ride, and Jesse's bot robs readily (`ROB_W`), weighing where the posse likely hid its officers from
+  the public reckoning at the time each officer went out (`trapRisk`; `AMBUSH_W`). Personalities aim higher (Bold 7,
+  Fox 5, Ghost 3 bags; Ghost's greed 0.5).
+- Robberies before and after (all-bot sims): classic **0.27 → 1.73 a game**, his wins ranked Skin 90% / Clean 9% /
+  Famous 1% / Legend 0% → **30% / 32% / 27% / 12%**; Gang v Gang **3.6 → 6.0 jobs a game** (crews 1: 80%, 2: 20%),
+  gang wins ranked Legend/Famous/Clean/Whisker 8/22/32/38% → 15/26/30/16% (see Balance).
+
 **Loot rank and bribes (Andy, Dec 14, 2026; built Dec 18):**
 - **The loot rank**: when Jesse wins, the bags he *carries away* rank the getaway: 0–1 "Got away with his skin", 2–3 "A
   clean getaway", 4–5 "A famous getaway", 6 or more "Legend of the border" (`JJ.RANKS`, `rankOf`). The hideout still
@@ -146,6 +175,19 @@ train tickets). Loot to escape: 3 bags.
   and hiding the stop numbers (all waiting on Andy) are **not** built.
 
 ## Balance
+
+**Dec 19, with Andy's Dec 19 rules** (traps spring once and catch part of a crew, only officers catch, 1–2 rider jobs,
+paying banks; same seeds as Dec 18). Classic (`node tests/sim.js 1200 9000` and `1200 20000`): Jesse wins **56% and 58%**
+(before 58% and 55%), 0 rule errors, 0 peeks, 0 officer peeks, the reckoning never lost him. **Robberies 1.73 and 1.67 a
+game (before 0.27 and 0.29)**; caught by a sprung trap in 5% of robberies (before 22%, mostly plain 6s). His wins rank
+Legend 12% / Famous 27% / Clean 32% / Skin 30% (seeds 20000: 13 / 24 / 35 / 27; before: 0 / 1 / 9 / 90). Retuned: banks
+pay 2 (3), the reward is a horse ticket and one hot ride, Jesse's bot `ROB_W`, `ROB_C`, `AMBUSH_W` and `trapRisk`,
+personality aims. Gang v Gang (`node tests/gang-sim.js 100`, 400 games): the law wins **57%** (before 57%), 0 rule
+errors, 0 peeks; **5.9 jobs a game (before 3.6), 79% by one rider and 21% by two**; 0.6 traps sprung a game, every one
+catching part of a crew at most; gang wins rank Legend 18% / Famous 31% / Clean 36% / Whisker 14% (before 8 / 22 / 32 /
+38). With the job luck on (`gang-luck-sim.js ../ 400 11`): gang 41% (before 43%), 0 errors. Rival gangs:
+`gang-rivals.js 120` law 37% (before 34%), `rival-split-sim.js 200` law 33% and `rival-split-sim.js 400` law 37% (before 39%; run-to-run noise about ±3). Retuned: `JOB_BAGS`, `GANG_STASH` 7 and
+`RIVAL_STASH` 8 (a leader waits for a bigger stash before heading out), the gang bot's trap guess.
 
 **Dec 18, with Andy's Dec 18 rules** (`node tests/sim.js 1200 9000` and `1200 20000`, 2,400 all-bot games, 0 rule
 errors, 0 peeks, 0 officer peeks, the reckoning never lost him): Jesse wins **58% and 55%** (before the rules, same
@@ -191,14 +233,15 @@ Andy's redesign, offered as a second game in setup ("make this version an option
 - **What the posse sees**: one travel-log square per rider each round, shuffled together (kind of travel, and the
   direction when a rider's trail is hot or his horse is known), so they never learn who rode with whom, how many bands
   there are, or which rider is which. The gang's whole round is published at once when its last rider has ridden.
-- **Jobs** (public, drawn each game): 6 banks (crew 2, or crew 3 at the 2-bag banks of St. Joseph, Kansas City and
-  Jefferson City), 4 express trains at rail stations (crew 2 or 3) and 6 stagecoaches at stage stations (crew 1, a
-  quarter of them crew 2). Loot is 2 bags per crew member. A band at least as big as the crew that ends a ride there may
+- **Jobs** (public, drawn each game; Dec 19, Andy: "most robberies are 1-2 people"): 6 banks (crew 1, or crew 2 at the
+  big banks of St. Joseph, Kansas City and Jefferson City), 4 express trains at rail stations (crew 2) and 6
+  stagecoaches at stage stations (crew 1). Loot (`JOB_BAGS`): a bank 3 bags (5 for a crew of two), a train 5, a coach 2.
+  (Before: crews of 2 or 3 at banks and trains, 2 bags a crew member.) A band at least as big as the crew that ends a ride there may
   rob it, once per job. If the band is bigger, the riders carrying least do the job (*choice*); the loot is split evenly
   and each rider carries their own share. With fresh horses a band may rob on its first ride and ride on with the
   second (*choice*: the getaway, as the classic chase allows).
 - **Noise**: the telegraph reports each robbery at the end of the round: which job, the crew size and the bags. The
-  robbers are recognized, their next ride shows its direction (a hot trail of 1 ride, *choice*: 2 in the classic), and
+  robbers are recognized, their next ride shows its direction (a hot trail of 1 ride, as in the classic since Dec 19), and
   every lawman gets a free horse ticket (*choice*: the classic chase gives horse, stagecoach and train; with up to 16
   jobs that flooded the posse).
 - **Luck and jail** (Andy, Dec 13: "we should have a little luck in this... time in prison for 1 or all if it goes badly?
@@ -212,7 +255,8 @@ Andy's redesign, offered as a second game in setup ("make this version an option
   jail rides with them (recognized); it fails: they're driven off and half the time one of them is jailed too. The
   posse can sit a lawman on the jail to stop it. Jailings, jailbreaks and releases are on the telegraph at the end of
   the round. To pay for the luck (it cost the gang bots about 6 points of wins), every rider has 3 back trails, not 2
-  (full chase). `opts.luck = false` turns the luck off.
+  (full chase). `opts.luck = false` turns the luck off. (Since Dec 18 the jailing is the officers' die, and since Dec 19 a sprung trap
+  takes one robber an officer, never a whole crew of two, and a plain 6 only drives them off: Andy's Dec 19 rules.)
 - **More for the posse to go on** (Andy, Dec 13): *witness reports*: a lawman who ends a ride (or stays) in a town
   hears of riders who rode out of it in the last 2 rounds, or rode through it in the middle of a two-trail horse ride:
   how many, which way (8 directions) and when ("3 riders rode out south-east this round"). Only the gang's side can
@@ -560,6 +604,16 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `node tests/gang-rivals.js 120`: rival gangs (see above). `NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js`:
   rule F in the browser, vs bots and on one device (no rival rider drawn, tappable, held in the shown state or named on
   screen; no hidden officer on an outlaw screen). `node tests/gang-reckon-check.js`: the posse's reckoning.
+- `node tests/traps.js`: Andy's Dec 19 rules: a trap springs once (its officers are used up and it is on the public
+  record once), a sprung trap is in the paper (classic reports on both sides; Gang v Gang's Border Gazette and reports),
+  a trap catches only part of a crew (one robber an officer, never both of a crew of two; a lone robber is caught), no
+  officers means nobody is caught (a plain 6 drives them off with nothing), and every job needs one or two riders.
+  `gang-sim.js` also checks every trap in its games. `NODE_PATH=/opt/npm-tools/node_modules node tests/d19-shots.js
+  [dir] [portrait|landscape]`: the Dec 19 phone screenshots.
+- Dec 19 finish (polish): the robber's own trap card names who was caught and who got away (the paper and the reports
+  still name nobody); rider tags, escape signposts, job tags and safehouse labels slide inside the map instead of hanging
+  half off its edge, and a rider's tag steps around a signpost; the Gazette's jail line says Jesse once and ends with a
+  stop. `traps.js` checks the card's words and that the paper's trap line names nobody. Second pass: a job card's footer covers its own bottom edge on a portrait phone (no text peeking under Ride on); Gang v Gang's signposts, job tags and safehouse labels are drawn over the stop pins and hold their room where they are drawn; two rider tags at the map's edge never land on each other (up, then under his feet, then beside him); job tags stay inside the map top and bottom; on a phone held sideways the end card shows the rank ladder in two columns with its buttons on one row. `rival-noleak.js` counts the wanted card's nearest store and stables as our own place (they can be 3 trails off), which a rival could stand on by chance. Third pass: after Look at the map, the caption keeps how the chase ended and the dock no longer repeats it: it says every path is drawn and offers 📜 See the result again (both games; the result is still reported once); `d19-shots.js` checks the two lines differ (`end-map-said-once`) and that the button reopens the card, and shoots Jesse's status (1 used up) right after the trap card. Lead pass (Dec 19, before deploy): the tour card no longer jumps back over its target while the board flies to a step's stop; a robber who gets away from a trap with no bags (the safe was empty) "got away empty-handed" (`traps.js`); every place and lawman link in the reports has its own tip (`tips.js` leaves inline links out of the 40 px check: they are as tall as their line); the seat buttons on the title screen are 44 px wide; and, on one device with rival gangs (rule F, live before this pass), the gang that just rode no longer shows through the hand-over: "show me" finishes its last ride behind the curtain and clears its messages first, and a hidden rider loses his tap target at once (`rival-noleak.js` device mode had failed about 1 check in 300). Browser tests brought up to date with robberies being common (none of these were game bugs): `play-test.js` reads the end sheet itself (a robbery card can still be open for the 0.7 s before it), `pacing-test.js` closes a robbery card before tapping and lets my own ride that robs show its rob beat, `ux.js` checks Jesse's ticket counters only (his loot rightly goes up) and gives a far-off 💡 stop (guard the hideout) the 0.8 s its card takes, and `rival-online.js` and `rival-noleak.js` count a caught rider's "Jesse was at …" as public (it is in the paper). `pacing-test.js` can still miss its one-step tap now and then on a slow machine (it did before this pass too). Checked: every node test and sim (numbers above unchanged; `rival-split-sim.js 400` law 37%), every browser test, `d19-shots.js` at 390x664 and 844x390. ?v=20261219g.
 - `node tests/no-numbers.js`: rule E: every text the help writes, both games and both sides, over bot games (28,000
   texts), never uses a stop number as a place.
 - `NODE_PATH=/opt/npm-tools/node_modules node tests/d18-shots.js [dir] [portrait|landscape]`: the Dec 18 phone

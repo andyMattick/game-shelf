@@ -46,7 +46,7 @@ button{font:inherit;color:inherit}
 .seat .nm small{display:block;font-weight:500;color:var(--ink2)}
 .seat input.field{min-height:40px;padding:6px 10px;font-size:15px}
 .seat .seg{flex:none}
-.seat .seg button{padding:6px 10px;min-height:40px;font-size:14px}
+.seat .seg button{padding:6px 10px;min-height:40px;min-width:44px;font-size:14px}
 .titleLinks{display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap}
 #arcadeLink{display:block;text-align:center;margin-top:16px;color:#fff3dc;font-weight:700}
 .seg button small{display:block;font-weight:600;font-size:12px;opacity:.8}
@@ -145,7 +145,7 @@ button{font:inherit;color:inherit}
 .rulesSec{border-top:2px solid rgba(43,29,18,.18);padding:2px 0}.rulesSec>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:400 18px var(--disp);color:var(--red);list-style:none}.rulesSec>summary::before{content:'▸';margin-right:8px;color:var(--ink2)}.rulesSec[open]>summary::before{content:'▾'}.rulesSec>summary::-webkit-details-marker{display:none}
 /* the buttons at the bottom of a tall card always show (FINDINGS #17: "Got it" off-screen in landscape) */
 .sheet>.ends:last-child{position:sticky;bottom:-18px;z-index:2;background:var(--paper);margin:10px -18px -18px;padding:8px 18px 12px;border-top:1px solid rgba(43,29,18,.18)}
-.jobSheet>.ends:last-child{bottom:-10px;margin:6px -14px -10px;padding:6px 14px 8px}
+@media (max-height:520px){.jobSheet>.ends:last-child{bottom:-10px;margin:6px -14px -10px;padding:6px 14px 8px}} /* matches the short-screen .jobSheet padding below; a portrait phone keeps the 18px footer */
 .curtain{background:linear-gradient(180deg,#5a2a24,#2a1414)}
 .curtain .sheet{text-align:center}
 .poster{position:fixed;left:50%;top:50%;z-index:60;width:min(250px,64vw);transform:translate(-50%,-50%) rotate(-3deg) scale(.4);opacity:0;background:#ecdcae;border:2px solid #6a5038;padding:14px 14px 16px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.55);font-family:var(--disp);color:#3a2a1a;pointer-events:none;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s}
@@ -263,6 +263,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .gazette{background:#f1e8d0;color:#1e1a14;font-family:Georgia,'Times New Roman',serif}
 .gazette .gzMast{display:flex;flex-direction:column;align-items:center;border-bottom:3px double #1e1a14;padding-bottom:4px;margin-bottom:6px}
 .gazette .gzMast b{font:400 24px var(--disp);letter-spacing:.03em;color:#1e1a14}
+.jobSheet .gzLine{margin:6px 0;padding:6px 10px;border:2px solid #1e1a14;border-radius:8px;background:#f3ead2;font:700 14px Georgia,serif;color:#1e1a14}
 .gazette .gzMast small{font:700 12px Georgia,serif;color:#4a3a28}
 .gazette h3{font:800 17px/1.2 Georgia,serif;margin:10px 0 2px;letter-spacing:.02em}
 .gazette p{margin:2px 0 6px;font-size:15.5px}
@@ -397,6 +398,8 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .rankBag{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.rankBag span{background:#fbf3df;border-radius:8px;padding:4px 8px;font-weight:700}
 .rankLadder{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:14px}
 .rankLadder li{padding:3px 8px;border-radius:7px;background:#f6efdc}.rankLadder li.on{background:#e8b923;font-weight:800}
+/* (Dec 19 finish) a phone held sideways sees the rank ladder without scrolling: a wider card, the ladder in two columns, the buttons on one row */
+@media (max-height:520px){#overSheet{max-width:min(700px,100%);padding:12px 18px}#overSheet h2{font-size:23px;margin:0 0 2px}#overSheet>p{margin:4px 0}#overSheet .rankBadge{font-size:17px;padding:3px 10px;margin:0 6px 0 0}#overSheet .rankBag{display:inline-flex;margin:2px 0;vertical-align:middle}#overSheet .rankLadder{display:grid;grid-template-columns:1fr 1fr;margin:4px 0}#overSheet>.ends:last-child{bottom:-12px;margin:6px -18px -12px;padding:6px 18px 8px;flex-wrap:nowrap}#overSheet>.ends .btn{min-height:44px;padding:6px 14px}}
 .wanted{border:2px solid var(--red);border-radius:10px;background:#fbe7e1;padding:6px 9px;font-size:13.5px;line-height:1.3;display:flex;flex-direction:column;gap:4px}
 .wanted .wt{font:400 16px var(--disp);color:#7a1e14}
 .wr{display:flex;gap:6px;align-items:flex-start}.wr .wi{font-size:17px;line-height:1.1;flex:none}.wr em{font-style:normal;color:#7a1e14;font-weight:700}
@@ -484,16 +487,16 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js?v=20261219b"></script>
-<script src="save.js?v=20261219b"></script>
-<script src="map.js?v=20261219b"></script>
-<script src="engine.js?v=20261219b"></script>
-<script src="help.js?v=20261219b"></script>
-<script src="gang.js?v=20261219b"></script>
-<script src="gang-help.js?v=20261219b"></script>
-<script src="sound.js?v=20261219b"></script>
-<script src="render3d.js?v=20261219b"></script>
-<script src="ui.js?v=20261219b"></script>
-<script src="lobby.js?v=20261219b"></script>
+<script src="net.js?v=20261219g"></script>
+<script src="save.js?v=20261219g"></script>
+<script src="map.js?v=20261219g"></script>
+<script src="engine.js?v=20261219g"></script>
+<script src="help.js?v=20261219g"></script>
+<script src="gang.js?v=20261219g"></script>
+<script src="gang-help.js?v=20261219g"></script>
+<script src="sound.js?v=20261219g"></script>
+<script src="render3d.js?v=20261219g"></script>
+<script src="ui.js?v=20261219g"></script>
+<script src="lobby.js?v=20261219g"></script>
 </body>
 </html>

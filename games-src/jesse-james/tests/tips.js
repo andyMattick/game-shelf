@@ -36,7 +36,7 @@ const audit = (p, roots) => p.evaluate(roots => {
     if (!(e.dataset.tipT || '').trim() || (e.dataset.tip || '').trim().length < 8) out.noTip.push(name);
     const off = e.disabled || e.getAttribute('aria-disabled') === 'true' || e.classList.contains('off');
     if (off && !(e.dataset.why || '').trim()) out.noWhy.push(name);
-    if (e.tagName === 'BUTTON') { const r = e.getBoundingClientRect(); if (r.height < 39.5 || r.width < 39.5) out.small.push(`${name} ${Math.round(r.width)}x${Math.round(r.height)}`); }
+    if (e.tagName === 'BUTTON' && !e.classList.contains('lnk')) { /* a place or lawman link inside a report's text is as tall as its line (30 px on touch) */ const r = e.getBoundingClientRect(); if (r.height < 39.5 || r.width < 39.5) out.small.push(`${name} ${Math.round(r.width)}x${Math.round(r.height)}`); }
   }
   return out;
 }, roots);

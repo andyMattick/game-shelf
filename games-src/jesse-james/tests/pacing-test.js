@@ -8,6 +8,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const URL = require('./serve.js').url;
 const myTurn = (p, ms = 300000) => p.waitForFunction(() => { const g = __jj.S.game; if (g.phase !== 'play' || __jj.R.busy()) return false; const pl = g.players.find(q => q.pieces.includes(g.turn)); return !pl.bot; }, null, { timeout: ms, polling: 200 });
+// my own ride can rob a bank (Dec 19: robberies are common now): its card is closed with its own button before we tap Skip
+const closeCards = p => p.evaluate(() => document.querySelectorAll('#overlayRoot .overlay [data-close]').forEach(b => b.click()));
 const moveMine = p => p.evaluate(() => { const g = __jj.S.game; __jj.commit(g.turn, __jj.JJ.botAction(g, g.turn)); });
 function beats(L) { const by = new Map(); for (const x of L) { if (!by.has(x.seq)) by.set(x.seq, []); by.get(x.seq).push(x); } return [...by.values()].map(xs => ({ seq: xs[0].seq, kind: xs[0].kind, stages: xs.map(x => x.stage).join('>'), t: Object.fromEntries(xs.map(x => [x.stage, x.gt])) })); }
 (async () => {
@@ -22,7 +24,7 @@ function beats(L) { const by = new Map(); for (const x of L) { if (!by.has(x.seq
     while (Date.now() - t0 < 120000) { const k = await p.evaluate(() => __jj.R._debug.step().kind); if (k === 'route' && !shot) { await p.screenshot({ path: `${__dirname}/shots/after-pacing-route-${tag}.jpg`, quality: 80 }); shot = true; } if (await p.evaluate(() => { const g = __jj.S.game; return g.turn === 0 && !__jj.R.busy(); })) break; await sleep(150); }
     const B = beats(await p.evaluate(() => window.__jjSeqLog));
     const mine = B.filter(b => b.kind === 'jesse'), law = B.filter(b => b.kind === 'law');
-    ok(mine.length >= 1 && mine.every(b => b.stages === 'move'), `${tag}: my own ride skips the beats (${mine.map(b => b.stages).join(', ')})`);
+    ok(mine.length >= 1 && mine.every(b => b.stages === 'move' || b.stages === 'move>rob'), `${tag}: my own ride skips the beats (${mine.map(b => b.stages).join(', ')})`);
     ok(law.length >= 2 && law.every(b => b.stages === 'select>target>move'), `${tag}: each lawman shows pick > route > ride (${law.map(b => b.stages).join(', ')})`);
     const gaps = law.map(b => [b.t.target - b.t.select, b.t.move - b.t.target]);
     ok(gaps.every(([a, b]) => a >= 0.75 && a <= 1.3 && b >= 0.75 && b <= 1.3), `${tag}: beats about a second each on the board clock (${gaps.map(g => g.map(x => x.toFixed(2)).join('/')).join(' ')})`);
@@ -31,11 +33,11 @@ function beats(L) { const by = new Map(); for (const x of L) { if (!by.has(x.seq
     if (tag === 'desktop') {
       // Skip: the rest of the sequence at once
       await moveMine(p); await p.waitForFunction(() => __jj.R.watching(), null, { timeout: 60000 });
-      await p.waitForSelector('#skipBtn:not(.hidden)', { timeout: 30000 }); await p.click('#skipBtn');
+      await p.waitForSelector('#skipBtn:not(.hidden)', { timeout: 30000 }); await closeCards(p); await p.click('#skipBtn');
       const s0 = Date.now(); await myTurn(p, 60000); ok(Date.now() - s0 < 10000, 'Skip plays the rest of the round at once (' + (Date.now() - s0) + ' ms)');
       // a tap skips one step
       await myTurn(p); await moveMine(p); await p.waitForFunction(() => __jj.R._debug.step().kind === 'pick', null, { timeout: 60000 });
-      const q0 = await p.evaluate(() => __jj.R._debug.step().q); await p.mouse.click(400, 400); await sleep(400);
+      await closeCards(p); const q0 = await p.evaluate(() => __jj.R._debug.step().q); await p.mouse.click(400, 400); await sleep(400);
       const st1 = await p.evaluate(() => __jj.R._debug.step()); ok(st1.kind !== 'pick' && st1.q <= q0, 'a tap on the board skips one step (' + st1.kind + ')');
       // pause freezes it
       await p.waitForFunction(() => __jj.R.busy(), null, { timeout: 60000 }).catch(() => {});

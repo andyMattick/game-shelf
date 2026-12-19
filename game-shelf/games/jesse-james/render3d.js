@@ -575,7 +575,8 @@
       const old = st; st = s;
       // never keep drawing a rider this screen may not see (Andy, Dec 18, rule F): the other side's, or a rival gang's,
       // even while the previous screen's beats are still in the queue (a one-device hand-over)
-      if (GG()) { const sec = isJesseView() ? s.secret : null; for (let r = 0; r < 6; r++) if (!sec || (sec.masked && sec.masked.includes(r))) { disp[100 + r] = null; delete anim[100 + r]; } }
+      if (GG()) { const sec = isJesseView() ? s.secret : null; for (let r = 0; r < 6; r++) if (!sec || (sec.masked && sec.masked.includes(r))) { disp[100 + r] = null; delete anim[100 + r]; }
+        hits = hits.filter(h => h.piece == null || h.piece < 100 || disp[h.piece] != null); } // and no tap target for them before the next draw
       else if (!isJesseView() && !s.reveal) { disp[0] = null; delete anim[0]; }
       if (view.side == null) { queue.length = 0; cur = null; for (const k in anim) delete anim[k]; seqHL = null; return; } // the curtain: hold what's missed for whoever comes next
       if (!GG() && view.side === 'j' && s.secret && disp[0] == null) { const pend = s.secret.fx.find(x => x.seq > lastSeq); disp[0] = pend ? pend.from : s.secret.pos; }
@@ -620,12 +621,12 @@
         } else if (!mine) { // the posse's screens: only the travel log, unless he was seen
           step({ kind: 'log', mine, dur: dur('log'), start() { seqLog(e, 'log'); seqHL = { log: e.slot }; cap(`Round ${e.slot}: Jesse rode ${word}${e.dir != null ? ', heading ' + JJ.DIRS[e.dir] : ''}${e.double ? ' (a double ride: he rides again)' : ''}.`); hooks.logFlash && hooks.logFlash(e.slot); }, tick() {}, end() { seqHL = null; cap(null); } });
         }
-        if (e.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { seqLog(e, 'rob'); const s = SC.SITE[e.rob].bank || stopP(e.rob); cam.user = 0; showPts([s], 0.5, 0.3, true); if (!e.amb) { smoke([s[0], s[1] + 0.2, s[2]], 14); fxMarks.push({ kind: 'bag', at: e.rob, t0: t, life: 3.2 }); } cap(e.amb ? `Jesse rides into the bank at ${STOP[e.rob].name}...` : `Telegraph! The bank at ${STOP[e.rob].name} was robbed: ${e.bags} bag${e.bags > 1 ? 's' : ''} of loot.${e.roll ? ` (🎲 ${e.roll.roll}${e.roll.n ? `, ${e.roll.n} officer${e.roll.n > 1 ? 's' : ''} waiting: caught on ${JJ.caughtFrom(e.roll.n)}–6` : ': only a 6 catches him'})` : ''}`); if (!e.amb) hooks.sound && hooks.sound('rob'); }, tick(k) { if (!e.amb && Math.random() < 0.3) { const s = SC.SITE[e.rob].bank || stopP(e.rob); smoke([s[0], s[1] + 0.2, s[2]], 1); } }, end() { cap(null); } });
+        if (e.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { seqLog(e, 'rob'); const s = SC.SITE[e.rob].bank || stopP(e.rob); cam.user = 0; showPts([s], 0.5, 0.3, true); if (!e.amb) { smoke([s[0], s[1] + 0.2, s[2]], 14); fxMarks.push({ kind: 'bag', at: e.rob, t0: t, life: 3.2 }); } cap(e.amb ? `Jesse rides into the bank at ${STOP[e.rob].name}...` : (e.roll && e.roll.off ? `Telegraph! Jesse tried the bank at ${STOP[e.rob].name}: 🎲 6, and the town marshal drove him off with nothing.` : `Telegraph! The bank at ${STOP[e.rob].name} was robbed: ${e.bags} bag${e.bags > 1 ? 's' : ''} of loot.${e.roll ? ` (🎲 ${e.roll.roll}${e.roll.n ? `: officers sprang a trap, caught on ${JJ.caughtFrom(e.roll.n)}–6, and he shot his way out` : ': no officers waiting, nobody could catch him'})` : ''}`)); if (!e.amb) hooks.sound && hooks.sound('rob'); }, tick(k) { if (!e.amb && Math.random() < 0.3) { const s = SC.SITE[e.rob].bank || stopP(e.rob); smoke([s[0], s[1] + 0.2, s[2]], 1); } }, end() { cap(null); } });
         if (e.shown) step({ kind: 'show', mine, dur: dur('show'), start() { seqLog(e, 'show'); cam.user = 0; showPts([stopP(e.shown, 1)], 0.55, 0.35, true); fxMarks.push({ kind: 'poster', at: e.shown, t0: t, life: 1e9, slot: e.slot }); cap(`Show-yourself round! Jesse was seen at ${STOP[e.shown].name}.`); hooks.sound && hooks.sound('show'); hooks.poster && hooks.poster(e); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'cop') { // the posse hid an officer (Andy, Dec 18): an outlaw learns only that it happened
         step({ kind: 'show', dur: dur('pick'), start() { seqLog(e, 'cop'); cap(isJesseView() ? `The posse hid an officer somewhere (${e.n} so far). You'll only find out at a robbery.` : `${P[e.piece].name} hid an officer (${e.n} so far).`); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'ambush') { // caught in the act at a bank: the die
-        step({ kind: 'caught', dur: dur('caught') * 1.3, start() { seqLog(e, 'caught'); cam.user = 0; disp[0] = e.at; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(`🎲 ${e.roll}! Caught in the act at the bank in ${STOP[e.at].name}${e.n ? `: ${e.n} hidden officer${e.n > 1 ? 's were' : ' was'} waiting (caught on ${JJ.caughtFrom(e.n)}–6)` : ' (a 6 always catches him)'}.`); hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
+        step({ kind: 'caught', dur: dur('caught') * 1.3, start() { seqLog(e, 'caught'); cam.user = 0; disp[0] = e.at; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(`🎲 ${e.roll}! Officers sprang a trap at the bank in ${STOP[e.at].name}: ${e.n} hidden officer${e.n > 1 ? 's were' : ' was'} waiting (caught on ${JJ.caughtFrom(e.n)}–6). Caught in the act.`); hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'gang') { // Gang v Gang: the gang's whole round, as the travel log, the telegraph and the sightings
         const H = GHm();
         if (!isJesseView()) step({ kind: 'log', mine, dur: dur('log'), start() { seqLog(e, 'log'); seqHL = { log: e.slot }; cap(H.roundFlow(e, st, 'l').text + '.'); hooks.logFlash && hooks.logFlash(e.slot); }, tick() {}, end() { seqHL = null; cap(null); } });
@@ -922,6 +923,8 @@
       const s = PK(), small2 = vw < 600;
       const tagFs = small2 ? 11 : 12;
       const bandTagged = new Set();
+      // (Dec 19) the escape signposts' names are drawn later: hold their places now so a rider's tag steps around them
+      if (GG()) for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(`${x.icon} ${x.name}`).width + 14, h = small2 ? 20 : 22, px = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); boxes.push([px - w / 2, p[1] - h * 1.5, px + w / 2, p[1] - h / 2]); } // (finish) held where it is drawn, slid inside the map
       for (const i of pieceIds()) {
         if (i === 0 && disp[0] == null && !anim[0]) continue; const pp = piecePos(i); if (!pp) continue;
         const gy = pp.y != null ? pp.y : gY(pp.x, pp.z);
@@ -938,8 +941,14 @@
           const c = project([SP[at][0], gY(SP[at][0], SP[at][1]) + s * 1.25, SP[at][1]]); if (c) { top[0] = c[0]; top[1] = c[1]; mid[0] = c[0]; }
         }
         ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
-        let y0 = top[1] - h - 2; for (let k = 0; k < 4 && !free(mid[0] - w / 2, y0, mid[0] + w / 2, y0 + h); k++) y0 -= h + 2;
-        tagsOut.push({ i, name, x: mid[0] - w / 2, y: y0, w, h, cx: mid[0] });
+        // (Dec 19) a rider's tag never hangs off the map's edge half cut ("e", "Hal"): it slides in while he is on screen.
+        // (Dec 19 finish) the room is checked where the tag really goes, so two tags at the map's edge never land on each
+        // other ("Hale" over "Cole"): up from his head, then under his feet, then beside him
+        if (mid[0] < 0 || mid[0] > vw) continue; const tx0 = clamp(mid[0] - w / 2, 3, Math.max(3, vw - w - 3)), yTop = Math.max(3, top[1] - h - 2);
+        let tx = tx0, y0 = null; const tries = [0, 1, 2, 3].map(k => [tx0, Math.max(3, top[1] - h - 2 - k * (h + 2))]).concat([[tx0, Math.min(vh - h - 3, foot[1] + 2)], [tx0, Math.min(vh - h - 3, foot[1] + h + 4)], [clamp(tx0 + w + 4, 3, Math.max(3, vw - w - 3)), yTop], [clamp(tx0 - w - 4, 3, Math.max(3, vw - w - 3)), yTop]]);
+        for (const [cx, cy] of tries) if (free(cx, cy, cx + w, cy + h)) { tx = cx; y0 = cy; break; }
+        if (y0 == null) y0 = yTop;
+        tagsOut.push({ i, name, x: tx, y: y0, w, h, cx: tx + w / 2 });
       }
       // back trails (Andy, Dec 18): the outlaw's own secret trails to the 3 towns nearest him, dotted in ink, with a 🌲 and
       // the town's name; drawn only on an outlaw's screen (the posse never sees one)
@@ -960,20 +969,25 @@
       // names first (in the wood-type face), then farms and crossings close up, each only where it has room.
       const dests = new Map((ui.dests || []).map(d => [d.to, d]));
       const JOBSTOP = new Set(GG() ? (st.jobs || []).map(j => j.stop) : []);
-      if (GG()) gang2D(s, small2);
       const order = [];
       for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (GG() ? JOBSTOP.has(s2.id) || EXT[s2.id] : (s2.hideout || s2.bank)) pr = Math.max(pr, 3); order.push([pr, s2]); }
       order.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
       const lateLabels = []; let nBadge = 0; const maxBadge = small2 ? 7 : 14; // more lit stops than that: the rest are coloured pins (tap one for its name)
       // lit towns, banks and hideouts first, then the rest (the order above puts every lit stop first)
       order.sort((a, b) => b[0] - a[0] || ((b[1].town || b[1].bank || b[1].hideout ? 1 : 0) - (a[1].town || a[1].bank || a[1].hideout ? 1 : 0)) || a[1].id - b[1].id);
-      for (const pass of [0, 1]) for (const [pr, s2] of order) { // pins first, then the name badges on top of them
-        if ((pass === 0) === (pr >= 9)) continue;
+      // (Dec 19) the lit stops past the badge limit are pins: drawn (and their room kept) before any badge, so no badge
+      // sits on one
+      const badgeDraws = [], litPin = new Set(); { let k = 0; for (const [pr, s2] of order) if (pr >= 9) { if (pr !== 9 && k >= maxBadge) litPin.add(s2.id); else k++; } }
+      for (const pass of [0, 1]) for (const [k0, [pr, s2]] of order.entries()) { // pins first (lit pins too), then the name badges on top of them
+        // (Dec 19 finish) Gang v Gang's signposts, job tags and safehouse labels go over the pins (a pin dot sat on "Sa◯fehouse")
+        // and keep their room before any badge is placed
+        if (pass === 1 && k0 === 0 && GG()) gang2D(s, small2);
+        if ((pass === 0) !== (pr < 9 || litPin.has(s2.id))) continue;
         const [x, z] = SP[s2.id], p = project([x, gY(x, z) + 0.05, z]); if (!p || p[0] < -20 || p[0] > vw + 20 || p[1] < -20 || p[1] > vh + 20) continue;
         const ppu = p[2]; hits.push({ stop: s2.id, x: p[0], y: p[1], r: clamp(ppu * 0.32, 22, 40) });
         const d = dests.get(s2.id), cloud = pr === 5, txt = s2.name;
         let big = pr >= 9; const must = pr === 9;
-        if (big && !must && nBadge >= maxBadge) { // a lit pin in the travel colour
+        if (big && !must && litPin.has(s2.id)) { // a lit pin in the travel colour
           const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.shadowColor = 'rgba(255,220,120,.95)'; ctx.shadowBlur = 6 + 5 * Math.sin(t * 5); ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); boxes.push([p[0] - r0, p[1] - r0, p[0] + r0, p[1] + r0]); continue;
         }
         if (big) nBadge++;
@@ -985,13 +999,15 @@
         const fs = clamp(ppu * 0.6, small2 ? 12.5 : 12, 15);
         ctx.font = `800 ${fs}px ${FONT}`;
         const w = ctx.measureText(txt).width + 14, h = fs + 8;
-        let bx = p[0], by = p[1] - (h + 6) / 2, placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
-        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = p[0] + ox * w, cy = p[1] + oy * h; if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed && !must) { const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); nBadge--; continue; } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
+        // (Dec 19) a badge never runs off the map's edge: it slides in, with a leader line to its pin
+        const inX = x0 => clamp(x0, w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)), inY = y0 => clamp(y0, h / 2 + 3, Math.max(h / 2 + 3, vh - h / 2 - 3));
+        let bx = inX(p[0]), by = inY(p[1] - (h + 6) / 2), placed = free(bx - w / 2 - 1, by - h / 2 - 1, bx + w / 2 + 1, by + h / 2 + 1);
+        if (!placed && big) { for (const [ox, oy] of [[0, -1.25], [0.9, -0.95], [-0.9, -0.95], [1.05, 0], [-1.05, 0], [0.9, 0.95], [-0.9, 0.95], [0, 1.25], [0, -2.3], [1.7, -1.4], [-1.7, -1.4]]) { const cx = inX(p[0] + ox * w), cy = inY(p[1] + oy * h); if (free(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1)) { bx = cx; by = cy; placed = true; break; } } if (!placed && !must) { const r0 = clamp(ppu * 0.2, 6, 9), mc = d ? MODE_COL[d.modes[0]] : '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], r0, 0, TAU); ctx.fillStyle = mc === '#e8dcc0' ? '#fff3d0' : mc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1a120a'; ctx.stroke(); nBadge--; continue; } if (!placed) boxes.push([bx - w / 2, by - h / 2, bx + w / 2, by + h / 2]); }
         if (!placed && !big) continue;
         { ctx.fillStyle = '#1a120a'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); } // the pin under a name badge
         if (bx !== p[0] || Math.abs(by - p[1]) > h) { ctx.strokeStyle = 'rgba(20,12,6,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, TAU); ctx.fill(); ctx.stroke(); hits.push({ stop: s2.id, x: bx, y: by, r: Math.max(18, w / 2 + 4) }); }
         const ring = s2.rail ? '#d43c30' : s2.stage ? '#3f9a58' : '#b89040';
-        if (big) {
+        if (big) badgeDraws.push(() => { ctx.font = `800 ${fs}px ${FONT}`; // (Dec 19) every badge after every pin and leader line, so no pin dot sits on a name
           const mc = d ? MODE_COL[d.modes[0]] : '#fff3d0', ways = d ? waysOf(d) : [];
           const sq = !d && seqHL && seqHL.to === s2.id ? MODE_COL[seqHL.mode] : null;
           ctx.fillStyle = d ? (mc === '#e8dcc0' ? '#fff3d0' : mc) : sq ? sq : s2.id === ui.lastSeen ? '#f3d2c0' : '#fff3d0';
@@ -1001,9 +1017,10 @@
           ctx.lineWidth = 2.5; ctx.strokeStyle = s2.id === ui.target ? '#fff' : '#1a120a'; rr(bx - w / 2, by - h / 2, w, h, h / 2); ctx.stroke();
           if (ways.length > 1) { ctx.lineWidth = 3; ctx.strokeStyle = '#1a120a'; ctx.strokeText(txt, bx, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(txt, bx, by + 1); }
           else { ctx.fillStyle = (d && d.modes[0] !== 'w' && d.modes[0] !== 'h') || (sq && seqHL.mode !== 'w' && seqHL.mode !== 'h') ? '#fff' : '#22180e'; ctx.fillText(txt, bx, by + 1); }
-        }
+        });
         void ring; lateLabels.push([pr, s2, [bx, by, p[2]], h, w]);
       }
+      for (const f of badgeDraws) f(); badgeDraws.length = 0;
       // what's there (banks, hideouts; stores and stables on Jesse's screen or close up) and town names
       const zoomedIn = cam.dist < cam.fitDist * 0.62;
       for (const [pr, s2, p, h, w] of lateLabels) {
@@ -1014,7 +1031,8 @@
         if (!big && ((s2.town && (zoomedIn || ((s2.bank || s2.rail) && p[2] > 12))) || s2.hideout || (closeUp && p[2] > 18))) {
           const nfs = s2.town ? clamp(p[2] * 0.55, 12, 15) : clamp(p[2] * 0.45, 11.5, 13); ctx.font = `${s2.town ? 400 : 600} ${nfs}px ${s2.town ? DISP : FONT}`; const nw = ctx.measureText(s2.name).width;
           const ny = p[1] + (h || 0) / 2 + nfs * 0.75;
-          if (free(p[0] - nw / 2 - 3, ny - nfs * 0.6, p[0] + nw / 2 + 3, ny + nfs * 0.6)) { ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(30,20,10,.8)'; ctx.strokeText(s2.name, p[0], ny); ctx.fillStyle = '#fff4dc'; ctx.fillText(s2.name, p[0], ny); }
+          // (Dec 19) a name only where it fits whole: inside the map and clear of every other name and badge
+          if (p[0] - nw / 2 - 3 >= 0 && p[0] + nw / 2 + 3 <= vw && ny - nfs * 0.6 >= 0 && ny + nfs * 0.6 <= vh && free(p[0] - nw / 2 - 4, ny - nfs * 0.7, p[0] + nw / 2 + 4, ny + nfs * 0.7)) { ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(30,20,10,.8)'; ctx.strokeText(s2.name, p[0], ny); ctx.fillStyle = '#fff4dc'; ctx.fillText(s2.name, p[0], ny); }
         }
       }
       // the riders' name tags on top
@@ -1051,7 +1069,7 @@
       const far = cam.dist > cam.fitDist * 0.72;
       // signposts: where each escape track leaves the map
       for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; const hot = ui.tickets && ui.tickets[x.k];
-        const txt = `${x.icon} ${x.name}`; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(txt).width + 14, h = small2 ? 20 : 22;
+        const txt = `${x.icon} ${x.name}`; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(txt).width + 14, h = small2 ? 20 : 22; p[0] = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); // (Dec 19) never half off the map
         plate(p[0], p[1] - h, w, h, hot ? '#ffe08a' : '#e8d8b0', hot ? '#7a1e14' : null); ctx.fillStyle = '#3a1a10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p[0], p[1] - h + 1); boxes.push([p[0] - w / 2, p[1] - h * 1.5, p[0] + w / 2, p[1] - h / 2]);
         if (hot && !far) { const q = project([SP[+k][0], gY(SP[+k][0], SP[+k][1]) + 0.1, SP[+k][1]]); if (q) { ctx.font = `800 12px ${FONT}`; const t2 = `🎟 ${hot}`, w2 = ctx.measureText(t2).width + 12; plate(q[0], q[1] + 24, w2, 20, '#fff3c8', '#7a1e14'); ctx.fillStyle = '#5a1a10'; ctx.fillText(t2, q[0], q[1] + 25); } } }
       // jobs
@@ -1061,7 +1079,8 @@
         // the full tag (loot, crew figures) when there's room for it; otherwise a round badge with the job's sign and its
         // crew number (a phone at most zooms, or wherever the full tag would cover a rider or another tag)
         const fullW = 22 + 6 + j.crew * 9.5 + 8 + 14 + 22, fullOk = !small2 || cam.dist < cam.fitDist * 0.42;
-        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = p[0] - fullW / 2 - 14 + ox, cy = p[1] - 38 + oy; if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
+        const jx = v => clamp(v, fullW / 2 + 3, Math.max(fullW / 2 + 3, vw - fullW / 2 - 3)), jy = v => clamp(v, 16, Math.max(16, vh - 16)); // (Dec 19) a job tag slides inside the map (finish: top and bottom too)
+        let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = jx(p[0] - fullW / 2 - 14 + ox), cy = jy(p[1] - 38 + oy); if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
         if (!spot) {
           const r0 = 11; let cx = p[0] - 16, cy = p[1] - 18; for (const [ox, oy] of [[0, 0], [32, 0], [0, 36], [32, 36], [-10, -16]]) { if (free(cx + ox - r0, cy + oy - r0, cx + ox + r0 + 8, cy + oy + r0)) { cx += ox; cy += oy; break; } }
           ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
@@ -1073,7 +1092,7 @@
         const sc = 1, H = 26, fig = 10, gW = 22, bags = `${j.bags}`;
         ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(bags).width;
         const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 14 + 10;
-        const cx = p[0] - fullW / 2 - 14 + spot[0], cy = p[1] - 38 + spot[1]; boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
+        const cx = jx(p[0] - fullW / 2 - 14 + spot[0]), cy = jy(p[1] - 38 + spot[1]); boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
         ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
         const robbed = !!j.robbed;
         plate(cx, cy, W, H, robbed ? 'rgba(200,190,170,.92)' : '#f6e6bc', robbed ? 'rgba(90,70,50,.8)' : '#2b1d12');
@@ -1086,7 +1105,7 @@
       }
       // safehouses (the gang's own screen, or everyone's once the chase is over)
       if (ui.closedSafe) for (const sid of ui.closedSafe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🚫 Safehouse closed'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#e2d6c0', '#5a4632'); ctx.fillStyle = '#4a3a2a'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
-      if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
+      if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], p = project([x0 + 0.34, gY(x0, z0) + 0.55, z0 - 0.26]); if (!p) continue; const txt = '🏚 Safehouse'; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; if (p[0] < 0 || p[0] > vw) continue; p[0] = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); let y0 = p[1] - 14; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, '#dcefd8', '#1e5a2a'); ctx.fillStyle = '#1e4a22'; ctx.fillText(txt, p[0], y0 + 1); hits.push({ stop: sid, x: p[0], y: y0, r: 22 }); }
       // the riders seen this round, never named
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }
       if (ui.jesseSeen) { const [x0, z0] = SP[ui.jesseSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Jesse was here, round ${ui.jesseSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#c0281f'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }

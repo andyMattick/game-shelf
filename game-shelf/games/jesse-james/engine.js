@@ -31,7 +31,7 @@
   for (let a = 1; a <= NS; a++) { const d = new Int8Array(NS + 1).fill(99); d[a] = 0; const q = [a]; for (let i = 0; i < q.length; i++) { const x = q[i]; for (const y of ADJ.h[x]) if (d[y] === 99) { d[y] = d[x] + 1; q.push(y); } } DW[a] = d; }
   const BANKS = MAP.stops.filter(s => s.bank).map(s => s.id), HIDEOUTS = MAP.stops.filter(s => s.hideout).map(s => s.id), STABLES = MAP.stops.filter(s => s.stables).map(s => s.id);
   // bot weights for the Dec 18 rules (tuned with tests/sim.js)
-  let HORSE_W = 6, STEAL_W = 1, AMBUSH_W = 45, COP_T = 0.22;
+  let HORSE_W = 6, STEAL_W = 1, AMBUSH_W = 800, COP_T = 0.22, ROB_W = 6, ROB_C = 0; // Dec 19: robbing pays, a trap ends the chase
   // the rumour's town: the bank town nearest each stop (on foot trails, then any ride, then the lower number)
   const REGION = [0]; for (let a = 1; a <= NS; a++) { let b = null; for (const t of BANKS) { const k = [DW[a][t], D[a][t], t]; if (!b || k[0] < b[0] || (k[0] === b[0] && (k[1] < b[1] || (k[1] === b[1] && k[2] < b[2])))) b = k; } REGION[a] = b[2]; }
   // back trails (Andy, Dec 18): a secret trail from where he stands to one of the 3 towns nearest it (straight-line, then
@@ -76,9 +76,9 @@
     { name: 'Marshal Tom Byrd', short: 'Byrd', color: '#9b59b6', blurb: 'An old cavalry scout turned lawman.' }
   ];
   const PERSONAS = {
-    bold: { name: 'Bold Bandit', side: 'j', blurb: 'went after every bank he could reach.', greed: 1.6, hide: 0.7, aim: 6 },
-    ghost: { name: 'Ghost Rider', side: 'j', blurb: 'laid low, kept well away from the posse and waited for it to tire.', greed: 0.1, hide: 1.4, aim: 2 },
-    fox: { name: 'Sly Fox', side: 'j', blurb: 'robbed when it was safe and ran when it was not.', greed: 0.9, hide: 1.0, aim: 4 },
+    bold: { name: 'Bold Bandit', side: 'j', blurb: 'went after every bank he could reach.', greed: 1.6, hide: 0.7, aim: 7 },
+    ghost: { name: 'Ghost Rider', side: 'j', blurb: 'laid low, kept well away from the posse and waited for it to tire.', greed: 0.5, hide: 1.4, aim: 3 },
+    fox: { name: 'Sly Fox', side: 'j', blurb: 'robbed when it was safe and ran when it was not.', greed: 1.1, hide: 1.0, aim: 5 },
     tracker: { name: 'Tracker', side: 'l', blurb: 'rode straight at the last sign of him.', chase: 1.3, spread: 0.8, thrift: 0.6 },
     cutter: { name: 'Cutter', side: 'l', blurb: 'held the rail and stage hubs to cut off his escape.', chase: 0.9, spread: 1.0, thrift: 0.8, hub: 1 },
     steady: { name: 'Steady Hand', side: 'l', blurb: 'saved tickets and closed in slowly.', chase: 1.0, spread: 1.2, thrift: 1.5 }
@@ -100,15 +100,36 @@
   }
 
   // hidden officers (Andy, Dec 18): the posse may hide officers in a bank (Gang v Gang: a bank, train or stagecoach job).
-  // Every robbery rolls a die: a 6 means caught; each officer waiting there widens it (1: 5-6, 2: 4-6, 3: 3-6). The
+  // Every robbery rolls a die; each officer waiting there catches on a wider roll (1: 5-6, 2: 4-6, 3: 3-6). The
   // outlaws see how many have been hidden, never where, until a robbery meets them. Any open bank, on a lawman's move (it
   // doesn't use his ride; he pays a stagecoach ticket, which is how the outlaws know one went out); at most 3 a game,
   // 3 in one place, one a round. (Placing one only where a lawman stands would tell the outlaws where.)
   const COPS = { max: 3, per: 3, cost: 's' };
   const caughtFrom = n => 6 - Math.min(n || 0, COPS.per); // the lowest roll that catches him
+  // Andy, Dec 19: (1) a trap springs once: a robbery at a place where officers wait springs it, those officers are used
+  // up (they never wait there again) and the newspaper tells everyone; (2) a trap doesn't catch everyone: when the die
+  // catches, each officer waiting there catches one robber (picked at random), and at least one robber of a crew of two
+  // or more always gets away with his share; a lone robber is the whole crew, so he is caught. (3) No officers, nobody
+  // to catch anyone: a plain 6 means the town marshal drove them off with nothing.
+  // dieResult: 'caught' (the trap caught someone), 'off' (a plain 6: driven off empty-handed) or 'clean'
+  const dieResult = (n, roll) => (n > 0 ? (roll >= caughtFrom(n) ? 'caught' : 'clean') : roll >= 6 ? 'off' : 'clean');
+  const trapCatch = (n, crew) => (crew <= 1 ? crew : Math.max(1, Math.min(n, crew - 1))); // how many robbers a sprung trap catches
+  // officers still waiting somewhere (the outlaws see this count; sprung traps are in the newspaper)
+  const copsWaiting = st => { const c = st.cops || { n: 0 }; return Math.max(0, (c.n || 0) - (c.sprung || []).reduce((a, x) => a + x.n, 0)); };
+  // the trap at s springs (public: who reads the paper knows); its officers are used up
+  function springTrap(st, s, n, caught) { if (st.lsec && st.lsec.at) delete st.lsec.at[s]; st.cops = st.cops || { n: 0, round: 0, log: [] }; st.cops.sprung = (st.cops.sprung || []).concat([{ slot: st.slot, at: s, n, caught }]); }
+  // the rule in words, one source for help, How to play, the robbery buttons and cards, and the Caught screen
+  const DIE_RULE = 'Every robbery rolls a die, and only the posse\'s hidden officers catch anyone. Where officers wait, the trap springs: 1 officer catches on 5–6, 2 on 4–6, 3 on 3–6, and each officer catches one robber (picked at random); in a crew of two or more at least one robber always gets away with his share. Caught or not, those officers are used up, and the newspaper tells everyone. With no officers there, a 6 only means the town marshal drove the robbers off with nothing.';
+  const DIE_RULE_CLASSIC = 'Every robbery rolls a die, and only the posse\'s hidden officers catch anyone. Where officers wait, the trap springs: 1 officer catches on 5–6, 2 on 4–6, 3 on 3–6, and Jesse is caught in the act (he rides alone, so the trap\'s one catch is him). Caught or not, those officers are used up, and the newspaper tells everyone. With no officers there, a 6 only means the town marshal drove him off with nothing.';
+  const dieRule = gang => (gang ? DIE_RULE : DIE_RULE_CLASSIC);
   // the die: from the law's secret salt and the round, so neither side can steer it
   function copRoll(lsec, slot, at) { return 1 + (parseInt(sha256((lsec ? lsec.salt : 'x') + ':' + slot + ':' + at).slice(0, 8), 16) % 6); }
   const copsAt = (st, s) => (st.lsec && st.lsec.at && st.lsec.at[s]) || 0;
+  // what a bank pays and what a robbery gives the posse (Andy, Dec 19: robberies should be common and the loot rank
+  // used; tests/sim.js retune): a bank pays 2 bags (3 at the big three), the reward is a horse ticket for every lawman
+  // and his next ride shows its direction (before: 1 or 2 bags; a horse, stagecoach and train ticket; two rides)
+  let BANK_PLUS = 1; const bankBags = s => STOP[s].bank + BANK_PLUS;
+  const REWARD = { h: 1, s: 0, t: 0 }; let HOT = 1;
   // ---- random numbers (seeded; the game is replayable) ----
   function rng(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function draw(st) { const r = rng(st.rs); const v = r(); st.rs = (st.rs * 1103515245 + 12345 + Math.floor(v * 1e6)) >>> 0; return v; }
@@ -326,24 +347,27 @@
     if (sec.needClothes && STOP[L.to].store) sec.needClothes = false;
     if (!keepsHorse(L.tk)) { sec.mount = false; sec.needHorse = false; } // he left his horse behind
     let rob = 0;
-    if (L.rob && STOP[L.to].bank && !st.banks[L.to] && st.lsec) { // hidden officers: the die (a 6, or wider with officers there)
-      const n = copsAt(st, L.to), roll = copRoll(st.lsec, slot, L.to);
-      if (roll >= caughtFrom(n)) {
+    let off = false;
+    if (L.rob && STOP[L.to].bank && !st.banks[L.to] && st.lsec) { // the die (Andy, Dec 19: only hidden officers catch; a trap springs once)
+      const n = copsAt(st, L.to), roll = copRoll(st.lsec, slot, L.to), res = dieResult(n, roll);
+      if (n > 0) { springTrap(st, L.to, n, res === 'caught' ? 1 : 0); entry.trap = { n, caught: res === 'caught' ? 1 : 0 }; }
+      if (res === 'off') off = true;
+      if (res === 'caught') {
         st.banks[L.to] = slot; entry.rob = L.to; entry.bags = 0; entry.amb = { n, roll }; sec.pos = L.to;
         st.log.push(entry); st.plog.push({ j: entry }); st.sightings.push({ slot, stop: L.to, why: 'rob' });
         const salt = saltOf(sec, slot); sec.path.push({ slot, pos: L.to, salt }); st.commits.push(seal(L.to, salt));
-        if (!dry) { const e = pushFx(st, { kind: 'jesse', slot, tk: L.tk, rob: L.to, bags: 0, amb: entry.amb }); sec.fx.push({ seq: e.seq, from, to: L.to, via: L.via || 0, mode: L.mode }); }
+        if (!dry) { const e = pushFx(st, { kind: 'jesse', slot, tk: L.tk, rob: L.to, bags: 0, amb: entry.amb, trap: entry.trap }); sec.fx.push({ seq: e.seq, from, to: L.to, via: L.via || 0, mode: L.mode }); }
         st.slot++;
         pushFx(st, { kind: 'ambush', at: L.to, n, roll });
-        return finish(st, 'posse', `Caught in the act at the bank in ${STOP[L.to].name}: ${n ? `${n} hidden officer${n > 1 ? 's were' : ' was'} waiting, and the` : 'the'} die came up ${roll}.`, 'ambush');
+        return finish(st, 'posse', `Officers sprang a trap at the bank in ${STOP[L.to].name}: ${n} hidden officer${n > 1 ? 's were' : ' was'} waiting, the die came up ${roll}, and Jesse was caught in the act.`, 'ambush');
       }
-      entry.roll = { n, roll };
+      entry.roll = { n, roll }; if (off) entry.roll.off = true;
     }
     if (L.rob && STOP[L.to].bank && !st.banks[L.to]) {
-      rob = STOP[L.to].bank; st.banks[L.to] = slot; st.loot += rob; entry.rob = L.to; entry.bags = rob;
-      // Andy (Nov 29): robbing is a bigger help to the posse: the bank posts a reward (each lawman gets a stagecoach and
-      // a train ticket and a horse) and his trail stays hot for his next two rides
-      st.hot = 2; entry.reward = true; for (let i = 1; i < st.pieces.length; i++) { const t = st.pieces[i].tickets; t.s++; t.t++; t.h++; }
+      rob = off ? 0 : bankBags(L.to); st.banks[L.to] = slot; st.loot += rob; entry.rob = L.to; entry.bags = rob;
+      // Andy (Nov 29): robbing is a bigger help to the posse: the bank posts a reward (REWARD: a horse ticket for each
+      // lawman since Dec 19) and his trail stays hot (HOT rides)
+      st.hot = HOT; if (!off) { entry.reward = true; for (let i = 1; i < st.pieces.length; i++) { const t = st.pieces[i].tickets; for (const k of ['h', 's', 't']) t[k] += REWARD[k]; } } // driven off: nothing taken, no reward
     }
     if (isReveal(st, slot)) { if (sec.hide) { sec.hide = false; entry.hid = true; } else entry.shown = L.to; } // a friend hid him: no poster
     if (entry.rob || entry.shown) { sec.needClothes = true; sec.needHorse = !!sec.mount; st.recog = slot; st.sightings.push({ slot, stop: L.to, why: entry.rob ? 'rob' : 'show' }); }
@@ -351,7 +375,8 @@
     const salt = saltOf(sec, slot); sec.path.push({ slot, pos: L.to, salt }); st.commits.push(seal(L.to, salt));
     if (!dry) {
       const e = pushFx(st, { kind: 'jesse', slot, tk: L.tk, dir: entry.dir, shown: entry.shown, rob: entry.rob, bags: rob, roll: entry.roll });
-      if (entry.rum) e.rum = entry.rum; if (entry.hid) e.hid = true; if (entry.stole) e.stole = entry.stole;
+      if (entry.trap) e.trap = entry.trap;
+      if (entry.rum) { e.rum = entry.rum; const bb = (sec.bribes || []).find(b => b.slot === slot && (b.kind === 'train' || b.kind === 'stage')); if (bb) e.buy = bb.kind === 'train' ? 't' : 's'; } if (entry.hid) e.hid = true; // e.buy: a bought ticket shows on his public counts anyway if (entry.stole) e.stole = entry.stole;
       sec.fx.push({ seq: e.seq, from, to: L.to, via: L.via || 0, mode: L.mode }); if (sec.fx.length > 16) sec.fx.shift();
     }
     st.slot++;
@@ -585,6 +610,20 @@
     const reach2 = new Map(); for (const [b] of reach) for (const c of [...H2[b].keys(), ...ADJ.s[b], ...ADJ.t[b]]) reach2.set(c, (reach2.get(c) || 0) + 1);
     const statesNow = possibleStates(st0).states;
     const left = st0.opts.rounds - st0.slot + 1;
+    // where the posse's officers likely wait (he knows how many are still waiting, never where): the open banks the
+    // posse's own reckoning (public) puts him near, as a posse would pick them
+    const trapRisk = new Map(); { const W = copsWaiting(st0); if (W > 0) {
+      // each officer still waiting went out in a known round: weigh the open banks by the posse's reckoning then
+      const open = BANKS.filter(b => !st0.banks[b]), log = (st0.cops.log || []).slice(-W), per = new Map();
+      for (const c of log) {
+        let idx = -1; for (let i = 0; i < st0.plog.length; i++) if (st0.plog[i].j && st0.plog[i].j.slot === c.slot) idx = i;
+        const sts = idx > 0 ? possibleStates(Object.assign({}, st0, { plog: st0.plog.slice(0, idx + 1) })).states : statesNow;
+        const P0 = new Map(); for (const x of sts) P0.set(sOf(x), (P0.get(sOf(x)) || 0) + 1 / (sts.size || 1));
+        let tot = 0; const wb = [];
+        for (const b of open) { let w = 0.01; for (const [x, p] of P0) { const d = D[x][b]; if (d <= 2) w += p * (d === 0 ? 1 : d === 1 ? 0.8 : 0.35); } w *= STOP[b].bank >= 2 ? 1.3 : 1; w = w * w * w; wb.push([b, w]); tot += w; }
+        for (const [b, w] of wb) per.set(b, (per.get(b) || 0) + w / (tot || 1));
+      }
+      for (const [b, r] of per) trapRisk.set(b, Math.min(1, r)); } }
     // the rank he rides for (his personality's aim); late in the chase, or with the law close, he takes what he has
     const aim = pers.aim || 3, goal = st0.opts.lootGoal;
     const wantOut = s => { const c = carried(s); return c >= goal && (c >= aim || left <= 4 || (reach.get(s.secret.pos) || 0) > 0); };
@@ -612,11 +651,11 @@
       if (s0.secret.needClothes && STOP[b].store) sc += 9;
       if (s0.secret.needHorse && STOP[b].stables) sc += 7;
       // loot and the getaway
-      const bank = L.rob ? STOP[b].bank : 0;
-      if (L.rob) { const safe = Math.min(md, 4); sc += bank * 14 * pers.greed * (safe >= 3 ? 1 : safe === 2 ? 0.45 : 0.05) * (danger ? 0.1 : 1) + (have < goal && have + bank >= goal ? 10 * pers.greed : 0) + 0 - 8;
-        // the die: a 6 catches him, wider with officers the posse may have hidden there (he knows how many, not where)
-        const openB = BANKS.filter(x => !s0.banks[x]).length || 1, guessN = Math.min(COPS.per, (s0.cops ? s0.cops.n : 0) * 2.2 / openB);
-        sc -= (1 + guessN) / 6 * AMBUSH_W * (2 - Math.min(pers.greed, 1.5)); }
+      const bank = L.rob ? bankBags(b) : 0;
+      if (L.rob) { const safe = Math.min(md, 4); sc += bank * 14 * ROB_W * pers.greed * (safe >= 3 ? 1 : safe === 2 ? 0.45 : 0.05) * (danger ? 0.1 : 1) + (have < goal && have + bank >= goal ? 10 * pers.greed : 0) + 0 - ROB_C;
+        // the die (Dec 19): only hidden officers catch him (he knows how many are still waiting, not where); a plain 6
+        // drives him off empty-handed
+        sc -= (trapRisk.get(b) || 0) * 2 / 6 * AMBUSH_W * (2 - Math.min(pers.greed, 1.5)); }
       if (canEscape || (L.rob && have + bank >= goal)) {
         let hd = 9; for (const h of HIDEOUTS) hd = Math.min(hd, D[b][h]);
         const pull = out || (L.rob && have + bank >= aim) ? 8 : 2.5;
@@ -677,12 +716,12 @@
   function roundsLeft(st) { return Math.max(0, st.opts.rounds - st.slot + 1); }
   function describeEntry(e) {
     const t = e.tk === 'b' ? 'Back trail' : TICKETS[e.tk];
-    return t + (e.dir != null ? ', rode ' + DIRS[e.dir] + (e.hot ? ' (hot trail)' : '') : '') + (e.rob ? `, robbed the bank at ${STOP[e.rob].name}${e.reward ? " (reward posted: every lawman gets a horse, a stagecoach and a train ticket)" : ""}` : '') + (e.shown ? `, seen at ${STOP[e.shown].name}` : '') + (e.hid ? ', no poster: somebody hid him' : '') + (e.rum ? `; money changed hands near ${STOP[e.rum].name}` : '');
+    return t + (e.dir != null ? ', rode ' + DIRS[e.dir] + (e.hot ? ' (hot trail)' : '') : '') + (e.rob ? `, ${e.roll && e.roll.off ? 'was driven off from' : 'robbed'} the bank at ${STOP[e.rob].name}${e.trap ? ' (officers sprang a trap there)' : ''}${e.reward ? ' (reward posted: every lawman gets a horse ticket)' : ''}` : '') + (e.shown ? `, seen at ${STOP[e.shown].name}` : '') + (e.hid ? ', no poster: somebody hid him' : '') + (e.rum ? `; money changed hands near ${STOP[e.rum].name}` : '');
   }
   const dryLeg = (st, L) => rideJesse(clone(st), Object.assign({ mode: L.tk }, L), true);
   const dryBribe = (st, kind) => payBribe(clone(st), kind);
   const regionStops = t => { const o = []; for (let a = 1; a <= NS; a++) if (REGION[a] === t) o.push(a); return o; };
-  const tuneBots = o => { if (o.horse != null) HORSE_W = o.horse; if (o.steal != null) STEAL_W = o.steal; if (o.ambush != null) AMBUSH_W = o.ambush; if (o.copT != null) COP_T = o.copT; };
-  const JJ = { tuneBots, BACK, TOWNS, STABLES, doubleOK, keepsHorse, sOf, ncOf, nhOf, mOf, COPS, caughtFrom, copRoll, copsAt, copWhy, placeCop, newLaw, jview, stealWhy, stealHorse, horseNeed, stepEntry, RANKS, rankOf, nextRank, BRIBES, BRIBE_KINDS, REGION, regionStops, carried, carryMax, rumours, bribeChoices, dryBribe, jLegsFrom, draw, fmix, enc, occupied, dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
+  const tuneBots = o => { if (o.horse != null) HORSE_W = o.horse; if (o.steal != null) STEAL_W = o.steal; if (o.ambush != null) AMBUSH_W = o.ambush; if (o.copT != null) COP_T = o.copT; if (o.rob != null) ROB_W = o.rob; if (o.robC != null) ROB_C = o.robC; if (o.reward) Object.assign(REWARD, o.reward); if (o.hot != null) HOT = o.hot; if (o.bankPlus != null) BANK_PLUS = o.bankPlus; };
+  const JJ = { tuneBots, dieResult, trapCatch, copsWaiting, springTrap, DIE_RULE, DIE_RULE_CLASSIC, dieRule, bankBags, REWARD, BACK, TOWNS, STABLES, doubleOK, keepsHorse, sOf, ncOf, nhOf, mOf, COPS, caughtFrom, copRoll, copsAt, copWhy, placeCop, newLaw, jview, stealWhy, stealHorse, horseNeed, stepEntry, RANKS, rankOf, nextRank, BRIBES, BRIBE_KINDS, REGION, regionStops, carried, carryMax, rumours, bribeChoices, dryBribe, jLegsFrom, draw, fmix, enc, occupied, dryLeg, MAP, STOP, ADJ, H2, D, DW, NS, BANKS, HIDEOUTS, TICKETS, DIRS, LAWMEN, PERSONAS, defaults, rng, sha256, seal, newGame, hide, strip, fog, lawLegs, jesseLegs, check, apply, referee, verify, possible, possibleStates, recogGuess, botAction, lawBot, jesseBot, whoseTurn, isReveal, dirOf, roundsLeft, describeEntry, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = JJ; else root.JJ = JJ;
 })(typeof window !== 'undefined' ? window : globalThis);
