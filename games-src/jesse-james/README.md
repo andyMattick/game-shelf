@@ -186,7 +186,7 @@ personality aims. Gang v Gang (`node tests/gang-sim.js 100`, 400 games): the law
 errors, 0 peeks; **5.9 jobs a game (before 3.6), 79% by one rider and 21% by two**; 0.6 traps sprung a game, every one
 catching part of a crew at most; gang wins rank Legend 18% / Famous 31% / Clean 36% / Whisker 14% (before 8 / 22 / 32 /
 38). With the job luck on (`gang-luck-sim.js ../ 400 11`): gang 41% (before 43%), 0 errors. Rival gangs:
-`gang-rivals.js 120` law 37% (before 34%), `rival-split-sim.js 200` law 33% (before 39%; run-to-run noise about ±3). Retuned: `JOB_BAGS`, `GANG_STASH` 7 and
+`gang-rivals.js 120` law 37% (before 34%), `rival-split-sim.js 200` law 33% and `rival-split-sim.js 400` law 37% (before 39%; run-to-run noise about ±3). Retuned: `JOB_BAGS`, `GANG_STASH` 7 and
 `RIVAL_STASH` 8 (a leader waits for a bigger stash before heading out), the gang bot's trap guess.
 
 **Dec 18, with Andy's Dec 18 rules** (`node tests/sim.js 1200 9000` and `1200 20000`, 2,400 all-bot games, 0 rule
@@ -610,6 +610,10 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   officers means nobody is caught (a plain 6 drives them off with nothing), and every job needs one or two riders.
   `gang-sim.js` also checks every trap in its games. `NODE_PATH=/opt/npm-tools/node_modules node tests/d19-shots.js
   [dir] [portrait|landscape]`: the Dec 19 phone screenshots.
+- Dec 19 finish (polish): the robber's own trap card names who was caught and who got away (the paper and the reports
+  still name nobody); rider tags, escape signposts, job tags and safehouse labels slide inside the map instead of hanging
+  half off its edge, and a rider's tag steps around a signpost; the Gazette's jail line says Jesse once and ends with a
+  stop. `traps.js` checks the card's words and that the paper's trap line names nobody.
 - `node tests/no-numbers.js`: rule E: every text the help writes, both games and both sides, over bot games (28,000
   texts), never uses a stop number as a place.
 - `NODE_PATH=/opt/npm-tools/node_modules node tests/d18-shots.js [dir] [portrait|landscape]`: the Dec 18 phone
