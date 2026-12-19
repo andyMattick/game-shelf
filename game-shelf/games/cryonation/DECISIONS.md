@@ -1,5 +1,71 @@
 # CryoNation: decisions
 
+## The Colony (Dec 19, 2026)
+
+Andy, Dec 19: "We're missing the actual game on top of all the layers. It should feel like you are sending people to
+different locations to utilize the resources of the planet while the planet is fighting you or helping you." He
+pasted his rules (generic soldiers, Czars, the 11-step round, laser and Aether). The Colony is that game; the stack
+simulation below runs underneath it. **Each call below fills a gap or settles an ambiguity; please review.**
+
+### Merging the rules with the world
+
+| # | Call | Why |
+|---|---|---|
+| C1 | The four layers are the four factions. The player picks one (Midsole default); three bots play the rest. | The brief. |
+| C2 | Starting seats: Crown: Provisioner, Warden, Regulator. Midsole: Architect, Grid Marshal. Warrens: Hole Czar, Overseer. Abyss: Mission Czar, Security. | Crown runs the thaw and ANGEL's air; Midsole builds; Warrens dig; the Abyss fights. |
+| C3 | A removed seat goes to the faction with the fewest seats (ties: lower influence), and removal costs 2 influence. | Andy said removals pass the role on, not to whom. Catch-up. |
+| C4 | Colonists carry their layer's creed **at the moment they wake**, from the stack. A creed "opposes" a faction when the stack's compatibility is 0.2 or lower; own-layer colonists always serve. At the start only Tithe and Compact oppose (Crown and Warrens); schisms add or remove opposition. | Gives the Warden rule teeth from round 1 and lets the stack change it. |
+| C5 | An engineer's **layer** controls a building, not whoever posted them. Control = most engineers there (2 seats); a tie goes to the first posted. | Andy: Engineers "determine faction control"; the brief: use creed for control. |
+| C6 | Overseer: may pull one engineer, **only from a shared building** (2 engineers), never one posted this round. Removed if the same faction still controls it. | Without this the Overseer stripped one rival's building every round and decided the game (bot sims swung 11% to 73%). |
+| C7 | "Players receive one colonist each"; the rest go to Public Works and give **+1 once** (Food Plants: food, Ship Salvage: scrap, Military Training: one garrison soldier). `works.everyRound` in data turns them into steady producers. | Andy's text says +1. |
+| C8 | Waking costs 1 food per 2 colonists (the Cryo Annex makes 2 free). Fewer than 4 woken removes the Provisioner unless fewer than 4 are left in the deck. | Andy gave a maximum but no cost; food makes the removal a real risk. |
+| C9 | Mission Selection fills **empty** slots each round; missions stay until resolved. A slot whose mission failed stays dark for one round ("removed, not replaced"). Successes are replaced next round. | Andy's "draws 4" and "failed missions are not replaced" read together. |
+| C10 | A mission with nobody on it simply waits. Only missions with people are rolled. | "Missions stay until completed or failed." |
+| C11 | Civilians = every non-soldier colonist (miners and engineers). Soldier cards can go out as a civilian or be played for 2 soldiers (1 scrap from your own stock). Soldier units come home after a clear roll. | Andy: soldiers are generic units; cards buy them. |
+| C12 | Hurt on an attacked mission: 1 + one more per 5 the threat beat the soldiers, up to the civilians there. | Andy left the number open. |
+| C13 | Rewards: each faction with a civilian who came back gets one item (the Mission Czar picks which); Renown is +1 influence; materials go to that faction's stock; leftovers to the Public Supply. | Andy's rule; Renown makes rewards score. |
+| C14 | **Every** failed mission costs the Hole a level unless shored up (1 ore, 1 energy; a Drill Rig once free). The Hole Czar loses the seat at 2 levels lost in one round. Deeper Hole = more building room. | Andy ties failures to the Hole and the Hole Czar. |
+| C15 | Laser: 2 energy a level, the Grid Marshal approves; 1 Refined Aether a level keeps it clean; without, +3 x (2^levels - 1) Aether (3, then 9). Firing unrefined also asks ANGEL to escalate on that layer (its pods can be frozen). | Andy's "+3 per level, exponential". |
+| C16 | Grid Marshal: power is a stock; when the round's need beats what is stored plus made, the Marshal shuts buildings down; a critical one going dark removes them. | Andy's rule. |
+| C17 | Aether Regulator: when a line breaks, the Regulator picks who pays; removed if their own faction pushed it most and they make someone else pay. Risky buildings (Reactor, Refinery) need the Regulator's yes. | Andy: "avoid consequences". |
+| C18 | Mission Czar: removed when 2+ civilians are hurt in a round and all are one faction. Security Commander: removed at 3+ hurt in a round. Both count hurt and killed. | Andy's rules; "die" read as "hurt or killed". |
+| C19 | Colony Architect: removed if the colony was already full when building began and nothing was torn down. | So filling the last plot isn't an instant loss. |
+| C20 | Influence: buildings (+1 a round), your slot's mission (+2), Renown, relics (+2), traits, materials at the end (1 per 3, Midsole 1 per 2), the stack (new creed +3, schism -1 a round); minus seat losses and Aether penalties. No income for simply holding a seat. | Seat income made the Crown win by sitting still. |
+| C21 | One faction trait each, from its creed (data `traits`). | Distinct factions; helps the weakest bot (Warrens). |
+| C22 | The game ends when the cryo deck is empty (Andy), at Aether 40 or after two famines in a row (collapse), or after 16 rounds. | Andy: "deck depleted, or colony collapses". |
+
+### The world underneath
+
+| # | Call |
+|---|---|
+| W1 | The stack runs with no player, 10 cycles a round, on its own dice. The Overbuild is announced at the end of round 5, named one round ahead (ANGEL's 5-cycle rule), and strikes at the end of round 9: it glasses the Heliostat Field or the Relay Spire for good, or (the Skyward Foundry) takes the colony's biggest building; the Crown loses 2. |
+| W2 | ANGEL forecasts the next planet card; for a hard card it holds the truth back half the time and says "calm". The record is declassified when the card lands, with every send you made meanwhile. The Overbuild's target is the other record. |
+| W3 | ANGEL's rung 4+ (revival freeze) on a layer freezes that faction's pods: none of them wake. |
+| W4 | Colony deaths and famine add strain to the layer they came from, so the colony can push a layer toward its schism. |
+| W5 | Hidden danger: Hole missions carry a hidden modifier ANGEL can't see (level 1: +-1, level 2: +-2, deeper: +-4, shown only as "about"); a Scanner Array shows it. |
+
+### Andy's open items: first versions
+
+- **Hospital:** 4 beds (+3 with a Field Hospital). Hurt on a successful mission heal in 2 rounds (1 with the Field
+  Hospital) and come back to their faction's hand. No bed: they die.
+- **Mission deck:** 31 missions over 5 surface sites and 6 Hole levels, each with all three needs, a threat, and
+  rewards that grow with depth (Renown, Refined Aether, relics deep down). Missions below the drilled depth wait.
+- **Aether threshold events:** 10 Aether Fog (surface hostile 2 rounds, -2), 20 Ground Surge (Hole -1 level, a
+  building offline, -3 and one hurt), 30 Aether Storm (everyone has one hurt, a building destroyed unless a Shield
+  Dome stands, -4 and one hurt), 40 the colony is abandoned.
+- **The planet** (also new): 16 cards, 7 help, 8 fight, 1 quiet; never the same twice in a row.
+
+### Questions for Andy
+
+1. Public Works: +1 once (as written) or every round? Every round made food meaningless; once makes it a crunch.
+2. Should Czars earn something for holding a seat, or is the power enough?
+3. Should failed surface missions also shake the Hole, or only failed Hole missions?
+4. Is one colonist per faction per round right? Hands stay small (1 to 4 people), so most missions need two factions.
+
+---
+
+## The stack slice (Dec 18)
+
 Andy, Dec 18, 2026: use the brief's suggested defaults, change details as needed and log each change here with the
 reason; build what the vertical slice needs; the player leads the **Midsole** (Mercantile Prime, Layer 2); the
 Warrens (Compact) carry the schism arc; the Crown is the Tithe, the Abyss is Null; keep the core pure and portable
