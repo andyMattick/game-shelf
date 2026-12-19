@@ -97,7 +97,7 @@ async function run(kind, side, url) {
     if (own && /by (horse|train|stagecoach): (\w+) tickets/.test(own)) {
       const m = own.match(/by (horse|train|stagecoach): (\w+) tickets (\d+) → (\d+)/), k = { horse: 'h', train: 't', stagecoach: 's' }[m[1]];
       ok(fl.ticks.some(t => t.pi === pi && t.k === k && t.from === +m[3] && t.to === +m[4]) && flowRide.tk[pi][k] === +m[3], `${tag}: the ${m[1]} counter ticks ${m[3]} → ${m[4]} with the beat`);
-      if (side === 'posse') ok(!fl.ticks.some(t => t.pi === 0 && t.to > t.from), `${tag}: Jesse's counters don't go up (Dec 18: spent tickets never go to him)`);
+      if (side === 'posse') ok(!fl.ticks.some(t => t.pi === 0 && t.k !== 'loot' && t.to > t.from), `${tag}: Jesse's counters don't go up (Dec 18: spent tickets never go to him)`);
     }
     await sleep(phone ? 1200 : 600);
 
@@ -114,8 +114,9 @@ async function run(kind, side, url) {
     await p.screenshot({ path: SHOT(`${tag}-3-away-and-advice`), type: 'jpeg', quality: 80 });
     // tap the line: it opens the ride it means (its ways to travel), on the board
     const aTo = await p.evaluate(() => { const J = window.__jj; const a = J.Help.advice(J.hv(), J.view(), { mine: [J.S.game.turn] })[0]; return a && a.to; });
-    await click(p, '#coachLine .go2'); await sleep(400);
-    ok(await p.evaluate(to => { const J = window.__jj; return (J.S.choice && J.S.choice.to === to) || !document.getElementById('card').classList.contains('hidden') || !to; }, aTo), `${tag}: tapping the 💡 line opens the ride it means (stop ${aTo})`);
+    await click(p, '#coachLine .go2');
+    // a ride in reach opens at once; a stop further off (guard the hideout) flies there and opens its card after 0.8 s
+    ok(await p.waitForFunction(to => { const J = window.__jj; return (J.S.choice && J.S.choice.to === to) || !document.getElementById('card').classList.contains('hidden') || !to; }, aTo, { timeout: 2500, polling: 100 }).then(() => true).catch(() => false), `${tag}: tapping the 💡 line opens the ride it means (stop ${aTo})`);
     await p.evaluate(() => { const J = window.__jj; J.S.choice = null; J.refresh(); });
     await click(p, '#coachLine .x'); await sleep(150);
     ok(await p.evaluate(() => document.getElementById('coachLine').classList.contains('hidden') && localStorage.getItem('jj:coach') === 'false'), `${tag}: ✕ turns the advice line off`);

@@ -23,14 +23,14 @@ const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--en
         const peek = v === 'l' && g.phase !== 'over' && R._debug.disp()[0] != null;
         let acted = false;
         if (g.phase === 'play' && !R.busy() && !__jj.S.paused) { const pi = g.turn, pl = g.players.find(q => q.pieces.includes(pi)); if (!pl.bot) { __jj.commit(pi, __jj.JJ.botAction(g, pi)); acted = true; } }
-        return { over: g.phase === 'over', peek, acted, err: R._debug.err(), sheet: !!document.querySelector('.overlay .sheet h2') };
+        return { over: g.phase === 'over', peek, acted, err: R._debug.err(), sheet: !!document.querySelector('#overSheet h2') }; // the end sheet (a robbery card can still be open for a moment when the chase ends)
       });
       polls++; if (r.peek) peek++; if (r.acted) moves++;
       if (r.err) { ok(false, side + ': renderer error ' + r.err); break; }
       if (r.over && r.sheet) break;
       await sleep(150);
     }
-    const end = await p.evaluate(() => ({ phase: __jj.S.game.phase, winner: __jj.S.game.winner, title: (document.querySelector('.overlay .sheet h2') || {}).textContent, honest: /checked/.test(document.querySelector('.overlay .sheet').textContent), save: !!(JSON.parse(localStorage.getItem('arcade:save:jj') || '{}').payload) }));
+    const end = await p.evaluate(() => ({ phase: __jj.S.game.phase, winner: __jj.S.game.winner, title: (document.querySelector('#overSheet h2') || {}).textContent, honest: /checked/.test((document.querySelector('#overSheet') || {}).textContent || ''), save: !!(JSON.parse(localStorage.getItem('arcade:save:jj') || '{}').payload) }));
     ok(end.phase === 'over', `${side}: game finished (${end.winner}, "${end.title}", ${moves} of my moves)`);
     ok(end.honest, side + ': the sealed log was opened and checked on the end sheet');
     ok(!end.save, side + ': the save is cleared at the end');

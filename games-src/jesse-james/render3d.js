@@ -575,7 +575,8 @@
       const old = st; st = s;
       // never keep drawing a rider this screen may not see (Andy, Dec 18, rule F): the other side's, or a rival gang's,
       // even while the previous screen's beats are still in the queue (a one-device hand-over)
-      if (GG()) { const sec = isJesseView() ? s.secret : null; for (let r = 0; r < 6; r++) if (!sec || (sec.masked && sec.masked.includes(r))) { disp[100 + r] = null; delete anim[100 + r]; } }
+      if (GG()) { const sec = isJesseView() ? s.secret : null; for (let r = 0; r < 6; r++) if (!sec || (sec.masked && sec.masked.includes(r))) { disp[100 + r] = null; delete anim[100 + r]; }
+        hits = hits.filter(h => h.piece == null || h.piece < 100 || disp[h.piece] != null); } // and no tap target for them before the next draw
       else if (!isJesseView() && !s.reveal) { disp[0] = null; delete anim[0]; }
       if (view.side == null) { queue.length = 0; cur = null; for (const k in anim) delete anim[k]; seqHL = null; return; } // the curtain: hold what's missed for whoever comes next
       if (!GG() && view.side === 'j' && s.secret && disp[0] == null) { const pend = s.secret.fx.find(x => x.seq > lastSeq); disp[0] = pend ? pend.from : s.secret.pos; }

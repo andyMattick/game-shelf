@@ -1232,8 +1232,8 @@
   }
   function linkify(text) {
     const g = st();
-    return esc(text).replace(/\[\[s:(\d+)\]\]/g, (m, id) => { const s0 = STOP[+id]; return s0 ? `<button class="lnk" data-stop="${+id}" data-sheet="no">${esc(s0.name)}</button>` : esc(id); })
-      .replace(/\[\[l:(\d+)\]\]/g, (m, i) => { const p = g && g.pieces[+i]; return p ? `<button class="lnk law" data-law="${+i}" data-sheet="no"><i style="background:${p.color}"></i>${esc(p.short)}</button>` : ''; });
+    return esc(text).replace(/\[\[s:(\d+)\]\]/g, (m, id) => { const s0 = STOP[+id]; return s0 ? `<button class="lnk" data-stop="${+id}" data-sheet="no"${tipA(s0.name, 'Tap to see ' + s0.name + ' on the map.')}>${esc(s0.name)}</button>` : esc(id); })
+      .replace(/\[\[l:(\d+)\]\]/g, (m, i) => { const p = g && g.pieces[+i]; return p ? `<button class="lnk law" data-law="${+i}" data-sheet="no"${tipA(p.short, 'Tap to see ' + p.short + ' on the map.')}><i style="background:${p.color}"></i>${esc(p.short)}</button>` : ''; });
   }
   // 📜 Reports (Andy, Dec 14: "the witness reports are being cut off, can we make a log section for those on the right
   // that we can reference?"): one shared component for both modes and both sides; a filter, newest first, full text.
@@ -1658,7 +1658,10 @@
     if (document.querySelector('.overlay.curtain')) return;
     if (rival) { // rival gangs on one device: hand over between the two gangs
       const a = gangActor(), k = gangOfP(a), o = overlay(`<div class="sheet"><h2>${esc(JG.RIVALS[k].name)}'s turn</h2><p>Pass the device to <b>${esc(a.name)}</b>. ${esc(JG.RIVALS[1 - k].name)}, look away: your rivals' riders are secret from you, as yours are from them.</p><div class="ends" style="justify-content:center"><button class="btn go" id="cOK">I'm ${esc(a.name)}: show me</button></div></div>`, true);
-      o.classList.add('curtain'); o.querySelector('#cOK').onclick = () => { S.vGang = k; S.curtainOK = 'j'; S.gsel = null; S.gplan = null; S.vCache = null; closeOverlay(o); Snd.turn(); refresh(); R.home(); scheduleBot(); }; return;
+      // (Dec 19) the gang that just rode may still be on the board (its last ride playing, its stash toast): finish that
+      // behind the curtain and clear its messages first, so the next gang never sees the other gang's riders or words
+      const show = () => { toastClear(); S.vGang = k; S.curtainOK = 'j'; S.gsel = null; S.gplan = null; S.vCache = null; closeOverlay(o); Snd.turn(); refresh(); R.home(); scheduleBot(); };
+      o.classList.add('curtain'); o.querySelector('#cOK').onclick = () => { if (o.dataset.going) return; o.dataset.going = '1'; toastClear(); if (!R.busy()) return show(); R.skip(true); const t0 = Date.now(), wait = () => (!R.busy() || Date.now() - t0 > 2000 ? show() : setTimeout(wait, 40)); wait(); }; return;
     }
     const w = wantSide(), G2 = GMODE();
     const who = st().players.filter(p => p.side === w && !p.bot).map(p => p.name).join(' and ');
@@ -2026,6 +2029,7 @@
     while (TQ.q.length > 8) TQ.q.splice(now ? 1 : 0, 1);
     toastShow();
   }
+  function toastClear() { clearTimeout(TQ.t); TQ.q.length = 0; TQ.cur = null; const box = $('#toasts'); if (box) box.innerHTML = ''; }
   function toast(t, cls) { const n = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(t)); toastPush(n, 3200, cls !== 'flow'); }
   void Saves_;
 })();

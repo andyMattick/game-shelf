@@ -102,5 +102,6 @@ ok(/at least one robber always gets away/.test(JJ.DIE_RULE) && /only hidden offi
 ok(GH.trapBody({ cops: 1, jailed: 1, crew: 2, bags: 3 }, { caught: 'Frank', free: 'Jesse' }).startsWith('1 hidden officer was waiting. Frank was caught, and Jesse got away with his share.'), 'gang: the robber\'s card names the caught and the free');
 ok(/One robber was caught, and one got away with his share/.test(GH.trapBody({ cops: 2, jailed: 1, crew: 2, bags: 3 })) && !/Frank|Jesse/.test(GH.trapBody({ cops: 2, jailed: 1, crew: 2, bags: 3 })), 'gang: the paper\'s trap line names nobody');
 ok(/a trap springs only once/.test(GH.trapBody({ cops: 1, jailed: 0, crew: 1, bags: 2 })), 'gang: the paper says a trap springs once');
+ok(/Frank was caught, and Jesse got away empty-handed\./.test(GH.trapBody({ cops: 1, jailed: 1, crew: 2, bags: 0 }, { caught: 'Frank', free: 'Jesse' })), 'gang: a robber who got away with no bags got away empty-handed');
 console.log(`traps: ${checks} checks, ${fails} failures (classic: caught ${seen.caught}, escaped ${seen.escaped}, driven off ${seen.off}; gang: ${sprung} traps sprung, ${partial} caught part of a crew)`);
 process.exit(fails ? 1 : 0);
