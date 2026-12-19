@@ -12,11 +12,11 @@
  * - 5 lawmen; Jesse + 5 riders, starting as two hidden bands of three. Every free rider rides once a round (fresh
  *   horses: twice) with Jesse's limits and tricks, each from their own supply. Riders on one stop are a band: a band
  *   rides as one order (every rider pays their own ticket); an order may take any of your riders on that stop.
- * - Jobs (public): banks, stagecoaches (at stage stations) and trains (at rail stations), each with a fixed crew of 1, 2
- *   or 3 and its loot. A band of at least that many ending a ride there may rob it (once per job). The crew splits the
- *   loot evenly (crew x 2 bags; the riders carrying least do the job). The telegraph reports the job, the crew and the
- *   bags at the end of the round; the robbers are recognized, their next two rides show a direction (hot trail), and
- *   every lawman gets a free horse and stagecoach ticket (the reward).
+ * - Jobs (public): banks, stagecoaches (at stage stations) and trains (at rail stations), each with a fixed crew of 1 or
+ *   2 (Andy, Dec 19: most robberies are 1-2 people) and its loot (JOB_BAGS). A band of at least that many ending a ride
+ *   there may rob it (once per job); the riders carrying least do the job and the bags go to them one at a time. The
+ *   telegraph reports the job, the crew and the bags at the end of the round; the robbers are recognized, their next
+ *   ride shows a direction (hot trail), and every lawman gets a free horse ticket (the reward).
  * - Safehouses (3, secret): ending a ride there with loot stashes all of the band's loot (it counts even if they're
  *   caught later) and gives every rider in the band who has none an escape ticket, drawn then: Mexico, Canada,
  *   San Francisco or New York. Each destination has two exit stops on the map's edge.
@@ -82,8 +82,8 @@
   // gives jail breaking possibilities?") Every job rolls its luck from the gang's secret stream. The posted bags are the
   // full take; a payroll day pays more. Bags go to the crew one at a time, each to a random robber.
   // [id, chance, what happens]; the chances add up to 1
-  // (Andy, Dec 18) being caught is now the die of the hidden officers (engine.js, COPS): a 6 catches the crew, wider with
-  // officers waiting at the job; the rest of the luck is how much is in it
+  // (Andy, Dec 18/19) being caught is the die of the hidden officers (engine.js, COPS, dieResult): only officers catch,
+  // one robber each, never all of a crew of two; the rest of the luck is how much is in it
   const LUCK = [
     ['payroll', 0.15, 'More in the safe than they bargained for'],
     ['clean', 0.63, 'The full take, no trouble'],
@@ -919,7 +919,7 @@
     // goals: home with loot (a safehouse), out with a ticket (an exit), or a job
     let movers = band, goal = null, role = null, job = null;
     const carriers = band.filter(r => sec.carry[r] > 0), ticketed = band.filter(r => sec.dest[r]);
-    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || ((r === 0 || (st.opts.rivals && r === RIVALS[1].riders[0])) && ((st.opts.rivals ? rivalMoney(st, sec)[rivalOf(r)].stash >= RIVAL_STASH : sec.stash >= 4) || left <= D[at][exitStop(r, at)] + 8));
+    const tight = r => left <= D[at][exitStop(r, at)] + 4 + Math.round((pers(r).care - 1) * 3) || ((r === 0 || (st.opts.rivals && r === RIVALS[1].riders[0])) && ((st.opts.rivals ? rivalMoney(st, sec)[rivalOf(r)].stash >= RIVAL_STASH : sec.stash >= GANG_STASH) || left <= D[at][exitStop(r, at)] + 8));
     // a jailbreak: friends in a jail the band can reach before the judge, and no lawman sitting on it
     const jails = []; for (let r = 0; r < NG; r++) { const G0 = st.gang[r]; if (G0.out === 'jailed' && G0.jail && !jails.includes(G0.jail.at)) jails.push(G0.jail.at); }
     const brkGoal = jails.filter(s => canBreak(st, sec, s) && D[at][s] <= Math.min(4, (st.gang.find(G0 => G0.jail && G0.jail.at === s).jail.trial - st.slot) - 1) && D[at][s] < left - 2 && lawD(s) >= 2)
@@ -991,7 +991,6 @@
       return s + R() * 1.5;
     };
     const canRob = L => role === 'job' && L.to === job.stop && jobOpen(st, job.stop) && movers.length >= job.crew;
-    // the die: a 6 jails the crew, wider with officers the posse may have hidden at the job (they know how many, not where)
     // (Dec 19) only officers catch, and never the whole of a crew of two; a plain 6 drives them off with nothing
     const openJ = st.jobs.filter(j => !j.robbed).length || 1, guessN = Math.min(1, copsWaiting(st) * 2 / openJ);
     const robVal = job ? 60 + job.bags * 6 - guessN * 2 / 6 * GANG_AMBUSH_W * care * (job.crew > 1 ? 0.5 : 1) : 0;
@@ -1019,8 +1018,8 @@
     else if (best.legs.some(L => L.tk === 'h')) out.horse = horse;
     return out;
   }
-  let GANG_AMBUSH_W = 120, RIVAL_STASH = 8; // Dec 19: richer small jobs fill a rival stash sooner, so a rival leader waits for more
-  const tuneBots = o => { if (o.gambush != null) GANG_AMBUSH_W = o.gambush; if (o.rivalStash != null) RIVAL_STASH = o.rivalStash; };
+  let GANG_AMBUSH_W = 120, RIVAL_STASH = 8, GANG_STASH = 7; // Dec 19: richer small jobs fill the stash sooner, so a leader waits for more before heading out (tests/gang-sim.js, gang-rivals.js)
+  const tuneBots = o => { if (o.gambush != null) GANG_AMBUSH_W = o.gambush; if (o.rivalStash != null) RIVAL_STASH = o.rivalStash; if (o.gangStash != null) GANG_STASH = o.gangStash; };
   // a posse bot: hunts the gang's riders where they could be, and Jesse when a catch has shown where he was
   const persOf = (st, pi) => { const p = st.players.find(q => q.pieces.includes(pi)); return JJ.PERSONAS[p && p.persona] || JJ.PERSONAS.tracker; };
   function lawBot(st, pi) {

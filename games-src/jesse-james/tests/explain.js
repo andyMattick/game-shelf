@@ -74,7 +74,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   let st = G(4, 11, 'j'); const bank = JJ.BANKS.find(b => JJ.ADJ.h[b].length); const from = JJ.ADJ.h[bank][0];
   st.secret.pos = from; st.pieces.slice(1).forEach((p, i) => { p.pos = [1, 14, 186, 200, 120][i]; });
   const a = H.advice(VJ(st), 'j').find(x => x.k === 'rob');
-  ok(!!a && /^Rob the bank at .+: \+\d bags? \(\d carried.*\), and no lawman can reach it next move$/.test(a.text) && a.text.startsWith(`Rob the bank at ${STOP[a.to].name}: +${STOP[a.to].bank} `), `a safe bank: "${a && a.text}"`);
+  ok(!!a && /^Rob the bank at .+: \+\d bags? \(\d carried.*\), and no lawman can reach it next move$/.test(a.text) && a.text.startsWith(`Rob the bank at ${STOP[a.to].name}: +${JJ.bankBags(a.to)} `), `a safe bank: "${a && a.text}"`);
   st.banks[a.to] = 3; ok(!H.advice(VJ(st), 'j').some(x => x.k === 'rob' && x.to === a.to), 'a robbed bank is not suggested again');
 }
 { // recognized: the errands
@@ -146,7 +146,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   ok(optBad === 0, 'every ride listed side by side is a legal ride');
 }
 { // Jesse's view: the bots' personalities don't change his intents or his advice
-  let st = G(4, 31, 'j'); st = until(st, s => s.slot === 4 && s.turn === 0); const st2 = clone(st); st2.players.forEach(p => { if (p.bot) p.persona = p.persona === 'cutter' ? 'steady' : 'cutter'; });
+  let st = G(4, 32, 'j'); st = until(st, s => s.slot === 4 && s.turn === 0); const st2 = clone(st); st2.players.forEach(p => { if (p.bot) p.persona = p.persona === 'cutter' ? 'steady' : 'cutter'; });
   ok(JSON.stringify([H.intents(VJ(st), 'j'), H.advice(VJ(st), 'j')]) === JSON.stringify([H.intents(VJ(st2), 'j'), H.advice(VJ(st2), 'j')]) && H.intents(VJ(st), 'j').length === 4, 'Jesse sees each bot lawman\'s likely move; their secret personalities change nothing');
 }
 
@@ -228,7 +228,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
   f = H.flowOf({ kind: 'law', piece: 1, tk: 't', to: 20 }, C, 'l', v);
   ok(f.text === `Cole rode by train: train tickets ${C.tk[1].t} → ${C.tk[1].t - 1}`, `the posse sees: "${f.text}"`);
   f = H.flowOf({ kind: 'rob', rob: 20, bags: 2 }, C, 'j', v);
-  ok(f.text === '+2 bags of loot from St. Joseph (you carry 0 → 2: A clean getaway; 2 more for A famous getaway). The bank posts a reward: every lawman +1 horse, stage and train ticket' && f.loot === 2 && f.d.length === 12, `a robbery: "${f.text}"`);
+  ok(f.text === '+2 bags of loot from St. Joseph (you carry 0 → 2: A clean getaway; 2 more for A famous getaway). The bank posts a reward: every lawman +1 horse ticket' && f.loot === 2 && f.d.length === 4, `a robbery: "${f.text}"`);
   f = H.flowOf({ kind: 'jesse', slot: 3, tk: 'b', double: true }, C, 'l', v);
   ok(f.text === `Round 3: Jesse rode by a back trail: his back trails 2 → 1, double rides ${C.tk[0].f} → ${C.tk[0].f - 1}`, `his back trail on the posse's screen: "${f.text}"`);
   const store = JJ.MAP.stops.find(s => s.store), stab = JJ.MAP.stops.find(s => s.stables);
@@ -238,7 +238,7 @@ ok(H.TOUR.length === H.tourFor('j').length + H.tourFor('l').length, 'TOUR holds 
 // ---- cards, status lines, while you were away ----
 { let st = G(4, 11, 'l'); st = until(st, s => s.turn === 1); const v = VL(st), P = JJ.possible(v), inC = [...P.keys()][0], out = JJ.MAP.stops.find(s => !P.has(s.id)).id;
   ok(H.stopCard(v, inC, 'l').lines.some(l => /^He could be here \(/.test(l)) && H.stopCard(v, out, 'l').lines.includes('He can\'t be here (from his log and your moves).'), 'a stop\'s card says if he could be there');
-  const c20 = H.stopCard(v, 20, 'l'); ok(c20.title === 'St. Joseph' && /train station/.test(c20.sub) && c20.lines.some(l => /^🏦 Bank: 2 bags/.test(l)), `St. Joseph's card: ${c20.sub}`);
+  const c20 = H.stopCard(v, 20, 'l'); ok(c20.title === 'St. Joseph' && /train station/.test(c20.sub) && c20.lines.some(l => /^🏦 Bank: 3 bags/.test(l)), `St. Joseph's card: ${c20.sub}`);
   const pc = H.pieceCard(v, 2, 'l', H.intents(v, 'l')); ok(/^rides (on foot|by \w+)|^walks to/.test(pc.intent) && /\d+ of \d+ possible stops within one ride/.test(pc.status.text), `a bot partner's card: "${pc.intent}" / "${pc.status.text}"`);
   const pj = H.pieceCard(v, 0, 'l'); ok(/could be on \d+ stops/.test(pj.status.text), `his public card: "${pj.status.text}"`);
   const vj = VJ(st), sc = H.stopCard(vj, st.secret.pos, 'j'); ok(sc.lines.includes('You are here.'), 'Jesse\'s own stop card says "You are here."');

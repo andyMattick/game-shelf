@@ -87,7 +87,7 @@ for (const [gp, lp] of SETUPS) {
           ST.robs++; ST.byKind[j.kind] = (ST.byKind[j.kind] || 0) + 1;
         }
         // a stash: every bag of the band moves into the stash and riders without a ticket get one
-        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r]) fail('stashed without a ticket', F); }
+        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r] && !s2.jailed[r]) fail('stashed without a ticket', F); } // (Dec 19: a robber a trap took on the first ride isn't at the stash)
         // escapes only through a rider's own exit
         for (const r of act.who) if (s2.away[r] && !before.away[r] && G.EXIT_OF[s2.pos[r]] !== s2.dest[r]) fail('got away without the right ticket', F);
         if (online) { st = G.strip(n); sec = n.secret; } else st = n;
