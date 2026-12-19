@@ -11,7 +11,7 @@
   const qs = new URLSearchParams(location.search);
   const TEST = qs.get('test') === '1';
   const FACS = C.FACS, FX = X.factions;
-  const col = f => FX[f].color, fn = f => FX[f].short;
+  const col = f => FX[f] ? FX[f].color : '#9aa3ab', fn = f => FX[f] ? FX[f].short : 'nobody';
   const U = G.__cy = { st: null, ended: false, mq: [], modal: null, timer: 0, pick: { units: [], soldiers: 0, garrison: 0 }, selM: null, walkers: [], laser: 0, flash: 0, guide: null, fast: false, fac: 'midsole', last: null, postEng: null };
   try { U.fast = localStorage.getItem('cn:fast') === '1'; } catch (e) { /* storage blocked */ }
   const onShelf = /\/games\//.test(location.pathname);
@@ -68,8 +68,7 @@
     const placing = mine(st.step) && st.step.k === 'place';
     // ANGEL's forecast, bottom right of the map
     const fc = st.planet.forecast, card = fc && fc.card ? X.planet.cards.find(c => c.id === fc.card) : null;
-    const fe = $('fore'); fe.style.left = 'auto'; fe.style.right = '6px'; fe.style.top = 'auto'; fe.style.bottom = '6px';
-    fe.innerHTML = `<b>ANGEL's forecast:</b> ${card ? esc(card.name) + (card.mood === 'fight' ? ' ⚠' : card.mood === 'help' ? ' ✦' : '') : 'calm'}`;
+    U.foreText = card ? card.name + (card.mood === 'fight' ? ' ⚠' : card.mood === 'help' ? ' ✦' : '') : 'calm';
     let h = '';
     // site names along the sky line
     const surf = X.places.filter(p => p.kind === 'surface').map(p => p.id).concat(['colony']).sort((a, b) => (a === 'colony' ? L.cx : L.sites[a].x) - (b === 'colony' ? L.cx : L.sites[b].x));
@@ -90,10 +89,12 @@
     if (box._h === h) return; // nothing changed: keep the same buttons, so a tap in flight still lands
     box._h = h; box.innerHTML = h;
     for (const b of box.querySelectorAll('[data-m]')) b.onclick = () => { selectMission(b.dataset.m); };
-    spread([...box.querySelectorAll('.mk')].filter(b => !/^hole/.test(C.mdef(st.missions[b.dataset.m].def).site)));
+    const mks = [...box.querySelectorAll('.mk')], isHole = b => /^hole/.test(C.mdef(st.missions[b.dataset.m].def).site);
+    spread(mks.filter(b => !isHole(b))); for (const b of mks.filter(isHole)) spread([b]);
   }
   // markers never sit on each other: push neighbours apart along the surface, and drop to a second row if needed
   function spread(els) {
+    for (const el of els) { const w = el.offsetWidth, x = parseFloat(el.style.left); el.style.left = Math.min(L.W - w / 2 - 3, Math.max(w / 2 + 3, x)) + 'px'; }
     if (els.length < 2) return;
     const it = els.map(el => ({ el, x: parseFloat(el.style.left), w: el.offsetWidth, y: parseFloat(el.style.top) })).sort((a, b) => a.x - b.x);
     const fit = row => {
@@ -133,7 +134,7 @@
     const st = U.st;
     $('rndT').textContent = 'Round ' + st.round; $('phT').textContent = st.over ? 'The end' : PHASE[st.phase];
     const thr = X.aether.thresholds.find(t => t.at > st.aether);
-    $('aethV').textContent = `${st.aether} / ${X.aether.collapseAt}${thr ? ` · ${innerWidth < 500 ? 'next' : thr.name + ' at'} ${thr.at}` : ''}`;
+    $('aethV').textContent = `${st.aether} / ${X.aether.collapseAt}${thr ? ` · ${$('aeth').offsetWidth < 330 ? 'next' : thr.name + ' at'} ${thr.at}` : ''}`;
     $('aethBar').style.width = Math.min(100, 100 * st.aether / X.aether.collapseAt) + '%';
     const who = st.step && st.step.who;
     $('facs').innerHTML = C.score(st).map(x => x.fac).sort((a, b) => FACS.indexOf(a) - FACS.indexOf(b)).map(f => {
@@ -169,14 +170,14 @@
   function renderNow() {
     const st = U.st, s = st.step, S = st.supply;
     const who = s && s.who;
-    $('now').innerHTML = `<div class="ph"><b>${esc(st.over ? 'The colony is done' : PHASE[st.phase])}</b>${who ? `<span class="who" style="background:${col(who)}">${who === me() ? 'You' : esc(fn(who))}</span>` : ''}</div>
+    $('now').innerHTML = `<div class="ph"><b>${esc(st.over ? 'The colony is done' : PHASE[st.phase])}</b>${who ? `<span class="who" style="background:${col(who)}">${who === me() ? 'You' : esc(fn(who))}</span>` : ''}<span class="fore">ANGEL forecasts: <b>${esc(U.foreText || 'calm')}</b></span></div>
       <div class="last">${U.last ? esc(U.last.text) : ''}</div>
-      <div class="sup"><span>Supply</span><span>${ITEM('food')} <b>${S.food}</b></span><span>${ITEM('scrap')} <b>${S.scrap}</b></span><span>${ITEM('ore')} <b>${S.ore}</b></span><span>${ITEM('energy')} <b>${S.energy}</b></span><span>${ITEM('refined')} <b>${S.refined}</b></span><span>🛡 <b>${st.garrison}</b></span></div>`;
-  }
+      <div class="sup"><span>Supply</span><span>${ITEM('food')} <b>${S.food}</b></span><span>${ITEM('scrap')} <b>${S.scrap}</b></span><span>${ITEM('ore')} <b>${S.ore}</b></span><span>${ITEM('energy')} <b>${S.energy}</b></span><span>${ITEM('refined')} <b>${S.refined}</b></span><span>🛡 <b>${st.garrison}</b></span><button class="btn" id="colonyBtn">Colony ▸</button></div>`;
+    }
   function render() {
     if (!U.st) return;
     const s0 = U.st.step; document.getElementById('app').className = mine(s0) ? (s0.k === 'place' ? 'plc' : 'dec') : '';
-    renderTop(); renderNow(); renderMarks(); renderBody();
+    renderTop(); renderMarks(); renderNow(); renderBody();
   }
   const guideNote = (k, waitBtn) => `<div class="guide">${esc(X.guide[k].replace('{you}', FX[me()].name).replace('{czar}', ''))}${waitBtn ? '<div><button class="btn" id="gNext">Next</button></div>' : ''}</div>`;
   function guideKey(s) { return s.k === 'approve' ? null : s.k === 'soldiers' ? null : s.k === 'casualty' || s.k === 'reward' ? null : s.k; }
@@ -211,7 +212,7 @@
     const who = {}; for (const c of cr.civs) who[c.holder] = (who[c.holder] || 0) + 1;
     for (const f of Object.keys(m.soldiers)) who[f] = (who[f] || 0) + m.soldiers[f];
     return `<div class="mcard" style="--c:${col(m.fac)}"><h3>${esc(d.name)}</h3>
-      <p class="small muted">${esc(p.name)} · ${esc(fn(m.fac))}'s slot (+${X.influence.slotSuccess} to ${esc(fn(m.fac))} if it succeeds)${mood !== 'calm' ? ` · <b style="color:${mood === 'generous' ? '#ffd88a' : '#ffb4a0'}">${mood === 'generous' ? 'generous: +1 reward' : mood}</b>` : ''}</p>
+      <p class="small muted">${esc(p.name)} · ${m.fac ? `${esc(fn(m.fac))}'s slot (+${X.influence.slotSuccess} to ${esc(fn(m.fac))} if it succeeds)` : 'not dealt to a slot yet'}${mood !== 'calm' ? ` · <b style="color:${mood === 'generous' ? '#ffd88a' : '#ffb4a0'}">${mood === 'generous' ? 'generous: +1 reward' : mood}</b>` : ''}</p>
       <p class="small" style="margin:6px 0 2px">Succeeds if <b>any one</b> is met${pick ? ' (with your pick)' : ''}:</p>
       <div class="need">${row(S2 >= d.req.soldiers, 'Soldiers', S2, d.req.soldiers)}${row(C2 >= d.req.civilians, 'Civilians (workforce)', C2, d.req.civilians)}${row(E2, `A ${esc(X.specs[d.req.engineer].name.toLowerCase())} ${esc(X.specs[d.req.engineer].icon)}`, E2 ? 'yes' : 'no')}</div>
       <p class="small">Threat <b>${t.deep ? 'about ' : ''}${t.lo}–${t.hi}</b> <span class="muted">(${esc(t.label)})</span>. Each soldier rolls a die; beat the threat and nobody is hurt.</p>
@@ -511,7 +512,6 @@
       <p class="small"><b>${ae.collapseAt}: the planet rejects the colony.</b> The game ends at once.</p><p class="small muted">ANGEL forecasts the planet's next card. It is not always honest about the hard ones.</p>`);
   }
   $('aeth').onclick = () => { if (U.st) aetherSheet(); };
-  $('colonyBtn').onclick = () => { if (U.st) colonySheet(); };
   function howTo() {
     sheet(`<h2>How to play</h2>
       <p>You lead one of four factions, one per layer of the cryo-stack, waking onto a frozen planet. <b>Most influence when the cryo deck runs out wins.</b> A game is about 10 rounds and 20 to 40 minutes.</p>

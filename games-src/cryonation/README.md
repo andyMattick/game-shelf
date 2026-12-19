@@ -1,22 +1,103 @@
-# CryoNation (vertical slice)
+# CryoNation
 
-A doctrine-and-schism strategy game. You lead the **Midsole** (Layer 2, Mercantile Prime) in a four-layer cryo-stack
-governed by ANGEL. Belief is installed at thaw and then ages: it seeds, hardens, strains, fractures, and collapses or
-reforms into something new. You read it through noisy intelligence and act on it with diplomacy, resource pressure and
-worm operations. ANGEL withholds what it judges destabilizing and tells you later. The terraformers reshape the surface
-on a schedule nobody can stop.
+**The Colony** (Andy's rules, Dec 19, 2026): four factions, one per layer of a frozen cryo-stack, wake onto an ice
+planet and send people out to use it while the planet fights back or helps. You lead one faction against three bots.
+Wake colonists, deal missions, build, post engineers, and above all **tap where to send people**; soldiers roll against
+the threat, Czars lose their seats when they break their rule, the Hole goes deeper under the laser, and the Aether
+climbs toward disaster. Most influence when the cryo deck runs out wins. About 10 to 12 rounds, 20 to 40 minutes.
 
-Built from `pipeline/handoffs/2026-12-18-cryonation-brief.md` (on `wip/jesse-loot-reports`), which distils the
-CryoNation Systems Design Bible v2.0. Scope is the bible's Vertical Slice (section 10). Andy's decisions of Dec 18 are
-in `DECISIONS.md`; the Steam porting notes are in `HANDOFF-STEAM.md`.
+Underneath it runs the Dec 18 **stack simulation** (doctrines that age and split, ANGEL, worms, the Overbuild), now the
+world the colony lives in: colonists wake carrying their layer's creed, a schism costs its faction, a new creed changes
+who will serve whom, ANGEL freezes pods and forecasts the planet (not always honestly), and the Overbuild glasses a
+surface site. The stack slice on its own is still playable at `stack.html` ("The stack underneath" on the title).
+
+Decisions and Andy's rules are in `DECISIONS.md`; the Steam porting notes are in `HANDOFF-STEAM.md`.
 
 ## Play
 
 - **Shelf:** `game-shelf/games/cryonation/`. **On its own:** serve `games-src/` (`python3 -m http.server 8811`) and
-  open `http://localhost:8811/cryonation/index.html`. URL options: `?seed=N` (a set world), `?resume=1`.
-- One player. A session is 120 cycles. ▶ slow is about 90 minutes, ▶▶ normal about 45, ⏩ fast about 20; ⏸ pause;
-  ⏭ next cycle. Phone (portrait and landscape) and desktop; touch first, every tap target 44 px or more.
-- Saves every 10 s and after every decision (the shelf's `save.js`: Continue card, 3 backups, pause sheet).
+  open `http://localhost:8811/cryonation/index.html`. URL options: `?seed=N`, `?resume=1`.
+- Pick a faction on the title (the Midsole is the default). The first game has a guided first round: a note at each
+  step, and the bots wait for **Next** until you have seen what each Czar does.
+- Phone portrait and landscape, and desktop; touch first, every tap target 44 px or more. Saves after every decision
+  and every 10 s (`save.js`: Continue card, 3 backups). Menu: Fast bots, the round log, the stack, influence.
+
+## The Colony in short
+
+- **Factions:** Crown (the Tithe), Midsole (Mercantile Prime), Warrens (the Compact), Abyss (Null). Each has a trait:
+  the Tithe skims leftover rewards, the Midsole's materials count 1 influence per 2 at the end (others 1 per 3), the Warrens' Quota pays for
+  miners who come back (double from the Hole), the Abyss's Soldier cards give 3.
+- **Nine Czars**, spread at the start: Crown: Provisioner-General, Cryo-Warden, Aether Regulator. Midsole: Colony
+  Architect, Grid Marshal. Warrens: Hole Czar, Operations Overseer. Abyss: Mission Czar, Security Commander. Each
+  removal rule is Andy's and automatic; the seat passes to the faction with the fewest seats and the loser pays 2.
+- **A round:** (1) the Mission Czar deals missions into faction slots; (2) the Provisioner wakes 2 to 8 (every two cost
+  1 food; under 4 loses the seat); (3) the Warden gives each faction one colonist who will serve its creed (Crown and
+  Warrens never serve each other) and sends the rest to Public Works (+1 food, +1 scrap, or a garrison soldier); (4)
+  the Architect builds from 3 offers (full colony: tear one down or lose the seat; risky buildings need the
+  Regulator); (5) factions post engineers (an engineer's layer controls the building: +1 influence a round) and play
+  Soldier cards (the Security Commander approves); the Overseer may pull one engineer off a shared building; (6) turns
+  of sending people to missions until a lap with no sends; (7) each mission: success if any one of soldiers, workforce
+  or the right engineer is met; the Hole Czar rolls threat, every soldier rolls a d6; lose and the soldiers fall and
+  civilians are hurt, the Mission Czar choosing who (to the hospital on a success, lost on a failure); survivors'
+  factions get one reward each; a failed mission darkens its slot for a round and costs the Hole a level unless the
+  Hole Czar shores it up; (8) the laser; (9) the planet: power (the Grid Marshal shuts down what can't run), food,
+  Aether lines at 10/20/30 (the Regulator picks who pays), a planet card, ten cycles of the stack, income.
+- **Influence:** controlled buildings, your slot's missions (+2), Renown and relics from rewards, your trait, a new
+  creed in your layer (+3), materials at the end; minus seats lost and Aether penalties. Tap any faction for the sheet.
+- **End:** the cryo deck is empty (the usual end), Aether 40, or two famines in a row.
+
+## Architecture
+
+```
+data/colony.json  every Colony number and line: Czars, deck, missions (31), buildings (14), planet cards (16), Aether
+                  thresholds, hospital, laser, influence, traits, bot personalities, the guided round
+data/*.json       the stack's data (doctrines, layers, ANGEL, worms, Overbuild, ...). tools/build-data.mjs -> data.js
+cn-colony.js      the Colony engine: newGame, the round as a chain of steps, choices, apply, removals, view
+cn-colony-bots.js four bots with personalities from their creeds; they read only what every seat can see
+cn-core.js ...    the stack simulation (unchanged rules), run underneath as st.world, ten cycles a round
+colony-art.js     the planet map, painted in code (art direction at the top of the file)
+colony-ui.js      the Colony screen;  ui.js + cn-art.js: the stack slice (stack.html)
+api.js            GAME_API (the Colony) and GAME_API.stack (the slice)
+```
+
+## Tests
+
+| Command | What |
+|---|---|
+| `node tests/colony-rules.js 150` | Every Czar removal set up on purpose; mission success by any one need; dice outcomes (clear, tie, attacked); hospital or lost; Hole collapse; laser Aether (3, 9, 0 with Refined Aether); invariants over 150 bot games; replay, save, no mutation; planet cards never twice in a row (50 draws); names. 35,000+ checks. |
+| `node tests/colony-sim.js 500 --strict` | 500 all-bot games; the numbers below. |
+| `node tests/colony-nopeek.js` | Bots' choices don't change when the decks, the next planet card, hidden deep danger and ANGEL's withheld records are shuffled. |
+| `… tests/smoke.js`, `save-test.js`, `ux.js` | Phone run through the guided round by tapping; kill and Continue; the panel always says whose step it is. |
+| `… tests/colony-shots.js [dir] [phone,land,desk]` | Plays as a first-time player and saves the screenshots. |
+| `node tests/rules.js`, `sim.js`, `nopeek.js`, `stack-*.js` | The stack slice's own tests (unchanged rules). |
+
+### Colony sim (500 all-bot games, Dec 19)
+
+| | |
+|---|---|
+| Game length | 10.9 rounds on average (9 to 16), about 236 decisions, 53 of them one faction's |
+| Wins | Crown 37%, Midsole 30%, Abyss 23%, Warrens 10%; average winning margin 5 influence |
+| How games end | Cryo deck empty 92%, charter (16 rounds) 3%, Aether collapse 2.4%, famine 2.8% |
+| Disasters | 2.1 a game (Aether lines and famine); the planet fights 5.4 times and helps 4.8 |
+| Czar removals | 2.7 a game (87% of games have one): Security 0.70, Provisioner 0.71, Warden 0.55, Hole 0.39, Mission 0.35, Grid 0.02, Regulator 0.01, Architect and Overseer about 0 (bots avoid them; a person can fall into them) |
+| Missions | 18.5 succeed and 5.0 fail a game (79%); 6.4 hurt and 1.6 lost; the laser fires 3.6 times; the Hole ends 3 deep |
+| The stack | 1.4 schisms a game; the Overbuild strikes in every game (end of round 9) |
+
+## Still weak
+
+- **Balance between bots is uneven:** the Warrens win 10%, the Crown 37%. The Crown's three seats and the Tithe help it;
+  the Warrens' engineers are few. A person playing changes this a lot; it needs human games, not more bot tuning.
+- **Grid Marshal, Aether Regulator, Architect and Overseer removals almost never happen to bots** (they play safe).
+  They do happen to people (the playthrough lost the Architect seat). Fine as design, but the sims can't show them.
+- **The colony art is 2D canvas** with no zoom; on a phone the map is small while you decide (the panel takes 62%).
+- **Bots decide by simple rules**, not lookahead; the Mission Czar bot is greedy with its own slot.
+- **No online play** yet, and no pass-and-play: one person against three bots.
+- **The stack's depth (worms, envoys, backing a schism) is not playable from the Colony;** it is in `stack.html`.
+- No fresh-eyes reviewer has seen the showpiece screens yet (brief 12: the lead's step).
+
+## The stack slice (Dec 18), underneath
+
+The rest of this file is the stack slice's own notes; its rules are unchanged.
 
 ## Rules in short
 
@@ -110,7 +191,7 @@ The engine files are plain scripts with no DOM, timers, `Math.random` or `Date`;
 | TSP records per session / a decision taken while withheld | 2.4 / n.a. | 6.3 / 100% |
 | ANGEL stance mix (protective, coercive, neutral, ambiguous) | 25 / 10 / 30 / 35 | 16 / 8 / 43 / 34 |
 
-## Still weak
+## Still weak (the stack slice)
 
 - **ANGEL reaches interdiction (rung 5) in almost every session** once a conflict starts; the ladder may be too eager,
   and coercive decisions are only ~10% of its log. Criterion 3 needs real testers and the exported logs.

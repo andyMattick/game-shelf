@@ -25,7 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const seen = {};
     const first = async (k, name, wait) => { if (seen[k]) return; seen[k] = 1; if (wait) await sleep(wait); await shot(name); };
     let guard = 0;
-    while (guard++ < 1500) {
+    while (guard++ < 5000) {
       const s = await p.evaluate(() => { const U = window.__cy; if (!U.st) return { gone: 1 }; const m = U.modal; return { over: U.ended, modal: m ? m.kind : null, mk: m && m.e ? m.e.fx : null, step: U.st.step && U.st.step.k, mine: U.st.step && U.st.step.who === U.st.player, round: U.st.round, guide: !!document.querySelector('#gNext'), laser: U.laser, ok: !!document.querySelector('#mOk:not([disabled]),#shOk,#eDone') }; });
       if (s.gone) break;
       // tap targets on screen right now that are under 44 px
@@ -59,7 +59,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         await sleep(300); continue;
       }
       if (s.round >= 2) await p.evaluate(() => { window.__cy.fast = true; });
-      await sleep(250);
+      await sleep(s.round >= 2 ? 120 : 250);
     }
     await ctx.close();
   }

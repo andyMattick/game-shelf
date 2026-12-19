@@ -53,7 +53,6 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 .mk.closed{opacity:.55}
 .lbl{position:absolute;transform:translate(-50%,0);font-family:var(--serif);font-size:14px;font-weight:700;color:#f6efe0;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7);white-space:nowrap;pointer-events:none}
 .lbl.m{color:#ffd88a}.lbl.h{color:#ffb4a0}.lbl.x{color:#c7cbd2}.lbl.g{color:#bff3f6}
-#colonyBtn{position:absolute;left:6px;bottom:6px;z-index:2;min-height:44px;min-width:88px;padding:4px 10px;border-radius:10px;border:1px solid rgba(241,227,189,.5);background:rgba(14,18,24,.78);color:#f1e3bd;font-family:var(--serif);font-weight:700;font-size:14px}
 #fore{position:absolute;left:6px;top:6px;max-width:58%;padding:5px 9px;border-radius:9px;background:rgba(14,18,24,.82);border:1px solid rgba(233,241,244,.35);font-size:13.5px;line-height:1.25;pointer-events:none}
 #fore b{color:var(--angel)}
 /* panel */
@@ -63,7 +62,9 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 #now .ph b{color:var(--ink);font-family:var(--serif);font-size:16px}
 #now .who{padding:1px 8px;border-radius:8px;font-weight:700;font-size:13px;color:#14110a;white-space:nowrap}
 #now .last{margin-top:4px;font-size:14.5px;line-height:1.3;min-height:19px}
-#now .sup{margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px;color:var(--dim)}
+#now .sup{margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--dim)}
+#now .sup #colonyBtn{margin-left:auto;padding:4px 12px;font-family:var(--serif);color:#f1e3bd}
+#now .ph{flex-wrap:wrap}#now .fore{margin-left:auto;font-size:13px;color:var(--dim);white-space:nowrap}#now .fore b{color:var(--angel)}
 #now .sup span b{color:var(--ink)}
 #pbody{flex:1;overflow-y:auto;padding:10px 12px 18px;-webkit-overflow-scrolling:touch}
 .guide{margin:0 0 10px;padding:9px 11px;border-radius:10px;background:#f1e3bd;color:#1b160c;font-size:14.5px}
@@ -114,6 +115,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 .pickf .btn b{font-size:15px}.pickf .btn small{font-size:12.5px;color:var(--dim);font-weight:400;line-height:1.25}
 #back{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));color:#e6dcc4;font-size:15px;z-index:2;padding:12px 8px;min-height:44px}
 #stackLink{color:var(--dim);font-size:13.5px;text-align:center;padding:10px;min-height:44px;display:block}
+@media (min-width:1000px){#top{flex-wrap:nowrap}#facs{flex-basis:auto;flex:3}#aeth{flex:1.2;max-width:360px}}
 /* phones upright: map on top, decision panel below */
 @media (max-width:700px) and (orientation:portrait){
   #main{flex-direction:column}
@@ -131,7 +133,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
   .fc{padding:2px 6px}.fc .z{display:none}.fc .v{font-size:16px}
   #rnd{min-width:70px}
   #panel{width:44%}
-  #now{padding:5px 10px}#now .sup{display:none}
+  #now{padding:4px 10px}#now .last{display:none}
   #title{justify-content:center}#title h1{font-size:32px}#title .tbox{width:min(640px,100%)}#title .sub{font-size:15px}
   .pickf{grid-template-columns:repeat(4,1fr)}.pickf .btn small{display:none}
 }
@@ -149,9 +151,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
     <section id="stage" aria-label="The planet">
       <canvas id="cv"></canvas>
       <div id="marks"></div>
-      <div id="fore"></div>
-      <button id="colonyBtn">Colony ▸</button>
-    </section>
+          </section>
     <aside id="panel">
       <div id="now"></div>
       <div id="pbody"></div>

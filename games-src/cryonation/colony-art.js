@@ -27,7 +27,7 @@
     const levels = []; for (let i = 1; i <= 6; i++) levels.push({ i, y: top + (i - 0.5) * lh, y0: top + (i - 1) * lh, h: lh });
     const sites = {}; for (const k of Object.keys(SITE_X)) sites[k] = { x: Math.round(W * SITE_X[k]), y: ground };
     for (const l of levels) sites['hole' + l.i] = { x: cx, y: Math.round(l.y), level: l.i };
-    const s = Math.max(0.7, Math.min(1.8, Math.min(W / 420, H / 330)));
+    const s = Math.max(0.7, Math.min(2.3, Math.min(W / 420, H / 330)));
     return { W, H, ground, crust, cx, shaftW, top, bottom, lh, levels, sites, s, colony: { x: cx, y: ground } };
   };
 
@@ -156,10 +156,31 @@
         g.strokeStyle = 'rgba(160,150,150,.55)'; g.beginPath(); g.moveTo(cx - gw + gh / 2, y + gh - 2); g.lineTo(cx + gw - gh / 2, y + gh - 2); g.stroke();
       } else {
         g.setLineDash([3, 4]); g.strokeStyle = 'rgba(220,190,200,.2)'; rr(g, cx - gw, y, gw * 2, gh, gh / 2); g.stroke(); g.setLineDash([]);
+        deepTeaser(g, L, l, gw);
       }
       // level numbers, in the left margin
       g.fillStyle = on ? 'rgba(240,226,200,.9)' : 'rgba(200,180,190,.45)'; g.font = `600 ${Math.round(12 * Math.min(1.25, s))}px "Iowan Old Style",Palatino,Georgia,serif`;
       g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(on ? `Level ${l.i}` : `${l.i} · undrilled`, 6, l.y);
+    }
+  }
+
+  // what waits in rock nobody has drilled: warm pockets, crystal, heat, and at the bottom the planet's throat
+  function deepTeaser(g, L, l, gw) {
+    const { cx, s } = L, r = rng(l.i * 97), y = l.y;
+    if (l.i === 3) for (let k = 0; k < 7; k++) { const x = cx + (r() - 0.5) * gw * 2.2, rad = (8 + r() * 14) * s; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(255,150,90,.22)'); gr.addColorStop(1, 'rgba(255,150,90,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+    if (l.i === 4) for (let k = 0; k < 9; k++) {
+      const x = cx + (r() - 0.5) * gw * 2.3, h = (6 + r() * 12) * s, w = h * 0.35, a = -0.6 + r() * 1.2;
+      g.save(); g.translate(x, y + l.h * 0.25); g.rotate(a);
+      g.fillStyle = r() < 0.5 ? 'rgba(170,140,255,.5)' : 'rgba(120,220,230,.45)'; g.beginPath(); g.moveTo(0, -h); g.lineTo(w, 0); g.lineTo(0, h * 0.2); g.lineTo(-w, 0); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(240,235,255,.45)'; g.lineWidth = 0.8; g.stroke(); g.restore();
+    }
+    if (l.i === 5) { for (let k = 0; k < 4; k++) { const x = cx + (r() - 0.5) * gw * 1.8, rad = (20 + r() * 24) * s; const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(255,110,60,.3)'); gr.addColorStop(1, 'rgba(255,110,60,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); } g.strokeStyle = 'rgba(255,150,90,.35)'; g.lineWidth = 1.2; for (let k = 0; k < 3; k++) { g.beginPath(); let x = cx - gw + r() * gw * 2, yy = y - l.h * 0.3; g.moveTo(x, yy); for (let j = 0; j < 5; j++) { x += (r() - 0.5) * 18 * s; yy += l.h * 0.13; g.lineTo(x, yy); } g.stroke(); } }
+    if (l.i === 6) {
+      const w = gw * 1.25, h = l.h * 0.8;
+      const gr = g.createRadialGradient(cx, y + h * 0.1, 2, cx, y, w); gr.addColorStop(0, 'rgba(8,4,10,.95)'); gr.addColorStop(0.6, 'rgba(40,14,30,.6)'); gr.addColorStop(1, 'rgba(60,20,40,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(cx, y, w, h / 2, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(190,150,170,.3)'; g.lineWidth = 2 * s; for (let k = -3; k <= 3; k++) { g.beginPath(); g.ellipse(cx + k * w * 0.22, y, w * 0.08, h * 0.42, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+      g.fillStyle = 'rgba(178,140,255,.5)'; g.beginPath(); g.arc(cx, y + h * 0.05, 3 * s, 0, 7); g.fill();
     }
   }
 
