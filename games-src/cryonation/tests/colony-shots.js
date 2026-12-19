@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const OUT = (process.argv[2] || '/home/claude/shots/cryo2') + '/';
 const only = process.argv[3] ? process.argv[3].split(',') : null;
-const URL = 'http://localhost:8811/cryonation/index.html';
+const URL = (process.env.CN_URL || 'http://localhost:8811') + '/cryonation/index.html';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--no-sandbox'] });

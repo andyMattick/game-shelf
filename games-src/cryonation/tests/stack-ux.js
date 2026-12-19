@@ -5,7 +5,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  await p.goto('http://localhost:8811/cryonation/stack.html?seed=3&test=1'); await p.evaluate(() => localStorage.setItem('cn:tour', '1')); await p.reload();
+  await p.goto((process.env.CN_URL || 'http://localhost:8811') + '/cryonation/stack.html?seed=3&test=1'); await p.evaluate(() => localStorage.setItem('cn:tour', '1')); await p.reload();
   await p.click('#tHow'); ok(/You lead the/.test(await p.textContent('#mbox')), 'How to play opens'); await p.click('#hOk');
   await p.click('#tNew'); await p.waitForTimeout(200);
   for (let i = 0; i < 40; i++) { await p.evaluate(() => { const U = window.__cn; while (U.modal) U.closeModal(); U.tick(); }); const a = await p.textContent('#adviceT'); if (!a || a.length < 10) { ok(false, 'empty advice at cycle ' + i); break; } }
