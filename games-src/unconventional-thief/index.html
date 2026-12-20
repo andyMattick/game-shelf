@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Very Unconventional Thief (Copy)</title>
+<meta name="claude:search" content="A first-person 3D stealth horror game in a retro PS1 style, set in a dark, furnished house at night. The player uses a flashlight to find ten randomly chosen items among decoys, checks them off a paper list, and must escape before midnight, when the owner comes home, hears noises, notices missing things, searches the house and chases the player, who can hide in wardrobes and under the bed. Similar to burglary and hide-and-seek horror games.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Special+Elite&family=VT323&display=swap">
+<style>
+:root{--ink:#070605;--bone:#e8dfc8;--dim:#9d927a;--faint:#5f574a;--blood:#a3201b;--rust:#c2442c;--line:rgba(232,223,200,.16);
+  --serif:"IM Fell English",Georgia,"Times New Roman",serif;--sc:"IM Fell English SC","IM Fell English",Georgia,serif;--lcd:"VT323",ui-monospace,monospace;--type:"Special Elite","Courier New",monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:17px/1.5 var(--serif);color:var(--bone)}
+canvas{display:block}
+kbd{display:inline-block;min-width:1.9em;padding:1px 7px 2px;margin:0 6px 0 0;border:1px solid rgba(232,223,200,.45);border-bottom-width:3px;border-radius:4px;background:rgba(20,17,13,.85);font:15px/1.3 var(--lcd);letter-spacing:.04em;color:var(--bone);text-align:center;vertical-align:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= TITLE SCREEN ================= -->
+<style>
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:stretch;background:linear-gradient(90deg,rgba(5,4,3,.94) 0,rgba(5,4,3,.82) 34%,rgba(5,4,3,.25) 64%,rgba(0,0,0,.45) 100%);transition:opacity 1.2s}
+#menu.hide{opacity:0;pointer-events:none}
+#menu::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0 1px,rgba(0,0,0,0) 1px 3px)}
+.tcol{position:relative;z-index:1;width:min(560px,100%);padding:clamp(28px,7vh,80px) clamp(22px,5vw,72px);display:flex;flex-direction:column;overflow:auto}
+.title{margin:0;font:400 clamp(44px,7.4vw,92px)/.92 var(--sc);color:var(--bone);text-shadow:0 0 28px rgba(0,0,0,.8)}
+.title small{display:block;font-size:.36em;line-height:1.3;color:var(--dim);margin-bottom:.12em}
+.title em{display:block;font-style:normal;font-size:.62em;color:var(--blood);animation:flick 7s infinite steps(1);text-shadow:1px 0 rgba(80,200,255,.25),-1px 0 rgba(255,40,40,.35),0 0 18px rgba(163,32,27,.35)}
+@keyframes flick{0%,100%{opacity:1}41%{opacity:.55}42%{opacity:1}77%{opacity:.8;transform:translateX(1px)}78%{opacity:1;transform:none}}
+.tag{margin:18px 0 30px;font-style:italic;font-size:19px;color:var(--dim);max-width:30ch}
+.mlist{display:flex;flex-direction:column;gap:2px;margin:0 0 26px;padding:0;list-style:none}
+.mi{position:relative;display:block;width:100%;text-align:left;font:400 25px/1.25 var(--sc);color:var(--dim);background:none;border:0;padding:8px 0 8px 26px;cursor:pointer;transition:color .15s,padding .15s}
+.mi::before{content:"";position:absolute;left:4px;top:50%;width:9px;height:9px;margin-top:-5px;background:var(--blood);transform:scale(0) rotate(45deg);transition:transform .15s}
+.mi:hover,.mi:focus-visible{color:var(--bone);padding-left:34px;outline:none}
+.mi:hover::before,.mi:focus-visible::before{transform:scale(1) rotate(45deg)}
+.mi.primary{color:var(--bone);font-size:30px}
+.tfoot{margin-top:auto;font-size:14px;color:var(--faint);display:flex;flex-wrap:wrap;gap:4px 14px}
+.tfoot b{color:var(--dim);font-weight:400}
+</style>
+<div id="menu">
+  <div class="tcol">
+    <h1 class="title"><small>A Very</small><em>Unconventional</em>Thief</h1>
+    <p class="tag">Ten things. One house. Out before he comes home.</p>
+    <div class="mlist" role="menu">
+      <button class="mi primary" id="startBtn" role="menuitem">Break in</button>
+      <button class="mi" id="howBtn" role="menuitem">How to play</button>
+      <button class="mi" id="setBtn" role="menuitem">Settings</button>
+    </div>
+    <div class="tfoot"><span id="seedLbl"></span><span id="bestLbl"></span><span>Headphones recommended</span></div>
+  </div>
+</div>
+
+<!-- ================= SIDE PANELS (title + pause) ================= -->
+<style>
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);z-index:26;background:rgba(10,8,6,.96);border-left:1px solid var(--line);padding:clamp(22px,5vh,54px) clamp(20px,3.5vw,44px);overflow:auto;transform:translateX(102%);transition:transform .35s cubic-bezier(.2,.8,.2,1);box-shadow:-30px 0 60px rgba(0,0,0,.6)}
+.panel.open{transform:none}
+.panel h2{margin:0 0 4px;font:400 38px/1.1 var(--sc);color:var(--bone)}
+.panel h3{margin:26px 0 8px;font:400 21px/1.2 var(--sc);color:var(--rust)}
+.panel p{margin:6px 0;color:#cfc4ab;max-width:60ch}
+.panel .x{position:absolute;top:18px;right:18px;min-width:44px;min-height:44px;font:24px var(--serif);color:var(--dim);background:none;border:1px solid var(--line);cursor:pointer}
+.panel .x:hover,.panel .x:focus-visible{color:var(--bone);border-color:var(--dim);outline:none}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;margin:8px 0;font-size:16px;color:#cfc4ab}
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.field label{font-size:18px;color:var(--bone)}
+.field .help{grid-column:1/-1;font-size:14px;color:var(--faint);font-style:italic}
+.field output{font:20px var(--lcd);color:var(--dim);min-width:3ch;text-align:right}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--blood);height:28px}
+.field select,.field input[type=text]{font:16px var(--serif);min-height:40px;background:#16120d;color:var(--bone);border:1px solid var(--faint);padding:4px 10px}
+.field input[type=checkbox]{width:22px;height:22px;accent-color:var(--blood)}
+.sbtn{font:400 19px var(--sc);min-height:42px;padding:6px 18px;background:#1c1610;color:var(--bone);border:1px solid var(--faint);cursor:pointer}
+.sbtn:hover,.sbtn:focus-visible{border-color:var(--bone);outline:none;background:#261d14}
+.seedrow{display:flex;gap:8px}
+</style>
+<aside class="panel" id="panelHow" aria-label="How to play">
+  <button class="x" data-close aria-label="Close">×</button>
+  <h2>How to play</h2>
+  <h3>The job</h3>
+  <p>You have a list of ten things. Each night they're somewhere new, mixed in with plenty that isn't on the list. Read the labels. Hold <kbd>E</kbd> to take one; heavy things clink.</p>
+  <p>It's 11:50. The grandfather clock in the hall strikes twelve and he comes home. Leave by the front door any time before that and you're clear.</p>
+  <h3>When he's home</h3>
+  <p>He hears footsteps, doors and the floorboards that always creak in the same places. He notices what's missing and doors that have moved. He turns on lights, and a lit room or your flashlight makes you easy to see.</p>
+  <p>If he sees you, run and break his line of sight, then hide somewhere he didn't watch you go. Once he's searching, he won't stop. The front door still works, but the lock is loud.</p>
+  <h3>Controls</h3>
+  <div class="keys">
+    <div><kbd>W A S D</kbd> move</div><div><kbd>Mouse</kbd> look</div>
+    <div><kbd>Shift</kbd> run (loud)</div><div><kbd>C</kbd> crouch (quiet)</div>
+    <div><kbd>Hold E</kbd> steal</div><div><kbd>E</kbd> doors, hide</div>
+    <div><kbd>F</kbd> flashlight</div><div><kbd>Tab</kbd> your list</div>
+    <div><kbd>Esc</kbd> pause</div>
+  </div>
+</aside>
+<aside class="panel" id="panelSet" aria-label="Settings">
+  <button class="x" data-close aria-label="Close">×</button>
+  <h2>Settings</h2>
+  <div class="field"><label for="lookSel">Look</label><select id="lookSel"><option value="retro">Retro, 240p</option><option value="sharp">Retro, 360p</option><option value="clean">Clean</option></select><div class="help">Retro is how it's meant to look. Clean is easier on older screens.</div></div>
+  <div class="field"><label for="sensSl">Mouse sensitivity</label><output id="sensOut"></output><input type="range" id="sensSl" min="0.3" max="2.5" step="0.05"></div>
+  <div class="field"><label for="volSl">Volume</label><output id="volOut"></output><input type="range" id="volSl" min="0" max="1.2" step="0.05"></div>
+  <div class="field"><label for="invY">Invert mouse Y</label><input type="checkbox" id="invY"></div>
+  <div class="field"><label for="shortNight">Short night</label><input type="checkbox" id="shortNight"><div class="help">Two minutes before he's home instead of ten. For practice.</div></div>
+  <div class="field"><label for="seedIn">Play a specific night</label><div class="seedrow"><input type="text" id="seedIn" inputmode="numeric" placeholder="Night number" size="10"><button class="sbtn" id="seedGo">Go</button></div><div class="help">Same house, same list, same hiding places. Good for comparing scores.</div></div>
+</aside>
+
+<!-- ================= PAUSE ================= -->
+<style>
+.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 45%,rgba(14,11,8,.78),rgba(0,0,0,.95));overflow:auto}
+.ov.hide{display:none}
+.pcard{width:min(420px,100%);text-align:center}
+.pcard h2{margin:0;font:400 64px/1 var(--sc);color:var(--bone)}
+.pinfo{margin:10px 0 26px;font:22px var(--lcd);color:#b9f0a8;letter-spacing:.04em}
+.pcard .mi{text-align:center;padding-left:0}
+.pcard .mi::before{display:none}
+.pcard .mi:hover,.pcard .mi:focus-visible{padding-left:0;color:var(--bone)}
+</style>
+<div class="ov hide" id="pause"><div class="pcard">
+  <h2>Paused</h2>
+  <div class="pinfo" id="pauseInfo"></div>
+  <div class="mlist">
+    <button class="mi primary" id="resumeBtn">Resume</button>
+    <button class="mi" id="pSetBtn">Settings</button>
+    <button class="mi" id="restartBtn">Restart this night</button>
+    <button class="mi" id="quitBtn">Quit to title</button>
+  </div>
+</div></div>
+
+<!-- ================= END OF NIGHT ================= -->
+<style>
+#endScr .ecard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:clamp(20px,4vw,56px);align-items:center;width:min(980px,100%)}
+@media(max-width:760px){#endScr .ecard{grid-template-columns:minmax(0,1fr)}}
+#endTitle{margin:0;font:400 clamp(46px,7vw,84px)/.95 var(--sc);color:var(--bone)}
+#endText{margin:16px 0 26px;font-size:19px;color:#cfc4ab;max-width:44ch}
+.ebtns{display:flex;flex-wrap:wrap;gap:10px}
+.report{position:relative;background:#e4dbc4;color:#231c14;padding:26px 26px 22px;font:15px/1.5 var(--type);box-shadow:0 18px 50px rgba(0,0,0,.7);transform:rotate(1.2deg)}
+.report::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.18),rgba(0,0,0,0) 60%),radial-gradient(ellipse at 80% 90%,rgba(90,60,20,.25),rgba(0,0,0,0) 55%);pointer-events:none}
+.report h4{margin:0 0 2px;font:400 18px var(--type);letter-spacing:.06em}
+.report .meta{font-size:13px;color:#6a5c48;margin-bottom:14px;border-bottom:1px dashed #9a8a6e;padding-bottom:10px}
+#endStats .row{display:flex;justify-content:space-between;gap:16px;padding:4px 0}
+#endStats .row b{font-weight:400;font-variant-numeric:tabular-nums}
+#endStats .total{border-top:1px dashed #9a8a6e;margin-top:8px;padding-top:10px;font-size:17px}
+.stamp{position:absolute;right:-14px;bottom:-22px;padding:4px 12px;border:3px solid;background:rgba(228,219,196,.92);font:400 26px/1.1 var(--type);text-transform:uppercase;transform:rotate(-9deg);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.stamp.ok{color:#1f4f7a;border-color:#1f4f7a}
+.stamp.bad{color:#a3201b;border-color:#a3201b}
+#endSeed{margin-top:16px;font-size:14px;color:var(--faint)}
+</style>
+<div class="ov hide" id="endScr"><div class="ecard">
+  <div>
+    <h1 id="endTitle"></h1><p id="endText"></p>
+    <div class="ebtns"><button class="sbtn" id="againBtn">New night</button><button class="sbtn" id="replayBtn">Replay this night</button></div>
+    <div id="endSeed"></div>
+  </div>
+  <div class="report"><h4>Report of the night</h4><div class="meta" id="endMeta"></div><div id="endStats"></div><div class="stamp" id="endRank"></div></div>
+</div></div>
+
+<!-- ================= IN-GAME HUD ================= -->
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+.mask{position:absolute;inset:0;opacity:0;transition:opacity .35s}
+.mask.slats,.mask.bed,.mask.curtain,.mask.crack{opacity:1}
+.mask.slats{background:repeating-linear-gradient(to bottom,rgba(5,4,3,.97) 0 24px,rgba(0,0,0,0) 24px 40px),radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 45%,rgba(0,0,0,.8) 100%)}
+.mask.bed{background:linear-gradient(to bottom,#060504 0 50%,rgba(10,8,6,.6) 56%,rgba(0,0,0,0) 62%,rgba(0,0,0,0) 90%,#050403 100%),radial-gradient(ellipse at 50% 80%,rgba(0,0,0,0) 30%,#000 95%)}
+.mask.curtain{background:linear-gradient(90deg,rgba(30,36,42,.94) 0 44%,rgba(30,36,42,.35) 49% 51%,rgba(30,36,42,.94) 56%),repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 14px,rgba(0,0,0,0) 14px 40px)}
+.mask.crack{background:linear-gradient(90deg,#030303 0 47.5%,rgba(0,0,0,0) 49% 51%,#030303 52.5%)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 45%,rgba(70,0,0,.85) 100%);opacity:0}
+#cross{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;background:rgba(232,223,200,.6);transition:all .12s}
+#cross.on{width:7px;height:7px;margin:-3.5px;background:var(--bone);transform:rotate(45deg);box-shadow:0 0 10px rgba(255,230,170,.5)}
+#ring{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;opacity:0;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:3}
+#prompt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:5px 12px 5px 7px;font:17px var(--serif);color:var(--bone);background:rgba(8,6,4,.62);border:1px solid var(--line);white-space:nowrap;opacity:0;transition:opacity .12s}
+#prompt.on{opacity:1}
+#stam{position:absolute;left:50%;bottom:46px;width:150px;height:3px;margin-left:-75px;background:rgba(232,223,200,.12);opacity:0;transition:opacity .4s}
+#stamFill{height:100%;width:100%;background:rgba(232,223,200,.75)}
+#stamFill.tired{background:var(--rust)}
+#watch{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:2px 12px;font:26px/1.1 var(--lcd);letter-spacing:.06em;color:#b9f0a8;background:rgba(6,14,6,.72);border:1px solid rgba(185,240,168,.25);text-shadow:0 0 8px rgba(140,255,120,.45);opacity:0;white-space:nowrap}
+#watch.late{color:#ff9a86;border-color:rgba(255,120,100,.35);text-shadow:0 0 8px rgba(255,90,70,.5)}
+#room{position:absolute;left:22px;bottom:18px;font:16px var(--sc);color:rgba(232,223,200,.55);display:flex;align-items:center;gap:10px}
+#room::before{content:"";width:22px;height:1px;background:rgba(232,223,200,.4)}
+#room:empty::before{display:none}
+#toast{position:absolute;left:50%;top:21%;transform:translate(-50%,6px);font:italic 24px var(--serif);letter-spacing:.02em;color:var(--bone);text-shadow:0 2px 12px #000,0 0 2px #000;opacity:0;transition:opacity .6s,transform .6s;text-align:center;max-width:80vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#hint{position:absolute;right:22px;bottom:16px;font-size:15px;color:rgba(232,223,200,.6);text-align:right;max-width:46vw}
+#sub{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);max-width:min(720px,86vw);padding:4px 14px;text-align:center;font:italic 19px var(--serif);color:#efe6cf;background:rgba(0,0,0,.6);opacity:0;transition:opacity .4s}
+#grain{position:fixed;inset:0;pointer-events:none;opacity:.32;background-size:220px 220px}
+#grain.off{display:none}
+#dbg{position:absolute;right:20px;top:16px;font:12px/1.4 ui-monospace,Menlo,monospace;color:#9fdc9f;text-align:right;white-space:pre}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:15;transition:opacity 1.2s}
+#intro{position:fixed;inset:0;z-index:19;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;opacity:0}
+#intro.run{animation:intro 3.4s ease forwards}
+@keyframes intro{0%{opacity:1}62%{opacity:1}100%{opacity:0}}
+#intro .t{font:clamp(48px,8vw,96px)/1 var(--lcd);color:#b9f0a8;text-shadow:0 0 14px rgba(140,255,120,.45)}
+#intro .p{font:italic 22px var(--serif);color:var(--dim)}
+</style>
+<div id="hud">
+  <div class="mask" id="mask"></div>
+  <div id="vig"></div>
+  <div id="cross"></div>
+  <svg id="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" stroke="rgba(232,223,200,.15)"/><circle id="ringArc" cx="22" cy="22" r="18" stroke="#e8dfc8" stroke-dasharray="113" stroke-dashoffset="113"/></svg>
+  <div id="prompt"></div><div id="stam"><div id="stamFill"></div></div>
+  <div id="sub"></div><div id="grain"></div><div id="watch"></div><div id="room"></div><div id="toast"></div><div id="hint"></div><div id="dbg"></div>
+</div>
+<div id="fade"></div>
+<div id="intro"><div class="t">11:50 PM</div><div class="p">He'll be home at midnight.</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/house.js"></script>
+<script src="js/items.js"></script>
+<script src="js/outside.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/owner.js"></script>
+<script src="js/monster.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/game.js"></script>
+<script src="js/debug.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
