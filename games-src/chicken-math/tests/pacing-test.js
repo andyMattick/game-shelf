@@ -1,0 +1,46 @@
+// Bots are watchable: with Fast bots off, every rival action and every bit of news is shown one at a time, about a
+// second each (big moments longer), never all at once; Skip jumps to your turn; Fast bots shortens the beats.
+// node tests/pacing-test.js [url]
+const { chromium } = require('playwright');
+const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/index.html';
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const pg = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.goto(URL); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cm.toured', 'true'); }); await pg.reload();
+  await pg.click('[data-a="setup"]'); await pg.click('[data-a="begin"]');
+  // log every change of the news strip and the big card, with times
+  await pg.evaluate(() => {
+    window.__beats = []; let last = '';
+    const look = () => { const n = document.getElementById('news'), g = document.getElementById('big'); const txt = !g.hidden ? 'BIG ' + g.textContent.trim().slice(0, 60) : !n.hidden ? n.textContent.trim().slice(0, 60) : ''; if (txt && txt !== last) { last = txt; window.__beats.push({ t: performance.now(), txt }); } };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  const waitTurn = async (ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await pg.$('.endbtn')) return true; await pg.waitForTimeout(100); } return false; };
+  let fail = 0;
+  // 1. the opening news at normal speed
+  if (!(await waitTurn(60000))) { console.log('never reached the player\'s turn'); fail++; }
+  // 2. end the season and watch the rivals and the evening at normal speed
+  await pg.evaluate(() => { window.__beats.length = 0; CM_UI.act({ t: 'end' }); });
+  if (!(await waitTurn(90000))) { console.log('never came back to the player'); fail++; }
+  const beats = await pg.evaluate(() => window.__beats);
+  const gaps = beats.slice(1).map((x, i) => Math.round(x.t - beats[i].t));
+  const rivalBeats = beats.filter(x => !/^BIG/.test(x.txt) && !/is working/.test(x.txt)).length;
+  const tooFast = gaps.filter(g => g < 250).length;
+  console.log(`normal speed: ${beats.length} beats over ${Math.round((beats[beats.length - 1].t - beats[0].t) / 1000)} s; ${rivalBeats} news lines; median gap ${gaps.slice().sort((a, b) => a - b)[gaps.length >> 1]} ms; gaps under 250 ms: ${tooFast}`);
+  for (const x of beats.slice(0, 8)) console.log('   ', x.txt);
+  if (beats.length < 5 || tooFast > beats.length / 4) { console.log('FAIL: rival turns are not shown step by step'); fail++; }
+  // 3. Skip: from the end of a season to the player's turn, fast
+  await pg.evaluate(() => CM_UI.act({ t: 'end' })); await pg.waitForTimeout(300);
+  const t0 = Date.now(); await pg.click('#news [data-a="skip"], #big [data-a="skip"]').catch(() => {});
+  const back = await waitTurn(8000);
+  console.log(`Skip: back to the player in ${Date.now() - t0} ms`); if (!back) { console.log('FAIL: Skip did not reach the player'); fail++; }
+  // 4. Fast bots: shorter beats
+  await pg.evaluate(() => { localStorage.setItem('cm.fast', 'true'); window.__beats.length = 0; CM_UI.act({ t: 'end' }); });
+  await waitTurn(60000);
+  const fb = await pg.evaluate(() => window.__beats);
+  const fg = fb.slice(1).map((x, i) => Math.round(x.t - fb[i].t)).sort((a, b) => a - b);
+  console.log(`fast bots: ${fb.length} beats, median gap ${fg[fg.length >> 1]} ms`);
+  await b.close();
+  console.log('page errors:', errs.length);
+  process.exit(fail || errs.length ? 1 : 0);
+})();

@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'chicken-math', prefix: 'cm', name: 'Chicken Math', players: '1 player vs 2 or 3 rival farms', time: 'about 20 to 40 minutes', band: '#6a9a3a',
+    blurb: 'Raise chickens season by season against rival farms. At home, keep your flocks fed, warm and safe: coops, fences, locks, roofs and traps against foxes, hawks, owls, raccoons, possums and snakes. Then go to market to buy feed and chicks and sell eggs and birds, because the money always runs short. Hatch chicks, train mother and broody hens, and take home ribbons at the county fair.',
+    how: 'Tap to play, on a phone or a computer. A short tour on your first game. Saves after every move.',
+    added: '2026-12-20'
+  },
+  {
     id: 'unconventional-thief', prefix: 'ut', name: 'A Very Unconventional Thief', by: 'Sam Mattick', players: '1 player, on a computer (keyboard and mouse)', time: 'about 10 minutes a night', band: '#a3201b',
     blurb: 'Break into a dark house with a list of ten things to take before the owner comes home at midnight. Find the unlatched window or pick the lock, get the cellar key, pull down the attic ladder, oil the hinges and creep past the dog. Keep your flashlight out of the windows or the neighbours call the police. When he is home he hears, notices and searches, and he follows you up the ladder. Scary: being chased and caught, for older players.',
     how: 'Computer only: WASD to move, mouse to look, E to take things. Each night is numbered, so you can replay one.',
