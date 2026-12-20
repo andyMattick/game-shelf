@@ -83,11 +83,11 @@ for (const [gp, lp] of SETUPS) {
           if (trapped && (nj < 1 || nj > rr.cops || (j.crew > 1 && nj >= j.crew))) fail(`a trap of ${rr.cops} caught ${nj} of a crew of ${j.crew}`, F);
           if (!trapped && nj) fail('jailed without a trap', F);
           D19.crew[j.crew] = (D19.crew[j.crew] || 0) + 1; if (rr.cops) D19.sprung++;
-          if (!dep && !trapped && !off && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) !== j.bags) fail('the crew did not take the posted bags', F);
+          if (!dep && !trapped && !off && n.opts.luck === false && got.reduce((a, r) => a + s2.carry[r] - before.carry[r], 0) + ((s2.spent || 0) - (before.spent || 0)) !== j.bags) fail('the crew did not take the posted take', F); // (Dec 20: dollars; new clothes or a horse bought on the way are paid out of it)
           ST.robs++; ST.byKind[j.kind] = (ST.byKind[j.kind] || 0) + 1;
         }
-        // a stash: every bag of the band moves into the stash and riders without a ticket get one
-        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); for (const r of act.who) if (!s2.dest[r] && !s2.jailed[r]) fail('stashed without a ticket', F); } // (Dec 19: a robber a trap took on the first ride isn't at the stash)
+        // a stash (Dec 20): riders without a ticket buy a fare if the band can pay; each keeps a pocket, the rest is stashed
+        if (s2.stash > before.stash) { const at2 = act.legs.map(x => x.to).find(x => s2.safe.includes(x)); if (at2 && G.closedAt(F, at2)) fail('stashed at a closed safehouse', F); if (!s2.safe.includes(s2.pos[act.who[0]]) && !act.legs.some(x => s2.safe.includes(x.to))) fail('stashed off a safehouse', F); const band2 = act.who.filter(r => !s2.jailed[r] && !s2.away[r]); for (const r of band2) { if (!s2.dest[r] && band2.reduce((a, q) => a + s2.carry[q], 0) >= G.MONEY.fare) fail('stashed without buying a fare it could pay', F); if (s2.carry[r] > G.MONEY.pocket) fail('stashed but kept more than a pocket', F); } } // (Dec 19: a robber a trap took on the first ride isn't at the stash)
         // escapes only through a rider's own exit
         for (const r of act.who) if (s2.away[r] && !before.away[r] && G.EXIT_OF[s2.pos[r]] !== s2.dest[r]) fail('got away without the right ticket', F);
         if (online) { st = G.strip(n); sec = n.secret; } else st = n;

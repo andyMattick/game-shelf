@@ -636,6 +636,7 @@
       } else if (e.kind === 'caught' && GG()) {
         step({ kind: 'caught', dur: dur('caught'), start() { seqLog(e, 'caught'); cam.user = 0; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(GHm().caughtText(e, st)); for (const r of e.who) { disp[100 + r] = null; delete anim[100 + r]; } hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
         if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
+        if (e.bobAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.bobAt, 1)], 0.5, 0.32, true); cap(`They talked: Bob Younger is at ${STOP[e.bobAt].name} right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } }); // (Dec 20) a caught Younger gives up Bob
       } else if (e.kind === 'witness' && GG()) { // a lawman's witnesses (Andy, Dec 13): the town, then an arrow each way they rode
         step({ kind: 'show', dur: dur('show') * 0.8, start() { seqLog(e, 'witness'); cap(GHm().witnessText(e, st) + '.'); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'closed' && GG()) { // a lawman rode onto a safehouse and closed it down (Andy, Dec 14)
@@ -650,7 +651,7 @@
     }
     // Gang v Gang, the gang's own screen: one order (a band's ride, a robbery, a stash, an escape) as beats
     function enqueueG(e) {
-      if (e.kind === 'give') { const G0 = st.gang; step({ kind: 'show', dur: dur('pick') * 0.8, start() { cap(`💰 ${G0[e.from].short} gave ${G0[e.to].short} ${e.n} bag${e.n > 1 ? 's' : ''}.`); }, tick() {}, end() { cap(null); } }); return; } // sharing gold (Dec 18)
+      if (e.kind === 'give') { const G0 = st.gang; step({ kind: 'show', dur: dur('pick') * 0.8, start() { cap(`💰 ${G0[e.from].short} gave ${G0[e.to].short} $${e.n}.`); }, tick() {}, end() { cap(null); } }); return; } // sharing gold (Dec 18)
       if (!e.legs) return; // a horse stolen or bought: its words come with the order that rides it
       const mine = hooks.isMineG ? hooks.isMineG(e) : false, H = GHm(), names = H.names(st, e.who), ids = e.who.map(r => 100 + r);
       e.legs.forEach((L, li) => {
@@ -809,6 +810,7 @@
       if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], x = x0 + 0.34, z = z0 - 0.26, y = gY(x, z); const mm = M.mul(M.T(x, y - 0.01, z), M.mul(M.Ry(0.5), M.S(0.85)));
         draw(model('cabin', cabinModel), mm); draw(model('cwin', windowModel), mm, [1, 0.78 + 0.12 * pulse, 0.38, 1], 1); if (!reduced && Math.random() < 0.05) smoke([x + 0.05, y + 0.45, z - 0.02], 1); }
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], x = x0 + (sg.k || 0) * 0.3 * s, y = gY(x, z0); draw(model('blob', blobModel), M.mul(M.T(x, y + 0.03, z0), M.S(s * 0.5)), [0.05, 0.03, 0.02, 0.4], 2); draw(riderMesh(-1), M.mul(M.T(x, y + 0.08 * s, z0), M.mul(M.Ry(cam.yaw + Math.PI + 0.5), M.S(s * 0.92))), [0.92, 0.88, 0.84, 1]); }
+      if (ui.bobSeen) { const [px, pz] = SP[ui.bobSeen.stop]; draw(model('poster', posterModel), M.mul(M.T(px - 0.28, gY(px, pz), pz + 0.05), M.mul(M.Ry(cam.yaw), M.S(s * 0.8)))); }
       if (ui.jesseSeen) { const [px, pz] = SP[ui.jesseSeen.stop]; draw(model('poster', posterModel), M.mul(M.T(px - 0.28, gY(px, pz), pz + 0.05), M.mul(M.Ry(cam.yaw), M.S(s * 0.8)))); }
       for (const m of fxMarks) if (m.kind === 'stash') { const a = (t - m.t0) / m.life, [x0, z0] = SP[m.at]; draw(model('bag', bagModel), M.mul(M.T(x0 + 0.34, gY(x0, z0) + 0.9 - easeOut(Math.min(1, a * 1.4)) * 0.7, z0 - 0.26), M.mul(M.Ry(t * 2), M.S(s * 0.8)))); }
     }
@@ -937,7 +939,7 @@
           const at = disp[i]; if (bandTagged.has(at)) continue; bandTagged.add(at);
           const band = []; for (let r = 0; r < 6; r++) if (disp[100 + r] === at && !anim[100 + r]) band.push(r);
           name = band.length <= 2 ? band.map(r => pShort(100 + r)).join(', ') : `${pShort(100 + band[0])} +${band.length - 1}`;
-          if (isJesseView() && st.secret && st.secret.carry) { const bags = band.reduce((t, r) => t + (st.secret.carry[r] || 0), 0); if (bags) name += ` · 💰${bags}`; } // the band's bags, on the map
+          if (isJesseView() && st.secret && st.secret.carry) { const bags = band.reduce((t, r) => t + (st.secret.carry[r] || 0), 0); if (bags) name += ` · $${bags.toLocaleString('en-US')}`; } // the band's money, on the map
           const c = project([SP[at][0], gY(SP[at][0], SP[at][1]) + s * 1.25, SP[at][1]]); if (c) { top[0] = c[0]; top[1] = c[1]; mid[0] = c[0]; }
         }
         ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
@@ -1060,7 +1062,9 @@
     function figure(x, y, sz, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y - sz * 0.55, sz * 0.28, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - sz * 0.32, y + sz * 0.5); ctx.quadraticCurveTo(x - sz * 0.3, y - sz * 0.25, x, y - sz * 0.22); ctx.quadraticCurveTo(x + sz * 0.3, y - sz * 0.25, x + sz * 0.32, y + sz * 0.5); ctx.closePath(); ctx.fill(); ctx.fillRect(x - sz * 0.42, y - sz * 0.82, sz * 0.84, sz * 0.09); }
     function jobGlyph(kind, x, y, r) {
       ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#2b1d12'; ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 1.6;
-      if (kind === 'bank') { ctx.font = `800 ${r * 1.7}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); }
+      const SMALL = { store: '🏪', saloon: '🍺', ranch: '🐄' }; // quick-cash jobs (Dec 20)
+      if (SMALL[kind]) { ctx.font = `${r * 1.8}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SMALL[kind], 0, 1); }
+      else if (kind === 'bank') { ctx.font = `800 ${r * 1.7}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); }
       else if (kind === 'coach') { ctx.fillRect(-r * 0.75, -r * 0.55, r * 1.1, r * 0.75); ctx.fillRect(-r * 0.85, -r * 0.7, r * 1.3, r * 0.14); for (const wx of [-r * 0.5, r * 0.15]) { ctx.beginPath(); ctx.arc(wx, r * 0.35, r * 0.26, 0, TAU); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.1); ctx.lineTo(r * 0.95, -r * 0.3); ctx.stroke(); }
       else { ctx.fillRect(-r * 0.85, -r * 0.2, r * 1.2, r * 0.55); ctx.fillRect(r * 0.05, -r * 0.65, r * 0.5, r * 0.5); ctx.fillRect(-r * 0.65, -r * 0.6, r * 0.22, r * 0.4); ctx.beginPath(); ctx.moveTo(-r * 0.95, r * 0.35); ctx.lineTo(-r * 1.15, r * 0.55); ctx.lineTo(-r * 0.75, r * 0.55); ctx.closePath(); ctx.fill(); for (const wx of [-r * 0.45, r * 0.25]) { ctx.beginPath(); ctx.arc(wx, r * 0.45, r * 0.2, 0, TAU); ctx.fill(); } }
       ctx.restore();
@@ -1089,16 +1093,16 @@
           if (robbed0) { ctx.strokeStyle = '#a8382c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - r0 * 0.7, cy + r0 * 0.7); ctx.lineTo(cx + r0 * 0.7, cy - r0 * 0.7); ctx.stroke(); }
           hits.push({ stop: j.stop, x: cx, y: cy, r: 22 }); continue;
         }
-        const sc = 1, H = 26, fig = 10, gW = 22, bags = `${j.bags}`;
+        const sc = 1, H = 26, fig = 10, gW = 22, bags = '$' + j.bags.toLocaleString('en-US'); // dollars (Dec 20)
         ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(bags).width;
-        const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 14 + 10;
+        const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 10;
         const cx = jx(p[0] - fullW / 2 - 14 + spot[0]), cy = jy(p[1] - 38 + spot[1]); boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
         ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
         const robbed = !!j.robbed;
         plate(cx, cy, W, H, robbed ? 'rgba(200,190,170,.92)' : '#f6e6bc', robbed ? 'rgba(90,70,50,.8)' : '#2b1d12');
         let x = cx - W / 2 + 6; ctx.fillStyle = robbed ? '#8a7a68' : '#c9a24a'; ctx.beginPath(); ctx.arc(x + gW / 2, cy, gW / 2, 0, TAU); ctx.fill(); jobGlyph(j.kind, x + gW / 2, cy, gW * 0.36); x += gW + 6;
         for (let c = 0; c < j.crew; c++) { figure(x + fig * 0.45, cy + fig * 0.15, fig, robbed ? '#8a7a68' : '#7a1e14'); x += fig * 0.95; }
-        x += 6; ctx.fillStyle = robbed ? '#8a7a68' : '#5a3a00'; ctx.beginPath(); ctx.arc(x + 6 * sc, cy + 1, 6 * sc, 0, TAU); ctx.fill(); ctx.fillRect(x + 3 * sc, cy - 7 * sc, 6 * sc, 3 * sc); x += 14 * sc;
+        x += 6;
         ctx.fillStyle = robbed ? '#6a5a48' : '#2b1d12'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(bags, x, cy + 1); ctx.textAlign = 'center';
         if (robbed) { ctx.strokeStyle = '#a8382c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - W / 2 + 4, cy + H / 2 - 4); ctx.lineTo(cx + W / 2 - 4, cy - H / 2 + 4); ctx.stroke(); }
         hits.push({ stop: j.stop, x: cx, y: cy, r: Math.max(22, H) });
@@ -1109,6 +1113,7 @@
       // the riders seen this round, never named
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }
       if (ui.jesseSeen) { const [x0, z0] = SP[ui.jesseSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Jesse was here, round ${ui.jesseSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#c0281f'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
+      if (ui.bobSeen) { const [x0, z0] = SP[ui.bobSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Bob Younger was here, round ${ui.bobSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#e8b0a0'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
     }
     // a compass rose in the corner: the board turns, north is always shown
     function compass() {

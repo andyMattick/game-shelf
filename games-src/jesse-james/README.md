@@ -212,6 +212,34 @@ Both styles win: games where Jesse robbed at least one bank he won 73-78% (full 
 39-56%. (Robbing bots only rob when it's safe, so robbing games are partly the easy ones.) Jesse's three bot
 personalities all win between 44% and 69%. Run-to-run noise is about ±4 points on 240 games.
 
+## Andy's Dec 20 changes
+
+Andy: "The log at the top is still way too small. I want the current turn (or last turn) to be a bigger deal and easier
+to read. Also, the reports are way too hidden. They should be a highlight. If playing 2 gangs, catching someone in the
+other gang should point to his leader, not Jesse. It should be easier and more common to find single robbery locations
+to pick up some quick cash. Banks and trains should take 3, stagecoaches should take 2. And the fare out of the country
+should be X dollars, not just bags of gold? Like horses, clothes, etc. And each person should have X dollars to start
+with?"
+
+- **The travel log** (both games): the last round ridden is a big cell in words ("Round 6 · 🐎 Jesse rode by horse ·
+  heading ↗ · seen!"; Gang v Gang: "3 rode 2×🐎 🚶 · a job robbed $"). The other squares are a little bigger.
+- **Reports** (both games): the newest report is a headline over the map ("📜 New report", or "3 new reports") until
+  you close it or tap "Read all", which opens the reports. The 📜 button glows while there are new ones; the Reports
+  section is taller, its title bigger, and its newest line is highlighted.
+- **Rival gangs**: a caught Younger gives up **Bob Younger's** stop, not Jesse's (a beat on the map, a "Bob Younger was
+  here" poster, the reports and the posse's reckoning). A lawman on a stop with riders of both gangs catches both.
+- **Money (Gang v Gang only; a choice: the classic chase keeps its bags)**: dollars everywhere. Each rider starts
+  with **$100**. A horse costs **$100**, new clothes at a store **$25** (no money: he stays recognized), a **fare out
+  of the country $150** (bought at a safehouse; the band pools its money, richest first). At a safehouse each rider
+  keeps **$50** in pocket and the rest is stashed. Score: dollars stashed or carried away + **$400** a rider who got
+  away (+$400 if Jesse did). Ranks at $4,400 / $3,400 / $2,400. All numbers are choices, in `MONEY` and `JOBS`.
+- **Jobs**: banks and trains need a crew of **3** ($1,200; $1,500 at the big three banks), stagecoaches **2** ($600).
+  New **quick-cash jobs** for one rider, drawn often: 6 store tills ($200), 4 saloons ($250), 4 ranch payrolls ($250),
+  on the map as 🏪 🍺 🐄. The bots take them first when short of money.
+- **Balance** (luck off unless noted): `gang-sim.js 100` (400 games): gang wins **42%** (before 40%), 0 rule errors,
+  5.0 jobs a game (crews of 1: 70%, 2: 4%, 3: 26%). `gang-rivals.js 200`: law 34%; when a gang wins, Jesse's gang 76 to the Youngers' 56 ($661 v $595 a game), 0 rule, peek or mask errors; `rival-noleak.js`: 7,133 screen checks, 0 failed. `rival-split-sim.js`: law 33%.
+  `gang-luck-sim.js`: gang 40%. The classic chase is unchanged.
+
 ## Gang v Gang (Andy, Dec 12, 2026)
 
 Andy's redesign, offered as a second game in setup ("make this version an option to play... call it Gang v Gang",
@@ -233,7 +261,7 @@ Andy's redesign, offered as a second game in setup ("make this version an option
 - **What the posse sees**: one travel-log square per rider each round, shuffled together (kind of travel, and the
   direction when a rider's trail is hot or his horse is known), so they never learn who rode with whom, how many bands
   there are, or which rider is which. The gang's whole round is published at once when its last rider has ridden.
-- **Jobs** (public, drawn each game; Dec 19, Andy: "most robberies are 1-2 people"): 6 banks (crew 1, or crew 2 at the
+- **Jobs** (changed again on Dec 20: see "Andy's Dec 20 changes") (public, drawn each game; Dec 19, Andy: "most robberies are 1-2 people"): 6 banks (crew 1, or crew 2 at the
   big banks of St. Joseph, Kansas City and Jefferson City), 4 express trains at rail stations (crew 2) and 6
   stagecoaches at stage stations (crew 1). Loot (`JOB_BAGS`): a bank 3 bags (5 for a crew of two), a train 5, a coach 2.
   (Before: crews of 2 or 3 at banks and trains, 2 bags a crew member.) A band at least as big as the crew that ends a ride there may
