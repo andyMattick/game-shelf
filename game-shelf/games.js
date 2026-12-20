@@ -16,7 +16,7 @@ window.ARCADE_GAMES = [
     added: '2026-12-19'
   },
   {
-    id: 'cryonation', prefix: 'cn', name: 'CryoNation', players: '1 player vs 3 bots', time: 'about 20 to 40 minutes', band: '#6fb3a8',
+    id: 'cryonation', prefix: 'cn', name: 'CryoNation', by: 'Jeremy Mattick', players: '1 player vs 3 bots', time: 'about 20 to 40 minutes', band: '#6fb3a8',
     blurb: 'Four layers of a frozen cryo-stack wake onto an ice planet. Lead one of them: wake colonists, deal missions, build, and send your people out to the wreck, the vents, the ice caves and down the Hole, while the planet fights you or helps you. Nine Czars rule the colony and lose their seats when they fail; the Aether climbs toward disaster; ANGEL forecasts, and sometimes holds the truth back. Most influence when the last sleeper wakes wins.',
     how: 'Play against three bots. A guided first round shows each step. Saves after every move.',
     added: '2026-12-18'
