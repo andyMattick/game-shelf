@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'unconventional-thief', prefix: 'ut', name: 'A Very Unconventional Thief', by: 'Sam Mattick', players: '1 player, on a computer (keyboard and mouse)', time: 'about 10 minutes a night', band: '#a3201b',
+    blurb: 'Break into a dark house with a list of ten things to take before the owner comes home at midnight. Find the unlatched window or pick the lock, get the cellar key, pull down the attic ladder, oil the hinges and creep past the dog. Keep your flashlight out of the windows or the neighbours call the police. When he is home he hears, notices and searches, and he follows you up the ladder. Scary: being chased and caught, for older players.',
+    how: 'Computer only: WASD to move, mouse to look, E to take things. Each night is numbered, so you can replay one.',
+    added: '2026-12-20'
+  },
+  {
     id: 'dead-reckoning', prefix: 'dr', name: 'Dead Reckoning', by: 'Sam Mattick', players: '1 player', time: 'about 20 to 60 minutes a run (short, standard or long road)', band: '#8e2b1e',
     blurb: 'The dead are walking, and they are following you. Lead a band of survivors across an inked map to one far place, choosing each stop yourself: a safe barn, a rich and risky depot, a shortcut over a toll bridge. Send the right person in, keep the pack light, deal with the groups who run the crossings, and keep ahead of the Tide. Your people remember what you did. Grim: death, loss and hard choices, for older players.',
     how: 'One player. Tap a place on the map, then Walk there. Saves after every choice.',
