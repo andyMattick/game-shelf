@@ -277,7 +277,7 @@ var Draw = (function () {
           let label = th.den ? 'DEN' : 'TRACKS', fill = th.den ? '#fbe1d6' : '#fff3d1', stroke = th.den ? '#c0612b' : '#c9a868', ink = '#7a3b12';
           if (m) {
             const bad = m.res === 'open';
-            label = { fence: 'FENCED', trap: 'TRAP SET', lock: 'LOCKED', open: 'OPEN!', nothing: 'SAFE' }[m.res];
+            label = { fence: th.k === 'fox' ? 'FENCE 5/6' : 'FENCED', trap: 'TRAP SET', lock: 'LOCKED', open: 'OPEN!', nothing: 'SAFE' }[m.res];
             if (bad) { fill = '#fde0d8'; stroke = '#c0392b'; ink = '#a3201a'; } else { fill = '#e3f2d3'; stroke = '#5b8c32'; ink = '#2f5a17'; }
             if (m.at) {
               const tp = tileXY(F, m.at), y0 = th.edge === 'road' ? h - ROAD : FIELD;

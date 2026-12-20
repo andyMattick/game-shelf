@@ -37,8 +37,8 @@ var CM = (function () {
   };
   const QUIRK_KEYS = Object.keys(QUIRKS);
   const BUILD = {
-    coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 4 for each run joined to it. Holds 2 bags of feed.' },
-    run: { n: 'Run', p: 6, d: 'A fenced yard for one coop: room for 4 more birds. It must touch that coop or one of its runs.' },
+    coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 2 for each run joined to it (up to 4 runs). Holds 2 bags of feed.' },
+    run: { n: 'Run', p: 6, d: 'A fenced yard for one coop: room for 2 more birds. It must touch that coop or one of its runs.' },
     brooder: { n: 'Brooder', p: 15, d: 'A heat lamp for up to 10 chicks in their first season. Bought chicks need one.' },
     incubator: { n: 'Incubator', p: 20, d: 'Hatches up to 10 fertile eggs by next season (each hatches on 3+). Chicks go to the brooder.' },
     shed: { n: 'Feed shed', p: 12, d: 'Holds 8 bags of feed.' },
@@ -52,12 +52,12 @@ var CM = (function () {
     net: { n: 'Netting', p: 3, on: ['run'], d: 'Hawks and owls can\'t reach birds in this run.' },
     reset: { n: 'Reset', p: 2, on: ['trap'], d: 'Set the sprung trap again.' }
   };
-  const MAX_RUNS = 4, COOP_ROOM = 2, RUN_ROOM = 4, COOP_BAGS = 2, SHED_BAGS = 8, BAG_UNITS = 6, BAG_P = 6, NEIGHBOUR_BAG = 8;
+  const MAX_RUNS = 4, COOP_ROOM = 2, RUN_ROOM = 2, COOP_BAGS = 2, SHED_BAGS = 8, BAG_UNITS = 6, BAG_P = 6, NEIGHBOUR_BAG = 8;
   const BROOD_MAX = 10, INC_MAX = 10, SIT_MAX = 6, TRUCK = 8, MAX_DENS = 1, OLD = 12, GARDEN_UNITS = 6;
   const HEARTS = 5, PETS = 3, COMFORT = 3;                   // hearts go to 5; a fed, roomy coop brings a bird up to 3; above that takes petting
   const HEART_LAY = [0.5, 0.75, 1, 1, 1.15, 1.3];
   const BEDDING = 1, VET = 4, LAND = 5, LATE = 2, PROCESS = 5, PROCESS_OLD = 4;
-  const EGG_P = [5, 5, 6, 7], EGG_LOW = 2, DEMAND = 12;       // $ a dozen by season; dozens a farm the stall takes at full price
+  const EGG_P = [6, 6, 7, 8], EGG_LOW = 2, DEMAND = 14;       // $ a dozen by season; dozens a farm the stall takes at full price
   const STOCK = {
     chick: { red: [20, 10, 6, 0], barred: [10, 6, 4, 0], silkie: [6, 4, 2, 0] },
     pullet: { red: [6, 6, 4, 2], barred: [4, 4, 3, 2], silkie: [2, 2, 2, 1] },
@@ -67,7 +67,7 @@ var CM = (function () {
   const BUY = { chick: { red: 2, barred: 3, silkie: 5 }, pullet: { red: 7, barred: 8, silkie: 12 }, hen: { red: 10, barred: 11, silkie: 15 }, rooster: { red: 8, barred: 9, silkie: 12 } };
   const SELL = { hen: { red: 6, barred: 7, silkie: 10 }, rooster: { red: 5, barred: 6, silkie: 8 }, young: { red: 4, barred: 4, silkie: 7 }, chick: 1, old: 3 };
   const PRED = {
-    fox: { n: 'Fox', w: [3, 1, 2, 3], ground: true, fence: true, lock: true, stop: 'a fence or trap in its column', d: 'Comes in from the field down one column and takes 1 to 3 birds from the first run or open coop it finds. Fences, traps and locks stop it.' },
+    fox: { n: 'Fox', w: [3, 1, 2, 3], ground: true, fence: true, lock: true, stop: 'a trap in its column (sure), or a fence (it digs under on a 6)', d: 'Comes in from the field down one column and takes 1 to 3 birds from the first run or open coop it finds. Traps and locks stop it; a fence does too, unless it digs under (a 6).' },
     raccoon: { n: 'Raccoon', w: [1, 2, 3, 2], ground: true, fence: true, lock: true, road: true, stop: 'locks on coops, brooder and shed, or a fence in its column', d: 'Comes at night, from the field or the road. Opens coop, brooder and shed doors: 2 birds, 3 chicks or a bag of feed. Locks, fences and traps stop it.' },
     possum: { n: 'Possum', w: [1, 2, 2, 1], ground: true, fence: true, lock: true, road: true, stop: 'a lock on the coop, or a fence in its column', d: 'Sneaks into an open coop at night for 6 eggs, sometimes a bird. Locks, fences and traps stop it.' },
     snake: { n: 'Snake', w: [1, 3, 1, 0], ground: true, fence: false, lock: false, stop: 'a trap in its column', d: 'Slips through fences and under doors for eggs and chicks (never grown birds). Only a trap stops it.' },
@@ -76,7 +76,7 @@ var CM = (function () {
   };
   const FOX_TAKES = [1, 1, 1, 2, 2, 3];
   const CLASSES = { hen: { n: 'Best hen', d: 'A grown hen (2 seasons or older)' }, rooster: { n: 'Best rooster', d: 'A grown rooster' }, young: { n: 'Best young bird', d: 'A pullet or cockerel in its second season' } };
-  const PRIZE = [15, 6], BIS = 10, MAX_ACTS = 90;
+  const PRIZE = [20, 8], BIS = 10, MAX_ACTS = 90;
 
   // ---------- the generator (in the state, so saves and replays are exact) ----------
   function rnd(st) {
@@ -223,6 +223,7 @@ var CM = (function () {
       F.lot[key(1, 2)] = { k: 'coop', lock: 0, L: 'A', rb: 0 };
       F.lot[key(1, 3)] = { k: 'run', own: key(1, 2), net: 0 };
       F.lot[key(2, 2)] = { k: 'run', own: key(1, 2), net: 0 };
+      F.lot[key(1, 1)] = { k: 'run', own: key(1, 2), net: 0 };
       for (let h = 0; h < 6; h++) newBird(st, F, { b: 'red', s: 'h', a: 4 + (h % 3), h: key(1, 2), from: 'came with the farm' });
       newBird(st, F, { b: 'red', s: 'r', a: 5, h: key(1, 2), from: 'came with the farm' });
       st.farms.push(F);
@@ -338,7 +339,10 @@ var CM = (function () {
     for (const r of rows) {
       const k = key(r, x.col), T = F.lot[k];
       path.push(k);
-      if (T && T.k === 'fence' && P.fence) { F.stats.stopped++; ev(st, 'pred', F.id, `${who}. The fence stopped it.`, Object.assign(base, { path, at: k, res: 'fence' })); return false; }
+      // a fox digs under a fence on a 6; everything else is stopped for sure
+      const dig = T && T.k === 'fence' && P.fence && x.type === 'fox' ? d6(st) : 0;
+      if (dig === 6) { base.dice = base.dice.concat([6]); ev(st, 'dig', F.id, `${who}. It dug under the fence (a 6)!`, { pred: x.type, at: k, quiet: F.id !== 0, warn: F.id === 0, dice: [6] }); }
+      else if (T && T.k === 'fence' && P.fence) { F.stats.stopped++; ev(st, 'pred', F.id, `${who}. The fence stopped it.`, Object.assign(base, { path, at: k, res: 'fence', dice: dig ? base.dice.concat([dig]) : base.dice })); return false; }
       if (T && T.k === 'trap' && T.armed) { T.armed = 0; F.stats.caught++; ev(st, 'pred', F.id, `${who}. It walked into the trap and was caught for good.`, Object.assign(base, { path, at: k, res: 'trap' })); return false; }
       for (const c of [x.col, x.col - 1, x.col + 1]) {
         if (c < 0 || c >= W) continue;
@@ -487,6 +491,8 @@ var CM = (function () {
         if (boss && b !== boss && b.s === 'h' && !H.pet) b.c = Math.max(0, b.c - 1);
       }
       if (roos.length > 1) for (const b of roos) b.c = Math.max(0, b.c - 1);
+      if (boss && !H.pet && H.birds.some(b => b !== boss && b.s === 'h')) { blog(boss, st.t, 'bossed the other hens about'); ev(st, 'boss', F.id, `${boss.nm} bossed the hens of coop ${H.letter} about: they lost a heart. Time with her (4 hearts makes her content) or an old pet hen keeps the peace.`, { at: H.key, who: [boss.nm], quiet: F.id !== 0 }); }
+      if (roos.length > 1) ev(st, 'squabble', F.id, `${andList(markAll(roos))} squabbled in coop ${H.letter}: two roosters in one coop never settle. Move one or sell one.`, { at: H.key, who: markAll(roos), quiet: F.id !== 0 });
       if (winter && bare) for (const b of H.birds.slice()) if ((b.s === 'c' || b.a >= OLD) && d6(st) === 1) { killBird(st, F, b, 'died in the cold snap', H.key); ev(st, 'cold', F.id, `The cold snap took ${b.nm} in coop ${H.letter}, which had no fresh bedding.`, { warn: F.id === 0, who: [b.nm], at: H.key }); }
       if (H.over >= 3) {
         const v = victims(st, H.birds.filter(b => b.s !== 'c' && F.birds.indexOf(b) >= 0), 1); v.forEach(b => killBird(st, F, b, 'lost in the crush', H.key));
@@ -511,7 +517,7 @@ var CM = (function () {
       const tried = T.inc; T.inc = 0;
       const mo = F.birds.find(b => b.id === T.mo) || null, fa = F.birds.find(b => b.id === T.fa) || null;
       const born = [];
-      for (let i = 0; i < ok; i++) { const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); if (!bk) break; born.push(chickOf(st, F, mo, fa, T.pm, bk)); }
+      for (let i = 0; i < ok; i++) { const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); if (!bk) break; const c = chickOf(st, F, mo, fa, T.pm, bk); c.nb = 1; born.push(c); }
       F.stats.hatched += born.length;
       ev(st, 'hatch', F.id, `${ok} of ${tried} eggs in the incubator hatched${born.length ? ': ' + andList(markAll(born)) : ''}.${born.length < ok ? ` No brooder room for ${ok - born.length}: they went to a neighbour.` : ''}`, { at: ik, n: born.length, quiet: F.id !== 0, warn: F.id === 0 && born.length < ok, who: born.map(c => c.nm) });
     }
@@ -519,15 +525,20 @@ var CM = (function () {
       if (b.sit > 0) {
         let ok = 0; for (let i = 0; i < b.sit; i++) if (d6(st) >= 3) ok++;
         const fa = F.birds.find(x => x.id === b.sf) || null;
-        const born = []; for (let i = 0; i < ok; i++) { const c = chickOf(st, F, b, fa, b.sfp, b.h); c.m = b.id; born.push(c); }
+        const born = []; for (let i = 0; i < ok; i++) { const c = chickOf(st, F, b, fa, b.sfp, b.h); c.m = b.id; c.nb = 1; born.push(c); }
         F.stats.hatched += ok;
         blog(b, st.t, ok ? `hatched ${andList(markAll(born))}` : `sat on ${b.sit} eggs; none hatched`);
         ev(st, 'hatch', F.id, `${b.nm} hatched ${ok} of ${b.sit} eggs in coop ${homeLetter(F, b.h)}${ok ? ': ' + andList(markAll(born)) : ''}. She looks after them herself.`, { at: b.h, n: ok, quiet: F.id !== 0, who: born.map(c => c.nm) });
       }
       b.br = 0; b.sit = 0; delete b.sf; delete b.sfp;
     }
+    // old pets: a long life ends quietly
+    for (const b of F.birds.slice()) if (b.pet && b.a >= OLD + 4 && d6(st) === 1) {
+      killBird(st, F, b, 'died of old age', b.h);
+      ev(st, 'old', F.id, `${b.nm} died of old age in coop ${homeLetter(F, b.h)}, after ${b.eg} eggs and ${b.a} seasons. The flock is quiet today.`, { who: [b.nm], at: b.h, quiet: F.id !== 0 });
+    }
     // growing up
-    for (const b of F.birds) { b.a++; if (b.miss) delete b.miss; }
+    for (const b of F.birds) { if (b.nb) { delete b.nb; continue; } b.a++; if (b.miss) delete b.miss; }  // hatched tonight: a chick all next season
     const grads = [];
     for (const b of F.birds.slice()) if (b.s === 'c' && b.a >= 1) {
       b.s = rnd(st) < 0.5 ? 'r' : 'h'; delete b.m;
@@ -570,7 +581,7 @@ var CM = (function () {
     const blue = p => p && p.rb.some(r => r[0] === 0);
     const gs = Math.min(2, Math.max(mo ? mo.gs : 0, fa ? fa.gs : 0) + (blue(mo) || blue(fa) ? 1 : 0));
     const fam = { mo: mo ? mo.nm : (pm && pm.mo) || '', fa: fa ? fa.nm : (pm && pm.fa) || '', mm: mo && mo.fam ? mo.fam.mo : '', mf: mo && mo.fam ? mo.fam.fa : '', fm: fa && fa.fam ? fa.fam.mo : '', ff: fa && fa.fam ? fa.fam.fa : '' };
-    const from = fam.mo ? `hatched ${when(st.t)} to ${fam.mo}${fam.fa ? ' and ' + fam.fa : ''}` : `hatched ${when(st.t)}`;
+    const from = fam.mo ? `hatched here to ${fam.mo}${fam.fa ? ' and ' + fam.fa : ''}` : 'hatched here';
     return newBird(st, F, { b: breed, s: 'c', a: 0, h: at, c: 2, q, lk, gs, fam, from });
   }
 
@@ -828,7 +839,7 @@ var CM = (function () {
         const b = bird(a.id); F.pets++; b.pt = st.t;
         const was = b.c; b.c = Math.min(HEARTS, b.c + (has(b, 'timid') ? 2 : 1));
         if (b.c >= 4 && was < 4) blog(b, st.t, 'became your friend');
-        ev(st, 'pet', pid, `You spent some time with ${b.nm}. ${b.c >= 4 ? 'She follows you around now.' : 'She settles a little.'}`, { quiet: pid !== 0, who: [b.nm], bird: b.id });
+        ev(st, 'pet', pid, `You spent some time with ${b.nm}. ${b.s === 'c' ? (b.c >= 4 ? 'It peeps when it sees you now.' : 'It stops hiding from you.') : b.s === 'r' ? (b.c >= 4 ? 'He eats from your hand now.' : 'He stops eyeing your boots.') : (b.c >= 4 ? 'She follows you around now.' : 'She settles a little.')}`, { quiet: pid !== 0, who: [b.nm], bird: b.id });
         break;
       }
       case 'name': { const b = bird(a.id), old = b.nm; b.nm = a.nm.trim(); blog(b, st.t, `was named ${b.nm}${old && old !== b.nm ? ' (was ' + old + ')' : ''}`); break; }

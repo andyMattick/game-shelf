@@ -200,6 +200,8 @@ body.notmine #main .btn, body.notmine #main .stepper button { pointer-events: no
 .bigicon { font-size: 52px; }
 .morning { text-align: left; display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .mloss, .mborn, .mgood { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px; }
+.mmood { background: #f6f0fb; border-left: 4px solid #a58bd0; padding: 2px 8px; border-radius: 12px; font-size: 14px; }
+.mmood p { margin: 4px 0; }
 .mloss { background: #f4ece4; border-left: 4px solid #8b6f5a; }
 .mborn { background: #fff6d8; border-left: 4px solid #e0b43a; }
 .mgood { background: #eaf4dc; border-left: 4px solid var(--grass); }

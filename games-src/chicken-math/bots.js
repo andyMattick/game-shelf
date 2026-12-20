@@ -81,9 +81,9 @@ var CMBot = (function () {
       const want = style === 'grower' ? 8 : 4;
       const room = homes.reduce((x, Hm) => x + Math.max(0, Hm.free), 0);
       if (room < want || F.cash > (style === 'grower' ? 60 : 90)) {
-        for (const Hm of homes) if (Hm.runs.length < C.MAX_RUNS) { const sp = runSpot(F, Hm.key); if (sp && spend(C.BUILD.run.p + 12)) return { t: 'build', k: 'run', at: sp, own: Hm.key }; }
+        for (const Hm of homes) if (Hm.runs.length < C.MAX_RUNS) { const sp = runSpot(F, Hm.key); if (sp && spend(C.BUILD.run.p + 4)) return { t: 'build', k: 'run', at: sp, own: Hm.key }; }
         const cs = coopSpot(F);
-        if (cs && left > 3 && spend(C.BUILD.coop.p + C.BUILD.run.p + 25)) return { t: 'build', k: 'coop', at: cs };
+        if (cs && left > 3 && spend(C.BUILD.coop.p + 6)) return { t: 'build', k: 'coop', at: cs };
         if (!cs && !F.strip && left > 3 && spend(C.STRIP_P + 30)) return { t: 'land' };
       }
       // 8. a garden next to a busy home (it feeds 6 birds)
@@ -148,7 +148,8 @@ var CMBot = (function () {
     const needBags = () => Math.max(0, C.feedNeed(F, st.t) - F.feed);
     // buy birds while there is time for them to pay, keeping money for their feed
     if (left > 2 && !T.boughtBirds) {
-      const room = C.freeRoom(F);
+      const sitting = F.birds.reduce((x, b) => x + (b.sit || 0), 0);
+      const room = C.freeRoom(F) - Math.ceil(sitting / 3);   // keep room for the chicks a broody hen is sitting on
       const breeds = style === 'showman' ? ['silkie', 'barred', 'red'] : style === 'guard' ? ['barred', 'red'] : ['red', 'barred'];
       const after = n => F.cash - (needBags() + Math.ceil(n / C.BAG_UNITS) + (careless ? 0 : 1)) * C.BAG_P - (careless ? C.LAND : 6 + C.LAND + F.owed + C.homes(F).length * C.BEDDING);
       // chicks for the brooder in Spring and Summer
