@@ -78,7 +78,10 @@ save.js, sound.js, net.js, config.js   shared shelf pieces (copied)
 | Command | What |
 |---|---|
 | `node tests/rules.js` | same seed same game, apply never mutates, saves resume exactly, refusals |
-| `node tests/sim.js 300 --strict` | 300 bot games: win share per faction, resources, Aether, deaths, shortages |
+| `node tests/sim.js 500 --strict` | 500 bot games: win share per faction, endings, Suspicion, finds, resources, Aether, deaths, shortages |
 | `NODE_PATH=$(npm root -g) node tests/play.js <outdir> phone,desk <faction>` | plays a whole game in Chrome by tapping; fails on any console error; screenshots |
+| `NODE_PATH=$(npm root -g) node tests/peek.js <outdir>` | shows the rarer screens (find, meeting, exposed order, the Reckoning, endings) on phone and desktop; fails on any console error |
+
+`CX_SEEK=1` makes `play.js` expose every order, share every find and bring survivors home, to reach the Reckoning.
 
 Design calls and open questions: `DECISIONS.md`.

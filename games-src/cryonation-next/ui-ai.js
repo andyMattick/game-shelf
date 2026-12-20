@@ -22,7 +22,7 @@
       if (s.k !== 'order') return null;
       const o = st.orderLog[s.oid], T = CX.orderTpl(o.t), z = CX.czdef(o.czar), e = CX.esc(st, me());
       const heard = c => T.public[c] ? `The colony hears: “${esc(CX.orderText(st, o, T.public[c]))}”` : 'The colony hears nothing.';
-      const defyEff = e === 2 ? 'You lose 1 AI Favor. The AI is already punishing you.' : `You lose 1 AI Favor and the AI turns ${e === 0 ? 'quiet: no supplies, no warnings, your pods stay shut' : 'hostile: it starts punishing your faction'}.`;
+      const defyEff = e === 2 ? 'You lose 1 AI Favor. The AI is already punishing you.' : `You lose 1 AI Favor and the AI turns ${e === 0 ? 'quiet: no supplies, no warnings, your pods open at half speed' : 'hostile: it starts punishing your faction'}.`;
       const opt = (c, title, line, eff) => `<button class="btn opt" data-a='${esc(JSON.stringify({ type: 'order', choice: c }))}'><span class="t">${title}</span><span class="c">${esc(line)}</span><span class="c">${esc(eff)}</span></button>`;
       return `<div class="bcard ai"><p class="small muted" style="margin:0">A private order to you, the ${esc(z.name)}</p><h3>“${esc(CX.orderText(st, o, T.text))}”</h3>
         <p class="small muted">Only your faction sees this. The AI is <b>${X.escalation[e].name.toLowerCase()}</b> with you: ${esc(X.escalation[e].text)}</p></div>

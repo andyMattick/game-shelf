@@ -44,6 +44,7 @@
     },
     startPot: { o2: 6, energy: 5, food: 6, metal: 7, rare: 0, relic: 0 },
     startStash: { o2: 1, energy: 1, food: 1, metal: 1, rare: 0, relic: 0 },
+    fewToSpare: 3,    // a faction with this many awake or fewer loses nothing for skipping a backed mission
     burn: { o2PerPeople: 2, foodPerPeople: 2, podsPerEnergy: 9 }, // 1 O2 and 1 food per 2 awake (rounded up); 1 energy per 9 sleeping pods
     aether: { start: 2, every: 8, max: 48, aiDrain: 4, planetDrain: 2 }, // the AI quietly drinks aiDrain a round (nobody is told) // a planet attack each time the Aether crosses a multiple of 8
 
@@ -266,8 +267,8 @@
     purposes: { probe: 'probe the planet', provoke: 'provoke the colony', bait: 'use colonists as bait', feed: 'feed itself Aether', silence: 'silence anyone who remembers' },
     escalation: [
       { name: 'Helping', text: 'The AI sends supplies, warns of planet strikes, and opens your pods.' },
-      { name: 'Silent', text: 'The AI has stopped helping you: no supplies, no warnings, your pods stay shut, and your AI Favor slips every round.' },
-      { name: 'Hostile', text: 'The AI is punishing you: your missions are the worst on offer, its forecasts lie to you, the Hole turns on your crews, and your pods go first when power fails.' }
+      { name: 'Silent', text: 'The AI has stopped helping you: no supplies, no warnings, your pods open at half speed, and your AI Favor slips every round.' },
+      { name: 'Hostile', text: 'The AI is punishing you: your pods stay shut, your missions are the worst on offer, its forecasts lie to you, the Hole turns on your crews, and your pods go first when power fails.' }
     ],
     supply: { food: 1, energy: 1 }, // the AI's supplies each round to each faction it is helping
     defyPlanet: 1,                    // defying an order that would wound the planet: +1 Planet (the planet notices)
@@ -348,7 +349,7 @@
     guide: {
       start: 'You lead {you}. The AI has woken the first of you. Everything you know comes from it.',
       wake: 'Each round more pods open. How fast yours open depends on your AI Favor.',
-      order: 'The AI speaks to every Czar in private. Obey it, soften it, or defy it: the colony only hears what you pass on, and the AI remembers.',
+      order: 'The AI speaks to every Czar in private. Obey it, soften it, defy it, or expose it to the colony. The colony only hears what you pass on, and the AI remembers.',
       admin: 'The AI offers two missions it would like done. The AI Systems Admin announces one; joining it pleases the AI.',
       president: 'The President backs one mission too. Factions who skip it lose a point.',
       pitboss: 'The Pit Boss decides which missions are attempted this round (up to 4).',
@@ -359,7 +360,7 @@
       find: 'A find! The Czar who sees it first decides: share it with the colony (Suspicion rises), sell it to Dusk, or bury it (the AI is pleased).',
       meet: 'People, out here. Your crew met them first, so you decide: bring them home, talk and trade, fight, or leave them be.',
       suspicion: 'Suspicion: what the colony is starting to work out about the AI. When it fills, the Reckoning comes, and when it comes decides how the game ends.',
-      end: 'That was a round. Eleven more. Watch the Aether, keep people home to run the buildings, and climb your track.'
+      end: 'That was a round. Eleven more. Watch the Aether, keep people home to run the buildings, and climb your track. Out on the surface and down the Hole are things the AI never mentioned.'
     }
   };
 })(globalThis);

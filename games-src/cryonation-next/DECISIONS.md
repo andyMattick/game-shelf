@@ -59,6 +59,21 @@ Checks for step 2: `tests/rules.js` passes (added: in-place and copying play giv
 | 38 | Bots: finds (Zenith buries; Dusk keeps or buys; Verdant shares; Forge shares or sells, all a bit more ready to share while Zenith leads), survivors (Zenith fights when it would likely win, else leaves; Dusk talks; Verdant brings home or talks; Forge brings home, fights sometimes). The bots now value missions that can turn something up, and send up to three to a surface or Hole mission. | Before this, the bots almost never sent anyone to the surface (0.7 attempts a game), so there was nothing to find. |
 | 39 | Surface mission targets −2 and Hole targets −1. | Crews there stayed small (1.1 people on the surface); with the old targets only 1 in 4 surface missions succeeded. |
 
+## Step 4: the guided round, balance and polish
+
+| # | Call | Why |
+|---|---|---|
+| 40 | **Silent now halves your pod rate instead of stopping it; Hostile stops it.** | A faction that defied early (usually Verdant) sank to 3 people for the whole game and scored under 20 in 7% of games. With half speed: 2%. Win shares stay fair. |
+| 41 | After the AI is shut down, the planet heals a little by itself: the Aether falls 2 a round instead of the AI's 4. | Without any drain the Aether ran to 90 and the planet struck 11 times in one game. |
+| 42 | Lines a card already says (the AI's supplies after round 1, "you carry out the order", the Reckoning's record and turncoat lines) stay in the log but get no caption. | One caption at a time is only readable if there are fewer of them. |
+| 43 | The guided round's notes now mention exposing an order, and its last note hints at what is out there. Finds, survivors and Suspicion explain themselves on their own cards (Suspicion with a one-time card the first time it rises), since they rarely come up in round 1. | The guide covers round 1 only. |
+| 45 | **The AI turns at most one step worse a round.** A faction holding two seats that defied both orders went from Helping to Hostile in one round. | In one test game Forge exposed two orders in round 1 and played the whole game with one colonist. |
+| 46 | **A faction with 3 or fewer awake loses nothing for skipping the AI's or the President's mission.** | Small factions bled a point every round for missions they had nobody to send to (Dusk fell from 15 to 5 in one test game). |
+| 47 | Bots value the President's backed mission more (skipping it costs a point on their own track, which counts double). | They kept skipping it and bleeding a point a round; the share of factions finishing under 20 fell from 2.5% to 2%. |
+| 44 | `tests/peek.js` drives the page into the rarer moments (a find, a meeting, an exposed order, the Reckoning, the ending card, three end screens) on phone and desktop, from seeded games, so they are checked without waiting for them to come up. | A full game only shows some of them. |
+
+**Final checks (step 4).** Rules: `node tests/rules.js` passes (determinism, saves, in-place vs copy, refusals, the Reckoning). Sim, 500 seeded bot games (`node tests/sim.js 500 --strict`, passes): wins Zenith 22%, Dusk 28%, Verdant 26%, Forge 24%; endings Too Late 56%, Uprising 36%, Next Ruin 8%, Peace 0.4%; nobody-wins 0%; the Reckoning on average in round 9; 6.7 finds a game; 32 alive and 5 killed at the end; the Aether ends near 68 (the AI's drain stops at the Reckoning); no colony collapsed; the pot holds steady through round 9 (about 7-11 O2, 7-9 food, 4-11 energy) and builds up after the Reckoning (about 20 O2 and 19 food at the end, since nobody new wakes). A faction that exposes every order, shares every find and brings every survivor home (300 games each): Peace in 19-31% of games, the Reckoning by round 6 in 77-90%; it wins 16% (Zenith) to 44% (Verdant). Spread: the median gap between first and last is about 67 points; a faction finishes under 20 in about 2% of faction-games (mostly Zenith after an Uprising).
+
 ## Open questions
 
 - Should the President appoint Czars by hand (a menu) rather than by the fewest-seats rule?
@@ -68,3 +83,7 @@ Checks for step 2: `tests/rules.js` passes (added: in-place and copying play giv
 - The Peace ending stops the planet's strikes but the Aether still climbs, so its scoring penalty for Aether made grows the longer the game runs. That fits the ending's theme, but a player may expect peace to mean "Aether no longer matters".
 - Too Late and the Uprising both stop wake-ups for good; a faction that spent the early game defying (and so woke nobody) can be stuck small for the rest. The per-point Uprising bonus offsets it, but a player who exposes everything and still loses on headcount may feel cheated.
 - Should Dusk be able to refuse to buy a find (and should the seller set a price)? Now it always buys.
+- Games are often lopsided (median gap first to last ~68). Endings swing scores a lot (the Uprising wipes Zenith's AI Favor). That is the point of the endings, but a catch-up rule may be wanted.
+- Peace with the planet is almost never reached by bots (0.2%); only a player who pushes hard gets it (about a quarter of the time). Is that the right rarity?
+- Zenith's bot buries finds and obeys, so the Next Ruin (Zenith wins alone) happens 4% of the time; a human Zenith who plays loyal may find it more often. Watch whether that feels like a real path.
+- An early Uprising (round 5) can leave a thin colony with full stores and little to do for seven rounds (the browser test game, seed 4242: 9 missions succeeded, 35 failed, 78 O2 in the pot at the end, Dusk on 5 points). Wake-ups by hand after the Uprising, or ending the game a few rounds after the Reckoning, would fix it; neither is built.

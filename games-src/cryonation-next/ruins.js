@@ -267,13 +267,13 @@
     const moved = [];
     for (const c of Object.values(st.col)) {
       if (c.state === 'dead' || c.state === 'lost') continue;
-      if (c.loyal !== c.fac) { moved.push({ id: c.id, from: c.fac, to: c.loyal }); log(st, 'turncoat', `${c.name} was never ${fname(c.fac)}'s. They walk over to ${fname(c.loyal)}.`, { fac: c.loyal }); c.fac = c.loyal; }
+      if (c.loyal !== c.fac) { moved.push({ id: c.id, from: c.fac, to: c.loyal }); log(st, 'turncoat', `${c.name} was never ${fname(c.fac)}'s. They walk over to ${fname(c.loyal)}.`, { fac: c.loyal, quiet: true }); c.fac = c.loyal; }
       c.lk = true;
     }
     const recs = {};
     for (const f of FACS) {
       const r = recs[f] = record(st, f);
-      log(st, 'reckon-rec', `${fname(f)}: obeyed the AI ${r.obey} times, changed ${r.change}, defied ${r.defy}${r.expose ? ` (exposed ${r.expose})` : ''}; shared ${r.shared} finds, sold ${r.sold}, buried ${r.buried}.`, { fac: f });
+      log(st, 'reckon-rec', `${fname(f)}: obeyed the AI ${r.obey} times, changed ${r.change}, defied ${r.defy}${r.expose ? ` (exposed ${r.expose})` : ''}; shared ${r.shared} finds, sold ${r.sold}, buried ${r.buried}.`, { fac: f, quiet: true });
     }
     // every order's purpose, told to everyone
     for (const o of Object.values(st.orderLog || {})) o.public = true;

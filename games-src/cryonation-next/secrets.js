@@ -5,7 +5,7 @@
  *    defies it. The colony only hears what an obeying or changing Czar passes on; a defied order is silently dropped.
  *    What the order was really for is told to the Czar after it plays out (and to everyone at the Reckoning).
  *  - Escalation, per faction: obeying clears a step, defying adds one. Step 1, the AI stops helping (no supplies, no
- *    strike warnings, pods stay shut, AI Favor slips each round). Step 2, it punishes (the worst missions, forecasts that
+ *    strike warnings, pods open at half speed, AI Favor slips each round). Step 2, it punishes (the worst missions, forecasts that
  *    lie, the Hole turning on their crews, their pods lost first when the power fails).
  *  - Colonists: each has one hidden quirk and a hidden loyalty (most serve the faction that woke them). A quirk shows
  *    the first time it matters; a loyalty only when the colonist acts against the faction they appear to serve. */
@@ -72,7 +72,7 @@
       st.ordersIssued = true; st.orders = []; st.orderLog = st.orderLog || {}; st.esc = st.esc || { zenith: 0, dusk: 0, verdant: 0, forge: 0 };
       // the AI's help (or the lack of it)
       for (const f of st.order) {
-        if (CX.esc(st, f) === 0) { for (const k of Object.keys(D().supply)) st.f[f].stash[k] += D().supply[k]; log(st, 'supply', 'The AI sends your faction supplies: 1 food and 1 energy for your stash.', { fac: f, pv: f }); }
+        if (CX.esc(st, f) === 0) { for (const k of Object.keys(D().supply)) st.f[f].stash[k] += D().supply[k]; log(st, 'supply', 'The AI sends your faction supplies: 1 food and 1 energy for your stash.', { fac: f, pv: f, quiet: st.round > 1 }); }
         else { CX.addTrack(st, f, 'ai', -1, 'the AI has gone quiet'); log(st, 'cold', CX.esc(st, f) === 1 ? 'No supplies from the AI this round. It has gone quiet with your faction.' : 'The AI is punishing your faction.', { fac: f, pv: f }); }
       }
       const hole = st.offer.find(i => CX.mdef(st.missions[i].def).owner === 'hole');
@@ -110,12 +110,14 @@
     if (c === 'obey') E[f] = Math.max(0, E[f] - 1);
     if (c === 'defy' && T.purpose !== 'provoke') CX.addTrack(st, f, 'planet', D().defyPlanet, 'the planet noticed');
     if (c === 'defy') {
-      E[f] = Math.min(2, E[f] + 1); CX.addTrack(st, f, 'ai', -1, 'defied the AI');
+      st.escUp = st.escUp || {};
+      if (st.escUp[f] !== st.round) { E[f] = Math.min(2, E[f] + 1); st.escUp[f] = st.round; } // at most one step worse a round
+      CX.addTrack(st, f, 'ai', -1, 'defied the AI');
       const dev = CX.awake(st, f).find(x => x.quirk === 'devout');
       if (dev) { CX.addTrack(st, f, 'ai', -1, `${dev.name} reported it`); revealQuirk(st, dev, `${dev.name} (${fname(f)}) reports something to the AI in the night. Devout.`); }
     }
     if (E[f] === 2 && was < 2 && H.suspicion) H.suspicion(st, 'punish', [], D().suspicion.punish);
-    if (E[f] !== was) { log(st, 'esc', E[f] > was ? (E[f] === 1 ? 'The AI goes quiet with your faction. No more supplies, no more warnings, and your pods stay shut.' : 'The AI turns on your faction.') : (E[f] === 0 ? 'The AI warms to your faction again.' : 'The AI eases off your faction a little.'), { fac: f, pv: f, big: true }); fx(st, { fx: 'esc', fac: f, from: was, to: E[f] }); }
+    if (E[f] !== was) { log(st, 'esc', E[f] > was ? (E[f] === 1 ? 'The AI goes quiet with your faction. No more supplies, no more warnings, and your pods open at half speed.' : 'The AI turns on your faction.') : (E[f] === 0 ? 'The AI warms to your faction again.' : 'The AI eases off your faction a little.'), { fac: f, pv: f, big: true }); fx(st, { fx: 'esc', fac: f, from: was, to: E[f] }); }
     const n = c === 'obey' ? 1 : c === 'change' ? 0.5 : 0;
     switch (o.t) {
       case 'announce': st.aiPick = c === 'obey' ? o.m : c === 'change' ? o.m2 : null; st.adminDone = true; if (st.aiPick) fx(st, { fx: 'pick', by: 'ai', iid: st.aiPick }); break;
@@ -133,7 +135,7 @@
     if (o.choice === 'expose') { log(st, 'expose', `The ${CX.czdef(o.czar).name} (${fname(f)}) tells the colony what the AI ordered in private: "${fill(st, o, T.text)}" They refused.`, { fac: f, big: true }); fx(st, { fx: 'expose', oid: o.id, who: f }); if (H.suspicion) H.suspicion(st, 'expose', [f], D().exposeSus || 2); }
     const pub = o.choice === 'expose' ? null : T.public[c];
     if (pub) log(st, 'order-pub', fill(st, o, pub), { fac: f });
-    if (o.choice !== 'expose') log(st, 'order-me', c === 'obey' ? 'You carry out the AI\'s order.' : c === 'change' ? 'You carry out a softer version of the AI\'s order.' : 'You let the AI\'s order drop. Nobody else will know.', { fac: f, pv: f });
+    if (o.choice !== 'expose') log(st, 'order-me', c === 'obey' ? 'You carry out the AI\'s order.' : c === 'change' ? 'You carry out a softer version of the AI\'s order.' : 'You let the AI\'s order drop. Nobody else will know.', { fac: f, pv: f, quiet: true });
   }
   CX.decideOrder = decide;
   // the Hole order's bait: more danger than anyone was told, more Aether if it works
@@ -144,7 +146,7 @@
     if (H.dangerMore) x += H.dangerMore(st, m, d);
     return x;
   };
-  H.wakeRate = (st, f, r) => CX.esc(st, f) >= 1 ? 0 : r;
+  H.wakeRate = (st, f, r) => CX.esc(st, f) === 2 ? 0 : CX.esc(st, f) === 1 ? Math.floor(r / 2) : r;
   H.podsFirst = (st, f) => CX.esc(st, f) === 2;
   // punished factions get the worst of two of their own missions
   H.drawOwn = function (st, f, own, draw) {

@@ -18,7 +18,7 @@
     if (R.res) for (const k of Object.keys(R.res)) v += R.res[k] * (k === 'relic' ? (f === 'dusk' ? 1.5 : 0.6) : 0.25);
     if (R.aether) v += f === 'verdant' ? -R.aether * 0.8 : -R.aether * 0.15;
     if (st.aiPick === iid) v += f === 'zenith' ? 4 : 2;
-    if (st.presPick === iid) v += 2;
+    if (st.presPick === iid) v += 3.5; // skipping it costs a point on your own track (counted twice)
     if (R.find) v += f === 'dusk' || f === 'verdant' ? 3 : 2;
     v -= d.danger * 0.6;
     if (CX.lockedOut(st, f, iid)) v = -99;

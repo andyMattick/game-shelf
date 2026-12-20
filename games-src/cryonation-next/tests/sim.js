@@ -11,7 +11,7 @@ function run(seed) {
     CX.applyInPlace(st, who, a);
     if (st.lastRefused) throw new Error(`seed ${seed}: refused ${JSON.stringify(a)} ${st.lastRefused.why} at ${st.step && st.step.k}`);
     if (++acts > 5000) throw new Error('runaway ' + seed);
-    if (st.round !== lastR || st.over) { lastR = st.round; if (!res[st.round - 1] && st.round > 1) res[st.round - 1] = { o2: st.pot.o2, food: st.pot.food, energy: st.pot.energy, metal: st.pot.metal, aether: st.aether, alive: CX.living(st).length }; }
+    if (st.round !== lastR || st.over) { lastR = st.round; const at = st.over ? st.round : st.round - 1; if (!res[at] && at > 0) res[at] = { o2: st.pot.o2, food: st.pot.food, energy: st.pot.energy, metal: st.pot.metal, aether: st.aether, alive: CX.living(st).length }; }
   }
   return { st, acts, res };
 }
@@ -38,5 +38,7 @@ if (strict) {
   const bad = [];
   for (const f of FACS) if (out.winShare[f] < 15 || out.winShare[f] > 35) bad.push(`${f} wins ${out.winShare[f]}%`);
   if (out.collapse > 10) bad.push(`collapse ${out.collapse}%`);
+  if (out.endings && (out.endings.ruin || 0) > N * 0.25) bad.push(`the Next Ruin in ${out.endings.ruin} of ${N}`);
+  if (out.nobodyWins > 10) bad.push(`nobody wins ${out.nobodyWins}%`);
   if (bad.length) { console.error('FAIL', bad.join('; ')); process.exit(1); }
 }

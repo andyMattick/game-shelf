@@ -519,6 +519,7 @@
     const dice = U.beats.filter(b => b.kind === 'dice' && !b.landed); let cur = null, di = 0;
     for (const l of fresh) {
       if (l.kind === 'roll') { cur = dice[di++] || null; continue; }
+      if (l.quiet) continue; // in the log, but not worth a caption (a card already says it)
       if (cur) (cur.after = cur.after || []).push(l); else caption(l.text, l.big, l.fac);
     }
     if (U.beats.some(b => b.kind === 'dice') || (U.beat && U.beat.kind === 'dice' && !U.beat.landed)) U.syncLater = true;
@@ -717,7 +718,7 @@
       <p><b>Score</b> = your own track counted twice, plus the other three tracks. Most after ${X.game.rounds} rounds wins.</p>
       <p><b>A round:</b> pods open (faster with more AI Favor) · six missions are posted · the AI recommends one, announced by the AI Systems Admin · the President backs one · the Pit Boss picks up to ${X.game.maxMissions} to attempt · every faction secretly sends people · the dice roll at each site · the President builds · the colony breathes, eats and burns power, and the planet strikes when the Aether passes each ${X.aether.every}.</p>
       <p><b>People:</b> anyone can do anything; a specialist the mission wants adds 1, skill adds more, a Master 1 more. Whoever stays home runs the buildings. ♥ is health: at one ♥ the next hurt kills.</p>
-      <p><b>The AI's orders:</b> every round the AI sends each Czar a private order. Obey it, change it, or defy it. The colony only hears what an obeying Czar passes on. Defy and the AI goes quiet with your faction (no supplies, no warnings, your pods stay shut); defy again and it punishes you. Obeying eases it. After an order plays out, you learn what it was really for.</p>
+      <p><b>The AI's orders:</b> every round the AI sends each Czar a private order. Obey it, change it, defy it, or expose it (refuse, and tell the colony what was asked: Suspicion rises). The colony only hears what an obeying Czar passes on. Defy and the AI goes quiet with your faction (no supplies, no warnings, your pods open at half speed); defy again and it punishes you. Obeying eases it. After an order plays out, you learn what it was really for.</p>
       <p><b>Colonists</b> each have a hidden quirk and a hidden loyalty. You find out when it matters.</p>
       <p><b>Finds and survivors:</b> missions on the surface and in the Hole turn things up: wrecks, empty pod bays, logs. The Czar who sees a find first shares it with the colony, sells it to Dusk, or buries it. Sometimes a crew meets people still living out there: bring them home, talk and trade, fight, or leave them.</p>
       <p><b>Suspicion</b> rises as the colony learns things the AI would rather it didn't (shared finds, survivors who talk, forecasts that lied, orders that cost lives) and falls when the AI's missions pay off. When it fills, the Reckoning: every loyalty comes out, every faction's record is read, and the AI is shut down. When it fills decides the ending: by round 4, Peace with the planet; by round 8, the Uprising; after that, Too Late. If it never fills, the colony becomes the Next Ruin, and only a still-loyal Zenith wins.</p>

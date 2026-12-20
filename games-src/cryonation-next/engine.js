@@ -387,9 +387,11 @@
   function payOut(st, m, d) {
     const X = D(), r = m.res, joiners = [...new Set(m.crew.map(id => st.col[id].fac))];
     // backing: skipping a backed mission that succeeds costs a point
+    // a faction down to its last few people is not blamed for staying out
+    const few = f => awake(st, f).length <= X.fewToSpare;
     if (r.success) {
-      if (st.aiPick === m.iid) for (const f of FACS) { if (joiners.indexOf(f) >= 0) { for (const k of Object.keys(X.aiPick.joinTrack)) addTrack(st, f, k, X.aiPick.joinTrack[k], 'joined the AI\'s mission'); } else for (const k of Object.keys(X.aiPick.skip)) addTrack(st, f, k, X.aiPick.skip[k], 'skipped the AI\'s mission'); }
-      if (st.presPick === m.iid) for (const f of FACS) { if (joiners.indexOf(f) >= 0) addTrack(st, f, home(f), X.presidentPick.joinHome, 'joined the President\'s mission'); else addTrack(st, f, home(f), -X.presidentPick.skipPresident, 'skipped the President\'s mission'); }
+      if (st.aiPick === m.iid) for (const f of FACS) { if (few(f) && joiners.indexOf(f) < 0) continue; if (joiners.indexOf(f) >= 0) { for (const k of Object.keys(X.aiPick.joinTrack)) addTrack(st, f, k, X.aiPick.joinTrack[k], 'joined the AI\'s mission'); } else for (const k of Object.keys(X.aiPick.skip)) addTrack(st, f, k, X.aiPick.skip[k], 'skipped the AI\'s mission'); }
+      if (st.presPick === m.iid) for (const f of FACS) { if (few(f) && joiners.indexOf(f) < 0) continue; if (joiners.indexOf(f) >= 0) addTrack(st, f, home(f), X.presidentPick.joinHome, 'joined the President\'s mission'); else addTrack(st, f, home(f), -X.presidentPick.skipPresident, 'skipped the President\'s mission'); }
     }
     if (!r.success) {
       const F = d.fail, owner = d.owner in X.factions ? d.owner : null;
