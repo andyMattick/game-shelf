@@ -8,7 +8,7 @@ const G={state:'menu',clock:0,limit:600,arrival:-1,arrivalEvents:[],tickAcc:0,to
   flashOn:true,frontBlocked:false,listUp:false,listT:0,debug:false,alert:0,caughtT:0,hbT:0,hidden:null,sawHide:null,hold:null,playerLit:false,
   spotted:0,heard:0,evidenceFound:0,leftBeforeMidnight:false,breathT:0,
   timers:{creak:15,pop:0.3,drip:3,wind:20,owl:40}};
-const P={x:12,z:16.8,yaw:0,pitch:0,eye:1.6,crouch:false,r:0.3,bob:0,stepT:0,stam:1,tired:false,board:-1};
+const P={lvl:0,base:0,x:12,z:16.8,yaw:0,pitch:0,eye:1.6,crouch:false,r:0.3,bob:0,stepT:0,stam:1,tired:false,board:-1};
 const keys={};
 const $=id=>document.getElementById(id);
 const ui={hud:$('hud'),prompt:$('prompt'),cross:$('cross'),ring:$('ringArc'),ringWrap:$('ring'),stam:$('stam'),stamFill:$('stamFill'),watch:$('watch'),room:$('room'),toast:$('toast'),hint:$('hint'),vig:$('vig'),dbg:$('dbg'),mask:$('mask')};
@@ -19,11 +19,11 @@ function fmtClock(){const s=Math.floor(secondsOfDay())%86400;let h=Math.floor(s/
 
 // Noise events: anything you do that he might hear
 const noiseEvents=[];let noiseId=0;
-function makeNoise(x,z,loud,what){noiseEvents.push({id:++noiseId,x,z,loud,what});if(noiseEvents.length>60)noiseEvents.shift()}
+function makeNoise(x,z,loud,what,lvl=P.lvl){noiseEvents.push({id:++noiseId,x,z,loud,what,lvl});if(noiseEvents.length>60)noiseEvents.shift()}
 
 // ---------- Collision ----------
 function collide(p){
-  for(let it=0;it<3;it++)for(const c of colliders){if(!c.on)continue;
+  for(let it=0;it<3;it++)for(const c of colliders){if(!c.on||(c.lvl||0)!==(p.lvl||0))continue;
     const cx=clamp(p.x,c.minX,c.maxX),cz=clamp(p.z,c.minZ,c.maxZ),dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
     if(d2>=p.r*p.r)continue;
     if(d2>1e-9){const d=Math.sqrt(d2);p.x+=dx/d*(p.r-d);p.z+=dz/d*(p.r-d)}
@@ -49,7 +49,7 @@ function drawList(){
     const label=(i+1)+'. '+it.name;g.fillStyle=it.taken?'#7a6e58':'#231a10';g.fillText(label,0,0);
     if(it.taken){const w=g.measureText(label).width;g.strokeStyle='#8e1616';g.lineWidth=4;g.lineCap='round';g.beginPath();g.moveTo(-6,-12);g.quadraticCurveTo(w*0.5,-18+j.s*10,w+8,-9);g.stroke()}
     g.restore()});
-  g.font=`500 30px ${F}`;g.fillStyle='#5a3a22';g.fillText('out the front door by midnight',44,H-34);
+  g.font=`500 30px ${F}`;g.fillStyle='#5a3a22';g.fillText('out before midnight',44,H-34);
   paperTex.needsUpdate=true;
 }
 drawList();
@@ -90,6 +90,7 @@ addEventListener('keydown',e=>{
   if(G.state!=='play'||e.repeat)return;
   if(e.code==='KeyE')pressE();
   if(e.code==='KeyF'){G.flashOn=!G.flashOn;S.click()}
+  if(e.code==='KeyR')layersKey('R');
   if(e.code==='KeyC'&&!G.hidden)P.crouch=!P.crouch;
   if(e.code==='Backquote'){G.debug=!G.debug;ui.dbg.textContent=''}
   if(e.code==='Escape'&&!G.locked)setPaused(true);
@@ -106,6 +107,7 @@ function startNight(short){
   ui.hud.style.display='block';
   if(!A.ready)try{audioInit()}catch(e){}
   G.state='play';lock();
+  layersStart();
   setTimeout(()=>toast('Ten things. Before midnight.',4),2600);
   ui.hint.innerHTML='<kbd>Tab</kbd> check your list';
 }
@@ -126,6 +128,7 @@ function findFocus(){
 function pressE(){
   if(G.hidden){leaveHide();return}
   if(!focus)return;
+  if(layersPressE(focus))return;
   if(focus.kind==='item'){if(focus.item.onList)G.hold={kind:'item',target:focus.item,t:0,dur:HOLD[focus.item.w]};else toast('That\'s not on your list.',1.6)}
   else if(focus.kind==='door'){
     const d=focus.door,closing=d.target!==0;d.target=closing?0:OPEN;
@@ -141,16 +144,17 @@ function finishHold(){
   const h=G.hold;G.hold=null;
   if(h.kind==='item'){
     const it=h.target;it.taken=true;scene.remove(it.group);G.stolen++;drawList();
-    evidence.push({x:it.spot.x,y:it.spot.y,z:it.spot.z,seen:false,name:it.name});
+    evidence.push({x:it.spot.x,y:it.spot.y,z:it.spot.z,lvl:it.spot.lvl||0,seen:false,name:it.name});
     S.rustle();if(it.w==='h'){S.clink();makeNoise(it.spot.x,it.spot.z,0.32,'lifted something heavy')}
     toast(G.stolen===10?'Everything on the list. Get to the front door.':'Took the '+it.name.toLowerCase()+'.',2.5);
   }else if(h.kind==='exit'){S.creak(12,18,0.35);endGame('escaped')}
+  else if(h.done)h.done();
 }
 function enterHide(h){
   G.hidden=h;G.listUp=false;P.crouch=false;
   // did he watch you do it?
   G.sawHide=(O.mode!=='away'&&(O.seesPlayer||(O.mode==='chasing'&&O.lostT<0.8&&Math.hypot(O.x-P.x,O.z-P.z)<9)))?h:null;
-  P.yaw=h.yaw;P.pitch=0;S.creak(h.cx,h.cz,0.15);makeNoise(h.cx,h.cz,0.15,'hid');setMuffled(true);
+  P.lvl=h.lvl||0;P.base=LV(P.lvl);P.yaw=h.yaw;P.pitch=0;S.creak(h.cx,h.cz,0.15);makeNoise(h.cx,h.cz,0.15,'hid');setMuffled(true);
   ui.mask.className='mask '+h.mask;ui.hint.innerHTML='<kbd>E</kbd> come out';
 }
 function leaveHide(){
@@ -166,12 +170,13 @@ let lastPrompt=null;
 function setPrompt(t){ // "[Hold E]  Steal x" -> keycap + text
   if(t===lastPrompt)return;lastPrompt=t;ui.prompt.textContent='';ui.prompt.classList.toggle('on',!!t);if(!t)return;
   const m=t.match(/^\[(.+?)\]\s*(.*)$/);
-  if(m){const k=document.createElement('kbd');k.textContent=m[1];const sp=document.createElement('span');sp.textContent=m[2];ui.prompt.append(k,sp)}
+  if(m){for(const part of t.split(/\s{3,}(?=\[)/)){const q=part.match(/^\[(.+?)\]\s*(.*)$/);if(!q)continue;const k=document.createElement('kbd');k.textContent=q[1];const sp=document.createElement('span');sp.textContent=q[2]+' ';ui.prompt.append(k,sp)}}
   else{const sp=document.createElement('span');sp.textContent=t;ui.prompt.append(sp)}
 }
 function promptFor(f){
   if(G.hidden)return'';
   if(!f)return'';
+  const lp=layersPrompt(f);if(lp!==null)return lp;
   if(f.kind==='item')return f.item.onList?'[Hold E]  Steal '+f.item.name.toLowerCase():f.item.name+'  (not on your list)';
   if(f.kind==='door')return f.door.target===0?'[E]  Open door':'[E]  Close door';
   if(f.kind==='exit')return G.frontBlocked?'Not now':(O.mode==='away'?`[E]  Leave the house (${G.stolen}/10)`:`[Hold E]  Unlock and leave (${G.stolen}/10). Loud!`);
@@ -230,6 +235,10 @@ function endGame(how){
     t.textContent=rank==='Ghost'?'A ghost.':G.stolen===10?'A clean job.':'You slipped out.';
     p.textContent=G.stolen===10?`All ten items, out the door at ${fmtClock()}. ${O.mode==='away'?'He\'ll come home to a house that feels slightly wrong.':(G.spotted?'He knows someone was here.':'He never knew you were there.')}`
       :`You left at ${fmtClock()} with ${G.stolen} of 10 items.`;
+  }else if(how==='police'){
+    rank='Caught';t.textContent='Blue lights in the drive.';
+    p.textContent=`${fmtClock()}. The neighbours called it in. You had ${G.stolen} of 10 items.`;
+    rows.push(['Items taken',`${G.stolen} of 10`,'']);rows.push(['Lights the neighbours saw',String(NB.seen),'']);
   }else{
     rank='Caught';t.textContent='He found you.';
     p.textContent=`${fmtClock()}. You had ${G.stolen} of 10 items.`;
@@ -287,7 +296,7 @@ function step(dt,ts){
     G.listT=clamp(G.listT+(G.listUp?dt:-dt)*3.2,0,1);const le=ease(G.listT);
     paperRig.visible=G.listT>0.001;
     if(paperRig.visible){paperRig.position.lerpVectors(PAPER_DOWN.p,PAPER_UP.p,le);paperRig.rotation.x=PAPER_DOWN.r+(PAPER_UP.r-PAPER_DOWN.r)*le;paperRig.rotation.z=Math.sin(ts*1.3)*0.012;paperRig.position.y+=Math.sin(P.bob)*0.006}
-    const readable=G.flashOn?0.92:(isLitAt(P.x,P.z)?0.75:0.035);paperMat.color.setScalar(readable);gloveMat.color.setScalar(readable>0.5?0.05:0.012);
+    const readable=G.flashOn?0.92:(P.lvl===0&&isLitAt(P.x,P.z)?0.75:0.035);paperMat.color.setScalar(readable);gloveMat.color.setScalar(readable>0.5?0.05:0.012);
     flash.target.position.lerpVectors(FLASH_FWD,FLASH_PAPER,le);
     // movement (or peeking out of a hiding place)
     let moving=false,run=false;
@@ -295,7 +304,7 @@ function step(dt,ts){
       const h=G.hidden;
       if(keys.ArrowLeft)P.yaw+=dt*1.5;if(keys.ArrowRight)P.yaw-=dt*1.5;
       P.yaw=h.yaw+clamp(angLerp(0,P.yaw-h.yaw,1),-0.7,0.7);P.pitch=clamp(P.pitch,-0.35,0.35);
-      P.eye=h.view[1];camera.position.set(h.view[0],h.view[1],h.view[2]);P.x=h.view[0];P.z=h.view[2];
+      P.eye=h.view[1]-P.base;camera.position.set(h.view[0],h.view[1],h.view[2]);P.x=h.view[0];P.z=h.view[2];
       camera.rotation.y=P.yaw;camera.rotation.x=P.pitch;
     }else{
       if(keys.ArrowLeft)P.yaw+=dt*2;if(keys.ArrowRight)P.yaw-=dt*2;
@@ -311,23 +320,25 @@ function step(dt,ts){
       P.x+=mx*speed*dt;P.z+=mz*speed*dt;if(!DBG.noclip)collide(P);if(DBG.stamina){P.stam=1;P.tired=false}
       if(moving){P.bob+=dt*speed*3.2;P.stepT-=dt*speed;if(P.stepT<=0){P.stepT=1.25;S.step(run?1:P.crouch?0:0.35);if(run)makeNoise(P.x,P.z,0.55,'running');else if(!P.crouch)makeNoise(P.x,P.z,0.16,'footsteps')}}
       // creaky boards: same spots every night
-      let on=-1;CREAKS.forEach(([cx,cz],i)=>{if(Math.hypot(cx-P.x,cz-P.z)<0.32)on=i});
+      let on=-1;if(P.lvl===0)CREAKS.forEach(([cx,cz],i)=>{if(Math.hypot(cx-P.x,cz-P.z)<0.32)on=i});
       if(on>=0&&on!==P.board&&moving){const loud=run?0.9:P.crouch?0.3:0.6;S.board(on,P.x,P.z,0.2+loud*0.35);makeNoise(P.x,P.z,loud,'floorboard')}
       P.board=on;
       P.eye+=((P.crouch?0.72:1.6)-P.eye)*Math.min(1,dt*10);
-      camera.position.set(P.x,P.eye+Math.sin(P.bob)*0.035*(moving?1:0),P.z);
+      camera.position.set(P.x,P.base+P.eye+Math.sin(P.bob)*0.035*(moving?1:0),P.z);
       camera.rotation.y=P.yaw;camera.rotation.x=clamp(P.pitch-0.32*le,-1.5,1.5);
     }
     const fl=G.flashOn&&!G.hidden?(Math.random()<0.004?0.5:1.7):0;flash.intensity=fl;spill.intensity=fl?0.28:0;
     for(const d of doors){d.angle+=(d.target-d.angle)*Math.min(1,dt*7);d.pivot.rotation.y=d.base+d.swing*d.angle;d.col.on=Math.abs(d.angle)<0.35}
     // hold-to-steal / unlock
     if(G.hold){
-      if(G.hold.kind==='item'&&(!focus||focus.kind!=='item'||focus.item!==G.hold.target))G.hold=null;
+      if(G.hold.focus){if(focus!==G.hold.focus){G.hold.cancel&&G.hold.cancel();G.hold=null}else{G.hold.t+=dt;G.hold.tick&&G.hold.tick(dt);if(G.hold.t>=G.hold.dur)finishHold()}}
+      else if(G.hold.kind==='item'&&(!focus||focus.kind!=='item'||focus.item!==G.hold.target))G.hold=null;
       else if(G.hold.kind==='exit'&&(!focus||focus.kind!=='exit'))G.hold=null;
       else{G.hold.t+=dt;if(G.hold.kind==='exit'&&Math.random()<dt*1.5){S.creak(12,18,0.1);makeNoise(12,17.6,0.6,'door')}if(G.hold.t>=G.hold.dur)finishHold()}
     }
     // the owner
     updateOwner(dt,ts);
+    layersStep(dt,ts);
     // heartbeat, breathing, vignette
     const dist=O.mode==='away'?99:Math.hypot(O.x-P.x,O.z-P.z),near=clamp(1-dist/9,0,1);
     const danger=Math.max(G.alert,near*0.6,O.mode==='chasing'?0.8:0);
@@ -340,9 +351,9 @@ function step(dt,ts){
     ui.stam.style.opacity=P.stam<0.99?0.8:0;ui.stamFill.style.width=(P.stam*100).toFixed(0)+'%';ui.stamFill.classList.toggle('tired',P.tired);
     ui.watch.style.opacity=le.toFixed(2);ui.watch.textContent=fmtClock()+'  ·  '+G.stolen+' of 10'+(O.mode!=='away'?'  ·  he\'s home':'');
     ui.watch.classList.toggle('late',G.limit-G.clock<60);
-    const r=roomAt(P.x,P.z);ui.room.textContent=G.hidden?'Hiding in '+G.hidden.name:(r?r.name:'');
+    const r=P.lvl?{name:lvlName(P.lvl)}:roomAt(P.x,P.z);ui.room.textContent=G.hidden?'Hiding in '+G.hidden.name:(r?r.name:'');
     if(G.debug)ui.dbg.textContent=`owner: ${O.mode}${O.mode==='idle'&&O.poi?' → '+O.poi.id:''}\nalert: ${G.alert.toFixed(2)}  sees you: ${O.seesPlayer}\nheard: ${G.heard}  noticed: ${G.evidenceFound}  chased: ${G.spotted}\npos: ${P.x.toFixed(1)}, ${P.z.toFixed(1)}`;
-    updateListener(P.x,P.eye,P.z,P.yaw);
+    updateListener(P.x,P.base+P.eye,P.z,P.yaw);
   }else if(G.state==='caught'){
     G.caughtT+=dt;
     const hx=O.x,hz=O.z,hy=O.eyeY;
@@ -367,4 +378,4 @@ setClockHands(secondsOfDay());
 requestAnimationFrame(frame);
 
 // test hooks (harmless in play): lets automated checks drive the game
-window.__thief={G,O,P,POIS,HIDES,items,decoys,findPath,step,startChase,startSearch,startCurious,ownerArrive,ownerEnter,startIdle,enterHide,leaveHide,makeNoise,skipTo:s=>{G.clock=s}};
+window.__thief={PLAN,PORTALS,DOG,nb:()=>NB,WIN:()=>BREAK,usePortal:(...a)=>playerPortal(...a),G,O,P,POIS,HIDES,items,decoys,findPath,step,startChase,startSearch,startCurious,ownerArrive,ownerEnter,startIdle,enterHide,leaveHide,makeNoise,skipTo:s=>{G.clock=s}};

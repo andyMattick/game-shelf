@@ -101,22 +101,24 @@ const colliders=[];   // footprints the player can't enter {minX,maxX,minZ,maxZ,
 const solids=[];      // meshes that block the interaction ray and the owner's eyes
 const spots=[];       // possible hiding spots for items {x,y,z,room}
 const doors=[],doorCols=new Set(),windows=[];
-function addCollider(minX,maxX,minZ,maxZ){const c={minX,maxX,minZ,maxZ,on:true};colliders.push(c);return c}
+// BUILD_LVL / BUILD_PARENT: the cellar and attic are built with the same helpers, one floor down or up
+let BUILD_LVL=0,BUILD_PARENT=null;
+function addCollider(minX,maxX,minZ,maxZ){const c={minX,maxX,minZ,maxZ,on:true,lvl:BUILD_LVL};colliders.push(c);return c}
 function box(w,h,d,material,x,y,z,o={}){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
   m.position.set(x,y,z);m.castShadow=o.cast!==false;m.receiveShadow=true;
-  (o.parent||scene).add(m);if(o.solid!==false)solids.push(m);
+  (o.parent||BUILD_PARENT||scene).add(m);if(o.solid!==false)solids.push(m);
   if(!o.dyn){m.updateMatrix();m.matrixAutoUpdate=false}
   return m;
 }
 function mesh(geo,material,x,y,z,o={}){
   const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=o.cast!==false;m.receiveShadow=o.receive!==false;
   if(o.rx)m.rotation.x=o.rx;if(o.ry)m.rotation.y=o.ry;if(o.rz)m.rotation.z=o.rz;
-  (o.parent||scene).add(m);if(o.solid)solids.push(m);
+  (o.parent||BUILD_PARENT||scene).add(m);if(o.solid)solids.push(m);
   if(!o.dyn){m.updateMatrix();m.matrixAutoUpdate=false}
   return m;
 }
-function grp(x,z,rot=0,y=0,parent){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;(parent||scene).add(g);return g}
+function grp(x,z,rot=0,y=0,parent){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;(parent||BUILD_PARENT||scene).add(g);return g}
 // Instanced copies of one mesh: list of {x,y,z,sx,sy,sz,ry}
 function instanced(geo,material,list,cast=true){
   const im=new THREE.InstancedMesh(geo,material,list.length),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=new THREE.Vector3(),s=new THREE.Vector3();

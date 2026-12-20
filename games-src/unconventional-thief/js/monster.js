@@ -99,7 +99,7 @@ function updateMonster(dt,ts){
   const sp=Math.hypot(MON.vx,MON.vz);if(sp>6){MON.vx=MON.vz=0}
   const want=clamp((monClearance()-0.35)/1.3,0.22,1);MON.spread+=(want-MON.spread)*Math.min(1,dt*5);
   // body
-  MON.g.position.set(O.x,0,O.z);MON.g.rotation.y=O.yaw;MON.g.scale.setScalar(k);
+  MON.g.position.set(O.x,LV(O.lvl),O.z);MON.g.rotation.y=O.yaw;MON.g.scale.setScalar(k);
   const bob=Math.sin(ts*13)*0.05*Math.min(1,sp/2);
   MON.body.position.y=1.3+bob-(1-MON.spread)*0.12;MON.body.rotation.x=0.1*Math.min(1,sp/2.5)+(G.state==='caught'?0.25:0);
   const lunging=G.state==='caught';

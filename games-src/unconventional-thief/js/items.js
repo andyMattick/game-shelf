@@ -87,7 +87,10 @@ function placeItem(def,s,onList){
   scene.add(g);hitboxes.push(hb);if(onList)items.push(it);
   return it;
 }
-for(const def of listDefs){
+// the cellar and attic each get one thing from the list, so the night sends you there
+let extraN=0;
+for(const L of[-1,1]){const s=order.find(p=>p.lvl===L&&!used.has(p));if(!s)continue;used.add(s);roomCount[s.room]=(roomCount[s.room]||0)+1;placeItem(listDefs[extraN++],s,true)}
+for(const def of listDefs.slice(extraN)){
   const s=order.find(p=>!used.has(p)&&(roomCount[p.room]||0)<2)||order.find(p=>!used.has(p));
   used.add(s);roomCount[s.room]=(roomCount[s.room]||0)+1;placeItem(def,s,true);
 }

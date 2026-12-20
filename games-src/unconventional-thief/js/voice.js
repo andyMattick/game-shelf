@@ -30,7 +30,7 @@ function say(text,o={}){
   if(o.cat){if((V.cds[o.cat]||0)>now)return false;V.cds[o.cat]=now+(o.cd||0)}
   if(G.state!=='play'&&G.state!=='caught'&&!o.force)return false;
   if(O.form!=='man'&&!o.force)return false; // the thing doesn't talk
-  const d=Math.hypot(O.x-P.x,O.z-P.z),walls=!clearLine(O.x,1.6,O.z,P.x,P.eye,P.z,0.3);
+  const d=Math.hypot(O.x-P.x,O.z-P.z),walls=O.lvl!==P.lvl||!clearLine(O.x,LV(O.lvl)+1.6,O.z,P.x,P.base+P.eye,P.z,0.3);
   let vol=clamp(1-d/(walls?11:19),0,1);if(o.urgent)vol=Math.max(vol,0.5);
   if(vol<0.08)return false;
   showSub(text,vol,o.phone);

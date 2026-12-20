@@ -7,7 +7,7 @@
 // ---------- Body & rig ----------
 const O={g:grp(15.6,23.6),x:15.6,z:23.6,yaw:Math.PI,mode:'away',seq:[],stepInit:false,path:[],pi:0,poi:null,poiActive:false,atPoi:false,recent:[],
   anim:'stand',phase:0,lastStepK:0,moving:false,curSpeed:0,pause:0,lkp:null,lostT:0,repath:0,seesPlayer:false,curiousCD:0,pendingChase:false,
-  zone:null,headLook:0,glanceT:2,glance:0,lastNoise:0,onBoard:-1,eyeY:1.75};
+  lvl:0,zone:null,headLook:0,glanceT:2,glance:0,lastNoise:0,onBoard:-1,eyeY:1.75};
 const R={};
 // His face: pale, hollow-eyed, a thin line of a mouth. Painted onto the head (front of a sphere is u=0.25).
 function faceTex(){return canvasTex((g,W,H)=>{
@@ -95,23 +95,28 @@ function animateOwner(dt,ts){
   R.hips.position.y=Jc.hipsY;R.torso.rotation.x=Jc.torso;R.head.rotation.set(Jc.headX,Jc.headY,Jc.headZ);
   R.thL.rotation.x=Jc.thL;R.thR.rotation.x=Jc.thR;R.knL.rotation.x=Jc.knL;R.knR.rotation.x=Jc.knR;
   R.shL.rotation.set(Jc.shL,0,-0.06);R.shR.rotation.set(Jc.shR,0,0.06);R.elL.rotation.x=Jc.elL;R.elR.rotation.x=Jc.elR;
-  O.eyeY=Jc.hipsY+0.92-Jc.torso*0.25;
-  O.g.position.set(O.x,0,O.z);O.g.rotation.y=O.yaw;
+  O.eyeY=LV(O.lvl)+Jc.hipsY+0.92-Jc.torso*0.25;
+  O.g.position.set(O.x,LV(O.lvl),O.z);O.g.rotation.y=O.yaw;
 }
 
 // ---------- Navigation grid + A* ----------
 const CS=0.25,GW=96,GH=84,INF=0.24;
-const grid=new Uint8Array(GW*GH);
+// one walkable grid per floor; NG is the grid the next search runs on
+const GRIDS={};let NG=null;
+for(const L of[0,-1,1]){if(L!==0&&!PORTALS.find(p=>p.lvl===L))continue;
+const grid=GRIDS[L]=new Uint8Array(GW*GH);
 for(const c of colliders){
-  if(doorCols.has(c)||c===ownerCol)continue;
+  if(doorCols.has(c)||c===ownerCol||(c.lvl||0)!==L)continue;
   const x0=Math.max(0,Math.floor((c.minX-INF)/CS)),x1=Math.min(GW-1,Math.floor((c.maxX+INF)/CS));
   const z0=Math.max(0,Math.floor((c.minZ-INF)/CS)),z1=Math.min(GH-1,Math.floor((c.maxZ+INF)/CS));
   for(let iz=z0;iz<=z1;iz++)for(let ix=x0;ix<=x1;ix++){
     const ax=ix*CS,az=iz*CS;
     if(ax<c.maxX+INF-1e-4&&ax+CS>c.minX-INF+1e-4&&az<c.maxZ+INF-1e-4&&az+CS>c.minZ-INF+1e-4)grid[iz*GW+ix]=1;
   }
-}
-const free=(ix,iz)=>ix>=0&&iz>=0&&ix<GW&&iz<GH&&!grid[iz*GW+ix];
+}}
+NG=GRIDS[0];
+const useGrid=l=>{NG=GRIDS[l]||GRIDS[0]};
+const free=(ix,iz)=>ix>=0&&iz>=0&&ix<GW&&iz<GH&&!NG[iz*GW+ix];
 const cellOf=v=>Math.floor(v/CS);
 function nearestFree(x,z){
   const cx=cellOf(x),cz=cellOf(z);if(free(cx,cz))return[cx,cz];
@@ -120,9 +125,10 @@ function nearestFree(x,z){
     if(best)return best}
   return[cx,cz];
 }
-const nearestFreeXY=(x,z)=>{const [a,b]=nearestFree(x,z);return[(a+0.5)*CS,(b+0.5)*CS]};
+const nearestFreeXY=(x,z,l=O.lvl)=>{useGrid(l);const [a,b]=nearestFree(x,z);return[(a+0.5)*CS,(b+0.5)*CS]};
 function lineFree(x0,z0,x1,z1){const d=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(d/0.1));for(let i=0;i<=n;i++){const t=i/n;if(!free(cellOf(x0+(x1-x0)*t),cellOf(z0+(z1-z0)*t)))return false}return true}
-function findPath(x0,z0,x1,z1){
+function findPath(x0,z0,x1,z1,l=O.lvl){
+  useGrid(l);
   const [sx,sz]=nearestFree(x0,z0),[tx,tz]=nearestFree(x1,z1),N=GW*GH,s=sz*GW+sx,t=tz*GW+tx;
   const g=new Float32Array(N).fill(1e9),par=new Int32Array(N).fill(-1),closed=new Uint8Array(N),heap=[];
   const H=i=>{const dx=Math.abs(i%GW-tx),dz=Math.abs((i/GW|0)-tz);return Math.max(dx,dz)+0.414*Math.min(dx,dz)};
@@ -164,8 +170,8 @@ const POIS=[
   {id:'fireplace',say:['Cold tonight.','Should have lit it earlier.'],pos:[1.4,11.8],look:[0,11.8],dur:[10,18],anim:'reach'},
   {id:'shelf',say:['She loved this one.'],pos:[16.8,8.1],look:[16.8,7],dur:[6,12],anim:'reach'},
 ];
-for(const p of POIS){[p.ax,p.az]=nearestFreeXY(...(p.app||p.pos));p.yaw=Math.atan2(p.look[0]-p.pos[0],p.look[1]-p.pos[1]);const z=zoneAt(p.pos[0],p.pos[1]);p.zone=z&&z.id}
-for(const h of HIDES){[h.ax,h.az]=nearestFreeXY(h.app[0],h.app[1]);const c=h.mesh.position;h.cx=c.x;h.cz=c.z;h.faceYaw=Math.atan2(c.x-h.ax,c.z-h.az)}
+for(const p of POIS){[p.ax,p.az]=nearestFreeXY(...(p.app||p.pos),0);p.yaw=Math.atan2(p.look[0]-p.pos[0],p.look[1]-p.pos[1]);const z=zoneAt(p.pos[0],p.pos[1]);p.zone=z&&z.id}
+for(const h of HIDES){h.lvl=h.lvl||0;[h.ax,h.az]=nearestFreeXY(h.app[0],h.app[1],h.lvl);const c=h.mesh.position;h.cx=c.x;h.cz=c.z;h.faceYaw=Math.atan2(c.x-h.ax,c.z-h.az)}
 
 // ---------- Step runner: he works through a list of small steps ----------
 function setSeq(steps){O.seq=steps;O.stepInit=false;O.path=[];O.pi=0}
@@ -175,15 +181,18 @@ function followPath(dt,sp){
   if(d<=st){O.x=tgt.x;O.z=tgt.z;O.pi++}else{O.x+=dx/d*st;O.z+=dz/d*st}
   if(d>0.01)O.yaw=angLerp(O.yaw,Math.atan2(dx,dz),Math.min(1,dt*(sp>2.5?10:6)));
   O.moving=true;O.curSpeed=sp;
-  for(const dr of doors){if(dr.front||dr.target!==0)continue;
-    if(Math.hypot(dr.x-O.x,dr.z-O.z)<0.95){dr.target=OPEN;dr.byOwner=true;dr.mem=true;if(sp>2.5){O.pause=0.2;S.slam(dr.x,dr.z)}else{O.pause=0.6;S.creak(dr.x,dr.z,0.2)}}}
+  if(O.lvl===0)for(const dr of doors){if(dr.front||dr.target!==0)continue;
+    if(Math.hypot(dr.x-O.x,dr.z-O.z)<0.95){if(dr.locked){dr.locked=false;S.keys(dr.x,dr.z)}dr.target=OPEN;dr.byOwner=true;dr.mem=true;if(sp>2.5){O.pause=0.2;S.slam(dr.x,dr.z)}else{O.pause=0.6;S.creak(dr.x,dr.z,0.2)}}}
   return O.pi>=O.path.length;
 }
 function moveDirect(dt,x,z,sp){const dx=x-O.x,dz=z-O.z,d=Math.hypot(dx,dz),s=sp*dt;if(d<=s){O.x=x;O.z=z;return true}O.x+=dx/d*s;O.z+=dz/d*s;O.yaw=angLerp(O.yaw,Math.atan2(dx,dz),Math.min(1,dt*6));O.moving=true;O.curSpeed=sp;return false}
 function runSeq(dt){
   const seq=O.seq,st=seq[0];if(!st)return;
   if(!O.stepInit){O.stepInit=true;
-    if(st.k==='go'){O.path=findPath(O.x,O.z,st.x,st.z);O.pi=0}
+    if(st.k==='go'){const L=st.lvl??0;
+      if(L!==O.lvl&&portalTo(O.lvl,L)){O.stepInit=false;seq.unshift(...portalSteps(O.lvl,L,st.sp));return}
+      O.path=findPath(O.x,O.z,st.x,st.z,O.lvl);O.pi=0}
+    else if(st.k==='portal'){st.t=1.3;O.anim='stand';ownerUsePortal(st.p,true)}
     else if(st.k==='move'){st.t=0;st.x0=O.x;st.z0=O.z;if(st.sit!==undefined)O.anim=st.sit?'sit':'stand'}
     else if(st.k==='check'){st.t=1.9;if(Math.random()<0.5)sayOne(LINES.check,{cat:'check',cd:6});O.anim=st.hide.low?'crouch':'check';S.creak(st.hide.cx,st.hide.cz,0.22);if(G.hidden===st.hide){ownerFoundYou(true);return}}
     else if(st.k==='wait'){O.anim=st.anim||'stand'}
@@ -196,8 +205,16 @@ function runSeq(dt){
     case 'wait':st.t-=dt;if(st.yaw!==undefined)O.yaw=angLerp(O.yaw,st.yaw,Math.min(1,dt*4));done=st.t<=0;break;
     case 'check':st.t-=dt;O.yaw=angLerp(O.yaw,st.hide.faceYaw,Math.min(1,dt*6));done=st.t<=0;break;
     case 'call':st.fn();done=true;break;
+    case 'portal':st.t-=dt;done=st.t<=0;if(done)ownerUsePortal(st.p,false);break;
   }
   if(done&&O.seq===seq){seq.shift();O.stepInit=false}
+}
+// getting between floors: walk to the hatch, climb, come out on the other floor
+function portalSteps(from,to,sp){const p=portalTo(from,to);if(!p)return[];const s=from===0?p.up:p.down;return[{k:'go',x:s.x,z:s.z,lvl:from,sp},{k:'portal',p}]}
+function ownerUsePortal(p,start){
+  if(start){O.climbing=true;S.creak(O.x,O.z,0.3);if(typeof openPortal==='function')openPortal(p,true);return}
+  O.climbing=false;const to=O.lvl===0?p.lvl:0,s=to===0?p.up:p.down;
+  O.lvl=to;O.x=s.x;O.z=s.z;O.yaw=s.yaw;O.path=[];O.pi=0;S.thud(O.x,O.z,0.3);
 }
 function interruptPoi(steps){
   if(O.poiActive){O.poiActive=false;O.poi.end&&O.poi.end()}
@@ -221,37 +238,41 @@ function nextPoi(force){
     {k:'call',fn:()=>{O.atPoi=false;if(p.zone&&Math.random()<0.65)lightOff(p.zone)}},
     {k:'call',fn:()=>nextPoi()}]);
 }
-function startCurious(tx,tz,why){
+function startCurious(tx,tz,why,lvl=O.lvl){
   if(O.mode!=='idle'&&O.mode!=='curious')return;
   const steps=[];interruptPoi(steps);
   O.mode='curious';O.curiousCD=1.4;O.headLook=Math.atan2(tx-O.x,tz-O.z);
-  const [cx,cz]=nearestFreeXY(tx,tz);
+  const [cx,cz]=nearestFreeXY(tx,tz,lvl);
   if(O.onPhone){O.onPhone=false;say(LINES.hangup[0],{phone:true});S.thud(PHONE.x,PHONE.z,0.15)}
   const line=why&&why.item?mpick(LINES.item(why.item.toLowerCase())):why&&why.door?mpick(LINES.door):why&&why.saw?mpick(LINES.saw):mpick(LINES.heard);
   steps.push({k:'wait',t:0.8,anim:'look',yaw:Math.atan2(tx-O.x,tz-O.z)},{k:'call',fn:()=>{if(!say(line,{cat:'curious',cd:5}))S.hm(O.x,O.z)}},
-    {k:'go',x:cx,z:cz,sp:1.55},{k:'wait',t:mr(3.5,5.5),anim:'scan'});
+    {k:'go',x:cx,z:cz,lvl,sp:1.55},{k:'wait',t:mr(3.5,5.5),anim:'scan'});
   if(why&&why.door)steps.push({k:'call',fn:()=>{if(Math.random()<0.6){why.door.target=why.prev?OPEN:0;why.door.mem=why.prev;S.creak(why.door.x,why.door.z,0.2)}}});
   steps.push({k:'call',fn:()=>{O.headLook=null;if(Math.random()<0.6)sayOne(LINES.calm,{cat:'calm',cd:10});startIdle()}});
   setSeq(steps);
 }
-function startSearch(lx,lz){
+function startSearch(lx,lz,lvl=O.lvl){
   const steps=[];interruptPoi(steps);
   revertMorph();
-  O.mode='searching';O.lkp={x:lx,z:lz};O.headLook=null;O.searchLineT=mr(10,16);O.onPhone=false;
+  O.mode='searching';O.lkp={x:lx,z:lz,lvl};O.headLook=null;O.searchLineT=mr(10,16);O.onPhone=false;
   sayOne(LINES.search,{cat:'search',cd:6});
   searchPlan(steps);
 }
-function checkSteps(h,sp=1.8){return[{k:'go',x:h.ax,z:h.az,sp},{k:'check',hide:h}]}
+function checkSteps(h,sp=1.8){return[{k:'go',x:h.ax,z:h.az,lvl:h.lvl,sp},{k:'check',hide:h}]}
 function searchPlan(pre=[]){
   const steps=pre;
-  if(O.lkp){const {x,z}=O.lkp;O.lkp=null;const [cx,cz]=nearestFreeXY(x,z);
-    steps.push({k:'go',x:cx,z:cz,sp:1.75},{k:'wait',t:2.4,anim:'scan'});
-    const room=roomAt(x,z),hs=HIDES.filter(h=>room&&h.room===room.id).sort(()=>Math.random()-0.5);
+  if(O.lkp){const {x,z}=O.lkp,L=O.lkp.lvl??0;O.lkp=null;const [cx,cz]=nearestFreeXY(x,z,L);
+    steps.push({k:'go',x:cx,z:cz,lvl:L,sp:1.75},{k:'wait',t:2.4,anim:'scan'});
+    const room=L===0?roomAt(x,z):null,hs=HIDES.filter(h=>h.lvl===L&&(L!==0||(room&&h.room===room.id))).sort(()=>Math.random()-0.5);
     for(const h of hs)if(Math.random()<0.8)steps.push(...checkSteps(h));
   }else{
     const r=Math.random();
-    if(r<0.3){const opts=HIDES.filter(h=>h!==O.lastChecked);const h=mpick(opts);O.lastChecked=h;steps.push(...checkSteps(h))}
-    else if(r<0.75){const rm=mpick(ROOMS),[cx,cz]=nearestFreeXY(mr(rm.x0+1,rm.x1-1),mr(rm.z0+1,rm.z1-1));steps.push({k:'go',x:cx,z:cz,sp:1.7},{k:'wait',t:mr(2,3.5),anim:'scan'})}
+    const other=PORTALS.filter(p=>p.open||Math.random()<0.3);
+    if(r<0.18&&other.length){const p=mpick(other),L=O.lvl===p.lvl?0:p.lvl,a=AREAS[L];
+      if(a){const [cx,cz]=nearestFreeXY(mr(a.x0+1,a.x1-1),mr(a.z0+1,a.z1-1),L);steps.push({k:'go',x:cx,z:cz,lvl:L,sp:1.7},{k:'wait',t:mr(3,5),anim:'scan'})}
+      else steps.push({k:'go',x:12,z:12.5,lvl:0,sp:1.7},{k:'wait',t:mr(2,4),anim:'scan'})}
+    else if(r<0.3){const opts=HIDES.filter(h=>h!==O.lastChecked&&(h.lvl===O.lvl||Math.random()<0.25));const h=mpick(opts);O.lastChecked=h;steps.push(...checkSteps(h))}
+    else if(r<0.75){const rm=O.lvl===0?mpick(ROOMS):AREAS[O.lvl],L=O.lvl,[cx,cz]=nearestFreeXY(mr(rm.x0+1,rm.x1-1),mr(rm.z0+1,rm.z1-1),L);steps.push({k:'go',x:cx,z:cz,lvl:L,sp:1.7},{k:'wait',t:mr(2,3.5),anim:'scan'})}
     else steps.push({k:'go',x:12,z:15.6,sp:1.7},{k:'wait',t:mr(5,9),anim:'scan',yaw:Math.PI}); // stands guard by the front door
   }
   steps.push({k:'call',fn:()=>searchPlan()});
@@ -260,7 +281,7 @@ function searchPlan(pre=[]){
 function startChase(){
   if(O.mode==='chasing')return;
   const steps=[];interruptPoi(steps);
-  O.mode='chasing';O.seq=[];O.lkp={x:P.x,z:P.z};O.lostT=0;O.repath=0;G.spotted++;O.onPhone=false;O.chaseLineT=mr(5,8);
+  O.mode='chasing';O.seq=[];O.lkp={x:P.x,z:P.z,lvl:P.lvl};O.lostT=0;O.repath=0;G.spotted++;O.onPhone=false;O.chaseLineT=mr(5,8);
   sayOne(LINES.chase,{urgent:true});
   S.spotted();chaseMusicOn(true);startMorph();
 }
@@ -269,11 +290,14 @@ function updateChase(dt){
     if(!O.seq.length||O.seq[O.seq.length-1].hide!==G.hidden)setSeq(checkSteps(G.hidden,3.2));
     runSeq(dt);return;
   }
-  if(O.seesPlayer){O.lkp={x:P.x,z:P.z};O.lostT=0}else O.lostT+=dt;
-  O.repath-=dt;if(O.repath<=0){O.repath=0.3;O.path=findPath(O.x,O.z,O.lkp.x,O.lkp.z);O.pi=0}
+  if(O.seesPlayer){O.lkp={x:P.x,z:P.z,lvl:P.lvl};O.lostT=0}else O.lostT+=dt;
+  if(O.climbT>0){O.climbT-=dt;if(O.climbT<=0)ownerUsePortal(O.climbP,false);return}
+  const L=O.lkp.lvl??0,via=L!==O.lvl?portalTo(O.lvl,L):null,vs=via&&(O.lvl===0?via.up:via.down);
+  O.repath-=dt;if(O.repath<=0){O.repath=0.3;O.path=via?findPath(O.x,O.z,vs.x,vs.z,O.lvl):findPath(O.x,O.z,O.lkp.x,O.lkp.z,O.lvl);O.pi=0}
   const arrived=followPath(dt,2.95);
-  if(!G.hidden&&Math.hypot(P.x-O.x,P.z-O.z)<(O.form==='mon'?1.3:0.85)){ownerFoundYou(false);return}
-  if(!O.seesPlayer&&((arrived&&O.lostT>1.0)||O.lostT>7)){chaseMusicOn(false);startSearch(O.lkp.x,O.lkp.z)}
+  if(via&&Math.hypot(vs.x-O.x,vs.z-O.z)<0.45){O.climbT=0.9;O.climbP=via;ownerUsePortal(via,true);O.repath=0;return}
+  if(!G.hidden&&P.lvl===O.lvl&&Math.hypot(P.x-O.x,P.z-O.z)<(O.form==='mon'?1.3:0.85)){ownerFoundYou(false);return}
+  if(!O.seesPlayer&&!via&&((arrived&&O.lostT>1.0)||O.lostT>7)){chaseMusicOn(false);startSearch(O.lkp.x,O.lkp.z,L)}
 }
 // arrival: walks up from the car, waits at the door, comes in
 function ownerArrive(){
@@ -293,14 +317,14 @@ function clearLine(x0,y0,z0,x1,y1,z1,tol=0.15){
   _o.set(x0,y0,z0);_t.set(x1,y1,z1);_d.subVectors(_t,_o);const d=_d.length();if(d<0.05)return true;_d.normalize();
   eyeRay.set(_o,_d);eyeRay.far=Math.max(0.01,d-tol);return eyeRay.intersectObjects(solids,false).length===0;
 }
-const ownerCanSee=()=>clearLine(O.x,O.eyeY,O.z,P.x,P.eye,P.z);
+const ownerCanSee=()=>P.lvl===O.lvl&&clearLine(O.x,O.eyeY,O.z,P.x,P.base+P.eye,P.z);
 const evidence=[]; // spots where you took something
 function sightTick(step){
   if(DBG.invisible){O.seesPlayer=false;G.alert=Math.max(0,G.alert-0.5*step);return}
-  if(G.hidden){O.seesPlayer=false;G.alert=Math.max(0,G.alert-0.25*step);return}
+  if(G.hidden||P.lvl!==O.lvl){O.seesPlayer=false;G.alert=Math.max(0,G.alert-0.25*step);return}
   const dx=P.x-O.x,dz=P.z-O.z,d=Math.hypot(dx,dz)||0.001;
   const hy=O.yaw+Jc.headY,facing=(dx*Math.sin(hy)+dz*Math.cos(hy))/d;
-  const lit=isLitAt(P.x,P.z);G.playerLit=lit;
+  const lit=P.lvl===0&&isLitAt(P.x,P.z);G.playerLit=lit;
   let range=P.crouch?3:5.5;if(G.flashOn)range=Math.max(range,9.5);if(lit)range=Math.max(range,P.crouch?7:11);
   const mul={idle:1,curious:1.35,searching:1.8,chasing:3,arriving:0.8,enter:1}[O.mode]||1;
   const cone={idle:.45,curious:.3,searching:.2,chasing:-.3}[O.mode]??.45;
@@ -313,8 +337,8 @@ function sightTick(step){
   else G.alert=Math.max(0,G.alert-(O.mode==='searching'?0.12:0.22)*step);
   if(G.alert>=1&&O.mode!=='chasing'){if(O.mode==='arriving'||O.mode==='enter')O.pendingChase=true;else startChase()}
   else if(O.seesPlayer&&G.alert>0.35&&O.curiousCD<=0){
-    if(O.mode==='idle'||O.mode==='curious')startCurious(P.x,P.z,{saw:true});
-    else if(O.mode==='searching'){O.curiousCD=2;O.lkp={x:P.x,z:P.z};searchPlan()}
+    if(O.mode==='idle'||O.mode==='curious')startCurious(P.x,P.z,{saw:true},P.lvl);
+    else if(O.mode==='searching'){O.curiousCD=2;O.lkp={x:P.x,z:P.z,lvl:P.lvl};searchPlan()}
   }
 }
 function hearTick(){
@@ -324,26 +348,27 @@ function hearTick(){
     if(O.mode==='arriving'||O.mode==='enter')continue;
     const d=Math.hypot(n.x-O.x,n.z-O.z);let Rr=n.loud*14;
     if(d>Rr)continue;
-    if(!clearLine(O.x,1.6,O.z,n.x,1.0,n.z,0.6))Rr*=0.55;
+    const nl=n.lvl||0;
+    if(nl!==O.lvl)Rr*=0.45;else if(!clearLine(O.x,LV(O.lvl)+1.6,O.z,n.x,LV(nl)+1.0,n.z,0.6))Rr*=0.55;
     if(d>Rr)continue;
     G.heard++;
-    if(O.mode==='idle')startCurious(n.x,n.z);
-    else if(O.mode==='curious'){if(O.curiousCD<=0)startCurious(n.x,n.z)}
-    else if(O.mode==='searching'){O.lkp={x:n.x,z:n.z};searchPlan()}
-    else if(O.mode==='chasing'&&!O.seesPlayer)O.lkp={x:n.x,z:n.z};
+    if(O.mode==='idle')startCurious(n.x,n.z,n.why,nl);
+    else if(O.mode==='curious'){if(O.curiousCD<=0)startCurious(n.x,n.z,n.why,nl)}
+    else if(O.mode==='searching'){O.lkp={x:n.x,z:n.z,lvl:nl};searchPlan()}
+    else if(O.mode==='chasing'&&!O.seesPlayer)O.lkp={x:n.x,z:n.z,lvl:nl};
   }
 }
 function evidenceTick(){
   if(!(O.mode==='idle'||O.mode==='curious'||O.mode==='searching'))return;
   const hy=O.yaw+Jc.headY,fx=Math.sin(hy),fz=Math.cos(hy);
-  const notice=(x,z,why)=>{G.evidenceFound++;if(O.mode==='searching'){O.lkp={x,z};searchPlan()}else{O.curiousCD=0;startCurious(x,z,why)}};
+  const notice=(x,z,why,lvl=O.lvl)=>{G.evidenceFound++;if(O.mode==='searching'){O.lkp={x,z,lvl};searchPlan()}else{O.curiousCD=0;startCurious(x,z,why,lvl)}};
   for(const e of evidence){
-    if(e.seen)continue;const dx=e.x-O.x,dz=e.z-O.z,d=Math.hypot(dx,dz);
+    if(e.seen||(e.lvl||0)!==O.lvl)continue;const dx=e.x-O.x,dz=e.z-O.z,d=Math.hypot(dx,dz);
     if(d>4.5||(dx*fx+dz*fz)/d<0.35||Math.random()>0.3)continue;
     if(!clearLine(O.x,O.eyeY,O.z,e.x,e.y+0.06,e.z,0.2))continue;
     e.seen=true;notice(e.x,e.z,e.name?{item:e.name}:null);return;
   }
-  for(const dr of doors){
+  if(O.lvl===0)for(const dr of doors){
     if(dr.front)continue;const open=dr.target!==0;if(open===dr.mem)continue;
     const dx=dr.x-O.x,dz=dr.z-O.z,d=Math.hypot(dx,dz);
     if(d>5.5||d<0.6||(dx*fx+dz*fz)/d<0.3||Math.random()>0.3)continue;
@@ -367,15 +392,15 @@ function updateOwner(dt,ts){
   else if(O.mode==='chasing')updateChase(dt);
   else runSeq(dt);
   // doors he opened: sometimes he shuts them behind him
-  for(const dr of doors)if(dr.byOwner&&Math.hypot(dr.x-O.x,dr.z-O.z)>2.2){dr.byOwner=false;if(O.mode!=='chasing'&&Math.random()<0.35){dr.target=0;dr.mem=false;S.creak(dr.x,dr.z,0.15);setTimeout(()=>S.thud(dr.x,dr.z,0.4),350)}}
+  for(const dr of doors)if(O.lvl===0&&dr.byOwner&&Math.hypot(dr.x-O.x,dr.z-O.z)>2.2){dr.byOwner=false;if(O.mode!=='chasing'&&Math.random()<0.35){dr.target=0;dr.mem=false;S.creak(dr.x,dr.z,0.15);setTimeout(()=>S.thud(dr.x,dr.z,0.4),350)}}
   // lights: while searching he switches on every room he walks into
-  const z=zoneAt(O.x,O.z);
+  const z=O.lvl===0?zoneAt(O.x,O.z):null;
   if(z!==O.zone){O.zone=z;if(z&&((O.mode==='searching'&&Math.random()<0.85)||(O.mode==='curious'&&Math.random()<0.5)))lightOn(z.id)}
   // creaky boards under his feet too
-  let on=-1;CREAKS.forEach(([cx,cz],i)=>{if(Math.hypot(cx-O.x,cz-O.z)<0.35)on=i});
+  let on=-1;if(O.lvl===0)CREAKS.forEach(([cx,cz],i)=>{if(Math.hypot(cx-O.x,cz-O.z)<0.35)on=i});
   if(on>=0&&on!==O.onBoard)S.board(on,O.x,O.z,0.22);O.onBoard=on;
   if(O.form!=='toMon')animateOwner(dt,ts);
-  ownerCol.minX=O.x-0.25;ownerCol.maxX=O.x+0.25;ownerCol.minZ=O.z-0.25;ownerCol.maxZ=O.z+0.25;
+  ownerCol.lvl=O.lvl;ownerCol.minX=O.x-0.25;ownerCol.maxX=O.x+0.25;ownerCol.minZ=O.z-0.25;ownerCol.maxZ=O.z+0.25;
   updateMonster(dt,ts);
 }
 

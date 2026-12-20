@@ -78,10 +78,11 @@ box(0.025,3.0,0.025,mat(0x6a5a3a,1),0,-1.5,0,{parent:swing,solid:false});
 mesh(new THREE.TorusGeometry(0.32,0.11,10,20),mat(0x111111,.8),0,-3.1,0,{parent:swing,rx:Math.PI/2.4,dyn:true});
 
 // ---------- Neighbours, shed, mailbox, streetlamp, power lines ----------
+const NBWIN=[]; // dark neighbour windows: they light up when someone across the road notices you
 {
   const house=(x,z,ry,w,d,lit)=>{const g=grp(x,z,ry);box(w,4,d,mat(0x2a2622,.95),0,2,0,{parent:g,solid:false});
     const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*1.02,2.4,4),mat(0x1a1612,.95));roof.position.y=5.2;roof.rotation.y=Math.PI/4;roof.scale.set(w/Math.hypot(w,d)*1.41,1,d/Math.hypot(w,d)*1.41);g.add(roof);
-    for(const [wx,wy,on] of lit)box(1.1,1.2,0.05,new THREE.MeshBasicMaterial({color:on?0xffb860:0x0a0c10,fog:!on}),wx,wy,d/2+0.03,{parent:g,solid:false,cast:false});};
+    for(const [wx,wy,on] of lit){const m=new THREE.MeshBasicMaterial({color:on?0xffb860:0x0a0c10,fog:!on});box(1.1,1.2,0.05,m,wx,wy,d/2+0.03,{parent:g,solid:false,cast:false});if(!on)NBWIN.push(m)}};
   house(-34,58,0.2,10,8,[[-2.5,2,true],[2.5,2,false],[0,3.2,false]]);
   house(64,66,-0.4,9,7,[[-2,2,false],[2,3,true]]);
   house(-70,20,1.2,8,8,[[0,2.2,true]]);
