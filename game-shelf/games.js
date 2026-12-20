@@ -10,7 +10,7 @@ window.ARCADE_GAMES = [
     added: '2026-12-20'
   },
   {
-    id: 'dead-reckoning', prefix: 'dr', name: 'Dead Reckoning', players: '1 player', time: 'about 20 to 60 minutes a run (short, standard or long road)', band: '#8e2b1e',
+    id: 'dead-reckoning', prefix: 'dr', name: 'Dead Reckoning', by: 'Sam Mattick', players: '1 player', time: 'about 20 to 60 minutes a run (short, standard or long road)', band: '#8e2b1e',
     blurb: 'The dead are walking, and they are following you. Lead a band of survivors across an inked map to one far place, choosing each stop yourself: a safe barn, a rich and risky depot, a shortcut over a toll bridge. Send the right person in, keep the pack light, deal with the groups who run the crossings, and keep ahead of the Tide. Your people remember what you did. Grim: death, loss and hard choices, for older players.',
     how: 'One player. Tap a place on the map, then Walk there. Saves after every choice.',
     added: '2026-12-19'
