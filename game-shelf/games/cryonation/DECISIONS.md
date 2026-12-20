@@ -1,165 +1,89 @@
-# CryoNation: decisions
+# CryoNation (next): decisions
 
-## The Colony (Dec 19, 2026)
+The user handed every design call to us. Each row is a call made to fill a gap or settle an ambiguity in the user's
+rules ("Cryo Miners") and the approved proposal. Please review.
 
-Andy, Dec 19: "We're missing the actual game on top of all the layers. It should feel like you are sending people to
-different locations to utilize the resources of the planet while the planet is fighting you or helping you." He
-pasted his rules (generic soldiers, Czars, the 11-step round, laser and Aether). The Colony is that game; the stack
-simulation below runs underneath it. **Each call below fills a gap or settles an ambiguity; please review.**
-
-### The top-down map and Public Works (Dec 19, later)
-
-Andy, Dec 19: "the bite of cryo should be top down on the planet watching your people go to and from and sending them
-to work", and a rule change: Public Works give +1 every round while colonists stay assigned, not once.
+## Step 1: the core colony
 
 | # | Call | Why |
 |---|---|---|
-| T1 | The main view is a top-down chart (1500 x 1000 world units) drawn with Canvas 2D: the ground once into an offscreen canvas, people and effects each frame. The side-view cutaway (`colony-art.js`) is gone; the title shows the same chart with a few people at work. | Andy's brief; Canvas 2D keeps about 60 walkers smooth on a phone (map-sites.js times it). |
-| T2 | People are presentation only: every frame's figures come from the state (colonist states, soldier counts, the garrison), and they walk along fixed trails when their place changes. Soldiers are counts in the rules, so up to 8 at a place are drawn as figures, matched to their old place so they walk rather than pop. | The engine stays DOM-free and deterministic; walking can never change a result. |
-| T3 | Tap a site to send people: one mission there opens it; two show a choice. Dragging a person onto a site picks them for its mission; Send still confirms (one group a turn). | A drop that ended your turn would surprise; the Send button says what will happen. |
-| T4 | The Warden's Public Works choice is made by tapping the Food Plants, Ship Salvage or Training on the map (the list stays below). | "Sending them to work". |
-| T5 | Dice roll beside the site; disasters, the planet's cards, removals and ANGEL's records still get a card, now in the panel, while the map plays the effect. One caption at a time over the map tells what just happened; what follows a roll waits for its dice. While dice are up they are the message (the caption steps aside, a guide note waits); the dice box sits beside its site wherever it covers the fewest people, sites and tags (on a phone it is a compact box with a one-line result). | Brief 12: one message at a time, nothing over the people. |
-| T6 | Speed 1×, 2×, 4× (the menu's old Fast bots): walking, the bots' beat, captions and dice all scale. The bots wait for walkers to arrive (at most 3.5 s at 1×). | Watching shouldn't drag. |
-| T7 | On a phone at the whole-map view, places with nothing on them are named on the chart itself (14 px, inked) and only places with missions, a mood, your choice or the Hole get a tag. Zoomed in, every place gets a tag; level buttons appear on the Hole's terraces. | Ten tags covered a third of a 390 px map. |
-| T8 | Public Works pay every round while their colonists stay (`works.everyRound: true`); nothing is paid when they are assigned. To keep food a real lever the colony now eats 1 food per 3 people (`food.peoplePerFood` 8 → 3) and the Ark gives 2 (`food.ark` 3 → 2). The bots staff the Food Plants by a 3-round food forecast. The Warrens' Quota from the Hole went 2 → 3 (Warrens won 8% of bot games after the change). | Andy's rule; with the old numbers food climbed past 100 by round 10. Sim: food stays about 10 to 17, no famines, wins Crown 33 / Midsole 27 / Warrens 20 / Abyss 20. |
+| 1 | Built as a new folder `games-src/cryonation-next/`; the old game and its shelf entry are untouched. Reused: the top-down map and walking figures (`map.js`, recoloured for the new factions, a farmer figure added, the Aether haze turned orange), dice beside the site, one caption at a time, `save.js`, `sound.js`, speed 1×/2×/4×, the guided first round. Dropped: the stack simulation, doctrines, schisms, worms, the Overbuild, the nine Czars and the old factions. | The brief. |
+| 2 | Every faction has a marker on all four tracks (AI Favor, Relics, Planet, Steel). **Score = own track ×2 + the other three.** | The Czar rules talk about "lowest Zenith" etc., so every faction must stand on every track; "win track" then reads as the faction's main score. Doubling it keeps each faction's identity while the rest still matter. |
+| 3 | Verdant's track: **Planet** (cleanup, discovery, Aether-reducing buildings, +1 each round the Aether falls). Forge's: **Steel** (building, mining, metal). | The user left these open; both follow each faction's description. |
+| 4 | **AI Favor is the AI track** (Zenith's track), and it sets the wake rate: each round a faction's pod meter fills by 2 + AI/5; every 4 opens a pod (at most 2 a round). | The user's Zenith rewards say "AI favor boost (faster wake-ups)"; one number is easier to follow than two. |
+| 5 | 12 colonists start awake (3 a faction); 9 pods each sleep. 12 rounds; the President is elected in rounds 1, 6, 11 (highest total of all four tracks). | The defaults asked for. |
+| 6 | Burn: 1 O₂ and 1 food per 2 awake (rounded up); energy need = 1–2 per powered building + 1 per 9 sleeping pods. | Tuned so the colony is tight early and meets a shortage now and then (sim). |
+| 7 | **Staffing:** a building runs if at least one person stayed home for it (the most-needed kinds first: air, food, power); the right specialist adds +1 output. People sent on a mission can't staff that round. Automated buildings need nobody. | Full two-person crews for every building left nobody to send (sim: 1.1 people per mission). One person keeps the core tension (send people out or keep the lights on) without making missions impossible. |
+| 8 | Six missions a round (one per faction from its own list, one in the Hole at the depths open, one on the surface). The AI names two; the Admin announces one (target −1; joiners +1 AI Favor if it succeeds; skippers −1). The President backs one (joiners +1 own track; skippers −1 own track). The Pit Boss picks up to four. | The user's round, steps 2–5. "Not joining a mission that succeeds costs track points" is applied to the two backed missions only, or players would lose points for every mission they skip. |
+| 9 | Factions assign in secret; the player assigns last but never sees the bots' plans before the reveal. If a mission has more people than its maximum, the Pit Boss's own people stay first, then the best fits; the rest go home. | "Who goes if too many" is the Pit Boss's call; making it automatic keeps the turn short. |
+| 10 | Dice: each person rolls d6 + skill (0–2) + 1 if their specialty is on the mission's list + 1 for a matching ore + 1 if a Master. Beat the target to succeed; beat the higher number for the full reward. Hazard: one d6; an accident if it rolls the mission's danger or less (+1 if the mission failed, −1 per soldier, −2 per soldier with Barracks). The Pit Boss chooses who is hurt. | Readable at a glance beside the site; soldiers matter without a second dice row. |
+| 11 | Health is ♥ 1–3: a hurt colonist loses one ♥ and sits out a round; at one ♥ the next hurt kills. Master after 3 missions in their specialty. Overworked miners (Resource Overdrive) sit out the next round. | The user's "wounded first or killed outright" and master upgrades. |
+| 12 | Rewards: one unit of each resource to each joining faction's stash first, the rest to the pot. Alien material is kept entirely by whoever brought it out and counts 1 Relic each. Rare metal is only kept if an Ore Refinery stands (else it becomes metal). | "Stashes first, rest to the pot"; "each metal needs its own processing plant". |
+| 13 | One build a round. The President picks the building and its owner; the Resource Czar approves or blocks (blocked: nothing built). The owner gains Steel by tier; the President +1 for overseeing; automated buildings +1 AI Favor. | The user's "President gives out new buildings" and "Resource Czar approves withdrawals". |
+| 14 | Building likes/dislikes use three effects only: output ±1 while that faction owns it, +1 of a resource to their stash a round, or ± track points once when built. Every building has two likes and two dislikes (in `data.js`). | The user's examples, kept to a small vocabulary a player can learn. |
+| 15 | T2 and T3 both list a Fusion Reactor; the T3 one is **Fusion Reactor II** (automated). Costs were raised (T1 3–4, T2 6–8, T3 8–9 + rare) after the sim showed the colony building everything. | The user's charts; balance. |
+| 16 | Shortages: the Energy or Food Czar picks which of the two biggest users pays; that faction's stash covers what it can, then (energy) its buildings go dark next round, or (food) its people go hungry and are hurt. That Czar can't hold the seat next round. O₂ shortages come out of every stash, then hurt random people (no Czar). | The user's food war and energy crisis. "Cryopods are destroyed first" is kept only for factions the AI is punishing (step 2), or sleepers would die in nearly every crisis. |
+| 17 | Aether: a planet strike each time it passes a multiple of 8 (Dust Storm, Toxic Geyser, Quake, Acid Frost, Environmental Backlash). The Planet Rep aims it. Defense Protocols turn hurt aside. **The AI quietly drinks 4 Aether a round** (shown only as "it seems to sink a little each night"). | Thresholds bring attacks (the user). The drain is the step 3 secret, in from the start so it is there to be noticed. |
+| 18 | Czar seats: a holder keeps the seat while their standing allows it (first refusal after a clean round); after a crisis they must give it up. Empty seats go to an allowed faction with the fewest seats (the President's own faction breaks ties, then the lowest total). Lowest/highest ties go by a seat order drawn at the start. | Keeps the seats moving without a menu of six appointments every round. |
+| 19 | Faction traits for balance: Forge +1 Steel whenever anything is built; Dusk +1 Relic whenever someone else brings out alien material; Zenith +1 on rolls for the AI's mission; Verdant +1 Planet whenever the Aether falls in a round. Dusk's and Forge's missions pay +1 more on their track. | The sim: Dusk and Forge won 12–17% without them; 22–27% each with them. |
+| 20 | Phone layout: the map on top, the decision panel below (52% while you decide); at the whole-map zoom, sites with missions show only their mission badges and the rest are inked on the chart. | The old game's lesson: too much at once on a phone. |
 
-### Merging the rules with the world
+## Step 2: the AI's orders and hidden colonists
 
 | # | Call | Why |
 |---|---|---|
-| C1 | The four layers are the four factions. The player picks one (Midsole default); three bots play the rest. | The brief. |
-| C2 | Starting seats: Crown: Provisioner, Warden, Regulator. Midsole: Architect, Grid Marshal. Warrens: Hole Czar, Overseer. Abyss: Mission Czar, Security. | Crown runs the thaw and ANGEL's air; Midsole builds; Warrens dig; the Abyss fights. |
-| C3 | A removed seat goes to the faction with the fewest seats (ties: lower influence), and removal costs 2 influence. | Andy said removals pass the role on, not to whom. Catch-up. |
-| C4 | Colonists carry their layer's creed **at the moment they wake**, from the stack. A creed "opposes" a faction when the stack's compatibility is 0.2 or lower; own-layer colonists always serve. At the start only Tithe and Compact oppose (Crown and Warrens); schisms add or remove opposition. | Gives the Warden rule teeth from round 1 and lets the stack change it. |
-| C5 | An engineer's **layer** controls a building, not whoever posted them. Control = most engineers there (2 seats); a tie goes to the first posted. | Andy: Engineers "determine faction control"; the brief: use creed for control. |
-| C6 | Overseer: may pull one engineer, **only from a shared building** (2 engineers), never one posted this round. Removed if the same faction still controls it. | Without this the Overseer stripped one rival's building every round and decided the game (bot sims swung 11% to 73%). |
-| C7 | "Players receive one colonist each"; the rest go to Public Works (Food Plants: food, Ship Salvage: scrap, Military Training: one garrison soldier). First version: +1 once. **Since Dec 19 (Andy): +1 every round while they stay** (T8 above); `works.everyRound: false` gives the first rule back. | Andy's text said +1; he then asked for every round. |
-| C8 | Waking costs 1 food per 2 colonists (the Cryo Annex makes 2 free). Fewer than 4 woken removes the Provisioner unless fewer than 4 are left in the deck. | Andy gave a maximum but no cost; food makes the removal a real risk. |
-| C9 | Mission Selection fills **empty** slots each round; missions stay until resolved. A slot whose mission failed stays dark for one round ("removed, not replaced"). Successes are replaced next round. | Andy's "draws 4" and "failed missions are not replaced" read together. |
-| C10 | A mission with nobody on it simply waits. Only missions with people are rolled. | "Missions stay until completed or failed." |
-| C11 | Civilians = every non-soldier colonist (miners and engineers). Soldier cards can go out as a civilian or be played for 2 soldiers (1 scrap from your own stock). Soldier units come home after a clear roll. | Andy: soldiers are generic units; cards buy them. |
-| C12 | Hurt on an attacked mission: 1 + one more per 5 the threat beat the soldiers, up to the civilians there. | Andy left the number open. |
-| C13 | Rewards: each faction with a civilian who came back gets one item (the Mission Czar picks which); Renown is +1 influence; materials go to that faction's stock; leftovers to the Public Supply. | Andy's rule; Renown makes rewards score. |
-| C14 | **Every** failed mission costs the Hole a level unless shored up (1 ore, 1 energy; a Drill Rig once free). The Hole Czar loses the seat at 2 levels lost in one round. Deeper Hole = more building room. | Andy ties failures to the Hole and the Hole Czar. |
-| C15 | Laser: 2 energy a level, the Grid Marshal approves; 1 Refined Aether a level keeps it clean; without, +3 x (2^levels - 1) Aether (3, then 9). Firing unrefined also asks ANGEL to escalate on that layer (its pods can be frozen). | Andy's "+3 per level, exponential". |
-| C16 | Grid Marshal: power is a stock; when the round's need beats what is stored plus made, the Marshal shuts buildings down; a critical one going dark removes them. | Andy's rule. |
-| C17 | Aether Regulator: when a line breaks, the Regulator picks who pays; removed if their own faction pushed it most and they make someone else pay. Risky buildings (Reactor, Refinery) need the Regulator's yes. | Andy: "avoid consequences". |
-| C18 | Mission Czar: removed when 2+ civilians are hurt in a round and all are one faction. Security Commander: removed at 3+ hurt in a round. Both count hurt and killed. | Andy's rules; "die" read as "hurt or killed". |
-| C19 | Colony Architect: removed if the colony was already full when building began and nothing was torn down. | So filling the last plot isn't an instant loss. |
-| C20 | Influence: buildings (+1 a round), your slot's mission (+2), Renown, relics (+2), traits, materials at the end (1 per 3, Midsole 1 per 2), the stack (new creed +3, schism -1 a round); minus seat losses and Aether penalties. No income for simply holding a seat. | Seat income made the Crown win by sitting still. |
-| C21 | One faction trait each, from its creed (data `traits`). | Distinct factions; helps the weakest bot (Warrens). |
-| C22 | The game ends when the cryo deck is empty (Andy), at Aether 40 or after two famines in a row (collapse), or after 16 rounds. | Andy: "deck depleted, or colony collapses". |
+| 21 | **One private order a round to every seated Czar** (7 kinds, one per seat: Admin announce, Pit Boss send a crew into the Hole, President release metal to the core, Energy divert power, Food cut a faction's rations, Resource seize a faction's metal, Planet Rep under-report the Aether). Each has three answers: **Obey**, **Change it** (a softer version), **Defy**. | The user: "the AI gives orders and depending on which tribe the czar is in they will choose which ones to follow." One order per seat keeps every Czar in the story without a hand of cards. |
+| 22 | The colony only hears what an obeying or changing Czar announces ("The Food Czar cuts Dusk's rations by 2"); never the order or the reason. Under-reporting the Aether is silent: the bar shows the lie. | "People only see the czars orders, not why." |
+| 23 | **Every order has a hidden purpose** (probe the planet, provoke the colony, use colonists as bait, feed itself Aether), told only to the Czar's faction after the order plays out ("What the AI wanted: ..."). | The user's purposes; learning them after the fact is what turns a player against the AI. |
+| 24 | **AI escalation, per faction: Helping → Silent → Hostile.** Defy: one step worse and −1 AI Favor. Obey: one step better. Change it: no step. Helping: 1 food + 1 energy a round to the stash, true Aether warnings, pods open. Silent: no supplies, no warnings, no wake-ups, −1 AI Favor a round. Hostile: worst of two missions on offer to your faction, false forecasts (the danger shown is lower than the real one), +1 danger to your Hole crews, your pods go first in a power cut. | "AI will start by not helping, then punishing"; obeying clears a step so a faction can climb back. |
+| 25 | Obeying gives **no** AI Favor (only eases the AI); defying an order that isn't meant to provoke gives **+1 Planet** ("the planet notices"). | First sim: Zenith won 52%, Verdant 6%. Removing the obey bonus and paying Planet for defiance brought it to 29/25/21/25. |
+| 26 | Bots lean by faction: Zenith obeys; Dusk mostly obeys orders that pay it or hurt a rival (seize, ration, fudge, the Hole, a good announcement) and changes the rest; Verdant mostly changes or defies orders that feed, bait or probe; Forge obeys orders that build or mine. Any faction the AI is punishing obeys more often (it wants out). Bots pick with a seeded coin, not a random call. | The user's faction leans. |
+| 27 | **Hidden traits, one per colonist:** Steady (most), Doubter (−1 on AI-picked missions), Devout (+1 on them; reports a defying Czar to the AI: −1 AI Favor), Hoarder (skims 1 from the pot to their faction's stash now and then), Coward (−1 on missions with danger 2+, never picked to be hurt), Old Memory (remembers something: a line in your log about the earlier ship). Shown as "?" until it shows itself in play. | The user's five traits; revealed by acting, not by a menu. |
+| 28 | **Hidden loyalty:** 16% of colonists secretly serve another faction. A turncoat sometimes passes part of a reward to their real faction; when it happens, the loyalty is revealed (a ring on the map and a mark on their chip). | "Hidden political alliances", hidden until they act against you. |
+| 29 | The AI's base wake rate: pods open at 3 + AI Favor/5 a round (was 2 + AI/5). | With Silent/Hostile factions waking nobody, the colony shrank too fast. |
 
-### The world underneath
+Checks for step 2: `tests/rules.js` passes (added: in-place and copying play give the same game, which caught a real bug where the order list and the order log came apart after a copy). Sim, 300 seeded games: win share Zenith 29%, Dusk 25%, Verdant 21%, Forge 25%; 33 alive at the end, 6 killed a game, Aether ends ~56, no colony collapses. Browser: a whole game as Zenith (always obeying) on phone 390x844 and desktop 1440x900, zero console errors, no tap target under 44 px.
 
-| # | Call |
-|---|---|
-| W1 | The stack runs with no player, 10 cycles a round, on its own dice. The Overbuild is announced at the end of round 5, named one round ahead (ANGEL's 5-cycle rule), and strikes at the end of round 9: it glasses the Heliostat Field or the Relay Spire for good, or (the Skyward Foundry) takes the colony's biggest building; the Crown loses 2. |
-| W2 | ANGEL forecasts the next planet card; for a hard card it holds the truth back half the time and says "calm". The record is declassified when the card lands, with every send you made meanwhile. The Overbuild's target is the other record. |
-| W3 | ANGEL's rung 4+ (revival freeze) on a layer freezes that faction's pods: none of them wake. |
-| W4 | Colony deaths and famine add strain to the layer they came from, so the colony can push a layer toward its schism. |
-| W5 | Hidden danger: Hole missions carry a hidden modifier ANGEL can't see (level 1: +-1, level 2: +-2, deeper: +-4, shown only as "about"); a Scanner Array shows it. |
+## Step 3: ruins, survivors, Suspicion and the endings
 
-### Andy's open items: first versions
+| # | Call | Why |
+|---|---|---|
+| 30 | **Finds** come from successful missions that can turn something up (every surface and Hole mission, and the four faction missions marked "find"): 75% on the surface and in the Hole, 50% on faction missions. Ten finds in four tiers: surface (wrecked lander, dead farm dome, graves in work suits, dead beacon), shallow Hole (strange alloy, "alien" artifacts), middle (empty pod bays, bones), deep (pod logs with the AI's mark, old orders). Each is drawn once; after that, "another" of the same tier is worth less. | The user's list, plus a beacon. Deeper is clearer: clue 1 near the top, 3 at the bottom. |
+| 31 | **The Czar who sees it first** is the Planet Rep on the surface and the Pit Boss in the Hole (the crew reports to them); if the seat is empty, the faction with most people on the crew. **Share** (the colony sees it; Suspicion + the find's clue; you keep what it is worth), **sell to Dusk** (Dusk takes it; you gain 2 on your own track; people talk: Suspicion +1; if you are Dusk this is "keep it quiet"), or **bury** (it is lost; +1 AI Favor; nobody else knows). | "Share, sell to Dusk, or bury." Burying is what the AI wants, so it pays in AI Favor. |
+| 32 | **Survivors**: a surface mission meets people instead of a find 35% of the time. Three groups, met once each, in a seeded order: a hermit (1), a small band (2 join), a wild settlement (the Groundborn; 2 join; it stays out there and can be met again). The faction with most people on that crew decides: **bring them home** (they join you, health 2, skill 1-2, and they remember: Suspicion +1 each round they live in the colony, at most +2 a round), **talk and trade** (1 food for a relic, +1 Relics, +1 Planet, and they tell you something: Suspicion +1 or +2), **fight** (a d6 + your crew there, soldiers double, against the group's strength: win 2 metal, 1 relic, +1 AI Favor, −1 Planet; lose and one of your crew is hurt), or **leave them be**. | The user's survivors, with the options they named. A settlement that keeps existing gives the AI's "clear them out" order something to aim at. |
+| 33 | **The AI's survivor orders** replace that Czar's usual order while they apply: the President is told to **quarantine** newcomers (obeyed: they can't work or go out, and stop raising Suspicion), the Pit Boss to **clear out** the settlement (obeyed: it is destroyed, the Pit Boss's faction loots it, −1 Planet, and when its purpose is revealed it counts as an order that cost lives), the Planet Rep to **write off** the people left outside (defied: they find their own way in and join the Rep's faction). All three have the new purpose "silence anyone who remembers". | "AI orders Czars to quarantine, abandon, clear them out." |
+| 34 | **Suspicion**: one shared track, 0-16, shown beside the AI's mood. Up: a shared find (its clue), a find sold (+1), survivors at home (+1 a round), talking with survivors (+1/+2), a forecast that lied (+1), a revealed order that cost lives (+1), a Doubter or Old Memory showing themselves (+1), a faction turning Hostile (+1), and a Czar who **exposes** an order (+1). Down: the AI's mission paying off in full (−1). Who raised it is kept per faction. | The user's list. "Falls when the AI delivers" applies to full successes only: on every success it cancelled most of the rest (sim: −5 a game). |
+| 35 | **New order answer: Expose it.** A Czar can refuse an order *and* tell the colony what the AI asked (it counts as defying, so the AI turns on them, and Suspicion +1). Bots expose sometimes: Verdant most, Dusk and Forge rarely, Zenith never; more often while Zenith leads. | Without it there was no way to push for the truth: a faction that shared every find and brought every survivor home still only reached the Reckoning by round 4 in under 2% of games. With it, a faction that goes all out reaches it by round 4 in about 20-27% of games (sim, 200 each): hard but reachable, as asked. Bots alone never do (0%). |
+| 36 | **The Reckoning**, when Suspicion fills (checked at the end of a round): every turncoat walks over to the faction they really serve (pods included), every loyalty is shown, each faction's record is read out (orders obeyed, changed, defied, exposed; finds shared, sold, buried), the AI is shut down (no more orders, supplies, AI picks, or its 4-a-round Aether drain), and the ending is fixed by the round. The game then plays on to round 12 under that ending. | Ending the game on the spot would make an early Reckoning a short game; playing on lets "the AI is gone" be felt (the Aether climbs without the AI drinking it). |
+| 37 | **Endings and their scoring.** Rounds 1-4: **Peace with the planet** (no more strikes; pods still open by hand, 3 a round; score + Planet once more, − half the Aether your faction made). Rounds 5-8: **the Uprising** (no more wake-ups; AI Favor counts for nothing; +2 for each point of Suspicion your faction raised). Rounds 9-12: **Too Late** (no more wake-ups; half your track score + 3 per living colonist + 1 per 3 things in your stash). Never: **the Next Ruin** (Zenith wins if it is still loyal: the AI is helping it and it obeyed more than it defied; otherwise nobody wins). | The user's four endings. "Only living colonists and stashes count" as written let the two factions with the biggest pods and stashes take 85% of Too Late games; half the track score keeps the rest in it. The Uprising bonus started as a flat +10 for the top raiser; per point rewards whoever pushed, which matters most to a player who chose to. |
+| 38 | Bots: finds (Zenith buries; Dusk keeps or buys; Verdant shares; Forge shares or sells, all a bit more ready to share while Zenith leads), survivors (Zenith fights when it would likely win, else leaves; Dusk talks; Verdant brings home or talks; Forge brings home, fights sometimes). The bots now value missions that can turn something up, and send up to three to a surface or Hole mission. | Before this, the bots almost never sent anyone to the surface (0.7 attempts a game), so there was nothing to find. |
+| 39 | Surface mission targets −2 and Hole targets −1. | Crews there stayed small (1.1 people on the surface); with the old targets only 1 in 4 surface missions succeeded. |
 
-- **Hospital:** 4 beds (+3 with a Field Hospital). Hurt on a successful mission heal in 2 rounds (1 with the Field
-  Hospital) and come back to their faction's hand. No bed: they die.
-- **Mission deck:** 31 missions over 5 surface sites and 6 Hole levels, each with all three needs, a threat, and
-  rewards that grow with depth (Renown, Refined Aether, relics deep down). Missions below the drilled depth wait.
-- **Aether threshold events:** 10 Aether Fog (surface hostile 2 rounds, -2), 20 Ground Surge (Hole -1 level, a
-  building offline, -3 and one hurt), 30 Aether Storm (everyone has one hurt, a building destroyed unless a Shield
-  Dome stands, -4 and one hurt), 40 the colony is abandoned.
-- **The planet** (also new): 16 cards, 7 help, 8 fight, 1 quiet; never the same twice in a row.
+## Step 4: the guided round, balance and polish
 
-### Questions for Andy
+| # | Call | Why |
+|---|---|---|
+| 40 | **Silent now halves your pod rate instead of stopping it; Hostile stops it.** | A faction that defied early (usually Verdant) sank to 3 people for the whole game and scored under 20 in 7% of games. With half speed: 2%. Win shares stay fair. |
+| 41 | After the AI is shut down, the planet heals a little by itself: the Aether falls 2 a round instead of the AI's 4. | Without any drain the Aether ran to 90 and the planet struck 11 times in one game. |
+| 42 | Lines a card already says (the AI's supplies after round 1, "you carry out the order", the Reckoning's record and turncoat lines) stay in the log but get no caption. | One caption at a time is only readable if there are fewer of them. |
+| 43 | The guided round's notes now mention exposing an order, and its last note hints at what is out there. Finds, survivors and Suspicion explain themselves on their own cards (Suspicion with a one-time card the first time it rises), since they rarely come up in round 1. | The guide covers round 1 only. |
+| 45 | **The AI turns at most one step worse a round.** A faction holding two seats that defied both orders went from Helping to Hostile in one round. | In one test game Forge exposed two orders in round 1 and played the whole game with one colonist. |
+| 46 | **A faction with 3 or fewer awake loses nothing for skipping the AI's or the President's mission.** | Small factions bled a point every round for missions they had nobody to send to (Dusk fell from 15 to 5 in one test game). |
+| 47 | Bots value the President's backed mission more (skipping it costs a point on their own track, which counts double). | They kept skipping it and bleeding a point a round; the share of factions finishing under 20 fell from 2.5% to 2%. |
+| 44 | `tests/peek.js` drives the page into the rarer moments (a find, a meeting, an exposed order, the Reckoning, the ending card, three end screens) on phone and desktop, from seeded games, so they are checked without waiting for them to come up. | A full game only shows some of them. |
 
-1. ~~Public Works: once or every round?~~ Every round (Andy, Dec 19; see T8). New question: Ship Salvage now piles scrap up late in the game; cap the crew, or add a scrap sink?
-2. Should Czars earn something for holding a seat, or is the power enough?
-3. Should failed surface missions also shake the Hole, or only failed Hole missions?
-4. Is one colonist per faction per round right? Hands stay small (1 to 4 people), so most missions need two factions.
+**Final checks (step 4).** Rules: `node tests/rules.js` passes (determinism, saves, in-place vs copy, refusals, the Reckoning). Sim, 500 seeded bot games (`node tests/sim.js 500 --strict`, passes): wins Zenith 22%, Dusk 28%, Verdant 26%, Forge 24%; endings Too Late 56%, Uprising 36%, Next Ruin 8%, Peace 0.4%; nobody-wins 0%; the Reckoning on average in round 9; 6.7 finds a game; 32 alive and 5 killed at the end; the Aether ends near 68 (the AI's drain stops at the Reckoning); no colony collapsed; the pot holds steady through round 9 (about 7-11 O2, 7-9 food, 4-11 energy) and builds up after the Reckoning (about 20 O2 and 19 food at the end, since nobody new wakes). A faction that exposes every order, shares every find and brings every survivor home (300 games each): Peace in 19-31% of games, the Reckoning by round 6 in 77-90%; it wins 16% (Zenith) to 44% (Verdant). Spread: the median gap between first and last is about 67 points; a faction finishes under 20 in about 2% of faction-games (mostly Zenith after an Uprising).
 
----
+## Open questions
 
-## The stack slice (Dec 18)
-
-Andy, Dec 18, 2026: use the brief's suggested defaults, change details as needed and log each change here with the
-reason; build what the vertical slice needs; the player leads the **Midsole** (Mercantile Prime, Layer 2); the
-Warrens (Compact) carry the schism arc; the Crown is the Tithe, the Abyss is Null; keep the core pure and portable
-for a later Steam port.
-
-## Defaults taken as given
-
-| Gap (brief) | Used |
-|---|---|
-| Starting doctrines | Crown Tithe, Midsole Mercantile Prime, Warrens Compact, Abyss Null |
-| Core loop | Generational ticks ("cycles"); one cycle = one lifecycle check. Real time with pause on top |
-| Play window | 120 cycles; about 90 minutes at the slow setting |
-| Viability windows | Threadworm 2, Barrowworm 1, Coreworm revival-batch only |
-| Escalation Ladder | Warn, embargo, Threadworm dose, revival freeze, interdiction |
-| Depth Tax and Parity | 30% of Layer 3 and 4 output to Layer 1; 8% floor enforced after tax |
-| Resources | Raw material, food/heat, ANGEL credit |
-| Units | Colonist cohorts; Doublewrits, Shocked and Sovereigns as individuals of note |
-| Victory | None; the session ends with a ledger |
-| Stage display | Noisy indicator with a confidence band tied to ANGEL's knowledge tier |
-| Novel Properties | Small authored pool keyed on the schism's main trigger (`data/constructs.json`) |
-| Overbuild | One event, announced 20 cycles ahead (15 min at the 90-minute setting), strikes at cycle 80 (60 min) |
-| Encounters | Text, with placeholder audio hooks |
-
-## Changes and inventions (with reasons)
-
-1. **Compatibility collisions.** The defaults say Mercantile and Null are compatible with all, and Sealing incompatible
-   with all. Where they meet, Sealing wins (Mercantile–Sealing −0.4, Null–Sealing −0.5): isolationism is the stronger
-   statement. The other pairs are invented (e.g. Tithe–Iron −0.3) and live in `data/doctrines.json`.
-2. **Schism Thresholds.** The brief's default ("inverse of immutability: higher immutability tolerates more stress
-   before Stage 4 but collapses harder") is applied as *threshold grows with immutability, and so does the collapse
-   chance*: Mercantile 70, Tithe 96, Sealing 104, Iron 120. **The Compact is 66** (not the ~74 the formula gives) so the
-   Warrens arc completes inside the window in every seed. Null has no threshold: it drifts instead of splitting.
-3. **Stress** is a weighted sum (scarcity 7.5, incompatible contact 1.4, contradictory policy 2.2, Driftworm 1.5 (stub),
-   relic 2.5, conflict 1.3, refugees, Sovereigns, residual sects, Doctrine Shock) minus recovery 0.55; strain is the
-   running total. Consolidation gains strain at 60% (the bible's rising effective immutability).
-4. **The Warrens thaw to quota.** ANGEL wakes a Warrens revival batch on schedule whether or not there is heat for it;
-   other layers wake only with surplus. Without this the Warrens never got hungry enough to split in time. It also
-   gives ANGEL a decision that reads both ways (it is logged as `quota_thaw`, stance ambiguous).
-5. **A Collapse still yields a Derived Construct** (from the rubble: −1 immutability, tagged "after Collapse"). Element 3
-   asks for a Derived Construct from the arc, and the bible's Stage 5 is binary; this keeps both.
-6. **Midsole heat** raised (Thermal Ring 34 → 44): at 34 the Midsole fractured in every session with no input at all.
-7. **Depth Parity is funded by a levy** on Layers 1 and 2 in proportion to throughput. The bible's exploit
-   ("reclassifying resources") is a Midsole action: half your throughput is hidden from the levy, the Abyss gets less,
-   and ANGEL notices about 6% of cycles (escalation).
-8. **ANGEL's ladder**: one rung per step, at least 3 cycles between steps up, a step down after 10 calm cycles. A
-   conflict escalates the aggressor every 4 cycles. Unauthorized synthesis, detected unauthorized deployment and
-   detected reclassification each queue one escalation. Relic-driven schisms drop the queue ("bypass it entirely").
-9. **Doctrine Non-Interference** is used two ways: ANGEL's own "stability adjustment" of a straining layer needs a Crown
-   supermajority (67%), and so does ANGEL's authorization of a player's Coreworm on a Stage 2+ target. The Crown votes
-   its interest (it locks ANGEL out of rewriting itself).
-10. **TSP** has five concrete forms (stage mask, conflict delay, rewrite reframe, authorization reframe, Overbuild
-    target). The conflict delay *protects* the Midsole (refugee stress halved while withheld), so TSP is not simply
-    hostile. The Overbuild form is the showcase (element 5): the target is withheld until 5 cycles before the strike
-    while the Crown sells surface holdings cheap.
-11. **The Overbuild can hit the Midsole**: its Skyward Foundry is one of three candidate nodes (weights 4/3/3, doubled
-    for whoever holds relics). Layer 1 still takes the hardest hit (a territory, a quarter of its capacity, 22% of its
-    people displaced). The bible says Layer 1 is hit hardest, not only.
-12. **Relics**: three (the Crown starts with one). Holding all three triggers an unannounced surface crisis on the holder.
-13. **WildsEngine stub**: one dormant Relic Hive pulse (70% of sessions, between cycles 28 and 70) on the Warrens or the
-    Abyss: unattributable strain, and a relic trigger for the ladder bypass.
-14. **Sovereign rate**: base 4.5% × severity × (1 + 3% per rewrite anyone has done) × layer (Abyss ×3), plus a small
-    natural rate in the Abyss. Result: 0.9 a session with no player, 1.4 with an active one.
-15. **"Instigated" conflict** (criterion 5) means the player did something hostile (embargo, price rise, ended pact,
-    backed a faction, deployed a worm, salvaged a relic) to either side in the 12 cycles before it started.
-    Friendly acts (envoys, aid, pacts, surveys, mediation) don't count.
-16. **Engine files are plain scripts, not ES modules,** and the JSON data is bundled into `data.js`: the shelf's unity
-    check flags ES modules, and a Jint/ClearScript host loads plain scripts. `data/*.json` stays the source of truth.
-17. **2D canvas, not WebGL.** A cross-section of strata is the natural view of this world, and the brief asks for "a
-    vertical stack". The shelf's 3D rule is for boards; this is noted as a question.
-18. **The shelf result**: `won` means the Midsole ended without a collapse and with at least 90% of its starting people.
-    There is no victory in the slice; this only feeds the score pad.
-
-## Questions for Andy
-
-1. Element 4 needs a Sovereign encounter, but a Sovereign appears in only 60–73% of sessions. Keep it emergent (the
-   bible's "about one per campaign"), or guarantee one by mid-session in the slice?
-2. ANGEL climbs to interdiction in nearly every session once two layers fight. Is that the ANGEL you want, or should
-   the top rungs be rarer?
-3. Keep the 2D cross-section, or ask for a 3D stack you can rotate?
-4. Should the Midsole have aims (even soft ones) for the slice, or is "the ledger" right?
-5. Which session length should be the default: 20, 45 (today) or 90 minutes?
+- Should the President appoint Czars by hand (a menu) rather than by the fewest-seats rule?
+- Should stashes be tradeable between factions (the user's "trades", approved by the Resource Czar)? Not built.
+- Land plots (sizes 1x1, 2x2 in the charts) are shown but not used: the colony ring has room for 20 buildings.
+- An always-obedient player (the browser test) came last with 38 points; obeying is meant to feel safe and be quietly costly, but it may read as unfair to a first-time Zenith player. Watch in play.
+- The Peace ending stops the planet's strikes but the Aether still climbs, so its scoring penalty for Aether made grows the longer the game runs. That fits the ending's theme, but a player may expect peace to mean "Aether no longer matters".
+- Too Late and the Uprising both stop wake-ups for good; a faction that spent the early game defying (and so woke nobody) can be stuck small for the rest. The per-point Uprising bonus offsets it, but a player who exposes everything and still loses on headcount may feel cheated.
+- Should Dusk be able to refuse to buy a find (and should the seller set a price)? Now it always buys.
+- Games are often lopsided (median gap first to last ~68). Endings swing scores a lot (the Uprising wipes Zenith's AI Favor). That is the point of the endings, but a catch-up rule may be wanted.
+- Peace with the planet is almost never reached by bots (0.2%); only a player who pushes hard gets it (about a quarter of the time). Is that the right rarity?
+- Zenith's bot buries finds and obeys, so the Next Ruin (Zenith wins alone) happens 4% of the time; a human Zenith who plays loyal may find it more often. Watch whether that feels like a real path.
+- An early Uprising (round 5) can leave a thin colony with full stores and little to do for seven rounds (the browser test game, seed 4242: 9 missions succeeded, 35 failed, 78 O2 in the pot at the end, Dusk on 5 points). Wake-ups by hand after the Uprising, or ending the game a few rounds after the Reckoning, would fix it; neither is built.
