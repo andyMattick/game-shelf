@@ -1,5 +1,7 @@
 # CryoNation
 
+A game by **Jeremy Mattick** (credited on the shelf card, Dec 20, 2026).
+
 **The Colony** (Andy's rules, Dec 19, 2026): four factions, one per layer of a frozen cryo-stack, wake onto an ice
 planet and send people out to use it while the planet fights back or helps. You lead one faction against three bots.
 Wake colonists, deal missions, build, post engineers, and above all **tap where to send people**; soldiers roll against

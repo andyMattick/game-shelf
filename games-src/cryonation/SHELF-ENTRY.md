@@ -19,7 +19,7 @@ script is `colony-ui.js`): `sed -i 's#<script src="colony-ui.js?v=3"></script>#&
 ## README table row
 
 ```
-| CryoNation (prototype) | `games/cryonation` | The Colony: Andy's board game of sending people across a frozen planet (nine Czars with automatic removals, soldier dice against threat, the Hole and the laser, Aether disasters, planet cards), played against three bots on top of the doctrine-and-schism stack simulation (ANGEL, schisms, the Overbuild). Pure, seeded engine with JSON data and goldens for a Unity/Godot port. |
+| CryoNation (prototype) | `games/cryonation` | Jeremy Mattick's game. The Colony: Andy's board game of sending people across a frozen planet (nine Czars with automatic removals, soldier dice against threat, the Hole and the laser, Aether disasters, planet cards), played against three bots on top of the doctrine-and-schism stack simulation (ANGEL, schisms, the Overbuild). Pure, seeded engine with JSON data and goldens for a Unity/Godot port. |
 ```
 
 ## What's new
