@@ -179,10 +179,14 @@ var CM = (function () {
   function money(F, amt, cat) { F.cash += amt; F.books[cat] = (F.books[cat] || 0) + amt; }
   function blog(b, t, x) { b.log.push([t, x]); if (b.log.length > 10) b.log.splice(1, 1); }
   // a name nobody on this farm has now
+  // a name nobody on this farm has ever had, and no bird on a neighbour's farm has now
   function freshName(st, F, pool, salt) {
-    const used = {}; for (const b of F.birds) used[b.nm] = 1;
-    for (let i = 0; i < pool.length; i++) { const n = pool[(st.nid * 7 + F.id * 13 + salt + i * 5) % pool.length]; if (!used[n]) return n; }
-    return pool[st.nid % pool.length] + ' ' + (st.nid % 97);
+    if (!F.used) F.used = [];
+    const used = {}; for (const n of F.used) used[n] = 1; for (const G of st.farms) for (const b of G.birds) used[b.nm] = 1;
+    const take = n => { F.used.push(n); return n; };
+    for (const P of [pool, pool === ROO_NAMES ? HEN_NAMES.slice(40) : HEN_NAMES]) for (let i = 0; i < P.length; i++) { const n = P[(st.nid * 7 + F.id * 13 + salt + i * 5) % P.length]; if (!used[n]) return take(n); }
+    for (const n of pool) if (!used[n + ' the Second']) return take(n + ' the Second');
+    return take(pool[st.nid % pool.length] + ' ' + st.nid);
   }
   function randomLook(st) { return { col: Math.floor(rnd(st) * 4), comb: Math.floor(rnd(st) * 3), mark: Math.floor(rnd(st) * 3) }; }
   function randomQuirks(st) { const q = [pickR(st, QUIRK_KEYS)]; if (rnd(st) < 0.35) { const q2 = pickR(st, QUIRK_KEYS); if (q2 !== q[0]) q.push(q2); } return q; }
@@ -312,9 +316,9 @@ var CM = (function () {
   // ---------- the night: predators, feed, eggs, illness, hatching, growing up, the fair ----------
   function night(st) {
     const s = st.t % 4;
+    if (isFair(st.t)) judgeFair(st);          // the fair is in the day, before the night comes down
     for (const F of st.farms) predators(st, F);
     for (const F of st.farms) nightFarm(st, F, s);
-    if (isFair(st.t)) judgeFair(st);
     st.t++;
     if (st.t >= st.end) { finish(st); return; }
     dawn(st);
@@ -724,7 +728,8 @@ var CM = (function () {
       }
       case 'sit': {
         const b = bird(a.id); if (!b || !b.br) return 'Pick a broody hen.';
-        if (!posInt(a.n, SIT_MAX - (b.sit || 0))) return `She sits on at most ${SIT_MAX} eggs.`;
+        if (b.sit >= SIT_MAX) return `${b.nm} is already sitting on ${b.sit} eggs.`;
+        if (!posInt(a.n, SIT_MAX - (b.sit || 0))) return `She sits on at most ${SIT_MAX} eggs (${SIT_MAX - (b.sit || 0)} more).`;
         if (F.eggs.f < a.n) return F.eggs.f ? `You have ${F.eggs.f} fertile eggs.` : 'No fertile eggs: they come from a coop with a rooster.';
         return null;
       }
@@ -842,7 +847,7 @@ var CM = (function () {
         ev(st, 'pet', pid, `You spent some time with ${b.nm}. ${b.s === 'c' ? (b.c >= 4 ? 'It peeps when it sees you now.' : 'It stops hiding from you.') : b.s === 'r' ? (b.c >= 4 ? 'He eats from your hand now.' : 'He stops eyeing your boots.') : (b.c >= 4 ? 'She follows you around now.' : 'She settles a little.')}`, { quiet: pid !== 0, who: [b.nm], bird: b.id });
         break;
       }
-      case 'name': { const b = bird(a.id), old = b.nm; b.nm = a.nm.trim(); blog(b, st.t, `was named ${b.nm}${old && old !== b.nm ? ' (was ' + old + ')' : ''}`); break; }
+      case 'name': { const b = bird(a.id), old = b.nm; b.nm = a.nm.trim(); (F.used || (F.used = [])).push(b.nm); blog(b, st.t, `was named ${b.nm}${old && old !== b.nm ? ' (was ' + old + ')' : ''}`); break; }
       case 'keep': { const b = bird(a.id); b.pet = 1; blog(b, st.t, 'retired as a pet'); ev(st, 'keep', pid, `${b.nm} stays on as a pet. She keeps coop ${homeLetter(F, b.h)} calm.`, { quiet: pid !== 0, who: [b.nm] }); break; }
       case 'process': {
         const b = bird(a.id), v = processValue(b);

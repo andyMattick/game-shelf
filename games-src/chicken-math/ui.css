@@ -80,7 +80,7 @@ body.notmine #main .btn, body.notmine #main .stepper button { pointer-events: no
 /* the lot */
 .lotwrap { display: flex; flex-direction: column; gap: 8px; }
 .lotbox { width: 100%; }
-.lotbox svg { width: 100%; height: auto; display: block; border-radius: 12px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.lotbox svg { width: 100%; height: auto; max-height: calc(100dvh - 250px); display: block; margin: 0 auto; border-radius: 12px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .lotbox [data-a] { cursor: pointer; }
 .lotbox .tap:hover { fill: #ffffff22; }
 .lotbox .tap.pulse { animation: tpulse .9s ease-out 2; }
@@ -90,6 +90,11 @@ body.notmine #main .btn, body.notmine #main .stepper button { pointer-events: no
 .side .card { margin: 0; }
 .homes { display: flex; flex-direction: column; gap: 4px; }
 .hrow { display: flex; align-items: center; gap: 8px; border: 0; background: #fff7e0; border-radius: 10px; padding: 6px 8px; min-height: 44px; text-align: left; }
+.who { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 0 2px 6px; }
+.wb { display: inline-flex; align-items: center; gap: 2px; border: 0; background: transparent; padding: 0 4px 0 0; min-height: 34px; border-radius: 999px; }
+.wb:hover { background: #fff3d1; }
+.wb svg { border-radius: 50%; background: #f2e6c4; }
+.wb small { color: var(--ink); font-size: 12px; }
 .hl { width: 26px; height: 26px; border-radius: 8px; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .kv { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 3px 2px; border-bottom: 1px dashed var(--line); }
 .kv.bad, .bad { color: var(--bad); }
@@ -244,7 +249,9 @@ body[data-season="3"] #sub { background: #eef3f7; }
 /* desktop: lot on the left, details on the right */
 @media (min-width: 900px) {
   .lotwrap { flex-direction: row; align-items: flex-start; }
-  .lotbox { flex: 1 1 auto; max-width: calc(100vh * .78); }
+  .lotbox { flex: 1 1 auto; min-width: 0; }
+  .lotbox svg { max-height: calc(100dvh - 250px); }
+  .side { flex: 0 0 300px; max-height: calc(100dvh - 240px); overflow-y: auto; }
   .side { flex: 0 0 280px; position: sticky; top: 0; }
   #sheet { align-items: center; }
   .sheetin { border-radius: 18px; max-height: 86vh; }

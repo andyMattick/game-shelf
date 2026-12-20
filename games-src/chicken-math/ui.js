@@ -22,6 +22,7 @@
   const st = () => (U.viewOld && U.before ? U.before : S.st);  // during the night playback the lot shows the evening before
   const me = () => st().farms[ME];
   const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+  const andList = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   const hearts = n => `<span class="hearts" aria-label="${n} of ${CM.HEARTS} hearts">${'♥'.repeat(n)}<i>${'♥'.repeat(CM.HEARTS - n)}</i></span>`;
   const birdById = id => me().birds.find(b => b.id === id);
   const stageWord = b => ({ chick: 'chick', young: b.s === 'r' ? 'cockerel' : 'pullet', hen: 'hen', rooster: 'rooster', old: b.pet ? 'retired pet' : 'old hen, stopped laying' })[CM.stageOf(b)];
@@ -272,7 +273,7 @@
     const b = $('big'); b.hidden = false; $('news').hidden = true;
     const mine = st().farms[ME].ribbons.filter(r => r.t === st().fairs[i].t);
     b.innerHTML = `<div class="bigcard fair" role="dialog"><div class="ribrow">${Draw.ribbon(0, 40)}${Draw.ribbon(1, 40)}</div><h2>The county fair</h2>
-      <p class="lead">${mine.length ? `You took home ${mine.length} ribbon${mine.length > 1 ? 's' : ''}: ${esc(mine.map(r => r.nm).join(', '))}.` : 'No ribbons for you this year.'}</p>${fairResultHtml(i)}
+      <p class="lead">${mine.length ? `You took home ${mine.length} ribbon${mine.length > 1 ? 's' : ''}: ${esc(mine.map(r => `${r.nm} (${r.c === 'bis' ? 'Best in Show' : (r.place === 0 ? '1st, ' : '2nd, ') + CM.CLASSES[r.c].n.toLowerCase()})`).join('; '))}.` : 'No ribbons for you this year.'}</p>${fairResultHtml(i)}
       <div class="row"><button class="btn go" data-a="next" type="button">Home</button></div></div>`;
   }
 
@@ -288,6 +289,10 @@
     if (old.length) return { txt: `${old[0].nm} has stopped laying. Keep her as a pet, sell her or process her? Tap her.`, bird: old[0].id };
     const need = CM.feedNeed(F, s.t);
     if (F.feed < need && !F.tripped) return { warn: true, txt: `Feed: ${F.feed} of the ${need} bags your birds eat tonight. Drive to market for more.`, tab: 'market' };
+    if (F.feed < need) return { warn: true, txt: `Short of feed: ${F.feed} of ${need} bags. The neighbour will sell you ${need - F.feed} at $${CM.NEIGHBOUR_BAG} a bag with tonight's bills; skip that and ${andList(CM.hungerVictims(F, need - F.feed).map(b => b.nm)) || 'someone'} will starve.` };
+    // chicks leaving the brooder tonight need room in a coop
+    const grads = F.birds.filter(b => b.s === 'c' && !b.nb && F.lot[b.h] && F.lot[b.h].k === 'brooder');
+    if (grads.length && grads.length > CM.freeRoom(F)) return { warn: true, txt: `${grads.length} chicks leave the brooder tonight and move into the coops, but there is room for ${CM.freeRoom(F)}. Build runs or a coop, or sell some birds, or a coop will be crowded.` };
     for (const th of CM.threats(s, F)) if (th.when === 'tonight') {
       const P = CM.PRED[th.k];
       if (P && P.ground) {
@@ -354,7 +359,7 @@
     const s = st(), F = me();
     const lot = Draw.lot(F, { season: s.t % 4, threats: CM.threats(s, F), selTile: U.selTile, sel: U.sel, night: U.night });
     const H = CM.homes(F);
-    const side = `<div class="side"><div class="card homes">${H.map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl" style="background:${Draw.homeColor(x.letter)}">${x.letter}</span><span><b>Coop ${x.letter}</b> <small>${x.units} of ${x.room} birds${x.crowded ? ' · <em class="bad">crowded</em>' : ''}${x.lock ? ' · 🔒' : ''}</small></span></button>`).join('')}
+    const side = `<div class="side"><div class="card homes">${H.slice().sort((a, b) => a.letter < b.letter ? -1 : 1).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl" style="background:${Draw.homeColor(x.letter)}">${x.letter}</span><span><b>Coop ${x.letter}</b> <small>${x.units} of ${x.room} birds${x.crowded ? ' · <em class="bad">crowded</em>' : ''}${x.lock ? ' · 🔒' : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}
       <div class="kv"><span>Feed</span><b>${F.feed} of ${CM.storeCap(F)} bags</b></div><div class="kv"><span>Fertile eggs</span><b>${F.eggs.f}</b></div><div class="kv"><span>Time with the birds</span><b>${CM.PETS - F.pets} of ${CM.PETS} left</b></div>${F.owed ? `<div class="kv bad"><span>Owed on the land</span><b>$${F.owed}</b></div>` : ''}
       ${!F.strip ? `<button class="btn small" data-a="land" type="button" ${dis({ t: 'land' })}>Buy the back strip: 2 rows ($${CM.STRIP_P})</button>` : ''}</div></div>`;
     return `<div class="lotwrap"><div class="lotbox">${lot}</div>${side}</div>`;
