@@ -150,6 +150,10 @@ window.ARCADE_UPDATES = {
  ],
  "jesse-james": [
   {
+   "date": "2026-12-20",
+   "text": "Gang v Gang only, in dollars: crews of 3 for banks and trains, quick-cash jobs, a getaway fund at the safehouse, bribes for witnesses and false stories, and the Border Gazette front page"
+  },
+  {
    "date": "2026-12-19",
    "text": "Jesse James: lead pass before deploy. One-device rival gangs no longer show the gang that just rode through the hand-over (its last ride finishes behind the curtain, its toasts clear, a hidden rider loses his tap target at once); a robber who gets away from a trap with no bags got away empty-handed; place and lawman links in the reports have their own tips; title-screen seat buttons 44 px wide; the tour card no longer jumps while the board flies (from the stopped builder's work, kept); browser tests brought up to date with robberies being common (end sheet, robbery cards, loot counter, a far 💡 stop, a caught rider's \"Jesse was at\" is public, a gang's own orders); ?v=20261219g"
   },
@@ -430,4 +434,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"unconventional-thief":1,"dead-reckoning":1,"cryonation":3,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":9,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"unconventional-thief":1,"dead-reckoning":1,"cryonation":3,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
