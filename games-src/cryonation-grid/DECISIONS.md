@@ -1,0 +1,162 @@
+# CryoNation (grid): calls made where the proposal and charts left a gap
+
+The proposal (`PROPOSAL.md`) and the building charts (`CHARTS.md`) are the rules. Where they were silent, or where
+play showed a number needed to move, the call is written here with the reason. Numbers live in `data.js`.
+
+## The grid and buildings
+
+- **Zones are the four 3×3 quarters** of the 6×6 grid (north-west, north-east, south-west, south-east). A building
+  that straddles a line belongs to the zone holding most of its cells (ties: its top-left cell). Simple to see and
+  every building has exactly one corner for Aether.
+- **Starting land is the middle 4×4.** The outer ring opens through missions ("Prospect new ground"), the President's
+  land grant, the Surveyors blueprint and the landing site after the Reckoning. New land must touch land you have.
+  This is what makes the grid pinch: the big Tier 3 buildings (3×3, 3×2, 2×3) only fit once you have opened land.
+- **Rotation:** non-square buildings can be turned 90°.
+- **Copies:** two of each Tier 1 building, one of each Tier 2 and 3. Stops a grid of nothing but Solar Arrays.
+- **Prerequisites stand on your grid:** a building's chart prerequisites must be standing (built, any state) on your own
+  grid. A blueprint (from finds, the free Devoted blueprint, the Shortcut perk) skips one missing prerequisite.
+- **Tier 3 needs a rare metal or an artifact** on top of its metal cost, as the proposal says; rare metal comes from
+  the Hole, the wreck and finds.
+- **Staffing:** a building runs only if at least one worker is in it. Each empty place makes it produce 1 less. A full
+  crew of the right specialists makes 1 more. An unstaffed building is idle: it makes nothing and costs its owner Forge
+  (at most 2 a round).
+- **Waste Storage Vault** "stores" Aether: it takes 2 Aether a round out of its zone. It also shields the buildings
+  beside it from quakes (the proposal's "adjacent Waste Vault" threat counter).
+- **Power Relay Node:** buildings beside it pay 1 less energy upkeep (its Zenith line takes off another 1).
+- **Command Hub** (the chart gives no ability): +1 on every one of your crew's mission dice. Chosen because the Hub is
+  where missions are run from, and the colony had no other late-game mission booster.
+- **Scrapping** a building returns half its metal cost. Lets a pinched grid be rebuilt.
+- **Choked corners (added in play):** a zone holding 12 or more Aether is choked: its buildings make nothing (they
+  still clean). Poison at 6 alone (−1) did not stop grids reaching 30–50 Aether in one corner; a choked corner is a
+  pinch you can see on the tile.
+
+## Chart lines
+
+Each chart line is kept word for word as the text the player sees, and given one small effect:
+
+- "+1 oxygen-based missions offered" → +1 on your crew's dice on oxygen missions (the job board is fixed at six, so
+  "more missions" became "better at them").
+- "Turns 1 food into a tradeable resource" → trade goods, a token you can swap for 1 oxygen, food, energy or metal
+  (2 under the Black-market amnesty law). Trading gives +1 Dusk.
+- "+1 settler action every N rounds" / "+1 mission action" → one extra die added to that player's first mission roll
+  in that round.
+- "Crew mood −1" → the building makes 1 less on even rounds.
+- "Settler Aether impact +1" → +1 Aether a round from your settlers.
+- "Cannot do waste missions" / "Cannot lower Aether on missions" → enforced when you send people.
+
+## Production, the pot and upkeep
+
+- Staffed buildings pay oxygen, food and energy into the **shared pot**; metal goes to the builder's own stash
+  (metal is what you build with, so it is the private resource). The pot starts at 16 oxygen, 16 food, 14 energy,
+  8 metal.
+- **Consumption:** 1 oxygen and 1 food for every 4 awake (started at 1 per 3; play showed the pot empty from round 4
+  every game), energy upkeep for each staffed building, and 1 energy per 10 colonists still in the pods. Waking a
+  colonist costs 1 food.
+- **Settlers make Aether:** 1 a round for every 6 awake (started at 1 per 4), into the zone where most of your people
+  work.
+- **The AI drinks Aether:** every zone holding 2 or more loses 1 a round, and the AI keeps a tally (the Aether
+  ledger truth card shows it).
+- **Missions cost each joining player** their cost from the pot (oxygen, food, energy) and metal from the pot, then
+  from the joiner's stash. Mission rewards fill the joiners' stashes first, one of each to each, then the pot.
+- **Mission targets** were raised by 3 after the sims showed 27 of 30 missions a game succeeding; now about one in
+  three fails. The AI's recommended mission is 2 harder still: its missions are where it spends people.
+- **Shortages:** the Czar for that resource blames the lowest producer or the highest consumer (bots pick the leader).
+  The blamed player pays from their stash; what is left hurts their people (oxygen, food) or shuts their pods and
+  darkens buildings (energy). A Devoted player is always covered; a Favoured one once a game.
+- **A round with a shortage moves the colony 1 toward Doubt** (added: the approved list has "a round with no shortage"
+  toward Trust, and without the mirror the colony drifted to full Trust every game).
+
+## Wake-ups and the AI meter
+
+- **Wake-ups by AI zone** (changed in play): Rebel none; Doubted one every third round; Neutral one every other round;
+  Favoured one a round; Devoted two. The first numbers (0/½/1/2/3) emptied the 26 pods by round 5 in every game, after
+  which the AI had nothing left to give its favourites. Now the pods last to about round 9, so the AI's favour matters
+  all game.
+- **Pods: 26** (started at 30, then 22). With 20 colonists at the start this gives a colony of about 45.
+- **Devoted cost:** the AI takes your two best workers for its mission each round, each with their own hazard roll.
+  Play showed Devoted was the best place to be with only one; two makes it a real trade.
+- **Collaborator at the Reckoning:** Devoted players lose their Zenith and 10 more (in the Uprising, where Zenith
+  already counts for nothing, just the 10).
+
+## The Trust–Doubt seesaw (approved numbers)
+
+- Stored internally as Doubt 0..16 and shown as Trust +8 .. Doubt −8, starting at 0. Bands and fear cards are as
+  approved; extra cards added so no band repeats every round: The Aether rises (deep trust), The AI's gift (trust),
+  A thaw (uneasy), Walkout (doubt), The Admin refuses (deep doubt).
+- **A Czar refuses** picks one of the Food, Energy, Resource, Pit Boss or Planet Rep seats at random.
+- **Sabotage** darkens each player's biggest building (ties: the higher producer).
+- **Full Trust (the harvest):** each player with 3 or more awake loses their healthiest, most skilled colonist: the
+  player lowest on the AI meter loses theirs for good, the others have theirs frozen back into the pods. The marker
+  returns to Trust +5.
+- **The Reckoning** at full Doubt: the AI's systems go to the three players who pushed the colony furthest toward
+  Doubt (AI core: +3 energy a round to the pot and +1 on every die; cryo pods: +1 wake-up a round; landing site:
+  2 plots now and 1 metal a round). Play continues to round 12 so the ending's scoring has something to count.
+  After the Reckoning: no orders, no AI recommendation, every loyalty and trait shown, wake-ups every other round.
+- **Endings** as approved. Peace (Reckoning by round 4): +2 per clean building, −1 per 2 Aether you made, and the
+  planet stops striking. Uprising (5–8): +2 per step you moved toward Doubt, Zenith counts nothing. Too Late (9+):
+  +3 per living colonist, +1 per Tier 2/3 building. Next Ruin (never): only the player highest on Zenith scores.
+
+## Laws and elections (approved)
+
+- Elections in rounds 1, 5 and 9. Each faction's standing is summed over all players; the highest rules (ties go to
+  the seat order drawn at the start). Its strongest player is President and picks 1 of 3 of that faction's 4 laws.
+- Laws added beside the approved examples, one more per faction so the 1-of-3 pick varies: Zenith "Automation
+  mandate", "The AI's quota"; Dusk "Salvage rights", "Free trade"; Verdant "Rationing", "The planet's due"; Forge
+  "Open land", "Double shifts".
+- **Obedience act** moves everyone 1 toward the AI when passed, and defying costs 2 Zenith.
+- **Clean quota:** heavy buildings cost +1 metal, clean ones 1 less.
+
+## Czars
+
+- The President fills empty seats at the start of each round, giving each to the eligible player with the fewest seats
+  (then the lowest score), so seats spread out. A Czar who causes a crisis (a death on the Pit Boss's watch, a shortage
+  on the food, energy or resource Czar's) is unseated for a round.
+- A Czar who gets through a round without a crisis is paid 1 metal (the colony's thanks): gives the seats a reason to
+  be wanted.
+
+## The planet's threats (approved table)
+
+- New threats come each time the colony's standing Aether (all grids, a Favoured player's counted twice) passes 16,
+  then every 14 more. A cold snap comes every 4 rounds as the planet's mood (rounds 2, 6, 10).
+- Aimed at the dirtiest grid's dirtiest corner; Devoted players first; the Planet Rep picks between the top two.
+- **Added:** a dust storm or a quake passes over a corner holding under 3 Aether. So cleaning a corner protects it,
+  which makes the threats board something you can act on.
+- **Quake damage:** the biggest unshielded building in the corner goes dark a round; if the corner holds 6+ Aether it
+  is wrecked.
+- A Doubted player's threats board does not show threats aimed at them (the AI stops warning them); "Fudge" orders
+  make the board show a threat further off than it is.
+
+## The AI and its secret
+
+- The AI is HALCYON, the ship's mind. Its secret is one of four, chosen by seed, so each colony's truth cards and the
+  Reckoning's reveal differ: it is drinking the planet; this is the seventh colony; you are the lure; it is growing a
+  body. The secret also weights which private orders it sends.
+- **Its voice grows colder:** its lines come in four registers (caring, brisk, cold, bare). The register rises at
+  round 4 and round 8, and with the colony's Doubt (at Doubt −3 and −6); deep Trust warms it one step.
+- **Private orders** go to the AI Systems Admin only: obey (+1 Zenith, meter +1, Trust +1), change (a softer version,
+  no standing change), defy (−1 Zenith, meter −1), expose (−2 Zenith, meter −2, +2 Verdant, Doubt +2 and a truth
+  card). A Devout colonist reports any defiance (meter −1 more).
+
+## Finds, survivors and truths
+
+- Finds come from surface missions, the Hole's levels and the wreck. Keep (meter +1, Trust +1, +1 Dusk), sell (+2
+  Dusk, up to 3 metal from the pot, 1 trade goods) or share (+1 Verdant, meter −1, Doubt +1, +2 for the deep finds,
+  and a truth card).
+- Four truth cards, each with a lasting power and a line of the AI's secret.
+- Survivors: three groups; bringing them home gives known-loyalty colonists, meter −1 and Doubt +1.
+
+## The screen
+
+- The grid is the main screen; rivals' grids are drawn small (with their buildings, Aether and aimed threats) and open
+  full size on a tap. Missions roll on the old planet map: the crews walk out, the dice land beside the site.
+- **Placement preview:** pointing at a plot with a building picked shows what it will make, the Aether it adds to that
+  corner and the corner's total after, its upkeep (with relay and vault effects), threats aimed at that corner, the
+  track points and AI meter change for building it, and all four loyalty lines with which of your colonists would fire
+  each one.
+- **Payouts on the tile:** each staffed building's output floats up from its tile at the payout, and the pot's numbers
+  tick up.
+- **Pick 1 of 3 blueprints** at your first Tier 2, first Tier 3 and in round 7. Fifteen small permanent perks.
+- **Suggested plan:** the assign step has a button that fills in a sensible plan (the same logic the bots use) and
+  last round's building crews carry over, so a settled colony is not re-sent every round.
+- **Guided first round:** a short note at each new kind of step, shown once.
+- The proposal's menu settings, difficulty levels, controller and packaging work were dropped for this prototype.

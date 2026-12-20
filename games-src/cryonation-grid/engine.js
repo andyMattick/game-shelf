@@ -216,9 +216,9 @@
   function wakeCount(st, s) {
     const p = st.P[s];
     if (p.podsShut >= st.round) return 0;
-    if (st.reckoned) return 1 + (st.core && st.core.pods === s ? 1 : 0);
+    if (st.reckoned) return (st.round % 2) + (st.core && st.core.pods === s ? 1 : 0);
     const z = aiZone(st, s);
-    let n = { rebel: 0, doubted: st.round % 2 === 0 ? 1 : 0, neutral: 1, favoured: 2, devoted: 3 }[z];
+    let n = { rebel: 0, doubted: st.round % 3 === 0 ? 1 : 0, neutral: st.round % 2, favoured: 1, devoted: 2 }[z];
     if (st.fear && st.fear.id === 'podsfast') n++;
     if (st.fear && st.fear.id === 'podsjam') n = 0;
     if (p.truths.indexOf('manifest') >= 0) n++;
@@ -691,7 +691,8 @@
     if (full) { main += 1; out.notes.push('full crew of specialists +1'); }
     for (const cid of crew) { const c = st.col[cid]; if (!c) continue; const ln = d.lines[c.loyal]; if (ln && ln[1].out) { main += ln[1].out; } }
     const z = bZone(b);
-    if (st.zA[s][z] >= 6 && !d.bio) { main -= 1; out.notes.push('poisoned corner −1'); }
+    if (st.zA[s][z] >= X.choke && !d.bio) { out.notes.push('choked corner: makes nothing'); out.choked = 1; }
+    else if (st.zA[s][z] >= 6 && !d.bio) { main -= 1; out.notes.push('poisoned corner −1'); }
     if (d.kind === 'clean' && ((!st.reckoned && aiZone(st, s) === 'rebel') || st.ledger)) { main += (!st.reckoned && aiZone(st, s) === 'rebel' ? 1 : 0) + (st.ledger ? 1 : 0); out.notes.push('clean bonus'); }
     if (lawIs(st, 'automate')) main += d.kind === 'heavy' ? 1 : d.kind === 'clean' ? -1 : 0;
     if (lawIs(st, 'iquota') && d.mine) main += 1;
@@ -706,7 +707,7 @@
     if (mood && st.round % 2 === 0) { main -= 1; out.notes.push('crew mood −1'); }
     if (b.half === st.round) main -= 1;
     const mk = Object.keys(d.make);
-    if (mk.length) { for (const k of mk) out.make[k] = d.make[k]; out.make[mk[0]] = Math.max(0, out.make[mk[0]] + main); }
+    if (mk.length) { for (const k of mk) out.make[k] = out.choked ? 0 : d.make[k]; out.make[mk[0]] = out.choked ? 0 : Math.max(0, out.make[mk[0]] + main); }
     if (sm && b.id === 'solar') { out.make.energy = Math.floor(out.make.energy / 2); out.notes.push('dust storm: half'); }
     if (d.clean) out.clean = Math.max(0, d.clean + (mk.length && !d.synth ? 0 : main));
     if (d.synth) { out.clean = 2; }
@@ -892,7 +893,7 @@
   }
   CG.upkeepOf = upkeepOf;
   function needs(st, s) {
-    const p = st.P[s], n = awake(st, s).length, per = lawIs(st, 'ration') ? 3 : X.burn.per, m = st.mods[s] || { eat: {}, bupk: 0 };
+    const p = st.P[s], n = awake(st, s).length, per = lawIs(st, 'ration') ? X.burn.per + 1 : X.burn.per, m = st.mods[s] || { eat: {}, bupk: 0 };
     const out = { o2: Math.ceil(n / per), food: Math.ceil(n / per), energy: p.coldR === st.round ? 2 : 0 };
     for (const b of blds(st, s)) if (b.crew.length && !isDark(st, b)) out.energy += upkeepOf(st, s, b);
     out.energy = Math.max(0, out.energy + (m.bupk || 0));
@@ -919,7 +920,7 @@
     for (const k of ks) { st.stats.short[k]++; push(st, 'punish:' + k); }
     // settlers make Aether; the AI drinks; laws
     for (const s of SEATS) {
-      if (!has(st, s, 'hospital')) { const n = Math.floor(awake(st, s).length / 4) + ((st.mods[s] && st.mods[s].settA) || 0); if (n > 0) addAeth(st, s, busiestZone(st, s), n, 'settlers'); }
+      if (!has(st, s, 'hospital')) { const n = Math.floor(awake(st, s).length / X.burn.settlers) + ((st.mods[s] && st.mods[s].settA) || 0); if (n > 0) addAeth(st, s, busiestZone(st, s), n, 'settlers'); }
       if (!st.reckoned) for (let z = 0; z < 4; z++) if (st.zA[s][z] >= 2) { st.zA[s][z]--; st.drunk++; }
       if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { p.stash.metal--; st.pot.metal++; } track(st, s, 'verdant', -1, 'the planet\'s due'); }
     }

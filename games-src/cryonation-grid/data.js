@@ -37,6 +37,7 @@
     coward:  { name: 'Coward', w: 10, text: '−1 on dangerous missions, and never the one hurt.' },
     memory:  { name: 'Old Memory', w: 8, text: 'Feels they have been here before. +1 on surface missions.' }
   };
+  X.choke = 12; // a corner holding this much Aether is choked: its buildings make nothing (they still clean)
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
 
   // ---------- buildings (CHARTS.md) ----------
@@ -103,36 +104,36 @@
   X.maxCopies = { 1: 2, 2: 1, 3: 1 };
 
   // ---------- consumption ----------
-  X.burn = { per: 3, podsPerEnergy: 10, wake: { food: 1 } }; // 1 O₂ and 1 food per 3 awake; pods: 1 energy per 10 asleep; each wake-up costs 1 food
+  X.burn = { per: 4, podsPerEnergy: 10, wake: { food: 1 }, settlers: 6 }; // 1 O₂ and 1 food per 4 awake; pods: 1 energy per 10 asleep; each wake-up costs 1 food
 
   // ---------- missions: the job board (one per faction, one in the Hole, one on the surface) ----------
   // cost: paid from the pot by each player who sends people (their chart lines change it); tg: the crew's dice must
   // reach it; gr: the full reward; dg: the hazard (accident on that or less); rew: what it brings back; tr: track points
   // to each player who joined; aeth: Aether it leaves on the joiners' grids; land: plots each joiner opens.
   X.missions = [
-    { id: 'zsensor', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], cost: { energy: 2 }, tg: 9, gr: 14, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 3 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
-    { id: 'zdrone', fac: 'zenith', name: 'Escort the survey drones', site: 'heliostat', tags: ['military'], cost: { o2: 1, metal: 1 }, tg: 9, gr: 14, dg: 2, max: 3, specs: ['soldier'], rew: { metal: 3 }, grew: { energy: 2 }, tr: 2, aeth: 1 },
-    { id: 'zfield', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], cost: { food: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
-    { id: 'zvault', fac: 'zenith', name: 'Service the pod vault', site: 'training', tags: ['o2'], cost: { energy: 1 }, tg: 8, gr: 13, dg: 0, max: 2, specs: ['engineer', 'farmer'], rew: { o2: 2 }, grew: { o2: 1 }, tr: 2, aeth: 0, wake: 1 },
-    { id: 'dstrip', fac: 'dusk', name: 'Strip the old wreck', site: 'wreck', tags: ['metal'], cost: { o2: 1 }, tg: 9, gr: 14, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { metal: 2 }, grew: { rare: 1 }, tr: 2, aeth: 0 },
-    { id: 'druns', fac: 'dusk', name: 'Run goods to the ridge', site: 'salvage', tags: ['food'], cost: { food: 2 }, tg: 8, gr: 13, dg: 1, max: 2, specs: ['soldier'], rew: { goods: 2 }, grew: { metal: 2 }, tr: 2, aeth: 0 },
-    { id: 'dnight', fac: 'dusk', name: 'Night work', site: 'salvage', tags: ['military'], cost: { energy: 1 }, tg: 10, gr: 15, dg: 1, max: 2, specs: ['soldier', 'engineer'], rew: {}, grew: { goods: 1 }, tr: 2, aeth: 0, sabotage: 1 },
-    { id: 'dfence', fac: 'dusk', name: 'Fence the salvage', site: 'salvage', tags: ['metal'], cost: { metal: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['miner'], rew: { metal: 2, goods: 1 }, grew: { goods: 1 }, tr: 2, aeth: 0 },
-    { id: 'vwaste', fac: 'verdant', name: 'Haul the waste pits', site: 'vents', tags: ['waste'], cost: { energy: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['farmer', 'engineer'], rew: {}, grew: {}, tr: 2, aeth: 0, clear: 3, gclear: 2 },
-    { id: 'vmeadow', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], cost: { o2: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['farmer'], rew: { food: 4 }, grew: { food: 2 }, tr: 2, aeth: 0 },
-    { id: 'vvents', fac: 'verdant', name: 'Read the vents', site: 'vents', tags: ['o2'], cost: { energy: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['farmer', 'engineer'], rew: { o2: 3 }, grew: { o2: 2 }, tr: 2, aeth: 0 },
-    { id: 'vhaze', fac: 'verdant', name: 'Sample the haze', site: 'caves', tags: ['waste'], cost: { o2: 1 }, tg: 8, gr: 13, dg: 1, max: 2, specs: ['farmer'], rew: { o2: 1 }, grew: {}, tr: 2, aeth: 0, clear: 2, gclear: 2 },
-    { id: 'fore', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], cost: { food: 1, energy: 1 }, tg: 9, gr: 14, dg: 2, max: 3, specs: ['miner'], rew: { metal: 4 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
-    { id: 'fland', fac: 'forge', name: 'Prospect new ground', site: 'training', tags: ['military'], cost: { food: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['soldier', 'engineer'], rew: {}, grew: { metal: 1 }, tr: 2, aeth: 0, land: 2 },
-    { id: 'fwall', fac: 'forge', name: 'Raise the windbreak', site: 'training', tags: ['military'], cost: { metal: 1 }, tg: 9, gr: 14, dg: 1, max: 3, specs: ['soldier', 'engineer'], rew: { metal: 1 }, grew: { metal: 1 }, tr: 2, aeth: 0, ward: 1 },
-    { id: 'fsmelt', fac: 'forge', name: 'Fire the old smelter', site: 'wreck', tags: ['metal'], cost: { energy: 2 }, tg: 9, gr: 14, dg: 1, max: 3, specs: ['miner', 'engineer'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 2, aeth: 2 },
-    { id: 'h1', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 9, gr: 14, dg: 2, max: 3, specs: ['miner'], rew: { metal: 2 }, grew: { metal: 1 }, tr: 0, trk: { dusk: 1 }, aeth: 1, find: 'shallow' },
-    { id: 'h2', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 10, gr: 15, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { metal: 2 }, grew: { metal: 2 }, tr: 0, trk: { dusk: 1 }, aeth: 1, find: 'middle' },
-    { id: 'h3', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], cost: { o2: 2, energy: 1 }, tg: 11, gr: 16, dg: 3, max: 3, specs: ['miner', 'soldier'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 0, trk: { dusk: 1 }, aeth: 2, find: 'deep' },
-    { id: 'swreck', fac: 'surface', name: 'Out to the wrecked lander', site: 'wreck', tags: ['o2'], cost: { o2: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['soldier', 'engineer'], rew: { metal: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
-    { id: 'sdome', fac: 'surface', name: 'Out to the dead farm dome', site: 'food', tags: ['o2'], cost: { o2: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['farmer'], rew: { food: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
-    { id: 'scaves', fac: 'surface', name: 'Out to the ice caves', site: 'caves', tags: ['o2'], cost: { o2: 1 }, tg: 8, gr: 13, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { o2: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
-    { id: 'sbeacon', fac: 'surface', name: 'Out to the dead beacon', site: 'spire', tags: ['o2'], cost: { o2: 1 }, tg: 8, gr: 13, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 }
+    { id: 'zsensor', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], cost: { energy: 2 }, tg: 12, gr: 17, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 3 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
+    { id: 'zdrone', fac: 'zenith', name: 'Escort the survey drones', site: 'heliostat', tags: ['military'], cost: { o2: 1, metal: 1 }, tg: 12, gr: 17, dg: 2, max: 3, specs: ['soldier'], rew: { metal: 3 }, grew: { energy: 2 }, tr: 2, aeth: 1 },
+    { id: 'zfield', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], cost: { food: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
+    { id: 'zvault', fac: 'zenith', name: 'Service the pod vault', site: 'training', tags: ['o2'], cost: { energy: 1 }, tg: 11, gr: 16, dg: 0, max: 2, specs: ['engineer', 'farmer'], rew: { o2: 2 }, grew: { o2: 1 }, tr: 2, aeth: 0, wake: 1 },
+    { id: 'dstrip', fac: 'dusk', name: 'Strip the old wreck', site: 'wreck', tags: ['metal'], cost: { o2: 1 }, tg: 12, gr: 17, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { metal: 2 }, grew: { rare: 1 }, tr: 2, aeth: 0 },
+    { id: 'druns', fac: 'dusk', name: 'Run goods to the ridge', site: 'salvage', tags: ['food'], cost: { food: 2 }, tg: 11, gr: 16, dg: 1, max: 2, specs: ['soldier'], rew: { goods: 2 }, grew: { metal: 2 }, tr: 2, aeth: 0 },
+    { id: 'dnight', fac: 'dusk', name: 'Night work', site: 'salvage', tags: ['military'], cost: { energy: 1 }, tg: 13, gr: 18, dg: 1, max: 2, specs: ['soldier', 'engineer'], rew: {}, grew: { goods: 1 }, tr: 2, aeth: 0, sabotage: 1 },
+    { id: 'dfence', fac: 'dusk', name: 'Fence the salvage', site: 'salvage', tags: ['metal'], cost: { metal: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['miner'], rew: { metal: 2, goods: 1 }, grew: { goods: 1 }, tr: 2, aeth: 0 },
+    { id: 'vwaste', fac: 'verdant', name: 'Haul the waste pits', site: 'vents', tags: ['waste'], cost: { energy: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['farmer', 'engineer'], rew: {}, grew: {}, tr: 2, aeth: 0, clear: 3, gclear: 2 },
+    { id: 'vmeadow', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['farmer'], rew: { food: 4 }, grew: { food: 2 }, tr: 2, aeth: 0 },
+    { id: 'vvents', fac: 'verdant', name: 'Read the vents', site: 'vents', tags: ['o2'], cost: { energy: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['farmer', 'engineer'], rew: { o2: 3 }, grew: { o2: 2 }, tr: 2, aeth: 0 },
+    { id: 'vhaze', fac: 'verdant', name: 'Sample the haze', site: 'caves', tags: ['waste'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 2, specs: ['farmer'], rew: { o2: 1 }, grew: {}, tr: 2, aeth: 0, clear: 2, gclear: 2 },
+    { id: 'fore', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], cost: { food: 1, energy: 1 }, tg: 12, gr: 17, dg: 2, max: 3, specs: ['miner'], rew: { metal: 4 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
+    { id: 'fland', fac: 'forge', name: 'Prospect new ground', site: 'training', tags: ['military'], cost: { food: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['soldier', 'engineer'], rew: {}, grew: { metal: 1 }, tr: 2, aeth: 0, land: 2 },
+    { id: 'fwall', fac: 'forge', name: 'Raise the windbreak', site: 'training', tags: ['military'], cost: { metal: 1 }, tg: 12, gr: 17, dg: 1, max: 3, specs: ['soldier', 'engineer'], rew: { metal: 1 }, grew: { metal: 1 }, tr: 2, aeth: 0, ward: 1 },
+    { id: 'fsmelt', fac: 'forge', name: 'Fire the old smelter', site: 'wreck', tags: ['metal'], cost: { energy: 2 }, tg: 12, gr: 17, dg: 1, max: 3, specs: ['miner', 'engineer'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 2, aeth: 2 },
+    { id: 'h1', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 12, gr: 17, dg: 2, max: 3, specs: ['miner'], rew: { metal: 2 }, grew: { metal: 1 }, tr: 0, trk: { dusk: 1 }, aeth: 1, find: 'shallow' },
+    { id: 'h2', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 13, gr: 18, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { metal: 2 }, grew: { metal: 2 }, tr: 0, trk: { dusk: 1 }, aeth: 1, find: 'middle' },
+    { id: 'h3', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], cost: { o2: 2, energy: 1 }, tg: 14, gr: 19, dg: 3, max: 3, specs: ['miner', 'soldier'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 0, trk: { dusk: 1 }, aeth: 2, find: 'deep' },
+    { id: 'swreck', fac: 'surface', name: 'Out to the wrecked lander', site: 'wreck', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['soldier', 'engineer'], rew: { metal: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
+    { id: 'sdome', fac: 'surface', name: 'Out to the dead farm dome', site: 'food', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['farmer'], rew: { food: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
+    { id: 'scaves', fac: 'surface', name: 'Out to the ice caves', site: 'caves', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { o2: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
+    { id: 'sbeacon', fac: 'surface', name: 'Out to the dead beacon', site: 'spire', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 }
   ];
   X.runMax = 4; // the Pit Boss picks up to 4 of the 6 to run
 
@@ -166,7 +167,7 @@
     verdant: [
       { id: 'cleanq', name: 'Clean quota', text: 'Heavy-Aether buildings cost +1 metal. Clean buildings cost 1 less.' },
       { id: 'opendoors', name: 'Open doors', text: 'No quarantine order. Survivors brought home cost no AI meter.' },
-      { id: 'ration', name: 'Rationing', text: 'Settlers breathe and eat 1 per 3 instead of 1 per 2. Missions cost +1 food.' },
+      { id: 'ration', name: 'Rationing', text: 'Settlers breathe and eat 1 per 5 instead of 1 per 4. Missions cost +1 food.' },
       { id: 'due', name: 'The planet\'s due', text: 'Each round, a grid holding 10 or more Aether pays 1 metal to the pot and loses 1 Verdant.' }
     ],
     forge: [
@@ -180,10 +181,10 @@
   // ---------- the AI spectrum, per player ----------
   X.zones = [
     { id: 'rebel', name: 'Rebel', min: -5, max: -4, color: '#5cc59a', icon: '✊', gets: 'Clean buildings make +1. Survivors come to you. Rivals\' planet-loyal people may come over.', costs: 'The AI punishes: your pods stay shut, and it switches off one of your buildings each round.' },
-    { id: 'doubted', name: 'Doubted', min: -3, max: -2, color: '#9ac48a', icon: '?', gets: 'The planet skips you on small strikes. Your finds give +1 rare metal.', costs: 'The AI stops helping: no warnings of threats aimed at you, no supplies, wake-ups halved.' },
-    { id: 'neutral', name: 'Neutral', min: -1, max: 1, color: '#c9c3b4', icon: '·', gets: 'Normal wake-ups.', costs: 'Nothing either way.' },
-    { id: 'favoured', name: 'Favoured', min: 2, max: 3, color: '#8fc0f0', icon: '◐', gets: '1 extra wake-up a round. The AI covers one shortage a game.', costs: 'Your Aether counts double when the planet picks a target.' },
-    { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: '2 extra wake-ups. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best people for its mission, and each may be hurt. Threats aim at you first. Named a collaborator at the Reckoning: lose your Zenith and 10 more.' }
+    { id: 'doubted', name: 'Doubted', min: -3, max: -2, color: '#9ac48a', icon: '?', gets: 'The planet skips you on small strikes. Your finds give +1 rare metal.', costs: 'The AI stops helping: no warnings of threats aimed at you, no supplies, a wake-up only every third round.' },
+    { id: 'neutral', name: 'Neutral', min: -1, max: 1, color: '#c9c3b4', icon: '·', gets: 'A wake-up every other round.', costs: 'Nothing either way.' },
+    { id: 'favoured', name: 'Favoured', min: 2, max: 3, color: '#8fc0f0', icon: '◐', gets: 'A wake-up every round. The AI covers one shortage a game.', costs: 'Your Aether counts double when the planet picks a target.' },
+    { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: '2 wake-ups a round. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best people for its mission, and each may be hurt. Threats aim at you first. Named a collaborator at the Reckoning: lose your Zenith and 10 more.' }
   ];
 
   // ---------- the colony's mood: one shared track from Trust to Doubt, and the fear deck ----------
