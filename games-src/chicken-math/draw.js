@@ -272,7 +272,7 @@ var Draw = (function () {
         const edge = th.edge === 'road' ? h - ROAD : 0, cols = th.col != null ? [th.col] : [th.lo, th.hi];
         for (const c of cols) {
           const x = SIDE + c * TS + TS / 2;
-          // tonight: show where it would get to in this column, and whether something stops it
+          // tonight's predator intents: where it would get to in this column, and whether something stops it
           const m = th.when === 'tonight' && !o.mini && CM.wouldMeet ? CM.wouldMeet(F, th.k, th.edge, c) : null;
           let label = th.den ? 'DEN' : 'TRACKS', fill = th.den ? '#fbe1d6' : '#fff3d1', stroke = th.den ? '#c0612b' : '#c9a868', ink = '#7a3b12';
           if (m) {
